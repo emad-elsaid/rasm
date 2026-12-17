@@ -117,7 +117,7 @@ func parseVector(s string) []float64 {
 	return out
 }
 
-// floatPrefix is strtod at the start of s: decimal, hex, inf or nan.
+// floatPrefix parses a leading decimal, hexadecimal, infinity or NaN value.
 func floatPrefix(s string) (float64, int, bool) {
 	i := 0
 	if i < len(s) && (s[i] == '+' || s[i] == '-') {
@@ -152,7 +152,7 @@ func floatPrefix(s string) (float64, int, bool) {
 	i = scanExponent(s, end, markers)
 	number := s[:i]
 	if hex && i == end {
-		number += "p0" // Go needs an exponent; strtod does not
+		number += "p0" // ParseFloat requires an exponent for hexadecimal values.
 	}
 	v, err := strconv.ParseFloat(number, 64)
 	if err != nil {

@@ -10,7 +10,6 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-// Node class header colors (userdef_default_theme.c: space_node), as upstream's NODE_CLASS_COLORS.
 var nodeClassColors = map[string]string{
 	"input": "#83314a", "output": "#3e232a", "shader": "#2b652b", "texture": "#79461d",
 	"color": "#6e6e23", "vector": "#3c3c83", "converter": "#246283", "geometry": "#1d725e",
@@ -91,7 +90,7 @@ func encodedSocketCount(n *GraphNode, input bool) int {
 	return count
 }
 
-// GraphNodeInputValue is upstream's Node.input_value: an int, a float or nil when the input has no field.
+// GraphNodeInputValue returns an int, a float or nil if the input has no field.
 func GraphNodeInputValue(n *GraphNode, index int) any {
 	if n == nil {
 		return nil

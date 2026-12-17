@@ -1,6 +1,5 @@
 //go:build linux && !js
 
-// Native Wayland window host; port of upstream kit_window_wayland.c.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package wayland
@@ -37,17 +36,17 @@ const (
 	maxTimers   = 16
 	maxRects    = 32
 	maxOutputs  = 8
-	maxContacts = 10 // BK_MAX_TOUCH
+	maxContacts = 10
 )
 
-// Output is a wl_output and what the registry learned (Output in the C).
+// Output tracks the dimensions and scale of a registered wl_output.
 type Output struct {
 	output *wl.Output
 	scale  int
 	w, h   int
 }
 
-// Contact is a wl_touch contact that is down (Contact in the C).
+// Contact tracks an active wl_touch point in its target window.
 type Contact struct {
 	win *Window
 	id  int32
@@ -55,7 +54,7 @@ type Contact struct {
 	y   float64
 }
 
-// Window is BKWindow: one wl_surface toplevel and its frame state.
+// Window manages a Wayland surface and its frame state.
 type Window struct {
 	host  *hostState
 	ctx   *kit.Context
@@ -129,7 +128,7 @@ type Window struct {
 	renderMu sync.Mutex
 }
 
-// hostState is the C's process-wide g plus g_windows.
+// hostState shares the display and event loop across Wayland windows.
 type hostState struct {
 	display           *wl.Display
 	registry          *wl.Registry
@@ -266,7 +265,7 @@ func debugLog(format string, args ...any) {
 	}
 }
 
-// Supported is BK_window_supported: the display connects and has a toplevel.
+// Supported reports whether the Wayland display supports top-level windows.
 func Supported() bool {
 	if os.Getenv("WAYLAND_DISPLAY") == "" {
 		return false
@@ -280,12 +279,10 @@ func Supported() bool {
 	return g.openDisplay()
 }
 
-// refreshMs is refresh_ms.
 func refreshMs() float64 {
 	return 1000.0 / 60.0
 }
 
-// findWindow is find_window.
 func (h *hostState) findWindow(s *wl.Surface) *Window {
 	if s == nil {
 		return nil
@@ -328,9 +325,6 @@ func (h *hostState) signal() {
 	}
 }
 
-// -- shm buffers --
-
-// frameDone is frame_done.
 func (h *hostState) frameDone(win *Window, cb *wl.Callback) {
 	if win.frameCB != cb {
 		return // closed or destroyed before the callback ran
@@ -342,7 +336,6 @@ func (h *hostState) frameDone(win *Window, cb *wl.Callback) {
 	win.mu.Unlock()
 }
 
-// doRender is do_render.
 func (h *hostState) doRender(win *Window) {
 	win.mu.Lock()
 	w, hgt := max(1, win.w), max(1, win.h)
@@ -413,7 +406,6 @@ func (h *hostState) useDmabuf(win *Window, zi int) bool {
 	return true
 }
 
-// renderWindow is render_window.
 func (h *hostState) renderWindow(win *Window) {
 	win.mu.Lock()
 	if !win.open {
@@ -461,7 +453,7 @@ func (h *hostState) renderWindow(win *Window) {
 	win.mu.Unlock()
 }
 
-// NewWindow is bk_wl_window_new.
+// NewWindow installs the window as the context host and waits for its first configure event.
 func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, error) {
 	if os.Getenv("WAYLAND_DISPLAY") == "" {
 		return nil, errors.New("wayland: WAYLAND_DISPLAY is not set")
@@ -510,7 +502,7 @@ func (w *Window) Request() {
 	w.host.signal()
 }
 
-// Warp is host_warp: Wayland has no pointer warping for ordinary clients.
+// Warp does nothing because ordinary Wayland clients cannot warp the pointer.
 func (w *Window) Warp(int, int) {}
 
 // ClipGet reads text from the Wayland clipboard.
@@ -535,7 +527,6 @@ func (w *Window) CanSchedule() bool {
 
 // -- xdg-shell --
 
-// closeWindow is close_window.
 func (h *hostState) closeWindow(win *Window) {
 	win.mu.Lock()
 	if !win.open {
@@ -596,7 +587,6 @@ func (h *hostState) closeRequested(win *Window) {
 	}
 }
 
-// surfaceCreate is surface_create.
 func (h *hostState) surfaceCreate(win *Window) bool {
 	surface, err := h.compositor.CreateSurface()
 	if err != nil {
@@ -739,7 +729,7 @@ func (h *hostState) toplevelConfigure(win *Window, e xdg.ToplevelConfigureEvent)
 	win.configureSize(e.Width, e.Height)
 }
 
-// setHidden is set_hidden: unmap or map again with a new role.
+// setHidden unmaps the surface or remaps it with a new role.
 func (h *hostState) setHidden(win *Window, hidden bool) {
 	win.mu.Lock()
 	if win.hidden == hidden {
@@ -770,7 +760,7 @@ func (h *hostState) setHidden(win *Window, hidden bool) {
 	win.mu.Unlock()
 }
 
-// waitConfigure dispatches until the role's first configure, as GHOST does.
+// waitConfigure dispatches events until the role's first configure or a timeout.
 func (h *hostState) waitConfigure(win *Window) {
 	if !h.readerStarted {
 		deadline := time.Now().Add(configureTimeout)
@@ -1012,14 +1002,14 @@ func safeDispatch(d wl.Dispatcher, opcode uint32, fd int, data []byte) {
 	d.Dispatch(opcode, fd, data)
 }
 
-// SetCallbacks is bk_wl_window_set_callbacks.
+// SetCallbacks replaces the callbacks for window events.
 func (w *Window) SetCallbacks(cb kit.WindowCallbacks) {
 	w.mu.Lock()
 	w.cb = cb
 	w.mu.Unlock()
 }
 
-// Show is bk_wl_window_show.
+// Show unhides an open window and requests a full redraw.
 func (w *Window) Show() {
 	w.mu.Lock()
 	open := w.open
@@ -1035,12 +1025,12 @@ func (w *Window) Show() {
 	w.host.signal()
 }
 
-// Close is bk_wl_window_close.
+// Close releases the Wayland surface and its resources.
 func (w *Window) Close() {
 	w.host.closeWindow(w)
 }
 
-// Free is bk_wl_window_free.
+// Free closes and unregisters the window and restores the previous host.
 func (w *Window) Free() {
 	if w == nil {
 		return
@@ -1060,7 +1050,7 @@ func (w *Window) Free() {
 	h.initMu.Unlock()
 }
 
-// IsOpen is bk_wl_window_is_open.
+// IsOpen reports whether the window is open, including when hidden.
 func (w *Window) IsOpen() bool {
 	if w == nil {
 		return false
@@ -1071,7 +1061,7 @@ func (w *Window) IsOpen() bool {
 	return w.open
 }
 
-// SetTitle is bk_wl_window_set_title.
+// SetTitle stores the title and updates the top-level surface if present.
 func (w *Window) SetTitle(title string) {
 	w.mu.Lock()
 	open, tl := w.open, w.toplevel
@@ -1082,7 +1072,7 @@ func (w *Window) SetTitle(title string) {
 	}
 }
 
-// SetSize is bk_wl_window_set_size.
+// SetSize resizes the window in logical pixels.
 func (w *Window) SetSize(width, height int) {
 	w.mu.Lock()
 	if !w.open {
@@ -1115,7 +1105,7 @@ func (w *Window) SetSize(width, height int) {
 	w.host.signal()
 }
 
-// GetSize is bk_wl_window_get_size, in physical pixels.
+// GetSize returns the dimensions in physical pixels, or two zeros if closed.
 func (w *Window) GetSize() (int, int) {
 	if w == nil {
 		return 0, 0
@@ -1129,7 +1119,7 @@ func (w *Window) GetSize() (int, int) {
 	return w.w, w.h
 }
 
-// Raster is bk_wl_window_raster.
+// Raster returns the window's raster for drawing frames.
 func (w *Window) Raster() *gpu.Raster {
 	return w.raster
 }
@@ -1199,7 +1189,7 @@ func (w *Window) GPU() bool {
 	return w.vulkan() != nil
 }
 
-// Frames is bk_wl_window_frames.
+// Frames returns the number of frames rendered by this window.
 func (w *Window) Frames() int {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -1207,7 +1197,7 @@ func (w *Window) Frames() int {
 	return w.frames
 }
 
-// Handle is bk_wl_window_handle: the wl_surface's id.
+// Handle returns the wl_surface ID or zero if there is no surface.
 func (w *Window) Handle() uint32 {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -1218,7 +1208,7 @@ func (w *Window) Handle() uint32 {
 	return w.surface.ID()
 }
 
-// RenderNow is bk_wl_window_render_now.
+// RenderNow draws a full frame immediately if the window is open and configured.
 func (w *Window) RenderNow() {
 	w.mu.Lock()
 	open, configured := w.open, w.configured
@@ -1227,11 +1217,11 @@ func (w *Window) RenderNow() {
 	}
 	w.mu.Unlock()
 	if open && configured {
-		w.host.renderWindow(w) // C renders inline, loop or not
+		w.host.renderWindow(w)
 	}
 }
 
-// RequestFrame is bk_wl_window_request_frame.
+// RequestFrame schedules a frame and records the requested sync preference.
 func (w *Window) RequestFrame(vsync bool) {
 	w.mu.Lock()
 	w.wantFrame = true
@@ -1241,14 +1231,14 @@ func (w *Window) RequestFrame(vsync bool) {
 	w.host.signal()
 }
 
-// SetProgress is bk_window_set_progress: no taskbar progress here.
+// SetProgress returns false because this host lacks taskbar progress support.
 func (w *Window) SetProgress(int, float32) bool {
 	return false
 }
 
 // -- the loop --
 
-// drainWake is drain_wake: run the queued protocol callbacks.
+// processQueue runs queued protocol callbacks.
 func (h *hostState) processQueue() {
 	for {
 		select {
@@ -1260,7 +1250,7 @@ func (h *hostState) processQueue() {
 	}
 }
 
-// turn is turn: events, timers, renders.
+// turn processes events, timers and pending frames.
 func (h *hostState) turn() {
 	h.turnMu.Lock()
 	defer h.turnMu.Unlock()
@@ -1283,7 +1273,7 @@ func (h *hostState) turn() {
 	}
 }
 
-// Run is bk_wl_window_run: the process-wide loop until no window is open.
+// Run processes all Wayland windows until Quit or the last window closes without keep-alive.
 func (w *Window) Run() {
 	h := w.host
 	h.loopMu.Lock()
@@ -1354,7 +1344,7 @@ func (w *Window) RunFor(d time.Duration) {
 	w.Run()
 }
 
-// Pump is bk_wl_window_pump: a non-blocking turn and the open windows.
+// Pump processes pending work without blocking and returns the number of open windows.
 func (w *Window) Pump() int {
 	h := &g
 	if h.display == nil {
@@ -1372,7 +1362,7 @@ func (w *Window) Running() bool {
 	return w.isRunning()
 }
 
-// Quit is bk_wl_window_quit: every running loop stops.
+// Quit asks the shared Wayland event loop to stop.
 func (w *Window) Quit() {
 	h := w.host
 	h.loopMu.Lock()
@@ -1381,7 +1371,7 @@ func (w *Window) Quit() {
 	h.signal()
 }
 
-// applyScale is apply_scale for the output's integer buffer scale.
+// applyScale updates the surface for the output's integer buffer scale.
 func (w *Window) applyScale(bscale int) {
 	env := os.Getenv("BUI_UI_SCALE")
 	if bscale < 1 {
@@ -1465,7 +1455,6 @@ func (w *Window) applyViewport() {
 	}
 }
 
-// roleDestroy is role_destroy.
 func (w *Window) roleDestroy() {
 	if w.frameCB != nil {
 		_ = w.frameCB.Destroy()
@@ -1508,7 +1497,7 @@ func (w *Window) surfaceExtensionsDestroy() {
 	}
 }
 
-// configureSize is configure_size: a configure's size in logical units.
+// configureSize applies the configured dimensions in logical units.
 func (w *Window) configureSize(cw, ch int32) {
 	if cw > 0 && ch > 0 {
 		w.mu.Lock()
@@ -1542,7 +1531,7 @@ func (win *Window) configureSurface(xs *xdg.Surface, serial uint32) {
 	win.mu.Unlock()
 }
 
-// setFrame is set_frame: server-side decorations, client-side for "override".
+// setFrame requests server-side decorations unless the window uses client-side framing.
 func (w *Window) setFrame() {
 	win := w
 	win.mu.Lock()
@@ -1574,7 +1563,7 @@ func Quit() {
 	g.signal()
 }
 
-// KeepAlive is the g_keep_alive read.
+// KeepAlive reports whether the loop continues without an open window.
 func KeepAlive() bool {
 	g.loopMu.Lock()
 	defer g.loopMu.Unlock()
@@ -1582,14 +1571,14 @@ func KeepAlive() bool {
 	return g.keepAlive
 }
 
-// SetKeepAlive is bk_wl_window_set_keep_alive.
+// SetKeepAlive controls whether the loop continues without an open window.
 func SetKeepAlive(on bool) {
 	g.loopMu.Lock()
 	g.keepAlive = on
 	g.loopMu.Unlock()
 }
 
-// StopCheck is the g_stop read.
+// StopCheck returns the current loop stop predicate, or nil if unset.
 func StopCheck() func() bool {
 	g.loopMu.Lock()
 	defer g.loopMu.Unlock()
@@ -1597,14 +1586,14 @@ func StopCheck() func() bool {
 	return g.stop
 }
 
-// SetStopCheck is bk_wl_window_set_stop_check.
+// SetStopCheck sets the loop stop predicate or clears it with nil.
 func SetStopCheck(stop func() bool) {
 	g.loopMu.Lock()
 	g.stop = stop
 	g.loopMu.Unlock()
 }
 
-// WakeInit is bk_wl_window_wake_init: cb runs on the loop after a Wake.
+// WakeInit stores the wake callback and always returns true.
 func WakeInit(cb func()) bool {
 	g.loopMu.Lock()
 	g.wakeCB = cb
@@ -1613,14 +1602,14 @@ func WakeInit(cb func()) bool {
 	return true
 }
 
-// Wake is bk_wl_window_wake: thread-safe, wakes the loop.
+// Wake signals the event loop from any goroutine.
 func Wake() {
 	g.signal()
 }
 
 // -- display and registry --
 
-// openDisplay is open_display: connect once and bind what a window needs.
+// openDisplay connects once and binds the globals needed to create windows.
 func (h *hostState) openDisplay() bool {
 	h.syncMode = true
 	display, err := wl.Connect("")
@@ -1694,7 +1683,7 @@ func (h *hostState) initInput() {
 	h.repeatDelay = 600
 }
 
-// roundtrip is wl_display_roundtrip: sync and dispatch until done.
+// roundtrip dispatches events until the display acknowledges the sync request.
 func (h *hostState) roundtrip() error {
 	cb, err := h.display.Sync()
 	if err != nil {
@@ -1715,7 +1704,7 @@ func (h *hostState) roundtrip() error {
 	return nil
 }
 
-// bindGlobal is wl_registry.bind; the upstream binding pads the string length.
+// bindGlobal encodes wl_registry.bind with the interface length excluding padding.
 func (h *hostState) bindGlobal(name uint32, iface string, version uint32, obj wl.Proxy) error {
 	strLen := len(iface) + 1
 	pad := (strLen + 3) &^ 3
@@ -1734,7 +1723,6 @@ func (h *hostState) bindGlobal(name uint32, iface string, version uint32, obj wl
 	return h.registry.Context().WriteMsg(buf, nil)
 }
 
-// registryGlobal is registry_global.
 func (h *hostState) registryGlobal(name uint32, iface string, version uint32) {
 	bind := func(obj wl.Proxy, iface string, v uint32) {
 		if err := h.bindGlobal(name, iface, v, obj); err != nil {

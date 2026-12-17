@@ -1,6 +1,6 @@
 //go:build linux
 
-// X11 legacy keysym -> Unicode, from keysymdef.h/XF86keysym.h comments.
+// Unicode mappings for legacy X11 keysyms.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package x11

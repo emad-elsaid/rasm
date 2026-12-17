@@ -34,7 +34,7 @@ func TestHSVCircle_Drag(t *testing.T) {
 	require.InDelta(t, 1.0/3, p.HSV()[0], 0.02)
 	require.InDelta(t, 1, p.HSV()[1], 0.02)
 
-	// wheel over a part steps the value (Blender's 0.05 per notch)
+	// Each wheel notch changes the value by 0.05.
 	p.SetHSV(p.HSV()[0], p.HSV()[1], 0.5)
 	area.Wheel(&kit.InputEvent{Delta: 2})
 	require.InDelta(t, 0.6, p.HSV()[2], 1e-5)

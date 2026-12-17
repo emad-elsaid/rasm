@@ -1,7 +1,3 @@
-// Tests for the screen/area/region subsystem: layout shapes, the area
-// operators, action zones and edge resizing, region properties and layout,
-// maximize/focus, the saved layout, event payloads and drawn pixels.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package screenmodel
@@ -123,7 +119,7 @@ func TestScreen_Arrange(t *testing.T) {
 	hdr, main := headerOf(t, a)
 	r.layout()
 	require.Equal(t, "areaheader", hdr.Type())
-	require.Equal(t, kit.NewRect(0, 0, 600, 26), kit.NodeRect(hdr)) // headerY at scale 1
+	require.Equal(t, kit.NewRect(0, 0, 600, 26), kit.NodeRect(hdr)) // header height at scale 1
 	require.Equal(t, kit.NewRect(0, 26, 600, 400), kit.NodeRect(main))
 	require.Equal(t, RgnHeader, rgnOf(hdr).Type)
 	require.Equal(t, RgnAlignTop, rgnOf(hdr).Alignment)
@@ -274,7 +270,7 @@ func TestArea_Arrange(t *testing.T) {
 
 		require.Equal(t, kit.NewRect(0, 0, 600, 26), kit.NodeRect(hdr))
 		// the sidebar overlaps the main region, so the main keeps its width
-		require.Equal(t, kit.NewRect(320, 26, 600, 400), kit.NodeRect(sb)) // UI_SIDEBAR_PANEL_WIDTH
+		require.Equal(t, kit.NewRect(320, 26, 600, 400), kit.NodeRect(sb))
 		require.Equal(t, kit.NewRect(0, 26, 600, 400), kit.NodeRect(main))
 
 		// flip the header to the bottom
@@ -301,7 +297,7 @@ func TestArea_Arrange(t *testing.T) {
 		require.True(t, a.Add(ch))
 		require.True(t, RegionSetSide(ch, "left"))
 		r.layout()
-		require.Equal(t, 200, ch.W) // RGN_TYPE_CHANNELS prefsizex
+		require.Equal(t, 200, ch.W)
 		require.Equal(t, kit.NewRect(200, 0, 600, 374), kit.NodeRect(main))
 	})
 
@@ -417,7 +413,7 @@ func TestArea_ForwardEvent(t *testing.T) {
 		require.Equal(t, float64(AreaNew), e.b)
 		require.NotNil(t, findEvent(ev, r.scr, kit.EvChange))
 
-		// closing emits BK_AREA_CLOSE on the area with its index
+		// The close event carries the area's index.
 		r.take()
 		require.True(t, AreaClose(left))
 		ev = r.take()
@@ -425,7 +421,7 @@ func TestArea_ForwardEvent(t *testing.T) {
 		require.NotNil(t, e)
 		require.Equal(t, float64(AreaClosed), e.b)
 
-		// a region resize drag emits BK_EV_RESIZE on the region: a = size, b = hidden
+		// The region resize event carries size in a and hidden state in b.
 		sb := sidebar.New(sidebar.Opt{}).BaseWidget()
 		require.True(t, a.Add(sb))
 		r.layout()
@@ -557,8 +553,7 @@ func TestScreen_ResizeOnly(t *testing.T) {
 	screen.SetResizeOnly(true)
 	require.True(t, screen.ResizeOnly())
 	r.layout()
-	// an area only rearranges when its rect moves or it is marked stale;
-	// a relayout of it drops the action zones in resize-only mode
+	// Resize-only mode drops action zones when the area moves or becomes stale and lays out again.
 	kit.Relayout(r.scr.area(0))
 	r.layout()
 	require.Empty(t, a.azones)

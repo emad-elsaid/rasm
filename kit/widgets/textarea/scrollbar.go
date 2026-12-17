@@ -6,12 +6,10 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-// taBarShown is ta_bar_shown.
 func taBarShown(n *Textarea) bool {
 	return taWraps(n) && n.nlines > visibleLines(n)
 }
 
-// taBarRects is ta_bar_rects.
 func taBarRects(n *Textarea) (track, thumb kit.Rect) {
 	pad, bw := taBarPad(n), taBarW(n)
 	top := n.Y + pad
@@ -26,7 +24,7 @@ func taBarRects(n *Textarea) (track, thumb kit.Rect) {
 	return track, thumb
 }
 
-// taBarTo is ta_bar_to: the thumb follows the mouse at y.
+// taBarTo moves the thumb to follow the pointer at y.
 func taBarTo(n *Textarea, y int) {
 	pad := taBarPad(n)
 	h := max(1, n.H-2*pad)

@@ -1,4 +1,3 @@
-// Widget tree and common properties from kit/intern/kit_core.c.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
@@ -13,26 +12,25 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/anim"
 )
 
-// Version reports the library version (BUI_KIT_VERSION), matching the
-// upstream API version this port targets.
+// Version is the library version in major.minor.patch form.
 const Version = "0.6.0"
 
-// VersionParts decomposes the version (BK_version is VersionInt).
+// VersionParts returns the major, minor and patch numbers.
 func VersionParts() (major, minor, patch int) {
 	return 0, 6, 0
 }
 
-// VersionInt is BUI_KIT_VERSION: major*10000+minor*100+patch.
+// VersionInt encodes the version as major*10000 + minor*100 + patch.
 func VersionInt() int {
 	return 600
 }
 
-// VersionAtLeast is BUI_KIT_VERSION_AT_LEAST.
+// VersionAtLeast reports whether the library meets the requested minimum version.
 func VersionAtLeast(major, minor, patch int) bool {
 	return VersionInt() >= major*10000+minor*100+patch
 }
 
-// Event kinds delivered to Base.On and Context.On (BK_EV_*).
+// Event kinds delivered to Base.On and Context.On.
 const (
 	EvChange   = 1 + iota // the node's value changed
 	EvClick               // button pressed
@@ -63,7 +61,7 @@ const (
 	EvGesture // A = the amount
 )
 
-// Modifier / button state bits for input calls (BK_*).
+// Modifier / button state bits for input calls.
 const (
 	Shift     = 1
 	Ctrl      = 2
@@ -74,7 +72,7 @@ const (
 	FromTouch = 64
 )
 
-// Mouse cursors requested through Host.SetCursor (BK_CURSOR_*).
+// Mouse cursors requested through Host.SetCursor.
 const (
 	CursorDefault = iota
 	CursorEW
@@ -91,32 +89,32 @@ const (
 	CursorProgress
 )
 
-// Rect is BKRect: screen space, y down, max exclusive.
+// Rect uses screen coordinates with y increasing downward and exclusive maximum edges.
 type Rect struct {
 	Xmin, Ymin, Xmax, Ymax int
 }
 
-// R returns the rect {x, y, x+w, y+h} (bk_rect).
+// R returns the rectangle from (x, y) up to but excluding (x+w, y+h).
 func R(x, y, w, h int) Rect {
 	return Rect{x, y, x + w, y + h}
 }
 
-// W is the rect's width (bk_rw).
+// W returns the width in pixels.
 func (r Rect) W() int {
 	return r.Xmax - r.Xmin
 }
 
-// H is the rect's height (bk_rh).
+// H returns the height in pixels.
 func (r Rect) H() int {
 	return r.Ymax - r.Ymin
 }
 
-// Inside is BLI_rcti_isect_pt over the max-exclusive rect.
+// Inside reports whether the point lies within the rectangle, excluding the maximum edges.
 func (r Rect) Inside(x, y int) bool {
 	return x >= r.Xmin && x < r.Xmax && y >= r.Ymin && y < r.Ymax
 }
 
-// Corner flags (Blender's CNR_*; "top" = screen top).
+// Corner flags use screen coordinates, with top at the smaller y value.
 const (
 	CnrTL  = 1
 	CnrTR  = 2
@@ -204,7 +202,7 @@ func (n *Base) SetLayoutHidden(hidden bool) {
 	}
 }
 
-// Enabled is NODE_ENABLED.
+// Enabled reports whether the widget is enabled for interaction.
 func (n *Base) Enabled() bool {
 	return n.enabled
 }
@@ -220,7 +218,7 @@ func (n *Base) Lineage() iter.Seq[*Base] {
 	}
 }
 
-// Widget flags (CLS_*).
+// Widget flags.
 const (
 	ClsInteractive = 1 << 0
 	ClsValue       = 1 << 1
@@ -284,13 +282,12 @@ func constructedBase(w Widget) *Base {
 	return n
 }
 
-// Type is BK_node_type.
+// Type returns the widget type name from its metadata.
 func (n *Base) Type() string {
 	return n.Meta.Name
 }
 
-// The natural-size epoch (g_epoch): a node's cached size is valid while
-// NatGen equals it; 0 is stale.
+// Cached natural sizes are valid only when NatGen matches the current epoch.
 var gEpoch atomic.Int32
 
 // The first epoch is 1 so a zero NatGen always means stale.
@@ -298,12 +295,12 @@ func init() {
 	gEpoch.Store(1)
 }
 
-// MeasureReset is bk_measure_reset: every node measures again.
+// MeasureReset invalidates cached measurements for all widgets.
 func MeasureReset() {
 	gEpoch.Add(1)
 }
 
-// Ctx is bk_ctx: the context a node lives in.
+// Ctx returns the context containing the widget, or nil if detached.
 func (n *Base) Ctx() *Context {
 	for ; n != nil; n = n.Parent {
 		if n.CtxRoot != nil {
@@ -314,13 +311,12 @@ func (n *Base) Ctx() *Context {
 	return nil
 }
 
-// Add appends a child (bk_node_add).
+// Add appends a child, moving it from its previous parent if necessary.
 func (parent *Base) Add(child Widget) bool {
 	return parent.AddAt(child, -1)
 }
 
-// AddAt is BK_node_add: child joins at index (-1: the end), moving
-// from its current parent when it has one.
+// AddAt reparents a child at index, with -1 placing it last.
 func (parent *Base) AddAt(w Widget, index int) bool {
 	if parent == nil || parent.Widget == nil {
 		return false
@@ -357,7 +353,7 @@ func (parent *Base) AddAt(w Widget, index int) bool {
 	return true
 }
 
-// Remove is BK_node_remove.
+// Remove detaches w if it is a direct child.
 func (parent *Base) Remove(w Widget) {
 	if parent == nil || w == nil {
 		return
@@ -366,13 +362,11 @@ func (parent *Base) Remove(w Widget) {
 	if child == nil || child.Parent != parent {
 		return
 	}
-	// the detached hook may tell the host (BK_EV_CHANGE), whose handler
-	// may free the child
+	// A change handler called by the detach hook may free the child.
 	nodeDetach(child)
 }
 
-// Move is BK_node_move: reorder inside one parent; the child never
-// leaves, so it keeps focus, a text edit and its context.
+// Move reorders a child within its parent without interrupting focus or text editing.
 func (parent *Base) Move(w Widget, index int) bool {
 	if w == nil {
 		return false
@@ -409,7 +403,7 @@ func (parent *Base) Move(w Widget, index int) bool {
 	return true
 }
 
-// ChildCount is BK_node_child_count.
+// ChildCount returns the number of direct children.
 func (n *Base) ChildCount() int {
 	return len(n.Kids)
 }
@@ -443,9 +437,7 @@ func (n *Base) Child(i int) Widget {
 	return nil
 }
 
-// nodeDetach takes a child out of its parent (kit_core.c's node_detach):
-// the detach hook runs while it is still a child, the context forgets
-// it, what it showed goes, and the parent relayouts.
+// Run the detach hook while still attached, then clear interaction state and redraw the old bounds.
 func nodeDetach(child *Base) {
 	p := child.Parent
 	if p == nil {
@@ -470,17 +462,17 @@ func nodeDetach(child *Base) {
 	}
 }
 
-// Invalidate is BK_node_invalidate: redraw what the node shows.
+// Invalidate requests a redraw of the widget's bounds and overhang.
 func (n *Base) Invalidate() {
 	Invalidate(n)
 }
 
-// Relayout is BK_node_relayout: measure it again.
+// Relayout invalidates measurements and requests a layout pass.
 func (n *Base) Relayout() {
 	Relayout(n)
 }
 
-// Stale is bk_stale: the node and its ancestors measure again.
+// Stale invalidates cached measurements for the widget and its ancestors.
 func (n *Base) Stale() {
 	for ; n != nil; n = n.Parent {
 		n.NatGen = 0
@@ -488,15 +480,13 @@ func (n *Base) Stale() {
 	}
 }
 
-// Free is BK_node_free's observable contract: detach, release refs.
-// Go's GC owns the memory; the tree surgery matters because hosts and
-// hooks still hold nodes until this returns.
+// Free detaches the widget, stops its motions and recursively frees unretained children.
 func (n *Base) Free() {
 	if n == nil {
 		return
 	}
 	ctx := n.Ctx()
-	anim.KillTarget(n, -1) // its motions go with it (bk_anim_kill_target)
+	anim.KillTarget(n, -1)
 	if hooks := a11yHooks.Load(); hooks != nil && hooks.NodeFree != nil {
 		hooks.NodeFree(n)
 	}
@@ -526,9 +516,9 @@ func (n *Base) Free() {
 	n.Kids = nil
 
 	for _, c := range kids {
-		c.Parent = nil // C clears the parent before freeing: no detach hooks
+		c.Parent = nil // Clear the parent first to skip detach hooks.
 		if !c.Retained {
-			c.Free() // BK_node_free's ref-less children are freed recursively
+			c.Free()
 			continue
 		}
 	}
@@ -537,7 +527,7 @@ func (n *Base) Free() {
 	}
 }
 
-// IsWithin is bk_is_within: n is subtree or inside it.
+// IsWithin reports whether the widget is subtree or one of its descendants.
 func (n *Base) IsWithin(subtree *Base) bool {
 	for ; n != nil; n = n.Parent {
 		if n == subtree {
@@ -548,7 +538,7 @@ func (n *Base) IsWithin(subtree *Base) bool {
 	return false
 }
 
-// ClampD is BK_CLAMP for float64: NaN keeps v.
+// ClampD limits v to [lo, hi], leaving a NaN value unchanged.
 func ClampD(v, lo, hi float64) float64 {
 	if v < lo {
 		return lo
@@ -593,10 +583,7 @@ func (v *TextInput) followEdit() {
 	editor.Edit = fresh
 }
 
-// TextEdit, Geom, Region and Context are defined with their ports;
-// placeholders keep the foundation compiling until then.
-
-// TextEdit is the state of an active text edit (BKTextEdit, kit_edit.c).
+// TextEdit holds text, selection, composition and undo state for an active edit.
 type TextEdit struct {
 	Text   string
 	Len    int
@@ -612,7 +599,7 @@ type TextEdit struct {
 	blinkCaret, blinkLen int
 }
 
-// NewTextEdit is bk_te_new.
+// NewTextEdit seeds undo history with text and optionally selects it all.
 func NewTextEdit(text string, selectAll bool) *TextEdit {
 	te := &TextEdit{Text: text, Len: len(text), Anchor: -1}
 	if selectAll {
@@ -621,14 +608,13 @@ func NewTextEdit(text string, selectAll bool) *TextEdit {
 	} else {
 		te.Caret = len(text)
 	}
-	// ui_textedit_begin: create the stack and push the initial string
 	te.Undo = NewTextUndo()
 	te.Undo.Push(te.Text, te.Caret)
 
 	return te
 }
 
-// Geom is BKGeom: a child's geometry-manager info (pack, grid, place).
+// Geom stores a child's pack, grid or place layout settings.
 type Geom struct {
 	Region                     *Region
 	Manager                    int

@@ -1,7 +1,5 @@
 //go:build !noanim
 
-// Springs and inertia, as Motion defines them, solved in closed form (port of anim/spring.c).
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package anim
@@ -10,18 +8,18 @@ import "math"
 
 const piD = 3.14159265358979323846
 
-// Spring is BKSpring.
+// Spring describes a damped spring and its settling thresholds.
 type Spring struct {
 	Stiffness float32 // 100
 	Damping   float32 // 10
 	Mass      float32 // 1
 	Velocity  float32 // units per second at the start
-	// settled within these (0: Motion's defaults for the distance)
+	// Zero thresholds use distance-dependent defaults.
 	RestDelta float32
 	RestSpeed float32
 }
 
-// Inertia is BKInertia.
+// Inertia configures velocity decay and optional spring bounds.
 type Inertia struct {
 	Velocity        float32 // units per second
 	Power           float32 // 0.8
@@ -32,14 +30,13 @@ type Inertia struct {
 	RestDelta       float32 // 0.5
 }
 
-// DefaultSpring is BK_spring_default.
+// DefaultSpring returns a unit-mass spring with stiffness 100 and damping 10.
 func DefaultSpring() Spring {
 	return Spring{Stiffness: 100.0, Damping: 10.0, Mass: 1.0}
 }
 
-// SpringBounce is BK_spring_bounce: how bouncy (0 none .. 1) and the time it takes.
+// SpringBounce builds a spring from bounce in [0, 1] and visual duration in seconds.
 func SpringBounce(bounce, visualDuration float32) Spring {
-	// Motion: root = 2 pi / (visualDuration * 1.2); stiffness = root^2; damping = 2*ClampI(0.05,1,1-bounce)*sqrt(stiffness)
 	s := DefaultSpring()
 	root := 2.0 * piD / (max(0.01, float64(visualDuration)) * 1.2)
 	s.Stiffness = float32(root * root)
@@ -52,9 +49,9 @@ func angular(f, ratio float64) float64 {
 	return f * math.Sqrt(1.0-ratio*ratio)
 }
 
-// SpringDuration is BK_spring_duration: Motion's findSpring, settling in duration with bounce.
+// SpringDuration fits a spring to a settling time in seconds and a bounce factor.
 func SpringDuration(duration, bounce, velocity, mass float32) Spring {
-	// Motion's findSpring: the frequency whose envelope reaches safe_min at duration, by Newton from 5/duration
+	// Newton iteration finds the frequency whose envelope reaches safeMin at duration.
 	const safeMin = 0.001
 	v := float64(velocity)
 	ratio := clampD(1.0-float64(bounce), 0.05, 1.0)
@@ -316,7 +313,7 @@ func responseExit(f *response, th float64) float64 {
 	return exitDecay(f, th)
 }
 
-// Settle is BK_spring_settle: when it settles (seconds, at most 20).
+// Settle estimates the settling time in seconds, capped at 20.
 func (s *Spring) Settle(from, to float32) float64 {
 	if !isFinite32(s.Stiffness) || !isFinite32(s.Damping) || !isFinite32(s.Mass) {
 		return 0
@@ -343,7 +340,7 @@ func (s *Spring) natural() (w0, zeta float64) {
 	return math.Sqrt(k / m), c / (2.0 * math.Sqrt(k*m))
 }
 
-// rest is Motion's rest thresholds: finer for small distances.
+// Shorter distances use finer settling thresholds.
 func (s *Spring) rest(from, to float32) (delta, speed float64) {
 	granular := float32(math.Abs(float64(to-from))) < 5.0
 	switch {
@@ -367,7 +364,7 @@ func (s *Spring) rest(from, to float32) (delta, speed float64) {
 	return delta, speed
 }
 
-// DefaultInertia is BK_inertia_default.
+// DefaultInertia returns unbounded inertia with the given initial velocity in units per second.
 func DefaultInertia(velocity float32) Inertia {
 	return Inertia{
 		Velocity:        velocity,
@@ -381,7 +378,7 @@ func DefaultInertia(velocity float32) Inertia {
 	}
 }
 
-// One value driven by physics (motion.c's spring and inertia tracks).
+// A single spring or inertia track.
 
 type physics struct {
 	kind      int // MotionSpringKind / MotionInertiaKind
@@ -436,7 +433,7 @@ func newPhysics(kind int, s *Spring, in *Inertia, from, to float32) physics {
 
 		return ph
 	}
-	// settled when the decay is within rest_delta
+	// Decay settles within RestDelta.
 	a := float32(math.Abs(float64(ph.amplitude)))
 	rd := max(1e-4, in.RestDelta)
 	if a > rd {

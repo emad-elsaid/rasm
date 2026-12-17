@@ -81,7 +81,7 @@ func (w *Text) Drag(e *kit.InputEvent) int {
 	return 1
 }
 
-// Key is text_key.
+// Key handles editing shortcuts and text input.
 func (w *Text) Key(e *kit.InputEvent) int {
 	if w.Edit == nil {
 		if kit.ValueKey(w, e) {
@@ -131,17 +131,17 @@ func (w *Text) Key(e *kit.InputEvent) int {
 	return 1
 }
 
-// CursorAt is text_cursor_at.
+// CursorAt returns the text insertion cursor.
 func (w *Text) CursorAt(x, y int) int {
 	return kit.CursorText
 }
 
-// Measure is text_measure.
+// Measure reserves seven widget units by one.
 func (w *Text) Measure(rd *kit.Renderer) (int, int) {
 	return 7 * rd.Unit(), rd.Unit()
 }
 
-// nodeMaskString is the node mask as the C's NUL-terminated char array.
+// nodeMaskString returns an empty string when masking is disabled.
 func nodeMaskString(m rune) string {
 	if m == 0 {
 		return ""
@@ -150,7 +150,7 @@ func nodeMaskString(m rune) string {
 	return string(m)
 }
 
-// Draw is text_draw.
+// Draw paints the field and its optionally masked text.
 func (w *Text) Draw(rd *kit.Renderer) {
 	r := kit.NodeRect(w)
 	inset := w.inset(rd)

@@ -42,7 +42,6 @@ type Value struct {
 	Obj  []Member
 }
 
-// Limits mirror kit_json.c MAX_INPUT, MAX_NODES and MAX_DEPTH.
 const (
 	maxInput  = 16 << 20
 	maxValues = 200000
@@ -69,7 +68,7 @@ type parser struct {
 	nodes int
 }
 
-// Parse decodes one JSON value subject to BUI size and nesting limits.
+// Parse decodes one JSON value subject to size and nesting limits.
 func Parse(data []byte) (*Value, error) {
 	if len(data) > maxInput {
 		return nil, fmt.Errorf("input larger than %d bytes", maxInput)
@@ -117,7 +116,7 @@ func (p *parser) parseValue(depth int) (*Value, error) {
 		if err != nil && !errors.Is(err, strconv.ErrRange) {
 			return nil, err
 		}
-		// kit_json.c rejects non-finite numbers; underflow to zero is finite.
+		// Underflow to zero is finite and allowed.
 		if math.IsInf(f, 0) || math.IsNaN(f) {
 			return nil, fmt.Errorf("bad number: %s", t)
 		}

@@ -45,7 +45,7 @@ func (b *Checkbox) Draw(rd *kit.Renderer) {
 	}
 	w := kit.WidgetState(&rd.Theme.Option, st)
 	rd.WidgetOptionbut(&w, &r, st)
-	// widget_optionbut set the text space; BUT_NO_TEXT_PADDING: nothing more
+	// The checkbox already reserved space for the label.
 	rd.TextInPad(r, b.Label, w.Text, kit.AlignLeft, false, 0)
 }
 

@@ -62,7 +62,7 @@ func TestIDSelectorValue(t *testing.T) {
 	require.Equal(t, 1, unlinked)
 	require.Len(t, IDSelectorItems(sel), 4)
 
-	// an empty selection duplicates the upstream "Data" base name
+	// An empty selection uses "Data" as the base name.
 	kit.Click(dup)
 	require.Equal(t, "Data.001", IDSelectorValue(sel))
 	require.Contains(t, IDSelectorItems(sel), "Data.001")

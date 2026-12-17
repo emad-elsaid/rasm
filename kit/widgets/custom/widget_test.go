@@ -292,7 +292,7 @@ func TestCustom_RunCustomFrame(t *testing.T) {
 	n.RequestFrame(1)
 	require.NotEmpty(t, fire)
 
-	// the wake is due: BK_timer fires it, then frames and renders
+	// A due timer fires before the next frame renders.
 	fire[len(fire)-1]()
 
 	require.True(t, ctx.Animating())
@@ -315,9 +315,7 @@ func TestCustom_SetContent(t *testing.T) {
 		require.Equal(t, n, cls.freed)
 	})
 
-	// Two independent contexts may create, render and free custom nodes on
-	// their own goroutines: the shared registry is read through locked
-	// snapshots and a frame walk never touches another context's nodes.
+	// Each context walks only its own nodes and reads locked snapshots of the shared registry.
 	t.Run("CustomNodesAcrossContextsAreRaceFree", func(t *testing.T) {
 		var wg sync.WaitGroup
 

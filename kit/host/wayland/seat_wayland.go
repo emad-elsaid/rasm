@@ -25,7 +25,7 @@ type touchProxy struct {
 	h *hostState
 }
 
-// surfaceByID is find_window by wl_surface id.
+// surfaceByID finds the window with the given wl_surface ID.
 func (h *hostState) surfaceByID(id uint32) *wl.Surface {
 	if id == 0 {
 		return nil
@@ -173,7 +173,7 @@ func (t *touchProxy) Release() error {
 	return writeIDs(t, 1)
 }
 
-// newSeatDevice creates and registers one hand-dispatched seat object.
+// newPointer registers a proxy for the seat's pointer events.
 func (h *hostState) newPointer() *pointerProxy {
 	p := &pointerProxy{h: h}
 	p.SetContext(h.display.Context())

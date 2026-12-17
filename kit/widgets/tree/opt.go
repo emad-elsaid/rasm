@@ -9,7 +9,7 @@ import (
 // Opt configures a tree widget.
 type Opt struct {
 	kit.Opt
-	Rows     int      // visible rows; 0 keeps upstream's 8
+	Rows     int      // visible rows; 0 uses 8
 	Columns  []string // outliner toggle columns: hide, select, render, lock
 	OnChange func(item *TreeItem)
 	OnToggle func(item *TreeItem, column string, value bool)

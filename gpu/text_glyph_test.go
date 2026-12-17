@@ -127,7 +127,7 @@ func TestMeasureText(t *testing.T) {
 	})
 
 	t.Run("SyntheticBoldWidensAdvance", func(t *testing.T) {
-		// glyph_walk adds the embolden per glyph: bold measures wider
+		// Synthetic bold widens each glyph advance.
 		plain, _ := MeasureText("", 0, 16, "Hi")
 		bold, ok := MeasureText("", FontBold, 16, "Hi")
 		require.True(t, ok)

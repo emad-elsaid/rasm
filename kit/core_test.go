@@ -1,4 +1,3 @@
-// Tests for the kit node foundation, against the C behavior.
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 

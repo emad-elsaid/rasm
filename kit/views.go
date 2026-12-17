@@ -1,8 +1,3 @@
-// The undo stack, the scrolled-view machinery and the popup list:
-// the rest of upstream kit_core.c's shared machinery. Faithful port
-// of bk_undo_record/BK_undo/BK_redo/undo_forget, view_of/
-// bk_view_fractions/bk_views_check, and the popup open/close stack.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
@@ -16,10 +11,9 @@ const (
 	UndoColor  = 2
 )
 
-// maxUndo is BK_MAX_UNDO.
 const maxUndo = 128
 
-// undoEntry is BKUndo: the "before" and "after" of one node's edit.
+// undoEntry stores one widget's state before and after an edit.
 type undoEntry struct {
 	node        *Base
 	kind        int
@@ -131,8 +125,7 @@ func undoApply(ctx *Context, u *undoEntry, slot int) {
 	ctx.InUndo = false
 }
 
-// UndoOnce is BK_undo: one step back, the whole interaction group at
-// once.
+// UndoOnce reverses one interaction group and reports whether any changes were undone.
 func (ctx *Context) UndoOnce() bool {
 	if ctx.UndoPos == 0 {
 		return false
@@ -149,7 +142,7 @@ func (ctx *Context) UndoOnce() bool {
 	return true
 }
 
-// RedoOnce is BK_redo.
+// RedoOnce reapplies one interaction group and reports whether any changes were redone.
 func (ctx *Context) RedoOnce() bool {
 	if ctx.UndoPos >= ctx.NUndo {
 		return false
@@ -164,12 +157,12 @@ func (ctx *Context) RedoOnce() bool {
 	return true
 }
 
-// UndoDepth is BK_undo_depth.
+// UndoDepth returns the number of undo and redo entries, counting each edit separately.
 func (ctx *Context) UndoDepth() (undo, redo int) {
 	return ctx.UndoPos, ctx.NUndo - ctx.UndoPos
 }
 
-// undoForget is undo_forget: a leaving subtree's steps are dropped.
+// undoForget drops the history of a departing subtree.
 func (ctx *Context) undoForget(subtree *Base) {
 	w := 0
 	pos := ctx.UndoPos
@@ -241,14 +234,12 @@ func viewSetFirst(n *Base, axis, first int) {
 	}
 }
 
-// notify is the C's Notify pair.
 type notify struct {
 	node *Base
 	kind int
 }
 
-// viewsCheck is bk_views_check: tell the host what layout and input
-// changed — a widget's geometry (Tk's <Configure>) and scrolled views.
+// viewsCheck notifies the host of geometry and scroll changes after walking the tree.
 func (ctx *Context) viewsCheck() {
 	if (!ctx.viewWatchers() && !ctx.configurePending) || ctx.Root == nil {
 		return
@@ -266,15 +257,14 @@ func (ctx *Context) viewsCheck() {
 	}
 }
 
-// viewWatchers is the C's g_view_watchers: > 0 once any node asked
-// for view events.
+// viewWatchers tracks subscriptions to view events.
 var viewWatchers int
 
 func (ctx *Context) viewWatchers() bool {
 	return viewWatchers > 0
 }
 
-const maxNotify = 128 // Notify changed[128]
+const maxNotify = 128
 
 func appendNotifications(out []notify, n *Base) []notify {
 	if len(out) >= maxNotify {
@@ -303,11 +293,10 @@ func appendNotifications(out []notify, n *Base) []notify {
 
 // -- popups ----------------------------------------------------------
 
-// maxPopups is BK_MAX_POPUPS: at the cap the new popup is freed.
+// New popups are freed when the stack is full.
 const maxPopups = 16
 
-// OpenPopup is bk_open_popup: a popup joins the stack above its owner
-// (nested popups close their younger siblings first).
+// OpenPopup closes popups above the parent before adding the new popup to the stack.
 func (ctx *Context) OpenPopup(w, anchor, parent Widget) {
 	popup, owner, parentPopup := BaseOf(w), BaseOf(anchor), BaseOf(parent)
 	if parentPopup == nil { // opened from inside a popup: nest under it
@@ -343,7 +332,7 @@ func (ctx *Context) OpenPopup(w, anchor, parent Widget) {
 	}
 }
 
-// ClosePopupsAfter is bk_close_popups_after: keep 0..index+1.
+// ClosePopupsAfter closes everything above widget, or all popups if widget is absent.
 func (ctx *Context) ClosePopupsAfter(widget Widget) {
 	after := BaseOf(widget)
 	keep := 0
@@ -360,7 +349,7 @@ func (ctx *Context) ClosePopupsAfter(widget Widget) {
 		if owner != nil {
 			Invalidate(owner)
 		}
-		// free_popup: only the popover panel's body is borrowed
+		// Return the borrowed panel body to its owner before freeing the popup.
 		if p.Has(CapBorrowedBody) && len(p.Kids) > 0 {
 			body := p.Kids[0]
 			p.Kids = nil
@@ -372,12 +361,12 @@ func (ctx *Context) ClosePopupsAfter(widget Widget) {
 	ctx.Request()
 }
 
-// ClosePopups is BK_close_popups.
+// ClosePopups closes the entire stack, topmost first.
 func (ctx *Context) ClosePopups() {
 	ctx.ClosePopupsAfter(nil)
 }
 
-// PopupIndex is bk_popup_index.
+// PopupIndex returns the widget's stack index or -1 if absent.
 func (ctx *Context) PopupIndex(widget Widget) int {
 	popup := BaseOf(widget)
 	for i, p := range ctx.Popups {
@@ -389,12 +378,12 @@ func (ctx *Context) PopupIndex(widget Widget) int {
 	return -1
 }
 
-// PopupCount is BK_popup_count.
+// PopupCount returns the number of open popups.
 func (ctx *Context) PopupCount() int {
 	return len(ctx.Popups)
 }
 
-// Popup is BK_popup.
+// Popup returns the popup at index i or nil if out of range.
 func (ctx *Context) Popup(i int) *Base {
 	if i >= 0 && i < len(ctx.Popups) {
 		return ctx.Popups[i]
@@ -403,7 +392,7 @@ func (ctx *Context) Popup(i int) *Base {
 	return nil
 }
 
-// PopupOwner is BK_popup_owner.
+// PopupOwner returns the owner of popup i or nil if out of range.
 func (ctx *Context) PopupOwner(i int) *Base {
 	if i >= 0 && i < len(ctx.Popups) {
 		return ctx.Popups[i].Parent

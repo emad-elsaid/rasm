@@ -2,7 +2,7 @@
 
 package anim
 
-// Target replaces BKAnimClass and its object pointer. Use a comparable type, usually a pointer.
+// Target exposes animated properties and must be comparable, typically a pointer.
 type Target interface {
 	AnimationValue(prop int) (value [4]float32, unit int, ok bool)
 	SetAnimationValue(prop int, value []float32, unit int)

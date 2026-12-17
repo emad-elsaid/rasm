@@ -156,7 +156,7 @@ func (n *Enum) Draw(rd *kit.Renderer) {
 			st |= kit.STAlignDown
 		}
 		w := kit.WidgetState(&rd.Theme.Radio, st)
-		rd.WidgetBut(&w, s, st, corners) // widget_radiobut
+		rd.WidgetBut(&w, s, st, corners)
 		label := labels[i]
 		if n.IconOnly {
 			label = ""

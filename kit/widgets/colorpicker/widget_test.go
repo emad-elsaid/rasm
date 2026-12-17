@@ -228,7 +228,7 @@ func TestColorPicker_HexChanged(t *testing.T) {
 		sw.Color = [4]float32{0.1, 0.2, 0.3, 0.6}
 		p := colorpicker.New(sw)
 
-		require.Equal(t, "#1A334D", p.Hex.Text) // bk_iround(v*255)
+		require.Equal(t, "#1A334D", p.Hex.Text) // Round the scaled value to the nearest byte.
 
 		// a valid hex sets the color; the alpha stays the picker's
 		p.Hex.Text = "#00ff00"

@@ -1,4 +1,3 @@
-// Tests for the string utilities, against the C behavior.
 // SPDX-License-Identifier: GPL-3.0-or-later
 package core
 
@@ -35,8 +34,7 @@ func TestStrCursorStepNextUTF8(t *testing.T) {
 		require.Equal(t, 0, pos) // and back over it
 	})
 
-	// A position inside a multibyte rune steps to the next rune start, and
-	// back to the leading byte; upstream's byte scan does the same.
+	// Inside a multibyte rune, forward finds the next rune and backward finds the lead byte.
 	t.Run("CursorStepInteriorOfMultibyte", func(t *testing.T) {
 		s := "héllo"
 		p, ok := StrCursorStepNextUTF8(s, 2) // the é continuation byte
@@ -71,7 +69,6 @@ func TestStrCursorStepNextUTF8(t *testing.T) {
 			require.LessOrEqual(t, end, len(s))
 			require.LessOrEqual(t, start, end)
 		}
-		// concrete upstream byte-walk parity for the invalid lead bytes
 		p, _ := StrCursorStepNextUTF8("\xff\xfea", 0)
 		require.Equal(t, 1, p)
 		p, _ = StrCursorStepPrevUTF8("\xff\xfea", 3)

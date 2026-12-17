@@ -12,7 +12,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/internal/geometry"
 )
 
-// Canvas item types (BK_ITEM_*).
+// Canvas item types.
 const (
 	ItemRect = iota
 	ItemOval
@@ -27,7 +27,7 @@ const (
 	ItemShadow
 )
 
-// CanvasItem stores display-list geometry and uses gpu.Pixmap for BKCanvasItem image references.
+// CanvasItem describes a drawable shape, text run or pixmap in canvas coordinates.
 type CanvasItem struct {
 	ID                  int
 	Type                int
@@ -105,7 +105,7 @@ func (w *Canvas) Destroy() {
 	w.data = canvasData{}
 }
 
-// canvasFind is canvas_find: the item's position, -1 when absent.
+// canvasFind returns the item's index or -1 if absent.
 func canvasFind(d *canvasData, id int) int {
 	if !d.idxValid {
 		d.idx = make(map[int]int, len(d.items))
@@ -135,7 +135,7 @@ func pixmapFromRGBA(rgba []byte, iw, ih int) *gpu.Pixmap {
 			px[i] = 0xFF000000 | uint32(rgba[4*i])<<16 | uint32(rgba[4*i+1])<<8 | uint32(rgba[4*i+2])
 			continue
 		}
-		// x * a / 255, rounded (imb_premultiply_rgba)
+		// Round x * a / 255 to the nearest integer.
 		r := uint32(rgba[4*i])*a + 128
 		g := uint32(rgba[4*i+1])*a + 128
 		b := uint32(rgba[4*i+2])*a + 128
@@ -148,7 +148,7 @@ func pixmapFromRGBA(rgba []byte, iw, ih int) *gpu.Pixmap {
 	return &gpu.Pixmap{W: iw, H: ih, Format: gpu.PixmapARGB, PX: px}
 }
 
-// citemAssign is citem_assign: copy `item`, reusing its coordinate buffer.
+// citemAssign copies the item while reusing the coordinate buffer.
 func citemAssign(c *cItem, item *CanvasItem) {
 	c.it = *item
 	c.coords = append(c.coords[:0], item.Coords...)
@@ -177,7 +177,7 @@ func citemAssign(c *cItem, item *CanvasItem) {
 	}
 }
 
-// imageBox is citem_image_box: an image item's box in canvas space.
+// imageBox returns the image bounds in canvas coordinates.
 func (ci *cItem) imageBox() (b [4]float32, ok bool) {
 	it := &ci.it
 	p := it.Coords
@@ -345,21 +345,21 @@ func canvasStore(rd *kit.Renderer, n *Canvas, item *CanvasItem, replace bool) {
 	canvasDamage(rd, n, &d.items[i]) // where it is
 }
 
-// SetItem is BK_canvas_set_item: insert or replace by id.
+// SetItem replaces the item with the same ID or adds a new one.
 func (n *Canvas) SetItem(item *CanvasItem) {
 	if n != nil {
 		canvasStore(kit.RendererOf(n), n, item, true)
 	}
 }
 
-// AddItem is BK_canvas_add_item: no id lookup.
+// AddItem appends an item without checking for duplicate IDs.
 func (n *Canvas) AddItem(item *CanvasItem) {
 	if n != nil {
 		canvasStore(kit.RendererOf(n), n, item, false)
 	}
 }
 
-// citem_image_same uses the source path; borrowed pixmaps use pointer identity here.
+// Borrowed pixmaps compare by pointer identity.
 func citemImageSame(c *cItem, it *CanvasItem) bool {
 	return it.Pixmap != nil && len(it.RGBA) == 0 && c.img == it.Pixmap &&
 		c.it.Fit == it.Fit && c.it.Frame == it.Frame && c.it.Fade == it.Fade
@@ -420,7 +420,7 @@ func (n *Canvas) PutItem(index int, item *CanvasItem) {
 	d.idxValid = false                   // ids may have changed
 }
 
-// Truncate is BK_canvas_truncate.
+// Truncate keeps at most the first count items.
 func (n *Canvas) Truncate(count int) {
 	if n == nil {
 		return
@@ -438,7 +438,7 @@ func (n *Canvas) Truncate(count int) {
 	d.idxValid = false
 }
 
-// Delete is BK_canvas_delete; id < 0 drops all.
+// Delete removes an item by ID or clears the canvas for a negative ID.
 func (n *Canvas) Delete(id int) {
 	d := &n.data
 	rd := kit.RendererOf(n)
@@ -464,7 +464,7 @@ func (n *Canvas) Delete(id int) {
 	}
 }
 
-// Raise is BK_canvas_raise.
+// Raise moves an item to the top or bottom of the drawing order.
 func (n *Canvas) Raise(id int, toTop bool) {
 	d := &n.data
 	i := canvasFind(d, id)
@@ -489,7 +489,7 @@ func (n *Canvas) Raise(id int, toTop bool) {
 	}
 }
 
-// Count is BK_canvas_count.
+// Count returns the number of items on the canvas.
 func (n *Canvas) Count() int {
 	return len(n.data.items)
 }
@@ -531,7 +531,7 @@ func citemImageResolve(rd *kit.Renderer, ci *cItem, ox, oy float32) ([4]float32,
 	return b, !outsideX && !outsideY
 }
 
-// canvasItemDraw is canvas_item_draw: draw one item into the raster.
+// canvasItemDraw draws one item into the raster.
 func canvasItemDraw(rd *kit.Renderer, ci *cItem, ox, oy float32) {
 	r := rd.R
 	it := &ci.it
@@ -742,7 +742,7 @@ func (n *Canvas) Draw(rd *kit.Renderer) {
 	for i := range d.items {
 		ci := &d.items[i]
 		it := &ci.it
-		if it.Type == ItemPass { // effects and passes wait for the GPU phase
+		if it.Type == ItemPass { // The raster renderer skips effect passes.
 			continue
 		}
 		if small && outsideCanvasClip(rd, ci, ox, oy, clip) {
@@ -826,7 +826,7 @@ func (w *Canvas) DrawTree(rd *kit.Renderer) {
 	geometry.DrawTree(rd, &w.Base)
 }
 
-// textItemOrigin is text_item_origin: a text item's baseline from its anchor.
+// textItemOrigin computes the text baseline from its anchor.
 func textItemOrigin(it *CanvasItem, p []float32, ox, oy, size, tw float32) (x, y float32) {
 	asc := size * 0.72
 	x = ox + p[0] - float32(geometry.AnchorOffset(it.Anchor, int(tw), kit.AnchorW, kit.AnchorE))

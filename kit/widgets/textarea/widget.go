@@ -8,7 +8,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-// TextSpan is BKTextSpan: a styled byte range (Tk text tags).
+// TextSpan styles a byte range of text.
 type TextSpan struct {
 	Start, End int
 	Fg, Bg     [4]float32
@@ -16,7 +16,6 @@ type TextSpan struct {
 	HasBg      bool
 }
 
-// textareaData is TAData.
 type textareaData struct {
 	text        string
 	len         int

@@ -1,10 +1,3 @@
-// The frame loop: configure, render, the damage-region walk and the
-// region scrollbar. Faithful port of kit/intern/kit_core.c's
-// BK_configure/BK_render/render_frame/draw_region and
-// bk_scroller_rects/bk_scroller_draw/region_scroll_update_alpha.
-// Image polling lives in image.go; custom frames and the touch fling
-// step are wired here.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
@@ -18,7 +11,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 )
 
-// Configure is BK_configure: the window's size changed.
+// Configure updates the layout if the window size changed and reports whether it did.
 func (ctx *Context) Configure(w, h int) bool {
 	changed := w != ctx.WinW || h != ctx.WinH
 	if changed {
@@ -32,12 +25,12 @@ func (ctx *Context) Configure(w, h int) bool {
 	return changed
 }
 
-// NeedsRender is BK_needs_render.
+// NeedsRender reports whether layout or drawing is pending.
 func (ctx *Context) NeedsRender() bool {
 	return ctx.LayoutDirty || ctx.FullDirty || len(ctx.Dirty) > 0
 }
 
-// Render is BK_render: draw into r, returning the regions drawn.
+// Render draws into r and returns the number of regions drawn.
 func (ctx *Context) Render(r *gpu.Raster, w, h int, full bool) int {
 	frame := newRenderFrame(ctx, r, w, h)
 	ctx.RD.pushFrame(frame.renderer)
@@ -55,7 +48,7 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) int {
 	frame.renderer.Theme = ctx.ThemeSnapshot()
 	tickImages(ctx)
 	if !anim.HostClock() {
-		anim.Tick(NowSeconds()) // BK_anim_tick when the kit owns the clock
+		anim.Tick(NowSeconds()) // Advance animations when the kit owns the clock.
 	}
 	ctx.animStep()
 	ctx.touchFrame() // a fling's step (it scrolls: before the layout)
@@ -120,7 +113,7 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) int {
 	return regions
 }
 
-// rectOverlap is rect_overlap: a strict overlap, edges touching do not.
+// rectOverlap excludes rectangles that only touch at their edges.
 func rectOverlap(a, b Rect) bool {
 	return a.Xmin < b.Xmax && b.Xmin < a.Xmax && a.Ymin < b.Ymax && b.Ymin < a.Ymax
 }
@@ -142,8 +135,7 @@ func rectUnion(a, b Rect) Rect {
 	return a
 }
 
-// drawRegion is draw_region: the background, the root under the header
-// clip, the header, the region scrollbar, the popups.
+// drawRegion paints the clipped root below the header, scrollbar and popups.
 func (ctx *Context) drawRegion(frame *renderFrame, rect Rect) {
 	imagePassBegin(ctx, rect)
 	w, h := frame.width, frame.height
@@ -176,8 +168,7 @@ func (ctx *Context) drawRegion(frame *renderFrame, rect Rect) {
 	rd.ClipReset(w, h)
 }
 
-// checkDamage is check_damage: BUI_CHECK_DAMAGE=1 redraws a partial
-// frame in full and counts the pixels the damage missed.
+// With BUI_CHECK_DAMAGE=1, a full redraw reveals pixels missed by the partial frame.
 func (ctx *Context) checkDamage(frame *renderFrame) {
 	on := os.Getenv("BUI_CHECK_DAMAGE")
 	if on != "1" {
@@ -203,7 +194,7 @@ func (ctx *Context) checkDamage(frame *renderFrame) {
 
 // -- the region scrollbar ---------------------------------------------
 
-// ScrollerRects is bk_scroller_rects: the track and thumb of a scroller.
+// ScrollerRects returns the scrollbar track and thumb bounds.
 func ScrollerRects(area Rect, scroll, contentH, alpha int) (track, thumb Rect) {
 	top, viewH := area.Ymin, area.H()
 	minW := 5*settingsNow().scale + 2*Px()
@@ -226,7 +217,7 @@ func ScrollerRects(area Rect, scroll, contentH, alpha int) (track, thumb Rect) {
 	return track, R(track.Xmin, int(t0), sw, int(t1-t0))
 }
 
-// ScrollerDraw is bk_scroller_draw: view2d_scrollers_draw_ex's alpha.
+// ScrollerDraw paints the track and thumb using the current theme and fade level.
 func (rd *Renderer) ScrollerDraw(track, thumb Rect, alpha int, pressed bool) {
 	alphaFac := (float32(alpha)/255.0)*(1.0-0.4) + 0.4
 	wc := rd.Theme.Scroll
@@ -246,8 +237,7 @@ func (ctx *Context) regionScrollRects() (track, thumb Rect) {
 	return ScrollerRects(area, ctx.ScrollY, ctx.ContentH, ctx.ScrollAlpha)
 }
 
-// regionTrack is region_track: the scrollbar's track, empty when the
-// content fits.
+// regionTrack returns an empty rectangle when the content fits.
 func (ctx *Context) regionTrack() Rect {
 	if ctx.ContentH > ctx.WinH-ctx.HeaderH {
 		track, _ := ctx.regionScrollRects()
@@ -258,8 +248,7 @@ func (ctx *Context) regionTrack() Rect {
 	return Rect{}
 }
 
-// RegionScrollUpdateAlpha is region_scroll_update_alpha: the scrollbar
-// fades with the pointer's distance from it.
+// RegionScrollUpdateAlpha fades the scrollbar as the pointer moves away.
 func (ctx *Context) RegionScrollUpdateAlpha(x, y int) int {
 	top := ctx.HeaderH
 	if ctx.ContentH <= ctx.WinH-top {

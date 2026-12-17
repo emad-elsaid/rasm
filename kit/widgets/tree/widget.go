@@ -21,7 +21,7 @@ type Tree struct {
 	data     treeData
 }
 
-// TreeItem is BKTreeItem: one tree row and its children.
+// TreeItem represents one row and its children.
 type TreeItem struct {
 	Values      []string // extra columns
 	label       string
@@ -52,7 +52,7 @@ type treeData struct {
 	rowIcon    RowIconFn // the host's pen for a row's two marks
 	rowIconUsr any
 	rowH       int  // 0: the widget unit
-	indent     int  // 0: Blender's 0.7 units
+	indent     int  // 0 uses 0.7 widget units
 	guides     bool // the hierarchy lines under expanded parents
 
 	rows        []*TreeItem // flattened rows, rebuilt on demand
@@ -96,7 +96,7 @@ func New(roots []*TreeItem, o Opt) *Tree {
 // TreeItemOpts configures a tree row.
 type TreeItemOpts struct {
 	Icon     string
-	Expanded *bool // nil keeps upstream's default open
+	Expanded *bool // nil defaults to expanded
 	Data     any
 	Toggles  map[string]bool
 }
@@ -116,7 +116,7 @@ func Item(label string, o TreeItemOpts, children ...*TreeItem) *TreeItem {
 	return it
 }
 
-// Add appends children; one child is returned, as upstream's TreeItem.add.
+// Add appends children without creating cycles and returns the sole non-nil argument or the receiver otherwise.
 func (t *TreeItem) Add(children ...*TreeItem) *TreeItem {
 	if t == nil {
 		return nil
@@ -148,12 +148,12 @@ func (t *TreeItem) SetExpanded(v bool) {
 	}
 }
 
-// IsExpanded is upstream's TreeItem.expanded.
+// IsExpanded reports whether the item's children are expanded.
 func (t *TreeItem) IsExpanded() bool {
 	return t != nil && t.Expanded
 }
 
-// Outliner toggle columns and their (off, on) icons, as the upstream tree view.
+// Toggle columns and their off and on icons.
 var treeToggleIcons = map[string][2]string{
 	"hide":   {"HIDE_OFF", "HIDE_ON"},
 	"select": {"RESTRICT_SELECT_OFF", "RESTRICT_SELECT_ON"},
@@ -161,7 +161,7 @@ var treeToggleIcons = map[string][2]string{
 	"lock":   {"UNLOCKED", "LOCKED"},
 }
 
-// SetTreeViewRoots is upstream's TreeView.roots setter: replace the roots, skipping nil items.
+// SetTreeViewRoots replaces the root items, skipping nil entries.
 func SetTreeViewRoots(n *Tree, roots []*TreeItem) {
 	if n == nil {
 		return
@@ -180,7 +180,7 @@ func SetTreeViewRoots(n *Tree, roots []*TreeItem) {
 	TreeSetRoots(n, items)
 }
 
-// TreeViewRoots is upstream's TreeView.roots.
+// TreeViewRoots returns the tree's top-level items.
 func TreeViewRoots(w *Tree) []*TreeItem {
 	return TreeRoots(w)
 }
@@ -271,7 +271,7 @@ func treeOwner(it *TreeItem) *Tree {
 	return it.tree
 }
 
-// treeClearItems is tree_clear_items: drop a subtree's cached tree pointer.
+// treeClearItems drops cached tree references throughout a subtree.
 func treeClearItems(it *TreeItem, tree *Tree) {
 	if it.tree == tree {
 		it.tree = nil
@@ -303,22 +303,22 @@ func TreeItemDestroy(it *TreeItem) {
 	it.Values = nil
 }
 
-// SetValues is BK_tree_item_set_values.
+// SetValues replaces the item's column values.
 func (it *TreeItem) SetValues(values []string) {
 	it.Values = append([]string(nil), values...)
 }
 
-// SetRef is BK_tree_item_set_ref.
+// SetRef associates application data with the item.
 func (it *TreeItem) SetRef(ref any) {
 	it.ref = ref
 }
 
-// Ref is BK_tree_item_ref.
+// Ref returns the application data associated with the item.
 func (it *TreeItem) Ref() any {
 	return it.ref
 }
 
-// Parent is BK_tree_item_parent.
+// Parent returns the parent item or nil for a root.
 func (it *TreeItem) Parent() *TreeItem {
 	return it.parent
 }
@@ -372,7 +372,7 @@ func treeItemCompact(parent *TreeItem) {
 	parent.kids = parent.kids[:kept]
 }
 
-// Clear is BK_tree_item_clear.
+// Clear detaches all children from the item.
 func (it *TreeItem) Clear() {
 	for _, kid := range it.kids {
 		treeItemDetach(kid)
@@ -408,22 +408,22 @@ func (it *TreeItem) Toggle(column int) bool {
 	return it.Toggles[it.toggleNames[column]]
 }
 
-// SetLabel is BK_tree_item_set_label.
+// SetLabel replaces the row's display text.
 func (it *TreeItem) SetLabel(label string) {
 	it.label = label
 }
 
-// Label is BK_tree_item_label.
+// Label returns the row's display text.
 func (it *TreeItem) Label() string {
 	return it.label
 }
 
-// ChildCount is BK_tree_item_child_count.
+// ChildCount returns the number of direct children.
 func (it *TreeItem) ChildCount() int {
 	return len(it.kids)
 }
 
-// Child is BK_tree_item_child.
+// Child returns the child at index i or nil if out of range.
 func (it *TreeItem) Child(i int) *TreeItem {
 	if i >= 0 && i < len(it.kids) {
 		return it.kids[i]
@@ -517,7 +517,7 @@ func (w *Tree) Destroy() {
 	t.depth = nil
 }
 
-// TreeSetRoots is BK_tree_set_roots.
+// TreeSetRoots replaces the tree's top-level items.
 func TreeSetRoots(n *Tree, roots []*TreeItem) {
 	t := &n.data
 
@@ -571,7 +571,7 @@ func treeIndent(n *Tree) int {
 		return ind
 	}
 
-	return kit.IRound(0.7 * float32(kit.RendererOf(n).Unit())) // tree_view.cc: indent 0.7 units
+	return kit.IRound(0.7 * float32(kit.RendererOf(n).Unit()))
 }
 
 func treeColX(n *Tree, k int) int {
@@ -598,7 +598,7 @@ func treeSetToggle(n *Tree, it *TreeItem, col, value int) {
 	}
 }
 
-// treeOpen is tree_open: user expand/collapse, Tk's TreeviewOpen/Close.
+// treeOpen handles user expansion and collapse.
 func treeOpen(n *Tree, it *TreeItem, expanded, recursive bool) {
 	was := it.Expanded
 	treeSetExpanded(it, expanded, recursive)
@@ -611,13 +611,13 @@ func treeOpen(n *Tree, it *TreeItem, expanded, recursive bool) {
 	}
 }
 
-// RowIcon parts (BK_ROW_ICON_*).
+// Row icon parts.
 const (
 	RowIconDisclosure = 0
 	RowIconItem       = 1
 )
 
-// RowIcon is BKRowIcon: one of a row's marks, drawn by the host.
+// RowIcon describes a row mark for the host to draw.
 type RowIcon struct {
 	Item     *TreeItem
 	Raster   *gpu.Raster
@@ -629,10 +629,10 @@ type RowIcon struct {
 	Selected int
 }
 
-// RowIconFn is BKRowIconFn.
+// RowIconFn draws a row mark using the supplied application data.
 type RowIconFn func(user any, mark *RowIcon)
 
-// treeRowMark is tree_row_mark: through the host's pen or the kit's icons.
+// treeRowMark draws a mark with the host's callback or built-in icons.
 func treeRowMark(
 	rd *kit.Renderer,
 	n *Tree,
@@ -762,7 +762,7 @@ func (w *Tree) ContextItems() []kit.MenuItem {
 	}
 }
 
-// BK_TREE_MAX_METRIC: a 16-bit limit keeps the row arithmetic inside an int.
+// A 16-bit limit keeps row arithmetic within an int.
 const treeMaxMetric = 1 << 16
 
 func treeMetric(v float64) int {
@@ -824,9 +824,9 @@ func (w *Tree) ToText() (string, bool) {
 }
 
 // Reset leaves the tree and its selection intact.
-func (*Tree) Reset() {} // the C's reset is empty
+func (*Tree) Reset() {}
 
-// TreeSelected is BK_tree_selected.
+// TreeSelected returns the selected item or nil if none is selected.
 func TreeSelected(n *Tree) *TreeItem {
 	if n == nil {
 		return nil
@@ -835,13 +835,13 @@ func TreeSelected(n *Tree) *TreeItem {
 	return n.data.selected
 }
 
-// TreeSelect is BK_tree_select.
+// TreeSelect sets the selected item.
 func TreeSelect(n *Tree, it *TreeItem) {
 	n.data.selected = it
 	n.Invalidate()
 }
 
-// TreeRowCount is BK_tree_row_count.
+// TreeRowCount returns the number of rows after expanding open branches.
 func TreeRowCount(n *Tree) int {
 	if n == nil {
 		return 0
@@ -850,7 +850,7 @@ func TreeRowCount(n *Tree) int {
 	return model{n}.Count()
 }
 
-// TreeRow is BK_tree_row.
+// TreeRow returns the item at a flattened row index.
 func TreeRow(n *Tree, row int) *TreeItem {
 	if n == nil {
 		return nil
@@ -873,7 +873,7 @@ func (w *Tree) RowText(row int) string {
 	return ""
 }
 
-// TreeRowRect is BK_tree_row_rect.
+// TreeRowRect returns the bounds of a flattened row.
 func TreeRowRect(n *Tree, row int) kit.Rect {
 	if n == nil {
 		return kit.Rect{}
@@ -882,7 +882,7 @@ func TreeRowRect(n *Tree, row int) kit.Rect {
 	return kit.R(n.X+rowview.Pad(n), n.RowY(row), n.W-2*rowview.Pad(n)-n.BarWidth(), n.RowHeight())
 }
 
-// TreeSetRowIcon is BK_tree_set_row_icon.
+// TreeSetRowIcon installs a custom row mark drawing callback.
 func TreeSetRowIcon(n *Tree, draw RowIconFn, user any) {
 	t := &n.data
 	t.rowIcon = draw
@@ -890,7 +890,7 @@ func TreeSetRowIcon(n *Tree, draw RowIconFn, user any) {
 	n.Invalidate()
 }
 
-// NodeClearMarks is BK_node_clear_marks.
+// NodeClearMarks removes custom row mark callbacks throughout the widget subtree.
 func NodeClearMarks(widget kit.Widget) {
 	n := kit.BaseOf(widget)
 	if n == nil {
@@ -907,7 +907,7 @@ func NodeClearMarks(widget kit.Widget) {
 	}
 }
 
-// IconsChanged is bk_tree_columns_from_icons.
+// IconsChanged rebuilds up to four toggle columns from paired icons.
 func (w *Tree) IconsChanged() {
 	t := &w.data
 
@@ -1045,14 +1045,13 @@ func (m model) DrawRow(rd *kit.Renderer, row int, r kit.Rect, color [4]uint8) {
 	it := t.rows[row]
 	depth, ind := t.depth[row], treeIndent(w)
 	if t.guides {
-		line := kit.RGBAAlpha(rd.Theme.Text, 0.2) // tree_view.cc: TH_TEXT at alpha 0.2
+		line := kit.RGBAAlpha(rd.Theme.Text, 0.2) // Use the text color at 20 percent opacity.
 		for d := range depth {
 			rd.FillF(float32(r.Xmin+d*ind)+float32(ind)*0.5, float32(r.Ymin), 1, float32(r.H()), line)
 		}
 	}
 	ax := r.Xmin + depth*ind
 	if len(it.kids) != 0 {
-		// Blender's Outliner uses open chevrons instead of kit_views.c's filled triangles.
 		icon := kit.IconsLookup("RIGHTARROW")
 		if it.Expanded {
 			icon = kit.IconsLookup("DOWNARROW_HLT")

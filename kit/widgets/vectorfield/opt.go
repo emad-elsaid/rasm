@@ -9,7 +9,7 @@ import (
 // Opt configures linked number fields.
 type Opt struct {
 	kit.Opt
-	Axes      string // per-field labels; "" uses upstream's "XYZW"
+	Axes      string // per-field labels; "" uses "XYZW"
 	Min, Max  *float64
 	Step      *float64
 	Precision *int

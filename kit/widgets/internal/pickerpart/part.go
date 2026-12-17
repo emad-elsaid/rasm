@@ -33,7 +33,7 @@ func (part *Part) Wheel(e *kit.InputEvent) int {
 
 // DrawCursor marks the selection with a disc of the current color.
 func (part *Part) DrawCursor(rd *kit.Renderer, x, y float32) {
-	// interface_widgets.cc hsv_cursor(): a disc of the current color, outlines follow the value
+	// The disc shows the current color and its outline follows the value.
 	hsv := part.Picker.HSV()
 	r, g, b := HSVToRGB(hsv[0], hsv[1], hsv[2])
 	radius := ((12.0 * rd.Scale()) + rd.Px()) * 0.5
@@ -54,7 +54,7 @@ func Info(name string) kit.Metadata {
 	return kit.Metadata{Name: name, Flags: kit.ClsInteractive, Cursor: kit.CursorCrosshair}
 }
 
-// HSVToRGB is hsv_to_rgb: hue in turns, no wrapping (the C's callers do it).
+// HSVToRGB converts HSV to RGB with hue in turns and no automatic wrapping.
 func HSVToRGB(h, s, v float32) (r, g, b float32) {
 	nr := kit.FAbs(h*6-3) - 1
 	ng := 2 - kit.FAbs(h*6-2)
@@ -66,7 +66,7 @@ func HSVToRGB(h, s, v float32) (r, g, b float32) {
 	return ((nr-1)*s + 1) * v, ((ng-1)*s + 1) * v, ((nb-1)*s + 1) * v
 }
 
-// RGBToHSV is rgb_to_hsv.
+// RGBToHSV converts RGB to HSV with hue in turns.
 func RGBToHSV(r, g, b float32) (h, s, v float32) {
 	k := float32(0)
 	if g < b {
@@ -87,7 +87,7 @@ func RGBToHSV(r, g, b float32) (h, s, v float32) {
 	return h, s, v
 }
 
-// HSVRGBA is hsv_rgba: the wrapped hue to an opaque color.
+// HSVRGBA wraps the hue and returns an opaque color at full brightness.
 func HSVRGBA(h, s float32) [4]float32 {
 	r, g, b := HSVToRGB(h-kit.FloorF(h), s, 1)
 

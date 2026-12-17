@@ -1,20 +1,15 @@
-// The host seam: the window integration the kit calls into. It is an
-// interface with a no-op default, so call sites never nil-check a
-// callback and a headless context is a plain NoHost.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
 
-// Host is the window integration (BKHost). NoHost implements the
-// headless case.
+// Host provides window services to a context; NoHost supports headless use.
 type Host interface {
 	Request()                     // schedule a render
 	SetCursor(cursor int)         // change the pointer shape
 	Warp(x, y int)                // move the pointer
 	ClipGet() (string, bool)      // the clipboard, if the host has one
 	ClipSet(text string)          // write to the system clipboard
-	Data() any                    // the host's own object (BK_context_host_data)
+	Data() any                    // the host's own object
 	CanSchedule() bool            // whether After actually schedules
 	After(ms int, f func()) Timer // call f later; a no-op Timer when unsupported
 }

@@ -1,6 +1,3 @@
-// String utilities: the subset of upstream core/intern/string.c the kit
-// uses.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package core
@@ -24,8 +21,7 @@ func digitRun(s string) (digits string, width int) {
 	return strings.TrimLeft(s[:width], "0"), width
 }
 
-// StrcasecmpNatural is BLI_strcasecmp_natural: digit runs compare
-// numerically, and "foo.bar" sorts before "foo 1.bar".
+// StrcasecmpNatural compares digit runs numerically and sorts periods before spaces.
 func StrcasecmpNatural(s1, s2 string) int {
 	lower1, lower2 := strings.ToLower(s1), strings.ToLower(s2)
 	tiebreaker := 0
@@ -66,8 +62,7 @@ func StrcasecmpNatural(s1, s2 string) int {
 	return strings.Compare(s1, s2)
 }
 
-// StrFormatByteUnit is BLI_str_format_byte_unit: "1.5 KiB" (base-2) or
-// "1.5 KB" (base-10), one decimal kept even when the fraction is zero.
+// StrFormatByteUnit formats bytes in binary or decimal units, keeping at least one decimal place from MiB or MB upward.
 func StrFormatByteUnit(bytes int64, base10 bool) string {
 	units := []string{"B", "KiB", "MiB", "GiB", "TiB", "PiB"}
 	base := 1024.0
@@ -84,7 +79,6 @@ func StrFormatByteUnit(bytes int64, base10 bool) string {
 	}
 	decimals := max(order-1, 0)
 	s := strconv.FormatFloat(converted, 'f', decimals, 64)
-	// BLI_str_rstrip_float_zero strips trailing zeroes, keeps one decimal
 	if dot := strings.IndexByte(s, '.'); dot >= 0 {
 		s = strings.TrimRight(s, "0")
 		if len(s) == dot+1 {

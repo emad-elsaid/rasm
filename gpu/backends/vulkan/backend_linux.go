@@ -337,7 +337,7 @@ func (b *Backend) dispose() {
 	b.sink = &gpu.FuncSink{}
 }
 
-// bytesToString trims a fixed C string buffer.
+// bytesToString trims a fixed-size NUL-terminated buffer.
 func bytesToString(b []byte) string {
 	for i, c := range b {
 		if c == 0 {

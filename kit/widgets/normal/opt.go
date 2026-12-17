@@ -9,6 +9,6 @@ import (
 // Opt sets the sphere size and direction change callback.
 type Opt struct {
 	kit.Opt
-	Size     *float64 // widget units; nil keeps upstream's 4
+	Size     *float64 // widget units; nil uses 4
 	OnChange func(value [3]float64)
 }

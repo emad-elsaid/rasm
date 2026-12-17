@@ -172,8 +172,7 @@ func TestScrollLaneW(t *testing.T) {
 }
 
 func TestScrollMax(t *testing.T) {
-	// A width-dependent child must scroll to its real bottom: the range comes from
-	// the height measured after the lane squeezes it.
+	// The scroll range must include the extra height caused by wrapping beside the scrollbar.
 	t.Run("ScrollViewSqueezedBottomReachable", func(t *testing.T) {
 		const row = 10
 		bar := scrollBarWFor(testRD)

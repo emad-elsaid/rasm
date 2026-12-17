@@ -1,4 +1,3 @@
-// Tests for the texture registry and mesh port, against the C formulas.
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gpu
 
@@ -176,7 +175,7 @@ func TestRaster_Mesh(t *testing.T) {
 
 	t.Run("MeshSharedEdgeCoveredOnce", func(t *testing.T) {
 		r := NewRaster(20, 20)
-		blue := uint32(0xFFFF0000) // IM_COL32 0xAABBGGRR: (0, 0, 255, 255)
+		blue := uint32(0xFFFF0000) // 0xAABBGGRR: opaque blue
 		red := uint32(0xFF0000FF)  // (255, 0, 0, 255)
 		// tri1 below the diagonal in blue, drawn first; tri2 above it in red
 		r.Mesh([]MeshVertex{

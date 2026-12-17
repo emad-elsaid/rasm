@@ -7,7 +7,6 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-// fitNames is the upstream object-fit strings to kit's BK_FIT_*.
 var fitNames = map[string]int{
 	"fill":       kit.FitFill,
 	"contain":    kit.FitContain,

@@ -59,7 +59,7 @@ type WindowCallbacks struct {
 	HitTest func(data any, win HostWindow, x, y int)
 }
 
-// Window areas returned by HitTest (BK_WINDOW_AREA_*).
+// Window areas returned by HitTest.
 const (
 	WindowAreaClient = iota
 	WindowAreaDrag

@@ -157,7 +157,7 @@ func TestCurve_Draw(t *testing.T) {
 	below := pixel(r, 190, 150)
 	require.InDelta(t, float64(back[0])*255, float64((above>>16)&0xff), 3)
 	require.NotEqual(t, above, below)
-	// the diagonal curve is stroked in the (black) inner_sel
+	// The diagonal curve uses the selected fill color, black here.
 	onCurve := lum(r, 120, 100)
 	require.Less(t, onCurve, lum(r, 40, 40))
 	// the grid draws inside the box

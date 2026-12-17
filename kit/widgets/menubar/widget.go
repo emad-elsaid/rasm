@@ -15,7 +15,7 @@ type Menubar struct {
 	kit.Base
 }
 
-// New is Blender's top bar: pulldowns on the left, Right on the right.
+// New places pulldowns on the left and the Right group on the right.
 func New(opt Opt, items ...kit.Widget) *Menubar {
 	n := &Menubar{}
 	kit.InitBase(n)

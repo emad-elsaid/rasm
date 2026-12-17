@@ -1,6 +1,3 @@
-// Tests for the standalone widget drawing port: every kind paints, the
-// state mapping changes the paint, text lands where the widget trims,
-// and the clip is honored.
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 

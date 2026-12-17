@@ -48,7 +48,7 @@ type timerHandle struct {
 	key int64
 }
 
-// Timer is BK_window_timer: a one-shot user timer, id > 0.
+// Timer schedules a one-shot event after ms milliseconds and returns a positive ID or -1 if full.
 func (w *Window) Timer(ms int) int {
 	w.mu.Lock()
 	if len(w.timers) >= maxTimers {
@@ -69,7 +69,7 @@ func (w *Window) Timer(ms int) int {
 	return id
 }
 
-// CancelTimer is BK_window_cancel_timer.
+// CancelTimer cancels a pending timer by ID and ignores unknown IDs.
 func (w *Window) CancelTimer(id int) {
 	w.mu.Lock()
 	delete(w.timers, int64(id))
@@ -80,7 +80,7 @@ func (w *Window) waitDuration() time.Duration {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.xid == 0 {
-		return -1 // run_timers / next_wait skip a window with no xid
+		return -1 // Closed windows have no timer deadline.
 	}
 	wait := time.Duration(-1)
 	if w.renderPending {
@@ -105,7 +105,7 @@ func (w *Window) runDueTimers() {
 	now := time.Now()
 	var due []windowTimer
 	w.mu.Lock()
-	if w.xid == 0 { // run_timers only visits open windows
+	if w.xid == 0 {
 		w.mu.Unlock()
 
 		return
@@ -130,7 +130,7 @@ func (w *Window) runDueTimers() {
 			t.fn()
 		}
 		w.mu.Lock()
-		closed := w.xid == 0 // C stops run_timers once the window is gone
+		closed := w.xid == 0
 		w.mu.Unlock()
 		if closed {
 			return

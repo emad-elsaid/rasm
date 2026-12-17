@@ -1,21 +1,16 @@
-// The drag-toggle smear: dragging across buttons toggles each one the
-// pointer crosses (Blender's drag_toggle_segment), panels included.
-// Faithful port of kit/intern/kit_core.c's bk_start_drag_toggle/
-// drag_toggle_apply/drag_toggle_segment; hit_all is the input's.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
 
 import "math"
 
-// Drag groups (DRAG_GROUP_*).
+// Drag groups.
 const (
 	DragGroupToggle = 1
 	DragGroupPanel  = 2
 )
 
-// StartDragToggle is bk_start_drag_toggle.
+// StartDragToggle applies the same value to matching controls crossed during a drag.
 func (ctx *Context) StartDragToggle(group, value int) {
 	ctx.DtGroup = group
 	ctx.DtValue = value
@@ -24,7 +19,6 @@ func (ctx *Context) StartDragToggle(group, value int) {
 	ctx.DtInitY, ctx.DtLastY = ctx.PointerY, ctx.PointerY
 }
 
-// dragToggleApply is drag_toggle_apply.
 func (ctx *Context) dragToggleApply(under *Base) int {
 	if under == nil || under.Meta.DragGroup != ctx.DtGroup || !under.Enabled() {
 		return 0
@@ -44,9 +38,7 @@ func (ctx *Context) dragToggleApply(under *Base) int {
 	return 1
 }
 
-// dragToggleSegment is drag_toggle_segment: sample the segment every
-// 2 px through the regular hit test; panels run it from the press with
-// x locked.
+// Sample every two pixels; panel drags always start at the press and keep its x coordinate.
 func (ctx *Context) dragToggleSegment(x, y int) int {
 	x0, y0 := ctx.DtLastX, ctx.DtLastY
 	if ctx.DtGroup == DragGroupPanel {

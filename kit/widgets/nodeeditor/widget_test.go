@@ -52,7 +52,7 @@ func nodeAdd(t *testing.T, editor *NodeEditor, label string, x, y float32, items
 	return node
 }
 
-// nodeLayout lays the editor out with a fixed view (no view_all).
+// nodeLayout lays out the editor without fitting the view to its nodes.
 func nodeLayout(t *testing.T, ctx *kit.Context, editor *NodeEditor, panx, pany, zoom float32) {
 	t.Helper()
 	editor.SetPan(float64(panx), float64(pany))

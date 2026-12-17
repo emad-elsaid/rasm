@@ -1,9 +1,3 @@
-// Fallback for scripts: the code point ranges of gpu_fonts.c (a script's
-// characters), the installed font files that cover each range, and
-// glyph_walk's per-glyph system fallback. A port of gpu_fonts.c's range
-// table and per-group filename lists, verbatim, and of
-// gpu_raster.c's system_fallback / group_find / run_han_group.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package gpu
@@ -15,8 +9,7 @@ import (
 	"golang.org/x/image/font/opentype"
 )
 
-// Fallback groups (GPU_FALLBACK_*): the scripts a font is looked for by,
-// and fallbackAny for what the others don't cover.
+// Fallback groups select fonts by script, with fallbackAny covering the rest.
 const (
 	fallbackHangul = iota
 	fallbackKana
@@ -29,7 +22,6 @@ const (
 	fallbackGroups
 )
 
-// fallbackRange is Range: a code point range and the group it draws as.
 type fallbackRange struct {
 	lo, hi rune
 	group  int
@@ -58,7 +50,6 @@ var fallbackRanges = []fallbackRange{
 	{0x1f000, 0x1faff, fallbackSymbols},
 }
 
-// fallbackGroup is gpu_font_fallback_group: the group of code point cp.
 func fallbackGroup(cp int) int {
 	for i := range fallbackRanges {
 		if rune(cp) >= fallbackRanges[i].lo && rune(cp) <= fallbackRanges[i].hi {
@@ -109,8 +100,7 @@ var fallbackRegularFiles = [fallbackGroups]string{
 		"ArialHB.ttc|GeezaPro.ttc|DejaVuSans.ttf|Roboto-Regular.ttf",
 }
 
-// fallbackFilesFor is gpu_font_fallback_files: the '|'-separated font file
-// names of group, its bold faces when bold.
+// fallbackFilesFor lists candidate filenames in priority order, separated by pipes.
 func fallbackFilesFor(group, bold int) string {
 	if group < 0 || group >= fallbackGroups {
 		return ""
@@ -122,15 +112,13 @@ func fallbackFilesFor(group, bold int) string {
 	return fallbackRegularFiles[group]
 }
 
-// foundFiles maps a fallback file name to its path, "" when no font folder
-// has it (group_face's cache of what was looked for).
+// foundFiles caches resolved paths and records misses as empty strings.
 var foundFiles = map[string]string{}
 
-// groupStyles is face_bold's OS/2 read of a group file, by path.
+// groupStyles caches OS/2 styles by font path.
 var groupStyles = map[string]int{}
 
-// findFontFile is face_from_file: the file `name` from the first font
-// folder that has it, "" when none.
+// findFontFile returns the first readable path in search order or an empty string.
 func findFontFile(name string) string {
 	cacheMu.RLock()
 	path, ok := foundFiles[name]
@@ -148,7 +136,7 @@ func findFontFile(name string) string {
 		}
 		data := fontPathData(p)
 		if data == nil {
-			continue // unreadable: the C tries the next folder
+			continue
 		}
 		if _, err := opentype.ParseCollection(data); err != nil {
 			continue // corrupt here, a later folder may have a good one
@@ -163,7 +151,6 @@ func findFontFile(name string) string {
 	return path
 }
 
-// Generic substitutes from g_families: mono and serif by file name.
 var genericFiles = []struct {
 	names string
 	files [4]string
@@ -188,7 +175,7 @@ var genericFiles = []struct {
 	},
 }
 
-// genericSource is g_families' face_from_files for mono/serif names.
+// genericSource resolves generic monospace and serif families by filename.
 func genericSource(name string, style int) *fontSource {
 	for _, g := range genericFiles {
 		if !familyListed(g.names, name) {
@@ -210,7 +197,7 @@ func genericSource(name string, style int) *fontSource {
 	return nil
 }
 
-// firstFile is face_from_files: the first listed name a font folder has.
+// firstFile returns the first installed filename in list order.
 func firstFile(list string) string {
 	for name := range strings.SplitSeq(list, "|") {
 		if name == "" {
@@ -224,7 +211,7 @@ func firstFile(list string) string {
 	return ""
 }
 
-// familyFileProbe is face_lookup step 5's "<Family>.ttf" probes.
+// familyFileProbe tries filenames derived from the family name.
 func familyFileProbe(name string) *fontSource {
 	squashed := strings.ReplaceAll(name, " ", "")
 	for _, f := range []string{name + ".ttf", squashed + ".ttf", name + ".otf", squashed + "-Regular.ttf"} {
@@ -236,9 +223,7 @@ func familyFileProbe(name string) *fontSource {
 	return nil
 }
 
-// groupSource is a fallback file's source: a fallback face's own slot takes
-// bold from its OS/2 weight (face_bold) and italic never, so italic is
-// always synthesized (be_font_open's own_face branch).
+// groupSource uses OS/2 weight for bold and always synthesizes italic.
 func groupSource(path string) *fontSource {
 	cacheMu.RLock()
 	flags, ok := groupStyles[path]
@@ -253,8 +238,7 @@ func groupSource(path string) *fontSource {
 	return &fontSource{path: path, flags: flags}
 }
 
-// groupFace is group_face: file k of group g's bold list (bold text wants a
-// real bold face first), loaded at px in style's synthetic style.
+// groupFace loads candidate k at the requested size and synthesizes missing styles.
 func groupFace(g, bold, style, k, px int) *fontFace {
 	if k < 0 || g < 0 || g >= fallbackGroups {
 		return nil
@@ -271,9 +255,7 @@ func groupFace(g, bold, style, k, px int) *fontFace {
 	return sourceFace(groupSource(path), px, style)
 }
 
-// groupFind is group_find: the first of group g's installed faces (most
-// wanted first) that has cp, in weight `style`'s bold, then regular. nil:
-// none.
+// groupFind selects the first face covering cp, trying bold before regular for bold text.
 func groupFind(g, style, cp, px int) *fontFace {
 	bold := 0
 	if style&FontBold != 0 {
@@ -296,18 +278,13 @@ func groupFind(g, style, cp, px int) *fontFace {
 	return nil
 }
 
-// runScript is RunScript: what a run's Han characters draw as. Han is
-// shared by Chinese, Japanese and Korean, so a run with kana is Japanese,
-// one with Hangul Korean, and one with neither Chinese (the Han group's own
-// faces). Found once per run, on its first Han character the run's fonts
-// lack.
+// runScript infers Japanese from kana, Korean from Hangul and Chinese otherwise on the first missing Han glyph.
 type runScript struct {
 	text []rune
 	han  int // fallbackKana / _Hangul / _Han; -1 until looked for
 }
 
-// newRunScript is glyph_walk's hint: a language the caller gives decides the
-// run's Han faces; else its own text does.
+// newRunScript gives explicit language flags priority over script detection.
 func newRunScript(text []rune, flags int) *runScript {
 	han := -1
 	if flags&FontHanJA != 0 {
@@ -319,7 +296,6 @@ func newRunScript(text []rune, flags int) *runScript {
 	return &runScript{text: text, han: han}
 }
 
-// runHanGroup is run_han_group.
 func runHanGroup(rs *runScript) int {
 	for i := 0; rs.han < 0 && i < len(rs.text); i++ {
 		g := fallbackGroup(int(rs.text[i]))
@@ -336,9 +312,7 @@ func runHanGroup(rs *runScript) int {
 	return rs.han
 }
 
-// systemFallback is system_fallback: the installed face for cp by its
-// script, then any script; a bold face for bold text when the system has
-// one. nil: none.
+// systemFallback searches the character's script before trying all scripts, preferring real bold when requested.
 func systemFallback(cp, style int, rs *runScript, px int) *fontFace {
 	group := fallbackGroup(cp)
 	if group == fallbackHan && rs != nil {

@@ -118,7 +118,7 @@ func (n *Normal) store(value [3]float64) {
 	})
 }
 
-// NormalBallValue is upstream's NormalBall.value.
+// NormalBallValue returns the selected direction as a three-component vector.
 func NormalBallValue(n *Normal) [3]float64 {
 	if n == nil {
 		return [3]float64{}
@@ -144,7 +144,7 @@ func SetNormalBallValue(n *Normal, value [3]float64) {
 	}
 }
 
-// NormalBallSize is upstream's size, in widget units.
+// NormalBallSize returns the ball size in widget units.
 func NormalBallSize(n *Normal) float64 {
 	if n == nil {
 		return 0

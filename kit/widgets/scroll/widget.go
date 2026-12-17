@@ -44,7 +44,7 @@ func (*Scroll) WidgetInfo() kit.Metadata {
 }
 
 func scrollBarWFor(rd *kit.Renderer) int {
-	// V2D_SCROLL_WIDTH: 0.45 units + 2 px
+	// 0.45 widget units plus two pixels
 	return kit.IRound(0.45*float32(rd.Unit()) + 2*rd.Px())
 }
 
@@ -97,8 +97,7 @@ func (n *Scroll) Arrange(rd *kit.Renderer) {
 	}
 	kid := n.Kids[0]
 	if kid.W != n.W {
-		// The lane can squeeze text into wrapping: measure at the full width,
-		// the widest the child gets, so the choice cannot flip with the lane.
+		// Measure at full width so wrapping in the scrollbar lane cannot change whether the lane appears.
 		kit.Arrange(kid, n.X, n.Y-n.Scroll, n.W, max(n.H, scrollContentH(rd, n)), rd)
 		kid.NatGen = 0
 	}
@@ -108,8 +107,7 @@ func (n *Scroll) Arrange(rd *kit.Renderer) {
 		lane = scrollBarWFor(rd)
 	}
 	if lane > 0 {
-		// Squeeze first, then measure again at that width: wrapping content is
-		// taller there, and the range must match the width the child is given.
+		// Measure again at the narrower width so the scroll range includes wrapped lines.
 		kit.Arrange(kid, n.X, n.Y-n.Scroll, n.W-lane, max(n.H, ch), rd)
 		kid.NatGen = 0
 		ch = scrollContentH(rd, n)
@@ -181,7 +179,7 @@ func (n *Scroll) Wheel(e *kit.InputEvent) int {
 	}
 	rd := kit.RendererOf(n)
 	old := n.Scroll
-	px := e.WheelY // BK_scroll_px: the exact distance, else a step
+	px := e.WheelY // exact pixel distance if available, otherwise a step
 	step := e.Delta * rd.Unit() * 2
 	if px != 0 {
 		step = kit.ScrollTake(&n.WheelRem, px)

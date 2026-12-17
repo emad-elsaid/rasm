@@ -99,7 +99,7 @@ func (w *Meter) Optimum() float64 {
 	return kit.ClampD(w.optimum, w.Vmin, hi)
 }
 
-// meterRegion is meter_region: 0 optimum, 1 suboptimum, 2 less good.
+// meterRegion classifies the value as optimal (0), suboptimal (1) or least favorable (2).
 func meterRegion(w *Meter) int {
 	low, high, opt := w.Low(), w.High(), w.Optimum()
 	v := kit.ClampD(w.Value, w.Vmin, fmaxFloat(w.Vmin, w.Vmax))
@@ -132,7 +132,6 @@ func meterRegion(w *Meter) int {
 
 // Draw fills the clamped fraction of the range, leaving nonpositive spans empty.
 func (w *Meter) Draw(rd *kit.Renderer) {
-	// Blender look: a progress bar of the value
 	r := kit.NodeRect(w)
 	st := 0
 	if !w.Enabled() {

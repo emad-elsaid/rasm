@@ -26,12 +26,12 @@ func TestContext_OpenPopupTooltip(t *testing.T) {
 	ctx.TipShown = 1
 	ctx.TipRect = R(100, 100, 50, 20)
 
-	// hide_tooltip grows the rect by 12 on each side
+	// Hiding the tooltip includes a 12-pixel shadow margin on each side.
 	ctx.Dirty = nil
 	ctx.hideTooltip()
 	require.Equal(t, []Rect{R(88, 88, 74, 44)}, ctx.Dirty)
 
-	// bk_open_popup damages only the raw rect
+	// Opening a popup invalidates only the tooltip rectangle.
 	ctx.TipShown = 1
 	ctx.Dirty = nil
 	ctx.openPopupTooltip()

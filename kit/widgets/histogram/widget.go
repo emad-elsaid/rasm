@@ -45,7 +45,7 @@ func (n *Histogram) Destroy() {
 	n.data = histData{}
 }
 
-// HistogramSet is BK_histogram_set.
+// HistogramSet replaces the sample bins for the given channel count.
 func HistogramSet(n *Histogram, bins []float32, count, channels int) {
 	h := &n.data
 	channels = max(1, min(channels, 3))

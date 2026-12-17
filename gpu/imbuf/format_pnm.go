@@ -1,25 +1,20 @@
-// PNM: PGM and PPM, ASCII (P2, P3) and binary (P5, P6), 8 or 16 bits.
-// Faithful port of kit/intern/image/format_pnm.c (P1 and P4 are not in its
-// signature, so neither is here).
-//
+// PGM and PPM support ASCII and binary samples up to 16 bits.
+
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package imbuf
 
-// isPNM is imb_is_a_pnm: a 'P' and 2..6 but not 4, then one ASCII space
-// (not \v or \f, unlike the header scanner's is_space).
+// The signature accepts P2, P3, P5 or P6 followed by whitespace other than vertical tab or form feed.
 func isPNM(d []byte) bool {
 	return len(d) >= 3 && d[0] == 'P' && d[1] >= '2' && d[1] <= '6' && d[1] != '4' &&
 		(d[2] == ' ' || d[2] == '\n' || d[2] == '\r' || d[2] == '\t')
 }
 
-// pnmSpace is is_space.
 func pnmSpace(c byte) bool {
 	return c == ' ' || c == '\n' || c == '\r' || c == '\t' || c == '\v' || c == '\f'
 }
 
-// pnmNumber is number: the next decimal number at *p, skipping white space
-// and # comments. Nine digits max, as the C reads.
+// pnmNumber skips whitespace and line comments before reading up to nine decimal digits.
 func pnmNumber(d []byte, p *int) (uint32, bool) {
 	for *p < len(d) && (pnmSpace(d[*p]) || d[*p] == '#') {
 		if d[*p] == '#' {
@@ -42,8 +37,7 @@ func pnmNumber(d []byte, p *int) (uint32, bool) {
 	return uint32(v), digits > 0
 }
 
-// pnmHeader is header: kind ('2'..'6'), size, maxval; data is where
-// samples start.
+// pnmHeader locates the samples after the image kind, dimensions and maximum value.
 func pnmHeader(d []byte) (kind, w, h, maxval, data int, ok bool) {
 	p := 2
 	if !isPNM(d) {
@@ -62,7 +56,6 @@ func pnmHeader(d []byte) (kind, w, h, maxval, data int, ok bool) {
 	return int(d[1]), int(wv), int(hv), int(mv), p + 1, true
 }
 
-// decodePNM is imb_load_pnm.
 func decodePNM(d []byte) *ImBuf {
 	kind, w, h, maxval, p, ok := pnmHeader(d)
 	if !ok {

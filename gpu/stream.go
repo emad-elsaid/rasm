@@ -1,9 +1,5 @@
-// The GPU stream seam: a Sink attached to a Raster turns drawing
-// operations into primitive lists instead of pixels. Ports the r->gpu
-// branches of upstream gpu_raster.c to the gpu_null.c sink lists; a real
-// GL/Vulkan presenter stays host-side. SoftwareBackend consumes the stream
-// into a Raster for pixel parity.
-//
+// An attached Sink receives drawing primitives instead of rasterized pixels.
+
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package gpu
@@ -372,9 +368,7 @@ func ellipseRing(cx, cy, rx, ry, half float32, n int) (outer, inner []vec2) {
 	return outer, inner
 }
 
-// Line emits pixel-exact quads for axis-aligned spans, a sink line list for
-// 1px diagonals, and a capsule fan for thicker diagonals (the sink's line
-// list carries no width, like upstream's no-op GPU_line_width).
+// streamLine emits axis-aligned quads, one-pixel diagonal lines or capsule fans for thicker diagonals.
 func (r *Raster) streamLine(x1, y1, x2, y2, width float32, rgba [4]float32) {
 	if width <= 0 {
 		width = 1
@@ -491,7 +485,7 @@ func (r *Raster) streamWidget(x, y, w, h, radius float32, corners int,
 			b.ribbon(outer, inner, *outline)
 			r.emitBatch(&b)
 		} else {
-			// the band covers the whole shape, as the C's d+ow coverage does
+			// The band covers the whole shape.
 			var b streamBatch
 			b.fan(outer, center, *outline, nil)
 			r.emitBatch(&b)
@@ -830,8 +824,7 @@ func (r *Raster) streamHSVCircle(cx, cy, radius, value float32) {
 
 		return [4]float32{rgb[0], rgb[1], rgb[2], 1}
 	}
-	// concentric rings: hue is constant along a radius and saturation is
-	// linear in it, so radial interpolation reproduces the C exactly
+	// Hue stays constant along each radius while saturation varies linearly.
 	const rings = 6
 	prev := ellipsePath(cx, cy, 0, 0, n)
 	var b streamBatch
@@ -933,10 +926,7 @@ func sphereShader(cx, cy, radius float32, light [3]float32, rgba [4]float32) fun
 
 // -- shadow emission (approximate rings) ----------------------------------
 
-// streamShadowCells draws a shadow as one 1px quad per covered pixel,
-// sampling the C's per-pixel falloff and the box mask. That keeps the
-// shadow pixel-exact; the cost is O(area) tiny quads, acceptable for a
-// preview shadow. rgba is applied once.
+// streamShadowCells emits one quad per covered pixel to preserve the exact falloff and box mask.
 func (r *Raster) streamShadowCells(bbox [4]float32, rgba [4]float32,
 	alphaAt func(px, py float32) float32,
 ) {
@@ -1278,7 +1268,7 @@ func (s *SoftwareBackend) clearRect(x, y, w, h int, rgba [4]float32) {
 	if s.Target == nil || w <= 0 || h <= 0 {
 		return
 	}
-	// replace, not blend: GPU_clear semantics
+	// Clear replaces pixels without blending.
 	c := paintFrom(s.Target.alpha, rgba)
 	var px uint32
 	if rgba[3] > 0 {

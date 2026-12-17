@@ -26,7 +26,7 @@ func TestAddRecentSearch(t *testing.T) {
 	// a short query prefers recently used items
 	require.Equal(t, 0, s.Query("a")[0])
 
-	// Build the search after recording recent choices so items capture recentTime.
+	// Build the search after recording choices so results include their timestamps.
 	AddRecentSearch("Add Cylinder")
 	s = core.NewStringSearch[int](RecentSearchesCache(), core.HeuristicFirstGroup)
 	s.Add("Add Cube", 0, 0)

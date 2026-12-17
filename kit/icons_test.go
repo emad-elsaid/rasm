@@ -1,5 +1,3 @@
-// Tests for the icon layer: lookups, tints, the SVG raster path and
-// the text+icon placement.
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 
@@ -12,7 +10,7 @@ import (
 )
 
 func TestIconsLookup(t *testing.T) {
-	// Blender's SVG icons come first, BUI's vector icons after
+	// SVG names precede vector-only names.
 	require.Equal(t, SVGBase, IconsLookup("NONE"))
 	require.Greater(t, IconsLookup("TRASH"), SVGBase)
 	require.Equal(t, "TRASH", IconName(IconsLookup("TRASH")))
@@ -33,7 +31,7 @@ func TestIconsLookup(t *testing.T) {
 }
 
 func TestIconTint(t *testing.T) {
-	// SCENE_DATA is kind 1: the scene tint
+	// Scene icons use the first theme tint.
 	tint := IconTint(IconsLookup("SCENE_DATA"))
 	require.NotNil(t, tint)
 	require.InDelta(t, 0xcc/255.0, float64(tint[0]), 1e-6)
@@ -82,14 +80,14 @@ func TestRenderer_Icon(t *testing.T) {
 	require.NotNil(t, ib20)
 	require.Equal(t, 15, ib20.W)
 	require.Equal(t, 15, ib20.H)
-	// ... and a 1600x1600 icon at 55 stays 55 in float32
+	// A 1600×1600 icon scaled to 55 pixels stays exactly 55 pixels wide in float32.
 	ib55 := IconImage("SCENE_DATA", 55, [4]float32{1, 1, 1, 1})
 	require.NotNil(t, ib55)
 	require.Equal(t, 55, ib55.W)
 	require.Equal(t, 55, ib55.H)
 
 	r2 := drawRig(24, 24)
-	// MINUS is one of BUI's own vector icons (Blender has no SVG for it)
+	// MINUS has only a vector definition.
 	viewID := IconsLookup("MINUS")
 	require.Less(t, viewID, SVGBase)
 	testRD.IconsDraw(viewID, 4, 4, 16, [4]float32{1, 1, 1, 1})
@@ -127,7 +125,7 @@ func TestRenderer_TextIcon(t *testing.T) {
 
 func TestColorOver(t *testing.T) {
 	over := ColorOver([4]uint8{255, 0, 0, 128}, [4]uint8{0, 0, 255, 255})
-	// the C's float expression: back + (c-back) * a / 255 + 0.5
+	// Round each channel after interpolating in floating point.
 	require.Equal(t, uint8(128), over[0])
 	require.Equal(t, uint8(0), over[1])
 	require.Equal(t, uint8(127), over[2])

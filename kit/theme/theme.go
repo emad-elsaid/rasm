@@ -1,23 +1,21 @@
-// Theme data: the BKTheme/BKWCol structs.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package theme
 
-// WCol is a widget color set (Blender's uiWidgetColors).
+// WCol defines widget colors, shading and border styles.
 type WCol struct {
 	Outline, OutlineSel, Inner, InnerSel, Item, Text, TextSel [4]uint8
 	Shaded                                                    uint8
 	Shadetop                                                  int16
 	Shadedown                                                 int16
 	Roundness                                                 float32
-	// what BUI adds over Blender's: theme "border.width" and friends
+
 	BorderExtra   float32 // the outline is 1 + this wide; <= -1: no outline
-	SquareCorners uint8   // CNR_* corners drawn square whatever the layout asks
+	SquareCorners uint8   // Corners that remain square regardless of layout.
 	NoEmboss      uint8   // nonzero: no emboss line under the widget
 }
 
-// Theme is BKTheme.
+// Theme defines widget styles and interface colors.
 type Theme struct {
 	Regular, Tool, Toggle, Radio, Option, Textfield, Num, Numslider, Menu,
 	Pulldown, MenuBack, MenuItem, ListItem, Box, Scroll, Progress, Tooltip,

@@ -1,9 +1,3 @@
-// The text engine: font slots, the run cache, coverage masks, measure
-// and vmetrics. A port of the text API of upstream gpu_raster.c (the
-// FontSlot/run design) over x/image/font/opentype, per the substitution
-// policy: FreeType/stb_truetype became Go's sfnt, the default face is
-// the same embedded Inter font bytes.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package gpu
@@ -26,20 +20,18 @@ import (
 //go:embed assets/inter-variable.ttf assets/Inter-LICENSE.txt
 var textAssets embed.FS
 
-// DefaultFont returns the embedded UI face (Inter, variable), the same
-// font bytes upstream embeds as g_font_inter_variable.
+// DefaultFont returns the embedded variable Inter font.
 func DefaultFont() ([]byte, error) {
 	return textAssets.ReadFile("assets/inter-variable.ttf")
 }
 
-// Font flags, BUI_FONT_*.
+// Font flags select text styles and language preferences.
 const (
 	FontBold      = 1 << 0
 	FontItalic    = 1 << 1
 	FontUnderline = 1 << 2
-	FontShadow    = 1 << 3 // Blur the coverage mask for Blender text shadows.
-	// Han characters draw as Japanese / Korean by their run's language
-	// (glyph_walk's run_han_group).
+	FontShadow    = 1 << 3 // Blur the coverage mask for text shadows.
+	// Select Japanese or Korean forms for Han characters.
 	FontHanJA = 1 << 4
 	FontHanKO = 1 << 5
 )
@@ -54,10 +46,7 @@ type registeredFont struct {
 	flags  int
 }
 
-// fontSource is one face of a resolved CSS list (list_entry): registered
-// bytes, or a face of an installed font file. flags is the style the face
-// really has (FontBold / FontItalic; a script-fallback face counts its bold
-// only, as face_bold does).
+// fontSource holds a registered or installed face and its intrinsic style flags.
 type fontSource struct {
 	family string
 	flags  int
@@ -98,25 +87,21 @@ func newRegistered(family string, flags int, data []byte) *registeredFont {
 	return &registeredFont{src: data, family: family, flags: flags & (FontBold | FontItalic)}
 }
 
-// AddFont registers a TrueType/OpenType font (BUI_text_add_font) under
-// family with style flags. Needed where the platform has no font
-// folders; elsewhere it adds to them.
+// AddFont registers a copy of a TrueType or OpenType font under a family name and style flags.
 func AddFont(family string, flags int, data []byte) error {
-	r := newRegistered(family, flags, slices.Clone(data)) // the C copies too
+	r := newRegistered(family, flags, slices.Clone(data))
 	if r == nil {
 		return fmt.Errorf("%w: %q", ErrBadFont, family)
 	}
 	cacheMu.Lock()
 	gRegistered = append(gRegistered, r)
 	cacheMu.Unlock()
-	flushFontCaches() // BUI_text_add_font: the new face may replace a fallback
+	flushFontCaches() // A newly registered face may replace a cached fallback.
 
 	return nil
 }
 
-// fontFace is one face of a slot's font list (list_fallback). Each face
-// carries its own slot's synthetic style: a fallback may be really bold
-// where the run's isn't, and italic is synthesized on every fallback face.
+// fontFace tracks synthetic styles separately so each fallback uses its own weight and slant.
 type fontFace struct {
 	hinter    *PixelFont
 	hintReady bool
@@ -126,9 +111,9 @@ type fontFace struct {
 	data      []byte // the font bytes (OS/2 metrics)
 	path      string // the file of an installed face ("" for registered)
 	index     int    // face in a collection
-	have      int    // BOLD / ITALIC the face really has
-	kern      bool   // the face has a legacy kern table (stbtt's only kerning)
-	synth     int    // BOLD / ITALIC requested but absent
+	have      int    // Intrinsic bold and italic styles.
+	kern      bool   // Whether the face has a legacy kern table.
+	synth     int    // Requested styles missing from the face.
 	embolden  float32
 }
 
@@ -152,15 +137,15 @@ type fontSlot struct {
 	fallbacks []*fontFace // the rest of the CSS list, in order
 	ascent    int
 	height    int
-	synth     int // BOLD / ITALIC the primary face lacks
+	synth     int // Styles missing from the primary face.
 	embolden  float32
 }
 
 const (
-	maxFallbacks = 8    // MAX_FALLBACKS
-	maxFontSlots = 240  // MAX_FONTS
-	maxRuns      = 8192 // RUN_CAP
-	maxRunFill   = 6000 // RUN_MAX_FILL
+	maxFallbacks = 8
+	maxFontSlots = 240
+	maxRuns      = 8192
+	maxRunFill   = 6000
 
 	// caches of parsed font files and of faces at a slot size; a run
 	// reuses them instead of reading a file again
@@ -174,14 +159,10 @@ var (
 	gSlots   atomic.Pointer[[]*fontSlot] // copy-on-write, lock-free reads
 )
 
-// resolveFonts resolves a CSS family list "A, B, C" to registered faces
-// first, then installed families (gpu_font_named), in order (list_entry).
-// Generic/keyword families are the embedded Inter; empty entries and names
-// nothing has are skipped. The first face is the primary, the rest are
-// per-glyph fallbacks.
+// resolveFonts prefers registered faces, skips unresolved names and uses later faces as per-glyph fallbacks.
 func resolveFonts(family string, flags int) []*fontSource {
 	style := flags & (FontBold | FontItalic)
-	if strings.Trim(family, " \t\"'") == "" { // the empty family is fam 0
+	if strings.Trim(family, " \t\"'") == "" { // The empty family selects the default face.
 		if r := registeredNamed("", style); r != nil {
 			return []*fontSource{{family: r.family, flags: r.flags, reg: r}}
 		}
@@ -209,7 +190,7 @@ func resolveFonts(family string, flags int) []*fontSource {
 
 	for name := range strings.SplitSeq(family, ",") {
 		name = strings.Trim(name, " \t\"'")
-		if name == "" { // list_entry("") is -1
+		if name == "" {
 			continue
 		}
 
@@ -239,12 +220,12 @@ func envFont() *fontSource {
 }
 
 func resolveFamily(name string, style int) *fontSource {
-	// step 1: a registered face of that family wins, even a keyword
+	// Registered faces take priority even for keywords.
 	if r := registeredNamed(name, style); r != nil {
 		return &fontSource{family: r.family, flags: r.flags, reg: r}
 	}
 
-	// step 3: an installed named family (not a keyword)
+	// Look up installed families only for non-keywords.
 	if !familyKeyword(name) {
 		if src := installedFamily(name, style); src != nil {
 			return src
@@ -268,7 +249,7 @@ func resolveFamily(name string, style int) *fontSource {
 }
 
 func installedFamily(name string, style int) *fontSource {
-	if isFontFilePath(name) { // face_lookup step 2
+	if isFontFilePath(name) {
 		src := &fontSource{path: name}
 		if sourceFont(src) != nil {
 			return src
@@ -313,8 +294,7 @@ func registeredSnapshot() []*registeredFont {
 	return slices.Clone(gRegistered)
 }
 
-// registeredNamed is face_lookup's registered pass: the exact style, then
-// any style of the family.
+// registeredNamed prefers a matching style but accepts another style of the same family.
 func registeredNamed(name string, style int) *registeredFont {
 	regs := registeredSnapshot()
 	for pass := range 2 {
@@ -333,7 +313,7 @@ func registeredNamed(name string, style int) *registeredFont {
 	return nil
 }
 
-// isFontFilePath is face_lookup step 2's suffix test.
+// isFontFilePath recognizes font paths by suffix.
 func isFontFilePath(name string) bool {
 	if len(name) <= 4 {
 		return false
@@ -343,7 +323,7 @@ func isFontFilePath(name string) bool {
 	return ext == ".ttf" || ext == ".otf" || ext == ".ttc"
 }
 
-// familyListed is family_listed: name is in a '|name|' list.
+// familyListed checks for a complete name in a pipe-delimited list.
 func familyListed(names, name string) bool {
 	return strings.Contains(names, "|"+strings.ToLower(name)+"|")
 }
@@ -356,19 +336,17 @@ const (
 	familyKeywordsSerif = "|serif|ui-serif|"
 )
 
-// isGenericFamily is family_generic: the default face's own names.
+// isGenericFamily recognizes names for the default face.
 func isGenericFamily(name string) bool {
 	return name == "" || familyListed(familyKeywordsSans, name)
 }
 
-// familyKeyword is family_keyword: generic, mono or serif names have no
-// installed family of their own.
+// familyKeyword recognizes generic, monospace and serif substitutes.
 func familyKeyword(name string) bool {
 	return isGenericFamily(name) || familyListed(familyKeywordsMono+familyKeywordsSerif, name)
 }
 
-// isFam0Family is family_index(name) == 0: the default face's substitutes,
-// which BUI_FONT overrides.
+// isFam0Family identifies default face substitutes overridden by BUI_FONT.
 func isFam0Family(name string) bool {
 	if familyListed(familyKeywordsSans, name) {
 		return true
@@ -393,7 +371,7 @@ func openSlot(family string, flags int, size float32) *fontSlot {
 	if len(list) == 0 {
 		return nil
 	}
-	if slotCount() >= maxFontSlots { // fonts_flush at MAX_FONTS
+	if slotCount() >= maxFontSlots {
 		flushFontCaches()
 	}
 	style := flags & (FontBold | FontItalic)
@@ -412,7 +390,7 @@ func openSlot(family string, flags int, size float32) *fontSlot {
 		synth:    primary.synth,
 		embolden: primary.embolden,
 	}
-	for _, src := range list { // list_fallback keeps at most 8
+	for _, src := range list {
 		if src == chosen || len(s.fallbacks) >= maxFallbacks {
 			continue
 		}
@@ -463,8 +441,7 @@ func slotCount() int {
 	return len(slotsSnapshot())
 }
 
-// sourceFace is face_load at a slot's size: the face of src, built once per
-// (file, face index, style, px).
+// sourceFace caches faces by file, face index, style and pixel size.
 func sourceFace(src *fontSource, px, style int) *fontFace {
 	key := faceKey{reg: src.reg, path: src.path, index: src.index, px: px, style: style}
 	cacheMu.RLock()
@@ -611,8 +588,7 @@ func fontPathData(path string) []byte {
 	return d
 }
 
-// flushFontCaches is fonts_flush: every resolved slot and run, and the
-// lookup caches that name faces.
+// flushFontCaches clears resolved slots, prepared runs and face lookup caches.
 func flushFontCaches() {
 	cacheMu.Lock()
 
@@ -646,7 +622,7 @@ func fontGet(family string, flags int, size float32) *fontSlot {
 }
 
 func primaryFace(list []*fontSource, px, style int) (*fontFace, *fontSource) {
-	// list_faces: the first entry whose face loads draws
+	// Use the first face that loads.
 	var primary *fontFace
 	var chosen *fontSource
 
@@ -656,7 +632,7 @@ func primaryFace(list []*fontSource, px, style int) (*fontFace, *fontSource) {
 			break
 		}
 	}
-	if primary == nil { // list_faces' default face when nothing in the list loads
+	if primary == nil { // Fall back to the default face if none load.
 		if r := interFont(); r != nil {
 			primary = sourceFace(&fontSource{reg: r}, px, style)
 		}

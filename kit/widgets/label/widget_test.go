@@ -14,7 +14,7 @@ func TestLabel_Measure(t *testing.T) {
 	rd := kit.NewRenderer()
 	n := New("short", Opt{})
 	w1, _ := kit.Natural(n, rd)
-	// the setter stales; a raw field write would not, in the C too
+	// Use the setter to invalidate the field.
 	n.SetText("a much longer label text here")
 	require.Zero(t, n.NatGen)
 	w2, _ := kit.Natural(n, rd)

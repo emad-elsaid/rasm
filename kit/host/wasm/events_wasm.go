@@ -245,7 +245,7 @@ func (w *Window) dispatch(ev inputEvent) {
 	}
 }
 
-// focus is bk_window_focus: a page that loses focus drops the keys.
+// Losing page focus clears held keys.
 func (w *Window) focus(active bool) {
 	if !active {
 		w.setDragging(false)

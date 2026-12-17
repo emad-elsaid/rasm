@@ -18,7 +18,6 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/swatch"
 )
 
-// rampInterpolations is the upstream INTERPOLATIONS order.
 var rampInterpolations = []string{"Linear", "Ease", "B-Spline", "Constant"}
 
 // ColorStop is one color ramp stop.
@@ -37,7 +36,6 @@ type ColorRamp struct {
 	onChange      func([]ColorStop)
 }
 
-// fallbackColorStops is upstream's default black to white ramp.
 func fallbackColorStops() []ColorStop {
 	return []ColorStop{
 		{Pos: 0, Color: kit.Color{0, 0, 0, 1}},
@@ -105,7 +103,7 @@ func setRampStops(band *ramp.Ramp, stops []ColorStop) {
 	if band == nil {
 		return
 	}
-	if len(stops) > 32 { // RAMP_MAX
+	if len(stops) > 32 {
 		stops = stops[:32]
 	}
 	pos := make([]float32, len(stops))
@@ -147,7 +145,7 @@ func (n *ColorRamp) notify() {
 	}
 }
 
-// ColorRampStops is upstream's ColorRamp.stops: the stops in storage order.
+// ColorRampStops returns stops in storage order.
 func ColorRampStops(n *ColorRamp) []ColorStop {
 	if n == nil || n.band == nil {
 		return nil
@@ -164,7 +162,7 @@ func ColorRampStops(n *ColorRamp) []ColorStop {
 	return out
 }
 
-// ColorRampSortedStops is upstream's sorted_stops.
+// ColorRampSortedStops returns stops ordered by position.
 func ColorRampSortedStops(n *ColorRamp) []ColorStop {
 	out := ColorRampStops(n)
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Pos < out[j].Pos })
@@ -172,7 +170,7 @@ func ColorRampSortedStops(n *ColorRamp) []ColorStop {
 	return out
 }
 
-// ColorRampActive is upstream's ColorRamp.active.
+// ColorRampActive returns the active stop or a zero ColorStop if the ramp is empty.
 func ColorRampActive(n *ColorRamp) ColorStop {
 	if n == nil || n.band == nil || ramp.RampCount(n.band) == 0 {
 		return ColorStop{}
@@ -183,7 +181,7 @@ func ColorRampActive(n *ColorRamp) ColorStop {
 	return ColorStop{Pos: float64(pos), Color: kit.Color(c)}
 }
 
-// ColorRampInterpolation is upstream's ColorRamp.interpolation.
+// ColorRampInterpolation returns the name of the interpolation mode.
 func ColorRampInterpolation(n *ColorRamp) string {
 	if n == nil || n.band == nil {
 		return ""
@@ -197,7 +195,7 @@ func ColorRampInterpolation(n *ColorRamp) string {
 	return rampInterpolations[i]
 }
 
-// ColorRampEvaluate is upstream's ColorRamp.evaluate.
+// ColorRampEvaluate samples the gradient at position t.
 func ColorRampEvaluate(n *ColorRamp, t float64) kit.Color {
 	var c [4]float32
 	if n != nil && n.band != nil {
@@ -226,7 +224,7 @@ func SetColorRampInterpolation(n *ColorRamp, name string) {
 	if i < 0 {
 		return
 	}
-	if ramp.RampInterpolation(band) == i { // upstream's set_value: no change
+	if ramp.RampInterpolation(band) == i {
 		return
 	}
 	ramp.RampSetInterpolation(band, i)
@@ -270,7 +268,7 @@ func ColorRampAddStop(n *ColorRamp, at ...float64) {
 	active := ramp.RampActive(band)
 	pos := 0.0
 	if len(at) > 0 {
-		pos = at[0] // upstream's add_stop(pos): ramp_add stores it unclamped
+		pos = at[0] // Adding a stop preserves its unclamped position.
 	} else if stops := ColorRampStops(n); len(stops) > 0 {
 		a := stops[active].Pos
 
@@ -287,7 +285,7 @@ func ColorRampAddStop(n *ColorRamp, at ...float64) {
 	}
 	ramp.RampAddStopAt(band, pos)
 	if ramp.RampCount(band) == before || !uiDispatches(band) {
-		n.notify() // RAMP_MAX, or no event loop: report once
+		n.notify() // Notify once if the ramp is full or there is no event loop.
 	}
 	colorRampSync(n)
 }

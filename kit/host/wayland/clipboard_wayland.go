@@ -13,7 +13,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// selectOffer is device_selection.
 func (h *hostState) selectOffer(offer *wl.DataOffer) {
 	if h.offer != nil && h.offer != offer {
 		h.forgetOffer(h.offer)
@@ -102,7 +101,6 @@ func writeAll(fd int, data string) {
 	}
 }
 
-// clipboardGet is host_clipboard_get.
 func (h *hostState) clipboardGet() (string, bool) {
 	h.clipMu.Lock()
 	own := h.source != nil
@@ -115,7 +113,6 @@ func (h *hostState) clipboardGet() (string, bool) {
 	return readOfferText(h.offer, 1, h.offerMime)
 }
 
-// clipboardSet is host_clipboard_set.
 func (h *hostState) clipboardSet(text string) {
 	if h.dataManager == nil || h.dataDevice == nil || len(text) > hostutil.ClipMaxBytes {
 		return

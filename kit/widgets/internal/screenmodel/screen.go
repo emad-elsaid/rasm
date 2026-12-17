@@ -1,11 +1,3 @@
-// The "screen" and "area" node classes, region properties and the C API.
-// Faithful port of upstream kit/intern/screen/screen_node.c.
-//
-// A screen lays its areas out from their vertices (area_calc_totrct) and
-// each area its regions (region_rect_recursive), every layout pass. Drawing
-// follows wm_draw_window: the areas and their regions, then the screen's
-// edges and the operators' overlays on top.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package screenmodel
@@ -18,14 +10,14 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/sidebar"
 )
 
-// Screen states (bScreen.state).
+// Screen display modes.
 const (
 	ScreenNormal    = 0
 	ScreenMaximized = 1
 	ScreenFull      = 2
 )
 
-// Screen directions (eScreenDir).
+// Screen directions.
 const (
 	dirNone = -1
 	dirW    = 0
@@ -34,13 +26,13 @@ const (
 	dirS    = 3
 )
 
-// Screen layout axes (BK_AXIS_H / BK_AXIS_V).
+// Screen split axes.
 const (
 	AxisH int = 'h'
 	AxisV int = 'v'
 )
 
-// Dock targets (BK_DOCK_*).
+// Dock targets.
 const (
 	DockLeft = iota
 	DockRight
@@ -51,14 +43,13 @@ const (
 
 const dockNone = -1
 
-// Area events (BK_AREA_*).
+// Area events.
 const (
 	AreaNew    = 1 + iota // a new area (a split): fill it for its "editor"
 	AreaClosed            // the area is about to leave the screen
 	AreaWindow            // dragged out of the window: open it in one
 )
 
-// AreaDockTarget is the C's enum; dockNone is DOCK_NONE.
 type areaDockTarget = int
 
 // The screen's operator in progress.
@@ -71,7 +62,7 @@ const (
 	opSplit
 )
 
-// Edge snapping modes (eSnapMode).
+// Edge snapping modes.
 const (
 	snapNone = iota
 	snapAreaGrid
@@ -79,7 +70,7 @@ const (
 	snapBiggerSmallerOnly
 )
 
-// Action zones (AZONE_*).
+// Action zone types.
 const (
 	azoneArea = 1 + iota
 	azoneRegion
@@ -87,7 +78,7 @@ const (
 	azoneRegionQuad
 )
 
-// AZEdge: which edge of the region an action zone belongs to.
+// Region edges with action zones.
 const (
 	aeRightToTopLeft = iota
 	aeLeftToTopRight
@@ -95,10 +86,8 @@ const (
 	aeBottomToTopLeft
 )
 
-// areaMaxAZones is AREA_MAX_AZONES.
 const areaMaxAZones = 20
 
-// screenMoveData is sAreaMoveData.
 type screenMoveData struct {
 	bigger, smaller, origval int
 	dirAxis                  int
@@ -108,7 +97,6 @@ type screenMoveData struct {
 	area1, area2             *Area
 }
 
-// screenJoinData is sActionzoneData + sAreaJoinData.
 type screenJoinData struct {
 	sa1, sa2           *Area
 	modifier           int
@@ -122,16 +110,14 @@ type screenJoinData struct {
 	modal              bool
 }
 
-// aZone is AZone: an action zone in an area.
 type aZone struct {
 	Type   int
-	Edge   int // AZEdge, AZONE_REGION
+	Edge   int // region edge for resize zones
 	Region *kit.Base
 	Rect   kit.Rect
 	Alpha  float32
 }
 
-// regionMoveData is the area's ciRegionScaleData (rmd).
 type regionMoveData struct {
 	region      *kit.Base
 	edge        int
@@ -142,7 +128,7 @@ type regionMoveData struct {
 	hiddenStart bool // pressed on a hidden region: its saved size resets once a drag starts
 }
 
-// regionRecord is BKRegionRecord: saved region state waiting for its region.
+// regionRecord holds saved state until the corresponding region exists.
 type regionRecord struct {
 	typ    int
 	size   int
@@ -152,22 +138,19 @@ type regionRecord struct {
 
 var areaNextID uint32
 
-// uiHeaderOffset is UI_HEADER_OFFSET: 8 * scale (USER_AREA_CORNER_HANDLE off).
+// uiHeaderOffset reserves eight scaled pixels.
 func uiHeaderOffset(rd *kit.Renderer) float32 {
 	return 8 * rd.Scale()
 }
 
-// editorRadius is EDITORRADIUS.
 func editorRadius(rd *kit.Renderer) float32 {
 	return 6 * rd.Scale()
 }
 
-// borderPadding is BORDERPADDING.
 func borderPadding(rd *kit.Renderer) float32 {
 	return uBorderWidth*rd.Scale() + 3*rd.Scale()
 }
 
-// edgeAlignTolerance is EDGE_ALIGN_TOLERANCE.
 func edgeAlignTolerance(rd *kit.Renderer) float32 {
 	return 7 * rd.Scale()
 }
@@ -272,7 +255,7 @@ func (screen *Screen) DrawTree(rd *kit.Renderer) {
 	rd.ClipPush(screen.X, screen.Y, screen.W, screen.H)
 	screen.drawEdges(rd)
 	if screen.op == opMove || screen.Anim > 0 {
-		// AREA_MOVE_LINE_FADEIN / _FADEOUT: squared in, squared out
+		// Fade in and out quadratically.
 		t := screen.Anim
 		factor := 1 - (1-t)*(1-t)
 		if screen.op == opMove {
@@ -456,7 +439,7 @@ func (*Screen) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "screen", Flags: kit.ClsInteractive, AnimTime: 0.1}
 }
 
-// firstArea is screen_add: the first area takes the whole screen.
+// firstArea gives the first area the whole screen.
 func (screen *Screen) firstArea(rect *kit.Rect) {
 	sv1 := screen.addVertex(rect.Xmin, rect.Ymin)
 	sv2 := screen.addVertex(rect.Xmin, rect.Ymax-1)
@@ -483,7 +466,7 @@ func (screen *Screen) ensureVerts(rd *kit.Renderer) {
 	screen.firstArea(&rect)
 }
 
-// closing is screen_closing: an area's close handler is running.
+// closing reports whether an area's close handler is running.
 func (screen *Screen) closing() bool {
 	for _, area := range screen.areas {
 		if area.closing {
@@ -649,8 +632,7 @@ func (area *Area) Hit(x, y int) *kit.Base {
 			}
 		}
 	}
-	// a header's empty space takes the right button, unless the host draws
-	// what is in the regions
+	// Empty header space accepts right-clicks unless the host draws the region contents.
 	screen := area.screen()
 	if screen != nil && screen.Transparent() {
 		return nil
@@ -744,7 +726,7 @@ func (area *Area) ForwardEvent() *kit.Base {
 
 // -- region properties -------------------------------------------------
 
-// regionProps is region_props: the region state of a node that is one.
+// regionProps returns the node's region state if present.
 func regionProps(n *kit.Base) *Region {
 	if n == nil {
 		return nil
@@ -813,8 +795,6 @@ func (*Area) RegionOverlaps(n *kit.Base) bool {
 	return r != nil && r.Overlap
 }
 
-// -- the C API ---------------------------------------------------------
-
 func (area *Area) editableScreen(rd *kit.Renderer) *Screen {
 	screen := area.screen()
 	if screen == nil {
@@ -849,7 +829,7 @@ func (area *Area) split(axis int, factor float32) *Area {
 	if newa == nil {
 		return nil
 	}
-	// its BK_AREA_NEW handler may close it: found by its id, which is never reused
+	// The creation handler may close the area, so look it up by its permanent ID.
 	id := newa.id
 	screen.finishEdit()
 
@@ -862,7 +842,7 @@ func (area *Area) split(axis int, factor float32) *Area {
 	return nil
 }
 
-// AreaJoin is BK_area_join: gone joins into keep along an edge.
+// AreaJoin merges gone into keep along their shared edge.
 func AreaJoin(keep, gone *Area) bool {
 	rd := kit.RendererOf(keep)
 	screen := keep.editableScreen(rd)
@@ -878,8 +858,7 @@ func AreaJoin(keep, gone *Area) bool {
 	return true
 }
 
-// AreaDock is BK_area_dock: move area beside target (factor) or into its
-// place (DockCenter).
+// AreaDock moves area beside target at the given split factor or replaces it for DockCenter.
 func AreaDock(area, target *Area, where int, factor float32) bool {
 	rd := kit.RendererOf(area)
 	screen := area.editableScreen(rd)
@@ -897,7 +876,7 @@ func AreaDock(area, target *Area, where int, factor float32) bool {
 	return true
 }
 
-// AreaSwap is BK_area_swap: the two areas trade places.
+// AreaSwap exchanges the positions of two areas.
 func AreaSwap(a, b *Area) bool {
 	rd := kit.RendererOf(a)
 	screen := a.editableScreen(rd)
@@ -910,7 +889,7 @@ func AreaSwap(a, b *Area) bool {
 	return true
 }
 
-// AreaClose is BK_area_close: a neighbor takes its place; false with none.
+// AreaClose lets a neighbor take the area's place and returns false if none exists.
 func AreaClose(area *Area) bool {
 	rd := kit.RendererOf(area)
 	screen := area.editableScreen(rd)

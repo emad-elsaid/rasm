@@ -1,8 +1,3 @@
-// Pixmap formats and image drawing.
-// Faithful port of the image half of upstream gpu/intern/gpu_raster.c.
-// The GPU-mode paths (atlas upload, pixmap_key, image forget-log) wait
-// for the GPU backend phase.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package gpu
@@ -155,10 +150,7 @@ func lerp2(a, b, c, d, fx, fy int) int {
 	return (top*256 + (bot-top)*fy + 32768) >> 16
 }
 
-// DrawImage draws the src part (x, y, w, h in image pixels; nil = all of
-// it) of img into x, y, w, h, filtered, times alpha, premultiplied
-// source-over. 1:1 on whole pixels is an exact copy. (Upstream calls
-// this BUI_raster_image.)
+// DrawImage composites a filtered source rectangle in image pixels (nil for all) with alpha, copying aligned 1:1 samples exactly.
 func (r *Raster) DrawImage(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int) {
 	if r.sink != nil {
 		r.streamImage(x, y, w, h, img, src, alpha, flags)
@@ -251,8 +243,7 @@ func (m imageMapping) texelBounds(img *Pixmap) (int, int, int, int) {
 	ix0, iy0 := int(m.sx), int(m.sy)
 	ix1 := int(fmaxf(float32(ix0), ceilf(m.sx+m.sw)-1))
 	iy1 := int(fmaxf(float32(iy0), ceilf(m.sy+m.sh)-1))
-	// a fractional src can round a hair past the edge; clamp where C would
-	// read past the buffer (UB)
+	// Fractional source coordinates can round beyond the last pixel.
 	ix1 = min(ix1, img.W-1)
 	iy1 = min(iy1, img.H-1)
 

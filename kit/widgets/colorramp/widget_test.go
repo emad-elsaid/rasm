@@ -71,7 +71,7 @@ func TestColorRampStops(t *testing.T) {
 	require.InDelta(t, 0.1, ColorRampActive(editor).Pos, 1e-6)
 	require.Len(t, got, 3)
 
-	// SetStops replaces and reports
+	// Replacing stops notifies the listener.
 	SetColorRampStops(editor, []ColorStop{{0, black}, {1, white}})
 	requireStops(t, []ColorStop{{0, black}, {1, white}}, ColorRampStops(editor))
 	require.InDelta(t, 0.5, ColorRampEvaluate(editor, 0.5)[0], 1e-6)

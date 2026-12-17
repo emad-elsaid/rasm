@@ -2,12 +2,10 @@
 
 package kit
 
-// PlaceNone is PLACE_NONE: the placement fields' "unset" sentinel; OpenPie takes it to open at the pointer.
+// PlaceNone marks an unset coordinate and tells OpenPie to use the pointer position.
 const PlaceNone = -100000
 
-// PopupPlacement is BKPopupPlace: where a popup goes. At is a point
-// (context menus), Side is beside a parent menu's row; neither means
-// below the owner.
+// PopupPlacement positions a popup at a point, beside a menu row or by default below its owner.
 type PopupPlacement struct {
 	AtX, AtY     int
 	SideX, SideY int
@@ -44,7 +42,7 @@ func PopupPlaceOf(widget Widget) *PopupPlacement {
 	return nil
 }
 
-// PopupPlace is bk_popup_place: measure the popup and put it on screen.
+// PopupPlace measures and positions a popup on screen.
 func PopupPlace(widget Widget, winW, winH int) {
 	p := BaseOf(widget)
 	rd := CtxRenderer(p.Ctx())

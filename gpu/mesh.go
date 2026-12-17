@@ -1,25 +1,16 @@
-// Textures and textured meshes: the geometry immediate-mode UIs emit.
-// Faithful port of the mesh half of upstream gpu/intern/gpu_raster.c
-// (registry, sampling, and the 1/256 subpixel triangle fill).
-// GPU seams (bui_texture_view/changes, render targets, effects) wait for
-// the GPU backend phase.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package gpu
 
 import "math"
 
-// Mesh flags. The index width is the choice of Mesh vs Mesh32, so
-// MeshIndex32 exists only for source compatibility and does nothing.
+// Mesh and Mesh32 determine index width independently of the MeshIndex32 flag.
 const (
 	MeshIndex32 = 1 << 0
 	MeshNearest = 1 << 1 // nearest-texel sampling (else bilinear)
 )
 
-// MeshVertex is one mesh vertex, the memory layout of Dear ImGui's
-// ImDrawVert. Col is 0xAABBGGRR (bytes R, G, B, A in memory: IM_COL32),
-// straight alpha.
+// MeshVertex stores position, texture coordinates and straight-alpha color packed as 0xAABBGGRR.
 type MeshVertex struct {
 	X, Y float32 // position in pixels (before the mesh offset)
 	U, V float32 // texture coordinates, 0..1 over the texture
@@ -269,7 +260,7 @@ func texSample(t *texture, u, v float32, nearest bool) (out [4]float32) {
 
 		p := t.rgba[(y*t.w+x)*4 : (y*t.w+x)*4+4]
 		for k := range 4 {
-			out[k] = float32(p[k]) * (1.0 / 255.0) // C multiplies by the float32 reciprocal
+			out[k] = float32(p[k]) * (1.0 / 255.0) // Multiply by a float32 reciprocal to preserve rounding.
 		}
 
 		return out
@@ -529,7 +520,7 @@ func clampIndex(v uint64) int {
 
 func (r *Raster) meshClip(clip *[4]float32, ox, oy float32) (cx0, cy0, cx1, cy1 int) {
 	cx0, cy0, cx1, cy1 = r.cx0, r.cy0, r.cx1, r.cy1
-	if clip != nil { // a scissor: whole pixels, truncated like ImGui's backends do
+	if clip != nil { // Truncate scissor bounds to whole pixels.
 		fx0 := clampf(clip[0]+ox, -1e6, 1e6)
 		fy0 := clampf(clip[1]+oy, -1e6, 1e6)
 		fx1 := clampf(clip[2]+ox, -1e6, 1e6)

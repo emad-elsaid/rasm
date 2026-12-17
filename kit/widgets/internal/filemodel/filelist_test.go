@@ -94,7 +94,7 @@ func TestEntryDetails(t *testing.T) {
 	filemodel.EntryDetails(f, e)
 	require.True(t, e.HasDetails)
 	require.Equal(t, "Today 14:05", e.Date)
-	require.Equal(t, "2 KB", e.SizeStr) // BLI_str_format_byte_unit(base_10)
+	require.Equal(t, "2 KB", e.SizeStr)
 	require.NotZero(t, e.Icon)
 
 	y := &filemodel.FBEntry{Name: "b.bin", Kind: filemodel.FBKindFile, Mtime: now.Add(-24 * time.Hour)}
@@ -204,7 +204,7 @@ func TestFilterSort(t *testing.T) {
 			g := newBareBrowser(d)
 			g.Sort = filemodel.FBSortTime
 			filemodel.FilterSort(g)
-			// time_t has whole seconds: ties fall through to the name
+			// Modification times have whole-second precision; names break ties.
 			require.Equal(t, []string{"..", "alpha", "beta", "gamma"}, visibleNames(g))
 		})
 	})
@@ -297,7 +297,7 @@ func TestGlobMatch(t *testing.T) {
 		f := &filemodel.Browser{}
 		filemodel.SearchSet(f, strings.Repeat("x", 400))
 		require.Len(t, f.Search, filemodel.SearchMax)
-		// "*search*" into char[300]: the closing '*' is the truncated byte
+		// The 299-byte limit cuts off the trailing wildcard.
 		require.Equal(t, "*"+strings.Repeat("x", filemodel.GlobMax-1),
 			filemodel.SearchPattern(strings.Repeat("x", 400)))
 		require.Len(t, filemodel.RenameName(strings.Repeat("y", 2000)), filemodel.RenameMax)

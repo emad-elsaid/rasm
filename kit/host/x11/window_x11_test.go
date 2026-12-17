@@ -537,8 +537,7 @@ func TestWindow_ClipGet(t *testing.T) {
 		defer win.Free()
 
 		hconn, hxid := serveTestSelection(t, "from outside", false)
-		// the C waits 300 ms for the owner; another client can take the selection
-		// between the set and the read, so take it back and retry
+		// Reclaim the selection and retry if another client takes it during the 300 ms wait.
 		var got string
 		deadline := time.Now().Add(2 * time.Second)
 

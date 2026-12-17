@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package screen manages Blender-style editor areas and split editing.
+// Package screen manages tiled editor areas and interactive splits.
 package screen
 
 import (
@@ -25,7 +25,7 @@ func New(o Opt, areas ...*area.Area) *Screen {
 		return &a.Area
 	})
 	o.Apply(s)
-	if !o.Fixed { // upstream defaults fill to true
+	if !o.Fixed { // Fill the available space by default.
 		s.SetFill(true)
 	}
 	if o.ResizeOnly {

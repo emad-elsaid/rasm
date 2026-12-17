@@ -1,7 +1,5 @@
 //go:build !noanim
 
-// Property ids and values as text ("100px", "#f80", "rgb(...)", "+=50") (port of anim/value.c).
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package anim
@@ -11,7 +9,7 @@ import (
 	"strings"
 )
 
-// Units (BK_UNIT_*).
+// Units.
 const (
 	UnitNone = iota
 	UnitPx
@@ -26,7 +24,7 @@ const (
 	UnitColor
 )
 
-// Fixed property ids (BK_PROP_*).
+// Fixed property ids.
 const (
 	PropX = 1 + iota
 	PropY
@@ -86,7 +84,7 @@ func normalizeProp(s string) string {
 	return strings.ReplaceAll(s, "_", "")
 }
 
-// camelProp is "scale-x" / "scale_x" as camelCase: the name properties are known by.
+// camelProp converts hyphenated and underscored property names to camel case.
 func camelProp(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
@@ -108,7 +106,7 @@ func camelProp(s string) string {
 	return b.String()
 }
 
-// Prop is BK_anim_prop: a property's id by name.
+// Prop returns the property ID, registering unknown names and returning zero for an empty name.
 func Prop(name string) int {
 	if name == "" {
 		return 0
@@ -138,7 +136,7 @@ func Prop(name string) int {
 	return PropFixed + len(valueState.names) - 1
 }
 
-// PropName is BK_anim_prop_name.
+// PropName returns the canonical property name or an empty string for an unknown ID.
 func PropName(prop int) string {
 	if prop > 0 && prop < PropFixed {
 		return fixedProps[prop]

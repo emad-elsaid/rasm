@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package rowview shares list and tree behavior from kit_views.c.
+// Package rowview shares row layout, selection and editing between lists and trees.
 package rowview
 
 import (
@@ -79,7 +79,7 @@ func (w *State) Measure(rd *kit.Renderer) (int, int) {
 	return 8 * rd.Unit(), int(total)
 }
 
-// Columns is rv_columns: column 0 gets the larger share.
+// Columns computes column boundaries, giving the first column extra width.
 func Columns(n, x0, w int) [17]int {
 	var xs [17]int
 	if n <= 1 {
@@ -129,7 +129,7 @@ func (w *State) Press(e *kit.InputEvent) int {
 	if w.Edit != nil {
 		return 1
 	}
-	if w.HeaderHeight() != 0 && e.Y < w.Y+w.Top() { // column heading: Tk's heading command
+	if w.HeaderHeight() != 0 && e.Y < w.Y+w.Top() { // Handle column headings separately.
 		ncols := min(16, len(w.Headers))
 		xs := Columns(ncols, w.X+Pad(w), w.W-2*Pad(w)-w.BarWidth())
 
@@ -305,7 +305,7 @@ func (w *State) Draw(rd *kit.Renderer) {
 		}
 	}
 	rd.ClipPop()
-	if sb != 0 { // thin Blender scrollbar
+	if sb != 0 { // thin scrollbar
 		top := w.Top()
 		trackH := w.H - p - top
 		vis := w.VisibleRows()
@@ -391,7 +391,7 @@ func (w *State) A11yDo(item, action int) int {
 	return 1
 }
 
-// RowHeight is rv_row_h: one widget unit unless the view says otherwise.
+// RowHeight returns the configured row height or one widget unit by default.
 func (w *State) RowHeight() int {
 	h := w.model.RowH()
 	if h > 0 {
@@ -506,7 +506,7 @@ func (w *State) selectedRow(row, sel int) bool {
 	return row == sel
 }
 
-// clickSelect is rv_click_select: Tk's browse/multiple/extended modes.
+// clickSelect applies browse, multiple or extended selection rules.
 func (w *State) clickSelect(row int, e *kit.InputEvent) {
 	ops := w.model
 	selMode := w.SelMode
@@ -540,7 +540,7 @@ func (w *State) clickSelect(row int, e *kit.InputEvent) {
 	kit.Emit(w, kit.EvChange, nil, float64(row), 0)
 }
 
-// Blender's Outliner continues alternating rows below the last item.
+// Alternating row colors continue below the last item.
 func (w *State) drawTreeStripes(rd *kit.Renderer, rh int) {
 	color := kit.RGBA(rd.Theme.FileRowAlternate)
 

@@ -7,7 +7,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-// Region names as upstream sets them.
+// Region names identify the parts of an editor area.
 const (
 	RegionHeader  = "header"
 	RegionToolbar = "toolbar"
@@ -72,7 +72,7 @@ func CreateArea(s *Screen, editor string, axis int, factor float32) *Area {
 	}
 	if len(s.Kids) == 0 {
 		a := s.newArea(editor)
-		a.SetFill(true) // areas this helper makes fill, as upstream does
+		a.SetFill(true)
 		s.Add(a)
 
 		return a

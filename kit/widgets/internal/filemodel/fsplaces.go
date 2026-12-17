@@ -1,6 +1,3 @@
-// File browser system places, directory reading and bookmarks.txt
-// (kit_filebrowser_posix.c, kit_fsmenu.c).
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package filemodel
@@ -20,8 +17,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-// fbOSReadDir is fb_os_read_dir: stat follows links, lstat tells them
-// apart. The C read job is synchronous here; no worker thread.
+// fbOSReadDir reads entries synchronously, following links for metadata but retaining link identity.
 func fbOSReadDir(f *Browser) bool {
 	d, err := os.Open(f.Dir)
 	if err != nil {
@@ -58,10 +54,10 @@ func fbOSReadDir(f *Browser) bool {
 		} else {
 			e.Kind = FBKindFile
 		}
-		e.Mtime = time.Unix(0, 0) // a vanished entry is time_t 0
+		e.Mtime = time.Unix(0, 0) // Missing entries use the Unix epoch.
 		if ok || lok {
 			e.Size = use.Size()
-			// mtime is time_t: whole seconds, like the C.
+			// Store modification times in whole seconds.
 			e.Mtime = time.Unix(use.ModTime().Unix(), 0)
 		}
 	}
@@ -83,7 +79,6 @@ var gUserDirs = []fbUserDir{
 	{"XDG_MUSIC_DIR", "Music", "FILE_SOUND"},
 }
 
-// fbUserDirsForOS is the C's #ifdef __APPLE__ table difference.
 func fbUserDirsForOS() []fbUserDir {
 	if runtime.GOOS != "darwin" {
 		return gUserDirs
@@ -94,8 +89,7 @@ func fbUserDirsForOS() []fbUserDir {
 	return dirs
 }
 
-// XdgUserDirs is fsmenu_xdg_user_dirs_parse: the KEY="value" lines of
-// user-dirs.dirs, "$HOME/" expanded.
+// XdgUserDirs reads user-dirs.dirs and expands $HOME/ in directory values.
 func XdgUserDirs(home string) map[string]string {
 	cfg := home + "/.config/user-dirs.dirs"
 	if xch := os.Getenv("XDG_CONFIG_HOME"); xch != "" {
@@ -141,7 +135,7 @@ func readUserDirs(f *Browser, home string) {
 	}
 }
 
-// dirPrefix is STRPREFIX, but only at a separator or the end.
+// dirPrefix matches prefixes ending at a directory boundary.
 func dirPrefix(a, b string) bool {
 	return strings.HasPrefix(a, b) && (len(a) == len(b) || a[len(b)] == '/')
 }
@@ -175,8 +169,7 @@ func MountUnescape(s string) string {
 	return b.String()
 }
 
-// readVolumes is read_volumes: /dev mount points without /boot, /efi and
-// snap loop devices; macOS reads /Volumes. Other BSDs fall back to "/".
+// readVolumes lists device mounts excluding boot, EFI and snap loops, or /Volumes on macOS and / on other BSDs.
 func readVolumes(f *Browser) bool {
 	found := false
 
@@ -219,7 +212,6 @@ func readVolumes(f *Browser) bool {
 	return found
 }
 
-// fbOSReadSystem is fb_os_read_system.
 func fbOSReadSystem(f *Browser) {
 	if home := os.Getenv("HOME"); home != "" {
 		readUserDirs(f, home)
@@ -228,8 +220,6 @@ func fbOSReadSystem(f *Browser) {
 		PlaceAdd(f, FBCatVolumes, "/", "", "DISK_DRIVE", true)
 	}
 }
-
-// -- places (fsmenu_insert_entry / fsmenu_remove_entry) ----------------
 
 func fbPlaceFind(f *Browser, cat FBCategory, path string) int {
 	return slices.IndexFunc(f.Places[cat], func(p FBPlace) bool { return p.Path == path })
@@ -259,8 +249,7 @@ func PlaceRemove(f *Browser, cat FBCategory, i int) {
 	f.Places[cat] = slices.Delete(f.Places[cat], i, i+1)
 }
 
-// PlaceAdd is fb_place_add: FS_INSERT_LAST or FS_INSERT_SORTED; a path
-// that is listed already is not added again.
+// PlaceAdd appends or inserts a place in sorted order, skipping duplicate paths.
 func PlaceAdd(f *Browser, cat FBCategory, path, label, icon string, sorted bool) {
 	p := PathSlashEnsure(path)
 	if fbPlaceFind(f, cat, p) >= 0 {
@@ -281,7 +270,7 @@ var (
 	fbSectionIcons = [FBCatNum]string{"", "", "BOOKMARKS", "FILE_FOLDER"}
 )
 
-// ReadBookmarks is fsmenu_read_bookmarks.
+// ReadBookmarks loads saved places from the bookmarks file.
 func ReadBookmarks(f *Browser) error {
 	f.bookmarksBad = false
 	f.Places[FBCatBookmarks] = nil
@@ -325,7 +314,7 @@ func ReadBookmarks(f *Browser) error {
 	return nil
 }
 
-// WriteBookmarks is fsmenu_write_file: a temp file renamed over the real one.
+// WriteBookmarks replaces the bookmarks file by renaming a temporary file.
 func WriteBookmarks(f *Browser) error {
 	if f.BookmarksPath == "" {
 		return nil
@@ -381,8 +370,7 @@ func SaveBookmarks(f *Browser) {
 	}
 }
 
-// DefaultBookmarksPath is default_bookmarks_path: $BUI_BOOKMARKS, else
-// the config folder.
+// DefaultBookmarksPath uses $BUI_BOOKMARKS or the user's configuration directory.
 func DefaultBookmarksPath() string {
 	if env := os.Getenv("BUI_BOOKMARKS"); env != "" {
 		return env
@@ -391,8 +379,7 @@ func DefaultBookmarksPath() string {
 	return OSBookmarksPath()
 }
 
-// AddRecent is FS_INSERT_SAVE into Recent: first, once, at most
-// U.recent_dirs entries.
+// AddRecent moves the directory to the front and trims the list to its limit.
 func AddRecent(f *Browser, dir string) {
 	if old := fbPlaceFind(f, FBCatRecent, dir); old >= 0 {
 		PlaceRemove(f, FBCatRecent, old)
@@ -404,7 +391,6 @@ func AddRecent(f *Browser, dir string) {
 	}
 }
 
-// fbBookmarkDir is file.bookmark_add.
 func fbBookmarkDir(f *Browser) {
 	PlaceAdd(f, FBCatBookmarks, f.Dir, "", fbSectionIcons[FBCatBookmarks], false)
 	SaveBookmarks(f)
@@ -412,14 +398,14 @@ func fbBookmarkDir(f *Browser) {
 	kit.Invalidate(f.Side)
 }
 
-// PlacesFree is fb_places_free.
+// PlacesFree clears the browser's places.
 func PlacesFree(f *Browser) {
 	for c := range f.Places {
 		f.Places[c] = nil
 	}
 }
 
-// PlacesRead is fsmenu_read_system + fsmenu_read_bookmarks.
+// PlacesRead loads system locations and saved bookmarks.
 func PlacesRead(f *Browser) {
 	fbOSReadSystem(f)
 	f.BookmarksPath = DefaultBookmarksPath()

@@ -1,7 +1,3 @@
-// File list data and its view: entries, icons, sorting, filtering and the
-// Name / Date Modified / Size columns. Port of upstream
-// kit/intern/kit_filelist.c and kit_filelist_view.c.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package filemodel
@@ -15,8 +11,6 @@ import (
 	"github.com/emad-elsaid/bui-go/core"
 	"github.com/emad-elsaid/bui-go/kit"
 )
-
-// -- file types (ED_path_extension_type, ED_file_extension_icon) --------
 
 var (
 	gExtScript = []string{".py"}
@@ -55,7 +49,7 @@ var gExtAudio = []string{
 	".eac3", ".aif", ".aiff", ".m4a", ".mka", ".opus",
 }
 
-// gFileTypes is ED_path_extension_type's order: first match wins.
+// The first matching file extension wins.
 var gFileTypes = []struct {
 	exts []string
 	icon string
@@ -72,7 +66,6 @@ var gFileTypes = []struct {
 	{gExtAudio, "FILE_SOUND"},
 }
 
-// asciiIEq is ascii_ieq.
 func asciiIEq(a, b string) bool {
 	if len(a) != len(b) {
 		return false
@@ -97,7 +90,7 @@ func extIn(dot string, exts []string) bool {
 	return false
 }
 
-// FileIconName is file_icon_name.
+// FileIconName chooses an icon from the filename extension.
 func FileIconName(name string) string {
 	dot := strings.LastIndexByte(name, '.')
 	if dot < 0 {
@@ -108,7 +101,7 @@ func FileIconName(name string) string {
 		return "FILE_BLEND"
 	}
 	if len(suffix) >= 7 && suffix[:6] == ".blend" && suffix[6] >= '0' && suffix[6] <= '9' {
-		return "FILE_BACKUP" // file_is_blend_backup: ".blend1" ...
+		return "FILE_BACKUP" // Numbered backups start with .blend1.
 	}
 
 	for _, t := range gFileTypes {
@@ -128,7 +121,7 @@ func fbSameDay(a, b time.Time) bool {
 	return al.Year() == bl.Year() && al.YearDay() == bl.YearDay()
 }
 
-// fbFormatDatetime is date_string::datetime with Today / Yesterday.
+// fbFormatDatetime uses Today and Yesterday for recent dates.
 func fbFormatDatetime(f *Browser, t time.Time) string {
 	lt := t.In(time.Local)
 	hm := lt.Format("15:04")
@@ -142,15 +135,13 @@ func fbFormatDatetime(f *Browser, t time.Time) string {
 	return lt.Format("02 Jan 2006 15:04")
 }
 
-// fbEntryAdd is fb_entry_add.
 func fbEntryAdd(f *Browser, name string) *FBEntry {
 	f.All = append(f.All, FBEntry{Name: name})
 
 	return &f.All[len(f.All)-1]
 }
 
-// EntryDetails is filelist_geticon_file_type_ex + the details columns,
-// cached the first time the row is drawn.
+// EntryDetails caches the icon and detail columns on first draw.
 func EntryDetails(f *Browser, e *FBEntry) {
 	kindIcons := [...]string{"", "FILE_FOLDER", "FILE_PARENT"}
 	if e.HasDetails {
@@ -176,14 +167,14 @@ func EntryDetails(f *Browser, e *FBEntry) {
 	e.HasDetails = true
 }
 
-// EntriesFree is fb_entries_free.
+// EntriesFree clears the directory entries and visible rows.
 func EntriesFree(f *Browser) {
 	f.All = nil
 	f.vis = nil
 	f.Nvis = 0
 }
 
-// ReadDir is fb_read_dir.
+// ReadDir loads entries from the current directory.
 func ReadDir(f *Browser) {
 	EntriesFree(f)
 	f.Err = ""
@@ -198,7 +189,7 @@ func ReadDir(f *Browser) {
 	}
 }
 
-// VisEntry is fb_vis_entry.
+// VisEntry returns the entry at visible row i or nil if out of range.
 func VisEntry(f *Browser, i int) *FBEntry {
 	if i >= 0 && i < f.Nvis {
 		return &f.All[f.vis[i]]
@@ -207,12 +198,12 @@ func VisEntry(f *Browser, i int) *FBEntry {
 	return nil
 }
 
-// ShowHidden is fb_show_hidden.
+// ShowHidden reports whether the browser includes hidden entries.
 func ShowHidden(f *Browser) bool {
 	return f.BHidden != nil && f.BHidden.Value != 0
 }
 
-// FilterIndex is fb_filter_index.
+// FilterIndex returns the selected filter index or zero without a selector.
 func FilterIndex(f *Browser) int {
 	if f.FilterDD != nil {
 		return int(f.FilterDD.Value)
@@ -221,7 +212,7 @@ func FilterIndex(f *Browser) int {
 	return 0
 }
 
-// CountSelected is fb_count_selected: files only, or any but "..".
+// CountSelected returns the selection count and last selected row, excluding ".." and optionally folders.
 func CountSelected(f *Browser, filesOnly bool) (count, last int) {
 	last = -1
 
@@ -237,16 +228,13 @@ func CountSelected(f *Browser, filesOnly bool) (count, last int) {
 	return count, last
 }
 
-// SelectNone is fb_select_none.
+// SelectNone clears the selection.
 func SelectNone(f *Browser) {
 	for i := range f.All {
 		f.All[i].Sel = false
 	}
 }
 
-// -- sorting (filelist_sort.cc) ----------------------------------------
-
-// fbCmpEntries is cmp_entries.
 func fbCmpEntries(f *Browser, ia, ib int) int {
 	a, b := &f.All[ia], &f.All[ib]
 	if a.Kind != b.Kind { // "..", then folders, then files
@@ -260,7 +248,7 @@ func fbCmpEntries(f *Browser, ia, ib int) int {
 	case f.Sort == FBSortSize && a.Size != b.Size:
 		r = cmp.Compare(b.Size, a.Size)
 	default:
-		r = core.StrcasecmpNatural(a.Name, b.Name) // compare_tiebreaker
+		r = core.StrcasecmpNatural(a.Name, b.Name)
 	}
 	if f.Invert {
 		return -r
@@ -269,14 +257,12 @@ func fbCmpEntries(f *Browser, ia, ib int) int {
 	return r
 }
 
-// fbSortVisible uses Go's stable sort in place of sort_visible's merge sort.
+// fbSortVisible keeps tied entries in their previous order.
 func fbSortVisible(f *Browser) {
 	slices.SortStableFunc(f.vis[:f.Nvis], func(a, b int) int {
 		return fbCmpEntries(f, a, b)
 	})
 }
-
-// -- filtering (filelist_filter.cc) ------------------------------------
 
 func fbFold(c byte) int {
 	if c >= 'A' && c <= 'Z' {
@@ -286,8 +272,7 @@ func fbFold(c byte) int {
 	return int(c)
 }
 
-// fbSpecialMatch is special_match: a "[...]" class or "\x" escape, the
-// item's length * 2 plus 1 when it matches.
+// fbSpecialMatch returns twice the class or escape length plus one for a match.
 func fbSpecialMatch(p string, c int) int {
 	if len(p) == 0 {
 		return 2
@@ -337,7 +322,7 @@ func fbSpecialMatch(p string, c int) int {
 	return 2
 }
 
-// GlobMatch is fnmatch() with FNM_CASEFOLD: '*', '?', "[...]" and "\x".
+// GlobMatch matches case-insensitive patterns with *, ?, character classes and backslash escapes.
 func GlobMatch(p, s string) bool {
 	plain := !strings.ContainsAny(p, "[\\")
 	star, retry := -1, 0
@@ -381,7 +366,6 @@ func GlobMatch(p, s string) bool {
 	return pi == len(p)
 }
 
-// fbMatchesFilter is matches_filter.
 func fbMatchesFilter(f *Browser, e *FBEntry) bool {
 	fi := FilterIndex(f)
 	if e.Kind != FBKindFile || len(f.Filters) == 0 || fi < 0 || fi >= len(f.Filters) {
@@ -397,23 +381,22 @@ func fbMatchesFilter(f *Browser, e *FBEntry) bool {
 	return matched
 }
 
-// fbEntryVisible is entry_visible. pat is "*search*", or "" without one.
+// fbEntryVisible applies the active filters and an optional wildcard search.
 func fbEntryVisible(f *Browser, e *FBEntry, pat string) bool {
 	return e.Kind == FBKindParent ||
-		((!e.Hidden || ShowHidden(f)) && // is_hidden_dot_filename
+		((!e.Hidden || ShowHidden(f)) &&
 			(f.Mode != kit.FBModeDirectory || e.Kind == FBKindDir) &&
 			(pat == "" || GlobMatch(pat, e.Name)) && fbMatchesFilter(f, e))
 }
 
-// Fixed C buffers, emulated by truncation: FBData.Search, fb_filter_sort's
-// pattern and fb_rename's name.
+// File browser input limits are measured in bytes.
 const (
-	SearchMax = 255  // char search[256]
-	GlobMax   = 299  // char pat[300]
-	RenameMax = 1023 // char name[1024]
+	SearchMax = 255
+	GlobMax   = 299
+	RenameMax = 1023
 )
 
-// fbTruncate mirrors writing s into an n-byte buffer with snprintf.
+// fbTruncate limits the string to n bytes.
 func fbTruncate(s string, n int) string {
 	if len(s) > n {
 		return s[:n]
@@ -422,17 +405,17 @@ func fbTruncate(s string, n int) string {
 	return s
 }
 
-// SearchPattern is fb_filter_sort's snprintf of "*search*" into char[300].
+// SearchPattern surrounds the search text with wildcards and truncates the result to 299 bytes.
 func SearchPattern(search string) string {
 	return fbTruncate("*"+search+"*", GlobMax)
 }
 
-// RenameName is fb_rename's snprintf of name_in into char[1024].
+// RenameName limits a proposed filename to 1023 bytes.
 func RenameName(name string) string {
 	return fbTruncate(name, RenameMax)
 }
 
-// SearchSet is on_search: the field's text into the fixed search buffer.
+// SearchSet stores the truncated search text and refreshes the visible entries.
 func SearchSet(f *Browser, v string) {
 	f.Search = fbTruncate(v, SearchMax)
 	FilterSort(f)
@@ -458,12 +441,12 @@ func fbRowOf(f *Browser, name string) int {
 	return -1
 }
 
-// FilterSort is fb_filter_sort.
+// FilterSort rebuilds the visible rows using the current filters and sort order.
 func FilterSort(f *Browser) {
 	fbFilterSortKeep(f, fbRowName(f, f.Active), fbRowName(f, f.Anchor))
 }
 
-// fbFilterSortKeep is fb_filter_sort; active and anchor follow their entries by name, else clear.
+// fbFilterSortKeep tracks the active row and anchor by name, clearing missing entries.
 func fbFilterSortKeep(f *Browser, active, anchor string) {
 	pat := ""
 	if f.Search != "" {
@@ -486,8 +469,7 @@ func fbFilterSortKeep(f *Browser, active, anchor string) {
 	kit.Invalidate(f.List)
 }
 
-// ParseFilter is parse_filter: "Label\tpattern pattern ..."; a pattern
-// starting with "." gets a "*".
+// ParseFilter splits "Label\tpattern pattern ..." and prefixes dot extensions with a wildcard.
 func ParseFilter(s string) FBFilter {
 	label, rest := s, s
 	if before, after, ok := strings.Cut(s, "\t"); ok {
@@ -515,12 +497,12 @@ func ParseFilter(s string) FBFilter {
 	return flt
 }
 
-// FiltersFree is fb_filters_free.
+// FiltersFree clears the browser's file filters.
 func FiltersFree(f *Browser) {
 	f.Filters = nil
 }
 
-// FiltersSet is fb_filters_set.
+// FiltersSet replaces the browser's filters with parsed filter strings.
 func FiltersSet(f *Browser, v []string) {
 	FiltersFree(f)
 	f.Filters = make([]FBFilter, len(v))
@@ -536,8 +518,7 @@ func FiltersSet(f *Browser, v []string) {
 	}
 }
 
-// fbSyncFilename is sync_filename: the name field follows the last
-// selected file.
+// fbSyncFilename updates the name field from the last selected file.
 func fbSyncFilename(f *Browser) {
 	e := VisEntry(f, f.Active)
 	selectedFile := e != nil && e.Sel && e.Kind == FBKindFile
@@ -548,8 +529,7 @@ func fbSyncFilename(f *Browser) {
 	UpdateExec(f)
 }
 
-// ClickSelect is fb_click_select: click selects, Ctrl toggles (extend),
-// Shift fills from the anchor.
+// ClickSelect selects a row, toggles it with Ctrl or extends from the anchor with Shift.
 func ClickSelect(f *Browser, i, mods int) {
 	f.Confirm = ""
 	e := VisEntry(f, i)
@@ -578,7 +558,7 @@ func ClickSelect(f *Browser, i, mods int) {
 	kit.Invalidate(f.List)
 }
 
-// Walk is fb_walk: arrows move the active file; Shift extends.
+// Walk moves the active row and extends the selection with Shift.
 func Walk(f *Browser, to, mods int) {
 	if f.Nvis == 0 {
 		return
@@ -596,7 +576,6 @@ func Walk(f *Browser, to, mods int) {
 	f.reveal(to)
 }
 
-// fbRenameBegin is fb_rename_begin.
 func fbRenameBegin(f *Browser, i int) {
 	e := VisEntry(f, i)
 	if e == nil || e.Kind == FBKindParent || f.List == nil {

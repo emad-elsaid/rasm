@@ -120,8 +120,7 @@ func TestTreeFlatten(t *testing.T) {
 	require.Equal(t, 3, TreeRowCount(tr))
 	require.Equal(t, mesh, TreeRow(tr, 2))
 
-	// a label click selects; Right expands, Left collapses, Left again
-	// walks to the parent
+	// Click to select, Right to expand, Left to collapse and Left again to select the parent.
 	require.Equal(t, -1, model{tr}.Selected())
 	lx := tr.X + rowview.Pad() + 2*ind
 	tr.Press(&kit.InputEvent{X: lx, Y: y})

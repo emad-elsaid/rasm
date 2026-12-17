@@ -93,7 +93,7 @@ func (b *Button) Draw(rd *kit.Renderer) {
 	if b.Emboss {
 		rd.WidgetBut(&w, r, st, b.Corners)
 	}
-	if kit.NodeHasImage(b) { // button_draw: the image path even before its size is known
+	if kit.NodeHasImage(b) { // Use the image even before its size is known.
 		rd.DrawNodeImage(&b.Base, r, kit.AlphaOr(b, 1, 0.5))
 
 		return
@@ -114,14 +114,13 @@ func (*Button) WidgetInfo() kit.Metadata {
 
 // Measure sizes to the image if present, otherwise to the button text.
 func (b *Button) Measure(rd *kit.Renderer) (int, int) {
-	if iw, ih, ok := b.ImageSize(); ok { // Tk Button(image=): the image replaces the text
+	if iw, ih, ok := b.ImageSize(); ok { // The image replaces the text.
 		return iw + rd.Pad(), max(rd.Unit(), ih+rd.Pad()/2)
 	}
 
 	return control.MeasureButton(rd, b.Text, b.Icon)
 }
 
-// buttonClick is button_click.
 func (b *Button) click() {
 	if b.Enabled() {
 		if b.OnClick != nil {

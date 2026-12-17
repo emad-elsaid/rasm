@@ -1,4 +1,4 @@
-// Custom themes: kit_theme.c port. SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
 
@@ -26,7 +26,7 @@ const (
 	tkCorner
 )
 
-// Widget color sets, in the C table's order.
+// Widget color sets.
 const (
 	setRegular = iota
 	setTool
@@ -50,7 +50,7 @@ const (
 	setCurve
 )
 
-// BKWCol color fields.
+// Widget color fields.
 const (
 	colOutline = iota
 	colOutlineSel
@@ -61,7 +61,7 @@ const (
 	colTextSel
 )
 
-// BKWCol numeric fields.
+// Numeric widget style fields.
 const (
 	wfShaded = iota
 	wfShadetop
@@ -110,7 +110,7 @@ const (
 	tnPanelRoundness
 )
 
-// themeKey is one row of kit_theme_keys.inc.
+// themeKey maps a theme setting to its storage location.
 type themeKey struct {
 	name    string
 	blender string
@@ -699,7 +699,7 @@ func themeKeySetColor(t *Theme, k *themeKey, c [4]uint8) bool {
 	return true
 }
 
-// key_is_fraction: widget roundness and menu shadow strength stay in 0..1.
+// Widget roundness and menu shadow strength stay in [0, 1].
 func themeKeyIsFraction(k *themeKey) bool {
 	return k.name == "menu.shadow.strength" || strings.HasSuffix(k.name, ".roundness")
 }
@@ -830,7 +830,7 @@ func setWColNum(w *WCol, k *themeKey, v float64) bool {
 
 // -- reading and setting single keys ----------------------------------
 
-// ThemeColor is BK_theme_color: an active theme color by any key, as RGBA 0..1.
+// ThemeColor returns an active theme color as RGBA components in [0, 1].
 func ThemeColor(key string) ([4]float32, bool) {
 	themeEnvInit()
 	var zero [4]float32
@@ -928,7 +928,7 @@ func shortWColColor(field string) (int, bool) {
 	return 0, false
 }
 
-// ThemeNum is BK_theme_num: an active theme number or custom key number.
+// ThemeNum looks up a numeric setting, including custom keys, in the active theme.
 func ThemeNum(key string) (float64, bool) {
 	themeEnvInit()
 	if k := findThemeKey(key); k != nil {
@@ -941,7 +941,7 @@ func ThemeNum(key string) (float64, bool) {
 	return 0, false
 }
 
-// ThemeSetColor is BK_theme_set_color: set one active theme color.
+// ThemeSetColor sets an active theme color and reports whether the key was accepted.
 func ThemeSetColor(key string, c [4]float32) bool {
 	themeMarked.Store(true)
 	k := findThemeKey(key)
@@ -959,12 +959,11 @@ func ThemeSetColor(key string, c [4]float32) bool {
 	return true
 }
 
-// toByte is kit_theme.c's to_byte.
 func toByte(v float32) uint8 {
 	return uint8(ClampF(v, 0, 1)*255 + 0.5)
 }
 
-// ThemeSetNum is BK_theme_set_num: set one active theme number.
+// ThemeSetNum sets a numeric theme value and reports whether the key was accepted.
 func ThemeSetNum(key string, v float64) bool {
 	themeMarked.Store(true)
 	k := findThemeKey(key)
@@ -1046,7 +1045,7 @@ var (
 	}
 )
 
-// ThemeIgnored is BK_theme_ignored: keys of the last load BUI has no use for.
+// ThemeIgnored counts keys ignored during the last theme load.
 func ThemeIgnored() int {
 	themeMu.Lock()
 	defer themeMu.Unlock()
@@ -1054,7 +1053,7 @@ func ThemeIgnored() int {
 	return themeIgnored
 }
 
-// ThemeAdded is BK_theme_load_json's count of added themes.
+// ThemeAdded counts themes added by the last load.
 func ThemeAdded() int {
 	themeMu.Lock()
 	defer themeMu.Unlock()
@@ -1062,7 +1061,7 @@ func ThemeAdded() int {
 	return themeAdded
 }
 
-// ThemeCount is BK_theme_count.
+// ThemeCount returns the number of registered themes.
 func ThemeCount() int {
 	themeMu.Lock()
 	defer themeMu.Unlock()
@@ -1092,7 +1091,7 @@ func ThemeNameAt(i int) string {
 	return registeredThemes[i].name
 }
 
-// ThemeMode is BK_theme_mode: the preset the active theme is based on.
+// ThemeMode returns the preset underlying the active theme.
 func ThemeMode() string {
 	themeEnvInit()
 	if themeLight.Load() {
@@ -1176,7 +1175,7 @@ func applyThemeEntry(t *Theme, e *themeEntry) {
 	}
 }
 
-// applyThemeValues is apply_def's radius, short names, then exact keys.
+// applyThemeValues applies the radius first, then short names, then exact keys.
 func applyThemeValues(t *Theme, d *themeDef) {
 	if d.radius >= 0 {
 		for i := range themeKeys {

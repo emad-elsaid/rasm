@@ -8,18 +8,18 @@ import (
 	"sync"
 )
 
-// Custom event kinds (BK_CUSTOM_*).
+// Custom event kinds.
 const (
 	CustomPress = 1 + iota // button: 1 left, 2 middle, 3 right
 	CustomRelease
 	CustomMotion
 	CustomLeave // the pointer left the node (not sent while grabbed)
-	CustomWheel // wheel_x, wheel_y
+	CustomWheel // WheelX and WheelY in notches
 	CustomKey   // keysym and/or text
 	CustomKeyUp // keysym
 	CustomFocus // keyboard focus gained
 	CustomBlur  // keyboard focus lost
-	CustomTouch // one contact (TouchModeRaw): touch_id, touch_phase, x, y
+	CustomTouch // one raw contact with TouchID, TouchPhase, X and Y
 	CustomMagnify
 	CustomRotate
 )
@@ -31,7 +31,7 @@ const (
 	TouchModeRaw
 )
 
-// CustomEvent is BKCustomEvent.
+// CustomEvent carries input for a host-drawn widget in widget-local coordinates.
 type CustomEvent struct {
 	Type       int
 	X, Y       float32 // pointer, relative to the node
@@ -130,7 +130,7 @@ func (c *CustomState) attachTo(n *Base) {
 	customsMu.Unlock()
 }
 
-// customs is g_customs: every custom node, any context.
+// customs tracks custom widgets across all contexts.
 var (
 	customsMu sync.Mutex
 	customs   []*CustomState
@@ -193,7 +193,7 @@ func customOf(n *Base) *CustomState {
 	return target.customState()
 }
 
-// DispatchCustomEvent is bk_custom_event: fills x, y relative to the node.
+// DispatchCustomEvent converts window coordinates to widget coordinates before delivery.
 func DispatchCustomEvent(n *Base, e *CustomEvent, wx, wy int) int {
 	c := customOf(n)
 	if c == nil {
@@ -217,7 +217,7 @@ func CustomTakeFocus(n *Base) {
 	DispatchCustomEvent(n, &ce, n.X, n.Y)
 }
 
-// customLive is live: in this context's tree (or a popup), visible, not empty.
+// customLive requires a visible, nonempty widget in this context's tree or popups.
 func customLive(n *Base, ctx *Context) bool {
 	if n.W <= 0 || n.H <= 0 || n.Ctx() != ctx {
 		return false
@@ -232,7 +232,7 @@ func customLive(n *Base, ctx *Context) bool {
 	return true
 }
 
-// armTimer is bk_ctx_arm_timer: the context's one frame timer.
+// armTimer schedules the context's shared frame timer.
 func (ctx *Context) armTimer() {
 	due := imageNextDue(ctx)
 	if editing := ctx.Focus; editing != nil && activeEdit(editing) != nil && activeEdit(editing).blinkT0 > 0 {
@@ -262,7 +262,7 @@ func (ctx *Context) armTimer() {
 	ctx.Host.After(ms, ctx.customTimer)
 }
 
-// customTimer is bk_custom_timer: the host's BK_TIMER_CUSTOM fired.
+// customTimer requests a redraw for widgets whose frame timer expired.
 func (ctx *Context) customTimer() {
 	ctx.customTimerDue = 0
 	ctx.touchTick()
@@ -286,7 +286,7 @@ func (ctx *Context) customTimer() {
 	}
 }
 
-// customFrames is bk_custom_frames: BK_render's frame callbacks.
+// customFrames runs requested frames and refreshes new or resized widgets.
 func (ctx *Context) customFrames() {
 	now := NowSeconds() + 0.002
 
@@ -319,7 +319,6 @@ func customRegistered(c *CustomState) bool {
 	return slices.Contains(customsSnapshot(), c)
 }
 
-// customAnimating is bk_custom_animating.
 func customAnimating(ctx *Context) bool {
 	for _, c := range ctx.ownCustoms() {
 		if c.wantFrame && customLive(c.node, ctx) {
@@ -330,7 +329,6 @@ func customAnimating(ctx *Context) bool {
 	return false
 }
 
-// customTouchMode is bk_custom_touch_mode.
 func customTouchMode(n *Base) int {
 	c := customOf(n)
 	if c == nil {
@@ -340,11 +338,11 @@ func customTouchMode(n *Base) int {
 	return c.target.TouchMode()
 }
 
-// customTouch is bk_custom_touch: one contact of a raw node.
+// customTouch delivers one contact to a widget in raw touch mode.
 func customTouch(n *Base, id, phase, x, y, mods int) int {
 	if phase == TouchDown {
 		ctx := n.Ctx()
-		if ctx != nil && ctx.Focus != n { // as a click does (custom_press)
+		if ctx != nil && ctx.Focus != n { // A touch takes focus like a click.
 			ctx.EndEdit(true)
 			CustomTakeFocus(n)
 		}

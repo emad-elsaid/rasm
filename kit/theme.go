@@ -1,7 +1,3 @@
-// The theme, the metrics, and the drawing helpers the widget classes
-// share. Faithful port of the BKTheme/BKWCol structs, the metrics of
-// kit_intern.h and kit_draw.c's clip stack and text-in-rect.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
@@ -37,7 +33,7 @@ var (
 	themeMarked  atomic.Bool // a theme was chosen: BUI_THEME no longer applies
 )
 
-// ActiveTheme returns the live theme (bk_theme). Treat it as read-only.
+// ActiveTheme returns the current read-only theme snapshot.
 func ActiveTheme() *Theme {
 	if t := activeTheme.Load(); t != nil {
 		return t
@@ -68,12 +64,12 @@ func setThemeName(name string) {
 	themeName.Store(&name)
 }
 
-// ThemeGen is BK_theme_generation: contexts redraw when it moves.
+// ThemeGen returns the generation contexts use to detect theme changes.
 func ThemeGen() int {
 	return int(themeGen.Load())
 }
 
-// ThemeName is BK_theme_name.
+// ThemeName returns the active theme name, defaulting to dark.
 func ThemeName() string {
 	themeEnvInit()
 	if p := themeName.Load(); p != nil {
@@ -86,12 +82,10 @@ func ThemeName() string {
 // ErrUnknownTheme is returned for a theme name that resolves to nothing.
 var ErrUnknownTheme = errors.New("unknown theme")
 
-// SetTheme is BK_set_theme: an unknown name leaves the theme in place and
-// returns ErrUnknownTheme. "dark"/"light", any case; Blender's preset names
-// work too ("Blender Dark", "blender_light"). Every context relayouts and redraws.
+// SetTheme selects a registered theme or preset, leaving the theme unchanged on ErrUnknownTheme.
 func SetTheme(name string) error {
-	themeMarked.Store(true) // bk_theme_mark_set, even for an unknown name
-	if name == "" {         // only a NULL name becomes dark in the C; "" is unknown
+	themeMarked.Store(true) // Even an invalid choice suppresses BUI_THEME.
+	if name == "" {
 		return fmt.Errorf("%w: empty name", ErrUnknownTheme)
 	}
 	if setRegisteredTheme(name) {
@@ -106,7 +100,7 @@ func SetTheme(name string) error {
 	return nil
 }
 
-// themeFromName is bk_theme_from_name: -1 unknown, 0 dark, 1 light.
+// themeFromName accepts case-insensitive dark and light names with an optional Blender prefix.
 func themeFromName(name string) int {
 	s := strings.ToLower(name)
 	if strings.HasPrefix(s, "blender") {
@@ -123,9 +117,6 @@ func themeFromName(name string) int {
 	return -1
 }
 
-// themeEnvInit is bk_theme_env_init: BUI_THEME names the first theme
-// unless SetTheme already chose one. Registered names win over the
-// presets; the C's `t > 0` skips dark because dark is the default.
 var themeEnvMu sync.Mutex
 
 func themeEnvInit() {
@@ -139,7 +130,7 @@ func themeEnvInit() {
 	if env == "" {
 		return
 	}
-	if t := themeFromName(env); t > 0 { // C applies only a non-default preset
+	if t := themeFromName(env); t > 0 { // Dark is already the default.
 		themeFrom(t)
 	}
 }
@@ -200,7 +191,7 @@ func (ctx *Context) SetTheme(name string) bool {
 	return true
 }
 
-// ThemeIsLight is bk_theme_is_light.
+// ThemeIsLight reports whether the active theme uses the light preset.
 func ThemeIsLight() bool {
 	return themeLight.Load()
 }
@@ -217,7 +208,7 @@ type runtimeSettings struct {
 	shadow     bool
 }
 
-// DefaultTextMode aligns glyphs to pixels with grayscale coverage like Blender.
+// DefaultTextMode aligns glyphs to pixels with grayscale coverage.
 const DefaultTextMode = gpu.TextSnap
 
 var currentSettings atomic.Pointer[runtimeSettings]
@@ -255,13 +246,13 @@ func ClampF(v, lo, hi float32) float32 {
 	return v
 }
 
-// SetScale is BK_set_scale (1 = 20 px widgets), clamped to [0.5, 4].
+// SetScale clamps the default UI scale to [0.5, 4].
 func SetScale(scale float32) {
 	updateSettings(func(s *runtimeSettings) { s.scale = ClampF(scale, 0.5, 4) })
 	MeasureReset()
 }
 
-// Scale is BK_scale.
+// Scale returns the default UI scale.
 func Scale() float32 {
 	return settingsNow().scale
 }
@@ -288,55 +279,54 @@ func (ctx *Context) Scale() float32 {
 	return Scale()
 }
 
-// SetTextShadow is BK_set_text_shadow.
+// SetTextShadow enables or disables text shadows.
 func SetTextShadow(on bool) {
 	updateSettings(func(s *runtimeSettings) { s.shadow = on })
 }
 
-// Blender filters both the widget (1) and title (3) shadows.
+// Both widget (1) and title (3) shadows use filtering.
 var defaultShadow atomic.Int32
 
 func init() {
 	defaultShadow.Store(1)
 }
 
-// SetTextShadowStyle is a direct bk_text_shadow assignment.
+// SetTextShadowStyle sets the default text shadow style.
 func SetTextShadowStyle(style int) {
 	defaultShadow.Store(int32(style))
 }
 
-// TextShadowStyle returns bk_text_shadow.
+// TextShadowStyle returns the default text shadow style.
 func TextShadowStyle() int {
 	return int(defaultShadow.Load())
 }
 
-// TextShadow is BK_text_shadow.
+// TextShadow reports whether text shadows are enabled.
 func TextShadow() bool {
 	return settingsNow().shadow
 }
 
-// dpi is bk_dpi: U.dpi = int(72 * scale).
 func dpi() int {
 	return int(72*settingsNow().scale + 1e-4)
 }
 
-// Px is bk_px: U.pixelsize = max(1, dpi / 64) in integer division.
+// Px returns the scaled pixel size, with a minimum of one pixel.
 func Px() float32 {
 	return float32(max(1, dpi()/64))
 }
 
-// Unit is bk_unit: round(18 * dpi/72) + 2*pixelsize. Scale 1 -> 20.
+// Unit returns the widget height in pixels, 20 at scale 1.
 func Unit() int {
 	return IRound(18*(float32(dpi())/72)) + 2*int(Px())
 }
 
-// SetFont is BK_set_font: the cached widths are of the old family.
+// SetFont selects the UI font family and clears cached measurements.
 func SetFont(family string) {
 	updateSettings(func(s *runtimeSettings) { s.fontFamily = family })
 	MeasureReset()
 }
 
-// FontFamily is bk_font_family.
+// FontFamily returns the current UI font family.
 func FontFamily() string {
 	return settingsNow().fontFamily
 }
@@ -352,18 +342,18 @@ func TextMode() gpu.TextMode {
 	return settingsNow().textMode
 }
 
-// SetFontSize is BK_set_font_size, in points, clamped to [6, 48].
+// SetFontSize clamps the UI font size to [6, 48] points.
 func SetFontSize(points float32) {
 	updateSettings(func(s *runtimeSettings) { s.fontPoints = ClampF(points, 6, 48) })
 	MeasureReset()
 }
 
-// FontSizePoints is BK_font_size_points.
+// FontSizePoints returns the UI font size in points.
 func FontSizePoints() float32 {
 	return settingsNow().fontPoints
 }
 
-// Pad is bk_pad: UI_TEXT_MARGIN_X * widget_unit.
+// Pad returns the horizontal text margin in pixels.
 func Pad() int {
 	return int(FloorF(0.4*float32(Unit()) + 0.5))
 }
@@ -378,16 +368,12 @@ func FloorF(v float32) float32 {
 	return float32(math.Floor(float64(v)))
 }
 
-// -- drawing (kit_draw.c's BKDraw) -------------------------------------
-// The frame state and every drawing primitive live in renderer.go and
-// draw.go; they are methods on *Renderer now.
-
-// RGBA converts a theme byte color to floats (bk_rgba).
+// RGBA converts byte color components to floats in [0, 1].
 func RGBA(c [4]uint8) [4]float32 {
 	return [4]float32{float32(c[0]) / 255, float32(c[1]) / 255, float32(c[2]) / 255, float32(c[3]) / 255}
 }
 
-// RGBAAlpha is bk_rgba_alpha.
+// RGBAAlpha converts a byte color to floats and multiplies its opacity by alpha.
 func RGBAAlpha(c [4]uint8, alpha float32) [4]float32 {
 	out := RGBA(c)
 	out[3] *= alpha
@@ -403,12 +389,12 @@ func textFlags(bold bool) int {
 	return int(TextMode())
 }
 
-// IconSize scales Blender's 16-pixel icon slot independently of widget borders.
+// IconSize scales the 16-pixel icon slot independently of widget borders.
 func IconSize() int {
 	return IRound(16 * Scale())
 }
 
-// Label alignment (BK_ALIGN_*).
+// Label alignment options.
 const (
 	AlignLeft   = 0
 	AlignCenter = 1

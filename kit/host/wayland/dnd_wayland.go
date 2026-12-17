@@ -196,7 +196,7 @@ func (w *Window) dragEmit(e DragEvent) {
 	}
 }
 
-// dragEnter is device_data_enter: the drag now targets win.
+// dragEnter sets win as the drag target.
 func (h *hostState) dragEnter(win *Window, offer *wl.DataOffer, serial uint32, x, y float64) {
 	if win == nil || offer == nil {
 		return
@@ -219,7 +219,6 @@ func (h *hostState) dragEnter(win *Window, offer *wl.DataOffer, serial uint32, x
 	win.dragEmit(DragEvent{Phase: DragEnter, X: x, Y: y, Mime: mime})
 }
 
-// dragMotion is device_data_motion.
 func (h *hostState) dragMotion(x, y float64) {
 	d := h.drag
 	if d == nil {
@@ -229,7 +228,7 @@ func (h *hostState) dragMotion(x, y float64) {
 	d.win.dragEmit(DragEvent{Phase: DragMotion, X: x, Y: y, Mime: d.mime})
 }
 
-// dragDrop is device_data_drop: read the payload and finish.
+// dragDrop reads the payload and finishes the transfer.
 func (h *hostState) dragDrop() {
 	d := h.drag
 	if d == nil {
@@ -250,7 +249,7 @@ func (h *hostState) dragDrop() {
 	d.win.dragEmit(e)
 }
 
-// dragLeave is device_data_leave: the drag left or was cancelled.
+// dragLeave handles both pointer exit and cancellation.
 func (h *hostState) dragLeave() {
 	d := h.drag
 	if d == nil {

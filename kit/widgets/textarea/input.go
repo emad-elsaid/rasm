@@ -82,7 +82,6 @@ func (w *Textarea) Wheel(e *kit.InputEvent) int {
 	return 0
 }
 
-// taStep is step.
 func taStep(t *textareaData, pos int, next, word bool) int {
 	dir := core.CursorDirPrev
 	if next {

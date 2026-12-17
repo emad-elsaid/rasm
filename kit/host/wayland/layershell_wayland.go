@@ -133,7 +133,7 @@ func (ls *layerSurface) destroy() {
 	ls.Context().Unregister(ls)
 }
 
-// layerConfigure is layer_configure: ack, size, mapped.
+// layerConfigure acknowledges the size and marks the surface configured.
 func (h *hostState) layerConfigure(ls *layerSurface, serial, width, height uint32) {
 	win := ls.win
 	_ = ls.ackConfigure(serial)
@@ -144,7 +144,6 @@ func (h *hostState) layerConfigure(ls *layerSurface, serial, width, height uint3
 	win.mu.Unlock()
 }
 
-// layerClosed is layer_closed.
 func (h *hostState) layerClosed(ls *layerSurface) {
 	win := ls.win
 	win.mu.Lock()
@@ -155,8 +154,7 @@ func (h *hostState) layerClosed(ls *layerSurface) {
 	}
 }
 
-// layerPlace is layer_place: size, anchor and exclusive zone. An axis
-// anchored at both edges takes the output's size (0).
+// layerPlace applies the surface size, anchors and exclusive zone.
 func (w *Window) layerPlace() {
 	w.mu.Lock()
 	ls := w.layerSurf
@@ -171,8 +169,7 @@ func (w *Window) layerPlace() {
 	_ = ls.setExclusiveZone(int32(exclusive))
 }
 
-// layerSize is layer_place's size: 0 (compositor-chosen) on a doubly
-// anchored axis.
+// layerSize returns zero on each doubly anchored axis so the compositor chooses its size.
 func layerSize(a, lw, lh int) (uint32, uint32) {
 	fillX := a&layerAnchorLeft != 0 && a&layerAnchorRight != 0
 	fillY := a&layerAnchorTop != 0 && a&layerAnchorBottom != 0

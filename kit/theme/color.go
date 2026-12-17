@@ -2,7 +2,7 @@
 
 package theme
 
-// ParseColor is parse_color: #rgb, #rgba, #rrggbb or #rrggbbaa.
+// ParseColor accepts #rgb, #rgba, #rrggbb and #rrggbbaa.
 func ParseColor(s string) ([4]uint8, bool) {
 	var out [4]uint8
 	if len(s) < 2 || s[0] != '#' {

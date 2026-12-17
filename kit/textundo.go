@@ -1,5 +1,3 @@
-// The text edit undo stack (interface_undo.cc).
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
@@ -11,30 +9,25 @@ type textUndoState struct {
 	text   string
 }
 
-// TextUndo is the undo stack of an active text edit
-// (UndoStack_Text): Ctrl+Z / Ctrl+Shift+Z while typing. The C walks a
-// doubly linked list with a current pointer; a slice with an index has
-// the same observable behavior.
+// TextUndo stores text and cursor history for a single editing session.
 type TextUndo struct {
 	states []textUndoState
 	pos    int // states up to the current one; 0: nothing pushed yet
 }
 
-// NewTextUndo is bk_textedit_undo_stack_create.
+// NewTextUndo returns an empty edit history.
 func NewTextUndo() *TextUndo {
 	return &TextUndo{}
 }
 
-// Push is bk_textedit_undo_push: clears all redo actions from the
-// current state, then records the new one.
+// Push discards redo history and records the new text and cursor.
 func (u *TextUndo) Push(text string, cursor int) {
 	clear(u.states[u.pos:]) // the discarded redo tail keeps no strings
 	u.states = append(u.states[:u.pos], textUndoState{cursor: cursor, text: text})
 	u.pos++
 }
 
-// Undo is bk_textedit_undo: direction -1 steps back, 1 forward; ok is
-// false when there is nothing to step to.
+// Undo steps back (-1) or forward (1) and returns false at the end of the history.
 func (u *TextUndo) Undo(direction int) (text string, cursor int, ok bool) {
 	if u.pos == 0 {
 		return "", 0, false

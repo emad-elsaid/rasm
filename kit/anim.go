@@ -1,8 +1,3 @@
-// The animation list: panel open/close easing and the class targets.
-// Faithful port of kit/intern/kit_core.c's bk_anim_start/anim_step/
-// BK_animating (Blender's ANIMATION_TIME and do_animate easing); custom
-// node frames and touch flings keep frames coming through Animating.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
@@ -18,8 +13,8 @@ import (
 )
 
 const (
-	maxAnim       = 32   // BK_MAX_ANIM
-	animationTime = 0.30 // ANIMATION_TIME
+	maxAnim       = 32
+	animationTime = 0.30 // seconds
 )
 
 var animationsOn atomic.Bool
@@ -28,13 +23,13 @@ func init() {
 	animationsOn.Store(true)
 }
 
-// SetAnimations is BK_set_animations.
+// SetAnimations toggles widget transitions and requests reduced motion when disabled.
 func SetAnimations(on bool) {
 	animationsOn.Store(on)
-	anim.SetReducedMotion(!on) // BK_set_animations pairs the two
+	anim.SetReducedMotion(!on)
 }
 
-// AnimationsEnabled is bk_animations_enabled.
+// AnimationsEnabled reports whether widget transitions are enabled.
 func AnimationsEnabled() bool {
 	return animationsOn.Load()
 }
@@ -83,7 +78,7 @@ func animTarget(n *Base) float32 {
 	return 1
 }
 
-// AnimBegin is bk_anim_start.
+// AnimBegin starts a transition from the widget's current progress or jumps to its target when disabled.
 func (ctx *Context) AnimBegin(widget Widget) {
 	n := BaseOf(widget)
 	a, ok := n.owner().(transitioning)
@@ -118,8 +113,7 @@ func (ctx *Context) AnimBegin(widget Widget) {
 	}
 }
 
-// animStep is anim_step: do_animate's sqrt ease (or linear with a
-// class time), then drop the finished entries.
+// Use square-root easing unless the widget specifies a duration for linear playback.
 func (ctx *Context) animStep() {
 	if len(ctx.Anim) == 0 {
 		return
@@ -166,22 +160,20 @@ func pickTime(t float64) float64 {
 	return animationTime
 }
 
-// Animating is BK_animating: node animations, custom nodes' frames and a
-// touch fling keep frames coming.
+// Animating reports whether transitions, custom frames, flings or local playback need another frame.
 func (ctx *Context) Animating() bool {
 	return len(ctx.Anim) > 0 || customAnimating(ctx) || ctx.touchAnimating() ||
 		(!anim.HostClock() && anim.Active())
 }
 
-// AnimRunning is bk_anim_running: n is in the animation list.
+// AnimRunning reports whether the widget has a transition in progress.
 func (ctx *Context) AnimRunning(widget Widget) bool {
 	n := BaseOf(widget)
 
 	return slices.Contains(ctx.Anim, n)
 }
 
-// EvalNumber is BK_eval_number: a failed parse, a math error or a
-// non-finite result is no number.
+// EvalNumber evaluates an expression and reports success only for a finite result.
 func EvalNumber(expr string) (float64, bool) {
 	e, err := core.ParseExpr(expr, nil)
 	if err != nil {

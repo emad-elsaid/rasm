@@ -1,10 +1,3 @@
-// Icons: Blender's SVG icons rasterized on demand and BUI's vector
-// icons, plus the text placement of an icon beside a label and the
-// small glyphs (tria, chevron, shade helpers).
-// Faithful port of kit/intern/kit_draw.c's text/icon section; nanosvg
-// is replaced by oksvg+rasterx per the substitution policy (the parsed
-// bitmaps are cached exactly like svg_bitmap's SVG_CACHE).
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
@@ -58,7 +51,7 @@ func (rd *Renderer) svgIconDraw(idx int, cx, cy float32, c [4]float32, s float32
 	rd.R.DrawImage(x, y, float32(ib.W), float32(ib.H), ib, nil, c[3], 0)
 }
 
-// Icon is bk_icon: draw an icon centered at cx, cy.
+// Icon draws an icon centered at (cx, cy).
 func (rd *Renderer) Icon(icon int, cx, cy float32, color *[4]uint8, alpha, size float32) {
 	svg := icon >= SVGBase && icon < SVGBase+icons.SVGCount()
 	if !svg && !icons.HasVector(icon) {
@@ -92,7 +85,7 @@ func (rd *Renderer) Icon(icon int, cx, cy float32, color *[4]uint8, alpha, size 
 	rd.drawVectorIcon(icon, FloorF(cx-s*0.5+0.5), FloorF(cy-s*0.5+0.5), s, c)
 }
 
-// Tria is bk_tria: 'h' right, 'v' down, 'l' left, 't' up.
+// Tria draws a triangle pointing right ('h'), down ('v'), left ('l') or up ('t').
 func (rd *Renderer) Tria(cx, cy float32, dir byte, c [4]float32, size float32) {
 	s := size
 	if s <= 0 {
@@ -122,7 +115,7 @@ func (rd *Renderer) Tria(cx, cy float32, dir byte, c [4]float32, size float32) {
 	rd.R.Polygon(p[:], c)
 }
 
-// ColorOver is bk_color_over: c over back.
+// ColorOver blends c over an opaque background and returns an opaque color.
 func ColorOver(c, back [4]uint8) (out [4]uint8) {
 	for k := range 3 {
 		out[k] = uint8(float32(back[k]) + float32(int(c[k])-int(back[k]))*float32(c[3])/255 + 0.5)
@@ -132,7 +125,7 @@ func ColorOver(c, back [4]uint8) (out [4]uint8) {
 	return out
 }
 
-// ColorShade is bk_color_shade.
+// ColorShade adds shade to each RGB channel with clamping and preserves alpha.
 func ColorShade(c [4]uint8, shade int) (out [4]uint8) {
 	for k := range 3 {
 		out[k] = uint8(ClampI(int(c[k])+shade, 0, 255))
@@ -142,7 +135,7 @@ func ColorShade(c [4]uint8, shade int) (out [4]uint8) {
 	return out
 }
 
-// ChevronDown is bk_chevron_down.
+// ChevronDown draws a downward chevron scaled to the UI unit.
 func (rd *Renderer) ChevronDown(cx, cy float32, col [4]uint8) {
 	c := RGBA(col)
 	s := 0.16 * float32(rd.Unit())
@@ -197,7 +190,7 @@ func (rd *Renderer) drawVectorIcon(id int, x, y, s float32, color [4]float32) {
 	}
 }
 
-// IconsDraw is bk_icons_draw: one of BUI's vector icons at x, y.
+// IconsDraw draws a vector icon at (x, y) and ignores unknown IDs.
 func (rd *Renderer) IconsDraw(id int, x, y, s float32, color [4]float32) {
 	if !icons.HasVector(id) {
 		return
@@ -205,13 +198,11 @@ func (rd *Renderer) IconsDraw(id int, x, y, s float32, color [4]float32) {
 	rd.drawVectorIcon(id, x, y, s, color)
 }
 
-// -- text with icons --------------------------------------------------
-
 func textIconLeftCX(rd *Renderer, r Rect) float32 {
 	return float32(r.Xmin) + 0.2*float32(rd.Unit()) + float32(rd.IconSize())*0.5
 }
 
-// TextIcon is bk_text_icon: an icon and its label, or the text alone.
+// TextIcon draws a label with an optional icon, dimming the icon when disabled.
 func (rd *Renderer) TextIcon(r Rect, s string, icon int, color [4]uint8, align int, enabled bool) {
 	alpha := float32(1)
 	if !enabled {
@@ -250,13 +241,13 @@ func (rd *Renderer) textIconAlpha(r Rect, s string, icon int, color [4]uint8, al
 
 		return
 	}
-	// Blender's widget_draw_icon reserves a left slot before aligning the label.
+	// Reserve space on the left before aligning the label.
 	rd.Icon(icon, textIconLeftCX(rd, r), float32(r.Ymin)+float32(r.H())*0.5, tint, alpha, 0)
 	r.Xmin += rd.IconSize() + IRound(2*rd.Scale())
 	rd.TextIn(r, s, color, align, false)
 }
 
-// TextIconCX is bk_text_icon_cx.
+// TextIconCX returns the icon center along the x-axis, centering unlabeled icons in r.
 func TextIconCX(r Rect, label string) float32 {
 	if label != "" {
 		return float32(r.Xmin) + 0.2*float32(Unit()) + float32(IconSize())*0.5
@@ -265,12 +256,12 @@ func TextIconCX(r Rect, label string) float32 {
 	return float32(r.Xmin) + float32(r.W())*0.5
 }
 
-// TextLabelX is bk_text_label_x.
+// TextLabelX returns the left edge of the label after the icon and its padding.
 func TextLabelX(r Rect) int {
 	return r.Xmin + IconSize() + IRound(2*Scale())
 }
 
-// TextWidthN is BK_text_width with an explicit length (bytes).
+// TextWidthN measures the first n bytes of s, using all of s if n is out of range.
 func (rd *Renderer) TextWidthN(s string, n int) float32 {
 	if n < 0 || n > len(s) {
 		n = len(s)
@@ -279,7 +270,7 @@ func (rd *Renderer) TextWidthN(s string, n int) float32 {
 	return rd.TextWidth(s[:n], false)
 }
 
-// TextUnderline is bk_text_underline: the menu key's underline.
+// TextUnderline selects the menu shortcut byte to underline.
 func (rd *Renderer) TextUnderline(index int) {
 	rd.Underline = index
 	rd.UnderlineEnd = index + 1

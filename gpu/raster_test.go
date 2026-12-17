@@ -1,4 +1,3 @@
-// Tests for the raster port, verified against upstream gpu_raster.c math.
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gpu
 
@@ -18,7 +17,7 @@ func px(r *Raster, x, y int) uint32 {
 }
 
 func TestBlend(t *testing.T) {
-	// upstream's own invariant: 60% black over white is 102, as a browser makes it
+	// 60% black over white yields 102.
 	require.Equal(t, uint32(0x00666666), blend(0x00FFFFFF, 0x00000000, 154, false))
 	require.Equal(t, uint32(0x00FFFFFF), blend(0x00FFFFFF, 0x00000000, 0, false)) // f=0: d unchanged
 	require.Equal(t, uint32(0x00FF0000), blend(0x0000FF00, 0x00FF0000, 256, false))
@@ -26,7 +25,7 @@ func TestBlend(t *testing.T) {
 
 func TestFminf(t *testing.T) {
 	nan := float32(math.NaN())
-	// C libm fminf/fmaxf return the other operand, unlike Go's min/max.
+	// A single NaN leaves the other operand unchanged.
 	require.Equal(t, float32(2), fminf(nan, 2))
 	require.Equal(t, float32(2), fminf(2, nan))
 	require.Equal(t, float32(2), fmaxf(nan, 2))

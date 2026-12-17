@@ -83,8 +83,7 @@ func liveScene() *kit.Base {
 	return root
 }
 
-// compareNonEdge returns the non-edge pixel count and the worst channel diff,
-// the same rule the H1 parity test uses.
+// compareNonEdge returns the non-edge pixel count and worst channel difference.
 func compareNonEdge(got, want []uint32, w int) (count, worst int) {
 	h := min(len(got), len(want)) / w
 

@@ -45,7 +45,7 @@ type Sock struct {
 	Item  int // index in items
 }
 
-// clipText is snprintf(field, size, "%.*s", len, p).
+// clipText limits the field to size bytes.
 func clipText(s string, size int) string {
 	if len(s) > size {
 		return s[:size]
@@ -115,7 +115,7 @@ func (node *GraphNode) SocketCount(input bool) int {
 	return count
 }
 
-// An unnamed sole output shares the first body row, as in Blender's Value node.
+// An unnamed sole output shares the first body row.
 func inlineOutput(node *GraphNode) bool {
 	if node.State.BodyHeight == 0 || node.SocketCount(false) != 1 {
 		return false

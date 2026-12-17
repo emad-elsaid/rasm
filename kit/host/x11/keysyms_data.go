@@ -1,7 +1,6 @@
 //go:build linux
 
-// X11 keysym names (XKeysymToString), generated from keysymdef.h and
-// XF86keysym.h. The first name for a value wins, as the X database does.
+// Generated X11 keysym names use the first name listed for each value.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package x11

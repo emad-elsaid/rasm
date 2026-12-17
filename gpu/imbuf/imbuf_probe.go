@@ -40,11 +40,9 @@ func isTIFF(d []byte) bool {
 			(d[0] == 'M' && d[1] == 'M' && d[2] == 0 && (d[3] == 42 || d[3] == 43)))
 }
 
-// DetectFormat returns the BK_IMAGE_* of a buffer's magic, or ImageNone.
-// The order is BK_IMB_FILE_TYPES' (filetype.c): magic formats first, TGA
-// (no signature) last.
+// DetectFormat checks signatures before the less specific TGA header and returns ImageNone for unknown data.
 func DetectFormat(d []byte) int {
-	if len(d) < 4 { // imb_file_type's minimum
+	if len(d) < 4 {
 		return ImageNone
 	}
 
@@ -76,7 +74,7 @@ func DetectFormat(d []byte) int {
 	return ImageNone
 }
 
-// ImageFormatName is BK_image_format_name.
+// ImageFormatName returns the display name of an image format.
 func ImageFormatName(format int) string {
 	switch format {
 	case ImagePNG:
@@ -114,7 +112,7 @@ func ImageFormatName(format int) string {
 	return ""
 }
 
-// Probe is BK_image_probe: header size and frame count.
+// Probe reads image dimensions and frame count without decoding pixels.
 func Probe(data []byte) (ImageInfo, bool) {
 	format := DetectFormat(data)
 	if format == ImageNone {
@@ -233,8 +231,7 @@ func probeOther(data []byte, info ImageInfo) (ImageInfo, bool) {
 	return info, true
 }
 
-// ProbeFile is BK_image_probe_file: the header is at the start; a
-// JPEG's EXIF may sit past 64 KiB, so a failed short read retries whole.
+// ProbeFile reads the image header, retrying beyond 64 KiB when metadata requires it.
 func ProbeFile(path string) (ImageInfo, bool) {
 	if path == "" {
 		return ImageInfo{}, false
@@ -285,7 +282,7 @@ func rd32(d []byte, le bool) uint32 {
 	return uint32(d[0])<<24 | uint32(d[1])<<16 | uint32(d[2])<<8 | uint32(d[3])
 }
 
-// TIFFOrientation is imb_tiff_orientation: the IFD0 Orientation tag (1..8).
+// TIFFOrientation reads the orientation tag (1 through 8) from the first TIFF directory.
 func TIFFOrientation(tiff []byte) int {
 	if len(tiff) < 8 || string(tiff[:2]) != "II" && string(tiff[:2]) != "MM" {
 		return 1
@@ -316,7 +313,7 @@ func TIFFOrientation(tiff []byte) int {
 	return 1
 }
 
-// JPEGOrientation is imb_jpeg_orientation.
+// JPEGOrientation reads the orientation from JPEG EXIF metadata.
 func JPEGOrientation(mem []byte) int {
 	p := 2
 	for p+4 <= len(mem) && mem[p] == 0xFF {

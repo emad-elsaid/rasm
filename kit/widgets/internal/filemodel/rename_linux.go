@@ -1,5 +1,3 @@
-// File browser: rename that never replaces an existing target (Go addition).
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package filemodel

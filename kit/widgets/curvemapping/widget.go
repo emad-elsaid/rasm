@@ -29,7 +29,6 @@ type CurveMapping struct {
 	onChange func(string, []CurvePoint)
 }
 
-// fallbackCurvePoints is upstream's default identity curve.
 func fallbackCurvePoints() []CurvePoint {
 	return []CurvePoint{{X: 0, Y: 0}, {X: 1, Y: 1}}
 }
@@ -87,7 +86,7 @@ func New(points []CurvePoint, o Opt) *CurveMapping {
 	return root
 }
 
-// CurveChannels is upstream's CurveMapping.channels.
+// CurveChannels returns the channel names in tab order.
 func CurveChannels(n *CurveMapping) []string {
 	if n != nil && len(n.channels) > 0 {
 		return append([]string(nil), n.channels...)
@@ -96,7 +95,7 @@ func CurveChannels(n *CurveMapping) []string {
 	return []string{"C"}
 }
 
-// CurveChannel is upstream's CurveMapping.channel.
+// CurveChannel returns the active channel name.
 func CurveChannel(n *CurveMapping) string {
 	if n == nil || len(n.channels) == 0 {
 		return "C"
@@ -189,7 +188,7 @@ func SetCurvePointsFor(n *CurveMapping, channel string, points []CurvePoint) {
 	}
 }
 
-// CurveEvaluate is upstream's CurveMapping.evaluate for the current channel.
+// CurveEvaluate samples the active channel at x.
 func CurveEvaluate(n *CurveMapping, x float64) float64 {
 	if n == nil || n.graph == nil {
 		return 0
@@ -199,7 +198,7 @@ func CurveEvaluate(n *CurveMapping, x float64) float64 {
 	return float64(curve.CurveEvaluate(g, curve.CurveChannel(g), float32(x)))
 }
 
-// CurveEvaluateChannel is upstream's evaluate(x, channel).
+// CurveEvaluateChannel samples the named channel at x.
 func CurveEvaluateChannel(n *CurveMapping, channel string, x float64) float64 {
 	if n == nil || n.graph == nil {
 		return 0
@@ -217,7 +216,7 @@ func (n *CurveMapping) notify() {
 	}
 }
 
-// CurveReset is upstream's reset: the current channel becomes (0,0)-(1,1).
+// CurveReset restores the active channel to the line from (0,0) to (1,1).
 func CurveReset(n *CurveMapping) {
 	if n == nil || n.graph == nil {
 		return
@@ -227,7 +226,7 @@ func CurveReset(n *CurveMapping) {
 	n.notify()
 }
 
-// CurveRemoveSelected is upstream's remove_selected.
+// CurveRemoveSelected removes the selected control point from the active channel.
 func CurveRemoveSelected(n *CurveMapping) {
 	if n != nil && n.graph != nil {
 		curve.CurveRemoveSelected(n.graph)

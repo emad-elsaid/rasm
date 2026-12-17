@@ -9,7 +9,7 @@ import (
 // Opt configures a list widget.
 type Opt struct {
 	kit.Opt
-	Rows     int      // visible rows; 0 keeps upstream's 5
+	Rows     int      // visible rows; 0 uses 5
 	Icons    []string // parallel to the items
 	OnChange func(index int)
 	OnRename func(index int, name string)

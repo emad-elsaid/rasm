@@ -158,7 +158,7 @@ func TestThemeColor(t *testing.T) {
 			})
 		}
 
-		// the C's short BK_theme_color names
+		// Short color keys.
 		shorts := []struct {
 			key  string
 			want [4]uint8

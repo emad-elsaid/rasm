@@ -1,7 +1,3 @@
-// The file browser: Blender's File Browser composite, its keymap, properties,
-// file operations and the blocking dialog. Port of upstream
-// kit/intern/kit_filebrowser.c and kit_fileops.c.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package filebrowser
@@ -24,7 +20,6 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 )
 
-// Layout and limits (kit_filebrowser_intern.h).
 const (
 	fbDialogW        = 50
 	fbDialogH        = 30
@@ -114,8 +109,6 @@ func (w *Filebrowser) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "filebrowser", A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive}
 }
 
-// -- building the parts ------------------------------------------------
-
 func fbButton(f *filemodel.Browser, icon, label, tip string, cb func()) *button.Button {
 	b := button.New(label, button.Opt{})
 	f.Self.BaseWidget().Add(b)
@@ -175,7 +168,7 @@ func fbBuildExec(f *filemodel.Browser) {
 	f.Fname = text.New("", "", text.Opt{})
 	f.Fname.Desc = "File name"
 	f.Fname.OnChange = func() {
-		// file_filename_enter_handle: a folder name (or path) goes there
+		// Entering a folder name or path navigates there.
 		if f.Fname.Text != "" {
 			p := filemodel.PathResolve(f.Dir, f.Fname.Text)
 			if filemodel.PathIsDir(p) {
@@ -194,7 +187,7 @@ func fbBuildExec(f *filemodel.Browser) {
 	f.Self.BaseWidget().Add(f.FilterDD)
 	f.BCancel = fbButton(f, "", "Cancel", "", func() { filemodel.Finish(f, FBStateCancelled) })
 	f.BExec = fbButton(f, "", "", "", func() { filemodel.Submit(f) })
-	f.BExec.SetActiveDefault(true) // row.active_default_set(true)
+	f.BExec.SetActiveDefault(true)
 }
 
 // Destroy releases directory entries, places and dialog state.
@@ -237,8 +230,7 @@ func fbNaturalAtLeast(rd *kit.Renderer, c kit.Widget, minimum int) int {
 	return max(w, minimum)
 }
 
-// fbArrangeAligned is an aligned row (UI_block_align_begin): only the ends
-// are rounded. Returns the end x.
+// fbArrangeAligned rounds only the outer ends of the row and returns its end x.
 func fbArrangeAligned(rd *kit.Renderer, row []kit.Widget, x, y, size int) int {
 	for i, widget := range row {
 		child := widget.BaseWidget()
@@ -263,7 +255,6 @@ func fbBarH(rd *kit.Renderer) int {
 	return kit.IRound(fbBarScale*float32(rd.Unit())) + 2*int(fbMargin*float32(rd.Unit()))
 }
 
-// fbArrangeHeader is FILEBROWSER_PT_directory_path.
 func fbArrangeHeader(rd *kit.Renderer, f *filemodel.Browser, x, y, w int) {
 	u := float32(rd.Unit())
 	sp := int(fbSpace * u)
@@ -286,8 +277,7 @@ func fbArrangeHeader(rd *kit.Renderer, f *filemodel.Browser, x, y, w int) {
 	kit.Arrange(f.Path, left, by, max(int(2*u), right-sp-left), bh, rd)
 }
 
-// fbArrangeExec is file_panel_execution_buttons_draw: Cancel then execute
-// (Windows: swapped; Windows is deferred).
+// fbArrangeExec places Cancel before the execution button.
 func fbArrangeExec(rd *kit.Renderer, f *filemodel.Browser, x, y, w int) {
 	u := float32(rd.Unit())
 	sp := int(fbSpace * u)
@@ -357,8 +347,6 @@ func (w *Filebrowser) Key(e *kit.InputEvent) int {
 	return filemodel.Keymap(w.state, e)
 }
 
-// -- the blocking dialog (WM_event_add_fileselect as a temp window) ----
-
 var fbDialogTitles = [...]string{"Open", "Save As", "Select Folder"}
 
 // FileDialog requires the factory to return a non-nil window on success.
@@ -379,7 +367,7 @@ func FileDialog(
 	menu.Bind(ctx)
 	t := title
 	if t == "" {
-		t = fbDialogTitles[f.Mode] // the clamped mode, as the C reads FB(fb)->mode
+		t = fbDialogTitles[f.Mode]
 	}
 	w, h := fb.DialogSize()
 	win, err := newWindow(t, ctx, w, h)

@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// expandUser is os.Path.expanduser for a leading "~".
+// expandUser replaces a leading tilde with the user's home directory.
 func expandUser(path string) string {
 	if !strings.HasPrefix(path, "~") {
 		return path
@@ -29,7 +29,7 @@ func expandUser(path string) string {
 
 		return filepath.Join(home, path[end+1:])
 	}
-	// "~user": /etc/passwd, as os.Path.expanduser does (no cgo lookup)
+	// Look up named users in /etc/passwd.
 	if data, err := os.ReadFile("/etc/passwd"); err == nil {
 		for line := range strings.SplitSeq(string(data), "\n") {
 			f := strings.Split(line, ":")

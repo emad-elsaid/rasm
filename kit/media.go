@@ -11,7 +11,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu/imbuf"
 )
 
-// Video states, BK_VIDEO_*.
+// Video playback states.
 const (
 	VideoLoading = iota
 	VideoPlaying
@@ -20,7 +20,7 @@ const (
 	VideoError
 )
 
-// Sound states, BK_SOUND_*.
+// Sound playback states.
 const (
 	SoundLoading = iota
 	SoundPlaying
@@ -69,7 +69,7 @@ type Video struct {
 	data     any
 }
 
-// NewVideo is BK_video_new: nil for an empty source, otherwise VideoLoading.
+// NewVideo starts in VideoLoading and returns nil for an empty source.
 func NewVideo(src string) *Video {
 	return NewVideoFS(nil, src)
 }
@@ -94,7 +94,7 @@ func VideoBackends() string {
 	return "govid (MP4/H.264)"
 }
 
-// VideoSupported reports whether a video decoder exists (BK_video_backends non-empty).
+// VideoSupported reports whether a video decoder is available.
 func VideoSupported() bool {
 	return VideoBackends() != ""
 }
@@ -108,7 +108,7 @@ func (v *Video) Err() error {
 	return nil
 }
 
-// Play is BK_video_play: an ended video starts over.
+// Play resumes playback or restarts a finished video.
 func (v *Video) Play() {
 	if v == nil {
 		return
@@ -125,7 +125,7 @@ func (v *Video) Play() {
 	v.changed()
 }
 
-// Pause is BK_video_pause.
+// Pause stops playback at the current position.
 func (v *Video) Pause() {
 	if v == nil {
 		return
@@ -134,7 +134,7 @@ func (v *Video) Pause() {
 	v.changed()
 }
 
-// Seek is BK_video_seek: clamped to the duration when it is known.
+// Seek requests a position in seconds, clamped to the duration when known.
 func (v *Video) Seek(seconds float64) {
 	if v == nil || math.IsNaN(seconds) || math.IsInf(seconds, 0) {
 		return
@@ -152,7 +152,7 @@ func (v *Video) Seek(seconds float64) {
 	v.changed()
 }
 
-// SetRate is BK_video_set_rate: 1/16 .. 16.
+// SetRate clamps positive finite playback speeds to [1/16, 16].
 func (v *Video) SetRate(rate float64) {
 	if v == nil || !(rate > 0) || math.IsInf(rate, 0) {
 		return
@@ -160,7 +160,7 @@ func (v *Video) SetRate(rate float64) {
 	v.rate = ClampD(rate, 1.0/16.0, 16.0)
 }
 
-// SetLoop is BK_video_set_loop.
+// SetLoop controls whether playback repeats at the end.
 func (v *Video) SetLoop(loop bool) {
 	if v == nil {
 		return
@@ -182,7 +182,7 @@ func (v *Video) SetPoster(src string) {
 	}
 }
 
-// SetControls is BK_video_set_controls.
+// SetControls sets the visibility of the playback controls.
 func (v *Video) SetControls(on bool) {
 	if v == nil {
 		return
@@ -191,7 +191,7 @@ func (v *Video) SetControls(on bool) {
 	v.changed()
 }
 
-// State is BK_video_state. nil is VideoError.
+// State returns the playback state or VideoError for a nil player.
 func (v *Video) State() int {
 	if v == nil {
 		return VideoError
@@ -200,7 +200,7 @@ func (v *Video) State() int {
 	return v.state
 }
 
-// Time is BK_video_time: the shown frame, or the seek's time.
+// Time returns the displayed frame time or pending seek position in seconds.
 func (v *Video) Time() float64 {
 	if v == nil {
 		return 0
@@ -212,7 +212,7 @@ func (v *Video) Time() float64 {
 	return v.pts
 }
 
-// Duration is BK_video_duration: 0 until loaded or unknown.
+// Duration returns the video length in seconds or zero if unknown.
 func (v *Video) Duration() float64 {
 	if v == nil {
 		return 0
@@ -238,7 +238,7 @@ func (v *Video) Size() (int, int, bool) {
 	return 0, 0, false
 }
 
-// SetMuted is BK_video_set_muted.
+// SetMuted controls muting independently of the volume level.
 func (v *Video) SetMuted(muted bool) {
 	if v == nil {
 		return
@@ -264,7 +264,7 @@ func (v *Video) AudioEffects() bool {
 	return v != nil && v.effects
 }
 
-// SetVolume is BK_video_set_volume: clamped to 0 .. 1.
+// SetVolume clamps the playback volume to [0, 1].
 func (v *Video) SetVolume(volume float64) {
 	if v == nil || math.IsNaN(volume) || math.IsInf(volume, 0) {
 		return
@@ -286,7 +286,7 @@ func (v *Video) HasAudio() bool {
 	return false
 }
 
-// SetListener is BK_video_set_listener, called on state changes.
+// SetListener registers a callback for playback state changes.
 func (v *Video) SetListener(fn func(*Video, int, any), data any) {
 	if v != nil {
 		v.listener = fn
@@ -338,7 +338,7 @@ type VideoData struct {
 	ImageData
 }
 
-// SetVideo is BK_node_set_video: the node borrows the player.
+// SetVideo attaches a borrowed player and sets how its frames fit the widget.
 func (n *VideoData) SetVideo(v *Video, fit int) {
 	if n == nil {
 		return
@@ -406,7 +406,7 @@ func (v *Video) setState(state int) {
 	}
 }
 
-// Sound is BKSound: one track on the default output, without a picture.
+// Sound represents one audio track on the default output.
 type Sound struct {
 	source   string
 	volume   float64
@@ -417,7 +417,7 @@ type Sound struct {
 	duration float64
 }
 
-// NewSound is BK_sound_new: nil for an empty source, otherwise SoundError.
+// NewSound returns nil for an empty source and a player in SoundError otherwise.
 func NewSound(src string) *Sound {
 	if src == "" {
 		return nil
@@ -440,7 +440,7 @@ func (s *Sound) Err() error {
 	return nil
 }
 
-// Play is BK_sound_play: an ended sound starts over.
+// Play resumes playback or restarts a finished sound.
 func (s *Sound) Play() {
 	if s == nil {
 		return
@@ -467,7 +467,7 @@ func (s *Sound) Seek(seconds float64) {
 		return
 	}
 	t := 0.0
-	if seconds > 0 { // NaN and negatives go to 0, as the C ternary
+	if seconds > 0 { // Negative positions seek to the start.
 		t = seconds
 		if s.duration > 0 && seconds > s.duration {
 			t = s.duration
@@ -477,8 +477,7 @@ func (s *Sound) Seek(seconds float64) {
 	s.ended = false
 }
 
-// SetVolume is BK_sound_set_volume: 0 .. 1, NaN is silence.
-// (bk_audio_clamp_gain).
+// SetVolume clamps the gain to [0, 1] and treats NaN as silence.
 func (s *Sound) SetVolume(volume float64) {
 	if s == nil {
 		return
@@ -503,7 +502,7 @@ func (s *Sound) Volume() float64 {
 	return s.volume
 }
 
-// State is BK_sound_state. nil is SoundError.
+// State returns the playback state or SoundError for a nil player.
 func (s *Sound) State() int {
 	if s == nil || s.failed {
 		return SoundError

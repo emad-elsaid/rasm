@@ -1,6 +1,3 @@
-// The float precision display: the calc_float_precision excerpt of
-// upstream kit/intern/blender/interface_utils.cc.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package core
@@ -10,18 +7,14 @@ import (
 	"math/bits"
 )
 
-// uiPrecisionFloatMax is UI_PRECISION_FLOAT_MAX.
 const uiPrecisionFloatMax = 6
 
 var pow10Neg = [uiPrecisionFloatMax + 1]float64{1e0, 1e-1, 1e-2, 1e-3, 1e-4, 1e-5, 1e-6}
 
-const maxPow = 10000000.0 // pow(10, UI_PRECISION_FLOAT_MAX)
+const maxPow = 10000000.0 // One guard digit beyond the display precision.
 
-// CalcFloatPrecision is calc_float_precision (UI_calc_float_precision):
-// the decimals a number field displays so 0.0000123456 is not drawn as
-// "0.000".
+// CalcFloatPrecision returns the decimal places to display, increasing precision for small values.
 func CalcFloatPrecision(prec int, value float64) int {
-	// clamp first (Blender asserts; kit nodes take any precision)
 	prec = clampi(prec, 0, uiPrecisionFloatMax)
 
 	// the number of decimal places needed to display the number, only

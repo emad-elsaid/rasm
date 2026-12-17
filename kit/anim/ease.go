@@ -1,7 +1,5 @@
 //go:build !noanim
 
-// Easing: the Penner families, cubic curves, steps and sampled tables (port of anim/ease.c).
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package anim
@@ -14,7 +12,7 @@ import (
 
 const piF = float32(3.14159265358979)
 
-// Ease kinds (BK_EASE_*).
+// Ease kinds.
 const (
 	EaseKindLinear = iota
 	EaseKindPower
@@ -32,7 +30,7 @@ const (
 	EaseKindAnticipate
 )
 
-// How the base curve is used (BK_EASE_*).
+// How the base curve is used.
 const (
 	EaseIn = iota
 	EaseOut
@@ -40,7 +38,7 @@ const (
 	EaseAsIs
 )
 
-// Step positions (BK_STEPS_*).
+// Step positions.
 const (
 	StepsEnd = iota
 	StepsStart
@@ -48,10 +46,10 @@ const (
 	StepsBoth
 )
 
-// EasePoolMax is BK_EASE_POOL_MAX: the pool's ids are 16 bits.
+// EasePoolMax limits the number of tables addressable by a 16-bit ID.
 const EasePoolMax = 65535
 
-// Ease is BKEase: a parsed curve.
+// Ease describes a curve that maps progress to an interpolated fraction.
 type Ease struct {
 	Kind  uint8 // Ease*
 	Mode  uint8 // EaseIn .. EaseAsIs
@@ -71,7 +69,7 @@ type easeName struct {
 	ease Ease
 }
 
-// poolGen is POOL_GEN, the p[] slot holding the generation.
+// poolGen indexes the generation in the curve parameters.
 const poolGen = 3
 
 var easePool struct {
@@ -101,7 +99,7 @@ func easeExit() {
 	easeLuts = nil
 }
 
-// poolAdd is pool_add: the id of a table with this content (0 when the pool is full) and the pool generation.
+// poolAdd returns the table ID and generation, using ID zero when the pool is full.
 func poolAdd(xy []float32, inner *Ease) (int, float32) {
 	easeMu.Lock()
 	defer easeMu.Unlock()
@@ -128,7 +126,7 @@ func poolAdd(xy []float32, inner *Ease) (int, float32) {
 	return len(easePool.tables), gen
 }
 
-// poolGet is pool_get: the table an ease points to, or nil (none or from before Exit).
+// poolGet returns nil for an absent table or a handle from before Exit.
 func poolGet(e *Ease) *easeTable {
 	easeMu.RLock()
 	defer easeMu.RUnlock()
@@ -188,7 +186,7 @@ func fastExp2(x float32) float32 {
 	return math.Float32frombits(bits) * p
 }
 
-// clampedInt is clamped_int: an int from a user's float, clamped first (NaN: lo).
+// clampedInt clamps before conversion and maps NaN to lo.
 func clampedInt(x float32, lo, hi int) int {
 	if !(x >= float32(lo)) {
 		return lo
@@ -290,7 +288,7 @@ func stepsEase(p [4]float32, t float32) float32 {
 	return 1.0
 }
 
-// slowEase is GSAP's SlowMo: ease in, linear through the middle, ease out.
+// slowEase eases in and out around a linear middle segment.
 func slowEase(p [4]float32, t float32) float32 {
 	ratio := min(1.0, p[0])
 	power := p[1]
@@ -325,7 +323,7 @@ func slowEase(p [4]float32, t float32) float32 {
 	return r
 }
 
-// motionBackOut is Motion's backOut: cubic-bezier(0.33, 1.53, 0.69, 0.99).
+// motionBackOut uses cubic-bezier(0.33, 1.53, 0.69, 0.99).
 var motionBackOut = [4]float32{0.33, 1.53, 0.69, 0.99}
 
 func motionBackIn(t float32) float32 {
@@ -385,7 +383,7 @@ func baseIn(e *Ease, t float32) float32 {
 	}
 }
 
-// Eval is BK_ease_eval: the eased value of t (0 .. 1; outside it, curves go on).
+// Eval applies the easing curve to progress t, allowing values outside [0, 1].
 func (e *Ease) Eval(t float32) float32 {
 	switch e.Kind {
 	case EaseKindLinear:
@@ -523,7 +521,7 @@ func EaseBezier(x1, y1, x2, y2 float32) Ease {
 
 // Tables: points, paths and generated curves.
 
-// EasePoints is BK_ease_points: a curve through (x, y) points, x ascending.
+// EasePoints builds an easing curve from points in ascending x order.
 func EasePoints(xy [][2]float32) (ease Ease, ok bool) {
 	ease = Ease{Kind: EaseKindLinear, Mode: EaseAsIs}
 	if len(xy) < 2 {
@@ -579,7 +577,7 @@ func hash01(i uint32) float32 {
 	return float32(i&0xffffff) / float32(0x1000000)
 }
 
-// wiggleFn is GSAP's CustomWiggle: oscillates p[0] times around 0.
+// wiggleFn uses at least one cycle and substitutes decaying noise in mode 4.
 func wiggleFn(p []float32, t float32) float32 {
 	n := max(1.0, p[0])
 	typ := int(p[1])
@@ -610,7 +608,7 @@ func wiggleFn(p []float32, t float32) float32 {
 	return float32(math.Sin(float64(2.0*piF*n*phase))) * amp
 }
 
-// customBounceFn is GSAP's CustomBounce: a drop, then bounces that shrink by strength.
+// customBounceFn models a drop followed by bounces that shrink with strength.
 func customBounceFn(p []float32, t float32) float32 {
 	k := clampF(p[0], 0.0, 0.999)
 
@@ -640,7 +638,7 @@ func customBounceFn(p []float32, t float32) float32 {
 	return 1.0
 }
 
-// roughEase is GSAP's RoughEase: a template ease with seeded noise.
+// roughEase adds seeded noise to a template curve.
 func roughEase(p [4]float32, tmpl *Ease) (ease Ease, ok bool) {
 	n := clampedInt(p[1], 2, 200) + 2
 	xy := make([][2]float32, n)

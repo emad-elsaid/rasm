@@ -1,9 +1,3 @@
-// Image buffers: Blender's ImBuf reduced to one premultiplied 8-bit
-// buffer per frame, plus the decode/scale/orient/crop path the kit
-// needs. Faithful port of kit/intern/image/imbuf.c and filetype.c; the
-// vendored C decoders are replaced by stdlib image/* and x/image per
-// AGENTS.md.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package imbuf
@@ -27,13 +21,13 @@ import (
 	"golang.org/x/image/webp"
 )
 
-// Decode limits (BK_IMB_MAX_SIDE, BK_IMB_MAX_PIXELS).
+// Decode limits bound each side and the combined pixel count.
 const (
 	ImBufMaxSide   = 16384
 	ImBufMaxPixels = 1 << 28
 )
 
-// Image formats (BK_IMAGE_*). The values match BUI_kit.h.
+// Image format identifiers distinguish recognized encodings from ImageNone.
 const (
 	ImageNone = iota
 	ImagePNG
@@ -54,7 +48,7 @@ const (
 	ImageHEIC
 )
 
-// ImageInfo flags (BK_IMAGE_INFO_*).
+// ImageInfo flags describe source image properties.
 const (
 	ImageInfoVector   = 1 << 0
 	ImageInfoNoWidth  = 1 << 1
@@ -62,7 +56,7 @@ const (
 	ImageInfoNoRatio  = 1 << 3
 )
 
-// CSS object-fit modes (BK_FIT_*).
+// Object-fit modes control scaling and cropping inside the destination box.
 const (
 	FitFill = iota
 	FitContain
@@ -71,10 +65,10 @@ const (
 	FitScaleDown
 )
 
-// FitWhole marks a cache key whose size is read by the decode (BK_FIT_WHOLE).
+// FitWhole marks cache keys whose dimensions come from decoding the whole image.
 const FitWhole = 0x100
 
-// ImageInfo is BKImageInfo: a source's header without pixels.
+// ImageInfo describes an image header without storing decoded pixels.
 type ImageInfo struct {
 	Format int
 	Width  int
@@ -83,7 +77,7 @@ type ImageInfo struct {
 	Flags  int
 }
 
-// ImageFit is BKImageFit: CSS object-fit inside a box.
+// ImageFit specifies how to scale and position an image inside a box.
 type ImageFit struct {
 	Fit   int
 	BoxW  int
@@ -93,7 +87,7 @@ type ImageFit struct {
 	Frame int
 }
 
-// ImagePlan is BKImPlan: how a decode becomes what is drawn.
+// ImagePlan describes the decode and transformations needed to satisfy an ImageFit.
 type ImagePlan struct {
 	IW, IH int
 	Orient int
@@ -101,13 +95,12 @@ type ImagePlan struct {
 	Src    [4]float32
 }
 
-// ImBuf is BKImBuf. Rect holds Frames * X * Y premultiplied 0xAARRGGBB
-// words, top-down rows.
+// ImBuf stores frames consecutively as top-down rows of premultiplied 0xAARRGGBB pixels.
 type ImBuf struct {
 	X, Y   int
 	Frames int
 	FType  int
-	// PixmapFormat is BUI_PIXMAP_* (only ARGB is produced here).
+	// PixmapFormat identifies the pixel layout, currently always ARGB.
 	PixmapFormat gpu.PixmapFormat
 	Stream       uint64
 	SrcX, SrcY   int
@@ -132,9 +125,7 @@ func validDimensions(w, h int) bool {
 	return w > 0 && h > 0 && w <= ImBufMaxSide && h <= ImBufMaxSide
 }
 
-// NewImBuf is imb_alloc: one buffer with uninitialized pixels. A request
-// outside the side or pixel budget returns nil; the budget is checked by
-// division so a large frame count cannot overflow it.
+// NewImBuf allocates a frame buffer or returns nil if the dimensions or total pixel count exceed the limits.
 func NewImBuf(x, y, frames int) *ImBuf {
 	if frames <= 0 || !validDimensions(x, y) {
 		return nil
@@ -160,8 +151,7 @@ func NewImBuf(x, y, frames int) *ImBuf {
 	return ib
 }
 
-// imbAllocationSize is imb_alloc's ib->size: the header (96 bytes on the
-// 64-bit target), the delays, padded to 16, then the pixels.
+// Count the 96-byte header, delay table padded to 16 bytes and pixel storage.
 func imbAllocationSize(frames, x, y int) int {
 	head := 96
 	if frames > 1 {
@@ -180,7 +170,7 @@ func allocLike(ib *ImBuf, w, h int) *ImBuf {
 	out.FType = ib.FType
 	out.SrcX, out.SrcY = ib.SrcX, ib.SrcY
 	out.SrcFlags = ib.SrcFlags
-	out.Loops = ib.Loops // imb_scale/orient/crop keep it
+	out.Loops = ib.Loops // Scaling, orientation and cropping preserve this value.
 	if ib.Delays != nil && out.Delays != nil {
 		copy(out.Delays, ib.Delays)
 	}
@@ -188,21 +178,21 @@ func allocLike(ib *ImBuf, w, h int) *ImBuf {
 	return out
 }
 
-// Rekey is imb_rekey: the pixels changed in place.
+// Rekey assigns fresh frame identities after an in-place pixel change.
 func (ib *ImBuf) Rekey() {
 	if ib != nil {
 		ib.Key = newImBufKeys(ib.Frames)
 	}
 }
 
-// Frame is a forwarding alias for Pixels, kept for the C API's shape.
+// Frame returns the pixels of the requested frame.
 //
-// Deprecated: call Pixels.
+// Deprecated: use Pixels to access the frame's premultiplied ARGB words.
 func (ib *ImBuf) Frame(frame int) []uint32 {
 	return ib.Pixels(frame)
 }
 
-// SizeOf is BK_imbuf_size: size and frame count.
+// SizeOf returns the width and height in pixels and the frame count.
 func (ib *ImBuf) SizeOf() (w, h, frames int) {
 	if ib == nil {
 		return 0, 0, 0
@@ -211,7 +201,7 @@ func (ib *ImBuf) SizeOf() (w, h, frames int) {
 	return ib.X, ib.Y, ib.Frames
 }
 
-// Format is BK_imbuf_format.
+// Format returns the source format or ImageNone for a nil buffer.
 func (ib *ImBuf) Format() int {
 	if ib == nil {
 		return ImageNone
@@ -220,7 +210,7 @@ func (ib *ImBuf) Format() int {
 	return ib.FType
 }
 
-// Pixels is BK_imbuf_pixels: the frame's premultiplied words.
+// Pixels returns the frame's premultiplied ARGB words or nil if unavailable.
 func (ib *ImBuf) Pixels(frame int) []uint32 {
 	if ib == nil || ib.PixmapFormat != gpu.PixmapARGB {
 		return nil
@@ -229,7 +219,7 @@ func (ib *ImBuf) Pixels(frame int) []uint32 {
 	return ib.frameSlice(frame)
 }
 
-// Delay is BK_imbuf_delay: milliseconds, 0 for stills.
+// Delay returns the frame duration in milliseconds or zero for still images.
 func (ib *ImBuf) Delay(frame int) int {
 	if ib == nil || ib.Delays == nil || frame < 0 || frame >= ib.Frames {
 		return 0
@@ -238,7 +228,7 @@ func (ib *ImBuf) Delay(frame int) int {
 	return ib.Delays[frame]
 }
 
-// LoopsCount is BK_imbuf_loops: 0 = forever.
+// LoopsCount returns the playback loop count, with zero indicating indefinite playback.
 func (ib *ImBuf) LoopsCount() int {
 	if ib == nil {
 		return 0
@@ -247,7 +237,7 @@ func (ib *ImBuf) LoopsCount() int {
 	return ib.Loops
 }
 
-// RGBA is BK_imbuf_rgba: straight RGBA into dst (w*h*4 bytes).
+// RGBA writes straight RGBA bytes into dst and returns false for a missing frame or short buffer.
 func (ib *ImBuf) RGBA(frame int, dst []byte) bool {
 	px := ib.Pixels(frame)
 	if px == nil || len(dst) < len(px)*4 {
@@ -258,7 +248,7 @@ func (ib *ImBuf) RGBA(frame int, dst []byte) bool {
 	return true
 }
 
-// Pixmap is imb_pixmap: a frame handed to the raster.
+// Pixmap returns a drawable view of the frame or nil if unavailable.
 func (ib *ImBuf) Pixmap(frame int) *gpu.Pixmap {
 	px := ib.Pixels(frame)
 	if px == nil {
@@ -272,7 +262,7 @@ func (ib *ImBuf) Pixmap(frame int) *gpu.Pixmap {
 	return &gpu.Pixmap{PX: px, W: ib.X, H: ib.Y, Key: key, Format: ib.PixmapFormat, Stream: ib.Stream}
 }
 
-// Premultiply is imb_premultiply_rgba.
+// Premultiply converts n straight RGBA pixels to premultiplied 0xAARRGGBB words in dst.
 func Premultiply(dst []uint32, rgba []byte, n int) {
 	for i := range n {
 		p := rgba[i*4:]
@@ -291,7 +281,7 @@ func Premultiply(dst []uint32, rgba []byte, n int) {
 	}
 }
 
-// Unpremultiply is imb_unpremultiply.
+// unpremultiply converts packed ARGB pixels to straight RGBA bytes.
 func unpremultiply(rgba []byte, src []uint32, n int) {
 	for i := range n {
 		c := src[i]
@@ -312,7 +302,7 @@ func unpremultiply(rgba []byte, src []uint32, n int) {
 	}
 }
 
-// FromRGBA is BK_imbuf_from_rgba: straight RGBA, any stride.
+// FromRGBA creates a single-frame image from straight RGBA rows with a byte stride.
 func FromRGBA(rgba []byte, w, h, stride int) *ImBuf {
 	if rgba == nil || w <= 0 || h <= 0 {
 		return nil
@@ -336,7 +326,7 @@ func FromRGBA(rgba []byte, w, h, stride int) *ImBuf {
 	return ib
 }
 
-// FromARGB is BK_imbuf_from_argb: premultiplied 0xAARRGGBB words.
+// FromARGB creates a single-frame image from premultiplied 0xAARRGGBB words.
 func FromARGB(argb []uint32, w, h int) *ImBuf {
 	if argb == nil || w <= 0 || h <= 0 || int64(len(argb)) < int64(w)*int64(h) {
 		return nil
@@ -349,16 +339,6 @@ func FromARGB(argb []uint32, w, h int) *ImBuf {
 
 	return ib
 }
-
-// -- box-filter downscale (imb_scale) ---------------------------------
-
-// -- CSS object fit / decode plan (imbuf.c, filetype.c) ----------------
-
-// -- format probing ----------------------------------------------------
-
-// -- orientation (imb_tiff_orientation, imb_jpeg_orientation) ----------
-
-// -- decoder dispatch (imb_load) ---------------------------------------
 
 func decodeStill(data []byte, format int) image.Image {
 	r := bytes.NewReader(data)
@@ -407,7 +387,7 @@ func imageToImBuf(img image.Image) *ImBuf {
 	return ib
 }
 
-// wuffsPremulPixel is Wuffs' 16-bit premultiply (PNG/BMP/GIF/TGA/QOI).
+// Use 16-bit intermediates for PNG, BMP, GIF, TGA and QOI pixels.
 func wuffsPremulPixel(r, g, b, a uint8) uint32 {
 	if a == 0 {
 		return 0
@@ -418,7 +398,7 @@ func wuffsPremulPixel(r, g, b, a uint8) uint32 {
 	return uint32(a)<<24 | m(r)<<16 | m(g)<<8 | m(b)
 }
 
-// imageToImBufWuffs is imageToImBuf for Wuffs-backed formats.
+// Convert straight color channels with 16-bit precision.
 func imageToImBufWuffs(img image.Image) *ImBuf {
 	if img == nil {
 		return nil
@@ -513,13 +493,7 @@ func overPremul(dst, src uint32) uint32 {
 	return a<<24 | r<<16 | g<<8 | b
 }
 
-// -- GIF -----------------------------------------------------------------
-
-// -- animated WebP -------------------------------------------------------
-
-// -- the load path (filetype.c) ----------------------------------------
-
-// DecodeFit is imb_load: probe, decode, scale, crop, orient.
+// DecodeFit decodes, scales, crops and orients an image to fit the target.
 func DecodeFit(data []byte, target ImageFit) (*ImBuf, error) {
 	info, ok := Probe(data)
 	if !ok {
@@ -582,7 +556,7 @@ func decodePlanned(data []byte, format int, plan ImagePlan) *ImBuf {
 		}
 
 		switch format {
-		case ImagePNG, ImageBMP: // Wuffs-backed in C: its 16-bit premultiply
+		case ImagePNG, ImageBMP: // Use 16-bit precision when premultiplying these formats.
 			return imageToImBufWuffs(img)
 		default:
 			return imageToImBuf(img)
@@ -624,12 +598,12 @@ func decodeAnimFit(data []byte, target ImageFit, info ImageInfo) (*ImBuf, error)
 	return ib, nil
 }
 
-// Decode is BK_imbuf_decode: fit within max_w x max_h, never upscaled.
+// Decode fits an image within the maximum dimensions without upscaling.
 func Decode(data []byte, maxW, maxH int) (*ImBuf, error) {
 	return DecodeFit(data, FitWithin(maxW, maxH))
 }
 
-// DecodeFrame is BK_imbuf_decode_frame: frame n (0-based), or the still.
+// DecodeFrame decodes a zero-based animation frame or the still image.
 func DecodeFrame(data []byte, frame, maxW, maxH int) (*ImBuf, error) {
 	if frame < 0 {
 		return nil, ErrNoFrame
@@ -640,9 +614,7 @@ func DecodeFrame(data []byte, frame, maxW, maxH int) (*ImBuf, error) {
 	return DecodeFit(data, f)
 }
 
-// -- textures (draw.c) -------------------------------------------------
-
-// Texture is BK_imbuf_texture: a new RGBA texture holding a frame.
+// Texture creates an RGBA texture for a frame or returns zero if unavailable.
 func (ib *ImBuf) Texture(frame int) int {
 	px := ib.Pixels(frame)
 	if px == nil {
@@ -654,7 +626,7 @@ func (ib *ImBuf) Texture(frame int) int {
 	return gpu.TextureCreate(ib.X, ib.Y, rgba, ib.X*4)
 }
 
-// TextureUpdate is BK_imbuf_texture_update: same-size frames update in place.
+// TextureUpdate replaces the pixels of a matching-size texture in place.
 func (ib *ImBuf) TextureUpdate(frame, tex int) bool {
 	if tex <= 0 {
 		return false
@@ -682,12 +654,7 @@ func (ib *ImBuf) frameSlice(frame int) []uint32 {
 	return ib.Rect[frame*n : (frame+1)*n]
 }
 
-// -- animated player (anim.c's public BK_anim_*) -----------------------
-
-// Anim steps an in-memory GIF or animated WebP one frame at a time. The
-// C keeps a codec open and composites lazily; both pure-Go GIF and WebP
-// decoders are in-memory, so this decodes once and keeps the canvas
-// (documented substitution, no worker threads).
+// Anim steps through the cached frames of a GIF or animated WebP decoded once in memory.
 type Anim struct {
 	ib     *ImBuf
 	index  int
@@ -695,7 +662,7 @@ type Anim struct {
 	frames int
 }
 
-// OpenAnim is BK_anim_open. The data is copied.
+// OpenAnim copies the encoded data and decodes the animation within the requested size limits.
 func OpenAnim(data []byte, maxW, maxH int) (*Anim, error) {
 	if len(data) == 0 {
 		return nil, ErrDecode
@@ -715,7 +682,7 @@ func OpenAnim(data []byte, maxW, maxH int) (*Anim, error) {
 	return &Anim{ib: ib, iw: info.Width, ih: info.Height, frames: info.Frames}, nil
 }
 
-// Next is BK_anim_next: the next frame (owned by the caller) and delay ms.
+// Next returns a caller-owned frame and its delay in milliseconds, wrapping after the last frame.
 func (a *Anim) Next() (*ImBuf, int) {
 	if a == nil || a.ib == nil || a.ib.Frames == 0 {
 		return nil, 0
@@ -730,7 +697,7 @@ func (a *Anim) Next() (*ImBuf, int) {
 	return frame, delay
 }
 
-// Info is BK_anim_info: intrinsic size, loop count, frame count.
+// Info returns the animation dimensions in pixels, loop count and frame count.
 func (a *Anim) Info() (w, h, loops, frames int) {
 	if a == nil || a.ib == nil {
 		return 0, 0, 0, 0
@@ -743,7 +710,7 @@ func (a *Anim) Info() (w, h, loops, frames int) {
 	return a.iw, a.ih, a.ib.Loops, frames
 }
 
-// Free is BK_anim_free. Go's GC owns the buffer; this only drops it.
+// Free releases the player's reference to the decoded frames.
 func (a *Anim) Free() {
 	if a != nil {
 		a.ib = nil
@@ -779,8 +746,7 @@ const ImBufMaxProbeBytes = 8 << 20
 // ErrFileTooLarge is a file past the loader's byte ceiling.
 var ErrFileTooLarge = errors.New("image file too large")
 
-// LoadFile is BK_imbuf_load: read and decode a file, refusing more than
-// ImBufMaxFileBytes.
+// LoadFile reads and decodes an image, rejecting files larger than ImBufMaxFileBytes.
 func LoadFile(path string, maxW, maxH int) (*ImBuf, error) {
 	return LoadFileLimit(path, maxW, maxH, ImBufMaxFileBytes)
 }

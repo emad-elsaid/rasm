@@ -1,7 +1,5 @@
 //go:build !noanim
 
-// Motions: tweens and timelines on one clock, with GSAP's controls (port of anim/motion.c).
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package anim
@@ -16,21 +14,21 @@ import (
 // never is the total duration of a motion repeating forever.
 const never = 1e300
 
-// Motion kinds (BK_MOTION_*_KIND).
+// Motion kinds.
 const (
 	MotionTweenKind = iota
 	MotionSpringKind
 	MotionInertiaKind
 )
 
-// Overwrite modes (BK_OVERWRITE_*).
+// Overwrite modes.
 const (
 	OverwriteNone = iota
 	OverwriteAuto
 	OverwriteAll
 )
 
-// Motion events (BK_EV_MOTION_*).
+// Motion events.
 const (
 	EvMotionStart = 1 << iota
 	EvMotionUpdate
@@ -40,16 +38,16 @@ const (
 	EvMotionInterrupt
 )
 
-// MaxMotionRepeat is BK_MOTION_MAX_REPEAT.
+// MaxMotionRepeat caps the number of finite repeats.
 const MaxMotionRepeat = 1000000
 
-// MaxMotionTime is BK_MOTION_MAX_TIME.
+// MaxMotionTime bounds durations and absolute delays in seconds.
 const MaxMotionTime = 1e9
 
-// MotionFn is BKMotionFn.
+// MotionFn receives a motion and the event it triggered.
 type MotionFn func(m *Motion, event int)
 
-// MotionVars is BKMotionVars.
+// MotionVars configures playback, interpolation and callbacks for a motion.
 type MotionVars struct {
 	Duration    float64 // seconds (0.5)
 	Delay       float64 // seconds before it starts (negative: partway in)
@@ -70,7 +68,7 @@ type MotionVars struct {
 	Cleanup     func()
 }
 
-// Track is BKTrack: one property's keyframes in a tween.
+// Track holds the keyframes and interpolation settings for one property.
 type Track struct {
 	Prop    int // Prop
 	N       int // numbers per value: 1, or 4 for colors
@@ -84,7 +82,7 @@ type Track struct {
 	From    bool   // values[0..] are where it starts; it goes to the current value
 }
 
-// Stagger is BKStagger: GSAP's stagger.
+// Stagger controls how start delays are distributed across targets.
 type Stagger struct {
 	Each      float64
 	Amount    float64
@@ -114,7 +112,7 @@ type label struct {
 	time float64
 }
 
-// Motion is BKMotion: a tween or a timeline.
+// Motion controls playback of a tween or timeline.
 type Motion struct {
 	timeline, call, paused, reversed, yoyo bool
 	rendered, started, killed, resolved    bool
@@ -250,7 +248,7 @@ func objUnlink(m *Motion) {
 
 // Lifetime.
 
-// Available is BK_anim_available.
+// Available reports whether the animation engine is enabled in this build.
 func Available() bool {
 	return true
 }
@@ -287,7 +285,7 @@ func saneDelay(d float64) float64 {
 	return clampD(d, -MaxMotionTime, MaxMotionTime)
 }
 
-// ClampRepeat is BK_motion_clamp_repeat.
+// ClampRepeat caps finite repeats, mapping negatives and infinity to -1 and NaN to zero.
 func ClampRepeat(repeat float64) int {
 	if math.IsNaN(repeat) {
 		return 0
@@ -313,7 +311,7 @@ func (v *MotionVars) Normalize() bool {
 	return ok
 }
 
-// MotionDefaults is BK_motion_vars_motion_defaults: Motion's defaults for nkeys.
+// MotionDefaults returns a duration in seconds and easing based on key count and customization.
 func MotionDefaults(nkeys int, custom bool) (duration float64, ease Ease) {
 	duration = 0.3
 	if nkeys > 1 {
@@ -376,7 +374,7 @@ func motionFree(m *Motion) {
 	}
 }
 
-// Retain is BK_motion_retain.
+// Retain keeps a motion handle alive until a matching Release.
 func (m *Motion) Retain() {
 	if m != nil {
 		m.refs++
@@ -395,7 +393,7 @@ func (m *Motion) Release() {
 
 // Durations and time.
 
-// TotalDuration is BK_motion_total_duration.
+// TotalDuration returns the duration in seconds including repeats and repeat delays.
 func (m *Motion) TotalDuration() float64 {
 	if m == nil {
 		return 0.0
@@ -414,7 +412,7 @@ func (m *Motion) TotalDuration() float64 {
 	return m.dur*(float64(m.repeat)+1.0) + m.rdelay*float64(m.repeat)
 }
 
-// Duration is BK_motion_duration.
+// Duration returns the length of one iteration in seconds.
 func (m *Motion) Duration() float64 {
 	if m == nil {
 		return 0.0
@@ -863,7 +861,7 @@ func startNow(m *Motion, delay float64) {
 	place(animRoot(), m, animState.rootTime+delay)
 }
 
-// LabelTime is BK_timeline_label_time; < 0: none.
+// LabelTime returns the label's position in seconds or -1 if absent.
 func (tl *Motion) LabelTime(name string) float64 {
 	if tl == nil {
 		return -1.0
@@ -967,7 +965,7 @@ func labelNameOK(s string) bool {
 	return true
 }
 
-// position is GSAP's position parameter, all of it and nothing else.
+// position parses a timeline position and rejects trailing input.
 func position(tl *Motion, pos string) float64 {
 	end := tl.dur
 	if pos == "" {
@@ -1005,7 +1003,7 @@ func position(tl *Motion, pos string) float64 {
 			if !labelNameOK(name) {
 				return -1.0
 			}
-			base = end // GSAP makes it at the end
+			base = end // New labels default to the end.
 			fresh = true
 		}
 	}
@@ -1056,7 +1054,7 @@ func ensurePlaced(m *Motion) {
 	}
 }
 
-// Add is BK_timeline_add: place child at position.
+// Add places child on the timeline and returns its start time in seconds or -1 for an invalid position.
 func (tl *Motion) Add(child *Motion, pos string) float64 {
 	if tl == nil || child == nil || !tl.timeline {
 		return 0
@@ -1075,7 +1073,7 @@ func (tl *Motion) Add(child *Motion, pos string) float64 {
 		return -1.0
 	}
 	place(tl, child, at)
-	// GSAP: a timeline that had finished (or was empty) plays on with what is added
+	// Adding a child restarts a finished or empty timeline.
 	if tl.parent == nil && tl != animState.root && !tl.paused && !tl.killed {
 		ensurePlaced(tl)
 	}
@@ -1083,7 +1081,7 @@ func (tl *Motion) Add(child *Motion, pos string) float64 {
 	return at
 }
 
-// Label is BK_timeline_label: a label at position; -1 for a bad position.
+// Label names a timeline position and returns its time in seconds or -1 for an invalid position.
 func (tl *Motion) Label(name, pos string) float64 {
 	if tl == nil || name == "" || !tl.timeline {
 		return 0.0
@@ -1096,7 +1094,7 @@ func (tl *Motion) Label(name, pos string) float64 {
 	return labelAdd(tl, name, at)
 }
 
-// Call is BK_timeline_call: a callback at position.
+// Call schedules fn when playback crosses pos in either direction.
 func (tl *Motion) Call(fn MotionFn, cleanup func(), pos string) float64 {
 	if tl == nil || fn == nil {
 		if cleanup != nil {
@@ -1216,7 +1214,7 @@ func (tl *Motion) recentSpan() (float64, float64) {
 
 // Making motions.
 
-// DefaultMotionVars is BK_motion_vars_default.
+// DefaultMotionVars returns settings for a half-second tween with automatic overwrite.
 func DefaultMotionVars() MotionVars {
 	var v MotionVars
 	v.Duration = 0.5
@@ -1287,7 +1285,7 @@ func physicsSane(v *MotionVars) {
 	in.RestDelta = finiteOr32(in.RestDelta, di.RestDelta)
 }
 
-// Tween is BK_tween: a tween of obj's properties; obj must be comparable (a pointer).
+// Tween animates properties of a comparable target, typically a pointer.
 func Tween(obj Target, tracks []Track, vars *MotionVars) *Motion {
 	obj = targetOwner(obj)
 	sane := DefaultMotionVars()
@@ -1325,7 +1323,7 @@ func Tween(obj Target, tracks []Track, vars *MotionVars) *Motion {
 		resolve(m) // physics: the duration comes from the distance
 	}
 	delay := saneDelay(v.Delay)
-	startNow(m, delay) // a negative delay starts it partway (Motion)
+	startNow(m, delay) // A negative delay starts playback partway through.
 	if v.Immediate || (m.dur == 0.0 && delay <= 0.0) {
 		renderMotion(m, localAt(m, animState.rootTime), true)
 	}
@@ -1363,7 +1361,7 @@ func (m *Motion) initTracks(v *MotionVars, tracks []Track) {
 			t.current[0] = 1
 		}
 		if in.From {
-			t.current[nk-1] = 1 // gsap.from: then where it is now
+			t.current[nk-1] = 1 // End at the current value.
 		}
 		if in.Rel != nil {
 			t.rel = make([]int8, nk)
@@ -1382,7 +1380,7 @@ func (m *Motion) initTracks(v *MotionVars, tracks []Track) {
 	}
 }
 
-// Timeline is BK_timeline: motions placed at times.
+// Timeline creates a motion that schedules child motions and callbacks.
 func Timeline(vars *MotionVars) *Motion {
 	m := newMotion(vars)
 	m.timeline = true
@@ -1396,9 +1394,7 @@ func Timeline(vars *MotionVars) *Motion {
 	return m
 }
 
-// Stagger (GSAP's distribute).
-
-// StaggerOffsets is BK_stagger: the start offsets of count targets (seconds).
+// StaggerOffsets returns each target's start delay in seconds.
 func StaggerOffsets(s *Stagger, count int) []float64 {
 	if s == nil || count <= 0 {
 		return nil

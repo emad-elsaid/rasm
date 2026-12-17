@@ -14,7 +14,7 @@ func (*Base) AnimationValue(int) ([4]float32, int, bool) {
 // SetAnimationValue ignores animation updates in a noanim build.
 func (*Base) SetAnimationValue(int, []float32, int) {}
 
-// AnimNodeHas is BK_anim_node_has.
+// AnimNodeHas always returns false in noanim builds.
 func AnimNodeHas(Widget, int, int) bool {
 	return false
 }

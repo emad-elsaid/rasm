@@ -1,5 +1,3 @@
-// File browser paths: the BLI_path_utils subset (kit_filebrowser_paths.c).
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package filemodel
@@ -9,46 +7,41 @@ import (
 	"path/filepath"
 )
 
-// fbOSSep is fb_os_sep.
 func fbOSSep() byte {
 	return os.PathSeparator
 }
 
-// fbOSIsSep is fb_os_is_sep.
 func fbOSIsSep(c byte) bool {
 	return os.IsPathSeparator(c)
 }
 
-// fbOSRootLen is fb_os_root_len: the drive prefix, 0 on POSIX.
+// fbOSRootLen returns the drive prefix length, zero on POSIX.
 func fbOSRootLen(p string) int {
 	return len(filepath.VolumeName(p))
 }
 
-// fbOSPathIsAbsolute is fb_os_path_is_absolute.
 func fbOSPathIsAbsolute(p string) bool {
 	return filepath.IsAbs(p)
 }
 
-// fbOSPathIsRoot is fb_os_path_is_root.
 func fbOSPathIsRoot(p string) bool {
 	v := fbOSRootLen(p)
 
 	return len(p) == v+1 && fbOSIsSep(p[v])
 }
 
-// fbOSGetcwd is fb_os_getcwd.
 func fbOSGetcwd() (string, bool) {
 	dir, err := os.Getwd()
 
 	return dir, err == nil
 }
 
-// fbOSMkdir is fb_os_mkdir: mkdir(p, 0777), one level.
+// fbOSMkdir creates one directory level with mode 0777 before applying the umask.
 func fbOSMkdir(p string) bool {
 	return os.Mkdir(p, 0o777) == nil
 }
 
-// OSBookmarksPath is fb_os_bookmarks_path.
+// OSBookmarksPath locates bookmarks.txt under the user's configuration directory.
 func OSBookmarksPath() string {
 	if xch := os.Getenv("XDG_CONFIG_HOME"); xch != "" {
 		return PathJoin(PathJoin(xch, "bui"), "bookmarks.txt")
@@ -60,7 +53,7 @@ func OSBookmarksPath() string {
 	return ""
 }
 
-// PathSlashEnsure is BLI_path_slash_ensure.
+// PathSlashEnsure adds a trailing path separator if needed.
 func PathSlashEnsure(p string) string {
 	if p == "" || !fbOSIsSep(p[len(p)-1]) {
 		return p + string(fbOSSep())
@@ -69,7 +62,7 @@ func PathSlashEnsure(p string) string {
 	return p
 }
 
-// PathStripSlash is fb_path_strip_slash.
+// PathStripSlash removes trailing separators while preserving roots.
 func PathStripSlash(p string) string {
 	for len(p) > 1 && fbOSIsSep(p[len(p)-1]) && !fbOSPathIsRoot(p) {
 		p = p[:len(p)-1]
@@ -78,7 +71,7 @@ func PathStripSlash(p string) string {
 	return p
 }
 
-// PathParent is BLI_path_parent_dir: "/a/b/" -> "/a".
+// PathParent returns the parent directory and reports whether one exists.
 func PathParent(p string) (string, bool) {
 	if fbOSPathIsRoot(p) {
 		return p, false
@@ -99,7 +92,7 @@ func PathParent(p string) (string, bool) {
 	return p[:i], true
 }
 
-// PathJoin is fb_path_join.
+// PathJoin joins a directory and filename with a path separator.
 func PathJoin(dir, file string) string {
 	if len(dir) > 0 && !fbOSIsSep(dir[len(dir)-1]) {
 		return dir + string(fbOSSep()) + file
@@ -108,22 +101,21 @@ func PathJoin(dir, file string) string {
 	return dir + file
 }
 
-// PathIsDir is fb_path_is_dir.
+// PathIsDir reports whether the path names a directory.
 func PathIsDir(p string) bool {
 	st, err := os.Stat(p)
 
 	return err == nil && st.IsDir()
 }
 
-// PathExists is fb_path_exists.
+// PathExists reports whether the path resolves to an existing entry.
 func PathExists(p string) bool {
 	_, err := os.Stat(p)
 
 	return err == nil
 }
 
-// PathBasename is fb_path_basename: the last component, trailing
-// separators ignored.
+// PathBasename returns the last component, ignoring trailing separators.
 func PathBasename(p string) string {
 	n := len(p)
 	for n > 1 && fbOSIsSep(p[n-1]) {
@@ -138,7 +130,7 @@ func PathBasename(p string) string {
 	return p[s:n]
 }
 
-// fbPathAbsolute is path_absolute: "~" and relative paths become absolute.
+// fbPathAbsolute expands the home directory and resolves relative paths.
 func fbPathAbsolute(p string) string {
 	if len(p) > 0 && p[0] == '~' && (len(p) == 1 || fbOSIsSep(p[1])) {
 		if home := os.Getenv("HOME"); home != "" {
@@ -154,8 +146,7 @@ func fbPathAbsolute(p string) string {
 	return p
 }
 
-// PathCollapse is path_collapse: separators, "." and ".." collapse; the
-// root keeps its separator.
+// PathCollapse simplifies separators, dot and parent components while preserving the root.
 func PathCollapse(p string) string {
 	root := fbOSRootLen(p)
 	out := p[:root]
@@ -192,12 +183,12 @@ func PathCollapse(p string) string {
 	return out
 }
 
-// PathNormalize is BLI_path_normalize, made absolute.
+// PathNormalize returns a simplified absolute path.
 func PathNormalize(p string) string {
 	return PathCollapse(fbPathAbsolute(p))
 }
 
-// PathResolve is fb_path_resolve: a typed name or path.
+// PathResolve resolves a typed name or path relative to dir.
 func PathResolve(dir, typed string) string {
 	out := typed
 	if !fbOSPathIsAbsolute(typed) && (len(typed) == 0 || typed[0] != '~') {

@@ -141,7 +141,7 @@ func (w *Swatch) Draw(rd *kit.Renderer) {
 	r := kit.R(w.X+lw, w.Y, w.W-lw, w.H)
 	st := kit.StateOf(w)
 	col := kit.WidgetState(&rd.Theme.Regular, st)
-	// Blender: opaque color on the left half, color with alpha on the right
+	// Show opaque color on the left and apply alpha on the right.
 	opaque := [4]float32{w.Color[0], w.Color[1], w.Color[2], 1}
 	rd.WidgetSwatch(&col, r, st, w.Corners, opaque)
 	if w.Color[3] < 1 {

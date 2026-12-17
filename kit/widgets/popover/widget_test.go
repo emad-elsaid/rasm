@@ -84,7 +84,7 @@ func TestPopover_Press(t *testing.T) {
 		ctx.Layout()
 		require.Equal(t, 1, pop.Press(&kit.InputEvent{Inside: true}))
 		require.Equal(t, 1, ctx.PopupCount())
-		// the panel paints the popup background (its placement is the deferred part)
+		// The panel paints the popup background.
 		pp := ctx.Popups[0]
 		pp.X, pp.Y, pp.W, pp.H = 10, 10, 100, 40
 		pp.Widget.(kit.Drawer).Draw(testRD)

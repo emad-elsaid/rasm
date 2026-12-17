@@ -47,7 +47,7 @@ type curveData struct {
 	drag      int
 }
 
-// curveSort is curve_sorted: sort the scratch points by x.
+// curveSort orders the scratch points by x.
 func curveSort(out [][2]float32) {
 	for i := 1; i < len(out); i++ {
 		p := out[i]
@@ -61,7 +61,7 @@ func curveSort(out [][2]float32) {
 	}
 }
 
-// curveEval uses Fritsch-Carlson monotone tangents like Blender's auto-clamped handles.
+// curveEval uses Fritsch-Carlson tangents to preserve monotonicity.
 func curveEval(d *curveData, ch int, x float32) float32 {
 	var p [curveMaxPts][2]float32
 	n := copy(p[:], d.pts[ch][:d.npts[ch]])
@@ -226,7 +226,6 @@ func (n *Curve) Measure(rd *kit.Renderer) (int, int) {
 
 // Draw plots dimmed channels behind the active curve and its handles.
 func (n *Curve) Draw(rd *kit.Renderer) {
-	// draw_but_CURVE uses outline_sel for the grid and inner_sel for the curve.
 	d := &n.data
 	wc := &rd.Theme.Curve
 	back := kit.RGBA(wc.Inner)
@@ -259,7 +258,6 @@ func (n *Curve) Draw(rd *kit.Renderer) {
 
 	drawCurveChannels(rd, n)
 	ch := d.channel
-	// point_size = max(2 * pixelsize, min(6 * UI_SCALE_FAC, 20))
 	pointSize := max(2*rd.Px(), min(6*rd.Scale(), 20))
 	pt := kit.RGBA(wc.Text)
 	ptSel := kit.RGBA(wc.TextSel)
@@ -344,12 +342,12 @@ func (n *Curve) RemoveSelected() {
 	removeCurvePoint(n)
 }
 
-// CurveCount is BK_curve_count.
+// CurveCount returns the number of control points in channel ch.
 func CurveCount(n *Curve, ch int) int {
 	return n.data.npts[max(0, min(ch, 3))]
 }
 
-// CurveGet is BK_curve_get.
+// CurveGet returns a control point and reports whether it exists.
 func CurveGet(n *Curve, ch, i int) ([2]float32, bool) {
 	d := &n.data
 	ch = max(0, min(ch, 3))
@@ -360,7 +358,7 @@ func CurveGet(n *Curve, ch, i int) ([2]float32, bool) {
 	return d.pts[ch][i], true
 }
 
-// CurveSet is BK_curve_set.
+// CurveSet replaces the control points in channel ch.
 func CurveSet(n *Curve, ch int, xy [][2]float32, count int) {
 	d := &n.data
 	ch = max(0, min(ch, 3))
@@ -370,7 +368,7 @@ func CurveSet(n *Curve, ch int, xy [][2]float32, count int) {
 	n.Invalidate()
 }
 
-// CurveEvaluate is BK_curve_evaluate.
+// CurveEvaluate samples channel ch at x.
 func CurveEvaluate(n *Curve, ch int, x float32) float32 {
 	return curveEval(&n.data, max(0, min(ch, 3)), x)
 }

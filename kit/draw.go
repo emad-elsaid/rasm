@@ -1,10 +1,3 @@
-// Widget drawing: the color state math, the widget base with its
-// shape presets, and every widget primitive (button, number, slider,
-// text, menu, option, progress, swatch, scroll, tab, menu back).
-// Faithful port of upstream kit/intern/kit_draw.c's color utilities,
-// WidgetBase section and widget types; the HSL conversion is
-// math_color.c's rgb_to_hsl/hsl_to_rgb.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
@@ -15,7 +8,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 )
 
-// Widget state flags (ST_*).
+// Widget state flags.
 const (
 	STSelect        = 1 << 0
 	STHover         = 1 << 1
@@ -29,7 +22,7 @@ const (
 	STActiveDefault = 1 << 9
 )
 
-// FAbs is fabsf.
+// FAbs returns the absolute value of a.
 func FAbs(a float32) float32 {
 	if a < 0 {
 		return -a
@@ -42,8 +35,6 @@ func FAbs(a float32) float32 {
 func ClampI(v, lo, hi int) int {
 	return min(max(v, lo), hi)
 }
-
-// -- color utilities (interface_widgets.cc) ---------------------------
 
 func colorBlendV3V3(cp, cpstate *[3]uint8, fac float32) {
 	if fac != 0 {
@@ -69,7 +60,7 @@ func srgbToGrayscaleByte(c [3]uint8) int {
 	return (54*int(c[0]) + 182*int(c[1]) + 19*int(c[2])) / 255
 }
 
-// RGBToHSL is math_color.c's rgb_to_hsl.
+// RGBToHSL converts normalized RGB to HSL with hue measured in turns.
 func RGBToHSL(r, g, b float32) (h, s, l float32) {
 	cmax := max(r, g, b)
 	cmin := min(r, g, b)
@@ -99,7 +90,7 @@ func RGBToHSL(r, g, b float32) (h, s, l float32) {
 	return h / 6, s, l
 }
 
-// HSLToRGB is math_color.c's hsl_to_rgb.
+// HSLToRGB converts HSL with hue in turns to normalized RGB.
 func HSLToRGB(h, s, l float32) (r, g, b float32) {
 	nr := FAbs(h*6-3) - 1
 	ng := 2 - FAbs(h*6-2)
@@ -135,7 +126,7 @@ func shadeColors4(color [4]uint8, shadetop, shadedown int16) (top, down [4]uint8
 	return top, down
 }
 
-// WidgetActiveColor is bk_widget_active_color.
+// WidgetActiveColor adjusts fill, outline and text colors in place for an active widget.
 func WidgetActiveColor(w *WCol) {
 	dark := srgbToGrayscaleByte(*(*[3]uint8)(w.Text[:3])) > srgbToGrayscaleByte(*(*[3]uint8)(w.Inner[:3]))
 	lf := float32(1.1)
@@ -154,7 +145,7 @@ func WidgetActiveColor(w *WCol) {
 }
 
 func widgetColorDisabled(w *WCol) {
-	const f = 0.5 // widget_alpha_factor()
+	const f = 0.5
 	w.Outline[3] = uint8(float32(w.Outline[3]) * f)
 	w.OutlineSel[3] = uint8(float32(w.OutlineSel[3]) * f)
 	w.Inner[3] = uint8(float32(w.Inner[3]) * f)
@@ -164,7 +155,7 @@ func widgetColorDisabled(w *WCol) {
 	w.TextSel[3] = uint8(float32(w.TextSel[3]) * f)
 }
 
-// WidgetState is bk_widget_state: the theme colors adjusted for state.
+// WidgetState returns a copy of the theme colors adjusted for the widget state.
 func WidgetState(theme *WCol, state int) WCol {
 	w := *theme
 	if state&STDisabled != 0 {
@@ -191,7 +182,7 @@ func WidgetState(theme *WCol, state int) WCol {
 	return w
 }
 
-// WidgetStateMenuItem is bk_widget_state_menu_item.
+// WidgetStateMenuItem returns menu row colors adjusted for hover, selection and disabled state.
 func WidgetStateMenuItem(theme *WCol, state int) WCol {
 	w := *theme
 
@@ -217,7 +208,7 @@ func WidgetStateMenuItem(theme *WCol, state int) WCol {
 	return w
 }
 
-// WidgetRadius is bk_widget_radius: widget_radius_from_zoom.
+// WidgetRadius converts theme roundness to a corner radius in pixels.
 func WidgetRadius(w *WCol) float32 {
 	return w.Roundness * float32(Unit())
 }
@@ -310,7 +301,7 @@ func menuChevron(rect Rect) widgetTrias {
 	return widgetChevron(triaMenu, centx, centy, 0.4*height*0.8)
 }
 
-// Use the two mirrored halves of Blender's gpu_shader_widget_base do_tria UV rectangle.
+// Use mirrored halves of the texture rectangle for the two triangles.
 func widgetChevron(kind int, cx, cy, size float32) widgetTrias {
 	t := widgetTrias{typ: kind, npoly: 2}
 
@@ -388,7 +379,6 @@ func (rd *Renderer) drawTrias(t *widgetTrias, color [4]float32) {
 	}
 }
 
-// widgetbaseDrawEx is widgetbase_draw_ex.
 func (rd *Renderer) widgetbaseDrawEx(wtb *widgetBase, w *WCol, colorOverride *[4]float32, alphaChecker bool) {
 	p := &wtb.p
 	p.Inner1 = [4]float32{}
@@ -442,15 +432,13 @@ func (rd *Renderer) widgetbaseDraw(wtb *widgetBase, w *WCol) {
 	rd.widgetbaseDrawEx(wtb, w, nil, false)
 }
 
-// -- widget types (interface_widgets.cc) ------------------------------
-
 const numButPaddingFactor = 0.425
 
 func swapShade(w *WCol) {
 	w.Shadetop, w.Shadedown = w.Shadedown, w.Shadetop
 }
 
-// WidgetBut is bk_widget_but.
+// WidgetBut draws a button background, omitting idle flat buttons.
 func (rd *Renderer) WidgetBut(w *WCol, rect Rect, state, corners int) {
 	wtb := rd.newWidgetBase()
 	roundBoxEdges(rd, &wtb, corners, rect, rd.WidgetRadius(w))
@@ -464,7 +452,7 @@ func (rd *Renderer) WidgetBut(w *WCol, rect Rect, state, corners int) {
 	rd.widgetbaseDraw(&wtb, w)
 }
 
-// WidgetNumbut is bk_widget_numbut; it trims rect for the text.
+// WidgetNumbut draws a number field and trims rect for its text.
 func (rd *Renderer) WidgetNumbut(w *WCol, rect *Rect, state, corners int) {
 	rad := rd.WidgetRadius(w)
 	if state&STSelect != 0 {
@@ -521,7 +509,7 @@ func (rd *Renderer) numberZones(w WCol, rect Rect, state, corners int, rad float
 	draw(rect, 0, 0, 0, state&(STHoverLeft|STHoverRight) == 0)
 }
 
-// WidgetNumslider is bk_widget_numslider; it trims rect for the text.
+// WidgetNumslider draws a slider filled to factor and trims rect for its text.
 func (rd *Renderer) WidgetNumslider(w *WCol, rect *Rect, state, corners int, factor float32) {
 	wtb := rd.newWidgetBase()
 	rad := rd.WidgetRadius(w)
@@ -576,13 +564,13 @@ func (rd *Renderer) sliderFill(w *WCol, rect Rect, corners int, factor, rad floa
 	roundBoxEdges(rd, &wtb, corners, rect, rad)
 	wtb.drawOutline, wtb.drawEmboss = false, false
 
-	// alpha_discard: keep the left factorDiscard of the slider shape
+	// Keep only the left fraction of the rounded fill.
 	rd.ClipPush(rect.Xmin, rect.Ymin-1, int(math.Ceil(float64(float32(rect.W())*factorDiscard))), rect.H()+2)
 	rd.widgetbaseDraw(&wtb, w)
 	rd.ClipPop()
 }
 
-// WidgetTextbut is bk_widget_textbut.
+// WidgetTextbut draws a text field background with selection shading.
 func (rd *Renderer) WidgetTextbut(w *WCol, rect Rect, state, corners int) {
 	if state&STSelect != 0 {
 		swapShade(w)
@@ -593,7 +581,7 @@ func (rd *Renderer) WidgetTextbut(w *WCol, rect Rect, state, corners int) {
 	rd.widgetbaseDraw(&wtb, w)
 }
 
-// WidgetMenubut is bk_widget_menubut; it trims rect for the text.
+// WidgetMenubut draws a menu button and trims rect to leave room for the arrows.
 func (rd *Renderer) WidgetMenubut(w *WCol, rect *Rect, state, corners int) {
 	wtb := rd.newWidgetBase()
 	roundBoxEdges(rd, &wtb, corners, *rect, rd.WidgetRadius(w))
@@ -616,14 +604,14 @@ func (rd *Renderer) optionRect(rect Rect) (Rect, int) {
 	return rect, rect.Xmax + int(float32(delta)*0.9)
 }
 
-// WidgetOptionbut is bk_widget_optionbut; it trims rect for the text.
+// WidgetOptionbut draws a checkbox and moves the left edge of rect past it.
 func (rd *Renderer) WidgetOptionbut(w *WCol, rect *Rect, state int) {
 	rt, textX := rd.optionRect(*rect)
 	wtb := rd.newWidgetBase()
 	if state&STIndeterminate != 0 {
 		w.Inner = colorBlendV4V4V4(w.Inner, w.InnerSel, 0.75)
 	}
-	rad := w.Roundness * float32(rt.H()) // widget_radius_from_rcti
+	rad := w.Roundness * float32(rt.H())
 	roundBoxEdges(rd, &wtb, CnrAll, rt, rad)
 	if state&STIndeterminate != 0 {
 		wtb.tria1 = dashTrias(rt)
@@ -634,7 +622,7 @@ func (rd *Renderer) WidgetOptionbut(w *WCol, rect *Rect, state int) {
 	rect.Xmin = textX
 }
 
-// WidgetPulldownbut is bk_widget_pulldownbut.
+// WidgetPulldownbut draws the hover highlight for a pulldown button.
 func (rd *Renderer) WidgetPulldownbut(w *WCol, rect Rect, state, corners int) {
 	if state&STHover != 0 {
 		w.Inner = w.InnerSel
@@ -646,7 +634,7 @@ func (rd *Renderer) WidgetPulldownbut(w *WCol, rect Rect, state, corners int) {
 	}
 }
 
-// WidgetMenuItemBut is bk_widget_menu_itembut; it pads rect.
+// WidgetMenuItemBut draws a menu row and insets rect for its contents.
 func (rd *Renderer) WidgetMenuItemBut(w *WCol, rect *Rect) {
 	wtb := rd.newWidgetBase()
 	padding := int(0.125 * float32(rd.Unit()))
@@ -656,7 +644,7 @@ func (rd *Renderer) WidgetMenuItemBut(w *WCol, rect *Rect) {
 	rd.widgetbaseDraw(&wtb, w)
 }
 
-// WidgetListItemBut is bk_widget_list_itembut.
+// WidgetListItemBut draws a list row with hover and selection shading.
 func (rd *Renderer) WidgetListItemBut(w *WCol, rect Rect, state int) {
 	wtb := rd.newWidgetBase()
 	roundBoxEdges(rd, &wtb, CnrAll, rect, rd.WidgetRadius(w))
@@ -671,7 +659,7 @@ func (rd *Renderer) WidgetListItemBut(w *WCol, rect Rect, state int) {
 	rd.widgetbaseDraw(&wtb, w)
 }
 
-// WidgetBox is bk_widget_box.
+// WidgetBox draws a box using the theme fill unless color supplies a nontransparent override.
 func (rd *Renderer) WidgetBox(w *WCol, rect Rect, corners int, color *[4]uint8) {
 	wtb := rd.newWidgetBase()
 	wc := *w
@@ -682,7 +670,7 @@ func (rd *Renderer) WidgetBox(w *WCol, rect Rect, corners int, color *[4]uint8) 
 	rd.widgetbaseDraw(&wtb, &wc)
 }
 
-// WidgetProgress is bk_widget_progress.
+// WidgetProgress draws a progress bar with factor clamped to [0, 1].
 func (rd *Renderer) WidgetProgress(w *WCol, rect Rect, corners int, factor float32) {
 	rad := rd.WidgetRadius(w)
 	width := ClampF(factor, 0, 1) * float32(rect.W())
@@ -701,7 +689,7 @@ func (rd *Renderer) WidgetProgress(w *WCol, rect Rect, corners int, factor float
 	rd.widgetbaseDraw(&bar, &color)
 }
 
-// WidgetSwatch is bk_widget_swatch.
+// WidgetSwatch draws a color over a checkerboard when the color is translucent.
 func (rd *Renderer) WidgetSwatch(w *WCol, rect Rect, state, corners int, colIn [4]float32) {
 	wtb := rd.newWidgetBase()
 	roundBoxEdges(rd, &wtb, corners, rect, rd.WidgetRadius(w))
@@ -714,7 +702,7 @@ func (rd *Renderer) WidgetSwatch(w *WCol, rect Rect, state, corners int, colIn [
 	rd.widgetbaseDrawEx(&wtb, w, &col, showAlphaCheckers)
 }
 
-// WidgetScroll is bk_widget_scroll.
+// WidgetScroll draws a scrollbar track and thumb, inferring orientation from rect.
 func (rd *Renderer) WidgetScroll(w *WCol, rect, slider Rect, pressed bool) {
 	wtb := rd.newWidgetBase()
 	horizontal := rect.W() > rect.H()
@@ -753,7 +741,7 @@ func (rd *Renderer) WidgetScroll(w *WCol, rect, slider Rect, pressed bool) {
 	rd.widgetbaseDraw(&wtb, w)
 }
 
-// WidgetTab is bk_widget_tab.
+// WidgetTab draws a tab background with the specified rounded corners.
 func (rd *Renderer) WidgetTab(w *WCol, rect Rect, state, corners int) {
 	wtb := rd.newWidgetBase()
 	roundBoxEdges(rd, &wtb, corners, rect, rd.WidgetRadius(w))
@@ -763,25 +751,23 @@ func (rd *Renderer) WidgetTab(w *WCol, rect Rect, state, corners int) {
 func (rd *Renderer) drawMenuBackground(w *WCol, rect Rect, corners int) {
 	wtb := rd.newWidgetBase()
 	radius := rd.WidgetRadius(w)
-	rd.ShadowRect(rect, radius) // widget_softshadow
+	rd.ShadowRect(rect, radius)
 	roundBoxEdges(rd, &wtb, corners, rect, radius)
 	wtb.drawEmboss = false
 	rd.widgetbaseDraw(&wtb, w)
 }
 
-// WidgetMenuBack is bk_widget_menu_back.
+// WidgetMenuBack draws the themed menu background and shadow.
 func (rd *Renderer) WidgetMenuBack(rect Rect, corners int) {
 	rd.drawMenuBackground(&rd.Theme.MenuBack, rect, corners)
 }
 
-// WidgetTooltipBack is bk_widget_tooltip_back.
+// WidgetTooltipBack draws the themed tooltip background and shadow.
 func (rd *Renderer) WidgetTooltipBack(rect Rect) {
 	rd.drawMenuBackground(&rd.Theme.Tooltip, rect, CnrAll)
 }
 
-// -- small drawing helpers (kit_draw.c) --------------------------------
-
-// ARGB is bk_argb: a packed 0xAARRGGBB color to floats.
+// ARGB converts a packed 0xAARRGGBB color to normalized RGBA components.
 func ARGB(c uint32) [4]float32 {
 	return [4]float32{
 		float32((c>>16)&0xff) / 255,
@@ -791,13 +777,13 @@ func ARGB(c uint32) [4]float32 {
 	}
 }
 
-// HTMLBox is bk_html_box.
+// HTMLBox draws a bordered box with a radius capped at half its shorter side.
 func (rd *Renderer) HTMLBox(x, y, w, h, rad float32, fill, border [4]float32, bw float32) {
 	rad = min(rad, 0.5*min(w, h))
 	rd.R.Widget(x, y, w, h, rad, CnrAll, &fill, &fill, &border, bw, nil)
 }
 
-// HTMLPolyline is bk_html_polyline.
+// HTMLPolyline connects consecutive points with straight segments and round joins.
 func (rd *Renderer) HTMLPolyline(pts [][2]float32, c [4]float32, width float32) {
 	for i := 0; i+1 < len(pts); i++ {
 		rd.R.Line(pts[i][0], pts[i][1], pts[i+1][0], pts[i+1][1], width, c)
@@ -816,7 +802,7 @@ func (rd *Renderer) ShadowRect(rect Rect, rad float32) {
 		float32(rd.Theme.MenuShadowWidth)*rd.Scale(), rd.Theme.MenuShadowFac)
 }
 
-// Checker is bk_checker: UI_ALPHA_CHECKER_DARK / LIGHT, 8 px cells.
+// Checker draws a gray checkerboard with cells measuring round(8 × scale) pixels.
 func (rd *Renderer) Checker(x, y, w, h float32) {
 	dark := [4]float32{100.0 / 255, 100.0 / 255, 100.0 / 255, 1}
 	light := [4]float32{160.0 / 255, 160.0 / 255, 160.0 / 255, 1}

@@ -30,7 +30,6 @@ func HotkeyCapturing(n *Hotkey) bool {
 	return n != nil && n.capturing
 }
 
-// The Blender key names of key_label's table.
 var keyLabelNames = []struct{ ks, name string }{
 	{"space", "Spacebar"},
 	{"Return", "Return"},
@@ -42,7 +41,6 @@ var keyLabelNames = []struct{ ks, name string }{
 	{"Next", "Page Down"},
 }
 
-// truncateLabel is the C's strncat(buffer, s, size - strlen - 1).
 func truncateLabel(s string, size int) string {
 	if size <= 0 {
 		return ""
@@ -54,7 +52,7 @@ func truncateLabel(s string, size int) string {
 	return s
 }
 
-// keyLabel is key_label: Blender-style key text, e.g. "Ctrl Shift A".
+// keyLabel formats a shortcut such as "Ctrl Shift A".
 func keyLabel(e *kit.InputEvent) string {
 	const size = 96
 	var b strings.Builder
@@ -74,7 +72,7 @@ func keyLabel(e *kit.InputEvent) string {
 		}
 	}
 	k := e.Keysym
-	if len(k) > 31 { // char k[32]
+	if len(k) > 31 {
 		k = k[:31]
 	}
 	if len(k) == 1 && k[0] >= 'a' && k[0] <= 'z' {
@@ -85,7 +83,6 @@ func keyLabel(e *kit.InputEvent) string {
 	return truncateLabel(b.String()+k, size)
 }
 
-// isModifier is is_modifier.
 func isModifier(ks string) bool {
 	mods := []string{
 		"Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R",
@@ -115,7 +112,7 @@ func (w *Hotkey) Activate() {
 	w.Invalidate()
 }
 
-// Press is hotkey_press.
+// Press starts shortcut capture if it is not already active.
 func (w *Hotkey) Press(e *kit.InputEvent) int {
 	if !w.capturing {
 		w.Activate()
@@ -130,7 +127,7 @@ func (w *Hotkey) FinishEdit(bool) {
 	w.Invalidate()
 }
 
-// Key is hotkey_key.
+// Key records a shortcut or cancels capture on Escape.
 func (w *Hotkey) Key(e *kit.InputEvent) int {
 	if !w.capturing {
 		if kit.ValueKey(w, e) {
@@ -146,7 +143,7 @@ func (w *Hotkey) Key(e *kit.InputEvent) int {
 		}
 		w.FinishEdit(false)
 	} else if !isModifier(e.Keysym) {
-		buf := keyLabel(e) // char buf[96]
+		buf := keyLabel(e)
 		if ctx != nil {
 			ctx.Focus = nil
 		}
@@ -157,12 +154,12 @@ func (w *Hotkey) Key(e *kit.InputEvent) int {
 	return 1
 }
 
-// Measure is hotkey_measure.
+// Measure reserves six widget units by one.
 func (w *Hotkey) Measure(rd *kit.Renderer) (int, int) {
 	return 6 * rd.Unit(), rd.Unit()
 }
 
-// Draw is hotkey_draw.
+// Draw displays the shortcut or the capture prompt.
 func (w *Hotkey) Draw(rd *kit.Renderer) {
 	r := kit.NodeRect(w)
 	capturing := w.capturing

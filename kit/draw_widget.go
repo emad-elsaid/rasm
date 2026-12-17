@@ -1,8 +1,3 @@
-// Standalone widget drawing: one Blender widget into a raster from a
-// plain description instead of a node. Faithful port of kit_draw.c's
-// BK_draw_widget, ws_state, wd_rect, wd_text_in, wd_number_texts,
-// wd_text_at and wd_draw.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
@@ -16,7 +11,7 @@ import (
 // WidgetKind selects the standalone widget drawing routine.
 type WidgetKind int
 
-// Standalone widget kinds correspond to BK_WIDGET_*.
+// Standalone widget kinds.
 const (
 	WidgetKindButton      WidgetKind = 1 + iota // push button, text centered
 	WidgetKindToggle                            // toggle button, selected = on
@@ -42,7 +37,7 @@ const (
 	WidgetKindBox                               // box backdrop
 )
 
-// Widget state flags (BK_WS_*).
+// Widget state flags.
 const (
 	WsHover      = 1 << 0
 	WsPressed    = 1 << 1
@@ -56,21 +51,18 @@ const (
 	WsOpen       = 1 << 9 // panel header / tree row expanded
 )
 
-// AlignAuto is the C's align = -1: the widget's own text placement.
+// AlignAuto uses the widget's default text alignment.
 const AlignAuto = -1
 
-// WidgetSpec is BKWidgetDraw: what to draw and how.
-// Rect, Clip and TextRect follow the C float layout: {x, y, w, h} for
-// Rect, {x0, y0, x1, y1} for Clip (x1 <= x0: none) and TextRect
-// ({w <= 0: the widget's own placement}).
+// WidgetSpec describes the appearance and placement of a standalone widget.
 type WidgetSpec struct {
 	Kind     WidgetKind
 	State    int
 	Corners  int
 	Align    int
-	Rect     [4]float32
-	Clip     [4]float32
-	TextRect [4]float32
+	Rect     [4]float32 // x, y, width, height
+	Clip     [4]float32 // x0, y0, x1, y1; x1 <= x0 disables clipping
+	TextRect [4]float32 // x, y, width, height; nonpositive width uses default placement
 	Value    float32    // slider/progress factor; menu item 1/2 check off/on, 3 submenu; arrow direction
 	Color    [4]float32 // swatch color; label text color (alpha < 0: theme, 0: no text)
 	Aux      [4]float32 // disclosure triangle center x; menu item check box center
@@ -97,7 +89,7 @@ func (rd *Renderer) DrawWidget(spec *WidgetSpec) (Rect, bool) {
 	return rd.wdDraw(spec), true
 }
 
-// wsState is ws_state: BK_WS_* to ST_*.
+// wsState converts standalone flags to renderer state.
 func wsState(ws int) int {
 	st := 0
 	if ws&WsDisabled != 0 {
@@ -124,7 +116,7 @@ func wsState(ws int) int {
 	return st
 }
 
-// wdRect is wd_rect: the C float {x, y, w, h} to a max-exclusive rect.
+// wdRect rounds both endpoints of a floating-point rectangle.
 func wdRect(f [4]float32) Rect {
 	x0 := IRound(f[0])
 	y0 := IRound(f[1])
@@ -132,8 +124,7 @@ func wdRect(f [4]float32) Rect {
 	return Rect{x0, y0, IRound(f[0] + f[2]), IRound(f[1] + f[3])}
 }
 
-// wdTextIn is wd_text_in: bk_text_in with the margin narrowed when the
-// caller sized the widget tighter than Blender's padding.
+// Narrow the margins when the text would otherwise exceed the available width.
 func (rd *Renderer) wdTextIn(r Rect, s string, color [4]uint8, align int) {
 	if s == "" {
 		return
@@ -146,8 +137,7 @@ func (rd *Renderer) wdTextIn(r Rect, s string, color [4]uint8, align int) {
 	rd.TextInPad(r, s, color, align, false, pad)
 }
 
-// wdNumberTexts is wd_number_texts: label left and value right, or the
-// value (else the label) centered.
+// Place the label left and value right, centering either when it appears alone.
 func (rd *Renderer) wdNumberTexts(r Rect, label, val string, color [4]uint8) {
 	if label != "" && val != "" {
 		vw := rd.TextWidth(val, false)
@@ -164,8 +154,7 @@ func (rd *Renderer) wdNumberTexts(r Rect, label, val string, color [4]uint8) {
 	rd.TextIn(r, val, color, AlignCenter, false)
 }
 
-// wdTextAt is wd_text_at: text placed at text_rect from its x, vertically
-// centered, or the widget's own placement when text_rect has no width.
+// Center text vertically in TextRect or use the widget's placement when its width is nonpositive.
 func (rd *Renderer) wdTextAt(w *WidgetSpec, fallback Rect, s string, color [4]uint8, align int) {
 	if s == "" {
 		return
@@ -192,7 +181,7 @@ func (rd *Renderer) wdTextAt(w *WidgetSpec, fallback Rect, s string, color [4]ui
 	rd.TextOut(x, rd.TextBaseline(tr), s, color, false)
 }
 
-// wdOwnTextRect is the rect wd_text_at places text in.
+// wdOwnTextRect returns the bounds used by wdTextAt.
 func wdOwnTextRect(w *WidgetSpec, fallback Rect) Rect {
 	if w.TextRect[2] > 0 {
 		return wdRect(w.TextRect)
@@ -322,7 +311,7 @@ func (rd *Renderer) wdField(w *WidgetSpec, r Rect, st int) Rect {
 		return r
 	}
 
-	if w.State&WsEditing != 0 { // draw_editing: the caller draws the text
+	if w.State&WsEditing != 0 { // The caller draws the text while editing.
 		wc := WidgetState(&rd.Theme.Textfield, STSelect|STTextInput)
 		rd.WidgetTextbut(&wc, r, STSelect, w.Corners)
 
@@ -330,10 +319,10 @@ func (rd *Renderer) wdField(w *WidgetSpec, r Rect, st int) Rect {
 	}
 
 	var wc WCol
-	if w.Kind == WidgetKindNumber { // number_draw
+	if w.Kind == WidgetKindNumber {
 		wc = WidgetState(&rd.Theme.Num, st)
 		rd.WidgetNumbut(&wc, &r, st, w.Corners)
-	} else { // slider_draw
+	} else {
 		wc = WidgetState(&rd.Theme.Numslider, st)
 		rd.WidgetNumslider(&wc, &r, st, w.Corners, w.Value)
 	}
@@ -381,7 +370,7 @@ func (rd *Renderer) wdMenuItem(w *WidgetSpec, r Rect) Rect {
 	}
 
 	check := int(w.Value)
-	if check == 1 || check == 2 { // menu_check_icon
+	if check == 1 || check == 2 {
 		s := IRound(0.6 * float32(rd.Unit()))
 		cr := R(int(w.Aux[0]-float32(s)*0.5), int(w.Aux[1]-float32(s)*0.5), s, s)
 		cst := 0
@@ -509,7 +498,7 @@ func (rd *Renderer) wdPanelHeader(w *WidgetSpec, r Rect, st int) Rect {
 		tr.Xmax = IRound(w.TextRect[0] + w.TextRect[2])
 	}
 	style := rd.Shadow
-	rd.Shadow = 3 // the C swaps only the style, not the on switch
+	rd.Shadow = 3 // Change the shadow style without enabling shadows.
 	rd.TextIn(tr, w.Text, w.textColor(rd.Theme.Text), AlignLeft, false)
 	rd.Shadow = style
 

@@ -46,8 +46,7 @@ func TestParse(t *testing.T) {
 		}
 	})
 
-	// kit_json.c rejects non-finite numbers, both overflow signs; underflow
-	// to zero is finite and accepted.
+	// Overflow in either direction fails, but underflow to zero is valid.
 	t.Run("ParseNumberRange", func(t *testing.T) {
 		for _, text := range []string{"1e999", "-1e999", "1e400", "-1e400"} {
 			t.Run(text, func(t *testing.T) {
@@ -80,8 +79,7 @@ func TestParse(t *testing.T) {
 		}
 	})
 
-	// The value budget mirrors kit_json.c MAX_NODES: every array element and
-	// every object member value counts, the root container counts once.
+	// The root and each array element or object value count toward the limit.
 	t.Run("ParseValueLimit", func(t *testing.T) {
 		zeros := func(n int) []byte {
 			return []byte("[" + strings.Repeat("0,", n-1) + "0]")
@@ -114,7 +112,6 @@ func TestParse(t *testing.T) {
 		require.ErrorContains(t, err, "too many values")
 	})
 
-	// The input budget mirrors kit_json.c MAX_INPUT.
 	t.Run("ParseInputLimit", func(t *testing.T) {
 		_, err := Parse(make([]byte, maxInput+1))
 		require.ErrorContains(t, err, "larger than")

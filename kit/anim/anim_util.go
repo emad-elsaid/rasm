@@ -1,7 +1,5 @@
 //go:build !noanim
 
-// Shared number helpers for the animation engine (anim_intern.h).
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package anim
@@ -20,7 +18,6 @@ func isFinite32(x float32) bool {
 	return !math.IsNaN(float64(x)) && !math.IsInf(float64(x), 0)
 }
 
-// finiteOr32 is anim_intern.h's finite_or.
 func finiteOr32(x, fallback float32) float32 {
 	if isFinite32(x) {
 		return x
@@ -29,7 +26,7 @@ func finiteOr32(x, fallback float32) float32 {
 	return fallback
 }
 
-// scanFloatPrefix reads a strtof-style number prefix: value, the rest after it.
+// scanFloatPrefix returns the leading number and the unconsumed suffix.
 func scanFloatPrefix(s string) (float64, string, bool) {
 	i := 0
 	for i < len(s) && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r' || s[i] == '\f' || s[i] == '\v') {

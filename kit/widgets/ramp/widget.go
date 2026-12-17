@@ -31,13 +31,13 @@ func (*Ramp) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "ramp", A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive | kit.ClsDrags, Overhang: 0.28}
 }
 
-const rampMax = 32 // RAMP_MAX
+const rampMax = 32
 
 const (
-	interpLinear   = iota // INTERP_LINEAR
-	interpEase            // INTERP_EASE
-	interpBSpline         // INTERP_BSPLINE
-	interpConstant        // INTERP_CONSTANT
+	interpLinear   = iota // linear
+	interpEase            // ease
+	interpBSpline         // B-spline
+	interpConstant        // constant
 )
 
 type rampData struct {
@@ -49,7 +49,7 @@ type rampData struct {
 	drag   int
 }
 
-// rampSorted sorts stop indices by position as in ramp_sorted.
+// rampSorted orders stop indices by position.
 func rampSorted(d *rampData) [rampMax]int {
 	var order [rampMax]int
 	for i := range d.n {
@@ -102,7 +102,7 @@ func rampEval(d *rampData, t float32) [4]float32 {
 	return d.col[order[d.n-1]]
 }
 
-// RampEvaluate is BK_ramp_evaluate.
+// RampEvaluate samples the gradient at position t.
 func RampEvaluate(n *Ramp, t float32) [4]float32 {
 	return rampEval(&n.data, t)
 }
@@ -332,12 +332,12 @@ func rampColorSet(n *Ramp, c [4]float32) bool {
 	return true
 }
 
-// RampCount is BK_ramp_count.
+// RampCount returns the number of color stops.
 func RampCount(n *Ramp) int {
 	return n.Count()
 }
 
-// RampGet is BK_ramp_get.
+// RampGet returns a stop's position and color and reports whether the index is valid.
 func RampGet(n *Ramp, i int) (float32, [4]float32, bool) {
 	d := &n.data
 	if i < 0 || i >= d.n {
@@ -347,7 +347,7 @@ func RampGet(n *Ramp, i int) (float32, [4]float32, bool) {
 	return d.pos[i], d.col[i], true
 }
 
-// RampSet is BK_ramp_set.
+// RampSet replaces the gradient stops with the supplied positions and colors.
 func RampSet(n *Ramp, pos []float32, rgba [][4]float32, count int) {
 	d := &n.data
 	count = min(count, len(pos))
@@ -362,12 +362,12 @@ func RampSet(n *Ramp, pos []float32, rgba [][4]float32, count int) {
 	n.Invalidate()
 }
 
-// RampActive is BK_ramp_active.
+// RampActive returns the active stop index.
 func RampActive(n *Ramp) int {
 	return n.Active()
 }
 
-// RampSetActiveColor is BK_ramp_set_active_color.
+// RampSetActiveColor changes the color of the active stop.
 func RampSetActiveColor(n *Ramp, rgba [4]float32) {
 	rampColorSet(n, rgba)
 }

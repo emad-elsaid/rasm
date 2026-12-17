@@ -1,8 +1,3 @@
-// Screen vertices and edges: the graph a screen's layout lives on.
-// Faithful port of upstream kit/intern/screen/screen_geometry.c
-// (screen_geometry.cc and the ScrVert/ScrEdge part of
-// blenkernel/intern/screen.cc).
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package screenmodel
@@ -13,9 +8,9 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-// scrVert is ScrVert: a corner the areas share.
+// scrVert represents a corner shared by areas.
 type scrVert struct {
-	// id orders the endpoints where the C compares pointers
+	// Vertex IDs give the endpoints a stable order.
 	id       int
 	x, y     int
 	flag     bool
@@ -23,7 +18,6 @@ type scrVert struct {
 	newv     *scrVert
 }
 
-// scrEdge is ScrEdge: the line between two shared vertices.
 type scrEdge struct {
 	v1, v2 *scrVert
 	flag   bool
@@ -98,8 +92,7 @@ func (screen *Screen) findEdge(v1, v2 *scrVert) *scrEdge {
 	return nil
 }
 
-// verticesScalePass is screen_geom_vertices_scale_pass: one pass moving
-// every vertex into screenRect; true when another pass should run.
+// verticesScalePass moves vertices into screenRect and reports whether another pass is needed.
 func (screen *Screen) verticesScalePass(screenRect *kit.Rect) bool {
 	screenSizeX := screenRect.SizeX()
 	screenSizeY := screenRect.SizeY()
@@ -168,7 +161,6 @@ func (screen *Screen) enforceAreaHeights(screenRect *kit.Rect) bool {
 	return needsAnotherPass
 }
 
-// scaleVertices is screen_geom_vertices_scale.
 func (screen *Screen) scaleVertices(screenRect *kit.Rect) {
 	maxPassesLeft := 10
 
@@ -181,7 +173,6 @@ func (screen *Screen) scaleVertices(screenRect *kit.Rect) {
 	}
 }
 
-// splitPoint is screen_geom_find_area_split_point.
 func (screen *Screen) splitPoint(area *areaGeometry, windowRect *kit.Rect, dirAxis int, fac float32) int {
 	curAreaWidth := area.geometryWidth()
 	curAreaHeight := area.geometryHeight()
@@ -240,7 +231,6 @@ func (screen *Screen) vertsFlagClear() {
 	}
 }
 
-// selectConnectedEdge is screen_geom_select_connected_edge.
 func (screen *Screen) selectConnectedEdge(edge *scrEdge) {
 	dirAxis := AxisH
 	if edge.v1.x == edge.v2.x {
@@ -274,7 +264,6 @@ func (screen *Screen) selectConnectedEdge(edge *scrEdge) {
 	}
 }
 
-// edgeCanExtend is screen_geom_edge_can_extend.
 func (screen *Screen) edgeCanExtend(rd *kit.Renderer, edge *scrEdge) bool {
 	canExtend := false
 	dirAxis := AxisH
@@ -317,7 +306,6 @@ func (screen *Screen) edgeCanExtend(rd *kit.Renderer, edge *scrEdge) bool {
 	return canExtend
 }
 
-// selectExtendedEdge is screen_geom_select_extended_edge.
 func (screen *Screen) selectExtendedEdge(rd *kit.Renderer, edge *scrEdge) {
 	dirAxis := AxisH
 	if edge.v1.x == edge.v2.x {
@@ -333,8 +321,7 @@ func (screen *Screen) selectExtendedEdge(rd *kit.Renderer, edge *scrEdge) {
 	}
 }
 
-// vertsReplaceNewv replaces vertices with their newv in edges and areas,
-// then drops them (BKE_screen's verts_replace_newv).
+// vertsReplaceNewv redirects edge and area references before dropping replaced vertices.
 func (screen *Screen) vertsReplaceNewv() {
 	for _, se := range screen.edges {
 		if se.v1.newv != nil {
@@ -364,7 +351,6 @@ func (screen *Screen) vertsReplaceNewv() {
 	screen.verts = kept
 }
 
-// mergeAlignedEdge is screen_geom_edge_aligned_merge.
 func (screen *Screen) mergeAlignedEdge(edge *scrEdge) {
 	rd := kit.RendererOf(screen)
 	screen.selectExtendedEdge(rd, edge)
@@ -398,7 +384,6 @@ func (screen *Screen) mergeAlignedEdge(edge *scrEdge) {
 	screen.vertsFlagClear()
 }
 
-// removeDuplicateEdges is screen_remove_double_scredges.
 func (screen *Screen) removeDuplicateEdges() {
 	seen := make(map[[2]int]bool, len(screen.edges))
 
@@ -414,7 +399,6 @@ func (screen *Screen) removeDuplicateEdges() {
 	screen.edges = out
 }
 
-// removeUnusedEdges is screen_remove_unused_scredges.
 func (screen *Screen) removeUnusedEdges() {
 	for _, area := range screen.areas {
 		if area.closing {
@@ -439,7 +423,6 @@ func (screen *Screen) removeUnusedEdges() {
 	screen.edges = out
 }
 
-// removeUnusedVertices is screen_remove_unused_scrverts.
 func (screen *Screen) removeUnusedVertices() {
 	for _, se := range screen.edges {
 		se.v1.flag = true
@@ -461,8 +444,7 @@ func (screen *Screen) freeGeometry() {
 	screen.edges = nil
 }
 
-// areaAt is BKE_screen_find_area_xy: the area's outer screen
-// verts, not the inner totrct.
+// areaAt tests the outer vertices rather than the inset content bounds.
 func (screen *Screen) areaAt(x, y int) *Area {
 	for _, area := range screen.areas {
 		if !area.Visible() {

@@ -1,7 +1,3 @@
-// Typed events: the payload the kit used to pass as (ref any, a, b).
-// Each kind has a struct with named fields; a node's On handler receives
-// it. NewEvent keeps the C tuple available to ports.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
@@ -12,7 +8,7 @@ import (
 	"sync/atomic"
 )
 
-// EventKind is one BK_EV_* kind.
+// EventKind identifies the payload delivered to an event handler.
 type EventKind int
 
 // customEventKind allocates ids after the built-in kinds.
@@ -271,13 +267,10 @@ func (e RawEvent) EventKind() EventKind {
 }
 
 // NewEvent builds the typed event for a raw (kind, ref, a, b) payload.
-// Hosts and ports that still carry the C tuple use it; new code sets
-// the typed fields directly.
 func NewEvent(widget Widget, kind int, ref any, a, b float64) Event {
 	return eventOf(BaseOf(widget), kind, ref, a, b)
 }
 
-// eventOf is the one place the old (ref, a, b) payload becomes typed.
 func eventOf(n *Base, kind int, ref any, a, b float64) Event {
 	switch EventKind(kind) {
 	case EvChange:

@@ -128,7 +128,7 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("ListKeepsValue", func(t *testing.T) {
-		// the kit clamps below its minimum (list/grid min is 0), as C does
+		// List and grid indices clamp at zero.
 		require.Equal(t, 0, int(New([]string{"a", "b"}, -1, Opt{}).Value))
 		require.Equal(t, 7, int(New([]string{"a"}, 7, Opt{}).Value),
 			"the kit clamps on interaction, not in the constructor")
@@ -268,7 +268,7 @@ func TestModel_Text(t *testing.T) {
 
 func TestList_SetMark(t *testing.T) {
 	_, l := listRig(t, New(nil, 0, Opt{}), []string{"one"}, 220, 180)
-	l.SetMark(5, true) // C grows the mark slice to the row
+	l.SetMark(5, true) // Marks grow to include the requested row.
 	require.True(t, l.Marked(5))
 	require.Equal(t, 6, len(l.Marks))
 	before := len(l.Marks)

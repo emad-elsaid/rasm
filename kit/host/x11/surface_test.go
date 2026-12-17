@@ -17,10 +17,7 @@ import (
 )
 
 func TestWindow_Present(t *testing.T) {
-	// TestLiveX11GLPresent renders one kit scene through the GL sink into a real
-	// X11 window, presents it and compares the window surface to the software
-	// raster with the H1 tolerance; it then resizes and forces a present failure
-	// to check the software fallback. It opens one window and closes it at once.
+	// Compare GL output with software before and after resizing, then force a presentation failure.
 	t.Run("LiveX11GLPresent", func(t *testing.T) {
 		if os.Getenv("DISPLAY") == "" || !Supported() {
 			t.Skip("no X11 display")
@@ -78,10 +75,7 @@ func TestWindow_Present(t *testing.T) {
 		require.False(t, win.IsOpen())
 	})
 
-	// TestLiveX11VulkanPresent renders one kit scene through the Vulkan sink into
-	// a real X11 window, presents it, and compares the window content to the
-	// software raster with the H1 tolerance; it resizes once and then closes the
-	// backend to check the software fallback. One window, closed at once.
+	// Compare Vulkan output with software across a resize, then close the backend to test fallback.
 	t.Run("LiveX11VulkanPresent", func(t *testing.T) {
 		if os.Getenv("DISPLAY") == "" || !Supported() {
 			t.Skip("no X11 display")

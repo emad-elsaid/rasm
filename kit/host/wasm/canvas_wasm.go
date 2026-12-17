@@ -71,7 +71,7 @@ func (w *Window) point(e js.Value) (int, int) {
 		w.canvas.Get("width").Int(), w.canvas.Get("height").Int())
 }
 
-// Present is gpu_raster.c's copy to the window: damaged rects only.
+// Present uploads the full raster to new canvas image data and only damaged rectangles thereafter.
 func (w *Window) Present(_ []kit.Rect, r *gpu.Raster) {
 	if w.gpuBack != nil {
 		return // WebGL drew the frame from the sink

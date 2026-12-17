@@ -54,7 +54,7 @@ func (n *Image) SetHeldFrame(frame *int) {
 	n.SetImageFrame(index)
 }
 
-// Measure is image_measure: the source's size, else one unit.
+// Measure uses the source size or one widget unit if unavailable.
 func (w *Image) Measure(rd *kit.Renderer) (int, int) {
 	if w, h, ok := w.ImageSize(); ok {
 		return w, h
@@ -63,7 +63,7 @@ func (w *Image) Measure(rd *kit.Renderer) (int, int) {
 	return rd.Unit(), rd.Unit()
 }
 
-// Draw is image_draw.
+// Draw fits the current image frame to the widget bounds.
 func (w *Image) Draw(rd *kit.Renderer) {
 	box := [4]float32{float32(w.X), float32(w.Y), float32(w.W), float32(w.H)}
 	rd.DrawNodeImageFit(&w.Base, w.ImageFit, w.ImageFrame, box, kit.AlphaOr(w, 1, 0.5))

@@ -1,9 +1,5 @@
-// SVG: the root element's CSS size (width/height with units, else the
-// viewBox, else 300 x 150) and rasterization with oksvg + rasterx, the
-// substitution for nanosvg (AGENTS.md). Port of
-// kit/intern/image/format_svg.c: vector flag, no pixels in the header,
-// transparent background, premultiplied output.
-//
+// SVG sizing uses CSS dimensions, then the viewBox, then a 300 by 150 pixel default.
+
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package imbuf
@@ -19,8 +15,7 @@ import (
 	"github.com/srwiley/rasterx"
 )
 
-// isSVG is imb_is_a_svg: XML (optionally with a BOM) whose first kilobyte
-// opens an <svg> element.
+// isSVG looks for an opening svg element in the first kilobyte of XML after an optional BOM.
 func isSVG(d []byte) bool {
 	p := 0
 	if len(d) >= 3 && d[0] == 0xEF && d[1] == 0xBB && d[2] == 0xBF {
@@ -48,8 +43,7 @@ func svgSpace(c byte) bool {
 	return c == ' ' || c == '\t' || c == '\r' || c == '\n'
 }
 
-// svgRootTag is root_tag: the root <svg> start tag, after any prolog,
-// comments and doctype.
+// svgRootTag skips the prolog, comments and doctype to find the opening svg tag.
 func svgRootTag(d []byte) (from, to int, ok bool) {
 	for i := 0; i+4 <= len(d); i++ {
 		if d[i] != '<' {
@@ -127,7 +121,7 @@ func svgTagAttr(d []byte, from, to int, name string) (at, n int, ok bool) {
 	return 0, 0, false
 }
 
-// svgFloat is the prefix strtof would read: value and the rest.
+// svgFloat splits a numeric prefix from the remaining text.
 func svgFloat(s string) (float32, string) {
 	i := 0
 	for i < len(s) && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r' ||
@@ -184,7 +178,7 @@ func svgExponent(s string, i int) int {
 	return i
 }
 
-// svgUnits is attr_length's unit table (CSS px).
+// svgUnits converts lengths to CSS pixels.
 var svgUnits = []struct {
 	name string
 	px   float32
@@ -200,8 +194,7 @@ var svgUnits = []struct {
 	{"ex", 8},
 }
 
-// svgAttrLength is attr_length: a length attribute in CSS px; false when
-// missing, a percentage, or not a positive length.
+// svgAttrLength accepts positive absolute lengths in CSS pixels and rejects percentages.
 func svgAttrLength(d []byte, from, to int, name string) (float32, bool) {
 	at, n, ok := svgTagAttr(d, from, to, name)
 	if !ok || n <= 0 || n >= 64 {
@@ -222,7 +215,7 @@ func svgAttrLength(d []byte, from, to int, name string) (float32, bool) {
 	return 0, false // a percentage, or junk
 }
 
-// svgViewBox is view_box: the root's viewBox size.
+// svgViewBox reads the width and height of the root viewBox.
 func svgViewBox(d []byte, from, to int) (w, h float32, ok bool) {
 	at, n, ok := svgTagAttr(d, from, to, "viewBox")
 	if !ok || n >= 128 {
@@ -247,7 +240,7 @@ func svgViewBox(d []byte, from, to int) (w, h float32, ok bool) {
 	return v[2], v[3], v[2] > 0 && v[3] > 0
 }
 
-// probeSVG is imb_header_svg: CSS's natural size, the vector flag.
+// probeSVG reports the natural CSS size and marks the image as vector.
 func probeSVG(d []byte) (ImageInfo, bool) {
 	from, to, ok := svgRootTag(d)
 	if !ok {
@@ -301,11 +294,9 @@ func probeSVG(d []byte) (ImageInfo, bool) {
 	return info, true
 }
 
-// svgAspect is nanosvg's preserveAspectRatio: x/y alignment factors
-// (0, 0.5, 1; x < 0 means "none") and meet vs slice.
+// svgAspect returns alignment factors and scaling mode, with negative x indicating stretch.
 func svgAspect(d []byte) (ax, ay float64, meet bool) {
-	// nanosvg's default alignType is NONE: an absent preserveAspectRatio
-	// stretches the viewBox into the viewport
+	// Without preserveAspectRatio the viewBox stretches to fill the viewport.
 	ax, ay, meet = -1, -1, true
 	from, to, ok := svgRootTag(d)
 	if !ok {
@@ -353,8 +344,7 @@ func svgAspect(d []byte) (ax, ay float64, meet bool) {
 	return ax, ay, meet
 }
 
-// svgDetect is imb_is_a_svg plus a parse that really is SVG (the C only
-// asks the text; a stricter signature keeps random XML out).
+// svgDetect requires a valid SVG document as well as a matching signature.
 func svgDetect(d []byte) bool {
 	if !isSVG(d) {
 		return false
@@ -367,9 +357,7 @@ func svgDetect(d []byte) bool {
 	return err == nil && icon != nil
 }
 
-// decodeSVG is imb_load_svg: parsed and rasterized into want_w x want_h
-// (0 or less: the intrinsic size). The default preserveAspectRatio
-// (xMidYMid meet) fits the viewBox inside the wanted box, centered.
+// decodeSVG rasterizes at the requested dimensions, using intrinsic size for nonpositive dimensions.
 func decodeSVG(d []byte, wantW, wantH int) *ImBuf {
 	icon, err := oksvg.ReadIconStream(bytes.NewReader(d), oksvg.IgnoreErrorMode)
 	if err != nil || icon == nil {
@@ -426,8 +414,7 @@ func decodeSVG(d []byte, wantW, wantH int) *ImBuf {
 }
 
 func svgViewport(d []byte, from, to int, info ImageInfo, wantW, wantH int) (vbW, vbH float64) {
-	// format_svg.c: no viewBox injects the natural size when both
-	// width and height exist, else the requested box
+	// Without a viewBox, use both natural dimensions if available or the requested box otherwise.
 	natural := info.Flags&(ImageInfoNoWidth|ImageInfoNoHeight) == 0
 	switch {
 	case natural:

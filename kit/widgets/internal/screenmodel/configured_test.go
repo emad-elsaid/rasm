@@ -1,7 +1,3 @@
-// Tests for the screen/area/region subsystem: layout shapes, the area
-// operators, action zones and edge resizing, region properties and layout,
-// maximize/focus, the saved layout, event payloads and drawn pixels.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package screenmodel

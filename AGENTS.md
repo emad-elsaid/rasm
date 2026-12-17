@@ -62,8 +62,8 @@ cmd/    demos and tools
 3. Port behavior, algorithms, and math faithfully. Use idiomatic Go for
    APIs and implementation: methods, multiple returns, closures, and
    standard collections. Preserve observable cleanup and callback order.
-4. Mark every deliberate substitution with a one-line comment referencing
-   the C original. No multiline comments, ever; one short line or none.
+4. Describe current Go behavior in comments, without references to upstream
+   files or symbols. Keep port differences in ARCHITECTURE.md. One short line or none.
 5. After each ported file: `gofmt`, `go vet`, tests green.
 6. Update the checklist in ARCHITECTURE.md: mark the file `done`, note any
    deviations in the deviations column.

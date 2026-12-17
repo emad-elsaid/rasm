@@ -14,7 +14,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/internal/nodegraph"
 )
 
-// node_intern.hh metrics, in units of U.widget_unit = 20 at scale 1.
+// Graph metrics use 20 pixels per widget unit at scale 1.
 const (
 	nodeDY        = 20.0
 	nodeDYS       = 10.0
@@ -27,10 +27,8 @@ const (
 	maxLinks      = 1024
 )
 
-// gestureMagnify is BK_GESTURE_MAGNIFY (the touch port has no constant yet).
 const gestureMagnify = 1
 
-// editMode is Mode.
 type editMode int
 
 const (
@@ -44,12 +42,12 @@ const (
 	modeCut
 )
 
-// nodeEdit is NodeEdit: the editor's view and drag state.
+// nodeEdit stores the editor's view and drag state.
 type nodeEdit struct {
 	inputs           []*Port
 	dropped          bool
 	pendingLinks     []indexedLink
-	zoom, panx, pany float32 // screen = n->x + pan + graph * scale * zoom
+	zoom, panx, pany float32 // screen coordinate = origin + pan + graph coordinate × scale × zoom
 	mode             editMode
 	// drag scratch
 	startPanx, startPany, startZoom float32
@@ -72,7 +70,7 @@ type indexedLink struct {
 	From, Out, To, In int
 }
 
-// scaleOf is scale_of: screen pixels per graph unit.
+// scaleOf returns screen pixels per graph unit.
 func scaleOf(editor *NodeEditor) float32 {
 	return kit.RendererOf(editor).Scale() * editor.data.zoom
 }
@@ -87,17 +85,14 @@ func sy(editor *NodeEditor, gy float32) float32 {
 	return float32(editor.Y) + editor.data.pany + gy*scaleOf(editor)
 }
 
-// gxOf is gx_of.
 func gxOf(editor *NodeEditor, x float32) float32 {
 	return (x - float32(editor.X) - editor.data.panx) / scaleOf(editor)
 }
 
-// gyOf is gy_of.
 func gyOf(editor *NodeEditor, y float32) float32 {
 	return (y - float32(editor.Y) - editor.data.pany) / scaleOf(editor)
 }
 
-// socketColor is std_node_socket_colors (node_socket.cc), Blender 4.x / 5.x.
 func socketColor(typ string) [4]float32 {
 	colors := []struct {
 		name string
@@ -144,7 +139,6 @@ func socketColor(typ string) [4]float32 {
 	}
 }
 
-// linksGet is links_get.
 func linksGet(editor *NodeEditor) []indexedLink {
 	if editor == nil {
 		return nil
@@ -176,7 +170,6 @@ func (editor *NodeEditor) SetItems(values []string) {
 	linksSetEx(editor, linksGet(editor), false)
 }
 
-// linksSetEx is links_set_ex.
 func linksSetEx(editor *NodeEditor, links []indexedLink, notify bool) {
 	if editor == nil {
 		return
@@ -195,12 +188,10 @@ func linksSetEx(editor *NodeEditor, links []indexedLink, notify bool) {
 	}
 }
 
-// linksSet is links_set.
 func linksSet(editor *NodeEditor, links []indexedLink) {
 	linksSetEx(editor, links, true)
 }
 
-// inputLinked is input_linked.
 func inputLinked(editor *NodeEditor, node, in int) (indexedLink, bool) {
 	for _, l := range linksGet(editor) {
 		if l.To == node && l.In == in {
@@ -211,11 +202,8 @@ func inputLinked(editor *NodeEditor, node, in int) (indexedLink, bool) {
 	return indexedLink{}, false
 }
 
-// -- drawing (node_draw.cc) -------------------------------------------
-
-// drawGrid is view2d_dot_grid_draw (view2d.cc).
 func drawGrid(rd *kit.Renderer, editor *NodeEditor) {
-	const gridSubdivisions = 3 // space_node.grid_levels
+	const gridSubdivisions = 3
 	c := kit.RGBA(rd.Theme.NodeGrid)
 	d := &editor.data
 	zoom := max(1e-4, d.zoom)
@@ -262,7 +250,6 @@ func drawGrid(rd *kit.Renderer, editor *NodeEditor) {
 	}
 }
 
-// bezierPoints is calculate_inner_link_bezier_points + evaluation.
 func bezierPoints(x0, y0, x3, y3 float32) [][2]float32 {
 	const n = nodeLinkResol * 2
 	distX := kit.FAbs(x0 - x3)
@@ -290,7 +277,7 @@ func bezierPoints(x0, y0, x3, y3 float32) [][2]float32 {
 	return pts
 }
 
-// drawNoodle draws one link (node_draw_link).
+// drawNoodle draws a single link.
 func drawNoodle(rd *kit.Renderer, x0, y0, x3, y3 float32, color [4]float32, hi bool, zoom float32) {
 	const n = nodeLinkResol * 2
 	pts := bezierPoints(x0, y0, x3, y3)
@@ -299,7 +286,7 @@ func drawNoodle(rd *kit.Renderer, x0, y0, x3, y3 float32, color [4]float32, hi b
 	outlineW := 2 * linkW
 	wire := kit.RGBA(rd.Theme.NodeWire)
 	inner := color
-	if hi { // edge_select: links of selected nodes brighten
+	if hi { // Links of selected nodes brighten.
 		for k := range 3 {
 			inner[k] += (1 - inner[k]) * 0.5
 		}
@@ -361,7 +348,7 @@ func drawNode(rd *kit.Renderer, editor *NodeEditor, node *graphnode.GraphNode, i
 	drawNodeFrame(rd, node, x, y, w, h, hh, s)
 	prev := rd.TextScale
 	rd.TextScale = editor.data.zoom
-	// header: the collapse arrow, then the title (node_draw_basis)
+	// Draw the collapse arrow before the title.
 	tc := [4]uint8{230, 230, 230, 255}
 	arrowX, arrowY, size := nodeChevron(node, x, y, s)
 	icon := "DOWNARROW_HLT"
@@ -385,7 +372,7 @@ func drawNode(rd *kit.Renderer, editor *NodeEditor, node *graphnode.GraphNode, i
 	}
 }
 
-// linkEnds is link_ends: the two sockets' screen positions.
+// linkEnds returns the screen positions of both sockets.
 func linkEnds(editor *NodeEditor, l *indexedLink) (x0, y0, x1, y1 float32) {
 	a, b := editor.node(l.From), editor.node(l.To)
 	x0 = sx(editor, a.SocketX(false))
@@ -418,7 +405,7 @@ func editorDraw(rd *kit.Renderer, editor *NodeEditor) {
 			drawNode(rd, editor, kid, i)
 		}
 	}
-	// the link being dragged (node_draw_link_dragged)
+	// the link being dragged
 	if d.mode == modeLink {
 		fixed := editor.node(d.linkNode)
 		so, _ := fixed.Socket(!d.linkFromOutput, d.linkSock)
@@ -431,7 +418,6 @@ func editorDraw(rd *kit.Renderer, editor *NodeEditor) {
 			drawNoodle(rd, float32(d.curX), float32(d.curY), fx, fy, c, true, d.zoom)
 		}
 	}
-	// box select (WM_gesture_box)
 	if d.mode == modeBox {
 		x0 := float32(min(d.pressX, d.curX))
 		y0 := float32(min(d.pressY, d.curY))
@@ -442,7 +428,6 @@ func editorDraw(rd *kit.Renderer, editor *NodeEditor) {
 		rd.FillF(x0, y0, bw, bh, fill)
 		rd.R.FrameRect(x0, y0, bw, bh, 1, edge)
 	}
-	// the cut line (WM_gesture_lines)
 	if d.mode == modeCut {
 		c := [4]float32{1, 1, 1, 0.7}
 		for i := 0; i+1 < d.ncut; i++ {
@@ -473,7 +458,6 @@ func nodeAt(editor *NodeEditor, x, y int) int {
 	return -1
 }
 
-// socketAt is node_find_indicated_socket.
 func socketAt(editor *NodeEditor, x, y int) (node int, input bool, k int, ok bool) {
 	s := scaleOf(editor)
 	reach := max(6, (nodeSockSize+4)*s)
@@ -544,7 +528,7 @@ func setActive(editor *NodeEditor, node *graphnode.GraphNode) {
 	}
 }
 
-// raiseNode is node_sort: the active node draws on top and moves last.
+// raiseNode puts the active node on top and moves it last.
 func raiseNode(editor *NodeEditor, index int) {
 	if index < 0 || index == len(editor.Kids)-1 {
 		return
@@ -597,7 +581,7 @@ func viewAll(editor *NodeEditor) {
 	bh := (y1 - y0) * rd.Scale()
 	z := min((float32(editor.W)-2*margin)/max(1, bw),
 		(float32(editor.H)-2*margin)/max(1, bh))
-	d.zoom = kit.ClampF(z, 0.09, 1) // space_node_view_flag: don't zoom past 1
+	d.zoom = kit.ClampF(z, 0.09, 1) // Limit the fitted zoom to 1.
 	d.panx = float32(editor.W)*0.5 - (x0+x1)*0.5*scaleOf(editor)
 	d.pany = float32(editor.H)*0.5 - (y0+y1)*0.5*scaleOf(editor)
 }
@@ -606,7 +590,7 @@ func zoomAt(editor *NodeEditor, factor float32, x, y int) {
 	d := &editor.data
 	gx := gxOf(editor, float32(x))
 	gy := gyOf(editor, float32(y))
-	d.zoom = kit.ClampF(d.zoom*factor, 0.09, 2.31) // SpaceNode v2d min/max zoom
+	d.zoom = kit.ClampF(d.zoom*factor, 0.09, 2.31)
 	d.panx = float32(x-editor.X) - gx*scaleOf(editor)
 	d.pany = float32(y-editor.Y) - gy*scaleOf(editor)
 	kit.Relayout(editor)
@@ -622,7 +606,7 @@ func segmentsCross(a, b, c, d [2]float32) bool {
 	return (d1 > 0) != (d2 > 0) && (d3 > 0) != (d4 > 0)
 }
 
-// cutLinks is NODE_OT_links_cut: remove the links the stroke crosses.
+// cutLinks removes links crossed by the stroke.
 func cutLinks(editor *NodeEditor) {
 	d := &editor.data
 	links := linksGet(editor)
@@ -647,7 +631,7 @@ func cutLinks(editor *NodeEditor) {
 	}
 }
 
-// addLink is node_link_insert / add: an input takes one link.
+// addLink replaces any existing link to the input.
 func addLink(editor *NodeEditor, from, out, to, in int) {
 	if from == to || !nodegraph.Compatible(linkPorts(editor, indexedLink{from, out, to, in})) {
 		return
@@ -707,7 +691,7 @@ func (editor *NodeEditor) Press(e *kit.InputEvent) int {
 	d.shift = kit.EvShift(e)
 	d.hit = nil
 
-	if e.Mods&kit.Button2 != 0 { // VIEW2D_OT_pan, Ctrl: VIEW2D_OT_zoom
+	if e.Mods&kit.Button2 != 0 { // Pan, or zoom with Ctrl.
 		if kit.EvCtrl(e) {
 			d.mode = modeZoom
 		} else {
@@ -716,7 +700,7 @@ func (editor *NodeEditor) Press(e *kit.InputEvent) int {
 
 		return 1
 	}
-	if e.Mods&kit.Button3 != 0 { // kit.Ctrl+RMB: NODE_OT_links_cut
+	if e.Mods&kit.Button3 != 0 { // Ctrl+right drag cuts links.
 		if kit.EvCtrl(e) {
 			d.mode = modeCut
 		} else {
@@ -728,7 +712,7 @@ func (editor *NodeEditor) Press(e *kit.InputEvent) int {
 	}
 
 	ni, input, k, ok := socketAt(editor, e.X, e.Y)
-	if ok { // NODE_OT_link
+	if ok {
 		d.mode = modeLink
 		grabSocket(editor, ni, k, input)
 		kit.Invalidate(editor)
@@ -746,7 +730,7 @@ func (editor *NodeEditor) Press(e *kit.InputEvent) int {
 		return 1
 	}
 
-	if i := nodeAt(editor, e.X, e.Y); i >= 0 { // NODE_OT_select, then translate
+	if i := nodeAt(editor, e.X, e.Y); i >= 0 { // Select before translating.
 		return pressNode(editor, i, e)
 	}
 	d.mode = modeBox // tweak on empty space: box select; a click deselects
@@ -782,7 +766,7 @@ func (editor *NodeEditor) Drag(e *kit.InputEvent) int {
 		node := d.hit
 		so, _ := node.Socket(true, d.valueSock)
 		isInt := so.Type == "int"
-		// numedit_but_NUM: floats 0.01 per pixel (Shift: a tenth), ints 1/16
+		// Per pixel: 0.01 for floats or 1/16 for integers; Shift reduces float motion tenfold.
 		fac := 0.01
 		if isInt {
 			fac = 1.0 / 16.0
@@ -879,7 +863,7 @@ func (editor *NodeEditor) Cancel() {
 	case modeValue:
 		setInputValue(d.hit, d.valueSock, d.valueStart)
 	case modeLink:
-		if d.pickedFrom >= 0 { // node_link_cancel: the graph as it was
+		if d.pickedFrom >= 0 { // Restore the graph before the drag.
 			addLink(editor, d.pickedFrom, d.pickedOut, d.pickedTo, d.pickedIn)
 		}
 	}
@@ -894,17 +878,17 @@ func (editor *NodeEditor) Wheel(e *kit.InputEvent) int {
 	step := 2 * float32(kit.RendererOf(editor).Unit()) // view2d scroll step
 
 	switch {
-	case e.WheelY != 0: // MOUSEPAN (view_pan_invoke)
+	case e.WheelY != 0:
 		if kit.EvShift(e) {
 			d.panx += e.WheelY
 		} else {
 			d.pany += e.WheelY
 		}
-	case kit.EvCtrl(e): // VIEW2D_OT_scroll_right / left
+	case kit.EvCtrl(e):
 		d.panx += float32(e.Delta) * step
-	case kit.EvShift(e): // VIEW2D_OT_scroll_up / down
+	case kit.EvShift(e):
 		d.pany += float32(e.Delta) * step
-	default: // VIEW2D_OT_zoom_in / out about the cursor
+	default: // Zoom about the cursor.
 		f := float32(0.8)
 		if e.Delta > 0 {
 			f = 1.25
@@ -917,7 +901,7 @@ func (editor *NodeEditor) Wheel(e *kit.InputEvent) int {
 	return 1
 }
 
-// editorGesture is MOUSEZOOM about the fingers or the pointer.
+// editorGesture zooms around the fingers or the pointer.
 func editorGesture(editor *NodeEditor, e *kit.InputEvent, kind int, amount float32) int {
 	if kind != gestureMagnify {
 		return 0
@@ -935,11 +919,11 @@ func (editor *NodeEditor) Key(e *kit.InputEvent) int {
 		if mode == modeLink || mode == modeValue {
 			return 1 // the drag holds node indices a delete would shift
 		}
-		kit.Emit(editor, kit.EvChange, nil, NodeEventDelete, 0) // NODE_OT_delete
+		kit.Emit(editor, kit.EvChange, nil, NodeEventDelete, 0)
 
 		return 1
 	}
-	if kit.KeysymIs(k, "a") { // NODE_OT_select_all, Alt: deselect
+	if kit.KeysymIs(k, "a") { // Select all, or deselect with Alt.
 		for _, kid := range editor.nodes {
 			selectNode(kid, !kit.EvAlt(e))
 		}
@@ -947,12 +931,12 @@ func (editor *NodeEditor) Key(e *kit.InputEvent) int {
 
 		return 1
 	}
-	if kit.KeysymIs(k, "Home") { // NODE_OT_view_all
+	if kit.KeysymIs(k, "Home") {
 		editor.ViewAll()
 
 		return 1
 	}
-	if kit.KeysymIs(k, "h") && !kit.EvCtrl(e) { // NODE_OT_hide_toggle
+	if kit.KeysymIs(k, "h") && !kit.EvCtrl(e) {
 		for _, kid := range editor.nodes {
 			if kid.IsSelected() {
 				toggleCollapse(kid)
@@ -1102,7 +1086,7 @@ func (n *NodeEditor) CursorAt(x, y int) int {
 	return kit.CursorDefault
 }
 
-// cAtof is atof over a string with an optional trailing tail.
+// cAtof parses a numeric prefix and ignores trailing text.
 func cAtof(s string) float64 {
 	i := 0
 	for i < len(s) && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r' ||
@@ -1148,10 +1132,9 @@ func drawNodeFrame(rd *kit.Renderer, node *graphnode.GraphNode, x, y, w, h, hh, 
 	g := &node.State
 	rad := float32(basisRad) * s
 	selected := node.IsSelected()
-	// node_draw_shadow
 	shadow := [4]float32{0, 0, 0, 0.25}
 	rd.RoundBox(x-1*s, y+1*s, w+2*s, h+2*s, rad+s, kit.CnrAll, shadow)
-	// body (TH_NODE) and header (the node class color)
+	// The header uses the node class color.
 	body := kit.RGBA(rd.Theme.NodeBody)
 	head := node.Color
 	head[3] = 1
@@ -1161,7 +1144,7 @@ func drawNodeFrame(rd *kit.Renderer, node *graphnode.GraphNode, x, y, w, h, hh, 
 		corners = kit.CnrAll
 	}
 	rd.RoundBox(x, y, w, hh, rad, corners, head)
-	// the outline: node_outline, or select / active
+	// The outline reflects selection and active state.
 	var line [4]float32
 
 	switch {

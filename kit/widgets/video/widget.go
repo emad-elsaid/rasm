@@ -117,7 +117,7 @@ func (v *Video) AudioEffects() bool {
 	return v != nil && v.meta.audioEffects
 }
 
-// Measure is video_measure: the source's size, else 300x150.
+// Measure uses the source size or 300 by 150 pixels if unavailable.
 func (w *Video) Measure(rd *kit.Renderer) (int, int) {
 	if w, h, ok := w.ImageSize(); ok {
 		return w, h
@@ -126,7 +126,6 @@ func (w *Video) Measure(rd *kit.Renderer) (int, int) {
 	return kit.IRound(300 * rd.Px()), kit.IRound(150 * rd.Px())
 }
 
-// videoControlsRects is video_controls_rects.
 func videoControlsRects(n *Video) (button, scrub, sound kit.Rect, ok bool) {
 	v := n.Video()
 	rd := kit.RendererOf(n)
@@ -151,7 +150,6 @@ func videoControlsRects(n *Video) (button, scrub, sound kit.Rect, ok bool) {
 	return button, scrub, sound, true
 }
 
-// videoFormatTime is video_format_time.
 func videoFormatTime(t float64) string {
 	s := max(0, int(t))
 	sec := s % 60
@@ -162,7 +160,7 @@ func videoFormatTime(t float64) string {
 	return strconv.Itoa(s/60) + ":" + strconv.Itoa(sec)
 }
 
-// Draw is video_draw.
+// Draw paints the video frame and any visible playback controls.
 func (video *Video) Draw(rd *kit.Renderer) {
 	box := [4]float32{float32(video.X), float32(video.Y), float32(video.W), float32(video.H)}
 	rd.DrawNodeImageFit(&video.Base, video.ImageFit, 0, box, kit.AlphaOr(video, 1, 0.5))
@@ -210,7 +208,6 @@ func (video *Video) Draw(rd *kit.Renderer) {
 	}
 }
 
-// videoScrubTo is video_scrub_to.
 func videoScrubTo(n *Video, x int) {
 	_, rs, _, ok := videoControlsRects(n)
 	v := n.Video()
@@ -253,7 +250,7 @@ func (n *Video) Press(e *kit.InputEvent) int {
 	return 0
 }
 
-// Drag is video_drag.
+// Drag seeks to the pointer position while scrubbing.
 func (n *Video) Drag(e *kit.InputEvent) int {
 	v := n.Video()
 	if scrubbing, _ := v.Scrubbing(); v != nil && scrubbing {
@@ -263,7 +260,7 @@ func (n *Video) Drag(e *kit.InputEvent) int {
 	return 1
 }
 
-// Release is video_release.
+// Release ends scrubbing and resumes playback if it was playing before the drag.
 func (n *Video) Release(_ *kit.InputEvent) int {
 	v := n.Video()
 	if scrubbing, resume := v.Scrubbing(); v != nil && scrubbing {

@@ -1,10 +1,3 @@
-// Drawing screens: area borders, edge and region highlights, the split,
-// join and dock previews, the drag hint, and the action zones' tabs.
-// Faithful port of upstream kit/intern/screen/screen_draw.c
-// (screen_draw.cc and area.cc's action-zone drawing).
-//
-// Blender draws in y-up window pixels; these convert at each primitive.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package screenmodel
@@ -19,8 +12,7 @@ import (
 
 // -- primitives in screen space ----------------------------------------
 
-// rctfFromRcti is rctf_from_rcti: an inclusive pixel rect covers
-// [xmin, xmax + 1) x [ymin, ymax + 1).
+// An inclusive pixel rectangle covers [xmin, xmax+1) by [ymin, ymax+1).
 func rctfFromRcti(src *kit.Rect) core.Rctf {
 	return core.Rctf{
 		Xmin: float32(src.Xmin),
@@ -45,7 +37,7 @@ func wy(space kit.Rect, y float32) float32 {
 	return float32(space.Ymax) - y
 }
 
-// roundbox is ui::draw_roundbox_4fv_ex: inner and outline may be nil.
+// roundbox accepts nil for either the fill or the outline.
 func roundbox(rd *kit.Renderer, space kit.Rect, r *core.Rctf, inner, outline *[4]float32,
 	outlineWidth, rad float32, corners int,
 ) {
@@ -75,7 +67,7 @@ func screenFill(rd *kit.Renderer, space kit.Rect, xmin, xmax, ymin, ymax float32
 	}
 }
 
-// roundedCorners fills the outside of rounded corners (rounded_corners).
+// roundedCorners fills the space outside the rounded corners.
 func roundedCorners(rd *kit.Renderer, space kit.Rect, rect *core.Rctf, color [4]float32, corners int) {
 	rad := editorRadius(rd)
 
@@ -141,9 +133,6 @@ func themeColor(c [4]uint8, alphaFac float32) [4]float32 {
 	return out
 }
 
-// -- edges -------------------------------------------------------------
-
-// drawEdges is screen_draw_edges.
 func (screen *Screen) drawEdges(rd *kit.Renderer) {
 	space := kit.NodeRect(screen)
 	if screen.state != ScreenNormal || len(screen.Kids) < 2 {
@@ -154,8 +143,7 @@ func (screen *Screen) drawEdges(rd *kit.Renderer) {
 	outline2 := kit.RGBA(rd.Theme.EditorOutlineActive)
 	edgeThickness := float32(uBorderWidth) * rd.Scale()
 
-	// The border color between the area's rect and its rect grown by the
-	// edge thickness.
+	// Fill the border between the area and its bounds expanded by the edge thickness.
 	for _, area := range screen.areas {
 		in := rctfFromRcti(&area.totrct)
 		out := in
@@ -178,7 +166,6 @@ func (screen *Screen) drawEdges(rd *kit.Renderer) {
 	}
 }
 
-// drawMoveHighlight is screen_draw_move_highlight.
 func (screen *Screen) drawMoveHighlight(rd *kit.Renderer, dirAxis int, animFactor float32) {
 	rect := core.Rctf{Xmin: 32767, Xmax: -32768, Ymin: 32767, Ymax: -32768}
 	found := false
@@ -222,7 +209,6 @@ func (screen *Screen) drawMoveHighlight(rd *kit.Renderer, dirAxis int, animFacto
 	roundbox(rd, kit.NodeRect(screen), &rect, &inner, &outline, width-rd.Px(), 2.5*rd.Scale(), kit.CnrAll)
 }
 
-// screenDrawRegionScaleHighlight is screen_draw_region_scale_highlight.
 func screenDrawRegionScaleHighlight(rd *kit.Renderer, space kit.Rect, region *Region) {
 	rect := rctfFromRcti(&region.WinRct)
 	px := float32(rd.Px())
@@ -258,7 +244,6 @@ func screenDrawRegionScaleHighlight(rd *kit.Renderer, space kit.Rect, region *Re
 
 // -- split, join and dock previews -------------------------------------
 
-// drawAreaDragTip is screen_draw_area_drag_tip.
 func (screen *Screen) drawAreaDragTip(rd *kit.Renderer, x, y int, hint string, source *Area) {
 	areaName := source.editor
 	margin := 4 * rd.Scale()
@@ -284,7 +269,6 @@ func screenDrawAreaClosed(rd *kit.Renderer, space kit.Rect, xmin, xmax, ymin, ym
 	roundbox(rd, space, &rect, &darken, nil, rd.Px(), editorRadius(rd), kit.CnrAll)
 }
 
-// drawJoinHighlight is screen_draw_join_highlight.
 func (screen *Screen) drawJoinHighlight(rd *kit.Renderer, sa1, sa2 *Area, dir int) {
 	space := kit.NodeRect(screen)
 	r1 := rctfFromRcti(&sa1.totrct)
@@ -327,7 +311,6 @@ func (screen *Screen) drawJoinHighlight(rd *kit.Renderer, sa1, sa2 *Area, dir in
 	screen.drawAreaDragTip(rd, screen.jd.currentX, screen.jd.currentY, "Join Areas", sa1)
 }
 
-// drawDockPreview is screen_draw_dock_preview.
 func (screen *Screen) drawDockPreview(rd *kit.Renderer, source, target *Area,
 	dockTarget int,
 	factor float32,
@@ -390,7 +373,6 @@ func (screen *Screen) drawDockPreview(rd *kit.Renderer, source, target *Area,
 	screen.drawAreaDragTip(rd, screen.jd.currentX, screen.jd.currentY, hint, source)
 }
 
-// drawSplitPreview is screen_draw_split_preview.
 func (screen *Screen) drawSplitPreview(rd *kit.Renderer, area *Area, dirAxis int, factor float32) {
 	space := kit.NodeRect(screen)
 	outline := [4]float32{1, 1, 1, 0.4}
@@ -444,7 +426,7 @@ func (screen *Screen) drawSplitPreview(rd *kit.Renderer, area *Area, dirAxis int
 
 // -- action zones and region backgrounds -------------------------------
 
-// drawAzoneArrow is draw_azone_arrow: the arrow on a hidden region's tab.
+// drawAzoneArrow draws the arrow on a hidden region's tab.
 func drawAzoneArrow(rd *kit.Renderer, space kit.Rect, r *kit.Rect, edge int) {
 	size := 0.2 * float32(rd.Unit())
 	l, s := float32(1), float32(0.25)
@@ -490,7 +472,6 @@ func drawAzoneArrow(rd *kit.Renderer, space kit.Rect, r *kit.Rect, edge int) {
 	rd.R.Polygon(out, color)
 }
 
-// drawActionZones is area_draw_azones.
 func (area *Area) drawActionZones(rd *kit.Renderer, space kit.Rect) {
 	for i := range area.azones {
 		az := &area.azones[i]
@@ -530,7 +511,6 @@ func (area *Area) drawActionZones(rd *kit.Renderer, space kit.Rect) {
 	}
 }
 
-// drawRegionBackgrounds is area_draw_regions_back.
 func (area *Area) drawRegionBackgrounds(rd *kit.Renderer) {
 	screen := area.screen()
 	if screen != nil && screen.Transparent() {

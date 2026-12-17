@@ -1,9 +1,5 @@
-// Radiance HDR (RGBE): the header lines, "-Y h +X w", flat and
-// new-style RLE scanlines. Faithful port of
-// kit/intern/image/format_hdr.c: scene-linear radiance shown the way
-// Blender's "Standard" view transform shows it (clipped to 0..1 and
-// sRGB-encoded through a 4096-step table, imb_srgb in imbuf.c).
-//
+// Radiance RGBE supports flat and RLE scanlines in -Y +X order with clipped sRGB output.
+
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package imbuf
@@ -19,13 +15,13 @@ const (
 	hdrMaxELen = 0x7fff
 )
 
-// isHDR is imb_is_a_hdr: "#?RADIANCE" or "#?RGBE".
+// isHDR recognizes the #?RADIANCE and #?RGBE signatures.
 func isHDR(d []byte) bool {
 	return len(d) >= 11 && d[0] == '#' && d[1] == '?' &&
 		(bytes.HasPrefix(d[2:], []byte("RADIANCE")) || bytes.HasPrefix(d[2:], []byte("RGBE")))
 }
 
-// hdrHeader is parse_header: data is the offset of the pixel data.
+// hdrHeader returns the pixel data offset after the resolution line.
 func hdrHeader(d []byte) (w, h, data int, ok bool) {
 	p := 0
 	for {
@@ -34,7 +30,7 @@ func hdrHeader(d []byte) (w, h, data int, ok bool) {
 			return 0, 0, 0, false
 		}
 		line := d[p : p+nl]
-		// the C's len >= 19 gate plus a 15-byte compare needs 22 line bytes
+		// The 15-byte comparison at offset 7 needs 22 bytes.
 		if len(line) >= 7 && bytes.Equal(line[:7], []byte("FORMAT=")) &&
 			(len(line) < 22 || !bytes.Equal(line[7:22], []byte("32-bit_rle_rgbe"))) {
 			return 0, 0, 0, false // XYZE: not supported
@@ -50,7 +46,7 @@ func hdrHeader(d []byte) (w, h, data int, ok bool) {
 	}
 	line := d[p : p+nl]
 	if len(line) > 63 {
-		line = line[:63] // the C copies into a char[64]
+		line = line[:63]
 	}
 	var hh, ww int
 	if n, err := fmt.Sscanf(string(line), "-Y %d +X %d", &hh, &ww); n != 2 || err != nil || !validDimensions(ww, hh) {
@@ -60,8 +56,7 @@ func hdrHeader(d []byte) (w, h, data int, ok bool) {
 	return ww, hh, p + nl + 1, true
 }
 
-// hdrReadScanline is read_scanline: one RGBE scanline into scan
-// (w * 4 bytes), the bytes consumed, 0 on error.
+// hdrReadScanline fills a four-byte-per-pixel RGBE row and returns bytes consumed or zero on failure.
 func hdrReadScanline(d []byte, scan []byte, w int) int {
 	rle := len(d) >= 4 && d[0] == 2 && d[1] == 2 && d[2]&0x80 == 0
 	if w < hdrMinELen || w > hdrMaxELen || !rle {
@@ -125,11 +120,9 @@ func hdrChannel(d, scan []byte, w, c, p int) int {
 	return p
 }
 
-// imbSRGBSteps is IMB_SRGB_STEPS.
 const imbSRGBSteps = 4096
 
-// imbSRGBTable is imb_srgb_table (imbuf.c): scene-linear 0..1 to 8-bit
-// sRGB, clipped.
+// imbSRGBTable maps clipped linear intensity to 8-bit sRGB.
 func imbSRGBTable() [imbSRGBSteps + 1]byte {
 	var lut [imbSRGBSteps + 1]byte
 	for i := 0; i <= imbSRGBSteps; i++ {
@@ -146,7 +139,7 @@ func imbSRGBTable() [imbSRGBSteps + 1]byte {
 	return lut
 }
 
-// imbSRGB is imb_srgb: v >= 1 is the table's end, v <= 0 black.
+// imbSRGB clamps values outside [0, 1] to black or white.
 func imbSRGB(lut *[imbSRGBSteps + 1]byte, v float32) uint32 {
 	switch {
 	case v >= 1:
@@ -158,7 +151,6 @@ func imbSRGB(lut *[imbSRGBSteps + 1]byte, v float32) uint32 {
 	return 0
 }
 
-// decodeHDR is imb_load_hdr.
 func decodeHDR(d []byte) *ImBuf {
 	w, h, p, ok := hdrHeader(d)
 	if !ok {

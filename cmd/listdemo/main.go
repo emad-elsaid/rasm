@@ -257,7 +257,7 @@ func checkTreeText(r *gpu.Raster, tree *treew.Tree, triY, ind int) bool {
 	return textPass
 }
 
-// viewTop is rv_top: the pad plus column headers.
+// viewTop includes padding and column headers.
 func viewTop() int {
 	p := int(0.15*float32(kit.Unit()) + 0.5)
 

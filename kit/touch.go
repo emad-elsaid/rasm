@@ -1,7 +1,3 @@
-// Touch screens: a host's contacts turned into what the widgets know,
-// one model on every platform (Android's View.onTouchEvent, ScrollView,
-// ViewConfiguration). Faithful port of upstream kit/intern/kit_touch.c.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
@@ -9,15 +5,15 @@ package kit
 import "math"
 
 const (
-	touchSlopDP     = 8.0 // ViewConfiguration.TOUCH_SLOP
-	longPressS      = 0.5 // ViewConfiguration.DEFAULT_LONG_PRESS_TIMEOUT
+	touchSlopDP     = 8.0
+	longPressS      = 0.5
 	touchOff        = -100000
 	touchMinMagnify = 1e-4 // smaller spread changes are no pinch (a pan's rounding)
 	touchMinDegrees = 0.01
-	maxTouch        = 10 // BK_MAX_TOUCH
+	maxTouch        = 10
 )
 
-// Touch phases (BK_TOUCH_DOWN/MOVE/UP/CANCEL).
+// Touch phases.
 const (
 	TouchDown = iota
 	TouchMove
@@ -25,7 +21,7 @@ const (
 	TouchCancel
 )
 
-// Contact roles (BK_CONTACT_*).
+// Contact roles.
 type contactRole int
 
 const (
@@ -36,7 +32,6 @@ const (
 	contactIdle
 )
 
-// touchContact is BKContact.
 type touchContact struct {
 	id   int
 	role contactRole
@@ -57,7 +52,7 @@ const (
 	TouchSpent
 )
 
-// touch is BKTouch: what the fingers that are not raw do together.
+// touch tracks gestures shared by contacts that are not delivered directly to widgets.
 type touch struct {
 	C            [maxTouch]touchContact
 	State        TouchState
@@ -79,14 +74,13 @@ type touch struct {
 	FlingT0                float64 // when it began, 0: no fling
 }
 
-// touchInit is bk_touch_init.
 func touchInit(t *touch) {
 	*t = touch{}
 	t.Lead = -1
 	t.Pair[0], t.Pair[1] = -1, -1
 }
 
-// touchForget is bk_touch_forget: the nodes of subtree are going.
+// forget detaches contacts from nodes leaving the tree.
 func (t *touch) forget(subtree *Base) {
 	for i := range maxTouch {
 		c := &t.C[i]
@@ -100,8 +94,7 @@ func (t *touch) forget(subtree *Base) {
 	}
 }
 
-// touchPx is px: FloorF(v + 0.5f).
-// touchFind is find: the contact's slot, -1 when not followed.
+// find returns the contact slot or -1 for an untracked finger.
 func (t *touch) find(id int) int {
 	for i := range maxTouch {
 		if t.C[i].role != contactFree && t.C[i].id == id {
@@ -112,13 +105,11 @@ func (t *touch) find(id int) int {
 	return -1
 }
 
-// touchLeave is leave: no finger is the pointer any more.
 func (ctx *Context) touchLeave() {
 	ctx.Motion(touchOff, touchOff, FromTouch)
 }
 
-// touchScroll is scroll: the content under the scroll's anchor follows
-// the fingers by (fx, fy) pixels.
+// touchScroll moves the content under the anchor along with the fingers.
 func (ctx *Context) touchScroll(fx, fy float32, phase, mods int) int {
 	ctx.SetScrollPhase(phase)
 	r := ctx.ScrollPx(ctx.touch.AnchorX, ctx.touch.AnchorY, -fx, fy, mods|FromTouch)
@@ -127,7 +118,6 @@ func (ctx *Context) touchScroll(fx, fy float32, phase, mods int) int {
 	return r
 }
 
-// touchRaw is raw: deliver one contact of a raw custom node.
 func (ctx *Context) touchRaw(c *touchContact, phase, mods int) int {
 	if c.raw == nil {
 		return 0
@@ -138,8 +128,7 @@ func (ctx *Context) touchRaw(c *touchContact, phase, mods int) int {
 	})
 }
 
-// touchPresses is presses: whether a finger that lands on n at x is the
-// pointer at once.
+// touchPresses reports whether the contact should act as a pointer immediately.
 func (ctx *Context) touchPresses(n *Base, x int) bool {
 	if ctx.Modal != nil {
 		return true // a tool runs (the eyedropper): the finger is its pointer
@@ -156,7 +145,6 @@ func (ctx *Context) touchPresses(n *Base, x int) bool {
 	return n.Meta.Flags&ClsDrags != 0
 }
 
-// touchBeginLead is begin_lead: a first finger.
 func (ctx *Context) touchBeginLead(i int, tMS float64, mods int) int {
 	t := &ctx.touch
 	c := &t.C[i]
@@ -191,7 +179,6 @@ func (ctx *Context) touchBeginLead(i int, tMS float64, mods int) int {
 	return 0
 }
 
-// touchPairMetrics is pair_metrics.
 func touchPairMetrics(t *touch) (cx, cy, dist, angle float32) {
 	a := &t.C[t.Pair[0]]
 	b := &t.C[t.Pair[1]]
@@ -204,7 +191,7 @@ func touchPairMetrics(t *touch) (cx, cy, dist, angle float32) {
 	return cx, cy, dist, angle
 }
 
-// touchBeginPinch is begin_pinch: a second finger makes a gesture.
+// touchBeginPinch turns a second contact into a two-finger gesture.
 func (ctx *Context) touchBeginPinch(i, mods int) int {
 	t := &ctx.touch
 	first := t.Lead
@@ -237,7 +224,6 @@ func (ctx *Context) touchBeginPinch(i, mods int) int {
 	return r | 1
 }
 
-// touchPinchUpdate is pinch_update.
 func (ctx *Context) touchPinchUpdate(mods int) int {
 	t := &ctx.touch
 	cx, cy, dist, angle := touchPairMetrics(t)
@@ -271,7 +257,7 @@ func (ctx *Context) touchPinchUpdate(mods int) int {
 		target = ctx.gestureTarget(x, y)
 	}
 	if FAbs(magnify) > touchMinMagnify {
-		r |= ctx.inputEntry(func() int { // bk_gesture runs in the input entry
+		r |= ctx.inputEntry(func() int {
 			return ctx.inGesture(target, x, y, GestureMagnify, magnify, mods|FromTouch)
 		})
 	}
@@ -284,7 +270,7 @@ func (ctx *Context) touchPinchUpdate(mods int) int {
 	return r
 }
 
-// touchFlingStart is fling_start: the content coasts on at the lift's velocity.
+// touchFlingStart continues scrolling at the velocity measured on release.
 func (ctx *Context) touchFlingStart(tMS float64) {
 	t := &ctx.touch
 	vx, vy, ok := vtVelocity(&t.VT, tMS)
@@ -311,7 +297,6 @@ func (ctx *Context) touchFlingStart(tMS float64) {
 	ctx.Request() // the frames that step it (Animating)
 }
 
-// touchLeadMove is lead_move.
 func (ctx *Context) touchLeadMove(c *touchContact, tMS float64, mods int) int {
 	t := &ctx.touch
 	m := mods | FromTouch
@@ -353,12 +338,10 @@ func (ctx *Context) touchLeadMove(c *touchContact, tMS float64, mods int) int {
 	return 0
 }
 
-// copysignf is copysignf: the magnitude of v with a's sign.
 func copysignf(v, sign float32) float32 {
 	return float32(math.Copysign(float64(v), float64(sign)))
 }
 
-// touchLeadEnd is lead_end: the lead lifted (UP) or was taken back (CANCEL).
 func (ctx *Context) touchLeadEnd(c *touchContact, phase int, tMS float64, mods int) int {
 	t := &ctx.touch
 	m := mods | FromTouch
@@ -396,7 +379,6 @@ func (ctx *Context) touchLeadEnd(c *touchContact, phase int, tMS float64, mods i
 	return r
 }
 
-// touchPairEnd is pair_end: one of the pair lifted or was taken back.
 func (ctx *Context) touchPairEnd(i, phase, mods int) int {
 	t := &ctx.touch
 	bit := uint(2)
@@ -420,7 +402,6 @@ func (ctx *Context) touchPairEnd(i, phase, mods int) int {
 	return r
 }
 
-// touchContactDown is contact_down.
 func (ctx *Context) touchContactDown(id int, x, y float32, tMS float64, mods int) int {
 	t := &ctx.touch
 
@@ -456,7 +437,6 @@ func (ctx *Context) touchContactDown(id int, x, y float32, tMS float64, mods int
 	}
 }
 
-// touchContactUpdate is contact_update: MOVE, UP or CANCEL of contact i.
 func (ctx *Context) touchContactUpdate(i, phase int, tMS float64, mods int) int {
 	t := &ctx.touch
 
@@ -490,8 +470,7 @@ func (ctx *Context) touchContactUpdate(i, phase int, tMS float64, mods int) int 
 	}
 }
 
-// touchContactFree is contact_free: its slot frees, and with the last
-// finger that was not raw the fingers may be the pointer again.
+// The pointer becomes available again after the last gesture contact ends.
 func (t *touch) contactFree(i int) {
 	t.C[i].role = contactFree
 
@@ -506,7 +485,7 @@ func (t *touch) contactFree(i int) {
 	t.Lead = -1
 }
 
-// Touch is BK_touch: one contact from the host, x/y window pixels.
+// Touch handles one contact in window pixels with a timestamp in milliseconds.
 func (ctx *Context) Touch(id, phase int, x, y float32, timeMs float64, mods int) int {
 	if ctx == nil || phase < TouchDown || phase > TouchCancel {
 		return 0
@@ -542,7 +521,7 @@ func (ctx *Context) Touch(id, phase int, x, y float32, timeMs float64, mods int)
 	return r
 }
 
-// CancelTouches is bk_touch_cancel_all: every contact down is cancelled.
+// CancelTouches cancels every active contact.
 func (ctx *Context) CancelTouches() {
 	ctx.touchCancelAll()
 }
@@ -575,7 +554,7 @@ func (ctx *Context) touchCancelAll() {
 	}
 }
 
-// touchDue is bk_touch_due: when a held finger's long press is due.
+// touchDue returns the deadline for a held finger's long press.
 func (ctx *Context) touchDue() float64 {
 	if ctx.touch.State == TouchTap {
 		return ctx.touch.LongPressAt
@@ -584,7 +563,7 @@ func (ctx *Context) touchDue() float64 {
 	return 0
 }
 
-// touchTick is bk_touch_tick: a held finger opens its context menu.
+// touchTick opens the context menu after a long press.
 func (ctx *Context) touchTick() {
 	t := &ctx.touch
 	if t.State != TouchTap || t.LongPressAt <= 0 || NowSeconds()+0.002 < t.LongPressAt {
@@ -600,7 +579,7 @@ func (ctx *Context) touchTick() {
 	}
 }
 
-// touchFrame is bk_touch_frame: the long press and a fling's step.
+// touchFrame advances long presses and inertial scrolling.
 func (ctx *Context) touchFrame() {
 	t := &ctx.touch
 	ctx.touchTick() // hosts without timers: the long press comes with a render
@@ -618,7 +597,6 @@ func (ctx *Context) touchFrame() {
 	}
 }
 
-// touchAnimating is bk_touch_animating.
 func (ctx *Context) touchAnimating() bool {
 	return ctx.touch.FlingT0 > 0
 }

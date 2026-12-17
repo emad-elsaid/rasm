@@ -17,7 +17,7 @@ type Scrollbar struct {
 	DragStart float64
 }
 
-// New creates the stand-alone Tk-style scrollbar.
+// New creates a standalone scrollbar with a fractional range.
 func New(o Opt) *Scrollbar {
 	n := &Scrollbar{}
 	kit.InitBase(n, &n.Scalar, &n.FactorValue)
@@ -65,7 +65,7 @@ func (n *Scrollbar) Press(e *kit.InputEvent) int {
 		t0, t1 = thumb.Ymin, thumb.Ymax
 	}
 	n.DragStart = n.Value
-	if pos < t0 || pos >= t1 { // Blender: the thumb jumps under the pointer
+	if pos < t0 || pos >= t1 {
 		base := track.Xmin
 		if v {
 			base = track.Ymin

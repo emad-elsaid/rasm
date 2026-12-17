@@ -72,8 +72,7 @@ func TestAddFont(t *testing.T) {
 	})
 
 	t.Run("SameFamilyStyleResolution", func(t *testing.T) {
-		// a family registered in two styles: the bold request gets the
-		// real bold face, un-synthesized (face_lookup's two passes)
+		// A registered bold face takes priority over synthetic bold.
 		require.NoError(t, AddFont("duo", 0, mustFontBytes(t)))
 		require.NoError(t, AddFont("duo", FontBold, mustFontBytes(t)))
 		s := fontGet("duo", FontBold, 16)
@@ -84,7 +83,7 @@ func TestAddFont(t *testing.T) {
 	})
 
 	t.Run("QuotedFamilyList", func(t *testing.T) {
-		// CSS-list entries may carry quotes; family_next trims them
+		// Strip quotes around CSS family names.
 		require.NoError(t, AddFont("quoted-face", 0, mustFontBytes(t)))
 		run, _ := PrepareText(`'quoted-face', serif`, 0, 16, "Hi")
 		require.NotNil(t, run)
@@ -267,7 +266,7 @@ func TestOpenSlot(t *testing.T) {
 		src := &fontSource{path: filepath.Join(t.TempDir(), "goney.ttf")}
 		require.Nil(t, sourceFace(src, 16, 0))
 
-		// and a list nothing loads draws the default face (list_faces)
+		// Use the default face if the entire list fails to load.
 		dir := t.TempDir()
 		path := writeFont(t, dir, "goney.ttf", renamedFont(t, "Goney"))
 		useFontDirs(t, dir)

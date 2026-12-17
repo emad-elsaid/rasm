@@ -75,7 +75,7 @@ func TestDecodeTGA(t *testing.T) {
 		require.Equal(t, uint32(0x80000080), ib.Pixels(0)[0])
 		require.Equal(t, uint32(0), ib.Pixels(0)[1])
 
-		// Wuffs reads the fourth byte as alpha whatever the attribute count
+		// The fourth byte supplies alpha even with zero attribute bits.
 		opaque := tgaBuild(1, 1, 2, 32, 0x20, 0, 0, []byte{255, 0, 0, 0})
 		ib, err = Decode(opaque, 0, 0)
 		require.NoError(t, err)
@@ -139,7 +139,7 @@ func TestDecodeTGA(t *testing.T) {
 	})
 
 	t.Run("TGA16bppIsOpaque", func(t *testing.T) {
-		// 5-5-5 with one attribute bit: Wuffs' scratch alpha is 255 for both
+		// Both 5-5-5 pixels are opaque regardless of the attribute bit.
 		body := []byte{0x00, 0xFC, 0x00, 0x7C}
 		data := tgaBuild(2, 1, 2, 16, 0x21, 0, 0, body)
 		ib, err := Decode(data, 0, 0)
@@ -166,14 +166,14 @@ func TestDecodeTGA(t *testing.T) {
 	})
 
 	t.Run("TGAColormappedWithoutPalette", func(t *testing.T) {
-		// type 1 with no color map: Wuffs' indexed prepare fails (NULL)
+		// Indexed images require a color map.
 		data := tgaBuild(1, 1, 1, 8, 0x20, 0, 0, []byte{0})
 		require.Equal(t, ImageTGA, DetectFormat(data))
 		decodeErr(t, data)
 	})
 
 	t.Run("TGARejects", func(t *testing.T) {
-		// a truecolor 8-bit header passes imb_is_a_tga but not the codec
+		// An 8-bit truecolor header passes detection but fails decoding.
 		data := tgaBuild(2, 2, 2, 8, 0, 0, 0, make([]byte, 4))
 		require.Equal(t, ImageTGA, DetectFormat(data))
 		_, ok := Probe(data)

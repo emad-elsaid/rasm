@@ -1,4 +1,3 @@
-// Tests for the string utilities, against the C behavior.
 // SPDX-License-Identifier: GPL-3.0-or-later
 package core
 
@@ -12,7 +11,7 @@ func TestStrcasecmpNatural(t *testing.T) {
 	// digit runs compare numerically: file2 < file10
 	require.Negative(t, StrcasecmpNatural("file2", "file10"))
 	require.Positive(t, StrcasecmpNatural("file10", "file2"))
-	// equal apart from case: falls back to plain strcmp, uppercase first
+	// Break case-insensitive ties by byte order, uppercase first.
 	require.Negative(t, StrcasecmpNatural("Cube.001", "cube.001"))
 	// more leading zeros sort after, as the tie breaker
 	require.Positive(t, StrcasecmpNatural("a01b", "a1b"))
@@ -29,7 +28,7 @@ func TestStrcasecmpNatural(t *testing.T) {
 func TestStrFormatByteUnit(t *testing.T) {
 	require.Equal(t, "0 B", StrFormatByteUnit(0, true))
 	require.Equal(t, "999 B", StrFormatByteUnit(999, false))
-	// order 1 formats with zero decimals: 1.5 rounds to 2, as the C does
+	// With zero decimals, 1.5 rounds to 2.
 	require.Equal(t, "2 KiB", StrFormatByteUnit(1536, false))
 	require.Equal(t, "2 KB", StrFormatByteUnit(1500, true))
 	// one decimal is kept even when the fraction is zero

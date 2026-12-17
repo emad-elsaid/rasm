@@ -78,7 +78,7 @@ func DrawTree(rd *kit.Renderer, n *kit.Base) {
 	if c, ok := n.Widget.(kit.Drawer); ok {
 		c.Draw(rd)
 	}
-	rd.ClipPush(n.X, n.Y, n.W, n.H+2) // children never spill out (Tk)
+	rd.ClipPush(n.X, n.Y, n.W, n.H+2) // Clip children to the container.
 	kit.DrawFilteredKids(n, rd, geomShown)
 	rd.ClipPop()
 }

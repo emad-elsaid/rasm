@@ -1,8 +1,3 @@
-// The value shortcuts shared by number, slider, text and booleans:
-// Ctrl+C/V, Backspace reset, minus negate, Return activate, Ctrl+wheel
-// step, and the context menu. Faithful port of bk_value_key/
-// bk_value_wheel/bk_value_context_items/bk_node_key.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
@@ -27,7 +22,7 @@ func valuePaste(n *Base) {
 	if ctx == nil || !ok {
 		return
 	}
-	s := strings.Trim(ctx.ClipboardGet(), " \t\n\v\f\r") // C isspace, ASCII only
+	s := strings.Trim(ctx.ClipboardGet(), " \t\n\v\f\r") // Trim ASCII whitespace only.
 	parser.FromText(s)
 }
 
@@ -37,7 +32,7 @@ func valueReset(n *Base) {
 	}
 }
 
-// ValueContextItems is bk_value_context_items.
+// ValueContextItems builds the context menu for a value widget.
 func ValueContextItems(widget Widget) []MenuItem {
 	n := BaseOf(widget)
 
@@ -58,7 +53,7 @@ func ValueContextItems(widget Widget) []MenuItem {
 	}
 }
 
-// ValueKey is bk_value_key.
+// ValueKey handles shared value shortcuts and reports whether it consumed the key.
 func ValueKey(widget Widget, e *InputEvent) bool {
 	n := BaseOf(widget)
 	c := n.Widget
@@ -102,7 +97,7 @@ func ValueKey(widget Widget, e *InputEvent) bool {
 	return false
 }
 
-// NodeKey is bk_node_key.
+// NodeKey dispatches to the widget's key handler or uses shared value shortcuts if absent.
 func NodeKey(widget Widget, e *InputEvent) bool {
 	n := BaseOf(widget)
 	if handler, ok := n.Widget.(KeyHandler); ok {
@@ -112,7 +107,7 @@ func NodeKey(widget Widget, e *InputEvent) bool {
 	return n.Meta.Flags&ClsValue != 0 && ValueKey(n, e)
 }
 
-// ValueWheel is bk_value_wheel.
+// ValueWheel steps the value on Ctrl+wheel and returns one if handled.
 func ValueWheel(widget Widget, e *InputEvent) int {
 	n := BaseOf(widget)
 	if stepper, ok := n.Widget.(Stepper); e.Mods&Ctrl != 0 && ok {

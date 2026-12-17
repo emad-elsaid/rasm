@@ -496,8 +496,7 @@ func Replace(p, previous, next Widget) Widget {
 	return replacement.Widget
 }
 
-// Click invokes n's OnClick as the upstream Button.Click does, when n is
-// enabled.
+// Click invokes the click handler if the widget is enabled.
 func Click(w Widget) {
 	n := BaseOf(w)
 	if n == nil || !n.Enabled() {

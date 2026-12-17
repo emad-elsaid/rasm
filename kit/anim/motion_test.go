@@ -72,7 +72,7 @@ func TestTween(t *testing.T) {
 	})
 
 	t.Run("TrackCurrentRelativeAndFrom", func(t *testing.T) {
-		// gsap.to: from the value the target has now
+		// Start at the current value.
 		resetAnimEngine()
 		o := &testTarget{V: [4]float32{5}}
 		v := linearVars(1)
@@ -94,7 +94,7 @@ func TestTween(t *testing.T) {
 		Tick(0.5)
 		require.InDelta(t, 7.5, o.V[0], 1e-6)
 
-		// gsap.from: start at the given value, end at the current one
+		// Start at the given value and end at the current one.
 		resetAnimEngine()
 		o = &testTarget{V: [4]float32{10}}
 		v = linearVars(1)

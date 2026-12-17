@@ -1,11 +1,3 @@
-// Editing the screen layout: split, join, close, swap, dock, maximize.
-// Faithful port of upstream kit/intern/screen/screen_edit.c
-// (screen_edit.cc and screen_ops.cc's area_docking_apply).
-//
-// Where Blender copies or swaps an area's space data, the kit moves the
-// area nodes instead: their contents belong to the host, which fills new
-// areas when told (BK_EV_AREA).
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package screenmodel
@@ -17,11 +9,10 @@ import (
 )
 
 func screenHeadersize(rd *kit.Renderer) int {
-	// ED_area_headersize: accommodate widget and padding
+	// Leave room for the widget and its padding.
 	return rd.Unit() + int(rd.Scale()*headerPaddingY)
 }
 
-// windowRect is screen_window_rect.
 func (screen *Screen) windowRect() kit.Rect {
 	w, h := screen.W, screen.H
 	if w < 2 || h < 2 { // not laid out yet: the size the vertices were made at
@@ -35,13 +26,11 @@ func (screen *Screen) windowRect() kit.Rect {
 	return kit.Rect{Xmin: 0, Xmax: w, Ymin: 0, Ymax: h}
 }
 
-// changed is screen_changed: relayout, then BK_EV_AREA for the areas
-// the edit made, then BK_EV_CHANGE.
+// changed lays out the screen, notifies the host of new areas and then sends the change event.
 func (screen *Screen) changed() {
 	kit.Relayout(screen)
 	kit.Invalidate(screen)
-	// Each notice is taken before it is sent; the areas are looked at again
-	// after each one (a handler may edit the screen again).
+	// Consume each notice before dispatch and rescan afterward because handlers can edit the screen.
 	for i := 0; i < len(screen.Kids); i++ {
 		area := screen.area(i)
 		if area.newPending {
@@ -70,8 +59,7 @@ func (screen *Screen) attachArea(area *Area, v1, v2, v3, v4 *scrVert) {
 	}
 }
 
-// addArea is screen_addarea + ED_area_data_copy: a new area showing
-// the same editor, which the host fills.
+// addArea creates an area with the same editor for the host to populate.
 func (screen *Screen) addArea(src *Area, v1, v2, v3, v4 *scrVert) *Area {
 	newa := screen.newArea(src.Editor())
 	screen.attachArea(newa, v1, v2, v3, v4)
@@ -79,7 +67,7 @@ func (screen *Screen) addArea(src *Area, v1, v2, v3, v4 *scrVert) *Area {
 	return newa
 }
 
-// freeArea is screen_area_free: the area left the screen.
+// freeArea releases an area after it leaves the screen.
 func (screen *Screen) freeArea(area *Area) {
 	if screen.active == area {
 		screen.active = nil
@@ -111,7 +99,6 @@ func (screen *Screen) freeArea(area *Area) {
 	}
 }
 
-// splitArea is area_split.
 func (screen *Screen) splitArea(area *Area, dirAxis int, fac float32) *Area {
 	if area == nil {
 		return nil
@@ -156,7 +143,7 @@ func (screen *Screen) splitArea(area *Area, dirAxis int, fac float32) *Area {
 	return newa
 }
 
-// orientationTo is area_getorientation: how b sits around a.
+// orientationTo reports where b lies relative to a.
 func (saA *Area) orientationTo(saB *Area) int {
 	if saA == nil || saB == nil || saA == saB {
 		return dirNone
@@ -211,7 +198,6 @@ func dirIsHorizontal(dir int) bool {
 	return dir == dirW || dir == dirE
 }
 
-// offsetsTo is area_getoffsets.
 func (saA *Area) offsetsTo(saB *Area, dir int) (offset1, offset2 int) {
 	if saA == nil || saB == nil {
 		return math.MaxInt32, math.MaxInt32
@@ -222,16 +208,16 @@ func (saA *Area) offsetsTo(saB *Area, dir int) (offset1, offset2 int) {
 
 func (saA *areaGeometry) offsets(saB *areaGeometry, dir int) (offset1, offset2 int) {
 	switch dir {
-	case dirW: // West: sa on right and sa_b to the left.
+	case dirW: // The second area lies to the left.
 		offset1 = saB.v3.y - saA.v2.y
 		offset2 = saB.v4.y - saA.v1.y
-	case dirN: // North: sa below and sa_b above.
+	case dirN: // The second area lies above.
 		offset1 = saA.v2.x - saB.v1.x
 		offset2 = saA.v3.x - saB.v4.x
-	case dirE: // East: sa on left and sa_b to the right.
+	case dirE: // The second area lies to the right.
 		offset1 = saB.v2.y - saA.v3.y
 		offset2 = saB.v1.y - saA.v4.y
-	case dirS: // South: sa above and sa_b below.
+	case dirS: // The second area lies below.
 		offset1 = saA.v1.x - saB.v2.x
 		offset2 = saA.v4.x - saB.v3.x
 	default:
@@ -241,8 +227,7 @@ func (saA *areaGeometry) offsets(saB *areaGeometry, dir int) (offset1, offset2 i
 	return offset1, offset2
 }
 
-// vertsAlign is screen_verts_halign / _valign: verts on one
-// coordinate move to the other.
+// vertsAlign moves vertices sharing one coordinate to another.
 func (screen *Screen) vertsAlign(horizontal bool, from, to int) {
 	for _, v := range screen.verts {
 		if horizontal {
@@ -255,7 +240,6 @@ func (screen *Screen) vertsAlign(horizontal bool, from, to int) {
 	}
 }
 
-// areasCanAlign is screen_areas_can_align.
 func (screen *Screen) areasCanAlign(sa1, sa2 *Area, dir int) bool {
 	return screen.areasCanAlignGeom(&sa1.areaGeometry, &sa2.areaGeometry, sa1, sa2, dir)
 }
@@ -266,7 +250,7 @@ func (screen *Screen) areasCanAlignGeom(sa1, sa2 *areaGeometry, skip1, skip2 *Ar
 		return false
 	}
 	offset1, offset2 := sa1.offsets(sa2, dir)
-	tolerance := int(areaJointolenceX(kit.RendererOf(screen))) // the C casts the join tolerances
+	tolerance := int(areaJointolenceX(kit.RendererOf(screen)))
 	if dirIsHorizontal(dir) {
 		tolerance = int(areaJointolenceY(kit.RendererOf(screen)))
 	}
@@ -296,8 +280,7 @@ func (screen *Screen) areasCanAlignGeom(sa1, sa2 *areaGeometry, skip1, skip2 *Ar
 	return true
 }
 
-// areasAlign is screen_areas_align: adjust all screen edges to allow
-// joining two areas.
+// areasAlign adjusts screen edges so two areas can join.
 func (screen *Screen) areasAlign(sa1, sa2 *Area, dir int) bool {
 	if !screen.areasCanAlign(sa1, sa2, dir) {
 		return false
@@ -323,8 +306,7 @@ func (screen *Screen) areasAlign(sa1, sa2 *Area, dir int) bool {
 	return true
 }
 
-// areaJoinAligned is screen_area_join_aligned: a simple join of two
-// aligned areas.
+// areaJoinAligned merges two areas whose edges already align.
 func (screen *Screen) areaJoinAligned(sa1, sa2 *Area) bool {
 	dir := sa1.orientationTo(sa2)
 	if !screen.areasAlign(sa1, sa2, dir) {
@@ -358,8 +340,7 @@ func (screen *Screen) areaJoinAligned(sa1, sa2 *Area) bool {
 	return true
 }
 
-// trimArea is screen_area_trim: slice off and return a new area.
-// reverse gives right/bottom rather than left/top.
+// trimArea returns the left or top slice, or the right or bottom slice when reversed.
 func (screen *Screen) trimArea(area **Area, size int, dir int, reverse bool) *Area {
 	vertical := dirIsVertical(dir)
 	tolerance := areaJointolenceX(kit.RendererOf(screen))
@@ -386,7 +367,7 @@ func (screen *Screen) trimArea(area **Area, size int, dir int, reverse bool) *Ar
 	if newsa == nil {
 		return nil // too narrow to slice: nothing to swap
 	}
-	// area_split always returns the smallest of the two: maybe swap.
+	// The split returns the smaller area, so the halves may need swapping.
 	if ((fac > 0.5) == vertical) != reverse {
 		*area, newsa = newsa, *area
 	}
@@ -456,9 +437,7 @@ func (screen *Screen) areaJoinCanAlign(sa1, sa2 *Area, dir, offset1, offset2 int
 	return screen.areasCanAlignGeom(g1, g2, sa1, sa2, g1.orientation(g2, kit.RendererOf(sa1)))
 }
 
-// joinAreasEx is screen_area_join_ex: join any two neighboring
-// areas, keeping the remainders that are over the minimum.
-// Go addition: false without splitting anything when the trimmed areas cannot align.
+// joinAreasEx preserves large enough remainders and avoids splitting if the trimmed areas cannot align.
 func (screen *Screen) joinAreasEx(sa1, sa2 *Area, closeAllRemainders bool) bool {
 	dir := sa1.orientationTo(sa2)
 	if dir == dirNone {
@@ -503,12 +482,10 @@ func (screen *Screen) joinAreasEx(sa1, sa2 *Area, closeAllRemainders bool) bool 
 	return true
 }
 
-// joinAreas is screen_area_join.
 func (screen *Screen) joinAreas(sa1, sa2 *Area) bool {
 	return screen.joinAreasEx(sa1, sa2, false)
 }
 
-// closeArea is screen_area_close.
 func (screen *Screen) closeArea(area *Area, notArea *Area) bool {
 	if area == nil {
 		return false
@@ -540,7 +517,7 @@ func (screen *Screen) closeArea(area *Area, notArea *Area) bool {
 	return sa2 != nil && screen.joinAreasEx(sa2, area, true)
 }
 
-// swapAreas is area_swapspace: the kit swaps where the two areas are.
+// swapAreas exchanges the positions of the two areas.
 func (screen *Screen) swapAreas(a, b *Area) {
 	a.v1, b.v1 = b.v1, a.v1
 	a.v2, b.v2 = b.v2, a.v2
@@ -550,7 +527,6 @@ func (screen *Screen) swapAreas(a, b *Area) {
 	kit.Relayout(screen)
 }
 
-// areaDockingApply is area_docking_apply.
 func (screen *Screen) areaDockingApply(sa1, sa2 *Area, dockTarget int, factor float32) bool {
 	offset1, offset2 := sa1.offsetsTo(sa2,
 		sa1.orientationTo(sa2))
@@ -565,8 +541,7 @@ func (screen *Screen) areaDockingApply(sa1, sa2 *Area, dockTarget int, factor fl
 		if newa == nil {
 			return false
 		}
-		// area_split hands back the right/top part when fac > 0.5 and the
-		// left/bottom one otherwise: pick the half on the docked side.
+		// Select the docked half: the split returns right or top above 0.5 and left or bottom otherwise.
 		if (fac > 0.5) == farSide {
 			sa2 = newa
 		}
@@ -583,13 +558,13 @@ func (screen *Screen) areaDockingApply(sa1, sa2 *Area, dockTarget int, factor fl
 	return true
 }
 
-// regionHiddenInFocus is region_hidden_in_focus: the regions focus mode hides.
+// regionHiddenInFocus reports whether focus mode hides the region.
 func regionHiddenInFocus(typ int) bool {
 	return typ == RgnUI || typ == RgnHeader || typ == RgnToolHeader || typ == RgnFooter ||
 		typ == RgnTools || typ == RgnNavBar || typ == RgnExecute || typ == RgnAssetShelf
 }
 
-// stateApply is screen_state_apply: maximize or focus.
+// stateApply applies maximized or focused mode.
 func (screen *Screen) stateApply(area *Area, state int) {
 	if area.full == ScreenFull {
 		for _, c := range area.Kids {
@@ -611,8 +586,7 @@ func (screen *Screen) stateApply(area *Area, state int) {
 	}
 }
 
-// stateToggle is screen_state_toggle: ED_screen_state_toggle, then
-// tell the host.
+// stateToggle changes the screen mode and notifies the host.
 func (screen *Screen) stateToggle(area *Area, state int) {
 	screen.stateApply(area, state)
 	screen.changed()

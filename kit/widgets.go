@@ -2,7 +2,7 @@
 
 package kit
 
-// DrawTree is bk_draw_tree: the frame's draw pass over a node subtree.
+// DrawTree draws the widget and its descendants for the current frame.
 func DrawTree(widget Widget, rd *Renderer) {
 	n := BaseOf(widget)
 	if !n.Visible() {

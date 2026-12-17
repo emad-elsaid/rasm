@@ -1,5 +1,3 @@
-// Tests for the IME: composition start/update/end, commit, swallow and
-// state, for text fields and text areas.
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit_test
 

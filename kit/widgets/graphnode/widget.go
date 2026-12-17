@@ -77,7 +77,7 @@ func (*GraphNode) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "graphnode", A11yRole: kit.RoleGroup, Flags: kit.ClsCollapsible}
 }
 
-// Accept allows one widget tree in place of kit_nodes.c's serialized controls.
+// Accept allows a single widget tree for the node's controls.
 func (widget *GraphNode) Accept(*kit.Base) bool {
 	return len(widget.Kids) == 0
 }

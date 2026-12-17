@@ -1,5 +1,3 @@
-// Fuzz the screen-layout JSON reader: arbitrary bytes must not panic.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package screenmodel

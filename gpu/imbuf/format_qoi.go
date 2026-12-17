@@ -1,8 +1,5 @@
-// QOI ("Quite OK Image"): RGB/RGBA, index, diff, luma and run chunks,
-// the channels and colorspace header, the 8-byte end marker. The C
-// decodes QOI through Wuffs (format_wuffs.c); this is the spec's
-// reference decoder in Go.
-//
+// QOI stores RGB or RGBA pixels as literal, index, difference, luma and run chunks.
+
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package imbuf
@@ -18,15 +15,14 @@ var qoiEnd = [8]byte{0, 0, 0, 0, 0, 0, 0, 1}
 type qoiHeader struct {
 	w, h     int
 	channels int
-	space    int // 0 sRGB, 1 linear: Wuffs skips it unvalidated
+	space    int // 0 for sRGB, 1 for linear; not validated.
 }
 
-// isQOI is imb_is_a_qoi: "qoif" in the first 14 bytes.
+// isQOI checks for a complete header starting with qoif.
 func isQOI(d []byte) bool {
 	return len(d) >= 14 && bytes.Equal(d[:4], []byte("qoif"))
 }
 
-// qoiHeaderOf is Wuffs' decode_image_config checks.
 func qoiHeaderOf(d []byte) (qoiHeader, bool) {
 	if !isQOI(d) {
 		return qoiHeader{}, false
@@ -44,7 +40,6 @@ func qoiHeaderOf(d []byte) (qoiHeader, bool) {
 	return h, true
 }
 
-// qoiHash is QOI_COLOR_HASH.
 func qoiHash(c [4]byte) int {
 	return (int(c[0])*3 + int(c[1])*5 + int(c[2])*7 + int(c[3])*11) % 64
 }
@@ -136,7 +131,7 @@ func qoiChunk(d []byte, p int, c [4]byte, index *[64][4]byte) ([4]byte, int, int
 			c[2] = byte(int(c[2]) + vg - 8 + int(b2&0x0F))
 		default: // run
 			run = int(b1 & 0x3F)
-			cache = false // Wuffs skips the cache update on RUN
+			cache = false // A run repeats the previous pixel without updating the index.
 		}
 	}
 	if cache {

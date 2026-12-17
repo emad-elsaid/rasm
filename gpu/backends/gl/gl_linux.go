@@ -16,7 +16,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
 )
 
-// GL constants, from GLES2/gl2.h and gl2ext.h.
+// OpenGL ES 2.0 and extension constants.
 const (
 	glDepthTest          = 0x0B71
 	glCullFace           = 0x0B44

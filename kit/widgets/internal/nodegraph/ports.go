@@ -8,7 +8,7 @@ import (
 	"slices"
 )
 
-// Port extends kit_nodes.c's visual socket with a typed source or receiver.
+// Port connects a visual socket to a typed source or receiver.
 type Port struct {
 	value   any
 	receive func(*Port)

@@ -288,8 +288,7 @@ func TestContext_OpenPopup(t *testing.T) {
 	ctx := NewContext(root)
 	owner := newTestStack().BaseWidget()
 	root.Add(owner)
-	// nesting keeps them; an unnested open closes the rest (the C's
-	// BK_close_popups branch), so chain each under the last
+	// Nest each popup under the last so opening it keeps the others visible.
 	var prev *Base
 
 	for range maxPopups {

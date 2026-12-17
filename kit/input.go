@@ -1,12 +1,3 @@
-// The input rules: press, release, motion, key, wheel, the context
-// menu walk, key bindings, tooltips' timing and the modal tool.
-// Faithful port of the input entry points of upstream
-// kit/intern/kit_core.c (in_BK_press/release/motion/key/wheel/
-// context_menu, end_press, bk_cancel_press, make_event, hit_all,
-// set_hover, update_cursor, BK_bind, BK_timer, bk_begin/end_modal).
-// Custom-node events, touch, gestures and the IME are wired here.
-// Menu opening goes through the ContextMenuOpener hook (kit/widgets/menu).
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
@@ -21,11 +12,11 @@ import (
 const (
 	doubleClickS   = 0.35
 	doubleClickPx  = 4
-	tooltipDelayMs = 500 // UI_TOOLTIP_DELAY 0.5
-	timerCustom    = -1  // BK_TIMER_CUSTOM: custom nodes' frames
+	tooltipDelayMs = 500
+	timerCustom    = -1 // custom node frames
 )
 
-// InputEvent is BKEvent: one input occurrence at a node.
+// InputEvent describes input at a node in window and node-relative coordinates.
 type InputEvent struct {
 	X, Y           int // window
 	Lx, Ly         int // relative to the node
@@ -55,7 +46,7 @@ func EvAlt(e *InputEvent) bool {
 	return e.Mods&Alt != 0
 }
 
-// KeysymIs is bk_keysym_is: ASCII case-insensitive; both empty match.
+// KeysymIs compares key names ignoring ASCII case and treats two empty names as equal.
 func KeysymIs(keysym, name string) bool {
 	if len(keysym) != len(name) {
 		return false
@@ -77,14 +68,14 @@ func KeysymIs(keysym, name string) bool {
 	return true
 }
 
-// KeyBinding is BKKeyBinding.
+// KeyBinding associates a key and its modifiers with a callback reference.
 type KeyBinding struct {
 	Mods   int
 	Keysym string
 	Ref    any
 }
 
-// Bind is BK_bind: "ctrl+s" -> BK_EV_CALL on Ref.
+// Bind registers a shortcut such as "ctrl+s" to dispatch a call event to ref.
 func (ctx *Context) Bind(combo string, ref any) {
 	if len(ctx.Keys) >= maxKeys {
 		return
@@ -93,10 +84,9 @@ func (ctx *Context) Bind(combo string, ref any) {
 	ctx.Keys = append(ctx.Keys, KeyBinding{Mods: mods, Keysym: keysym, Ref: ref})
 }
 
-const maxKeys = 64 // BK_MAX_KEYS
+const maxKeys = 64
 
-// ComboParse is bk_combo_parse: "ctrl+shift+x" -> mods and keysym;
-// "ctrl++" binds the + key.
+// ComboParse splits a shortcut into modifiers and a key name; "ctrl++" binds the plus key.
 func ComboParse(combo string) (mods int, keysym string) {
 	s := combo
 	for {
@@ -123,8 +113,7 @@ func keyModsMatch(mods int, k *KeyBinding) bool {
 	return mods&(Shift|Ctrl|Alt) == k.Mods
 }
 
-// inputEntry is the INPUT_ENTRY macro: mark the undo scope, run,
-// then tell the host what changed.
+// inputEntry marks the undo scope and notifies the host of changes after dispatch.
 func (ctx *Context) inputEntry(call func() int) int {
 	ctx.InInput++
 	r := call()
@@ -134,13 +123,12 @@ func (ctx *Context) inputEntry(call func() int) int {
 	return r
 }
 
-// SetPointer is BK_set_pointer.
+// SetPointer records the pointer position in window coordinates without dispatching motion.
 func (ctx *Context) SetPointer(x, y int) {
 	ctx.PointerX, ctx.PointerY = x, y
 }
 
-// hitAll is hit_all: popups first (topmost), then the header, then
-// the root below the header.
+// hitAll checks popups from front to back, then the header and the root below it.
 func (ctx *Context) hitAll(x, y int) *Base {
 	for _, p := range slices.Backward(ctx.Popups) {
 		if p.Contains(x, y) {
@@ -160,7 +148,7 @@ func (ctx *Context) hitAll(x, y int) *Base {
 	return nil
 }
 
-// deepest is deepest: the deepest visible node, interactive or not.
+// deepest finds the deepest visible node, including noninteractive nodes.
 func deepest(n *Base, x, y int) *Base {
 	if !n.Visible() || !n.Contains(x, y) || n.clipExcludes(x, y) {
 		return nil
@@ -175,7 +163,6 @@ func deepest(n *Base, x, y int) *Base {
 	return n
 }
 
-// makeEvent is make_event.
 func (ctx *Context) makeEvent(target *Base, x, y, mods int) InputEvent {
 	e := InputEvent{X: x, Y: y, Mods: mods, Text: "", Keysym: ""}
 	if target != nil {
@@ -195,7 +182,7 @@ func (ctx *Context) makeEvent(target *Base, x, y, mods int) InputEvent {
 	return e
 }
 
-// setHover is set_hover: leave/enter events and redraws.
+// setHover dispatches leave and enter events and requests redraws.
 func (ctx *Context) setHover(n *Base) {
 	if n == ctx.Hover {
 		return
@@ -254,8 +241,7 @@ func (ctx *Context) UpdateCursor() {
 	}
 }
 
-// continuous is continuous(): a drag with the hidden pointer that
-// wraps at the window edge. Not a finger's.
+// continuous reports whether a hidden pointer wraps during a non-touch drag.
 func (ctx *Context) continuous(mods int) bool {
 	return mods&FromTouch == 0 && ctx.Grab != nil && ctx.Dragging &&
 		!htmlMode(ctx.Grab) && ctx.Grab.Meta.DragCursor == CursorNone
@@ -275,7 +261,7 @@ func (s *contextInput) releasePointer() bool {
 	return false
 }
 
-// Unlike wrap_pointer, recenter away from both edges even after repeated wraps.
+// Recenter away from both edges even after repeated wraps.
 func (ctx *Context) wrapPointer(x, y int) {
 	if _, ok := ctx.Host.(pointerLocker); ok {
 		return
@@ -297,8 +283,7 @@ func (ctx *Context) wrapPointer(x, y int) {
 	ctx.Host.Warp(px, py)
 }
 
-// hideTooltip is hide_tooltip: the pending one is dropped, a shown
-// one's area redraws.
+// hideTooltip cancels a pending tooltip or redraws the area of a visible one.
 func (ctx *Context) hideTooltip() int {
 	ctx.TipSerial++
 	if ctx.TipShown != 0 {
@@ -311,7 +296,6 @@ func (ctx *Context) hideTooltip() int {
 	return 0
 }
 
-// armTooltip is arm_tooltip.
 func (ctx *Context) armTooltip(target *Base, x, y int) {
 	ctx.TipSerial++
 	if target == nil || target.Desc == "" || !ctx.Host.CanSchedule() {
@@ -323,8 +307,7 @@ func (ctx *Context) armTooltip(target *Base, x, y int) {
 	ctx.Host.After(tooltipDelayMs, func() { ctx.tipTimer(serial) })
 }
 
-// TooltipTimeout shows a due tooltip now: the headless equivalent of the
-// host's delayed timer firing.
+// TooltipTimeout fires the delayed tooltip timer for a headless host.
 func (ctx *Context) TooltipTimeout() {
 	ctx.tipTimer(ctx.TipSerial)
 }
@@ -339,8 +322,7 @@ func (ctx *Context) tipTimer(serial int) {
 	}
 }
 
-// rawEvent is raw_event: forward to an "events" node, the ref a
-// formatted string (Tk's bind details).
+// rawEvent forwards formatted event details to a node with raw events enabled.
 func rawEvent(n *Base, kind, mods int, e *InputEvent, button int) {
 	if !n.EventsEnabled() {
 		return
@@ -379,12 +361,11 @@ func rawEvent(n *Base, kind, mods int, e *InputEvent, button int) {
 	Emit(n, kind, strconv.Itoa(mods)+" "+strconv.Itoa(button), float64(a), float64(b))
 }
 
-// nodeEvent is bk_event: the public form.
 func nodeEvent(n *Base, kind, mods int, e *InputEvent) {
 	rawEvent(n, kind, mods, e, 1)
 }
 
-// BeginModal is bk_begin_modal.
+// BeginModal activates a tool and attaches it to the root if it has no parent.
 func (ctx *Context) BeginModal(w Widget) {
 	tool := BaseOf(w)
 	if ctx == nil || tool == nil {
@@ -398,7 +379,7 @@ func (ctx *Context) BeginModal(w Widget) {
 	ctx.Request()
 }
 
-// EndModal is bk_end_modal.
+// EndModal frees the active modal tool and refreshes the cursor.
 func (ctx *Context) EndModal() {
 	m := ctx.Modal
 	ctx.Modal = nil
@@ -410,25 +391,22 @@ func (ctx *Context) EndModal() {
 	ctx.Request()
 }
 
-// -- the entry points ------------------------------------------------
-
-// Press is BK_press.
+// Press dispatches a primary button press at window coordinates (x, y).
 func (ctx *Context) Press(x, y, mods int) int {
 	return ctx.inputEntry(func() int { return ctx.inPress(x, y, mods) })
 }
 
-// Release is BK_release.
+// Release ends a primary button press at window coordinates (x, y).
 func (ctx *Context) Release(x, y, mods int) int {
 	return ctx.inputEntry(func() int { return ctx.inRelease(x, y, mods) })
 }
 
-// Motion is BK_motion.
+// Motion updates hover or drag state at window coordinates (x, y).
 func (ctx *Context) Motion(x, y, mods int) int {
 	return ctx.inputEntry(func() int { return ctx.inMotion(x, y, mods) })
 }
 
-// Cancel is BK_cancel: the host lost the pointer mid-press. Every touch
-// contact down is cancelled too.
+// Cancel aborts the current press and all active touches when the host loses the pointer.
 func (ctx *Context) Cancel(mods int) int {
 	touched := ctx.touch.State != TouchIdle
 	ctx.touchCancelAll()
@@ -440,7 +418,7 @@ func (ctx *Context) Cancel(mods int) int {
 	return r
 }
 
-// cancelPointer is bk_cancel_pointer: the press ends with nothing applied.
+// cancelPointer ends the press without applying it.
 func (ctx *Context) cancelPointer(mods int) int {
 	return ctx.inputEntry(func() int {
 		pressed := ctx.Modal != nil || ctx.Grab != nil
@@ -453,17 +431,17 @@ func (ctx *Context) cancelPointer(mods int) int {
 	})
 }
 
-// Wheel is BK_wheel.
+// Wheel dispatches discrete wheel steps at window coordinates (x, y).
 func (ctx *Context) Wheel(x, y, delta, mods int) int {
 	return ctx.inputEntry(func() int { return ctx.inWheel(x, y, delta, 0, mods, false) })
 }
 
-// wheelAxis is wheel_axis: a precise scroll on one axis.
+// wheelAxis dispatches precise scrolling along one axis.
 func (ctx *Context) wheelAxis(x, y, delta int, px float32, mods int, horizontal bool) int {
 	return ctx.inputEntry(func() int { return ctx.inWheel(x, y, delta, px, mods, horizontal) })
 }
 
-// Scroll is BK_scroll: precise notches; other widgets get wheel steps.
+// Scroll dispatches fractional wheel notches to custom nodes and wheel steps to other widgets.
 func (ctx *Context) Scroll(x, y int, dx, dy float32, mods int) int {
 	if t := ctx.pointerTarget(x, y); customOf(t) != nil && t.Enabled() {
 		if dx == 0 && dy == 0 {
@@ -494,7 +472,7 @@ func (ctx *Context) Scroll(x, y int, dx, dy float32, mods int) int {
 	return r
 }
 
-// ScrollPx is BK_scroll_px: the distance the content moves.
+// ScrollPx dispatches scroll distances in pixels of content movement.
 func (ctx *Context) ScrollPx(x, y int, dx, dy float32, mods int) int {
 	if dx == 0 && dy == 0 && ctx.ScrollPhase == ScrollEnd {
 		t := ctx.wheelTarget(x, y)
@@ -515,7 +493,7 @@ func (ctx *Context) ScrollPx(x, y int, dx, dy float32, mods int) int {
 	if dy != 0 {
 		r |= ctx.wheelAxis(x, y, signf(dy), dy, mods, false)
 	}
-	if dx != 0 { // Shift + wheel, left = up, as BK_scroll
+	if dx != 0 { // Shift + wheel, left = up
 		r |= ctx.wheelAxis(x, y, -signf(dx), -dx, mods|Shift, true)
 	}
 
@@ -533,8 +511,7 @@ func signf(v float32) int {
 	return 0
 }
 
-// Button is BK_button: raw keys and the editors' middle and right
-// buttons.
+// Button dispatches raw button events and routes middle and right clicks to editors.
 func (ctx *Context) Button(x, y, button int, release bool, mods int) int {
 	if (button == 2 || button == 3) && ctx.handleExtraButton(x, y, button, release, mods) {
 		return 1
@@ -585,8 +562,7 @@ func (ctx *Context) handleExtraButton(x, y, button int, release bool, mods int) 
 	return false
 }
 
-// FocusNode is BK_focus_node: give a text area the focus, or activate
-// a text field.
+// FocusNode focuses a text area, activates a text field or ends editing if w is nil.
 func (ctx *Context) FocusNode(w Widget) {
 	n := BaseOf(w)
 	if n == nil {
@@ -614,29 +590,29 @@ func (ctx *Context) FocusNode(w Widget) {
 	}
 }
 
-// KeyTaken is BK_key_taken: the binding acted on the key.
+// KeyTaken marks the current key as handled by a binding.
 func (ctx *Context) KeyTaken() {
 	ctx.keyTaken = true
 }
 
-// ComboMatches is bk_combo_matches.
+// ComboMatches reports whether the key name and Shift, Ctrl and Alt states match combo.
 func ComboMatches(combo string, mods int, keysym string) bool {
 	want, key := ComboParse(combo)
 
 	return key != "" && mods&(Shift|Ctrl|Alt) == want && KeysymIs(keysym, key)
 }
 
-// ContextMenu is BK_contextmenu.
+// ContextMenu requests a context menu at window coordinates (x, y).
 func (ctx *Context) ContextMenu(x, y, mods int) int {
 	return ctx.inputEntry(func() int { return ctx.inContextMenu(x, y, mods) })
 }
 
-// Key is BK_key.
+// Key dispatches a key press with its typed text, key name and modifiers.
 func (ctx *Context) Key(text, keysym string, mods int) int {
 	return ctx.inputEntry(func() int { return ctx.inKey(text, keysym, mods) })
 }
 
-// KeyRelease is BK_key_release.
+// KeyRelease clears a matching held key and dispatches the release to key handlers.
 func (ctx *Context) KeyRelease(keysym string, mods int) int {
 	e := ctx.makeEvent(nil, ctx.PointerX, ctx.PointerY, mods)
 	e.Text = ""
@@ -675,7 +651,6 @@ func (ctx *Context) KeyRelease(keysym string, mods int) int {
 	return 0
 }
 
-// inMotion is in_BK_motion.
 func (ctx *Context) inMotion(x, y, mods int) int {
 	if ctx.HasSkip {
 		if x == ctx.SkipX && y == ctx.SkipY {
@@ -766,7 +741,7 @@ func (ctx *Context) trackPointer(x, y, mods int) {
 			ctx.unlockPointer = host.LockPointer(ctx.PressX, ctx.PressY)
 		}
 	}
-	// Unlike in_BK_motion, only the drag event follows the hidden pointer.
+	// Only the drag event follows the hidden pointer.
 	if ctx.continuous(mods) {
 		ctx.PointerX, ctx.PointerY = ctx.PressX, ctx.PressY
 	}
@@ -814,9 +789,7 @@ func AbsInt(v int) int {
 	return v
 }
 
-// customExtraButton is custom_extra_button: a custom node grabbed by one
-// button gets presses and releases of the others directly (ImGui holds
-// several buttons at once).
+// A custom node holding a grab receives other button presses and releases directly.
 func (ctx *Context) customExtraButton(x, y, button int, release bool, mods int) bool {
 	g := ctx.Grab
 	if customOf(g) == nil || button == ctx.PressButton {
@@ -834,7 +807,6 @@ func (ctx *Context) customExtraButton(x, y, button int, release bool, mods int) 
 	return true
 }
 
-// inPress is in_BK_press.
 func (ctx *Context) inPress(x, y, mods int) int {
 	button := 1
 	if ctx.NextButton > 0 {
@@ -929,8 +901,7 @@ func (ctx *Context) dispatchPress(target *Base, x, y, mods int) {
 	}
 }
 
-// endPress is end_press: the release, then the state; cancelled sees
-// it outside, no release event, no menu pick.
+// Cancellation counts as an outside release and skips release events and menu selection.
 func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 	wasContinuous := ctx.continuous(mods)
 	ctx.DtActive = 0
@@ -984,7 +955,6 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 	return 1
 }
 
-// inRelease is in_BK_release.
 func (ctx *Context) inRelease(x, y, mods int) int {
 	button := 1
 	if ctx.NextButton > 0 {
@@ -1006,7 +976,7 @@ func (ctx *Context) inRelease(x, y, mods int) int {
 	return ctx.endPress(x, y, mods, false)
 }
 
-// cancelDrag is cancel_drag: Escape cancels a drag, value back.
+// cancelDrag restores the pre-drag value on Escape.
 func (ctx *Context) cancelDrag() bool {
 	if ctx.Grab == nil || !ctx.Dragging {
 		return false
@@ -1020,7 +990,6 @@ func (ctx *Context) cancelDrag() bool {
 	return true
 }
 
-// cancelPress is bk_cancel_press: button_activate_exit with cancel.
 func (ctx *Context) cancelPress(mods int) {
 	ctx.NextButton = 0
 	ctx.LastClickNode = nil
@@ -1043,7 +1012,7 @@ func (ctx *Context) pressTarget(x, y, button int) *Base {
 	return ctx.hitAll(x, y)
 }
 
-// Extend buttons_target to editors with interactive descendants.
+// Bubbling lets an editor handle button events over interactive descendants.
 func (ctx *Context) buttonsTarget(x, y int, bubble bool) *Base {
 	if ctx.Modal != nil || len(ctx.Popups) > 0 {
 		return nil
@@ -1061,7 +1030,6 @@ func (ctx *Context) buttonsTarget(x, y int, bubble bool) *Base {
 	return nil
 }
 
-// inContextMenu is in_BK_context_menu.
 func (ctx *Context) inContextMenu(x, y, mods int) int {
 	if ctx.customExtraButton(x, y, 3, false, mods|Button3) {
 		return 1
@@ -1131,7 +1099,7 @@ func (ctx *Context) openContextMenu(n *Base, items []MenuItem, x, y int) {
 	ctx.ContextMenuOpener(ctx, n, items, label, "", x, y)
 }
 
-const maxContextItems = 16 // BKMenuSpec items[16]
+const maxContextItems = 16
 
 func collectContextItems(n *Base) []MenuItem {
 	provider, ok := n.Widget.(ContextMenuProvider)
@@ -1153,7 +1121,7 @@ func collectContextItems(n *Base) []MenuItem {
 	return items
 }
 
-// undoKey is undo_key: Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y.
+// undoKey handles Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y.
 func (ctx *Context) undoKey(keysym string, mods int) int {
 	if mods&Ctrl == 0 {
 		return 0
@@ -1169,7 +1137,6 @@ func (ctx *Context) undoKey(keysym string, mods int) int {
 	return 0
 }
 
-// inKey is in_BK_key.
 func (ctx *Context) inKey(text, keysym string, mods int) int {
 	ctx.hideTooltip()
 	if ctx.imeSwallowKey(text, keysym) {
@@ -1181,8 +1148,7 @@ func (ctx *Context) inKey(text, keysym string, mods int) int {
 	ctx.KeyHeld = keysym
 	ctx.Interaction++
 	ctx.keyTaken = false
-	// from the hovered widget, or over none from what is under the
-	// pointer, also when a rebuild took the hovered widget away
+	// Fall back to the node under the pointer if a rebuild removed the hovered widget.
 	start := ctx.Hover
 	if start == nil && ctx.Root != nil && ctx.PointerY >= ctx.HeaderH {
 		start = deepest(ctx.Root, ctx.PointerX, ctx.PointerY)
@@ -1272,14 +1238,12 @@ func (ctx *Context) bubbleKey(start *Base, e *InputEvent, mods int) int {
 	return ctx.undoKey(e.Keysym, mods)
 }
 
-// nodeKey is bk_node_key: the class's handler, else the value
-// shortcuts.
+// nodeKey uses value shortcuts only when the widget has no key handler.
 func (n *Base) nodeKey(e *InputEvent) bool {
 	return NodeKey(n, e)
 }
 
-// wheelTarget is bk_wheel_target: hit_all, else the deepest
-// non-interactive node so containers can scroll.
+// wheelTarget falls back to noninteractive nodes so their containers can scroll.
 func (ctx *Context) wheelTarget(x, y int) *Base {
 	target := ctx.hitAll(x, y)
 	if target == nil && ctx.Root != nil && y >= ctx.HeaderH {
@@ -1289,8 +1253,7 @@ func (ctx *Context) wheelTarget(x, y int) *Base {
 	return target
 }
 
-// pointerTarget is pointer_target: the custom node holding the
-// pointer, else the one under it; nothing while a modal tool runs.
+// pointerTarget honors custom grabs even when a modal tool blocks hit testing.
 func (ctx *Context) pointerTarget(x, y int) *Base {
 	if customOf(ctx.Grab) != nil {
 		return ctx.Grab
@@ -1302,8 +1265,7 @@ func (ctx *Context) pointerTarget(x, y int) *Base {
 	return ctx.hitAll(x, y)
 }
 
-// inWheel is in_BK_wheel: the node, then its ancestors, then the
-// region scroll.
+// inWheel offers scrolling to the node, then its ancestors and finally the region.
 func (ctx *Context) inWheel(x, y, delta int, px float32, mods int, horizontal bool) int {
 	ctx.hideTooltip()
 
@@ -1350,7 +1312,7 @@ func (ctx *Context) inWheel(x, y, delta int, px float32, mods int, horizontal bo
 	return Btoi(moved || (px != 0 && !atEnd))
 }
 
-// Scroll phases (BK_SCROLL_*).
+// Scroll phases distinguish wheel input, direct manipulation, coasting and release.
 const (
 	ScrollWheel = 1 + iota // a wheel notch or a touchpad
 	ScrollDrag             // a finger moves the content
@@ -1358,15 +1320,14 @@ const (
 	ScrollEnd              // the finger lifted
 )
 
-// SetScrollPhase is BK_scroll_phase.
+// SetScrollPhase records the phase for subsequent scroll events.
 func (ctx *Context) SetScrollPhase(phase int) {
 	ctx.ScrollPhase = phase
 }
 
-var timeBase = time.Now() // monotonic: the double-click window, as bk_time
+var timeBase = time.Now() // monotonic origin for double-click timing
 
 // NowSeconds returns monotonic seconds with zero reserved for unset timestamps.
 func NowSeconds() float64 {
-	// started at 1: timestamps at exactly 0 are the C's "none" sentinel
 	return 1 + time.Since(timeBase).Seconds()
 }

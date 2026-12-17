@@ -174,7 +174,7 @@ func TestCutLinks(t *testing.T) {
 	require.True(t, ok)
 	midX, midY := int((x0+x1)/2), int((y0+y1)/2)
 
-	// kit.Ctrl+RMB drag: WM_gesture_lines through the noodle.
+	// Ctrl+right drag cuts through the link.
 	ctx.ContextMenu(midX, midY-30, kit.Ctrl)
 	ctx.Motion(midX, midY-10, kit.Ctrl)
 	ctx.Motion(midX, midY+20, kit.Ctrl)
@@ -202,7 +202,7 @@ func TestZoomAt(t *testing.T) {
 	require.InDelta(t, float64(editor.X)+30+100*0.5, float64(sx(editor, 100)), 1e-4)
 	require.Equal(t, float64(0.5), editor.Zoom())
 
-	// zoom_at keeps the graph point under the cursor pinned.
+	// Zoom keeps the graph point under the cursor pinned.
 	beforeX, beforeY := gxOf(editor, 200), gyOf(editor, 150)
 	zoomAt(editor, 1.5, 200, 150)
 	require.InDelta(t, 0.75, editor.Zoom(), 1e-4)
@@ -216,7 +216,7 @@ func TestZoomAt(t *testing.T) {
 	require.InDelta(t, beforeX, gxOf(editor, 260), 1e-4)
 	require.InDelta(t, beforeY, gyOf(editor, 180), 1e-4)
 
-	// zoom clamps to the SpaceNode range.
+	// Zoom stays within the editor's limits.
 	editor.SetZoom(100)
 	require.InDelta(t, 2.31, editor.Zoom(), 1e-4)
 	editor.SetZoom(-1)

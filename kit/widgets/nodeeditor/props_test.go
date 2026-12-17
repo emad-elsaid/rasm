@@ -35,7 +35,7 @@ func TestNodeEditor_ViewAll(t *testing.T) {
 			require.LessOrEqual(t, y+h, float32(editor.Y+editor.H)+1)
 		}
 
-		// an empty editor centers at zoom 1, as the C does.
+		// An empty editor centers at zoom 1.
 		ctx2, editor2 := nodeRig(t, 400, 300)
 		nodeLayout(t, ctx2, editor2, 0, 0, 1)
 		editor2.ViewAll()

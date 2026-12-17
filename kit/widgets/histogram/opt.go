@@ -9,6 +9,6 @@ import (
 // Opt sets the plot height and the channel count per bin.
 type Opt struct {
 	kit.Opt
-	Height   *float64 // widget units; nil keeps upstream's 5
+	Height   *float64 // widget units; nil uses 5
 	Channels int      // 1 (default) luma, 3 interleaved RGB
 }

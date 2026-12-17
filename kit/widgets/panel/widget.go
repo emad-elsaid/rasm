@@ -12,8 +12,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-// dragPoint is a place during a drag: the grip inside the panel, the
-// panel's place at press, or where it draws while dragged.
+// dragPoint records the grip, initial panel position or current drag position.
 type dragPoint struct{ X, Y int }
 
 // dragState is a panel's floating drag.
@@ -162,8 +161,7 @@ func panelDragDamage(n *Panel, places ...dragPoint) {
 	}
 }
 
-// panelLiftRect is where the panel draws while floating, margins included
-// so kit can damage it after the panel leaves its layout slot.
+// panelLiftRect includes floating margins so the whole panel can be redrawn after a move.
 func panelLiftRect(n *Panel) kit.Rect {
 	p := dragPoint{n.X, n.Y}
 	if st := panelDragState(n); st != nil {
@@ -209,7 +207,7 @@ func panelIsSub(n *Panel) bool {
 }
 
 func panelHeaderH(n *Panel) int {
-	return kit.IRound(1.25 * float32(kit.RendererOf(n).Unit())) // PNL_HEADER = UI_UNIT_Y * 1.25
+	return kit.IRound(1.25 * float32(kit.RendererOf(n).Unit()))
 }
 
 func panelGripW(n *Panel) int {
@@ -237,14 +235,13 @@ func (n *Panel) Measure(rd *kit.Renderer) (int, int) {
 		open = 1
 	}
 	if ctx := n.Ctx(); ctx != nil && ctx.AnimRunning(n) {
-		t := n.Anim // smoothstep, like Blender's panel animation
+		t := n.Anim // smoothstep easing
 		open = t * t * (3 - 2*t)
 	}
 
 	return max(bw, hw), panelHeaderH(n) + int(float32(bh)*open+0.5)
 }
 
-// panelHeaderWidgetsW is draw_header's width (Blender's labelofs).
 func panelHeaderWidgetsW(rd *kit.Renderer, n *Panel) float32 {
 	w := float32(0)
 	count := 0
@@ -264,7 +261,7 @@ func panelHeaderWidgetsW(rd *kit.Renderer, n *Panel) float32 {
 }
 
 func panelTitleX(rd *kit.Renderer, n *Panel) float32 {
-	// xmin (+0.7 units for sub-panels) + labelofs + 1.1 units
+	// Subpanels add 0.7 units to the label inset.
 	sub := float32(0)
 	if panelIsSub(n) {
 		sub = 0.7
@@ -463,8 +460,7 @@ func (n *Panel) Drag(e *kit.InputEvent) int {
 	if n.DragMode != 1 || p == nil {
 		return 0
 	}
-	// reorder among sibling panels by the axis the parent stacks on;
-	// the float follows the pointer on that same axis only
+	// Restrict dragging and reordering to the parent's stacking axis.
 	horizontal := kit.IsHorizontalStack(p)
 	if st := panelDragState(n); st != nil {
 		prev := st.drawn
@@ -550,7 +546,7 @@ func (n *Panel) Key(e *kit.InputEvent) int {
 	enter := kit.KeysymIs(e.Keysym, "Return") || kit.KeysymIs(e.Keysym, "KP_Enter")
 	toggle := kit.KeysymIs(e.Keysym, "a") && e.Mods&kit.Ctrl == 0
 	if enter || kit.KeysymIs(e.Keysym, "space") || toggle {
-		panelSetOpen(n, n.Collapsed) // Blender: A over a header toggles it
+		panelSetOpen(n, n.Collapsed) // A over a header toggles the panel.
 
 		return 1
 	}
@@ -621,8 +617,7 @@ func panelDrawHeader(rd *kit.Renderer, n *Panel, hh int, uu float32, sub, open b
 		tx += isz + 0.25*uu
 	}
 
-	// title: panel-title shadow for panels, widget style for sub-panels;
-	// its rect reaches 2 px below the header
+	// The title extends two pixels below the header and uses a shadow only for top-level panels.
 	end := float32(n.X + n.W)
 	if !sub {
 		end -= uu
@@ -654,7 +649,6 @@ func panelDrawGripAndBorder(rd *kit.Renderer, n *Panel, hh int, uu, rad float32,
 	rd.Icon(kit.IconsLookup("GRIP"), float32(n.X+n.W)-1.15*uu+isz*0.5,
 		panelIconY(n), &rd.Theme.Text, ga, 0)
 
-	// panel_draw_border: the outline around the panel
 	c := kit.RGBA(rd.Theme.PanelOutline)
 	if c[3] > 0 {
 		bh := float32(n.H)

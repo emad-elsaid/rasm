@@ -106,7 +106,7 @@ func streamSceneMeshes(r *Raster) {
 		triCol = append(triCol, tc)
 	}
 	r.Triangles(triCo, triCol)
-	// mesh quad: the same tiling through the ImGui path
+	// Mesh quad with the same tiling.
 	mv := []MeshVertex{
 		{20, 0, 0, 0, 0xFF3070C0},
 		{80, 0, 0, 0, 0xFF3070C0},
@@ -277,8 +277,7 @@ func TestRaster_AttachSink(t *testing.T) {
 			"raw triangle AA and the sampled sphere are the remaining approximations",
 		)
 		require.LessOrEqual(t, gross, total/2000)
-		// the hard ring's interior is exact: opacity is applied once and the
-		// hole is real, matching the C's ring_box shape
+		// Apply opacity once to the ring and leave the hole transparent.
 		require.Equal(t, cpu.Pixels()[23*W+420], dst.Pixels()[23*W+420])
 		require.Equal(t, cpu.Pixels()[45*W+420], dst.Pixels()[45*W+420])
 		require.Greater(t, ss.Stats().Triangles, 5000)
@@ -459,8 +458,7 @@ func TestRaster_AttachSink(t *testing.T) {
 	})
 }
 
-// approxScene covers the primitives whose stream form is sampled or
-// tessellated rather than the C's per-pixel shader.
+// approxScene covers primitives approximated by sampling or tessellation.
 func approxScene(r *Raster) {
 	const W, H = 480, 440
 	r.BeginFrame(W, H)
@@ -478,7 +476,7 @@ func approxScene(r *Raster) {
 	r.BoxShadow([4]float32{250, 30, 100, 60}, 8, 6, [4]float32{0.1, 0.1, 0.4, 0.6},
 		[4]float32{250, 20, 100, 60}, 8)
 	r.RoundRect(250, 30, 100, 60, 8, panel)
-	// the C parity ring_box: a hard ring between shape and box
+	// A hard ring between the shape and its box.
 	r.BoxShadow([4]float32{390, 20, 80, 60}, 12, 0, [4]float32{0.9, 0.2, 0.2, 0.8},
 		[4]float32{396, 26, 68, 48}, 6)
 	r.Sphere(80, 220, 30, [3]float32{-0.5, 0.6, 0.8}, [4]float32{0.6, 0.4, 0.2, 1})
@@ -655,7 +653,7 @@ func TestSoftwareBackend_Sink(t *testing.T) {
 		src := NewRaster(20, 10)
 		src.AttachSink(ss.Sink())
 		src.BeginFrame(20, 10)
-		src.EndFrameRegion(3, 3, 0, 5) // an empty region: the C reports the whole frame
+		src.EndFrameRegion(3, 3, 0, 5) // An empty region reports the full frame.
 
 		d := src.Damage()
 		require.Len(t, d, 1)

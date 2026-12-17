@@ -1,8 +1,3 @@
-// The pylike expression evaluator: Blender's number-field math
-// ("2*pi", "90/4", "a if b else c", chained comparisons).
-// Faithful port of upstream core/intern/expr_pylike_eval.cc and
-// BLI_expr_pylike_eval.h.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package core
@@ -18,7 +13,7 @@ import (
 	"unicode/utf8"
 )
 
-// EvalStatus is eExprPyLike_EvalStatus.
+// EvalStatus describes the outcome of evaluating an expression.
 type EvalStatus int
 
 // Evaluation statuses distinguish invalid input, arithmetic faults and machine errors.
@@ -30,10 +25,7 @@ const (
 	EvalFatalError            // internal sanity failure; result is 0
 )
 
-// exprFE carries the emulated floating-point exception flags, as the C
-// build (BUI_EMULATED_FENV) does: NaN produced from finite arguments is
-// INVALID, infinity from finite ones (1/0, log(0), even the overflow of
-// exp(1000), where hardware flags would not) is DIVBYZERO.
+// exprFE tracks arithmetic faults, excluding overflow from the reported status.
 type exprFE struct{ flags int }
 
 const (
@@ -67,8 +59,6 @@ func (fe *exprFE) note(result float64, args ...float64) {
 		fe.flags |= feOverflow // Linux hardware flags report overflow, not divzero
 	}
 }
-
-// The op functions; fe is the flag state the C notes through.
 
 func opNegate(_ *exprFE, arg float64) float64 {
 	return -arg
@@ -230,7 +220,7 @@ type (
 	ternaryOp func(*exprFE, float64, float64, float64) float64
 )
 
-// exprFunc is one call signature for all arities (C uses a variant).
+// exprFunc handles all supported argument counts.
 type exprFunc func(*exprFE, ...float64) float64
 
 func wrap1(f unaryOp) exprFunc {
@@ -349,7 +339,6 @@ const (
 	opCmpChain                // comparison chaining
 )
 
-// exprOp is one instruction; C packs one union, Go keeps all fields.
 type exprOp struct {
 	opcode    opCode
 	jmpOffset int
@@ -375,7 +364,7 @@ func (e *ParseError) Unwrap() error {
 	return ErrInvalidExpression
 }
 
-// Expr is a parsed pylike expression (ExprPyLike_Parsed).
+// Expr is a compiled expression whose nil value evaluates to EvalInvalid.
 type Expr struct {
 	ops      []exprOp
 	maxStack int
@@ -509,8 +498,7 @@ func (op *exprOp) reduce(stack []float64, sp int) int {
 	}
 
 	for j := 1; j < op.ival; j, sp = j+1, sp-1 {
-		// C CLAMP_MAX / CLAMP_MIN macros: ordered comparisons,
-		// so a NaN second operand or a signed zero keeps the first
+		// Ordered comparisons preserve the first operand on ties or a second NaN.
 		if op.opcode == opMin {
 			if stack[sp-2] > stack[sp-1] {
 				stack[sp-2] = stack[sp-1]
@@ -606,7 +594,6 @@ var exprKeywords = []struct {
 	{"else", tokenELSE},
 }
 
-// exprParseState is the parser state (ExprParseState).
 type exprParseState struct {
 	paramNames []string
 
@@ -769,7 +756,7 @@ func (s *exprParseState) scanNumber() bool {
 
 	val, err := strconv.ParseFloat(s.expr[start:s.cur], 64)
 	if err != nil {
-		// Overflow is ±Inf with ErrRange, as strtod's HUGE_VAL.
+		// Accept overflow as infinity despite ErrRange.
 		if ne, ok := err.(*strconv.NumError); !ok || ne.Err != strconv.ErrRange {
 			return false
 		}
@@ -893,8 +880,7 @@ func (s *exprParseState) functionArgs() int {
 	}
 }
 
-// atom is C's parse_atom: the operand, with the power operator over it
-// (binds tighter than a unary minus on its left: -2**2 = -4).
+// Exponentiation binds more tightly than a leading minus: -2**2 = -4.
 func (s *exprParseState) atom() bool {
 	s.depth++
 	if s.depth > 1024 {
@@ -1185,11 +1171,7 @@ func (s *exprParseState) parseExpr() bool {
 	return true
 }
 
-// ParseExpr compiles an expression (BLI_expr_pylike_parse). On failure
-// it returns a nil *Expr and a *ParseError; upstream instead returns an
-// invalid parsed object, so check the error and treat nil as invalid.
-// A nil *Expr is safe to call: IsValid is false and Eval returns
-// EvalInvalid. Parameters may repeat: the last one wins.
+// ParseExpr compiles an expression using the last index of each parameter name or returns nil and a *ParseError.
 func ParseExpr(expression string, paramNames []string) (*Expr, error) {
 	s := &exprParseState{
 		expr:       expression,

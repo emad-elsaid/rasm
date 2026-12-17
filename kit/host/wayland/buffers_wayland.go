@@ -12,7 +12,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// Buf is one wl_shm buffer and its mapping (Buf in the C).
+// Buf holds a wl_shm buffer and its memory mapping.
 type Buf struct {
 	buffer *wl.Buffer
 	data   []byte
@@ -117,7 +117,7 @@ func (h *hostState) bufCreate(win *Window, w, hgt int) (Buf, bool) {
 	return Buf{buffer: buf, data: data, size: size, w: w, h: hgt}, true
 }
 
-// bufAcquire is buf_acquire: a buffer of the size the compositor is not holding.
+// bufAcquire obtains a correctly sized buffer not held by the compositor.
 func (h *hostState) bufAcquire(win *Window, w, hgt int) *Buf {
 	for i := range win.bufs { // a new size drops the old buffers
 		b := &win.bufs[i]
@@ -207,7 +207,7 @@ func blitDamage(b *Buf, px []uint32, w, hgt int, rects [][4]int, copyAll bool,
 	return false
 }
 
-// present is present: copy damage (or all) into b and commit it.
+// present copies the damaged regions or the full frame into b and commits it.
 func (h *hostState) present(win *Window, b *Buf, all bool) {
 	win.renderMu.Lock()
 	defer win.renderMu.Unlock()

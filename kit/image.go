@@ -1,14 +1,3 @@
-// Images on nodes: the shared source cache, the CSS object-fit bridge and
-// the node image setters. Faithful port of kit/intern/image/cache.c,
-// loader.c and draw.c's node section.
-//
-// The C loader decodes on worker threads and hands results to the UI
-// thread through BK_image_poll. This port has no workers: a request
-// decodes synchronously when it is queued, stays in the done list, and
-// ImagePoll moves it into the cache exactly as BK_image_poll does. That
-// keeps the observable order (request -> pending -> poll -> decoded)
-// without goroutines or a notify thread.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
@@ -34,7 +23,7 @@ const (
 	imagePriorityVis   = 1
 )
 
-// ImageCacheStats is BKImageStats.
+// ImageCacheStats summarizes memory use, pending requests and decode activity.
 type ImageCacheStats struct {
 	Bytes     int64
 	Budget    int64
@@ -91,8 +80,7 @@ type imageRequest struct {
 	cancelled bool
 }
 
-// imageMu guards imageCache: frames render concurrently, so every cache
-// access locks it. User notify callbacks run after the unlock.
+// imageMu guards the shared cache across concurrent frames; callbacks run after unlocking.
 var imageMu sync.Mutex
 
 var imageCache = struct {
@@ -168,9 +156,7 @@ func imageSourceInfo(s *imageSource, data []byte) (imbuf.ImageInfo, bool) {
 	return s.info, s.state > 0
 }
 
-// -- settings and statistics (BUI_kit.h) ------------------------------
-
-// SetImageBudget is BK_image_set_budget.
+// SetImageBudget sets the cache budget in bytes, treating negative values as zero.
 func SetImageBudget(bytes int64) {
 	if bytes < 0 {
 		bytes = 0
@@ -180,11 +166,10 @@ func SetImageBudget(bytes int64) {
 	imageMu.Unlock()
 }
 
-// SetImageThreads is BK_image_set_threads: a no-op, requests decode synchronously.
+// SetImageThreads has no effect because requests decode synchronously.
 func SetImageThreads(int) {}
 
-// SetImageNotify is BK_image_set_notify. The callback is still called
-// when a result is ready; a host's callback may call ImagePoll.
+// SetImageNotify registers a callback that may call ImagePoll when results are ready.
 func SetImageNotify(fn func(any), data any) {
 	imageMu.Lock()
 	imageCache.notify = fn
@@ -192,7 +177,7 @@ func SetImageNotify(fn func(any), data any) {
 	imageMu.Unlock()
 }
 
-// ImageStats is BK_image_stats.
+// ImageStats returns a snapshot of shared image cache usage and activity.
 func ImageStats() ImageCacheStats {
 	imageMu.Lock()
 	defer imageMu.Unlock()
@@ -205,12 +190,12 @@ func ImageStats() ImageCacheStats {
 	return st
 }
 
-// ImageProbeFile is BK_image_probe_file.
+// ImageProbeFile reads image metadata from a file without decoding its pixels.
 func ImageProbeFile(path string) (imbuf.ImageInfo, bool) {
 	return imbuf.ProbeFile(path)
 }
 
-// ImageInfo is BK_image_info: the source's header, probed once.
+// ImageInfo returns cached header information, probing the source on first use.
 func ImageInfo(src string) (imbuf.ImageInfo, bool) {
 	return probeImageInfo(src, nil)
 }
@@ -223,8 +208,6 @@ func probeImageInfo(src string, data []byte) (imbuf.ImageInfo, bool) {
 
 	return imageSourceInfo(s, data)
 }
-
-// -- the cache ---------------------------------------------------------
 
 // Lock order: imageMu is a leaf, held only for bookkeeping, never over IO or decode.
 
@@ -267,7 +250,7 @@ func imageLRUTouch(e *imageEntry) {
 func imageEntryAccount(e *imageEntry) {
 	var b int64
 	if e.ib != nil {
-		b = int64(e.ib.Size) // entry_account sums ib->size
+		b = int64(e.ib.Size)
 	}
 	imageCache.bytes += b - e.bytes
 	e.bytes = b
@@ -394,8 +377,7 @@ func imageDecodeBytes(data []byte, target imbuf.ImageFit) (*imbuf.ImBuf, imbuf.I
 	return ib, whole
 }
 
-// imageRun decodes for a request imageLookupLocked handed out, without
-// imageMu, then queues the result unless the entry was dropped meanwhile.
+// imageRun decodes outside imageMu and queues the result unless the entry was dropped.
 func imageRun(e *imageEntry, req *imageRequest, data []byte) {
 	start := time.Now()
 	var ib *imbuf.ImBuf
@@ -417,8 +399,7 @@ func imageRun(e *imageEntry, req *imageRequest, data []byte) {
 	imageCache.notifyPending = true
 }
 
-// imageFireNotify runs the host's notify callback after the cache lock is
-// released, so the callback may call ImagePoll.
+// imageFireNotify calls the host after unlocking so it can call ImagePoll.
 func imageFireNotify() {
 	imageMu.Lock()
 	fn, arg, pending := imageCache.notify, imageCache.notifyArg, imageCache.notifyPending
@@ -429,8 +410,7 @@ func imageFireNotify() {
 	}
 }
 
-// imageLookupLocked returns the entry and, for a new one, the request the
-// caller must run with imageRun after unlocking (single flight per key).
+// imageLookupLocked gives one caller per key a request to run with imageRun after unlocking.
 func imageLookupLocked(src string, target imbuf.ImageFit) (*imageEntry, *imageRequest) {
 	if src == "" {
 		return nil, nil
@@ -456,7 +436,7 @@ func imageLookupLocked(src string, target imbuf.ImageFit) (*imageEntry, *imageRe
 	return e, req
 }
 
-// ImagePoll is BK_image_poll: hand finished decodes to the cache.
+// ImagePoll applies completed requests to the cache and returns the number processed.
 func ImagePoll() int {
 	imageMu.Lock()
 	defer imageMu.Unlock()
@@ -520,7 +500,7 @@ func imageEvict() {
 	}
 }
 
-// ImageFrameBegin is bk_image_frame_begin: a drawn frame ages the cache.
+// ImageFrameBegin advances the cache generation for a new frame.
 func ImageFrameBegin() {
 	imageMu.Lock()
 	defer imageMu.Unlock()
@@ -528,7 +508,7 @@ func ImageFrameBegin() {
 	imageEvict()
 }
 
-// ImageCacheWhole is bk_image_cache_whole.
+// ImageCacheWhole computes a whole-image target, deferring sizing if the header is unknown.
 func ImageCacheWhole(src string, want imbuf.ImageFit) (imbuf.ImageFit, bool) {
 	imageMu.Lock()
 	defer imageMu.Unlock()
@@ -551,8 +531,7 @@ func imageCacheWholeLocked(src string, want imbuf.ImageFit) (imbuf.ImageFit, boo
 	return imbuf.WholeFit(s.info, want)
 }
 
-// ImageCacheGet is bk_image_cache_get. A first call queues the decode and
-// returns nil; ImagePoll hands it to the cache and the next call returns it.
+// ImageCacheGet returns a cached image or starts a synchronous decode and returns nil until ImagePoll.
 func ImageCacheGet(src string, target imbuf.ImageFit) *imbuf.ImBuf {
 	return cachedImage(src, nil, target)
 }
@@ -573,7 +552,7 @@ func cachedImage(src string, data []byte, target imbuf.ImageFit) *imbuf.ImBuf {
 	return ib
 }
 
-// ImageCacheScaled is bk_image_cache_scaled.
+// ImageCacheScaled requests a whole-image fit and may return nil, true while the result is pending.
 func ImageCacheScaled(src string, want imbuf.ImageFit) (*imbuf.ImBuf, bool) {
 	imageMu.Lock()
 	whole, ok := imageCacheWholeLocked(src, want)
@@ -596,7 +575,7 @@ func ImageCacheScaled(src string, want imbuf.ImageFit) (*imbuf.ImBuf, bool) {
 	return ib, true
 }
 
-// ImageCachePrefetch is bk_image_cache_prefetch.
+// ImageCachePrefetch requests a decode for target, preferring a reusable whole image.
 func ImageCachePrefetch(src string, target imbuf.ImageFit) {
 	imageMu.Lock()
 	whole, ok := imageCacheWholeLocked(src, target)
@@ -611,13 +590,13 @@ func ImageCachePrefetch(src string, target imbuf.ImageFit) {
 	imageFireNotify()
 }
 
-// ImagePrefetch is BK_image_prefetch.
+// ImagePrefetch requests a centered image for a box of w by h pixels.
 func ImagePrefetch(src string, w, h, fit int) {
 	t := imbuf.ImageFit{Fit: fit, BoxW: w, BoxH: h, PosX: 0.5, PosY: 0.5}
 	ImageCachePrefetch(src, t)
 }
 
-// ClearImageCache is BK_image_clear_cache: drops settled entries.
+// ClearImageCache drops entries without pending requests.
 func ClearImageCache() {
 	imageMu.Lock()
 	defer imageMu.Unlock()
@@ -632,13 +611,12 @@ func ClearImageCache() {
 	}
 }
 
-// ImageClearCache is BK_image_clear_cache (the C name near the other
-// BK_image_* settings).
+// ImageClearCache calls ClearImageCache to discard settled entries.
 func ImageClearCache() {
 	ClearImageCache()
 }
 
-// ImageExit is BK_image_exit: no workers to join; requests and cache go.
+// ImageExit discards pending requests and resets the image cache.
 func ImageExit() {
 	imageMu.Lock()
 	defer imageMu.Unlock()
@@ -701,8 +679,7 @@ func imageSourceAnim(s *imageSource, data []byte) *imbuf.Anim {
 	return a
 }
 
-// imageAnimFrame is the animated source's current frame, if it is an
-// animation. It takes the cache lock because ImageTick writes animFrame.
+// imageAnimFrame reads the current animation frame under the lock shared with ImageTick.
 func imageAnimFrame(src string, data []byte) *imbuf.ImBuf {
 	s := imageSourceGet(src)
 	if s == nil || imageSourceAnim(s, data) == nil {
@@ -716,14 +693,13 @@ func imageAnimFrame(src string, data []byte) *imbuf.ImBuf {
 
 func animDelay(ms int) float64 {
 	if ms <= 0 {
-		ms = 100 // a zero delay still animates (C's minimum frame time)
+		ms = 100 // Keep animations moving even when a frame specifies no delay.
 	}
 
 	return float64(ms) / 1000
 }
 
-// imageForgetContext is bk_image_forget_context: drop a freed context's
-// waiters so a stale context is never damaged or asked to redraw.
+// imageForgetContext removes waiters so a freed context cannot receive redraw requests.
 func imageForgetContext(ctx *Context) {
 	imageMu.Lock()
 	defer imageMu.Unlock()
@@ -750,7 +726,7 @@ func imageNoteVideo(ctx *Context, v *Video, rect Rect) {
 	}
 }
 
-// bk_image_pass_begin: a redraw replaces the waiters it fully covers.
+// A redraw replaces the waiters it fully covers.
 func imagePassBegin(ctx *Context, rect Rect) {
 	imageMu.Lock()
 	defer imageMu.Unlock()
@@ -834,7 +810,7 @@ func imageNoteWaiter(ctx *Context, source string, rect Rect) {
 	s.waiters[ctx] = imageWaiter{gen: imageCache.gen, rect: rect}
 }
 
-// imageShown is the C's waiter test: shown in this or the last generation.
+// imageShown reports whether a waiter drew the source in this generation or the previous one.
 func imageShown(s *imageSource, gen uint64) bool {
 	for _, w := range s.waiters {
 		if w.gen+1 >= gen && w.rect.Xmax > w.rect.Xmin {
@@ -861,8 +837,7 @@ func imageDamageWaiters(s *imageSource, gen uint64, out []imageDamage) []imageDa
 	return out
 }
 
-// ImageTick is bk_image_tick: shown animated sources advance and only their
-// rects are damaged; true when a frame changed.
+// ImageTick advances visible animations, damages their rectangles and reports whether any frame changed.
 func ImageTick() bool {
 	return tickImages(nil)
 }
@@ -929,8 +904,6 @@ func tickImages(ctx *Context) bool {
 	return changed
 }
 
-// -- image references on nodes (draw.c) --------------------------------
-
 const (
 	_ = iota
 	imageRefOwned
@@ -977,7 +950,7 @@ func samePixels(a, b []uint32) bool {
 	return true
 }
 
-// SetImage is BK_node_set_image: straight RGBA, copied and premultiplied.
+// SetImage copies straight RGBA pixels and premultiplies their color channels by alpha.
 func (n *ImageData) SetImage(rgba []byte, w, h int) {
 	if n == nil {
 		return
@@ -1008,7 +981,7 @@ func (n *ImageData) SetImage(rgba []byte, w, h int) {
 	Invalidate(n.owner)
 }
 
-// SetImBuf is BK_node_set_imbuf: a borrowed buffer.
+// SetImBuf borrows the image buffer without copying it.
 func (n *ImageData) SetImBuf(ib *imbuf.ImBuf) {
 	if n == nil {
 		return
@@ -1022,7 +995,7 @@ func (n *ImageData) SetImBuf(ib *imbuf.ImBuf) {
 	Invalidate(n.owner)
 }
 
-// SetImageSource is BK_node_set_image_source.
+// SetImageSource selects a file and fit mode, clearing the image if src is empty.
 func (n *ImageData) SetImageSource(src string, fit int) {
 	n.SetImageSourceFS(nil, src, fit)
 }
@@ -1051,7 +1024,7 @@ func (n *ImageData) ImageFS() fs.FS {
 	return nil
 }
 
-// SetImageFrame is BK_node_set_image_frame: 0 plays, n > 0 shows n - 1.
+// SetImageFrame selects a one-based frame or resumes playback for nonpositive values.
 func (n *ImageData) SetImageFrame(frame int) {
 	if n == nil {
 		return
@@ -1065,7 +1038,7 @@ func (n *ImageData) SetImageFrame(frame int) {
 	}
 }
 
-// ImageSize is bk_node_image_size.
+// ImageSize returns the intrinsic dimensions in pixels and whether they are available.
 func (n *ImageData) ImageSize() (w, h int, ok bool) {
 	if n == nil || n.ref == nil {
 		return 0, 0, false
@@ -1139,7 +1112,7 @@ func (r *imageRef) drawFrame(
 	}
 	ib = cachedImage(source, data, whole)
 	if ib == nil {
-		// Poll here because no worker wakes the UI thread as in the C host.
+		// Poll here because synchronous decoding does not wake the UI thread.
 		ImagePoll()
 		if whole, ok := ImageCacheWhole(source, target); ok {
 			ib = cachedImage(source, data, whole)
@@ -1204,7 +1177,7 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 	rd.R.DrawImage(dst[0], dst[1], dst[2], dst[3], pm, &src, alpha, 0)
 }
 
-// nodeImageDraw is bk_node_image_draw: intrinsic size, centered.
+// nodeImageDraw centers the image at its intrinsic size.
 func (rd *Renderer) nodeImageDraw(n *Base, r Rect, alpha float32) {
 	img, ok := n.owner().(interface{ imageState() *ImageData })
 	if !ok {

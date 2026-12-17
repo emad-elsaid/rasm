@@ -583,7 +583,7 @@ func TestAction(t *testing.T) {
 		require.True(t, Action(ctx, &kit.A11yRequest{ID: id, Action: kit.A11yDecrement}))
 		require.Equal(t, 1.0, num.Value)
 
-		// SET_VALUE with a number
+		// Set a numeric value.
 		require.True(t, Action(ctx, &kit.A11yRequest{ID: id, Action: kit.A11ySetValue, Num: 7}))
 		require.Equal(t, 7.0, num.Value)
 		require.False(t, Action(ctx, &kit.A11yRequest{ID: id, Action: kit.A11ySetValue, Num: math.NaN()}))

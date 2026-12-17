@@ -15,7 +15,7 @@ type Opt struct {
 	Inputs    []Socket
 	Outputs   []Socket
 	Location  [2]float64
-	Width     float64    // 0 keeps upstream's 140
+	Width     float64    // 0 uses 140
 	Kind      string     // header color key; empty uses the fallback color
 	Color     *kit.Color // overrides Kind's header color
 	Collapsed bool

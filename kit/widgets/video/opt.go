@@ -12,7 +12,7 @@ import (
 type Opt struct {
 	kit.Opt
 	FS           fs.FS
-	Autoplay     *bool // nil plays, upstream's default
+	Autoplay     *bool // nil enables autoplay
 	Loop         bool
 	Muted        bool
 	Volume       *float64 // nil is 1

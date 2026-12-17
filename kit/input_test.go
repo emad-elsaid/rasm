@@ -1,4 +1,3 @@
-// Tests for the input rules.
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 
@@ -135,9 +134,7 @@ func newHotChild(log *eventLog, x, y, w, h int) *hotWidget {
 	return &hotWidget{n, log}
 }
 
-// enter is class-less: hover enter/leave fire through raw events, but
-// the class hook is `leave` only; the enter count rides on raw events
-// we can't see. Track hover directly instead.
+// Track hover directly because the class has a leave hook but no enter hook.
 
 func inputRig(t *testing.T) (*Context, *Base, *hotWidget) {
 	t.Helper()
@@ -172,8 +169,7 @@ func TestContext_Press(t *testing.T) {
 		ctx, _, w := inputRig(t)
 		ctx.Press(20, 20, 0)
 		ctx.Release(20, 20, 0)
-		// a second press within the window and range is a double: the
-		// class's Dbl hook replaces Press
+		// A nearby second press within the double-click interval invokes Dbl instead of Press.
 		before := w.press
 		ctx.Press(21, 21, 0)
 		require.Equal(t, before, w.press) // the double path skips Press
@@ -659,7 +655,7 @@ func TestContext_ScrollPx(t *testing.T) {
 }
 
 func TestKeysymIs(t *testing.T) {
-	require.True(t, KeysymIs("", "")) // the C's both-empty case
+	require.True(t, KeysymIs("", ""))
 	require.True(t, KeysymIs("Escape", "escape"))
 	require.False(t, KeysymIs("Escape", "esc"))
 	require.False(t, KeysymIs("", "a"))

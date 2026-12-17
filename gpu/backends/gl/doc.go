@@ -1,9 +1,4 @@
-// Package gl is the native Linux GPU presenter: it consumes the gpu.Sink
-// primitive stream and draws it with OpenGL ES 2.0 (GLSL 100) into a
-// headless EGL framebuffer, with glReadPixels readback for tests and
-// offscreen hosts, and an opt-in EGL-on-X11 window surface for the X11
-// host. It is the Phase H1 sibling of gpu/backends/webgl; the software
-// raster in gpu remains the pixel reference.
+// Package gl renders gpu.Sink primitives with OpenGL ES 2.0 on Linux for offscreen readback or X11 presentation.
 //
 // There is no cgo: libEGL, libGBM and libGLESv2 are loaded at run time with
 // github.com/ebitengine/purego, and every entry point comes from dlsym or
@@ -32,7 +27,7 @@
 // BeginFrame owns the target size: the backend recreates the offscreen
 // RGBA8 texture and framebuffer when the viewport changes.
 //
-// # Window presentation (H2)
+// # Window presentation
 //
 // A backend created with Config.Display (an Xlib Display*) opens its EGL
 // display on EGL_PLATFORM_X11_KHR. AttachWindow then creates an EGL window
@@ -105,8 +100,7 @@
 //
 //   - damage-preserving presentation: the window path blits the persistent
 //     offscreen target whole; only the sink's drawn region is redrawn.
-//   - MSAA, sRGB, mipmaps, texture atlasing and GPU glyph rasterization:
-//     H3 covers the atlas and Vulkan.
+//   - MSAA, sRGB, mipmaps, texture atlasing and GPU glyph rasterization.
 //   - concurrent Backends or concurrent Sink calls: one context per backend,
 //     current on the creating goroutine. A host must serialize access; an
 //     X11 window's render loop is that goroutine.

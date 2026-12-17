@@ -1,7 +1,3 @@
-// The file browser: Blender's File Browser composite, its keymap, properties,
-// file operations and the blocking dialog. Port of upstream
-// kit/intern/kit_filebrowser.c and kit_fileops.c.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package filemodel
@@ -78,13 +74,12 @@ const (
 // FBCatNum counts the places panels.
 const FBCatNum = 4
 
-// Layout and limits (kit_filebrowser_intern.h).
 const (
 	fbHistoryMax = 64
 	fbRecentMax  = 10
 )
 
-// FBEntry is FileDirEntry, reduced to a plain directory listing.
+// FBEntry describes one file, directory or parent row.
 type FBEntry struct {
 	Name   string
 	Kind   FBKind
@@ -94,14 +89,14 @@ type FBEntry struct {
 	Size   int64
 	Mtime  time.Time
 
-	// draw_data: filled the first time the row is drawn
+	// cached on first draw
 	HasDetails bool
 	Icon       int
 	Date       string
 	SizeStr    string
 }
 
-// FBPlace is FSMenuEntry.
+// FBPlace describes a directory shortcut in the places menu.
 type FBPlace struct {
 	Path  string
 	Label string
@@ -114,7 +109,7 @@ type FBFilter struct {
 	Pats  []string
 }
 
-// Browser is FBData shared by a browser and its owned file list.
+// Browser holds the directory and selection state shared by a browser and its file list.
 type Browser struct {
 	Self      kit.Widget
 	Mode      kit.FBMode
@@ -126,7 +121,7 @@ type Browser struct {
 	Confirm   string // Path armed for delete
 	armedName string // filename field text when armed
 
-	// listing (FileList)
+	// Directory listing
 	All         []FBEntry
 	vis         []int // visible entries: filtered and sorted
 	Nvis        int
@@ -140,7 +135,6 @@ type Browser struct {
 	Today       time.Time
 	Yesterday   time.Time
 
-	// folder_history.cc
 	Back []string
 	Fwd  []string
 
@@ -262,8 +256,7 @@ func fbActPageDown(f *Browser, mods int) {
 	Walk(f, to+fbPageRows(f), mods)
 }
 
-// SelectAll is file.select_all: every file (folders too when choosing
-// one), or none.
+// SelectAll selects or clears eligible entries, including folders in directory mode.
 func SelectAll(f *Browser, on bool) {
 	for i := 0; f.Multiple && i < f.Nvis; i++ {
 		v := VisEntry(f, i)
@@ -312,7 +305,7 @@ var KeymapTable = []struct {
 	{"a", kit.Alt, fbActDeselectAll},
 }
 
-// Keymap is fb_keymap: 1 when handled.
+// Keymap dispatches a browser shortcut and returns 1 if handled.
 func Keymap(f *Browser, e *kit.InputEvent) int {
 	mods := e.Mods & (kit.Ctrl | kit.Alt)
 	if f.Confirm != "" && (!kit.KeysymIs(e.Keysym, "Delete") || fbFieldText(f) != f.armedName) {
@@ -335,8 +328,7 @@ func Keymap(f *Browser, e *kit.InputEvent) int {
 
 // -- properties --------------------------------------------------------
 
-// ApplyFile is the "file" property: a name, or a path whose folder becomes
-// the directory (Tk's initialfile).
+// ApplyFile sets the filename and changes directories if the path includes a folder.
 func ApplyFile(f *Browser, v string) {
 	i := len(v)
 	for i > 0 && !fbOSIsSep(v[i-1]) {
@@ -373,8 +365,7 @@ func (f *Browser) HistoryFree() {
 	f.Fwd = nil
 }
 
-// fbHistoryStep is file.previous / file.next: pop one stack, push the
-// current folder on the other.
+// fbHistoryStep pops one history stack and pushes the current folder onto the other.
 func fbHistoryStep(f *Browser, from, to *[]string) {
 	if len(*from) == 0 {
 		return
@@ -407,7 +398,7 @@ func fbUpdateParts(f *Browser) {
 	UpdateExec(f)
 }
 
-// Navigate is ED_file_change_dir / folder_history.
+// Navigate changes directories and optionally updates navigation history.
 func Navigate(f *Browser, dirIn string, history bool) {
 	dir := dirIn
 	if dir == "" {
@@ -467,7 +458,7 @@ func fbSelectByName(f *Browser, name string) {
 	}
 }
 
-// CreateFolder is file.directory_new: "untitled", "untitled.001", ...
+// CreateFolder creates an untitled directory with a numeric suffix if needed.
 func CreateFolder(f *Browser) {
 	name := "untitled"
 
@@ -487,7 +478,7 @@ func CreateFolder(f *Browser) {
 	fbRenameBegin(f, f.Active)
 }
 
-// Rename is renamebutton_cb: refuse separators and names that exist.
+// Rename rejects path separators and existing names.
 func Rename(f *Browser, i int, nameIn string) bool {
 	e := VisEntry(f, i)
 	name := RenameName(nameIn)
@@ -553,8 +544,7 @@ func fbErrReason(err error) string {
 	return err.Error()
 }
 
-// Delete is a Go addition: the first call arms a confirmation, a second
-// call on the same entry removes it (the link itself for symlinks).
+// Delete requires a second call on the same entry and removes symlinks without following them.
 func Delete(f *Browser, i int) bool {
 	e := VisEntry(f, i)
 	if e == nil || e.Kind == FBKindParent {
@@ -608,7 +598,7 @@ func ConfirmText(f *Browser) string {
 
 // -- execute and cancel ------------------------------------------------
 
-// UpdateExec is file_draw_check_exists: "Overwrite" when saving over a file.
+// UpdateExec labels the action "Overwrite" when saving over an existing file.
 func UpdateExec(f *Browser) {
 	labels := [...]string{"Open", "Save", "Accept"}
 	typed := ""
@@ -630,7 +620,7 @@ func UpdateExec(f *Browser) {
 	kit.Invalidate(f.BExec)
 }
 
-// Finish is fb_finish.
+// Finish records the dialog state, saves successful choices in recent places and emits a submit event.
 func Finish(f *Browser, state FBState) {
 	f.State = state
 	if state == FBStateChosen {
@@ -645,8 +635,7 @@ func fbChoose(f *Browser, paths []string) {
 	Finish(f, FBStateChosen)
 }
 
-// fbSubmitDirectory: a single selected folder is the answer, else the
-// current one.
+// fbSubmitDirectory chooses the sole selected folder or defaults to the current directory.
 func fbSubmitDirectory(f *Browser) {
 	p := f.Dir
 	if count, last := CountSelected(f, false); count == 1 {
@@ -674,7 +663,7 @@ func fbSubmitSelection(f *Browser) bool {
 	return true
 }
 
-// Submit is file_exec / FILE_OT_execute.
+// Submit resolves the current choice or enters a typed directory.
 func Submit(f *Browser) {
 	f.Result = nil
 	if f.Mode == kit.FBModeDirectory {

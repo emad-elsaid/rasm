@@ -135,8 +135,7 @@ func (w *Fsmenu) Press(e *kit.InputEvent) int {
 	return 1
 }
 
-// Key is file.bookmark_delete / file.reset_recent on the hovered
-// row: Delete or X.
+// Key handles Delete or X over bookmarks and recent directories.
 func (w *Fsmenu) Key(e *kit.InputEvent) int {
 	f, cat := filemodel.Places(w)
 	removable := cat == filemodel.FBCatBookmarks || cat == filemodel.FBCatRecent

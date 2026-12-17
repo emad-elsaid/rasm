@@ -9,7 +9,7 @@ import (
 // Opt configures the graph height, channel names and edit callback.
 type Opt struct {
 	kit.StackOpt
-	Channels []string // nil is upstream's ("C",)
-	Height   *float64 // widget units; nil keeps upstream's 8
+	Channels []string // nil selects a single channel named "C"
+	Height   *float64 // widget units; nil uses 8
 	OnChange func(channel string, points []CurvePoint)
 }

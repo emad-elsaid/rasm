@@ -148,7 +148,7 @@ func TestNodeEditor_ReplaceLinks(t *testing.T) {
 	links = linksGet(editor)
 	require.Equal(t, []indexedLink{{2, 0, 1, 0}}, links)
 
-	// links naming missing nodes are ignored, as links_get does.
+	// Ignore links to missing nodes.
 	count := len(events)
 	editor.SetItems([]string{"2 0 1 0", "9 0 1 0", "0 0 8 0", "bad"})
 	require.Len(t, events, count)

@@ -203,7 +203,7 @@ func imbOrient(ib *ImBuf, o int) *ImBuf {
 	return out
 }
 
-// ImageFitApply is bk_image_fit: the visible rect in the box and in the image.
+// ImageFitApply returns the visible destination and source rectangles for the fit.
 func ImageFitApply(f ImageFit, iw, ih int) (dst, src [4]float32) {
 	bw := float32(iw)
 	if f.BoxW > 0 {
@@ -246,7 +246,7 @@ func ImageFitApply(f ImageFit, iw, ih int) (dst, src [4]float32) {
 	return dst, src
 }
 
-// FitWithin is imb_fit_within: contain in max_w x max_h (0: free).
+// FitWithin requests a proportional fit within the given bounds, with zero leaving an axis unconstrained.
 func FitWithin(maxW, maxH int) ImageFit {
 	f := ImageFit{Fit: FitContain, BoxW: maxW, BoxH: maxH, PosX: 0.5, PosY: 0.5}
 	if maxW > 0 || maxH > 0 {
@@ -261,7 +261,7 @@ func FitWithin(maxW, maxH int) ImageFit {
 	return f
 }
 
-// ImagePlanFor is imb_plan.
+// ImagePlanFor computes decode and crop dimensions for the requested fit and source orientation.
 func ImagePlanFor(t ImageFit, iw, ih, orient int, vector bool) (ImagePlan, bool) {
 	dst, src := ImageFitApply(t, iw, ih)
 	p := ImagePlan{Src: src}
@@ -296,7 +296,7 @@ func ImagePlanFor(t ImageFit, iw, ih, orient int, vector bool) (ImagePlan, bool)
 	return p, true
 }
 
-// WholeFit is imb_whole_fit: the whole-image decode for a box.
+// WholeFit derives a whole-image decode request for the destination box.
 func WholeFit(info ImageInfo, want ImageFit) (ImageFit, bool) {
 	dst, src := ImageFitApply(want, info.Width, info.Height)
 	if dst[2] < 0.5 || dst[3] < 0.5 {
@@ -325,7 +325,7 @@ func WholeFit(info ImageInfo, want ImageFit) (ImageFit, bool) {
 	}, true
 }
 
-// Finish is imb_finish: scale, orient and crop a decode to the plan.
+// Finish scales, orients and crops a decoded image according to the plan.
 func Finish(ib *ImBuf, p *ImagePlan) *ImBuf {
 	swap := p.Orient >= 5
 	if swap {
@@ -358,7 +358,7 @@ func clampi(v, lo, hi int) int {
 	return min(max(v, lo), hi)
 }
 
-// fminf returns the smaller of a and b; when one is NaN, the other (C libm fminf).
+// fminf returns the smaller value, ignoring a single NaN.
 func fminf(a, b float32) float32 {
 	if a < b {
 		return a
@@ -373,7 +373,7 @@ func fminf(a, b float32) float32 {
 	return b
 }
 
-// fmaxf returns the larger of a and b; when one is NaN, the other (C libm fmaxf).
+// fmaxf returns the larger value, ignoring a single NaN.
 func fmaxf(a, b float32) float32 {
 	if a > b {
 		return a

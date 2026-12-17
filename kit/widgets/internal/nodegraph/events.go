@@ -2,7 +2,7 @@
 
 package nodegraph
 
-// Graph node change kinds (the kit's EV_MOVED, EV_SELECT, EV_VALUE, EV_COLLAPSE, EV_LINKS, EV_DELETE and EV_ORDER).
+// Graph node change events.
 const (
 	NodeEventMove     = 1
 	NodeEventSelect   = 2
@@ -13,10 +13,10 @@ const (
 	NodeEventOrder    = 12
 )
 
-// State is GNode: a graph node's geometry and interaction state.
+// State tracks a graph node's geometry and interactions.
 type State struct {
 	Inputs, Outputs  []*Port
-	X, Y, Width      float32 // Blender units (node.location, node.width), y down
+	X, Y, Width      float32 // graph units, y down
 	DragX0, DragY0   float32
 	BodyHeight       float32
 	Active, Selected bool

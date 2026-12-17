@@ -10,5 +10,5 @@ import (
 type Opt struct {
 	kit.Opt
 	Horizontal  bool
-	First, Last float64 // Tk's first/last fractions, 0 leaves the kit default
+	First, Last float64 // first and last visible fractions; 0 keeps the default
 }

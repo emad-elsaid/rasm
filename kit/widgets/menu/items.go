@@ -17,7 +17,7 @@ type MenuItem struct {
 	OnClick     func()
 	Sub         []MenuItem
 	Data        any // PopupPick payload
-	Ref         any // EV_CALL payload when OnClick is nil
+	Ref         any // call event payload when OnClick is nil
 }
 
 // MenuSeparator is a separator entry.
@@ -83,7 +83,7 @@ func Spec(items []MenuItem) []kit.MenuItem {
 	return out
 }
 
-// MenuShow opens a popup menu from code, upstream's Menu.show. A nil context opens nothing and returns nil.
+// MenuShow opens a popup menu and returns nil without opening one if the context is nil.
 func MenuShow(ctx *kit.Context, w kit.Widget, items []MenuItem, o MenuOpts) *Menu {
 	if ctx == nil {
 		return nil
@@ -97,7 +97,7 @@ func MenuShow(ctx *kit.Context, w kit.Widget, items []MenuItem, o MenuOpts) *Men
 	return OpenMenu(ctx, w, spec, o.Title, "", x, y)
 }
 
-// menuSpecPick is menu_items(items, on_pick): plain items call onPick(text); items carrying a callback, ref or popup payload do not.
+// menuSpecPick calls onPick with the text only for items without a callback, reference or popup payload.
 func menuSpecPick(items []MenuItem, onPick func(text string)) []kit.MenuItem {
 	spec := Spec(items)
 	if onPick == nil {

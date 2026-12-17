@@ -12,16 +12,16 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
 )
 
-// Blender order: W, E, S, N, NW, NE, SW, SE; angles in degrees, y-up.
+// Direction order: W, E, S, N, NW, NE, SW, SE; angles in degrees, y up.
 var (
 	gPieRdir  = [8]int{6, 2, 4, 0, 7, 1, 5, 3}
 	gPieAngle = [8]float32{90, 45, 0, 315, 270, 225, 180, 135}
 )
 
 const (
-	pieTapTimeoutS      = 0.2  // U.pie_tap_timeout (20 cs)
-	pieMaxItems         = 8    // PIE_MAX_ITEMS
-	pieAnimationTimeS   = 0.06 // U.pie_animation_timeout (6 cs)
+	pieTapTimeoutS      = 0.2 // 20 centiseconds
+	pieMaxItems         = 8
+	pieAnimationTimeS   = 0.06 // 6 centiseconds
 	pieClickThresholdSq = 50.0
 )
 
@@ -36,21 +36,21 @@ type Pie struct {
 	title      string
 	cx, cy     float32
 	atX, atY   int
-	initX      int // pie_center_init: the pointer at open
+	initX      int // pointer position at open
 	initY      int
 	dir        [2]float32        // normalized pointer direction, y-up
-	dirValid   bool              // !(flags & PIE_INVALID_DIR)
+	dirValid   bool              // pointer indicates a valid direction
 	clickStyle bool              // pick on click, not on the key release
 	dragStyle  bool              // moved, so a quick release still picks
 	key        string            // the key that opened the pie
-	accel      [pieMaxItems]rune // Button.menu_key: a letter, or 0
+	accel      [pieMaxItems]rune // shortcut letter or zero
 	opened     float64           // seconds at open
 }
 
 // New prepares a radial menu using the current pointer and held key.
 func New(ctx *kit.Context, items []kit.MenuItem, opt Opt) *Pie {
 	if len(items) > pieMaxItems {
-		// pie_menu_level_create: the last slot is "More" with the rest
+		// The last slot opens the remaining entries under More.
 		level := make([]kit.MenuItem, pieMaxItems)
 		copy(level, items[:pieMaxItems-1])
 		level[pieMaxItems-1] = kit.MenuItem{
@@ -71,7 +71,7 @@ func New(ctx *kit.Context, items []kit.MenuItem, opt Opt) *Pie {
 		w.atX, w.atY = ctx.PointerX, ctx.PointerY
 	}
 	w.initX, w.initY = ctx.PointerX, ctx.PointerY
-	// pie_menu_begin: opened while a key is down, its release picks
+	// If a key opened the menu, releasing it picks the item.
 	w.key = ctx.KeyHeld
 	w.clickStyle = w.key == ""
 	w.opened = kit.NowSeconds()
@@ -94,7 +94,7 @@ func OpenPie(ctx *kit.Context, items []kit.MenuItem, title string, atX, atY int)
 	return w
 }
 
-// PieMenuShow opens a radial menu around the pointer or at (atX, atY), upstream's PieMenu.show; kit.PlaceNone puts it at the pointer.
+// PieMenuShow opens a radial menu at (atX, atY) or at the pointer for kit.PlaceNone.
 func PieMenuShow(ctx *kit.Context, items []menu.MenuItem, title string, atX, atY int) *Pie {
 	if ctx == nil {
 		return nil
@@ -140,7 +140,7 @@ func (p *Pie) Placement() *kit.PopupPlacement {
 // FullWindow requests a popup covering the entire window.
 func (*Pie) FullWindow() {}
 
-// pieRdirVec is button_pie_dir: the unit vector of a RadialDirection.
+// pieRdirVec returns the unit vector for a radial direction.
 func pieRdirVec(rdir int) [2]float32 {
 	a := float64(gPieAngle[rdir]) * math.Pi / 180
 
@@ -149,13 +149,13 @@ func pieRdirVec(rdir int) [2]float32 {
 
 func pieRadius(n *Pie) float32 {
 	return 100 * kit.RendererOf(n).Scale()
-} // U.pie_menu_radius * UI_SCALE_FAC
+}
 
 func pieThreshold(n *Pie) float32 {
 	return 12 * kit.RendererOf(n).Scale()
-} // U.pie_menu_threshold * UI_SCALE_FAC
+}
 
-// LayoutRadial::resolve_impl aligns button edges to the pie radius.
+// Align button edges to the pie radius.
 func pieItemRect(rd *kit.Renderer, n *Pie, i int) kit.Rect {
 	if i < 0 || i >= len(n.items) {
 		return kit.Rect{}
@@ -191,12 +191,12 @@ func pieItemRect(rd *kit.Renderer, n *Pie, i int) kit.Rect {
 	return kit.R(int(x), int(n.cy-yUp-h), int(w), int(h))
 }
 
-// but_isect_pie_seg picks the closer direction within 45 degrees.
+// Pick the nearest direction within 45 degrees.
 func pieIsectSeg(pd *Pie, i, mask int) bool {
 	if !pd.dirValid {
 		return false
 	}
-	const angle4thCos = float32(0.70710678) // M_SQRT1_2
+	const angle4thCos = float32(0.70710678)
 	const angle8thCos = float32(0.9238795)
 	const eps = float32(1e-4)
 	rd := gPieRdir[i]
@@ -208,7 +208,7 @@ func pieIsectSeg(pd *Pie, i, mask int) bool {
 	if c > angle8thCos+eps {
 		return true
 	}
-	// angle_signed_v2v2(but_dir, pie_dir) < 0 -> counter-clockwise neighbours
+	// A negative signed angle selects counterclockwise neighbors.
 	perp := bd[1]*pd.dir[0] - bd[0]*pd.dir[1]
 	prev := float32(math.Atan2(float64(perp), float64(c))) < 0
 	adj8 := (rd + 1) % 8
@@ -333,7 +333,7 @@ func (n *Pie) PointerMove(e *kit.InputEvent) int {
 	return 0
 }
 
-// Draw the annular sector as one even-odd polygon, y-up like draw_disk_shaded.
+// Draw the annular sector as one even-odd polygon with y increasing upward.
 func pieDrawDisk(rd *kit.Renderer, cx, cy, start, angle, rIn, rOut float32, c [4]float32) {
 	const subd = 40
 
@@ -359,13 +359,13 @@ func (n *Pie) Key(e *kit.InputEvent) int {
 	if !n.clickStyle && kit.KeysymIs(e.Keysym, n.key) {
 		return 1 // auto-repeat of the held pie key
 	}
-	// CASE_NUM_TO_DIR: the number keys are the numpad's directions
+	// Number keys follow the numeric keypad's directions.
 	numRdir := [10]int{-1, 5, 4, 3, 6, -1, 2, 7, 0, 1}
 	if len(e.Text) == 1 && e.Text[0] >= '1' && e.Text[0] <= '9' {
 		rdir := numRdir[e.Text[0]-'0']
 		for i := range n.items {
 			if rdir >= 0 && gPieRdir[i] == rdir {
-				piePick(n, i) // block_pie_dir_activate
+				piePick(n, i)
 
 				return 1
 			}
@@ -373,7 +373,7 @@ func (n *Pie) Key(e *kit.InputEvent) int {
 
 		return 1
 	}
-	// EVT_AKEY..ZKEY with no modifier but Alt: the item with that menu key
+	// Letters activate matching items with no modifier other than optional Alt.
 	if e.Mods&(kit.Shift|kit.Ctrl) == 0 {
 		ch, size := utf8.DecodeRuneInString(e.Text)
 		if size > 0 && size == len(e.Text) && unicode.IsLetter(ch) {
@@ -398,8 +398,7 @@ func (n *Pie) Key(e *kit.InputEvent) int {
 	return 0
 }
 
-// KeyUp keeps the pie open on a quick tap without dragging and picks on a later release.
-// KeyUp switches a quick tap to click mode or confirms the held selection.
+// KeyUp switches a quick tap without dragging to click mode or confirms the held selection.
 func (n *Pie) KeyUp(e *kit.InputEvent) int {
 	if n.clickStyle || !kit.KeysymIs(e.Keysym, n.key) {
 		return 0
@@ -414,7 +413,7 @@ func (n *Pie) KeyUp(e *kit.InputEvent) int {
 	return 1
 }
 
-// menu_block_set_keyaccels tries word initials before any free letter.
+// Try word initials before other available letters.
 func pieSetKeyaccels(pd *Pie) {
 	used := make(map[rune]struct{}, pieMaxItems)
 
@@ -475,7 +474,7 @@ func (n *Pie) Draw(rd *kit.Renderer) {
 
 func pieDrawCenter(rd *kit.Renderer, n *Pie, uu float32) {
 	var c [4]float32
-	// draw_pie_center highlights the pointer's sector inside the ring.
+	// Highlight the pointer's sector inside the ring.
 	rIn, rOut := pieThreshold(n), (12+7)*kit.RendererOf(n).Scale()
 	c = kit.RGBA(rd.Theme.PieMenu.Inner)
 	pieDrawDisk(rd, n.cx, n.cy, 0, 2*float32(math.Pi), rIn, rOut, c)
@@ -498,7 +497,7 @@ func pieDrawCenter(rd *kit.Renderer, n *Pie, uu float32) {
 	rd.R.Ellipse(n.cx, n.cy, rIn, rIn, 1, c)
 	rd.R.Ellipse(n.cx, n.cy, rOut, rOut, 1, c)
 	if n.title != "" {
-		// LayoutRootPieMenu: the title bottom at threshold + 9 above the center
+		// Leave nine scaled pixels between the title and the selection threshold.
 		tw := rd.TextWidth(n.title, false) + 2*float32(kit.RendererOf(n).Pad())
 		tr := kit.R(int(n.cx-tw*0.5), int(n.cy-(12+9)*kit.RendererOf(n).Scale()-uu), int(tw), int(uu))
 		rd.WidgetMenuBack(tr, kit.CnrAll)
@@ -518,12 +517,11 @@ func pieDrawItems(rd *kit.Renderer, n *Pie, uu float32) {
 			st |= kit.STDisabled
 		}
 		w := rd.Theme.PieMenu
-		// widget_state_pie_menu_item
 		if st&kit.STHover != 0 {
 			copy(w.Text[:3], w.TextSel[:3])
 			copy(w.Inner[:], w.Item[:])
 		}
-		if n.Anim < 1 { // widget_menu_pie_itembut: alphafac while animating
+		if n.Anim < 1 { // Fade items during animation.
 			w.Inner[3] = uint8(float32(w.Inner[3]) * n.Anim)
 			w.InnerSel[3] = uint8(float32(w.InnerSel[3]) * n.Anim)
 			w.Item[3] = uint8(float32(w.Item[3]) * n.Anim)
@@ -538,7 +536,6 @@ func pieDrawItems(rd *kit.Renderer, n *Pie, uu float32) {
 		start, end := pieAccelRange(it.Text, n.accel[i])
 		rd.TextUnderlineRange(start, end)
 		if it.Icon != 0 && it.Text != "" {
-			// BUT_ICON_LEFT pie item (widget_draw_text_icon)
 			is := float32(kit.RendererOf(n).IconSize())
 			x0 := float32(r.Xmin) + 0.3*uu
 			alpha := float32(1)

@@ -1,8 +1,3 @@
-// The text edit core: selection, insert/delete, cursor movement, keys,
-// the edit's own undo stack and caret helpers. Faithful port of
-// kit_core.c's bk_te_* (IME composition, drawing and masked width
-// arrive with their users).
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
@@ -14,7 +9,7 @@ import (
 	"github.com/emad-elsaid/bui-go/core"
 )
 
-// Text edit key results (TE_*).
+// Text edit key results.
 const (
 	TENone = iota
 	TEChanged
@@ -43,7 +38,7 @@ func (te *TextEdit) deleteRange(a, b int) {
 	te.Anchor = -1
 }
 
-// DeleteSelection is bk_te_delete_selection.
+// DeleteSelection removes the selected text and reports whether there was a selection.
 func (te *TextEdit) DeleteSelection() bool {
 	a, b, ok := te.selection()
 	if !ok {
@@ -88,8 +83,7 @@ func teStep(te *TextEdit, pos int, next, word bool) int {
 	return core.StrCursorStepUTF8(te.Text, pos, dir, jump, true)
 }
 
-// TeKey is bk_te_key: Ctrl+Z/Y walk the edit's own undo stack, every
-// other change is pushed.
+// TeKey handles editing shortcuts and records changes in the field's own undo history.
 func TeKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 	if mods&Ctrl != 0 && mods&Alt == 0 && (KeysymIs(ks, "z") || KeysymIs(ks, "y")) {
 		redo := mods&Shift != 0 || KeysymIs(ks, "y")
@@ -125,7 +119,7 @@ func applyTextKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 			return TEPrev
 		}
 
-		return TENext // Blender: Tab edits the next field
+		return TENext // Tab advances to the next field.
 	}
 	if KeysymIs(ks, "Return") || KeysymIs(ks, "KP_Enter") {
 		return TEConfirm
@@ -200,7 +194,7 @@ func (te *TextEdit) selectionShortcut(ctx *Context, ks string) bool {
 	return true
 }
 
-// TeIndexAt is bk_te_index_at: the byte index nearest the pixel.
+// TeIndexAt returns the byte index nearest the given pixel position.
 func (rd *Renderer) TeIndexAt(te *TextEdit, px float32) int {
 	px += te.Scroll
 	prev := float32(0)
@@ -219,12 +213,12 @@ func (rd *Renderer) TeIndexAt(te *TextEdit, px float32) int {
 	return te.Len
 }
 
-// TeClick is bk_te_click.
+// TeClick positions the caret at px, optionally extending the selection.
 func (rd *Renderer) TeClick(te *TextEdit, px float32, extend bool) {
 	te.moveTo(rd.TeIndexAt(te, px), extend)
 }
 
-// TeDrag is bk_te_drag.
+// TeDrag extends the selection to the given pixel position.
 func (rd *Renderer) TeDrag(te *TextEdit, px float32) {
 	if te.Anchor < 0 {
 		te.Anchor = te.Caret
@@ -232,7 +226,7 @@ func (rd *Renderer) TeDrag(te *TextEdit, px float32) {
 	te.Caret = rd.TeIndexAt(te, px)
 }
 
-// TeSelectWord is bk_te_select_word.
+// TeSelectWord selects the word at the given byte index.
 func TeSelectWord(te *TextEdit, index int) {
 	a, b := core.StrCursorStepBoundsUTF8(te.Text, ClampI(index, 0, te.Len))
 	if a == b {
@@ -242,10 +236,9 @@ func TeSelectWord(te *TextEdit, index int) {
 	}
 }
 
-// caretBlinkS is CARET_BLINK_S.
 const caretBlinkS = 0.53
 
-// TeCaretVisible is bk_te_caret_visible.
+// TeCaretVisible reports the blink state, restarting the cycle after movement or a length change.
 func (te *TextEdit) TeCaretVisible() bool {
 	now := NowSeconds()
 	if te.blinkT0 <= 0 || te.Caret != te.blinkCaret || te.Len != te.blinkLen {
@@ -257,10 +250,10 @@ func (te *TextEdit) TeCaretVisible() bool {
 	return int((now-te.blinkT0)/caretBlinkS)&1 == 0
 }
 
-// TeNextToggle is bk_te_next_toggle.
+// TeNextToggle returns the time in seconds of the next caret blink.
 func (te *TextEdit) TeNextToggle() float64 {
 	now := NowSeconds()
-	base := te.blinkT0 // 0 before the first blink, as the C
+	base := te.blinkT0 // Zero before the first blink.
 
 	return base + (float64(int((now-base)/caretBlinkS))+1)*caretBlinkS
 }
@@ -273,7 +266,7 @@ func (te *TextEdit) maskString() string {
 	return string(te.Mask)
 }
 
-// MaskText is bk_mask_text: one mask string per rune.
+// MaskText replaces each rune in the first n bytes with one copy of mask.
 func MaskText(s string, n int, mask string) string {
 	if n < 0 || n > len(s) {
 		n = len(s)
@@ -297,8 +290,7 @@ func (rd *Renderer) maskedWidth(s string, n int, mask string) float32 {
 	return rd.TextWidth(MaskText(s, n, mask), false)
 }
 
-// TeDraw is bk_te_draw: selection, masked text, the IME composition at
-// the caret, scroll and the caret.
+// TeDraw draws the field's visible text, selection, IME composition and caret.
 func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 	p := rd.Pad()
 	inner := max(1, float32(rect.W()-2*p))

@@ -61,7 +61,7 @@ func (n *HSVCircle) Draw(rd *kit.Renderer) {
 	cx, cy, r := circleGeom(n)
 	rd.R.HSVCircle(cx, cy, r, hsv[2])
 	rd.R.Ellipse(cx, cy, r, r, 1, kit.RGBA(rd.Theme.Regular.Outline))
-	// hsvcircle_pos_from_vals: ang = 2 pi h + pi/2, (cos(-ang), sin(-ang))
+	// Hue starts at the top and advances by one turn.
 	ang := 2*float32(math.Pi)*hsv[0] + float32(math.Pi/2)
 	rad := kit.ClampF(hsv[1], 0, 1) * r
 	n.DrawCursor(rd, cx+float32(math.Cos(float64(-ang)))*rad,

@@ -14,9 +14,7 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-// TextRun is a prepared string (TextRun): its advance and, once built,
-// the 8-bit coverage mask. Runs stay valid while TextGeneration is
-// unchanged.
+// TextRun caches the text advance and lazy 8-bit coverage mask until TextGeneration changes.
 type TextRun struct {
 	mu      sync.Mutex // guards the one-time mask and glyph builds
 	font    *fontSlot
@@ -76,7 +74,7 @@ func runGet(s *fontSlot, text string) *TextRun {
 	e.layout = layoutRun(s, text)
 	e.advance = layoutAdvance(e.layout)
 	cacheMu.Lock()
-	if len(gRuns) >= maxRunFill { // runs_flush
+	if len(gRuns) >= maxRunFill {
 		gRuns = map[runKey]*TextRun{}
 		gTextGen.Add(1)
 	}
@@ -91,7 +89,7 @@ func runGet(s *fontSlot, text string) *TextRun {
 	return e
 }
 
-// hasGlyph is face_has: whether the face has a glyph for r.
+// hasGlyph reports whether the face contains a glyph for r.
 func hasGlyph(f *fontFace, r rune) bool {
 	if f == nil || f.sfnt == nil {
 		return false
@@ -101,8 +99,7 @@ func hasGlyph(f *fontFace, r rune) bool {
 	return err == nil && g != 0
 }
 
-// kernAdvance is stbtt_GetGlyphKernAdvance: only the legacy kern table
-// kerns; x/image would prefer GPOS, so faces without a kern table kern 0.
+// kernAdvance skips faces without a legacy kern table even when GPOS positioning is available.
 func kernAdvance(f *fontFace, a, b rune) fixed.Int26_6 {
 	if f == nil || !f.kern || f.sfnt == nil {
 		return 0
@@ -152,21 +149,17 @@ func hasKernTable(data []byte, index int) bool {
 	return false
 }
 
-// faceFor is glyph_walk's per-glyph choice without a run's script context:
-// the primary when it has the code point, else a list fallback.
+// faceFor checks the primary face before list fallbacks without run-level script hints.
 func (s *fontSlot) faceFor(r rune) *fontFace {
 	return s.pick(r, nil, false)
 }
 
-// pick is glyph_walk's per-glyph choice: a U+FE0F asks for the emoji face
-// first, then the list fallbacks, then the system's face for the character's
-// script; the primary draws .notdef when nothing has the glyph.
+// pick prefers emoji for U+FE0F and falls back through the list and system fonts to the primary missing glyph.
 func (s *fontSlot) pick(r rune, rs *runScript, emoji bool) *fontFace {
 	if s.primary == nil {
 		return nil
 	}
-	// glyph_walk falls back only past ASCII space: control codes keep the
-	// primary's .notdef
+	// Control codes keep the primary face's missing glyph.
 	if r <= ' ' || (!emoji && hasGlyph(s.primary, r)) {
 		return s.primary
 	}
@@ -191,8 +184,7 @@ func (s *fontSlot) pick(r rune, rs *runScript, emoji bool) *fontFace {
 	return s.primary
 }
 
-// walkRune applies glyph_walk's pre-filter: tab draws as a space;
-// variation selectors and zero-width joiners draw nothing at all.
+// walkRune maps tabs to spaces and skips variation selectors and zero-width joiners.
 func walkRune(r rune) (rune, bool) {
 	if r == '\t' {
 		return ' ', true
@@ -204,8 +196,7 @@ func walkRune(r rune) (rune, bool) {
 	return r, true
 }
 
-// asksEmoji is glyph_walk's U+FE0F lookahead: the rune after the character
-// asks for its emoji form.
+// asksEmoji checks for an emoji presentation selector after the current rune.
 func asksEmoji(runes []rune, i int) bool {
 	return i+1 < len(runes) && runes[i+1] == 0xFE0F
 }
@@ -257,9 +248,7 @@ func runRunes(text string) []rune {
 	return runes
 }
 
-// measureRun is the glyph_walk model: per-rune advances plus kerning,
-// the walk pre-filter, and each face's synthetic-bold spacing, with the
-// same fractional pen the drawing walks.
+// measureRun uses the drawing pen's fractional advances, kerning and per-face synthetic bold spacing.
 func measureRun(s *fontSlot, text string) float32 {
 	return layoutAdvance(layoutRun(s, text))
 }
@@ -290,7 +279,7 @@ func layoutRun(s *fontSlot, text string) []runGlyph {
 			continue
 		}
 		face := s.pick(r, rs, asksEmoji(runes, i))
-		if prev >= 0 && face == prevFace { // glyph_walk kerns within a face only
+		if prev >= 0 && face == prevFace { // Kern only within a face.
 			pen += kernAdvance(face, prev, r)
 		}
 		adv := s.advanceFor(face, r) + face.emboldenStep()

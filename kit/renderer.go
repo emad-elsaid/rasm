@@ -1,7 +1,3 @@
-// The frame renderer: the raster, the clip stack and the text state.
-// Replaces the C's process-global bk_draw (kit_draw.c's BKDraw) so a
-// context can render independently of every other context.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
@@ -12,7 +8,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 )
 
-// Renderer is one frame's drawing state: bk_draw, per context.
+// Renderer holds one context's raster, clip stack and text settings for a frame.
 type Renderer struct {
 	R     *gpu.Raster
 	Ctx   *Context // the context drawing, for image waiters
@@ -20,9 +16,9 @@ type Renderer struct {
 
 	Clip [4]int // current clip (x0, y0, x1, y1)
 
-	TextScale    float32 // bk_text_scale: the node's font scale
+	TextScale    float32 // Node font scale.
 	ViewScale    float32 // local pixels per unit in a zoomable view; zero uses the context scale
-	Shadow       int     // bk_text_shadow: 0 none, 1 widget, 3 title
+	Shadow       int     // 0 for none, 1 for widgets, 3 for titles.
 	Underline    int     // byte start to underline, -1 none
 	UnderlineEnd int     // byte end to underline
 
@@ -66,7 +62,7 @@ func RendererOf(widget Widget) *Renderer {
 	return NewRenderer()
 }
 
-// BeginFrame is bk_clip_reset plus the frame's raster.
+// BeginFrame attaches the raster and resets clipping to the frame bounds.
 func (rd *Renderer) BeginFrame(r *gpu.Raster, w, h int) {
 	rd.R = r
 	if r != nil {
@@ -85,15 +81,14 @@ func (rd *Renderer) EndFrame() {
 	rd.stack = rd.stack[:0]
 }
 
-// ClipReset is bk_clip_reset.
+// ClipReset clears the clip stack and restores the full drawing area.
 func (rd *Renderer) ClipReset(w, h int) {
 	rd.stack = rd.stack[:0]
 	rd.Clip = [4]int{0, 0, w, h}
 	rd.clipApply()
 }
 
-// ClipPush is bk_clip_push. An empty intersection clips everything:
-// an offscreen rect, so nothing draws.
+// ClipPush intersects the current clip with the rectangle, hiding all drawing if disjoint.
 func (rd *Renderer) ClipPush(x, y, w, h int) {
 	rd.stack = append(rd.stack, rd.Clip)
 	c := &rd.Clip
@@ -107,7 +102,7 @@ func (rd *Renderer) ClipPush(x, y, w, h int) {
 	rd.clipApply()
 }
 
-// ClipPop is bk_clip_pop.
+// ClipPop restores the previous clipping rectangle.
 func (rd *Renderer) ClipPop() {
 	if n := len(rd.stack); n > 0 {
 		rd.Clip = rd.stack[n-1]
@@ -116,25 +111,24 @@ func (rd *Renderer) ClipPop() {
 	rd.clipApply()
 }
 
-// ClipVisible is bk_clip_visible.
+// ClipVisible reports whether r overlaps the current clip.
 func (rd *Renderer) ClipVisible(r Rect) bool {
 	c := &rd.Clip
 
 	return r.Xmax > c[0] && r.Xmin < c[2] && r.Ymax > c[1] && r.Ymin < c[3]
 }
 
-// Fill is bk_fill.
+// Fill paints a rectangle with an RGBA byte color.
 func (rd *Renderer) Fill(x, y, w, h float32, c [4]uint8) {
 	rd.R.FillRect(x, y, w, h, RGBA(c))
 }
 
-// FillF is bk_fill_f.
+// FillF paints a rectangle with a floating-point RGBA color.
 func (rd *Renderer) FillF(x, y, w, h float32, c [4]float32) {
 	rd.R.FillRect(x, y, w, h, c)
 }
 
-// RoundBox is bk_roundbox: a widget base with the same color inside,
-// outline and inner, pixelsize 1 (corner masks included).
+// RoundBox fills a rectangle with the selected corners rounded.
 func (rd *Renderer) RoundBox(x, y, w, h, rad float32, corners int, c [4]float32) {
 	rd.R.WidgetBase(&gpu.WidgetBase{
 		Rect: [4]float32{x, y, w, h}, Rad: rad, Radi: rad, Corners: corners,
@@ -142,8 +136,7 @@ func (rd *Renderer) RoundBox(x, y, w, h, rad float32, corners int, c [4]float32)
 	})
 }
 
-// FontSize is bk_font_size: the UI text size in pixels, at the
-// renderer's text scale.
+// FontSize returns the scaled UI font size in pixels.
 func (rd *Renderer) FontSize() float32 {
 	ts := rd.TextScale
 	if ts == 0 {
@@ -153,19 +146,17 @@ func (rd *Renderer) FontSize() float32 {
 	return FloorF(settingsNow().fontPoints*rd.Scale()*ts + 0.5)
 }
 
-// LineHeight is bk_line_height.
+// LineHeight returns the line spacing in pixels.
 func (rd *Renderer) LineHeight() float32 {
 	return FloorF(rd.FontSize()*1.45 + 0.5)
 }
 
-// TextBaseline is bk_text_baseline: centered on the ascender
-// (Inter: ~0.72 em).
+// TextBaseline places the baseline 0.36 em below the vertical center of r.
 func (rd *Renderer) TextBaseline(r Rect) float32 {
 	return float32(r.Ymin) + float32(r.H())*0.5 + rd.FontSize()*0.36
 }
 
-// TextWidth is bk_text_width; a failed measure falls back to an
-// estimate, as the C does.
+// TextWidth returns the width in pixels, using an estimate if measurement fails.
 func (rd *Renderer) TextWidth(s string, bold bool) float32 {
 	family, flags, size := settingsNow().fontFamily, textFlags(bold), rd.FontSize()
 	var w float32
@@ -186,33 +177,29 @@ func (rd *Renderer) TextWidth(s string, bold bool) float32 {
 	return w
 }
 
-// TextIn is bk_text_in: draw `s` inside rect with alignment, ellipsized
-// when it does not fit; returns the drawn width.
+// TextIn draws aligned text with an ellipsis if needed and returns the drawn width.
 func (rd *Renderer) TextIn(r Rect, s string, color [4]uint8, align int, bold bool) float32 {
 	return rd.TextInPad(r, s, color, align, bold, rd.Pad())
 }
 
-// TextInPad is bk_text_in_pad.
+// TextInPad draws aligned text with explicit padding; a negative pad uses the default.
 func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold bool, pad int) float32 {
 	if s == "" {
 		return 0
 	}
 	if pad < 0 {
-		pad = rd.Pad() // g_text_pad < 0 falls back to bk_pad()
+		pad = rd.Pad()
 	}
 	if strings.Contains(s, "\n") {
 		return rd.textLines(r, s, color, align, bold, pad)
 	}
 	avail := float32(r.W() - 2*pad)
-	// fit_with_ellipsis: the widest prefix that fits, with … when cut
 	fit, ell := rd.fitWithEllipsis(s, avail, bold)
 	prefix := fit
 	if ell {
 		prefix = fit[:len(fit)-len("…")]
 	}
-	n := min(len(prefix),
-		// BK_MIN(n, sizeof(buf) - 4)
-		508)
+	n := min(len(prefix), 508) // Reserve room for the ellipsis.
 	drawn := prefix[:n]
 	if ell {
 		drawn += "…"
@@ -232,7 +219,7 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 	rd.ClipPush(r.Xmin, r.Ymin, r.W(), r.H())
 	rd.TextOut(x, base, drawn, color, bold)
 	if rd.Underline >= 0 && rd.Underline < rd.UnderlineEnd && rd.UnderlineEnd <= len(drawn) {
-		// widget_draw_text: a "_" glyph centered under its character
+		// Center the underscore under its character.
 		gx := rd.TextWidth(prefix[:rd.Underline], bold)
 		gw := rd.TextWidth(prefix[:rd.UnderlineEnd], bold) - gx
 		uw := rd.TextWidth("_", bold)
@@ -243,14 +230,13 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 	return tw
 }
 
-// TextOut is bk_text (no rect, no clipping): the widget shadow, then
-// the text, both on whole pixels.
+// TextOut draws the shadow and text at whole-pixel coordinates without fitting to a box.
 func (rd *Renderer) TextOut(x, baseline float32, s string, color [4]uint8, bold bool) {
 	family, flags := settingsNow().fontFamily, textFlags(bold)
 	px := FloorF(x + 0.5)
 	py := FloorF(baseline + 0.5)
 	c := RGBA(color)
-	// Blender 5.3 filters both shadow styles, unlike bk_text's sharp style 1.
+	// Both shadow styles use filtering.
 	if TextShadow() && (rd.Shadow == 1 || rd.Shadow == 3) {
 		rd.R.SetFont(family, flags|gpu.FontShadow)
 		sc := [4]float32{0, 0, 0, 0.5 * c[3]}
@@ -260,7 +246,7 @@ func (rd *Renderer) TextOut(x, baseline float32, s string, color [4]uint8, bold 
 	rd.R.DrawText(px, py, s, rd.FontSize(), c)
 }
 
-// ContentWidth is bk_content_width.
+// ContentWidth measures the label, icon and any gap between them in pixels.
 func (rd *Renderer) ContentWidth(s string, icon int, bold bool) float32 {
 	w := float32(0)
 	if s != "" {
@@ -312,7 +298,7 @@ func (rd *Renderer) textLines(r Rect, s string, color [4]uint8, align int, bold 
 	widest := float32(0)
 
 	for line := range strings.SplitSeq(s, "\n") {
-		if len(line) > 511 { // char buf[512]
+		if len(line) > 511 {
 			line = line[:511]
 		}
 		lr := R(r.Xmin, int(y), r.W(), int(lh))
@@ -325,8 +311,7 @@ func (rd *Renderer) textLines(r Rect, s string, color [4]uint8, align int, bold 
 	return widest
 }
 
-// fitWithEllipsis is kit_draw.c's fit_with_ellipsis: the widest prefix
-// of s that fits `avail`, flagging when it was cut.
+// fitWithEllipsis reports truncation and returns just an ellipsis if no prefix fits.
 func (rd *Renderer) fitWithEllipsis(s string, avail float32, bold bool) (string, bool) {
 	if rd.TextWidth(s, bold) <= avail {
 		return s, false

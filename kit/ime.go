@@ -1,17 +1,10 @@
-// Input methods (IME), the platform independent half. Blender's text
-// button IME handling and widget_draw_text_ime_underline. Faithful port
-// of upstream kit/intern/kit_ime.c.
-//
-// Nothing here runs unless a host calls ImeEvent / ImeState, so hosts
-// without an IME are unaffected.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
 
 import "unicode/utf8"
 
-// ImeEvent is BKImeEvent: what the platform's composition reports.
+// ImeEvent carries committed and in-progress text from the platform input method.
 type ImeEvent struct {
 	Result    string // text the IME committed (UTF-8), "" = none
 	Composite string // text still being composed, "" = none
@@ -20,14 +13,14 @@ type ImeEvent struct {
 	SelEnd    int
 }
 
-// IME composition event types (BK_IME_COMPOSITION_*).
+// IME events mark the start, update and end of a composition.
 const (
 	ImeCompositionStart = iota
 	ImeComposition
 	ImeCompositionEnd
 )
 
-// ImeState is BKImeState: what the host tells the platform.
+// ImeState tells the platform when to enable the IME and where to position its candidate window.
 type ImeState struct {
 	Enabled int // a field takes text: the IME should be on
 	Restart int // another field began being edited: end, then begin
@@ -36,17 +29,17 @@ type ImeState struct {
 	CaretX, CaretY, CaretW, CaretH int
 }
 
-// ImeComp is BKImeComp: the composition state shared by every editable node.
+// ImeComp tracks an editable node's composition, caret and candidate window.
 type ImeComp struct {
 	Text       string // composite string (UTF-8), "" = none
 	Cursor     int    // IME caret as a byte offset in Text, -1 = none
 	SelStart   int    // the clause being converted, bytes in Text, -1 = none
 	SelEnd     int
-	Composing  bool // between START and END
+	Composing  bool // between composition start and end
 	CandX      int  // where the last draw wants the candidate window
 	CandY      int
 	CandValid  bool
-	CaretX     int // the caret rect the last draw reported (W3 host)
+	CaretX     int // caret rectangle reported by the last draw
 	CaretY     int
 	CaretW     int
 	CaretH     int
@@ -55,8 +48,7 @@ type ImeComp struct {
 
 var imeNone = ImeEvent{CursorPos: -1, SelStart: -1, SelEnd: -1}
 
-// imeCompSet is bk_ime_comp_set: stores a composition event's text,
-// cursor and target clause.
+// imeCompSet stores the composition text, cursor and target clause.
 func imeCompSet(c *ImeComp, e *ImeEvent) {
 	s := ""
 	if e != nil {
@@ -72,8 +64,7 @@ func imeCompSet(c *ImeComp, e *ImeEvent) {
 	}
 }
 
-// ImeCaretOffset is bk_ime_caret_offset: the composite's width up to the
-// IME caret, in pixels.
+// ImeCaretOffset returns the width in pixels of the composed text before the IME caret.
 func (rd *Renderer) ImeCaretOffset(c *ImeComp, bold bool) float32 {
 	if len(c.Text) == 0 || c.Cursor < 0 {
 		return 0
@@ -82,24 +73,22 @@ func (rd *Renderer) ImeCaretOffset(c *ImeComp, bold bool) float32 {
 	return rd.TextWidth(c.Text[:min(c.Cursor, len(c.Text))], bold)
 }
 
-// ImeDrawUnderline is bk_ime_draw_underline: Blender's
-// widget_draw_text_ime_underline.
+// ImeDrawUnderline underlines composed text with a thicker line under the clause being converted.
 func (rd *Renderer) ImeDrawUnderline(c *ImeComp, x, bottom, clipW float32, color [4]uint8, bold bool) {
 	if len(c.Text) == 0 {
 		return
 	}
-	y := bottom - 6 // rect->ymin + 6 * U.pixelsize, measured from the top here
+	y := bottom - 6
 	w := min(rd.TextWidth(c.Text, bold), clipW-2)
 	rd.Fill(FloorF(x), y-1, w, 1, color)
 	if c.SelStart >= 0 && c.SelEnd > c.SelStart && c.SelEnd <= len(c.Text) {
-		// the thick line: the clause being converted
 		sx := x + rd.TextWidth(c.Text[:c.SelStart], bold)
 		sw := rd.TextWidth(c.Text[c.SelStart:c.SelEnd], bold)
 		rd.Fill(FloorF(sx), y-2, min(sw, clipW-2), 2, color)
 	}
 }
 
-// ImeSetCandidate is bk_ime_set_candidate.
+// ImeSetCandidate records the candidate window position in window pixels.
 func ImeSetCandidate(c *ImeComp, x, y int) {
 	c.CandX, c.CandY = x, y
 	c.CandValid = true
@@ -111,7 +100,7 @@ func ImeSetCaret(c *ImeComp, x, y, w, h int) {
 	c.CaretValid = true
 }
 
-// imeComp is bk_ime_comp: the composition of the node being edited.
+// imeComp returns the active composition state or nil for nodes that reject IME input.
 func imeComp(n *Base) *ImeComp {
 	if n == nil || !n.Enabled() {
 		return nil
@@ -133,7 +122,7 @@ func imeComp(n *Base) *ImeComp {
 	return nil
 }
 
-// ImeEvent is BK_ime_event: forward the platform's composition event.
+// ImeEvent forwards a platform composition event to the focused editor.
 func (ctx *Context) ImeEvent(typ int, e *ImeEvent) int {
 	f := ctx.Focus
 	c := imeComp(f)
@@ -154,8 +143,7 @@ func (ctx *Context) ImeEvent(typ int, e *ImeEvent) int {
 	case ImeComposition:
 		imeCompSet(c, e)
 		if e != nil && e.Result != "" {
-			// committed text goes in as typed text: the node's own key
-			// path inserts it, undoes it and reports a live change
+			// Use the key path so committed text supports undo and live change notifications.
 			was := c.Composing
 			c.Composing = false
 			ctx.Key(e.Result, "", 0)
@@ -172,8 +160,7 @@ func (ctx *Context) ImeEvent(typ int, e *ImeEvent) int {
 	return 1
 }
 
-// ImeCommit is bk_ime_commit: an edit that ends while composing keeps the
-// composite (Blender inserts it on a click outside).
+// ImeCommit inserts any unfinished composition when editing ends.
 func (ctx *Context) ImeCommit() {
 	f := ctx.Focus
 	c := imeComp(f)
@@ -186,15 +173,14 @@ func (ctx *Context) ImeCommit() {
 	ctx.Key(text, "", 0)
 }
 
-// imeSwallowKey is bk_ime_swallow_key: while composing, typed text and
-// Escape belong to the IME.
+// imeSwallowKey reserves typed text and Escape for the IME during composition.
 func (ctx *Context) imeSwallowKey(text, keysym string) bool {
 	c := imeComp(ctx.Focus)
 
 	return c != nil && c.Composing && (text != "" || KeysymIs(keysym, "Escape"))
 }
 
-// ImeComposing is BK_ime_composing.
+// ImeComposing reports whether the focused editor has an active composition.
 func (ctx *Context) ImeComposing() bool {
 	c := imeComp(ctx.Focus)
 
@@ -206,15 +192,13 @@ func (ctx *Context) ImeTextFocus() bool {
 	return imeComp(ctx.Focus) != nil
 }
 
-// ImeDeleteSurrounding is text-input delete_surrounding_text: remove up to
-// before bytes before the caret and after bytes after it. Edit fields delete
-// through the key path, so undo and live changes still apply; widgets keep
-// their own hook.
+// ImeDeleteSurrounding deletes a byte range around the caret without splitting runes.
 func (ctx *Context) ImeDeleteSurrounding(before, after int) bool {
 	f := ctx.Focus
 	if imeComp(f) == nil || (before <= 0 && after <= 0) {
 		return false
 	}
+	// Widgets handle deletion directly; edit fields use the key path for undo and live changes.
 	if activeEdit(f) == nil {
 		c, ok := f.Widget.(SurroundingDeleter)
 
@@ -296,7 +280,7 @@ func (ctx *Context) ImeState() (ImeState, bool) {
 	return next.state, changed
 }
 
-// imeCtxState is the C Context's ime struct: what ImeState last reported.
+// imeCtxState caches the last state reported to the platform.
 type imeCtxState struct {
 	node  *Base
 	state ImeState

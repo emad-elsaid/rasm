@@ -45,8 +45,7 @@ func (r *NumericRange) clamp(v float64) float64 {
 	return v
 }
 
-// SetValueSilent is bk_set_value_silent: clamp + store, relayout and
-// redraw, no notify.
+// SetValueSilent clamps and stores the value, requesting layout and redraw without notification.
 func (s *Scalar) SetValueSilent(v float64) {
 	n := s.owner
 	v = s.ClampValue(v)
@@ -58,7 +57,7 @@ func (s *Scalar) SetValueSilent(v float64) {
 	Invalidate(n)
 }
 
-// SetValue is bk_set_value: clamp, relayout and notify, only on change.
+// SetValue clamps the value and requests layout and notification only on change.
 func (s *Scalar) SetValue(v float64) {
 	n := s.owner
 	v = s.ClampValue(v)

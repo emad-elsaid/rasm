@@ -59,10 +59,10 @@ const (
 // FBCatNum counts the places panels.
 const FBCatNum = filemodel.FBCatNum
 
-// FBEntry is FileDirEntry, reduced to a plain directory listing.
+// FBEntry describes one file, directory or parent row.
 type FBEntry = filemodel.FBEntry
 
-// FBPlace is FSMenuEntry.
+// FBPlace describes a directory shortcut in the places menu.
 type FBPlace = filemodel.FBPlace
 
 // FBFilter is one dropdown entry.

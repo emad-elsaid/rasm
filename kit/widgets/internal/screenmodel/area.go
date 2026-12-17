@@ -1,6 +1,3 @@
-// Areas: region layout, action zones, hiding and flipping regions.
-// Faithful port of upstream kit/intern/screen/area.c (area.cc).
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package screenmodel
@@ -13,7 +10,6 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/sidebar"
 )
 
-// UI constants of the screen module (screen_intern.h / DNA_screen_types.h).
 const (
 	areaGrid        = 1
 	areaMinX        = 29
@@ -22,7 +18,7 @@ const (
 	uBorderWidth    = 2
 )
 
-// Screen-scoped metric constants, unscaled (screen_intern.h).
+// Unscaled screen metrics.
 const (
 	iconDefaultHeightToolbar = 32
 	uiToolbarColumn          = 1.25 * iconDefaultHeightToolbar
@@ -34,7 +30,7 @@ const (
 	uiPanelCategoryMinSnap   = 90
 )
 
-// Region types (eRegion_Type), in the order regions lay out.
+// Region types in layout order.
 const (
 	RgnHeader = iota
 	RgnToolHeader
@@ -50,7 +46,7 @@ const (
 	RgnNum
 )
 
-// Region alignments (eRegion_Type's ARegion.alignment).
+// Region alignments.
 const (
 	RgnAlignNone   = 0
 	RgnAlignTop    = 1
@@ -60,7 +56,7 @@ const (
 	RgnAlignFloat  = 7
 )
 
-// Region flags (RGN_FLAG_*).
+// Region flags.
 const (
 	RgnFlagHidden       = 1 << 0
 	RgnFlagTooSmall     = 1 << 1
@@ -72,15 +68,15 @@ const (
 // Region holds the geometry and visibility of an area's child.
 type Region = kit.Region
 
-// regionTypeDef is RegionTypeInfo: what each region type gives here.
+// regionTypeDef defines the layout rules for a region type.
 type regionTypeDef struct {
 	Name         string // the "region" property value
 	Alignment    int    // default side
 	AlignMask    int    // sides it may take (1 << RgnAlign*)
 	PrefSizeX    int
 	PrefSizeY    int
-	Overlap      bool // ED_region_is_overlap (USER_REGION_OVERLAP on)
-	CategoryTabs bool // BKE_regiontype_uses_category_tabs
+	Overlap      bool // allows overlap with the main view
+	CategoryTabs bool // displays category tabs
 	FixedHeight  bool // headers and footers: their height is the header size
 	SnapSize     func(region *Region, size, axis int) int
 }
@@ -107,7 +103,7 @@ func toolsSnapSize(region *Region, size, axis int) int {
 }
 
 func panelSnapSize(region *Region, size, axis int) int {
-	// ED_region_generic_panel_region_snap_size: only the category tabs when narrow
+	// Narrow panels snap to the width of the category tabs.
 	if axis == 0 && size < uiPanelCategoryMinSnap {
 		return uiPanelCategoryMinWidth
 	}
@@ -133,7 +129,7 @@ var gRegionTypes = [RgnNum]regionTypeDef{
 		Name: "footer", Alignment: RgnAlignBottom, AlignMask: sidesTB, PrefSizeY: headerYUnscaled,
 		Overlap: true, FixedHeight: true,
 	},
-	// asset::shelf::region_prefsizey: a row of previews and the shelf's padding
+	// Reserve one preview row plus shelf padding.
 	RgnAssetShelf: {
 		Name: "asset_shelf", Alignment: RgnAlignBottom, AlignMask: sidesTB, PrefSizeY: 120,
 		Overlap: true,
@@ -180,8 +176,6 @@ func regionIsHeaderAny(typ int) bool {
 	return typ == RgnHeader || typ == RgnToolHeader || typ == RgnFooter
 }
 
-// regionImplicitType is region_implicit_type: the region type a kit
-// class has without saying.
 func regionImplicitType(n *kit.Base) int {
 	if kit.Is[*areaheader.Areaheader](n) {
 		return RgnHeader
@@ -215,7 +209,7 @@ func regionEnsure(n *kit.Base) *Region {
 	return r
 }
 
-// regionOf is region_of: nil when the node is not a region child of an area.
+// regionOf returns nil unless the node is a region child of an area.
 func regionOf(n *kit.Base) *Region {
 	if n.Parent == nil || AreaOf(n.Parent) == nil {
 		return nil
@@ -246,7 +240,7 @@ func (area *Area) region(typ int) *kit.Base {
 	return nil
 }
 
-// space is area_space: the screen, or the lone area.
+// space returns the bounds of the screen or standalone area.
 func (area *Area) space() kit.Rect {
 	if screen := area.screen(); screen != nil {
 		return kit.NodeRect(screen)
@@ -259,7 +253,7 @@ func spaceFromWindow(space kit.Rect, wx, wy int) (x, y int) {
 	return wx - space.Xmin, space.H() - 1 - (wy - space.Ymin)
 }
 
-// spaceToWindow is space_to_window: a y-up screen rect to a window rect.
+// spaceToWindow converts a y-up screen rectangle to window coordinates.
 func spaceToWindow(space kit.Rect, r *kit.Rect) kit.Rect {
 	return kit.Rect{
 		Xmin: space.Xmin + r.Xmin,
@@ -273,8 +267,7 @@ func regionIsHidden(region *Region) bool {
 	return region.Flag&RgnFlagHidden != 0
 }
 
-// rctConsumeX is rct_consume_x: a side region that was narrowed to fit
-// takes its share of the remainder (one that overlaps floats over it).
+// Overlapping regions float above the remaining space instead of consuming it.
 func rctConsumeX(remainder *kit.Rect, region *Region, fromRight bool) {
 	if region.Overlap {
 		return
@@ -286,7 +279,7 @@ func rctConsumeX(remainder *kit.Rect, region *Region, fromRight bool) {
 	}
 }
 
-// rctFits is rct_fits: dir is the direction to check, not the split edge.
+// dir specifies the dimension to check, not the split edge.
 func rctFits(rect *kit.Rect, dirAxis int, size int) int {
 	if dirAxis == AxisH {
 		return rect.SizeX() + 1 - size
@@ -295,8 +288,7 @@ func rctFits(rect *kit.Rect, dirAxis int, size int) int {
 	return rect.SizeY() + 1 - size
 }
 
-// orderedRegions is area_regions_ordered: the area's regions in
-// layout order (regionbase), the main region last.
+// orderedRegions returns regions in layout order with the main view last.
 func (area *Area) orderedRegions(limit int) []*kit.Base {
 	out := make([]*kit.Base, 0, limit)
 	for typ := 0; typ < RgnNum && len(out) < limit; typ++ {
@@ -320,8 +312,7 @@ func (area *Area) orderedRegions(limit int) []*kit.Base {
 	return out
 }
 
-// regionOverlapFix is region_overlap_fix: an overlapping region checks
-// whether one was defined before it on the same place.
+// regionOverlapFix checks for earlier overlapping regions on the same side.
 func (area *Area) regionOverlapFix(regions []*kit.Base, index int) {
 	region := rgnOf(regions[index])
 	align1 := 0
@@ -424,7 +415,6 @@ func regionFloatRect(rd *kit.Renderer, region *Region, overlapRemainder *kit.Rec
 	region.WinRct.Ymin = margin.Ymin + region.OffsetY
 	region.WinRct.Xmax = region.WinRct.Xmin + prefSizeX - 1
 	region.WinRct.Ymax = region.WinRct.Ymin + prefSizeY - 1
-	// BLI_rcti_isect zeroes the destination on a miss (aliased here)
 	region.WinRct, _ = region.WinRct.Isect(margin)
 	if region.WinRct.SizeX() != prefSizeX-1 {
 		region.Flag |= RgnFlagSizeClampX
@@ -436,7 +426,7 @@ func regionFloatRect(rd *kit.Renderer, region *Region, overlapRemainder *kit.Rec
 		Xmin: region.WinRct.Xmin, Xmax: region.WinRct.Xmin + rd.Unit(),
 		Ymin: region.WinRct.Ymin, Ymax: region.WinRct.Ymin + rd.Unit(),
 	}
-	test, _ = test.Isect(margin) // zeroed on a miss, as the C
+	test, _ = test.Isect(margin)
 	if test.SizeX() < rd.Unit() || test.SizeY() < rd.Unit() {
 		region.Flag |= RgnFlagTooSmall
 	}
@@ -527,8 +517,7 @@ func regionStoreSize(rd *kit.Renderer, region *Region, isHidden bool) {
 	}
 }
 
-// regionRectCalc is region_rect_recursive's body: one region's rect off
-// the remainder; the main region takes what is left.
+// regionRectCalc allocates space for one region, leaving the remainder for the main view.
 func (area *Area) regionRectCalc(rd *kit.Renderer, regions []*kit.Base, index int, remainder,
 	overlapRemainder *kit.Rect,
 ) (kit.Rect, bool) {
@@ -582,8 +571,7 @@ func (area *Area) regionRectCalc(rd *kit.Renderer, regions []*kit.Base, index in
 	if isHidden || region.Flag&RgnFlagTooSmall != 0 {
 		regionActionEdge(region, winrct, alignment)
 	}
-	// After a non-overlapping region, the following overlapping regions
-	// fit within the remaining space again.
+	// After a non-overlapping region, fit overlays within the remaining space.
 	if !region.Overlap {
 		*overlapRemainder = *remainder
 	}
@@ -592,7 +580,6 @@ func (area *Area) regionRectCalc(rd *kit.Renderer, regions []*kit.Base, index in
 	return kit.Rect{}, false
 }
 
-// calcTotalRect is area_calc_totrct.
 func (area *Area) calcTotalRect(screen *Screen, windowRect *kit.Rect) {
 	if screen == nil { // a lone area: the whole node, no border
 		area.totrct = kit.Rect{Xmin: 0, Xmax: area.W - 1, Ymin: 0, Ymax: area.H - 1}
@@ -612,15 +599,13 @@ func (area *Area) azoneAdd(typ int) *aZone {
 	return &area.azones[len(area.azones)-1]
 }
 
-// initActionZones is area_azone_init.
 func (area *Area) initActionZones(screen *Screen) {
 	area.azones = area.azones[:0]
 	if screen == nil || screen.state != ScreenNormal ||
 		screen.resizeOnly {
 		return
 	}
-	// A taller zone on the left side, the height of the header; the ones
-	// on the right are shorter to not interfere with scroll bars.
+	// The left zone spans the header height; shorter right zones avoid scrollbars.
 	t := area.totrct
 	px := int(kit.RendererOf(area).Px())
 	hs := screenHeadersize(kit.RendererOf(area))
@@ -648,7 +633,7 @@ func (area *Area) fullscreenAzoneInit(region *Region) {
 	if az == nil {
 		return
 	}
-	fade := int(6.5 * float32(kit.RendererOf(area).Unit())) // AZONEFADEOUT
+	fade := int(6.5 * float32(kit.RendererOf(area).Unit()))
 	az.Rect = kit.NewRct(region.WinRct.Xmax-fade, region.WinRct.Xmax,
 		region.WinRct.Ymax-fade, region.WinRct.Ymax)
 }
@@ -678,8 +663,7 @@ func (area *Area) regionAzoneEdge(az *aZone, region *Region) {
 	}
 }
 
-// regionAzoneTabPlus is region_azone_tab_plus: a zero-sized region
-// shown as an edge tab.
+// regionAzoneTabPlus gives a zero-sized region an edge tab.
 func (area *Area) regionAzoneTabPlus(az *aZone, region *Region) {
 	edgeOffset := float32(1)
 	tabSizeX := 1 * float32(kit.RendererOf(area).Unit())
@@ -763,13 +747,12 @@ func (area *Area) addRegionZones(screen *Screen, node *kit.Base, region *Region)
 	}
 }
 
-// actionZoneAt is area_actionzone_find_xy.
 func (area *Area) actionZoneAt(x, y int) *aZone {
 	for i := range area.azones {
 		az := &area.azones[i]
 		if az.Rect.IsectPt(x, y) {
 			if az.Type == azoneFullscreen {
-				// fullscreen_click_rcti_init: only the corner icon takes the click
+				// Only the corner icon accepts clicks.
 				click := kit.NewRct(az.Rect.Xmax-kit.RendererOf(area).Unit(), az.Rect.Xmax,
 					az.Rect.Ymax-kit.RendererOf(area).Unit(), az.Rect.Ymax)
 				if !click.IsectPt(x, y) {
@@ -784,7 +767,6 @@ func (area *Area) actionZoneAt(x, y int) *aZone {
 	return nil
 }
 
-// updateRegionSizes is area_update_region_sizes.
 func (area *Area) updateRegionSizes(rd *kit.Renderer, screen *Screen, windowRect *kit.Rect) {
 	area.calcTotalRect(screen, windowRect)
 
@@ -800,8 +782,7 @@ func (area *Area) updateRegionSizes(rd *kit.Renderer, screen *Screen, windowRect
 	}
 	area.initActionZones(screen)
 
-	// Place the nodes: regions at their rects (a hidden one has no size),
-	// the main region in the rest; children that are neither are not shown.
+	// Hidden regions take no space, the main view takes the remainder and unrelated children stay hidden.
 	space := area.space()
 
 	for _, c := range area.Kids {
@@ -831,7 +812,6 @@ func (area *Area) updateRegionSizes(rd *kit.Renderer, screen *Screen, windowRect
 	}
 }
 
-// maxRegionSize is area_max_regionsize.
 func (area *Area) maxRegionSize(scaleNode *kit.Base, edge int) int {
 	scaleRegion := rgnOf(scaleNode)
 	dist := area.totrct.SizeY()
@@ -872,8 +852,7 @@ func (area *Area) maxRegionSize(scaleNode *kit.Base, edge int) int {
 	return dist
 }
 
-// regionChanged is region_changed: a region was resized, hidden or
-// flipped: relayout, BK_EV_RESIZE on it, BK_EV_CHANGE.
+// regionChanged lays out the area before sending resize and change events.
 func (area *Area) regionChanged(regionNode *kit.Base) {
 	region := rgnOf(regionNode)
 	kit.Relayout(area)

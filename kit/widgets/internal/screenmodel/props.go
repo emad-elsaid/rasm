@@ -55,7 +55,7 @@ func RegionSetHotkey(w kit.Widget, hotkey string) bool {
 	if _, keysym := kit.ComboParse(hotkey); hotkey != "" && keysym == "" {
 		return false
 	}
-	r.Key = hotkey[:min(len(hotkey), 23)] // char key[24]
+	r.Key = hotkey[:min(len(hotkey), 23)]
 	regionPropsChanged(n)
 
 	return true

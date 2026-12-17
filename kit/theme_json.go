@@ -145,7 +145,7 @@ func themeDefFromJSON(v *orderedjson.Value, index int) (*themeDef, error) {
 	return d, nil
 }
 
-// ThemeLoadJSON is BK_theme_load_json; nothing is added on error.
+// ThemeLoadJSON registers themes from JSON without adding any on error.
 func ThemeLoadJSON(data []byte) error {
 	themeMu.Lock()
 	themeIgnored, themeAdded = 0, 0
@@ -220,8 +220,7 @@ func registerThemeDef(d *themeDef) {
 	}
 }
 
-// ThemeLoadFile is BK_theme_load_file. The size is checked before the
-// read, and the read itself is bounded, so a huge file is never loaded.
+// ThemeLoadFile checks the file size before reading and bounds the read itself.
 func ThemeLoadFile(path string) error {
 	f, err := os.Open(path)
 	if err != nil {

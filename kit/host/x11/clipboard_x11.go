@@ -62,7 +62,7 @@ func (w *Window) readClipboard() (string, bool) {
 			return "", false
 		}
 	}
-	// host_clipboard_get asks; the reader's SelectionNotify fills the request.
+	// The reader completes the request when SelectionNotify arrives.
 	w.mu.Lock()
 	req := w.clipReq
 	fresh := req == nil

@@ -1,7 +1,3 @@
-// Tests for the screen/area/region subsystem: layout shapes, the area
-// operators, action zones and edge resizing, region properties and layout,
-// maximize/focus, the saved layout, event payloads and drawn pixels.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package screenmodel
@@ -25,7 +21,7 @@ func TestRegionOverlap(t *testing.T) {
 
 	require.True(t, regionOf(tb).Overlap)
 	require.True(t, RegionOverlap(tb))
-	require.Equal(t, 56, tb.W) // UI_TOOLBAR_WIDTH
+	require.Equal(t, 56, tb.W)
 	// the toolbar floats over the main region: the main keeps its width
 	require.Equal(t, 600, main.W)
 	require.Equal(t, tb.X, main.X)

@@ -1,7 +1,5 @@
 //go:build !noanim
 
-// The motion clock and global controls (port of anim/motion.c).
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package anim
@@ -31,7 +29,7 @@ func goid() int64 {
 	return id
 }
 
-// Tick is BK_anim_tick: advance every motion to now; true while something animates.
+// Tick advances motions to now in seconds and reports whether playback remains active.
 func Tick(now float64) bool {
 	g := goid()
 	if animTickOwner.Load() == g {
@@ -57,7 +55,7 @@ func Tick(now float64) bool {
 		c := animState.run[i]
 		c.Retain()
 		renderMotion(c, localAt(c, animState.rootTime), false)
-		// GSAP's global timeline lets go of what has finished playing
+		// Release completed motions from the global timeline.
 		t := localAt(c, animState.rootTime)
 		over := !c.paused
 		if c.reversed {
@@ -90,14 +88,14 @@ func advanceClock(now float64) {
 		dt = now - animState.lastNow
 	}
 	if dt > animState.lagThreshold {
-		dt = animState.lagAdjusted // GSAP's lag smoothing: a stall isn't a jump
+		dt = animState.lagAdjusted // Smooth stalls to avoid a jump in playback.
 	}
 	animState.lastNow = now
 	animState.ticked = true
 	animState.rootTime += max(0.0, dt) * animState.timeScale
 }
 
-// Active is BK_anim_active.
+// Active reports whether any motion on the global timeline is unpaused.
 func Active() bool {
 	if animState.root == nil {
 		return false
@@ -112,39 +110,39 @@ func Active() bool {
 	return false
 }
 
-// SetClock is BK_anim_set_clock.
+// SetClock installs a function that returns the current time in seconds.
 func SetClock(now func() float64) {
 	animState.clock = now
 }
 
-// SetHostClock is BK_anim_set_host_clock.
+// SetHostClock selects whether the host drives animation ticks.
 func SetHostClock(on bool) {
 	animState.hostClock = on
 }
 
-// HostClock is BK_anim_host_clock.
+// HostClock reports whether the host drives animation ticks.
 func HostClock() bool {
 	return animState.hostClock
 }
 
-// SetReducedMotion is BK_anim_set_reduced_motion.
+// SetReducedMotion sets the global preference for reduced motion.
 func SetReducedMotion(on bool) {
 	animState.reduced = on
 }
 
-// ReducedMotion is BK_anim_reduced_motion.
+// ReducedMotion reports whether reduced motion is requested.
 func ReducedMotion() bool {
 	return animState.reduced
 }
 
-// SetTimeScale is BK_anim_set_time_scale.
+// SetTimeScale sets the global playback multiplier, ignoring nonpositive values.
 func SetTimeScale(scale float64) {
 	if scale > 0.0 {
 		animState.timeScale = scale
 	}
 }
 
-// SetLagSmoothing is BK_anim_set_lag_smoothing.
+// SetLagSmoothing substitutes adjusted seconds for gaps above threshold; nonpositive thresholds disable it.
 func SetLagSmoothing(threshold, adjusted float64) {
 	if threshold > 0.0 {
 		animState.lagThreshold = threshold
@@ -154,7 +152,7 @@ func SetLagSmoothing(threshold, adjusted float64) {
 	animState.lagAdjusted = max(0.0, adjusted)
 }
 
-// SetWake is BK_anim_set_wake.
+// SetWake installs the callback that requests a frame when playback starts or resumes.
 func SetWake(wake func()) {
 	animState.wake = wake
 }
@@ -185,7 +183,7 @@ func killTween(c *Motion, obj Target, prop int) {
 	}
 }
 
-// KillTarget is BK_anim_kill_target: stop and forget every motion of obj.
+// KillTarget stops tracks for prop on obj, or all its tracks if prop is negative.
 func KillTarget(obj Target, prop int) {
 	obj = targetOwner(obj)
 	if obj == nil {
@@ -236,7 +234,7 @@ func motionExit() {
 	animState.inTick = false
 }
 
-// Exit is BK_anim_exit: free every motion and the pools.
+// Exit stops playback and clears the animation pools.
 func Exit() {
 	motionExit()
 	easeExit()

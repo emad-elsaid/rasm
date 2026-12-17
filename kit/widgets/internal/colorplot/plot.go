@@ -13,7 +13,7 @@ var Channels = [4][4]float32{
 	{0.9, 0.9, 0.9, 1}, {0.95, 0.35, 0.35, 1}, {0.4, 0.85, 0.4, 1}, {0.45, 0.55, 1, 1},
 }
 
-// Outline is outline_rect with an explicit outline color.
+// Outline draws a rectangle border in the supplied color.
 func Outline(rd *kit.Renderer, r kit.Rect, c [4]uint8) {
 	wb := gpu.WidgetBase{
 		Rect:      [4]float32{float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H())},

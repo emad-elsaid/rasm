@@ -20,7 +20,7 @@ type TextMode uint
 const (
 	TextMonochrome     TextMode = 1 << (16 + iota) // Threshold coverage instead of smoothing edges.
 	TextWholeAdvances                              // Round each advance before accumulating the next position.
-	TextLinearCoverage                             // Skip the Blender coverage curve.
+	TextLinearCoverage                             // Skip coverage gamma correction.
 	TextSnap                                       // Round glyph origins without changing the accumulated width.
 	TextHint                                       // Execute the font's TrueType instructions at the requested size.
 	TextLCD                                        // Filter horizontal RGB stripes; display at 1:1 on an RGB panel.

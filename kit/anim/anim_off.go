@@ -1,12 +1,10 @@
 //go:build noanim
 
-// The animation API without the engine (noanim): present but inert (port of anim/anim_off.c).
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package anim
 
-// Ease kinds (BK_EASE_*).
+// Ease kinds.
 const (
 	EaseKindLinear = iota
 	EaseKindPower
@@ -24,7 +22,7 @@ const (
 	EaseKindAnticipate
 )
 
-// How the base curve is used (BK_EASE_*).
+// How the base curve is used.
 const (
 	EaseIn = iota
 	EaseOut
@@ -32,7 +30,7 @@ const (
 	EaseAsIs
 )
 
-// Step positions (BK_STEPS_*).
+// Step positions.
 const (
 	StepsEnd = iota
 	StepsStart
@@ -40,10 +38,10 @@ const (
 	StepsBoth
 )
 
-// EasePoolMax is BK_EASE_POOL_MAX.
+// EasePoolMax limits the number of tables addressable by a 16-bit ID.
 const EasePoolMax = 65535
 
-// Ease is BKEase.
+// Ease describes a curve that maps progress to an interpolated fraction.
 type Ease struct {
 	Kind  uint8
 	Mode  uint8
@@ -51,7 +49,7 @@ type Ease struct {
 	P     [4]float32
 }
 
-// Spring is BKSpring.
+// Spring describes a damped spring and its settling thresholds.
 type Spring struct {
 	Stiffness float32
 	Damping   float32
@@ -61,7 +59,7 @@ type Spring struct {
 	RestSpeed float32
 }
 
-// Inertia is BKInertia.
+// Inertia configures velocity decay and optional spring bounds.
 type Inertia struct {
 	Velocity        float32
 	Power           float32
@@ -72,7 +70,7 @@ type Inertia struct {
 	RestDelta       float32
 }
 
-// Units (BK_UNIT_*).
+// Units.
 const (
 	UnitNone = iota
 	UnitPx
@@ -87,7 +85,7 @@ const (
 	UnitColor
 )
 
-// Fixed property ids (BK_PROP_*).
+// Fixed property ids.
 const (
 	PropX = 1 + iota
 	PropY
@@ -109,21 +107,21 @@ const (
 	PropFixed
 )
 
-// Motion kinds (BK_MOTION_*_KIND).
+// Motion kinds.
 const (
 	MotionTweenKind = iota
 	MotionSpringKind
 	MotionInertiaKind
 )
 
-// Overwrite modes (BK_OVERWRITE_*).
+// Overwrite modes.
 const (
 	OverwriteNone = iota
 	OverwriteAuto
 	OverwriteAll
 )
 
-// Motion events (BK_EV_MOTION_*).
+// Motion events.
 const (
 	EvMotionStart = 1 << iota
 	EvMotionUpdate
@@ -133,19 +131,19 @@ const (
 	EvMotionInterrupt
 )
 
-// MaxMotionRepeat is BK_MOTION_MAX_REPEAT.
+// MaxMotionRepeat caps the number of finite repeats.
 const MaxMotionRepeat = 1000000
 
-// MaxMotionTime is BK_MOTION_MAX_TIME.
+// MaxMotionTime bounds durations and absolute delays in seconds.
 const MaxMotionTime = 1e9
 
-// MotionFn is BKMotionFn.
+// MotionFn receives a motion and the event it triggered.
 type MotionFn func(m *Motion, event int)
 
-// Motion is BKMotion; without the engine there are none.
+// Motion is an inert playback handle in noanim builds.
 type Motion struct{}
 
-// MotionVars is BKMotionVars.
+// MotionVars configures playback, interpolation and callbacks for a motion.
 type MotionVars struct {
 	Duration    float64
 	Delay       float64
@@ -166,7 +164,7 @@ type MotionVars struct {
 	Cleanup     func()
 }
 
-// Track is BKTrack.
+// Track holds the keyframes and interpolation settings for one property.
 type Track struct {
 	Prop    int
 	N       int
@@ -180,7 +178,7 @@ type Track struct {
 	From    bool
 }
 
-// Stagger is BKStagger.
+// Stagger controls how start delays are distributed across targets.
 type Stagger struct {
 	Each      float64
 	Amount    float64
@@ -214,36 +212,36 @@ func EaseBezier(x1, y1, x2, y2 float32) Ease {
 	return Ease{}
 }
 
-// EasePoints is BK_ease_points.
+// EasePoints reports that sampled curves are unavailable.
 func EasePoints(xy [][2]float32) (ease Ease, ok bool) {
 	ease = Ease{}
 
 	return ease, false
 }
 
-// EasePath is BK_ease_path.
+// EasePath reports that path curves are unavailable.
 func EasePath(path string) (ease Ease, ok bool) {
 	ease = Ease{}
 
 	return ease, false
 }
 
-// EaseRegister is BK_ease_register.
+// EaseRegister returns false because curve registration is disabled.
 func EaseRegister(name string, e *Ease) bool {
 	return false
 }
 
-// DefaultSpring is BK_spring_default.
+// DefaultSpring returns a zero spring that settles immediately.
 func DefaultSpring() Spring {
 	return Spring{}
 }
 
-// SpringBounce is BK_spring_bounce.
+// SpringBounce ignores bounce and returns an immediately settled spring.
 func SpringBounce(bounce, visualDuration float32) Spring {
 	return DefaultSpring()
 }
 
-// SpringDuration is BK_spring_duration.
+// SpringDuration ignores duration and returns an immediately settled spring.
 func SpringDuration(duration, bounce, velocity, mass float32) Spring {
 	return DefaultSpring()
 }
@@ -258,44 +256,44 @@ func (s *Spring) Settle(from, to float32) float64 {
 	return 0.0
 }
 
-// DefaultInertia is BK_inertia_default.
+// DefaultInertia stores only the initial velocity.
 func DefaultInertia(velocity float32) Inertia {
 	return Inertia{Velocity: velocity}
 }
 
-// Prop is BK_anim_prop.
+// Prop returns zero because property lookup is disabled.
 func Prop(name string) int {
 	return 0
 }
 
-// PropName is BK_anim_prop_name.
+// PropName returns an empty string for every property.
 func PropName(prop int) string {
 	return ""
 }
 
-// ParseValue is BK_anim_parse_value.
+// ParseValue reports that animation value parsing is unavailable.
 func ParseValue(text string) (value [4]float32, unit, relative int, ok bool) {
 	unit = UnitNone
 
 	return value, unit, relative, false
 }
 
-// DefaultMotionVars is BK_motion_vars_default.
+// DefaultMotionVars returns zero settings in noanim builds.
 func DefaultMotionVars() MotionVars {
 	return MotionVars{}
 }
 
-// ClampRepeat is BK_motion_clamp_repeat.
+// ClampRepeat returns zero because playback is disabled.
 func ClampRepeat(repeat float64) int {
 	return 0
 }
 
-// Normalize is BK_motion_vars_check.
+// Normalize accepts all settings without changing them.
 func (v *MotionVars) Normalize() bool {
 	return true
 }
 
-// MotionDefaults is BK_motion_vars_motion_defaults.
+// MotionDefaults returns zero duration and linear easing.
 func MotionDefaults(nkeys int, custom bool) (duration float64, ease Ease) {
 	return 0, Ease{}
 }
@@ -318,12 +316,12 @@ func Timeline(vars *MotionVars) *Motion {
 	return nil
 }
 
-// Add is BK_timeline_add.
+// Add returns zero without scheduling a child.
 func (tl *Motion) Add(child *Motion, pos string) float64 {
 	return 0.0
 }
 
-// Label is BK_timeline_label.
+// Label returns zero without storing a label.
 func (tl *Motion) Label(name, pos string) float64 {
 	return 0.0
 }
@@ -337,7 +335,7 @@ func (tl *Motion) Call(fn MotionFn, cleanup func(), pos string) float64 {
 	return 0.0
 }
 
-// LabelTime is BK_timeline_label_time.
+// LabelTime returns -1 because no labels are stored.
 func (tl *Motion) LabelTime(name string) float64 {
 	return -1.0
 }
@@ -351,143 +349,143 @@ func StaggerOffsets(s *Stagger, count int) []float64 {
 	return make([]float64, count)
 }
 
-// Play is BK_motion_play.
+// Play has no effect in noanim builds.
 func (m *Motion) Play() {}
 
-// Pause is BK_motion_pause.
+// Pause has no effect in noanim builds.
 func (m *Motion) Pause() {}
 
-// Resume is BK_motion_resume.
+// Resume has no effect in noanim builds.
 func (m *Motion) Resume() {}
 
-// Reverse is BK_motion_reverse.
+// Reverse has no effect in noanim builds.
 func (m *Motion) Reverse() {}
 
-// Restart is BK_motion_restart.
+// Restart has no effect in noanim builds.
 func (m *Motion) Restart() {}
 
-// Seek is BK_motion_seek.
+// Seek returns true in noanim builds.
 func (m *Motion) Seek(time float64) bool {
 	return true
 }
 
-// SetProgress is BK_motion_set_progress.
+// SetProgress returns true in noanim builds.
 func (m *Motion) SetProgress(progress float64) bool {
 	return true
 }
 
-// SetTotalProgress is BK_motion_set_total_progress.
+// SetTotalProgress returns true in noanim builds.
 func (m *Motion) SetTotalProgress(progress float64) bool {
 	return true
 }
 
-// SetTimeScale is BK_motion_set_time_scale.
+// SetTimeScale returns true in noanim builds.
 func (m *Motion) SetTimeScale(scale float64) bool {
 	return true
 }
 
-// Complete is BK_motion_complete.
+// Complete has no effect in noanim builds.
 func (m *Motion) Complete() {}
 
-// Kill is BK_motion_kill.
+// Kill has no effect in noanim builds.
 func (m *Motion) Kill() {}
 
-// Active is BK_motion_is_active.
+// Active returns false in noanim builds.
 func (m *Motion) Active() bool {
 	return false
 }
 
-// Paused is BK_motion_paused.
+// Paused returns false in noanim builds.
 func (m *Motion) Paused() bool {
 	return false
 }
 
-// Reversed is BK_motion_reversed.
+// Reversed returns false in noanim builds.
 func (m *Motion) Reversed() bool {
 	return false
 }
 
-// Time is BK_motion_time.
+// Time returns 0.0 in noanim builds.
 func (m *Motion) Time() float64 {
 	return 0.0
 }
 
-// TotalTime is BK_motion_total_time.
+// TotalTime returns 0.0 in noanim builds.
 func (m *Motion) TotalTime() float64 {
 	return 0.0
 }
 
-// Duration is BK_motion_duration.
+// Duration returns 0.0 in noanim builds.
 func (m *Motion) Duration() float64 {
 	return 0.0
 }
 
-// TotalDuration is BK_motion_total_duration.
+// TotalDuration returns 0.0 in noanim builds.
 func (m *Motion) TotalDuration() float64 {
 	return 0.0
 }
 
-// Progress is BK_motion_progress.
+// Progress returns 1.0 in noanim builds.
 func (m *Motion) Progress() float64 {
 	return 1.0
 }
 
-// TimeScale is BK_motion_time_scale.
+// TimeScale returns 1.0 in noanim builds.
 func (m *Motion) TimeScale() float64 {
 	return 1.0
 }
 
-// Velocity is BK_motion_velocity.
+// Velocity returns 0.0 in noanim builds.
 func (m *Motion) Velocity(prop int) float32 {
 	return 0.0
 }
 
-// Retain is BK_motion_retain.
+// Retain has no effect in noanim builds.
 func (m *Motion) Retain() {}
 
-// Release is BK_motion_release.
+// Release has no effect in noanim builds.
 func (m *Motion) Release() {}
 
-// Tick is BK_anim_tick.
+// Tick returns false in noanim builds.
 func Tick(now float64) bool {
 	return false
 }
 
-// Active is BK_anim_active.
+// Active returns false in noanim builds.
 func Active() bool {
 	return false
 }
 
-// SetReducedMotion is BK_anim_set_reduced_motion.
+// SetReducedMotion has no effect in noanim builds.
 func SetReducedMotion(on bool) {}
 
-// ReducedMotion is BK_anim_reduced_motion.
+// ReducedMotion returns false in noanim builds.
 func ReducedMotion() bool {
 	return false
 }
 
-// SetTimeScale is BK_anim_set_time_scale.
+// SetTimeScale has no effect in noanim builds.
 func SetTimeScale(scale float64) {}
 
-// SetLagSmoothing is BK_anim_set_lag_smoothing.
+// SetLagSmoothing has no effect in noanim builds.
 func SetLagSmoothing(threshold, adjusted float64) {}
 
-// KillTarget is BK_anim_kill_target.
+// KillTarget has no effect in noanim builds.
 func KillTarget(obj Target, prop int) {}
 
-// SetHostClock is BK_anim_set_host_clock.
+// SetHostClock has no effect in noanim builds.
 func SetHostClock(on bool) {}
 
-// SetClock is BK_anim_set_clock.
+// SetClock has no effect in noanim builds.
 func SetClock(now func() float64) {}
 
-// HostClock is BK_anim_host_clock.
+// HostClock returns false in noanim builds.
 func HostClock() bool {
 	return false
 }
 
-// SetWake is BK_anim_set_wake.
+// SetWake has no effect in noanim builds.
 func SetWake(wake func()) {}
 
-// Exit is BK_anim_exit.
+// Exit has no effect in noanim builds.
 func Exit() {}

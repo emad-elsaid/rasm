@@ -1,16 +1,3 @@
-// A screen's arrangement as text: what Blender keeps in a .blend (bScreen's
-// vertbase and areabase, each area's regions), as JSON so hosts can store
-// it anywhere.
-//
-//	{"bui_screen": 1, "size": [w, h], "verts": [[x, y], ...],
-//	 "areas": [{"v": [1, 0, 3, 2], "id": 1, "editor": "3D Viewport",
-//	            "regions": [{"region": "sidebar", "side": "right", "size": 280,
-//	                         "hidden": false}, ...]}, ...]}
-//
-// Restoring makes the screen have the saved areas: children in order take
-// the saved areas, missing ones are created (BK_AREA_NEW), extra ones are
-// closed (BK_AREA_CLOSE). Faithful port of screen_layout.c.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package screenmodel
@@ -36,8 +23,7 @@ func (area *Area) regionRecordFind(typ int) *regionRecord {
 	return nil
 }
 
-// regionWrite writes one entry of an area's "regions"; a record without a
-// side keeps the region's own.
+// regionWrite saves one region, omitting the side to retain its own alignment.
 func regionWrite(b *strings.Builder, nth int, rec *regionRecord) {
 	if nth != 0 {
 		b.WriteString(", {\"region\": ")
@@ -70,7 +56,6 @@ func writeJSONString(b *strings.Builder, s string) {
 	b.WriteByte('"')
 }
 
-// serializeLayout is screen_layout_get.
 func (screen *Screen) serializeLayout() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "{\"bui_screen\": 1, \"size\": [%d, %d], \"verts\": [",
@@ -122,7 +107,7 @@ func (screen *Screen) serializeLayout() string {
 // -- reading -----------------------------------------------------------
 
 func jsonInt(v *orderedjson.Value, fallback int) int {
-	// in int range, or the fallback (the cast of anything else is undefined)
+	// Use the fallback for values outside the int range.
 	if v != nil && v.Kind == orderedjson.Number && v.Num >= math.MinInt32 && v.Num <= math.MaxInt32 {
 		return int(v.Num)
 	}
@@ -130,7 +115,7 @@ func jsonInt(v *orderedjson.Value, fallback int) int {
 	return fallback
 }
 
-// jsonFlag is a flag: the numbers screen_layout_get writes, or a JSON boolean.
+// jsonFlag accepts numeric flags and JSON booleans.
 func jsonFlag(v *orderedjson.Value, fallback int) int {
 	if v != nil && v.Kind == orderedjson.Bool {
 		if v.B {
@@ -168,8 +153,7 @@ func jsonLen(arr *orderedjson.Value) int {
 	return len(arr.Arr)
 }
 
-// layoutValid is layout_valid: every area's corners name saved vertices and
-// make a rectangle; validated before anything changes.
+// layoutValid checks that each area's saved vertices form a rectangle before modifying the screen.
 func layoutValid(verts, areas *orderedjson.Value) bool {
 	nverts, nareas := jsonLen(verts), jsonLen(areas)
 	if nverts < 4 || nareas < 1 {
@@ -218,8 +202,7 @@ func regionRecordApply(node *kit.Base, rec *regionRecord) {
 	RegionSetHidden(node, rec.hidden != 0)
 }
 
-// regionRecordApplyIn applies a pending record; in focus mode the region's
-// saved flag is its fullscreen one too.
+// regionRecordApplyIn also applies the saved visibility to fullscreen state in focus mode.
 func (area *Area) regionRecordApplyIn(node *kit.Base, rec *regionRecord) {
 	regionRecordApply(node, rec)
 	if area.full == ScreenFull {
@@ -230,13 +213,11 @@ func (area *Area) regionRecordApplyIn(node *kit.Base, rec *regionRecord) {
 	}
 }
 
-// freePendingRegions is area_free_pending_regions.
 func (area *Area) freePendingRegions() {
 	area.pendingRegions = nil
 }
 
-// restoreRegions is area_restore_regions: applies (and drops) the saved
-// region records whose regions the area has by now.
+// restoreRegions applies and discards saved records for regions that now exist.
 func (area *Area) restoreRegions() {
 	kept := area.pendingRegions[:0]
 	for i := range area.pendingRegions {
@@ -289,7 +270,7 @@ func (area *Area) regionFromJSON(r *orderedjson.Value) {
 	}
 }
 
-// restoreLayout is screen_layout_set: true when the text is a layout.
+// restoreLayout restores areas in child order, creating missing areas and closing extras.
 func (screen *Screen) restoreLayout(text string) bool {
 	root, err := orderedjson.Parse([]byte(text))
 	if err != nil {
@@ -303,8 +284,7 @@ func (screen *Screen) restoreLayout(text string) bool {
 	nareas := jsonLen(areas)
 	nverts := jsonLen(verts)
 
-	// Leave maximized / focus mode first: that gives the hidden areas and
-	// regions back.
+	// Exit maximize or focus mode to restore hidden areas and regions first.
 	for _, other := range screen.areas {
 		if other.full != 0 {
 			screen.stateApply(other, other.full)

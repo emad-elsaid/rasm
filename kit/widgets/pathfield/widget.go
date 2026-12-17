@@ -34,7 +34,7 @@ func New(label, value string, o Opt) *PathField {
 	return root
 }
 
-// PathFieldValue is upstream's value.
+// PathFieldValue returns the text in the path field.
 func PathFieldValue(n *PathField) string {
 	if n != nil && n.field != nil {
 		return n.field.Text
@@ -62,7 +62,7 @@ func PathFieldDirectory(n *PathField) bool {
 	return n != nil && n.directory
 }
 
-// PathFieldBrowse runs the folder button, upstream's PathField.browse.
+// PathFieldBrowse activates the field's folder button.
 func PathFieldBrowse(n *PathField) {
 	if n == nil {
 		return

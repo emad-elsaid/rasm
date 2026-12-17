@@ -73,7 +73,7 @@ func TestCitemSame(t *testing.T) {
 		require.False(t, citemSame(&ci, &v))
 	}
 
-	// copied RGBA buffers always redraw, as the C's rgba buffers do
+	// Copied RGBA buffers always redraw.
 	rgba := &CanvasItem{
 		ID: 1, Type: ItemImage, Coords: []float32{0, 0, 8, 8},
 		RGBA: make([]byte, 4*4*4), IW: 4, IH: 4,
@@ -140,7 +140,7 @@ func TestCanvas_Hit(t *testing.T) {
 	require.Same(t, c.BaseWidget(), c.Hit(20, 20))
 	require.Nil(t, c.Hit(60, 60))
 
-	// a hidden or no_hit item lets the pointer through
+	// Hidden items and items excluded from hit testing let the pointer through.
 	c.SetItem(&CanvasItem{
 		ID: 1, Type: ItemRect, Coords: []float32{10, 10, 40, 40},
 		Fill: [4]float32{1, 0, 0, 1}, NoHit: 1,
@@ -153,7 +153,7 @@ func TestCanvas_Hit(t *testing.T) {
 }
 
 func TestPixmapFromRGBA(t *testing.T) {
-	// imb_premultiply_rgba: 128*1+128 = 256, +1 >> 8 = 1 (truncating would give 0)
+	// Rounding 128/255 gives 1; truncation would give 0.
 	pm := pixmapFromRGBA([]byte{128, 0, 0, 1}, 1, 1)
 	require.NotNil(t, pm)
 	require.Equal(t, uint32(0x01010000), pm.PX[0])

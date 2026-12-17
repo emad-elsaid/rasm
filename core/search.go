@@ -1,8 +1,3 @@
-// Blender's fuzzy string search: the engine behind menu search
-// ("ad cu" finds Add Cube) and search fields. Faithful port of
-// upstream core/intern/string_search.cc, BLI_string_search.hh, and the
-// recent-searches cache from kit/intern/blender/interface_string_search.cc.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package core
@@ -18,7 +13,7 @@ import (
 
 const menuArrowSep = "▸"
 
-// SearchItem is one registered search candidate (SearchItem).
+// SearchItem represents a registered search candidate.
 type searchItem[T any] struct {
 	userData     T
 	words        []string
@@ -38,8 +33,7 @@ type RecentCache struct {
 	LogicalTimeByStr map[string]int
 }
 
-// MainWordsHeuristic picks which word group gets search priority
-// (MainWordsHeuristic): menu paths have one group per menu level.
+// MainWordsHeuristic selects which menu path groups receive search priority.
 type MainWordsHeuristic int
 
 // Search can prioritize the first, last or all menu path groups.
@@ -49,9 +43,8 @@ const (
 	HeuristicAll
 )
 
-// countCodePoints is BLI_strnlen_utf8 over the whole string.
 func countCodePoints(str string) int {
-	// BLI_strnlen_utf8: stop at NUL, and drop a sequence that crosses the end
+	// Stop at NUL and ignore a truncated final sequence.
 	n := 0
 
 	for i := 0; i < len(str); {
@@ -83,9 +76,7 @@ func countCodePoints(str string) int {
 	return n
 }
 
-// DamerauLevenshtein is damerau_levenshtein_distance: the minimal
-// number of deletions, insertions, substitutions and transpositions,
-// counted per code point.
+// DamerauLevenshtein computes the restricted edit distance (optimal string alignment) between rune sequences.
 func DamerauLevenshtein(a, b string) int {
 	return runeDistance([]rune(a), []rune(b))
 }
@@ -129,8 +120,7 @@ func runeDistance(source, target []rune) int {
 	return previous[len(target)]
 }
 
-// GetFuzzyMatchErrors is get_fuzzy_match_errors: -1 when there is no
-// reasonably good match, otherwise the number of errors in the match.
+// GetFuzzyMatchErrors returns the match error count or -1 if no match is close enough.
 func GetFuzzyMatchErrors(query, full string) int {
 	// a perfect partial match returns immediately
 	if strings.Contains(full, query) {
@@ -188,9 +178,7 @@ func GetFuzzyMatchErrors(query, full string) int {
 	}
 }
 
-// ExtractNormalizedWords splits a string into words and lowercases them
-// (extract_normalized_words). Separators are space, dash, underscore,
-// slash and the menu arrow; each arrow starts a new word group.
+// ExtractNormalizedWords lowercases words split on spaces, dashes, underscores, slashes and menu arrows, starting a group at each arrow.
 func ExtractNormalizedWords(str string) (words []string, wordGroupIDs []int) {
 	isSeparator := func(u rune) bool {
 		return u == ' ' || u == '-' || u == '_' || u == '/'

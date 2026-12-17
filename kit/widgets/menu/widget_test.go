@@ -292,7 +292,7 @@ func TestMenuFilterWalk(t *testing.T) {
 	long := strings.Repeat("x", 400)
 	out := menuFilterWalk(nil, []kit.MenuItem{{Text: long, Sub: []kit.MenuItem{{Text: long}}}}, "", true)
 	require.Len(t, out, 1)
-	require.Len(t, out[0].Text, 511) // snprintf full[512]
+	require.Len(t, out[0].Text, 511)
 
 	out = menuFilterWalk(nil, []kit.MenuItem{{Text: strings.Repeat("y", 600)}}, "", true)
 	require.Len(t, out, 1)

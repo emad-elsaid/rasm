@@ -11,7 +11,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-// WM is bk_wl_window_wm: min/max size, maximize, minimize, hide, move.
+// WM applies supported window requests, including size limits, state changes and interactive moves.
 func (w *Window) WM(key string, a, b float64) {
 	if w == nil {
 		return
@@ -134,7 +134,7 @@ func (w *Window) changeLayer(a, b float64) {
 	}
 }
 
-// WMGet is bk_wl_window_wm_get.
+// WMGet queries screen size, scale, surface-relative pointer position, layer or state.
 func (w *Window) WMGet(key string) (float64, float64, bool) {
 	h := &g
 

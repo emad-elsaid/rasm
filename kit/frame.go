@@ -2,7 +2,7 @@
 
 package kit
 
-// Geometry managers (BK_GEOM_*).
+// Geometry managers.
 const (
 	GeomNone = iota
 	GeomPack
@@ -10,7 +10,7 @@ const (
 	GeomPlace
 )
 
-// Anchors (BK_ANCHOR_*).
+// Anchors.
 const (
 	AnchorN = 1
 	AnchorS = 2
@@ -34,7 +34,7 @@ func (n *Base) SetGeometry(g Geom) {
 	n.Relayout()
 }
 
-// Image fit modes (BK_FIT_*).
+// Image fit modes.
 const (
 	FitFill = iota
 	FitContain

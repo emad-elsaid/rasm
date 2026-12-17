@@ -1,9 +1,5 @@
 //go:build linux && !js
 
-// Vulkan ABI subset: the enums, structs and sizes the presenter needs.
-// Field order and types mirror vulkan_core.h so Go's layout rules
-// give the same offsets; size_test.go pins every struct.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package vulkan
@@ -152,8 +148,6 @@ const (
 	debugTypePerformance = 0x00000004
 )
 
-// Vulkan structs. Field order and types mirror the headers; unused slots
-// stay as padding so sizes and offsets match the C ABI.
 type applicationInfo struct {
 	SType              uint32
 	PNext              unsafe.Pointer

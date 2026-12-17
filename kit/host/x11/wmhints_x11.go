@@ -16,7 +16,7 @@ import (
 	"github.com/jezek/xgb/xproto"
 )
 
-// wmMessage is wm_message: an EWMH client message about the window, to the root.
+// wmMessage sends an EWMH client message about the window to the root.
 func (w *Window) wmMessage(typ string, l0, l1, l2, l3, l4 int64) {
 	atom, err := internAtom(w.conn, typ)
 	if err != nil {
@@ -34,8 +34,7 @@ func (w *Window) wmMessage(typ string, l0, l1, l2, l3, l4 int64) {
 		xproto.EventMaskSubstructureRedirect|xproto.EventMaskSubstructureNotify, string(ev.Bytes()))
 }
 
-// netWmState is net_wm_state: add/remove up to two _NET_WM_STATE properties. A
-// window still unmapped has them set directly (EWMH), so an add is appended.
+// netWmState changes up to two _NET_WM_STATE atoms, appending additions directly before mapping.
 func (w *Window) netWmState(add bool, prop1, prop2 string) {
 	attrs, err := xproto.GetWindowAttributes(w.conn, w.xid).Reply()
 	if err == nil && attrs != nil && attrs.MapState == xproto.MapStateUnmapped {
@@ -78,7 +77,7 @@ func (w *Window) appendState(prop1, prop2 string) {
 		xproto.AtomAtom, 32, uint32(len(atoms)/4), atoms)
 }
 
-// motifFrame is motif_frame: _MOTIF_WM_HINTS decorations on or off.
+// motifFrame toggles decorations through _MOTIF_WM_HINTS.
 func (w *Window) motifFrame(show bool) {
 	if w.xid == 0 {
 		return
@@ -101,7 +100,7 @@ func motifHintBytes(show bool) []byte {
 	return data
 }
 
-// wmState is BK_CLAMP((int)a, 0, 3) for the "state" request.
+// wmState truncates the state request and clamps it to 0 through 3.
 func wmState(a float64) int {
 	state := int(a)
 	if state < 0 {
@@ -126,7 +125,7 @@ func opacityValue(a float64) (uint32, bool) {
 	return uint32(a*float64(0xffffffff) + 0.5), true
 }
 
-// sizeHints is XGetWMNormalHints: the 18 WM_SIZE_HINTS words, zero when absent.
+// sizeHints reads the 18 WM_SIZE_HINTS words, returning zeros if absent.
 func sizeHints(conn *xgb.Conn, xid xproto.Window) []int32 {
 	hints := make([]int32, 18)
 	reply, err := xproto.GetProperty(conn, false, xid, xproto.AtomWmNormalHints,
@@ -142,7 +141,7 @@ func sizeHints(conn *xgb.Conn, xid xproto.Window) []int32 {
 	return hints
 }
 
-// applySizeHints is the minsize / maxsize / resizable branch of BK_window_wm.
+// applySizeHints updates minimum, maximum and fixed window dimensions.
 func applySizeHints(key string, a, b float64, scale float32, curW, curH int, hints []int32) {
 	switch key {
 	case "minsize":
@@ -176,10 +175,7 @@ func applySizeHints(key string, a, b float64, scale float32, curW, curH int, hin
 	}
 }
 
-// WM is BK_window_wm: "pos", "minsize", "maxsize", "resizable", "topmost",
-// "alpha", "override", "state", "lift", "lower", "focus", "move",
-// "transparent". alpha uses the _NET_WM_WINDOW_OPACITY hint (the C X11 host
-// ignores it); transparent makes the window again on a 32-bit ARGB visual.
+// WM applies window manager requests, using _NET_WM_WINDOW_OPACITY for alpha and a new ARGB window for transparency.
 func (w *Window) WM(key string, a, b float64) {
 	if w == nil {
 		return
@@ -354,7 +350,7 @@ func ensureHostDisplay() {
 	})
 }
 
-// WMGet is BK_window_wm_get: "pos", "state", "screen", "pointer", "scale".
+// WMGet queries position, state, screen size, pointer coordinates or scale.
 func (w *Window) WMGet(key string) (float64, float64, bool) {
 	if w == nil {
 		return displayInfo(key)

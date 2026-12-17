@@ -1,14 +1,12 @@
 //go:build !noanim
 
-// Motion playback controls (port of anim/motion.c).
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package anim
 
 // Controls.
 
-// Play is BK_motion_play.
+// Play starts forward playback from the current position.
 func (m *Motion) Play() {
 	if m == nil || m.killed {
 		return
@@ -20,7 +18,7 @@ func (m *Motion) Play() {
 	wake(m)
 }
 
-// Pause is BK_motion_pause.
+// Pause suspends playback at the current position.
 func (m *Motion) Pause() {
 	if m != nil && !m.paused {
 		reanchor(m)
@@ -28,7 +26,7 @@ func (m *Motion) Pause() {
 	}
 }
 
-// Resume is BK_motion_resume.
+// Resume continues paused playback in its previous direction.
 func (m *Motion) Resume() {
 	if m != nil && m.paused && !m.killed {
 		ensurePlaced(m)
@@ -38,7 +36,7 @@ func (m *Motion) Resume() {
 	}
 }
 
-// Reverse is BK_motion_reverse.
+// Reverse switches direction and starts playback.
 func (m *Motion) Reverse() {
 	if m == nil || m.killed {
 		return
@@ -50,7 +48,7 @@ func (m *Motion) Reverse() {
 	wake(m)
 }
 
-// Seek is BK_motion_seek.
+// Seek renders at the given time in seconds, clamped to the motion, and rejects nonfinite times.
 func (m *Motion) Seek(time float64) bool {
 	if !isFinite64(time) {
 		return false
@@ -66,7 +64,7 @@ func (m *Motion) Seek(time float64) bool {
 	return true
 }
 
-// Restart is BK_motion_restart.
+// Restart starts forward playback from time zero.
 func (m *Motion) Restart() {
 	if m == nil || m.killed {
 		return
@@ -78,7 +76,7 @@ func (m *Motion) Restart() {
 	wake(m)
 }
 
-// SetProgress is BK_motion_set_progress: progress of one iteration.
+// SetProgress seeks within the current iteration using a fraction clamped to [0, 1].
 func (m *Motion) SetProgress(progress float64) bool {
 	if !isFinite64(progress) {
 		return false
@@ -95,7 +93,7 @@ func (m *Motion) SetProgress(progress float64) bool {
 	return true
 }
 
-// SetTotalProgress is BK_motion_set_total_progress.
+// SetTotalProgress seeks across all repeats, or one iteration for endless playback.
 func (m *Motion) SetTotalProgress(progress float64) bool {
 	if !isFinite64(progress) {
 		return false
@@ -112,7 +110,7 @@ func (m *Motion) SetTotalProgress(progress float64) bool {
 	return true
 }
 
-// SetTimeScale is BK_motion_set_time_scale.
+// SetTimeScale applies a positive playback multiplier and rejects nonfinite values.
 func (m *Motion) SetTimeScale(scale float64) bool {
 	if !isFinite64(scale) {
 		return false
@@ -128,7 +126,7 @@ func (m *Motion) SetTimeScale(scale float64) bool {
 	return true
 }
 
-// Complete is BK_motion_complete: to its end now.
+// Complete pauses at the end, or after one iteration for endless playback.
 func (m *Motion) Complete() {
 	if m != nil && !m.killed {
 		total := m.TotalDuration()
@@ -141,7 +139,7 @@ func (m *Motion) Complete() {
 	}
 }
 
-// Kill is BK_motion_kill: stopped where it is, out of its timeline.
+// Kill stops the motion and its children in place and detaches them from their timelines.
 func (m *Motion) Kill() {
 	if m == nil || m.killed {
 		return
@@ -166,7 +164,7 @@ func (m *Motion) Kill() {
 	detach(m)
 }
 
-// Active is BK_motion_is_active.
+// Active reports whether the motion is playing within its scheduled interval.
 func (m *Motion) Active() bool {
 	if m == nil || m.parent == nil || m.paused || m.killed {
 		return false
@@ -176,17 +174,17 @@ func (m *Motion) Active() bool {
 	return t >= 0.0 && t < m.TotalDuration()
 }
 
-// Paused is BK_motion_paused.
+// Paused reports whether playback is suspended.
 func (m *Motion) Paused() bool {
 	return m != nil && m.paused
 }
 
-// Reversed is BK_motion_reversed.
+// Reversed reports whether playback runs backward.
 func (m *Motion) Reversed() bool {
 	return m != nil && m.reversed
 }
 
-// TotalTime is BK_motion_total_time.
+// TotalTime returns the playhead position in seconds including repeats.
 func (m *Motion) TotalTime() float64 {
 	if m == nil {
 		return 0.0
@@ -195,7 +193,7 @@ func (m *Motion) TotalTime() float64 {
 	return m.t
 }
 
-// Time is BK_motion_time: the motion's own time, without repeats.
+// Time returns the playhead position within the current iteration in seconds.
 func (m *Motion) Time() float64 {
 	if m == nil {
 		return 0.0
@@ -205,7 +203,7 @@ func (m *Motion) Time() float64 {
 	return it
 }
 
-// Progress is BK_motion_progress.
+// Progress returns the fraction of the current iteration, or one for zero duration.
 func (m *Motion) Progress() float64 {
 	if m != nil && m.dur > 0.0 {
 		return m.Time() / m.dur
@@ -214,7 +212,7 @@ func (m *Motion) Progress() float64 {
 	return 1.0
 }
 
-// TimeScale is BK_motion_time_scale.
+// TimeScale returns the playback speed multiplier.
 func (m *Motion) TimeScale() float64 {
 	if m == nil {
 		return 1.0
@@ -223,7 +221,7 @@ func (m *Motion) TimeScale() float64 {
 	return m.ts
 }
 
-// Velocity is BK_motion_velocity: a property's velocity now (units per second).
+// Velocity returns the property's current rate of change in units per second.
 func (m *Motion) Velocity(prop int) float32 {
 	if m == nil || m.timeline {
 		return 0.0

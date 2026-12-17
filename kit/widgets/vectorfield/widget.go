@@ -24,7 +24,7 @@ type VectorField struct {
 func New(title string, value []float64, o Opt) *VectorField {
 	axes := []rune(o.Axes)
 	if len(axes) == 0 {
-		axes = []rune("XYZW") // upstream's default; Go cannot tell "" from omitted
+		axes = []rune("XYZW")
 	}
 
 	w := &VectorField{fields: make([]*number.Number, len(value)), onChange: o.OnChange}

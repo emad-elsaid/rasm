@@ -20,8 +20,8 @@ changing behavior, read the C source first.
    results of `BK_spring_eval`. Use `_` for an unwanted result.
 4. Preserve arithmetic, callback order and resource lifetimes. Expand chained
    C expressions into explicit steps so reads and writes happen in order.
-5. Every deliberate substitution gets a one-line comment referencing the C
-   original. No multiline comments.
+5. Keep comments to one short line about current Go behavior. Leave upstream
+   file names and symbols out of source comments.
 6. After a ported file: `gofmt`, `go vet`, tests green.
 7. Update the checklist and deviations in `ARCHITECTURE.md`.
 8. After a set of changes, review the port against the C source and fix what it
@@ -30,8 +30,8 @@ changing behavior, read the C source first.
 ## Reference API
 
 The widget API follows the component API of upstream BUI's Python binding
-(`../BUI/bindings/python`). Comments mentioning "upstream" are provenance for
-porting fidelity; the Go docs describe the Go behavior.
+(`../BUI/bindings/python`). See `ARCHITECTURE.md` for the source mapping and
+deliberate substitutions.
 
 ## Substitutions
 

@@ -1,11 +1,10 @@
-// Build accessibility trees from widget roles and items, as in kit/intern/a11y/a11y.c.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
 
 import "sync/atomic"
 
-// Roles (BK_ROLE_*): what a node is, as WAI-ARIA and AccessKit have it.
+// Accessibility roles describe what a node represents.
 const (
 	RoleGeneric = iota
 	RoleWindow
@@ -85,7 +84,7 @@ const (
 	RoleCount
 )
 
-// States and abilities (BK_A11Y_*). A state needs its ability.
+// Each accessibility state requires its corresponding capability.
 const (
 	A11yFocusable = 1 << iota
 	A11yFocused
@@ -114,10 +113,10 @@ const (
 	A11yDefault
 )
 
-// A11yFlagsAll is BK_A11Y_FLAGS_ALL.
+// A11yFlagsAll masks all supported accessibility states and capabilities.
 const A11yFlagsAll = (1 << 25) - 1
 
-// Actions a reader asks for (BK_A11Y_*).
+// Actions available to screen readers.
 const (
 	A11yClick = iota // the default action
 	A11yFocus
@@ -131,8 +130,7 @@ const (
 	A11yActionCount
 )
 
-// A11yNode is BKA11yNode: one node of a flat tree, a parent before its
-// children and siblings in reading order.
+// A11yNode represents a flat tree entry with parents before children and siblings in reading order.
 type A11yNode struct {
 	ID          uint64 // a subtree: the host's key, nonzero and unique in it
 	Parent      int32  // index of the parent; -1: a child of the subtree's holder
@@ -154,7 +152,7 @@ type A11ySub struct {
 	Nodes []A11yNode
 }
 
-// A11yRequest is BKA11yRequest: what a screen reader asks for.
+// A11yRequest describes a screen reader action on a tree node.
 type A11yRequest struct {
 	ID     uint64
 	Action int     // A11yClick ...
@@ -175,8 +173,7 @@ func (f A11yBridgeFunc) Update(nodes []A11yNode, focus uint64) {
 	f(nodes, focus)
 }
 
-// The C uses the node's address; Go gives every node a creation id, so the
-// tree is deterministic while it lives (deviation: no address in ids).
+// Creation IDs stay stable for the lifetime of each node.
 var a11ySeq uint64
 
 // NewA11yID allocates a node creation id for the a11y tree.

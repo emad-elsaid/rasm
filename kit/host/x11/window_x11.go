@@ -1,6 +1,5 @@
 //go:build linux
 
-// X11 window host over xgb; port of upstream kit_window_x11.c.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package x11
@@ -35,11 +34,7 @@ type windowAtoms struct {
 	wmChangeState                             xproto.Atom
 }
 
-// BK_MAX_TIMERS
-
-// the C's 300.0 ms clipboard wait
-
-// Window is BKWindow: one X11 toplevel and its frame loop.
+// Window manages an X11 top-level window and its frame loop.
 type Window struct {
 	conn   *xgb.Conn
 	setup  *xproto.SetupInfo
@@ -108,7 +103,7 @@ type Window struct {
 	lastPressKey     xproto.Keycode
 }
 
-// Supported is BK_window_supported: an X11 display can be opened.
+// Supported reports whether an X11 display can be opened.
 func Supported() bool {
 	if os.Getenv("DISPLAY") == "" {
 		return false
@@ -122,8 +117,7 @@ func Supported() bool {
 	return true
 }
 
-// Host state is process-wide as the C's g_* statics: the loop, quit, keep-alive,
-// stop check and the wake pipe. Run stays per-window (documented deviation).
+// Window loops share process-wide quit, keep-alive, stop and wake state.
 var (
 	hostMu        sync.Mutex
 	hostWindows   = map[*Window]struct{}{}
@@ -137,7 +131,7 @@ var (
 	hostScale     = float32(1)
 )
 
-// displayScale is display_scale: BUI_UI_SCALE, else Xft.dpi over 96.
+// displayScale uses BUI_UI_SCALE or falls back to Xft.dpi divided by 96.
 func displayScale(conn *xgb.Conn, screen *xproto.ScreenInfo) float32 {
 	if env := os.Getenv("BUI_UI_SCALE"); env != "" {
 		if v, err := strconv.ParseFloat(env, 32); err == nil && v > 0 {
@@ -154,13 +148,13 @@ func displayScale(conn *xgb.Conn, screen *xproto.ScreenInfo) float32 {
 	}
 	scale := float32(dpi / 96.0)
 	if scale < 1 {
-		scale = 1 // BK_MAX(1.0f, dpi / 96.0f)
+		scale = 1
 	}
 
 	return scale
 }
 
-// resourceManagerString is XResourceManagerString: the RESOURCE_MANAGER property.
+// resourceManagerString reads the RESOURCE_MANAGER property.
 func resourceManagerString(conn *xgb.Conn, root xproto.Window) (string, bool) {
 	reply, err := xproto.GetProperty(conn, false, root, xproto.AtomResourceManager,
 		xproto.AtomString, 0, 1<<20).Reply()
@@ -171,7 +165,7 @@ func resourceManagerString(conn *xgb.Conn, root xproto.Window) (string, bool) {
 	return string(reply.Value), true
 }
 
-// parseXftDPI is XrmGetResource("Xft.dpi", "Xft.Dpi") over the resource string.
+// parseXftDPI extracts Xft.dpi from the resource database.
 func parseXftDPI(rms string) (float64, bool) {
 	for line := range strings.SplitSeq(rms, "\n") {
 		line = strings.TrimSpace(line)
@@ -244,7 +238,7 @@ func internAtoms(conn *xgb.Conn) (windowAtoms, error) {
 	return a, nil
 }
 
-// NewWindow is BK_window_new: connect, create the toplevel, install the host.
+// NewWindow creates an X11 top-level window and installs it as the context host.
 func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, error) {
 	conn, err := xgb.NewConn()
 	if err != nil {
@@ -319,7 +313,7 @@ func initWindow(
 	}
 }
 
-// findARGBVisual is XMatchVisualInfo(screen, 32, TrueColor).
+// findARGBVisual looks for a 32-bit TrueColor visual.
 func findARGBVisual(screen *xproto.ScreenInfo) (xproto.VisualInfo, bool) {
 	for i := range screen.AllowedDepths {
 		d := &screen.AllowedDepths[i]
@@ -417,14 +411,14 @@ func (w *Window) CanSchedule() bool {
 	return true
 }
 
-// SetCallbacks is BK_window_set_callbacks.
+// SetCallbacks replaces the callbacks for window events.
 func (w *Window) SetCallbacks(cb kit.WindowCallbacks) {
 	w.mu.Lock()
 	w.cb = cb
 	w.mu.Unlock()
 }
 
-// Show is BK_window_show.
+// Show maps the window and schedules a redraw.
 func (w *Window) Show() {
 	w.mu.Lock()
 	xid := w.xid
@@ -437,7 +431,7 @@ func (w *Window) Show() {
 	w.scheduleRender()
 }
 
-// Close is BK_window_close: the X window goes; the Go object stays usable.
+// Close destroys the X window but leaves the Window object usable.
 func (w *Window) Close() {
 	w.mu.Lock()
 	if w.closed {
@@ -465,11 +459,11 @@ func (w *Window) Close() {
 		}
 		w.sync()
 	}
-	// close_window does not quit: Run ends when no window is open (keep-alive aside).
+	// Closing a window ends its loop unless keep-alive is enabled.
 	w.wakeLoop()
 }
 
-// Free is BK_window_free.
+// Free closes the window and its X11 connection and restores the previous host.
 func (w *Window) Free() {
 	if w == nil {
 		return
@@ -500,7 +494,7 @@ func (w *Window) Free() {
 	}
 }
 
-// IsOpen is BK_window_is_open.
+// IsOpen reports whether the window still has a live X11 ID.
 func (w *Window) IsOpen() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -508,7 +502,7 @@ func (w *Window) IsOpen() bool {
 	return !w.closed && w.xid != 0
 }
 
-// SetTitle is BK_window_set_title.
+// SetTitle stores the title and updates the X window if open.
 func (w *Window) SetTitle(title string) {
 	w.mu.Lock()
 	xid := w.xid
@@ -519,7 +513,7 @@ func (w *Window) SetTitle(title string) {
 	}
 }
 
-// SetSize is BK_window_set_size; width and height are logical pixels.
+// SetSize resizes the window in logical pixels.
 func (w *Window) SetSize(width, height int) {
 	w.mu.Lock()
 	xid := w.xid
@@ -538,7 +532,7 @@ func (w *Window) SetSize(width, height int) {
 	w.wakeLoop()
 }
 
-// GetSize is BK_window_get_size, in physical pixels as the C returns them.
+// GetSize returns the dimensions in physical pixels, or two zeros if closed.
 func (w *Window) GetSize() (int, int) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -549,12 +543,12 @@ func (w *Window) GetSize() (int, int) {
 	return w.w, w.h
 }
 
-// Raster is BK_window_raster.
+// Raster returns the window's raster for drawing frames.
 func (w *Window) Raster() *gpu.Raster {
 	return w.raster
 }
 
-// Renderer is the window context's frame state (the kit's bk_draw).
+// Renderer returns the window context's frame state.
 func (w *Window) Renderer() *kit.Renderer {
 	return w.ctx.RD
 }
@@ -633,7 +627,7 @@ func (w *Window) GPUErr() error {
 	return w.gpuErr
 }
 
-// Frames is BK_window_frames.
+// Frames returns the number of frames rendered by this window.
 func (w *Window) Frames() int {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -641,7 +635,7 @@ func (w *Window) Frames() int {
 	return w.frames
 }
 
-// Handle is BK_window_handle: the X11 Window id.
+// Handle returns the X11 window ID or zero if closed.
 func (w *Window) Handle() uint32 {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -649,19 +643,16 @@ func (w *Window) Handle() uint32 {
 	return uint32(w.xid)
 }
 
-// -- window manager requests (GHOST_WindowX11 / EWMH) --
-
-// SetProgress is BK_window_set_progress. X11 has no taskbar progress; upstream
-// uses the D-Bus launcher entry (kit/intern/shell), deferred with the shell.
+// SetProgress returns false because this host lacks taskbar progress support.
 func (w *Window) SetProgress(state int, value float32) bool {
 	return false
 }
 
-// RenderNow is BK_window_render_now.
+// RenderNow draws an open window immediately, even outside the event loop.
 func (w *Window) RenderNow() {
 	w.mu.Lock()
 	xid := w.xid
-	if xid != 0 { // render_window consumes the pending flags
+	if xid != 0 {
 		w.renderPending = false
 		w.full = false
 	}
@@ -669,23 +660,21 @@ func (w *Window) RenderNow() {
 	if xid == 0 {
 		return
 	}
-	w.render(true) // C renders inline, loop or not
+	w.render(true)
 	w.sync()
 }
 
-// RequestFrame is BK_window_request_frame.
+// RequestFrame schedules a frame with an optional 60 Hz cap.
 func (w *Window) RequestFrame(vsync bool) {
 	w.mu.Lock()
 	w.renderPending = true
 	w.wantFrame = true
-	w.frameVsync = vsync // frame_due is left alone, as the C
+	w.frameVsync = vsync // Keep the current frame deadline.
 	w.mu.Unlock()
 	w.wakeLoop()
 }
 
-// Run is BK_window_run: one loop until the window closes or Quit. A window
-// with keep-alive runs on with no X window (the C loop is process-wide; this
-// loop is per-window, so a multi-window app runs one loop per window).
+// Run processes events for this window until Quit or closure without keep-alive.
 func (w *Window) Run() {
 	w.mu.Lock()
 	if w.running {
@@ -736,12 +725,12 @@ func (w *Window) RunFor(d time.Duration) {
 	w.Run()
 }
 
-// Pump is BK_window_pump: handle what is pending and return the open windows.
+// Pump services windows without active loops and returns the number of open windows.
 func (w *Window) Pump() int {
 	if w != nil && !w.isRunning() {
 		w.pumpOne()
 	}
-	// C's pump turns every open window; Go keeps one connection per window
+	// Each window has its own X11 connection.
 	hostMu.Lock()
 
 	all := make([]*Window, 0, len(hostWindows))
@@ -767,7 +756,6 @@ func (w *Window) Running() bool {
 	return w.running
 }
 
-// openWindowCount is g_open: the process's open windows.
 func openWindowCount() int {
 	hostMu.Lock()
 
@@ -787,7 +775,7 @@ func openWindowCount() int {
 	return n
 }
 
-// Quit is BK_window_quit for this window's loop: a close or RunFor timeout.
+// Quit asks this window's event loop to stop.
 func (w *Window) Quit() {
 	w.mu.Lock()
 	w.quitting = true
@@ -795,7 +783,7 @@ func (w *Window) Quit() {
 	w.wakeLoop()
 }
 
-// Quit is BK_window_quit: every running loop stops.
+// Quit asks all X11 window loops to stop.
 func Quit() {
 	hostMu.Lock()
 	hostQuit = true
@@ -815,7 +803,7 @@ func Quit() {
 	}
 }
 
-// KeepAlive is the g_keep_alive read: the loop runs with no windows open.
+// KeepAlive reports whether the loop continues without an open window.
 func KeepAlive() bool {
 	hostMu.Lock()
 	defer hostMu.Unlock()
@@ -823,14 +811,14 @@ func KeepAlive() bool {
 	return hostKeepAlive
 }
 
-// SetKeepAlive is BK_window_set_keep_alive.
+// SetKeepAlive controls whether the loop continues without an open window.
 func SetKeepAlive(on bool) {
 	hostMu.Lock()
 	hostKeepAlive = on
 	hostMu.Unlock()
 }
 
-// StopCheck is the g_stop read.
+// StopCheck returns the current loop stop predicate, or nil if unset.
 func StopCheck() func() bool {
 	hostMu.Lock()
 	defer hostMu.Unlock()
@@ -838,15 +826,14 @@ func StopCheck() func() bool {
 	return hostStop
 }
 
-// SetStopCheck is BK_window_set_stop_check.
+// SetStopCheck sets the loop stop predicate or clears it with nil.
 func SetStopCheck(stop func() bool) {
 	hostMu.Lock()
 	hostStop = stop
 	hostMu.Unlock()
 }
 
-// WakeInit is BK_window_wake_init: cb runs on the loop's thread soon after a
-// Wake (coalesced). Go channels need no pipe setup, so it is always ready.
+// WakeInit registers the loop callback for coalesced wake requests and always returns true.
 func WakeInit(cb func()) bool {
 	hostMu.Lock()
 	hostWakeCB = cb
@@ -855,7 +842,7 @@ func WakeInit(cb func()) bool {
 	return true
 }
 
-// Wake is BK_window_wake: thread-safe, wakes the loop to call its wake callback.
+// Wake signals the event loop from any goroutine.
 func Wake() {
 	select {
 	case hostWake <- struct{}{}:
@@ -863,11 +850,7 @@ func Wake() {
 	}
 }
 
-// Touch is a touch contact for the window's context, the host seam of
-// BK_touch. XInput 2 delivery is a documented host gap: xgb reads fixed
-// 32-byte events and its GeGenericEvent drops the XI2 event body, so a
-// binding that owns an XI2 connection (or another toolkit) forwards its
-// contacts here. x, y are window pixels as Motion takes them.
+// Touch forwards an external touch contact in window pixels because xgb drops XInput 2 event bodies.
 func (w *Window) Touch(id, phase int, x, y float32, timeMs float64, mods int) int {
 	if w == nil || w.ctx == nil {
 		return 0
@@ -895,8 +878,7 @@ func (win *Window) start() {
 	go win.readEvents()
 }
 
-// createXID is create_xid: the X window, with the root visual or a 32-bit ARGB
-// one (the transparent path). A window's visual is fixed, so a change makes a new window.
+// Changing between the root visual and 32-bit ARGB requires a new X window.
 func (w *Window) createXID(transparent bool) bool {
 	xid, err := xproto.NewWindowId(w.conn)
 	if err != nil {
@@ -962,7 +944,7 @@ func (w *Window) createGC(xid xproto.Window, cmap xproto.Colormap) bool {
 	return true
 }
 
-// destroyXID is destroy_xid: drop the X window before a new one (the window stays open).
+// destroyXID releases the X window without closing its logical window.
 func (w *Window) destroyXID() {
 	if w.gc != 0 {
 		xproto.FreeGC(w.conn, w.gc)
@@ -1049,10 +1031,10 @@ func (w *Window) isRunning() bool {
 	return w.running
 }
 
-// pumpOne is one window's part of turn().
+// pumpOne processes pending work for one window.
 func (w *Window) pumpOne() {
 	w.drainWake()
-	// turn(max(0, frame_wait())): wait for a pending frame, taking an event meanwhile.
+	// Handle incoming events while waiting for a pending frame.
 	if d := w.frameWait(); d > 0 {
 		timer := time.NewTimer(d)
 		select {
@@ -1075,7 +1057,7 @@ func (w *Window) pumpOne() {
 	w.renderIfPending()
 }
 
-// frameWait is frame_wait: ms until this window's pending frame is due.
+// frameWait returns the delay until the next frame, or -1 if none is pending.
 func (w *Window) frameWait() time.Duration {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -1209,7 +1191,7 @@ func (w *Window) renderIfPending() {
 	if pending && !w.frameDue.IsZero() && time.Now().Before(w.frameDue) {
 		w.mu.Unlock()
 
-		return // turn(): render only once the frame is due
+		return // Leave the frame pending until its deadline.
 	}
 	w.renderPending = false
 	w.full = false
@@ -1225,7 +1207,7 @@ func (w *Window) render(full bool) {
 	xid := w.xid
 	wantFrame := w.wantFrame
 	hasFrameCB := w.cb.OnFrame != nil
-	if wantFrame && hasFrameCB { // the C clears it only for an on_frame callback
+	if wantFrame && hasFrameCB { // Only a frame callback consumes the request.
 		w.wantFrame = false
 	}
 	vsync := w.frameVsync
@@ -1258,8 +1240,7 @@ func (w *Window) render(full bool) {
 }
 
 func (w *Window) finishFrame(start time.Time, presented, wantFrame, vsync bool) {
-	// The post-render bookkeeping runs even when nothing was presented: a
-	// requested or animated frame must keep the pump going (C render_window).
+	// Keep requested and animated frames running even when nothing was presented.
 	w.mu.Lock()
 	if presented {
 		w.frames++
@@ -1270,8 +1251,7 @@ func (w *Window) finishFrame(start time.Time, presented, wantFrame, vsync bool) 
 	if w.ctx.Animating() {
 		w.renderPending = true
 	}
-	// the next frame is due one refresh after this one started, except an
-	// uncapped frame request (C's frame_due = uncapped ? 0 : start + refresh)
+	// The 60 Hz cap measures the interval between frame starts.
 	if wantFrame || w.ctx.Animating() {
 		if wantFrame && !vsync {
 			w.frameDue = time.Time{}
@@ -1372,8 +1352,6 @@ func (w *Window) presentScratch(n int) []byte {
 
 	return w.presentBuf[:n]
 }
-
-// -- input mapping (GHOST_SystemX11::processEvent) --
 
 func modsOf(state uint16) int {
 	m := 0
@@ -1555,8 +1533,7 @@ func (w *Window) dispatchInput(ev xgb.Event) {
 		w.handleKey(e, true)
 	case xproto.KeyReleaseEvent:
 		if !w.detectableRepeat {
-			// C peeks only when another event is already queued: an
-			// autorepeat is a release followed by a press at the same time
+			// A queued press with the same timestamp marks an autorepeat release.
 			if next, ok := w.peekEvent(); ok {
 				if kp, ok := next.(xproto.KeyPressEvent); ok && kp.Time == e.Time && kp.Detail == e.Detail {
 					return // the press stays queued and repeats
@@ -1567,7 +1544,7 @@ func (w *Window) dispatchInput(ev xgb.Event) {
 	}
 }
 
-// peekEvent takes the next event without consuming it, like XPeekEvent.
+// peekEvent returns the next queued event without consuming it.
 func (w *Window) peekEvent() (xgb.Event, bool) {
 	if w.queued != nil {
 		return w.queued, true
@@ -1645,7 +1622,7 @@ func (w *Window) focus(active bool) {
 		w.ctx.KeyHeld = ""
 		w.ctx.CancelTouches() // the fingers' lifts may go to another window now
 		if len(w.ctx.Popups) > 0 && kit.IsFullWindowPopup(w.ctx.Popups[len(w.ctx.Popups)-1]) {
-			w.ctx.ClosePopups() // bk_window_focus: a pie menu closes on deactivate
+			w.ctx.ClosePopups() // Close pie menus on focus loss.
 		}
 	}
 	w.mu.Lock()
@@ -1655,7 +1632,3 @@ func (w *Window) focus(active bool) {
 		cb.OnFocus(cb.Data, w, active)
 	}
 }
-
-// -- host services --
-
-// -- keysym names --

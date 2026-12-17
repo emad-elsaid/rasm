@@ -1,8 +1,5 @@
-// TGA: the variants the C decoder accepts (Wuffs' targa table in
-// kit/intern/image/format_wuffs.c): types 1/2/3/9/10/11, 8/15/16/24/32
-// bits, colormapped, RLE and both origin axes. Wuffs ignores the
-// descriptor's attribute count; so does this.
-//
+// TGA supports indexed, truecolor and grayscale images with either origin axis and optional RLE, ignoring the attribute count.
+
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package imbuf
@@ -22,8 +19,7 @@ type tgaHeader struct {
 	desc   int
 }
 
-// isTGA is imb_is_a_tga (format_wuffs.c): no signature, a plausible
-// header. It goes last in the detection order for that reason.
+// Check TGA last because it has no signature beyond a plausible header.
 func isTGA(d []byte) bool {
 	if len(d) < 18 {
 		return false
@@ -39,8 +35,7 @@ func tgaTypeOK(t int) bool {
 	return t == 1 || t == 2 || t == 3 || t == 9 || t == 10 || t == 11
 }
 
-// tgaConfig is Wuffs' decode_image_config: the header and the palette
-// validated, data where the pixels start.
+// tgaConfig validates the header and palette and locates the first pixel.
 func tgaConfig(d []byte) (t tgaHeader, data int, ok bool) {
 	if len(d) < 18 {
 		return t, 0, false
@@ -77,7 +72,7 @@ func tgaConfig(d []byte) (t tgaHeader, data int, ok bool) {
 	}
 
 	switch t.typ | 8 {
-	case 9: // colormapped: one-byte indices (Wuffs checks no depth here)
+	case 9: // One-byte palette indices regardless of declared depth.
 	case 10: // truecolor
 		if t.depth != 15 && t.depth != 16 && t.depth != 24 && t.depth != 32 {
 			return t, 0, false
@@ -101,12 +96,11 @@ func tgaConfig(d []byte) (t tgaHeader, data int, ok bool) {
 	return t, p, true
 }
 
-// tgaPalette reads the color map: premultiplied words, opaque black past
-// its length (Wuffs fills the rest of its 256 entries that way).
+// tgaPalette premultiplies the color map and fills unused entries with opaque black.
 func tgaPalette(d []byte, t tgaHeader, p int) []uint32 {
 	pal := make([]uint32, 256)
 	if t.cmap == 0 {
-		return pal // Wuffs leaves its palette zeroed: transparent black
+		return pal // An absent palette stays transparent black.
 	}
 
 	for i := range pal {
@@ -124,7 +118,7 @@ func tgaPalette(d []byte, t tgaHeader, p int) []uint32 {
 			r = tga5(uint32(v) >> 10)
 			g = tga5(uint32(v) >> 5)
 			b = tga5(uint32(v))
-			a = 255 // Wuffs ignores the palette's alpha bit
+			a = 255 // Ignore the palette's alpha bit.
 		case 24:
 			b, g, r, a = e[0], e[1], e[2], 255
 		case 32:
@@ -136,16 +130,14 @@ func tgaPalette(d []byte, t tgaHeader, p int) []uint32 {
 	return pal
 }
 
-// tga5 expands a 5-bit channel the way Wuffs' palette code does.
+// tga5 expands a five-bit channel to eight bits.
 func tga5(v uint32) uint8 {
 	v &= 31
 
 	return uint8(v<<3 | v>>2)
 }
 
-// tgaPixel decodes one file pixel at p: premultiplied word, bytes used.
-// Wuffs ignores the attribute count: 15/16 bits are opaque (its scratch
-// alpha is 255) and 32 bits always take the fourth byte as alpha.
+// tgaPixel treats 15/16-bit colors as opaque and uses byte four as alpha for 32-bit colors regardless of attribute count.
 func tgaPixel(d []byte, t tgaHeader, pal []uint32, p int) (uint32, int, bool) {
 	switch t.typ | 8 {
 	case 9: // colormapped
@@ -196,7 +188,7 @@ func decodeTGA(d []byte) *ImBuf {
 		return nil
 	}
 	if t.typ|8 == 9 && t.cmap == 0 {
-		return nil // Wuffs' indexed prepare needs a 256-entry palette
+		return nil // Indexed images require a palette.
 	}
 	ib := NewImBuf(t.w, t.h, 1)
 	if ib == nil {
@@ -204,8 +196,7 @@ func decodeTGA(d []byte) *ImBuf {
 	}
 	var pal []uint32
 	if t.typ|8 == 9 {
-		// the color map precedes the pixels tgaConfig skipped (empty
-		// without one: Wuffs' zeroed palette, transparent black)
+		// The color map immediately precedes the pixel data.
 		pal = tgaPalette(d, t, p-((t.bits+7)/8)*t.length)
 	}
 	top := t.desc&0x20 != 0
@@ -259,7 +250,7 @@ func tgaPackets(d []byte, t tgaHeader, pal []uint32, p int, put func(int, uint32
 			return false
 		}
 		if i%t.w+cnt > t.w {
-			return false // Wuffs rejects a packet crossing a scanline
+			return false // A packet cannot cross a scanline.
 		}
 		if hdr&0x80 != 0 {
 			px, adv, ok := tgaPixel(d, t, pal, p)

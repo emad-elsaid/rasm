@@ -1,6 +1,6 @@
 // Package vulkan is a Vulkan presenter of the gpu.Sink stream.
 //
-// Phase H3: the loader is purego and frames render into an offscreen RGBA8
+// The loader uses purego and frames render into an offscreen RGBA8
 // image that is read back through vkCmdCopyImageToBuffer2. With Config.Display
 // (an Xlib Display*) the instance also enables VK_KHR_surface and
 // VK_KHR_xlib_surface, the device enables VK_KHR_swapchain and Present copies

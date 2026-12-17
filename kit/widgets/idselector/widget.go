@@ -77,7 +77,7 @@ func New(items []string, value string, o Opt) *IDSelector {
 	return root
 }
 
-// IDSelectorItems is upstream's items.
+// IDSelectorItems returns the available names.
 func IDSelectorItems(n *IDSelector) []string {
 	if n == nil || n.browse == nil {
 		return nil
@@ -91,7 +91,7 @@ func SetIDSelectorItems(n *IDSelector, items []string) {
 	setIDItems(n, append([]string(nil), items...))
 }
 
-// IDSelectorValue is upstream's value: the name field's text.
+// IDSelectorValue returns the text in the name field.
 func IDSelectorValue(n *IDSelector) string {
 	if n == nil || n.name == nil {
 		return ""
@@ -122,14 +122,14 @@ func SetIDSelectorFakeUser(n *IDSelector, v bool) {
 	}
 }
 
-// IDSelectorDuplicate adds "base.%03d" and selects it, as upstream does.
+// IDSelectorDuplicate adds and selects a name formatted as "base.%03d".
 func IDSelectorDuplicate(n *IDSelector) {
 	if n == nil {
 		return
 	}
 	base := IDSelectorValue(n)
 	if base == "" {
-		base = "Data" // templates.py:78: `self.value or "Data"`
+		base = "Data"
 	}
 	items := IDSelectorItems(n)
 

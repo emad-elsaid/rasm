@@ -23,7 +23,7 @@ func TestToggle_Draw(t *testing.T) {
 	sel := draw()
 	tg.SetValue(0)
 	unsel := draw()
-	// selected toggles use inner_sel (blue-ish in the dark theme)
+	// Selected toggles use the selected fill color, blue in the dark theme.
 	require.NotEqual(t, sel, unsel)
 }
 

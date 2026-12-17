@@ -6,7 +6,6 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-// taTextF is bk_text_f: widget text in float color.
 func taTextF(rd *kit.Renderer, x, baseline float32, s string, c [4]float32) {
 	if s == "" || c[3] <= 0 {
 		return
@@ -36,8 +35,7 @@ func taTextF(rd *kit.Renderer, x, baseline float32, s string, c [4]float32) {
 	rd.R.DrawText(px, py, s, rd.FontSize(), c)
 }
 
-// taDrawLineSpans is draw_line_spans: span backgrounds, then the text
-// split at span boundaries (later spans win).
+// Draw backgrounds before text, splitting at span boundaries so later spans win.
 func taDrawLineSpans(rd *kit.Renderer, t *textareaData, a, b int, x float32, line *kit.Rect, def [4]uint8) {
 	a = kit.ClampI(a, 0, t.len)
 
@@ -82,8 +80,7 @@ func taDrawLineSpans(rd *kit.Renderer, t *textareaData, a, b int, x float32, lin
 	}
 }
 
-// taDrawCaretLine is draw_caret_line: the caret's line with an IME
-// composition, the composite underlined.
+// taDrawCaretLine underlines the active IME composition.
 func taDrawCaretLine(rd *kit.Renderer, n *Textarea, a, b int, x float32, line *kit.Rect, def [4]uint8) {
 	t := &n.textareaData
 	c := &t.ime
@@ -160,5 +157,4 @@ func (w *Textarea) Draw(rd *kit.Renderer) {
 		}
 	}
 	rd.ClipPop()
-	// the visible scroller is bk_textarea_html_draw's (the HTML look), deferred
 }

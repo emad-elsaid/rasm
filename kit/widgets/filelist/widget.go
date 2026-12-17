@@ -47,8 +47,6 @@ func (w *Filelist) BeginRename(i int, name string) {
 
 const fbWheelRows = 2
 
-// -- list layout (ED_fileselect_init_layout) ---------------------------
-
 const (
 	fbColName = 0
 	fbColDate = 1
@@ -78,13 +76,13 @@ func fbListLayout(rd *kit.Renderer, n *Filelist) fbLayout {
 	l.borderY = int(0.05 * float32(u))
 	l.padTop = 2 * l.borderY
 
-	l.tileH = kit.IRound(kit.Ceil(rd.FontSize()*1.25) * 1.4) // fontstyle_height_max * 1.4
+	l.tileH = kit.IRound(kit.Ceil(rd.FontSize()*1.25) * 1.4) // 1.4 times the font height
 	l.tileW = n.W - 2*l.borderX
 	l.headerH = int(float32(l.tileH)*1.2) + 2*l.borderY
 	l.itemH = l.tileH + 2*l.borderY
 
-	l.prvW = int(float32(u) * 0.8)   // ICON_DEFAULT_WIDTH_SCALE
-	l.colPad = int(0.5 * float32(u)) // ATTRIBUTE_COLUMN_PADDING
+	l.prvW = int(float32(u) * 0.8)
+	l.colPad = int(0.5 * float32(u))
 	l.colW[fbColDate] = int(rd.TextWidth("30 Sep 2099 03:59", false) + 2*float32(l.colPad) + 0.5*float32(u))
 	l.colW[fbColSize] = int(rd.TextWidth("098.7 MiB", false) + 2*float32(l.colPad))
 	l.colW[fbColName] = l.tileW - l.colW[fbColDate] - l.colW[fbColSize]
@@ -127,7 +125,7 @@ func fbViewRect(n *Filelist, l *fbLayout) kit.Rect {
 	return kit.R(n.X, n.Y+l.headerH, n.W, fbViewH(n, l))
 }
 
-// fbTileRect is tile_draw_rect_get (screen space, y down).
+// fbTileRect returns the tile bounds in screen coordinates, with y increasing downward.
 func fbTileRect(n *Filelist, l *fbLayout, i int) kit.Rect {
 	y := n.Y + l.headerH + l.padTop + l.borderY + i*l.itemH - n.Scroll
 
@@ -171,9 +169,9 @@ func fbScrollerRects(n *Filelist, l *fbLayout) (track, thumb kit.Rect) {
 
 // -- drawing -----------------------------------------------------------
 
-// fbDrawName is file_draw_string with text_clip_middle_ex.
+// fbDrawName clips long names in the middle.
 func fbDrawName(rd *kit.Renderer, rect kit.Rect, s string, col [4]uint8) {
-	const ell = "…" // BLI_STR_UTF8_HORIZONTAL_ELLIPSIS
+	const ell = "…"
 	length := len(s)
 
 	buf := s
@@ -193,7 +191,6 @@ func fbDrawName(rd *kit.Renderer, rect kit.Rect, s string, col [4]uint8) {
 	rd.TextInPad(rect, buf, col, kit.AlignLeft, false, 0)
 }
 
-// fbDrawTileBackground is draw_tile_background.
 func fbDrawTileBackground(rd *kit.Renderer, r kit.Rect, selected, highlighted bool) {
 	w := rd.Theme.ListItem
 	bg, outline := w.Inner, w.Outline
@@ -218,7 +215,7 @@ func fbDrawTileBackground(rd *kit.Renderer, r kit.Rect, selected, highlighted bo
 	}
 }
 
-// fbDrawBackground is draw_background: alternating rows.
+// fbDrawBackground shades alternating rows.
 func fbDrawBackground(rd *kit.Renderer, n *Filelist, l *fbLayout, first, rows int) {
 	alt := kit.ColorOver(rd.Theme.FileRowAlternate, rd.Theme.FileBack)
 	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Theme.FileBack)
@@ -239,14 +236,13 @@ func fbDrawRow(rd *kit.Renderer, n *Filelist, l *fbLayout, i int) {
 	if !editing {
 		fbDrawTileBackground(rd, t, e.Sel, n.Hovered() && i == n.Hot)
 	}
-	// file preview thumbnails are deferred with the image cache; the C list draws icons.
 	alpha := float32(1)
 	if e.Hidden {
-		alpha = 0.5 // file_add_icon_but: hidden files at half alpha
+		alpha = 0.5 // Hidden files use half opacity.
 	}
 	rd.Icon(e.Icon, float32(t.Xmin+padx)+float32(l.prvW)*0.5,
 		float32(t.Ymin)+float32(t.H())*0.5, nil, alpha, 0)
-	tr := t // text_draw_rect_get
+	tr := t
 	tr.Xmin += l.prvW + 2*padx + 1
 	tr.Xmax = t.Xmin + l.colW[fbColName] - l.borderX
 	if editing {
@@ -258,7 +254,6 @@ func fbDrawRow(rd *kit.Renderer, n *Filelist, l *fbLayout, i int) {
 		}
 		fbDrawName(rd, tr, e.Name, col)
 	}
-	// draw_details_columns
 	var details [fbColNum]string
 	var shown [fbColNum]bool
 	if e.Kind != filemodel.FBKindParent {
@@ -276,7 +271,7 @@ func fbDrawRow(rd *kit.Renderer, n *Filelist, l *fbLayout, i int) {
 	}
 }
 
-// fbDrawHint is draw_hint: "No items" / filter / error, in the first free tile.
+// fbDrawHint displays an empty, filtered or error message in the first free tile.
 func fbDrawHint(rd *kit.Renderer, n *Filelist, l *fbLayout) {
 	f := filemodel.Of(n)
 	if msg := filemodel.ConfirmText(f); msg != "" {
@@ -304,8 +299,7 @@ func fbDrawHint(rd *kit.Renderer, n *Filelist, l *fbLayout) {
 	rd.TextOut(float32(t.Xmin+rd.Unit()), float32(t.Ymin)+0.7*float32(rd.Unit()), msg, c, false)
 }
 
-// fbDrawColumnHeader is draw_fixed_header_background + the column header,
-// drawn last.
+// fbDrawColumnHeader draws the fixed header last.
 func fbDrawColumnHeader(rd *kit.Renderer, n *Filelist, l *fbLayout) {
 	f := filemodel.Of(n)
 	back := kit.ColorShade(rd.Theme.FileBack, 11)
@@ -362,8 +356,6 @@ func (w *Filelist) Draw(rd *kit.Renderer) {
 	}
 }
 
-// -- selection (file_select, file_walk_select) -------------------------
-
 // Reveal scrolls just enough to bring row i into view.
 func (n *Filelist) Reveal(i int) {
 	l := fbListLayout(kit.RendererOf(n), n)
@@ -380,7 +372,6 @@ func (n *Filelist) Reveal(i int) {
 
 // -- list input --------------------------------------------------------
 
-// fbEndRename is end_rename: file_params_rename_end.
 func fbEndRename(n *Filelist) {
 	ctx := n.Ctx()
 	if n.Edit != nil && ctx != nil && ctx.Focus == &n.Base {
@@ -388,7 +379,6 @@ func fbEndRename(n *Filelist) {
 	}
 }
 
-// fbPressHeader is file_column_sort_ui_context.
 func fbPressHeader(n *Filelist, l *fbLayout, e *kit.InputEvent) int {
 	f := filemodel.Of(n)
 	c := fbColumnAt(n, l, e.X)
@@ -493,7 +483,7 @@ func fbDirtyScroller(n *Filelist, l *fbLayout) {
 	}
 }
 
-// fbSetHover is set_hover: only the rows and scroller that change redraw.
+// fbSetHover redraws only the affected rows and scroller.
 func fbSetHover(n *Filelist, l *fbLayout, hot int, onScroller bool) {
 	f := filemodel.Of(n)
 	if hot != n.Hot {
@@ -541,7 +531,7 @@ func (w *Filelist) Wheel(e *kit.InputEvent) int {
 	return 1
 }
 
-// Key is list_key: keys go to the rename field while editing.
+// Key routes keystrokes to the rename field while editing.
 func (w *Filelist) Key(e *kit.InputEvent) int {
 	if w.Edit != nil {
 		return kit.EditKey(w, e)
@@ -580,7 +570,7 @@ func (w *Filelist) Measure(rd *kit.Renderer) (int, int) {
 	return 16 * rd.Unit(), 8 * rd.Unit()
 }
 
-// View is the Tk-style yview in rows.
+// View returns the first row, visible row count and total row count for axis zero.
 func (w *Filelist) View(axis int) (first, visible, total int) {
 	l := fbListLayout(kit.RendererOf(w), w)
 	if axis == 0 {

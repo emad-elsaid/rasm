@@ -1,12 +1,5 @@
-// The GPU seam: render-backend dispatch for hosts that bring their own
-// renderer. Faithful port of upstream gpu/include/GPU_backend_sink.h.
-// The stream that feeds it (gpu/intern/gpu_null.c's primitive conversion
-// plus gpu_raster.c's r->gpu branches) is gpu/stream.go.
-//
-// Coordinates: 2D positions in the current model space (identity matrices
-// give pixel coordinates). Colors: RGBA floats 0..1, premultiplication
-// not applied.
-//
+// Sink coordinates use model space and colors use straight RGBA components in [0, 1].
+
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package gpu

@@ -1,7 +1,5 @@
 //go:build !noanim
 
-// Ease paths, names and the string parser (port of anim/ease.c).
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package anim
@@ -11,7 +9,7 @@ import (
 	"strings"
 )
 
-// EasePath is BK_ease_path: GSAP's CustomEase, an SVG path normalized to 0..1.
+// EasePath builds an easing curve from an SVG path normalized to [0, 1].
 func EasePath(path string) (ease Ease, ok bool) {
 	xy := pathPoints(path)
 	if len(xy) < 2 { // normalized: x from the first to the last point, y likewise
@@ -134,7 +132,7 @@ func pathCoordinates(s string, cmd byte, cx, cy float32) ([6]float32, string, bo
 
 // Names.
 
-// EaseRegister is BK_ease_register: a name ParseEase finds.
+// EaseRegister adds or replaces a case-insensitive name for ParseEase.
 func EaseRegister(name string, e *Ease) bool {
 	if name == "" || e == nil {
 		return false
@@ -190,7 +188,7 @@ func readArgs(s string) (v [8]float32, n int, word string) {
 	return v, n, word
 }
 
-// modeOf is the mode after a GSAP name: ".in", ".out", ".inout", the old ".easein" ...
+// modeOf parses direction suffixes such as .in, .out, .inout and .easein.
 func modeOf(suffix string, fallback int) int {
 	if suffix == "" {
 		return fallback
@@ -233,7 +231,7 @@ var easeFamilies = []struct {
 	{"bounce", EaseKindBounce, 0},
 }
 
-// familyEase is family(): the Penner families by name.
+// familyEase looks up a Penner curve family by name.
 func familyEase(base string) (Ease, bool) {
 	for i := range easeFamilies {
 		if base == easeFamilies[i].name {
@@ -259,7 +257,7 @@ var wholeBeziers = []struct {
 	{"backout", [4]float32{0.33, 1.53, 0.69, 0.99}},
 }
 
-// wholeEase is whole(): names that are one curve (CSS, Motion, Blender).
+// wholeEase resolves names that specify a complete curve.
 func wholeEase(n string) (Ease, bool) {
 	for i := range wholeBeziers {
 		if n == wholeBeziers[i].name {
@@ -308,7 +306,7 @@ func easeNamed(name string) (Ease, bool) {
 	return Ease{}, false
 }
 
-// ParseEase is BK_ease_parse: every ease by name, parsed once.
+// ParseEase resolves a registered name or parses an easing expression.
 func ParseEase(name string) (ease Ease, ok bool) {
 	ease = Ease{Kind: EaseKindLinear, Mode: EaseAsIs}
 	if name == "" {
@@ -322,7 +320,7 @@ func ParseEase(name string) (ease Ease, ok bool) {
 	name, args, hasArgs := strings.Cut(name, "(")
 	low := strings.ToLower(strings.ReplaceAll(name, " ", ""))
 	v, nargs, word := readArgs(args)
-	// ".config(...)" (GSAP 2): the arguments are the config's
+	// Read arguments from the .config(...) suffix.
 	if idx := strings.Index(low, ".config"); idx >= 0 {
 		low = low[:idx]
 	}
@@ -558,7 +556,7 @@ func parseFamily(low string, v []float32) (Ease, bool) {
 	if len(base) >= 32 {
 		return Ease{Kind: EaseKindLinear, Mode: EaseAsIs}, false
 	}
-	// Motion's and Blender's run-together names: "quadin", "sineinout"
+	// Joined names such as "quadin" and "sineinout".
 	modes := []string{"inout", "in", "out"}
 	if !dotted {
 		for _, m := range modes {

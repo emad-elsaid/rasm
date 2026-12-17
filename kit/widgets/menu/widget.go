@@ -67,7 +67,7 @@ func menuItems(n *Menu) []kit.MenuItem {
 
 func menuPad(n *Menu) int {
 	return kit.IRound(0.2 * float32(kit.RendererOf(n).Unit()))
-} // UI_MENU_PADDING
+}
 
 func menuRowH(n *Menu) int {
 	return kit.RendererOf(n).Unit()
@@ -162,7 +162,7 @@ func (n *Menu) Measure(rd *kit.Renderer) (int, int) {
 	if n.title != "" {
 		w = max(w, rd.TextWidth(n.title, false)+2*float32(kit.RendererOf(n).Pad()))
 	}
-	w = max(w, 9*uu) // UI_MENU_WIDTH_MIN
+	w = max(w, 9*uu)
 	if len(items) == 0 && n.query != "" {
 		h = kit.RendererOf(n).Unit() // "No results found"
 	}
@@ -251,7 +251,7 @@ func menuPick(n *Menu, row int) {
 	}
 }
 
-// snprintf(full, 512, ...) clips to 511 bytes even across a UTF-8 sequence.
+// clipMenuPath limits paths to 511 bytes even if that splits a UTF-8 sequence.
 func clipMenuPath(s string) string {
 	if len(s) > 511 {
 		return s[:511]
@@ -269,7 +269,7 @@ func menuFilterWalk(dst, items []kit.MenuItem, path string, parentEnabled bool) 
 		if path != "" {
 			it.Text = path + " \u25b8 " + it.Text
 		}
-		it.Text = clipMenuPath(it.Text) // snprintf full[512]
+		it.Text = clipMenuPath(it.Text)
 		if !parentEnabled {
 			it.Enabled = 0
 		}
@@ -288,7 +288,7 @@ func menuFilter(n *Menu) {
 	kit.MenuSpecFree(n.filtered)
 	n.filtered = nil
 	if n.query != "" {
-		// Blender's menu search: every leaf as "Menu > Sub > Item".
+		// Index every leaf by its full path, such as "Menu > Sub > Item".
 		all := menuFilterWalk(nil, n.all, "", true)
 
 		search := core.NewStringSearch[int](RecentSearchesCache(), core.HeuristicLastGroup)
@@ -439,7 +439,7 @@ func (n *Menu) Key(e *kit.InputEvent) int {
 
 		return 1
 	}
-	// Home/End also navigate the Blender menu (upstream has them for the browser look only).
+	// Home and End also navigate the menu.
 	if kit.KeysymIs(e.Keysym, "Home") || kit.KeysymIs(e.Keysym, "End") {
 		n.Hot = -1
 		if kit.KeysymIs(e.Keysym, "Home") {
@@ -450,7 +450,7 @@ func (n *Menu) Key(e *kit.InputEvent) int {
 
 		return 1
 	}
-	// typing always searches from the top menu (Blender menu search)
+	// Typing always searches from the top menu.
 	return menuSearchKey(menuRoot(n), e)
 }
 

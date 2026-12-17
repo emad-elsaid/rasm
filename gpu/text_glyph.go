@@ -12,20 +12,17 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-// TextNative is BUI_text_native: the software text engine is built in.
+// TextNative reports whether the built-in software text engine is available.
 func TextNative() bool {
 	return true
 }
 
-// TextGeneration is BUI_text_generation: prepared runs stay valid
-// while it is unchanged.
+// TextGeneration identifies the font state for which prepared runs remain valid.
 func TextGeneration() uint {
 	return uint(gTextGen.Load())
 }
 
-// PrepareText is BUI_text_prepare: layout a string once so the drawing
-// can run on several threads. nil means nothing to draw (whitespace).
-// The width is returned even then.
+// PrepareText lays out text for concurrent drawing and returns its width even when whitespace produces a nil run.
 func PrepareText(family string, flags int, size float32, text string) (run *TextRun, width float32) {
 	if text == "" {
 		return nil, 0
@@ -54,9 +51,7 @@ func PrepareText(family string, flags int, size float32, text string) (run *Text
 // glyphs internally and is not safe for concurrent use.
 var glyphMu sync.Mutex
 
-// metrics computes the run mask layout: the ink bounds over every glyph
-// (be_build grows above/below from the actual ink, not only face metrics),
-// the side padding and the mask size.
+// metrics sizes the padded mask from actual glyph ink as well as face metrics.
 func (e *TextRun) metrics() (pad, above, mw, mh int) {
 	s := e.font
 	above = s.ascent
@@ -79,8 +74,7 @@ func (e *TextRun) metrics() (pad, above, mw, mh int) {
 	return pad, above, mw, mh
 }
 
-// build is be_build: draw the run into its coverage mask in each glyph's
-// own face's synthetic style, then the underline.
+// build renders glyphs with per-face synthetic styles before adding the underline.
 func (e *TextRun) build() {
 	glyphMu.Lock()
 	defer glyphMu.Unlock()
@@ -113,8 +107,7 @@ func (e *TextRun) build() {
 		}
 		dr, glyphMask, maskp, _, _ := g.face.face.Glyph(dot, g.r)
 		if glyphMask != nil {
-			// Glyph rasterizes the .notdef outline for a rune the face
-			// lacks and reports ok=false: glyph_walk draws it, not a box
+			// Draw the missing-glyph outline even when Glyph reports false.
 			blitGlyph(dst, glyphMask, maskp, dr, above, g.face)
 		} else {
 			s.notdefBox(dst, dot.X, fixed.I(above), s.advanceFor(g.face, g.r))
@@ -165,7 +158,7 @@ func (e *TextRun) finishMask(dst *image.Gray, pad, above, mw, mh int, mode TextM
 	}
 }
 
-// Blender's gpu_shader_text applies the separable 1:2:1 kernel before blending.
+// Apply a separable 1:2:1 blur before blending.
 func blurTextMask(mask []byte, width int) {
 	for y := 0; y < len(mask); y += width {
 		prev := 0
@@ -190,8 +183,7 @@ func blurTextMask(mask []byte, width int) {
 	}
 }
 
-// blitGlyph composites one glyph as build_glyph: the smear of synthetic
-// bold and the shear of synthetic italic are the glyph's own face's.
+// blitGlyph composites a glyph using its face's synthetic bold spread and italic shear.
 func blitGlyph(dst *image.Gray, mask image.Image, maskp image.Point, dr image.Rectangle, baseline int, face *fontFace) {
 	blitScaled(dst, mask, maskp, dr, baseline, face, 1, true)
 }
@@ -261,8 +253,7 @@ func smearedCoverage(mask image.Image, maskp image.Point, x, y, gw, smear int) i
 	return c
 }
 
-// textGamma is Blender's blf_glyph_gamma: pow(c/256, 1/1.43)*256, the
-// lift the C applies to every glyph bitmap before compositing.
+// textGamma lifts glyph coverage to 256*(c/256)^(1/1.43) before compositing.
 var textGamma = func() [256]byte {
 	var t [256]byte
 	for i := 1; i < 256; i++ {
@@ -303,7 +294,7 @@ func addCoverage(dst *image.Gray, x, y, c int) {
 	}
 }
 
-// Mask returns a prepared run's coverage mask and layout (BUI_text_run_mask).
+// Mask returns a prepared run's coverage mask and layout.
 func (e *TextRun) Mask() (mask []byte, w, h, ox, ascent int, ok bool) {
 	if e == nil || e.mask == nil {
 		return nil, 0, 0, 0, 0, false
@@ -447,8 +438,7 @@ func inkBounds(img *image.Gray) (x0, y0, x1, y1 int, ok bool) {
 	return x0, y0, x1, y1, x1 > x0 && y1 > y0
 }
 
-// SetFont sets the family (a CSS list "A, B, C") and flags DrawText
-// uses (BUI_raster_set_font).
+// SetFont selects the CSS family list and style flags used by DrawText.
 func (r *Raster) SetFont(family string, flags int) {
 	r.fontFamily = family
 	r.fontFlags = flags
@@ -457,7 +447,7 @@ func (r *Raster) SetFont(family string, flags int) {
 	}
 }
 
-// DrawText draws a string at the baseline x, y (BUI_raster_text).
+// DrawText draws a string at baseline position (x, y).
 func (r *Raster) DrawText(x, y float32, text string, size float32, rgba [4]float32) bool {
 	if text == "" {
 		return true
@@ -479,8 +469,7 @@ func (r *Raster) DrawText(x, y float32, text string, size float32, rgba [4]float
 	return true
 }
 
-// DrawTextRun draws a prepared run at the baseline x, y
-// (BUI_raster_text_run).
+// DrawTextRun draws a prepared run at baseline position (x, y).
 func (r *Raster) DrawTextRun(x, y float32, run *TextRun, rgba [4]float32) {
 	if run == nil || run.font == nil {
 		return
@@ -544,7 +533,7 @@ func (r *Raster) drawTextRunKeep(x, y float32, run *TextRun, rgba [4]float32, ke
 	}
 }
 
-// MeasureText is BUI_text_measure: the advance width of a string.
+// MeasureText returns the advance width of a string.
 func MeasureText(family string, flags int, size float32, text string) (width float32, ok bool) {
 	if text == "" {
 		return 0, true
@@ -578,8 +567,7 @@ func (r *Raster) MeasureTextFunc() func(string, int, float32, string) (float32, 
 	return r.sink.MeasureText
 }
 
-// TextVMetrics is BUI_text_vmetrics: the vertical metrics, in em, of
-// the face a family draws with (the OS/2 windows metrics where present).
+// TextVMetrics returns the resolved face's vertical metrics in em units, preferring OS/2 Windows metrics.
 func TextVMetrics(family string, flags int) (ascent, descent, gap float32, ok bool) {
 	s := fontGet(family, flags, 64)
 	if s == nil || s.primary == nil {
@@ -598,8 +586,7 @@ func TextVMetrics(family string, flags int) (ascent, descent, gap float32, ok bo
 		flt26(m.Height-m.Ascent-m.Descent) / px, true
 }
 
-// faceVmetrics is face_init's GDI metrics: OS/2's Windows ascent/descent,
-// or its typo metrics when those are zero, else the face's own.
+// faceVmetrics prefers Windows ascent and descent, then typographic metrics, then the face defaults.
 func faceVmetrics(f *fontFace) (ascent, height int) {
 	if f == nil {
 		return 0, 0
@@ -634,8 +621,7 @@ func faceUnits(f *fontFace) (int, int, int, int) {
 	return ta, -td, g, units
 }
 
-// os2Metrics reads OS/2's typo metrics (+68/+70/+72) and Windows
-// ascent/descent (+74/+76), as stbtt_GetFontVMetricsOS2 and face_init do.
+// os2Metrics reads typographic metrics at offsets 68–72 and Windows ascent and descent at 74–76.
 func os2Metrics(data []byte, index int) (typoAsc, typoDesc, typoGap, winAsc, winDesc int, ok bool) {
 	r := bytes.NewReader(data)
 	offsets := fontFaceOffsets(r)

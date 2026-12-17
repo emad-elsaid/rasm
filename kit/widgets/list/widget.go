@@ -8,7 +8,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/internal/rowview"
 )
 
-// listMarkMax bounds a mark row: C grows the slice to any index.
+// listMarkMax bounds the storage required for a single mark.
 const listMarkMax = 1 << 20
 
 // List presents scrollable rows with optional selection marks.
@@ -63,7 +63,7 @@ func New(items []string, value int, o Opt) *List {
 	return widget
 }
 
-// ListViewItems is upstream's ListView.items.
+// ListViewItems returns the list's row labels.
 func ListViewItems(n *List) []string {
 	if n == nil {
 		return nil
@@ -72,14 +72,14 @@ func ListViewItems(n *List) []string {
 	return append([]string(nil), n.Items...)
 }
 
-// SetListViewItems is upstream's items setter; the selected index clamps.
+// SetListViewItems replaces the labels and clamps the selected index.
 func SetListViewItems(n *List, items []string) {
 	if n != nil {
 		n.SetItems(items)
 	}
 }
 
-// ListScroll is upstream's ListView.scroll.
+// ListScroll returns the vertical scroll offset in rows.
 func ListScroll(w *List) int {
 	if w == nil {
 		return 0
@@ -88,7 +88,7 @@ func ListScroll(w *List) int {
 	return w.Scroll
 }
 
-// ListEditing is upstream's ListView.editing.
+// ListEditing reports whether a row is being renamed.
 func ListEditing(w *List) bool {
 	return w != nil && w.Edit != nil
 }

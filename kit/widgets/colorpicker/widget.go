@@ -215,7 +215,7 @@ func (p *ColorPicker) apply() {
 func (p *ColorPicker) setRGB(rgb [3]float32) {
 	h, s, v := pickerpart.RGBToHSV(rgb[0], rgb[1], rgb[2])
 	if s == 0 {
-		h = p.hsv[0] // keep hue through grays (color_picker_rgb_to_hsv_compat)
+		h = p.hsv[0] // Preserve hue through shades of gray.
 	}
 	if v == 0 {
 		s = p.hsv[1]

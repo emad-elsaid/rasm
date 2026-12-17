@@ -136,7 +136,7 @@ type listener struct {
 	fn     js.Func
 }
 
-// NewWindow is BK_window_new: find or make the canvas, install the host.
+// NewWindow finds or creates a canvas and installs it as the context host.
 func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, error) {
 	if !Supported() {
 		return nil, kit.ErrNoHost
@@ -356,7 +356,7 @@ func (w *Window) Resize(width, height int) {
 
 // -- kit.HostWindow --
 
-// SetCallbacks is BK_window_set_callbacks.
+// SetCallbacks replaces the callbacks for window events.
 func (w *Window) SetCallbacks(cb kit.WindowCallbacks) {
 	w.mu.Lock()
 	w.cb = cb
@@ -457,7 +457,7 @@ func (w *Window) SetTitle(title string) {
 	}
 }
 
-// SetSize is BK_window_set_size, width and height in logical pixels.
+// SetSize sets the canvas dimensions in CSS pixels and updates its backing store.
 func (w *Window) SetSize(width, height int) {
 	if w.isClosed() {
 		return
@@ -468,7 +468,7 @@ func (w *Window) SetSize(width, height int) {
 	w.measure(0, 0)
 }
 
-// GetSize is BK_window_get_size, in device pixels as the C returns them.
+// GetSize returns the dimensions in physical pixels, or two zeros if closed.
 func (w *Window) GetSize() (int, int) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -479,7 +479,7 @@ func (w *Window) GetSize() (int, int) {
 	return w.w, w.h
 }
 
-// Raster is BK_window_raster.
+// Raster returns the window's raster for drawing frames.
 func (w *Window) Raster() *gpu.Raster {
 	return w.raster
 }
@@ -489,7 +489,7 @@ func (w *Window) Renderer() *kit.Renderer {
 	return w.ctx.RD
 }
 
-// Frames is BK_window_frames.
+// Frames returns the number of frames rendered by this window.
 func (w *Window) Frames() int {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -497,12 +497,12 @@ func (w *Window) Frames() int {
 	return w.frames
 }
 
-// Handle is BK_window_handle: the DOM has no numeric window id.
+// Handle returns zero because the DOM provides no numeric window ID.
 func (w *Window) Handle() uint32 {
 	return 0
 }
 
-// WM is BK_window_wm over canvas and page state.
+// WM controls canvas opacity, transparency, visibility and focus.
 func (w *Window) WM(key string, a, b float64) {
 	if w.isClosed() {
 		return
@@ -538,7 +538,7 @@ func (w *Window) WM(key string, a, b float64) {
 	}
 }
 
-// WMGet is BK_window_wm_get: "screen", "scale", "pointer", "pos", "state".
+// WMGet queries viewport size, scale, pointer position or window state.
 func (w *Window) WMGet(key string) (float64, float64, bool) {
 	switch key {
 	case "screen":
@@ -564,7 +564,7 @@ func (w *Window) WMGet(key string) (float64, float64, bool) {
 	return 0, 0, false
 }
 
-// SetProgress is BK_window_set_progress: a page has no taskbar entry.
+// SetProgress returns false because this host lacks taskbar progress support.
 func (w *Window) SetProgress(state int, value float32) bool {
 	return false
 }
@@ -584,7 +584,7 @@ func (w *Window) RenderNow() {
 	w.opMu.Unlock()
 }
 
-// RequestFrame is BK_window_request_frame; rAF is already the vsync clock.
+// RequestFrame schedules a browser animation frame regardless of the vsync flag.
 func (w *Window) RequestFrame(_ bool) {
 	w.mu.Lock()
 	w.renderPending = true
@@ -594,7 +594,7 @@ func (w *Window) RequestFrame(_ bool) {
 	w.wakeLoop()
 }
 
-// Run is BK_window_run: one loop until the window closes or Quit.
+// Run processes browser events until the window closes or Quit is called.
 func (w *Window) Run() {
 	if !w.beginRun() {
 		return
@@ -647,7 +647,7 @@ func (w *Window) Running() bool {
 	return w.running
 }
 
-// Quit is BK_window_quit for this window's loop.
+// Quit asks this window's event loop to stop.
 func (w *Window) Quit() {
 	w.mu.Lock()
 	w.quitting = true
@@ -655,7 +655,7 @@ func (w *Window) Quit() {
 	w.wakeLoop()
 }
 
-// Timer is BK_window_timer: a one-shot user timer, id > 0.
+// Timer schedules a one-shot event after ms milliseconds and returns its positive ID.
 func (w *Window) Timer(ms int) int {
 	w.mu.Lock()
 	id := w.nextTimer
@@ -667,7 +667,7 @@ func (w *Window) Timer(ms int) int {
 	return id
 }
 
-// CancelTimer is BK_window_cancel_timer.
+// CancelTimer cancels a pending timer by ID and ignores unknown IDs.
 func (w *Window) CancelTimer(id int) {
 	w.mu.Lock()
 	delete(w.timers, id)
@@ -869,7 +869,7 @@ func (w *Window) renderFrame() {
 	}
 }
 
-// render is render_window: the on_frame callback, the frame and its damage.
+// render runs the frame callback, draws the frame and presents damaged regions.
 func (w *Window) render(full bool) {
 	w.mu.Lock()
 	want := w.wantFrame
@@ -967,7 +967,7 @@ func (w *Window) wakeLoop() {
 	}
 }
 
-// dpr is window.devicePixelRatio, at least 1 as the C scale.
+// dpr returns the device pixel ratio clamped to at least one.
 func dpr() float32 {
 	v := js.Global().Get("devicePixelRatio")
 	f := 1.0

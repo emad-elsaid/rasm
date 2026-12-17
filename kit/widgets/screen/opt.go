@@ -13,9 +13,9 @@ type Opt struct {
 	Axis        int     // AxisV (left/right) or AxisH (top/bottom)
 	Factor      float32 // 0.5 when zero
 	Saved       string  // a saved arrangement; the host refills editors
-	ResizeOnly  bool    // only the edges drag (upstream ops="resize")
+	ResizeOnly  bool    // allow only edge dragging
 	Transparent bool    // the host draws the regions' contents
 	OnArea      func(area *area.Area, index, kind int)
-	OnWindow    func(area *area.Area) // upstream's on_window: dragged out of the window
+	OnWindow    func(area *area.Area) // called when an area is dragged out of the window
 	OnChange    func(layout string)
 }

@@ -37,7 +37,7 @@ func (b *PanelBody) Arrange(rd *kit.Renderer) {
 func (n *PanelBody) layout(rd *kit.Renderer, place bool) (int, int) {
 	p, gap := n.Padding, n.Gap(false)
 	if n.Spacing < 0 && !n.Align {
-		gap = kit.IRound(5 * rd.Scale()) // Blender's panel root uses templatespace.
+		gap = kit.IRound(5 * rd.Scale())
 	}
 	y, w := 0, 0
 	inContent := false

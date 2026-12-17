@@ -17,7 +17,7 @@ type Sidetabs struct {
 	kit.IconItems
 }
 
-// SideTab is one SideTabs page; an empty Group starts a new tab group.
+// SideTab defines one page; an empty Group starts a new tab group.
 type SideTab struct {
 	Icon  string
 	Title string
@@ -312,7 +312,7 @@ func (n *Sidetabs) Draw(rd *kit.Renderer) {
 				c = kit.RGBA(rd.Theme.Tab.InnerSel)
 			} else {
 				for k := range 3 {
-					c[k] = min(1, c[k]+15.0/255.0) // widget_active_color: inner + 15
+					c[k] = min(1, c[k]+15.0/255.0)
 				}
 			}
 			rd.RoundBox(float32(tx), float32(ty), float32(tw), float32(th-1), rad, kit.CnrAll, c)

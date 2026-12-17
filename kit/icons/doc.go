@@ -1,4 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package icons rasterizes BUI vector icons and Blender SVG icons.
+// Package icons looks up and rasterizes SVG and vector icons.
 package icons

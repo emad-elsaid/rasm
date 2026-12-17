@@ -1,5 +1,3 @@
-// Tests for the node image setters, the synchronous source cache and
-// the image class. No network or testdata files.
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 

@@ -11,7 +11,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 )
 
-// ParseHex is bk_parse_hex: "#rrggbb" or "#rrggbbaa" over an alpha.
+// ParseHex parses #rrggbb or #rrggbbaa, using alpha when the input omits it.
 func ParseHex(s string, alpha float32) ([4]float32, bool) {
 	s = strings.TrimLeft(s, " #")
 	if len(s) != 6 && len(s) != 8 {
@@ -36,7 +36,7 @@ func ParseHex(s string, alpha float32) ([4]float32, bool) {
 	return out, true
 }
 
-// CAtoi is atoi: leading spaces and sign, digits until the first other byte.
+// CAtoi skips leading whitespace and parses a signed decimal prefix, returning zero if no digits follow.
 func CAtoi(s string) int {
 	i := 0
 	for i < len(s) && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r' ||
@@ -60,7 +60,7 @@ func CAtoi(s string) int {
 	return sign * v
 }
 
-// OutlineRect is outline_rect: the node rect with its outline.
+// OutlineRect draws the theme's regular outline around the node.
 func (rd *Renderer) OutlineRect(n *Base) {
 	wb := gpu.WidgetBase{
 		Rect:      [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)},

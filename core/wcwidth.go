@@ -1,9 +1,5 @@
-// Character column widths: Markus Kuhn's wcwidth (Unicode 5.0, frozen
-// table) plus Blender's double-width ranges for icon fonts and emoji.
-// Faithful port of upstream core/intern/wcwidth/wcwidth.c and
-// BLI_wcwidth_or_error in core/intern/string_utf8.c. The CJK-ambiguous
-// variant is unused by the kit and not ported.
-//
+// Column widths use Markus Kuhn's Unicode 5.0 tables with double-width icons and emoji.
+
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package core
@@ -203,8 +199,7 @@ func mkWcwidth(ucs rune) int {
 	return 1
 }
 
-// wcwidthOrError is BLI_wcwidth_or_error: private-use areas (icon
-// fonts), symbols and emoticons count as double-width.
+// Private-use icons, symbols and emoticons occupy two columns.
 func wcwidthOrError(ucs rune) int {
 	private := ucs >= 0xf0000 || (ucs >= 0xe000 && ucs < 0xf8ff)
 	if private || (ucs >= 0x1f300 && ucs < 0x1fbff) {

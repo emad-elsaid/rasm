@@ -17,12 +17,11 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
 )
 
-// AppOpts is App's optional arguments; nil pointers keep the upstream
-// defaults.
+// AppOpts configures an app; nil pointers preserve the defaults.
 type AppOpts struct {
 	Padding   *int                                                         // root padding in px; nil uses 0.4 units
 	Spacing   *int                                                         // root spacing in px; nil uses 0.3 units
-	Header    kit.Widget                                                   // a header column above the root (ctx.set_header)
+	Header    kit.Widget                                                   // a header column above the root
 	Picker    kit.FilePicker                                               // file dialog; nil uses the built-in file browser
 	A11y      kit.A11yBridge                                               // accessibility publisher; nil disables publishing
 	NewWindow func(string, *kit.Context, int, int) (kit.HostWindow, error) // success requires a non-nil window
@@ -31,7 +30,7 @@ type AppOpts struct {
 // App is a window hosting a component tree.
 type App struct {
 	Title  string
-	Size   [2]int // logical pixels, as the upstream size tuple
+	Size   [2]int // logical pixels
 	Opts   AppOpts
 	Root   *column.Column
 	Ctx    *kit.Context
@@ -118,7 +117,7 @@ func (a *App) Add(children ...kit.Widget) kit.Widget {
 	return a.Root
 }
 
-// Bind adds a window hotkey: Bind("ctrl+s", save), upstream's app.bind.
+// Bind registers a window hotkey, for example Bind("ctrl+s", save).
 func (a *App) Bind(combo string, fn func()) {
 	if a == nil || a.Ctx == nil || fn == nil {
 		return
@@ -153,8 +152,7 @@ func (a *App) Render(w, h int, full bool) int {
 	return regions
 }
 
-// RenderRaster renders one frame headlessly and keeps the raster, so
-// later calls redraw only what changed: upstream's render_raster.
+// RenderRaster keeps a headless raster and redraws only changed regions on subsequent calls.
 func (a *App) RenderRaster(w, h int, full bool) *gpu.Raster {
 	if a == nil || a.Ctx == nil {
 		return nil
@@ -164,7 +162,7 @@ func (a *App) RenderRaster(w, h int, full bool) *gpu.Raster {
 	return r
 }
 
-// Press is the context's BK_press.
+// Press sends a pointer press at window coordinates (x, y).
 func (a *App) Press(x, y, mods int) int {
 	if a == nil || a.Ctx == nil {
 		return 0
@@ -173,7 +171,7 @@ func (a *App) Press(x, y, mods int) int {
 	return a.Ctx.Press(x, y, mods)
 }
 
-// Release is the context's BK_release.
+// Release sends a pointer release at window coordinates (x, y).
 func (a *App) Release(x, y, mods int) int {
 	if a == nil || a.Ctx == nil {
 		return 0
@@ -182,7 +180,7 @@ func (a *App) Release(x, y, mods int) int {
 	return a.Ctx.Release(x, y, mods)
 }
 
-// Motion is the context's BK_motion.
+// Motion sends a pointer move to window coordinates (x, y).
 func (a *App) Motion(x, y, mods int) int {
 	if a == nil || a.Ctx == nil {
 		return 0
@@ -191,7 +189,7 @@ func (a *App) Motion(x, y, mods int) int {
 	return a.Ctx.Motion(x, y, mods)
 }
 
-// ContextMenu is the context's BK_context_menu.
+// ContextMenu requests a context menu at window coordinates (x, y).
 func (a *App) ContextMenu(x, y, mods int) int {
 	if a == nil || a.Ctx == nil {
 		return 0
@@ -200,8 +198,7 @@ func (a *App) ContextMenu(x, y, mods int) int {
 	return a.Ctx.ContextMenu(x, y, mods)
 }
 
-// Key is the context's BK_key. keycode is accepted for the upstream
-// signature; the kit derives the keysym itself, as the binding does.
+// Key sends a key press using char, keysym and mods; keycode is ignored.
 func (a *App) Key(char, keysym string, keycode, mods int) int {
 	_ = keycode
 	if a == nil || a.Ctx == nil {
@@ -211,7 +208,7 @@ func (a *App) Key(char, keysym string, keycode, mods int) int {
 	return a.Ctx.Key(char, keysym, mods)
 }
 
-// KeyRelease is the context's BK_key_up.
+// KeyRelease sends a key release with the supplied modifiers.
 func (a *App) KeyRelease(keysym string, mods int) int {
 	if a == nil || a.Ctx == nil {
 		return 0
@@ -220,7 +217,7 @@ func (a *App) KeyRelease(keysym string, mods int) int {
 	return a.Ctx.KeyRelease(keysym, mods)
 }
 
-// Wheel is the context's BK_wheel.
+// Wheel sends a scroll delta at window coordinates (x, y).
 func (a *App) Wheel(x, y, delta, mods int) int {
 	if a == nil || a.Ctx == nil {
 		return 0
@@ -229,7 +226,7 @@ func (a *App) Wheel(x, y, delta, mods int) int {
 	return a.Ctx.Wheel(x, y, delta, mods)
 }
 
-// Magnify is the context's BK_magnify.
+// Magnify sends a pinch gesture centered on (x, y).
 func (a *App) Magnify(x, y int, delta float32, mods int) int {
 	if a == nil || a.Ctx == nil {
 		return 0
@@ -238,7 +235,7 @@ func (a *App) Magnify(x, y int, delta float32, mods int) int {
 	return a.Ctx.Magnify(x, y, delta, mods)
 }
 
-// Rotate is the context's BK_rotate.
+// Rotate sends a rotation in degrees around (x, y).
 func (a *App) Rotate(x, y int, degrees float32, mods int) int {
 	if a == nil || a.Ctx == nil {
 		return 0

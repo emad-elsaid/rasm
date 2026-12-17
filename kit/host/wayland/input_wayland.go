@@ -27,7 +27,7 @@ const (
 
 // -- seat: pointer --
 
-// surfacePx is surface_px: a surface-local coordinate in raster pixels.
+// surfacePx converts a surface-local coordinate to raster pixels.
 func (w *Window) surfacePx(v float64) float64 {
 	w.mu.Lock()
 	s := float64(w.rscale)
@@ -46,7 +46,7 @@ func (w *Window) LockPointer(x, y int) func() bool {
 		return nil
 	}
 
-	// Replace host_warp's no-op with a one-shot compositor lock.
+	// Use a one-shot compositor lock.
 	ptr := &wl.Pointer{}
 	ptr.SetContext(h.display.Context())
 	ptr.SetID(h.pointer.ID())
@@ -242,14 +242,13 @@ func (h *hostState) contactFind(id int32) *Contact {
 	return nil
 }
 
-// contactEnd is contact_end: the contact lifts or is taken back.
+// contactEnd handles both lifted and cancelled contacts.
 func (h *hostState) contactEnd(c *Contact, phase int, t uint32) {
 	win := c.win
 	c.win = nil
 	win.ctx.Touch(int(c.id), phase, float32(c.x), float32(c.y), float64(t), h.modsNow())
 }
 
-// contactsCancel is contacts_cancel.
 func (h *hostState) contactsCancel(only *Window) {
 	for i := range h.contacts {
 		if h.contacts[i].win != nil && (only == nil || h.contacts[i].win == only) {
@@ -301,7 +300,6 @@ func (h *hostState) touchMotion(e wl.TouchMotionEvent) {
 
 // -- seat: keyboard --
 
-// installKeymap is keyboard_keymap.
 func (h *hostState) installKeymap(fd, size int, format uint32) {
 	if fd < 0 {
 		debugLog("keymap without fd")
@@ -400,7 +398,6 @@ const (
 	xkbModAlt   = 1 << 3
 )
 
-// modsNow is mods_now.
 func (h *hostState) modsNow() int {
 	m := h.buttons
 	if h.xkbState != nil {
@@ -419,7 +416,6 @@ func (h *hostState) modsNow() int {
 	return m
 }
 
-// sendKey is send_key.
 func (h *hostState) sendKey(win *Window, evdev uint32, press bool) {
 	if h.xkbState == nil {
 		return
@@ -441,7 +437,6 @@ func (h *hostState) sendKey(win *Window, evdev uint32, press bool) {
 	win.ctx.Key(text, name, mods)
 }
 
-// focus is bk_window_focus.
 func (h *hostState) focus(win *Window, active bool) {
 	if !active {
 		win.ctx.KeyHeld = ""
@@ -458,7 +453,6 @@ func (h *hostState) focus(win *Window, active bool) {
 	}
 }
 
-// setupSeat is seat_capabilities.
 func (h *hostState) setupSeat() {
 	h.seat.SetCapabilitiesHandler(func(e wl.SeatCapabilitiesEvent) {
 		caps := e.Capabilities
@@ -587,7 +581,6 @@ func (d *dataDevice) SetSelection(source *wl.DataSource, serial uint32) error {
 	return writeIDs(d, 1, id, serial)
 }
 
-// attachOffer is device_data_offer.
 func (h *hostState) attachOffer(offer *wl.DataOffer) {
 	if h.pendingOffer != nil && h.pendingOffer != h.offer {
 		h.forgetOffer(h.pendingOffer)

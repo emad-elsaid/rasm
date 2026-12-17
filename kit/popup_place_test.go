@@ -44,7 +44,7 @@ func TestPopupPlace(t *testing.T) {
 			wantX      int
 			wantY      int
 		}{
-			{"negative point", -50, -30, 1000, 1000, 0, -30}, // upstream keeps a negative y that fits
+			{"negative point", -50, -30, 1000, 1000, 0, -30}, // A negative y is preserved if the popup fits.
 			{"fits", 10, 20, 1000, 1000, 10, 20},
 			{"flips above", 10, 500, 1000, 510, 10, 500 - h},
 			{"oversized flips to zero", 10, 5, 1000, h - 1, 10, 0},

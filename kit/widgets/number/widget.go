@@ -49,7 +49,7 @@ func New(label string, value float64, o Opt) *Number {
 	return w
 }
 
-// EvalNumber evaluates a finite Blender-style number expression.
+// EvalNumber evaluates a numeric expression and rejects nonfinite results.
 func EvalNumber(text string) (float64, bool) {
 	return kit.EvalNumber(text)
 }
@@ -82,7 +82,7 @@ func (w *Number) IsSelected() bool {
 func (w *Number) Display() string {
 	buf := w.FormatNumber(w.Value)
 	if w.Suffix != "" && !w.Integer {
-		// BKE_unit_value_as_string: up to five decimals, zeros stripped
+		// Keep up to five decimals and strip trailing zeros.
 		prec := max(w.Precision, 5)
 		buf = strconv.FormatFloat(w.Value, 'f', prec, 64)
 		if strings.IndexByte(buf, '.') >= 0 {
@@ -113,7 +113,7 @@ func (w *Number) FromText(s string) bool {
 	return true
 }
 
-// StepBy is number_step: sliders step by a fixed 0.01 or 1.
+// StepBy steps the value in the given direction, using 0.01 or 1 for sliders.
 func (w *Number) StepBy(dir int) {
 	step := w.Step
 	if w.isSlider() {
@@ -148,7 +148,7 @@ func (w *Number) FinishEdit(confirm bool) {
 	}
 }
 
-// CursorAt is number_cursor_at.
+// CursorAt returns the text cursor during editing and the horizontal drag cursor otherwise.
 func (w *Number) CursorAt(x, y int) int {
 	if w.Edit != nil {
 		return kit.CursorText
@@ -166,7 +166,7 @@ func (w *Number) Press(e *kit.InputEvent) int {
 
 		return 1
 	}
-	if kit.EvCtrl(e) { // Blender: Ctrl+click types a value
+	if kit.EvCtrl(e) {
 		w.Activate()
 		w.DragMode = -1
 
@@ -206,7 +206,7 @@ func (w *Number) ForgetDrag(subtree *kit.Base) {
 	}
 }
 
-// Dbl is number_dbl.
+// Dbl selects a word during text editing or handles a normal press otherwise.
 func (w *Number) Dbl(e *kit.InputEvent) int {
 	if w.Edit != nil {
 		rd := kit.RendererOf(w)
@@ -238,7 +238,7 @@ func (w *Number) Drag(e *kit.InputEvent) int {
 			return 1
 		}
 		w.dragOrigin(e)
-		// Unlike number_drag and multi_drag, only plain number fields participate.
+		// Only plain number fields participate.
 		if kit.Is[*Number](w) && w.Ctx() != nil && float32(e.Dy)*float32(e.Dy) > 0.75*0.75*len2 {
 			w.DragMode = 2
 			w.Selected = true
@@ -254,7 +254,7 @@ func (w *Number) Drag(e *kit.InputEvent) int {
 		return 1
 	}
 	w.SetValue(w.scrubValue(e))
-	if kit.EvAlt(e) { // Blender: Alt edits all linked fields by the same amount
+	if kit.EvAlt(e) { // Alt edits all linked fields by the same amount.
 		w.adjustLinked(w.Value - w.DragOrig)
 	}
 
@@ -295,7 +295,7 @@ func (w *Number) Release(e *kit.InputEvent) int {
 	return 1
 }
 
-// Key is number_key.
+// Key handles numeric shortcuts and inline text editing.
 func (w *Number) Key(e *kit.InputEvent) int {
 	if w.Edit != nil {
 		return kit.EditKey(w, e)
@@ -307,7 +307,7 @@ func (w *Number) Key(e *kit.InputEvent) int {
 	return 0
 }
 
-// Wheel is number_wheel.
+// Wheel steps the value in the scroll direction.
 func (w *Number) Wheel(e *kit.InputEvent) int {
 	return kit.ValueWheel(w, e)
 }
@@ -334,7 +334,7 @@ func (w *Number) PointerMove(e *kit.InputEvent) int {
 	return 0
 }
 
-// Leave is number_leave.
+// Leave clears the hovered arrow.
 func (w *Number) Leave() int {
 	w.Hot = -1
 
@@ -430,7 +430,7 @@ func (*Number) WidgetInfo() kit.Metadata {
 	}
 }
 
-// Snap is snap: Ctrl snaps, Shift makes it finer, the limits never snap.
+// Snap applies Ctrl snapping with a Shift modifier and leaves range endpoints unchanged.
 func (w *Number) Snap(v float64, mods int) float64 {
 	if mods&kit.Ctrl == 0 || v == w.Vmin || v == w.Vmax {
 		return v
@@ -535,11 +535,11 @@ func (w *Number) sliderDragValue(mx float64, mods int) float64 {
 	width := float64(max(1, w.W))
 	fac := 1.0
 	if mods&kit.Shift != 0 {
-		fac = 0.05 // mouse_scale_warp
+		fac = 0.05
 	}
 	mxFl := w.DragX0*(1.0-fac) + mx*fac
 	f := kit.ClampD((mxFl-w.DragX0)/width+float64(w.DragF0), 0, 1)
-	// Skip slider_drag_value's USE_CONT_MOUSE_CORRECT to restore the press point.
+	// Restore the press point without correcting for continuous mouse motion.
 	t := w.Vmin + f*(w.Vmax-w.Vmin)
 	if w.Integer {
 		t = math.Round(t)
@@ -557,7 +557,7 @@ func (w *Number) sliderFraction() float32 {
 	return float32((w.Value - w.Vmin) / span)
 }
 
-// scrubValue is scrub_value: a Shift press or release restarts from here.
+// Pressing or releasing Shift restarts scrubbing from here.
 func (w *Number) scrubValue(e *kit.InputEvent) float64 {
 	if e.Mods&kit.Shift != w.DragMods&kit.Shift {
 		w.DragMods = e.Mods
@@ -575,7 +575,7 @@ func (w *Number) scrubValue(e *kit.InputEvent) float64 {
 	return w.dragValue(float64(e.X), e.Mods)
 }
 
-// dragOrigin is drag_origin: the motion within the drag threshold is ignored.
+// dragOrigin excludes motion inside the drag threshold.
 func (w *Number) dragOrigin(e *kit.InputEvent) {
 	th := max(3, int(0.15*float32(kit.RendererOf(w).Unit()))) // the core's drag threshold
 	w.DragX0 = float64((e.X - e.Dx) + kit.ClampI(e.Dx, -th, th))
@@ -590,7 +590,6 @@ func (w *Number) multiDrag(e *kit.InputEvent) bool {
 	if ctx == nil {
 		return true
 	}
-	// DRAG_MULTINUM_THRESHOLD_DRAG_X: UI_UNIT_Y / 4
 	threshold := max(3, int(0.25*float32(kit.RendererOf(w).Unit())))
 	if w.DragMode == 2 { // collecting
 		under := kit.As[*Number](ctx.HitAt(w.X+w.W/2, e.Y))
@@ -602,7 +601,7 @@ func (w *Number) multiDrag(e *kit.InputEvent) bool {
 		if kit.AbsInt(e.X-w.multiX0) <= threshold {
 			return true
 		}
-		// Unlike multi_drag, resume scrubbing immediately if no other field joined.
+		// Resume scrubbing immediately if no other field joined.
 		if len(w.multi) == 1 {
 			w.endMulti(false)
 			w.DragMode = 1
@@ -629,7 +628,6 @@ func (w *Number) multiDrag(e *kit.InputEvent) bool {
 	return true
 }
 
-// arrowWidth is arrow_w: handle_width.
 func (w *Number) arrowWidth() int {
 	return min(w.W/3, int(float32(w.H)*0.7))
 }
@@ -672,7 +670,6 @@ func (w *Number) endMulti(restore bool) {
 	w.multi = nil
 }
 
-// snapFloat is snap_float.
 func snapFloat(v, rng float64, small bool) float64 {
 	f := 1.0
 	if small {

@@ -28,7 +28,7 @@ type GridItem struct {
 	Color *kit.Color
 }
 
-// New is Blender's preview-tile grid; double-click or Return activates a tile.
+// New builds a preview grid where double-click or Return activates a tile.
 func New(items []GridItem, value int, o Opt) *Gridview {
 	widget := &Gridview{}
 	kit.InitBase(
@@ -80,7 +80,7 @@ func GridTileRect(n *Gridview, i int) kit.Rect {
 	return gridTile(n, i)
 }
 
-// GridRowCount is upstream's GridView rows of height.
+// GridRowCount returns the grid height in tile rows.
 func GridRowCount(n *Gridview) int {
 	if n == nil {
 		return 0
@@ -89,7 +89,7 @@ func GridRowCount(n *Gridview) int {
 	return int(n.HeightUnits)
 }
 
-// GridViewItems is upstream's GridView.items: label, preview icon or color.
+// GridViewItems returns the tiles with their labels, preview icons or colors.
 func GridViewItems(n *Gridview) []GridItem {
 	if n == nil {
 		return nil
@@ -114,7 +114,7 @@ func GridViewItems(n *Gridview) []GridItem {
 	return out
 }
 
-// SetGridViewItems is upstream's items setter: labels, icons and colors.
+// SetGridViewItems replaces the tile labels, icons and colors.
 func SetGridViewItems(n *Gridview, items []GridItem) {
 	if n == nil {
 		return
@@ -206,7 +206,7 @@ func GridviewColors(n *Gridview) [][4]float32 {
 	return out
 }
 
-// GridviewSetColors is BK_gridview_set_colors.
+// GridviewSetColors copies the tile colors and schedules a redraw.
 func GridviewSetColors(n *Gridview, colors [][4]float32) {
 	n.colors = slices.Clone(colors)
 	n.Invalidate()
@@ -325,7 +325,6 @@ func (grid *Gridview) Draw(rd *kit.Renderer) {
 		}
 		w := kit.WidgetState(&rd.Theme.ListItem, st)
 		if !sel {
-			// preview tiles keep a subtle background (BUT_ICON_PREVIEW)
 			w.Inner[0], w.Inner[1], w.Inner[2] = rd.Theme.Text[0], rd.Theme.Text[1], rd.Theme.Text[2]
 			if hot {
 				w.Inner[3] = 28

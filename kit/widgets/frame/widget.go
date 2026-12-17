@@ -82,7 +82,7 @@ func padSum(p [2]int) int {
 	return p[0] + p[1]
 }
 
-// packRequest is Tk ComputePackRequest.
+// packRequest measures the space needed by packed children.
 func packRequest(rd *kit.Renderer, n *Frame) (int, int) {
 	width, height, maxw, maxh := 0, 0, 0, 0
 
@@ -167,7 +167,7 @@ func packAxis(origin, available, size int, leading bool) (int, int, int) {
 	return origin + available - size, size, origin
 }
 
-// doPack is Tk ArrangePacking.
+// doPack allocates each child a share of the remaining space.
 func doPack(rd *kit.Renderer, n *Frame, x0, y0, w, h int) {
 	cx, cy, cw, ch := x0, y0, w, h
 
@@ -388,7 +388,7 @@ func (n *Frame) Arrange(rd *kit.Renderer) {
 		if geometry.Managed(c, kit.GeomPlace) {
 			geometry.Place(rd, c, x0, y0, w, h)
 		} else if c.Geom == nil || c.Geom.Manager == kit.GeomNone {
-			c.X, c.Y, c.W, c.H = 0, 0, 0, 0 // unmanaged: not shown (Tk)
+			c.X, c.Y, c.W, c.H = 0, 0, 0, 0 // unmanaged children stay hidden
 		}
 	}
 }
@@ -396,7 +396,7 @@ func (n *Frame) Arrange(rd *kit.Renderer) {
 // Draw paints the frame background and optional header.
 func (n *Frame) Draw(rd *kit.Renderer) {
 	hh := frameHeaderH(n)
-	if hh != 0 { // LabelFrame / QGroupBox: a Blender panel (header + body)
+	if hh != 0 {
 		rad := rd.ThemeSnapshot().PanelRoundness * 0.5 * float32(rd.Unit())
 		rd.RoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rad, kit.CnrAll,
 			kit.RGBA(rd.Theme.PanelBack))

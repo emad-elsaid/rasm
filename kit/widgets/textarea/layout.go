@@ -7,22 +7,21 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-// Approximate Blender's fontstyle_height_max with Inter's 1.2 em line pitch.
+// Use a line pitch of 1.2 em for Inter.
 func taLineH(n *Textarea) int {
 	return max(1, kit.IRound(1.2*kit.RendererOf(n).FontSize()))
 }
 
-// taPadX is ta_pad_x. The HTML branch is deferred.
 func taPadX(n *Textarea) int {
 	return kit.RendererOf(n).Pad()
 }
 
-// Blender's textbox_vertical_padding centers the first line in one widget unit.
+// Center the first line in one widget unit.
 func taPadY(n *Textarea) int {
 	return max(0, kit.RendererOf(n).Unit()-taLineH(n))
 }
 
-// taIns is ta_ins: the text's inset on a side (0 top, 1 right, 2 bottom, 3 left).
+// taIns returns the text inset for the top, right, bottom or left side, numbered from zero.
 func taIns(n *Textarea, side int) int {
 	t := &n.textareaData
 	var base int
@@ -42,7 +41,7 @@ func taIns(n *Textarea, side int) int {
 	return base
 }
 
-// hpx is bk_hpx: CSS px to device px.
+// hpx converts CSS pixels to device pixels.
 func hpx(rd *kit.Renderer, css float32) float32 {
 	return css * rd.Scale()
 }
@@ -111,12 +110,11 @@ func taSplit(rd *kit.Renderer, t *textareaData, wrapPx int, store bool) int {
 	return count
 }
 
-// taWraps is ta_wraps.
 func taWraps(n *Textarea) bool {
 	return n.grow || (n.HTML && !n.nowrap)
 }
 
-// taWrapPx is ta_wrap_px: the width the text may use (0: no wrapping).
+// taWrapPx returns the available text width or zero when wrapping is disabled.
 func taWrapPx(n *Textarea, w int) int {
 	if taWraps(n) && w > 0 {
 		return max(1, w-taIns(n, 1)-taIns(n, 3))
@@ -125,17 +123,14 @@ func taWrapPx(n *Textarea, w int) int {
 	return 0
 }
 
-// taBarW is ta_bar_w.
 func taBarW(n *Textarea) int {
 	return max(2, kit.IRound(hpx(kit.RendererOf(n), 5)))
 }
 
-// taBarPad is ta_bar_pad.
 func taBarPad(n *Textarea) int {
 	return max(1, kit.IRound(hpx(kit.RendererOf(n), 2)))
 }
 
-// taReindex is ta_reindex.
 func taReindex(rd *kit.Renderer, n *Textarea) {
 	t := &n.textareaData
 	wrap := taWrapPx(n, n.W)
@@ -149,7 +144,7 @@ func taReindex(rd *kit.Renderer, n *Textarea) {
 	}
 }
 
-// taSync is ta_sync: the data with the lines wrapped for the current width.
+// taSync wraps the buffer for the current width.
 func taSync(rd *kit.Renderer, n *Textarea) *textareaData {
 	t := &n.textareaData
 	wrap := taWrapPx(n, n.W)
@@ -160,7 +155,6 @@ func taSync(rd *kit.Renderer, n *Textarea) *textareaData {
 	return t
 }
 
-// taLineEnd is line_end.
 func taLineEnd(t *textareaData, line int) int {
 	if line+1 < t.nlines {
 		if t.soft[line+1] {
@@ -173,12 +167,11 @@ func taLineEnd(t *textareaData, line int) int {
 	return t.len
 }
 
-// taLineHardEnd is line_hard_end: the line ends at a newline, not a wrap.
+// taLineHardEnd reports whether a newline rather than wrapping ends the line.
 func taLineHardEnd(t *textareaData, line int) bool {
 	return line+1 < t.nlines && !t.soft[line+1]
 }
 
-// taLineOf is line_of.
 func taLineOf(t *textareaData, off int) int {
 	lo, hi := 0, t.nlines-1
 	for lo < hi {
@@ -193,7 +186,6 @@ func taLineOf(t *textareaData, off int) int {
 	return lo
 }
 
-// visibleLines is visible_lines.
 func visibleLines(n *Textarea) int {
 	return max(1, (n.H-taIns(n, 0)-taIns(n, 2))/taLineH(n))
 }
@@ -216,7 +208,7 @@ func (w *Textarea) SetView(axis, first int) {
 	}
 }
 
-// taColAt is col_at: the byte offset nearest the pixel on a line.
+// taColAt returns the byte offset closest to a pixel on the line.
 func taColAt(rd *kit.Renderer, t *textareaData, line int, px float32) int {
 	a := t.lines[line]
 	b := taLineEnd(t, line)
@@ -236,7 +228,6 @@ func taColAt(rd *kit.Renderer, t *textareaData, line int, px float32) int {
 	return b
 }
 
-// taOffsetAt is offset_at.
 func taOffsetAt(rd *kit.Renderer, n *Textarea, x, y int) int {
 	t := taSync(rd, n)
 	line := kit.ClampI((y-n.Y-taIns(n, 0))/taLineH(n)+t.scroll, 0, t.nlines-1)
@@ -244,12 +235,11 @@ func taOffsetAt(rd *kit.Renderer, n *Textarea, x, y int) int {
 	return taColAt(rd, t, line, float32(x-n.X-taIns(n, 3)))
 }
 
-// TextareaIndexAt is BK_textarea_index_at: window coordinates to a byte offset.
+// TextareaIndexAt maps window coordinates to a byte offset.
 func TextareaIndexAt(n *Textarea, x, y int) int {
 	return taOffsetAt(kit.RendererOf(n), n, x, y)
 }
 
-// taCaretX is caret_x.
 func taCaretX(rd *kit.Renderer, t *textareaData, off int) float32 {
 	line := taLineOf(t, off)
 

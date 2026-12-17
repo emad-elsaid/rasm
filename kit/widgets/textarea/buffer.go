@@ -8,7 +8,6 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-// taChanged is ta_changed.
 func taChanged(rd *kit.Renderer, n *Textarea) {
 	taReindex(rd, n)
 	n.Invalidate()
@@ -16,7 +15,7 @@ func taChanged(rd *kit.Renderer, n *Textarea) {
 	kit.Emit(n, kit.EvChange, nil, float64(t.caret), 0)
 }
 
-// taInsertRaw is ta_insert_raw: spans stay attached to their text.
+// taInsertRaw keeps spans attached to their text.
 func taInsertRaw(t *textareaData, off int, s string) {
 	n := len(s)
 	off = kit.ClampI(off, 0, t.len)
@@ -33,7 +32,6 @@ func taInsertRaw(t *textareaData, off int, s string) {
 	}
 }
 
-// taDeleteRaw is ta_delete_raw.
 func taDeleteRaw(t *textareaData, a, b int) {
 	a = kit.ClampI(a, 0, t.len)
 	b = kit.ClampI(b, a, t.len)
@@ -55,7 +53,7 @@ func taDeleteRaw(t *textareaData, a, b int) {
 	}
 }
 
-// TextareaInsert is BK_textarea_insert.
+// TextareaInsert inserts text at a byte offset.
 func TextareaInsert(n *Textarea, off int, text string) {
 	rd := kit.RendererOf(n)
 	t := taSync(rd, n)
@@ -70,7 +68,7 @@ func TextareaInsert(n *Textarea, off int, text string) {
 	n.Invalidate()
 }
 
-// TextareaDelete is BK_textarea_delete.
+// TextareaDelete removes the text between two byte offsets.
 func TextareaDelete(n *Textarea, a, b int) {
 	rd := kit.RendererOf(n)
 	t := taSync(rd, n)
@@ -86,9 +84,7 @@ func TextareaDelete(n *Textarea, a, b int) {
 	n.Invalidate()
 }
 
-// TextareaDeleteSurrounding is the text-input delete_surrounding_text hook:
-// up to before/after bytes around the caret, clamped to whole runes. The
-// deletes go through the key path so undo and live changes still apply.
+// TextareaDeleteSurrounding deletes up to before and after bytes at rune boundaries, preserving undo and live updates.
 func TextareaDeleteSurrounding(n *Textarea, before, after int) bool {
 	return n.DeleteSurrounding(before, after)
 }
@@ -132,12 +128,12 @@ func taRuneWindow(s string, caret, before, after int) (a, b int) {
 	return a, b
 }
 
-// TextareaCaret is BK_textarea_caret.
+// TextareaCaret returns the caret's byte offset.
 func TextareaCaret(n *Textarea) int {
 	return taSync(kit.RendererOf(n), n).caret
 }
 
-// TextareaSetCaret is BK_textarea_set_caret.
+// TextareaSetCaret moves the caret to a byte offset.
 func TextareaSetCaret(n *Textarea, off int) {
 	t := taSync(kit.RendererOf(n), n)
 	t.caret = kit.ClampI(off, 0, t.len)
@@ -145,7 +141,7 @@ func TextareaSetCaret(n *Textarea, off int) {
 	n.Invalidate()
 }
 
-// TextareaDeleteSelection is bk_textarea_delete_selection.
+// TextareaDeleteSelection removes the selection and reports whether text was deleted.
 func TextareaDeleteSelection(n *Textarea) bool {
 	return n.DeleteSelection()
 }
@@ -162,7 +158,7 @@ func (w *Textarea) DeleteSelection() bool {
 	return false
 }
 
-// TextareaSelection is BK_textarea_selection.
+// TextareaSelection returns the selected byte range and whether a selection exists.
 func TextareaSelection(n *Textarea) (start, end int, ok bool) {
 	return n.selection()
 }
@@ -180,7 +176,7 @@ func (w *Textarea) selection() (start, end int, ok bool) {
 	return start, end, true
 }
 
-// TextareaSetSelection is BK_textarea_set_selection.
+// TextareaSetSelection selects text between two byte offsets.
 func TextareaSetSelection(n *Textarea, a, b int) {
 	t := taSync(kit.RendererOf(n), n)
 	t.anchor = kit.ClampI(a, 0, t.len)
@@ -188,14 +184,14 @@ func TextareaSetSelection(n *Textarea, a, b int) {
 	n.Invalidate()
 }
 
-// TextareaSetSpans is BK_textarea_set_spans.
+// TextareaSetSpans replaces the styling for byte ranges in the text.
 func TextareaSetSpans(n *Textarea, spans []TextSpan) {
 	t := taSync(kit.RendererOf(n), n)
 	t.spans = append([]TextSpan(nil), spans...)
 	n.Invalidate()
 }
 
-// TextareaSee is BK_textarea_see: scroll so the offset shows.
+// TextareaSee scrolls the given byte offset into view.
 func TextareaSee(n *Textarea, off int) {
 	n.see(off)
 }
@@ -212,7 +208,7 @@ func (w *Textarea) see(off int) {
 	w.Invalidate()
 }
 
-// TextareaSetText is bk_textarea_set_text ("value").
+// TextareaSetText replaces the entire buffer and clears its styling.
 func TextareaSetText(n *Textarea, s string) bool {
 	n.replaceText(s)
 
@@ -232,12 +228,11 @@ func (w *Textarea) replaceText(s string) {
 	w.Invalidate()
 }
 
-// TextareaText is bk_textarea_text.
+// TextareaText returns the current buffer contents.
 func TextareaText(n *Textarea) string {
 	return n.TextValue()
 }
 
-// taMove is move.
 func taMove(t *textareaData, to int, extend bool) {
 	if extend {
 		if t.anchor < 0 {
@@ -249,7 +244,6 @@ func taMove(t *textareaData, to int, extend bool) {
 	t.caret = kit.ClampI(to, 0, t.len)
 }
 
-// taDeleteSelection is delete_selection.
 func taDeleteSelection(rd *kit.Renderer, n *Textarea) bool {
 	a, b, ok := n.selection()
 	if !ok {

@@ -10,7 +10,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/internal/nodegraph"
 )
 
-// Graph node change kinds (the kit's EV_MOVED, EV_SELECT, EV_VALUE, EV_COLLAPSE, EV_LINKS, EV_DELETE and EV_ORDER).
+// Graph node change events.
 const (
 	NodeEventMove     = nodegraph.NodeEventMove
 	NodeEventSelect   = nodegraph.NodeEventSelect
@@ -21,7 +21,7 @@ const (
 	NodeEventOrder    = nodegraph.NodeEventOrder
 )
 
-// NodeEditorNodeLinks is upstream's NodeEditor.links.
+// NodeEditorNodeLinks returns the links between nodes in the editor.
 func NodeEditorNodeLinks(n *NodeEditor) []NodeLink {
 	if n == nil {
 		return nil
@@ -39,7 +39,7 @@ func NodeEditorNodeLinks(n *NodeEditor) []NodeLink {
 	return out
 }
 
-// SetNodeEditorLinks replaces the links without notifying, as upstream's links setter does.
+// SetNodeEditorLinks replaces the links without notifying listeners.
 func SetNodeEditorLinks(n *NodeEditor, links []NodeLink) {
 	n.applyLinks(links, false)
 }
@@ -69,7 +69,7 @@ func (n *NodeEditor) applyLinks(links []NodeLink, notify bool) {
 	linksSetEx(n, indexed, notify)
 }
 
-// NodeEditorNodes is upstream's NodeEditor.nodes, a copy of the children.
+// NodeEditorNodes returns a copy of the editor's node list.
 func NodeEditorNodes(n *NodeEditor) []*graphnode.GraphNode {
 	if n == nil || len(n.Kids) == 0 {
 		return nil
@@ -83,12 +83,12 @@ func NodeEditorNodes(n *NodeEditor) []*graphnode.GraphNode {
 	return nodes
 }
 
-// NodeEditorAddNode adds a node and keeps the existing links, as upstream's add_node does.
+// NodeEditorAddNode appends a node and preserves existing links.
 func NodeEditorAddNode(n *NodeEditor, node *graphnode.GraphNode) *graphnode.GraphNode {
 	return NodeEditorInsert(n, -1, node)
 }
 
-// NodeEditorInsert adds a node at index and keeps the links, as upstream's insert does.
+// NodeEditorInsert inserts a node at index and preserves existing links.
 func NodeEditorInsert(n *NodeEditor, index int, node *graphnode.GraphNode) *graphnode.GraphNode {
 	if n == nil || node == nil {
 		return nil
@@ -106,7 +106,7 @@ func NodeEditorReplace(n *NodeEditor, old, replacement *graphnode.GraphNode) boo
 		return false
 	}
 	links := NodeEditorNodeLinks(n)
-	// the slot counts the children without replacement, as Component.replace does
+	// Exclude the replacement when counting slots.
 	index, at := -1, 0
 
 	for _, k := range n.nodes {
@@ -137,7 +137,7 @@ func NodeEditorReplace(n *NodeEditor, old, replacement *graphnode.GraphNode) boo
 	return true
 }
 
-// NodeEditorClear removes every node and link, as upstream's clear does.
+// NodeEditorClear removes every node and link.
 func NodeEditorClear(n *NodeEditor) {
 	if n == nil {
 		return
@@ -157,7 +157,7 @@ func NodeEditorRemoveNode(n *NodeEditor, node *graphnode.GraphNode) {
 	n.Remove(node)
 }
 
-// NodeEditorSelected is upstream's NodeEditor.selected.
+// NodeEditorSelected returns the currently selected nodes.
 func NodeEditorSelected(n *NodeEditor) []*graphnode.GraphNode {
 	if n == nil {
 		return nil

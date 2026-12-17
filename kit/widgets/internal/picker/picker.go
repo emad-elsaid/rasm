@@ -67,7 +67,7 @@ func (n *Choice) SetIconOnly(on bool) {
 	n.Invalidate()
 }
 
-// OwnsPopup is picker_owns_popup.
+// OwnsPopup reports whether the node is the parent of an open popup.
 func OwnsPopup(n *kit.Base) bool {
 	ctx := n.Ctx()
 	if ctx == nil {

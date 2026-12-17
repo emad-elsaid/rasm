@@ -10,7 +10,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-// Shell feature bits, BK_SHELL_*.
+// Desktop integration features.
 const (
 	ShellFeatureTray = 1 << iota
 	ShellFeatureNotify
@@ -18,7 +18,7 @@ const (
 	ShellFeatureRecent
 )
 
-// Taskbar progress states, BK_PROGRESS_*.
+// Taskbar progress states.
 const (
 	ProgressNone = iota
 	ProgressNormal
@@ -30,13 +30,13 @@ const (
 // MaxRecentFiles caps the in-memory recent list.
 const MaxRecentFiles = 10
 
-// ShellCallbacks is BKShellCallbacks: one listener for every shell event.
+// ShellCallbacks receives events from all desktop integrations.
 type ShellCallbacks struct {
 	Data any
 	Emit func(data any, tray *Tray, kind int, ref any, a, b float64)
 }
 
-// Tray is BKTray: one tray icon. There is no transport, so NewTray is nil.
+// Tray holds the icon, tooltip and menu for one tray item.
 type Tray struct {
 	icon    string
 	tooltip string
@@ -51,12 +51,12 @@ var shellState = struct {
 	recent []string
 }{}
 
-// ShellFeatures is BK_shell_features: no desktop transport is compiled in.
+// ShellFeatures returns zero because no desktop transport is available.
 func ShellFeatures() int {
 	return 0
 }
 
-// ShellSetAppID is BK_shell_set_app_id: an empty id is ignored.
+// ShellSetAppID sets the application ID, ignoring empty strings.
 func ShellSetAppID(id string) {
 	if id == "" {
 		return
@@ -66,7 +66,7 @@ func ShellSetAppID(id string) {
 	shellMu.Unlock()
 }
 
-// ShellAppID is bk_shell_app_id: "" before it is set.
+// ShellAppID returns the application ID or an empty string if unset.
 func ShellAppID() string {
 	shellMu.Lock()
 	defer shellMu.Unlock()
@@ -74,7 +74,7 @@ func ShellAppID() string {
 	return shellState.appID
 }
 
-// ShellSetCallbacks is BK_shell_set_callbacks: copied, nil clears.
+// ShellSetCallbacks copies the callbacks or clears them if cb is nil.
 func ShellSetCallbacks(cb *ShellCallbacks) {
 	shellMu.Lock()
 	defer shellMu.Unlock()
@@ -95,12 +95,12 @@ func shellEmit(tray *Tray, kind int, ref any, a, b float64) {
 	}
 }
 
-// NewTray is BK_tray_new: nil without a tray transport.
+// NewTray returns nil because no tray transport is available.
 func NewTray(icon, tooltip string) *Tray {
 	return nil
 }
 
-// TraySetIcon is BK_tray_set_icon: bookkeeping, but false (not shown).
+// TraySetIcon stores the icon and returns false because it cannot be displayed.
 func TraySetIcon(t *Tray, icon string) bool {
 	if t == nil {
 		return false
@@ -110,7 +110,7 @@ func TraySetIcon(t *Tray, icon string) bool {
 	return false
 }
 
-// TraySetTooltip is BK_tray_set_tooltip: bookkeeping, but false.
+// TraySetTooltip stores the tooltip and returns false because it cannot be displayed.
 func TraySetTooltip(t *Tray, tooltip string) bool {
 	if t == nil {
 		return false
@@ -120,7 +120,7 @@ func TraySetTooltip(t *Tray, tooltip string) bool {
 	return false
 }
 
-// TraySetMenu is BK_tray_set_menu: copied as the C does, but false.
+// TraySetMenu copies the menu and returns false because it cannot be displayed.
 func TraySetMenu(t *Tray, items []kit.MenuItem) bool {
 	if t == nil {
 		return false
@@ -131,7 +131,7 @@ func TraySetMenu(t *Tray, items []kit.MenuItem) bool {
 	return false
 }
 
-// ShellNotify is BK_notify: 0 without a notification transport.
+// ShellNotify returns zero when desktop notifications are unavailable.
 func ShellNotify(title, body, icon string) int {
 	if ShellFeatures()&ShellFeatureNotify == 0 {
 		return 0
@@ -143,12 +143,12 @@ func ShellNotify(title, body, icon string) int {
 	return 0
 }
 
-// WindowSetProgress is BK_window_set_progress; SetProgress is the host seam.
+// WindowSetProgress clamps progress to [0, 1] and reports whether the host accepted it.
 func WindowSetProgress(win kit.HostWindow, state int, value float32) bool {
 	if win == nil || state < ProgressNone || state > ProgressError {
 		return false
 	}
-	if value != value { // NaN: 0, as the C
+	if value != value { // Treat NaN as zero.
 		value = 0
 	}
 	value = kit.ClampF(value, 0, 1)
@@ -159,7 +159,7 @@ func WindowSetProgress(win kit.HostWindow, state int, value float32) bool {
 	return win.SetProgress(state, value)
 }
 
-// ShellAddRecent is BK_shell_add_recent: 0, but records the in-memory list.
+// ShellAddRecent records the path in memory and returns zero without desktop integration.
 func ShellAddRecent(path string) int {
 	if path == "" {
 		return 0

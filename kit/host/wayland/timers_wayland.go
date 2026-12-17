@@ -11,14 +11,14 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-// windowTimer is the C's Timer: id > 0 user, negative host timers.
+// User timers have positive IDs and host timers have negative IDs.
 type windowTimer struct {
 	id  int
 	due time.Time
 	fn  func()
 }
 
-// After is host_schedule for the Go Host contract: f runs on the loop.
+// After schedules f on the loop after ms milliseconds, returning nil if f is nil or no slot is free.
 func (w *Window) After(ms int, f func()) kit.Timer {
 	if f == nil {
 		return nil
@@ -65,7 +65,7 @@ func (w *Window) freeTimer() int {
 	return -1
 }
 
-// Timer is bk_wl_window_timer: a one-shot user timer, id > 0.
+// Timer schedules a one-shot event after ms milliseconds and returns a positive ID or -1 if full.
 func (w *Window) Timer(ms int) int {
 	w.mu.Lock()
 	idx := w.freeTimer()
@@ -83,7 +83,7 @@ func (w *Window) Timer(ms int) int {
 	return id
 }
 
-// CancelTimer is bk_wl_window_cancel_timer.
+// CancelTimer cancels a pending timer by ID and ignores unknown IDs.
 func (w *Window) CancelTimer(id int) {
 	w.mu.Lock()
 	for i := range w.timers {
@@ -136,7 +136,7 @@ func (h *hostState) runDueTimers() {
 	}
 }
 
-// nextWait is next_wait: the milliseconds until the next timer, frame or repeat.
+// nextWait returns milliseconds until the next timer, frame or key repeat.
 func (h *hostState) nextWait() float64 {
 	wait := -1.0
 	now := time.Now()
@@ -183,7 +183,7 @@ func sooner(wait, d float64) float64 {
 	return wait
 }
 
-// runRepeat is run_repeat: calls for the held key at the compositor's rate.
+// runRepeat repeats the held key at the compositor's rate.
 func (h *hostState) runRepeat() {
 	if h.repeatKey == 0 || h.keyboardWin == nil || h.repeatRate <= 0 {
 		return

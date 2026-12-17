@@ -109,7 +109,7 @@ func TestDecodeSVG(t *testing.T) {
 	})
 
 	t.Run("SVGDefaultStretches", func(t *testing.T) {
-		// nanosvg's default align is NONE: no preserveAspectRatio means stretch
+		// Missing preserveAspectRatio stretches the image.
 		svg := []byte(
 			`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="20" viewBox="0 0 10 20"><rect width="10" height="20" fill="#ff0000"/></svg>`,
 		)

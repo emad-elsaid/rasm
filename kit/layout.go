@@ -45,7 +45,7 @@ func Natural(widget Widget, rd *Renderer) (w, h int) {
 	return n.NatW, n.NatH
 }
 
-// Arrange is bk_arrange: place the node; its class places its children.
+// Arrange places the widget and delegates child placement to its layout.
 func Arrange(widget Widget, x, y, w, h int, rd *Renderer) {
 	n := BaseOf(widget)
 	ctx := n.Ctx()
@@ -81,10 +81,7 @@ func ConfigurePending() bool {
 	return false
 }
 
-// damageMoved is damage_moved: the layout tags each node whose place
-// on screen changed — its old and new places are damaged, nothing else
-// is. The same walk sets each node's reach: how far past its rect it
-// and its kids draw.
+// damageMoved marks old and new bounds and computes how far the subtree draws beyond them.
 func (ctx *Context) damageMoved(n *Base, shown bool, inPopup bool) int {
 	shown = shown && n.Visible()
 	if ctx.DragLift == n && !shown {
@@ -118,11 +115,7 @@ func (ctx *Context) damageMoved(n *Base, shown bool, inPopup bool) int {
 	return reach
 }
 
-// Layout is the frame's layout pass: arrange the root (and header),
-// then damage every moved rect. The C does this in bk_window_* frame
-// loops; here it is one call a host makes after a relayout request.
-// adoptTheme takes a process-wide theme change on this context's own
-// goroutine; the setter only publishes an immutable snapshot.
+// adoptTheme applies the latest immutable theme on the context's own goroutine.
 func (ctx *Context) adoptTheme() {
 	if gen := ThemeGen(); !ctx.ThemePinned && ctx.themeSeen != int32(gen) {
 		ctx.Theme = ActiveTheme()
@@ -192,8 +185,6 @@ func (ctx *Context) Layout() {
 	}
 }
 
-// -- the container classes (kit_widgets.c) ----------------------------
-
 type stackWidget interface {
 	Widget
 	StackState() *StackLayout
@@ -253,7 +244,7 @@ func IsHorizontalStack(widget Widget) bool {
 	return n != nil && (n.Has(CapRow) || n.Has(CapSplit))
 }
 
-// JoinCorners is join_corners: aligned stacks round only their ends.
+// JoinCorners rounds only the exposed ends of an aligned stack.
 func (s *StackLayout) JoinCorners(i, count, first, last int) int {
 	if !s.Align || count == 1 {
 		return s.owner.Corners

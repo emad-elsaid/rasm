@@ -81,7 +81,7 @@ func TestDecodeHDR(t *testing.T) {
 	})
 
 	t.Run("HDRRejects", func(t *testing.T) {
-		// XYZE is in imb_is_a_hdr but the header loader refuses it
+		// The signature matches, but the header rejects XYZE.
 		data := []byte("#?RADIANCE\nFORMAT=32-bit_rle_xyze\n\n-Y 1 +X 1\n")
 		require.Equal(t, ImageHDR, DetectFormat(data))
 		_, ok := Probe(data)

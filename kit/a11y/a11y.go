@@ -1,4 +1,3 @@
-// Accessibility tree builder, port of upstream kit/intern/a11y/a11y.c.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package a11y
@@ -21,14 +20,14 @@ func peek(ctx *kit.Context) *a11yCtx {
 	return a
 }
 
-// a11ySrc is BKA11ySrc: where a tree node came from.
+// a11ySrc identifies the widget or host entry behind a tree node.
 type a11ySrc struct {
 	node *kit.Base // the kit node, or the node holding the host's subtree
 	key  uint64    // the host's key; 0: not a host node
 	item int
 }
 
-// a11yCtx is BKA11yCtx: one context's tree and reader state.
+// a11yCtx tracks a context's accessibility tree and reader state.
 type a11yCtx struct {
 	nodes   []kit.A11yNode // the last tree, its root first
 	src     []a11ySrc
@@ -41,13 +40,12 @@ type a11yCtx struct {
 	dirty   bool      // changed since the tree last went out
 }
 
-// Supported is BK_a11y_supported: the tree builder is always available.
-// It says nothing about an OS accessibility integration; that is a host's bridge.
+// Supported always reports tree support, regardless of the host's accessibility bridge.
 func Supported() bool {
 	return true
 }
 
-// Wanted is BK_a11y_wanted: a reader reads the context `node` is in.
+// Wanted reports whether a reader has requested the node's context tree.
 func Wanted(node *kit.Base) bool {
 	if node == nil {
 		return false
@@ -58,8 +56,7 @@ func Wanted(node *kit.Base) bool {
 	return a != nil && a.read && !a.off
 }
 
-// SetWanted is the host's switch (the C's reader attaching or not). Off
-// makes Tree return nothing; on, the root gets EvA11yTree.
+// SetWanted notifies the root with EvA11yTree on attachment or disables Tree on detachment.
 func SetWanted(ctx *kit.Context, wanted bool) {
 	if ctx == nil {
 		return
@@ -74,7 +71,7 @@ func SetWanted(ctx *kit.Context, wanted bool) {
 	}
 }
 
-// SetTitle is bk_a11y_title: the tree root's name when Tree gets none.
+// SetTitle sets the root name used when Tree receives an empty title.
 func SetTitle(ctx *kit.Context, title string) {
 	if ctx == nil {
 		return
@@ -98,9 +95,7 @@ func Publish(ctx *kit.Context, title string) {
 	ctx.A11y.Update(nodes, focus)
 }
 
-// Tree is BK_a11y_tree: build the context's tree now, its root first. The
-// slice and its strings are valid until the next call; focus is the focused
-// node's id. Both are zero while the reader is turned off (SetWanted).
+// Tree returns root-first nodes valid until the next call and the focused ID, or nil and zero when disabled.
 func Tree(ctx *kit.Context, title string) (nodes []kit.A11yNode, focus uint64) {
 	if ctx == nil {
 		return nil, 0
@@ -115,8 +110,7 @@ func Tree(ctx *kit.Context, title string) (nodes []kit.A11yNode, focus uint64) {
 	return a.nodes, a.focusID
 }
 
-// SetSubtree is BK_a11y_set_subtree: the host's content of `node` as its
-// subtree, copied, shown in place of the node's children (nil removes it).
+// SetSubtree copies nodes to replace the widget's children in the tree; nil restores them.
 func SetSubtree(widget kit.Widget, nodes []kit.A11yNode) bool {
 	node := kit.BaseOf(widget)
 	if node == nil || !a11yValidate(nodes) {
@@ -151,7 +145,7 @@ func SetSubtree(widget kit.Widget, nodes []kit.A11yNode) bool {
 	return true
 }
 
-// Action is BK_a11y_action: perform a reader's request on a tree node.
+// Action reports whether the target handled the reader's request.
 func Action(ctx *kit.Context, req *kit.A11yRequest) bool {
 	if ctx == nil || req == nil || req.Action < 0 || req.Action >= kit.A11yActionCount {
 		return false
@@ -268,7 +262,7 @@ func a11yOwnsPopup(ctx *kit.Context, n *kit.Base) bool {
 	return false
 }
 
-// a11yDescribe is describe: a kit node as a reader sees it.
+// a11yDescribe describes a widget to a screen reader.
 func a11yDescribe(ctx *kit.Context, n *kit.Base) kit.A11yNode {
 	role := n.Meta.A11yRole
 	var r kit.A11yNode
@@ -424,7 +418,7 @@ func a11yStates(ctx *kit.Context, n *kit.Base, role int) uint32 {
 	return flags
 }
 
-// a11yAddKit is add_kit: a kit node, its items and its children under parent.
+// a11yAddKit appends the widget, its items and its children under parent.
 func a11yAddKit(a *a11yCtx, ctx *kit.Context, n *kit.Base, parent int, name string, named bool) int {
 	r := a11yDescribe(ctx, n)
 	if named {
@@ -458,7 +452,7 @@ func a11yAddKit(a *a11yCtx, ctx *kit.Context, n *kit.Base, parent int, name stri
 	return at
 }
 
-// a11yAddSubtree is add_subtree: the subtree holder shows, under parent.
+// a11yAddSubtree appends the holder's visible subtree under parent.
 func a11yAddSubtree(a *a11yCtx, ctx *kit.Context, holder *kit.Base, parent int) {
 	sub := holder.A11ySub.Nodes
 	// a widget in it may hold a subtree too: each takes its own part of map
@@ -526,8 +520,7 @@ func a11yFind(a *a11yCtx, id uint64) int {
 	return -1
 }
 
-// a11yFocusOf is focus_of: the open menu's row, else the field being edited,
-// else what the host focused, else what a reader focused, else the window.
+// Focus priority: menu row, active edit, host focus, reader focus, then window.
 func a11yFocusOf(a *a11yCtx, ctx *kit.Context) uint64 {
 	if len(ctx.Popups) > 0 {
 		top := ctx.Popups[len(ctx.Popups)-1]
@@ -589,7 +582,7 @@ func a11yBuild(a *a11yCtx, ctx *kit.Context, title string) {
 
 // -- requests ---------------------------------------------------------
 
-// a11yKitDo is kit_do: a request on a kit node (item -1) or one of its items.
+// Item -1 targets the widget itself.
 func a11yKitDo(a *a11yCtx, ctx *kit.Context, n *kit.Base, item int, q *kit.A11yRequest) bool {
 	if !n.Enabled() && q.Action != kit.A11yFocus {
 		return false
@@ -691,8 +684,7 @@ func a11ySetValue(ctx *kit.Context, n *kit.Base, q *kit.A11yRequest) bool {
 
 // -- subtree validation -----------------------------------------------
 
-// a11yValidate is bui_a11y_validate for a subtree: ids, parents, roles, flags,
-// UTF-8. Widgets are checked by SetSubtree (they need the tree).
+// Validate IDs, parents, roles, flags and UTF-8 here; SetSubtree checks widgets against the tree.
 func a11yValidate(nodes []kit.A11yNode) bool {
 	ids := make(map[uint64]struct{}, len(nodes))
 	for i := range nodes {

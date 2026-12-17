@@ -14,7 +14,7 @@ import (
 	"github.com/rajveermalviya/go-wayland/wayland/cursor"
 )
 
-// applyCursor is apply_cursor: xcursor names, as GHOST_SystemWayland's table.
+// applyCursor selects a pointer shape or a themed cursor.
 func (h *hostState) applyCursor(win *Window) {
 	if h.pointer == nil || h.pointerWin != win {
 		return
@@ -54,7 +54,6 @@ func (h *hostState) applyCursor(win *Window) {
 		int32(image.HotspotX)/int32(h.cursorScale), int32(image.HotspotY)/int32(h.cursorScale))
 }
 
-// cursorThemeEnsure is cursor_theme_ensure.
 func (h *hostState) cursorThemeEnsure() bool {
 	if h.cursorTheme != nil {
 		return h.cursorSurface != nil

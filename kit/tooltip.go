@@ -1,14 +1,10 @@
-// Tooltips: the wrapped text, the rect below the hovered button and its
-// damage. Faithful port of kit_core.c's tip_wrap_len, tooltip_text,
-// tooltip_rect, draw_tooltip and hide_tooltip (interface_region_tooltip.cc).
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
 
 import "strings"
 
-// Portions of the line height and the wrap width (interface_region_tooltip.cc).
+// Tooltip spacing and wrap width.
 const (
 	tipSpacer   = 0.3
 	tipPaddingX = 1.95
@@ -26,9 +22,7 @@ func CtxRenderer(ctx *Context) *Renderer {
 	return NewRenderer()
 }
 
-// tipWrapLen is tip_wrap_len: bytes of the next wrapped line (Typographical |
-// HardLimit): break at the last space that fits, else inside the word at a
-// UTF-8 boundary.
+// tipWrapLen breaks at the last space that fits or at a UTF-8 boundary within a word.
 func (rd *Renderer) tipWrapLen(s string, maxw float32) int {
 	if rd.TextWidth(s, false) <= maxw {
 		return len(s)
@@ -150,7 +144,6 @@ func TooltipRect(ctx *Context) Rect {
 	return r
 }
 
-// drawTooltip is draw_tooltip.
 func (rd *Renderer) drawTooltip(ctx *Context) {
 	if ctx.TipShown == 0 || ctx.TipNode == nil || ctx.TipNode.Desc == "" {
 		return
@@ -160,8 +153,7 @@ func (rd *Renderer) drawTooltip(ctx *Context) {
 	rd.tooltipText(ctx, &r)
 }
 
-// openPopupTooltip is bk_open_popup's tooltip step. Unlike hide_tooltip it
-// damages the raw rect, without the shown tooltip's shadow margin.
+// Opening a popup invalidates only the tooltip rectangle, excluding its shadow margin.
 func (ctx *Context) openPopupTooltip() {
 	ctx.TipSerial++
 	if ctx.TipShown != 0 {
@@ -170,7 +162,6 @@ func (ctx *Context) openPopupTooltip() {
 	}
 }
 
-// tooltipShow is BK_timer's show step: lay out the rect, then damage it.
 func (ctx *Context) tooltipShow() {
 	ctx.TipShown = 1
 	ctx.TipRect = TooltipRect(ctx)

@@ -1,13 +1,3 @@
-// The screen's interactive operators.
-// Faithful port of upstream kit/intern/screen/screen_ops.c
-// (screen_ops.cc: area_move, actionzone, area_join, area_swap,
-// area_close, region_scale, the area/header menus, screen_full_area and
-// edge_merge).
-//
-// Blender's WM cursors map onto the kit's: X/Y move to EW/NS, the split
-// and arrow cursors to NS/EW/move, swap to move, stop to not-allowed,
-// pick-area and edit to crosshair.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package screenmodel
@@ -38,8 +28,7 @@ func (screen *Screen) edgeAt(x, y int) *scrEdge {
 	)
 }
 
-// areasAtEdge is screen_area_edge_from_cursor: the areas on
-// both sides of the edge under the cursor.
+// areasAtEdge finds the areas on both sides of the edge under the pointer.
 func (screen *Screen) areasAtEdge(x, y int) (actedge *scrEdge, sa1, sa2 *Area) {
 	rect := screen.bounds()
 	actedge = screen.activeEdge(&rect, x, y, 2)
@@ -63,10 +52,8 @@ func (screen *Screen) redraw() {
 	kit.Invalidate(screen)
 }
 
-// -- move area edge (SCREEN_OT_area_move) ------------------------------
-
 func (screen *Screen) areaMoveLimits(dirAxis int) (bigger, smaller int) {
-	// we check all areas and test for free space with MINSIZE
+	// Keep every affected area above its minimum size.
 	bigger, smaller = 100000, 100000
 
 	for _, area := range screen.areas {
@@ -135,14 +122,13 @@ func (screen *Screen) areaMoveInit(x, y int, extend, snap bool) bool {
 	screen.op = opMove
 	screen.fadeAxis = screen.md.dirAxis
 	if ctx := screen.Ctx(); ctx != nil {
-		ctx.AnimBegin(screen) // AREA_MOVE_LINE_FADEIN
+		ctx.AnimBegin(screen)
 	}
 
 	return true
 }
 
-// areaMoveReinit is area_move_reinit: changing to/from edge extension
-// reinitializes everything.
+// Changing edge extension restarts the move.
 func (screen *Screen) areaMoveReinit(extend bool, x, y int) {
 	for _, v := range screen.verts {
 		v.editflag = false
@@ -162,7 +148,6 @@ func (screen *Screen) areaMoveReinit(extend bool, x, y int) {
 	screen.areaMoveSelect(actedge, extend)
 }
 
-// areaSnapCalcLocation is area_snap_calc_location.
 func (screen *Screen) areaSnapCalcLocation(delta int) int {
 	origval, bigger, smaller := screen.md.origval, screen.md.bigger, screen.md.smaller
 	mCursorFinal := -1
@@ -206,7 +191,7 @@ func (screen *Screen) areaSnapCalcLocation(delta int) int {
 	return mCursorFinal
 }
 
-// areaMoveApply is area_move_apply_do: move the selected screen edge.
+// areaMoveApply moves the selected screen edge.
 func (screen *Screen) areaMoveApply(delta int) {
 	if screen.md.snapType != snapBiggerSmallerOnly {
 		delta = kit.ClampI(delta, -screen.md.smaller, screen.md.bigger)
@@ -259,7 +244,7 @@ func (screen *Screen) areaMoveDrag(e *kit.InputEvent, x, y int) {
 func (screen *Screen) areaMoveExit(changed bool) {
 	screen.op = opNone
 	if ctx := screen.Ctx(); ctx != nil {
-		ctx.AnimBegin(screen) // AREA_MOVE_LINE_FADEOUT
+		ctx.AnimBegin(screen)
 	}
 	screen.removeDuplicateEdges()
 	if changed {
@@ -515,8 +500,7 @@ func (screen *Screen) areaJoinCursor() int {
 	return kit.CursorCrosshair
 }
 
-// isHeaderAzoneLocation is the header's left corner, where a click opens
-// the area menu.
+// isHeaderAzoneLocation identifies the left header corner that opens the area menu.
 func (area *Area) isHeaderAzoneLocation(x, y int) bool {
 	if float32(x) > float32(area.totrct.Xmin)+uiHeaderOffset(kit.RendererOf(area)) {
 		return false
@@ -539,7 +523,7 @@ func (screen *Screen) areaWindowRequest(area *Area) {
 	}
 }
 
-// areaJoinApply is LEFTMOUSE release in area_join_modal.
+// areaJoinApply completes the join on left-button release.
 func (screen *Screen) areaJoinApply(x, y int) {
 	sa1, sa2 := screen.jd.sa1, screen.jd.sa2
 	switch {
@@ -579,8 +563,7 @@ func (screen *Screen) areaJoinApply(x, y int) {
 // -- the screen's pointer handling -------------------------------------
 
 func cornerModifier(e *kit.InputEvent) int {
-	// the actionzone keymap: Shift-drag duplicates into a new window,
-	// Ctrl-drag swaps
+	// Shift-drag duplicates the area in a new window; Ctrl-drag swaps areas.
 	if kit.EvShift(e) {
 		return 1
 	}
@@ -591,7 +574,7 @@ func cornerModifier(e *kit.InputEvent) int {
 	return 0
 }
 
-// Press is screen_op_press.
+// Press starts a corner gesture or edge drag at the pointer.
 func (screen *Screen) Press(e *kit.InputEvent) int {
 	x, y := eventSpace(kit.NodeRect(screen), e)
 	screen.op = opNone
@@ -628,7 +611,7 @@ func (screen *Screen) Press(e *kit.InputEvent) int {
 	return 0
 }
 
-// Drag is screen_op_drag.
+// Drag updates the active screen gesture and its preview.
 func (screen *Screen) Drag(e *kit.InputEvent) int {
 	x, y := eventSpace(kit.NodeRect(screen), e)
 
@@ -653,7 +636,7 @@ func (screen *Screen) Drag(e *kit.InputEvent) int {
 	return 0
 }
 
-// Release is screen_op_release.
+// Release completes the active screen gesture.
 func (screen *Screen) Release(e *kit.InputEvent) int {
 	x, y := eventSpace(kit.NodeRect(screen), e)
 	op := screen.op
@@ -688,10 +671,10 @@ func (screen *Screen) Release(e *kit.InputEvent) int {
 	return 1
 }
 
-// Cancel is screen_op_cancel.
+// Cancel ends the gesture and restores a dragged edge to its starting position.
 func (screen *Screen) Cancel() {
 	if screen.op == opMove {
-		// area_move_cancel: back where it started, exactly
+		// Restore the exact starting position.
 		screen.md.snapType = snapNone
 		screen.areaMoveApply(0)
 		screen.areaMoveExit(false)
@@ -724,7 +707,7 @@ func (screen *Screen) CursorAt(wxp, wyp int) int {
 	x, y := spaceFromWindow(kit.NodeRect(screen), wxp, wyp)
 	for _, area := range screen.areas {
 		if az := area.actionZoneAt(x, y); az != nil && az.Type == azoneArea {
-			return kit.CursorCrosshair // WM_CURSOR_EDIT
+			return kit.CursorCrosshair
 		}
 	}
 	if actedge := screen.edgeAt(x, y); actedge != nil {
@@ -738,8 +721,6 @@ func (screen *Screen) CursorAt(wxp, wyp int) int {
 	return kit.CursorDefault
 }
 
-// -- menu-started operators (modal: bk_begin_modal) --------------------
-
 type modalHost struct{ *Screen }
 
 // PointerMove updates the split or join preview under the pointer.
@@ -748,7 +729,7 @@ func (screen modalHost) PointerMove(e *kit.InputEvent) int {
 
 	switch screen.op {
 	case opSplit:
-		// area_split modal: the split line follows the pointer
+		// The split line follows the pointer.
 		area := screen.areaAt(x, y)
 		screen.jd.sa1 = area
 		screen.jd.sa2 = area
@@ -851,7 +832,7 @@ func menuItem(label string, icon int, fn func()) kit.MenuItem {
 	return kit.MenuItem{Text: label, Icon: icon, Checked: -1, Enabled: 1, Fn: func(any) { fn() }}
 }
 
-// ContextItems is screen_context_items: the menu over an edge.
+// ContextItems returns the menu for the edge under the pointer.
 func (screen *Screen) ContextItems() []kit.MenuItem {
 	ctx := screen.Ctx()
 	if ctx == nil || screen.resizeOnly || screen.state != ScreenNormal {
@@ -918,7 +899,7 @@ func regionHasMenu(typ int) bool {
 	return regionIsHeaderAny(typ) || typ == RgnNavBar
 }
 
-// menuItems is screen_area_menu_items: what every area menu ends with.
+// menuItems supplies the common actions at the end of each area menu.
 func (area *Area) menuItems(items []kit.MenuItem, touch bool) []kit.MenuItem {
 	screen := area.screen()
 	if screen == nil || screen.resizeOnly {
@@ -938,7 +919,7 @@ func (area *Area) menuItems(items []kit.MenuItem, touch bool) []kit.MenuItem {
 			label = "Move/Join/Dock Area"
 		}
 		items = append(items, menuItem(label, kit.IconsLookup("AREA_DOCK"), func() {
-			// area_join_invoke from a menu: the area follows the pointer
+			// For a menu-initiated join, the source area follows the pointer.
 
 			screen := area.screen()
 
@@ -995,8 +976,7 @@ func (screen *Screen) areaTouchMenu(area *Area, wx, wy int) {
 	menu.OpenMenu(ctx, area, items, "Area Options", "", wx, wy)
 }
 
-// ContextItems is area_context_items: the header's tools menu and the
-// navigation bar's menu, shown when right-clicking a region.
+// ContextItems returns the header or navigation menu for the targeted region.
 func (area *Area) ContextItems() []kit.MenuItem {
 	ctx := area.Ctx()
 	if ctx == nil {
@@ -1049,8 +1029,6 @@ func (area *Area) ContextItems() []kit.MenuItem {
 	return items
 }
 
-// -- region scale (SCREEN_OT_region_scale) -----------------------------
-
 func edgeIsX(edge int) bool {
 	return edge == aeLeftToTopRight || edge == aeRightToTopLeft
 }
@@ -1074,7 +1052,7 @@ func (area *Area) regionScaleToggleHidden() {
 	area.regionScaleValidateSize()
 }
 
-// Press is area_op_press.
+// Press handles area action zones and starts region resizing.
 func (area *Area) Press(e *kit.InputEvent) int {
 	space := area.space()
 	x, y := eventSpace(space, e)
@@ -1118,7 +1096,7 @@ func (area *Area) Press(e *kit.InputEvent) int {
 	return 1
 }
 
-// Drag is area_op_drag.
+// Drag adjusts the active region's size.
 func (area *Area) Drag(e *kit.InputEvent) int {
 	if !area.rmd.active {
 		return 0
@@ -1157,8 +1135,7 @@ func (area *Area) Drag(e *kit.InputEvent) int {
 		}
 	}
 
-	// `Unit()/4` means you need to drag the footer and execute region almost
-	// all the way down for it to become hidden.
+	// Footers and execution controls hide only when dragged below a quarter unit.
 	hideBelow := kit.RendererOf(area).Unit() / 4
 	if xAxis {
 		hideBelow = kit.RendererOf(area).Unit()
@@ -1181,7 +1158,7 @@ func (area *Area) Drag(e *kit.InputEvent) int {
 	return 1
 }
 
-// Release is area_op_release.
+// Release ends the region resize gesture.
 func (area *Area) Release(e *kit.InputEvent) int {
 	if !area.rmd.active {
 		return 0
@@ -1200,16 +1177,16 @@ func (area *Area) Release(e *kit.InputEvent) int {
 	return 1
 }
 
-// Cancel is area_op_cancel.
+// Cancel stops resizing without restoring the previous region size.
 func (area *Area) Cancel() {
 	if area.rmd.active {
-		// region_scale_modal on Escape: the operator ends where the region is
+		// Escape keeps the current region size.
 		area.rmd.active = false
 		kit.Invalidate(area)
 	}
 }
 
-// CursorAt is area_cursor_at.
+// CursorAt chooses a cursor for the action zone at the given window position.
 func (area *Area) CursorAt(wxp, wyp int) int {
 	if area.rmd.active {
 		if edgeIsX(area.rmd.edge) {
@@ -1241,7 +1218,7 @@ func (area *Area) Key(e *kit.InputEvent) int {
 	screen := area.screen()
 	maximize := kit.KeysymIs(e.Keysym, "space") && kit.EvCtrl(e) && !kit.EvShift(e)
 	if screen != nil && !screen.resizeOnly && maximize {
-		// SCREEN_OT_screen_full_area: Ctrl+Space maximizes, Ctrl+Alt+Space focus
+		// Ctrl+Space maximizes; Ctrl+Alt+Space focuses.
 		state := ScreenMaximized
 		if kit.EvAlt(e) {
 			state = ScreenFull
@@ -1257,7 +1234,7 @@ func (area *Area) Key(e *kit.InputEvent) int {
 	for _, c := range area.Kids {
 		r := regionOf(c)
 		if r != nil && r.Key != "" && kit.ComboMatches(r.Key, e.Mods, e.Keysym) {
-			area.regionToggleHidden(c) // SCREEN_OT_region_toggle
+			area.regionToggleHidden(c)
 
 			return 1
 		}

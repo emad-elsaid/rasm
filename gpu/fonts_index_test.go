@@ -183,7 +183,7 @@ func TestNameUTF8(t *testing.T) {
 	require.Equal(t, "Hi", nameUTF8([]byte{0, 'H', 0, 'i'}, true))
 	// Mac single-byte, non-ASCII dropped
 	require.Equal(t, "Hi", nameUTF8([]byte{'H', 0x80, 'i'}, false))
-	// a lone surrogate is dropped (name_utf8 skips each surrogate unit)
+	// Drop unpaired surrogates.
 	require.Equal(t, "A", nameUTF8([]byte{0xD8, 0x3D, 0, 'A'}, true))
 	// capped well below 64 bytes
 	require.LessOrEqual(t, len(nameUTF8(make([]byte, 200), false)), 64)

@@ -71,7 +71,7 @@ func TextRGBA(run *gpu.TextRun) []byte {
 	return MaskRGBA(mask)
 }
 
-// CString reads a NUL-terminated C string, at most 4096 bytes.
+// CString reads up to 4096 bytes of a NUL-terminated string.
 func CString(p unsafe.Pointer) string {
 	if p == nil {
 		return ""

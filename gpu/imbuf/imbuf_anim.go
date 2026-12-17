@@ -141,7 +141,7 @@ func decodeGIF(data []byte) *ImBuf {
 		} else {
 			loops = 0
 		}
-	default: // Wuffs reports the Netscape count N (0 < N <= 65535) as N+1
+	default: // A positive Netscape repeat count excludes the initial play.
 		loops++
 	}
 	ib, canvas := newAnimBuf(w, h, len(g.Image), loops)

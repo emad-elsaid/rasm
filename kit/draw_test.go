@@ -1,6 +1,3 @@
-// Tests for the widget drawing port: the color-state math pinned to
-// hand-derived values from the C formulas, and the primitives' wiring
-// pinned by pixel sampling.
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit
 
@@ -34,9 +31,9 @@ func TestWidgetState(t *testing.T) {
 		w := WidgetState(&theme, STHover)
 		// inner l 100/255 * 1.2 -> 120, achromatic
 		require.Equal(t, [3]uint8{120, 120, 120}, [3]uint8{w.Inner[0], w.Inner[1], w.Inner[2]})
-		// outline blends outline -> outline_sel over 256ths: 127*200/256 = 99
+		// Outline blends toward OutlineSel in 256ths: 127*200/256 = 99.
 		require.Equal(t, uint8(99), w.Outline[0])
-		// outline_sel l 200/255 * 1.15 -> 230
+		// Selected outline lightness: 200/255 * 1.15 yields 230.
 		require.Equal(t, uint8(230), w.OutlineSel[0])
 		// text stays white (light theme direction)
 		require.Equal(t, [3]uint8{255, 255, 255}, [3]uint8{w.Text[0], w.Text[1], w.Text[2]})
@@ -75,7 +72,7 @@ func TestWidgetStateMenuItem(t *testing.T) {
 	// inner * 0.8 + text * 0.2 = 131
 	require.Equal(t, uint8(131), w.Inner[0])
 	require.Equal(t, uint8(255), w.Inner[3])
-	// outline * 0.5 + outline_sel * 0.5 = 100
+	// Equal parts Outline and OutlineSel yield 100.
 	require.Equal(t, uint8(100), w.Outline[0])
 	require.Equal(t, [3]uint8{1, 2, 3}, [3]uint8{w.Text[0], w.Text[1], w.Text[2]})
 	require.Equal(t, uint8(255), w.Text[3])

@@ -121,7 +121,6 @@ func (n *Dropdown) Draw(rd *kit.Renderer) {
 
 // Key handles the shared value shortcuts.
 func (n *Dropdown) Key(e *kit.InputEvent) int {
-	// NF_HTML: the browser select's arrow/Home/End keys deferred.
 	if kit.ValueKey(n, e) {
 		return 1
 	}

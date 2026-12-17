@@ -86,7 +86,7 @@ func (w *Custom) RunCustomFrame() {
 	}
 }
 
-// Measure is custom_measure.
+// Measure uses the content's natural size, defaulting each dimension to eight units.
 func (w *Custom) Measure(rd *kit.Renderer) (int, int) {
 	width, height := 8*rd.Unit(), 8*rd.Unit()
 	if w.content != nil {
@@ -102,7 +102,7 @@ func (w *Custom) Measure(rd *kit.Renderer) (int, int) {
 	return width, height
 }
 
-// Draw is custom_draw.
+// Draw paints the custom content within the widget bounds.
 func (w *Custom) Draw(rd *kit.Renderer) {
 	n := w.BaseWidget()
 	if rd.R == nil {
@@ -120,13 +120,11 @@ func (w *Custom) Draw(rd *kit.Renderer) {
 	rd.ClipPop()
 }
 
-// customPointer is pointer().
 func customPointer(n *kit.Base, typ, button int, e *kit.InputEvent, clicks int) {
 	ce := kit.CustomEvent{Type: typ, Button: button, Mods: e.Mods, Clicks: clicks}
 	kit.DispatchCustomEvent(n, &ce, e.X, e.Y)
 }
 
-// customPressButton is press_button.
 func customPressButton(n *kit.Base) int {
 	if ctx := n.Ctx(); ctx != nil && ctx.PressButton > 0 {
 		return ctx.PressButton

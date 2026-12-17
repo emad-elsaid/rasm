@@ -43,10 +43,7 @@ func (*Sidebar) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "sidebar", A11yRole: kit.RolePane, Flags: kit.ClsInteractive, Caps: kit.CapCurrent}
 }
 
-// maxCategories is MAX_CATEGORIES.
 const maxCategories = 32
-
-// -- rotated text (BLF_ROTATION: tab labels) ---------------------------
 
 type rotKey struct {
 	text string
@@ -66,7 +63,7 @@ var (
 	rotCacheMu sync.Mutex
 )
 
-// rotHash folds the text, size and color into a cache key (rot_hash).
+// rotHash combines the text, size and color into a cache key.
 func rotHash(s string, size float32, c [4]uint8) rotKey {
 	h := uint64(1469598103934665603)
 	for i := range len(s) {
@@ -94,7 +91,7 @@ func rotCachePut(key rotKey, e *rotEntry) {
 	rotCache[key] = e
 }
 
-// textRotated draws a string rotated a quarter turn clockwise (text_rotated).
+// textRotated draws text a quarter turn clockwise.
 func textRotated(rd *kit.Renderer, bx, by float32, s string, color [4]uint8) {
 	size := rd.FontSize()
 	key := rotHash(s, size, color)
@@ -132,7 +129,7 @@ func textRotated(rd *kit.Renderer, bx, by float32, s string, color [4]uint8) {
 
 // -- sidebar region ---------------------------------------------------
 
-// sidebarCategories collects each child's category in order (sidebar_categories).
+// sidebarCategories collects child categories in order.
 func sidebarCategories(n *Sidebar) []string {
 	out := make([]string, 0, maxCategories)
 
@@ -147,7 +144,6 @@ func sidebarCategories(n *Sidebar) []string {
 	return out
 }
 
-// sidebarActive is sidebar_active.
 func sidebarActive(n *Sidebar, cats []string) string {
 	if len(cats) == 0 {
 		return ""
@@ -156,7 +152,7 @@ func sidebarActive(n *Sidebar, cats []string) string {
 	return cats[kit.ClampI(n.Current, 0, len(cats)-1)]
 }
 
-// sidebarTabsW is sidebar_tabs_w: one unit when there is more than one category.
+// sidebarTabsW reserves one unit when there is more than one category.
 func sidebarTabsW(rd *kit.Renderer, n *Sidebar) int {
 	if len(sidebarCategories(n)) > 1 {
 		return rd.Unit()
@@ -165,7 +161,7 @@ func sidebarTabsW(rd *kit.Renderer, n *Sidebar) int {
 	return 0
 }
 
-// inSidebarActive is in_active: a pinned panel shows whichever category is active.
+// Pinned panels remain visible across categories.
 func inSidebarActive(c *kit.Base, active string) bool {
 	p := kit.As[*panel.Panel](c)
 
@@ -216,7 +212,7 @@ func (n *Sidebar) Arrange(rd *kit.Renderer) {
 	}
 }
 
-// sidebarTabRects is sidebar_tab_rects: the tab rectangles, top to bottom.
+// sidebarTabRects returns tab rectangles from top to bottom.
 func sidebarTabRects(rd *kit.Renderer, n *Sidebar) ([]kit.Rect, []string) {
 	cats := sidebarCategories(n)
 	if len(cats) < 2 {

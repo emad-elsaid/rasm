@@ -1,4 +1,3 @@
-// Tests for the expression evaluator, against the C behavior.
 // SPDX-License-Identifier: GPL-3.0-or-later
 package core
 
@@ -133,7 +132,7 @@ func TestExpr_Eval(t *testing.T) {
 	})
 
 	t.Run("ExprMinMaxNaNFollowsC", func(t *testing.T) {
-		// CLAMP_MAX keeps the first operand: 1 > NaN is false
+		// The first operand wins because 1 > NaN is false.
 		expr, err := ParseExpr("min(1, a)", []string{"a"})
 		require.NoError(t, err)
 		result, status := expr.Eval([]float64{math.NaN()})
@@ -148,7 +147,7 @@ func TestExpr_Eval(t *testing.T) {
 	})
 
 	t.Run("ExprOverflowIsInfinity", func(t *testing.T) {
-		// strtod returns HUGE_VAL on overflow; the token is accepted
+		// Overflowing literals are accepted as infinity.
 		expr, err := ParseExpr("1e400", nil)
 		require.NoError(t, err)
 		require.True(t, expr.IsValid())

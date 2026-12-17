@@ -10,8 +10,7 @@ import (
 	"github.com/emad-elsaid/bui-go/core"
 )
 
-// CancelPress is bk_cancel_press for a host taking the pointer (X11 move):
-// the held button cancels and its release clicks nothing.
+// CancelPress prevents a click on release when the host takes over the pointer.
 func CancelPress(ctx *Context, mods int) {
 	if ctx != nil {
 		ctx.cancelPress(mods)
@@ -39,7 +38,7 @@ func As[T Widget](w Widget) T {
 	return owner
 }
 
-// Emit is bk_emit: the context's host hears the event.
+// Emit sends a widget event to the context's host.
 func Emit(w Widget, kind int, ref any, a, b float64) {
 	n := BaseOf(w)
 	if n == nil {
@@ -50,8 +49,7 @@ func Emit(w Widget, kind int, ref any, a, b float64) {
 	}
 }
 
-// Changed is bk_changed: invalidate, the kit hook, then the event with
-// the new value as its payload.
+// Changed invalidates the widget, runs its change hook and emits the new value.
 func Changed(w Widget) {
 	n := BaseOf(w)
 	if n == nil {
@@ -75,25 +73,24 @@ func NodeHasImage(w Widget) bool {
 	return n != nil && nodeImageRef(n) != nil
 }
 
-// DrawNodeImage is nodeImageDraw: the node's image in r, at alpha.
+// DrawNodeImage draws the widget's image in r with the given opacity.
 func (rd *Renderer) DrawNodeImage(n *Base, r Rect, alpha float32) {
 	rd.nodeImageDraw(n, r, alpha)
 }
 
-// DrawNodeImageFit is imageRefDraw: the node's image with an explicit fit,
-// frame and destination box (the media widget primitive).
+// DrawNodeImageFit draws a specific image frame with explicit fitting and destination bounds.
 func (rd *Renderer) DrawNodeImageFit(n *Base, fit, frame int, box [4]float32, alpha float32) {
 	rd.imageRefDraw(n.Ctx(), nodeImageRef(n), fit, frame, box, alpha)
 }
 
-// RecordUndo is bk_undo_record: the "before" of an edit.
+// RecordUndo captures the widget state before an edit.
 func RecordUndo(w Widget, kind int) {
 	if n := BaseOf(w); n != nil {
 		recordUndoImpl(n, kind)
 	}
 }
 
-// NodeRect is bk_node_rect.
+// NodeRect returns the widget bounds or an empty rectangle for nil.
 func NodeRect(w Widget) Rect {
 	n := BaseOf(w)
 	if n == nil {
@@ -116,7 +113,7 @@ func AlphaOr(w Widget, on, off float32) float32 {
 	return off
 }
 
-// StateOf is state_of: the theme state flags for a widget.
+// StateOf returns the widget's theme state flags.
 func StateOf(w Widget) int {
 	n := BaseOf(w)
 	if n == nil {
@@ -161,8 +158,7 @@ func (r *NumericRange) FormatNumber(v float64) string {
 	return strconv.FormatFloat(v, 'f', prec, 64)
 }
 
-// BeginEdit is bk_begin_edit: another field's edit confirms first, but
-// the C leaves that field's edit pointer in place.
+// BeginEdit commits any other focused field before starting a new edit.
 func BeginEdit(w Widget, text string, selectAll bool) {
 	n := BaseOf(w)
 	field, ok := n.owner().(interface{ editingState() *Editing })
@@ -190,7 +186,7 @@ func BeginEdit(w Widget, text string, selectAll bool) {
 	Invalidate(n)
 }
 
-// EditKey is bk_edit_key.
+// EditKey handles a key in the active edit and returns zero if no edit is active.
 func EditKey(w Widget, e *InputEvent) int {
 	n := BaseOf(w)
 	if activeEdit(n) == nil {
@@ -206,19 +202,18 @@ func EditKey(w Widget, e *InputEvent) int {
 		if res == TEPrev {
 			dir = -1
 		}
-		EditNext(n, dir) // bk_edit_next
+		EditNext(n, dir)
 	}
 	Invalidate(n)
 
 	return 1
 }
 
-// isEditable is is_editable: a field the Tab walk visits.
+// isEditable reports whether Tab navigation visits the field.
 func isEditable(n *Base) bool {
 	return n.Has(CapTextInput | CapTabStop)
 }
 
-// collectEditable is collect_editable.
 func collectEditable(n *Base, out []*Base) []*Base {
 	if !n.Visible() || len(out) >= 512 {
 		return out
@@ -237,7 +232,6 @@ func collectEditable(n *Base, out []*Base) []*Base {
 	return out
 }
 
-// nextEditable is bk_next_editable.
 func nextEditable(from *Base, dir int) *Base {
 	top := from
 	for top.Parent != nil {
@@ -258,7 +252,7 @@ func nextEditable(from *Base, dir int) *Base {
 	return list[(at+dir+len(list))%len(list)]
 }
 
-// EditNext is bk_edit_next.
+// EditNext activates the next editable field in the given direction.
 func EditNext(widget Widget, dir int) {
 	from := BaseOf(widget)
 	if next := nextEditable(from, dir); next != nil {

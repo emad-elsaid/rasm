@@ -1,4 +1,3 @@
-// Tests for the image port, against the C formulas.
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gpu
 
@@ -85,8 +84,7 @@ func TestRaster_DrawImage(t *testing.T) {
 	})
 
 	t.Run("DrawImageNearOneScaleResamples", func(t *testing.T) {
-		// rows red/green/blue/white; kx = 4/4.001 is inside [1-1e-3, 1-1e-4):
-		// the scaled path must run (as C), not the 1:1 copy
+		// A scale of 4/4.001 requires resampling even though it is close to 1.
 		img := &Pixmap{W: 4, H: 4, Format: PixmapARGB, PX: []uint32{
 			0xFFFF0000, 0xFFFF0000, 0xFFFF0000, 0xFFFF0000,
 			0xFF00FF00, 0xFF00FF00, 0xFF00FF00, 0xFF00FF00,

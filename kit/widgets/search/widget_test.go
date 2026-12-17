@@ -20,7 +20,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, "SEARCH", kit.IconName(s.Icon))
 
 		ctx, _, s := fieldtest.Layout(t, New("", Opt{}))
-		// a press on the magnifier still edits: the C has no clear button
+		// Pressing the magnifier still starts editing.
 		require.Equal(t, 1, ctx.Press(s.X+2, s.Y+s.H/2, 0))
 		require.Same(t, s.BaseWidget(), ctx.Focus)
 		require.NotNil(t, s.Edit)

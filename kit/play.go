@@ -15,7 +15,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu/imbuf"
 )
 
-// govid replaces play.c's worker codec with synchronous one-frame lookahead.
+// movie decodes synchronously with one frame of lookahead.
 type movie struct {
 	demux      *mp4.Demuxer
 	codec      *h264.Codec

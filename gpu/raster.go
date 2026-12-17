@@ -1,8 +1,3 @@
-// The gpu package: is BUI's software raster: a complete frame renderer with
-// damage tracking, the role Blender's GPU module plays.
-// Faithful port of upstream gpu/intern/gpu_raster.c (core primitives).
-// Pixel layout: uint32 0x00RRGGBB, top-down rows, stride == width.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package gpu
@@ -13,13 +8,13 @@ import (
 	"slices"
 )
 
-// Damage tile granularity, as upstream gpu_raster.c.
+// Damage tiles define the granularity of frame comparisons.
 const (
 	tileW = 64
 	tileH = 32
 )
 
-// Rounded-box corner masks, Blender's UI_CNR_*.
+// Corner masks select which corners of a box to round.
 const (
 	CornerTopLeft     = 1 << 0
 	CornerTopRight    = 1 << 1
@@ -45,7 +40,6 @@ type Raster struct {
 	// 0xFF000000 keeps alpha (premultiplied 0xAARRGGBB), else the alpha byte stays 0.
 	alpha uint32
 
-	// the font DrawText draws with (BUI_raster_set_font)
 	fontFamily string
 	fontFlags  int
 
@@ -77,7 +71,7 @@ func clampf(v, lo, hi float32) float32 {
 	return v
 }
 
-// fminf returns the smaller of a and b; when one is NaN, the other (C libm fminf).
+// fminf returns the smaller value, ignoring a single NaN.
 func fminf(a, b float32) float32 {
 	if a < b {
 		return a
@@ -92,7 +86,7 @@ func fminf(a, b float32) float32 {
 	return b
 }
 
-// fmaxf returns the larger of a and b; when one is NaN, the other (C libm fmaxf).
+// fmaxf returns the larger value, ignoring a single NaN.
 func fmaxf(a, b float32) float32 {
 	if a > b {
 		return a
@@ -330,7 +324,7 @@ func (r *Raster) View(x0, y0, x1, y1 int) Raster {
 // EndFrame computes the damage list against the previous frame.
 func (r *Raster) EndFrame() {
 	if r.sink != nil {
-		// the GPU path pushes the whole frame each time (gpu_raster.c)
+		// The GPU path submits the full frame each time.
 		r.damage = r.damage[:0]
 		r.damagePush(0, 0, r.w, r.h)
 		r.fullDamage = false
@@ -358,7 +352,7 @@ func (r *Raster) EndFrame() {
 // partial redraw costs O(region), not O(window).
 func (r *Raster) EndFrameRegion(rx, ry, rw, rh int) {
 	if r.sink != nil {
-		if r.fullDamage || rw <= 0 || rh <= 0 { // end_frame_region falls back to the full frame
+		if r.fullDamage || rw <= 0 || rh <= 0 { // Fall back to the full frame.
 			r.damage = r.damage[:0]
 			r.damagePush(0, 0, r.w, r.h)
 			r.fullDamage = false
@@ -592,8 +586,7 @@ func (b roundedBox) drawEdges(row []uint32, x0, x1, sa, sb int, sy, ow float32, 
 	}
 }
 
-// WidgetBase is Blender's widget-base shader (WidgetBaseParameters), in
-// screen space (y down).
+// WidgetBase describes a widget in screen coordinates with y increasing downward.
 type WidgetBase struct {
 	Rect            [4]float32 // x, y, w, h of the outer shape
 	Rad, Radi       float32    // outer / inner corner radius
@@ -602,14 +595,12 @@ type WidgetBase struct {
 	Inner2          [4]float32 // shade end: bottom (or right)
 	Outline         [4]float32
 	Emboss          [4]float32
-	ShadeHorizontal bool    // Blender's shade_dir == 0
+	ShadeHorizontal bool
 	AlphaChecker    bool    // checkerboard under the inner color
-	Pixelsize       float32 // U.pixelsize
+	Pixelsize       float32 // Outline width in pixels.
 }
 
-// WidgetBase draws one Blender widget base: outer shape inset by pixelsize
-// is the inner shape, the band between is the outline, the outer shape
-// shifted down one pixel (bottom half only) is the emboss.
+// WidgetBase draws an inset fill, an outline of width Pixelsize and a lower emboss shifted down one pixel.
 func (r *Raster) WidgetBase(p *WidgetBase) {
 	if r.sink != nil {
 		r.streamWidgetBase(p)
@@ -907,7 +898,7 @@ func (r *Raster) Points(co [][2]float32, col [][4]float32, size float32) {
 	}
 }
 
-// hsvToRGBf is Blender's hsv to rgb, hue in turns.
+// hsvToRGBf converts HSV to RGB with hue measured in turns.
 func hsvToRGBf(h, s, v float32) [3]float32 {
 	h -= floorf(h)
 	h6 := h * 6
@@ -918,9 +909,7 @@ func hsvToRGBf(h, s, v float32) [3]float32 {
 	return [3]float32{((r-1)*s + 1) * v, ((g-1)*s + 1) * v, ((b-1)*s + 1) * v}
 }
 
-// HSVCircle draws Blender's color wheel (ui_hsvcircle_vals_from_pos):
-// hue from the angle measured from up, red at the bottom; saturation
-// grows outward; value is the brightness.
+// HSVCircle draws a color wheel with red at the bottom, saturation increasing outward and brightness set by value.
 func (r *Raster) HSVCircle(cx, cy, radius, value float32) {
 	if r.sink != nil {
 		r.streamHSVCircle(cx, cy, radius, value)
@@ -1284,7 +1273,7 @@ func (r *Raster) widgetBaseKeep(p *WidgetBase, keep bool) {
 	}
 
 	px1 := p.Pixelsize
-	if !(px1 > 0) { // as C: NaN pixelsize falls back to 1
+	if !(px1 > 0) { // NaN pixel size defaults to one.
 		px1 = 1
 	}
 

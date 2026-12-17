@@ -1,7 +1,3 @@
-// The context: the root of a node tree, the damage bookkeeping and the
-// hit test. Faithful port of the context parts of upstream
-// kit/intern/kit_core.c (damage_moved, bk_ctx_request, bk_hit).
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
@@ -14,7 +10,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/anim"
 )
 
-// Context is BKContext: a root node, a host, and the interaction state.
+// Context binds a widget tree to a host and tracks input and rendering state.
 type Context struct {
 	Opaque            bool // the root paints every pixel of its frame
 	Root              *Base
@@ -35,7 +31,7 @@ type Context struct {
 	contextUndo
 
 	Raster      *gpu.Raster
-	RD          *Renderer // this context's frame state (bk_draw)
+	RD          *Renderer // frame state for this context
 	Theme       *Theme    // this context's theme
 	ThemePinned bool      // SetTheme: global changes leave it alone
 	themeSeen   int32     // the ThemeGen this context adopted
@@ -212,7 +208,7 @@ type contextUndo struct {
 
 var (
 	contextsMu sync.Mutex
-	contexts   []*Context // g_contexts
+	contexts   []*Context
 )
 
 // snapshotContexts copies the live contexts for a lock-free walk.
@@ -228,7 +224,7 @@ var (
 	animWakeSet  bool
 )
 
-// NewContext is BK_context_new: the tree's root claims this context.
+// NewContext binds the root widget to a new context.
 func NewContext(w Widget) *Context {
 	root := constructedBase(w)
 	ctx := &Context{
@@ -248,7 +244,7 @@ func NewContext(w Widget) *Context {
 	touchInit(&ctx.touch)
 	themeEnvInit()
 	contextsMu.Lock()
-	if !animClockSet { // BK_context_new installs the kit clock once
+	if !animClockSet {
 		anim.SetClock(NowSeconds)
 		animClockSet = true
 	}
@@ -266,7 +262,7 @@ func NewContext(w Widget) *Context {
 	return ctx
 }
 
-// SetHost is BK_context_set_host. A nil host means headless.
+// SetHost attaches a host or selects headless operation when host is nil.
 func (ctx *Context) SetHost(host Host) {
 	if host == nil {
 		host = NoHost{}
@@ -274,16 +270,14 @@ func (ctx *Context) SetHost(host Host) {
 	ctx.Host = host
 }
 
-// HostData is BK_context_host_data.
+// HostData returns the data supplied by the current host.
 func (ctx *Context) HostData() any {
 	return ctx.Host.Data()
 }
 
-// Free is BK_context_free's observable contract: the context leaves the
-// global list. Go's GC owns the nodes. Raw-kit users must call Free (or
-// defer it) to stop wake requests and drop the tree; it is idempotent.
+// Free unregisters the context to stop wake requests and releases the tree; repeated calls are safe.
 func (ctx *Context) Free() {
-	ctx.ClosePopups() // BK_context_free closes the popups first
+	ctx.ClosePopups()
 	if ctx.Grab != nil {
 		ctx.contextInput.forget(ctx.Grab)
 	}
@@ -327,12 +321,12 @@ func stopTreeMotions(n *Base) {
 	}
 }
 
-// HitAt is BK_hit_at: the node under the window point, popups first.
+// HitAt returns the widget under a window point, checking popups first.
 func (ctx *Context) HitAt(x, y int) *Base {
 	return ctx.hitAll(x, y)
 }
 
-// SetHeader is BK_context_set_header: a header column above the root.
+// SetHeader places a header above the root or removes it when w is nil.
 func (ctx *Context) SetHeader(w Widget) {
 	header := constructedBase(w)
 	if ctx.Header != nil {
@@ -369,8 +363,7 @@ func (ctx *Context) Deliver(widget Widget, e Event) {
 
 		return
 	}
-	// an area notice reaches its screen's handler first, as the old
-	// dispatcher did, then the area's own handler
+	// The screen handles area notices before the area itself.
 	if e.EventKind() == EvArea {
 		if c, ok := n.Widget.(EventForwarder); ok {
 			if s := c.ForwardEvent(); s != nil && s.On != nil {
@@ -389,10 +382,10 @@ func (ctx *Context) Emit(widget Widget, kind int, ref any, a, b float64) {
 	ctx.Deliver(n, eventOf(n, kind, ref, a, b))
 }
 
-// EndEdit is bk_end_edit: the focused field stops editing.
+// EndEdit clears focus and confirms or cancels the current edit.
 func (ctx *Context) EndEdit(confirm bool) {
 	if confirm {
-		ctx.ImeCommit() // Blender: a click outside inserts the text being composed
+		ctx.ImeCommit() // Confirming an edit includes the composition in progress.
 	}
 	f := ctx.Focus
 	ctx.Focus = nil
@@ -405,7 +398,7 @@ func (ctx *Context) EndEdit(confirm bool) {
 	}
 }
 
-// Request is bk_ctx_request: schedule a render.
+// Request asks the host for a frame unless a custom frame is already in progress.
 func (ctx *Context) Request() {
 	if ctx.inCustomFrame != 0 {
 		return // the frame callbacks' damage draws right after
@@ -413,12 +406,9 @@ func (ctx *Context) Request() {
 	ctx.Host.Request()
 }
 
-// maxDirty is BK_MAX_DIRTY.
 const maxDirty = 24
 
-// DirtyRect is bk_ctx_dirty_rect: a rect joins the frame's damage,
-// merged into an overlapping one; at the bound everything coalesces
-// into the first.
+// DirtyRect schedules a redraw, merging overlapping regions and coalescing them at the limit.
 func (ctx *Context) DirtyRect(r Rect) {
 	if r.Xmax <= r.Xmin || r.Ymax <= r.Ymin {
 		return
@@ -427,7 +417,7 @@ func (ctx *Context) DirtyRect(r Rect) {
 	ctx.add(ctx, r)
 }
 
-// forget is bk_forget: a subtree leaves the context's interaction state.
+// forget clears interaction state for a departing subtree.
 func (ctx *Context) forget(subtree *Base) {
 	if hooks := a11yHooks.Load(); hooks != nil && hooks.Forget != nil {
 		hooks.Forget(ctx, subtree)
@@ -438,7 +428,7 @@ func (ctx *Context) forget(subtree *Base) {
 	ctx.undoForget(subtree)
 }
 
-// damageGrown is damage_grown: the rect plus a margin joins the damage.
+// damageGrown adds the rectangle and its margin to the frame's damage.
 func (ctx *Context) damageGrown(r Rect, m int) {
 	if r.Xmax <= r.Xmin || r.Ymax <= r.Ymin {
 		return
@@ -464,8 +454,7 @@ func (ctx *Context) dropLift(subtree *Base) {
 	}
 }
 
-// damageForget is damage_moved with shown=false: a leaving subtree's
-// old places are damaged and its Shown cleared, top to bottom.
+// damageForget invalidates the subtree's previous bounds and clears Shown from parent to children.
 func (ctx *Context) damageForget(n *Base, inPopup bool) {
 	if n.Shown.Xmax > n.Shown.Xmin && n.Shown.Ymax > n.Shown.Ymin {
 		ctx.damageGrown(n.Shown, damageMargin(n, inPopup))
@@ -477,14 +466,12 @@ func (ctx *Context) damageForget(n *Base, inPopup bool) {
 	}
 }
 
-// classMargin is class_margin: what a node draws outside its rect.
+// classMargin allows for drawing beyond a widget's bounds.
 func classMargin(n *Base) int {
 	return max(3, int(Ceil(n.Meta.Overhang*float32(Unit())))+1)
 }
 
-// damageMargin is damage_margin: the class margin, a popup's with its
-// shadow. The shadow width arrives with the theme port; 6 matches the
-// C's minimum fallback.
+// damageMargin includes the scaled shadow and six extra pixels for popups.
 func damageMargin(n *Base, inPopup bool) int {
 	if inPopup {
 		shadow := int(float32(RendererOf(n).Theme.MenuShadowWidth)*settingsNow().scale) + 6
@@ -495,8 +482,7 @@ func damageMargin(n *Base, inPopup bool) int {
 	return classMargin(n)
 }
 
-// nodeInPopup reports whether n or an ancestor is a popup (the C's
-// node_in_popup: a class-flag walk, no context needed).
+// nodeInPopup reports whether the widget or any ancestor is a popup.
 func nodeInPopup(n *Base) bool {
 	for ; n != nil; n = n.Parent {
 		if n.Meta.Flags&ClsPopup != 0 {
@@ -507,7 +493,7 @@ func nodeInPopup(n *Base) bool {
 	return false
 }
 
-// Invalidate is bk_invalidate: what the node's rect shows goes.
+// Invalidate schedules a redraw of the widget's bounds and any overhang.
 func Invalidate(w Widget) {
 	n := BaseOf(w)
 	if n == nil {
@@ -518,7 +504,7 @@ func Invalidate(w Widget) {
 	}
 }
 
-// invalidateReach is invalidate_reach: the node's whole reach goes.
+// invalidateReach includes the widget's full drawing reach in the redraw.
 func invalidateReach(w Widget) {
 	n := BaseOf(w)
 	if ctx := n.Ctx(); ctx != nil {
@@ -526,7 +512,7 @@ func invalidateReach(w Widget) {
 	}
 }
 
-// Relayout is bk_relayout: measure again and schedule a layout.
+// Relayout invalidates measurements and schedules a layout pass.
 func Relayout(w Widget) {
 	n := BaseOf(w)
 	n.Stale()
@@ -536,12 +522,11 @@ func Relayout(w Widget) {
 	}
 }
 
-// Contains is bk_contains: the point within the node's rect.
+// Contains reports whether the point lies inside the widget, excluding the right and bottom edges.
 func (n *Base) Contains(x, y int) bool {
 	return x >= n.X && x < n.X+n.W && y >= n.Y && y < n.Y+n.H
 }
 
-// clipExcludes is clip_excludes: a geometry clip rules the point out.
 func (n *Base) clipExcludes(x, y int) bool {
 	g := n.Geom
 
@@ -549,7 +534,7 @@ func (n *Base) clipExcludes(x, y int) bool {
 		(x < g.Clip[0] || y < g.Clip[1] || x >= g.Clip[0]+g.Clip[2] || y >= g.Clip[1]+g.Clip[3])
 }
 
-// Hit is bk_hit: the topmost interactive node at the point, or nil.
+// Hit returns the topmost interactive widget at (x, y), or nil if none matches.
 func Hit(widget Widget, x, y int) *Base {
 	n := BaseOf(widget)
 	if !n.Visible() || !n.Contains(x, y) || n.clipExcludes(x, y) {
@@ -571,12 +556,12 @@ func Hit(widget Widget, x, y int) *Base {
 	return nil
 }
 
-// Hovered is bk_hovered.
+// Hovered reports whether the widget is enabled and under the pointer.
 func (n *Base) Hovered() bool {
 	return IsHovered(n.Widget)
 }
 
-// Pressed is bk_pressed.
+// Pressed reports whether the widget is both grabbed and hovered.
 func (n *Base) Pressed() bool {
 	return IsPressed(n.Widget)
 }
@@ -597,17 +582,16 @@ func IsPressed(w Widget) bool {
 	return ctx != nil && ctx.Grab == n && ctx.Hover == n
 }
 
-// ScrollTake is bk_scroll_take: whole pixels out of a fractional
-// distance; the part below one pixel carries to the next event.
+// ScrollTake returns whole pixels and keeps the fractional remainder in rem for the next event.
 func ScrollTake(rem *float32, px float32) int {
 	*rem += px
-	whole := int(*rem) // truncates toward zero, as the C
+	whole := int(*rem) // truncate toward zero
 	*rem -= float32(whole)
 
 	return whole
 }
 
-// ScrollAtEnd is bk_scroll_at_end.
+// ScrollAtEnd reports whether scrolling by px would push past an endpoint already reached.
 func ScrollAtEnd(pos, limit int, px float32) bool {
 	return (px > 0 && pos <= 0) || (px < 0 && pos >= limit)
 }

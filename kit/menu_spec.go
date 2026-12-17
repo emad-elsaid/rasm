@@ -2,7 +2,7 @@
 
 package kit
 
-// MenuItem is one entry of BKMenuSpec.
+// MenuItem represents a menu command, separator or submenu.
 type MenuItem struct {
 	Text     string // "-" is a separator
 	Icon     int

@@ -1,11 +1,5 @@
-// Frame assembly behind the presenter: Sink calls become one interleaved
-// vertex buffer plus draw ranges. Pure Go, so batching, scissor handling and
-// the geometry expansions are testable without a browser. A native GL host
-// (Phase F, later) can consume the same frame.
-//
-// Vertex layout per vertex: x, y, r, g, b, a, u, v. Positions are pixels,
-// y down; colors are premultiplied by alpha; UVs are normalized.
-//
+// Vertices store pixel x and y (downward), premultiplied RGBA and normalized UV coordinates.
+
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package frame

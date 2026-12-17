@@ -20,7 +20,7 @@ func New(editor string, body kit.Widget, o Opt, regions ...kit.Widget) *Area {
 	kit.InitBase(n)
 	screenmodel.InitArea(&n.Area, editor)
 	o.Apply(n)
-	if !o.Fixed { // upstream defaults fill to true
+	if !o.Fixed { // Fill the available space by default.
 		n.SetFill(true)
 	}
 	if o.Header != nil {

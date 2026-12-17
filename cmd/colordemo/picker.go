@@ -168,7 +168,7 @@ func checkDropper(win kit.HostWindow, ctx *kit.Context, sw *swatch.Swatch, dropp
 	theme := kit.ActiveTheme()
 	regionBg := demoutil.ARGB(theme.RegionBg)
 
-	// the dropper samples the last frame, as the C does
+	// The dropper samples the last frame.
 	sx, sy := W-8, 8
 	sample := demoutil.Px(r, sx, sy)
 	demoutil.Check("dropper sample point is the region background",

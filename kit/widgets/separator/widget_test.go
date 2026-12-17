@@ -17,7 +17,7 @@ func TestSeparator_SetLine(t *testing.T) {
 	sep := New(Opt{})
 	sep.X, sep.Y, sep.W, sep.H = 0, 0, 40, 8
 	kit.DrawTree(sep, rd)
-	require.Zero(t, pxAt(r, 20, 4)) // no NF_LINE: nothing
+	require.Zero(t, pxAt(r, 20, 4))
 	sep.SetLine(true)
 	kit.DrawTree(sep, rd)
 	require.NotZero(t, pxAt(r, 20, 4)) // the faint line

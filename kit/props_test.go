@@ -202,7 +202,7 @@ func TestBase_SetViewEvents(t *testing.T) {
 	}
 	n.SetViewEvents(true)
 
-	// a scroll change emits BK_EV_VIEW once, and only once
+	// A scroll change emits exactly one EvView.
 	Arrange(n, 0, 0, 100, 20, testRD)
 	n.configured = true
 	ctx.viewsCheck()

@@ -1,6 +1,4 @@
-// Package webgl is a GPU presenter: it consumes the gpu.Sink primitive
-// stream and draws it with WebGL in the browser. It is the Phase F backend
-// behind the presenter interface, the real replacement for the recording seam.
+// Package webgl renders gpu.Sink primitives in the browser using WebGL.
 //
 // Build it for the browser:
 //

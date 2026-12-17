@@ -29,7 +29,6 @@ const (
 	shapeAllScroll  cursorShape = 32
 )
 
-// cursorShapes is cursor_shape_from_kit.
 var cursorShapes = map[int]cursorShape{
 	kit.CursorDefault:    shapeDefault,
 	kit.CursorEW:         shapeEWResize,
@@ -73,7 +72,7 @@ func (d *cursorShapeDevice) SetShape(serial uint32, shape uint32) error {
 	return writeIDs(d, 1, serial, shape)
 }
 
-// ensureCursorShape is cursor_shape_ensure: bind the device to the pointer.
+// ensureCursorShape binds a cursor shape device to the pointer.
 func (h *hostState) ensureCursorShape() bool {
 	if h.cursorShapeDev != nil {
 		return true

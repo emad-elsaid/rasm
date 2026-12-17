@@ -21,7 +21,7 @@ var (
 	recentSearches         = &core.RecentCache{LogicalTimeByStr: map[string]int{}}
 )
 
-// RecentSearchesEnable is BK_recent_searches_enable.
+// RecentSearchesEnable turns recent search tracking on or off.
 func RecentSearchesEnable(enabled bool) {
 	recentSearches.Mu.Lock()
 	defer recentSearches.Mu.Unlock()
@@ -60,7 +60,7 @@ func AddRecentSearch(chosen string) {
 	recentSearchesClock++
 }
 
-// RecentSearchesCache is bk_search_recent_cache: nil when disabled.
+// RecentSearchesCache returns the shared cache or nil when tracking is disabled.
 func RecentSearchesCache() *core.RecentCache {
 	recentSearches.Mu.Lock()
 	defer recentSearches.Mu.Unlock()
@@ -115,14 +115,14 @@ func RecentSearchesSave(path string) error {
 	return nil
 }
 
-// RecentSearchesLoad is BK_recent_searches_load.
+// RecentSearchesLoad reads recent menu choices from a file.
 func RecentSearchesLoad(path string) error {
 	recentSearches.Mu.Lock()
 	defer recentSearches.Mu.Unlock()
 	if recentSearchesDisabled || path == "" {
 		return nil
 	}
-	// As with std::getline, a trailing newline adds no extra entry.
+	// A trailing newline adds no extra entry.
 	recentSearchesClock = 0
 	clearRecent()
 	clearedSinceLoad = false

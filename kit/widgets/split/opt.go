@@ -9,5 +9,5 @@ import (
 // Opt configures the split ratio and layout.
 type Opt struct {
 	kit.StackOpt
-	Factor *float64 // nil uses 0.4, as Blender's layout.split
+	Factor *float64 // nil uses 0.4
 }

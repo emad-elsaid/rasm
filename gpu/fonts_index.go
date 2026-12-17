@@ -1,10 +1,5 @@
-// Font discovery for the portable text engine: the platform's font
-// folders, and installed families by their own names (each font file is
-// read once, only its table directory, `name` table and `OS/2` table,
-// never the outlines). A port of upstream gpu_fonts.c; the families index
-// is built on a goroutine of its own from the first lookup that needs it,
-// and a lookup waits for that goroutine.
-//
+// Font discovery reads family and style tables without loading outlines.
+
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package gpu
@@ -21,18 +16,15 @@ import (
 	"golang.org/x/image/font/sfnt"
 )
 
-// GPU_FONT_DIRS_MAX: room for every font folder of any platform (Linux:
-// BUI_FONT_DIR, 14 system folders and 2 of the user's).
 const maxFontDirs = 20
 
-// fontFaceLimit caps the faces read from one collection (gpu_fonts.c: 32).
 const fontFaceLimit = 32
 
 // testFontDirs replaces the platform list when set, so tests scan a
 // synthetic folder only. Unset in normal use.
 var testFontDirs []string
 
-// fontDirs is gpu_font_dirs: BUI_FONT_DIR first, then the platform's.
+// fontDirs searches BUI_FONT_DIR before platform font directories.
 func fontDirs() []string {
 	if testFontDirs != nil {
 		return testFontDirs
@@ -87,8 +79,7 @@ func fontDirs() []string {
 	return dirs
 }
 
-// TextFontDir is BUI_text_font_dir: the i'th font folder, first the most
-// specific (BUI_FONT_DIR).
+// TextFontDir returns the directory at search index i, starting with BUI_FONT_DIR when set.
 func TextFontDir(i int) (dir string, ok bool) {
 	dirs := fontDirs()
 	if i < 0 || i >= len(dirs) {
@@ -98,7 +89,7 @@ func TextFontDir(i int) (dir string, ok bool) {
 	return dirs[i], true
 }
 
-// namedFace is a family name of a face of an installed font file (Named).
+// namedFace identifies an installed font face by family name.
 type namedFace struct {
 	family string
 	file   int // in fontIndex.paths
@@ -106,8 +97,6 @@ type namedFace struct {
 	style  int // FontBold | FontItalic the face really has
 }
 
-// fontIndex is the installed families, by file in the order the files were
-// read (g_paths / g_named).
 type fontIndex struct {
 	paths []string
 	named []namedFace
@@ -120,8 +109,7 @@ var (
 	fontIndexWait chan struct{} // closed when the build in flight ends
 )
 
-// warmFontIndex is gpu_font_index_warm: read the font folders on a
-// goroutine of their own, once.
+// warmFontIndex starts a background scan once per index generation.
 func warmFontIndex() {
 	fontIndexMu.Lock()
 	if fontIndexVal != nil || fontIndexWait != nil {
@@ -137,8 +125,7 @@ func warmFontIndex() {
 	go fontIndexBuildAndPublish(gen, wait, dirs)
 }
 
-// indexReady is index_ready: the index, waiting for its goroutine when it
-// is still reading (built here when nothing started it).
+// indexReady starts the scan if needed and waits for the index.
 func indexReady() *fontIndex {
 	for {
 		fontIndexMu.Lock()
@@ -190,9 +177,7 @@ func resetFontIndex() {
 	fontIndexMu.Unlock()
 }
 
-// RescanFonts is BUI_text_rescan_fonts: forget the installed fonts read so
-// far (and every face resolved from them); the folders are read again on
-// the next lookup.
+// RescanFonts clears cached fonts and resolved faces so the next lookup scans the directories again.
 func RescanFonts() {
 	resetFontIndex()
 	flushFontCaches()
@@ -207,8 +192,7 @@ func buildFontIndex(dirs []string) *fontIndex {
 	return idx
 }
 
-// fontIndexDir appends every font file under dir, depth folders deep
-// (named_dir).
+// fontIndexDir scans at most depth directory levels below dir.
 func fontIndexDir(idx *fontIndex, dir string, depth int) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -237,7 +221,6 @@ func fontIndexDir(idx *fontIndex, dir string, depth int) {
 	}
 }
 
-// fontFileName is font_file: a name with the ttf / otf / ttc extension.
 func fontFileName(name string) bool {
 	n := len(name)
 	if n < 5 || name[n-4] != '.' {
@@ -248,11 +231,9 @@ func fontFileName(name string) bool {
 	return sameName(ext, "ttf") || sameName(ext, "otf") || sameName(ext, "ttc")
 }
 
-// fontIndexFile is named_file: every face of the font file, with its
-// family names and style.
+// fontIndexFile records the family names and styles of each face in a font file.
 func fontIndexFile(idx *fontIndex, path string) {
-	// gpu_fonts.c opens O_NONBLOCK and takes a regular file only; stat first
-	// is the pure-Go equivalent (a FIFO named like a font would stall os.Open).
+	// Check for regular files before opening to avoid blocking on a named pipe.
 	st, err := os.Stat(path)
 	if err != nil || !st.Mode().IsRegular() {
 		return
@@ -262,9 +243,7 @@ func fontIndexFile(idx *fontIndex, path string) {
 		return
 	}
 	defer func() { _ = f.Close() }()
-	// sfnt validates the file and counts its faces; the tables read below are
-	// parsed directly, as the C reads them (sfnt.Name is one small read per
-	// record, too slow for every installed font).
+	// Read tables directly after validation to avoid a separate read for each name.
 	col, err := sfnt.ParseCollectionReaderAt(f)
 	if err != nil {
 		return
@@ -302,7 +281,6 @@ func fontFaceOffsets(r io.ReaderAt) []uint32 {
 	return offsets
 }
 
-// fontDataOS2Style is face_bold's OS/2 read of a face already in memory.
 func fontDataOS2Style(data []byte, index int) int {
 	r := bytes.NewReader(data)
 	offsets := fontFaceOffsets(r)
@@ -325,10 +303,9 @@ func readAt(r io.ReaderAt, off int64, n int) []byte {
 	return buf
 }
 
-// addNamed is named_add: a record read from the last font file, once
-// (family 1 and 16 are often the same name).
+// Avoid duplicates when family and typographic family names agree.
 func (idx *fontIndex) addNamed(family string, file, index, style int) {
-	if len(family) > 63 { // Named.family is char[64] in gpu_fonts.c
+	if len(family) > 63 {
 		family = family[:63]
 	}
 
@@ -341,8 +318,7 @@ func (idx *fontIndex) addNamed(family string, file, index, style int) {
 	idx.named = append(idx.named, namedFace{family: family, file: file, index: index, style: style})
 }
 
-// fontOS2Style is named_face's OS/2 read: usWeightClass (600 and up is
-// bold) and fsSelection's italic bit.
+// fontOS2Style treats weights of 600 and above as bold and reads italic from fsSelection.
 func fontOS2Style(f io.ReaderAt, off int64) int {
 	hdr := readAt(f, off, 12)
 	if hdr == nil {
@@ -384,8 +360,7 @@ func fontOS2Style(f io.ReaderAt, off int64) int {
 	return 0
 }
 
-// fontIndexNames is named_face: the family (1) and typographic family (16)
-// names of the face at off.
+// fontIndexNames reads the family and typographic family records (IDs 1 and 16).
 func fontIndexNames(f io.ReaderAt, off int64, add func(string)) {
 	hdr := readAt(f, off, 12)
 	if hdr == nil {
@@ -436,8 +411,7 @@ func fontIndexNames(f io.ReaderAt, off int64, add func(string)) {
 	}
 }
 
-// nameUTF8 is name_utf8: a name record's string as UTF-8, from UTF-16BE or
-// a single-byte Mac encoding (its ASCII part).
+// nameUTF8 decodes UTF-16BE names or the ASCII subset of single-byte Mac names.
 func nameUTF8(s []byte, utf16be bool) string {
 	out := make([]byte, 0, 64)
 	for i := 0; i < len(s) && len(out)+4 < 64; {
@@ -477,8 +451,7 @@ func be32(b []byte) uint32 {
 	return binary.BigEndian.Uint32(b)
 }
 
-// sameName is same_name: case-insensitive over ASCII; any other byte must
-// match exactly.
+// sameName folds ASCII case and compares other bytes exactly.
 func sameName(a, b string) bool {
 	if len(a) != len(b) {
 		return false
@@ -500,9 +473,7 @@ func sameName(a, b string) bool {
 	return true
 }
 
-// fontNamed is gpu_font_named: the installed face of family nearest style
-// (bold weighs 2, italic 1), its file, face index and the style bits it
-// really has.
+// fontNamed finds the closest installed style, weighting bold twice as heavily as italic.
 func fontNamed(family string, style int) (path string, index, have int, ok bool) {
 	idx := indexReady()
 	best, bestCost := -1, 99

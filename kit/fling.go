@@ -1,7 +1,5 @@
-// Touch scrolling physics: Android's VelocityTracker (least squares
-// quadratic over the last 100 ms) and OverScroller's spline fling.
-// Faithful port of upstream kit/intern/kit_fling.c.
-//
+// Touch scrolling uses a least-squares fit over 100 ms followed by a spline fling.
+
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package kit
@@ -12,9 +10,9 @@ import (
 )
 
 const (
-	vtHorizonMS                   = 100.0 // VelocityTracker.HORIZON
-	vtAssumePointerStopMS         = 40.0  // ASSUME_POINTER_STOPPED_TIME
-	minimumFlingDP        float32 = 50.0  // ViewConfiguration MINIMUM_FLING_VELOCITY
+	vtHorizonMS                   = 100.0
+	vtAssumePointerStopMS         = 40.0
+	minimumFlingDP        float32 = 50.0
 	maximumFlingDP        float32 = 8000.0
 	scrollFriction        float32 = 0.015
 	flingInflexion        float32 = 0.35
@@ -25,10 +23,9 @@ const (
 	flingSamples                  = 100
 )
 
-// maxVTHistory is BK_VT_HISTORY.
 const maxVTHistory = 20
 
-// velocityTracker is BKVelocityTracker.
+// velocityTracker retains recent touch samples for velocity estimation.
 type velocityTracker struct {
 	T     [maxVTHistory]float64
 	X, Y  [maxVTHistory]float32
@@ -39,7 +36,7 @@ func vtClear(vt *velocityTracker) {
 	vt.Count = 0
 }
 
-// vtAdd is bk_vt_add: a touch at (x, y) px at tMS, oldest dropped.
+// vtAdd records a touch in pixels and milliseconds, dropping the oldest sample when full.
 func vtAdd(vt *velocityTracker, tMS float64, x, y float32) {
 	if vt.Count == maxVTHistory {
 		copy(vt.T[:], vt.T[1:])
@@ -54,8 +51,7 @@ func vtAdd(vt *velocityTracker, tMS float64, x, y float32) {
 	vt.Y[i] = y
 }
 
-// vtSlope is the C's slope(): the slope at the newest touch of the
-// quadratic through the touches not older than the horizon.
+// Estimate the newest slope by fitting a quadratic to recent samples or a line to two samples.
 func vtSlope(vt *velocityTracker, pos *[maxVTHistory]float32, first int) (float32, bool) {
 	n := vt.Count - first
 	if n < 2 {
@@ -100,7 +96,7 @@ func vtSlope(vt *velocityTracker, pos *[maxVTHistory]float32, first int) (float3
 	return (sxy*sx2x2 - sx2y*sxx2) / denominator, true
 }
 
-// vtVelocity is bk_vt_velocity: the velocity at nowMS in px/s.
+// vtVelocity returns the velocity at nowMS in pixels per second.
 func vtVelocity(vt *velocityTracker, nowMS float64) (vx, vy float32, ok bool) {
 	if vt.Count < 2 || nowMS-vt.T[vt.Count-1] > vtAssumePointerStopMS {
 		return 0, 0, false
@@ -120,7 +116,7 @@ func vtVelocity(vt *velocityTracker, nowMS float64) (vx, vy float32, ok bool) {
 	return vx, vy, okY
 }
 
-// fling is BKFling: one axis of the spline scroller.
+// fling tracks one axis of a spline scroll.
 type fling struct {
 	DistancePx float32 // signed: the whole distance, reached at DurationMS
 	DurationMS float32
@@ -131,7 +127,7 @@ var (
 	splineOnce     sync.Once
 )
 
-// splineInit is the C's static initializer: SPLINE_POSITION by bisection.
+// splineInit computes the spline position table by bisection.
 func splineInit() {
 	xMin := float32(0)
 
@@ -158,7 +154,7 @@ func splineInit() {
 	splinePosition[flingSamples] = 1
 }
 
-// flingStart is bk_fling_start: false when the velocity is no fling.
+// flingStart reports whether the initial velocity is sufficient for a fling.
 func flingStart(velocity, density float32) (fling, bool) {
 	minv, maxv := minimumFlingDP*density, maximumFlingDP*density
 	v := FAbs(velocity)
@@ -184,7 +180,7 @@ func flingStart(velocity, density float32) (fling, bool) {
 	return f, f.DurationMS > 0
 }
 
-// flingAt is bk_fling_at: the distance covered elapsedMS after the start.
+// flingAt returns the distance traveled elapsedMS milliseconds after the start.
 func flingAt(f *fling, elapsedMS float64) (float32, bool) {
 	splineOnce.Do(splineInit)
 	t := float32(elapsedMS / float64(f.DurationMS))

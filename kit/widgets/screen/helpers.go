@@ -20,7 +20,7 @@ type Region = screenmodel.Region
 // RegionOpts configures an editor region.
 type RegionOpts = screenmodel.RegionOpts
 
-// Region names as upstream sets them.
+// Region names identify the parts of an editor area.
 const (
 	RegionHeader  = screenmodel.RegionHeader
 	RegionToolbar = screenmodel.RegionToolbar
@@ -29,7 +29,7 @@ const (
 	RegionWindow  = screenmodel.RegionWindow
 )
 
-// ScreenAreas is upstream's Screen.areas.
+// ScreenAreas returns the areas in screen order.
 func ScreenAreas(s *Screen) []*area.Area {
 	if s == nil {
 		return nil
@@ -150,20 +150,20 @@ func RestoreArea(a *area.Area) {
 	}
 }
 
-// Screen states (bScreen.state).
+// Screen display modes.
 const (
 	ScreenNormal    = screenmodel.ScreenNormal
 	ScreenMaximized = screenmodel.ScreenMaximized
 	ScreenFull      = screenmodel.ScreenFull
 )
 
-// Screen layout axes (BK_AXIS_H / BK_AXIS_V).
+// Screen split axes.
 const (
 	AxisH = screenmodel.AxisH
 	AxisV = screenmodel.AxisV
 )
 
-// Dock targets (BK_DOCK_*).
+// Dock targets.
 const (
 	DockLeft   = screenmodel.DockLeft
 	DockRight  = screenmodel.DockRight
@@ -179,7 +179,7 @@ const (
 	AreaWindow = screenmodel.AreaWindow
 )
 
-// AreaJoin is BK_area_join: gone joins into keep along an edge.
+// AreaJoin merges gone into keep along their shared edge.
 func AreaJoin(keep, gone *area.Area) bool {
 	return screenmodel.AreaJoin(screenmodel.AreaOf(keep), screenmodel.AreaOf(gone))
 }
@@ -189,12 +189,12 @@ func AreaDock(area, target *area.Area, where int, factor float32) bool {
 	return screenmodel.AreaDock(screenmodel.AreaOf(area), screenmodel.AreaOf(target), where, factor)
 }
 
-// AreaSwap is BK_area_swap: the two areas trade places.
+// AreaSwap exchanges the positions of two areas.
 func AreaSwap(a, b *area.Area) bool {
 	return screenmodel.AreaSwap(screenmodel.AreaOf(a), screenmodel.AreaOf(b))
 }
 
-// AreaClose is BK_area_close: a neighbor takes its place; false with none.
+// AreaClose lets a neighbor take the area's place and returns false if none exists.
 func AreaClose(area *area.Area) bool {
 	return screenmodel.AreaClose(screenmodel.AreaOf(area))
 }
@@ -204,7 +204,7 @@ func RegionSetName(w kit.Widget, v string) bool {
 	return screenmodel.RegionSetName(w, v)
 }
 
-// Region types (eRegion_Type), in the order regions lay out.
+// Region types in layout order.
 const (
 	RgnHeader     = screenmodel.RgnHeader
 	RgnToolHeader = screenmodel.RgnToolHeader
@@ -220,7 +220,7 @@ const (
 	RgnNum        = screenmodel.RgnNum
 )
 
-// Region alignments (eRegion_Type's ARegion.alignment).
+// Region alignments.
 const (
 	RgnAlignNone   = screenmodel.RgnAlignNone
 	RgnAlignTop    = screenmodel.RgnAlignTop
@@ -230,7 +230,7 @@ const (
 	RgnAlignFloat  = screenmodel.RgnAlignFloat
 )
 
-// Region flags (RGN_FLAG_*).
+// Region flags.
 const (
 	RgnFlagHidden       = screenmodel.RgnFlagHidden
 	RgnFlagTooSmall     = screenmodel.RgnFlagTooSmall

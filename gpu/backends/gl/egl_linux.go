@@ -19,7 +19,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
 )
 
-// EGL constants, from eglext.h / EGL 1.5.
+// EGL 1.5 and extension constants.
 const (
 	eglContextLost       = 0x300E
 	eglNone              = 0x3038

@@ -16,8 +16,7 @@ type Opt struct {
 	// ViewEvents reports scroll position changes (Tk's yscrollcommand).
 	ViewEvents bool
 
-	// Upstream's motion props, mounted on the kit engine at construction
-	// (see mountMotion); MotionOf still returns the metadata.
+	// Motion settings take effect at construction and remain available through MotionOf.
 	Initial    map[int]any
 	Animate    map[int]any
 	Transition map[string]any
