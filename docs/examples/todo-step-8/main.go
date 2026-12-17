@@ -87,7 +87,7 @@ func buildApp() *ui.App {
 		Rows: 2, OnChange: func(value string) { draftDescription = value },
 	})
 
-	return ui.NewWith("To-do", [2]int{600, 480}, ui.AppOpts{},
+	return ui.NewAppWith("To-do", [2]int{600, 480}, ui.AppOpts{},
 		widgets.Label("My tasks"),
 		ui.Row(
 			titleInput,

@@ -30,7 +30,7 @@ func TestNewPreservesAccessibilityHooks(t *testing.T) {
 		Forget:   func(*kit.Context, *kit.Node) {},
 		Publish:  func(*kit.Context, string) { published++ },
 	}))
-	a := app.New("test")
+	a := app.NewApp("test")
 	a.Ctx.A11y = kit.A11yBridgeFunc(func([]kit.A11yNode, uint64) {})
 	a.Ctx.Render(gpu.NewRaster(20, 20), 20, 20, true)
 	a.Close()
@@ -47,7 +47,7 @@ func TestNewInstallsAccessibilityHooks(t *testing.T) {
 
 		return
 	}
-	a := app.New("test")
+	a := app.NewApp("test")
 	ctx := a.Ctx
 	calls := 0
 	ctx.A11y = kit.A11yBridgeFunc(func([]kit.A11yNode, uint64) { calls++ })

@@ -20,7 +20,7 @@ func main() {
 			draft = value
 		},
 	})
-	app := ui.NewWith("To-do", [2]int{520, 430}, ui.AppOpts{},
+	app := ui.NewAppWith("To-do", [2]int{520, 430}, ui.AppOpts{},
 		widgets.Label("My tasks"),
 		ui.Row(
 			entry,

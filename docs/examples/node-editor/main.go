@@ -49,7 +49,7 @@ func main() {
 			},
 		},
 	)
-	app := ui.NewWith("Node editor", [2]int{760, 340}, ui.AppOpts{
+	app := ui.NewAppWith("Node editor", [2]int{760, 340}, ui.AppOpts{
 		Padding: new(12),
 		Spacing: new(8),
 	}, editor)
@@ -80,7 +80,7 @@ func alternate() {
 		[]*kit.Node{source, result},
 		uinodes.NodeEditorOpts{Height: new(10.0)},
 	)
-	app := ui.NewWith(
+	app := ui.NewAppWith(
 		"Compact node editor", [2]int{680, 300},
 		ui.AppOpts{Padding: new(16), Spacing: new(10)}, editor,
 	)

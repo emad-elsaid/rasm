@@ -90,7 +90,7 @@ func newEditor() *editor {
 	})
 	e.notice = ui.RowWith(ui.StackOpts{Hidden: true, Padding: 4},
 		e.message, e.discard, tool("X", "Dismiss", func() { e.notice.SetVisible(false) }))
-	e.app = ui.NewWith(
+	e.app = ui.NewAppWith(
 		"Text Editor",
 		[2]int{1120, 720},
 		ui.AppOpts{Padding: new(0), Spacing: new(0)},

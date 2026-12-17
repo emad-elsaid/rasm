@@ -11,7 +11,7 @@ they construct, like any other code.
 ## Render a frame
 
 ```go
-app := ui.NewWith("test", [2]int{320, 200}, ui.AppOpts{},
+app := ui.NewAppWith("test", [2]int{320, 200}, ui.AppOpts{},
 	widgets.Label("hello"),
 )
 defer app.Close()
@@ -45,7 +45,7 @@ clicked := false
 button := widgets.Button("Go", widgets.ButtonOpts{
 	OnClick: func() { clicked = true },
 })
-app := ui.NewWith("test", [2]int{320, 200}, ui.AppOpts{}, button)
+app := ui.NewAppWith("test", [2]int{320, 200}, ui.AppOpts{}, button)
 defer app.Close()
 
 app.RenderRaster(320, 200, true)

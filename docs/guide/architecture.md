@@ -89,8 +89,8 @@ ui.PanelWith("Settings", ui.PanelOpts{OnToggle: toggled}, children...)
 ```
 
 `Tabs`, `SideTabs`, `Sidebar`, `ScrollView` and `Split` take an optional
-trailing options value the same way. `New(title, children...)` builds an app
-with the default size; `NewWith(title, size, opts, children...)` sets it.
+trailing options value the same way. `NewApp(title, children...)` builds an app
+with the default size; `NewAppWith(title, size, opts, children...)` sets it.
 Passing more than one options value panics.
 
 ### Feature packages

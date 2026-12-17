@@ -18,7 +18,7 @@ func main() {
 			uiwidgets.Button("Cancel", uiwidgets.ButtonOpts{OnClick: func() {}}),
 		),
 	)
-	app := ui.NewWith("Layout", [2]int{480, 250}, ui.AppOpts{
+	app := ui.NewAppWith("Layout", [2]int{480, 250}, ui.AppOpts{
 		Padding: new(16),
 		Spacing: new(10),
 	},

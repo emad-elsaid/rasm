@@ -17,7 +17,7 @@ func main() {
 		return
 	}
 	// #region menu-show
-	app := ui.NewWith(
+	app := ui.NewAppWith(
 		"MenuShow",
 		[2]int{520, 260},
 		ui.AppOpts{Padding: new(16)},
@@ -46,7 +46,7 @@ func main() {
 func alternate() {
 	// #region menu-show-alternate
 	owner := uiwidgets.Label("Open commands", uiwidgets.LabelOpts{})
-	app := ui.NewWith(
+	app := ui.NewAppWith(
 		"Anchored menu",
 		[2]int{520, 260},
 		ui.AppOpts{Padding: new(16)},

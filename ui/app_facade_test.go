@@ -15,8 +15,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNewUsesDefaults(t *testing.T) {
-	app := New("Defaults", widgets.Label("hello"))
+func TestNewAppUsesDefaults(t *testing.T) {
+	app := NewApp("Defaults", widgets.Label("hello"))
 	defer app.Close()
 	require.Equal(t, "Defaults", app.Title)
 	require.Equal(t, [2]int{420, 640}, app.Size)
@@ -25,8 +25,18 @@ func TestNewUsesDefaults(t *testing.T) {
 	require.NotNil(t, app.Ctx.ContextMenuOpener)
 }
 
+func TestAppConstructors(t *testing.T) {
+	app := NewApp("Default", widgets.Label("hello"))
+	require.Equal(t, [2]int{420, 640}, app.Size)
+	app.Close()
+
+	appWith := NewAppWith("Custom", [2]int{320, 240}, AppOpts{})
+	require.Equal(t, [2]int{320, 240}, appWith.Size)
+	appWith.Close()
+}
+
 func TestAppLifecycleHeadless(t *testing.T) {
-	app := NewWith("Test", [2]int{320, 240}, AppOpts{})
+	app := NewAppWith("Test", [2]int{320, 240}, AppOpts{})
 	require.NotNil(t, app)
 	require.NotNil(t, app.Ctx)
 	require.NotNil(t, app.Root)
@@ -91,7 +101,7 @@ func TestNilAppSafe(t *testing.T) {
 func TestAppOptionsAndHeader(t *testing.T) {
 	pad, gap := 7, 3
 	header := Row(widgets.Label("header", widgets.LabelOpts{}))
-	app := NewWith("", [2]int{0, 0}, AppOpts{Padding: &pad, Spacing: &gap, Header: header})
+	app := NewAppWith("", [2]int{0, 0}, AppOpts{Padding: &pad, Spacing: &gap, Header: header})
 	require.Empty(t, app.Title)
 	require.Equal(t, [2]int{420, 640}, app.Size)
 	require.Equal(t, 7, app.Root.Padding)
@@ -109,7 +119,7 @@ func TestLiveApp(t *testing.T) {
 	if !host.Supported() {
 		t.Skip("no X11 display")
 	}
-	app := NewWith("BUI Go ui full test", [2]int{240, 160}, AppOpts{})
+	app := NewAppWith("BUI Go ui full test", [2]int{240, 160}, AppOpts{})
 	defer app.Close()
 	clicks := 0
 	btn := widgets.Button("Go", widgets.ButtonOpts{OnClick: func() { clicks++ }})

@@ -53,14 +53,14 @@ func (w *loopWindow) RunFor(time.Duration) {
 }
 
 func newFakeApp(w *loopWindow) *app.App {
-	return app.NewWith("fake", [2]int{100, 100}, app.AppOpts{
+	return app.NewAppWith("fake", [2]int{100, 100}, app.AppOpts{
 		NewWindow: func(string, *kit.Context, int, int) (kit.HostWindow, error) { return w, nil },
 	})
 }
 
 func TestRunAndRunForSurfaceWindowErrors(t *testing.T) {
 	for _, errHost := range []error{kit.ErrNoHost, errors.New("renderer selection failed")} {
-		a := app.NewWith("x", [2]int{100, 100}, app.AppOpts{
+		a := app.NewAppWith("x", [2]int{100, 100}, app.AppOpts{
 			NewWindow: func(string, *kit.Context, int, int) (kit.HostWindow, error) { return nil, errHost },
 		})
 		require.ErrorIs(t, a.Run(), errHost)
@@ -127,7 +127,7 @@ func TestRunForWithoutCloseKeepsWindow(t *testing.T) {
 func TestOpenReplacesDeadWindow(t *testing.T) {
 	first, second := &loopWindow{}, &loopWindow{}
 	windows := []*loopWindow{first, second}
-	a := app.NewWith("x", [2]int{100, 100}, app.AppOpts{
+	a := app.NewAppWith("x", [2]int{100, 100}, app.AppOpts{
 		NewWindow: func(string, *kit.Context, int, int) (kit.HostWindow, error) {
 			w := windows[0]
 			windows = windows[1:]
@@ -147,7 +147,7 @@ func TestOpenReplacesDeadWindow(t *testing.T) {
 
 func TestHeadlessRenderAndInput(t *testing.T) {
 	btn := kit.NewColumn().BaseWidget()
-	a := app.New("headless", btn)
+	a := app.NewApp("headless", btn)
 	defer a.Close()
 	require.Same(t, btn, a.Add(btn, nil)) // already a child: still returned
 	require.Same(t, a.Root, a.Add())

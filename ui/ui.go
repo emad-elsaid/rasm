@@ -249,12 +249,12 @@ type App = app.App
 // context.
 var ErrAppClosed = app.ErrAppClosed
 
-// New builds an app with the default size and options.
-func New(title string, children ...*kit.Node) *App {
-	return app.New(title, children...)
+// NewApp builds an app with the default size and options.
+func NewApp(title string, children ...*kit.Node) *App {
+	return app.NewApp(title, children...)
 }
 
-// NewWith builds the root column and its bound context.
-func NewWith(title string, size [2]int, o AppOpts, children ...*kit.Node) *App {
-	return app.NewWith(title, size, o, children...)
+// NewAppWith builds the root column and its bound context.
+func NewAppWith(title string, size [2]int, o AppOpts, children ...*kit.Node) *App {
+	return app.NewAppWith(title, size, o, children...)
 }

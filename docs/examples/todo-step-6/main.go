@@ -48,7 +48,7 @@ func buildApp() *ui.App {
 		tasks.Add(item.card())
 	}
 
-	return ui.NewWith("To-do", [2]int{520, 430}, ui.AppOpts{},
+	return ui.NewAppWith("To-do", [2]int{520, 430}, ui.AppOpts{},
 		widgets.Label("My tasks"),
 		ui.Row(
 			titleInput,

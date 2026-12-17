@@ -27,7 +27,7 @@ func runAndClose(app *ui.App) error {
 
 // Show wraps children in a padded app, then runs it.
 func Show(name string, w, h int, children ...*kit.Node) {
-	Run(ui.NewWith(name, [2]int{w, h}, ui.AppOpts{
+	Run(ui.NewAppWith(name, [2]int{w, h}, ui.AppOpts{
 		Padding: new(16),
 		Spacing: new(10),
 	}, children...))

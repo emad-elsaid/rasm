@@ -109,7 +109,7 @@ ui.Bind(ctx)
 defer ui.Unbind(ctx)
 ```
 
-Call it once, after `NewContext` and before `NewWindow`. `ui.New` does this
+Call it once, after `NewContext` and before `NewWindow`. `ui.NewApp` does this
 for you.
 
 ## Threading

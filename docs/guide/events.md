@@ -141,7 +141,7 @@ custom hosts). `ctx.Tap` sees every event before dispatch, for tracing.
 `ui.Bind(ctx)` installs the context-level dispatcher for menu items and
 hotkeys, and enables delivery. Component callbacks ride their node, so they
 work without it. Call it once, after `kit.NewContext` and before
-`host.NewWindow`; `ui.Unbind(ctx)` stops delivery. `ui.New` binds for you.
+`host.NewWindow`; `ui.Unbind(ctx)` stops delivery. `ui.NewApp` binds for you.
 
 ## Disabled and hidden
 

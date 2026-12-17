@@ -163,7 +163,7 @@ func buildApp() *ui.App {
 
 	padding, spacing := 12, 8
 
-	return ui.NewWith("Daybook", [2]int{520, 600}, ui.AppOpts{
+	return ui.NewAppWith("Daybook", [2]int{520, 600}, ui.AppOpts{
 		Padding: &padding,
 		Spacing: &spacing,
 	},

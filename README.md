@@ -24,7 +24,7 @@ import (
 )
 
 func main() {
-	app := ui.New("Hello",
+	app := ui.NewApp("Hello",
 		widgets.Label("Hello, BUI"),
 		widgets.Button("Click me", widgets.ButtonOpts{OnClick: func() { fmt.Println("clicked") }}),
 	)

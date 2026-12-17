@@ -99,7 +99,7 @@ duration; `Window.RenderNow` renders once without entering the loop.
 
 For path fields in a manually created context, set `ctx.Picker` explicitly.
 For example, wrap `filebrowser.FileDialog` in a `kit.FilePickerFunc` and pass
-`host.NewWindow` as its window factory. `ui.New` configures this by default.
+`host.NewWindow` as its window factory. `ui.NewApp` configures this by default.
 For context menus on raw kit nodes, set `ctx.ContextMenuOpener = menus.OpenMenu`.
 
 ## The host seam

@@ -86,7 +86,7 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | [Pie Menu Show](/components/pie-menu-show) | `menus.PieMenuShow(ctx, items, title, x, y)` | Open a pie menu |
 | [Popover](/components/popover) | `popover.Popover(text, options, children...)` | Button with a floating body |
 | [Menu Separator](/components/menu-separator) | `menus.MenuSeparator()` | Separator menu item |
-| [Context Menu](/components/context-menu) | `ui.Bind(ctx)` / `app.New(...)` | Enable context-menu dispatch for a bound context |
+| [Context Menu](/components/context-menu) | `ui.Bind(ctx)` / `app.NewApp(...)` | Enable context-menu dispatch for a bound context |
 
 ## Screens and Areas
 
@@ -108,8 +108,8 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 
 | API | Purpose |
 |---|---|
-| `app.New(title, children...)` | App with the default size and options |
-| `app.NewWith(title, size, opts, children...)` | Root column, context, binding, and window runner |
+| `app.NewApp(title, children...)` | App with the default size and options |
+| `app.NewAppWith(title, size, opts, children...)` | Root column, context, binding, and window runner |
 | `(*app.App).Run`, `(*app.App).RunFor` | Open and run the window loop |
 | `(*app.App).Open`, `(*app.App).Close` | Window lifecycle |
 | `(*app.App).Render`, `(*app.App).RenderRaster` | Draw with or without a window |

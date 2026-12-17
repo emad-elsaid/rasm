@@ -32,7 +32,7 @@ Create `main.go`. The first version is a static window:
 ::: example todo-step-1
 :::
 
-`ui.NewWith` builds the app and root tree; here it also sets a compact window
+`ui.NewAppWith` builds the app and root tree; here it also sets a compact window
 size for the live preview. Widgets come from feature packages such as
 `ui/widgets`, which you import explicitly.
 
@@ -152,7 +152,7 @@ func TestAddButton(t *testing.T) {
 	button := widgets.Button("Add", widgets.ButtonOpts{
 		OnClick: func() { added = true },
 	})
-	app := ui.NewWith("To-do", [2]int{420, 320}, ui.AppOpts{}, button)
+	app := ui.NewAppWith("To-do", [2]int{420, 320}, ui.AppOpts{}, button)
 	defer app.Close()
 
 	app.RenderRaster(420, 320, true)

@@ -21,7 +21,7 @@ your app
         kit/host window
 ```
 
-The [to-do app](/guide/first-app) uses `ui.New`, `ui.Row`, and constructors
+The [to-do app](/guide/first-app) uses `ui.NewApp`, `ui.Row`, and constructors
 from `ui/widgets`. Those helpers create nodes and a context for you.
 
 ## Which package should I use?

@@ -93,7 +93,7 @@ func TestFeatureImportsBuildEveryFamily(t *testing.T) {
 	}
 	for name, build := range builders {
 		t.Run(name, func(t *testing.T) {
-			app := ui.NewWith(name, [2]int{480, 320}, ui.AppOpts{})
+			app := ui.NewAppWith(name, [2]int{480, 320}, ui.AppOpts{})
 			defer app.Close()
 			require.NotPanics(t, func() {
 				app.Add(build())

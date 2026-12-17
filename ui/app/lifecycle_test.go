@@ -16,7 +16,7 @@ import (
 func TestAppWindowFactoriesAreIndependent(t *testing.T) {
 	errFirst := errors.New("first host")
 	errSecond := errors.New("second host")
-	first := app.NewWith("first", [2]int{100, 200}, app.AppOpts{
+	first := app.NewAppWith("first", [2]int{100, 200}, app.AppOpts{
 		NewWindow: func(title string, ctx *kit.Context, w, h int) (kit.HostWindow, error) {
 			require.Equal(t, "first", title)
 			require.NotNil(t, ctx)
@@ -26,7 +26,7 @@ func TestAppWindowFactoriesAreIndependent(t *testing.T) {
 		},
 	})
 	defer first.Close()
-	second := app.NewWith("second", [2]int{300, 400}, app.AppOpts{
+	second := app.NewAppWith("second", [2]int{300, 400}, app.AppOpts{
 		NewWindow: func(title string, ctx *kit.Context, w, h int) (kit.HostWindow, error) {
 			require.Equal(t, "second", title)
 			require.NotNil(t, ctx)
@@ -44,7 +44,7 @@ func TestAppWindowFactoriesAreIndependent(t *testing.T) {
 
 func TestEmptyTitleReachesWindowFactory(t *testing.T) {
 	got := "sentinel"
-	a := app.NewWith("", [2]int{100, 100}, app.AppOpts{
+	a := app.NewAppWith("", [2]int{100, 100}, app.AppOpts{
 		NewWindow: func(title string, _ *kit.Context, _, _ int) (kit.HostWindow, error) {
 			got = title
 
@@ -59,7 +59,7 @@ func TestEmptyTitleReachesWindowFactory(t *testing.T) {
 func TestDefaultPickerUsesAppWindowFactory(t *testing.T) {
 	errHost := errors.New("picker host")
 	calls := 0
-	a := app.NewWith("test", [2]int{100, 100}, app.AppOpts{
+	a := app.NewAppWith("test", [2]int{100, 100}, app.AppOpts{
 		NewWindow: func(string, *kit.Context, int, int) (kit.HostWindow, error) {
 			calls++
 
@@ -109,7 +109,7 @@ func (w *testHostWindow) Free() {
 func TestAppCustomWindowLifecycle(t *testing.T) {
 	window := &testHostWindow{}
 	calls := 0
-	a := app.NewWith("test", [2]int{100, 100}, app.AppOpts{
+	a := app.NewAppWith("test", [2]int{100, 100}, app.AppOpts{
 		NewWindow: func(string, *kit.Context, int, int) (kit.HostWindow, error) {
 			calls++
 
@@ -130,7 +130,7 @@ func TestAppCustomWindowLifecycle(t *testing.T) {
 }
 
 func TestAppWindowThroughHostWindow(t *testing.T) {
-	a := app.NewWith("Host window", [2]int{160, 120}, app.AppOpts{})
+	a := app.NewAppWith("Host window", [2]int{160, 120}, app.AppOpts{})
 	defer a.Close()
 	require.Nil(t, a.Window, "no window until Open")
 	require.NotZero(t, a.Render(160, 120, true), "headless render needs no window")
@@ -156,7 +156,7 @@ func TestAppPickerAndA11y(t *testing.T) {
 			return nil, 0, nil
 		},
 	)
-	a := app.NewWith(
+	a := app.NewAppWith(
 		"Host",
 		[2]int{320, 240},
 		app.AppOpts{Picker: picker, A11y: kit.A11yBridgeFunc(func([]kit.A11yNode, uint64) {})},

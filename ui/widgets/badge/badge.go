@@ -3,7 +3,7 @@
 //
 // App composition:
 //
-//	app := ui.NewWith("status", [2]int{480, 120}, ui.AppOpts{},
+//	app := ui.NewAppWith("status", [2]int{480, 120}, ui.AppOpts{},
 //		ui.Row(
 //			widgets.Label("build", widgets.LabelOpts{}),
 //			badge.Badge("ready", badge.Opts{

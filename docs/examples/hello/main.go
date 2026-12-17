@@ -13,7 +13,7 @@ import (
 
 func main() {
 	// #region hello
-	app := ui.NewWith("Hello", [2]int{380, 170}, ui.AppOpts{
+	app := ui.NewAppWith("Hello", [2]int{380, 170}, ui.AppOpts{
 		Padding: new(18),
 		Spacing: new(12),
 	},

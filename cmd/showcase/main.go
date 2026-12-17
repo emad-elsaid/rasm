@@ -186,7 +186,7 @@ func run() error {
 	if d.assetErr != nil {
 		log.Printf("showcase: media assets unavailable: %v", d.assetErr)
 	}
-	d.app = ui.NewWith("BUI Go · Kitchen Sink", [2]int{1180, 840}, ui.AppOpts{})
+	d.app = ui.NewAppWith("BUI Go · Kitchen Sink", [2]int{1180, 840}, ui.AppOpts{})
 	defer d.app.Close()
 
 	d.setupTabs(*startTab)

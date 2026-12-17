@@ -155,7 +155,7 @@ func main() {
 		Factor: new(.64),
 	})
 	root.SetFill(true)
-	example.Run(ui.NewWith(
+	example.Run(ui.NewAppWith(
 		"fireball", [2]int{720, 420}, ui.AppOpts{
 			Padding: new(0),
 			Spacing: new(0),

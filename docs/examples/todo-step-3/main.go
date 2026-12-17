@@ -13,7 +13,7 @@ func main() {
 	// #region todo-step-3
 	tasks := ui.Column()
 
-	app := ui.NewWith("To-do", [2]int{420, 220}, ui.AppOpts{},
+	app := ui.NewAppWith("To-do", [2]int{420, 220}, ui.AppOpts{},
 		widgets.Label("My tasks"),
 		ui.Row(
 			widgets.TextField("Task", "", widgets.TextOpts{

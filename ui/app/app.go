@@ -44,14 +44,14 @@ type App struct {
 	pendingClose bool
 }
 
-// New builds an app with the default size and options.
-func New(title string, children ...*kit.Node) *App {
-	return NewWith(title, [2]int{420, 640}, AppOpts{}, children...)
+// NewApp builds an app with the default size and options.
+func NewApp(title string, children ...*kit.Node) *App {
+	return NewAppWith(title, [2]int{420, 640}, AppOpts{}, children...)
 }
 
-// NewWith builds the root column and its bound context. An empty title stays
+// NewAppWith builds the root column and its bound context. An empty title stays
 // empty; a zero or negative size side keeps the 420x640 default.
-func NewWith(title string, size [2]int, o AppOpts, children ...*kit.Node) *App {
+func NewAppWith(title string, size [2]int, o AppOpts, children ...*kit.Node) *App {
 	if size[0] <= 0 {
 		size[0] = 420
 	}

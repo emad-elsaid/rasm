@@ -28,7 +28,7 @@ type palette [512]ui.Color
 
 func main() {
 	editor := newEditor()
-	app := ui.NewWith("Material", [2]int{620, 484}, ui.AppOpts{Padding: new(0)}, editor)
+	app := ui.NewAppWith("Material", [2]int{620, 484}, ui.AppOpts{Padding: new(0)}, editor)
 	app.Ctx.SetTheme("dark")
 	app.Ctx.Theme.NodeBack = [4]uint8{16, 17, 19, 255}
 	app.Ctx.Theme.NodeGrid = [4]uint8{50, 51, 56, 255}

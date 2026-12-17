@@ -23,7 +23,7 @@ import (
 )
 
 func main() {
-	app := ui.NewWith("Hello", [2]int{380, 170}, ui.AppOpts{
+	app := ui.NewAppWith("Hello", [2]int{380, 170}, ui.AppOpts{
 		Padding: new(18),
 		Spacing: new(12),
 	},
@@ -40,9 +40,9 @@ func main() {
 You should see a 380x170 window with a bold label and a Blender-style button.
 Clicking the button prints `clicked`.
 
-## What `NewWith` did
+## What `NewAppWith` did
 
-`ui.NewWith` is a shortcut for the common case:
+`ui.NewAppWith` is a shortcut for the common case:
 
 1. Creates a `column` root with Blender's default padding and spacing.
 2. Creates a `kit.Context` for that root.
@@ -54,7 +54,7 @@ Clicking the button prints `clicked`.
 No display is needed to render a frame:
 
 ```go
-app := ui.NewWith("Hello", [2]int{420, 320}, ui.AppOpts{},
+app := ui.NewAppWith("Hello", [2]int{420, 320}, ui.AppOpts{},
 	widgets.Label("Hello, BUI"),
 )
 defer app.Close()

@@ -11,7 +11,7 @@ import (
 
 func main() {
 	// #region todo-step-1
-	app := ui.NewWith("To-do", [2]int{420, 220}, ui.AppOpts{},
+	app := ui.NewAppWith("To-do", [2]int{420, 220}, ui.AppOpts{},
 		widgets.Label("My tasks"),
 	)
 	// #endregion todo-step-1

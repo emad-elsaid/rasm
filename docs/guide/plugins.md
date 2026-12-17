@@ -37,7 +37,7 @@ func main() {
     lamp := NewLamp()
     lamp.On = true
 
-    app := ui.New("Lamp", lamp.BaseWidget())
+    app := ui.NewApp("Lamp", lamp.BaseWidget())
     defer app.Close()
     if err := app.Run(); err != nil {
         log.Print(err)

@@ -38,7 +38,7 @@ func main() {
 			}
 		},
 	})
-	app = ui.NewWith(
+	app = ui.NewAppWith(
 		"Context menu",
 		[2]int{520, 220},
 		ui.AppOpts{Padding: new(16)},
@@ -73,7 +73,7 @@ func alternate() {
 			}
 		},
 	})
-	app = ui.NewWith(
+	app = ui.NewAppWith(
 		"Canvas context menu",
 		[2]int{520, 220},
 		ui.AppOpts{Padding: new(16)},

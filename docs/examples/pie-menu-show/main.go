@@ -18,7 +18,7 @@ func main() {
 		return
 	}
 	// #region pie-menu-show
-	app := ui.NewWith(
+	app := ui.NewAppWith(
 		"Pie menu",
 		[2]int{520, 320},
 		ui.AppOpts{Padding: new(16)},
@@ -42,7 +42,7 @@ func main() {
 
 func alternate() {
 	// #region pie-menu-show-alternate
-	app := ui.NewWith(
+	app := ui.NewAppWith(
 		"Selection pie",
 		[2]int{520, 320},
 		ui.AppOpts{Padding: new(16)},
