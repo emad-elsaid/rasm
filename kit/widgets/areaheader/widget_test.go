@@ -12,14 +12,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func regionSetup(t *testing.T) {
-	t.Helper()
+func regionSetup() {
 	kit.SetScale(1)
 	kit.MeasureReset()
 }
 
 func TestScaledHeaderHeight(t *testing.T) {
-	regionSetup(t)
+	regionSetup()
 	testRD := kit.NewRenderer()
 	h := New(Opt{})
 	b1 := button.New("", button.Opt{})

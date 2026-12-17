@@ -409,7 +409,8 @@ func TestWindow_Run(t *testing.T) {
 	drainHostWakeForTest()
 }
 
-func saveHost(t *testing.T) {
+func saveHost(t testing.TB) {
+	t.Helper()
 	hostMu.Lock()
 	kw, ks, kc, kq := hostKeepAlive, hostStop, hostWakeCB, hostQuit
 	sw, sh, sc := hostScreenW, hostScreenH, hostScale

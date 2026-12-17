@@ -189,13 +189,107 @@ func TestBind(t *testing.T) {
 		tabs.SetCurrent(0)
 		require.Equal(t, 0, tabs.Current)
 
-		checkPanelToggle(t)
+		t.Run("PanelToggle", func(t *testing.T) {
+			opened := true
+			hdr := button.New("H", button.Opt{})
+			p := panel.New(
+				"First",
+				panel.Opt{Header: []kit.Widget{hdr}, OnToggle: func(open bool) { opened = open }},
+				label.New("inside", label.Opt{}),
+			)
+			require.Equal(t, "panel", p.Type())
+			require.Equal(t, "First", p.Text)
+			body := p.Body
+			require.NotNil(t, body)
+			require.Len(t, body.Kids, 1)
+			require.Equal(t, "inside", kit.As[*label.Label](body.Child(0)).Text)
+			require.Same(t, body, p.Child(0))
+			require.Same(t, hdr, p.Child(1))
 
-		checkPanelReorder(t)
+			root2 := column.New(column.Opt{}, p)
+			ctx2 := coretest.Bind(root2)
+			ctx2.Configure(400, 300)
+			ctx2.Press(p.X+5, p.Y+5, 0)
+			ctx2.Release(p.X+5, p.Y+5, 0)
+			require.False(t, opened)
+			require.True(t, p.Collapsed)
+		})
 
-		checkPanelPin(t)
+		t.Run("PanelReorder", func(t *testing.T) {
+			movedFrom, movedTo := -1, -1
+			p1 := panel.New("One", panel.Opt{OnMove: func(f, to int) { movedFrom, movedTo = f, to }},
+				label.New("a", label.Opt{}))
+			p2 := panel.New("Two", panel.Opt{}, label.New("b", label.Opt{}))
+			orderRoot := column.New(column.Opt{}, p1, p2)
+			ctxOrder := coretest.Bind(orderRoot)
+			ctxOrder.Configure(300, 300)
+			gx := p1.X + p1.W - 3
+			gy := p1.Y + 5
+			ctxOrder.Press(gx, gy, 0)
+			ctxOrder.Motion(gx, p2.Y+p2.H/2+2, 0)
+			ctxOrder.Release(gx, p2.Y+p2.H/2+2, 0)
+			require.Equal(t, 0, movedFrom)
+			require.Equal(t, 1, movedTo)
+			require.Same(t, p2, orderRoot.Child(0))
+			require.Same(t, p1, orderRoot.Child(1))
 
-		checkSidebarTabs(t)
+			cp := panel.New("Closed", panel.Opt{Collapsed: true, Pinned: true, Category: "Cat"})
+			require.True(t, cp.Collapsed)
+			require.True(t, cp.Pinned)
+			require.Equal(t, "Cat", cp.Category)
+			require.Empty(t, cp.Body.Kids)
+		})
+
+		t.Run("PanelPin", func(t *testing.T) {
+			pinned := false
+			pinPanel := panel.New("Pin", panel.Opt{Category: "One", OnPin: func(v bool) { pinned = v }},
+				label.New("pin", label.Opt{}))
+			other := panel.New("Other", panel.Opt{Category: "Two"}, label.New("other", label.Opt{}))
+			pinSide := sidebar.New(sidebar.Opt{}, pinPanel, other)
+			ctxPin := coretest.Bind(pinSide)
+			ctxPin.Configure(240, 300)
+			ctxPin.Press(pinPanel.X+5, pinPanel.Y+5, kit.Shift)
+			ctxPin.Release(pinPanel.X+5, pinPanel.Y+5, kit.Shift)
+			require.True(t, pinned)
+			require.True(t, pinPanel.Pinned)
+		})
+
+		t.Run("SidebarTabs", func(t *testing.T) {
+			sideChanged := -1
+			sb := sidebar.New(sidebar.Opt{Current: 1, OnChange: func(i int) { sideChanged = i }}, []kit.Widget{
+				panel.New("A", panel.Opt{Category: "One"}, label.New("a", label.Opt{})),
+				panel.New("B", panel.Opt{Category: "Two"}, label.New("b", label.Opt{})),
+				panel.New("C", panel.Opt{Category: "Two", Pinned: true}),
+			}...)
+			require.Equal(t, "sidebar", sb.Type())
+			require.Len(t, sb.Kids, 3)
+			require.Equal(t, 1, sb.Current)
+			require.Equal(t, "One", kit.As[*panel.Panel](sb.Child(0)).Category)
+			require.Equal(t, "Two", kit.As[*panel.Panel](sb.Child(1)).Category)
+			require.True(t, kit.As[*panel.Panel](sb.Child(2)).Pinned)
+			require.Equal(t, 1, sb.Current)
+			sb.SetCurrent(0)
+			require.Equal(t, 0, sb.Current)
+			sb.SetCurrent(1) // restore for the tab click below
+
+			ctxSide := coretest.Bind(sb)
+			ctxSide.Configure(240, 300)
+			ctxSide.Press(sb.X+sb.W-10, sb.Y+10, 0)
+			ctxSide.Release(sb.X+sb.W-10, sb.Y+10, 0)
+			require.Equal(t, 0, sideChanged)
+			require.Equal(t, 0, sb.Current)
+
+			st := sidetabs.New([]sidetabs.SideTab{
+				{Icon: "OBJECT_DATA", Title: "Object", Page: column.New(column.Opt{})},
+				{Icon: "MODIFIER", Title: "Modifiers", Page: column.New(column.Opt{}), Group: true},
+			}, sidetabs.Opt{})
+			require.Equal(t, []string{"OBJECT_DATA", "MODIFIER"}, st.ItemIconsS)
+			require.Equal(t, []string{"Object", "Modifiers"}, st.Items)
+			require.Equal(t, []string{"0", "1"}, st.Groups)
+			require.Equal(t, 0, st.Current)
+			st.SetCurrent(1)
+			require.Equal(t, 1, st.Current)
+		})
 	})
 
 	t.Run("VectorFieldOptions", func(t *testing.T) {
@@ -341,110 +435,4 @@ func checkSliderAndBooleans(t *testing.T, root *column.Column) {
 	root.Add(dec)
 	require.Equal(t, "decorator", dec.Type())
 	require.InDelta(t, 1, dec.Value, 1e-9)
-}
-
-func checkPanelToggle(t *testing.T) {
-	t.Helper()
-	opened := true
-	hdr := button.New("H", button.Opt{})
-	p := panel.New(
-		"First",
-		panel.Opt{Header: []kit.Widget{hdr}, OnToggle: func(open bool) { opened = open }},
-		label.New("inside", label.Opt{}),
-	)
-	require.Equal(t, "panel", p.Type())
-	require.Equal(t, "First", p.Text)
-	body := p.Body
-	require.NotNil(t, body)
-	require.Len(t, body.Kids, 1)
-	require.Equal(t, "inside", kit.As[*label.Label](body.Child(0)).Text)
-	require.Same(t, body, p.Child(0))
-	require.Same(t, hdr, p.Child(1))
-
-	root2 := column.New(column.Opt{}, p)
-	ctx2 := coretest.Bind(root2)
-	ctx2.Configure(400, 300)
-	ctx2.Press(p.X+5, p.Y+5, 0)
-	ctx2.Release(p.X+5, p.Y+5, 0)
-	require.False(t, opened)
-	require.True(t, p.Collapsed)
-}
-
-func checkPanelReorder(t *testing.T) {
-	t.Helper()
-	movedFrom, movedTo := -1, -1
-	p1 := panel.New("One", panel.Opt{OnMove: func(f, to int) { movedFrom, movedTo = f, to }},
-		label.New("a", label.Opt{}))
-	p2 := panel.New("Two", panel.Opt{}, label.New("b", label.Opt{}))
-	orderRoot := column.New(column.Opt{}, p1, p2)
-	ctxOrder := coretest.Bind(orderRoot)
-	ctxOrder.Configure(300, 300)
-	gx := p1.X + p1.W - 3
-	gy := p1.Y + 5
-	ctxOrder.Press(gx, gy, 0)
-	ctxOrder.Motion(gx, p2.Y+p2.H/2+2, 0)
-	ctxOrder.Release(gx, p2.Y+p2.H/2+2, 0)
-	require.Equal(t, 0, movedFrom)
-	require.Equal(t, 1, movedTo)
-	require.Same(t, p2, orderRoot.Child(0))
-	require.Same(t, p1, orderRoot.Child(1))
-
-	cp := panel.New("Closed", panel.Opt{Collapsed: true, Pinned: true, Category: "Cat"})
-	require.True(t, cp.Collapsed)
-	require.True(t, cp.Pinned)
-	require.Equal(t, "Cat", cp.Category)
-	require.Empty(t, cp.Body.Kids)
-}
-
-func checkPanelPin(t *testing.T) {
-	t.Helper()
-	pinned := false
-	pinPanel := panel.New("Pin", panel.Opt{Category: "One", OnPin: func(v bool) { pinned = v }},
-		label.New("pin", label.Opt{}))
-	other := panel.New("Other", panel.Opt{Category: "Two"}, label.New("other", label.Opt{}))
-	pinSide := sidebar.New(sidebar.Opt{}, pinPanel, other)
-	ctxPin := coretest.Bind(pinSide)
-	ctxPin.Configure(240, 300)
-	ctxPin.Press(pinPanel.X+5, pinPanel.Y+5, kit.Shift)
-	ctxPin.Release(pinPanel.X+5, pinPanel.Y+5, kit.Shift)
-	require.True(t, pinned)
-	require.True(t, pinPanel.Pinned)
-}
-
-func checkSidebarTabs(t *testing.T) {
-	t.Helper()
-	sideChanged := -1
-	sb := sidebar.New(sidebar.Opt{Current: 1, OnChange: func(i int) { sideChanged = i }}, []kit.Widget{
-		panel.New("A", panel.Opt{Category: "One"}, label.New("a", label.Opt{})),
-		panel.New("B", panel.Opt{Category: "Two"}, label.New("b", label.Opt{})),
-		panel.New("C", panel.Opt{Category: "Two", Pinned: true}),
-	}...)
-	require.Equal(t, "sidebar", sb.Type())
-	require.Len(t, sb.Kids, 3)
-	require.Equal(t, 1, sb.Current)
-	require.Equal(t, "One", kit.As[*panel.Panel](sb.Child(0)).Category)
-	require.Equal(t, "Two", kit.As[*panel.Panel](sb.Child(1)).Category)
-	require.True(t, kit.As[*panel.Panel](sb.Child(2)).Pinned)
-	require.Equal(t, 1, sb.Current)
-	sb.SetCurrent(0)
-	require.Equal(t, 0, sb.Current)
-	sb.SetCurrent(1) // restore for the tab click below
-
-	ctxSide := coretest.Bind(sb)
-	ctxSide.Configure(240, 300)
-	ctxSide.Press(sb.X+sb.W-10, sb.Y+10, 0)
-	ctxSide.Release(sb.X+sb.W-10, sb.Y+10, 0)
-	require.Equal(t, 0, sideChanged)
-	require.Equal(t, 0, sb.Current)
-
-	st := sidetabs.New([]sidetabs.SideTab{
-		{Icon: "OBJECT_DATA", Title: "Object", Page: column.New(column.Opt{})},
-		{Icon: "MODIFIER", Title: "Modifiers", Page: column.New(column.Opt{}), Group: true},
-	}, sidetabs.Opt{})
-	require.Equal(t, []string{"OBJECT_DATA", "MODIFIER"}, st.ItemIconsS)
-	require.Equal(t, []string{"Object", "Modifiers"}, st.Items)
-	require.Equal(t, []string{"0", "1"}, st.Groups)
-	require.Equal(t, 0, st.Current)
-	st.SetCurrent(1)
-	require.Equal(t, 1, st.Current)
 }

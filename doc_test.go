@@ -183,39 +183,36 @@ func TestComponentsDoNotImportRuntime(t *testing.T) {
 		{"wasm", []string{"GOOS=js", "GOARCH=wasm"}},
 	} {
 		t.Run(target.name, func(t *testing.T) {
-			checkComponentImports(t, moduleImports(t, target.env...))
-		})
-	}
-}
+			graph := moduleImports(t, target.env...)
+			require.Contains(t, graph, "kit")
+			require.Contains(t, graph, "kit/widgets/button")
 
-func checkComponentImports(t *testing.T, graph map[string][]string) {
-	require.Contains(t, graph, "kit")
-	require.Contains(t, graph, "kit/widgets/button")
-
-	for root := range graph {
-		require.False(t, root == "ui" || strings.HasPrefix(root, "ui/"), "parallel widget API: %s", root)
-		if !strings.HasPrefix(root, "kit/widgets/") && root != "kit" {
-			continue
-		}
-		t.Run(root, func(t *testing.T) {
-			seen := map[string]bool{}
-			var visit func(string, []string)
-			visit = func(p string, chain []string) {
-				if seen[p] {
-					return
+			for root := range graph {
+				require.False(t, root == "ui" || strings.HasPrefix(root, "ui/"), "parallel widget API: %s", root)
+				if !strings.HasPrefix(root, "kit/widgets/") && root != "kit" {
+					continue
 				}
-				seen[p] = true
-				chain = append(chain, p)
-				require.Contains(t, graph, p, "missing dependency: %s", strings.Join(chain, " -> "))
-				require.False(t, p == "kit/app" || strings.HasPrefix(p, "kit/app/") || p == "kit/host" ||
-					strings.HasPrefix(p, "kit/host/") || strings.HasPrefix(p, "gpu/backends/"),
-					"runtime dependency: %s", strings.Join(chain, " -> "))
+				t.Run(root, func(t *testing.T) {
+					seen := map[string]bool{}
+					var visit func(string, []string)
+					visit = func(p string, chain []string) {
+						if seen[p] {
+							return
+						}
+						seen[p] = true
+						chain = append(chain, p)
+						require.Contains(t, graph, p, "missing dependency: %s", strings.Join(chain, " -> "))
+						require.False(t, p == "kit/app" || strings.HasPrefix(p, "kit/app/") || p == "kit/host" ||
+							strings.HasPrefix(p, "kit/host/") || strings.HasPrefix(p, "gpu/backends/"),
+							"runtime dependency: %s", strings.Join(chain, " -> "))
 
-				for _, dep := range graph[p] {
-					visit(dep, chain)
-				}
+						for _, dep := range graph[p] {
+							visit(dep, chain)
+						}
+					}
+					visit(root, nil)
+				})
 			}
-			visit(root, nil)
 		})
 	}
 }
@@ -245,6 +242,10 @@ func TestMatchingTestFunctions(t *testing.T) {
 		file, err := parser.ParseFile(files, path, nil, parser.SkipObjectResolution)
 		require.NoError(t, err)
 		dir := filepath.Dir(path)
+		testFile := strings.HasSuffix(path, "_test.go")
+		if testFile {
+			checkSubtests(t, files, file)
+		}
 		if names[dir] == nil {
 			names[dir] = map[string]bool{}
 		}
@@ -254,7 +255,7 @@ func TestMatchingTestFunctions(t *testing.T) {
 			if !ok {
 				continue
 			}
-			if !strings.HasSuffix(path, "_test.go") {
+			if !testFile {
 				names[dir][testName(fn)] = true
 			} else if isTest(fn) {
 				tests = append(tests, fn)
@@ -282,6 +283,82 @@ func TestMatchingTestFunctions(t *testing.T) {
 			)
 		}
 	}
+}
+
+func checkSubtests(t *testing.T, files *token.FileSet, file *ast.File) {
+	for _, imp := range file.Imports {
+		if strings.Trim(imp.Path.Value, "\"`") != "testing" {
+			continue
+		}
+		prefix := "testing."
+		if imp.Name != nil {
+			prefix = strings.TrimLeft(imp.Name.Name+".", ".")
+		}
+
+		for _, decl := range file.Decls {
+			checkTestRuns(t, files, decl, "*"+prefix+"T")
+		}
+	}
+}
+
+func testHandles(decl ast.Decl, testType string) map[string]bool {
+	handles := map[string]bool{}
+
+	for node := range ast.Preorder(decl) {
+		field, ok := node.(*ast.Field)
+		if !ok || types.ExprString(field.Type) != testType {
+			continue
+		}
+
+		for _, id := range field.Names {
+			handles[id.Name] = true
+		}
+	}
+
+	return handles
+}
+
+func checkTestRuns(t *testing.T, files *token.FileSet, decl ast.Decl, testType string) {
+	fn, ok := decl.(*ast.FuncDecl)
+	test := ok && isTest(fn)
+	handles := testHandles(decl, testType)
+	inline := map[ast.Expr]bool{}
+	isRun := func(expr ast.Expr) bool {
+		sel, ok := expr.(*ast.SelectorExpr)
+
+		return ok && sel.Sel.Name == "Run" && handles[types.ExprString(sel.X)]
+	}
+
+	for node := range ast.Preorder(decl) {
+		switch n := node.(type) {
+		case *ast.FuncDecl:
+			if !test && testSignature(n.Type, testType) {
+				t.Errorf("%s: %s has a test signature; inline it in its Test function", files.Position(n.Pos()), n.Name)
+			}
+		case *ast.FuncLit:
+			if !inline[n] && testSignature(n.Type, testType) {
+				t.Errorf("%s: put the test body directly in t.Run", files.Position(n.Pos()))
+			}
+		case *ast.CallExpr:
+			if !test || len(n.Args) != 2 || !isRun(n.Fun) {
+				continue
+			}
+			if body, ok := n.Args[1].(*ast.FuncLit); ok {
+				inline[n.Fun], inline[body] = true, true
+			}
+		case *ast.SelectorExpr:
+			if isRun(n) && !inline[n] {
+				t.Errorf(
+					"%s: use t.Run(name, func(t *testing.T) { ... }) inside a Test function",
+					files.Position(n.Pos()),
+				)
+			}
+		}
+	}
+}
+
+func testSignature(fn *ast.FuncType, testType string) bool {
+	return fn.Results == nil && fn.Params.NumFields() == 1 && types.ExprString(fn.Params.List[0].Type) == testType
 }
 
 func repositoryCheck(name string) bool {

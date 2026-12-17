@@ -241,7 +241,7 @@ func TestWindow_ApplyScale(t *testing.T) {
 }
 
 // liveHost skips unless a Wayland session is present.
-func liveHost(t *testing.T) {
+func liveHost(t testing.TB) {
 	t.Helper()
 	if os.Getenv("WAYLAND_DISPLAY") == "" {
 		t.Skip("no Wayland display")

@@ -4,10 +4,8 @@ package kit
 
 import (
 	"reflect"
-	"runtime"
-	"sync"
+	"slices"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -59,116 +57,120 @@ func handlersWith(field string, calls *int) Handlers {
 	return h
 }
 
-func CheckHandlerFields(t *testing.T) {
-	t.Run("HandlersFieldsAreCovered", func(t *testing.T) {
-		ht := reflect.TypeFor[Handlers]()
-		for field := range ht.Fields() {
-			_, ok := handlerEvents[field.Name]
-			require.True(t, ok, "Handlers.%s needs an entry in handlerEvents", field.Name)
-		}
-		require.Len(t, handlerEvents, ht.NumField())
-	})
-
-	t.Run("HandlersEveryFieldIsWired", func(t *testing.T) {
-		ht := reflect.TypeFor[Handlers]()
-		for i := range ht.NumField() {
-			field := ht.Field(i).Name
-			other := ht.Field((i + 1) % ht.NumField()).Name
-			t.Run(field, func(t *testing.T) {
-				var calls, otherCalls int
-				n := newTestCaption("").BaseWidget()
-				On(n, handlersWith(field, &calls))
-				require.False(t, reflect.ValueOf(Callbacks(n)).FieldByName(field).IsNil(), "On to Callbacks")
-
-				n.On(handlerEvents[field](n))
-				require.Equal(t, 1, calls, "dispatch")
-
-				On(n, handlersWith(other, &otherCalls)) // merge keeps both
-				cb := reflect.ValueOf(Callbacks(n))
-				require.False(t, cb.FieldByName(field).IsNil(), "merge keeps the first")
-				require.False(t, cb.FieldByName(other).IsNil(), "merge adds the second")
-
-				var replaced int
-				On(n, handlersWith(field, &replaced)) // same kind replaces
-				n.On(handlerEvents[field](n))
-				require.Equal(t, 1, calls)
-				require.Equal(t, 1, replaced)
-			})
-		}
-	})
-}
-
-func bindingCount() int {
+func BindingCount() int {
 	bindingsMu.Lock()
 	defer bindingsMu.Unlock()
 
 	return len(bindings)
 }
 
-func CheckBindingRemoval(t *testing.T) {
-	t.Run("UnbindLeavesNoMapEntry", func(t *testing.T) {
-		before := bindingCount()
-		ctx := NewContext(newTestStack())
-		Bind(ctx)
-		require.Equal(t, before+1, bindingCount())
-		Unbind(ctx)
-		require.Equal(t, before, bindingCount())
+func TestReplace(t *testing.T) {
+	t.Run("RejectedReplacement", func(t *testing.T) {
+		parent := &acceptFixture{accept: func(child *Base) bool { return Is[*rowFixture](child) }}
+		InitBase(parent)
+		old, next := newTestRow(), newTestCaption("not a row")
+		other := newTestStack(next)
+		require.True(t, parent.Add(old))
+		require.Nil(t, Replace(parent, old, next))
+		require.Same(t, old, parent.Child(0))
+		require.Same(t, next, other.Child(0))
 	})
 
-	t.Run("UnbindKeepsCallerReplacedOn", func(t *testing.T) {
-		ctx := NewContext(newTestStack())
-		Bind(ctx)
-		called := false
-		ctx.On = func(Event) { called = true }
-		Unbind(ctx)
-		ctx.On(CallEvent{})
-		require.True(t, called)
+	t.Run("Replacement", func(t *testing.T) {
+		root := newTestStack()
+		a, b, c := newTestCaption("a"), newTestCaption("b"), newTestCaption("c")
+		root.Add(a)
+		root.Add(b)
+		require.Same(t, c, Replace(root, a, c))
+		require.Same(t, c, root.Child(0))
+		require.Nil(t, Replace(root, newTestCaption("").BaseWidget(), c), "absent old node")
+		require.Nil(t, Replace(nil, a, b))
+	})
+	t.Run("MovingExistingChildren", func(t *testing.T) {
+		parent := newTestStack()
+		a, b, c := newTestCaption("a"), newTestCaption("b"), newTestCaption("c")
+		d := newTestCaption("d")
+		parent.Add(a)
+		parent.Add(b)
+		parent.Add(c)
+
+		require.Nil(t, Replace(parent, d, newTestCaption("x")), "old is not a child")
+		require.Nil(t, Replace(nil, a, d))
+
+		require.Same(t, d, Replace(parent, b, d))
+		require.Equal(t, []Widget{a, d, c}, slices.Collect(parent.Children()))
+
+		// a node already in the tree moves here; the index is counted without it
+		require.Same(t, c, Replace(parent, a, c))
+		require.Equal(t, []Widget{c, d}, slices.Collect(parent.Children()))
+		require.Same(t, parent, c.ParentWidget())
+	})
+}
+
+func TestOn(t *testing.T) {
+	t.Run("HandlerFields", func(t *testing.T) {
+		t.Run("HandlersFieldsAreCovered", func(t *testing.T) {
+			ht := reflect.TypeFor[Handlers]()
+			for field := range ht.Fields() {
+				_, ok := handlerEvents[field.Name]
+				require.True(t, ok, "Handlers.%s needs an entry in handlerEvents", field.Name)
+			}
+			require.Len(t, handlerEvents, ht.NumField())
+		})
+
+		t.Run("HandlersEveryFieldIsWired", func(t *testing.T) {
+			ht := reflect.TypeFor[Handlers]()
+			for i := range ht.NumField() {
+				field := ht.Field(i).Name
+				other := ht.Field((i + 1) % ht.NumField()).Name
+				t.Run(field, func(t *testing.T) {
+					var calls, otherCalls int
+					n := newTestCaption("").BaseWidget()
+					On(n, handlersWith(field, &calls))
+					require.False(t, reflect.ValueOf(Callbacks(n)).FieldByName(field).IsNil(), "On to Callbacks")
+
+					n.On(handlerEvents[field](n))
+					require.Equal(t, 1, calls, "dispatch")
+
+					On(n, handlersWith(other, &otherCalls)) // merge keeps both
+					cb := reflect.ValueOf(Callbacks(n))
+					require.False(t, cb.FieldByName(field).IsNil(), "merge keeps the first")
+					require.False(t, cb.FieldByName(other).IsNil(), "merge adds the second")
+
+					var replaced int
+					On(n, handlersWith(field, &replaced)) // same kind replaces
+					n.On(handlerEvents[field](n))
+					require.Equal(t, 1, calls)
+					require.Equal(t, 1, replaced)
+				})
+			}
+		})
 	})
 
-	t.Run("DispatchRacesUnbindSafely", func(t *testing.T) {
-		for range 50 {
-			ctx := NewContext(newTestStack())
-			Bind(ctx)
-			on := ctx.On
-			var wg sync.WaitGroup
-			wg.Add(2)
-			go func() {
-				defer wg.Done()
+	t.Run("HandlerChaining", func(t *testing.T) {
+		root := newTestStack().BaseWidget()
+		ctx := NewContext(root)
+		Bind(ctx)
+		n := newTestCaption("").BaseWidget()
+		root.Add(n)
 
-				for range 100 {
-					on(CallEvent{Fn: func() {}})
-				}
-			}()
-			go func() {
-				defer wg.Done()
-				Unbind(ctx)
-			}()
-			wg.Wait()
+		n.Retained = true
+		var raw, clicks int
+		n.On = func(e Event) {
+			if e.EventKind() == EvClick {
+				raw++
+			}
 		}
+		On(n, Handlers{Click: func() { clicks++ }})
+
+		ctx.Deliver(n, ClickEvent{N: n})
+		require.True(t, n.Retained)
+		require.Equal(t, 1, clicks)
+		require.Equal(t, 1, raw, "a raw-kit handler still runs")
+
+		On(n, Handlers{Toggle: func(bool) {}}) // merge, do not chain twice
+		ctx.Deliver(n, ClickEvent{N: n})
+		require.Equal(t, 2, clicks)
+		require.Equal(t, 2, raw)
 	})
-}
-
-func CheckBindingCleanup(t *testing.T) {
-	before := bindingCount()
-	func() {
-		ctx := NewContext(newTestStack())
-		Bind(ctx)
-		ctx.Free() // the kit's own registry would otherwise keep it alive
-	}()
-	require.Eventually(t, func() bool {
-		runtime.GC()
-
-		return bindingCount() == before
-	}, 5*time.Second, 10*time.Millisecond)
-}
-
-func CheckRejectedReplacement(t *testing.T) {
-	parent := &acceptFixture{accept: func(child *Base) bool { return Is[*rowFixture](child) }}
-	InitBase(parent)
-	old, next := newTestRow(), newTestCaption("not a row")
-	other := newTestStack(next)
-	require.True(t, parent.Add(old))
-	require.Nil(t, Replace(parent, old, next))
-	require.Same(t, old, parent.Child(0))
-	require.Same(t, next, other.Child(0))
 }

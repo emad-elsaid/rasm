@@ -423,362 +423,335 @@ func (r *dragRig) press(t *testing.T, n *Panel) {
 	require.Same(t, &n.Base, r.ctx.DragLift)
 }
 
+func dragDestination(origin, start, to dragPoint, horizontal bool) dragPoint {
+	if horizontal {
+		origin.X += to.X - start.X
+	} else {
+		origin.Y += to.Y - start.Y
+	}
+
+	return origin
+}
+
 func TestPanelDragState(t *testing.T) {
-	t.Run("PanelDragFollowsPointerAndShiftsSiblings", testPanelDragFollowsPointerAndShiftsSiblings)
-	t.Run("PanelDragFloatsAboveSiblingBeforeReorder", testPanelDragFloatsAboveSiblingBeforeReorder)
-	t.Run("PanelDragMidFramePNG", testPanelDragMidFramePNG)
-	t.Run("PanelDragDropDamagesDrawnRect", testPanelDragDropDamagesDrawnRect)
-	t.Run("PanelDragAncestorHideDamagesFloat", testPanelDragAncestorHideDamagesFloat)
-	t.Run("PanelDragRaisesAboveFrameSiblings", testPanelDragRaisesAboveFrameSiblings)
-	t.Run("PanelDragReorderAxis", testPanelDragReorderAxis)
-	t.Run("PanelDragLiftRectCoversHorizontalOverhang", testPanelDragLiftRectCoversHorizontalOverhang)
-}
+	t.Run("PanelDragFollowsPointerAndShiftsSiblings", func(t *testing.T) {
+		for _, tc := range dragCases {
+			t.Run(tc.name, func(t *testing.T) {
+				r := newDragRigIn(t, tc.parent)
+				panels := [2]*Panel{r.a, r.b}
+				dragged, sibling := panels[tc.from], panels[tc.to]
+				press := grip(dragged)
+				origin := dragPoint{dragged.X, dragged.Y}
+				siblingOld := dragPoint{sibling.X, sibling.Y}
+				r.press(t, dragged)
+				to := r.cross(sibling, tc.from)
+				r.ctx.Motion(to.X, to.Y, 0)
+				require.True(t, r.ctx.Dragging)
+				require.Equal(t, kit.CursorMove, r.ctx.Cursor, "the grip keeps its cursor while floating")
 
-func testPanelDragFollowsPointerAndShiftsSiblings(t *testing.T) {
-	cases := []struct {
-		parent string
-		back   bool
-	}{
-		{"column", false},
-		{"column", true},
-		{"row", false},
-		{"row", true},
-		{"split", false},
-		{"split", true},
-	}
-	for _, tc := range cases {
-		name := fmt.Sprintf("%s forward", tc.parent)
-		if tc.back {
-			name = fmt.Sprintf("%s backward", tc.parent)
+				st := panelDragState(dragged)
+				require.NotNil(t, st)
+				require.Equal(t, origin, st.origin)
+				require.Equal(t, dragPoint{press.X - origin.X, press.Y - origin.Y}, st.grab)
+				drawn := dragPoint{origin.X + to.X - press.X, origin.Y + to.Y - press.Y}
+				require.Equal(t, drawn, st.drawn, "the panel follows the pointer")
+				dx, dy := panelDragOffset(dragged)
+				require.Equal(t, to.X-press.X, dx)
+				require.Equal(t, to.Y-press.Y, dy)
+				if r.horizontal {
+					require.Zero(t, dy, "a horizontal stack floats on X only")
+				} else {
+					require.Zero(t, dx, "a vertical stack floats on Y only")
+				}
+
+				// the sibling previews its new slot; the dragged slot moved too
+				r.ctx.Layout()
+				require.Same(t, &r.b.Base, r.root.Kids[0])
+				require.Same(t, &r.a.Base, r.root.Kids[1])
+				require.NotEqual(
+					t,
+					siblingOld,
+					dragPoint{sibling.X, sibling.Y},
+					"the sibling shifts into the freed slot",
+				)
+				require.NotEqual(t, origin, dragPoint{dragged.X, dragged.Y}, "the dragged slot moved")
+				require.NotEqual(
+					t,
+					dragPoint{dragged.X, dragged.Y},
+					st.drawn,
+					"the drawn origin is not the layout slot",
+				)
+				require.Equal(t, drawn, st.drawn, "relayout keeps the drawn pointer place")
+
+				// and the panel is drawn at the pointer, not at its slot
+				img := gpu.NewRaster(240, 400)
+				r.ctx.Render(img, 240, 400, true)
+				hc := kit.RGBA(r.ctx.ThemeSnapshot().PanelHeader)
+				p := pixel(img, st.drawn.X+20, st.drawn.Y+4)
+				require.InDelta(t, hc[0], float64((p>>16)&0xFF)/255, 0.02, "header at the drawn origin")
+			})
 		}
-		t.Run(name, func(t *testing.T) {
-			r := newDragRigIn(t, tc.parent)
-			dragged, sibling := r.a, r.b
-			if tc.back {
-				dragged, sibling = r.b, r.a
-			}
-			press := grip(dragged)
-			origin := dragPoint{dragged.X, dragged.Y}
-			siblingOld := dragPoint{sibling.X, sibling.Y}
-			r.press(t, dragged)
-			to := r.past(sibling)
-			if tc.back {
-				to = r.before(sibling)
-			}
-			r.ctx.Motion(to.X, to.Y, 0)
-			require.True(t, r.ctx.Dragging)
-			require.Equal(t, kit.CursorMove, r.ctx.Cursor, "the grip keeps its cursor while floating")
+	})
 
-			st := panelDragState(dragged)
-			require.NotNil(t, st)
-			require.Equal(t, origin, st.origin)
-			require.Equal(t, dragPoint{press.X - origin.X, press.Y - origin.Y}, st.grab)
-			drawn := dragPoint{origin.X + to.X - press.X, origin.Y + to.Y - press.Y}
-			require.Equal(t, drawn, st.drawn, "the panel follows the pointer")
-			dx, dy := panelDragOffset(dragged)
-			require.Equal(t, to.X-press.X, dx)
-			require.Equal(t, to.Y-press.Y, dy)
-			if r.horizontal {
-				require.Zero(t, dy, "a horizontal stack floats on X only")
-			} else {
-				require.Zero(t, dx, "a vertical stack floats on Y only")
-			}
+	t.Run("PanelDragFloatsAboveSiblingBeforeReorder", func(t *testing.T) {
+		r := newDragRig(t)
+		r.press(t, r.a)
+		r.ctx.Motion(r.gripX, r.b.Y+panelHeaderH(r.b)+20, 0) // over B's body, before its midpoint
+		require.Same(t, &r.a.Base, r.root.Kids[0], "no reorder yet")
+		st := panelDragState(r.a)
+		require.NotNil(t, st)
+		require.Less(t, st.drawn.Y, r.b.Y+r.b.H/2)
 
-			// the sibling previews its new slot; the dragged slot moved too
-			r.ctx.Layout()
-			require.Same(t, &r.b.Base, r.root.Kids[0])
-			require.Same(t, &r.a.Base, r.root.Kids[1])
-			require.NotEqual(
-				t,
-				siblingOld,
-				dragPoint{sibling.X, sibling.Y},
-				"the sibling shifts into the freed slot",
-			)
-			require.NotEqual(t, origin, dragPoint{dragged.X, dragged.Y}, "the dragged slot moved")
-			require.NotEqual(
-				t,
-				dragPoint{dragged.X, dragged.Y},
-				st.drawn,
-				"the drawn origin is not the layout slot",
-			)
-			require.Equal(t, drawn, st.drawn, "relayout keeps the drawn pointer place")
+		lifted := gpu.NewRaster(240, 400)
+		r.ctx.Render(lifted, 240, 400, true)
+		lift := r.ctx.DragLift
+		r.ctx.DragLift = nil // the old draw order: the sibling after it covers it
+		plain := gpu.NewRaster(240, 400)
+		r.ctx.Render(plain, 240, 400, true)
+		r.ctx.DragLift = lift
 
-			// and the panel is drawn at the pointer, not at its slot
-			img := gpu.NewRaster(240, 400)
-			r.ctx.Render(img, 240, 400, true)
-			hc := kit.RGBA(r.ctx.ThemeSnapshot().PanelHeader)
-			p := pixel(img, st.drawn.X+20, st.drawn.Y+4)
-			require.InDelta(t, hc[0], float64((p>>16)&0xFF)/255, 0.02, "header at the drawn origin")
-		})
-	}
-}
+		lo := st.drawn.Y * 240
+		hi := lo + panelHeaderH(r.a)*240
+		require.NotEqual(
+			t,
+			lifted.Pixels()[lo:hi],
+			plain.Pixels()[lo:hi],
+			"the floating header draws above the sibling’s content",
+		)
+	})
 
-func testPanelDragFloatsAboveSiblingBeforeReorder(t *testing.T) {
-	r := newDragRig(t)
-	r.press(t, r.a)
-	r.ctx.Motion(r.gripX, r.b.Y+panelHeaderH(r.b)+20, 0) // over B's body, before its midpoint
-	require.Same(t, &r.a.Base, r.root.Kids[0], "no reorder yet")
-	st := panelDragState(r.a)
-	require.NotNil(t, st)
-	require.Less(t, st.drawn.Y, r.b.Y+r.b.H/2)
+	t.Run("PanelDragMidFramePNG", func(t *testing.T) {
+		r := newDragRig(t)
+		r.press(t, r.a)
+		y := r.b.Y + r.b.H/2 + 2
+		r.ctx.Motion(r.gripX, y, 0)
+		img := gpu.NewRaster(240, 400)
+		r.ctx.Render(img, 240, 400, true)
 
-	lifted := gpu.NewRaster(240, 400)
-	r.ctx.Render(lifted, 240, 400, true)
-	lift := r.ctx.DragLift
-	r.ctx.DragLift = nil // the old draw order: the sibling after it covers it
-	plain := gpu.NewRaster(240, 400)
-	r.ctx.Render(plain, 240, 400, true)
-	r.ctx.DragLift = lift
+		st := panelDragState(r.a)
+		require.NotNil(t, st)
+		t.Logf("floating %d..%d over sibling %d..%d", st.drawn.Y, st.drawn.Y+r.a.H, r.b.Y, r.b.Y+r.b.H)
+		// the dragged header sits inside B's old body and is drawn on top
+		require.Greater(t, st.drawn.Y, r.b.Y)
+		require.Less(t, st.drawn.Y, r.b.Y+r.b.H, "the floating panel overlaps the sibling")
+		require.Greater(t, st.drawn.Y+panelHeaderH(r.a), r.b.Y)
+		bp := pixel(img, r.a.X+20, st.drawn.Y+4)
+		hc := kit.RGBA(r.ctx.ThemeSnapshot().PanelHeader)
+		require.InDelta(t, hc[0], float64((bp>>16)&0xFF)/255, 0.02)
 
-	diff := 0
-
-	for y := st.drawn.Y; y < st.drawn.Y+panelHeaderH(r.a); y++ {
-		for x := range 240 {
-			if pixel(lifted, x, y) != pixel(plain, x, y) {
-				diff++
-			}
+		if dir := os.Getenv("BUI_PANEL_DRAG_PNG"); dir != "" {
+			path := filepath.Join(dir, "panel-drag.png")
+			f, err := os.Create(path)
+			require.NoError(t, err)
+			require.NoError(t, png.Encode(f, img.Image()))
+			require.NoError(t, f.Close())
+			t.Logf("wrote %s", path)
 		}
-	}
-	require.Greater(t, diff, 0, "the floating header draws above the sibling's content")
-}
+	})
 
-func testPanelDragMidFramePNG(t *testing.T) {
-	r := newDragRig(t)
-	r.press(t, r.a)
-	y := r.b.Y + r.b.H/2 + 2
-	r.ctx.Motion(r.gripX, y, 0)
-	img := gpu.NewRaster(240, 400)
-	r.ctx.Render(img, 240, 400, true)
+	t.Run("PanelDragDropDamagesDrawnRect", func(t *testing.T) {
+		cases := []struct {
+			name string
+			drop func(r *dragRig)
+		}{
+			{"detach", func(r *dragRig) { r.root.Remove(r.a) }},
+			{"free", func(r *dragRig) { r.a.Free() }},
+			{"hide panel", func(r *dragRig) { r.a.SetVisible(false) }},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				r := newDragRig(t)
+				img := gpu.NewRaster(240, 400)
+				r.ctx.Render(img, 240, 400, true)
 
-	st := panelDragState(r.a)
-	require.NotNil(t, st)
-	t.Logf("floating %d..%d over sibling %d..%d", st.drawn.Y, st.drawn.Y+r.a.H, r.b.Y, r.b.Y+r.b.H)
-	// the dragged header sits inside B's old body and is drawn on top
-	require.Greater(t, st.drawn.Y, r.b.Y)
-	require.Less(t, st.drawn.Y, r.b.Y+r.b.H, "the floating panel overlaps the sibling")
-	require.Greater(t, st.drawn.Y+panelHeaderH(r.a), r.b.Y)
-	bp := pixel(img, r.a.X+20, st.drawn.Y+4)
-	hc := kit.RGBA(r.ctx.ThemeSnapshot().PanelHeader)
-	require.InDelta(t, hc[0], float64((bp>>16)&0xFF)/255, 0.02)
+				r.press(t, r.a)
+				r.ctx.Motion(r.gripX, r.a.Y+300, 0)
+				st := panelDragState(r.a)
+				require.NotNil(t, st)
+				r.ctx.Render(img, 240, 400, true) // the float draws at its drawn place
 
-	if dir := os.Getenv("BUI_PANEL_DRAG_PNG"); dir != "" {
-		path := filepath.Join(dir, "panel-drag.png")
-		f, err := os.Create(path)
-		require.NoError(t, err)
-		require.NoError(t, png.Encode(f, img.Image()))
-		require.NoError(t, f.Close())
-		t.Logf("wrote %s", path)
-	}
-}
+				tc.drop(r)
+				regions := r.ctx.Render(img, 240, 400, false)
+				require.Greater(t, regions, 0, "the drop damages the float's drawn rect")
+				partial := append([]uint32(nil), img.Pixels()...)
+				r.ctx.Render(img, 240, 400, true)
+				require.Equal(t, partial, img.Pixels(), "damage missed pixels the float drew")
+			})
+		}
+	})
 
-func testPanelDragDropDamagesDrawnRect(t *testing.T) {
-	cases := []struct {
-		name string
-		drop func(r *dragRig)
-	}{
-		{"detach", func(r *dragRig) { r.root.Remove(r.a) }},
-		{"free", func(r *dragRig) { r.a.Free() }},
-		{"hide panel", func(r *dragRig) { r.a.SetVisible(false) }},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			r := newDragRig(t)
-			img := gpu.NewRaster(240, 400)
-			r.ctx.Render(img, 240, 400, true)
+	t.Run("PanelDragAncestorHideDamagesFloat", func(t *testing.T) {
+		kit.SetAnimations(false)
+		t.Cleanup(func() { kit.SetAnimations(true) })
+		outer := column.New(column.Opt{}).BaseWidget()
+		inner := column.New(column.Opt{}).BaseWidget()
+		a, b := New("A", Opt{}), New("B", Opt{})
+		a.Body.Add(labelNode("A body content"))
 
-			r.press(t, r.a)
-			r.ctx.Motion(r.gripX, r.a.Y+300, 0)
-			st := panelDragState(r.a)
-			require.NotNil(t, st)
-			r.ctx.Render(img, 240, 400, true) // the float draws at its drawn place
+		for range 5 {
+			b.Body.Add(labelNode("B body content"))
+		}
+		inner.Add(a)
+		inner.Add(b)
+		outer.Add(inner)
+		ctx := kit.NewContext(outer)
+		t.Cleanup(ctx.Free)
+		ctx.WinW, ctx.WinH = 240, 400
+		ctx.Layout()
 
-			tc.drop(r)
-			regions := r.ctx.Render(img, 240, 400, false)
-			require.Greater(t, regions, 0, "the drop damages the float's drawn rect")
-			partial := append([]uint32(nil), img.Pixels()...)
-			r.ctx.Render(img, 240, 400, true)
-			require.Equal(t, partial, img.Pixels(), "damage missed pixels the float drew")
-		})
-	}
-}
+		img := gpu.NewRaster(240, 400)
+		ctx.Render(img, 240, 400, true)
+		gripX := a.X + a.W - panelGripW(a)/2
+		gripY := a.Y + panelHeaderH(a)/2
+		ctx.Press(gripX, gripY, 0)
+		ctx.Motion(gripX, inner.Y+inner.H+120, 0)
+		st := panelDragState(a)
+		require.NotNil(t, st)
+		require.Greater(t, st.drawn.Y, inner.Y+inner.H, "the float leaves the hidden ancestor")
+		ctx.Render(img, 240, 400, true)
 
-func testPanelDragAncestorHideDamagesFloat(t *testing.T) {
-	kit.SetAnimations(false)
-	t.Cleanup(func() { kit.SetAnimations(true) })
-	outer := column.New(column.Opt{}).BaseWidget()
-	inner := column.New(column.Opt{}).BaseWidget()
-	a, b := New("A", Opt{}), New("B", Opt{})
-	a.Body.Add(labelNode("A body content"))
+		inner.SetVisible(false)
+		regions := ctx.Render(img, 240, 400, false)
+		require.Greater(t, regions, 0, "hiding the ancestor damages the float")
+		partial := append([]uint32(nil), img.Pixels()...)
+		ctx.Render(img, 240, 400, true)
+		require.Equal(t, partial, img.Pixels(), "damage missed pixels the float drew")
+	})
 
-	for range 5 {
-		b.Body.Add(labelNode("B body content"))
-	}
-	inner.Add(a)
-	inner.Add(b)
-	outer.Add(inner)
-	ctx := kit.NewContext(outer)
-	t.Cleanup(ctx.Free)
-	ctx.WinW, ctx.WinH = 240, 400
-	ctx.Layout()
+	t.Run("PanelDragRaisesAboveFrameSiblings", func(t *testing.T) {
+		kit.SetAnimations(false)
+		t.Cleanup(func() { kit.SetAnimations(true) })
+		parentFrame := frame.New().BaseWidget()
+		top := column.New(column.Opt{}).BaseWidget()
+		cover := frame.New().BaseWidget()
+		kit.As[*frame.Frame](cover).SetBG([4]float32{0, 0.7, 0, 1})
+		a := New("A", Opt{})
+		a.Body.Add(labelNode("A body content"))
+		top.Add(a)
+		parentFrame.Add(top)
+		parentFrame.Add(cover)
 
-	img := gpu.NewRaster(240, 400)
-	ctx.Render(img, 240, 400, true)
-	gripX := a.X + a.W - panelGripW(a)/2
-	gripY := a.Y + panelHeaderH(a)/2
-	ctx.Press(gripX, gripY, 0)
-	ctx.Motion(gripX, inner.Y+inner.H+120, 0)
-	st := panelDragState(a)
-	require.NotNil(t, st)
-	require.Greater(t, st.drawn.Y, inner.Y+inner.H, "the float leaves the hidden ancestor")
-	ctx.Render(img, 240, 400, true)
+		for _, c := range []*kit.Base{top, cover} {
+			c.SetGeometry(kit.Geom{Manager: kit.GeomPlace, Relwidth: 1, Relheight: 1})
+		}
+		ctx := kit.NewContext(parentFrame)
+		t.Cleanup(ctx.Free)
+		ctx.WinW, ctx.WinH = 240, 400
+		ctx.Layout()
+		require.Greater(t, a.H, 0)
 
-	inner.SetVisible(false)
-	regions := ctx.Render(img, 240, 400, false)
-	require.Greater(t, regions, 0, "hiding the ancestor damages the float")
-	partial := append([]uint32(nil), img.Pixels()...)
-	ctx.Render(img, 240, 400, true)
-	require.Equal(t, partial, img.Pixels(), "damage missed pixels the float drew")
-}
+		gripX := a.X + a.W - panelGripW(a)/2
+		gripY := a.Y + panelHeaderH(a)/2
+		ctx.Press(gripX, gripY, 0)
+		ctx.Motion(gripX, a.Y+60, 0)
+		st := panelDragState(a)
+		require.NotNil(t, st)
+		require.Greater(t, st.drawn.Y, cover.Y)
 
-func testPanelDragRaisesAboveFrameSiblings(t *testing.T) {
-	kit.SetAnimations(false)
-	t.Cleanup(func() { kit.SetAnimations(true) })
-	parentFrame := frame.New().BaseWidget()
-	top := column.New(column.Opt{}).BaseWidget()
-	cover := frame.New().BaseWidget()
-	kit.As[*frame.Frame](cover).SetBG([4]float32{0, 0.7, 0, 1})
-	a := New("A", Opt{})
-	a.Body.Add(labelNode("A body content"))
-	top.Add(a)
-	parentFrame.Add(top)
-	parentFrame.Add(cover)
+		img := gpu.NewRaster(240, 400)
+		ctx.Render(img, 240, 400, true)
+		hc := kit.RGBA(ctx.ThemeSnapshot().PanelHeader)
+		p := pixel(img, a.X+20, st.drawn.Y+4)
+		require.InDelta(t, hc[0], float64((p>>16)&0xFF)/255, 0.02, "the float draws above the later frame child")
+	})
 
-	for _, c := range []*kit.Base{top, cover} {
-		c.SetGeometry(kit.Geom{Manager: kit.GeomPlace, Relwidth: 1, Relheight: 1})
-	}
-	ctx := kit.NewContext(parentFrame)
-	t.Cleanup(ctx.Free)
-	ctx.WinW, ctx.WinH = 240, 400
-	ctx.Layout()
-	require.Greater(t, a.H, 0)
-
-	gripX := a.X + a.W - panelGripW(a)/2
-	gripY := a.Y + panelHeaderH(a)/2
-	ctx.Press(gripX, gripY, 0)
-	ctx.Motion(gripX, a.Y+60, 0)
-	st := panelDragState(a)
-	require.NotNil(t, st)
-	require.Greater(t, st.drawn.Y, cover.Y)
-
-	img := gpu.NewRaster(240, 400)
-	ctx.Render(img, 240, 400, true)
-	hc := kit.RGBA(ctx.ThemeSnapshot().PanelHeader)
-	p := pixel(img, a.X+20, st.drawn.Y+4)
-	require.InDelta(t, hc[0], float64((p>>16)&0xFF)/255, 0.02, "the float draws above the later frame child")
-}
-
-func testPanelDragReorderAxis(t *testing.T) {
-	cases := []struct {
-		name    string
-		parent  string
-		pointer func(r *dragRig, start dragPoint) dragPoint
-		axisX   bool
-		swaps   bool
-	}{
-		{
-			name:   "column follows Y down",
-			parent: "column",
-			pointer: func(r *dragRig, start dragPoint) dragPoint {
-				return r.past(r.b)
+	t.Run("PanelDragReorderAxis", func(t *testing.T) {
+		cases := []struct {
+			name    string
+			parent  string
+			pointer func(r *dragRig, start dragPoint) dragPoint
+			axisX   bool
+			swaps   bool
+		}{
+			{
+				name:   "column follows Y down",
+				parent: "column",
+				pointer: func(r *dragRig, start dragPoint) dragPoint {
+					return r.past(r.b)
+				},
+				swaps: true,
 			},
-			swaps: true,
-		},
-		{
-			name:   "column ignores X across the sibling midpoint",
-			parent: "column",
-			pointer: func(r *dragRig, start dragPoint) dragPoint {
-				return dragPoint{r.b.X + r.b.W/2 + 2, start.Y}
+			{
+				name:   "column ignores X across the sibling midpoint",
+				parent: "column",
+				pointer: func(r *dragRig, start dragPoint) dragPoint {
+					return dragPoint{r.b.X + r.b.W/2 + 2, start.Y}
+				},
 			},
-		},
 
-		{
-			name:   "row follows X",
-			parent: "row",
-			pointer: func(r *dragRig, start dragPoint) dragPoint {
-				return r.past(r.b)
+			{
+				name:   "row follows X",
+				parent: "row",
+				pointer: func(r *dragRig, start dragPoint) dragPoint {
+					return r.past(r.b)
+				},
+				axisX: true,
+				swaps: true,
 			},
-			axisX: true,
-			swaps: true,
-		},
-		{
-			name:   "row ignores Y across the sibling midpoint",
-			parent: "row",
-			pointer: func(r *dragRig, start dragPoint) dragPoint {
-				return dragPoint{start.X, r.b.Y + r.b.H/2 + 2}
+			{
+				name:   "row ignores Y across the sibling midpoint",
+				parent: "row",
+				pointer: func(r *dragRig, start dragPoint) dragPoint {
+					return dragPoint{start.X, r.b.Y + r.b.H/2 + 2}
+				},
 			},
-		},
 
-		{
-			name:   "split follows X",
-			parent: "split",
-			pointer: func(r *dragRig, start dragPoint) dragPoint {
-				return r.past(r.b)
+			{
+				name:   "split follows X",
+				parent: "split",
+				pointer: func(r *dragRig, start dragPoint) dragPoint {
+					return r.past(r.b)
+				},
+				axisX: true,
+				swaps: true,
 			},
-			axisX: true,
-			swaps: true,
-		},
-		{
-			name:   "split ignores Y across the sibling midpoint",
-			parent: "split",
-			pointer: func(r *dragRig, start dragPoint) dragPoint {
-				return dragPoint{start.X, r.b.Y + r.b.H/2 + 2}
+			{
+				name:   "split ignores Y across the sibling midpoint",
+				parent: "split",
+				pointer: func(r *dragRig, start dragPoint) dragPoint {
+					return dragPoint{start.X, r.b.Y + r.b.H/2 + 2}
+				},
 			},
-		},
-	}
+		}
 
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			r := newDragRigIn(t, tc.parent)
-			start := grip(r.a)
-			r.press(t, r.a)
-			to := tc.pointer(r, start)
-			r.ctx.Motion(to.X, to.Y, 0)
-			st := panelDragState(r.a)
-			require.NotNil(t, st)
-			if !tc.swaps {
-				require.Same(t, &r.a.Base, r.root.Kids[0], "the wrong axis does not reorder")
-				require.Equal(t, st.origin, st.drawn, "the wrong axis does not move the float")
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				r := newDragRigIn(t, tc.parent)
+				start := grip(r.a)
+				r.press(t, r.a)
+				to := tc.pointer(r, start)
+				r.ctx.Motion(to.X, to.Y, 0)
+				st := panelDragState(r.a)
+				require.NotNil(t, st)
+				if !tc.swaps {
+					require.Same(t, &r.a.Base, r.root.Kids[0], "the wrong axis does not reorder")
+					require.Equal(t, st.origin, st.drawn, "the wrong axis does not move the float")
 
-				return
-			}
-			require.Same(t, &r.b.Base, r.root.Kids[0])
-			if tc.axisX {
-				require.Equal(t, st.origin.X+to.X-start.X, st.drawn.X, "the float follows the pointer on X")
-				require.Equal(t, st.origin.Y, st.drawn.Y, "and stays put on Y")
-			} else {
-				require.Equal(t, st.origin.Y+to.Y-start.Y, st.drawn.Y, "the float follows the pointer on Y")
-				require.Equal(t, st.origin.X, st.drawn.X, "and stays put on X")
-			}
-		})
-	}
-}
+					return
+				}
+				require.Same(t, &r.b.Base, r.root.Kids[0])
+				require.Equal(t, dragDestination(st.origin, start, to, tc.axisX), st.drawn)
+			})
+		}
+	})
 
-func testPanelDragLiftRectCoversHorizontalOverhang(t *testing.T) {
-	for _, parent := range []string{"row", "split"} {
-		t.Run(parent, func(t *testing.T) {
-			r := newDragRigIn(t, parent)
-			r.press(t, r.a)
-			to := r.past(r.b)
-			r.ctx.Motion(to.X, to.Y, 0)
-			st := panelDragState(r.a)
-			require.NotNil(t, st)
-			require.Same(t, &r.b.Base, r.root.Kids[0], "a horizontal parent reorders on X")
-			require.Greater(t, st.drawn.X, r.a.X, "the float overhangs its layout slot on X")
-			const m = 6
-			require.Equal(t, kit.R(st.drawn.X-m, st.drawn.Y-m, r.a.W+2*m, r.a.H+2*m), r.ctx.LiftRect,
-				"the lift rect covers the horizontal overhang")
-		})
-	}
+	t.Run("PanelDragLiftRectCoversHorizontalOverhang", func(t *testing.T) {
+		for _, parent := range []string{"row", "split"} {
+			t.Run(parent, func(t *testing.T) {
+				r := newDragRigIn(t, parent)
+				r.press(t, r.a)
+				to := r.past(r.b)
+				r.ctx.Motion(to.X, to.Y, 0)
+				st := panelDragState(r.a)
+				require.NotNil(t, st)
+				require.Same(t, &r.b.Base, r.root.Kids[0], "a horizontal parent reorders on X")
+				require.Greater(t, st.drawn.X, r.a.X, "the float overhangs its layout slot on X")
+				const m = 6
+				require.Equal(t, kit.R(st.drawn.X-m, st.drawn.Y-m, r.a.W+2*m, r.a.H+2*m), r.ctx.LiftRect,
+					"the lift rect covers the horizontal overhang")
+			})
+		}
+	})
 }
 
 func TestPanelDragOffset(t *testing.T) {
@@ -832,13 +805,8 @@ func TestPanelDragDamage(t *testing.T) {
 					r.ctx.Motion(x, y, 0)
 					st := panelDragState(r.a)
 					require.NotNil(t, st)
-					if r.horizontal {
-						require.Equal(t, st.origin.X+x-start.X, st.drawn.X, "motion %d follows the pointer", i)
-						require.Equal(t, st.origin.Y, st.drawn.Y, "motion %d stays on X", i)
-					} else {
-						require.Equal(t, st.origin.Y+y-start.Y, st.drawn.Y, "motion %d follows the pointer", i)
-						require.Equal(t, st.origin.X, st.drawn.X, "motion %d stays on Y", i)
-					}
+					want := dragDestination(st.origin, start, dragPoint{x, y}, r.horizontal)
+					require.Equal(t, want, st.drawn, "motion %d follows the stack axis", i)
 					check(fmt.Sprintf("motion %d", i))
 				}
 				r.ctx.Release(last.X, last.Y, 0)
@@ -890,89 +858,64 @@ func TestPanelDragDamage(t *testing.T) {
 }
 
 func TestPanel_Release(t *testing.T) {
-	t.Run("PanelDragReleaseCommitsOnce", testPanelDragReleaseCommitsOnce)
-	t.Run("PanelDragPressReleaseKeepsOrder", testPanelDragPressReleaseKeepsOrder)
-}
-
-func testPanelDragReleaseCommitsOnce(t *testing.T) {
-	cases := []struct {
-		parent string
-		back   bool
-		from   int
-		to     int
-	}{
-		{"column", false, 0, 1},
-		{"column", true, 1, 0},
-		{"row", false, 0, 1},
-		{"row", true, 1, 0},
-		{"split", false, 0, 1},
-		{"split", true, 1, 0},
-	}
-	for _, tc := range cases {
-		name := fmt.Sprintf("%s forward", tc.parent)
-		if tc.back {
-			name = fmt.Sprintf("%s backward", tc.parent)
-		}
-		t.Run(name, func(t *testing.T) {
-			r := newDragRigIn(t, tc.parent)
-			var moves []kit.MoveEvent
-			r.ctx.Tap = func(e kit.Event) {
-				if m, ok := e.(kit.MoveEvent); ok {
-					moves = append(moves, m)
+	t.Run("PanelDragReleaseCommitsOnce", func(t *testing.T) {
+		for _, tc := range dragCases {
+			t.Run(tc.name, func(t *testing.T) {
+				r := newDragRigIn(t, tc.parent)
+				var moves []kit.MoveEvent
+				r.ctx.Tap = func(e kit.Event) {
+					if m, ok := e.(kit.MoveEvent); ok {
+						moves = append(moves, m)
+					}
 				}
-			}
-			dragged, sibling := r.a, r.b
-			if tc.back {
-				dragged, sibling = r.b, r.a
-			}
-			r.press(t, dragged)
-			to := r.past(sibling)
-			if tc.back {
-				to = r.before(sibling)
-			}
-			r.ctx.Motion(to.X, to.Y, 0)
-			st := panelDragState(dragged)
-			require.NotNil(t, st)
-			require.NotEqual(t, dragPoint{dragged.X, dragged.Y}, st.drawn)
+				panels := [2]*Panel{r.a, r.b}
+				dragged, sibling := panels[tc.from], panels[tc.to]
+				r.press(t, dragged)
+				to := r.cross(sibling, tc.from)
+				r.ctx.Motion(to.X, to.Y, 0)
+				st := panelDragState(dragged)
+				require.NotNil(t, st)
+				require.NotEqual(t, dragPoint{dragged.X, dragged.Y}, st.drawn)
 
-			r.ctx.Release(to.X, to.Y, 0)
-			require.Equal(t, 1, len(moves), "exactly one EvMove")
-			require.Equal(t, tc.from, moves[0].From)
-			require.Equal(t, tc.to, moves[0].To)
-			require.Same(t, &r.b.Base, r.root.Kids[0])
-			require.Same(t, &r.a.Base, r.root.Kids[1])
-			require.Zero(t, dragged.DragMode)
-			require.Nil(t, panelDragState(dragged))
-			require.Nil(t, r.ctx.DragLift)
-			require.Nil(t, r.ctx.Grab)
-			dx, dy := panelDragOffset(dragged)
-			require.Zero(t, dx+dy, "the panel sits at its committed slot")
+				r.ctx.Release(to.X, to.Y, 0)
+				require.Equal(t, 1, len(moves), "exactly one EvMove")
+				require.Equal(t, tc.from, moves[0].From)
+				require.Equal(t, tc.to, moves[0].To)
+				require.Same(t, &r.b.Base, r.root.Kids[0])
+				require.Same(t, &r.a.Base, r.root.Kids[1])
+				require.Zero(t, dragged.DragMode)
+				require.Nil(t, panelDragState(dragged))
+				require.Nil(t, r.ctx.DragLift)
+				require.Nil(t, r.ctx.Grab)
+				dx, dy := panelDragOffset(dragged)
+				require.Zero(t, dx+dy, "the panel sits at its committed slot")
 
-			r.ctx.Layout()
-			if r.horizontal {
-				require.GreaterOrEqual(t, r.a.X, r.b.X+r.b.W)
-			} else {
-				require.GreaterOrEqual(t, r.a.Y, r.b.Y+r.b.H)
-			}
-		})
-	}
-}
-
-func testPanelDragPressReleaseKeepsOrder(t *testing.T) {
-	r := newDragRig(t)
-	var moves int
-	r.ctx.Tap = func(e kit.Event) {
-		if _, ok := e.(kit.MoveEvent); ok {
-			moves++
+				r.ctx.Layout()
+				if r.horizontal {
+					require.GreaterOrEqual(t, r.a.X, r.b.X+r.b.W)
+				} else {
+					require.GreaterOrEqual(t, r.a.Y, r.b.Y+r.b.H)
+				}
+			})
 		}
-	}
-	r.press(t, r.a)
-	r.ctx.Release(r.gripX, r.gripAY, 0)
-	require.Same(t, &r.a.Base, r.root.Kids[0])
-	require.Zero(t, moves, "a press without motion is not a move")
-	require.Zero(t, r.a.DragMode)
-	require.Nil(t, panelDragState(r.a))
-	require.Nil(t, r.ctx.DragLift)
+	})
+
+	t.Run("PanelDragPressReleaseKeepsOrder", func(t *testing.T) {
+		r := newDragRig(t)
+		var moves int
+		r.ctx.Tap = func(e kit.Event) {
+			if _, ok := e.(kit.MoveEvent); ok {
+				moves++
+			}
+		}
+		r.press(t, r.a)
+		r.ctx.Release(r.gripX, r.gripAY, 0)
+		require.Same(t, &r.a.Base, r.root.Kids[0])
+		require.Zero(t, moves, "a press without motion is not a move")
+		require.Zero(t, r.a.DragMode)
+		require.Nil(t, panelDragState(r.a))
+		require.Nil(t, r.ctx.DragLift)
+	})
 }
 
 func TestPanel_Cancel(t *testing.T) {
@@ -1031,4 +974,24 @@ func TestNew(t *testing.T) {
 	require.True(t, p.Collapsed)
 	p.SetPinned(false)
 	require.False(t, p.Pinned)
+}
+
+var dragCases = []struct {
+	name, parent string
+	from, to     int
+}{
+	{"column forward", "column", 0, 1},
+	{"column backward", "column", 1, 0},
+	{"row forward", "row", 0, 1},
+	{"row backward", "row", 1, 0},
+	{"split forward", "split", 0, 1},
+	{"split backward", "split", 1, 0},
+}
+
+func (r *dragRig) cross(sibling *Panel, from int) dragPoint {
+	if from == 0 {
+		return r.past(sibling)
+	}
+
+	return r.before(sibling)
 }

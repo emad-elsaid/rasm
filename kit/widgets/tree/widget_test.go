@@ -412,86 +412,61 @@ func TestTreeSetRowIcon(t *testing.T) {
 }
 
 func TestTree_Guides(t *testing.T) {
-	t.Run("TreeDrawTriangleAndGuides", testTreeDrawTriangleAndGuides)
-	t.Run("TreeCollapseHidesGuides", testTreeCollapseHidesGuides)
-}
+	t.Run("TreeDrawTriangleAndGuides", func(t *testing.T) {
+		require.NoError(t, kit.SetTheme("dark"))
+		kit.SetScale(1)
+		kit.MeasureReset()
+		drawRig(220, 160)
+		tr := New(nil, Opt{})
+		root := Item("", TreeItemOpts{})
+		kid := Item("", TreeItemOpts{})
+		root.Add(kid)
+		TreeSetRoots(tr, []*TreeItem{root})
+		ctx := kit.NewContext(tr)
+		ctx.WinW, ctx.WinH = 220, 160
+		ctx.Layout()
+		kit.DrawTree(tr, testRD)
 
-func testTreeDrawTriangleAndGuides(t *testing.T) {
-	require.NoError(t, kit.SetTheme("dark"))
-	kit.SetScale(1)
-	kit.MeasureReset()
-	drawRig(220, 160)
-	tr := New(nil, Opt{})
-	root := Item("", TreeItemOpts{})
-	kid := Item("", TreeItemOpts{})
-	root.Add(kid)
-	TreeSetRoots(tr, []*TreeItem{root})
-	ctx := kit.NewContext(tr)
-	ctx.WinW, ctx.WinH = 220, 160
-	ctx.Layout()
-	kit.DrawTree(tr, testRD)
+		ind := treeIndent(tr)
+		bandX := tr.X + rowview.Pad()
+		parentY := tr.RowY(0)
+		childY := tr.RowY(1)
+		tri := brightPixels(bandX, ind, parentY, parentY+tr.RowHeight())
+		require.Greater(t, tri, 3, "the disclosure triangle paints in the parent row")
+		require.Zero(t, brightPixels(bandX, ind, childY+2, childY+tr.RowHeight()-2), "the leaf row has no triangle")
+		// the hierarchy guide runs under the parent's indent in the child row
+		guide := 0
 
-	ind := treeIndent(tr)
-	bandX := tr.X + rowview.Pad()
-	countBright := func(y0, y1 int) int {
-		n := 0
-
-		for y := y0; y < y1; y++ {
-			for x := bandX; x < bandX+ind; x++ {
-				px := pixel(testRD.R, x, y)
-				if px&0xFF > 120 {
-					n++
-				}
+		for y := childY + 2; y < childY+tr.RowHeight()-2; y++ {
+			if pixel(testRD.R, bandX+ind/2, y)&0xFF > 30 {
+				guide++
 			}
 		}
+		require.Greater(t, guide, 0, "the guide line draws in the child row")
+	})
 
-		return n
-	}
-	parentY := tr.RowY(0)
-	childY := tr.RowY(1)
-	tri := countBright(parentY, parentY+tr.RowHeight())
-	require.Greater(t, tri, 3, "the disclosure triangle paints in the parent row")
-	require.Zero(t, countBright(childY+2, childY+tr.RowHeight()-2), "the leaf row has no triangle")
-	// the hierarchy guide runs under the parent's indent in the child row
-	guide := 0
-
-	for y := childY + 2; y < childY+tr.RowHeight()-2; y++ {
-		if pixel(testRD.R, bandX+ind/2, y)&0xFF > 30 {
-			guide++
-		}
-	}
-	require.Greater(t, guide, 0, "the guide line draws in the child row")
-}
-
-func testTreeCollapseHidesGuides(t *testing.T) {
-	require.NoError(t, kit.SetTheme("dark"))
-	kit.SetScale(1)
-	kit.MeasureReset()
-	drawRig(220, 120)
-	tr := New(nil, Opt{})
-	root := Item("", TreeItemOpts{})
-	kid := Item("", TreeItemOpts{})
-	root.Add(kid)
-	TreeSetRoots(tr, []*TreeItem{root})
-	root.Expanded = false
-	ctx := kit.NewContext(tr)
-	ctx.WinW, ctx.WinH = 220, 120
-	ctx.Layout()
-	kit.DrawTree(tr, testRD)
-	require.Equal(t, 1, TreeRowCount(tr))
-	// the collapsed row still draws its right-pointing triangle
-	ind := treeIndent(tr)
-	bright := 0
-
-	y := tr.RowY(0)
-	for yy := y; yy < y+tr.RowHeight(); yy++ {
-		for x := tr.X + rowview.Pad(); x < tr.X+rowview.Pad()+ind; x++ {
-			if pixel(testRD.R, x, yy)&0xFF > 120 {
-				bright++
-			}
-		}
-	}
-	require.Greater(t, bright, 3)
+	t.Run("TreeCollapseHidesGuides", func(t *testing.T) {
+		require.NoError(t, kit.SetTheme("dark"))
+		kit.SetScale(1)
+		kit.MeasureReset()
+		drawRig(220, 120)
+		tr := New(nil, Opt{})
+		root := Item("", TreeItemOpts{})
+		kid := Item("", TreeItemOpts{})
+		root.Add(kid)
+		TreeSetRoots(tr, []*TreeItem{root})
+		root.Expanded = false
+		ctx := kit.NewContext(tr)
+		ctx.WinW, ctx.WinH = 220, 120
+		ctx.Layout()
+		kit.DrawTree(tr, testRD)
+		require.Equal(t, 1, TreeRowCount(tr))
+		// the collapsed row still draws its right-pointing triangle
+		ind := treeIndent(tr)
+		y := tr.RowY(0)
+		bright := brightPixels(tr.X+rowview.Pad(), ind, y, y+tr.RowHeight())
+		require.Greater(t, bright, 3)
+	})
 }
 
 func TestTree_IconsChanged(t *testing.T) {
@@ -748,4 +723,19 @@ func TestItem(t *testing.T) {
 	require.Equal(t, uint16(kit.RoleTreeItem), camItem.Role)
 	require.True(t, a11y.Action(ctx, &kit.A11yRequest{ID: camItem.ID, Action: kit.A11yClick}))
 	require.Equal(t, cam, TreeSelected(tree))
+}
+
+func brightPixels(bandX, ind, y0, y1 int) int {
+	n := 0
+
+	for y := y0; y < y1; y++ {
+		for x := bandX; x < bandX+ind; x++ {
+			px := pixel(testRD.R, x, y)
+			if px&0xFF > 120 {
+				n++
+			}
+		}
+	}
+
+	return n
 }

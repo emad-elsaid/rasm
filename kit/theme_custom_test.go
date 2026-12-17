@@ -13,7 +13,7 @@ import (
 )
 
 // saveThemeState restores the active theme and registry around a test.
-func saveThemeState(t *testing.T) {
+func saveThemeState(t testing.TB) {
 	t.Helper()
 	name := ThemeName()
 	theme, light := ActiveTheme(), ThemeIsLight()
@@ -295,33 +295,29 @@ func TestThemeNum(t *testing.T) {
 	require.True(t, ok)
 	require.InDelta(t, 0.4, num, 1e-6) // radius is for widgets only
 
-	checkCustomThemeKeys(t)
-}
+	t.Run("CustomThemeKeys", func(t *testing.T) {
+		c, ok := ThemeColor("muted.foreground")
+		require.True(t, ok)
+		require.Equal(t, RGBA([4]uint8{0x86, 0x96, 0xa0, 255}), c)
+		c, ok = ThemeColor("Muted.Foreground")
+		require.True(t, ok)
+		require.Equal(t, RGBA([4]uint8{0x86, 0x96, 0xa0, 255}), c)
+		num, ok := ThemeNum("bubble.radius")
+		require.True(t, ok)
+		require.Equal(t, 14.0, num)
+		_, ok = ThemeColor("bubble.radius")
+		require.False(t, ok)
+		_, ok = ThemeNum("muted.foreground")
+		require.False(t, ok)
+		require.False(t, ThemeSetColor("muted.foreground", [4]float32{1, 1, 1, 1}))
 
-func checkCustomThemeKeys(t *testing.T) {
-	t.Helper()
-
-	c, ok := ThemeColor("muted.foreground")
-	require.True(t, ok)
-	require.Equal(t, RGBA([4]uint8{0x86, 0x96, 0xa0, 255}), c)
-	c, ok = ThemeColor("Muted.Foreground")
-	require.True(t, ok)
-	require.Equal(t, RGBA([4]uint8{0x86, 0x96, 0xa0, 255}), c)
-	num, ok := ThemeNum("bubble.radius")
-	require.True(t, ok)
-	require.Equal(t, 14.0, num)
-	_, ok = ThemeColor("bubble.radius")
-	require.False(t, ok)
-	_, ok = ThemeNum("muted.foreground")
-	require.False(t, ok)
-	require.False(t, ThemeSetColor("muted.foreground", [4]float32{1, 1, 1, 1}))
-
-	// gone with the theme
-	require.NoError(t, SetTheme("dark"))
-	_, ok = ThemeColor("muted.foreground")
-	require.False(t, ok)
-	_, ok = ThemeColor("region.background")
-	require.True(t, ok)
+		// gone with the theme
+		require.NoError(t, SetTheme("dark"))
+		_, ok = ThemeColor("muted.foreground")
+		require.False(t, ok)
+		_, ok = ThemeColor("region.background")
+		require.True(t, ok)
+	})
 }
 
 func TestThemeSetColor(t *testing.T) {
@@ -360,50 +356,44 @@ func TestThemeSetColor(t *testing.T) {
 	require.Equal(t, 0.0, num)
 	require.InDelta(t, -1.0, ActiveTheme().Regular.BorderExtra, 1e-6)
 
-	checkThemeButtonFlags(t)
-	checkThemeShadow(t)
+	t.Run("ThemeButtonFlags", func(t *testing.T) {
+		require.True(t, ThemeSetNum("button.corners.top_left", 0))
+		require.NotZero(t, ActiveTheme().Regular.SquareCorners&CnrTL)
+		num, _ := ThemeNum("button.corners.top_left")
+		require.Equal(t, 0.0, num)
+		require.True(t, ThemeSetNum("button.corners.top_left", 1))
+		require.Zero(t, ActiveTheme().Regular.SquareCorners&CnrTL)
+		num, _ = ThemeNum("button.corners.top_left")
+		require.Equal(t, 1.0, num)
+
+		require.True(t, ThemeSetNum("button.emboss.enabled", 0))
+		require.NotZero(t, ActiveTheme().Regular.NoEmboss)
+		num, _ = ThemeNum("button.emboss.enabled")
+		require.Equal(t, 0.0, num)
+		require.True(t, ThemeSetNum("button.emboss.enabled", 1))
+		require.Zero(t, ActiveTheme().Regular.NoEmboss)
+		num, _ = ThemeNum("button.emboss.enabled")
+		require.Equal(t, 1.0, num)
+	})
+
+	t.Run("ThemeShadow", func(t *testing.T) {
+		require.True(t, ThemeSetNum("menu.shadow.strength", 9))
+		num, _ := ThemeNum("menu.shadow.strength")
+		require.InDelta(t, 1.0, num, 1e-6)
+		require.True(t, ThemeSetNum("menu.shadow.size", -5))
+		num, _ = ThemeNum("menu.shadow.size")
+		require.Equal(t, 0.0, num)
+		require.True(t, ThemeSetNum("menu.shadow.size", 1e300))
+		num, _ = ThemeNum("menu.shadow.size")
+		require.Equal(t, 200.0, num)
+		require.False(t, ThemeSetNum("menu.shadow.size", math.Inf(1)))
+		num, _ = ThemeNum("menu.shadow.size")
+		require.Equal(t, 200.0, num)
+	})
+
 	require.False(t, ThemeSetNum("button.background", 1))
 
 	require.Greater(t, ThemeGen(), gen)
-}
-
-func checkThemeButtonFlags(t *testing.T) {
-	t.Helper()
-
-	require.True(t, ThemeSetNum("button.corners.top_left", 0))
-	require.NotZero(t, ActiveTheme().Regular.SquareCorners&CnrTL)
-	num, _ := ThemeNum("button.corners.top_left")
-	require.Equal(t, 0.0, num)
-	require.True(t, ThemeSetNum("button.corners.top_left", 1))
-	require.Zero(t, ActiveTheme().Regular.SquareCorners&CnrTL)
-	num, _ = ThemeNum("button.corners.top_left")
-	require.Equal(t, 1.0, num)
-
-	require.True(t, ThemeSetNum("button.emboss.enabled", 0))
-	require.NotZero(t, ActiveTheme().Regular.NoEmboss)
-	num, _ = ThemeNum("button.emboss.enabled")
-	require.Equal(t, 0.0, num)
-	require.True(t, ThemeSetNum("button.emboss.enabled", 1))
-	require.Zero(t, ActiveTheme().Regular.NoEmboss)
-	num, _ = ThemeNum("button.emboss.enabled")
-	require.Equal(t, 1.0, num)
-}
-
-func checkThemeShadow(t *testing.T) {
-	t.Helper()
-
-	require.True(t, ThemeSetNum("menu.shadow.strength", 9))
-	num, _ := ThemeNum("menu.shadow.strength")
-	require.InDelta(t, 1.0, num, 1e-6)
-	require.True(t, ThemeSetNum("menu.shadow.size", -5))
-	num, _ = ThemeNum("menu.shadow.size")
-	require.Equal(t, 0.0, num)
-	require.True(t, ThemeSetNum("menu.shadow.size", 1e300))
-	num, _ = ThemeNum("menu.shadow.size")
-	require.Equal(t, 200.0, num)
-	require.False(t, ThemeSetNum("menu.shadow.size", math.Inf(1)))
-	num, _ = ThemeNum("menu.shadow.size")
-	require.Equal(t, 200.0, num)
 }
 
 func TestThemeCount(t *testing.T) {

@@ -144,7 +144,7 @@ func newTestScalar() *scalarFixture {
 	return w
 }
 
-func CheckBaseDefaults(t *testing.T) {
+func TestInitBase(t *testing.T) {
 	t.Run("ConstructorDefaults", func(t *testing.T) {
 		n := newTestStack()
 		require.NotNil(t, n)
@@ -216,47 +216,6 @@ func CheckBaseDefaults(t *testing.T) {
 		root.Remove(child)
 		require.Equal(t, child, detached)
 		require.Nil(t, child.Parent)
-	})
-}
-
-func CheckTreeInsertion(t *testing.T) {
-	t.Run("TreeAddMoveRemove", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
-		a, b, c := newTestStack(), newTestRow(), newTestStack()
-
-		require.True(t, root.Add(a))
-		require.True(t, root.AddAt(b, 0)) // front
-		require.Equal(t, 2, root.ChildCount())
-		require.Equal(t, b, root.Child(0))
-		require.Equal(t, a, root.Child(1))
-
-		// a cycle is refused
-		require.False(t, a.Add(root))
-		require.False(t, root.Add(root))
-
-		// move inside one parent: never detaches
-		require.True(t, root.Move(b, 1))
-		require.Equal(t, a, root.Child(0))
-		require.Equal(t, b, root.Child(1))
-		require.False(t, root.Move(c, 0)) // not a child
-
-		// reparent: the child moves without being freed
-		require.True(t, b.Add(c))
-		require.True(t, root.Add(c))
-		require.Equal(t, root, c.Parent)
-		require.Zero(t, b.ChildCount())
-
-		root.Remove(c)
-		require.Nil(t, c.Parent)
-		require.Equal(t, 2, root.ChildCount())
-	})
-
-	t.Run("TypedNilChild", func(t *testing.T) {
-		var child *captionFixture
-		parent := newTestStack(child)
-		require.Zero(t, parent.ChildCount())
-		parent.Remove(child)
-		require.False(t, parent.Move(child, 0))
 	})
 }
 

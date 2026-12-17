@@ -6,7 +6,6 @@ package kit_test
 import (
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/canvas"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
@@ -46,34 +45,6 @@ func newDot() *dot {
 	return d
 }
 
-func TestInitBase(t *testing.T) {
-	t.Run("BaseDefaults", kit.CheckBaseDefaults)
-
-	t.Run("ExternalPluginWidget", func(t *testing.T) {
-		n := newDot()
-		require.NotNil(t, n)
-		require.Equal(t, "plugin-dot", n.Type())
-		require.Same(t, n, n.Widget)
-		require.Nil(t, n.Parent)
-		require.Equal(t, float32(1), n.Weight)
-
-		root := column.New(column.Opt{})
-		require.True(t, root.Add(n))
-		ctx := kit.NewContext(root)
-		defer ctx.Free()
-
-		r := gpu.NewRaster(120, 80)
-		ctx.Render(r, 120, 80, true)
-
-		require.Positive(t, n.W)
-		require.Positive(t, n.H)
-		x, y := n.X+n.W/2, n.Y+n.H/2
-		require.Less(t, y*r.Width()+x, len(r.Pixels()))
-		pix := r.Pixels()[y*r.Width()+x]
-		require.Equal(t, uint32(0x00FF0000), pix, "the plugin's Draw reached the raster")
-	})
-}
-
 type counterButton struct {
 	kit.Base
 	clicks int
@@ -98,7 +69,46 @@ func (b *counterButton) Press(*kit.InputEvent) int {
 }
 
 func TestBase_Add(t *testing.T) {
-	t.Run("TreeInsertion", kit.CheckTreeInsertion)
+	t.Run("TreeInsertion", func(t *testing.T) {
+		t.Run("TreeAddMoveRemove", func(t *testing.T) {
+			root := column.New(column.Opt{}).BaseWidget()
+			a, b, c := column.New(column.Opt{}), row.New(row.Opt{}), column.New(column.Opt{})
+
+			require.True(t, root.Add(a))
+			require.True(t, root.AddAt(b, 0)) // front
+			require.Equal(t, 2, root.ChildCount())
+			require.Equal(t, b, root.Child(0))
+			require.Equal(t, a, root.Child(1))
+
+			// a cycle is refused
+			require.False(t, a.Add(root))
+			require.False(t, root.Add(root))
+
+			// move inside one parent: never detaches
+			require.True(t, root.Move(b, 1))
+			require.Equal(t, a, root.Child(0))
+			require.Equal(t, b, root.Child(1))
+			require.False(t, root.Move(c, 0)) // not a child
+
+			// reparent: the child moves without being freed
+			require.True(t, b.Add(c))
+			require.True(t, root.Add(c))
+			require.Equal(t, root, c.Parent)
+			require.Zero(t, b.ChildCount())
+
+			root.Remove(c)
+			require.Nil(t, c.Parent)
+			require.Equal(t, 2, root.ChildCount())
+		})
+
+		t.Run("TypedNilChild", func(t *testing.T) {
+			var child *counterButton
+			parent := column.New(column.Opt{}, child)
+			require.Zero(t, parent.ChildCount())
+			parent.Remove(child)
+			require.False(t, parent.Move(child, 0))
+		})
+	})
 
 	t.Run("Reparenting", func(t *testing.T) {
 		root := column.New(column.Opt{})
@@ -139,7 +149,20 @@ func TestBase_Add(t *testing.T) {
 }
 
 func TestContext_SetHeader(t *testing.T) {
-	t.Run("HeaderReplacement", kit.CheckHeaderReplacement)
+	t.Run("HeaderReplacement", func(t *testing.T) {
+		root := column.New(column.Opt{}).BaseWidget()
+		ctx := kit.NewContext(root)
+		header := column.New(column.Opt{}).BaseWidget()
+		ctx.SetHeader(header)
+		require.Equal(t, ctx, header.CtxRoot)
+		require.True(t, ctx.LayoutDirty)
+
+		other := column.New(column.Opt{}).BaseWidget()
+		ctx.SetHeader(other)
+		require.Nil(t, header.CtxRoot)
+		require.Equal(t, ctx, other.CtxRoot)
+		require.Equal(t, other, ctx.Header)
+	})
 
 	t.Run("RootAndHeaderOwnership", func(t *testing.T) {
 		root := column.New(column.Opt{})

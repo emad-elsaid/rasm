@@ -15,7 +15,7 @@ func renderers(list ...RendererOption) []RendererOption {
 	return list
 }
 
-func reset(t *testing.T) {
+func reset(t testing.TB) {
 	t.Helper()
 	t.Cleanup(func() {
 		_ = SetHost(Auto)

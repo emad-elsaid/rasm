@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func clearOverrides(t *testing.T) {
+func clearOverrides(t testing.TB) {
 	t.Helper()
 	require.NoError(t, SetHost(selection.Auto))
 	require.NoError(t, SetRenderer(selection.Auto))

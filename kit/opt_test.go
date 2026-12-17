@@ -5,8 +5,10 @@
 package kit_test
 
 import (
-	"slices"
+	"runtime"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/kit/anim"
 	"github.com/emad-elsaid/bui-go/kit/widgets/canvas"
@@ -305,7 +307,19 @@ func TestOpt_Apply(t *testing.T) {
 }
 
 func TestBind(t *testing.T) {
-	t.Run("BindingCleanup", kit.CheckBindingCleanup)
+	t.Run("BindingCleanup", func(t *testing.T) {
+		before := kit.BindingCount()
+		func() {
+			ctx := kit.NewContext(column.New(column.Opt{}))
+			kit.Bind(ctx)
+			ctx.Free() // the kit's own registry would otherwise keep it alive
+		}()
+		require.Eventually(t, func() bool {
+			runtime.GC()
+
+			return kit.BindingCount() == before
+		}, 5*time.Second, 10*time.Millisecond)
+	})
 
 	t.Run("DispatchAndBind", func(t *testing.T) {
 		root := column.New(column.Opt{})
@@ -395,49 +409,6 @@ func TestClick(t *testing.T) {
 	kit.Click(n)
 	require.Zero(t, clicks)
 	kit.Click(nil)
-}
-
-func TestReplace(t *testing.T) {
-	t.Run("RejectedReplacement", kit.CheckRejectedReplacement)
-
-	t.Run("Replacement", func(t *testing.T) {
-		root := column.New(column.Opt{})
-		a, b, c := label.New("a", label.Opt{}), label.New("b", label.Opt{}), label.New("c", label.Opt{})
-		root.Add(a)
-		root.Add(b)
-		require.Same(t, c, kit.Replace(root, a, c))
-		require.Same(t, c, root.Child(0))
-		require.Nil(t, kit.Replace(root, label.New("", label.Opt{}).BaseWidget(), c), "absent old node")
-		require.Nil(t, kit.Replace(nil, a, b))
-	})
-	t.Run("MovingExistingChildren", func(t *testing.T) {
-		parent := column.New(column.Opt{})
-		a, b, c := label.New(
-			"a",
-			label.Opt{},
-		), label.New(
-			"b",
-			label.Opt{},
-		), label.New(
-			"c",
-			label.Opt{},
-		)
-		d := label.New("d", label.Opt{})
-		parent.Add(a)
-		parent.Add(b)
-		parent.Add(c)
-
-		require.Nil(t, kit.Replace(parent, d, label.New("x", label.Opt{})), "old is not a child")
-		require.Nil(t, kit.Replace(nil, a, d))
-
-		require.Same(t, d, kit.Replace(parent, b, d))
-		require.Equal(t, []kit.Widget{a, d, c}, slices.Collect(parent.Children()))
-
-		// a node already in the tree moves here; the index is counted without it
-		require.Same(t, c, kit.Replace(parent, a, c))
-		require.Equal(t, []kit.Widget{c, d}, slices.Collect(parent.Children()))
-		require.Same(t, parent, c.ParentWidget())
-	})
 }
 
 func TestMotionOf(t *testing.T) {
@@ -771,7 +742,48 @@ func TestDispatch(t *testing.T) {
 }
 
 func TestUnbind(t *testing.T) {
-	t.Run("BindingRemoval", kit.CheckBindingRemoval)
+	t.Run("BindingRemoval", func(t *testing.T) {
+		t.Run("UnbindLeavesNoMapEntry", func(t *testing.T) {
+			before := kit.BindingCount()
+			ctx := kit.NewContext(column.New(column.Opt{}))
+			kit.Bind(ctx)
+			require.Equal(t, before+1, kit.BindingCount())
+			kit.Unbind(ctx)
+			require.Equal(t, before, kit.BindingCount())
+		})
+
+		t.Run("UnbindKeepsCallerReplacedOn", func(t *testing.T) {
+			ctx := kit.NewContext(column.New(column.Opt{}))
+			kit.Bind(ctx)
+			called := false
+			ctx.On = func(kit.Event) { called = true }
+			kit.Unbind(ctx)
+			ctx.On(kit.CallEvent{})
+			require.True(t, called)
+		})
+
+		t.Run("DispatchRacesUnbindSafely", func(t *testing.T) {
+			for range 50 {
+				ctx := kit.NewContext(column.New(column.Opt{}))
+				kit.Bind(ctx)
+				on := ctx.On
+				var wg sync.WaitGroup
+				wg.Add(2)
+				go func() {
+					defer wg.Done()
+
+					for range 100 {
+						on(kit.CallEvent{Fn: func() {}})
+					}
+				}()
+				go func() {
+					defer wg.Done()
+					kit.Unbind(ctx)
+				}()
+				wg.Wait()
+			}
+		})
+	})
 
 	t.Run("UnbindStopsDelivery", func(t *testing.T) {
 		root := column.New(column.Opt{}).BaseWidget()
@@ -810,36 +822,6 @@ func TestUnbind(t *testing.T) {
 		menu.Bind(ctx)
 		kit.Unbind(ctx)
 		require.Equal(t, was == nil, ctx.On == nil)
-	})
-}
-
-func TestOn(t *testing.T) {
-	t.Run("HandlerFields", kit.CheckHandlerFields)
-
-	t.Run("HandlerChaining", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
-		ctx := coretest.Bind(root)
-		n := label.New("", label.Opt{}).BaseWidget()
-		root.Add(n)
-
-		n.Retained = true
-		var raw, clicks int
-		n.On = func(e kit.Event) {
-			if e.EventKind() == kit.EvClick {
-				raw++
-			}
-		}
-		kit.On(n, kit.Handlers{Click: func() { clicks++ }})
-
-		ctx.Deliver(n, kit.ClickEvent{N: n})
-		require.True(t, n.Retained)
-		require.Equal(t, 1, clicks)
-		require.Equal(t, 1, raw, "a raw-kit handler still runs")
-
-		kit.On(n, kit.Handlers{Toggle: func(bool) {}}) // merge, do not chain twice
-		ctx.Deliver(n, kit.ClickEvent{N: n})
-		require.Equal(t, 2, clicks)
-		require.Equal(t, 2, raw)
 	})
 }
 

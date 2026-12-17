@@ -14,14 +14,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func regionSetup(t *testing.T) {
-	t.Helper()
+func regionSetup() {
 	kit.SetScale(1)
 	kit.MeasureReset()
 }
 
 func TestSidebarCategories(t *testing.T) {
-	regionSetup(t)
+	regionSetup()
 
 	s := New(Opt{})
 
@@ -53,7 +52,7 @@ func TestSidebarCategories(t *testing.T) {
 }
 
 func TestSidebarTabsW(t *testing.T) {
-	regionSetup(t)
+	regionSetup()
 	s := New(Opt{})
 	s.Add(panel.New("", panel.Opt{}))
 	s.Add(panel.New("", panel.Opt{}))
@@ -72,7 +71,7 @@ func mustTabRects(n *Sidebar) []kit.Rect {
 }
 
 func TestSidebarTabRects(t *testing.T) {
-	regionSetup(t)
+	regionSetup()
 
 	s := New(Opt{})
 
@@ -108,7 +107,7 @@ func TestSidebarTabRects(t *testing.T) {
 }
 
 func TestSidebar_Wheel(t *testing.T) {
-	regionSetup(t)
+	regionSetup()
 
 	s := New(Opt{})
 
@@ -142,7 +141,7 @@ func TestSidebar_Wheel(t *testing.T) {
 }
 
 func TestSidebar_Draw(t *testing.T) {
-	regionSetup(t)
+	regionSetup()
 	r := drawRig(120, 200)
 	// a bare draw of the rotated text helper: some white ink lands
 	textRotated(testRD, 20, 10, "Item", [4]uint8{255, 255, 255, 255})
@@ -157,7 +156,7 @@ func TestSidebar_Draw(t *testing.T) {
 }
 
 func TestTextRotated(t *testing.T) {
-	regionSetup(t)
+	regionSetup()
 
 	var wg sync.WaitGroup
 	for g := range 8 {

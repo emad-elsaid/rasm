@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func requireMotionEngine(t *testing.T) {
+func requireMotionEngine(t testing.TB) {
 	t.Helper()
 	if !anim.Available() {
 		t.Skip("the noanim build has no engine")

@@ -39,163 +39,106 @@ func drain(q *eventQueue) []inputEvent {
 }
 
 func TestEventQueue_Push(t *testing.T) {
-	t.Run("QueueFloodOfCriticalEventsStaysBounded", testQueueFloodOfCriticalEventsStaysBounded)
-	t.Run("QueueFloodOfPressesStaysBoundedAndOrdered", testQueueFloodOfPressesStaysBoundedAndOrdered)
-	t.Run("QueueMotionNeverEvictsPresses", testQueueMotionNeverEvictsPresses)
-	t.Run("QueueFullReleaseCancelsItsQueuedPress", testQueueFullReleaseCancelsItsQueuedPress)
-	t.Run("QueueFullKeepsReleaseOfDeliveredPress", testQueueFullKeepsReleaseOfDeliveredPress)
-	t.Run("QueueNeverStrandsAKey", testQueueNeverStrandsAKey)
-	t.Run("QueueReleaseOfHeldKeyAlwaysFits", testQueueReleaseOfHeldKeyAlwaysFits)
-	t.Run("QueueHeldReleasesAlwaysDelivered", testQueueHeldReleasesAlwaysDelivered)
-}
-
-func testQueueFloodOfCriticalEventsStaysBounded(t *testing.T) {
-	for name, ev := range map[string]inputEvent{
-		"release": release(), "keyup": keyUp("a"), "leave": {kind: evLeave},
-		"blur": {kind: evFocus}, "touch up": {kind: evTouch, phase: kit.TouchUp},
-	} {
-		t.Run(name, func(t *testing.T) {
-			q := newEventQueue(8)
-			for range 1000 {
-				q.Push(ev)
-				require.LessOrEqual(t, q.Len(), 8)
-			}
-		})
-	}
-}
-
-func testQueueFloodOfPressesStaysBoundedAndOrdered(t *testing.T) {
-	q := newEventQueue(8)
-	for i := range 100 {
-		q.Push(keyDown(string(rune('a' + i%26))))
-		require.LessOrEqual(t, q.Len(), 8)
-	}
-	got := drain(q)
-	require.Len(t, got, 8)
-
-	for i, ev := range got {
-		require.Equal(t, string(rune('a'+i)), ev.text, "kept events keep their typing order")
-	}
-}
-
-func testQueueMotionNeverEvictsPresses(t *testing.T) {
-	q := newEventQueue(4)
-	q.Push(press())
-
-	for range 20 {
-		q.Push(inputEvent{kind: evWheel, dy: 1})
-	}
-	q.Push(release())
-	got := drain(q)
-	require.Equal(t, evPress, got[0].kind)
-	require.Equal(t, evRelease, got[len(got)-1].kind)
-}
-
-func testQueueFullReleaseCancelsItsQueuedPress(t *testing.T) {
-	q := newEventQueue(3)
-	q.Push(press())
-	q.Push(keyDown("a"))
-	q.Push(keyDown("b"))
-	require.False(t, q.Push(release()), "press and release vanish together")
-	got := drain(q)
-	require.Len(t, got, 2)
-
-	for _, ev := range got {
-		require.NotEqual(t, evPress, ev.kind)
-	}
-}
-
-func testQueueFullKeepsReleaseOfDeliveredPress(t *testing.T) {
-	q := newEventQueue(3)
-	q.Push(press())
-	_, _ = q.Pop() // the press reached the kit
-	q.Push(keyDown("a"))
-	q.Push(keyDown("b"))
-	q.Push(keyDown("c"))
-
-	require.True(t, q.Push(release()))
-	require.LessOrEqual(t, q.Len(), 3)
-	got := drain(q)
-	require.Equal(t, evRelease, got[len(got)-1].kind)
-}
-
-func testQueueNeverStrandsAKey(t *testing.T) {
-	keys := []string{"a", "b", "c"}
-
-	for seed := range int64(300) {
-		rng := rand.New(rand.NewSource(seed))
-		q := newEventQueue(6)
-		want := map[holdKey]bool{}
-		got := map[holdKey]bool{}
-
-		apply := func(m map[holdKey]bool, ev inputEvent) {
-			if k, down, ok := holdOf(ev); ok {
-				if down {
-					m[k] = true
-				} else {
-					delete(m, k)
+	t.Run("QueueFloodOfCriticalEventsStaysBounded", func(t *testing.T) {
+		for name, ev := range map[string]inputEvent{
+			"release": release(), "keyup": keyUp("a"), "leave": {kind: evLeave},
+			"blur": {kind: evFocus}, "touch up": {kind: evTouch, phase: kit.TouchUp},
+		} {
+			t.Run(name, func(t *testing.T) {
+				q := newEventQueue(8)
+				for range 1000 {
+					q.Push(ev)
+					require.LessOrEqual(t, q.Len(), 8)
 				}
+			})
+		}
+	})
+
+	t.Run("QueueFloodOfPressesStaysBoundedAndOrdered", func(t *testing.T) {
+		q := newEventQueue(8)
+		for i := range 100 {
+			q.Push(keyDown(string(rune('a' + i%26))))
+			require.LessOrEqual(t, q.Len(), 8)
+		}
+		got := drain(q)
+		require.Len(t, got, 8)
+
+		for i, ev := range got {
+			require.Equal(t, string(rune('a'+i)), ev.text, "kept events keep their typing order")
+		}
+	})
+
+	t.Run("QueueMotionNeverEvictsPresses", func(t *testing.T) {
+		q := newEventQueue(4)
+		q.Push(press())
+
+		for range 20 {
+			q.Push(inputEvent{kind: evWheel, dy: 1})
+		}
+		q.Push(release())
+		got := drain(q)
+		require.Equal(t, evPress, got[0].kind)
+		require.Equal(t, evRelease, got[len(got)-1].kind)
+	})
+
+	t.Run("QueueFullReleaseCancelsItsQueuedPress", func(t *testing.T) {
+		q := newEventQueue(3)
+		q.Push(press())
+		q.Push(keyDown("a"))
+		q.Push(keyDown("b"))
+		require.False(t, q.Push(release()), "press and release vanish together")
+		got := drain(q)
+		require.Len(t, got, 2)
+
+		for _, ev := range got {
+			require.NotEqual(t, evPress, ev.kind)
+		}
+	})
+
+	t.Run("QueueFullKeepsReleaseOfDeliveredPress", func(t *testing.T) {
+		q := newEventQueue(3)
+		q.Push(press())
+		_, _ = q.Pop() // the press reached the kit
+		q.Push(keyDown("a"))
+		q.Push(keyDown("b"))
+		q.Push(keyDown("c"))
+
+		require.True(t, q.Push(release()))
+		require.LessOrEqual(t, q.Len(), 3)
+		got := drain(q)
+		require.Equal(t, evRelease, got[len(got)-1].kind)
+	})
+
+	t.Run("QueueNeverStrandsAKey", func(t *testing.T) {
+		for seed := range int64(300) {
+			want, got, peak := replayInputs(seed, 6)
+			require.LessOrEqual(t, peak, 6)
+
+			for k := range got {
+				require.True(t, want[k], "seed %d: %v stuck held after its release", seed, k)
 			}
 		}
-		for range 400 {
-			var ev inputEvent
+	})
 
-			switch rng.Intn(6) {
-			case 0:
-				ev = press()
-			case 1:
-				ev = release()
-			case 2:
-				ev = keyDown(keys[rng.Intn(3)])
-			case 3:
-				ev = keyUp(keys[rng.Intn(3)])
-			case 4:
-				ev = inputEvent{kind: evMotion}
-			case 5:
-				ev = inputEvent{
-					kind:  evTouch,
-					id:    rng.Intn(2),
-					phase: []int{kit.TouchDown, kit.TouchUp, kit.TouchMove}[rng.Intn(3)],
-				}
-			}
-			apply(want, ev)
-			q.Push(ev)
-			require.LessOrEqual(t, q.Len(), 6)
-			if rng.Intn(5) == 0 {
-				if out, ok := q.Pop(); ok {
-					apply(got, out)
-				}
+	t.Run("QueueReleaseOfHeldKeyAlwaysFits", func(t *testing.T) {
+		q := newEventQueue(3)
+		q.Push(keyDown("a"))
+		_, _ = q.Pop()
+		q.Push(keyUp("b"))
+		q.Push(keyUp("c"))
+		q.Push(keyUp("d"))
+		require.True(t, q.Push(keyUp("a")))
+		got := drain(q)
+		require.Equal(t, "a", got[len(got)-1].keysym)
+	})
+
+	t.Run("QueueHeldReleasesAlwaysDelivered", func(t *testing.T) {
+		for size := 3; size <= 8; size++ {
+			for seed := range int64(200) {
+				checkHeldReleases(t, size, seed)
 			}
 		}
-
-		for _, out := range drain(q) {
-			apply(got, out)
-		}
-
-		for k := range got {
-			require.True(t, want[k], "seed %d: %v stuck held after its release", seed, k)
-		}
-	}
-}
-
-func testQueueReleaseOfHeldKeyAlwaysFits(t *testing.T) {
-	q := newEventQueue(3)
-	q.Push(keyDown("a"))
-	_, _ = q.Pop()
-	q.Push(keyUp("b"))
-	q.Push(keyUp("c"))
-	q.Push(keyUp("d"))
-	require.True(t, q.Push(keyUp("a")))
-	got := drain(q)
-	require.Equal(t, "a", got[len(got)-1].keysym)
-}
-
-func testQueueHeldReleasesAlwaysDelivered(t *testing.T) {
-	for size := 3; size <= 8; size++ {
-		for seed := range int64(200) {
-			checkHeldReleases(t, size, seed)
-		}
-	}
+	})
 }
 
 func checkHeldReleases(t *testing.T, size int, seed int64) {
@@ -263,4 +206,59 @@ func TestEventQueue_Post(t *testing.T) {
 	q, posted = q.post(false, keyDown("a"))
 	require.True(t, posted)
 	require.Equal(t, 1, q.Len())
+}
+
+func replayInputs(seed int64, size int) (map[holdKey]bool, map[holdKey]bool, int) {
+	peak := 0
+	keys := []string{"a", "b", "c"}
+	rng := rand.New(rand.NewSource(seed))
+	q := newEventQueue(size)
+	want := map[holdKey]bool{}
+	got := map[holdKey]bool{}
+
+	apply := func(m map[holdKey]bool, ev inputEvent) {
+		if k, down, ok := holdOf(ev); ok {
+			if down {
+				m[k] = true
+			} else {
+				delete(m, k)
+			}
+		}
+	}
+	for range 400 {
+		var ev inputEvent
+
+		switch rng.Intn(6) {
+		case 0:
+			ev = press()
+		case 1:
+			ev = release()
+		case 2:
+			ev = keyDown(keys[rng.Intn(3)])
+		case 3:
+			ev = keyUp(keys[rng.Intn(3)])
+		case 4:
+			ev = inputEvent{kind: evMotion}
+		case 5:
+			ev = inputEvent{
+				kind:  evTouch,
+				id:    rng.Intn(2),
+				phase: []int{kit.TouchDown, kit.TouchUp, kit.TouchMove}[rng.Intn(3)],
+			}
+		}
+		apply(want, ev)
+		q.Push(ev)
+		peak = max(peak, q.Len())
+		if rng.Intn(5) == 0 {
+			if out, ok := q.Pop(); ok {
+				apply(got, out)
+			}
+		}
+	}
+
+	for _, out := range drain(q) {
+		apply(got, out)
+	}
+
+	return want, got, peak
 }

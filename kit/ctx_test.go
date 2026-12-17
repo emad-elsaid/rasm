@@ -380,21 +380,6 @@ func TestContext_DirtyRect(t *testing.T) {
 	require.Equal(t, R(0, 0, 1010, 1010), ctx.Dirty[0])
 }
 
-func CheckHeaderReplacement(t *testing.T) {
-	root := newTestStack().BaseWidget()
-	ctx := NewContext(root)
-	header := newTestStack().BaseWidget()
-	ctx.SetHeader(header)
-	require.Equal(t, ctx, header.CtxRoot)
-	require.True(t, ctx.LayoutDirty)
-
-	other := newTestStack().BaseWidget()
-	ctx.SetHeader(other)
-	require.Nil(t, header.CtxRoot)
-	require.Equal(t, ctx, other.CtxRoot)
-	require.Equal(t, other, ctx.Header)
-}
-
 func TestDamageMargin(t *testing.T) {
 	type popupWidget struct{ Base }
 	n := InitBase(&popupWidget{Meta: Metadata{Name: "popup-test", Flags: ClsPopup}})

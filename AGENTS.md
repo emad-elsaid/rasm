@@ -112,6 +112,7 @@ Ported code stays faithful. Vendored C is replaced, not ported:
 
 - Every `name_test.go` must have a sibling `name.go`. Run `go test . -run TestMatchingSourceFiles`.
 - Use one `TestFunction` or `TestType_Method` per package function or method, capitalizing private names. Group scenarios with `t.Run`. Run `go test . -run TestMatchingTestFunctions`.
+- Write subtests inline inside the matching test. Reserve `func(*testing.T)` for tests; keep helpers focused on shared setup, inputs or calculations.
 - Every interaction bug must have a failing regression test reproducing the original gesture before implementing the fix.
 - Headless only: every test renders into a frame buffer; no display.
 - Golden pixel tests: sha256 of the frame buffer bytes, table-driven,
