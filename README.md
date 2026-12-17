@@ -53,6 +53,12 @@ New to the library? Follow the [step-by-step to-do app tutorial](docs/guide/firs
 It builds a complete app and explains the tree, callbacks, state and rendering.
 Then use the [Visual Tour](docs/guide/tour.md) to explore more components.
 
+Run the [text editor](docs/examples/editor) with `go run ./docs/examples/editor`
+or pass two file paths to open them side by side. Use **Ctrl+N**, **Ctrl+O**, **Ctrl+S**
+and **Ctrl+Shift+S** for New, Open, Save and Save As. Split or join areas
+with the icons on the right of each header. Click the filename to switch
+documents, including drafts from joined areas.
+
 ```bash
 cd docs
 npm ci
