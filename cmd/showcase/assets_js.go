@@ -14,6 +14,7 @@ import (
 // A browser tab has no filesystem: the demo media is served from memory.
 func loadAssets() (mediaAssets, error) {
 	files := fstest.MapFS{}
+
 	for name, enc := range map[string]func(*bytes.Buffer) error{
 		"gradient.png": func(b *bytes.Buffer) error { return png.Encode(b, gradientImage(480, 120)) },
 		"checker.png":  func(b *bytes.Buffer) error { return png.Encode(b, checkerImage(180, 100)) },

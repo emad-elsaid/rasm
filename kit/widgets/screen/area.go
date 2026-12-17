@@ -249,7 +249,9 @@ func spaceToWindow(space *kit.Node, r *kit.Rect) kit.Rect {
 	}
 }
 
-func regionIsHidden(region *Region) bool { return region.Flag&RgnFlagHidden != 0 }
+func regionIsHidden(region *Region) bool {
+	return region.Flag&RgnFlagHidden != 0
+}
 
 // rctConsumeX is rct_consume_x: a side region that was narrowed to fit
 // takes its share of the remainder (one that overlaps floats over it).
@@ -303,6 +305,7 @@ func regionOverlapFix(area *areaData, regions []*kit.Node, index int) {
 	align1 := 0
 	iter := index - 1
 	align := region.Alignment
+
 	for ; iter >= 0; iter-- {
 		ri := regionOf(regions[iter])
 		if ri == nil || regionIsHidden(ri) || !ri.Overlap || ri.Alignment == RgnAlignFloat {
@@ -319,6 +322,7 @@ func regionOverlapFix(area *areaData, regions []*kit.Node, index int) {
 	}
 	if iter >= 0 {
 		ri := rgnOf(regions[iter])
+
 		switch align1 {
 		case RgnAlignLeft:
 			if region.WinRct.Xmax+ri.WinX > area.WinX-kit.RendererOf(area.node).Unit() {
@@ -334,6 +338,7 @@ func regionOverlapFix(area *areaData, regions []*kit.Node, index int) {
 			region.WinRct.Translate(-ri.WinX, 0)
 		}
 	}
+
 	for iter = index - 1; iter >= 0; iter-- {
 		ri := regionOf(regions[iter])
 		if ri == nil || regionIsHidden(ri) || !ri.Overlap || ri.Alignment == RgnAlignFloat {
@@ -514,6 +519,7 @@ func regionRectCalc(rd *kit.Renderer, area *areaData, regions []*kit.Node, index
 		} else {
 			region.WinRct = *remainder
 		}
+
 		switch alignment {
 		case RgnAlignTop:
 			region.WinRct.Ymin = region.WinRct.Ymax
@@ -609,6 +615,7 @@ func areaAzoneInit(screenNode *kit.Node, area *areaData) {
 		{float32(t.Xmin - px), float32(t.Ymax - hs), float32(t.Xmin) + spotLeft, float32(t.Ymax + px)},
 		{float32(t.Xmax) - spotRight, float32(t.Ymax) - spotH, float32(t.Xmax + px), float32(t.Ymax + px)},
 	}
+
 	for i := range 4 {
 		az := azoneAdd(area, azoneArea)
 		if az != nil {
@@ -640,6 +647,7 @@ func regionAzoneEdge(area *areaData, az *aZone, region *Region) {
 		padIn = int(1 * kit.RendererOf(area.node).Scale())
 	}
 	w := &region.WinRct
+
 	switch az.Edge {
 	case aeTopToBottomRight:
 		az.Rect = kit.NewRct(w.Xmin, w.Xmax, w.Ymax-padIn, w.Ymax+padOut)
@@ -660,6 +668,7 @@ func regionAzoneTabPlus(area *areaData, az *aZone, region *Region) {
 	tabSizeY := 0.5 * float32(kit.RendererOf(area.node).Unit())
 	w := &region.WinRct
 	px := int(kit.RendererOf(area.node).Px())
+
 	switch az.Edge {
 	case aeTopToBottomRight:
 		add := 0
@@ -706,6 +715,7 @@ func regionAzonesAdd(screenNode *kit.Node, area *areaData, node *kit.Node, regio
 		return
 	}
 	var edge int
+
 	switch region.Alignment {
 	case RgnAlignTop:
 		edge = aeBottomToTopLeft
@@ -761,6 +771,7 @@ func areaUpdateRegionSizes(rd *kit.Renderer, areaNode *kit.Node, screenNode *kit
 	regions := areaRegionsOrdered(areaNode, RgnNum)
 	rect := area.totrct
 	overlapRect := rect
+
 	main := rect
 	for i := range regions {
 		regionRectCalc(rd, area, regions, i, &rect, &overlapRect, &main)
@@ -773,6 +784,7 @@ func areaUpdateRegionSizes(rd *kit.Renderer, areaNode *kit.Node, screenNode *kit
 	if space == nil {
 		space = areaNode
 	}
+
 	for _, c := range areaNode.Kids {
 		placed := slices.Contains(regions, c)
 		region := regionOf(c)

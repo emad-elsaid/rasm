@@ -116,7 +116,9 @@ func buildScene() *scene {
 	return s
 }
 
-func rectOf(n *kit.Node) kit.Rect { return kit.R(n.X, n.Y, n.W, n.H) }
+func rectOf(n *kit.Node) kit.Rect {
+	return kit.R(n.X, n.Y, n.W, n.H)
+}
 
 func main() {
 	timeout := flag.Duration("timeout", 8*time.Second, "run time (0: until closed)")

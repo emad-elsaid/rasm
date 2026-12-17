@@ -63,6 +63,7 @@ func CString(p unsafe.Pointer) string {
 	if p == nil {
 		return ""
 	}
+
 	n := 0
 	for n < 4096 && *(*byte)(unsafe.Add(p, n)) != 0 {
 		n++

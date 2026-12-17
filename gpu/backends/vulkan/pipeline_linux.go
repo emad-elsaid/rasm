@@ -41,6 +41,7 @@ func (b *Backend) init() error {
 		return fmt.Errorf("vulkan: descriptor pool: %d", res)
 	}
 	b.onClose(func() { a.destroyDescPool(b.dev, b.descPool, nil) })
+
 	for i, nearest := range []bool{true, false} {
 		s := samplerCreateInfo{
 			SType:        stSamplerCreateInfo,

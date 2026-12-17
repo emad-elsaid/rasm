@@ -34,8 +34,15 @@ func (f *fakeSource) Sink() gpu.Sink {
 	}
 	return f.sink
 }
-func (f *fakeSource) FrameSize() (int, int) { return f.fw, f.fh }
-func (f *fakeSource) Close()                { f.closed = true }
+
+func (f *fakeSource) FrameSize() (int, int) {
+	return f.fw, f.fh
+}
+
+func (f *fakeSource) Close() {
+	f.closed = true
+}
+
 func (f *fakeSource) ReadFrame(dst []uint32) error {
 	f.reads++
 	if f.err != nil {
@@ -134,6 +141,7 @@ func TestGPUFailedFallsBackToSoftware(t *testing.T) {
 
 func TestBlitDamageFullFrameRectIsOneCopy(t *testing.T) {
 	const w, h = 4, 3
+
 	px := make([]uint32, w*h)
 	for i := range px {
 		px[i] = uint32(i + 1)

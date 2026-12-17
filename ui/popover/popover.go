@@ -28,6 +28,7 @@ func Popover(text string, o PopoverOpts, children ...*kit.Node) *kit.Node {
 	if o.Icon != "" {
 		n.SetIconName(o.Icon)
 	}
+
 	body := PopoverBody(n)
 	for _, c := range children {
 		if c != nil && body != nil {

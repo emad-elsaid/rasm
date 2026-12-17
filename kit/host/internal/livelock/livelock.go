@@ -33,5 +33,8 @@ func acquireIn(dir, name string, warn io.Writer) func() {
 		_, _ = fmt.Fprintf(warn, "livelock: live tests are not serialized: %v\n", err)
 		return func() {}
 	}
-	return func() { _ = unix.Flock(int(f.Fd()), unix.LOCK_UN); _ = f.Close() }
+	return func() {
+		_ = unix.Flock(int(f.Fd()), unix.LOCK_UN)
+		_ = f.Close()
+	}
 }

@@ -234,10 +234,14 @@ func (w *Window) installHost() {
 // -- kit.Host --
 
 // Request is the kit's render request.
-func (w *Window) Request() { w.request() }
+func (w *Window) Request() {
+	w.request()
+}
 
 // SetCursor changes the pointer shape.
-func (w *Window) SetCursor(cursor int) { w.applyCursor(cursor) }
+func (w *Window) SetCursor(cursor int) {
+	w.applyCursor(cursor)
+}
 
 // Warp cannot move a browser pointer; it only records the kit's intent.
 func (w *Window) Warp(x, y int) {}
@@ -250,13 +254,19 @@ func (w *Window) ClipGet() (string, bool) {
 }
 
 // ClipSet writes navigator.clipboard, else the execCommand fallback.
-func (w *Window) ClipSet(text string) { w.setClip(text) }
+func (w *Window) ClipSet(text string) {
+	w.setClip(text)
+}
 
 // Data is the window itself.
-func (w *Window) Data() any { return w }
+func (w *Window) Data() any {
+	return w
+}
 
 // CanSchedule reports that the loop runs timers.
-func (w *Window) CanSchedule() bool { return true }
+func (w *Window) CanSchedule() bool {
+	return true
+}
 
 // After schedules f on a browser timeout; Stop cancels it.
 func (w *Window) After(ms int, f func()) kit.Timer {
@@ -325,10 +335,14 @@ func (t *wasmTimer) forget() {
 // -- kit.Surface --
 
 // Size is the canvas backing store in device pixels.
-func (w *Window) Size() (int, int) { return w.GetSize() }
+func (w *Window) Size() (int, int) {
+	return w.GetSize()
+}
 
 // Resize takes logical (CSS) pixels and re-fits the backing store.
-func (w *Window) Resize(width, height int) { w.SetSize(width, height) }
+func (w *Window) Resize(width, height int) {
+	w.SetSize(width, height)
+}
 
 // -- kit.HostWindow --
 
@@ -366,6 +380,7 @@ func (w *Window) Close() {
 	id, timer := w.rafID, w.rafTimer
 	w.rafID, w.frameScheduled = js.Value{}, false
 	w.mu.Unlock()
+
 	for t := range timers {
 		t.Stop()
 	}
@@ -405,6 +420,7 @@ func (w *Window) Free() {
 	if w.ctx != nil {
 		w.ctx.SetHost(w.prev)
 	}
+
 	for _, fn := range w.funcs {
 		fn.Release()
 	}
@@ -415,7 +431,9 @@ func (w *Window) Free() {
 }
 
 // IsOpen is BK_window_is_open.
-func (w *Window) IsOpen() bool { return !w.isClosed() }
+func (w *Window) IsOpen() bool {
+	return !w.isClosed()
+}
 
 // SetTitle is BK_window_set_title.
 func (w *Window) SetTitle(title string) {
@@ -449,10 +467,14 @@ func (w *Window) GetSize() (int, int) {
 }
 
 // Raster is BK_window_raster.
-func (w *Window) Raster() *gpu.Raster { return w.raster }
+func (w *Window) Raster() *gpu.Raster {
+	return w.raster
+}
 
 // Renderer is the window context's frame state.
-func (w *Window) Renderer() *kit.Renderer { return w.ctx.RD }
+func (w *Window) Renderer() *kit.Renderer {
+	return w.ctx.RD
+}
 
 // Frames is BK_window_frames.
 func (w *Window) Frames() int {
@@ -462,7 +484,9 @@ func (w *Window) Frames() int {
 }
 
 // Handle is BK_window_handle: the DOM has no numeric window id.
-func (w *Window) Handle() uint32 { return 0 }
+func (w *Window) Handle() uint32 {
+	return 0
+}
 
 // WM is BK_window_wm over canvas and page state.
 func (w *Window) WM(key string, a, b float64) {
@@ -470,6 +494,7 @@ func (w *Window) WM(key string, a, b float64) {
 		return
 	}
 	style := w.canvas.Get("style")
+
 	switch key {
 	case "alpha":
 		if a <= 0 {
@@ -521,7 +546,9 @@ func (w *Window) WMGet(key string) (float64, float64, bool) {
 }
 
 // SetProgress is BK_window_set_progress: a page has no taskbar entry.
-func (w *Window) SetProgress(state int, value float32) bool { return false }
+func (w *Window) SetProgress(state int, value float32) bool {
+	return false
+}
 
 // RenderNow renders this frame inline instead of waiting for rAF.
 func (w *Window) RenderNow() {
@@ -555,6 +582,7 @@ func (w *Window) Run() {
 	defer w.endRun()
 	w.request()
 	frame := false
+
 	for {
 		if !w.looping() {
 			return
@@ -730,6 +758,7 @@ func (w *Window) runPosts() {
 	due := w.posts
 	w.posts = nil
 	w.mu.Unlock()
+
 	for _, f := range due {
 		f()
 		if w.isClosed() {
@@ -751,6 +780,7 @@ func (w *Window) runTimers() {
 	cb := w.cb
 	w.mu.Unlock()
 	slices.Sort(due)
+
 	for _, id := range due {
 		if cb.OnTimer != nil {
 			cb.OnTimer(cb.Data, w, id)
@@ -765,6 +795,7 @@ func (w *Window) timerWait() time.Duration {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	wait := time.Duration(-1)
+
 	now := time.Now()
 	for _, t := range w.timers {
 		d := t.due.Sub(now)

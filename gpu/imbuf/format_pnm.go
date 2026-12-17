@@ -31,6 +31,7 @@ func pnmNumber(d []byte, p *int) (uint32, bool) {
 		}
 	}
 	var v uint64
+
 	digits := 0
 	for *p < len(d) && d[*p] >= '0' && d[*p] <= '9' && digits < 9 {
 		v = v*10 + uint64(d[*p]-'0')
@@ -85,6 +86,7 @@ func decodePNM(d []byte) *ImBuf {
 		return nil
 	}
 	var s [3]uint32
+
 	for i := 0; i < w*h; i++ {
 		for c := 0; c < channels; c++ {
 			if ascii {

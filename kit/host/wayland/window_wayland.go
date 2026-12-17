@@ -273,7 +273,9 @@ func Supported() bool {
 }
 
 // refreshMs is refresh_ms.
-func refreshMs() float64 { return 1000.0 / 60.0 }
+func refreshMs() float64 {
+	return 1000.0 / 60.0
+}
 
 // findWindow is find_window.
 func (h *hostState) findWindow(s *wl.Surface) *Window {
@@ -282,6 +284,7 @@ func (h *hostState) findWindow(s *wl.Surface) *Window {
 	}
 	h.initMu.Lock()
 	defer h.initMu.Unlock()
+
 	for _, w := range h.windows {
 		w.mu.Lock()
 		match := w.surface == s
@@ -533,13 +536,21 @@ func (w *Window) Request() {
 // Warp is host_warp: Wayland has no pointer warping for ordinary clients.
 func (w *Window) Warp(int, int) {}
 
-func (w *Window) ClipGet() (string, bool) { return w.host.clipboardGet() }
+func (w *Window) ClipGet() (string, bool) {
+	return w.host.clipboardGet()
+}
 
-func (w *Window) ClipSet(text string) { w.host.clipboardSet(text) }
+func (w *Window) ClipSet(text string) {
+	w.host.clipboardSet(text)
+}
 
-func (w *Window) Data() any { return w }
+func (w *Window) Data() any {
+	return w
+}
 
-func (w *Window) CanSchedule() bool { return true }
+func (w *Window) CanSchedule() bool {
+	return true
+}
 
 // -- xdg-shell --
 
@@ -688,6 +699,7 @@ func (h *hostState) surfaceEnter(win *Window, o *wl.Output) {
 	if fracUsed {
 		return // the fractional scale says it
 	}
+
 	for i := 0; i < h.noutputs; i++ {
 		if h.outputs[i].output == o {
 			win.mu.Lock()
@@ -797,6 +809,7 @@ func (h *hostState) toplevelConfigure(win *Window, e xdg.ToplevelConfigureEvent)
 	win.mu.Lock()
 	win.maximized = false
 	win.mu.Unlock()
+
 	for i := 0; i+4 <= len(e.States); i += 4 {
 		state := xdg.ToplevelState(binary.LittleEndian.Uint32(e.States[i:]))
 		if state == xdg.ToplevelStateMaximized {
@@ -857,6 +870,7 @@ func (h *hostState) setHidden(win *Window, hidden bool) {
 func (h *hostState) waitConfigure(win *Window) {
 	if !h.readerStarted {
 		deadline := time.Now().Add(configureTimeout)
+
 		for {
 			win.mu.Lock()
 			configured := win.configured
@@ -872,6 +886,7 @@ func (h *hostState) waitConfigure(win *Window) {
 	}
 	deadline := time.NewTimer(configureTimeout)
 	defer deadline.Stop()
+
 	for {
 		win.mu.Lock()
 		configured := win.configured
@@ -1127,7 +1142,9 @@ func (w *Window) Show() {
 }
 
 // Close is bk_wl_window_close.
-func (w *Window) Close() { w.host.closeWindow(w) }
+func (w *Window) Close() {
+	w.host.closeWindow(w)
+}
 
 // Free is bk_wl_window_free.
 func (w *Window) Free() {
@@ -1215,10 +1232,14 @@ func (w *Window) GetSize() (int, int) {
 }
 
 // Raster is bk_wl_window_raster.
-func (w *Window) Raster() *gpu.Raster { return w.raster }
+func (w *Window) Raster() *gpu.Raster {
+	return w.raster
+}
 
 // Renderer is the window context's frame state.
-func (w *Window) Renderer() *kit.Renderer { return w.ctx.RD }
+func (w *Window) Renderer() *kit.Renderer {
+	return w.ctx.RD
+}
 
 // SetGPU asks for the GPU presenter: true follows BUI_GPU/SetRenderer (auto
 // by default), false returns to software.
@@ -1277,7 +1298,9 @@ func (w *Window) RendererName() string {
 }
 
 // GPU reports whether a readback presenter is attached.
-func (w *Window) GPU() bool { return w.vulkan() != nil }
+func (w *Window) GPU() bool {
+	return w.vulkan() != nil
+}
 
 // Frames is bk_wl_window_frames.
 func (w *Window) Frames() int {
@@ -1320,7 +1343,9 @@ func (w *Window) RequestFrame(vsync bool) {
 }
 
 // SetProgress is bk_window_set_progress: no taskbar progress here.
-func (w *Window) SetProgress(int, float32) bool { return false }
+func (w *Window) SetProgress(int, float32) bool {
+	return false
+}
 
 // -- the loop --
 
@@ -1347,6 +1372,7 @@ func (h *hostState) turn() {
 	h.initMu.Lock()
 	windows := append([]*Window(nil), h.windows...)
 	h.initMu.Unlock()
+
 	for _, win := range windows {
 		win.mu.Lock()
 		ready := win.open && win.configured && win.renderPending && win.frameCB == nil &&
@@ -1378,6 +1404,7 @@ func (w *Window) Run() {
 		close(h.runningDone)
 		h.loopMu.Unlock()
 	}()
+
 	for {
 		h.initMu.Lock()
 		open := h.openCount
@@ -1435,7 +1462,9 @@ func (w *Window) Pump() int {
 }
 
 // Running reports whether a loop is active.
-func (w *Window) Running() bool { return w.isRunning() }
+func (w *Window) Running() bool {
+	return w.isRunning()
+}
 
 func (w *Window) isRunning() bool {
 	h := w.host
@@ -1498,7 +1527,9 @@ func WakeInit(cb func()) bool {
 }
 
 // Wake is bk_wl_window_wake: thread-safe, wakes the loop.
-func Wake() { g.signal() }
+func Wake() {
+	g.signal()
+}
 
 // -- display and registry --
 
@@ -1550,6 +1581,7 @@ func (h *hostState) openDisplay() bool {
 	}
 	h.setupTextInput()
 	h.setupPrimary()
+
 	h.cursorScale = 1
 	for i := 0; i < h.noutputs; i++ {
 		if h.outputs[i].scale > h.cursorScale {
@@ -1574,6 +1606,7 @@ func (h *hostState) roundtrip() error {
 	done := false
 	cb.SetDoneHandler(func(wl.CallbackDoneEvent) { done = true })
 	defer func() { _ = cb.Destroy() }()
+
 	for !done {
 		if err := h.dispatchOne(); err != nil {
 			debugLog("roundtrip dispatch: %v (openErr %v)", err, h.err())

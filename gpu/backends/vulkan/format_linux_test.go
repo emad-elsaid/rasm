@@ -67,7 +67,10 @@ func TestFetchQueuesAsksForThePresentFamily(t *testing.T) {
 func TestPresentImageUsesThePresentQueue(t *testing.T) {
 	var got uint64
 	b := &Backend{
-		api:        &api{queuePresent: func(q uint64, _ *presentInfo) int32 { got = q; return 3 }},
+		api: &api{queuePresent: func(q uint64, _ *presentInfo) int32 {
+			got = q
+			return 3
+		}},
 		queue:      7,
 		pqueue:     9,
 		swap:       1,

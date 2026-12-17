@@ -23,6 +23,7 @@ import (
 func writeTestPNG(t *testing.T, c color.RGBA) string {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
+
 	for y := range 2 {
 		for x := range 2 {
 			img.SetRGBA(x, y, c)

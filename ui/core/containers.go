@@ -13,7 +13,9 @@ import (
 )
 
 // Column stacks its children vertically.
-func Column(children ...*kit.Node) *kit.Node { return ColumnWith(StackOpts{}, children...) }
+func Column(children ...*kit.Node) *kit.Node {
+	return ColumnWith(StackOpts{}, children...)
+}
 
 // ColumnWith stacks children with options.
 func ColumnWith(o StackOpts, children ...*kit.Node) *kit.Node {
@@ -22,7 +24,9 @@ func ColumnWith(o StackOpts, children ...*kit.Node) *kit.Node {
 
 // Row lays its children out horizontally; they share the width by
 // Weight unless Fixed.
-func Row(children ...*kit.Node) *kit.Node { return RowWith(StackOpts{}, children...) }
+func Row(children ...*kit.Node) *kit.Node {
+	return RowWith(StackOpts{}, children...)
+}
 
 // RowWith lays out children with options.
 func RowWith(o StackOpts, children ...*kit.Node) *kit.Node {
@@ -52,7 +56,9 @@ func Split(left, right *kit.Node, opts ...SplitOpts) *kit.Node {
 }
 
 // Box is a padded column on the theme's box background.
-func Box(children ...*kit.Node) *kit.Node { return BoxWith(StackOpts{}, children...) }
+func Box(children ...*kit.Node) *kit.Node {
+	return BoxWith(StackOpts{}, children...)
+}
 
 // BoxWith creates a box with options.
 func BoxWith(o StackOpts, children ...*kit.Node) *kit.Node {
@@ -66,7 +72,9 @@ type GridOpts struct {
 }
 
 // Grid flows its children through Columns equal-width columns.
-func Grid(children ...*kit.Node) *kit.Node { return GridWith(GridOpts{}, children...) }
+func Grid(children ...*kit.Node) *kit.Node {
+	return GridWith(GridOpts{}, children...)
+}
 
 // GridWith creates a grid with options.
 func GridWith(o GridOpts, children ...*kit.Node) *kit.Node {
@@ -113,9 +121,11 @@ func PanelWith(title string, o PanelOpts, children ...*kit.Node) *kit.Node {
 	if o.Collapsed {
 		n.SetCollapsed(true)
 	}
+
 	for _, h := range o.Header {
 		n.Add(h)
 	}
+
 	body := panel.Body(n)
 	for _, c := range children {
 		body.Add(c)
@@ -189,11 +199,13 @@ func Tabs(pages []Tab, opts ...TabsOpts) *kit.Node {
 	o := OneOption(opts)
 	n := panel.NewTabs().BaseWidget()
 	o.Apply(n)
+
 	titles := make([]string, len(pages))
 	for i, p := range pages {
 		titles[i] = p.Title
 	}
 	n.SetItems(titles)
+
 	for _, p := range pages {
 		if p.Page != nil {
 			n.Add(p.Page)
@@ -262,6 +274,7 @@ func SideTabs(pages []SideTab, opts ...TabsOpts) *kit.Node {
 	o.Apply(n)
 	items := make([]string, len(pages))
 	icons := make([]string, len(pages))
+
 	groups := make([]string, len(pages))
 	for i, p := range pages {
 		items[i] = p.Title
@@ -275,6 +288,7 @@ func SideTabs(pages []SideTab, opts ...TabsOpts) *kit.Node {
 	n.SetItems(items)
 	n.SetIconNames(icons)
 	n.SetGroups(groups)
+
 	for _, p := range pages {
 		if p.Page != nil {
 			n.Add(p.Page)
@@ -305,6 +319,7 @@ func Sidebar(panels []*kit.Node, opts ...SidebarOpts) *kit.Node {
 	o := OneOption(opts)
 	n := screen.NewSidebar().BaseWidget()
 	o.Apply(n)
+
 	for _, p := range panels {
 		n.Add(p)
 	}

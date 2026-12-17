@@ -87,10 +87,14 @@ func NewVideoFS(fsys fs.FS, src string) *Video {
 	}
 }
 
-func VideoBackends() string { return "govid (MP4/H.264)" }
+func VideoBackends() string {
+	return "govid (MP4/H.264)"
+}
 
 // VideoSupported reports whether a video decoder exists (BK_video_backends non-empty).
-func VideoSupported() bool { return VideoBackends() != "" }
+func VideoSupported() bool {
+	return VideoBackends() != ""
+}
 
 func (v *Video) Err() error {
 	if v != nil {
@@ -255,7 +259,9 @@ func (v *Video) SetMuted(muted bool) {
 	v.changed()
 }
 
-func (v *Video) Muted() bool { return v != nil && v.muted }
+func (v *Video) Muted() bool {
+	return v != nil && v.muted
+}
 
 func (v *Video) SetAudioEffects(on bool) {
 	if v != nil {
@@ -263,7 +269,9 @@ func (v *Video) SetAudioEffects(on bool) {
 	}
 }
 
-func (v *Video) AudioEffects() bool { return v != nil && v.effects }
+func (v *Video) AudioEffects() bool {
+	return v != nil && v.effects
+}
 
 // SetVolume is BK_video_set_volume: clamped to 0 .. 1.
 func (v *Video) SetVolume(volume float64) {
@@ -280,7 +288,9 @@ func (v *Video) Volume() float64 {
 	return v.volume
 }
 
-func (v *Video) HasAudio() bool { return false }
+func (v *Video) HasAudio() bool {
+	return false
+}
 
 // SetListener is BK_video_set_listener, called on state changes.
 func (v *Video) SetListener(fn func(*Video, int, any), data any) {
@@ -352,7 +362,9 @@ func (n *Node) Video() *Video {
 	return r.video
 }
 
-func (v *Video) ControlsOn() bool { return v != nil && v.controls }
+func (v *Video) ControlsOn() bool {
+	return v != nil && v.controls
+}
 
 func (v *Video) Scrubbing() (scrubbing, resume bool) {
 	if v == nil {
@@ -388,7 +400,9 @@ func NewSound(src string) *Sound {
 }
 
 // SoundSupported reports whether an audio output backend exists.
-func SoundSupported() bool { return false }
+func SoundSupported() bool {
+	return false
+}
 
 // Err is the unsupported error for a sound in SoundError, else nil.
 func (s *Sound) Err() error {
@@ -439,6 +453,7 @@ func (s *Sound) SetVolume(volume float64) {
 	if s == nil {
 		return
 	}
+
 	g := float32(volume)
 	switch {
 	case !(g > 0):

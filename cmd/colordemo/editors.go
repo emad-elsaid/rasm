@@ -53,6 +53,7 @@ func editors(timeout time.Duration, dump string) {
 	hist := coloreditors.NewHistogram().BaseWidget()
 	hist.Weight = 2
 	const nb = 48
+
 	bins := make([]float32, nb*3)
 	for i := range nb {
 		x := float64(i) / (nb - 1)

@@ -141,6 +141,7 @@ func TestScreenBuildAndAreaOperations(t *testing.T) {
 	ctx := coretest.Bind(root)
 	raster := gpu.NewRaster(900, 600)
 	ctx.Render(raster, 900, 600, true)
+
 	for _, a := range ScreenAreas(s) {
 		require.NotZero(t, a.W)
 		require.NotZero(t, a.H)
@@ -201,7 +202,10 @@ func TestAreaEventsAndLayoutChange(t *testing.T) {
 		OnArea: func(a *kit.Node, index, kind int) {
 			got = append(got, areaEvent{a, index, kind})
 		},
-		OnChange: func(text string) { changes++; layout = text },
+		OnChange: func(text string) {
+			changes++
+			layout = text
+		},
 	}, first, second)
 	ctx := coretest.Bind(s)
 	ctx.Configure(700, 500)
@@ -304,6 +308,7 @@ func TestScreenOnWindow(t *testing.T) {
 	ctx.Render(gpu.NewRaster(800, 400), 800, 400, true)
 	a := AreaByEditor(s, "Viewport")
 	index := 0
+
 	for i, k := range ScreenAreas(s) {
 		if k == a {
 			index = i

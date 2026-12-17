@@ -19,6 +19,7 @@ import (
 
 func writeCachePNG(t *testing.T, w, h int) string {
 	t.Helper()
+
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	for y := range h {
 		for x := range w {
@@ -91,6 +92,7 @@ func TestImageFSRefresh(t *testing.T) {
 	n.SetImageSourceFS(files, "picture.png", FitContain)
 	_, _, ok := n.ImageSize()
 	require.False(t, ok)
+
 	for _, width := range []int{4, 8} {
 		var buf bytes.Buffer
 		require.NoError(t, png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, width, 2))))

@@ -37,6 +37,7 @@ func TestPopoverAndColorPicker(t *testing.T) {
 	require.Equal(t, 1, ctx.PopupCount())
 	picker := ctx.Popup(0)
 	require.Equal(t, "picker", picker.Type())
+
 	for _, part := range []string{"area", "strip", "tabs", "slider0", "alpha", "hex", "dropper"} {
 		require.NotNil(t, ColorPickerPart(picker, part), part)
 	}

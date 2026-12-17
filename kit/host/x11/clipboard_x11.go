@@ -34,7 +34,9 @@ func clipReply(r *xproto.GetPropertyReply, incr xproto.Atom) (string, bool) {
 }
 
 // servable reports whether our text can be sent as one property.
-func servable(text string, owns bool) bool { return owns && len(text) <= maxServeBytes }
+func servable(text string, owns bool) bool {
+	return owns && len(text) <= maxServeBytes
+}
 
 func (w *Window) clipGet() (string, bool) {
 	w.mu.Lock()
@@ -146,6 +148,7 @@ func (w *Window) serveSelection(rq *xproto.SelectionRequestEvent) {
 		xproto.SendEvent(w.conn, false, rq.Requestor, 0, string(notify.Bytes()))
 		return
 	}
+
 	switch rq.Target {
 	case w.atoms.targets:
 		data := make([]byte, 12)

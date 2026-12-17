@@ -20,9 +20,13 @@ func (w *Fsmenu) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "fsmenu", Flags: kit.ClsInteractive}
 }
 
-func fbPlacesOf(n *kit.Node) *fbPlacesView { return &n.Widget.(*Fsmenu).view }
+func fbPlacesOf(n *kit.Node) *fbPlacesView {
+	return &n.Widget.(*Fsmenu).view
+}
 
-func fbPlacesPadPx(rd *kit.Renderer) int { return int(fbPlacesPad * float32(rd.Unit())) }
+func fbPlacesPadPx(rd *kit.Renderer) int {
+	return int(fbPlacesPad * float32(rd.Unit()))
+}
 
 func (w *Fsmenu) Measure(rd *kit.Renderer) (int, int) {
 	n := w.BaseWidget()
@@ -61,6 +65,7 @@ func (w *Fsmenu) Draw(rd *kit.Renderer) {
 	r := kit.NodeRect(n)
 	box := rd.Theme.Box
 	rd.WidgetBox(&box, r, kit.CnrAll, nil)
+
 	for i, pl := range places {
 		row := kit.R(n.X+pad, n.Y+pad+i*u, n.W-2*pad, u)
 		active := pl.Path == pv.f.dir // the current folder

@@ -10,15 +10,25 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func press() inputEvent   { return inputEvent{kind: evPress} }
-func release() inputEvent { return inputEvent{kind: evRelease} }
+func press() inputEvent {
+	return inputEvent{kind: evPress}
+}
+
+func release() inputEvent {
+	return inputEvent{kind: evRelease}
+}
+
 func keyDown(s string) inputEvent {
 	return inputEvent{kind: evKey, keysym: s, text: s}
 }
-func keyUp(s string) inputEvent { return inputEvent{kind: evKeyUp, keysym: s} }
+
+func keyUp(s string) inputEvent {
+	return inputEvent{kind: evKeyUp, keysym: s}
+}
 
 func drain(q *eventQueue) []inputEvent {
 	var out []inputEvent
+
 	for {
 		ev, ok := q.Pop()
 		if !ok {
@@ -51,6 +61,7 @@ func TestQueueFloodOfPressesStaysBoundedAndOrdered(t *testing.T) {
 	}
 	got := drain(q)
 	require.Len(t, got, 8)
+
 	for i, ev := range got {
 		require.Equal(t, string(rune('a'+i)), ev.text, "kept events keep their typing order")
 	}
@@ -59,6 +70,7 @@ func TestQueueFloodOfPressesStaysBoundedAndOrdered(t *testing.T) {
 func TestQueueMotionNeverEvictsPresses(t *testing.T) {
 	q := newEventQueue(4)
 	q.Push(press())
+
 	for range 20 {
 		q.Push(inputEvent{kind: evWheel, dy: 1})
 	}
@@ -76,6 +88,7 @@ func TestQueueFullReleaseCancelsItsQueuedPress(t *testing.T) {
 	require.True(t, q.Push(release()) == false, "press and release vanish together")
 	got := drain(q)
 	require.Len(t, got, 2)
+
 	for _, ev := range got {
 		require.NotEqual(t, evPress, ev.kind)
 	}
@@ -96,11 +109,13 @@ func TestQueueFullKeepsReleaseOfDeliveredPress(t *testing.T) {
 
 func TestQueueNeverStrandsAKey(t *testing.T) {
 	keys := []string{"a", "b", "c"}
+
 	for seed := range int64(300) {
 		rng := rand.New(rand.NewSource(seed))
 		q := newEventQueue(6)
 		want := map[holdKey]bool{}
 		got := map[holdKey]bool{}
+
 		apply := func(m map[holdKey]bool, ev inputEvent) {
 			if k, down, ok := holdOf(ev); ok {
 				if down {
@@ -112,6 +127,7 @@ func TestQueueNeverStrandsAKey(t *testing.T) {
 		}
 		for range 400 {
 			var ev inputEvent
+
 			switch rng.Intn(6) {
 			case 0:
 				ev = press()
@@ -135,9 +151,11 @@ func TestQueueNeverStrandsAKey(t *testing.T) {
 				}
 			}
 		}
+
 		for _, out := range drain(q) {
 			apply(got, out)
 		}
+
 		for k := range got {
 			require.True(t, want[k], "seed %d: %v stuck held after its release", seed, k)
 		}
@@ -161,9 +179,11 @@ func TestQueueHeldReleasesAlwaysDelivered(t *testing.T) {
 		for seed := range int64(200) {
 			rng := rand.New(rand.NewSource(seed))
 			q := newEventQueue(size)
+
 			for range 600 {
 				name := string(rune('a' + rng.Intn(42)))
 				var ev inputEvent
+
 				switch rng.Intn(7) {
 				case 0, 1:
 					ev = keyDown(name)
@@ -180,6 +200,7 @@ func TestQueueHeldReleasesAlwaysDelivered(t *testing.T) {
 				kept := q.Push(ev)
 				if ok && !down && q.held[k] && !kept {
 					require.Equal(t, size, q.Len())
+
 					for i, old := range q.evs {
 						require.True(t, criticalEvent(old), "size %d seed %d: evictable event kept while release of %v dropped", size, seed, k)
 						if ek, _, ok := holdOf(old); ok {

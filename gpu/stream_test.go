@@ -82,6 +82,7 @@ func streamScene(r *Raster) {
 	var triCol [][4]float32
 	tl, tr, br, bl := vec2{20, 365}, vec2{100, 365}, vec2{100, 395}, vec2{20, 395}
 	tc := [4]float32{0.2, 0.7, 0.3, 1}
+
 	triCo = append(triCo, tl, tr, br, tl, br, bl)
 	for range 6 {
 		triCol = append(triCol, tc)
@@ -110,6 +111,7 @@ func streamScene(r *Raster) {
 func diffFrames(a, b []uint32) (bad, gross, maxd int) {
 	for i := range a {
 		d := 0
+
 		for s := 0; s < 32; s += 8 {
 			da := int((a[i]>>s)&0xFF) - int((b[i]>>s)&0xFF)
 			if da < 0 {
@@ -137,6 +139,7 @@ func diffRect(a, b []uint32, W, x0, y0, x1, y1 int) (bad, gross, maxd int) {
 		for x := x0; x < x1; x++ {
 			i := y*W + x
 			d := 0
+
 			for s := 0; s < 32; s += 8 {
 				da := int((a[i]>>s)&0xFF) - int((b[i]>>s)&0xFF)
 				if da < 0 {
@@ -252,6 +255,7 @@ func TestStreamParityApprox(t *testing.T) {
 	total := W * H
 	t.Logf("approx parity: %d of %d differ by more than 3, %d by more than 64 (max %d)",
 		bad, total, gross, maxd)
+
 	for _, rg := range []struct {
 		name           string
 		x0, y0, x1, y1 int
@@ -378,6 +382,7 @@ func TestStreamTextNoGlyphs(t *testing.T) {
 	src.DetachSink()
 	require.True(t, ok)
 	require.Equal(t, 1, ss.Stats().Texts)
+
 	for _, v := range dst.Pixels() { // no glyphs built in: nothing drawn
 		require.Zero(t, v)
 	}

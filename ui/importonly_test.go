@@ -35,6 +35,7 @@ func TestFeatureImportsOpenColorPicker(t *testing.T) {
 
 func TestFeatureImportsBuildEveryFamily(t *testing.T) {
 	body := func() *kit.Node { return widgets.Label("body", widgets.LabelOpts{}) }
+
 	builders := map[string]func() *kit.Node{
 		"button":     func() *kit.Node { return widgets.Button("b", widgets.ButtonOpts{}) },
 		"label":      body,

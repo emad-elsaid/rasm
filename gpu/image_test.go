@@ -31,6 +31,7 @@ func TestDrawImage1To1IsCopy(t *testing.T) {
 	}
 	r := NewRaster(10, 10)
 	r.DrawImage(2, 2, 4, 4, img, nil, 1, 0)
+
 	for y := range 4 {
 		for x := range 4 {
 			require.Equal(t, img.PX[y*4+x]&0xFFFFFF, px(r, 2+x, 2+y))
@@ -65,11 +66,13 @@ func TestPixmapReadNV12(t *testing.T) {
 	for i := range 8 {
 		img.NV12[i] = 81
 	}
+
 	for i := 8; i < 12; i++ {
 		img.NV12[i] = 128
 	}
 	dst := make([]uint32, 8)
 	PixmapRead(img, 0, 2, dst)
+
 	for i := range dst {
 		require.Equal(t, uint32(0xFF4C4C4C), dst[i])
 	}
@@ -93,6 +96,7 @@ func TestDrawImageNV12(t *testing.T) {
 	for i := range 8 {
 		img.NV12[i] = 81
 	}
+
 	for i := 8; i < 12; i++ {
 		img.NV12[i] = 128
 	}

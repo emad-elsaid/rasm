@@ -43,11 +43,17 @@ type stripState struct {
 	wheelRem float32
 }
 
-func stripOff(off, total, view int) int { return min(max(off, 0), max(0, total-view)) }
+func stripOff(off, total, view int) int {
+	return min(max(off, 0), max(0, total-view))
+}
 
-func stripPeek(n *kit.Node) int { return kit.RendererOf(n).Unit() / 2 }
+func stripPeek(n *kit.Node) int {
+	return kit.RendererOf(n).Unit() / 2
+}
 
-func stripPage(n *kit.Node, view, cw int) int { return max(cw, view-2*cw-2*stripPeek(n)) }
+func stripPage(n *kit.Node, view, cw int) int {
+	return max(cw, view-2*cw-2*stripPeek(n))
+}
 
 // stripReveal scrolls minimally so [p, p+w) is fully visible between the chevrons.
 func stripReveal(n *kit.Node, off, total, view, p, w, cw int) int {
@@ -107,12 +113,17 @@ func setStrip(n *kit.Node, field *int, v int) bool {
 	return true
 }
 
-func tabH(n *kit.Node) int { return kit.IRound(1.25 * float32(kit.RendererOf(n).Unit())) }
+func tabH(n *kit.Node) int {
+	return kit.IRound(1.25 * float32(kit.RendererOf(n).Unit()))
+}
 
-func tabChevronW(n *kit.Node) int { return tabH(n) }
+func tabChevronW(n *kit.Node) int {
+	return tabH(n)
+}
 
 func tabsTotal(rd *kit.Renderer, n *kit.Node) int {
 	total := 0
+
 	for k, s := range n.Items.V {
 		if k > 0 {
 			total += 2
@@ -126,7 +137,9 @@ func tabsOff(rd *kit.Renderer, n *kit.Node) int {
 	return stripOff(n.ScrollX, tabsTotal(rd, n), n.W)
 }
 
-func tabsOverflow(rd *kit.Renderer, n *kit.Node) bool { return tabsTotal(rd, n) > n.W }
+func tabsOverflow(rd *kit.Renderer, n *kit.Node) bool {
+	return tabsTotal(rd, n) > n.W
+}
 
 func tabsReveal(rd *kit.Renderer, n *kit.Node, i int) {
 	if n.W <= 0 || i < 0 || i >= len(n.Items.V) {
@@ -172,11 +185,13 @@ func tabGeom(rd *kit.Renderer, n *kit.Node, i int) (x, w int) {
 func (widget *Tabs) Measure(rd *kit.Renderer) (int, int) {
 	n := widget.BaseWidget()
 	pw, ph, tabsW := 0, 0, 0
+
 	for _, c := range n.Kids { // the largest page: switching keeps the size
 		w, h := kit.Natural(c, rd)
 		pw = max(pw, w)
 		ph = max(ph, h)
 	}
+
 	for _, s := range n.Items.V {
 		tabsW += int(rd.TextWidth(s, false)) + 2*kit.RendererOf(n).Unit() + 2
 	}
@@ -187,6 +202,7 @@ func tabsArrange(rd *kit.Renderer, n *kit.Node) {
 	th := tabH(n)
 	setStrip(n, &n.ScrollX, tabsOff(rd, n))
 	syncReveal(n)
+
 	for i, c := range n.Kids {
 		if i == n.Current {
 			c.Flags |= kit.NFVisible
@@ -201,6 +217,7 @@ func tabsTabAt(rd *kit.Renderer, n *kit.Node, x, y int) int {
 	if y >= n.Y+tabH(n) || x < n.X || x >= n.X+n.W || tabsChevron(rd, n, x, y) != 0 {
 		return -1
 	}
+
 	for i := 0; i < len(n.Items.V); i++ {
 		tx, tw := tabGeom(rd, n, i)
 		if x >= tx && x < tx+tw {
@@ -289,6 +306,7 @@ func tabsDraw(rd *kit.Renderer, n *kit.Node) {
 	if ov {
 		rd.ClipPush(n.X, n.Y, n.W, th)
 	}
+
 	for i, s := range n.Items.V {
 		tx, tw := tabGeom(rd, n, i)
 		active := i == n.Current
@@ -340,6 +358,7 @@ func (widget *Tabs) DrawTree(rd *kit.Renderer) {
 	tabsDraw(rd, n)
 	th := tabH(n)
 	rd.ClipPush(n.X, n.Y+th, n.W, max(0, n.H-th))
+
 	for _, c := range n.Kids {
 		kit.DrawTree(c, rd)
 	}
@@ -348,9 +367,17 @@ func (widget *Tabs) DrawTree(rd *kit.Renderer) {
 
 // -- side tabs ---------------------------------------------------------
 
-func sideBarW(n *kit.Node) int { return kit.IRound(1.4 * float32(kit.RendererOf(n).Unit())) }
-func sideTabH(n *kit.Node) int { return kit.IRound(1.4 * float32(kit.RendererOf(n).Unit())) }
-func sideGap(n *kit.Node) int  { return kit.IRound(0.5 * float32(kit.RendererOf(n).Unit())) }
+func sideBarW(n *kit.Node) int {
+	return kit.IRound(1.4 * float32(kit.RendererOf(n).Unit()))
+}
+
+func sideTabH(n *kit.Node) int {
+	return kit.IRound(1.4 * float32(kit.RendererOf(n).Unit()))
+}
+
+func sideGap(n *kit.Node) int {
+	return kit.IRound(0.5 * float32(kit.RendererOf(n).Unit()))
+}
 
 func sideGroupStart(n *kit.Node, i int) bool {
 	return i > 0 && i < len(n.Shortcuts.V) && len(n.Shortcuts.V[i]) > 0 && n.Shortcuts.V[i][0] == '1'
@@ -374,13 +401,21 @@ func sideTotal(n *kit.Node) int {
 	return sideTabY(n, len(n.Kids)-1) - n.Y + sideTabH(n) + sideGap(n)
 }
 
-func sideOff(n *kit.Node) int { return stripOff(n.Scroll, sideTotal(n), n.H) }
+func sideOff(n *kit.Node) int {
+	return stripOff(n.Scroll, sideTotal(n), n.H)
+}
 
-func sideOverflow(n *kit.Node) bool { return sideTotal(n) > n.H }
+func sideOverflow(n *kit.Node) bool {
+	return sideTotal(n) > n.H
+}
 
-func sideChevronH(n *kit.Node) int { return sideBarW(n) }
+func sideChevronH(n *kit.Node) int {
+	return sideBarW(n)
+}
 
-func sideTabYS(n *kit.Node, i int) int { return sideTabY(n, i) - sideOff(n) }
+func sideTabYS(n *kit.Node, i int) int {
+	return sideTabY(n, i) - sideOff(n)
+}
 
 func sideReveal(n *kit.Node, i int) {
 	if n.H <= 0 || i < 0 || i >= len(n.Kids) {
@@ -425,6 +460,7 @@ func sidetabsArrange(rd *kit.Renderer, n *kit.Node) {
 	bw := sideBarW(n)
 	setStrip(n, &n.Scroll, sideOff(n))
 	syncReveal(n)
+
 	for i, c := range n.Kids {
 		if i == n.Current {
 			c.Flags |= kit.NFVisible
@@ -439,6 +475,7 @@ func sidetabsTabAt(n *kit.Node, x, y int) int {
 	if x >= n.X+sideBarW(n) || y < n.Y || y >= n.Y+n.H || sideChevron(n, x, y) != 0 {
 		return -1
 	}
+
 	for i := range n.Kids {
 		ty := sideTabYS(n, i)
 		if y >= ty && y < ty+sideTabH(n) {
@@ -520,6 +557,7 @@ func sidetabsDraw(rd *kit.Renderer, n *kit.Node) {
 	if ov {
 		rd.ClipPush(n.X, n.Y, bw, n.H)
 	}
+
 	for i := range n.Kids {
 		ty := sideTabYS(n, i)
 		first := i == 0 || sideGroupStart(n, i)
@@ -593,17 +631,28 @@ type Tabs struct {
 	strip stripState
 }
 
-func (widget *Tabs) Leave() int               { return tabsLeave(&widget.Base) }
-func (widget *Tabs) Arrange(rd *kit.Renderer) { tabsArrange(rd, &widget.Base) }
-func (widget *Tabs) Draw(rd *kit.Renderer)    { tabsDraw(rd, &widget.Base) }
+func (widget *Tabs) Leave() int {
+	return tabsLeave(&widget.Base)
+}
+
+func (widget *Tabs) Arrange(rd *kit.Renderer) {
+	tabsArrange(rd, &widget.Base)
+}
+
+func (widget *Tabs) Draw(rd *kit.Renderer) {
+	tabsDraw(rd, &widget.Base)
+}
+
 func (widget *Tabs) Press(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
 	return tabsPress(n, e)
 }
+
 func (widget *Tabs) PointerMove(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
 	return tabsMove(n, e)
 }
+
 func (widget *Tabs) Wheel(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
 	return tabsWheel(n, e)
@@ -615,16 +664,24 @@ type Sidetabs struct {
 	strip stripState
 }
 
-func (widget *Sidetabs) Leave() int { return tabsLeave(&widget.Base) }
+func (widget *Sidetabs) Leave() int {
+	return tabsLeave(&widget.Base)
+}
+
 func (widget *Sidetabs) Arrange(rd *kit.Renderer) {
 	n := widget.BaseWidget()
 	sidetabsArrange(rd, n)
 }
-func (widget *Sidetabs) Draw(rd *kit.Renderer) { sidetabsDraw(rd, &widget.Base) }
+
+func (widget *Sidetabs) Draw(rd *kit.Renderer) {
+	sidetabsDraw(rd, &widget.Base)
+}
+
 func (widget *Sidetabs) Press(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
 	return sidetabsPress(n, e)
 }
+
 func (widget *Sidetabs) Wheel(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
 	return sidetabsWheel(n, e)
@@ -633,6 +690,7 @@ func (widget *Sidetabs) Wheel(e *kit.InputEvent) int {
 func (*Tabs) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "tabs", A11yRole: kit.RoleTabList, Flags: kit.ClsInteractive, Caps: kit.CapCurrent}
 }
+
 func (*Sidetabs) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "sidetabs", A11yRole: kit.RoleTabList, Flags: kit.ClsInteractive, Caps: kit.CapCurrent}
 }

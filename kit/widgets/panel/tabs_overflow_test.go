@@ -14,6 +14,7 @@ var tabLabels = []string{"Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"
 
 func overflowTabs(w int) *kit.Node {
 	t := NewTabs().BaseWidget()
+
 	t.Items.V = append([]string(nil), tabLabels...)
 	for range tabLabels {
 		t.Add(labelNode("page"))
@@ -133,6 +134,7 @@ func TestTabsChevrons(t *testing.T) {
 	tabsPress(n, &kit.InputEvent{X: n.X + cw/2, Y: n.Y + 5})
 	require.Less(t, n.ScrollX, mid)
 	require.Equal(t, 0, n.Current)
+
 	for range 20 {
 		tabsPress(n, &kit.InputEvent{X: n.X + n.W - cw/2, Y: n.Y + 5})
 	}
@@ -155,6 +157,7 @@ func TestTabsResizeReclamps(t *testing.T) {
 
 func overflowSide(h int) *kit.Node {
 	n := NewSidetabs().BaseWidget()
+
 	n.Items.V = make([]string, 12)
 	for range 12 {
 		n.Add(labelNode("page"))
@@ -238,6 +241,7 @@ func TestTabsDrawClipsToNodeRect(t *testing.T) {
 	n := overflowTabs(150)
 	n.X, n.Y = 100, 10
 	tabsDraw(testRD, n)
+
 	th := tabH(n)
 	for y := n.Y + 2; y < n.Y+th; y++ {
 		for x := range 500 {
@@ -279,6 +283,7 @@ func TestSideTabsDrawClipsToNodeRect(t *testing.T) {
 	n := overflowSide(100)
 	n.X, n.Y = 20, 20
 	sidetabsDraw(testRD, n)
+
 	for y := n.Y + n.H; y < 300; y++ {
 		for x := n.X; x < n.X+sideBarW(n); x++ {
 			require.Equal(t, sentinel, pixel(r, x, y), "x=%d y=%d", x, y)

@@ -53,7 +53,9 @@ func ActiveTheme() *Theme {
 }
 
 // setActiveTheme installs a new immutable theme snapshot.
-func setActiveTheme(t Theme) { activeTheme.Store(&t) }
+func setActiveTheme(t Theme) {
+	activeTheme.Store(&t)
+}
 
 // updateActiveTheme clones the live theme, applies fn and publishes it; fn reruns on a lost race.
 func updateActiveTheme(fn func(*Theme)) {
@@ -67,10 +69,14 @@ func updateActiveTheme(fn func(*Theme)) {
 	}
 }
 
-func setThemeName(name string) { themeName.Store(&name) }
+func setThemeName(name string) {
+	themeName.Store(&name)
+}
 
 // ThemeGen is BK_theme_generation: contexts redraw when it moves.
-func ThemeGen() int { return int(themeGen.Load()) }
+func ThemeGen() int {
+	return int(themeGen.Load())
+}
 
 // ThemeName is BK_theme_name.
 func ThemeName() string {
@@ -109,6 +115,7 @@ func themeFromName(name string) int {
 	if strings.HasPrefix(s, "blender") {
 		s = strings.TrimLeft(s[len("blender"):], " _-")
 	}
+
 	switch s {
 	case "dark", "default":
 		return 0
@@ -161,6 +168,7 @@ func (ctx *Context) SetTheme(name string) bool {
 		return false
 	}
 	var t Theme
+
 	switch {
 	case strings.EqualFold(name, "dark"):
 		t = theme.DarkTheme
@@ -169,6 +177,7 @@ func (ctx *Context) SetTheme(name string) bool {
 	default:
 		themeMu.Lock()
 		var found *themeDef
+
 		for _, d := range registeredThemes {
 			if strings.EqualFold(d.name, name) {
 				found = d
@@ -193,7 +202,9 @@ func (ctx *Context) SetTheme(name string) bool {
 }
 
 // ThemeIsLight is bk_theme_is_light.
-func ThemeIsLight() bool { return themeLight.Load() }
+func ThemeIsLight() bool {
+	return themeLight.Load()
+}
 
 // -- metrics ----------------------------------------------------------
 // The scale, font and shadow settings are read from render and app
@@ -249,7 +260,9 @@ func SetScale(scale float32) {
 }
 
 // Scale is BK_scale.
-func Scale() float32 { return settingsNow().scale }
+func Scale() float32 {
+	return settingsNow().scale
+}
 
 // SetScale sets the scale used by this context, clamped to [0.5, 4].
 func (ctx *Context) SetScale(scale float32) {
@@ -282,22 +295,34 @@ func SetTextShadow(on bool) {
 // widgets set their own rd.Shadow around their text.
 var defaultShadow atomic.Int32
 
-func init() { defaultShadow.Store(1) }
+func init() {
+	defaultShadow.Store(1)
+}
 
 // SetTextShadowStyle is a direct bk_text_shadow assignment.
-func SetTextShadowStyle(style int) { defaultShadow.Store(int32(style)) }
+func SetTextShadowStyle(style int) {
+	defaultShadow.Store(int32(style))
+}
 
 // TextShadowStyle returns bk_text_shadow.
-func TextShadowStyle() int { return int(defaultShadow.Load()) }
+func TextShadowStyle() int {
+	return int(defaultShadow.Load())
+}
 
 // TextShadow is BK_text_shadow.
-func TextShadow() bool { return settingsNow().shadow }
+func TextShadow() bool {
+	return settingsNow().shadow
+}
 
 // dpi is bk_dpi: U.dpi = int(72 * scale).
-func dpi() int { return int(72*settingsNow().scale + 1e-4) }
+func dpi() int {
+	return int(72*settingsNow().scale + 1e-4)
+}
 
 // Px is bk_px: U.pixelsize = max(1, dpi / 64) in integer division.
-func Px() float32 { return float32(max(1, dpi()/64)) }
+func Px() float32 {
+	return float32(max(1, dpi()/64))
+}
 
 // Unit is bk_unit: round(18 * dpi/72) + 2*pixelsize. Scale 1 -> 20.
 func Unit() int {
@@ -311,7 +336,9 @@ func SetFont(family string) {
 }
 
 // FontFamily is bk_font_family.
-func FontFamily() string { return settingsNow().fontFamily }
+func FontFamily() string {
+	return settingsNow().fontFamily
+}
 
 // SetFontSize is BK_set_font_size, in points, clamped to [6, 48].
 func SetFontSize(points float32) {
@@ -320,20 +347,32 @@ func SetFontSize(points float32) {
 }
 
 // FontSizePoints is BK_font_size_points.
-func FontSizePoints() float32 { return settingsNow().fontPoints }
+func FontSizePoints() float32 {
+	return settingsNow().fontPoints
+}
 
 // Pad is bk_pad: UI_TEXT_MARGIN_X * widget_unit.
-func Pad() int { return int(FloorF(0.4*float32(Unit()) + 0.5)) }
+func Pad() int {
+	return int(FloorF(0.4*float32(Unit()) + 0.5))
+}
 
 // spaceY is Blender's uiStyle buttonspacey.
-func spaceY() int { return max(1, IRound(2*settingsNow().scale)) }
+func spaceY() int {
+	return max(1, IRound(2*settingsNow().scale))
+}
 
 // spaceX is Blender's uiStyle buttonspacex.
-func spaceX() int { return IRound(0.2 * float32(Unit())) }
+func spaceX() int {
+	return IRound(0.2 * float32(Unit()))
+}
 
-func IRound(v float32) int { return int(FloorF(v + 0.5)) }
+func IRound(v float32) int {
+	return int(FloorF(v + 0.5))
+}
 
-func FloorF(v float32) float32 { return float32(math.Floor(float64(v))) }
+func FloorF(v float32) float32 {
+	return float32(math.Floor(float64(v)))
+}
 
 // -- drawing (kit_draw.c's BKDraw) -------------------------------------
 // The frame state and every drawing primitive live in renderer.go and
@@ -359,7 +398,9 @@ func textFlags(bold bool) int {
 }
 
 // IconSize is bk_icon_size.
-func IconSize() int { return IRound(0.8 * float32(Unit())) }
+func IconSize() int {
+	return IRound(0.8 * float32(Unit()))
+}
 
 // Label alignment (BK_ALIGN_*).
 const (

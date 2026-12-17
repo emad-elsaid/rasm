@@ -52,7 +52,9 @@ var shellState = struct {
 }{}
 
 // ShellFeatures is BK_shell_features: no desktop transport is compiled in.
-func ShellFeatures() int { return 0 }
+func ShellFeatures() int {
+	return 0
+}
 
 // ShellSetAppID is BK_shell_set_app_id: an empty id is ignored.
 func ShellSetAppID(id string) {
@@ -157,6 +159,7 @@ func ShellAddRecent(path string) int {
 	}
 	shellMu.Lock()
 	defer shellMu.Unlock()
+
 	for i, p := range shellState.recent {
 		if p == path {
 			shellState.recent = append(shellState.recent[:i], shellState.recent[i+1:]...)

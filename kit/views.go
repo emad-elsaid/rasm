@@ -48,6 +48,7 @@ func recordUndoImpl(n *Node, kind int) {
 	if ctx == nil || ctx.InInput == 0 || ctx.InUndo {
 		return
 	}
+
 	for p := range n.Lineage() {
 		if p.Meta.Flags&(ClsPopup) != 0 {
 			return // popup internals: the owner records
@@ -70,6 +71,7 @@ func recordUndoImpl(n *Node, kind int) {
 		ctx.Undo = ctx.Undo[1:]
 		ctx.NUndo--
 	}
+
 	u := undoEntry{node: n, kind: kind, interaction: ctx.Interaction}
 	switch kind {
 	case UndoNumber:
@@ -99,6 +101,7 @@ func undoCapture(u *undoEntry, slot int) {
 func undoApply(ctx *Context, u *undoEntry, slot int) {
 	n := u.node
 	ctx.InUndo = true
+
 	switch u.kind {
 	case UndoNumber:
 		n.SetValue(u.v[slot])
@@ -123,6 +126,7 @@ func (ctx *Context) UndoOnce() bool {
 	if ctx.UndoPos == 0 {
 		return false
 	}
+
 	group := ctx.Undo[ctx.UndoPos-1].interaction
 	for ctx.UndoPos > 0 && ctx.Undo[ctx.UndoPos-1].interaction == group {
 		u := &ctx.Undo[ctx.UndoPos-1]
@@ -138,6 +142,7 @@ func (ctx *Context) RedoOnce() bool {
 	if ctx.UndoPos >= ctx.NUndo {
 		return false
 	}
+
 	group := ctx.Undo[ctx.UndoPos].interaction
 	for ctx.UndoPos < ctx.NUndo && ctx.Undo[ctx.UndoPos].interaction == group {
 		undoApply(ctx, &ctx.Undo[ctx.UndoPos], 1)
@@ -156,6 +161,7 @@ func (ctx *Context) undoForget(subtree *Node) {
 	w := 0
 	pos := ctx.UndoPos
 	newPos := pos
+
 	for i := 0; i < ctx.NUndo; i++ {
 		if ctx.Undo[i].node.IsWithin(subtree) {
 			var zero undoEntry
@@ -223,6 +229,7 @@ func viewSetNum(n *Node, key string, v float64) bool {
 	if key[0] == 'x' {
 		axis = 1
 	}
+
 	switch key[1:] {
 	case "view": // moveto fraction
 		_, _, total := viewOf(n, axis)
@@ -242,6 +249,7 @@ func viewGetNum(n *Node, key string) (float64, bool) {
 	if key[0] == 'x' {
 		axis = 1
 	}
+
 	switch key[1:] {
 	case "first", "last":
 		a, b := ViewFractions(n, axis)
@@ -272,6 +280,7 @@ func (ctx *Context) viewsCheck() {
 		return
 	}
 	ctx.configurePending = false
+
 	changed := appendNotifications(nil, ctx.Root)
 	for _, c := range changed { // after the walk: callbacks may edit
 		if c.kind == EvConfigure {
@@ -287,7 +296,9 @@ func (ctx *Context) viewsCheck() {
 // for view events.
 var viewWatchers int
 
-func (ctx *Context) viewWatchers() bool { return viewWatchers > 0 }
+func (ctx *Context) viewWatchers() bool {
+	return viewWatchers > 0
+}
 
 const maxNotify = 128 // Notify changed[128]
 
@@ -308,6 +319,7 @@ func appendNotifications(out []notify, n *Node) []notify {
 			out = append(out, notify{n, EvView})
 		}
 	}
+
 	for _, k := range n.Kids {
 		out = appendNotifications(out, k)
 	}
@@ -360,6 +372,7 @@ func (ctx *Context) ClosePopupsAfter(after *Node) {
 	if after != nil {
 		keep = ctx.PopupIndex(after) + 1
 	}
+
 	for len(ctx.Popups) > keep {
 		p := ctx.Popups[len(ctx.Popups)-1]
 		ctx.Popups = ctx.Popups[:len(ctx.Popups)-1]
@@ -382,7 +395,9 @@ func (ctx *Context) ClosePopupsAfter(after *Node) {
 }
 
 // ClosePopups is BK_close_popups.
-func (ctx *Context) ClosePopups() { ctx.ClosePopupsAfter(nil) }
+func (ctx *Context) ClosePopups() {
+	ctx.ClosePopupsAfter(nil)
+}
 
 // PopupIndex is bk_popup_index.
 func (ctx *Context) PopupIndex(popup *Node) int {
@@ -395,7 +410,9 @@ func (ctx *Context) PopupIndex(popup *Node) int {
 }
 
 // PopupCount is BK_popup_count.
-func (ctx *Context) PopupCount() int { return len(ctx.Popups) }
+func (ctx *Context) PopupCount() int {
+	return len(ctx.Popups)
+}
 
 // Popup is BK_popup.
 func (ctx *Context) Popup(i int) *Node {

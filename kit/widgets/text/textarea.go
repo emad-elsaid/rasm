@@ -51,7 +51,9 @@ func taData(n *kit.Node) *textareaData {
 }
 
 // taFree is ta_free.
-func (w *Textarea) Destroy() { w.textareaData = textareaData{} }
+func (w *Textarea) Destroy() {
+	w.textareaData = textareaData{}
+}
 
 func (w *Textarea) GetStr(key string) (string, bool) {
 	n := w.BaseWidget()
@@ -69,7 +71,9 @@ func (w *Textarea) SetStr(key, v string) bool {
 	return TextareaSetText(n, v)
 }
 
-func (w *Textarea) Ime() *kit.ImeComp { return &w.ime }
+func (w *Textarea) Ime() *kit.ImeComp {
+	return &w.ime
+}
 
 type Textarea struct {
 	kit.Base
@@ -81,8 +85,14 @@ var (
 	_ kit.Scrollable = (*Textarea)(nil)
 )
 
-func (w *Textarea) View(a int) (int, int, int) { return textareaView(w.BaseWidget(), a) }
-func (w *Textarea) DeleteSelection() bool      { return TextareaDeleteSelection(w.BaseWidget()) }
+func (w *Textarea) View(a int) (int, int, int) {
+	return textareaView(w.BaseWidget(), a)
+}
+
+func (w *Textarea) DeleteSelection() bool {
+	return TextareaDeleteSelection(w.BaseWidget())
+}
+
 func (w *Textarea) DeleteSurrounding(b, a int) bool {
 	n := w.BaseWidget()
 	return TextareaDeleteSurrounding(n, b, a)
@@ -97,6 +107,7 @@ func (w *Textarea) SetNum(key string, v float64) bool {
 	n := w.BaseWidget()
 	rd := kit.RendererOf(n)
 	t := taSync(rd, n)
+
 	switch {
 	case key == "rows":
 		n.Rows = int(v)

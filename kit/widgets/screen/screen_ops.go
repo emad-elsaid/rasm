@@ -25,7 +25,9 @@ func eventSpace(space *kit.Node, e *kit.InputEvent) (x, y int) {
 	return spaceFromWindow(space, e.X, e.Y)
 }
 
-func screenRect(screenNode *kit.Node) kit.Rect { return screenWindowRect(screenNode) }
+func screenRect(screenNode *kit.Node) kit.Rect {
+	return screenWindowRect(screenNode)
+}
 
 func screenEdgeAt(screenNode *kit.Node, x, y int) *scrEdge {
 	rect := screenRect(screenNode)
@@ -61,6 +63,7 @@ func screenRedraw(screenNode *kit.Node) {
 func areaMoveSetLimits(screenNode *kit.Node, dirAxis int, bigger, smaller *int) {
 	// we check all areas and test for free space with MINSIZE
 	*bigger, *smaller = 100000, 100000
+
 	for _, areaNode := range screenNode.Kids {
 		area := areaOf(areaNode)
 		if dirAxis == AxisH {
@@ -172,6 +175,7 @@ func areaSnapCalcLocation(screenNode *kit.Node, delta int) int {
 		}
 		// Slight snap to vertical minimum and maximum.
 		snapThreshold := int(float32(screenHeadersize(kit.RendererOf(screenNode))) * 0.6)
+
 		snaps := [2]int{mMin, origval + bigger}
 		for i := range 2 {
 			if kit.AbsInt(mCursorFinal-snaps[i]) < snapThreshold {
@@ -204,6 +208,7 @@ func areaSnapCalcLocation(screenNode *kit.Node, delta int) int {
 		minSnap := int(float32(screenSize) / float32(interiorSnapDivisor) / 4)
 		for i := 0; i <= interiorSnapDivisor; i++ {
 			var mCursorTest int
+
 			switch i {
 			case 0:
 				mCursorTest = mMin
@@ -226,6 +231,7 @@ func areaSnapCalcLocation(screenNode *kit.Node, delta int) int {
 				mCursorFinal = mCursorTest
 			}
 		}
+
 		for _, v1 := range screen.verts {
 			if !v1.editflag {
 				continue
@@ -234,6 +240,7 @@ func areaSnapCalcLocation(screenNode *kit.Node, delta int) int {
 			if axis == 0 {
 				vLoc = v1.y
 			}
+
 			for _, v2 := range screen.verts {
 				v2Loc := v2.x
 				if axis == 0 {
@@ -272,6 +279,7 @@ func areaMoveApply(screenNode *kit.Node, delta int) {
 	}
 	xAxis := screen.md.dirAxis == AxisV
 	doredraw := false
+
 	for _, v := range screen.verts {
 		if !v.editflag {
 			continue
@@ -462,6 +470,7 @@ func areaSplitFactor(screenNode *kit.Node, e *kit.InputEvent, ex, ey int) float3
 	if kit.EvCtrl(e) {
 		// Snapping on: the nearest neighboring vertex, or the nearest 12th.
 		dist, loc := math.MaxInt32, 0
+
 		for _, v1 := range screen.verts {
 			vLoc := v1.y
 			if v {
@@ -665,6 +674,7 @@ func (widget *Screen) Press(e *kit.InputEvent) int {
 				screen.jd.currentX = e.X
 				screen.jd.currentY = e.Y
 				screen.jd.dockTarget = dockNone
+
 				screen.jd.modifier = cornerModifier(e)
 				switch screen.jd.modifier {
 				case 1:
@@ -689,6 +699,7 @@ func (widget *Screen) Drag(e *kit.InputEvent) int {
 	screenNode := widget.BaseWidget()
 	screen := screenDataOf(screenNode)
 	x, y := eventSpace(screenNode, e)
+
 	switch screen.op {
 	case opMove:
 		areaMoveDrag(screenNode, e, x, y)
@@ -712,6 +723,7 @@ func (widget *Screen) Release(e *kit.InputEvent) int {
 	screen := screenDataOf(screenNode)
 	x, y := eventSpace(screenNode, e)
 	op := screen.op
+
 	screen.op = opNone
 	switch op {
 	case opMove:
@@ -774,6 +786,7 @@ func screenCursorAt(screenNode *kit.Node, wxp, wyp int) int {
 	case opWindow:
 		return kit.CursorCrosshair
 	}
+
 	x, y := spaceFromWindow(screenNode, wxp, wyp)
 	for _, areaNode := range screenNode.Kids {
 		if az := areaActionzoneFindXY(areaOf(areaNode), x, y); az != nil && az.Type == azoneArea {
@@ -795,6 +808,7 @@ func (widget *ScreenModal) PointerMove(e *kit.InputEvent) int {
 	screenNode := widget.screen
 	screen := screenDataOf(screenNode)
 	x, y := eventSpace(screenNode, e)
+
 	switch screen.op {
 	case opSplit:
 		// area_split modal: the split line follows the pointer
@@ -1080,6 +1094,7 @@ func (widget *Area) ContextItems() []kit.MenuItem {
 	}
 	area := areaOf(areaNode)
 	area.menuRegion = nil
+
 	for _, c := range areaNode.Kids {
 		if r := regionOf(c); r != nil && r.Visible && c.Contains(ctx.PointerX, ctx.PointerY) {
 			area.menuRegion = c
@@ -1094,6 +1109,7 @@ func (widget *Area) ContextItems() []kit.MenuItem {
 		return nil
 	}
 	var label string
+
 	switch region.Type {
 	case RgnFooter:
 		label = "Hide Footer"
@@ -1112,6 +1128,7 @@ func (widget *Area) ContextItems() []kit.MenuItem {
 		}
 	}, areaNode))
 	var flip string
+
 	switch region.Alignment {
 	case RgnAlignLeft:
 		flip = "Flip to Right"
@@ -1348,6 +1365,7 @@ func areaKey(areaNode *kit.Node, e *kit.InputEvent) int {
 		screenStateToggle(screenNode, areaNode, state)
 		return 1
 	}
+
 	for _, c := range areaNode.Kids {
 		r := regionOf(c)
 		if r != nil && r.Key != "" && kit.ComboMatches(r.Key, e.Mods, e.Keysym) {

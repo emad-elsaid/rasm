@@ -33,6 +33,7 @@ func (rd *Renderer) tipWrapLen(s string, maxw float32) int {
 		return len(s)
 	}
 	brk := -1
+
 	for i := 1; i < len(s); i++ {
 		if s[i] == ' ' {
 			if rd.TextWidth(s[:i], false) > maxw {
@@ -44,10 +45,12 @@ func (rd *Renderer) tipWrapLen(s string, maxw float32) int {
 	if brk > 0 {
 		return brk
 	}
+
 	i := 1
 	for i < len(s) && s[i]&0xC0 == 0x80 {
 		i++
 	}
+
 	for j := i; j < len(s); {
 		k := j + 1
 		for k < len(s) && s[k]&0xC0 == 0x80 {
@@ -73,6 +76,7 @@ func (rd *Renderer) tooltipText(ctx *Context, r *Rect, rw *float32) float32 {
 	h := rd.LineHeight()
 	padX, padY := h*tipPaddingX, h*tipPaddingY
 	wrap := max(h, min(tipMaxWidth*ctx.Scale(), float32(ctx.WinW)-padX))
+
 	var value [4]uint8
 	for i := range 3 {
 		value[i] = uint8(0.8*float32(rd.Theme.Tooltip.Text[i]) +
@@ -80,6 +84,7 @@ func (rd *Renderer) tooltipText(ctx *Context, r *Rect, rw *float32) float32 {
 	}
 	value[3] = 255
 	y, w := float32(0), float32(0)
+
 	for para := 0; ; para++ {
 		line := s
 		hasNL := false
@@ -87,6 +92,7 @@ func (rd *Renderer) tooltipText(ctx *Context, r *Rect, rw *float32) float32 {
 			line = s[:nl]
 			hasNL = true
 		}
+
 		p := line
 		for {
 			n := rd.tipWrapLen(p, wrap)
@@ -100,6 +106,7 @@ func (rd *Renderer) tooltipText(ctx *Context, r *Rect, rw *float32) float32 {
 				rd.TextOut(float32(r.Xmin)+0.5*padX, rd.TextBaseline(lr), p[:n], color, false)
 			}
 			y += h
+
 			p = p[n:]
 			for len(p) > 0 && p[0] == ' ' {
 				p = p[1:]

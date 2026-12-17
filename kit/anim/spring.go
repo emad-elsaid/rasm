@@ -59,6 +59,7 @@ func SpringDuration(duration, bounce, velocity, mass float32) Spring {
 	ratio := clampD(1.0-float64(bounce), 0.05, 1.0)
 	d := clampD(float64(duration), 0.01, 10.0)
 	f := 5.0 / d
+
 	for range 12 {
 		var env, der float64
 		if ratio < 1.0 {
@@ -304,6 +305,7 @@ func exitDecay(f *response, th float64) float64 {
 	d := responseDerivative(f)
 	bp := [4]float64{0.0, responseZero(f), responseZero(&d), up}
 	n := 1
+
 	for i := 1; i < 3; i++ {
 		if bp[i] > 0.0 && bp[i] < up {
 			bp[n] = bp[i]
@@ -314,6 +316,7 @@ func exitDecay(f *response, th float64) float64 {
 		bp[1], bp[2] = bp[2], bp[1]
 	}
 	bp[n] = up
+
 	n++
 	for i := n - 1; i > 0; i-- {
 		if math.Abs(responseAt(f, bp[i-1])) > th {

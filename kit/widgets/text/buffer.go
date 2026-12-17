@@ -21,6 +21,7 @@ func taInsertRaw(t *textareaData, off int, s string) {
 	n := len(s)
 	off = kit.ClampI(off, 0, t.len)
 	t.text = t.text[:off] + s + t.text[off:]
+
 	t.len += n
 	for i := range t.spans {
 		if t.spans[i].Start >= off {
@@ -37,6 +38,7 @@ func taDeleteRaw(t *textareaData, a, b int) {
 	a = kit.ClampI(a, 0, t.len)
 	b = kit.ClampI(b, a, t.len)
 	t.text = t.text[:a] + t.text[b:]
+
 	t.len -= b - a
 	for i := range t.spans {
 		s := &t.spans[i]
@@ -95,9 +97,11 @@ func TextareaDeleteSurrounding(n *kit.Node, before, after int) bool {
 	nb := utf8.RuneCountInString(t.text[a:t.caret])
 	na := utf8.RuneCountInString(t.text[t.caret:b])
 	t.anchor = -1 // surrounding deletion ignores the selection
+
 	for range nb {
 		ctx.Key("", "BackSpace", 0)
 	}
+
 	for range na {
 		ctx.Key("", "Delete", 0)
 	}
@@ -107,10 +111,12 @@ func TextareaDeleteSurrounding(n *kit.Node, before, after int) bool {
 // taRuneWindow clamps a caret's before/after byte window to rune starts.
 func taRuneWindow(s string, caret, before, after int) (a, b int) {
 	caret = kit.ClampI(caret, 0, len(s))
+
 	a, b = max(0, caret-before), min(len(s), caret+after)
 	for a < caret && a > 0 && !utf8.RuneStart(s[a]) {
 		a++
 	}
+
 	for b > caret && b < len(s) && !utf8.RuneStart(s[b]) {
 		b--
 	}
@@ -118,7 +124,9 @@ func taRuneWindow(s string, caret, before, after int) (a, b int) {
 }
 
 // TextareaCaret is BK_textarea_caret.
-func TextareaCaret(n *kit.Node) int { return taSync(kit.RendererOf(n), n).caret }
+func TextareaCaret(n *kit.Node) int {
+	return taSync(kit.RendererOf(n), n).caret
+}
 
 // TextareaSetCaret is BK_textarea_set_caret.
 func TextareaSetCaret(n *kit.Node, off int) {
@@ -184,7 +192,9 @@ func TextareaSetText(n *kit.Node, s string) bool {
 }
 
 // TextareaText is bk_textarea_text.
-func TextareaText(n *kit.Node) string { return taSync(kit.RendererOf(n), n).text }
+func TextareaText(n *kit.Node) string {
+	return taSync(kit.RendererOf(n), n).text
+}
 
 // taMove is move.
 func taMove(t *textareaData, to int, extend bool) {

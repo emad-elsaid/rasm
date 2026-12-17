@@ -54,9 +54,11 @@ func svgSortOrder() {
 // svgLookup is svg_lookup: a binary search over the name-sorted table.
 func svgLookup(name string) int {
 	svgSortOrder()
+
 	lo, hi := 0, len(svgIcons)-1
 	for lo <= hi {
 		mid := (lo + hi) / 2
+
 		idx := svgOrder[mid]
 		switch {
 		case svgIcons[idx].name == name:
@@ -87,6 +89,7 @@ func sanitizeSVG(s string) string {
 	s = svgColorAttr.ReplaceAllString(s, `$1="#$2"`) // "fff" -> "#fff", as nanosvg reads
 	var out strings.Builder
 	var stack []string
+
 	i := 0
 	for i < len(s) {
 		if s[i] != '<' {
@@ -112,6 +115,7 @@ func sanitizeSVG(s string) string {
 			}
 			continue // an orphan end tag is dropped
 		}
+
 		name := tag[1:]
 		for k, ch := range name {
 			if ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '/' {
@@ -124,6 +128,7 @@ func sanitizeSVG(s string) string {
 		}
 		out.WriteString(tag)
 	}
+
 	for _, s := range slices.Backward(stack) {
 		out.WriteString("</" + s + ">")
 	}
@@ -187,6 +192,7 @@ func SVGBitmap(idx, size int, c [4]float32) *gpu.Pixmap {
 	w, h := img.Bounds().Dx(), img.Bounds().Dy()
 	pix := make([]uint32, w*h)
 	cr, cg, cb := rgb>>16, (rgb>>8)&0xFF, rgb&0xFF
+
 	for i := 0; i < w*h; i++ {
 		r, g, b, a := img.Pix[i*4], img.Pix[i*4+1], img.Pix[i*4+2], img.Pix[i*4+3]
 		if colored {
@@ -243,6 +249,7 @@ func Lookup(name string) int {
 	if svg := svgLookup(name); svg >= 0 {
 		return SVGBase + svg
 	}
+
 	for i := 1; i < len(defs); i++ {
 		if defs[i].name == name {
 			return i
@@ -252,10 +259,14 @@ func Lookup(name string) int {
 }
 
 // ID is BK_icon_id.
-func ID(name string) int { return Lookup(name) }
+func ID(name string) int {
+	return Lookup(name)
+}
 
 // Count is BK_icon_count: BUI's vector icons (Blender's SVGs excluded).
-func Count() int { return len(defs) - 1 }
+func Count() int {
+	return len(defs) - 1
+}
 
 // ListCount is BK_icon_list_count: both sets.
 func ListCount() int {
@@ -276,6 +287,7 @@ func ListName(i int) string {
 		}
 		return ""
 	}
+
 	i -= len(svgIcons)
 	for k := 1; k < len(defs); k++ {
 		if svgLookup(defs[k].name) < 0 {
@@ -315,7 +327,9 @@ func Tint(icon int) *[4]float32 {
 }
 
 // SVGCount is the number of Blender SVG icons.
-func SVGCount() int { return len(svgIcons) }
+func SVGCount() int {
+	return len(svgIcons)
+}
 
 // VectorOps is the draw program of BUI's vector icon id (nil if none).
 func VectorOps(id int) []Op {
@@ -327,7 +341,11 @@ func VectorOps(id int) []Op {
 }
 
 // Point is the i-th polygon point of op.
-func Point(op *Op, i int) [2]float32 { return pts[op.PtsOffset+i] }
+func Point(op *Op, i int) [2]float32 {
+	return pts[op.PtsOffset+i]
+}
 
 // HasVector reports whether id is one of BUI's vector icons.
-func HasVector(id int) bool { return id > 0 && id < len(defs) }
+func HasVector(id int) bool {
+	return id > 0 && id < len(defs)
+}

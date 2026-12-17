@@ -37,6 +37,7 @@ func TestDmabufNegotiate(t *testing.T) {
 	feedback := func(main uint64, tr ...dmabufTranche) dmabufOffer {
 		return dmabufOffer{Main: main, HasMain: true, Tranches: tr}
 	}
+
 	tests := []struct {
 		name  string
 		offer dmabufOffer
@@ -143,6 +144,7 @@ func TestDmabufSetAcquireAndRelease(t *testing.T) {
 	win := &Window{dma: s}
 	h := &hostState{syncMode: true}
 	var order []int
+
 	for range 3 {
 		i := s.acquire()
 		order = append(order, i)
@@ -161,11 +163,24 @@ type dmaFake struct {
 	err error
 }
 
-func (f *dmaFake) DrmDevices() (uint64, uint64, bool)   { return 0, 0, false }
-func (f *dmaFake) DmabufFormats() []vulkan.DmabufFormat { return vkFmts(drmModLinear) }
-func (f *dmaFake) FreeDmabufImages()                    {}
-func (f *dmaFake) UseDmabufImage(int) error             { return f.err }
-func (f *dmaFake) Err() error                           { return f.err }
+func (f *dmaFake) DrmDevices() (uint64, uint64, bool) {
+	return 0, 0, false
+}
+
+func (f *dmaFake) DmabufFormats() []vulkan.DmabufFormat {
+	return vkFmts(drmModLinear)
+}
+
+func (f *dmaFake) FreeDmabufImages() {}
+
+func (f *dmaFake) UseDmabufImage(int) error {
+	return f.err
+}
+
+func (f *dmaFake) Err() error {
+	return f.err
+}
+
 func (f *dmaFake) NewDmabufImages(int, int, int, uint32, []uint64) ([]vulkan.DmabufImage, error) {
 	return nil, errors.New("no images")
 }
@@ -222,6 +237,7 @@ func newZCScene(t *testing.T, w, h int) *zcScene {
 	t.Setenv("BUI_UI_SCALE", "1")
 	root := kit.NewColumn().BaseWidget()
 	s := &zcScene{root: root}
+
 	for range 3 {
 		b := controls.NewButton().BaseWidget()
 		root.Add(b)
@@ -244,6 +260,7 @@ func newZCScene(t *testing.T, w, h int) *zcScene {
 func (s *zcScene) pumpUntil(t *testing.T, what string, cond func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(liveWait)
+
 	for !cond() {
 		require.NoError(t, s.win.host.err(), what)
 		require.True(t, time.Now().Before(deadline), "timeout: "+what)
@@ -259,6 +276,7 @@ func (s *zcScene) waitZeroCopy(t *testing.T) {
 	if s.win.GPUZeroCopy() {
 		return
 	}
+
 	info := s.win.GPUInfo()
 	for _, e := range dmaSkipReasons {
 		if strings.Contains(info, e.Error()) {
@@ -279,6 +297,7 @@ func (s *zcScene) frames(t *testing.T, n int) {
 	t.Helper()
 	target := s.win.Frames() + n
 	deadline := time.Now().Add(4 * liveWait)
+
 	for s.win.Frames() < target {
 		require.NoError(t, s.win.host.err())
 		require.True(t, time.Now().Before(deadline), "frames stalled at %d/%d", s.win.Frames(), target)
@@ -306,6 +325,7 @@ func (s *zcScene) software(w, h int, alpha bool) []uint32 {
 // overBy counts pixels that differ by more than tol on any channel.
 func overBy(a, b []uint32, tol int) int {
 	bad := 0
+
 	for i := range a {
 		for sh := 0; sh < 32; sh += 8 {
 			d := int(a[i]>>sh&0xFF) - int(b[i]>>sh&0xFF)
@@ -461,7 +481,9 @@ func (failUse) UseDmabufImage(i int) error {
 
 type failErr struct{ dmabufSource }
 
-func (failErr) Err() error { return errors.New("simulated frame failure") }
+func (failErr) Err() error {
+	return errors.New("simulated frame failure")
+}
 
 func fdCount(t *testing.T) int {
 	t.Helper()
@@ -484,6 +506,7 @@ func TestWaylandZeroCopyResizeLoopLive(t *testing.T) {
 	}
 	step(1)
 	warm := fdCount(t)
+
 	for i := 2; i < 32; i++ {
 		step(i)
 	}
@@ -498,6 +521,7 @@ func TestWaylandZeroCopyScaleChangeLive(t *testing.T) {
 	s.waitZeroCopy(t)
 	win := s.win
 	warm := 0
+
 	for i := range 12 {
 		win.applyScale(1 + i%2)
 		s.pumpUntil(t, "scaled zero-copy ready", func() bool {
@@ -522,6 +546,7 @@ func TestWaylandZeroCopyCloseCleansUpLive(t *testing.T) {
 		return fdCount(t)
 	}
 	cycle()
+
 	base := cycle()
 	for range 3 {
 		require.Equal(t, base, cycle(), "fds are stable across open/close")
@@ -542,6 +567,7 @@ func TestWaylandZeroCopyPerformanceLive(t *testing.T) {
 		t.Skip("set BUI_PERF=1 to run the live performance loop")
 	}
 	const frames = 200
+
 	for _, size := range [][2]int{{1920, 1080}, {3840, 2160}} {
 		for _, mode := range []string{"zero-copy", "readback"} {
 			t.Run(fmt.Sprintf("%dx%d/%s", size[0], size[1], mode), func(t *testing.T) {
@@ -559,6 +585,7 @@ func TestWaylandZeroCopyPerformanceLive(t *testing.T) {
 				cpu0, start := cpuTime(), time.Now()
 				var render time.Duration
 				done := 0
+
 				deadline := time.Now().Add(20 * liveWait)
 				for done < frames {
 					require.True(t, time.Now().Before(deadline), "frames stalled at %d/%d", done, frames)

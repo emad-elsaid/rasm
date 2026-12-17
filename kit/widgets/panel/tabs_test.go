@@ -11,7 +11,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func init() { a11y.Install() }
+func init() {
+	a11y.Install()
+}
 
 func TestTabsSelectAndPages(t *testing.T) {
 	tabs := NewTabs().BaseWidget()
@@ -50,6 +52,7 @@ func TestTabsMeasure(t *testing.T) {
 	pw, ph := kit.Natural(page, testRD)
 	require.Equal(t, tabH(tabs)+ph, h)
 	require.GreaterOrEqual(t, w, pw)
+
 	tabsW := 0
 	for _, s := range tabs.Items.V {
 		tabsW += int(testRD.TextWidth(s, false)) + 2*testRD.Unit() + 2
@@ -69,6 +72,7 @@ func a11yRig() (*kit.Context, *kit.Node) {
 
 func a11yByRole(t *testing.T, nodes []kit.A11yNode, role uint16) (int, kit.A11yNode) {
 	t.Helper()
+
 	for i, n := range nodes {
 		if n.Role == role {
 			return i, n
@@ -80,6 +84,7 @@ func a11yByRole(t *testing.T, nodes []kit.A11yNode, role uint16) (int, kit.A11yN
 
 func a11yByName(t *testing.T, nodes []kit.A11yNode, name string) kit.A11yNode {
 	t.Helper()
+
 	for _, n := range nodes {
 		if n.Name == name {
 			return n
@@ -124,6 +129,7 @@ func TestA11yTabItemsAndSelection(t *testing.T) {
 	}
 
 	a11yByName(t, nodes, "Page1")
+
 	for _, n := range nodes {
 		require.NotEqual(t, "Page2", n.Name)
 	}

@@ -45,6 +45,7 @@ func clearRecent() {
 		recentSearches = &core.RecentCache{LogicalTimeByStr: map[string]int{}}
 		return
 	}
+
 	for k := range recentSearches.LogicalTimeByStr {
 		delete(recentSearches.LogicalTimeByStr, k)
 	}
@@ -94,6 +95,7 @@ func RecentSearchesSave(path string) error {
 		time int
 		str  string
 	}
+
 	values := make([]entry, 0, len(recentSearches.LogicalTimeByStr))
 	for str, t := range recentSearches.LogicalTimeByStr {
 		values = append(values, entry{t, str})
@@ -101,6 +103,7 @@ func RecentSearchesSave(path string) error {
 	slices.SortFunc(values, func(a, b entry) int {
 		return cmp.Or(cmp.Compare(a.time, b.time), strings.Compare(a.str, b.str))
 	})
+
 	var b strings.Builder
 	for _, e := range values {
 		b.WriteString(e.str)
@@ -139,6 +142,7 @@ func RecentSearchesLoad(path string) error {
 	if len(lines) > maxRecentLines {
 		lines = lines[len(lines)-maxRecentLines:]
 	}
+
 	for _, line := range lines {
 		recentSearches.LogicalTimeByStr[line] = recentSearchesClock
 		recentSearchesClock++

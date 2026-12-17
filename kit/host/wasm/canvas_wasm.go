@@ -94,6 +94,7 @@ func (w *Window) Present(_ []kit.Rect, r *gpu.Raster) {
 	}
 	pix := r.Pixels()
 	alpha := r.Alpha()
+
 	for _, rc := range rects {
 		x0, y0 := max(0, rc[0]), max(0, rc[1])
 		x1, y1 := min(rw, rc[0]+rc[2]), min(rh, rc[1]+rc[3])
@@ -130,6 +131,7 @@ func (w *Window) upload(data js.Value, x, y, rw, rh int, pix []uint32, stride in
 	rgbaRect(pix, stride, x, y, rw, rh, buf, alpha)
 	view := w.scratchJS(n)
 	js.CopyBytesToJS(view, buf)
+
 	rowBytes := rw * 4
 	for row, off := range imageRowOffsets(x, y, rw, rh, w.imgW) {
 		rowView := view.Call("subarray", row*rowBytes, (row+1)*rowBytes)

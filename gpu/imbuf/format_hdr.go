@@ -92,6 +92,7 @@ func hdrReadScanline(d []byte, scan []byte, w int) int {
 				}
 				v := d[p]
 				p++
+
 				for i := 0; i < code; i++ {
 					scan[4*x+c] = v
 					x++
@@ -100,6 +101,7 @@ func hdrReadScanline(d []byte, scan []byte, w int) int {
 				if code == 0 || x+code > w || p+code > len(d) {
 					return 0
 				}
+
 				for i := 0; i < code; i++ {
 					scan[4*x+c] = d[p]
 					p++
@@ -154,6 +156,7 @@ func decodeHDR(d []byte) *ImBuf {
 	}
 	scan := make([]byte, w*4)
 	lut := imbSRGBTable()
+
 	for y := range h {
 		n := hdrReadScanline(d[p:], scan, w)
 		if n == 0 {
@@ -161,6 +164,7 @@ func decodeHDR(d []byte) *ImBuf {
 			break
 		}
 		p += n
+
 		dst := ib.Rect[y*w:]
 		for x := range w {
 			c := scan[4*x:]

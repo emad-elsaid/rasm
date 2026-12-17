@@ -415,6 +415,7 @@ func keysymRune(ks xproto.Keysym) rune {
 	if r, ok := keysymUnicode[ks]; ok {
 		return r
 	}
+
 	switch ks {
 	case 0xff08: // BackSpace
 		return '\b'
@@ -439,6 +440,7 @@ func keysymRune(ks xproto.Keysym) rune {
 	case 0xffbd:
 		return '='
 	}
+
 	switch {
 	case ks >= 0x20 && ks <= 0x7e, ks >= 0xa0 && ks <= 0xff:
 		return rune(ks)

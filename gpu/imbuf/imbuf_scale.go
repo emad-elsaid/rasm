@@ -16,6 +16,7 @@ func newBoxTaps(src, dst int) *boxTaps {
 	maxTaps := int(math.Ceil(scale)) + 1
 	t := &boxTaps{first: make([]int, dst), count: make([]int, dst), w: make([]uint32, dst*maxTaps)}
 	w := t.w
+
 	for i := range dst {
 		a := float64(i) * scale
 		b := float64(i+1) * scale
@@ -23,6 +24,7 @@ func newBoxTaps(src, dst int) *boxTaps {
 		i1 := min(int(math.Ceil(b)), src)
 		prev := uint32(0)
 		n := 0
+
 		cum := 0.0
 		for k := i0; k < i1; k, n = k+1, n+1 {
 			cum += math.Min(b, float64(k)+1) - math.Max(a, float64(k))
@@ -42,6 +44,7 @@ func newBoxTaps(src, dst int) *boxTaps {
 
 func boxSum(p []uint32, step int, w []uint32, n int) uint32 {
 	a, r, g, b := uint32(32768), uint32(32768), uint32(32768), uint32(32768)
+
 	for k := range n {
 		c := p[k*step]
 		wk := w[k]
@@ -60,6 +63,7 @@ func boxFrame(src []uint32, sw, sh int, dst []uint32, dw, dh int, tmp []uint32, 
 			s := src[y*sw:]
 			d := tmp[y*dw:]
 			wi := 0
+
 			for x := range dw {
 				n := tx.count[x]
 				d[x] = boxSum(s[tx.first[x]:], 1, tx.w[wi:wi+n], n)
@@ -70,10 +74,12 @@ func boxFrame(src []uint32, sw, sh int, dst []uint32, dw, dh int, tmp []uint32, 
 	}
 	if ty != nil {
 		wi := 0
+
 		for y := range dh {
 			s := rows[ty.first[y]*dw:]
 			d := dst[y*dw:]
 			n := ty.count[y]
+
 			w := ty.w[wi : wi+n]
 			for x := range dw {
 				d[x] = boxSum(s[x:], dw, w, n)
@@ -107,6 +113,7 @@ func imbScale(ib *ImBuf, w, h int) *ImBuf {
 	if sx && sy {
 		tmp = make([]uint32, w*ib.Y)
 	}
+
 	for f := 0; f < ib.Frames; f++ {
 		pass := out.frameSlice(f)
 		if sx && sy {
@@ -129,8 +136,10 @@ func imbCrop(ib *ImBuf, x, y, w, h int) *ImBuf {
 	if out == nil {
 		return ib
 	}
+
 	for f := 0; f < ib.Frames; f++ {
 		src := ib.frameSlice(f)
+
 		dst := out.frameSlice(f)
 		for r := 0; r < h; r++ {
 			copy(dst[r*w:(r+1)*w], src[(y+r)*ib.X+x:(y+r)*ib.X+x+w])
@@ -154,12 +163,15 @@ func imbOrient(ib *ImBuf, o int) *ImBuf {
 		out.SrcX, out.SrcY = ib.SrcY, ib.SrcX
 	}
 	ow, oh := out.X, out.Y
+
 	for f := 0; f < ib.Frames; f++ {
 		s := ib.frameSlice(f)
 		d := out.frameSlice(f)
+
 		for dy := range oh {
 			for dx := range ow {
 				var sx, sy int
+
 				switch o {
 				case 2:
 					sx, sy = w-1-dx, dy
@@ -196,6 +208,7 @@ func ImageFitApply(f ImageFit, iw, ih int, dst, src *[4]float32) {
 	kx := bw / float32(iw)
 	ky := bh / float32(ih)
 	var sx, sy float32
+
 	switch f.Fit {
 	case FitFill:
 		sx, sy = kx, ky
@@ -324,7 +337,9 @@ func Finish(ib *ImBuf, p *ImagePlan) *ImBuf {
 	return ib
 }
 
-func clampi(v, lo, hi int) int { return min(max(v, lo), hi) }
+func clampi(v, lo, hi int) int {
+	return min(max(v, lo), hi)
+}
 
 // fminf returns the smaller of a and b; when one is NaN, the other (C libm fminf).
 func fminf(a, b float32) float32 {

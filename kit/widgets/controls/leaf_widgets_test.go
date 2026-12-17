@@ -99,6 +99,7 @@ func TestCheckboxToggleAndValueText(t *testing.T) {
 	kit.DrawTree(root, testRD)
 	whites := func() int {
 		n := 0
+
 		for y := cb.Y; y < cb.Y+cb.H; y++ {
 			for x := cb.X; x < cb.X+cb.H; x++ {
 				if pixel(testRD.R, x, y)&0xFF > 200 {

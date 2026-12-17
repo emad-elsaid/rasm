@@ -142,6 +142,7 @@ func (m *Motion) Kill() {
 	if m == nil || m.killed {
 		return
 	}
+
 	m.killed = true
 	for i := range m.tracks {
 		if !m.tracks[i].killed {
@@ -171,10 +172,14 @@ func (m *Motion) Active() bool {
 }
 
 // Paused is BK_motion_paused.
-func (m *Motion) Paused() bool { return m != nil && m.paused }
+func (m *Motion) Paused() bool {
+	return m != nil && m.paused
+}
 
 // Reversed is BK_motion_reversed.
-func (m *Motion) Reversed() bool { return m != nil && m.reversed }
+func (m *Motion) Reversed() bool {
+	return m != nil && m.reversed
+}
 
 // TotalTime is BK_motion_total_time.
 func (m *Motion) TotalTime() float64 {
@@ -214,6 +219,7 @@ func (m *Motion) Velocity(prop int) float32 {
 	if m == nil || m.timeline {
 		return 0.0
 	}
+
 	for i := range m.tracks {
 		t := &m.tracks[i]
 		if t.prop != prop || t.killed || !m.resolved {

@@ -73,6 +73,7 @@ func (h *hostState) pointerButton(e wl.PointerButtonEvent) {
 	}
 	down := e.State == uint32(wl.PointerButtonStatePressed)
 	x, y := int(h.px), int(h.py)
+
 	switch e.Button {
 	case evdevBtnLeft:
 		if down {
@@ -189,6 +190,7 @@ func (h *hostState) touchDown(e wl.TouchDownEvent) {
 	if !open {
 		return
 	}
+
 	c := h.contactFind(e.Id) // its up was lost: the kit replaces it
 	for i := 0; c == nil && i < maxContacts; i++ {
 		if h.contacts[i].win == nil {
@@ -424,6 +426,7 @@ func (h *hostState) acceptMime(offer *wl.DataOffer, mime string) {
 	if offer != h.pendingOffer || h.offerMime != "" {
 		return
 	}
+
 	switch mime {
 	case "text/plain;charset=utf-8", "UTF8_STRING", "text/plain":
 		h.offerMime = mime

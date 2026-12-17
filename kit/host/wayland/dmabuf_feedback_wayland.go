@@ -40,7 +40,9 @@ type dmabufFeedback struct {
 	ready    bool
 }
 
-func newDmabufFeedback(h *hostState) *dmabufFeedback { return &dmabufFeedback{h: h} }
+func newDmabufFeedback(h *hostState) *dmabufFeedback {
+	return &dmabufFeedback{h: h}
+}
 
 // eventArray is the payload of a wire array argument, nil when short.
 func eventArray(data []byte) []byte {
@@ -79,6 +81,7 @@ func readDmabufTable(fd int, size uint32) []dmabufTableEntry {
 		return nil
 	}
 	defer func() { _ = unix.Munmap(m) }()
+
 	t := make([]dmabufTableEntry, size/16)
 	for i := range t {
 		t[i] = dmabufTableEntry{
@@ -112,6 +115,7 @@ func (f *dmabufFeedback) Dispatch(opcode uint32, fd int, data []byte) {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+
 	switch opcode {
 	case 0: // done: commit the rebuilt state
 		f.main, f.tranches, f.ready = f.pMain, f.pTranche, true
@@ -147,6 +151,7 @@ func (f *dmabufFeedback) formats() ([]dmabufFormat, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var out []dmabufFormat
+
 	for _, t := range f.tranches {
 		for _, fm := range t.Formats {
 			out = addDmabufFormat(out, fm.Fourcc, fm.Modifiers...)

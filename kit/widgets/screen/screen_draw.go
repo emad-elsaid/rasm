@@ -36,8 +36,13 @@ func rctfPad(r *core.Rctf, x, y float32) {
 	r.Ymax += y
 }
 
-func wx(space *kit.Node, x float32) float32 { return float32(space.X) + x }
-func wy(space *kit.Node, y float32) float32 { return float32(space.Y+space.H) - y }
+func wx(space *kit.Node, x float32) float32 {
+	return float32(space.X) + x
+}
+
+func wy(space *kit.Node, y float32) float32 {
+	return float32(space.Y+space.H) - y
+}
 
 // roundbox is ui::draw_roundbox_4fv_ex: inner and outline may be nil.
 func roundbox(rd *kit.Renderer, space *kit.Node, r *core.Rctf, inner, outline *[4]float32,
@@ -71,6 +76,7 @@ func screenFill(rd *kit.Renderer, space *kit.Node, xmin, xmax, ymin, ymax float3
 // roundedCorners fills the outside of rounded corners (rounded_corners).
 func roundedCorners(rd *kit.Renderer, space *kit.Node, rect *core.Rctf, color [4]float32, corners int) {
 	rad := editorRadius(rd)
+
 	vec := [4][2]float32{{0.195, 0.02}, {0.55, 0.169}, {0.831, 0.45}, {0.98, 0.805}}
 	for a := range 4 {
 		vec[a][0] *= rad
@@ -89,6 +95,7 @@ func roundedCorners(rd *kit.Renderer, space *kit.Node, rect *core.Rctf, color [4
 	if corners&kit.CnrTL != 0 {
 		pt(0, rect.Xmin-1, rect.Ymax)
 		pt(1, rect.Xmin, rect.Ymax-rad)
+
 		for a := range 4 {
 			pt(2+a, rect.Xmin+vec[a][1], rect.Ymax-rad+vec[a][0])
 		}
@@ -98,6 +105,7 @@ func roundedCorners(rd *kit.Renderer, space *kit.Node, rect *core.Rctf, color [4
 	if corners&kit.CnrTR != 0 {
 		pt(0, rect.Xmax+1, rect.Ymax)
 		pt(1, rect.Xmax-rad, rect.Ymax)
+
 		for a := range 4 {
 			pt(2+a, rect.Xmax-rad+vec[a][0], rect.Ymax-vec[a][1])
 		}
@@ -107,6 +115,7 @@ func roundedCorners(rd *kit.Renderer, space *kit.Node, rect *core.Rctf, color [4
 	if corners&kit.CnrBR != 0 {
 		pt(0, rect.Xmax+1, rect.Ymin)
 		pt(1, rect.Xmax, rect.Ymin+rad)
+
 		for a := range 4 {
 			pt(2+a, rect.Xmax-vec[a][1], rect.Ymin+rad-vec[a][0])
 		}
@@ -116,6 +125,7 @@ func roundedCorners(rd *kit.Renderer, space *kit.Node, rect *core.Rctf, color [4
 	if corners&kit.CnrBL != 0 {
 		pt(0, rect.Xmin-1, rect.Ymin)
 		pt(1, rect.Xmin+rad, rect.Ymin)
+
 		for a := range 4 {
 			pt(2+a, rect.Xmin+rad-vec[a][0], rect.Ymin+vec[a][1])
 		}
@@ -174,6 +184,7 @@ func screenDrawMoveHighlight(rd *kit.Renderer, screenNode *kit.Node, dirAxis int
 	screen := screenDataOf(screenNode)
 	rect := core.Rctf{Xmin: 32767, Xmax: -32768, Ymin: 32767, Ymax: -32768}
 	any := false
+
 	for _, edge := range screen.edges {
 		if edge.v1.editflag && edge.v2.editflag {
 			any = true
@@ -217,6 +228,7 @@ func screenDrawMoveHighlight(rd *kit.Renderer, screenNode *kit.Node, dirAxis int
 func screenDrawRegionScaleHighlight(rd *kit.Renderer, space *kit.Node, region *Region) {
 	rect := rctfFromRcti(&region.WinRct)
 	px := float32(rd.Px())
+
 	switch region.Alignment {
 	case RgnAlignRight:
 		rect.Xmax = rect.Xmin - px
@@ -344,6 +356,7 @@ func screenDrawDockPreview(rd *kit.Renderer, screenNode *kit.Node, source, targe
 	dest := rctfFromRcti(&target.totrct)
 	split := float32(0)
 	corners := 0
+
 	switch dockTarget {
 	case DockRight:
 		split = min(dest.Xmin+float32(target.WinX)*(1-factor),
@@ -450,6 +463,7 @@ func drawAzoneArrow(rd *kit.Renderer, space *kit.Node, r *kit.Rect, edge int) {
 		{s - l, hl + s}, {-l, hl}}
 	center := [2]float32{float32(r.Xmin+r.Xmax) / 2, float32(r.Ymin+r.Ymax) / 2}
 	var axis, sign int
+
 	switch edge {
 	case aeBottomToTopLeft:
 		axis, sign = 0, 1
@@ -461,6 +475,7 @@ func drawAzoneArrow(rd *kit.Renderer, space *kit.Node, r *kit.Rect, edge int) {
 		axis, sign = 1, -1
 	}
 	var pts [6][2]float32
+
 	for i := range 6 {
 		var px, py float32
 		if axis == 0 {
@@ -490,6 +505,7 @@ func areaDrawAzones(rd *kit.Renderer, space *kit.Node, area *areaData) {
 				continue
 			}
 			corners := kit.CnrTR | kit.CnrBR
+
 			switch az.Edge {
 			case aeTopToBottomRight:
 				corners = kit.CnrTL | kit.CnrTR
@@ -522,6 +538,7 @@ func areaDrawRegionsBack(rd *kit.Renderer, areaNode *kit.Node) {
 	if screenNode != nil && screenHostContent(screenNode) {
 		return
 	}
+
 	for _, c := range areaNode.Kids {
 		region := regionOf(c)
 		if c.W <= 0 || c.H <= 0 || kit.Is[*Areaheader](c) || kit.Is[*Sidebar](c) {

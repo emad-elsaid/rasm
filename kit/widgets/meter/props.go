@@ -20,10 +20,23 @@ func MeterSetRange(n *kit.Node, first, last float64) {
 }
 
 // MeterSetLow, MeterSetHigh and MeterSetOptimum set one mark each.
-func MeterSetLow(n *kit.Node, v float64)     { kit.SetPropNum(n, "low", v) }
-func MeterSetHigh(n *kit.Node, v float64)    { kit.SetPropNum(n, "high", v) }
-func MeterSetOptimum(n *kit.Node, v float64) { kit.SetPropNum(n, "optimum", v) }
+func MeterSetLow(n *kit.Node, v float64) {
+	kit.SetPropNum(n, "low", v)
+}
+
+func MeterSetHigh(n *kit.Node, v float64) {
+	kit.SetPropNum(n, "high", v)
+}
+
+func MeterSetOptimum(n *kit.Node, v float64) {
+	kit.SetPropNum(n, "optimum", v)
+}
 
 // MeterSetFirst and MeterSetLast set one range end each.
-func MeterSetFirst(n *kit.Node, v float64) { kit.SetPropNum(n, "first", v) }
-func MeterSetLast(n *kit.Node, v float64)  { kit.SetPropNum(n, "last", v) }
+func MeterSetFirst(n *kit.Node, v float64) {
+	kit.SetPropNum(n, "first", v)
+}
+
+func MeterSetLast(n *kit.Node, v float64) {
+	kit.SetPropNum(n, "last", v)
+}

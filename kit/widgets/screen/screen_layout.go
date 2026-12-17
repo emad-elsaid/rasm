@@ -53,6 +53,7 @@ func regionWrite(b *strings.Builder, nth int, rec *regionRecord) {
 
 func writeJSONString(b *strings.Builder, s string) {
 	b.WriteByte('"')
+
 	for i := 0; i < len(s); i++ {
 		c := s[i]
 		switch {
@@ -75,6 +76,7 @@ func screenLayoutGet(screenNode *kit.Node) string {
 	fmt.Fprintf(&b, "{\"bui_screen\": 1, \"size\": [%d, %d], \"verts\": [",
 		screenNode.W, screenNode.H)
 	count := 0
+
 	for _, v := range screen.verts {
 		v.newv = nil
 		if count != 0 {
@@ -85,12 +87,14 @@ func screenLayoutGet(screenNode *kit.Node) string {
 		count++
 	}
 	b.WriteString("], \"areas\": [")
+
 	for areaIdx, areaNode := range screenNode.Kids {
 		if areaIdx != 0 {
 			b.WriteString(", ")
 		}
 		area := areaOf(areaNode)
 		vs := [4]*scrVert{area.v1, area.v2, area.v3, area.v4}
+
 		var idx [4]int
 		for k := range 4 {
 			idx[k] = -1
@@ -107,6 +111,7 @@ func screenLayoutGet(screenNode *kit.Node) string {
 		writeJSONString(&b, areaNode.Text)
 		fmt.Fprintf(&b, ", \"full\": %d, \"regions\": [", area.full)
 		nr := 0
+
 		for _, c := range areaNode.Kids {
 			r := regionOf(c)
 			if r == nil {
@@ -205,12 +210,14 @@ func layoutValid(verts, areas *orderedjson.Value) bool {
 	if nverts < 4 || nareas < 1 {
 		return false
 	}
+
 	for i := range nverts {
 		v := jsonAt(verts, i)
 		if jsonLen(v) != 2 || !jsonCoordOK(jsonAt(v, 0)) || !jsonCoordOK(jsonAt(v, 1)) {
 			return false
 		}
 	}
+
 	for i := range nareas {
 		a := jsonAt(areas, i)
 		vs := a.Get("v")
@@ -218,6 +225,7 @@ func layoutValid(verts, areas *orderedjson.Value) bool {
 			return false
 		}
 		var x, y [4]int
+
 		for k := range 4 {
 			idx := jsonInt(jsonAt(vs, k), -1)
 			if idx < 0 || idx >= nverts {
@@ -264,6 +272,7 @@ func areaFreePendingRegions(area *areaData) {
 // region records whose regions the area has by now.
 func areaRestoreRegions(areaNode *kit.Node) {
 	area := areaOf(areaNode)
+
 	kept := area.pendingRegions[:0]
 	for i := range area.pendingRegions {
 		rec := &area.pendingRegions[i]
@@ -302,6 +311,7 @@ func regionFromJSON(areaNode *kit.Node, r *orderedjson.Value) {
 	// The host hasn't given this area that region yet: keep the record.
 	area := areaOf(areaNode)
 	found := false
+
 	for i := range area.pendingRegions {
 		if area.pendingRegions[i].typ == t {
 			area.pendingRegions[i] = rec
@@ -344,11 +354,13 @@ func screenLayoutSet(screenNode *kit.Node, text string) bool {
 		screenAreaFree(screenNode, screenNode.Kids[i])
 	}
 	screenGeomFree(screen)
+
 	vs := make([]*scrVert, nverts)
 	for i := range nverts {
 		v := jsonAt(verts, i)
 		vs[i] = screenGeomVertexAdd(screen, jsonInt(jsonAt(v, 0), 0), jsonInt(jsonAt(v, 1), 0))
 	}
+
 	for i := range nareas {
 		a := jsonAt(areas, i)
 		av := a.Get("v")
@@ -364,6 +376,7 @@ func screenLayoutSet(screenNode *kit.Node, text string) bool {
 			node.Text = editor.Str
 		}
 		area := areaOf(node)
+
 		var c [4]*scrVert
 		for k := range 4 {
 			c[k] = vs[jsonInt(jsonAt(av, k), 0)]
@@ -371,6 +384,7 @@ func screenLayoutSet(screenNode *kit.Node, text string) bool {
 		area.full = 0
 		areaFreePendingRegions(area) // an older layout's records no longer apply
 		screenAreaAttach(screenNode, node, c[0], c[1], c[2], c[3])
+
 		loop := [5]*scrVert{c[0], c[1], c[2], c[3], c[0]}
 		for k := range 4 {
 			screenGeomEdgeAdd(screen, loop[k], loop[k+1])
@@ -378,6 +392,7 @@ func screenLayoutSet(screenNode *kit.Node, text string) bool {
 		if made {
 			area.newPending = true // the host fills it, told once the layout is done
 		}
+
 		regions := a.Get("regions")
 		for k := 0; k < jsonLen(regions); k++ {
 			regionFromJSON(node, jsonAt(regions, k))
@@ -385,6 +400,7 @@ func screenLayoutSet(screenNode *kit.Node, text string) bool {
 	}
 	screenRemoveDoubleScredges(screen)
 	screen.state = ScreenNormal
+
 	for i := 0; i < nareas && i < len(screenNode.Kids); i++ {
 		full := jsonInt(jsonAt(areas, i).Get("full"), 0)
 		if full == ScreenMaximized || full == ScreenFull {

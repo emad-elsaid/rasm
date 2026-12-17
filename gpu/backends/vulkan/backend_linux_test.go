@@ -175,14 +175,17 @@ func TestTextureCacheChurn(t *testing.T) {
 		t.Skipf("no headless Vulkan device: %v", err)
 	}
 	defer back.Close()
+
 	for frame := range 6 {
 		s := back.Sink()
 		s.BeginFrame(64, 64)
 		s.ClearRect(0, 0, 64, 64, [4]float32{0, 0, 0, 1})
+
 		for i := range 8 {
 			img := &gpu.Pixmap{W: 1, H: 1, PX: []uint32{0xFF000000 | uint32(i*24)<<16}}
 			s.Image(float32(2+i*7), 4, 6, 6, img, nil, 1, gpu.ImageNearest)
 		}
+
 		for i := range 8 {
 			s.Text(float32(2+i*6), 32, "t"+string(rune('0'+i)), 8, [4]float32{1, 1, 1, 1})
 		}
@@ -337,6 +340,7 @@ func TestStructSizes(t *testing.T) {
 func compareNonEdge(a, b []uint32) (count, worst int) {
 	w := parityW
 	h := min(len(a), len(b)) / w
+
 	edge := func(px []uint32, x, y int) bool {
 		i := y*w + x
 		for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
@@ -344,6 +348,7 @@ func compareNonEdge(a, b []uint32) (count, worst int) {
 			if nx < 0 || ny < 0 || nx >= w || ny >= h {
 				continue
 			}
+
 			j := ny*w + nx
 			for s := 0; s < 24; s += 8 {
 				if abs(int(px[i]>>s&0xFF)-int(px[j]>>s&0xFF)) > 8 {
@@ -360,6 +365,7 @@ func compareNonEdge(a, b []uint32) (count, worst int) {
 			}
 			i := y*w + x
 			count++
+
 			for s := 0; s < 24; s += 8 {
 				if d := abs(int(a[i]>>s&0xFF) - int(b[i]>>s&0xFF)); d > worst {
 					worst = d
@@ -374,6 +380,7 @@ func compareNonEdge(a, b []uint32) (count, worst int) {
 func lineCentroid(px []uint32, w, y0, y1, x0, x1 int) (float64, int) {
 	var sum float64
 	n := 0
+
 	for y := y0; y < y1; y++ {
 		for x := x0; x < x1; x++ {
 			v := px[y*w+x]
@@ -399,8 +406,10 @@ func frameDiff(a, b []uint32) (mean float64, bad int) {
 		return 0, 0
 	}
 	var sum int64
+
 	for i := range n {
 		worst := 0
+
 		for s := 0; s < 24; s += 8 {
 			d := abs(int(a[i]>>s&0xFF) - int(b[i]>>s&0xFF))
 			sum += int64(d)
@@ -418,6 +427,7 @@ func frameDiff(a, b []uint32) (mean float64, bad int) {
 // countNear counts pixels within tol on every channel of rgb.
 func countNear(px []uint32, rgb uint32, tol int) int {
 	n := 0
+
 	for _, v := range px {
 		if abs(int(v>>16&0xFF)-int(rgb>>16&0xFF)) <= tol &&
 			abs(int(v>>8&0xFF)-int(rgb>>8&0xFF)) <= tol &&
@@ -431,6 +441,7 @@ func countNear(px []uint32, rgb uint32, tol int) int {
 // countBright counts pixels above mid-grey in a box.
 func countBright(px []uint32, w, x0, y0, x1, y1 int) int {
 	n := 0
+
 	for y := y0; y < y1; y++ {
 		for x := x0; x < x1; x++ {
 			v := px[y*w+x]
@@ -445,6 +456,7 @@ func countBright(px []uint32, w, x0, y0, x1, y1 int) int {
 // countGreen counts strongly green pixels.
 func countGreen(px []uint32) int {
 	n := 0
+
 	for _, v := range px {
 		if v>>8&0xFF > 128 && v>>16&0xFF < 32 && v&0xFF < 32 {
 			n++
@@ -540,6 +552,7 @@ func TestMeshTextureUpdate(t *testing.T) {
 			{X: 16, Y: 16, U: 1, V: 1, Col: 0xFFFFFFFF},
 			{X: 0, Y: 16, U: 0, V: 1, Col: 0xFFFFFFFF},
 		}
+
 		for range 5 {
 			other := gpu.TextureCreate(1, 1, []byte{0, 0, 255, 255}, 0)
 			s.Mesh(v, []uint32{0, 1, 2}, other, 0, 0, 0)
@@ -600,6 +613,7 @@ func TestGlyphAtlasOverlapFallback(t *testing.T) {
 	want := ref.Pixels()
 
 	maxDiff, diff := 0, 0
+
 	for i := range got {
 		for _, sh := range []uint{0, 8, 16} {
 			d := int(got[i]>>sh&0xFF) - int(want[i]>>sh&0xFF)
@@ -722,10 +736,12 @@ func TestGlyphAtlasChurn(t *testing.T) {
 	}
 	defer back.Close()
 	white := [4]float32{1, 1, 1, 1}
+
 	for frame := range 8 {
 		s := back.Sink()
 		s.BeginFrame(96, 64)
 		s.ClearRect(0, 0, 96, 64, [4]float32{0, 0, 0, 1})
+
 		for i := range 8 {
 			txt := string(rune('A'+i)) + string(rune('a'+frame))
 			s.Text(float32(2+i*11)+float32(frame%3)*0.3, 30, txt, 13, white)
@@ -782,6 +798,7 @@ func TestHeadlessAlphaParity(t *testing.T) {
 	want := ref.Pixels()
 
 	worst, bad, clear := 0, 0, 0
+
 	for i := range got {
 		w := 0
 		for s := 0; s < 32; s += 8 {
@@ -802,6 +819,7 @@ func TestHeadlessAlphaParity(t *testing.T) {
 	t.Logf("alpha parity: worst channel diff %d, %d/%d over 24, %d transparent px", worst, bad, len(got), clear)
 	require.Less(t, float64(bad)/float64(len(got)), 0.05)
 	require.Greater(t, clear, len(got)/10, "transparent background keeps alpha 0")
+
 	for _, p := range [][2]int{{12, 12}, {40, 40}, {2, 62}} {
 		g, w := got[p[1]*parityW+p[0]], want[p[1]*parityW+p[0]]
 		for s := 0; s < 32; s += 8 {
@@ -840,6 +858,7 @@ func TestShaderSourcesStayInSync(t *testing.T) {
 	if _, err := exec.LookPath("glslc"); err != nil {
 		t.Skip("glslc not installed")
 	}
+
 	for _, n := range []string{"vert", "frag"} {
 		out := filepath.Join(t.TempDir(), n+".spv")
 		require.NoError(t, exec.Command("glslc", "--target-env=vulkan1.1", "-O", "-o", out, "shaders/sink."+n).Run())

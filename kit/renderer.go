@@ -165,7 +165,9 @@ func (rd *Renderer) FontSize() float32 {
 }
 
 // LineHeight is bk_line_height.
-func (rd *Renderer) LineHeight() float32 { return FloorF(rd.FontSize()*1.45 + 0.5) }
+func (rd *Renderer) LineHeight() float32 {
+	return FloorF(rd.FontSize()*1.45 + 0.5)
+}
 
 // TextBaseline is bk_text_baseline: centered on the ascender
 // (Inter: ~0.72 em).
@@ -211,6 +213,7 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 		lh := rd.LineHeight()
 		y := float32(r.Ymin) + (float32(r.H())-float32(lines)*lh)*0.5
 		widest := float32(0)
+
 		for {
 			end := strings.IndexByte(s, '\n')
 			line := s
@@ -248,6 +251,7 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 	}
 	tw := rd.TextWidth(drawn, bold)
 	var x float32
+
 	switch align {
 	case AlignLeft:
 		x = float32(r.Xmin + pad)
@@ -281,6 +285,7 @@ func (rd *Renderer) TextOut(x, baseline float32, s string, color [4]uint8, bold 
 	if TextShadow() {
 		shadow = rd.Shadow
 	}
+
 	switch shadow {
 	case 1:
 		// black at half the text's alpha, 1 px down (shady = -1)
@@ -289,6 +294,7 @@ func (rd *Renderer) TextOut(x, baseline float32, s string, color [4]uint8, bold 
 	case 3:
 		// BLF's 3x3 blur kernel (1 2 1 / 2 4 2 / 1 2 1) / 16 as weighted copies
 		k := [3]float32{1, 2, 1}
+
 		for dy := -1; dy <= 1; dy++ {
 			for dx := -1; dx <= 1; dx++ {
 				sc := [4]float32{0, 0, 0, 0.5 * c[3] * k[dx+1] * k[dy+1] / 16}
@@ -322,6 +328,7 @@ func (rd *Renderer) fitWithEllipsis(s string, avail float32, bold bool) (string,
 	}
 	const ellipsis = "…"
 	avail -= rd.TextWidth(ellipsis, bold)
+
 	for n := len(s); n > 0; {
 		// back up to a rune boundary (n == len(s): the whole string)
 		for n < len(s) && n > 0 && (s[n]&0xC0) == 0x80 {

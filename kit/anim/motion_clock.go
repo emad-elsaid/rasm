@@ -59,6 +59,7 @@ func Tick(now float64) bool {
 	}
 	r.t = animState.rootTime
 	r.itTime = animState.rootTime
+
 	animState.inTick = true
 	for i := 0; i < len(animState.run); {
 		c := animState.run[i]
@@ -94,6 +95,7 @@ func Active() bool {
 	if animState.root == nil {
 		return false
 	}
+
 	for i := range animState.run {
 		if !animState.run[i].paused {
 			return true
@@ -103,19 +105,29 @@ func Active() bool {
 }
 
 // SetClock is BK_anim_set_clock.
-func SetClock(now func() float64) { animState.clock = now }
+func SetClock(now func() float64) {
+	animState.clock = now
+}
 
 // SetHostClock is BK_anim_set_host_clock.
-func SetHostClock(on bool) { animState.hostClock = on }
+func SetHostClock(on bool) {
+	animState.hostClock = on
+}
 
 // HostClock is BK_anim_host_clock.
-func HostClock() bool { return animState.hostClock }
+func HostClock() bool {
+	return animState.hostClock
+}
 
 // SetReducedMotion is BK_anim_set_reduced_motion.
-func SetReducedMotion(on bool) { animState.reduced = on }
+func SetReducedMotion(on bool) {
+	animState.reduced = on
+}
 
 // ReducedMotion is BK_anim_reduced_motion.
-func ReducedMotion() bool { return animState.reduced }
+func ReducedMotion() bool {
+	return animState.reduced
+}
 
 // SetTimeScale is BK_anim_set_time_scale.
 func SetTimeScale(scale float64) {
@@ -151,6 +163,7 @@ func killTween(c *Motion, obj Target, prop int) {
 		return
 	}
 	remaining := false
+
 	for i := range c.tracks {
 		t := &c.tracks[i]
 		if !t.killed && (prop < 0 || t.prop == prop) {
@@ -173,6 +186,7 @@ func KillTarget(obj Target, prop int) {
 	if e == nil {
 		return
 	}
+
 	for c := e.head; c != nil; {
 		next := c.onext
 		c.Retain() // stopping its last track lets go of the timeline's hold

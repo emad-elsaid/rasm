@@ -21,7 +21,9 @@ type TextUndo struct {
 }
 
 // NewTextUndo is bk_textedit_undo_stack_create.
-func NewTextUndo() *TextUndo { return &TextUndo{} }
+func NewTextUndo() *TextUndo {
+	return &TextUndo{}
+}
 
 // Push is bk_textedit_undo_push: clears all redo actions from the
 // current state, then records the new one.

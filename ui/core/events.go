@@ -286,7 +286,9 @@ type bindingProbe struct {
 	hit *bool
 }
 
-func (bindingProbe) EventKind() kit.EventKind { return kit.EvCall }
+func (bindingProbe) EventKind() kit.EventKind {
+	return kit.EvCall
+}
 
 var (
 	bindingsMu sync.Mutex
@@ -506,12 +508,14 @@ func Replace(parent, old, new *kit.Node) *kit.Node {
 	if parent == nil || old == nil || new == nil || old == new || new == parent {
 		return nil
 	}
+
 	for p := parent.Parent; p != nil; p = p.Parent {
 		if p == new {
 			return nil
 		}
 	}
 	index, at := -1, 0
+
 	for _, c := range parent.Kids {
 		if c == new {
 			continue

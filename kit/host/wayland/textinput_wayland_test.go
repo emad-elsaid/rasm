@@ -22,13 +22,25 @@ type imeCall struct {
 
 type imeRecorder struct{ calls []imeCall }
 
-func (r *imeRecorder) Start() { r.calls = append(r.calls, imeCall{kind: "start"}) }
+func (r *imeRecorder) Start() {
+	r.calls = append(r.calls, imeCall{kind: "start"})
+}
+
 func (r *imeRecorder) Update(e kit.ImeEvent) {
 	r.calls = append(r.calls, imeCall{kind: "update", ev: e})
 }
-func (r *imeRecorder) End()               { r.calls = append(r.calls, imeCall{kind: "end"}) }
-func (r *imeRecorder) DeleteBefore(n int) { r.calls = append(r.calls, imeCall{kind: "before", n: n}) }
-func (r *imeRecorder) DeleteAfter(n int)  { r.calls = append(r.calls, imeCall{kind: "after", n: n}) }
+
+func (r *imeRecorder) End() {
+	r.calls = append(r.calls, imeCall{kind: "end"})
+}
+
+func (r *imeRecorder) DeleteBefore(n int) {
+	r.calls = append(r.calls, imeCall{kind: "before", n: n})
+}
+
+func (r *imeRecorder) DeleteAfter(n int) {
+	r.calls = append(r.calls, imeCall{kind: "after", n: n})
+}
 
 func (r *imeRecorder) kinds() []string {
 	out := make([]string, len(r.calls))
@@ -124,13 +136,26 @@ type fakeImeRequests struct {
 	rects [][4]int32
 }
 
-func (f *fakeImeRequests) Enable() error  { f.kind = append(f.kind, "enable"); return nil }
-func (f *fakeImeRequests) Disable() error { f.kind = append(f.kind, "disable"); return nil }
-func (f *fakeImeRequests) Commit() error  { f.kind = append(f.kind, "commit"); return nil }
+func (f *fakeImeRequests) Enable() error {
+	f.kind = append(f.kind, "enable")
+	return nil
+}
+
+func (f *fakeImeRequests) Disable() error {
+	f.kind = append(f.kind, "disable")
+	return nil
+}
+
+func (f *fakeImeRequests) Commit() error {
+	f.kind = append(f.kind, "commit")
+	return nil
+}
+
 func (f *fakeImeRequests) SetContentType(uint32, uint32) error {
 	f.kind = append(f.kind, "content")
 	return nil
 }
+
 func (f *fakeImeRequests) SetCursorRectangle(x, y, w, h int32) error {
 	f.kind = append(f.kind, "rect")
 	f.rects = append(f.rects, [4]int32{x, y, w, h})

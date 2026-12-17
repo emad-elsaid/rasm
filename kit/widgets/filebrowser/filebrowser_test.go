@@ -583,7 +583,10 @@ func TestFBOps(t *testing.T) {
 		fbExecute(f)
 		require.Equal(t, FBStateChosen, f.state)
 		require.Equal(t, []string{filepath.Join(dir, "a.txt"), filepath.Join(dir, "b.txt")}, f.result)
-		require.Equal(t, f.result[0], func() string { v, _ := fbGetStr(n, "path"); return v }())
+		require.Equal(t, f.result[0], func() string {
+			v, _ := fbGetStr(n, "path")
+			return v
+		}())
 	})
 
 	t.Run("execute missing file", func(t *testing.T) {

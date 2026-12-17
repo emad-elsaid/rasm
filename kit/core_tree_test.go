@@ -12,7 +12,9 @@ type acceptingClass struct {
 	accept func(child *Node) bool
 }
 
-func (c *acceptingClass) Accept(child *Node) bool { return c.accept(child) }
+func (c *acceptingClass) Accept(child *Node) bool {
+	return c.accept(child)
+}
 
 func TestDetachClearsVacatedSlot(t *testing.T) {
 	root := NewColumn().BaseWidget()

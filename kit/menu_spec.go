@@ -20,6 +20,7 @@ func MenuSpecCopy(items []MenuItem) []MenuItem {
 	if len(items) == 0 {
 		return nil
 	}
+
 	out := make([]MenuItem, len(items))
 	for i := range items {
 		out[i] = items[i]

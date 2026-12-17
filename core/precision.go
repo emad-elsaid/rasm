@@ -33,6 +33,7 @@ func CalcFloatPrecision(prec int, value float64) int {
 			const precSpan = 3 // show: 0.01001, 5 would allow 0.0100001
 			precMin := -1
 			var decFlag uint
+
 			i := uiPrecisionFloatMax
 			for i != 0 && valueI != 0 {
 				if valueI%10 != 0 {
@@ -52,4 +53,6 @@ func CalcFloatPrecision(prec int, value float64) int {
 	return clampi(prec, 0, uiPrecisionFloatMax)
 }
 
-func clampi(v, lo, hi int) int { return min(max(v, lo), hi) }
+func clampi(v, lo, hi int) int {
+	return min(max(v, lo), hi)
+}

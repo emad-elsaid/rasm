@@ -82,6 +82,7 @@ func camelProp(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
 	up := false
+
 	for i := 0; i < len(s); i++ {
 		if s[i] == '-' || s[i] == '_' {
 			up = b.Len() > 0
@@ -102,17 +103,20 @@ func Prop(name string) int {
 	if name == "" {
 		return 0
 	}
+
 	key := normalizeProp(name)
 	for i := 1; i < PropFixed; i++ {
 		if key == normalizeProp(fixedProps[i]) {
 			return i
 		}
 	}
+
 	for i := range propAliases {
 		if key == propAliases[i].alias {
 			return propAliases[i].prop
 		}
 	}
+
 	for i := range valueState.names {
 		if key == valueState.keys[i] {
 			return PropFixed + i
@@ -207,6 +211,7 @@ func parseHex(s string, rgba *[4]float32) bool {
 	if n != 3 && n != 4 && n != 6 && n != 8 {
 		return false
 	}
+
 	var d [8]int
 	for i := range n {
 		d[i] = hexval(s[i])
@@ -215,6 +220,7 @@ func parseHex(s string, rgba *[4]float32) bool {
 		}
 	}
 	short := n <= 4
+
 	for c := range 4 {
 		idx := 2 * c
 		if short {
@@ -266,6 +272,7 @@ func parseFunc(s string, rgba *[4]float32) bool {
 	p := idx + 1
 	v := [4]float64{0, 0, 0, 1}
 	var pct [4]bool
+
 	n := 0
 	for p < len(s) && s[p] != ')' && n < 4 {
 		for p < len(s) && (s[p] == ' ' || s[p] == ',' || s[p] == '/') {
@@ -282,6 +289,7 @@ func parseFunc(s string, rgba *[4]float32) bool {
 		}
 		v[n] = f
 		n++
+
 		for p < len(s) && ((s[p] >= 'a' && s[p] <= 'z') || (s[p] >= 'A' && s[p] <= 'Z')) {
 			p++ // "deg" after a hue
 		}
@@ -319,6 +327,7 @@ func parseFunc(s string, rgba *[4]float32) bool {
 			}
 		}
 	}
+
 	for c := range 4 {
 		rgba[c] = clampF(rgba[c], 0.0, 1.0)
 	}
@@ -341,6 +350,7 @@ func parseColor(s string, rgba *[4]float32) bool {
 		rgba[0], rgba[1], rgba[2], rgba[3] = 0, 0, 0, 0
 		return true
 	}
+
 	for i := range namedColors {
 		if low == namedColors[i].name {
 			rgba[0] = float32((namedColors[i].rgb>>16)&255) / 255.0
@@ -385,6 +395,7 @@ func ParseValue(text string) (value [4]float32, unit, relative int, ok bool) {
 		}
 		return value, unit, relative, false
 	}
+
 	rest = strings.TrimLeft(rest, " ")
 	for i := range valueUnits {
 		if strings.EqualFold(rest, valueUnits[i].suffix) {

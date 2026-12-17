@@ -201,7 +201,9 @@ func ImageStats() ImageCacheStats {
 }
 
 // ImageProbeFile is BK_image_probe_file.
-func ImageProbeFile(path string) (imbuf.ImageInfo, bool) { return imbuf.ProbeFile(path) }
+func ImageProbeFile(path string) (imbuf.ImageInfo, bool) {
+	return imbuf.ProbeFile(path)
+}
 
 // ImageInfo is BK_image_info: the source's header, probed once.
 func ImageInfo(src string) (imbuf.ImageInfo, bool) {
@@ -448,6 +450,7 @@ func ImagePoll() int {
 	done := imageCache.done
 	imageCache.done = nil
 	n := 0
+
 	for _, req := range done {
 		e := req.entry
 		if e == nil {
@@ -599,6 +602,7 @@ func ClearImageCache() {
 	imageMu.Lock()
 	defer imageMu.Unlock()
 	imageEpoch.Add(1)
+
 	for e := imageCache.lruTail; e != nil; {
 		prev := e.prev
 		if e.req == nil {
@@ -610,7 +614,9 @@ func ClearImageCache() {
 
 // ImageClearCache is BK_image_clear_cache (the C name near the other
 // BK_image_* settings).
-func ImageClearCache() { ClearImageCache() }
+func ImageClearCache() {
+	ClearImageCache()
+}
 
 // ImageExit is BK_image_exit: no workers to join; requests and cache go.
 func ImageExit() {
@@ -618,6 +624,7 @@ func ImageExit() {
 	defer imageMu.Unlock()
 	imageEpoch.Add(1)
 	imageCache.done = nil
+
 	imageCache.pending = 0
 	for imageCache.lruTail != nil {
 		e := imageCache.lruTail
@@ -697,6 +704,7 @@ func imageForgetContext(ctx *Context) {
 	imageMu.Lock()
 	defer imageMu.Unlock()
 	imageDropViews(ctx, Rect{}, true)
+
 	for _, s := range imageCache.sources {
 		delete(s.waiters, ctx)
 	}
@@ -742,6 +750,7 @@ func (v *Video) damage() {
 	imageMu.Lock()
 	damage := slices.Clone(imageCache.videos[v])
 	imageMu.Unlock()
+
 	for _, d := range damage {
 		d.ctx.DirtyRect(d.rect)
 	}
@@ -758,6 +767,7 @@ func imageNextDue(ctx *Context) float64 {
 	imageMu.Lock()
 	defer imageMu.Unlock()
 	due := 0.0
+
 	for v, views := range imageCache.videos {
 		if !imageVisibleIn(views, ctx) {
 			continue
@@ -766,6 +776,7 @@ func imageNextDue(ctx *Context) float64 {
 			due = d
 		}
 	}
+
 	for _, s := range imageCache.sources {
 		if s.anim == nil || s.animFrame == nil || s.animDue <= 0 {
 			continue
@@ -836,6 +847,7 @@ func imageTick(ctx *Context) bool {
 	now := NowSeconds()
 	imageMu.Lock()
 	gen := imageCache.gen
+
 	var videos []*Video
 	for v, views := range imageCache.videos {
 		if !imageVisibleIn(views, ctx) {
@@ -846,6 +858,7 @@ func imageTick(ctx *Context) bool {
 		}
 	}
 	var due []*imageSource
+
 	for _, s := range imageCache.sources {
 		if s.anim == nil || s.animFrame == nil || s.animStep {
 			continue
@@ -866,6 +879,7 @@ func imageTick(ctx *Context) bool {
 	}
 	changed := len(videos) > 0
 	var damage []imageDamage
+
 	for _, s := range due {
 		ib, delay := s.anim.Next() // the animStep flag makes this the only stepper
 		imageMu.Lock()
@@ -880,6 +894,7 @@ func imageTick(ctx *Context) bool {
 		}
 		imageMu.Unlock()
 	}
+
 	for _, d := range damage { // the host may call back into the cache
 		d.ctx.DirtyRect(d.rect)
 	}
@@ -925,6 +940,7 @@ func samePixels(a, b []uint32) bool {
 	if len(a) != len(b) {
 		return false
 	}
+
 	for i := range a {
 		if a[i] != b[i] {
 			return false
@@ -1028,6 +1044,7 @@ func (n *Node) ImageSize() (w, h int, ok bool) {
 	if r == nil {
 		return 0, 0, false
 	}
+
 	switch r.kind {
 	case imageRefOwned:
 		if r.owned != nil {
@@ -1060,6 +1077,7 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 	var ib *imbuf.ImBuf
 	var dst, src [4]float32
 	var imgSource string
+
 	switch r.kind {
 	case imageRefOwned:
 		ib = r.owned

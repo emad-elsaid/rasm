@@ -78,7 +78,9 @@ func coalescible(ev inputEvent) bool {
 }
 
 // stateReset events end state wholesale; only the newest of a kind matters.
-func stateReset(ev inputEvent) bool { return ev.kind == evFocus || ev.kind == evLeave }
+func stateReset(ev inputEvent) bool {
+	return ev.kind == evFocus || ev.kind == evLeave
+}
 
 // criticalEvent is one whose loss would leave kit state stuck.
 func criticalEvent(ev inputEvent) bool {
@@ -102,11 +104,17 @@ func newEventQueue(max int) *eventQueue {
 	return &eventQueue{max: max, held: map[holdKey]bool{}}
 }
 
-func (q *eventQueue) Len() int { return len(q.evs) }
+func (q *eventQueue) Len() int {
+	return len(q.evs)
+}
 
-func (q *eventQueue) Clear() { q.evs = nil }
+func (q *eventQueue) Clear() {
+	q.evs = nil
+}
 
-func (q *eventQueue) removeAt(i int) { q.evs = append(q.evs[:i], q.evs[i+1:]...) }
+func (q *eventQueue) removeAt(i int) {
+	q.evs = append(q.evs[:i], q.evs[i+1:]...)
+}
 
 // Pop returns the oldest event and tracks what the consumer now holds.
 func (q *eventQueue) Pop() (inputEvent, bool) {
@@ -140,6 +148,7 @@ func (q *eventQueue) Push(ev inputEvent) bool {
 		q.evs = append(q.evs, ev)
 		return true
 	}
+
 	switch {
 	case coalescible(ev):
 		return false
@@ -188,6 +197,7 @@ func (q *eventQueue) evictFor(ev inputEvent) bool {
 		q.evs = append(q.evs, ev)
 		return true
 	}
+
 	for i, old := range q.evs {
 		if k, _, ok := holdOf(old); ok && q.releasedLater(i, k) {
 			q.removeAt(i)
@@ -195,6 +205,7 @@ func (q *eventQueue) evictFor(ev inputEvent) bool {
 			return true
 		}
 	}
+
 	for i, old := range q.evs {
 		if k, down, ok := holdOf(old); ok && !down && q.releasesNothing(i, k) {
 			q.removeAt(i)
@@ -210,6 +221,7 @@ func (q *eventQueue) releasesNothing(i int, k holdKey) bool {
 	if q.held[k] {
 		return false
 	}
+
 	for _, ev := range q.evs[:i] {
 		if qk, down, ok := holdOf(ev); ok && down && qk == k {
 			return false

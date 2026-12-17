@@ -26,16 +26,39 @@ type touchTestClass struct {
 	log *touchLog
 }
 
-func (c *touchTestClass) Press(*InputEvent) int   { c.log.press++; return 1 }
-func (c *touchTestClass) Dbl(*InputEvent) int     { c.log.dbl++; return 1 }
-func (c *touchTestClass) Release(*InputEvent) int { c.log.release++; return 1 }
-func (c *touchTestClass) Drag(*InputEvent) int    { c.log.drag++; return 1 }
-func (c *touchTestClass) Cancel()                 { c.log.cancelled = true }
+func (c *touchTestClass) Press(*InputEvent) int {
+	c.log.press++
+	return 1
+}
+
+func (c *touchTestClass) Dbl(*InputEvent) int {
+	c.log.dbl++
+	return 1
+}
+
+func (c *touchTestClass) Release(*InputEvent) int {
+	c.log.release++
+	return 1
+}
+
+func (c *touchTestClass) Drag(*InputEvent) int {
+	c.log.drag++
+	return 1
+}
+
+func (c *touchTestClass) Cancel() {
+	c.log.cancelled = true
+}
+
 func (c *touchTestClass) Wheel(e *InputEvent) int {
 	c.log.wheels = append(c.log.wheels, *e)
 	return 1
 }
-func (c *touchTestClass) ContextItems() []MenuItem { return c.log.items }
+
+func (c *touchTestClass) ContextItems() []MenuItem {
+	return c.log.items
+}
+
 func (c *touchTestClass) Gesture(_ *InputEvent, kind int, amount float32) int {
 	c.log.gestures = append(c.log.gestures, struct {
 		kind   int
@@ -158,6 +181,7 @@ func TestTouchTwoFingerPanMagnifyRotate(t *testing.T) {
 	// turn: the pair goes from horizontal to vertical
 	ctx.Touch(2, TouchMove, 120, 160, 1030, 0)
 	ctx.Touch(1, TouchMove, 120, 40, 1040, 0)
+
 	var rot *struct {
 		kind   int
 		amount float32
@@ -224,6 +248,7 @@ func TestTouchRawFlagClearsOnLift(t *testing.T) {
 	ctx.Touch(1, TouchDown, 10, 10, 1000, 0)
 	require.Equal(t, TouchTap, ctx.touch.State)
 	ctx.Touch(1, TouchUp, 10, 10, 1010, 0)
+
 	for i := range maxTouch {
 		require.NotEqual(t, contactRaw, ctx.touch.C[i].role)
 	}

@@ -138,6 +138,7 @@ func graphNodeItems(o GraphNodeOpts) []string {
 	for _, s := range o.Outputs {
 		items = append(items, "o|"+s.Name+"|"+s.Type)
 	}
+
 	for _, c := range o.Controls {
 		label := c.Label
 		switch c.Kind {
@@ -156,6 +157,7 @@ func graphNodeItems(o GraphNodeOpts) []string {
 			items = append(items, fmt.Sprintf("d|%s|%d|%s", label, idx, strings.Join(c.Options, ";")))
 		}
 	}
+
 	for _, s := range o.Inputs {
 		value := ""
 		if s.Value != nil {
@@ -213,8 +215,13 @@ func SetGraphNodeCollapsed(n *kit.Node, v bool) {
 
 // GraphNodeInputs and GraphNodeOutputs count the sockets encoded in the
 // node's items.
-func GraphNodeInputs(n *kit.Node) int  { return sockCount(n, true) }
-func GraphNodeOutputs(n *kit.Node) int { return sockCount(n, false) }
+func GraphNodeInputs(n *kit.Node) int {
+	return sockCount(n, true)
+}
+
+func GraphNodeOutputs(n *kit.Node) int {
+	return sockCount(n, false)
+}
 
 func sockCount(n *kit.Node, input bool) int {
 	if n == nil {
@@ -225,6 +232,7 @@ func sockCount(n *kit.Node, input bool) int {
 		prefix = "i|"
 	}
 	count := 0
+
 	for _, s := range n.Items.V {
 		if strings.HasPrefix(s, prefix) {
 			count++
@@ -240,6 +248,7 @@ func GraphNodeInputValue(n *kit.Node, index int) any {
 		return nil
 	}
 	k := 0
+
 	for _, s := range n.Items.V {
 		p := strings.Split(s, "|")
 		if len(p) == 0 || p[0] != "i" {
@@ -268,11 +277,13 @@ func GraphNodeControlValue(n *kit.Node, index int) any {
 		return nil
 	}
 	k := 0
+
 	for _, s := range n.Items.V {
 		p := strings.Split(s, "|")
 		if len(p) == 0 {
 			continue
 		}
+
 		switch p[0] {
 		case "b", "c", "d":
 			if p[0] != "b" && len(p) < 3 {
@@ -322,6 +333,7 @@ func NodeEditor(nodes []*kit.Node, o NodeEditorOpts) *kit.Node {
 	if o.Height != nil {
 		n.SetHeight(float32(*o.Height))
 	}
+
 	for _, node := range nodes {
 		if node != nil {
 			n.Add(node)
@@ -342,6 +354,7 @@ func NodeEditor(nodes []*kit.Node, o NodeEditorOpts) *kit.Node {
 					OnDelete(sel)
 					return
 				}
+
 				for _, node := range sel {
 					NodeEditorRemoveNode(n, node)
 				}
@@ -357,6 +370,7 @@ func NodeEditorLinks(n *kit.Node) []NodeLink {
 		return nil
 	}
 	ks := nodeedit.NodeEditorLinks(n)
+
 	out := make([]NodeLink, 0, len(ks))
 	for _, k := range ks {
 		out = append(out, NodeLink{
@@ -377,6 +391,7 @@ func setNodeEditorLinks(n *kit.Node, links []NodeLink) {
 	if n == nil {
 		return
 	}
+
 	encoded := make([]string, 0, len(links))
 	for _, l := range links {
 		f, t := l.FromIndex, l.ToIndex
@@ -449,6 +464,7 @@ func NodeEditorReplace(n, old, new *kit.Node) bool {
 	links := NodeEditorLinks(n)
 	// the slot counts the children without new, as Component.replace does
 	index, at := -1, 0
+
 	for _, k := range n.Kids {
 		if k == new {
 			continue
@@ -472,6 +488,7 @@ func NodeEditorClear(n *kit.Node) {
 	if n == nil {
 		return
 	}
+
 	for _, k := range append([]*kit.Node(nil), n.Kids...) {
 		n.Remove(k)
 	}
@@ -493,6 +510,7 @@ func NodeEditorSelected(n *kit.Node) []*kit.Node {
 	if n == nil {
 		return nil
 	}
+
 	out := make([]*kit.Node, 0, len(n.Kids))
 	for _, k := range n.Kids {
 		if k.Flags&kit.NFSelected != 0 {

@@ -34,7 +34,9 @@ var flagProps = []flagProp{
 }
 
 // notifies is the C's notifies: keys that emit their own change.
-func notifies(key string) bool { return key == "set_value" }
+func notifies(key string) bool {
+	return key == "set_value"
+}
 
 // Btoi is b ? 1 : 0.
 func Btoi(b bool) int {
@@ -45,7 +47,9 @@ func Btoi(b bool) int {
 }
 
 // Btof is b ? 1 : 0 as a float.
-func Btof(b bool) float64 { return float64(Btoi(b)) }
+func Btof(b bool) float64 {
+	return float64(Btoi(b))
+}
 
 // SetPropNum is BK_set_num.
 func SetPropNum(w Widget, key string, v float64) bool {
@@ -75,6 +79,7 @@ func setNum(n *Node, key string, v float64) bool {
 	if key == "viewevents" && v != 0 { // the C counts the set, before the unchanged test
 		viewWatchers++
 	}
+
 	for _, fp := range flagProps {
 		if key == fp.key {
 			on := v != 0
@@ -98,6 +103,7 @@ func setNum(n *Node, key string, v float64) bool {
 			return true
 		}
 	}
+
 	switch key {
 	case "value":
 		if n.Has(CapCurrent) { // BK_set_num: "value" is the active index for these
@@ -241,6 +247,7 @@ func GetPropNum(w Widget, key string) float64 {
 	if v, ok := regionGetNum(n, key); ok {
 		return v
 	}
+
 	for _, fp := range flagProps {
 		if key == fp.key {
 			if n.Flags&fp.flag != 0 {
@@ -254,6 +261,7 @@ func GetPropNum(w Widget, key string) float64 {
 			return v
 		}
 	}
+
 	switch key {
 	case "value":
 		if n.Has(CapCurrent) { // BK_get_num: tabs/sidetabs/sidebar keep it in current
@@ -319,6 +327,7 @@ func setStr(n *Node, key, v string) bool {
 	if r := regionSetStr(n, key, v); r != 0 { // region, side, hotkey
 		return r > 0
 	}
+
 	switch key {
 	case "text", "title":
 		n.Text = v
@@ -405,6 +414,7 @@ func GetPropStr(w Widget, key string) (string, bool) {
 	if v, ok := regionGetStr(n, key); ok {
 		return v, true
 	}
+
 	switch key {
 	case "text", "title":
 		return n.Text, true
@@ -436,6 +446,7 @@ func SetPropColor(w Widget, key string, c [4]float32) bool {
 	if n == nil {
 		return false
 	}
+
 	switch key {
 	case "color", "value":
 		v := c
@@ -482,6 +493,7 @@ func GetPropColor(w Widget, key string) ([4]float32, bool) {
 	if n == nil {
 		return [4]float32{}, false
 	}
+
 	switch key {
 	case "color", "value", "bg": // the C returns n->color for all three
 		return n.Color, true
@@ -504,6 +516,7 @@ func SetPropStrs(w Widget, key string, v []string) bool {
 	if c, ok := n.Widget.(StringsSetter); ok && c.SetStrs(key, v) {
 		return true
 	}
+
 	switch key {
 	case "headers": // tree/table column headers
 		n.Shortcuts.V = append([]string(nil), v...)
@@ -558,6 +571,7 @@ func PropStrsCount(w Widget, key string) int {
 			return len(v)
 		}
 	}
+
 	switch key {
 	case "items":
 		return len(n.Items.V)
@@ -588,6 +602,7 @@ func PropStrsAt(w Widget, key string, index int) (string, bool) {
 		}
 	}
 	var v []string
+
 	switch key {
 	case "items":
 		v = n.Items.V

@@ -52,12 +52,14 @@ const (
 func countCodePoints(str string) int {
 	// BLI_strnlen_utf8: stop at NUL, and drop a sequence that crosses the end
 	n := 0
+
 	for i := 0; i < len(str); {
 		c := str[i]
 		if c == 0 {
 			break
 		}
 		step := 1
+
 		switch {
 		case c&0xE0 == 0xC0:
 			step = 2
@@ -86,39 +88,42 @@ func DamerauLevenshtein(a, b string) int {
 	return damerauLevenshtein([]rune(a), []rune(b))
 }
 
-func damerauLevenshtein(ra, rb []rune) int {
+func damerauLevenshtein(source, target []rune) int {
 	const deletionCost, insertionCost = 1, 1
 	const substitutionCost, transpositionCost = 1, 1
 
 	// only three rows of the table are ever needed
-	rowLen := len(rb) + 1
+	rowLen := len(target) + 1
 	rows := make([]int, rowLen*3)
-	v0 := rows[:rowLen]
-	v1 := rows[rowLen : rowLen*2]
-	v2 := rows[rowLen*2:]
+	twoRowsBack := rows[:rowLen]
+	previous := rows[rowLen : rowLen*2]
+	current := rows[rowLen*2:]
 
-	for i := range v1 {
-		v1[i] = i * insertionCost
+	for col := range previous {
+		previous[col] = col * insertionCost
 	}
 
-	for i, a := range ra {
-		v2[0] = (i + 1) * deletionCost
-		for j, b := range rb {
-			sub := v1[j]
-			if a != b {
-				sub += substitutionCost
+	for row, srcRune := range source {
+		current[0] = (row + 1) * deletionCost
+
+		for col, dstRune := range target {
+			substitute := previous[col]
+			if srcRune != dstRune {
+				substitute += substitutionCost
 			}
-			newCost := min(v1[j+1]+deletionCost, v2[j]+insertionCost, sub)
-			if i > 0 && j > 0 && a == rb[j-1] && ra[i-1] == b {
-				newCost = min(newCost, v0[j-1]+transpositionCost)
+
+			remove := previous[col+1] + deletionCost
+			insert := current[col] + insertionCost
+			cost := min(remove, insert, substitute)
+			if row > 0 && col > 0 && srcRune == target[col-1] && source[row-1] == dstRune {
+				cost = min(cost, twoRowsBack[col-1]+transpositionCost)
 			}
-			v2[j+1] = newCost
+			current[col+1] = cost
 		}
 
-		// rotate the three rows: (v0, v1, v2) <- (v1, v2, v0)
-		v0, v1, v2 = v1, v2, v0
+		twoRowsBack, previous, current = previous, current, twoRowsBack
 	}
-	return v1[len(v1)-1]
+	return previous[len(target)]
 }
 
 // GetFuzzyMatchErrors is get_fuzzy_match_errors: -1 when there is no
@@ -157,6 +162,7 @@ func GetFuzzyMatchErrors(query, full string) int {
 	maxAcceptable := maxErrors + extraChars
 
 	windowBegin, windowEnd := 0, windowSize
+
 	for {
 		distance := 0
 		// expect the first or second query character to be correct;
@@ -188,6 +194,7 @@ func ExtractNormalizedWords(str string) (words []string, wordGroupIDs []int) {
 	}
 
 	groupID := 0
+
 	for group := range strings.SplitSeq(strings.ToLower(str), menuArrowSep) {
 		for word := range strings.FieldsFuncSeq(group, isSeparator) {
 			words = append(words, word)
@@ -205,6 +212,7 @@ type initialsMatch struct {
 
 func (m *initialsMatch) countMainGroupMatches[T any](item *searchItem[T]) int {
 	count := 0
+
 	for _, i := range m.matchedWordIndices {
 		if item.wordGroupIDs[i] == item.mainGroupID {
 			count++
@@ -282,6 +290,7 @@ func getBestWordIndexThatStartsWith[T any](query string, item *searchItem[T], wo
 	})
 
 	bestWordIndex := -1
+
 	for i, word := range item.words {
 		if wordMatchMap[i] != unusedWord || !strings.HasPrefix(word, query) {
 			continue
@@ -350,6 +359,7 @@ func scoreQueryAgainstWords[T any](queryWords []string, item *searchItem[T]) (sc
 			} else {
 				total += 3
 			}
+
 			for _, i := range match.matchedWordIndices {
 				wordMatchMap[i] = queryWordIndex
 			}
@@ -416,6 +426,7 @@ func (s *StringSearch[T]) Add(str string, userData T, weight float32) {
 	}
 
 	mainGroupLength := 0
+
 	for i := range words {
 		if wordGroupIDs[i] == mainGroupID {
 			mainGroupLength += len(words[i])
@@ -451,6 +462,7 @@ func (s *StringSearch[T]) Query(query string) []T {
 
 	resultIndicesByScore := make(map[float32][]int)
 	matches := 0
+
 	for i, item := range s.items {
 		if score, ok := scoreQueryAgainstWords(queryWords, item); ok {
 			resultIndicesByScore[score] = append(resultIndicesByScore[score], i)
@@ -462,6 +474,7 @@ func (s *StringSearch[T]) Query(query string) []T {
 	})
 
 	results := make([]T, 0, matches)
+
 	for scoreIndex, score := range foundScores {
 		indices := resultIndicesByScore[score]
 		if scoreIndex == 0 {
@@ -485,6 +498,7 @@ func (s *StringSearch[T]) Query(query string) []T {
 				})
 			}
 		}
+
 		for _, index := range indices {
 			results = append(results, s.items[index].userData)
 		}

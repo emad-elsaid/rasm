@@ -12,25 +12,39 @@ import "github.com/emad-elsaid/bui-go/gpu"
 type Backend struct{}
 
 // Available is always false outside Linux.
-func Available() bool { return false }
+func Available() bool {
+	return false
+}
 
 // New always fails with ErrUnsupported.
-func New() (*Backend, error) { return nil, ErrUnsupported }
+func New() (*Backend, error) {
+	return nil, ErrUnsupported
+}
 
 // NewWithConfig always fails with ErrUnsupported.
-func NewWithConfig(Config) (*Backend, error) { return nil, ErrUnsupported }
+func NewWithConfig(Config) (*Backend, error) {
+	return nil, ErrUnsupported
+}
 
 // Sink returns nil: there is no backend.
-func (b *Backend) Sink() gpu.Sink { return nil }
+func (b *Backend) Sink() gpu.Sink {
+	return nil
+}
 
 // Info reports the empty device.
-func (b *Backend) Info() Info { return Info{} }
+func (b *Backend) Info() Info {
+	return Info{}
+}
 
 // FrameSize reports an empty target.
-func (b *Backend) FrameSize() (int, int) { return 0, 0 }
+func (b *Backend) FrameSize() (int, int) {
+	return 0, 0
+}
 
 // ReadFrame always fails with ErrUnsupported.
-func (b *Backend) ReadFrame([]uint32) error { return ErrUnsupported }
+func (b *Backend) ReadFrame([]uint32) error {
+	return ErrUnsupported
+}
 
 // Close is a no-op.
 func (b *Backend) Close() {}

@@ -30,11 +30,13 @@ func TestConcurrentSettingsChanges(t *testing.T) {
 
 	const workers = 3
 	stop := make(chan struct{})
+
 	var wg sync.WaitGroup
 	for range workers {
 		wg.Go(func() {
 			ctx := NewContext(concurrentTree("Label text"))
 			r := gpu.NewRaster(400, 300)
+
 			for {
 				select {
 				case <-stop:

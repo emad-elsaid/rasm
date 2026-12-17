@@ -7,43 +7,69 @@ package screen
 import "github.com/emad-elsaid/bui-go/kit"
 
 // ScreenSetOps sets the pending screen operation.
-func ScreenSetOps(n *kit.Node, ops string) { kit.SetPropStr(n, "ops", ops) }
+func ScreenSetOps(n *kit.Node, ops string) {
+	kit.SetPropStr(n, "ops", ops)
+}
 
 // ScreenSetLayout stores a layout and reports whether it parsed.
-func ScreenSetLayout(n *kit.Node, layout string) bool { return kit.SetPropStr(n, "layout", layout) }
+func ScreenSetLayout(n *kit.Node, layout string) bool {
+	return kit.SetPropStr(n, "layout", layout)
+}
 
 // ScreenSetTransparent makes the screen's window transparent.
-func ScreenSetTransparent(n *kit.Node, on bool) { kit.SetPropNum(n, "transparent", kit.Btof(on)) }
+func ScreenSetTransparent(n *kit.Node, on bool) {
+	kit.SetPropNum(n, "transparent", kit.Btof(on))
+}
 
 // AreaSetEditor names the area's editor.
-func AreaSetEditor(n *kit.Node, editor string) { kit.SetPropStr(n, "editor", editor) }
+func AreaSetEditor(n *kit.Node, editor string) {
+	kit.SetPropStr(n, "editor", editor)
+}
 
 // AreaSetFull sets the area's full mode ("", "focus", "maximized").
-func AreaSetFull(n *kit.Node, mode string) { kit.SetPropStr(n, "full", mode) }
+func AreaSetFull(n *kit.Node, mode string) {
+	kit.SetPropStr(n, "full", mode)
+}
 
 // RegionSetName names a region.
-func RegionSetName(n *kit.Node, name string) { kit.SetPropStr(n, "region", name) }
+func RegionSetName(n *kit.Node, name string) {
+	kit.SetPropStr(n, "region", name)
+}
 
 // RegionSetSide sets a region's side.
-func RegionSetSide(n *kit.Node, side string) { kit.SetPropStr(n, "side", side) }
+func RegionSetSide(n *kit.Node, side string) {
+	kit.SetPropStr(n, "side", side)
+}
 
 // RegionSetHotkey sets a region's hotkey.
-func RegionSetHotkey(n *kit.Node, hotkey string) { kit.SetPropStr(n, "hotkey", hotkey) }
+func RegionSetHotkey(n *kit.Node, hotkey string) {
+	kit.SetPropStr(n, "hotkey", hotkey)
+}
 
 // RegionSetSize sets a region's size in pixels.
-func RegionSetSize(n *kit.Node, px int) { kit.SetPropNum(n, "size", float64(px)) }
+func RegionSetSize(n *kit.Node, px int) {
+	kit.SetPropNum(n, "size", float64(px))
+}
 
 // RegionSetMaxSize caps a region's size in pixels.
-func RegionSetMaxSize(n *kit.Node, px int) { kit.SetPropNum(n, "maxsize", float64(px)) }
+func RegionSetMaxSize(n *kit.Node, px int) {
+	kit.SetPropNum(n, "maxsize", float64(px))
+}
 
 // RegionSetHidden hides or shows a region.
-func RegionSetHidden(n *kit.Node, on bool) { kit.SetPropNum(n, "hidden", kit.Btof(on)) }
+func RegionSetHidden(n *kit.Node, on bool) {
+	kit.SetPropNum(n, "hidden", kit.Btof(on))
+}
 
 // RegionSetOverlap lets a region overlap the window.
-func RegionSetOverlap(n *kit.Node, on bool) { kit.SetPropNum(n, "overlap", kit.Btof(on)) }
+func RegionSetOverlap(n *kit.Node, on bool) {
+	kit.SetPropNum(n, "overlap", kit.Btof(on))
+}
 
 // RegionSetResizable allows resizing a region.
-func RegionSetResizable(n *kit.Node, on bool) { kit.SetPropNum(n, "resizable", kit.Btof(on)) }
+func RegionSetResizable(n *kit.Node, on bool) {
+	kit.SetPropNum(n, "resizable", kit.Btof(on))
+}
 
 // ScreenLayout returns the stored layout text.
 func ScreenLayout(n *kit.Node) string {

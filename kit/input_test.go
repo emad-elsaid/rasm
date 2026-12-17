@@ -27,8 +27,16 @@ type eventClass struct {
 	log *eventLog
 }
 
-func (c *eventClass) Press(*InputEvent) int { c.log.press++; return 1 }
-func (c *eventClass) Dbl(*InputEvent) int   { c.log.dbl++; return 1 }
+func (c *eventClass) Press(*InputEvent) int {
+	c.log.press++
+	return 1
+}
+
+func (c *eventClass) Dbl(*InputEvent) int {
+	c.log.dbl++
+	return 1
+}
+
 func (c *eventClass) Release(e *InputEvent) int {
 	c.log.release++
 	if e.Inside {
@@ -36,22 +44,44 @@ func (c *eventClass) Release(e *InputEvent) int {
 	}
 	return 1
 }
-func (c *eventClass) Drag(*InputEvent) int { c.log.motion++; return 1 }
-func (c *eventClass) Key(*InputEvent) int  { c.log.key++; return 1 }
-func (c *eventClass) Cancel()              { c.log.cancelled = true }
-func (c *eventClass) Leave() int           { c.log.leave++; return 1 }
+
+func (c *eventClass) Drag(*InputEvent) int {
+	c.log.motion++
+	return 1
+}
+
+func (c *eventClass) Key(*InputEvent) int {
+	c.log.key++
+	return 1
+}
+
+func (c *eventClass) Cancel() {
+	c.log.cancelled = true
+}
+
+func (c *eventClass) Leave() int {
+	c.log.leave++
+	return 1
+}
 
 type cursorTestClass struct{ Base }
 
-func (*cursorTestClass) Press(*InputEvent) int { return 1 }
-func (*cursorTestClass) Drag(*InputEvent) int  { return 1 }
+func (*cursorTestClass) Press(*InputEvent) int {
+	return 1
+}
+
+func (*cursorTestClass) Drag(*InputEvent) int {
+	return 1
+}
 
 type wheelTestClass struct {
 	Base
 	handle func(*InputEvent) int
 }
 
-func (c *wheelTestClass) Wheel(e *InputEvent) int { return c.handle(e) }
+func (c *wheelTestClass) Wheel(e *InputEvent) int {
+	return c.handle(e)
+}
 
 type menuItemsTestClass struct{ Base }
 
@@ -275,7 +305,10 @@ func TestWheelReachesWidgetThenAncestors(t *testing.T) {
 	testFrame(r)
 	testRD.ClipReset(300, 200)
 	parentWheel := 0
-	root := InitBase(&wheelTestClass{Meta: Metadata{Name: "wheel-parent"}, handle: func(*InputEvent) int { parentWheel++; return 0 }})
+	root := InitBase(&wheelTestClass{Meta: Metadata{Name: "wheel-parent"}, handle: func(*InputEvent) int {
+		parentWheel++
+		return 0
+	}})
 	ctx := NewContext(root)
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
@@ -337,6 +370,7 @@ func TestContextMenuOpenersAreIndependent(t *testing.T) {
 		calls[0]++
 		return nil
 	}
+
 	second.ContextMenuOpener = func(*Context, *Node, []MenuItem, string, string, int, int) *Node {
 		calls[1]++
 		return nil
@@ -527,7 +561,10 @@ func TestWheelFallsBackToDeepestContainer(t *testing.T) {
 	ctx, root, _, _ := inputRig(t)
 	// the widget is interactive; a sibling area is a plain container
 	scrolled := 0
-	view := InitBase(&wheelTestClass{Meta: Metadata{Name: "view-scroller"}, handle: func(*InputEvent) int { scrolled++; return 1 }})
+	view := InitBase(&wheelTestClass{Meta: Metadata{Name: "view-scroller"}, handle: func(*InputEvent) int {
+		scrolled++
+		return 1
+	}})
 	view.X, view.Y, view.W, view.H = 100, 50, 100, 100
 	root.Add(view)
 

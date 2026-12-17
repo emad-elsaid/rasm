@@ -99,6 +99,7 @@ func TestRecentFilesBookkeeping(t *testing.T) {
 	ShellAddRecent("/tmp/a")
 	require.Equal(t, []string{"/tmp/a", "/tmp/b"}, RecentFiles())
 	count := 0
+
 	for _, p := range RecentFiles() {
 		if p == "/tmp/a" {
 			count++

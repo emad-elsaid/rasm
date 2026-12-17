@@ -42,15 +42,24 @@ type InputEvent struct {
 }
 
 // EvShift/EvCtrl/EvAlt are the EV_* macros.
-func EvShift(e *InputEvent) bool { return e.Mods&Shift != 0 }
-func EvCtrl(e *InputEvent) bool  { return e.Mods&Ctrl != 0 }
-func EvAlt(e *InputEvent) bool   { return e.Mods&Alt != 0 }
+func EvShift(e *InputEvent) bool {
+	return e.Mods&Shift != 0
+}
+
+func EvCtrl(e *InputEvent) bool {
+	return e.Mods&Ctrl != 0
+}
+
+func EvAlt(e *InputEvent) bool {
+	return e.Mods&Alt != 0
+}
 
 // KeysymIs is bk_keysym_is: ASCII case-insensitive; both empty match.
 func KeysymIs(keysym, name string) bool {
 	if len(keysym) != len(name) {
 		return false
 	}
+
 	for i := 0; i < len(keysym); i++ {
 		a, b := keysym[i], name[i]
 		if a >= 'A' && a <= 'Z' {
@@ -93,6 +102,7 @@ func ComboParse(combo string) (mods int, keysym string) {
 		if plus < 0 || plus+1 >= len(s) { // "ctrl++": the key is '+'
 			break
 		}
+
 		switch s[:plus] {
 		case "ctrl":
 			mods |= Ctrl
@@ -151,6 +161,7 @@ func deepest(n *Node, x, y int) *Node {
 	if !n.Visible() || !n.Contains(x, y) || n.clipExcludes(x, y) {
 		return nil
 	}
+
 	for _, v := range slices.Backward(n.Kids) {
 		if f := deepest(v, x, y); f != nil {
 			return f
@@ -232,7 +243,9 @@ func (ctx *Context) updateCursor() {
 }
 
 // UpdateCursor is bk_update_cursor, for hosts after a rebuild.
-func (ctx *Context) UpdateCursor() { ctx.updateCursor() }
+func (ctx *Context) UpdateCursor() {
+	ctx.updateCursor()
+}
 
 // continuous is continuous(): a drag with the hidden pointer that
 // wraps at the window edge. Not a finger's.
@@ -287,7 +300,9 @@ func (ctx *Context) armTooltip(target *Node, x, y int) {
 
 // TooltipTimeout shows a due tooltip now: the headless equivalent of the
 // host's delayed timer firing.
-func (ctx *Context) TooltipTimeout() { ctx.tipTimer(ctx.TipSerial) }
+func (ctx *Context) TooltipTimeout() {
+	ctx.tipTimer(ctx.TipSerial)
+}
 
 // tipTimer is the tooltip's delayed show.
 func (ctx *Context) tipTimer(serial int) {
@@ -525,6 +540,7 @@ func (ctx *Context) FocusNode(w Widget) {
 	if n == ctx.Focus || !n.Enabled() {
 		return
 	}
+
 	switch {
 	case n.Has(CapMultilineInput):
 		if ctx.Focus != nil {
@@ -540,7 +556,9 @@ func (ctx *Context) FocusNode(w Widget) {
 }
 
 // KeyTaken is BK_key_taken: the binding acted on the key.
-func (ctx *Context) KeyTaken() { ctx.keyTaken = true }
+func (ctx *Context) KeyTaken() {
+	ctx.keyTaken = true
+}
 
 // ComboMatches is bk_combo_matches.
 func ComboMatches(combo string, mods int, keysym string) bool {
@@ -580,6 +598,7 @@ func (ctx *Context) KeyRelease(keysym string, mods int) int {
 	if n == nil {
 		n = ctx.Hover
 	}
+
 	for ; n != nil; n = n.Parent {
 		if customOf(n) != nil && n.Enabled() {
 			ce := CustomEvent{Type: CustomKeyUp, Mods: mods, Keysym: e.Keysym}
@@ -939,6 +958,7 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 		e := ctx.makeEvent(under, x, y, mods)
 		rawEvent(under, EvPress, mods, &e, 3)
 	}
+
 	inPopup := false
 	for _, p := range ctx.Popups {
 		inPopup = inPopup || p.Contains(x, y)
@@ -947,6 +967,7 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 	if !inPopup {
 		ctx.ClosePopups()
 	}
+
 	for n := range target.Lineage() {
 		if !n.Enabled() || ctx.PopupIndex(n) >= 0 {
 			continue
@@ -1027,6 +1048,7 @@ func (ctx *Context) inKey(text, keysym string, mods int) int {
 	if first == nil {
 		first = start
 	}
+
 	for n := range first.Lineage() {
 		if n.Flags&NFEvents != 0 { // Tk/Qt key bindings see it first
 			nodeEvent(n, EvKey, mods, &e)
@@ -1079,6 +1101,7 @@ func (ctx *Context) inKey(text, keysym string, mods int) int {
 			return 1
 		}
 	}
+
 	for i := range ctx.Keys {
 		if keyModsMatch(mods, &ctx.Keys[i]) && KeysymIs(e.Keysym, ctx.Keys[i].Keysym) {
 			ctx.Emit(nil, EvCall, ctx.Keys[i].Ref, 0, 0)
@@ -1090,7 +1113,9 @@ func (ctx *Context) inKey(text, keysym string, mods int) int {
 
 // nodeKey is bk_node_key: the class's handler, else the value
 // shortcuts.
-func (n *Node) nodeKey(e *InputEvent) bool { return NodeKey(n, e) }
+func (n *Node) nodeKey(e *InputEvent) bool {
+	return NodeKey(n, e)
+}
 
 // wheelTarget is bk_wheel_target: hit_all, else the deepest
 // non-interactive node so containers can scroll.
@@ -1118,6 +1143,7 @@ func (ctx *Context) pointerTarget(x, y int) *Node {
 // region scroll.
 func (ctx *Context) inWheel(x, y, delta int, px float32, mods int, horizontal bool) int {
 	ctx.hideTooltip()
+
 	target := ctx.wheelTarget(x, y)
 	for n := range target.Lineage() {
 		if !n.Enabled() {
@@ -1170,7 +1196,9 @@ const (
 )
 
 // SetScrollPhase is BK_scroll_phase.
-func (ctx *Context) SetScrollPhase(phase int) { ctx.ScrollPhase = phase }
+func (ctx *Context) SetScrollPhase(phase int) {
+	ctx.ScrollPhase = phase
+}
 
 var timeBase = time.Now() // monotonic: the double-click window, as bk_time
 

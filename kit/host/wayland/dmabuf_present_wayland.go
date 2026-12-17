@@ -63,6 +63,7 @@ type dmabufOffer struct {
 // and the device match: "main", "tranche" (hybrid GPU) or "unknown".
 func dmabufNegotiate(o dmabufOffer, vk []vulkan.DmabufFormat, vkDevs []uint64) ([]uint64, string, error) {
 	var vkMods []uint64
+
 	for _, f := range vk {
 		if f.Fourcc == drmFormatARGB8888 {
 			vkMods = f.Modifiers
@@ -81,6 +82,7 @@ func dmabufNegotiate(o dmabufOffer, vk []vulkan.DmabufFormat, vkDevs []uint64) (
 	}
 	sawARGB := false
 	var mods []uint64
+
 	for _, t := range o.Tranches {
 		onVk := !known || t.Device == 0 || slices.Contains(vkDevs, t.Device)
 		for _, f := range t.Formats {
@@ -88,6 +90,7 @@ func dmabufNegotiate(o dmabufOffer, vk []vulkan.DmabufFormat, vkDevs []uint64) (
 				continue
 			}
 			sawARGB = true
+
 			for _, m := range f.Modifiers {
 				if onVk && m != drmModInvalid && slices.Contains(vkMods, m) && !slices.Contains(mods, m) {
 					mods = append(mods, m)
@@ -95,6 +98,7 @@ func dmabufNegotiate(o dmabufOffer, vk []vulkan.DmabufFormat, vkDevs []uint64) (
 			}
 		}
 	}
+
 	switch {
 	case !sawARGB:
 		return nil, "", errNoCompDmabuf
@@ -156,6 +160,7 @@ func (h *hostState) dmaEnsure(win *Window, w, hgt int) *dmabufSet {
 	if src == nil || win.dmaOff {
 		return nil
 	}
+
 	switch {
 	case os.Getenv(dmabufEnv) == "0":
 		h.dmaOffFor(win, src, errDmabufDisabled)
@@ -231,6 +236,7 @@ func (h *hostState) dmaCreate(win *Window, src dmabufSource, s *dmabufSet, mod u
 	s.mod, s.failed = mod, false
 	s.bufs = make([]*wl.Buffer, len(imgs))
 	s.busy = make([]bool, len(imgs))
+
 	s.pending, s.creating = len(imgs), true
 	for i, img := range imgs {
 		done := func(b *wl.Buffer, ok bool) { h.dmaCreated(win, src, s, i, b, ok) }
@@ -238,6 +244,7 @@ func (h *hostState) dmaCreate(win *Window, src dmabufSource, s *dmabufSet, mod u
 			done(nil, false)
 			continue
 		}
+
 		planes := make([]dmabufPlane, len(img.Planes))
 		for j, p := range img.Planes {
 			planes[j] = dmabufPlane{FD: p.FD, Offset: p.Offset, Stride: p.Stride}
@@ -274,6 +281,7 @@ func (h *hostState) dmaCreated(win *Window, src dmabufSource, s *dmabufSet, i in
 func (h *hostState) dmaFinish(win *Window, src dmabufSource, s *dmabufSet) {
 	if s.failed {
 		debugLog("compositor rejected dmabuf modifier %#x", s.mod)
+
 		for _, b := range s.bufs {
 			h.dmabufBufDestroy(b)
 		}
@@ -283,6 +291,7 @@ func (h *hostState) dmaFinish(win *Window, src dmabufSource, s *dmabufSet) {
 		return
 	}
 	s.ready = true
+
 	for i := range win.bufs {
 		win.bufs[i].destroy()
 	}
@@ -299,6 +308,7 @@ func (h *hostState) dmaFinish(win *Window, src dmabufSource, s *dmabufSet) {
 func (h *hostState) dmaFree(win *Window, back gpuFrameSource) {
 	if s := win.dma; s != nil {
 		win.dma = nil
+
 		for _, b := range s.bufs {
 			h.dmabufBufDestroy(b)
 		}
@@ -348,6 +358,7 @@ func (h *hostState) presentDmabuf(win *Window, s *dmabufSet, i int) {
 		return
 	}
 	_ = surface.DamageBuffer(0, 0, int32(s.w), int32(s.h))
+
 	for i := range win.bufs { // shm buffers are stale after a dmabuf frame
 		win.bufs[i].missFull, win.bufs[i].missN = true, 0
 	}

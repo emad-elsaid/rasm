@@ -34,6 +34,7 @@ func newInstance(a *api, wantSurface, validation bool) (instanceResult, error) {
 			return instanceResult{}, fmt.Errorf("%w: enumerate instance extensions: %d", ErrNoVulkan, res)
 		}
 	}
+
 	has := map[string]bool{}
 	for _, e := range exts {
 		has[bytesToString(e.Name[:])] = true
@@ -70,6 +71,7 @@ func newInstance(a *api, wantSurface, validation bool) (instanceResult, error) {
 	}
 	create := func(list []string) int32 {
 		ptrs := make([]*byte, len(list))
+
 		raw := make([]unsafe.Pointer, len(list))
 		for i, n := range list {
 			ptrs[i], _ = syscall.BytePtrFromString(n)
@@ -148,6 +150,7 @@ func hasLayer(a *api, name string) bool {
 	if res := a.enumInstLayers(&count, &layers[0]); res != 0 {
 		return false
 	}
+
 	for _, l := range layers[:count] {
 		if bytesToString(l.LayerName[:]) == name {
 			return true
@@ -217,7 +220,9 @@ func createXlibSurface(a *api, inst uint64, dpy, window uintptr) (uint64, error)
 }
 
 // vkVersion packs a Vulkan version.
-func vkVersion(major, minor uint32) uint32 { return major<<22 | minor<<12 }
+func vkVersion(major, minor uint32) uint32 {
+	return major<<22 | minor<<12
+}
 
 // pickDevice returns the first physical device with a graphics queue and,
 // when a surface is attached, a queue family that can present to it.
@@ -234,6 +239,7 @@ func pickDevice(a *api, inst, surface uint64) (uint64, uint32, uint32, physicalD
 		return 0, 0, 0, physicalDeviceProperties{}, fmt.Errorf("%w: enumerate devices: %d", ErrNoDevice, res)
 	}
 	sawGraphics := false
+
 	for _, phys := range devices[:count] {
 		families := queueFamilies(a, phys)
 		for i, f := range families {
@@ -265,6 +271,7 @@ func presentFamily(a *api, phys, surface uint64, families []queueFamilyPropertie
 	if a.surfaceSupport == nil {
 		return 0, false
 	}
+
 	for i := range families {
 		var supported uint32
 		if res := a.surfaceSupport(phys, uint32(i), surface, &supported); res == 0 && supported != 0 {
@@ -294,6 +301,7 @@ func (b *Backend) createDevice() error {
 	if b.pfam != b.qfam {
 		families = append(families, b.pfam)
 	}
+
 	qcis := make([]deviceQueueCreateInfo, len(families))
 	for i, fam := range families {
 		qcis[i] = deviceQueueCreateInfo{
@@ -310,6 +318,7 @@ func (b *Backend) createDevice() error {
 	}
 	var extPtr []*byte
 	var extNames []unsafe.Pointer
+
 	names := b.deviceExtensions()
 	for _, name := range names {
 		cs, _ := syscall.BytePtrFromString(name)

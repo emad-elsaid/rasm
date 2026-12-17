@@ -19,7 +19,9 @@ func rgb(c core.Color) uint32 {
 	return r<<16 | g<<8 | b
 }
 
-func init() { a11y.Install() }
+func init() {
+	a11y.Install()
+}
 
 func TestBadgeRendersThroughUI(t *testing.T) {
 	accent := core.Color{0.18, 0.55, 0.32, 1}
@@ -51,6 +53,7 @@ func TestBadgeRendersThroughUI(t *testing.T) {
 
 	nodes, _ := a11y.Tree(ctx, "Window")
 	found := false
+
 	for _, n := range nodes {
 		if n.Name == "ready" {
 			require.Equal(t, uint16(kit.RoleStatus), n.Role)

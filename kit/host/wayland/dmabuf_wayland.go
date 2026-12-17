@@ -89,6 +89,7 @@ func (p *dmabufParams) Dispatch(opcode uint32, fd int, data []byte) {
 	done := p.done
 	p.done = nil
 	var buf *wl.Buffer
+
 	switch opcode {
 	case 0: // created(new_id): a server-allocated wl_buffer routed by id
 		if len(data) < 4 {
@@ -122,6 +123,7 @@ func addDmabufFormat(list []dmabufFormat, fourcc uint32, mods ...uint64) []dmabu
 	if i == len(list) {
 		list = append(list, dmabufFormat{Fourcc: fourcc})
 	}
+
 	for _, m := range mods {
 		have := false
 		for _, x := range list[i].Modifiers {
@@ -137,6 +139,7 @@ func addDmabufFormat(list []dmabufFormat, fourcc uint32, mods ...uint64) []dmabu
 // renderableDmabuf keeps the two formats the presenter draws in.
 func renderableDmabuf(in []dmabufFormat) []dmabufFormat {
 	var out []dmabufFormat
+
 	for _, f := range in {
 		if f.Fourcc == drmFormatARGB8888 || f.Fourcc == drmFormatXRGB8888 {
 			out = append(out, dmabufFormat{f.Fourcc, append([]uint64(nil), f.Modifiers...)})
@@ -227,6 +230,7 @@ func (h *hostState) dmabufCreate(w, hgt int, fourcc uint32, modifier uint64, pla
 	if err := ctx.WriteMsg(encodeDmabufCreateParams(d.ID(), p.ID()), nil); err != nil {
 		return nil, err
 	}
+
 	for i, pl := range planes {
 		if err := ctx.WriteMsg(encodeDmabufAdd(p.ID(), uint32(i), pl, modifier), unix.UnixRights(pl.FD)); err != nil {
 			return nil, err
@@ -266,6 +270,7 @@ func (h *hostState) dmabufCreateAsync(w, hgt int, fourcc uint32, modifier uint64
 		ctx.Unregister(p)
 		return err
 	}
+
 	for i, pl := range planes {
 		if err := ctx.WriteMsg(encodeDmabufAdd(p.ID(), uint32(i), pl, modifier), unix.UnixRights(pl.FD)); err != nil {
 			return fail(err)

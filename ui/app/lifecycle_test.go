@@ -84,10 +84,23 @@ type testHostWindow struct {
 	frees int
 }
 
-func (w *testHostWindow) Show()         { w.open = true; w.shows++ }
-func (w *testHostWindow) IsOpen() bool  { return w.open }
-func (w *testHostWindow) Running() bool { return false }
-func (w *testHostWindow) Free()         { w.open = false; w.frees++ }
+func (w *testHostWindow) Show() {
+	w.open = true
+	w.shows++
+}
+
+func (w *testHostWindow) IsOpen() bool {
+	return w.open
+}
+
+func (w *testHostWindow) Running() bool {
+	return false
+}
+
+func (w *testHostWindow) Free() {
+	w.open = false
+	w.frees++
+}
 
 func TestAppCustomWindowLifecycle(t *testing.T) {
 	window := &testHostWindow{}

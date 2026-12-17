@@ -36,6 +36,7 @@ func TestRecordedSequence(t *testing.T) {
 	r.DetachSink()
 
 	ops := rec.Ops()
+
 	kinds := make([]recording.Kind, len(ops))
 	for i, op := range ops {
 		kinds[i] = op.Kind

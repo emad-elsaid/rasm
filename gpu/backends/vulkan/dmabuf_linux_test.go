@@ -52,6 +52,7 @@ func readbackScene(t *testing.T, b *Backend, scene func(gpu.Sink)) []uint32 {
 func importRead(t *testing.T, b *Backend, img DmabufImage) []uint32 {
 	t.Helper()
 	a := b.api
+
 	layouts := make([]subresourceLayout, len(img.Planes))
 	for i, p := range img.Planes {
 		layouts[i] = subresourceLayout{Offset: uint64(p.Offset), RowPitch: uint64(p.Stride)}
@@ -144,6 +145,7 @@ func mmapRead(t *testing.T, img DmabufImage) []uint32 {
 		t.Skipf("dmabuf mmap: %v", err)
 	}
 	defer func() { _ = syscall.Munmap(data) }()
+
 	out := make([]uint32, img.Width*img.Height)
 	for y := range img.Height {
 		row := data[int(p.Offset)+y*int(p.Stride):]
@@ -162,6 +164,7 @@ func freePlanes(imgs []DmabufImage) {
 
 func TestDmabufFormats(t *testing.T) {
 	b := dmabufBackend(t)
+
 	got := map[uint32]int{}
 	for _, f := range b.DmabufFormats() {
 		got[f.Fourcc] = len(f.Modifiers)
@@ -178,6 +181,7 @@ func TestDmabufRender(t *testing.T) {
 	if hasMod(f, modLinear) {
 		lists["linear"] = []uint64{modLinear}
 	}
+
 	for name, mods := range lists {
 		t.Run(name, func(t *testing.T) {
 			imgs, err := b.NewDmabufImages(parityW, parityH, 2, DRMFormatARGB8888, mods)
@@ -185,6 +189,7 @@ func TestDmabufRender(t *testing.T) {
 			defer freePlanes(imgs)
 			defer b.FreeDmabufImages()
 			want := readbackScene(t, b, parityScene)
+
 			for round := range 4 {
 				i := round % 2
 				require.NoError(t, b.UseDmabufImage(i))
@@ -246,6 +251,7 @@ func bigScene(s gpu.Sink) {
 	s.BeginFrame(1920, 1080)
 	s.ClearRect(0, 0, 1920, 1080, [4]float32{0.1, 0.1, 0.1, 1})
 	c := [4]float32{0.2, 0.5, 0.9, 1}
+
 	for i := range 200 {
 		x, y := float32(i%20*90), float32(i/20*100)
 		s.Triangles([][2]float32{{x, y}, {x + 80, y}, {x, y + 90}}, [][4]float32{c, c, c})
@@ -259,6 +265,7 @@ func BenchmarkReadbackFrame(bn *testing.B) {
 	px := make([]uint32, 1920*1080)
 	bigScene(b.Sink())
 	bn.ResetTimer()
+
 	for range bn.N {
 		bigScene(b.Sink())
 		_ = b.ReadFrame(px)
@@ -273,6 +280,7 @@ func BenchmarkDmabufFrame(bn *testing.B) {
 	}
 	defer freePlanes(imgs)
 	bn.ResetTimer()
+
 	for i := range bn.N {
 		_ = b.UseDmabufImage(i % 2)
 		bigScene(b.Sink())
@@ -288,14 +296,21 @@ func TestDmabufFrameTime(t *testing.T) {
 	avg := func(f func(i int)) time.Duration {
 		f(0)
 		start := time.Now()
+
 		for i := range 30 {
 			f(i)
 		}
 		return time.Since(start) / 30
 	}
-	dma := avg(func(i int) { _ = b.UseDmabufImage(i % 2); bigScene(b.Sink()) })
+	dma := avg(func(i int) {
+		_ = b.UseDmabufImage(i % 2)
+		bigScene(b.Sink())
+	})
 	_ = b.UseDmabufImage(-1)
-	rb := avg(func(int) { bigScene(b.Sink()); _ = b.ReadFrame(px) })
+	rb := avg(func(int) {
+		bigScene(b.Sink())
+		_ = b.ReadFrame(px)
+	})
 	t.Logf("1080p per frame: dmabuf %v, readback %v", dma, rb)
 }
 
@@ -307,6 +322,7 @@ func TestDrmDevices(t *testing.T) {
 	}
 	t.Logf("primary %#x render %#x", primary, render)
 	require.True(t, primary != 0 || render != 0)
+
 	for _, dev := range []uint64{primary, render} {
 		if dev == 0 {
 			continue

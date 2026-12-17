@@ -96,6 +96,7 @@ func TestCacheEvictionAndDeleteDropKeys(t *testing.T) {
 	require.Equal(t, 2, c.Len())
 	// the order slice never keeps keys that left the cache
 	require.Len(t, c.order, 2)
+
 	for _, k := range c.order[:cap(c.order)][len(c.order):] {
 		require.Empty(t, k, "vacated order slots are cleared")
 	}

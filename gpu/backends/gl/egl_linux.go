@@ -136,6 +136,7 @@ func (e *eglState) bind() error {
 		purego.RegisterFunc(dst, p)
 		return nil
 	}
+
 	required := []struct {
 		name string
 		dst  any
@@ -154,6 +155,7 @@ func (e *eglState) bind() error {
 			return err
 		}
 	}
+
 	optional := []struct {
 		name string
 		dst  any
@@ -287,6 +289,7 @@ func (e *eglState) gbmPlatformDisplay() (uintptr, string) {
 	if q, err := purego.Dlsym(lib, "gbm_device_destroy"); err == nil && q != 0 {
 		purego.RegisterFunc(&destroy, q)
 	}
+
 	for _, path := range paths {
 		f, err := os.OpenFile(path, os.O_RDWR, 0)
 		if err != nil {
@@ -404,6 +407,7 @@ func (e *eglState) chooseConfig() uintptr {
 		eglRedSize, 8, eglGreenSize, 8, eglBlueSize, 8, eglAlphaSize, 8,
 		eglNone,
 	}
+
 	withSurface := append([]int32{eglSurfaceType, eglPbufferBit}, base...)
 	for _, attrs := range [][]int32{withSurface, base} {
 		var n int32
@@ -429,6 +433,7 @@ func (e *eglState) chooseWindowConfig(visual uint32) uintptr {
 		match := append([]int32{eglNativeVisualID, int32(visual)}, base...)
 		tries = append([][]int32{match}, base)
 	}
+
 	for _, attrs := range tries {
 		var n int32
 		configs := make([]uintptr, 1)
@@ -525,7 +530,9 @@ func (e *eglState) queryString(d uintptr, name int32) string {
 	return frame.CString(e.api.queryString(d, name))
 }
 
-func (e *eglState) lastError() string { return eglError(e.api.getError()) }
+func (e *eglState) lastError() string {
+	return eglError(e.api.getError())
+}
 
 func (e *eglState) destroy() {
 	e.detachWindow()
@@ -561,6 +568,7 @@ func (e *eglState) destroy() {
 // eglError names the common EGL 1.5 errors and falls back to the code.
 func eglError(code int32) string {
 	name := "EGL error"
+
 	switch code {
 	case eglSuccess:
 		name = "EGL_SUCCESS"

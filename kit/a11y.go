@@ -166,14 +166,18 @@ type A11yBridge interface {
 type A11yBridgeFunc func(nodes []A11yNode, focus uint64)
 
 // Update runs f.
-func (f A11yBridgeFunc) Update(nodes []A11yNode, focus uint64) { f(nodes, focus) }
+func (f A11yBridgeFunc) Update(nodes []A11yNode, focus uint64) {
+	f(nodes, focus)
+}
 
 // The C uses the node's address; Go gives every node a creation id, so the
 // tree is deterministic while it lives (deviation: no address in ids).
 var a11ySeq uint64
 
 // NewA11yID allocates a node creation id for the a11y tree.
-func NewA11yID() uint64 { return atomic.AddUint64(&a11ySeq, 1) }
+func NewA11yID() uint64 {
+	return atomic.AddUint64(&a11ySeq, 1)
+}
 
 // A11yHooks define the accessibility lifecycle callbacks.
 type A11yHooks struct {

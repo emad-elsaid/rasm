@@ -67,7 +67,9 @@ type Backend struct {
 
 // New creates a headless GL backend. The frame size comes from
 // Sink.BeginFrame; Config only presizes the offscreen target.
-func New() (*Backend, error) { return NewWithConfig(Config{}) }
+func New() (*Backend, error) {
+	return NewWithConfig(Config{})
+}
 
 // NewWithConfig creates a backend and locks the calling OS thread until
 // Close, so New, Sink calls and Close must stay on one goroutine.
@@ -186,10 +188,14 @@ func (b *Backend) initSink() {
 }
 
 // Sink returns the callbacks to install with gpu.Raster.AttachSink.
-func (b *Backend) Sink() gpu.Sink { return b.sink }
+func (b *Backend) Sink() gpu.Sink {
+	return b.sink
+}
 
 // FrameSize returns the offscreen target size of the last frame.
-func (b *Backend) FrameSize() (int, int) { return b.fw, b.fh }
+func (b *Backend) FrameSize() (int, int) {
+	return b.fw, b.fh
+}
 
 // AttachWindow creates an EGL window surface for an X11 window and makes it
 // current, so Present and ReadSurfacePixels reach the window. display is the
@@ -312,6 +318,7 @@ func (b *Backend) ReadSurfacePixels(dst []uint32) error {
 	}
 	raw := b.surfaceBuf[:n]
 	b.gl.bindFramebuffer(glFramebuffer, 0)
+
 	for i := 0; i < 4 && b.gl.getError() != glNoError; i++ {
 		// drain stale errors so the readback check below is meaningful
 	}
@@ -319,9 +326,11 @@ func (b *Backend) ReadSurfacePixels(dst []uint32) error {
 	if code := b.gl.getError(); code != glNoError {
 		return fmt.Errorf("gl: read window pixels: 0x%04X", code)
 	}
+
 	row := sw * 4
 	for y := range sh {
 		src := raw[(sh-1-y)*row : (sh-y)*row]
+
 		out := dst[y*sw : (y+1)*sw]
 		for x := range out {
 			out[x] = uint32(src[4*x])<<16 | uint32(src[4*x+1])<<8 | uint32(src[4*x+2])
@@ -371,8 +380,10 @@ func (b *Backend) endFrame() {
 		b.gl.bufferData(glArrayBuffer, uintptr(len(data)), data, glDynamicDraw)
 	}
 	b.gl.bindFramebuffer(glFramebuffer, b.fb)
+
 	for _, d := range draws {
 		b.setScissor(d.Scissor)
+
 		switch d.Kind {
 		case frame.DrawClear:
 			b.gl.clearColor(d.Color[0], d.Color[1], d.Color[2], d.Color[3])
@@ -471,6 +482,7 @@ func (b *Backend) ReadPixels(dst []byte) error {
 	if err != nil {
 		return err
 	}
+
 	row := b.fw * 4
 	for y := 0; y < b.fh; y++ {
 		src := raw[(b.fh-1-y)*row : (b.fh-y)*row]
@@ -490,6 +502,7 @@ func (b *Backend) readRGBA() ([]byte, error) {
 	}
 	raw := b.readBuf[:n]
 	b.gl.bindFramebuffer(glFramebuffer, b.fb)
+
 	for i := 0; i < 4 && b.gl.getError() != glNoError; i++ {
 		// drain stale errors so the readback check below is meaningful
 	}
@@ -521,12 +534,15 @@ func (b *Backend) ReadFrame(dst []uint32) error {
 		b.frameBuf = make([]byte, n)
 	}
 	flipped := b.frameBuf[:n]
+
 	row := b.fw * 4
 	for y := 0; y < b.fh; y++ {
 		copy(flipped[y*row:(y+1)*row], raw[(b.fh-1-y)*row:(b.fh-y)*row])
 	}
+
 	for y := 0; y < b.fh; y++ {
 		src := flipped[y*row : (y+1)*row]
+
 		out := dst[y*b.fw : (y+1)*b.fw]
 		for x := range out {
 			out[x] = uint32(src[4*x])<<16 | uint32(src[4*x+1])<<8 | uint32(src[4*x+2])

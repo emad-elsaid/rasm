@@ -15,19 +15,29 @@ type Backend struct {
 }
 
 // Available is always false outside the browser.
-func Available() bool { return false }
+func Available() bool {
+	return false
+}
 
 // New always returns ErrUnsupported on a non-JS build.
-func New(canvasID string) (*Backend, error) { return nil, ErrUnsupported }
+func New(canvasID string) (*Backend, error) {
+	return nil, ErrUnsupported
+}
 
 // NewWithConfig always returns ErrUnsupported on a non-JS build.
-func NewWithConfig(cfg Config) (*Backend, error) { return nil, ErrUnsupported }
+func NewWithConfig(cfg Config) (*Backend, error) {
+	return nil, ErrUnsupported
+}
 
 // NewFromElement always returns ErrUnsupported on a non-JS build.
-func NewFromElement(el any) (*Backend, error) { return nil, ErrUnsupported }
+func NewFromElement(el any) (*Backend, error) {
+	return nil, ErrUnsupported
+}
 
 // NewFromElementWithConfig always returns ErrUnsupported on a non-JS build.
-func NewFromElementWithConfig(el any, cfg Config) (*Backend, error) { return nil, ErrUnsupported }
+func NewFromElementWithConfig(el any, cfg Config) (*Backend, error) {
+	return nil, ErrUnsupported
+}
 
 // Sink returns the empty callback set of a backend that cannot draw.
 func (b *Backend) Sink() gpu.Sink {

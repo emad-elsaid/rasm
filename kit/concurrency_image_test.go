@@ -38,6 +38,7 @@ func writeTestGIF(t *testing.T) string {
 
 func TestConcurrentImageFrames(t *testing.T) {
 	path := writeTestGIF(t)
+
 	var wg sync.WaitGroup
 	for range 4 {
 		wg.Go(func() {
@@ -48,6 +49,7 @@ func TestConcurrentImageFrames(t *testing.T) {
 			root.Add(img)
 			ctx := kit.NewContext(root)
 			defer ctx.Free()
+
 			r := gpu.NewRaster(64, 64)
 			for f := range 10 {
 				ctx.Render(r, 64, 64, f == 0)

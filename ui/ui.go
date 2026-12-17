@@ -21,7 +21,9 @@ const (
 type Color = core.Color
 
 // Color3 is an opaque RGB color.
-func Color3(r, g, b float32) Color { return core.Color3(r, g, b) }
+func Color3(r, g, b float32) Color {
+	return core.Color3(r, g, b)
+}
 
 // Opts is the property set every component shares.
 type Opts = core.Opts
@@ -36,39 +38,59 @@ type StackOpts = core.StackOpts
 type Handlers = core.Handlers
 
 // On adds h to the node's callbacks.
-func On(n *kit.Node, h Handlers) { core.On(n, h) }
+func On(n *kit.Node, h Handlers) {
+	core.On(n, h)
+}
 
 // MotionOf is the motion metadata Opts stored on n, or nil.
-func MotionOf(n *kit.Node) *Motion { return core.MotionOf(n) }
+func MotionOf(n *kit.Node) *Motion {
+	return core.MotionOf(n)
+}
 
 // Bind installs the context-level dispatcher (menu callables and
 // hotkeys).
-func Bind(ctx *kit.Context) { core.Bind(ctx) }
+func Bind(ctx *kit.Context) {
+	core.Bind(ctx)
+}
 
 // Unbind stops context-level event delivery for ctx.
-func Unbind(ctx *kit.Context) { core.Unbind(ctx) }
+func Unbind(ctx *kit.Context) {
+	core.Unbind(ctx)
+}
 
 // Replace puts new where old is among parent's children and returns new,
 // or nil when old is not a child.
-func Replace(parent, old, new *kit.Node) *kit.Node { return core.Replace(parent, old, new) }
+func Replace(parent, old, new *kit.Node) *kit.Node {
+	return core.Replace(parent, old, new)
+}
 
 // Click invokes n's OnClick as the upstream Button.click does, when n is
 // enabled.
-func Click(n *kit.Node) { core.Click(n) }
+func Click(n *kit.Node) {
+	core.Click(n)
+}
 
 // -- containers --------------------------------------------------------
 
 // Column stacks its children vertically.
-func Column(children ...*kit.Node) *kit.Node { return core.Column(children...) }
+func Column(children ...*kit.Node) *kit.Node {
+	return core.Column(children...)
+}
 
 // ColumnWith stacks children with options.
-func ColumnWith(o StackOpts, children ...*kit.Node) *kit.Node { return core.ColumnWith(o, children...) }
+func ColumnWith(o StackOpts, children ...*kit.Node) *kit.Node {
+	return core.ColumnWith(o, children...)
+}
 
 // Row lays its children out horizontally.
-func Row(children ...*kit.Node) *kit.Node { return core.Row(children...) }
+func Row(children ...*kit.Node) *kit.Node {
+	return core.Row(children...)
+}
 
 // RowWith lays out children with options.
-func RowWith(o StackOpts, children ...*kit.Node) *kit.Node { return core.RowWith(o, children...) }
+func RowWith(o StackOpts, children ...*kit.Node) *kit.Node {
+	return core.RowWith(o, children...)
+}
 
 // SplitOpts is Split.
 type SplitOpts = core.SplitOpts
@@ -79,25 +101,35 @@ func Split(left, right *kit.Node, opts ...SplitOpts) *kit.Node {
 }
 
 // Box is a padded column on the theme's box background.
-func Box(children ...*kit.Node) *kit.Node { return core.Box(children...) }
+func Box(children ...*kit.Node) *kit.Node {
+	return core.Box(children...)
+}
 
 // BoxWith creates a box with options.
-func BoxWith(o StackOpts, children ...*kit.Node) *kit.Node { return core.BoxWith(o, children...) }
+func BoxWith(o StackOpts, children ...*kit.Node) *kit.Node {
+	return core.BoxWith(o, children...)
+}
 
 // GridOpts is Grid.
 type GridOpts = core.GridOpts
 
 // Grid flows its children through Columns equal-width columns.
-func Grid(children ...*kit.Node) *kit.Node { return core.Grid(children...) }
+func Grid(children ...*kit.Node) *kit.Node {
+	return core.Grid(children...)
+}
 
 // GridWith creates a grid with options.
-func GridWith(o GridOpts, children ...*kit.Node) *kit.Node { return core.GridWith(o, children...) }
+func GridWith(o GridOpts, children ...*kit.Node) *kit.Node {
+	return core.GridWith(o, children...)
+}
 
 // PanelOpts is Panel.
 type PanelOpts = core.PanelOpts
 
 // Panel is a collapsible panel.
-func Panel(title string, children ...*kit.Node) *kit.Node { return core.Panel(title, children...) }
+func Panel(title string, children ...*kit.Node) *kit.Node {
+	return core.Panel(title, children...)
+}
 
 // PanelWith creates a panel with options.
 func PanelWith(title string, o PanelOpts, children ...*kit.Node) *kit.Node {
@@ -105,25 +137,39 @@ func PanelWith(title string, o PanelOpts, children ...*kit.Node) *kit.Node {
 }
 
 // PanelBody is the node that holds a panel's children.
-func PanelBody(panel *kit.Node) *kit.Node { return core.PanelBody(panel) }
+func PanelBody(panel *kit.Node) *kit.Node {
+	return core.PanelBody(panel)
+}
 
 // PanelTitle is upstream's Panel.title.
-func PanelTitle(panel *kit.Node) string { return core.PanelTitle(panel) }
+func PanelTitle(panel *kit.Node) string {
+	return core.PanelTitle(panel)
+}
 
 // PanelCollapsed is upstream's Panel.collapsed.
-func PanelCollapsed(panel *kit.Node) bool { return core.PanelCollapsed(panel) }
+func PanelCollapsed(panel *kit.Node) bool {
+	return core.PanelCollapsed(panel)
+}
 
 // SetPanelCollapsed is upstream's Panel.collapsed setter.
-func SetPanelCollapsed(panel *kit.Node, collapsed bool) { core.SetPanelCollapsed(panel, collapsed) }
+func SetPanelCollapsed(panel *kit.Node, collapsed bool) {
+	core.SetPanelCollapsed(panel, collapsed)
+}
 
 // TogglePanel flips the panel's open state.
-func TogglePanel(panel *kit.Node) { core.TogglePanel(panel) }
+func TogglePanel(panel *kit.Node) {
+	core.TogglePanel(panel)
+}
 
 // PanelPinned is upstream's Panel.pinned.
-func PanelPinned(panel *kit.Node) bool { return core.PanelPinned(panel) }
+func PanelPinned(panel *kit.Node) bool {
+	return core.PanelPinned(panel)
+}
 
 // SetPanelPinned is upstream's Panel.pinned setter.
-func SetPanelPinned(panel *kit.Node, pinned bool) { core.SetPanelPinned(panel, pinned) }
+func SetPanelPinned(panel *kit.Node, pinned bool) {
+	core.SetPanelPinned(panel, pinned)
+}
 
 // Tab is one Tabs page.
 type Tab = core.Tab
@@ -132,31 +178,45 @@ type Tab = core.Tab
 type TabsOpts = core.TabsOpts
 
 // Tabs is a tab strip over pages; the current page shows below it.
-func Tabs(pages []Tab, opts ...TabsOpts) *kit.Node { return core.Tabs(pages, opts...) }
+func Tabs(pages []Tab, opts ...TabsOpts) *kit.Node {
+	return core.Tabs(pages, opts...)
+}
 
 // TabsCurrent is upstream's Tabs.current.
-func TabsCurrent(tabs *kit.Node) int { return core.TabsCurrent(tabs) }
+func TabsCurrent(tabs *kit.Node) int {
+	return core.TabsCurrent(tabs)
+}
 
 // TabsTitles is upstream's Tabs.titles.
-func TabsTitles(tabs *kit.Node) []string { return core.TabsTitles(tabs) }
+func TabsTitles(tabs *kit.Node) []string {
+	return core.TabsTitles(tabs)
+}
 
 // TabsPage is upstream's Tabs.page(): the current page node.
-func TabsPage(tabs *kit.Node) *kit.Node { return core.TabsPage(tabs) }
+func TabsPage(tabs *kit.Node) *kit.Node {
+	return core.TabsPage(tabs)
+}
 
 // TabsSelect shows page i and calls its OnChange.
-func TabsSelect(tabs *kit.Node, i int) { core.TabsSelect(tabs, i) }
+func TabsSelect(tabs *kit.Node, i int) {
+	core.TabsSelect(tabs, i)
+}
 
 // SideTab is one SideTabs page.
 type SideTab = core.SideTab
 
 // SideTabs is the properties editor's icon tab strip on the left.
-func SideTabs(pages []SideTab, opts ...TabsOpts) *kit.Node { return core.SideTabs(pages, opts...) }
+func SideTabs(pages []SideTab, opts ...TabsOpts) *kit.Node {
+	return core.SideTabs(pages, opts...)
+}
 
 // SidebarOpts is Sidebar.
 type SidebarOpts = core.SidebarOpts
 
 // Sidebar is an editor's N-panel.
-func Sidebar(panels []*kit.Node, opts ...SidebarOpts) *kit.Node { return core.Sidebar(panels, opts...) }
+func Sidebar(panels []*kit.Node, opts ...SidebarOpts) *kit.Node {
+	return core.Sidebar(panels, opts...)
+}
 
 // ScrollOpts is ScrollView.
 type ScrollOpts = core.ScrollOpts
@@ -167,10 +227,14 @@ func ScrollView(child *kit.Node, opts ...ScrollOpts) *kit.Node {
 }
 
 // ScrollViewScroll is upstream's ScrollView.scroll (pixels).
-func ScrollViewScroll(n *kit.Node) int { return core.ScrollViewScroll(n) }
+func ScrollViewScroll(n *kit.Node) int {
+	return core.ScrollViewScroll(n)
+}
 
 // SetScrollViewScroll is upstream's scroll setter.
-func SetScrollViewScroll(n *kit.Node, px int) { core.SetScrollViewScroll(n, px) }
+func SetScrollViewScroll(n *kit.Node, px int) {
+	core.SetScrollViewScroll(n, px)
+}
 
 // -- app ---------------------------------------------------------------
 

@@ -183,6 +183,7 @@ func (b *Backend) markDirtyRect(t *texture, x, y, w, h int, pix []byte, pitch in
 		x < 0 || y < 0 || x+w > t.w || y+h > t.h {
 		return
 	}
+
 	t.dirty = t.dirty[:0]
 	for row := range h {
 		t.dirty = append(t.dirty, pix[(y+row)*pitch+x*4:(y+row)*pitch+x*4+w*4]...)
@@ -206,6 +207,7 @@ func (b *Backend) recordUploads() {
 	}
 	var jobs []upload
 	total := 0
+
 	for _, t := range all {
 		if t == nil || len(t.dirty) == 0 {
 			continue
@@ -220,10 +222,12 @@ func (b *Backend) recordUploads() {
 		b.err = err
 		return
 	}
+
 	staged := unsafe.Slice((*byte)(b.stagingPtr), b.stagingCap)
 	for _, j := range jobs {
 		copy(staged[j.off:], j.t.dirty)
 	}
+
 	for _, j := range jobs {
 		t := j.t
 		barrier := b.imageBarrier(t.image, t.layout, vkImageLayoutTransferDst)
@@ -497,6 +501,7 @@ func (b *Backend) retire(slot int) {
 func (b *Backend) compactTextures() {
 	b.slotsDirty = false
 	next := make([]*texture, 0, len(b.textures))
+
 	remap := make([]int, len(b.textures))
 	for i, t := range b.textures {
 		if t == nil {
@@ -523,6 +528,7 @@ func (b *Backend) compactTextures() {
 			e.slot = remap[e.slot]
 		}
 	})
+
 	for i := range b.atlasPages {
 		if s := b.atlasPages[i].slot; s >= 0 && s < len(remap) && remap[s] >= 0 {
 			b.atlasPages[i].slot = remap[s]

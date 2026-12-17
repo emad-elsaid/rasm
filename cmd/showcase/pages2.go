@@ -254,6 +254,7 @@ func (d *demo) editorsPage() *kit.Node {
 			d.flash("normal → %.2f %.2f %.2f", v[0], v[1], v[2])
 		},
 	})
+
 	bins := make([]float64, 64)
 	for i := range bins {
 		x := float64(i) / float64(len(bins)-1)
@@ -289,6 +290,7 @@ func (d *demo) editorsPage() *kit.Node {
 
 func (d *demo) motionPage() *kit.Node {
 	eases := []string{"linear", "easeIn", "easeOut", "easeInOut", "backOut", "elasticOut"}
+
 	bars := make([]*kit.Node, 0, len(eases))
 	for _, name := range eases {
 		bars = append(bars, ui.ColumnWith(ui.StackOpts{Spacing: new(4)},
@@ -305,6 +307,7 @@ func (d *demo) motionPage() *kit.Node {
 	)
 
 	colors := make([]*kit.Node, 0, 4)
+
 	pairs := [][2]string{
 		{"#ff5a5f", "#2ec4b6"},
 		{"#ff9f1c", "#5f0f40"},
@@ -372,6 +375,7 @@ func (d *demo) motionPage() *kit.Node {
 			Fixed: true,
 			OnChange: func(v string) {
 				scale := 1.0
+
 				switch v {
 				case "0.5×":
 					scale = 0.5

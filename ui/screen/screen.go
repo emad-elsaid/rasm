@@ -76,6 +76,7 @@ func Screen(o ScreenOpts, areas ...*kit.Node) *kit.Node {
 		newIsFirst = kitFactor > 0.5
 	}
 	var current *kit.Node
+
 	for _, tpl := range areas {
 		if tpl == nil {
 			continue
@@ -157,6 +158,7 @@ func AreaByEditor(s *kit.Node, editor string) *kit.Node {
 // AreasByEditor is every area showing editor.
 func AreasByEditor(s *kit.Node, editor string) []*kit.Node {
 	var out []*kit.Node
+
 	for _, a := range ScreenAreas(s) {
 		if a.Text == editor {
 			out = append(out, a)
@@ -193,7 +195,9 @@ func CreateArea(s *kit.Node, editor string, axis int, factor float32) *kit.Node 
 }
 
 // JoinArea makes gone join into keep along their shared edge.
-func JoinArea(keep, gone *kit.Node) bool { return screen.AreaJoin(keep, gone) }
+func JoinArea(keep, gone *kit.Node) bool {
+	return screen.AreaJoin(keep, gone)
+}
 
 // DockArea moves area beside target (or into it with DockCenter).
 func DockArea(area, target *kit.Node, where int, factor float32) bool {
@@ -201,10 +205,14 @@ func DockArea(area, target *kit.Node, where int, factor float32) bool {
 }
 
 // SwapArea trades the two areas' places.
-func SwapArea(a, b *kit.Node) bool { return screen.AreaSwap(a, b) }
+func SwapArea(a, b *kit.Node) bool {
+	return screen.AreaSwap(a, b)
+}
 
 // CloseArea lets a neighbor take the area's place.
-func CloseArea(area *kit.Node) bool { return screen.AreaClose(area) }
+func CloseArea(area *kit.Node) bool {
+	return screen.AreaClose(area)
+}
 
 // ScreenLayout is the arrangement as JSON text; store it to restore.
 func ScreenLayout(s *kit.Node) string {
@@ -297,6 +305,7 @@ func Area(editor string, body *kit.Node, o AreaOpts, regions ...RegionSpec) *kit
 	if body != nil {
 		n.Add(body)
 	}
+
 	for _, r := range regions {
 		if r.Node != nil {
 			Region(r.Node, r.RegionOpts)
@@ -331,6 +340,7 @@ func moveArea(tpl, dst *kit.Node) {
 	} else {
 		dst.User = nil // no stale facade data from an earlier template
 	}
+
 	for _, c := range append([]*kit.Node(nil), tpl.Kids...) {
 		dst.Add(c)
 	}
@@ -369,7 +379,9 @@ func SetAreaEditor(a *kit.Node, editor string) {
 }
 
 // AreaScreen is the screen the area is on, or nil.
-func AreaScreen(a *kit.Node) *kit.Node { return screen.ScreenOf(a) }
+func AreaScreen(a *kit.Node) *kit.Node {
+	return screen.ScreenOf(a)
+}
 
 // AreaRegionOf is the area's child of a region type ("window" for main).
 func AreaRegionOf(a *kit.Node, region string) *kit.Node {
@@ -410,28 +422,44 @@ func RestoreArea(a *kit.Node) {
 }
 
 // RegionName is the node's region type, "" when it is not a region.
-func RegionName(n *kit.Node) string { return screen.RegionGetName(n) }
+func RegionName(n *kit.Node) string {
+	return screen.RegionGetName(n)
+}
 
 // RegionSide is the region's side name.
-func RegionSide(n *kit.Node) string { return screen.RegionGetSide(n) }
+func RegionSide(n *kit.Node) string {
+	return screen.RegionGetSide(n)
+}
 
 // RegionHotkey is the region's toggle key.
-func RegionHotkey(n *kit.Node) string { return screen.RegionGetHotkey(n) }
+func RegionHotkey(n *kit.Node) string {
+	return screen.RegionGetHotkey(n)
+}
 
 // RegionSize is the region's size across its area.
-func RegionSize(n *kit.Node) int { return screen.RegionSize(n) }
+func RegionSize(n *kit.Node) int {
+	return screen.RegionSize(n)
+}
 
 // RegionHidden reports whether the user hid the region.
-func RegionHidden(n *kit.Node) bool { return screen.RegionHidden(n) }
+func RegionHidden(n *kit.Node) bool {
+	return screen.RegionHidden(n)
+}
 
 // RegionOverlap reports whether the region floats over the main view.
-func RegionOverlap(n *kit.Node) bool { return screen.RegionOverlap(n) }
+func RegionOverlap(n *kit.Node) bool {
+	return screen.RegionOverlap(n)
+}
 
 // RegionResizable reports whether the user may drag the region.
-func RegionResizable(n *kit.Node) bool { return screen.RegionResizable(n) }
+func RegionResizable(n *kit.Node) bool {
+	return screen.RegionResizable(n)
+}
 
 // RegionMaxSize is the region's user-resize limit, 0 for none.
-func RegionMaxSize(n *kit.Node) int { return screen.RegionMaxSize(n) }
+func RegionMaxSize(n *kit.Node) int {
+	return screen.RegionMaxSize(n)
+}
 
 func setResize(n *kit.Node, cb func(size int, hidden bool)) {
 	if n == nil || cb == nil {

@@ -27,10 +27,14 @@ func NewHeadlessSurface(w, h int) *HeadlessSurface {
 }
 
 // Size returns the surface size.
-func (s *HeadlessSurface) Size() (int, int) { return s.w, s.h }
+func (s *HeadlessSurface) Size() (int, int) {
+	return s.w, s.h
+}
 
 // Resize changes the surface size.
-func (s *HeadlessSurface) Resize(w, h int) { s.w, s.h = max(1, w), max(1, h) }
+func (s *HeadlessSurface) Resize(w, h int) {
+	s.w, s.h = max(1, w), max(1, h)
+}
 
 // Present keeps the last presented raster.
 func (s *HeadlessSurface) Present(_ []Rect, r *gpu.Raster) {
@@ -39,12 +43,18 @@ func (s *HeadlessSurface) Present(_ []Rect, r *gpu.Raster) {
 }
 
 // Raster returns the last presented raster.
-func (s *HeadlessSurface) Raster() *gpu.Raster { return s.raster }
+func (s *HeadlessSurface) Raster() *gpu.Raster {
+	return s.raster
+}
 
 // Frames reports how many times Present ran.
-func (s *HeadlessSurface) Frames() int { return s.frames }
+func (s *HeadlessSurface) Frames() int {
+	return s.frames
+}
 
 // Close drops the presented raster.
-func (s *HeadlessSurface) Close() { s.raster = nil }
+func (s *HeadlessSurface) Close() {
+	s.raster = nil
+}
 
 var _ Surface = (*HeadlessSurface)(nil)

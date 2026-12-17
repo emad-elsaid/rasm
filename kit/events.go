@@ -36,7 +36,9 @@ type ChangeEvent struct {
 	Item any // the host item, for tree/list changes
 }
 
-func (ChangeEvent) EventKind() EventKind { return EvChange }
+func (ChangeEvent) EventKind() EventKind {
+	return EvChange
+}
 
 // ToggleEvent is EvToggle. Column >= 0 is a tree toggle column; Column
 // -1 is a panel pin or a tree expand/collapse, by class.
@@ -47,7 +49,9 @@ type ToggleEvent struct {
 	Item   any
 }
 
-func (ToggleEvent) EventKind() EventKind { return EvToggle }
+func (ToggleEvent) EventKind() EventKind {
+	return EvToggle
+}
 
 // MoveEvent is EvMove: a row moved from one index to another.
 type MoveEvent struct {
@@ -55,7 +59,9 @@ type MoveEvent struct {
 	From, To int
 }
 
-func (MoveEvent) EventKind() EventKind { return EvMove }
+func (MoveEvent) EventKind() EventKind {
+	return EvMove
+}
 
 // RenameEvent is EvRename: a row's new text.
 type RenameEvent struct {
@@ -64,7 +70,9 @@ type RenameEvent struct {
 	Text string
 }
 
-func (RenameEvent) EventKind() EventKind { return EvRename }
+func (RenameEvent) EventKind() EventKind {
+	return EvRename
+}
 
 // ActivateEvent is EvActivate: a row was activated (double-click/Return).
 type ActivateEvent struct {
@@ -72,7 +80,9 @@ type ActivateEvent struct {
 	Index int
 }
 
-func (ActivateEvent) EventKind() EventKind { return EvActivate }
+func (ActivateEvent) EventKind() EventKind {
+	return EvActivate
+}
 
 // ClickEvent is EvClick: a button or row was clicked.
 type ClickEvent struct {
@@ -80,7 +90,9 @@ type ClickEvent struct {
 	Index float64
 }
 
-func (ClickEvent) EventKind() EventKind { return EvClick }
+func (ClickEvent) EventKind() EventKind {
+	return EvClick
+}
 
 // SubmitEvent is EvSubmit: a text field was confirmed.
 type SubmitEvent struct {
@@ -88,17 +100,23 @@ type SubmitEvent struct {
 	A, B float64
 }
 
-func (SubmitEvent) EventKind() EventKind { return EvSubmit }
+func (SubmitEvent) EventKind() EventKind {
+	return EvSubmit
+}
 
 // BrowseEvent is EvBrowse: a path field's browse button.
 type BrowseEvent struct{ N *Node }
 
-func (BrowseEvent) EventKind() EventKind { return EvBrowse }
+func (BrowseEvent) EventKind() EventKind {
+	return EvBrowse
+}
 
 // ViewEvent is EvView: a scrolled view moved.
 type ViewEvent struct{ N *Node }
 
-func (ViewEvent) EventKind() EventKind { return EvView }
+func (ViewEvent) EventKind() EventKind {
+	return EvView
+}
 
 // ScrollEvent is EvScroll: a scrollbar request. Mode 0 moveto (Amount is
 // the fraction), 1 units, 2 pages.
@@ -108,7 +126,9 @@ type ScrollEvent struct {
 	Amount float64
 }
 
-func (ScrollEvent) EventKind() EventKind { return EvScroll }
+func (ScrollEvent) EventKind() EventKind {
+	return EvScroll
+}
 
 // ConfigureEvent is EvConfigure: the node's geometry changed.
 type ConfigureEvent struct {
@@ -116,7 +136,9 @@ type ConfigureEvent struct {
 	W, H int
 }
 
-func (ConfigureEvent) EventKind() EventKind { return EvConfigure }
+func (ConfigureEvent) EventKind() EventKind {
+	return EvConfigure
+}
 
 // AreaEvent is EvArea: a screen area notice.
 type AreaEvent struct {
@@ -124,7 +146,9 @@ type AreaEvent struct {
 	A, B int
 }
 
-func (AreaEvent) EventKind() EventKind { return EvArea }
+func (AreaEvent) EventKind() EventKind {
+	return EvArea
+}
 
 // ResizeEvent is EvResize: an area's region was resized.
 type ResizeEvent struct {
@@ -133,7 +157,9 @@ type ResizeEvent struct {
 	Active bool
 }
 
-func (ResizeEvent) EventKind() EventKind { return EvResize }
+func (ResizeEvent) EventKind() EventKind {
+	return EvResize
+}
 
 // GestureEvent is EvGesture.
 type GestureEvent struct {
@@ -144,7 +170,9 @@ type GestureEvent struct {
 	X, Y   int
 }
 
-func (GestureEvent) EventKind() EventKind { return EvGesture }
+func (GestureEvent) EventKind() EventKind {
+	return EvGesture
+}
 
 // KeyEvent is EvKey: a key press. Releases arrive as KeyReleaseEvent.
 type KeyEvent struct {
@@ -155,7 +183,9 @@ type KeyEvent struct {
 	Down   bool
 }
 
-func (KeyEvent) EventKind() EventKind { return EvKey }
+func (KeyEvent) EventKind() EventKind {
+	return EvKey
+}
 
 // KeyReleaseEvent is EvKeyRelease.
 type KeyReleaseEvent struct {
@@ -164,7 +194,9 @@ type KeyReleaseEvent struct {
 	Mods   int
 }
 
-func (KeyReleaseEvent) EventKind() EventKind { return EvKeyRelease }
+func (KeyReleaseEvent) EventKind() EventKind {
+	return EvKeyRelease
+}
 
 // WheelEvent is EvWheel: Delta is the discrete steps, Precise the
 // fractional distance; Lx, Ly are relative to the node.
@@ -178,7 +210,9 @@ type WheelEvent struct {
 	Lx, Ly  int
 }
 
-func (WheelEvent) EventKind() EventKind { return EvWheel }
+func (WheelEvent) EventKind() EventKind {
+	return EvWheel
+}
 
 // PointerEvent is a raw pointer event (press, release, double,
 // motion, enter, leave); Kind says which.
@@ -190,7 +224,9 @@ type PointerEvent struct {
 	X, Y   int
 }
 
-func (e PointerEvent) EventKind() EventKind { return e.Kind }
+func (e PointerEvent) EventKind() EventKind {
+	return e.Kind
+}
 
 // CallEvent is EvCall: a menu item or hotkey invoked a callable.
 type CallEvent struct {
@@ -198,7 +234,9 @@ type CallEvent struct {
 	Fn any
 }
 
-func (CallEvent) EventKind() EventKind { return EvCall }
+func (CallEvent) EventKind() EventKind {
+	return EvCall
+}
 
 // RawEvent carries a kind with no typed payload yet (accessibility).
 type RawEvent struct {
@@ -208,7 +246,9 @@ type RawEvent struct {
 	A, B float64
 }
 
-func (e RawEvent) EventKind() EventKind { return e.Kind }
+func (e RawEvent) EventKind() EventKind {
+	return e.Kind
+}
 
 // NewEvent builds the typed event for a raw (kind, ref, a, b) payload.
 // Hosts and ports that still carry the C tuple use it; new code sets

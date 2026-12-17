@@ -25,11 +25,28 @@ type dialogWindow struct {
 	freed  int
 }
 
-func (w *dialogWindow) Show()        { w.open = true; w.shown++ }
-func (w *dialogWindow) IsOpen() bool { return w.open }
-func (w *dialogWindow) Pump() int    { w.pumped++; return 0 }
-func (w *dialogWindow) Close()       { w.open = false; w.closed++ }
-func (w *dialogWindow) Free()        { w.freed++ }
+func (w *dialogWindow) Show() {
+	w.open = true
+	w.shown++
+}
+
+func (w *dialogWindow) IsOpen() bool {
+	return w.open
+}
+
+func (w *dialogWindow) Pump() int {
+	w.pumped++
+	return 0
+}
+
+func (w *dialogWindow) Close() {
+	w.open = false
+	w.closed++
+}
+
+func (w *dialogWindow) Free() {
+	w.freed++
+}
 
 func TestFileDialogPumpStops(t *testing.T) {
 	window := &dialogWindow{}

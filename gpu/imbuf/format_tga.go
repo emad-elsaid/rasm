@@ -70,6 +70,7 @@ func tgaConfig(d []byte) (t tgaHeader, data int, ok bool) {
 	} else if t.first != 0 || t.length != 0 || t.bits != 0 {
 		return t, 0, false
 	}
+
 	switch t.typ | 8 {
 	case 9: // colormapped: one-byte indices (Wuffs checks no depth here)
 	case 10: // truecolor
@@ -101,13 +102,16 @@ func tgaPalette(d []byte, t tgaHeader, p int) []uint32 {
 	if t.cmap == 0 {
 		return pal // Wuffs leaves its palette zeroed: transparent black
 	}
+
 	for i := range pal {
 		pal[i] = 0xFF000000
 	}
+
 	eb := (t.bits + 7) / 8
 	for i := 0; i < t.length; i++ {
 		e := d[p+i*eb:]
 		var r, g, b, a uint8
+
 		switch t.bits {
 		case 15, 16:
 			v := binary.LittleEndian.Uint16(e)
@@ -218,6 +222,7 @@ func decodeTGA(d []byte) *ImBuf {
 		}
 		return ib
 	}
+
 	i := 0
 	for i < n {
 		if p >= len(d) {
@@ -238,12 +243,14 @@ func decodeTGA(d []byte) *ImBuf {
 				return nil
 			}
 			p += adv
+
 			for range cnt {
 				put(i, px)
 				i++
 			}
 			continue
 		}
+
 		for range cnt {
 			px, adv, ok := tgaPixel(d, t, pal, p)
 			if !ok {

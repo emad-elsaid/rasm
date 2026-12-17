@@ -110,6 +110,7 @@ func texCopy(t *texture, x, y, w, h int, src []byte, pitch int) bool {
 			return false
 		}
 	}
+
 	for row := 0; row < h; row++ {
 		off := (sy+row)*pitch + sx*4
 		dst := t.rgba[((y+row)*t.w+x)*4 : ((y+row)*t.w+x+w)*4]
@@ -250,6 +251,7 @@ func texSample(t *texture, u, v float32, nearest bool) (out [4]float32) {
 	if nearest {
 		x := clampi(int(floorf(u*float32(t.w))), 0, t.w-1)
 		y := clampi(int(floorf(v*float32(t.h))), 0, t.h-1)
+
 		p := t.rgba[(y*t.w+x)*4 : (y*t.w+x)*4+4]
 		for k := range 4 {
 			out[k] = float32(p[k]) * (1.0 / 255.0) // C multiplies by the float32 reciprocal
@@ -266,6 +268,7 @@ func texSample(t *texture, u, v float32, nearest bool) (out [4]float32) {
 	p00, p10 := r0[x0*4:], r0[x1*4:]
 	p01, p11 := r1[x0*4:], r1[x1*4:]
 	w00, w10 := (1-ax)*(1-ay), ax*(1-ay)
+
 	w01, w11 := (1-ax)*ay, ax*ay
 	for k := range 4 {
 		out[k] = (float32(p00[k])*w00 + float32(p10[k])*w10 +
@@ -321,6 +324,7 @@ func (r *Raster) meshTriangle(va, vb, vc *MeshVertex, ox, oy float32,
 		v[1], v[2] = v[2], v[1]
 		area = -area
 	}
+
 	mnx, mxx, mny, mxy := X[0], X[0], Y[0], Y[0]
 	for i := 1; i < 3; i++ {
 		mnx = min(mnx, X[i])
@@ -342,6 +346,7 @@ func (r *Raster) meshTriangle(va, vb, vc *MeshVertex, ox, oy float32,
 	var A, B, E0 [3]int64
 	var bias [3]int64
 	px0, py0 := int64(x0)*256+128, int64(y0)*256+128
+
 	for k := range 3 {
 		a, b := (k+1)%3, (k+2)%3
 		dx, dy := X[b]-X[a], Y[b]-Y[a]
@@ -355,6 +360,7 @@ func (r *Raster) meshTriangle(va, vb, vc *MeshVertex, ox, oy float32,
 			bias[k] = -1
 		}
 	}
+
 	var col [3][4]float32
 	for i := range 3 {
 		col[i] = colUnpack(v[i].Col)
@@ -367,6 +373,7 @@ func (r *Raster) meshTriangle(va, vb, vc *MeshVertex, ox, oy float32,
 	if flatUV && t != nil {
 		tflat = texSample(t, v[0].U, v[0].V, nearest)
 	}
+
 	var flat [4]float32
 	for k := range 4 {
 		flat[k] = col[0][k] * tflat[k]
@@ -375,11 +382,13 @@ func (r *Raster) meshTriangle(va, vb, vc *MeshVertex, ox, oy float32,
 	if flatAll && !(flat[3] > 0) {
 		return
 	}
+
 	for py := y0; py < y1; py++ {
 		e0 := E0[0] + B[0]*int64(py-y0)
 		e1 := E0[1] + B[1]*int64(py-y0)
 		e2 := E0[2] + B[2]*int64(py-y0)
 		row := r.pix[py*r.w : py*r.w+r.w]
+
 		for px := x0; px < x1; px, e0, e1, e2 = px+1, e0+A[0], e1+A[1], e2+A[2] {
 			if e0+bias[0] < 0 || e1+bias[1] < 0 || e2+bias[2] < 0 {
 				continue
@@ -449,6 +458,7 @@ func meshIndexed[I uint16 | uint32](r *Raster, vtx []MeshVertex, idx []I, tex in
 	}
 	t := meshTex(tex)
 	nearest := flags&MeshNearest != 0
+
 	for i := 0; i+2 < len(idx); i += 3 {
 		a, b, c := clampIndex(uint64(idx[i])), clampIndex(uint64(idx[i+1])), clampIndex(uint64(idx[i+2]))
 		if a >= len(vtx) || b >= len(vtx) || c >= len(vtx) {
@@ -460,7 +470,9 @@ func meshIndexed[I uint16 | uint32](r *Raster, vtx []MeshVertex, idx []I, tex in
 
 // clampIndex converts a vertex index without wrapping negative on 32-bit
 // targets: an index past MaxInt stays out of range of every slice.
-func clampIndex(v uint64) int { return int(min(v, uint64(math.MaxInt))) }
+func clampIndex(v uint64) int {
+	return int(min(v, uint64(math.MaxInt)))
+}
 
 func (r *Raster) meshClip(clip *[4]float32, ox, oy float32) (cx0, cy0, cx1, cy1 int) {
 	cx0, cy0, cx1, cy1 = r.cx0, r.cy0, r.cx1, r.cy1

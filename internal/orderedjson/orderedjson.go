@@ -48,6 +48,7 @@ func (v *Value) Get(key string) *Value {
 	if v == nil || v.Kind != Object {
 		return nil
 	}
+
 	for i := range v.Obj {
 		if v.Obj[i].Key == key {
 			return &v.Obj[i].Val
@@ -97,6 +98,7 @@ func (p *parser) parseValue(depth int) (*Value, error) {
 				return nil, errors.New("nested too deeply")
 			}
 			v := &Value{Kind: Object}
+
 			for p.dec.More() {
 				kt, err := p.dec.Token()
 				if err != nil {
@@ -118,6 +120,7 @@ func (p *parser) parseValue(depth int) (*Value, error) {
 				return nil, errors.New("nested too deeply")
 			}
 			v := &Value{Kind: Array}
+
 			for p.dec.More() {
 				val, err := p.parseValue(depth + 1)
 				if err != nil {

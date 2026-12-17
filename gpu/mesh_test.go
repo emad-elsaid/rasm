@@ -16,6 +16,7 @@ func resetRegistry() {
 func TestTextureLifecycle(t *testing.T) {
 	resetRegistry()
 	defer resetRegistry()
+
 	white := make([]byte, 4*4*4)
 	for i := 0; i < len(white); i += 4 {
 		white[i], white[i+3] = 255, 255

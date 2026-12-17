@@ -72,23 +72,35 @@ func (b *Builder) Begin(w, h int) {
 }
 
 // Width returns the frame width of the current (or last) frame.
-func (b *Builder) Width() int { return b.w }
+func (b *Builder) Width() int {
+	return b.w
+}
 
 // Height returns the frame height of the current (or last) frame.
-func (b *Builder) Height() int { return b.h }
+func (b *Builder) Height() int {
+	return b.h
+}
 
 // Data returns the interleaved vertex bytes of the frame. The slice is only
 // valid until the next Begin; the presenter uploads it in place.
-func (b *Builder) Data() []byte { return b.data }
+func (b *Builder) Data() []byte {
+	return b.data
+}
 
 // Draws returns the draw ranges of the frame, in stream order.
-func (b *Builder) Draws() []Draw { return b.draws }
+func (b *Builder) Draws() []Draw {
+	return b.draws
+}
 
 // FontFamily returns the last family set through the Font callback.
-func (b *Builder) FontFamily() string { return b.family }
+func (b *Builder) FontFamily() string {
+	return b.family
+}
 
 // FontFlags returns the last flags set through the Font callback.
-func (b *Builder) FontFlags() int { return b.flags }
+func (b *Builder) FontFlags() int {
+	return b.flags
+}
 
 // FontFlagMask is every semantic font flag gpu defines. The builder keeps
 // all of them: a presenter that cannot draw one (WebGL has no underline
@@ -135,6 +147,7 @@ func (b *Builder) Triangles(co [][2]float32, colors [][4]float32) {
 	if n < 3 {
 		return
 	}
+
 	d := b.draw(DrawTriangles, BlankTexture)
 	for i := 0; i < n; i++ {
 		b.vertex(co[i][0], co[i][1], 0, 0, colors[i])
@@ -153,6 +166,7 @@ func (b *Builder) Mesh(vtx []gpu.MeshVertex, idx []uint32, tex int, ox, oy float
 	}
 	d := b.draw(DrawTriangles, tex)
 	added := 0
+
 	for i := 0; i+2 < n; i += 3 {
 		a, aok := meshIndex(idx[i], len(vtx))
 		c, cok := meshIndex(idx[i+1], len(vtx))
@@ -160,6 +174,7 @@ func (b *Builder) Mesh(vtx []gpu.MeshVertex, idx []uint32, tex int, ox, oy float
 		if !aok || !cok || !eok {
 			continue
 		}
+
 		for _, k := range [3]int{a, c, e} {
 			v := vtx[k]
 			b.vertex(v.X+ox, v.Y+oy, v.U, v.V, colUnpack(v.Col))
@@ -217,6 +232,7 @@ func (b *Builder) line(p, q [2]float32, c [4]float32) {
 	a := [2]float32{p[0] - nx, p[1] - ny}
 	bv := [2]float32{q[0] - nx, q[1] - ny}
 	cv := [2]float32{q[0] + nx, q[1] + ny}
+
 	dv := [2]float32{p[0] + nx, p[1] + ny}
 	for _, v := range [6][2]float32{a, bv, cv, a, cv, dv} {
 		b.vertex(v[0], v[1], 0, 0, c)
@@ -239,8 +255,10 @@ func (b *Builder) Points(co [][2]float32, colors [][4]float32, size float32) {
 	rad := max(size*0.5, 0.5)
 	segs := pointSegs(rad)
 	d := b.draw(DrawTriangles, BlankTexture)
+
 	for i := range n {
 		cx, cy := co[i][0], co[i][1]
+
 		for s := range segs {
 			a := 2 * math.Pi * float64(s) / float64(segs)
 			e := 2 * math.Pi * float64(s+1) / float64(segs)
@@ -290,6 +308,7 @@ func (b *Builder) draw(kind DrawKind, tex int) *Draw {
 func (b *Builder) vertex(x, y, u, v float32, c [4]float32) {
 	p := premul(c)
 	vals := [vertexFloats]float32{x, y, p[0], p[1], p[2], p[3], u, v}
+
 	var raw [VertexBytes]byte
 	for i := range vals {
 		binary.LittleEndian.PutUint32(raw[i*4:], math.Float32bits(vals[i]))
@@ -321,7 +340,9 @@ func premul(c [4]float32) [4]float32 {
 	return [4]float32{clamp01(c[0]) * a, clamp01(c[1]) * a, clamp01(c[2]) * a, a}
 }
 
-func clamp01(v float32) float32 { return min(max(v, 0), 1) }
+func clamp01(v float32) float32 {
+	return min(max(v, 0), 1)
+}
 
 // PremultiplyRGBA returns a copy of straight-alpha RGBA8 pixels in
 // premultiplied form, what the presenters' blend equation expects. Mesh
@@ -338,7 +359,9 @@ func PremultiplyRGBA(src []byte) []byte {
 	return out
 }
 
-func clampi(v, lo, hi int) int { return min(max(v, lo), hi) }
+func clampi(v, lo, hi int) int {
+	return min(max(v, lo), hi)
+}
 
 // intersect returns the overlap of two rects; a zero w/h means no overlap.
 func intersect(a, c [4]int) [4]int {
@@ -398,6 +421,7 @@ func PixmapRGBA(img *gpu.Pixmap) []byte {
 	}
 	words := make([]uint32, n)
 	gpu.PixmapRead(img, 0, img.H, words)
+
 	out := make([]byte, n*4)
 	for i, v := range words {
 		out[4*i+0] = byte(v >> 16)

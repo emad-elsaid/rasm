@@ -31,6 +31,7 @@ func (b *Buf) addMiss(rects [][4]int) {
 	if b.missFull {
 		return
 	}
+
 	for _, r := range rects {
 		if b.missN >= maxRects {
 			b.missFull, b.missN = true, 0
@@ -50,6 +51,7 @@ func (h *hostState) bufferRelease(win *Window, b *wl.Buffer) {
 				}
 			}
 		}
+
 		for i := range win.bufs {
 			if win.bufs[i].buffer == b {
 				win.bufs[i].busy = false
@@ -126,6 +128,7 @@ func (h *hostState) bufAcquire(win *Window, w, hgt int) *Buf {
 			b.destroy()
 		}
 	}
+
 	for i := range win.bufs {
 		b := &win.bufs[i]
 		if b.buffer == nil && !h.bufCreate(win, b, w, hgt) {
@@ -186,9 +189,11 @@ func blitDamage(b *Buf, px []uint32, w, hgt int, rects [][4]int, copyAll bool,
 		}
 		return true
 	}
+
 	for i := range lastN {
 		memcpyRect(b.data, w, hgt, px, w, lastRects[i])
 	}
+
 	for i := range rects {
 		memcpyRect(b.data, w, hgt, px, w, rects[i])
 	}
@@ -224,6 +229,7 @@ func (h *hostState) present(win *Window, b *Buf, all bool) {
 	if full {
 		_ = win.surface.DamageBuffer(0, 0, int32(w), int32(hgt))
 	}
+
 	for i := 0; !full && i < n; i++ {
 		r := rects[i]
 		_ = win.surface.DamageBuffer(int32(r[0]), int32(r[1]), int32(r[2]), int32(r[3]))
@@ -231,6 +237,7 @@ func (h *hostState) present(win *Window, b *Buf, all bool) {
 	b.missN, b.missFull = 0, false
 	b.valid = true
 	b.busy = true
+
 	for i := range win.bufs {
 		o := &win.bufs[i]
 		if o == b {

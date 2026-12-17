@@ -41,6 +41,7 @@ func Near(px uint32, want [4]uint8, tol int) bool {
 
 func Ink(r *gpu.Raster, x0, y0, x1, y1 int, bg uint32) int {
 	n := 0
+
 	for y := max(0, y0); y < min(y1, r.Height()); y++ {
 		for x := max(0, x0); x < min(x1, r.Width()); x++ {
 			if Px(r, x, y) != bg {

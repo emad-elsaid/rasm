@@ -146,7 +146,9 @@ func (w *Window) onFrame() {
 // activeWindow is the canvas that owns keyboard, paste and pointer input.
 var activeWindow *Window
 
-func (w *Window) ownsInput() bool { return activeWindow == w }
+func (w *Window) ownsInput() bool {
+	return activeWindow == w
+}
 
 // releaseInput drops state that belonged to the previous owner.
 func (w *Window) releaseInput() {
@@ -204,6 +206,7 @@ func (w *Window) dispatch(ev inputEvent) {
 	if w.ctx == nil || w.isClosed() {
 		return
 	}
+
 	switch ev.kind {
 	case evMotion:
 		w.ctx.Motion(ev.x, ev.y, ev.mods)
@@ -292,6 +295,7 @@ func (w *Window) onMouseDown(_ js.Value, args []js.Value) any {
 	e := args[0]
 	w.takeInput()
 	x, y := w.point(e)
+
 	mods := mouseMods(e)
 	switch e.Get("button").Int() {
 	case 0:
@@ -330,6 +334,7 @@ func (w *Window) onMouseUp(_ js.Value, args []js.Value) any {
 		return nil
 	}
 	w.setDragging(false)
+
 	mods := mouseMods(e)
 	switch e.Get("button").Int() {
 	case 0:
@@ -394,6 +399,7 @@ func (w *Window) onTouch(_ js.Value, args []js.Value) any {
 	e := args[0]
 	e.Call("preventDefault")
 	phase := kit.TouchMove
+
 	switch e.Get("type").String() {
 	case "touchstart":
 		w.takeInput()
@@ -405,6 +411,7 @@ func (w *Window) onTouch(_ js.Value, args []js.Value) any {
 	}
 	mods := keyMods(e)
 	ts := e.Get("timeStamp").Float()
+
 	list := e.Get("changedTouches")
 	for i := 0; i < list.Length(); i++ {
 		t := list.Index(i)
@@ -515,6 +522,7 @@ func ignoreKeyTarget(t js.Value) bool {
 	if !t.Truthy() {
 		return false
 	}
+
 	switch strings.ToLower(t.Get("tagName").String()) {
 	case "input", "textarea", "select":
 		return true

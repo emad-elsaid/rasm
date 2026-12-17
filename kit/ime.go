@@ -137,6 +137,7 @@ func (ctx *Context) ImeEvent(typ int, e *ImeEvent) int {
 	if c == nil {
 		return 0
 	}
+
 	switch typ {
 	case ImeCompositionStart:
 		c.Composing = true
@@ -195,7 +196,9 @@ func (ctx *Context) ImeComposing() bool {
 }
 
 // ImeTextFocus is whether the focused node takes IME text.
-func (ctx *Context) ImeTextFocus() bool { return imeComp(ctx.Focus) != nil }
+func (ctx *Context) ImeTextFocus() bool {
+	return imeComp(ctx.Focus) != nil
+}
 
 // ImeDeleteSurrounding is text-input delete_surrounding_text: remove up to
 // before bytes before the caret and after bytes after it. Edit fields delete
@@ -215,9 +218,11 @@ func (ctx *Context) ImeDeleteSurrounding(before, after int) bool {
 	nb := utf8.RuneCountInString(te.Text[a:te.Caret])
 	na := utf8.RuneCountInString(te.Text[te.Caret:b])
 	te.Anchor = -1 // surrounding deletion ignores the selection
+
 	for range nb {
 		ctx.Key("", "BackSpace", 0)
 	}
+
 	for range na {
 		ctx.Key("", "Delete", 0)
 	}
@@ -227,10 +232,12 @@ func (ctx *Context) ImeDeleteSurrounding(before, after int) bool {
 // imeRuneRange clamps a caret's before/after byte window to rune starts.
 func imeRuneRange(s string, caret, before, after int) (a, b int) {
 	caret = min(max(caret, 0), len(s))
+
 	a, b = max(0, caret-before), min(len(s), caret+after)
 	for a < caret && a > 0 && !utf8.RuneStart(s[a]) {
 		a++
 	}
+
 	for b > caret && b < len(s) && !utf8.RuneStart(s[b]) {
 		b--
 	}

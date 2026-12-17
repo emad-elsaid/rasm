@@ -26,12 +26,14 @@ func isSVG(d []byte) bool {
 	if len(d) >= 3 && d[0] == 0xEF && d[1] == 0xBB && d[2] == 0xBF {
 		p = 3
 	}
+
 	for p < len(d) && (d[p] == ' ' || d[p] == '\t' || d[p] == '\r' || d[p] == '\n') {
 		p++
 	}
 	if p >= len(d) || d[p] != '<' {
 		return false
 	}
+
 	n := min(len(d), 1024)
 	for i := p; i+4 <= n; i++ {
 		if string(d[i:i+4]) == "<svg" {
@@ -54,6 +56,7 @@ func svgRootTag(d []byte) (from, to int, ok bool) {
 		}
 		if string(d[i:i+4]) == "<!--" {
 			end := -1
+
 			for k := i + 4; k+3 <= len(d); k++ {
 				if string(d[k:k+3]) == "-->" {
 					end = k
@@ -70,6 +73,7 @@ func svgRootTag(d []byte) (from, to int, ok bool) {
 			(d[i+4] == ' ' || d[i+4] == '\t' || d[i+4] == '\r' || d[i+4] == '\n' ||
 				d[i+4] == '>' || d[i+4] == '/') {
 			k := i + 4
+
 			var quote byte
 			for ; k < len(d); k++ {
 				if quote != 0 {
@@ -99,6 +103,7 @@ func svgTagAttr(d []byte, from, to int, name string) (at, n, attrFrom, attrTo in
 		if !svgSpace(d[k-1]) || string(d[k:k+nl]) != name {
 			continue
 		}
+
 		v := k + nl
 		for v < to && svgSpace(d[v]) {
 			v++
@@ -106,6 +111,7 @@ func svgTagAttr(d []byte, from, to int, name string) (at, n, attrFrom, attrTo in
 		if v >= to || d[v] != '=' {
 			continue
 		}
+
 		v++
 		for v < to && svgSpace(d[v]) {
 			v++
@@ -114,6 +120,7 @@ func svgTagAttr(d []byte, from, to int, name string) (at, n, attrFrom, attrTo in
 			continue
 		}
 		q := d[v]
+
 		e := v + 1
 		for e < to && d[e] != q {
 			e++
@@ -134,6 +141,7 @@ func svgFloat(s string) (float32, string) {
 		i++
 	}
 	digits := 0
+
 	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
 		i++
 		digits++
@@ -156,6 +164,7 @@ func svgFloat(s string) (float32, string) {
 		if j < len(s) && (s[j] == '+' || s[j] == '-') {
 			j++
 		}
+
 		k := j
 		for k < len(s) && s[k] >= '0' && s[k] <= '9' {
 			k++
@@ -187,10 +196,12 @@ func svgAttrLength(d []byte, from, to int, name string) (float32, bool) {
 	if !ok || n <= 0 || n >= 64 {
 		return 0, false
 	}
+
 	v, unit := svgFloat(string(d[at : at+n]))
 	for len(unit) > 0 && unit[0] == ' ' {
 		unit = unit[1:]
 	}
+
 	for _, u := range svgUnits {
 		if strings.HasPrefix(unit, u.name) && len(unit) == len(u.name) {
 			return v * u.px, v > 0
@@ -207,6 +218,7 @@ func svgViewBox(d []byte, from, to int) (w, h float32, ok bool) {
 	}
 	s := string(d[at : at+n])
 	var v [4]float32
+
 	for i := range 4 {
 		for len(s) > 0 && (s[0] == ' ' || s[0] == ',' || s[0] == '\t' ||
 			s[0] == '\n' || s[0] == '\r') {
@@ -238,6 +250,7 @@ func probeSVG(d []byte) (ImageInfo, bool) {
 	}
 	vw, vh, ratio := svgViewBox(d, from, to)
 	flags := ImageInfoVector
+
 	switch {
 	case hasW && !hasH:
 		if ratio {
@@ -288,6 +301,7 @@ func svgAspect(d []byte) (ax, ay float64, meet bool) {
 	if !ok || n <= 0 || at+n > len(d) {
 		return
 	}
+
 	text := strings.TrimSpace(string(d[at : at+n]))
 	for tok := range strings.FieldsSeq(text) {
 		switch tok {
@@ -301,6 +315,7 @@ func svgAspect(d []byte) (ax, ay float64, meet bool) {
 			if len(tok) < 7 {
 				continue
 			}
+
 			switch tok[:4] {
 			case "xMin":
 				ax = 0
@@ -309,6 +324,7 @@ func svgAspect(d []byte) (ax, ay float64, meet bool) {
 			case "xMax":
 				ax = 1
 			}
+
 			switch tok[4:] {
 			case "YMin":
 				ay = 0

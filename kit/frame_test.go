@@ -86,7 +86,10 @@ func TestFrameGridWeights(t *testing.T) {
 	FrameGridWeight(f, 1, 0, 1, 0)
 	FrameGridWeight(f, 1, 1, 1, 0)
 
-	require.Equal(t, 20, func() int { w, _ := Natural(f, testRD); return w }())
+	require.Equal(t, 20, func() int {
+		w, _ := Natural(f, testRD)
+		return w
+	}())
 	f.X, f.Y, f.W, f.H = 0, 0, 200, 20
 	testRD.frameArrange(f)
 	require.Equal(t, R(0, 0, 100, 10), R(a.X, a.Y, a.W, a.H))
@@ -180,7 +183,10 @@ func TestCanvasCItemSameImages(t *testing.T) {
 func TestCanvasDisplayList(t *testing.T) {
 	regionSetup(t)
 	c := NewCanvas().BaseWidget()
-	require.Equal(t, 10*Unit(), func() int { w, _ := Natural(c, testRD); return w }())
+	require.Equal(t, 10*Unit(), func() int {
+		w, _ := Natural(c, testRD)
+		return w
+	}())
 
 	CanvasSetItem(c, &CanvasItem{ID: 1, Type: ItemRect, Coords: []float32{0, 0, 10, 10}})
 	CanvasSetItem(c, &CanvasItem{ID: 2, Type: ItemOval, Coords: []float32{5, 5, 15, 15}})

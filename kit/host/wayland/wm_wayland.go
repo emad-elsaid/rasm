@@ -98,6 +98,7 @@ func (w *Window) WM(key string, a, b float64) {
 	if tl == nil {
 		return
 	}
+
 	switch key {
 	case "minsize":
 		_ = tl.SetMinSize(int32(a/rscale), int32(b/rscale))
@@ -118,6 +119,7 @@ func (w *Window) WM(key string, a, b float64) {
 // WMGet is bk_wl_window_wm_get.
 func (w *Window) WMGet(key string) (float64, float64, bool) {
 	h := &g
+
 	switch key {
 	case "screen":
 		if h.noutputs == 0 {

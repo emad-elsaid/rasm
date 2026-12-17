@@ -42,7 +42,9 @@ type Metadata struct {
 	DragGroup  int // drag-toggle group (0 = none)
 }
 
-func (m *Metadata) Has(want Capability) bool { return m != nil && m.Caps&want != 0 }
+func (m *Metadata) Has(want Capability) bool {
+	return m != nil && m.Caps&want != 0
+}
 
 func (n *Node) Has(want Capability) bool {
 	return n != nil && n.Meta.Has(want)
@@ -247,6 +249,7 @@ type IconItems struct {
 
 func (i *IconItems) SetItemIconNames(names []string) {
 	i.ItemIconsS.V = append([]string(nil), names...)
+
 	i.ItemIcons = make([]int, max(1, len(names)))
 	for index, name := range names {
 		i.ItemIcons[index] = IconsLookup(name)
@@ -260,7 +263,9 @@ func (i *IconItems) ItemIconAt(index int) int {
 	return 0
 }
 
-func (i *IconItems) IconNameCount() int { return len(i.ItemIconsS.V) }
+func (i *IconItems) IconNameCount() int {
+	return len(i.ItemIconsS.V)
+}
 
 func (i *IconItems) IconNameAt(index int) (string, bool) {
 	if index < 0 || index >= len(i.ItemIconsS.V) {

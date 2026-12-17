@@ -54,6 +54,7 @@ func programs(root, only string) ([]program, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	var out []program
 	for _, name := range names {
 		out = append(out, program{name: name, pkg: "./docs/examples/" + name})
@@ -62,6 +63,7 @@ func programs(root, only string) ([]program, error) {
 	if only == "" {
 		return out, nil
 	}
+
 	for _, p := range out {
 		if p.name == only {
 			return []program{p}, nil
@@ -78,6 +80,7 @@ func exampleNames(root, only string) ([]string, error) {
 		return nil, err
 	}
 	var names []string
+
 	for _, e := range entries {
 		name := e.Name()
 		if !e.IsDir() || name == "example" {
@@ -132,6 +135,7 @@ func wasmExec() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("go env GOROOT: %w", err)
 	}
+
 	goroot := strings.TrimSpace(string(out))
 	for _, rel := range []string{
 		filepath.Join("lib", "wasm", "wasm_exec.js"),
@@ -158,6 +162,7 @@ func moduleRoot() (string, error) {
 	if err != nil {
 		return "", err
 	}
+
 	for {
 		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
 			return dir, nil

@@ -58,7 +58,9 @@ func nodeCenter(editor, n *kit.Node) (int, int) {
 	return int(x + w/2), int(y + 45)
 }
 
-func nodePx(r *gpu.Raster, x, y int) uint32 { return pxAt(r, x, y) }
+func nodePx(r *gpu.Raster, x, y int) uint32 {
+	return pxAt(r, x, y)
+}
 
 func nodeRGBA(c [4]uint8) uint32 {
 	return uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
@@ -296,6 +298,7 @@ func TestNodeEditorViewAll(t *testing.T) {
 	z := kit.GetPropNum(editor, "zoom")
 	require.GreaterOrEqual(t, z, 0.09)
 	require.LessOrEqual(t, z, 1.0)
+
 	for _, kid := range editor.Kids {
 		x, y, w, h := GraphNodeScreenRect(editor, kid)
 		require.GreaterOrEqual(t, x, float32(editor.X))
@@ -345,8 +348,14 @@ func TestNodeEditorHitNodeSocketAndControl(t *testing.T) {
 	require.Equal(t, 0, ni)
 	require.Equal(t, 0, k)
 	// inside the node, on the output row: not a field
-	require.False(t, func() bool { _, _, ok := fieldAt(editor, int(nx)-40, int(ny)); return ok }())
-	require.True(t, func() bool { _, _, ok := fieldAt(editor, int(ix), int(iy)); return !ok }())
+	require.False(t, func() bool {
+		_, _, ok := fieldAt(editor, int(nx)-40, int(ny))
+		return ok
+	}())
+	require.True(t, func() bool {
+		_, _, ok := fieldAt(editor, int(ix), int(iy))
+		return !ok
+	}())
 
 	// controls on B, one row each.
 	for kk := range 3 {
@@ -357,7 +366,10 @@ func TestNodeEditorHitNodeSocketAndControl(t *testing.T) {
 		require.Equal(t, 1, ni)
 		require.Equal(t, kk, k)
 	}
-	require.False(t, func() bool { _, _, ok := ctlAt(editor, cx, cy); return ok }())
+	require.False(t, func() bool {
+		_, _, ok := ctlAt(editor, cx, cy)
+		return ok
+	}())
 }
 
 func TestNodeDragUsesPressOrigin(t *testing.T) {
@@ -410,10 +422,12 @@ func TestNodeEditorSelectionActiveAndRaise(t *testing.T) {
 
 	// A selects all, kit.Alt+A deselects all.
 	ctx.Key("", "a", 0)
+
 	for _, kid := range editor.Kids {
 		require.Equal(t, float64(1), kit.GetPropNum(kid, "selected"))
 	}
 	ctx.Key("", "a", kit.Alt)
+
 	for _, kid := range editor.Kids {
 		require.Equal(t, float64(0), kit.GetPropNum(kid, "selected"))
 	}
@@ -424,12 +438,14 @@ func TestNodeEditorSelectionActiveAndRaise(t *testing.T) {
 	ctx.Press(int(x0), int(y0), 0)
 	ctx.Motion(int(x1), int(y1), 0)
 	ctx.Release(int(x1), int(y1), 0)
+
 	for _, kid := range editor.Kids {
 		require.Equal(t, float64(1), kit.GetPropNum(kid, "selected"))
 	}
 	ex, ey := sx(editor, 620), sy(editor, 470)
 	ctx.Press(int(ex), int(ey), 0)
 	ctx.Release(int(ex), int(ey), 0)
+
 	for _, kid := range editor.Kids {
 		require.Equal(t, float64(0), kit.GetPropNum(kid, "selected"))
 	}
@@ -566,6 +582,7 @@ func TestNodeEditorDrawPixels(t *testing.T) {
 
 	// selected border: orange on the straight left edge.
 	sx0, sy0, _, sh := GraphNodeScreenRect(editor, sel)
+
 	foundSel := false
 	for y := int(sy0) + 10; y < int(sy0+sh)-10 && !foundSel; y++ {
 		for x := int(sx0) - 3; x <= int(sx0)+3; x++ {
@@ -579,6 +596,7 @@ func TestNodeEditorDrawPixels(t *testing.T) {
 
 	// active + selected: the active (white) outline.
 	kx, ky, _, kh := GraphNodeScreenRect(editor, act)
+
 	foundAct := false
 	for y := int(ky) + 10; y < int(ky+kh)-10 && !foundAct; y++ {
 		for x := int(kx) - 3; x <= int(kx)+3; x++ {
@@ -597,6 +615,7 @@ func TestNodeEditorDrawPixels(t *testing.T) {
 	lx1, ly1, ok := GraphNodeSocketPos(editor, b, true, 0)
 	require.True(t, ok)
 	mx, my := int((lx0+lx1)/2), int((ly0+ly1)/2)
+
 	foundLink := false
 	for y := my - 2; y <= my+2 && !foundLink; y++ {
 		for x := mx - 2; x <= mx+2; x++ {
@@ -626,7 +645,9 @@ func TestNodeEditorViewAllInvalidates(t *testing.T) {
 	require.NotEmpty(t, ctx.Dirty, "view_all repaints the editor")
 }
 
-func pxAt(r *gpu.Raster, x, y int) uint32 { return r.Pixels()[y*r.Width()+x] }
+func pxAt(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
+}
 
 func TestNodeEditorMagnifyZooms(t *testing.T) {
 	ctx, editor := nodeRig(t, 400, 300)
@@ -640,6 +661,7 @@ func TestNodeEditorMagnifyZooms(t *testing.T) {
 func TestNodeEditorRemoveNodeRemapsLinks(t *testing.T) {
 	build := func(t *testing.T) (*kit.Node, []*kit.Node) {
 		_, editor := nodeRig(t, 700, 500)
+
 		var nodes []*kit.Node
 		for i, l := range []string{"A", "B", "C", "D"} {
 			nodes = append(nodes, nodeAdd(t, editor, l, float32(20+i*10), 20, []string{"o|Out|float", "i|In|float"}))
@@ -648,6 +670,7 @@ func TestNodeEditorRemoveNodeRemapsLinks(t *testing.T) {
 		NodeEditorSetLinks(editor, []Link{{1, 0, 2, 1}, {2, 0, 3, 1}, {0, 0, 3, 1}})
 		return editor, nodes
 	}
+
 	tests := []struct {
 		name   string
 		remove int
@@ -663,6 +686,7 @@ func TestNodeEditorRemoveNodeRemapsLinks(t *testing.T) {
 			RemoveGraphNode(editor, nodes[tt.remove])
 			require.Len(t, editor.Kids, 3)
 			require.Equal(t, tt.want, NodeEditorLinks(editor))
+
 			for _, l := range NodeEditorLinks(editor) {
 				require.Less(t, l.From, len(editor.Kids))
 				require.Less(t, l.To, len(editor.Kids))

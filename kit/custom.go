@@ -124,15 +124,18 @@ func (ctx *Context) ownCustoms() []*customData {
 		if c := customOf(n); c != nil {
 			mine[c] = true
 		}
+
 		for _, k := range n.Kids {
 			walk(k)
 		}
 	}
 	walk(ctx.Root)
 	walk(ctx.Header)
+
 	for _, p := range ctx.Popups {
 		walk(p)
 	}
+
 	own := all[:0]
 	for _, c := range all {
 		if mine[c] {
@@ -343,6 +346,7 @@ func customLive(n *Node, ctx *Context) bool {
 	if n.W <= 0 || n.H <= 0 || n.Ctx() != ctx {
 		return false
 	}
+
 	for p := range n.Lineage() {
 		if !p.Visible() || (p.Meta.Flags&ClsCollapsible != 0 && p != n && p.Flags&NFCollapsed != 0) {
 			return false
@@ -359,6 +363,7 @@ func (ctx *Context) armTimer() {
 			due = t // the caret's next blink
 		}
 	}
+
 	for _, c := range ctx.ownCustoms() {
 		if c.wakeAt > 0 && c.node.Ctx() == ctx && (due == 0 || c.wakeAt < due) {
 			due = c.wakeAt
@@ -384,6 +389,7 @@ func (ctx *Context) customTimer() {
 	ctx.customTimerDue = 0
 	ctx.touchTick()
 	any := imageTick(ctx)
+
 	now := NowSeconds() + 0.002
 	for _, c := range ctx.ownCustoms() {
 		if c.wakeAt > 0 && c.wakeAt <= now && c.node.Ctx() == ctx {
@@ -405,6 +411,7 @@ func (ctx *Context) customTimer() {
 // customFrames is bk_custom_frames: BK_render's frame callbacks.
 func (ctx *Context) customFrames() {
 	now := NowSeconds() + 0.002
+
 	ctx.inCustomFrame++
 	for _, c := range ctx.ownCustoms() {
 		if !customRegistered(c) {

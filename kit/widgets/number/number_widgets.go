@@ -49,7 +49,9 @@ func isNumber(n *kit.Node) bool {
 	return kit.Is[*Number](n) || kit.Is[*Slider](n)
 }
 
-func isSlider(n *kit.Node) bool { return kit.Is[*Slider](n) }
+func isSlider(n *kit.Node) bool {
+	return kit.Is[*Slider](n)
+}
 
 func numberState(n *kit.Node) *Number {
 	if w, ok := n.Widget.(*Number); ok {
@@ -257,6 +259,7 @@ func numberPress(n *kit.Node, e *kit.InputEvent) int {
 	}
 	state.DragStart = n.Value
 	state.DragOrig = n.Value
+
 	n.DragMode = 0
 	for i := range n.Linked {
 		if i < len(n.LinkedStart) {
@@ -274,6 +277,7 @@ func (w *Number) Cancel() {
 		w.endMulti(true)
 	} else if n.DragMode >= 0 {
 		n.SetValue(numberState(n).DragOrig)
+
 		for i := range n.Linked {
 			if i < len(n.LinkedStart) {
 				n.Linked[i].SetValue(n.LinkedStart[i])
@@ -297,6 +301,7 @@ func (w *Number) endMulti(restore bool) {
 			field.node.SetValue(field.start)
 		}
 	}
+
 	for _, field := range w.multi {
 		field.node.Flags &^= kit.NFSelected
 		field.node.Invalidate()
@@ -421,7 +426,9 @@ func numberDrag(n *kit.Node, e *kit.InputEvent) int {
 }
 
 // arrowW is arrow_w: handle_width.
-func arrowW(n *kit.Node) int { return min(n.W/3, int(float32(n.H)*0.7)) }
+func arrowW(n *kit.Node) int {
+	return min(n.W/3, int(float32(n.H)*0.7))
+}
 
 // numberRelease is number_release.
 func numberRelease(n *kit.Node, e *kit.InputEvent) int {
@@ -603,10 +610,14 @@ type Number struct {
 }
 
 // SetMin sets the inclusive lower bound through the standard property path.
-func (w *Number) SetMin(v float64) { kit.SetPropNum(w, "min", v) }
+func (w *Number) SetMin(v float64) {
+	kit.SetPropNum(w, "min", v)
+}
 
 // SetMax sets the inclusive upper bound through the standard property path.
-func (w *Number) SetMax(v float64) { kit.SetPropNum(w, "max", v) }
+func (w *Number) SetMax(v float64) {
+	kit.SetPropNum(w, "max", v)
+}
 
 // SetRange sets both bounds using the same property semantics as SetMin and
 // SetMax.
@@ -616,7 +627,9 @@ func (w *Number) SetRange(min, max float64) {
 }
 
 // SetStep sets the value increment through the standard property path.
-func (w *Number) SetStep(v float64) { kit.SetPropNum(w, "step", v) }
+func (w *Number) SetStep(v float64) {
+	kit.SetPropNum(w, "step", v)
+}
 
 // SetPrecision sets the displayed decimal precision through the property path.
 func (w *Number) SetPrecision(p int) {
@@ -633,22 +646,27 @@ func (w *Number) Press(e *kit.InputEvent) int {
 	n := w.BaseWidget()
 	return numberPress(n, e)
 }
+
 func (w *Number) Drag(e *kit.InputEvent) int {
 	n := w.BaseWidget()
 	return numberDrag(n, e)
 }
+
 func (w *Number) Release(e *kit.InputEvent) int {
 	n := w.BaseWidget()
 	return numberRelease(n, e)
 }
+
 func (w *Number) FromText(s string) bool {
 	n := w.BaseWidget()
 	return numberFromText(n, s)
 }
+
 func (w *Number) StepBy(dir int) {
 	n := w.BaseWidget()
 	numberStep(n, dir)
 }
+
 func (w *Number) Activate() {
 	n := w.BaseWidget()
 	numberBeginText(n)
@@ -659,12 +677,15 @@ type Slider struct{ Number }
 func (*Number) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "number", A11yRole: kit.RoleSpinButton, Flags: kit.ClsInteractive | kit.ClsValue | kit.ClsDrags, Caps: kit.CapTextInput | kit.CapNoIme, Cursor: kit.CursorEW, DragCursor: kit.CursorNone}
 }
+
 func (*Slider) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "slider", A11yRole: kit.RoleSlider, Flags: kit.ClsInteractive | kit.ClsValue | kit.ClsDrags, Caps: kit.CapTabStop | kit.CapNoIme, Cursor: kit.CursorEW, DragCursor: kit.CursorNone}
 }
 
 // isDegrees is is_degrees.
-func isDegrees(n *kit.Node) bool { return strings.Contains(n.Suffix, "°") }
+func isDegrees(n *kit.Node) bool {
+	return strings.Contains(n.Suffix, "°")
+}
 
 // snapFloat is snap_float.
 func snapFloat(v, rng float64, small bool) float64 {

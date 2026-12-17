@@ -11,14 +11,20 @@ import (
 
 type frameCounter int
 
-func (*frameCounter) NaturalSize() (int, int) { return 20, 20 }
-func (f *frameCounter) Frame(any, *Node)      { (*f)++ }
+func (*frameCounter) NaturalSize() (int, int) {
+	return 20, 20
+}
+
+func (f *frameCounter) Frame(any, *Node) {
+	(*f)++
+}
 
 // Two independent contexts may create, render and free custom nodes on
 // their own goroutines: the shared registry is read through locked
 // snapshots and a frame walk never touches another context's nodes.
 func TestCustomNodesAcrossContextsAreRaceFree(t *testing.T) {
 	var wg sync.WaitGroup
+
 	frames := make([]frameCounter, 2)
 	for g := range frames {
 		wg.Go(func() {
@@ -27,6 +33,7 @@ func TestCustomNodesAcrossContextsAreRaceFree(t *testing.T) {
 			ctx := NewContext(root)
 			root.X, root.Y, root.W, root.H = 0, 0, 120, 80
 			defer ctx.Free()
+
 			for range 40 {
 				n := NewCustom().BaseWidget()
 				CustomSet(n, &frames[g], nil)
@@ -73,6 +80,7 @@ func TestCustomFreeClearsRegistrySlot(t *testing.T) {
 	require.Equal(t, before-2, len(customsSnapshot()))
 	customsMu.Lock()
 	defer customsMu.Unlock()
+
 	for _, c := range customs[len(customs):cap(customs)] {
 		require.Nil(t, c, "vacated registry slots hold no pointer")
 	}

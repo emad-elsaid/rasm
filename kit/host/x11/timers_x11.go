@@ -81,6 +81,7 @@ func (w *Window) waitDuration() time.Duration {
 			wait = max(time.Until(w.frameDue), 0)
 		}
 	}
+
 	now := time.Now()
 	for _, t := range w.timers {
 		d := max(t.due.Sub(now), 0)
@@ -99,6 +100,7 @@ func (w *Window) runDueTimers() {
 		w.mu.Unlock()
 		return
 	}
+
 	for key, t := range w.timers {
 		if !t.due.After(now) {
 			due = append(due, *t)
@@ -108,6 +110,7 @@ func (w *Window) runDueTimers() {
 	cb := w.cb
 	w.mu.Unlock()
 	slices.SortFunc(due, func(a, b windowTimer) int { return cmp.Compare(a.id, b.id) })
+
 	for _, t := range due {
 		if t.user {
 			if cb.OnTimer != nil {
@@ -125,7 +128,9 @@ func (w *Window) runDueTimers() {
 	}
 }
 
-func refreshInterval() time.Duration { return time.Second / 60 }
+func refreshInterval() time.Duration {
+	return time.Second / 60
+}
 
 func (h timerHandle) Stop() {
 	h.w.mu.Lock()

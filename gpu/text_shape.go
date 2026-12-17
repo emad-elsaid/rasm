@@ -137,6 +137,7 @@ func hasKernTable(data []byte, index int) bool {
 	if dir == nil {
 		return false
 	}
+
 	for k := range nt {
 		if string(dir[k*16:k*16+4]) == "kern" {
 			return true
@@ -169,6 +170,7 @@ func (s *fontSlot) pick(r rune, rs *runScript, emoji bool) *fontFace {
 			return f
 		}
 	}
+
 	for _, f := range s.fallbacks {
 		if hasGlyph(f, r) {
 			return f
@@ -207,6 +209,7 @@ func utf8Next(s string) (rune, int) {
 	c := s[0]
 	var cp rune
 	var n int
+
 	switch {
 	case c < 0x80:
 		cp, n = rune(c), 1
@@ -222,6 +225,7 @@ func utf8Next(s string) (rune, int) {
 	if n > len(s) {
 		return 0xFFFD, len(s)
 	}
+
 	for k := 1; k < n; k++ {
 		cc := s[k]
 		if cc&0xC0 != 0x80 {
@@ -268,6 +272,7 @@ func layoutRun(s *fontSlot, text string) []runGlyph {
 	pen := fixed.I(0)
 	prev := rune(-1)
 	var prevFace *fontFace
+
 	for i, r := range runes {
 		r, ok := walkRune(r)
 		if !ok {
@@ -285,7 +290,9 @@ func layoutRun(s *fontSlot, text string) []runGlyph {
 	return out
 }
 
-func flt26(v fixed.Int26_6) float32 { return float32(v) / 64 }
+func flt26(v fixed.Int26_6) float32 {
+	return float32(v) / 64
+}
 
 func (s *fontSlot) advanceFor(f *fontFace, r rune) fixed.Int26_6 {
 	if a, ok := f.face.GlyphAdvance(r); ok {
@@ -314,6 +321,7 @@ func (s *fontSlot) notdefBox(dst *image.Gray, x, baseline, adv fixed.Int26_6) {
 		dst.SetGray(px, rect.Min.Y, color.Gray{255})
 		dst.SetGray(px, rect.Max.Y-1, color.Gray{255})
 	}
+
 	for py := rect.Min.Y; py < rect.Max.Y; py++ {
 		dst.SetGray(rect.Min.X, py, color.Gray{255})
 		dst.SetGray(rect.Max.X-1, py, color.Gray{255})

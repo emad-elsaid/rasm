@@ -128,6 +128,7 @@ func isFunctionKey(code string) bool {
 		return false
 	}
 	n := 0
+
 	for i := 1; i < len(code); i++ {
 		if code[i] < '0' || code[i] > '9' {
 			return false
@@ -199,8 +200,10 @@ func rgbaRect(pix []uint32, stride, x, y, w, h int, dst []byte, alpha bool) {
 	if w <= 0 || h <= 0 || len(dst) < w*h*4 {
 		return
 	}
+
 	for row := range h {
 		src := pix[(y+row)*stride+x:]
+
 		d := dst[row*w*4:]
 		for i := range w {
 			v := src[i]
@@ -229,7 +232,9 @@ func rgbaRect(pix []uint32, stride, x, y, w, h int, dst []byte, alpha bool) {
 }
 
 // canvasCursor is the CSS cursor for a kit cursor shape.
-func canvasCursor(k int) string { return hostutil.CursorFor(k).CSS }
+func canvasCursor(k int) string {
+	return hostutil.CursorFor(k).CSS
+}
 
 // clipIn applies the shared clipboard policy to received text.
 func clipIn(s string) string {

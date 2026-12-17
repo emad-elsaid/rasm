@@ -124,6 +124,7 @@ func sizeHints(conn *xgb.Conn, xid xproto.Window) []int32 {
 	if err != nil || reply == nil || reply.Format != 32 {
 		return hints
 	}
+
 	for i := 0; i < 18 && (i+1)*4 <= len(reply.Value); i++ {
 		hints[i] = int32(binary.LittleEndian.Uint32(reply.Value[i*4:]))
 	}
@@ -177,6 +178,7 @@ func (w *Window) WM(key string, a, b float64) {
 	if xid == 0 {
 		return
 	}
+
 	switch key {
 	case "pos":
 		xproto.ConfigureWindow(w.conn, xid, xproto.ConfigWindowX|xproto.ConfigWindowY,
@@ -243,6 +245,7 @@ func (w *Window) WM(key string, a, b float64) {
 		curW, curH := w.w, w.h
 		w.mu.Unlock()
 		applySizeHints(key, a, b, w.scale, curW, curH, hints)
+
 		data := make([]byte, 18*4)
 		for i, v := range hints {
 			binary.LittleEndian.PutUint32(data[i*4:], uint32(v))
@@ -314,6 +317,7 @@ func (w *Window) WMGet(key string) (float64, float64, bool) {
 		hostMu.Lock()
 		sw, sh, scale := hostScreenW, hostScreenH, hostScale
 		hostMu.Unlock()
+
 		switch key {
 		case "screen":
 			if sw == 0 {
@@ -328,6 +332,7 @@ func (w *Window) WMGet(key string) (float64, float64, bool) {
 		}
 		return 0, 0, false
 	}
+
 	switch key {
 	case "screen":
 		return float64(w.screen.WidthInPixels), float64(w.screen.HeightInPixels), true
@@ -343,6 +348,7 @@ func (w *Window) WMGet(key string) (float64, float64, bool) {
 	if xid == 0 {
 		return 0, 0, false
 	}
+
 	switch key {
 	case "pointer", "pos":
 		reply, err := xproto.QueryPointer(w.conn, xid).Reply()

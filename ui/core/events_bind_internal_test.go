@@ -59,6 +59,7 @@ func TestDispatchRacesUnbindSafely(t *testing.T) {
 		wg.Add(2)
 		go func() {
 			defer wg.Done()
+
 			for range 100 {
 				on(kit.CallEvent{Fn: func() {}})
 			}

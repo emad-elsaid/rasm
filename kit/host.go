@@ -25,14 +25,29 @@ type Timer interface{ Stop() }
 // NoHost is the headless host: every call is a no-op.
 type NoHost struct{}
 
-func (NoHost) Request()                {}
-func (NoHost) SetCursor(int)           {}
-func (NoHost) Warp(int, int)           {}
-func (NoHost) ClipGet() (string, bool) { return "", false }
-func (NoHost) ClipSet(string)          {}
-func (NoHost) Data() any               { return nil }
-func (NoHost) CanSchedule() bool       { return false }
-func (NoHost) After(int, func()) Timer { return noTimer{} }
+func (NoHost) Request() {}
+
+func (NoHost) SetCursor(int) {}
+
+func (NoHost) Warp(int, int) {}
+
+func (NoHost) ClipGet() (string, bool) {
+	return "", false
+}
+
+func (NoHost) ClipSet(string) {}
+
+func (NoHost) Data() any {
+	return nil
+}
+
+func (NoHost) CanSchedule() bool {
+	return false
+}
+
+func (NoHost) After(int, func()) Timer {
+	return noTimer{}
+}
 
 // noTimer is the Timer of an After that did not schedule.
 type noTimer struct{}
@@ -90,7 +105,9 @@ func (h HostFuncs) Data() any {
 	return nil
 }
 
-func (h HostFuncs) CanSchedule() bool { return h.CanSchedule_ && h.AfterFunc != nil }
+func (h HostFuncs) CanSchedule() bool {
+	return h.CanSchedule_ && h.AfterFunc != nil
+}
 
 func (h HostFuncs) After(ms int, f func()) Timer {
 	if h.AfterFunc == nil {

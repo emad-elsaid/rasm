@@ -18,7 +18,9 @@ func isPNG(d []byte) bool {
 	return len(d) >= 8 && bytes.Equal(d[:8], []byte{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A})
 }
 
-func isJPEG(d []byte) bool { return len(d) >= 3 && d[0] == 0xFF && d[1] == 0xD8 && d[2] == 0xFF }
+func isJPEG(d []byte) bool {
+	return len(d) >= 3 && d[0] == 0xFF && d[1] == 0xD8 && d[2] == 0xFF
+}
 
 func isGIF(d []byte) bool {
 	return len(d) >= 6 && (bytes.Equal(d[:6], []byte("GIF87a")) || bytes.Equal(d[:6], []byte("GIF89a")))
@@ -28,7 +30,9 @@ func isWebP(d []byte) bool {
 	return len(d) >= 16 && bytes.Equal(d[:4], []byte("RIFF")) && bytes.Equal(d[8:12], []byte("WEBP"))
 }
 
-func isBMP(d []byte) bool { return len(d) >= 14 && d[0] == 'B' && d[1] == 'M' }
+func isBMP(d []byte) bool {
+	return len(d) >= 14 && d[0] == 'B' && d[1] == 'M'
+}
 
 func isTIFF(d []byte) bool {
 	return len(d) >= 8 &&
@@ -43,6 +47,7 @@ func DetectFormat(d []byte) int {
 	if len(d) < 4 { // imb_file_type's minimum
 		return ImageNone
 	}
+
 	switch {
 	case isPNG(d):
 		return ImagePNG
@@ -113,6 +118,7 @@ func Probe(data []byte) (ImageInfo, bool) {
 	if format == ImageNone {
 		return ImageInfo{}, false
 	}
+
 	info := ImageInfo{Format: format, Frames: 1}
 	switch format {
 	case ImagePNG:
@@ -256,6 +262,7 @@ func TIFFOrientation(tiff []byte) int {
 		return 1
 	}
 	ifd := int(off)
+
 	count := rd16(tiff[ifd:], le)
 	for i := range count {
 		e := ifd + 2 + i*12
@@ -273,7 +280,9 @@ func TIFFOrientation(tiff []byte) int {
 	return 1
 }
 
-func tiffOrientation(d []byte) int { return TIFFOrientation(d) }
+func tiffOrientation(d []byte) int {
+	return TIFFOrientation(d)
+}
 
 // JPEGOrientation is imb_jpeg_orientation.
 func JPEGOrientation(mem []byte) int {
@@ -299,4 +308,6 @@ func JPEGOrientation(mem []byte) int {
 	return 1
 }
 
-func jpegOrientation(d []byte) int { return JPEGOrientation(d) }
+func jpegOrientation(d []byte) int {
+	return JPEGOrientation(d)
+}

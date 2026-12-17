@@ -28,6 +28,7 @@ func TestA11yHooksConcurrentPublication(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		<-start
+
 		for range 1000 {
 			SetA11yHooks(hooks)
 		}
@@ -35,6 +36,7 @@ func TestA11yHooksConcurrentPublication(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		<-start
+
 		for range 1000 {
 			snapshot := a11yHooks.Load()
 			if snapshot != nil && (snapshot.NodeFree == nil || snapshot.CtxFree == nil || snapshot.Forget == nil || snapshot.Publish == nil) {
@@ -65,6 +67,7 @@ func TestDefaultA11yHooksDoNotReplaceConfiguredHooks(t *testing.T) {
 	old := a11yHooks.Swap(nil)
 	t.Cleanup(func() { a11yHooks.Store(old) })
 	require.False(t, SetA11yHooks(A11yHooks{}))
+
 	first := A11yHooks{
 		NodeFree: func(*Node) {},
 		CtxFree:  func(*Context) {},
@@ -92,6 +95,7 @@ func TestCompetingA11yHookInstallers(t *testing.T) {
 	var won [2]bool
 	var wg sync.WaitGroup
 	start := make(chan struct{})
+
 	for i := range won {
 		wg.Go(func() {
 			<-start
@@ -112,6 +116,7 @@ func TestCompetingA11yHookInstallers(t *testing.T) {
 	hooks.CtxFree(nil)
 	hooks.Forget(nil, nil)
 	hooks.Publish(nil, "")
+
 	for i := range won {
 		for j := range called[i] {
 			if won[i] {

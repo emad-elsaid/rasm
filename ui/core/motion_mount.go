@@ -30,6 +30,7 @@ func mountMotion(n *kit.Node, m *Motion) {
 			}
 		}
 	}
+
 	for name, to := range m.Animate {
 		if tr, ok := motionTrack(name, m.Initial[name], to); ok {
 			tracks = append(tracks, tr)
@@ -87,6 +88,7 @@ func fillScalarTrack(tr *anim.Track, keys []scalar) bool {
 	}
 	unit, relative := anim.UnitNone, false
 	tr.Values = make([]float32, len(keys))
+
 	rel := make([]int8, len(keys))
 	for i, k := range keys {
 		if k.Unit != anim.UnitNone {
@@ -151,6 +153,7 @@ func motionFloats(v any) ([]float32, bool) {
 	default:
 		return nil, false
 	}
+
 	out := make([]float32, len(list))
 	for i := range list {
 		f, ok := motionNumber(list[i])
@@ -185,6 +188,7 @@ func motionScalars(v any) ([]scalar, bool) {
 		if !ok {
 			return nil, false
 		}
+
 		out := make([]scalar, len(f))
 		for i := range f {
 			out[i] = scalar{V: f[i]}
@@ -201,6 +205,7 @@ func motionScalars(v any) ([]scalar, bool) {
 	if len(list) < 2 {
 		return nil, false
 	}
+
 	out := make([]scalar, len(list))
 	for i := range list {
 		sc, ok := motionScalar(list[i])
@@ -284,6 +289,7 @@ func applyTransition(v *anim.MotionVars, t map[string]any, tracks []anim.Track, 
 	if s, ok := t["type"].(string); ok {
 		kind = s
 	}
+
 	switch kind {
 	case "inertia", "decay":
 		v.Kind = anim.MotionInertiaKind
@@ -393,6 +399,7 @@ func motionEaseList(v any) ([]anim.Ease, bool) {
 	if len(raw) == 0 {
 		return nil, false
 	}
+
 	out := make([]anim.Ease, len(raw))
 	for i := range raw {
 		e, ok := motionEase(raw[i])

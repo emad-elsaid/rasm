@@ -180,6 +180,7 @@ func (rd *Renderer) wdTextAt(w *WidgetSpec, fallback Rect, s string, color [4]ui
 	tr := wdRect(w.TextRect)
 	tw := rd.TextWidth(s, false)
 	x := w.TextRect[0]
+
 	switch align {
 	case AlignCenter:
 		x += (w.TextRect[2] - tw) * 0.5
@@ -205,6 +206,7 @@ func (rd *Renderer) wdDraw(w *WidgetSpec, textRect *Rect) {
 	enabled := ws&WsDisabled == 0
 	out := r
 	var wc WCol
+
 	switch w.Kind {
 	case WidgetKindButton, WidgetKindToggle, WidgetKindArrow: // button_draw, toggle_draw
 		theme := &rd.Theme.Regular

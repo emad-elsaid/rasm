@@ -26,7 +26,9 @@ type findWidget struct {
 	name string
 }
 
-func (w *findWidget) WidgetInfo() kit.Metadata { return kit.Metadata{Name: w.name} }
+func (w *findWidget) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: w.name}
+}
 
 func TestFindWidget(t *testing.T) {
 	label := kit.InitBase(&findWidget{name: "label"})

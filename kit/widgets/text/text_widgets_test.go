@@ -42,6 +42,7 @@ func fieldRig(t *testing.T, typ string) (*kit.Context, *kit.Node, *kit.Node) {
 
 func countAbove(r *gpu.Raster, x0, y0, x1, y1, min int) int {
 	n := 0
+
 	for y := y0; y < y1; y++ {
 		for x := x0; x < x1; x++ {
 			p := r.Pixels()[y*r.Width()+x]
@@ -63,8 +64,14 @@ func TestTextWidgetInfo(t *testing.T) {
 	text, search, hotkey := NewText().BaseWidget(), NewSearch().BaseWidget(), NewHotkey().BaseWidget()
 	require.Equal(t, kit.ClsInteractive|kit.ClsValue|kit.ClsDrags, text.Meta.Flags)
 	require.Equal(t, kit.CursorText, text.Meta.Cursor)
-	require.True(t, func() bool { _, ok := text.Widget.(kit.Editor); return ok }())
-	require.True(t, func() bool { _, ok := text.Widget.(kit.TextParser); return ok }())
+	require.True(t, func() bool {
+		_, ok := text.Widget.(kit.Editor)
+		return ok
+	}())
+	require.True(t, func() bool {
+		_, ok := text.Widget.(kit.TextParser)
+		return ok
+	}())
 	require.Equal(t, kit.ClsInteractive|kit.ClsValue|kit.ClsDrags, search.Meta.Flags)
 	require.Equal(t, kit.ClsInteractive|kit.ClsValue, hotkey.Meta.Flags)
 }
@@ -364,6 +371,7 @@ func TestTextFieldPlaceholderAndMaskDraw(t *testing.T) {
 	n.X, n.Y, n.W, n.H = 0, 0, 100, 20
 	n.Widget.(kit.Drawer).Draw(testRD)
 	ph := 0
+
 	for y := range 20 {
 		for x := range 100 {
 			if pixel(r, x, y)&0xFF > 40 {
@@ -380,6 +388,7 @@ func TestTextFieldPlaceholderAndMaskDraw(t *testing.T) {
 	rm := drawRig(120, 24)
 	m.Widget.(kit.Drawer).Draw(testRD)
 	stars := 0
+
 	for x := range 100 {
 		if pixel(rm, x, 10)&0xFF > 40 {
 			stars++
@@ -394,6 +403,7 @@ func TestHotkeyDrawStatesDiffer(t *testing.T) {
 	h.X, h.Y, h.W, h.H = 0, 0, 100, 20
 	h.Widget.(kit.Drawer).Draw(testRD)
 	off := 0
+
 	for x := range 100 {
 		if pixel(r, x, 10)&0xFF > 60 {
 			off++
@@ -404,6 +414,7 @@ func TestHotkeyDrawStatesDiffer(t *testing.T) {
 	h.Text = "Ctrl S"
 	h.Widget.(kit.Drawer).Draw(testRD)
 	on := 0
+
 	for x := range 100 {
 		if pixel(r2, x, 10)&0xFF > 60 {
 			on++

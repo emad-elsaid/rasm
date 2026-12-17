@@ -12,10 +12,14 @@ import (
 )
 
 // Size is the window size in device pixels.
-func (w *Window) Size() (int, int) { return w.GetSize() }
+func (w *Window) Size() (int, int) {
+	return w.GetSize()
+}
 
 // Resize changes the window size.
-func (w *Window) Resize(width, height int) { w.SetSize(width, height) }
+func (w *Window) Resize(width, height int) {
+	w.SetSize(width, height)
+}
 
 // Present presents the window's current damage.
 func (w *Window) Present(_ []kit.Rect, r *gpu.Raster) {

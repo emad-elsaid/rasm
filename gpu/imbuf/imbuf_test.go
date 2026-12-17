@@ -20,6 +20,7 @@ import (
 
 func testPNG(t *testing.T, w, h int) []byte {
 	t.Helper()
+
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	for y := range h {
 		for x := range w {
@@ -35,6 +36,7 @@ func testPNG(t *testing.T, w, h int) []byte {
 func testJPEG(t *testing.T) []byte {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, 8, 8))
+
 	for y := range 8 {
 		for x := range 8 {
 			img.Set(x, y, color.RGBA{R: 240, G: 20, B: 20, A: 255})
@@ -50,6 +52,7 @@ func testGIF(t *testing.T) []byte {
 	pal := color.Palette{color.RGBA{}, color.RGBA{R: 255, A: 255}, color.RGBA{B: 255, A: 255}}
 	p0 := image.NewPaletted(image.Rect(0, 0, 2, 2), pal)
 	p1 := image.NewPaletted(image.Rect(0, 0, 2, 2), pal)
+
 	for i := range p0.Pix {
 		p0.Pix[i] = 1
 		p1.Pix[i] = 2
@@ -312,6 +315,7 @@ func TestAddFontCopiesItsData(t *testing.T) {
 	require.NoError(t, err)
 	buf := append([]byte(nil), data...)
 	require.NoError(t, gpu.AddFont("copytest", 0, buf))
+
 	for i := range buf {
 		buf[i] = 0 // the caller reuses its buffer
 	}
@@ -353,6 +357,7 @@ func TestScaledGIFKeepsLoops(t *testing.T) {
 
 func TestSingleFrameGIFNoPanic(t *testing.T) {
 	pal := color.Palette{color.RGBA{}, color.RGBA{R: 255, A: 255}}
+
 	p := image.NewPaletted(image.Rect(0, 0, 2, 2), pal)
 	for i := range p.Pix {
 		p.Pix[i] = 1
@@ -385,6 +390,7 @@ func gifFirstImage(d []byte) int {
 	if d[10]&0x80 != 0 {
 		p += 3 * (1 << ((d[10] & 7) + 1))
 	}
+
 	for p < len(d) {
 		switch d[p] {
 		case 0x2C:
@@ -450,6 +456,7 @@ func testWebPAnimBytes(canvasW, canvasH, frameW, frameH, frames int) []byte {
 
 	body := append([]byte(nil), "WEBP"...)
 	body = append(body, webpTestChunk("VP8X", vp8x)...)
+
 	body = append(body, webpTestChunk("ANIM", make([]byte, 6))...)
 	for range frames {
 		anmf := make([]byte, 16)

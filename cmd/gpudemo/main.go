@@ -57,6 +57,7 @@ func buildScene() (root, p1, tabs, sc, btn, cb, tg, pr, num, sl, tx, dd, sw *kit
 
 	sc = kit.NewScroll().BaseWidget()
 	sc.Rows = 3
+
 	tall := kit.NewColumn().BaseWidget()
 	for i := range 6 {
 		tall.Add(demoutil.Label(fmt.Sprintf("scroll row %d", i+1)))
@@ -157,6 +158,7 @@ func renderStream(root *kit.Node, src, dst *gpu.Raster) *software.Backend {
 func diff(a, b []uint32) (bad, gross, maxd int) {
 	for i := range a {
 		d := 0
+
 		for s := 0; s < 24; s += 8 {
 			da := int((a[i]>>s)&0xFF) - int((b[i]>>s)&0xFF)
 			if da < 0 {
@@ -219,8 +221,10 @@ func main() {
 	if os.Getenv("GPU_DEMO_DEBUG") != "" {
 		type dp struct{ x, y, d int }
 		var ds []dp
+
 		for i := range cpu.Pixels() {
 			d := 0
+
 			for s := 0; s < 24; s += 8 {
 				da := int((cpu.Pixels()[i]>>s)&0xFF) - int((dst.Pixels()[i]>>s)&0xFF)
 				if da < 0 {
@@ -234,6 +238,7 @@ func main() {
 				ds = append(ds, dp{i % W, i / W, d})
 			}
 		}
+
 		for i := 0; i < len(ds) && i < 20; i++ {
 			p := ds[i]
 			idx := p.y*W + p.x
@@ -263,6 +268,7 @@ func main() {
 		{"swatch", sw.X + sw.W/2, sw.Y + sw.H/2},
 	}
 	matched := 0
+
 	for _, n := range nodes {
 		i := n.y*W + n.x
 		if i < 0 || i >= total {
@@ -271,6 +277,7 @@ func main() {
 		}
 		c, s := cpu.Pixels()[i], dst.Pixels()[i]
 		d := 0
+
 		for sh := 0; sh < 24; sh += 8 {
 			da := int((c>>sh)&0xFF) - int((s>>sh)&0xFF)
 			if da < 0 {
@@ -328,6 +335,7 @@ func main() {
 		win.Run()
 	}
 	same := 0
+
 	for i, v := range win.Raster().Pixels() {
 		if v == dst.Pixels()[i] {
 			same++

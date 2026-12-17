@@ -19,11 +19,27 @@ type loopWindow struct {
 	onRun         func()
 }
 
-func (w *loopWindow) Show()         { w.open = true }
-func (w *loopWindow) IsOpen() bool  { return w.open }
-func (w *loopWindow) Running() bool { return w.running }
-func (w *loopWindow) Free()         { w.open = false; w.frees++ }
-func (w *loopWindow) Quit()         { w.quits++ }
+func (w *loopWindow) Show() {
+	w.open = true
+}
+
+func (w *loopWindow) IsOpen() bool {
+	return w.open
+}
+
+func (w *loopWindow) Running() bool {
+	return w.running
+}
+
+func (w *loopWindow) Free() {
+	w.open = false
+	w.frees++
+}
+
+func (w *loopWindow) Quit() {
+	w.quits++
+}
+
 func (w *loopWindow) Run() {
 	w.running = true
 	defer func() { w.running = false }()
@@ -31,7 +47,10 @@ func (w *loopWindow) Run() {
 		w.onRun()
 	}
 }
-func (w *loopWindow) RunFor(time.Duration) { w.Run() }
+
+func (w *loopWindow) RunFor(time.Duration) {
+	w.Run()
+}
 
 func newFakeApp(w *loopWindow) *app.App {
 	return app.NewWith("fake", [2]int{100, 100}, app.AppOpts{

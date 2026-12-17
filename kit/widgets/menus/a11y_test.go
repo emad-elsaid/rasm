@@ -10,7 +10,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func init() { a11y.Install() }
+func init() {
+	a11y.Install()
+}
 
 func TestA11yMenuItemsAndPick(t *testing.T) {
 	ctx, root := menuRig(t)
@@ -56,6 +58,7 @@ func TestA11yMenuItemsAndPick(t *testing.T) {
 
 func a11yByName(t *testing.T, nodes []kit.A11yNode, name string) kit.A11yNode {
 	t.Helper()
+
 	for _, n := range nodes {
 		if n.Name == name {
 			return n
@@ -67,6 +70,7 @@ func a11yByName(t *testing.T, nodes []kit.A11yNode, name string) kit.A11yNode {
 
 func a11yRoleCount(nodes []kit.A11yNode, role uint16) int {
 	c := 0
+
 	for i := range nodes {
 		if nodes[i].Role == role {
 			c++

@@ -39,6 +39,7 @@ func readOfferText(offer wl.Proxy, opcode uint32, mime string) (string, bool) {
 	defer func() { _ = unix.Close(fds[0]) }()
 	var out []byte
 	buf := make([]byte, 4096)
+
 	deadline := time.Now().Add(hostutil.ClipTimeout)
 	for {
 		left := time.Until(deadline)
@@ -71,7 +72,9 @@ func readOfferText(offer wl.Proxy, opcode uint32, mime string) (string, bool) {
 }
 
 // sendAsync hands the fd to a goroutine so a slow reader never blocks dispatch.
-func sendAsync(fd int, data string) { go writeAll(fd, data) }
+func sendAsync(fd int, data string) {
+	go writeAll(fd, data)
+}
 
 // writeAll is a data source's send: the whole buffer within a deadline, then close.
 func writeAll(fd int, data string) {
@@ -80,6 +83,7 @@ func writeAll(fd int, data string) {
 		return
 	}
 	deadline := time.Now().Add(5 * time.Second)
+
 	for len(data) > 0 {
 		n, err := unix.Write(fd, []byte(data))
 		if n > 0 {

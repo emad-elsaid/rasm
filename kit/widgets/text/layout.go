@@ -8,16 +8,24 @@ import (
 )
 
 // taLineH is the C's line_h.
-func taLineH(n *kit.Node) int { return kit.IRound(0.8 * float32(kit.RendererOf(n).Unit())) }
+func taLineH(n *kit.Node) int {
+	return kit.IRound(0.8 * float32(kit.RendererOf(n).Unit()))
+}
 
 // taLineHeight is ta_line_h. The HTML look's 15px lines are deferred.
-func taLineHeight(n *kit.Node) int { return taLineH(n) }
+func taLineHeight(n *kit.Node) int {
+	return taLineH(n)
+}
 
 // taPadX is ta_pad_x. The HTML branch is deferred.
-func taPadX(n *kit.Node) int { return kit.RendererOf(n).Pad() }
+func taPadX(n *kit.Node) int {
+	return kit.RendererOf(n).Pad()
+}
 
 // taPadY is ta_pad_y. The HTML branch is deferred.
-func taPadY(n *kit.Node) int { return kit.RendererOf(n).Pad() / 2 }
+func taPadY(n *kit.Node) int {
+	return kit.RendererOf(n).Pad() / 2
+}
 
 // taIns is ta_ins: the text's inset on a side (0 top, 1 right, 2 bottom, 3 left).
 func taIns(n *kit.Node, side int) int {
@@ -33,7 +41,9 @@ func taIns(n *kit.Node, side int) int {
 }
 
 // hpx is bk_hpx: CSS px to device px.
-func hpx(rd *kit.Renderer, css float32) float32 { return css * rd.Scale() }
+func hpx(rd *kit.Renderer, css float32) float32 {
+	return css * rd.Scale()
+}
 
 // taSplit is ta_split: the text as visual lines. With store, the line
 // starts and whether each continues the line before are kept.
@@ -41,6 +51,7 @@ func taSplit(rd *kit.Renderer, n *kit.Node, t *textareaData, wrapPx int, store b
 	var lines []int
 	var soft []bool
 	count := 0
+
 	a := 0
 	for {
 		b := a
@@ -48,11 +59,13 @@ func taSplit(rd *kit.Renderer, n *kit.Node, t *textareaData, wrapPx int, store b
 			b++
 		}
 		start := a
+
 		for {
 			end := b
 			if wrapPx > 0 && b > start && rd.TextWidth(t.text[start:b], false) > float32(wrapPx) {
 				i := start
 				afterSpace := -1
+
 				for i < b {
 					nx := core.StrCursorStepUTF8(t.text, i, core.CursorDirNext, core.CursorJumpNone, true)
 					if i > start && rd.TextWidth(t.text[start:min(nx, t.len)], false) > float32(wrapPx) {
@@ -106,10 +119,14 @@ func taWrapPx(n *kit.Node, w int) int {
 }
 
 // taBarW is ta_bar_w.
-func taBarW(n *kit.Node) int { return max(2, kit.IRound(hpx(kit.RendererOf(n), 5))) }
+func taBarW(n *kit.Node) int {
+	return max(2, kit.IRound(hpx(kit.RendererOf(n), 5)))
+}
 
 // taBarPad is ta_bar_pad.
-func taBarPad(n *kit.Node) int { return max(1, kit.IRound(hpx(kit.RendererOf(n), 2))) }
+func taBarPad(n *kit.Node) int {
+	return max(1, kit.IRound(hpx(kit.RendererOf(n), 2)))
+}
 
 // taReindex is ta_reindex.
 func taReindex(rd *kit.Renderer, n *kit.Node) {
@@ -191,6 +208,7 @@ func taColAt(rd *kit.Renderer, t *textareaData, line int, px float32) int {
 	a := t.lines[line]
 	b := taLineEnd(t, line)
 	prev := float32(0)
+
 	i := a
 	for i < b {
 		nx := core.StrCursorStepUTF8(t.text, i, core.CursorDirNext, core.CursorJumpNone, true)
@@ -212,7 +230,9 @@ func taOffsetAt(rd *kit.Renderer, n *kit.Node, x, y int) int {
 }
 
 // TextareaIndexAt is BK_textarea_index_at: window coordinates to a byte offset.
-func TextareaIndexAt(n *kit.Node, x, y int) int { return taOffsetAt(kit.RendererOf(n), n, x, y) }
+func TextareaIndexAt(n *kit.Node, x, y int) int {
+	return taOffsetAt(kit.RendererOf(n), n, x, y)
+}
 
 // taCaretX is caret_x.
 func taCaretX(rd *kit.Renderer, t *textareaData, off int) float32 {

@@ -13,7 +13,9 @@ type acceptFixture struct {
 	accept func(*Node) bool
 }
 
-func (c *acceptFixture) Accept(child *Node) bool { return c.accept(child) }
+func (c *acceptFixture) Accept(child *Node) bool {
+	return c.accept(child)
+}
 
 type detachFixture struct {
 	Base
@@ -21,8 +23,13 @@ type detachFixture struct {
 	detached func(*Node)
 }
 
-func (c *detachFixture) Detach(child *Node)   { c.detach(child) }
-func (c *detachFixture) Detached(child *Node) { c.detached(child) }
+func (c *detachFixture) Detach(child *Node) {
+	c.detach(child)
+}
+
+func (c *detachFixture) Detached(child *Node) {
+	c.detached(child)
+}
 
 type propFixture struct {
 	Base
@@ -31,20 +38,32 @@ type propFixture struct {
 	getNum  func(string) (float64, bool)
 }
 
-func (c *propFixture) GetStrs(key string) ([]string, bool) { return c.getStrs(key) }
-func (c *propFixture) SetNum(key string, v float64) bool   { return c.setNum(key, v) }
-func (c *propFixture) GetNum(key string) (float64, bool)   { return c.getNum(key) }
+func (c *propFixture) GetStrs(key string) ([]string, bool) {
+	return c.getStrs(key)
+}
+
+func (c *propFixture) SetNum(key string, v float64) bool {
+	return c.setNum(key, v)
+}
+
+func (c *propFixture) GetNum(key string) (float64, bool) {
+	return c.getNum(key)
+}
 
 type freeFixture struct {
 	Base
 	free func()
 }
 
-func (c *freeFixture) Destroy() { c.free() }
+func (c *freeFixture) Destroy() {
+	c.free()
+}
 
 type pressFixture struct{ Base }
 
-func (*pressFixture) Press(*InputEvent) int { return 1 }
+func (*pressFixture) Press(*InputEvent) int {
+	return 1
+}
 
 // the real classes provided by the package carry the tests
 
@@ -253,6 +272,7 @@ func TestStrsAt(t *testing.T) {
 
 	// headers and groups share Shortcuts, as set_strs stores them
 	require.True(t, SetPropStrs(n, "headers", []string{"Name", "Size"}))
+
 	for _, key := range []string{"headers", "groups", "shortcuts"} {
 		got, ok := PropStrsAt(n, key, 0)
 		require.True(t, ok, key)
@@ -496,6 +516,7 @@ func TestVersionIntAndAtLeast(t *testing.T) {
 
 func TestGetColorValueAndBg(t *testing.T) {
 	n := NewColumn().BaseWidget()
+
 	n.Color = [4]float32{0.1, 0.2, 0.3, 0.4}
 	for _, key := range []string{"color", "value", "bg"} {
 		c, ok := GetPropColor(n, key)

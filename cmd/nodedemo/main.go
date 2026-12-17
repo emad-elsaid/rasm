@@ -32,6 +32,7 @@ func hexColor(s string) [4]float32 {
 	}
 	var c [4]float32
 	c[3] = 1
+
 	for i := range 3 {
 		var v int
 		_, _ = fmt.Sscanf(s[i*2:i*2+2], "%02x", &v)
@@ -137,6 +138,7 @@ func main() {
 	demoutil.Check("three links are stored", len(nodeedit.NodeEditorLinks(editor)) == 3)
 
 	selected, active := 0, 0
+
 	for _, n := range editor.Kids {
 		if nodeedit.GraphNodeSelected(n) {
 			selected++
@@ -149,6 +151,7 @@ func main() {
 
 	// every node header carries its class color.
 	headers := true
+
 	for _, n := range []*kit.Node{value, math, rgb, shader} {
 		hx, hy, hw, _ := nodeedit.GraphNodeScreenRect(editor, n)
 		got := demoutil.Px(r, int(hx+hw/2), int(hy+8))
@@ -188,6 +191,7 @@ func main() {
 	lx1, ly1, ok := nodeedit.GraphNodeSocketPos(editor, math, true, 0)
 	demoutil.Check("math input socket exists", ok)
 	linkX, linkY := int((lx0+lx1)/2), int((ly0+ly1)/2)
+
 	linkOK := false
 	for y := linkY - 3; y <= linkY+3 && !linkOK; y++ {
 		for x := linkX - 3; x <= linkX+3; x++ {
@@ -204,6 +208,7 @@ func main() {
 
 	// the grid background away from every node.
 	bgOK := 0
+
 	for y := H - 8; y < H-2; y++ {
 		for x := W - 8; x < W-2; x++ {
 			if demoutil.Near(demoutil.Px(r, x, y), theme.NodeBack, 30) {
@@ -215,6 +220,7 @@ func main() {
 
 	// the node titles draw ink over their headers.
 	ink := 0
+
 	for y := int(vy) + 2; y < int(vy+20); y++ {
 		for x := int(vx) + 10; x < int(vx+vw)-4; x++ {
 			if !demoutil.Near(demoutil.Px(r, x, y), [4]uint8{byte(value.Color[0] * 255),

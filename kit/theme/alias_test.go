@@ -34,6 +34,7 @@ func TestFindAlias(t *testing.T) {
 	require.Len(t, themeAliases, 19)
 	require.Len(t, expected, 19)
 	seen := make(map[string]bool)
+
 	for _, tt := range expected {
 		t.Run(tt.name, func(t *testing.T) {
 			require.False(t, seen[tt.name])

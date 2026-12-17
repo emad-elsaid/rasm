@@ -16,4 +16,6 @@ const (
 )
 
 // ClipSanitize drops invalid UTF-8 from received text.
-func ClipSanitize(s string) string { return strings.ToValidUTF8(s, "") }
+func ClipSanitize(s string) string {
+	return strings.ToValidUTF8(s, "")
+}

@@ -31,6 +31,7 @@ type VectorOpts struct {
 // VectorValue is upstream's VectorField.value.
 func VectorValue(n *kit.Node) []float64 {
 	fields := vectorFields(n)
+
 	out := make([]float64, len(fields))
 	for i, f := range fields {
 		out[i] = f.Value
@@ -86,6 +87,7 @@ func VectorField(label string, value []float64, o VectorOpts) *kit.Node {
 	if len(axes) == 0 {
 		axes = []rune("XYZW") // upstream's default; Go cannot tell "" from omitted
 	}
+
 	fields := make([]*kit.Node, len(value))
 	for i, v := range value {
 		name := strconv.Itoa(i)
@@ -111,6 +113,7 @@ func VectorField(label string, value []float64, o VectorOpts) *kit.Node {
 	out := core.ColumnWith(core.StackOpts{Spacing: &spacing}, children...)
 	if o.OnChange != nil {
 		cb := o.OnChange
+
 		read := func(*kit.Node) {
 			vals := make([]float64, len(fields))
 			for i, f := range fields {

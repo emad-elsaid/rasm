@@ -236,6 +236,7 @@ func TestBlitGlyphPerFaceStyle(t *testing.T) {
 	// synthetic bold smears right by the face's embolden
 	bold := image.NewGray(image.Rect(0, 0, 8, 4))
 	blitGlyph(bold, mask, image.Point{}, dr, 2, &fontFace{embolden: 2})
+
 	for x := 2; x <= 4; x++ {
 		require.Equal(t, byte(255), bold.Pix[1*bold.Stride+x], "x=%d", x)
 	}
@@ -266,6 +267,7 @@ func TestPerFaceEmboldenAdvance(t *testing.T) {
 func TestControlCodesKeepPrimary(t *testing.T) {
 	s := fontGet("", 0, 16)
 	require.NotNil(t, s)
+
 	rs := newRunScript([]rune("a"), 0)
 	for _, r := range []rune{'\x00', '\x01', '\n', ' '} {
 		require.Same(t, s.primary, s.pick(r, rs, false), "U+%04X", r)
@@ -310,6 +312,7 @@ func TestUtf8Next(t *testing.T) {
 
 func TestEmptyCSSEntriesSkipped(t *testing.T) {
 	useFontDirs(t, t.TempDir())
+
 	for _, family := range []string{"", " ", ",", " , , ", "Nope, , Inter"} {
 		list := resolveFonts(family, 0)
 		require.Len(t, list, 1, "%q resolves to one face", family)
@@ -324,6 +327,7 @@ func TestSystemFallbackHanIntegration(t *testing.T) {
 	}
 	s := fontGet("", 0, 16)
 	require.NotNil(t, s)
+
 	for _, flags := range []int{0, FontHanJA, FontHanKO} {
 		rs := newRunScript([]rune("漢"), flags)
 		f := s.pick('漢', rs, false)

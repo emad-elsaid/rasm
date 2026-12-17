@@ -14,6 +14,7 @@ import (
 
 func TestShortPayloadsAreDropped(t *testing.T) {
 	h := &hostState{syncMode: true, offers: map[uint32]*wl.DataOffer{}, offerMimes: map[uint32][]string{}}
+
 	proxies := map[string]wl.Dispatcher{
 		"pointer":    &pointerProxy{h: h},
 		"keyboard":   &keyboardProxy{h: h},

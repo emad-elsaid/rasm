@@ -126,6 +126,7 @@ func findFontFile(name string) string {
 		return path
 	}
 	path = ""
+
 	for _, dir := range fontDirs() {
 		p := dir + "/" + name
 		st, err := os.Stat(p)
@@ -258,6 +259,7 @@ func groupFind(g, style, cp, px int) *fontFace {
 	if style&FontBold != 0 {
 		bold = 1
 	}
+
 	for w := bold; w >= 0; w-- {
 		for name := range strings.SplitSeq(fallbackFilesFor(g, w), "|") {
 			path := findFontFile(name)

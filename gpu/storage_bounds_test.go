@@ -12,6 +12,7 @@ import (
 func TestTextureRegistryStopsAtRepresentableSlots(t *testing.T) {
 	resetRegistry()
 	defer resetRegistry()
+
 	var last int
 	for i := range texMaxSlots {
 		last = TextureCreate(1, 1, nil, 0)
@@ -54,6 +55,7 @@ func TestMesh32RejectsHugeIndices(t *testing.T) {
 
 func TestDrawImageIgnoresShortStorage(t *testing.T) {
 	r := NewRaster(4, 4)
+
 	for _, p := range []*Pixmap{
 		{W: 2, H: 2, Format: PixmapARGB, PX: []uint32{0xFFFFFFFF}},
 		{W: 2, H: 2, Format: PixmapNV12BT709, NV12: []byte{1, 2, 3}},

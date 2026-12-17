@@ -6,4 +6,6 @@ var ImeCompOf = imeComp
 
 var SharedFrame = testFrame
 
-func SharedRD() *Renderer { return testRD }
+func SharedRD() *Renderer {
+	return testRD
+}

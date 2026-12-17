@@ -65,6 +65,7 @@ func TestAtlasRollsPages(t *testing.T) {
 	a := NewGlyphAtlas(8)
 	a.MaxPages = 2
 	added := 0
+
 	for i := range 64 {
 		k := GlyphKey{Family: "Inter", Size: 10, R: rune('a' + i%26), Phase: i}
 		e, ok := a.Add(k, maskOf(3, 3, byte(i)), 3, 3)

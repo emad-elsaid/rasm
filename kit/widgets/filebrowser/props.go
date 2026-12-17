@@ -7,31 +7,49 @@ package filebrowser
 import "github.com/emad-elsaid/bui-go/kit"
 
 // FBSetMode sets the browser mode (file, dir, save ...).
-func FBSetMode(n *kit.Node, mode int) { kit.SetPropNum(n, "mode", float64(mode)) }
+func FBSetMode(n *kit.Node, mode int) {
+	kit.SetPropNum(n, "mode", float64(mode))
+}
 
 // FBSetMultiple allows multi-selection.
-func FBSetMultiple(n *kit.Node, on bool) { kit.SetPropNum(n, "multiple", kit.Btof(on)) }
+func FBSetMultiple(n *kit.Node, on bool) {
+	kit.SetPropNum(n, "multiple", kit.Btof(on))
+}
 
 // FBSetFilters sets the extension filters.
-func FBSetFilters(n *kit.Node, filters []string) { kit.SetPropStrs(n, "filters", filters) }
+func FBSetFilters(n *kit.Node, filters []string) {
+	kit.SetPropStrs(n, "filters", filters)
+}
 
 // FBSetButton sets the operator button's text.
-func FBSetButton(n *kit.Node, text string) { kit.SetPropStr(n, "button", text) }
+func FBSetButton(n *kit.Node, text string) {
+	kit.SetPropStr(n, "button", text)
+}
 
 // FBSetDir sets the browser's directory.
-func FBSetDir(n *kit.Node, path string) { kit.SetPropStr(n, "dir", path) }
+func FBSetDir(n *kit.Node, path string) {
+	kit.SetPropStr(n, "dir", path)
+}
 
 // FBSetFile sets the selected file name.
-func FBSetFile(n *kit.Node, name string) { kit.SetPropStr(n, "file", name) }
+func FBSetFile(n *kit.Node, name string) {
+	kit.SetPropStr(n, "file", name)
+}
 
 // FBExecute confirms the browser.
-func FBExecute(n *kit.Node) { kit.SetPropNum(n, "execute", 1) }
+func FBExecute(n *kit.Node) {
+	kit.SetPropNum(n, "execute", 1)
+}
 
 // FBCancel closes the browser without a result.
-func FBCancel(n *kit.Node) { kit.SetPropNum(n, "cancel", 1) }
+func FBCancel(n *kit.Node) {
+	kit.SetPropNum(n, "cancel", 1)
+}
 
 // FBRefresh rescans the directory.
-func FBRefresh(n *kit.Node) { kit.SetPropNum(n, "refresh", 1) }
+func FBRefresh(n *kit.Node) {
+	kit.SetPropNum(n, "refresh", 1)
+}
 
 // FBDir is the browser's directory.
 func FBDir(n *kit.Node) string {

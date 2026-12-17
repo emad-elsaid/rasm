@@ -11,7 +11,9 @@ type pickerPopoverPanelData struct {
 	place       kit.PopupPlacement
 }
 
-func pickerPopoverPad(n *kit.Node) int { return 2 * kit.IRound(0.2*float32(kit.RendererOf(n).Unit())) }
+func pickerPopoverPad(n *kit.Node) int {
+	return 2 * kit.IRound(0.2*float32(kit.RendererOf(n).Unit()))
+}
 
 func (w *popoverPanelWidget) Measure(rd *kit.Renderer) (int, int) {
 	n := w.BaseWidget()
@@ -73,4 +75,7 @@ type popoverPanelWidget struct {
 func (*popoverPanelWidget) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "popover_panel", A11yRole: kit.RoleDialog, Flags: kit.ClsInteractive | kit.ClsPopup, Caps: kit.CapBorrowedBody}
 }
-func (w *popoverPanelWidget) Placement() *kit.PopupPlacement { return &w.data.place }
+
+func (w *popoverPanelWidget) Placement() *kit.PopupPlacement {
+	return &w.data.place
+}

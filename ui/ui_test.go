@@ -146,7 +146,10 @@ func TestNumberAndBooleanCallbacks(t *testing.T) {
 	numberEvents, lastNumber := 0, -1.0
 	num := widgets.NumberField("Count", 5, widgets.NumberOpts{
 		Min: new(0.0), Max: new(100.0), Integer: true,
-		OnChange: func(v float64) { numberEvents++; lastNumber = v },
+		OnChange: func(v float64) {
+			numberEvents++
+			lastNumber = v
+		},
 	})
 	root.Add(num)
 	require.Equal(t, "number", num.Type())

@@ -27,8 +27,13 @@ type managedTarget struct {
 	events []string
 }
 
-func (o *managedTarget) RetainAnimation()  { o.events = append(o.events, "retain") }
-func (o *managedTarget) ReleaseAnimation() { o.events = append(o.events, "release") }
+func (o *managedTarget) RetainAnimation() {
+	o.events = append(o.events, "retain")
+}
+
+func (o *managedTarget) ReleaseAnimation() {
+	o.events = append(o.events, "release")
+}
 
 func TestTimelineOwnsReleasedTween(t *testing.T) {
 	resetAnimEngine()
@@ -415,7 +420,10 @@ func TestGlobalTimeScaleAndLag(t *testing.T) {
 func TestHostClockAndWake(t *testing.T) {
 	resetAnimEngine()
 	calls := 0
-	SetClock(func() float64 { calls++; return 10 })
+	SetClock(func() float64 {
+		calls++
+		return 10
+	})
 	SetHostClock(true)
 	require.True(t, HostClock())
 	o := &testTarget{}
@@ -427,7 +435,10 @@ func TestHostClockAndWake(t *testing.T) {
 
 	resetAnimEngine()
 	calls = 0
-	SetClock(func() float64 { calls++; return 10 })
+	SetClock(func() float64 {
+		calls++
+		return 10
+	})
 	woke := 0
 	SetWake(func() { woke++ })
 	o = &testTarget{}
@@ -543,6 +554,7 @@ func TestStaggerOffsets(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			got := StaggerOffsets(&c.s, 3)
 			require.Len(t, got, len(c.want))
+
 			for i := range c.want {
 				require.InDelta(t, c.want[i], got[i], 1e-6, "i=%d", i)
 			}
@@ -552,6 +564,7 @@ func TestStaggerOffsets(t *testing.T) {
 	got := StaggerOffsets(&Stagger{Each: 0.1, From: "random"}, 5)
 	again := StaggerOffsets(&Stagger{Each: 0.1, From: "random"}, 5)
 	require.Equal(t, got, again, "random stagger is deterministic")
+
 	for _, f := range got {
 		require.GreaterOrEqual(t, f, 0.0)
 		require.LessOrEqual(t, f, 0.4+1e-6)

@@ -189,13 +189,19 @@ func VideoPlayer(n *kit.Node) *kit.Video {
 
 // VideoState is the player's state (kit.VideoLoading/Playing/Paused/
 // Ended/Error); an absent player is VideoError.
-func VideoState(n *kit.Node) int { return VideoPlayer(n).State() }
+func VideoState(n *kit.Node) int {
+	return VideoPlayer(n).State()
+}
 
 // VideoControls reports whether the player draws its controls.
-func VideoControls(n *kit.Node) bool { return metaOf(n) != nil && metaOf(n).controls }
+func VideoControls(n *kit.Node) bool {
+	return metaOf(n) != nil && metaOf(n).controls
+}
 
 // VideoLoop reports the loop option.
-func VideoLoop(n *kit.Node) bool { return metaOf(n) != nil && metaOf(n).loop }
+func VideoLoop(n *kit.Node) bool {
+	return metaOf(n) != nil && metaOf(n).loop
+}
 
 // VideoMuted reports the player's mute state.
 func VideoMuted(n *kit.Node) bool {
@@ -206,7 +212,9 @@ func VideoMuted(n *kit.Node) bool {
 }
 
 // VideoVolume is the player's volume (0..1).
-func VideoVolume(n *kit.Node) float64 { return VideoPlayer(n).Volume() }
+func VideoVolume(n *kit.Node) float64 {
+	return VideoPlayer(n).Volume()
+}
 
 // VideoPoster is the poster path.
 func VideoPoster(n *kit.Node) string {
@@ -228,7 +236,9 @@ func VideoFit(n *kit.Node) string {
 }
 
 // VideoAutoplay reports whether the component asked to play on open.
-func VideoAutoplay(n *kit.Node) bool { return metaOf(n) != nil && metaOf(n).autoplay }
+func VideoAutoplay(n *kit.Node) bool {
+	return metaOf(n) != nil && metaOf(n).autoplay
+}
 
 // VideoAudioEffects reports the audio-effects option.
 func VideoAudioEffects(n *kit.Node) bool {
@@ -236,10 +246,16 @@ func VideoAudioEffects(n *kit.Node) bool {
 }
 
 // VideoPlay starts or resumes playback.
-func VideoPlay(n *kit.Node) { VideoPlayer(n).Play() }
+func VideoPlay(n *kit.Node) {
+	VideoPlayer(n).Play()
+}
 
 // VideoPause asks the player to pause.
-func VideoPause(n *kit.Node) { VideoPlayer(n).Pause() }
+func VideoPause(n *kit.Node) {
+	VideoPlayer(n).Pause()
+}
 
 // VideoSeek asks the player to seek, clamped by its duration.
-func VideoSeek(n *kit.Node, seconds float64) { VideoPlayer(n).Seek(seconds) }
+func VideoSeek(n *kit.Node, seconds float64) {
+	VideoPlayer(n).Seek(seconds)
+}

@@ -74,6 +74,7 @@ func TestAnimParseValueColors(t *testing.T) {
 			require.True(t, ok)
 			require.Equal(t, UnitColor, unit)
 			require.Equal(t, 0, rel)
+
 			for i := range c.want {
 				require.InDelta(t, c.want[i], v[i], 1e-6, "component %d", i)
 			}

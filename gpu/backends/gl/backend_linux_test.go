@@ -125,6 +125,7 @@ func TestHeadlessParity(t *testing.T) {
 func compareNonEdge(a, b []uint32) (count, worst int) {
 	w := parityW
 	h := min(len(a), len(b)) / w
+
 	edge := func(px []uint32, x, y int) bool {
 		i := y*w + x
 		for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
@@ -132,6 +133,7 @@ func compareNonEdge(a, b []uint32) (count, worst int) {
 			if nx < 0 || ny < 0 || nx >= w || ny >= h {
 				continue
 			}
+
 			j := ny*w + nx
 			for s := 0; s < 24; s += 8 {
 				if abs(int(px[i]>>s&0xFF)-int(px[j]>>s&0xFF)) > 8 {
@@ -148,6 +150,7 @@ func compareNonEdge(a, b []uint32) (count, worst int) {
 			}
 			i := y*w + x
 			count++
+
 			for s := 0; s < 24; s += 8 {
 				if d := abs(int(a[i]>>s&0xFF) - int(b[i]>>s&0xFF)); d > worst {
 					worst = d
@@ -162,6 +165,7 @@ func compareNonEdge(a, b []uint32) (count, worst int) {
 func lineCentroid(px []uint32, w, y0, y1, x0, x1 int) (float64, int) {
 	var sum float64
 	n := 0
+
 	for y := y0; y < y1; y++ {
 		for x := x0; x < x1; x++ {
 			v := px[y*w+x]
@@ -196,6 +200,7 @@ func TestNoTextLeavesCallbackUnset(t *testing.T) {
 func frameDiff(a, b []uint32) (mean float64, bad int) {
 	n := min(len(a), len(b))
 	var sum int64
+
 	for i := range n {
 		ar, ag, ab := int(a[i]>>16&0xFF), int(a[i]>>8&0xFF), int(a[i]&0xFF)
 		br, bg, bb := int(b[i]>>16&0xFF), int(b[i]>>8&0xFF), int(b[i]&0xFF)
@@ -214,6 +219,7 @@ func frameDiff(a, b []uint32) (mean float64, bad int) {
 // countGreen counts the covered line pixels in either coverage convention.
 func countGreen(px []uint32) int {
 	n := 0
+
 	for _, v := range px {
 		if v>>8&0xFF > 100 && v>>16&0xFF < 40 && v&0xFF < 40 {
 			n++
@@ -225,6 +231,7 @@ func countGreen(px []uint32) int {
 // countNear counts pixels within tolerance of an RGB triple.
 func countNear(px []uint32, rgb uint32, tol int) int {
 	n := 0
+
 	for _, v := range px {
 		dr := abs(int(v>>16&0xFF) - int(rgb>>16&0xFF))
 		dg := abs(int(v>>8&0xFF) - int(rgb>>8&0xFF))
@@ -349,6 +356,7 @@ func TestGlyphAtlasOverlapFallback(t *testing.T) {
 	want := ref.Pixels()
 
 	maxDiff, diff := 0, 0
+
 	for i := range got {
 		for _, sh := range []uint{0, 8, 16} {
 			d := int(got[i]>>sh&0xFF) - int(want[i]>>sh&0xFF)
@@ -465,6 +473,7 @@ func TestGlyphAtlasFallback(t *testing.T) {
 // countBright counts pixels above mid-grey in a box.
 func countBright(px []uint32, w, x0, y0, x1, y1 int) int {
 	n := 0
+
 	for y := y0; y < y1; y++ {
 		for x := x0; x < x1; x++ {
 			v := px[y*w+x]
@@ -485,10 +494,12 @@ func TestGlyphAtlasChurn(t *testing.T) {
 	}
 	defer back.Close()
 	white := [4]float32{1, 1, 1, 1}
+
 	for frame := range 8 {
 		s := back.Sink()
 		s.BeginFrame(96, 64)
 		s.ClearRect(0, 0, 96, 64, [4]float32{0, 0, 0, 1})
+
 		for i := range 8 {
 			txt := string(rune('A'+i)) + string(rune('a'+frame))
 			s.Text(float32(2+i*11)+float32(frame%3)*0.3, 30, txt, 13, white)
@@ -523,6 +534,7 @@ func TestMeshTextureUpdate(t *testing.T) {
 			{X: 16, Y: 16, U: 1, V: 1, Col: 0xFFFFFFFF},
 			{X: 0, Y: 16, U: 0, V: 1, Col: 0xFFFFFFFF},
 		}
+
 		for range 5 {
 			other := gpu.TextureCreate(1, 1, []byte{0, 0, 255, 255}, 0)
 			s.Mesh(v, []uint32{0, 1, 2}, other, 0, 0, 0)
@@ -627,6 +639,7 @@ func TestUnderlineReachesTheFrame(t *testing.T) {
 	cpu.SetFont("", gpu.FontUnderline)
 	cpu.DrawText(2, 20, "   ", 16, white)
 	want := 0
+
 	for _, v := range cpu.Pixels() {
 		if v != 0 {
 			want++
@@ -634,6 +647,7 @@ func TestUnderlineReachesTheFrame(t *testing.T) {
 	}
 	require.NotZero(t, want, "the software raster underlines spaces")
 	have := 0
+
 	for _, v := range got {
 		if v != 0 {
 			have++

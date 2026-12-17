@@ -19,10 +19,14 @@ import (
 const Version = "0.6.0"
 
 // VersionParts decomposes the version (BK_version is VersionInt).
-func VersionParts() (major, minor, patch int) { return 0, 6, 0 }
+func VersionParts() (major, minor, patch int) {
+	return 0, 6, 0
+}
 
 // VersionInt is BUI_KIT_VERSION: major*10000+minor*100+patch.
-func VersionInt() int { return 600 }
+func VersionInt() int {
+	return 600
+}
 
 // VersionAtLeast is BUI_KIT_VERSION_AT_LEAST.
 func VersionAtLeast(major, minor, patch int) bool {
@@ -132,16 +136,24 @@ type Rect struct {
 }
 
 // R returns the rect {x, y, x+w, y+h} (bk_rect).
-func R(x, y, w, h int) Rect { return Rect{x, y, x + w, y + h} }
+func R(x, y, w, h int) Rect {
+	return Rect{x, y, x + w, y + h}
+}
 
 // W is the rect's width (bk_rw).
-func (r Rect) W() int { return r.Xmax - r.Xmin }
+func (r Rect) W() int {
+	return r.Xmax - r.Xmin
+}
 
 // H is the rect's height (bk_rh).
-func (r Rect) H() int { return r.Ymax - r.Ymin }
+func (r Rect) H() int {
+	return r.Ymax - r.Ymin
+}
 
 // Inside is BLI_rcti_isect_pt over the max-exclusive rect.
-func (r Rect) Inside(x, y int) bool { return x >= r.Xmin && x < r.Xmax && y >= r.Ymin && y < r.Ymax }
+func (r Rect) Inside(x, y int) bool {
+	return x >= r.Xmin && x < r.Xmax && y >= r.Ymin && y < r.Ymax
+}
 
 // Corner flags (Blender's CNR_*; "top" = screen top).
 const (
@@ -244,10 +256,14 @@ type Base struct {
 }
 
 // Visible is NODE_VISIBLE.
-func (n *Node) Visible() bool { return n.Flags&NFVisible != 0 }
+func (n *Node) Visible() bool {
+	return n.Flags&NFVisible != 0
+}
 
 // Enabled is NODE_ENABLED.
-func (n *Node) Enabled() bool { return n.Flags&NFEnabled != 0 }
+func (n *Node) Enabled() bool {
+	return n.Flags&NFEnabled != 0
+}
 
 // Lineage yields the node and its parents up to the root.
 func (n *Node) Lineage() iter.Seq[*Node] {
@@ -271,7 +287,9 @@ const (
 	ClsUnclamped   = 1 << 6 // color components may leave 0..1
 )
 
-func (b *Base) BaseWidget() *Base { return b }
+func (b *Base) BaseWidget() *Base {
+	return b
+}
 
 // InitBase sets common defaults and binds the owner inside a widget constructor.
 func InitBase(w Widget) *Base {
@@ -321,17 +339,23 @@ func constructedBase(w Widget) *Base {
 }
 
 // Type is BK_node_type.
-func (n *Node) Type() string { return n.Meta.Name }
+func (n *Node) Type() string {
+	return n.Meta.Name
+}
 
 // The natural-size epoch (g_epoch): a node's cached size is valid while
 // NatGen equals it; 0 is stale.
 var gEpoch atomic.Int32
 
 // The first epoch is 1 so a zero NatGen always means stale.
-func init() { gEpoch.Store(1) }
+func init() {
+	gEpoch.Store(1)
+}
 
 // MeasureReset is bk_measure_reset: every node measures again.
-func MeasureReset() { gEpoch.Add(1) }
+func MeasureReset() {
+	gEpoch.Add(1)
+}
 
 // stale is bk_stale: n and its ancestors measure again.
 func stale(n *Node) {
@@ -352,7 +376,9 @@ func (n *Node) Ctx() *Context {
 }
 
 // Add appends a child (bk_node_add).
-func (parent *Node) Add(child Widget) bool { return parent.AddAt(child, -1) }
+func (parent *Node) Add(child Widget) bool {
+	return parent.AddAt(child, -1)
+}
 
 // AddAt is BK_node_add: child joins at index (-1: the end), moving
 // from its current parent when it has one.
@@ -414,6 +440,7 @@ func (parent *Node) Move(w Widget, index int) bool {
 	if parent == nil || child == nil || child.Parent != parent {
 		return false
 	}
+
 	from := 0
 	for from < len(parent.Kids) && parent.Kids[from] != child {
 		from++
@@ -441,7 +468,9 @@ func (parent *Node) Move(w Widget, index int) bool {
 }
 
 // ChildCount is BK_node_child_count.
-func (n *Node) ChildCount() int { return len(n.Kids) }
+func (n *Node) ChildCount() int {
+	return len(n.Kids)
+}
 
 // Child is BK_node_child.
 func (n *Node) Child(i int) *Node {
@@ -478,13 +507,19 @@ func nodeDetach(child *Node) {
 }
 
 // Invalidate is BK_node_invalidate: redraw what the node shows.
-func (n *Node) Invalidate() { Invalidate(n) }
+func (n *Node) Invalidate() {
+	Invalidate(n)
+}
 
 // Relayout is BK_node_relayout: measure it again.
-func (n *Node) Relayout() { Relayout(n) }
+func (n *Node) Relayout() {
+	Relayout(n)
+}
 
 // Stale is bk_stale: the node and its ancestors measure again.
-func (n *Node) Stale() { stale(n) }
+func (n *Node) Stale() {
+	stale(n)
+}
 
 // Free is BK_node_free's observable contract: detach, release refs.
 // Go's GC owns the memory; the tree surgery matters because hosts and
@@ -522,6 +557,7 @@ func (n *Node) Free() {
 	}
 	kids := append([]*Node(nil), n.Kids...)
 	n.Kids = nil
+
 	for _, c := range kids {
 		c.Parent = nil // C clears the parent before freeing: no detach hooks
 		if c.Ref == nil {
@@ -545,10 +581,14 @@ func (n *Node) IsWithin(subtree *Node) bool {
 }
 
 // SetRef is BK_node_set_ref: the host object, not retained.
-func (n *Node) SetRef(ref any) { n.Ref = ref }
+func (n *Node) SetRef(ref any) {
+	n.Ref = ref
+}
 
 // RefOf is BK_node_ref.
-func (n *Node) RefOf() any { return n.Ref }
+func (n *Node) RefOf() any {
+	return n.Ref
+}
 
 // ClampD is BK_CLAMP for float64: NaN keeps v.
 func ClampD(v, lo, hi float64) float64 {
@@ -607,6 +647,7 @@ func argbBytes(v float64) [4]uint8 {
 
 func rgbaBytes(c [4]float32) [4]uint8 {
 	var out [4]uint8
+
 	for i, f := range c {
 		if f < 0 {
 			f = 0

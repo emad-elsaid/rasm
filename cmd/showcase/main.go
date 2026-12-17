@@ -49,6 +49,7 @@ func (d *demo) refreshRender() {
 	}
 	if detail == "" {
 		var missing []string
+
 		for _, c := range host.RendererCandidates() {
 			if !c.Available && c.Detail != "" {
 				missing = append(missing, c.Name+": "+c.Detail)
@@ -193,6 +194,7 @@ func main() {
 			d.flash("theme → %s", next)
 		}
 	})
+
 	for i := 0; i < len(pages) && i < 10; i++ {
 		index := i
 		combo := fmt.Sprintf("ctrl+%d", (i+1)%10)
@@ -241,6 +243,7 @@ func dumpAll(d *demo, dir string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
+
 	for i, name := range d.pages {
 		ui.TabsSelect(d.tabs, i)
 		d.app.RenderRaster(0, 0, true) // images request on the first frame
@@ -269,6 +272,7 @@ func writePNG(path string, img image.Image) error {
 
 func slug(s string) string {
 	s = strings.ToLower(s)
+
 	var b strings.Builder
 	for _, r := range s {
 		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {

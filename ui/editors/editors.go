@@ -128,6 +128,7 @@ func setRampStops(band *kit.Node, stops []ColorStop) {
 		stops = stops[:32]
 	}
 	pos := make([]float32, len(stops))
+
 	cols := make([][4]float32, len(stops))
 	for i, s := range stops {
 		pos[i] = float32(s.Pos)
@@ -197,6 +198,7 @@ func ColorRampStops(n *kit.Node) []ColorStop {
 		return nil
 	}
 	count := coloreditors.RampCount(band)
+
 	out := make([]ColorStop, count)
 	for i := range out {
 		var pos float32
@@ -263,6 +265,7 @@ func SetColorRampInterpolation(n *kit.Node, name string) {
 		return
 	}
 	i := -1
+
 	for k, n := range rampInterpolations {
 		if n == name {
 			i = k
@@ -322,6 +325,7 @@ func ColorRampAddStop(n *kit.Node, at ...float64) {
 		pos = at[0] // upstream's add_stop(pos): ramp_add stores it unclamped
 	} else if stops := ColorRampStops(band); len(stops) > 0 {
 		a := stops[active].Pos
+
 		next, found := 0.0, false
 		for _, s := range stops {
 			if s.Pos > a && (!found || s.Pos < next) {
@@ -400,6 +404,7 @@ func CurveMapping(points []CurvePoint, o CurveMappingOpts) *kit.Node {
 		graph.SetHeight(float32(*o.Height))
 	}
 	coloreditors.CurveSetChannelCount(graph, len(channels))
+
 	for ch := range channels {
 		setCurvePoints(graph, ch, points)
 	}
@@ -512,6 +517,7 @@ func CurvePointsFor(n *kit.Node, channel string) []CurvePoint {
 	if g == nil {
 		return nil
 	}
+
 	for i, ch := range CurveChannels(n) {
 		if ch == channel {
 			return curvePointsAt(g, i)
@@ -523,6 +529,7 @@ func CurvePointsFor(n *kit.Node, channel string) []CurvePoint {
 // curvePointsAt reads one channel.
 func curvePointsAt(g *kit.Node, ch int) []CurvePoint {
 	count := coloreditors.CurveCount(g, ch)
+
 	out := make([]CurvePoint, count)
 	for i := range out {
 		var xy [2]float32
@@ -537,6 +544,7 @@ func setCurvePoints(g *kit.Node, ch int, points []CurvePoint) {
 	if g == nil {
 		return
 	}
+
 	xy := make([][2]float32, len(points))
 	for i, p := range points {
 		xy[i] = [2]float32{float32(p.X), float32(p.Y)}
@@ -579,6 +587,7 @@ func CurveEvaluateChannel(n *kit.Node, channel string, x float64) float64 {
 	if g == nil {
 		return 0
 	}
+
 	channels := CurveChannels(n)
 	for i, ch := range channels {
 		if ch == channel {
@@ -717,6 +726,7 @@ func SetHistogramBins(n *kit.Node, bins []float64, channels int) {
 	if channels > 3 {
 		channels = 3
 	}
+
 	f := make([]float32, len(bins))
 	for i, b := range bins {
 		f[i] = float32(b)

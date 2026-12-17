@@ -35,6 +35,7 @@ type IDSelectorOpts struct {
 func IDSelector(items []string, value string, o IDSelectorOpts) *kit.Node {
 	items = append([]string(nil), items...)
 	icon := o.Icon
+
 	icons := make([]string, len(items))
 	for i := range icons {
 		icons[i] = icon
@@ -135,6 +136,7 @@ func IDSelectorDuplicate(n *kit.Node) {
 		base = "Data" // templates.py:78: `self.value or "Data"`
 	}
 	items := IDSelectorItems(n)
+
 	name := ""
 	for i := 1; ; i++ {
 		name = fmt.Sprintf("%s.%03d", base, i)
@@ -163,9 +165,11 @@ func IDSelectorUnlink(n *kit.Node) {
 func idBrowse(n *kit.Node) *kit.Node {
 	return core.FindWidget(n, func(n *kit.Node) bool { return kit.Is[*menus.Dropdown](n) })
 }
+
 func idName(n *kit.Node) *kit.Node {
 	return core.FindWidget(n, func(n *kit.Node) bool { return kit.Is[*text.Text](n) })
 }
+
 func idFake(n *kit.Node) *kit.Node {
 	return core.FindWidget(n, func(n *kit.Node) bool { return kit.Is[*controls.Toggle](n) })
 }
@@ -192,6 +196,7 @@ func setIDItems(n *kit.Node, items []string) {
 	if s := leafOf(n); s != nil {
 		icon = s.idIcon
 	}
+
 	icons := make([]string, len(items))
 	for i := range icons {
 		icons[i] = icon

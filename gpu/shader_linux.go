@@ -205,12 +205,14 @@ func (d *shaderDriverLinux) run() {
 		if resolution >= 0 {
 			gl.uniform2f(resolution, float32(req.width), float32(req.height))
 		}
+
 		for name, value := range req.uniforms {
 			loc := uniformLocation(&gl, p, name)
 			if loc >= 0 {
 				gl.uniform1f(loc, float32(value))
 			}
 		}
+
 		for name, loc := range p.uniforms {
 			if name != "uResolution" {
 				if _, ok := req.uniforms[name]; !ok && loc >= 0 {
@@ -223,6 +225,7 @@ func (d *shaderDriverLinux) run() {
 			bottomUp = make([]byte, len(req.dst))
 		}
 		gl.readPixels(0, 0, int32(req.width), int32(req.height), shaderGLRGBA, shaderGLUnsignedByte, bottomUp)
+
 		rowBytes := req.width * 4
 		for y := 0; y < req.height; y++ {
 			copy(req.dst[y*rowBytes:(y+1)*rowBytes], bottomUp[(req.height-1-y)*rowBytes:(req.height-y)*rowBytes])
@@ -334,6 +337,7 @@ func newShaderGL() (e shaderEGL, eglLib, glLib, display, config, surface, contex
 			_ = purego.Dlclose(eglLib)
 		}
 	}()
+
 	bind := func(name string, dst any) error {
 		ptr, bindErr := purego.Dlsym(eglLib, name)
 		if bindErr != nil {
@@ -399,6 +403,7 @@ func newShaderGL() (e shaderEGL, eglLib, glLib, display, config, surface, contex
 		err = fmt.Errorf("%w: %v", ErrShaderUnavailable, err)
 		return
 	}
+
 	glBind := func(name string, dst any) error {
 		ptr, lookupErr := purego.Dlsym(glLib, name)
 		if lookupErr != nil {

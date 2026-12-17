@@ -18,6 +18,7 @@ func TestStandalonePartsAreSafe(t *testing.T) {
 		require.Equal(t, -1, int(kit.GetPropNum(w, "rename_row")))
 		w.RenameRow = 3
 		require.Equal(t, 3, int(kit.GetPropNum(w, "rename_row")))
+
 		for _, k := range fbKeymapTable {
 			require.NotPanics(t, func() {
 				w.Key(&kit.InputEvent{Keysym: k.keysym, Mods: k.mods})
@@ -27,6 +28,7 @@ func TestStandalonePartsAreSafe(t *testing.T) {
 	t.Run("fsmenu keys", func(t *testing.T) {
 		w := NewFsmenu()
 		require.NotNil(t, w.view.f)
+
 		for _, k := range []string{"Delete", "x", "Up"} {
 			require.NotPanics(t, func() {
 				w.Key(&kit.InputEvent{Keysym: k})
@@ -41,6 +43,7 @@ func TestFilebrowserSharesStateWithOwnedWidgets(t *testing.T) {
 	require.NotNil(t, f)
 	require.Same(t, w.BaseWidget(), f.self)
 	require.Same(t, f, f.list.Widget.(*Filelist).state)
+
 	for _, n := range f.lists {
 		require.Same(t, f, n.Widget.(*Fsmenu).view.f)
 	}

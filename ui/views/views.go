@@ -98,6 +98,7 @@ func SetTreeViewRoots(n *kit.Node, roots []*TreeItem) {
 		return
 	}
 	cols := treeColumnsOf(n)
+
 	items := make([]*lists.TreeItem, 0, len(roots))
 	for _, r := range roots {
 		if r == nil {
@@ -116,6 +117,7 @@ func TreeViewRoots(n *kit.Node) []*TreeItem {
 		return nil
 	}
 	out := make([]*TreeItem, 0)
+
 	for _, it := range lists.TreeRoots(n) {
 		if w := wrapperOf(it); w != nil {
 			out = append(out, w)
@@ -130,11 +132,13 @@ func GridViewItems(n *kit.Node) []GridItem {
 		return nil
 	}
 	labels := n.Items.V
+
 	icons := make([]string, kit.PropStrsCount(n, "icons"))
 	for i := range icons {
 		icons[i], _ = kit.PropStrsAt(n, "icons", i)
 	}
 	colors := lists.GridviewColors(n)
+
 	out := make([]GridItem, len(labels))
 	for i, label := range labels {
 		out[i].Label = label
@@ -156,6 +160,7 @@ func SetGridViewItems(n *kit.Node, items []GridItem) {
 	}
 	labels := make([]string, len(items))
 	icons := make([]string, len(items))
+
 	colors := make([][4]float32, len(items))
 	for i, it := range items {
 		labels[i] = it.Label
@@ -220,6 +225,7 @@ func (t *TreeItem) Add(children ...*TreeItem) *TreeItem {
 		return nil
 	}
 	var added []*TreeItem
+
 	for _, c := range children {
 		if c != nil {
 			c.SetRef(c)
@@ -273,6 +279,7 @@ func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
 		rows = 8
 	}
 	n.SetRows(rows)
+
 	icons := make([]string, 0, 2*len(o.Columns))
 	for _, c := range o.Columns {
 		pair, ok := treeToggleIcons[c]
@@ -285,6 +292,7 @@ func TreeView(roots []*TreeItem, o TreeViewOpts) *kit.Node {
 		n.SetIconNames(icons)
 	}
 	cols := append([]string(nil), o.Columns...)
+
 	items := make([]*lists.TreeItem, 0, len(roots))
 	for _, r := range roots {
 		if r == nil {
@@ -331,9 +339,11 @@ func treePushToggles(t *TreeItem, columns []string) {
 		return
 	}
 	t.SetRef(t)
+
 	for k, name := range columns {
 		t.Set("toggle"+strconv.Itoa(k), core.OnOff(t.Toggles[name]))
 	}
+
 	for i := 0; i < t.ChildCount(); i++ {
 		treePushToggles(wrapperOf(t.Child(i)), columns)
 	}
@@ -392,6 +402,7 @@ func SelectTreeItem(n *kit.Node, item *TreeItem) int {
 		return -1
 	}
 	lists.TreeSelect(n, item.TreeItem)
+
 	for i := 0; i < lists.TreeRowCount(n); i++ {
 		if lists.TreeRow(n, i) == item.TreeItem {
 			return i
@@ -457,6 +468,7 @@ func GridView(items []GridItem, value int, o GridViewOpts) *kit.Node {
 	n.SetHeight(float32(rows))
 	labels := make([]string, len(items))
 	icons := make([]string, len(items))
+
 	colors := make([][4]float32, len(items))
 	for i, it := range items {
 		labels[i] = it.Label
@@ -665,6 +677,7 @@ func FileBrowserResult(n *kit.Node) []string {
 		return nil
 	}
 	count := filebrowser.FBResultCount(n)
+
 	out := make([]string, 0, count)
 	for i := range count {
 		if s, ok := filebrowser.FBResultAt(n, i); ok {

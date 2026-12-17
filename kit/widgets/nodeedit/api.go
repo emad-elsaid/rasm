@@ -22,4 +22,6 @@ func NewGraphNode() *GraphNode {
 }
 
 // RemoveGraphNode removes a node from the editor and renumbers or drops its links.
-func RemoveGraphNode(editor, node *kit.Node) { editor.Remove(node) }
+func RemoveGraphNode(editor, node *kit.Node) {
+	editor.Remove(node)
+}

@@ -79,8 +79,10 @@ func PixmapRead(img *Pixmap, y0, rows int, dst []uint32) {
 	yp := img.NV12[:img.W*img.H]
 	uv := img.W * img.H
 	di := 0
+
 	for y := y0; y < y0+rows; y++ {
 		yr := yp[y*img.W : y*img.W+img.W]
+
 		cr := img.NV12[uv+(y>>1)*img.W : uv+(y>>1)*img.W+img.W]
 		for x := 0; x < img.W; x++ {
 			dst[di] = yuvArgb(k, int(yr[x]), int(cr[x&^1]), int(cr[x&^1+1]))
@@ -207,6 +209,7 @@ func (r *Raster) imageKeep(x, y, w, h float32, img *Pixmap, src *[4]float32, alp
 		sx == floorf(sx) && sy == floorf(sy) {
 		for py := y0; py < y1; py++ {
 			row := r.pix[py*r.w : py*r.w+r.w]
+
 			off := (py-int(y)+int(sy))*img.W + int(sx) - int(x)
 			for px := x0; px < x1; px++ {
 				putImagePx(&row[px], img.PX[off+px], ga, keep)
@@ -221,6 +224,7 @@ func (r *Raster) imageKeep(x, y, w, h float32, img *Pixmap, src *[4]float32, alp
 	// read past the buffer (UB)
 	ix1 = min(ix1, img.W-1)
 	iy1 = min(iy1, img.H-1)
+
 	for py := y0; py < y1; py++ {
 		row := r.pix[py*r.w : py*r.w+r.w]
 		// texel space, centers at .5
@@ -236,6 +240,7 @@ func (r *Raster) imageKeep(x, y, w, h float32, img *Pixmap, src *[4]float32, alp
 		ta, tb := clampi(ty, iy0, iy1), clampi(ty+1, iy0, iy1)
 		ra := img.PX[ta*img.W : ta*img.W+img.W]
 		rb := img.PX[tb*img.W : tb*img.W+img.W]
+
 		for px := x0; px < x1; px++ {
 			u := sx + (float32(px)+0.5-x)*kx
 			if !nearest {
@@ -270,6 +275,7 @@ func (r *Raster) rasterNV12(x, y, w, h float32, img *Pixmap, sx, sy, sw, sh floa
 		sx == floorf(sx) && sy == floorf(sy) {
 		// 1:1: one luma sample and its chroma pair per pixel
 		ox, oy := int(sx)-int(x), int(sy)-int(y)
+
 		for py := y0; py < y1; py++ {
 			row := r.pix[py*r.w : py*r.w+r.w]
 			ty := py + oy
@@ -290,6 +296,7 @@ func (r *Raster) rasterNV12(x, y, w, h float32, img *Pixmap, sx, sy, sw, sh floa
 					if tx&1 == 0 {
 						n = min(2, x1-px)
 					}
+
 					for ; n > 0; n-- {
 						l := (int(img.NV12[yOff+px+ox]) - 16) * k[0]
 						row[px] = uint32(clampi((l+rv)>>16, 0, 255))<<16 |
@@ -300,6 +307,7 @@ func (r *Raster) rasterNV12(x, y, w, h float32, img *Pixmap, sx, sy, sw, sh floa
 				}
 				continue
 			}
+
 			for px := x0; px < x1; px++ {
 				tx := px + ox
 				ci := uvOff + (tx & ^1)
@@ -322,6 +330,7 @@ func (r *Raster) rasterNV12(x, y, w, h float32, img *Pixmap, sx, sy, sw, sh floa
 	}
 	du := int64(kx * 65536)
 	ub := int64(bias * 65536)
+
 	for py := y0; py < y1; py++ {
 		row := r.pix[py*r.w : py*r.w+r.w]
 		v := sy + (float32(py)+0.5-y)*ky
@@ -338,6 +347,7 @@ func (r *Raster) rasterNV12(x, y, w, h float32, img *Pixmap, sx, sy, sw, sh floa
 		cbRow := clampi(tc+1, iy0>>1, iy1>>1) * iw
 		ca := img.NV12[uv+caRow : uv+caRow+iw]
 		cb := img.NV12[uv+cbRow : uv+cbRow+iw]
+
 		u := int64((sx + (float32(x0)+0.5-x)*kx) * 65536)
 		for px := x0; px < x1; px, u = px+1, u+du {
 			uy, uc := u-ub, (u>>1)-32768

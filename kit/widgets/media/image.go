@@ -24,4 +24,6 @@ func (w *Image) Draw(rd *kit.Renderer) {
 
 type Image struct{ kit.Base }
 
-func (*Image) WidgetInfo() kit.Metadata { return kit.Metadata{Name: "image", A11yRole: kit.RoleImage} }
+func (*Image) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "image", A11yRole: kit.RoleImage}
+}

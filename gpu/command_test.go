@@ -95,6 +95,7 @@ func TestCommandBufferAlphaReplayAndClipParity(t *testing.T) {
 	source.AttachSink(commands)
 	draw(source)
 	require.True(t, source.Alpha())
+
 	for _, pixel := range source.Pixels() {
 		require.Zero(t, pixel, "recording must not draw into the source raster")
 	}
@@ -129,4 +130,6 @@ func TestDrawingCommandOwnsMutablePixmapStorage(t *testing.T) {
 
 type commandFunc func(DrawingCommand) error
 
-func (f commandFunc) ExecuteCommand(command DrawingCommand) error { return f(command) }
+func (f commandFunc) ExecuteCommand(command DrawingCommand) error {
+	return f(command)
+}

@@ -13,4 +13,6 @@ func (*Node) AnimationValue(int) ([4]float32, int, bool) {
 func (*Node) SetAnimationValue(int, []float32, int) {}
 
 // AnimNodeHas is BK_anim_node_has.
-func AnimNodeHas(node *Node, prop, n int) bool { return false }
+func AnimNodeHas(node *Node, prop, n int) bool {
+	return false
+}

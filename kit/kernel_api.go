@@ -60,7 +60,9 @@ func NodeHasImage(w Widget) bool {
 }
 
 // DrawNodeImage is nodeImageDraw: the node's image in r, at alpha.
-func (rd *Renderer) DrawNodeImage(n *Node, r Rect, alpha float32) { rd.nodeImageDraw(n, r, alpha) }
+func (rd *Renderer) DrawNodeImage(n *Node, r Rect, alpha float32) {
+	rd.nodeImageDraw(n, r, alpha)
+}
 
 // DrawNodeImageFit is imageRefDraw: the node's image with an explicit fit,
 // frame and destination box (the media widget primitive).
@@ -205,6 +207,7 @@ func collectEditable(n *Node, out []*Node) []*Node {
 	if isEditable(n) && n.Enabled() {
 		out = append(out, n)
 	}
+
 	for _, k := range n.Kids {
 		out = collectEditable(k, out)
 	}
@@ -219,6 +222,7 @@ func nextEditable(from *Node, dir int) *Node {
 	}
 	list := collectEditable(top, nil)
 	at := -1
+
 	for i, n := range list {
 		if n == from {
 			at = i

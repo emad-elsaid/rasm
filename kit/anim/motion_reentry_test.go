@@ -13,7 +13,10 @@ import (
 func runWithTimeout(t *testing.T, f func()) {
 	t.Helper()
 	done := make(chan struct{})
-	go func() { f(); close(done) }()
+	go func() {
+		f()
+		close(done)
+	}()
 	select {
 	case <-done:
 	case <-time.After(3 * time.Second):

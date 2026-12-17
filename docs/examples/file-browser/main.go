@@ -77,6 +77,7 @@ func writeSample(dir string) error {
 	}
 	// A fixed mtime keeps the docs image stable.
 	now := time.Date(2026, 1, 15, 12, 0, 0, 0, time.Local)
+
 	for _, f := range []struct {
 		name string
 		size int

@@ -21,6 +21,7 @@ type testVertex struct {
 func decodeVertices(t *testing.T, data []byte) []testVertex {
 	t.Helper()
 	require.Zero(t, len(data)%VertexBytes, "vertex data is not whole vertices")
+
 	out := make([]testVertex, len(data)/VertexBytes)
 	for i := range out {
 		at := func(k int) float32 {
@@ -133,6 +134,7 @@ func TestLinesExpandToThinQuads(t *testing.T) {
 	draws := b.Draws()
 	require.Len(t, draws, 1)
 	require.Equal(t, 6, draws[0].Count)
+
 	v := decodeVertices(t, b.Data())
 	for _, p := range v {
 		require.InDelta(t, 0.5, math.Abs(float64(p.y-10)), 1e-6, "1px wide around y")
@@ -159,6 +161,7 @@ func TestPointsAreDiscs(t *testing.T) {
 	v := decodeVertices(t, b.Data())
 	require.Equal(t, float32(50), v[0].x)
 	require.Equal(t, float32(50), v[0].y)
+
 	for _, p := range v {
 		d := math.Hypot(float64(p.x-50), float64(p.y-50))
 		require.LessOrEqual(t, d, 2+1e-5)
@@ -170,6 +173,7 @@ func TestPointSizeFloorsAtHalfPixel(t *testing.T) {
 	b.Begin(10, 10)
 	b.Points([][2]float32{{5, 5}}, [][4]float32{{1, 1, 1, 1}}, 0)
 	v := decodeVertices(t, b.Data())
+
 	maxR := 0.0
 	for _, p := range v {
 		maxR = math.Max(maxR, math.Hypot(float64(p.x-5), float64(p.y-5)))
@@ -277,6 +281,7 @@ func TestPixmapRGBANV12IsOpaque(t *testing.T) {
 		NV12: []byte{16, 235, 128, 16, 235, 128}}
 	got := PixmapRGBA(img)
 	require.Len(t, got, 2*2*4)
+
 	for i := 3; i < len(got); i += 4 {
 		require.Equal(t, byte(0xFF), got[i], "NV12 must convert to opaque pixels")
 	}
@@ -319,6 +324,7 @@ func TestSinkClipBecomesScissor(t *testing.T) {
 
 	draws := b.Draws()
 	require.NotEmpty(t, draws)
+
 	for _, d := range draws {
 		require.Equal(t, [4]int{10, 5, 20, 10}, d.Scissor)
 	}

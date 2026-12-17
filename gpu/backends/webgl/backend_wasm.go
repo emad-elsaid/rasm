@@ -325,13 +325,19 @@ func (b *Backend) Sink() gpu.Sink {
 }
 
 // Canvas returns the canvas element, as a js.Value.
-func (b *Backend) Canvas() js.Value { return b.canvas }
+func (b *Backend) Canvas() js.Value {
+	return b.canvas
+}
 
 // GL returns the WebGL rendering context, as a js.Value.
-func (b *Backend) GL() js.Value { return b.gl }
+func (b *Backend) GL() js.Value {
+	return b.gl
+}
 
 // WebGL2 reports whether the context is WebGL2 (else WebGL1).
-func (b *Backend) WebGL2() bool { return b.webgl2 }
+func (b *Backend) WebGL2() bool {
+	return b.webgl2
+}
 
 func buildProgram(gl js.Value) (js.Value, error) {
 	vs, err := compileShader(gl, glVertexShader, frame.VertexShaderES)
@@ -402,8 +408,10 @@ func (b *Backend) endFrame() {
 		b.gl.Call("bindBuffer", glArrayBuffer, b.vbo)
 		b.gl.Call("bufferData", glArrayBuffer, view, glDynamicDraw)
 	}
+
 	for _, d := range draws {
 		b.setScissor(d.Scissor)
+
 		switch d.Kind {
 		case frame.DrawClear:
 			b.gl.Call("clearColor", d.Color[0], d.Color[1], d.Color[2], d.Color[3])
@@ -679,6 +687,7 @@ func (b *Backend) Close() {
 	if b.closed {
 		return
 	}
+
 	b.closed = true
 	for _, t := range b.textures {
 		if t.Truthy() {

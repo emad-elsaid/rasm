@@ -15,16 +15,27 @@ type valueTestWidget struct{ Base }
 func (w *valueTestWidget) ToText() (string, bool) {
 	return "v=" + strconv.Itoa(int(w.Value)), true
 }
+
 func (w *valueTestWidget) FromText(_ string) bool {
 	w.SetValue(42)
 	return true
 }
-func (w *valueTestWidget) Reset()  { w.SetValue(7) }
-func (w *valueTestWidget) Negate() { w.SetValue(-w.Value) }
+
+func (w *valueTestWidget) Reset() {
+	w.SetValue(7)
+}
+
+func (w *valueTestWidget) Negate() {
+	w.SetValue(-w.Value)
+}
+
 func (w *valueTestWidget) StepBy(dir int) {
 	w.SetValue(w.Value + float64(dir))
 }
-func (w *valueTestWidget) Activate() { w.SetValue(w.Value + 100) }
+
+func (w *valueTestWidget) Activate() {
+	w.SetValue(w.Value + 100)
+}
 
 type pasteTestClass struct {
 	Base

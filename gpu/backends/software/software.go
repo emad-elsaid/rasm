@@ -12,4 +12,6 @@ type Backend = gpu.SoftwareBackend
 type Stats = gpu.SoftwareStats
 
 // New creates a CPU backend targeting target.
-func New(target *gpu.Raster) *Backend { return gpu.NewSoftwareBackend(target) }
+func New(target *gpu.Raster) *Backend {
+	return gpu.NewSoftwareBackend(target)
+}

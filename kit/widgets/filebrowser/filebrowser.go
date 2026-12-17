@@ -186,16 +186,46 @@ func fileBrowserOf(n *kit.Node) *fileBrowser {
 
 type fbAction func(f *fileBrowser, mods int)
 
-func fbActCancel(f *fileBrowser, mods int)    { fbFinish(f, FBStateCancelled) }
-func fbActParent(f *fileBrowser, mods int)    { fbGoParent(f) }
-func fbActBack(f *fileBrowser, mods int)      { fbGoBack(f) }
-func fbActForward(f *fileBrowser, mods int)   { fbGoForward(f) }
-func fbActDelete(f *fileBrowser, mods int)    { fbDelete(f, f.active) }
-func fbActRefresh(f *fileBrowser, mods int)   { fbRefresh(f) }
-func fbActNewFolder(f *fileBrowser, mods int) { fbNewFolder(f) }
-func fbActRename(f *fileBrowser, mods int)    { fbRenameBegin(f, f.active) }
-func fbActActivate(f *fileBrowser, mods int)  { fbActivate(f) }
-func fbActBookmark(f *fileBrowser, mods int)  { fbBookmarkDir(f) }
+func fbActCancel(f *fileBrowser, mods int) {
+	fbFinish(f, FBStateCancelled)
+}
+
+func fbActParent(f *fileBrowser, mods int) {
+	fbGoParent(f)
+}
+
+func fbActBack(f *fileBrowser, mods int) {
+	fbGoBack(f)
+}
+
+func fbActForward(f *fileBrowser, mods int) {
+	fbGoForward(f)
+}
+
+func fbActDelete(f *fileBrowser, mods int) {
+	fbDelete(f, f.active)
+}
+
+func fbActRefresh(f *fileBrowser, mods int) {
+	fbRefresh(f)
+}
+
+func fbActNewFolder(f *fileBrowser, mods int) {
+	fbNewFolder(f)
+}
+
+func fbActRename(f *fileBrowser, mods int) {
+	fbRenameBegin(f, f.active)
+}
+
+func fbActActivate(f *fileBrowser, mods int) {
+	fbActivate(f)
+}
+
+func fbActBookmark(f *fileBrowser, mods int) {
+	fbBookmarkDir(f)
+}
+
 func fbActHidden(f *fileBrowser, mods int) {
 	if f.bHidden != nil {
 		f.bHidden.Value = kit.Btof(!fbShowHidden(f))
@@ -220,8 +250,13 @@ func fbActDown(f *fileBrowser, mods int) {
 	fbWalk(f, to, mods)
 }
 
-func fbActHome(f *fileBrowser, mods int) { fbWalk(f, 0, mods) }
-func fbActEnd(f *fileBrowser, mods int)  { fbWalk(f, f.nvis-1, mods) }
+func fbActHome(f *fileBrowser, mods int) {
+	fbWalk(f, 0, mods)
+}
+
+func fbActEnd(f *fileBrowser, mods int) {
+	fbWalk(f, f.nvis-1, mods)
+}
 
 func fbPageRows(f *fileBrowser) int {
 	return max(1, fbListPageRows(f.list)-1)
@@ -249,8 +284,13 @@ func fbSelectAll(f *fileBrowser, on bool) {
 	fbInvalidate(f.list)
 }
 
-func fbActSelectAll(f *fileBrowser, mods int)   { fbSelectAll(f, true) }
-func fbActDeselectAll(f *fileBrowser, mods int) { fbSelectAll(f, false) }
+func fbActSelectAll(f *fileBrowser, mods int) {
+	fbSelectAll(f, true)
+}
+
+func fbActDeselectAll(f *fileBrowser, mods int) {
+	fbSelectAll(f, false)
+}
 
 // fbKeymapTable matches Ctrl and Alt exactly; Shift passes through.
 var fbKeymapTable = []struct {
@@ -291,6 +331,7 @@ func fbKeymap(f *fileBrowser, e *kit.InputEvent) int {
 			return 1
 		}
 	}
+
 	for _, k := range fbKeymapTable {
 		if mods == k.mods && kit.KeysymIs(e.Keysym, k.keysym) {
 			k.fn(f, e.Mods)
@@ -352,6 +393,7 @@ func fbBuildSide(f *fileBrowser) {
 	f.side = fbPart(f.self, kit.NewColumn().BaseWidget())
 	rd := kit.RendererOf(f.side)
 	f.side.Padding = int(fbMargin * float32(rd.Unit()))
+
 	f.side.Spacing = int(0.2 * float32(rd.Unit()))
 	for c := range FBCatNum {
 		pn := fbPart(f.side, panel.NewPanel().BaseWidget())
@@ -487,6 +529,7 @@ func (w *Filebrowser) Arrange(rd *kit.Renderer) {
 	f := fileBrowserOf(n)
 	u := float32(rd.Unit())
 	sideW := 0
+
 	switch {
 	case float32(n.W) >= fbSideAreaWide*u:
 		sideW = int(fbSideW * u)
@@ -545,6 +588,7 @@ func fbSetFile(f *fileBrowser, v string) {
 func (w *Filebrowser) SetStr(key, v string) bool {
 	n := w.BaseWidget()
 	f := fileBrowserOf(n)
+
 	switch key {
 	case "dir", "directory":
 		fbNavigate(f, v, false)
@@ -572,6 +616,7 @@ func (w *Filebrowser) SetStr(key, v string) bool {
 
 func fbGetStr(n *kit.Node, key string) (string, bool) {
 	f := fileBrowserOf(n)
+
 	switch key {
 	case "dir", "directory":
 		return f.dir, true
@@ -647,6 +692,7 @@ func (w *Filebrowser) SetNum(key string, v float64) bool {
 	if fbSetListingNum(f, key, v) {
 		return true
 	}
+
 	switch key {
 	case "multiple":
 		f.multiple = v != 0
@@ -673,6 +719,7 @@ func (w *Filebrowser) SetNum(key string, v float64) bool {
 func (w *Filebrowser) GetNum(key string) (float64, bool) {
 	n := w.BaseWidget()
 	f := fileBrowserOf(n)
+
 	switch key {
 	case "mode":
 		return float64(f.mode), true
@@ -727,8 +774,13 @@ func fbHistoryStep(f *fileBrowser, from, to *[]string) {
 	fbNavigate(f, d, false)
 }
 
-func fbGoBack(f *fileBrowser)    { fbHistoryStep(f, &f.back, &f.fwd) }
-func fbGoForward(f *fileBrowser) { fbHistoryStep(f, &f.fwd, &f.back) }
+func fbGoBack(f *fileBrowser) {
+	fbHistoryStep(f, &f.back, &f.fwd)
+}
+
+func fbGoForward(f *fileBrowser) {
+	fbHistoryStep(f, &f.fwd, &f.back)
+}
 
 func fbUpdateParts(f *fileBrowser) {
 	if f.path != nil {
@@ -802,6 +854,7 @@ func fbSelectByName(f *fileBrowser, name string) {
 // fbNewFolder is file.directory_new: "untitled", "untitled.001", ...
 func fbNewFolder(f *fileBrowser) {
 	name := "untitled"
+
 	p := fbPathJoin(f.dir, name)
 	for i := 1; fbPathExists(p) && i < 1000; i++ {
 		name = fmt.Sprintf("untitled.%03d", i)
@@ -861,6 +914,7 @@ func fbCaseOnlyRename(from, to string) bool {
 	if err != nil {
 		return false
 	}
+
 	var hasFrom, hasTo bool
 	for _, e := range ents {
 		hasFrom = hasFrom || e.Name() == filepath.Base(from)
@@ -981,6 +1035,7 @@ func fbExecuteSelection(f *fileBrowser) bool {
 		return false
 	}
 	v := make([]string, 0, n)
+
 	for i := 0; i < f.nvis; i++ {
 		e := fbVisEntry(f, i)
 		if e.Sel && e.Kind == FBKindFile {
@@ -1116,6 +1171,7 @@ func FileDialog(newWindow func(string, *kit.Context, int, int) (kit.HostWindow, 
 	}
 	hostWin := win
 	hostWin.Show()
+
 	for hostWin.IsOpen() && f.state == FBStateBrowsing && hostWin.Pump() != 0 {
 		if !ctx.NeedsRender() {
 			time.Sleep(4 * time.Millisecond)

@@ -74,6 +74,7 @@ func TestFBReadDirListsLinks(t *testing.T) {
 	require.NoError(t, os.Symlink(filepath.Join(dir, "d"), filepath.Join(dir, "lnk")))
 	require.NoError(t, os.Symlink(filepath.Join(dir, "nope"), filepath.Join(dir, "dead")))
 	f := newBareBrowser(dir)
+
 	byName := map[string]FBEntry{}
 	for _, e := range f.all {
 		byName[e.Name] = e
@@ -103,10 +104,12 @@ func TestBookmarksConcurrentSaves(t *testing.T) {
 	path := filepath.Join(dir, "cfg", "bookmarks.txt")
 	var wg sync.WaitGroup
 	errs := make(chan error, 64)
+
 	for range 16 {
 		wg.Go(func() {
 			g := &fileBrowser{bookmarksPath: path}
 			fbPlaceAdd(g, FBCatBookmarks, alpha, "Mine", "BOOKMARKS", false)
+
 			for range 20 {
 				if err := fbWriteBookmarks(g); err != nil {
 					errs <- err
@@ -116,6 +119,7 @@ func TestBookmarksConcurrentSaves(t *testing.T) {
 	}
 	wg.Wait()
 	close(errs)
+
 	for err := range errs {
 		require.NoError(t, err)
 	}

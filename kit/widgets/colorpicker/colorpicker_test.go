@@ -75,6 +75,7 @@ func TestPickerConstructionAndParts(t *testing.T) {
 	require.Equal(t, "Hex", p.hex.Label)
 	require.NotZero(t, p.dropper.Icon)
 	require.Equal(t, "Sample a color from the window", p.dropper.Desc)
+
 	for i := range 3 {
 		require.True(t, kit.Is[*number.Slider](p.sl[i]))
 		require.InDelta(t, 0.01, p.sl[i].Step, 0)
@@ -288,6 +289,7 @@ func TestPickerHexEditByKeys(t *testing.T) {
 
 	p.hex.Widget.(kit.Activator).Activate() // select all, as a click would afterwards
 	require.Equal(t, p.hex, ctx.Focus)
+
 	for _, ch := range "#0000ff" {
 		ctx.Key(string(ch), string(ch), 0)
 	}

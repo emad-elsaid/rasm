@@ -10,7 +10,9 @@ import "fmt"
 
 // SurfaceAttached reports whether a window surface was created by the
 // constructor (Config.Display).
-func (b *Backend) SurfaceAttached() bool { return b.surface != 0 && !b.closed }
+func (b *Backend) SurfaceAttached() bool {
+	return b.surface != 0 && !b.closed
+}
 
 // ensureSwapchain recreates the swapchain when the frame size changes.
 func (b *Backend) ensureSwapchain(w, h int) error {
@@ -45,11 +47,13 @@ func (b *Backend) chooseFormat() (surfaceFormat, error) {
 // are rejected: ReadFrame cannot unpack them.
 func pickSurfaceFormat(formats []surfaceFormat) (surfaceFormat, error) {
 	var rgba, bgra *surfaceFormat
+
 	for i := range formats {
 		f := &formats[i]
 		if f.ColorSpace != vkColorSpaceSRGBNonlinear {
 			continue
 		}
+
 		switch f.Format {
 		case vkFormatRGBA8UNorm:
 			if rgba == nil {
@@ -148,6 +152,7 @@ func (b *Backend) createSwapchain(w, h int) error {
 	if res := a.createSemaphore(b.dev, &sem, nil, &b.acquireSem); res != 0 {
 		return fmt.Errorf("%w: acquire semaphore %d", ErrNoPresent, res)
 	}
+
 	b.renderSems = make([]uint64, n)
 	for i := range b.renderSems {
 		if res := a.createSemaphore(b.dev, &sem, nil, &b.renderSems[i]); res != 0 {
@@ -175,6 +180,7 @@ func (b *Backend) destroySwapchain() {
 	if b.swap != 0 && a.destroySwapchain != nil {
 		a.destroySwapchain(b.dev, b.swap, nil)
 	}
+
 	for _, s := range b.renderSems {
 		if s != 0 && a.destroySemaphore != nil {
 			a.destroySemaphore(b.dev, s, nil)
@@ -261,12 +267,14 @@ func (b *Backend) acquireImage() (int, error) {
 // transfer copy.
 func (b *Backend) swapBarrier(img uint64, from, to uint32) imageMemoryBarrier {
 	src, dst := uint32(0), uint32(0)
+
 	switch from {
 	case vkImageLayoutTransferDst:
 		src = vkAccessTransferWrite
 	case vkImageLayoutPresentSrc:
 		src = vkAccessMemoryRead
 	}
+
 	switch to {
 	case vkImageLayoutTransferDst:
 		dst = vkAccessTransferWrite

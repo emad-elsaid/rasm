@@ -191,6 +191,7 @@ func PlanHosts(mode string, candidates []HostOption) ([]HostOption, bool, error)
 		}
 		return plan, false, nil
 	}
+
 	for _, c := range candidates {
 		if c.Name != m {
 			continue
@@ -229,6 +230,7 @@ func PlanRenderers(mode, host string, candidates []RendererOption) ([]RendererOp
 	if m == Software {
 		return []RendererOption{{Name: Software, Available: true}}, true, nil
 	}
+
 	for _, c := range candidates {
 		if c.Name != m {
 			continue

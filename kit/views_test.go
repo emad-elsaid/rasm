@@ -9,7 +9,11 @@ import (
 )
 
 // inputCtx mimics the input entry macro: an interaction begins.
-func inputBegin(ctx *Context) { ctx.InInput++; ctx.Interaction++ }
+func inputBegin(ctx *Context) {
+	ctx.InInput++
+	ctx.Interaction++
+}
+
 func inputEnd(ctx *Context) {
 	ctx.InInput--
 	ctx.viewsCheck()
@@ -131,7 +135,10 @@ type scrollTestWidget struct{ Base }
 func (w *scrollTestWidget) View(axis int) (int, int, int) {
 	return w.Scroll, 4, 20
 }
-func (w *scrollTestWidget) SetView(axis, first int) { w.Scroll = first }
+
+func (w *scrollTestWidget) SetView(axis, first int) {
+	w.Scroll = first
+}
 
 func newScrollTestWidget() *scrollTestWidget {
 	return &scrollTestWidget{Meta: Metadata{Name: "scroll-test"}}
@@ -281,6 +288,7 @@ func TestPopupCapFreesNewcomer(t *testing.T) {
 	// nesting keeps them; an unnested open closes the rest (the C's
 	// BK_close_popups branch), so chain each under the last
 	var prev *Node
+
 	for range maxPopups {
 		p := NewColumn().BaseWidget()
 		ctx.OpenPopup(p, owner, prev)
@@ -306,6 +314,7 @@ func TestUndoCapDropsTheOldest(t *testing.T) {
 	}
 	require.Len(t, ctx.Undo, maxUndo)
 	require.Equal(t, maxUndo, ctx.NUndo)
+
 	for i := range ctx.Undo {
 		require.NotNil(t, ctx.Undo[i].node, "entry %d", i)
 	}

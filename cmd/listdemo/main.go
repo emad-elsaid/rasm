@@ -173,6 +173,7 @@ func main() {
 
 	// 6. the selected tree row draws white label ink
 	bright := 0
+
 	for y := triY - 6; y < triY+6; y++ {
 		for x := tree.X + 3 + 2*ind; x < tree.X+tree.W-20; x++ {
 			pr, pg, pb := demoutil.RGB(demoutil.Px(r, x, y))

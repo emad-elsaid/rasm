@@ -32,6 +32,7 @@ func (f *fireball) shade(dst []byte, width, height int) {
 		if py < cy {
 			py = cy + (py-cy)/f.heightScale
 		}
+
 		for x := range width {
 			px := float64(x) + 0.5
 			dx := (px - cx) / radius
@@ -144,6 +145,7 @@ func shiftFireballColor(r, g, b, shift float64) (float64, float64, float64) {
 	section := hue * 6
 	x := chroma * (1 - math.Abs(math.Mod(section, 2)-1))
 	m := maximum - chroma
+
 	switch {
 	case section < 1:
 		return chroma + m, x + m, m

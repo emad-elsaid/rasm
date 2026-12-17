@@ -39,13 +39,26 @@ func (*inputRecorderWidget) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "wl-input-recorder", Flags: kit.ClsInteractive}
 }
 
-func (c *inputRecorderWidget) Press(*kit.InputEvent) int { c.rec.press++; return 1 }
+func (c *inputRecorderWidget) Press(*kit.InputEvent) int {
+	c.rec.press++
+	return 1
+}
+
 func (c *inputRecorderWidget) Release(*kit.InputEvent) int {
 	c.rec.release++
 	return 1
 }
-func (c *inputRecorderWidget) PointerMove(*kit.InputEvent) int { c.rec.move++; return 1 }
-func (c *inputRecorderWidget) Wheel(*kit.InputEvent) int       { c.rec.wheel++; return 1 }
+
+func (c *inputRecorderWidget) PointerMove(*kit.InputEvent) int {
+	c.rec.move++
+	return 1
+}
+
+func (c *inputRecorderWidget) Wheel(*kit.InputEvent) int {
+	c.rec.wheel++
+	return 1
+}
+
 func (c *inputRecorderWidget) Key(e *kit.InputEvent) int {
 	c.rec.key++
 	c.rec.text, c.rec.keysym = e.Text, e.Keysym

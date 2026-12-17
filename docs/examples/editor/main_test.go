@@ -50,6 +50,7 @@ func TestSplitEditJoin(t *testing.T) {
 func TestHighlightUTF8(t *testing.T) {
 	src := `var π = "hello // 世界" // note`
 	_, spans := highlight(".go", src)
+
 	var tokens []string
 	for _, s := range spans {
 		tokens = append(tokens, src[s.Start:s.End])

@@ -35,9 +35,11 @@ func moduleImports(t *testing.T, env ...string) map[string][]string {
 	require.NoError(t, err, "%s", stderr.String())
 	dec := json.NewDecoder(strings.NewReader(string(out)))
 	graph := map[string][]string{}
+
 	for dec.More() {
 		var p pkg
 		require.NoError(t, dec.Decode(&p))
+
 		rel := strings.TrimPrefix(strings.TrimPrefix(p.ImportPath, module), "/")
 		for _, imp := range p.Imports {
 			if imp == module || strings.HasPrefix(imp, module+"/") {
@@ -66,6 +68,7 @@ func allows(allowed []string, imp string) bool {
 
 func TestBoundaries(t *testing.T) {
 	graph := moduleImports(t)
+
 	rules := []struct {
 		name      string
 		match     func(p string) bool
@@ -89,15 +92,18 @@ func TestBoundaries(t *testing.T) {
 	for _, r := range rules {
 		t.Run(r.name, func(t *testing.T) {
 			checked := 0
+
 			for p, imps := range graph {
 				if !r.match(p) {
 					continue
 				}
 				checked++
+
 				for _, imp := range imps {
 					if r.allowed != nil {
 						require.True(t, allows(r.allowed, imp), "%s imports %s", p, imp)
 					}
+
 					for _, f := range r.forbidden {
 						require.False(t, imp == f || path.Dir(imp) == f || strings.HasPrefix(imp, f+"/"), "%s imports %s", p, imp)
 					}
@@ -125,6 +131,7 @@ func TestComponentsDoNotImportRuntime(t *testing.T) {
 func testComponentsDoNotImportRuntime(t *testing.T, graph map[string][]string) {
 	require.Contains(t, graph, "ui/core")
 	require.Contains(t, graph, "ui/widgets/badge")
+
 	for root := range graph {
 		if !strings.HasPrefix(root, "ui/") || root == "ui/app" || strings.HasPrefix(root, "ui/app/") {
 			continue
@@ -142,6 +149,7 @@ func testComponentsDoNotImportRuntime(t *testing.T, graph map[string][]string) {
 				require.False(t, p == "ui/app" || strings.HasPrefix(p, "ui/app/") || p == "kit/host" ||
 					strings.HasPrefix(p, "kit/host/") || strings.HasPrefix(p, "gpu/backends/"),
 					"runtime dependency: %s", strings.Join(chain, " -> "))
+
 				for _, dep := range graph[p] {
 					visit(dep, chain)
 				}

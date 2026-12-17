@@ -15,7 +15,10 @@ func TestHeadlessSurface(t *testing.T) {
 	require.Equal(t, 20, h)
 
 	s.Resize(30, 40)
-	require.Equal(t, 30, func() int { w, _ := s.Size(); return w }())
+	require.Equal(t, 30, func() int {
+		w, _ := s.Size()
+		return w
+	}())
 
 	r := gpu.NewRaster(30, 40)
 	s.Present(nil, r)

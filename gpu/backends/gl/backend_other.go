@@ -16,13 +16,19 @@ type Backend struct {
 }
 
 // Available is always false outside Linux.
-func Available() bool { return false }
+func Available() bool {
+	return false
+}
 
 // New always returns ErrUnsupported outside Linux.
-func New() (*Backend, error) { return nil, ErrUnsupported }
+func New() (*Backend, error) {
+	return nil, ErrUnsupported
+}
 
 // NewWithConfig always returns ErrUnsupported outside Linux.
-func NewWithConfig(cfg Config) (*Backend, error) { return nil, ErrUnsupported }
+func NewWithConfig(cfg Config) (*Backend, error) {
+	return nil, ErrUnsupported
+}
 
 // Sink returns the empty callback set of a backend that cannot draw.
 func (b *Backend) Sink() gpu.Sink {
@@ -33,13 +39,19 @@ func (b *Backend) Sink() gpu.Sink {
 }
 
 // Info returns an empty context description.
-func (b *Backend) Info() Info { return Info{} }
+func (b *Backend) Info() Info {
+	return Info{}
+}
 
 // ReadFrame always reports ErrUnsupported outside Linux.
-func (b *Backend) ReadFrame(dst []uint32) error { return ErrUnsupported }
+func (b *Backend) ReadFrame(dst []uint32) error {
+	return ErrUnsupported
+}
 
 // ReadPixels always reports ErrUnsupported outside Linux.
-func (b *Backend) ReadPixels(dst []byte) error { return ErrUnsupported }
+func (b *Backend) ReadPixels(dst []byte) error {
+	return ErrUnsupported
+}
 
 // AttachWindow always reports ErrUnsupported outside Linux.
 func (b *Backend) AttachWindow(display uintptr, window uint32, w, h int) error {
@@ -50,16 +62,24 @@ func (b *Backend) AttachWindow(display uintptr, window uint32, w, h int) error {
 func (b *Backend) Detach() {}
 
 // SurfaceAttached is always false outside Linux.
-func (b *Backend) SurfaceAttached() bool { return false }
+func (b *Backend) SurfaceAttached() bool {
+	return false
+}
 
 // Present always reports ErrUnsupported outside Linux.
-func (b *Backend) Present() error { return ErrUnsupported }
+func (b *Backend) Present() error {
+	return ErrUnsupported
+}
 
 // ReadSurfacePixels always reports ErrUnsupported outside Linux.
-func (b *Backend) ReadSurfacePixels(dst []uint32) error { return ErrUnsupported }
+func (b *Backend) ReadSurfacePixels(dst []uint32) error {
+	return ErrUnsupported
+}
 
 // FrameSize reports an empty target.
-func (b *Backend) FrameSize() (int, int) { return 0, 0 }
+func (b *Backend) FrameSize() (int, int) {
+	return 0, 0
+}
 
 // Close is a no-op.
 func (b *Backend) Close() {}

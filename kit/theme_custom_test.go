@@ -59,10 +59,12 @@ func TestThemeKeyTableIntegrity(t *testing.T) {
 			require.True(t, ok, k.blender)
 		}
 	}
+
 	aliases := []string{"background", "foreground", "border", "primary.background", "primary.foreground", "secondary.background", "secondary.foreground", "accent.background", "accent.foreground", "popover.background", "popover.foreground", "input.border", "muted.background", "tab.background", "tab.foreground", "tab.active.background", "tab.active.foreground", "scrollbar.background", "scrollbar.thumb.background"}
 	for _, name := range aliases {
 		targets := theme.FindAlias(name)
 		require.NotEmpty(t, targets, name)
+
 		for _, target := range targets {
 			require.NotNil(t, findThemeKey(target), target)
 		}
@@ -261,6 +263,7 @@ func TestThemeAliasesAndCustomKeys(t *testing.T) {
 
 func TestThemeAliasExactKeyPrecedence(t *testing.T) {
 	saveThemeState(t)
+
 	for _, colors := range []string{
 		`"foreground":"#010203","button.text":"#040506"`,
 		`"button.text":"#040506","foreground":"#010203"`,
@@ -366,6 +369,7 @@ func TestThemeLoadErrors(t *testing.T) {
 
 	var many strings.Builder
 	many.WriteString(`{"themes":[`)
+
 	for i := range 65 {
 		if i > 0 {
 			many.WriteString(",")

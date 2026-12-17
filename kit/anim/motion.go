@@ -253,7 +253,9 @@ func objUnlink(m *Motion) {
 // Lifetime.
 
 // Available is BK_anim_available.
-func Available() bool { return true }
+func Available() bool {
+	return true
+}
 
 // setDur is every change of a motion's duration (the inverses follow it).
 func setDur(m *Motion, dur float64) {
@@ -357,6 +359,7 @@ func motionFree(m *Motion) {
 	if target, ok := m.obj.(TargetLifecycle); ok {
 		target.ReleaseAnimation()
 	}
+
 	for c := m.first; c != nil; {
 		next := c.next
 		c.parent = nil
@@ -480,6 +483,7 @@ func resolve(m *Motion) {
 	}
 	m.resolved = true
 	longest := 0.0
+
 	for ti := range m.tracks {
 		t := &m.tracks[ti]
 		if t.killed {
@@ -502,6 +506,7 @@ func resolve(m *Motion) {
 			driverSet(m.obj, t.prop, m, ti)
 		}
 		cur := [4]float32{0, 0, 0, 1}
+
 		curUnit := t.unit
 		for k := 0; k < t.nkeys; k++ {
 			if (t.current != nil && t.current[k] != 0) || (t.rel != nil && t.rel[k] != 0) {
@@ -515,6 +520,7 @@ func resolve(m *Motion) {
 				break
 			}
 		}
+
 		for k := 0; k < t.nkeys; k++ {
 			v := t.values[k*t.n:]
 			if t.current != nil && t.current[k] != 0 {
@@ -528,6 +534,7 @@ func resolve(m *Motion) {
 				if k > 0 {
 					base = t.values[:t.n]
 				}
+
 				for c := 0; c < t.n; c++ {
 					v[c] = base[c] + float32(t.rel[k])*v[c]
 				}
@@ -574,6 +581,7 @@ func (t *track) eval(m *Motion, it, p float64) (out [4]float32) {
 			return [4]float32{pos}
 		}
 		a := t.values
+
 		b := t.values[(t.nkeys-1)*t.n:]
 		for c := 0; c < t.n; c++ {
 			out[c] = a[c] + (b[c]-a[c])*pos
@@ -587,6 +595,7 @@ func (t *track) eval(m *Motion, it, p float64) (out [4]float32) {
 	if t.nkeys == 2 && t.times == nil && t.eases == nil { // from -> to: one ease, one lerp
 		u := m.ease.Eval(float32(p))
 		a := t.values
+
 		b := t.values[t.n:]
 		for c := 0; c < t.n; c++ {
 			out[c] = a[c] + (b[c]-a[c])*u
@@ -629,6 +638,7 @@ func (t *track) eval(m *Motion, it, p float64) (out [4]float32) {
 		u = t.eases[seg].Eval(clampF(u, 0.0, 1.0))
 	}
 	a := t.values[seg*t.n:]
+
 	b := t.values[(seg+1)*t.n:]
 	for c := 0; c < t.n; c++ {
 		out[c] = a[c] + (b[c]-a[c])*u
@@ -676,6 +686,7 @@ func renderTween(m *Motion, it float64) {
 	if m.dur > 0.0 {
 		p = it * m.invDur
 	}
+
 	for i := range m.tracks {
 		t := &m.tracks[i]
 		if t.killed {
@@ -716,6 +727,7 @@ func renderTimeline(tl *Motion, it, prevIt float64) {
 	tl.Retain() // a callback can kill it
 	animState.pass++
 	pass := animState.pass
+
 	for c := tl.first; c != nil; {
 		next := c.next
 		edits := tl.edits
@@ -811,6 +823,7 @@ func linkChild(tl, c *Motion) {
 	}
 	// a timeline's children in order of start (its calls and labels follow it)
 	s := startInParent(c)
+
 	after := tl.last
 	for after != nil && startInParent(after) > s {
 		after = after.prev
@@ -881,6 +894,7 @@ func timelineMeasure(tl *Motion) {
 	}
 	end := 0.0
 	open := false
+
 	for c := tl.first; c != nil; c = c.next {
 		total := c.TotalDuration()
 		// a child that repeats forever counts as one iteration, and the timeline plays on
@@ -926,6 +940,7 @@ func (tl *Motion) LabelTime(name string) float64 {
 	if tl == nil {
 		return -1.0
 	}
+
 	for i := range tl.labels {
 		if tl.labels[i].name == name {
 			return tl.labels[i].time
@@ -952,6 +967,7 @@ func scanPlainNumber(s string) (float64, string, bool) {
 		p++
 	}
 	digits := 0
+
 	for p < len(s) && s[p] >= '0' && s[p] <= '9' {
 		p++
 		digits++
@@ -1015,6 +1031,7 @@ func labelNameOK(s string) bool {
 	if (c < 'A' || c > 'Z') && (c < 'a' || c > 'z') && c != '_' {
 		return false
 	}
+
 	for i := 0; i < len(s); i++ {
 		c = s[i]
 		word := (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-'
@@ -1200,6 +1217,7 @@ func trackValid(in *Track) bool {
 	if in.Eases != nil && in.NKeys == nk && nk > 1 && len(in.Eases) < nk-1 {
 		return false
 	}
+
 	for i := 0; i < in.NKeys*in.N; i++ {
 		if !isFinite32(in.Values[i]) {
 			return false
@@ -1239,6 +1257,7 @@ func Tween(obj Target, tracks []Track, vars *MotionVars) *Motion {
 	v := &sane
 	physicsSane(&sane)
 	valid := true
+
 	for i := range tracks {
 		if !trackValid(&tracks[i]) {
 			valid = false
@@ -1268,6 +1287,7 @@ func Tween(obj Target, tracks []Track, vars *MotionVars) *Motion {
 	if len(tracks) > 0 {
 		m.tracks = make([]track, len(tracks))
 	}
+
 	for i := range tracks {
 		in := &tracks[i]
 		ink, n, nk, at, to := trackShape(in)
@@ -1351,6 +1371,7 @@ func StaggerOffsets(s *Stagger, count int) []float64 {
 	// the origin, in grid units (x along a row, y down the rows)
 	ox, oy := 0.0, 0.0
 	edges, random := false, false
+
 	switch from {
 	case "center":
 		ox = float64(cols-1) * 0.5
@@ -1379,6 +1400,7 @@ func StaggerOffsets(s *Stagger, count int) []float64 {
 	ay := strings.HasPrefix(s.Axis, "y")
 	offsets := make([]float64, count)
 	dmax := 0.0
+
 	for i := range count {
 		x, y := float64(i), 0.0
 		if grid {
@@ -1386,6 +1408,7 @@ func StaggerOffsets(s *Stagger, count int) []float64 {
 			y = float64(i / cols)
 		}
 		var d float64
+
 		switch {
 		case random:
 			h := uint32(i)*2654435761 ^ 0x5bd1e995
@@ -1423,6 +1446,7 @@ func StaggerOffsets(s *Stagger, count int) []float64 {
 		dmax = max(dmax, d)
 	}
 	eased := s.Ease.Kind != EaseKindLinear
+
 	for i := range count {
 		f := 0.0
 		if dmax > 0.0 {

@@ -17,13 +17,21 @@ func (ctx *Context) styleScale() float32 {
 	return settingsNow().scale
 }
 
-func (ctx *Context) Unit() int { return unitForScale(ctx.styleScale()) }
+func (ctx *Context) Unit() int {
+	return unitForScale(ctx.styleScale())
+}
 
-func (ctx *Context) Px() float32 { return pxForScale(ctx.styleScale()) }
+func (ctx *Context) Px() float32 {
+	return pxForScale(ctx.styleScale())
+}
 
-func (ctx *Context) Pad() int { return int(FloorF(0.4*float32(ctx.Unit()) + 0.5)) }
+func (ctx *Context) Pad() int {
+	return int(FloorF(0.4*float32(ctx.Unit()) + 0.5))
+}
 
-func (ctx *Context) IconSize() int { return IRound(0.8 * float32(ctx.Unit())) }
+func (ctx *Context) IconSize() int {
+	return IRound(0.8 * float32(ctx.Unit()))
+}
 
 func unitForScale(scale float32) int {
 	dpi := int(72*scale + 1e-4)

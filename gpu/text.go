@@ -28,7 +28,9 @@ var textAssets embed.FS
 
 // DefaultFont returns the embedded UI face (Inter, variable), the same
 // font bytes upstream embeds as g_font_inter_variable.
-func DefaultFont() ([]byte, error) { return textAssets.ReadFile("assets/inter-variable.ttf") }
+func DefaultFont() ([]byte, error) {
+	return textAssets.ReadFile("assets/inter-variable.ttf")
+}
 
 // Font flags, BUI_FONT_*.
 const (
@@ -201,6 +203,7 @@ func resolveFonts(family string, flags int) []*fontSource {
 	if needsSystemIndex(family) {
 		warmFontIndex() // read the folders meanwhile, off this thread
 	}
+
 	for name := range strings.SplitSeq(family, ",") {
 		name = strings.Trim(name, " \t\"'")
 		if name == "" { // list_entry("") is -1
@@ -266,6 +269,7 @@ func needsSystemIndex(family string) bool {
 			continue
 		}
 		registered := false
+
 		for _, r := range registeredSnapshot() {
 			if strings.EqualFold(r.family, name) {
 				registered = true
@@ -369,6 +373,7 @@ func openSlot(family string, flags int, size float32) *fontSlot {
 	// list_faces: the first entry whose face loads draws
 	var primary *fontFace
 	var chosen *fontSource
+
 	for _, src := range list {
 		if primary = sourceFace(src, px, style); primary != nil {
 			chosen = src
@@ -383,6 +388,7 @@ func openSlot(family string, flags int, size float32) *fontSlot {
 	if primary == nil {
 		return nil
 	}
+
 	s := &fontSlot{
 		family:   key,
 		flags:    flags,
@@ -436,7 +442,9 @@ func findSlot(key string, px, flags int) *fontSlot {
 	return findSlotSlice(slotsSnapshot(), key, px, flags)
 }
 
-func slotCount() int { return len(slotsSnapshot()) }
+func slotCount() int {
+	return len(slotsSnapshot())
+}
 
 // sourceFace is face_load at a slot's size: the face of src, built once per
 // (file, face index, style, px).

@@ -35,7 +35,9 @@ func pickerRig(t *testing.T) (*kit.Context, *kit.Node) {
 	return ctx, root
 }
 
-func popoverPad() int { return 2 * kit.IRound(0.2*float32(kit.Unit())) }
+func popoverPad() int {
+	return 2 * kit.IRound(0.2*float32(kit.Unit()))
+}
 
 func TestDropdownMeasureAndDraw(t *testing.T) {
 	dd := NewDropdown().BaseWidget()
@@ -61,6 +63,7 @@ func TestDropdownMeasureAndDraw(t *testing.T) {
 	dd.Value = 1
 	dd.Widget.(kit.Drawer).Draw(testRD)
 	ink := 0
+
 	for y := dd.Y; y < dd.Y+dd.H; y++ {
 		for x := dd.X; x < dd.X+dd.W/2; x++ {
 			if pixel(r, x, y) != 0 {
@@ -70,6 +73,7 @@ func TestDropdownMeasureAndDraw(t *testing.T) {
 	}
 	require.Greater(t, ink, 0, "the selected text draws")
 	chevron := 0
+
 	for y := dd.Y; y < dd.Y+dd.H; y++ {
 		for x := dd.X + dd.W - 6*dd.H/10; x < dd.X+dd.W; x++ {
 			if pixel(r, x, y) != 0 {
@@ -139,6 +143,7 @@ func TestEnumSegmentsSelectAndHover(t *testing.T) {
 	e.X, e.Y, e.W, e.H = 10, 10, 90, kit.Unit()
 
 	w, h := e.Widget.(kit.Measurer).Measure(testRD)
+
 	expected := 0
 	for i := range e.Items.V {
 		expected += pickerEnumSegW(testRD, e, i)
@@ -217,6 +222,7 @@ func TestPopoverPressOpensAndClosesPanel(t *testing.T) {
 	p.X, p.Y, p.W, p.H = 10, 5, 90, kit.Unit()
 	p.Widget.(kit.TreeDrawer).DrawTree(testRD)
 	ink := 0
+
 	for y := p.Y; y < p.Y+p.H; y++ {
 		for x := p.X; x < p.X+p.W/2; x++ {
 			if pixel(r, x, y) != 0 {
@@ -261,6 +267,7 @@ func TestMenubuttonItemsOpenAndDraw(t *testing.T) {
 	mb.X, mb.Y, mb.W, mb.H = 10, 5, 80, kit.Unit()
 	mb.Widget.(kit.Drawer).Draw(testRD)
 	ink := 0
+
 	for y := mb.Y; y < mb.Y+mb.H; y++ {
 		for x := mb.X; x < mb.X+mb.W; x++ {
 			if pixel(r, x, y) != 0 {
@@ -410,6 +417,7 @@ func TestA11yEnumSegmentsAndSelection(t *testing.T) {
 	nodes, _ := a11y.Tree(ctx, "")
 	var group kit.A11yNode
 	found := false
+
 	for _, n := range nodes {
 		if n.Role == uint16(kit.RoleRadioGroup) {
 			group, found = n, true

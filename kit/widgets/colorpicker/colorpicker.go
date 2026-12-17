@@ -96,6 +96,7 @@ func pickerSync(picker *kit.Node) {
 	mode := kit.ClampI(int(p.tabs.Value), 0, 2) // 0 RGB, 1 HSV, 2 HSL
 	var vals [3]float32
 	names := [3][3]string{{"R", "G", "B"}, {"H", "S", "V"}, {"H", "S", "L"}}
+
 	switch mode {
 	case 0:
 		vals = [3]float32{rgba[0], rgba[1], rgba[2]}
@@ -108,6 +109,7 @@ func pickerSync(picker *kit.Node) {
 		}
 		vals = [3]float32{h, s, l}
 	}
+
 	for i := range 3 {
 		p.sl[i].Label = names[mode][i]
 		p.sl[i].Value = float64(vals[i])
@@ -155,6 +157,7 @@ func pickerSliderChanged(slider *kit.Node, data *kit.Node) {
 	p := colorPickerOf(picker)
 	a := float32(p.sl[0].Value)
 	b := float32(p.sl[1].Value)
+
 	c := float32(p.sl[2].Value)
 	switch int(p.tabs.Value) {
 	case 0:
@@ -173,7 +176,9 @@ func pickerAlphaChanged(slider *kit.Node, data *kit.Node) {
 	pickerApply(picker)
 }
 
-func pickerTabsChanged(tabs *kit.Node, data *kit.Node) { pickerSync(data) }
+func pickerTabsChanged(tabs *kit.Node, data *kit.Node) {
+	pickerSync(data)
+}
 
 func pickerHexChanged(hex *kit.Node, data *kit.Node) {
 	picker := data
@@ -185,7 +190,9 @@ func pickerHexChanged(hex *kit.Node, data *kit.Node) {
 	}
 }
 
-func pickerEyedropperPick(data *kit.Node, rgb [3]float32) { pickerSetRGB(data, rgb) }
+func pickerEyedropperPick(data *kit.Node, rgb [3]float32) {
+	pickerSetRGB(data, rgb)
+}
 
 func pickerDropperClicked(button *kit.Node, data *kit.Node) {
 	if ctx := button.Ctx(); ctx != nil {
@@ -193,7 +200,9 @@ func pickerDropperClicked(button *kit.Node, data *kit.Node) {
 	}
 }
 
-func pickerAreaH(rd *kit.Renderer) int { return kit.IRound(7.5 * float32(rd.Unit())) }
+func pickerAreaH(rd *kit.Renderer) int {
+	return kit.IRound(7.5 * float32(rd.Unit()))
+}
 
 func colorPickerMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 	p := colorPickerOf(n)
@@ -242,6 +251,7 @@ func colorPickerArrange(rd *kit.Renderer, n *kit.Node) {
 	} else {
 		p.alphaSl.Flags &^= kit.NFVisible
 	}
+
 	for i := 0; i < ncol; i++ {
 		col[i].Corners = 0
 		if i == 0 {
@@ -298,6 +308,7 @@ func newColorPicker(swatch *kit.Node) *ColorPicker {
 	n.Add(p.tabs)
 	p.tabs.SetItems([]string{"RGB", "HSV", "HSL"})
 	p.tabs.Value = 1 // HSV
+
 	p.tabs.OnChange = func(tabs *kit.Node) { pickerTabsChanged(tabs, n) }
 	for i := range 3 {
 		p.sl[i] = number.NewSlider().BaseWidget()
@@ -325,7 +336,9 @@ func newColorPicker(swatch *kit.Node) *ColorPicker {
 
 // NewColorPicker is the plugin seam for bk_picker_new: the popup a
 // swatch opens.
-func NewColorPicker(swatch *kit.Node) *ColorPicker { return newColorPicker(swatch) }
+func NewColorPicker(swatch *kit.Node) *ColorPicker {
+	return newColorPicker(swatch)
+}
 
 // PickerPart is BK_picker_part.
 func PickerPart(picker *kit.Node, name string) *kit.Node {
@@ -333,6 +346,7 @@ func PickerPart(picker *kit.Node, name string) *kit.Node {
 		return nil
 	}
 	p := colorPickerOf(picker)
+
 	switch {
 	case name == "area":
 		return p.area
@@ -414,6 +428,7 @@ func partDrag(n *kit.Node, e *kit.InputEvent) int {
 		return 0
 	}
 	p := colorPickerOf(picker)
+
 	switch {
 	case kit.Is[*HSVCircle](n):
 		// hsvcircle_vals_from_pos: hue from the angle (red at the bottom),
@@ -477,6 +492,7 @@ func hueStripDraw(rd *kit.Renderer, n *kit.Node) {
 		return
 	}
 	seg := float32(n.W) / 6
+
 	for i := range 6 {
 		a := hsvRGBA(float32(i)/6, 1, 1)
 		b := hsvRGBA(float32(i+1)/6, 1, 1)
@@ -543,13 +559,26 @@ type ColorPicker struct {
 func (*ColorPicker) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "picker", A11yRole: kit.RoleDialog, Flags: kit.ClsInteractive | kit.ClsPopup | kit.ClsDrags}
 }
-func (w *ColorPicker) Placement() *kit.PopupPlacement { return &w.data.place }
+
+func (w *ColorPicker) Placement() *kit.PopupPlacement {
+	return &w.data.place
+}
+
 func (w *ColorPicker) Measure(rd *kit.Renderer) (int, int) {
 	return colorPickerMeasure(rd, w.BaseWidget())
 }
-func (w *ColorPicker) Arrange(rd *kit.Renderer) { colorPickerArrange(rd, w.BaseWidget()) }
-func (w *ColorPicker) Draw(rd *kit.Renderer)    { colorPickerDraw(rd, w.BaseWidget()) }
-func (w *ColorPicker) Destroy()                 { colorPickerDestroy(w.BaseWidget()) }
+
+func (w *ColorPicker) Arrange(rd *kit.Renderer) {
+	colorPickerArrange(rd, w.BaseWidget())
+}
+
+func (w *ColorPicker) Draw(rd *kit.Renderer) {
+	colorPickerDraw(rd, w.BaseWidget())
+}
+
+func (w *ColorPicker) Destroy() {
+	colorPickerDestroy(w.BaseWidget())
+}
 
 type Eyedropper struct {
 	kit.Base
@@ -578,27 +607,86 @@ type ValueStrip struct {
 	picker *kit.Node
 }
 
-func (*HSVCircle) WidgetInfo() kit.Metadata  { return colorPartInfo("hsv_circle") }
-func (*HSVSquare) WidgetInfo() kit.Metadata  { return colorPartInfo("hsv_square") }
-func (*HueStrip) WidgetInfo() kit.Metadata   { return colorPartInfo("hue_strip") }
-func (*ValueStrip) WidgetInfo() kit.Metadata { return colorPartInfo("value_strip") }
+func (*HSVCircle) WidgetInfo() kit.Metadata {
+	return colorPartInfo("hsv_circle")
+}
+
+func (*HSVSquare) WidgetInfo() kit.Metadata {
+	return colorPartInfo("hsv_square")
+}
+
+func (*HueStrip) WidgetInfo() kit.Metadata {
+	return colorPartInfo("hue_strip")
+}
+
+func (*ValueStrip) WidgetInfo() kit.Metadata {
+	return colorPartInfo("value_strip")
+}
+
 func colorPartInfo(name string) kit.Metadata {
 	return kit.Metadata{Name: name, Flags: kit.ClsInteractive, Cursor: kit.CursorCrosshair}
 }
 
-func (w *HSVCircle) Press(e *kit.InputEvent) int  { return partDrag(w.BaseWidget(), e) }
-func (w *HSVSquare) Press(e *kit.InputEvent) int  { return partDrag(w.BaseWidget(), e) }
-func (w *HueStrip) Press(e *kit.InputEvent) int   { return partDrag(w.BaseWidget(), e) }
-func (w *ValueStrip) Press(e *kit.InputEvent) int { return partDrag(w.BaseWidget(), e) }
-func (w *HSVCircle) Drag(e *kit.InputEvent) int   { return partDrag(w.BaseWidget(), e) }
-func (w *HSVSquare) Drag(e *kit.InputEvent) int   { return partDrag(w.BaseWidget(), e) }
-func (w *HueStrip) Drag(e *kit.InputEvent) int    { return partDrag(w.BaseWidget(), e) }
-func (w *ValueStrip) Drag(e *kit.InputEvent) int  { return partDrag(w.BaseWidget(), e) }
-func (w *HSVCircle) Wheel(e *kit.InputEvent) int  { return partWheel(w.BaseWidget(), e) }
-func (w *HSVSquare) Wheel(e *kit.InputEvent) int  { return partWheel(w.BaseWidget(), e) }
-func (w *HueStrip) Wheel(e *kit.InputEvent) int   { return partWheel(w.BaseWidget(), e) }
-func (w *ValueStrip) Wheel(e *kit.InputEvent) int { return partWheel(w.BaseWidget(), e) }
-func (w *HSVCircle) Draw(rd *kit.Renderer)        { hsvCircleDraw(rd, w.BaseWidget()) }
-func (w *HSVSquare) Draw(rd *kit.Renderer)        { hsvSquareDraw(rd, w.BaseWidget()) }
-func (w *HueStrip) Draw(rd *kit.Renderer)         { hueStripDraw(rd, w.BaseWidget()) }
-func (w *ValueStrip) Draw(rd *kit.Renderer)       { valueStripDraw(rd, w.BaseWidget()) }
+func (w *HSVCircle) Press(e *kit.InputEvent) int {
+	return partDrag(w.BaseWidget(), e)
+}
+
+func (w *HSVSquare) Press(e *kit.InputEvent) int {
+	return partDrag(w.BaseWidget(), e)
+}
+
+func (w *HueStrip) Press(e *kit.InputEvent) int {
+	return partDrag(w.BaseWidget(), e)
+}
+
+func (w *ValueStrip) Press(e *kit.InputEvent) int {
+	return partDrag(w.BaseWidget(), e)
+}
+
+func (w *HSVCircle) Drag(e *kit.InputEvent) int {
+	return partDrag(w.BaseWidget(), e)
+}
+
+func (w *HSVSquare) Drag(e *kit.InputEvent) int {
+	return partDrag(w.BaseWidget(), e)
+}
+
+func (w *HueStrip) Drag(e *kit.InputEvent) int {
+	return partDrag(w.BaseWidget(), e)
+}
+
+func (w *ValueStrip) Drag(e *kit.InputEvent) int {
+	return partDrag(w.BaseWidget(), e)
+}
+
+func (w *HSVCircle) Wheel(e *kit.InputEvent) int {
+	return partWheel(w.BaseWidget(), e)
+}
+
+func (w *HSVSquare) Wheel(e *kit.InputEvent) int {
+	return partWheel(w.BaseWidget(), e)
+}
+
+func (w *HueStrip) Wheel(e *kit.InputEvent) int {
+	return partWheel(w.BaseWidget(), e)
+}
+
+func (w *ValueStrip) Wheel(e *kit.InputEvent) int {
+	return partWheel(w.BaseWidget(), e)
+}
+
+func (w *HSVCircle) Draw(rd *kit.Renderer) {
+	hsvCircleDraw(rd, w.BaseWidget())
+}
+
+func (w *HSVSquare) Draw(rd *kit.Renderer) {
+	hsvSquareDraw(rd, w.BaseWidget())
+}
+
+func (w *HueStrip) Draw(rd *kit.Renderer) {
+	hueStripDraw(rd, w.BaseWidget())
+}
+
+func (w *ValueStrip) Draw(rd *kit.Renderer) {
+	valueStripDraw(rd, w.BaseWidget())
+}

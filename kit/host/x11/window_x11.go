@@ -207,6 +207,7 @@ func internAtom(conn *xgb.Conn, name string) (xproto.Atom, error) {
 
 func internAtoms(conn *xgb.Conn) (windowAtoms, error) {
 	var a windowAtoms
+
 	var err error
 	for _, item := range []struct {
 		name string
@@ -395,6 +396,7 @@ func findARGBVisual(screen *xproto.ScreenInfo) (xproto.VisualInfo, bool) {
 		if d.Depth != 32 {
 			continue
 		}
+
 		for _, v := range d.Visuals {
 			if v.Class == xproto.VisualClassTrueColor {
 				return v, true
@@ -473,25 +475,39 @@ func (w *Window) installHost() {
 }
 
 // Host.Request is the kit's render request.
-func (w *Window) Request() { w.request() }
+func (w *Window) Request() {
+	w.request()
+}
 
 // Host.SetCursor changes the pointer shape.
-func (w *Window) SetCursor(cursor int) { w.applyCursor(cursor) }
+func (w *Window) SetCursor(cursor int) {
+	w.applyCursor(cursor)
+}
 
 // Host.Warp moves the pointer.
-func (w *Window) Warp(x, y int) { w.warp(x, y) }
+func (w *Window) Warp(x, y int) {
+	w.warp(x, y)
+}
 
 // Host.ClipGet is the X11 clipboard (with the built-in fallback).
-func (w *Window) ClipGet() (string, bool) { return w.clipGet() }
+func (w *Window) ClipGet() (string, bool) {
+	return w.clipGet()
+}
 
 // Host.ClipSet sets the X11 clipboard.
-func (w *Window) ClipSet(text string) { w.clipSet(text) }
+func (w *Window) ClipSet(text string) {
+	w.clipSet(text)
+}
 
 // Host.Data is the window itself.
-func (w *Window) Data() any { return w }
+func (w *Window) Data() any {
+	return w
+}
 
 // Host.CanSchedule reports that the loop runs timers.
-func (w *Window) CanSchedule() bool { return true }
+func (w *Window) CanSchedule() bool {
+	return true
+}
 
 // SetCallbacks is BK_window_set_callbacks.
 func (w *Window) SetCallbacks(cb kit.WindowCallbacks) {
@@ -562,6 +578,7 @@ func (w *Window) Free() {
 		cursors, font := w.cursors, w.cursorFont
 		w.cursors, w.cursorFont = nil, 0
 		w.mu.Unlock()
+
 		for _, c := range cursors {
 			if c != 0 {
 				xproto.FreeCursor(w.conn, c)
@@ -628,10 +645,14 @@ func (w *Window) GetSize() (int, int) {
 }
 
 // Raster is BK_window_raster.
-func (w *Window) Raster() *gpu.Raster { return w.raster }
+func (w *Window) Raster() *gpu.Raster {
+	return w.raster
+}
 
 // Renderer is the window context's frame state (the kit's bk_draw).
-func (w *Window) Renderer() *kit.Renderer { return w.ctx.RD }
+func (w *Window) Renderer() *kit.Renderer {
+	return w.ctx.RD
+}
 
 // SetGPU asks for the GPU presenter: true follows BUI_GPU/SetRenderer (auto
 // by default), false returns to software. It attaches on the next frame.
@@ -726,7 +747,9 @@ func (w *Window) Handle() uint32 {
 
 // SetProgress is BK_window_set_progress. X11 has no taskbar progress; upstream
 // uses the D-Bus launcher entry (kit/intern/shell), deferred with the shell.
-func (w *Window) SetProgress(state int, value float32) bool { return false }
+func (w *Window) SetProgress(state int, value float32) bool {
+	return false
+}
 
 // RenderNow is BK_window_render_now.
 func (w *Window) RenderNow() {
@@ -833,11 +856,13 @@ func (w *Window) Pump() int {
 	}
 	// C's pump turns every open window; Go keeps one connection per window
 	hostMu.Lock()
+
 	all := make([]*Window, 0, len(hostWindows))
 	for win := range hostWindows {
 		all = append(all, win)
 	}
 	hostMu.Unlock()
+
 	for _, win := range all {
 		if win != w && !win.isRunning() {
 			win.pumpOne()
@@ -888,12 +913,14 @@ func (w *Window) pumpOne() {
 // openWindowCount is g_open: the process's open windows.
 func openWindowCount() int {
 	hostMu.Lock()
+
 	windows := make([]*Window, 0, len(hostWindows))
 	for win := range hostWindows {
 		windows = append(windows, win)
 	}
 	hostMu.Unlock()
 	n := 0
+
 	for _, win := range windows {
 		if win.IsOpen() {
 			n++
@@ -928,6 +955,7 @@ func (w *Window) Quit() {
 func Quit() {
 	hostMu.Lock()
 	hostQuit = true
+
 	windows := make([]*Window, 0, len(hostWindows))
 	for win := range hostWindows {
 		windows = append(windows, win)
@@ -937,6 +965,7 @@ func Quit() {
 	case hostWake <- struct{}{}:
 	default:
 	}
+
 	for _, win := range windows {
 		win.wakeLoop()
 	}
@@ -1046,6 +1075,7 @@ func (w *Window) sync() {
 
 func (w *Window) readEvents() {
 	defer close(w.events)
+
 	for {
 		ev, err := w.conn.WaitForEvent()
 		if ev == nil {
@@ -1207,6 +1237,7 @@ func (w *Window) present(all bool) {
 		}
 		rects = d
 	}
+
 	for _, rc := range rects {
 		w.putImage(pixels, rw, rh, xid, gc, depth, rc)
 	}
@@ -1223,11 +1254,14 @@ func (w *Window) putImage(pixels []uint32, rw, rh int, xid xproto.Window, gc xpr
 	const maxRequest = 240000
 	rows := max(maxRequest/(ww*4), 1)
 	alpha := depth == 32
+
 	for y := 0; y < hh; y += rows {
 		n := min(rows, hh-y)
+
 		buf := w.presentScratch(n * ww * 4)
 		for r := range n {
 			src := pixels[(ry+y+r)*rw+rx:]
+
 			dst := buf[r*ww*4:]
 			for x := range ww {
 				v := src[x]
@@ -1355,7 +1389,9 @@ func (w *Window) keysymFor(keycode xproto.Keycode, state uint16) xproto.Keysym {
 }
 
 // isKPKeysym is XKB's keypad key type range.
-func isKPKeysym(ks xproto.Keysym) bool { return ks >= 0xff80 && ks <= 0xffbd }
+func isKPKeysym(ks xproto.Keysym) bool {
+	return ks >= 0xff80 && ks <= 0xffbd
+}
 
 func isLetterKeysym(ks xproto.Keysym) bool {
 	if (ks >= 'a' && ks <= 'z') || (ks >= 'A' && ks <= 'Z') {

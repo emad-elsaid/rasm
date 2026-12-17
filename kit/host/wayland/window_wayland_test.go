@@ -57,12 +57,14 @@ func TestEncodeStringLength(t *testing.T) {
 
 func TestMemcpyRect(t *testing.T) {
 	const w, h = 6, 4
+
 	src := make([]uint32, w*h)
 	for i := range src {
 		src[i] = uint32(i + 1)
 	}
 	dst := make([]byte, w*h*4)
 	memcpyRect(dst, w, h, src, w, [4]int{0, 0, 3, 2})
+
 	for y := range h {
 		for x := range w {
 			got := binary.LittleEndian.Uint32(dst[(y*w+x)*4:])
@@ -77,6 +79,7 @@ func TestMemcpyRect(t *testing.T) {
 
 func TestBlitDamagePreservesAlternatingBuffers(t *testing.T) {
 	const w, h = 8, 6
+
 	px := make([]uint32, w*h)
 	for i := range px {
 		px[i] = uint32(i)
@@ -112,6 +115,7 @@ func pixels(data []byte) []uint32 {
 func TestTimerCapAndAfter(t *testing.T) {
 	win := &Window{host: &hostState{wake: make(chan struct{}, 1)}, nextTimer: 1}
 	var ids []int
+
 	for range maxTimers {
 		id := win.Timer(1)
 		require.Greater(t, id, 0)
@@ -408,6 +412,7 @@ const liveWait = 10 * time.Second
 
 func waitFrames(t *testing.T, win *Window, n int) {
 	t.Helper()
+
 	deadline := time.Now().Add(liveWait)
 	for win.Frames() < n {
 		if time.Now().After(deadline) {
@@ -453,6 +458,7 @@ func TestWaylandPresentDamageLive(t *testing.T) {
 
 func waitBufFree(t *testing.T, win *Window, i int) {
 	t.Helper()
+
 	deadline := time.Now().Add(liveWait)
 	for win.bufs[i].busy {
 		if time.Now().After(deadline) {
@@ -474,6 +480,7 @@ func checkPresented(t *testing.T, win *Window) {
 
 func rasterBytes(r *gpu.Raster) []byte {
 	px := r.Pixels()
+
 	out := make([]byte, len(px)*4)
 	for i, v := range px {
 		binary.LittleEndian.PutUint32(out[i*4:], v)
@@ -493,6 +500,7 @@ func TestWaylandStalledRenderResumesOnRelease(t *testing.T) {
 	defer win.Free()
 	win.Show()
 	waitFrames(t, win, 1)
+
 	for range 20 {
 		win.Pump()
 		time.Sleep(5 * time.Millisecond)

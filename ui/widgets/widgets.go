@@ -341,7 +341,9 @@ func SearchField(value string, options ...TextOpts) *kit.Node {
 }
 
 // HotkeyCapturing is upstream's HotkeyField.capturing.
-func HotkeyCapturing(n *kit.Node) bool { return n != nil && n.DragMode == 99 }
+func HotkeyCapturing(n *kit.Node) bool {
+	return n != nil && n.DragMode == 99
+}
 
 // HotkeyField is a key binding captured by a click then a combination.
 func HotkeyField(label, value string, options ...TextOpts) *kit.Node {

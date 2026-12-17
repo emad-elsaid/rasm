@@ -39,6 +39,7 @@ func TestEncodeDmabuf(t *testing.T) {
 func dmaArr(b []byte) []byte {
 	out := make([]byte, 4, 4+len(b)+3)
 	dmaLE.PutUint32(out, uint32(len(b)))
+
 	out = append(out, b...)
 	for len(out)%4 != 0 {
 		out = append(out, 0)
@@ -50,6 +51,7 @@ func dmaTableFD(t *testing.T, entries []dmabufTableEntry, trunc int) (int, uint3
 	t.Helper()
 	fd, err := unix.MemfdCreate("table", unix.MFD_CLOEXEC)
 	require.NoError(t, err)
+
 	b := make([]byte, len(entries)*16)
 	for i, e := range entries {
 		binary.NativeEndian.PutUint32(b[i*16:], e.Fourcc)
@@ -69,7 +71,9 @@ func dmaFdClosed(fd int) bool {
 	return err == unix.EBADF
 }
 
-func dmaU32(v uint32) []byte { return dmaLE.AppendUint32(nil, v) }
+func dmaU32(v uint32) []byte {
+	return dmaLE.AppendUint32(nil, v)
+}
 
 func dmaIdx(i ...uint16) []byte {
 	b := make([]byte, 2*len(i))
@@ -79,7 +83,9 @@ func dmaIdx(i ...uint16) []byte {
 	return dmaArr(b)
 }
 
-func dmaDev(v uint64) []byte { return dmaArr(binary.NativeEndian.AppendUint64(nil, v)) }
+func dmaDev(v uint64) []byte {
+	return dmaArr(binary.NativeEndian.AppendUint64(nil, v))
+}
 
 func TestDmabufFeedbackParse(t *testing.T) {
 	table := []dmabufTableEntry{
@@ -175,6 +181,7 @@ func TestDmabufV3Modifiers(t *testing.T) {
 func TestDmabufDispatchFuzz(t *testing.T) {
 	rng := rand.New(rand.NewSource(1))
 	objs := []wl.Dispatcher{&dmabufGlobal{version: 3}, &dmabufGlobal{version: 4}, newDmabufFeedback(nil), &dmabufParams{h: &hostState{}}}
+
 	for range 2000 {
 		data := make([]byte, rng.Intn(40))
 		rng.Read(data)
@@ -246,6 +253,7 @@ func TestWaylandDmabufDiscoveryLive(t *testing.T) {
 	devn, ok := h.dmabufMainDevice()
 	t.Logf("dmabuf v%d main device %#x (%v) formats %+v", h.dmabuf.version, devn, ok, fm)
 	require.NotEmpty(t, fm)
+
 	for _, f := range fm {
 		require.NotEmpty(t, f.Modifiers)
 	}
@@ -277,6 +285,7 @@ func TestWaylandDmabufBufferLive(t *testing.T) {
 	const w, hgt = 64, 64
 	var bufs [2]*wl.Buffer
 	var released [2]bool
+
 	for i := range bufs {
 		fd := udmabuf(t, w*hgt*4)
 		defer func() { _ = unix.Close(fd) }()
@@ -288,6 +297,7 @@ func TestWaylandDmabufBufferLive(t *testing.T) {
 	pump := func(what string, cond func() bool) {
 		t.Helper()
 		deadline := time.Now().Add(liveWait)
+
 		for !cond() {
 			require.NoError(t, h.err(), what)
 			require.True(t, time.Now().Before(deadline), "timeout: "+what)
@@ -295,6 +305,7 @@ func TestWaylandDmabufBufferLive(t *testing.T) {
 			time.Sleep(2 * time.Millisecond)
 		}
 	}
+
 	for i, b := range bufs {
 		framed := false
 		cb, err := win.surface.Frame()

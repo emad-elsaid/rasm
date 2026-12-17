@@ -21,6 +21,7 @@ func TestShaderFallback(t *testing.T) {
 	err := rd.Shader(rect, "", nil, func(dst []byte, w, h int) {
 		require.Equal(t, 4, w)
 		require.Equal(t, 3, h)
+
 		for i := range w * h {
 			dst[i*4], dst[i*4+3] = 255, 128
 			if i >= w {
@@ -44,6 +45,7 @@ func TestShaderReplayOwnsPixels(t *testing.T) {
 	r.SetAlpha(true)
 	rd := NewRenderer()
 	rd.BeginFrame(r, 2, 1)
+
 	for x := range 2 {
 		require.NoError(t, rd.Shader(R(x, 0, 1, 1), "", nil, func(dst []byte, _, _ int) {
 			dst[x], dst[3] = 255, 255

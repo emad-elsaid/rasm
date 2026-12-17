@@ -15,16 +15,24 @@ func GraphNodeSetPos(n *kit.Node, x, y float64) {
 }
 
 // GraphNodeSetWidth sets a node's width.
-func GraphNodeSetWidth(n *kit.Node, w float64) { kit.SetPropNum(n, "nwidth", w) }
+func GraphNodeSetWidth(n *kit.Node, w float64) {
+	kit.SetPropNum(n, "nwidth", w)
+}
 
 // GraphNodeSetSelected marks a node selected.
-func GraphNodeSetSelected(n *kit.Node, on bool) { kit.SetPropNum(n, "selected", kit.Btof(on)) }
+func GraphNodeSetSelected(n *kit.Node, on bool) {
+	kit.SetPropNum(n, "selected", kit.Btof(on))
+}
 
 // NodeEditorSetZoom sets the editor's zoom.
-func NodeEditorSetZoom(n *kit.Node, z float64) { kit.SetPropNum(n, "zoom", z) }
+func NodeEditorSetZoom(n *kit.Node, z float64) {
+	kit.SetPropNum(n, "zoom", z)
+}
 
 // NodeEditorSetActive marks a graph node active.
-func NodeEditorSetActive(n *kit.Node, on bool) { kit.SetPropNum(n, "active", kit.Btof(on)) }
+func NodeEditorSetActive(n *kit.Node, on bool) {
+	kit.SetPropNum(n, "active", kit.Btof(on))
+}
 
 // NodeEditorSetPan moves the editor's view.
 func NodeEditorSetPan(n *kit.Node, x, y float64) {

@@ -108,6 +108,7 @@ func TestClipboardFallbackConcurrent(t *testing.T) {
 		wg.Go(func() {
 			ctx := NewContext(NewColumn())
 			defer ctx.Free()
+
 			for range 100 {
 				ctx.ClipboardSet("shared")
 				_ = ctx.ClipboardGet()

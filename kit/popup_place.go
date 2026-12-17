@@ -53,6 +53,7 @@ func PopupPlace(p *Node, winW, winH int) {
 	w, h := Natural(p, rd)
 	var x, y int
 	o := p.Parent
+
 	switch {
 	case pl.SideX != PlaceNone: // submenu beside its row
 		if pl.SideX+w <= winW {

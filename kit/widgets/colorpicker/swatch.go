@@ -103,6 +103,7 @@ func pickerOwnsPopup(n *kit.Node) bool {
 	if ctx == nil {
 		return false
 	}
+
 	for _, p := range ctx.Popups {
 		if p.Parent == n {
 			return true

@@ -12,7 +12,9 @@ type placedPopupWidget struct {
 	pl PopupPlacement
 }
 
-func (p *placedPopupWidget) Placement() *PopupPlacement { return &p.pl }
+func (p *placedPopupWidget) Placement() *PopupPlacement {
+	return &p.pl
+}
 
 func placedPopup(pl PopupPlacement) (*Node, int, int) {
 	owner := NewColumn().BaseWidget()
@@ -26,6 +28,7 @@ func placedPopup(pl PopupPlacement) (*Node, int, int) {
 func TestPopupPlaceAtPoint(t *testing.T) {
 	var base PopupPlacement
 	base.Reset()
+
 	_, w, h := placedPopup(base)
 	for _, tc := range []struct {
 		name       string

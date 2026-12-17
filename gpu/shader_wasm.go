@@ -73,6 +73,7 @@ func (d *webglShaderDriver) draw(dst []byte, w, h int, source string, uniforms U
 	gl := d.gl
 	gl.Call("viewport", 0, 0, w, h)
 	gl.Call("useProgram", program.value)
+
 	for name, location := range program.uniforms {
 		if _, set := uniforms[name]; set || !location.Truthy() {
 			continue
@@ -82,6 +83,7 @@ func (d *webglShaderDriver) draw(dst []byte, w, h int, source string, uniforms U
 	if program.resolution.Truthy() {
 		gl.Call("uniform2f", program.resolution, float64(w), float64(h))
 	}
+
 	for name, value := range uniforms {
 		location, found := program.uniforms[name]
 		if !found {
@@ -95,6 +97,7 @@ func (d *webglShaderDriver) draw(dst []byte, w, h int, source string, uniforms U
 	gl.Call("drawArrays", gl.Get("TRIANGLES"), 0, 3)
 	gl.Call("readPixels", 0, 0, w, h, gl.Get("RGBA"), gl.Get("UNSIGNED_BYTE"), d.raw)
 	js.CopyBytesToGo(d.pixels, d.raw)
+
 	for y := 0; y < h; y++ {
 		src := (h - 1 - y) * w * 4
 		copy(dst[y*w*4:(y+1)*w*4], d.pixels[src:src+w*4])

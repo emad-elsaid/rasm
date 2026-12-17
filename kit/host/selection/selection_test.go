@@ -7,9 +7,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func hosts(list ...HostOption) []HostOption { return list }
+func hosts(list ...HostOption) []HostOption {
+	return list
+}
 
-func renderers(list ...RendererOption) []RendererOption { return list }
+func renderers(list ...RendererOption) []RendererOption {
+	return list
+}
 
 func reset(t *testing.T) {
 	t.Helper()

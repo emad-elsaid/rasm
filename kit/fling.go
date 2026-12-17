@@ -35,7 +35,9 @@ type velocityTracker struct {
 	Count int
 }
 
-func vtClear(vt *velocityTracker) { vt.Count = 0 }
+func vtClear(vt *velocityTracker) {
+	vt.Count = 0
+}
 
 // vtAdd is bk_vt_add: a touch at (x, y) px at tMS, oldest dropped.
 func vtAdd(vt *velocityTracker, tMS float64, x, y float32) {
@@ -61,6 +63,7 @@ func vtSlope(vt *velocityTracker, pos *[maxVTHistory]float32, first int) (float3
 	}
 	newest := vt.T[vt.Count-1]
 	var sxi, sxi2, sxiyi, syi, sxi3, sxi2yi, sxi4 float32
+
 	for i := first; i < vt.Count; i++ {
 		xi := float32((vt.T[i] - newest) * 0.001) // <= 0
 		yi := pos[i]
@@ -97,6 +100,7 @@ func vtVelocity(vt *velocityTracker, nowMS float64) (vx, vy float32, ok bool) {
 	if vt.Count < 2 || nowMS-vt.T[vt.Count-1] > vtAssumePointerStopMS {
 		return 0, 0, false
 	}
+
 	first := vt.Count - 1 // the oldest touch within the horizon
 	for first > 0 && vt.T[vt.Count-1]-vt.T[first-1] <= vtHorizonMS {
 		first--
@@ -124,9 +128,11 @@ var (
 // splineInit is the C's static initializer: SPLINE_POSITION by bisection.
 func splineInit() {
 	xMin := float32(0)
+
 	for i := range flingSamples {
 		alpha := float32(i) / flingSamples
 		xMax := float32(1)
+
 		var x, coef float32
 		for {
 			x = xMin + (xMax-xMin)/2

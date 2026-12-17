@@ -62,6 +62,7 @@ func TestVideoPlayback(t *testing.T) {
 func TestVideoFrameTimestamps(t *testing.T) {
 	v := NewVideo("../internal/videoclip/sample.mp4")
 	v.SetRate(2)
+
 	for i := range 48 {
 		require.NotNil(t, v.draw())
 		require.NoError(t, v.Err())

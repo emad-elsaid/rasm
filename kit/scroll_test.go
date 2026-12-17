@@ -49,6 +49,7 @@ func settleScroll(sc *Node, w, h int) {
 
 func drawnPixels(r *gpu.Raster) int {
 	n := 0
+
 	for _, px := range r.Pixels() {
 		if px != 0 {
 			n++
@@ -60,6 +61,7 @@ func drawnPixels(r *gpu.Raster) int {
 func TestScrollViewLane(t *testing.T) {
 	const w, h = 300, 200
 	bar := scrollBarWFor(testRD)
+
 	tests := []struct {
 		name           string
 		fitH, wrapH    int
@@ -159,6 +161,7 @@ func TestScrollViewLaneShrinksIntoScroll(t *testing.T) {
 func TestScrollViewSqueezedBottomReachable(t *testing.T) {
 	const row = 10
 	bar := scrollBarWFor(testRD)
+
 	tests := []struct {
 		name        string
 		w, h        int

@@ -12,6 +12,7 @@ import (
 
 func mustEval(t *testing.T, expression string, params ...float64) float64 {
 	t.Helper()
+
 	names := make([]string, len(params))
 	for i := range names {
 		names[i] = "abcdef"[i : i+1]

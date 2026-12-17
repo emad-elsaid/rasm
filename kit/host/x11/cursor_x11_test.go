@@ -38,6 +38,7 @@ func TestSetCursorAfterFreeDoesNotPanic(t *testing.T) {
 
 func TestSetCursorConcurrentWithFree(t *testing.T) {
 	win := newCursorWindow(t)
+
 	var wg sync.WaitGroup
 	for range 4 {
 		wg.Go(func() {

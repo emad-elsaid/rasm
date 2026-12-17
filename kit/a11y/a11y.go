@@ -54,7 +54,9 @@ type a11yCtx struct {
 
 // Supported is BK_a11y_supported: the tree builder is always available.
 // It says nothing about an OS accessibility integration; that is a host's bridge.
-func Supported() bool { return true }
+func Supported() bool {
+	return true
+}
 
 // Wanted is BK_a11y_wanted: a reader reads the context `node` is in.
 func Wanted(node *kit.Node) bool {
@@ -128,6 +130,7 @@ func SetSubtree(node *kit.Node, nodes []kit.A11yNode) bool {
 	if node == nil || !a11yValidate(nodes) {
 		return false
 	}
+
 	for i := range nodes {
 		w := nodes[i].Widget
 		if w == nil {
@@ -249,12 +252,15 @@ func a11yNumericRole(role int) bool {
 }
 
 // opensPopup: dropdowns, menu buttons, popovers.
-func a11yOpensPopup(n *kit.Node) bool { return n.Has(kit.CapPopupOwner) }
+func a11yOpensPopup(n *kit.Node) bool {
+	return n.Has(kit.CapPopupOwner)
+}
 
 func a11yOwnsPopup(ctx *kit.Context, n *kit.Node) bool {
 	if ctx == nil {
 		return false
 	}
+
 	for _, p := range ctx.Popups {
 		if p.Parent == n {
 			return true
@@ -294,6 +300,7 @@ func a11yDescribe(ctx *kit.Context, n *kit.Node, r *kit.A11yNode) {
 	r.Description = desc
 	if a11yTextRole(role) {
 		var t string
+
 		switch {
 		case n.Edit != nil:
 			t = n.Edit.Text
@@ -389,6 +396,7 @@ func a11yAddKit(a *a11yCtx, ctx *kit.Context, n *kit.Node, parent int, name stri
 	}
 	r.Parent = int32(parent)
 	at := a11yPush(a, &r, a11ySrc{node: n, item: -1})
+
 	items, hasItems := n.Widget.(kit.AccessibleItems)
 	for i := 0; hasItems && i < a11yMaxItems; i++ {
 		var it kit.A11yNode
@@ -406,6 +414,7 @@ func a11yAddKit(a *a11yCtx, ctx *kit.Context, n *kit.Node, parent int, name stri
 		}
 		a11yPush(a, &it, a11ySrc{node: n, item: i})
 	}
+
 	for _, k := range n.Kids {
 		a11yWalk(a, ctx, k, at)
 	}
@@ -422,6 +431,7 @@ func a11yAddSubtree(a *a11yCtx, ctx *kit.Context, holder *kit.Node, parent int) 
 		a.mapn = append(a.mapn, make([]int, need-len(a.mapn))...)
 	}
 	a.mapn = a.mapn[:need]
+
 	for i := 0; i < sub.n; i++ {
 		h := &sub.nodes[i]
 		up := parent
@@ -429,6 +439,7 @@ func a11yAddSubtree(a *a11yCtx, ctx *kit.Context, holder *kit.Node, parent int) 
 			up = a.mapn[base+int(h.Parent)]
 		}
 		var at int
+
 		switch {
 		case h.Widget != nil:
 			// the kit widget, named as the host names it (an HTML <label>)
@@ -489,6 +500,7 @@ func a11yFocusOf(a *a11yCtx, ctx *kit.Context) uint64 {
 	if ctx.Focus != nil {
 		return a11yKitID(ctx.Focus)
 	}
+
 	for i := range a.nodes {
 		if a.nodes[i].Flags&kit.A11yFocused != 0 {
 			return a.nodes[i].ID
@@ -521,6 +533,7 @@ func a11yBuild(a *a11yCtx, ctx *kit.Context, title string) {
 	if ctx.Root != nil {
 		a11yWalk(a, ctx, ctx.Root, 0)
 	}
+
 	for _, p := range ctx.Popups {
 		a11yWalk(a, ctx, p, 0)
 	}
@@ -542,6 +555,7 @@ func a11yKitDo(a *a11yCtx, ctx *kit.Context, n *kit.Node, item int, q *kit.A11yR
 	}
 	cx, cy := n.X+n.W/2, n.Y+n.H/2
 	role := n.Meta.A11yRole
+
 	switch q.Action {
 	case kit.A11yExpand:
 		if a11yOpensPopup(n) && a11yOwnsPopup(ctx, n) {
@@ -638,7 +652,9 @@ func a11yValidate(nodes []kit.A11yNode) bool {
 	return true
 }
 
-func a11yLacks(f, state, ability uint32) bool { return f&state != 0 && f&ability == 0 }
+func a11yLacks(f, state, ability uint32) bool {
+	return f&state != 0 && f&ability == 0
+}
 
 func a11yFlagsValid(f uint32) bool {
 	if f&^uint32(kit.A11yFlagsAll) != 0 {
@@ -673,6 +689,7 @@ func a11ySubRelease(holder *kit.Node) {
 	if sub == nil {
 		return
 	}
+
 	for i := range sub.nodes {
 		if w := sub.nodes[i].Widget; w != nil && w.A11yHolder == holder {
 			w.A11yHolder = nil
@@ -705,6 +722,7 @@ func a11yCtxFree(ctx *kit.Context) {
 			return
 		}
 		a11yNodeFree(n)
+
 		for _, k := range n.Kids {
 			walk(k)
 		}
@@ -738,4 +756,6 @@ func hooks() kit.A11yHooks {
 
 // Install configures the standard hooks if no hooks are already installed.
 // It reports whether this call installed them.
-func Install() bool { return kit.SetA11yHooks(hooks()) }
+func Install() bool {
+	return kit.SetA11yHooks(hooks())
+}

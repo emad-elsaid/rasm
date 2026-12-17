@@ -45,6 +45,7 @@ func rotHash(s string, size float32, c [4]uint8) rotKey {
 	for i := 0; i < len(s); i++ {
 		h = (h ^ uint64(s[i])) * 1099511628211
 	}
+
 	for i := 0; i < len(kit.FontFamily()); i++ {
 		h = (h ^ uint64(kit.FontFamily()[i])) * 1099511628211
 	}
@@ -81,6 +82,7 @@ func textRotated(rd *kit.Renderer, bx, by float32, s string, color [4]uint8) {
 		img := &gpu.Pixmap{W: mh, H: mw, Format: gpu.PixmapARGB,
 			PX: make([]uint32, mh*mw)}
 		rgb := uint32(color[0])<<16 | uint32(color[1])<<8 | uint32(color[2])
+
 		for my := range mh {
 			for mx := range mw {
 				m := uint32(mask[my*mw+mx])
@@ -102,6 +104,7 @@ func textRotated(rd *kit.Renderer, bx, by float32, s string, color [4]uint8) {
 // sidebarCategories collects each child's category in order (sidebar_categories).
 func sidebarCategories(n *kit.Node) []string {
 	out := make([]string, 0, maxCategories)
+
 	for _, c := range n.Kids {
 		cat := c.Category
 		seen := slices.Contains(out, cat)
@@ -144,6 +147,7 @@ func (widget *Sidebar) Measure(rd *kit.Renderer) (int, int) {
 	active := sidebarActive(n, cats)
 	mx, my := kit.IRound(0.4*float32(rd.Unit())), kit.IRound(0.1*float32(rd.Unit()))
 	w, h := 0, my
+
 	for _, c := range n.Kids {
 		if inSidebarActive(c, active) {
 			cw, ch := kit.Natural(c, rd)
@@ -161,6 +165,7 @@ func (s *Sidebar) Arrange(rd *kit.Renderer) {
 	mx, my := kit.IRound(0.4*float32(rd.Unit())), kit.IRound(0.1*float32(rd.Unit()))
 	x0 := n.X + mx
 	w := n.W - 2*mx - sidebarTabsW(rd, n)
+
 	y := n.Y + my
 	for _, c := range n.Kids {
 		if !inSidebarActive(c, active) {
@@ -186,6 +191,7 @@ func sidebarTabRects(rd *kit.Renderer, n *kit.Node) ([]kit.Rect, []string) {
 	pad := int(kit.FloorF(4*s + 0.5))
 	xmax := n.X + n.W
 	y := n.Y + pad
+
 	rects := make([]kit.Rect, len(cats))
 	for i, cat := range cats {
 		tw := int(kit.FloorF(rd.TextWidth(cat, false) + 0.5))
@@ -215,6 +221,7 @@ func (s *Sidebar) Hit(x, y int) *kit.Node {
 	if x >= n.X+n.W-sidebarTabsW(kit.RendererOf(n), n) {
 		return n
 	}
+
 	for _, v := range slices.Backward(n.Kids) {
 		if f := kit.Hit(v, x, y); f != nil {
 			return f
@@ -267,6 +274,7 @@ func (s *Sidebar) Draw(rd *kit.Renderer) {
 	rd.Fill(float32(n.X+n.W-tw), float32(n.Y), float32(tw), float32(n.H), rd.Theme.TabsBg)
 	rad := rd.Theme.Tab.Roundness * float32(rd.Unit())
 	px := max(1, int(rd.Scale()+0.5))
+
 	for i, r := range rects {
 		active := i == kit.ClampI(n.Current, 0, len(rects)-1)
 		fill := kit.RGBA(rd.Theme.Tab.Inner)
@@ -309,6 +317,7 @@ func (widget *Sidebar) Press(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
 	return sidebarPress(n, e)
 }
+
 func (widget *Sidebar) Wheel(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
 	return sidebarWheel(n, e)
@@ -322,9 +331,13 @@ func (*Sidebar) WidgetInfo() kit.Metadata {
 
 // headerH is HEADERY: 20 + HEADER_PADDING_Y (6), scaled.
 // HeaderH is the scaled header band height.
-func HeaderH() int { return headerH(kit.RendererOf(nil)) }
+func HeaderH() int {
+	return headerH(kit.RendererOf(nil))
+}
 
-func headerH(rd *kit.Renderer) int { return kit.IRound(26 * rd.Scale()) }
+func headerH(rd *kit.Renderer) int {
+	return kit.IRound(26 * rd.Scale())
+}
 
 func isHeaderSpacer(c *kit.Node) bool {
 	return kit.Is[*kit.Separator](c) && c.Weight > 0
@@ -334,6 +347,7 @@ func (widget *Areaheader) Measure(rd *kit.Renderer) (int, int) {
 	n := widget.BaseWidget()
 	gap := kit.IRound(0.2 * float32(rd.Unit()))
 	w := kit.IRound(8*rd.Scale()) * 2
+
 	for _, c := range n.Kids {
 		if c.Visible() && !isHeaderSpacer(c) {
 			cw := kit.NaturalW(c, rd)
@@ -348,6 +362,7 @@ func (widget *Areaheader) Measure(rd *kit.Renderer) (int, int) {
 func areaheaderArrange(rd *kit.Renderer, n *kit.Node) {
 	gap, ofs := kit.IRound(0.2*float32(rd.Unit())), kit.IRound(8*rd.Scale())
 	used, spacers := 0, 0
+
 	for _, c := range n.Kids {
 		if !c.Visible() {
 			continue
@@ -361,6 +376,7 @@ func areaheaderArrange(rd *kit.Renderer, n *kit.Node) {
 	}
 	spare := max(0, n.W-2*ofs-used)
 	y := n.Y + (n.H-rd.Unit())/2
+
 	x := n.X + ofs
 	for _, c := range n.Kids {
 		if !c.Visible() {

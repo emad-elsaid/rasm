@@ -49,6 +49,7 @@ func (m *movie) seek(target time.Duration) error {
 	if err != nil || last <= target {
 		return err
 	}
+
 	for {
 		actual, err := m.demux.Seek(target)
 		if err != nil || actual <= target {
@@ -104,6 +105,7 @@ func (v *Video) decode(seek bool) (err error) {
 	if v.next == nil {
 		return io.ErrUnexpectedEOF
 	}
+
 	var current *govid.Frame
 	for {
 		current = v.next

@@ -198,6 +198,7 @@ func TestTemplatesHeadlessRender(t *testing.T) {
 	ctx.Configure(420, 120)
 	raster := gpu.NewRaster(420, 120)
 	ctx.Render(raster, 420, 120, true)
+
 	for name, n := range map[string]*kit.Node{"id selector": id, "path field": path} {
 		require.NotZero(t, n.W, name)
 		require.NotZero(t, n.H, name)
@@ -209,6 +210,7 @@ func rectNonZero(r *gpu.Raster, n *kit.Node) int {
 	x0, y0 := max(n.X, 0), max(n.Y, 0)
 	x1, y1 := min(n.X+n.W, r.Width()), min(n.Y+n.H, r.Height())
 	count := 0
+
 	for y := y0; y < y1; y++ {
 		for x := x0; x < x1; x++ {
 			if r.Pixels()[y*r.Width()+x] != 0 {

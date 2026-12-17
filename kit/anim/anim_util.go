@@ -12,9 +12,13 @@ import (
 	"strings"
 )
 
-func isFinite64(x float64) bool { return !math.IsNaN(x) && !math.IsInf(x, 0) }
+func isFinite64(x float64) bool {
+	return !math.IsNaN(x) && !math.IsInf(x, 0)
+}
 
-func isFinite32(x float32) bool { return !math.IsNaN(float64(x)) && !math.IsInf(float64(x), 0) }
+func isFinite32(x float32) bool {
+	return !math.IsNaN(float64(x)) && !math.IsInf(float64(x), 0)
+}
 
 // finiteOr32 is anim_intern.h's finite_or.
 func finiteOr32(x, fallback float32) float32 {
@@ -49,6 +53,7 @@ func scanFloatPrefix(s string) (float64, string, bool) {
 		return math.NaN(), s[i+3:], true
 	}
 	digits := 0
+
 	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
 		i++
 		digits++

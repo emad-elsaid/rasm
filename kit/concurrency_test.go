@@ -24,6 +24,7 @@ func concurrentTree(text string) *Node {
 func TestConcurrentContexts(t *testing.T) {
 	const workers = 4
 	var wg sync.WaitGroup
+
 	errs := make(chan string, workers)
 	for i := range workers {
 		wg.Add(1)
@@ -31,6 +32,7 @@ func TestConcurrentContexts(t *testing.T) {
 			defer wg.Done()
 			root := concurrentTree("context " + string(rune('A'+i)))
 			ctx := NewContext(root)
+
 			r := gpu.NewRaster(320, 200)
 			for frame := range 8 {
 				ctx.Render(r, 320, 200, frame == 0)
@@ -43,6 +45,7 @@ func TestConcurrentContexts(t *testing.T) {
 	}
 	wg.Wait()
 	close(errs)
+
 	for e := range errs {
 		t.Error(e)
 	}

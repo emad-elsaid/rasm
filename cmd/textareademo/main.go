@@ -25,6 +25,7 @@ import (
 func blend(d, s [4]uint8) [4]uint8 {
 	f := int(float32(s[3])/255*256 + 0.5)
 	nf := 256 - f
+
 	var o [4]uint8
 	for i := range 3 {
 		o[i] = uint8((int(s[i])*f + int(d[i])*nf + 128) >> 8)
@@ -117,6 +118,7 @@ func main() {
 	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), W, H, win.Frames())
 	fmt.Printf("ta1=%d,%d,%d,%d ta2=%d,%d,%d,%d\n",
 		ta1.X, ta1.Y, ta1.W, ta1.H, ta2.X, ta2.Y, ta2.W, ta2.H)
+
 	for _, c := range checks {
 		px := demoutil.Px(r, c.x, c.y)
 		pass := demoutil.Near(px, c.want, c.tol)
@@ -127,6 +129,7 @@ func main() {
 
 	// text ink on the selected line: bright pixels past the selection
 	bright := 0
+
 	tx0 := x0 + int(win.Renderer().TextWidth("    ", false))
 	for y := y1; y < y1+lh; y++ {
 		for x := tx0; x < ta2.X+ta2.W-pad; x++ {
@@ -142,6 +145,7 @@ func main() {
 
 	// the orange "func" span on the first area
 	span := 0
+
 	sy := ta1.Y + pad/2 + 2*lh
 	for y := sy; y < sy+lh; y++ {
 		for x := ta1.X + pad; x < ta1.X+pad+int(win.Renderer().TextWidth("func", false)); x++ {

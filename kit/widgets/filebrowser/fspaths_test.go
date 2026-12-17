@@ -16,6 +16,7 @@ func TestFBPathCollapse(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("POSIX path semantics")
 	}
+
 	for _, c := range []struct{ in, want string }{
 		{"/a/b/../..", "/"},
 		{"/a//b/./c", "/a/b/c"},
@@ -66,6 +67,7 @@ func TestFBRenameRefusesBadNames(t *testing.T) {
 	_, f := newTestBrowser(t, dir)
 	ia := visIndex(f, "a")
 	require.GreaterOrEqual(t, ia, 0)
+
 	for _, name := range []string{".", ".."} {
 		require.False(t, fbRename(f, ia, name), name)
 	}

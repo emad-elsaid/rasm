@@ -103,7 +103,10 @@ func stalledPipe(t *testing.T) int {
 func returnsPromptly(t *testing.T, fn func()) {
 	t.Helper()
 	done := make(chan struct{})
-	go func() { fn(); close(done) }()
+	go func() {
+		fn()
+		close(done)
+	}()
 	select {
 	case <-done:
 	case <-time.After(500 * time.Millisecond):

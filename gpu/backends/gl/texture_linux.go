@@ -134,6 +134,7 @@ func (b *Backend) deletePending() {
 	for _, t := range b.pending {
 		b.gl.deleteTextures(1, &t)
 	}
+
 	for _, s := range b.freeNext {
 		b.textures[s] = 0
 	}
@@ -313,6 +314,7 @@ func (b *Backend) uploadSubRGBA(tex uint32, x, y, w, h int, pix []byte, pitch in
 	if w <= 0 || h <= 0 || pitch < w*4 || len(pix) < (y+h)*pitch {
 		return fmt.Errorf("gl: bad sub-texture rect %dx%d", w, h)
 	}
+
 	rect := make([]byte, w*h*4)
 	for row := range h {
 		copy(rect[row*w*4:(row+1)*w*4], pix[(y+row)*pitch+x*4:(y+row)*pitch+x*4+w*4])

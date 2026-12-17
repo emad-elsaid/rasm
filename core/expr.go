@@ -42,8 +42,13 @@ const (
 	feAllExcept = 3
 )
 
-func (fe *exprFE) clear()         { fe.flags = 0 }
-func (fe *exprFE) test(f int) int { return fe.flags & f }
+func (fe *exprFE) clear() {
+	fe.flags = 0
+}
+
+func (fe *exprFE) test(f int) int {
+	return fe.flags & f
+}
 
 // note flags the result of one operation over its arguments.
 func (fe *exprFE) note(result float64, args ...float64) {
@@ -64,9 +69,13 @@ func (fe *exprFE) note(result float64, args ...float64) {
 
 // The op functions; fe is the flag state the C notes through.
 
-func opNegate(_ *exprFE, arg float64) float64 { return -arg }
+func opNegate(_ *exprFE, arg float64) float64 {
+	return -arg
+}
 
-func opMul(_ *exprFE, a, b float64) float64 { return a * b }
+func opMul(_ *exprFE, a, b float64) float64 {
+	return a * b
+}
 
 func opDiv(fe *exprFE, a, b float64) float64 {
 	if b == 0 && a != 0 {
@@ -75,9 +84,13 @@ func opDiv(fe *exprFE, a, b float64) float64 {
 	return a / b
 }
 
-func opAdd(_ *exprFE, a, b float64) float64 { return a + b }
+func opAdd(_ *exprFE, a, b float64) float64 {
+	return a + b
+}
 
-func opSub(_ *exprFE, a, b float64) float64 { return a - b }
+func opSub(_ *exprFE, a, b float64) float64 {
+	return a - b
+}
 
 func opPow(fe *exprFE, a, b float64) float64 {
 	if a == 0 && b < 0 {
@@ -101,9 +114,13 @@ func opMod(fe *exprFE, a, b float64) float64 {
 	return math.Mod(a, b)
 }
 
-func opRadians(_ *exprFE, arg float64) float64 { return arg * math.Pi / 180 }
+func opRadians(_ *exprFE, arg float64) float64 {
+	return arg * math.Pi / 180
+}
 
-func opDegrees(_ *exprFE, arg float64) float64 { return arg * 180 / math.Pi }
+func opDegrees(_ *exprFE, arg float64) float64 {
+	return arg * 180 / math.Pi
+}
 
 func opLog(fe *exprFE, a float64) float64 {
 	if a == 0 {
@@ -126,11 +143,17 @@ func opLog2(fe *exprFE, a, b float64) float64 {
 	return result
 }
 
-func opLerp(_ *exprFE, a, b, x float64) float64 { return a*(1-x) + b*x }
+func opLerp(_ *exprFE, a, b, x float64) float64 {
+	return a*(1-x) + b*x
+}
 
-func opClamp(_ *exprFE, arg float64) float64 { return clamp(arg, 0, 1) }
+func opClamp(_ *exprFE, arg float64) float64 {
+	return clamp(arg, 0, 1)
+}
 
-func opClamp3(_ *exprFE, arg, minv, maxv float64) float64 { return clamp(arg, minv, maxv) }
+func opClamp3(_ *exprFE, arg, minv, maxv float64) float64 {
+	return clamp(arg, minv, maxv)
+}
 
 func opSmoothstep(fe *exprFE, a, b, x float64) float64 {
 	tNum, tDen := x-a, b-a
@@ -145,7 +168,9 @@ func opSmoothstep(fe *exprFE, a, b, x float64) float64 {
 	return t * t * (3 - 2*t)
 }
 
-func opNot(_ *exprFE, a float64) float64 { return b2f(a == 0) }
+func opNot(_ *exprFE, a float64) float64 {
+	return b2f(a == 0)
+}
 
 func b2f(b bool) float64 {
 	if b {
@@ -154,12 +179,29 @@ func b2f(b bool) float64 {
 	return 0
 }
 
-func opEq(_ *exprFE, a, b float64) float64 { return b2f(a == b) }
-func opNe(_ *exprFE, a, b float64) float64 { return b2f(a != b) }
-func opLt(_ *exprFE, a, b float64) float64 { return b2f(a < b) }
-func opLe(_ *exprFE, a, b float64) float64 { return b2f(a <= b) }
-func opGt(_ *exprFE, a, b float64) float64 { return b2f(a > b) }
-func opGe(_ *exprFE, a, b float64) float64 { return b2f(a >= b) }
+func opEq(_ *exprFE, a, b float64) float64 {
+	return b2f(a == b)
+}
+
+func opNe(_ *exprFE, a, b float64) float64 {
+	return b2f(a != b)
+}
+
+func opLt(_ *exprFE, a, b float64) float64 {
+	return b2f(a < b)
+}
+
+func opLe(_ *exprFE, a, b float64) float64 {
+	return b2f(a <= b)
+}
+
+func opGt(_ *exprFE, a, b float64) float64 {
+	return b2f(a > b)
+}
+
+func opGe(_ *exprFE, a, b float64) float64 {
+	return b2f(a >= b)
+}
 
 func clamp(v, lo, hi float64) float64 {
 	if v < lo {
@@ -318,7 +360,9 @@ func (e *ParseError) Error() string {
 	return fmt.Sprintf("%s at offset %d: %q", ErrInvalidExpression, e.Offset, e.Input)
 }
 
-func (e *ParseError) Unwrap() error { return ErrInvalidExpression }
+func (e *ParseError) Unwrap() error {
+	return ErrInvalidExpression
+}
 
 // Expr is a parsed pylike expression (ExprPyLike_Parsed).
 type Expr struct {
@@ -327,7 +371,9 @@ type Expr struct {
 }
 
 // IsValid reports a parse worth evaluating.
-func (e *Expr) IsValid() bool { return e != nil && len(e.ops) > 0 }
+func (e *Expr) IsValid() bool {
+	return e != nil && len(e.ops) > 0
+}
 
 // IsConstant reports an expression that always evaluates the same.
 func (e *Expr) IsConstant() bool {
@@ -339,6 +385,7 @@ func (e *Expr) IsUsingParam(index int) bool {
 	if e == nil {
 		return false
 	}
+
 	for i := range e.ops {
 		if e.ops[i].opcode == opParameter && e.ops[i].ival == index {
 			return true
@@ -364,6 +411,7 @@ func (e *Expr) Eval(paramValues []float64) (result float64, status EvalStatus) {
 	}
 	fe := &exprFE{}
 	fe.clear()
+
 	sp, pc := 0, 0
 	for pc >= 0 && pc < len(e.ops) {
 		op := &e.ops[pc]
@@ -407,6 +455,7 @@ func (e *Expr) Eval(paramValues []float64) (result float64, status EvalStatus) {
 			if sp < op.ival {
 				return 0, EvalFatalError
 			}
+
 			for j := 1; j < op.ival; j, sp = j+1, sp-1 {
 				// C CLAMP_MAX / CLAMP_MIN macros: ordered comparisons,
 				// so a NaN second operand or a signed zero keeps the first
@@ -611,7 +660,9 @@ func (s *exprParseState) addFunc(f *builtinOp) bool {
 	return true
 }
 
-func isExprIdentStart(r rune) bool { return r == '_' || unicode.IsLetter(r) }
+func isExprIdentStart(r rune) bool {
+	return r == '_' || unicode.IsLetter(r)
+}
 
 func isExprIdentContinue(r rune) bool {
 	return isExprIdentStart(r) || unicode.IsDigit(r) || unicode.IsMark(r)
@@ -642,12 +693,14 @@ func (s *exprParseState) nextToken() bool {
 	// number fields ("05" is 5)
 	if isASCIIDigit(c) || (c == '.' && isASCIIDigit(s.peek(1))) {
 		s.tokenbuf.Reset()
+
 		for s.cur < len(s.expr) && isASCIIDigit(s.expr[s.cur]) {
 			s.tokenbuf.WriteByte(s.expr[s.cur])
 			s.cur++
 		}
 		if s.cur < len(s.expr) && s.expr[s.cur] == '.' {
 			s.tokenbuf.WriteByte('.')
+
 			s.cur++
 			for s.cur < len(s.expr) && isASCIIDigit(s.expr[s.cur]) {
 				s.tokenbuf.WriteByte(s.expr[s.cur])
@@ -664,6 +717,7 @@ func (s *exprParseState) nextToken() bool {
 			if s.cur >= len(s.expr) || !isASCIIDigit(s.expr[s.cur]) {
 				return false
 			}
+
 			for s.cur < len(s.expr) && isASCIIDigit(s.expr[s.cur]) {
 				s.tokenbuf.WriteByte(s.expr[s.cur])
 				s.cur++
@@ -706,6 +760,7 @@ func (s *exprParseState) nextToken() bool {
 	// identifiers
 	if r, size := s.peekRune(); size > 0 && (size != 1 || r != utf8.RuneError) && isExprIdentStart(r) {
 		start := s.cur
+
 		s.cur += size
 		for s.cur < len(s.expr) {
 			r, size = s.peekRune()
@@ -717,6 +772,7 @@ func (s *exprParseState) nextToken() bool {
 		name := s.expr[start:s.cur]
 		s.tokenbuf.Reset()
 		s.tokenbuf.WriteString(name)
+
 		for _, kw := range exprKeywords {
 			if name == kw.name {
 				s.token = kw.token
@@ -736,11 +792,13 @@ func (s *exprParseState) functionArgs() int {
 		return -1
 	}
 	argCount := 0
+
 	for {
 		if !s.parseExpr() {
 			return -1
 		}
 		argCount++
+
 		switch s.token {
 		case ',':
 			if !s.nextToken() {
@@ -765,6 +823,7 @@ func (s *exprParseState) atom() bool {
 		return false
 	}
 	defer func() { s.depth-- }()
+
 	switch s.token {
 	case '+':
 		return s.nextToken() && s.unary()
@@ -856,6 +915,7 @@ func (s *exprParseState) mul() bool {
 	if !s.unary() {
 		return false
 	}
+
 	for {
 		switch s.token {
 		case '*':
@@ -896,6 +956,7 @@ func (s *exprParseState) add() bool {
 	if !s.mul() {
 		return false
 	}
+
 	for {
 		switch s.token {
 		case '+':

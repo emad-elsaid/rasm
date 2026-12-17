@@ -29,7 +29,9 @@ type dragRig struct {
 	gripBY     int
 }
 
-func newDragRig(t *testing.T) *dragRig { return newDragRigIn(t, "column") }
+func newDragRig(t *testing.T) *dragRig {
+	return newDragRigIn(t, "column")
+}
 
 func newDragRigIn(t *testing.T, parent string) *dragRig {
 	t.Helper()
@@ -39,6 +41,7 @@ func newDragRigIn(t *testing.T, parent string) *dragRig {
 	a, b := NewPanel().BaseWidget(), NewPanel().BaseWidget()
 	a.Text, b.Text = "A", "B"
 	Body(a).Add(labelNode("A body content"))
+
 	for range 5 {
 		Body(b).Add(labelNode("B body content"))
 	}
@@ -179,6 +182,7 @@ func TestPanelDragFloatsAboveSiblingBeforeReorder(t *testing.T) {
 	r.ctx.DragLift = lift
 
 	diff := 0
+
 	for y := st.drawn.Y; y < st.drawn.Y+panelHeaderH(r.a); y++ {
 		for x := range 240 {
 			if pixel(lifted, x, y) != pixel(plain, x, y) {
@@ -278,6 +282,7 @@ func TestPanelDragDamageMatchesFullFrame(t *testing.T) {
 			r.press(t, r.a)
 			check("press")
 			start, end := grip(r.a), r.past(r.b)
+
 			last := start
 			for i := 1; i <= 6; i++ {
 				x := start.X + i*(end.X-start.X)/6
@@ -314,6 +319,7 @@ func TestPanelDragDamageOutsideParent(t *testing.T) {
 	a, b := NewPanel().BaseWidget(), NewPanel().BaseWidget()
 	a.Text, b.Text = "A", "B"
 	Body(a).Add(labelNode("A body content"))
+
 	for range 5 {
 		Body(b).Add(labelNode("B body content"))
 	}
@@ -331,6 +337,7 @@ func TestPanelDragDamageOutsideParent(t *testing.T) {
 	gripY := a.Y + panelHeaderH(a)/2
 	ctx.Press(gripX, gripY, 0)
 	var st *dragState
+
 	for i, y := range []int{inner.Y + inner.H + 40, inner.Y + inner.H + 100, 360} {
 		ctx.Motion(gripX, y, 0)
 		st = panelDragState(a)
@@ -484,6 +491,7 @@ func TestPanelDragAncestorHideDamagesFloat(t *testing.T) {
 	a, b := NewPanel().BaseWidget(), NewPanel().BaseWidget()
 	a.Text, b.Text = "A", "B"
 	Body(a).Add(labelNode("A body content"))
+
 	for range 5 {
 		Body(b).Add(labelNode("B body content"))
 	}
@@ -528,6 +536,7 @@ func TestPanelDragRaisesAboveFrameSiblings(t *testing.T) {
 	top.Add(a)
 	frame.Add(top)
 	frame.Add(cover)
+
 	for _, c := range []*kit.Node{top, cover} {
 		c.SetGeomManager(kit.GeomPlace)
 		kit.GeomSet(c, "relwidth", 1)
@@ -771,6 +780,7 @@ func TestPanelRenderGoldenNonDrag(t *testing.T) {
 	ctx.Render(img, 240, 320, true)
 
 	h := sha256.New()
+
 	var buf [4]byte
 	for _, px := range img.Pixels() {
 		binary.LittleEndian.PutUint32(buf[:], px)

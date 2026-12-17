@@ -28,6 +28,7 @@ func packed(c [4]uint8) uint32 {
 
 func countInk(r *gpu.Raster) int {
 	n := 0
+
 	for _, p := range r.Pixels() {
 		if p != 0 {
 			n++
@@ -38,6 +39,7 @@ func countInk(r *gpu.Raster) int {
 
 func TestDrawWidgetEveryKindPaints(t *testing.T) {
 	SetScale(1)
+
 	kinds := []WidgetKind{
 		WidgetKindButton, WidgetKindToggle, WidgetKindCheckbox, WidgetKindRadio,
 		WidgetKindNumber, WidgetKindSlider, WidgetKindText, WidgetKindMenu,
@@ -139,6 +141,7 @@ func TestDrawWidgetCheckboxChecked(t *testing.T) {
 		Rect: [4]float32{20, 20, 100, 40}, Text: "Ag",
 	}, nil)
 	diff := 0
+
 	for y := 20; y < 60; y++ {
 		for x := 20; x < 60; x++ {
 			if pixel(plain, x, y) != pixel(checked, x, y) {
@@ -189,12 +192,14 @@ func TestDrawWidgetDisclosureTriangle(t *testing.T) {
 	}, nil)
 	require.NotEqual(t, countInk(noTri), countInk(tri))
 	openDiff := 0
+
 	for i := range tri.Pixels() {
 		if tri.Pixels()[i] != open.Pixels()[i] {
 			openDiff++
 		}
 	}
 	require.Positive(t, openDiff, "open draws a different triangle")
+
 	found := false
 	for y := 28; y < 44 && !found; y++ {
 		for x := 44; x < 56; x++ {
@@ -227,6 +232,7 @@ func TestDrawWidgetSeparatorLine(t *testing.T) {
 func TestDrawWidgetTextRect(t *testing.T) {
 	SetScale(1)
 	rect := [4]float32{20, 20, 100, 40}
+
 	tests := []struct {
 		name string
 		spec *WidgetSpec
@@ -292,6 +298,7 @@ func TestLabelDrawsItsIcon(t *testing.T) {
 	n.X, n.Y, n.W, n.H = 0, 0, 40, 20
 	n.Widget.(Drawer).Draw(testRD)
 	ink := 0
+
 	for y := range 20 {
 		for x := range 40 {
 			if pixel(r, x, y)&0x00FFFFFF != 0 {

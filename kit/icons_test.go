@@ -23,6 +23,7 @@ func TestIconLookup(t *testing.T) {
 	// every listed name maps back to its own index
 	require.Equal(t, 781, icons.SVGCount())
 	require.Equal(t, 787, IconListCount())
+
 	for i := 0; i < IconListCount(); i++ {
 		name := IconListName(i)
 		require.NotEmpty(t, name, "list entry %d", i)
@@ -45,6 +46,7 @@ func TestIconRasterAndDraw(t *testing.T) {
 	r := drawRig(24, 24)
 	testRD.Icon(IconsLookup("CHECKMARK"), 12, 12, nil, 1, 0)
 	painted := 0
+
 	for _, p := range r.Pixels() {
 		if p&0x00FFFFFF != 0 {
 			painted++
@@ -80,6 +82,7 @@ func TestIconRasterAndDraw(t *testing.T) {
 	require.Less(t, viewID, SVGBase)
 	testRD.IconsDraw(viewID, 4, 4, 16, [4]float32{1, 1, 1, 1})
 	painted = 0
+
 	for _, p := range r2.Pixels() {
 		if p&0x00FFFFFF != 0 {
 			painted++
@@ -95,6 +98,7 @@ func TestTextIconLayout(t *testing.T) {
 	require.Less(t, TextIconCX(rect, "label"), TextIconCX(rect, ""))
 	testRD.TextIcon(rect, "label", IconsLookup("CHECKMARK"), [4]uint8{255, 255, 255, 255}, AlignLeft, true)
 	painted := 0
+
 	for _, p := range r.Pixels() {
 		if p&0x00FFFFFF != 0 {
 			painted++
@@ -117,6 +121,7 @@ func TestColorHelpers(t *testing.T) {
 
 func painted(r *gpu.Raster) int {
 	n := 0
+
 	for _, p := range r.Pixels() {
 		if p&0x00FFFFFF != 0 {
 			n++
@@ -126,7 +131,10 @@ func painted(r *gpu.Raster) int {
 }
 
 func TestTextShadowStyles(t *testing.T) {
-	defer func() { SetTextShadow(true); SetTextShadowStyle(1) }()
+	defer func() {
+		SetTextShadow(true)
+		SetTextShadowStyle(1)
+	}()
 	col := [4]uint8{255, 255, 255, 255}
 
 	// the window is opaque: the shadow blends over its background
@@ -145,6 +153,7 @@ func TestTextShadowStyles(t *testing.T) {
 	require.NotEqual(t, r0.Pixels(), r1.Pixels(), "style 1 darkens the shadowed pixels")
 	// the drop shadow sits 1 px down: some pixels are darker than without it
 	darker := 0
+
 	for i := range r0.Pixels() {
 		if r1.Pixels()[i]&0xFF < r0.Pixels()[i]&0xFF {
 			darker++

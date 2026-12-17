@@ -31,7 +31,9 @@ func HostName() string {
 }
 
 // Supported reports whether the selected host can open windows.
-func Supported() bool { return HostName() != selection.Headless }
+func Supported() bool {
+	return HostName() != selection.Headless
+}
 
 // SetRenderer forces a renderer; auto clears the override.
 func SetRenderer(name string) error {

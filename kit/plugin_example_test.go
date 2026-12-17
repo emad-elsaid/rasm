@@ -13,8 +13,14 @@ import (
 
 type dot struct{ kit.Base }
 
-func (*dot) WidgetInfo() kit.Metadata         { return kit.Metadata{Name: "plugin-dot"} }
-func (*dot) Measure(*kit.Renderer) (int, int) { return 40, 24 }
+func (*dot) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "plugin-dot"}
+}
+
+func (*dot) Measure(*kit.Renderer) (int, int) {
+	return 40, 24
+}
+
 func (d *dot) Draw(rd *kit.Renderer) {
 	rd.FillF(float32(d.X), float32(d.Y), float32(d.W), float32(d.H), kit.RGBA([4]uint8{255, 0, 0, 255}))
 }

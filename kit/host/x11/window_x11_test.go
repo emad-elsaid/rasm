@@ -503,6 +503,7 @@ func getPropertyU32(t *testing.T, conn *xgb.Conn, xid xproto.Window, prop xproto
 	reply, err := xproto.GetProperty(conn, false, xid, prop, xproto.AtomAny, 0, 64).Reply()
 	require.NoError(t, err)
 	require.NotNil(t, reply)
+
 	var out []uint32
 	for i := 0; (i+1)*4 <= len(reply.Value); i++ {
 		out = append(out, binary.LittleEndian.Uint32(reply.Value[i*4:]))
@@ -524,6 +525,7 @@ func hasWindowManager(conn *xgb.Conn, root xproto.Window) bool {
 func waitViewable(t *testing.T, w *Window) {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
+
 	for {
 		attrs, err := xproto.GetWindowAttributes(w.conn, w.xid).Reply()
 		if err == nil && attrs != nil && attrs.MapState == xproto.MapStateViewable {
@@ -735,6 +737,7 @@ func TestX11ClipboardExternalLive(t *testing.T) {
 	// between the set and the read, so take it back and retry
 	var got string
 	deadline := time.Now().Add(2 * time.Second)
+
 	for {
 		if r, err := xproto.GetSelectionOwner(hconn, win.atoms.clipboard).Reply(); err == nil && r.Owner != hxid {
 			xproto.SetSelectionOwner(hconn, hxid, win.atoms.clipboard, xproto.TimeCurrentTime)
@@ -936,6 +939,7 @@ func captureWindow(t *testing.T, win *Window, width, height int) []uint32 {
 	require.NoError(t, err)
 	require.NotNil(t, reply)
 	require.GreaterOrEqual(t, len(reply.Data), width*height*4)
+
 	out := make([]uint32, width*height)
 	for i := range out {
 		out[i] = binary.LittleEndian.Uint32(reply.Data[i*4:]) & 0x00FFFFFF
@@ -963,6 +967,7 @@ func TestX11PresentDamageLive(t *testing.T) {
 
 	compare := func() {
 		got := captureWindow(t, win, 64, 64)
+
 		want := win.raster.Pixels()
 		for i := range want {
 			if got[i] != want[i]&0x00FFFFFF {
@@ -999,8 +1004,14 @@ func TestTwoWindowRendersLive(t *testing.T) {
 	defer a.Free()
 	defer b.Free()
 	done := make(chan struct{}, 2)
-	go func() { a.RunFor(50 * time.Millisecond); done <- struct{}{} }()
-	go func() { b.RunFor(50 * time.Millisecond); done <- struct{}{} }()
+	go func() {
+		a.RunFor(50 * time.Millisecond)
+		done <- struct{}{}
+	}()
+	go func() {
+		b.RunFor(50 * time.Millisecond)
+		done <- struct{}{}
+	}()
 	<-done
 	<-done
 }

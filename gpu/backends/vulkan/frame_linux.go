@@ -104,6 +104,7 @@ func (b *Backend) endFrame() {
 			runFirst, runCount, runKey = 0, 0, -2
 		}
 	}
+
 	for _, d := range draws {
 		if d.Kind == frame.DrawClear {
 			flush()
@@ -162,6 +163,7 @@ func (b *Backend) endFrame() {
 		return
 	}
 	b.api.resetFences(b.dev, 1, &b.fence)
+
 	for _, r := range b.pending {
 		if r.slot >= 0 && r.slot < len(b.textures) && b.textures[r.slot] == r.tex {
 			b.textures[r.slot] = nil
@@ -402,6 +404,7 @@ func (b *Backend) ReadFrame(dst []uint32) error {
 		copy(dst, raw)
 		return nil
 	}
+
 	for i, v := range raw {
 		// RGBA8 bytes pack as 0xAABBGGRR; frames are 0xAARRGGBB.
 		dst[i] = v&0xFF000000 | v&0xFF<<16 | v&0xFF00 | v>>16&0xFF

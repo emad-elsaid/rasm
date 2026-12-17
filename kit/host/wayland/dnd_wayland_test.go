@@ -187,6 +187,7 @@ func TestDragStateConcurrency(t *testing.T) {
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
+
 		for i := range 500 {
 			h.setSerial(uint32(i + 1))
 			h.setDragSource(src, win)
@@ -194,6 +195,7 @@ func TestDragStateConcurrency(t *testing.T) {
 	}()
 	go func() {
 		defer wg.Done()
+
 		for range 500 {
 			_, _ = h.dragOrigin()
 			_ = h.lastSerial()

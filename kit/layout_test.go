@@ -231,6 +231,7 @@ func TestKitRenderSmoke(t *testing.T) {
 	DrawTree(root, testRD)
 
 	lit := 0
+
 	for _, p := range r.Pixels() {
 		if p != 0 {
 			lit++
@@ -247,6 +248,7 @@ func TestBoxDraws(t *testing.T) {
 	box.X, box.Y, box.W, box.H = 5, 5, 80, 40
 	DrawTree(box, testRD)
 	lit := 0
+
 	for _, p := range r.Pixels() {
 		if p != 0 {
 			lit++
@@ -292,6 +294,7 @@ func TestEmptyClipBlocksEverything(t *testing.T) {
 	testRD.ClipPush(10, 10, 5, 5) // intersects [10..15]
 	testRD.ClipPush(20, 20, 5, 5) // empty: everything is clipped now
 	testRD.Fill(0, 0, 50, 20, [4]uint8{255, 255, 255, 255})
+
 	for _, p := range r.Pixels() {
 		require.Zero(t, p)
 	}
@@ -351,12 +354,18 @@ func newLayoutRendererProbe() *layoutRendererProbe {
 	return w
 }
 
-func (*layoutRendererProbe) WidgetInfo() Metadata { return Metadata{Name: "layout renderer probe"} }
+func (*layoutRendererProbe) WidgetInfo() Metadata {
+	return Metadata{Name: "layout renderer probe"}
+}
+
 func (w *layoutRendererProbe) Measure(rd *Renderer) (int, int) {
 	w.measured = rd
 	return 20, 10
 }
-func (w *layoutRendererProbe) Arrange(rd *Renderer) { w.arranged = rd }
+
+func (w *layoutRendererProbe) Arrange(rd *Renderer) {
+	w.arranged = rd
+}
 
 func TestLayoutUsesActiveFrameRenderer(t *testing.T) {
 	for _, render := range []bool{false, true} {
@@ -380,4 +389,6 @@ func TestLayoutUsesActiveFrameRenderer(t *testing.T) {
 	}
 }
 
-func pxAt(r *gpu.Raster, x, y int) uint32 { return r.Pixels()[y*r.Width()+x] }
+func pxAt(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
+}

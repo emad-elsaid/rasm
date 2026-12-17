@@ -10,16 +10,24 @@ import (
 )
 
 // fbOSSep is fb_os_sep.
-func fbOSSep() byte { return os.PathSeparator }
+func fbOSSep() byte {
+	return os.PathSeparator
+}
 
 // fbOSIsSep is fb_os_is_sep.
-func fbOSIsSep(c byte) bool { return os.IsPathSeparator(c) }
+func fbOSIsSep(c byte) bool {
+	return os.IsPathSeparator(c)
+}
 
 // fbOSRootLen is fb_os_root_len: the drive prefix, 0 on POSIX.
-func fbOSRootLen(p string) int { return len(filepath.VolumeName(p)) }
+func fbOSRootLen(p string) int {
+	return len(filepath.VolumeName(p))
+}
 
 // fbOSPathIsAbsolute is fb_os_path_is_absolute.
-func fbOSPathIsAbsolute(p string) bool { return filepath.IsAbs(p) }
+func fbOSPathIsAbsolute(p string) bool {
+	return filepath.IsAbs(p)
+}
 
 // fbOSPathIsRoot is fb_os_path_is_root.
 func fbOSPathIsRoot(p string) bool {
@@ -34,7 +42,9 @@ func fbOSGetcwd() (string, bool) {
 }
 
 // fbOSMkdir is fb_os_mkdir: mkdir(p, 0777), one level.
-func fbOSMkdir(p string) bool { return os.Mkdir(p, 0777) == nil }
+func fbOSMkdir(p string) bool {
+	return os.Mkdir(p, 0777) == nil
+}
 
 // fbOSBookmarksPath is fb_os_bookmarks_path.
 func fbOSBookmarksPath() string {
@@ -68,10 +78,12 @@ func fbPathParent(p string) (string, bool) {
 	if fbOSPathIsRoot(p) {
 		return p, false
 	}
+
 	i := len(p)
 	for i > 0 && fbOSIsSep(p[i-1]) {
 		i--
 	}
+
 	for i > 0 && !fbOSIsSep(p[i-1]) {
 		i--
 	}
@@ -108,6 +120,7 @@ func fbPathBasename(p string) string {
 	for n > 1 && fbOSIsSep(p[n-1]) {
 		n--
 	}
+
 	s := n
 	for s > 0 && !fbOSIsSep(p[s-1]) {
 		s--
@@ -135,11 +148,13 @@ func fbPathAbsolute(p string) string {
 func fbPathCollapse(p string) string {
 	root := fbOSRootLen(p)
 	out := p[:root]
+
 	i := root
 	for i < len(p) {
 		for i < len(p) && fbOSIsSep(p[i]) {
 			i++
 		}
+
 		j := i
 		for j < len(p) && !fbOSIsSep(p[j]) {
 			j++

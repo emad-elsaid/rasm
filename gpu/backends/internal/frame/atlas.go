@@ -61,7 +61,9 @@ func (p *AtlasPage) DirtyRect() (x, y, w, h int, ok bool) {
 }
 
 // ClearDirty marks the page fully uploaded.
-func (p *AtlasPage) ClearDirty() { p.dirty = [4]int{} }
+func (p *AtlasPage) ClearDirty() {
+	p.dirty = [4]int{}
+}
 
 // markDirty unions a rectangle into the page's pending upload rect.
 func (p *AtlasPage) markDirty(x, y, w, h int) {
@@ -100,7 +102,9 @@ func NewGlyphAtlas(size int) *GlyphAtlas {
 }
 
 // Len returns the number of cached glyphs.
-func (a *GlyphAtlas) Len() int { return len(a.entries) }
+func (a *GlyphAtlas) Len() int {
+	return len(a.entries)
+}
 
 // Lookup returns a cached glyph rectangle.
 func (a *GlyphAtlas) Lookup(k GlyphKey) (AtlasEntry, bool) {
@@ -124,6 +128,7 @@ func (a *GlyphAtlas) Add(k GlyphKey, mask []byte, w, h int) (AtlasEntry, bool) {
 	if !ok || len(mask) < need {
 		return AtlasEntry{}, false
 	}
+
 	for {
 		if len(a.Pages) > 0 {
 			if e, ok := placeGlyph(a.Pages[len(a.Pages)-1], len(a.Pages)-1, mask, w, h); ok {
@@ -172,9 +177,11 @@ func placeGlyph(p *AtlasPage, index int, mask []byte, w, h int) (AtlasEntry, boo
 	if p.y+h > p.H {
 		return AtlasEntry{}, false
 	}
+
 	e := AtlasEntry{Page: index, X: p.x, Y: p.y, W: w, H: h}
 	for y := range h {
 		src := mask[y*w : y*w+w]
+
 		dst := p.Pix[((p.y+y)*p.W+p.x)*4 : ((p.y+y)*p.W+p.x+w)*4]
 		for x, cov := range src {
 			dst[4*x+0], dst[4*x+1], dst[4*x+2], dst[4*x+3] = cov, cov, cov, cov
@@ -231,6 +238,7 @@ func (a *GlyphAtlas) DrawGlyphs(b *Builder, x, y float32, text string, size floa
 	if len(glyphs) == 0 {
 		return false
 	}
+
 	entries := make([]AtlasEntry, len(glyphs))
 	for i, g := range glyphs {
 		k := GlyphKey{Family: family, Flags: flags, Size: size, R: g.R, Phase: g.Phase}
@@ -242,6 +250,7 @@ func (a *GlyphAtlas) DrawGlyphs(b *Builder, x, y float32, text string, size floa
 		}
 		entries[i] = e
 	}
+
 	slots := make([]int, len(a.Pages))
 	for i, p := range a.Pages {
 		if slots[i] = pageSlot(i, p); slots[i] < 0 {
@@ -250,6 +259,7 @@ func (a *GlyphAtlas) DrawGlyphs(b *Builder, x, y float32, text string, size floa
 	}
 	ox, oy := run.Origin()
 	qx := float32(math.Floor(float64(x)+0.5)) - float32(ox)
+
 	qy := float32(math.Floor(float64(y)+0.5)) - float32(oy)
 	for i, g := range glyphs {
 		b.TexturedQuad(

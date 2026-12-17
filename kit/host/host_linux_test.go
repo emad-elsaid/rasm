@@ -74,6 +74,7 @@ func TestNewWindowSelectionErrors(t *testing.T) {
 	t.Setenv("DISPLAY", "")
 	ctx := kit.NewContext(kit.NewColumn())
 	defer ctx.Free()
+
 	for _, tc := range []struct {
 		name string
 		want error

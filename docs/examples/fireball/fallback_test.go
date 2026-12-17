@@ -16,6 +16,7 @@ func TestShadeFireball(t *testing.T) {
 	shadeFireball(dst, width, height, 0.5)
 
 	changed := false
+
 	for i := 0; i < len(dst); i += 4 {
 		if dst[i] != 0 || dst[i+1] != 0 || dst[i+2] != 0 {
 			changed = true
@@ -39,6 +40,7 @@ func TestShadeFireballShapeAndMotion(t *testing.T) {
 
 	different := false
 	brightPixels := 0
+
 	for i := 0; i < len(first); i += 4 {
 		if first[i] != second[i] || first[i+1] != second[i+1] || first[i+2] != second[i+2] {
 			different = true

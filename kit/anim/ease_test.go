@@ -60,12 +60,14 @@ func TestEaseCubicBezierEquivalence(t *testing.T) {
 	require.True(t, ok)
 	direct := EaseBezier(0.25, 0.1, 0.35, 1)
 	require.Equal(t, uint8(EaseKindBezier), parsed.Kind)
+
 	for _, x := range []float32{0.1, 0.25, 0.5, 0.75, 0.9} {
 		require.InDelta(t, direct.Eval(x), parsed.Eval(x), 1e-6, "t=%v", x)
 	}
 
 	css, ok := ParseEase("ease")
 	require.True(t, ok)
+
 	want := EaseBezier(0.25, 0.1, 0.25, 1)
 	for _, x := range []float32{0.1, 0.5, 0.9} {
 		require.InDelta(t, want.Eval(x), css.Eval(x), 1e-6, "t=%v", x)
@@ -114,6 +116,7 @@ func TestEaseAliases(t *testing.T) {
 			require.True(t, ok)
 			b, ok := ParseEase(p[1])
 			require.True(t, ok)
+
 			for _, x := range []float32{0.2, 0.5, 0.8} {
 				require.InDelta(t, b.Eval(x), a.Eval(x), 1e-5, "t=%v", x)
 			}

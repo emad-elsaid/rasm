@@ -25,7 +25,9 @@ func textInset(n *kit.Node) int {
 }
 
 // textToText is text_to_text.
-func textToText(n *kit.Node) (string, bool) { return n.Text, true }
+func textToText(n *kit.Node) (string, bool) {
+	return n.Text, true
+}
 
 // textFromText is text_from_text.
 func textFromText(n *kit.Node, s string) bool {
@@ -38,10 +40,15 @@ func textFromText(n *kit.Node, s string) bool {
 }
 
 // textReset is text_reset.
-func textReset(n *kit.Node) { textFromText(n, "") }
+func textReset(n *kit.Node) {
+	textFromText(n, "")
+}
 
 // Activate is text_activate.
-func (w *Text) Activate() { n := w.BaseWidget(); kit.BeginEdit(n, n.Text, true) }
+func (w *Text) Activate() {
+	n := w.BaseWidget()
+	kit.BeginEdit(n, n.Text, true)
+}
 
 // textFinish is text_finish.
 func textFinish(n *kit.Node, confirm bool) {
@@ -221,6 +228,7 @@ func keyLabel(e *kit.InputEvent, size int) string {
 	if kit.EvShift(e) {
 		b.WriteString("Shift ")
 	}
+
 	for _, kn := range keyLabelNames {
 		if kit.KeysymIs(e.Keysym, kn.ks) {
 			return truncateLabel(b.String()+kn.name, size)
@@ -344,26 +352,32 @@ func (w *Text) Press(e *kit.InputEvent) int {
 	n := w.BaseWidget()
 	return textPress(n, e)
 }
+
 func (w *Text) Dbl(e *kit.InputEvent) int {
 	n := w.BaseWidget()
 	return textDbl(n, e)
 }
+
 func (w *Text) Drag(e *kit.InputEvent) int {
 	n := w.BaseWidget()
 	return textDrag(n, e)
 }
+
 func (w *Text) FinishEdit(b bool) {
 	n := w.BaseWidget()
 	textFinish(n, b)
 }
+
 func (w *Text) ToText() (string, bool) {
 	n := w.BaseWidget()
 	return textToText(n)
 }
+
 func (w *Text) FromText(s string) bool {
 	n := w.BaseWidget()
 	return textFromText(n, s)
 }
+
 func (w *Text) Reset() {
 	n := w.BaseWidget()
 	textReset(n)
@@ -377,18 +391,22 @@ func (w *Hotkey) FinishEdit(b bool) {
 	n := w.BaseWidget()
 	hotkeyFinish(n, b)
 }
+
 func (w *Hotkey) ToText() (string, bool) {
 	n := w.BaseWidget()
 	return textToText(n)
 }
+
 func (w *Hotkey) FromText(s string) bool {
 	n := w.BaseWidget()
 	return textFromText(n, s)
 }
+
 func (w *Hotkey) Reset() {
 	n := w.BaseWidget()
 	textReset(n)
 }
+
 func (w *Hotkey) Activate() {
 	n := w.BaseWidget()
 	hotkeyActivate(n)
@@ -397,9 +415,11 @@ func (w *Hotkey) Activate() {
 func (*Text) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "text", A11yRole: kit.RoleTextInput, Flags: kit.ClsInteractive | kit.ClsValue | kit.ClsDrags, Caps: kit.CapTextInput, Cursor: kit.CursorText}
 }
+
 func (*Search) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "search", A11yRole: kit.RoleSearchInput, Flags: kit.ClsInteractive | kit.ClsValue | kit.ClsDrags, Caps: kit.CapTextInput, Cursor: kit.CursorText}
 }
+
 func (*Hotkey) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "hotkey", A11yRole: kit.RoleTextInput, Flags: kit.ClsInteractive | kit.ClsValue, Caps: kit.CapNoIme}
 }

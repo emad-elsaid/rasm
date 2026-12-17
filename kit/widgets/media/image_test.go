@@ -33,6 +33,7 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 
 func writeCachePNG(t *testing.T, w, h int) string {
 	t.Helper()
+
 	img := stdimage.NewNRGBA(stdimage.Rect(0, 0, w, h))
 	for y := range h {
 		for x := range w {

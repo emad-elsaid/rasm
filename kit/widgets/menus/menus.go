@@ -19,7 +19,9 @@ import (
 
 // -- menu specs -------------------------------------------------------
 
-func menuSpecIsSep(s *kit.MenuItem) bool { return s.Text == "" || s.Text == "-" }
+func menuSpecIsSep(s *kit.MenuItem) bool {
+	return s.Text == "" || s.Text == "-"
+}
 
 func openMenu(ctx *kit.Context, owner *kit.Node, items []kit.MenuItem, title, current string, x, y int) *kit.Node {
 	if ctx.ContextMenuOpener != nil {
@@ -63,11 +65,17 @@ func menuItems(n *kit.Node) []kit.MenuItem {
 	return m.all
 }
 
-func menuPad(n *kit.Node) int { return kit.IRound(0.2 * float32(kit.RendererOf(n).Unit())) } // UI_MENU_PADDING
+func menuPad(n *kit.Node) int {
+	return kit.IRound(0.2 * float32(kit.RendererOf(n).Unit()))
+} // UI_MENU_PADDING
 
-func menuRowH(n *kit.Node) int { return kit.RendererOf(n).Unit() }
+func menuRowH(n *kit.Node) int {
+	return kit.RendererOf(n).Unit()
+}
 
-func menuSepH(n *kit.Node) int { return kit.IRound(0.5 * float32(kit.RendererOf(n).Unit())) }
+func menuSepH(n *kit.Node) int {
+	return kit.IRound(0.5 * float32(kit.RendererOf(n).Unit()))
+}
 
 func menuTitleH(n *kit.Node) int {
 	m := menuDataOf(n)
@@ -79,6 +87,7 @@ func menuTitleH(n *kit.Node) int {
 
 func menuRowGeom(n *kit.Node, row int) (y, h int) {
 	items := menuItems(n)
+
 	y = menuPad(n) + menuTitleH(n)
 	for i := range items {
 		h = menuRowH(n)
@@ -124,6 +133,7 @@ func menuMeasure(rd *kit.Renderer, n *kit.Node) (int, int) {
 	textW, scW := float32(0), float32(0)
 	sub := false
 	h := 0
+
 	for i := range items {
 		if menuSpecIsSep(&items[i]) {
 			h += menuSepH(n)
@@ -218,6 +228,7 @@ func menuPick(n *kit.Node, row int) {
 		AddRecentSearch(items[row].Text)
 	}
 	ctx.ClosePopups()
+
 	switch {
 	case fn != nil:
 		fn(data)
@@ -272,18 +283,21 @@ func menuFilter(n *kit.Node) {
 	if m.query != "" {
 		// Blender's menu search: every leaf as "Menu > Sub > Item".
 		all := menuFilterWalk(nil, m.all, "", true)
+
 		search := core.NewStringSearch[int](RecentSearchesCache(), core.HeuristicLastGroup)
 		for i := range all {
 			search.Add(all[i].Text, i+1, 0)
 		}
 		found := search.Query(m.query)
 		used := make([]bool, len(all))
+
 		m.filtered = make([]kit.MenuItem, 0, len(found))
 		for _, id := range found[:min(len(found), len(all))] {
 			i := id - 1
 			m.filtered = append(m.filtered, all[i])
 			used[i] = true
 		}
+
 		for i := range all {
 			if !used[i] {
 				kit.MenuSpecFreeItem(&all[i])
@@ -319,7 +333,9 @@ func menuPointerMove(n *kit.Node, e *kit.InputEvent) int {
 	return 1
 }
 
-func menuPress(n *kit.Node, e *kit.InputEvent) int { return 1 }
+func menuPress(n *kit.Node, e *kit.InputEvent) int {
+	return 1
+}
 
 func menuRelease(n *kit.Node, e *kit.InputEvent) int {
 	row := menuRowAt(n, e.Y)
@@ -332,6 +348,7 @@ func menuRelease(n *kit.Node, e *kit.InputEvent) int {
 func menuStep(n *kit.Node, d int) {
 	items := menuItems(n)
 	count := len(items)
+
 	i := n.Hot
 	for range count {
 		if i >= 0 {
@@ -433,6 +450,7 @@ func menuCheckIcon(rd *kit.Renderer, cx, cy float32, on bool) {
 func menuTextPath(rd *kit.Renderer, x, baseline, cy float32, s string, c [4]uint8) {
 	const sep = " \u25b8 "
 	fc := kit.RGBA(c)
+
 	for {
 		hit := strings.Index(s, sep)
 		n := len(s)
@@ -483,6 +501,7 @@ func menuDraw(rd *kit.Renderer, n *kit.Node) {
 		rd.TextIn(nr, "No results found", tc, kit.AlignLeft, false)
 	}
 	icons := menuHasIcons(items)
+
 	openChild := menuChildRow(n)
 	for i := range items {
 		ry, rh := menuRowGeom(n, i)
@@ -564,16 +583,45 @@ func (*Menu) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "menu", A11yRole: kit.RoleMenu, Flags: kit.ClsInteractive | kit.ClsPopup}
 }
 
-func (m *Menu) Placement() *kit.PopupPlacement       { return &m.data.place }
-func (m *Menu) Measure(rd *kit.Renderer) (int, int)  { return menuMeasure(rd, m.BaseWidget()) }
-func (m *Menu) PointerMove(e *kit.InputEvent) int    { return menuPointerMove(m.BaseWidget(), e) }
-func (m *Menu) Press(e *kit.InputEvent) int          { return menuPress(m.BaseWidget(), e) }
-func (m *Menu) Release(e *kit.InputEvent) int        { return menuRelease(m.BaseWidget(), e) }
-func (m *Menu) Key(e *kit.InputEvent) int            { return menuKey(m.BaseWidget(), e) }
-func (m *Menu) Draw(rd *kit.Renderer)                { menuDraw(rd, m.BaseWidget()) }
-func (m *Menu) Destroy()                             { menuDestroy(m.BaseWidget()) }
-func (m *Menu) A11yItem(i int, r *kit.A11yNode) bool { return menuA11yItem(m.BaseWidget(), i, r) }
-func (m *Menu) A11yDo(item, action int) int          { return menuA11yDo(m.BaseWidget(), item, action) }
+func (m *Menu) Placement() *kit.PopupPlacement {
+	return &m.data.place
+}
+
+func (m *Menu) Measure(rd *kit.Renderer) (int, int) {
+	return menuMeasure(rd, m.BaseWidget())
+}
+
+func (m *Menu) PointerMove(e *kit.InputEvent) int {
+	return menuPointerMove(m.BaseWidget(), e)
+}
+
+func (m *Menu) Press(e *kit.InputEvent) int {
+	return menuPress(m.BaseWidget(), e)
+}
+
+func (m *Menu) Release(e *kit.InputEvent) int {
+	return menuRelease(m.BaseWidget(), e)
+}
+
+func (m *Menu) Key(e *kit.InputEvent) int {
+	return menuKey(m.BaseWidget(), e)
+}
+
+func (m *Menu) Draw(rd *kit.Renderer) {
+	menuDraw(rd, m.BaseWidget())
+}
+
+func (m *Menu) Destroy() {
+	menuDestroy(m.BaseWidget())
+}
+
+func (m *Menu) A11yItem(i int, r *kit.A11yNode) bool {
+	return menuA11yItem(m.BaseWidget(), i, r)
+}
+
+func (m *Menu) A11yDo(item, action int) int {
+	return menuA11yDo(m.BaseWidget(), item, action)
+}
 
 // NewMenu is bk_menu_new: the items are copied (refs retained).
 func NewMenu(items []kit.MenuItem, title, current string) *Menu {
@@ -703,8 +751,13 @@ func pieRdirVec(rdir int) [2]float32 {
 	return [2]float32{float32(math.Cos(a)), float32(math.Sin(a))}
 }
 
-func pieRadius(n *kit.Node) float32    { return 100 * kit.RendererOf(n).Scale() } // U.pie_menu_radius * UI_SCALE_FAC
-func pieThreshold(n *kit.Node) float32 { return 12 * kit.RendererOf(n).Scale() }  // U.pie_menu_threshold * UI_SCALE_FAC
+func pieRadius(n *kit.Node) float32 {
+	return 100 * kit.RendererOf(n).Scale()
+} // U.pie_menu_radius * UI_SCALE_FAC
+
+func pieThreshold(n *kit.Node) float32 {
+	return 12 * kit.RendererOf(n).Scale()
+} // U.pie_menu_threshold * UI_SCALE_FAC
 
 // pieItemRect is LayoutRadial::resolve_impl: buttons 1.5 units tall and
 // 1.5 units wider, on the pie radius; edges align to the circle.
@@ -795,10 +848,12 @@ func pieDirHot(n *kit.Node, x, y int) int {
 		pd.dir[0] = dx / length
 		pd.dir[1] = dy / length
 	}
+
 	mask := 0
 	for i := range count {
 		mask |= 1 << uint(gPieRdir[i])
 	}
+
 	for i := range count {
 		if pieIsectSeg(pd, i, mask) {
 			return i
@@ -827,7 +882,9 @@ func pieArrange(rd *kit.Renderer, n *kit.Node) {
 	pd.cy = max(my, min(float32(n.H)-my, ay))
 }
 
-func pieHit(n *kit.Node, x, y int) *kit.Node { return n }
+func pieHit(n *kit.Node, x, y int) *kit.Node {
+	return n
+}
 
 func piePick(n *kit.Node, i int) {
 	pd := PieDataOf(n)
@@ -852,6 +909,7 @@ func piePick(n *kit.Node, i int) {
 	data := pd.menu.all[i].Data
 	ref := pd.menu.all[i].Ref
 	ctx.ClosePopups()
+
 	switch {
 	case fn != nil:
 		fn(data)
@@ -882,6 +940,7 @@ func piePointerMove(n *kit.Node, e *kit.InputEvent) int {
 // even-odd polygon (y-up, like BL).
 func pieDrawDisk(rd *kit.Renderer, cx, cy, start, angle, rIn, rOut float32, c [4]float32) {
 	const subd = 40
+
 	pts := make([][2]float32, 2*(subd+1))
 	for i := 0; i <= subd; i++ {
 		a := float64(start + angle*float32(i)/subd)
@@ -954,12 +1013,14 @@ func pieKeyUp(n *kit.Node, e *kit.InputEvent) int {
 // letter of a word, then in a second pass any free letter.
 func pieSetKeyaccels(pd *PieData) {
 	used := make(map[rune]struct{}, pieMaxItems)
+
 	for pass := range 2 {
 		for i := range pd.menu.all {
 			s := pd.menu.all[i].Text
 			if pd.accel[i] != 0 || s == "" || s == "-" {
 				continue
 			}
+
 			for k := 0; k < len(s); {
 				c, size := utf8.DecodeRuneInString(s[k:])
 				if unicode.IsLetter(c) {
@@ -995,6 +1056,7 @@ func pieAccelRange(text string, accel rune) (int, int) {
 	if accel == 0 {
 		return -1, -1
 	}
+
 	accel = unicode.ToLower(accel)
 	for i, r := range text {
 		if unicode.ToLower(r) == accel {
@@ -1041,6 +1103,7 @@ func pieDraw(rd *kit.Renderer, n *kit.Node) {
 		rd.WidgetMenuBack(tr, kit.CnrAll)
 		rd.TextIn(tr, pd.menu.title, rd.Theme.MenuBack.Text, kit.AlignCenter, false)
 	}
+
 	for i := range pd.menu.all {
 		r := pieItemRect(rd, n, i)
 		it := &pd.menu.all[i]
@@ -1107,16 +1170,43 @@ func (*Pie) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "pie", A11yRole: kit.RoleMenu, Flags: kit.ClsInteractive | kit.ClsPopup, AnimTime: pieAnimationTimeS}
 }
 
-func (p *Pie) Placement() *kit.PopupPlacement    { return &p.data.menu.place }
-func (*Pie) FullWindow()                         {}
-func (p *Pie) Arrange(rd *kit.Renderer)          { pieArrange(rd, p.BaseWidget()) }
-func (p *Pie) Hit(x, y int) *kit.Node            { return pieHit(p.BaseWidget(), x, y) }
-func (p *Pie) PointerMove(e *kit.InputEvent) int { return piePointerMove(p.BaseWidget(), e) }
-func (p *Pie) Press(e *kit.InputEvent) int       { return piePress(p.BaseWidget(), e) }
-func (p *Pie) Key(e *kit.InputEvent) int         { return pieKey(p.BaseWidget(), e) }
-func (p *Pie) KeyUp(e *kit.InputEvent) int       { return pieKeyUp(p.BaseWidget(), e) }
-func (p *Pie) Draw(rd *kit.Renderer)             { pieDraw(rd, p.BaseWidget()) }
-func (p *Pie) Destroy()                          { pieDestroy(p.BaseWidget()) }
+func (p *Pie) Placement() *kit.PopupPlacement {
+	return &p.data.menu.place
+}
+
+func (*Pie) FullWindow() {}
+
+func (p *Pie) Arrange(rd *kit.Renderer) {
+	pieArrange(rd, p.BaseWidget())
+}
+
+func (p *Pie) Hit(x, y int) *kit.Node {
+	return pieHit(p.BaseWidget(), x, y)
+}
+
+func (p *Pie) PointerMove(e *kit.InputEvent) int {
+	return piePointerMove(p.BaseWidget(), e)
+}
+
+func (p *Pie) Press(e *kit.InputEvent) int {
+	return piePress(p.BaseWidget(), e)
+}
+
+func (p *Pie) Key(e *kit.InputEvent) int {
+	return pieKey(p.BaseWidget(), e)
+}
+
+func (p *Pie) KeyUp(e *kit.InputEvent) int {
+	return pieKeyUp(p.BaseWidget(), e)
+}
+
+func (p *Pie) Draw(rd *kit.Renderer) {
+	pieDraw(rd, p.BaseWidget())
+}
+
+func (p *Pie) Destroy() {
+	pieDestroy(p.BaseWidget())
+}
 
 // OpenPie is BK_open_pie: past pieMaxItems the last slot is "More" with
 // the rest. atX/atY PlaceNone puts the pie at the pointer.

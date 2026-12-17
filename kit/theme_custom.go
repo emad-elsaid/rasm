@@ -508,6 +508,7 @@ func findThemeKey(key string) *themeKey {
 	if key == "" {
 		return nil
 	}
+
 	for i := range themeKeys {
 		k := &themeKeys[i]
 		if key == k.name || (k.blender != "" && key == k.blender) {
@@ -689,6 +690,7 @@ func themeKeyGetNum(t *Theme, k *themeKey) (float64, bool) {
 		}
 		return 0, false
 	}
+
 	switch k.kind {
 	case tkFloat:
 		if k.field == tnMenuShadowFac {
@@ -749,6 +751,7 @@ func themeKeySetNum(t *Theme, k *themeKey, v float64) bool {
 		}
 		return false
 	}
+
 	switch k.kind {
 	case tkFloat:
 		f := ClampD(v, -1e9, 1e9)
@@ -1086,6 +1089,7 @@ func ThemeMode() string {
 func setRegisteredTheme(name string) bool {
 	themeMu.Lock()
 	var found *themeDef
+
 	for _, d := range registeredThemes {
 		if strings.EqualFold(d.name, name) {
 			found = d
@@ -1128,6 +1132,7 @@ func resetAppliedText() {
 func themeChanged() {
 	themeGen.Add(1)
 	MeasureReset()
+
 	for _, ctx := range snapshotContexts() {
 		ctx.Host.Request() // the frame adopts the new snapshot
 	}
@@ -1145,6 +1150,7 @@ func applyThemeEntry(t *Theme, e *themeEntry) {
 	if !e.isColor {
 		return
 	}
+
 	for _, target := range e.aliasTargets {
 		if k := findThemeKey(target); k != nil {
 			themeKeySetColor(t, k, e.color)
@@ -1163,11 +1169,13 @@ func applyThemeValues(t *Theme, d *themeDef) {
 			}
 		}
 	}
+
 	for i := range d.entries {
 		if d.entries[i].key == nil {
 			applyThemeEntry(t, &d.entries[i])
 		}
 	}
+
 	for i := range d.entries {
 		if d.entries[i].key != nil {
 			applyThemeEntry(t, &d.entries[i])
@@ -1213,6 +1221,7 @@ func themeCustomFind(d *themeDef, key string) *themeEntry {
 	if d == nil || key == "" {
 		return nil
 	}
+
 	for i := range d.custom {
 		if strings.EqualFold(d.custom[i].name, key) {
 			return &d.custom[i]

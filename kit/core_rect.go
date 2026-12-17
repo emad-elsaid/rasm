@@ -15,8 +15,13 @@ func (r *Rect) Sanitize() {
 	}
 }
 
-func (r Rect) IsValid() bool { return r.Xmin <= r.Xmax && r.Ymin <= r.Ymax }
-func (r Rect) IsEmpty() bool { return r.Xmax <= r.Xmin || r.Ymax <= r.Ymin }
+func (r Rect) IsValid() bool {
+	return r.Xmin <= r.Xmax && r.Ymin <= r.Ymax
+}
+
+func (r Rect) IsEmpty() bool {
+	return r.Xmax <= r.Xmin || r.Ymax <= r.Ymin
+}
 
 // Isect is the intersection; ok is false when they do not overlap.
 func (r Rect) Isect(other Rect) (Rect, bool) {
@@ -47,8 +52,13 @@ func NewRect(xmin, ymin, xmax, ymax int) Rect {
 	return r
 }
 
-func (r Rect) SizeX() int { return r.W() }
-func (r Rect) SizeY() int { return r.H() }
+func (r Rect) SizeX() int {
+	return r.W()
+}
+
+func (r Rect) SizeY() int {
+	return r.H()
+}
 
 func (r *Rect) Translate(x, y int) {
 	r.Xmin += x
@@ -57,8 +67,13 @@ func (r *Rect) Translate(x, y int) {
 	r.Ymax += y
 }
 
-func (r Rect) CentX() int { return (r.Xmin + r.Xmax) / 2 }
-func (r Rect) CentY() int { return (r.Ymin + r.Ymax) / 2 }
+func (r Rect) CentX() int {
+	return (r.Xmin + r.Xmax) / 2
+}
+
+func (r Rect) CentY() int {
+	return (r.Ymin + r.Ymax) / 2
+}
 
 // Resize re-centers r around (x, y) as BLI_rcti_resize.
 func (r *Rect) Resize(x, y int) {
@@ -69,4 +84,6 @@ func (r *Rect) Resize(x, y int) {
 }
 
 // NewRct adapts the old NewRct(xmin, xmax, ymin, ymax) call shape.
-func NewRct(xmin, xmax, ymin, ymax int) Rect { return NewRect(xmin, ymin, xmax, ymax) }
+func NewRct(xmin, xmax, ymin, ymax int) Rect {
+	return NewRect(xmin, ymin, xmax, ymax)
+}

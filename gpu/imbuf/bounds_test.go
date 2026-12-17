@@ -23,8 +23,10 @@ func TestBoxTapsAreNonNegativeAndTotalOne(t *testing.T) {
 	} {
 		taps := newBoxTaps(c.src, c.dst)
 		wi := 0
+
 		for i := 0; i < c.dst; i++ {
 			total := uint64(0)
+
 			for _, w := range taps.w[wi : wi+taps.count[i]] {
 				require.LessOrEqual(t, w, uint32(65536), "%v tap %d", c, i)
 				total += uint64(w)
@@ -38,6 +40,7 @@ func TestBoxTapsAreNonNegativeAndTotalOne(t *testing.T) {
 func TestLargeDownscaleKeepsAverage(t *testing.T) {
 	ib := NewImBuf(10000, 1, 1)
 	require.NotNil(t, ib)
+
 	for i := range ib.Rect {
 		ib.Rect[i] = 0xFF000000
 	}

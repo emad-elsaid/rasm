@@ -65,6 +65,7 @@ func (c *Cache[K, E]) Each(f func(K, E)) {
 	if c == nil {
 		return
 	}
+
 	for k, e := range c.items {
 		f(k, e)
 	}

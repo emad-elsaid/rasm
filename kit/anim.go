@@ -24,7 +24,9 @@ const (
 
 var animationsOn atomic.Bool
 
-func init() { animationsOn.Store(true) }
+func init() {
+	animationsOn.Store(true)
+}
 
 // SetAnimations is BK_set_animations.
 func SetAnimations(on bool) {
@@ -33,7 +35,9 @@ func SetAnimations(on bool) {
 }
 
 // AnimationsEnabled is bk_animations_enabled.
-func AnimationsEnabled() bool { return animationsOn.Load() }
+func AnimationsEnabled() bool {
+	return animationsOn.Load()
+}
 
 func (ctx *Context) animationNow() float64 {
 	if ctx.clock != nil {
@@ -50,6 +54,7 @@ func (ctx *Context) SetAnimationClock(now func() float64) {
 	oldNow := ctx.animationNow()
 	ctx.clock = now
 	newNow := ctx.animationNow()
+
 	delta := newNow - oldNow
 	for i := range ctx.AnimStart {
 		ctx.AnimStart[i] += delta
@@ -73,6 +78,7 @@ func (ctx *Context) AnimBegin(n *Node) {
 		n.Anim = animTarget(n)
 		return
 	}
+
 	now := ctx.animationNow()
 	for i := range ctx.Anim {
 		if ctx.Anim[i] == n {
@@ -100,6 +106,7 @@ func (ctx *Context) animStep() {
 		return
 	}
 	now := ctx.animationNow()
+
 	ctx.AnimT = now
 	for i := len(ctx.Anim) - 1; i >= 0; i-- {
 		n := ctx.Anim[i]

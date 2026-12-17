@@ -110,8 +110,14 @@ func boolToggle(n *kit.Node) {
 	}
 }
 
-func (b *boolWidget) StepBy(dir int) { boolToggle(b.BaseWidget()) }
-func (b *boolWidget) Reset()         { n := b.BaseWidget(); n.SetValue(n.Defval) }
+func (b *boolWidget) StepBy(dir int) {
+	boolToggle(b.BaseWidget())
+}
+
+func (b *boolWidget) Reset() {
+	n := b.BaseWidget()
+	n.SetValue(n.Defval)
+}
 
 func (b *boolWidget) Press(e *kit.InputEvent) int {
 	n := b.BaseWidget()
@@ -231,7 +237,9 @@ func boolInt(b bool) int {
 	return 0
 }
 
-func (*Decorator) ContextItems() []kit.MenuItem { return nil }
+func (*Decorator) ContextItems() []kit.MenuItem {
+	return nil
+}
 
 type Button struct{ kit.Base }
 type boolWidget struct{ kit.Base }
@@ -242,15 +250,27 @@ type Decorator struct{ boolWidget }
 func (*Button) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "button", A11yRole: kit.RoleButton, Flags: kit.ClsInteractive}
 }
+
 func (*Checkbox) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "checkbox", A11yRole: kit.RoleCheckbox, Flags: kit.ClsInteractive | kit.ClsValue, DragGroup: kit.DragGroupToggle}
 }
+
 func (*Toggle) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "toggle", A11yRole: kit.RoleButton, Flags: kit.ClsInteractive | kit.ClsValue, DragGroup: kit.DragGroupToggle}
 }
+
 func (*Decorator) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "decorator", A11yRole: kit.RoleButton, Flags: kit.ClsInteractive | kit.ClsValue, DragGroup: kit.DragGroupToggle}
 }
-func (b *Button) Measure(rd *kit.Renderer) (int, int) { return buttonMeasure(rd, &b.Base, b.Text) }
-func (b *Toggle) Measure(rd *kit.Renderer) (int, int) { return buttonMeasure(rd, &b.Base, b.Label) }
-func (b *boolWidget) Activate()                       { boolToggle(b.BaseWidget()) }
+
+func (b *Button) Measure(rd *kit.Renderer) (int, int) {
+	return buttonMeasure(rd, &b.Base, b.Text)
+}
+
+func (b *Toggle) Measure(rd *kit.Renderer) (int, int) {
+	return buttonMeasure(rd, &b.Base, b.Label)
+}
+
+func (b *boolWidget) Activate() {
+	boolToggle(b.BaseWidget())
+}

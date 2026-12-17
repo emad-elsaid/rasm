@@ -168,6 +168,7 @@ func TestCurveDefaultsAndEvaluate(t *testing.T) {
 	require.NotNil(t, curve)
 	require.Equal(t, "curve", curve.Type())
 	require.InDelta(t, 8, curve.HeightUnits, 0)
+
 	for ch := range 4 {
 		require.Equal(t, 2, CurveCount(curve, ch))
 	}
@@ -187,6 +188,7 @@ func TestCurveDefaultsAndEvaluate(t *testing.T) {
 	CurveSet(curve, 0, pts, 3)
 	require.Equal(t, 3, CurveCount(curve, 0))
 	require.InDelta(t, 1, CurveEvaluate(curve, 0, 0.5), 1e-6)
+
 	for _, x := range []float32{0.1, 0.25, 0.4, 0.6, 0.75, 0.9} {
 		v := CurveEvaluate(curve, 0, x)
 		require.GreaterOrEqual(t, v, float32(0))
@@ -194,6 +196,7 @@ func TestCurveDefaultsAndEvaluate(t *testing.T) {
 	}
 	// a flat run stays flat (monotone tangents zero on level segments)
 	CurveSet(curve, 0, [][2]float32{{0, 0.5}, {0.5, 0.5}, {1, 0.5}}, 3)
+
 	for _, x := range []float32{0.1, 0.4, 0.6, 0.9} {
 		require.InDelta(t, 0.5, CurveEvaluate(curve, 0, x), 1e-6)
 	}
@@ -339,6 +342,7 @@ func TestRampDraw(t *testing.T) {
 	require.Less(t, mid, right-100)
 	// the stop markers are drawn below the band
 	marker := 0
+
 	for y := 10 + bh; y < 10+bh+15; y++ {
 		for x := 15; x < 230; x++ {
 			if lum(r, x, y) > 200 {

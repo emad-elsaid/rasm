@@ -21,7 +21,9 @@ import (
 )
 
 // closeRGB: each color channel within d.
-func blueish(p uint32) bool { return int((p>>16)&0xff)+50 < int(p&0xff) }
+func blueish(p uint32) bool {
+	return int((p>>16)&0xff)+50 < int(p&0xff)
+}
 
 func main() {
 	timeout := flag.Duration("timeout", 4*time.Second, "run time (0: until closed)")

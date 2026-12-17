@@ -40,6 +40,7 @@ type inkCheck struct {
 
 func brightCount(r *gpu.Raster, rect kit.Rect, min int) int {
 	count := 0
+
 	for y := rect.Ymin; y < rect.Ymax; y++ {
 		for x := rect.Xmin; x < rect.Xmax; x++ {
 			pr, pg, pb := demoutil.RGB(demoutil.Px(r, x, y))
@@ -71,6 +72,7 @@ func writeSample(root string) error {
 		return err
 	}
 	now := time.Now()
+
 	files := []struct {
 		name string
 		size int
@@ -232,6 +234,7 @@ func run(timeout time.Duration, dump, dirFlag string) int {
 	} else {
 		fmt.Println("custom folder: skipping the fixed sample row and ink checks")
 	}
+
 	for _, c := range checks {
 		px := demoutil.Px(r, c.x, c.y)
 		pass := demoutil.Near(px, c.want, c.tol)
@@ -243,6 +246,7 @@ func run(timeout time.Duration, dump, dirFlag string) int {
 
 	// text ink: path field, size column, date column and the side panels
 	pathNode := (*kit.Node)(nil)
+
 	for _, k := range fb.Kids {
 		if kit.Is[*text.Text](k) && k.Desc == "Directory path" {
 			pathNode = k
@@ -263,6 +267,7 @@ func run(timeout time.Duration, dump, dirFlag string) int {
 			inkCheck{"selected name ink", kit.R(list.X+30, sel.Ymin, nameW-40, tileH), 200, 20},
 		)
 	}
+
 	for _, c := range inkChecks {
 		got := brightCount(r, c.rect, c.min)
 		pass := got >= c.need

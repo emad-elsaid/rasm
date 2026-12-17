@@ -38,6 +38,7 @@ func TestFlingSpline(t *testing.T) {
 	require.Less(t, back.DistancePx, float32(0))
 
 	prev := float32(0)
+
 	for _, ms := range []float64{0, 10, 50, 100, 200} {
 		d, done := flingAt(&f, ms)
 		require.GreaterOrEqual(t, d, prev)

@@ -467,6 +467,7 @@ func TestTreeDrawTriangleAndGuides(t *testing.T) {
 	bandX := tr.X + rvPad()
 	countBright := func(y0, y1 int) int {
 		n := 0
+
 		for y := y0; y < y1; y++ {
 			for x := bandX; x < bandX+ind; x++ {
 				px := pixel(testRD.R, x, y)
@@ -484,6 +485,7 @@ func TestTreeDrawTriangleAndGuides(t *testing.T) {
 	require.Zero(t, countBright(childY+2, childY+rvRowH(tr)-2), "the leaf row has no triangle")
 	// the hierarchy guide runs under the parent's indent in the child row
 	guide := 0
+
 	for y := childY + 2; y < childY+rvRowH(tr)-2; y++ {
 		if pixel(testRD.R, bandX+ind/2, y)&0xFF > 30 {
 			guide++
@@ -511,6 +513,7 @@ func TestTreeCollapseHidesGuides(t *testing.T) {
 	// the collapsed row still draws its right-pointing triangle
 	ind := treeIndent(tr)
 	bright := 0
+
 	y := rvRowY(tr, 0)
 	for yy := y; yy < y+rvRowH(tr); yy++ {
 		for x := tr.X + rvPad(); x < tr.X+rvPad()+ind; x++ {
@@ -679,6 +682,7 @@ func TestListDrawTextInk(t *testing.T) {
 	kit.DrawTree(l, testRD)
 	y0 := rvRowY(l, 0)
 	bright := 0
+
 	for y := y0; y < y0+rvRowH(l); y++ {
 		for x := l.X + rvPad(); x < l.X+rvPad()+int(testRD.TextWidth("MMMM", false)); x++ {
 			if pixel(testRD.R, x, y)&0xFF > 170 {

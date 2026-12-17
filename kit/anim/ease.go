@@ -113,6 +113,7 @@ func poolAdd(xy []float32, inner *Ease) (int, float32) {
 	if inner != nil {
 		innerEase = *inner
 	}
+
 	for i := range easePool.tables {
 		tb := &easePool.tables[i]
 		if tb.inner == innerEase && slices.Equal(tb.xy, xy) {
@@ -148,6 +149,7 @@ func tableEval(tb *easeTable, x float32) float32 {
 	if x >= p[2*n] {
 		return p[2*n+1]
 	}
+
 	lo, hi := 0, n
 	for hi-lo > 1 {
 		mid := (lo + hi) / 2
@@ -219,6 +221,7 @@ func bezier(p [4]float32, x float32) float32 {
 	cy := 3.0 * p[1]
 	by := 3.0*(p[3]-p[1]) - cy
 	ay := 1.0 - cy - by
+
 	s := x
 	for range 8 {
 		fx := ((ax*s+bx)*s+cx)*s - x
@@ -232,6 +235,7 @@ func bezier(p [4]float32, x float32) float32 {
 		s -= fx / d
 	}
 	lo, hi := float32(0.0), float32(1.0)
+
 	s = x
 	for i := 0; i < 32 && lo < hi; i++ {
 		fx := ((ax*s+bx)*s + cx) * s
@@ -262,6 +266,7 @@ func stepsEase(p [4]float32, t float32) float32 {
 		step++
 	}
 	jumps := n
+
 	switch pos {
 	case StepsNone:
 		jumps = n - 1
@@ -320,6 +325,7 @@ func baseIn(e *Ease, t float32) float32 {
 		if float32(k) != e.P[0] || k < 1 || k > 8 {
 			return float32(math.Pow(float64(t), float64(e.P[0])))
 		}
+
 		r := t
 		for i := 1; i < k; i++ {
 			r *= t
@@ -406,6 +412,7 @@ func (e *Ease) Eval(t float32) float32 {
 		}
 		return 1.0
 	}
+
 	switch e.Mode {
 	case EaseOut:
 		return 1.0 - baseIn(e, 1.0-t)
@@ -432,6 +439,7 @@ func lutGet(e *Ease) []float32 {
 func bezierLut(p [4]float32) uint16 {
 	easeMu.Lock()
 	defer easeMu.Unlock()
+
 	for i := range easeLuts {
 		if easeLuts[i].p == p {
 			return uint16(i + 1)
@@ -440,6 +448,7 @@ func bezierLut(p [4]float32) uint16 {
 	if len(easeLuts) >= 0xffff {
 		return 0 // solve instead
 	}
+
 	y := make([]float32, easeLutN+1)
 	for i := 0; i <= easeLutN; i++ {
 		x := float32(i) / easeLutN
@@ -486,16 +495,19 @@ func EasePoints(xy [][2]float32) (ease Ease, ok bool) {
 	if len(xy) < 2 {
 		return ease, false
 	}
+
 	flat := make([]float32, 2*len(xy))
 	for i := range xy {
 		flat[2*i] = xy[i][0]
 		flat[2*i+1] = xy[i][1]
 	}
+
 	for _, v := range flat {
 		if !isFinite32(v) {
 			return ease, false
 		}
 	}
+
 	for i := 1; i < len(xy); i++ {
 		if flat[2*i] < flat[2*i-2] {
 			flat[2*i] = flat[2*i-2]
@@ -536,6 +548,7 @@ func wiggleFn(p []float32, t float32) float32 {
 	typ := int(p[1])
 	amp := 1.0 - t
 	phase := t
+
 	switch typ {
 	case 1:
 		amp = float32(math.Sin(float64(piF * t)))
@@ -561,6 +574,7 @@ func wiggleFn(p []float32, t float32) float32 {
 // customBounceFn is GSAP's CustomBounce: a drop, then bounces that shrink by strength.
 func customBounceFn(p []float32, t float32) float32 {
 	k := clampF(p[0], 0.0, 0.999)
+
 	total, h := float32(1.0), float32(1.0)
 	for i := 0; i < 12 && h > 1e-3; i++ {
 		h *= k
@@ -571,6 +585,7 @@ func customBounceFn(p []float32, t float32) float32 {
 		return x * x
 	}
 	x -= 1.0
+
 	h = 1.0
 	for i := 0; i < 12 && h > 1e-3; i++ {
 		h *= k
@@ -590,6 +605,7 @@ func roughEase(p [4]float32, tmpl *Ease) (ease Ease, ok bool) {
 	xy := make([][2]float32, n)
 	xy[0][0] = 0.0
 	xy[0][1] = 0.0
+
 	for i := 1; i < n-1; i++ {
 		x := float32(i) / float32(n-1)
 		taper := float32(1.0)

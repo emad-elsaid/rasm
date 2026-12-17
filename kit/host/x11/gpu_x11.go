@@ -189,11 +189,13 @@ func (w *Window) gpuSetup() error {
 		return err
 	}
 	var failures []error
+
 	for _, opt := range plan {
 		if opt.Name == selection.Software {
 			break
 		}
 		var err error
+
 		switch opt.Name {
 		case selection.Vulkan:
 			err = w.setupVulkan(xid, ww, hh, r)

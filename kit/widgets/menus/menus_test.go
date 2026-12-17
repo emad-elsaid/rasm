@@ -204,6 +204,7 @@ func TestMenuSearchFiltersAndPicks(t *testing.T) {
 
 func TestPopupPlacementClamps(t *testing.T) {
 	ctx, root := menuRig(t)
+
 	var items []kit.MenuItem
 	for range 6 {
 		items = append(items, kit.MenuItem{Text: "Item", Enabled: 1})
@@ -292,6 +293,7 @@ func TestPieKeyboardAccelsAndMore(t *testing.T) {
 	ctx, _ := menuRig(t)
 	ctx.PointerX, ctx.PointerY = 200, 150
 	var items []kit.MenuItem
+
 	for i := 1; i <= 10; i++ {
 		name := "I" + strconv.Itoa(i)
 		items = append(items, kit.MenuItem{Text: name, Enabled: 1,
@@ -380,6 +382,7 @@ func TestMenuSearchLeafUnderDisabledSubmenuNotPickable(t *testing.T) {
 	ctx, root := menuRig(t)
 	var picked []string
 	pick := func(s string) func(any) { return func(any) { picked = append(picked, s) } }
+
 	items := []kit.MenuItem{
 		{Text: "Off", Enabled: 0, Sub: []kit.MenuItem{
 			{Text: "Gear", Enabled: 1, Fn: pick("Gear")},
@@ -390,6 +393,7 @@ func TestMenuSearchLeafUnderDisabledSubmenuNotPickable(t *testing.T) {
 	for _, q := range []string{"gear", "gadget"} {
 		menu := OpenMenu(ctx, root, items, "", "", 20, 20)
 		ctx.Layout()
+
 		for _, c := range q {
 			ctx.Key(string(c), string(c), 0)
 		}
@@ -402,6 +406,7 @@ func TestMenuSearchLeafUnderDisabledSubmenuNotPickable(t *testing.T) {
 
 	menu := OpenMenu(ctx, root, items, "", "", 20, 20)
 	ctx.Layout()
+
 	for _, c := range "gizmo" {
 		ctx.Key(string(c), string(c), 0)
 	}

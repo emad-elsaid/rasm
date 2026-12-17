@@ -62,6 +62,7 @@ func GeomSet(n *Node, key string, v float64) {
 	g := geomEnsure(n)
 	old := *g
 	iv := int(math.Floor(v + 0.5))
+
 	switch key {
 	case "side":
 		g.Side = iv
@@ -146,6 +147,7 @@ func GeomGet(n *Node, key string) float64 {
 	if g == nil {
 		return 0
 	}
+
 	switch key {
 	case "manager":
 		return float64(g.Manager)
@@ -218,9 +220,13 @@ type Frame struct {
 	data frameData
 }
 
-func (*Frame) WidgetInfo() Metadata { return Metadata{Name: "frame"} }
+func (*Frame) WidgetInfo() Metadata {
+	return Metadata{Name: "frame"}
+}
 
-func (w *Frame) Destroy() { w.data = frameData{} }
+func (w *Frame) Destroy() {
+	w.data = frameData{}
+}
 
 // FrameGridWeight is BK_frame_grid_weight.
 func FrameGridWeight(n *Node, columnAxis, index int, weight float64, minsize int) {
@@ -254,11 +260,14 @@ func geomManaged(c *Node, manager int) bool {
 	return c.Visible() && c.Geom != nil && c.Geom.Manager == manager
 }
 
-func padSum(p [2]int) int { return p[0] + p[1] }
+func padSum(p [2]int) int {
+	return p[0] + p[1]
+}
 
 // packRequest is Tk ComputePackRequest.
 func (rd *Renderer) packRequest(n *Node) (int, int) {
 	width, height, maxw, maxh := 0, 0, 0, 0
+
 	for _, c := range n.Kids {
 		if !geomManaged(c, GeomPack) {
 			continue
@@ -278,6 +287,7 @@ func (rd *Renderer) packRequest(n *Node) (int, int) {
 
 func (rd *Renderer) xExpansion(n *Node, from, cavityW int) int {
 	num, minExp := 0, cavityW
+
 	for _, c := range n.Kids[from:] {
 		if !geomManaged(c, GeomPack) {
 			continue
@@ -303,6 +313,7 @@ func (rd *Renderer) xExpansion(n *Node, from, cavityW int) int {
 
 func (rd *Renderer) yExpansion(n *Node, from, cavityH int) int {
 	num, minExp := 0, cavityH
+
 	for _, c := range n.Kids[from:] {
 		if !geomManaged(c, GeomPack) {
 			continue
@@ -329,6 +340,7 @@ func (rd *Renderer) yExpansion(n *Node, from, cavityH int) int {
 // doPack is Tk ArrangePacking.
 func (rd *Renderer) doPack(n *Node, x0, y0, w, h int) {
 	cx, cy, cw, ch := x0, y0, w, h
+
 	for i, c := range n.Kids {
 		if !geomManaged(c, GeomPack) {
 			continue
@@ -425,9 +437,11 @@ func (rd *Renderer) gridSizes(n *Node) (colw, rowh [gridMax]int, ncols, nrows in
 			}
 		}
 	}
+
 	for k := 0; k < ncols; k++ {
 		colw[k] = max(colw[k], d.colMin[k])
 	}
+
 	for k := 0; k < nrows; k++ {
 		rowh[k] = max(rowh[k], d.rowMin[k])
 	}
@@ -436,10 +450,12 @@ func (rd *Renderer) gridSizes(n *Node) (colw, rowh [gridMax]int, ncols, nrows in
 
 func (rd *Renderer) gridRequest(n *Node) (int, int) {
 	colw, rowh, nc, nr := rd.gridSizes(n)
+
 	rw, rh := 0, 0
 	for k := range nc {
 		rw += colw[k]
 	}
+
 	for k := range nr {
 		rh += rowh[k]
 	}
@@ -455,6 +471,7 @@ func distribute(sizes []int, weights []float32, extra int) {
 		return
 	}
 	given, last := 0, -1
+
 	for k := range sizes {
 		if weights[k] > 0 {
 			add := int(float32(extra) * weights[k] / total)
@@ -474,24 +491,29 @@ func (rd *Renderer) doGrid(n *Node, x0, y0, w, h int) {
 	if nc == 0 {
 		return
 	}
+
 	sw, sh := 0, 0
 	for k := range nc {
 		sw += colw[k]
 	}
+
 	for k := range nr {
 		sh += rowh[k]
 	}
 	distribute(colw[:nc], d.colWeight[:], w-sw)
 	distribute(rowh[:nr], d.rowWeight[:], h-sh)
 	var colx, rowy [gridMax + 1]int
+
 	colx[0] = x0
 	for k := range nc {
 		colx[k+1] = colx[k] + colw[k]
 	}
+
 	rowy[0] = y0
 	for k := range nr {
 		rowy[k+1] = rowy[k] + rowh[k]
 	}
+
 	for _, c := range n.Kids {
 		if !geomManaged(c, GeomGrid) {
 			continue
@@ -562,6 +584,7 @@ func (rd *Renderer) frameArrange(n *Node) {
 	h := max(0, n.H-t-b)
 	rd.doPack(n, x0, y0, w, h)
 	rd.doGrid(n, x0, y0, w, h)
+
 	for _, c := range n.Kids {
 		if geomManaged(c, GeomPlace) {
 			rd.doPlace(c, x0, y0, w, h)
@@ -632,6 +655,12 @@ func (w *Frame) Hit(x, y int) *Node {
 	return nil
 }
 
-func (w *Frame) Arrange(rd *Renderer) { n := w.BaseWidget(); rd.frameArrange(n) }
+func (w *Frame) Arrange(rd *Renderer) {
+	n := w.BaseWidget()
+	rd.frameArrange(n)
+}
 
-func (w *Frame) DrawTree(rd *Renderer) { n := w.BaseWidget(); rd.frameDrawTree(n) }
+func (w *Frame) DrawTree(rd *Renderer) {
+	n := w.BaseWidget()
+	rd.frameDrawTree(n)
+}

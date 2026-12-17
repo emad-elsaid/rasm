@@ -18,6 +18,7 @@ func clearRect(canvas []uint32, w int, x, y, rw, rh int) {
 		if yy < 0 {
 			continue
 		}
+
 		row := yy * w
 		for xx := x; xx < x+rw; xx++ {
 			if xx >= 0 && xx < w && row+xx >= 0 && row+xx < len(canvas) {
@@ -42,6 +43,7 @@ func gifInfo(d []byte) (w, h, frames, loops int, pixels int64, ok bool) {
 	if d[10]&0x80 != 0 {
 		p += 3 * (1 << ((d[10] & 7) + 1))
 	}
+
 	for p < len(d) {
 		switch d[p] {
 		case 0x3B:
@@ -54,6 +56,7 @@ func gifInfo(d []byte) (w, h, frames, loops int, pixels int64, ok bool) {
 			label := d[p]
 			p++
 			var first []byte
+
 			for p < len(d) {
 				n := int(d[p])
 				p++
@@ -90,6 +93,7 @@ func gifInfo(d []byte) (w, h, frames, loops int, pixels int64, ok bool) {
 			if p >= len(d) {
 				return 0, 0, 0, 0, 0, false
 			}
+
 			p++ // LZW minimum code size
 			for p < len(d) {
 				n := int(d[p])
@@ -125,6 +129,7 @@ func decodeGIF(data []byte) *ImBuf {
 	if err != nil || len(g.Image) == 0 || len(g.Image) > animMaxFrames(w, h) {
 		return nil
 	}
+
 	loops := g.LoopCount
 	switch {
 	case loops == 0: // the Netscape count 0: forever
@@ -144,6 +149,7 @@ func decodeGIF(data []byte) *ImBuf {
 	var saved []uint32
 	prevDisposal := byte(0)
 	var prev image.Rectangle
+
 	for i, frame := range g.Image {
 		if i > 0 {
 			switch prevDisposal {
@@ -156,6 +162,7 @@ func decodeGIF(data []byte) *ImBuf {
 		if i < len(g.Disposal) && g.Disposal[i] == gif.DisposalPrevious {
 			saved = append(saved[:0], canvas...)
 		}
+
 		b := frame.Bounds()
 		for y := b.Min.Y; y < b.Max.Y; y++ {
 			for x := b.Min.X; x < b.Max.X; x++ {
@@ -188,7 +195,9 @@ type webpFrame struct {
 	data       []byte
 }
 
-func u24(d []byte) int { return int(d[0]) | int(d[1])<<8 | int(d[2])<<16 }
+func u24(d []byte) int {
+	return int(d[0]) | int(d[1])<<8 | int(d[2])<<16
+}
 
 func put24(d []byte, v int) {
 	d[0] = byte(v)
@@ -201,6 +210,7 @@ func webpInfo(d []byte) (w, h, frames, loops int, animated, ok bool) {
 	if !isWebP(d) {
 		return 0, 0, 0, 0, false, false
 	}
+
 	p := 12
 	for p+8 <= len(d) {
 		id := string(d[p : p+4])
@@ -212,6 +222,7 @@ func webpInfo(d []byte) (w, h, frames, loops int, animated, ok bool) {
 		if n < 0 {
 			break
 		}
+
 		switch id {
 		case "VP8X":
 			if n < 10 {
@@ -253,6 +264,7 @@ func webpFrames(d []byte) []webpFrame {
 		return nil
 	}
 	var out []webpFrame
+
 	p := 12
 	for p+8 <= len(d) {
 		id := string(d[p : p+4])
@@ -337,7 +349,9 @@ func webpFrameStill(fr webpFrame) []byte {
 	return out
 }
 
-func animMaxFrames(w, h int) int { return max(1, (1<<25)/(w*h)) }
+func animMaxFrames(w, h int) int {
+	return max(1, (1<<25)/(w*h))
+}
 
 // animMaxDecodedBytes bounds everything one animation decode may hold: the
 // composited canvas of every frame plus the decoder's own frame images, at
@@ -374,6 +388,7 @@ func animPreflight(data []byte, format int) bool {
 		if !ok {
 			return false
 		}
+
 		var pixels int64
 		for _, fr := range webpFrames(data) {
 			pixels += int64(fr.w) * int64(fr.h)
@@ -401,6 +416,7 @@ func decodeWebPAnim(data []byte) *ImBuf {
 	if len(frames) == 0 {
 		return nil
 	}
+
 	var pixels int64
 	for _, fr := range frames {
 		pixels += int64(fr.w) * int64(fr.h)
@@ -414,6 +430,7 @@ func decodeWebPAnim(data []byte) *ImBuf {
 	}
 	prevDispose := false
 	var prev webpFrame
+
 	for i, fr := range frames {
 		if i > 0 && prevDispose {
 			clearRect(canvas, w, prev.x, prev.y, prev.w, prev.h)
@@ -430,12 +447,14 @@ func decodeWebPAnim(data []byte) *ImBuf {
 			fr.x+fr.w > w || fr.y+fr.h > h || fimg.X < fr.w || fimg.Y < fr.h {
 			return nil // the frame must fit its canvas and its bitmap
 		}
+
 		blend := fr.flags&0x02 == 0 // bit1: no-blend
 		for yy := 0; yy < fr.h; yy++ {
 			cy := fr.y + yy
 			if cy < 0 || cy >= h {
 				continue
 			}
+
 			for xx := 0; xx < fr.w; xx++ {
 				cx := fr.x + xx
 				if cx < 0 || cx >= w {

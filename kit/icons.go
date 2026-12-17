@@ -19,11 +19,26 @@ const SVGBase = icons.SVGBase
 func IconImage(name string, size int, color [4]float32) *gpu.Pixmap {
 	return icons.Image(name, size, color)
 }
-func IconTint(icon int) *[4]float32 { return icons.Tint(icon) }
-func IconsLookup(name string) int   { return icons.Lookup(name) }
-func IconListCount() int            { return icons.ListCount() }
-func IconListName(i int) string     { return icons.ListName(i) }
-func IconName(id int) string        { return icons.Name(id) }
+
+func IconTint(icon int) *[4]float32 {
+	return icons.Tint(icon)
+}
+
+func IconsLookup(name string) int {
+	return icons.Lookup(name)
+}
+
+func IconListCount() int {
+	return icons.ListCount()
+}
+
+func IconListName(i int) string {
+	return icons.ListName(i)
+}
+
+func IconName(id int) string {
+	return icons.Name(id)
+}
 
 func (rd *Renderer) svgIconDraw(idx int, cx, cy float32, c [4]float32, s float32) {
 	size := max(int(s+0.5), 1)
@@ -86,6 +101,7 @@ func (rd *Renderer) Tria(cx, cy float32, dir byte, c [4]float32, size float32) {
 	}
 	a, b := s*0.5, s*0.7
 	p := [3][2]float32{}
+
 	switch dir {
 	case 'v':
 		p[0] = [2]float32{cx - s, cy - a}
@@ -138,6 +154,7 @@ func (rd *Renderer) iconsDraw(id int, x, y, s float32, color [4]float32) {
 	lw := max(1, s*0.085)
 	px := func(v float32) float32 { return x + v*s }
 	py := func(v float32) float32 { return y + v*s }
+
 	vops := icons.VectorOps(id)
 	for i := range vops {
 		op := &vops[i]
@@ -151,12 +168,14 @@ func (rd *Renderer) iconsDraw(id int, x, y, s float32, color [4]float32) {
 				c[3] *= op.K
 			}
 		}
+
 		a := op.A
 		switch op.Kind {
 		case icons.Line:
 			rd.R.Line(px(a[0]), py(a[1]), px(a[2]), py(a[3]), lw*a[4], c)
 		case icons.Poly:
 			n := min(op.NPts, 32)
+
 			pts := make([][2]float32, n)
 			for k := 0; k < n; k++ {
 				p := icons.Point(op, k)

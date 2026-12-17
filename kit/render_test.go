@@ -25,6 +25,7 @@ func TestRenderFullAndClean(t *testing.T) {
 	require.True(t, ctx.NeedsRender() || ctx.LayoutDirty)
 	require.Equal(t, 1, ctx.Render(r, 200, 100, true))
 	lit := 0
+
 	for _, p := range r.Pixels() {
 		if p != 0 {
 			lit++
@@ -93,6 +94,7 @@ func TestRenderDamageRegions(t *testing.T) {
 	require.Equal(t, 1, regions)
 	require.False(t, ctx.NeedsRender())
 	changed := 0
+
 	for i := range before {
 		if before[i] != r.Pixels()[i] {
 			changed++

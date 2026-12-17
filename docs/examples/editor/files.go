@@ -21,7 +21,9 @@ type document struct {
 	history           kit.TextUndo
 }
 
-func (d *document) dirty() bool { return text.TextareaText(d.input) != d.saved }
+func (d *document) dirty() bool {
+	return text.TextareaText(d.input) != d.saved
+}
 
 func (e *editor) pick(p *pane, mode kit.FBMode) {
 	title, file, dir := "Open Text", "", ""

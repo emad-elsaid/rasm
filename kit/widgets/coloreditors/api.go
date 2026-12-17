@@ -20,6 +20,7 @@ func NewRamp() *Ramp {
 func NewCurve() *Curve {
 	w := &Curve{}
 	kit.InitBase(w)
+
 	d := &curveData{nchannels: 1, selected: -1, drag: -1}
 	for c := range 4 {
 		d.npts[c] = 2

@@ -126,6 +126,7 @@ func (d *demo) overviewPage() *kit.Node {
 		"Data views", "Menus & pies", "Popovers", "Tooltips",
 		"Accessibility", "Animation", "Custom nodes", "Display-list canvas",
 	}
+
 	cells := make([]*kit.Node, 0, len(traits))
 	for _, t := range traits {
 		cells = append(cells, uiwidgets.Label(t, uiwidgets.LabelOpts{

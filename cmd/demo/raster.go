@@ -126,6 +126,7 @@ func rasterDemo() {
 
 	// an image (procedural pixmap) and a mesh-drawn gradient quad
 	pm := &gpu.Pixmap{W: 24, H: 24, Format: gpu.PixmapARGB, PX: make([]uint32, 24*24)}
+
 	for y := range 24 {
 		for x := range 24 {
 			rr := int(float32(x) / 23 * 255)

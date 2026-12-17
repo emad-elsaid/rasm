@@ -37,6 +37,7 @@ func BenchmarkLayout(b *testing.B) {
 	r := gpu.NewRaster(800, 600)
 	ctx.Render(r, 800, 600, true) // warm the measure cache
 	b.ReportAllocs()
+
 	for b.Loop() {
 		kit.MeasureReset()
 		ctx.LayoutDirty = true
@@ -51,6 +52,7 @@ func BenchmarkDrawFull(b *testing.B) {
 	r := gpu.NewRaster(800, 600)
 	ctx.Render(r, 800, 600, true)
 	b.ReportAllocs()
+
 	for b.Loop() {
 		ctx.Render(r, 800, 600, true)
 	}
@@ -59,6 +61,7 @@ func BenchmarkDrawFull(b *testing.B) {
 func BenchmarkTextWidth(b *testing.B) {
 	rd := kit.NewRenderer()
 	b.ReportAllocs()
+
 	for b.Loop() {
 		rd.TextWidth("Hello, Blender UI", false)
 	}
@@ -72,6 +75,7 @@ func BenchmarkParallelDraw(b *testing.B) {
 		ctx *kit.Context
 		r   *gpu.Raster
 	}
+
 	pool := make(chan rig, workers)
 	for range workers {
 		ctx := kit.NewContext(benchTree())
@@ -85,6 +89,7 @@ func BenchmarkParallelDraw(b *testing.B) {
 	b.RunParallel(func(pb *testing.PB) {
 		rg := <-pool
 		defer func() { pool <- rg }()
+
 		for pb.Next() {
 			rg.ctx.Render(rg.r, 800, 600, true)
 		}

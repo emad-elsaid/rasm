@@ -32,6 +32,7 @@ func newScreenRig(t *testing.T, w, h int, areas int) *screenRig {
 	t.Helper()
 	kit.SetScale(1)
 	kit.MeasureReset()
+
 	scr := NewScreen().BaseWidget()
 	for range areas {
 		require.True(t, scr.Add(NewArea("editor")))
@@ -70,7 +71,9 @@ func (r *screenRig) render(w, h int) {
 }
 
 // area is the area's data in the screen, in child order.
-func (r *screenRig) area(i int) *areaData { return areaOf(r.scr.Kids[i]) }
+func (r *screenRig) area(i int) *areaData {
+	return areaOf(r.scr.Kids[i])
+}
 
 // headerOf adds an area header and a main label to an area.
 func headerOf(t *testing.T, area *kit.Node) (*kit.Node, *kit.Node) {
@@ -207,6 +210,7 @@ func TestAreaActionzonesHit(t *testing.T) {
 	a := r.scr.Kids[0]
 	ad := areaOf(a)
 	require.Len(t, ad.azones, 4)
+
 	for _, az := range ad.azones {
 		require.Equal(t, azoneArea, az.Type)
 	}
@@ -759,6 +763,7 @@ type areaShape struct{ x1, y1, x3, y3 int }
 
 func screenShapes(r *screenRig) ([]areaShape, int, int) {
 	var out []areaShape
+
 	for _, k := range r.scr.Kids {
 		a := areaOf(k)
 		out = append(out, areaShape{a.v1.x, a.v1.y, a.v3.x, a.v3.y})

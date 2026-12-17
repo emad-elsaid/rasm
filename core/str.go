@@ -12,7 +12,9 @@ import (
 	"strings"
 )
 
-func isASCIIDigit(c byte) bool { return c >= '0' && c <= '9' }
+func isASCIIDigit(c byte) bool {
+	return c >= '0' && c <= '9'
+}
 
 func digitRun(s string) (digits string, width int) {
 	for width < len(s) && isASCIIDigit(s[width]) {
@@ -73,6 +75,7 @@ func StrFormatByteUnit(bytes int64, base10 bool) string {
 		base = 1000
 	}
 	converted := float64(bytes)
+
 	order := 0
 	for math.Abs(converted) >= base && order+1 < len(units) {
 		converted /= base

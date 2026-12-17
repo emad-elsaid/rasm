@@ -122,6 +122,7 @@ func (s *contextPopup) forget(ctx *Context, subtree *Node) {
 		s.TipNode = nil
 		s.TipShown = 0
 	}
+
 	for i, popup := range s.Popups {
 		if parent := popup.Parent; parent != nil && parent.IsWithin(subtree) {
 			var after *Node
@@ -172,6 +173,7 @@ func (s *contextDamage) add(ctx *Context, r Rect) {
 	if ctx.FullDirty {
 		return
 	}
+
 	for i := range s.Dirty {
 		if rectOverlap(s.Dirty[i], r) {
 			s.Dirty[i] = rectUnion(s.Dirty[i], r)
@@ -266,7 +268,9 @@ func (ctx *Context) SetHost(host Host) {
 }
 
 // HostData is BK_context_host_data.
-func (ctx *Context) HostData() any { return ctx.Host.Data() }
+func (ctx *Context) HostData() any {
+	return ctx.Host.Data()
+}
 
 // Free is BK_context_free's observable contract: the context leaves the
 // global list. Go's GC owns the nodes. Raw-kit users must call Free (or
@@ -307,10 +311,14 @@ func (ctx *Context) Free() {
 }
 
 // SetUser is BK_context_set_user.
-func (ctx *Context) SetUser(user any) { ctx.User = user }
+func (ctx *Context) SetUser(user any) {
+	ctx.User = user
+}
 
 // HitAt is BK_hit_at: the node under the window point, popups first.
-func (ctx *Context) HitAt(x, y int) *Node { return ctx.hitAll(x, y) }
+func (ctx *Context) HitAt(x, y int) *Node {
+	return ctx.hitAll(x, y)
+}
 
 // LinkFields is BK_link_fields: link vector components to each other and
 // mark the parent as a vector (Ctrl+Alt+C/V).
@@ -318,6 +326,7 @@ func LinkFields(fields []*Node) {
 	for i, f := range fields {
 		f.Linked = f.Linked[:0]
 		f.LinkedStart = f.LinkedStart[:0]
+
 		for j, g := range fields {
 			if j != i {
 				f.Linked = append(f.Linked, g)
@@ -464,6 +473,7 @@ func (ctx *Context) damageForget(n *Node, inPopup bool) {
 	if n.Shown.Xmax > n.Shown.Xmin && n.Shown.Ymax > n.Shown.Ymin {
 		ctx.damageGrown(n.Shown, damageMargin(n, inPopup))
 	}
+
 	n.Shown = Rect{}
 	for _, k := range n.Kids {
 		ctx.damageForget(k, inPopup || n.Meta.Flags&(ClsPopup) != 0)
@@ -546,6 +556,7 @@ func Hit(n *Node, x, y int) *Node {
 	if c, ok := n.Widget.(HitTester); ok {
 		return c.Hit(x, y)
 	}
+
 	for _, v := range slices.Backward(n.Kids) {
 		if f := Hit(v, x, y); f != nil {
 			return f

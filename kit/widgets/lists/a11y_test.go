@@ -10,7 +10,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func init() { a11y.Install() }
+func init() {
+	a11y.Install()
+}
 
 func a11yRig() (*kit.Context, *kit.Node) {
 	kit.SetScale(1)
@@ -24,6 +26,7 @@ func a11yRig() (*kit.Context, *kit.Node) {
 
 func a11yByName(t *testing.T, nodes []kit.A11yNode, name string) kit.A11yNode {
 	t.Helper()
+
 	for _, n := range nodes {
 		if n.Name == name {
 			return n
@@ -44,6 +47,7 @@ func a11yIndexOfName(nodes []kit.A11yNode, name string) int {
 
 func a11yByRole(t *testing.T, nodes []kit.A11yNode, role uint16) kit.A11yNode {
 	t.Helper()
+
 	for _, n := range nodes {
 		if n.Role == role {
 			return n
@@ -90,12 +94,14 @@ func TestA11yListAndTreeItems(t *testing.T) {
 
 	// only the rows in view, with their row geometry
 	var rows []kit.A11yNode
+
 	for _, n := range nodes {
 		if n.Role == kit.RoleListBoxOption {
 			rows = append(rows, n)
 		}
 	}
 	require.Len(t, rows, 2)
+
 	for i, name := range []string{"Alpha", "Beta"} {
 		item := a11yByName(t, nodes, name)
 		require.Equal(t, uint16(kit.RoleListBoxOption), item.Role)

@@ -17,10 +17,21 @@ type Row struct{ Base }
 type Split struct{ Row }
 type Grid struct{ Base }
 
-func (*Column) WidgetInfo() Metadata { return Metadata{Name: "column", Caps: CapColumn} }
-func (*Row) WidgetInfo() Metadata    { return Metadata{Name: "row", Caps: CapRow} }
-func (*Split) WidgetInfo() Metadata  { return Metadata{Name: "split", Caps: CapSplit} }
-func (*Grid) WidgetInfo() Metadata   { return Metadata{Name: "grid"} }
+func (*Column) WidgetInfo() Metadata {
+	return Metadata{Name: "column", Caps: CapColumn}
+}
+
+func (*Row) WidgetInfo() Metadata {
+	return Metadata{Name: "row", Caps: CapRow}
+}
+
+func (*Split) WidgetInfo() Metadata {
+	return Metadata{Name: "split", Caps: CapSplit}
+}
+
+func (*Grid) WidgetInfo() Metadata {
+	return Metadata{Name: "grid"}
+}
 
 // NaturalW is the width of Natural.
 func NaturalW(n *Node, rd *Renderer) int {
@@ -111,6 +122,7 @@ func (ctx *Context) damageMoved(n *Node, shown bool, inPopup bool) int {
 		n.Shown = now
 	}
 	reach := damageMargin(n, popup)
+
 	_, drawsTree := n.Widget.(TreeDrawer)
 	for _, k := range n.Kids {
 		r := ctx.damageMoved(k, shown, inPopup)
@@ -174,6 +186,7 @@ func (ctx *Context) Layout() {
 	if ctx.Header != nil {
 		Arrange(ctx.Header, 0, 0, w, hh, rd)
 	}
+
 	for _, p := range ctx.Popups {
 		PopupPlace(p, w, h)
 	}
@@ -183,11 +196,13 @@ func (ctx *Context) Layout() {
 		ctx.damageGrown(track, 0) // the thumb moved
 		ctx.damageGrown(ctx.regionTrack(), 0)
 	}
+
 	for _, r := range []*Node{ctx.Root, ctx.Header} {
 		if r != nil {
 			ctx.damageMoved(r, true, false)
 		}
 	}
+
 	for _, p := range ctx.Popups {
 		ctx.damageMoved(p, true, false)
 	}
@@ -237,6 +252,7 @@ func joinCorners(n *Node, i, count, first, last int) int {
 func (rd *Renderer) columnMeasure(n *Node) (int, int) {
 	gap, p := StackGap(n, false), n.Padding
 	w, h, count := 0, 0, 0
+
 	for _, c := range n.Kids {
 		if !c.Visible() {
 			continue
@@ -256,6 +272,7 @@ func (rd *Renderer) columnArrange(n *Node) {
 	gap, p := StackGap(n, false), n.Padding
 	// spare height goes to the children marked `fill`
 	count, used, fills := 0, 0, 0
+
 	for _, c := range n.Kids {
 		if c.Visible() {
 			_, ch := Natural(c, rd)
@@ -272,6 +289,7 @@ func (rd *Renderer) columnArrange(n *Node) {
 	}
 	y := n.Y + p
 	k := 0
+
 	for _, c := range n.Kids {
 		if !c.Visible() {
 			continue
@@ -293,6 +311,7 @@ func (rd *Renderer) columnArrange(n *Node) {
 func (rd *Renderer) rowMeasure(n *Node) (int, int) {
 	gap, p := StackGap(n, true), n.Padding
 	w, h, count := 0, 0, 0
+
 	for _, c := range n.Kids {
 		if !c.Visible() {
 			continue
@@ -312,6 +331,7 @@ func (rd *Renderer) rowArrange(n *Node) {
 	gap, p := StackGap(n, true), n.Padding
 	count, fixed := 0, 0
 	total := float32(0)
+
 	for _, c := range n.Kids {
 		if !c.Visible() {
 			continue
@@ -333,6 +353,7 @@ func (rd *Renderer) rowArrange(n *Node) {
 	}
 	x := float32(n.X + p)
 	k := 0
+
 	for _, c := range n.Kids {
 		if !c.Visible() {
 			continue
@@ -360,6 +381,7 @@ func (w *Grid) Measure(rd *Renderer) (int, int) {
 		gap = 0
 	}
 	cw, h, rowh, k, rows := 0, 0, 0, 0, 0
+
 	for _, c := range n.Kids {
 		if !c.Visible() {
 			continue
@@ -390,6 +412,7 @@ func (rd *Renderer) gridArrange(n *Node) {
 	cw := float32(n.W-gap*(cols-1)) / float32(cols)
 	y := n.Y
 	k, rowh := 0, 0
+
 	for _, c := range n.Kids {
 		if !c.Visible() {
 			continue
@@ -408,17 +431,29 @@ func (rd *Renderer) gridArrange(n *Node) {
 	}
 }
 
-func (w *Column) Measure(rd *Renderer) (int, int) { return rd.columnMeasure(&w.Base) }
+func (w *Column) Measure(rd *Renderer) (int, int) {
+	return rd.columnMeasure(&w.Base)
+}
 
-func (w *Column) Arrange(rd *Renderer) { rd.columnArrange(&w.Base) }
+func (w *Column) Arrange(rd *Renderer) {
+	rd.columnArrange(&w.Base)
+}
 
-func (w *Column) Key(e *InputEvent) int { return vectorKey(w.BaseWidget(), e) }
+func (w *Column) Key(e *InputEvent) int {
+	return vectorKey(w.BaseWidget(), e)
+}
 
-func (w *Row) Measure(rd *Renderer) (int, int) { return rd.rowMeasure(&w.Base) }
+func (w *Row) Measure(rd *Renderer) (int, int) {
+	return rd.rowMeasure(&w.Base)
+}
 
-func (w *Row) Arrange(rd *Renderer) { rd.rowArrange(w.BaseWidget()) }
+func (w *Row) Arrange(rd *Renderer) {
+	rd.rowArrange(w.BaseWidget())
+}
 
-func (w *Grid) Arrange(rd *Renderer) { rd.gridArrange(&w.Base) }
+func (w *Grid) Arrange(rd *Renderer) {
+	rd.gridArrange(&w.Base)
+}
 
 // vectorKey is vector_key: Ctrl+Alt+C/V over a linked vector copies and
 // pastes all components as "[a, b, c]".
@@ -430,6 +465,7 @@ func vectorKey(n *Node, e *InputEvent) int {
 	if KeysymIs(e.Keysym, "c") {
 		var b strings.Builder
 		b.WriteByte('[')
+
 		for i, k := range n.Kids {
 			if i > 0 {
 				b.WriteString(", ")
@@ -485,6 +521,7 @@ func floatPrefix(s string) (float64, int, bool) {
 	if i < len(s) && (s[i] == '+' || s[i] == '-') {
 		i++
 	}
+
 	rest := strings.ToLower(s[i:])
 	switch {
 	case strings.HasPrefix(rest, "infinity"):
@@ -501,6 +538,7 @@ func floatPrefix(s string) (float64, int, bool) {
 	if i+1 < len(s) && s[i] == '0' && (s[i+1] == 'x' || s[i+1] == 'X') {
 		i += 2
 		hexDigits := 0
+
 		for i < len(s) && isHexDigit(s[i]) {
 			i++
 			hexDigits++
@@ -522,6 +560,7 @@ func floatPrefix(s string) (float64, int, bool) {
 			if j < len(s) && (s[j] == '+' || s[j] == '-') {
 				j++
 			}
+
 			d := j
 			for j < len(s) && s[j] >= '0' && s[j] <= '9' {
 				j++
@@ -540,6 +579,7 @@ func floatPrefix(s string) (float64, int, bool) {
 		}
 		return v, i, true
 	}
+
 	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
 		i++
 		digits++
@@ -559,6 +599,7 @@ func floatPrefix(s string) (float64, int, bool) {
 		if j < len(s) && (s[j] == '+' || s[j] == '-') {
 			j++
 		}
+
 		exp := j
 		for j < len(s) && s[j] >= '0' && s[j] <= '9' {
 			j++

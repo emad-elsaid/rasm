@@ -84,6 +84,7 @@ func TestQueryRecentOrdering(t *testing.T) {
 	t.Cleanup(RecentSearchesClear)
 	AddRecentSearch("cube c")
 	AddRecentSearch("cube b")
+
 	s := core.NewStringSearch[int](RecentSearchesCache(), core.HeuristicFirstGroup)
 	for i, str := range []string{"cube a", "cube b", "cube c", "cube d"} {
 		s.Add(str, i, 0)
@@ -146,6 +147,7 @@ func TestRecentSearchesLoadOversized(t *testing.T) {
 	})
 	t.Run("boundary on a line start", func(t *testing.T) {
 		tail := "keep\n"
+
 		got := load(t, "gone\n"+strings.Repeat("y", maxRecentBytes-len(tail)-1)+"\n"+tail)
 		for k := range got {
 			require.NotContains(t, k, "gone")

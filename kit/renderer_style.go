@@ -27,10 +27,14 @@ func (rd *Renderer) Px() float32 {
 }
 
 // Pad is the renderer-context equivalent of Pad.
-func (rd *Renderer) Pad() int { return int(FloorF(0.4*float32(rd.Unit()) + 0.5)) }
+func (rd *Renderer) Pad() int {
+	return int(FloorF(0.4*float32(rd.Unit()) + 0.5))
+}
 
 // IconSize is the renderer-context equivalent of IconSize.
-func (rd *Renderer) IconSize() int { return IRound(0.8 * float32(rd.Unit())) }
+func (rd *Renderer) IconSize() int {
+	return IRound(0.8 * float32(rd.Unit()))
+}
 
 // WidgetRadius returns a widget's corner radius at this renderer's scale.
 func (rd *Renderer) WidgetRadius(w *WCol) float32 {
@@ -38,10 +42,14 @@ func (rd *Renderer) WidgetRadius(w *WCol) float32 {
 }
 
 // SpaceX returns horizontal widget spacing at this renderer's scale.
-func (rd *Renderer) SpaceX() int { return IRound(0.2 * float32(rd.Unit())) }
+func (rd *Renderer) SpaceX() int {
+	return IRound(0.2 * float32(rd.Unit()))
+}
 
 // SpaceY returns vertical widget spacing at this renderer's scale.
-func (rd *Renderer) SpaceY() int { return max(1, IRound(2*rd.Scale())) }
+func (rd *Renderer) SpaceY() int {
+	return max(1, IRound(2*rd.Scale()))
+}
 
 // ThemeSnapshot returns the renderer context's immutable theme, or its theme
 // snapshot when the renderer is not attached to a context.

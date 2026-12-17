@@ -196,6 +196,7 @@ func teKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 func (rd *Renderer) TeIndexAt(te *TextEdit, px float32) int {
 	px += te.Scroll
 	prev := float32(0)
+
 	i := 0
 	for i < te.Len {
 		nx := teStep(te, i, true, false)
@@ -266,6 +267,7 @@ func MaskText(s string, n int, mask string) string {
 		n = len(s)
 	}
 	var b strings.Builder
+
 	for i := 0; i < n; i++ {
 		if s[i]&0xC0 != 0x80 {
 			b.WriteString(mask)
@@ -358,7 +360,11 @@ func (ctx *Context) clipboardSet(s string) {
 }
 
 // ClipboardGet is BK_clipboard_get.
-func (ctx *Context) ClipboardGet() string { return ctx.clipboardGet() }
+func (ctx *Context) ClipboardGet() string {
+	return ctx.clipboardGet()
+}
 
 // ClipboardSet is BK_clipboard_set.
-func (ctx *Context) ClipboardSet(s string) { ctx.clipboardSet(s) }
+func (ctx *Context) ClipboardSet(s string) {
+	ctx.clipboardSet(s)
+}

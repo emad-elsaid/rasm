@@ -20,6 +20,7 @@ func EasePath(path string) (ease Ease, ok bool) {
 	var xy [][2]float32
 	var cx, cy float32
 	cmd := byte('M')
+
 	s := path
 	for len(s) > 0 && len(xy) < max-seg {
 		for len(s) > 0 && (s[0] == ' ' || s[0] == ',' || s[0] == '\n' || s[0] == '\t') {
@@ -38,6 +39,7 @@ func EasePath(path string) (ease Ease, ok bool) {
 			need = 6
 		}
 		var v [6]float32
+
 		got := 0
 		for ; got < need; got++ {
 			for len(s) > 0 && (s[0] == ' ' || s[0] == ',') {
@@ -79,6 +81,7 @@ func EasePath(path string) (ease Ease, ok bool) {
 			xy = append(xy, [2]float32{v[0], v[1]})
 			cx = v[0]
 			cy = v[1]
+
 			switch cmd {
 			case 'M':
 				cmd = 'L'
@@ -99,6 +102,7 @@ func EasePath(path string) (ease Ease, ok bool) {
 	if float32(math.Abs(float64(y1-y0))) > 1e-9 {
 		sy = 1.0 / (y1 - y0)
 	}
+
 	for i := range xy {
 		xy[i][0] = (xy[i][0] - x0) * sx
 		xy[i][1] = (xy[i][1] - y0) * sy
@@ -115,6 +119,7 @@ func EaseRegister(name string, e *Ease) bool {
 	}
 	easeMu.Lock()
 	defer easeMu.Unlock()
+
 	for i := range easePool.names {
 		if strings.EqualFold(easePool.names[i].name, name) {
 			easePool.names[i].ease = *e
@@ -150,6 +155,7 @@ func readArgs(s string, v []float32) (n int, word string) {
 			i = len(s) - len(rest)
 			continue
 		}
+
 		wordStart := i
 		for i < len(s) && s[i] != ',' && s[i] != ')' && s[i] != ' ' && s[i] != '}' {
 			i++
@@ -164,6 +170,7 @@ func modeOf(suffix string, fallback int) int {
 	if suffix == "" {
 		return fallback
 	}
+
 	switch suffix {
 	case "in", "easein":
 		return EaseIn
@@ -222,6 +229,7 @@ func wholeEase(n string, e *Ease) bool {
 			return true
 		}
 	}
+
 	switch n {
 	case "step-start", "constant":
 		pos := StepsStart
@@ -252,6 +260,7 @@ func wholeEase(n string, e *Ease) bool {
 func easeNamed(name string) (Ease, bool) {
 	easeMu.RLock()
 	defer easeMu.RUnlock()
+
 	for i := range easePool.names {
 		if strings.EqualFold(easePool.names[i].name, name) {
 			return easePool.names[i].ease, true
@@ -291,6 +300,7 @@ func ParseEase(name string) (ease Ease, ok bool) {
 	}
 	if low == "steps" {
 		pos := StepsEnd
+
 		switch word {
 		case "start", "jump-start":
 			pos = StepsStart
@@ -309,6 +319,7 @@ func ParseEase(name string) (ease Ease, ok bool) {
 	if low == "linear" && hasArgs { // linear(0, 0.25 75%, 1)
 		pts := make([]float32, 0, 128)
 		i := 0
+
 		n := 0
 		for i < len(args) && args[i] != ')' && n < 64 {
 			for i < len(args) && (args[i] == ' ' || args[i] == ',') {
@@ -320,6 +331,7 @@ func ParseEase(name string) (ease Ease, ok bool) {
 			}
 			i = len(args) - len(rest)
 			x := float32(-1.0)
+
 			for i < len(args) && args[i] == ' ' {
 				i++
 			}
@@ -340,14 +352,17 @@ func ParseEase(name string) (ease Ease, ok bool) {
 		if pts[2*(n-1)] < 0.0 {
 			pts[2*(n-1)] = 1.0
 		}
+
 		for k := 1; k < n-1; k++ { // stops without an input: spread between their neighbors
 			if pts[2*k] >= 0.0 {
 				continue
 			}
+
 			j := k + 1
 			for pts[2*j] < 0.0 {
 				j++
 			}
+
 			a, b := pts[2*(k-1)], pts[2*j]
 			for m := k; m < j; m++ {
 				pts[2*m] = a + (b-a)*float32(m-k+1)/float32(j-k+1)
@@ -366,6 +381,7 @@ func ParseEase(name string) (ease Ease, ok bool) {
 		}
 		in := EaseBezier(rev[0], rev[1], rev[2], rev[3])
 		xy := make([][2]float32, 65)
+
 		for i := 0; i <= 64; i++ {
 			t := float32(i) / 64.0
 			xy[i][0] = t
@@ -413,6 +429,7 @@ func ParseEase(name string) (ease Ease, ok bool) {
 	}
 	if low == "wiggle" {
 		typ := float32(0)
+
 		switch word {
 		case "easeinout":
 			typ = 1
@@ -446,6 +463,7 @@ func ParseEase(name string) (ease Ease, ok bool) {
 			points = v[1]
 		}
 		taper := float32(0)
+
 		switch word {
 		case "in":
 			taper = 1

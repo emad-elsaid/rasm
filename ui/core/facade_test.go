@@ -11,6 +11,7 @@ import (
 
 func TestFacadeLeavesUserAlone(t *testing.T) {
 	click := func(n *kit.Node) { n.On(kit.ClickEvent{N: n}) }
+
 	steps := map[string]func(n *kit.Node){
 		"On":     func(n *kit.Node) { core.On(n, core.Handlers{Click: func() {}}) },
 		"SetExt": func(n *kit.Node) { core.SetExt(n, "ext") },

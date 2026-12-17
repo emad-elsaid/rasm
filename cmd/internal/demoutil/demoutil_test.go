@@ -25,6 +25,7 @@ func TestRGBHelpers(t *testing.T) {
 
 func TestPxAndInk(t *testing.T) {
 	r := gpu.NewRaster(3, 2)
+
 	bg := ARGB([4]uint8{0, 0, 0, 255})
 	for i := range r.Pixels() {
 		r.Pixels()[i] = bg

@@ -232,10 +232,12 @@ func (ctx *Context) touchPinchUpdate(mods int) int {
 	if t.Dist > 1 {
 		magnify = dist/t.Dist - 1
 	}
+
 	turn := angle - t.Angle
 	for turn > float32(math.Pi) {
 		turn -= 2 * float32(math.Pi)
 	}
+
 	for turn < -float32(math.Pi) {
 		turn += 2 * float32(math.Pi)
 	}
@@ -294,6 +296,7 @@ func (ctx *Context) touchFlingStart(tMS float64) {
 func (ctx *Context) touchLeadMove(c *touchContact, tMS float64, mods int) int {
 	t := &ctx.touch
 	m := mods | FromTouch
+
 	switch t.State {
 	case TouchPress:
 		return ctx.Motion(IRound(c.x), IRound(c.y), m|Button1)
@@ -342,6 +345,7 @@ func (ctx *Context) touchLeadEnd(c *touchContact, phase int, tMS float64, mods i
 	x, y := IRound(c.x), IRound(c.y)
 	up := phase == TouchUp
 	r := 0
+
 	switch t.State {
 	case TouchTap:
 		if up { // lifted in place: the click
@@ -397,6 +401,7 @@ func (ctx *Context) touchPairEnd(i, phase, mods int) int {
 // touchContactDown is contact_down.
 func (ctx *Context) touchContactDown(id int, x, y float32, tMS float64, mods int) int {
 	t := &ctx.touch
+
 	i := 0
 	for i < maxTouch && t.C[i].role != contactFree {
 		i++
@@ -417,6 +422,7 @@ func (ctx *Context) touchContactDown(id int, x, y float32, tMS float64, mods int
 			return ctx.touchRaw(c, TouchDown, mods)
 		}
 	}
+
 	switch t.State {
 	case TouchIdle:
 		return ctx.touchBeginLead(i, tMS, mods)
@@ -430,6 +436,7 @@ func (ctx *Context) touchContactDown(id int, x, y float32, tMS float64, mods int
 // touchContactUpdate is contact_update: MOVE, UP or CANCEL of contact i.
 func (ctx *Context) touchContactUpdate(i, phase int, tMS float64, mods int) int {
 	t := &ctx.touch
+
 	c := &t.C[i]
 	switch c.role {
 	case contactRaw:
@@ -462,6 +469,7 @@ func (ctx *Context) touchContactUpdate(i, phase int, tMS float64, mods int) int 
 // finger that was not raw the fingers may be the pointer again.
 func (t *touch) contactFree(i int) {
 	t.C[i].role = contactFree
+
 	t.C[i].raw = nil
 	for k := range maxTouch {
 		role := t.C[k].role
@@ -508,11 +516,14 @@ func (ctx *Context) Touch(id, phase int, x, y float32, timeMs float64, mods int)
 }
 
 // CancelTouches is bk_touch_cancel_all: every contact down is cancelled.
-func (ctx *Context) CancelTouches() { ctx.touchCancelAll() }
+func (ctx *Context) CancelTouches() {
+	ctx.touchCancelAll()
+}
 
 func (ctx *Context) touchCancelAll() {
 	t := &ctx.touch
 	down := false
+
 	for i := range maxTouch {
 		c := &t.C[i]
 		if c.role == contactRaw {
@@ -579,4 +590,6 @@ func (ctx *Context) touchFrame() {
 }
 
 // touchAnimating is bk_touch_animating.
-func (ctx *Context) touchAnimating() bool { return ctx.touch.FlingT0 > 0 }
+func (ctx *Context) touchAnimating() bool {
+	return ctx.touch.FlingT0 > 0
+}

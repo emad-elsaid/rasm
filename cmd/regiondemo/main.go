@@ -147,6 +147,7 @@ func buildScene() *scene {
 	})
 
 	iw, ih := 32, 24
+
 	rgba := make([]byte, iw*ih*4)
 	for y := range ih {
 		for x := range iw {
@@ -214,6 +215,7 @@ func main() {
 		s.sidebar.X, s.sidebar.Y, s.sidebar.W, s.sidebar.H,
 		s.frame.X, s.frame.Y, s.frame.W, s.frame.H,
 		s.canvas.X, s.canvas.Y, s.canvas.W, s.canvas.H)
+
 	for _, c := range checks {
 		px := demoutil.Px(r, c.x, c.y)
 		pass := demoutil.Near(px, c.want, c.tol)

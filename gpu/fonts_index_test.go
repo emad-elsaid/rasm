@@ -40,6 +40,7 @@ func writeFont(t *testing.T, dir, name string, data []byte) string {
 // fontTableOffset is the file offset of the first face's table `tag`.
 func fontTableOffset(t *testing.T, data []byte, tag string) int {
 	t.Helper()
+
 	nt := int(be16(data[4:]))
 	for k := range nt {
 		rec := data[12+k*16:]
@@ -72,6 +73,7 @@ func renamedFont(t *testing.T, from, to string) []byte {
 	count := int(be16(name[2:]))
 	strings := int(be16(name[4:]))
 	patched := 0
+
 	for r := range count {
 		rec := name[6+r*12:]
 		plat := be16(rec)
@@ -82,6 +84,7 @@ func renamedFont(t *testing.T, from, to string) []byte {
 			continue
 		}
 		s := name[strings+soff : strings+soff+length]
+
 		switch plat {
 		case 1: // single-byte
 			if string(s) == from && len(to) == len(s) {
@@ -92,6 +95,7 @@ func renamedFont(t *testing.T, from, to string) []byte {
 			if len(s) != 2*len(to) {
 				continue
 			}
+
 			cur := make([]byte, 0, len(to))
 			for i := 0; i+1 < len(s); i += 2 {
 				cur = append(cur, byte(be16(s[i:])))
@@ -99,6 +103,7 @@ func renamedFont(t *testing.T, from, to string) []byte {
 			if string(cur) != from {
 				continue
 			}
+
 			for i := 0; i < len(to); i++ {
 				s[2*i] = 0
 				s[2*i+1] = to[i]
@@ -194,6 +199,7 @@ func TestFontIndexScan(t *testing.T) {
 	// both files are indexed (one family record each)
 	idx := indexReady()
 	n := 0
+
 	for _, e := range idx.named {
 		if sameName(e.family, "Inter") {
 			n++

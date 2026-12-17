@@ -81,7 +81,9 @@ type CommandBuffer struct {
 }
 
 // NewCommandBuffer creates an empty drawing stream.
-func NewCommandBuffer() *CommandBuffer { return &CommandBuffer{} }
+func NewCommandBuffer() *CommandBuffer {
+	return &CommandBuffer{}
+}
 
 // Commands returns a detached snapshot of the recorded operations.
 func (b *CommandBuffer) Commands() []DrawingCommand {
@@ -93,7 +95,9 @@ func (b *CommandBuffer) Commands() []DrawingCommand {
 }
 
 // Reset discards all recorded operations.
-func (b *CommandBuffer) Reset() { b.commands = b.commands[:0] }
+func (b *CommandBuffer) Reset() {
+	b.commands = b.commands[:0]
+}
 
 func (b *CommandBuffer) record(command DrawingCommand) {
 	b.commands = append(b.commands, command.Clone())
@@ -104,6 +108,7 @@ func (b *CommandBuffer) Replay(executor CommandExecutor) error {
 	if executor == nil {
 		return nil
 	}
+
 	for _, command := range b.commands {
 		if err := executor.ExecuteCommand(command.Clone()); err != nil {
 			return err
@@ -158,7 +163,9 @@ func (b *CommandBuffer) Mesh(vtx []MeshVertex, idx []uint32, tex, flags int, ox,
 		Flags: flags, OffsetX: ox, OffsetY: oy})
 }
 
-func (b *CommandBuffer) EndFrame() { b.record(DrawingCommand{Kind: CommandEndFrame}) }
+func (b *CommandBuffer) EndFrame() {
+	b.record(DrawingCommand{Kind: CommandEndFrame})
+}
 
 // SetAlpha records the frame's premultiplied-alpha mode.
 func (b *CommandBuffer) SetAlpha(on bool) {

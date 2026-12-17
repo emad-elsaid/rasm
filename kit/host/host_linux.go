@@ -21,6 +21,7 @@ func NewWindow(title string, ctx *kit.Context, w, h int) (kit.HostWindow, error)
 		return nil, fmt.Errorf("bui: %w", err)
 	}
 	debugSelection(info)
+
 	switch info.Name {
 	case selection.Wayland:
 		return wayland.NewWindow(title, ctx, w, h)

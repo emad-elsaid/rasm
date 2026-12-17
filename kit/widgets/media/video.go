@@ -183,6 +183,7 @@ func (w *Video) Press(e *kit.InputEvent) int {
 	n := w.BaseWidget()
 	return videoPress(n, e)
 }
+
 func (w *Video) Key(e *kit.InputEvent) int {
 	n := w.BaseWidget()
 	return videoKey(n, e)

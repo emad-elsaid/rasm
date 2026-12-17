@@ -139,6 +139,7 @@ func loadVulkan() (*api, uintptr, error) {
 		return nil, 0, fmt.Errorf("%w: %v", ErrNoVulkan, err)
 	}
 	a := &api{}
+
 	bind := func(name string, dst any, required bool) error {
 		p, err := purego.Dlsym(lib, name)
 		if err != nil || p == 0 {
@@ -316,6 +317,7 @@ func (a *api) bindDevice(dev uint64) error {
 			purego.RegisterFunc(f.dst, p)
 		}
 	}
+
 	for _, f := range []struct {
 		name string
 		dst  any

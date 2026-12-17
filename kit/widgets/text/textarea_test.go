@@ -174,6 +174,7 @@ func TestTextareaUndoRedo(t *testing.T) {
 func TestTextareaScrollFollowsCaret(t *testing.T) {
 	_, ta := textareaRig(t, 200, 100)
 	ctx := ta.Ctx()
+
 	var b strings.Builder
 	for i := range 40 {
 		fmt.Fprintf(&b, "line %d\n", i)
@@ -214,6 +215,7 @@ func TestTextareaWrapping(t *testing.T) {
 	tf := taData(ta)
 	require.Greater(t, tf.nlines, 1)
 	require.True(t, tf.soft[1], "a wrapped line continues the one before")
+
 	for i := 1; i < len(tf.lines); i++ {
 		require.Greater(t, tf.lines[i], tf.lines[i-1])
 	}
@@ -259,6 +261,7 @@ func TestTextareaCaretDrawPixels(t *testing.T) {
 	ctx.Layout()
 	kit.DrawTree(ta, testRD)
 	bright := 0
+
 	for y := ta.Y + testRD.Pad()/2; y < ta.Y+testRD.Pad()/2+taLineH(ta); y++ {
 		for x := ta.X + testRD.Pad(); x < ta.X+testRD.Pad()+int(testRD.TextWidth("MMMM", false)); x++ {
 			if pixel(testRD.R, x, y)&0xFF > 200 {
@@ -300,6 +303,7 @@ func TestTextareaSpans(t *testing.T) {
 func blendBytes(d, s [4]uint8) [4]uint8 {
 	f := int(float32(s[3])/255*256 + 0.5)
 	nf := 256 - f
+
 	var o [4]uint8
 	for i := range 3 {
 		o[i] = uint8((int(s[i])*f + int(d[i])*nf + 128) >> 8)
@@ -331,6 +335,7 @@ func TestTextareaEditCaretNormalized(t *testing.T) {
 			require.Equal(t, c.wantCaret, TextareaCaret(ta))
 		})
 	}
+
 	ins := []struct {
 		name       string
 		caret, off int

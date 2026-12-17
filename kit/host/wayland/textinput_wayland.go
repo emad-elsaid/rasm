@@ -26,11 +26,25 @@ type imeApplier interface {
 // kitImeApplier applies a composition to one context.
 type kitImeApplier struct{ ctx *kit.Context }
 
-func (k kitImeApplier) Start()                { k.ctx.ImeEvent(kit.ImeCompositionStart, nil) }
-func (k kitImeApplier) Update(e kit.ImeEvent) { k.ctx.ImeEvent(kit.ImeComposition, &e) }
-func (k kitImeApplier) End()                  { k.ctx.ImeEvent(kit.ImeCompositionEnd, nil) }
-func (k kitImeApplier) DeleteBefore(n int)    { k.ctx.ImeDeleteSurrounding(n, 0) }
-func (k kitImeApplier) DeleteAfter(n int)     { k.ctx.ImeDeleteSurrounding(0, n) }
+func (k kitImeApplier) Start() {
+	k.ctx.ImeEvent(kit.ImeCompositionStart, nil)
+}
+
+func (k kitImeApplier) Update(e kit.ImeEvent) {
+	k.ctx.ImeEvent(kit.ImeComposition, &e)
+}
+
+func (k kitImeApplier) End() {
+	k.ctx.ImeEvent(kit.ImeCompositionEnd, nil)
+}
+
+func (k kitImeApplier) DeleteBefore(n int) {
+	k.ctx.ImeDeleteSurrounding(n, 0)
+}
+
+func (k kitImeApplier) DeleteAfter(n int) {
+	k.ctx.ImeDeleteSurrounding(0, n)
+}
 
 // imeProtocol is the pending half of text-input-v3: events change a pending
 // state that only applies on done, in the protocol's documented order.
@@ -48,7 +62,9 @@ func (p *imeProtocol) preeditString(text string, begin, end int32) {
 }
 
 // commitString is the commit_string event (double-buffered).
-func (p *imeProtocol) commitString(text string) { p.commitText = text }
+func (p *imeProtocol) commitString(text string) {
+	p.commitText = text
+}
 
 // deleteSurrounding is the delete_surrounding_text event (double-buffered).
 func (p *imeProtocol) deleteSurrounding(before, after uint32) {
@@ -169,6 +185,7 @@ func (t *textInputProxy) Dispatch(opcode uint32, fd int, data []byte) {
 	if d == nil {
 		return
 	}
+
 	switch opcode {
 	case 0: // enter(surface)
 		s := t.h.surfaceByID(wl.Uint32(data[0:]))
@@ -202,10 +219,14 @@ func (t *textInputProxy) Dispatch(opcode uint32, fd int, data []byte) {
 }
 
 // Enable is zwp_text_input_v3.enable.
-func (t *textInputProxy) Enable() error { return writeIDs(t, 1) }
+func (t *textInputProxy) Enable() error {
+	return writeIDs(t, 1)
+}
 
 // Disable is zwp_text_input_v3.disable.
-func (t *textInputProxy) Disable() error { return writeIDs(t, 2) }
+func (t *textInputProxy) Disable() error {
+	return writeIDs(t, 2)
+}
 
 // SetContentType is zwp_text_input_v3.set_content_type.
 func (t *textInputProxy) SetContentType(hint, purpose uint32) error {
@@ -218,7 +239,9 @@ func (t *textInputProxy) SetCursorRectangle(x, y, width, height int32) error {
 }
 
 // Commit is zwp_text_input_v3.commit.
-func (t *textInputProxy) Commit() error { return writeIDs(t, 7) }
+func (t *textInputProxy) Commit() error {
+	return writeIDs(t, 7)
+}
 
 // enter follows the compositor's text-input focus.
 func (d *textInputDriver) enter(win *Window) {
@@ -323,7 +346,9 @@ func (d *textInputDriver) contentType(win *Window) {
 }
 
 // commit applies the buffered enable/disable and state requests.
-func (d *textInputDriver) commit() { _ = d.ti.Commit() }
+func (d *textInputDriver) commit() {
+	_ = d.ti.Commit()
+}
 
 // cursorRect is the focused caret in surface-local pixels: the widgets'
 // caret rect is in raster pixels, over the buffer scale.

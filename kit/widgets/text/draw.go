@@ -18,12 +18,14 @@ func taTextF(rd *kit.Renderer, x, baseline float32, s string, c [4]float32) {
 	if kit.TextShadow() {
 		shadow = rd.Shadow
 	}
+
 	switch shadow {
 	case 1:
 		sc := [4]float32{0, 0, 0, 0.5 * c[3]}
 		rd.R.DrawText(px, py+1, s, rd.FontSize(), sc)
 	case 3:
 		k := [3]float32{1, 2, 1}
+
 		for dy := -1; dy <= 1; dy++ {
 			for dx := -1; dx <= 1; dx++ {
 				sc := [4]float32{0, 0, 0, 0.5 * c[3] * k[dx+1] * k[dy+1] / 16}
@@ -38,6 +40,7 @@ func taTextF(rd *kit.Renderer, x, baseline float32, s string, c [4]float32) {
 // split at span boundaries (later spans win).
 func taDrawLineSpans(rd *kit.Renderer, t *textareaData, a, b int, x float32, line *kit.Rect, def [4]uint8) {
 	a = kit.ClampI(a, 0, t.len)
+
 	b = kit.ClampI(b, 0, t.len)
 	for i := range t.spans { // backgrounds first
 		s := &t.spans[i]
@@ -49,10 +52,12 @@ func taDrawLineSpans(rd *kit.Renderer, t *textareaData, a, b int, x float32, lin
 		}
 	}
 	base := rd.TextBaseline(*line)
+
 	pos := a
 	for pos < b {
 		next := b
 		var col *[4]float32
+
 		for i := range t.spans {
 			s := &t.spans[i]
 			if s.Start <= pos && s.End > pos {
@@ -114,6 +119,7 @@ func (w *Textarea) Draw(rd *kit.Renderer) {
 	rd.ClipPush(n.X+2, n.Y+2, n.W-4, n.H-4)
 	t.scroll = kit.ClampI(t.scroll, 0, max(0, t.nlines-1))
 	a, b, sel := TextareaSelection(n)
+
 	x0 := float32(n.X + p)
 	for line := t.scroll; line < t.nlines; line++ {
 		y := n.Y + p/2 + (line-t.scroll)*lh

@@ -45,6 +45,7 @@ func TestCanvasDeleteAllClearsBacking(t *testing.T) {
 	require.NotNil(t, backing[0].coords)
 	CanvasDelete(c, -1)
 	require.Zero(t, CanvasCount(c))
+
 	for _, it := range backing {
 		require.Nil(t, it.coords)
 		require.Nil(t, it.img)

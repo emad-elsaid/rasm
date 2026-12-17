@@ -61,6 +61,7 @@ func TestImageSingleFlight(t *testing.T) {
 		<-release
 		return &imbuf.ImBuf{Size: 1}, f
 	})
+
 	var wg sync.WaitGroup
 	for range 16 {
 		wg.Go(func() { ImageCacheGet("a", imgFit()) })
@@ -73,6 +74,7 @@ func TestImageSingleFlight(t *testing.T) {
 	require.Equal(t, 1, ImagePoll())
 	first := ImageCacheGet("a", imgFit())
 	require.NotNil(t, first)
+
 	for range 4 {
 		require.Same(t, first, ImageCacheGet("a", imgFit()))
 	}
@@ -97,7 +99,10 @@ func TestImageDroppedDuringFlight(t *testing.T) {
 			ctx := &Context{}
 			imageNoteWaiter(ctx, "a", Rect{Xmin: 0, Xmax: 1})
 			done := make(chan struct{})
-			go func() { ImageCacheGet("a", imgFit()); close(done) }()
+			go func() {
+				ImageCacheGet("a", imgFit())
+				close(done)
+			}()
 			<-started
 			if drop != nil {
 				drop()
@@ -143,10 +148,12 @@ func TestImageStress(t *testing.T) {
 		return &imbuf.ImBuf{Size: 16}, f
 	})
 	keys := []string{"a", "b", "c", "d", "e"}
+
 	var wg sync.WaitGroup
 	for g := range 12 {
 		wg.Go(func() {
 			ctx := &Context{}
+
 			for i := range 300 {
 				k := keys[(g+i)%len(keys)]
 				switch (g + i) % 7 {
@@ -168,6 +175,7 @@ func TestImageStress(t *testing.T) {
 		})
 	}
 	wg.Wait()
+
 	for range 3 {
 		ImagePoll()
 	}
@@ -175,6 +183,7 @@ func TestImageStress(t *testing.T) {
 	imageMu.Lock()
 	defer imageMu.Unlock()
 	require.Empty(t, imageCache.done)
+
 	for _, e := range imageCache.entries {
 		require.Nil(t, e.req)
 	}

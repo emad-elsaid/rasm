@@ -27,6 +27,7 @@ func regionSetup(t *testing.T) {
 
 func TestSidebarCategoriesAndActive(t *testing.T) {
 	regionSetup(t)
+
 	s := NewSidebar().BaseWidget()
 	for _, spec := range []struct {
 		cat    string
@@ -77,6 +78,7 @@ func mustTabRects(n *kit.Node) []kit.Rect {
 
 func TestSidebarTabRects(t *testing.T) {
 	regionSetup(t)
+
 	s := NewSidebar().BaseWidget()
 	for _, c := range []string{"Item", "Tool", "View"} {
 		p := panel.NewPanel().BaseWidget()
@@ -90,6 +92,7 @@ func TestSidebarTabRects(t *testing.T) {
 
 	pad := int(kit.FloorF(4*testRD.Scale() + 0.5))
 	padText := int(kit.FloorF(6*testRD.Scale()+0.5)) + 2*max(1, int(testRD.Scale()+0.5))
+
 	xmax := s.X + s.W
 	for i, r := range rects {
 		require.Equal(t, xmax-sidebarTabsW(kit.RendererOf(s), s), r.Xmin)
@@ -110,6 +113,7 @@ func TestSidebarTabRects(t *testing.T) {
 
 func TestSidebarPressAndWheel(t *testing.T) {
 	regionSetup(t)
+
 	s := NewSidebar().BaseWidget()
 	for _, c := range []string{"Item", "Tool", "View"} {
 		p := panel.NewPanel().BaseWidget()
@@ -188,6 +192,7 @@ func TestSidebarDrawRotatedLabel(t *testing.T) {
 	// a bare draw of the rotated text helper: some white ink lands
 	textRotated(testRD, 20, 10, "Item", [4]uint8{255, 255, 255, 255})
 	var lit int
+
 	for _, px := range r.Pixels() {
 		if px != 0 {
 			lit++
@@ -198,6 +203,7 @@ func TestSidebarDrawRotatedLabel(t *testing.T) {
 
 func TestRotatedLabelCacheConcurrent(t *testing.T) {
 	regionSetup(t)
+
 	var wg sync.WaitGroup
 	for g := range 8 {
 		wg.Go(func() {
@@ -205,6 +211,7 @@ func TestRotatedLabelCacheConcurrent(t *testing.T) {
 			rd := kit.NewRenderer()
 			rd.BeginFrame(r, r.Width(), r.Height())
 			rd.ClipReset(120, 200)
+
 			for i := range 150 {
 				textRotated(rd, 20, 10, fmt.Sprintf("tab %d-%d", g, i%90), [4]uint8{255, 255, 255, 255})
 			}

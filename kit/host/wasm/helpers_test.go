@@ -113,15 +113,18 @@ func TestImageRowOffsets(t *testing.T) {
 	require.Equal(t, []int{20, 36}, imageRowOffsets(1, 1, 2, 2, 4))
 	// the rect's rows land where the full frame has them, not contiguously
 	stride, x, y, w, h := 6, 1, 1, 3, 2
+
 	full := make([]byte, stride*4*4)
 	for i := range full {
 		full[i] = byte(i % 251)
 	}
 	dst := append([]byte(nil), full...)
+
 	src := make([]byte, w*h*4)
 	for row := range h {
 		copy(src[row*w*4:], full[((y+row)*stride+x)*4:((y+row)*stride+x+w)*4])
 	}
+
 	for row, off := range imageRowOffsets(x, y, w, h, stride) {
 		copy(dst[off:off+w*4], src[row*w*4:(row+1)*w*4])
 	}
@@ -140,6 +143,7 @@ func TestRGBARectOffsetAndStride(t *testing.T) {
 
 func TestCanvasCursor(t *testing.T) {
 	seen := map[string]bool{}
+
 	for k := kit.CursorDefault; k <= kit.CursorProgress; k++ {
 		name := canvasCursor(k)
 		require.NotEmpty(t, name)

@@ -26,6 +26,7 @@ func TestMotionPropsMount(t *testing.T) {
 	mid := n.Value
 	require.Greater(t, mid, 0.1)
 	require.Less(t, mid, 0.9)
+
 	for tick := 0.3; tick <= 3.0; tick += 0.1 { // lag smoothing clamps a big jump
 		anim.Tick(tick)
 	}

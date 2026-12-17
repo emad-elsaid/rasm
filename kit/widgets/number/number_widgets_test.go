@@ -311,6 +311,7 @@ func TestNumberMultiDragCollectsAndEdits(t *testing.T) {
 	kit.SetAnimations(false)
 	defer kit.SetAnimations(true)
 	a := NewNumber().BaseWidget()
+
 	b := NewNumber().BaseWidget()
 	for _, n := range []*kit.Node{a, b} {
 		n.Vmin, n.Vmax = 0, 100

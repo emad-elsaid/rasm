@@ -32,6 +32,7 @@ func (h *hostState) surfaceByID(id uint32) *wl.Surface {
 	}
 	h.initMu.Lock()
 	defer h.initMu.Unlock()
+
 	for _, w := range h.windows {
 		w.mu.Lock()
 		s := w.surface

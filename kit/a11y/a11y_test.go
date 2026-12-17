@@ -29,6 +29,7 @@ func a11yRig() (*kit.Context, *kit.Node) {
 
 func a11yByID(t *testing.T, nodes []kit.A11yNode, id uint64) kit.A11yNode {
 	t.Helper()
+
 	for _, n := range nodes {
 		if n.ID == id {
 			return n
@@ -40,6 +41,7 @@ func a11yByID(t *testing.T, nodes []kit.A11yNode, id uint64) kit.A11yNode {
 
 func a11yByName(t *testing.T, nodes []kit.A11yNode, name string) kit.A11yNode {
 	t.Helper()
+
 	for _, n := range nodes {
 		if n.Name == name {
 			return n
@@ -49,7 +51,9 @@ func a11yByName(t *testing.T, nodes []kit.A11yNode, name string) kit.A11yNode {
 	return kit.A11yNode{}
 }
 
-func init() { Install() }
+func init() {
+	Install()
+}
 
 func TestA11ySupportedAndWanted(t *testing.T) {
 	ctx, root := a11yRig()
@@ -327,8 +331,13 @@ func TestFreeClearsMatchingContextField(t *testing.T) {
 
 type nestedFrame func()
 
-func (nestedFrame) NaturalSize() (int, int) { return 20, 20 }
-func (f nestedFrame) Frame(any, *kit.Node)  { f() }
+func (nestedFrame) NaturalSize() (int, int) {
+	return 20, 20
+}
+
+func (f nestedFrame) Frame(any, *kit.Node) {
+	f()
+}
 
 func TestRenderReentrantFromFrameCallback(t *testing.T) {
 	ra := gpu.NewRaster(60, 60)
@@ -478,6 +487,7 @@ func a11yIndexOfName(nodes []kit.A11yNode, name string) int {
 
 func a11yCountID(nodes []kit.A11yNode, id uint64) int {
 	count := 0
+
 	for i := range nodes {
 		if nodes[i].ID == id {
 			count++

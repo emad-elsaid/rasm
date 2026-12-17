@@ -27,7 +27,9 @@ type MenuItem struct {
 }
 
 // MenuSeparator is a separator entry.
-func MenuSeparator() MenuItem { return MenuItem{Text: "-"} }
+func MenuSeparator() MenuItem {
+	return MenuItem{Text: "-"}
+}
 
 func menuSpec(items []MenuItem) []kit.MenuItem {
 	out := make([]kit.MenuItem, len(items))
@@ -90,9 +92,11 @@ type MenuBarOpts struct {
 func MenuBar(o MenuBarOpts, items ...*kit.Node) *kit.Node {
 	n := menus.NewMenubar().BaseWidget()
 	o.Apply(n)
+
 	for _, m := range items {
 		n.Add(m)
 	}
+
 	for _, c := range o.Right {
 		if c != nil {
 			c.SetWeight(float32(0))

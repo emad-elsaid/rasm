@@ -22,9 +22,18 @@ go build ./...        # build everything
 go test ./...         # all tests, headless, no display needed
 go test -race ./...   # race detector
 go vet ./...          # lints
+golangci-lint run ./... # includes readability checks
 gofmt -w .            # format
 go run ./cmd/demo     # raster demo, writes PNG to /tmp/opencode
 ```
+
+## Readability
+
+- Separate functions and methods with a blank line before any doc comment.
+- Expand nonempty named function and method bodies. Put each statement on its own line.
+- Separate loops and switches from unrelated work. Keep directly related setup together.
+- Use names that explain what a value represents. Reserve short names for receivers, local indices and familiar math.
+- Run `golangci-lint run --fix ./...` for spacing, then `golangci-lint run ./...` and `go test . -run TestFunctionLayout`.
 
 ## Layout (mirrors upstream dirs)
 

@@ -1,6 +1,15 @@
 version: "2"
 
 linters:
+  enable:
+    - wsl_v5
+  settings:
+    wsl_v5:
+      default: none
+      enable:
+        - for
+        - range
+        - switch
   exclusions:
     rules:
       # Native builds omit JS/WASM-only call sites; CI checks that target separately.

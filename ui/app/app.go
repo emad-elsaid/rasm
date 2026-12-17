@@ -99,6 +99,7 @@ func (a *App) Add(children ...*kit.Node) *kit.Node {
 	}
 	var first *kit.Node
 	added := 0
+
 	for _, c := range children {
 		if c == nil {
 			continue

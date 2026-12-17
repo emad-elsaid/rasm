@@ -18,6 +18,7 @@ import (
 
 func addThemeCustom(d *themeDef, key string, v *orderedjson.Value) error {
 	var e themeEntry
+
 	switch v.Kind {
 	case orderedjson.String:
 		c, ok := theme.ParseColor(v.Str)
@@ -33,6 +34,7 @@ func addThemeCustom(d *themeDef, key string, v *orderedjson.Value) error {
 	default:
 		return nil
 	}
+
 	for i := range d.custom { // the later one wins
 		if strings.EqualFold(d.custom[i].name, key) {
 			e.name = d.custom[i].name
@@ -62,6 +64,7 @@ func addThemeEntry(d *themeDef, key string, v *orderedjson.Value) error {
 		return addThemeCustom(d, key, v)
 	}
 	e := themeEntry{key: k, aliasTargets: alias, name: key}
+
 	switch v.Kind {
 	case orderedjson.String:
 		c, ok := theme.ParseColor(v.Str)
@@ -160,6 +163,7 @@ func ThemeLoadJSON(data []byte) error {
 	if themes == nil || themes.Kind != orderedjson.Array {
 		return fmt.Errorf("%w: expected an object with a \"themes\" array", ErrBadTheme)
 	}
+
 	parsed := make([]*themeDef, 0, len(themes.Arr))
 	for i := range themes.Arr {
 		if len(parsed) >= maxThemes {
@@ -171,9 +175,11 @@ func ThemeLoadJSON(data []byte) error {
 		}
 		parsed = append(parsed, d)
 	}
+
 	for _, d := range parsed {
 		themeMu.Lock()
 		slot := -1
+
 		for j := range registeredThemes {
 			if strings.EqualFold(registeredThemes[j].name, d.name) {
 				slot = j

@@ -33,6 +33,7 @@ func (ctx *Context) inGesture(target *Node, x, y, kind int, amount float32, mods
 	}
 	ctx.hideTooltip()
 	r := 0
+
 	for n := range target.Lineage() {
 		if !n.Enabled() {
 			continue
@@ -71,7 +72,11 @@ func (ctx *Context) Rotate(x, y int, degrees float32, mods int) int {
 }
 
 // TooltipVisible is BK_tooltip_visible.
-func (ctx *Context) TooltipVisible() bool { return ctx.TipShown != 0 }
+func (ctx *Context) TooltipVisible() bool {
+	return ctx.TipShown != 0
+}
 
 // ModalActive is BK_modal_active.
-func (ctx *Context) ModalActive() bool { return ctx.Modal != nil }
+func (ctx *Context) ModalActive() bool {
+	return ctx.Modal != nil
+}

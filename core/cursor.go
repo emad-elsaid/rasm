@@ -97,6 +97,7 @@ func StrCursorStepNextUTF8(str string, pos int) (int, bool) {
 	if pos >= len(str) {
 		return pos, false
 	}
+
 	next := pos
 	for {
 		_, size := utf8.DecodeRuneInString(str[next:])
@@ -121,6 +122,7 @@ func StrCursorStepPrevUTF8(str string, pos int) (int, bool) {
 	if pos <= 0 {
 		return pos, false
 	}
+
 	prev := pos
 	for {
 		_, size := utf8.DecodeLastRuneInString(str[:prev])
@@ -153,6 +155,7 @@ func StrCursorStepUTF8(str string, pos int, direction CursorJumpDirection, jump 
 			if pos < len(str) {
 				delim = cursorDelimAt(str, pos)
 			}
+
 			for pos < len(str) {
 				next, ok := StrCursorStepNextUTF8(str, pos)
 				if !ok {
@@ -176,6 +179,7 @@ func StrCursorStepUTF8(str string, pos int, direction CursorJumpDirection, jump 
 			if pos > 0 {
 				delim = cursorDelimAt(str, pos-1)
 			}
+
 			for pos > 0 {
 				posPrev := pos
 				prev, ok := StrCursorStepPrevUTF8(str, pos)

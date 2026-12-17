@@ -13,11 +13,15 @@ import (
 )
 
 // TextNative is BUI_text_native: the software text engine is built in.
-func TextNative() bool { return true }
+func TextNative() bool {
+	return true
+}
 
 // TextGeneration is BUI_text_generation: prepared runs stay valid
 // while it is unchanged.
-func TextGeneration() uint { return uint(gTextGen.Load()) }
+func TextGeneration() uint {
+	return uint(gTextGen.Load())
+}
 
 // PrepareText is BUI_text_prepare: layout a string once so the drawing
 // can run on several threads. nil means nothing to draw (whitespace).
@@ -56,6 +60,7 @@ func (e *TextRun) metrics() (pad, above, below, mw, mh int) {
 	s := e.font
 	above = s.ascent
 	below = s.height - s.ascent
+
 	for _, g := range e.layout {
 		if bounds, _, ok := g.face.face.GlyphBounds(g.r); ok {
 			if ga := ceil26(-bounds.Min.Y); ga > above {
@@ -98,6 +103,7 @@ func (e *TextRun) build() {
 	mask := dst.Pix
 	if s.flags&FontUnderline != 0 {
 		t := max(s.px/14, 1)
+
 		y0 := above + (s.height-s.ascent)/2
 		for y := y0; y < y0+t && y < mh; y++ {
 			for x := pad; x < pad+int(e.advance) && x < mw; x++ {
@@ -105,6 +111,7 @@ func (e *TextRun) build() {
 			}
 		}
 	}
+
 	for _, c := range mask {
 		if c != 0 {
 			e.mask = mask
@@ -128,6 +135,7 @@ func blitGlyph(dst *image.Gray, mask image.Image, maskp image.Point, dr image.Re
 	if face.synth&FontItalic != 0 {
 		shear = 0.2
 	}
+
 	for y := range gh {
 		my := dr.Min.Y + y
 		if my < 0 || my >= mh {
@@ -137,8 +145,10 @@ func blitGlyph(dst *image.Gray, mask image.Image, maskp image.Point, dr image.Re
 		sh := float32(baseline-my) * shear
 		si := int(math.Floor(float64(sh)))
 		fr := int((sh - float32(si)) * 256)
+
 		for x := 0; x < gw+smear; x++ {
 			c := 0
+
 			for j := 0; j <= smear; j++ {
 				sx := x - j
 				if sx >= 0 && sx < gw {
@@ -239,6 +249,7 @@ func (e *TextRun) Glyphs() []TextGlyph {
 		return nil
 	}
 	scratch := image.NewGray(image.Rect(0, 0, mw, mh))
+
 	s := e.font
 	for _, g := range e.layout {
 		clear(scratch.Pix)
@@ -253,6 +264,7 @@ func (e *TextRun) Glyphs() []TextGlyph {
 		if !ok {
 			continue
 		}
+
 		mask := make([]byte, (x1-x0)*(y1-y0))
 		for y := y0; y < y1; y++ {
 			copy(mask[(y-y0)*(x1-x0):], scratch.Pix[y*scratch.Stride+x0:y*scratch.Stride+x1])
@@ -295,6 +307,7 @@ func glyphsOverlap(g []TextGlyph) bool {
 func masksShareInk(a, b TextGlyph, x0, y0, x1, y1 int) bool {
 	for y := y0; y < y1; y++ {
 		ar := a.Mask[(y-a.Y)*a.W+(x0-a.X) : (y-a.Y)*a.W+(x1-a.X)]
+
 		br := b.Mask[(y-b.Y)*b.W+(x0-b.X) : (y-b.Y)*b.W+(x1-b.X)]
 		for k, av := range ar {
 			if av != 0 && br[k] != 0 {
@@ -308,6 +321,7 @@ func masksShareInk(a, b TextGlyph, x0, y0, x1, y1 int) bool {
 // inkBounds returns the tight bounds of non-zero coverage, if any.
 func inkBounds(img *image.Gray) (x0, y0, x1, y1 int, ok bool) {
 	x0, y0 = img.Rect.Max.X, img.Rect.Max.Y
+
 	x1, y1 = img.Rect.Min.X, img.Rect.Min.Y
 	for y := 0; y < img.Rect.Dy(); y++ {
 		row := img.Pix[y*img.Stride : y*img.Stride+img.Rect.Dx()]
@@ -371,9 +385,11 @@ func (r *Raster) drawTextRunKeep(x, y float32, run *TextRun, rgba [4]float32, ke
 	dx := int(floorf(x+0.5)) - run.ox
 	dy := int(floorf(y+0.5)) - run.oy
 	x0, x1 := clampi(dx, r.cx0, r.cx1), clampi(dx+run.mw, r.cx0, r.cx1)
+
 	y0, y1 := clampi(dy, r.cy0, r.cy1), clampi(dy+run.mh, r.cy0, r.cy1)
 	for py := y0; py < y1; py++ {
 		row := r.pix[py*r.w : py*r.w+r.w]
+
 		midx := (py-dy)*run.mw - dx
 		for px := x0; px < x1; px++ {
 			cov := uint32(run.mask[midx+px])
@@ -494,6 +510,7 @@ func os2Metrics(data []byte, index int) (typoAsc, typoDesc, typoGap, winAsc, win
 	if dir == nil {
 		return 0, 0, 0, 0, 0, false
 	}
+
 	for k := range nt {
 		t := dir[k*16:]
 		if string(t[:4]) != "OS/2" {

@@ -120,6 +120,7 @@ func TestLiveX11GLPresent(t *testing.T) {
 		var got []uint32
 		var count, worst int
 		deadline := time.Now().Add(2 * time.Second)
+
 		for {
 			got = make([]uint32, ww*hh)
 			require.NoError(t, back.ReadSurfacePixels(got))
@@ -163,6 +164,7 @@ func TestLiveX11GLPresent(t *testing.T) {
 
 	win.RenderNow()
 	ww, hh := win.GetSize()
+
 	captured := captureWindow(t, win, ww, hh)
 	for i, v := range captured {
 		require.Equalf(t, win.raster.Pixels()[i]&0x00FFFFFF, v,
@@ -179,6 +181,7 @@ func liveScene() *kit.Node {
 	panel := panel.NewPanel().BaseWidget()
 	panel.Text = "GL live"
 	body := panel.Body
+
 	for range 3 {
 		row := kit.NewRow().BaseWidget()
 		m := meter.NewProgress().BaseWidget()
@@ -196,6 +199,7 @@ func liveScene() *kit.Node {
 // the same rule the H1 parity test uses.
 func compareNonEdge(got, want []uint32, w int) (count, worst int) {
 	h := min(len(got), len(want)) / w
+
 	edge := func(px []uint32, x, y int) bool {
 		i := y*w + x
 		for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
@@ -203,6 +207,7 @@ func compareNonEdge(got, want []uint32, w int) (count, worst int) {
 			if nx < 0 || ny < 0 || nx >= w || ny >= h {
 				continue
 			}
+
 			j := ny*w + nx
 			for s := 0; s < 24; s += 8 {
 				if channel(px[i], s)-channel(px[j], s) > 8 ||
@@ -220,6 +225,7 @@ func compareNonEdge(got, want []uint32, w int) (count, worst int) {
 			}
 			i := y*w + x
 			count++
+
 			for s := 0; s < 24; s += 8 {
 				if d := channel(got[i], s) - channel(want[i], s); d > worst || -d > worst {
 					if d < 0 {
@@ -241,8 +247,10 @@ func frameDiff(got, want []uint32) (mean float64, bad int) {
 		return 0, 0
 	}
 	var sum int64
+
 	for i := range n {
 		worst := 0
+
 		for s := 0; s < 24; s += 8 {
 			d := channel(got[i], s) - channel(want[i], s)
 			if d < 0 {
@@ -267,7 +275,9 @@ func distinctColors(px []uint32) int {
 	return len(seen)
 }
 
-func channel(v uint32, shift int) int { return int(v >> shift & 0xFF) }
+func channel(v uint32, shift int) int {
+	return int(v >> shift & 0xFF)
+}
 
 func TestVulkanUnavailableFallsBackToSoftware(t *testing.T) {
 	t.Setenv("DISPLAY", "")
@@ -347,6 +357,7 @@ func TestLiveX11VulkanPresent(t *testing.T) {
 		var got []uint32
 		var mean float64
 		deadline := time.Now().Add(2 * time.Second)
+
 		for {
 			got = captureWindow(t, win, ww, hh)
 			mean, _ = frameDiff(got, want)
@@ -396,6 +407,7 @@ func TestLiveX11VulkanPresent(t *testing.T) {
 
 	win.RenderNow()
 	ww, hh := win.GetSize()
+
 	captured := captureWindow(t, win, ww, hh)
 	for i, v := range captured {
 		require.Equalf(t, win.raster.Pixels()[i]&0x00FFFFFF, v,

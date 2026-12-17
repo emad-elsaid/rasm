@@ -20,6 +20,7 @@ var (
 
 func highlight(ext, src string) (string, []text.TextSpan) {
 	lang, tokens := "", code
+
 	switch strings.ToLower(ext) {
 	case ".go":
 		lang = "Go"
@@ -43,10 +44,12 @@ func highlight(ext, src string) (string, []text.TextSpan) {
 		return "Plain Text", nil
 	}
 	var spans []text.TextSpan
+
 	for _, loc := range tokens.FindAllStringIndex(src, -1) {
 		start, end := loc[0], loc[1]
 		word := src[start:end]
 		var fg [4]float32
+
 		switch word {
 		case "if", "else", "elif", "for", "in", "range", "return", "break", "continue", "switch", "case", "default", "while", "do", "try", "catch", "except", "finally", "raise", "throw", "defer", "go", "select", "chan", "fallthrough", "yield", "await", "async", "match", "loop", "fi", "then", "done":
 			fg = [4]float32{1, .53, .64, 1}

@@ -44,6 +44,7 @@ func fontDirs() []string {
 		}
 	}
 	add(os.Getenv("BUI_FONT_DIR"))
+
 	switch runtime.GOOS {
 	case "windows":
 		win := os.Getenv("WINDIR")
@@ -207,6 +208,7 @@ func fontIndexDir(idx *fontIndex, dir string, depth int) {
 	if err != nil {
 		return
 	}
+
 	for _, ent := range entries {
 		name := ent.Name()
 		if name == "" || name[0] == '.' {
@@ -263,6 +265,7 @@ func fontIndexFile(idx *fontIndex, path string) {
 	offsets := fontFaceOffsets(f)
 	file := len(idx.paths)
 	idx.paths = append(idx.paths, path)
+
 	for i := 0; i < len(offsets) && i < col.NumFonts() && i < fontFaceLimit; i++ {
 		style := fontOS2Style(f, int64(offsets[i]))
 		fontIndexNames(f, int64(offsets[i]), func(family string) {
@@ -280,6 +283,7 @@ func fontFaceOffsets(r io.ReaderAt) []uint32 {
 	}
 	n := min(int(be32(hdr[8:])), fontFaceLimit)
 	buf := readAt(r, 12, n*4)
+
 	offsets := make([]uint32, 0, n)
 	for i := 0; i+4 <= len(buf); i += 4 {
 		offsets = append(offsets, be32(buf[i:]))
@@ -317,6 +321,7 @@ func (idx *fontIndex) addNamed(family string, file, index, style int) {
 	if len(family) > 63 { // Named.family is char[64] in gpu_fonts.c
 		family = family[:63]
 	}
+
 	for i := len(idx.named) - 1; i >= 0 && idx.named[i].file == file; i-- {
 		e := &idx.named[i]
 		if e.index == index && e.style == style && sameName(e.family, family) {
@@ -341,6 +346,7 @@ func fontOS2Style(f io.ReaderAt, off int64) int {
 	if dir == nil {
 		return 0
 	}
+
 	for k := range nt {
 		t := dir[k*16:]
 		if string(t[:4]) != "OS/2" {
@@ -382,6 +388,7 @@ func fontIndexNames(f io.ReaderAt, off int64, add func(string)) {
 		return
 	}
 	var nameOff, nameLen uint32
+
 	for k := range nt {
 		t := dir[k*16:]
 		if string(t[:4]) == "name" {
@@ -396,6 +403,7 @@ func fontIndexNames(f io.ReaderAt, off int64, add func(string)) {
 		return
 	}
 	count := int(be16(nm[2:]))
+
 	strings := int(be16(nm[4:]))
 	for r := 0; r < count && 6+(r+1)*12 <= len(nm); r++ {
 		rec := nm[6+r*12:]
@@ -434,6 +442,7 @@ func nameUTF8(s []byte, utf16be bool, cap int) string {
 				continue
 			}
 		}
+
 		switch {
 		case c < 0x80:
 			out = append(out, byte(c))
@@ -446,8 +455,13 @@ func nameUTF8(s []byte, utf16be bool, cap int) string {
 	return string(out)
 }
 
-func be16(b []byte) uint16 { return binary.BigEndian.Uint16(b) }
-func be32(b []byte) uint32 { return binary.BigEndian.Uint32(b) }
+func be16(b []byte) uint16 {
+	return binary.BigEndian.Uint16(b)
+}
+
+func be32(b []byte) uint32 {
+	return binary.BigEndian.Uint32(b)
+}
 
 // sameName is same_name: case-insensitive over ASCII; any other byte must
 // match exactly.
@@ -455,6 +469,7 @@ func sameName(a, b string) bool {
 	if len(a) != len(b) {
 		return false
 	}
+
 	for i := 0; i < len(a); i++ {
 		ca, cb := a[i], b[i]
 		if ca >= 'A' && ca <= 'Z' {
@@ -476,6 +491,7 @@ func sameName(a, b string) bool {
 func fontNamed(family string, style int) (path string, index, have int, ok bool) {
 	idx := indexReady()
 	best, bestCost := -1, 99
+
 	for i := range idx.named {
 		e := &idx.named[i]
 		if !sameName(e.family, family) {

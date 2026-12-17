@@ -15,6 +15,7 @@ import (
 func TestClipReply(t *testing.T) {
 	const incr xproto.Atom = 99
 	big := strings.Repeat("x", hostutil.ClipMaxBytes+1)
+
 	tests := []struct {
 		name string
 		r    *xproto.GetPropertyReply

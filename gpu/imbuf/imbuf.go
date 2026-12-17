@@ -191,7 +191,9 @@ func (ib *ImBuf) Rekey() {
 // Frame is a forwarding alias for Pixels, kept for the C API's shape.
 //
 // Deprecated: call Pixels.
-func (ib *ImBuf) Frame(frame int) []uint32 { return ib.Pixels(frame) }
+func (ib *ImBuf) Frame(frame int) []uint32 {
+	return ib.Pixels(frame)
+}
 
 // SizeOf is BK_imbuf_size: size and frame count.
 func (ib *ImBuf) SizeOf() (w, h, frames int) {
@@ -320,6 +322,7 @@ func FromRGBA(rgba []byte, w, h, stride int) *ImBuf {
 	if ib == nil {
 		return nil
 	}
+
 	for y := range h {
 		Premultiply(ib.Rect[y*w:(y+1)*w], rgba[y*stride:], w)
 	}
@@ -355,6 +358,7 @@ func decodeStill(data []byte, format int) image.Image {
 		img image.Image
 		err error
 	)
+
 	switch format {
 	case ImagePNG:
 		img, err = png.Decode(r)
@@ -386,6 +390,7 @@ func imageToImBuf(img image.Image) *ImBuf {
 	}
 	nrgba := image.NewNRGBA(image.Rect(0, 0, w, h))
 	draw.Draw(nrgba, nrgba.Bounds(), img, b.Min, draw.Src)
+
 	for y := range h {
 		Premultiply(ib.Rect[y*w:(y+1)*w], nrgba.Pix[y*nrgba.Stride:], w)
 	}
@@ -415,6 +420,7 @@ func imageToImBufWuffs(img image.Image) *ImBuf {
 	}
 	nrgba := image.NewNRGBA(image.Rect(0, 0, w, h))
 	draw.Draw(nrgba, nrgba.Bounds(), img, b.Min, draw.Src)
+
 	for y := range h {
 		row := nrgba.Pix[y*nrgba.Stride:]
 		for x := range w {
@@ -437,6 +443,7 @@ func imageToImBufPremul(img image.Image) *ImBuf {
 	if ib == nil {
 		return nil
 	}
+
 	for y := range h {
 		for x := range w {
 			i := rgba.PixOffset(b.Min.X+x, b.Min.Y+y)
@@ -538,6 +545,7 @@ func DecodeFit(data []byte, target ImageFit) (*ImBuf, error) {
 		return ib, nil
 	}
 	orient := 1
+
 	switch info.Format {
 	case ImageJPEG:
 		orient = JPEGOrientation(data)
@@ -553,6 +561,7 @@ func DecodeFit(data []byte, target ImageFit) (*ImBuf, error) {
 	// decoders (and SVG, which rasterizes at the plan's size) go through
 	// imageToImBuf.
 	var ib *ImBuf
+
 	switch info.Format {
 	case ImageTGA:
 		ib = decodeTGA(data)
@@ -573,6 +582,7 @@ func DecodeFit(data []byte, target ImageFit) (*ImBuf, error) {
 		if img == nil {
 			return nil, fmt.Errorf("%w: %s", ErrDecode, ImageFormatName(info.Format))
 		}
+
 		switch info.Format {
 		case ImagePNG, ImageBMP: // Wuffs-backed in C: its 16-bit premultiply
 			ib = imageToImBufWuffs(img)

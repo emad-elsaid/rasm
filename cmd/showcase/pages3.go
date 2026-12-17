@@ -23,6 +23,7 @@ func (d *demo) mediaPage() *kit.Node {
 		return page("Media assets could not be generated: " + reason)
 	}
 	fits := []string{"fill", "contain", "cover", "none", "scale-down"}
+
 	cells := make([]*kit.Node, 0, len(fits))
 	for _, fit := range fits {
 		img := uimedia.Image(d.assets.gradient, uimedia.ImageOpts{FS: d.assets.fs, Fit: fit})
@@ -88,6 +89,7 @@ type bounceState struct {
 
 func newBounceState() *bounceState {
 	s := &bounceState{}
+
 	colors := [][4]float32{
 		{0.95, 0.35, 0.45, 1},
 		{0.35, 0.80, 0.95, 1},
@@ -113,6 +115,7 @@ func (s *bounceState) step(w, h float32) {
 			dt = 0.05
 		}
 	}
+
 	s.last = now
 	for i := range s.balls {
 		b := &s.balls[i]
@@ -133,7 +136,9 @@ func (s *bounceState) step(w, h float32) {
 	}
 }
 
-func (*bounceState) NaturalSize() (int, int) { return 600, 150 }
+func (*bounceState) NaturalSize() (int, int) {
+	return 600, 150
+}
 
 func (state *bounceState) Frame(_ any, n *kit.Node) {
 	if n.W > 0 && n.H > 0 {
@@ -148,6 +153,7 @@ func (state *bounceState) Draw(_ any, n *kit.Node, r *gpu.Raster, rect [4]int) {
 	w, h := float32(rect[2]), float32(rect[3])
 	r.FillRect(x, y, w, h, [4]float32{0.055, 0.065, 0.085, 1})
 	r.DrawText(x+12, y+22, "custom node · click to spawn a ball", 12, [4]float32{0.65, 0.70, 0.80, 1})
+
 	for _, b := range state.balls {
 		r.Circle(x+b.x, y+b.y, b.r, 0, b.c)
 	}
@@ -215,6 +221,7 @@ func (d *demo) customPage() *kit.Node {
 		"MESH_CUBE", "CAMERA_DATA", "LIGHT", "MATERIAL", "SCENE_DATA", "IMAGE_DATA",
 		"FILE_FOLDER", "PREFERENCES", "PLAY", "PAUSE", "CHECKMARK", "X",
 	}
+
 	chips := make([]*kit.Node, 0, len(icons))
 	for _, name := range icons {
 		chips = append(chips, uiwidgets.Label(name, uiwidgets.LabelOpts{

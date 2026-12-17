@@ -37,7 +37,9 @@ func FAbs(a float32) float32 {
 	return a
 }
 
-func ClampI(v, lo, hi int) int { return min(max(v, lo), hi) }
+func ClampI(v, lo, hi int) int {
+	return min(max(v, lo), hi)
+}
 
 // -- color utilities (interface_widgets.cc) ---------------------------
 
@@ -51,6 +53,7 @@ func colorBlendV3V3(cp, cpstate *[3]uint8, fac float32) {
 
 func colorBlendV4V4V4(r *[4]uint8, c1, c2 [4]uint8, fac float32) {
 	faci := int(ClampF(fac*255+0.5, 0, 255))
+
 	facm := 255 - faci
 	for k := range 4 {
 		r[k] = uint8((faci*int(c1[k]) + facm*int(c2[k])) / 256)
@@ -75,6 +78,7 @@ func RGBToHSL(r, g, b float32) (h, s, l float32) {
 	} else {
 		s = d / (cmax + cmin)
 	}
+
 	switch cmax {
 	case r:
 		h = (g - b) / d
@@ -175,6 +179,7 @@ func WidgetState(w *WCol, theme *WCol, state int) {
 // WidgetStateMenuItem is bk_widget_state_menu_item.
 func WidgetStateMenuItem(w *WCol, theme *WCol, state int) {
 	*w = *theme
+
 	switch {
 	case state&STDisabled != 0 && state&STHover != 0:
 		w.Text[3] = 128
@@ -196,7 +201,9 @@ func WidgetStateMenuItem(w *WCol, theme *WCol, state int) {
 }
 
 // WidgetRadius is bk_widget_radius: widget_radius_from_zoom.
-func WidgetRadius(w *WCol) float32 { return w.Roundness * float32(Unit()) }
+func WidgetRadius(w *WCol) float32 {
+	return w.Roundness * float32(Unit())
+}
 
 // -- widget base: shape presets ---------------------------------------
 
@@ -275,6 +282,7 @@ func shapePresetInitTriasEx(t *widgetTrias, rect Rect, triasize float32, where b
 	centx := float32(rect.Xmin) + 0.4*minsize
 	centy := float32(rect.Ymax) - 0.5*minsize
 	sizex, sizey := -0.5*triasize*minsize, -0.5*triasize*minsize
+
 	switch where {
 	case 'r':
 		centx = float32(rect.Xmax) - 0.4*minsize
@@ -290,6 +298,7 @@ func shapePresetInitTriasEx(t *widgetTrias, rect Rect, triasize float32, where b
 		i2, i1 = 0, 1
 	}
 	t.npoly = 1
+
 	t.nv[0] = len(verts)
 	for a := range verts {
 		t.v[0][a] = triaVert(centx, centy, sizex, sizey, verts[a], i1, i2)
@@ -332,12 +341,14 @@ func shapePresetTriasFromRectCheckmark(t *widgetTrias, rect Rect) {
 	centx := float32(rect.Xmin) + 0.5*h
 	centy := float32(rect.Ymax) - 0.5*h
 	size := 0.5 * h * 1.7
+
 	shiftX := [2]float32{0.08, 0.4}
 	for k := range 2 {
 		uvcX, uvcY := -shiftX[k], float32(-0.65)
 		cut := uvcX - uvcY
 		uv := [4][2]float32{{0, 0}, {cut, 0}, {cut + 0.14, 0.14}, {0, 0.14}}
 		t.nv[k] = 4
+
 		for a := range 4 {
 			du := uv[a][0] - uvcX
 			dv := uv[a][1] - uvcY
@@ -428,13 +439,17 @@ func (rd *Renderer) widgetbaseDrawEx(wtb *widgetBase, w *WCol, colorOverride *[4
 	}
 }
 
-func (rd *Renderer) widgetbaseDraw(wtb *widgetBase, w *WCol) { rd.widgetbaseDrawEx(wtb, w, nil, false) }
+func (rd *Renderer) widgetbaseDraw(wtb *widgetBase, w *WCol) {
+	rd.widgetbaseDrawEx(wtb, w, nil, false)
+}
 
 // -- widget types (interface_widgets.cc) ------------------------------
 
 const numButPaddingFactor = 0.425
 
-func swapShade(w *WCol) { w.Shadetop, w.Shadedown = w.Shadedown, w.Shadetop }
+func swapShade(w *WCol) {
+	w.Shadetop, w.Shadedown = w.Shadedown, w.Shadetop
+}
 
 // WidgetBut is bk_widget_but.
 func (rd *Renderer) WidgetBut(w *WCol, rect Rect, state, corners int) {
@@ -812,6 +827,7 @@ func (rd *Renderer) HTMLPolyline(pts [][2]float32, c [4]float32, width float32) 
 	for i := 0; i+1 < len(pts); i++ {
 		rd.R.Line(pts[i][0], pts[i][1], pts[i+1][0], pts[i+1][1], width, c)
 	}
+
 	for i := 1; i+1 < len(pts); i++ { // round joins
 		rd.R.Circle(pts[i][0], pts[i][1], width*0.5, 0, c)
 	}
@@ -831,12 +847,14 @@ func (rd *Renderer) Checker(x, y, w, h float32) {
 	light := [4]float32{160.0 / 255, 160.0 / 255, 160.0 / 255, 1}
 	cell := FloorF(8*rd.Scale() + 0.5)
 	rd.R.FillRect(x, y, w, h, dark)
+
 	for yy := y; yy < y+h; yy += cell {
 		row := int((yy - y) / cell)
 		xx := x
 		if row&1 != 0 {
 			xx += cell
 		}
+
 		for ; xx < x+w; xx += 2 * cell {
 			rd.R.FillRect(xx, yy, min(cell, x+w-xx), min(cell, y+h-yy), light)
 		}

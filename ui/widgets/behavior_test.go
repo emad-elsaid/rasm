@@ -88,6 +88,7 @@ func TestSwatchAndMeter(t *testing.T) {
 	require.InDelta(t, -10, m.Vmin, 1e-9)
 	require.InDelta(t, 10, m.Vmax, 1e-9)
 	require.InDelta(t, 3, m.Value, 1e-9)
+
 	for key, want := range map[string]float64{"low": -2, "high": 4, "optimum": 0} {
 		gotV, ok := m.Widget.(kit.NumGetter).GetNum(key)
 		require.True(t, ok)

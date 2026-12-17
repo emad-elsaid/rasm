@@ -13,11 +13,14 @@ type meterData struct {
 	has                uint // 1 low, 2 high, 4 optimum
 }
 
-func meterOf(n *kit.Node) *meterData { return &n.Widget.(*Meter).meterData }
+func meterOf(n *kit.Node) *meterData {
+	return &n.Widget.(*Meter).meterData
+}
 
 // MeterSetNum is meter_set_num.
 func MeterSetNum(n *kit.Node, key string, v float64) bool {
 	m := meterOf(n)
+
 	switch key {
 	case "low":
 		m.low, m.has = v, m.has|1
@@ -45,6 +48,7 @@ func MeterGetNum(n *kit.Node, key string) (float64, bool) {
 	if m.has&2 != 0 {
 		high = kit.ClampD(m.high, low, hi)
 	}
+
 	switch key {
 	case "low":
 		return low, true
@@ -126,8 +130,11 @@ type Meter struct {
 func (w *Meter) SetNum(key string, v float64) bool {
 	return MeterSetNum(w.BaseWidget(), key, v)
 }
+
 func (w *Meter) GetNum(key string) (float64, bool) {
 	return MeterGetNum(w.BaseWidget(), key)
 }
 
-func (*Meter) WidgetInfo() kit.Metadata { return kit.Metadata{Name: "meter", A11yRole: kit.RoleMeter} }
+func (*Meter) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "meter", A11yRole: kit.RoleMeter}
+}

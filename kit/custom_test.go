@@ -24,17 +24,28 @@ type customTestClass struct {
 	freed any
 }
 
-func (c *customTestClass) NaturalSize() (int, int) { return c.w, c.h }
+func (c *customTestClass) NaturalSize() (int, int) {
+	return c.w, c.h
+}
+
 func (c *customTestClass) Event(_ any, _ *Node, e *CustomEvent) int {
 	c.events = append(c.events, *e)
 	return 1
 }
-func (c *customTestClass) Frame(any, *Node) { c.frames++ }
+
+func (c *customTestClass) Frame(any, *Node) {
+	c.frames++
+}
+
 func (c *customTestClass) Draw(_ any, _ *Node, _ *gpu.Raster, rect [4]int) {
 	c.draws++
 	c.drawN = rect
 }
-func (c *customTestClass) Free(data any, _ *Node) { c.frees++; c.freed = data }
+
+func (c *customTestClass) Free(data any, _ *Node) {
+	c.frees++
+	c.freed = data
+}
 
 func newCustomRig(t *testing.T, cls customTestClass, data any) (*Context, *Node, *customLog, *gpu.Raster) {
 	t.Helper()
@@ -56,6 +67,7 @@ func newCustomRig(t *testing.T, cls customTestClass, data any) (*Context, *Node,
 
 func customEvents(log *customLog, typ int) []CustomEvent {
 	var out []CustomEvent
+
 	for _, e := range log.events {
 		if e.Type == typ {
 			out = append(out, e)

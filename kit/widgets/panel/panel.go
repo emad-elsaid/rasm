@@ -59,6 +59,7 @@ func panelDragOffset(n *kit.Node) (dx, dy int) {
 // panelShift moves a subtree for a draw-time drag offset.
 func panelShift(n *kit.Node, dx, dy int) {
 	n.X += dx
+
 	n.Y += dy
 	for _, c := range n.Kids {
 		panelShift(c, dx, dy)
@@ -86,6 +87,7 @@ func panelDragDamage(n *kit.Node, places ...dragPoint) {
 	if ctx == nil {
 		return
 	}
+
 	const m = 6 // the panel outline and its text shadow
 	for _, p := range places {
 		ctx.DirtyRect(kit.R(p.X-m, p.Y-m, n.W+2*m, n.H+2*m))
@@ -153,6 +155,7 @@ func panelBodyLayout(rd *kit.Renderer, n *kit.Node, place bool) (int, int) {
 	p, gap := n.Padding, kit.StackGap(n, false)
 	y, w := 0, 0
 	inContent := false
+
 	for _, c := range n.Kids {
 		if !c.Visible() {
 			continue
@@ -192,6 +195,7 @@ func (b *panelBodyWidget) Measure(rd *kit.Renderer) (int, int) {
 	n := b.BaseWidget()
 	return panelBodyLayout(rd, n, false)
 }
+
 func (b *panelBodyWidget) Arrange(rd *kit.Renderer) {
 	n := b.BaseWidget()
 	panelBodyLayout(rd, n, true)
@@ -201,6 +205,7 @@ func (widget *Panel) Measure(rd *kit.Renderer) (int, int) {
 	n := widget.BaseWidget()
 	body := Body(n)
 	bw, bh := kit.Natural(body, rd)
+
 	hw := int(rd.TextWidth(n.Text, false)) + 3*kit.RendererOf(n).Unit()
 	for _, c := range n.Kids {
 		if c != body {
@@ -228,6 +233,7 @@ func Body(n *kit.Node) *kit.Node {
 func panelHeaderWidgetsW(rd *kit.Renderer, n *kit.Node) float32 {
 	w := float32(0)
 	count := 0
+
 	for _, c := range n.Kids {
 		if c != Body(n) {
 			cw, _ := kit.Natural(c, rd)
@@ -257,6 +263,7 @@ func (widget *Panel) Arrange(rd *kit.Renderer) {
 	if panelIsSub(n) {
 		hx += 0.7 * float32(kit.RendererOf(n).Unit())
 	}
+
 	for _, c := range n.Kids {
 		if c == Body(n) {
 			continue
@@ -296,7 +303,9 @@ func (widget *Panel) Hit(x, y int) *kit.Node {
 	return kit.Hit(Body(n), x, y)
 }
 
-func panelYInHeader(n *kit.Node, y int) bool { return y < n.Y+panelHeaderH(n) }
+func panelYInHeader(n *kit.Node, y int) bool {
+	return y < n.Y+panelHeaderH(n)
+}
 
 func panelOnGrip(n *kit.Node, x, y int) bool {
 	gw := panelGripW(n)
@@ -345,6 +354,7 @@ func panelIndex(n *kit.Node) int {
 	if n.Parent == nil {
 		return -1
 	}
+
 	for i, c := range n.Parent.Kids {
 		if c == n {
 			return i
@@ -426,6 +436,7 @@ func panelDrag(n *kit.Node, e *kit.InputEvent) int {
 		panelDragDamage(n, prev, st.drawn)
 	}
 	self, lastPanel, before := -1, -1, -1
+
 	for i, s := range p.Kids {
 		if s == n {
 			self = i
@@ -618,23 +629,32 @@ func (widget *Panel) DrawTree(rd *kit.Renderer) {
 	rd.ClipPop()
 }
 
-func panelOf(n *kit.Node) *Panel { return n.Widget.(*Panel) }
+func panelOf(n *kit.Node) *Panel {
+	return n.Widget.(*Panel)
+}
 
-func (widget *Panel) Draw(rd *kit.Renderer) { panelDraw(rd, &widget.Base) }
+func (widget *Panel) Draw(rd *kit.Renderer) {
+	panelDraw(rd, &widget.Base)
+}
+
 func (widget *Panel) Drag(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
 	return panelDrag(n, e)
 }
+
 func (widget *Panel) Release(e *kit.InputEvent) int {
 	n := widget.BaseWidget()
 	return panelRelease(n, e)
 }
 
-func panelIsPanel(n *kit.Node) bool { return kit.Is[*Panel](n) }
+func panelIsPanel(n *kit.Node) bool {
+	return kit.Is[*Panel](n)
+}
 
 // Panel: a reader opens or closes it (clicking its header toggles).
 func (widget *Panel) A11yDo(item, action int) int {
 	n := widget.BaseWidget()
+
 	switch action {
 	case kit.A11yExpand, kit.A11yCollapse:
 		panelSetOpen(n, action == kit.A11yExpand)

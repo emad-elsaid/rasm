@@ -159,6 +159,7 @@ func (ctx *Context) drawRegion(frame *renderFrame, rect Rect) {
 		track, thumb := ctx.regionScrollRects()
 		rd.ScrollerDraw(track, thumb, ctx.ScrollAlpha, false)
 	}
+
 	for _, p := range ctx.Popups {
 		DrawTree(p, rd)
 	}
@@ -180,6 +181,7 @@ func (ctx *Context) checkDamage(frame *renderFrame) {
 	r.EndFrame()
 	px := r.Pixels()
 	var missed int
+
 	for i := range partial {
 		if partial[i] != px[i] {
 			missed++

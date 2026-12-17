@@ -97,7 +97,10 @@ func TestListViewFacadeDispatch(t *testing.T) {
 	root.Add(n)
 	renamed, activated := "", -1
 	On(n, Handlers{
-		Rename:   func(_ *kit.Node, index int, text string) { renamed = text; require.Equal(t, 1, index) },
+		Rename: func(_ *kit.Node, index int, text string) {
+			renamed = text
+			require.Equal(t, 1, index)
+		},
 		Activate: func(_ *kit.Node, index int) { activated = index },
 	})
 	ctx.Deliver(n, kit.RenameEvent{N: n, Row: 1, Text: "two"})

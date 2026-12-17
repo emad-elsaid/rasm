@@ -111,6 +111,7 @@ func (h *hostState) primaryAcceptMime(o *primaryOffer, mime string) {
 	if o != h.primaryPending || h.primaryMime != "" {
 		return
 	}
+
 	switch mime {
 	case "text/plain;charset=utf-8", "UTF8_STRING", "text/plain":
 		h.primaryMime = mime

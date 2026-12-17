@@ -6,4 +6,6 @@
 
 package filebrowser
 
-func fbRenameNoReplace(from, to string) error { return fbRenameCheck(from, to) }
+func fbRenameNoReplace(from, to string) error {
+	return fbRenameCheck(from, to)
+}

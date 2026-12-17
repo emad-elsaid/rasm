@@ -26,11 +26,13 @@ func TestProgramsIncludeShowcaseAndEveryExample(t *testing.T) {
 
 	entries, err := os.ReadDir(filepath.Join(root, "docs", "examples"))
 	require.NoError(t, err)
+
 	for _, e := range entries {
 		if e.IsDir() && e.Name() != "example" {
 			require.Contains(t, byName, e.Name())
 		}
 	}
+
 	for name, pkg := range byName {
 		require.DirExists(t, filepath.Join(root, pkg), name)
 	}

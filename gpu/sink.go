@@ -59,57 +59,68 @@ func (s *FuncSink) BeginFrame(w, h int) {
 		s.BeginFrameFunc(w, h)
 	}
 }
+
 func (s *FuncSink) Scissor(x, y, w, h int) {
 	if s != nil && s.ScissorFunc != nil {
 		s.ScissorFunc(x, y, w, h)
 	}
 }
+
 func (s *FuncSink) ClearRect(x, y, w, h int, c [4]float32) {
 	if s != nil && s.ClearRectFunc != nil {
 		s.ClearRectFunc(x, y, w, h, c)
 	}
 }
+
 func (s *FuncSink) Triangles(v [][2]float32, c [][4]float32) {
 	if s != nil && s.TrianglesFunc != nil {
 		s.TrianglesFunc(v, c)
 	}
 }
+
 func (s *FuncSink) Lines(v [][2]float32, c [][4]float32) {
 	if s != nil && s.LinesFunc != nil {
 		s.LinesFunc(v, c)
 	}
 }
+
 func (s *FuncSink) Points(v [][2]float32, c [][4]float32, size float32) {
 	if s != nil && s.PointsFunc != nil {
 		s.PointsFunc(v, c, size)
 	}
 }
+
 func (s *FuncSink) Font(f string, flags int) {
 	if s != nil && s.FontFunc != nil {
 		s.FontFunc(f, flags)
 	}
 }
+
 func (s *FuncSink) MeasureText(f string, flags int, size float32, text string) (float32, bool) {
 	if s == nil || s.MeasureTextFunc == nil {
 		return 0, false
 	}
 	return s.MeasureTextFunc(f, flags, size, text)
 }
+
 func (s *FuncSink) Image(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int) {
 	if s != nil && s.ImageFunc != nil {
 		s.ImageFunc(x, y, w, h, img, src, alpha, flags)
 	}
 }
+
 func (s *FuncSink) Text(x, y float32, text string, size float32, c [4]float32) {
 	if s != nil && s.TextFunc != nil {
 		s.TextFunc(x, y, text, size, c)
 	}
 }
+
 func (s *FuncSink) Mesh(v []MeshVertex, i []uint32, tex, flags int, ox, oy float32) {
 	if s != nil && s.MeshFunc != nil {
 		s.MeshFunc(v, i, tex, flags, ox, oy)
 	}
 }
+
 func (s *FuncSink) EndFrame() {
 	if s != nil && s.EndFrameFunc != nil {
 		s.EndFrameFunc()

@@ -244,10 +244,12 @@ func (b *Backend) deviceExtensions() []string {
 	if a.enumDeviceExt(b.phys, nil, &count, &exts[0]) != 0 {
 		return names
 	}
+
 	has := map[string]bool{}
 	for _, e := range exts[:count] {
 		has[bytesToString(e.Name[:])] = true
 	}
+
 	for _, n := range dmabufExtensions {
 		if !has[n] {
 			return names
@@ -290,6 +292,7 @@ func (b *Backend) probeDmabuf() {
 	a.formatProps2(b.phys, vkFormatBGRA8UNorm, &fp)
 	b.dma.planes = map[uint64]uint32{}
 	var mods []uint64
+
 	for _, p := range props[:list.Count] {
 		// export and readback both need their format features on this tiling
 		if p.TilingFeatures&vkFormatFeatureColorAttach == 0 ||
@@ -303,6 +306,7 @@ func (b *Backend) probeDmabuf() {
 	if len(mods) == 0 {
 		return
 	}
+
 	for _, fc := range []uint32{DRMFormatARGB8888, DRMFormatXRGB8888} {
 		b.dma.formats = append(b.dma.formats, DmabufFormat{Fourcc: fc, Modifiers: slices.Clone(mods)})
 	}
@@ -360,6 +364,7 @@ func (b *Backend) hasDeviceExt(name string) bool {
 	if a.enumDeviceExt(b.phys, nil, &count, &exts[0]) != 0 {
 		return false
 	}
+
 	for _, e := range exts[:count] {
 		if bytesToString(e.Name[:]) == name {
 			return true
@@ -372,6 +377,7 @@ func (b *Backend) hasDeviceExt(name string) bool {
 // and export; nil when the device or driver cannot do it.
 func (b *Backend) DmabufFormats() []DmabufFormat {
 	b.probeDmabuf()
+
 	out := make([]DmabufFormat, len(b.dma.formats))
 	for i, f := range b.dma.formats {
 		out[i] = DmabufFormat{Fourcc: f.Fourcc, Modifiers: slices.Clone(f.Modifiers)}
@@ -407,6 +413,7 @@ func (b *Backend) NewDmabufImages(w, h, n int, fourcc uint32, modifiers []uint64
 		return nil, err
 	}
 	var out []DmabufImage
+
 	for range n {
 		t, img, err := b.newDmabufImage(w, h, fourcc, mods)
 		if err != nil {
@@ -510,6 +517,7 @@ func (b *Backend) newDmabufImage(w, h int, fourcc uint32, mods []uint64) (t *dma
 	}
 	defer func() { _ = syscall.Close(int(fd)) }()
 	out = DmabufImage{Width: w, Height: h, Fourcc: fourcc, Modifier: mp.Modifier}
+
 	for i := range nplanes {
 		var sl subresourceLayout
 		a.getImageSubresourceLayout(b.dev, t.image, &imageSubresource{AspectMask: vkMemoryPlane0Aspect << i}, &sl)
@@ -581,6 +589,7 @@ func (b *Backend) FreeDmabufImages() {
 	}
 	if b.dev != 0 && b.api.deviceReady {
 		b.api.deviceWaitIdle(b.dev)
+
 		for _, t := range b.dma.targets {
 			b.destroyDmabufTarget(t)
 		}
@@ -596,7 +605,9 @@ func (b *Backend) clearSizeErr() {
 }
 
 // Err is the sticky frame error, nil while the backend is healthy.
-func (b *Backend) Err() error { return b.err }
+func (b *Backend) Err() error {
+	return b.err
+}
 
 // ReadDmabufImage copies the pixels of exported image i into dst (the driver
 // untiles them); it is for verification, not the frame path.

@@ -42,6 +42,7 @@ func dragMime(mimes []string) string {
 			return m
 		}
 	}
+
 	for _, want := range []string{"text/plain;charset=utf-8", "UTF8_STRING", "text/plain"} {
 		for _, m := range mimes {
 			if m == want {
@@ -55,6 +56,7 @@ func dragMime(mimes []string) string {
 // parseURIList splits text/uri-list: CRLF lines, '#' comments skipped.
 func parseURIList(s string) []string {
 	var out []string
+
 	for line := range strings.SplitSeq(s, "\n") {
 		line = strings.TrimSuffix(line, "\r")
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -247,4 +249,6 @@ func (h *hostState) dragLeave() {
 }
 
 // finishDragOffer destroys a drag offer and forgets its mime types.
-func (h *hostState) finishDragOffer(offer *wl.DataOffer) { h.forgetOffer(offer) }
+func (h *hostState) finishDragOffer(offer *wl.DataOffer) {
+	h.forgetOffer(offer)
+}

@@ -13,6 +13,7 @@ import (
 // encode is the wire form of a request; args are uint32, int32 or string.
 func encode(id, opcode uint32, args ...any) []byte {
 	buf := make([]byte, 8, 8+4*len(args))
+
 	u32 := func(v uint32) {
 		buf = append(buf, 0, 0, 0, 0)
 		wl.PutUint32(buf[len(buf)-4:], v)
@@ -36,7 +37,9 @@ func encode(id, opcode uint32, args ...any) []byte {
 }
 
 // encodeString is the wire form of a request whose only argument is a string.
-func encodeString(id, opcode uint32, s string) []byte { return encode(id, opcode, s) }
+func encodeString(id, opcode uint32, s string) []byte {
+	return encode(id, opcode, s)
+}
 
 // writeString sends the encoded request (and an optional fd, < 0 for none).
 func writeString(obj wl.Proxy, opcode uint32, s string, fd int) error {

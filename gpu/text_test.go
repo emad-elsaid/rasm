@@ -71,6 +71,7 @@ func TestRunMaskShape(t *testing.T) {
 
 	// coverage exists and stays in range
 	any := false
+
 	for _, c := range run.mask {
 		require.LessOrEqual(t, c, byte(255))
 		if c != 0 {
@@ -81,6 +82,7 @@ func TestRunMaskShape(t *testing.T) {
 
 	// a glyph sits above the baseline: the 'A' has coverage there
 	top := false
+
 	for y := 0; y < run.oy; y++ {
 		for x := 0; x < run.mw; x++ {
 			if run.mask[y*run.mw+x] != 0 {
@@ -97,6 +99,7 @@ func TestDrawTextPixels(t *testing.T) {
 	require.True(t, ok)
 
 	lit := 0
+
 	for _, p := range r.Pixels() {
 		if p != 0 {
 			lit++
@@ -168,6 +171,7 @@ func TestSyntheticItalicShears(t *testing.T) {
 	require.NotNil(t, ital)
 	upper := func(run *TextRun) float64 {
 		sum, wsum := 0.0, 0.0
+
 		for y := 0; y < run.oy; y++ {
 			for x := 0; x < run.mw; x++ {
 				c := float64(run.mask[y*run.mw+x])
@@ -243,6 +247,7 @@ func TestTextClipAndAlpha(t *testing.T) {
 	r.FillRect(0, 0, 32, 16, [4]float32{0, 0, 0, 1})
 	r.DrawText(4, 12, "A", 12, [4]float32{1, 1, 1, 0.5})
 	any := false
+
 	for _, p := range r.Pixels() {
 		if p != 0 {
 			any = true
@@ -267,6 +272,7 @@ func TestMissingGlyphAdvancesAndDrawsTofu(t *testing.T) {
 	r.DrawText(4, 16, "中", 16, [4]float32{1, 1, 1, 1})
 	r.EndFrame()
 	ink := 0
+
 	for _, p := range r.Pixels() {
 		if p&0x00FFFFFF != 0 {
 			ink++
@@ -295,6 +301,7 @@ func TestKerningUsesLegacyKernOnly(t *testing.T) {
 
 func TestKernAdvanceScalesToPixels(t *testing.T) {
 	path := ""
+
 	for _, p := range []string{
 		"/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed.ttf",
 		"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
@@ -349,9 +356,11 @@ func TestTextGlyphsReconstructMask(t *testing.T) {
 
 			got := make([]byte, w*h)
 			phases := map[int]bool{}
+
 			for _, g := range glyphs {
 				require.Positive(t, g.W)
 				require.Positive(t, g.H)
+
 				phases[g.Phase] = true
 				for y := 0; y < g.H; y++ {
 					for x := 0; x < g.W; x++ {

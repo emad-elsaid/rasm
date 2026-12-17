@@ -64,5 +64,11 @@ type Radio struct{ kit.Base }
 func (*Radio) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "radio", A11yRole: kit.RoleRadio, Flags: kit.ClsInteractive}
 }
-func (b *Radio) Press(e *kit.InputEvent) int { return radioPress(b.BaseWidget(), e) }
-func (b *Radio) ToText() (string, bool)      { return radioToText(b.BaseWidget()) }
+
+func (b *Radio) Press(e *kit.InputEvent) int {
+	return radioPress(b.BaseWidget(), e)
+}
+
+func (b *Radio) ToText() (string, bool) {
+	return radioToText(b.BaseWidget())
+}

@@ -27,6 +27,7 @@ func main() {
 	kit.SetFont("monospace")
 	e := newEditor()
 	defer e.app.Close()
+
 	for i, path := range os.Args[1:] {
 		if i == 1 && e.active.doc.path != "" {
 			screen.SplitArea(e.active.area, screen.AxisV, .51)
@@ -81,6 +82,7 @@ func newEditor() *editor {
 		e.message, e.discard, tool("X", "Dismiss", func() { e.notice.SetVisible(false) }))
 	e.app = ui.NewWith("Text Editor", [2]int{1120, 720}, ui.AppOpts{Padding: new(0), Spacing: new(0)}, e.screen, e.notice)
 	e.addPane(first)
+
 	e.shortcuts = map[string]func(){
 		"ctrl+n":       func() { e.blank(e.active) },
 		"ctrl+o":       func() { e.pick(e.active, kit.FBModeOpen) },
@@ -146,6 +148,7 @@ func (e *editor) addPane(a *kit.Node) {
 	}, menus.MenuButtonOpts{Icon: "TEXT"})
 	p.title = widgets.Button("", widgets.ButtonOpts{Icon: "DOWNARROW_HLT", OnClick: func() {
 		var items []menus.MenuItem
+
 		for _, d := range e.docs {
 			name := d.path
 			if name == "" {

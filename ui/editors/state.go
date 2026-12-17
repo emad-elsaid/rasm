@@ -16,9 +16,13 @@ type leafState struct {
 	curveChannels []string
 }
 
-func leafOf(n *kit.Node) *leafState { return core.ExtOf[leafState](n) }
+func leafOf(n *kit.Node) *leafState {
+	return core.ExtOf[leafState](n)
+}
 
-func setLeaf(n *kit.Node, s *leafState) { core.SetExtMerged(n, s, (*leafState).merge) }
+func setLeaf(n *kit.Node, s *leafState) {
+	core.SetExtMerged(n, s, (*leafState).merge)
+}
 
 func (s *leafState) merge(o *leafState) {
 	if o.rampNotify != nil {

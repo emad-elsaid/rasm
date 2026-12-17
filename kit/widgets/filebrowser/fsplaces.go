@@ -32,6 +32,7 @@ func fbOSReadDir(f *fileBrowser) bool {
 	if err != nil && err != io.EOF {
 		f.err = "Error reading directory" // the listing keeps what was read
 	}
+
 	for _, name := range names {
 		if name == "." || name == ".." {
 			continue
@@ -104,6 +105,7 @@ func xdgUserDirs(home string) map[string]string {
 	}
 	defer func() { _ = fp.Close() }()
 	dirs := map[string]string{}
+
 	sc := bufio.NewScanner(fp)
 	for sc.Scan() {
 		key, v, ok := strings.Cut(sc.Text(), "=")
@@ -124,6 +126,7 @@ func xdgUserDirs(home string) map[string]string {
 func readUserDirs(f *fileBrowser, home string) {
 	xdg := xdgUserDirs(home)
 	fbPlaceAdd(f, FBCatSystem, home, "Home", "HOME", false)
+
 	for _, d := range fbUserDirsForOS() {
 		p, ok := xdg[d.xdgKey]
 		if !ok || d.xdgKey == "" {
@@ -146,6 +149,7 @@ func mountUnescape(s string) string {
 		return s
 	}
 	var b strings.Builder
+
 	for i := 0; i < len(s); i++ {
 		if s[i] == '\\' && i+3 < len(s) &&
 			s[i+1] >= '0' && s[i+1] <= '7' &&
@@ -164,12 +168,14 @@ func mountUnescape(s string) string {
 // snap loop devices; macOS reads /Volumes. Other BSDs fall back to "/".
 func readVolumes(f *fileBrowser) bool {
 	found := false
+
 	switch runtime.GOOS {
 	case "linux":
 		data, err := os.ReadFile("/proc/mounts")
 		if err != nil {
 			return false
 		}
+
 		for line := range strings.SplitSeq(string(data), "\n") {
 			fields := strings.Fields(line)
 			if len(fields) < 2 {
@@ -187,6 +193,7 @@ func readVolumes(f *fileBrowser) bool {
 		d, err := os.Open("/Volumes")
 		if err == nil {
 			defer func() { _ = d.Close() }()
+
 			names, _ := d.Readdirnames(-1)
 			for _, name := range names {
 				if name == "" || name[0] == '.' {
@@ -245,6 +252,7 @@ func fbPlaceAdd(f *fileBrowser, cat FBCategory, path, label, icon string, sorted
 	if fbPlaceFind(f, cat, p) >= 0 {
 		return
 	}
+
 	at := len(f.places[cat])
 	for sorted && at > 0 && core.StrcasecmpNatural(f.places[cat][at-1].Path, p) > 0 {
 		at--
@@ -274,6 +282,7 @@ func fbReadBookmarks(f *fileBrowser) error {
 	sc.Buffer(make([]byte, 4096), 1<<20)
 	cat := -1
 	label := ""
+
 	for sc.Scan() {
 		line := sc.Text()
 		switch {
@@ -309,9 +318,11 @@ func fbWriteBookmarks(f *fileBrowser) error {
 	if err := os.MkdirAll(filepath.Dir(f.bookmarksPath), 0o755); err != nil {
 		return err
 	}
+
 	var b strings.Builder
 	for c := FBCatBookmarks; c <= FBCatRecent; c++ {
 		b.WriteString(fbSections[c] + "\n")
+
 		for _, p := range f.places[c] {
 			if strings.ContainsAny(p.Path, "\r\n") {
 				continue
@@ -367,6 +378,7 @@ func fbAddRecent(f *fileBrowser, dir string) {
 		fbPlaceRemove(f, FBCatRecent, old)
 	}
 	fbPlaceInsert(f, FBCatRecent, 0, dir, "", fbSectionIcons[FBCatRecent])
+
 	for len(f.places[FBCatRecent]) > fbRecentMax {
 		fbPlaceRemove(f, FBCatRecent, len(f.places[FBCatRecent])-1)
 	}

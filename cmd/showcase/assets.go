@@ -122,6 +122,7 @@ func writeGIF(path string) error {
 func encodeGIF(wr io.Writer) error {
 	const w, h, frames = 320, 120, 18
 	delays := make([]int, frames)
+
 	out := make([]*image.Paletted, frames)
 	for f := range frames {
 		delays[f] = 7
@@ -129,6 +130,7 @@ func encodeGIF(wr io.Writer) error {
 		frame := image.NewPaletted(image.Rect(0, 0, w, h), pal)
 		t := float64(f) / float64(frames)
 		cx := 40 + t*float64(w-80)
+
 		cy := float64(h)/2 + 45*math.Sin(t*2*math.Pi)
 		for y := range h {
 			for x := range w {

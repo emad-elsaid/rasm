@@ -70,7 +70,10 @@ func TestWaitConfigureTimesOutBeforeReader(t *testing.T) {
 	h := &hostState{display: display, pendingFD: -1}
 	win := &Window{host: h}
 	done := make(chan struct{})
-	go func() { h.waitConfigure(win); close(done) }()
+	go func() {
+		h.waitConfigure(win)
+		close(done)
+	}()
 	select {
 	case <-done:
 	case <-time.After(3 * time.Second):
@@ -90,12 +93,14 @@ func TestDmabufPresentCloseStress(t *testing.T) {
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
+
 		for range 1000 {
 			win.host.presentDmabuf(win, &dmabufSet{}, 0)
 		}
 	}()
 	go func() {
 		defer wg.Done()
+
 		for range 1000 {
 			win.mu.Lock()
 			win.vkBack = nil

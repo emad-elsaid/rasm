@@ -33,6 +33,7 @@ func TestParseLimitsAndErrors(t *testing.T) {
 		_, err = Parse([]byte(strings.Repeat(brackets[0], 33) + "0" + strings.Repeat(brackets[1], 33)))
 		require.ErrorContains(t, err, "nested too deeply")
 	}
+
 	for _, text := range []string{"", `{"x":`, `[1,]`, `1 2`} {
 		t.Run(text, func(t *testing.T) {
 			_, err := Parse([]byte(text))
@@ -92,6 +93,7 @@ func TestParseValueLimit(t *testing.T) {
 	obj := func(n int) []byte {
 		var b strings.Builder
 		b.WriteString("{")
+
 		for i := range n {
 			if i > 0 {
 				b.WriteString(",")
@@ -140,6 +142,7 @@ func FuzzParse(f *testing.F) {
 			if d > depth {
 				depth = d
 			}
+
 			switch v.Kind {
 			case Number:
 				require.False(t, math.IsInf(v.Num, 0) || math.IsNaN(v.Num))

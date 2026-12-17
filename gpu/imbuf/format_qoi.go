@@ -68,6 +68,7 @@ func decodeQOI(d []byte) *ImBuf {
 	c := [4]byte{0, 0, 0, 255}
 	p := 14
 	n := h.w * h.h
+
 	run := 0
 	for i := range n {
 		if run > 0 {
@@ -79,6 +80,7 @@ func decodeQOI(d []byte) *ImBuf {
 			b1 := d[p]
 			p++
 			cache := true
+
 			switch b1 {
 			case 0xFE: // RGB: alpha is unchanged
 				if p+3 > len(d) {

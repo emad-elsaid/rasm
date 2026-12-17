@@ -131,10 +131,14 @@ type Backend struct {
 }
 
 // onClose registers a destroyer; dispose runs them in reverse order.
-func (b *Backend) onClose(f func()) { b.cleanup = append(b.cleanup, f) }
+func (b *Backend) onClose(f func()) {
+	b.cleanup = append(b.cleanup, f)
+}
 
 // New creates a headless Vulkan backend with the default config.
-func New() (*Backend, error) { return NewWithConfig(Config{}) }
+func New() (*Backend, error) {
+	return NewWithConfig(Config{})
+}
 
 // NewWithConfig creates the instance, device and pipeline, then probes the
 // optional headless surface. The frame size comes from Sink.BeginFrame.
@@ -261,18 +265,26 @@ func (b *Backend) initSink() {
 }
 
 // Sink returns the callbacks to install with gpu.Raster.AttachSink.
-func (b *Backend) Sink() gpu.Sink { return b.sink }
+func (b *Backend) Sink() gpu.Sink {
+	return b.sink
+}
 
 // Info returns the device identity of the live instance.
-func (b *Backend) Info() Info { return b.info }
+func (b *Backend) Info() Info {
+	return b.info
+}
 
 // FrameSize returns the offscreen target size of the last frame.
-func (b *Backend) FrameSize() (int, int) { return b.fw, b.fh }
+func (b *Backend) FrameSize() (int, int) {
+	return b.fw, b.fh
+}
 
 var _ gpu.Presenter = (*Backend)(nil)
 
 // Close releases every Vulkan object and turns the Sink into a no-op.
-func (b *Backend) Close() { b.dispose() }
+func (b *Backend) Close() {
+	b.dispose()
+}
 
 // dispose runs the registered destroyers in reverse; safe to call twice.
 func (b *Backend) dispose() {
@@ -286,6 +298,7 @@ func (b *Backend) dispose() {
 	if b.dev != 0 && b.api.deviceReady {
 		b.api.deviceWaitIdle(b.dev)
 	}
+
 	for _, v := range slices.Backward(b.cleanup) {
 		v()
 	}

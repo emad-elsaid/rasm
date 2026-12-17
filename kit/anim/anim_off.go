@@ -193,7 +193,9 @@ type Stagger struct {
 }
 
 // Available is BK_anim_available.
-func Available() bool { return false }
+func Available() bool {
+	return false
+}
 
 // ParseEase is BK_ease_parse.
 func ParseEase(name string) (ease Ease, ok bool) {
@@ -202,10 +204,14 @@ func ParseEase(name string) (ease Ease, ok bool) {
 }
 
 // Eval is BK_ease_eval.
-func (e *Ease) Eval(t float32) float32 { return t }
+func (e *Ease) Eval(t float32) float32 {
+	return t
+}
 
 // EaseKindBezier is BK_ease_bezier.
-func EaseBezier(x1, y1, x2, y2 float32) Ease { return Ease{} }
+func EaseBezier(x1, y1, x2, y2 float32) Ease {
+	return Ease{}
+}
 
 // EasePoints is BK_ease_points.
 func EasePoints(xy [][2]float32) (ease Ease, ok bool) {
@@ -220,16 +226,24 @@ func EasePath(path string) (ease Ease, ok bool) {
 }
 
 // EaseRegister is BK_ease_register.
-func EaseRegister(name string, e *Ease) bool { return false }
+func EaseRegister(name string, e *Ease) bool {
+	return false
+}
 
 // DefaultSpring is BK_spring_default.
-func DefaultSpring() Spring { return Spring{} }
+func DefaultSpring() Spring {
+	return Spring{}
+}
 
 // SpringBounce is BK_spring_bounce.
-func SpringBounce(bounce, visualDuration float32) Spring { return DefaultSpring() }
+func SpringBounce(bounce, visualDuration float32) Spring {
+	return DefaultSpring()
+}
 
 // SpringDuration is BK_spring_duration.
-func SpringDuration(duration, bounce, velocity, mass float32) Spring { return DefaultSpring() }
+func SpringDuration(duration, bounce, velocity, mass float32) Spring {
+	return DefaultSpring()
+}
 
 // Eval returns position and velocity after t seconds.
 func (s *Spring) Eval(from, to float32, t float64) (pos, vel float32) {
@@ -237,16 +251,24 @@ func (s *Spring) Eval(from, to float32, t float64) (pos, vel float32) {
 }
 
 // Settle is BK_spring_settle.
-func (s *Spring) Settle(from, to float32) float64 { return 0.0 }
+func (s *Spring) Settle(from, to float32) float64 {
+	return 0.0
+}
 
 // DefaultInertia is BK_inertia_default.
-func DefaultInertia(velocity float32) Inertia { return Inertia{Velocity: velocity} }
+func DefaultInertia(velocity float32) Inertia {
+	return Inertia{Velocity: velocity}
+}
 
 // Prop is BK_anim_prop.
-func Prop(name string) int { return 0 }
+func Prop(name string) int {
+	return 0
+}
 
 // PropName is BK_anim_prop_name.
-func PropName(prop int) string { return "" }
+func PropName(prop int) string {
+	return ""
+}
 
 // ParseValue is BK_anim_parse_value.
 func ParseValue(text string) (value [4]float32, unit, relative int, ok bool) {
@@ -255,13 +277,19 @@ func ParseValue(text string) (value [4]float32, unit, relative int, ok bool) {
 }
 
 // DefaultMotionVars is BK_motion_vars_default.
-func DefaultMotionVars() MotionVars { return MotionVars{} }
+func DefaultMotionVars() MotionVars {
+	return MotionVars{}
+}
 
 // ClampRepeat is BK_motion_clamp_repeat.
-func ClampRepeat(repeat float64) int { return 0 }
+func ClampRepeat(repeat float64) int {
+	return 0
+}
 
 // Normalize is BK_motion_vars_check.
-func (v *MotionVars) Normalize() bool { return true }
+func (v *MotionVars) Normalize() bool {
+	return true
+}
 
 // MotionDefaults is BK_motion_vars_motion_defaults.
 func MotionDefaults(nkeys int, custom bool) (duration float64, ease Ease) {
@@ -285,10 +313,14 @@ func Timeline(vars *MotionVars) *Motion {
 }
 
 // Add is BK_timeline_add.
-func (tl *Motion) Add(child *Motion, pos string) float64 { return 0.0 }
+func (tl *Motion) Add(child *Motion, pos string) float64 {
+	return 0.0
+}
 
 // Label is BK_timeline_label.
-func (tl *Motion) Label(name, pos string) float64 { return 0.0 }
+func (tl *Motion) Label(name, pos string) float64 {
+	return 0.0
+}
 
 // Call is BK_timeline_call.
 func (tl *Motion) Call(fn MotionFn, cleanup func(), pos string) float64 {
@@ -299,7 +331,9 @@ func (tl *Motion) Call(fn MotionFn, cleanup func(), pos string) float64 {
 }
 
 // LabelTime is BK_timeline_label_time.
-func (tl *Motion) LabelTime(name string) float64 { return -1.0 }
+func (tl *Motion) LabelTime(name string) float64 {
+	return -1.0
+}
 
 // StaggerOffsets is BK_stagger.
 func StaggerOffsets(s *Stagger, count int) []float64 {
@@ -325,16 +359,24 @@ func (m *Motion) Reverse() {}
 func (m *Motion) Restart() {}
 
 // Seek is BK_motion_seek.
-func (m *Motion) Seek(time float64) bool { return true }
+func (m *Motion) Seek(time float64) bool {
+	return true
+}
 
 // SetProgress is BK_motion_set_progress.
-func (m *Motion) SetProgress(progress float64) bool { return true }
+func (m *Motion) SetProgress(progress float64) bool {
+	return true
+}
 
 // SetTotalProgress is BK_motion_set_total_progress.
-func (m *Motion) SetTotalProgress(progress float64) bool { return true }
+func (m *Motion) SetTotalProgress(progress float64) bool {
+	return true
+}
 
 // SetTimeScale is BK_motion_set_time_scale.
-func (m *Motion) SetTimeScale(scale float64) bool { return true }
+func (m *Motion) SetTimeScale(scale float64) bool {
+	return true
+}
 
 // Complete is BK_motion_complete.
 func (m *Motion) Complete() {}
@@ -343,34 +385,54 @@ func (m *Motion) Complete() {}
 func (m *Motion) Kill() {}
 
 // Active is BK_motion_is_active.
-func (m *Motion) Active() bool { return false }
+func (m *Motion) Active() bool {
+	return false
+}
 
 // Paused is BK_motion_paused.
-func (m *Motion) Paused() bool { return false }
+func (m *Motion) Paused() bool {
+	return false
+}
 
 // Reversed is BK_motion_reversed.
-func (m *Motion) Reversed() bool { return false }
+func (m *Motion) Reversed() bool {
+	return false
+}
 
 // Time is BK_motion_time.
-func (m *Motion) Time() float64 { return 0.0 }
+func (m *Motion) Time() float64 {
+	return 0.0
+}
 
 // TotalTime is BK_motion_total_time.
-func (m *Motion) TotalTime() float64 { return 0.0 }
+func (m *Motion) TotalTime() float64 {
+	return 0.0
+}
 
 // Duration is BK_motion_duration.
-func (m *Motion) Duration() float64 { return 0.0 }
+func (m *Motion) Duration() float64 {
+	return 0.0
+}
 
 // TotalDuration is BK_motion_total_duration.
-func (m *Motion) TotalDuration() float64 { return 0.0 }
+func (m *Motion) TotalDuration() float64 {
+	return 0.0
+}
 
 // Progress is BK_motion_progress.
-func (m *Motion) Progress() float64 { return 1.0 }
+func (m *Motion) Progress() float64 {
+	return 1.0
+}
 
 // TimeScale is BK_motion_time_scale.
-func (m *Motion) TimeScale() float64 { return 1.0 }
+func (m *Motion) TimeScale() float64 {
+	return 1.0
+}
 
 // Velocity is BK_motion_velocity.
-func (m *Motion) Velocity(prop int) float32 { return 0.0 }
+func (m *Motion) Velocity(prop int) float32 {
+	return 0.0
+}
 
 // Retain is BK_motion_retain.
 func (m *Motion) Retain() {}
@@ -379,16 +441,22 @@ func (m *Motion) Retain() {}
 func (m *Motion) Release() {}
 
 // Tick is BK_anim_tick.
-func Tick(now float64) bool { return false }
+func Tick(now float64) bool {
+	return false
+}
 
 // Active is BK_anim_active.
-func Active() bool { return false }
+func Active() bool {
+	return false
+}
 
 // SetReducedMotion is BK_anim_set_reduced_motion.
 func SetReducedMotion(on bool) {}
 
 // ReducedMotion is BK_anim_reduced_motion.
-func ReducedMotion() bool { return false }
+func ReducedMotion() bool {
+	return false
+}
 
 // SetTimeScale is BK_anim_set_time_scale.
 func SetTimeScale(scale float64) {}
@@ -406,7 +474,9 @@ func SetHostClock(on bool) {}
 func SetClock(now func() float64) {}
 
 // HostClock is BK_anim_host_clock.
-func HostClock() bool { return false }
+func HostClock() bool {
+	return false
+}
 
 // SetWake is BK_anim_set_wake.
 func SetWake(wake func()) {}

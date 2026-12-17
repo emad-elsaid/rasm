@@ -94,6 +94,7 @@ func (h *hostState) runDueTimers() {
 	h.initMu.Lock()
 	windows := append([]*Window(nil), h.windows...)
 	h.initMu.Unlock()
+
 	for _, win := range windows {
 		win.mu.Lock()
 		if !win.open {
@@ -101,6 +102,7 @@ func (h *hostState) runDueTimers() {
 			continue
 		}
 		var due []windowTimer
+
 		for i := range win.timers {
 			t := &win.timers[i]
 			if t.id != 0 && !t.due.After(now) {
@@ -110,6 +112,7 @@ func (h *hostState) runDueTimers() {
 		}
 		cb := win.cb
 		win.mu.Unlock()
+
 		for _, t := range due {
 			win.mu.Lock()
 			open := win.open
@@ -135,6 +138,7 @@ func (h *hostState) nextWait() float64 {
 	h.initMu.Lock()
 	windows := append([]*Window(nil), h.windows...)
 	h.initMu.Unlock()
+
 	for _, win := range windows {
 		win.mu.Lock()
 		if !win.open {
@@ -152,6 +156,7 @@ func (h *hostState) nextWait() float64 {
 				wait = d
 			}
 		}
+
 		for i := range win.timers {
 			if win.timers[i].id != 0 {
 				d := max(0.0, float64(win.timers[i].due.Sub(now))/1e6)
@@ -176,6 +181,7 @@ func (h *hostState) runRepeat() {
 	if h.repeatKey == 0 || h.keyboardWin == nil || h.repeatRate <= 0 {
 		return
 	}
+
 	t := time.Now()
 	for h.repeatKey != 0 && !t.Before(h.repeatDue) {
 		h.sendKey(h.keyboardWin, h.repeatKey, true)

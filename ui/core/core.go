@@ -34,7 +34,9 @@ const (
 type Color = kit.Color
 
 // Color3 is an opaque RGB color.
-func Color3(r, g, b float32) Color { return Color{r, g, b, 1} }
+func Color3(r, g, b float32) Color {
+	return Color{r, g, b, 1}
+}
 
 // Opts is the property set every component shares.
 type Opts struct {
@@ -120,6 +122,7 @@ func NewStack[T kit.Widget](make func() T, o StackOpts, children []*kit.Node) *k
 	if o.Padding != 0 {
 		n.SetPadding(o.Padding)
 	}
+
 	for _, c := range children {
 		n.Add(c)
 	}

@@ -22,8 +22,10 @@ import (
 func requireStops(t *testing.T, want, got []ColorStop) {
 	t.Helper()
 	require.Len(t, got, len(want))
+
 	for i := range want {
 		require.InDelta(t, want[i].Pos, got[i].Pos, 1e-6)
+
 		for c := range want[i].Color {
 			require.InDelta(t, want[i].Color[c], got[i].Color[c], 1e-6)
 		}
@@ -33,6 +35,7 @@ func requireStops(t *testing.T, want, got []ColorStop) {
 func requirePoints(t *testing.T, want, got []CurvePoint) {
 	t.Helper()
 	require.Len(t, got, len(want))
+
 	for i := range want {
 		require.InDelta(t, want[i].X, got[i].X, 1e-6)
 		require.InDelta(t, want[i].Y, got[i].Y, 1e-6)
@@ -156,6 +159,7 @@ func TestCurveMappingMappingAndPoints(t *testing.T) {
 	require.Equal(t, []string{"C", "R", "G"}, CurveChannels(curve))
 	require.Equal(t, "C", CurveChannel(curve))
 	requirePoints(t, peak, CurvePoints(curve))
+
 	for _, ch := range []string{"C", "R", "G"} {
 		requirePoints(t, peak, CurvePointsFor(curve, ch))
 	}
@@ -318,6 +322,7 @@ func rectNonZero(r *gpu.Raster, n *kit.Node) int {
 		y1 = r.Height()
 	}
 	count := 0
+
 	for y := y0; y < y1; y++ {
 		for x := x0; x < x1; x++ {
 			if r.Pixels()[y*r.Width()+x] != 0 {
@@ -334,6 +339,7 @@ func TestColorRampAddStopAt(t *testing.T) {
 	stops := ColorRampStops(n)
 	require.Len(t, stops, 3)
 	found := false
+
 	for _, st := range stops {
 		if st.Pos == 0.25 {
 			found = true
@@ -368,6 +374,7 @@ func TestCurveMappingChannelCap(t *testing.T) {
 			if n > 1 {
 				require.Equal(t, want, curve.Kids[0].Kids[0].Items.V)
 			}
+
 			for i, ch := range want {
 				pts := []CurvePoint{{X: 0, Y: float64(i) / 10}, {X: 1, Y: 1}}
 				SetCurvePointsFor(curve, ch, pts)

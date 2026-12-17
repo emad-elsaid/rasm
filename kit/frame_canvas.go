@@ -91,11 +91,17 @@ type Canvas struct {
 	data canvasData
 }
 
-func (*Canvas) WidgetInfo() Metadata { return Metadata{Name: "canvas", Caps: CapCanvas} }
+func (*Canvas) WidgetInfo() Metadata {
+	return Metadata{Name: "canvas", Caps: CapCanvas}
+}
 
-func (w *Canvas) Destroy() { w.data = canvasData{} }
+func (w *Canvas) Destroy() {
+	w.data = canvasData{}
+}
 
-func canvasOf(n *Node) *canvasData { return &n.Widget.(*Canvas).data }
+func canvasOf(n *Node) *canvasData {
+	return &n.Widget.(*Canvas).data
+}
 
 // canvasFind is canvas_find: the item's position, -1 when absent.
 func canvasFind(d *canvasData, id int) int {
@@ -118,6 +124,7 @@ func pixmapFromRGBA(rgba []byte, iw, ih int) *gpu.Pixmap {
 	if iw <= 0 || ih <= 0 || len(rgba) < iw*ih*4 {
 		return nil
 	}
+
 	px := make([]uint32, iw*ih)
 	for i := 0; i < iw*ih; i++ {
 		a := uint32(rgba[4*i+3])
@@ -201,6 +208,7 @@ func (rd *Renderer) citemBBoxEx(ci *cItem, b *[4]float32, tight bool) bool {
 	if len(p) < 2 {
 		return false
 	}
+
 	x0, x1, y0, y1 := p[0], p[0], p[1], p[1]
 	for k := 2; k+1 < len(p); k += 2 {
 		x0 = min(x0, p[k])
@@ -322,10 +330,14 @@ func (rd *Renderer) canvasStore(n *Node, item *CanvasItem, replace bool) {
 }
 
 // CanvasSetItem is BK_canvas_set_item: insert or replace by id.
-func CanvasSetItem(n *Node, item *CanvasItem) { RendererOf(n).canvasStore(n, item, true) }
+func CanvasSetItem(n *Node, item *CanvasItem) {
+	RendererOf(n).canvasStore(n, item, true)
+}
 
 // CanvasAddItem is BK_canvas_add_item: no id lookup.
-func CanvasAddItem(n *Node, item *CanvasItem) { RendererOf(n).canvasStore(n, item, false) }
+func CanvasAddItem(n *Node, item *CanvasItem) {
+	RendererOf(n).canvasStore(n, item, false)
+}
 
 // citemImageSame replaces citem_image_same. The C compares the source
 // file's path; Go has no src decoding (ARCHITECTURE deviation 40), so a
@@ -350,6 +362,7 @@ func citemSame(c *cItem, it *CanvasItem) bool {
 		o.Text != it.Text {
 		return false
 	}
+
 	for k := range o.Coords {
 		if o.Coords[k] != it.Coords[k] {
 			return false
@@ -387,6 +400,7 @@ func CanvasTruncate(n *Node, count int) {
 		return
 	}
 	d := canvasOf(n)
+
 	rd := RendererOf(n)
 	for i := max(0, count); i < len(d.items); i++ {
 		rd.canvasDamage(n, &d.items[i])
@@ -414,6 +428,7 @@ func CanvasDelete(n *Node, id int) {
 		Invalidate(n)
 		return
 	}
+
 	for {
 		i := canvasFind(d, id)
 		if i < 0 {
@@ -453,7 +468,9 @@ func CanvasRaise(n *Node, id int, toTop bool) {
 }
 
 // CanvasCount is BK_canvas_count.
-func CanvasCount(n *Node) int { return len(canvasOf(n).items) }
+func CanvasCount(n *Node) int {
+	return len(canvasOf(n).items)
+}
 
 func (w *Canvas) Measure(rd *Renderer) (int, int) {
 	return 10 * rd.Unit(), 5 * rd.Unit()
@@ -504,6 +521,7 @@ func (rd *Renderer) canvasItemDraw(ci *cItem, ox, oy float32) {
 		lw = 1
 	}
 	fill := it.Fill[3] > 0
+
 	outline := it.Outline[3] > 0
 	switch it.Type {
 	case ItemRect, ItemRoundrect:
@@ -591,6 +609,7 @@ func (rd *Renderer) canvasItemDraw(ci *cItem, ox, oy float32) {
 		const seg = 48
 		var pts [seg + 2][2]float32
 		pts[0] = [2]float32{cx, cy}
+
 		for k := 0; k <= seg; k++ {
 			a := (it.Start + it.Extent*float32(k)/seg) * 3.14159265 / 180
 			pts[k+1] = [2]float32{cx + rx*float32(math.Cos(float64(a))),
@@ -644,6 +663,7 @@ func (w *Canvas) Draw(rd *Renderer) {
 	clip := rd.Clip
 	region := max(0, clip[2]-clip[0]) * max(0, clip[3]-clip[1])
 	small := region*4 < n.W*n.H // a damage rectangle, not the canvas
+
 	for i := range d.items {
 		ci := &d.items[i]
 		it := &ci.it
@@ -695,6 +715,7 @@ func canvasHit(n *Node, x, y int) *Node {
 	px := float32(x - (n.X - n.ScrollX))
 	py := float32(y - (n.Y - n.Scroll))
 	rd := RendererOf(n)
+
 	for i := len(d.items) - 1; i >= 0; i-- {
 		it := &d.items[i].it
 		var b [4]float32
@@ -718,9 +739,17 @@ func (w *Canvas) SetNum(key string, v float64) bool {
 	return false
 }
 
-func (w *Canvas) DrawTree(rd *Renderer) { n := w.BaseWidget(); rd.frameDrawTree(n) }
+func (w *Canvas) DrawTree(rd *Renderer) {
+	n := w.BaseWidget()
+	rd.frameDrawTree(n)
+}
 
-func (w *Canvas) Hit(x, y int) *Node { n := w.BaseWidget(); return canvasHit(n, x, y) }
+func (w *Canvas) Hit(x, y int) *Node {
+	n := w.BaseWidget()
+	return canvasHit(n, x, y)
+}
 
 // CanvasSetHitItems makes each canvas item pickable.
-func CanvasSetHitItems(n *Node, on bool) { SetPropNum(n, "hititems", Btof(on)) }
+func CanvasSetHitItems(n *Node, on bool) {
+	SetPropNum(n, "hititems", Btof(on))
+}

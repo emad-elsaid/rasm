@@ -21,7 +21,10 @@ func (*touchbot) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "touchbot", Flags: kit.ClsInteractive}
 }
 
-func (c *touchbot) Press(*kit.InputEvent) int { *c.pressed++; return 1 }
+func (c *touchbot) Press(*kit.InputEvent) int {
+	*c.pressed++
+	return 1
+}
 
 func TestWindowTouchForwards(t *testing.T) {
 	pressed := 0

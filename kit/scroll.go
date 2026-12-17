@@ -19,7 +19,9 @@ func (rd *Renderer) scrollContentH(n *Node) int {
 	return h
 }
 
-func (rd *Renderer) scrollMax(n *Node) int { return max(0, rd.scrollContentH(n)-n.H) }
+func (rd *Renderer) scrollMax(n *Node) int {
+	return max(0, rd.scrollContentH(n)-n.H)
+}
 
 // scrollLaneW is the reserved scrollbar lane: only while the content scrolls.
 // scrollArrange decides it at the full width, so the lane cannot feed back
@@ -171,7 +173,9 @@ func (rd *Renderer) scrollDrawTree(n *Node) {
 
 // -- the stand-alone scrollbar ----------------------------------------
 
-func sbVertical(n *Node) bool { return n.Flags&NFVertical != 0 }
+func sbVertical(n *Node) bool {
+	return n.Flags&NFVertical != 0
+}
 
 func (w *Scrollbar) Measure(rd *Renderer) (int, int) {
 	n := w.BaseWidget()
@@ -315,11 +319,20 @@ func (*Scrollbar) WidgetInfo() Metadata {
 	return Metadata{Name: "scrollbar", A11yRole: RoleScrollBar, Flags: ClsInteractive | ClsDrags}
 }
 
-func (w *Scroll) Arrange(rd *Renderer) { n := w.BaseWidget(); rd.scrollArrange(n) }
+func (w *Scroll) Arrange(rd *Renderer) {
+	n := w.BaseWidget()
+	rd.scrollArrange(n)
+}
 
-func (w *Scroll) DrawTree(rd *Renderer) { n := w.BaseWidget(); rd.scrollDrawTree(n) }
+func (w *Scroll) DrawTree(rd *Renderer) {
+	n := w.BaseWidget()
+	rd.scrollDrawTree(n)
+}
 
-func (w *Scroll) Hit(x, y int) *Node { n := w.BaseWidget(); return scrollHit(n, x, y) }
+func (w *Scroll) Hit(x, y int) *Node {
+	n := w.BaseWidget()
+	return scrollHit(n, x, y)
+}
 
 func (w *Scroll) Wheel(e *InputEvent) int {
 	return scrollWheel(w.BaseWidget(), e)
@@ -336,7 +349,10 @@ type Scrollbar struct {
 	DragStart float64
 }
 
-func (w *Scrollbar) Wheel(e *InputEvent) int { n := w.BaseWidget(); return sbWheel(n, e) }
+func (w *Scrollbar) Wheel(e *InputEvent) int {
+	n := w.BaseWidget()
+	return sbWheel(n, e)
+}
 
 func (w *Scrollbar) SetNum(key string, v float64) bool {
 	n := w.BaseWidget()
@@ -348,6 +364,10 @@ func (w *Scrollbar) GetNum(key string) (float64, bool) {
 	return ScrollbarGetNum(n, key)
 }
 
-func scrollOf(n *Node) *Scroll { return n.Widget.(*Scroll) }
+func scrollOf(n *Node) *Scroll {
+	return n.Widget.(*Scroll)
+}
 
-func scrollbarOf(n *Node) *Scrollbar { return n.Widget.(*Scrollbar) }
+func scrollbarOf(n *Node) *Scrollbar {
+	return n.Widget.(*Scrollbar)
+}

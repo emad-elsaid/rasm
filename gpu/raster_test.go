@@ -13,7 +13,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func px(r *Raster, x, y int) uint32 { return r.Pixels()[y*r.Width()+x] }
+func px(r *Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
+}
 
 func TestBlendRounding(t *testing.T) {
 	// upstream's own invariant: 60% black over white is 102, as a browser makes it

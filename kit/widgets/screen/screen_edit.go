@@ -210,17 +210,28 @@ func areaGetorientation(saA, saB *areaData) int {
 	return dirNone
 }
 
-func areaJointolenceX(rd *kit.Renderer) float32 { return areaMinX * rd.Scale() }
-func areaJointolenceY(rd *kit.Renderer) float32 { return headerYUnscaled * rd.Scale() }
+func areaJointolenceX(rd *kit.Renderer) float32 {
+	return areaMinX * rd.Scale()
+}
 
-func dirIsVertical(dir int) bool   { return dir == dirN || dir == dirS }
-func dirIsHorizontal(dir int) bool { return dir == dirW || dir == dirE }
+func areaJointolenceY(rd *kit.Renderer) float32 {
+	return headerYUnscaled * rd.Scale()
+}
+
+func dirIsVertical(dir int) bool {
+	return dir == dirN || dir == dirS
+}
+
+func dirIsHorizontal(dir int) bool {
+	return dir == dirW || dir == dirE
+}
 
 // areaGetoffsets is area_getoffsets.
 func areaGetoffsets(saA, saB *areaData, dir int) (offset1, offset2 int) {
 	if saA == nil || saB == nil {
 		return math.MaxInt32, math.MaxInt32
 	}
+
 	switch dir {
 	case dirW: // West: sa on right and sa_b to the left.
 		offset1 = saB.v3.y - saA.v2.y
@@ -279,6 +290,7 @@ func screenAreasCanAlignGeom(screenNode *kit.Node, g1, g2, skip1, skip2 *areaDat
 	if vertical {
 		lo, hi = min(sa1.v1.x, sa2.v1.x), max(sa1.v3.x, sa2.v3.x)
 	}
+
 	for _, otherNode := range screenNode.Kids {
 		area := areaOf(otherNode)
 		if area == skip1 || area == skip2 {
@@ -331,6 +343,7 @@ func screenAreaJoinAligned(screenNode *kit.Node, n1, n2 *kit.Node) bool {
 	if !screenAreasAlign(screenNode, sa1, sa2, dir) {
 		return false
 	}
+
 	switch dir {
 	case dirW: // sa1 to right of sa2 = West.
 		sa1.v1 = sa2.v1
@@ -424,6 +437,7 @@ func screenAreaTrimmedCopy(screenNode *kit.Node, a *areaData, size, dir int, rev
 	if split == 0 {
 		return &c
 	}
+
 	keepLower := (fac > 0.5) != (((fac > 0.5) == vertical) != reverse)
 	switch {
 	case vertical && keepLower:
@@ -513,6 +527,7 @@ func screenAreaClose(screenNode *kit.Node, areaNode *kit.Node, notArea *kit.Node
 	area := areaOf(areaNode)
 	var sa2 *kit.Node
 	bestAlignment := float32(0)
+
 	for _, n := range screenNode.Kids {
 		if n == areaNode || n == notArea || areaOf(n).closing {
 			continue
@@ -633,6 +648,7 @@ func screenStateApply(screenNode *kit.Node, areaNode *kit.Node, state int) {
 		area.full = state
 		screen.state = state
 	}
+
 	for _, n := range screenNode.Kids {
 		shown := screen.state == ScreenNormal || areaOf(n).full != 0
 		if shown {

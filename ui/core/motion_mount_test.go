@@ -99,6 +99,7 @@ func TestMotionScalarTracks(t *testing.T) {
 		t.Skip("the noanim build has no engine")
 	}
 	lin := map[string]any{"duration": 1.0, "ease": "linear"}
+
 	tests := []struct {
 		name  string
 		start float64

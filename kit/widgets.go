@@ -5,16 +5,20 @@ package kit
 
 type Label struct{ Base }
 
-func (*Label) WidgetInfo() Metadata { return Metadata{Name: "label", A11yRole: RoleLabel} }
+func (*Label) WidgetInfo() Metadata {
+	return Metadata{Name: "label", A11yRole: RoleLabel}
+}
 
 func (w *Label) Measure(rd *Renderer) (int, int) {
 	n := w.BaseWidget()
 	if iw, ih, ok := n.ImageSize(); ok && n.Text == "" {
 		return iw, ih
 	}
+
 	widest, lines := 0, 1
 	for line := n.Text; ; lines++ {
 		end := -1
+
 		for i := 0; i < len(line); i++ {
 			if line[i] == '\n' {
 				end = i
@@ -65,7 +69,9 @@ func (w *Label) Draw(rd *Renderer) {
 
 type Separator struct{ Base }
 
-func (*Separator) WidgetInfo() Metadata { return Metadata{Name: "separator"} }
+func (*Separator) WidgetInfo() Metadata {
+	return Metadata{Name: "separator"}
+}
 
 func (w *Separator) Measure(rd *Renderer) (int, int) {
 	n := w.BaseWidget()
@@ -92,11 +98,17 @@ func (w *Separator) Draw(rd *Renderer) {
 
 type Box struct{ Base }
 
-func (*Box) WidgetInfo() Metadata { return Metadata{Name: "box"} }
+func (*Box) WidgetInfo() Metadata {
+	return Metadata{Name: "box"}
+}
 
-func (w *Box) Measure(rd *Renderer) (int, int) { return rd.columnMeasure(w.BaseWidget()) }
+func (w *Box) Measure(rd *Renderer) (int, int) {
+	return rd.columnMeasure(w.BaseWidget())
+}
 
-func (w *Box) Arrange(rd *Renderer) { rd.columnArrange(w.BaseWidget()) }
+func (w *Box) Arrange(rd *Renderer) {
+	rd.columnArrange(w.BaseWidget())
+}
 
 func (w *Box) Draw(rd *Renderer) {
 	n := w.BaseWidget()
@@ -126,11 +138,14 @@ func drawLift(rd *Renderer) *Node {
 }
 
 // DrawKids is DrawTree over every child; a lifted node draws last.
-func DrawKids(n *Node, rd *Renderer) { drawKids(n, rd, nil) }
+func DrawKids(n *Node, rd *Renderer) {
+	drawKids(n, rd, nil)
+}
 
 func drawKids(n *Node, rd *Renderer, shown func(*Node) bool) {
 	lift := drawLift(rd)
 	var deferred *Node
+
 	for _, k := range n.Kids {
 		if shown != nil && !shown(k) {
 			continue
