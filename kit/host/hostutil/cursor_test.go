@@ -18,8 +18,3 @@ func TestCursorsCoverKit(t *testing.T) {
 	require.Equal(t, Cursors[kit.CursorDefault], CursorFor(-1))
 	require.Equal(t, Cursors[kit.CursorDefault], CursorFor(kit.CursorProgress+1))
 }
-
-func TestClipSanitize(t *testing.T) {
-	require.Equal(t, "ab", ClipSanitize("a\xffb"))
-	require.Equal(t, "é", ClipSanitize("é"))
-}

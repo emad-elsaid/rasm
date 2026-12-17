@@ -110,6 +110,7 @@ Ported code stays faithful. Vendored C is replaced, not ported:
 
 ## Testing
 
+- Every `name_test.go` must have a sibling `name.go`. Run `go test . -run TestMatchingSourceFiles`.
 - Every interaction bug must have a failing regression test reproducing the original gesture before implementing the fix.
 - Headless only: every test renders into a frame buffer; no display.
 - Golden pixel tests: sha256 of the frame buffer bytes, table-driven,

@@ -6,7 +6,9 @@ package filebrowser
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -714,4 +716,471 @@ func TestFBActiveFollowsEntryAcrossSort(t *testing.T) {
 		filemodel.SearchSet(f, "b")
 		require.Equal(t, -1, f.Active)
 	})
+}
+
+func TestFilebrowserSharesStateWithOwnedWidgets(t *testing.T) {
+	w := New("", Opt{})
+	f := w.state
+	require.NotNil(t, f)
+	require.Same(t, w, f.Self)
+	require.Same(t, f, filemodel.Of(w.List()))
+
+	for i, n := range w.lists {
+		model, category := filemodel.Places(n)
+		require.Same(t, f, model)
+		require.Equal(t, FBCategory(i), category)
+	}
+}
+
+func press(f *filemodel.Browser, key string) {
+	filemodel.Keymap(f, &kit.InputEvent{Keysym: key})
+}
+
+func TestFBDeleteConfirm(t *testing.T) {
+	tests := []struct {
+		name   string
+		cancel func(f *filemodel.Browser)
+	}{
+		{"other key", func(f *filemodel.Browser) { press(f, "Down") }},
+		{"escape", func(f *filemodel.Browser) { press(f, "Escape") }},
+		{"selection change", func(f *filemodel.Browser) { filemodel.ClickSelect(f, visIndex(f, "b"), 0) }},
+		{"directory change", func(f *filemodel.Browser) { filemodel.Navigate(f, f.Dir, false) }},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			a := filepath.Join(dir, "a")
+			writeFile(t, a, 1, time.Now())
+			writeFile(t, filepath.Join(dir, "b"), 1, time.Now())
+			_, f := newTestBrowser(t, dir)
+
+			filemodel.ClickSelect(f, visIndex(f, "a"), 0)
+			press(f, "Delete")
+			require.FileExists(t, a)
+			require.Contains(t, filemodel.ConfirmText(f), `delete "a"`)
+
+			tc.cancel(f)
+			require.Empty(t, filemodel.ConfirmText(f))
+
+			filemodel.ClickSelect(f, visIndex(f, "a"), 0)
+			press(f, "Delete")
+			require.FileExists(t, a)
+			press(f, "Delete")
+			require.NoFileExists(t, a)
+		})
+	}
+
+	t.Run("typing in filename cancels", func(t *testing.T) {
+		dir := t.TempDir()
+		a := filepath.Join(dir, "a")
+		writeFile(t, a, 1, time.Now())
+		_, f := newTestBrowser(t, dir)
+		filemodel.ClickSelect(f, visIndex(f, "a"), 0)
+		press(f, "Delete")
+
+		f.Fname.Text += "x"
+		press(f, "Delete")
+		require.FileExists(t, a)
+		press(f, "Delete")
+		require.NoFileExists(t, a)
+	})
+
+	t.Run("second press deletes", func(t *testing.T) {
+		dir := t.TempDir()
+		a := filepath.Join(dir, "a")
+		writeFile(t, a, 1, time.Now())
+		_, f := newTestBrowser(t, dir)
+		filemodel.ClickSelect(f, visIndex(f, "a"), 0)
+		press(f, "Delete")
+		press(f, "Delete")
+		require.NoFileExists(t, a)
+		require.Empty(t, filemodel.ConfirmText(f))
+	})
+
+	t.Run("symlink removes only the link", func(t *testing.T) {
+		dir := t.TempDir()
+		target := filepath.Join(dir, "target")
+		writeFile(t, target, 1, time.Now())
+		require.NoError(t, os.Symlink(target, filepath.Join(dir, "link")))
+		_, f := newTestBrowser(t, dir)
+		i := visIndex(f, "link")
+		require.False(t, filemodel.Delete(f, i))
+		require.True(t, filemodel.Delete(f, i))
+		require.FileExists(t, target)
+		_, err := os.Lstat(filepath.Join(dir, "link"))
+		require.True(t, os.IsNotExist(err))
+	})
+
+	t.Run("non-empty dir refused", func(t *testing.T) {
+		dir := t.TempDir()
+		sub := filepath.Join(dir, "d")
+		require.NoError(t, os.Mkdir(sub, 0o755))
+		writeFile(t, filepath.Join(sub, "f"), 1, time.Now())
+		_, f := newTestBrowser(t, dir)
+		i := visIndex(f, "d")
+		filemodel.Delete(f, i)
+		require.False(t, filemodel.Delete(f, i))
+		require.DirExists(t, sub)
+		require.Contains(t, f.Err, "not empty")
+	})
+}
+
+func TestFBRenameNoReplace(t *testing.T) {
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
+	require.NoError(t, os.WriteFile(a, []byte("A"), 0o644))
+	require.NoError(t, os.WriteFile(b, []byte("B"), 0o644))
+	require.Error(t, filemodel.RenameTo(a, b))
+	got, err := os.ReadFile(b)
+	require.NoError(t, err)
+	require.Equal(t, "B", string(got))
+	require.FileExists(t, a)
+	require.NoError(t, filemodel.RenameTo(a, filepath.Join(dir, "c")))
+}
+
+func TestFBRenameTargets(t *testing.T) {
+	read := func(p string) string {
+		b, err := os.ReadFile(p)
+		require.NoError(t, err)
+
+		return string(b)
+	}
+
+	t.Run("dangling symlink target", func(t *testing.T) {
+		dir := t.TempDir()
+		a, l := filepath.Join(dir, "a"), filepath.Join(dir, "l")
+		require.NoError(t, os.WriteFile(a, []byte("A"), 0o644))
+		require.NoError(t, os.Symlink(filepath.Join(dir, "gone"), l))
+		require.Error(t, filemodel.RenameTo(a, l))
+		require.FileExists(t, a)
+		_, err := os.Readlink(l)
+		require.NoError(t, err)
+		require.NoFileExists(t, filepath.Join(dir, "gone"))
+	})
+
+	t.Run("two symlinks to one target", func(t *testing.T) {
+		dir := t.TempDir()
+		tg := filepath.Join(dir, "t")
+		require.NoError(t, os.WriteFile(tg, []byte("T"), 0o644))
+		l1, l2 := filepath.Join(dir, "l1"), filepath.Join(dir, "l2")
+		require.NoError(t, os.Symlink(tg, l1))
+		require.NoError(t, os.Symlink(tg, l2))
+		require.Error(t, filemodel.RenameTo(l1, l2))
+		_, err := os.Lstat(l1)
+		require.NoError(t, err)
+	})
+
+	t.Run("hard links", func(t *testing.T) {
+		dir := t.TempDir()
+		a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
+		require.NoError(t, os.WriteFile(a, []byte("A"), 0o644))
+		require.NoError(t, os.Link(a, b))
+		require.Error(t, filemodel.RenameTo(a, b))
+		require.FileExists(t, a)
+		require.FileExists(t, b)
+	})
+
+	t.Run("hard links differing in case", func(t *testing.T) {
+		dir := t.TempDir()
+		a, b := filepath.Join(dir, "a"), filepath.Join(dir, "A")
+		require.NoError(t, os.WriteFile(a, []byte("A"), 0o644))
+		require.NoError(t, os.Link(a, b))
+		require.Error(t, filemodel.RenameTo(a, b))
+		require.FileExists(t, a)
+		require.FileExists(t, b)
+	})
+
+	t.Run("case-only", func(t *testing.T) {
+		dir := t.TempDir()
+		a, b := filepath.Join(dir, "a"), filepath.Join(dir, "A")
+		require.NoError(t, os.WriteFile(a, []byte("A"), 0o644))
+		require.NoError(t, filemodel.RenameTo(a, b))
+		require.Equal(t, "A", read(b))
+		ents, err := os.ReadDir(dir)
+		require.NoError(t, err)
+		require.Len(t, ents, 1)
+		require.Equal(t, "A", ents[0].Name())
+	})
+
+	t.Run("fallback never replaces", func(t *testing.T) {
+		dir := t.TempDir()
+		a, b, c := filepath.Join(dir, "a"), filepath.Join(dir, "b"), filepath.Join(dir, "c")
+		require.NoError(t, os.WriteFile(a, []byte("A"), 0o644))
+		require.NoError(t, os.WriteFile(b, []byte("B"), 0o644))
+
+		require.Error(t, filemodel.RenameCheck(a, b))
+		require.Equal(t, "B", read(b))
+		require.NoError(t, filemodel.RenameCheck(a, c))
+		require.Equal(t, "A", read(c))
+		require.NoFileExists(t, a)
+
+		require.NoError(t, os.Symlink(filepath.Join(dir, "gone"), a))
+		require.Error(t, filemodel.RenameCheck(c, a))
+		require.FileExists(t, c)
+		require.Error(t, filemodel.RenameCheck(dir, filepath.Join(t.TempDir(), "x")))
+	})
+}
+
+func TestFileDialogWithoutHost(t *testing.T) {
+	paths, count, err := FileDialog(nil, "open", kit.FBModeOpen, "", "", nil, false)
+	require.ErrorIs(t, err, kit.ErrNoHost)
+	require.Nil(t, paths)
+	require.Equal(t, -1, count)
+}
+
+type dialogWindow struct {
+	kit.HostWindow
+	open   bool
+	shown  int
+	pumped int
+	closed int
+	freed  int
+}
+
+func (w *dialogWindow) Show() {
+	w.open = true
+	w.shown++
+}
+
+func (w *dialogWindow) IsOpen() bool {
+	return w.open
+}
+
+func (w *dialogWindow) Pump() int {
+	w.pumped++
+
+	return 0
+}
+
+func (w *dialogWindow) Close() {
+	w.open = false
+	w.closed++
+}
+
+func (w *dialogWindow) Free() {
+	w.freed++
+}
+
+func TestFileDialogPumpStops(t *testing.T) {
+	window := &dialogWindow{}
+	paths, count, err := FileDialog(func(title string, ctx *kit.Context, w, h int) (kit.HostWindow, error) {
+		require.Equal(t, "Open", title)
+		require.NotNil(t, ctx)
+		require.Positive(t, w)
+		require.Positive(t, h)
+
+		return window, nil
+	}, "", kit.FBModeOpen, "", "", nil, false)
+	require.NoError(t, err)
+	require.Nil(t, paths)
+	require.Zero(t, count)
+	require.Equal(t, 1, window.shown)
+	require.Equal(t, 1, window.pumped)
+	require.Equal(t, 1, window.closed)
+	require.Equal(t, 1, window.freed)
+}
+
+func TestFBPathCollapse(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX path semantics")
+	}
+
+	for _, c := range []struct{ in, want string }{
+		{"/a/b/../..", "/"},
+		{"/a//b/./c", "/a/b/c"},
+		{"//", "/"},
+		{"/..", "/"},
+		{"/a/b/../c/", "/a/c"},
+		{"/", "/"},
+	} {
+		t.Run(c.in, func(t *testing.T) {
+			require.Equal(t, c.want, filemodel.PathCollapse(c.in))
+		})
+	}
+}
+
+func TestFBPathResolve(t *testing.T) {
+	require.Equal(t, "/tmp/x", filemodel.PathResolve("/d/", "/tmp/x"))
+	require.Equal(t, "/d/sub/f", filemodel.PathResolve("/d/", "sub/f"))
+	require.Equal(t, "/d/f", filemodel.PathResolve("/d/e/", "../f"))
+}
+
+func TestOverwriteLabelForTypedAbsolutePath(t *testing.T) {
+	dir := t.TempDir()
+	other := t.TempDir()
+	existing := filepath.Join(other, "x.txt")
+	writeFile(t, existing, 1, time.Now())
+	n, f := newTestBrowser(t, dir)
+	n.SetMode(kit.FBModeSave)
+	f.Fname.Text = existing
+	filemodel.UpdateExec(f)
+	require.Equal(t, "Overwrite", f.BExec.Text)
+}
+
+func TestMountUnescape(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{`/mnt/a\040b`, "/mnt/a b"},
+		{`/mnt/plain`, "/mnt/plain"},
+		{`/mnt/t\011ab`, "/mnt/t\tab"},
+		{`/mnt/bad\0x`, `/mnt/bad\0x`},
+		{`/mnt/end\04`, `/mnt/end\04`},
+	} {
+		require.Equal(t, c.want, filemodel.MountUnescape(c.in), c.in)
+	}
+}
+
+func TestFBRenameRefusesBadNames(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "a"), 1, time.Now())
+	_, f := newTestBrowser(t, dir)
+	ia := visIndex(f, "a")
+	require.GreaterOrEqual(t, ia, 0)
+
+	for _, name := range []string{".", ".."} {
+		require.False(t, filemodel.Rename(f, ia, name), name)
+	}
+	require.True(t, filemodel.PathExists(filepath.Join(dir, "a")))
+}
+
+func TestFBRenameCaseOnly(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "a"), 1, time.Now())
+	_, f := newTestBrowser(t, dir)
+	require.True(t, filemodel.Rename(f, visIndex(f, "a"), "A"))
+	_, err := os.Stat(filepath.Join(dir, "A"))
+	require.NoError(t, err)
+}
+
+func TestFBDeleteReportsReason(t *testing.T) {
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "full")
+	require.NoError(t, os.Mkdir(sub, 0o755))
+	writeFile(t, filepath.Join(sub, "f"), 1, time.Now())
+	_, f := newTestBrowser(t, dir)
+	i := visIndex(f, "full")
+	require.False(t, filemodel.Delete(f, i))
+	require.False(t, filemodel.Delete(f, i))
+	require.Contains(t, f.Err, "Could not delete")
+	require.Contains(t, f.Err, "not empty")
+}
+
+func TestBookmarksRoundTripKeepsLabels(t *testing.T) {
+	dir := t.TempDir()
+	alpha := filepath.Join(dir, "alpha")
+	beta := filepath.Join(dir, "beta")
+	require.NoError(t, os.Mkdir(alpha, 0o755))
+	require.NoError(t, os.Mkdir(beta, 0o755))
+
+	g := &filemodel.Browser{BookmarksPath: filepath.Join(dir, "cfg", "deep", "bookmarks.txt")}
+	filemodel.PlaceAdd(g, FBCatBookmarks, alpha, "Mine", "BOOKMARKS", false)
+	filemodel.PlaceAdd(g, FBCatBookmarks, beta, "", "BOOKMARKS", false)
+	filemodel.AddRecent(g, beta)
+	require.NoError(t, filemodel.WriteBookmarks(g))
+	_, err := os.Stat(g.BookmarksPath + ".tmp")
+	require.True(t, os.IsNotExist(err))
+
+	h := &filemodel.Browser{BookmarksPath: g.BookmarksPath}
+	require.NoError(t, filemodel.ReadBookmarks(h))
+	require.Equal(t, g.Places[FBCatBookmarks], h.Places[FBCatBookmarks])
+	require.Equal(t, "Mine", h.Places[FBCatBookmarks][0].Label)
+	require.Equal(t, "beta", h.Places[FBCatBookmarks][1].Label)
+	require.Equal(t, beta+"/", h.Places[FBCatRecent][0].Path)
+}
+
+func TestBookmarksWriteSkipsNewlinePaths(t *testing.T) {
+	dir := t.TempDir()
+	g := &filemodel.Browser{BookmarksPath: filepath.Join(dir, "b.txt")}
+	g.Places[FBCatBookmarks] = []FBPlace{{Path: "/a\n/b", Label: "x"}}
+	require.NoError(t, filemodel.WriteBookmarks(g))
+	data, err := os.ReadFile(g.BookmarksPath)
+	require.NoError(t, err)
+	require.Equal(t, "[Bookmarks]\n[Recent]\n", string(data))
+}
+
+func TestBookmarksWriteErrorIsReported(t *testing.T) {
+	dir := t.TempDir()
+	blocker := filepath.Join(dir, "file")
+	require.NoError(t, os.WriteFile(blocker, nil, 0o644))
+	g := &filemodel.Browser{BookmarksPath: filepath.Join(blocker, "sub", "b.txt")}
+	require.Error(t, filemodel.WriteBookmarks(g))
+	g.List = filelist.New()
+	filemodel.SaveBookmarks(g)
+	require.Equal(t, "Could not save bookmarks", g.Err)
+}
+
+func TestXDGUserDirsParsedOnce(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	cfg := "# c\nXDG_MUSIC_DIR=\"$HOME/Tunes\"\nXDG_VIDEOS_DIR=\"/abs/v\"\nbad=oops\n"
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "user-dirs.dirs"), []byte(cfg), 0o644))
+	got := filemodel.XdgUserDirs("/home/u")
+	require.Equal(t, map[string]string{
+		"XDG_MUSIC_DIR":  "/home/u/Tunes",
+		"XDG_VIDEOS_DIR": "/abs/v",
+	}, got)
+}
+
+func TestFBReadDirListsLinks(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "d"), 0o755))
+	require.NoError(t, os.Symlink(filepath.Join(dir, "d"), filepath.Join(dir, "lnk")))
+	require.NoError(t, os.Symlink(filepath.Join(dir, "nope"), filepath.Join(dir, "dead")))
+	f := newBareBrowser(dir)
+
+	byName := map[string]FBEntry{}
+	for _, e := range f.All {
+		byName[e.Name] = e
+	}
+	require.Equal(t, FBKindDir, byName["lnk"].Kind)
+	require.True(t, byName["lnk"].Link)
+	require.Equal(t, FBKindFile, byName["dead"].Kind)
+	require.True(t, byName["dead"].Link)
+}
+
+func TestBookmarksConcurrentSaves(t *testing.T) {
+	dir := t.TempDir()
+	alpha := filepath.Join(dir, "alpha")
+	require.NoError(t, os.Mkdir(alpha, 0o755))
+	path := filepath.Join(dir, "cfg", "bookmarks.txt")
+	var wg sync.WaitGroup
+	errs := make(chan error, 64)
+
+	for range 16 {
+		wg.Go(func() {
+			g := &filemodel.Browser{BookmarksPath: path}
+			filemodel.PlaceAdd(g, FBCatBookmarks, alpha, "Mine", "BOOKMARKS", false)
+
+			for range 20 {
+				if err := filemodel.WriteBookmarks(g); err != nil {
+					errs <- err
+				}
+			}
+		})
+	}
+	wg.Wait()
+	close(errs)
+
+	for err := range errs {
+		require.NoError(t, err)
+	}
+	ents, err := os.ReadDir(filepath.Dir(path))
+	require.NoError(t, err)
+	require.Len(t, ents, 1)
+	h := &filemodel.Browser{BookmarksPath: path}
+	require.NoError(t, filemodel.ReadBookmarks(h))
+	require.Len(t, h.Places[FBCatBookmarks], 1)
+}
+
+func TestBookmarksOversizedLine(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "b.txt")
+	orig := "[Bookmarks]\n" + strings.Repeat("x", 2<<20) + "\n" + dir + "\n"
+	require.NoError(t, os.WriteFile(path, []byte(orig), 0o644))
+	g := &filemodel.Browser{BookmarksPath: path}
+	require.Error(t, filemodel.ReadBookmarks(g))
+	require.Equal(t, "Could not read bookmarks", g.Err)
+	require.Error(t, filemodel.WriteBookmarks(g))
+	got, err := os.ReadFile(path)
+	require.NoError(t, err)
+	require.Equal(t, orig, string(got))
 }

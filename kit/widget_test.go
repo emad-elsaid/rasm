@@ -1,10 +1,12 @@
-// Tests for the kernel capabilities across the widget classes.
+// An external package adds a widget with typed constructors alone.
+//
 // SPDX-License-Identifier: GPL-3.0-or-later
 package kit_test
 
 import (
 	"testing"
 
+	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/canvas"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
@@ -14,6 +16,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/menubutton"
 	"github.com/emad-elsaid/bui-go/kit/widgets/number"
 	"github.com/emad-elsaid/bui-go/kit/widgets/popover"
+	"github.com/emad-elsaid/bui-go/kit/widgets/row"
 	"github.com/emad-elsaid/bui-go/kit/widgets/search"
 	"github.com/emad-elsaid/bui-go/kit/widgets/slider"
 	"github.com/emad-elsaid/bui-go/kit/widgets/split"
@@ -21,6 +24,152 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
 	"github.com/stretchr/testify/require"
 )
+
+type dot struct{ kit.Base }
+
+func (*dot) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "plugin-dot"}
+}
+
+func (*dot) Measure(*kit.Renderer) (int, int) {
+	return 40, 24
+}
+
+func (d *dot) Draw(rd *kit.Renderer) {
+	rd.FillF(float32(d.X), float32(d.Y), float32(d.W), float32(d.H), kit.RGBA([4]uint8{255, 0, 0, 255}))
+}
+
+func newDot() *dot {
+	d := &dot{}
+	kit.InitBase(d)
+
+	return d
+}
+
+func TestExternalPluginWidget(t *testing.T) {
+	n := newDot()
+	require.NotNil(t, n)
+	require.Equal(t, "plugin-dot", n.Type())
+	require.Same(t, n, n.Widget)
+	require.Nil(t, n.Parent)
+	require.Equal(t, float32(1), n.Weight)
+
+	root := column.New(column.Opt{})
+	require.True(t, root.Add(n))
+	ctx := kit.NewContext(root)
+	defer ctx.Free()
+
+	r := gpu.NewRaster(120, 80)
+	ctx.Render(r, 120, 80, true)
+
+	require.Positive(t, n.W)
+	require.Positive(t, n.H)
+	x, y := n.X+n.W/2, n.Y+n.H/2
+	require.Less(t, y*r.Width()+x, len(r.Pixels()))
+	pix := r.Pixels()[y*r.Width()+x]
+	require.Equal(t, uint32(0x00FF0000), pix, "the plugin's Draw reached the raster")
+}
+
+type counterButton struct {
+	kit.Base
+	clicks int
+}
+
+func (*counterButton) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "counter", Flags: kit.ClsInteractive}
+}
+
+func newCounterButton() *counterButton {
+	b := &counterButton{}
+	kit.InitBase(b)
+
+	return b
+}
+
+func (b *counterButton) Press(*kit.InputEvent) int {
+	b.clicks++
+	b.Invalidate()
+
+	return 1
+}
+
+func TestWidgetInstanceOwnsInputAcrossReparenting(t *testing.T) {
+	root := column.New(column.Opt{})
+	first := newCounterButton()
+	second := newCounterButton()
+	require.Equal(t, "counter", first.Type())
+	require.Nil(t, first.Parent)
+	require.Same(t, first, first.Widget)
+	require.Equal(t, float32(1), first.Weight)
+	require.True(t, first.Visible() && first.Enabled())
+	require.Equal(t, 1, first.Press(nil))
+	require.Equal(t, 1, first.clicks)
+
+	ctx := kit.NewContext(root)
+	defer ctx.Free()
+	first.Weight = 2
+	require.False(t, root.Add(&counterButton{}))
+	require.True(t, root.Add(first))
+	require.True(t, root.Add(second))
+	require.Same(t, &first.Base, root.Kids[0])
+	require.Same(t, first, root.Child(0))
+	require.Equal(t, float32(2), first.Weight)
+	ctx.Configure(200, 100)
+	ctx.Layout()
+	require.Equal(t, 1, ctx.Press(first.X+1, first.Y+1, 0))
+	ctx.Release(first.X+1, first.Y+1, 0)
+	require.Equal(t, 2, first.clicks)
+	require.Zero(t, second.clicks)
+
+	row := row.New(row.Opt{})
+	require.True(t, root.Add(row))
+	require.True(t, row.Add(first))
+	require.Same(t, row.BaseWidget(), first.Parent)
+	require.Same(t, row, first.Parent.Widget)
+	require.Same(t, first, row.Child(0))
+	require.Equal(t, 2, first.clicks)
+}
+
+func TestTypedRootAndHeaderOwnTheirBase(t *testing.T) {
+	root := column.New(column.Opt{})
+	header := column.New(column.Opt{})
+	ctx := kit.NewContext(root)
+	defer ctx.Free()
+
+	ctx.SetHeader(header)
+	require.Same(t, ctx, root.CtxRoot)
+	require.Same(t, ctx, header.BaseWidget().CtxRoot)
+	require.Same(t, root.BaseWidget(), ctx.Root)
+	require.Same(t, header.BaseWidget(), ctx.Header)
+}
+
+func TestWidgetOperationsAcceptConcreteWidgets(t *testing.T) {
+	root := column.New(column.Opt{})
+	button := newCounterButton()
+	require.True(t, root.Add(button))
+	ctx := kit.NewContext(root)
+	defer ctx.Free()
+	ctx.Configure(200, 100)
+	ctx.Layout()
+
+	kit.Invalidate(button)
+	ctx.LayoutDirty = false
+	kit.Relayout(button)
+	require.True(t, ctx.LayoutDirty)
+
+	textarea := textarea.New("", textarea.Opt{})
+	require.True(t, root.Add(textarea))
+	ctx.FocusNode(textarea)
+	require.Same(t, textarea.BaseWidget(), ctx.Focus)
+}
+
+func TestInvalidateNilWidgetIsSafe(t *testing.T) {
+	require.NotPanics(t, func() {
+		kit.Invalidate(nil)
+		var button *counterButton
+		kit.Invalidate(button)
+	})
+}
 
 func rig() (*kit.Context, *kit.Base) {
 	kit.SetScale(1)

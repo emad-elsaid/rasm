@@ -7,17 +7,24 @@ package wayland
 import (
 	"bytes"
 	"encoding/binary"
+	"io"
+	"net"
 	"os"
+	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/host/internal/livelock"
 	"github.com/emad-elsaid/bui-go/kit/widgets/button"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 	xdg "github.com/rajveermalviya/go-wayland/wayland/stable/xdg-shell"
 	"github.com/stretchr/testify/require"
 	"github.com/unxed/xkb-go"
+	"golang.org/x/sys/unix"
 )
 
 func TestSupportedNoDisplay(t *testing.T) {
@@ -569,4 +576,153 @@ func TestMissedDamageAccumulatesAcrossBuffers(t *testing.T) {
 	require.False(t, needsFullCopy(a, false))
 	require.False(t, blitDamage(a, px, w, h, r3, false, a.miss[:], a.missN))
 	require.Equal(t, px, pixels(a.data), "a caught both frames missed while b was presented")
+}
+
+func TestShortPayloadsAreDropped(t *testing.T) {
+	h := &hostState{syncMode: true, offers: map[uint32]*wl.DataOffer{}, offerMimes: map[uint32][]string{}}
+
+	proxies := map[string]wl.Dispatcher{
+		"pointer":    &pointerProxy{h: h},
+		"keyboard":   &keyboardProxy{h: h},
+		"touch":      &touchProxy{h: h},
+		"textinput":  &textInputProxy{h: h},
+		"datadevice": &dataDevice{h: h},
+		"layer":      &layerSurface{h: h},
+		"primarydev": &primaryDevice{h: h},
+		"primaryoff": &primaryOffer{h: h},
+	}
+	for name, p := range proxies {
+		for opcode := range uint32(12) {
+			for _, n := range []int{0, 1, 3, 7} {
+				t.Run(name, func(t *testing.T) {
+					require.NotPanics(t, func() { safeDispatch(p, opcode, -1, make([]byte, n)) })
+				})
+			}
+		}
+	}
+}
+
+func TestMalformedMessageClosesFD(t *testing.T) {
+	var fds [2]int
+	require.NoError(t, unix.Pipe2(fds[:], unix.O_CLOEXEC))
+	defer func() { _ = unix.Close(fds[0]) }()
+	h := &hostState{syncMode: true}
+	safeDispatch(&keyboardProxy{h: h}, 0, fds[1], nil)
+	_, err := unix.FcntlInt(uintptr(fds[1]), unix.F_GETFD, 0)
+	require.Equal(t, unix.EBADF, err)
+}
+
+func TestEncodePadsAndTypes(t *testing.T) {
+	buf := encode(3, 5, uint32(7), int32(-1), "abc")
+	require.Equal(t, 8+4+4+4+4, len(buf))
+	require.Equal(t, uint32(len(buf)<<16|5), wl.Uint32(buf[4:]))
+	require.Equal(t, uint32(0xffffffff), wl.Uint32(buf[12:]))
+	require.Equal(t, uint32(4), wl.Uint32(buf[16:]))
+	require.Equal(t, "abc", string(buf[20:23]))
+}
+
+func TestRunDueTimersStopsAfterClose(t *testing.T) {
+	win := &Window{open: true, host: &hostState{wake: make(chan struct{}, 1)}}
+	h := win.host
+	h.windows = []*Window{win}
+	var ran []int
+	win.After(0, func() {
+		ran = append(ran, 1)
+		win.mu.Lock()
+		win.open = false
+		win.mu.Unlock()
+	})
+	win.After(0, func() { ran = append(ran, 2) })
+	time.Sleep(time.Millisecond)
+	h.runDueTimers()
+	require.Equal(t, []int{1}, ran)
+}
+
+func TestSendAsyncDoesNotBlockOnStalledReader(t *testing.T) {
+	var p [2]int
+	require.NoError(t, unix.Pipe(p[:]))
+	defer func() { _ = unix.Close(p[0]) }()
+
+	data := string(make([]byte, 1<<20))
+	start := time.Now()
+	sendAsync(p[1], data)
+	require.Less(t, time.Since(start), time.Second)
+
+	f := os.NewFile(uintptr(p[0]), "r")
+	got, err := io.ReadAll(f)
+	require.NoError(t, err)
+	require.Len(t, got, len(data))
+}
+
+func TestWaitConfigureTimesOutBeforeReader(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_RUNTIME_DIR", dir)
+	ln, err := net.Listen("unix", filepath.Join(dir, "wl-silent"))
+	require.NoError(t, err)
+	defer func() { _ = ln.Close() }()
+	go func() {
+		c, err := ln.Accept()
+		if err == nil {
+			defer func() { _ = c.Close() }()
+			_, _ = io.Copy(io.Discard, c)
+		}
+	}()
+	display, err := wl.Connect(filepath.Join(dir, "wl-silent"))
+	require.NoError(t, err)
+	old := configureTimeout
+	configureTimeout = 100 * time.Millisecond
+	defer func() { configureTimeout = old }()
+	h := &hostState{display: display, pendingFD: -1}
+	win := &Window{host: h}
+	done := make(chan struct{})
+	go func() {
+		h.waitConfigure(win)
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("waitConfigure never returned")
+	}
+	require.ErrorIs(t, h.err(), errConfigureTimeout)
+}
+
+func TestPresentDmabufAfterTeardownSkips(t *testing.T) {
+	win := &Window{host: &hostState{}}
+	require.NotPanics(t, func() { win.host.presentDmabuf(win, &dmabufSet{}, 0) })
+}
+
+func TestDmabufPresentCloseStress(t *testing.T) {
+	win := &Window{host: &hostState{}, vkBack: &dmaFake{}}
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+
+		for range 1000 {
+			win.host.presentDmabuf(win, &dmabufSet{}, 0)
+		}
+	}()
+	go func() {
+		defer wg.Done()
+
+		for range 1000 {
+			win.mu.Lock()
+			win.vkBack = nil
+			win.mu.Unlock()
+			win.mu.Lock()
+			win.vkBack = &dmaFake{}
+			win.mu.Unlock()
+		}
+	}()
+	wg.Wait()
+}
+
+// TestMain forces the software renderer so tests never touch a GPU.
+func TestMain(m *testing.M) {
+	_ = os.Setenv("BUI_GPU", "software")
+	release := livelock.Acquire()
+	code := m.Run()
+	release()
+	os.Exit(code)
 }

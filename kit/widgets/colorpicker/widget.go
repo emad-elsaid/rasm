@@ -17,15 +17,6 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/valuestrip"
 )
 
-// Source supplies the color and display settings edited by a picker.
-type Source interface {
-	kit.Widget
-	ColorValue() kit.Color
-	SetValueColor(kit.Color)
-	AlphaEnabled() bool
-	SquarePicker() bool
-}
-
 // ColorPicker edits a swatch through linked HSV, numeric and hexadecimal controls.
 type ColorPicker struct {
 	kit.Base

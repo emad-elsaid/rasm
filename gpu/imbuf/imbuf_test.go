@@ -10,6 +10,7 @@ import (
 	"image/gif"
 	"image/jpeg"
 	"image/png"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -541,4 +542,98 @@ func TestImBufFramesHaveDistinctKeys(t *testing.T) {
 	ib.Rekey()
 	require.NotEqual(t, old, ib.Key, "a rekey starts a fresh range")
 	require.NotEqual(t, ib.Pixmap(0).Key, ib.Pixmap(1).Key)
+}
+
+func FuzzDecode(f *testing.F) {
+	// tiny valid files per format, plus noise
+	f.Add([]byte{0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a})
+	f.Add([]byte("qoif\x00\x00\x00\x01\x00\x00\x00\x01\x04\x00\x00\x00\x00\x00\x00\x00\x00\x01"))
+	f.Add([]byte("P6\n1 1\n255\n\x00\x00\x00"))
+	f.Add([]byte{'T', 'G', 'A', ' '})
+	f.Add([]byte("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n"))
+	f.Add([]byte("GIF89a"))
+	f.Add(make([]byte, 0))
+	f.Fuzz(func(t *testing.T, data []byte) {
+		_, _ = Decode(data, 64, 64)
+		_, _ = DecodeFrame(data, 0, 64, 64)
+		_, _ = Probe(data)
+	})
+}
+
+func decodeOK(t *testing.T, data []byte) *ImBuf {
+	t.Helper()
+	ib, err := Decode(data, 0, 0)
+	require.NoError(t, err)
+
+	return ib
+}
+
+func decodeErr(t *testing.T, data []byte) {
+	t.Helper()
+	ib, err := Decode(data, 0, 0)
+	require.Error(t, err)
+	require.Nil(t, ib)
+}
+
+func TestNewImBufRejectsOverflowingFrames(t *testing.T) {
+	require.Nil(t, NewImBuf(2, 1, math.MaxInt))
+	require.Nil(t, NewImBuf(ImBufMaxSide, ImBufMaxSide, 2))
+	require.NotNil(t, NewImBuf(2, 2, 3))
+}
+
+func TestBoxTapsAreNonNegativeAndTotalOne(t *testing.T) {
+	for _, c := range []struct{ src, dst int }{
+		{10000, 1}, {10000, 3}, {1000, 7}, {17, 5}, {100, 99}, {5, 4},
+	} {
+		taps := newBoxTaps(c.src, c.dst)
+		wi := 0
+
+		for i := range c.dst {
+			total := uint64(0)
+
+			for _, w := range taps.w[wi : wi+taps.count[i]] {
+				require.LessOrEqual(t, w, uint32(65536), "%v tap %d", c, i)
+				total += uint64(w)
+			}
+			wi += taps.count[i]
+			require.Equal(t, uint64(65536), total, "%v tap %d", c, i)
+		}
+	}
+}
+
+func TestLargeDownscaleKeepsAverage(t *testing.T) {
+	ib := NewImBuf(10000, 1, 1)
+	require.NotNil(t, ib)
+
+	for i := range ib.Rect {
+		ib.Rect[i] = 0xFF000000
+	}
+	ib.Rect[len(ib.Rect)-1] = 0xFFFFFFFF
+	out := imbScale(ib, 1, 1)
+	require.NotNil(t, out)
+	px := out.Rect[0]
+	require.Equal(t, uint32(0xFF), px>>24)
+	require.LessOrEqual(t, px&0xFF, uint32(1), "one white pixel in 10000 stays near black")
+}
+
+func TestTIFFOrientationRejectsHugeOffset(t *testing.T) {
+	for _, hdr := range [][]byte{
+		{'I', 'I', 42, 0, 255, 255, 255, 255},
+		{'M', 'M', 0, 42, 255, 255, 255, 255},
+		{'I', 'I', 42, 0, 0, 0, 0, 128},
+	} {
+		require.NotPanics(t, func() { require.Equal(t, 1, TIFFOrientation(hdr)) })
+	}
+}
+
+func TestProbeFileNeverReadsPastItsCeiling(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "big.bin")
+	f, err := os.Create(path)
+	require.NoError(t, err)
+	require.NoError(t, f.Truncate(ImBufMaxProbeBytes*4)) // a sparse file: no real allocation
+	require.NoError(t, f.Close())
+	_, ok := ProbeFile(path)
+	require.False(t, ok)
+	_, err = LoadFileLimit(path, 0, 0, 1024)
+	require.ErrorIs(t, err, ErrFileTooLarge)
 }

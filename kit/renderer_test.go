@@ -81,3 +81,21 @@ func TestTextWidthUsesBackendMetrics(t *testing.T) {
 	require.Equal(t, float32(321), rd.TextWidth("long text", false))
 	require.Equal(t, 1, calls)
 }
+
+var testRD = NewRenderer()
+
+// testFrame points the shared test renderer at r and returns it.
+func testFrame(r *gpu.Raster) *Renderer {
+	testRD.Theme = ActiveTheme()
+	testRD.BeginFrame(r, r.Width(), r.Height())
+
+	return testRD
+}
+
+var ImeCompOf = imeComp
+
+var SharedFrame = testFrame
+
+func SharedRD() *Renderer {
+	return testRD
+}

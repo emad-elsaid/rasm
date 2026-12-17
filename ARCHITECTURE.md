@@ -5,7 +5,7 @@ file is the port checklist plus short deviation notes; long write-ups live in `d
 
 ## Package map
 
-Mirrors each package's `doc.go`; `boundaries_test.go` enforces the import rules.
+Mirrors each package's `doc.go`; `doc_test.go` enforces the import rules.
 
 | Package | Domain | Imports allowed |
 | --- | --- | --- |
@@ -34,7 +34,7 @@ Mirrors each package's `doc.go`; `boundaries_test.go` enforces the import rules.
 | `cmd/internal/demoutil` | Helpers shared by the demo commands. | gpu and kit |
 | `docs/examples/example` | Harness that runs and renders the documentation examples. | kit, kit/widgets/*, kit/host and kit/app |
 
-**Boundary enforcement.** `boundaries_test.go` enforces the important seams above: `core`/`gpu` independence, `kit` never importing widgets, hosts or app, `kit/app` never importing cmd, and components never importing the runtime. Intra-widget imports and host-to-host helper imports are intentionally permissive (the compiler prevents cycles); the table documents intended layering, not an exhaustive allowlist.
+**Boundary enforcement.** `doc_test.go` enforces the important seams above: `core`/`gpu` independence, `kit` never importing widgets, hosts or app, `kit/app` never importing cmd, and components never importing the runtime. Intra-widget imports and host-to-host helper imports are intentionally permissive (the compiler prevents cycles); the table documents intended layering, not an exhaustive allowlist.
 
 **Plugin contract.** Each `kit/widgets/<name>` package defines one widget and its `New` constructor in `widget.go`. Pass required inputs, then a single `Opt` value from `opt.go` if configurable, then any variadic children. The result is a concrete pointer. `TestWidgetStructure` checks this contract and requires `widget_test.go`. Shared implementations live under `kit/widgets/internal`. Constructors bind embedded components explicitly, e.g. `kit.InitBase(w, &w.Caption, &w.LeadingIcon)`. Widgets without components call `kit.InitBase(w)`. A plugin imports the kernel and the lower-level widget packages it composes. Apps import the feature packages they use. Widget names are metadata, never used for lookup.
 
@@ -129,7 +129,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_window_win32.c`, `kit_window_cocoa.m`, `kit_window_null.c` | deferred | todo |
 | `BK_android_attach/detach/assets/activity` (Android host) | deferred (pure-Go host) | todo |
 | `types/dna` (theme structs) | `kit/theme/theme.go` (aliased in `kit/theme.go`) | **done** |
-| n/a (Go addition) | `kit/plugin_example_test.go` | **done** (widget plugin example) |
+| n/a (Go addition) | `kit/widget_test.go` | **done** (widget plugin example) |
 | n/a (Go addition) | `gpu/backends/recording` | **done** (Sink trace backend) |
 | n/a (Go addition) | `gpu/backends/webgl` | **done** (Sink → WebGL2/1 in the browser: triangles, lines, points, images, Canvas2D text fallback) |
 | n/a (Go addition) | `gpu/backends/gl` | **done** (native EGL/GLES2 presenter, H1+H2: headless FBO readback, EGL-on-X11 window surface with `Present`/`Detach`) |

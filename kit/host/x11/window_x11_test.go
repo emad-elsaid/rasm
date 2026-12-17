@@ -6,12 +6,15 @@ package x11
 
 import (
 	"encoding/binary"
+	"math"
 	"os"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/host/internal/livelock"
+	"github.com/emad-elsaid/bui-go/kit/shell"
 	"github.com/emad-elsaid/bui-go/kit/widgets/button"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/jezek/xgb"
@@ -1047,4 +1050,82 @@ func TestNewWindowReturnsConnectError(t *testing.T) {
 	_, err := NewWindow("no display", kit.NewContext(column.New(column.Opt{})), 32, 32)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "x11:")
+}
+
+type touchbot struct {
+	kit.Base
+	pressed *int
+}
+
+func (*touchbot) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "touchbot", Flags: kit.ClsInteractive}
+}
+
+func (c *touchbot) Press(*kit.InputEvent) int {
+	*c.pressed++
+
+	return 1
+}
+
+func TestWindowTouchForwards(t *testing.T) {
+	pressed := 0
+	widget := &touchbot{pressed: &pressed}
+	root := column.New(column.Opt{}).BaseWidget()
+	n := kit.InitBase(widget)
+	root.Add(n)
+	ctx := kit.NewContext(root)
+	ctx.WinW, ctx.WinH = 300, 200
+	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
+	n.X, n.Y, n.W, n.H = 0, 0, 300, 200
+
+	w := &Window{ctx: ctx}
+	require.Equal(t, 0, w.Touch(1, kit.TouchDown, 20, 20, 1000, 0))
+	require.Equal(t, 1, w.Touch(1, kit.TouchUp, 20, 20, 1010, 0))
+	require.Equal(t, 1, pressed)
+	require.Equal(t, 0, (&Window{}).Touch(1, kit.TouchDown, 0, 0, 0, 0))
+}
+
+func TestWindowSatisfiesHostWindow(t *testing.T) {
+	var win kit.HostWindow = &Window{}
+	require.NotNil(t, win)
+	require.False(t, win.IsOpen())
+	w, h := win.GetSize()
+	require.Zero(t, w)
+	require.Zero(t, h)
+}
+
+func TestHostWindowCallbackReceivesContract(t *testing.T) {
+	var got kit.HostWindow
+	w := &Window{
+		xid:    1,
+		events: make(chan xgb.Event),
+		wake:   make(chan struct{}, 1),
+		timers: map[int64]*windowTimer{
+			1: {id: 1, due: time.Now().Add(-time.Second), user: true},
+		},
+		cb: kit.WindowCallbacks{OnTimer: func(_ any, win kit.HostWindow, id int) {
+			require.Equal(t, 1, id)
+			got = win
+		}},
+	}
+	w.runDueTimers()
+	require.Same(t, w, got)
+}
+
+func TestWindowSetProgressUnsupported(t *testing.T) {
+	win := &Window{}
+	require.False(t, shell.WindowSetProgress(nil, shell.ProgressNormal, 0.5))
+	require.False(t, shell.WindowSetProgress(win, shell.ProgressNone-1, 0.5))
+	require.False(t, shell.WindowSetProgress(win, shell.ProgressError+1, 0.5))
+	require.False(t, shell.WindowSetProgress(win, shell.ProgressNormal, 0.5))
+	require.False(t, shell.WindowSetProgress(win, shell.ProgressIndeterminate, float32(math.NaN())))
+	require.False(t, shell.WindowSetProgress(win, shell.ProgressError, 2))
+}
+
+func TestMain(m *testing.M) {
+	_ = os.Setenv("BUI_GPU", "software")
+	release := livelock.Acquire()
+	code := m.Run()
+	release()
+	os.Exit(code)
 }

@@ -159,7 +159,7 @@ A widget plugin package may import `kit` (and `gpu` through `kit.Renderer`) and
 the lower-level widget packages it composes. The `kit` kernel package imports
 no `kit/widgets/*` package.
 
-`kit/plugin_example_test.go` is the reference for a private widget: it lives in
+`kit/widget_test.go` is the reference for a private widget: it lives in
 `package kit_test`, builds a widget from its own Go type, renders it and checks a
 pixel without editing `kit`.
 
