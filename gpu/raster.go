@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/bui-go/gpu/internal/software"
+	"github.com/emad-elsaid/bui-go/internal/colorfield"
 )
 
 // Corner masks select which corners of a box to round.
@@ -115,10 +116,6 @@ func ceilf(a float32) float32 {
 
 func expf(a float32) float32 {
 	return float32(math.Exp(float64(a)))
-}
-
-func atan2f(y, x float32) float32 {
-	return float32(math.Atan2(float64(y), float64(x)))
 }
 
 // paintFrom packs a float color for alpha mode: 0xFF000000 when kept.
@@ -650,13 +647,8 @@ func (inks widgetPaint) baseSpan(row []uint32, sy, cy, hh, hhi, px1 float32, kee
 func (p *WidgetBase) paintInterior(dst *uint32, sx, sy, px1, ci float32, pIn paint, gradient, keep bool) {
 	x, y, w := p.Rect[0], p.Rect[1], p.Rect[2]
 	if p.AlphaChecker {
-		// checkerColorAndSize: 100/255 and 160/255, 8 px cells
-		cell := (int((sx-x)/8) + int((sy-y)/8)) & 1
-		g := float32(100) / 255
-		if cell != 0 {
-			g = float32(160) / 255
-		}
-		putCov(dst, paintFrom(keepAlpha(keep), [4]float32{g, g, g, 1}), ci, keep)
+		cell := int((sx-x)/colorfield.CheckerSize) + int((sy-y)/colorfield.CheckerSize)
+		putCov(dst, paintFrom(keepAlpha(keep), colorfield.Checker(cell&1 != 0)), ci, keep)
 	}
 
 	pi := pIn
@@ -883,15 +875,10 @@ func (r *Raster) Points(co [][2]float32, col [][4]float32, size float32) {
 	}
 }
 
-// hsvToRGBf converts HSV to RGB with hue measured in turns.
-func hsvToRGBf(h, s, v float32) [3]float32 {
-	h -= floorf(h)
-	h6 := h * 6
-	r := clampf(absf(h6-3)-1, 0, 1)
-	g := clampf(2-absf(h6-2), 0, 1)
-	b := clampf(2-absf(h6-4), 0, 1)
+func wheelColor(dx, dy, saturation, value float32) [4]float32 {
+	r, g, b := colorfield.RGB(colorfield.Hue(dx, -dy), min(saturation, 1), value)
 
-	return [3]float32{((r-1)*s + 1) * v, ((g-1)*s + 1) * v, ((b-1)*s + 1) * v}
+	return [4]float32{r, g, b, 1}
 }
 
 // HSVCircle draws a color wheel with red at the bottom, saturation increasing outward and brightness set by value.
@@ -1500,7 +1487,6 @@ func (r *Raster) hsvCircleKeep(cx, cy, radius, value float32, keep bool) {
 	if !ok {
 		return
 	}
-	inv2pi := float32(0.15915494309189535)
 
 	for py := y0; py < y1; py++ {
 		row := r.row(py)
@@ -1513,9 +1499,7 @@ func (r *Raster) hsvCircleKeep(cx, cy, radius, value float32, keep bool) {
 			if cov <= 0 {
 				continue
 			}
-			hue := atan2f(dx, -dy)*inv2pi + 0.5
-			rgb := hsvToRGBf(hue, fminf(dist/radius, 1), value)
-			putCov(&row[px], paintFrom(keepAlpha(keep), [4]float32{rgb[0], rgb[1], rgb[2], 1}), cov, keep)
+			putCov(&row[px], paintFrom(keepAlpha(keep), wheelColor(dx, dy, dist/radius, value)), cov, keep)
 		}
 	}
 }
@@ -1556,23 +1540,7 @@ func (r *Raster) sphereKeep(cx, cy, radius float32, light [3]float32, rgba [4]fl
 	if !ok {
 		return
 	}
-	L := light
-	length := sqrtf(L[0]*L[0] + L[1]*L[1] + L[2]*L[2])
-	if length > 0 {
-		L[0] /= length
-		L[1] /= length
-		L[2] /= length
-	} else {
-		L[2] = 1
-	}
-	// half vector for a viewer looking down -z
-	H := [3]float32{L[0], L[1], L[2] + 1}
-	hl := sqrtf(H[0]*H[0] + H[1]*H[1] + H[2]*H[2])
-	if hl > 0 {
-		H[0] /= hl
-		H[1] /= hl
-		H[2] /= hl
-	}
+	lighting := newSphereLighting(light, rgba)
 
 	for py := y0; py < y1; py++ {
 		row := r.row(py)
@@ -1585,18 +1553,8 @@ func (r *Raster) sphereKeep(cx, cy, radius float32, light [3]float32, rgba [4]fl
 			if cov <= 0 {
 				continue
 			}
-			nz := sqrtf(fmaxf(0, 1-d2))
-			diff := fmaxf(0, nx*L[0]+ny*L[1]+nz*L[2])
-			spec := fmaxf(0, nx*H[0]+ny*H[1]+nz*H[2])
-			spec *= spec
-			spec *= spec
-			spec = spec * spec * spec * spec // ^16
 
-			var c [4]float32
-			for k := range 3 {
-				c[k] = rgba[k]*(0.12+0.88*diff) + 0.6*spec
-			}
-			c[3] = rgba[3]
+			c := lighting.shade(nx, ny, d2)
 			putCov(&row[px], paintFrom(keepAlpha(keep), c), cov, keep)
 		}
 	}

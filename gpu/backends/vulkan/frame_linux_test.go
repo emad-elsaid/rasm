@@ -9,11 +9,60 @@ package vulkan
 
 import (
 	"testing"
+	"unsafe"
 
+	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
 	"github.com/stretchr/testify/require"
 )
 
 func TestBackend_UploadVertices(t *testing.T) {
+	t.Run("FailedTrimKeepsMappingUntilIdle", func(t *testing.T) {
+		b := headlessBackend(t, Config{})
+		defer b.Close()
+		require.NoError(t, b.uploadVertices(make([]byte, 1<<20)))
+		original := b.vboPtr
+		attempts := 0
+		create := b.api.createBuffer
+		b.api.createBuffer = func(uint64, *bufferCreateInfo, unsafe.Pointer, *uint64) int32 {
+			attempts++
+
+			return -2
+		}
+		defer func() { b.api.createBuffer = create }()
+
+		for range 2 {
+			require.NoError(t, b.uploadVertices([]byte{42}))
+			require.Equal(t, original, b.vboPtr)
+			require.Equal(t, byte(42), *(*byte)(b.vboPtr))
+		}
+		require.Equal(t, 1, attempts)
+		require.NoError(t, b.uploadVertices(nil))
+		require.Zero(t, b.vboCap)
+		require.Nil(t, b.vboPtr)
+	})
+
+	t.Run("ReclaimBurst", func(t *testing.T) {
+		const floor = 8192
+		b := headlessBackend(t, Config{VertexBytes: floor})
+		defer b.Close()
+		co := make([][2]float32, 30000)
+		col := make([][4]float32, len(co))
+
+		s := b.Sink()
+		for i, n := range []int{len(co), 0, 0, len(co), 3, 3, 3, 0, 0, 0} {
+			s.BeginFrame(16, 16)
+			s.Triangles(co[:n], col[:n])
+			s.EndFrame()
+			require.NoError(t, b.Err())
+			require.GreaterOrEqual(t, b.vboCap, floor)
+			if i < 6 {
+				require.GreaterOrEqual(t, b.vboCap, len(co)*frame.VertexBytes)
+			} else {
+				require.Less(t, b.vboCap, len(co)*frame.VertexBytes)
+			}
+		}
+	})
+
 	back, err := New()
 	if err != nil {
 		t.Skipf("no headless Vulkan device: %v", err)

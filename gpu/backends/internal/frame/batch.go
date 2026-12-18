@@ -52,21 +52,24 @@ type Draw struct {
 
 // Builder accumulates the primitive stream of one frame.
 type Builder struct {
-	w, h    int
-	data    []byte
-	draws   []Draw
-	scissor [4]int
-	clipped bool
-	family  string
-	flags   int
-	sink    *gpu.FuncSink
+	w, h     int
+	data     []byte
+	previous [2]int
+	draws    []Draw
+	scissor  [4]int
+	clipped  bool
+	family   string
+	flags    int
+	sink     *gpu.FuncSink
 }
 
 // Begin starts a frame of w x h pixels and resets the clip.
 func (b *Builder) Begin(w, h int) {
 	b.w, b.h = max(w, 0), max(h, 0)
-	if len(b.data) != 0 && len(b.data) < cap(b.data)/4 {
-		b.data = nil
+	need := b.VertexDemand()
+	b.previous = [2]int{len(b.data), b.previous[0]}
+	if need < cap(b.data)/4 {
+		b.data = make([]byte, 0, need+need/4)
 	}
 	b.data = b.data[:0]
 	b.draws = b.draws[:0]
@@ -87,6 +90,11 @@ func (b *Builder) Height() int {
 // valid until the next Begin; the presenter uploads it in place.
 func (b *Builder) Data() []byte {
 	return b.data
+}
+
+// VertexDemand includes the previous two frames so brief clears do not discard reusable buffers.
+func (b *Builder) VertexDemand() int {
+	return max(b.previous[0], b.previous[1], len(b.data))
 }
 
 // Draws returns the draw ranges of the frame, in stream order.

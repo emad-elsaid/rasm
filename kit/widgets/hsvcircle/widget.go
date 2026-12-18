@@ -6,6 +6,7 @@ package hsvcircle
 import (
 	"math"
 
+	"github.com/emad-elsaid/bui-go/internal/colorfield"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/internal/pickerpart"
 )
@@ -43,8 +44,7 @@ func (n *HSVCircle) Drag(e *kit.InputEvent) int {
 	cx, cy, r := circleGeom(n)
 	dx := float32(e.X) - cx
 	dy := cy - float32(e.Y)
-	hue := float32(math.Atan2(float64(dx), float64(dy)))/(2*math.Pi) + 0.5
-	hue -= kit.FloorF(hue)
+	hue := colorfield.Hue(dx, dy)
 	dist := float32(math.Sqrt(float64(dx*dx+dy*dy))) / max(1, r)
 	p.SetHSV(hue, min(1, dist), hsv[2])
 
@@ -61,11 +61,8 @@ func (n *HSVCircle) Draw(rd *kit.Renderer) {
 	cx, cy, r := circleGeom(n)
 	rd.R.HSVCircle(cx, cy, r, hsv[2])
 	rd.R.Ellipse(cx, cy, r, r, 1, kit.RGBA(rd.Theme.Regular.Outline))
-	// Hue starts at the top and advances by one turn.
-	ang := 2*float32(math.Pi)*hsv[0] + float32(math.Pi/2)
-	rad := kit.ClampF(hsv[1], 0, 1) * r
-	n.DrawCursor(rd, cx+float32(math.Cos(float64(-ang)))*rad,
-		cy-float32(math.Sin(float64(-ang)))*rad)
+	dx, dy := colorfield.Offset(hsv[0], kit.ClampF(hsv[1], 0, 1)*r)
+	n.DrawCursor(rd, cx+dx, cy+dy)
 }
 
 func circleGeom(n *HSVCircle) (cx, cy, r float32) {

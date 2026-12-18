@@ -20,6 +20,42 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
+func TestRenderer_Checker(t *testing.T) {
+	t.Run("FractionalOrigin", func(t *testing.T) {
+		rd := NewRenderer()
+		rd.ViewScale = 0.05
+		rd.R = gpu.NewRaster(8, 8)
+		rd.R.BeginFrame(8, 8)
+		rd.Checker(0, 0.03, 8, 7)
+		rd.R.EndFrame()
+		require.Greater(t, pixel(rd.R, 0, 4)&255, pixel(rd.R, 0, 3)&255)
+	})
+
+	for _, tc := range []struct {
+		name  string
+		scale float32
+		cell  int
+	}{
+		{"Tiny", 0.05, 1},
+		{"Threshold", 0.0625, 1},
+		{"Fractional", 0.25, 2},
+		{"Double", 2, 16},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rd := NewRenderer()
+			rd.ViewScale = tc.scale
+			rd.R = gpu.NewRaster(40, 40)
+			rd.R.BeginFrame(40, 40)
+			rd.Checker(1, 1, 38, 38)
+			rd.R.EndFrame()
+			require.Equal(t, uint32(0xa0a0a0), pixel(rd.R, 1, 1)&0xffffff)
+			require.Equal(t, uint32(0x646464), pixel(rd.R, 1+tc.cell, 1)&0xffffff)
+			require.Equal(t, uint32(0xa0a0a0), pixel(rd.R, 1+tc.cell, 1+tc.cell)&0xffffff)
+			require.Zero(t, pixel(rd.R, 39, 39))
+		})
+	}
+}
+
 func TestWidgetState(t *testing.T) {
 	t.Run("WidgetStateHoverColors", func(t *testing.T) {
 		theme := WCol{

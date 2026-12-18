@@ -4,6 +4,7 @@
 package pickerpart
 
 import (
+	"github.com/emad-elsaid/bui-go/internal/colorfield"
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
@@ -56,14 +57,7 @@ func Info(name string) kit.Metadata {
 
 // HSVToRGB converts HSV to RGB with hue in turns and no automatic wrapping.
 func HSVToRGB(h, s, v float32) (r, g, b float32) {
-	nr := kit.FAbs(h*6-3) - 1
-	ng := 2 - kit.FAbs(h*6-2)
-	nb := 2 - kit.FAbs(h*6-4)
-	nr = kit.ClampF(nr, 0, 1)
-	nb = kit.ClampF(nb, 0, 1)
-	ng = kit.ClampF(ng, 0, 1)
-
-	return ((nr-1)*s + 1) * v, ((ng-1)*s + 1) * v, ((nb-1)*s + 1) * v
+	return colorfield.RGB(h, s, v)
 }
 
 // RGBToHSV converts RGB to HSV with hue in turns.

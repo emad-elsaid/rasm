@@ -8,6 +8,50 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 )
 
+func BenchmarkBuilder_Sink(b *testing.B) {
+	for _, name := range []string{"Ramp", "Sphere", "Checker", "Alternating"} {
+		b.Run(name, func(b *testing.B) {
+			var builder Builder
+			r := gpu.NewRaster(1024, 768)
+			r.AttachSink(builder.Sink())
+			left, right := [4]float32{1, 0, 0, 1}, [4]float32{0, 0, 1, 1}
+			light := [3]float32{0.4, -0.6, 0.7}
+			co := make([][2]float32, 30000)
+			col := make([][4]float32, len(co))
+			large := true
+
+			for b.Loop() {
+				r.BeginFrame(1024, 768)
+
+				switch name {
+				case "Ramp":
+					for x := range 280 {
+						r.Gradient(float32(2*x), 0, 2, 40, left, right, right, left)
+					}
+				case "Sphere":
+					r.Sphere(100, 100, 80, light, [4]float32{0.75, 0.75, 0.75, 1})
+				case "Checker":
+					r.WidgetBase(&gpu.WidgetBase{
+						Rect: [4]float32{0, 0, 140, 20}, Rad: 4, Radi: 3,
+						Corners: gpu.CornerAll, Pixelsize: 1, AlphaChecker: true,
+					})
+				case "Alternating":
+					n := 300
+					if large {
+						n = len(co)
+					}
+					r.Triangles(co[:n], col[:n])
+					large = !large
+				}
+				r.EndFrame()
+			}
+			if name != "Alternating" {
+				b.ReportMetric(float64(len(builder.Data())/VertexBytes), "vertices/op")
+			}
+		})
+	}
+}
+
 func BenchmarkBuilder_Triangles(b *testing.B) {
 	b.Run("PackedLists", func(b *testing.B) {
 		co := make([][2]float32, 120)

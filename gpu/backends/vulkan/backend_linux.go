@@ -90,11 +90,12 @@ type Backend struct {
 	readMem   uint64
 	readPtr   unsafe.Pointer
 
-	vbo    uint64
-	vboMem uint64
-	vboPtr unsafe.Pointer
-	vboCap int
-	vboMin int
+	vbo      uint64
+	vboMem   uint64
+	vboPtr   unsafe.Pointer
+	vboCap   int
+	vboMin   int
+	vboRetry time.Time
 
 	staging    uint64
 	stagingMem uint64

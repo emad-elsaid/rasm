@@ -6,6 +6,7 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/internal/colorfield"
 )
 
 // Widget state flags.
@@ -802,22 +803,32 @@ func (rd *Renderer) ShadowRect(rect Rect, rad float32) {
 		float32(rd.Theme.MenuShadowWidth)*rd.Scale(), rd.Theme.MenuShadowFac)
 }
 
-// Checker draws a gray checkerboard with cells measuring round(8 × scale) pixels.
+// Checker draws a scaled gray checkerboard with cells at least one pixel wide.
 func (rd *Renderer) Checker(x, y, w, h float32) {
-	dark := [4]float32{100.0 / 255, 100.0 / 255, 100.0 / 255, 1}
-	light := [4]float32{160.0 / 255, 160.0 / 255, 160.0 / 255, 1}
-	cell := FloorF(8*rd.Scale() + 0.5)
+	dark, light := colorfield.Checker(false), colorfield.Checker(true)
+	cell := max(1, FloorF(colorfield.CheckerSize*rd.Scale()+0.5))
 	rd.R.FillRect(x, y, w, h, dark)
 
-	for yy := y; yy < y+h; yy += cell {
-		row := int((yy - y) / cell)
-		xx := x
-		if row&1 != 0 {
-			xx += cell
-		}
+	right := min(x+w, float32(rd.R.Width()))
+	bottom := min(y+h, float32(rd.R.Height()))
+	// Skip invisible pairs of cells without changing the checker phase.
+	if x < 0 {
+		x = float32(math.Mod(float64(x), 2*float64(cell)))
+	}
+	if y < 0 {
+		y = float32(math.Mod(float64(y), 2*float64(cell)))
+	}
+	if !(right > x && bottom > y) {
+		return
+	}
+	rows := int(math.Ceil(float64(bottom-y) / float64(cell)))
+	cols := int(math.Ceil(float64(right-x) / float64(cell)))
 
-		for ; xx < x+w; xx += 2 * cell {
-			rd.R.FillRect(xx, yy, min(cell, x+w-xx), min(cell, y+h-yy), light)
+	for row := range rows {
+		yy := y + float32(row)*cell
+		for col := row & 1; col < cols; col += 2 {
+			xx := x + float32(col)*cell
+			rd.R.FillRect(xx, yy, min(cell, right-xx), min(cell, bottom-yy), light)
 		}
 	}
 }

@@ -22,12 +22,13 @@ func boundaries(p string) []string {
 		"gpu/internal/software",
 		"kit/theme",
 		"internal/architecture",
+		"internal/colorfield",
 		"internal/orderedjson",
 		"internal/videoclip",
 		"kit/internal/themeregistry":
 		return []string{}
 	case "gpu":
-		return []string{"gpu/internal/software"}
+		return []string{"gpu/internal/software", "internal/colorfield"}
 	case "kit/internal/imagecache":
 		return []string{"gpu/imbuf"}
 	case "gpu/imbuf", "kit/icons":
@@ -44,6 +45,7 @@ func boundaries(p string) []string {
 			"kit/anim",
 			"kit/theme",
 			"kit/icons",
+			"internal/colorfield",
 			"internal/orderedjson",
 			"kit/internal/imagecache",
 			"kit/internal/themeregistry",
@@ -71,6 +73,7 @@ func boundaries(p string) []string {
 			"kit/theme",
 			"kit/icons",
 			"kit/widgets/",
+			"internal/colorfield",
 			"internal/orderedjson",
 		}
 	case strings.HasPrefix(p, "cmd/") || strings.HasPrefix(p, "docs/examples/"):

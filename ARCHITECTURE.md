@@ -19,13 +19,14 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | --- | --- | --- |
 | `internal/orderedjson` | Ordered JSON parser shared by themes and screen layouts; first-match duplicate lookup. | no module package |
 | `core` | Blender's blenlib subset: rects, string search and cursor stepping, wcwidth, expression evaluator. | no module package |
-| `gpu` | Raster drawing, text engine and the Sink primitive stream. Attaching a sink releases the CPU frame. | gpu/internal/software |
+| `internal/colorfield` | Transparency palette, HSV conversion and wheel coordinates shared by rasterizers and controls. | no module package |
+| `gpu` | Raster drawing, text engine and the Sink primitive stream. Attaching a sink releases the CPU frame. | gpu/internal/software, internal/colorfield |
 | `gpu/internal/software` | Lazy CPU pixel storage and previous-frame damage tiles, shared by direct and streamed software rendering. | none |
 | `gpu/imbuf` | Image decoding and scaling (PNG, JPEG, GIF, WebP, QOI, SVG and more) into gpu pixmaps. | gpu only |
 | `gpu/backends/internal/dl` | Run-time shared-library loading for the GPU backends, without cgo. | no module package |
 | `gpu/backends/internal/frame` | Frame builder shared by the GPU backends: batching, texture atlas and caches. | gpu only |
 | `gpu/backends/metal` | macOS Metal renderer with retained BGRA target, drawable presentation and offscreen readback. | gpu and gpu/backends/internal/frame |
-| `kit` | The UI kernel: Context, node tree, layout primitives, input, render and host seams. | core, gpu, gpu/imbuf, kit/anim, kit/theme, kit/icons and its internal cache/registry packages and internal/orderedjson; never widgets, hosts or app |
+| `kit` | The UI kernel: Context, node tree, layout primitives, input, render and host seams. | core, gpu, gpu/imbuf, kit/anim, kit/theme, kit/icons, internal/colorfield, internal/orderedjson and its internal cache/registry packages; never widgets, hosts or app |
 | `kit/anim` | Easing, springs and motion clocks driving animated values. | core only |
 | `kit/theme` | Theme data, presets, color parsing and key aliases. | no module package |
 | `kit/icons` | The icon set: vector and SVG data with their rasterization. | gpu only |
@@ -39,7 +40,7 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `kit/host/x11` | Pure-Go X11 window host over xgb. | gpu, gpu/backends, kit and kit/host helpers; never app |
 | `kit/host/wayland` | Pure-Go native Wayland window host. | gpu, gpu/backends, kit and kit/host helpers; never app |
 | `kit/host/internal/livelock` | Serializes live-window tests across test binaries. | no module package |
-| `kit/widgets/*` | Concrete widgets, constructors, options and behavior. | kit and other widget packages; no app or host |
+| `kit/widgets/*` | Concrete widgets, constructors, options and behavior. | kit, internal/colorfield and other widget packages; no app or host |
 | `kit/app` | Application lifecycle, window and service wiring. | kit, gpu, host, accessibility and widgets |
 | `kit/coretest` | Virtual-time interaction recording and replay. | kit, gpu |
 | `kit/inspector` | Optional interactive software preview and frame diagnostics. | kit, widgets and gpu |

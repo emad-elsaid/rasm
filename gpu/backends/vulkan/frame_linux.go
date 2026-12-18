@@ -9,6 +9,7 @@ package vulkan
 import (
 	"fmt"
 	"os"
+	"time"
 	"unsafe"
 
 	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
@@ -373,65 +374,92 @@ func (b *Backend) createReadback(w, h int) error {
 	return nil
 }
 
-// uploadVertices copies the frame's vertices into the mapped buffer,
-// reallocating it when the frame outgrows it.
 func (b *Backend) uploadVertices(data []byte) error {
-	if len(data) == 0 {
-		return nil
-	}
+	page := os.Getpagesize()
+	need := max(b.batch.VertexDemand(), len(data), b.vboMin)
 	if len(data) > b.vboCap {
-		page := os.Getpagesize()
-		size := max(len(data), (len(data)+page-1)&-page)
-		if err := b.createVertexBuffer(size); err != nil {
+		if err := b.growVertexBuffer(len(data)); err != nil {
 			return err
 		}
+	} else if b.vboCap > page && need < b.vboCap/4 {
+		b.trimVertexBuffer((need + page - 1) & -page)
+	}
+	if len(data) == 0 {
+		return nil
 	}
 	copy(unsafe.Slice((*byte)(b.vboPtr), b.vboCap), data)
 
 	return nil
 }
 
-// createVertexBuffer replaces the mapped vertex buffer with a bigger one.
+func (b *Backend) trimVertexBuffer(size int) {
+	if size > 0 && time.Now().Before(b.vboRetry) {
+		return
+	}
+	if err := b.createVertexBuffer(size); err != nil {
+		// Keep drawing with the old mapping instead of retrying on every frame.
+		b.vboRetry = time.Now().Add(time.Second)
+	}
+}
+
+func (b *Backend) growVertexBuffer(required int) error {
+	page := os.Getpagesize()
+	size := max(required, b.vboCap+b.vboCap/4)
+	size = max(size, (size+page-1)&-page)
+	b.freeBuffer(&b.vbo, &b.vboMem, &b.vboPtr)
+	b.vboCap = 0
+	err := b.createVertexBuffer(size)
+	if err != nil && size > required {
+		return b.createVertexBuffer(required)
+	}
+
+	return err
+}
+
 func (b *Backend) createVertexBuffer(size int) error {
+	if size == 0 {
+		b.freeBuffer(&b.vbo, &b.vboMem, &b.vboPtr)
+		b.vboCap = 0
+
+		return nil
+	}
 	a := b.api
-	if b.vbo != 0 {
-		a.destroyBuffer(b.dev, b.vbo, nil)
-		b.vbo = 0
-	}
-	if b.vboMem != 0 {
-		if b.vboPtr != nil {
-			a.unmapMemory(b.dev, b.vboMem)
-			b.vboPtr = nil
-		}
-		a.freeMemory(b.dev, b.vboMem, nil)
-		b.vboMem = 0
-	}
+	var vbo, mem uint64
+	var ptr unsafe.Pointer
 	buf := bufferCreateInfo{
 		SType:       stBufferCreateInfo,
 		Size:        uint64(size),
 		Usage:       vkBufferUsageVertex,
 		SharingMode: vkSharingModeExclusive,
 	}
-	if res := a.createBuffer(b.dev, &buf, nil, &b.vbo); res != 0 {
+	if res := a.createBuffer(b.dev, &buf, nil, &vbo); res != 0 {
 		return fmt.Errorf("vulkan: vertex buffer: %d", res)
 	}
+	defer b.freeBuffer(&vbo, &mem, &ptr)
 	var req memoryRequirements
-	a.bufferMemoryReqs(b.dev, b.vbo, &req)
+	a.bufferMemoryReqs(b.dev, vbo, &req)
 	idx, err := b.memoryType(req.MemoryTypeBits,
 		vkMemoryPropertyHostVisible|vkMemoryPropertyHostCoherent)
 	if err != nil {
 		return err
 	}
 	alloc := memoryAllocateInfo{SType: stMemoryAllocateInfo, AllocationSize: req.Size, MemoryTypeIndex: idx}
-	if res := a.allocateMemory(b.dev, &alloc, nil, &b.vboMem); res != 0 {
+	if res := a.allocateMemory(b.dev, &alloc, nil, &mem); res != 0 {
+		mem = 0
+
 		return fmt.Errorf("vulkan: vertex memory: %d", res)
 	}
-	if res := a.bindBufferMemory(b.dev, b.vbo, b.vboMem, 0); res != 0 {
+	if res := a.bindBufferMemory(b.dev, vbo, mem, 0); res != 0 {
 		return fmt.Errorf("vulkan: bind vertex memory: %d", res)
 	}
-	if res := a.mapMemory(b.dev, b.vboMem, 0, ^uint64(0), 0, &b.vboPtr); res != 0 {
+	if res := a.mapMemory(b.dev, mem, 0, ^uint64(0), 0, &ptr); res != 0 {
+		ptr = nil
+
 		return fmt.Errorf("vulkan: map vertex memory: %d", res)
 	}
+	b.vbo, vbo = vbo, b.vbo
+	b.vboMem, mem = mem, b.vboMem
+	b.vboPtr, ptr = ptr, b.vboPtr
 	b.vboCap = size
 
 	return nil
@@ -534,21 +562,22 @@ func (b *Backend) destroyTarget() {
 
 // destroyBuffers frees the mapped vertex and staging buffers.
 func (b *Backend) destroyBuffers() {
+	b.freeBuffer(&b.vbo, &b.vboMem, &b.vboPtr)
+	b.freeBuffer(&b.staging, &b.stagingMem, &b.stagingPtr)
+}
+
+func (b *Backend) freeBuffer(buf, mem *uint64, ptr *unsafe.Pointer) {
 	a := b.api
-	free := func(buf, mem *uint64, ptr *unsafe.Pointer) {
-		if *buf != 0 {
-			a.destroyBuffer(b.dev, *buf, nil)
-			*buf = 0
-		}
-		if *mem != 0 {
-			if *ptr != nil {
-				a.unmapMemory(b.dev, *mem)
-				*ptr = nil
-			}
-			a.freeMemory(b.dev, *mem, nil)
-			*mem = 0
-		}
+	if *buf != 0 {
+		a.destroyBuffer(b.dev, *buf, nil)
+		*buf = 0
 	}
-	free(&b.vbo, &b.vboMem, &b.vboPtr)
-	free(&b.staging, &b.stagingMem, &b.stagingPtr)
+	if *mem != 0 {
+		if *ptr != nil {
+			a.unmapMemory(b.dev, *mem)
+			*ptr = nil
+		}
+		a.freeMemory(b.dev, *mem, nil)
+		*mem = 0
+	}
 }

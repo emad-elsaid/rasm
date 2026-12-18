@@ -87,6 +87,25 @@ func TestBuilder_Sink(t *testing.T) {
 }
 
 func TestBuilder_Begin(t *testing.T) {
+	t.Run("AlternatingThenSmall", func(t *testing.T) {
+		var b Builder
+		co := make([][2]float32, 3000)
+		col := make([][4]float32, len(co))
+		b.Begin(40, 20)
+		b.Triangles(co, col)
+
+		first := &b.Data()[0]
+		for _, n := range []int{3, len(co), 0, 0, len(co), 3, 3, 3} {
+			b.Begin(40, 20)
+			b.Triangles(co[:n], col[:n])
+			if n != 0 {
+				require.Same(t, first, &b.Data()[0])
+			}
+		}
+		b.Begin(40, 20)
+		require.Less(t, cap(b.Data()), len(co)*VertexBytes)
+	})
+
 	b := &Builder{}
 	b.Begin(40, 20)
 	co, col := tri()

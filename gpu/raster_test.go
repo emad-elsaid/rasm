@@ -237,6 +237,37 @@ func TestRaster_Line(t *testing.T) {
 }
 
 func TestRaster_WidgetBase(t *testing.T) {
+	t.Run("ClippedChecker", func(t *testing.T) {
+		draw := func(clip bool) []uint32 {
+			src, dst := NewRaster(40, 24), NewRaster(40, 24)
+			src.AttachSink(NewSoftwareBackend(dst).Sink())
+			src.BeginFrame(40, 24)
+			if clip {
+				src.SetClip(5, 5, 22, 12)
+			}
+			src.WidgetBase(&WidgetBase{Rect: [4]float32{0.75, 0.75, 36, 20}, AlphaChecker: true})
+			src.EndFrame()
+
+			return dst.Pixels()
+		}
+		_, _, worst := diffRect(draw(false), draw(true), 40, 5, 5, 27, 17)
+		require.LessOrEqual(t, worst, 1)
+	})
+
+	t.Run("FractionalChecker", func(t *testing.T) {
+		src, dst := NewRaster(160, 80), NewRaster(160, 80)
+		backend := NewSoftwareBackend(dst)
+		src.AttachSink(backend.Sink())
+		src.BeginFrame(160, 80)
+		src.WidgetBase(&WidgetBase{
+			Rect: [4]float32{-1.3, 2.7, 140.7, 46.7}, Pixelsize: 2,
+			Radi: 8, Rad: 16, Corners: CornerBottomLeft, AlphaChecker: true,
+		})
+		src.EndFrame()
+		require.Equal(t, uint32(160), dst.Pixels()[11*160+3]&255)
+		require.Less(t, int(backend.Stats().Triangles), 1000)
+	})
+
 	t.Run("WidgetBaseLayers", func(t *testing.T) {
 		r := NewRaster(32, 24)
 		bg := [4]float32{48.0 / 255, 48.0 / 255, 48.0 / 255, 1}

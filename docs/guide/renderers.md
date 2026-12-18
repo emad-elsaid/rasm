@@ -148,6 +148,15 @@ Backends expose `Sink() gpu.Sink`. Optional operations are represented by
 meshes without `MeshFunc` degrade to their plain triangle list (vertex colors,
 no texture).
 
+Normalized constant-opacity horizontal and vertical gradients use two triangles. Bilinear
+and varying-opacity gradients retain the sampled grid. Lit spheres merge smooth
+cells where the interpolated color stays within one 8-bit level of the samples,
+keeping pixel-sized cells along the silhouette.
+
+Swatch backgrounds use dark-first 8-pixel checks. The stream emits one quad
+per interior cell and clips boundary rows to the rounded inset. Color ramps
+use light-first checks scaled to the view, with a minimum width of one pixel.
+
 GPU backends expose `Sink()` and release resources on `Close()`. Frame boundaries are
 `BeginFrame` and `EndFrame`, so a presenter drives exactly like
 `SoftwareBackend`: attach its sink and render.
@@ -414,8 +423,10 @@ damage-preserving swapchain path.
 `BUI_GPU=vulkan` or `SetRenderer("vulkan")`. Attach failures walk to the next
 candidate, then software; present failures detach the sink and drop straight to
 software. Draws batch by texture and scissor; `Config.VertexBytes` presizes the
-mapped vertex buffer. By default the first nonempty upload allocates it,
-rounding up to a page to allow small changes between frames.
+mapped vertex buffer and sets its minimum size. By default the first nonempty
+upload allocates it. Growth reserves space for small changes between frames.
+The shared frame builder and Vulkan release excess vertex capacity after three
+consecutive frames below one quarter of capacity.
 `Config.Validation` enables `VK_LAYER_KHRONOS_validation` with
 `VK_EXT_debug_utils` when the layer is installed, and is ignored otherwise.
 
