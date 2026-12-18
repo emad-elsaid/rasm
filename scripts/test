@@ -65,6 +65,7 @@ jq -sr --arg mode "$mode" '
   [$required[] as $name | select($events | passed($name) | not) | $name] as $missing |
   ([.[] | select(.Test and .Action == "pass")] | length) as $passed |
   ([.[] | select(.Test and .Action == "fail")] | length) as $failed |
+  [.[] | select(.Test == null and .Action == "fail") | .Package] as $failedPackages |
   ([.[] | select(.Test)] | group_by(.Package,.Test)) as $groups |
   [$groups[] | select(any(.Action == "skip")) |
     ([.[] | .Output? // empty | select(test("^\\s+.*\\.go:[0-9]+:"))] | last // "no reason given") as $reason |
@@ -76,8 +77,9 @@ jq -sr --arg mode "$mode" '
     select(test("Validation Error:|vulkan error |SYNC-HAZARD-|Mesa: error:|Mesa: User error:|GL_INVALID_|GL_OUT_OF_MEMORY"))] as $errors |
   [.[] | select(.Output == "testing: warning: no tests to run\n") | .Package] as $empty |
   ($skips[] | if env.GITHUB_ACTIONS then "::warning::" + . else . end), $errors[],
+  ($failedPackages[] | "Failed package: \(.)"),
   "Tests and subtests: \($passed) passed, \($failed) failed, \($skips|length) skipped, \($errors|length) validation errors",
-  if $failed > 0 then error("test failures")
+  if $failed > 0 or ($failedPackages|length) > 0 then error("test or package failures")
   elif $passed == 0 then error("no tests passed")
   elif $mode != "headless" and ($empty|length) > 0 then error("no matching tests in \($empty|join(", "))")
   elif ($errors|length) > 0 then error("GPU validation failed")

@@ -106,7 +106,7 @@ jobs:
 
   desktop:
     name: X11 + Wayland / software Vulkan + OpenGL
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -127,7 +127,7 @@ jobs:
         if: always()
         run: |
           if test -f "$RUNNER_TEMP/desktop.log"; then
-            grep '^Tests and subtests:' "$RUNNER_TEMP/desktop.log" >> "$GITHUB_STEP_SUMMARY" || true
+            grep -E '^(Tests and subtests:|Failed package:)' "$RUNNER_TEMP/desktop.log" >> "$GITHUB_STEP_SUMMARY" || true
           fi
           echo 'Physical GPU, DRM, DMA-BUF export and zero-copy require the separate hardware job.' >> "$GITHUB_STEP_SUMMARY"
           if [[ "$HARDWARE" != true || "$GITHUB_EVENT_NAME" != push || "$GITHUB_REF" != refs/heads/main ]]; then
