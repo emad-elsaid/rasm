@@ -29,6 +29,15 @@ func TestBackend_Close(t *testing.T) {
 	send(weak, "addObject:", back.white)
 	back.Close()
 	back.Close()
+	// The paravirtual Mac driver can retire the last submission on subsequent GPU work.
+	next, err := New()
+	require.NoError(t, err)
+	defer next.Close()
+	scene(next.Sink(), 160, 128, 0)
+	require.NoError(t, next.Err())
+	_, err = next.ReadFrame()
+	require.NoError(t, err)
+
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
 	end := time.Now().Add(2 * time.Second)
