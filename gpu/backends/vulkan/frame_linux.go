@@ -197,7 +197,7 @@ func (b *Backend) submitFrame() {
 
 		return
 	}
-	if res := b.api.waitForFences(b.dev, 1, &b.fence, 1, fenceTimeout); res != 0 {
+	if res := b.api.waitForFences(b.dev, 1, &b.fence, 1, uint64(fenceTimeout)); res != 0 {
 		b.err = fmt.Errorf("vulkan: wait for fence: %d", res)
 
 		return

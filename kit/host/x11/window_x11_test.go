@@ -723,8 +723,8 @@ func TestWindow_Touch(t *testing.T) {
 	n.X, n.Y, n.W, n.H = 0, 0, 300, 200
 
 	w := &Window{ctx: ctx}
-	require.Equal(t, 0, w.Touch(1, kit.TouchDown, 20, 20, 1000, 0))
-	require.Equal(t, 1, w.Touch(1, kit.TouchUp, 20, 20, 1010, 0))
+	require.Equal(t, 0, w.Touch(1, kit.TouchDown, 20, 20, time.Second, 0))
+	require.Equal(t, 1, w.Touch(1, kit.TouchUp, 20, 20, 1010*time.Millisecond, 0))
 	require.Equal(t, 1, pressed)
 	require.Equal(t, 0, (&Window{}).Touch(1, kit.TouchDown, 0, 0, 0, 0))
 }

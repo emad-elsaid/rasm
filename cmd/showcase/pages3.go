@@ -79,7 +79,7 @@ func (d *demo) videoSection() kit.Widget {
 				d.flash("video state → %d", video.Video().State())
 			}}),
 			button.New("Seek 2 s", button.Opt{Flat: true, OnClick: func() {
-				video.Video().Seek(2)
+				video.Video().Seek(2 * time.Second)
 				d.flash("video seek 2 s")
 			}}),
 		),
@@ -128,7 +128,7 @@ func (state *bounceState) Frame(n *customw.Custom) {
 		state.step(float32(n.W), float32(n.H))
 	}
 	n.Invalidate() // immediate-mode frame: damage the whole node
-	n.RequestFrame(16)
+	n.RequestFrame(16 * time.Millisecond)
 }
 
 func (state *bounceState) Draw(_ *customw.Custom, r *gpu.Raster, rect [4]int) {

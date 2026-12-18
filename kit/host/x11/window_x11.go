@@ -99,7 +99,7 @@ type Window struct {
 	quitting         bool
 	detectableRepeat bool
 	queued           xgb.Event
-	lastPressTime    xproto.Timestamp
+	lastPressTime    time.Duration
 	lastPressKey     xproto.Keycode
 }
 
@@ -851,12 +851,12 @@ func Wake() {
 }
 
 // Touch forwards an external touch contact in window pixels because xgb drops XInput 2 event bodies.
-func (w *Window) Touch(id, phase int, x, y float32, timeMs float64, mods int) int {
+func (w *Window) Touch(id, phase int, x, y float32, timestamp time.Duration, mods int) int {
 	if w == nil || w.ctx == nil {
 		return 0
 	}
 
-	return w.ctx.Touch(id, phase, x, y, timeMs, mods)
+	return w.ctx.Touch(id, phase, x, y, timestamp, mods)
 }
 
 func (win *Window) start() {
@@ -1529,7 +1529,7 @@ func (w *Window) dispatchInput(ev xgb.Event) {
 	case xproto.ButtonReleaseEvent:
 		w.handleButtonRelease(&e)
 	case xproto.KeyPressEvent:
-		w.lastPressTime, w.lastPressKey = e.Time, e.Detail
+		w.lastPressTime, w.lastPressKey = time.Duration(e.Time)*time.Millisecond, e.Detail
 		w.handleKey(e, true)
 	case xproto.KeyReleaseEvent:
 		if !w.detectableRepeat {

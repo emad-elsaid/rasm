@@ -2,7 +2,11 @@
 
 package kit
 
-import "github.com/emad-elsaid/bui-go/kit/anim"
+import (
+	"time"
+
+	"github.com/emad-elsaid/bui-go/kit/anim"
+)
 
 // Widget targets use high IDs to stay clear of anim's sequentially interned properties.
 const (
@@ -14,7 +18,7 @@ const (
 type Motion struct {
 	Initial    map[int]any
 	Animate    map[int]any
-	Transition map[string]any
+	Transition map[string]any // Use time.Duration for delays and durations.
 }
 
 // mountMotion starts the node's Initial/Animate tween on the kit clock.
@@ -289,17 +293,17 @@ func motionColor(v any) ([4]float32, bool) {
 
 // applyTransition maps Motion's options onto the kit's tween vars.
 func applyTransition(v *anim.MotionVars, t map[string]any, nkeys int) {
-	dur, hasDur := motionNumber(t["duration"])
+	dur, hasDur := t["duration"].(time.Duration)
 	kind, hasType := t["type"].(string)
 	v.Duration, v.Ease = anim.MotionDefaults(nkeys, hasType || hasDur)
 	if hasDur {
-		v.Duration = float64(dur)
+		v.Duration = dur
 	}
-	if f, ok := motionNumber(t["delay"]); ok {
-		v.Delay = float64(f)
+	if f, ok := t["delay"].(time.Duration); ok {
+		v.Delay = f
 	}
-	if f, ok := motionNumber(t["repeat_delay"]); ok {
-		v.RepeatDelay = float64(f)
+	if f, ok := t["repeat_delay"].(time.Duration); ok {
+		v.RepeatDelay = f
 	}
 	if f, ok := motionNumber(t["repeat"]); ok {
 		v.Repeat = anim.ClampRepeat(float64(f))
@@ -324,7 +328,7 @@ func applyTransition(v *anim.MotionVars, t map[string]any, nkeys int) {
 	applyInertia(v, t, kind)
 }
 
-func applySpring(v *anim.MotionVars, t map[string]any, kind string, dur float32, hasDur bool) {
+func applySpring(v *anim.MotionVars, t map[string]any, kind string, dur time.Duration, hasDur bool) {
 	stiffness, hasStiffness := motionNumber(t["stiffness"])
 	damping, hasDamping := motionNumber(t["damping"])
 	velocity, _ := motionNumber(t["velocity"])
@@ -333,7 +337,7 @@ func applySpring(v *anim.MotionVars, t map[string]any, kind string, dur float32,
 	if !hasBounce {
 		bounce = 0.25
 	}
-	vd, hasVD := motionNumber(t["visual_duration"])
+	vd, hasVD := t["visual_duration"].(time.Duration)
 	if kind == "spring" {
 		switch {
 		case hasVD:
@@ -396,7 +400,7 @@ func applyInertia(v *anim.MotionVars, t map[string]any, kind string) {
 	if f, ok := motionNumber(t["power"]); ok {
 		v.Inertia.Power = f
 	}
-	if f, ok := motionNumber(t["time_constant"]); ok {
+	if f, ok := t["time_constant"].(time.Duration); ok {
 		v.Inertia.TimeConstant = f
 	}
 }

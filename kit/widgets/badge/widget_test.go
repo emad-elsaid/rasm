@@ -3,6 +3,7 @@ package badge_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
@@ -114,10 +115,10 @@ func TestNew(t *testing.T) {
 		animated := badge.New("animated", badge.Opt{
 			Initial:    map[int]any{kit.PropWeight: 0.0},
 			Animate:    map[int]any{kit.PropWeight: 2.0},
-			Transition: map[string]any{"duration": 1.0, "ease": "linear"},
+			Transition: map[string]any{"duration": time.Second, "ease": "linear"},
 		})
 		anim.Tick(0)
-		anim.Tick(0.25)
+		anim.Tick(250 * time.Millisecond)
 		require.InDelta(t, 0.5, animated.Weight, 1e-4)
 	})
 }

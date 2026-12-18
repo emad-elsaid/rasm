@@ -5,6 +5,7 @@ package kit
 
 import (
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/stretchr/testify/require"
@@ -106,9 +107,9 @@ func lastWheel(log *touchLog) *InputEvent {
 func TestContext_Touch(t *testing.T) {
 	t.Run("TouchTapNoHover", func(t *testing.T) {
 		ctx, log := newTouchRig(t, ClsInteractive)
-		require.Equal(t, 0, ctx.Touch(1, TouchDown, 10, 10, 1000, 0))
+		require.Equal(t, 0, ctx.Touch(1, TouchDown, 10, 10, 1000*time.Millisecond, 0))
 		require.Equal(t, TouchTap, ctx.touch.State)
-		require.Equal(t, 1, ctx.Touch(1, TouchUp, 10, 10, 1010, 0))
+		require.Equal(t, 1, ctx.Touch(1, TouchUp, 10, 10, 1010*time.Millisecond, 0))
 		require.Equal(t, 1, log.press)
 		require.Equal(t, 1, log.release)
 		require.Nil(t, ctx.Hover, "no hover stays behind a finger")
@@ -117,10 +118,10 @@ func TestContext_Touch(t *testing.T) {
 
 	t.Run("TouchDoubleTap", func(t *testing.T) {
 		ctx, log := newTouchRig(t, ClsInteractive)
-		ctx.Touch(1, TouchDown, 20, 20, 1000, 0)
-		ctx.Touch(1, TouchUp, 20, 20, 1010, 0)
-		ctx.Touch(2, TouchDown, 20, 20, 1100, 0)
-		ctx.Touch(2, TouchUp, 20, 20, 1110, 0)
+		ctx.Touch(1, TouchDown, 20, 20, 1000*time.Millisecond, 0)
+		ctx.Touch(1, TouchUp, 20, 20, 1010*time.Millisecond, 0)
+		ctx.Touch(2, TouchDown, 20, 20, 1100*time.Millisecond, 0)
+		ctx.Touch(2, TouchUp, 20, 20, 1110*time.Millisecond, 0)
 		require.Equal(t, 1, log.dbl)
 	})
 
@@ -134,39 +135,39 @@ func TestContext_Touch(t *testing.T) {
 			return nil
 		}
 
-		ctx.Touch(1, TouchDown, 30, 30, 1000, 0)
-		ctx.touch.LongPressAt = NowSeconds() - 0.01
+		ctx.Touch(1, TouchDown, 30, 30, 1000*time.Millisecond, 0)
+		ctx.touch.LongPressAt = Now() - 10*time.Millisecond
 		ctx.touchTick()
 		require.NotNil(t, opened)
 		require.Equal(t, TouchSpent, ctx.touch.State)
 		require.Zero(t, log.press, "a held finger clicks nothing")
-		ctx.Touch(1, TouchUp, 30, 30, 2000, 0)
+		ctx.Touch(1, TouchUp, 30, 30, 2000*time.Millisecond, 0)
 		require.Zero(t, log.press)
 	})
 
 	t.Run("TouchSlopScrollAndFling", func(t *testing.T) {
 		ctx, log := newTouchRig(t, ClsInteractive)
-		ctx.Touch(1, TouchDown, 100, 100, 1000, 0)
-		require.Equal(t, 0, ctx.Touch(1, TouchMove, 100, 104, 1005, 0))
+		ctx.Touch(1, TouchDown, 100, 100, 1000*time.Millisecond, 0)
+		require.Equal(t, 0, ctx.Touch(1, TouchMove, 100, 104, 1005*time.Millisecond, 0))
 		require.Equal(t, TouchTap, ctx.touch.State, "within the slop")
 		require.Empty(t, log.wheels)
 
-		ctx.Touch(1, TouchMove, 100, 112, 1010, 0)
+		ctx.Touch(1, TouchMove, 100, 112, 1010*time.Millisecond, 0)
 		require.Equal(t, TouchScroll, ctx.touch.State)
 		w := lastWheel(log)
 		require.NotNil(t, w)
 		require.Equal(t, ScrollDrag, w.Phase)
 		require.Equal(t, float32(4), w.WheelY, "scrolled from just past the slop")
 
-		ctx.Touch(1, TouchMove, 100, 136, 1015, 0)
-		require.Equal(t, 1, ctx.Touch(1, TouchUp, 100, 160, 1020, 0))
+		ctx.Touch(1, TouchMove, 100, 136, 1015*time.Millisecond, 0)
+		require.Equal(t, 1, ctx.Touch(1, TouchUp, 100, 160, 1020*time.Millisecond, 0))
 		require.True(t, ctx.touchAnimating(), "the lift flings on")
 
 		// a deterministic fling step into the next wheel
-		ctx.touch.FlingX = fling{DurationMS: 1}
-		ctx.touch.FlingY = fling{DistancePx: -120, DurationMS: 200}
+		ctx.touch.FlingX = fling{Duration: time.Millisecond}
+		ctx.touch.FlingY = fling{DistancePx: -120, Duration: 200 * time.Millisecond}
 		ctx.touch.FlingDoneX, ctx.touch.FlingDoneY = 0, 0
-		ctx.touch.FlingT0 = NowSeconds() - 0.1
+		ctx.touch.FlingT0 = Now() - 100*time.Millisecond
 		ctx.touchFrame()
 		w = lastWheel(log)
 		require.NotNil(t, w)
@@ -176,21 +177,21 @@ func TestContext_Touch(t *testing.T) {
 
 	t.Run("TouchTwoFingerPanMagnifyRotate", func(t *testing.T) {
 		ctx, log := newTouchRig(t, ClsInteractive)
-		ctx.Touch(1, TouchDown, 100, 100, 1000, 0)
+		ctx.Touch(1, TouchDown, 100, 100, 1000*time.Millisecond, 0)
 		require.Equal(t, TouchTap, ctx.touch.State)
-		ctx.Touch(2, TouchDown, 140, 100, 1000, 0)
+		ctx.Touch(2, TouchDown, 140, 100, 1000*time.Millisecond, 0)
 		require.Equal(t, TouchPinch, ctx.touch.State)
 
 		// spread: 40 -> 60 px, both fingers moved since the last update
-		ctx.Touch(1, TouchMove, 90, 100, 1010, 0)
-		ctx.Touch(2, TouchMove, 150, 100, 1020, 0)
+		ctx.Touch(1, TouchMove, 90, 100, 1010*time.Millisecond, 0)
+		ctx.Touch(2, TouchMove, 150, 100, 1020*time.Millisecond, 0)
 		require.NotEmpty(t, log.gestures)
 		require.Equal(t, GestureMagnify, log.gestures[0].kind)
 		require.InDelta(t, 0.5, log.gestures[0].amount, 0.01)
 
 		// turn: the pair goes from horizontal to vertical
-		ctx.Touch(2, TouchMove, 120, 160, 1030, 0)
-		ctx.Touch(1, TouchMove, 120, 40, 1040, 0)
+		ctx.Touch(2, TouchMove, 120, 160, 1030*time.Millisecond, 0)
+		ctx.Touch(1, TouchMove, 120, 40, 1040*time.Millisecond, 0)
 
 		var rot *struct {
 			kind   int
@@ -206,58 +207,58 @@ func TestContext_Touch(t *testing.T) {
 
 		// pan: both fingers move right, the content follows the centre
 		before := len(log.wheels)
-		ctx.Touch(1, TouchMove, 130, 40, 1050, 0)
-		ctx.Touch(2, TouchMove, 130, 160, 1060, 0)
+		ctx.Touch(1, TouchMove, 130, 40, 1050*time.Millisecond, 0)
+		ctx.Touch(2, TouchMove, 130, 160, 1060*time.Millisecond, 0)
 		require.Greater(t, len(log.wheels), before)
 		require.Equal(t, ScrollDrag, lastWheel(log).Phase)
 
 		// one lifts: nothing more until every finger is up
-		ctx.Touch(1, TouchUp, 130, 40, 1070, 0)
+		ctx.Touch(1, TouchUp, 130, 40, 1070*time.Millisecond, 0)
 		require.Equal(t, TouchSpent, ctx.touch.State)
-		ctx.Touch(2, TouchUp, 130, 160, 1080, 0)
+		ctx.Touch(2, TouchUp, 130, 160, 1080*time.Millisecond, 0)
 		require.Equal(t, TouchIdle, ctx.touch.State)
 	})
 
 	t.Run("TouchPressAndCancel", func(t *testing.T) {
 		ctx, log := newTouchRig(t, ClsInteractive|ClsDrags)
-		ctx.Touch(1, TouchDown, 50, 50, 1000, 0)
+		ctx.Touch(1, TouchDown, 50, 50, 1000*time.Millisecond, 0)
 		require.Equal(t, TouchPress, ctx.touch.State)
 		require.Equal(t, 1, log.press)
-		ctx.Touch(1, TouchMove, 70, 50, 1010, 0)
+		ctx.Touch(1, TouchMove, 70, 50, 1010*time.Millisecond, 0)
 		require.Equal(t, 1, log.drag)
 
 		require.Equal(t, 1, ctx.Cancel(0))
 		require.True(t, log.cancelled)
 		require.Equal(t, 1, log.release, "the class sees a cancelled release")
-		ctx.Touch(1, TouchUp, 70, 50, 1020, 0)
+		ctx.Touch(1, TouchUp, 70, 50, 1020*time.Millisecond, 0)
 		require.Equal(t, 1, log.release)
 	})
 
 	t.Run("TouchCancelTapClicksNothing", func(t *testing.T) {
 		ctx, log := newTouchRig(t, ClsInteractive)
-		ctx.Touch(1, TouchDown, 10, 10, 1000, 0)
+		ctx.Touch(1, TouchDown, 10, 10, 1000*time.Millisecond, 0)
 		ctx.CancelTouches() // the host's window lost focus
 		require.Equal(t, TouchSpent, ctx.touch.State)
-		ctx.Touch(1, TouchUp, 10, 10, 1010, 0)
+		ctx.Touch(1, TouchUp, 10, 10, 1010*time.Millisecond, 0)
 		require.Zero(t, log.press)
 		require.Zero(t, log.release)
 	})
 
 	t.Run("TouchCancel", func(t *testing.T) {
 		ctx, log := newTouchRig(t, ClsInteractive)
-		ctx.Touch(1, TouchDown, 10, 10, 1000, 0)
+		ctx.Touch(1, TouchDown, 10, 10, 1000*time.Millisecond, 0)
 		require.Equal(t, 1, ctx.Cancel(0))
 		require.Equal(t, TouchSpent, ctx.touch.State)
-		ctx.Touch(1, TouchUp, 10, 10, 1010, 0)
+		ctx.Touch(1, TouchUp, 10, 10, 1010*time.Millisecond, 0)
 		require.Zero(t, log.press)
 		require.Zero(t, log.release)
 	})
 
 	t.Run("TouchRawFlagClearsOnLift", func(t *testing.T) {
 		ctx, _ := newTouchRig(t, ClsInteractive)
-		ctx.Touch(1, TouchDown, 10, 10, 1000, 0)
+		ctx.Touch(1, TouchDown, 10, 10, 1000*time.Millisecond, 0)
 		require.Equal(t, TouchTap, ctx.touch.State)
-		ctx.Touch(1, TouchUp, 10, 10, 1010, 0)
+		ctx.Touch(1, TouchUp, 10, 10, 1010*time.Millisecond, 0)
 
 		for i := range maxTouch {
 			require.NotEqual(t, contactRaw, ctx.touch.C[i].role)

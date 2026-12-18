@@ -4,6 +4,7 @@ package kit
 import (
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/kit/anim"
 
@@ -292,10 +293,10 @@ func TestContext_Motion(t *testing.T) {
 		ctx := NewContext(root)
 		ctx.WinW, ctx.WinH = 300, 200
 		root.X, root.Y, root.W, root.H = 0, 0, 300, 200
-		var scheduled int
+		var scheduled time.Duration
 		var fire func()
-		ctx.SetHost(HostFuncs{CanSchedule_: true, AfterFunc: func(ms int, f func()) Timer {
-			scheduled = ms
+		ctx.SetHost(HostFuncs{CanSchedule_: true, AfterFunc: func(delay time.Duration, f func()) Timer {
+			scheduled = delay
 			fire = f
 
 			return nil
@@ -309,7 +310,7 @@ func TestContext_Motion(t *testing.T) {
 		root.Add(w)
 
 		ctx.Motion(20, 20, 0)
-		require.Equal(t, tooltipDelayMs, scheduled)
+		require.Equal(t, tooltipDelay, scheduled)
 		fire()
 		require.Equal(t, 1, ctx.TipShown)
 	})
@@ -331,9 +332,9 @@ func TestContext_Motion(t *testing.T) {
 		requireMotionEngine(t)
 		vars := anim.DefaultMotionVars()
 		applyTransition(&vars, nil, 3)
-		require.InDelta(t, 0.8, vars.Duration, 1e-6, "Motion's keyframe duration")
-		applyTransition(&vars, map[string]any{"duration": 0.2}, 3)
-		require.InDelta(t, 0.2, vars.Duration, 1e-6)
+		require.Equal(t, 800*time.Millisecond, vars.Duration, "Motion's keyframe duration")
+		applyTransition(&vars, map[string]any{"duration": 200 * time.Millisecond}, 3)
+		require.Equal(t, 200*time.Millisecond, vars.Duration)
 	})
 
 	t.Run("MotionScalarTracks", func(t *testing.T) {
@@ -359,12 +360,12 @@ func TestContext_Motion(t *testing.T) {
 			t.Run(tt.name, func(t *testing.T) {
 				m := &Motion{
 					Animate:    map[int]any{anim.PropValue: tt.to},
-					Transition: map[string]any{"duration": 1.0, "ease": "linear"},
+					Transition: map[string]any{"duration": time.Second, "ease": "linear"},
 				}
 				if tt.from != nil {
 					m.Initial = map[int]any{anim.PropValue: tt.from}
 				}
-				require.InDelta(t, tt.want, tickedValue(t, tt.start, m, 0.5), 1e-4)
+				require.InDelta(t, tt.want, tickedValue(t, tt.start, m, 500*time.Millisecond), 1e-4)
 			})
 		}
 	})

@@ -9,6 +9,7 @@ import (
 	"image"
 	"image/color"
 	"image/gif"
+	"time"
 
 	"golang.org/x/image/webp"
 )
@@ -114,12 +115,12 @@ func gifSkipBlocks(d []byte, p int) int {
 	return p
 }
 
-func animDelay(ms int) int {
-	if float64(ms) <= 10.5 {
-		return 100
+func animDelay(delay time.Duration) time.Duration {
+	if delay <= 10500*time.Microsecond {
+		return 100 * time.Millisecond
 	}
 
-	return ms
+	return delay
 }
 
 func decodeGIF(data []byte) *ImBuf {
@@ -169,7 +170,7 @@ func decodeGIF(data []byte) *ImBuf {
 		drawGIFFrame(canvas, w, frame, b)
 		copy(ib.frameSlice(i), canvas)
 		if ib.Delays != nil && i < len(g.Delay) {
-			ib.Delays[i] = animDelay(g.Delay[i] * 10)
+			ib.Delays[i] = animDelay(time.Duration(g.Delay[i]) * 10 * time.Millisecond)
 		}
 		prevDisposal = gif.DisposalNone
 		if i < len(g.Disposal) {
@@ -197,7 +198,7 @@ func drawGIFFrame(canvas []uint32, w int, frame *image.Paletted, b image.Rectang
 
 type webpFrame struct {
 	x, y, w, h int
-	duration   int
+	duration   time.Duration
 	flags      byte
 	data       []byte
 }
@@ -289,7 +290,7 @@ func webpFrames(d []byte) []webpFrame {
 			fr := webpFrame{
 				x: 2 * u24(d[p:p+3]), y: 2 * u24(d[p+3:p+6]), // ANMF stores 2-pixel units
 				w: 1 + u24(d[p+6:p+9]), h: 1 + u24(d[p+9:p+12]),
-				duration: u24(d[p+12 : p+15]), flags: d[p+15],
+				duration: time.Duration(u24(d[p+12:p+15])) * time.Millisecond, flags: d[p+15],
 			}
 			fr.data = bytes.Clone(d[p+16 : p+n])
 			out = append(out, fr)

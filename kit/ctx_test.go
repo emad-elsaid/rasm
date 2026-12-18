@@ -4,6 +4,7 @@ package kit
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -89,7 +90,7 @@ func TestContextAnimation_Forget(t *testing.T) {
 	removed := &Base{Parent: parent}
 	kept := &Base{}
 	ctx.Anim = []*Base{removed, kept}
-	ctx.AnimStart = []float64{1, 2}
+	ctx.AnimStart = []time.Duration{time.Second, 2 * time.Second}
 	ctx.AnimFrom = []float32{3, 4}
 
 	ctx.contextAnimation.forget(parent)
@@ -97,7 +98,7 @@ func TestContextAnimation_Forget(t *testing.T) {
 	if len(ctx.Anim) != 1 || ctx.Anim[0] != kept {
 		t.Fatal("animation for the forgotten subtree should be removed")
 	}
-	if len(ctx.AnimStart) != 1 || ctx.AnimStart[0] != 2 || len(ctx.AnimFrom) != 1 || ctx.AnimFrom[0] != 4 {
+	if len(ctx.AnimStart) != 1 || ctx.AnimStart[0] != 2*time.Second || len(ctx.AnimFrom) != 1 || ctx.AnimFrom[0] != 4 {
 		t.Fatal("parallel animation state should remain aligned")
 	}
 
@@ -187,7 +188,7 @@ func TestContext_Forget(t *testing.T) {
 		root.Add(b)
 		root.Add(c)
 		ctx.Anim = []*Base{a, b, c}
-		ctx.AnimStart = []float64{1, 2, 3}
+		ctx.AnimStart = []time.Duration{time.Second, 2 * time.Second, 3 * time.Second}
 		ctx.AnimFrom = []float32{1, 2, 3}
 		backing := ctx.Anim[:3:3]
 		ctx.forget(a)
@@ -195,7 +196,7 @@ func TestContext_Forget(t *testing.T) {
 		require.Nil(t, backing[2], "vacated Anim slot must be cleared")
 
 		ctx.Anim = []*Base{b, c}
-		ctx.AnimStart = []float64{1, 2}
+		ctx.AnimStart = []time.Duration{time.Second, 2 * time.Second}
 		ctx.AnimFrom = []float32{1, 2}
 		ctx.Free()
 		require.Nil(t, ctx.Anim)

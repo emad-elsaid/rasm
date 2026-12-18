@@ -5,6 +5,7 @@ package wasm
 
 import (
 	"slices"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/kit"
 )
@@ -29,18 +30,18 @@ const (
 const maxQueuedEvents = 256
 
 type inputEvent struct {
-	kind    inputKind
-	x, y    int
-	mods    int
-	button  int
-	release bool
-	dx, dy  float32
-	text    string
-	keysym  string
-	id      int
-	phase   int
-	timeMs  float64
-	active  bool
+	kind      inputKind
+	x, y      int
+	mods      int
+	button    int
+	release   bool
+	dx, dy    float32
+	text      string
+	keysym    string
+	id        int
+	phase     int
+	timestamp time.Duration
+	active    bool
 }
 
 // holdKey names one pressed thing: the mouse button, a key or a touch id.

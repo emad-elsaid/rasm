@@ -4,6 +4,7 @@ package fireball
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -13,7 +14,7 @@ func TestFireball_Shade(t *testing.T) {
 		const width, height = 16, 16
 		dst := make([]byte, width*height*4)
 
-		shadeFireball(dst, width, height, 0.5)
+		shadeFireball(dst, width, height, 500*time.Millisecond)
 
 		changed := false
 
@@ -33,8 +34,8 @@ func TestFireball_Shade(t *testing.T) {
 		first := make([]byte, width*height*4)
 		second := make([]byte, width*height*4)
 
-		shadeFireball(first, width, height, 0.4)
-		shadeFireball(second, width, height, 1.7)
+		shadeFireball(first, width, height, 400*time.Millisecond)
+		shadeFireball(second, width, height, 1700*time.Millisecond)
 
 		different := false
 		brightPixels := 0
@@ -62,7 +63,7 @@ func TestFireball_Shade(t *testing.T) {
 	})
 }
 
-func shadeFireball(dst []byte, w, h int, seconds float64) {
-	f := Fireball{seconds: seconds, heightScale: 1, brightness: 1, hue: 30}
+func shadeFireball(dst []byte, w, h int, elapsed time.Duration) {
+	f := Fireball{elapsed: elapsed, heightScale: 1, brightness: 1, hue: 30}
 	f.shade(dst, w, h)
 }

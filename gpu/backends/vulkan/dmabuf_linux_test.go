@@ -378,7 +378,7 @@ func copyImportedImage(t *testing.T, b *Backend, img DmabufImage, image, buf uin
 	cmd := b.cmd
 	si := submitInfo{SType: stSubmitInfo, CommandBufferCount: 1, PCommandBuffers: &cmd}
 	require.Zero(t, a.queueSubmit(b.queue, 1, &si, b.fence))
-	require.Zero(t, a.waitForFences(b.dev, 1, &b.fence, 1, fenceTimeout))
+	require.Zero(t, a.waitForFences(b.dev, 1, &b.fence, 1, uint64(fenceTimeout)))
 	a.resetFences(b.dev, 1, &b.fence)
 }
 

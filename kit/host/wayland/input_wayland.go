@@ -243,10 +243,10 @@ func (h *hostState) contactFind(id int32) *Contact {
 }
 
 // contactEnd handles both lifted and cancelled contacts.
-func (h *hostState) contactEnd(c *Contact, phase int, t uint32) {
+func (h *hostState) contactEnd(c *Contact, phase int, t time.Duration) {
 	win := c.win
 	c.win = nil
-	win.ctx.Touch(int(c.id), phase, float32(c.x), float32(c.y), float64(t), h.modsNow())
+	win.ctx.Touch(int(c.id), phase, float32(c.x), float32(c.y), t, h.modsNow())
 }
 
 func (h *hostState) contactsCancel(only *Window) {
@@ -280,13 +280,20 @@ func (h *hostState) touchDown(e wl.TouchDownEvent) {
 		return
 	}
 	*c = Contact{win: win, id: e.Id, x: win.surfacePx(e.X), y: win.surfacePx(e.Y)}
-	win.ctx.Touch(int(e.Id), kit.TouchDown, float32(c.x), float32(c.y), float64(e.Time), h.modsNow())
+	win.ctx.Touch(
+		int(e.Id),
+		kit.TouchDown,
+		float32(c.x),
+		float32(c.y),
+		time.Duration(e.Time)*time.Millisecond,
+		h.modsNow(),
+	)
 }
 
 func (h *hostState) touchUp(e wl.TouchUpEvent) {
 	h.setSerial(e.Serial)
 	if c := h.contactFind(e.Id); c != nil {
-		h.contactEnd(c, kit.TouchUp, e.Time)
+		h.contactEnd(c, kit.TouchUp, time.Duration(e.Time)*time.Millisecond)
 	}
 }
 
@@ -294,7 +301,14 @@ func (h *hostState) touchMotion(e wl.TouchMotionEvent) {
 	if c := h.contactFind(e.Id); c != nil {
 		c.x = c.win.surfacePx(e.X)
 		c.y = c.win.surfacePx(e.Y)
-		c.win.ctx.Touch(int(e.Id), kit.TouchMove, float32(c.x), float32(c.y), float64(e.Time), h.modsNow())
+		c.win.ctx.Touch(
+			int(e.Id),
+			kit.TouchMove,
+			float32(c.x),
+			float32(c.y),
+			time.Duration(e.Time)*time.Millisecond,
+			h.modsNow(),
+		)
 	}
 }
 
@@ -373,7 +387,7 @@ func (h *hostState) keyboardKey(e wl.KeyboardKeyEvent) {
 	h.sendKey(win, e.Key, press)
 	if press && h.keymap != nil && h.keymap.KeyRepeats(xkb.Keycode(e.Key+8)) && h.repeatRate > 0 {
 		h.repeatKey = e.Key
-		h.repeatDue = time.Now().Add(time.Duration(h.repeatDelay) * time.Millisecond)
+		h.repeatDue = time.Now().Add(h.repeatDelay)
 	} else if !press && h.repeatKey == e.Key {
 		h.repeatKey = 0
 	}
@@ -388,7 +402,7 @@ func (h *hostState) keyboardModifiers(e wl.KeyboardModifiersEvent) {
 
 func (h *hostState) keyboardRepeatInfo(e wl.KeyboardRepeatInfoEvent) {
 	h.repeatRate = int(e.Rate)
-	h.repeatDelay = int(e.Delay)
+	h.repeatDelay = time.Duration(e.Delay) * time.Millisecond
 }
 
 // XKB_MOD_NAME_* indices: Shift, Control and Mod1 (Alt) are fixed in XKB.

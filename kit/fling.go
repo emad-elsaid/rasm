@@ -7,27 +7,28 @@ package kit
 import (
 	"math"
 	"sync"
+	"time"
 )
 
 const (
-	vtHorizonMS                   = 100.0
-	vtAssumePointerStopMS         = 40.0
-	minimumFlingDP        float32 = 50.0
-	maximumFlingDP        float32 = 8000.0
-	scrollFriction        float32 = 0.015
-	flingInflexion        float32 = 0.35
-	flingStartTension             = 0.5
-	flingEndTension               = 1.0
-	flingP1                       = flingStartTension * flingInflexion
-	flingP2                       = 1.0 - flingEndTension*(1.0-flingInflexion)
-	flingSamples                  = 100
+	vtHorizon                   = 100 * time.Millisecond
+	vtAssumePointerStop         = 40 * time.Millisecond
+	minimumFlingDP      float32 = 50.0
+	maximumFlingDP      float32 = 8000.0
+	scrollFriction      float32 = 0.015
+	flingInflexion      float32 = 0.35
+	flingStartTension           = 0.5
+	flingEndTension             = 1.0
+	flingP1                     = flingStartTension * flingInflexion
+	flingP2                     = 1.0 - flingEndTension*(1.0-flingInflexion)
+	flingSamples                = 100
 )
 
 const maxVTHistory = 20
 
 // velocityTracker retains recent touch samples for velocity estimation.
 type velocityTracker struct {
-	T     [maxVTHistory]float64
+	T     [maxVTHistory]time.Duration
 	X, Y  [maxVTHistory]float32
 	Count int
 }
@@ -36,8 +37,8 @@ func vtClear(vt *velocityTracker) {
 	vt.Count = 0
 }
 
-// vtAdd records a touch in pixels and milliseconds, dropping the oldest sample when full.
-func vtAdd(vt *velocityTracker, tMS float64, x, y float32) {
+// vtAdd records a touch with a timestamp and pixel coordinates, dropping the oldest sample when full.
+func vtAdd(vt *velocityTracker, at time.Duration, x, y float32) {
 	if vt.Count == maxVTHistory {
 		copy(vt.T[:], vt.T[1:])
 		copy(vt.X[:], vt.X[1:])
@@ -46,7 +47,7 @@ func vtAdd(vt *velocityTracker, tMS float64, x, y float32) {
 	}
 	i := vt.Count
 	vt.Count++
-	vt.T[i] = tMS
+	vt.T[i] = at
 	vt.X[i] = x
 	vt.Y[i] = y
 }
@@ -61,7 +62,7 @@ func vtSlope(vt *velocityTracker, pos *[maxVTHistory]float32, first int) (float3
 	var sxi, sxi2, sxiyi, syi, sxi3, sxi2yi, sxi4 float32
 
 	for i := first; i < vt.Count; i++ {
-		xi := float32((vt.T[i] - newest) * 0.001) // <= 0
+		xi := float32((vt.T[i] - newest).Seconds()) // <= 0
 		yi := pos[i]
 		xi2 := xi * xi
 
@@ -96,14 +97,14 @@ func vtSlope(vt *velocityTracker, pos *[maxVTHistory]float32, first int) (float3
 	return (sxy*sx2x2 - sx2y*sxx2) / denominator, true
 }
 
-// vtVelocity returns the velocity at nowMS in pixels per second.
-func vtVelocity(vt *velocityTracker, nowMS float64) (vx, vy float32, ok bool) {
-	if vt.Count < 2 || nowMS-vt.T[vt.Count-1] > vtAssumePointerStopMS {
+// vtVelocity returns the velocity at now in pixels per second.
+func vtVelocity(vt *velocityTracker, now time.Duration) (vx, vy float32, ok bool) {
+	if vt.Count < 2 || now-vt.T[vt.Count-1] > vtAssumePointerStop {
 		return 0, 0, false
 	}
 
 	first := vt.Count - 1 // the oldest touch within the horizon
-	for first > 0 && vt.T[vt.Count-1]-vt.T[first-1] <= vtHorizonMS {
+	for first > 0 && vt.T[vt.Count-1]-vt.T[first-1] <= vtHorizon {
 		first--
 	}
 	var okX bool
@@ -118,8 +119,8 @@ func vtVelocity(vt *velocityTracker, nowMS float64) (vx, vy float32, ok bool) {
 
 // fling tracks one axis of a spline scroll.
 type fling struct {
-	DistancePx float32 // signed: the whole distance, reached at DurationMS
-	DurationMS float32
+	DistancePx float32 // signed: the whole distance, reached at Duration
+	Duration   time.Duration
 }
 
 var (
@@ -172,18 +173,18 @@ func flingStart(velocity, density float32) (fling, bool) {
 
 	var f fling
 	f.DistancePx = float32(float64(scrollFriction) * coeff * math.Exp(decelerationRate/decelMinusOne*l))
-	f.DurationMS = float32(1000.0 * math.Exp(l/decelMinusOne))
+	f.Duration = time.Duration(float64(time.Second) * math.Exp(l/decelMinusOne))
 	if velocity < 0 {
 		f.DistancePx = -f.DistancePx
 	}
 
-	return f, f.DurationMS > 0
+	return f, f.Duration > 0
 }
 
-// flingAt returns the distance traveled elapsedMS milliseconds after the start.
-func flingAt(f *fling, elapsedMS float64) (float32, bool) {
+// flingAt returns the distance traveled since the start.
+func flingAt(f *fling, elapsed time.Duration) (float32, bool) {
 	splineOnce.Do(splineInit)
-	t := float32(elapsedMS / float64(f.DurationMS))
+	t := float32(float64(elapsed) / float64(f.Duration))
 	done := t >= 1
 	if t <= 0 {
 		return 0, done

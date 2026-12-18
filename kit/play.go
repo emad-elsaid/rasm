@@ -23,7 +23,7 @@ type movie struct {
 	frame      *imbuf.ImBuf
 	rgba       []byte
 	origin     time.Duration
-	due, delay float64
+	due, delay time.Duration
 	drawn      bool
 }
 
@@ -73,7 +73,7 @@ func (v *Video) decode(seek bool) (err error) {
 	}
 	if seek && (v.loaded || v.seekT > 0) {
 		v.seekT = min(v.seekT, v.duration)
-		if err := v.seek(time.Duration(v.seekT * float64(time.Second))); err != nil {
+		if err := v.seek(v.seekT); err != nil {
 			return err
 		}
 		v.codec.Flush()
@@ -95,16 +95,16 @@ func (v *Video) decode(seek bool) (err error) {
 			v.finished = true
 			break
 		}
-		if !seek || v.next == nil || (v.next.Timestamp-v.origin).Seconds() > v.seekT {
+		if !seek || v.next == nil || v.next.Timestamp-v.origin > v.seekT {
 			break
 		}
 	}
-	v.pts = (current.Timestamp - v.origin).Seconds()
+	v.pts = current.Timestamp - v.origin
 	v.delay = v.duration - v.pts
 	if v.next != nil {
-		v.delay = (v.next.Timestamp - current.Timestamp).Seconds()
+		v.delay = v.next.Timestamp - current.Timestamp
 	}
-	v.delay = max(0.001, v.delay)
+	v.delay = max(time.Millisecond, v.delay)
 	v.rgba = current.ConvertRGBA(v.rgba[:0])
 	frame := imbuf.FromRGBA(v.rgba, current.Width, current.Height, 0)
 	if frame == nil {
@@ -133,7 +133,7 @@ func (v *Video) openMovie() error {
 	}
 
 	v.demux, v.codec = d, h264.NewCodec()
-	v.duration = d.Duration().Seconds()
+	v.duration = d.Duration()
 	v.next, err = v.read()
 	if err != nil {
 		return err
@@ -192,13 +192,17 @@ func (v *Video) draw() *imbuf.ImBuf {
 	}
 	v.drawn = true
 	if v.state == VideoPlaying && v.due == 0 {
-		v.due = NowSeconds() + v.delay/v.rate
+		v.due = Now() + v.frameInterval()
 	}
 
 	return v.frame
 }
 
-func (v *Video) deadline() float64 {
+func (v *Video) frameInterval() time.Duration {
+	return time.Duration(float64(v.delay) / v.rate)
+}
+
+func (v *Video) deadline() time.Duration {
 	if !v.drawn || v.state != VideoPlaying {
 		return 0
 	}
@@ -206,17 +210,17 @@ func (v *Video) deadline() float64 {
 	return v.due
 }
 
-func (v *Video) advance(now float64) {
+func (v *Video) advance(now time.Duration) {
 	if d := v.deadline(); d == 0 || now < d {
 		return
 	}
 	v.drawn = false
 	v.step(false)
 	if v.due > 0 {
-		if now-v.due > 0.25 {
+		if now-v.due > 250*time.Millisecond {
 			v.due = now
 		}
-		v.due += v.delay / v.rate
+		v.due += v.frameInterval()
 	}
 	v.damage()
 }

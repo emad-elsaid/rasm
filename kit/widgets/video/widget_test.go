@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -151,7 +152,7 @@ func TestVideo_Release(t *testing.T) {
 
 		cursor.X += timeline.W() / 2
 		widget.Drag(cursor)
-		require.InDelta(t, player.Duration()/2, player.Time(), 0.1)
+		require.InDelta(t, player.Duration().Seconds()/2, player.Time().Seconds(), 0.1)
 
 		widget.Release(cursor)
 		require.Equal(t, kit.VideoPlaying, player.State())
@@ -215,7 +216,7 @@ func TestNew(t *testing.T) {
 
 		player.Play()
 		player.Pause()
-		player.Seek(1)
+		player.Seek(time.Second)
 		require.Equal(t, kit.VideoError, player.State())
 	})
 
@@ -233,7 +234,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, "contain", empty.Fit())
 		empty.Video().Play()
 		empty.Video().Pause()
-		empty.Video().Seek(1)
+		empty.Video().Seek(time.Second)
 
 		require.Equal(t, "fill", New("x", Opt{Fit: "fill"}).Fit())
 		require.True(t, New("x", Opt{}).Autoplay())

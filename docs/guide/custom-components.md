@@ -36,7 +36,7 @@ but the settings and clock belong to the individual widget.
 |---|---|
 | `kit.Base` | Provides the node, its bounds, context, and invalidation methods. |
 | `timer` | Holds the one pending wake-up, or `nil` when none is scheduled. |
-| `last`, `seconds` | Track the previous clock reading and the animation's elapsed time. |
+| `last`, `elapsed` | Track the previous clock reading and the animation's elapsed time. |
 | `speed`, `heightScale` | Control the rate of motion and how high the flame stretches. |
 | `brightness`, `hue` | Control light intensity and palette rotation. |
 
@@ -105,7 +105,7 @@ this example draws the diagnostic with `TextIn`.
 The last part of `Draw` stops scheduling when speed is zero. Resetting
 `last` prevents a jump after a pause. Otherwise `Ctx()` finds the host and
 `CanSchedule()` checks that it runs timers. The `timer == nil` guard prevents
-multiple redraws from starting multiple timers. `After(16, f.tick)` asks
+multiple redraws from starting multiple timers. `After(16*time.Millisecond, f.tick)` asks
 the event loop to call `tick` once after about 16 milliseconds.
 
 <<< @/examples/fireball/fireball/widget.go#fireball-frame

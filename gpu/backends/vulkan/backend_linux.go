@@ -12,6 +12,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"slices"
+	"time"
 	"unsafe"
 
 	"github.com/ebitengine/purego"
@@ -25,8 +26,8 @@ const (
 	defaultVertexBytes = 1 << 20
 )
 
-// fenceTimeout bounds GPU waits in nanoseconds so a hung device fails over.
-const fenceTimeout = uint64(2e9)
+// fenceTimeout bounds GPU waits so a hung device fails over.
+const fenceTimeout = 2 * time.Second
 
 // pushBytes is the vertex shader's push constant: the viewport size.
 const pushBytes = 8

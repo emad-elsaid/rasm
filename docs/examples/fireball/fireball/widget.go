@@ -4,6 +4,8 @@
 package fireball
 
 import (
+	"time"
+
 	"github.com/emad-elsaid/bui-go/kit/widgets/button"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/emad-elsaid/bui-go/kit/widgets/row"
@@ -26,7 +28,7 @@ var fireShader string
 type Fireball struct {
 	kit.Base
 	timer              kit.Timer
-	last, seconds      float64
+	last, elapsed      time.Duration
 	speed, heightScale float64
 	brightness, hue    float64
 }
@@ -65,7 +67,7 @@ func (f *Fireball) Draw(rd *kit.Renderer) {
 	}
 	rect := kit.NodeRect(f)
 	err := rd.Shader(rect, fireShader, gpu.Uniforms{
-		"uTime":       f.seconds,
+		"uTime":       f.elapsed.Seconds(),
 		"uHeight":     f.heightScale - 1,
 		"uBrightness": f.brightness - 1,
 		"uHue":        (f.hue - 30) / 360,
@@ -83,9 +85,9 @@ func (f *Fireball) Draw(rd *kit.Renderer) {
 	ctx := f.Ctx()
 	if ctx != nil && f.timer == nil && ctx.Host.CanSchedule() {
 		if f.last == 0 {
-			f.last = kit.NowSeconds()
+			f.last = kit.Now()
 		}
-		f.timer = ctx.Host.After(16, f.tick)
+		f.timer = ctx.Host.After(16*time.Millisecond, f.tick)
 	}
 }
 
@@ -159,8 +161,8 @@ func (f *Fireball) tick() {
 	if f.speed == 0 {
 		return
 	}
-	now := kit.NowSeconds()
-	f.seconds += (now - f.last) * f.speed
+	now := kit.Now()
+	f.elapsed += time.Duration(float64(now-f.last) * f.speed)
 	f.last = now
 	f.Invalidate()
 }

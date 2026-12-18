@@ -4,6 +4,7 @@ package screenmodel
 
 import (
 	"slices"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/areaheader"
@@ -436,7 +437,7 @@ func (screen *Screen) Layout() string {
 
 // WidgetInfo identifies an interactive screen with a 0.1-second animation.
 func (*Screen) WidgetInfo() kit.Metadata {
-	return kit.Metadata{Name: "screen", Flags: kit.ClsInteractive, AnimTime: 0.1}
+	return kit.Metadata{Name: "screen", Flags: kit.ClsInteractive, AnimTime: 100 * time.Millisecond}
 }
 
 // firstArea gives the first area the whole screen.

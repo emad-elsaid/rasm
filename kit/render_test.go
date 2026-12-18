@@ -4,6 +4,7 @@ package kit
 
 import (
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/stretchr/testify/require"
@@ -86,7 +87,7 @@ func TestContext_AnimBegin(t *testing.T) {
 	n.Anim = 0
 	ctx.AnimBegin(n)
 	require.True(t, ctx.Animating())
-	ctx.AnimStart[0] = NowSeconds() - 1 // the ease is done
+	ctx.AnimStart[0] = Now() - time.Second // the ease is done
 	ctx.animStep()
 	require.InDelta(t, 1.0, float64(n.Anim), 0)
 	require.False(t, ctx.Animating())
@@ -102,10 +103,10 @@ func TestContext_AnimBegin(t *testing.T) {
 	n.Anim = 0
 	n.Collapsed = false
 	oldAnimTime := n.Meta.AnimTime
-	n.Meta.AnimTime = 1.0
+	n.Meta.AnimTime = time.Second
 	defer func() { n.Meta.AnimTime = oldAnimTime }()
 	ctx.AnimBegin(n)
-	ctx.AnimStart[0] = NowSeconds() - 0.5
+	ctx.AnimStart[0] = Now() - 500*time.Millisecond
 	ctx.animStep()
 	require.InDelta(t, 0.5, float64(n.Anim), 0.02)
 }

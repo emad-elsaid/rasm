@@ -2,8 +2,10 @@
 
 package kit
 
+import "time"
+
 func advanceVideoTexture(v *Video, tex int) {
 	v.Texture(tex, 48, 48)
-	v.due = 1
+	v.due = time.Second
 	v.Texture(tex, 48, 48)
 }

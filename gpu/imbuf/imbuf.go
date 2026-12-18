@@ -14,6 +14,7 @@ import (
 	"math"
 	"os"
 	"sync/atomic"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"golang.org/x/image/bmp"
@@ -109,7 +110,7 @@ type ImBuf struct {
 	Loops        int
 	Key          uint64
 	Size         int
-	Delays       []int
+	Delays       []time.Duration
 	Rect         []uint32
 }
 
@@ -145,7 +146,7 @@ func NewImBuf(x, y, frames int) *ImBuf {
 	ib.Crop[2] = float32(x)
 	ib.Crop[3] = float32(y)
 	if frames > 1 {
-		ib.Delays = make([]int, frames)
+		ib.Delays = make([]time.Duration, frames)
 	}
 
 	return ib
@@ -219,8 +220,8 @@ func (ib *ImBuf) Pixels(frame int) []uint32 {
 	return ib.frameSlice(frame)
 }
 
-// Delay returns the frame duration in milliseconds or zero for still images.
-func (ib *ImBuf) Delay(frame int) int {
+// Delay returns the frame duration or zero for still images.
+func (ib *ImBuf) Delay(frame int) time.Duration {
 	if ib == nil || ib.Delays == nil || frame < 0 || frame >= ib.Frames {
 		return 0
 	}
@@ -682,8 +683,8 @@ func OpenAnim(data []byte, maxW, maxH int) (*Anim, error) {
 	return &Anim{ib: ib, iw: info.Width, ih: info.Height, frames: info.Frames}, nil
 }
 
-// Next returns a caller-owned frame and its delay in milliseconds, wrapping after the last frame.
-func (a *Anim) Next() (*ImBuf, int) {
+// Next returns a caller-owned frame and its delay, wrapping after the last frame.
+func (a *Anim) Next() (*ImBuf, time.Duration) {
 	if a == nil || a.ib == nil || a.ib.Frames == 0 {
 		return nil, 0
 	}

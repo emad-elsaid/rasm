@@ -10,10 +10,10 @@ import (
 )
 
 const (
-	doubleClickS   = 0.35
-	doubleClickPx  = 4
-	tooltipDelayMs = 500
-	timerCustom    = -1 // custom node frames
+	doubleClickInterval = 350 * time.Millisecond
+	doubleClickPx       = 4
+	tooltipDelay        = 500 * time.Millisecond
+	timerCustom         = -1 // custom node frames
 )
 
 // InputEvent describes input at a node in window and node-relative coordinates.
@@ -304,7 +304,7 @@ func (ctx *Context) armTooltip(target *Base, x, y int) {
 	ctx.TipNode = target
 	ctx.TipX, ctx.TipY = x, y
 	serial := ctx.TipSerial
-	ctx.Host.After(tooltipDelayMs, func() { ctx.tipTimer(serial) })
+	ctx.Host.After(tooltipDelay, func() { ctx.tipTimer(serial) })
 }
 
 // TooltipTimeout fires the delayed tooltip timer for a headless host.
@@ -876,12 +876,12 @@ func (ctx *Context) insidePopup(x, y int) bool {
 func (ctx *Context) dispatchPress(target *Base, x, y, mods int) {
 	e := ctx.makeEvent(target, x, y, mods)
 
-	now := NowSeconds()
+	now := Now()
 	dblPx := doubleClickPx
 	if mods&FromTouch != 0 {
 		dblPx = Unit() // a finger lands wider
 	}
-	if ctx.LastClickNode == target && now-ctx.LastClickT < doubleClickS &&
+	if ctx.LastClickNode == target && now-ctx.LastClickT < doubleClickInterval &&
 		AbsInt(x-ctx.LastClickX) <= dblPx && AbsInt(y-ctx.LastClickY) <= dblPx {
 		ctx.LastClickNode = nil
 		nodeEvent(target, EvDouble, mods, &e)
@@ -1327,7 +1327,7 @@ func (ctx *Context) SetScrollPhase(phase int) {
 
 var timeBase = time.Now() // monotonic origin for double-click timing
 
-// NowSeconds returns monotonic seconds with zero reserved for unset timestamps.
-func NowSeconds() float64 {
-	return 1 + time.Since(timeBase).Seconds()
+// Now returns monotonic elapsed time with zero reserved for unset timestamps.
+func Now() time.Duration {
+	return time.Second + time.Since(timeBase)
 }

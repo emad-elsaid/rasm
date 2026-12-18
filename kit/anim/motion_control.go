@@ -4,6 +4,8 @@
 
 package anim
 
+import "time"
+
 // Controls.
 
 // Play starts forward playback from the current position.
@@ -48,17 +50,14 @@ func (m *Motion) Reverse() {
 	wake(m)
 }
 
-// Seek renders at the given time in seconds, clamped to the motion, and rejects nonfinite times.
-func (m *Motion) Seek(time float64) bool {
-	if !isFinite64(time) {
-		return false
-	}
+// Seek renders at the given time, clamped to the motion.
+func (m *Motion) Seek(at time.Duration) bool {
 	if m == nil || m.killed {
 		return true
 	}
 	ensurePlaced(m)
 	m.anchorParent = parentTime(m)
-	m.anchorLocal = clampD(time, 0.0, m.TotalDuration())
+	m.anchorLocal = min(max(at, 0), m.TotalDuration())
 	renderMotion(m, m.anchorLocal, true)
 
 	return true
@@ -72,7 +71,7 @@ func (m *Motion) Restart() {
 	m.started = false
 	m.reversed = false
 	m.paused = false
-	m.Seek(0.0)
+	m.Seek(0)
 	wake(m)
 }
 
@@ -83,11 +82,11 @@ func (m *Motion) SetProgress(progress float64) bool {
 	}
 	if m != nil {
 		iter := m.iteration
-		it := clampD(progress, 0.0, 1.0) * m.dur
+		it := scaleTime(m.dur, clampD(progress, 0, 1))
 		if m.yoyo && iter&1 != 0 {
 			it = m.dur - it
 		}
-		m.Seek(float64(iter)*(m.dur+m.rdelay) + it)
+		m.Seek(m.iterationPosition(iter, it))
 	}
 
 	return true
@@ -99,12 +98,7 @@ func (m *Motion) SetTotalProgress(progress float64) bool {
 		return false
 	}
 	if m != nil {
-		total := m.TotalDuration()
-		span := total
-		if total >= never {
-			span = m.dur
-		}
-		m.Seek(clampD(progress, 0.0, 1.0) * span)
+		m.Seek(scaleTime(m.playbackSpan(), clampD(progress, 0, 1)))
 	}
 
 	return true
@@ -129,12 +123,7 @@ func (m *Motion) SetTimeScale(scale float64) bool {
 // Complete pauses at the end, or after one iteration for endless playback.
 func (m *Motion) Complete() {
 	if m != nil && !m.killed {
-		total := m.TotalDuration()
-		if total >= never {
-			m.Seek(m.dur)
-		} else {
-			m.Seek(total)
-		}
+		m.Seek(m.playbackSpan())
 		m.paused = true
 	}
 }
@@ -171,7 +160,7 @@ func (m *Motion) Active() bool {
 	}
 	t := localAt(m, parentTime(m))
 
-	return t >= 0.0 && t < m.TotalDuration()
+	return t >= 0 && (m.endless() || t < m.TotalDuration())
 }
 
 // Paused reports whether playback is suspended.
@@ -184,19 +173,19 @@ func (m *Motion) Reversed() bool {
 	return m != nil && m.reversed
 }
 
-// TotalTime returns the playhead position in seconds including repeats.
-func (m *Motion) TotalTime() float64 {
+// TotalTime returns the playhead position including repeats.
+func (m *Motion) TotalTime() time.Duration {
 	if m == nil {
-		return 0.0
+		return 0
 	}
 
 	return m.t
 }
 
-// Time returns the playhead position within the current iteration in seconds.
-func (m *Motion) Time() float64 {
+// Time returns the playhead position within the current iteration.
+func (m *Motion) Time() time.Duration {
 	if m == nil {
-		return 0.0
+		return 0
 	}
 	it, _ := m.iterationTime(m.t)
 
@@ -205,8 +194,8 @@ func (m *Motion) Time() float64 {
 
 // Progress returns the fraction of the current iteration, or one for zero duration.
 func (m *Motion) Progress() float64 {
-	if m != nil && m.dur > 0.0 {
-		return m.Time() / m.dur
+	if m != nil && m.dur > 0 {
+		return float64(m.Time()) / float64(m.dur)
 	}
 
 	return 1.0
@@ -239,16 +228,16 @@ func (m *Motion) Velocity(prop int) float32 {
 			return vel
 		}
 		// a keyframed value: its slope at this time
-		h := 1.0 / 240.0
-		a := max(0.0, it-h)
-		b := min(m.dur, it+h)
-		if b <= a || m.dur <= 0.0 {
+		h := time.Second / 240
+		a := max(0, it-h)
+		b := min(m.dur, addTime(it, h))
+		if b <= a || m.dur <= 0 {
 			return 0.0
 		}
-		va := t.eval(m, a, a/m.dur)
-		vb := t.eval(m, b, b/m.dur)
+		va := t.eval(m, a, float64(a)/float64(m.dur))
+		vb := t.eval(m, b, float64(b)/float64(m.dur))
 
-		return float32((float64(vb[0]) - float64(va[0])) / (b - a) * m.ts)
+		return float32((float64(vb[0]) - float64(va[0])) / (b - a).Seconds() * m.ts)
 	}
 
 	return 0.0

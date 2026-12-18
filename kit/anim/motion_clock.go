@@ -6,10 +6,12 @@ package anim
 
 import (
 	"bytes"
+	"math"
 	"runtime"
 	"strconv"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 // The clock.
@@ -29,8 +31,8 @@ func goid() int64 {
 	return id
 }
 
-// Tick advances motions to now in seconds and reports whether playback remains active.
-func Tick(now float64) bool {
+// Tick advances motions to now and reports whether playback remains active.
+func Tick(now time.Duration) bool {
 	g := goid()
 	if animTickOwner.Load() == g {
 		return Active() // a callback of this very tick: the lock is ours already
@@ -39,8 +41,8 @@ func Tick(now float64) bool {
 	animTickOwner.Store(g)
 	defer animTickMu.Unlock()
 	defer animTickOwner.Store(0)
-	if (animState.ticked && now == animState.lastNow) || !isFinite64(now) || animState.inTick {
-		return Active() // the same time, no time, or a callback of this very tick
+	if (animState.ticked && now == animState.lastNow) || animState.inTick {
+		return Active() // the same time or a callback of this very tick
 	}
 	advanceClock(now)
 	r := animState.root
@@ -59,9 +61,9 @@ func Tick(now float64) bool {
 		t := localAt(c, animState.rootTime)
 		over := !c.paused
 		if c.reversed {
-			over = over && t <= 0.0
+			over = over && t <= 0
 		} else {
-			over = over && t >= c.TotalDuration()
+			over = over && !c.endless() && t >= c.TotalDuration()
 		}
 		if over && c.parent == r {
 			detach(c) // the last one takes its place: look at index i again
@@ -82,17 +84,33 @@ func Tick(now float64) bool {
 	return Active()
 }
 
-func advanceClock(now float64) {
-	dt := 0.0
+func advanceClock(now time.Duration) {
+	var dt time.Duration
 	if animState.ticked {
 		dt = now - animState.lastNow
+		if now <= animState.lastNow {
+			dt = 0
+		} else if dt < 0 {
+			dt = never
+		}
 	}
 	if dt > animState.lagThreshold {
 		dt = animState.lagAdjusted // Smooth stalls to avoid a jump in playback.
 	}
 	animState.lastNow = now
 	animState.ticked = true
-	animState.rootTime += max(0.0, dt) * animState.timeScale
+	if dt > 0 && animState.timeScale != 1 {
+		ns := float64(dt)*animState.timeScale + animState.fraction
+		if ns >= float64(never) {
+			animState.rootTime = never
+
+			return
+		}
+		whole := math.Round(ns)
+		animState.fraction = ns - whole
+		dt = time.Duration(whole)
+	}
+	animState.rootTime = addTime(animState.rootTime, dt)
 }
 
 // Active reports whether any motion on the global timeline is unpaused.
@@ -110,8 +128,8 @@ func Active() bool {
 	return false
 }
 
-// SetClock installs a function that returns the current time in seconds.
-func SetClock(now func() float64) {
+// SetClock installs a function that returns the current time.
+func SetClock(now func() time.Duration) {
 	animState.clock = now
 }
 
@@ -142,14 +160,14 @@ func SetTimeScale(scale float64) {
 	}
 }
 
-// SetLagSmoothing substitutes adjusted seconds for gaps above threshold; nonpositive thresholds disable it.
-func SetLagSmoothing(threshold, adjusted float64) {
-	if threshold > 0.0 {
+// SetLagSmoothing substitutes adjusted for gaps above threshold; nonpositive thresholds disable it.
+func SetLagSmoothing(threshold, adjusted time.Duration) {
+	if threshold > 0 {
 		animState.lagThreshold = threshold
 	} else {
-		animState.lagThreshold = 1e30 // 0: off
+		animState.lagThreshold = never
 	}
-	animState.lagAdjusted = max(0.0, adjusted)
+	animState.lagAdjusted = max(0, adjusted)
 }
 
 // SetWake installs the callback that requests a frame when playback starts or resumes.
@@ -229,7 +247,8 @@ func motionExit() {
 		}
 	}
 	animState.objs = make(map[Target]*objEntry)
-	animState.rootTime, animState.lastNow = 0.0, 0.0
+	animState.rootTime, animState.lastNow = 0, 0
+	animState.fraction = 0
 	animState.ticked = false
 	animState.inTick = false
 }

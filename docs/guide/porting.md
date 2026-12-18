@@ -16,7 +16,7 @@ changing behavior, read the C source first.
 2. One C file becomes one Go file with the same stem:
    `gpu/intern/gpu_raster.c` → `gpu/raster.go`.
 3. Use Go methods, multiple returns, closures and standard collections.
-   For example, `pos, vel := spring.Eval(from, to, seconds)` returns both
+   For example, `pos, vel := spring.Eval(from, to, elapsed)` returns both
    results of `BK_spring_eval`. Use `_` for an unwanted result.
 4. Preserve arithmetic, callback order and resource lifetimes. Expand chained
    C expressions into explicit steps so reads and writes happen in order.

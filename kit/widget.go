@@ -2,6 +2,8 @@
 
 package kit
 
+import "time"
+
 // Capability assigns a kernel role without naming a concrete widget.
 type Capability uint32
 
@@ -39,7 +41,7 @@ type Metadata struct {
 	A11yRole   int // Role*
 	Cursor     int // hover cursor
 	DragCursor int // while dragged (CursorNone = continuous grab)
-	AnimTime   float64
+	AnimTime   time.Duration
 	DragGroup  int // drag-toggle group (0 = none)
 }
 

@@ -147,10 +147,12 @@ reduced motion for tweens. To sample a tween at a specific time, drive its
 clock explicitly.
 
 Node animations use a context-local clock, defaulting to kit time. Override it
-with `ctx.SetAnimationClock(func() float64 { return seconds })`; passing `nil`
+with `ctx.SetAnimationClock(func() time.Duration { return elapsed })`; passing `nil`
 restores kit time. Switching clocks rebases running node animations, preserving
 their progress. This does not affect the `kit/anim` package's motion clock:
-`anim.SetClock(now)` changes that package's process-wide clock.
+`anim.SetClock(now)` changes that package's process-wide clock. Use `time.Duration`
+for `duration`, `delay`, `repeat_delay`, `visual_duration` and `time_constant`
+in transition maps.
 
 For lower-level control, import `github.com/emad-elsaid/bui-go/kit/anim`.
 Nodes implement `anim.Target`, so a tween takes the node directly. This
@@ -159,7 +161,7 @@ example animates a slider from zero to one. Add `node` to your app's tree:
 ```go
 node := slider.New("Level", 0, slider.Opt{})
 vars := anim.DefaultMotionVars()
-vars.Duration = 0.4
+vars.Duration = 400 * time.Millisecond
 vars.Ease, _ = anim.ParseEase("easeOut")
 vars.Events = anim.EvMotionComplete
 vars.On = func(*anim.Motion, int) { node.SetText("Ready") }
@@ -179,7 +181,7 @@ is rejected or the engine is disabled.
 ### Evaluating motion
 
 Use `ease.Eval(t)` to sample an easing curve at normalized time `t`.
-For a spring, `pos, vel := spring.Eval(from, to, seconds)` returns the
+For a spring, `pos, vel := spring.Eval(from, to, elapsed)` returns the
 position and velocity at the given elapsed time.
 
 `anim.ParseValue(text)` returns `value, unit, relative, ok`. Check `ok`

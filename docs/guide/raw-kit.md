@@ -114,7 +114,7 @@ type Host interface {
     ClipSet(text string)
     Data() any
     CanSchedule() bool
-    After(ms int, f func()) Timer
+    After(delay time.Duration, f func()) Timer
 }
 ```
 
@@ -167,7 +167,7 @@ func newTile() *custom.Custom {
 
 `CustomContent` requires `NaturalSize`; return zero for the default of eight
 widget units on either axis. `Draw`, `Event`, `Frame` and `Free` are optional
-methods. Store state on the implementation attached with `node.SetContent`. Request another frame with `node.RequestFrame(ms)`.
+methods. Store state on the implementation attached with `node.SetContent`. Request another frame with `node.RequestFrame(16*time.Millisecond)`.
 
 `Frame` is the immediate-mode update: advance state there, call
 `node.Invalidate()`, then request the next frame. `Draw` may run several times

@@ -12,6 +12,7 @@ import (
 	"image/png"
 	"math"
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/stretchr/testify/require"
@@ -245,8 +246,8 @@ func TestImBuf_Delay(t *testing.T) {
 	require.Equal(t, 2, ib.Y)
 
 	require.Equal(t, 0, ib.LoopsCount())
-	require.Equal(t, 50, ib.Delay(0))
-	require.Equal(t, 70, ib.Delay(1))
+	require.Equal(t, 50*time.Millisecond, ib.Delay(0))
+	require.Equal(t, 70*time.Millisecond, ib.Delay(1))
 
 	require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[0])
 	require.Equal(t, uint32(0xFF0000FF), ib.Pixels(1)[0])
@@ -316,14 +317,14 @@ func TestOpenAnim(t *testing.T) {
 
 	f, delay := a.Next()
 	require.NotNil(t, f)
-	require.Equal(t, 50, delay)
+	require.Equal(t, 50*time.Millisecond, delay)
 	require.Equal(t, uint32(0xFFFF0000), f.Pixels(0)[0])
 	f, delay = a.Next()
-	require.Equal(t, 70, delay)
+	require.Equal(t, 70*time.Millisecond, delay)
 	require.Equal(t, uint32(0xFF0000FF), f.Pixels(0)[0])
 	// wraps to the first frame
 	f, delay = a.Next()
-	require.Equal(t, 50, delay)
+	require.Equal(t, 50*time.Millisecond, delay)
 	require.Equal(t, uint32(0xFFFF0000), f.Pixels(0)[0])
 	a.Free()
 	f, _ = a.Next()
@@ -396,7 +397,7 @@ func TestImBuf_Frame(t *testing.T) {
 		require.Equal(t, 8, fr[0].y)
 		require.Equal(t, 10, fr[0].w)
 		require.Equal(t, 10, fr[0].h)
-		require.Equal(t, 50, fr[0].duration)
+		require.Equal(t, 50*time.Millisecond, fr[0].duration)
 		require.Equal(t, byte(0x03), fr[0].flags)
 	})
 

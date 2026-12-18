@@ -80,11 +80,11 @@ func (d *demo) watchRender(w kit.HostWindow) {
 	tick = func() {
 		d.refreshRender()
 		if w.IsOpen() && w.RendererName() != selection.Software {
-			w.After(1000, tick)
+			w.After(time.Second, tick)
 		}
 	}
 	if w.RendererName() != selection.Software {
-		w.After(1000, tick)
+		w.After(time.Second, tick)
 	}
 }
 

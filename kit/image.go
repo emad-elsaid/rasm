@@ -25,15 +25,15 @@ const (
 
 // ImageCacheStats summarizes memory use, pending requests and decode activity.
 type ImageCacheStats struct {
-	Bytes     int64
-	Budget    int64
-	Entries   int
-	Pending   int
-	Decoded   int
-	Failed    int
-	Cancelled int
-	Evicted   int
-	DecodeMS  float64
+	Bytes      int64
+	Budget     int64
+	Entries    int
+	Pending    int
+	Decoded    int
+	Failed     int
+	Cancelled  int
+	Evicted    int
+	DecodeTime time.Duration
 }
 
 type imageSource struct {
@@ -43,7 +43,7 @@ type imageSource struct {
 
 	anim        *imbuf.Anim // GIF / animated WebP (nil: still)
 	animFrame   *imbuf.ImBuf
-	animDue     float64 // when the next frame is due
+	animDue     time.Duration // when the next frame is due
 	animChecked bool
 	animLoading chan struct{} // closed when the one loader is done
 	animStep    bool          // a tick is decoding its next frame
@@ -387,13 +387,13 @@ func imageRun(e *imageEntry, req *imageRequest, data []byte) {
 	} else {
 		ib, target = imageDecode(e.source, req.target)
 	}
-	dur := float64(time.Since(start).Microseconds()) / 1000
+	dur := time.Since(start).Truncate(time.Microsecond)
 	imageMu.Lock()
 	defer imageMu.Unlock()
 	if imageCache.entries[imageKeyOf(e.source, e.target)] != e || e.req != req {
 		return // freed or cleared in flight: drop the result
 	}
-	imageCache.stats.DecodeMS += dur
+	imageCache.stats.DecodeTime += dur
 	req.target, req.ib = target, ib
 	imageCache.done = append(imageCache.done, req)
 	imageCache.notifyPending = true
@@ -654,7 +654,7 @@ func imageSourceAnim(s *imageSource, data []byte) *imbuf.Anim {
 
 	var a *imbuf.Anim
 	var first *imbuf.ImBuf
-	var delay int
+	var delay time.Duration
 	if data == nil {
 		data, _ = imageReadFile(nil, s.path)
 	}
@@ -671,7 +671,7 @@ func imageSourceAnim(s *imageSource, data []byte) *imbuf.Anim {
 	s.anim = a
 	if first != nil {
 		s.animFrame = first
-		s.animDue = NowSeconds() + animDelay(delay)
+		s.animDue = Now() + animDelay(delay)
 	}
 	close(s.animLoading)
 	s.animLoading = nil
@@ -691,12 +691,12 @@ func imageAnimFrame(src string, data []byte) *imbuf.ImBuf {
 	return s.animFrame
 }
 
-func animDelay(ms int) float64 {
-	if ms <= 0 {
-		ms = 100 // Keep animations moving even when a frame specifies no delay.
+func animDelay(delay time.Duration) time.Duration {
+	if delay <= 0 {
+		return 100 * time.Millisecond // Keep animations moving even when a frame specifies no delay.
 	}
 
-	return float64(ms) / 1000
+	return delay
 }
 
 // imageForgetContext removes waiters so a freed context cannot receive redraw requests.
@@ -760,13 +760,13 @@ func imageVisibleIn(views []imageDamage, ctx *Context) bool {
 	return ctx == nil || slices.ContainsFunc(views, func(view imageDamage) bool { return view.ctx == ctx })
 }
 
-func imageNextDue(ctx *Context) float64 {
+func imageNextDue(ctx *Context) time.Duration {
 	if !AnimationsEnabled() {
 		return 0
 	}
 	imageMu.Lock()
 	defer imageMu.Unlock()
-	due := 0.0
+	var due time.Duration
 
 	for v, views := range imageCache.videos {
 		if !imageVisibleIn(views, ctx) {
@@ -846,7 +846,7 @@ func tickImages(ctx *Context) bool {
 	if !AnimationsEnabled() { // reduced motion: animations hold their frame
 		return false
 	}
-	now := NowSeconds()
+	now := Now()
 	imageMu.Lock()
 	gen := imageCache.gen
 
@@ -892,7 +892,7 @@ func tickImages(ctx *Context) bool {
 			damage = imageDamageWaiters(s, gen, damage)
 			changed = true
 		} else {
-			s.animDue = now + 0.1
+			s.animDue = now + 100*time.Millisecond
 		}
 		imageMu.Unlock()
 	}

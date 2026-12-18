@@ -6,6 +6,7 @@ import (
 	"math"
 	"slices"
 	"sync/atomic"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/kit/anim"
 
@@ -14,7 +15,7 @@ import (
 
 const (
 	maxAnim       = 32
-	animationTime = 0.30 // seconds
+	animationTime = 300 * time.Millisecond
 )
 
 var animationsOn atomic.Bool
@@ -34,16 +35,16 @@ func AnimationsEnabled() bool {
 	return animationsOn.Load()
 }
 
-func (ctx *Context) animationNow() float64 {
+func (ctx *Context) animationNow() time.Duration {
 	if ctx.clock != nil {
 		return ctx.clock()
 	}
 
-	return NowSeconds()
+	return Now()
 }
 
 // SetAnimationClock sets this context's animation clock; nil restores kit time.
-func (ctx *Context) SetAnimationClock(now func() float64) {
+func (ctx *Context) SetAnimationClock(now func() time.Duration) {
 	if ctx == nil {
 		return
 	}
@@ -125,9 +126,9 @@ func (ctx *Context) animStep() {
 		n := ctx.Anim[i]
 		progress := n.Widget.(transitioning).progress()
 		target := animTarget(n)
-		time := n.Meta.AnimTime
-		fac := float32((now - ctx.AnimStart[i]) / pickTime(time))
-		if time > 0 {
+		duration := pickTime(n.Meta.AnimTime)
+		fac := float32(float64(now-ctx.AnimStart[i]) / float64(duration))
+		if n.Meta.AnimTime > 0 {
 			fac = min(max(fac, 0), 1)
 		} else {
 			fac = min(float32(math.Sqrt(float64(max(fac, 0)))), 1)
@@ -152,7 +153,7 @@ func (ctx *Context) animStep() {
 	ctx.LayoutDirty = true
 }
 
-func pickTime(t float64) float64 {
+func pickTime(t time.Duration) time.Duration {
 	if t > 0 {
 		return t
 	}

@@ -48,7 +48,7 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) int {
 	frame.renderer.Theme = ctx.ThemeSnapshot()
 	tickImages(ctx)
 	if !anim.HostClock() {
-		anim.Tick(NowSeconds()) // Advance animations when the kit owns the clock.
+		anim.Tick(Now()) // Advance animations when the kit owns the clock.
 	}
 	ctx.animStep()
 	ctx.touchFrame() // a fling's step (it scrolls: before the layout)

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/anim"
@@ -79,7 +80,7 @@ func (d *demo) feedbackPage() kit.Widget {
 		progressw.New(0.94, progressw.Opt{Text: "94% · almost there"}),
 		progressw.New(0, progressw.Opt{
 			Opt: tweenValue(0, 1, map[string]any{
-				"duration": 2.2, "repeat": -1, "yoyo": true, "ease": "easeInOut",
+				"duration": 2200 * time.Millisecond, "repeat": -1, "yoyo": true, "ease": "easeInOut",
 			}),
 			Text: "ambient progress · yoyo",
 		}),
@@ -369,7 +370,10 @@ func (d *demo) motionPage() kit.Widget {
 	for i, p := range pairs {
 		colors = append(colors, swatch.New("", kit.Color3(0.2, 0.2, 0.2), swatch.Opt{
 			Opt: tweenColor(p[0], p[1], map[string]any{
-				"duration": 1.2 + float64(i)*0.25, "repeat": -1, "yoyo": true, "ease": "easeInOut",
+				"duration": time.Duration(1200+250*i) * time.Millisecond,
+				"repeat":   -1,
+				"yoyo":     true,
+				"ease":     "easeInOut",
 			}),
 		}))
 	}
@@ -381,10 +385,10 @@ func (d *demo) motionPage() kit.Widget {
 	for i := range 12 {
 		wave = append(wave, swatch.New("", kit.Color3(0.2, 0.2, 0.25), swatch.Opt{
 			Opt: tweenColor("#313244", "#f5c2e7", map[string]any{
-				"duration": 0.6,
+				"duration": 600 * time.Millisecond,
 				"repeat":   -1,
 				"yoyo":     true,
-				"delay":    float64(i) * 0.07,
+				"delay":    time.Duration(i) * 70 * time.Millisecond,
 				"ease":     "easeInOut",
 			}),
 		}))
@@ -408,7 +412,7 @@ func easingBars() kit.Widget {
 			label.New(name, label.Opt{Fixed: true, Color: dim()}),
 			progressw.New(0, progressw.Opt{
 				Opt: tweenValue(0, 1, map[string]any{
-					"duration": 1.8, "repeat": -1, "yoyo": true, "ease": name,
+					"duration": 1800 * time.Millisecond, "repeat": -1, "yoyo": true, "ease": name,
 				}),
 			}),
 		))
@@ -424,12 +428,12 @@ func (d *demo) motionControls() kit.Widget {
 	pulse := progressw.New(0, progressw.Opt{Text: "press replay"})
 	replay := func(ease string, spring bool) {
 		vars := anim.DefaultMotionVars()
-		vars.Duration = 0.9
+		vars.Duration = 900 * time.Millisecond
 		vars.Ease, _ = anim.ParseEase(ease)
 		if spring {
 			vars.Kind = anim.MotionSpringKind
 			vars.Spring = anim.DefaultSpring()
-			vars.Duration = 0.8
+			vars.Duration = 800 * time.Millisecond
 		}
 		anim.Tween(pulse, []anim.Track{{
 			Prop: kit.PropFactor, N: 1, NKeys: 2, Values: []float32{0, 1},

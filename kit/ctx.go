@@ -5,6 +5,7 @@ package kit
 import (
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit/anim"
@@ -60,7 +61,7 @@ type contextInput struct {
 	HasSkip                  bool
 	SkipX, SkipY             int
 	LastClickNode            *Base
-	LastClickT               float64
+	LastClickT               time.Duration
 	LastClickX, LastClickY   int
 	KeyHeld                  string
 	keyTaken                 bool
@@ -134,10 +135,10 @@ func (s *contextPopup) forget(ctx *Context, subtree *Base) {
 
 type contextAnimation struct {
 	Anim      []*Base
-	AnimStart []float64
+	AnimStart []time.Duration
 	AnimFrom  []float32
-	AnimT     float64
-	clock     func() float64
+	AnimT     time.Duration
+	clock     func() time.Duration
 }
 
 func (s *contextAnimation) forget(subtree *Base) {
@@ -192,7 +193,7 @@ func (s *contextDamage) add(ctx *Context, r Rect) {
 
 type contextFrame struct {
 	inCustomFrame    int
-	customTimerDue   float64
+	customTimerDue   time.Duration
 	arrangeAll       bool
 	configurePending bool
 }
@@ -245,7 +246,7 @@ func NewContext(w Widget) *Context {
 	themeEnvInit()
 	contextsMu.Lock()
 	if !animClockSet {
-		anim.SetClock(NowSeconds)
+		anim.SetClock(Now)
 		animClockSet = true
 	}
 	if !animWakeSet { // one global wake requests every live context

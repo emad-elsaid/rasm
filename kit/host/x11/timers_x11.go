@@ -24,7 +24,7 @@ type windowTimer struct {
 }
 
 // After schedules f on the loop; Stop cancels it.
-func (w *Window) After(ms int, f func()) kit.Timer {
+func (w *Window) After(delay time.Duration, f func()) kit.Timer {
 	if f == nil {
 		return nil
 	}
@@ -36,7 +36,7 @@ func (w *Window) After(ms int, f func()) kit.Timer {
 	}
 	key := w.nextHostTimer
 	w.nextHostTimer--
-	w.timers[key] = &windowTimer{key: key, due: time.Now().Add(time.Duration(max(0, ms)) * time.Millisecond), fn: f}
+	w.timers[key] = &windowTimer{key: key, due: time.Now().Add(max(0, delay)), fn: f}
 	w.mu.Unlock()
 	w.wakeLoop()
 
@@ -48,8 +48,8 @@ type timerHandle struct {
 	key int64
 }
 
-// Timer schedules a one-shot event after ms milliseconds and returns a positive ID or -1 if full.
-func (w *Window) Timer(ms int) int {
+// Timer schedules a one-shot event after delay and returns a positive ID or -1 if full.
+func (w *Window) Timer(delay time.Duration) int {
 	w.mu.Lock()
 	if len(w.timers) >= maxTimers {
 		w.mu.Unlock()
@@ -60,7 +60,7 @@ func (w *Window) Timer(ms int) int {
 	w.nextTimer++
 	w.timers[int64(id)] = &windowTimer{
 		id:   id,
-		due:  time.Now().Add(time.Duration(max(0, ms)) * time.Millisecond),
+		due:  time.Now().Add(max(0, delay)),
 		user: true,
 	}
 	w.mu.Unlock()

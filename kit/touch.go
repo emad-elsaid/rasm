@@ -2,11 +2,14 @@
 
 package kit
 
-import "math"
+import (
+	"math"
+	"time"
+)
 
 const (
 	touchSlopDP     = 8.0
-	longPressS      = 0.5
+	longPress       = 500 * time.Millisecond
 	touchOff        = -100000
 	touchMinMagnify = 1e-4 // smaller spread changes are no pinch (a pan's rounding)
 	touchMinDegrees = 0.01
@@ -62,16 +65,16 @@ type touch struct {
 	LastX, LastY float32 // the scroll's last point
 	AnchorX      int     // what scrolls is under here
 	AnchorY      int
-	Dist, Angle  float32 // TouchPinch: spread and angle at the last update
-	Moved        uint    // TouchPinch: bit 0 / 1, that finger moved since the last update
-	PinchTarget  *Base   // TouchPinch: magnify / rotate go to it
-	LongPressAt  float64 // TouchTap: when the context menu opens, 0 none
+	Dist, Angle  float32       // TouchPinch: spread and angle at the last update
+	Moved        uint          // TouchPinch: bit 0 / 1, that finger moved since the last update
+	PinchTarget  *Base         // TouchPinch: magnify / rotate go to it
+	LongPressAt  time.Duration // TouchTap: when the context menu opens, 0 none
 	VT           velocityTracker
 
 	// the fling after a one-finger scroll, per axis
 	FlingX, FlingY         fling
 	FlingDoneX, FlingDoneY float32
-	FlingT0                float64 // when it began, 0: no fling
+	FlingT0                time.Duration // when it began, 0: no fling
 }
 
 func touchInit(t *touch) {
@@ -145,7 +148,7 @@ func (ctx *Context) touchPresses(n *Base, x int) bool {
 	return n.Meta.Flags&ClsDrags != 0
 }
 
-func (ctx *Context) touchBeginLead(i int, tMS float64, mods int) int {
+func (ctx *Context) touchBeginLead(i int, at time.Duration, mods int) int {
 	t := &ctx.touch
 	c := &t.C[i]
 	x, y := IRound(c.x), IRound(c.y)
@@ -157,7 +160,7 @@ func (ctx *Context) touchBeginLead(i int, tMS float64, mods int) int {
 	t.AnchorX, t.AnchorY = x, y
 
 	vtClear(&t.VT)
-	vtAdd(&t.VT, tMS, c.x, c.y)
+	vtAdd(&t.VT, at, c.x, c.y)
 
 	if t.FlingT0 > 0 { // caught: the finger holds the content, it clicks nothing
 		t.FlingT0 = 0
@@ -173,7 +176,7 @@ func (ctx *Context) touchBeginLead(i int, tMS float64, mods int) int {
 		return 1
 	}
 	t.State = TouchTap // the kit hears of it once it is known which
-	t.LongPressAt = NowSeconds() + longPressS
+	t.LongPressAt = Now() + longPress
 	ctx.armTimer()
 
 	return 0
@@ -271,9 +274,9 @@ func (ctx *Context) touchPinchUpdate(mods int) int {
 }
 
 // touchFlingStart continues scrolling at the velocity measured on release.
-func (ctx *Context) touchFlingStart(tMS float64) {
+func (ctx *Context) touchFlingStart(at time.Duration) {
 	t := &ctx.touch
-	vx, vy, ok := vtVelocity(&t.VT, tMS)
+	vx, vy, ok := vtVelocity(&t.VT, at)
 	if !ok {
 		return // it rested before lifting
 	}
@@ -286,18 +289,18 @@ func (ctx *Context) touchFlingStart(tMS float64) {
 	}
 
 	if !activeX {
-		fx = fling{DurationMS: 1}
+		fx = fling{Duration: time.Millisecond}
 	}
 	if !activeY {
-		fy = fling{DurationMS: 1}
+		fy = fling{Duration: time.Millisecond}
 	}
 	t.FlingX, t.FlingY = fx, fy
 	t.FlingDoneX, t.FlingDoneY = 0, 0
-	t.FlingT0 = NowSeconds()
+	t.FlingT0 = Now()
 	ctx.Request() // the frames that step it (Animating)
 }
 
-func (ctx *Context) touchLeadMove(c *touchContact, tMS float64, mods int) int {
+func (ctx *Context) touchLeadMove(c *touchContact, at time.Duration, mods int) int {
 	t := &ctx.touch
 	m := mods | FromTouch
 
@@ -308,7 +311,7 @@ func (ctx *Context) touchLeadMove(c *touchContact, tMS float64, mods int) int {
 		dx := c.x - t.DownX
 		dy := c.y - t.DownY
 		slop := float32(touchSlopDP) * settingsNow().scale
-		vtAdd(&t.VT, tMS, c.x, c.y)
+		vtAdd(&t.VT, at, c.x, c.y)
 		if dx*dx+dy*dy <= slop*slop {
 			return 0
 		}
@@ -324,7 +327,7 @@ func (ctx *Context) touchLeadMove(c *touchContact, tMS float64, mods int) int {
 			t.LastY += copysignf(slop, dy)
 		}
 	case TouchScroll:
-		vtAdd(&t.VT, tMS, c.x, c.y)
+		vtAdd(&t.VT, at, c.x, c.y)
 	default:
 		return 0
 	}
@@ -342,7 +345,7 @@ func copysignf(v, sign float32) float32 {
 	return float32(math.Copysign(float64(v), float64(sign)))
 }
 
-func (ctx *Context) touchLeadEnd(c *touchContact, phase int, tMS float64, mods int) int {
+func (ctx *Context) touchLeadEnd(c *touchContact, phase int, at time.Duration, mods int) int {
 	t := &ctx.touch
 	m := mods | FromTouch
 	x, y := IRound(c.x), IRound(c.y)
@@ -368,8 +371,8 @@ func (ctx *Context) touchLeadEnd(c *touchContact, phase int, tMS float64, mods i
 	case TouchScroll:
 		r = ctx.touchScroll(0, 0, ScrollEnd, mods) // a list lets go of a stretch
 		if up {
-			vtAdd(&t.VT, tMS, c.x, c.y)
-			ctx.touchFlingStart(tMS)
+			vtAdd(&t.VT, at, c.x, c.y)
+			ctx.touchFlingStart(at)
 		}
 	default: // TouchSpent: a long press opened its menu
 	}
@@ -402,7 +405,7 @@ func (ctx *Context) touchPairEnd(i, phase, mods int) int {
 	return r
 }
 
-func (ctx *Context) touchContactDown(id int, x, y float32, tMS float64, mods int) int {
+func (ctx *Context) touchContactDown(id int, x, y float32, at time.Duration, mods int) int {
 	t := &ctx.touch
 
 	i := 0
@@ -429,7 +432,7 @@ func (ctx *Context) touchContactDown(id int, x, y float32, tMS float64, mods int
 
 	switch t.State {
 	case TouchIdle:
-		return ctx.touchBeginLead(i, tMS, mods)
+		return ctx.touchBeginLead(i, at, mods)
 	case TouchTap, TouchPress, TouchScroll:
 		return ctx.touchBeginPinch(i, mods)
 	default:
@@ -437,7 +440,7 @@ func (ctx *Context) touchContactDown(id int, x, y float32, tMS float64, mods int
 	}
 }
 
-func (ctx *Context) touchContactUpdate(i, phase int, tMS float64, mods int) int {
+func (ctx *Context) touchContactUpdate(i, phase int, at time.Duration, mods int) int {
 	t := &ctx.touch
 
 	c := &t.C[i]
@@ -446,10 +449,10 @@ func (ctx *Context) touchContactUpdate(i, phase int, tMS float64, mods int) int 
 		return ctx.touchRaw(c, phase, mods)
 	case contactLead:
 		if phase == TouchMove {
-			return ctx.touchLeadMove(c, tMS, mods)
+			return ctx.touchLeadMove(c, at, mods)
 		}
 
-		return ctx.touchLeadEnd(c, phase, tMS, mods)
+		return ctx.touchLeadEnd(c, phase, at, mods)
 	case contactPair:
 		if phase != TouchMove {
 			return ctx.touchPairEnd(i, phase, mods)
@@ -485,26 +488,25 @@ func (t *touch) contactFree(i int) {
 	t.Lead = -1
 }
 
-// Touch handles one contact in window pixels with a timestamp in milliseconds.
-func (ctx *Context) Touch(id, phase int, x, y float32, timeMs float64, mods int) int {
+// Touch handles one contact in window pixels with a monotonic timestamp.
+func (ctx *Context) Touch(id, phase int, x, y float32, at time.Duration, mods int) int {
 	if ctx == nil || phase < TouchDown || phase > TouchCancel {
 		return 0
 	}
 	t := &ctx.touch
-	tMS := timeMs
-	if tMS <= 0 {
-		tMS = NowSeconds() * 1000
+	if at <= 0 {
+		at = Now()
 	}
 	mods &= Shift | Ctrl | Alt // buttons and FromTouch are the kit's to set
 	i := t.find(id)
 	if phase == TouchDown {
 		r := 0
 		if i >= 0 { // its lift was lost: what it did is not kept
-			r = ctx.touchContactUpdate(i, TouchCancel, tMS, mods)
+			r = ctx.touchContactUpdate(i, TouchCancel, at, mods)
 			t.contactFree(i)
 		}
 
-		return ctx.touchContactDown(id, x, y, tMS, mods) | r
+		return ctx.touchContactDown(id, x, y, at, mods) | r
 	}
 	if i < 0 {
 		return 0
@@ -513,7 +515,7 @@ func (ctx *Context) Touch(id, phase int, x, y float32, timeMs float64, mods int)
 	if phase != TouchCancel { // a cancel has no place of its own
 		c.x, c.y = x, y
 	}
-	r := ctx.touchContactUpdate(i, phase, tMS, mods)
+	r := ctx.touchContactUpdate(i, phase, at, mods)
 	if phase != TouchMove {
 		t.contactFree(i)
 	}
@@ -555,7 +557,7 @@ func (ctx *Context) touchCancelAll() {
 }
 
 // touchDue returns the deadline for a held finger's long press.
-func (ctx *Context) touchDue() float64 {
+func (ctx *Context) touchDue() time.Duration {
 	if ctx.touch.State == TouchTap {
 		return ctx.touch.LongPressAt
 	}
@@ -566,7 +568,7 @@ func (ctx *Context) touchDue() float64 {
 // touchTick opens the context menu after a long press.
 func (ctx *Context) touchTick() {
 	t := &ctx.touch
-	if t.State != TouchTap || t.LongPressAt <= 0 || NowSeconds()+0.002 < t.LongPressAt {
+	if t.State != TouchTap || t.LongPressAt <= 0 || Now()+2*time.Millisecond < t.LongPressAt {
 		return
 	}
 	// held in place: a right press (the context menu), and the finger
@@ -586,7 +588,7 @@ func (ctx *Context) touchFrame() {
 	if t.FlingT0 <= 0 {
 		return
 	}
-	elapsed := (NowSeconds() - t.FlingT0) * 1000
+	elapsed := Now() - t.FlingT0
 	x, doneX := flingAt(&t.FlingX, elapsed)
 	y, doneY := flingAt(&t.FlingY, elapsed)
 	ctx.touchScroll(x-t.FlingDoneX, y-t.FlingDoneY, ScrollFling, 0)

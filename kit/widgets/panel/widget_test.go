@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
@@ -203,12 +204,12 @@ func TestPanel_Drag(t *testing.T) {
 				moves++
 			}
 		}
-		r.ctx.Touch(1, kit.TouchDown, float32(r.gripX), float32(r.gripAY), 1000, 0)
+		r.ctx.Touch(1, kit.TouchDown, float32(r.gripX), float32(r.gripAY), 1000*time.Millisecond, 0)
 		require.Same(t, &r.a.Base, r.ctx.Grab)
-		r.ctx.Touch(1, kit.TouchMove, float32(r.gripX), float32(r.b.Y+r.b.H/2+2), 1010, 0)
+		r.ctx.Touch(1, kit.TouchMove, float32(r.gripX), float32(r.b.Y+r.b.H/2+2), 1010*time.Millisecond, 0)
 		require.Same(t, &r.b.Base, r.root.Kids[0])
 
-		r.ctx.Touch(2, kit.TouchDown, float32(r.gripX), float32(r.gripAY+40), 1020, 0)
+		r.ctx.Touch(2, kit.TouchDown, float32(r.gripX), float32(r.gripAY+40), 1020*time.Millisecond, 0)
 		require.Same(t, &r.a.Base, r.root.Kids[0], "the second finger cancels the drag")
 		require.Zero(t, r.a.DragMode)
 		require.Nil(t, r.ctx.DragLift)

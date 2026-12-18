@@ -417,7 +417,7 @@ func TestMotionOf(t *testing.T) {
 		kit.Opt{
 			Initial:    map[int]any{kit.PropWeight: 0.0},
 			Animate:    map[int]any{kit.PropWeight: 1.0},
-			Transition: map[string]any{"duration": 1.0},
+			Transition: map[string]any{"duration": time.Second},
 		}.Apply(n)
 		m := kit.MotionOf(n)
 		require.NotNil(t, m)
@@ -431,16 +431,16 @@ func TestMotionOf(t *testing.T) {
 		n := slider.New("V", 0.8, slider.Opt{
 			Initial:    map[int]any{anim.PropValue: 0.0},
 			Animate:    map[int]any{anim.PropValue: 1.0},
-			Transition: map[string]any{"duration": 1.0},
+			Transition: map[string]any{"duration": time.Second},
 		})
 		require.NotNil(t, kit.MotionOf(n), "the metadata is kept")
 		anim.Tick(0)
-		anim.Tick(0.25)
+		anim.Tick(250 * time.Millisecond)
 		mid := n.Value
 		require.Greater(t, mid, 0.1)
 		require.Less(t, mid, 0.9)
 
-		for tick := 0.3; tick <= 3.0; tick += 0.1 { // lag smoothing clamps a big jump
+		for tick := 300 * time.Millisecond; tick <= 3*time.Second; tick += 100 * time.Millisecond { // lag smoothing clamps a big jump
 			anim.Tick(tick)
 		}
 		require.InDelta(t, 1.0, n.Value, 1e-3)
@@ -456,14 +456,14 @@ func TestMotionOf(t *testing.T) {
 		})
 		require.InDelta(t, 0.8, n.Value, 1e-6, "the constructor wins until the first tick")
 		anim.Tick(0)
-		anim.Tick(0.01)
+		anim.Tick(10 * time.Millisecond)
 		require.InDelta(t, 0.0, n.Value, 1e-6, "an initial-only value holds from the first tick")
 	})
 
 	t.Run("MotionMetadata", func(t *testing.T) {
 		initial := map[int]any{anim.PropValue: 0.0}
 		animate := map[int]any{anim.PropValue: 0.8}
-		transition := map[string]any{"duration": "0.3s"}
+		transition := map[string]any{"duration": 300 * time.Millisecond}
 		n := slider.New("Volume", 0.4, slider.Opt{
 			Initial: initial, Animate: animate, Transition: transition,
 		})
@@ -471,7 +471,7 @@ func TestMotionOf(t *testing.T) {
 		require.NotNil(t, m)
 		require.Equal(t, 0.0, m.Initial[anim.PropValue])
 		require.Equal(t, 0.8, m.Animate[anim.PropValue])
-		require.Equal(t, "0.3s", m.Transition["duration"])
+		require.Equal(t, 300*time.Millisecond, m.Transition["duration"])
 
 		// a component with callbacks keeps its motion metadata
 		clicks := 0

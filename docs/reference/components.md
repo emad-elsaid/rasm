@@ -126,7 +126,7 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | `screen.SplitArea`, `screen.JoinArea`, `screen.CloseArea`, `screen.DockArea` | Change the area arrangement |
 | `s.Layout()`, `s.SetLayout(saved)` | Read or restore the screen arrangement |
 | `image.SetSource(path)`, `image.SetHeldFrame(frame)` | Change image state |
-| `node.Video().Play()`, `node.Video().Pause()`, `node.Video().Seek(seconds)` | Control video playback |
+| `node.Video().Play()`, `node.Video().Pause()`, `node.Video().Seek(2*time.Second)` | Control video playback |
 
 ## Reading more
 

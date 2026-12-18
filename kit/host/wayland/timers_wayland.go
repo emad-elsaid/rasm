@@ -18,8 +18,8 @@ type windowTimer struct {
 	fn  func()
 }
 
-// After schedules f on the loop after ms milliseconds, returning nil if f is nil or no slot is free.
-func (w *Window) After(ms int, f func()) kit.Timer {
+// After schedules f on the loop after delay, returning nil if f is nil or no slot is free.
+func (w *Window) After(delay time.Duration, f func()) kit.Timer {
 	if f == nil {
 		return nil
 	}
@@ -32,7 +32,7 @@ func (w *Window) After(ms int, f func()) kit.Timer {
 	}
 	w.nextHostTimer--
 	key := w.nextHostTimer
-	w.timers[idx] = windowTimer{id: key, due: time.Now().Add(time.Duration(max(0, ms)) * time.Millisecond), fn: f}
+	w.timers[idx] = windowTimer{id: key, due: time.Now().Add(max(0, delay)), fn: f}
 	w.mu.Unlock()
 	w.host.signal()
 
@@ -65,8 +65,8 @@ func (w *Window) freeTimer() int {
 	return -1
 }
 
-// Timer schedules a one-shot event after ms milliseconds and returns a positive ID or -1 if full.
-func (w *Window) Timer(ms int) int {
+// Timer schedules a one-shot event after delay and returns a positive ID or -1 if full.
+func (w *Window) Timer(delay time.Duration) int {
 	w.mu.Lock()
 	idx := w.freeTimer()
 	if idx < 0 {
@@ -76,7 +76,7 @@ func (w *Window) Timer(ms int) int {
 	}
 	id := w.nextTimer
 	w.nextTimer++
-	w.timers[idx] = windowTimer{id: id, due: time.Now().Add(time.Duration(max(0, ms)) * time.Millisecond)}
+	w.timers[idx] = windowTimer{id: id, due: time.Now().Add(max(0, delay))}
 	w.mu.Unlock()
 	w.host.signal()
 
@@ -136,9 +136,9 @@ func (h *hostState) runDueTimers() {
 	}
 }
 
-// nextWait returns milliseconds until the next timer, frame or key repeat.
-func (h *hostState) nextWait() float64 {
-	wait := -1.0
+// nextWait returns the delay until the next timer, frame or key repeat.
+func (h *hostState) nextWait() time.Duration {
+	wait := time.Duration(-1)
 	now := time.Now()
 	h.initMu.Lock()
 	windows := append([]*Window(nil), h.windows...)
@@ -157,25 +157,25 @@ func (h *hostState) nextWait() float64 {
 
 				return 0
 			}
-			wait = sooner(wait, float64(hold)/1e6)
+			wait = sooner(wait, hold)
 		}
 
 		for i := range win.timers {
 			if win.timers[i].id == 0 {
 				continue
 			}
-			wait = sooner(wait, max(0.0, float64(win.timers[i].due.Sub(now))/1e6))
+			wait = sooner(wait, max(0, win.timers[i].due.Sub(now)))
 		}
 		win.mu.Unlock()
 	}
 	if h.repeatKey != 0 {
-		wait = sooner(wait, max(0.0, float64(h.repeatDue.Sub(now))/1e6))
+		wait = sooner(wait, max(0, h.repeatDue.Sub(now)))
 	}
 
 	return wait
 }
 
-func sooner(wait, d float64) float64 {
+func sooner(wait, d time.Duration) time.Duration {
 	if wait < 0 || d < wait {
 		return d
 	}

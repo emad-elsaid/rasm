@@ -19,7 +19,7 @@ type Opt struct {
 	// Motion settings take effect at construction and remain available through MotionOf.
 	Initial    map[int]any
 	Animate    map[int]any
-	Transition map[string]any
+	Transition map[string]any // Use time.Duration for delays and durations.
 }
 
 // Apply mounts the shared options and motion props on n.

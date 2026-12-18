@@ -215,7 +215,7 @@ func (b *Backend) Present() error {
 func (b *Backend) acquireImage() (int, error) {
 	for range 2 {
 		var idx uint32
-		res := b.api.acquireNextImage(b.dev, b.swap, fenceTimeout, b.acquireSem, 0, &idx)
+		res := b.api.acquireNextImage(b.dev, b.swap, uint64(fenceTimeout), b.acquireSem, 0, &idx)
 		if res == vkErrorOutOfDate {
 			// no image was acquired, so the semaphore stays unsignaled
 			if err := b.createSwapchain(b.fw, b.fh); err != nil {
@@ -349,7 +349,7 @@ func (b *Backend) copyToSwapchain(idx int) error {
 	if res := a.queueSubmit(b.queue, 1, &submit, b.pfence); res != 0 {
 		return fmt.Errorf("vulkan: present submit: %d", res)
 	}
-	if res := a.waitForFences(b.dev, 1, &b.pfence, 1, fenceTimeout); res != 0 {
+	if res := a.waitForFences(b.dev, 1, &b.pfence, 1, uint64(fenceTimeout)); res != 0 {
 		return fmt.Errorf("vulkan: present fence: %d", res)
 	}
 	a.resetFences(b.dev, 1, &b.pfence)

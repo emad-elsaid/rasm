@@ -4,6 +4,8 @@
 
 package anim
 
+import "time"
+
 // Ease kinds.
 const (
 	EaseKindLinear = iota
@@ -63,7 +65,7 @@ type Spring struct {
 type Inertia struct {
 	Velocity        float32
 	Power           float32
-	TimeConstant    float32
+	TimeConstant    time.Duration
 	Min, Max        float32
 	BounceStiffness float32
 	BounceDamping   float32
@@ -134,8 +136,8 @@ const (
 // MaxMotionRepeat caps the number of finite repeats.
 const MaxMotionRepeat = 1000000
 
-// MaxMotionTime bounds durations and absolute delays in seconds.
-const MaxMotionTime = 1e9
+// MaxMotionTime bounds durations and absolute delays.
+const MaxMotionTime = 1e9 * time.Second
 
 // MotionFn receives a motion and the event it triggered.
 type MotionFn func(m *Motion, event int)
@@ -145,10 +147,10 @@ type Motion struct{}
 
 // MotionVars configures playback, interpolation and callbacks for a motion.
 type MotionVars struct {
-	Duration    float64
-	Delay       float64
+	Duration    time.Duration
+	Delay       time.Duration
 	Repeat      int
-	RepeatDelay float64
+	RepeatDelay time.Duration
 	Yoyo        bool
 	TimeScale   float64
 	Paused      bool
@@ -180,8 +182,8 @@ type Track struct {
 
 // Stagger controls how start delays are distributed across targets.
 type Stagger struct {
-	Each      float64
-	Amount    float64
+	Each      time.Duration
+	Amount    time.Duration
 	From      string
 	FromIndex int
 	GridRows  int
@@ -237,23 +239,23 @@ func DefaultSpring() Spring {
 }
 
 // SpringBounce ignores bounce and returns an immediately settled spring.
-func SpringBounce(bounce, visualDuration float32) Spring {
+func SpringBounce(bounce float32, visualDuration time.Duration) Spring {
 	return DefaultSpring()
 }
 
 // SpringDuration ignores duration and returns an immediately settled spring.
-func SpringDuration(duration, bounce, velocity, mass float32) Spring {
+func SpringDuration(duration time.Duration, bounce, velocity, mass float32) Spring {
 	return DefaultSpring()
 }
 
 // Eval returns the target position with zero velocity.
-func (s *Spring) Eval(from, to float32, t float64) (pos, vel float32) {
+func (s *Spring) Eval(from, to float32, t time.Duration) (pos, vel float32) {
 	return to, 0
 }
 
 // Settle returns zero because the spring reaches its target immediately.
-func (s *Spring) Settle(from, to float32) float64 {
-	return 0.0
+func (s *Spring) Settle(from, to float32) time.Duration {
+	return 0
 }
 
 // DefaultInertia stores only the initial velocity.
@@ -294,7 +296,7 @@ func (v *MotionVars) Normalize() bool {
 }
 
 // MotionDefaults returns zero duration and linear easing.
-func MotionDefaults(nkeys int, custom bool) (duration float64, ease Ease) {
+func MotionDefaults(nkeys int, custom bool) (duration time.Duration, ease Ease) {
 	return 0, Ease{}
 }
 
@@ -317,36 +319,36 @@ func Timeline(vars *MotionVars) *Motion {
 }
 
 // Add returns zero without scheduling a child.
-func (tl *Motion) Add(child *Motion, pos string) float64 {
-	return 0.0
+func (tl *Motion) Add(child *Motion, pos string) time.Duration {
+	return 0
 }
 
 // Label returns zero without storing a label.
-func (tl *Motion) Label(name, pos string) float64 {
-	return 0.0
+func (tl *Motion) Label(name, pos string) time.Duration {
+	return 0
 }
 
 // Call runs cleanup without scheduling the callback.
-func (tl *Motion) Call(fn MotionFn, cleanup func(), pos string) float64 {
+func (tl *Motion) Call(fn MotionFn, cleanup func(), pos string) time.Duration {
 	if cleanup != nil {
 		cleanup()
 	}
 
-	return 0.0
+	return 0
 }
 
 // LabelTime returns -1 because no labels are stored.
-func (tl *Motion) LabelTime(name string) float64 {
-	return -1.0
+func (tl *Motion) LabelTime(name string) time.Duration {
+	return -1
 }
 
 // StaggerOffsets returns zero delays for all targets.
-func StaggerOffsets(s *Stagger, count int) []float64 {
+func StaggerOffsets(s *Stagger, count int) []time.Duration {
 	if count <= 0 {
 		return nil
 	}
 
-	return make([]float64, count)
+	return make([]time.Duration, count)
 }
 
 // Play has no effect in noanim builds.
@@ -365,7 +367,7 @@ func (m *Motion) Reverse() {}
 func (m *Motion) Restart() {}
 
 // Seek returns true in noanim builds.
-func (m *Motion) Seek(time float64) bool {
+func (m *Motion) Seek(at time.Duration) bool {
 	return true
 }
 
@@ -405,24 +407,24 @@ func (m *Motion) Reversed() bool {
 	return false
 }
 
-// Time returns 0.0 in noanim builds.
-func (m *Motion) Time() float64 {
-	return 0.0
+// Time returns 0 in noanim builds.
+func (m *Motion) Time() time.Duration {
+	return 0
 }
 
-// TotalTime returns 0.0 in noanim builds.
-func (m *Motion) TotalTime() float64 {
-	return 0.0
+// TotalTime returns 0 in noanim builds.
+func (m *Motion) TotalTime() time.Duration {
+	return 0
 }
 
-// Duration returns 0.0 in noanim builds.
-func (m *Motion) Duration() float64 {
-	return 0.0
+// Duration returns 0 in noanim builds.
+func (m *Motion) Duration() time.Duration {
+	return 0
 }
 
-// TotalDuration returns 0.0 in noanim builds.
-func (m *Motion) TotalDuration() float64 {
-	return 0.0
+// TotalDuration returns 0 in noanim builds.
+func (m *Motion) TotalDuration() time.Duration {
+	return 0
 }
 
 // Progress returns 1.0 in noanim builds.
@@ -447,7 +449,7 @@ func (m *Motion) Retain() {}
 func (m *Motion) Release() {}
 
 // Tick returns false in noanim builds.
-func Tick(now float64) bool {
+func Tick(now time.Duration) bool {
 	return false
 }
 
@@ -468,7 +470,7 @@ func ReducedMotion() bool {
 func SetTimeScale(scale float64) {}
 
 // SetLagSmoothing has no effect in noanim builds.
-func SetLagSmoothing(threshold, adjusted float64) {}
+func SetLagSmoothing(threshold, adjusted time.Duration) {}
 
 // KillTarget has no effect in noanim builds.
 func KillTarget(obj Target, prop int) {}
@@ -477,7 +479,7 @@ func KillTarget(obj Target, prop int) {}
 func SetHostClock(on bool) {}
 
 // SetClock has no effect in noanim builds.
-func SetClock(now func() float64) {}
+func SetClock(now func() time.Duration) {}
 
 // HostClock returns false in noanim builds.
 func HostClock() bool {

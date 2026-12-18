@@ -14,6 +14,6 @@ Omit `FS` to use ordinary OS paths. Video posters use the video’s filesystem.
 For in-memory pixels, `node.SetImage` and `node.SetImBuf` attach image
 data to an existing node. Image dimensions become available after the source
 header is read. For video, use `player := node.Video()` to access playback.
-Call `player.Play()`, `player.Pause()`, `player.Seek(seconds)` or
+Call `player.Play()`, `player.Pause()`, `player.Seek(2*time.Second)` or
 `player.SetRate(rate)`. Read `player.State()` for the current playback state.
 H.264 MP4 playback is silent.

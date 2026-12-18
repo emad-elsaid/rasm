@@ -6,6 +6,7 @@ import (
 	"math"
 	"slices"
 	"sync"
+	"time"
 )
 
 // Custom event kinds.
@@ -59,9 +60,9 @@ type customTarget interface {
 type CustomState struct {
 	node      *Base
 	target    customTarget
-	wantFrame bool    // frame at the next render
-	wakeAt    float64 // frame due at this time (0 = none)
-	framed    bool    // frame ran at least once
+	wantFrame bool          // frame at the next render
+	wakeAt    time.Duration // frame due at this time (0 = none)
+	framed    bool          // frame ran at least once
 	lastW     int
 	lastH     int
 }
@@ -91,13 +92,13 @@ func (c *CustomState) Unregister() {
 	*c = CustomState{}
 }
 
-// RequestFrame schedules a frame after ms milliseconds, or immediately for nonpositive delays.
-func (c *CustomState) RequestFrame(ms int) {
+// RequestFrame schedules a frame after delay, or immediately for nonpositive delays.
+func (c *CustomState) RequestFrame(delay time.Duration) {
 	if c.node == nil {
 		return
 	}
 	ctx := c.node.Ctx()
-	if ms <= 0 {
+	if delay <= 0 {
 		c.wantFrame = true
 		if ctx != nil && ctx.inCustomFrame == 0 {
 			ctx.Request()
@@ -105,7 +106,8 @@ func (c *CustomState) RequestFrame(ms int) {
 
 		return
 	}
-	at := NowSeconds() + float64(ms)/1000
+	now := Now()
+	at := now + min(delay, math.MaxInt64-now)
 	if c.wakeAt == 0 || at < c.wakeAt {
 		c.wakeAt = at
 	}
@@ -254,12 +256,11 @@ func (ctx *Context) armTimer() {
 
 		return
 	}
-	if ctx.customTimerDue > 0 && ctx.customTimerDue <= due && ctx.customTimerDue > NowSeconds() {
+	if ctx.customTimerDue > 0 && ctx.customTimerDue <= due && ctx.customTimerDue > Now() {
 		return // an earlier timer is pending: it re-arms for this one
 	}
 	ctx.customTimerDue = due
-	ms := max(int(math.Ceil((due-NowSeconds())*1000)), 0)
-	ctx.Host.After(ms, ctx.customTimer)
+	ctx.Host.After(max(due-Now(), 0), ctx.customTimer)
 }
 
 // customTimer requests a redraw for widgets whose frame timer expired.
@@ -268,7 +269,7 @@ func (ctx *Context) customTimer() {
 	ctx.touchTick()
 	redraw := tickImages(ctx)
 
-	now := NowSeconds() + 0.002
+	now := Now() + 2*time.Millisecond
 	for _, c := range ctx.ownCustoms() {
 		if c.wakeAt > 0 && c.wakeAt <= now && c.node.Ctx() == ctx {
 			c.wakeAt = 0
@@ -288,7 +289,7 @@ func (ctx *Context) customTimer() {
 
 // customFrames runs requested frames and refreshes new or resized widgets.
 func (ctx *Context) customFrames() {
-	now := NowSeconds() + 0.002
+	now := Now() + 2*time.Millisecond
 
 	ctx.inCustomFrame++
 	for _, c := range ctx.ownCustoms() {

@@ -5,6 +5,7 @@ package kit
 
 import (
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/kit/anim"
 	"github.com/stretchr/testify/require"
@@ -103,7 +104,7 @@ func TestMountMotion(t *testing.T) {
 	mountMotion(n.BaseWidget(), m)
 	require.True(t, anim.Active())
 	anim.Tick(0)
-	anim.Tick(0.35)
+	anim.Tick(350 * time.Millisecond)
 	require.Equal(t, float32(3), n.Weight, "unsupported keyframes must not extend the default duration")
 }
 
@@ -148,7 +149,7 @@ func TestBase_MoveHandlers(t *testing.T) {
 		dst.MoveHandlers(src)
 		src.Free()
 		anim.Tick(0)
-		anim.Tick(0.35)
+		anim.Tick(350 * time.Millisecond)
 		require.Equal(t, float32(3), dst.Weight)
 	})
 
@@ -177,13 +178,13 @@ func TestContext_Animating(t *testing.T) {
 	ctx := NewContext(newTestStack())
 	n := newTestScalar()
 	mv := anim.DefaultMotionVars()
-	mv.Duration = 1
+	mv.Duration = time.Second
 	mv.Ease, _ = anim.ParseEase("linear")
 	anim.Tween(n, []anim.Track{{Prop: anim.PropValue, N: 1, NKeys: 2, Values: []float32{0, 10}}}, &mv).Release()
 	require.True(t, ctx.Animating(), "an active tween keeps the host awake")
 	anim.Tick(0)
-	anim.Tick(1)
-	anim.Tick(1.01)
+	anim.Tick(time.Second)
+	anim.Tick(1010 * time.Millisecond)
 	require.Equal(t, 10.0, n.Value)
 	require.False(t, ctx.Animating())
 }

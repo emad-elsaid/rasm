@@ -15,7 +15,7 @@ var (
 )
 
 func (f *Fireball) shade(dst []byte, width, height int) {
-	seconds := f.seconds
+	seconds := f.elapsed.Seconds()
 	if width <= 0 || height <= 0 || len(dst) < width*height*4 {
 		return
 	}

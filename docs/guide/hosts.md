@@ -346,7 +346,7 @@ type Host interface {
 	ClipSet(text string)
 	Data() any
 	CanSchedule() bool
-	After(ms int, f func()) Timer
+	After(delay time.Duration, f func()) Timer
 }
 ```
 

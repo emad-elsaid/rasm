@@ -435,11 +435,11 @@ func TestImageNoteVideo(t *testing.T) {
 	require.Positive(t, imageNextDue(ctx))
 	imagePassBegin(ctx, rect)
 	imageNoteVideo(ctx, v, rect)
-	v.due = 1
+	v.due = time.Second
 	ctx.customTimer()
 	require.Contains(t, ctx.Dirty, rect)
 	require.Contains(t, ctx.Dirty, other)
-	require.InDelta(t, 1.0/12, v.Time(), 1e-6)
+	require.LessOrEqual(t, (v.Time() - time.Second/12).Abs(), time.Microsecond)
 	v.draw()
 	v.Pause()
 	require.Zero(t, imageNextDue(ctx))
@@ -455,7 +455,7 @@ func TestImageTick(t *testing.T) {
 		player := NewVideo("../internal/videoclip/sample.mp4")
 		imageNoteVideo(ctx, player, R(0, 0, 192, 96))
 		require.NotNil(t, player.draw())
-		player.due = 1
+		player.due = time.Second
 
 		defer SetAnimations(AnimationsEnabled())
 		SetAnimations(false)
@@ -485,7 +485,7 @@ func TestImageTick(t *testing.T) {
 			ImagePoll()
 			once.Do(func() { close(done) })
 		}}
-		src.animDue = NowSeconds() - 1
+		src.animDue = Now() - time.Second
 		src.waiters = map[*Context]imageWaiter{ctx: {gen: imageCache.gen, rect: Rect{0, 0, 4, 4}}}
 		go ImageTick()
 		select {
@@ -506,20 +506,20 @@ func TestImageSourceGet(t *testing.T) {
 	require.NotNil(t, src.animFrame)
 
 	first := src.animFrame.Rect[0]
-	src.animDue = NowSeconds() - 1 // due now
+	src.animDue = Now() - time.Second // due now
 	require.False(t, ImageTick(), "nobody draws it: paused")
 
 	ctx := NewContext(nil)
 	ctx.FullDirty = false
 	src.waiters = map[*Context]imageWaiter{ctx: {gen: imageCache.gen, rect: Rect{0, 0, 4, 4}}}
-	require.Greater(t, imageNextDue(ctx), 0.0)
+	require.Positive(t, imageNextDue(ctx))
 	require.True(t, ImageTick(), "shown: the next frame advanced")
 	require.NotEqual(t, first, src.animFrame.Rect[0], "the frame pixels changed")
 	require.NotEmpty(t, ctx.Dirty, "only the waiter rect is damaged")
 
 	defer SetAnimations(true)
 	SetAnimations(false)
-	src.animDue = NowSeconds() - 1
+	src.animDue = Now() - time.Second
 	require.False(t, ImageTick(), "reduced motion holds the frame")
 	require.Zero(t, imageNextDue(ctx))
 }

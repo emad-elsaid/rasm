@@ -3,8 +3,10 @@
 package custom
 
 import (
+	"math"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
@@ -244,15 +246,15 @@ func TestCustom_TouchMode(t *testing.T) {
 		n.SetTouch(kit.TouchModeRaw)
 		require.Equal(t, kit.TouchModeRaw, n.TouchMode())
 
-		require.Equal(t, 1, ctx.Touch(7, kit.TouchDown, x, y, 1000, 0))
+		require.Equal(t, 1, ctx.Touch(7, kit.TouchDown, x, y, 1000*time.Millisecond, 0))
 		touch := customEvents(log, kit.CustomTouch)
 		require.Len(t, touch, 1)
 		require.Equal(t, 7, touch[0].TouchID)
 		require.Equal(t, kit.TouchDown, touch[0].TouchPhase)
 		require.Same(t, &n.Base, ctx.Focus, "the first raw contact takes the focus")
 
-		ctx.Touch(7, kit.TouchMove, x+4, y, 1010, 0)
-		ctx.Touch(7, kit.TouchUp, x+4, y, 1020, 0)
+		ctx.Touch(7, kit.TouchMove, x+4, y, 1010*time.Millisecond, 0)
+		ctx.Touch(7, kit.TouchUp, x+4, y, 1020*time.Millisecond, 0)
 		touch = customEvents(log, kit.CustomTouch)
 		require.Len(t, touch, 3)
 		require.Equal(t, kit.TouchMove, touch[1].TouchPhase)
@@ -263,11 +265,11 @@ func TestCustom_TouchMode(t *testing.T) {
 		ctx, n, log, _ := newCustomRig(t, customTestClass{w: 100, h: 100})
 		n.SetTouch(kit.TouchModePointer)
 		x, y := float32(n.X+20), float32(n.Y+20)
-		require.Equal(t, 1, ctx.Touch(1, kit.TouchDown, x, y, 1000, 0))
+		require.Equal(t, 1, ctx.Touch(1, kit.TouchDown, x, y, 1000*time.Millisecond, 0))
 		require.Len(t, customEvents(log, kit.CustomPress), 1)
-		ctx.Touch(1, kit.TouchMove, x+10, y, 1010, 0)
+		ctx.Touch(1, kit.TouchMove, x+10, y, 1010*time.Millisecond, 0)
 		require.NotEmpty(t, customEvents(log, kit.CustomMotion))
-		ctx.Touch(1, kit.TouchUp, x+10, y, 1020, 0)
+		ctx.Touch(1, kit.TouchUp, x+10, y, 1020*time.Millisecond, 0)
 		require.NotEmpty(t, customEvents(log, kit.CustomRelease))
 	})
 }
@@ -280,7 +282,7 @@ func TestCustom_RunCustomFrame(t *testing.T) {
 	ctx.SetHost(kit.HostFuncs{
 		RequestFunc:  func() { requested++ },
 		CanSchedule_: true,
-		AfterFunc: func(ms int, f func()) kit.Timer {
+		AfterFunc: func(delay time.Duration, f func()) kit.Timer {
 			fire = append(fire, f)
 
 			return nil
@@ -289,8 +291,9 @@ func TestCustom_RunCustomFrame(t *testing.T) {
 
 	ctx.Render(r, 300, 200, true) // the first render ran its frame
 	before := log.frames
-	n.RequestFrame(1)
-	require.NotEmpty(t, fire)
+	n.RequestFrame(math.MaxInt64)
+	n.RequestFrame(time.Millisecond)
+	require.Len(t, fire, 2)
 
 	// A due timer fires before the next frame renders.
 	fire[len(fire)-1]()

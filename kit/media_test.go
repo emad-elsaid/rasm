@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/internal/videoclip"
@@ -77,7 +78,7 @@ func TestVideoData_Video(t *testing.T) {
 
 		v.Pause()
 		require.NoError(t, v.Err())
-		require.Equal(t, 4.0, v.Duration())
+		require.Equal(t, 4*time.Second, v.Duration())
 		w, h, ok := v.Size()
 		require.True(t, ok)
 		require.Equal(t, [2]int{192, 96}, [2]int{w, h})
@@ -93,15 +94,15 @@ func TestVideoData_Video(t *testing.T) {
 		_, _, _, nextGen, _ := gpu.TextureData(tex)
 		require.Equal(t, gen, nextGen, "paused frame is not uploaded twice")
 
-		v.Seek(1.52)
+		v.Seek(1520 * time.Millisecond)
 		require.NoError(t, v.Err())
-		require.InDelta(t, 1.5, v.Time(), 1e-6)
+		require.Equal(t, 1500*time.Millisecond, v.Time())
 		require.Equal(t, tex, v.Texture(tex, 48, 48))
 		_, _, rgba, _, _ = gpu.TextureData(tex)
 		require.NotEqual(t, first, string(rgba))
 
-		v.Seek(10)
-		require.InDelta(t, 47.0/12, v.Time(), 1e-6)
+		v.Seek(10 * time.Second)
+		require.LessOrEqual(t, (v.Time() - 47*time.Second/12).Abs(), time.Microsecond)
 		v.Play()
 		advanceVideoTexture(v, tex)
 		require.Equal(t, VideoEnded, v.State())
@@ -109,7 +110,7 @@ func TestVideoData_Video(t *testing.T) {
 		v.Play()
 		require.Zero(t, v.Time())
 		v.SetLoop(true)
-		v.Seek(4)
+		v.Seek(4 * time.Second)
 		advanceVideoTexture(v, tex)
 		require.Zero(t, v.Time())
 		require.Equal(t, []int{VideoPaused, VideoPlaying, VideoEnded, VideoPlaying}, states)
@@ -159,11 +160,9 @@ func checkVideoErrorControls(t *testing.T, v *Video) {
 	require.Equal(t, "poster.png", v.poster.path)
 
 	// Seek clamps to [0, duration] with duration unknown; time shows the seek.
-	v.Seek(2.5)
-	require.Equal(t, 2.5, v.Time())
-	v.Seek(-3)
-	require.Zero(t, v.Time())
-	v.Seek(math.NaN())
+	v.Seek(2500 * time.Millisecond)
+	require.Equal(t, 2500*time.Millisecond, v.Time())
+	v.Seek(-3 * time.Second)
 	require.Zero(t, v.Time())
 	require.Zero(t, v.Duration())
 }
@@ -199,11 +198,9 @@ func TestNewSound(t *testing.T) {
 		require.Zero(t, s.Time())
 		require.Zero(t, s.Duration())
 
-		s.Seek(2.5)
-		require.Equal(t, 2.5, s.Time())
-		s.Seek(-1)
-		require.Zero(t, s.Time())
-		s.Seek(math.NaN())
+		s.Seek(2500 * time.Millisecond)
+		require.Equal(t, 2500*time.Millisecond, s.Time())
+		s.Seek(-time.Second)
 		require.Zero(t, s.Time())
 		s.SetVolume(4)
 		require.Equal(t, 1.0, s.Volume())
@@ -236,8 +233,8 @@ func TestSound_State(t *testing.T) {
 	}{
 		{"missing", nil, SoundError},
 		{"failed", &Sound{failed: true, playing: true}, SoundError},
-		{"ended", &Sound{ended: true, playing: true, duration: 3}, SoundEnded},
-		{"paused", &Sound{at: 1.5}, SoundPaused},
+		{"ended", &Sound{ended: true, playing: true, duration: 3 * time.Second}, SoundEnded},
+		{"paused", &Sound{at: 1500 * time.Millisecond}, SoundPaused},
 		{"playing", &Sound{playing: true}, SoundPlaying},
 	}
 	for _, tc := range cases {
@@ -245,11 +242,11 @@ func TestSound_State(t *testing.T) {
 			require.Equal(t, tc.want, tc.s.State())
 		})
 	}
-	ended := &Sound{ended: true, duration: 3}
-	require.Equal(t, 3.0, ended.Time())
+	ended := &Sound{ended: true, duration: 3 * time.Second}
+	require.Equal(t, 3*time.Second, ended.Time())
 	ended.duration = 0
-	ended.at = 2
-	require.Equal(t, 2.0, ended.Time())
+	ended.at = 2 * time.Second
+	require.Equal(t, 2*time.Second, ended.Time())
 }
 
 func TestVideo_Time(t *testing.T) {
@@ -259,7 +256,7 @@ func TestVideo_Time(t *testing.T) {
 	for i := range 48 {
 		require.NotNil(t, v.draw())
 		require.NoError(t, v.Err())
-		require.InDelta(t, float64(i)/12, v.Time(), 1e-6)
+		require.LessOrEqual(t, (v.Time() - time.Duration(i)*time.Second/12).Abs(), time.Microsecond)
 		v.advance(v.deadline())
 	}
 	require.Equal(t, VideoEnded, v.State())
@@ -267,18 +264,18 @@ func TestVideo_Time(t *testing.T) {
 
 func TestVideo_Seek(t *testing.T) {
 	v := NewVideo("../internal/videoclip/sample.mp4")
-	v.Seek(3.99)
+	v.Seek(3990 * time.Millisecond)
 	require.NoError(t, v.Err())
-	require.InDelta(t, 47.0/12, v.Time(), 1e-6)
+	require.LessOrEqual(t, (v.Time() - 47*time.Second/12).Abs(), time.Microsecond)
 	v.SetLoop(true)
 	v.SetRate(2)
 	v.draw()
 	due := v.due
-	v.advance(due - 0.001)
-	require.Greater(t, v.Time(), 3.9)
-	v.advance(due + 0.01)
+	v.advance(due - time.Millisecond)
+	require.Greater(t, v.Time(), 3900*time.Millisecond)
+	v.advance(due + 10*time.Millisecond)
 	require.Zero(t, v.Time())
-	require.InDelta(t, due+1.0/24, v.due, 1e-6)
-	v.advance(due + 1)
+	require.LessOrEqual(t, (v.due - due - time.Second/24).Abs(), time.Microsecond)
+	v.advance(due + time.Second)
 	require.Zero(t, v.Time(), "wait for the new frame to be drawn")
 }

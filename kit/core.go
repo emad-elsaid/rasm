@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"slices"
 	"sync/atomic"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/kit/anim"
 )
@@ -595,7 +596,7 @@ type TextEdit struct {
 
 	Ime ImeComp // the composition at the caret
 
-	blinkT0              float64
+	blinkT0              time.Duration
 	blinkCaret, blinkLen int
 }
 

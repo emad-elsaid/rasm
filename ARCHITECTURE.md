@@ -203,7 +203,7 @@ One line per difference: what changed, why.
 - **81** The text mask is a `rune` (`FieldStyle.Mask`, `TextEdit.Mask`), not the C's 8-byte buffer; `MaskText` still takes the mask string.
 - **82** The theme is per context: `Context.Theme` and `Renderer.Theme` replace draw-time `activeTheme`; a global change copies into every unpinned context, and `Context.SetTheme("dark"|"light")` pins one window. Registered/custom themes stay process-wide.
 - **83** The custom-node registry is mutex-guarded and iterated by snapshot.
-- **86** `Host` is an interface with `NoHost` as the headless default and `HostFuncs` as a function adapter. `Host.After(ms, f)` returns a `Timer` whose `Stop` cancels the callback. `Context.TooltipTimeout()` fires a due tooltip in tests.
+- **86** `Host` is an interface with `NoHost` as the headless default and `HostFuncs` as a function adapter. `Host.After(delay, f)` takes a `time.Duration` and returns a `Timer` whose `Stop` cancels the callback. `Context.TooltipTimeout()` fires a due tooltip in tests.
 - **87** `Region.WinRct` and `Screen.Rect` use `kit.Rect`, with max-exclusive bounds and methods for intersection, union, translation and resizing.
 - **88** `kit.Color` is RGBA in 0..1 implementing `color.Color` (plus `NRGBA`, `ColorOf`, `WithAlpha`). Typed setters (`SetColor`, `SetBG`, `SetTextColorF`, `SetValueColor`) take it. `ColorField.Color` keeps its `[4]float32` layout.
 - **89** Int clamps use the `min`/`max` builtins. Sorting uses `slices.SortFunc`/`SortStableFunc` with `cmp.Compare`/`cmp.Or`. `kit` float min/max also uses the builtins (NaN propagates); `gpu` keeps `fminf`/`fmaxf` for C libm's NaN-ignoring semantics, covered by `TestFminf`.

@@ -736,7 +736,8 @@ func (b *Backend) copyDmabuf(t *dmabufTarget, buf uint64) error {
 
 	cmd := b.cmd
 	si := submitInfo{SType: stSubmitInfo, CommandBufferCount: 1, PCommandBuffers: &cmd}
-	if a.queueSubmit(b.queue, 1, &si, b.fence) != 0 || a.waitForFences(b.dev, 1, &b.fence, 1, fenceTimeout) != 0 {
+	if a.queueSubmit(b.queue, 1, &si, b.fence) != 0 ||
+		a.waitForFences(b.dev, 1, &b.fence, 1, uint64(fenceTimeout)) != 0 {
 		return errors.New("vulkan: submit readback")
 	}
 	a.resetFences(b.dev, 1, &b.fence)

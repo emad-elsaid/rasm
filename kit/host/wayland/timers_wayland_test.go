@@ -16,14 +16,14 @@ func TestWindow_After(t *testing.T) {
 	var ids []int
 
 	for range maxTimers {
-		id := win.Timer(1)
+		id := win.Timer(time.Millisecond)
 		require.Greater(t, id, 0)
 		ids = append(ids, id)
 	}
-	require.Equal(t, -1, win.Timer(1), "the C's MAX_TIMERS cap")
-	require.Nil(t, win.After(1, func() {}), "host timers share the cap")
+	require.Equal(t, -1, win.Timer(time.Millisecond), "the C's MAX_TIMERS cap")
+	require.Nil(t, win.After(time.Millisecond, func() {}), "host timers share the cap")
 	win.CancelTimer(ids[0])
-	require.NotNil(t, win.After(1, func() {}), "a cancelled slot is reusable")
+	require.NotNil(t, win.After(time.Millisecond, func() {}), "a cancelled slot is reusable")
 }
 
 func TestHostState_RunDueTimers(t *testing.T) {

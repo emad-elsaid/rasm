@@ -5,6 +5,7 @@ package kit
 import (
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/core"
 )
@@ -236,26 +237,26 @@ func TeSelectWord(te *TextEdit, index int) {
 	}
 }
 
-const caretBlinkS = 0.53
+const caretBlink = 530 * time.Millisecond
 
 // TeCaretVisible reports the blink state, restarting the cycle after movement or a length change.
 func (te *TextEdit) TeCaretVisible() bool {
-	now := NowSeconds()
+	now := Now()
 	if te.blinkT0 <= 0 || te.Caret != te.blinkCaret || te.Len != te.blinkLen {
 		te.blinkT0 = now
 		te.blinkCaret = te.Caret
 		te.blinkLen = te.Len
 	}
 
-	return int((now-te.blinkT0)/caretBlinkS)&1 == 0
+	return int((now-te.blinkT0)/caretBlink)&1 == 0
 }
 
-// TeNextToggle returns the time in seconds of the next caret blink.
-func (te *TextEdit) TeNextToggle() float64 {
-	now := NowSeconds()
+// TeNextToggle returns the deadline of the next caret blink.
+func (te *TextEdit) TeNextToggle() time.Duration {
+	now := Now()
 	base := te.blinkT0 // Zero before the first blink.
 
-	return base + (float64(int((now-base)/caretBlinkS))+1)*caretBlinkS
+	return base + ((now-base)/caretBlink+1)*caretBlink
 }
 
 func (te *TextEdit) maskString() string {

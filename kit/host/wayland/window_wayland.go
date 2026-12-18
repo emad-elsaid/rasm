@@ -206,7 +206,7 @@ type hostState struct {
 	keymap      *xkb.Keymap
 	xkbState    *xkb.State
 	repeatRate  int
-	repeatDelay int
+	repeatDelay time.Duration
 	repeatKey   uint32
 	repeatDue   time.Time
 
@@ -279,9 +279,7 @@ func Supported() bool {
 	return g.openDisplay()
 }
 
-func refreshMs() float64 {
-	return 1000.0 / 60.0
-}
+const refreshInterval = 16 * time.Millisecond
 
 func (h *hostState) findWindow(s *wl.Surface) *Window {
 	if s == nil {
@@ -446,8 +444,7 @@ func (h *hostState) renderWindow(win *Window) {
 	}
 	win.mu.Lock()
 	if win.renderPending && win.frameCB == nil {
-		win.holdUntil = time.Now().
-			Add(time.Duration(refreshMs()) * time.Millisecond)
+		win.holdUntil = time.Now().Add(refreshInterval)
 		// nothing was presented: do not spin
 	}
 	win.mu.Unlock()
@@ -1323,7 +1320,7 @@ func (h *hostState) waitForTurn() {
 	if wait := h.nextWait(); wait < 0 {
 		<-h.wake
 	} else if wait > 0 {
-		timer := time.NewTimer(time.Duration(wait * float64(time.Millisecond)))
+		timer := time.NewTimer(wait)
 		select {
 		case <-h.wake:
 		case <-timer.C:
@@ -1680,7 +1677,7 @@ func (h *hostState) initInput() {
 		}
 	}
 	h.repeatRate = 25
-	h.repeatDelay = 600
+	h.repeatDelay = 600 * time.Millisecond
 }
 
 // roundtrip dispatches events until the display acknowledges the sync request.

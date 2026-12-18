@@ -8,6 +8,7 @@ package wasm
 import (
 	"strings"
 	"syscall/js"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/kit"
 )
@@ -232,7 +233,7 @@ func (w *Window) dispatch(ev inputEvent) {
 	case evKeyUp:
 		w.ctx.KeyRelease(ev.keysym, ev.mods)
 	case evTouch:
-		w.ctx.Touch(ev.id, ev.phase, float32(ev.x), float32(ev.y), ev.timeMs, ev.mods)
+		w.ctx.Touch(ev.id, ev.phase, float32(ev.x), float32(ev.y), ev.timestamp, ev.mods)
 	case evLeave:
 		w.ctx.Motion(offscreen, offscreen, 0)
 	case evFocus:
@@ -426,7 +427,7 @@ func (w *Window) onTouch(_ js.Value, args []js.Value) any {
 		phase = kit.TouchCancel
 	}
 	mods := keyMods(e)
-	ts := e.Get("timeStamp").Float()
+	ts := time.Duration(e.Get("timeStamp").Float() * float64(time.Millisecond))
 
 	list := e.Get("changedTouches")
 	for i := range list.Length() {
@@ -434,7 +435,7 @@ func (w *Window) onTouch(_ js.Value, args []js.Value) any {
 		x, y := w.point(t)
 		w.postEvent(inputEvent{
 			kind: evTouch, id: t.Get("identifier").Int(), phase: phase,
-			x: x, y: y, timeMs: ts, mods: mods,
+			x: x, y: y, timestamp: ts, mods: mods,
 		})
 	}
 

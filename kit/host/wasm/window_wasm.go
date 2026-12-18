@@ -8,6 +8,7 @@ package wasm
 
 import (
 	"errors"
+	"math"
 	"slices"
 	"strconv"
 	"sync"
@@ -276,17 +277,27 @@ func (w *Window) CanSchedule() bool {
 }
 
 // After schedules f on a browser timeout; Stop cancels it.
-func (w *Window) After(ms int, f func()) kit.Timer {
+func (w *Window) After(delay time.Duration, f func()) kit.Timer {
 	if f == nil || w.isClosed() {
 		return nil
 	}
 	t := &wasmTimer{w: w, f: f}
+	const maxDelay = math.MaxInt32 * time.Millisecond
+	due := time.Now().Add(delay)
 	t.cb = js.FuncOf(func(js.Value, []js.Value) any {
+		if delay > maxDelay {
+			delay = time.Until(due)
+			if delay > 0 {
+				t.schedule(min(delay, maxDelay))
+
+				return nil
+			}
+		}
 		t.fire()
 
 		return nil
 	})
-	t.id = js.Global().Call("setTimeout", t.cb, max(0, ms))
+	t.schedule(min(delay, maxDelay))
 	w.mu.Lock()
 	if w.wtimers == nil {
 		w.wtimers = map[*wasmTimer]struct{}{}
@@ -304,6 +315,19 @@ type wasmTimer struct {
 	id   js.Value
 	mu   sync.Mutex
 	done bool
+}
+
+func (t *wasmTimer) schedule(delay time.Duration) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.done {
+		return
+	}
+	ms := max(0, delay).Milliseconds()
+	if delay%time.Millisecond > 0 {
+		ms++
+	}
+	t.id = js.Global().Call("setTimeout", t.cb, ms)
 }
 
 func (t *wasmTimer) Stop() {
@@ -655,12 +679,12 @@ func (w *Window) Quit() {
 	w.wakeLoop()
 }
 
-// Timer schedules a one-shot event after ms milliseconds and returns its positive ID.
-func (w *Window) Timer(ms int) int {
+// Timer schedules a one-shot event after delay and returns its positive ID.
+func (w *Window) Timer(delay time.Duration) int {
 	w.mu.Lock()
 	id := w.nextTimer
 	w.nextTimer++
-	w.timers[id] = &windowTimer{id: id, due: time.Now().Add(time.Duration(max(0, ms)) * time.Millisecond)}
+	w.timers[id] = &windowTimer{id: id, due: time.Now().Add(max(0, delay))}
 	w.mu.Unlock()
 	w.wakeLoop()
 

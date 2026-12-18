@@ -5,6 +5,7 @@ package pie
 
 import (
 	"math"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -19,9 +20,9 @@ var (
 )
 
 const (
-	pieTapTimeoutS      = 0.2 // 20 centiseconds
+	pieTapTimeout       = 200 * time.Millisecond
 	pieMaxItems         = 8
-	pieAnimationTimeS   = 0.06 // 6 centiseconds
+	pieAnimationTime    = 60 * time.Millisecond
 	pieClickThresholdSq = 50.0
 )
 
@@ -44,7 +45,7 @@ type Pie struct {
 	dragStyle  bool              // moved, so a quick release still picks
 	key        string            // the key that opened the pie
 	accel      [pieMaxItems]rune // shortcut letter or zero
-	opened     float64           // seconds at open
+	opened     time.Duration     // clock reading at open
 }
 
 // New prepares a radial menu using the current pointer and held key.
@@ -74,7 +75,7 @@ func New(ctx *kit.Context, items []kit.MenuItem, opt Opt) *Pie {
 	// If a key opened the menu, releasing it picks the item.
 	w.key = ctx.KeyHeld
 	w.clickStyle = w.key == ""
-	w.opened = kit.NowSeconds()
+	w.opened = kit.Now()
 	w.Hot = -1
 	w.Anim = 0 // items grow out of the center (none with reduced motion)
 
@@ -128,7 +129,7 @@ func (*Pie) WidgetInfo() kit.Metadata {
 		Name:     "pie",
 		A11yRole: kit.RoleMenu,
 		Flags:    kit.ClsInteractive | kit.ClsPopup,
-		AnimTime: pieAnimationTimeS,
+		AnimTime: pieAnimationTime,
 	}
 }
 
@@ -403,7 +404,7 @@ func (n *Pie) KeyUp(e *kit.InputEvent) int {
 	if n.clickStyle || !kit.KeysymIs(e.Keysym, n.key) {
 		return 0
 	}
-	if kit.NowSeconds()-n.opened < pieTapTimeoutS && !n.dragStyle {
+	if kit.Now()-n.opened < pieTapTimeout && !n.dragStyle {
 		n.clickStyle = true
 
 		return 1

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"math"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/gpu/imbuf"
@@ -58,9 +59,9 @@ type Video struct {
 	scrubbing bool
 	resume    bool
 
-	pts      float64
-	duration float64
-	seekT    float64
+	pts      time.Duration
+	duration time.Duration
+	seekT    time.Duration
 	rate     float64
 	volume   float64
 
@@ -134,19 +135,15 @@ func (v *Video) Pause() {
 	v.changed()
 }
 
-// Seek requests a position in seconds, clamped to the duration when known.
-func (v *Video) Seek(seconds float64) {
-	if v == nil || math.IsNaN(seconds) || math.IsInf(seconds, 0) {
+// Seek requests a position, clamped to the duration when known.
+func (v *Video) Seek(t time.Duration) {
+	if v == nil {
 		return
 	}
-	t := seconds
-	if v.duration > 0 && t > v.duration {
-		t = v.duration
+	if v.duration > 0 {
+		t = min(t, v.duration)
 	}
-	if t < 0 {
-		t = 0
-	}
-	v.seekT = t
+	v.seekT = max(0, t)
 	v.seeking = true
 	v.finished = false
 	v.changed()
@@ -200,8 +197,8 @@ func (v *Video) State() int {
 	return v.state
 }
 
-// Time returns the displayed frame time or pending seek position in seconds.
-func (v *Video) Time() float64 {
+// Time returns the displayed frame time or pending seek position.
+func (v *Video) Time() time.Duration {
 	if v == nil {
 		return 0
 	}
@@ -212,8 +209,8 @@ func (v *Video) Time() float64 {
 	return v.pts
 }
 
-// Duration returns the video length in seconds or zero if unknown.
-func (v *Video) Duration() float64 {
+// Duration returns the video length or zero if unknown.
+func (v *Video) Duration() time.Duration {
 	if v == nil {
 		return 0
 	}
@@ -299,7 +296,7 @@ func (v *Video) Texture(tex, maxW, maxH int) int {
 	if v == nil {
 		return 0
 	}
-	v.advance(NowSeconds())
+	v.advance(Now())
 	ib := v.draw()
 	if ib == nil {
 		return tex
@@ -410,11 +407,11 @@ func (v *Video) setState(state int) {
 type Sound struct {
 	source   string
 	volume   float64
-	at       float64
+	at       time.Duration
 	playing  bool
 	ended    bool
 	failed   bool
-	duration float64
+	duration time.Duration
 }
 
 // NewSound returns nil for an empty source and a player in SoundError otherwise.
@@ -461,19 +458,15 @@ func (s *Sound) Pause() {
 	s.playing = false
 }
 
-// Seek moves to a position in seconds, clamped to the known track bounds.
-func (s *Sound) Seek(seconds float64) {
-	if s == nil || math.IsNaN(seconds) || math.IsInf(seconds, 0) {
+// Seek moves to a position, clamped to the known track bounds.
+func (s *Sound) Seek(t time.Duration) {
+	if s == nil {
 		return
 	}
-	t := 0.0
-	if seconds > 0 { // Negative positions seek to the start.
-		t = seconds
-		if s.duration > 0 && seconds > s.duration {
-			t = s.duration
-		}
+	if s.duration > 0 {
+		t = min(t, s.duration)
 	}
-	s.at = t
+	s.at = max(0, t)
 	s.ended = false
 }
 
@@ -517,8 +510,8 @@ func (s *Sound) State() int {
 	return SoundPlaying
 }
 
-// Time returns the playback position in seconds.
-func (s *Sound) Time() float64 {
+// Time returns the playback position.
+func (s *Sound) Time() time.Duration {
 	if s == nil {
 		return 0
 	}
@@ -533,8 +526,8 @@ func (s *Sound) Time() float64 {
 	return s.at
 }
 
-// Duration returns the track length in seconds, or zero if unknown.
-func (s *Sound) Duration() float64 {
+// Duration returns the track length, or zero if unknown.
+func (s *Sound) Duration() time.Duration {
 	if s == nil {
 		return 0
 	}

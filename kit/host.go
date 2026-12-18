@@ -2,16 +2,18 @@
 
 package kit
 
+import "time"
+
 // Host provides window services to a context; NoHost supports headless use.
 type Host interface {
-	Request()                     // schedule a render
-	SetCursor(cursor int)         // change the pointer shape
-	Warp(x, y int)                // move the pointer
-	ClipGet() (string, bool)      // the clipboard, if the host has one
-	ClipSet(text string)          // write to the system clipboard
-	Data() any                    // the host's own object
-	CanSchedule() bool            // whether After actually schedules
-	After(ms int, f func()) Timer // call f later; a no-op Timer when unsupported
+	Request()                                  // schedule a render
+	SetCursor(cursor int)                      // change the pointer shape
+	Warp(x, y int)                             // move the pointer
+	ClipGet() (string, bool)                   // the clipboard, if the host has one
+	ClipSet(text string)                       // write to the system clipboard
+	Data() any                                 // the host's own object
+	CanSchedule() bool                         // whether After actually schedules
+	After(delay time.Duration, f func()) Timer // call f later; a no-op Timer when unsupported
 }
 
 // Timer cancels a pending After.
@@ -48,7 +50,7 @@ func (NoHost) CanSchedule() bool {
 }
 
 // After returns an inert timer without invoking the callback.
-func (NoHost) After(int, func()) Timer {
+func (NoHost) After(time.Duration, func()) Timer {
 	return noTimer{}
 }
 
@@ -67,7 +69,7 @@ type HostFuncs struct {
 	ClipSetFunc  func(text string)
 	DataFunc     func() any
 	CanSchedule_ bool
-	AfterFunc    func(ms int, f func()) Timer
+	AfterFunc    func(delay time.Duration, f func()) Timer
 }
 
 // Request asks the host to schedule a redraw.
@@ -121,11 +123,11 @@ func (h HostFuncs) CanSchedule() bool {
 	return h.CanSchedule_ && h.AfterFunc != nil
 }
 
-// After schedules f after ms milliseconds or returns an inert timer if AfterFunc is nil.
-func (h HostFuncs) After(ms int, f func()) Timer {
+// After schedules f after delay or returns an inert timer if AfterFunc is nil.
+func (h HostFuncs) After(delay time.Duration, f func()) Timer {
 	if h.AfterFunc == nil {
 		return noTimer{}
 	}
 
-	return h.AfterFunc(ms, f)
+	return h.AfterFunc(delay, f)
 }

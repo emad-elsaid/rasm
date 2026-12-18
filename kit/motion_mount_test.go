@@ -3,6 +3,7 @@ package kit
 
 import (
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/kit/anim"
 	"github.com/stretchr/testify/require"
@@ -19,17 +20,27 @@ func TestApplyTransition(t *testing.T) {
 	t.Run("MotionSpringForms", func(t *testing.T) {
 		requireMotionEngine(t)
 		vars := anim.DefaultMotionVars()
-		applyTransition(&vars, map[string]any{"type": "spring", "bounce": 0.5, "visual_duration": 0.6}, 1)
+		applyTransition(
+			&vars,
+			map[string]any{"type": "spring", "bounce": 0.5, "visual_duration": 600 * time.Millisecond},
+			1,
+		)
 		require.Equal(t, anim.MotionSpringKind, vars.Kind)
-		require.Equal(t, anim.SpringBounce(0.5, 0.6), vars.Spring, "bounce + visual_duration")
+		require.Equal(t, anim.SpringBounce(0.5, 600*time.Millisecond), vars.Spring, "bounce + visual_duration")
 
 		vars = anim.DefaultMotionVars()
 		applyTransition(
 			&vars,
-			map[string]any{"type": "spring", "duration": 0.4, "bounce": 0.5, "velocity": 1.0, "mass": 2.0},
+			map[string]any{
+				"type":     "spring",
+				"duration": 400 * time.Millisecond,
+				"bounce":   0.5,
+				"velocity": 1.0,
+				"mass":     2.0,
+			},
 			1,
 		)
-		require.Equal(t, anim.SpringDuration(0.4, 0.5, 1.0, 2.0), vars.Spring, "duration + bounce")
+		require.Equal(t, anim.SpringDuration(400*time.Millisecond, 0.5, 1.0, 2.0), vars.Spring, "duration + bounce")
 
 		vars = anim.DefaultMotionVars()
 		applyTransition(&vars, map[string]any{"type": "spring", "stiffness": 300, "damping": 20, "bounce": 0.9}, 1)
@@ -39,7 +50,7 @@ func TestApplyTransition(t *testing.T) {
 
 	t.Run("MotionBounceWithoutSpringTypeIsTween", func(t *testing.T) {
 		vars := anim.DefaultMotionVars()
-		applyTransition(&vars, map[string]any{"bounce": 0.5, "visual_duration": 0.6}, 1)
+		applyTransition(&vars, map[string]any{"bounce": 0.5, "visual_duration": 600 * time.Millisecond}, 1)
 		require.Equal(t, anim.MotionTweenKind, vars.Kind, "ui props are not physical")
 	})
 }
@@ -80,7 +91,7 @@ func TestMotionEase(t *testing.T) {
 	require.True(t, ok)
 }
 
-func tickedValue(t *testing.T, start float64, m *Motion, at float64) float64 {
+func tickedValue(t *testing.T, start float64, m *Motion, at time.Duration) float64 {
 	t.Helper()
 	anim.Exit()
 	t.Cleanup(anim.Exit)

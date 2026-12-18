@@ -5,6 +5,7 @@ package video
 
 import (
 	"strconv"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/internal/objectfit"
@@ -150,8 +151,8 @@ func videoControlsRects(n *Video) (button, scrub, sound kit.Rect, ok bool) {
 	return button, scrub, sound, true
 }
 
-func videoFormatTime(t float64) string {
-	s := max(0, int(t))
+func videoFormatTime(t time.Duration) string {
+	s := max(0, int(t/time.Second))
 	sec := s % 60
 	if sec < 10 {
 		return strconv.Itoa(s/60) + ":0" + strconv.Itoa(sec)
@@ -192,7 +193,7 @@ func (video *Video) Draw(rd *kit.Renderer) {
 	col = kit.WidgetState(&rd.Theme.Numslider, sel)
 	factor := float32(0)
 	if dur > 0 {
-		factor = float32(kit.ClampD(t/dur, 0, 1))
+		factor = float32(kit.ClampD(float64(t)/float64(dur), 0, 1))
 	}
 	rd.WidgetNumslider(&col, &rs, 0, kit.CnrAll, factor)
 	rd.TextIn(rs, videoFormatTime(t)+" / "+videoFormatTime(dur), col.Text, kit.AlignCenter, false)
@@ -214,7 +215,7 @@ func videoScrubTo(n *Video, x int) {
 	dur := v.Duration()
 	if ok && dur > 0 {
 		f := float64(x-rs.Xmin) / float64(max(1, rs.W()))
-		v.Seek(kit.ClampD(f, 0, 1) * dur)
+		v.Seek(time.Duration(kit.ClampD(f, 0, 1) * float64(dur)))
 	}
 }
 

@@ -5,6 +5,7 @@ package anim
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -26,9 +27,9 @@ func TestAvailable(t *testing.T) {
 
 	s := DefaultSpring()
 	require.Equal(t, Spring{}, s)
-	require.Equal(t, Spring{}, SpringBounce(1, 1))
-	require.Equal(t, Spring{}, SpringDuration(1, 0, 0, 1))
-	pos, vel := s.Eval(1, 9, 0.5)
+	require.Equal(t, Spring{}, SpringBounce(1, time.Second))
+	require.Equal(t, Spring{}, SpringDuration(time.Second, 0, 0, 1))
+	pos, vel := s.Eval(1, 9, 500*time.Millisecond)
 	require.Equal(t, float32(9), pos)
 	require.Zero(t, vel)
 	require.Zero(t, s.Settle(0, 1))
@@ -64,9 +65,9 @@ func TestMotion_Call(t *testing.T) {
 	freed = false
 	require.Zero(t, (*Motion)(nil).Call(func(*Motion, int) {}, func() { freed = true }, ""))
 	require.True(t, freed)
-	require.Equal(t, -1.0, (*Motion)(nil).LabelTime("a"))
+	require.Equal(t, time.Duration(-1), (*Motion)(nil).LabelTime("a"))
 
-	require.Equal(t, []float64{0, 0, 0}, StaggerOffsets(&Stagger{}, 3))
+	require.Equal(t, []time.Duration{0, 0, 0}, StaggerOffsets(&Stagger{}, 3))
 	require.Nil(t, StaggerOffsets(&Stagger{}, 0))
 }
 
@@ -78,7 +79,7 @@ func TestMotion_Play(t *testing.T) {
 	m.Reverse()
 	m.Restart()
 
-	require.True(t, m.Seek(1))
+	require.True(t, m.Seek(time.Second))
 	require.True(t, m.SetProgress(0.5))
 	require.True(t, m.SetTotalProgress(0.5))
 	require.True(t, m.SetTimeScale(2))
@@ -102,14 +103,14 @@ func TestMotion_Play(t *testing.T) {
 }
 
 func TestSetHostClock(t *testing.T) {
-	require.False(t, Tick(1))
+	require.False(t, Tick(time.Second))
 	require.False(t, Active())
 	require.False(t, ReducedMotion())
 	require.False(t, HostClock())
 
 	SetReducedMotion(true)
 	SetTimeScale(2)
-	SetLagSmoothing(1, 1)
+	SetLagSmoothing(time.Second, time.Second)
 	KillTarget(nil, -1)
 	SetHostClock(true)
 	SetClock(nil)
