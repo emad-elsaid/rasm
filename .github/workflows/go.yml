@@ -123,8 +123,12 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: "1"
 
   desktop:
-    name: X11 + Wayland / software Vulkan + OpenGL
-    runs-on: ubuntu-24.04
+    name: X11 + Wayland / software Vulkan + OpenGL (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
