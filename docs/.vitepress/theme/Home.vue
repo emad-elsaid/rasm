@@ -18,21 +18,21 @@ async function copy() {
 
 const features = [
   {
-    title: 'Pure Go',
+    title: 'One Go build',
     icon: 'M7 7l-5 5 5 5M17 7l5 5-5 5M14 3l-4 18',
-    text: 'Build with the Go toolchain alone. No cgo, CMake, or C compiler required.',
+    text: 'Your UI builds alongside the rest of your Go code. No cgo, C compiler or separate UI build step.',
     link: '/guide/installation',
   },
   {
-    title: 'Blender widgets',
+    title: 'Layouts that adapt',
     icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
-    text: 'Compose familiar controls, from sliders and color pickers to entire node editors.',
+    text: 'Give a sidebar a fixed width and let the canvas take the rest. bui-go handles the math as the window resizes.',
     link: '/reference/components',
   },
   {
-    title: 'Headless rendering',
+    title: 'Pixel tests in CI',
     icon: 'M4 3h16q2 0 2 2v11q0 2-2 2H4q-2 0-2-2V5q0-2 2-2ZM12 18v3M8 21h8M8 8l3 3-3 3M13 14h3',
-    text: 'Render to a frame buffer, simulate input, and test pixels without a display.',
+    text: 'A Go test can drag a slider, check the new value and compare the rendered pixels. No display required.',
     link: '/guide/testing',
   },
 ]
@@ -42,15 +42,15 @@ const features = [
   <main>
     <section class="hero">
       <div class="intro">
-        <h1>Blender’s UI engine<br>in <span>pure Go.</span></h1>
-        <p>Build desktop apps with Blender’s widgets, layout system, and input handling. Run natively on Linux or in the browser with WebAssembly.</p>
+        <h1>Build creative tools<br>in <span>pure Go.</span></h1>
+        <p>bui-go brings Blender-style node editors, color tools and resizable workspaces to Go. The same app runs in a native Linux window and in the browser with WebAssembly.</p>
         <div class="actions">
-          <a :href="withBase('/guide/first-app.html')">Get started
+          <a :href="withBase('/guide/first-app.html')">Build an app
             <svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
           </a>
           <a :href="withBase('/guide/showcase.html')">
             <svg viewBox="0 0 24 24"><path d="M6 4v16l13-8Z"/></svg>
-            Live showcase
+            Try the widgets
           </a>
         </div>
         <div class="install">
@@ -63,7 +63,7 @@ const features = [
       </div>
       <div class="material" id="material">
         <DemoFrame name="material" title="Interactive marble material" />
-        <p>Move nodes, reconnect sockets or adjust the marble.</p>
+        <p>A noise texture and a color ramp feed one live marble preview.</p>
         <a href="https://github.com/emad-elsaid/bui-go/tree/main/docs/examples/material">View Go source →</a>
       </div>
     </section>

@@ -1,6 +1,7 @@
 ---
 layout: page
 pageClass: landing
+description: Build creative tools in pure Go with Blender-style node editors, shader-powered widgets and resizable workspaces for Linux and the web.
 ---
 
 <script setup>
@@ -14,9 +15,11 @@ import DemoFrame from './.vitepress/theme/DemoFrame.vue'
 
 <span class="eyebrow">Live showcase</span>
 
-## Explore the widget library
+## A node editor is a widget, too
 
-This is the same Go application you can run with `go run ./cmd/showcase`. It’s compiled to WebAssembly here. Open Inputs to edit a vector, try linking nodes in Editors, or switch to Motion to compare easing curves.
+The same layout that puts a button beside a text field can put a curve editor beside a histogram. Even a node can hold other widgets, like the color ramp in the marble editor above.
+
+The showcase below is a complete Go app compiled to WebAssembly. Its native Linux build uses the same widgets, layout and callbacks.
 
 <div class="window">
 
@@ -30,13 +33,13 @@ This is the same Go application you can run with `go run ./cmd/showcase`. It’s
 <section class="tour split">
 <div>
 
-<span class="eyebrow">Custom widgets</span>
+<span class="eyebrow">Custom rendering</span>
 
-## Draw your own controls
+## Turn a fragment shader into a widget
 
-Adjust the flame’s height, brightness and hue, or try the Amber, Blue and Green presets. Set Speed to zero to freeze the animation.
+The fireball is a widget, just like the sliders beside it. It gets its size from the layout, and bui-go clips the effect to its bounds. The same approach works for a live texture preview, a waveform or a heat map.
 
-The fireball embeds `kit.Base` and draws each frame with a fragment shader. A Go renderer draws the same effect in software when shaders are unavailable.
+Go values feed directly into GLSL uniforms, so the flame can change color without recompiling the shader. An optional Go function can draw the same effect in software.
 
 [Build the fireball widget →](/guide/custom-components#fireball)
 
@@ -55,13 +58,13 @@ The fireball embeds `kit.Base` and draws each frame with a fragment shader. A Go
 
 <span class="eyebrow">Quick start</span>
 
-## Open your first window
+## Your UI is Go code
 
-Start in a Go module and [install bui-go](/guide/installation). Save this example as `main.go` and run `go run .` on Linux. Click the button to print a message in your terminal.
+This is a complete desktop app. The button’s click handler is an ordinary Go function. It can print a message, update a preview or call straight into your application.
 
-Ready to add state? The first app tutorial walks through building a to-do list with text input, callbacks and a changing list of tasks.
+When a panel is useful in two places, write a function that returns it. You get typed arguments, editor support and the same refactoring tools you use for the rest of your code.
 
-[Follow the tutorial →](/guide/first-app)
+[Install bui-go →](/guide/installation) · [Build a to-do app →](/guide/first-app)
 
 </div>
 <div class="window">
@@ -103,33 +106,33 @@ func main() {
 
 <span class="eyebrow">Guides</span>
 
-## From a single control to a workspace
+## What goes into a creative tool?
 
 <div class="guides">
 
 - [Layout →](/guide/layout)
 
-  Arrange controls in rows, columns and grids. Give a preview the space left over when a sidebar resizes.
+  Rows, columns, grids and nested panels keep dense property editors organized.
 
 - [Events and state →](/guide/events)
 
-  Connect a slider to a value, handle button clicks and update another widget from a callback.
+  A slider and a numeric field can share one Go value, so a precise edit and a quick drag change the same setting.
 
 - [Data views →](/guide/data-views)
 
-  Display a scene hierarchy as a tree, a list of layers or a grid of assets.
+  Trees reveal a scene’s hierarchy. Lists keep layers in order. Grids give assets room for thumbnails.
 
 - [Screens and areas →](/guide/screens)
 
-  Split the workspace into editors with their own headers, sidebars and content regions.
+  A single window can hold several editors, each with its own header, sidebar and resizable content area.
 
 - [Themes and motion →](/guide/theming)
 
-  Switch between light and dark palettes, then animate a property with a tween.
+  A shared palette gives widgets a consistent look. Easing curves control how colors and sizes change over time.
 
 - [Window hosts →](/guide/hosts)
 
-  Run on Wayland or X11, target a browser canvas or draw offscreen for tests.
+  The same widget tree can draw in a Wayland or X11 window, on a browser canvas or into a test buffer.
 
 </div>
 </section>
@@ -138,9 +141,11 @@ func main() {
 
 <span class="eyebrow">Under the hood</span>
 
-## From Blender to Go
+## A small edit deserves a small redraw
 
-bui-go is an independently developed pure-Go UI toolkit derived from [BUI](https://github.com/ppmpreetham/BUI) and Blender. The project is open source under GPL-3.0-or-later.
+When a slider changes the color of a preview, the file browser beside it can stay untouched. The software renderer tracks which regions need repainting, so a small change doesn’t have to redraw the whole window.
+
+bui-go grew out of [BUI](https://github.com/ppmpreetham/BUI) and Blender. It’s developed independently under GPL-3.0-or-later.
 
 [Explore the architecture →](/guide/how-it-fits)
 
