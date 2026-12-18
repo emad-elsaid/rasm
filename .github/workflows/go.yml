@@ -95,14 +95,32 @@ jobs:
       - run: scripts/test --headless -tags noanim ./...
       - name: wasm build
         run: GOOS=js GOARCH=wasm go build ./...
-      - name: 32-bit tests for bounds-sensitive packages
-        run: GOARCH=386 scripts/test --headless ./core ./gpu ./gpu/imbuf ./internal/...
       - name: coverage
         run: scripts/test --headless -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | tail -1
       - uses: actions/upload-artifact@v4
         with:
           name: coverage
           path: coverage.out
+
+  test-386:
+    name: 32-bit bounds and GLES3 shaders
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install 32-bit Mesa
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y jq fonts-noto-cjk fonts-noto-color-emoji \
+            libegl1:i386 libegl-mesa0:i386 libgles2:i386 libgl1-mesa-dri:i386
+      - name: Run 32-bit tests without the PR-only base comparison
+        run: scripts/test -skip '^TestGlobals$/^pull_request$' ./core ./gpu ./gpu/imbuf ./internal/...
+        env:
+          GOARCH: "386"
+          LIBGL_ALWAYS_SOFTWARE: "1"
 
   desktop:
     name: X11 + Wayland / software Vulkan + OpenGL

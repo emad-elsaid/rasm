@@ -5,7 +5,6 @@
 package gpu
 
 import (
-	"errors"
 	"strings"
 	"testing"
 )
@@ -18,9 +17,6 @@ out vec4 color;
 func newTestShaderDriver(t *testing.T) shaderDriver {
 	t.Helper()
 	driver, err := openShaderDriver()
-	if errors.Is(err, ErrShaderUnavailable) {
-		t.Skipf("GLES3 unavailable: %v", err)
-	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,9 +89,6 @@ void main() { color = vec4(gl_FragCoord.y / uResolution.y, 0.0, 0.0, 1.0); }
 func TestOpenShaderDriver(t *testing.T) {
 	first := newTestShaderDriver(t)
 	second, err := openShaderDriver()
-	if errors.Is(err, ErrShaderUnavailable) {
-		t.Skipf("GLES3 unavailable: %v", err)
-	}
 	if err != nil {
 		t.Fatal(err)
 	}
