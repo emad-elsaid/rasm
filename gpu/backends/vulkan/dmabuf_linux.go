@@ -71,9 +71,8 @@ const (
 	vkHandleTypeDmabuf         = 0x200
 	vkExternalFeatureExport    = 0x2
 	vkFormatFeatureColorAttach = 0x80
-	vkFormatFeatureTransferSrc = 0x1
+	vkFormatFeatureTransferSrc = 0x4000
 	vkMemoryPlane0Aspect       = 0x80
-	vkPipelineStageBottom      = 0x2000
 )
 
 // dmabufImageUsage is the image usage of an exported target: rendered into
@@ -447,7 +446,7 @@ func (b *Backend) hookDmabuf() error {
 	if b.dma.hooked {
 		return nil
 	}
-	pass, err := b.createRenderPass(vkImageLayoutGeneral, vkPipelineStageBottom, 0)
+	pass, err := b.createRenderPass(vkImageLayoutGeneral)
 	if err != nil {
 		return err
 	}

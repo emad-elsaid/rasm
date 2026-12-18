@@ -321,12 +321,12 @@ func TestContext_Free(t *testing.T) {
 		ctx := NewContext(newTestStack())
 		src := imageSourceGet("nowhere.png")
 		require.NotNil(t, src)
-		src.waiters = map[*Context]imageWaiter{ctx: {rect: Rect{0, 0, 4, 4}}}
+		imageNoteWaiter(ctx, "nowhere.png", R(0, 0, 4, 4))
+		require.NotEmpty(t, src.waiters)
 		player := NewVideo("movie.mp4")
 		imageNoteVideo(ctx, player, R(0, 0, 4, 4))
 		ctx.Free()
-		_, ok := src.waiters[ctx]
-		require.False(t, ok, "bk_image_forget_context drops the ctx")
+		require.Empty(t, src.waiters)
 		require.NotContains(t, imageCache.videos, player)
 	})
 
@@ -360,6 +360,37 @@ func TestContext_Free(t *testing.T) {
 		require.Equal(t, before, len(contexts))
 		require.Nil(t, contexts[:cap(contexts)][before], "the freed context must not stay reachable")
 	})
+}
+
+func TestContext_QueueImageDamage(t *testing.T) {
+	ctx := NewContext(nil)
+	ctx.FullDirty = false
+	ctx.LayoutDirty = false
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+
+		for j := range 1000 {
+			ctx.queueImageDamage(R(j, 0, 1, 1))
+		}
+	}()
+
+	for range 100 {
+		ctx.flushImageDamage()
+	}
+	<-done
+	require.True(t, ctx.NeedsRender())
+	ctx.flushImageDamage()
+	require.LessOrEqual(t, len(ctx.Dirty), maxDirty)
+
+	all := ctx.Dirty[0]
+	for _, r := range ctx.Dirty {
+		all = rectUnion(all, r)
+	}
+	require.Equal(t, R(0, 0, 1000, 1), all)
+	ctx.Free()
+	ctx.queueImageDamage(R(0, 0, 1, 1))
+	require.Empty(t, ctx.pending)
 }
 
 func TestContext_DirtyRect(t *testing.T) {

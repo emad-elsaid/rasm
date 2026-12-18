@@ -28,7 +28,7 @@ func newInstance(a *api, wantSurface, validation bool) (instanceResult, error) {
 	if err != nil {
 		return instanceResult{}, err
 	}
-	hasHeadless := has["VK_EXT_headless_surface"]
+	hasHeadless := has["VK_EXT_headless_surface"] && has["VK_KHR_surface"]
 	if wantSurface && (!has["VK_KHR_surface"] || !has["VK_KHR_xlib_surface"]) {
 		return instanceResult{}, fmt.Errorf("%w: VK_KHR_surface/VK_KHR_xlib_surface", ErrNoSurface)
 	}
@@ -65,13 +65,13 @@ func newInstance(a *api, wantSurface, validation bool) (instanceResult, error) {
 	}
 
 	res := create(extNames)
-	runtime.KeepAlive(layerPtr)
-	runtime.KeepAlive(layerNames)
 	if res != 0 && hasHeadless && !wantSurface {
 		// The loader lists the extension but the driver may refuse it.
-		res = create(slices.DeleteFunc(extNames, func(n string) bool { return n == "VK_EXT_headless_surface" }))
+		res = create(enabledExtensions(false, false, useDebug))
 		hasHeadless = false
 	}
+	runtime.KeepAlive(layerPtr)
+	runtime.KeepAlive(layerNames)
 	if res != 0 {
 		return instanceResult{}, fmt.Errorf("%w: vkCreateInstance %d", ErrNoInstance, res)
 	}
@@ -412,7 +412,7 @@ func enabledExtensions(wantSurface, hasHeadless, useDebug bool) []string {
 	if wantSurface {
 		extNames = append(extNames, "VK_KHR_surface", "VK_KHR_xlib_surface")
 	} else if hasHeadless {
-		extNames = append(extNames, "VK_EXT_headless_surface")
+		extNames = append(extNames, "VK_KHR_surface", "VK_EXT_headless_surface")
 	}
 	if useDebug {
 		extNames = append(extNames, "VK_EXT_debug_utils")

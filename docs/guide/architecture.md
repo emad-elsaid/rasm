@@ -5,8 +5,70 @@ Dependencies point from application wiring to widgets and the kernel:
 ```text
 kit/app       → kit/host, kit/a11y, widget packages, kit
 kit/widgets/* → kit, other widget packages
-kit           → kit/anim, kit/theme, kit/icons, core, gpu
+kit           → kit/anim, kit/theme, kit/icons, internal helpers, core, gpu
 ```
+
+## Frame order and state ownership
+
+An application owns its windows. Each `kit.Context` owns one widget tree, input
+state, frame callbacks and damage list. Keep a context, its tree and its raster
+on one goroutine. `Context.Free` detaches subscriptions and runs cleanup hooks.
+`App.Close` also releases the host window.
+
+1. **Input.** The host sends window coordinates to the context. Hit testing checks
+   popups before the header and root. Capture can redirect the gesture. Callbacks
+   can change state and request layout or damage a rectangle.
+2. **Frame.** `Render` adopts the theme and processes media, transitions and
+   scrolling. A resize can trigger layout immediately, even outside `Render`.
+3. **Layout.** Measure natural sizes, arrange the viewport and popups, then
+   invalidate old and new bounds. View changes and frame callbacks can require
+   another layout before painting.
+4. **Paint.** With no damage, return zero. Otherwise clip and paint each region:
+   viewport, popups, then tooltip. Keep tree mutations out of drawing code.
+5. **Submit.** The raster ends the full or partial frame. The host owns display
+   presentation. The context clears consumed damage and publishes accessibility
+   changes. Media notifications queue damage for the owning context's next frame.
+
+### Resources
+
+Use an image cache per application or share one explicitly. Install a cache
+before rendering. `SetImageCache` detaches previous subscriptions. A caller
+that supplied a cache owns `Exit` after its last window closes.
+
+```go
+images := kit.NewImageCache()
+defer images.Exit()
+window := app.NewAppWith("Editor", [2]int{800, 600}, app.AppOpts{Images: images})
+defer window.Close()
+themes := kit.NewThemeRegistry()
+if err := themes.LoadJSON([]byte(`{"themes":[{"name":"Studio","font.size":15}]}`)); err != nil {
+    return err
+}
+themes.Apply(window.Ctx, "Studio")
+```
+
+`Apply` pins a snapshot, including font selection, size and shadow overrides.
+Replacing a named definition takes effect on the next `Apply`. Child windows
+inherit the parent’s resources unless configured separately. Font bytes and
+glyph caches are shared by the GPU package. Package-level theme and image
+operations use the shared defaults.
+
+### Inspect a frame
+
+Run `go run ./cmd/inspector` on a desktop. Click the preview or tree to select a
+widget. Cyan shows selection, orange shows paint regions. Toggle the panel and
+step its transition 16 ms at a time. The labels report bounds, stack padding,
+last draw clip, focus, pointer grab, event targets, elapsed time and paint work.
+
+To inspect your own tree, call `inspector.Attach(ctx, raster)` before rendering
+into a software raster. Mount the returned `Panel` in a separate tree on the
+same goroutine. Call `Refresh()` after rendering the target and `Close()` to
+detach. `Strict` catches nested rendering and layout during paint.
+
+For custom tools, install `Context.Trace` instead. `Phase` receives `true` on
+entry and `false` on exit. `Event` observes delivery before application handlers.
+`Draw` counts widget draw calls, not GPU commands. Trace callbacks are synchronous
+and must not mutate the observed tree.
 
 ## Widget composition
 

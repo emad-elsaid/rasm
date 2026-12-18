@@ -986,7 +986,6 @@ var ErrBadTheme = errors.New("bad theme")
 // -- theme files ------------------------------------------------------
 
 const (
-	maxThemes  = 64
 	maxEntries = 4096
 	maxJSON    = 16 * 1024 * 1024
 )
@@ -1013,14 +1012,13 @@ type themeDef struct {
 	theme      Theme
 }
 
-// themeMu guards the registry, the active definition, the load counters and appliedText.
-var themeMu sync.Mutex
-
-func themeIgnoredBump() {
-	themeMu.Lock()
-	themeIgnored++
-	themeMu.Unlock()
+// Name returns the spelling supplied by the theme file.
+func (d *themeDef) Name() string {
+	return d.name
 }
+
+// themeMu guards the active definition and appliedText.
+var themeMu sync.Mutex
 
 func activeThemeDef() *themeDef {
 	themeMu.Lock()
@@ -1036,59 +1034,40 @@ func setActiveThemeDef(d *themeDef) {
 }
 
 var (
-	registeredThemes []*themeDef
-	activeDef        *themeDef
-	themeIgnored     int
-	themeAdded       int
-	appliedText      struct {
+	activeDef   *themeDef
+	appliedText struct {
 		font, size, shadow bool
 	}
 )
 
 // ThemeIgnored counts keys ignored during the last theme load.
 func ThemeIgnored() int {
-	themeMu.Lock()
-	defer themeMu.Unlock()
-
-	return themeIgnored
+	return defaultThemes.Ignored()
 }
 
 // ThemeAdded counts themes added by the last load.
 func ThemeAdded() int {
-	themeMu.Lock()
-	defer themeMu.Unlock()
-
-	return themeAdded
+	return defaultThemes.Added()
 }
 
 // ThemeCount returns the number of registered themes.
 func ThemeCount() int {
-	themeMu.Lock()
-	defer themeMu.Unlock()
-
-	return len(registeredThemes)
+	return defaultThemes.Count()
 }
 
 // ThemeAt is a registered theme materialized over its preset, nil past the end.
 func ThemeAt(i int) *Theme {
-	themeMu.Lock()
-	defer themeMu.Unlock()
-	if i < 0 || i >= len(registeredThemes) {
+	d := defaultThemes.definitionAt(i)
+	if d == nil {
 		return nil
 	}
 
-	return &registeredThemes[i].theme
+	return &d.theme
 }
 
 // ThemeNameAt is a registered theme's name, "" past the end.
 func ThemeNameAt(i int) string {
-	themeMu.Lock()
-	defer themeMu.Unlock()
-	if i < 0 || i >= len(registeredThemes) {
-		return ""
-	}
-
-	return registeredThemes[i].name
+	return defaultThemes.NameAt(i)
 }
 
 // ThemeMode returns the preset underlying the active theme.
@@ -1102,16 +1081,7 @@ func ThemeMode() string {
 }
 
 func setRegisteredTheme(name string) bool {
-	themeMu.Lock()
-	var found *themeDef
-
-	for _, d := range registeredThemes {
-		if strings.EqualFold(d.name, name) {
-			found = d
-			break
-		}
-	}
-	themeMu.Unlock()
+	found := defaultThemes.lookup(name)
 	if found == nil {
 		return false
 	}

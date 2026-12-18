@@ -16,7 +16,7 @@ import (
 
 // init builds the render pass, pipeline, descriptor layout and resources.
 func (b *Backend) init() error {
-	rp, err := b.createRenderPass(vkImageLayoutTransferSrc, vkPipelineStageTransfer, vkAccessTransferRead)
+	rp, err := b.createRenderPass(vkImageLayoutTransferSrc)
 	if err != nil {
 		return err
 	}
@@ -53,9 +53,8 @@ func (b *Backend) init() error {
 	return b.createVertexBuffer(size)
 }
 
-// createRenderPass builds the single-attachment pass: clear on load, store
-// into the final layout.
-func (b *Backend) createRenderPass(final, dstStage, dstAccess uint32) (uint64, error) {
+// The shared graphics pipeline requires identical dependencies on every render target.
+func (b *Backend) createRenderPass(final uint32) (uint64, error) {
 	att := attachmentDescription{
 		Format:        b.targetFmt,
 		Samples:       vkSampleCount1,
@@ -83,9 +82,9 @@ func (b *Backend) createRenderPass(final, dstStage, dstAccess uint32) (uint64, e
 			SrcSubpass:    0,
 			DstSubpass:    vkSubpassExternal,
 			SrcStageMask:  vkPipelineStageColorOutput,
-			DstStageMask:  dstStage,
+			DstStageMask:  vkPipelineStageTransfer,
 			SrcAccessMask: vkAccessColorAttachmentWrite,
-			DstAccessMask: dstAccess,
+			DstAccessMask: vkAccessTransferRead,
 		},
 	}
 	ci := renderPassCreateInfo{

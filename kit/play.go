@@ -13,6 +13,7 @@ import (
 	"github.com/liqmix/govid/mp4"
 
 	"github.com/emad-elsaid/bui-go/gpu/imbuf"
+	"github.com/emad-elsaid/bui-go/kit/internal/imagecache"
 )
 
 // movie decodes synchronously with one frame of lookahead.
@@ -116,7 +117,7 @@ func (v *Video) decode(seek bool) (err error) {
 }
 
 func (v *Video) openMovie() error {
-	data, err := imageReadFile(v.fsys, v.source)
+	data, err := imagecache.ReadFile(v.fsys, v.source)
 	if err != nil {
 		return err
 	}

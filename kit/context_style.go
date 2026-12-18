@@ -5,8 +5,37 @@
 package kit
 
 type contextStyle struct {
+	text     *themeDef
+	palette  *Theme
 	scale    float32
 	scaleSet bool
+}
+
+// InheritResources uses the parent window's cache and theme where the child has no override.
+func (ctx *Context) InheritResources(parent *Context) {
+	if parent == nil || parent == ctx {
+		return
+	}
+	if ctx.images == nil {
+		ctx.SetImageCache(parent.images)
+	}
+	if ctx.Theme == nil && parent.Theme != nil {
+		t := *parent.Theme
+		ctx.Theme = &t
+		ctx.style.palette = &t
+		ctx.style.text = parent.themeText()
+		ctx.LayoutDirty = true
+		ctx.FullDirty = true
+		ctx.Request()
+	}
+}
+
+func (ctx *Context) themeText() *themeDef {
+	if ctx == nil || ctx.Theme != ctx.style.palette {
+		return nil
+	}
+
+	return ctx.style.text
 }
 
 func (ctx *Context) styleScale() float32 {

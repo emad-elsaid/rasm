@@ -317,6 +317,16 @@ type wasmTimer struct {
 	done bool
 }
 
+// Stop cancels the timeout unless it has already fired.
+func (t *wasmTimer) Stop() {
+	if !t.claim() {
+		return
+	}
+	js.Global().Call("clearTimeout", t.id)
+	t.cb.Release()
+	t.forget()
+}
+
 func (t *wasmTimer) schedule(delay time.Duration) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -328,15 +338,6 @@ func (t *wasmTimer) schedule(delay time.Duration) {
 		ms++
 	}
 	t.id = js.Global().Call("setTimeout", t.cb, ms)
-}
-
-func (t *wasmTimer) Stop() {
-	if !t.claim() {
-		return
-	}
-	js.Global().Call("clearTimeout", t.id)
-	t.cb.Release()
-	t.forget()
 }
 
 // claim takes the one right to fire or cancel; false when already used.

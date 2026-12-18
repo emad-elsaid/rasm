@@ -18,6 +18,8 @@ import (
 
 // AppOpts configures an app; nil pointers preserve the defaults.
 type AppOpts struct {
+	Images    *kit.ImageCache                                              // caller-owned cache shared by this app's windows
+	Theme     *kit.Theme                                                   // nil follows the active theme
 	Padding   *int                                                         // root padding in px; nil uses 0.4 units
 	Spacing   *int                                                         // root spacing in px; nil uses 0.3 units
 	Header    kit.Widget                                                   // a header column above the root
@@ -68,6 +70,8 @@ func NewAppWith(title string, size [2]int, o AppOpts, children ...kit.Widget) *A
 		Padding: pad, Spacing: &gap,
 	}, children...)
 	app.Ctx = kit.NewContext(app.Root)
+	app.Ctx.SetImageCache(o.Images)
+	app.Ctx.Theme = o.Theme
 	app.Ctx.NewWindow = app.newWindow
 	app.Ctx.A11y = o.A11y
 	menu.Bind(app.Ctx)
@@ -315,6 +319,9 @@ func (a *App) renderFrame(w, h int, full bool) (*gpu.Raster, int) {
 }
 
 func (a *App) newWindow(title string, ctx *kit.Context, w, h int) (kit.HostWindow, error) {
+	if ctx != nil {
+		ctx.InheritResources(a.Ctx)
+	}
 	newWindow := a.Opts.NewWindow
 	if newWindow == nil {
 		newWindow = host.NewWindow

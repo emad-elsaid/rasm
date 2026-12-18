@@ -202,7 +202,7 @@ export default defineConfig({
             { text: 'Architecture (Contributors)', link: '/guide/architecture' },
             { text: 'Widget Plugins', link: '/guide/plugins' },
             { text: 'Examples Tour', link: '/guide/examples' },
-            { text: 'Porting Notes', link: '/guide/porting' },
+            { text: 'Contributing', link: '/guide/contributing' },
             { text: 'Troubleshooting', link: '/guide/troubleshooting' },
           ],
         },

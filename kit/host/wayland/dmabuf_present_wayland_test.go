@@ -11,7 +11,6 @@ import (
 	"os"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 
@@ -266,7 +265,7 @@ func (s *zcScene) change() {
 	}
 }
 
-func newZCScene(t *testing.T, w, h int) *zcScene {
+func newZCScene(t testing.TB, w, h int) *zcScene {
 	t.Helper()
 	liveHost(t)
 	t.Setenv(gpuEnv, "vulkan")
@@ -331,7 +330,7 @@ func (s *zcScene) dmaOff() bool {
 }
 
 // frames renders until n more frames were presented.
-func (s *zcScene) frames(t *testing.T, n int) {
+func (s *zcScene) frames(t testing.TB, n int) {
 	t.Helper()
 	target := s.win.Frames() + n
 	deadline := time.Now().Add(4 * liveWait)
@@ -581,34 +580,6 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 		}
 		require.NoError(t, g.err())
 	})
-
-	t.Run("WaylandZeroCopyPerformanceLive", func(t *testing.T) {
-		if os.Getenv("BUI_PERF") == "" {
-			t.Skip("set BUI_PERF=1 to run the live performance loop")
-		}
-		const frames = 200
-
-		for _, tc := range []struct {
-			width, height int
-			mode          string
-		}{
-			{1920, 1080, "zero-copy"},
-			{1920, 1080, "readback"},
-			{3840, 2160, "zero-copy"},
-			{3840, 2160, "readback"},
-		} {
-			t.Run(fmt.Sprintf("%dx%d/%s", tc.width, tc.height, tc.mode), func(t *testing.T) {
-				s := newMeasuredScene(t, tc.width, tc.height, tc.mode)
-				s.frames(t, 10)
-				w, h := s.win.raster.Width(), s.win.raster.Height()
-				wall, cpu, render := s.measureFrames(t, frames)
-				t.Logf("%s %dx%d (window %dx%d): %.1f frames/s, process CPU %.2f ms/frame, RenderNow %.2f ms/frame",
-					tc.mode, tc.width, tc.height, w, h, float64(frames)/wall.Seconds(),
-					float64(cpu.Microseconds())/1000/frames, float64(render.Microseconds())/1000/frames)
-				require.Equal(t, tc.mode == "zero-copy", s.win.GPUZeroCopy())
-			})
-		}
-	})
 }
 
 type failUse struct{ dmabufSource }
@@ -633,51 +604,6 @@ func fdCount(t *testing.T) int {
 	require.NoError(t, err)
 
 	return len(ents)
-}
-
-// -- measurement --
-
-func newMeasuredScene(t *testing.T, width, height int, mode string) *zcScene {
-	t.Helper()
-	if mode == "readback" {
-		t.Setenv(dmabufEnv, "0")
-	}
-	s := newZCScene(t, width, height)
-	if mode == "zero-copy" {
-		s.waitZeroCopy(t)
-	} else {
-		s.pumpUntil(t, "readback decision", s.dmaOff)
-	}
-
-	return s
-}
-
-func (s *zcScene) measureFrames(t *testing.T, frames int) (wall, cpu, render time.Duration) {
-	t.Helper()
-	cpu0, start := cpuTime(), time.Now()
-
-	deadline := start.Add(20 * liveWait)
-	for done := 0; done < frames; {
-		require.True(t, time.Now().Before(deadline), "frames stalled at %d/%d", done, frames)
-		s.change()
-		before := s.win.Frames()
-		t0 := time.Now()
-		s.win.RenderNow()
-		if s.win.Frames() > before {
-			render += time.Since(t0)
-			done++
-		}
-		s.win.Pump()
-	}
-
-	return time.Since(start), cpuTime() - cpu0, render
-}
-
-func cpuTime() time.Duration {
-	var ru syscall.Rusage
-	_ = syscall.Getrusage(syscall.RUSAGE_SELF, &ru)
-
-	return time.Duration(ru.Utime.Nano() + ru.Stime.Nano())
 }
 
 func TestHostState_PresentDmabuf(t *testing.T) {

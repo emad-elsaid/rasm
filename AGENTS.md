@@ -1,31 +1,35 @@
 # Agent Guide: bui-go
 
-A faithful, pure-Go port of BUI: Blender's UI engine (node tree, layout,
-input rules, widget drawing) decoupled from Blender. No cgo, ever. Long
-horizon: a GPU backend drawing the same instance stream as the CPU raster.
+bui-go is an independent, pure-Go UI engine derived from BUI and Blender.
+Its Go APIs, tests, software raster and documentation define behavior. There is
+no upstream tracking, sibling checkout, file mapping or parity requirement.
 
 ## Golden rules
 
-1. Pure Go only. stdlib, `golang.org/x/*`, and pure-Go third-party deps.
-   No cgo, no CMake, no vendored C.
-2. Faithful: pixels and interaction must match upstream. When unsure,
-   read the C source, don't guess.
-3. Upstream reference lives at `../BUI` (sibling clone of
-   `github.com/ppmpreetham/BUI`, default branch `main`).
-4. This is a derivative of GPL-3.0 code: the port stays GPL-3.0-or-later.
-   Every source file carries the SPDX header.
+1. Pure Go only. No cgo, CMake or vendored C.
+2. Preserve tested behavior and public APIs unless a change is intentional.
+3. Keep GPL-3.0-or-later attribution and SPDX headers on every source file.
 
 ## Build & run
 
 ```bash
 go build ./...        # build everything
-go test ./...         # all tests, headless, no display needed
-go test -race ./...   # race detector
+scripts/test --headless ./...        # reports every skip; requires bash and jq
+scripts/test --headless -race ./...
+scripts/test --live                  # strict display and GPU correctness checks
+go test -run '^$' -bench . -benchmem ./kit ./gpu/backends/vulkan ./kit/host/wayland
 go vet ./...          # lints
 golangci-lint run ./... # includes readability checks
 golangci-lint fmt ./... # gofumpt, goimports and golines
-go run ./cmd/demo     # raster demo, writes PNG to /tmp/opencode
+go run ./cmd/inspector # inspect a tree and step through a transition
 ```
+
+## Verification policy
+
+- Use `scripts/test ./package -run TestName` for strict checks. Skips, zero passing tests and Vulkan validation errors fail verification. Packages without tests are not skipped tests.
+- Headless results cover only executed tests. Inspect every skip reason. Report blocked coverage promptly with the exact prerequisite, even when the command succeeds.
+- Retry safe opt-in checks and use available displays for live verification. Resolve local setup issues where possible. If installation or user action is required, ask explicitly with the package or command, then rerun the blocked checks.
+- Report passed, failed and skipped counts with scope. Never describe skipped checks as verified. Update session summaries after retries.
 
 ## Readability
 
@@ -44,39 +48,14 @@ go run ./cmd/demo     # raster demo, writes PNG to /tmp/opencode
 - Return computed values directly, including multiple results. Keep pointer parameters for inputs or in-place updates.
 - Run `golangci-lint run --fix ./...` for spacing, then `golangci-lint run ./...` and `go test . -run TestFunctionLayout`.
 
-## Layout (mirrors upstream dirs)
+## Architecture
 
-```
-core/   blenlib subset: rects, color math, string search, expr evaluator
-gpu/    software raster, damage tiles, text (x/image based)
-kit/    node tree, properties, layout, input, widget drawing, window hosts
-types/  theme structs and kit data types
-cmd/    demos and tools
-```
-
-## Porting workflow
-
-1. Read the whole C file in `../BUI` before porting it. Port it whole,
-   never piecemeal from memory.
-2. One C file → one Go file, same stem: `gpu/intern/gpu_raster.c` →
-   `gpu/raster.go`; `kit/intern/kit_widgets.c` → `kit/widgets.go`.
-3. Port behavior, algorithms, and math faithfully. Use idiomatic Go for
-   APIs and implementation: methods, multiple returns, closures, and
-   standard collections. Preserve observable cleanup and callback order.
-4. Describe current Go behavior in comments, without references to upstream
-   files or symbols. Keep port differences in ARCHITECTURE.md. One short line or none.
-5. After each ported file: `gofmt`, `go vet`, tests green.
-6. Update the checklist in ARCHITECTURE.md: mark the file `done`, note any
-   deviations in the deviations column.
-7. After a set of changes: run a subagent to review the port against the
-   C source, then fix what it finds.
-8. C one-liners that do two things are where ports break. Chained
-   assignments (`int start = s->a = s->b->size()`), read-then-write
-   expressions, and do-whiles with side conditions have caused every
-   real port bug so far (two `last_jmp = ops.size()` stale reads, a
-   step-prev decoding the wrong position, an inverted jump condition).
-   Expand them into explicit Go steps, then re-read the C line before
-   moving on.
+- Read `ARCHITECTURE.md` for ownership and frame order. Keep it current.
+- `internal/architecture` checks native and wasm imports. Classify new packages there.
+- Prefer instance ownership. Justify new package variables with a short `// shared: reason` comment.
+- Keep UI callbacks on the owning goroutine. Never mutate a tree from a trace hook.
+- Use `kit/coretest` for reproducible gestures. Preserve callback and cleanup order.
+- After a set of changes, run a review subagent against local contracts and fix findings.
 
 ## Audits
 
@@ -90,59 +69,22 @@ cmd/    demos and tools
 
 - Document the current API and behavior only. Update examples in place, without migration guides or obsolete call signatures.
 
-## Substitution policy
-
-Ported code stays faithful. Vendored C is replaced, not ported:
-
-| Upstream C                         | Here                                                     |
-|------------------------------------|----------------------------------------------------------|
-| FreeType 4.9MB                     | `golang.org/x/image/font/sfnt` + `go-text/typesetting`   |
-| stb_truetype                       | `golang.org/x/image/font`                                |
-| nanosvg (icons)                    | rasterize 781 SVGs once with `oksvg`, commit the bitmaps |
-| Wuffs (QOI, GIF, etc.)             | pure-Go `gpu/format_*.go` decoders (QOI hand-written)    |
-| zlib, jpeg, tiff, webp, png codecs | stdlib `image/*` + `x/image`                             |
-| dav1d/libavif, libjxl              | dropped (no pure-Go decoder)                             |
-| highway (SIMD)                     | plain Go; revisit with SIMD intrinsics later             |
-| X11 host                           | `jezek/xgb` (pure Go X protocol)                         |
-| Wayland host                       | native pure-Go host in Phase W; XWayland fallback        |
-| Win32 host                         | `x/sys/windows` syscalls, later                          |
-| Cocoa host                         | out of scope for now                                     |
-| D3D11/D3D12/OpenGL                 | later: GPU backend via syscall-loaded GL/Vulkan          |
-
 ## Testing
 
-- Every `name_test.go` must have a sibling `name.go`. Run `go test . -run TestMatchingSourceFiles`.
+- Both `name_test.go` and `name_bench_test.go` require a sibling `name.go`. Keep `Benchmark*` functions in the latter and `Test*` functions in the former. Run `go test . -run TestMatchingSourceFiles`.
 - Use one `TestFunction` or `TestType_Method` per package function or method, capitalizing private names. Group scenarios with `t.Run`. Run `go test . -run TestMatchingTestFunctions`.
 - Write subtests inline inside the matching test. Reserve `func(*testing.T)` for tests; keep helpers focused on shared setup, inputs or calculations.
 - Every interaction bug must have a failing regression test reproducing the original gesture before implementing the fix.
 - Headless only: every test renders into a frame buffer; no display.
 - Golden pixel tests: sha256 of the frame buffer bytes, table-driven,
   golden hashes inline in the test file.
-- Interaction tests: synthetic input on a Context, the shape of upstream's
-  `ui.NewTester`.
+- Interaction tests: synthetic input on a Context or recording replay.
 - Rendered images: the session model cannot see them. Verify every image
   artifact with the `verify-image` skill (a vision subagent checks it
   against an expectation list built from the rendering code), plus
   numeric pixel sampling. Never hand over an unverified image.
 - Assertions: `testify/require`. Table-driven, `t.Run` subtests,
   tests live beside their sources.
-
-## Port order
-
-Bottom-up so every layer is testable on the one below:
-
-1. `gpu` raster core (this phase): frame buffer, coverage shapes, damage
-2. `core` blenlib subset
-3. `gpu` text engine
-4. `kit` node tree + properties + layout
-5. `kit` input rules (Blender's `interface_handlers.cc` semantics)
-6. `kit` widget drawing + theme + undo
-7. `kit` X11 window host
-8. editors: panels, menus, pie menus, text areas, trees, canvas, node editor
-9. standalone and composite widgets in `kit/widgets/*`, lifecycle in `kit/app`
-10. GPU backend (same drawing API, new instance stream consumer)
-
-ARCHITECTURE.md tracks per-file progress.
 
 ## Widget packages
 

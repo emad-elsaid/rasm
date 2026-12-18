@@ -142,17 +142,10 @@ func (ctx *Context) Layout() {
 	}
 	w, h := ctx.WinW, ctx.WinH
 	track := ctx.viewport.track(w, h)
-	thumbMoved := ctx.viewport.measure(ctx.Root, h, rd)
-
-	// a measure epoch change arranges everything, rect or no
-	ctx.arrangeAll = ctx.ArrangeEpoch != int(gEpoch.Load())
-	ctx.ArrangeEpoch = int(gEpoch.Load())
-	ctx.viewport.arrange(ctx.Root, w, h, rd)
-
-	for _, p := range ctx.Popups {
-		PopupPlace(p, w, h)
+	if ctx.Trace != nil {
+		defer ctx.Trace.enter(PhaseLayout)()
 	}
-	ctx.arrangeAll = false
+	thumbMoved := ctx.layoutViewport(w, h, rd)
 	ctx.LayoutDirty = false
 	if thumbMoved {
 		ctx.damageGrown(track, 0)
@@ -168,6 +161,33 @@ func (ctx *Context) Layout() {
 	for _, p := range ctx.Popups {
 		ctx.damageMoved(p, true, false)
 	}
+}
+
+func (ctx *Context) layoutViewport(w, h int, rd *Renderer) bool {
+	thumbMoved := ctx.measureViewport(h, rd)
+	if ctx.Trace != nil {
+		defer ctx.Trace.enter(PhaseArrange)()
+	}
+
+	// a measure epoch change arranges everything, rect or no
+	ctx.arrangeAll = ctx.ArrangeEpoch != int(gEpoch.Load())
+	ctx.ArrangeEpoch = int(gEpoch.Load())
+	ctx.viewport.arrange(ctx.Root, w, h, rd)
+
+	for _, p := range ctx.Popups {
+		PopupPlace(p, w, h)
+	}
+	ctx.arrangeAll = false
+
+	return thumbMoved
+}
+
+func (ctx *Context) measureViewport(h int, rd *Renderer) bool {
+	if ctx.Trace != nil {
+		defer ctx.Trace.enter(PhaseMeasure)()
+	}
+
+	return ctx.viewport.measure(ctx.Root, h, rd)
 }
 
 type stackWidget interface {

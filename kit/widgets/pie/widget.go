@@ -75,7 +75,7 @@ func New(ctx *kit.Context, items []kit.MenuItem, opt Opt) *Pie {
 	// If a key opened the menu, releasing it picks the item.
 	w.key = ctx.KeyHeld
 	w.clickStyle = w.key == ""
-	w.opened = kit.Now()
+	w.opened = ctx.Now()
 	w.Hot = -1
 	w.Anim = 0 // items grow out of the center (none with reduced motion)
 
@@ -404,7 +404,7 @@ func (n *Pie) KeyUp(e *kit.InputEvent) int {
 	if n.clickStyle || !kit.KeysymIs(e.Keysym, n.key) {
 		return 0
 	}
-	if kit.Now()-n.opened < pieTapTimeout && !n.dragStyle {
+	if n.Ctx().Now()-n.opened < pieTapTimeout && !n.dragStyle {
 		n.clickStyle = true
 
 		return 1

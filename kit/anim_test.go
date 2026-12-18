@@ -56,17 +56,17 @@ func TestContext_SetAnimationClock(t *testing.T) {
 		ctx.SetAnimationClock(nil)
 
 		before := Now()
-		now := ctx.animationNow()
+		now := ctx.Now()
 		after := Now()
 		require.GreaterOrEqual(t, now, before)
 		require.LessOrEqual(t, now, after)
 	})
 }
 
-func TestContext_AnimationNow(t *testing.T) {
+func TestContext_Now(t *testing.T) {
 	ctx := &Context{}
 	before := Now()
-	now := ctx.animationNow()
+	now := ctx.Now()
 	after := Now()
 	require.GreaterOrEqual(t, now, before)
 	require.LessOrEqual(t, now, after)

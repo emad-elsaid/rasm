@@ -140,7 +140,7 @@ func main() {
 
 ## From Blender to Go
 
-[BUI](https://github.com/ppmpreetham/BUI) separates Blender’s interface engine from the 3D application. bui-go ports its widget tree, layout rules, input handling and software rasterizer to Go. The project is open source under GPL-3.0-or-later.
+bui-go is an independently developed pure-Go UI toolkit derived from [BUI](https://github.com/ppmpreetham/BUI) and Blender. The project is open source under GPL-3.0-or-later.
 
 [Explore the architecture →](/guide/how-it-fits)
 

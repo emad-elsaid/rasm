@@ -181,6 +181,14 @@ func wake(m *Motion) {
 	}
 }
 
+func targetOwner(obj Target) Target {
+	if proxy, ok := obj.(interface{ AnimationTarget() Target }); ok {
+		return proxy.AnimationTarget()
+	}
+
+	return obj
+}
+
 // killTween stops tween c's tracks of obj (prop < 0: all); a tween left with none stops.
 func killTween(c *Motion, obj Target, prop int) {
 	if c.obj != obj {

@@ -35,15 +35,34 @@ func AnimationsEnabled() bool {
 	return animationsOn.Load()
 }
 
-func (ctx *Context) animationNow() time.Duration {
-	if ctx.clock != nil {
-		return ctx.clock()
+type virtualHost interface{ UIClock() time.Duration }
+
+func (ctx *Context) virtualTime() bool {
+	_, ok := ctx.Host.(virtualHost)
+
+	return ok
+}
+
+// Now returns the host's virtual UI time or the process monotonic clock.
+func (ctx *Context) Now() time.Duration {
+	if ctx != nil {
+		if host, ok := ctx.Host.(virtualHost); ok {
+			return host.UIClock()
+		}
 	}
 
 	return Now()
 }
 
-// SetAnimationClock sets this context's animation clock; nil restores kit time.
+func (ctx *Context) animationNow() time.Duration {
+	if ctx.clock != nil {
+		return ctx.clock()
+	}
+
+	return ctx.Now()
+}
+
+// SetAnimationClock overrides transition timing; nil restores the context's UI clock.
 func (ctx *Context) SetAnimationClock(now func() time.Duration) {
 	if ctx == nil {
 		return

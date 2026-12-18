@@ -55,8 +55,7 @@ kit.On(node, kit.Handlers{
 ```
 
 `Handlers` includes press, release, double click, motion, enter/leave, key
-release, wheel, gesture, resize, configure, area and submit callbacks. This is
-the Go shape of upstream's `Component._on_event`.
+release, wheel, gesture, resize, configure, area and submit callbacks.
 
 Callbacks receive the owning widget. The `Ref` slot stays available to the caller. A later `On` call merges fields instead of replacing the
 whole handler.

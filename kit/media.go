@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"math"
+	"sync"
 	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -47,6 +48,8 @@ type Video struct {
 	source    string
 	fsys      fs.FS
 	poster    imageFile
+	viewMu    sync.Mutex
+	caches    map[*ImageCache]struct{}
 	loaded    bool
 	failed    bool
 	paused    bool
@@ -220,19 +223,7 @@ func (v *Video) Duration() time.Duration {
 
 // Size returns the frame dimensions or the poster size before playback.
 func (v *Video) Size() (int, int, bool) {
-	if v == nil {
-		return 0, 0, false
-	}
-	if v.frame != nil {
-		return v.frame.X, v.frame.Y, true
-	}
-	if v.poster.path != "" {
-		if info, ok := probeImageInfo(v.poster.resolve()); ok {
-			return info.Width, info.Height, true
-		}
-	}
-
-	return 0, 0, false
+	return v.frameSize(imageCache)
 }
 
 // SetMuted controls muting independently of the volume level.
@@ -379,6 +370,22 @@ func (v *Video) SetScrubbing(scrubbing, resume bool) {
 		v.scrubbing = scrubbing
 		v.resume = resume
 	}
+}
+
+func (v *Video) frameSize(c *ImageCache) (int, int, bool) {
+	if v == nil {
+		return 0, 0, false
+	}
+	if v.frame != nil {
+		return v.frame.X, v.frame.Y, true
+	}
+	if v.poster.path != "" {
+		if info, ok := c.probe(v.poster.resolve(c)); ok {
+			return info.Width, info.Height, true
+		}
+	}
+
+	return 0, 0, false
 }
 
 func (v *Video) changed() {

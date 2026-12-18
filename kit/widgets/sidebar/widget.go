@@ -64,14 +64,14 @@ var (
 )
 
 // rotHash combines the text, size and color into a cache key.
-func rotHash(s string, size float32, c [4]uint8) rotKey {
+func rotHash(s, family string, size float32, c [4]uint8) rotKey {
 	h := uint64(1469598103934665603)
 	for i := range len(s) {
 		h = (h ^ uint64(s[i])) * 1099511628211
 	}
 
-	for i := range len(kit.FontFamily()) {
-		h = (h ^ uint64(kit.FontFamily()[i])) * 1099511628211
+	for i := range len(family) {
+		h = (h ^ uint64(family[i])) * 1099511628211
 	}
 	h = (h ^ uint64(size*64)) * 1099511628211
 	h = (h ^ uint64(kit.TextMode())) * 1099511628211
@@ -94,13 +94,13 @@ func rotCachePut(key rotKey, e *rotEntry) {
 // textRotated draws text a quarter turn clockwise.
 func textRotated(rd *kit.Renderer, bx, by float32, s string, color [4]uint8) {
 	size := rd.FontSize()
-	key := rotHash(s, size, color)
+	key := rotHash(s, rd.FontFamily(), size, color)
 	gen := gpu.TextGeneration()
 	rotCacheMu.Lock()
 	e := rotCache[key]
 	rotCacheMu.Unlock()
 	if e == nil || e.gen != gen {
-		run, _ := gpu.PrepareText(kit.FontFamily(), int(kit.TextMode()&^gpu.TextLCD), size, s)
+		run, _ := gpu.PrepareText(rd.FontFamily(), int(kit.TextMode()&^gpu.TextLCD), size, s)
 		mask, mw, mh, ox, ascent, ok := run.Mask()
 		if !ok {
 			return

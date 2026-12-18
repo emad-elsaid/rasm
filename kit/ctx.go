@@ -13,7 +13,9 @@ import (
 
 // Context binds a widget tree to a host and tracks input and rendering state.
 type Context struct {
-	Opaque    bool // the root paints every pixel of its frame
+	images    *ImageCache
+	Trace     *Trace // optional synchronous diagnostics on the UI thread
+	Opaque    bool   // the root paints every pixel of its frame
 	Root      *Base
 	viewport  rootViewport
 	Host      Host
@@ -148,6 +150,9 @@ func (s *contextAnimation) clear() {
 type contextDamage struct {
 	ArrangeEpoch int
 	Dirty        []Rect
+	imageMu      sync.Mutex
+	pending      []Rect
+	closed       bool
 }
 
 func (s *contextDamage) add(ctx *Context, r Rect) {
@@ -249,7 +254,9 @@ func (ctx *Context) SetHost(host Host) {
 	if host == nil {
 		host = NoHost{}
 	}
+	ctx.imageMu.Lock()
 	ctx.Host = host
+	ctx.imageMu.Unlock()
 }
 
 // HostData returns the data supplied by the current host.
@@ -266,6 +273,11 @@ func (ctx *Context) OnFree(cleanup func()) {
 
 // Free unregisters the context to stop wake requests and releases the tree; repeated calls are safe.
 func (ctx *Context) Free() {
+	ctx.imageMu.Lock()
+	ctx.closed = true
+	ctx.pending = nil
+	ctx.imageMu.Unlock()
+
 	ctx.ClosePopups()
 	if ctx.Grab != nil {
 		ctx.contextInput.forget(ctx.Grab)
@@ -353,6 +365,9 @@ func (ctx *Context) Deliver(widget Widget, e Event) bool {
 	if handlers == nil {
 		return false
 	}
+	if tr := ctx.Trace; tr != nil && tr.Event != nil {
+		tr.Event(n, e)
+	}
 	if ctx.Tap != nil {
 		ctx.Tap(e)
 		handlers = ctx.handlers.Load()
@@ -426,6 +441,38 @@ func (ctx *Context) DirtyRect(r Rect) {
 	}
 	ctx.Request()
 	ctx.add(ctx, r)
+}
+
+func (ctx *Context) queueImageDamage(r Rect) {
+	if r.W() <= 0 || r.H() <= 0 {
+		return
+	}
+	ctx.imageMu.Lock()
+	if ctx.closed {
+		ctx.imageMu.Unlock()
+
+		return
+	}
+	if len(ctx.pending) < maxDirty {
+		ctx.pending = append(ctx.pending, r)
+	} else {
+		ctx.pending[0] = rectUnion(ctx.pending[0], r)
+	}
+	host := ctx.Host
+	ctx.imageMu.Unlock()
+	if host != nil {
+		host.Request()
+	}
+}
+
+func (ctx *Context) flushImageDamage() {
+	ctx.imageMu.Lock()
+	defer ctx.imageMu.Unlock()
+
+	for _, r := range ctx.pending {
+		ctx.add(ctx, r)
+	}
+	ctx.pending = ctx.pending[:0]
 }
 
 // forget clears interaction state for a departing subtree.

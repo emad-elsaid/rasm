@@ -1,12 +1,6 @@
 # What is bui-go?
 
-`bui-go` is a pure-Go port of [BUI](https://github.com/ppmpreetham/BUI). BUI is
-Blender's UI engine decoupled from Blender: a tree of widgets, Blender's layout
-rules, Blender's input rules, and the drawing code that turns all of it into
-pixels.
-
-The Go port keeps the same tree, the same widget classes and the same drawing
-pipeline. It replaces the C runtime with Go, and it builds without cgo.
+`bui-go` is an independent pure-Go toolkit derived from [BUI](https://github.com/ppmpreetham/BUI) and Blender. It builds without cgo.
 
 ## What you get
 
@@ -50,9 +44,7 @@ jump to [List View](/components/list-view),
 ## Status
 
 The raster, text stack, widget kit, input rules, X11 and Wayland hosts, the
-browser host and the widget API are implemented. `ARCHITECTURE.md` tracks the
-per-file port and the deliberate deviations. The upstream C source is the
-authority when in doubt.
+browser host and the widget API are implemented. The [architecture guide](/guide/architecture) explains how these parts fit together.
 
 ## License
 

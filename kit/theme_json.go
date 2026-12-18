@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/bui-go/internal/orderedjson"
+	"github.com/emad-elsaid/bui-go/kit/internal/themeregistry"
 	"github.com/emad-elsaid/bui-go/kit/theme"
 )
 
@@ -52,7 +53,7 @@ func addThemeCustom(d *themeDef, key string, v *orderedjson.Value) error {
 	return nil
 }
 
-func addThemeEntry(d *themeDef, key string, v *orderedjson.Value) error {
+func addThemeEntry(d *themeDef, key string, v *orderedjson.Value, ignored *int) error {
 	if v.Kind == orderedjson.Null {
 		return nil
 	}
@@ -62,7 +63,7 @@ func addThemeEntry(d *themeDef, key string, v *orderedjson.Value) error {
 		alias = theme.FindAlias(key)
 	}
 	if k == nil && alias == nil {
-		themeIgnoredBump()
+		*ignored++
 
 		return addThemeCustom(d, key, v)
 	}
@@ -72,7 +73,7 @@ func addThemeEntry(d *themeDef, key string, v *orderedjson.Value) error {
 	case orderedjson.String:
 		c, ok := theme.ParseColor(v.Str)
 		if !ok || (k != nil && k.kind != tkColor) {
-			themeIgnoredBump()
+			*ignored++
 
 			return nil
 		}
@@ -80,7 +81,7 @@ func addThemeEntry(d *themeDef, key string, v *orderedjson.Value) error {
 		e.color = c
 	case orderedjson.Number, orderedjson.Bool:
 		if alias != nil || (k != nil && k.kind == tkColor) {
-			themeIgnoredBump()
+			*ignored++
 
 			return nil
 		}
@@ -90,7 +91,7 @@ func addThemeEntry(d *themeDef, key string, v *orderedjson.Value) error {
 			e.num = themeBoolNum(v.B)
 		}
 	default:
-		themeIgnoredBump()
+		*ignored++
 
 		return nil
 	}
@@ -102,7 +103,7 @@ func addThemeEntry(d *themeDef, key string, v *orderedjson.Value) error {
 	return nil
 }
 
-func themeDefFromJSON(v *orderedjson.Value, index int) (*themeDef, error) {
+func themeDefFromJSON(v *orderedjson.Value, index int, ignored *int) (*themeDef, error) {
 	var name string
 	if v.Kind == orderedjson.Object {
 		if n := v.Get("name"); n != nil && n.Kind == orderedjson.String {
@@ -136,7 +137,7 @@ func themeDefFromJSON(v *orderedjson.Value, index int) (*themeDef, error) {
 	if colors := v.Get("colors"); colors != nil && colors.Kind == orderedjson.Object {
 		for i := range colors.Obj {
 			m := &colors.Obj[i]
-			if err := addThemeEntry(d, m.Key, &m.Val); err != nil {
+			if err := addThemeEntry(d, m.Key, &m.Val, ignored); err != nil {
 				return nil, err
 			}
 		}
@@ -147,14 +148,42 @@ func themeDefFromJSON(v *orderedjson.Value, index int) (*themeDef, error) {
 
 // ThemeLoadJSON registers themes from JSON without adding any on error.
 func ThemeLoadJSON(data []byte) error {
-	themeMu.Lock()
-	themeIgnored, themeAdded = 0, 0
-	themeMu.Unlock()
+	return defaultThemes.LoadJSON(data)
+}
+
+// LoadJSON registers themes in file order, leaving existing definitions intact on error.
+func (r *ThemeRegistry) LoadJSON(data []byte) error {
+	var ignored int
+	parsed, err := parseThemes(data, &ignored)
+	r.mu.Lock()
+	r.ignored = ignored
+	r.added = 0
+
+	for _, d := range parsed {
+		if !r.defs.Register(d) {
+			continue
+		}
+		parsed[r.added] = d
+		r.added++
+	}
+	registered := parsed[:r.added]
+	r.mu.Unlock()
+
+	if r.onRegister != nil {
+		for _, d := range registered {
+			r.onRegister(d)
+		}
+	}
+
+	return err
+}
+
+func parseThemes(data []byte, ignored *int) ([]*themeDef, error) {
 	if data == nil {
-		return fmt.Errorf("%w: no theme text", ErrBadTheme)
+		return nil, fmt.Errorf("%w: no theme text", ErrBadTheme)
 	}
 	if len(data) > maxJSON {
-		return fmt.Errorf("%w: input larger than %d bytes", ErrBadTheme, maxJSON)
+		return nil, fmt.Errorf("%w: input larger than %d bytes", ErrBadTheme, maxJSON)
 	}
 	text := data
 	if len(text) >= 3 && text[0] == 0xEF && text[1] == 0xBB && text[2] == 0xBF {
@@ -162,66 +191,39 @@ func ThemeLoadJSON(data []byte) error {
 	}
 	root, err := orderedjson.Parse(text)
 	if err != nil {
-		return fmt.Errorf("theme file: %w", err)
+		return nil, fmt.Errorf("theme file: %w", err)
 	}
 	if root.Kind != orderedjson.Object {
-		return fmt.Errorf("%w: expected an object with a \"themes\" array", ErrBadTheme)
+		return nil, fmt.Errorf("%w: expected an object with a \"themes\" array", ErrBadTheme)
 	}
 	themes := root.Get("themes")
 	if themes == nil || themes.Kind != orderedjson.Array {
-		return fmt.Errorf("%w: expected an object with a \"themes\" array", ErrBadTheme)
+		return nil, fmt.Errorf("%w: expected an object with a \"themes\" array", ErrBadTheme)
 	}
 
-	parsed := make([]*themeDef, 0, len(themes.Arr))
+	parsed := make([]*themeDef, 0, min(len(themes.Arr), themeregistry.Limit))
 	for i := range themes.Arr {
-		if len(parsed) >= maxThemes {
-			return fmt.Errorf("%w: too many themes", ErrBadTheme)
+		if len(parsed) >= themeregistry.Limit {
+			return nil, fmt.Errorf("%w: too many themes", ErrBadTheme)
 		}
-		d, err := themeDefFromJSON(&themes.Arr[i], i)
+		d, err := themeDefFromJSON(&themes.Arr[i], i, ignored)
 		if err != nil {
-			return fmt.Errorf("theme file: %w", err)
+			return nil, fmt.Errorf("theme file: %w", err)
 		}
+		d.theme = materializeTheme(d)
 		parsed = append(parsed, d)
 	}
 
-	for _, d := range parsed {
-		registerThemeDef(d)
-	}
-
-	return nil
-}
-
-func registerThemeDef(d *themeDef) {
-	themeMu.Lock()
-	slot := -1
-
-	for j := range registeredThemes {
-		if strings.EqualFold(registeredThemes[j].name, d.name) {
-			slot = j
-			break
-		}
-	}
-	if slot < 0 && len(registeredThemes) < maxThemes {
-		registeredThemes = append(registeredThemes, d)
-		slot = len(registeredThemes) - 1
-	}
-	if slot < 0 {
-		themeMu.Unlock()
-
-		return
-	}
-	registeredThemes[slot] = d
-	d.theme = materializeTheme(d)
-	themeAdded++
-	reapply := activeDef != nil && strings.EqualFold(activeDef.name, d.name)
-	themeMu.Unlock()
-	if reapply {
-		applyThemeDef(d)
-	}
+	return parsed, nil
 }
 
 // ThemeLoadFile checks the file size before reading and bounds the read itself.
 func ThemeLoadFile(path string) error {
+	return defaultThemes.LoadFile(path)
+}
+
+// LoadFile reads a bounded JSON theme file into this registry.
+func (r *ThemeRegistry) LoadFile(path string) error {
 	f, err := os.Open(path)
 	if err != nil {
 		return fmt.Errorf("theme file %q: %w", path, err)
@@ -238,5 +240,5 @@ func ThemeLoadFile(path string) error {
 		return fmt.Errorf("%w: %q is too large", ErrBadTheme, path)
 	}
 
-	return ThemeLoadJSON(data)
+	return r.LoadJSON(data)
 }

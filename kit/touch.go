@@ -176,7 +176,7 @@ func (ctx *Context) touchBeginLead(i int, at time.Duration, mods int) int {
 		return 1
 	}
 	t.State = TouchTap // the kit hears of it once it is known which
-	t.LongPressAt = Now() + longPress
+	t.LongPressAt = ctx.Now() + longPress
 	ctx.armTimer()
 
 	return 0
@@ -296,7 +296,7 @@ func (ctx *Context) touchFlingStart(at time.Duration) {
 	}
 	t.FlingX, t.FlingY = fx, fy
 	t.FlingDoneX, t.FlingDoneY = 0, 0
-	t.FlingT0 = Now()
+	t.FlingT0 = ctx.Now()
 	ctx.Request() // the frames that step it (Animating)
 }
 
@@ -495,7 +495,7 @@ func (ctx *Context) Touch(id, phase int, x, y float32, at time.Duration, mods in
 	}
 	t := &ctx.touch
 	if at <= 0 {
-		at = Now()
+		at = ctx.Now()
 	}
 	mods &= Shift | Ctrl | Alt // buttons and FromTouch are the kit's to set
 	i := t.find(id)
@@ -568,7 +568,7 @@ func (ctx *Context) touchDue() time.Duration {
 // touchTick opens the context menu after a long press.
 func (ctx *Context) touchTick() {
 	t := &ctx.touch
-	if t.State != TouchTap || t.LongPressAt <= 0 || Now()+2*time.Millisecond < t.LongPressAt {
+	if t.State != TouchTap || t.LongPressAt <= 0 || ctx.wakeLimit() < t.LongPressAt {
 		return
 	}
 	// held in place: a right press (the context menu), and the finger
@@ -588,7 +588,7 @@ func (ctx *Context) touchFrame() {
 	if t.FlingT0 <= 0 {
 		return
 	}
-	elapsed := Now() - t.FlingT0
+	elapsed := ctx.Now() - t.FlingT0
 	x, doneX := flingAt(&t.FlingX, elapsed)
 	y, doneY := flingAt(&t.FlingY, elapsed)
 	ctx.touchScroll(x-t.FlingDoneX, y-t.FlingDoneY, ScrollFling, 0)

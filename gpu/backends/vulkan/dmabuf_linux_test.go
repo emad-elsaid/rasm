@@ -10,7 +10,6 @@ import (
 	"slices"
 	"syscall"
 	"testing"
-	"time"
 	"unsafe"
 
 	"github.com/stretchr/testify/require"
@@ -211,72 +210,22 @@ func TestBackend_NewDmabufImages(t *testing.T) {
 	require.Equal(t, want, readbackScene(t, b, parityScene), "size error clears on free")
 }
 
-func bigScene(s gpu.Sink) {
-	s.BeginFrame(1920, 1080)
-	s.ClearRect(0, 0, 1920, 1080, [4]float32{0.1, 0.1, 0.1, 1})
-	c := [4]float32{0.2, 0.5, 0.9, 1}
-
-	for i := range 200 {
-		x, y := float32(i%20*90), float32(i/20*100)
-		s.Triangles([][2]float32{{x, y}, {x + 80, y}, {x, y + 90}}, [][4]float32{c, c, c})
-	}
-	s.Text(20, 40, "The quick brown fox jumps over the lazy dog", 18, [4]float32{1, 1, 1, 1})
-	s.EndFrame()
-}
-
-func BenchmarkReadbackFrame(bn *testing.B) {
-	b := dmabufBackend(bn)
-	px := make([]uint32, 1920*1080)
-	bigScene(b.Sink())
-	bn.ResetTimer()
-
-	for range bn.N {
-		bigScene(b.Sink())
-		_ = b.ReadFrame(px)
-	}
-}
-
-func BenchmarkDmabufFrame(bn *testing.B) {
-	b := dmabufBackend(bn)
-	imgs, err := b.NewDmabufImages(1920, 1080, 2, DRMFormatARGB8888, b.DmabufFormats()[0].Modifiers)
-	if err != nil {
-		bn.Fatal(err)
-	}
-	defer freePlanes(imgs)
-	bn.ResetTimer()
-
-	for i := range bn.N {
-		_ = b.UseDmabufImage(i % 2)
-		bigScene(b.Sink())
-	}
-}
-
 func TestBackend_UseDmabufImage(t *testing.T) {
 	b := dmabufBackend(t)
-	imgs, err := b.NewDmabufImages(1920, 1080, 2, DRMFormatARGB8888, b.DmabufFormats()[0].Modifiers)
+	imgs, err := b.NewDmabufImages(parityW, parityH, 2, DRMFormatARGB8888, b.DmabufFormats()[0].Modifiers)
 	require.NoError(t, err)
 	defer freePlanes(imgs)
-	px := make([]uint32, 1920*1080)
-	avg := func(f func(i int)) time.Duration {
-		f(0)
-		start := time.Now()
+	want := readbackScene(t, b, parityScene)
+	require.Error(t, b.UseDmabufImage(-2))
+	require.Error(t, b.UseDmabufImage(len(imgs)))
 
-		for i := range 30 {
-			f(i)
-		}
-
-		return time.Since(start) / 30
+	for i := range imgs {
+		require.NoError(t, b.UseDmabufImage(i))
+		parityScene(b.Sink())
+		require.ErrorIs(t, b.ReadFrame(want), ErrDmabufFrame)
 	}
-	dma := avg(func(i int) {
-		_ = b.UseDmabufImage(i % 2)
-		bigScene(b.Sink())
-	})
-	_ = b.UseDmabufImage(-1)
-	rb := avg(func(int) {
-		bigScene(b.Sink())
-		_ = b.ReadFrame(px)
-	})
-	t.Logf("1080p per frame: dmabuf %v, readback %v", dma, rb)
+
+	require.Equal(t, want, readbackScene(t, b, parityScene))
 }
 
 func TestBackend_DrmDevices(t *testing.T) {

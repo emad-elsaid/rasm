@@ -54,6 +54,7 @@ func DrawFilteredKids(n *Base, rd *Renderer, shown func(*Base) bool) {
 
 func drawTreeIn(n *Base, rd *Renderer) {
 	if c, ok := n.Widget.(TreeDrawer); ok {
+		rd.traceDraw(n)
 		c.DrawTree(rd)
 
 		return
@@ -67,6 +68,7 @@ func drawTreeIn(n *Base, rd *Renderer) {
 		}
 	}
 	if c, ok := n.Widget.(Drawer); ok {
+		rd.traceDraw(n)
 		scale := rd.TextScale
 		rd.TextScale = 1
 		if n.FontScale > 0 {
@@ -76,4 +78,13 @@ func drawTreeIn(n *Base, rd *Renderer) {
 		rd.TextScale = scale
 	}
 	DrawKids(n, rd)
+}
+
+func (rd *Renderer) traceDraw(n *Base) {
+	if rd.Ctx == nil {
+		return
+	}
+	if tr := rd.Ctx.Trace; tr != nil && tr.Draw != nil {
+		tr.Draw(n, rd.Clip)
+	}
 }

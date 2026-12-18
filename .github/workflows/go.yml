@@ -8,6 +8,49 @@ permissions:
   contents: read
 
 jobs:
+  review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .base
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Compare exported APIs
+        shell: bash
+        run: |
+          go install golang.org/x/exp/cmd/apidiff@v0.0.0-20261217223541-e6460879a3b2
+          module=$(go list -m)
+          (cd .base && apidiff -m -w "$RUNNER_TEMP/base.api" "$module")
+          apidiff -m "$RUNNER_TEMP/base.api" "$module" | tee "$RUNNER_TEMP/api.diff"
+          sed 's/^/    /' "$RUNNER_TEMP/api.diff" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check new shared state
+        run: BUI_BASE_DIR="$PWD/.base" go test ./internal/architecture -run TestGlobals -count=1
+      - name: Frame benchmark samples
+        shell: bash
+        run: |
+          bench() {
+            go test ./kit -run '^$' -bench '^BenchmarkFrame$' -benchmem -count=6 -benchtime=250ms
+          }
+          (cd .base && bench) > "$RUNNER_TEMP/base.txt"
+          bench | tee "$RUNNER_TEMP/frames.txt"
+          grep -q '^BenchmarkFrame/' "$RUNNER_TEMP/frames.txt"
+          if ! grep -q '^BenchmarkFrame/' "$RUNNER_TEMP/base.txt"; then
+            echo "::warning::Base has no frame samples; reporting current measurements only."
+          fi
+          go run golang.org/x/perf/cmd/benchstat@v0.0.0-20261209194708-331cfee220ce \
+            "$RUNNER_TEMP/base.txt" "$RUNNER_TEMP/frames.txt" | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frame-benchmarks
+          path: |
+            ${{ runner.temp }}/base.txt
+            ${{ runner.temp }}/frames.txt
+
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -42,15 +85,22 @@ jobs:
       - name: gofmt
         run: test -z "$(gofmt -l .)"
       - run: go mod tidy -diff
-      - run: go test ./...
-      - run: go test -race ./...
-      - run: go test -tags noanim ./...
+      - name: Require Vulkan validation on Mesa
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mesa-vulkan-drivers vulkan-validationlayers
+          export VK_DRIVER_FILES=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
+          test -f "$VK_DRIVER_FILES"
+          scripts/test ./gpu/backends/vulkan -run '^TestNewWithConfig$/^ValidationOptIn$'
+      - run: scripts/test --headless ./...
+      - run: scripts/test --headless -race ./...
+      - run: scripts/test --headless -tags noanim ./...
       - name: wasm build
         run: GOOS=js GOARCH=wasm go build ./...
       - name: 32-bit tests for bounds-sensitive packages
-        run: GOARCH=386 go test ./core ./gpu ./gpu/imbuf ./internal/...
+        run: GOARCH=386 scripts/test --headless ./core ./gpu ./gpu/imbuf ./internal/...
       - name: coverage
-        run: go test -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | tail -1
+        run: scripts/test --headless -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | tail -1
       - uses: actions/upload-artifact@v4
         with:
           name: coverage

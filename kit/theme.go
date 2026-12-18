@@ -149,14 +149,18 @@ func themeFrom(light int) {
 	themeChanged()
 }
 
-// SetTheme gives this context its own theme, so windows may differ.
-// Registered and custom themes stay process-wide; "dark" and "light"
-// are per context.
+// SetTheme pins a preset or a theme from the default registry to this context.
 func (ctx *Context) SetTheme(name string) bool {
+	return defaultThemes.Apply(ctx, name)
+}
+
+// Apply pins a palette and its text settings to ctx without changing process defaults.
+func (r *ThemeRegistry) Apply(ctx *Context, name string) bool {
 	if ctx == nil {
 		return false
 	}
 	var t Theme
+	var text *themeDef
 
 	switch {
 	case strings.EqualFold(name, "dark"):
@@ -164,22 +168,16 @@ func (ctx *Context) SetTheme(name string) bool {
 	case strings.EqualFold(name, "light"):
 		t = theme.LightTheme
 	default:
-		themeMu.Lock()
-		var found *themeDef
-
-		for _, d := range registeredThemes {
-			if strings.EqualFold(d.name, name) {
-				found = d
-				break
-			}
-		}
-		themeMu.Unlock()
+		found := r.lookup(name)
 		if found == nil {
 			return false
 		}
 		t = materializeTheme(found)
+		text = found
 	}
 	ctx.Theme = &t
+	ctx.style.palette = &t
+	ctx.style.text = text
 	ctx.themeSeen = int32(ThemeGen())
 	MeasureReset()
 	ctx.LayoutDirty = true

@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+
+mode=strict
+case "${1:-}" in
+  --headless) shift; mode=headless; unset DISPLAY WAYLAND_DISPLAY ;;
+  --live) shift; export BUI_LIVE_X11=1
+    export VK_INSTANCE_LAYERS="VK_LAYER_KHRONOS_validation${VK_INSTANCE_LAYERS:+:$VK_INSTANCE_LAYERS}"
+    set -- "$@" ./kit/host/x11 ./kit/host/wayland ./gpu/backends/gl ./gpu/backends/vulkan \
+      ./kit/app ./kit/host ./cmd/regiondemo ;;
+esac
+if (($# == 0)); then set -- ./...; fi
+
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+status=0
+go test -count=1 -json "$@" >"$log" || status=$?
+if ((status != 0)); then
+  jq -r 'select(.Output) | .Output | rtrimstr("\n")' "$log" >&2
+fi
+
+jq -sr --arg mode "$mode" '
+  ([.[] | select(.Test and .Action == "pass")] | length) as $passed |
+  ([.[] | select(.Test and .Action == "fail")] | length) as $failed |
+  ([.[] | select(.Test)] | group_by(.Package,.Test)) as $groups |
+  [$groups[] | select(any(.Action == "skip")) |
+    ([.[] | .Output? // empty | select(test("^\\s+.*\\.go:[0-9]+:"))] | last // "no reason given") as $reason |
+    "SKIP \(.[0].Package)/\(.[0].Test): \($reason | gsub("^\\s+|\\s+$";""))"
+  ] as $skips |
+  [.[] | .Output? // empty | select(test("Validation Error:|vulkan error "))] as $errors |
+  [.[] | select(.Output == "testing: warning: no tests to run\n") | .Package] as $empty |
+  ($skips[] | if env.GITHUB_ACTIONS then "::warning::" + . else . end), $errors[],
+  "Tests and subtests: \($passed) passed, \($failed) failed, \($skips|length) skipped, \($errors|length) validation errors",
+  if $passed == 0 then error("no tests passed")
+  elif $mode == "strict" and ($empty|length) > 0 then error("no matching tests in \($empty|join(", "))")
+  elif ($errors|length) > 0 then error("Vulkan validation failed")
+  elif ($skips|length) > 0 and $mode == "strict" then error("incomplete verification")
+  else empty end
+' "$log"
+exit "$status"

@@ -115,6 +115,9 @@ func keyModsMatch(mods int, k *KeyBinding) bool {
 
 // inputEntry marks the undo scope and notifies the host of changes after dispatch.
 func (ctx *Context) inputEntry(call func() int) int {
+	if ctx.Trace != nil {
+		defer ctx.Trace.enter(PhaseInput)()
+	}
 	ctx.InInput++
 	r := call()
 	ctx.InInput--
@@ -137,6 +140,20 @@ func (ctx *Context) hitAll(x, y int) *Base {
 	}
 
 	return ctx.viewport.hit(ctx.Root, x, y)
+}
+
+// InspectAt picks the deepest visible node, including noninteractive labels and containers.
+func (ctx *Context) InspectAt(x, y int) *Base {
+	for _, p := range slices.Backward(ctx.Popups) {
+		if n := deepest(p, x, y); n != nil {
+			return n
+		}
+	}
+	if header := ctx.Header(); header != nil && header.Contains(x, y) {
+		return deepest(header, x, y)
+	}
+
+	return ctx.viewport.deepest(ctx.Root, x, y)
 }
 
 // deepest finds the deepest visible node, including noninteractive nodes.
@@ -850,7 +867,7 @@ func (ctx *Context) insidePopup(x, y int) bool {
 func (ctx *Context) dispatchPress(target *Base, x, y, mods int) {
 	e := ctx.makeEvent(target, x, y, mods)
 
-	now := Now()
+	now := ctx.Now()
 	dblPx := doubleClickPx
 	if mods&FromTouch != 0 {
 		dblPx = Unit() // a finger lands wider

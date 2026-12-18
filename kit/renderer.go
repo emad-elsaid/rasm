@@ -80,7 +80,7 @@ func (rd *Renderer) Sample(x, y int) (uint32, bool) {
 func (rd *Renderer) BeginFrame(r *gpu.Raster, w, h int) {
 	rd.R = r
 	if r != nil {
-		r.SetFont(FontFamily(), textFlags(false))
+		r.SetFont(rd.FontFamily(), textFlags(false))
 	}
 	rd.measureText = r.MeasureTextFunc()
 	rd.stack = rd.stack[:0]
@@ -157,7 +157,30 @@ func (rd *Renderer) FontSize() float32 {
 		ts = 1
 	}
 
-	return FloorF(settingsNow().fontPoints*rd.Scale()*ts + 0.5)
+	points := FontSizePoints()
+	if text := rd.Ctx.themeText(); text != nil && text.fontSize > 0 {
+		points = ClampF(text.fontSize, 6, 48)
+	}
+
+	return FloorF(points*rd.Scale()*ts + 0.5)
+}
+
+// FontFamily returns the context's selected family or the shared default.
+func (rd *Renderer) FontFamily() string {
+	if text := rd.Ctx.themeText(); text != nil && text.fontSet {
+		return text.fontFamily
+	}
+
+	return FontFamily()
+}
+
+// TextShadow reports whether this context's text uses shadows.
+func (rd *Renderer) TextShadow() bool {
+	if text := rd.Ctx.themeText(); text != nil && text.shadow >= 0 {
+		return text.shadow != 0
+	}
+
+	return TextShadow()
 }
 
 // LineHeight returns the line spacing in pixels.
@@ -172,7 +195,7 @@ func (rd *Renderer) TextBaseline(r Rect) float32 {
 
 // TextWidth returns the width in pixels, using an estimate if measurement fails.
 func (rd *Renderer) TextWidth(s string, bold bool) float32 {
-	family, flags, size := settingsNow().fontFamily, textFlags(bold), rd.FontSize()
+	family, flags, size := rd.FontFamily(), textFlags(bold), rd.FontSize()
 	var w float32
 	var ok bool
 
@@ -246,12 +269,12 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 
 // TextOut draws the shadow and text at whole-pixel coordinates without fitting to a box.
 func (rd *Renderer) TextOut(x, baseline float32, s string, color [4]uint8, bold bool) {
-	family, flags := settingsNow().fontFamily, textFlags(bold)
+	family, flags := rd.FontFamily(), textFlags(bold)
 	px := FloorF(x + 0.5)
 	py := FloorF(baseline + 0.5)
 	c := RGBA(color)
 	// Both shadow styles use filtering.
-	if TextShadow() && (rd.Shadow == 1 || rd.Shadow == 3) {
+	if rd.TextShadow() && (rd.Shadow == 1 || rd.Shadow == 3) {
 		rd.R.SetFont(family, flags|gpu.FontShadow)
 		sc := [4]float32{0, 0, 0, 0.5 * c[3]}
 		rd.R.DrawText(px, py+1, s, rd.FontSize(), sc)

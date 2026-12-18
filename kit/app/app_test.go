@@ -130,6 +130,30 @@ func TestNewApp(t *testing.T) {
 }
 
 func TestNewAppWith(t *testing.T) {
+	t.Run("OwnedResources", func(t *testing.T) {
+		cache := kit.NewImageCache()
+		defer cache.Exit()
+		theme := *kit.ActiveTheme()
+		a := app.NewAppWith("Isolated", [2]int{160, 80}, app.AppOpts{
+			Images: cache, Theme: &theme,
+			NewWindow: func(_ string, c *kit.Context, _, _ int) (kit.HostWindow, error) {
+				require.Same(t, cache, c.ImageCache())
+				require.Equal(t, &theme, c.ThemeSnapshot())
+				require.NotSame(t, &theme, c.ThemeSnapshot())
+
+				return &testHostWindow{}, nil
+			},
+		})
+		defer a.Close()
+		require.Positive(t, a.Render(160, 80, true))
+		require.Same(t, cache, a.Ctx.ImageCache())
+		require.Same(t, &theme, a.Ctx.ThemeSnapshot())
+		child := kit.NewContext(nil)
+		defer child.Free()
+		window, err := a.Ctx.NewWindow("Child", child, 80, 40)
+		require.NoError(t, err)
+		window.Free()
+	})
 	t.Run("AppLifecycleHeadless", func(t *testing.T) {
 		a := app.NewAppWith("Test", [2]int{320, 240}, app.AppOpts{})
 		require.NotNil(t, a)

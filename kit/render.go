@@ -27,11 +27,17 @@ func (ctx *Context) Configure(w, h int) bool {
 
 // NeedsRender reports whether layout or drawing is pending.
 func (ctx *Context) NeedsRender() bool {
-	return ctx.LayoutDirty || ctx.FullDirty || len(ctx.Dirty) > 0
+	ctx.imageMu.Lock()
+	defer ctx.imageMu.Unlock()
+
+	return ctx.LayoutDirty || ctx.FullDirty || len(ctx.Dirty) > 0 || len(ctx.pending) > 0
 }
 
 // Render draws into r and returns the number of regions drawn.
 func (ctx *Context) Render(r *gpu.Raster, w, h int, full bool) int {
+	if ctx.Trace != nil {
+		defer ctx.Trace.enter(PhaseFrame)()
+	}
 	ctx.adoptTheme()
 	frame := newRenderFrame(ctx, r, w, h)
 	ctx.RD.pushFrame(frame.renderer)
@@ -45,10 +51,13 @@ func (ctx *Context) Render(r *gpu.Raster, w, h int, full bool) int {
 
 func (ctx *Context) renderFrame(frame *renderFrame, full bool) int {
 	r, w, h := frame.raster, frame.width, frame.height
-	tickImages(ctx)
-	if !anim.HostClock() {
-		anim.Tick(Now()) // Advance animations when the kit owns the clock.
+	if !ctx.virtualTime() {
+		tickImages(ctx)
+		if !anim.HostClock() {
+			anim.Tick(Now())
+		}
 	}
+	ctx.flushImageDamage()
 	ctx.animStep()
 	ctx.touchFrame() // a fling's step (it scrolls: before the layout)
 
@@ -75,12 +84,17 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) int {
 		return 0
 	}
 
-	ImageFrameBegin() // a drawn frame: the image cache ages one generation
+	return ctx.paintFrame(frame)
+}
+
+func (ctx *Context) paintFrame(frame *renderFrame) int {
+	r, w, h := frame.raster, frame.width, frame.height
+	ctx.ImageCache().FrameBegin()
 	r.BeginFrame(w, h)
 	var regions int
 	if ctx.FullDirty {
 		ctx.drawRegion(frame, R(0, 0, w, h))
-		r.EndFrame()
+		ctx.finishFrame(r, Rect{}, true)
 		regions = 1
 	} else {
 		bbox := ctx.Dirty[0]
@@ -94,7 +108,7 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) int {
 			}
 			bbox = rectUnion(bbox, d)
 		}
-		r.EndFrameRegion(bbox.Xmin, bbox.Ymin, bbox.W(), bbox.H())
+		ctx.finishFrame(r, bbox, false)
 		regions = len(ctx.Dirty)
 		ctx.checkDamage(frame)
 	}
@@ -110,6 +124,17 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) int {
 	}
 
 	return regions
+}
+
+func (ctx *Context) finishFrame(r *gpu.Raster, bounds Rect, full bool) {
+	if ctx.Trace != nil {
+		defer ctx.Trace.enter(PhaseSubmit)()
+	}
+	if full {
+		r.EndFrame()
+	} else {
+		r.EndFrameRegion(bounds.Xmin, bounds.Ymin, bounds.W(), bounds.H())
+	}
 }
 
 func (ctx *Context) runFrameCallbacks() {
@@ -144,6 +169,12 @@ func rectUnion(a, b Rect) Rect {
 
 // drawRegion paints the clipped root below the header, scrollbar and popups.
 func (ctx *Context) drawRegion(frame *renderFrame, rect Rect) {
+	if tr := ctx.Trace; tr != nil {
+		defer tr.enter(PhasePaint)()
+		if tr.Region != nil {
+			tr.Region(rect)
+		}
+	}
 	imagePassBegin(ctx, rect)
 	w, h := frame.width, frame.height
 	rd := frame.renderer

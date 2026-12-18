@@ -18,16 +18,17 @@ func saveThemeState(t testing.TB) {
 	name := ThemeName()
 	theme, light := ActiveTheme(), ThemeIsLight()
 	marked, def := themeMarked.Load(), activeDef
-	themes := append([]*themeDef(nil), registeredThemes...)
-	added, ignored, text, settings := themeAdded, themeIgnored, appliedText, settingsNow()
+	themes, text, settings := defaultThemes, appliedText, settingsNow()
+	defaultThemes = &ThemeRegistry{onRegister: themes.onRegister}
+	defaultThemes.defs = append(defaultThemes.defs, themes.defs...)
+	defaultThemes.added, defaultThemes.ignored = themes.Added(), themes.Ignored()
 	t.Cleanup(func() {
 		setActiveTheme(*theme)
 		setThemeName(name)
 		themeLight.Store(light)
 		themeMarked.Store(marked)
 		activeDef = def
-		registeredThemes = themes
-		themeAdded, themeIgnored, appliedText = added, ignored, text
+		defaultThemes, appliedText = themes, text
 		currentSettings.Store(settings)
 		themeChanged()
 	})

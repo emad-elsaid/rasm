@@ -106,7 +106,7 @@ func (c *CustomState) RequestFrame(delay time.Duration) {
 
 		return
 	}
-	now := Now()
+	now := ctx.Now()
 	at := now + min(delay, math.MaxInt64-now)
 	if c.wakeAt == 0 || at < c.wakeAt {
 		c.wakeAt = at
@@ -248,7 +248,7 @@ func (ctx *Context) nextFrameWake() time.Duration {
 func (ctx *Context) wakeFrames() bool {
 	redraw := false
 
-	now := Now() + 2*time.Millisecond
+	now := ctx.wakeLimit()
 	for _, c := range ctx.ownCustoms() {
 		if c.wakeAt > 0 && c.wakeAt <= now && c.node.Ctx() == ctx {
 			c.wakeAt = 0
@@ -260,9 +260,15 @@ func (ctx *Context) wakeFrames() bool {
 	return redraw
 }
 
+func (ctx *Context) wakeLimit() time.Duration {
+	now := ctx.Now()
+
+	return now + min(2*time.Millisecond, math.MaxInt64-now)
+}
+
 // customFrames runs requested frames and refreshes new or resized widgets.
 func (ctx *Context) customFrames() {
-	now := Now() + 2*time.Millisecond
+	now := ctx.wakeLimit()
 
 	for _, c := range ctx.ownCustoms() {
 		if !customRegistered(c) {

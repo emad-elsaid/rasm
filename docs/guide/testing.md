@@ -60,6 +60,104 @@ require.True(t, clicked)
 button; set `ctx.NextButton` before the call for another button. `ctx.Key(text,
 keysym, mods)` and `ctx.Wheel(x, y, delta, mods)` cover the rest.
 
+## Check for skipped tests
+
+Use `scripts/test` from the repository root with Bash and `jq`. It disables
+test caching, prints skipped test names and reasons, and fails on Go failures,
+Vulkan validation errors, no passing tests or unexpected skips.
+
+```bash
+scripts/test --headless ./...   # report skips without requiring a display
+scripts/test --live             # strict desktop, app, host and GPU checks
+scripts/test ./gpu/backends/vulkan -run '^TestNewWithConfig$/^ValidationOptIn$'
+```
+
+The live run requires X11, Wayland and the Khronos Vulkan validation layer
+(`vulkan-validation-layers` on Arch, `vulkan-validationlayers` on Ubuntu).
+It enables `BUI_LIVE_X11=1` and Vulkan validation. Keep the display awake.
+Headless success covers only executed tests. Check skip reasons, address
+missing prerequisites and rerun the affected tests in strict mode.
+
+## Record and replay interactions
+
+`kit/coretest` drives a bound tree with a virtual clock and an in-memory
+clipboard. `New` lays out the tree immediately. Use session methods to record
+input, and `Frame` wherever the test needs a full raster:
+
+```go
+field := text.New("", "", text.Opt{})
+s := coretest.New(column.New(column.Opt{}, field), 320, 100)
+defer s.Close()
+s.Frame()
+s.Click(field.X+field.W/2, field.Y+field.H/2, 0)
+require.Same(t, field.BaseWidget(), s.Focus())
+s.SetClipboard("hello")
+s.Key("", "v", kit.Ctrl)
+s.KeyRelease("v", kit.Ctrl)
+s.Advance(50 * time.Millisecond)
+s.Resize(400, 120)
+want := s.Frame()
+
+data, err := json.Marshal(s.Recording())
+require.NoError(t, err)
+var trace coretest.Recording
+require.NoError(t, json.Unmarshal(data, &trace))
+
+fresh := text.New("", "", text.Opt{})
+got, err := trace.Replay(column.New(column.Opt{}, fresh))
+require.NoError(t, err)
+defer got.Close()
+require.Equal(t, "hello", fresh.Edit.Text)
+require.Equal(t, want.Pixels(), got.Frames[1].Pixels())
+```
+
+`Recording()` snapshots the initial size and ordered actions, including
+frame boundaries. Each `Frame()` retains a separate raster in `Frames`;
+the JSON contains only inputs, including typed and pasted text. Replay
+trusted fixtures on a fresh tree with the same initial state and callbacks.
+Direct changes through `s.Ctx` and application state are outside the trace.
+
+Use `Press`, `Motion`, `Release` and `Cancel` for drags, or `Button` for
+extra buttons. `Touch` takes `(id, phase, x, y, mods)` and timestamps the
+contact automatically. `CancelTouches`, `Wheel`, `Scroll`, `ScrollPx`,
+`SetScrollPhase`, `Magnify` and `Rotate` cover gestures.
+
+`Now()` starts at one second. Only `Advance` moves time, running due host
+timers in deadline order, then registration order for ties. Durations in
+JSON are nanoseconds. Call `Frame` explicitly after advancing to draw the
+new state. Each session owns a private image cache. Virtual time drives input,
+touch, scheduled widget callbacks and local transitions. Session frames do not
+advance real-time media or the process-wide motion timeline.
+
+## Frame performance
+
+Keep correctness tests in `name_test.go` and benchmarks in `name_bench_test.go`.
+Both require `name.go` in the same directory. Use `-run '^$'` to run only benchmarks.
+
+```bash
+go test ./kit/host/wayland -run '^$' -bench '^BenchmarkWaylandPresent$' -benchtime=200x
+go test ./gpu/backends/vulkan -run '^$' -bench . -benchmem
+```
+
+For a frame comparison:
+
+```bash
+go test ./kit -run '^$' -bench '^BenchmarkFrame$' -benchmem -count=10 > before.txt
+# Repeat after the change, writing after.txt.
+go run golang.org/x/perf/cmd/benchstat@v0.0.0-20261209194708-331cfee220ce before.txt after.txt
+```
+
+Use the same toolchain and idle machine for both runs. The suite exercises idle
+frames, 1,000 buttons, 64 nested containers, scrolling, typing, menus, movement
+and a changing dashboard. It includes trace overhead. `p95-ns` samples the last
+1,024 frames at most. `px/op` counts painted area including overlap.
+`commands/sample` measures a separate untimed command-stream frame.
+
+The hard budgets are deterministic: no layout, paint or submission on an idle
+frame, and only 64 painted pixels for an isolated 8×8 invalidation. Review
+timing and allocation changes in the pull request comparison.
+Use `s.Ctx.Now()` in time-dependent callbacks.
+
 ## Sample pixels
 
 ```go
