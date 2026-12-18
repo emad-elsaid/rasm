@@ -71,6 +71,45 @@ Each `::: example` block embeds a live canvas that runs
 does only that step. Every started example keeps its own Go runtime and heap for the life of the page
 (tens of MB each), which is why the canvases only start on approach.
 
+## Test dependencies
+
+From the repository root, run `scripts/test --all` for all seven local
+correctness suites on Linux x86-64. These packages are for contributors.
+Building a normal app does not require Xvfb, Sway, 32-bit Mesa or a C compiler.
+
+Use Go 1.27.5 or newer and Bash. Go's race detector needs `CGO_ENABLED=1`
+and a working C compiler.
+
+**Arch Linux** (enable `multilib` for the 32-bit tests):
+
+```bash
+sudo pacman -S --needed gcc jq noto-fonts-cjk noto-fonts-emoji \
+  mesa vulkan-icd-loader vulkan-swrast vulkan-validation-layers shaderc spirv-tools glslang \
+  lib32-mesa lib32-libglvnd xorg-server-xvfb xorg-xauth sway wayland-utils
+```
+
+**Ubuntu** (enable `i386` for the 32-bit tests):
+
+```bash
+sudo dpkg --add-architecture i386
+sudo apt update
+sudo apt install build-essential jq fonts-noto-cjk fonts-noto-color-emoji \
+  libvulkan1 mesa-vulkan-drivers vulkan-validationlayers glslc spirv-tools glslang-tools \
+  libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri \
+  libegl1:i386 libegl-mesa0:i386 libgles2:i386 libgl1-mesa-dri:i386 \
+  xvfb xauth sway wayland-utils
+```
+
+`scripts/virtual-desktop -race` starts and stops its own Xvfb and Sway.
+The native suite also needs an awake desktop with X11 (or XWayland) and
+Wayland, a Vulkan 1.3 driver with DMA-BUF support, and access to `/dev/dri`
+and `/dev/udmabuf`. See the [testing guide](docs/guide/testing.md#run-all-local-suites)
+for individual commands and skip reporting.
+
+To remove Xvfb and Sway **only if installed solely for testing**, use
+`sudo pacman -R xorg-server-xvfb sway` on Arch or `sudo apt remove xvfb sway`
+on Ubuntu. Keep Sway if it runs your desktop.
+
 ## Why
 
 - One toolchain: no CMake, no gcc, no cross-compile pain; `GOOS` just works

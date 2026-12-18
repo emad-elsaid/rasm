@@ -13,13 +13,15 @@ run_suite() {
   summary+=("$result  $name  ${counts:-no test results}")
 }
 
+setup='See README.md → Test dependencies (Arch Linux and Ubuntu).'
+for tool in go jq; do
+  command -v "$tool" >/dev/null || { echo "Required tool missing: $tool. $setup" >&2; exit 1; }
+done
+
 mode=strict
 case "${1:-}" in
   --all)
     (($# == 1)) || { echo "Usage: scripts/test --all" >&2; exit 2; }
-    for tool in go jq; do
-      command -v "$tool" >/dev/null || { echo "Required tool missing: $tool" >&2; exit 1; }
-    done
     log=$(mktemp)
     trap 'rm -f "$log"' EXIT
     status=0
@@ -33,6 +35,7 @@ case "${1:-}" in
     run_suite live "$0" --live
     echo "=== Local correctness summary ==="
     printf '%s\n' "${summary[@]}"
+    if ((status)); then echo "$setup" >&2; fi
     exit "$status" ;;
   --386)
     (($# == 1)) || { echo "Usage: scripts/test --386" >&2; exit 2; }
@@ -43,7 +46,7 @@ case "${1:-}" in
     mode=${1#--}
     shift
     for tool in glslc spirv-dis spirv-val glslangValidator; do
-      command -v "$tool" >/dev/null || { echo "Required GPU validator missing: $tool (see docs/guide/testing.md)" >&2; exit 1; }
+      command -v "$tool" >/dev/null || { echo "Required GPU validator missing: $tool. $setup" >&2; exit 1; }
     done
     export VK_INSTANCE_LAYERS="VK_LAYER_KHRONOS_validation${VK_INSTANCE_LAYERS:+:$VK_INSTANCE_LAYERS}"
     export VK_LAYER_SETTINGS_PATH="$PWD/scripts" MESA_DEBUG=context
@@ -70,7 +73,7 @@ esac
 if (($# == 0)); then set -- ./...; fi
 
 log=$(mktemp)
-trap 'rm -f "$log"' EXIT
+trap 'if (($?)); then echo "$setup" >&2; fi; rm -f "$log"' EXIT
 status=0
 go test -count=1 -json "$@" >"$log" || status=$?
 if ((status != 0)); then

@@ -78,15 +78,17 @@ Then open the local URL VitePress prints. `npm run build` produces
 
 ## Verify the source
 
+Install the [test dependencies](./testing.md#run-all-local-suites) for the
+full Linux suite, then run from the repository root:
+
 ```bash
 go build ./...
-go test ./... -skip Live
-go test -race ./... -skip Live
+scripts/test --all
 go vet ./...
 ```
 
-Omit `-skip Live` to include live display tests, which skip when their required
-display or driver is unavailable.
+For a display-free run, use `scripts/test --headless ./...` and inspect the
+reported skips.
 
 ## Next
 
