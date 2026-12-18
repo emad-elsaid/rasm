@@ -207,6 +207,56 @@ func diffRect(a, b []uint32, width, x0, y0, x1, y1 int) (bad, gross, maxd int) {
 }
 
 func TestRaster_AttachSink(t *testing.T) {
+	t.Run("DetachDuringScissor", func(t *testing.T) {
+		r := NewRaster(64, 64)
+		r.AttachSink(&FuncSink{ScissorFunc: func(_, _, _, _ int) { r.DetachSink() }})
+		r.Triangles(make([][2]float32, 3), make([][4]float32, 3))
+		require.False(t, r.SinkAttached())
+	})
+
+	t.Run("DetachDuringWidget", func(t *testing.T) {
+		r := NewRaster(64, 64)
+		r.AttachSink(&FuncSink{BorrowTriangles: true, TrianglesFunc: func(_ [][2]float32, _ [][4]float32) {
+			r.DetachSink()
+		}})
+		red := [4]float32{1, 0, 0, 1}
+		r.Widget(0, 0, 32, 16, 4, CornerAll, &red, nil, &red, 1, &red)
+		require.False(t, r.SinkAttached())
+	})
+
+	t.Run("RetainedTriangles", func(t *testing.T) {
+		r := NewRaster(64, 64)
+		var first [][2]float32
+		var colors [][4]float32
+		r.AttachSink(&FuncSink{TrianglesFunc: func(co [][2]float32, col [][4]float32) {
+			if first == nil {
+				first, colors = co, col
+			}
+		}})
+		red := [4]float32{1, 0, 0, 1}
+		r.FillRect(1, 2, 8, 8, red)
+		r.FillRect(9, 10, 8, 8, [4]float32{0, 0, 1, 1})
+		require.Equal(t, [2]float32{1, 2}, first[0])
+		require.Equal(t, red, colors[0])
+	})
+
+	t.Run("BorrowedTrianglesSurviveNestedDraw", func(t *testing.T) {
+		r := NewRaster(64, 64)
+		calls := 0
+		red := [4]float32{1, 0, 0, 1}
+		r.AttachSink(&FuncSink{BorrowTriangles: true, TrianglesFunc: func(co [][2]float32, col [][4]float32) {
+			calls++
+			if calls == 2 {
+				r.FillRect(9, 10, 8, 8, [4]float32{0, 0, 1, 1})
+				require.Equal(t, [2]float32{1, 2}, co[0])
+				require.Equal(t, red, col[0])
+			}
+		}})
+		r.FillRect(0, 0, 8, 8, red)
+		r.FillRect(1, 2, 8, 8, red)
+		require.Equal(t, 3, calls)
+	})
+
 	t.Run("StreamParity", func(t *testing.T) {
 		const W, H = 480, 400
 		cpu := NewRaster(W, H)

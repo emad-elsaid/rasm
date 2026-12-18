@@ -8,6 +8,7 @@ package vulkan
 
 import (
 	"fmt"
+	"os"
 	"unsafe"
 
 	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
@@ -379,7 +380,9 @@ func (b *Backend) uploadVertices(data []byte) error {
 		return nil
 	}
 	if len(data) > b.vboCap {
-		if err := b.createVertexBuffer(len(data)); err != nil {
+		page := os.Getpagesize()
+		size := max(len(data), (len(data)+page-1)&-page)
+		if err := b.createVertexBuffer(size); err != nil {
 			return err
 		}
 	}
@@ -429,7 +432,7 @@ func (b *Backend) createVertexBuffer(size int) error {
 	if res := a.mapMemory(b.dev, b.vboMem, 0, ^uint64(0), 0, &b.vboPtr); res != 0 {
 		return fmt.Errorf("vulkan: map vertex memory: %d", res)
 	}
-	b.vboCap = int(req.Size)
+	b.vboCap = size
 
 	return nil
 }

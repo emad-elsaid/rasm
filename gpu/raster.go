@@ -19,6 +19,9 @@ const (
 	CornerAll         = 15
 )
 
+// Limit retained scratch per buffer after a burst without restricting the draw.
+const maxScratchBytes = 1 << 20
+
 // Raster draws into a software frame or forwards primitives to an attached sink.
 type Raster struct {
 	cpu        *software.Frame
@@ -39,8 +42,8 @@ type Raster struct {
 
 	// stream mode: when non-nil, drawing operations emit geometry to the
 	// sink instead of pixels, the GPU backend seam (gpu/stream.go).
-	sink Sink
-	clip *sinkClip
+	sink   Sink
+	stream *sinkState
 }
 
 // paint is a color packed for the frame's alpha mode.
@@ -177,7 +180,7 @@ func (r *Raster) BeginFrame(width, height int) {
 	}
 	r.resetClip()
 	if r.sink != nil {
-		r.clip.valid = false
+		r.stream.valid = false
 		r.sink.BeginFrame(r.w, r.h)
 	}
 }
@@ -318,7 +321,7 @@ func (r *Raster) SetClip(x, y, w, h int) {
 		r.cy1 = clampi(addSat(y, h), 0, r.h)
 	}
 	if r.sink != nil {
-		r.clip.valid = false
+		r.stream.valid = false
 		r.emitClip()
 	}
 }

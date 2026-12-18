@@ -108,6 +108,7 @@ func New() *Recorder {
 			r.ops = append(r.ops, Op{Kind: ClearRect, Rect: [4]int{x, y, w, h}, Color: rgba})
 		},
 
+		BorrowTriangles: true,
 		TrianglesFunc: func(co [][2]float32, colors [][4]float32) {
 			r.ops = append(r.ops, Op{
 				Kind:   Triangles,

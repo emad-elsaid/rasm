@@ -13,6 +13,33 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestBackend_UploadVertices(t *testing.T) {
+	back, err := New()
+	if err != nil {
+		t.Skipf("no headless Vulkan device: %v", err)
+	}
+	defer back.Close()
+	s := back.Sink()
+	s.BeginFrame(16, 16)
+	s.ClearRect(0, 0, 16, 16, [4]float32{1, 0, 0, 1})
+	s.EndFrame()
+	require.NoError(t, back.Err())
+	require.Zero(t, back.vbo)
+
+	for _, count := range []int{3, 6, 3000} {
+		s.BeginFrame(16, 16)
+		s.Triangles(make([][2]float32, count), make([][4]float32, count))
+		previous := back.vboPtr
+		s.EndFrame()
+		require.NoError(t, back.Err())
+		require.NotNil(t, back.vboPtr)
+		require.GreaterOrEqual(t, back.vboCap, len(back.batch.Data()))
+		if count == 6 {
+			require.Equal(t, previous, back.vboPtr)
+		}
+	}
+}
+
 // TestBackend_Resize renders frames of different sizes through one backend:
 // the target, readback buffer and command buffer are recreated and reused.
 func TestBackend_Resize(t *testing.T) {

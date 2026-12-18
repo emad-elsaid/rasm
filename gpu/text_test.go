@@ -414,6 +414,17 @@ func TestInterFont(t *testing.T) {
 }
 
 func TestDefaultFont(t *testing.T) {
+	t.Run("CallerOwned", func(t *testing.T) {
+		first, err := DefaultFont()
+		require.NoError(t, err)
+		original := first[0]
+		first[0] ^= 0xff
+		second, err := DefaultFont()
+		require.NoError(t, err)
+		require.Equal(t, original, second[0])
+		require.Equal(t, original, interFont().src[0])
+	})
+
 	t.Run("BUIFontOverridesDefaultFace", func(t *testing.T) {
 		data, err := DefaultFont()
 		require.NoError(t, err)

@@ -21,10 +21,6 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
 )
 
-const (
-	defaultVertexBytes = 1 << 20
-)
-
 // fenceTimeout bounds GPU waits so a hung device fails over.
 const fenceTimeout = 2 * time.Second
 
@@ -286,17 +282,18 @@ func (b *Backend) openDevice() error {
 // uploaded as a texture, exactly as the GL backend does it.
 func (b *Backend) initSink() {
 	b.sink = &gpu.FuncSink{
-		BeginFrameFunc: b.beginFrame,
-		ScissorFunc:    b.batch.Scissor,
-		ClearRectFunc:  b.batch.Clear,
-		TrianglesFunc:  b.batch.Triangles,
-		LinesFunc:      b.batch.Lines,
-		PointsFunc:     b.batch.Points,
-		FontFunc:       b.batch.SetFont,
-		ImageFunc:      b.drawImage,
-		MeshFunc:       b.drawMesh,
-		EndFrameFunc:   b.endFrame,
-		SampleFunc:     b.sample,
+		BeginFrameFunc:  b.beginFrame,
+		ScissorFunc:     b.batch.Scissor,
+		ClearRectFunc:   b.batch.Clear,
+		TrianglesFunc:   b.batch.Triangles,
+		BorrowTriangles: true,
+		LinesFunc:       b.batch.Lines,
+		PointsFunc:      b.batch.Points,
+		FontFunc:        b.batch.SetFont,
+		ImageFunc:       b.drawImage,
+		MeshFunc:        b.drawMesh,
+		EndFrameFunc:    b.endFrame,
+		SampleFunc:      b.sample,
 	}
 	if b.textAvail {
 		b.sink.TextFunc = b.drawText

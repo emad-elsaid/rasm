@@ -43,13 +43,11 @@ func (b *Backend) init() error {
 	b.blank = blank
 	b.markDirty(blank, []byte{255, 255, 255, 255})
 
-	// preallocate the frame's vertex buffer; uploadVertices only grows it
-	size := b.vboMin
-	if size <= 0 {
-		size = defaultVertexBytes
+	if b.vboMin > 0 {
+		return b.createVertexBuffer(b.vboMin)
 	}
 
-	return b.createVertexBuffer(size)
+	return nil
 }
 
 // The shared graphics pipeline requires identical dependencies on every render target.

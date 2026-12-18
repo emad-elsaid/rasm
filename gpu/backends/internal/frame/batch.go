@@ -65,6 +65,9 @@ type Builder struct {
 // Begin starts a frame of w x h pixels and resets the clip.
 func (b *Builder) Begin(w, h int) {
 	b.w, b.h = max(w, 0), max(h, 0)
+	if len(b.data) != 0 && len(b.data) < cap(b.data)/4 {
+		b.data = nil
+	}
 	b.data = b.data[:0]
 	b.draws = b.draws[:0]
 	b.scissor, b.clipped = [4]int{}, false
@@ -147,6 +150,8 @@ func (b *Builder) Triangles(co [][2]float32, colors [][4]float32) {
 	if n < 3 {
 		return
 	}
+
+	b.reserve(n)
 
 	d := b.draw(BlankTexture)
 	for i := range n {
@@ -274,13 +279,14 @@ func (b *Builder) TextQuad(box [4]float32, color [4]float32, tex int) {
 func (b *Builder) Sink() gpu.Sink {
 	if b.sink == nil || b.sink.BeginFrameFunc == nil {
 		b.sink = &gpu.FuncSink{
-			BeginFrameFunc: b.Begin,
-			ScissorFunc:    b.Scissor,
-			ClearRectFunc:  b.Clear,
-			TrianglesFunc:  b.Triangles,
-			LinesFunc:      b.Lines,
-			PointsFunc:     b.Points,
-			FontFunc:       b.SetFont,
+			BeginFrameFunc:  b.Begin,
+			ScissorFunc:     b.Scissor,
+			ClearRectFunc:   b.Clear,
+			TrianglesFunc:   b.Triangles,
+			BorrowTriangles: true,
+			LinesFunc:       b.Lines,
+			PointsFunc:      b.Points,
+			FontFunc:        b.SetFont,
 		}
 	}
 
@@ -351,6 +357,20 @@ func (b *Builder) draw(tex int) *Draw {
 	})
 
 	return &b.draws[len(b.draws)-1]
+}
+
+func (b *Builder) reserve(vertices int) {
+	if vertices <= (cap(b.data)-len(b.data))/VertexBytes || vertices > (math.MaxInt-len(b.data))/VertexBytes {
+		return
+	}
+	need := len(b.data) + vertices*VertexBytes
+	// Double small batches, then taper toward 25% headroom on large frames.
+	const growthBytes = 1 << 20
+	current := cap(b.data)
+	size := max(need, current+min(current, max(growthBytes, current/4)))
+	data := make([]byte, len(b.data), size)
+	copy(data, b.data)
+	b.data = data
 }
 
 func (b *Builder) vertex(x, y, u, v float32, c [4]float32) {

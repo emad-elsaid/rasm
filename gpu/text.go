@@ -3,13 +3,14 @@
 package gpu
 
 import (
-	"embed"
+	_ "embed"
 	"errors"
 	"fmt"
 	"hash/maphash"
 	"io"
 	"math"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -21,12 +22,15 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-//go:embed assets/inter-variable.ttf assets/Inter-LICENSE.txt
-var textAssets embed.FS
+//go:embed assets/inter-variable.ttf
+var interData []byte // shared: immutable font bytes for all faces.
 
-// DefaultFont returns the embedded variable Inter font.
+//go:embed assets/Inter-LICENSE.txt
+var interLicense string // shared: license for the bundled font.
+
+// DefaultFont returns a private copy of the embedded variable Inter font.
 func DefaultFont() ([]byte, error) {
-	return textAssets.ReadFile("assets/inter-variable.ttf")
+	return slices.Clone(interData), nil
 }
 
 // Font flags select text styles and language preferences.
@@ -73,11 +77,9 @@ func interFont() *registeredFont {
 	cacheMu.Lock()
 	defer cacheMu.Unlock()
 	if gInter == nil {
-		data, err := DefaultFont()
-		if err != nil {
-			return nil
-		}
-		gInter = newRegistered("", 0, data)
+		// Keep the license in binaries that bundle the face.
+		runtime.KeepAlive(interLicense)
+		gInter = newRegistered("", 0, interData)
 	}
 
 	return gInter

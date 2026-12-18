@@ -29,7 +29,6 @@ var glyphRasters = sync.Pool{New: func() any { return new(glyphRaster) }}
 
 func (z *glyphRaster) release() {
 	// Count the alpha mask and both possible vector coverage buffers.
-	const maxScratchBytes = 1 << 20
 	if int64(cap(z.scratch.Pix))+9*int64(cap(z.mask.Pix))+z.segmentBytes > maxScratchBytes {
 		return
 	}

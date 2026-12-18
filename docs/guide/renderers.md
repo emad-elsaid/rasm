@@ -393,6 +393,12 @@ unusable, so only the `*2` variants are recorded. `Config` has `Width`,
 `Height`, `NoText`, `MaxTextures`, `AtlasSize`, `VertexBytes`, `Validation`,
 `Display` and `Window`.
 
+On Linux the Vulkan loader can load Mesa's Lavapipe and LLVM even when a
+hardware device renders the window. To measure their cost on a machine with
+a working hardware driver and a loader that supports driver filtering, run
+`VK_LOADER_DRIVERS_DISABLE='lvp*' go run ./cmd/showcase`. This excludes matching
+Lavapipe manifests for that launch. The default keeps all drivers available.
+
 With `Config.Display` and `Config.Window` set, the instance enables
 `VK_KHR_surface` and `VK_KHR_xlib_surface`, the device enables
 `VK_KHR_swapchain`, and `Present()` copies the frame into the acquired
@@ -408,7 +414,8 @@ damage-preserving swapchain path.
 `BUI_GPU=vulkan` or `SetRenderer("vulkan")`. Attach failures walk to the next
 candidate, then software; present failures detach the sink and drop straight to
 software. Draws batch by texture and scissor; `Config.VertexBytes` presizes the
-mapped vertex buffer.
+mapped vertex buffer. By default the first nonempty upload allocates it,
+rounding up to a page to allow small changes between frames.
 `Config.Validation` enables `VK_LAYER_KHRONOS_validation` with
 `VK_EXT_debug_utils` when the layer is installed, and is ignored otherwise.
 

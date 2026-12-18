@@ -13,10 +13,12 @@ import (
 // vec2 is a screen-space position.
 type vec2 = [2]float32
 
-// The sink has one scissor state shared by all clipped views.
-type sinkClip struct {
+// Clipped views share scissor state and idle triangle storage.
+type sinkState struct {
 	rect  [4]int
 	valid bool
+	spare streamBatch
+	peak  int
 }
 
 func sinkFunc(s Sink) *FuncSink {
@@ -29,9 +31,9 @@ func sinkFunc(s Sink) *FuncSink {
 func (r *Raster) AttachSink(s Sink) {
 	if s != nil {
 		r.cpu = nil
-		r.clip = &sinkClip{}
+		r.stream = &sinkState{}
 	} else if r.sink != nil {
-		r.clip = nil
+		r.stream = nil
 		r.Invalidate()
 	}
 	r.sink = s
@@ -62,51 +64,37 @@ func (r *Raster) clipEmpty() bool {
 // endSinkFrame closes the frame the sink saw begun in BeginFrame.
 func (r *Raster) endSinkFrame() {
 	if r.sink != nil {
+		s := r.stream
+		if s.peak < cap(s.spare.col)/4 {
+			s.spare = streamBatch{}
+		}
+		s.peak = 0
 		r.sink.EndFrame()
 	}
 }
 
-// emitClip sends the current clip as a scissor when it changed. The full
-// frame is sent as the empty rect, the sink's "no clip".
-func (r *Raster) emitClip() {
+// emitClip reports whether the same sink remains attached after the scissor callback.
+func (r *Raster) emitClip() bool {
 	if r.sink == nil {
-		return
+		return false
 	}
 	c := [4]int{r.cx0, r.cy0, r.cx1 - r.cx0, r.cy1 - r.cy0}
 	if c[0] == 0 && c[1] == 0 && c[2] == r.w && c[3] == r.h {
 		c = [4]int{}
 	}
-	if r.clip.valid && r.clip.rect == c {
-		return
+	if r.stream.valid && r.stream.rect == c {
+		return true
 	}
-	r.clip.rect, r.clip.valid = c, true
+
+	return r.setSinkScissor(c)
+}
+
+func (r *Raster) setSinkScissor(c [4]int) bool {
+	state := r.stream
+	state.rect, state.valid = c, true
 	r.sink.Scissor(c[0], c[1], c[2], c[3])
-}
 
-func (r *Raster) setSinkScissor(x0, y0, x1, y1 int) {
-	if r.sink == nil {
-		return
-	}
-	c := [4]int{x0, y0, x1 - x0, y1 - y0}
-	r.clip.rect, r.clip.valid = c, true
-	r.sink.Scissor(c[0], c[1], c[2], c[3])
-}
-
-func (r *Raster) sinkTris(co [][2]float32, col [][4]float32) {
-	if r.sink == nil || len(co) < 3 || r.clipEmpty() {
-		return
-	}
-	r.emitClip()
-	r.sink.Triangles(co, col)
-}
-
-// sinkTrisRaw emits without touching the scissor: callers set it themselves
-// (the per-mesh box, which must not be replaced by the raster clip).
-func (r *Raster) sinkTrisRaw(co [][2]float32, col [][4]float32) {
-	if r.sink == nil || len(co) < 3 {
-		return
-	}
-	r.sink.Triangles(co, col)
+	return r.stream == state
 }
 
 // streamBatch builds one sink primitive list.
@@ -125,8 +113,35 @@ func (b *streamBatch) quad(a, c, d, e vec2, col [4]float32) {
 	b.tri(a, d, e, col, col, col)
 }
 
+func (r *Raster) takeBatch() streamBatch {
+	if r.stream == nil {
+		return streamBatch{}
+	}
+	b := r.stream.spare
+	r.stream.spare = streamBatch{}
+
+	return b
+}
+
 func (r *Raster) emitBatch(b *streamBatch) {
-	r.sinkTris(b.co, b.col)
+	if len(b.co) < 3 || r.clipEmpty() || !r.emitClip() {
+		return
+	}
+	r.emitRawBatch(b)
+}
+
+func (r *Raster) emitRawBatch(b *streamBatch) {
+	if len(b.co) < 3 || r.sink == nil {
+		return
+	}
+	state := r.stream
+	f := sinkFunc(r.sink)
+	borrow := f != nil && f.BorrowTriangles
+	r.sink.Triangles(b.co, b.col)
+	if borrow && int64(cap(b.co))*8+int64(cap(b.col))*16 <= maxScratchBytes {
+		state.peak = max(state.peak, len(b.col))
+		state.spare = streamBatch{co: b.co[:0], col: b.col[:0]}
+	}
 }
 
 func lerp4(a, b [4]float32, t float32) [4]float32 {
@@ -282,7 +297,7 @@ func (r *Raster) streamFillRect(x, y, w, h float32, rgba [4]float32) {
 	if !(rgba[3] > 0) {
 		return
 	}
-	var b streamBatch
+	b := r.takeBatch()
 	b.quad(vec2{x, y}, vec2{x + w, y}, vec2{x + w, y + h}, vec2{x, y + h}, rgba)
 	r.emitBatch(&b)
 }
@@ -304,7 +319,7 @@ func (r *Raster) streamRoundRect(x, y, w, h, radius float32, rgba [4]float32) {
 		return
 	}
 	path := roundedPath(x, y, w, h, rad, CornerAll, arcSegs(rad))
-	var b streamBatch
+	b := r.takeBatch()
 	b.fan(path, vec2{x + w*0.5, y + h*0.5}, rgba, nil)
 	r.emitBatch(&b)
 }
@@ -321,7 +336,7 @@ func (r *Raster) streamCircle(cx, cy, radius, lineWidth float32, rgba [4]float32
 		return
 	}
 	segs := circleSegs(radius, radius)
-	var b streamBatch
+	b := r.takeBatch()
 	if lineWidth > 0 {
 		half := lineWidth * 0.5
 		ro, ri := radius+half, fmaxf(radius-half, 0)
@@ -352,7 +367,7 @@ func (r *Raster) streamEllipse(cx, cy, rx, ry, lineWidth float32, rgba [4]float3
 	if !(rgba[3] > 0) {
 		return
 	}
-	var b streamBatch
+	b := r.takeBatch()
 	if lineWidth > 0 {
 		half := lineWidth * 0.5
 		no := circleSegs(rx, ry)
@@ -415,7 +430,9 @@ func (r *Raster) streamLine(x1, y1, x2, y2, width float32, rgba [4]float32) {
 		return
 	}
 	if width <= 1 {
-		r.emitClip()
+		if !r.emitClip() {
+			return
+		}
 		r.sink.Lines([][2]float32{{ax, ay}, {bx, by}},
 			[][4]float32{rgba, rgba})
 
@@ -423,7 +440,7 @@ func (r *Raster) streamLine(x1, y1, x2, y2, width float32, rgba [4]float32) {
 	}
 	segs := curveSegs(hw, 2*math.Pi, 24, 16)
 	nx, ny := lineNormal(ax, ay, bx, by)
-	var b streamBatch
+	b := r.takeBatch()
 
 	for i := range segs {
 		a := 2 * float32(math.Pi) * float32(i) / float32(segs)
@@ -490,7 +507,7 @@ func (r *Raster) streamWidget(x, y, w, h, radius float32, corners int,
 	outer := roundedPath(x, y, w, h, rad, corners, segs)
 	center := vec2{x + hw, y + hh}
 	if hasEmboss {
-		var b streamBatch
+		b := r.takeBatch()
 		b.fringe(outer, y+hh, 1, *emboss)
 		r.emitBatch(&b)
 	}
@@ -500,12 +517,12 @@ func (r *Raster) streamWidget(x, y, w, h, radius float32, corners int,
 	if outline != nil && outline[3] > 0 && ow > 0 {
 		if w-2*ow > 0 && h-2*ow > 0 {
 			inner := roundedPath(x+ow, y+ow, w-2*ow, h-2*ow, rad-ow, corners, segs)
-			var b streamBatch
+			b := r.takeBatch()
 			b.ribbon(outer, inner, *outline)
 			r.emitBatch(&b)
 		} else {
 			// The band covers the whole shape.
-			var b streamBatch
+			b := r.takeBatch()
 			b.fan(outer, center, *outline, nil)
 			r.emitBatch(&b)
 		}
@@ -528,7 +545,7 @@ func (r *Raster) streamWidgetFill(outer []vec2, center vec2, top, bot *[4]float3
 	if gradient {
 		cc = lerp4(*top, *bot, clampf((center[1]-y)/h, 0, 1))
 	}
-	var b streamBatch
+	b := r.takeBatch()
 	b.fan(outer, center, cc, cols)
 	r.emitBatch(&b)
 }
@@ -568,7 +585,7 @@ func (r *Raster) streamWidgetBase(p *WidgetBase) {
 	}
 
 	if hasEmboss {
-		var b streamBatch
+		b := r.takeBatch()
 		b.fringe(outer, y+hh, px1, p.Emboss)
 		r.emitBatch(&b)
 	}
@@ -584,11 +601,11 @@ func (r *Raster) streamWidgetBase(p *WidgetBase) {
 	}
 	if hasOutline && px1 > 0 {
 		if w-2*px1 > 0 && h-2*px1 > 0 {
-			var b streamBatch
+			b := r.takeBatch()
 			b.ribbon(outer, inner, p.Outline)
 			r.emitBatch(&b)
 		} else {
-			var b streamBatch
+			b := r.takeBatch()
 			b.fan(outer, vec2{x + hw, y + hh}, p.Outline, nil)
 			r.emitBatch(&b)
 		}
@@ -600,11 +617,11 @@ func (r *Raster) streamChecker(p *WidgetBase, inner []vec2, px1, radi float32) {
 	hw, hh := w*0.5, h*0.5
 	hwi, hhi := hw-px1, hh-px1
 	mean := [4]float32{130.0 / 255, 130.0 / 255, 130.0 / 255, 1}
-	var base streamBatch
+	base := r.takeBatch()
 	base.fan(inner, vec2{x + hw, y + hh}, mean, nil)
 	r.emitBatch(&base)
 
-	var cells streamBatch
+	cells := r.takeBatch()
 	iw, ih := w-2*px1, h-2*px1
 	ix, iy := x+px1, y+px1
 	// Clip to the frame but keep the original per-pixel lattice: the
@@ -668,7 +685,7 @@ func (r *Raster) streamBaseFill(p *WidgetBase, inner []vec2, px1 float32) {
 		}
 	}
 	if cc[3] > 0 {
-		var b streamBatch
+		b := r.takeBatch()
 		b.fan(inner, ctr, cc, cols)
 		r.emitBatch(&b)
 	}
@@ -764,7 +781,7 @@ func (r *Raster) streamPolygon(pts [][2]float32, rgba [4]float32) {
 	if _, _, _, _, ok := r.clipBox(minx, miny, maxx, maxy); !ok {
 		return
 	}
-	var b streamBatch
+	b := r.takeBatch()
 	evenOddTris(pts, func(a, c, d vec2) { b.tri(a, c, d, rgba, rgba, rgba) })
 	r.emitBatch(&b)
 }
@@ -777,8 +794,9 @@ func (r *Raster) streamTriangles(co [][2]float32, col [][4]float32) {
 	if n < 3 {
 		return
 	}
-	r.emitClip()
-	r.sink.Triangles(co[:n], col[:n])
+	if r.emitClip() {
+		r.sink.Triangles(co[:n], col[:n])
+	}
 }
 
 func (r *Raster) streamPoints(co [][2]float32, col [][4]float32, size float32) {
@@ -786,8 +804,9 @@ func (r *Raster) streamPoints(co [][2]float32, col [][4]float32, size float32) {
 		r.clipEmpty() {
 		return
 	}
-	r.emitClip()
-	r.sink.Points(co, col, size)
+	if r.emitClip() {
+		r.sink.Points(co, col, size)
+	}
 }
 
 func gradColor(x, y, w, h float32, tl, tr, br, bl [4]float32, px, py float32) [4]float32 {
@@ -804,7 +823,7 @@ func (r *Raster) streamGradient(x, y, w, h float32, tl, tr, br, bl [4]float32) {
 		return
 	}
 	const grid = 8
-	var b streamBatch
+	b := r.takeBatch()
 	at := func(i, j int) vec2 {
 		return vec2{x + w*float32(i)/grid, y + h*float32(j)/grid}
 	}
@@ -846,7 +865,7 @@ func (r *Raster) streamHSVCircle(cx, cy, radius, value float32) {
 	// Hue stays constant along each radius while saturation varies linearly.
 	const rings = 6
 	prev := ellipsePath(cx, cy, 0, 0, n)
-	var b streamBatch
+	b := r.takeBatch()
 
 	for k := 1; k <= rings; k++ {
 		f := float32(k) / rings
@@ -879,7 +898,7 @@ func (r *Raster) streamSphere(cx, cy, radius float32, light [3]float32, rgba [4]
 	if x0, y0, x1, y1, ok := r.clipBox(float32(gx0), float32(gy0), float32(gx1), float32(gy1)); ok {
 		gx0, gy0, gx1, gy1 = x0, y0, x1, y1
 	}
-	var b streamBatch
+	b := r.takeBatch()
 
 	for gy := gy0; gy < gy1; gy++ {
 		for gx := gx0; gx < gx1; gx++ {
@@ -953,7 +972,7 @@ func (r *Raster) streamShadowCells(bbox [4]float32, rgba [4]float32,
 	if !ok {
 		return
 	}
-	var b streamBatch
+	b := r.takeBatch()
 
 	for py := y0; py < y1; py++ {
 		for px := x0; px < x1; px++ {
@@ -1051,7 +1070,9 @@ func (r *Raster) streamImage(x, y, w, h float32, img *Pixmap, src *[4]float32, a
 	if _, _, _, _, ok := r.clipBox(x, y, x+w, y+h); !ok {
 		return
 	}
-	r.emitClip()
+	if !r.emitClip() {
+		return
+	}
 	if f := sinkFunc(r.sink); f == nil || f.ImageFunc != nil {
 		r.sink.Image(x, y, w, h, img, src, alpha, flags)
 
@@ -1068,7 +1089,7 @@ func (r *Raster) streamImage(x, y, w, h float32, img *Pixmap, src *[4]float32, a
 	if c[3] <= 0 {
 		return
 	}
-	var b streamBatch
+	b := r.takeBatch()
 	b.quad(vec2{x, y}, vec2{x + w, y}, vec2{x + w, y + h}, vec2{x, y + h}, c)
 	r.emitBatch(&b)
 }
@@ -1140,11 +1161,13 @@ func (r *Raster) streamMeshIdx(vtx []MeshVertex, n int, at func(int) int,
 	if cx0 >= cx1 || cy0 >= cy1 {
 		return
 	}
-	clipped := clip != nil
-	if clipped {
-		r.setSinkScissor(cx0, cy0, cx1, cy1)
-	} else {
-		r.emitClip()
+	state := r.stream
+	if clip != nil {
+		if !r.setSinkScissor([4]int{cx0, cy0, cx1 - cx0, cy1 - cy0}) {
+			return
+		}
+	} else if !r.emitClip() {
+		return
 	}
 	if textured {
 		ids := meshIndices(len(vtx), n, at)
@@ -1152,7 +1175,7 @@ func (r *Raster) streamMeshIdx(vtx []MeshVertex, n int, at func(int) int,
 			r.sink.Mesh(vtx, ids, tex, flags, ox, oy)
 		}
 	} else {
-		var b streamBatch
+		b := r.takeBatch()
 
 		for i := 0; i+2 < n; i += 3 {
 			a, c, d := at(i), at(i+1), at(i+2)
@@ -1164,10 +1187,10 @@ func (r *Raster) streamMeshIdx(vtx []MeshVertex, n int, at func(int) int,
 				vec2{vd.X + ox, vd.Y + oy}, colUnpack(va.Col), colUnpack(vc.Col), colUnpack(vd.Col))
 		}
 		// raw: the per-mesh box scissor set above must survive emitClip
-		r.sinkTrisRaw(b.co, b.col)
+		r.emitRawBatch(&b)
 	}
-	if clipped {
-		r.clip.valid = false
+	if clip != nil && r.stream == state {
+		r.stream.valid = false
 		r.emitClip()
 	}
 }
@@ -1176,8 +1199,9 @@ func (r *Raster) streamText(x, y float32, text string, size float32, rgba [4]flo
 	if r.sink == nil || !(rgba[3] > 0) || r.clipEmpty() {
 		return
 	}
-	r.emitClip()
-	r.sink.Text(x, y, text, size, rgba)
+	if r.emitClip() {
+		r.sink.Text(x, y, text, size, rgba)
+	}
 }
 
 // -- software sink --------------------------------------------------------
@@ -1238,8 +1262,9 @@ func (s *SoftwareBackend) Sink() Sink {
 			s.stats.Scissors++
 			s.Target.SetClip(x, y, w, h)
 		},
-		TrianglesFunc: s.drawTriangles,
-		LinesFunc:     s.drawLines,
+		TrianglesFunc:   s.drawTriangles,
+		BorrowTriangles: true,
+		LinesFunc:       s.drawLines,
 		PointsFunc: func(co [][2]float32, colors [][4]float32, size float32) {
 			if s.Target == nil || len(colors) < len(co) {
 				return

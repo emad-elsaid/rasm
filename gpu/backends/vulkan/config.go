@@ -64,9 +64,7 @@ type Config struct {
 	// AtlasBytes budgets resident glyph pages; zero uses 8 MiB.
 	AtlasBytes int
 
-	// VertexBytes presizes the mapped vertex buffer so a steady frame does
-	// not reallocate it mid-stream. Zero uses 1 MiB; a frame
-	// that outgrows it grows the buffer once.
+	// VertexBytes presizes the mapped vertex buffer; zero allocates on the first upload.
 	VertexBytes int
 
 	// Validation enables VK_LAYER_KHRONOS_validation when the loader has it,

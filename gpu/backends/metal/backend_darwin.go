@@ -97,8 +97,8 @@ type Backend struct {
 // Config controls Metal image caching and glyph atlas storage.
 type Config struct {
 	MaxTextures int // Cached images; zero uses the shared backend default.
-	AtlasSize int // Glyph page side in pixels; zero uses 512.
-	AtlasBytes int // Resident glyph page budget; zero uses 8 MiB.
+	AtlasSize   int // Glyph page side in pixels; zero uses 512.
+	AtlasBytes  int // Resident glyph page budget; zero uses 8 MiB.
 }
 
 // New creates a backend with a retained offscreen render target.
@@ -141,7 +141,8 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 	b.sink = gpu.FuncSink{
 		SampleFunc:     b.sample,
 		BeginFrameFunc: b.begin, ScissorFunc: b.batch.Scissor, ClearRectFunc: b.clear,
-		TrianglesFunc: b.batch.Triangles, LinesFunc: b.batch.Lines, PointsFunc: b.batch.Points,
+		BorrowTriangles: true,
+		TrianglesFunc:   b.batch.Triangles, LinesFunc: b.batch.Lines, PointsFunc: b.batch.Points,
 		FontFunc: b.batch.SetFont, TextFunc: b.text, ImageFunc: b.image, MeshFunc: b.mesh, EndFrameFunc: b.end,
 	}
 

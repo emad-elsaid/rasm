@@ -40,6 +40,8 @@ type FuncSink struct {
 	EndFrameFunc    func()
 	SampleFunc      func(x, y int) (uint32, bool)
 	SetAlphaFunc    func(bool)
+	// BorrowTriangles permits reusing generated vertex slices as soon as TrianglesFunc returns.
+	BorrowTriangles bool
 }
 
 // SetAlpha forwards an alpha mode change.
