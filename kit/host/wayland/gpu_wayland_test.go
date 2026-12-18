@@ -1,7 +1,6 @@
 //go:build linux && !js
 
-// Vulkan-on-Wayland unit tests: environment selection and the readback path
-// with a stand-in presenter. No driver, no display.
+// Vulkan-on-Wayland renderer selection and readback tests.
 // SPDX-License-Identifier: GPL-3.0-or-later
 package wayland
 
@@ -13,6 +12,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/coretest"
 	"github.com/emad-elsaid/bui-go/kit/host/selection"
 	"github.com/emad-elsaid/bui-go/kit/widgets/button"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
@@ -126,53 +126,55 @@ func TestWindow_Vulkan(t *testing.T) {
 
 	// TestWaylandVulkanLive presents one frame through the headless Vulkan
 	// target and checks the shm buffer holds that readback.
-	t.Run("WaylandVulkanLive", func(t *testing.T) {
-		liveHost(t)
-		t.Setenv(dmabufEnv, "0")
-		t.Setenv(gpuEnv, "vulkan")
-		t.Setenv("BUI_UI_SCALE", "1")
+	if coretest.Live {
+		t.Run("WaylandVulkanLive", func(t *testing.T) {
+			liveHost(t)
+			t.Setenv(dmabufEnv, "0")
+			t.Setenv(gpuEnv, "vulkan")
+			t.Setenv("BUI_UI_SCALE", "1")
 
-		root := column.New(column.Opt{}).BaseWidget()
-		child := button.New("VK", button.Opt{})
-		root.Add(child)
-		ctx := kit.NewContext(root)
+			root := column.New(column.Opt{}).BaseWidget()
+			child := button.New("VK", button.Opt{})
+			root.Add(child)
+			ctx := kit.NewContext(root)
 
-		win, err := NewWindow("vulkan readback", ctx, 48, 40)
-		require.NoError(t, err)
-		defer win.Free()
-		win.Show()
-		win.RenderNow()
-		if err := win.GPUErr(); err != nil {
-			t.Skipf("no Vulkan presenter on this machine: %v", err)
-		}
-		require.True(t, win.GPU(), "the Vulkan sink is attached")
-		require.Equal(t, 1, win.Frames())
+			win, err := NewWindow("vulkan readback", ctx, 48, 40)
+			require.NoError(t, err)
+			defer win.Free()
+			win.Show()
+			win.RenderNow()
+			if err := win.GPUErr(); err != nil {
+				t.Fatalf("no Vulkan presenter on this machine: %v", err)
+			}
+			require.True(t, win.GPU(), "the Vulkan sink is attached")
+			require.Equal(t, 1, win.Frames())
 
-		back := win.vulkan()
-		require.NotNil(t, back)
-		fw, fh := back.FrameSize()
-		require.Equal(t, 48, fw)
-		require.Equal(t, 40, fh)
+			back := win.vulkan()
+			require.NotNil(t, back)
+			fw, fh := back.FrameSize()
+			require.Equal(t, 48, fw)
+			require.Equal(t, 40, fh)
 
-		win.mu.Lock()
-		idx := win.lastBuf
-		win.mu.Unlock()
-		frame := make([]uint32, fw*fh)
-		require.NoError(t, back.ReadFrame(frame))
-		got := pixels(win.bufs[idx].data)
-		require.Equal(t, frame, got, "the shm buffer holds the Vulkan readback")
+			win.mu.Lock()
+			idx := win.lastBuf
+			win.mu.Unlock()
+			frame := make([]uint32, fw*fh)
+			require.NoError(t, back.ReadFrame(frame))
+			got := pixels(win.bufs[idx].data)
+			require.Equal(t, frame, got, "the shm buffer holds the Vulkan readback")
 
-		// a resize re-renders full and lands in the target's new size
-		win.SetSize(56, 44)
-		win.RenderNow()
-		require.NoError(t, win.GPUErr())
-		fw, fh = back.FrameSize()
-		require.Equal(t, 56, fw)
-		require.Equal(t, 44, fh)
-		win.Close()
-		require.False(t, win.GPU(), "closing drops the presenter")
-		time.Sleep(5 * time.Millisecond)
-	})
+			// a resize re-renders full and lands in the target's new size
+			win.SetSize(56, 44)
+			win.RenderNow()
+			require.NoError(t, win.GPUErr())
+			fw, fh = back.FrameSize()
+			require.Equal(t, 56, fw)
+			require.Equal(t, 44, fh)
+			win.Close()
+			require.False(t, win.GPU(), "closing drops the presenter")
+			time.Sleep(5 * time.Millisecond)
+		})
+	}
 
 	t.Run("VulkanFrameMatchesSoftwareShape", func(t *testing.T) {
 		// the readback is top-down 0xAARRGGBB: the same words blitDamage copies

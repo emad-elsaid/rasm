@@ -106,10 +106,11 @@ func TestNew(t *testing.T) {
 		require.NotZero(t, events.ViewEventsEnabled())
 	})
 
+	if !anim.Available() {
+		return
+	}
+
 	t.Run("BadgeWeightAnimation", func(t *testing.T) {
-		if !anim.Available() {
-			t.Skip("the noanim build has no engine")
-		}
 		anim.Exit()
 		t.Cleanup(anim.Exit)
 		animated := badge.New("animated", badge.Opt{

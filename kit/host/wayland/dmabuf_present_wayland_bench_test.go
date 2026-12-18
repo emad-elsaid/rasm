@@ -1,4 +1,4 @@
-//go:build linux && !js
+//go:build linux && !js && live
 
 // SPDX-License-Identifier: GPL-3.0-or-later
 package wayland

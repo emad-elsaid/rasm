@@ -1,4 +1,4 @@
-//go:build linux && !js
+//go:build linux && !js && live
 
 // Dmabuf export tests: render into exported images and verify the pixels
 // through mmap (linear) or an independent import into a second Vulkan image.
@@ -24,11 +24,11 @@ func dmabufBackend(t testing.TB) *Backend {
 	t.Helper()
 	b, err := New()
 	if err != nil {
-		t.Skipf("no Vulkan device: %v", err)
+		t.Fatalf("no Vulkan device: %v", err)
 	}
 	t.Cleanup(b.Close)
 	if b.DmabufFormats() == nil {
-		t.Skip("device lacks dmabuf export")
+		t.Fatal("device lacks dmabuf export")
 	}
 
 	return b
@@ -96,7 +96,7 @@ func mmapRead(t *testing.T, img DmabufImage) []uint32 {
 	size := int(p.Offset) + int(p.Stride)*img.Height
 	data, err := syscall.Mmap(p.FD, 0, size, syscall.PROT_READ, syscall.MAP_SHARED)
 	if err != nil {
-		t.Skipf("dmabuf mmap: %v", err)
+		t.Fatalf("dmabuf mmap: %v", err)
 	}
 	defer func() { _ = syscall.Munmap(data) }()
 
@@ -236,7 +236,7 @@ func TestBackend_DrmDevices(t *testing.T) {
 	b := dmabufBackend(t)
 	primary, render, ok := b.DrmDevices()
 	if !ok {
-		t.Skip("driver lacks VK_EXT_physical_device_drm")
+		t.Fatal("driver lacks VK_EXT_physical_device_drm")
 	}
 	t.Logf("primary %#x render %#x", primary, render)
 	require.True(t, primary != 0 || render != 0)
@@ -272,7 +272,7 @@ func importImage(t *testing.T, b *Backend, img DmabufImage) uint64 {
 	}
 	var image uint64
 	if res := a.createImage(b.dev, &ci, nil, &image); res != 0 {
-		t.Skipf("import image unsupported for modifier %#x: %d", img.Modifier, res)
+		t.Fatalf("import image unsupported for modifier %#x: %d", img.Modifier, res)
 	}
 
 	return image
@@ -333,10 +333,4 @@ func copyImportedImage(t *testing.T, b *Backend, img DmabufImage, image, buf uin
 	require.Zero(t, a.queueSubmit(b.queue, 1, &si, b.fence))
 	require.Zero(t, a.waitForFences(b.dev, 1, &b.fence, 1, uint64(fenceTimeout)))
 	a.resetFences(b.dev, 1, &b.fence)
-}
-
-func TestDmabufImageInfo(t *testing.T) {
-	ci := dmabufImageInfo(4, 4, nil)
-	require.NotZero(t, ci.Usage&vkImageUsageTransferSrc, "ReadDmabufImage copies the image out")
-	require.NotZero(t, ci.Usage&vkImageUsageColorAttachment)
 }

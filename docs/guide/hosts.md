@@ -161,6 +161,7 @@ The window provides:
 
 ```bash
 BUI_UI_SCALE=1.5 go run ./cmd/demo -mode ui
+scripts/test -tags=live ./kit/host/wayland
 BUI_X11_DEBUG=1 go run ./cmd/demo -mode ui
 ```
 
@@ -301,10 +302,10 @@ Live tests: `TestNewWindow/WaylandWindowLive`, `TestHostState_Present`,
 `TestHostState_TouchDown`, `TestHostState_SetupTextInput`,
 `TestHostState_EnsureCursorShape`, `TestWindow_ApplyViewport/WaylandResizeViewportLive`,
 `TestLayerShell_GetLayerSurface/WaylandLayerShellLive`, `TestWindow_Vulkan/WaylandVulkanLive` and the bundle's
-`TestSupported`. Each skips when its compositor feature or
-driver is missing. `TestWindow_DragStart/WaylandDragLive` also skips: `start_drag` needs an
-input serial from a real input event (pointer button, touch or keyboard), so
-the live drag cannot run unattended. The
+`TestSupported`. Missing required compositor features or drivers fail the
+live suite. `TestWindow_DragStart/WaylandDragLive` needs an input serial
+from the compositor. The virtual desktop suite supplies a pointer press
+through its private Sway socket. The
 synthetic routing tests (`TestHostState_DragEnter/DragEnterMotionDropURIList`, `TestHostState_DragLeave`,
 `TestDragMime`, `TestWindow_DragStart/DragStartGuards`) pass headless.
 

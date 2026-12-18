@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/coretest"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/jezek/xgb/xproto"
 	"github.com/stretchr/testify/require"
@@ -126,9 +127,13 @@ func TestWindow_WMGet(t *testing.T) {
 		require.False(t, ok)
 	})
 
+	if !coretest.Live {
+		return
+	}
+
 	t.Run("X11WMLive", func(t *testing.T) {
 		if os.Getenv("DISPLAY") == "" || !Supported() {
-			t.Skip("no X11 display")
+			t.Fatal("no X11 display")
 		}
 		t.Setenv("BUI_UI_SCALE", "1")
 		ctx := kit.NewContext(column.New(column.Opt{}))
@@ -235,7 +240,7 @@ func TestWindow_WMGet(t *testing.T) {
 
 		t.Run("transparent", func(t *testing.T) {
 			if _, ok := findARGBVisual(win.screen); !ok {
-				t.Skip("no 32-bit ARGB visual")
+				t.Fatal("no 32-bit ARGB visual")
 			}
 			win.Show()
 			waitViewable(t, win)
@@ -266,7 +271,7 @@ func TestWindow_WMGet(t *testing.T) {
 
 	t.Run("WMGetWithoutWindowLive", func(t *testing.T) {
 		if os.Getenv("DISPLAY") == "" || !Supported() {
-			t.Skip("no X11 display")
+			t.Fatal("no X11 display")
 		}
 		hostMu.Lock()
 		oldW, oldH, oldS := hostScreenW, hostScreenH, hostScale

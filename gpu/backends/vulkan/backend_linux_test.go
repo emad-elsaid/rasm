@@ -846,7 +846,7 @@ func headlessBackend(t *testing.T, cfg Config) *Backend {
 	t.Helper()
 	b, err := NewWithConfig(cfg)
 	if err != nil {
-		t.Skipf("no headless Vulkan device: %v", err)
+		t.Fatalf("no headless Vulkan device: %v", err)
 	}
 
 	return b
@@ -882,4 +882,10 @@ func rgbaDiff(got, want []uint32) (worst, bad, transparent int) {
 	}
 
 	return worst, bad, transparent
+}
+
+func TestDmabufImageInfo(t *testing.T) {
+	ci := dmabufImageInfo(4, 4, nil)
+	require.NotZero(t, ci.Usage&vkImageUsageTransferSrc, "ReadDmabufImage copies the image out")
+	require.NotZero(t, ci.Usage&vkImageUsageColorAttachment)
 }

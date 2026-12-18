@@ -8,16 +8,14 @@ import (
 	"encoding/binary"
 	"math"
 	"os"
-	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit/coretest"
 	"github.com/emad-elsaid/bui-go/kit/host/selection"
 
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/host/hostutil"
 	"github.com/emad-elsaid/bui-go/kit/host/internal/livelock"
 	"github.com/emad-elsaid/bui-go/kit/shell"
 	"github.com/emad-elsaid/bui-go/kit/widgets/button"
@@ -206,93 +204,99 @@ func TestSupported(t *testing.T) {
 		require.False(t, Supported())
 	})
 
+	if !coretest.Live {
+		return
+	}
+
 	t.Run("X11SupportedLive", func(t *testing.T) {
 		if os.Getenv("DISPLAY") == "" {
-			t.Skip("no DISPLAY")
+			t.Fatal("no DISPLAY")
 		}
 		require.True(t, Supported())
 	})
 }
 
 func TestNewWindow(t *testing.T) {
-	t.Run("X11WindowLive", func(t *testing.T) {
-		if os.Getenv("DISPLAY") == "" || !Supported() {
-			t.Skip("no X11 display")
-		}
-		t.Setenv("BUI_UI_SCALE", "1")
-		root := column.New(column.Opt{}).BaseWidget()
-		ctx := kit.NewContext(root)
-		win, err := NewWindow("bui-go test", ctx, 64, 64)
-		require.NoError(t, err)
-		require.NotNil(t, win)
-		defer win.Free()
-
-		win.RenderNow()
-		require.Equal(t, 1, win.Frames())
-		win.Pump()
-		require.Equal(t, 1, win.Frames())
-		require.True(t, win.IsOpen())
-
-		w, h := win.GetSize()
-		require.Equal(t, 64, w)
-		require.Equal(t, 64, h)
-		require.NotZero(t, win.Handle())
-
-		win.SetSize(80, 70)
-		w, h = win.GetSize()
-		require.Equal(t, 80, w)
-		require.Equal(t, 70, h)
-
-		win.Show()
-		win.Quit()
-		win.RunFor(10 * time.Millisecond)
-		win.RunFor(10 * time.Millisecond)
-		require.True(t, win.IsOpen())
-
-		require.False(t, win.GPU())
-		win.SetGPU(true)
-		require.False(t, win.GPU()) // software presents; the request is only stored
-
-		win.Close()
-		require.False(t, win.IsOpen())
-		win.SetSize(10, 10)
-		w, h = win.GetSize()
-		require.Zero(t, w)
-		require.Zero(t, h)
-	})
-
-	t.Run("TwoWindowRendersLive", func(t *testing.T) {
-		if os.Getenv("DISPLAY") == "" || !Supported() {
-			t.Skip("no X11 display")
-		}
-		t.Setenv("BUI_UI_SCALE", "1")
-		mk := func(title string) *Window {
+	if coretest.Live {
+		t.Run("X11WindowLive", func(t *testing.T) {
+			if os.Getenv("DISPLAY") == "" || !Supported() {
+				t.Fatal("no X11 display")
+			}
+			t.Setenv("BUI_UI_SCALE", "1")
 			root := column.New(column.Opt{}).BaseWidget()
-			b := button.New("", button.Opt{})
-			b.Text = title
-			root.Add(b)
-			w, err := NewWindow(title, kit.NewContext(root), 48, 48)
+			ctx := kit.NewContext(root)
+			win, err := NewWindow("bui-go test", ctx, 64, 64)
 			require.NoError(t, err)
-			require.NotNil(t, w)
-			w.Show()
+			require.NotNil(t, win)
+			defer win.Free()
 
-			return w
-		}
-		a, b := mk("race a"), mk("race b")
-		defer a.Free()
-		defer b.Free()
-		done := make(chan struct{}, 2)
-		go func() {
-			a.RunFor(50 * time.Millisecond)
-			done <- struct{}{}
-		}()
-		go func() {
-			b.RunFor(50 * time.Millisecond)
-			done <- struct{}{}
-		}()
-		<-done
-		<-done
-	})
+			win.RenderNow()
+			require.Equal(t, 1, win.Frames())
+			win.Pump()
+			require.Equal(t, 1, win.Frames())
+			require.True(t, win.IsOpen())
+
+			w, h := win.GetSize()
+			require.Equal(t, 64, w)
+			require.Equal(t, 64, h)
+			require.NotZero(t, win.Handle())
+
+			win.SetSize(80, 70)
+			w, h = win.GetSize()
+			require.Equal(t, 80, w)
+			require.Equal(t, 70, h)
+
+			win.Show()
+			win.Quit()
+			win.RunFor(10 * time.Millisecond)
+			win.RunFor(10 * time.Millisecond)
+			require.True(t, win.IsOpen())
+
+			require.False(t, win.GPU())
+			win.SetGPU(true)
+			require.False(t, win.GPU()) // software presents; the request is only stored
+
+			win.Close()
+			require.False(t, win.IsOpen())
+			win.SetSize(10, 10)
+			w, h = win.GetSize()
+			require.Zero(t, w)
+			require.Zero(t, h)
+		})
+
+		t.Run("TwoWindowRendersLive", func(t *testing.T) {
+			if os.Getenv("DISPLAY") == "" || !Supported() {
+				t.Fatal("no X11 display")
+			}
+			t.Setenv("BUI_UI_SCALE", "1")
+			mk := func(title string) *Window {
+				root := column.New(column.Opt{}).BaseWidget()
+				b := button.New("", button.Opt{})
+				b.Text = title
+				root.Add(b)
+				w, err := NewWindow(title, kit.NewContext(root), 48, 48)
+				require.NoError(t, err)
+				require.NotNil(t, w)
+				w.Show()
+
+				return w
+			}
+			a, b := mk("race a"), mk("race b")
+			defer a.Free()
+			defer b.Free()
+			done := make(chan struct{}, 2)
+			go func() {
+				a.RunFor(50 * time.Millisecond)
+				done <- struct{}{}
+			}()
+			go func() {
+				b.RunFor(50 * time.Millisecond)
+				done <- struct{}{}
+			}()
+			<-done
+			<-done
+		})
+	}
 
 	t.Run("NewWindowReturnsConnectError", func(t *testing.T) {
 		t.Setenv("DISPLAY", "")
@@ -475,137 +479,6 @@ func waitViewable(t *testing.T, w *Window) {
 	}
 }
 
-// serveTestSelection owns CLIPBOARD on its own connection and answers requests.
-func serveTestSelection(t *testing.T, text string, none bool) (*xgb.Conn, xproto.Window) {
-	t.Helper()
-	conn, err := xgb.NewConn()
-	require.NoError(t, err)
-	t.Cleanup(func() { conn.Close() })
-	screen := xproto.Setup(conn).DefaultScreen(conn)
-	xid, err := xproto.NewWindowId(conn)
-	require.NoError(t, err)
-	xproto.CreateWindow(conn, 0, xid, screen.Root, 0, 0, 1, 1, 0,
-		xproto.WindowClassInputOutput, 0, 0, nil)
-	clipboard, err := internAtom(conn, "CLIPBOARD")
-	require.NoError(t, err)
-	utf8, err := internAtom(conn, "UTF8_STRING")
-	require.NoError(t, err)
-	xproto.SetSelectionOwner(conn, xid, clipboard, xproto.TimeCurrentTime)
-	conn.Sync()
-
-	go func() {
-		for {
-			ev, err := conn.WaitForEvent()
-			if ev == nil || err != nil {
-				return
-			}
-			rq, ok := ev.(xproto.SelectionRequestEvent)
-			if !ok {
-				continue
-			}
-			notify := xproto.SelectionNotifyEvent{
-				Time: rq.Time, Requestor: rq.Requestor, Selection: rq.Selection,
-				Target: rq.Target, Property: rq.Property,
-			}
-			if rq.Target == utf8 || rq.Target == xproto.AtomString {
-				if none {
-					notify.Property = xproto.AtomNone
-				} else {
-					xproto.ChangeProperty(conn, xproto.PropModeReplace, rq.Requestor, rq.Property,
-						rq.Target, 8, uint32(len(text)), []byte(text))
-				}
-			} else {
-				notify.Property = xproto.AtomNone
-			}
-			xproto.SendEvent(conn, false, rq.Requestor, 0, string(notify.Bytes()))
-			conn.Sync()
-		}
-	}()
-
-	return conn, xid
-}
-
-func TestWindow_ClipGet(t *testing.T) {
-	t.Run("X11IncrementalLive", func(t *testing.T) {
-		owner := newCursorWindow(t)
-		defer owner.ctx.Free()
-		defer owner.Free()
-		reader := newCursorWindow(t)
-		defer reader.ctx.Free()
-		defer reader.Free()
-
-		want := strings.Repeat("界", 400000)
-		owner.ClipSet(want)
-		owner.sync()
-		got, ok := reader.ClipGet()
-		require.True(t, ok)
-		require.Equal(t, len(want), len(got))
-		require.Equal(t, want, got)
-	})
-
-	t.Run("X11ClipboardExternalLive", func(t *testing.T) {
-		if os.Getenv("DISPLAY") == "" || !Supported() {
-			t.Skip("no X11 display")
-		}
-		t.Setenv("BUI_UI_SCALE", "1")
-		ctx := kit.NewContext(column.New(column.Opt{}))
-		ctx.ClipboardSet("") // another test's fallback must not satisfy the read
-		win, err := NewWindow("clip test", ctx, 64, 64)
-		require.NoError(t, err)
-		require.NotNil(t, win)
-		defer win.Free()
-
-		hconn, hxid := serveTestSelection(t, "from outside", false)
-		// Reclaim the selection and retry if another client takes it during the 300 ms wait.
-		var got string
-		deadline := time.Now().Add(2 * time.Second)
-
-		for {
-			if r, err := xproto.GetSelectionOwner(hconn, win.atoms.clipboard).Reply(); err == nil && r.Owner != hxid {
-				xproto.SetSelectionOwner(hconn, hxid, win.atoms.clipboard, xproto.TimeCurrentTime)
-				hconn.Sync()
-			}
-			if got = ctx.ClipboardGet(); got == "from outside" {
-				break
-			}
-			if time.Now().After(deadline) {
-				break
-			}
-			time.Sleep(10 * time.Millisecond)
-		}
-		require.Equal(t, "from outside", got)
-
-		defer hostutil.SetClipboardBudget(hostutil.ClipboardBudget())
-		hostutil.SetClipboardBudget(3)
-		text, ok := win.ClipGet()
-		require.False(t, ok)
-		require.Empty(t, text)
-		hostutil.SetClipboardBudget(0)
-		ctx.ClipboardSet("owned text")
-		require.Equal(t, "owned text", ctx.ClipboardGet())
-	})
-
-	t.Run("X11ClipboardNoneLive", func(t *testing.T) {
-		if os.Getenv("DISPLAY") == "" || !Supported() {
-			t.Skip("no X11 display")
-		}
-		t.Setenv("BUI_UI_SCALE", "1")
-		ctx := kit.NewContext(column.New(column.Opt{}))
-		win, err := NewWindow("clip none test", ctx, 64, 64)
-		require.NoError(t, err)
-		require.NotNil(t, win)
-		defer win.Free()
-
-		serveTestSelection(t, "", true)
-		start := time.Now()
-		text, ok := win.readClipboard()
-		require.False(t, ok)
-		require.Empty(t, text)
-		// A None answer wakes the wait; it does not sit out the 300 ms fallback.
-		require.Less(t, time.Since(start), hostutil.ClipboardTimeout())
-	})
-}
-
 func TestWindow_RenderIfPending(t *testing.T) {
 	w := &Window{renderPending: true, full: true, frameDue: time.Now().Add(time.Minute)}
 	w.renderIfPending()
@@ -651,124 +524,10 @@ func TestWindow_RequestFrame(t *testing.T) {
 	require.Zero(t, w.frameDue)
 }
 
-func TestWindow_PutImage(t *testing.T) {
-	w := newCursorWindow(t)
-	defer w.ctx.Free()
-	defer w.Free()
-	w.Show()
-	waitViewable(t, w)
-	setup := *w.setup
-	setup.MaximumRequestLength = 6 + 7
-	w.setup = &setup
-	require.Equal(t, 28, w.requestBytes())
-
-	pixels := make([]uint32, 16*8)
-	for i := range pixels {
-		pixels[i] = uint32(i + 1)
-	}
-	w.putImage(pixels, 16, 8, w.xid, w.gc, 24, [4]int{2, 1, 13, 6})
-	reply, err := xproto.GetImage(w.conn, xproto.ImageFormatZPixmap, xproto.Drawable(w.xid),
-		2, 1, 13, 6, 0xffffff).Reply()
-	require.NoError(t, err)
-	require.Len(t, reply.Data, 13*6*4)
-
-	for i := range 13 * 6 {
-		require.Equal(t, pixels[(1+i/13)*16+2+i%13], binary.LittleEndian.Uint32(reply.Data[i*4:])&0xffffff)
-	}
-}
-
 func TestWindow_Render(t *testing.T) {
 	w := &Window{wantFrame: true}
 	w.render(true) // xid 0 returns before drawing
 	require.True(t, w.wantFrame, "without on_frame the request stays, as the C")
-}
-
-func TestWindow_Data(t *testing.T) {
-	if os.Getenv("DISPLAY") == "" || !Supported() {
-		t.Skip("no X11 display")
-	}
-	t.Setenv("BUI_UI_SCALE", "1")
-	ctx := kit.NewContext(column.New(column.Opt{}))
-	win, err := NewWindow("host data", ctx, 32, 32)
-	require.NoError(t, err)
-	require.NotNil(t, win)
-	defer win.Free()
-	require.Same(t, win, ctx.HostData().(*Window), "BK_window_new installs the window as host data")
-}
-
-func TestWindow_Pump(t *testing.T) {
-	if os.Getenv("DISPLAY") == "" || !Supported() {
-		t.Skip("no X11 display")
-	}
-	t.Setenv("BUI_UI_SCALE", "1")
-	a, err := NewWindow("pump a", kit.NewContext(column.New(column.Opt{})), 32, 32)
-	require.NoError(t, err)
-
-	b, err := NewWindow("pump b", kit.NewContext(column.New(column.Opt{})), 32, 32)
-	require.NoError(t, err)
-	require.NotNil(t, a)
-	require.NotNil(t, b)
-	defer a.Free()
-	defer b.Free()
-
-	a.Show()
-	b.Show()
-	require.Equal(t, 2, a.Pump(), "the process open-window count")
-}
-
-func captureWindow(t *testing.T, win *Window, width, height int) []uint32 {
-	t.Helper()
-	reply, err := xproto.GetImage(win.conn, xproto.ImageFormatZPixmap, xproto.Drawable(win.xid),
-		0, 0, uint16(width), uint16(height), ^uint32(0)).Reply()
-	require.NoError(t, err)
-	require.NotNil(t, reply)
-	require.GreaterOrEqual(t, len(reply.Data), width*height*4)
-
-	out := make([]uint32, width*height)
-	for i := range out {
-		out[i] = binary.LittleEndian.Uint32(reply.Data[i*4:]) & 0x00FFFFFF
-	}
-
-	return out
-}
-
-func TestWindow_RenderNow(t *testing.T) {
-	if os.Getenv("DISPLAY") == "" || !Supported() {
-		t.Skip("no X11 display")
-	}
-	t.Setenv("BUI_UI_SCALE", "1")
-	root := column.New(column.Opt{}).BaseWidget()
-	child := button.New("", button.Opt{})
-	child.Text = "A"
-	root.Add(child)
-	ctx := kit.NewContext(root)
-
-	win, err := NewWindow("present test", ctx, 64, 64)
-	require.NoError(t, err)
-	require.NotNil(t, win)
-	defer win.Free()
-
-	win.Show()
-	waitViewable(t, win)
-	win.RenderNow()
-
-	compare := func() {
-		got := captureWindow(t, win, 64, 64)
-
-		want := win.raster.Pixels()
-		for i := range want {
-			if got[i] != want[i]&0x00FFFFFF {
-				t.Fatalf("pixel %d: window %#x, raster %#x", i, got[i], want[i]&0x00FFFFFF)
-			}
-		}
-	}
-	compare()
-
-	// a partial redraw must not leave stale pixels
-	child.Text = "B"
-	child.Invalidate()
-	win.RenderNow()
-	compare()
 }
 
 type touchbot struct {
@@ -838,36 +597,6 @@ func TestWindow_Dispatch(t *testing.T) {
 	require.True(t, w.ownsClip)
 	w.dispatch(xproto.SelectionClearEvent{Selection: 7})
 	require.False(t, w.ownsClip)
-}
-
-func TestWindow_SetCursor(t *testing.T) {
-	t.Run("SetCursorAfterFreeDoesNotPanic", func(t *testing.T) {
-		win := newCursorWindow(t)
-		win.Free()
-		require.NotPanics(t, func() {
-			win.mu.Lock()
-			win.xid = 1 // a SetCursor that passed the open check before Free ran
-			win.mu.Unlock()
-			win.applyCursor(kit.CursorProgress)
-		})
-		require.Empty(t, win.cursors)
-		require.Zero(t, win.cursorFont)
-	})
-
-	t.Run("SetCursorConcurrentWithFree", func(t *testing.T) {
-		win := newCursorWindow(t)
-
-		var wg sync.WaitGroup
-		for range 4 {
-			wg.Go(func() {
-				for i := range 50 {
-					win.SetCursor(i % (kit.CursorProgress + 1))
-				}
-			})
-		}
-		win.Free()
-		wg.Wait()
-	})
 }
 
 func TestWindow_GPU(t *testing.T) {

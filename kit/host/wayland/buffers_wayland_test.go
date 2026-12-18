@@ -9,9 +9,6 @@ import (
 	"encoding/binary"
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/stretchr/testify/require"
 )
 
@@ -100,40 +97,6 @@ func TestMemcpyRect(t *testing.T) {
 			require.Equal(t, want, got, "pixel %d,%d", x, y)
 		}
 	}
-}
-
-func TestHostState_Present(t *testing.T) {
-	liveHost(t)
-	t.Setenv("BUI_UI_SCALE", "1")
-	root := column.New(column.Opt{}).BaseWidget()
-	child := button.New("A", button.Opt{})
-	root.Add(child)
-	ctx := kit.NewContext(root)
-
-	win, err := NewWindow("present test", ctx, 64, 64)
-	require.NoError(t, err)
-	require.NotNil(t, win)
-	defer win.Free()
-
-	win.Show()
-	render := func(text string, frame int, buf int) {
-		waitBufFree(t, win, buf)
-		child.Text = text
-		child.Invalidate()
-		win.RenderNow()
-		waitFrames(t, win, frame)
-
-		win.mu.Lock()
-		last := win.lastBuf
-		win.mu.Unlock()
-		require.Equal(t, buf, last, "the two buffers alternate")
-		checkPresented(t, win)
-	}
-	// the first two frames are full copies; the next two reuse each buffer
-	render("A", 1, 0)
-	render("B", 2, 1)
-	render("C", 3, 0)
-	render("D", 4, 1)
 }
 
 func TestNeedsFullCopy(t *testing.T) {

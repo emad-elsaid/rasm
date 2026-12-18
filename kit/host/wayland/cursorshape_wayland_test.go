@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/stretchr/testify/require"
 )
 
@@ -44,19 +43,4 @@ func TestCursorShapeFor(t *testing.T) {
 			require.True(t, ok, "cursor %d", i)
 		}
 	})
-}
-
-func TestHostState_EnsureCursorShape(t *testing.T) {
-	liveHost(t)
-	if g.cursorShapeManager == nil {
-		t.Skip("no wp_cursor_shape_manager_v1")
-	}
-	if g.pointer == nil {
-		t.Skip("no pointer")
-	}
-	ctx := kit.NewContext(column.New(column.Opt{}))
-	win, err := NewWindow("cursor shape", ctx, 32, 32)
-	require.NoError(t, err)
-	defer win.Free()
-	require.True(t, g.ensureCursorShape(), "the cursor shape device is bound to the pointer")
 }

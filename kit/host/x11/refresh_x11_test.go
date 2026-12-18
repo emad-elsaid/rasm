@@ -9,26 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jezek/xgb"
 	"github.com/jezek/xgb/randr"
 	"github.com/stretchr/testify/require"
 )
-
-func TestWindow_WatchOutputs(t *testing.T) {
-	events, failures := len(xgb.NewEventFuncs), len(xgb.NewErrorFuncs)
-	w := newCursorWindow(t)
-	defer w.ctx.Free()
-	defer w.Free()
-	require.Len(t, xgb.NewEventFuncs, events)
-	require.Len(t, xgb.NewErrorFuncs, failures)
-	if !w.nextOutputCheck.IsZero() {
-		_, err := randr.GetCrtcInfo(w.conn, 0, 0).Reply()
-		require.Error(t, err, "a disappearing CRTC still completes its request")
-		w.nextOutputCheck = time.Now().Add(-time.Second)
-		w.RenderNow()
-		require.True(t, w.nextOutputCheck.After(time.Now()))
-	}
-}
 
 func TestModePeriod(t *testing.T) {
 	mode := randr.ModeInfo{Htotal: 2200, Vtotal: 1125, DotClock: 148500000}

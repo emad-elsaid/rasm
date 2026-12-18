@@ -95,8 +95,8 @@ This runs headless, headless with the race detector, `noanim`, 32-bit bounds
 and GLES3, offscreen GPU with the race detector, virtual desktop with the race
 detector, and native presentation. It continues after suite failures, prints
 each suite's counts and exits nonzero if any suite fails. Counts overlap.
-Headless runs report skips; the 32-bit and graphics suites require every
-selected test to pass.
+Every suite fails if any selected test skips. The live suite uses the
+current desktop, including the native Wayland compositor.
 
 Install Go, Bash, `jq`, Noto CJK and color emoji fonts, the [GPU and desktop
 dependencies](#linux-gpu-validation), and 32-bit Mesa. On Ubuntu, enable
@@ -118,15 +118,23 @@ test caching, prints skipped test names and reasons, and fails on Go failures,
 GPU validation errors, no passing tests or unexpected skips.
 
 ```bash
-scripts/test --headless ./...   # report skips without requiring a display
+scripts/test --headless ./...   # strict checks without a display
+scripts/test --headless -race ./...
+scripts/test --headless -tags noanim ./...
 scripts/test --386              # 32-bit bounds and GLES3 checks
 scripts/test --gpu              # strict offscreen Vulkan and OpenGL validation
 scripts/test --live             # strict desktop, app, host and GPU checks
+scripts/test -tags=live ./kit/host/wayland  # current Wayland session only
 scripts/test ./gpu/backends/vulkan -run '^TestNewWithConfig$/^ValidationOptIn$'
 ```
 
-Headless success covers only executed tests. Check skip reasons, address
-missing prerequisites and rerun the affected tests in strict mode.
+The `live` build tag includes desktop and DMA-BUF tests. `--live` and
+`scripts/virtual-desktop` select it automatically. The latter uses a private
+display and excludes hardware-only cases. Default builds omit live tests;
+`--headless` also clears the display variables. The `noanim` build omits
+engine-dependent cases while retaining motion metadata and fallback tests.
+Mixed tests register their subtests using `coretest.Live` or `anim.Available()`.
+Set `BUI_BASE_DIR` to a base checkout to include the global-state comparison.
 
 ## Linux GPU validation
 
@@ -149,8 +157,7 @@ shader assembly, allowing reordered decorations. Use the scripts to detect
 driver errors printed outside Go assertions.
 
 `--gpu` excludes DRM device and DMA-BUF export tests. `--live` includes them
-and requires X11, Wayland, DMA-BUF support and an awake display. It sets
-`BUI_LIVE_X11=1`. Both modes require every selected test to run.
+and requires X11, Wayland, DMA-BUF support and an awake display.
 
 ### GitHub Actions desktop checks
 
@@ -230,8 +237,8 @@ Keep correctness tests in `name_test.go` and benchmarks in `name_bench_test.go`.
 Both require `name.go` in the same directory. Use `-run '^$'` to run only benchmarks.
 
 ```bash
-go test ./kit/host/wayland -run '^$' -bench '^BenchmarkWaylandPresent$' -benchtime=200x
-go test ./gpu/backends/vulkan -run '^$' -bench . -benchmem
+go test -tags=live ./kit/host/wayland -run '^$' -bench '^BenchmarkWaylandPresent$' -benchtime=200x
+go test -tags=live ./gpu/backends/vulkan -run '^$' -bench . -benchmem
 ```
 
 For a frame comparison:

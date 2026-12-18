@@ -40,7 +40,7 @@ case "${1:-}" in
   --386)
     (($# == 1)) || { echo "Usage: scripts/test --386" >&2; exit 2; }
     export GOARCH=386 LIBGL_ALWAYS_SOFTWARE=1
-    set -- -skip '^TestGlobals$/^pull_request$' ./core ./gpu ./gpu/imbuf ./internal/... ;;
+    set -- ./core ./gpu ./gpu/imbuf ./internal/... ;;
   --headless) shift; mode=headless; unset DISPLAY WAYLAND_DISPLAY ;;
   --gpu|--live|--virtual)
     mode=${1#--}
@@ -51,8 +51,7 @@ case "${1:-}" in
     export VK_INSTANCE_LAYERS="VK_LAYER_KHRONOS_validation${VK_INSTANCE_LAYERS:+:$VK_INSTANCE_LAYERS}"
     export VK_LAYER_SETTINGS_PATH="$PWD/scripts" MESA_DEBUG=context
     if [[ $mode != gpu ]]; then
-      export BUI_LIVE_X11=1
-      set -- "$@" ./kit/host/x11 ./kit/host/wayland ./kit/app ./kit/host ./cmd/regiondemo
+      set -- -tags=live "$@" ./kit/host/x11 ./kit/host/wayland ./kit/app ./kit/host ./cmd/regiondemo
     else
       unset DISPLAY WAYLAND_DISPLAY
       echo "Offscreen GPU checks only; run scripts/test --live for DMA-BUF, DRM and window presentation."
@@ -124,7 +123,7 @@ jq -sr --arg mode "$mode" '
   elif gpu and (any(.Test == "TestNewWithConfig/ValidationOptIn" and
     ((.Output // "") | test("  - Synchronization|Current Enables: .*VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION"))) | not)
     then error("Khronos synchronization validation not confirmed; check vulkan-validation-layers")
-  elif ($skips|length) > 0 and $mode != "headless" then error("incomplete verification")
+  elif ($skips|length) > 0 then error("incomplete verification")
   else empty end
 ' "$log"
 exit "$status"

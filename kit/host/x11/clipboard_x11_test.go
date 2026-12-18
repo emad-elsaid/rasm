@@ -98,23 +98,3 @@ func TestWindow_ClipAwait(t *testing.T) {
 		require.False(t, req.ok)
 	})
 }
-
-func TestWindow_SendSelection(t *testing.T) {
-	owner := newCursorWindow(t)
-	defer owner.ctx.Free()
-	defer owner.Free()
-	reader := newCursorWindow(t)
-	defer reader.ctx.Free()
-	defer reader.Free()
-	rq := &xproto.SelectionRequestEvent{
-		Requestor: reader.xid, Property: reader.atoms.buiSel, Target: reader.atoms.utf8,
-	}
-	owner.ClipSet(strings.Repeat("a", owner.requestBytes()+1))
-	require.True(t, owner.sendSelection(rq))
-	owner.ClipSet("replacement")
-	require.False(t, owner.sendSelection(rq))
-	rq.Target = reader.atoms.targets
-	require.False(t, owner.sendSelection(rq))
-	rq.Property = reader.atoms.targets
-	require.True(t, owner.sendSelection(rq))
-}

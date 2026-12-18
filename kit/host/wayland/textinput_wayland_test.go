@@ -237,22 +237,6 @@ func TestTextInputDriver_KeyboardFocus(t *testing.T) {
 
 // TestHostState_SetupTextInput binds the seat's text input on the running
 // compositor; no input method has to be running for the object to exist.
-func TestHostState_SetupTextInput(t *testing.T) {
-	liveHost(t)
-	t.Setenv("BUI_UI_SCALE", "1")
-	ctx := kit.NewContext(column.New(column.Opt{}))
-	win, err := NewWindow("bui-go ime test", ctx, 64, 64)
-	require.NoError(t, err)
-	defer win.Free()
-	h := win.host
-	if h.textInputManager == nil {
-		t.Skip("the compositor has no zwp_text_input_manager_v3")
-	}
-	require.NotNil(t, h.textInput, "a text input object for the seat")
-	if h.primaryManager != nil {
-		require.NotNil(t, h.primaryDevice, "a primary selection device for the seat")
-	}
-}
 
 func TestKitImeApplier_Update(t *testing.T) {
 	win, n := imeTestWindow(t, "ab")

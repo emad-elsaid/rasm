@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/coretest"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
@@ -182,10 +183,14 @@ func TestWindow_DragStart(t *testing.T) {
 		require.False(t, w.DragStart("x", nil), "start_drag needs an input serial")
 	})
 
+	if !coretest.Live {
+		return
+	}
+
 	t.Run("WaylandDragLive", func(t *testing.T) {
 		liveHost(t)
 		if g.dataDevice == nil {
-			t.Skip("no wl_data_device")
+			t.Fatal("no wl_data_device")
 		}
 		if socket := os.Getenv("BUI_SWAY_TEST_SOCKET"); socket != "" {
 			win, _ := newInputWindow(t)
@@ -220,7 +225,7 @@ func TestWindow_DragStart(t *testing.T) {
 		require.NoError(t, err)
 		defer win.Free()
 		if g.lastSerial() == 0 {
-			t.Skip("no input serial: start_drag needs a real press, so a synthetic drag cannot run without a human")
+			t.Fatal("no input serial: start_drag needs a real press, so a synthetic drag cannot run without a human")
 		}
 		require.True(t, win.DragStart("hello", []string{"file:///tmp/a"}))
 	})

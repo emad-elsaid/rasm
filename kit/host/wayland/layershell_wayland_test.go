@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/coretest"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/stretchr/testify/require"
 )
@@ -85,10 +86,14 @@ func TestLayerShell_GetLayerSurface(t *testing.T) {
 	})
 
 	// TestWaylandLayerShellLive maps a top panel through the layer shell.
+	if !coretest.Live {
+		return
+	}
+
 	t.Run("WaylandLayerShellLive", func(t *testing.T) {
 		liveHost(t)
 		if g.layerShell == nil {
-			t.Skip("compositor has no zwlr_layer_shell_v1")
+			t.Fatal("compositor has no zwlr_layer_shell_v1")
 		}
 		t.Setenv("BUI_UI_SCALE", "1")
 		ctx := kit.NewContext(column.New(column.Opt{}))

@@ -20,20 +20,18 @@ func TestGlobals(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, map[string]bool{"pkg.a": false, "pkg.b": false, "pkg.c": true}, names)
 	})
-	t.Run("pull request", func(t *testing.T) {
-		dir := os.Getenv("BUI_BASE_DIR")
-		if dir == "" {
-			t.Skip("set BUI_BASE_DIR to a base checkout for comparison")
-		}
-		base, err := globals(os.DirFS(dir))
-		require.NoError(t, err)
-		current, err := globals(os.DirFS("../.."))
-		require.NoError(t, err)
+	if dir := os.Getenv("BUI_BASE_DIR"); dir != "" {
+		t.Run("pull request", func(t *testing.T) {
+			base, err := globals(os.DirFS(dir))
+			require.NoError(t, err)
+			current, err := globals(os.DirFS("../.."))
+			require.NoError(t, err)
 
-		for name, justified := range current {
-			if _, exists := base[name]; !exists && !justified {
-				t.Errorf("%s: use instance state or explain with // shared: reason", name)
+			for name, justified := range current {
+				if _, exists := base[name]; !exists && !justified {
+					t.Errorf("%s: use instance state or explain with // shared: reason", name)
+				}
 			}
-		}
-	})
+		})
+	}
 }

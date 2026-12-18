@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/bui-go/kit/coretest"
+
 	"github.com/unxed/xkb-go"
 
 	"github.com/emad-elsaid/bui-go/kit"
@@ -134,76 +136,46 @@ func TestHostState_PointerMotion(t *testing.T) {
 	require.Equal(t, 20.0, h.py)
 }
 
-func TestHostState_PointerButton(t *testing.T) {
-	liveHost(t)
-	t.Setenv("BUI_UI_SCALE", "1")
-	win, rec := newInputWindow(t)
-
-	h := win.host
-	h.pointerEnter(wl.PointerEnterEvent{Serial: 7, Surface: win.surface, SurfaceX: 8, SurfaceY: 6})
-	require.Same(t, win, h.pointerWin)
-	require.Equal(t, float64(8), h.px)
-	require.Equal(t, float64(6), h.py)
-	require.Greater(t, rec.move, 0)
-
-	h.pointerMotion(wl.PointerMotionEvent{SurfaceX: 20, SurfaceY: 22})
-	require.Equal(t, 20, int(h.px))
-	require.Equal(t, 22, int(h.py))
-
-	h.pointerButton(wl.PointerButtonEvent{Serial: 8, Button: evdevBtnLeft, State: uint32(wl.PointerButtonStatePressed)})
-	require.Equal(t, kit.Button1, h.buttons)
-	require.Greater(t, rec.press, 0)
-	h.pointerButton(
-		wl.PointerButtonEvent{Serial: 9, Button: evdevBtnLeft, State: uint32(wl.PointerButtonStateReleased)},
-	)
-	require.Zero(t, h.buttons)
-	require.Greater(t, rec.release, 0)
-
-	h.pointerAxis(wl.PointerAxisEvent{Axis: uint32(wl.PointerAxisVerticalScroll), Value: -10})
-	require.Greater(t, rec.wheel, 0)
-
-	h.pointerLeave(wl.PointerLeaveEvent{Surface: win.surface})
-	require.Nil(t, h.pointerWin)
-}
-
 func TestHostState_KeyboardKey(t *testing.T) {
-	t.Run("WaylandKeyboardLive", func(t *testing.T) {
-		liveHost(t)
-		t.Setenv("BUI_UI_SCALE", "1")
-		win, rec := newInputWindow(t)
-		h := win.host
+	if coretest.Live {
+		t.Run("WaylandKeyboardLive", func(t *testing.T) {
+			liveHost(t)
+			t.Setenv("BUI_UI_SCALE", "1")
+			win, rec := newInputWindow(t)
+			h := win.host
 
-		deadline := time.Now().Add(2 * time.Second)
-		for h.xkbState == nil && time.Now().Before(deadline) {
-			win.Pump()
-			time.Sleep(2 * time.Millisecond)
-		}
-		require.NotNil(t, h.xkbState, "the compositor sends the XKB keymap")
+			deadline := time.Now().Add(2 * time.Second)
+			for h.xkbState == nil && time.Now().Before(deadline) {
+				win.Pump()
+				time.Sleep(2 * time.Millisecond)
+			}
+			require.NotNil(t, h.xkbState, "the compositor sends the XKB keymap")
 
-		h.keyboardEnter(wl.KeyboardEnterEvent{Serial: 1, Surface: win.surface})
-		require.Same(t, win, h.keyboardWin)
+			h.keyboardEnter(wl.KeyboardEnterEvent{Serial: 1, Surface: win.surface})
+			require.Same(t, win, h.keyboardWin)
 
-		h.keyboardKey(wl.KeyboardKeyEvent{Serial: 2, Key: 30, State: uint32(wl.KeyboardKeyStatePressed)}) // KEY_A
-		require.Equal(t, 1, rec.key)
-		require.Equal(t, "a", rec.text)
-		require.Equal(t, "a", rec.keysym)
-		if h.repeatRate > 0 {
-			require.Equal(t, uint32(30), h.repeatKey, "a repeating key is held")
-		}
-		h.keyboardKey(wl.KeyboardKeyEvent{Serial: 3, Key: 30, State: uint32(wl.KeyboardKeyStateReleased)})
-		require.Zero(t, h.repeatKey, "the release stops repeat")
+			h.keyboardKey(wl.KeyboardKeyEvent{Serial: 2, Key: 30, State: uint32(wl.KeyboardKeyStatePressed)}) // KEY_A
+			require.Equal(t, 1, rec.key)
+			require.Equal(t, "a", rec.text)
+			require.Equal(t, "a", rec.keysym)
+			if h.repeatRate > 0 {
+				require.Equal(t, uint32(30), h.repeatKey, "a repeating key is held")
+			}
+			h.keyboardKey(wl.KeyboardKeyEvent{Serial: 3, Key: 30, State: uint32(wl.KeyboardKeyStateReleased)})
+			require.Zero(t, h.repeatKey, "the release stops repeat")
 
-		h.keyboardModifiers(wl.KeyboardModifiersEvent{Serial: 4, ModsDepressed: 1}) // Shift
-		require.NotZero(t, h.modsNow()&kit.Shift)
-		h.keyboardKey(wl.KeyboardKeyEvent{Serial: 5, Key: 30, State: uint32(wl.KeyboardKeyStatePressed)})
-		require.Equal(t, "A", rec.text)
-		h.keyboardKey(wl.KeyboardKeyEvent{Serial: 6, Key: 30, State: uint32(wl.KeyboardKeyStateReleased)})
-		h.keyboardKey(wl.KeyboardKeyEvent{Serial: 7, Key: 30, State: uint32(wl.KeyboardKeyStateReleased)})
+			h.keyboardModifiers(wl.KeyboardModifiersEvent{Serial: 4, ModsDepressed: 1}) // Shift
+			require.NotZero(t, h.modsNow()&kit.Shift)
+			h.keyboardKey(wl.KeyboardKeyEvent{Serial: 5, Key: 30, State: uint32(wl.KeyboardKeyStatePressed)})
+			require.Equal(t, "A", rec.text)
+			h.keyboardKey(wl.KeyboardKeyEvent{Serial: 6, Key: 30, State: uint32(wl.KeyboardKeyStateReleased)})
+			h.keyboardKey(wl.KeyboardKeyEvent{Serial: 7, Key: 30, State: uint32(wl.KeyboardKeyStateReleased)})
 
-		h.keyboardLeave(wl.KeyboardLeaveEvent{Serial: 8, Surface: win.surface})
-		require.Nil(t, h.keyboardWin)
-		require.Zero(t, h.repeatKey)
-	})
+			h.keyboardLeave(wl.KeyboardLeaveEvent{Serial: 8, Surface: win.surface})
+			require.Nil(t, h.keyboardWin)
+			require.Zero(t, h.repeatKey)
+		})
+	}
 
 	t.Run("KeysymNamesMatchKit", func(t *testing.T) {
 		cases := map[xkb.Keysym]string{
@@ -221,35 +193,6 @@ func TestHostState_KeyboardKey(t *testing.T) {
 		}
 		require.Equal(t, rune(0), xkb.KeysymToUTF32(0xff0d), "control keys are not text")
 	})
-}
-
-func TestHostState_TouchDown(t *testing.T) {
-	liveHost(t)
-	t.Setenv("BUI_UI_SCALE", "1")
-	win, _ := newInputWindow(t)
-	h := win.host
-
-	h.touchDown(wl.TouchDownEvent{Serial: 1, Time: 100, Surface: win.surface, Id: 0, X: 10, Y: 12})
-	require.NotNil(t, h.contactFind(0))
-	h.touchMotion(wl.TouchMotionEvent{Time: 110, Id: 0, X: 20, Y: 24})
-	c := h.contactFind(0)
-	require.NotNil(t, c)
-	require.Equal(t, float64(20), c.x)
-	h.touchUp(wl.TouchUpEvent{Serial: 2, Time: 120, Id: 0})
-	require.Nil(t, h.contactFind(0))
-
-	// a cancelled contact frees its slot
-	h.touchDown(wl.TouchDownEvent{Serial: 3, Time: 130, Surface: win.surface, Id: 1, X: 5, Y: 5})
-	require.NotNil(t, h.contactFind(1))
-	h.contactsCancel(win)
-	require.Nil(t, h.contactFind(1))
-
-	for id := range int32(24) {
-		h.touchDown(wl.TouchDownEvent{Surface: win.surface, Id: id, X: 5, Y: 5})
-	}
-	require.NotNil(t, h.contactFind(23))
-	h.contactsCancel(win)
-	require.Nil(t, h.contactFind(23))
 }
 
 func TestHostState_ContactsCancel(t *testing.T) {

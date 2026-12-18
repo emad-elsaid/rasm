@@ -1,9 +1,9 @@
-// Live X11 test for the region demo; skipped unless BUI_LIVE_X11=1.
+//go:build live
+
 // SPDX-License-Identifier: GPL-3.0-or-later
 package main
 
 import (
-	"os"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
@@ -13,13 +13,8 @@ import (
 )
 
 func TestBuildScene(t *testing.T) {
-	if os.Getenv("BUI_LIVE_X11") != "1" {
-		t.Skip("set BUI_LIVE_X11=1 for the live X11 test")
-	}
 	t.Setenv("BUI_GPU", "software") // the test samples raster pixels
-	if !host.Supported() {
-		t.Skip("no X11 display")
-	}
+	require.True(t, host.Supported(), "live desktop required")
 	kit.SetAnimations(false)
 	s := buildScene()
 	ctx := kit.NewContext(s.root)

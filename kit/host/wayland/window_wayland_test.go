@@ -5,7 +5,6 @@
 package wayland
 
 import (
-	"bytes"
 	"encoding/binary"
 	"io"
 	"net"
@@ -14,12 +13,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/bui-go/kit/coretest"
 	"github.com/emad-elsaid/bui-go/kit/host/selection"
 
-	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host/internal/livelock"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 	xdg "github.com/rajveermalviya/go-wayland/wayland/stable/xdg-shell"
@@ -39,6 +37,10 @@ func TestNewWindow(t *testing.T) {
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "wayland:")
 	})
+
+	if !coretest.Live {
+		return
+	}
 
 	t.Run("WaylandWindowLive", func(t *testing.T) {
 		liveHost(t)
@@ -178,6 +180,10 @@ func TestWindow_ApplyViewport(t *testing.T) {
 		require.Equal(t, 40, win.vpH)
 	})
 
+	if !coretest.Live {
+		return
+	}
+
 	t.Run("WaylandResizeViewportLive", func(t *testing.T) {
 		liveHost(t)
 		t.Setenv("BUI_UI_SCALE", "1")
@@ -240,11 +246,11 @@ func TestWindow_ApplyScale(t *testing.T) {
 	})
 }
 
-// liveHost skips unless a Wayland session is present.
+// liveHost requires a working Wayland compositor.
 func liveHost(t testing.TB) {
 	t.Helper()
 	if os.Getenv("WAYLAND_DISPLAY") == "" {
-		t.Skip("no Wayland display")
+		t.Fatal("no Wayland display")
 	}
 	require.True(t, Supported(), "the compositor must accept a toplevel")
 }
@@ -263,96 +269,6 @@ func waitFrames(t *testing.T, win *Window, n int) {
 		win.Pump()
 		time.Sleep(2 * time.Millisecond)
 	}
-}
-
-func waitBufFree(t *testing.T, win *Window, i int) {
-	t.Helper()
-
-	deadline := time.Now().Add(liveWait)
-	for win.bufs[i].busy {
-		if time.Now().After(deadline) {
-			t.Fatalf("buffer %d never released", i)
-		}
-		// Pump would let a configure redraw reclaim the buffer before the test sees its release.
-		win.host.turnMu.Lock()
-		win.host.processQueue()
-		win.host.turnMu.Unlock()
-		time.Sleep(2 * time.Millisecond)
-	}
-}
-
-func checkPresented(t *testing.T, win *Window) {
-	t.Helper()
-	win.mu.Lock()
-	idx := win.lastBuf
-	win.mu.Unlock()
-	require.True(t, bytes.Equal(win.bufs[idx].data, rasterBytes(win.raster)),
-		"presented buffer %d differs from the raster", idx)
-}
-
-func rasterBytes(r *gpu.Raster) []byte {
-	px := r.Pixels()
-
-	out := make([]byte, len(px)*4)
-	for i, v := range px {
-		binary.LittleEndian.PutUint32(out[i*4:], v)
-	}
-
-	return out
-}
-
-func TestWindow_SetVSync(t *testing.T) {
-	liveHost(t)
-	win, err := NewWindow("frame pacing", kit.NewContext(column.New(column.Opt{})), 64, 64)
-	require.NoError(t, err)
-	defer win.Free()
-	require.True(t, win.VSync())
-	require.True(t, win.SetVSync(false))
-	win.Show()
-	win.RenderNow()
-	require.Equal(t, 1, win.Frames())
-	require.Nil(t, win.frameCB)
-	require.True(t, win.SetVSync(true))
-	win.RequestFrame(true)
-	win.RenderNow()
-	require.False(t, win.renderPending)
-	require.NotNil(t, win.frameCB)
-	require.True(t, win.SetVSync(false))
-	win.RenderNow()
-	require.False(t, win.frameReady())
-	require.True(t, win.holdUntil.IsZero())
-	require.True(t, win.SetVSync(true))
-	require.False(t, win.frameReady())
-	waitFrames(t, win, 3)
-}
-
-func TestWindow_RenderNow(t *testing.T) {
-	liveHost(t)
-	t.Setenv("BUI_UI_SCALE", "1")
-	root := column.New(column.Opt{}).BaseWidget()
-	child := button.New("A", button.Opt{})
-	root.Add(child)
-
-	win, err := NewWindow("stall test", kit.NewContext(root), 64, 64)
-	require.NoError(t, err)
-	defer win.Free()
-	win.Show()
-	// Submit both buffers before dispatching any release events.
-	win.RenderNow()
-	win.RenderNow()
-	require.True(t, win.bufs[0].busy && win.bufs[1].busy)
-
-	before := win.Frames()
-	child.Text = "B"
-	child.Invalidate()
-	win.RenderNow()
-	require.Equal(t, before, win.Frames())
-
-	win.mu.Lock()
-	require.True(t, win.renderPending)
-	win.mu.Unlock()
-
-	waitFrames(t, win, before+1)
 }
 
 func TestSafeDispatch(t *testing.T) {

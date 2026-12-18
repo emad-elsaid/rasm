@@ -316,8 +316,11 @@ func TestContext_Motion(t *testing.T) {
 		require.True(t, ctx.TooltipVisible())
 	})
 
+	if !anim.Available() {
+		return
+	}
+
 	t.Run("MotionColorTrack", func(t *testing.T) {
-		requireMotionEngine(t)
 		m := &Motion{
 			Initial: map[int]any{anim.PropColor: "#000000"},
 			Animate: map[int]any{anim.PropColor: "#ffffff"},
@@ -330,7 +333,6 @@ func TestContext_Motion(t *testing.T) {
 	})
 
 	t.Run("MotionKeyframeDefaults", func(t *testing.T) {
-		requireMotionEngine(t)
 		vars := anim.DefaultMotionVars()
 		applyTransition(&vars, nil, 3)
 		require.Equal(t, 800*time.Millisecond, vars.Duration, "Motion's keyframe duration")
@@ -339,8 +341,6 @@ func TestContext_Motion(t *testing.T) {
 	})
 
 	t.Run("MotionScalarTracks", func(t *testing.T) {
-		requireMotionEngine(t)
-
 		tests := []struct {
 			name     string
 			start    float64

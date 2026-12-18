@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/coretest"
 	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/widgets/area"
 	"github.com/emad-elsaid/bui-go/kit/widgets/button"
@@ -172,7 +173,9 @@ func TestNewAppWith(t *testing.T) {
 		require.Same(t, a.Root, a.Add(nil), "Add with no children returns the root")
 		require.Same(t, a.Root, a.Add(label.New("a", label.Opt{}), label.New("b", label.Opt{})))
 
+		require.Nil(t, a.Window, "no window until Open")
 		require.NotZero(t, a.Render(320, 240, true))
+		require.Nil(t, a.Window, "headless rendering must not open a window")
 		require.NotNil(t, a.Raster)
 		require.Equal(t, 320, a.Raster.Width())
 		require.Equal(t, 240, a.Raster.Height())
@@ -211,31 +214,33 @@ func TestNewAppWith(t *testing.T) {
 		a.Close()
 	})
 
-	t.Run("LiveApp", func(t *testing.T) {
-		if !host.Supported() {
-			t.Skip("no X11 display")
-		}
-		a := app.NewAppWith("BUI Go ui full test", [2]int{240, 160}, app.AppOpts{})
-		defer a.Close()
-		clicks := 0
-		btn := button.New("Go", button.Opt{OnClick: func() { clicks++ }})
-		a.Add(btn)
-		win, err := a.Open()
-		require.NoError(t, err)
-		require.NotNil(t, win)
-		require.True(t, win.IsOpen())
-		win.RenderNow()
-		require.NotZero(t, win.Raster().Width())
-		require.NotZero(t, win.Raster().Height())
+	if coretest.Live {
+		t.Run("LiveApp", func(t *testing.T) {
+			if !host.Supported() {
+				t.Fatal("no desktop display")
+			}
+			a := app.NewAppWith("BUI Go ui full test", [2]int{240, 160}, app.AppOpts{})
+			defer a.Close()
+			clicks := 0
+			btn := button.New("Go", button.Opt{OnClick: func() { clicks++ }})
+			a.Add(btn)
+			win, err := a.Open()
+			require.NoError(t, err)
+			require.NotNil(t, win)
+			require.True(t, win.IsOpen())
+			win.RenderNow()
+			require.NotZero(t, win.Raster().Width())
+			require.NotZero(t, win.Raster().Height())
 
-		a.Press(btn.X+btn.W/2, btn.Y+btn.H/2, 0)
-		a.Release(btn.X+btn.W/2, btn.Y+btn.H/2, 0)
-		require.Equal(t, 1, clicks)
-		require.NotZero(t, a.Render(0, 0, false))
+			a.Press(btn.X+btn.W/2, btn.Y+btn.H/2, 0)
+			a.Release(btn.X+btn.W/2, btn.Y+btn.H/2, 0)
+			require.Equal(t, 1, clicks)
+			require.NotZero(t, a.Render(0, 0, false))
 
-		require.NoError(t, a.RunFor(40*time.Millisecond))
-		require.NotZero(t, win.Frames())
-	})
+			require.NoError(t, a.RunFor(40*time.Millisecond))
+			require.NotZero(t, win.Frames())
+		})
+	}
 
 	t.Run("AppWindowFactoriesAreIndependent", func(t *testing.T) {
 		errFirst := errors.New("first host")
@@ -328,23 +333,25 @@ func TestNewAppWith(t *testing.T) {
 		require.Nil(t, a.Window)
 	})
 
-	t.Run("AppWindowThroughHostWindow", func(t *testing.T) {
-		a := app.NewAppWith("Host window", [2]int{160, 120}, app.AppOpts{})
-		defer a.Close()
-		require.Nil(t, a.Window, "no window until Open")
-		require.NotZero(t, a.Render(160, 120, true), "headless render needs no window")
+	if coretest.Live {
+		t.Run("AppWindowThroughHostWindow", func(t *testing.T) {
+			a := app.NewAppWith("Host window", [2]int{160, 120}, app.AppOpts{})
+			defer a.Close()
+			require.Nil(t, a.Window, "no window until Open")
+			require.NotZero(t, a.Render(160, 120, true), "headless render needs no window")
 
-		if !host.Supported() {
-			t.Skip("no X11 display")
-		}
-		win, err := a.Open()
-		require.NoError(t, err)
-		host := win
-		require.True(t, host.IsOpen())
-		host.RenderNow()
-		require.NotZero(t, host.Frames())
-		require.True(t, host == a.Window, "App.Window is the open window")
-	})
+			if !host.Supported() {
+				t.Fatal("no desktop display")
+			}
+			win, err := a.Open()
+			require.NoError(t, err)
+			host := win
+			require.True(t, host.IsOpen())
+			host.RenderNow()
+			require.NotZero(t, host.Frames())
+			require.True(t, host == a.Window, "App.Window is the open window")
+		})
+	}
 
 	t.Run("AppA11y", func(t *testing.T) {
 		a := app.NewAppWith(
