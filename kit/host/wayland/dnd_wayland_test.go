@@ -195,6 +195,7 @@ func TestWindow_DragStart(t *testing.T) {
 			}
 			wait := func(event string, condition func() bool) {
 				deadline := time.Now().Add(liveWait)
+
 				for !condition() {
 					require.NoError(t, g.err())
 					require.True(t, time.Now().Before(deadline), "timed out waiting for %s", event)
