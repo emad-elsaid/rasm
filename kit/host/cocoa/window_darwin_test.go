@@ -71,8 +71,7 @@ func TestWindow_RunFor(t *testing.T) {
 		scaleOK = backing.W == float64(a.width) && backing.H == float64(a.height) && first.Scale() == float32(scale)
 		click(a, point{20, 60})
 		focused = first.Focus == &input.Base && first.Grab == nil
-		typeX(a)
-		typed = input.Edit != nil && input.Edit.Text == "x" && first.KeyHeld == ""
+		typed = typeX(a) && input.Edit != nil && input.Edit.Text == "x"
 		clipboard = pasteboardRoundTrip()
 		a.Close()
 		count := b.Frames()
@@ -108,7 +107,15 @@ func click(w *Window, p point) {
 	}
 }
 
-func typeX(w *Window) {
+func typeX(w *Window) bool {
+	var released bool
+	w.ctx.Root.SetEvents(true)
+	w.ctx.Tap = func(e kit.Event) {
+		if up, ok := e.(kit.KeyReleaseEvent); ok && up.Keysym == "x" {
+			released = true
+		}
+	}
+
 	for _, kind := range []int{10, 11} {
 		e := send(
 			class("NSEvent"),
@@ -126,6 +133,8 @@ func typeX(w *Window) {
 		)
 		send(w.id, "sendEvent:", e)
 	}
+
+	return released
 }
 
 func pasteboardRoundTrip() bool {
@@ -165,12 +174,50 @@ func TestWindow_Free(t *testing.T) {
 			ctx.Free()
 			send(class("CATransaction"), "flush")
 		}
+		send(
+			send(class("NSRunLoop"), "mainRunLoop"),
+			"runUntilDate:",
+			send(class("NSDate"), "dateWithTimeIntervalSinceNow:", 0.025),
+		)
 		registered = len(app.windows)
 		retained = get[int](send(weak, "allObjects"), "count")
 	})
 	require.NoError(t, err)
 	require.Zero(t, registered, "registered windows after Free")
 	require.Zero(t, retained, "AppKit content views retained after Free")
+}
+
+func TestWindow_UpdateBacking(t *testing.T) {
+	var err error
+	var sizes [][2]int
+	var scales []float32
+	mainThread(func() {
+		ctx := kit.NewContext(field.New("", "Retina", field.Opt{}))
+		defer ctx.Free()
+		var w *Window
+		w, err = NewWindow("Scale", ctx, 240, 120)
+		if err != nil {
+			return
+		}
+		defer w.Free()
+		defer pool()()
+		w.Show()
+		w.RunFor(100 * time.Millisecond)
+
+		bounds := get[rect](w.view, "bounds")
+		for _, scale := range []float64{1, 2, 1} {
+			w.updateBacking(bounds, scale)
+			w.RenderNow()
+			if err = w.GPUErr(); err != nil {
+				return
+			}
+			sizes = append(sizes, [2]int{w.raster.Width(), w.raster.Height()})
+			scales = append(scales, ctx.Scale())
+		}
+	})
+	require.NoError(t, err)
+	require.Equal(t, [][2]int{{240, 120}, {480, 240}, {240, 120}}, sizes)
+	require.Equal(t, []float32{1, 2, 1}, scales)
 }
 
 func TestNewWindow(t *testing.T) {

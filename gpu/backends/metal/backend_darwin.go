@@ -119,7 +119,7 @@ func New() (*Backend, error) {
 		return nil, err
 	}
 	b.sink = gpu.FuncSink{
-		BeginFrameFunc: b.begin, ScissorFunc: b.batch.Scissor, ClearRectFunc: b.batch.Clear,
+		BeginFrameFunc: b.begin, ScissorFunc: b.batch.Scissor, ClearRectFunc: b.clear,
 		TrianglesFunc: b.batch.Triangles, LinesFunc: b.batch.Lines, PointsFunc: b.batch.Points,
 		FontFunc: b.batch.SetFont, TextFunc: b.text, ImageFunc: b.image, MeshFunc: b.mesh, EndFrameFunc: b.end,
 	}

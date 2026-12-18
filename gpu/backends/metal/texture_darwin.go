@@ -126,9 +126,39 @@ func (b *Backend) mesh(vertices []gpu.MeshVertex, indices []uint32, id, flags in
 	b.batch.Mesh(vertices, indices, slot, x, y)
 }
 
+func (b *Backend) clear(x, y, w, h int, color [4]float32) {
+	if w <= 0 || h <= 0 {
+		return
+	}
+	if color[3] != 1 || len(b.atlas.Pages) == 0 {
+		b.batch.Clear(x, y, w, h, color)
+
+		return
+	}
+	// A white atlas texel lets opaque backgrounds batch with adjacent glyphs.
+	e, ok := b.atlas.Lookup(frame.GlyphKey{R: -1})
+	if !ok {
+		b.batch.Clear(x, y, w, h, color)
+
+		return
+	}
+	slot := b.page(e.Page, b.atlas.Pages[e.Page])
+	uv := b.atlas.UV(e)
+	u, v := (uv[0]+uv[2])/2, (uv[1]+uv[3])/2
+	b.batch.TexturedQuad(
+		[4]float32{float32(x), float32(y), float32(w), float32(h)},
+		[4]float32{u, v, u, v},
+		color,
+		slot,
+	)
+}
+
 func (b *Backend) text(x, y float32, s string, size float32, color [4]float32) {
 	if s == "" || size <= 0 || color[3] <= 0 {
 		return
+	}
+	if len(b.atlas.Pages) == 0 {
+		b.atlas.Add(frame.GlyphKey{R: -1}, []byte{255}, 1, 1)
 	}
 	if b.atlas.DrawGlyphs(&b.batch, x, y, s, size, color, b.page) {
 		return

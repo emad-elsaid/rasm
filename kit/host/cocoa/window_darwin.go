@@ -129,8 +129,11 @@ func (w *Window) Free() {
 	w.Close()
 	w.detachMetal()
 	send(w.id, "setDelegate:", 0)
+	send(w.id, "makeFirstResponder:", 0)
+	send(w.id, "setContentView:", 0)
 	send(w.id, "release")
 	w.id, w.view, w.layer = 0, 0, 0
+
 	w.mu.Lock()
 	w.timers = nil
 	w.mu.Unlock()
@@ -288,6 +291,10 @@ func (w *Window) WMGet(key string) (float64, float64, bool) {
 func (w *Window) syncSize() {
 	bounds := get[rect](w.view, "bounds")
 	scale := max(1, get[float64](w.id, "backingScaleFactor"))
+	w.updateBacking(bounds, scale)
+}
+
+func (w *Window) updateBacking(bounds rect, scale float64) {
 	w.width = max(1, int(bounds.W*scale))
 	w.height = max(1, int(bounds.H*scale))
 	if w.metalLayer != 0 {
