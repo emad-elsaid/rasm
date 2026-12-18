@@ -12,6 +12,7 @@ in this repository, using `AGENTS.md` for project conventions.
 
 ## Tests
 
+- Run `scripts/test --all` for [all local correctness suites](./testing.md#run-all-local-suites).
 - Run `scripts/test --headless ./...` for the display-free suite and inspect skips.
 - For rendering changes, run `scripts/test --gpu` and `scripts/test --live`.
   See [Linux GPU validation](./testing.md#linux-gpu-validation) for prerequisites.

@@ -60,6 +60,34 @@ require.True(t, clicked)
 button; set `ctx.NextButton` before the call for another button. `ctx.Key(text,
 keysym, mods)` and `ctx.Wheel(x, y, delta, mods)` cover the rest.
 
+## Run all local suites
+
+From the repository root on Linux x86-64, run:
+
+```bash
+scripts/test --all
+```
+
+This runs headless, headless with the race detector, `noanim`, 32-bit bounds
+and GLES3, offscreen GPU with the race detector, virtual desktop with the race
+detector, and native presentation. It continues after suite failures, prints
+each suite's counts and exits nonzero if any suite fails. Counts overlap.
+Headless runs report skips; the 32-bit and graphics suites require every
+selected test to pass.
+
+Install Go, Bash, `jq`, Noto CJK and color emoji fonts, the [GPU and desktop
+dependencies](#linux-gpu-validation), and 32-bit Mesa. On Ubuntu, enable
+`i386` with `sudo dpkg --add-architecture i386`, run `sudo apt update`, then
+install `libegl1:i386 libegl-mesa0:i386 libgles2:i386 libgl1-mesa-dri:i386`.
+On Arch, use `lib32-mesa` and `lib32-libglvnd` from multilib.
+Go's race detector needs `CGO_ENABLED=1` and a C compiler such as GCC
+(`build-essential` on Ubuntu). The native suite needs an active X11 and
+Wayland session with GPU buffer sharing and access to `/dev/dri` and
+`/dev/udmabuf`. A virtual display alone cannot complete it.
+
+Benchmarks, lint, cross-platform builds and pull request comparisons run
+separately.
+
 ## Check for skipped tests
 
 Use `scripts/test` from the repository root with Bash and `jq`. It disables
@@ -68,6 +96,7 @@ GPU validation errors, no passing tests or unexpected skips.
 
 ```bash
 scripts/test --headless ./...   # report skips without requiring a display
+scripts/test --386              # 32-bit bounds and GLES3 checks
 scripts/test --gpu              # strict offscreen Vulkan and OpenGL validation
 scripts/test --live             # strict desktop, app, host and GPU checks
 scripts/test ./gpu/backends/vulkan -run '^TestNewWithConfig$/^ValidationOptIn$'

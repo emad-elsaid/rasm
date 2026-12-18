@@ -2,8 +2,42 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 
+run_suite() {
+  local name=$1 result=PASS counts
+  shift
+  echo "=== $name ==="
+  "$@" | tee "$log" || result=FAIL
+  counts=$(sed -n 's/^Tests and subtests: //p' "$log")
+  [[ -n $counts ]] || result=FAIL
+  [[ $result == PASS ]] || status=1
+  summary+=("$result  $name  ${counts:-no test results}")
+}
+
 mode=strict
 case "${1:-}" in
+  --all)
+    (($# == 1)) || { echo "Usage: scripts/test --all" >&2; exit 2; }
+    for tool in go jq; do
+      command -v "$tool" >/dev/null || { echo "Required tool missing: $tool" >&2; exit 1; }
+    done
+    log=$(mktemp)
+    trap 'rm -f "$log"' EXIT
+    status=0
+    summary=()
+    run_suite headless "$0" --headless ./...
+    run_suite race "$0" --headless -race ./...
+    run_suite noanim "$0" --headless -tags noanim ./...
+    run_suite 386 "$0" --386
+    run_suite offscreen "$0" --gpu -race
+    run_suite virtual scripts/virtual-desktop -race
+    run_suite live "$0" --live
+    echo "=== Local correctness summary ==="
+    printf '%s\n' "${summary[@]}"
+    exit "$status" ;;
+  --386)
+    (($# == 1)) || { echo "Usage: scripts/test --386" >&2; exit 2; }
+    export GOARCH=386 LIBGL_ALWAYS_SOFTWARE=1
+    set -- -skip '^TestGlobals$/^pull_request$' ./core ./gpu ./gpu/imbuf ./internal/... ;;
   --headless) shift; mode=headless; unset DISPLAY WAYLAND_DISPLAY ;;
   --gpu|--live|--virtual)
     mode=${1#--}

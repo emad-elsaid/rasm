@@ -117,10 +117,7 @@ jobs:
           sudo apt-get install -y jq fonts-noto-cjk fonts-noto-color-emoji \
             libegl1:i386 libegl-mesa0:i386 libgles2:i386 libgl1-mesa-dri:i386
       - name: Run 32-bit tests without the PR-only base comparison
-        run: scripts/test -skip '^TestGlobals$/^pull_request$' ./core ./gpu ./gpu/imbuf ./internal/...
-        env:
-          GOARCH: "386"
-          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: scripts/test --386
 
   desktop:
     name: X11 + Wayland / software Vulkan + OpenGL (${{ matrix.os }})

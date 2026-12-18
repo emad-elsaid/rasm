@@ -3,6 +3,9 @@
 set -euo pipefail
 
 if [[ ${1:-} != --inside-xvfb ]]; then
+  for tool in xvfb-run Xvfb xauth sway swaymsg wayland-info; do
+    command -v "$tool" >/dev/null || { echo "Missing $tool (see docs/guide/testing.md)" >&2; exit 1; }
+  done
   exec xvfb-run -a -s '-screen 0 1280x1024x24 -nolisten tcp' "$0" --inside-xvfb "$@"
 fi
 shift
@@ -11,14 +14,14 @@ XDG_RUNTIME_DIR=$(mktemp -d)
 export XDG_RUNTIME_DIR LIBGL_ALWAYS_SOFTWARE=1
 export WLR_BACKENDS=x11 WLR_RENDERER=pixman
 
-cleanup() {
+pid=
+trap '
   if [[ -n ${pid:-} ]]; then
     kill "$pid" 2>/dev/null || true
     wait "$pid" || true
   fi
   rm -rf "$XDG_RUNTIME_DIR"
-}
-trap cleanup EXIT
+' EXIT
 
 icds=(/usr/share/vulkan/icd.d/lvp_icd*.json)
 [[ -f ${icds[0]} ]] || { echo "Missing Mesa Lavapipe ICD" >&2; exit 1; }
@@ -32,7 +35,7 @@ for_window [shell="xdg_shell"] floating enable
 EOF
 WAYLAND_DEBUG=server sway -c "$XDG_RUNTIME_DIR/config" >"$XDG_RUNTIME_DIR/sway.log" 2>&1 &
 pid=$!
-for i in {1..100}; do
+for _ in {1..100}; do
   kill -0 "$pid" 2>/dev/null || break
   for socket in "$XDG_RUNTIME_DIR"/wayland-*; do
     [[ -S $socket ]] || continue

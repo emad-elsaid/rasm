@@ -14,6 +14,7 @@ no upstream tracking, sibling checkout, file mapping or parity requirement.
 
 ```bash
 go build ./...        # build everything
+scripts/test --all    # all seven local Linux correctness suites
 scripts/test --headless ./...        # reports every skip; requires bash and jq
 scripts/test --headless -race ./...
 scripts/test --gpu                   # strict offscreen GL and Vulkan validation
