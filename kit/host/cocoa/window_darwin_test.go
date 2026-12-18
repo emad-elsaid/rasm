@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ebitengine/purego/objc"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host/selection"
 	field "github.com/emad-elsaid/bui-go/kit/widgets/text"
@@ -156,35 +157,69 @@ func TestWindow_Free(t *testing.T) {
 		}
 		defer pool()()
 		weak := send(class("NSHashTable"), "weakObjectsHashTable")
+		ids := map[objc.ID]int{}
 
-		for range 12 {
+		for i := range 12 {
+			drain := pool()
 			ctx := kit.NewContext(field.New("", "", field.Opt{}))
 			var w *Window
 			w, err = NewWindow("Lifecycle", ctx, 180, 80)
 			if err != nil {
 				ctx.Free()
+				drain()
 
 				return
 			}
 			send(weak, "addObject:", w.view)
+			ids[w.view] = i
 			w.Show()
 			w.RenderNow()
+			w.Pump()
 			w.Free()
 			w.Free()
 			ctx.Free()
 			send(class("CATransaction"), "flush")
+			drain()
 		}
-		send(
-			send(class("NSRunLoop"), "mainRunLoop"),
-			"runUntilDate:",
-			send(class("NSDate"), "dateWithTimeIntervalSinceNow:", 0.025),
-		)
 		registered = len(app.windows)
-		retained = get[int](send(weak, "allObjects"), "count")
+		retained = drainClosedViews(weak)
+
+		views := send(weak, "allObjects")
+		for i := range retained {
+			v := send(views, "objectAtIndex:", i)
+			t.Logf(
+				"view %d: window=%x parent=%x layer=%x",
+				ids[v],
+				send(v, "window"),
+				send(v, "superview"),
+				send(v, "layer"),
+			)
+		}
 	})
 	require.NoError(t, err)
 	require.Zero(t, registered, "registered windows after Free")
 	require.Zero(t, retained, "AppKit content views retained after Free")
+}
+
+func drainClosedViews(weak objc.ID) int {
+	end := time.Now().Add(2 * time.Second)
+
+	for {
+		drain := pool()
+		count := get[int](send(weak, "allObjects"), "count")
+		if count == 0 || time.Now().After(end) {
+			drain()
+
+			return count
+		}
+		until := send(class("NSDate"), "dateWithTimeIntervalSinceNow:", 0.01)
+		e := send(app.id, "nextEventMatchingMask:untilDate:inMode:dequeue:", ^uint64(0), until, app.mode, true)
+		if e != 0 {
+			send(app.id, "sendEvent:", e)
+		}
+		send(app.id, "updateWindows")
+		drain()
+	}
 }
 
 func TestWindow_UpdateBacking(t *testing.T) {
