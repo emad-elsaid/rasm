@@ -615,6 +615,20 @@ func TestRaster_StreamBoxShadow(t *testing.T) {
 }
 
 func TestSoftwareBackend_Sink(t *testing.T) {
+	t.Run("clear preserves adjacent pixels and respects scissor", func(t *testing.T) {
+		r := NewRaster(65, 32)
+		s := NewSoftwareBackend(r).Sink()
+		s.BeginFrame(65, 32)
+		s.ClearRect(0, 0, 65, 32, [4]float32{0, 0, 1, 1})
+		s.ClearRect(3, 5, 24, 19, [4]float32{1, 0, 0, 1})
+		s.Scissor(4, 6, 2, 2)
+		s.ClearRect(0, 0, 9, 9, [4]float32{0, 1, 0, 1})
+		s.EndFrame()
+		require.Equal(t, uint32(0xff), px(r, 27, 5))
+		require.Equal(t, uint32(0xff0000), px(r, 26, 5))
+		require.Equal(t, uint32(0xff0000), px(r, 3, 6))
+		require.Equal(t, uint32(0xff00), px(r, 4, 6))
+	})
 	t.Run("SoftwareBackendEndFrame", func(t *testing.T) {
 		src := NewRaster(32, 24)
 		dst := NewRaster(32, 24)

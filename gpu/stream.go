@@ -1275,10 +1275,13 @@ func (s *SoftwareBackend) clearRect(x, y, w, h int, rgba [4]float32) {
 		px = c.rgb
 	} // a transparent clear is a true zero, as the CPU's Clear
 
-	for py := max(y, 0); py < min(y+h, s.Target.h); py++ {
+	x0, x1 := max(x, s.Target.cx0), min(addSat(x, w), s.Target.cx1)
+	y0, y1 := max(y, s.Target.cy0), min(addSat(y, h), s.Target.cy1)
+
+	for py := y0; py < y1; py++ {
 		row := s.Target.pix[py*s.Target.w : py*s.Target.w+s.Target.w]
-		for x := max(x, 0); x < min(x+w, s.Target.w); x++ {
-			row[x] = px
+		for col := x0; col < x1; col++ {
+			row[col] = px
 		}
 	}
 }

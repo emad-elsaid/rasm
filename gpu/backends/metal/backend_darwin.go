@@ -132,8 +132,12 @@ func (b *Backend) Sink() gpu.Sink {
 	return &b.sink
 }
 
-// Err returns the first resource or command failure.
+// Err returns the first resource or command failure, or an error after Close.
 func (b *Backend) Err() error {
+	if b.device == 0 && b.err == nil {
+		return errors.New("metal: backend closed")
+	}
+
 	return b.err
 }
 
@@ -147,7 +151,7 @@ func (b *Backend) AttachLayer(layer objc.ID) {
 
 // Presented reports whether the last frame acquired and submitted a drawable.
 func (b *Backend) Presented() bool {
-	return b.presented && b.err == nil
+	return b.presented && b.Err() == nil
 }
 
 // Close releases all resources after the last synchronous submission.

@@ -121,7 +121,11 @@ func key(view objc.ID, sel objc.SEL, e objc.ID) {
 // ClipGet reads plain UTF-8 text from the general pasteboard.
 func (w *Window) ClipGet() (string, bool) {
 	defer pool()()
-	p := send(class("NSPasteboard"), "generalPasteboard")
+
+	return readPasteboard(send(class("NSPasteboard"), "generalPasteboard"))
+}
+
+func readPasteboard(p objc.ID) (string, bool) {
 	s := send(p, "stringForType:", str("public.utf8-plain-text"))
 
 	return text(s), s != 0
@@ -130,7 +134,10 @@ func (w *Window) ClipGet() (string, bool) {
 // ClipSet replaces the general pasteboard with plain text.
 func (w *Window) ClipSet(s string) {
 	defer pool()()
-	p := send(class("NSPasteboard"), "generalPasteboard")
+	writePasteboard(send(class("NSPasteboard"), "generalPasteboard"), s)
+}
+
+func writePasteboard(p objc.ID, s string) {
 	send(p, "clearContents")
 	send(p, "setString:forType:", str(s), str("public.utf8-plain-text"))
 }

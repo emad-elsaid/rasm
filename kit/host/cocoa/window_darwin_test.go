@@ -31,6 +31,148 @@ func TestMain(m *testing.M) {
 	}
 }
 
+func mainThread(f func()) {
+	done := make(chan struct{})
+	onMain <- func() {
+		defer close(done)
+		f()
+	}
+	<-done
+}
+
+func TestWindow_RunFor(t *testing.T) {
+	var err error
+	var independent, focused, typed, clipboard, scaleOK, secondAlive bool
+	var scale float64
+	mainThread(func() {
+		input := field.New("", "", field.Opt{})
+		first := kit.NewContext(input)
+		defer first.Free()
+		second := kit.NewContext(field.New("", "", field.Opt{}))
+		defer second.Free()
+		var a, b *Window
+		a, err = NewWindow("First", first, 280, 120)
+		if err != nil {
+			return
+		}
+		defer a.Free()
+		defer pool()()
+		b, err = NewWindow("Second", second, 200, 100)
+		if err != nil {
+			return
+		}
+		defer b.Free()
+		b.Show()
+		a.Show()
+		a.RunFor(200 * time.Millisecond)
+		independent = a.Handle() != b.Handle() && a.Frames() > 0 && b.Frames() > 0 && a.Raster() != b.Raster()
+		scale = a.scale
+		backing := get[rect](a.view, "convertRectToBacking:", get[rect](a.view, "bounds"))
+		scaleOK = backing.W == float64(a.width) && backing.H == float64(a.height) && first.Scale() == float32(scale)
+		click(a, point{20, 60})
+		focused = first.Focus == &input.Base && first.Grab == nil
+		typeX(a)
+		typed = input.Edit != nil && input.Edit.Text == "x" && first.KeyHeld == ""
+		clipboard = pasteboardRoundTrip()
+		a.Close()
+		count := b.Frames()
+		b.RenderNow()
+		secondAlive = b.IsOpen() && b.Frames() > count && len(app.windows) == 1
+	})
+	require.NoError(t, err)
+	t.Logf("AppKit backing scale %.1fx", scale)
+	require.True(t, independent, "independent windows on one event loop")
+	require.True(t, scaleOK, "backing dimensions")
+	require.True(t, focused, "click focuses and releases text field")
+	require.True(t, typed, "native key down and up")
+	require.True(t, clipboard, "private pasteboard")
+	require.True(t, secondAlive, "closing one window preserves its sibling")
+}
+
+func click(w *Window, p point) {
+	for _, kind := range []int{1, 2} {
+		e := send(
+			class("NSEvent"),
+			"mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:",
+			kind,
+			p,
+			0,
+			0.0,
+			int(w.Handle()),
+			0,
+			kind,
+			1,
+			float32(1),
+		)
+		send(w.id, "sendEvent:", e)
+	}
+}
+
+func typeX(w *Window) {
+	for _, kind := range []int{10, 11} {
+		e := send(
+			class("NSEvent"),
+			"keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:",
+			kind,
+			point{},
+			0,
+			0.0,
+			int(w.Handle()),
+			0,
+			str("x"),
+			str("x"),
+			false,
+			uint16(7),
+		)
+		send(w.id, "sendEvent:", e)
+	}
+}
+
+func pasteboardRoundTrip() bool {
+	p := send(class("NSPasteboard"), "pasteboardWithUniqueName")
+	defer send(p, "releaseGlobally")
+	const value = "é日本🌍\nsecond line"
+	writePasteboard(p, value)
+	s, ok := readPasteboard(p)
+
+	return ok && s == value
+}
+
+func TestWindow_Free(t *testing.T) {
+	var err error
+	var retained, registered int
+	mainThread(func() {
+		if err = start(); err != nil {
+			return
+		}
+		defer pool()()
+		weak := send(class("NSHashTable"), "weakObjectsHashTable")
+
+		for range 12 {
+			ctx := kit.NewContext(field.New("", "", field.Opt{}))
+			var w *Window
+			w, err = NewWindow("Lifecycle", ctx, 180, 80)
+			if err != nil {
+				ctx.Free()
+
+				return
+			}
+			send(weak, "addObject:", w.view)
+			w.Show()
+			w.RenderNow()
+			w.Free()
+			w.Free()
+			ctx.Free()
+			send(class("CATransaction"), "flush")
+		}
+		registered = len(app.windows)
+		retained = get[int](send(weak, "allObjects"), "count")
+	})
+	require.NoError(t, err)
+	require.Zero(t, registered, "registered windows after Free")
+	require.Zero(t, retained, "AppKit content views retained after Free")
+}
+
 func TestNewWindow(t *testing.T) {
 	mode := os.Getenv(selection.RendererEnv)
 	if mode == "" {
