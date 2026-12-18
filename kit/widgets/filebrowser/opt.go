@@ -10,7 +10,7 @@ import (
 type Opt struct {
 	kit.Opt
 	File     string
-	Mode     kit.FBMode // "open", "save" or "directory"
+	Mode     FBMode // "open", "save" or "directory"
 	Multiple bool
 	Filters  []string // "Label\tpattern ..." entries
 	Button   string

@@ -51,7 +51,7 @@ type Filebrowser struct {
 func New(directory string, o Opt) *Filebrowser {
 	widget := &Filebrowser{list: filelist.New()}
 	kit.InitBase(widget)
-	f := filemodel.Of(widget.list)
+	f := filemodel.Of(widget.list.FileLink())
 	f.Self = widget
 	widget.state = f
 
@@ -159,7 +159,7 @@ func fbBuildSide(w *Filebrowser) {
 
 	for c := range FBCatNum {
 		w.lists[c] = fsmenu.New()
-		filemodel.BindPlaces(w.lists[c], f, FBCategory(c))
+		w.lists[c].BindPlaces(filemodel.PlacesLink(f, FBCategory(c)))
 		f.Side.Add(panel.New(fbCategoryTitles[c], panel.Opt{}, w.lists[c]))
 	}
 }
@@ -299,7 +299,7 @@ func fbArrangeExec(rd *kit.Renderer, f *filemodel.Browser, x, y, w int) {
 		right -= sp + dw
 	}
 	fbArrangeShown(rd, f.FilterDD, len(f.Filters) > 0, right, by, dw, bh)
-	fbArrangeShown(rd, f.Fname, f.Mode != kit.FBModeDirectory, x+margin, by,
+	fbArrangeShown(rd, f.Fname, f.Mode != FBModeDirectory, x+margin, by,
 		max(int(2*u), right-sp-x-margin), bh)
 }
 
@@ -353,7 +353,7 @@ var fbDialogTitles = [...]string{"Open", "Save As", "Select Folder"}
 func FileDialog(
 	newWindow func(string, *kit.Context, int, int) (kit.HostWindow, error),
 	title string,
-	mode kit.FBMode,
+	mode FBMode,
 	dir, file string,
 	filters []string,
 	multiple bool,

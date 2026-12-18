@@ -11,6 +11,24 @@ import (
 )
 
 func TestContext_RenderFrame(t *testing.T) {
+	t.Run("ThemeStableWithinFrame", func(t *testing.T) {
+		saveThemeState(t)
+		require.NoError(t, SetTheme("dark"))
+		ctx := NewContext(nil)
+		defer ctx.Free()
+		frame := newRenderFrame(ctx, gpu.NewRaster(8, 8), 8, 8)
+		defer frame.renderer.EndFrame()
+		ctx.RD.pushFrame(frame.renderer)
+		before := frame.renderer.Theme
+		require.NoError(t, SetTheme("light"))
+		ctx.Layout()
+		require.Same(t, before, frame.renderer.Theme)
+		require.Same(t, before, ctx.ThemeSnapshot())
+		ctx.RD.popFrame(frame.renderer)
+		ctx.Layout()
+		require.Same(t, ActiveTheme(), ctx.ThemeSnapshot())
+	})
+
 	ctx := NewContext(nil)
 	outerRaster := gpu.NewRaster(32, 24)
 	innerRaster := gpu.NewRaster(8, 8)
@@ -53,18 +71,18 @@ func TestContext_RegionScrollUpdateAlpha(t *testing.T) {
 	ctx.WinW, ctx.WinH = 200, 100
 	// content taller than the view: the scrollbar exists
 	root.H = 400
-	ctx.ContentH = 400
-	ctx.ScrollAlpha = 255
+	ctx.viewport.contentH = 400
+	ctx.viewport.alpha = 255
 	// far left: transparent
 	require.Equal(t, 1, ctx.RegionScrollUpdateAlpha(10, 50))
-	require.Equal(t, 0, ctx.ScrollAlpha)
+	require.Equal(t, 0, ctx.viewport.alpha)
 	// the bar narrowed while faded ([191,198)); a point inside the full
 	// track but outside the faded one is partially transparent
 	require.Equal(t, 1, ctx.RegionScrollUpdateAlpha(189, 50))
-	require.Equal(t, 235, ctx.ScrollAlpha)
+	require.Equal(t, 235, ctx.viewport.alpha)
 	// over the narrow track: fully visible
 	require.Equal(t, 1, ctx.RegionScrollUpdateAlpha(194, 50))
-	require.Equal(t, 255, ctx.ScrollAlpha)
+	require.Equal(t, 255, ctx.viewport.alpha)
 }
 
 func TestContext_AnimBegin(t *testing.T) {

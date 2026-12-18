@@ -169,10 +169,10 @@ func TestPanel_Drag(t *testing.T) {
 		gripY := a.Y + panelHeaderH(a)/2
 		ctx.Press(gripX, gripY, 0)
 		ctx.Motion(gripX, gripY+20, 0)
-		require.Same(t, &a.Base, ctx.DragLift)
+		require.Same(t, &a.Base, ctx.Overlay.Node)
 
 		outer.Remove(inner) // the float's ancestor left the tree
-		require.Nil(t, ctx.DragLift)
+		require.Nil(t, ctx.Overlay.Node)
 	})
 
 	t.Run("PanelDragEscapeRestoresOrder", func(t *testing.T) {
@@ -190,7 +190,7 @@ func TestPanel_Drag(t *testing.T) {
 		r.ctx.Key("", "Escape", 0)
 		require.Same(t, &r.a.Base, r.root.Kids[0])
 		require.Zero(t, r.a.DragMode)
-		require.Nil(t, r.ctx.DragLift)
+		require.Nil(t, r.ctx.Overlay.Node)
 		r.ctx.Release(r.gripX, y, 0)
 		require.Same(t, &r.a.Base, r.root.Kids[0])
 		require.Zero(t, moves, "a cancelled drag emits no EvMove")
@@ -212,7 +212,7 @@ func TestPanel_Drag(t *testing.T) {
 		r.ctx.Touch(2, kit.TouchDown, float32(r.gripX), float32(r.gripAY+40), 1020*time.Millisecond, 0)
 		require.Same(t, &r.a.Base, r.root.Kids[0], "the second finger cancels the drag")
 		require.Zero(t, r.a.DragMode)
-		require.Nil(t, r.ctx.DragLift)
+		require.Nil(t, r.ctx.Overlay.Node)
 		require.Zero(t, moves)
 	})
 
@@ -256,23 +256,23 @@ func TestPanelHeaderH(t *testing.T) {
 		x, y := sub.X+sub.W-2, sub.Y+panelHeaderH(sub)/2
 		ctx.Press(x, y, 0)
 		require.Zero(t, sub.DragMode)
-		require.Nil(t, ctx.DragLift)
+		require.Nil(t, ctx.Overlay.Node)
 		ctx.Motion(x, y+40, 0)
 		require.Zero(t, sub.DragMode)
-		require.Nil(t, ctx.DragLift)
+		require.Nil(t, ctx.Overlay.Node)
 		ctx.Release(x, y+40, 0)
 
 		// a header press away from the grip toggles, never floats
 		ctx.Press(parent.X+parent.W/2, parent.Y+panelHeaderH(parent)/2, 0)
 		require.Zero(t, parent.DragMode)
-		require.Nil(t, ctx.DragLift)
+		require.Nil(t, ctx.Overlay.Node)
 		ctx.Release(parent.X+parent.W/2, parent.Y+panelHeaderH(parent)/2, 0)
 
 		// a body press reaches the body, not the panel's drag
 		bx, by := parent.X+5, parent.Y+parent.H-5
 		ctx.Press(bx, by, 0)
 		require.Zero(t, parent.DragMode)
-		require.Nil(t, ctx.DragLift)
+		require.Nil(t, ctx.Overlay.Node)
 		ctx.Release(bx, by, 0)
 	})
 }
@@ -421,7 +421,7 @@ func (r *dragRig) press(t *testing.T, n *Panel) {
 	r.ctx.Press(p.X, p.Y, 0)
 	require.Equal(t, r.ctx, n.Ctx())
 	require.Same(t, &n.Base, r.ctx.Grab)
-	require.Same(t, &n.Base, r.ctx.DragLift)
+	require.Same(t, &n.Base, r.ctx.Overlay.Node)
 }
 
 func dragDestination(origin, start, to dragPoint, horizontal bool) dragPoint {
@@ -505,11 +505,11 @@ func TestPanelDragState(t *testing.T) {
 
 		lifted := gpu.NewRaster(240, 400)
 		r.ctx.Render(lifted, 240, 400, true)
-		lift := r.ctx.DragLift
-		r.ctx.DragLift = nil // the old draw order: the sibling after it covers it
+		lift := r.ctx.Overlay.Node
+		r.ctx.Overlay.Node = nil // the old draw order: the sibling after it covers it
 		plain := gpu.NewRaster(240, 400)
 		r.ctx.Render(plain, 240, 400, true)
-		r.ctx.DragLift = lift
+		r.ctx.Overlay.Node = lift
 
 		lo := st.drawn.Y * 240
 		hi := lo + panelHeaderH(r.a)*240
@@ -748,7 +748,7 @@ func TestPanelDragState(t *testing.T) {
 				require.Same(t, &r.b.Base, r.root.Kids[0], "a horizontal parent reorders on X")
 				require.Greater(t, st.drawn.X, r.a.X, "the float overhangs its layout slot on X")
 				const m = 6
-				require.Equal(t, kit.R(st.drawn.X-m, st.drawn.Y-m, r.a.W+2*m, r.a.H+2*m), r.ctx.LiftRect,
+				require.Equal(t, kit.R(st.drawn.X-m, st.drawn.Y-m, r.a.W+2*m, r.a.H+2*m), r.ctx.Overlay.Bounds,
 					"the lift rect covers the horizontal overhang")
 			})
 		}
@@ -763,7 +763,7 @@ func TestPanelDragOffset(t *testing.T) {
 	require.NotZero(t, dx+dy)
 
 	r.root.Remove(r.a) // the grab is forgotten with the panel
-	require.Nil(t, r.ctx.DragLift)
+	require.Nil(t, r.ctx.Overlay.Node)
 	dx, dy = panelDragOffset(r.a)
 	require.Zero(t, dx+dy, "a detached panel keeps no float")
 
@@ -886,7 +886,7 @@ func TestPanel_Release(t *testing.T) {
 				require.Same(t, &r.a.Base, r.root.Kids[1])
 				require.Zero(t, dragged.DragMode)
 				require.Nil(t, panelDragState(dragged))
-				require.Nil(t, r.ctx.DragLift)
+				require.Nil(t, r.ctx.Overlay.Node)
 				require.Nil(t, r.ctx.Grab)
 				dx, dy := panelDragOffset(dragged)
 				require.Zero(t, dx+dy, "the panel sits at its committed slot")
@@ -915,7 +915,7 @@ func TestPanel_Release(t *testing.T) {
 		require.Zero(t, moves, "a press without motion is not a move")
 		require.Zero(t, r.a.DragMode)
 		require.Nil(t, panelDragState(r.a))
-		require.Nil(t, r.ctx.DragLift)
+		require.Nil(t, r.ctx.Overlay.Node)
 	})
 }
 
@@ -943,7 +943,7 @@ func TestPanel_Cancel(t *testing.T) {
 			require.Equal(t, 1, tc.cancel(r))
 			require.Same(t, &r.a.Base, r.root.Kids[0], "the cancel restores the order")
 			require.Zero(t, r.a.DragMode)
-			require.Nil(t, r.ctx.DragLift)
+			require.Nil(t, r.ctx.Overlay.Node)
 			r.ctx.Release(r.gripX, y, 0)
 			require.Zero(t, moves, "a cancelled drag emits no EvMove")
 		})

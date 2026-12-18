@@ -781,5 +781,3 @@ func (b *Backend) cacheText(k textKey, tex js.Value, cw, ch int, left, baseline 
 
 	return e
 }
-
-var _ gpu.Presenter = (*Backend)(nil)

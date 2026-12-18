@@ -7,9 +7,9 @@ import (
 
 	"github.com/emad-elsaid/bui-go/kit/coretest"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/internal/filemodel"
 
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/internal/filemodel"
 	"github.com/stretchr/testify/require"
 )
 
@@ -22,7 +22,7 @@ func TestNew(t *testing.T) {
 		var submitted []string
 		submittedSet := false
 		fb := New(dir, Opt{
-			Mode:     kit.FBModeSave,
+			Mode:     FBModeSave,
 			File:     "out.png",
 			Multiple: true,
 			Filters:  []string{"Images\t*.png *.jpg"},
@@ -33,7 +33,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, "filebrowser", fb.Type())
 		require.Equal(t, dir, strings.TrimSuffix(fb.Dir(), "/"))
 		require.Equal(t, "out.png", fb.File())
-		require.Equal(t, kit.FBModeSave, fb.Mode())
+		require.Equal(t, FBModeSave, fb.Mode())
 		require.True(t, fb.Multiple())
 		require.Equal(t, FBStateBrowsing, fb.State())
 		require.False(t, fb.ShowHidden())
@@ -66,10 +66,10 @@ func TestNew(t *testing.T) {
 		f := w.state
 		require.NotNil(t, f)
 		require.Same(t, w, f.Self)
-		require.Same(t, f, filemodel.Of(w.List()))
+		require.Same(t, f, filemodel.Of(w.List().FileLink()))
 
 		for i, n := range w.lists {
-			model, category := filemodel.Places(n)
+			model, category := filemodel.Places(n.FileLink())
 			require.Same(t, f, model)
 			require.Equal(t, FBCategory(i), category)
 		}
@@ -78,7 +78,7 @@ func TestNew(t *testing.T) {
 
 func TestFileDialog(t *testing.T) {
 	t.Run("FileDialogWithoutHost", func(t *testing.T) {
-		paths, count, err := FileDialog(nil, "open", kit.FBModeOpen, "", "", nil, false)
+		paths, count, err := FileDialog(nil, "open", FBModeOpen, "", "", nil, false)
 		require.ErrorIs(t, err, kit.ErrNoHost)
 		require.Nil(t, paths)
 		require.Equal(t, -1, count)
@@ -93,7 +93,7 @@ func TestFileDialog(t *testing.T) {
 			require.Positive(t, h)
 
 			return window, nil
-		}, "", kit.FBModeOpen, "", "", nil, false)
+		}, "", FBModeOpen, "", "", nil, false)
 		require.NoError(t, err)
 		require.Nil(t, paths)
 		require.Zero(t, count)

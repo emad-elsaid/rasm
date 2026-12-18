@@ -134,10 +134,15 @@ custom hosts). `ctx.Tap` sees every event before dispatch, for tracing.
 
 ## Binding
 
-`menu.Bind(ctx)` installs the context-level dispatcher for menu items and
-hotkeys, and enables delivery. Component callbacks ride their node, so they
+`menu.Bind(ctx)` handles context clicks, menu items and hotkeys. A context
+click arrives as a `kit.PointerEvent` with kind `kit.EvContextClick` and
+window coordinates. Widgets with explicit actions can send a `menu.Request`
+with the same kind. Use `kit.BindEvent` before `menu.Bind` to handle that kind
+yourself. Component callbacks ride their node, so they
 work without it. Call it once, after `kit.NewContext` and before
 `host.NewWindow`; `kit.Unbind(ctx)` stops delivery. `app.NewApp` binds for you.
+`ctx.Deliver` runs registered context handlers before `ctx.On`. Binding and
+unbinding leave the observer in `ctx.On` intact.
 
 ## Disabled and hidden
 

@@ -21,7 +21,7 @@ import (
 
 func newBareBrowser(dir string) *filemodel.Browser {
 	list := filelist.New()
-	f := filemodel.Of(list)
+	f := filemodel.Of(list.FileLink())
 	f.Dir = dir
 	f.Fname = text.New("", "", text.Opt{})
 	f.BExec = button.New("", button.Opt{})
@@ -188,10 +188,10 @@ func TestFilterSort(t *testing.T) {
 		})
 
 		t.Run("directory mode", func(t *testing.T) {
-			f.Mode = kit.FBModeDirectory
+			f.Mode = filemodel.FBModeDirectory
 			filemodel.FilterSort(f)
 			require.Equal(t, []string{"..", "Zdir"}, visibleNames(f))
-			f.Mode = kit.FBModeOpen
+			f.Mode = filemodel.FBModeOpen
 			filemodel.FilterSort(f)
 		})
 

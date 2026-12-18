@@ -14,8 +14,8 @@ import (
 func TestFilelist_Key(t *testing.T) {
 	t.Chdir(t.TempDir())
 	w := New()
-	require.NotNil(t, filemodel.Of(w))
-	require.Same(t, w, filemodel.Of(w).List)
+	require.NotNil(t, filemodel.Of(w.binding))
+	require.Same(t, w, filemodel.Of(w.binding).List)
 	require.Equal(t, -1, w.RenameRow)
 	w.RenameRow = 3
 	require.Equal(t, 3, w.RenameRow)

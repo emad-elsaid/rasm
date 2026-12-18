@@ -144,7 +144,7 @@ const W, H = 1000, 620
 
 func showBrowser(timeout time.Duration, dump, dir string, sample bool) int {
 	fb := filebrowser.New("", filebrowser.Opt{})
-	fb.SetMode(kit.FBModeOpen)
+	fb.SetMode(filebrowser.FBModeOpen)
 	fb.SetMultiple(true)
 	fb.SetFilters([]string{"All files\t*", "Text\t.txt .md", "Images\t.png .jpg"})
 	fb.SetDir(dir)

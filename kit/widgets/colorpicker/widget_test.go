@@ -372,8 +372,8 @@ func TestColorPicker_Sample(t *testing.T) {
 	p := openPicker(t, ctx, sw)
 
 	r := gpu.NewRaster(120, 80)
+	ctx.Render(r, 120, 80, true)
 	r.FillRect(10, 10, 1, 1, [4]float32{0.2, 0.4, 0.8, 1})
-	ctx.Raster = r
 
 	p.Dropper.OnClick()
 	require.NotNil(t, ctx.Modal)

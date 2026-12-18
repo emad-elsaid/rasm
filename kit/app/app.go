@@ -13,7 +13,6 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/a11y"
 	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
 	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
 )
 
@@ -22,8 +21,7 @@ type AppOpts struct {
 	Padding   *int                                                         // root padding in px; nil uses 0.4 units
 	Spacing   *int                                                         // root spacing in px; nil uses 0.3 units
 	Header    kit.Widget                                                   // a header column above the root
-	Picker    kit.FilePicker                                               // file dialog; nil uses the built-in file browser
-	A11y      kit.A11yBridge                                               // accessibility publisher; nil disables publishing
+	A11y      kit.A11yPublisher                                            // accessibility publisher; nil disables publishing
 	NewWindow func(string, *kit.Context, int, int) (kit.HostWindow, error) // success requires a non-nil window
 }
 
@@ -35,8 +33,6 @@ type App struct {
 	Root   *column.Column
 	Ctx    *kit.Context
 	Window kit.HostWindow
-	Picker kit.FilePicker
-	A11y   kit.A11yBridge
 
 	Raster       *gpu.Raster // RenderRaster's kept frame buffer
 	closed       bool
@@ -72,14 +68,7 @@ func NewAppWith(title string, size [2]int, o AppOpts, children ...kit.Widget) *A
 		Padding: pad, Spacing: &gap,
 	}, children...)
 	app.Ctx = kit.NewContext(app.Root)
-	app.Ctx.Picker = o.Picker
-	if app.Ctx.Picker == nil {
-		app.Ctx.Picker = kit.FilePickerFunc(
-			func(title string, mode kit.FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
-				return filebrowser.FileDialog(app.newWindow, title, mode, dir, file, filters, multiple)
-			},
-		)
-	}
+	app.Ctx.NewWindow = app.newWindow
 	app.Ctx.A11y = o.A11y
 	menu.Bind(app.Ctx)
 	if o.Header != nil {

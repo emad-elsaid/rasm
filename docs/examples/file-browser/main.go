@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
 )
 
@@ -34,7 +33,7 @@ func run() error {
 	}
 	// #region file-browser
 	browser := filebrowser.New(dir, filebrowser.Opt{
-		Mode:     kit.FBModeOpen,
+		Mode:     filebrowser.FBModeOpen,
 		Multiple: true,
 		Filters:  []string{"All Files\t*", "Images\t*.png *.jpg"},
 	})
@@ -48,7 +47,7 @@ func alternate(dir string) {
 	// #region file-browser-alternate
 	browser := filebrowser.New(
 		dir, filebrowser.Opt{
-			Mode:    kit.FBModeSave,
+			Mode:    filebrowser.FBModeSave,
 			File:    "copy.blend",
 			Button:  "Save As",
 			Filters: []string{"Scenes\t*.blend"},

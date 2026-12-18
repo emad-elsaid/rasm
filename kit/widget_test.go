@@ -161,7 +161,7 @@ func TestContext_SetHeader(t *testing.T) {
 		ctx.SetHeader(other)
 		require.Nil(t, header.CtxRoot)
 		require.Equal(t, ctx, other.CtxRoot)
-		require.Equal(t, other, ctx.Header)
+		require.Equal(t, other, ctx.Header())
 	})
 
 	t.Run("RootAndHeaderOwnership", func(t *testing.T) {
@@ -174,7 +174,7 @@ func TestContext_SetHeader(t *testing.T) {
 		require.Same(t, ctx, root.CtxRoot)
 		require.Same(t, ctx, header.BaseWidget().CtxRoot)
 		require.Same(t, root.BaseWidget(), ctx.Root)
-		require.Same(t, header.BaseWidget(), ctx.Header)
+		require.Same(t, header.BaseWidget(), ctx.Header())
 	})
 }
 

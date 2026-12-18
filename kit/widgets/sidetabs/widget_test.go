@@ -103,10 +103,7 @@ func TestSideBarW(t *testing.T) {
 	require.Zero(t, n.Scroll)
 }
 
-func fillSentinel(r interface {
-	FillRect(x, y, w, h float32, c [4]float32)
-}, w, h int,
-) {
+func fillSentinel(r *gpu.Raster, w, h int) {
 	r.FillRect(0, 0, float32(w), float32(h), [4]float32{1, 0, 1, 1})
 }
 

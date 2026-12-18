@@ -28,7 +28,7 @@ func (ctx *Context) inGesture(target *Base, x, y, kind int, amount float32, mods
 	if ctx.Modal != nil || amount == 0 {
 		return 0
 	}
-	ctx.hideTooltip()
+	ctx.HideTooltip()
 	r := 0
 
 	for n := range target.Lineage() {
@@ -73,7 +73,7 @@ func (ctx *Context) Rotate(x, y int, degrees float32, mods int) int {
 
 // TooltipVisible reports whether a tooltip is showing.
 func (ctx *Context) TooltipVisible() bool {
-	return ctx.TipShown != 0
+	return ctx.tip.shown
 }
 
 // ModalActive reports whether a modal widget is active.

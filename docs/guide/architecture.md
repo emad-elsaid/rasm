@@ -77,6 +77,8 @@ import (
 The rule is one-way:
 
 - The `kit` kernel package imports no `kit/widgets/*` package.
+- `kit.Context` runs the tree without knowing concrete widgets. It provides
+  window creation and event dispatch; widgets construct dialogs and menus.
 - Composite widgets import the packages they build.
 - Applications, demos and `_test` packages import the plugin packages they
   construct.
@@ -93,6 +95,7 @@ names a leaf widget type.
   `FormatNumber`, `Snap`.
 - **Editing** — `BeginEdit`, `EditKey`, `EditNext`, `RecordUndo`.
 - **Drawing** — `Renderer.DrawNodeImage`, `Renderer.DrawNodeImageFit`.
+  `ctx.RD.Sample(x, y)` reads a packed ARGB pixel from the last rendered buffer.
 - **Behaviors** — the kernel checks optional interfaces such as `kit.Measurer`,
   `kit.Drawer` and `kit.Presser` at the point of use.
 
@@ -165,7 +168,7 @@ their `RendererCandidates` and plans; `kit` does not.
 
 ## Renderer seam
 
-`gpu.Sink` is the primitive stream. `gpu.Presenter` provides `Sink()` and
+`gpu.Sink` is the primitive stream. GPU backends provide `Sink()` and
 `Close()`. `gpu.Raster.AttachSink`
 switches a raster from pixels to stream emission, and `DetachSink` switches it
 back.
@@ -232,7 +235,7 @@ See [Hosts](/guide/hosts).
 
 1. Consume `gpu.Sink` in a new package under `gpu/backends/<name>`. Do not
    change `gpu.Raster`.
-2. Implement `gpu.Presenter` (`Sink`, `Close`) if it owns a context.
+2. Expose `Sink() gpu.Sink` and release any owned context in `Close()`.
 3. Use `gpu.FuncSink` and leave unsupported callbacks nil.
 4. Compare against `gpu.SoftwareBackend` and the software raster in a headless
    parity test. Software remains the pixel reference.

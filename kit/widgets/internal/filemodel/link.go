@@ -22,14 +22,6 @@ type Link struct {
 	category FBCategory
 }
 
-type linked interface {
-	link() *Link
-}
-
-func (l *Link) link() *Link {
-	return l
-}
-
 // ListLink initializes an independent listing with no selection.
 func ListLink(list Listing) Link {
 	return Link{browser: &Browser{List: list, Active: -1, Anchor: -1}}
@@ -40,20 +32,23 @@ func BookmarksLink() Link {
 	return Link{browser: &Browser{Active: -1, Anchor: -1}, category: FBCatBookmarks}
 }
 
-// BindPlaces connects a sidebar to a category in its owning browser.
-func BindPlaces(menu linked, f *Browser, category FBCategory) {
-	*menu.link() = Link{browser: f, category: category}
+// PlacesLink connects a sidebar to a category in its owning browser.
+func PlacesLink(f *Browser, category FBCategory) Link {
+	return Link{browser: f, category: category}
+}
+
+// FileLink returns a snapshot of the view's binding.
+func (l Link) FileLink() Link {
+	return l
 }
 
 // Of returns the model shared by the linked views.
-func Of(view linked) *Browser {
-	return view.link().browser
+func Of(l Link) *Browser {
+	return l.browser
 }
 
 // Places returns the browser and category shown by a sidebar.
-func Places(menu linked) (*Browser, FBCategory) {
-	l := menu.link()
-
+func Places(l Link) (*Browser, FBCategory) {
 	return l.browser, l.category
 }
 

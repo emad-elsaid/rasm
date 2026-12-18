@@ -57,13 +57,6 @@ func handlersWith(field string, calls *int) Handlers {
 	return h
 }
 
-func BindingCount() int {
-	bindingsMu.Lock()
-	defer bindingsMu.Unlock()
-
-	return len(bindings)
-}
-
 func TestReplace(t *testing.T) {
 	t.Run("RejectedReplacement", func(t *testing.T) {
 		parent := &acceptFixture{accept: func(child *Base) bool { return Is[*rowFixture](child) }}

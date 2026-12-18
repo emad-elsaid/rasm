@@ -161,8 +161,8 @@ func (r *NumericRange) FormatNumber(v float64) string {
 // BeginEdit commits any other focused field before starting a new edit.
 func BeginEdit(w Widget, text string, selectAll bool) {
 	n := BaseOf(w)
-	field, ok := n.owner().(interface{ editingState() *Editing })
-	if !ok {
+	field := nodeEditing(n)
+	if field == nil {
 		return
 	}
 	ctx := n.Ctx()
@@ -178,7 +178,7 @@ func BeginEdit(w Widget, text string, selectAll bool) {
 	if style, ok := n.Widget.(interface{ InputStyle() (string, rune) }); ok {
 		_, edit.Mask = style.InputStyle()
 	}
-	field.editingState().Edit = edit
+	field.Edit = edit
 	if ctx != nil {
 		ctx.Focus = n
 		ctx.Cursor = -1 // re-evaluate (text cursor)

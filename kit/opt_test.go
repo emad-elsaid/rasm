@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"weak"
 
 	"github.com/emad-elsaid/bui-go/kit/anim"
 	"github.com/emad-elsaid/bui-go/kit/widgets/canvas"
@@ -308,16 +309,18 @@ func TestOpt_Apply(t *testing.T) {
 
 func TestBind(t *testing.T) {
 	t.Run("BindingCleanup", func(t *testing.T) {
-		before := kit.BindingCount()
-		func() {
+		ref := func() weak.Pointer[kit.Context] {
 			ctx := kit.NewContext(column.New(column.Opt{}))
-			kit.Bind(ctx)
-			ctx.Free() // the kit's own registry would otherwise keep it alive
+			ctx.On = func(kit.Event) { ctx.Request() }
+			menu.Bind(ctx)
+			ctx.Free()
+
+			return weak.Make(ctx)
 		}()
 		require.Eventually(t, func() bool {
 			runtime.GC()
 
-			return kit.BindingCount() == before
+			return ref.Value() == nil
 		}, 5*time.Second, 10*time.Millisecond)
 	})
 
@@ -354,7 +357,6 @@ func TestBind(t *testing.T) {
 		ctx := kit.NewContext(column.New(column.Opt{}))
 		defer ctx.Free()
 		menu.Bind(ctx)
-		require.NotNil(t, ctx.ContextMenuOpener)
 		ctx.WinW, ctx.WinH = 100, 100
 		ctx.Root.X, ctx.Root.Y, ctx.Root.W, ctx.Root.H = 0, 0, 100, 100
 		node := kit.InitBase(&contextMenuTestWidget{})
@@ -362,16 +364,7 @@ func TestBind(t *testing.T) {
 		ctx.Root.Add(node)
 		ctx.ContextMenu(10, 10, 0)
 		require.Equal(t, 1, ctx.PopupCount())
-		ctx.ClosePopups()
-		called := false
-		ctx.ContextMenuOpener = func(*kit.Context, *kit.Base, []kit.MenuItem, string, string, int, int) *kit.Base {
-			called = true
-
-			return nil
-		}
-		menu.Bind(ctx)
-		ctx.ContextMenuOpener(ctx, nil, nil, "", "", 0, 0)
-		require.True(t, called)
+		require.Same(t, node, ctx.Popup(0).Parent)
 	})
 
 	t.Run("BindComposesWithExistingContextHandler", func(t *testing.T) {
@@ -380,19 +373,19 @@ func TestBind(t *testing.T) {
 		var order []string
 		ctx.On = func(e kit.Event) { order = append(order, "caller") }
 		menu.Bind(ctx)
-		ctx.On(kit.CallEvent{Fn: func() { order = append(order, "call") }})
+		ctx.Deliver(nil, kit.CallEvent{Fn: func() { order = append(order, "call") }})
 		require.Equal(t, []string{"call", "caller"}, order, "dispatcher first, caller after")
 
-		menu.Bind(ctx) // a second Bind must not wrap again
+		menu.Bind(ctx)
 		order = nil
-		ctx.On(kit.CallEvent{Fn: func() { order = append(order, "call") }})
+		ctx.Deliver(nil, kit.CallEvent{Fn: func() { order = append(order, "call") }})
 		require.Equal(t, []string{"call", "caller"}, order)
 
 		kit.Unbind(ctx)
-		require.False(t, ctx.Events)
+		require.False(t, ctx.EventsEnabled())
 		order = nil
 		ctx.On(kit.CallEvent{Fn: func() { order = append(order, "call") }})
-		require.Equal(t, []string{"caller"}, order, "Unbind restores the caller's handler")
+		require.Equal(t, []string{"caller"}, order, "Unbind leaves the caller's handler intact")
 
 		kit.Unbind(ctx) // repeat is harmless
 		order = nil
@@ -742,14 +735,23 @@ func TestDispatch(t *testing.T) {
 }
 
 func TestUnbind(t *testing.T) {
+	t.Run("UnbindDuringTapStopsCallable", func(t *testing.T) {
+		ctx := kit.NewContext(column.New(column.Opt{}))
+		defer ctx.Free()
+		kit.Bind(ctx)
+		ctx.Tap = func(kit.Event) { kit.Unbind(ctx) }
+		ctx.Deliver(nil, kit.CallEvent{Fn: func() { t.Fatal("callable ran after Unbind") }})
+	})
+
 	t.Run("BindingRemoval", func(t *testing.T) {
-		t.Run("UnbindLeavesNoMapEntry", func(t *testing.T) {
-			before := kit.BindingCount()
+		t.Run("UnbindDisablesSavedDispatcher", func(t *testing.T) {
 			ctx := kit.NewContext(column.New(column.Opt{}))
+			defer ctx.Free()
 			kit.Bind(ctx)
-			require.Equal(t, before+1, kit.BindingCount())
+			deliver := ctx.Deliver
 			kit.Unbind(ctx)
-			require.Equal(t, before, kit.BindingCount())
+			deliver(nil, kit.CallEvent{Fn: func() { t.Fatal("unbound dispatcher invoked a callable") }})
+			require.Nil(t, ctx.On)
 		})
 
 		t.Run("UnbindKeepsCallerReplacedOn", func(t *testing.T) {
@@ -766,14 +768,14 @@ func TestUnbind(t *testing.T) {
 			for range 50 {
 				ctx := kit.NewContext(column.New(column.Opt{}))
 				kit.Bind(ctx)
-				on := ctx.On
+				deliver := ctx.Deliver
 				var wg sync.WaitGroup
 				wg.Add(2)
 				go func() {
 					defer wg.Done()
 
 					for range 100 {
-						on(kit.CallEvent{Fn: func() {}})
+						deliver(nil, kit.CallEvent{Fn: func() {}})
 					}
 				}()
 				go func() {

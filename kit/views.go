@@ -67,15 +67,12 @@ func recordUndoImpl(n *Base, kind int) {
 	}
 	// drop the redo tail
 	ctx.Undo = ctx.Undo[:ctx.UndoPos]
-	ctx.NUndo = ctx.UndoPos
-	if ctx.NUndo == maxUndo { // the oldest step goes
+	if len(ctx.Undo) == maxUndo { // the oldest step goes
 		ctx.Undo = ctx.Undo[1:]
-		ctx.NUndo--
 	}
 
 	ctx.Undo = append(ctx.Undo, u)
-	ctx.NUndo = len(ctx.Undo)
-	ctx.UndoPos = ctx.NUndo
+	ctx.UndoPos = len(ctx.Undo)
 }
 
 func undoCapture(u *undoEntry, slot int) bool {
@@ -144,12 +141,12 @@ func (ctx *Context) UndoOnce() bool {
 
 // RedoOnce reapplies one interaction group and reports whether any changes were redone.
 func (ctx *Context) RedoOnce() bool {
-	if ctx.UndoPos >= ctx.NUndo {
+	if ctx.UndoPos >= len(ctx.Undo) {
 		return false
 	}
 
 	group := ctx.Undo[ctx.UndoPos].interaction
-	for ctx.UndoPos < ctx.NUndo && ctx.Undo[ctx.UndoPos].interaction == group {
+	for ctx.UndoPos < len(ctx.Undo) && ctx.Undo[ctx.UndoPos].interaction == group {
 		undoApply(ctx, &ctx.Undo[ctx.UndoPos], 1)
 		ctx.UndoPos++
 	}
@@ -159,7 +156,7 @@ func (ctx *Context) RedoOnce() bool {
 
 // UndoDepth returns the number of undo and redo entries, counting each edit separately.
 func (ctx *Context) UndoDepth() (undo, redo int) {
-	return ctx.UndoPos, ctx.NUndo - ctx.UndoPos
+	return ctx.UndoPos, len(ctx.Undo) - ctx.UndoPos
 }
 
 // undoForget drops the history of a departing subtree.
@@ -168,7 +165,7 @@ func (ctx *Context) undoForget(subtree *Base) {
 	pos := ctx.UndoPos
 	newPos := pos
 
-	for i := range ctx.NUndo {
+	for i := range ctx.Undo {
 		if ctx.Undo[i].node.IsWithin(subtree) {
 			var zero undoEntry
 			ctx.Undo[i] = zero
@@ -184,7 +181,7 @@ func (ctx *Context) undoForget(subtree *Base) {
 		}
 		w++
 	}
-	ctx.NUndo = w
+	ctx.Undo = ctx.Undo[:w]
 	ctx.UndoPos = min(newPos, w)
 }
 

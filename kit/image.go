@@ -928,9 +928,17 @@ type ImageData struct {
 	ImageFrame int
 }
 
-func nodeImageRef(n *Base) *imageRef {
+func nodeImageData(n *Base) *ImageData {
 	if d, ok := n.owner().(interface{ imageState() *ImageData }); ok {
-		return d.imageState().ref
+		return d.imageState()
+	}
+
+	return nil
+}
+
+func nodeImageRef(n *Base) *imageRef {
+	if d := nodeImageData(n); d != nil {
+		return d.ref
 	}
 
 	return nil
@@ -1179,11 +1187,10 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 
 // nodeImageDraw centers the image at its intrinsic size.
 func (rd *Renderer) nodeImageDraw(n *Base, r Rect, alpha float32) {
-	img, ok := n.owner().(interface{ imageState() *ImageData })
-	if !ok {
+	d := nodeImageData(n)
+	if d == nil {
 		return
 	}
-	d := img.imageState()
 	w, h, ok := d.ImageSize()
 	if !ok {
 		return

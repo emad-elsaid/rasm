@@ -17,6 +17,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/area"
 	"github.com/emad-elsaid/bui-go/kit/widgets/areaheader"
 	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
 	"github.com/emad-elsaid/bui-go/kit/widgets/label"
 	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
 	"github.com/emad-elsaid/bui-go/kit/widgets/menubutton"
@@ -111,9 +112,9 @@ func newEditor() *editor {
 
 	e.shortcuts = map[string]func(){
 		"ctrl+n":       func() { e.blank(e.active) },
-		"ctrl+o":       func() { e.pick(e.active, kit.FBModeOpen) },
+		"ctrl+o":       func() { e.pick(e.active, filebrowser.FBModeOpen) },
 		"ctrl+s":       func() { e.save(e.active) },
-		"ctrl+shift+s": func() { e.pick(e.active, kit.FBModeSave) },
+		"ctrl+shift+s": func() { e.pick(e.active, filebrowser.FBModeSave) },
 		"ctrl+z":       func() { e.active.doc.undo(-1) },
 		"ctrl+shift+z": func() { e.active.doc.undo(1) },
 		"ctrl+y":       func() { e.active.doc.undo(1) },
@@ -167,7 +168,7 @@ func (e *editor) addPane(a *area.Area) {
 
 func (e *editor) paneHeader(p *pane) *areaheader.Areaheader {
 	a := p.area
-	open := func() { e.pick(p, kit.FBModeOpen) }
+	open := func() { e.pick(p, filebrowser.FBModeOpen) }
 	save := func() { e.save(p) }
 	vertical := func() { areas.SplitArea(a, areas.AxisV, .5) }
 	horizontal := func() { areas.SplitArea(a, areas.AxisH, .5) }
@@ -181,7 +182,7 @@ func (e *editor) paneHeader(p *pane) *areaheader.Areaheader {
 		{Text: "Open…", Icon: "FILE_FOLDER", Shortcut: "Ctrl O", OnClick: open},
 		menu.MenuSeparator(),
 		{Text: "Save", Icon: "FILE_TICK", Shortcut: "Ctrl S", OnClick: save},
-		{Text: "Save As…", Shortcut: "Ctrl Shift S", OnClick: func() { e.pick(p, kit.FBModeSave) }},
+		{Text: "Save As…", Shortcut: "Ctrl Shift S", OnClick: func() { e.pick(p, filebrowser.FBModeSave) }},
 		menu.MenuSeparator(),
 		{Text: "Split Side by Side", Icon: "SPLIT_VERTICAL", OnClick: vertical},
 		{Text: "Split Top and Bottom", Icon: "SPLIT_HORIZONTAL", OnClick: horizontal},

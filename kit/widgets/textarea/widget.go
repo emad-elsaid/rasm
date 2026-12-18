@@ -50,8 +50,11 @@ type Textarea struct {
 }
 
 var (
-	_ kit.IMEHandler = (*Textarea)(nil)
-	_ kit.Scrollable = (*Textarea)(nil)
+	_ kit.IMEProvider        = (*Textarea)(nil)
+	_ kit.SelectionDeleter   = (*Textarea)(nil)
+	_ kit.SurroundingDeleter = (*Textarea)(nil)
+	_ kit.ViewProvider       = (*Textarea)(nil)
+	_ kit.ViewSetter         = (*Textarea)(nil)
 )
 
 // New creates a multiline text field with eight rows by default.

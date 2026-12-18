@@ -2,7 +2,9 @@ version: "2"
 
 linters:
   enable:
+    - depguard
     - dupword
+    - forbidigo
     - funcorder
     - funlen
     - gocognit
@@ -18,6 +20,18 @@ linters:
     - whitespace
     - wsl_v5
   settings:
+    depguard:
+      rules:
+        production:
+          files: [$all, "!$test"]
+          deny:
+            - pkg: reflect$
+              desc: Use a type switch or generic assertion instead.
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: '^reflect\.'
+          msg: Use a type switch or generic assertion instead.
     funlen:
       lines: -1
       statements: 40
@@ -52,6 +66,8 @@ linters:
         - switch
   exclusions:
     rules:
+      - path: _test\.go$
+        linters: [forbidigo]
       # Arabic_teh is the canonical X11 name for U+062A.
       - path: ^kit/host/x11/keysyms_(data|x11)\.go$
         source: 'Arabic_teh"'

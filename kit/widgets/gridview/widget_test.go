@@ -13,15 +13,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func listRig[W kit.Widget](t *testing.T, n W, items []string, w, h int) (*kit.Context, W) {
+func listRig(t *testing.T, n *Gridview, items []string, w, h int) (*kit.Context, *Gridview) {
 	t.Helper()
 	require.NoError(t, kit.SetTheme("dark"))
 	kit.SetScale(1)
 	kit.MeasureReset()
 	require.NotNil(t, n)
-	if v, ok := any(n).(interface{ SetItems([]string) }); ok {
-		v.SetItems(items)
-	}
+	n.SetItems(items)
 	ctx := kit.NewContext(n)
 	ctx.WinW, ctx.WinH = w, h
 	ctx.Layout()

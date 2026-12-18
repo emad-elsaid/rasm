@@ -6,6 +6,7 @@ package dropdown
 import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/internal/picker"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
 )
 
 // Dropdown shows the current choice and opens a menu of alternatives.
@@ -57,7 +58,7 @@ func (n *Dropdown) Activate() {
 	if n.HTML {
 		title, current = "", ""
 	}
-	picker.OpenMenu(ctx, &n.Base, items, title, current, 0, 0)
+	menu.OpenMenu(ctx, n, items, title, current, 0, 0)
 }
 
 // Press toggles the choice menu.

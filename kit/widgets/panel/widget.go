@@ -174,8 +174,8 @@ func panelLiftRect(n *Panel) kit.Rect {
 
 // panelLift records the drawn rect the kit damages when the float drops.
 func panelLift(n *Panel) {
-	if ctx := n.Ctx(); ctx != nil && ctx.DragLift == &n.Base {
-		ctx.LiftRect = panelLiftRect(n)
+	if ctx := n.Ctx(); ctx != nil && ctx.Overlay.Node == &n.Base {
+		ctx.Overlay.Bounds = panelLiftRect(n)
 	}
 }
 
@@ -186,9 +186,8 @@ func panelEndDrag(n *Panel) {
 	if st != nil {
 		drawn = st.drawn
 	}
-	if ctx := n.Ctx(); ctx != nil && ctx.DragLift == &n.Base {
-		ctx.DragLift = nil
-		ctx.LiftRect = kit.Rect{}
+	if ctx := n.Ctx(); ctx != nil && ctx.Overlay.Node == &n.Base {
+		ctx.Overlay = kit.DragOverlay{}
 	}
 	if st != nil {
 		*st = dragState{}
@@ -431,9 +430,8 @@ func (n *Panel) Press(e *kit.InputEvent) int {
 		at := dragPoint{n.X, n.Y}
 		n.drag = dragState{active: true, grab: dragPoint{e.X - at.X, e.Y - at.Y}, origin: at, drawn: at}
 		if ctx != nil {
-			ctx.DragLift = &n.Base // drawn above the siblings while it floats
+			ctx.Overlay = kit.DragOverlay{Node: &n.Base, Bounds: panelLiftRect(n)}
 		}
-		panelLift(n)
 
 		return 1
 	}

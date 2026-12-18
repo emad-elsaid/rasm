@@ -84,9 +84,8 @@ func ConfigurePending() bool {
 // damageMoved marks old and new bounds and computes how far the subtree draws beyond them.
 func (ctx *Context) damageMoved(n *Base, shown bool, inPopup bool) int {
 	shown = shown && n.Visible()
-	if ctx.DragLift == n && !shown {
-		ctx.damageLift()   // a hidden float still covers where it drew
-		ctx.DragLift = nil // and its drag is over: no float comes back
+	if ctx.Overlay.Node == n && !shown {
+		ctx.dropLift(n)
 	}
 	popup := n.Meta.Flags&ClsPopup != 0
 	inPopup = inPopup || popup
@@ -117,8 +116,10 @@ func (ctx *Context) damageMoved(n *Base, shown bool, inPopup bool) int {
 
 // adoptTheme applies the latest immutable theme on the context's own goroutine.
 func (ctx *Context) adoptTheme() {
-	if gen := ThemeGen(); !ctx.ThemePinned && ctx.themeSeen != int32(gen) {
-		ctx.Theme = ActiveTheme()
+	if ctx.RD != nil && ctx.RD.currentFrame() != nil {
+		return
+	}
+	if gen := ThemeGen(); ctx.Theme == nil && ctx.themeSeen != int32(gen) {
 		ctx.themeSeen = int32(gen)
 		ctx.LayoutDirty = true
 		ctx.FullDirty = true
@@ -139,42 +140,26 @@ func (ctx *Context) Layout() {
 	if !ctx.LayoutDirty {
 		return
 	}
-	track := ctx.regionTrack()
-	oldContent, oldScroll, oldHeader := ctx.ContentH, ctx.ScrollY, ctx.HeaderH
 	w, h := ctx.WinW, ctx.WinH
-	hh := 0
-	if ctx.Header != nil {
-		_, hh = Natural(ctx.Header, rd)
-	}
-	ctx.HeaderH = hh
-	ch := 0
-	if ctx.Root != nil {
-		_, ch = Natural(ctx.Root, rd)
-	}
-	ctx.ContentH = ch
-	viewH := h - hh
-	ctx.ScrollY = ClampI(ctx.ScrollY, 0, max(0, ch-viewH))
+	track := ctx.viewport.track(w, h)
+	thumbMoved := ctx.viewport.measure(ctx.Root, h, rd)
+
 	// a measure epoch change arranges everything, rect or no
 	ctx.arrangeAll = ctx.ArrangeEpoch != int(gEpoch.Load())
 	ctx.ArrangeEpoch = int(gEpoch.Load())
-	if ctx.Root != nil {
-		Arrange(ctx.Root, 0, hh-ctx.ScrollY, w, max(ch, viewH), rd)
-	}
-	if ctx.Header != nil {
-		Arrange(ctx.Header, 0, 0, w, hh, rd)
-	}
+	ctx.viewport.arrange(ctx.Root, w, h, rd)
 
 	for _, p := range ctx.Popups {
 		PopupPlace(p, w, h)
 	}
 	ctx.arrangeAll = false
 	ctx.LayoutDirty = false
-	if oldContent != ch || oldScroll != ctx.ScrollY || oldHeader != hh {
-		ctx.damageGrown(track, 0) // the thumb moved
-		ctx.damageGrown(ctx.regionTrack(), 0)
+	if thumbMoved {
+		ctx.damageGrown(track, 0)
+		ctx.damageGrown(ctx.viewport.track(ctx.WinW, ctx.WinH), 0)
 	}
 
-	for _, r := range []*Base{ctx.Root, ctx.Header} {
+	for _, r := range []*Base{ctx.Root, ctx.Header()} {
 		if r != nil {
 			ctx.damageMoved(r, true, false)
 		}

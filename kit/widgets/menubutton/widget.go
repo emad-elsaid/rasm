@@ -120,6 +120,6 @@ func (w *Menubutton) Destroy() {
 
 func (n *Menubutton) open() {
 	if ctx := n.Ctx(); ctx != nil {
-		picker.OpenMenu(ctx, &n.Base, n.items, "", "", 0, 0)
+		menu.OpenMenu(ctx, n, n.items, "", "", 0, 0)
 	}
 }

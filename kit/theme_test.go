@@ -20,17 +20,17 @@ func TestContext_SetTheme(t *testing.T) {
 	_ = SetTheme("dark")
 	a := NewContext(newTestStack())
 	b := NewContext(newTestStack())
-	require.Equal(t, theme.DarkTheme, *a.Theme)
-	require.Equal(t, theme.DarkTheme, *b.Theme)
+	require.Equal(t, theme.DarkTheme, *a.ThemeSnapshot())
+	require.Equal(t, theme.DarkTheme, *b.ThemeSnapshot())
 
 	require.True(t, a.SetTheme("light"))
-	require.NotSame(t, a.Theme, b.Theme)
-	require.True(t, a.ThemePinned)
+	require.NotSame(t, a.ThemeSnapshot(), b.ThemeSnapshot())
+	require.Nil(t, b.Theme)
 	require.Equal(t, theme.LightTheme, *a.Theme)
 
 	// a later process-wide change reaches b but not the pinned a
 	_ = SetTheme("dark")
-	require.Equal(t, theme.DarkTheme, *b.Theme)
+	require.Equal(t, theme.DarkTheme, *b.ThemeSnapshot())
 	require.Equal(t, theme.LightTheme, *a.Theme, "a pinned context keeps its theme")
 
 	// rendering leaves the pinned theme on the context
@@ -57,22 +57,20 @@ func TestSetTheme(t *testing.T) {
 		t.Cleanup(pinned.Free)
 		require.True(t, pinned.SetTheme("light"))
 		pinnedTheme := pinned.Theme
-		oldTheme := following.Theme
 
 		require.NoError(
 			t,
 			ThemeLoadJSON([]byte(`{"themes":[{"name":"contextreplacement","colors":{"text":"#040506"}}]}`)),
 		)
-		require.Same(t, oldTheme, following.Theme)
+		require.Nil(t, following.Theme)
 		following.LayoutDirty, following.FullDirty = false, false
 		following.adoptTheme()
 		pinned.adoptTheme()
-		require.Same(t, ActiveTheme(), following.Theme)
-		require.Equal(t, [4]uint8{4, 5, 6, 255}, following.Theme.Text)
+		require.Same(t, ActiveTheme(), following.ThemeSnapshot())
+		require.Equal(t, [4]uint8{4, 5, 6, 255}, following.ThemeSnapshot().Text)
 		require.True(t, following.LayoutDirty)
 		require.True(t, following.FullDirty)
 		require.Same(t, pinnedTheme, pinned.Theme)
-		require.True(t, pinned.ThemePinned)
 	})
 
 	// Race test: run with -race.

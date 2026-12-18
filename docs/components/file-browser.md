@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | `directory` | `string` | Initial directory to browse. |
 | `File` | `string` | Initial filename. |
-| `Mode` | `kit.FBMode` | Open, save, or directory mode. |
+| `Mode` | `filebrowser.FBMode` | `filebrowser.FBModeOpen`, `filebrowser.FBModeSave`, or `filebrowser.FBModeDirectory`. |
 | `Multiple` | `bool` | Enables selecting multiple entries. |
 | `Filters` | `[]string` | `"Label\tpattern ..."` filter entries. |
 | `Button` | `string` | Submit button label. |

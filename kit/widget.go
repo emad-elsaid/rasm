@@ -125,20 +125,6 @@ type Leaver interface {
 	Leave() int
 }
 
-// DragHandler handles a drag from the initial press through release or cancellation.
-type DragHandler interface {
-	Presser
-	Dragger
-	Releaser
-	Canceler
-}
-
-// HoverHandler tracks motion over a widget and departure from it.
-type HoverHandler interface {
-	Mover
-	Leaver
-}
-
 // KeyHandler handles key presses routed to the widget.
 type KeyHandler interface {
 	Key(e *InputEvent) int
@@ -194,13 +180,6 @@ type SurroundingDeleter interface {
 	DeleteSurrounding(before, after int) bool
 }
 
-// IMEHandler combines composition state with selection and surrounding text deletion.
-type IMEHandler interface {
-	IMEProvider
-	SelectionDeleter
-	SurroundingDeleter
-}
-
 // TextProvider formats the widget value for copying as text.
 type TextProvider interface {
 	ToText() (string, bool)
@@ -209,12 +188,6 @@ type TextProvider interface {
 // TextParser applies a value from text and reports whether it was accepted.
 type TextParser interface {
 	FromText(s string) bool
-}
-
-// TextConverter supports both copying a value as text and pasting it back.
-type TextConverter interface {
-	TextProvider
-	TextParser
 }
 
 // Stepper changes the value by a step in the requested direction.
@@ -282,12 +255,9 @@ func (i *IconItems) IconNameAt(index int) (string, bool) {
 	return i.ItemIconsS[index], true
 }
 
-// ItemIconProvider exposes icon-list behavior to consumers.
+// ItemIconProvider returns a row's icon ID or zero for no icon.
 type ItemIconProvider interface {
-	SetItemIconNames(names []string)
 	ItemIconAt(index int) int
-	IconNameCount() int
-	IconNameAt(index int) (string, bool)
 }
 
 // ViewProvider reports the first visible position, visible length and total length along an axis.
@@ -298,12 +268,6 @@ type ViewProvider interface {
 // ViewSetter moves the start of the visible range along one axis.
 type ViewSetter interface {
 	SetView(axis, first int)
-}
-
-// Scrollable exposes a viewport that can be queried and repositioned.
-type Scrollable interface {
-	ViewProvider
-	ViewSetter
 }
 
 // Animator supplies the target value for the widget's animation.

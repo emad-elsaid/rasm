@@ -160,18 +160,8 @@ type A11yRequest struct {
 	Text   *string // A11ySetValue's text; nil: Num
 }
 
-// A11yBridge is the host's accessibility publisher.
-type A11yBridge interface {
-	Update(nodes []A11yNode, focus uint64)
-}
-
-// A11yBridgeFunc adapts a function to A11yBridge.
-type A11yBridgeFunc func(nodes []A11yNode, focus uint64)
-
-// Update runs f.
-func (f A11yBridgeFunc) Update(nodes []A11yNode, focus uint64) {
-	f(nodes, focus)
-}
+// A11yPublisher receives the accessibility tree and focused node ID after rendering.
+type A11yPublisher func(nodes []A11yNode, focus uint64)
 
 // Creation IDs stay stable for the lifetime of each node.
 var a11ySeq uint64

@@ -48,7 +48,7 @@ func TestSetA11yHooks(t *testing.T) {
 				}
 
 				ctx := NewContext(newTestStack())
-				ctx.A11y = A11yBridgeFunc(func([]A11yNode, uint64) {})
+				ctx.A11y = func([]A11yNode, uint64) {}
 				ctx.Render(gpu.NewRaster(8, 8), 8, 8, true)
 				ctx.Free()
 			}

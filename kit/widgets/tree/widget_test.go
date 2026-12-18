@@ -14,15 +14,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func listRig[W kit.Widget](t *testing.T, n W, items []string, w, h int) (*kit.Context, W) {
+func listRig(t *testing.T, n *Tree, w, h int) (*kit.Context, *Tree) {
 	t.Helper()
 	require.NoError(t, kit.SetTheme("dark"))
 	kit.SetScale(1)
 	kit.MeasureReset()
 	require.NotNil(t, n)
-	if v, ok := any(n).(interface{ SetItems([]string) }); ok {
-		v.SetItems(items)
-	}
 	ctx := kit.NewContext(n)
 	ctx.WinW, ctx.WinH = w, h
 	ctx.Layout()
@@ -90,7 +87,7 @@ func boolToFloat(v bool) float64 {
 }
 
 func TestTreeFlatten(t *testing.T) {
-	ctx, tr := listRig(t, New(nil, Opt{}), nil, 220, 180)
+	ctx, tr := listRig(t, New(nil, Opt{}), 220, 180)
 	root := Item("Scene", TreeItemOpts{})
 	cam := Item("Camera", TreeItemOpts{})
 	mesh := Item("Mesh", TreeItemOpts{})
@@ -136,7 +133,7 @@ func TestTreeFlatten(t *testing.T) {
 
 func TestTreeSetRoots(t *testing.T) {
 	t.Run("TreeSetRootsReplacedItemsStayReusable", func(t *testing.T) {
-		ctx, tr := listRig(t, New(nil, Opt{}), nil, 220, 180)
+		ctx, tr := listRig(t, New(nil, Opt{}), 220, 180)
 		a := Item("A", TreeItemOpts{})
 		kid := Item("Kid", TreeItemOpts{})
 		a.Add(kid)
@@ -170,7 +167,7 @@ func TestTreeSetRoots(t *testing.T) {
 }
 
 func TestTree_ContextItems(t *testing.T) {
-	ctx, tr := listRig(t, New(nil, Opt{}), nil, 220, 180)
+	ctx, tr := listRig(t, New(nil, Opt{}), 220, 180)
 	root := Item("Root", TreeItemOpts{})
 	kid := Item("Kid", TreeItemOpts{})
 	root.Add(kid)
@@ -214,7 +211,7 @@ func TestTree_ContextItems(t *testing.T) {
 }
 
 func TestTree_Key(t *testing.T) {
-	ctx, tr := listRig(t, New(nil, Opt{}), nil, 220, 180)
+	ctx, tr := listRig(t, New(nil, Opt{}), 220, 180)
 	root := Item("Root", TreeItemOpts{})
 	a := Item("A", TreeItemOpts{})
 	b := Item("B", TreeItemOpts{})
@@ -252,7 +249,7 @@ func TestTree_Key(t *testing.T) {
 
 func TestTreeItem_Toggle(t *testing.T) {
 	t.Run("TreeHeadersColumnsAndToggles", func(t *testing.T) {
-		ctx, tr := listRig(t, New(nil, Opt{}), nil, 240, 200)
+		ctx, tr := listRig(t, New(nil, Opt{}), 240, 200)
 		root := Item("Object", TreeItemOpts{Icon: "OBJECT_DATA"})
 		kid := Item("Child", TreeItemOpts{})
 		root.Add(kid)
@@ -543,7 +540,7 @@ func TestTreeItem_Add(t *testing.T) {
 		require.Nil(t, a.Parent())
 	})
 	t.Run("a tree root becomes a child", func(t *testing.T) {
-		ctx, tr := listRig(t, New(nil, Opt{}), nil, 220, 180)
+		ctx, tr := listRig(t, New(nil, Opt{}), 220, 180)
 		a, b := Item("A", TreeItemOpts{}), Item("B", TreeItemOpts{})
 		TreeSetRoots(tr, []*TreeItem{a, b})
 		a.Add(b)

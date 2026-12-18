@@ -3,8 +3,6 @@
 package nodeeditor
 
 import (
-	"reflect"
-
 	"github.com/emad-elsaid/bui-go/kit/widgets/graphnode"
 	"github.com/emad-elsaid/bui-go/kit/widgets/internal/nodegraph"
 )
@@ -45,12 +43,13 @@ func Input[T any](name string, receive func(T), fallback ...T) Socket {
 }
 
 func socketType[T any]() string {
-	switch reflect.TypeFor[T]().Kind() {
-	case reflect.Float32, reflect.Float64:
+	var zero T
+	switch any(zero).(type) {
+	case float32, float64:
 		return "float"
-	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+	case int, int8, int16, int32, int64:
 		return "int"
-	case reflect.Bool:
+	case bool:
 		return "bool"
 	}
 

@@ -32,20 +32,19 @@ func (ctx *Context) NeedsRender() bool {
 
 // Render draws into r and returns the number of regions drawn.
 func (ctx *Context) Render(r *gpu.Raster, w, h int, full bool) int {
+	ctx.adoptTheme()
 	frame := newRenderFrame(ctx, r, w, h)
 	ctx.RD.pushFrame(frame.renderer)
 	defer ctx.RD.popFrame(frame.renderer)
 	defer frame.renderer.EndFrame()
 	regions := ctx.renderFrame(frame, full)
-	ctx.Raster = r
+	ctx.RD.lastFrame = r
 
 	return regions
 }
 
 func (ctx *Context) renderFrame(frame *renderFrame, full bool) int {
 	r, w, h := frame.raster, frame.width, frame.height
-	ctx.adoptTheme()
-	frame.renderer.Theme = ctx.ThemeSnapshot()
 	tickImages(ctx)
 	if !anim.HostClock() {
 		anim.Tick(Now()) // Advance animations when the kit owns the clock.
@@ -68,7 +67,7 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) int {
 	if ctx.LayoutDirty { // a scroll command changed the layout
 		ctx.Layout()
 	}
-	ctx.customFrames() // immediate-mode nodes build this frame (they dirty themselves)
+	ctx.runFrameCallbacks()
 	if ctx.LayoutDirty {
 		ctx.Layout()
 	}
@@ -113,6 +112,14 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) int {
 	return regions
 }
 
+func (ctx *Context) runFrameCallbacks() {
+	ctx.callbackDepth++
+	defer func() {
+		ctx.callbackDepth--
+	}()
+	ctx.customFrames()
+}
+
 // rectOverlap excludes rectangles that only touch at their edges.
 func rectOverlap(a, b Rect) bool {
 	return a.Xmin < b.Xmax && b.Xmin < a.Xmax && a.Ymin < b.Ymax && b.Ymin < a.Ymax
@@ -147,19 +154,7 @@ func (ctx *Context) drawRegion(frame *renderFrame, rect Rect) {
 	} else if ctx.Root == nil || !ctx.Opaque {
 		rd.Fill(float32(rect.Xmin), float32(rect.Ymin), float32(rect.W()), float32(rect.H()), rd.Theme.RegionBg)
 	}
-	top := ctx.HeaderH
-	rd.ClipPush(0, top, w, h-top)
-	if ctx.Root != nil {
-		DrawTree(ctx.Root, rd)
-	}
-	rd.ClipPop()
-	if ctx.Header != nil {
-		DrawTree(ctx.Header, rd)
-	}
-	if ctx.ContentH > h-top { // region scrollbar
-		track, thumb := ctx.regionScrollRects()
-		rd.ScrollerDraw(track, thumb, ctx.ScrollAlpha, false)
-	}
+	ctx.viewport.draw(ctx.Root, w, h, rd)
 
 	for _, p := range ctx.Popups {
 		DrawTree(p, rd)
@@ -231,30 +226,23 @@ func (rd *Renderer) ScrollerDraw(track, thumb Rect, alpha int, pressed bool) {
 	rd.WidgetScroll(&wc, track, thumb, pressed)
 }
 
-func (ctx *Context) regionScrollRects() (track, thumb Rect) {
-	area := R(0, ctx.HeaderH, ctx.WinW, ctx.WinH-ctx.HeaderH)
-
-	return ScrollerRects(area, ctx.ScrollY, ctx.ContentH, ctx.ScrollAlpha)
-}
-
-// regionTrack returns an empty rectangle when the content fits.
-func (ctx *Context) regionTrack() Rect {
-	if ctx.ContentH > ctx.WinH-ctx.HeaderH {
-		track, _ := ctx.regionScrollRects()
-
-		return track
-	}
-
-	return Rect{}
-}
-
 // RegionScrollUpdateAlpha fades the scrollbar as the pointer moves away.
 func (ctx *Context) RegionScrollUpdateAlpha(x, y int) int {
-	top := ctx.HeaderH
-	if ctx.ContentH <= ctx.WinH-top {
+	if !ctx.viewport.updateAlpha(ctx.WinW, ctx.WinH, x, y) {
 		return 0
 	}
-	track, _ := ctx.regionScrollRects()
+	full := int(0.45*float32(Unit())+2*Px()) + Unit()
+	top := ctx.HeaderHeight()
+	ctx.DirtyRect(R(ctx.WinW-full, top, full, ctx.WinH-top))
+
+	return 1
+}
+
+func (v *rootViewport) updateAlpha(w, h, x, y int) bool {
+	if v.limit(h) == 0 {
+		return false
+	}
+	track, _ := v.scrollRects(w, h)
 	dx := 0
 	if x < track.Xmin {
 		dx = track.Xmin - x
@@ -262,16 +250,14 @@ func (ctx *Context) RegionScrollUpdateAlpha(x, y int) int {
 		dx = x - track.Xmax
 	}
 	alpha := 1 - ClampF(float32(dx)/(26*settingsNow().scale), 0, 1)
-	if y < top {
+	if y < v.headerH {
 		alpha = 0
 	}
 	a := int(alpha * 255)
-	if a == ctx.ScrollAlpha {
-		return 0
+	if a == v.alpha {
+		return false
 	}
-	full := int(0.45*float32(Unit())+2*Px()) + Unit()
-	ctx.ScrollAlpha = a
-	ctx.DirtyRect(R(ctx.WinW-full, top, full, ctx.WinH-top))
+	v.alpha = a
 
-	return 1
+	return true
 }

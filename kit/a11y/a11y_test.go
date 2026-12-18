@@ -371,6 +371,18 @@ func TestSetSubtree(t *testing.T) {
 }
 
 func TestA11yCtxFree(t *testing.T) {
+	t.Run("FreeReleasesOnlyItsOwnTree", func(t *testing.T) {
+		a, _ := a11yRig()
+		b, _ := a11yRig()
+		defer b.Free()
+		SetTitle(a, "First")
+		SetTitle(b, "Second")
+		require.NotNil(t, peek(a))
+		a.Free()
+		require.Nil(t, peek(a))
+		require.Equal(t, "Second", peek(b).title)
+	})
+
 	t.Run("A11yContextFreeClearsHoldersWithoutTree", func(t *testing.T) {
 		root := column.New(column.Opt{}).BaseWidget()
 		ctx := kit.NewContext(root)
@@ -409,14 +421,14 @@ func TestA11yCtxFree(t *testing.T) {
 		header.Add(buttonw.New("", buttonw.Opt{}))
 		ctx.SetHeader(header)
 		ctx.Layout()
-		require.NotZero(t, ctx.HeaderH)
+		require.NotZero(t, ctx.HeaderHeight())
 
 		header.Free()
-		require.Nil(t, ctx.Header)
+		require.Nil(t, ctx.Header())
 		require.Same(t, root, ctx.Root, "freeing the header leaves the body")
 		require.True(t, ctx.LayoutDirty, "the header's band must relayout")
 		ctx.Layout()
-		require.Zero(t, ctx.HeaderH)
+		require.Zero(t, ctx.HeaderHeight())
 
 		ctx.LayoutDirty = false
 		root.Free()
@@ -478,20 +490,22 @@ func TestPublish(t *testing.T) {
 		require.True(t, sawNestedRaster)
 		require.Same(t, rdA, ctxA.RD, "rendering preserves the context renderer")
 		require.Nil(t, ctxA.RD.R, "the context renderer remains measurement-only")
-		require.Same(t, rb, ctxB.Raster, "the nested context retains its rendered raster")
+		px, ok := ctxB.RD.Sample(0, 0)
+		require.True(t, ok)
+		require.Equal(t, rb.Pixels()[0], px)
 	})
 
-	t.Run("A11yBridgePublishesOnRender", func(t *testing.T) {
+	t.Run("A11yPublishesOnRender", func(t *testing.T) {
 		root := column.New(column.Opt{}).BaseWidget()
 		root.Add(labelw.New("live", labelw.Opt{}))
 		ctx := kit.NewContext(root)
 		defer ctx.Free()
 		calls := 0
-		ctx.A11y = kit.A11yBridgeFunc(func(nodes []kit.A11yNode, focus uint64) {
+		ctx.A11y = func(nodes []kit.A11yNode, focus uint64) {
 			calls++
 			require.NotEmpty(t, nodes)
 			require.Equal(t, "My Window", nodes[0].Name)
-		})
+		}
 		SetTitle(ctx, "My Window")
 		r := gpu.NewRaster(80, 40)
 		ctx.Render(r, 80, 40, true)
@@ -505,17 +519,17 @@ func TestPublish(t *testing.T) {
 		require.Equal(t, before, calls, "a disabled reader does not publish")
 	})
 
-	t.Run("A11yBridgeSeam", func(t *testing.T) {
+	t.Run("A11yPublishesFocus", func(t *testing.T) {
 		root := column.New(column.Opt{}).BaseWidget()
 		root.Add(labelw.New("hello", labelw.Opt{}))
 		ctx := kit.NewContext(root)
 		defer ctx.Free()
 
 		var got []kit.A11yNode
-		ctx.A11y = kit.A11yBridgeFunc(func(nodes []kit.A11yNode, focus uint64) {
+		ctx.A11y = func(nodes []kit.A11yNode, focus uint64) {
 			got = nodes
 			require.NotZero(t, focus)
-		})
+		}
 		Publish(ctx, "Window")
 		require.NotEmpty(t, got)
 	})
@@ -667,7 +681,7 @@ func TestInstall(t *testing.T) {
 	ctx := kit.NewContext(column.New(column.Opt{}))
 	defer ctx.Free()
 	calls := 0
-	ctx.A11y = kit.A11yBridgeFunc(func([]kit.A11yNode, uint64) { calls++ })
+	ctx.A11y = func([]kit.A11yNode, uint64) { calls++ }
 	ctx.Render(gpu.NewRaster(20, 20), 20, 20, true)
 	require.Equal(t, 1, calls)
 }

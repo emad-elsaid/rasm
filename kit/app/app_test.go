@@ -53,6 +53,19 @@ import (
 )
 
 func TestNewApp(t *testing.T) {
+	t.Run("ContextClickWithEventObserver", func(t *testing.T) {
+		value := number.New("Size", 1, number.Opt{})
+		a := app.NewApp("test", value)
+		defer a.Close()
+		a.Render(320, 240, true)
+		var observed kit.Event
+		a.Ctx.On = func(e kit.Event) { observed = e }
+		a.ContextMenu(value.X+5, value.Y+5, 0)
+		require.Equal(t, 1, a.Ctx.PopupCount())
+		require.Same(t, value.BaseWidget(), a.Ctx.Popup(0).Parent)
+		require.Equal(t, kit.EventKind(kit.EvContextClick), observed.EventKind())
+	})
+
 	t.Run("NewPreservesAccessibilityHooks", func(t *testing.T) {
 		if os.Getenv("BUI_TEST_CUSTOM_A11Y") == "" {
 			cmd := exec.Command(os.Args[0], "-test.run=^TestNewApp$/^NewPreservesAccessibilityHooks$", "-test.count=1")
@@ -71,7 +84,7 @@ func TestNewApp(t *testing.T) {
 			Publish:  func(*kit.Context, string) { published++ },
 		}))
 		a := app.NewApp("test")
-		a.Ctx.A11y = kit.A11yBridgeFunc(func([]kit.A11yNode, uint64) {})
+		a.Ctx.A11y = func([]kit.A11yNode, uint64) {}
 		a.Ctx.Render(gpu.NewRaster(20, 20), 20, 20, true)
 		a.Close()
 		require.Equal(t, 1, calls)
@@ -90,12 +103,10 @@ func TestNewApp(t *testing.T) {
 		a := app.NewApp("test")
 		ctx := a.Ctx
 		calls := 0
-		ctx.A11y = kit.A11yBridgeFunc(func([]kit.A11yNode, uint64) { calls++ })
+		ctx.A11y = func([]kit.A11yNode, uint64) { calls++ }
 		ctx.Render(gpu.NewRaster(20, 20), 20, 20, true)
 		require.Equal(t, 1, calls)
-		require.NotNil(t, ctx.A11yState)
 		a.Close()
-		require.Nil(t, ctx.A11yState)
 	})
 
 	t.Run("NewAppUsesDefaults", func(t *testing.T) {
@@ -104,8 +115,7 @@ func TestNewApp(t *testing.T) {
 		require.Equal(t, "Defaults", a.Title)
 		require.Equal(t, [2]int{420, 640}, a.Size)
 		require.Len(t, a.Root.Kids, 1)
-		require.NotNil(t, a.Ctx.Picker)
-		require.NotNil(t, a.Ctx.ContextMenuOpener)
+		require.NotNil(t, a.Ctx.NewWindow)
 	})
 
 	t.Run("AppConstructors", func(t *testing.T) {
@@ -168,12 +178,12 @@ func TestNewAppWith(t *testing.T) {
 		require.Equal(t, [2]int{420, 640}, a.Size)
 		require.Equal(t, 7, a.Root.Padding)
 		require.Equal(t, 3, a.Root.Spacing)
-		require.Same(t, header, a.Ctx.Header.Widget)
+		require.Same(t, header, a.Ctx.Header().Widget)
 
 		a.Render(320, 240, true)
-		require.NotZero(t, a.Ctx.HeaderH)
+		require.NotZero(t, a.Ctx.HeaderHeight())
 		require.Equal(t, 0, header.Y)
-		require.GreaterOrEqual(t, a.Root.Y, a.Ctx.HeaderH)
+		require.GreaterOrEqual(t, a.Root.Y, a.Ctx.HeaderHeight())
 		a.Close()
 	})
 
@@ -246,8 +256,8 @@ func TestNewAppWith(t *testing.T) {
 		require.Empty(t, got)
 	})
 
-	t.Run("DefaultPickerUsesAppWindowFactory", func(t *testing.T) {
-		errHost := errors.New("picker host")
+	t.Run("FileDialogUsesAppWindowFactory", func(t *testing.T) {
+		errHost := errors.New("dialog host")
 		calls := 0
 		a := app.NewAppWith("test", [2]int{100, 100}, app.AppOpts{
 			NewWindow: func(string, *kit.Context, int, int) (kit.HostWindow, error) {
@@ -257,7 +267,7 @@ func TestNewAppWith(t *testing.T) {
 			},
 		})
 		defer a.Close()
-		_, count, err := a.Ctx.Picker.Pick("open", kit.FBModeOpen, "", "", nil, false)
+		_, count, err := filebrowser.FileDialog(a.Ctx.NewWindow, "open", filebrowser.FBModeOpen, "", "", nil, false)
 		require.ErrorIs(t, err, errHost)
 		require.Equal(t, -1, count)
 		require.Equal(t, 1, calls)
@@ -266,7 +276,7 @@ func TestNewAppWith(t *testing.T) {
 		}
 		_, err = a.Open()
 		require.ErrorIs(t, err, kit.ErrNoHost)
-		_, count, err = a.Ctx.Picker.Pick("open", kit.FBModeOpen, "", "", nil, false)
+		_, count, err = filebrowser.FileDialog(a.Ctx.NewWindow, "open", filebrowser.FBModeOpen, "", "", nil, false)
 		require.ErrorIs(t, err, kit.ErrNoHost)
 		require.Equal(t, -1, count)
 	})
@@ -312,24 +322,14 @@ func TestNewAppWith(t *testing.T) {
 		require.True(t, host == a.Window, "App.Window is the open window")
 	})
 
-	t.Run("AppPickerAndA11y", func(t *testing.T) {
-		picked := ""
-		picker := kit.FilePickerFunc(
-			func(title string, mode kit.FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
-				picked = "picked"
-
-				return nil, 0, nil
-			},
-		)
+	t.Run("AppA11y", func(t *testing.T) {
 		a := app.NewAppWith(
 			"Host",
 			[2]int{320, 240},
-			app.AppOpts{Picker: picker, A11y: kit.A11yBridgeFunc(func([]kit.A11yNode, uint64) {})},
+			app.AppOpts{A11y: func([]kit.A11yNode, uint64) {}},
 		)
 		defer a.Close()
-		require.NotNil(t, a.Ctx.Picker)
 		require.NotNil(t, a.Ctx.A11y)
-		_ = picked
 	})
 
 	t.Run("FeatureImportsBuildEveryFamily", func(t *testing.T) {

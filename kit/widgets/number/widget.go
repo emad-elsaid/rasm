@@ -413,9 +413,14 @@ func (w *Number) SetRange(lo, hi float64) {
 }
 
 var (
-	_ kit.DragHandler   = (*Number)(nil)
-	_ kit.HoverHandler  = (*Number)(nil)
-	_ kit.TextConverter = (*Number)(nil)
+	_ kit.Presser      = (*Number)(nil)
+	_ kit.Dragger      = (*Number)(nil)
+	_ kit.Releaser     = (*Number)(nil)
+	_ kit.Canceler     = (*Number)(nil)
+	_ kit.Mover        = (*Number)(nil)
+	_ kit.Leaver       = (*Number)(nil)
+	_ kit.TextProvider = (*Number)(nil)
+	_ kit.TextParser   = (*Number)(nil)
 )
 
 // WidgetInfo identifies an interactive numeric value field.

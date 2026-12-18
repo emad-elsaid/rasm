@@ -128,17 +128,14 @@ func TestContext_Touch(t *testing.T) {
 	t.Run("TouchLongPressContextMenu", func(t *testing.T) {
 		ctx, log := newTouchRig(t, ClsInteractive)
 		log.items = []MenuItem{{Text: "Item"}}
-		var opened *Base
-		ctx.ContextMenuOpener = func(c *Context, owner *Base, items []MenuItem, title, current string, x, y int) *Base {
-			opened = owner
-
-			return nil
-		}
+		var click PointerEvent
+		BindEvent(ctx, EvContextClick, func(e Event) { click = e.(PointerEvent) })
 
 		ctx.Touch(1, TouchDown, 30, 30, 1000*time.Millisecond, 0)
 		ctx.touch.LongPressAt = Now() - 10*time.Millisecond
 		ctx.touchTick()
-		require.NotNil(t, opened)
+		require.NotNil(t, click.N)
+		require.NotZero(t, click.Mods&FromTouch)
 		require.Equal(t, TouchSpent, ctx.touch.State)
 		require.Zero(t, log.press, "a held finger clicks nothing")
 		ctx.Touch(1, TouchUp, 30, 30, 2000*time.Millisecond, 0)

@@ -21,6 +21,18 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 )
 
+// FBMode selects which paths the browser accepts.
+type FBMode int
+
+const (
+	// FBModeOpen selects existing files.
+	FBModeOpen FBMode = iota
+	// FBModeSave accepts a new filename or confirms an overwrite.
+	FBModeSave
+	// FBModeDirectory selects a folder.
+	FBModeDirectory
+)
+
 // FBState tracks whether the user is browsing, has chosen paths or has cancelled.
 type FBState int
 
@@ -112,7 +124,7 @@ type FBFilter struct {
 // Browser holds the directory and selection state shared by a browser and its file list.
 type Browser struct {
 	Self      kit.Widget
-	Mode      kit.FBMode
+	Mode      FBMode
 	Multiple  bool
 	State     FBState
 	Dir       string
@@ -261,7 +273,7 @@ func SelectAll(f *Browser, on bool) {
 	for i := 0; f.Multiple && i < f.Nvis; i++ {
 		v := VisEntry(f, i)
 		v.Sel = on && v.Kind != FBKindParent &&
-			(f.Mode == kit.FBModeDirectory || v.Kind == FBKindFile)
+			(f.Mode == FBModeDirectory || v.Kind == FBKindFile)
 	}
 	UpdateExec(f)
 	kit.Invalidate(f.List)
@@ -606,7 +618,7 @@ func UpdateExec(f *Browser) {
 		typed = f.Fname.Text
 	}
 	p := PathResolve(f.Dir, typed)
-	overwrite := f.Mode == kit.FBModeSave && typed != "" && PathExists(p) && !PathIsDir(p)
+	overwrite := f.Mode == FBModeSave && typed != "" && PathExists(p) && !PathIsDir(p)
 	label := labels[f.Mode]
 	if overwrite {
 		label = "Overwrite"
@@ -647,7 +659,7 @@ func fbSubmitDirectory(f *Browser) {
 // fbSubmitSelection is several selected files ("multiple").
 func fbSubmitSelection(f *Browser) bool {
 	n, _ := CountSelected(f, true)
-	if f.Mode != kit.FBModeOpen || !f.Multiple || n < 2 {
+	if f.Mode != FBModeOpen || !f.Multiple || n < 2 {
 		return false
 	}
 	v := make([]string, 0, n)
@@ -666,7 +678,7 @@ func fbSubmitSelection(f *Browser) bool {
 // Submit resolves the current choice or enters a typed directory.
 func Submit(f *Browser) {
 	f.Result = nil
-	if f.Mode == kit.FBModeDirectory {
+	if f.Mode == FBModeDirectory {
 		fbSubmitDirectory(f)
 
 		return
@@ -693,7 +705,7 @@ func Submit(f *Browser) {
 
 		return
 	}
-	if f.Mode == kit.FBModeOpen && !PathExists(p) {
+	if f.Mode == FBModeOpen && !PathExists(p) {
 		f.Err = fmt.Sprintf("File not found: %s", typed)
 		kit.Invalidate(f.List)
 
@@ -724,7 +736,7 @@ func OpenEntry(f *Browser, i int) {
 // fbActivate is Return: a selected folder opens, else execute.
 func fbActivate(f *Browser) {
 	a := VisEntry(f, f.Active)
-	if a != nil && a.Sel && a.Kind != FBKindFile && f.Mode != kit.FBModeDirectory {
+	if a != nil && a.Sel && a.Kind != FBKindFile && f.Mode != FBModeDirectory {
 		OpenEntry(f, f.Active)
 	} else {
 		Submit(f)

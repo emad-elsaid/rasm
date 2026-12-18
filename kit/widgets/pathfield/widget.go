@@ -6,6 +6,7 @@ package pathfield
 import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
 	"github.com/emad-elsaid/bui-go/kit/widgets/row"
 	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 )
@@ -18,7 +19,7 @@ type PathField struct {
 	onBrowse  func() string
 }
 
-// New opens the host picker through OnBrowse or falls back to the context picker.
+// New uses OnBrowse when provided and otherwise opens a file browser.
 func New(label, value string, o Opt) *PathField {
 	field := text.New(label, value, text.Opt{
 		Weight: 8, OnChange: o.OnChange,
@@ -79,15 +80,15 @@ func PathFieldBrowse(n *PathField) {
 }
 
 func (n *PathField) pickPath() string {
-	mode := kit.FBModeOpen
+	mode := filebrowser.FBModeOpen
 	if n.directory {
-		mode = kit.FBModeDirectory
+		mode = filebrowser.FBModeDirectory
 	}
 	ctx := n.Ctx()
-	if ctx == nil || ctx.Picker == nil {
+	if ctx == nil {
 		return ""
 	}
-	paths, count, err := ctx.Picker.Pick("", mode, "", "", nil, false)
+	paths, count, err := filebrowser.FileDialog(ctx.NewWindow, "", mode, "", "", nil, false)
 	if err == nil && count > 0 && len(paths) > 0 {
 		return paths[0]
 	}

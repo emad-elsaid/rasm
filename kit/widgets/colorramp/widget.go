@@ -135,7 +135,7 @@ func colorRampSync(n *ColorRamp) {
 func uiDispatches(n *ramp.Ramp) bool {
 	ctx := n.Ctx()
 
-	return ctx != nil && ctx.Events && n.On != nil
+	return ctx != nil && ctx.EventsEnabled() && n.On != nil
 }
 
 func (n *ColorRamp) notify() {

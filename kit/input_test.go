@@ -2,6 +2,7 @@
 package kit
 
 import (
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -312,7 +313,7 @@ func TestContext_Motion(t *testing.T) {
 		ctx.Motion(20, 20, 0)
 		require.Equal(t, tooltipDelay, scheduled)
 		fire()
-		require.Equal(t, 1, ctx.TipShown)
+		require.True(t, ctx.TooltipVisible())
 	})
 
 	t.Run("MotionColorTrack", func(t *testing.T) {
@@ -554,7 +555,7 @@ func TestContext_Wheel(t *testing.T) {
 }
 
 func TestContext_ContextMenu(t *testing.T) {
-	t.Run("ContextMenuCollectsItems", func(t *testing.T) {
+	t.Run("ContextClickTargetsHitWidget", func(t *testing.T) {
 		r := gpu.NewRaster(300, 200)
 		testFrame(r)
 		testRD.ClipReset(300, 200)
@@ -562,11 +563,11 @@ func TestContext_ContextMenu(t *testing.T) {
 		ctx := NewContext(root)
 		ctx.WinW, ctx.WinH = 300, 200
 		root.X, root.Y, root.W, root.H = 0, 0, 300, 200
-		var opened *Base
-		ctx.ContextMenuOpener = func(c *Context, owner *Base, items []MenuItem, label, current string, x, y int) *Base {
-			opened = owner
-
-			return nil
+		var click PointerEvent
+		ctx.On = func(e Event) {
+			if e.EventKind() == EvContextClick {
+				click = e.(PointerEvent)
+			}
 		}
 
 		cls := &menuItemsTestClass{Meta: Metadata{Name: "menu-items", Flags: ClsInteractive}}
@@ -574,27 +575,19 @@ func TestContext_ContextMenu(t *testing.T) {
 		w.X, w.Y, w.W, w.H = 10, 10, 50, 30
 		root.Add(w)
 
-		ctx.ContextMenu(20, 20, 0)
-		require.Equal(t, w, opened)
+		ctx.ContextMenu(20, 21, Shift)
+		require.Equal(t, PointerEvent{N: w, Kind: EvContextClick, Mods: Shift, Button: 3, X: 20, Y: 21}, click)
 	})
 
-	t.Run("ContextMenuOpenersAreIndependent", func(t *testing.T) {
+	t.Run("ContextClicksAreIndependent", func(t *testing.T) {
 		first := NewContext(newTestStack())
 		second := NewContext(newTestStack())
 		defer first.Free()
 		defer second.Free()
 		calls := [2]int{}
-		first.ContextMenuOpener = func(*Context, *Base, []MenuItem, string, string, int, int) *Base {
-			calls[0]++
+		BindEvent(first, EvContextClick, func(Event) { calls[0]++ })
+		BindEvent(second, EvContextClick, func(Event) { calls[1]++ })
 
-			return nil
-		}
-
-		second.ContextMenuOpener = func(*Context, *Base, []MenuItem, string, string, int, int) *Base {
-			calls[1]++
-
-			return nil
-		}
 		for _, ctx := range []*Context{first, second} {
 			ctx.WinW, ctx.WinH = 100, 100
 			ctx.Root.X, ctx.Root.Y, ctx.Root.W, ctx.Root.H = 0, 0, 100, 100
@@ -689,6 +682,26 @@ func TestRawEvent(t *testing.T) {
 }
 
 func TestContext_HideTooltip(t *testing.T) {
+	t.Run("HideHoveredOwner", func(t *testing.T) {
+		ctx, root := menuRig(t)
+		defer ctx.Free()
+		node := newTestCaption("Hover").BaseWidget()
+		node.Desc = "Outside the owner's bounds"
+		node.Weight = 0
+		root.Add(node)
+		r := gpu.NewRaster(400, 300)
+		ctx.Render(r, 400, 300, true)
+		ctx.Hover = node
+		ctx.TooltipTimeout()
+		ctx.Render(r, 400, 300, false)
+		require.True(t, ctx.TooltipVisible())
+		node.SetVisible(false)
+		ctx.Render(r, 400, 300, false)
+		full := gpu.NewRaster(400, 300)
+		ctx.Render(full, 400, 300, true)
+		require.True(t, slices.Equal(full.Pixels(), r.Pixels()), "partial frame retained tooltip pixels")
+	})
+
 	ctx, root := menuRig(t)
 	node := newTestCaption("Hover").BaseWidget()
 	node.Desc = "Tip"
@@ -697,15 +710,13 @@ func TestContext_HideTooltip(t *testing.T) {
 	r := gpu.NewRaster(400, 300)
 	ctx.Render(r, 400, 300, true)
 
-	ctx.TipNode = node
-	ctx.TipX, ctx.TipY = node.X+5, node.Y+3
+	ctx.PointerX, ctx.PointerY = node.X+5, node.Y+3
 	ctx.Hover = node
-	ctx.TipShown = 0
 	ctx.Grab = nil
 	ctx.TooltipTimeout()
-	require.Equal(t, 1, ctx.TipShown)
+	require.True(t, ctx.TooltipVisible())
 	require.NotEmpty(t, ctx.Dirty)
-	rr := ctx.TipRect
+	rr := ctx.tip.rect
 	require.Greater(t, rr.W(), 0)
 	require.Greater(t, rr.H(), 0)
 
@@ -718,6 +729,6 @@ func TestContext_HideTooltip(t *testing.T) {
 
 	// hiding damages its rect again
 	ctx.Dirty = ctx.Dirty[:0]
-	require.Equal(t, 1, ctx.hideTooltip())
+	require.Equal(t, 1, ctx.HideTooltip())
 	require.NotEmpty(t, ctx.Dirty)
 }

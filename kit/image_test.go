@@ -436,7 +436,7 @@ func TestImageNoteVideo(t *testing.T) {
 	imagePassBegin(ctx, rect)
 	imageNoteVideo(ctx, v, rect)
 	v.due = time.Second
-	ctx.customTimer()
+	ctx.frameTimer()
 	require.Contains(t, ctx.Dirty, rect)
 	require.Contains(t, ctx.Dirty, other)
 	require.LessOrEqual(t, (v.Time() - time.Second/12).Abs(), time.Microsecond)

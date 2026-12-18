@@ -100,8 +100,8 @@ goroutine). `kit/app` wires widget trees to window hosts,
 with X11/Wayland/WASM hosts selected
 explicitly through `kit/host`, and software/WebGL/native GL/Vulkan presenters
 over `gpu.Sink` (software remains the pixel reference; Wayland Vulkan uses
-dmabuf zero-copy with a readback fallback). Window factories, file pickers and
-menu openers are configured per app or context. Accessibility hooks are
+dmabuf zero-copy with a readback fallback). File dialogs use the app's window
+factory, and `menu.Bind` handles context clicks. Accessibility hooks are
 published process-wide without import side effects.
 Known deviations live in [ARCHITECTURE.md](ARCHITECTURE.md).
 

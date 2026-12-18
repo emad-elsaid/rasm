@@ -129,11 +129,9 @@ func showMenu(ctx *kit.Context, file *kit.Base, win kit.HostWindow) (*menuw.Menu
 	menu.Hot = 1 // Open... hovered; Auto Save stays the current item
 
 	ctx.Hover = file
-	ctx.TipNode = file
-	ctx.TipX, ctx.TipY = file.X+file.W/2, file.Y+file.H/2
-	ctx.TipShown = 0
+	ctx.PointerX, ctx.PointerY = file.X+file.W/2, file.Y+file.H/2
 	ctx.TooltipTimeout()
-	tip := ctx.TipRect
+	tip := kit.TooltipRect(ctx)
 
 	// the tooltip's pixels before it is drawn (the first frame)
 	beforeTip := demoutil.Px(win.Raster(), tip.Xmin+tip.W()/2, tip.Ymin+tip.H()/2)
@@ -182,7 +180,8 @@ func checkPie(win kit.HostWindow, ctx *kit.Context) {
 	W, H := win.GetSize()
 	theme := kit.ActiveTheme()
 	ctx.ClosePopups()
-	ctx.TipShown, ctx.TipNode, ctx.Hover = 0, nil, nil
+	ctx.HideTooltip()
+	ctx.Hover = nil
 	ctx.PointerX, ctx.PointerY = W/2, H/2
 	pie := kit.As[*piew.Pie](piew.OpenPie(ctx, []kit.MenuItem{
 		{Text: "Delete", Checked: -1, Enabled: 1},

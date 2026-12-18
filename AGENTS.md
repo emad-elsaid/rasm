@@ -29,6 +29,7 @@ go run ./cmd/demo     # raster demo, writes PNG to /tmp/opencode
 
 ## Readability
 
+- Use type switches or generic assertions. Production `reflect` use is limited to the typed-nil check in `BaseOf`, enforced by `depguard` and `forbidigo`.
 - Document packages and exported APIs with one useful sentence about behavior, units or edge cases.
 - Put constructors before methods and exported methods before private methods for each type.
 - Prefer guard clauses and explicit returns. Keep functions within 40 statements and cognitive complexity 25.
@@ -145,6 +146,7 @@ ARCHITECTURE.md tracks per-file progress.
 
 ## Widget packages
 
+- `kit.Context` runs a widget tree without knowing which concrete widgets exist. Keep widget-specific state, construction and callbacks in widget packages; expose only generic kernel capabilities.
 - One concrete widget per `kit/widgets/<name>` package. Lowercase the type name for the directory and package.
 - Define the type and sole public constructor `New` in `widget.go`. Return the concrete pointer. Use options for variants.
 - Put required inputs first, then one `Opt` by value, then variadic children for containers. Keep fixed roles such as split panes explicit.

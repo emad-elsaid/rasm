@@ -135,17 +135,8 @@ func (ctx *Context) hitAll(x, y int) *Base {
 			return Hit(p, x, y)
 		}
 	}
-	if ctx.Header != nil && ctx.Header.Contains(x, y) {
-		return Hit(ctx.Header, x, y)
-	}
-	if y < ctx.HeaderH {
-		return nil
-	}
-	if ctx.Root != nil {
-		return Hit(ctx.Root, x, y)
-	}
 
-	return nil
+	return ctx.viewport.hit(ctx.Root, x, y)
 }
 
 // deepest finds the deepest visible node, including noninteractive nodes.
@@ -283,11 +274,11 @@ func (ctx *Context) wrapPointer(x, y int) {
 	ctx.Host.Warp(px, py)
 }
 
-// hideTooltip cancels a pending tooltip or redraws the area of a visible one.
-func (ctx *Context) hideTooltip() int {
-	ctx.TipSerial++
-	if ctx.TipShown != 0 {
-		ctx.TipShown = 0
+// HideTooltip cancels a pending tooltip and returns one if a visible tooltip was hidden.
+func (ctx *Context) HideTooltip() int {
+	ctx.tip.serial++
+	if ctx.tip.shown {
+		ctx.tip.shown = false
 		ctx.tooltipDamage()
 
 		return 1
@@ -296,30 +287,13 @@ func (ctx *Context) hideTooltip() int {
 	return 0
 }
 
-func (ctx *Context) armTooltip(target *Base, x, y int) {
-	ctx.TipSerial++
-	if target == nil || target.Desc == "" || !ctx.Host.CanSchedule() {
-		return
-	}
-	ctx.TipNode = target
-	ctx.TipX, ctx.TipY = x, y
-	serial := ctx.TipSerial
-	ctx.Host.After(tooltipDelay, func() { ctx.tipTimer(serial) })
-}
-
-// TooltipTimeout fires the delayed tooltip timer for a headless host.
+// TooltipTimeout shows the current hover description immediately for a headless host.
 func (ctx *Context) TooltipTimeout() {
-	ctx.tipTimer(ctx.TipSerial)
-}
-
-// tipTimer is the tooltip's delayed show.
-func (ctx *Context) tipTimer(serial int) {
-	if serial != ctx.TipSerial || ctx.TipNode == nil || ctx.Hover != ctx.TipNode {
+	if ctx.tip.shown {
 		return
 	}
-	if ctx.Grab == nil && ctx.TipShown == 0 {
-		ctx.tooltipShow()
-	}
+	ctx.tip.node, ctx.tip.x, ctx.tip.y = ctx.Hover, ctx.PointerX, ctx.PointerY
+	ctx.tip.show(ctx)
 }
 
 // rawEvent forwards formatted event details to a node with raw events enabled.
@@ -447,7 +421,7 @@ func (ctx *Context) Scroll(x, y int, dx, dy float32, mods int) int {
 		if dx == 0 && dy == 0 {
 			return 0
 		}
-		ctx.hideTooltip()
+		ctx.HideTooltip()
 		e := ctx.makeEvent(t, x, y, mods)
 		e.WheelX = dx
 		e.WheelY = dy
@@ -667,7 +641,7 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 	}
 
 	ctx.trackPointer(x, y, mods)
-	changed := ctx.hideTooltip()
+	changed := ctx.HideTooltip()
 	if ctx.RegionScrollUpdateAlpha(ctx.PointerX, ctx.PointerY) != 0 {
 		changed = 1
 	}
@@ -701,7 +675,7 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 		}
 		nodeEvent(under, EvMotion, mods, &e)
 	}
-	ctx.armTooltip(under, x, y)
+	ctx.tip.arm(ctx, under, x, y)
 	ctx.UpdateCursor()
 
 	return changed
@@ -817,7 +791,7 @@ func (ctx *Context) inPress(x, y, mods int) int {
 		return 1
 	}
 
-	ctx.hideTooltip()
+	ctx.HideTooltip()
 	ctx.PointerX, ctx.PointerY = x, y
 	ctx.PressX, ctx.PressY = x, y
 	ctx.Dragging = false
@@ -1048,7 +1022,7 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 
 		return r
 	}
-	ctx.hideTooltip()
+	ctx.HideTooltip()
 	if ctx.Modal != nil {
 		ctx.EndModal()
 
@@ -1068,57 +1042,11 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 	if !inPopup {
 		ctx.ClosePopups()
 	}
-
-	for n := range target.Lineage() {
-		if !n.Enabled() || ctx.PopupIndex(n) >= 0 {
-			continue
-		}
-		items := collectContextItems(n)
-		if len(items) == 0 {
-			continue
-		}
-		if inPopup {
-			ctx.ClosePopups()
-		}
-		ctx.openContextMenu(n, items, x, y)
-
-		break
+	if target != nil {
+		ctx.Deliver(target, PointerEvent{N: target, Kind: EvContextClick, Mods: mods, Button: 3, X: x, Y: y})
 	}
 
 	return 1
-}
-
-func (ctx *Context) openContextMenu(n *Base, items []MenuItem, x, y int) {
-	if ctx.ContextMenuOpener == nil {
-		return
-	}
-	var label string
-	if c, ok := n.Widget.(interface{ LabelValue() string }); ok {
-		label = c.LabelValue()
-	}
-	ctx.ContextMenuOpener(ctx, n, items, label, "", x, y)
-}
-
-const maxContextItems = 16
-
-func collectContextItems(n *Base) []MenuItem {
-	provider, ok := n.Widget.(ContextMenuProvider)
-	if !ok {
-		if n.Meta.Flags&ClsValue != 0 {
-			return ValueContextItems(n)
-		}
-
-		return nil
-	}
-	var items []MenuItem
-	if ok {
-		items = provider.ContextItems()
-	}
-	if len(items) > maxContextItems {
-		items = items[:maxContextItems]
-	}
-
-	return items
 }
 
 // undoKey handles Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y.
@@ -1138,7 +1066,7 @@ func (ctx *Context) undoKey(keysym string, mods int) int {
 }
 
 func (ctx *Context) inKey(text, keysym string, mods int) int {
-	ctx.hideTooltip()
+	ctx.HideTooltip()
 	if ctx.imeSwallowKey(text, keysym) {
 		return 1 // typed text and Escape belong to the IME while it composes
 	}
@@ -1150,8 +1078,8 @@ func (ctx *Context) inKey(text, keysym string, mods int) int {
 	ctx.keyTaken = false
 	// Fall back to the node under the pointer if a rebuild removed the hovered widget.
 	start := ctx.Hover
-	if start == nil && ctx.Root != nil && ctx.PointerY >= ctx.HeaderH {
-		start = deepest(ctx.Root, ctx.PointerX, ctx.PointerY)
+	if start == nil {
+		start = ctx.viewport.deepest(ctx.Root, ctx.PointerX, ctx.PointerY)
 	}
 	first := ctx.Focus
 	if first == nil {
@@ -1246,8 +1174,8 @@ func (n *Base) nodeKey(e *InputEvent) bool {
 // wheelTarget falls back to noninteractive nodes so their containers can scroll.
 func (ctx *Context) wheelTarget(x, y int) *Base {
 	target := ctx.hitAll(x, y)
-	if target == nil && ctx.Root != nil && y >= ctx.HeaderH {
-		target = deepest(ctx.Root, x, y)
+	if target == nil {
+		target = ctx.viewport.deepest(ctx.Root, x, y)
 	}
 
 	return target
@@ -1267,7 +1195,7 @@ func (ctx *Context) pointerTarget(x, y int) *Base {
 
 // inWheel offers scrolling to the node, then its ancestors and finally the region.
 func (ctx *Context) inWheel(x, y, delta int, px float32, mods int, horizontal bool) int {
-	ctx.hideTooltip()
+	ctx.HideTooltip()
 
 	target := ctx.wheelTarget(x, y)
 	for n := range target.Lineage() {
@@ -1288,28 +1216,17 @@ func (ctx *Context) inWheel(x, y, delta int, px float32, mods int, horizontal bo
 			return 1
 		}
 	}
-	// the region scroll: content taller than the view
-	viewH := ctx.WinH - ctx.HeaderH
-	if ctx.ContentH <= viewH || len(ctx.Popups) != 0 || horizontal {
+
+	if len(ctx.Popups) != 0 || horizontal {
 		return 0
 	}
-	step := delta * 2 * Unit()
-	if px != 0 {
-		step = ScrollTake(&ctx.ScrollRem, px)
-	}
-	ns := ClampI(ctx.ScrollY-step, 0, ctx.ContentH-viewH)
-	moved := ns != ctx.ScrollY
+	moved, consumed := ctx.viewport.wheel(ctx.WinH, delta, px)
 	if moved {
-		ctx.ScrollY = ns
 		ctx.LayoutDirty = true
 		ctx.Request()
 	}
-	atEnd := ScrollAtEnd(ns, ctx.ContentH-viewH, px)
-	if atEnd {
-		ctx.ScrollRem = 0 // at the end, the leftover is not carried
-	}
 
-	return Btoi(moved || (px != 0 && !atEnd))
+	return Btoi(consumed)
 }
 
 // Scroll phases distinguish wheel input, direct manipulation, coasting and release.

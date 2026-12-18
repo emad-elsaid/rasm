@@ -214,7 +214,7 @@ func (d *demo) treeSection() kit.Widget {
 func (d *demo) browserSection() kit.Widget {
 	home, _ := os.UserHomeDir()
 	browser := filebrowser.New(home, filebrowser.Opt{
-		Mode:    kit.FBModeOpen,
+		Mode:    filebrowser.FBModeOpen,
 		Filters: []string{"Images\t*.png *.jpg *.jpeg", "All Files\t*"},
 		OnChange: func(dir string) {
 			d.flash("browse → %s", dir)

@@ -314,10 +314,7 @@ func TestTabs_Press(t *testing.T) {
 	require.Equal(t, len(tabLabels)-1, n.Current)
 }
 
-func fillSentinel(r interface {
-	FillRect(x, y, w, h float32, c [4]float32)
-}, w, h int,
-) {
+func fillSentinel(r *gpu.Raster, w, h int) {
 	r.FillRect(0, 0, float32(w), float32(h), [4]float32{1, 0, 1, 1})
 }
 

@@ -4,6 +4,46 @@ package kit
 
 import "strings"
 
+type tooltip struct {
+	node   *Base
+	x, y   int
+	serial int
+	shown  bool
+	rect   Rect
+}
+
+func (t *tooltip) forget(ctx *Context, subtree *Base) {
+	if t.node != nil && t.node.IsWithin(subtree) {
+		if t.shown && t.rect.W() > 0 && t.rect.H() > 0 {
+			ctx.tooltipDamage()
+		}
+		*t = tooltip{serial: t.serial + 1}
+	}
+}
+
+func (t *tooltip) arm(ctx *Context, target *Base, x, y int) {
+	t.serial++
+	if target == nil || target.Desc == "" || !ctx.Host.CanSchedule() {
+		return
+	}
+	t.node, t.x, t.y = target, x, y
+	serial := t.serial
+	ctx.Host.After(tooltipDelay, func() {
+		if serial == t.serial && ctx.Hover == target {
+			t.show(ctx)
+		}
+	})
+}
+
+func (t *tooltip) show(ctx *Context) {
+	if ctx.Grab != nil || t.shown || t.node == nil || t.node.Desc == "" {
+		return
+	}
+	t.shown = true
+	t.rect = TooltipRect(ctx)
+	ctx.tooltipDamage()
+}
+
 // Tooltip spacing and wrap width.
 const (
 	tipSpacer   = 0.3
@@ -64,8 +104,8 @@ func (rd *Renderer) tipWrapLen(s string, maxw float32) int {
 // tooltipText measures wrapped text and draws it when r is provided.
 func (rd *Renderer) tooltipText(ctx *Context, r *Rect) (width, height float32) {
 	s := ""
-	if ctx.TipNode != nil {
-		s = ctx.TipNode.Desc
+	if ctx.tip.node != nil {
+		s = ctx.tip.node.Desc
 	}
 	h := rd.LineHeight()
 	padX, padY := h*tipPaddingX, h*tipPaddingY
@@ -114,7 +154,7 @@ func (rd *Renderer) tooltipText(ctx *Context, r *Rect) (width, height float32) {
 
 // TooltipRect positions the tooltip below the widget, avoiding the pointer near the bottom.
 func TooltipRect(ctx *Context) Rect {
-	if ctx.TipNode == nil {
+	if ctx.tip.node == nil {
 		return Rect{}
 	}
 
@@ -128,8 +168,8 @@ func TooltipRect(ctx *Context) Rect {
 	scale := ctx.Scale()
 	gap := 6 * scale
 	offset := 0.2 * h
-	x := int(float32(ctx.TipX) - offset - padX)
-	y := int(float32(NodeRect(ctx.TipNode).Ymax) + gap + offset)
+	x := int(float32(ctx.tip.x) - offset - padX)
+	y := int(float32(NodeRect(ctx.tip.node).Ymax) + gap + offset)
 
 	marginX, marginY := int(5*scale), int(7*scale)
 	x = max(marginX, min(x, ctx.WinW-marginX-width))
@@ -137,7 +177,7 @@ func TooltipRect(ctx *Context) Rect {
 
 	r := R(x, y, width, height)
 	nearBottom := r.Ymax > ctx.WinH*3/4
-	if nearBottom && r.Inside(ctx.TipX, ctx.TipY) {
+	if nearBottom && r.Inside(ctx.tip.x, ctx.tip.y) {
 		r.Translate(0, -int(3*h))
 	}
 
@@ -145,31 +185,25 @@ func TooltipRect(ctx *Context) Rect {
 }
 
 func (rd *Renderer) drawTooltip(ctx *Context) {
-	if ctx.TipShown == 0 || ctx.TipNode == nil || ctx.TipNode.Desc == "" {
+	if !ctx.tip.shown || ctx.tip.node == nil || ctx.tip.node.Desc == "" {
 		return
 	}
-	r := ctx.TipRect
+	r := ctx.tip.rect
 	rd.WidgetTooltipBack(r)
 	rd.tooltipText(ctx, &r)
 }
 
 // Opening a popup invalidates only the tooltip rectangle, excluding its shadow margin.
 func (ctx *Context) openPopupTooltip() {
-	ctx.TipSerial++
-	if ctx.TipShown != 0 {
-		ctx.TipShown = 0
-		ctx.DirtyRect(ctx.TipRect)
+	ctx.tip.serial++
+	if ctx.tip.shown {
+		ctx.tip.shown = false
+		ctx.DirtyRect(ctx.tip.rect)
 	}
-}
-
-func (ctx *Context) tooltipShow() {
-	ctx.TipShown = 1
-	ctx.TipRect = TooltipRect(ctx)
-	ctx.tooltipDamage()
 }
 
 // tooltipDamage dirties the shown tooltip's rect with its shadow margin.
 func (ctx *Context) tooltipDamage() {
-	r := ctx.TipRect
+	r := ctx.tip.rect
 	ctx.damageGrown(R(r.Xmin-12, r.Ymin-12, r.W()+24, r.H()+24), 0)
 }

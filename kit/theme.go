@@ -180,8 +180,6 @@ func (ctx *Context) SetTheme(name string) bool {
 		t = materializeTheme(found)
 	}
 	ctx.Theme = &t
-	ctx.style.theme = &t
-	ctx.ThemePinned = true
 	ctx.themeSeen = int32(ThemeGen())
 	MeasureReset()
 	ctx.LayoutDirty = true

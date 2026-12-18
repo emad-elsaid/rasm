@@ -100,7 +100,7 @@ func (c *CustomState) RequestFrame(delay time.Duration) {
 	ctx := c.node.Ctx()
 	if delay <= 0 {
 		c.wantFrame = true
-		if ctx != nil && ctx.inCustomFrame == 0 {
+		if ctx != nil {
 			ctx.Request()
 		}
 
@@ -159,7 +159,7 @@ func (ctx *Context) ownCustoms() []*CustomState {
 		}
 	}
 	walk(ctx.Root)
-	walk(ctx.Header)
+	walk(ctx.Header())
 
 	for _, p := range ctx.Popups {
 		walk(p)
@@ -234,40 +234,19 @@ func customLive(n *Base, ctx *Context) bool {
 	return true
 }
 
-// armTimer schedules the context's shared frame timer.
-func (ctx *Context) armTimer() {
-	due := imageNextDue(ctx)
-	if editing := ctx.Focus; editing != nil && activeEdit(editing) != nil && activeEdit(editing).blinkT0 > 0 {
-		if t := activeEdit(editing).TeNextToggle(); due == 0 || t < due {
-			due = t // the caret's next blink
-		}
-	}
-
+func (ctx *Context) nextFrameWake() time.Duration {
+	var due time.Duration
 	for _, c := range ctx.ownCustoms() {
 		if c.wakeAt > 0 && c.node.Ctx() == ctx && (due == 0 || c.wakeAt < due) {
 			due = c.wakeAt
 		}
 	}
-	if press := ctx.touchDue(); press > 0 && (due == 0 || press < due) {
-		due = press // a finger held still: its long press
-	}
-	if due == 0 || !ctx.Host.CanSchedule() {
-		ctx.customTimerDue = due
 
-		return
-	}
-	if ctx.customTimerDue > 0 && ctx.customTimerDue <= due && ctx.customTimerDue > Now() {
-		return // an earlier timer is pending: it re-arms for this one
-	}
-	ctx.customTimerDue = due
-	ctx.Host.After(max(due-Now(), 0), ctx.customTimer)
+	return due
 }
 
-// customTimer requests a redraw for widgets whose frame timer expired.
-func (ctx *Context) customTimer() {
-	ctx.customTimerDue = 0
-	ctx.touchTick()
-	redraw := tickImages(ctx)
+func (ctx *Context) wakeFrames() bool {
+	redraw := false
 
 	now := Now() + 2*time.Millisecond
 	for _, c := range ctx.ownCustoms() {
@@ -277,21 +256,14 @@ func (ctx *Context) customTimer() {
 			redraw = true
 		}
 	}
-	if ctx.Focus != nil && activeEdit(ctx.Focus) != nil { // the caret blinks
-		Invalidate(ctx.Focus)
-		redraw = true
-	}
-	ctx.armTimer()
-	if redraw {
-		ctx.Request()
-	}
+
+	return redraw
 }
 
 // customFrames runs requested frames and refreshes new or resized widgets.
 func (ctx *Context) customFrames() {
 	now := Now() + 2*time.Millisecond
 
-	ctx.inCustomFrame++
 	for _, c := range ctx.ownCustoms() {
 		if !customRegistered(c) {
 			continue // freed by an earlier Frame callback
@@ -312,7 +284,6 @@ func (ctx *Context) customFrames() {
 		c.lastW, c.lastH = n.W, n.H
 		c.target.RunCustomFrame()
 	}
-	ctx.inCustomFrame--
 }
 
 // customRegistered reports whether c is still in the registry.

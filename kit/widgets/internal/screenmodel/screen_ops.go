@@ -968,12 +968,13 @@ func (screen *Screen) areaTouchMenu(area *Area, wx, wy int) {
 	if ctx == nil || len(items) == 0 {
 		return
 	}
-	if open := ctx.ContextMenuOpener; open != nil {
-		open(ctx, &area.Base, items, "Area Options", "", wx, wy)
-
-		return
+	request := menu.Request{
+		N: &area.Base, Kind: kit.EvContextClick, Mods: kit.FromTouch, X: wx, Y: wy,
+		Title: "Area Options", Items: items,
 	}
-	menu.OpenMenu(ctx, area, items, "Area Options", "", wx, wy)
+	if !ctx.Deliver(area, request) {
+		menu.OpenMenu(ctx, area, items, request.Title, "", wx, wy)
+	}
 }
 
 // ContextItems returns the header or navigation menu for the targeted region.

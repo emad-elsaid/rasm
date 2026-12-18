@@ -26,6 +26,7 @@ type Renderer struct {
 
 	stack      [][4]int
 	frameStack []*Renderer
+	lastFrame  *gpu.Raster
 	shaders    *shaderState
 }
 
@@ -60,6 +61,19 @@ func RendererOf(widget Widget) *Renderer {
 	}
 
 	return NewRenderer()
+}
+
+// Sample returns a packed ARGB pixel from the last rendered buffer, if available.
+func (rd *Renderer) Sample(x, y int) (uint32, bool) {
+	if rd == nil || rd.lastFrame == nil {
+		return 0, false
+	}
+	r := rd.lastFrame
+	if x < 0 || y < 0 || x >= r.Width() || y >= r.Height() {
+		return 0, false
+	}
+
+	return r.Pixels()[y*r.Width()+x], true
 }
 
 // BeginFrame attaches the raster and resets clipping to the frame bounds.

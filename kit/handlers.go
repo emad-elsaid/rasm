@@ -3,11 +3,7 @@
 package kit
 
 import (
-	"reflect"
-	"runtime"
-	"sync"
-	"sync/atomic"
-	"weak"
+	"maps"
 
 	"github.com/emad-elsaid/bui-go/kit/anim"
 )
@@ -207,92 +203,44 @@ func handlerOf(n *Base) *handler {
 	return n.handler
 }
 
-// binding is what Bind installed on a context and what it displaced.
-type binding struct {
-	prev   func(Event)
-	active atomic.Bool
-	on     func(Event)
+type eventHandlers map[EventKind]func(Event)
+
+// EventsEnabled reports whether the context accepts events.
+func (ctx *Context) EventsEnabled() bool {
+	return ctx.handlers.Load() != nil
 }
 
-// bindingProbe asks a ctx.On whether it is the dispatcher of binding b.
-type bindingProbe struct {
-	b   *binding
-	hit *bool
-}
-
-func (bindingProbe) EventKind() EventKind {
-	return EvCall
-}
-
-var (
-	bindingsMu sync.Mutex
-	bindings   = map[weak.Pointer[Context]]*binding{}
-)
-
-// Bind installs the context-level dispatcher (menu callables and
-// hotkeys) and enables event delivery. A ctx.On already set stays: it runs
-// after the dispatcher. Bind on a bound context only re-enables delivery.
-// Component callbacks ride their node's On handler, so Bind is only needed
-// for the context-level events.
+// Bind enables delivery and dispatches callables before the context's On callback.
 func Bind(ctx *Context) {
-	if ctx == nil {
+	BindEvent(ctx, EvCall, dispatchContext)
+}
+
+// BindEvent enables dispatch and installs the first context handler for kind until Unbind.
+func BindEvent(ctx *Context, kind EventKind, handle func(Event)) {
+	if ctx == nil || handle == nil {
 		return
 	}
 
-	ctx.Events = true
-	key := weak.Make(ctx)
-	bindingsMu.Lock()
-	defer bindingsMu.Unlock()
-	if bindings[key] != nil {
-		return
-	}
-	b := &binding{prev: ctx.On}
-	b.active.Store(true)
-	b.on = func(e Event) {
-		if p, ok := e.(bindingProbe); ok {
-			*p.hit = p.b == b
-
+	for {
+		old := ctx.handlers.Load()
+		next := eventHandlers{EvCall: dispatchContext}
+		if old != nil {
+			if (*old)[kind] != nil {
+				return
+			}
+			maps.Copy(next, *old)
+		}
+		next[kind] = handle
+		if ctx.handlers.CompareAndSwap(old, &next) {
 			return
 		}
-		if b.active.Load() {
-			dispatchContext(e)
-		}
-		if b.prev != nil {
-			b.prev(e)
-		}
 	}
-	bindings[key] = b
-	ctx.On = b.on
-	runtime.AddCleanup(ctx, func(k weak.Pointer[Context]) {
-		bindingsMu.Lock()
-		delete(bindings, k)
-		bindingsMu.Unlock()
-	}, key)
 }
 
-// Unbind stops context-level event delivery for ctx and restores the
-// ctx.On that Bind displaced. A ctx.On the caller set after Bind is kept.
+// Unbind disables delivery and clears registered handlers without changing ctx.On.
 func Unbind(ctx *Context) {
-	if ctx == nil {
-		return
-	}
-	ctx.Events = false
-	key := weak.Make(ctx)
-	bindingsMu.Lock()
-	defer bindingsMu.Unlock()
-	b := bindings[key]
-	if b == nil {
-		return
-	}
-	delete(bindings, key)
-	b.active.Store(false)
-	if ctx.On == nil || reflect.ValueOf(ctx.On).Pointer() != reflect.ValueOf(b.on).Pointer() {
-		return
-	}
-	hit := false
-	ctx.On(bindingProbe{b: b, hit: &hit})
-	if hit {
-		ctx.On = b.prev
+	if ctx != nil {
+		ctx.handlers.Store(nil)
 	}
 }
 

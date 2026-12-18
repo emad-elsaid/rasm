@@ -288,8 +288,16 @@ func activeEdit(n *Base) *TextEdit {
 	return nil
 }
 
-func clearEdit(n *Base) {
+func nodeEditing(n *Base) *Editing {
 	if c, ok := n.owner().(interface{ editingState() *Editing }); ok {
-		c.editingState().Edit = nil
+		return c.editingState()
+	}
+
+	return nil
+}
+
+func clearEdit(n *Base) {
+	if editor := nodeEditing(n); editor != nil {
+		editor.Edit = nil
 	}
 }

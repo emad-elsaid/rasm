@@ -23,16 +23,16 @@ func menuRig(t *testing.T) (*Context, *Base) {
 func TestContext_OpenPopupTooltip(t *testing.T) {
 	ctx, _ := menuRig(t)
 	ctx.FullDirty = false
-	ctx.TipShown = 1
-	ctx.TipRect = R(100, 100, 50, 20)
+	ctx.tip.shown = true
+	ctx.tip.rect = R(100, 100, 50, 20)
 
 	// Hiding the tooltip includes a 12-pixel shadow margin on each side.
 	ctx.Dirty = nil
-	ctx.hideTooltip()
+	ctx.HideTooltip()
 	require.Equal(t, []Rect{R(88, 88, 74, 44)}, ctx.Dirty)
 
 	// Opening a popup invalidates only the tooltip rectangle.
-	ctx.TipShown = 1
+	ctx.tip.shown = true
 	ctx.Dirty = nil
 	ctx.openPopupTooltip()
 	require.Equal(t, []Rect{R(100, 100, 50, 20)}, ctx.Dirty)
@@ -48,8 +48,8 @@ func TestTooltipRect(t *testing.T) {
 		root.Add(node)
 		ctx.Layout()
 
-		ctx.TipNode = node
-		ctx.TipX, ctx.TipY = node.X+5, node.Y+5
+		ctx.tip.node = node
+		ctx.tip.x, ctx.tip.y = node.X+5, node.Y+5
 		w, h := testRD.tooltipText(ctx, nil)
 		require.Greater(t, h, testRD.LineHeight())
 		wrap := max(
@@ -79,17 +79,17 @@ func TestTooltipRect(t *testing.T) {
 		ctx, root := menuRig(t)
 		require.Empty(t, TooltipRect(ctx))
 
-		ctx.TipNode = root
+		ctx.tip.node = root
 		root.Desc = "Short tip"
 		root.H = ctx.WinH
-		ctx.TipX = ctx.WinW / 2
+		ctx.tip.x = ctx.WinW / 2
 		r := TooltipRect(ctx)
 		require.Equal(t, ctx.WinH-7, r.Ymax)
 
-		ctx.TipY = r.Ymax
+		ctx.tip.y = r.Ymax
 		require.Equal(t, r, TooltipRect(ctx))
 
-		ctx.TipY--
+		ctx.tip.y--
 		r.Translate(0, -int(3*CtxRenderer(ctx).LineHeight()))
 		require.Equal(t, r, TooltipRect(ctx))
 	})

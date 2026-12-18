@@ -48,5 +48,3 @@ func (b *Backend) ReadFrame([]uint32) error {
 
 // Close is a no-op.
 func (b *Backend) Close() {}
-
-var _ gpu.Presenter = (*Backend)(nil)

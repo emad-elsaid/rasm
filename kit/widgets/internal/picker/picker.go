@@ -109,14 +109,3 @@ func Configure(n *Choice, label string, items []string, value string, o menu.Cho
 		kit.On(n.Widget, kit.Handlers{Change: func(kit.Widget) { cb(n.ItemText(int(n.Value))) }})
 	}
 }
-
-// OpenMenu dispatches to the context menu opener or falls back to a standard menu.
-func OpenMenu(ctx *kit.Context, owner *kit.Base, items []kit.MenuItem, title, current string, x, y int) {
-	if ctx.ContextMenuOpener != nil {
-		ctx.ContextMenuOpener(ctx, owner, items, title, current, x, y)
-
-		return
-	}
-
-	menu.OpenMenu(ctx, owner, items, title, current, x, y)
-}

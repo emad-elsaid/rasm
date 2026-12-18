@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
 	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
 	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
 	"github.com/stretchr/testify/require"
@@ -51,20 +52,33 @@ func TestNewEditor(t *testing.T) {
 	}
 }
 
+type closedDialog struct{ kit.HostWindow }
+
+func (closedDialog) Show() {}
+
+func (closedDialog) IsOpen() bool {
+	return false
+}
+
+func (closedDialog) Free() {}
+
 func TestMain(t *testing.T) {
 	e := newEditor()
 	defer e.app.Close()
 	path := filepath.Join(t.TempDir(), "hello.go")
 	require.NoError(t, os.WriteFile(path, []byte("package main\r\n"), 0o640))
-	e.app.Ctx.Picker = kit.FilePickerFunc(
-		func(_ string, mode kit.FBMode, _, _ string, _ []string, _ bool) ([]string, int, error) {
-			if mode == kit.FBModeSave {
-				return []string{path + ".txt"}, 1, nil
-			}
+	t.Setenv("BUI_BOOKMARKS", filepath.Join(t.TempDir(), "bookmarks"))
+	e.app.Ctx.NewWindow = func(_ string, ctx *kit.Context, _, _ int) (kit.HostWindow, error) {
+		fb := kit.As[*filebrowser.Filebrowser](ctx.Root)
+		target := path
+		if fb.Mode() == filebrowser.FBModeSave {
+			target += ".txt"
+		}
+		fb.SetFile(target)
+		fb.Execute()
 
-			return []string{path}, 1, nil
-		},
-	)
+		return closedDialog{}, nil
+	}
 
 	e.app.Render(0, 0, true)
 	e.app.Key("", "o", 0, kit.Ctrl)

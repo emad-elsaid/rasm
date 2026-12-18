@@ -52,14 +52,14 @@ func TestScalar_SetValue(t *testing.T) {
 		inputBegin(ctx)
 		n.SetValue(10.4) // clamps to 10, the current value: no undo, no event
 		inputEnd(ctx)
-		require.Zero(t, ctx.NUndo)
+		require.Zero(t, len(ctx.Undo))
 		require.Zero(t, changes)
 		require.InDelta(t, 10.0, n.Value, 0)
 
 		inputBegin(ctx)
 		n.SetValue(7)
 		inputEnd(ctx)
-		require.Equal(t, 1, ctx.NUndo)
+		require.Equal(t, 1, len(ctx.Undo))
 		require.Equal(t, 1, changes)
 		require.True(t, ctx.UndoOnce())
 

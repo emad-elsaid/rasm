@@ -128,12 +128,12 @@ func TestContextDamage_Add(t *testing.T) {
 func TestContextPopup_Forget(t *testing.T) {
 	var ctx Context
 	parent := &Base{}
-	ctx.TipNode = &Base{Parent: parent}
-	ctx.TipShown = 1
+	ctx.tip.node = &Base{Parent: parent}
+	ctx.tip.shown = true
 
 	ctx.contextPopup.forget(&ctx, parent)
 
-	if ctx.TipNode != nil || ctx.TipShown != 0 {
+	if ctx.tip.node != nil || ctx.TooltipVisible() {
 		t.Fatal("tooltip state should clear when its subtree leaves")
 	}
 }
@@ -213,14 +213,14 @@ func TestContext_Forget(t *testing.T) {
 		ctx.OpenPopup(pop, owner, nil)
 		require.Equal(t, 1, ctx.PopupCount())
 
-		ctx.TipNode = owner
-		ctx.TipShown = 1
+		ctx.tip.node = owner
+		ctx.tip.shown = true
 		ctx.LastClickNode = owner
 		ctx.forget(owner)
 
 		require.Zero(t, ctx.PopupCount())
-		require.Nil(t, ctx.TipNode)
-		require.Zero(t, ctx.TipShown)
+		require.Nil(t, ctx.tip.node)
+		require.False(t, ctx.TooltipVisible())
 		require.Nil(t, ctx.LastClickNode)
 	})
 }
@@ -310,7 +310,7 @@ func TestContext_Emit(t *testing.T) {
 		n.On = func(Event) { calls++ }
 		ctx.Emit(n, EvClick, nil, 0, 0)
 		require.Equal(t, 1, calls)
-		ctx.Events = false
+		Unbind(ctx)
 		ctx.Emit(n, EvClick, nil, 0, 0)
 		require.Equal(t, 1, calls)
 	})

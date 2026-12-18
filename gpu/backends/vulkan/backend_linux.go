@@ -209,8 +209,6 @@ func (b *Backend) FrameSize() (int, int) {
 	return b.fw, b.fh
 }
 
-var _ gpu.Presenter = (*Backend)(nil)
-
 // Close releases every Vulkan object and turns the Sink into a no-op.
 func (b *Backend) Close() {
 	b.dispose()

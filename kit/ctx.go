@@ -5,25 +5,24 @@ package kit
 import (
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit/anim"
 )
 
 // Context binds a widget tree to a host and tracks input and rendering state.
 type Context struct {
-	Opaque            bool // the root paints every pixel of its frame
-	Root              *Base
-	Header            *Base
-	Host              Host
-	A11y              A11yBridge // host accessibility publisher; nil disables it
-	Picker            FilePicker
-	ContextMenuOpener func(*Context, *Base, []MenuItem, string, string, int, int) *Base
-	On                func(Event) // context-level events: menu items, hotkeys
-	Tap               func(Event) // sees every event before dispatch (tests, tracing)
-	Events            bool        // false after Unbind: no delivery
-
+	Opaque    bool // the root paints every pixel of its frame
+	Root      *Base
+	viewport  rootViewport
+	Host      Host
+	A11y      A11yPublisher                                        // host accessibility publisher; nil disables it
+	NewWindow func(string, *Context, int, int) (HostWindow, error) // optional child window factory
+	On        func(Event)                                          // context-level events: menu items, hotkeys
+	Tap       func(Event)                                          // sees every event before dispatch (tests, tracing)
+	handlers  atomic.Pointer[eventHandlers]
+	cleanup   []func()
 	contextInput
 	contextPopup
 	contextAnimation
@@ -31,14 +30,10 @@ type Context struct {
 	contextFrame
 	contextUndo
 
-	Raster      *gpu.Raster
-	RD          *Renderer // frame state for this context
-	Theme       *Theme    // this context's theme
-	ThemePinned bool      // SetTheme: global changes leave it alone
-	themeSeen   int32     // the ThemeGen this context adopted
-	style       contextStyle
-
-	A11yState any // the accessibility tree (kit/a11y)
+	RD        *Renderer // frame state for this context
+	Theme     *Theme    // nil follows the active theme
+	themeSeen int32     // the ThemeGen this context adopted
+	style     contextStyle
 
 	// Constructor defaults stay direct for keyed Context literals.
 	LayoutDirty bool
@@ -48,8 +43,7 @@ type Context struct {
 
 type contextInput struct {
 	Hover, Grab, Focus, Modal *Base
-	DragLift                  *Base
-	LiftRect                  Rect
+	Overlay                   DragOverlay
 
 	PointerX, PointerY       int
 	PressX, PressY           int
@@ -66,12 +60,8 @@ type contextInput struct {
 	KeyHeld                  string
 	keyTaken                 bool
 	Keys                     []KeyBinding
-	WinW, WinH, HeaderH      int
-	ContentH                 int
-	ScrollY                  int
-	ScrollRem                float32
+	WinW, WinH               int
 	ScrollPhase              int
-	ScrollAlpha              int
 
 	DtGroup, DtValue, DtActive int
 	DtInitX, DtInitY           int
@@ -107,19 +97,12 @@ func (s *contextInput) forget(subtree *Base) {
 }
 
 type contextPopup struct {
-	Popups     []*Base
-	TipNode    *Base
-	TipX, TipY int
-	TipSerial  int
-	TipShown   int
-	TipRect    Rect
+	Popups []*Base
+	tip    tooltip
 }
 
 func (s *contextPopup) forget(ctx *Context, subtree *Base) {
-	if s.TipNode != nil && s.TipNode.IsWithin(subtree) {
-		s.TipNode = nil
-		s.TipShown = 0
-	}
+	s.tip.forget(ctx, subtree)
 
 	for i, popup := range s.Popups {
 		if parent := popup.Parent; parent != nil && parent.IsWithin(subtree) {
@@ -192,8 +175,8 @@ func (s *contextDamage) add(ctx *Context, r Rect) {
 }
 
 type contextFrame struct {
-	inCustomFrame    int
-	customTimerDue   time.Duration
+	callbackDepth    int
+	timerDue         time.Duration
 	arrangeAll       bool
 	configurePending bool
 }
@@ -204,7 +187,6 @@ type contextUndo struct {
 	Interaction uint
 	Undo        []undoEntry
 	UndoPos     int
-	NUndo       int
 }
 
 var (
@@ -235,10 +217,9 @@ func NewContext(w Widget) *Context {
 		FullDirty:   true,
 		RD:          NewRenderer(),
 		Host:        NoHost{},
-		Theme:       ActiveTheme(),
 		themeSeen:   int32(ThemeGen()),
-		Events:      true,
 	}
+	ctx.handlers.Store(new(eventHandlers))
 	if root != nil {
 		root.CtxRoot = ctx
 	}
@@ -276,6 +257,13 @@ func (ctx *Context) HostData() any {
 	return ctx.Host.Data()
 }
 
+// OnFree registers a cleanup to run once when the context releases its tree.
+func (ctx *Context) OnFree(cleanup func()) {
+	if cleanup != nil {
+		ctx.cleanup = append(ctx.cleanup, cleanup)
+	}
+}
+
 // Free unregisters the context to stop wake requests and releases the tree; repeated calls are safe.
 func (ctx *Context) Free() {
 	ctx.ClosePopups()
@@ -284,11 +272,19 @@ func (ctx *Context) Free() {
 	}
 	if ctx.RD != nil {
 		ctx.RD.closeShaders()
+		ctx.RD.lastFrame = nil
 	}
 	imageForgetContext(ctx)
 	if hooks := a11yHooks.Load(); hooks != nil && hooks.CtxFree != nil {
 		hooks.CtxFree(ctx)
 	}
+	cleanup := ctx.cleanup
+
+	ctx.cleanup = nil
+	for _, release := range cleanup {
+		release()
+	}
+
 	ctx.Keys = nil
 	contextsMu.Lock()
 	for i, c := range contexts {
@@ -304,12 +300,12 @@ func (ctx *Context) Free() {
 		stopTreeMotions(ctx.Root)
 		ctx.Root.CtxRoot = nil
 	}
-	if ctx.Header != nil && ctx.Header.CtxRoot == ctx {
-		stopTreeMotions(ctx.Header)
-		ctx.Header.CtxRoot = nil
+	if header := ctx.Header(); header != nil && header.CtxRoot == ctx {
+		stopTreeMotions(header)
+		header.CtxRoot = nil
 	}
 	ctx.Root = nil
-	ctx.Header = nil
+	ctx.viewport.header = nil
 	ctx.Popups = nil
 	ctx.clear()
 }
@@ -327,45 +323,57 @@ func (ctx *Context) HitAt(x, y int) *Base {
 	return ctx.hitAll(x, y)
 }
 
+// Header returns the fixed widget above the scrolling root, or nil.
+func (ctx *Context) Header() *Base {
+	return ctx.viewport.header
+}
+
+// HeaderHeight returns the header height in pixels from the last layout.
+func (ctx *Context) HeaderHeight() int {
+	return ctx.viewport.headerH
+}
+
 // SetHeader places a header above the root or removes it when w is nil.
 func (ctx *Context) SetHeader(w Widget) {
 	header := constructedBase(w)
-	if ctx.Header != nil {
-		ctx.Header.CtxRoot = nil
+	if old := ctx.Header(); old != nil {
+		old.CtxRoot = nil
 	}
-	ctx.Header = header
+	ctx.viewport.header = header
 	if header != nil {
 		header.CtxRoot = ctx
 	}
 	ctx.LayoutDirty = true
 }
 
-// Deliver hands a typed event to its node, or to the context when n is
-// nil (context-level events: menu items, hotkeys).
-func (ctx *Context) Deliver(widget Widget, e Event) {
+// Deliver routes an event and reports whether a registered context handler handled its kind.
+func (ctx *Context) Deliver(widget Widget, e Event) bool {
 	n := BaseOf(widget)
-	if !ctx.Events {
-		return
+	handlers := ctx.handlers.Load()
+	if handlers == nil {
+		return false
 	}
 	if ctx.Tap != nil {
 		ctx.Tap(e)
+		handlers = ctx.handlers.Load()
+		if handlers == nil {
+			return false
+		}
 	}
-	if e.EventKind() == EvCall { // callables are context-level
+	kind := e.EventKind()
+	if n == nil || kind == EvCall || kind == EvContextClick {
+		handle := (*handlers)[kind]
+		if handle != nil {
+			handle(e)
+		}
 		if ctx.On != nil {
 			ctx.On(e)
 		}
 
-		return
-	}
-	if n == nil {
-		if ctx.On != nil {
-			ctx.On(e)
-		}
-
-		return
+		return handle != nil
 	}
 	// The screen handles area notices before the area itself.
-	if e.EventKind() == EvArea {
+	if kind == EvArea {
 		if c, ok := n.Widget.(EventForwarder); ok {
 			if s := c.ForwardEvent(); s != nil && s.On != nil {
 				s.On(e)
@@ -375,6 +383,8 @@ func (ctx *Context) Deliver(widget Widget, e Event) {
 	if n.On != nil {
 		n.On(e)
 	}
+
+	return false
 }
 
 // Emit converts a numeric event to a typed event and delivers it to the node or context.
@@ -399,9 +409,9 @@ func (ctx *Context) EndEdit(confirm bool) {
 	}
 }
 
-// Request asks the host for a frame unless a custom frame is already in progress.
+// Request asks the host for a frame unless the current callbacks can still damage it.
 func (ctx *Context) Request() {
-	if ctx.inCustomFrame != 0 {
+	if ctx.callbackDepth != 0 {
 		return // the frame callbacks' damage draws right after
 	}
 	ctx.Host.Request()
@@ -437,21 +447,17 @@ func (ctx *Context) damageGrown(r Rect, m int) {
 	ctx.DirtyRect(Rect{r.Xmin - m, r.Ymin - m, r.Xmax + m, r.Ymax + m})
 }
 
-// damageLift damages where the floating node drew last, once: a lift
-// reaches past its layout slot, which damageForget would miss.
-func (ctx *Context) damageLift() {
-	r := ctx.LiftRect
-	if r.Xmax > r.Xmin && r.Ymax > r.Ymin {
-		ctx.DirtyRect(r)
-		ctx.LiftRect = Rect{}
-	}
+// DragOverlay draws a dragged node above its siblings and tracks its last painted bounds.
+type DragOverlay struct {
+	Node   *Base
+	Bounds Rect
 }
 
 // dropLift forgets the drag when its floating node leaves with subtree.
 func (ctx *Context) dropLift(subtree *Base) {
-	if lift := ctx.DragLift; lift != nil && lift.IsWithin(subtree) {
-		ctx.damageLift()
-		ctx.DragLift = nil
+	if lift := ctx.Overlay.Node; lift != nil && lift.IsWithin(subtree) {
+		ctx.DirtyRect(ctx.Overlay.Bounds)
+		ctx.Overlay = DragOverlay{}
 	}
 }
 

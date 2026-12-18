@@ -116,5 +116,5 @@ func rawInputOf(e Event) (*Base, int, any, float64, float64) {
 func TestNewEventKind(t *testing.T) {
 	a, b := NewEventKind(), NewEventKind()
 	require.NotEqual(t, a, b)
-	require.Greater(t, int(a), int(EvGesture))
+	require.Greater(t, int(a), int(EvContextClick))
 }

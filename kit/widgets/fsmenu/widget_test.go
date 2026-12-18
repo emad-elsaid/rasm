@@ -12,7 +12,7 @@ import (
 
 func TestFsmenu_Key(t *testing.T) {
 	w := New()
-	require.NotNil(t, filemodel.Of(w))
+	require.NotNil(t, filemodel.Of(w.binding))
 
 	for _, k := range []string{"Delete", "x", "Up"} {
 		require.NotPanics(t, func() {
@@ -26,7 +26,7 @@ func TestFbPlacesHot(t *testing.T) {
 	filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, "/a", "", "BOOKMARKS", false)
 	filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, "/b", "", "BOOKMARKS", false)
 	n := New()
-	filemodel.BindPlaces(n, g, filemodel.FBCatBookmarks)
+	n.BindPlaces(filemodel.PlacesLink(g, filemodel.FBCatBookmarks))
 	n.Hot, n.Desc = 1, "/b/"
 	require.Equal(t, 1, fbPlacesHot(n))
 	filemodel.PlaceRemove(g, filemodel.FBCatBookmarks, 0)

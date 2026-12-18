@@ -385,7 +385,7 @@ func fbMatchesFilter(f *Browser, e *FBEntry) bool {
 func fbEntryVisible(f *Browser, e *FBEntry, pat string) bool {
 	return e.Kind == FBKindParent ||
 		((!e.Hidden || ShowHidden(f)) &&
-			(f.Mode != kit.FBModeDirectory || e.Kind == FBKindDir) &&
+			(f.Mode != FBModeDirectory || e.Kind == FBKindDir) &&
 			(pat == "" || GlobMatch(pat, e.Name)) && fbMatchesFilter(f, e))
 }
 
@@ -522,7 +522,7 @@ func FiltersSet(f *Browser, v []string) {
 func fbSyncFilename(f *Browser) {
 	e := VisEntry(f, f.Active)
 	selectedFile := e != nil && e.Sel && e.Kind == FBKindFile
-	if f.Fname != nil && selectedFile && f.Mode != kit.FBModeDirectory {
+	if f.Fname != nil && selectedFile && f.Mode != FBModeDirectory {
 		f.Fname.Text = e.Name
 		kit.Invalidate(f.Fname)
 	}

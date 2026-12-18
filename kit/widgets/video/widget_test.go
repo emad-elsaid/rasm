@@ -162,13 +162,14 @@ func TestVideo_Release(t *testing.T) {
 		widget, player := playingVideo(t)
 		ctx := widget.Ctx()
 		player.Pause()
-		ctx.Render(ctx.Raster, widget.W, widget.H, false)
-		firstFrame := pixel(ctx.Raster, 100, 30)
+		r := gpu.NewRaster(widget.W, widget.H)
+		ctx.Render(r, widget.W, widget.H, true)
+		firstFrame := pixel(r, 100, 30)
 
 		player.Seek(player.Duration() / 2)
 		require.True(t, ctx.NeedsRender())
-		ctx.Render(ctx.Raster, widget.W, widget.H, false)
-		require.NotEqual(t, firstFrame, pixel(ctx.Raster, 100, 30))
+		ctx.Render(r, widget.W, widget.H, false)
+		require.NotEqual(t, firstFrame, pixel(r, 100, 30))
 	})
 }
 

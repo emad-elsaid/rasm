@@ -100,9 +100,8 @@ The full list lives in `kit/widget.go`; the rest (`Destroy`, `View`, `SetView`,
 `AnimTarget`, `Accept`, `Detach`, `Detached`, `ForwardEvent`, `RowText`,
 `IconsChanged`) follow the same pattern.
 
-Use grouped interfaces to check a complete behavior at compile time, for
-example `var _ kit.Scrollable = (*list)(nil)`. The kernel checks `ViewProvider`
-and `ViewSetter` separately so a read-only view can still report its position.
+Check each behavior at compile time, for example `var _ kit.ViewProvider = (*list)(nil)`.
+The kernel checks `ViewSetter` separately so a read-only view can still report its position.
 
 ## The plugin contract
 
@@ -147,7 +146,7 @@ To customize a built-in widget, write a constructor or compose existing widgets.
 |---|---|---|
 | Widget | `kit.Widget` and optional behavior interfaces | a package with `New<Name>()` |
 | Host | `kit.HostWindow` (or `kit.Surface`) | `app.AppOpts.NewWindow` or direct construction |
-| Renderer/backend | `gpu.Sink`; `gpu.Presenter` when it owns a context | `raster.AttachSink(backend.Sink())` |
+| Renderer/backend | `gpu.Sink` | `raster.AttachSink(backend.Sink())` |
 
 Widgets live under `kit/widgets/*`; hosts under `kit/host/*`; renderers under
 `gpu/backends/*`. An app selects its host constructor, and a
@@ -179,9 +178,10 @@ implemented through `gpu.FuncSink` callbacks.
 
 `kit.Surface` is the presentation contract; `kit.NewHeadlessSurface` and the
 platform windows (`*x11.Window`, `*wayland.Window`, `*wasm.Window`) implement
-it. `Context.Picker` and `AppOpts.Picker` select file dialogs per app.
-`Context.A11y`/`AppOpts.A11y` is the accessibility bridge published after each
-rendered frame. `kit/app` installs the default hooks if none are configured; a raw
+it. Set `AppOpts.NewWindow` to supply the window factory for the app and its
+child dialogs. Set `AppOpts.A11y` or `Context.A11y` to a `kit.A11yPublisher`
+function to receive the tree and focused node ID after each rendered frame.
+`kit/app` installs the default hooks if none are configured; a raw
 kit app calls `a11y.Install()` before using the accessibility APIs. The first
 hook installation remains in effect for the process lifetime. `kit.NewEventKind` allocates a
 kind for a plugin event.

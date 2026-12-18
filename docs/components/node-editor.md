@@ -25,6 +25,11 @@ Construct with `nodeeditor.New(nodeeditor.Opt{...}, nodes...)`.
 alternatively use `FromIndex`/`ToIndex`. Programmatic helpers include
 `nodeeditor.NodeEditorNodeLinks`, `nodeeditor.SetNodeEditorLinks`, `editor.Zoom()` and `editor.SetZoom(z)`.
 
+`Input[T]` and `Output[T]` connect only when their Go types match exactly.
+Built-in floats, signed integers, booleans and their aliases get socket colors
+automatically. For defined types such as `type Gain float64`, set the socket's
+`Type` to `"float"` for the same color. Styling does not change compatibility.
+
 ## Examples
 
 ### Connected node graph

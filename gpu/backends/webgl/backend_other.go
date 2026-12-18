@@ -50,5 +50,3 @@ func (b *Backend) Sink() gpu.Sink {
 
 // Close is a no-op.
 func (b *Backend) Close() {}
-
-var _ gpu.Presenter = (*Backend)(nil)

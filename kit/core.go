@@ -5,7 +5,7 @@ package kit
 import (
 	"cmp"
 	"iter"
-	"reflect"
+	"reflect" //nolint:depguard // BaseOf typed-nil check.
 	"slices"
 	"sync/atomic"
 	"time"
@@ -60,6 +60,7 @@ const (
 	EvA11yTree
 	EvA11yAction
 	EvGesture // A = the amount
+	EvContextClick
 )
 
 // Modifier / button state bits for input calls.
@@ -266,8 +267,8 @@ func BaseOf(w Widget) *Base {
 	if w == nil {
 		return nil
 	}
-	v := reflect.ValueOf(w)
-	if v.Kind() == reflect.Pointer && v.IsNil() {
+	v := reflect.ValueOf(w)                       //nolint:forbidigo // Guard promoted BaseWidget.
+	if v.Kind() == reflect.Pointer && v.IsNil() { //nolint:forbidigo
 		return nil
 	}
 
@@ -502,8 +503,8 @@ func (n *Base) Free() {
 			ctx.Root = nil
 			dirty = true
 		}
-		if ctx.Header == n {
-			ctx.Header = nil
+		if ctx.Header() == n {
+			ctx.viewport.header = nil
 			dirty = true
 		}
 		ctx.dropLift(n) // a root freed without a detach still drops its float
@@ -568,11 +569,10 @@ func rgbaBytes(c [4]float32) [4]uint8 {
 }
 
 func (v *TextInput) followEdit() {
-	e, ok := v.owner.Widget.(interface{ editingState() *Editing })
-	if !ok {
+	editor := nodeEditing(v.owner)
+	if editor == nil {
 		return
 	}
-	editor := e.editingState()
 	old := editor.Edit
 	if old == nil || old.Text == v.Text {
 		return

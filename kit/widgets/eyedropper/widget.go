@@ -29,23 +29,13 @@ func (*Eyedropper) WidgetInfo() kit.Metadata {
 // Press ends modal sampling and reports RGB only for an in-bounds raster pixel.
 func (w *Eyedropper) Press(e *kit.InputEvent) int {
 	ctx := w.Ctx()
-	var rgb [3]float32
-	ok := false
-	if ctx != nil && ctx.Raster != nil {
-		width, height := ctx.Raster.Width(), ctx.Raster.Height()
-		if e.X >= 0 && e.Y >= 0 && e.X < width && e.Y < height {
-			px := ctx.Raster.Pixels()[e.Y*width+e.X]
-			rgb[0] = float32((px>>16)&255) / 255
-			rgb[1] = float32((px>>8)&255) / 255
-			rgb[2] = float32(px&255) / 255
-			ok = true
-		}
+	if ctx == nil {
+		return 1
 	}
-	if ctx != nil {
-		ctx.EndModal()
-	}
+	px, ok := ctx.RD.Sample(e.X, e.Y)
+	ctx.EndModal()
 	if ok && w.pick != nil {
-		w.pick(rgb)
+		w.pick([3]float32{float32(px>>16&255) / 255, float32(px>>8&255) / 255, float32(px&255) / 255})
 	}
 
 	return 1

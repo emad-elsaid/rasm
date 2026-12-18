@@ -6,6 +6,18 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/internal/filemodel"
 )
 
+// FBMode selects which paths the browser accepts.
+type FBMode = filemodel.FBMode
+
+const (
+	// FBModeOpen selects existing files.
+	FBModeOpen = filemodel.FBModeOpen
+	// FBModeSave accepts a new filename or confirms an overwrite.
+	FBModeSave = filemodel.FBModeSave
+	// FBModeDirectory selects a folder.
+	FBModeDirectory = filemodel.FBModeDirectory
+)
+
 // FBState tracks whether the user is browsing, has chosen paths or has cancelled.
 type FBState = filemodel.FBState
 

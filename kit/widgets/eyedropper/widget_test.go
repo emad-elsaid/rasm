@@ -13,8 +13,10 @@ import (
 
 func TestEyedropper_Press(t *testing.T) {
 	ctx := kit.NewContext(column.New(column.Opt{}))
-	ctx.Raster = gpu.NewRaster(2, 2)
-	ctx.Raster.FillRect(1, 0, 1, 1, [4]float32{1, 0, 1, 1})
+	defer ctx.Free()
+	r := gpu.NewRaster(2, 2)
+	ctx.Render(r, 2, 2, true)
+	r.FillRect(1, 0, 1, 1, [4]float32{1, 0, 1, 1})
 	var got [3]float32
 	w := New(func(rgb [3]float32) {
 		require.Nil(t, ctx.Modal)

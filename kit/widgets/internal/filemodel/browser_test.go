@@ -19,7 +19,7 @@ func newTestBrowser(t *testing.T, dir string) (*filebrowser.Filebrowser, *filemo
 	t.Helper()
 	n := filebrowser.New("", filebrowser.Opt{})
 	require.NotNil(t, n)
-	f := filemodel.Of(n.List())
+	f := filemodel.Of(n.List().FileLink())
 	f.BookmarksPath = filepath.Join(t.TempDir(), "bookmarks.txt")
 	filemodel.Navigate(f, dir, false)
 
@@ -323,7 +323,7 @@ func TestUpdateExec(t *testing.T) {
 	existing := filepath.Join(other, "x.txt")
 	writeFile(t, existing, 1, time.Now())
 	n, f := newTestBrowser(t, dir)
-	n.SetMode(kit.FBModeSave)
+	n.SetMode(filebrowser.FBModeSave)
 	f.Fname.Text = existing
 	filemodel.UpdateExec(f)
 	require.Equal(t, "Overwrite", f.BExec.Text)

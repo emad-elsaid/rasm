@@ -3,14 +3,12 @@
 // Package nodegraph shares typed socket wiring between graph nodes and their editor.
 package nodegraph
 
-import (
-	"reflect"
-	"slices"
-)
+import "slices"
 
 // Port connects a visual socket to a typed source or receiver.
 type Port struct {
 	value   any
+	accepts func(any) bool
 	receive func(*Port)
 	source  *Port
 	targets []*Port
@@ -42,7 +40,12 @@ func OutputPort[T any]() (*Port, func(T)) {
 
 // InputPort receives the linked output's value, or fallback on disconnection.
 func InputPort[T any](receive func(T), fallback T) *Port {
-	return &Port{value: &fallback, receive: func(source *Port) {
+	p := &Port{accepts: func(value any) bool {
+		_, ok := value.(*T)
+
+		return ok
+	}}
+	p.receive = func(source *Port) {
 		if receive == nil {
 			return
 		}
@@ -52,7 +55,9 @@ func InputPort[T any](receive func(T), fallback T) *Port {
 			return
 		}
 		receive(*source.value.(*T))
-	}}
+	}
+
+	return p
 }
 
 func (p *Port) connect(source *Port) {
@@ -75,7 +80,7 @@ func Compatible(out, in *Port) bool {
 		return out == in
 	}
 
-	return out.receive == nil && in.receive != nil && reflect.TypeOf(out.value) == reflect.TypeOf(in.value)
+	return out.receive == nil && in.accepts != nil && in.accepts(out.value)
 }
 
 // SyncPorts rewires the graph before delivering pending changes.

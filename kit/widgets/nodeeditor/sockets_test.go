@@ -102,6 +102,30 @@ func TestOutput(t *testing.T) {
 }
 
 func TestSocketType(t *testing.T) {
+	t.Run("VisualTypeIsIndependentOfLinkType", func(t *testing.T) {
+		type gain float64
+		type alias = float64
+		require.Equal(t, "float", Output[alias]("Alias").Type)
+		require.Equal(t, "float", Output[float32]("Factor").Type)
+		require.Equal(t, "int", Output[int64]("Count").Type)
+		require.Equal(t, "bool", Output[bool]("Enabled").Type)
+
+		out := Output[gain]("Gain")
+		require.Empty(t, out.Type)
+		out.Type = "float"
+		var got gain
+		src := graphnode.New("Source", graphnode.Opt{Outputs: []Socket{out.Socket}})
+		dst := graphnode.New("Sink", graphnode.Opt{Inputs: []Socket{
+			Input("Gain", func(v gain) { got = v }),
+			Input("Float", func(float64) { t.Fatal("different Go types must not link") }),
+		}})
+		editor := New(Opt{Links: []NodeLink{{To: dst}, {To: dst, In: 1}}}, src, dst)
+		defer editor.Free()
+		require.Len(t, NodeEditorNodeLinks(editor), 1)
+		out.Set(0.5)
+		require.Equal(t, gain(0.5), got)
+	})
+
 	out := Output[[]int]("Samples")
 	out.Set([]int{4})
 	var got []int

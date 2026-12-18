@@ -20,9 +20,9 @@ func TestFilebrowser_SetMode(t *testing.T) {
 	filemodel.Navigate(f, dir, false)
 
 	w := n
-	require.Equal(t, kit.FBModeOpen, w.Mode())
-	w.SetMode(kit.FBModeSave)
-	require.Equal(t, kit.FBModeSave, f.Mode)
+	require.Equal(t, FBModeOpen, w.Mode())
+	w.SetMode(FBModeSave)
+	require.Equal(t, FBModeSave, f.Mode)
 	require.Equal(t, "Save", f.BExec.Text)
 
 	w.SetMultiple(true)
@@ -61,7 +61,7 @@ func TestFilebrowser_SetMode(t *testing.T) {
 	t.Run("overwrite label", func(t *testing.T) {
 		w.SetDir(dir)
 		w.SetFile(filepath.Join(dir, "a.txt"))
-		w.SetMode(kit.FBModeSave)
+		w.SetMode(FBModeSave)
 		require.Equal(t, "Overwrite", f.BExec.Text) // saving over a file wins
 		w.SetFile(filepath.Join(dir, "new.txt"))
 		w.SetButton("Pick")

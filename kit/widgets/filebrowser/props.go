@@ -149,17 +149,17 @@ func (w *Filebrowser) Invert() bool {
 }
 
 // SetMode updates the listing and action button for the requested dialog mode.
-func (w *Filebrowser) SetMode(mode kit.FBMode) {
+func (w *Filebrowser) SetMode(mode FBMode) {
 	kit.Stale(w)
 	f := w.state
-	f.Mode = min(max(mode, kit.FBModeOpen), kit.FBModeDirectory)
+	f.Mode = min(max(mode, FBModeOpen), FBModeDirectory)
 	filemodel.UpdateExec(f)
 	w.Relayout()
 	filemodel.FilterSort(f)
 }
 
 // Mode returns the active dialog mode.
-func (w *Filebrowser) Mode() kit.FBMode {
+func (w *Filebrowser) Mode() FBMode {
 	return w.state.Mode
 }
 

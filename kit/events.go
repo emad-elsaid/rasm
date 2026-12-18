@@ -16,7 +16,7 @@ var customEventKind atomic.Int32
 
 // NewEventKind reserves a kind for a plugin event.
 func NewEventKind() EventKind {
-	return EventKind(int(EvGesture) + 1 + int(customEventKind.Add(1)))
+	return EventKind(EvContextClick + int(customEventKind.Add(1)))
 }
 
 // Event is what Base.On and Context.On receive.
@@ -227,8 +227,7 @@ func (WheelEvent) EventKind() EventKind {
 	return EvWheel
 }
 
-// PointerEvent is a raw pointer event (press, release, double,
-// motion, enter, leave); Kind says which.
+// PointerEvent reports a pointer action; context clicks use window coordinates.
 type PointerEvent struct {
 	N      *Base
 	Kind   EventKind
@@ -324,7 +323,7 @@ func inputEventOf(n *Base, kind EventKind, ref any, a, b float64) Event {
 		mods, button, phase, lx, ly := wheelParts(ref)
 
 		return WheelEvent{N: n, Delta: a, Precise: b, Mods: mods, Button: button, Phase: phase, Lx: lx, Ly: ly}
-	case EvPress, EvRelease, EvDouble, EvMotion, EvEnter, EvLeave:
+	case EvPress, EvRelease, EvDouble, EvMotion, EvEnter, EvLeave, EvContextClick:
 		mods, button := rawParts(ref)
 
 		return PointerEvent{N: n, Kind: kind, Mods: mods, Button: button, X: int(a), Y: int(b)}

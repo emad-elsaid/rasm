@@ -130,7 +130,7 @@ func TestContext_UndoOnce(t *testing.T) {
 			inputEnd(ctx)
 		}
 		require.Len(t, ctx.Undo, maxUndo)
-		require.Equal(t, maxUndo, ctx.NUndo)
+		require.Equal(t, maxUndo, len(ctx.Undo))
 
 		for i := range ctx.Undo {
 			require.NotNil(t, ctx.Undo[i].node, "entry %d", i)

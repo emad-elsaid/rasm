@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
 	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
 )
 
@@ -25,15 +26,15 @@ func (d *document) dirty() bool {
 	return textarea.TextareaText(d.input) != d.saved
 }
 
-func (e *editor) pick(p *pane, mode kit.FBMode) {
+func (e *editor) pick(p *pane, mode filebrowser.FBMode) {
 	title, file, dir := "Open Text", "", ""
 	if p.doc.path != "" {
 		dir = filepath.Dir(p.doc.path)
 	}
-	if mode == kit.FBModeSave {
+	if mode == filebrowser.FBModeSave {
 		title, file = "Save As", p.doc.name
 	}
-	paths, count, err := e.app.Ctx.Picker.Pick(title, mode, dir, file, nil, false)
+	paths, count, err := filebrowser.FileDialog(e.app.Ctx.NewWindow, title, mode, dir, file, nil, false)
 	if err != nil {
 		e.warn(err.Error(), false)
 
@@ -42,7 +43,7 @@ func (e *editor) pick(p *pane, mode kit.FBMode) {
 	if count == 0 || len(paths) == 0 {
 		return
 	}
-	if mode == kit.FBModeOpen {
+	if mode == filebrowser.FBModeOpen {
 		e.open(p, paths[0])
 	} else {
 		e.write(p.doc, paths[0])
@@ -118,7 +119,7 @@ func (e *editor) open(p *pane, path string) {
 
 func (e *editor) save(p *pane) {
 	if p.doc.path == "" {
-		e.pick(p, kit.FBModeSave)
+		e.pick(p, filebrowser.FBModeSave)
 
 		return
 	}

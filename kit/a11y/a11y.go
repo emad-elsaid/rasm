@@ -6,16 +6,17 @@ import (
 	"cmp"
 	"math"
 	"slices"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
+var trees sync.Map // *kit.Context to *a11yCtx, released even without installed hooks
+
 func peek(ctx *kit.Context) *a11yCtx {
-	if ctx == nil {
-		return nil
-	}
-	a, _ := ctx.A11yState.(*a11yCtx)
+	v, _ := trees.Load(ctx)
+	a, _ := v.(*a11yCtx)
 
 	return a
 }
@@ -92,7 +93,7 @@ func Publish(ctx *kit.Context, title string) {
 	if len(nodes) == 0 {
 		return
 	}
-	ctx.A11y.Update(nodes, focus)
+	ctx.A11y(nodes, focus)
 }
 
 // Tree returns root-first nodes valid until the next call and the focused ID, or nil and zero when disabled.
@@ -211,7 +212,8 @@ func a11yState(ctx *kit.Context) *a11yCtx {
 	a := peek(ctx)
 	if a == nil {
 		a = &a11yCtx{}
-		ctx.A11yState = a
+		trees.Store(ctx, a)
+		ctx.OnFree(func() { trees.Delete(ctx) })
 	}
 
 	return a
@@ -567,8 +569,8 @@ func a11yBuild(a *a11yCtx, ctx *kit.Context, title string) {
 	}
 	a11yPush(a, &root, a11ySrc{item: -1})
 	a.mapn = a.mapn[:0]
-	if ctx.Header != nil {
-		a11yWalk(a, ctx, ctx.Header, 0)
+	if header := ctx.Header(); header != nil {
+		a11yWalk(a, ctx, header, 0)
 	}
 	if ctx.Root != nil {
 		a11yWalk(a, ctx, ctx.Root, 0)
@@ -794,14 +796,7 @@ func a11yCtxFree(ctx *kit.Context) {
 		}
 	}
 	walk(ctx.Root)
-	walk(ctx.Header)
-	a := peek(ctx)
-	if a == nil {
-		return
-	}
-	a.nodes, a.src, a.mapn = nil, nil, nil
-	a.focus = nil
-	ctx.A11yState = nil
+	walk(ctx.Header())
 }
 
 func a11yForget(ctx *kit.Context, subtree *kit.Base) {

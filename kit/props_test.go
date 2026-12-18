@@ -224,10 +224,10 @@ func TestColorField_SetValueColor(t *testing.T) {
 	n.SetValueColor([4]float32{1.5, -1, 0.5, 1})
 	inputEnd(ctx)
 	require.Equal(t, [4]float32{1, 0, 0.5, 1}, n.Color)
-	require.Equal(t, 1, ctx.NUndo)
+	require.Equal(t, 1, len(ctx.Undo))
 
 	inputBegin(ctx)
 	n.SetValueColor([4]float32{1.5, -1, 0.5, 1}) // the same after clamping
 	inputEnd(ctx)
-	require.Equal(t, 1, ctx.NUndo)
+	require.Equal(t, 1, len(ctx.Undo))
 }

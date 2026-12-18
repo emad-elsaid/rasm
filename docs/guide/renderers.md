@@ -132,7 +132,7 @@ Backends expose `Sink() gpu.Sink`. Optional operations are represented by
 meshes without `MeshFunc` degrade to their plain triangle list (vertex colors,
 no texture).
 
-`gpu.Presenter` is a sink provider that also has `Close()`. Frame boundaries are
+GPU backends expose `Sink()` and release resources on `Close()`. Frame boundaries are
 `BeginFrame` and `EndFrame`, so a presenter drives exactly like
 `SoftwareBackend`: attach its sink and render.
 

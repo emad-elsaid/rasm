@@ -5,7 +5,6 @@
 package kit
 
 type contextStyle struct {
-	theme    *Theme
 	scale    float32
 	scaleSet bool
 }
@@ -57,11 +56,13 @@ func (ctx *Context) ThemeSnapshot() *Theme {
 	if ctx == nil {
 		return ActiveTheme()
 	}
-	if ctx.style.theme != nil {
-		return ctx.style.theme
-	}
 	if ctx.Theme != nil {
 		return ctx.Theme
+	}
+	if ctx.RD != nil {
+		if frame := ctx.RD.currentFrame(); frame != nil {
+			return frame.Theme
+		}
 	}
 
 	return ActiveTheme()

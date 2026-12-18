@@ -1,8 +1,8 @@
 # Theming
 
-A context owns its theme; the kit also keeps a process-wide default for new
-contexts. Theme and scale setters invalidate measurements and redraw the live
-contexts.
+Contexts follow the process theme while `ctx.Theme` is nil. Use
+`ctx.ThemeSnapshot()` to read the effective theme. Theme and scale setters
+invalidate measurements and request a redraw.
 
 ## Theme presets
 
@@ -28,7 +28,7 @@ are supported too.
 Inspect a theme when you need a color:
 
 ```go
-th := ctx.Theme // or kit.ActiveTheme() for the process default
+th := ctx.ThemeSnapshot() // the local override or the active process theme
 bg := th.RegionBg
 text := th.Text
 accent := th.PanelHeader

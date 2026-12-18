@@ -591,7 +591,7 @@ func (area *Area) DrawTree(rd *kit.Renderer) {
 	// the main region first, regions over it (overlapping ones float above)
 	var lifted *kit.Base
 	if rd.Ctx != nil {
-		lifted = rd.Ctx.DragLift
+		lifted = rd.Ctx.Overlay.Node
 	}
 	var deferred *kit.Base
 

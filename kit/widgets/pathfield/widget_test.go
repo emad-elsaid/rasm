@@ -58,29 +58,31 @@ func TestPathFieldBrowse(t *testing.T) {
 	require.Equal(t, "/tmp/silent", PathFieldValue(field))
 	require.False(t, PathFieldDirectory(New("", "", Opt{})))
 
-	// without a host callback the kit dialog runs; headless it is a no-op
-	t.Setenv("DISPLAY", "")
-	t.Setenv("WAYLAND_DISPLAY", "")
+	// An unbound field has no window factory.
 	plain := New("", "/tmp/keep", Opt{Directory: true})
 	PathFieldBrowse(plain)
 	require.Equal(t, "/tmp/keep", PathFieldValue(plain))
 }
 
 func TestPathFieldValue(t *testing.T) {
-	t.Run("PathFieldUsesContextPicker", func(t *testing.T) {
-		field := New("Path", "/old", Opt{})
-		ctx := kit.NewContext(column.New(column.Opt{}, field))
-		defer ctx.Free()
-		ctx.Picker = kit.FilePickerFunc(
-			func(title string, mode kit.FBMode, dir, file string, filters []string, multiple bool) ([]string, int, error) {
-				return []string{"/tmp/picked"}, 1, nil
-			},
-		)
-		PathFieldBrowse(field)
-		require.Equal(t, "/tmp/picked", PathFieldValue(field))
-	})
+	for title, directory := range map[string]bool{"Open": false, "Select Folder": true} {
+		t.Run(title, func(t *testing.T) {
+			field := New("Path", "/old", Opt{Directory: directory})
+			ctx := kit.NewContext(column.New(column.Opt{}, field))
+			defer ctx.Free()
+			var got string
+			ctx.NewWindow = func(name string, _ *kit.Context, _, _ int) (kit.HostWindow, error) {
+				got = name
 
-	t.Run("PathFieldWithoutContextPicker", func(t *testing.T) {
+				return nil, kit.ErrNoHost
+			}
+			PathFieldBrowse(field)
+			require.Equal(t, title, got)
+			require.Equal(t, "/old", PathFieldValue(field))
+		})
+	}
+
+	t.Run("PathFieldWithoutWindowFactory", func(t *testing.T) {
 		field := New("Path", "/old", Opt{})
 		ctx := kit.NewContext(column.New(column.Opt{}, field))
 		defer ctx.Free()

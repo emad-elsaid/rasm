@@ -95,10 +95,10 @@ win.Run()
 available. `Window.Run` owns the loop. `Window.RunFor(d)` runs for a bounded
 duration; `Window.RenderNow` renders once without entering the loop.
 
-For path fields in a manually created context, set `ctx.Picker` explicitly.
-For example, wrap `filebrowser.FileDialog` in a `kit.FilePickerFunc` and pass
-`host.NewWindow` as its window factory. `app.NewApp` configures this by default.
-For context menus on raw kit nodes, set `ctx.ContextMenuOpener = menu.OpenMenu`.
+For a manually created context, set `ctx.NewWindow = host.NewWindow` so path
+fields can open file dialogs. Set `pathfield.Opt.OnBrowse` to choose a path
+yourself. Call `menu.Bind(ctx)` to open context menus on secondary clicks.
+`app.NewApp` configures the window factory and binds menus by default.
 
 ## The host seam
 

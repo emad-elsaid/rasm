@@ -241,8 +241,6 @@ func (b *Backend) ReadSurfacePixels(dst []uint32) error {
 	return nil
 }
 
-var _ gpu.Presenter = (*Backend)(nil)
-
 // Info returns the live context's identity.
 func (b *Backend) Info() Info {
 	return Info{

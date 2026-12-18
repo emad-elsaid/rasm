@@ -110,7 +110,7 @@ func fbColumnAt(n *Filelist, l *fbLayout, x int) int {
 }
 
 func fbContentH(n *Filelist, l *fbLayout) int {
-	return filemodel.Of(n).Nvis*l.itemH + 2*l.padTop
+	return filemodel.Of(n.binding).Nvis*l.itemH + 2*l.padTop
 }
 
 func fbViewH(n *Filelist, l *fbLayout) int {
@@ -145,7 +145,7 @@ func fbRowAt(n *Filelist, l *fbLayout, y int) int {
 	if y >= n.Y+l.headerH && rel >= 0 {
 		i = rel / l.itemH
 	}
-	if i < filemodel.Of(n).Nvis {
+	if i < filemodel.Of(n.binding).Nvis {
 		return i
 	}
 
@@ -157,7 +157,7 @@ func fbHasScroller(n *Filelist, l *fbLayout) bool {
 }
 
 func fbScrollerRects(n *Filelist, l *fbLayout) (track, thumb kit.Rect) {
-	wide := filemodel.Of(n).ScrollerHot || n.DragMode == 1
+	wide := filemodel.Of(n.binding).ScrollerHot || n.DragMode == 1
 	area := fbViewRect(n, l)
 	alpha := 0
 	if wide {
@@ -227,7 +227,7 @@ func fbDrawBackground(rd *kit.Renderer, n *Filelist, l *fbLayout, first, rows in
 }
 
 func fbDrawRow(rd *kit.Renderer, n *Filelist, l *fbLayout, i int) {
-	f := filemodel.Of(n)
+	f := filemodel.Of(n.binding)
 	e := filemodel.VisEntry(f, i)
 	t := fbTileRect(n, l, i)
 	filemodel.EntryDetails(f, e)
@@ -273,7 +273,7 @@ func fbDrawRow(rd *kit.Renderer, n *Filelist, l *fbLayout, i int) {
 
 // fbDrawHint displays an empty, filtered or error message in the first free tile.
 func fbDrawHint(rd *kit.Renderer, n *Filelist, l *fbLayout) {
-	f := filemodel.Of(n)
+	f := filemodel.Of(n.binding)
 	if msg := filemodel.ConfirmText(f); msg != "" {
 		h := l.tileH
 		rd.Fill(float32(n.X), float32(n.Y+n.H-h), float32(n.W), float32(h), kit.ColorShade(rd.Theme.FileBack, 11))
@@ -301,7 +301,7 @@ func fbDrawHint(rd *kit.Renderer, n *Filelist, l *fbLayout) {
 
 // fbDrawColumnHeader draws the fixed header last.
 func fbDrawColumnHeader(rd *kit.Renderer, n *Filelist, l *fbLayout) {
-	f := filemodel.Of(n)
+	f := filemodel.Of(n.binding)
 	back := kit.ColorShade(rd.Theme.FileBack, 11)
 	div := kit.ColorShade(rd.Theme.FileBack, -10)
 	divc, tc := kit.RGBA(div), kit.RGBA(rd.Theme.FileText)
@@ -340,7 +340,7 @@ func (w *Filelist) Draw(rd *kit.Renderer) {
 	rd.ClipPush(v.Xmin, v.Ymin, v.W(), v.H()) // the header draws its own back
 	fbDrawBackground(rd, w, &l, first, rows)
 
-	for i := first; i < filemodel.Of(w).Nvis && i < first+rows; i++ {
+	for i := first; i < filemodel.Of(w.binding).Nvis && i < first+rows; i++ {
 		fbDrawRow(rd, w, &l, i)
 	}
 	fbDrawHint(rd, w, &l)
@@ -349,7 +349,7 @@ func (w *Filelist) Draw(rd *kit.Renderer) {
 	if fbHasScroller(w, &l) {
 		track, thumb := fbScrollerRects(w, &l)
 		alpha := 0
-		if filemodel.Of(w).ScrollerHot || w.DragMode == 1 {
+		if filemodel.Of(w.binding).ScrollerHot || w.DragMode == 1 {
 			alpha = 255
 		}
 		rd.ScrollerDraw(track, thumb, alpha, w.DragMode == 1)
@@ -380,7 +380,7 @@ func fbEndRename(n *Filelist) {
 }
 
 func fbPressHeader(n *Filelist, l *fbLayout, e *kit.InputEvent) int {
-	f := filemodel.Of(n)
+	f := filemodel.Of(n.binding)
 	c := fbColumnAt(n, l, e.X)
 	if c >= 0 {
 		f.Invert = f.Sort == fbColumns[c].sort && !f.Invert
@@ -393,7 +393,7 @@ func fbPressHeader(n *Filelist, l *fbLayout, e *kit.InputEvent) int {
 
 // Press ends renaming and handles selection, sorting or scrollbar input.
 func (w *Filelist) Press(e *kit.InputEvent) int {
-	f := filemodel.Of(w)
+	f := filemodel.Of(w.binding)
 	l := fbListLayout(kit.RendererOf(w), w)
 	fbEndRename(w)
 	w.DragMode = 0
@@ -419,7 +419,7 @@ func (w *Filelist) Press(e *kit.InputEvent) int {
 
 // Dbl opens an entry or repeats a header press.
 func (w *Filelist) Dbl(e *kit.InputEvent) int {
-	f := filemodel.Of(w)
+	f := filemodel.Of(w.binding)
 	l := fbListLayout(kit.RendererOf(w), w)
 	i := fbRowAt(w, &l, e.Y)
 	if e.Y < w.Y+l.headerH || w.DragMode == 1 || i < 0 {
@@ -485,7 +485,7 @@ func fbDirtyScroller(n *Filelist, l *fbLayout) {
 
 // fbSetHover redraws only the affected rows and scroller.
 func fbSetHover(n *Filelist, l *fbLayout, hot int, onScroller bool) {
-	f := filemodel.Of(n)
+	f := filemodel.Of(n.binding)
 	if hot != n.Hot {
 		fbDirtyRow(n, l, n.Hot)
 		fbDirtyRow(n, l, hot)
@@ -537,7 +537,7 @@ func (w *Filelist) Key(e *kit.InputEvent) int {
 		return kit.EditKey(w, e)
 	}
 
-	f := filemodel.Of(w)
+	f := filemodel.Of(w.binding)
 	if f.Self == nil {
 		return 0
 	}
@@ -547,7 +547,7 @@ func (w *Filelist) Key(e *kit.InputEvent) int {
 
 // FinishEdit applies a confirmed nonempty rename and clears the edit row.
 func (w *Filelist) FinishEdit(confirm bool) {
-	f := filemodel.Of(w)
+	f := filemodel.Of(w.binding)
 	i := w.RenameRow
 	w.RenameRow = -1
 	if confirm && w.Edit != nil && w.Edit.Text != "" {
@@ -575,7 +575,7 @@ func (w *Filelist) View(axis int) (first, visible, total int) {
 	l := fbListLayout(kit.RendererOf(w), w)
 	if axis == 0 {
 		return w.Scroll / max(1, l.itemH), fbViewH(w, &l) / max(1, l.itemH),
-			filemodel.Of(w).Nvis
+			filemodel.Of(w.binding).Nvis
 	}
 
 	return 0, 1, 1
@@ -601,7 +601,7 @@ func (w *Filelist) WidgetInfo() kit.Metadata {
 }
 
 func (w *Filelist) pressScroller(l *fbLayout, e *kit.InputEvent) int {
-	f := filemodel.Of(w)
+	f := filemodel.Of(w.binding)
 	f.ScrollerHot = true
 	track, thumb := fbScrollerRects(w, l)
 	vh := max(1, fbViewH(w, l))
