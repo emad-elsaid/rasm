@@ -222,6 +222,7 @@ type dmabufState struct {
 	planes  map[uint64]uint32
 	targets []*dmabufTarget
 	sel     int // selected target index + 1; 0 means the readback target
+	last    int // target of the last submitted frame, using the same encoding
 }
 
 // deviceExtensions lists the device extensions to enable: swapchain for a
@@ -609,7 +610,7 @@ func (b *Backend) FreeDmabufImages() {
 			b.destroyDmabufTarget(t)
 		}
 	}
-	b.dma.targets, b.dma.sel = nil, 0
+	b.dma.targets, b.dma.sel, b.dma.last = nil, 0, 0
 }
 
 // clearSizeErr drops a sticky size mismatch so the backend is usable again.
@@ -624,8 +625,7 @@ func (b *Backend) Err() error {
 	return b.err
 }
 
-// ReadDmabufImage copies the pixels of exported image i into dst (the driver
-// untiles them); it is for verification, not the frame path.
+// ReadDmabufImage copies the pixels of exported image i into dst on demand.
 func (b *Backend) ReadDmabufImage(i int, dst []uint32) error {
 	if b.closed || b.err != nil || i < 0 || i >= len(b.dma.targets) {
 		return fmt.Errorf("vulkan: dmabuf image %d of %d", i, len(b.dma.targets))

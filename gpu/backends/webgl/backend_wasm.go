@@ -89,7 +89,7 @@ type Backend struct {
 	canvasW     int
 	canvasH     int
 	maxTextures int
-	sink        gpu.Sink
+	sink        *gpu.FuncSink
 	closed      bool
 }
 
@@ -240,6 +240,9 @@ func newBackend(el js.Value, cfg Config) (*Backend, error) {
 		b.initText()
 	}
 	b.initSink()
+	if cfg.PreserveDrawingBuffer {
+		b.sink.SampleFunc = b.sample
+	}
 
 	return b, nil
 }
@@ -427,6 +430,21 @@ func (b *Backend) initSink() {
 		s.TextFunc = b.drawText
 	}
 	b.sink = s
+}
+
+func (b *Backend) sample(x, y int) (uint32, bool) {
+	if b.closed {
+		return 0, false
+	}
+	if x < 0 || y < 0 || x >= b.fbW || y >= b.fbH {
+		return 0, false
+	}
+	buf := js.Global().Get("Uint8Array").New(4)
+	b.gl.Call("readPixels", x, b.fbH-1-y, 1, 1, glRGBA, glUnsignedByte, buf)
+	var px [4]byte
+	js.CopyBytesToGo(px[:], buf)
+
+	return uint32(px[0])<<16 | uint32(px[1])<<8 | uint32(px[2]), b.gl.Call("getError").Int() == 0
 }
 
 // beginFrame resizes the canvas when the frame size changed, resets the

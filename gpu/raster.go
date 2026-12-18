@@ -205,6 +205,25 @@ func (r *Raster) Pixels() []uint32 {
 	return r.pix[:r.w*r.h]
 }
 
+// Sample reads a top-down packed pixel from the active target when it supports readback.
+func (r *Raster) Sample(x, y int) (uint32, bool) {
+	if r == nil {
+		return 0, false
+	}
+	if x < 0 || y < 0 || x >= r.w || y >= r.h {
+		return 0, false
+	}
+	if r.sink == nil {
+		return r.pix[y*r.w+x], true
+	}
+	s := sinkFunc(r.sink)
+	if s == nil || s.SampleFunc == nil {
+		return 0, false
+	}
+
+	return s.SampleFunc(x, y)
+}
+
 // Image returns the current frame as an NRGBA image: opaque in the
 // default mode, unpremultiplied straight alpha when SetAlpha is on.
 func (r *Raster) Image() *image.NRGBA {

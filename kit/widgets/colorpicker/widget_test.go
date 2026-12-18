@@ -367,6 +367,30 @@ func TestColorPicker_HSV(t *testing.T) {
 }
 
 func TestColorPicker_Sample(t *testing.T) {
+	t.Run("Last sink frame", func(t *testing.T) {
+		ctx, sw := colorRig(t)
+		defer ctx.Free()
+		p := openPicker(t, ctx, sw)
+		r := gpu.NewRaster(ctx.WinW, ctx.WinH)
+		target := gpu.NewRaster(ctx.WinW, ctx.WinH)
+		r.AttachSink(gpu.NewSoftwareBackend(target).Sink())
+		ctx.Render(r, ctx.WinW, ctx.WinH, true)
+
+		d := p.Dropper
+		x, y := d.X+d.W/2, d.Y+d.H/2
+		ctx.Press(x, y, 0)
+		ctx.Release(x, y, 0)
+		require.NotNil(t, ctx.Modal)
+
+		p.SetHSV(1.0/3, 1, 1)
+		strip := p.ValueStrip
+		ctx.Press(strip.X+3, strip.Y+strip.H/2, 0)
+		require.Nil(t, ctx.Modal)
+		require.InDelta(t, 0.5, sw.Color[0], 0.03)
+		require.Zero(t, sw.Color[1])
+		require.Zero(t, sw.Color[2])
+	})
+
 	ctx, sw := colorRig(t)
 	sw.Color = [4]float32{1, 0, 0, 1}
 	p := openPicker(t, ctx, sw)

@@ -150,6 +150,10 @@ func TestBackend_ReadDmabufImage(t *testing.T) {
 				require.NoError(t, b.UseDmabufImage(i))
 				parityScene(b.Sink())
 				require.ErrorIs(t, b.ReadFrame(want), ErrDmabufFrame)
+				require.NoError(t, b.UseDmabufImage(-1))
+				px, ok := b.sample(12, 10)
+				require.True(t, ok)
+				require.Equal(t, want[10*parityW+12], px)
 				img := imgs[i]
 				t.Logf(
 					"image %d modifier %#x planes %d stride %d",

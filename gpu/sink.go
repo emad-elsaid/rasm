@@ -38,6 +38,7 @@ type FuncSink struct {
 	TextFunc        func(x, y float32, text string, size float32, rgba [4]float32)
 	MeshFunc        func(vtx []MeshVertex, idx []uint32, tex int, flags int, ox, oy float32)
 	EndFrameFunc    func()
+	SampleFunc      func(x, y int) (uint32, bool)
 	SetAlphaFunc    func(bool)
 }
 

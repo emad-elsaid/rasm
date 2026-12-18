@@ -1200,6 +1200,9 @@ func (s *SoftwareBackend) Sink() Sink {
 		return s.sink
 	}
 	s.sink = &FuncSink{
+		SampleFunc: func(x, y int) (uint32, bool) {
+			return s.Target.Sample(x, y)
+		},
 		ClearRectFunc: s.clearRect,
 		BeginFrameFunc: func(w, h int) {
 			if s.Target == nil {

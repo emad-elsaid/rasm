@@ -77,6 +77,7 @@ func (b *Backend) endFrame() {
 
 	b.recordPass(len(data) > 0, draws)
 	b.submitFrame()
+	b.dma.last = b.dma.sel
 }
 
 func (b *Backend) recordPass(hasVertices bool, draws []frame.Draw) {
@@ -461,6 +462,33 @@ func (b *Backend) ReadFrame(dst []uint32) error {
 	}
 
 	return nil
+}
+
+func (b *Backend) sample(x, y int) (uint32, bool) {
+	if b.closed || b.err != nil {
+		return 0, false
+	}
+	if x < 0 || y < 0 || x >= b.fw || y >= b.fh {
+		return 0, false
+	}
+	i := y*b.fw + x
+	if b.dma.last > 0 {
+		pixels := make([]uint32, b.fw*b.fh)
+		if b.ReadDmabufImage(b.dma.last-1, pixels) != nil {
+			return 0, false
+		}
+
+		return pixels[i], true
+	}
+	if b.readPtr == nil {
+		return 0, false
+	}
+	v := unsafe.Slice((*uint32)(b.readPtr), b.fw*b.fh)[i]
+	if b.targetFmt == vkFormatRGBA8UNorm {
+		v = v&0xFF000000 | v&0xFF<<16 | v&0xFF00 | v>>16&0xFF
+	}
+
+	return v, true
 }
 
 // destroyTarget frees the offscreen image, view, framebuffer and readback.

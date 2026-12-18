@@ -414,6 +414,7 @@ func (b *Backend) initSink() {
 		ImageFunc:      b.drawImage,
 		MeshFunc:       b.drawMesh,
 		EndFrameFunc:   b.endFrame,
+		SampleFunc:     b.sample,
 	}
 	if b.textAvail {
 		b.sink.TextFunc = b.drawText
@@ -587,6 +588,23 @@ func (b *Backend) resize(w, h int) {
 	if status := gl.checkFramebufferStatus(glFramebuffer); status != glFramebufferDone {
 		b.err = fmt.Errorf("%w: status 0x%04X at %dx%d", ErrNoFramebuffer, status, w, h)
 	}
+}
+
+func (b *Backend) sample(x, y int) (uint32, bool) {
+	if b.closed || b.frameError() != nil {
+		return 0, false
+	}
+	if x < 0 || y < 0 || x >= b.fw || y >= b.fh {
+		return 0, false
+	}
+	if b.egl.bindCurrent() != nil {
+		return 0, false
+	}
+	var px [4]byte
+	b.gl.bindFramebuffer(glFramebuffer, b.fb)
+	b.gl.readPixels(int32(x), int32(b.fh-1-y), 1, 1, glRGBA, glUnsignedByte, px[:])
+
+	return uint32(px[0])<<16 | uint32(px[1])<<8 | uint32(px[2]), b.checkGL("sample pixel") == nil
 }
 
 // readRGBA reads the FBO bottom-up into the scratch buffer.

@@ -76,6 +76,11 @@ func TestBackend_Sink(t *testing.T) {
 		fw, fh := back.FrameSize()
 		require.Equal(t, parityW, fw)
 		require.Equal(t, parityH, fh)
+		r := gpu.NewRaster(fw, fh)
+		r.AttachSink(back.Sink())
+		px, ok := r.Sample(12, 10)
+		require.True(t, ok)
+		require.Equal(t, got[10*fw+12], px)
 
 		ref := gpu.NewRaster(parityW, parityH)
 		parityScene(gpu.NewSoftwareBackend(ref).Sink())

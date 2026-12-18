@@ -300,6 +300,7 @@ func (b *Backend) initSink() {
 		ImageFunc:      b.drawImage,
 		MeshFunc:       b.drawMesh,
 		EndFrameFunc:   b.endFrame,
+		SampleFunc:     b.sample,
 	}
 	if b.textAvail {
 		b.sink.TextFunc = b.drawText

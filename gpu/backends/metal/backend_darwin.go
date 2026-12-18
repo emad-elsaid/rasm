@@ -119,12 +119,25 @@ func New() (*Backend, error) {
 		return nil, err
 	}
 	b.sink = gpu.FuncSink{
+		SampleFunc: b.sample,
 		BeginFrameFunc: b.begin, ScissorFunc: b.batch.Scissor, ClearRectFunc: b.clear,
 		TrianglesFunc: b.batch.Triangles, LinesFunc: b.batch.Lines, PointsFunc: b.batch.Points,
 		FontFunc: b.batch.SetFont, TextFunc: b.text, ImageFunc: b.image, MeshFunc: b.mesh, EndFrameFunc: b.end,
 	}
 
 	return b, nil
+}
+
+func (b *Backend) sample(x, y int) (uint32, bool) {
+	if x < 0 || y < 0 || x >= b.batch.Width() || y >= b.batch.Height() {
+		return 0, false
+	}
+	pixels, err := b.ReadFrame()
+	if err != nil {
+		return 0, false
+	}
+
+	return pixels[y*b.batch.Width()+x], true
 }
 
 // Sink receives one complete primitive stream per frame.
