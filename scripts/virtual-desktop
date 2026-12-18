@@ -43,7 +43,7 @@ for i in {1..100}; do
       export BUI_SWAY_TEST_SOCKET=${ipc[0]}
       # Only one package may own input focus at a time.
       if ! scripts/test --virtual -p 1 "$@"; then
-        tail -150 "$XDG_RUNTIME_DIR/sway.log" >&2
+        grep -E 'wl_display.*\.error\(|\[ERROR\]' "$XDG_RUNTIME_DIR/sway.log" >&2 || true
         exit 1
       fi
       exit 0

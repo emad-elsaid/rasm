@@ -57,11 +57,23 @@ func TestLayerSize(t *testing.T) {
 func TestHostState_LayerConfigure(t *testing.T) {
 	win := &Window{host: &hostState{syncMode: true}, open: true, bscale: 1, rscale: 1, lw: 1, lh: 1, w: 1, h: 1}
 	ls := &layerSurface{h: win.host, win: win}
+	win.layerSurf = ls
 	win.host.layerConfigure(ls, 7, 100, 50)
 	require.True(t, win.configured)
 	require.True(t, win.renderPending)
 	require.Equal(t, 100, win.lw)
 	require.Equal(t, 50, win.lh)
+
+	t.Run("QueuedAfterRoleChange", func(t *testing.T) {
+		win.roleDestroy()
+		win.renderPending = false
+		win.layerSurf = &layerSurface{h: win.host, win: win}
+		win.host.layerConfigure(ls, 8, 200, 80)
+		require.False(t, win.configured)
+		require.False(t, win.renderPending)
+		require.Equal(t, 100, win.lw)
+		require.Equal(t, 50, win.lh)
+	})
 }
 
 func TestLayerShell_GetLayerSurface(t *testing.T) {

@@ -136,6 +136,12 @@ func (ls *layerSurface) destroy() {
 // layerConfigure acknowledges the size and marks the surface configured.
 func (h *hostState) layerConfigure(ls *layerSurface, serial, width, height uint32) {
 	win := ls.win
+	win.mu.Lock()
+	current := win.open && win.layerSurf == ls
+	win.mu.Unlock()
+	if !current {
+		return
+	}
 	_ = ls.ackConfigure(serial)
 	win.configureSize(int32(width), int32(height))
 	win.mu.Lock()
