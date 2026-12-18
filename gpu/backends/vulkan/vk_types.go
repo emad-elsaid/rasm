@@ -19,7 +19,6 @@ const (
 	stImageCreateInfo                  = 14
 	stImageViewCreateInfo              = 15
 	stShaderModuleCreateInfo           = 16
-	stBufferImageCopy                  = 17
 	stPipelineShaderStageCreateInfo    = 18
 	stPipelineVertexInputState         = 19
 	stPipelineInputAssemblyState       = 20

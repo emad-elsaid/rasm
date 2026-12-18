@@ -1,0 +1,101 @@
+//go:build linux && !js
+
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package gl
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/ebitengine/purego"
+	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
+	"github.com/stretchr/testify/require"
+)
+
+func TestGlAPI_BuildProgram(t *testing.T) {
+	t.Run("GLSL", func(t *testing.T) {
+		dir := t.TempDir()
+		vert, frag := filepath.Join(dir, "sink.vert"), filepath.Join(dir, "sink.frag")
+		require.NoError(t, os.WriteFile(vert, []byte(frame.VertexShaderES), 0o600))
+		require.NoError(t, os.WriteFile(frag, []byte(frame.FragmentShaderES), 0o600))
+		out, err := exec.Command("glslangValidator", "-l", vert, frag).CombinedOutput()
+		require.NoError(t, err, "%s", out)
+	})
+
+	t.Run("Driver", func(t *testing.T) {
+		b, err := newBackend(Config{Width: parityW, Height: parityH}, true)
+		require.NoError(t, err, "OpenGL validation requires EGL and GLES")
+		defer b.Close()
+		const (
+			extensions       = 0x1F03
+			debugOutput      = 0x92E0
+			debugSynchronous = 0x8242
+			validateStatus   = 0x8B83
+		)
+		require.True(t, slices.Contains(strings.Fields(b.gl.glString(extensions)), "GL_KHR_debug"),
+			"OpenGL validation requires GL_KHR_debug")
+		var validate func(uint32)
+		var messages debugMessages
+		bind := func(name string, fn any) {
+			addr := b.egl.api.getProcAddress(name)
+			require.NotZero(t, addr, "%s unavailable", name)
+			purego.RegisterFunc(fn, addr)
+		}
+		bind("glValidateProgram", &validate)
+		bind("glGetDebugMessageLogKHR", &messages)
+		b.gl.enable(debugOutput)
+		b.gl.enable(debugSynchronous)
+		require.Equal(t, uint32(glNoError), b.gl.getError())
+		b.gl.enable(0xFFFFFFFF)
+		require.Equal(t, uint32(0x0500), b.gl.getError(), "expected invalid enum probe")
+		checkDebugLog(t, b.gl, messages, true)
+
+		parityScene(b.Sink())
+		validate(b.prog)
+		var ok int32
+		b.gl.getProgramiv(b.prog, validateStatus, &ok)
+		if ok == 0 {
+			t.Error(b.gl.infoLog(func(buf []byte, n *int32) {
+				b.gl.getProgramInfoLog(b.prog, int32(len(buf)), n, buf)
+			}))
+		}
+		require.Equal(t, uint32(glNoError), b.gl.getError())
+		require.NoError(t, b.ReadFrame(make([]uint32, parityW*parityH)))
+		checkDebugLog(t, b.gl, messages, false)
+	})
+}
+
+type debugMessages func(uint32, int32, uintptr, *uint32, uintptr, *uint32, uintptr, []byte) uint32
+
+func checkDebugLog(t *testing.T, gl *glAPI, messages debugMessages, probe bool) {
+	t.Helper()
+	const (
+		maxMessageLength  = 0x9143
+		debugError        = 0x824C
+		undefinedBehavior = 0x824E
+		severityHigh      = 0x9146
+	)
+	var size int32
+	gl.getIntegerv(maxMessageLength, &size)
+	require.Positive(t, size)
+	buf := make([]byte, size)
+
+	var kind, severity uint32
+	for messages(1, size, 0, &kind, 0, &severity, 0, buf) != 0 {
+		msg, _, _ := strings.Cut(string(buf), "\x00")
+		if probe && kind == debugError {
+			probe = false
+
+			continue
+		}
+		if kind == debugError || kind == undefinedBehavior || severity == severityHigh {
+			t.Errorf("GL_KHR_debug: %s", msg)
+		}
+	}
+	require.False(t, probe, "GL_KHR_debug did not deliver the probe")
+}

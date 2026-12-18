@@ -102,7 +102,7 @@ type eglState struct {
 
 // newEGLState loads libEGL and creates a current GLES2 context. A non-zero
 // nativeDisplay opens EGL on the X11 platform; zero is headless.
-func newEGLState(nativeDisplay uintptr, visual uint32) (*eglState, error) {
+func newEGLState(nativeDisplay uintptr, visual uint32, debug bool) (*eglState, error) {
 	lib, err := purego.Dlopen("libEGL.so.1", purego.RTLD_NOW)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrNoEGL, err)
@@ -119,7 +119,7 @@ func newEGLState(nativeDisplay uintptr, visual uint32) (*eglState, error) {
 		return nil, err
 	}
 	retainDisplay(e.display)
-	if err := e.makeCurrent(); err != nil {
+	if err := e.makeCurrent(debug); err != nil {
 		e.destroy()
 
 		return nil, err
@@ -378,7 +378,7 @@ func (e *eglState) bindCurrent() error {
 }
 
 // makeCurrent binds a GLES2 context, with a 1x1 pbuffer fallback.
-func (e *eglState) makeCurrent() error {
+func (e *eglState) makeCurrent(debug bool) error {
 	if e.api.bindAPI(eglOpenGLESAPI) == 0 {
 		return fmt.Errorf("%w: eglBindAPI %s", ErrNoSurface, eglError(e.api.getError()))
 	}
@@ -386,8 +386,12 @@ func (e *eglState) makeCurrent() error {
 	if e.config == 0 {
 		return fmt.Errorf("%w: eglChooseConfig %s", ErrNoConfig, eglError(e.api.getError()))
 	}
-	ctx := e.api.createContext(e.display, e.config, 0,
-		[]int32{eglContextClientVer, 2, eglNone})
+	attrs := []int32{eglContextClientVer, 2, eglNone}
+	if debug {
+		const contextFlagsKHR, debugBitKHR = 0x30FC, 1
+		attrs = []int32{eglContextClientVer, 2, contextFlagsKHR, debugBitKHR, eglNone}
+	}
+	ctx := e.api.createContext(e.display, e.config, 0, attrs)
 	if ctx == 0 {
 		return fmt.Errorf("%w: eglCreateContext %s", ErrNoContext, eglError(e.api.getError()))
 	}

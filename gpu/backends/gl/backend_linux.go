@@ -32,14 +32,12 @@ type Backend struct {
 	viewLoc   int32
 	maxTexDim int
 
-	fb    uint32
-	fbTex uint32
-	fw    int
-	fh    int
-	err   error
-	// uploadErr keeps the last volatile re-upload failure so a skipped
-	// draw is diagnosable instead of silently showing stale pixels.
-	uploadErr error
+	fb      uint32
+	fbTex   uint32
+	fw      int
+	fh      int
+	err     error
+	drawErr error
 
 	textures  []uint32
 	freeSlots []int
@@ -76,11 +74,15 @@ func New() (*Backend, error) {
 // NewWithConfig creates a backend and locks the calling OS thread until
 // Close, so New, Sink calls and Close must stay on one goroutine.
 func NewWithConfig(cfg Config) (*Backend, error) {
+	return newBackend(cfg, false)
+}
+
+func newBackend(cfg Config, debug bool) (*Backend, error) {
 	runtime.LockOSThread()
 	if cfg.MaxTextures <= 0 {
 		cfg.MaxTextures = defaultMaxTextures
 	}
-	egl, err := newEGLState(cfg.Display, cfg.Visual)
+	egl, err := newEGLState(cfg.Display, cfg.Visual, debug)
 	if err != nil {
 		runtime.UnlockOSThread()
 
@@ -179,8 +181,8 @@ func (b *Backend) Present() error {
 	if b.fw <= 0 || b.fh <= 0 || b.fbTex == 0 {
 		return ErrNoFrame
 	}
-	if b.err != nil {
-		return b.err
+	if err := b.frameError(); err != nil {
+		return err
 	}
 	if err := b.egl.bindCurrent(); err != nil {
 		b.err = err
@@ -188,6 +190,9 @@ func (b *Backend) Present() error {
 		return err
 	}
 	b.blitSurface()
+	if err := b.checkGL("draw before swap"); err != nil {
+		return err
+	}
 	err := b.egl.swapPresents()
 	if errors.Is(err, ErrContextLost) {
 		b.err = err
@@ -201,6 +206,9 @@ func (b *Backend) Present() error {
 func (b *Backend) ReadSurfacePixels(dst []uint32) error {
 	if b.closed || b.egl == nil || b.egl.winSurface == 0 {
 		return ErrNoWindowSurface
+	}
+	if err := b.frameError(); err != nil {
+		return err
 	}
 	sw, sh := b.egl.surfaceSize()
 	if sw <= 0 || sh <= 0 || b.fw <= 0 || b.fh <= 0 {
@@ -220,12 +228,12 @@ func (b *Backend) ReadSurfacePixels(dst []uint32) error {
 	raw := b.surfaceBuf[:n]
 	b.gl.bindFramebuffer(glFramebuffer, 0)
 
-	for i := 0; i < 4 && b.gl.getError() != glNoError; i++ {
-		// drain stale errors so the readback check below is meaningful
+	if err := b.checkGL("before window readback"); err != nil {
+		return err
 	}
 	b.gl.readPixels(0, 0, int32(sw), int32(sh), glRGBA, glUnsignedByte, raw)
-	if code := b.gl.getError(); code != glNoError {
-		return fmt.Errorf("gl: read window pixels: 0x%04X", code)
+	if err := b.checkGL("read window pixels"); err != nil {
+		return err
 	}
 
 	row := sw * 4
@@ -264,8 +272,8 @@ func (b *Backend) ReadPixels(dst []byte) error {
 	if len(dst) < n {
 		return ErrShortBuffer
 	}
-	if b.err != nil {
-		return b.err
+	if err := b.frameError(); err != nil {
+		return err
 	}
 	raw, err := b.readRGBA()
 	if err != nil {
@@ -290,8 +298,8 @@ func (b *Backend) ReadFrame(dst []uint32) error {
 	if len(dst) < b.fw*b.fh {
 		return ErrShortBuffer
 	}
-	if b.err != nil {
-		return b.err
+	if err := b.frameError(); err != nil {
+		return err
 	}
 	raw, err := b.readRGBA()
 	if err != nil {
@@ -328,6 +336,23 @@ func (b *Backend) Close() {
 		runtime.UnlockOSThread()
 		b.locked = false
 	}
+}
+
+func (b *Backend) frameError() error {
+	if b.err != nil {
+		return b.err
+	}
+
+	return b.drawErr
+}
+
+// Keep the first GL failure until the next frame, even after glGetError clears it.
+func (b *Backend) checkGL(what string) error {
+	if code := b.gl.getError(); code != glNoError && b.drawErr == nil {
+		b.drawErr = fmt.Errorf("gl: %s: 0x%04X", what, code)
+	}
+
+	return b.drawErr
 }
 
 // init builds the program, buffer and blank texture, then the fixed state.
@@ -451,6 +476,7 @@ func (b *Backend) beginFrame(w, h int) {
 
 		return
 	}
+	b.drawErr = nil
 	b.batch.Begin(w, h)
 	b.resize(w, h)
 	if b.err != nil {
@@ -575,12 +601,12 @@ func (b *Backend) readRGBA() ([]byte, error) {
 	raw := b.readBuf[:n]
 	b.gl.bindFramebuffer(glFramebuffer, b.fb)
 
-	for i := 0; i < 4 && b.gl.getError() != glNoError; i++ {
-		// drain stale errors so the readback check below is meaningful
+	if err := b.checkGL("before frame readback"); err != nil {
+		return nil, err
 	}
 	b.gl.readPixels(0, 0, int32(b.fw), int32(b.fh), glRGBA, glUnsignedByte, raw)
-	if code := b.gl.getError(); code != glNoError {
-		return nil, fmt.Errorf("gl: read pixels: 0x%04X", code)
+	if err := b.checkGL("read pixels"); err != nil {
+		return nil, err
 	}
 
 	return raw, nil

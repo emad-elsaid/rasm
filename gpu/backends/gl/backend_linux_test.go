@@ -630,6 +630,25 @@ func TestBackend_ReadFrame(t *testing.T) {
 		}
 	}
 	require.NotZero(t, have, "GL must keep the underline flag, as software does")
+
+	t.Run("PendingDrawError", func(t *testing.T) {
+		back := headlessBackend(t, Config{Width: w, Height: h})
+		defer back.Close()
+		parityScene(back.Sink())
+		getError := back.gl.getError
+		back.gl.getError = func() uint32 {
+			back.gl.getError = getError
+
+			return 0x0502
+		}
+		px := make([]uint32, parityW*parityH)
+		err := back.ReadFrame(px)
+		require.ErrorContains(t, err, "0x0502")
+		require.ErrorIs(t, back.ReadFrame(px), err)
+
+		parityScene(back.Sink())
+		require.NoError(t, back.ReadFrame(px))
+	})
 }
 
 // TestBackend_SurfaceAttached checks the surface contract on a headless

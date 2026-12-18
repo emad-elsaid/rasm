@@ -79,17 +79,14 @@ func (b *Backend) newTexture(nearest bool) uint32 {
 	return t
 }
 
-// uploadError drains stale errors, runs up and reports a GL error it raised.
+// Preserve pending draw errors even when an upload caller falls back.
 func (b *Backend) uploadError(what string, up func()) error {
-	for i := 0; i < 4 && b.gl.getError() != glNoError; i++ {
-		// stale errors would be blamed on this upload
+	if err := b.checkGL("before texture upload"); err != nil {
+		return err
 	}
 	up()
-	if code := b.gl.getError(); code != glNoError {
-		return fmt.Errorf("gl: %s: 0x%04X", what, code)
-	}
 
-	return nil
+	return b.checkGL(what)
 }
 
 // uploadRGBA uploads top-down RGBA8 rows and keeps row 0 at v = 0.
@@ -210,9 +207,6 @@ func (b *Backend) cachedImage(e *imageEntry, img *gpu.Pixmap, volatile bool) int
 			return -1
 		}
 		if err := b.uploadRGBA(e.tex, data, img.W, img.H); err != nil {
-			// never draw the stale pixels of the previous upload
-			b.uploadErr = err
-
 			return -1
 		}
 	}

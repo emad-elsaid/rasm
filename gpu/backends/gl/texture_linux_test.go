@@ -22,3 +22,19 @@ func TestBackend_ImageSlot(t *testing.T) {
 	require.Equal(t, -1, back.imageSlot(img, 0))
 	require.NoError(t, back.err)
 }
+
+func TestBackend_UploadError(t *testing.T) {
+	b := headlessBackend(t, Config{Width: parityW, Height: parityH})
+	defer b.Close()
+	parityScene(b.Sink())
+	getError := b.gl.getError
+	b.gl.getError = func() uint32 { return 0x0502 }
+	err := b.uploadError("test", func() { t.Fatal("upload should not run") })
+	b.gl.getError = getError
+	require.ErrorContains(t, err, "0x0502")
+	px := make([]uint32, parityW*parityH)
+	require.ErrorIs(t, b.ReadFrame(px), err)
+
+	parityScene(b.Sink())
+	require.NoError(t, b.ReadFrame(px))
+}

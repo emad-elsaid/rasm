@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Go 1.27.4 or newer (the minimum in `go.mod`).
+- Go 1.27.5 or newer (the minimum in `go.mod`).
 - Linux for a native window: X11/XWayland, or a Wayland compositor.
 - A browser with `GOOS=js GOARCH=wasm` for the canvas host.
 - No C compiler, CMake or cgo.

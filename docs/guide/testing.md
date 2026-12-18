@@ -64,19 +64,62 @@ keysym, mods)` and `ctx.Wheel(x, y, delta, mods)` cover the rest.
 
 Use `scripts/test` from the repository root with Bash and `jq`. It disables
 test caching, prints skipped test names and reasons, and fails on Go failures,
-Vulkan validation errors, no passing tests or unexpected skips.
+GPU validation errors, no passing tests or unexpected skips.
 
 ```bash
 scripts/test --headless ./...   # report skips without requiring a display
+scripts/test --gpu              # strict offscreen Vulkan and OpenGL validation
 scripts/test --live             # strict desktop, app, host and GPU checks
 scripts/test ./gpu/backends/vulkan -run '^TestNewWithConfig$/^ValidationOptIn$'
 ```
 
-The live run requires X11, Wayland and the Khronos Vulkan validation layer
-(`vulkan-validation-layers` on Arch, `vulkan-validationlayers` on Ubuntu).
-It enables `BUI_LIVE_X11=1` and Vulkan validation. Keep the display awake.
 Headless success covers only executed tests. Check skip reasons, address
 missing prerequisites and rerun the affected tests in strict mode.
+
+## Linux GPU validation
+
+The Linux backend tests require shader tools, a Vulkan 1.3 device, the Khronos
+validation layer and EGL/GLES with `GL_KHR_debug`. Software Mesa works for
+offscreen validation. Missing validators fail even in the headless test suite.
+
+```bash
+# Arch
+sudo pacman -S --needed jq shaderc spirv-tools glslang vulkan-validation-layers mesa vulkan-swrast
+# Ubuntu
+sudo apt install jq glslc spirv-tools glslang-tools vulkan-validationlayers mesa-vulkan-drivers libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri
+```
+
+Both GPU commands verify that the Vulkan layer reports synchronization checks
+as active and that the GL debug queue delivers a probe. They check the GL
+program against driver state, link the GLES shaders with `glslangValidator`,
+validate embedded Vulkan binaries with `spirv-val` and compare recompiled
+shader assembly, allowing reordered decorations. Use the scripts to detect
+driver errors printed outside Go assertions.
+
+`--gpu` excludes DRM device and DMA-BUF export tests. `--live` includes them
+and requires X11, Wayland, DMA-BUF support and an awake display. It sets
+`BUI_LIVE_X11=1`. Both modes require every selected test to run.
+
+### GitHub Actions desktop checks
+
+Every push and pull request runs `scripts/virtual-desktop -race`. Xvfb supplies
+an X11 display. Sway runs inside it and supplies a Wayland seat, pointer and
+compositor. The drag test uses `swaymsg` on that private socket to press the
+pointer button and waits for the compositor to accept the drag.
+Mesa renders OpenGL with LLVMpipe and Vulkan with Lavapipe.
+The job requires both X11 presenters, Wayland Vulkan readback and the shared
+memory fallback. Missing displays, validators and unexpected skips fail the job.
+
+To reproduce on Ubuntu, install `xvfb xauth sway wayland-utils` alongside the
+GPU packages above. On Arch, install `xorg-server-xvfb xorg-xauth sway wayland-utils`.
+
+The virtual job excludes physical DRM devices, DMA-BUF export, modifier
+negotiation with real hardware and zero-copy presentation. Its summary
+reports when native coverage did not run. To automate native checks, register
+a dedicated Linux Actions runner with the `bui-gpu` label and set the repository
+variable `BUI_GPU_RUNNER=true`. Run the service in an active desktop session
+with access to X11, Wayland, `/dev/dri` and `/dev/udmabuf`. The hardware job
+runs `scripts/test --live` on pushes to `main` only.
 
 ## Record and replay interactions
 

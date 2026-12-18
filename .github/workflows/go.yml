@@ -85,13 +85,11 @@ jobs:
       - name: gofmt
         run: test -z "$(gofmt -l .)"
       - run: go mod tidy -diff
-      - name: Require Vulkan validation on Mesa
+      - name: Install rendering dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y mesa-vulkan-drivers vulkan-validationlayers
-          export VK_DRIVER_FILES=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
-          test -f "$VK_DRIVER_FILES"
-          scripts/test ./gpu/backends/vulkan -run '^TestNewWithConfig$/^ValidationOptIn$'
+          sudo apt-get install -y mesa-vulkan-drivers vulkan-validationlayers glslc spirv-tools glslang-tools \
+            libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri jq fonts-noto-cjk fonts-noto-color-emoji
       - run: scripts/test --headless ./...
       - run: scripts/test --headless -race ./...
       - run: scripts/test --headless -tags noanim ./...
@@ -105,6 +103,55 @@ jobs:
         with:
           name: coverage
           path: coverage.out
+
+  desktop:
+    name: X11 + Wayland / software Vulkan + OpenGL
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install virtual displays and validators
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth sway wayland-utils jq mesa-vulkan-drivers vulkan-validationlayers \
+            glslc spirv-tools glslang-tools libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri
+      - name: Exercise both window systems and GPU APIs
+        shell: bash
+        run: |
+          echo '### Xvfb + Sway / Lavapipe + LLVMpipe' >> "$GITHUB_STEP_SUMMARY"
+          scripts/virtual-desktop -race | tee "$RUNNER_TEMP/desktop.log"
+      - name: Report desktop coverage
+        if: always()
+        run: |
+          if test -f "$RUNNER_TEMP/desktop.log"; then
+            grep '^Tests and subtests:' "$RUNNER_TEMP/desktop.log" >> "$GITHUB_STEP_SUMMARY" || true
+          fi
+          echo 'Physical GPU, DRM, DMA-BUF export and zero-copy require the separate hardware job.' >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$HARDWARE" != true || "$GITHUB_EVENT_NAME" != push || "$GITHUB_REF" != refs/heads/main ]]; then
+            echo '::warning::Hardware coverage not run. Virtual display results do not verify physical GPU buffer sharing.'
+            echo '**Hardware coverage: NOT RUN.**' >> "$GITHUB_STEP_SUMMARY"
+          fi
+        env:
+          HARDWARE: ${{ vars.BUI_GPU_RUNNER }}
+
+  hardware:
+    name: Native GPU / DRM + DMA-BUF zero-copy
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.BUI_GPU_RUNNER == 'true'
+    runs-on: [self-hosted, linux, bui-gpu]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Check native presentation and buffer sharing
+        shell: bash
+        run: scripts/test --live | tee -a "$GITHUB_STEP_SUMMARY"
 
   vuln:
     runs-on: ubuntu-latest

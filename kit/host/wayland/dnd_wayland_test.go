@@ -5,8 +5,11 @@
 package wayland
 
 import (
+	"os"
+	"os/exec"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
@@ -179,12 +182,35 @@ func TestWindow_DragStart(t *testing.T) {
 		require.False(t, w.DragStart("x", nil), "start_drag needs an input serial")
 	})
 
-	// TestWaylandDragLive can only start a real drag after a real press: the
-	// compositor needs the serial of an input event, which no test can fake.
 	t.Run("WaylandDragLive", func(t *testing.T) {
 		liveHost(t)
 		if g.dataDevice == nil {
 			t.Skip("no wl_data_device")
+		}
+		if socket := os.Getenv("BUI_SWAY_TEST_SOCKET"); socket != "" {
+			win, rec := newInputWindow(t)
+			cursor := func(action string) {
+				out, err := exec.Command("swaymsg", "-s", socket, "seat seat0 cursor "+action).CombinedOutput()
+				require.NoError(t, err, "%s", out)
+			}
+			wait := func(condition func() bool) {
+				deadline := time.Now().Add(liveWait)
+				for !condition() {
+					require.True(t, time.Now().Before(deadline), "timed out waiting for drag input")
+					win.Pump()
+					time.Sleep(time.Millisecond)
+				}
+			}
+			wait(func() bool { return win.frameCB == nil })
+			cursor("set 512 384")
+			cursor("press button1")
+			defer cursor("release button1")
+			wait(func() bool { return rec.press > 0 })
+			require.True(t, win.DragStart("hello", []string{"file:///tmp/a"}))
+			cursor("move 1 0")
+			wait(func() bool { return g.drag != nil && g.drag.win == win })
+
+			return
 		}
 		ctx := kit.NewContext(column.New(column.Opt{}))
 		win, err := NewWindow("drag test", ctx, 32, 32)

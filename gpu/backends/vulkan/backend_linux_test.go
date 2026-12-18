@@ -9,9 +9,10 @@ package vulkan
 
 import (
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"unsafe"
 
@@ -349,15 +350,11 @@ func checkParityProbes(t *testing.T, got, want []uint32) {
 }
 
 func TestNewWithConfig(t *testing.T) {
-	// TestValidationOptIn enables the optional validation layer: with the layer
-	// installed the instance reports it and renders; without it the request is
-	// skipped, not an error.
 	t.Run("ValidationOptIn", func(t *testing.T) {
-		back := headlessBackend(t, Config{Validation: true})
+		back, err := NewWithConfig(Config{Validation: true})
+		require.NoError(t, err, "Vulkan validation requires a Vulkan device")
 		defer back.Close()
-		if !back.Info().Validation {
-			t.Skip("VK_LAYER_KHRONOS_validation is not installed")
-		}
+		require.True(t, back.Info().Validation, "VK_LAYER_KHRONOS_validation is required")
 		parityScene(back.Sink())
 		px := make([]uint32, parityW*parityH)
 		require.NoError(t, back.ReadFrame(px))
@@ -788,19 +785,32 @@ func alphaScene(s gpu.Sink) {
 }
 
 func TestBackend_InitSink(t *testing.T) {
-	if _, err := exec.LookPath("glslc"); err != nil {
-		t.Skip("glslc not installed")
-	}
-
 	for _, n := range []string{"vert", "frag"} {
 		out := filepath.Join(t.TempDir(), n+".spv")
-		require.NoError(t, exec.Command("glslc", "--target-env=vulkan1.1", "-O", "-o", out, "shaders/sink."+n).Run())
-		got, err := os.ReadFile(out)
-		require.NoError(t, err)
-		want, err := os.ReadFile("shaders/sink_" + n + ".spv")
-		require.NoError(t, err)
-		require.Equal(t, want, got, n)
+		log, err := exec.Command("glslc", "--target-env=vulkan1.1", "-O", "-o", out, "shaders/sink."+n).CombinedOutput()
+		require.NoError(t, err, "%s", log)
+		require.Equal(t, shaderAssembly(t, "shaders/sink_"+n+".spv"), shaderAssembly(t, out), n)
 	}
+}
+
+func shaderAssembly(t *testing.T, path string) []string {
+	t.Helper()
+	out, err := exec.Command("spirv-dis", "--raw-id", path).Output()
+	require.NoError(t, err)
+	lines := strings.Split(string(out), "\n")
+	start := 0
+
+	// Shaderc versions emit equivalent decorations in different orders.
+	for i, line := range lines {
+		op := strings.TrimSpace(line)
+		if strings.HasPrefix(op, "OpDecorate ") || strings.HasPrefix(op, "OpMemberDecorate ") {
+			continue
+		}
+		slices.Sort(lines[start:i])
+		start = i + 1
+	}
+
+	return lines
 }
 
 func headlessBackend(t *testing.T, cfg Config) *Backend {

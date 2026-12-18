@@ -273,7 +273,10 @@ func waitBufFree(t *testing.T, win *Window, i int) {
 		if time.Now().After(deadline) {
 			t.Fatalf("buffer %d never released", i)
 		}
-		win.Pump()
+		// Pump would let a configure redraw reclaim the buffer before the test sees its release.
+		win.host.turnMu.Lock()
+		win.host.processQueue()
+		win.host.turnMu.Unlock()
 		time.Sleep(2 * time.Millisecond)
 	}
 }
@@ -309,17 +312,10 @@ func TestWindow_RenderNow(t *testing.T) {
 	require.NoError(t, err)
 	defer win.Free()
 	win.Show()
-	waitFrames(t, win, 1)
-
-	for range 20 {
-		win.Pump()
-		time.Sleep(5 * time.Millisecond)
-	}
-	win.host.turnMu.Lock()
-	for i := range win.bufs {
-		win.bufs[i].busy = true
-	}
-	win.host.turnMu.Unlock()
+	// Submit both buffers before dispatching any release events.
+	win.RenderNow()
+	win.RenderNow()
+	require.True(t, win.bufs[0].busy && win.bufs[1].busy)
 
 	before := win.Frames()
 	child.Text = "B"
@@ -329,10 +325,8 @@ func TestWindow_RenderNow(t *testing.T) {
 
 	win.mu.Lock()
 	require.True(t, win.renderPending)
-	buf := win.bufs[1].buffer
 	win.mu.Unlock()
 
-	win.host.bufferRelease(win, buf)
 	waitFrames(t, win, before+1)
 }
 

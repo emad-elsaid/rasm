@@ -16,6 +16,8 @@ no upstream tracking, sibling checkout, file mapping or parity requirement.
 go build ./...        # build everything
 scripts/test --headless ./...        # reports every skip; requires bash and jq
 scripts/test --headless -race ./...
+scripts/test --gpu                   # strict offscreen GL and Vulkan validation
+scripts/virtual-desktop -race        # hosted Xvfb + Sway presentation checks
 scripts/test --live                  # strict display and GPU correctness checks
 go test -run '^$' -bench . -benchmem ./kit ./gpu/backends/vulkan ./kit/host/wayland
 go vet ./...          # lints
@@ -26,7 +28,8 @@ go run ./cmd/inspector # inspect a tree and step through a transition
 
 ## Verification policy
 
-- Use `scripts/test ./package -run TestName` for strict checks. Skips, zero passing tests and Vulkan validation errors fail verification. Packages without tests are not skipped tests.
+- Use `scripts/test ./package -run TestName` for strict checks. Skips, zero passing tests and GPU validation errors fail verification. Packages without tests are not skipped tests.
+- Run `scripts/test --gpu` for rendering changes and `scripts/test --live` for native presentation. Missing validators are failures; see `docs/guide/testing.md` for packages.
 - Headless results cover only executed tests. Inspect every skip reason. Report blocked coverage promptly with the exact prerequisite, even when the command succeeds.
 - Retry safe opt-in checks and use available displays for live verification. Resolve local setup issues where possible. If installation or user action is required, ask explicitly with the package or command, then rerun the blocked checks.
 - Report passed, failed and skipped counts with scope. Never describe skipped checks as verified. Update session summaries after retries.

@@ -12,9 +12,9 @@ in this repository, using `AGENTS.md` for project conventions.
 
 ## Tests
 
-- Widget and raster tests are headless. Host integration tests may use an
-  available display. Run `env -u DISPLAY -u WAYLAND_DISPLAY go test ./...`
-  for the display-free suite.
+- Run `scripts/test --headless ./...` for the display-free suite and inspect skips.
+- For rendering changes, run `scripts/test --gpu` and `scripts/test --live`.
+  See [Linux GPU validation](./testing.md#linux-gpu-validation) for prerequisites.
 - Golden pixel tests: hash the frame buffer, keep the hash inline.
 - Interaction tests: synthetic input on a context.
 - Table-driven subtests with `testify/require`.

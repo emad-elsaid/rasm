@@ -5,7 +5,7 @@ It lays out a widget tree, dispatches input and draws through software or GPU ba
 
 ## Quick start
 
-Use Go 1.27.4 or newer. In a Go module, run
+Use Go 1.27.5 or newer. In a Go module, run
 `go get github.com/emad-elsaid/bui-go`, save this as `main.go`, then run `go run .`:
 
 ```go

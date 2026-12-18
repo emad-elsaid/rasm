@@ -5,10 +5,33 @@ set -euo pipefail
 mode=strict
 case "${1:-}" in
   --headless) shift; mode=headless; unset DISPLAY WAYLAND_DISPLAY ;;
-  --live) shift; export BUI_LIVE_X11=1
+  --gpu|--live|--virtual)
+    mode=${1#--}
+    shift
+    for tool in glslc spirv-dis spirv-val glslangValidator; do
+      command -v "$tool" >/dev/null || { echo "Required GPU validator missing: $tool (see docs/guide/testing.md)" >&2; exit 1; }
+    done
     export VK_INSTANCE_LAYERS="VK_LAYER_KHRONOS_validation${VK_INSTANCE_LAYERS:+:$VK_INSTANCE_LAYERS}"
-    set -- "$@" ./kit/host/x11 ./kit/host/wayland ./gpu/backends/gl ./gpu/backends/vulkan \
-      ./kit/app ./kit/host ./cmd/regiondemo ;;
+    export VK_LAYER_SETTINGS_PATH="$PWD/scripts" MESA_DEBUG=context
+    if [[ $mode != gpu ]]; then
+      export BUI_LIVE_X11=1
+      set -- "$@" ./kit/host/x11 ./kit/host/wayland ./kit/app ./kit/host ./cmd/regiondemo
+    else
+      unset DISPLAY WAYLAND_DISPLAY
+      echo "Offscreen GPU checks only; run scripts/test --live for DMA-BUF, DRM and window presentation."
+    fi
+    if [[ $mode != live ]]; then
+      hardware='^TestBackend_(DmabufFormats|ReadDmabufImage|NewDmabufImages|UseDmabufImage|DrmDevices)$'
+      if [[ $mode == virtual ]]; then
+        : "${BUI_SWAY_TEST_SOCKET:?Run scripts/virtual-desktop to start a private compositor}"
+        hardware+='|^TestHostState_(DmabufFormats|DmabufCreate)$/^WaylandDmabuf(Discovery|Buffer)Live$'
+        hardware+='|^TestWindow_GPUZeroCopy$/^WaylandZeroCopy(Alpha|ResizeLoop|ScaleChange|CloseCleansUp)?Live$'
+        hardware+='|^TestWindow_GPUZeroCopy$/^WaylandZeroCopyFallbacksLive$/^(probe_fails|first_modifier|Vulkan_)'
+        echo "Virtual desktop: hardware DRM, DMA-BUF export and zero-copy paths are outside this run."
+      fi
+      set -- -skip "$hardware" "$@"
+    fi
+    set -- "$@" ./gpu/backends/gl ./gpu/backends/vulkan ;;
 esac
 if (($# == 0)); then set -- ./...; fi
 
@@ -21,6 +44,25 @@ if ((status != 0)); then
 fi
 
 jq -sr --arg mode "$mode" '
+  def desktop: $mode == "live" or $mode == "virtual";
+  def gpu: desktop or $mode == "gpu";
+  def passed($suffix): any(.Action == "pass" and ((.Package + "/" + .Test) | endswith($suffix)));
+  ((if gpu then [
+    "/gl/TestGlAPI_BuildProgram/GLSL", "/gl/TestGlAPI_BuildProgram/Driver",
+    "/vulkan/TestBackend_InitSink", "/vulkan/TestBackend_ShaderModule/vertex",
+    "/vulkan/TestBackend_ShaderModule/fragment", "/vulkan/TestNewWithConfig/ValidationOptIn"
+  ] else [] end) + (if desktop then [
+    "/x11/TestWindow_Present/LiveX11GLPresent", "/x11/TestWindow_Present/LiveX11VulkanPresent",
+    "/wayland/TestWindow_Vulkan/WaylandVulkanLive", "/wayland/TestHostState_Present",
+    "/wayland/TestWindow_DragStart/WaylandDragLive",
+    "/wayland/TestWindow_GPUZeroCopy/WaylandZeroCopyFallbacksLive/BUI_WAYLAND_DMABUF=0"
+  ] else [] end) + (if $mode == "live" then [
+    "/vulkan/TestBackend_ReadDmabufImage", "/vulkan/TestBackend_DrmDevices",
+    "/wayland/TestWindow_GPUZeroCopy/WaylandZeroCopyLive",
+    "/wayland/TestHostState_DmabufCreate/WaylandDmabufBufferLive"
+  ] else [] end)) as $required |
+  . as $events |
+  [$required[] as $name | select($events | passed($name) | not) | $name] as $missing |
   ([.[] | select(.Test and .Action == "pass")] | length) as $passed |
   ([.[] | select(.Test and .Action == "fail")] | length) as $failed |
   ([.[] | select(.Test)] | group_by(.Package,.Test)) as $groups |
@@ -28,14 +70,22 @@ jq -sr --arg mode "$mode" '
     ([.[] | .Output? // empty | select(test("^\\s+.*\\.go:[0-9]+:"))] | last // "no reason given") as $reason |
     "SKIP \(.[0].Package)/\(.[0].Test): \($reason | gsub("^\\s+|\\s+$";""))"
   ] as $skips |
-  [.[] | .Output? // empty | select(test("Validation Error:|vulkan error "))] as $errors |
+  def probe: .Test == "TestGlAPI_BuildProgram/Driver" and
+    ((.Output // "") | test("^Mesa: (User )?error: GL_INVALID_ENUM in glEnable\\(0xffffffff\\)$"; "i"));
+  [.[] | select(probe | not) | .Output? // empty |
+    select(test("Validation Error:|vulkan error |SYNC-HAZARD-|Mesa: error:|Mesa: User error:|GL_INVALID_|GL_OUT_OF_MEMORY"))] as $errors |
   [.[] | select(.Output == "testing: warning: no tests to run\n") | .Package] as $empty |
   ($skips[] | if env.GITHUB_ACTIONS then "::warning::" + . else . end), $errors[],
   "Tests and subtests: \($passed) passed, \($failed) failed, \($skips|length) skipped, \($errors|length) validation errors",
-  if $passed == 0 then error("no tests passed")
-  elif $mode == "strict" and ($empty|length) > 0 then error("no matching tests in \($empty|join(", "))")
-  elif ($errors|length) > 0 then error("Vulkan validation failed")
-  elif ($skips|length) > 0 and $mode == "strict" then error("incomplete verification")
+  if $failed > 0 then error("test failures")
+  elif $passed == 0 then error("no tests passed")
+  elif $mode != "headless" and ($empty|length) > 0 then error("no matching tests in \($empty|join(", "))")
+  elif ($errors|length) > 0 then error("GPU validation failed")
+  elif ($missing|length) > 0 then error("required GPU checks did not pass: \($missing|join(", "))")
+  elif gpu and (any(.Test == "TestNewWithConfig/ValidationOptIn" and
+    ((.Output // "") | test("  - Synchronization|Current Enables: .*VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION"))) | not)
+    then error("Khronos synchronization validation not confirmed; check vulkan-validation-layers")
+  elif ($skips|length) > 0 and $mode != "headless" then error("incomplete verification")
   else empty end
 ' "$log"
 exit "$status"

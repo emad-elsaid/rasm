@@ -4,7 +4,7 @@ This tutorial builds a small interactive app one step at a time. It introduces
 the library's usual path: create widgets, arrange them in a tree, respond to
 callbacks, and run the app.
 
-You need Go 1.27.4 or newer. A native window needs Linux with X11/XWayland or
+You need Go 1.27.5 or newer. A native window needs Linux with X11/XWayland or
 Wayland; the live example below also runs in the browser.
 
 ## 1. Create the module

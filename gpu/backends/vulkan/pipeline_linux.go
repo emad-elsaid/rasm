@@ -74,7 +74,7 @@ func (b *Backend) createRenderPass(final uint32) (uint64, error) {
 			SrcSubpass:    vkSubpassExternal,
 			DstSubpass:    0,
 			SrcStageMask:  vkPipelineStageAllCommands,
-			DstStageMask:  vkPipelineStageAllCommands,
+			DstStageMask:  vkPipelineStageColorOutput,
 			SrcAccessMask: vkAccessMemoryWrite,
 			DstAccessMask: vkAccessColorAttachmentWrite,
 		},
