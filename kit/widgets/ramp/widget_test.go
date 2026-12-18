@@ -8,6 +8,8 @@ import (
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/coretest"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/stretchr/testify/require"
 )
 
@@ -126,7 +128,7 @@ func checkRampRemoval(t *testing.T, ramp *Ramp) {
 func TestRampCount(t *testing.T) {
 	kit.SetScale(1)
 	ramp := New()
-	ramp.X, ramp.Y, ramp.W, ramp.H = 10, 20, 200, 60
+	ramp.X, ramp.Y, ramp.W, ramp.H = 10, 20, 201, 60
 
 	// kit.Ctrl+click adds a stop at the pointer and starts dragging it
 	require.Equal(t, 1, ramp.Press(&kit.InputEvent{X: 110, Mods: kit.Ctrl}))
@@ -154,6 +156,74 @@ func TestRampCount(t *testing.T) {
 	// kit.Ctrl+Delete is not a removal
 	require.Zero(t, ramp.Key(&kit.InputEvent{Keysym: "Delete", Mods: kit.Ctrl}))
 	require.Equal(t, 2, RampCount(ramp))
+}
+
+func TestRamp_Press(t *testing.T) {
+	kit.SetScale(1)
+	t.Run("drag new stop away from endpoint", func(t *testing.T) {
+		ramp := New()
+		s := coretest.New(column.New(column.Opt{}, ramp), 320, 100)
+		defer s.Close()
+		s.Frame()
+		x, y := ramp.X+ramp.W-1, ramp.Y+5
+		s.Click(x, y, kit.Ctrl)
+		s.Press(x, y, 0)
+		s.Motion(x-10, y, 0)
+		s.Motion(x-1, y, 0)
+		s.Release(x-1, y, 0)
+		require.Equal(t, 2, ramp.Active())
+		pos, _, _ := RampGet(ramp, 1)
+		require.Equal(t, float32(1), pos)
+		moved, _, _ := RampGet(ramp, 2)
+		require.InDelta(t, 1-1/float64(ramp.W-1), moved, 1e-6)
+	})
+
+	for _, edge := range []string{"left", "right"} {
+		t.Run(edge, func(t *testing.T) {
+			ramp := New()
+			s := coretest.New(column.New(column.Opt{Padding: 16}, ramp), 320, 100)
+			defer s.Close()
+			s.Frame()
+			x, step, stop := ramp.X, 1, 0
+			if edge == "right" {
+				x, step, stop = ramp.X+ramp.W-1, -1, 1
+			}
+			y := ramp.Y + 5
+			s.Click(x+step, y, kit.Ctrl)
+			pos, _, _ := RampGet(ramp, 2)
+			require.InDelta(t, float64(x+step-ramp.X)/float64(ramp.W-1), pos, 1e-6)
+
+			s.Click(x, y, 0)
+			require.Equal(t, stop, ramp.Active())
+			require.Greater(t, lum(s.Frame(), x, y), 700)
+			s.Click(x+step, y, 0)
+			require.Equal(t, 2, ramp.Active())
+			require.Greater(t, lum(s.Frame(), x+step, y), 700)
+		})
+	}
+
+	ramp := New()
+	s := coretest.New(column.New(column.Opt{Padding: 16}, ramp), 320, 100)
+	defer s.Close()
+	frame := s.Frame()
+
+	y := ramp.Y + bandH(s.Ctx.RD) + 7
+
+	x := frame.Width() - 1
+	for x >= ramp.X+ramp.W/2 && lum(frame, x, y) < 700 {
+		x--
+	}
+	require.Greater(t, x, ramp.X+ramp.W/2, "find the white end marker")
+	s.Click(x, y, 0)
+	require.Equal(t, 1, ramp.Active())
+
+	s.Press(x, y, 0)
+	to := ramp.X + ramp.W/4
+	s.Motion(to, y, 0)
+	s.Release(to, y, 0)
+	pos, _, _ := RampGet(ramp, 1)
+	require.InDelta(t, float64(to-ramp.X)/float64(ramp.W-1), pos, 1e-6)
+	require.Greater(t, lum(s.Frame(), to, ramp.Y+5), 700, "active stop follows the pointer")
 }
 
 func TestRamp_Draw(t *testing.T) {

@@ -26,12 +26,15 @@ func New() *Ramp {
 	return w
 }
 
-// WidgetInfo reserves overhang for the draggable stop handles.
+// WidgetInfo enables selection and dragging of color stops.
 func (*Ramp) WidgetInfo() kit.Metadata {
-	return kit.Metadata{Name: "ramp", A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive | kit.ClsDrags, Overhang: 0.28}
+	return kit.Metadata{Name: "ramp", A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive | kit.ClsDrags}
 }
 
-const rampMax = 32
+const (
+	rampMax      = 32
+	handleRadius = 0.28
+)
 
 const (
 	interpLinear   = iota // linear
@@ -155,7 +158,7 @@ func bandH(rd *kit.Renderer) int {
 }
 
 func rampPosAt(n *Ramp, x int) float32 {
-	return kit.ClampF(float32(x-n.X)/float32(max(1, n.W)), 0, 1)
+	return kit.ClampF(float32(x-n.X)/float32(max(1, n.W-1)), 0, 1)
 }
 
 // Press selects the nearest stop or inserts one on Ctrl-click.
@@ -168,8 +171,8 @@ func (n *Ramp) Press(e *kit.InputEvent) int {
 		return 1
 	}
 
-	best := 0
-	for i := 1; i < d.n; i++ {
+	best := d.active
+	for i := range d.n {
 		if kit.FAbs(d.pos[i]-pos) < kit.FAbs(d.pos[best]-pos) {
 			best = i
 		}
@@ -237,36 +240,47 @@ func (n *Ramp) Draw(rd *kit.Renderer) {
 			float32(bh), c0, c1, c1, c0)
 	}
 	colorplot.Outline(rd, kit.R(n.X, n.Y, n.W, bh), rd.Theme.Regular.Outline)
-	uu := float32(rd.Unit())
+	ts := handleRadius * float32(rd.Unit())
+	rd.ClipPush(n.X, n.Y, n.W, n.H)
+	defer rd.ClipPop()
 	order := rampSorted(d)
 
-	for k := range d.n {
-		i := order[k]
-		sx := kit.FloorF(float32(n.X) + d.pos[i]*float32(n.W) + 0.5)
-		active := i == d.active
-		dark := [4]float32{0, 0, 0, 0.6}
-		white := [4]float32{1, 1, 1, 1}
-		black := [4]float32{0, 0, 0, 0.8}
-		rd.FillF(sx-1, float32(n.Y), 3, float32(bh), dark)
-		if active {
-			rd.FillF(sx, float32(n.Y), 1, float32(bh), white)
-		} else {
-			rd.FillF(sx, float32(n.Y), 1, float32(bh), black)
+	for _, i := range order[:d.n] {
+		if i != d.active {
+			drawStop(n, rd, i, bh, ts)
 		}
-		ty := float32(n.Y+bh) + 1
-		ts := 0.28 * uu
-		frame := [4]float32{0.1, 0.1, 0.1, 1}
-		if active {
-			frame = [4]float32{1, 1, 1, 1}
-		}
-		rd.R.Polygon([][2]float32{
-			{sx - ts, ty + ts*1.6}, {sx + ts, ty + ts*1.6}, {sx, ty},
-		}, frame)
-		innerCol := [4]float32{d.col[i][0], d.col[i][1], d.col[i][2], 1}
-		rd.R.Polygon([][2]float32{
-			{sx - ts*0.55, ty + ts*1.35}, {sx + ts*0.55, ty + ts*1.35}, {sx, ty + ts*0.5},
-		}, innerCol)
 	}
+	if d.n > 0 {
+		drawStop(n, rd, d.active, bh, ts)
+	}
+}
+
+func drawStop(n *Ramp, rd *kit.Renderer, i, bh int, ts float32) {
+	d := &n.data
+	sx := float32(n.X + kit.IRound(d.pos[i]*float32(n.W-1)))
+	active := i == d.active
+	dark := [4]float32{0, 0, 0, 0.6}
+	white := [4]float32{1, 1, 1, 1}
+	black := [4]float32{0, 0, 0, 0.8}
+	rd.FillF(sx-1, float32(n.Y), 3, float32(bh), dark)
+	if active {
+		rd.FillF(sx, float32(n.Y), 1, float32(bh), white)
+	} else {
+		rd.FillF(sx, float32(n.Y), 1, float32(bh), black)
+	}
+	ty := float32(n.Y+bh) + 1
+	sx += 0.5
+	frame := [4]float32{0.1, 0.1, 0.1, 1}
+	if active {
+		frame = [4]float32{1, 1, 1, 1}
+	}
+	rd.R.Polygon([][2]float32{
+		{sx - ts, ty + ts*1.6}, {sx + ts, ty + ts*1.6}, {sx, ty},
+	}, frame)
+	innerCol := [4]float32{d.col[i][0], d.col[i][1], d.col[i][2], 1}
+	rd.R.Polygon([][2]float32{
+		{sx - ts*0.55, ty + ts*1.35}, {sx + ts*0.55, ty + ts*1.35}, {sx, ty + ts*0.5},
+	}, innerCol)
 }
 
 // SetInterpolation clamps the interpolation mode to the supported range.
