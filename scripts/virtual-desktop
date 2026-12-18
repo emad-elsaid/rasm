@@ -30,7 +30,7 @@ floating_minimum_size 1 x 1
 default_floating_border none
 for_window [shell="xdg_shell"] floating enable
 EOF
-sway -c "$XDG_RUNTIME_DIR/config" >"$XDG_RUNTIME_DIR/sway.log" 2>&1 &
+WAYLAND_DEBUG=server sway -c "$XDG_RUNTIME_DIR/config" >"$XDG_RUNTIME_DIR/sway.log" 2>&1 &
 pid=$!
 for i in {1..100}; do
   kill -0 "$pid" 2>/dev/null || break
@@ -41,7 +41,11 @@ for i in {1..100}; do
       ipc=("$XDG_RUNTIME_DIR"/sway-ipc.*.sock)
       [[ -S ${ipc[0]} ]] || continue
       export BUI_SWAY_TEST_SOCKET=${ipc[0]}
-      scripts/test --virtual "$@"
+      # Only one package may own input focus at a time.
+      if ! scripts/test --virtual -p 1 "$@"; then
+        tail -150 "$XDG_RUNTIME_DIR/sway.log" >&2
+        exit 1
+      fi
       exit 0
     fi
   done
