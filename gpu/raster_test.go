@@ -61,6 +61,42 @@ func TestPutCov(t *testing.T) {
 }
 
 func TestNewRaster(t *testing.T) {
+	t.Run("StreamAllocatesPixelsOnlyOnFallback", func(t *testing.T) {
+		r := NewRaster(100, 80)
+		r.AttachSink(&FuncSink{})
+		r.BeginFrame(160, 120)
+		r.FillRect(0, 0, 160, 120, [4]float32{1, 0, 0, 1})
+		r.EndFrame()
+		require.Nil(t, r.cpu)
+
+		r.DetachSink()
+		r.FillRect(0, 0, 1, 1, [4]float32{0, 1, 0, 1})
+		require.Equal(t, uint32(0x00ff00), r.Pixels()[0])
+		r.EndFrameRegion(0, 0, 1, 1)
+		require.Equal(t, [][4]int{{0, 0, 160, 120}}, r.Damage())
+		r.EndFrame()
+		require.Empty(t, r.Damage())
+	})
+
+	t.Run("SwitchingBackendsReleasesSoftwareFrames", func(t *testing.T) {
+		r := NewRaster(40, 30)
+		for range 3 {
+			r.BeginFrame(40, 30)
+			r.EndFrame()
+			require.NotNil(t, r.cpu)
+			r.AttachSink(&FuncSink{})
+			require.Nil(t, r.cpu)
+
+			for _, width := range []int{1920, 3840} {
+				r.BeginFrame(width, width*9/16)
+				r.Clear(0, 0, width, r.Height())
+				r.EndFrameRegion(0, 0, 20, 20)
+				require.Nil(t, r.cpu)
+			}
+			r.DetachSink()
+		}
+	})
+
 	t.Run("NewRasterClampsSize", func(t *testing.T) {
 		r := NewRaster(0, -5)
 		require.Equal(t, 1, r.Width())
@@ -320,6 +356,29 @@ func TestRaster_Clear(t *testing.T) {
 }
 
 func TestRaster_View(t *testing.T) {
+	t.Run("StreamRestoresParentClip", func(t *testing.T) {
+		r := NewRaster(80, 60)
+		dst := NewRaster(80, 60)
+		r.AttachSink(NewSoftwareBackend(dst).Sink())
+		r.BeginFrame(80, 60)
+		red := [4]float32{1, 0, 0, 1}
+		r.FillRect(0, 0, 10, 10, red)
+		v := r.View(0, 0, 20, 20)
+		v.FillRect(0, 0, 80, 60, red)
+		r.FillRect(40, 40, 10, 10, red)
+		r.EndFrame()
+		require.Zero(t, px(dst, 30, 30))
+		require.Equal(t, uint32(0xff0000), px(dst, 45, 45))
+	})
+
+	t.Run("StreamSharesLazyPixels", func(t *testing.T) {
+		r := NewRaster(80, 60)
+		r.AttachSink(&FuncSink{})
+		v := r.View(0, 0, 40, 30)
+		v.Pixels()[0] = 1
+		require.Equal(t, uint32(1), r.Pixels()[0])
+	})
+
 	r := NewRaster(100, 80)
 	red := [4]float32{1, 0, 0, 1}
 
@@ -525,6 +584,18 @@ func checkColorFrames(check func(string, *Raster)) {
 }
 
 func TestRaster_EndFrameRegion(t *testing.T) {
+	t.Run("SaturatingEdges", func(t *testing.T) {
+		r := NewRaster(8, 8)
+		r.EndFrame()
+		r.SetClip(1, 1, math.MaxInt, math.MaxInt)
+		r.FillRect(0, 0, 8, 8, [4]float32{1, 0, 0, 1})
+		r.EndFrameRegion(1, 1, math.MaxInt, math.MaxInt)
+		require.NotEmpty(t, r.Damage())
+		require.NotZero(t, r.Pixels()[63])
+		r.Clear(1, 1, math.MaxInt, math.MaxInt)
+		require.Zero(t, r.Pixels()[63])
+	})
+
 	r := NewRaster(300, 300)
 	red := [4]float32{1, 0, 0, 1}
 	r.EndFrame()

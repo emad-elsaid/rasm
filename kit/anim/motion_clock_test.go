@@ -140,7 +140,60 @@ func TestExit(t *testing.T) {
 	require.Equal(t, time.Duration(0), m.TotalTime())
 }
 
+type hiddenTarget struct {
+	testTarget
+	hidden bool
+}
+
+func (o *hiddenTarget) AnimationVisible() bool {
+	return !o.hidden
+}
+
 func TestTick(t *testing.T) {
+	t.Run("MixedTimeline", func(t *testing.T) {
+		resetAnimEngine()
+		defer Exit()
+		hidden, visible := &hiddenTarget{hidden: true}, &testTarget{}
+		v := linearVars(time.Second)
+		tl := Timeline(nil)
+		defer tl.Release()
+
+		for _, target := range []Target{hidden, visible} {
+			m := Tween(target, []Track{scalarTrack(PropX, 10)}, &v)
+			tl.Add(m, "0")
+			m.Release()
+		}
+		Tick(0)
+		Tick(200 * time.Millisecond)
+		require.Zero(t, hidden.V[0])
+		require.InDelta(t, 2, visible.V[0], 1e-6)
+		hidden.hidden = false
+		Tick(300 * time.Millisecond)
+		require.InDelta(t, 3, hidden.V[0], 1e-6)
+		hidden.hidden = true
+		Tick(time.Second)
+		require.False(t, Active())
+		require.InDelta(t, 10, hidden.V[0], 1e-6)
+	})
+
+	t.Run("HiddenTweenCreatedDuringTick", func(t *testing.T) {
+		resetAnimEngine()
+		defer Exit()
+		o := &hiddenTarget{hidden: true}
+		tl := Timeline(nil)
+		defer tl.Release()
+		tl.Call(func(*Motion, int) {
+			v := linearVars(time.Second)
+			Tween(o, []Track{scalarTrack(PropX, 10)}, &v).Release()
+		}, nil, "0.1")
+		Tick(0)
+		Tick(200 * time.Millisecond)
+		o.hidden = false
+		Tick(300 * time.Millisecond)
+		Tick(400 * time.Millisecond)
+		require.InDelta(t, 1, o.V[0], 1e-6)
+	})
+
 	t.Run("AnimTickReentrantUpdateCallback", func(t *testing.T) {
 		resetAnimEngine()
 		o := &testTarget{}

@@ -248,6 +248,17 @@ func TestTree_Key(t *testing.T) {
 }
 
 func TestTreeItem_Toggle(t *testing.T) {
+	t.Run("FifthColumn", func(t *testing.T) {
+		row := Item("Object", TreeItemOpts{})
+		ctx, tr := listRig(t, New([]*TreeItem{row}, Opt{
+			Columns: []string{"hide", "select", "render", "lock", "custom"},
+		}), 260, 200)
+		ctx.Layout()
+		tr.Press(&kit.InputEvent{X: treeColX(tr, 4) + kit.Unit()/2, Y: tr.RowY(0) + tr.RowHeight()/2})
+		require.True(t, row.Toggles["custom"])
+		require.False(t, row.Toggle(0))
+	})
+
 	t.Run("TreeHeadersColumnsAndToggles", func(t *testing.T) {
 		ctx, tr := listRig(t, New(nil, Opt{}), 240, 200)
 		root := Item("Object", TreeItemOpts{Icon: "OBJECT_DATA"})
@@ -474,8 +485,8 @@ func TestTree_IconsChanged(t *testing.T) {
 
 	tr.SetIconNames([]string{"A", "A", "B", "B"})
 	require.Equal(t, 2, tr.data.ncolumns)
-	require.Equal(t, kit.IconsLookup("A"), tr.data.columns[0])
-	require.Equal(t, kit.IconsLookup("B"), tr.data.columns[2])
+	require.Equal(t, kit.IconsLookup("A"), tr.ItemIconAt(0))
+	require.Equal(t, kit.IconsLookup("B"), tr.ItemIconAt(2))
 }
 
 func TestSetTreeViewRoots(t *testing.T) {

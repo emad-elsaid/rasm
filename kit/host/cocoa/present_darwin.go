@@ -6,6 +6,7 @@ package cocoa
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
@@ -39,7 +40,7 @@ func (g *graphics) load() error {
 
 // Present records a Metal submission or displays a software raster through Core Graphics.
 func (w *Window) Present(_ []kit.Rect, r *gpu.Raster) {
-	if !w.IsOpen() || r == nil || len(r.Pixels()) == 0 {
+	if !w.IsOpen() || r == nil || r.Width() == 0 || r.Height() == 0 {
 		return
 	}
 	defer pool()()
@@ -98,6 +99,7 @@ func (w *Window) render(full bool) {
 		return
 	}
 	w.drawing = true
+	start := time.Now()
 	defer pool()()
 	defer func() { w.drawing = false }()
 	w.pending.Store(false)
@@ -116,4 +118,5 @@ func (w *Window) render(full bool) {
 	if w.ctx.Animating() || (w.frame.Load() && w.cb.OnFrame != nil) {
 		w.Request()
 	}
+	w.pace(start)
 }

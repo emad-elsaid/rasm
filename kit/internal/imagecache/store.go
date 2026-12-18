@@ -5,14 +5,12 @@ package imagecache
 
 import (
 	"time"
+	"unsafe"
 
 	"github.com/emad-elsaid/bui-go/gpu/imbuf"
 )
 
-const (
-	defaultBudget = 256 << 20 // 256 MiB
-	maxEntries    = 65536
-)
+const defaultBudget = 256 << 20
 
 // Stats summarizes memory use, pending requests and decode activity.
 type Stats struct {
@@ -150,7 +148,9 @@ func (c *Store) FrameBegin() {
 	c.gen++
 
 	e := c.lruTail
-	for e != nil && (c.stats.Bytes > c.limit() || len(c.entries) > maxEntries) {
+
+	const entryBytes = int64(unsafe.Sizeof(entry{}) + unsafe.Sizeof(key{}))
+	for e != nil && c.stats.Bytes+int64(len(c.entries))*entryBytes > c.limit() {
 		prev := e.prev
 		if c.gen-e.used <= 1 {
 			break // LRU order: everything before it is newer

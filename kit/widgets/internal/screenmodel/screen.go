@@ -87,8 +87,6 @@ const (
 	aeBottomToTopLeft
 )
 
-const areaMaxAZones = 20
-
 type screenMoveData struct {
 	bigger, smaller, origval int
 	dirAxis                  int

@@ -18,18 +18,13 @@ type windowTimer struct {
 	fn  func()
 }
 
-// After schedules f on the loop after delay, returning nil if f is nil or no slot is free.
+// After schedules f on the loop after delay, returning nil if f is nil.
 func (w *Window) After(delay time.Duration, f func()) kit.Timer {
 	if f == nil {
 		return nil
 	}
 	w.mu.Lock()
 	idx := w.freeTimer()
-	if idx < 0 {
-		w.mu.Unlock()
-
-		return nil
-	}
 	w.nextHostTimer--
 	key := w.nextHostTimer
 	w.timers[idx] = windowTimer{id: key, due: time.Now().Add(max(0, delay)), fn: f}
@@ -54,7 +49,7 @@ func (t timerHandle) Stop() {
 	t.w.mu.Unlock()
 }
 
-// freeTimer returns a free slot (-1: none). Caller holds mu.
+// freeTimer reuses an idle slot or grows the timer list while mu is held.
 func (w *Window) freeTimer() int {
 	for i := range w.timers {
 		if w.timers[i].id == 0 {
@@ -62,18 +57,15 @@ func (w *Window) freeTimer() int {
 		}
 	}
 
-	return -1
+	w.timers = append(w.timers, windowTimer{})
+
+	return len(w.timers) - 1
 }
 
-// Timer schedules a one-shot event after delay and returns a positive ID or -1 if full.
+// Timer schedules a one-shot event after delay and returns its positive ID.
 func (w *Window) Timer(delay time.Duration) int {
 	w.mu.Lock()
 	idx := w.freeTimer()
-	if idx < 0 {
-		w.mu.Unlock()
-
-		return -1
-	}
 	id := w.nextTimer
 	w.nextTimer++
 	w.timers[idx] = windowTimer{id: id, due: time.Now().Add(max(0, delay))}
@@ -150,7 +142,7 @@ func (h *hostState) nextWait() time.Duration {
 			win.mu.Unlock()
 			continue
 		}
-		if win.renderPending && win.configured && win.frameCB == nil {
+		if win.frameReady() {
 			hold := win.holdUntil.Sub(now)
 			if hold <= 0 {
 				win.mu.Unlock()

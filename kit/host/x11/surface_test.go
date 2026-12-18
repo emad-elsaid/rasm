@@ -46,6 +46,10 @@ func TestWindow_Present(t *testing.T) {
 		require.True(t, back.SurfaceAttached())
 
 		compareGL(t, win, back, "first frame")
+		require.True(t, win.SetVSync(false))
+		win.RenderNow()
+		compareGL(t, win, back, "unpaced frame")
+		require.True(t, win.SetVSync(true))
 
 		// the EGL window surface follows ConfigureNotify and the FBO follows the
 		// stream's viewport; both must still match software
@@ -105,6 +109,11 @@ func TestWindow_Present(t *testing.T) {
 		require.True(t, back.SurfaceAttached())
 
 		compareVK(t, win, back, "first frame")
+		accepted := win.SetVSync(false)
+		require.Equal(t, !accepted, win.VSync())
+		win.RenderNow()
+		compareVK(t, win, back, "after pacing request")
+		require.True(t, win.SetVSync(true))
 
 		win.SetSize(120, 100)
 		win.sync()

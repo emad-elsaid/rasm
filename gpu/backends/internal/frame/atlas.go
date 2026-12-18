@@ -15,12 +15,8 @@ import (
 const (
 	// DefaultAtlasSize is the page side in pixels for UI text.
 	DefaultAtlasSize = 512
-	// MaxAtlasSize bounds a page side so page allocation arithmetic stays
-	// inside int; larger requests clamp to it.
-	MaxAtlasSize = 16384
-	// DefaultAtlasPages bounds resident pages; past it the run falls back
-	// to the whole-run mask.
-	DefaultAtlasPages = 8
+	atlasBytes       = 8 << 20
+	minPageCost      = 64 << 10 // Reserve space for per-texture GPU allocation overhead.
 )
 
 // GlyphKey identifies one rasterized glyph: the font request, the rune and
@@ -88,18 +84,27 @@ type GlyphAtlas struct {
 	gen      uint
 }
 
-// NewGlyphAtlas returns an empty atlas; size <= 0 uses DefaultAtlasSize and
-// a size past MaxAtlasSize clamps to it.
+// NewGlyphAtlas budgets 8 MiB of pages, or one larger explicitly requested texture.
 func NewGlyphAtlas(size int) *GlyphAtlas {
-	if size <= 0 {
-		size = DefaultAtlasSize
+	return NewGlyphAtlasWithBudget(size, atlasBytes)
+}
+
+// NewGlyphAtlasWithBudget keeps at least one valid page, using the default budget when nonpositive.
+func NewGlyphAtlasWithBudget(size, budget int) *GlyphAtlas {
+	if budget <= 0 {
+		budget = atlasBytes
 	}
-	if size > MaxAtlasSize {
-		size = MaxAtlasSize
+	n := gpu.TextureBytes(size, size)
+	if n == 0 {
+		size = DefaultAtlasSize
+		for size > 1 && gpu.TextureBytes(size, size) == 0 {
+			size /= 2
+		}
+		n = gpu.TextureBytes(size, size)
 	}
 
 	return &GlyphAtlas{
-		Size: size, MaxPages: DefaultAtlasPages,
+		Size: size, MaxPages: max(1, budget/max(minPageCost, n)),
 		entries: map[GlyphKey]AtlasEntry{}, gen: gpu.TextGeneration(),
 	}
 }
@@ -125,11 +130,10 @@ func (a *GlyphAtlas) Add(k GlyphKey, mask []byte, w, h int) (AtlasEntry, bool) {
 		return e, true
 	}
 	size := a.Size
-	if size > MaxAtlasSize || !TextureFits(w, h, size) {
+	if gpu.TextureBytes(size, size) == 0 || !TextureFits(w, h, size) {
 		return AtlasEntry{}, false
 	}
-	need, ok := mulOK(w, h)
-	if !ok || len(mask) < need {
+	if len(mask) < w*h {
 		return AtlasEntry{}, false
 	}
 
@@ -155,24 +159,12 @@ func (a *GlyphAtlas) Add(k GlyphKey, mask []byte, w, h int) (AtlasEntry, bool) {
 // newAtlasPage allocates one RGBA8 page with checked side arithmetic, so a
 // huge side cannot wrap Size*Size*4 into a small buffer.
 func newAtlasPage(size int) (*AtlasPage, bool) {
-	n, ok := mulOK(size, size)
-	if !ok {
-		return nil, false
-	}
-	if n, ok = mulOK(n, 4); !ok {
+	n := gpu.TextureBytes(size, size)
+	if n == 0 {
 		return nil, false
 	}
 
 	return &AtlasPage{W: size, H: size, Pix: make([]byte, n)}, true
-}
-
-// mulOK multiplies two non-negative ints and reports whether it overflowed.
-func mulOK(a, c int) (int, bool) {
-	if a < 0 || c < 0 || (a != 0 && c > math.MaxInt/a) {
-		return 0, false
-	}
-
-	return a * c, true
 }
 
 // placeGlyph tries the page's current shelf and starts a new shelf when the
@@ -220,6 +212,7 @@ func (a *GlyphAtlas) UV(e AtlasEntry) [4]float32 {
 
 // Reset drops every cached glyph and page, for a font generation change.
 func (a *GlyphAtlas) Reset() {
+	clear(a.Pages)
 	a.Pages = a.Pages[:0]
 	clear(a.entries)
 }

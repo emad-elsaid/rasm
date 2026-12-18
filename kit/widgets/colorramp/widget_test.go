@@ -28,6 +28,21 @@ func requireStops(t *testing.T, want, got []ColorStop) {
 }
 
 func TestColorRampStops(t *testing.T) {
+	t.Run("replace and extend large gradient", func(t *testing.T) {
+		stops := make([]ColorStop, 33)
+		for i := range stops {
+			stops[i] = ColorStop{Pos: float64(i) / 32, Color: kit.Color{float32(i) / 32, 0, 0, 1}}
+		}
+		var got []ColorStop
+		editor := New(nil, Opt{OnChange: func(s []ColorStop) { got = s }})
+		SetColorRampStops(editor, stops)
+		requireStops(t, stops, got)
+		require.Equal(t, stops[32].Color, ColorRampEvaluate(editor, 1))
+		ColorRampAddStop(editor, 63.0/64)
+		require.Len(t, got, 34)
+		require.Equal(t, float32(63.0/64), ColorRampActive(editor).Color[0])
+	})
+
 	red := kit.Color{1, 0, 0, 1}
 	black := kit.Color{0, 0, 0, 1}
 	white := kit.Color{1, 1, 1, 1}

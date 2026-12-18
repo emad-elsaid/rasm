@@ -4,6 +4,10 @@
 package ramp
 
 import (
+	"cmp"
+	"slices"
+	"sort"
+
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/internal/colorplot"
 )
@@ -17,11 +21,12 @@ type Ramp struct {
 
 // New creates a linear black-to-white gradient.
 func New() *Ramp {
-	w := &Ramp{data: rampData{n: 2, drag: -1}}
+	w := &Ramp{data: rampData{
+		pos:  []float32{0, 1},
+		col:  [][4]float32{{0, 0, 0, 1}, {1, 1, 1, 1}},
+		drag: -1,
+	}}
 	kit.InitBase(w)
-	w.data.pos[1] = 1
-	w.data.col[0][3] = 1
-	w.data.col[1] = [4]float32{1, 1, 1, 1}
 
 	return w
 }
@@ -31,10 +36,7 @@ func (*Ramp) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "ramp", A11yRole: kit.RoleGroup, Flags: kit.ClsInteractive | kit.ClsDrags}
 }
 
-const (
-	rampMax      = 32
-	handleRadius = 0.28
-)
+const handleRadius = 0.28
 
 const (
 	interpLinear   = iota // linear
@@ -44,70 +46,57 @@ const (
 )
 
 type rampData struct {
-	pos    [rampMax]float32
-	col    [rampMax][4]float32
-	n      int
+	pos    []float32
+	col    [][4]float32
 	active int
 	interp int
 	drag   int
 }
 
 // rampSorted orders stop indices by position.
-func rampSorted(d *rampData) [rampMax]int {
-	var order [rampMax]int
-	for i := range d.n {
+func rampSorted(d *rampData) []int {
+	order := make([]int, len(d.pos))
+	for i := range order {
 		order[i] = i
 	}
 
-	for i := 1; i < d.n; i++ {
-		k := order[i]
-
-		j := i - 1
-		for j >= 0 && d.pos[order[j]] > d.pos[k] {
-			order[j+1] = order[j]
-			j--
-		}
-		order[j+1] = k
-	}
+	slices.SortStableFunc(order, func(a, b int) int {
+		return cmp.Compare(d.pos[a], d.pos[b])
+	})
 
 	return order
 }
 
-func rampEval(d *rampData, t float32) [4]float32 {
-	if d.n == 0 {
+func rampEval(d *rampData, order []int, t float32) [4]float32 {
+	if len(order) == 0 {
 		return [4]float32{0, 0, 0, 1}
 	}
-	order := rampSorted(d)
-	if t <= d.pos[order[0]] {
+	i := sort.Search(len(order), func(i int) bool {
+		return t <= d.pos[order[i]]
+	})
+	if i == 0 {
 		return d.col[order[0]]
 	}
-
-	for i := 0; i+1 < d.n; i++ {
-		a, b := order[i], order[i+1]
-		if t <= d.pos[b] {
-			if d.interp == interpConstant {
-				return d.col[a]
-			}
-			f := (t - d.pos[a]) / max(1e-9, d.pos[b]-d.pos[a])
-			if d.interp != interpLinear {
-				f = f * f * (3 - 2*f)
-			}
-
-			var out [4]float32
-			for k := range 4 {
-				out[k] = d.col[a][k] + (d.col[b][k]-d.col[a][k])*f
-			}
-
-			return out
-		}
+	if i == len(order) || d.interp == interpConstant {
+		return d.col[order[i-1]]
+	}
+	a, b := order[i-1], order[i]
+	f := (t - d.pos[a]) / max(1e-9, d.pos[b]-d.pos[a])
+	if d.interp != interpLinear {
+		f = f * f * (3 - 2*f)
 	}
 
-	return d.col[order[d.n-1]]
+	var out [4]float32
+	for k := range 4 {
+		out[k] = d.col[a][k] + (d.col[b][k]-d.col[a][k])*f
+	}
+
+	return out
 }
 
 // RampEvaluate samples the gradient at position t.
 func RampEvaluate(n *Ramp, t float32) [4]float32 {
-	return rampEval(&n.data, t)
+	return rampEval(&n.data, rampSorted(&n.data), t)
 }
 
 // Destroy clears the stops and selection state.
@@ -123,33 +112,32 @@ func rampChanged(n *Ramp) {
 // The change handler may free the ramp, so emit the event last.
 func rampAdd(n *Ramp, pos float32, drag bool) {
 	d := &n.data
-	full := d.n == rampMax
-	if !full {
-		c := rampEval(d, pos)
-		d.active = d.n
-		d.n++
-		d.pos[d.active] = pos
-		d.col[d.active] = c
-	}
+	c := RampEvaluate(n, pos)
+	d.active = len(d.pos)
+	d.pos = append(d.pos, pos)
+	d.col = append(d.col, c)
 	if drag {
 		d.drag = d.active
 	}
-	if !full {
-		rampChanged(n)
-	}
+	rampChanged(n)
 }
 
 func rampRemove(n *Ramp) {
 	d := &n.data
-	if d.n <= 1 {
+	if len(d.pos) <= 1 {
 		return
 	}
 	a := d.active
-	copy(d.pos[a:], d.pos[a+1:d.n])
-	copy(d.col[a:], d.col[a+1:d.n])
-	d.n--
-	order := rampSorted(d)
-	d.active = order[0]
+	d.pos = slices.Delete(d.pos, a, a+1)
+	d.col = slices.Delete(d.col, a, a+1)
+	d.drag = -1
+
+	d.active = 0
+	for i, pos := range d.pos {
+		if pos < d.pos[d.active] {
+			d.active = i
+		}
+	}
 	rampChanged(n)
 }
 
@@ -165,14 +153,14 @@ func rampPosAt(n *Ramp, x int) float32 {
 func (n *Ramp) Press(e *kit.InputEvent) int {
 	d := &n.data
 	pos := rampPosAt(n, e.X)
-	if kit.EvCtrl(e) || d.n == 0 { // kit.Ctrl+click: add a stop
+	if kit.EvCtrl(e) || len(d.pos) == 0 {
 		rampAdd(n, pos, true)
 
 		return 1
 	}
 
 	best := d.active
-	for i := range d.n {
+	for i := range d.pos {
 		if kit.FAbs(d.pos[i]-pos) < kit.FAbs(d.pos[best]-pos) {
 			best = i
 		}
@@ -187,7 +175,7 @@ func (n *Ramp) Press(e *kit.InputEvent) int {
 // Drag moves the active stop, snapping to tenths with Ctrl.
 func (n *Ramp) Drag(e *kit.InputEvent) int {
 	d := &n.data
-	if d.drag < 0 {
+	if d.drag < 0 || d.drag >= len(d.pos) {
 		return 0
 	}
 	pos := rampPosAt(n, e.X)
@@ -230,9 +218,11 @@ func (n *Ramp) Draw(rd *kit.Renderer) {
 	rd.Checker(float32(n.X), float32(n.Y), float32(n.W), float32(bh))
 	// draw the band in thin vertical slices: exact for every interpolation
 	const slice = 2
+
+	order := rampSorted(d)
 	for x := 0; x < n.W; x += slice {
-		c0 := rampEval(d, (float32(x)+0.5)/float32(n.W))
-		c1 := rampEval(d, min(float32(n.W), float32(x)+slice+0.5)/float32(n.W))
+		c0 := rampEval(d, order, (float32(x)+0.5)/float32(n.W))
+		c1 := rampEval(d, order, min(float32(n.W), float32(x)+slice+0.5)/float32(n.W))
 		if d.interp == interpConstant {
 			c1 = c0
 		}
@@ -243,14 +233,13 @@ func (n *Ramp) Draw(rd *kit.Renderer) {
 	ts := handleRadius * float32(rd.Unit())
 	rd.ClipPush(n.X, n.Y, n.W, n.H)
 	defer rd.ClipPop()
-	order := rampSorted(d)
 
-	for _, i := range order[:d.n] {
+	for _, i := range order {
 		if i != d.active {
 			drawStop(n, rd, i, bh, ts)
 		}
 	}
-	if d.n > 0 {
+	if len(order) > 0 {
 		drawStop(n, rd, d.active, bh, ts)
 	}
 }
@@ -298,7 +287,7 @@ func (n *Ramp) Interpolation() int {
 // SetActive selects a stop by storage index, clamping to the available stops.
 func (n *Ramp) SetActive(i int) {
 	n.Stale()
-	n.data.active = max(0, min(i, n.data.n-1))
+	n.data.active = max(0, min(i, n.Count()-1))
 	n.Invalidate()
 }
 
@@ -309,21 +298,21 @@ func (n *Ramp) Active() int {
 
 // Count returns the number of stops.
 func (n *Ramp) Count() int {
-	return n.data.n
+	return len(n.data.pos)
 }
 
 // SetActivePos moves the active stop within [0, 1] if the ramp has stops.
 func (n *Ramp) SetActivePos(pos float64) {
 	n.Stale()
 	d := &n.data
-	if d.n == 0 {
+	if len(d.pos) == 0 {
 		return
 	}
 	d.pos[d.active] = kit.ClampF(float32(pos), 0, 1)
 	n.Invalidate()
 }
 
-// AddStopAt inserts and selects a stop with the interpolated color unless full.
+// AddStopAt inserts and selects a stop with the interpolated color.
 func (n *Ramp) AddStopAt(pos float64) {
 	n.Stale()
 	rampAdd(n, float32(pos), false)
@@ -337,7 +326,7 @@ func (n *Ramp) RemoveActive() {
 
 func rampColorSet(n *Ramp, c [4]float32) bool {
 	d := &n.data
-	if d.n == 0 {
+	if len(d.pos) == 0 {
 		return false
 	}
 	d.col[d.active] = c
@@ -354,7 +343,7 @@ func RampCount(n *Ramp) int {
 // RampGet returns a stop's position and color and reports whether the index is valid.
 func RampGet(n *Ramp, i int) (float32, [4]float32, bool) {
 	d := &n.data
-	if i < 0 || i >= d.n {
+	if i < 0 || i >= len(d.pos) {
 		return 0, [4]float32{}, false
 	}
 
@@ -364,15 +353,15 @@ func RampGet(n *Ramp, i int) (float32, [4]float32, bool) {
 // RampSet replaces the gradient stops with the supplied positions and colors.
 func RampSet(n *Ramp, pos []float32, rgba [][4]float32, count int) {
 	d := &n.data
-	count = min(count, len(pos))
-	count = min(count, len(rgba))
+	count = max(0, min(count, len(pos), len(rgba)))
+	d.pos = make([]float32, count)
+	d.col = slices.Clone(rgba[:count])
 
-	d.n = max(0, min(count, rampMax))
-	for i := range d.n {
+	for i := range d.pos {
 		d.pos[i] = kit.ClampF(pos[i], 0, 1)
-		d.col[i] = rgba[i]
 	}
 	d.active = 0
+	d.drag = -1
 	n.Invalidate()
 }
 

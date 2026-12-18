@@ -4,6 +4,7 @@ package gpu
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 
 	"golang.org/x/image/font/opentype"
@@ -113,19 +114,18 @@ func fallbackFilesFor(group, bold int) string {
 }
 
 // foundFiles caches resolved paths and records misses as empty strings.
-var foundFiles = map[string]string{}
+var foundFiles = newTextCache[string, string](1 << 20)
 
 // groupStyles caches OS/2 styles by font path.
-var groupStyles = map[string]int{}
+var groupStyles = newTextCache[string, int](1 << 20)
 
 // findFontFile returns the first readable path in search order or an empty string.
 func findFontFile(name string) string {
-	cacheMu.RLock()
-	path, ok := foundFiles[name]
-	cacheMu.RUnlock()
+	path, ok := foundFiles.get(name)
 	if ok {
 		return path
 	}
+	generation := gTextGen.Load()
 	path = ""
 
 	for _, dir := range fontDirs() {
@@ -144,11 +144,16 @@ func findFontFile(name string) string {
 		path = p
 		break
 	}
-	cacheMu.Lock()
-	foundFiles[name] = path
-	cacheMu.Unlock()
+	if path == "" && name != "" {
+		for _, candidate := range indexReady().paths {
+			if sameName(filepath.Base(candidate), name) {
+				path = candidate
+				break
+			}
+		}
+	}
 
-	return path
+	return foundFiles.putCurrent(name, path, int64(len(name))+int64(len(path)), generation)
 }
 
 var genericFiles = []struct {
@@ -225,14 +230,11 @@ func familyFileProbe(name string) *fontSource {
 
 // groupSource uses OS/2 weight for bold and always synthesizes italic.
 func groupSource(path string) *fontSource {
-	cacheMu.RLock()
-	flags, ok := groupStyles[path]
-	cacheMu.RUnlock()
+	flags, ok := groupStyles.get(path)
 	if !ok {
+		generation := gTextGen.Load()
 		flags = fontDataOS2Style(fontPathData(path), 0) & FontBold
-		cacheMu.Lock()
-		groupStyles[path] = flags
-		cacheMu.Unlock()
+		groupStyles.putCurrent(path, flags, int64(len(path)), generation)
 	}
 
 	return &fontSource{path: path, flags: flags}
@@ -256,7 +258,7 @@ func groupFace(g, bold, style, k, px int) *fontFace {
 }
 
 // groupFind selects the first face covering cp, trying bold before regular for bold text.
-func groupFind(g, style, cp, px int) *fontFace {
+func groupFind(g, style, cp, px int, rs *runScript) *fontFace {
 	bold := 0
 	if style&FontBold != 0 {
 		bold = 1
@@ -268,8 +270,7 @@ func groupFind(g, style, cp, px int) *fontFace {
 			if path == "" {
 				continue
 			}
-			f := sourceFace(groupSource(path), px, style)
-			if f != nil && hasGlyph(f, rune(cp)) {
+			if f := rs.coveringFace(path, style, cp, px); f != nil {
 				return f
 			}
 		}
@@ -280,8 +281,9 @@ func groupFind(g, style, cp, px int) *fontFace {
 
 // runScript infers Japanese from kana, Korean from Hangul and Chinese otherwise on the first missing Han glyph.
 type runScript struct {
-	text []rune
-	han  int // fallbackKana / _Hangul / _Han; -1 until looked for
+	faces map[string]*fontFace
+	text  []rune
+	han   int // fallbackKana / _Hangul / _Han; -1 until looked for
 }
 
 // newRunScript gives explicit language flags priority over script detection.
@@ -294,6 +296,28 @@ func newRunScript(text []rune, flags int) *runScript {
 	}
 
 	return &runScript{text: text, han: han}
+}
+
+// Reuse a fallback within one layout even when its file exceeds the cache budget.
+func (rs *runScript) coveringFace(path string, style, cp, px int) *fontFace {
+	var f *fontFace
+	if rs != nil {
+		f = rs.faces[path]
+	}
+	if f == nil {
+		f = sourceFace(groupSource(path), px, style)
+	}
+	if !hasGlyph(f, rune(cp)) {
+		return nil
+	}
+	if rs != nil {
+		if rs.faces == nil {
+			rs.faces = make(map[string]*fontFace)
+		}
+		rs.faces[path] = f
+	}
+
+	return f
 }
 
 func runHanGroup(rs *runScript) int {
@@ -318,15 +342,15 @@ func systemFallback(cp, style int, rs *runScript, px int) *fontFace {
 	if group == fallbackHan && rs != nil {
 		han := runHanGroup(rs)
 		if han != fallbackHan {
-			if f := groupFind(han, style, cp, px); f != nil {
+			if f := groupFind(han, style, cp, px, rs); f != nil {
 				return f // Japanese or Korean forms of the character
 			}
 		}
 	}
-	f := groupFind(group, style, cp, px)
+	f := groupFind(group, style, cp, px, rs)
 	if f != nil || group == fallbackAny {
 		return f
 	}
 
-	return groupFind(fallbackAny, style, cp, px)
+	return groupFind(fallbackAny, style, cp, px, rs)
 }

@@ -80,6 +80,7 @@ func Available() bool {
 // Backend owns a Metal command queue, pipelines and textures on the rendering thread.
 type Backend struct {
 	presented                    bool
+	maxTexDim                    int
 	device, queue, layer, target objc.ID
 	pipelines                    [4]objc.ID
 	nearest, linear, white       objc.ID
@@ -93,17 +94,36 @@ type Backend struct {
 	err                          error
 }
 
+// Config controls Metal image caching and glyph atlas storage.
+type Config struct {
+	MaxTextures int // Cached images; zero uses the shared backend default.
+	AtlasSize int // Glyph page side in pixels; zero uses 512.
+	AtlasBytes int // Resident glyph page budget; zero uses 8 MiB.
+}
+
 // New creates a backend with a retained offscreen render target.
 func New() (*Backend, error) {
+	return NewWithConfig(Config{})
+}
+
+// NewWithConfig creates a Metal backend with the requested cache budgets.
+func NewWithConfig(cfg Config) (*Backend, error) {
 	create, err := factory()
 	if err != nil {
 		return nil, err
 	}
 	defer pool()()
-	b := &Backend{device: create(), atlas: frame.NewGlyphAtlas(0), images: frame.NewCache[imageKey, objc.ID](64)}
+	b := &Backend{device: create(), images: frame.NewCache[imageKey, objc.ID](cfg.MaxTextures)}
 	if b.device == 0 {
 		return nil, errors.New("metal: no default device")
 	}
+	// Metal feature set tables double the Mac 2D limit starting with Apple10.
+	const apple10 = 1010
+	b.maxTexDim = 16384
+	if objc.Send[bool](b.device, objc.RegisterName("supportsFamily:"), apple10) {
+		b.maxTexDim = 32768
+	}
+	b.atlas = frame.NewGlyphAtlasWithBudget(min(cfg.AtlasSize, b.maxTexDim), cfg.AtlasBytes)
 	b.queue = send(b.device, "newCommandQueue")
 	b.nearest = b.sampler(0)
 	b.linear = b.sampler(1)
@@ -119,7 +139,7 @@ func New() (*Backend, error) {
 		return nil, err
 	}
 	b.sink = gpu.FuncSink{
-		SampleFunc: b.sample,
+		SampleFunc:     b.sample,
 		BeginFrameFunc: b.begin, ScissorFunc: b.batch.Scissor, ClearRectFunc: b.clear,
 		TrianglesFunc: b.batch.Triangles, LinesFunc: b.batch.Lines, PointsFunc: b.batch.Points,
 		FontFunc: b.batch.SetFont, TextFunc: b.text, ImageFunc: b.image, MeshFunc: b.mesh, EndFrameFunc: b.end,

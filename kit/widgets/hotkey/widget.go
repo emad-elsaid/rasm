@@ -41,20 +41,8 @@ var keyLabelNames = []struct{ ks, name string }{
 	{"Next", "Page Down"},
 }
 
-func truncateLabel(s string, size int) string {
-	if size <= 0 {
-		return ""
-	}
-	if len(s) >= size {
-		return s[:size-1]
-	}
-
-	return s
-}
-
 // keyLabel formats a shortcut such as "Ctrl Shift A".
 func keyLabel(e *kit.InputEvent) string {
-	const size = 96
 	var b strings.Builder
 	if kit.EvCtrl(e) {
 		b.WriteString("Ctrl ")
@@ -68,19 +56,16 @@ func keyLabel(e *kit.InputEvent) string {
 
 	for _, kn := range keyLabelNames {
 		if kit.KeysymIs(e.Keysym, kn.ks) {
-			return truncateLabel(b.String()+kn.name, size)
+			return b.String() + kn.name
 		}
 	}
 	k := e.Keysym
-	if len(k) > 31 {
-		k = k[:31]
-	}
 	if len(k) == 1 && k[0] >= 'a' && k[0] <= 'z' {
 		k = string(k[0] - 'a' + 'A')
 	}
 	k = strings.ReplaceAll(k, "_", " ")
 
-	return truncateLabel(b.String()+k, size)
+	return b.String() + k
 }
 
 func isModifier(ks string) bool {

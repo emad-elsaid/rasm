@@ -52,16 +52,13 @@ func yuvArgb(k *[5]int, y, u, v int) uint32 {
 // 0xAARRGGBB into dst (img.W entries per row): a copy, or NV12 converted
 // the way drawing converts it.
 func PixmapRead(img *Pixmap, y0, rows int, dst []uint32) {
-	if img == nil || img.W <= 0 || img.H <= 0 {
+	if !pixmapStorageOK(img) {
 		return
 	}
-	if y0 < 0 || rows < 0 || y0+rows > img.H || len(dst) < img.W*rows {
+	if y0 < 0 || rows < 0 || y0 > img.H-rows || rows > len(dst)/img.W {
 		return
 	}
 	if img.Format == PixmapARGB {
-		if len(img.PX) < img.W*img.H {
-			return
-		}
 		copy(dst[:img.W*rows], img.PX[y0*img.W:y0*img.W+img.W*rows])
 
 		return
@@ -69,12 +66,6 @@ func PixmapRead(img *Pixmap, y0, rows int, dst []uint32) {
 	k := &kYuv[0]
 	if img.Format == PixmapNV12BT709 {
 		k = &kYuv[1]
-	}
-	if (img.W|img.H)&1 != 0 { // NV12 chroma is subsampled 2x2
-		return
-	}
-	if len(img.NV12) < img.W*img.H*3/2 {
-		return
 	}
 	yp := img.NV12[:img.W*img.H]
 	uv := img.W * img.H
@@ -169,15 +160,12 @@ func pixmapStorageOK(img *Pixmap) bool {
 	if img == nil || img.W <= 0 || img.H <= 0 {
 		return false
 	}
-	n := int64(img.W) * int64(img.H)
-	if n/int64(img.H) != int64(img.W) {
-		return false // the product wrapped
-	}
 	if img.Format == PixmapARGB {
-		return int64(len(img.PX)) >= n
+		return img.H <= len(img.PX)/img.W
 	}
+	rows := len(img.NV12) / img.W
 
-	return (img.W|img.H)&1 == 0 && int64(len(img.NV12)) >= n*3/2
+	return (img.W|img.H)&1 == 0 && rows-img.H >= img.H/2
 }
 
 // imageMapping maps clipped destination pixels to source texels.
@@ -226,7 +214,7 @@ func (r *Raster) imageKeep(x, y, w, h float32, img *Pixmap, src *[4]float32, alp
 	// 1:1 on whole pixels: a copy with blending
 	if m.aligned() {
 		for py := y0; py < y1; py++ {
-			row := r.pix[py*r.w : py*r.w+r.w]
+			row := r.row(py)
 
 			off := (py-int(y)+int(sy))*img.W + int(sx) - int(x)
 			for px := x0; px < x1; px++ {
@@ -255,7 +243,7 @@ func (r *Raster) scaleARGB(img *Pixmap, m imageMapping, ga uint32, nearest, keep
 	kx, ky := m.sw/m.w, m.sh/m.h
 
 	for py := m.y0; py < m.y1; py++ {
-		row := r.pix[py*r.w : py*r.w+r.w]
+		row := r.row(py)
 		// texel space, centers at .5
 		v := m.sy + (float32(py)+0.5-m.y)*ky
 		if !nearest {
@@ -303,7 +291,7 @@ func (r *Raster) rasterNV12(img *Pixmap, m imageMapping, ga uint32, nearest, kee
 		ox, oy := int(m.sx)-int(m.x), int(m.sy)-int(m.y)
 
 		for py := m.y0; py < m.y1; py++ {
-			row := r.pix[py*r.w : py*r.w+r.w]
+			row := r.row(py)
 			ty := py + oy
 			yOff := ty * iw
 			uvOff := uv + (ty>>1)*iw
@@ -394,7 +382,7 @@ func (r *Raster) scaleNV12(img *Pixmap, k *[5]int, m imageMapping, ga uint32, ne
 	ub := int64(bias * 65536)
 
 	for py := m.y0; py < m.y1; py++ {
-		row := r.pix[py*r.w : py*r.w+r.w]
+		row := r.row(py)
 		v := m.sy + (float32(py)+0.5-m.y)*ky
 		vy, vc := v-bias, v*0.5-0.5
 		ty, tc := int(floorf(vy)), int(floorf(vc))

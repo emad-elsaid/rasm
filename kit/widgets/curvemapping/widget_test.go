@@ -80,6 +80,20 @@ func TestFallbackCurvePoints(t *testing.T) {
 const maxKitChannels = 4 // the kit curve capacity
 
 func TestCurveChannel(t *testing.T) {
+	t.Run("large fourth channel", func(t *testing.T) {
+		c := New(nil, Opt{Channels: []string{"C", "R", "G", "B"}})
+
+		points := make([]CurvePoint, 65)
+		for i := range points {
+			points[i] = CurvePoint{X: float64(64-i) / 64, Y: float64(i) / 64}
+		}
+		SetCurvePointsFor(c, "B", points)
+		SetCurveChannel(c, "B")
+		require.Equal(t, 1.0, CurveEvaluate(c, 0))
+		requirePoints(t, points, CurvePoints(c))
+		requirePoints(t, fallbackCurvePoints(), CurvePointsFor(c, "C"))
+	})
+
 	for _, n := range []int{1, 4, 5, 7} {
 		t.Run(fmt.Sprint(n), func(t *testing.T) {
 			names := []string{"A", "B", "C", "D", "E", "F", "G"}[:n]

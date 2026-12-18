@@ -141,9 +141,13 @@ func TestRecentSearchesLoad(t *testing.T) {
 		require.NoError(t, RecentSearchesLoad(t.TempDir()+"/missing"))
 
 		path := filepath.Join(t.TempDir(), "recent")
-		require.NoError(t, os.WriteFile(path, []byte(strings.Repeat("x\n", 5)+numberedLines(maxRecentLines+50)), 0o600))
+		require.NoError(t, os.WriteFile(path, []byte(numberedLines(10050)), 0o600))
 		require.NoError(t, RecentSearchesLoad(path))
-		require.Len(t, RecentSearchesCache().LogicalTimeByStr, maxRecentLines)
+		require.Len(t, RecentSearchesCache().LogicalTimeByStr, 10050)
+		require.NoError(t, os.WriteFile(path, []byte("first\nlast\n"), 0o600))
+		require.NoError(t, RecentSearchesLoadLimit(path, 5))
+		require.Len(t, RecentSearchesCache().LogicalTimeByStr, 1)
+		require.Contains(t, RecentSearchesCache().LogicalTimeByStr, "last")
 	})
 
 	t.Run("RecentSearchesLoadOversized", func(t *testing.T) {

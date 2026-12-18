@@ -79,38 +79,32 @@ func TestWindow_SyncVulkanPlan(t *testing.T) {
 	require.False(t, src.closed)
 }
 
-func TestWindow_ReadFrame(t *testing.T) {
+func TestBuf_ReadFrame(t *testing.T) {
 	t.Run("ReadFrameCopiesTheTarget", func(t *testing.T) {
-		win := &Window{}
+		buf := &Buf{w: 3, h: 2, data: make([]byte, 24)}
 		src := &fakeSource{fw: 3, fh: 2, px: []uint32{1, 2, 3, 4, 5, 6}}
-		frame, err := win.readFrame(src, 3, 2)
-		require.NoError(t, err)
-		require.Equal(t, src.px, frame)
+		require.NoError(t, buf.readFrame(src))
+		require.Equal(t, src.px, pixels(buf.data))
 		require.Equal(t, 1, src.reads)
-
-		// the scratch buffer is reused, not reallocated
-		first := &win.vkFrame[0]
 		src.px[0] = 9
-		frame, err = win.readFrame(src, 3, 2)
-		require.NoError(t, err)
-		require.Equal(t, uint32(9), frame[0])
-		require.Same(t, first, &win.vkFrame[0], "the readback buffer is reused")
+		require.Zero(t, testing.AllocsPerRun(10, func() { _ = buf.readFrame(src) }))
+		require.Equal(t, uint32(9), pixels(buf.data)[0])
 	})
 
 	t.Run("ReadFrameRejectsSizeMismatch", func(t *testing.T) {
-		win := &Window{}
+		buf := &Buf{w: 3, h: 4, data: make([]byte, 48)}
 		src := &fakeSource{fw: 4, fh: 4}
-		_, err := win.readFrame(src, 3, 4)
-		require.ErrorIs(t, err, ErrNoVulkanPresenter)
+		require.ErrorIs(t, buf.readFrame(src), ErrNoVulkanPresenter)
+		buf.w = 4
+		require.ErrorIs(t, buf.readFrame(src), ErrNoVulkanPresenter)
 		require.Zero(t, src.reads)
 	})
 
 	t.Run("ReadFramePropagatesDriverError", func(t *testing.T) {
-		win := &Window{}
+		buf := &Buf{w: 2, h: 1, data: make([]byte, 8)}
 		boom := errors.New("device lost")
 		src := &fakeSource{fw: 2, fh: 1, err: boom}
-		_, err := win.readFrame(src, 2, 1)
-		require.ErrorIs(t, err, boom)
+		require.ErrorIs(t, buf.readFrame(src), boom)
 	})
 }
 
@@ -134,6 +128,7 @@ func TestWindow_Vulkan(t *testing.T) {
 	// target and checks the shm buffer holds that readback.
 	t.Run("WaylandVulkanLive", func(t *testing.T) {
 		liveHost(t)
+		t.Setenv(dmabufEnv, "0")
 		t.Setenv(gpuEnv, "vulkan")
 		t.Setenv("BUI_UI_SCALE", "1")
 
@@ -162,8 +157,8 @@ func TestWindow_Vulkan(t *testing.T) {
 		win.mu.Lock()
 		idx := win.lastBuf
 		win.mu.Unlock()
-		frame := win.vkFrame
-		require.Len(t, frame, fw*fh)
+		frame := make([]uint32, fw*fh)
+		require.NoError(t, back.ReadFrame(frame))
 		got := pixels(win.bufs[idx].data)
 		require.Equal(t, frame, got, "the shm buffer holds the Vulkan readback")
 
@@ -184,7 +179,7 @@ func TestWindow_Vulkan(t *testing.T) {
 		const w, h = 2, 2
 		frame := []uint32{0x00112233, 0x00445566, 0x00778899, 0x00AABBCC}
 		b := &Buf{data: make([]byte, w*h*4), w: w, h: h}
-		require.True(t, blitDamage(b, frame, w, h, [][4]int{{0, 0, w, h}}, true, nil, 0))
+		require.True(t, blitDamage(b, frame, w, h, [][4]int{{0, 0, w, h}}, true))
 		require.Equal(t, uint32(0x00112233), binary.LittleEndian.Uint32(b.data[0:]))
 		require.Equal(t, uint32(0x00AABBCC), binary.LittleEndian.Uint32(b.data[12:]))
 	})

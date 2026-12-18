@@ -494,6 +494,13 @@ func textAtlasScene(s gpu.Sink) {
 // TestGlyphAtlasParity checks the per-glyph atlas against the software
 
 func TestNewWithConfig(t *testing.T) {
+	t.Run("TargetBeyondDevice", func(t *testing.T) {
+		back := headlessBackend(t, Config{})
+		defer back.Close()
+		back.Sink().BeginFrame(back.maxTexDim+1, 1)
+		require.ErrorContains(t, back.Err(), "unsupported target size")
+	})
+
 	// TestGlyphAtlasFallback forces packing to fail and checks the whole-run
 	// mask still draws.
 	t.Run("GlyphAtlasFallback", func(t *testing.T) {

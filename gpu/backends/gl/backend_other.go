@@ -44,6 +44,16 @@ func (b *Backend) Info() Info {
 	return Info{}
 }
 
+// SetVSync returns false without a native EGL window.
+func (b *Backend) SetVSync(bool) bool {
+	return false
+}
+
+// Err reports ErrUnsupported outside Linux.
+func (b *Backend) Err() error {
+	return ErrUnsupported
+}
+
 // ReadFrame always reports ErrUnsupported outside Linux.
 func (b *Backend) ReadFrame(dst []uint32) error {
 	return ErrUnsupported

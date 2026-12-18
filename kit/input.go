@@ -77,14 +77,9 @@ type KeyBinding struct {
 
 // Bind registers a shortcut such as "ctrl+s" to dispatch a call event to ref.
 func (ctx *Context) Bind(combo string, ref any) {
-	if len(ctx.Keys) >= maxKeys {
-		return
-	}
 	mods, keysym := ComboParse(combo)
 	ctx.Keys = append(ctx.Keys, KeyBinding{Mods: mods, Keysym: keysym, Ref: ref})
 }
-
-const maxKeys = 64
 
 // ComboParse splits a shortcut into modifiers and a key name; "ctrl++" binds the plus key.
 func ComboParse(combo string) (mods int, keysym string) {

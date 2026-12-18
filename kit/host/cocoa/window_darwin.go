@@ -8,7 +8,6 @@ import (
 	"errors"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"github.com/ebitengine/purego/objc"
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -33,8 +32,9 @@ type Window struct {
 	scale                          float64
 	running, controlClick, drawing bool
 	open, frame, vsync             atomic.Bool
+	unpaced                        bool
 	pending, quit                  atomic.Bool
-	due                            time.Time
+	link                           displayLink
 	mu                             sync.Mutex
 	timers                         []*timer
 }
@@ -115,8 +115,7 @@ func (w *Window) Close() {
 	if w.IsOpen() {
 		defer pool()()
 		send(w.id, "close")
-		w.open.Store(false)
-		delete(app.windows, w.view)
+		w.closed()
 	}
 }
 
@@ -134,9 +133,6 @@ func (w *Window) Free() {
 	send(w.id, "release")
 	w.id, w.view, w.layer = 0, 0, 0
 
-	w.mu.Lock()
-	w.timers = nil
-	w.mu.Unlock()
 	if w.ctx.Host == w {
 		w.ctx.SetHost(w.prev)
 	}
@@ -286,6 +282,18 @@ func (w *Window) WMGet(key string) (float64, float64, bool) {
 	}
 
 	return 0, 0, false
+}
+
+func (w *Window) closed() {
+	if !w.open.Swap(false) {
+		return
+	}
+	delete(app.windows, w.view)
+	w.link.stop()
+	w.mu.Lock()
+	w.timers = nil
+	w.mu.Unlock()
+	wake()
 }
 
 func (w *Window) syncSize() {

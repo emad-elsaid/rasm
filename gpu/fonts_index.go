@@ -11,14 +11,12 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
+	"unicode/utf16"
 
 	"golang.org/x/image/font/sfnt"
 )
-
-const maxFontDirs = 20
-
-const fontFaceLimit = 32
 
 // testFontDirs replaces the platform list when set, so tests scan a
 // synthetic folder only. Unset in normal use.
@@ -29,9 +27,9 @@ func fontDirs() []string {
 	if testFontDirs != nil {
 		return testFontDirs
 	}
-	dirs := make([]string, 0, maxFontDirs)
+	var dirs []string
 	add := func(dir string) {
-		if dir != "" && len(dirs) < maxFontDirs {
+		if dir != "" {
 			dirs = append(dirs, dir)
 		}
 	}
@@ -185,15 +183,22 @@ func RescanFonts() {
 
 func buildFontIndex(dirs []string) *fontIndex {
 	idx := &fontIndex{}
+	seen := make(map[string]bool)
+
 	for _, dir := range dirs {
-		fontIndexDir(idx, dir, 3)
+		fontIndexDir(idx, dir, seen)
 	}
 
 	return idx
 }
 
-// fontIndexDir scans at most depth directory levels below dir.
-func fontIndexDir(idx *fontIndex, dir string, depth int) {
+// Resolve directory aliases once to avoid cycles and overlapping search roots.
+func fontIndexDir(idx *fontIndex, dir string, seen map[string]bool) {
+	key, err := filepath.EvalSymlinks(dir)
+	if err != nil || seen[key] {
+		return
+	}
+	seen[key] = true
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return
@@ -210,9 +215,7 @@ func fontIndexDir(idx *fontIndex, dir string, depth int) {
 			continue
 		}
 		if st.IsDir() {
-			if depth > 0 {
-				fontIndexDir(idx, path, depth-1)
-			}
+			fontIndexDir(idx, path, seen)
 			continue
 		}
 		if st.Mode().IsRegular() && fontFileName(name) {
@@ -244,17 +247,16 @@ func fontIndexFile(idx *fontIndex, path string) {
 	}
 	defer func() { _ = f.Close() }()
 	// Read tables directly after validation to avoid a separate read for each name.
-	col, err := sfnt.ParseCollectionReaderAt(f)
-	if err != nil {
+	offsets := fontFaceOffsets(f)
+	if len(offsets) == 0 {
 		return
 	}
-	offsets := fontFaceOffsets(f)
 	file := len(idx.paths)
 	idx.paths = append(idx.paths, path)
 
-	for i := 0; i < len(offsets) && i < col.NumFonts() && i < fontFaceLimit; i++ {
-		style := fontOS2Style(f, int64(offsets[i]))
-		fontIndexNames(f, int64(offsets[i]), func(family string) {
+	for i, off := range offsets {
+		style := fontOS2Style(f, int64(off))
+		fontIndexNames(f, int64(off), func(family string) {
 			idx.addNamed(family, file, i, style)
 		})
 	}
@@ -263,19 +265,20 @@ func fontIndexFile(idx *fontIndex, path string) {
 // fontFaceOffsets is the offset of each face of the file: the single face
 // at 0, or a collection's table offsets.
 func fontFaceOffsets(r io.ReaderAt) []uint32 {
+	col, err := sfnt.ParseCollectionReaderAt(r)
+	if err != nil {
+		return nil
+	}
 	hdr := readAt(r, 0, 12)
 	if hdr == nil || string(hdr[:4]) != "ttcf" {
 		return []uint32{0}
 	}
-	n := min(int(be32(hdr[8:])), fontFaceLimit)
+	n := col.NumFonts()
 	buf := readAt(r, 12, n*4)
 
 	offsets := make([]uint32, 0, n)
 	for i := 0; i+4 <= len(buf); i += 4 {
 		offsets = append(offsets, be32(buf[i:]))
-	}
-	if len(offsets) == 0 {
-		return []uint32{0}
 	}
 
 	return offsets
@@ -305,10 +308,6 @@ func readAt(r io.ReaderAt, off int64, n int) []byte {
 
 // Avoid duplicates when family and typographic family names agree.
 func (idx *fontIndex) addNamed(family string, file, index, style int) {
-	if len(family) > 63 {
-		family = family[:63]
-	}
-
 	for i := len(idx.named) - 1; i >= 0 && idx.named[i].file == file; i-- {
 		e := &idx.named[i]
 		if e.index == index && e.style == style && sameName(e.family, family) {
@@ -325,7 +324,7 @@ func fontOS2Style(f io.ReaderAt, off int64) int {
 		return 0
 	}
 	nt := int(be16(hdr[4:]))
-	if nt == 0 || nt > 64 {
+	if nt == 0 {
 		return 0
 	}
 	dir := readAt(f, off+12, nt*16)
@@ -367,7 +366,7 @@ func fontIndexNames(f io.ReaderAt, off int64, add func(string)) {
 		return
 	}
 	nt := int(be16(hdr[4:]))
-	if nt == 0 || nt > 64 {
+	if nt == 0 {
 		return
 	}
 	dir := readAt(f, off+12, nt*16)
@@ -382,10 +381,11 @@ func fontIndexNames(f io.ReaderAt, off int64, add func(string)) {
 			nameOff, nameLen = be32(t[8:]), be32(t[12:])
 		}
 	}
-	if nameOff == 0 || nameLen < 6 || nameLen > 1<<20 {
+	if nameOff == 0 || nameLen < 6 {
 		return
 	}
-	nm := readAt(f, int64(nameOff), int(nameLen))
+	// Storage offset, record offset and record length are all uint16.
+	nm := readAt(f, int64(nameOff), int(min(nameLen, 3*65535)))
 	if nm == nil {
 		return
 	}
@@ -413,34 +413,35 @@ func fontIndexNames(f io.ReaderAt, off int64, add func(string)) {
 
 // nameUTF8 decodes UTF-16BE names or the ASCII subset of single-byte Mac names.
 func nameUTF8(s []byte, utf16be bool) string {
-	out := make([]byte, 0, 64)
-	for i := 0; i < len(s) && len(out)+4 < 64; {
-		var c uint32
-		if utf16be {
-			if i+1 >= len(s) {
-				break
-			}
-			c = uint32(be16(s[i:]))
-			i += 2
-		} else {
-			c = uint32(s[i])
-			i++
-			if c >= 0x80 {
-				continue
+	var out strings.Builder
+	out.Grow(len(s))
+	if !utf16be {
+		for _, c := range s {
+			if c < 0x80 {
+				out.WriteByte(c)
 			}
 		}
 
-		switch {
-		case c < 0x80:
-			out = append(out, byte(c))
-		case c < 0x800:
-			out = append(out, 0xc0|byte(c>>6), 0x80|byte(c&0x3f))
-		case c < 0xd800 || c > 0xdfff:
-			out = append(out, 0xe0|byte(c>>12), 0x80|byte(c>>6&0x3f), 0x80|byte(c&0x3f))
-		}
+		return out.String()
 	}
 
-	return string(out)
+	for len(s) >= 2 {
+		c := rune(be16(s))
+		s = s[2:]
+		if utf16.IsSurrogate(c) {
+			if len(s) < 2 {
+				break
+			}
+			c = utf16.DecodeRune(c, rune(be16(s)))
+			if c == '\uFFFD' {
+				continue
+			}
+			s = s[2:]
+		}
+		out.WriteRune(c)
+	}
+
+	return out.String()
 }
 
 func be16(b []byte) uint16 {

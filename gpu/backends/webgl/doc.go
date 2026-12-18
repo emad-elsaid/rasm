@@ -65,13 +65,9 @@
 //
 // # Frame-stability contract
 //
-// Uploads happen when a draw call arrives, but the draws are issued at
-// EndFrame and sample the slot's texture then. A volatile pixmap
-// (Key == 0) or a gpu texture updated between two draws of the same frame
-// therefore shows its later contents in both draws. Callers must keep those
-// contents unchanged until EndFrame, or give each version its own Key or
-// texture id. Fonts the browser cannot underline are drawn without it:
-// Canvas2D text has no underline here.
+// Each mesh draw retains its texture generation through EndFrame.
+// Volatile pixmaps (Key == 0) must stay unchanged until EndFrame.
+// Canvas2D text is drawn without underlining.
 //
 // # What is not implemented
 //

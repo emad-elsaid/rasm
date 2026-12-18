@@ -12,6 +12,33 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
+func TestRunGet(t *testing.T) {
+	t.Run("UncachedSlot", func(t *testing.T) {
+		slot := *openSlot("", 0, 16)
+		require.NotSame(t, runGet(&slot, "abc"), runGet(&slot, "abc"))
+	})
+
+	old, widthBudget := gRuns, gWidths.budget
+	gRuns = newTextCache[runKey, *TextRun](1024)
+	t.Cleanup(func() {
+		gRuns = old
+		gWidths.budget = widthBudget
+	})
+	s := openSlot("", 0, 64)
+	gen := TextGeneration()
+	first := runGet(s, "a")
+	second := runGet(s, "b")
+	require.Same(t, first, runGet(s, "a"))
+	runGet(s, "c")
+	require.Same(t, first, runGet(s, "a"))
+	require.NotSame(t, second, runGet(s, "b"))
+	large := mustPrepare(t, "a", 64)
+	require.NotSame(t, large, runGet(s, "a"))
+	SetTextCacheBudgets(-1, 0)
+	require.NotSame(t, runGet(s, "a"), runGet(s, "a"))
+	require.Equal(t, gen, TextGeneration())
+}
+
 func TestAsksEmoji(t *testing.T) {
 	require.True(t, asksEmoji([]rune("A\uFE0F"), 0))
 	require.False(t, asksEmoji([]rune("A"), 0))

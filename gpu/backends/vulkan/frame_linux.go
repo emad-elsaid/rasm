@@ -19,6 +19,9 @@ func (b *Backend) beginFrame(w, h int) {
 		return
 	}
 	b.batch.Begin(w, h)
+	if b.slotsDirty {
+		b.compactTextures()
+	}
 	if d := b.dmaTarget(); d != nil {
 		if d.w != w || d.h != h {
 			b.err = fmt.Errorf("%w: frame %dx%d, image %dx%d", ErrDmabufSize, w, h, d.w, d.h)
@@ -34,9 +37,6 @@ func (b *Backend) beginFrame(w, h int) {
 		b.err = err
 
 		return
-	}
-	if b.slotsDirty {
-		b.compactTextures()
 	}
 }
 
@@ -211,6 +211,7 @@ func (b *Backend) submitFrame() {
 		}
 		b.destroyTexture(r.tex)
 	}
+	clear(b.pending)
 	b.pending = b.pending[:0]
 }
 
@@ -264,6 +265,9 @@ func (b *Backend) recordClear(d frame.Draw) {
 
 // resize recreates the target image, view, framebuffer and readback buffer.
 func (b *Backend) resize(w, h int) error {
+	if !frame.TextureFits(w, h, b.maxTexDim) {
+		return fmt.Errorf("vulkan: unsupported target size %dx%d", w, h)
+	}
 	if b.image != 0 && b.fw == w && b.fh == h {
 		return nil
 	}

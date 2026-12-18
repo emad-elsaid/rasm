@@ -5,6 +5,7 @@
 package frame
 
 import (
+	"fmt"
 	"unsafe"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -38,6 +39,19 @@ varying vec2 v_uv;
 void main() {
 	gl_FragColor = v_col * texture2D(u_tex, v_uv);
 }`
+
+// MeshTexture resolves a live texture and checks its dimensions before upload.
+func MeshTexture(id, limit int) (int, int, []byte, uint32, error) {
+	w, h, data, gen, ok := gpu.TextureData(id)
+	if !ok {
+		return 0, 0, nil, 0, fmt.Errorf("invalid mesh texture %d", id)
+	}
+	if !TextureFits(w, h, limit) {
+		return 0, 0, nil, 0, fmt.Errorf("mesh texture %d is %dx%d; device limit is %d per side", id, w, h, limit)
+	}
+
+	return w, h, data, gen, nil
+}
 
 // PixmapPtr is the pixel slice identity for an uncached pixmap.
 func PixmapPtr(img *gpu.Pixmap) uintptr {

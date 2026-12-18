@@ -4,10 +4,13 @@ package tabs
 
 import (
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/a11y"
+	"github.com/emad-elsaid/bui-go/kit/anim"
+	"github.com/emad-elsaid/bui-go/kit/coretest"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/emad-elsaid/bui-go/kit/widgets/label"
 	"github.com/emad-elsaid/bui-go/kit/widgets/sidetabs"
@@ -37,6 +40,46 @@ func init() {
 }
 
 func TestTabs_Arrange(t *testing.T) {
+	t.Run("HiddenLoopSleepsAndResumes", func(t *testing.T) {
+		anim.Exit()
+		t.Cleanup(anim.Exit)
+		child := labelNode("animated")
+		tabs := New([]Tab{
+			{Title: "Still", Page: labelNode("static")},
+			{Title: "Loop", Page: column.New(column.Opt{}, child)},
+		}, Opt{})
+		s := coretest.New(tabs, 320, 120)
+		defer s.Close()
+		kit.Opt{
+			Initial:    map[int]any{kit.PropWeight: 1},
+			Animate:    map[int]any{kit.PropWeight: 2},
+			Transition: map[string]any{"duration": time.Second, "ease": "linear", "repeat": -1},
+		}.Apply(child)
+		s.Frame()
+		require.False(t, s.Ctx.Animating())
+		if !anim.Available() {
+			return
+		}
+		_, width := tabGeom(testRD, tabs, 0)
+		s.Click(width+10, 5, 0)
+		s.Frame()
+		require.True(t, s.Ctx.Animating())
+		anim.Tick(0)
+		anim.Tick(100 * time.Millisecond)
+		require.InDelta(t, 1.1, child.Weight, 1e-5)
+
+		s.Click(5, 5, 0)
+		s.Frame()
+		require.False(t, s.Ctx.Animating())
+		s.Click(width+10, 5, 0)
+		s.Frame()
+		require.True(t, s.Ctx.Animating())
+		anim.Tick(400 * time.Millisecond)
+		require.InDelta(t, 1.1, child.Weight, 1e-5)
+		anim.Tick(500 * time.Millisecond)
+		require.InDelta(t, 1.2, child.Weight, 1e-5)
+	})
+
 	t.Run("TabsSelectAndPages", func(t *testing.T) {
 		tabs := New(nil, Opt{})
 		require.NotNil(t, tabs)

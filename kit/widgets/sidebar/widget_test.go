@@ -22,6 +22,17 @@ func regionSetup() {
 func TestSidebarCategories(t *testing.T) {
 	regionSetup()
 
+	t.Run("LastCategory", func(t *testing.T) {
+		s := New(Opt{})
+		for i := range 33 {
+			p := panel.New("", panel.Opt{})
+			p.Category = fmt.Sprintf("Tab %d", i)
+			s.Add(p)
+		}
+		s.Current = 32
+		require.Equal(t, "Tab 32", sidebarActive(s, sidebarCategories(s)))
+	})
+
 	s := New(Opt{})
 
 	for _, spec := range []struct {

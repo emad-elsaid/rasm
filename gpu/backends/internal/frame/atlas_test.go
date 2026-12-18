@@ -83,8 +83,8 @@ func TestNewGlyphAtlas(t *testing.T) {
 	})
 
 	t.Run("GlyphAtlasSizeArithmeticCannotOverflow", func(t *testing.T) {
-		a := NewGlyphAtlas(1 << 40)
-		require.Equal(t, MaxAtlasSize, a.Size)
+		a := NewGlyphAtlas(math.MaxInt)
+		require.Equal(t, DefaultAtlasSize, a.Size)
 		require.NotPanics(t, func() {
 			_, ok := a.Add(GlyphKey{}, nil, math.MaxInt, math.MaxInt)
 			require.False(t, ok)
@@ -96,6 +96,19 @@ func TestNewGlyphAtlas(t *testing.T) {
 		require.False(t, ok)
 		_, ok = newAtlasPage(math.MaxInt)
 		require.False(t, ok)
+	})
+
+	t.Run("PageBudget", func(t *testing.T) {
+		a := NewGlyphAtlas(256)
+
+		mask := maskOf(256, 256, 255)
+		for i := range 9 {
+			e, ok := a.Add(GlyphKey{R: rune(i)}, mask, 256, 256)
+			require.True(t, ok)
+			require.Equal(t, i, e.Page)
+		}
+		require.Equal(t, 2, NewGlyphAtlas(1024).MaxPages)
+		require.Equal(t, 1, NewGlyphAtlas(2048).MaxPages)
 	})
 }
 

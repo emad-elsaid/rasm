@@ -3,6 +3,7 @@
 package nodeeditor
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -161,6 +162,29 @@ func TestEditorLinkGrab(t *testing.T) {
 	require.Equal(t, []indexedLink{{0, 0, 2, 0}}, linksGet(editor))
 }
 
+func TestAddLink(t *testing.T) {
+	ctx, editor := nodeRig(t, 700, 500)
+	t.Cleanup(ctx.Free)
+	nodeAdd(t, editor, "A", 20, 20, []string{"o|Out|float"})
+	sockets := make([]string, 1026)
+	links := make([]string, 1025)
+
+	for i := range sockets {
+		sockets[i] = "i|In|float"
+	}
+
+	for i := range links {
+		links[i] = fmt.Sprintf("0 0 1 %d", i)
+	}
+	nodeAdd(t, editor, "B", 300, 20, sockets)
+	editor.SetItems(links)
+	require.Len(t, linksGet(editor), 1025)
+	addLink(editor, 0, 0, 1, 1025)
+	require.Len(t, linksGet(editor), 1026)
+	removeInputLink(editor, 1, 0)
+	require.Equal(t, indexedLink{0, 0, 1, 1025}, linksGet(editor)[1024])
+}
+
 func TestCutLinks(t *testing.T) {
 	ctx, editor := nodeRig(t, 700, 500)
 	nodeAdd(t, editor, "A", 20, 20, []string{"o|Out|float"})
@@ -176,6 +200,10 @@ func TestCutLinks(t *testing.T) {
 
 	// Ctrl+right drag cuts through the link.
 	ctx.ContextMenu(midX, midY-30, kit.Ctrl)
+
+	for i := range 260 {
+		ctx.Motion(midX+i%2, midY-25, kit.Ctrl)
+	}
 	ctx.Motion(midX, midY-10, kit.Ctrl)
 	ctx.Motion(midX, midY+20, kit.Ctrl)
 	ctx.Button(midX, midY+20, 3, true, kit.Ctrl)

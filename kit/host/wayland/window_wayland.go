@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -32,18 +33,12 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const (
-	maxTimers   = 16
-	maxRects    = 32
-	maxOutputs  = 8
-	maxContacts = 10
-)
-
 // Output tracks the dimensions and scale of a registered wl_output.
 type Output struct {
-	output *wl.Output
-	scale  int
-	w, h   int
+	name, version uint32
+	output        *wl.Output
+	scale         int
+	w, h          int
 }
 
 // Contact tracks an active wl_touch point in its target window.
@@ -98,6 +93,7 @@ type Window struct {
 	renderPending bool
 	wantFrame     bool
 	frameVsync    bool
+	unpaced       bool
 	holdUntil     time.Time
 	frameStart    time.Time
 	frames        int
@@ -107,7 +103,6 @@ type Window struct {
 	gpuForced     bool
 	gpuErr        error
 	vkBack        gpuFrameSource
-	vkFrame       []uint32
 	lastBuf       int
 	dma           *dmabufSet
 	dmaOff        bool
@@ -115,7 +110,7 @@ type Window struct {
 	dmaInfo       string
 	vkInfo        string
 
-	timers        [maxTimers]windowTimer
+	timers        []windowTimer
 	nextTimer     int
 	nextHostTimer int
 
@@ -126,6 +121,11 @@ type Window struct {
 
 	mu       sync.Mutex
 	renderMu sync.Mutex
+}
+
+type queuedEvent struct {
+	sender uint32
+	run    func()
 }
 
 // hostState shares the display and event loop across Wayland windows.
@@ -148,7 +148,7 @@ type hostState struct {
 	relative    *relative.RelativePointerManager
 	keyboard    *keyboardProxy
 	touch       *touchProxy
-	contacts    [maxContacts]Contact
+	contacts    []Contact
 
 	gestures   *gestures.PointerGestures
 	pinch      *gestures.PointerGesturePinch
@@ -185,8 +185,7 @@ type hostState struct {
 	primarySource  *primary.PrimarySelectionSource
 	primaryText    string
 
-	outputs  [maxOutputs]Output
-	noutputs int
+	outputs []*Output
 
 	cursorTheme        *cursor.Theme
 	cursorSurface      *wl.Surface
@@ -221,7 +220,8 @@ type hostState struct {
 	readerStarted bool
 	syncMode      bool
 	readerDone    chan struct{}
-	queue         chan func()
+	queue         chan queuedEvent
+	deferred      []func()
 	wake          chan struct{}
 	running       bool
 	runningDone   chan struct{}
@@ -279,7 +279,8 @@ func Supported() bool {
 	return g.openDisplay()
 }
 
-const refreshInterval = 16 * time.Millisecond
+// Back off only when no submission or compositor event can advance a pending frame.
+const stalledFrameRetry = 16 * time.Millisecond
 
 func (h *hostState) findWindow(s *wl.Surface) *Window {
 	if s == nil {
@@ -308,10 +309,13 @@ func (h *hostState) post(f func()) {
 		return
 	}
 	select {
-	case h.queue <- f:
+	case h.queue <- queuedEvent{run: f}:
 	default:
-		// the loop is behind: block the reader so no event is dropped
-		h.queue <- f
+		// The loop cannot block on its own queue; preserve the queued prefix.
+		for range len(h.queue) {
+			h.deferred = append(h.deferred, (<-h.queue).run)
+		}
+		h.deferred = append(h.deferred, f)
 	}
 	h.signal()
 }
@@ -350,10 +354,10 @@ func (h *hostState) doRender(win *Window) {
 	}
 	if b == nil && zi < 0 {
 		win.mu.Lock()
-		win.renderPending = true // retried by the hold timer until a release
+		win.renderPending = true
 		win.mu.Unlock()
 
-		return // every buffer is with the compositor
+		return
 	}
 	if s != nil && !h.useDmabuf(win, zi) {
 		return
@@ -381,6 +385,8 @@ func (h *hostState) doRender(win *Window) {
 		win.mu.Lock()
 		win.frames++
 		win.mu.Unlock()
+	} else if win.ctx.Animating() && h.requestFrameCallback(win) {
+		_ = win.surface.Commit()
 	}
 }
 
@@ -411,6 +417,7 @@ func (h *hostState) renderWindow(win *Window) {
 
 		return
 	}
+	before := win.frames
 	wantFrame := win.wantFrame && win.cb.OnFrame != nil
 	if wantFrame {
 		win.wantFrame = false
@@ -432,20 +439,13 @@ func (h *hostState) renderWindow(win *Window) {
 	h.doRender(win)
 	// the draw recorded the caret: the IME follows it
 	h.imeSync(win)
+	animating := win.ctx.Animating()
 	win.mu.Lock()
-	if win.wantFrame { // the frame callback asked for the next frame
+	if animating || (win.wantFrame && win.cb.OnFrame != nil) {
 		win.renderPending = true
 	}
-	win.mu.Unlock()
-	if win.ctx.Animating() {
-		win.mu.Lock()
-		win.renderPending = true // paced by the frame callback
-		win.mu.Unlock()
-	}
-	win.mu.Lock()
-	if win.renderPending && win.frameCB == nil {
-		win.holdUntil = time.Now().Add(refreshInterval)
-		// nothing was presented: do not spin
+	if win.frameReady() && (!win.unpaced || win.frames == before) {
+		win.holdUntil = time.Now().Add(stalledFrameRetry)
 	}
 	win.mu.Unlock()
 }
@@ -630,13 +630,13 @@ func (h *hostState) surfaceEnter(win *Window, o *wl.Output) {
 		return // the fractional scale says it
 	}
 
-	for i := range h.noutputs {
-		if h.outputs[i].output == o {
+	for _, out := range h.outputs {
+		if out.output == o {
 			win.mu.Lock()
 			bscale := win.bscale
 			win.mu.Unlock()
-			if h.outputs[i].scale != bscale {
-				win.applyScale(h.outputs[i].scale)
+			if out.scale != bscale {
+				win.applyScale(out.scale)
 			}
 		}
 	}
@@ -780,6 +780,7 @@ func (h *hostState) waitConfigure(win *Window) {
 	defer deadline.Stop()
 
 	for {
+		h.runDeferred()
 		win.mu.Lock()
 		configured := win.configured
 		win.mu.Unlock()
@@ -787,8 +788,8 @@ func (h *hostState) waitConfigure(win *Window) {
 			return
 		}
 		select {
-		case f := <-h.queue:
-			f()
+		case event := <-h.queue:
+			event.run()
 		case <-h.readerDone:
 			return
 		case <-deadline.C:
@@ -883,7 +884,8 @@ func (h *hostState) readLoop(done chan struct{}) {
 
 			return
 		}
-		h.post(func() { h.dispatchMsg(sender, opcode, fd, data) })
+		h.queue <- queuedEvent{sender: sender, run: func() { h.dispatchMsg(sender, opcode, fd, data) }}
+		h.signal()
 	}
 }
 
@@ -1003,7 +1005,11 @@ func safeDispatch(d wl.Dispatcher, opcode uint32, fd int, data []byte) {
 func (w *Window) SetCallbacks(cb kit.WindowCallbacks) {
 	w.mu.Lock()
 	w.cb = cb
+	resume := w.wantFrame && cb.OnFrame != nil
 	w.mu.Unlock()
+	if resume {
+		w.Request()
+	}
 }
 
 // Show unhides an open window and requests a full redraw.
@@ -1218,6 +1224,25 @@ func (w *Window) RenderNow() {
 	}
 }
 
+// SetVSync controls waiting for compositor frame callbacks, not buffer availability.
+func (w *Window) SetVSync(on bool) bool {
+	w.mu.Lock()
+	w.unpaced = !on
+	w.holdUntil = time.Time{}
+	w.mu.Unlock()
+	w.host.signal()
+
+	return true
+}
+
+// VSync reports whether commits request compositor pacing.
+func (w *Window) VSync() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return !w.unpaced
+}
+
 // RequestFrame schedules a frame and records the requested sync preference.
 func (w *Window) RequestFrame(vsync bool) {
 	w.mu.Lock()
@@ -1235,12 +1260,22 @@ func (w *Window) SetProgress(int, float32) bool {
 
 // -- the loop --
 
+func (h *hostState) runDeferred() {
+	for len(h.deferred) > 0 {
+		f := h.deferred[0]
+		h.deferred = h.deferred[1:]
+		f()
+	}
+	h.deferred = nil
+}
+
 // processQueue runs queued protocol callbacks.
 func (h *hostState) processQueue() {
 	for {
+		h.runDeferred()
 		select {
-		case f := <-h.queue:
-			f()
+		case event := <-h.queue:
+			event.run()
 		default:
 			return
 		}
@@ -1261,8 +1296,7 @@ func (h *hostState) turn() {
 
 	for _, win := range windows {
 		win.mu.Lock()
-		ready := win.open && win.configured && win.renderPending && win.frameCB == nil &&
-			!win.holdUntil.After(now)
+		ready := win.open && win.frameReady() && !win.holdUntil.After(now)
 		win.mu.Unlock()
 		if ready {
 			h.renderWindow(win)
@@ -1366,6 +1400,24 @@ func (w *Window) Quit() {
 	h.quit = true
 	h.loopMu.Unlock()
 	h.signal()
+}
+
+func (w *Window) frameReady() bool {
+	if !w.renderPending || !w.configured || (!w.unpaced && w.frameCB != nil) {
+		return false
+	}
+	if s := w.dma; s != nil && s.ready {
+		return !w.gpu || s.w != w.w || s.h != w.h || s.acquire() >= 0
+	}
+
+	for i := range w.bufs {
+		b := &w.bufs[i]
+		if !b.busy || b.w != w.w || b.h != w.h {
+			return true
+		}
+	}
+
+	return false
 }
 
 // applyScale updates the surface for the output's integer buffer scale.
@@ -1617,7 +1669,7 @@ func (h *hostState) openDisplay() bool {
 	}
 	h.display = display
 	h.pendingFD = -1
-	h.queue = make(chan func(), 256)
+	h.queue = make(chan queuedEvent, 256)
 	h.wake = make(chan struct{}, 1)
 	display.SetErrorHandler(func(e wl.DisplayErrorEvent) {
 		debugLog("display error on object %d: %s", e.ObjectId, e.Message)
@@ -1633,6 +1685,9 @@ func (h *hostState) openDisplay() bool {
 	registry.SetGlobalHandler(func(e wl.RegistryGlobalEvent) {
 		debugLog("global %s v%d", e.Interface, e.Version)
 		h.registryGlobal(e.Name, e.Interface, e.Version)
+	})
+	registry.SetGlobalRemoveHandler(func(e wl.RegistryGlobalRemoveEvent) {
+		h.removeOutput(e.Name)
 	})
 	if err := h.roundtrip(); err != nil { // the globals
 		h.setErr(fmt.Errorf("wayland: globals: %w", err))
@@ -1671,10 +1726,8 @@ func (h *hostState) initInput() {
 	h.setupPrimary()
 
 	h.cursorScale = 1
-	for i := range h.noutputs {
-		if h.outputs[i].scale > h.cursorScale {
-			h.cursorScale = h.outputs[i].scale
-		}
+	for _, out := range h.outputs {
+		h.cursorScale = max(h.cursorScale, out.scale)
 	}
 	h.repeatRate = 25
 	h.repeatDelay = 600 * time.Millisecond
@@ -1761,12 +1814,14 @@ func (h *hostState) registryGlobal(name uint32, iface string, version uint32) {
 		bind(obj, iface, 1)
 		h.fractionalManager = obj
 	default:
-		h.bindInputGlobal(iface, version, bind)
+		h.bindInputGlobal(name, iface, version, bind)
 	}
 }
 
-func (h *hostState) bindInputGlobal(iface string, version uint32, bind func(wl.Proxy, string, uint32)) {
+func (h *hostState) bindInputGlobal(name uint32, iface string, version uint32, bind func(wl.Proxy, string, uint32)) {
 	switch iface {
+	case "wl_output":
+		h.bindOutput(name, version, bind)
 	case "wp_cursor_shape_manager_v1":
 		obj := &cursorShapeManager{}
 		h.display.Context().Register(obj)
@@ -1803,21 +1858,14 @@ func (h *hostState) bindInputGlobal(iface string, version uint32, bind func(wl.P
 		obj := primary.NewPrimarySelectionDeviceManager(h.display.Context())
 		bind(obj, iface, min(version, 1))
 		h.primaryManager = obj
-	case "wl_output":
-		h.bindOutput(version, bind)
 	}
 }
 
-func (h *hostState) bindOutput(version uint32, bind func(wl.Proxy, string, uint32)) {
-	if h.noutputs >= maxOutputs {
-		return
-	}
-	out := &h.outputs[h.noutputs]
-	h.noutputs++
-	out.scale = 1
+func (h *hostState) bindOutput(name, version uint32, bind func(wl.Proxy, string, uint32)) {
 	obj := wl.NewOutput(h.display.Context())
-	bind(obj, "wl_output", min(version, 2))
-	out.output = obj
+	out := &Output{name: name, version: min(version, 3), output: obj, scale: 1}
+	bind(obj, "wl_output", out.version)
+	h.outputs = append(h.outputs, out)
 	obj.SetGeometryHandler(func(wl.OutputGeometryEvent) {})
 	obj.SetModeHandler(func(e wl.OutputModeEvent) {
 		h.post(func() {
@@ -1829,4 +1877,20 @@ func (h *hostState) bindOutput(version uint32, bind func(wl.Proxy, string, uint3
 	obj.SetScaleHandler(func(e wl.OutputScaleEvent) {
 		h.post(func() { out.scale = int(e.Factor) })
 	})
+}
+
+func (h *hostState) removeOutput(name uint32) {
+	for i, out := range h.outputs {
+		if out.name != name {
+			continue
+		}
+		h.outputs = slices.Delete(h.outputs, i, i+1)
+		if out.version >= 3 {
+			_ = out.output.Release()
+		} else {
+			out.output.Context().Unregister(out.output)
+		}
+
+		return
+	}
 }

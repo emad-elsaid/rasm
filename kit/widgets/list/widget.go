@@ -8,15 +8,13 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/internal/rowview"
 )
 
-// listMarkMax bounds the storage required for a single mark.
-const listMarkMax = 1 << 20
-
 // List presents scrollable rows with optional selection marks.
 type List struct {
 	rowview.State
 	kit.ChoiceItems
 	kit.ItemIndex
-	Marks []byte
+	Marks       []byte
+	sparseMarks map[int]bool
 }
 
 // New builds a scrollable, renameable list with value selected.
@@ -167,24 +165,38 @@ func (m model) DrawRow(rd *kit.Renderer, row int, r kit.Rect, color [4]uint8) {
 func (m model) RowMarked(row int) bool {
 	w := m.List
 
-	return row >= 0 && row < len(w.Marks) && w.Marks[row] != 0
+	if row >= 0 && row < len(w.Marks) {
+		return w.Marks[row] != 0
+	}
+
+	return w.sparseMarks[row]
 }
 
 func (m model) Mark(row int, on bool) {
 	w := m.List
-	if row < 0 || row >= listMarkMax {
+	if row < 0 {
 		return
 	}
-	if row >= len(w.Marks) {
-		count := min(max(row+1, len(w.Items)), listMarkMax)
-		grown := make([]byte, count)
-		copy(grown, w.Marks)
-		w.Marks = grown
+	if row >= len(w.Marks) && row < len(w.Items) {
+		w.Marks = append(w.Marks, make([]byte, len(w.Items)-len(w.Marks))...)
+		for i := range w.sparseMarks {
+			if i < len(w.Marks) {
+				w.Marks[i] = 1
+				delete(w.sparseMarks, i)
+			}
+		}
 	}
-	if on {
-		w.Marks[row] = 1
-	} else {
-		w.Marks[row] = 0
+
+	switch {
+	case row < len(w.Marks):
+		w.Marks[row] = byte(kit.Btoi(on))
+	case on:
+		if w.sparseMarks == nil {
+			w.sparseMarks = make(map[int]bool)
+		}
+		w.sparseMarks[row] = true
+	default:
+		delete(w.sparseMarks, row)
 	}
 	w.Invalidate()
 }
@@ -192,6 +204,7 @@ func (m model) Mark(row int, on bool) {
 func (m model) ResetMarks() {
 	w := m.List
 	clear(w.Marks)
+	clear(w.sparseMarks)
 	w.Invalidate()
 }
 

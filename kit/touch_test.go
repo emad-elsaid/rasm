@@ -251,13 +251,27 @@ func TestContext_Touch(t *testing.T) {
 		require.Zero(t, log.release)
 	})
 
+	t.Run("GestureWaitsForEveryContact", func(t *testing.T) {
+		ctx, _ := newTouchRig(t, ClsInteractive)
+		for id := range 24 {
+			ctx.Touch(id, TouchDown, float32(id+10), 10, time.Second, 0)
+		}
+
+		for id := range 23 {
+			ctx.Touch(id, TouchUp, float32(id+10), 10, 2*time.Second, 0)
+		}
+		require.Equal(t, TouchSpent, ctx.touch.State)
+		ctx.Touch(23, TouchUp, 33, 10, 2*time.Second, 0)
+		require.Equal(t, TouchIdle, ctx.touch.State)
+	})
+
 	t.Run("TouchRawFlagClearsOnLift", func(t *testing.T) {
 		ctx, _ := newTouchRig(t, ClsInteractive)
 		ctx.Touch(1, TouchDown, 10, 10, 1000*time.Millisecond, 0)
 		require.Equal(t, TouchTap, ctx.touch.State)
 		ctx.Touch(1, TouchUp, 10, 10, 1010*time.Millisecond, 0)
 
-		for i := range maxTouch {
+		for i := range ctx.touch.C {
 			require.NotEqual(t, contactRaw, ctx.touch.C[i].role)
 		}
 	})

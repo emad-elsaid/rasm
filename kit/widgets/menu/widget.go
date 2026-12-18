@@ -26,6 +26,9 @@ type Menu struct {
 	current  string
 	query    string
 	fromRow  int // the parent menu's row that opened this submenu
+	offsets  []int
+	scroll   int
+	wheelRem float32
 }
 
 // New copies the menu items and retains their references.
@@ -35,6 +38,7 @@ func New(items []kit.MenuItem, opt Opt) *Menu {
 	w.all = kit.MenuSpecCopy(items)
 	w.title, w.current, w.fromRow = opt.Title, opt.Current, -1
 	w.place.Reset()
+	w.place.FitWindow = true
 	w.Hot = -1
 	if opt.Current != "" {
 		for i := range items {
@@ -85,40 +89,6 @@ func menuTitleH(n *Menu) int {
 	return 0
 }
 
-func menuRowGeom(n *Menu, row int) (y, h int) {
-	items := menuItems(n)
-
-	y = menuPad(n) + menuTitleH(n)
-	for i := range items {
-		h = menuRowH(n)
-		if menuSpecIsSep(&items[i]) {
-			h = menuSepH(n)
-		}
-		if i == row {
-			return n.Y + y, h
-		}
-		y += h
-	}
-
-	return n.Y + y, 0
-}
-
-func menuRowAt(n *Menu, y int) int {
-	items := menuItems(n)
-	for i := range items {
-		ry, rh := menuRowGeom(n, i)
-		if y >= ry && y < ry+rh {
-			if !menuSpecIsSep(&items[i]) && items[i].Enabled != 0 {
-				return i
-			}
-
-			return -1
-		}
-	}
-
-	return -1
-}
-
 func menuHasIcons(items []kit.MenuItem) bool {
 	for i := range items {
 		if !menuSpecIsSep(&items[i]) && (items[i].Icon != 0 || items[i].Checked >= 0) {
@@ -143,7 +113,7 @@ func (n *Menu) Measure(rd *kit.Renderer) (int, int) {
 			continue
 		}
 		h += kit.RendererOf(n).Unit()
-		textW = max(textW, rd.TextWidth(items[i].Text, false))
+		textW = max(textW, menuPathWidth(rd, items[i].Text))
 		if items[i].Shortcut != "" {
 			scW = max(scW, rd.TextWidth(items[i].Shortcut, false))
 		}
@@ -195,6 +165,7 @@ func menuOpenSub(n *Menu, row int) {
 		return
 	}
 	sub := New(items[row].Sub, Opt{})
+	n.reveal(row)
 	ry, _ := menuRowGeom(n, row)
 	sub.place.SideX = n.X + n.W
 	sub.place.SideY = ry - menuPad(n)
@@ -251,15 +222,6 @@ func menuPick(n *Menu, row int) {
 	}
 }
 
-// clipMenuPath limits paths to 511 bytes even if that splits a UTF-8 sequence.
-func clipMenuPath(s string) string {
-	if len(s) > 511 {
-		return s[:511]
-	}
-
-	return s
-}
-
 // menuFilterWalk appends leaves with their full path and inherited enabled state.
 func menuFilterWalk(dst, items []kit.MenuItem, path string, parentEnabled bool) []kit.MenuItem {
 	for _, it := range items {
@@ -267,9 +229,8 @@ func menuFilterWalk(dst, items []kit.MenuItem, path string, parentEnabled bool) 
 			continue
 		}
 		if path != "" {
-			it.Text = path + " \u25b8 " + it.Text
+			it.Text = path + pathSeparator + it.Text
 		}
-		it.Text = clipMenuPath(it.Text)
 		if !parentEnabled {
 			it.Enabled = 0
 		}
@@ -285,6 +246,8 @@ func menuFilterWalk(dst, items []kit.MenuItem, path string, parentEnabled bool) 
 }
 
 func menuFilter(n *Menu) {
+	n.offsets = n.offsets[:0]
+	n.scroll, n.wheelRem = 0, 0
 	kit.MenuSpecFree(n.filtered)
 	n.filtered = nil
 	if n.query != "" {
@@ -374,6 +337,7 @@ func menuStep(n *Menu, d int) {
 		}
 		if !menuSpecIsSep(&items[i]) && items[i].Enabled != 0 {
 			n.Hot = i
+			n.reveal(i)
 			kit.Invalidate(n)
 
 			return
@@ -401,7 +365,7 @@ func menuSearchKey(n *Menu, e *kit.InputEvent) int {
 
 		return 1
 	}
-	if e.Text != "" && e.Text[0] >= 0x20 && !kit.EvCtrl(e) && len(n.query)+len(e.Text) < 127 {
+	if e.Text != "" && e.Text[0] >= 0x20 && !kit.EvCtrl(e) {
 		n.query += e.Text
 		menuFilter(n)
 
@@ -465,27 +429,50 @@ func menuCheckIcon(rd *kit.Renderer, cx, cy float32, on bool) {
 	rd.WidgetOptionbut(&w, &r, state)
 }
 
-// Draw path separators as triangles because the UI font lacks U+25B8.
-func menuTextPath(rd *kit.Renderer, x, baseline, cy float32, s string, c [4]uint8) {
-	const sep = " \u25b8 "
-	fc := kit.RGBA(c)
+const pathSeparator = " ▸ "
+
+func menuPathWidth(rd *kit.Renderer, s string) float32 {
+	var width float32
 
 	for {
-		hit := strings.Index(s, sep)
-		n := len(s)
-		if hit >= 0 {
-			n = hit
+		part, rest, more := strings.Cut(s, pathSeparator)
+		w := rd.TextWidth(part, false)
+		if !more {
+			return width + w
 		}
-		rd.TextOut(x, baseline, s[:n], c, false)
-		if hit < 0 {
+		width += float32(kit.IRound(w + 2*rd.TextWidth(" ", false) + 0.3*rd.FontSize()))
+		s = rest
+	}
+}
+
+func menuFitPath(rd *kit.Renderer, s string, width int) string {
+	_, leaf, found := strings.CutLast(s, pathSeparator)
+	if !found || menuPathWidth(rd, s) <= float32(width) {
+		return s
+	}
+	short := "…" + pathSeparator + leaf
+	if menuPathWidth(rd, short) <= float32(width) {
+		return short
+	}
+
+	return leaf
+}
+
+// Draw path separators as triangles because the UI font lacks U+25B8.
+func menuTextPath(rd *kit.Renderer, r kit.Rect, s string, c [4]uint8) {
+	s = menuFitPath(rd, s, r.W())
+	for r.W() > 0 {
+		part, rest, more := strings.Cut(s, pathSeparator)
+		w := rd.TextInPad(r, part, c, kit.AlignLeft, false, 0)
+		if !more {
 			return
 		}
-		x += rd.TextWidthN(s, n)
 		gap := rd.TextWidth(" ", false)
 		tri := 0.3 * rd.FontSize()
-		rd.Tria(x+gap+tri*0.4, cy, 'h', fc, tri*0.5)
-		x += 2*gap + tri
-		s = s[hit+len(sep):]
+		x := float32(r.Xmin) + w
+		rd.Tria(x+gap+tri*0.4, float32(r.Ymin)+float32(r.H())*0.5, 'h', kit.RGBA(c), tri*0.5)
+		r.Xmin += kit.IRound(w + 2*gap + tri)
+		s = rest
 	}
 }
 
@@ -493,23 +480,29 @@ func menuTextPath(rd *kit.Renderer, x, baseline, cy float32, s string, c [4]uint
 func (n *Menu) Draw(rd *kit.Renderer) {
 	r := kit.NodeRect(n)
 	rd.WidgetMenuBack(r, kit.CnrAll)
-	p := menuPad(n)
-	th := menuTitleH(n)
+	v := n.viewport()
+	p := v.Xmin - n.X
+	th := v.Ymin - n.Y - p
+	rd.ClipPush(n.X, n.Y, n.W, n.H)
+	defer rd.ClipPop()
 	uu := float32(kit.RendererOf(n).Unit())
 	mi := &rd.Theme.MenuItem
-	if n.query != "" {
+	if th > 0 && n.query != "" {
 		var ic [4]uint8
 		copy(ic[:], mi.Text[:])
 		ic[3] = 180
 		rd.Icon(kit.IconsLookup("SEARCH"), float32(n.X+p)+0.2*uu+float32(kit.RendererOf(n).IconSize())*0.5,
 			float32(n.Y+p)+float32(th)*0.5, &ic, 1, 0)
-		qr := kit.R(n.X+p+kit.RendererOf(n).IconSize()+int(0.3*uu)-kit.RendererOf(n).Pad(), n.Y+p, n.W-2*p, th)
+		qr := kit.R(n.X+p, n.Y+p, v.W(), th)
+		qr.Xmin += rd.IconSize() + int(0.3*uu) - rd.Pad()
 		rd.TextIn(qr, n.query, mi.Text, kit.AlignLeft, false)
-	} else if n.title != "" {
+	} else if th > 0 && n.title != "" {
 		tr := kit.R(n.X+p, n.Y+p, n.W-2*p, th)
 		rd.TextIn(tr, n.title, rd.Theme.MenuBack.Text, kit.AlignLeft, false)
 	}
 	items := menuItems(n)
+	rd.ClipPush(v.Xmin, v.Ymin, v.W(), v.H())
+	defer rd.ClipPop()
 	if len(items) == 0 && n.query != "" {
 		nr := kit.R(n.X+p, n.Y+p+th, n.W-2*p, kit.RendererOf(n).Unit())
 		tc := mi.Text
@@ -520,19 +513,21 @@ func (n *Menu) Draw(rd *kit.Renderer) {
 }
 
 func menuDrawRows(rd *kit.Renderer, n *Menu, items []kit.MenuItem, current string) {
-	p := menuPad(n)
+	v := n.viewport()
 	mi := &rd.Theme.MenuItem
 	icons := menuHasIcons(items)
 
 	openChild := menuChildRow(n)
-	for i := range items {
-		ry, rh := menuRowGeom(n, i)
+	for i := n.rowIndex(v.Ymin); i < len(items); i++ {
+		row := n.RowRect(i)
+		if row.Ymin >= v.Ymax {
+			break
+		}
 		it := &items[i]
-		row := kit.R(n.X+p, ry, n.W-2*p, rh)
 		if menuSpecIsSep(it) {
 			rd.FillF(
 				float32(row.Xmin+kit.RendererOf(n).Pad()),
-				float32(ry+rh/2),
+				float32(row.Ymin+row.H()/2),
 				float32(row.W()-2*kit.RendererOf(n).Pad()),
 				1,
 				kit.RGBAAlpha(mi.Text, 0.15),
@@ -558,6 +553,11 @@ func menuDrawRows(rd *kit.Renderer, n *Menu, items []kit.MenuItem, current strin
 
 		menuDrawContent(rd, n, row, it, w.Text, icons)
 	}
+	if limit := n.scrollLimit(); limit > 0 {
+		h := max(2, int(float64(v.H())*float64(v.H())/float64(limit+v.H())))
+		y := v.Ymin + int(float64(n.scroll)*float64(v.H()-h)/float64(limit))
+		rd.FillF(float32(v.Xmax-2), float32(y), 2, float32(h), kit.RGBAAlpha(mi.Text, 0.45))
+	}
 }
 
 func menuDrawContent(rd *kit.Renderer, n *Menu, row kit.Rect, it *kit.MenuItem, text [4]uint8, icons bool) {
@@ -571,24 +571,23 @@ func menuDrawContent(rd *kit.Renderer, n *Menu, row kit.Rect, it *kit.MenuItem, 
 	}
 
 	rd.ClipPush(row.Xmin, row.Ymin, row.W(), rh)
-	lr := kit.R(row.Xmin, ry, row.W(), rh)
-	menuTextPath(rd, tx, rd.TextBaseline(lr), float32(ry)+float32(rh)*0.5, it.Text, text)
+	lr := row
+	lr.Xmin = kit.IRound(tx)
+	lr.Xmax -= rd.Pad()
+	if len(it.Sub) > 0 {
+		lr.Xmax -= rd.Unit()
+	}
 	if it.Shortcut != "" {
 		sc := text
 		sc[3] = uint8(float32(sc[3]) * 0.55)
-		sw := rd.TextWidth(it.Shortcut, false)
-		off := 0
-		if len(it.Sub) > 0 {
-			off = int(uu)
+		sw := min(kit.IRound(rd.TextWidth(it.Shortcut, false)), lr.W()/2)
+		if sw > 0 {
+			sr := kit.R(lr.Xmax-sw, ry, sw, rh)
+			rd.TextInPad(sr, it.Shortcut, sc, kit.AlignRight, false, 0)
+			lr.Xmax = sr.Xmin - rd.Pad()
 		}
-		rd.TextOut(
-			float32(row.Xmax-kit.RendererOf(n).Pad())-sw-float32(off),
-			rd.TextBaseline(lr),
-			it.Shortcut,
-			sc,
-			false,
-		)
 	}
+	menuTextPath(rd, lr, it.Text, text)
 	rd.ClipPop()
 	if len(it.Sub) > 0 {
 		ac := text
@@ -656,7 +655,7 @@ func (n *Menu) A11yItem(i int, r *kit.A11yNode) bool {
 
 // A11yDo handles accessibility actions on a menu row.
 func (n *Menu) A11yDo(item, action int) int {
-	if item < 0 {
+	if item < 0 || item >= n.RowCount() {
 		return 0
 	}
 	if action == kit.A11yClick || action == kit.A11yExpand {
@@ -666,6 +665,7 @@ func (n *Menu) A11yDo(item, action int) int {
 	}
 	if action == kit.A11yFocus {
 		n.Hot = item
+		n.reveal(item)
 		kit.Invalidate(n)
 
 		return 1
@@ -701,9 +701,9 @@ func (n *Menu) RowCount() int {
 // RowRect returns the screen bounds of a visible row.
 func (n *Menu) RowRect(i int) kit.Rect {
 	ry, rh := menuRowGeom(n, i)
-	p := menuPad(n)
+	v := n.viewport()
 
-	return kit.R(n.X+p, ry, n.W-2*p, rh)
+	return kit.R(v.Xmin, ry, v.W(), rh)
 }
 
 // RowText returns a visible label or an empty string for an invalid index.

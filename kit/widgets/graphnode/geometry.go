@@ -45,15 +45,6 @@ type Sock struct {
 	Item  int // index in items
 }
 
-// clipText limits the field to size bytes.
-func clipText(s string, size int) string {
-	if len(s) > size {
-		return s[:size]
-	}
-
-	return s
-}
-
 // sockParse parses "i|Name|type|value" or "o|Name|type".
 func sockParse(s string) (Sock, bool) {
 	var r Sock
@@ -61,24 +52,10 @@ func sockParse(s string) (Sock, bool) {
 		return r, false
 	}
 	r.Input = s[0] == 'i'
-	p := s[2:]
-	fields := [3]*string{&r.Name, &r.Type, &r.Value}
-	sizes := [3]int{63, 23, 31}
-
-	for f := 0; f < 3 && p != ""; f++ {
-		end := strings.IndexByte(p, '|')
-		piece := p
-		if end >= 0 {
-			piece = p[:end]
-			p = p[end+1:]
-		} else {
-			p = ""
-		}
-		*fields[f] = clipText(piece, sizes[f])
-		if end < 0 {
-			break
-		}
-	}
+	var rest string
+	r.Name, rest, _ = strings.Cut(s[2:], "|")
+	r.Type, rest, _ = strings.Cut(rest, "|")
+	r.Value, _, _ = strings.Cut(rest, "|")
 
 	return r, true
 }

@@ -42,25 +42,26 @@ var (
 // Video is a player owned by one UI goroutine, like the nodes displaying it.
 type Video struct {
 	movie
-	texture   int
-	texKey    uint64
-	err       error
-	source    string
-	fsys      fs.FS
-	poster    imageFile
-	viewMu    sync.Mutex
-	caches    map[*ImageCache]struct{}
-	loaded    bool
-	failed    bool
-	paused    bool
-	finished  bool
-	seeking   bool
-	loop      bool
-	controls  bool
-	muted     bool
-	effects   bool
-	scrubbing bool
-	resume    bool
+	FrameBudget int // RGBA bytes per decoded frame, set before loading; zero uses 64 MiB.
+	texture     int
+	texKey      uint64
+	err         error
+	source      string
+	fsys        fs.FS
+	poster      imageFile
+	viewMu      sync.Mutex
+	caches      map[*ImageCache]struct{}
+	loaded      bool
+	failed      bool
+	paused      bool
+	finished    bool
+	seeking     bool
+	loop        bool
+	controls    bool
+	muted       bool
+	effects     bool
+	scrubbing   bool
+	resume      bool
 
 	pts      time.Duration
 	duration time.Duration

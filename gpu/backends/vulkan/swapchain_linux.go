@@ -6,7 +6,10 @@
 
 package vulkan
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // SurfaceAttached reports whether a window surface was created by the
 // constructor (Config.Display).
@@ -14,7 +17,38 @@ func (b *Backend) SurfaceAttached() bool {
 	return b.surface != 0 && !b.closed
 }
 
-// ensureSwapchain recreates the swapchain when the frame size changes.
+// SetVSync selects FIFO or, when supported, immediate presentation on the next swap.
+func (b *Backend) SetVSync(on bool) bool {
+	if !b.SurfaceAttached() {
+		return false
+	}
+	if b.immediate == !on {
+		return true
+	}
+	if !on && !b.supportsImmediate() {
+		return false
+	}
+	b.immediate = !on
+	b.swapReqW = 0
+
+	return true
+}
+
+func (b *Backend) supportsImmediate() bool {
+	query := b.api.surfacePresentModes
+	var count uint32
+	if query == nil || query(b.phys, b.surface, &count, nil) != vkSuccess || count == 0 {
+		return false
+	}
+	modes := make([]uint32, count)
+	if query(b.phys, b.surface, &count, &modes[0]) != vkSuccess {
+		return false
+	}
+
+	return slices.Contains(modes[:count], uint32(vkPresentModeImmediate))
+}
+
+// ensureSwapchain recreates the swapchain when the frame size or pacing changes.
 func (b *Backend) ensureSwapchain(w, h int) error {
 	if b.surface == 0 {
 		return ErrNoWindowSurface
@@ -104,6 +138,9 @@ func (b *Backend) createSwapchain(w, h int) error {
 	}
 
 	ci := b.swapchainInfo(caps, f, extent)
+	if b.immediate {
+		ci.PresentMode = vkPresentModeImmediate
+	}
 	if res := a.createSwapchain(b.dev, &ci, nil, &b.swap); res != 0 || b.swap == 0 {
 		return fmt.Errorf("%w: vkCreateSwapchainKHR %d", ErrNoPresent, res)
 	}

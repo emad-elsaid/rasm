@@ -19,13 +19,15 @@ func boundaries(p string) []string {
 	switch p {
 	case "",
 		"core",
-		"gpu",
+		"gpu/internal/software",
 		"kit/theme",
 		"internal/architecture",
 		"internal/orderedjson",
 		"internal/videoclip",
 		"kit/internal/themeregistry":
 		return []string{}
+	case "gpu":
+		return []string{"gpu/internal/software"}
 	case "kit/internal/imagecache":
 		return []string{"gpu/imbuf"}
 	case "gpu/imbuf", "kit/icons":

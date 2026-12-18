@@ -16,6 +16,12 @@ import (
 // TextMode selects paragraph rendering or can be ORed into font flags as an int.
 type TextMode uint
 
+const textPixelBudget = 1 << 24
+
+func textAreaFits(width, height int) bool {
+	return width > 0 && height > 0 && width <= textPixelBudget/height
+}
+
 // Paragraph rendering flags can be combined; zero uses fractional grayscale with gamma correction.
 const (
 	TextMonochrome     TextMode = 1 << (16 + iota) // Threshold coverage instead of smoothing edges.
@@ -47,12 +53,12 @@ func NewPixelFont(data []byte) (*PixelFont, error) {
 
 // Paragraph rasterizes newline-separated text at 1:1 into an opaque pixmap using 0xRRGGBB colors.
 func (f *PixelFont) Paragraph(text string, px, width int, fg, bg uint32, mode TextMode) (*Pixmap, error) {
-	if px < 1 || px > 512 || width < 1 || width > 32768 {
+	if !textAreaFits(width, px) {
 		return nil, errors.New("invalid text size or width")
 	}
 	stride := px + px/2
 	count := strings.Count(text, "\n") + 1
-	if count > (1<<24)/width/stride {
+	if count > textPixelBudget/width/stride {
 		return nil, errors.New("text pixmap too large")
 	}
 	height := count * stride
@@ -62,10 +68,12 @@ func (f *PixelFont) Paragraph(text string, px, width int, fg, bg uint32, mode Te
 	}
 	f.path.Reset(width*scale, height)
 
-	for i, line := range strings.Split(text, "\n") {
+	i := 0
+	for line := range strings.SplitSeq(text, "\n") {
 		if err := f.trace(line, px, i*stride+px, scale, mode); err != nil {
 			return nil, err
 		}
+		i++
 	}
 
 	bounds := image.Rect(0, 0, width*scale, height)
@@ -93,29 +101,44 @@ func (f *PixelFont) trace(line string, px, baseline, scale int, mode TextMode) e
 	if mode&TextHint != 0 {
 		hint = font.HintingFull
 	}
-	pen := fixed.I(px / 3)
+	pen := int64(fixed.I(px / 3))
 	var prev truetype.Index
+	ppem := fixed.I(px)
+	load := ppem
+	if ppem > 1<<15 {
+		load = fixed.Int26_6(f.face.FUnitsPerEm())
+		hint = font.HintingNone
+	}
+	rescale := func(v fixed.Int26_6) int64 {
+		return int64(v) * int64(ppem) / int64(load)
+	}
 
 	for i, r := range line {
 		index := f.face.Index(r)
-		if err := f.glyph.Load(f.face, fixed.I(px), index, hint); err != nil {
+		if err := f.glyph.Load(f.face, load, index, hint); err != nil {
 			return err
 		}
+		if load != ppem {
+			for j, p := range f.glyph.Points {
+				f.glyph.Points[j].X = fixed.Int26_6(rescale(p.X))
+				f.glyph.Points[j].Y = fixed.Int26_6(rescale(p.Y))
+			}
+		}
 		if i > 0 {
-			pen += f.face.Kern(fixed.I(px), prev, index)
+			pen += rescale(f.face.Kern(load, prev, index))
 		}
 		origin := pen
 		if mode&(TextSnap|TextWholeAdvances) != 0 {
-			origin = fixed.I(pen.Round())
+			origin = (pen + 32) &^ 63
 		}
 
-		f.outline(flt26(origin), float32(baseline), float32(scale))
+		f.outline(float32(origin)/64, float32(baseline), float32(scale))
 
 		// Keep spacing independent of the hinter's rounded advance.
-		advance := f.face.HMetric(fixed.I(px), index).AdvanceWidth
+		advance := rescale(f.face.HMetric(load, index).AdvanceWidth)
 		if mode&TextWholeAdvances != 0 {
 			pen = origin
-			advance = fixed.I(advance.Round())
+			advance = (advance + 32) &^ 63
 		}
 		pen += advance
 		prev = index

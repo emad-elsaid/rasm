@@ -4,6 +4,7 @@ package column
 
 import (
 	"math"
+	"strings"
 	"testing"
 
 	boxw "github.com/emad-elsaid/bui-go/kit/widgets/box"
@@ -130,10 +131,10 @@ func TestParseVector(t *testing.T) {
 		{"negative decimal", "[-1.5, 2e1]", []float64{-1.5, 20}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			require.Equal(t, tc.want, parseVector(tc.in))
+			require.Equal(t, tc.want, parseVector(tc.in, len(tc.want)))
 		})
 	}
-	require.True(t, math.IsInf(parseVector("[-inf]")[0], -1))
+	require.True(t, math.IsInf(parseVector("[-inf]", 1)[0], -1))
 }
 
 type component struct {
@@ -149,6 +150,25 @@ func newComponent() *component {
 }
 
 func TestColumn_Key(t *testing.T) {
+	t.Run("PasteFullVectorOnly", func(t *testing.T) {
+		root := New(Opt{})
+
+		root.Vector = true
+		for range 16 {
+			root.Add(newComponent())
+		}
+		ctx := kit.NewContext(root)
+		defer ctx.Free()
+		ctx.ClipboardSet("[" + strings.Repeat("1,", 16) + "42]")
+		paste := &kit.InputEvent{Keysym: "v", Mods: kit.Ctrl | kit.Alt}
+		root.Key(paste)
+		require.Zero(t, root.Child(0).(*component).Value)
+		last := newComponent()
+		root.Add(last)
+		root.Key(paste)
+		require.InDelta(t, 42, last.Value, 0)
+	})
+
 	root := New(Opt{})
 	root.Vector = true
 	ctx := kit.NewContext(root)

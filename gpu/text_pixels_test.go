@@ -19,6 +19,19 @@ func TestPixelFont_Paragraph(t *testing.T) {
 	regular, err := NewPixelFont(goregular.TTF)
 	require.NoError(t, err)
 
+	t.Run("PixelBudget", func(t *testing.T) {
+		pm, err := inter.Paragraph("A", 640, 1024, 0xffffff, 0, 0)
+		require.NoError(t, err)
+		require.Contains(t, pm.PX, uint32(0xffffffff))
+		pm, err = inter.Paragraph("A", 12, 40000, 0xffffff, 0, TextLCD)
+		require.NoError(t, err)
+		require.Equal(t, 40000, pm.W)
+		_, err = inter.Paragraph("A", int(^uint(0)>>1), 2, 0, 0, 0)
+		require.Error(t, err)
+		_, err = inter.Paragraph("A\nB", 1024, 8192, 0, 0, 0)
+		require.Error(t, err)
+	})
+
 	for _, size := range []int{12, 14, 16, 18} {
 		t.Run(strconv.Itoa(size), func(t *testing.T) {
 			render := func(face *PixelFont, mode TextMode) []uint32 {

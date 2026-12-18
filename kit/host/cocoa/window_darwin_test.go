@@ -89,6 +89,95 @@ func TestWindow_RunFor(t *testing.T) {
 	require.True(t, secondAlive, "closing one window preserves its sibling")
 }
 
+func TestWindow_RequestFrame(t *testing.T) {
+	var err error
+	var frames int
+	var linked, released, quit bool
+	mainThread(func() {
+		ctx := kit.NewContext(field.New("", "", field.Opt{}))
+		defer ctx.Free()
+		var w *Window
+		w, err = NewWindow("Display callbacks", ctx, 180, 80)
+		if err != nil {
+			return
+		}
+		defer w.Free()
+		w.Show()
+		w.RunFor(100 * time.Millisecond)
+		w.SetCallbacks(kit.WindowCallbacks{OnFrame: func(any, kit.HostWindow) {
+			frames++
+			if frames == 1 {
+				w.RequestFrame(true)
+
+				return
+			}
+			linked = w.link.id != 0
+			time.AfterFunc(30*time.Millisecond, w.Quit)
+		}})
+		worker := time.AfterFunc(30*time.Millisecond, func() {
+			w.After(time.Millisecond, func() {
+				time.AfterFunc(30*time.Millisecond, func() { w.RequestFrame(true) })
+			})
+		})
+		defer worker.Stop()
+		start := time.Now()
+		w.RunFor(3 * time.Second)
+		quit = time.Since(start) < 2*time.Second
+		released = w.link.id == 0
+	})
+	require.NoError(t, err)
+	require.Equal(t, 2, frames)
+	require.True(t, linked, "second frame driven by Core Video")
+	require.True(t, quit, "worker quit interrupted idle wait")
+	require.True(t, released, "link released after loop exit")
+}
+
+func TestWindow_Pace(t *testing.T) {
+	var err error
+	var attempts, frames int
+	var elapsed time.Duration
+	var idle time.Time
+	mainThread(func() {
+		ctx := kit.NewContext(field.New("", "", field.Opt{}))
+		defer ctx.Free()
+		w, openErr := NewWindow("Display fallback", ctx, 180, 80)
+		if openErr != nil {
+			err = openErr
+
+			return
+		}
+		defer w.Free()
+		w.Show()
+		w.RunFor(100 * time.Millisecond)
+		create := app.video.create
+		defer func() { app.video.create = create }()
+		app.video.create = func(uint32, *uintptr) int32 {
+			attempts++
+
+			return -1
+		}
+		start := time.Now()
+		w.SetCallbacks(kit.WindowCallbacks{OnFrame: func(any, kit.HostWindow) {
+			frames++
+			if frames < 4 {
+				w.RequestFrame(true)
+
+				return
+			}
+			w.Quit()
+		}})
+		w.RequestFrame(true)
+		w.RunFor(2 * time.Second)
+		elapsed = time.Since(start)
+		idle = w.deadline(time.Time{})
+	})
+	require.NoError(t, err)
+	require.Equal(t, 4, frames)
+	require.Equal(t, 1, attempts)
+	require.GreaterOrEqual(t, elapsed, 3*time.Millisecond)
+	require.True(t, idle.IsZero())
+}
+
 func click(w *Window, p point) {
 	for _, kind := range []int{1, 2} {
 		e := send(

@@ -381,7 +381,7 @@ func TestContext_QueueImageDamage(t *testing.T) {
 	<-done
 	require.True(t, ctx.NeedsRender())
 	ctx.flushImageDamage()
-	require.LessOrEqual(t, len(ctx.Dirty), maxDirty)
+	require.NotEmpty(t, ctx.Dirty)
 
 	all := ctx.Dirty[0]
 	for _, r := range ctx.Dirty {
@@ -403,13 +403,16 @@ func TestContext_DirtyRect(t *testing.T) {
 	require.Equal(t, R(0, 0, 28, 18), ctx.Dirty[0])
 
 	ctx.Dirty = nil
-	for i := range maxDirty {
-		ctx.DirtyRect(R(i*20, 0, 5, 5)) // disjoint, fills the bound
+	for i := range 64 {
+		ctx.DirtyRect(R(i*20, 0, 5, 5))
+		ctx.queueImageDamage(R(i*20, 20, 5, 5))
 	}
-	require.Len(t, ctx.Dirty, maxDirty)
-	ctx.DirtyRect(R(1000, 1000, 10, 10)) // coalesces into one
-	require.Len(t, ctx.Dirty, 1)
-	require.Equal(t, R(0, 0, 1010, 1010), ctx.Dirty[0])
+	ctx.flushImageDamage()
+	require.Len(t, ctx.Dirty, 128)
+	ctx.Dirty = append(ctx.Dirty, ctx.Dirty[0], R(5, 0, 3, 5))
+	ctx.compact()
+	require.Len(t, ctx.Dirty, 128)
+	require.Equal(t, R(0, 0, 8, 5), ctx.Dirty[0])
 }
 
 func TestDamageMargin(t *testing.T) {

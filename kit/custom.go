@@ -221,17 +221,7 @@ func CustomTakeFocus(n *Base) {
 
 // customLive requires a visible, nonempty widget in this context's tree or popups.
 func customLive(n *Base, ctx *Context) bool {
-	if n.W <= 0 || n.H <= 0 || n.Ctx() != ctx {
-		return false
-	}
-
-	for p := range n.Lineage() {
-		if !p.Visible() || (p.Meta.Flags&ClsCollapsible != 0 && p != n && collapsed(p)) {
-			return false
-		}
-	}
-
-	return true
+	return n.W > 0 && n.H > 0 && n.Ctx() == ctx && n.AnimationVisible()
 }
 
 func (ctx *Context) nextFrameWake() time.Duration {

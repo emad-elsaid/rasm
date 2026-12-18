@@ -26,6 +26,22 @@ is the ARGB word buffer, `r.Image()` exports NRGBA, and `r.BeginFrame`,
 pixels in a target raster, with exact area coverage per triangle. It is how
 backend parity is measured.
 
+## Resource budgets
+
+- `gpu.SetTextureBudget(bytes)` sets the per-texture RGBA allocation budget
+  before rendering. Nonpositive values restore 1 GiB. Device dimensions still
+  apply when uploading to hardware.
+- `gpu.SetTextCacheBudgets(fontBytes, runBytes)` adjusts installed font and
+  text caches. Width-only measurements use up to 1 MiB or half the run budget,
+  whichever is smaller. Drawing uses the remainder for layouts and masks.
+  Zero disables the corresponding cache; negative keeps the current value.
+  Temporary glyph buffers are pooled separately and discarded above 1 MiB.
+- `gl.Config`, `vulkan.Config` and `metal.Config` expose `AtlasSize` in pixels,
+  `AtlasBytes` for resident glyph pages and `MaxTextures` per texture cache.
+  The atlas keeps at least one valid page and falls back to whole-run masks.
+- `ImageCache.SetBudget` sets the eviction threshold in bytes. Set
+  `kit.Video.FrameBudget` before loading to bound RGBA conversion per frame.
+
 ```go
 src := gpu.NewRaster(480, 360)
 dst := gpu.NewRaster(480, 360)
@@ -411,8 +427,10 @@ zero-copy dmabuf (`zwp_linux_dmabuf_v1`), then Vulkan readback, then software.
 `kit/host/wayland` renders the stream into exported dmabuf images
 (`NewDmabufImages`, `UseDmabufImage`; `EndFrame` waits on the fence) and
 attaches them as `wl_buffer`s; the readback fallback renders into the headless
-target, calls `ReadFrame` and copies into the `wl_shm` buffer the software path
-presents. `BUI_WAYLAND_DMABUF=0` forces readback; `Window.GPUZeroCopy()` and
+target and calls `ReadFrame` directly into the acquired `wl_shm` buffer.
+The first frame waits up to 3 seconds for compositor approval before falling back
+to readback. Late approval enables zero-copy on the next frame.
+`BUI_WAYLAND_DMABUF=0` forces readback; `Window.GPUZeroCopy()` and
 `Window.GPUInfo()` (also logged with `BUI_WAYLAND_DEBUG`) report the choice,
 modifier and device match. Negotiation and limits are in
 [Hosts](/guide/hosts). Vulkan is first in the wayland plan; force it with

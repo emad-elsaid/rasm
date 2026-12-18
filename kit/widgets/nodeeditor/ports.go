@@ -50,9 +50,6 @@ func validLinks(editor *NodeEditor, links []indexedLink) ([]indexedLink, map[*Po
 			inputs = append(inputs, in)
 		}
 		valid = append(valid, l)
-		if len(valid) == maxLinks {
-			break
-		}
 	}
 
 	return valid, sources, inputs

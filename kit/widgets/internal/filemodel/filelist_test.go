@@ -293,14 +293,12 @@ func TestGlobMatch(t *testing.T) {
 		require.Equal(t, []string{"a"}, flt.Pats)
 	})
 
-	t.Run("fixed buffers", func(t *testing.T) {
+	t.Run("full search pattern", func(t *testing.T) {
 		f := &filemodel.Browser{}
-		filemodel.SearchSet(f, strings.Repeat("x", 400))
-		require.Len(t, f.Search, filemodel.SearchMax)
-		// The 299-byte limit cuts off the trailing wildcard.
-		require.Equal(t, "*"+strings.Repeat("x", filemodel.GlobMax-1),
-			filemodel.SearchPattern(strings.Repeat("x", 400)))
-		require.Len(t, filemodel.RenameName(strings.Repeat("y", 2000)), filemodel.RenameMax)
+		query := strings.Repeat("x", 254) + "é" + strings.Repeat("y", 41) + "é"
+		filemodel.SearchSet(f, query)
+		require.Equal(t, query, f.Search)
+		require.Equal(t, "*"+query+"*", filemodel.SearchPattern(f.Search))
 	})
 
 	t.Run("filter selection", func(t *testing.T) {

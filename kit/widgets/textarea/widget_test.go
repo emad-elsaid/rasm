@@ -35,6 +35,27 @@ func TestTextarea_SetRows(t *testing.T) {
 }
 
 func TestTextarea_TextValue(t *testing.T) {
+	t.Run("ContinuousEditing", func(t *testing.T) {
+		ta := textareaRig(t, 240, 120)
+		ctx := ta.Ctx()
+		defer ctx.Free()
+		ctx.UndoLimit = 64
+
+		ctx.Focus = &ta.Base
+		for range 5000 {
+			ctx.Key("é", "e", 0)
+			ctx.Key("", "BackSpace", 0)
+		}
+		ctx.Key("x", "x", 0)
+		require.Equal(t, "x", ta.TextValue())
+		undo, redo := ctx.UndoDepth()
+		require.Equal(t, ctx.UndoLimit, undo)
+		require.Zero(t, redo)
+		require.True(t, ctx.UndoOnce())
+		require.True(t, ctx.RedoOnce())
+		require.Equal(t, "x", ta.TextValue())
+	})
+
 	ta := textareaRig(t, 200, 100)
 	ta.SetTextValue("one\ntwo")
 	require.Equal(t, "one\ntwo", TextareaText(ta))

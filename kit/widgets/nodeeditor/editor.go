@@ -23,8 +23,6 @@ const (
 	basisRad      = 4.0
 	nodeLinkResol = 12
 	noodleCurving = 4.0
-	maxCut        = 256
-	maxLinks      = 1024
 )
 
 const gestureMagnify = 1
@@ -60,8 +58,7 @@ type nodeEdit struct {
 	valueSock                                 int
 	valueStart                                float64
 	shift                                     bool
-	cut                                       [maxCut][2]float32
-	ncut                                      int
+	cut                                       [][2]float32
 	curX, curY                                int
 }
 
@@ -153,9 +150,6 @@ func linksGet(editor *NodeEditor) []indexedLink {
 		}
 		if min(l.From, l.To) < 0 || max(l.From, l.To) >= len(editor.Kids) {
 			continue
-		}
-		if len(out) == maxLinks {
-			break
 		}
 		out = append(out, l)
 	}
@@ -334,8 +328,10 @@ func nodeChevron(node *graphnode.GraphNode, x, y, scale float32) (cx, cy, size f
 	return cx, cy, size
 }
 
+type linkedInputs map[[2]int]bool
+
 // drawNode draws one graph node.
-func drawNode(rd *kit.Renderer, editor *NodeEditor, node *graphnode.GraphNode, index int) {
+func drawNode(rd *kit.Renderer, editor *NodeEditor, node *graphnode.GraphNode, index int, linked linkedInputs) {
 	g := &node.State
 	s := scaleOf(editor)
 	x, y := sx(editor, g.X), sy(editor, g.Y)
@@ -360,7 +356,7 @@ func drawNode(rd *kit.Renderer, editor *NodeEditor, node *graphnode.GraphNode, i
 		tr := kit.R(kit.IRound(x+nodeMarginX*s), int(y), int(w-nodeMarginX*s)-rd.Pad(), int(hh))
 		rd.TextInPad(tr, node.Label, tc, kit.AlignLeft, false, 0)
 	}
-	drawNodeSockets(rd, editor, node, index, x, w, hh, s)
+	drawNodeSockets(rd, editor, node, index, linked, x, w, hh, s)
 	rd.TextScale = prev
 	if body := kit.BaseOf(node.Child(0)); body != nil && body.Visible() {
 		scale := rd.ViewScale
@@ -389,8 +385,11 @@ func editorDraw(rd *kit.Renderer, editor *NodeEditor) {
 	rd.ClipPush(editor.X, editor.Y, editor.W, editor.H)
 	drawGrid(rd, editor)
 	d := &editor.data
-	// links under the nodes
-	for _, l := range linksGet(editor) {
+	links := linksGet(editor)
+	linked := make(linkedInputs, len(links))
+
+	for _, l := range links {
+		linked[[2]int{l.To, l.In}] = true
 		so, ok := editor.node(l.From).Socket(false, l.Out)
 		if !ok {
 			continue
@@ -402,7 +401,7 @@ func editorDraw(rd *kit.Renderer, editor *NodeEditor) {
 
 	for i, kid := range editor.nodes {
 		if kid.Visible() {
-			drawNode(rd, editor, kid, i)
+			drawNode(rd, editor, kid, i, linked)
 		}
 	}
 	// the link being dragged
@@ -430,7 +429,7 @@ func editorDraw(rd *kit.Renderer, editor *NodeEditor) {
 	}
 	if d.mode == modeCut {
 		c := [4]float32{1, 1, 1, 0.7}
-		for i := 0; i+1 < d.ncut; i++ {
+		for i := 0; i+1 < len(d.cut); i++ {
 			rd.R.Line(d.cut[i][0], d.cut[i][1], d.cut[i+1][0], d.cut[i+1][1], 1, c)
 		}
 	}
@@ -503,8 +502,10 @@ func fieldAt(editor *NodeEditor, x, y int) (node, k int, ok bool) {
 	for kk := range count {
 		so, _ := nd.Socket(true, kk)
 		cy := sy(editor, nd.SocketY(true, kk))
-		_, linked := inputLinked(editor, i, kk)
-		if so.Value != "" && kit.FAbs(float32(y)-cy) <= float32(nodeDY)*s*0.5 && !linked {
+		if so.Value == "" || kit.FAbs(float32(y)-cy) > float32(nodeDY)*s*0.5 {
+			continue
+		}
+		if _, linked := inputLinked(editor, i, kk); !linked {
 			return i, kk, true
 		}
 	}
@@ -618,7 +619,7 @@ func cutLinks(editor *NodeEditor) {
 
 		cut := false
 		for a := 0; a < nodeLinkResol*2 && !cut; a++ {
-			for b := 0; b+1 < d.ncut && !cut; b++ {
+			for b := 0; b+1 < len(d.cut) && !cut; b++ {
 				cut = segmentsCross(pts[a], pts[a+1], d.cut[b], d.cut[b+1])
 			}
 		}
@@ -645,11 +646,7 @@ func addLink(editor *NodeEditor, from, out, to, in int) {
 			w++
 		}
 	}
-	if w < maxLinks {
-		links = append(links[:w], indexedLink{from, out, to, in})
-		w++
-	}
-	linksSet(editor, links[:w])
+	linksSet(editor, append(links[:w], indexedLink{from, out, to, in}))
 }
 
 func removeInputLink(editor *NodeEditor, to, in int) {
@@ -706,7 +703,7 @@ func (editor *NodeEditor) Press(e *kit.InputEvent) int {
 		} else {
 			d.mode = modeNone
 		}
-		d.ncut = 0
+		d.cut = d.cut[:0]
 
 		return 1
 	}
@@ -783,11 +780,7 @@ func (editor *NodeEditor) Drag(e *kit.InputEvent) int {
 		}
 		setInputValue(node, d.valueSock, v)
 	case modeCut:
-		if d.ncut < maxCut {
-			d.cut[d.ncut][0] = float32(e.X)
-			d.cut[d.ncut][1] = float32(e.Y)
-			d.ncut++
-		}
+		d.cut = append(d.cut, [2]float32{float32(e.X), float32(e.Y)})
 	}
 	kit.Invalidate(editor)
 
@@ -1170,7 +1163,14 @@ func drawNodeFrame(rd *kit.Renderer, node *graphnode.GraphNode, x, y, w, h, hh, 
 	rd.R.WidgetBase(&wb)
 }
 
-func drawNodeSockets(rd *kit.Renderer, editor *NodeEditor, node *graphnode.GraphNode, index int, x, w, hh, s float32) {
+func drawNodeSockets(
+	rd *kit.Renderer,
+	editor *NodeEditor,
+	node *graphnode.GraphNode,
+	index int,
+	linked linkedInputs,
+	x, w, hh, s float32,
+) {
 	// sockets and their rows
 	for pass := range 2 {
 		input := pass == 1
@@ -1182,7 +1182,8 @@ func drawNodeSockets(rd *kit.Renderer, editor *NodeEditor, node *graphnode.Graph
 			if !node.Collapsed && s > 0.3 {
 				m := float32(nodeDYS) * s // content margin
 				row := kit.R(int(x+m), int(cy-hh*0.5), int(w-2*m), int(hh))
-				drawSocketLabel(rd, editor, index, k, input, so, row)
+				field := input && so.Value != "" && !linked[[2]int{index, k}]
+				drawSocketLabel(rd, input, field, so, row)
 			}
 			sx0 := x + w
 			if input {
@@ -1193,9 +1194,8 @@ func drawNodeSockets(rd *kit.Renderer, editor *NodeEditor, node *graphnode.Graph
 	}
 }
 
-func drawSocketLabel(rd *kit.Renderer, editor *NodeEditor, index, k int, input bool, so Sock, row kit.Rect) {
-	_, linked := inputLinked(editor, index, k)
-	if input && so.Value != "" && !linked {
+func drawSocketLabel(rd *kit.Renderer, input, field bool, so Sock, row kit.Rect) {
+	if field {
 		drawInputField(rd, row, so.Name, so.Value)
 	} else {
 		lc := rd.Theme.Text

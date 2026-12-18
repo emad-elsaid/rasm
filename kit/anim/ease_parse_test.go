@@ -4,12 +4,19 @@
 package anim
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
 
 func TestEasePath(t *testing.T) {
+	t.Run("LongPath", func(t *testing.T) {
+		e, ok := EasePath("M0,0" + strings.Repeat(" L0,0", 4096) + " L1,1")
+		require.True(t, ok)
+		require.Equal(t, float32(0.5), e.Eval(0.5))
+	})
+
 	e, ok := EasePath("M0,0 C0.2,0.8 0.4,1 1,1")
 	require.True(t, ok)
 	require.Equal(t, uint8(EaseKindTable), e.Kind)
@@ -49,6 +56,23 @@ func TestEaseRegister(t *testing.T) {
 }
 
 func TestParseEase(t *testing.T) {
+	t.Run("LongLinear", func(t *testing.T) {
+		e, ok := ParseEase("linear(" + strings.Repeat("0,", 128) + "1)")
+		require.True(t, ok)
+		require.Equal(t, float32(0.5), e.Eval(255.0/256))
+	})
+
+	t.Run("LargeCounts", func(t *testing.T) {
+		e, ok := ParseEase("steps(2000000, start)")
+		require.True(t, ok)
+		require.Equal(t, float32(5e-7), e.Eval(0))
+		a, ok := ParseEase("rough(1, 201)")
+		require.True(t, ok)
+		b, ok := ParseEase("rough(1, 1e30)")
+		require.True(t, ok)
+		require.NotEqual(t, a.Eval(0.5), b.Eval(0.5))
+	})
+
 	e, ok := ParseEase("not-an-ease")
 	require.False(t, ok)
 	require.Equal(t, uint8(EaseKindLinear), e.Kind)

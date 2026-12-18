@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/emad-elsaid/bui-go/kit/internal/themeregistry"
 	"github.com/emad-elsaid/bui-go/kit/theme"
 )
 
@@ -985,10 +986,7 @@ var ErrBadTheme = errors.New("bad theme")
 
 // -- theme files ------------------------------------------------------
 
-const (
-	maxEntries = 4096
-	maxJSON    = 16 * 1024 * 1024
-)
+const maxJSON = 16 * 1024 * 1024
 
 type themeEntry struct {
 	key          *themeKey
@@ -1008,7 +1006,7 @@ type themeDef struct {
 	shadow     int // -1: not set
 	radius     float32
 	entries    []themeEntry
-	custom     []themeEntry
+	custom     map[string]*themeEntry
 	theme      Theme
 }
 
@@ -1210,11 +1208,5 @@ func themeCustomFind(d *themeDef, key string) *themeEntry {
 		return nil
 	}
 
-	for i := range d.custom {
-		if strings.EqualFold(d.custom[i].name, key) {
-			return &d.custom[i]
-		}
-	}
-
-	return nil
+	return d.custom[themeregistry.Fold(key)]
 }

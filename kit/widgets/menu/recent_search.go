@@ -115,8 +115,16 @@ func RecentSearchesSave(path string) error {
 	return nil
 }
 
-// RecentSearchesLoad reads recent menu choices from a file.
+// RecentSearchesLoad reads complete choices from the last MiB of the history file.
 func RecentSearchesLoad(path string) error {
+	return RecentSearchesLoadLimit(path, maxRecentBytes)
+}
+
+// RecentSearchesLoadLimit reads the newest complete lines within a byte budget; nonpositive uses 1 MiB.
+func RecentSearchesLoadLimit(path string, budget int) error {
+	if budget <= 0 {
+		budget = maxRecentBytes
+	}
 	recentSearches.Mu.Lock()
 	defer recentSearches.Mu.Unlock()
 	if recentSearchesDisabled || path == "" {
@@ -126,22 +134,16 @@ func RecentSearchesLoad(path string) error {
 	recentSearchesClock = 0
 	clearRecent()
 	clearedSinceLoad = false
-	data, err := readRecentTail(path)
+	data, err := readRecentTail(path, budget)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	lines := strings.Split(string(data), "\n")
-	if n := len(lines); n > 0 && lines[n-1] == "" {
-		lines = lines[:n-1]
-	}
-	if len(lines) > maxRecentLines {
-		lines = lines[len(lines)-maxRecentLines:]
-	}
 
-	for _, line := range lines {
+	for raw := range strings.Lines(string(data)) {
+		line := strings.TrimSuffix(raw, "\n")
 		recentSearches.LogicalTimeByStr[line] = recentSearchesClock
 		recentSearchesClock++
 	}
@@ -149,8 +151,7 @@ func RecentSearchesLoad(path string) error {
 	return nil
 }
 
-// readRecentTail keeps only complete lines in the last maxRecentBytes.
-func readRecentTail(path string) ([]byte, error) {
+func readRecentTail(path string, budget int) ([]byte, error) {
 	fp, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -160,20 +161,24 @@ func readRecentTail(path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	cut := st.Size() > maxRecentBytes
+	cut := st.Size() > int64(budget)
 	if cut { // one extra byte tells whether the tail starts on a line boundary
-		if _, err := fp.Seek(st.Size()-maxRecentBytes-1, io.SeekStart); err != nil {
+		if _, err := fp.Seek(st.Size()-int64(budget)-1, io.SeekStart); err != nil {
 			return nil, err
 		}
 	}
-	data, err := io.ReadAll(io.LimitReader(fp, maxRecentBytes+1))
+	size := int64(budget)
+	if cut {
+		size++
+	}
+	data, err := io.ReadAll(io.LimitReader(fp, size))
 	if err != nil {
 		return nil, err
 	}
 	if !cut {
 		return data, nil
 	}
-	if len(data) > maxRecentBytes {
+	if len(data) > budget {
 		if data[0] == '\n' {
 			return data[1:], nil
 		}
@@ -186,7 +191,4 @@ func readRecentTail(path string) ([]byte, error) {
 	return nil, nil
 }
 
-const (
-	maxRecentBytes = 1 << 20
-	maxRecentLines = 10000
-)
+const maxRecentBytes = 1 << 20

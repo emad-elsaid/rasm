@@ -140,7 +140,7 @@ func (w *Window) WMGet(key string) (float64, float64, bool) {
 
 	switch key {
 	case "screen":
-		if h.noutputs == 0 {
+		if len(h.outputs) == 0 {
 			return 0, 0, false
 		}
 

@@ -124,13 +124,15 @@ func TestContext_UndoOnce(t *testing.T) {
 		n := newPropFixture()
 		root.Add(n)
 
+		const maxUndo = 160
+
+		ctx.UndoLimit = maxUndo
 		for i := 1; i <= maxUndo+3; i++ {
 			inputBegin(ctx)
 			n.SetValue(float64(i))
 			inputEnd(ctx)
 		}
 		require.Len(t, ctx.Undo, maxUndo)
-		require.Equal(t, maxUndo, len(ctx.Undo))
 
 		for i := range ctx.Undo {
 			require.NotNil(t, ctx.Undo[i].node, "entry %d", i)
@@ -291,14 +293,24 @@ func TestContext_OpenPopup(t *testing.T) {
 	// Nest each popup under the last so opening it keeps the others visible.
 	var prev *Base
 
-	for range maxPopups {
+	for range 32 {
 		p := newTestStack().BaseWidget()
 		ctx.OpenPopup(p, owner, prev)
 		prev = p
 	}
-	require.Equal(t, maxPopups, ctx.PopupCount())
-	overflow := newTestStack().BaseWidget()
-	ctx.OpenPopup(overflow, owner, prev)
-	require.Equal(t, maxPopups, ctx.PopupCount()) // the newcomer freed
-	require.Nil(t, overflow.Parent)
+	require.Equal(t, 32, ctx.PopupCount())
+	require.Same(t, prev, ctx.Popup(31))
+	ctx.ClosePopups()
+	require.Zero(t, ctx.PopupCount())
+}
+
+func TestAppendNotifications(t *testing.T) {
+	root := newTestStack().BaseWidget()
+	for range 256 {
+		n := newTestStack().BaseWidget()
+		root.Add(n)
+		n.configured = true
+	}
+	require.Len(t, appendNotifications(nil, root), 256)
+	require.Empty(t, appendNotifications(nil, root))
 }

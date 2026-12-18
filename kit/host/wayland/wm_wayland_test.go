@@ -36,14 +36,13 @@ func TestWindow_WMGet(t *testing.T) {
 	})
 
 	t.Run("WMGetValues", func(t *testing.T) {
-		savedOut, savedN := g.outputs, g.noutputs
+		savedOut := g.outputs
 		savedPointer, savedX, savedY := g.pointerWin, g.px, g.py
 		t.Cleanup(func() {
-			g.outputs, g.noutputs = savedOut, savedN
+			g.outputs = savedOut
 			g.pointerWin, g.px, g.py = savedPointer, savedX, savedY
 		})
-		g.noutputs = 1
-		g.outputs[0].w, g.outputs[0].h = 1920, 1080
+		g.outputs = []*Output{{w: 1920, h: 1080}}
 
 		win := &Window{uiScale: 1.25, maximized: true, open: true}
 		w, h, ok := win.WMGet("screen")
@@ -70,7 +69,7 @@ func TestWindow_WMGet(t *testing.T) {
 		require.Equal(t, float64(12), px)
 		require.Equal(t, float64(34), py)
 
-		g.noutputs = 0
+		g.outputs = nil
 		g.pointerWin = nil
 		_, _, ok = win.WMGet("screen")
 		require.False(t, ok)

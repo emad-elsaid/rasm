@@ -49,6 +49,14 @@ type HostWindow interface {
 	SetProgress(state int, value float32) bool
 }
 
+// VSyncWindow optionally controls window frame pacing on the UI thread; compositors may still throttle presentation.
+type VSyncWindow interface {
+	// SetVSync reports whether the host accepted the requested pacing mode.
+	SetVSync(on bool) bool
+	// VSync reports whether the host paces frames, including presenter fallback.
+	VSync() bool
+}
+
 // WindowCallbacks receives window events with Data passed through to each handler.
 type WindowCallbacks struct {
 	Data    any

@@ -2,7 +2,10 @@
 
 package gpu
 
-import "math"
+import (
+	"math"
+	"sync/atomic"
+)
 
 // Mesh and Mesh32 determine index width independently of the MeshIndex32 flag.
 const (
@@ -17,42 +20,21 @@ type MeshVertex struct {
 	Col  uint32
 }
 
-// texture is one registered RGBA8 texture (bytes R, G, B, A, straight
-// alpha), shared by every raster; gen and the update log track changes.
+// texture holds straight-alpha RGBA8 pixels and their upload generation.
 type texture struct {
-	id   int
 	w, h int
 	rgba []byte // nil for a render target
 	gen  uint32
-
-	log  [texLog]texUpdate
-	nlog uint32 // updates logged so far (ring index = nlog % texLog)
 }
 
-type texUpdate struct {
-	gen  uint32
-	rect [4]int
-}
-
-const texLog = 32
-
-// texture registry: process-wide, confined to the render/present goroutine
+// shared: texture handles cross raster and backend boundaries on the render goroutine.
 var (
-	texSlots  []*texture
-	texSerial []uint16
+	textures      = make(map[int]*texture)
+	lastTextureID int
 )
 
 func texGet(id int) *texture {
-	slot := (id & 0xFFFF) - 1
-	if id <= 0 || slot < 0 || slot >= len(texSlots) {
-		return nil
-	}
-	t := texSlots[slot]
-	if t == nil || t.id != id {
-		return nil
-	}
-
-	return t
+	return textures[id]
 }
 
 // texCopy copies a w x h block into the texture at x, y, clipped, moving
@@ -115,9 +97,6 @@ func texCopy(t *texture, x, y, w, h int, src []byte, pitch int) bool {
 	return true
 }
 
-// texMaxSlots is the slot count an id's low 16 bits (slot+1) can name.
-const texMaxSlots = 0xFFFF
-
 const (
 	maxInt = math.MaxInt
 	minInt = math.MinInt
@@ -136,47 +115,34 @@ func addSat(a, b int) int {
 	return s
 }
 
-// texReserve finds a free slot, growing the table up to texMaxSlots; -1
-// when every representable slot is taken. It runs before any pixel
-// allocation so a full registry costs nothing.
-func texReserve() int {
-	slot := 0
-	for slot < len(texSlots) && texSlots[slot] != nil {
-		slot++
-	}
-	if slot == len(texSlots) {
-		if slot >= texMaxSlots {
-			return -1
-		}
-		slots := max(len(texSlots)*2, 16)
-		slots = min(slots, texMaxSlots)
-		texSlots = append(texSlots, make([]*texture, slots-len(texSlots))...)
-		texSerial = append(texSerial, make([]uint16, slots-len(texSerial))...)
-	}
+// shared: all backends check the same per-texture allocation policy.
+var textureBudget atomic.Int64
 
-	return slot
+// SetTextureBudget sets the per-texture byte ceiling before rendering; nonpositive restores 1 GiB.
+func SetTextureBudget(bytes int) {
+	textureBudget.Store(int64(bytes))
 }
 
-// texRegisterAt gives t the reserved slot and an id.
-func texRegisterAt(slot int, t *texture) int {
-	texSerial[slot] = texSerial[slot]%0x7FFF + 1
-	t.id = int(texSerial[slot])<<16 | (slot + 1)
-	texSlots[slot] = t
+// TextureBytes returns the RGBA8 byte count or zero for invalid or over-budget sizes.
+func TextureBytes(w, h int) int {
+	budget := int(textureBudget.Load())
+	if budget <= 0 {
+		budget = 1 << 30
+	}
+	if w <= 0 || h <= 0 || w > budget/4/h {
+		return 0
+	}
 
-	return t.id
+	return w * h * 4
 }
 
-// TextureCreate registers an RGBA8 texture (bytes R, G, B, A, straight
-// alpha): rgba nil is transparent, pitch 0 means w*4. The id is > 0.
+// TextureCreate registers straight RGBA8 (nil is transparent, zero pitch means w*4), returning zero on failure.
 func TextureCreate(w, h int, rgba []byte, pitch int) int {
-	if w <= 0 || h <= 0 || w > 16384 || h > 16384 {
+	n := TextureBytes(w, h)
+	if n == 0 || lastTextureID == maxInt {
 		return 0
 	}
-	slot := texReserve()
-	if slot < 0 {
-		return 0
-	}
-	t := &texture{w: w, h: h, gen: 1, rgba: make([]byte, w*h*4)}
+	t := &texture{w: w, h: h, gen: 1, rgba: make([]byte, n)}
 	if rgba != nil {
 		if pitch <= 0 {
 			pitch = w * 4
@@ -184,7 +150,10 @@ func TextureCreate(w, h int, rgba []byte, pitch int) int {
 		texCopy(t, 0, 0, w, h, rgba, pitch)
 	}
 
-	return texRegisterAt(slot, t)
+	lastTextureID++
+	textures[lastTextureID] = t
+
+	return lastTextureID
 }
 
 // TextureUpdate copies a w x h block into texture tex at x, y (clipped).
@@ -208,24 +177,14 @@ func TextureUpdate(tex, x, y, w, h int, rgba []byte, pitch int) bool {
 	if !texCopy(t, x, y, w, h, rgba, pitch) {
 		return true // nothing was copied: no new generation
 	}
-	x0, y0 := max(x, 0), max(y, 0)
-	x1, y1 = min(x1, t.w), min(y1, t.h)
 	t.gen++
-	k := t.nlog % texLog
-	t.nlog++
-	t.log[k].gen = t.gen
-	t.log[k].rect = [4]int{x0, y0, x1 - x0, y1 - y0}
 
 	return true
 }
 
 // TextureFree frees a texture id for good.
 func TextureFree(tex int) {
-	t := texGet(tex)
-	if t == nil {
-		return
-	}
-	texSlots[(tex&0xFFFF)-1] = nil
+	delete(textures, tex)
 }
 
 // TextureSize reports a live texture's size; ok is false for a bad id.
@@ -362,7 +321,7 @@ func (r *Raster) meshTriangle(va, vb, vc *MeshVertex, ox, oy float32,
 		e0 := E0[0] + B[0]*int64(py-y0)
 		e1 := E0[1] + B[1]*int64(py-y0)
 		e2 := E0[2] + B[2]*int64(py-y0)
-		row := r.pix[py*r.w : py*r.w+r.w]
+		row := r.row(py)
 
 		for px := x0; px < x1; px, e0, e1, e2 = px+1, e0+A[0], e1+A[1], e2+A[2] {
 			if e0+bias[0] < 0 || e1+bias[1] < 0 || e2+bias[2] < 0 {

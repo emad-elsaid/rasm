@@ -52,6 +52,7 @@ func New(directory string, o Opt) *Filebrowser {
 	widget := &Filebrowser{list: filelist.New()}
 	kit.InitBase(widget)
 	f := filemodel.Of(widget.list.FileLink())
+	f.HistoryLimit, f.RecentLimit = o.HistoryLimit, o.RecentLimit
 	f.Self = widget
 	widget.state = f
 

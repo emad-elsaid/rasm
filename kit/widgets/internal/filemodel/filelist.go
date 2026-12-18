@@ -389,35 +389,14 @@ func fbEntryVisible(f *Browser, e *FBEntry, pat string) bool {
 			(pat == "" || GlobMatch(pat, e.Name)) && fbMatchesFilter(f, e))
 }
 
-// File browser input limits are measured in bytes.
-const (
-	SearchMax = 255
-	GlobMax   = 299
-	RenameMax = 1023
-)
-
-// fbTruncate limits the string to n bytes.
-func fbTruncate(s string, n int) string {
-	if len(s) > n {
-		return s[:n]
-	}
-
-	return s
-}
-
-// SearchPattern surrounds the search text with wildcards and truncates the result to 299 bytes.
+// SearchPattern surrounds the search text with wildcards.
 func SearchPattern(search string) string {
-	return fbTruncate("*"+search+"*", GlobMax)
+	return "*" + search + "*"
 }
 
-// RenameName limits a proposed filename to 1023 bytes.
-func RenameName(name string) string {
-	return fbTruncate(name, RenameMax)
-}
-
-// SearchSet stores the truncated search text and refreshes the visible entries.
+// SearchSet stores the search text and refreshes the visible entries.
 func SearchSet(f *Browser, v string) {
-	f.Search = fbTruncate(v, SearchMax)
+	f.Search = v
 	FilterSort(f)
 }
 

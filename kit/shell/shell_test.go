@@ -118,6 +118,13 @@ func TestRecentFiles(t *testing.T) {
 	got[0] = "mutated"
 	require.Equal(t, fmt.Sprintf("/tmp/%d", MaxRecentFiles+2), RecentFiles()[0], "a copy is returned")
 
+	SetRecentLimit(0)
+	t.Cleanup(func() { SetRecentLimit(MaxRecentFiles) })
+	ShellAddRecent("/tmp/unbounded")
+	require.Len(t, RecentFiles(), MaxRecentFiles+1)
+	SetRecentLimit(1)
+	require.Equal(t, []string{"/tmp/unbounded"}, RecentFiles())
+
 	ClearRecentFiles()
 	require.Empty(t, RecentFiles())
 }

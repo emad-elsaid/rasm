@@ -22,7 +22,6 @@ import (
 )
 
 const (
-	defaultMaxTextures = 256
 	defaultVertexBytes = 1 << 20
 )
 
@@ -61,8 +60,9 @@ type Backend struct {
 	cmd     uint64
 	fence   uint64
 
-	surface uint64
-	swap    uint64
+	surface   uint64
+	swap      uint64
+	immediate bool
 
 	swapFmt    uint32
 	swapColor  uint32
@@ -83,7 +83,7 @@ type Backend struct {
 	pipeline    uint64
 	lcdPipeline uint64
 	descLayout  uint64
-	descPool    uint64
+	descPools   []*descriptorPool
 	samplers    [2]uint64 // 0 nearest, 1 linear
 
 	image     uint64
@@ -105,21 +105,20 @@ type Backend struct {
 	stagingPtr unsafe.Pointer
 	stagingCap int
 
-	maxTextures int
-	maxTexDim   int
-	textures    []*texture
-	pending     []retired
-	slotsDirty  bool
-	images      *frame.Cache[imageKey, *entry]
-	meshes      *frame.Cache[meshKey, *entry]
-	blank       *texture
+	maxTexDim  int
+	textures   []*texture
+	pending    []retired
+	slotsDirty bool
+	images     *frame.Cache[imageKey, *entry]
+	meshes     *frame.Cache[meshKey, *entry]
+	blank      *texture
 
 	texts     *frame.Cache[textKey, *textEntry]
 	textAvail bool
 
-	atlas      *frame.GlyphAtlas
-	atlasPages []vkAtlasPage
-	atlasSize  int
+	atlas                 *frame.GlyphAtlas
+	atlasPages            []vkAtlasPage
+	atlasSize, atlasBytes int
 
 	batch frame.Builder
 	sink  *gpu.FuncSink
@@ -145,19 +144,16 @@ func New() (*Backend, error) {
 // NewWithConfig creates the instance, device and pipeline, then probes the
 // optional headless surface. The frame size comes from Sink.BeginFrame.
 func NewWithConfig(cfg Config) (*Backend, error) {
-	if cfg.MaxTextures <= 0 {
-		cfg.MaxTextures = defaultMaxTextures
-	}
 	a, lib, err := loadVulkan()
 	if err != nil {
 		return nil, err
 	}
 	b := &Backend{
-		api: a, lib: lib, maxTextures: cfg.MaxTextures,
+		api: a, lib: lib,
 		images:    frame.NewCache[imageKey, *entry](cfg.MaxTextures),
 		meshes:    frame.NewCache[meshKey, *entry](cfg.MaxTextures),
 		texts:     frame.NewCache[textKey, *textEntry](cfg.MaxTextures),
-		textAvail: !cfg.NoText, atlasSize: cfg.AtlasSize,
+		textAvail: !cfg.NoText, atlasSize: cfg.AtlasSize, atlasBytes: cfg.AtlasBytes,
 		targetFmt: vkFormatBGRA8UNorm, vboMin: cfg.VertexBytes,
 	}
 	b.onClose(func() { _ = purego.Dlclose(lib) })
@@ -308,7 +304,7 @@ func (b *Backend) initSink() {
 		if size <= 0 {
 			size = frame.DefaultAtlasSize
 		}
-		b.atlas = frame.NewGlyphAtlas(min(size, b.maxTexDim))
+		b.atlas = frame.NewGlyphAtlasWithBudget(min(size, b.maxTexDim), b.atlasBytes)
 	}
 }
 

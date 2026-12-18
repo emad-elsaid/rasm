@@ -12,13 +12,13 @@ type renderFrame struct {
 	height   int
 }
 
-func newRenderFrame(ctx *Context, raster *gpu.Raster, width, height int) *renderFrame {
+func newRenderFrame(ctx *Context, raster *gpu.Raster, width, height int) renderFrame {
 	rd := NewRenderer()
 	rd.Ctx = ctx
 	rd.Theme = ctx.ThemeSnapshot()
 	rd.BeginFrame(raster, width, height)
 
-	return &renderFrame{
+	return renderFrame{
 		raster:   raster,
 		renderer: rd,
 		width:    width,

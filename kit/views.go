@@ -11,8 +11,6 @@ const (
 	UndoColor  = 2
 )
 
-const maxUndo = 128
-
 // undoEntry stores one widget's state before and after an edit.
 type undoEntry struct {
 	node        *Base
@@ -66,9 +64,12 @@ func recordUndoImpl(n *Base, kind int) {
 		return
 	}
 	// drop the redo tail
+	clear(ctx.Undo[ctx.UndoPos:])
 	ctx.Undo = ctx.Undo[:ctx.UndoPos]
-	if len(ctx.Undo) == maxUndo { // the oldest step goes
-		ctx.Undo = ctx.Undo[1:]
+	if limit := ctx.UndoLimit; limit > 0 && len(ctx.Undo) >= limit {
+		drop := len(ctx.Undo) - limit + 1
+		clear(ctx.Undo[:drop])
+		ctx.Undo = ctx.Undo[drop:]
 	}
 
 	ctx.Undo = append(ctx.Undo, u)
@@ -261,17 +262,12 @@ func (ctx *Context) viewWatchers() bool {
 	return viewWatchers > 0
 }
 
-const maxNotify = 128
-
 func appendNotifications(out []notify, n *Base) []notify {
-	if len(out) >= maxNotify {
-		return out
-	}
 	if n.configured {
 		n.configured = false
 		out = append(out, notify{n, EvConfigure})
 	}
-	if n.ViewEventsEnabled() && len(out) < maxNotify {
+	if n.ViewEventsEnabled() {
 		f0, l0 := ViewFractions(n, 0)
 		f1, l1 := ViewFractions(n, 1)
 		seen := [4]float32{f0, l0, f1, l1}
@@ -290,9 +286,6 @@ func appendNotifications(out []notify, n *Base) []notify {
 
 // -- popups ----------------------------------------------------------
 
-// New popups are freed when the stack is full.
-const maxPopups = 16
-
 // OpenPopup closes popups above the parent before adding the new popup to the stack.
 func (ctx *Context) OpenPopup(w, anchor, parent Widget) {
 	popup, owner, parentPopup := BaseOf(w), BaseOf(anchor), BaseOf(parent)
@@ -307,11 +300,6 @@ func (ctx *Context) OpenPopup(w, anchor, parent Widget) {
 		ctx.ClosePopupsAfter(parentPopup)
 	} else {
 		ctx.ClosePopups()
-	}
-	if len(ctx.Popups) == maxPopups {
-		popup.Free()
-
-		return
 	}
 	if owner != nil {
 		popup.Parent = owner

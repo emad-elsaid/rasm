@@ -91,7 +91,7 @@ func (b *Backend) uploadError(what string, up func()) error {
 
 // uploadRGBA uploads top-down RGBA8 rows and keeps row 0 at v = 0.
 func (b *Backend) uploadRGBA(tex uint32, data []byte, w, h int) error {
-	if len(data) < w*h*4 || w <= 0 || h <= 0 {
+	if !frame.TextureFits(w, h, b.maxTexDim) || len(data) < w*h*4 {
 		return fmt.Errorf("gl: texture data too short for %dx%d", w, h)
 	}
 
@@ -170,7 +170,7 @@ func (b *Backend) drawImage(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32
 }
 
 func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
-	if img.W > b.maxTexDim || img.H > b.maxTexDim {
+	if !frame.TextureFits(img.W, img.H, b.maxTexDim) {
 		return -1
 	}
 	volatile := img.Key == 0
@@ -217,37 +217,35 @@ func (b *Backend) cachedImage(e *imageEntry, img *gpu.Pixmap, volatile bool) int
 // drawMesh draws an indexed mesh, uploading its gpu texture on first use
 // and on every update generation.
 func (b *Backend) drawMesh(vtx []gpu.MeshVertex, idx []uint32, tex int, flags int, ox, oy float32) {
-	if b.closed || len(vtx) == 0 || len(idx) < 3 {
+	if b.closed || b.frameError() != nil || len(vtx) == 0 || len(idx) < 3 {
 		return
 	}
 	slot := frame.BlankTexture
 	if tex != 0 {
-		if s := b.meshSlot(tex, flags); s >= 0 {
-			slot = s
+		slot = b.meshSlot(tex, flags)
+		if slot < 0 {
+			return
 		}
 	}
 	b.batch.Mesh(vtx, idx, slot, ox, oy)
 }
 
 func (b *Backend) meshSlot(id, flags int) int {
-	w, h, data, gen, ok := gpu.TextureData(id)
-	if !ok || !frame.TextureFits(w, h, b.maxTexDim) {
+	w, h, data, gen, err := frame.MeshTexture(id, b.maxTexDim)
+	if err != nil {
+		b.drawErr = fmt.Errorf("gl: %w", err)
+
 		return -1
 	}
 	nearest := flags&gpu.MeshNearest != 0
 	k := meshKey{id: id, nearest: nearest}
-	if e, ok := b.meshes.Get(k); ok {
-		if e.gen != gen {
-			if b.uploadRGBA(e.tex, frame.PremultiplyRGBA(data), w, h) != nil {
-				return -1
-			}
-			e.gen = gen
-		}
-
+	if e, ok := b.meshes.Get(k); ok && e.gen == gen {
 		return e.slot
 	}
 	tex, err := b.newUploaded(nearest, frame.PremultiplyRGBA(data), w, h)
 	if err != nil {
+		b.drawErr = err
+
 		return -1
 	}
 	e := &meshEntry{tex: tex, slot: b.addTexture(tex), gen: gen}

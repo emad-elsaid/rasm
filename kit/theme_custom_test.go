@@ -19,8 +19,11 @@ func saveThemeState(t testing.TB) {
 	theme, light := ActiveTheme(), ThemeIsLight()
 	marked, def := themeMarked.Load(), activeDef
 	themes, text, settings := defaultThemes, appliedText, settingsNow()
+
 	defaultThemes = &ThemeRegistry{onRegister: themes.onRegister}
-	defaultThemes.defs = append(defaultThemes.defs, themes.defs...)
+	for i := range themes.Count() {
+		defaultThemes.defs.Register(themes.definitionAt(i))
+	}
 	defaultThemes.added, defaultThemes.ignored = themes.Added(), themes.Ignored()
 	t.Cleanup(func() {
 		setActiveTheme(*theme)
@@ -429,7 +432,9 @@ func TestThemeCount(t *testing.T) {
 		many.WriteString(`"}`)
 	}
 	many.WriteString(`]}`)
-	require.ErrorContains(t, ThemeLoadJSON([]byte(many.String())), "too many themes")
+	registry := NewThemeRegistry()
+	require.NoError(t, registry.LoadJSON([]byte(many.String())))
+	require.Equal(t, 65, registry.Count())
 	require.Equal(t, before, ThemeCount())
 
 	dir := t.TempDir()

@@ -13,6 +13,16 @@ import (
 )
 
 func TestArea_ActionZoneAt(t *testing.T) {
+	t.Run("BeyondTwenty", func(t *testing.T) {
+		a := &Area{}
+		for i := range 25 {
+			az := a.azoneAdd(azoneRegion)
+			require.NotNil(t, az)
+			az.Rect = kit.NewRct(i, i, 0, 1)
+		}
+		require.NotNil(t, a.actionZoneAt(24, 0))
+	})
+
 	r := newScreenRig(t, 600)
 	a := r.scr.area(0)
 	require.Len(t, a.azones, 4)

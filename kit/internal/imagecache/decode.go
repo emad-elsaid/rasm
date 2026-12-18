@@ -4,34 +4,39 @@ package imagecache
 
 import (
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 
 	"github.com/emad-elsaid/bui-go/gpu/imbuf"
 )
 
-const imageMaxFileBytes = 256 << 20
-
-// ReadFile checks the file size before reading from disk or fsys.
+// ReadFile bounds disk and virtual reads by the decoder's input budget.
 func ReadFile(fsys fs.FS, path string) ([]byte, error) {
-	var st fs.FileInfo
+	var f fs.File
 	var err error
 	if fsys == nil {
-		st, err = os.Stat(path)
+		f, err = os.Open(path)
 	} else {
-		st, err = fs.Stat(fsys, path)
+		f, err = fsys.Open(path)
 	}
 	if err != nil {
 		return nil, err
 	}
-	if st.Size() > imageMaxFileBytes {
+	defer func() { _ = f.Close() }()
+	st, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if st.Size() > imbuf.ImBufMaxFileBytes {
 		return nil, fmt.Errorf("image %s is too large", path)
 	}
-	if fsys != nil {
-		return fs.ReadFile(fsys, path)
+	data, err := io.ReadAll(io.LimitReader(f, imbuf.ImBufMaxFileBytes+1))
+	if len(data) > imbuf.ImBufMaxFileBytes {
+		return nil, fmt.Errorf("image %s is too large", path)
 	}
 
-	return os.ReadFile(path)
+	return data, err
 }
 
 // DecodeFile decodes a file and resolves deferred whole-image sizing.

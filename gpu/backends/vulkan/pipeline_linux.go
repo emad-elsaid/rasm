@@ -24,7 +24,6 @@ func (b *Backend) init() error {
 	if err := b.createPipeline(); err != nil {
 		return err
 	}
-	// each of the three caches can hold twice its cap in one frame, plus atlas pages.
 	if err := b.initSamplers(); err != nil {
 		return err
 	}
@@ -248,9 +247,20 @@ func (b *Backend) shaderModule(code []byte) (uint64, error) {
 	return mod, nil
 }
 
-func (b *Backend) initSamplers() error {
-	a := b.api
-	poolSets := uint32(b.maxTextures*6 + frame.DefaultAtlasPages + 2)
+type descriptorPool struct {
+	handle uint64
+	live   int
+}
+
+// texturePool grows independently of cache size because retired draws retain their sets.
+func (b *Backend) texturePool() (*descriptorPool, error) {
+	const poolSets = 256
+	for _, p := range b.descPools {
+		if p.live < poolSets {
+			return p, nil
+		}
+	}
+
 	poolSize := descriptorPoolSize{
 		Type: vkDescriptorTypeCombinedImageSampler, DescriptorCount: poolSets,
 	}
@@ -261,10 +271,17 @@ func (b *Backend) initSamplers() error {
 		PoolSizeCount: 1,
 		PPoolSizes:    &poolSize,
 	}
-	if res := a.createDescPool(b.dev, &pool, nil, &b.descPool); res != 0 {
-		return fmt.Errorf("vulkan: descriptor pool: %d", res)
+	p := new(descriptorPool)
+	if res := b.api.createDescPool(b.dev, &pool, nil, &p.handle); res != 0 {
+		return nil, fmt.Errorf("vulkan: descriptor pool: %d", res)
 	}
-	b.onClose(func() { a.destroyDescPool(b.dev, b.descPool, nil) })
+	b.descPools = append(b.descPools, p)
+
+	return p, nil
+}
+
+func (b *Backend) initSamplers() error {
+	a := b.api
 
 	for i, nearest := range []bool{true, false} {
 		s := samplerCreateInfo{

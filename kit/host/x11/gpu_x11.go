@@ -252,6 +252,9 @@ func (w *Window) setupGL(xid xproto.Window, ww, hh int, visual uint32, r *gpu.Ra
 	}
 	w.mu.Lock()
 	w.glBack, w.glDpy, w.glXid = back, dpy, xid
+	if !back.SetVSync(!w.unpaced) {
+		w.unpaced = false
+	}
 	w.gpuActive, w.gpuErr = selection.GL, nil
 	w.mu.Unlock()
 	r.AttachSink(back.Sink())
@@ -284,6 +287,9 @@ func (w *Window) setupVulkan(xid xproto.Window, ww, hh int, r *gpu.Raster) error
 	}
 	w.mu.Lock()
 	w.vkBack, w.glDpy, w.glXid = back, dpy, xid
+	if !back.SetVSync(!w.unpaced) {
+		w.unpaced = false
+	}
 	w.gpuActive, w.gpuErr = selection.Vulkan, nil
 	w.mu.Unlock()
 	r.AttachSink(back.Sink())

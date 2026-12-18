@@ -219,6 +219,31 @@ func (f *dmaFake) NewDmabufImages(int, int, int, uint32, []uint64) ([]vulkan.Dma
 }
 
 func TestHostState_DmaEnsure(t *testing.T) {
+	t.Run("FirstFrameTimeoutDefersCallbacksAndFallsBack", func(t *testing.T) {
+		t.Setenv(dmabufEnv, "1")
+		h := &hostState{dmabuf: &dmabufGlobal{}, queue: make(chan queuedEvent, 2)}
+		src := &dmaFake{}
+		probe := &dmabufSet{w: 8, h: 8, pending: 1, bufs: make([]*wl.Buffer, 1)}
+		win := &Window{host: h, vkBack: src, dma: probe}
+		var order []int
+		h.post(func() { order = append(order, 1) })
+		h.post(func() { order = append(order, 2) })
+		start := time.Now()
+		require.Nil(t, h.dmaEnsure(win, 8, 8))
+		require.GreaterOrEqual(t, time.Since(start), 3*time.Second)
+		require.Empty(t, order)
+		require.Same(t, probe, win.dma)
+		require.False(t, win.GPUZeroCopy())
+		require.NoError(t, win.GPUErr())
+		win.frames = 1
+		h.dmaCreated(win, src, probe, 0, &wl.Buffer{}, true)
+		require.True(t, win.GPUZeroCopy())
+		require.True(t, win.renderPending)
+		h.post(func() { order = append(order, 3) })
+		h.processQueue()
+		require.Equal(t, []int{1, 2, 3}, order)
+	})
+
 	t.Run("DmaEnsureWithoutGlobalReadsBack", func(t *testing.T) {
 		win := &Window{host: &hostState{}, vkBack: &dmaFake{}}
 		require.Nil(t, win.host.dmaEnsure(win, 8, 8))
@@ -284,9 +309,16 @@ func newZCScene(t testing.TB, w, h int) *zcScene {
 	t.Cleanup(win.Free)
 	s.win = win
 	win.Show()
+	start := time.Now()
 	win.RenderNow()
 	if err := win.GPUErr(); err != nil {
 		t.Skipf("no Vulkan presenter: %v", err)
+	}
+	require.Equal(t, 1, win.Frames())
+	if !win.GPUZeroCopy() && !s.dmaOff() {
+		require.GreaterOrEqual(t, time.Since(start), dmabufNegotiationTimeout)
+		require.NotNil(t, win.dma)
+		require.Positive(t, win.dma.pending)
 	}
 
 	return s
@@ -413,6 +445,10 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 				t.Log(win.GPUInfo())
 				s.frames(t, 70)
 				require.True(t, win.GPUZeroCopy())
+
+				for i := range win.bufs {
+					require.Nil(t, win.bufs[i].data, "zero-copy should release startup shared memory")
+				}
 				require.NoError(t, win.GPUErr())
 				require.NoError(t, win.host.err())
 				s.pumpUntil(t, "a buffer is released", func() bool { return win.dma.acquire() >= 0 })

@@ -201,6 +201,8 @@ func TestNewImBuf(t *testing.T) {
 		require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[0])
 		require.Equal(t, uint32(0xFF00FF00), ib.Pixels(0)[1])
 		require.Nil(t, NewImBuf(0, 1, 1))
+		require.NotNil(t, NewImBuf(32768, 1, 1))
+		require.Nil(t, NewImBuf(32768, 32768, 1))
 		require.Nil(t, NewImBuf(ImBufMaxSide+1, 1, 1))
 	})
 

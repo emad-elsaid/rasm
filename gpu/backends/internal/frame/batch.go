@@ -222,9 +222,16 @@ func (b *Builder) Lines(co [][2]float32, colors [][4]float32) {
 // lineHalf is half a pixel: the quad is one pixel wide.
 const lineHalf = 0.5
 
-// pointSegs is the polygon side count of a point disc.
+// pointSegs targets 1/32 px chord error within a MiB of vertices per disc.
 func pointSegs(rad float32) int {
-	return clampi(int(math.Ceil(float64(rad)*6)), 12, 64)
+	if !(rad > 0) {
+		return 12
+	}
+	const budget = (1 << 20) / (3 * VertexBytes)
+	r := float64(rad)
+	n := min(r*6, 4*math.Pi*math.Sqrt(r), budget)
+
+	return max(12, int(math.Ceil(n)))
 }
 
 // Points expands each coordinate into a disc of radius max(size/2, 0.5),
@@ -384,10 +391,6 @@ func PremultiplyRGBA(src []byte) []byte {
 	return out
 }
 
-func clampi(v, lo, hi int) int {
-	return min(max(v, lo), hi)
-}
-
 // intersect returns the overlap of two rects; a zero w/h means no overlap.
 func intersect(a, c [4]int) [4]int {
 	x0, y0 := max(a[0], c[0]), max(a[1], c[1])
@@ -397,9 +400,9 @@ func intersect(a, c [4]int) [4]int {
 	return [4]int{x0, y0, max(0, x1-x0), max(0, y1-y0)}
 }
 
-// TextureFits checks both dimensions against the backend limit.
+// TextureFits checks the backend dimensions and RGBA8 allocation budget.
 func TextureFits(w, h, limit int) bool {
-	return w > 0 && h > 0 && w <= limit && h <= limit
+	return w <= limit && h <= limit && gpu.TextureBytes(w, h) != 0
 }
 
 // VisibleImage checks source dimensions, destination extent and opacity.
@@ -450,22 +453,23 @@ func ImageUV(w, h int, src *[4]float32) [4]float32 {
 // converting NV12 on the CPU exactly as drawing does. Nil means the pixmap
 // has no usable pixels.
 func PixmapRGBA(img *gpu.Pixmap) []byte {
-	if img == nil || img.W <= 0 || img.H <= 0 {
+	if img == nil || gpu.TextureBytes(img.W, img.H) == 0 {
 		return nil
 	}
 	n := img.W * img.H
-	if img.Format == gpu.PixmapARGB {
-		if len(img.PX) < n {
+	words := img.PX
+	if img.Format != gpu.PixmapARGB {
+		if (img.W|img.H)&1 != 0 || len(img.NV12) < n*3/2 {
 			return nil
 		}
-	} else if len(img.NV12) < n*3/2 {
+		words = make([]uint32, n)
+		gpu.PixmapRead(img, 0, img.H, words)
+	} else if len(words) < n {
 		return nil
 	}
-	words := make([]uint32, n)
-	gpu.PixmapRead(img, 0, img.H, words)
 
 	out := make([]byte, n*4)
-	for i, v := range words {
+	for i, v := range words[:n] {
 		out[4*i+0] = byte(v >> 16)
 		out[4*i+1] = byte(v >> 8)
 		out[4*i+2] = byte(v)

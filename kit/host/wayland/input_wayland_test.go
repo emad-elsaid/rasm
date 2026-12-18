@@ -101,7 +101,7 @@ func TestHostState_PointerMotion(t *testing.T) {
 
 	h.pointer = h.newPointer()
 	for _, name := range []string{"zwp_pointer_constraints_v1", "zwp_relative_pointer_manager_v1", "wp_cursor_shape_manager_v1"} {
-		h.bindInputGlobal(name, 1, func(wl.Proxy, string, uint32) {})
+		h.bindInputGlobal(0, name, 1, func(wl.Proxy, string, uint32) {})
 	}
 
 	n := kit.InitBase(&inputRecorderWidget{rec: &inputRecorder{}})
@@ -243,14 +243,20 @@ func TestHostState_TouchDown(t *testing.T) {
 	require.NotNil(t, h.contactFind(1))
 	h.contactsCancel(win)
 	require.Nil(t, h.contactFind(1))
+
+	for id := range int32(24) {
+		h.touchDown(wl.TouchDownEvent{Surface: win.surface, Id: id, X: 5, Y: 5})
+	}
+	require.NotNil(t, h.contactFind(23))
+	h.contactsCancel(win)
+	require.Nil(t, h.contactFind(23))
 }
 
 func TestHostState_ContactsCancel(t *testing.T) {
 	h := &hostState{}
 	a := &Window{ctx: kit.NewContext(column.New(column.Opt{})), open: true}
 	b := &Window{ctx: kit.NewContext(column.New(column.Opt{})), open: true}
-	h.contacts[0] = Contact{win: a, id: 1}
-	h.contacts[1] = Contact{win: b, id: 2}
+	h.contacts = []Contact{{win: a, id: 1}, {win: b, id: 2}}
 	h.contactsCancel(a)
 	require.Nil(t, h.contacts[0].win)
 	require.Same(t, b, h.contacts[1].win)

@@ -386,7 +386,7 @@ func AddRecent(f *Browser, dir string) {
 	}
 	fbPlaceInsert(f, FBCatRecent, 0, dir, "", fbSectionIcons[FBCatRecent])
 
-	for len(f.Places[FBCatRecent]) > fbRecentMax {
+	for f.RecentLimit > 0 && len(f.Places[FBCatRecent]) > f.RecentLimit {
 		PlaceRemove(f, FBCatRecent, len(f.Places[FBCatRecent])-1)
 	}
 }

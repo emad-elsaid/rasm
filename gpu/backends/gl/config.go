@@ -53,14 +53,13 @@ type Config struct {
 	// NoText disables the software-glyph text path, leaving TextFunc nil.
 	NoText bool
 
-	// MaxTextures bounds each texture cache (images, text). Zero uses
-	// the default of 256 textures.
+	// MaxTextures bounds each image, mesh and text cache; zero uses 256.
 	MaxTextures int
 
-	// AtlasSize is the glyph-atlas page side in pixels; zero uses the
-	// shared default. Small pages force page rollover, 1 disables packing
-	// (runs fall back to the whole-run mask).
+	// AtlasSize sets the glyph page side in pixels; zero uses 512 and one forces whole-run masks.
 	AtlasSize int
+	// AtlasBytes budgets resident glyph pages; zero uses 8 MiB.
+	AtlasBytes int
 
 	// Display is an Xlib Display* for a window-attached context. When it is
 	// non-zero the EGL display is opened on EGL_PLATFORM_X11_KHR and

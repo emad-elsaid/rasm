@@ -128,6 +128,15 @@ func TestRaster_DrawImage(t *testing.T) {
 }
 
 func TestPixmapRead(t *testing.T) {
+	t.Run("OverflowingRows", func(t *testing.T) {
+		dst := []uint32{42}
+		img := &Pixmap{W: 1, H: 1, PX: []uint32{1}}
+		PixmapRead(img, math.MaxInt, 1, dst)
+		img.W, img.H = math.MaxInt, 2
+		PixmapRead(img, 0, 2, dst)
+		require.Equal(t, uint32(42), dst[0])
+	})
+
 	t.Run("PixmapReadNV12", func(t *testing.T) {
 		// 4x2, uniform luma 81, neutral chroma -> gray 0x4C
 		img := &Pixmap{W: 4, H: 2, Format: PixmapNV12BT601, NV12: make([]byte, 12)}

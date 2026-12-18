@@ -15,10 +15,24 @@ import (
 
 func TestWindow_Timer(t *testing.T) {
 	w := &Window{timers: make(map[int64]*windowTimer), nextTimer: 1}
-	for range maxTimers {
-		require.NotEqual(t, -1, w.Timer(0))
+	for i := range 128 {
+		require.Equal(t, i+1, w.Timer(0))
 	}
-	require.Equal(t, -1, w.Timer(0))
+	w.CancelTimer(128)
+	require.Len(t, w.timers, 127)
+}
+
+func TestWindow_After(t *testing.T) {
+	w := &Window{xid: 1, timers: make(map[int64]*windowTimer), nextHostTimer: -1}
+	calls := 0
+
+	for range 128 {
+		require.NotNil(t, w.After(0, func() { calls++ }))
+	}
+	w.CancelTimer(-1)
+	w.After(0, func() { t.Fatal("stopped timer fired") }).Stop()
+	w.runDueTimers()
+	require.Equal(t, 128, calls)
 }
 
 func TestWindow_RunDueTimers(t *testing.T) {

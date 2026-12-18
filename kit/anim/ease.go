@@ -28,6 +28,7 @@ const (
 	EaseKindSlow
 	EaseKindExpoScale
 	EaseKindAnticipate
+	EaseKindRough
 )
 
 // How the base curve is used.
@@ -46,14 +47,11 @@ const (
 	StepsBoth
 )
 
-// EasePoolMax limits the number of tables addressable by a 16-bit ID.
-const EasePoolMax = 65535
-
 // Ease describes a curve that maps progress to an interpolated fraction.
 type Ease struct {
 	Kind  uint8 // Ease*
 	Mode  uint8 // EaseIn .. EaseAsIs
-	Table uint16
+	Table int
 	P     [4]float32
 }
 
@@ -99,7 +97,7 @@ func easeExit() {
 	easeLuts = nil
 }
 
-// poolAdd returns the table ID and generation, using ID zero when the pool is full.
+// poolAdd returns the table ID and generation, using ID zero for invalid input.
 func poolAdd(xy []float32, inner *Ease) (int, float32) {
 	easeMu.Lock()
 	defer easeMu.Unlock()
@@ -118,9 +116,6 @@ func poolAdd(xy []float32, inner *Ease) (int, float32) {
 			return i + 1, gen
 		}
 	}
-	if len(easePool.tables) >= EasePoolMax {
-		return 0, gen
-	}
 	easePool.tables = append(easePool.tables, easeTable{xy: xy, inner: innerEase})
 
 	return len(easePool.tables), gen
@@ -130,7 +125,7 @@ func poolAdd(xy []float32, inner *Ease) (int, float32) {
 func poolGet(e *Ease) *easeTable {
 	easeMu.RLock()
 	defer easeMu.RUnlock()
-	if e.Table != 0 && int(e.Table) <= len(easePool.tables) && e.P[poolGen] == float32(easePool.gen) {
+	if e.Table > 0 && e.Table <= len(easePool.tables) && e.P[poolGen] == float32(easePool.gen) {
 		return &easePool.tables[e.Table-1]
 	}
 
@@ -261,7 +256,7 @@ func bezier(p [4]float32, x float32) float32 {
 }
 
 func stepsEase(p [4]float32, t float32) float32 {
-	n := clampedInt(p[0], 1, 1000000)
+	n := clampedInt(p[0], 1, math.MaxInt-1)
 	pos := clampedInt(p[1], 0, StepsBoth)
 	if t >= 1.0 {
 		return 1.0
@@ -399,6 +394,8 @@ func (e *Ease) Eval(t float32) float32 {
 		return bezier(e.P, t)
 	case EaseKindSteps:
 		return stepsEase(e.P, t)
+	case EaseKindRough:
+		return roughEase(e.P, t)
 	case EaseKindTable:
 		tb := poolGet(e)
 		if tb != nil {
@@ -458,24 +455,21 @@ func (e *Ease) expoScale(t float32) float32 {
 func lutGet(e *Ease) []float32 {
 	easeMu.RLock()
 	defer easeMu.RUnlock()
-	if e.Table != 0 && int(e.Table) <= len(easeLuts) && easeLuts[e.Table-1].p == e.P {
+	if e.Table > 0 && e.Table <= len(easeLuts) && easeLuts[e.Table-1].p == e.P {
 		return easeLuts[e.Table-1].y
 	}
 
 	return nil
 }
 
-func bezierLut(p [4]float32) uint16 {
+func bezierLut(p [4]float32) int {
 	easeMu.Lock()
 	defer easeMu.Unlock()
 
 	for i := range easeLuts {
 		if easeLuts[i].p == p {
-			return uint16(i + 1)
+			return i + 1
 		}
-	}
-	if len(easeLuts) >= 0xffff {
-		return 0 // solve instead
 	}
 
 	y := make([]float32, easeLutN+1)
@@ -492,7 +486,7 @@ func bezierLut(p [4]float32) uint16 {
 	}
 	easeLuts = append(easeLuts, easeLut{p: p, y: y})
 
-	return uint16(len(easeLuts))
+	return len(easeLuts)
 }
 
 func lutEval(y []float32, t float32) float32 {
@@ -524,7 +518,7 @@ func EaseBezier(x1, y1, x2, y2 float32) Ease {
 // EasePoints builds an easing curve from points in ascending x order.
 func EasePoints(xy [][2]float32) (ease Ease, ok bool) {
 	ease = Ease{Kind: EaseKindLinear, Mode: EaseAsIs}
-	if len(xy) < 2 {
+	if len(xy) < 2 || len(xy) > math.MaxInt/2 {
 		return ease, false
 	}
 
@@ -549,7 +543,7 @@ func EasePoints(xy [][2]float32) (ease Ease, ok bool) {
 	if id == 0 {
 		return ease, false
 	}
-	ease = Ease{Kind: EaseKindTable, Mode: EaseAsIs, Table: uint16(id), P: [4]float32{0, 0, 0, gen}}
+	ease = Ease{Kind: EaseKindTable, Mode: EaseAsIs, Table: id, P: [4]float32{0, 0, 0, gen}}
 
 	return ease, true
 }
@@ -638,15 +632,17 @@ func customBounceFn(p []float32, t float32) float32 {
 	return 1.0
 }
 
-// roughEase adds seeded noise to a template curve.
-func roughEase(p [4]float32, tmpl *Ease) (ease Ease, ok bool) {
-	n := clampedInt(p[1], 2, 200) + 2
-	xy := make([][2]float32, n)
-	xy[0][0] = 0.0
-	xy[0][1] = 0.0
-
-	for i := 1; i < n-1; i++ {
-		x := float32(i) / float32(n-1)
+// Sample only the two neighboring points so the count never drives allocation.
+func roughEase(p [4]float32, t float32) float32 {
+	if !(t > 0 && t < 1) {
+		return clampF(t, 0, 1)
+	}
+	segments := clampedInt(p[1], 2, math.MaxInt-1) + 1
+	point := func(i int) float32 {
+		x := float32(i) / float32(segments)
+		if i == 0 || i == segments {
+			return x
+		}
 		taper := float32(1.0)
 		tp := clampedInt(p[2], 0, 3)
 		if tp == 1 || tp == 3 {
@@ -655,15 +651,16 @@ func roughEase(p [4]float32, tmpl *Ease) (ease Ease, ok bool) {
 		if tp == 2 || tp == 3 {
 			taper *= 1.0 - x
 		}
-		y := tmpl.Eval(x) + (hash01(uint32(i)*2654435761)-0.5)*p[0]*0.4*taper
+		y := x + (hash01(uint32(i)*2654435761)-0.5)*p[0]*0.4*taper
 		if p[3] != 0.0 {
-			y = clampF(y, 0.0, 1.0)
+			return clampF(y, 0.0, 1.0)
 		}
-		xy[i][0] = x
-		xy[i][1] = y
-	}
-	xy[n-1][0] = 1.0
-	xy[n-1][1] = 1.0
 
-	return EasePoints(xy)
+		return y
+	}
+	pos := float64(t) * float64(segments)
+	i := int(pos)
+	a, b := point(i), point(i+1)
+
+	return a + (b-a)*float32(pos-float64(i))
 }

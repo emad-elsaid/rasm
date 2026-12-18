@@ -22,6 +22,7 @@ const (
 	EaseKindSlow
 	EaseKindExpoScale
 	EaseKindAnticipate
+	EaseKindRough
 )
 
 // How the base curve is used.
@@ -40,14 +41,11 @@ const (
 	StepsBoth
 )
 
-// EasePoolMax limits the number of tables addressable by a 16-bit ID.
-const EasePoolMax = 65535
-
 // Ease describes a curve that maps progress to an interpolated fraction.
 type Ease struct {
 	Kind  uint8
 	Mode  uint8
-	Table uint16
+	Table int
 	P     [4]float32
 }
 
@@ -132,12 +130,6 @@ const (
 	EvMotionReverseComplete
 	EvMotionInterrupt
 )
-
-// MaxMotionRepeat caps the number of finite repeats.
-const MaxMotionRepeat = 1000000
-
-// MaxMotionTime bounds durations and absolute delays.
-const MaxMotionTime = 1e9 * time.Second
 
 // MotionFn receives a motion and the event it triggered.
 type MotionFn func(m *Motion, event int)
@@ -455,6 +447,11 @@ func Tick(now time.Duration) bool {
 
 // Active returns false in noanim builds.
 func Active() bool {
+	return false
+}
+
+// ActiveFor returns false in noanim builds.
+func ActiveFor(func(Target) bool) bool {
 	return false
 }
 

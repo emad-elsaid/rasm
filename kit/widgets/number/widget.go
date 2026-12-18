@@ -31,8 +31,6 @@ type Number struct {
 	DragMods            int
 }
 
-const maxMulti = 32
-
 type dragField struct {
 	node  *Number
 	start float64
@@ -598,7 +596,7 @@ func (w *Number) multiDrag(e *kit.InputEvent) bool {
 	threshold := max(3, int(0.25*float32(kit.RendererOf(w).Unit())))
 	if w.DragMode == 2 { // collecting
 		under := kit.As[*Number](ctx.HitAt(w.X+w.W/2, e.Y))
-		if under != nil && under.Enabled() && !under.Selected && len(w.multi) < maxMulti {
+		if under != nil && under.Enabled() && !under.Selected {
 			under.Selected = true
 			w.multi = append(w.multi, dragField{under, under.Value})
 			under.Invalidate()

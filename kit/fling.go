@@ -24,44 +24,55 @@ const (
 	flingSamples                = 100
 )
 
-const maxVTHistory = 20
-
 // velocityTracker retains recent touch samples for velocity estimation.
 type velocityTracker struct {
-	T     [maxVTHistory]time.Duration
-	X, Y  [maxVTHistory]float32
-	Count int
+	T    []time.Duration
+	X, Y []float32
 }
 
 func vtClear(vt *velocityTracker) {
-	vt.Count = 0
+	vt.T = vt.T[:0]
+	vt.X = vt.X[:0]
+	vt.Y = vt.Y[:0]
 }
 
-// vtAdd records a touch with a timestamp and pixel coordinates, dropping the oldest sample when full.
+// vtAdd keeps distinct sample times within the velocity estimation horizon.
 func vtAdd(vt *velocityTracker, at time.Duration, x, y float32) {
-	if vt.Count == maxVTHistory {
-		copy(vt.T[:], vt.T[1:])
-		copy(vt.X[:], vt.X[1:])
-		copy(vt.Y[:], vt.Y[1:])
-		vt.Count--
+	if last := len(vt.T) - 1; last >= 0 {
+		if at == vt.T[last] {
+			vt.X[last], vt.Y[last] = x, y
+
+			return
+		}
+		if at < vt.T[last] {
+			vtClear(vt)
+		}
 	}
-	i := vt.Count
-	vt.Count++
-	vt.T[i] = at
-	vt.X[i] = x
-	vt.Y[i] = y
+
+	first := 0
+	for first < len(vt.T) && at-vt.T[first] > vtHorizon {
+		first++
+	}
+	if first > 0 {
+		vt.T = vt.T[:copy(vt.T, vt.T[first:])]
+		vt.X = vt.X[:copy(vt.X, vt.X[first:])]
+		vt.Y = vt.Y[:copy(vt.Y, vt.Y[first:])]
+	}
+	vt.T = append(vt.T, at)
+	vt.X = append(vt.X, x)
+	vt.Y = append(vt.Y, y)
 }
 
 // Estimate the newest slope by fitting a quadratic to recent samples or a line to two samples.
-func vtSlope(vt *velocityTracker, pos *[maxVTHistory]float32, first int) (float32, bool) {
-	n := vt.Count - first
+func vtSlope(vt *velocityTracker, pos []float32) (float32, bool) {
+	n := len(vt.T)
 	if n < 2 {
 		return 0, false
 	}
-	newest := vt.T[vt.Count-1]
+	newest := vt.T[n-1]
 	var sxi, sxi2, sxiyi, syi, sxi3, sxi2yi, sxi4 float32
 
-	for i := first; i < vt.Count; i++ {
+	for i := range vt.T {
 		xi := float32((vt.T[i] - newest).Seconds()) // <= 0
 		yi := pos[i]
 		xi2 := xi * xi
@@ -99,20 +110,16 @@ func vtSlope(vt *velocityTracker, pos *[maxVTHistory]float32, first int) (float3
 
 // vtVelocity returns the velocity at now in pixels per second.
 func vtVelocity(vt *velocityTracker, now time.Duration) (vx, vy float32, ok bool) {
-	if vt.Count < 2 || now-vt.T[vt.Count-1] > vtAssumePointerStop {
+	if len(vt.T) < 2 || now-vt.T[len(vt.T)-1] > vtAssumePointerStop {
 		return 0, 0, false
 	}
 
-	first := vt.Count - 1 // the oldest touch within the horizon
-	for first > 0 && vt.T[vt.Count-1]-vt.T[first-1] <= vtHorizon {
-		first--
-	}
 	var okX bool
-	vx, okX = vtSlope(vt, &vt.X, first)
+	vx, okX = vtSlope(vt, vt.X)
 	if !okX {
 		return 0, 0, false
 	}
-	vy, okY := vtSlope(vt, &vt.Y, first)
+	vy, okY := vtSlope(vt, vt.Y)
 
 	return vx, vy, okY
 }

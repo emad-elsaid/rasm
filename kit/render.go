@@ -43,7 +43,7 @@ func (ctx *Context) Render(r *gpu.Raster, w, h int, full bool) int {
 	ctx.RD.pushFrame(frame.renderer)
 	defer ctx.RD.popFrame(frame.renderer)
 	defer frame.renderer.EndFrame()
-	regions := ctx.renderFrame(frame, full)
+	regions := ctx.renderFrame(&frame, full)
 	ctx.RD.lastFrame = r
 
 	return regions
@@ -97,6 +97,8 @@ func (ctx *Context) paintFrame(frame *renderFrame) int {
 		ctx.finishFrame(r, Rect{}, true)
 		regions = 1
 	} else {
+		ctx.compact()
+
 		bbox := ctx.Dirty[0]
 		for _, d := range ctx.Dirty {
 			d.Xmin = max(d.Xmin, 0)

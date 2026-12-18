@@ -301,6 +301,31 @@ func rasterBytes(r *gpu.Raster) []byte {
 	return out
 }
 
+func TestWindow_SetVSync(t *testing.T) {
+	liveHost(t)
+	win, err := NewWindow("frame pacing", kit.NewContext(column.New(column.Opt{})), 64, 64)
+	require.NoError(t, err)
+	defer win.Free()
+	require.True(t, win.VSync())
+	require.True(t, win.SetVSync(false))
+	win.Show()
+	win.RenderNow()
+	require.Equal(t, 1, win.Frames())
+	require.Nil(t, win.frameCB)
+	require.True(t, win.SetVSync(true))
+	win.RequestFrame(true)
+	win.RenderNow()
+	require.False(t, win.renderPending)
+	require.NotNil(t, win.frameCB)
+	require.True(t, win.SetVSync(false))
+	win.RenderNow()
+	require.False(t, win.frameReady())
+	require.True(t, win.holdUntil.IsZero())
+	require.True(t, win.SetVSync(true))
+	require.False(t, win.frameReady())
+	waitFrames(t, win, 3)
+}
+
 func TestWindow_RenderNow(t *testing.T) {
 	liveHost(t)
 	t.Setenv("BUI_UI_SCALE", "1")
@@ -362,6 +387,47 @@ func TestWindow_Close(t *testing.T) {
 	safeDispatch(&keyboardProxy{h: h}, 0, fds[1], nil)
 	_, err := unix.FcntlInt(uintptr(fds[1]), unix.F_GETFD, 0)
 	require.Equal(t, unix.EBADF, err)
+}
+
+func TestHostState_ProcessQueue(t *testing.T) {
+	h := &hostState{queue: make(chan queuedEvent, 2)}
+	var order []int
+	h.post(func() {
+		h.post(func() { order = append(order, 2) })
+		h.post(func() { order = append(order, 3) })
+		h.post(func() { order = append(order, 4) })
+	})
+	h.post(func() { order = append(order, 1) })
+	h.processQueue()
+	require.Equal(t, []int{1, 2, 3, 4}, order)
+}
+
+func TestHostState_BindOutput(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "wl-outputs")
+	listener, err := net.Listen("unix", path)
+	require.NoError(t, err)
+	defer func() { _ = listener.Close() }()
+	display, err := wl.Connect(path)
+	require.NoError(t, err)
+	defer func() { _ = display.Context().Close() }()
+
+	h := &hostState{display: display, syncMode: true}
+	for i := range uint32(12) {
+		h.bindOutput(i+1, i+1, func(wl.Proxy, string, uint32) {})
+	}
+	require.Len(t, h.outputs, 12)
+
+	for i, out := range h.outputs {
+		out.output.Dispatch(3, -1, dmaU32(uint32(i+2)))
+		require.Equal(t, i+2, out.scale)
+	}
+
+	for _, name := range []uint32{1, 12} {
+		h.removeOutput(name)
+	}
+	require.Len(t, h.outputs, 10)
+	require.Equal(t, uint32(2), h.outputs[0].name)
+	require.Equal(t, uint32(11), h.outputs[9].name)
 }
 
 func TestHostState_WaitConfigure(t *testing.T) {

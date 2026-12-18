@@ -123,7 +123,7 @@ func Probe(data []byte) (ImageInfo, bool) {
 	if !ok {
 		return ImageInfo{}, false
 	}
-	if info.Width <= 0 || info.Height <= 0 || info.Width > ImBufMaxSide || info.Height > ImBufMaxSide {
+	if !validDimensions(info.Width, info.Height) {
 		return ImageInfo{}, false
 	}
 

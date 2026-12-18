@@ -3,6 +3,7 @@
 package hotkey
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
@@ -11,6 +12,8 @@ import (
 )
 
 func TestKeyLabel(t *testing.T) {
+	key := strings.Repeat("x", 30) + "é" + strings.Repeat("z", 70)
+	require.Equal(t, "Ctrl "+key, keyLabel(&kit.InputEvent{Keysym: key, Mods: kit.Ctrl}))
 	require.Equal(
 		t,
 		"Ctrl Alt Shift A",

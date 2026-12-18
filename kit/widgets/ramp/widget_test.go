@@ -160,6 +160,30 @@ func TestRampCount(t *testing.T) {
 
 func TestRamp_Press(t *testing.T) {
 	kit.SetScale(1)
+	t.Run("insert past 32 stops", func(t *testing.T) {
+		r := New()
+		pos := make([]float32, 32)
+		cols := make([][4]float32, 32)
+
+		for i := range pos {
+			pos[i] = float32(i) / 31
+			cols[i][0] = pos[i]
+		}
+		RampSet(r, pos, cols, len(pos))
+		s := coretest.New(column.New(column.Opt{}, r), 320, 100)
+		defer s.Close()
+		s.Frame()
+		s.Click(r.X+r.W/2, r.Y+5, kit.Ctrl)
+		s.Frame()
+		require.Equal(t, 32, r.Active())
+		p, color, ok := RampGet(r, 32)
+		require.True(t, ok)
+		require.InDelta(t, 0.5, p, 0.01)
+		require.InDelta(t, p, color[0], 1e-6)
+		r.RemoveActive()
+		require.Equal(t, 32, r.Count())
+	})
+
 	t.Run("drag new stop away from endpoint", func(t *testing.T) {
 		ramp := New()
 		s := coretest.New(column.New(column.Opt{}, ramp), 320, 100)

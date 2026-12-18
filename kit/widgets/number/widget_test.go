@@ -213,6 +213,35 @@ func TestNumber_Key(t *testing.T) {
 }
 
 func TestNumber_Drag(t *testing.T) {
+	t.Run("EditBeyond32Fields", func(t *testing.T) {
+		root := column.New(column.Opt{})
+
+		fields := make([]*Number, 33)
+		for i := range fields {
+			fields[i] = New("", 10, Opt{})
+			fields[i].SetRange(0, 100)
+			root.Add(fields[i])
+		}
+		ctx := kit.NewContext(root)
+		defer ctx.Free()
+		ctx.WinW, ctx.WinH = 200, 1200
+		root.W, root.H = ctx.WinW, ctx.WinH
+		ctx.Layout()
+
+		first, last := fields[0], fields[32]
+		first.Press(&kit.InputEvent{X: 100, Y: first.Y + 5})
+		first.Drag(&kit.InputEvent{X: 100, Y: fields[1].Y + 5, Dy: 20})
+
+		for _, field := range fields[1:] {
+			first.Drag(&kit.InputEvent{X: 100, Y: field.Y + 5, Dy: 20})
+		}
+		first.Drag(&kit.InputEvent{X: 110, Y: last.Y + 5, Dx: 10})
+		first.Drag(&kit.InputEvent{X: 120, Y: last.Y + 5, Dx: 10})
+		require.Greater(t, last.Value, 10.0)
+		first.Release(&kit.InputEvent{Dragged: true})
+		require.False(t, last.Selected)
+	})
+
 	t.Run("AltDragLinkedFields", func(t *testing.T) {
 		_, n := numberRig(t)
 		peer := New("", 0, Opt{})

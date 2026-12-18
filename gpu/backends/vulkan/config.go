@@ -56,14 +56,13 @@ type Config struct {
 	// NoText disables the software-glyph text path, leaving TextFunc nil.
 	NoText bool
 
-	// MaxTextures bounds each texture cache (images, text). Zero uses
-	// the default of 256 textures.
+	// MaxTextures bounds each image, mesh and text cache; zero uses 256.
 	MaxTextures int
 
-	// AtlasSize is the glyph-atlas page side in pixels; zero uses the
-	// shared default. Small pages force page rollover, 1 disables packing
-	// (runs fall back to the whole-run mask).
+	// AtlasSize sets the glyph page side in pixels; zero uses 512 and one forces whole-run masks.
 	AtlasSize int
+	// AtlasBytes budgets resident glyph pages; zero uses 8 MiB.
+	AtlasBytes int
 
 	// VertexBytes presizes the mapped vertex buffer so a steady frame does
 	// not reallocate it mid-stream. Zero uses 1 MiB; a frame

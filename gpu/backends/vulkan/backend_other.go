@@ -41,6 +41,16 @@ func (b *Backend) FrameSize() (int, int) {
 	return 0, 0
 }
 
+// SetVSync returns false without a native Vulkan surface.
+func (b *Backend) SetVSync(bool) bool {
+	return false
+}
+
+// Err reports ErrUnsupported outside Linux.
+func (b *Backend) Err() error {
+	return ErrUnsupported
+}
+
 // ReadFrame always fails with ErrUnsupported.
 func (b *Backend) ReadFrame([]uint32) error {
 	return ErrUnsupported

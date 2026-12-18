@@ -36,9 +36,8 @@
 // Mesa fails vkCreateHeadlessSurfaceEXT with VK_ERROR_EXTENSION_NOT_PRESENT,
 // so the frame path is an offscreen image plus a readback copy.
 //
-// Uploads are recorded per texture and drawn at EndFrame, so a volatile
-// pixmap (Key == 0) or an updated gpu texture must keep its contents until
-// EndFrame; two draws of one frame show the later contents in both.
+// Each mesh draw retains its texture generation through EndFrame.
+// Volatile pixmaps (Key == 0) must stay unchanged until EndFrame.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 package vulkan

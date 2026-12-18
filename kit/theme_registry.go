@@ -35,7 +35,7 @@ func (r *ThemeRegistry) Count() int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	return len(r.defs)
+	return r.defs.Len()
 }
 
 // Added counts registrations and replacements in the last JSON load.

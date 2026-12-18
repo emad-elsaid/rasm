@@ -215,7 +215,7 @@ func isEditable(n *Base) bool {
 }
 
 func collectEditable(n *Base, out []*Base) []*Base {
-	if !n.Visible() || len(out) >= 512 {
+	if !n.Visible() {
 		return out
 	}
 	if n.Meta.Flags&ClsCollapsible != 0 && collapsed(n) {

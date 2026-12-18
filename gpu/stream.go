@@ -13,16 +13,28 @@ import (
 // vec2 is a screen-space position.
 type vec2 = [2]float32
 
+// The sink has one scissor state shared by all clipped views.
+type sinkClip struct {
+	rect  [4]int
+	valid bool
+}
+
 func sinkFunc(s Sink) *FuncSink {
 	f, _ := s.(*FuncSink)
 
 	return f
 }
 
-// AttachSink directs drawing commands to s.
+// AttachSink directs drawing to s and releases the previous software frame for a non-nil sink.
 func (r *Raster) AttachSink(s Sink) {
+	if s != nil {
+		r.cpu = nil
+		r.clip = &sinkClip{}
+	} else if r.sink != nil {
+		r.clip = nil
+		r.Invalidate()
+	}
 	r.sink = s
-	r.sinkClipValid = false
 	if s != nil {
 		if state, ok := s.(alphaSink); ok {
 			state.SetAlpha(r.alpha != 0)
@@ -33,7 +45,7 @@ func (r *Raster) AttachSink(s Sink) {
 
 // DetachSink stops forwarding drawing commands.
 func (r *Raster) DetachSink() {
-	r.sink = nil
+	r.AttachSink(nil)
 }
 
 // SinkAttached reports whether a drawing sink is active.
@@ -64,10 +76,10 @@ func (r *Raster) emitClip() {
 	if c[0] == 0 && c[1] == 0 && c[2] == r.w && c[3] == r.h {
 		c = [4]int{}
 	}
-	if r.sinkClipValid && r.sinkClip == c {
+	if r.clip.valid && r.clip.rect == c {
 		return
 	}
-	r.sinkClip, r.sinkClipValid = c, true
+	r.clip.rect, r.clip.valid = c, true
 	r.sink.Scissor(c[0], c[1], c[2], c[3])
 }
 
@@ -76,7 +88,7 @@ func (r *Raster) setSinkScissor(x0, y0, x1, y1 int) {
 		return
 	}
 	c := [4]int{x0, y0, x1 - x0, y1 - y0}
-	r.sinkClip, r.sinkClipValid = c, true
+	r.clip.rect, r.clip.valid = c, true
 	r.sink.Scissor(c[0], c[1], c[2], c[3])
 }
 
@@ -126,12 +138,21 @@ func lerp4(a, b [4]float32, t float32) [4]float32 {
 	return c
 }
 
-// arcSegs is the per-quarter arc subdivision for a radius: enough that
-// the chord sagitta is far below one coverage level.
-func arcSegs(rad float32) int {
-	n := int(math.Ceil(float64(rad) * 6))
+// curveSegs bounds chord error by r*angle²/8 while preserving small shapes' sampling density.
+func curveSegs(radius float32, sweep, density float64, minimum int) int {
+	if !(radius > 0) {
+		return minimum
+	}
+	const tolerance = 1.0 / 1024
+	const fanBudget = (1 << 20) / (3 * 24) // 1 MiB of position and color triples
+	r := float64(radius)
+	n := min(r*density, sweep*math.Sqrt(r/(8*tolerance)))
 
-	return clampi(n, 2, 128)
+	return max(minimum, int(math.Ceil(min(n, fanBudget))))
+}
+
+func arcSegs(rad float32) int {
+	return curveSegs(rad, math.Pi/2, 6, 2)
 }
 
 // roundedPath samples a rounded box outline in order: four arcs joined by
@@ -187,9 +208,7 @@ func roundedPath(x, y, w, h, rad float32, corners, segs int) []vec2 {
 }
 
 func circleSegs(rx, ry float32) int {
-	n := int(math.Ceil(float64(fmaxf(rx, ry)) * 12))
-
-	return clampi(n, 16, 512)
+	return curveSegs(fmaxf(rx, ry), 2*math.Pi, 12, 16)
 }
 
 // ellipsePath samples an ellipse, n points, no duplicate end.
@@ -306,7 +325,7 @@ func (r *Raster) streamCircle(cx, cy, radius, lineWidth float32, rgba [4]float32
 	if lineWidth > 0 {
 		half := lineWidth * 0.5
 		ro, ri := radius+half, fmaxf(radius-half, 0)
-		no := clampi(int(math.Ceil(float64(ro)*6)), 16, 512)
+		no := curveSegs(ro, 2*math.Pi, 6, 16)
 		outer := ellipsePath(cx, cy, ro, ro, no)
 		inner := ellipsePath(cx, cy, ri, ri, no)
 		b.ribbon(outer, inner, rgba)
@@ -402,7 +421,7 @@ func (r *Raster) streamLine(x1, y1, x2, y2, width float32, rgba [4]float32) {
 
 		return
 	}
-	segs := clampi(int(math.Ceil(float64(hw)*24)), 16, 256)
+	segs := curveSegs(hw, 2*math.Pi, 24, 16)
 	nx, ny := lineNormal(ax, ay, bx, by)
 	var b streamBatch
 
@@ -1148,7 +1167,7 @@ func (r *Raster) streamMeshIdx(vtx []MeshVertex, n int, at func(int) int,
 		r.sinkTrisRaw(b.co, b.col)
 	}
 	if clipped {
-		r.sinkClipValid = false
+		r.clip.valid = false
 		r.emitClip()
 	}
 }
@@ -1282,7 +1301,7 @@ func (s *SoftwareBackend) clearRect(x, y, w, h int, rgba [4]float32) {
 	y0, y1 := max(y, s.Target.cy0), min(addSat(y, h), s.Target.cy1)
 
 	for py := y0; py < y1; py++ {
-		row := s.Target.pix[py*s.Target.w : py*s.Target.w+s.Target.w]
+		row := s.Target.row(py)
 		for col := x0; col < x1; col++ {
 			row[col] = px
 		}
@@ -1449,6 +1468,7 @@ func (s *SoftwareBackend) composite() {
 	t := s.Target
 	a := &s.acc
 	keep := t.alpha != 0
+	pixels := t.Pixels()
 
 	for _, v := range a.touched {
 		i := int(v)
@@ -1463,7 +1483,7 @@ func (s *SoftwareBackend) composite() {
 		c[2] = a.col[4*i+2] / aw
 		c[3] = aw / sumCov // the weight-averaged straight alpha
 		cov := fminf(sumCov, 1)
-		putCov(&t.pix[i], paintFrom(keepAlpha(keep), c), cov, keep)
+		putCov(&pixels[i], paintFrom(keepAlpha(keep), c), cov, keep)
 	}
 }
 

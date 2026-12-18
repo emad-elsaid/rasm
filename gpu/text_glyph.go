@@ -37,6 +37,7 @@ func PrepareText(family string, flags int, size float32, text string) (run *Text
 		e.built = true
 		if e.advance > 0 {
 			e.build()
+			e.charge(int64(len(e.mask) + len(e.lcd)))
 		}
 	}
 	e.mu.Unlock()
@@ -52,13 +53,14 @@ func PrepareText(family string, flags int, size float32, text string) (run *Text
 var glyphMu sync.Mutex
 
 // metrics sizes the padded mask from actual glyph ink as well as face metrics.
-func (e *TextRun) metrics() (pad, above, mw, mh int) {
+func (e *TextRun) metrics(raster *glyphRaster) (pad, above, mw, mh int) {
 	s := e.font
 	above = s.ascent
 	below := s.height - s.ascent
 
 	for _, g := range e.layout {
-		if bounds, _, ok := g.face.face.GlyphBounds(g.r); ok {
+		if segments, err := raster.segments(g); err == nil {
+			bounds := segments.Bounds()
 			if ga := ceil26(-bounds.Min.Y); ga > above {
 				above = ga
 			}
@@ -74,17 +76,31 @@ func (e *TextRun) metrics() (pad, above, mw, mh int) {
 	return pad, above, mw, mh
 }
 
+func (g runGlyph) dot(pad, above int) fixed.Point26_6 {
+	x := int64(pad)*64 + g.pen
+
+	return fixed.Point26_6{X: fixed.Int26_6(max(math.MinInt32, min(math.MaxInt32, x))), Y: fixed.I(above)}
+}
+
 // build renders glyphs with per-face synthetic styles before adding the underline.
 func (e *TextRun) build() {
+	if e.advance > textPixelBudget {
+		return
+	}
 	glyphMu.Lock()
 	defer glyphMu.Unlock()
 	s := e.font
-	pad, above, mw, mh := e.metrics()
+	raster := glyphRasters.Get().(*glyphRaster)
+	defer raster.release()
+	pad, above, mw, mh := e.metrics(raster)
 	if s.flags&FontShadow != 0 {
 		pad++
 		above++
 		mw += 2
 		mh += 2
+	}
+	if !textAreaFits(mw, mh) {
+		return
 	}
 	mode := TextMode(s.flags) & TextModeMask
 	scale := 1
@@ -92,25 +108,14 @@ func (e *TextRun) build() {
 		scale = 3
 	}
 	dst := image.NewGray(image.Rect(0, 0, mw*scale, mh))
-	var raster glyphRaster
 
 	for _, g := range e.layout {
-		dot := fixed.Point26_6{X: fixed.I(pad) + g.pen, Y: fixed.I(above)}
+		dot := g.dot(pad, above)
 		if mode&TextSnap != 0 {
 			dot.X = fixed.I(dot.X.Round())
 		}
-		if mode != 0 {
-			if !raster.draw(dst, g, dot, mode, scale) {
-				s.notdefBox(dst, dot.X*fixed.Int26_6(scale), dot.Y, g.adv*fixed.Int26_6(scale))
-			}
-			continue
-		}
-		dr, glyphMask, maskp, _, _ := g.face.face.Glyph(dot, g.r)
-		if glyphMask != nil {
-			// Draw the missing-glyph outline even when Glyph reports false.
-			blitGlyph(dst, glyphMask, maskp, dr, above, g.face)
-		} else {
-			s.notdefBox(dst, dot.X, fixed.I(above), s.advanceFor(g.face, g.r))
+		if !raster.draw(dst, g, dot, mode, scale) {
+			s.notdefBox(dst, dot.X*fixed.Int26_6(scale), dot.Y, g.adv*fixed.Int26_6(scale))
 		}
 	}
 
@@ -130,7 +135,7 @@ func (e *TextRun) finishMask(dst *image.Gray, pad, above, mw, mh int, mode TextM
 	if s.flags&FontUnderline != 0 {
 		t := max(s.px/14, 1)
 
-		y0 := above + (s.height-s.ascent)/2
+		y0 := max(0, above+(s.height-s.ascent)/2)
 		for y := y0; y < y0+t && y < mh; y++ {
 			for x := pad; x < pad+int(e.advance) && x < mw; x++ {
 				mask[y*mw+x] = 255
@@ -184,14 +189,13 @@ func blurTextMask(mask []byte, width int) {
 }
 
 // blitGlyph composites a glyph using its face's synthetic bold spread and italic shear.
-func blitGlyph(dst *image.Gray, mask image.Image, maskp image.Point, dr image.Rectangle, baseline int, face *fontFace) {
-	blitScaled(dst, mask, maskp, dr, baseline, face, 1, true)
+func blitGlyph(dst *image.Gray, mask image.Image, dr image.Rectangle, baseline int, face *fontFace) {
+	blitScaled(dst, mask, dr, baseline, face, 1, true)
 }
 
 func blitScaled(
 	dst *image.Gray,
 	mask image.Image,
-	maskp image.Point,
 	dr image.Rectangle,
 	baseline int,
 	face *fontFace,
@@ -220,7 +224,7 @@ func blitScaled(
 		fr := int((sh - float32(si)) * 256)
 
 		for x := range gw + smear {
-			c := smearedCoverage(mask, maskp, x, y, gw, smear)
+			c := smearedCoverage(mask, x, y, gw, smear)
 			if gamma {
 				c = int(textGamma[c])
 			}
@@ -238,13 +242,13 @@ func blitScaled(
 	}
 }
 
-func smearedCoverage(mask image.Image, maskp image.Point, x, y, gw, smear int) int {
+func smearedCoverage(mask image.Image, x, y, gw, smear int) int {
 	c := 0
 
 	for j := 0; j <= smear; j++ {
 		sx := x - j
 		if sx >= 0 && sx < gw {
-			if v := glyphCoverage(mask, maskp.X+sx, maskp.Y+y); v > c {
+			if v := glyphCoverage(mask, sx, y); v > c {
 				c = v
 			}
 		}
@@ -342,25 +346,28 @@ func (e *TextRun) Glyphs() []TextGlyph {
 	}
 	glyphMu.Lock()
 	defer glyphMu.Unlock()
-	pad, above, mw, mh := e.metrics()
-	if mw <= 0 || mh <= 0 {
-		return nil
-	}
-	scratch := image.NewGray(image.Rect(0, 0, mw, mh))
+	raster := glyphRasters.Get().(*glyphRaster)
+	defer raster.release()
+	scratch := raster.gray(e.mw, e.mh)
+	pixels := 0
 
 	s := e.font
 	for _, g := range e.layout {
 		clear(scratch.Pix)
-		dot := fixed.Point26_6{X: fixed.I(pad) + g.pen, Y: fixed.I(above)}
-		dr, glyphMask, maskp, _, _ := g.face.face.Glyph(dot, g.r)
-		if glyphMask != nil {
-			blitGlyph(scratch, glyphMask, maskp, dr, above, g.face)
-		} else {
-			s.notdefBox(scratch, dot.X, fixed.I(above), s.advanceFor(g.face, g.r))
+		dot := g.dot(e.ox, e.oy)
+		if !raster.draw(scratch, g, dot, 0, 1) {
+			s.notdefBox(scratch, dot.X, dot.Y, g.adv)
 		}
 		x0, y0, x1, y1, ok := inkBounds(scratch)
 		if !ok {
 			continue
+		}
+
+		pixels += (x1 - x0) * (y1 - y0)
+		if pixels > textPixelBudget {
+			e.glyphs = nil
+
+			return nil
 		}
 
 		mask := make([]byte, (x1-x0)*(y1-y0))
@@ -374,6 +381,8 @@ func (e *TextRun) Glyphs() []TextGlyph {
 	}
 	if glyphsOverlap(e.glyphs) {
 		e.glyphs = nil // additive run coverage, not source-over quads
+	} else {
+		e.charge(int64(pixels) + 72*int64(cap(e.glyphs)))
 	}
 
 	return e.glyphs
@@ -510,7 +519,7 @@ func (r *Raster) drawTextRunKeep(x, y float32, run *TextRun, rgba [4]float32, ke
 
 	y0, y1 := clampi(dy, r.cy0, r.cy1), clampi(dy+run.mh, r.cy0, r.cy1)
 	for py := y0; py < y1; py++ {
-		row := r.pix[py*r.w : py*r.w+r.w]
+		row := r.row(py)
 
 		midx := (py-dy)*run.mw - dx
 		for px := x0; px < x1; px++ {
@@ -543,7 +552,7 @@ func MeasureText(family string, flags int, size float32, text string) (width flo
 		return 0, false
 	}
 
-	return runGet(s, text).advance, true
+	return gWidths.measure(runKey{s, text}), true
 }
 
 // MeasureText uses the attached backend's metrics when it provides them.
@@ -634,7 +643,7 @@ func os2Metrics(data []byte, index int) (typoAsc, typoDesc, typoGap, winAsc, win
 		return 0, 0, 0, 0, 0, false
 	}
 	nt := int(be16(hdr[4:]))
-	if nt == 0 || nt > 64 {
+	if nt == 0 {
 		return 0, 0, 0, 0, 0, false
 	}
 	dir := readAt(r, off+12, nt*16)

@@ -6,12 +6,8 @@ import (
 	"image"
 	"math"
 	"slices"
-)
 
-// Damage tiles define the granularity of frame comparisons.
-const (
-	tileW = 64
-	tileH = 32
+	"github.com/emad-elsaid/bui-go/gpu/internal/software"
 )
 
 // Corner masks select which corners of a box to round.
@@ -23,12 +19,10 @@ const (
 	CornerAll         = 15
 )
 
-// Raster is one frame of 0x00RRGGBB pixels plus the damage machinery.
+// Raster draws into a software frame or forwards primitives to an attached sink.
 type Raster struct {
+	cpu        *software.Frame
 	w, h       int
-	pix        []uint32 // current frame
-	prev       []uint32 // last presented frame, for damage
-	pixCap     int
 	fullDamage bool
 
 	cx0, cy0, cx1, cy1 int // clip, exclusive max, always inside the buffer
@@ -45,9 +39,8 @@ type Raster struct {
 
 	// stream mode: when non-nil, drawing operations emit geometry to the
 	// sink instead of pixels, the GPU backend seam (gpu/stream.go).
-	sink          Sink
-	sinkClip      [4]int
-	sinkClipValid bool
+	sink Sink
+	clip *sinkClip
 }
 
 // paint is a color packed for the frame's alpha mode.
@@ -172,7 +165,7 @@ func putCov(px *uint32, p paint, cov float32, keep bool) {
 // NewRaster creates a frame of width x height pixels.
 func NewRaster(width, height int) *Raster {
 	r := &Raster{}
-	r.alloc(width, height)
+	r.resize(width, height)
 
 	return r
 }
@@ -180,11 +173,11 @@ func NewRaster(width, height int) *Raster {
 // BeginFrame starts a frame, resizing (and fully damaging) when the size changes.
 func (r *Raster) BeginFrame(width, height int) {
 	if width > 0 && height > 0 && (width != r.w || height != r.h) {
-		r.alloc(width, height)
+		r.resize(width, height)
 	}
 	r.resetClip()
 	if r.sink != nil {
-		r.sinkClipValid = false
+		r.clip.valid = false
 		r.sink.BeginFrame(r.w, r.h)
 	}
 }
@@ -199,10 +192,13 @@ func (r *Raster) Height() int {
 	return r.h
 }
 
-// Pixels returns the current frame: 0x00RRGGBB (0xAARRGGBB premultiplied
-// when SetAlpha is on), top-down, stride Width.
+// Pixels returns the top-down software frame, allocating it on demand without reading back a sink.
 func (r *Raster) Pixels() []uint32 {
-	return r.pix[:r.w*r.h]
+	if r.w == 0 || r.h == 0 {
+		return nil
+	}
+
+	return r.software().Pixels()
 }
 
 // Sample reads a top-down packed pixel from the active target when it supports readback.
@@ -214,7 +210,7 @@ func (r *Raster) Sample(x, y int) (uint32, bool) {
 		return 0, false
 	}
 	if r.sink == nil {
-		return r.pix[y*r.w+x], true
+		return r.Pixels()[y*r.w+x], true
 	}
 	s := sinkFunc(r.sink)
 	if s == nil || s.SampleFunc == nil {
@@ -229,7 +225,7 @@ func (r *Raster) Sample(x, y int) (uint32, bool) {
 func (r *Raster) Image() *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, r.w, r.h))
 	for y := range r.h {
-		row := r.pix[y*r.w : y*r.w+r.w]
+		row := r.row(y)
 		dst := img.Pix[y*img.Stride : y*img.Stride+4*r.w]
 		if r.alpha == 0 {
 			for x, v := range row {
@@ -295,21 +291,19 @@ func (r *Raster) Alpha() bool {
 // Clear sets a rect to transparent (0), within the clip; stream mode
 // forwards it through the sink's optional ClearRect extension.
 func (r *Raster) Clear(x, y, w, h int) {
-	if r.sink != nil {
-		x0, y0, x1, y1, ok := r.clipBox(float32(x), float32(y), float32(x+w), float32(y+h))
-		if ok {
-			r.sink.ClearRect(x0, y0, x1-x0, y1-y0, [4]float32{})
-		}
-
+	x0, y0 := max(x, r.cx0), max(y, r.cy0)
+	x1, y1 := min(addSat(x, w), r.cx1), min(addSat(y, h), r.cy1)
+	if x0 >= x1 || y0 >= y1 {
 		return
 	}
-	x0, y0, x1, y1, ok := r.clipBox(float32(x), float32(y), float32(x+w), float32(y+h))
-	if !ok {
+	if r.sink != nil {
+		r.sink.ClearRect(x0, y0, x1-x0, y1-y0, [4]float32{})
+
 		return
 	}
 
 	for py := y0; py < y1; py++ {
-		clear(r.pix[py*r.w+x0 : py*r.w+x1])
+		clear(r.row(py)[x0:x1])
 	}
 }
 
@@ -320,17 +314,18 @@ func (r *Raster) SetClip(x, y, w, h int) {
 	} else {
 		r.cx0 = clampi(x, 0, r.w)
 		r.cy0 = clampi(y, 0, r.h)
-		r.cx1 = clampi(x+w, 0, r.w)
-		r.cy1 = clampi(y+h, 0, r.h)
+		r.cx1 = clampi(addSat(x, w), 0, r.w)
+		r.cy1 = clampi(addSat(y, h), 0, r.h)
 	}
 	if r.sink != nil {
-		r.sinkClipValid = false
+		r.clip.valid = false
 		r.emitClip()
 	}
 }
 
 // View shares pixels under a narrower clip; serialize drawing and run frames only on the parent.
 func (r *Raster) View(x0, y0, x1, y1 int) Raster {
+	r.software()
 	dst := *r
 	dst.cx0 = clampi(max(x0, r.cx0), 0, r.w)
 	dst.cy0 = clampi(max(y0, r.cy0), 0, r.h)
@@ -342,65 +337,32 @@ func (r *Raster) View(x0, y0, x1, y1 int) Raster {
 
 // EndFrame computes the damage list against the previous frame.
 func (r *Raster) EndFrame() {
-	if r.sink != nil {
-		// The GPU path submits the full frame each time.
-		r.damage = r.damage[:0]
-		r.damagePush(0, 0, r.w, r.h)
-		r.fullDamage = false
-		r.endSinkFrame()
-
-		return
-	}
-	r.damage = r.damage[:0]
-	total := r.w * r.h
-	if r.fullDamage {
-		r.damagePush(0, 0, r.w, r.h)
-		copy(r.prev[:total], r.pix[:total])
-		r.fullDamage = false
-		r.endSinkFrame()
-
-		return
-	}
-
-	r.damageTiles(0, 0, r.w, r.h)
-	r.endSinkFrame()
+	r.EndFrameRegion(0, 0, r.w, r.h)
 }
 
 // EndFrameRegion is EndFrame that only diffs tiles touching the region
 // that was redrawn: the rest of the frame is known to be unchanged, so a
 // partial redraw costs O(region), not O(window).
 func (r *Raster) EndFrameRegion(rx, ry, rw, rh int) {
+	if r.fullDamage || rw <= 0 || rh <= 0 {
+		rx, ry, rw, rh = 0, 0, r.w, r.h
+	}
+	x0, y0 := clampi(rx, 0, r.w), clampi(ry, 0, r.h)
+	x1, y1 := clampi(addSat(rx, rw), 0, r.w), clampi(addSat(ry, rh), 0, r.h)
+	r.damage = r.damage[:0]
 	if r.sink != nil {
-		if r.fullDamage || rw <= 0 || rh <= 0 { // Fall back to the full frame.
-			r.damage = r.damage[:0]
-			r.damagePush(0, 0, r.w, r.h)
-			r.fullDamage = false
-			r.endSinkFrame()
-
-			return
-		}
-		// the GPU path reports the region that was drawn
-		r.damage = r.damage[:0]
-		x0, y0, x1, y1 := clampi(rx, 0, r.w), clampi(ry, 0, r.h), clampi(rx+rw, 0, r.w), clampi(ry+rh, 0, r.h)
 		if x1 > x0 && y1 > y0 {
-			r.damagePush(x0, y0, x1-x0, y1-y0)
+			r.damage = append(r.damage, [4]int{x0, y0, x1 - x0, y1 - y0})
 		}
+		r.fullDamage = false
 		r.endSinkFrame()
 
 		return
 	}
-	if r.fullDamage || rw <= 0 || rh <= 0 {
-		r.EndFrame()
-
-		return
+	if r.w > 0 && r.h > 0 {
+		r.damage = r.software().Damage(r.damage, r.fullDamage, x0, y0, x1, y1)
+		r.fullDamage = false
 	}
-	r.damage = r.damage[:0]
-	tx0 := clampi(rx, 0, r.w) / tileW * tileW
-	ty0 := clampi(ry, 0, r.h) / tileH * tileH
-
-	tx1, ty1 := clampi(rx+rw, 0, r.w), clampi(ry+rh, 0, r.h)
-	r.damageTiles(tx0, ty0, tx1, ty1)
-	r.endSinkFrame()
 }
 
 // FillRect fills an axis-aligned rect, anti-aliased on fractional edges.
@@ -661,23 +623,24 @@ func (inks widgetPaint) baseSpan(row []uint32, sy, cy, hh, hhi, px1 float32, kee
 
 	fillInner := inks.hasInner && ci > 0
 	hasEdge := ec > 0 || band > 0
-	if !hasEdge && fillInner && ci >= 1 && pIn.a >= 256 {
-		for i := range row {
-			row[i] = pIn.rgb // opaque interior: plain store
-		}
-	} else if hasEdge || fillInner {
-		fe := int(ec*float32(pEmb.a) + 0.5)
-		fi := 0
+	if !hasEdge {
 		if fillInner {
-			fi = int(ci*float32(pIn.a) + 0.5)
+			pIn.span(row, 0, len(row), int(ci*float32(pIn.a)+0.5), keep)
 		}
-		fo := int(band*float32(pOut.a) + 0.5)
 
-		for i := range row {
-			d := pEmb.over(row[i], fe, keep)
-			d = pIn.over(d, fi, keep)
-			row[i] = pOut.over(d, fo, keep)
-		}
+		return
+	}
+	fe := int(ec*float32(pEmb.a) + 0.5)
+	fi := 0
+	if fillInner {
+		fi = int(ci*float32(pIn.a) + 0.5)
+	}
+	fo := int(band*float32(pOut.a) + 0.5)
+
+	for i := range row {
+		d := pEmb.over(row[i], fe, keep)
+		d = pIn.over(d, fi, keep)
+		row[i] = pOut.over(d, fo, keep)
 	}
 }
 
@@ -982,79 +945,27 @@ func (r *Raster) resetClip() {
 	r.cx0, r.cy0, r.cx1, r.cy1 = 0, 0, r.w, r.h
 }
 
-func (r *Raster) alloc(w, h int) {
-	if w < 1 {
-		w = 1
-	}
-	if h < 1 {
-		h = 1
-	}
-	r.w, r.h = w, h
-	need := w * h
+func (r *Raster) resize(w, h int) {
+	r.w, r.h = max(1, w), max(1, h)
 	r.fullDamage = true
-	if r.pix != nil && r.prev != nil && need <= r.pixCap && r.pixCap <= 2*need {
-		// a drag-resize reuses the buffers; only the pixels start clear
-		clear(r.pix[:need])
-		r.resetClip()
-
-		return
+	if r.sink != nil {
+		r.cpu = nil
+	} else if r.cpu != nil {
+		r.cpu = software.New(r.w, r.h, r.cpu)
 	}
-	r.pixCap = need + need/8 // slack: the next sizes of a drag fit
-	r.pix = make([]uint32, r.pixCap)
-	r.prev = make([]uint32, r.pixCap)
 	r.resetClip()
 }
 
-// damagePush appends a damage rect, merging with the one above when it is
-// the same column span directly on top (common for tall widgets).
-func (r *Raster) damagePush(x, y, w, h int) {
-	if n := len(r.damage); n > 0 {
-		last := &r.damage[n-1]
-		if last[0] == x && last[2] == w && last[1]+last[3] == y {
-			last[3] += h
-
-			return
-		}
-	}
-	r.damage = append(r.damage, [4]int{x, y, w, h})
+func (r *Raster) row(y int) []uint32 {
+	return r.Pixels()[y*r.w : y*r.w+r.w]
 }
 
-func (r *Raster) damageTiles(tx0, ty0, tx1, ty1 int) {
-	for ty := ty0; ty < ty1; ty += tileH {
-		th := tileH
-		if ty+tileH > r.h {
-			th = r.h - ty
-		}
-		runX := -1
-		// one step past the last tile closes a run touching the right edge
-		for tx := tx0; tx < tx1+tileW; tx += tileW {
-			dirty := tx < tx1 && r.tileChanged(tx, ty, th)
-			if dirty && runX < 0 {
-				runX = tx
-			} else if !dirty && runX >= 0 {
-				end := min(tx, r.w)
-				r.damagePush(runX, ty, end-runX, th)
-
-				for y := ty; y < ty+th; y++ {
-					o := y*r.w + runX
-					copy(r.prev[o:o+end-runX], r.pix[o:o+end-runX])
-				}
-				runX = -1
-			}
-		}
-	}
-}
-
-func (r *Raster) tileChanged(tx, ty, th int) bool {
-	tw := min(tileW, r.w-tx)
-	for y := ty; y < ty+th; y++ {
-		o := y*r.w + tx
-		if !slices.Equal(r.pix[o:o+tw], r.prev[o:o+tw]) {
-			return true
-		}
+func (r *Raster) software() *software.Frame {
+	if r.cpu == nil {
+		r.cpu = software.New(r.w, r.h, nil)
 	}
 
-	return false
+	return r.cpu
 }
 
 func (r *Raster) fillRectKeep(x, y, w, h float32, rgba [4]float32, keep bool) {
@@ -1073,7 +984,7 @@ func (r *Raster) fillRectKeep(x, y, w, h float32, rgba [4]float32, keep bool) {
 		if cy <= 0 {
 			continue
 		}
-		row := r.pix[py*r.w : py*r.w+r.w]
+		row := r.row(py)
 		// fully covered interior span
 		ix0 := clampi(int(ceilf(fx0)), x0, x1)
 
@@ -1121,7 +1032,7 @@ func (r *Raster) roundRectKeep(x, y, w, h, radius float32, rgba [4]float32, keep
 	rin := rad - 0.5 // coverage is exactly 1 inside this radius
 
 	for py := y0; py < y1; py++ {
-		row := r.pix[py*r.w : py*r.w+r.w]
+		row := r.row(py)
 		qy := absf(float32(py)+0.5-cy) - by
 		// half-width (from cx) of this row's fully covered span; the SDF
 		// only runs on the anti-aliased rim
@@ -1164,7 +1075,7 @@ func (r *Raster) circleKeep(cx, cy, radius, lineWidth float32, rgba [4]float32, 
 	halfLW := lineWidth * 0.5
 
 	for py := y0; py < y1; py++ {
-		row := r.pix[py*r.w : py*r.w+r.w]
+		row := r.row(py)
 		dy := float32(py) + 0.5 - cy
 
 		for px := x0; px < x1; px++ {
@@ -1214,7 +1125,7 @@ func (r *Raster) lineKeep(x1, y1, x2, y2, width float32, rgba [4]float32, keep b
 	len2 := vx*vx + vy*vy
 
 	for py := iy0; py < iy1; py++ {
-		row := r.pix[py*r.w : py*r.w+r.w]
+		row := r.row(py)
 		wy := float32(py) + 0.5 - ay
 
 		for px := ix0; px < ix1; px++ {
@@ -1273,7 +1184,7 @@ func (r *Raster) widgetKeep(x, y, w, h, radius float32, corners int,
 	safe := rad + ow + 1
 
 	for py := y0; py < y1; py++ {
-		row := r.pix[py*r.w : py*r.w+r.w]
+		row := r.row(py)
 		sy := float32(py) + 0.5
 		if gradient {
 			t := clampf((sy-y)/h, 0, 1)
@@ -1329,8 +1240,9 @@ func (r *Raster) widgetBaseKeep(p *WidgetBase, keep bool) {
 	ma := clampi(int(ceilf(x+cornerw-0.5)), x0, x1)
 
 	mb := clampi(int(floorf(x+w-cornerw-0.5))+1, ma, x1)
+
 	for py := y0; py < y1; py++ {
-		row := r.pix[py*r.w : py*r.w+r.w]
+		row := r.row(py)
 		sy := float32(py) + 0.5
 		if gradient && !p.ShadeHorizontal {
 			t := clampf((sy-(y+px1))/fmaxf(1, h-2*px1), 0, 1)
@@ -1373,7 +1285,7 @@ func (r *Raster) ellipseKeep(cx, cy, rx, ry, lineWidth float32, rgba [4]float32,
 	halfLW := lineWidth * 0.5
 
 	for py := y0; py < y1; py++ {
-		row := r.pix[py*r.w : py*r.w+r.w]
+		row := r.row(py)
 		dy := (float32(py) + 0.5 - cy) / ry
 
 		for px := x0; px < x1; px++ {
@@ -1431,7 +1343,7 @@ func (r *Raster) shadowKeep(
 	hard := gauss && size < 0.25
 
 	for py := y0; py < y1; py++ {
-		row := r.pix[py*r.w : py*r.w+r.w]
+		row := r.row(py)
 		sy := float32(py) + 0.5
 
 		for px := x0; px < x1; px++ {
@@ -1511,7 +1423,7 @@ func (r *Raster) polygonKeep(pts [][2]float32, rgba [4]float32, keep bool) {
 			continue
 		}
 
-		row := r.pix[py*r.w : py*r.w+r.w]
+		row := r.row(py)
 		for x := range span {
 			putCov(&row[x0+x], p, fminf(cov[x], 1), keep)
 		}
@@ -1551,7 +1463,7 @@ func (r *Raster) colorTriangle(v [3][2]float32, c [3][4]float32, keep bool) {
 	invArea := 1 / area
 
 	for py := y0; py < y1; py++ {
-		row := r.pix[py*r.w : py*r.w+r.w]
+		row := r.row(py)
 		sy := float32(py) + 0.5
 
 		for px := x0; px < x1; px++ {
@@ -1588,7 +1500,7 @@ func (r *Raster) hsvCircleKeep(cx, cy, radius, value float32, keep bool) {
 	inv2pi := float32(0.15915494309189535)
 
 	for py := y0; py < y1; py++ {
-		row := r.pix[py*r.w : py*r.w+r.w]
+		row := r.row(py)
 		dy := float32(py) + 0.5 - cy
 
 		for px := x0; px < x1; px++ {
@@ -1612,7 +1524,7 @@ func (r *Raster) gradientKeep(x, y, w, h float32, tl, tr, br, bl [4]float32, kee
 	}
 
 	for py := y0; py < y1; py++ {
-		row := r.pix[py*r.w : py*r.w+r.w]
+		row := r.row(py)
 		v := clampf((float32(py)+0.5-y)/h, 0, 1)
 
 		var left, right [4]float32
@@ -1660,7 +1572,7 @@ func (r *Raster) sphereKeep(cx, cy, radius float32, light [3]float32, rgba [4]fl
 	}
 
 	for py := y0; py < y1; py++ {
-		row := r.pix[py*r.w : py*r.w+r.w]
+		row := r.row(py)
 
 		ny := -(float32(py) + 0.5 - cy) / radius // up is +y
 		for px := x0; px < x1; px++ {

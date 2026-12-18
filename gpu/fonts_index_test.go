@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -128,7 +129,9 @@ func TestTextFontDir(t *testing.T) {
 
 	dirs := fontDirs()
 	require.Equal(t, "/tmp/bui-fonts", dirs[0], "BUI_FONT_DIR comes first")
-	require.LessOrEqual(t, len(dirs), maxFontDirs)
+	last, ok := TextFontDir(len(dirs) - 1)
+	require.True(t, ok)
+	require.Equal(t, dirs[len(dirs)-1], last)
 
 	dir, ok := TextFontDir(0)
 	require.True(t, ok)
@@ -185,8 +188,8 @@ func TestNameUTF8(t *testing.T) {
 	require.Equal(t, "Hi", nameUTF8([]byte{'H', 0x80, 'i'}, false))
 	// Drop unpaired surrogates.
 	require.Equal(t, "A", nameUTF8([]byte{0xD8, 0x3D, 0, 'A'}, true))
-	// capped well below 64 bytes
-	require.LessOrEqual(t, len(nameUTF8(make([]byte, 200), false)), 64)
+	require.Len(t, nameUTF8(make([]byte, 200), false), 200)
+	require.Equal(t, "😀", nameUTF8([]byte{0xd8, 0x3d, 0xde, 0}, true))
 }
 
 func TestFontIndexReady(t *testing.T) {
@@ -223,6 +226,38 @@ func TestFontIndexReady(t *testing.T) {
 }
 
 func TestFontNamed(t *testing.T) {
+	t.Run("DeepCollectionWithLongName", func(t *testing.T) {
+		root := t.TempDir()
+		deep := filepath.Join(root, "one", "two", "three", "four", "five")
+		require.NoError(t, os.MkdirAll(deep, 0o755))
+		useFontDirs(t, root)
+		name := strings.Repeat("A", 300)
+		const face = 160
+		const table = face + 12 + 65*16
+		data := make([]byte, table+18+2*len(name))
+		copy(data, "ttcf")
+		binary.BigEndian.PutUint32(data[8:], 33)
+		binary.BigEndian.PutUint32(data[12+32*4:], face)
+		binary.BigEndian.PutUint16(data[face+4:], 65)
+		copy(data[table-16:], "name")
+		binary.BigEndian.PutUint32(data[table-8:], table)
+		binary.BigEndian.PutUint32(data[table-4:], uint32(len(data)-table))
+		record := data[table:]
+		binary.BigEndian.PutUint16(record[2:], 1)
+		binary.BigEndian.PutUint16(record[4:], 18)
+		binary.BigEndian.PutUint16(record[12:], 1)
+		binary.BigEndian.PutUint16(record[14:], uint16(len(name)*2))
+
+		for i := range len(name) {
+			record[19+i*2] = 'A'
+		}
+		path := writeFont(t, deep, "deep.ttc", data)
+		got, index, _, ok := fontNamed(name, 0)
+		require.True(t, ok)
+		require.Equal(t, path, got)
+		require.Equal(t, 32, index)
+	})
+
 	dir := t.TempDir()
 	regular := mustFontBytes(t)
 	bold := append([]byte(nil), regular...)

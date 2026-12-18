@@ -16,13 +16,13 @@ func TestBlitGlyph(t *testing.T) {
 	dr := image.Rect(2, 1, 3, 2)
 
 	plain := image.NewGray(image.Rect(0, 0, 8, 4))
-	blitGlyph(plain, mask, image.Point{}, dr, 2, &fontFace{})
+	blitGlyph(plain, mask, dr, 2, &fontFace{})
 	require.Equal(t, byte(255), plain.Pix[1*plain.Stride+2])
 	require.Zero(t, plain.Pix[1*plain.Stride+3])
 
 	// synthetic bold smears right by the face's embolden
 	bold := image.NewGray(image.Rect(0, 0, 8, 4))
-	blitGlyph(bold, mask, image.Point{}, dr, 2, &fontFace{embolden: 2})
+	blitGlyph(bold, mask, dr, 2, &fontFace{embolden: 2})
 
 	for x := 2; x <= 4; x++ {
 		require.Equal(t, byte(255), bold.Pix[1*bold.Stride+x], "x=%d", x)
@@ -32,7 +32,7 @@ func TestBlitGlyph(t *testing.T) {
 	// synthetic italic shears about the baseline; 5 rows above 0.2 is one
 	// whole pixel
 	italic := image.NewGray(image.Rect(0, 0, 8, 4))
-	blitGlyph(italic, mask, image.Point{}, dr, 6, &fontFace{synth: FontItalic})
+	blitGlyph(italic, mask, dr, 6, &fontFace{synth: FontItalic})
 	require.Zero(t, italic.Pix[1*italic.Stride+2])
 	require.Equal(t, byte(255), italic.Pix[1*italic.Stride+3])
 }
@@ -101,6 +101,20 @@ func TestRaster_DrawTextRun(t *testing.T) {
 }
 
 func TestMeasureText(t *testing.T) {
+	t.Run("MeasurementOnly", func(t *testing.T) {
+		flushFontCaches()
+
+		for _, text := range []string{"AV", "a\tb", "漢字", "a\u200d\uFE0F", "🙂", "\xff"} {
+			width, ok := MeasureText("", FontBold, 16, text)
+			require.True(t, ok)
+			s := openSlot("", FontBold, 16)
+			_, cached := gRuns.get(runKey{s, text})
+			require.False(t, cached, "measurement must not retain a drawable run")
+			_, drawn := PrepareText("", FontBold, 16, text)
+			require.Equal(t, drawn, width)
+		}
+	})
+
 	t.Run("MeasureText", func(t *testing.T) {
 		w1, ok := MeasureText("", 0, 12, "i")
 		require.True(t, ok)
@@ -278,6 +292,21 @@ func TestBlurTextMask(t *testing.T) {
 }
 
 func TestTextRun_Glyphs(t *testing.T) {
+	t.Run("MasksSurviveScratchReuse", func(t *testing.T) {
+		run := mustPrepare(t, "Hello", 16)
+		mask, _, _, _, _, _ := run.Mask()
+		glyphs := run.Glyphs()
+		require.NotEmpty(t, glyphs)
+		original := append([]byte(nil), mask...)
+		first := append([]byte(nil), glyphs[0].Mask...)
+
+		for size := 12; size < 60; size++ {
+			mustPrepare(t, "Other text", float32(size)).Glyphs()
+		}
+		require.Equal(t, original, mask)
+		require.Equal(t, first, glyphs[0].Mask)
+	})
+
 	// TestTextGlyphsReconstructMask checks the per-glyph masks compose back to
 	// the whole-run coverage mask, so an atlas path stays pixel-faithful.
 	t.Run("TextGlyphsReconstructMask", func(t *testing.T) {

@@ -21,6 +21,7 @@ type texture struct {
 	mem       uint64
 	view      uint64
 	set       uint64
+	pool      *descriptorPool
 	w, h      int
 	layout    uint32
 	dirty     []byte
@@ -74,14 +75,16 @@ type vkAtlasPage struct {
 
 // newTexture creates a sampled image, its view and descriptor set.
 func (b *Backend) newTexture(w, h int, nearest bool) (t *texture, err error) {
+	if !frame.TextureFits(w, h, b.maxTexDim) {
+		return nil, fmt.Errorf("vulkan: unsupported texture size %dx%d", w, h)
+	}
 	a := b.api
 	t = &texture{w: w, h: h, layout: vkImageLayoutUndefined}
-	defer func() {
+	defer func(t *texture) {
 		if err != nil {
 			b.destroyTexture(t)
-			t = nil
 		}
-	}()
+	}(t)
 
 	img := imageCreateInfo{
 		SType:         stImageCreateInfo,
@@ -131,15 +134,8 @@ func (b *Backend) newTexture(w, h int, nearest bool) (t *texture, err error) {
 	if !nearest {
 		samp = b.samplers[1]
 	}
-	layout := b.descLayout
-	ds := descriptorSetAllocateInfo{
-		SType:              stDescriptorSetAllocateInfo,
-		DescriptorPool:     b.descPool,
-		DescriptorSetCount: 1,
-		PSetLayouts:        &layout,
-	}
-	if res := a.allocateDescSets(b.dev, &ds, &t.set); res != 0 {
-		return nil, fmt.Errorf("vulkan: descriptor set: %d", res)
+	if err := b.allocateTextureSet(t); err != nil {
+		return nil, err
 	}
 
 	info := descriptorImageInfo{
@@ -158,11 +154,33 @@ func (b *Backend) newTexture(w, h int, nearest bool) (t *texture, err error) {
 	return t, nil
 }
 
+func (b *Backend) allocateTextureSet(t *texture) error {
+	pool, err := b.texturePool()
+	if err != nil {
+		return err
+	}
+	layout := b.descLayout
+	ds := descriptorSetAllocateInfo{
+		SType:              stDescriptorSetAllocateInfo,
+		DescriptorPool:     pool.handle,
+		DescriptorSetCount: 1,
+		PSetLayouts:        &layout,
+	}
+	if res := b.api.allocateDescSets(b.dev, &ds, &t.set); res != 0 {
+		return fmt.Errorf("vulkan: descriptor set: %d", res)
+	}
+	t.pool = pool
+	pool.live++
+
+	return nil
+}
+
 // destroyTexture releases a cached texture; its slot can be reused.
 func (b *Backend) destroyTexture(t *texture) {
 	a := b.api
-	if t.set != 0 {
-		a.freeDescSets(b.dev, b.descPool, 1, &t.set)
+	if t.pool != nil {
+		a.freeDescSets(b.dev, t.pool.handle, 1, &t.set)
+		t.pool.live--
 	}
 	if t.view != 0 {
 		a.destroyImageView(b.dev, t.view, nil)
@@ -175,12 +193,12 @@ func (b *Backend) destroyTexture(t *texture) {
 	}
 }
 
-// markDirty queues rows for upload at the next EndFrame.
+// markDirty borrows owned upload bytes or an atlas page through EndFrame.
 func (b *Backend) markDirty(t *texture, data []byte) {
 	if len(data) < t.w*t.h*4 {
 		return
 	}
-	t.dirty = append(t.dirty[:0], data...)
+	t.dirty = data[:t.w*t.h*4]
 	t.dirtyRect = [4]int{}
 }
 
@@ -191,6 +209,10 @@ func (b *Backend) markDirtyRect(t *texture, x, y, w, h int, pix []byte, pitch in
 	}
 	if x < 0 || y < 0 || x+w > t.w || y+h > t.h {
 		return
+	}
+
+	if t.dirtyRect[2] == 0 && len(t.dirty) > 0 {
+		return // The queued full atlas page already includes this edit.
 	}
 
 	t.dirty = t.dirty[:0]
@@ -267,7 +289,7 @@ func (b *Backend) recordUploads() {
 		a.cmdPipelineBarrier(b.cmd, vkPipelineStageAllCommands, vkPipelineStageAllCommands,
 			0, 0, nil, 0, nil, 1, &barrier)
 		t.layout = vkImageLayoutShaderReadOnly
-		t.dirty = t.dirty[:0]
+		t.dirty = nil
 	}
 }
 
@@ -365,30 +387,30 @@ func (b *Backend) drawMesh(vtx []gpu.MeshVertex, idx []uint32, tex int, flags in
 	}
 	slot := frame.BlankTexture
 	if tex != 0 {
-		if s := b.meshSlot(tex, flags); s >= 0 {
-			slot = s
+		slot = b.meshSlot(tex, flags)
+		if slot < 0 {
+			return
 		}
 	}
 	b.batch.Mesh(vtx, idx, slot, ox, oy)
 }
 
 func (b *Backend) meshSlot(id, flags int) int {
-	w, h, data, gen, ok := gpu.TextureData(id)
-	if !ok || !frame.TextureFits(w, h, b.maxTexDim) {
+	w, h, data, gen, err := frame.MeshTexture(id, b.maxTexDim)
+	if err != nil {
+		b.err = fmt.Errorf("vulkan: %w", err)
+
 		return -1
 	}
 	nearest := flags&gpu.MeshNearest != 0
 	k := meshKey{id: id, nearest: nearest}
-	if e, ok := b.meshes.Get(k); ok {
-		if t := b.textures[e.slot]; t != nil && e.gen != gen {
-			b.markDirty(t, frame.PremultiplyRGBA(data))
-			e.gen = gen
-		}
-
+	if e, ok := b.meshes.Get(k); ok && e.gen == gen {
 		return e.slot
 	}
 	t, err := b.newTexture(w, h, nearest)
 	if err != nil {
+		b.err = err
+
 		return -1
 	}
 	b.markDirty(t, frame.PremultiplyRGBA(data))
@@ -567,7 +589,7 @@ func (b *Backend) compactTextures() {
 // imageSlot returns the cached draw slot of a pixmap, uploading it when
 // new or volatile.
 func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
-	if img.W > b.maxTexDim || img.H > b.maxTexDim {
+	if !frame.TextureFits(img.W, img.H, b.maxTexDim) {
 		return -1
 	}
 	volatile := img.Key == 0
@@ -624,4 +646,9 @@ func (b *Backend) destroyTextures() {
 		b.destroyTexture(b.blank)
 		b.blank = nil
 	}
+
+	for _, pool := range b.descPools {
+		b.api.destroyDescPool(b.dev, pool.handle, nil)
+	}
+	b.descPools = nil
 }

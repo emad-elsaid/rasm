@@ -13,7 +13,6 @@ const (
 	touchOff        = -100000
 	touchMinMagnify = 1e-4 // smaller spread changes are no pinch (a pan's rounding)
 	touchMinDegrees = 0.01
-	maxTouch        = 10
 )
 
 // Touch phases.
@@ -57,7 +56,8 @@ const (
 
 // touch tracks gestures shared by contacts that are not delivered directly to widgets.
 type touch struct {
-	C            [maxTouch]touchContact
+	C            []touchContact
+	cancelling   bool
 	State        TouchState
 	Lead         int     // the one-finger path's contact, else -1
 	Pair         [2]int  // TouchPinch: its contacts, else -1
@@ -85,7 +85,7 @@ func touchInit(t *touch) {
 
 // forget detaches contacts from nodes leaving the tree.
 func (t *touch) forget(subtree *Base) {
-	for i := range maxTouch {
+	for i := range t.C {
 		c := &t.C[i]
 		if c.role == contactRaw && c.raw.IsWithin(subtree) {
 			c.role = contactIdle // its node is gone: the rest of the contact is nobody's
@@ -99,7 +99,7 @@ func (t *touch) forget(subtree *Base) {
 
 // find returns the contact slot or -1 for an untracked finger.
 func (t *touch) find(id int) int {
-	for i := range maxTouch {
+	for i := range t.C {
 		if t.C[i].role != contactFree && t.C[i].id == id {
 			return i
 		}
@@ -409,11 +409,11 @@ func (ctx *Context) touchContactDown(id int, x, y float32, at time.Duration, mod
 	t := &ctx.touch
 
 	i := 0
-	for i < maxTouch && t.C[i].role != contactFree {
+	for i < len(t.C) && t.C[i].role != contactFree {
 		i++
 	}
-	if i == maxTouch {
-		return 0 // an eleventh finger: not followed
+	if i == len(t.C) {
+		t.C = append(t.C, touchContact{})
 	}
 	c := &t.C[i]
 	c.id = id
@@ -478,7 +478,7 @@ func (t *touch) contactFree(i int) {
 	t.C[i].role = contactFree
 
 	t.C[i].raw = nil
-	for k := range maxTouch {
+	for k := range t.C {
 		role := t.C[k].role
 		if role != contactFree && role != contactRaw {
 			return
@@ -490,7 +490,7 @@ func (t *touch) contactFree(i int) {
 
 // Touch handles one contact in window pixels with a monotonic timestamp.
 func (ctx *Context) Touch(id, phase int, x, y float32, at time.Duration, mods int) int {
-	if ctx == nil || phase < TouchDown || phase > TouchCancel {
+	if ctx == nil || ctx.touch.cancelling || phase < TouchDown || phase > TouchCancel {
 		return 0
 	}
 	t := &ctx.touch
@@ -530,9 +530,14 @@ func (ctx *Context) CancelTouches() {
 
 func (ctx *Context) touchCancelAll() {
 	t := &ctx.touch
+	if t.cancelling {
+		return
+	}
+	t.cancelling = true
+	defer func() { t.cancelling = false }()
 	down := false
 
-	for i := range maxTouch {
+	for i := range t.C {
 		c := &t.C[i]
 		switch {
 		case c.role == contactRaw:

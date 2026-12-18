@@ -73,6 +73,26 @@ func checkCurveChannels(t *testing.T, curve *Curve) {
 }
 
 func TestCurveCount(t *testing.T) {
+	t.Run("insert past 64 points", func(t *testing.T) {
+		drawRig(200, 200)
+		c := New()
+		c.W, c.H = 200, 200
+
+		pts := make([][2]float32, 64)
+		for i := range pts {
+			pts[i][0] = float32(i) / 63
+		}
+		CurveSet(c, 0, pts, len(pts))
+		c.Press(&kit.InputEvent{X: 100, Y: 100, Mods: kit.Ctrl})
+		require.Equal(t, 64, c.Selected())
+		c.Drag(&kit.InputEvent{X: 100, Y: 50})
+		c.Draw(testRD)
+		require.Equal(t, float32(0.75), CurveEvaluate(c, 0, 0.5))
+		c.RemoveSelected()
+		require.Equal(t, 64, CurveCount(c, 0))
+		require.Zero(t, c.Drag(&kit.InputEvent{}))
+	})
+
 	t.Run("CurveInteractionAndHitTests", func(t *testing.T) {
 		kit.SetScale(1)
 		curve := New()

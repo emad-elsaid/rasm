@@ -171,6 +171,30 @@ func TestMotionColor(t *testing.T) {
 }
 
 func TestContext_Animating(t *testing.T) {
+	t.Run("OnlyVisibleOwnerNeedsFrames", func(t *testing.T) {
+		anim.Exit()
+		t.Cleanup(anim.Exit)
+		panel := newPropFixture()
+		panel.Meta.Flags |= ClsCollapsible
+		child := newTestScalar()
+		panel.Add(child)
+		ctx := NewContext(panel)
+		defer ctx.Free()
+		other := NewContext(newTestStack())
+		defer other.Free()
+		m := anim.Tween(child, []anim.Track{{Prop: PropFactor, N: 1, NKeys: 2, Values: []float32{0, 1}}}, nil)
+		defer m.Release()
+		require.True(t, ctx.Animating())
+		require.False(t, other.Animating())
+		panel.SetCollapsed(true)
+		require.False(t, ctx.Animating())
+		m.Pause()
+		panel.SetCollapsed(false)
+		require.False(t, ctx.Animating())
+		m.Resume()
+		require.True(t, ctx.Animating())
+	})
+
 	anim.Exit()
 	anim.SetLagSmoothing(0, 0)
 	anim.SetHostClock(false)

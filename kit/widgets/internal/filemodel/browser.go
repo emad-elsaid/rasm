@@ -86,11 +86,6 @@ const (
 // FBCatNum counts the places panels.
 const FBCatNum = 4
 
-const (
-	fbHistoryMax = 64
-	fbRecentMax  = 10
-)
-
 // FBEntry describes one file, directory or parent row.
 type FBEntry struct {
 	Name   string
@@ -123,15 +118,16 @@ type FBFilter struct {
 
 // Browser holds the directory and selection state shared by a browser and its file list.
 type Browser struct {
-	Self      kit.Widget
-	Mode      FBMode
-	Multiple  bool
-	State     FBState
-	Dir       string
-	ExecLabel string
-	Err       string
-	Confirm   string // Path armed for delete
-	armedName string // filename field text when armed
+	HistoryLimit, RecentLimit int
+	Self                      kit.Widget
+	Mode                      FBMode
+	Multiple                  bool
+	State                     FBState
+	Dir                       string
+	ExecLabel                 string
+	Err                       string
+	Confirm                   string // Path armed for delete
+	armedName                 string // filename field text when armed
 
 	// Directory listing
 	All         []FBEntry
@@ -363,9 +359,11 @@ func ApplyFile(f *Browser, v string) {
 
 // -- navigation and history --------------------------------------------
 
-func fbHistoryPush(stack []string, dir string) []string {
-	if len(stack) == fbHistoryMax {
-		stack = stack[1:]
+func fbHistoryPush(stack []string, dir string, limit int) []string {
+	if limit > 0 && len(stack) >= limit {
+		drop := len(stack) - limit + 1
+		clear(stack[:drop])
+		stack = stack[drop:]
 	}
 
 	return append(stack, dir)
@@ -382,8 +380,9 @@ func fbHistoryStep(f *Browser, from, to *[]string) {
 	if len(*from) == 0 {
 		return
 	}
-	*to = fbHistoryPush(*to, f.Dir)
+	*to = fbHistoryPush(*to, f.Dir, f.HistoryLimit)
 	d := (*from)[len(*from)-1]
+	(*from)[len(*from)-1] = ""
 	*from = (*from)[:len(*from)-1]
 	Navigate(f, d, false)
 }
@@ -428,7 +427,7 @@ func Navigate(f *Browser, dirIn string, history bool) {
 		return
 	}
 	if history && f.Dir != "" && dir != f.Dir {
-		f.Back = fbHistoryPush(f.Back, f.Dir)
+		f.Back = fbHistoryPush(f.Back, f.Dir, f.HistoryLimit)
 		f.Fwd = nil
 	}
 	f.Dir = dir
@@ -491,15 +490,14 @@ func CreateFolder(f *Browser) {
 }
 
 // Rename rejects path separators and existing names.
-func Rename(f *Browser, i int, nameIn string) bool {
+func Rename(f *Browser, i int, name string) bool {
 	e := VisEntry(f, i)
-	name := RenameName(nameIn)
 	if e == nil || name == e.Name {
 		return false
 	}
 	from := PathJoin(f.Dir, e.Name)
 	to := PathJoin(f.Dir, name)
-	invalid := name == "" || name == "." || name == ".." || strings.IndexByte(name, fbOSSep()) >= 0
+	invalid := name == "." || !filepath.IsLocal(name) || filepath.Base(name) != name
 	if invalid || RenameTo(from, to) != nil {
 		f.Err = fmt.Sprintf("Could not rename \"%s\"", e.Name)
 		kit.Invalidate(f.List)

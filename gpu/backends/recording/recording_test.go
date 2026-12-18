@@ -137,15 +137,17 @@ func TestRecorder_Ops(t *testing.T) {
 		r.FillRect(4, 4, 8, 8, red)
 		r.EndFrame()
 		require.Len(t, rec.Ops(), attached, "a detached raster must not reach the recorder")
-		require.Equal(t, uint32(0x00FF0000), r.Pixels()[6*W+6], "CPU rendering resumes")
+		cpu := r.Pixels()
+		require.Equal(t, uint32(0x00FF0000), cpu[6*W+6], "CPU rendering resumes")
 
 		r.AttachSink(rec.Sink())
 		require.True(t, r.SinkAttached())
 		r.BeginFrame(W, H)
-		r.FillRect(4, 4, 8, 8, red)
+		r.FillRect(4, 4, 8, 8, [4]float32{0, 1, 0, 1})
 		r.EndFrame()
 		require.Greater(t, len(rec.Ops()), attached)
-		require.Equal(t, uint32(0x00FF0000), r.Pixels()[6*W+6], "re-attached sink draws no pixels")
+		require.Equal(t, uint32(0x00FF0000), cpu[6*W+6], "the old CPU frame was not modified")
+		require.Zero(t, r.Pixels()[6*W+6], "the raster released the old CPU frame")
 	})
 
 	t.Run("MeshCapturesTextureIdentityAndUVs", func(t *testing.T) {

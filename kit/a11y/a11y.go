@@ -30,15 +30,16 @@ type a11ySrc struct {
 
 // a11yCtx tracks a context's accessibility tree and reader state.
 type a11yCtx struct {
-	nodes   []kit.A11yNode // the last tree, its root first
-	src     []a11ySrc
-	mapn    []int // while subtrees are added: their node index -> tree index
-	title   string
-	focus   *kit.Base // a kit node a reader focused
-	focusID uint64    // the tree's focus
-	read    bool      // a reader asked: hosts keep their subtrees
-	off     bool      // the host turned the reader off
-	dirty   bool      // changed since the tree last went out
+	itemPages map[*kit.Base][]uint64
+	nodes     []kit.A11yNode // the last tree, its root first
+	src       []a11ySrc
+	mapn      []int // while subtrees are added: their node index -> tree index
+	title     string
+	focus     *kit.Base // a kit node a reader focused
+	focusID   uint64    // the tree's focus
+	read      bool      // a reader asked: hosts keep their subtrees
+	off       bool      // the host turned the reader off
+	dirty     bool      // changed since the tree last went out
 }
 
 // Supported always reports tree support, regardless of the host's accessibility bridge.
@@ -185,9 +186,8 @@ func Action(ctx *kit.Context, req *kit.A11yRequest) bool {
 // -- ids --------------------------------------------------------------
 
 const (
-	a11yHostBit  = uint64(1) << 63
-	a11yRootID   = uint64(1)
-	a11yMaxItems = 0xfffe
+	a11yHostBit = uint64(1) << 63
+	a11yRootID  = uint64(1)
 )
 
 func a11yKitID(n *kit.Base) uint64 {
@@ -196,6 +196,24 @@ func a11yKitID(n *kit.Base) uint64 {
 	}
 
 	return n.A11yID << 16
+}
+
+// A separate creation ID for each overflow page keeps row IDs stable and disjoint.
+func (a *a11yCtx) itemID(n *kit.Base, index int) uint64 {
+	const pageSize = 1<<16 - 1
+	page := index / pageSize
+	if page == 0 {
+		return a11yKitID(n) | uint64(index+1)
+	}
+	if a.itemPages == nil {
+		a.itemPages = make(map[*kit.Base][]uint64)
+	}
+
+	for len(a.itemPages[n]) < page {
+		a.itemPages[n] = append(a.itemPages[n], kit.NewA11yID()<<16)
+	}
+
+	return a.itemPages[n][page-1] | uint64(index%pageSize+1)
 }
 
 func a11yHostID(holder *kit.Base, key uint64) uint64 {
@@ -430,7 +448,7 @@ func a11yAddKit(a *a11yCtx, ctx *kit.Context, n *kit.Base, parent int, name stri
 	at := a11yPush(a, &r, a11ySrc{node: n, item: -1})
 
 	items, hasItems := n.Widget.(kit.AccessibleItems)
-	for i := 0; hasItems && i < a11yMaxItems; i++ {
+	for i := 0; hasItems; i++ {
 		var it kit.A11yNode
 		it.Min, it.Max = math.NaN(), math.NaN()
 		if !items.A11yItem(i, &it) {
@@ -439,7 +457,7 @@ func a11yAddKit(a *a11yCtx, ctx *kit.Context, n *kit.Base, parent int, name stri
 		if it.Role == kit.RoleGeneric { // separators and the like
 			continue
 		}
-		it.ID = a11yKitID(n) | uint64(i+1)
+		it.ID = a.itemID(n, i)
 		it.Parent = int32(at)
 		if !n.Enabled() {
 			it.Flags |= kit.A11yDisabled
@@ -530,10 +548,12 @@ func a11yFocusOf(a *a11yCtx, ctx *kit.Context) uint64 {
 		if !ok {
 			return a11yKitID(top)
 		}
+
 		hot := h.HoveredIndex()
-		row := a11yKitID(top) | uint64(hot+1)
-		if hot >= 0 && a11yFind(a, row) >= 0 {
-			return row
+		for i, src := range a.src {
+			if hot >= 0 && src.node == top && src.item == hot {
+				return a.nodes[i].ID
+			}
 		}
 
 		return a11yKitID(top)
@@ -801,7 +821,16 @@ func a11yCtxFree(ctx *kit.Context) {
 
 func a11yForget(ctx *kit.Context, subtree *kit.Base) {
 	a := peek(ctx)
-	if a != nil && a.focus != nil && a.focus.IsWithin(subtree) {
+	if a == nil {
+		return
+	}
+
+	for n := range a.itemPages {
+		if n.IsWithin(subtree) {
+			delete(a.itemPages, n)
+		}
+	}
+	if a.focus != nil && a.focus.IsWithin(subtree) {
 		a.focus = nil
 	}
 }

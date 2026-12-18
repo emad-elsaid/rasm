@@ -19,7 +19,8 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | --- | --- | --- |
 | `internal/orderedjson` | Ordered JSON parser shared by themes and screen layouts; first-match duplicate lookup. | no module package |
 | `core` | Blender's blenlib subset: rects, string search and cursor stepping, wcwidth, expression evaluator. | no module package |
-| `gpu` | Pure-Go software raster, text engine, damage tiles and the Sink primitive stream. | none |
+| `gpu` | Raster drawing, text engine and the Sink primitive stream. Attaching a sink releases the CPU frame. | gpu/internal/software |
+| `gpu/internal/software` | Lazy CPU pixel storage and previous-frame damage tiles, shared by direct and streamed software rendering. | none |
 | `gpu/imbuf` | Image decoding and scaling (PNG, JPEG, GIF, WebP, QOI, SVG and more) into gpu pixmaps. | gpu only |
 | `gpu/backends/internal/dl` | Run-time shared-library loading for the GPU backends, without cgo. | no module package |
 | `gpu/backends/internal/frame` | Frame builder shared by the GPU backends: batching, texture atlas and caches. | gpu only |

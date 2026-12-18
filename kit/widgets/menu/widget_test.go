@@ -251,7 +251,51 @@ func TestMenuRowCount(t *testing.T) {
 	require.Zero(t, ctx.PopupCount())
 }
 
+func TestMenu_Wheel(t *testing.T) {
+	ctx, root := menutest.MenuRig(t)
+	defer ctx.Free()
+
+	items := make([]kit.MenuItem, 40)
+	for i := range items {
+		items[i] = kit.MenuItem{Text: "Action", Enabled: 1}
+	}
+	items[1].Text = "-"
+	picked := false
+	items[39] = kit.MenuItem{Text: "Last", Enabled: 1, Fn: func(any) { picked = true }}
+	m := OpenMenu(ctx, root, items, "Title", "", 395, 295)
+	ctx.Layout()
+	require.LessOrEqual(t, m.Y+m.H, ctx.WinH)
+	ctx.Key("", "End", 0)
+	require.Equal(t, 39, m.Hot)
+	require.LessOrEqual(t, m.RowRect(39).Ymax, ctx.WinH)
+	ctx.Key("", "Home", 0)
+	require.Equal(t, m.Y+menuPad(m)+menuTitleH(m), m.RowRect(0).Ymin)
+
+	x, y := m.X+m.W/2, m.Y+m.H/2
+	require.Equal(t, 1, ctx.Wheel(x, y, -100, 0))
+	ctx.Render(gpu.NewRaster(400, 300), 400, 300, true)
+	require.Equal(t, -1, menuRowAt(m, m.Y+menuPad(m)+1))
+	last := m.RowRect(39)
+	require.LessOrEqual(t, last.Ymax, ctx.WinH)
+	y = last.Ymin + last.H()/2
+	ctx.Press(x, y, 0)
+	ctx.Release(x, y, 0)
+	require.True(t, picked)
+}
+
 func TestMenu_Placement(t *testing.T) {
+	t.Run("WideFilteredPath", func(t *testing.T) {
+		ctx, root := menutest.MenuRig(t)
+		defer ctx.Free()
+		parent := strings.Repeat("é", 300)
+		leaf := kit.MenuItem{Text: "Target", Shortcut: "Ctrl+T", Enabled: 1}
+		m := OpenMenu(ctx, root, []kit.MenuItem{{Text: parent, Enabled: 1, Sub: []kit.MenuItem{leaf}}}, "", "", 10, 10)
+		ctx.Key("target", "t", 0)
+		ctx.Render(gpu.NewRaster(400, 300), 400, 300, true)
+		require.Equal(t, parent+" ▸ Target", m.RowText(0))
+		require.LessOrEqual(t, m.X+m.W, ctx.WinW)
+	})
+
 	ctx, root := menutest.MenuRig(t)
 
 	var items []kit.MenuItem
@@ -288,15 +332,34 @@ func TestMenu_Placement(t *testing.T) {
 	require.Equal(t, max(0, min(100, 300-sub.H)), sub.Y)
 }
 
+func TestMenuFitPath(t *testing.T) {
+	path := strings.Repeat("é", 80) + " ▸ Target"
+	short := "… ▸ Target"
+	require.Equal(t, path, menuFitPath(testRD, path, 2000))
+	require.Equal(t, short, menuFitPath(testRD, path, 150))
+	require.Equal(t, "Target", menuFitPath(testRD, path, 10))
+}
+
 func TestMenuFilterWalk(t *testing.T) {
 	long := strings.Repeat("x", 400)
 	out := menuFilterWalk(nil, []kit.MenuItem{{Text: long, Sub: []kit.MenuItem{{Text: long}}}}, "", true)
 	require.Len(t, out, 1)
-	require.Len(t, out[0].Text, 511)
+	require.Equal(t, long+" ▸ "+long, out[0].Text)
 
-	out = menuFilterWalk(nil, []kit.MenuItem{{Text: strings.Repeat("y", 600)}}, "", true)
+	label := strings.Repeat("y", 510) + "é"
+	out = menuFilterWalk(nil, []kit.MenuItem{{Text: label}}, "", true)
 	require.Len(t, out, 1)
-	require.Len(t, out[0].Text, 511)
+	require.Equal(t, label, out[0].Text)
+}
+
+func TestMenuSearchKey(t *testing.T) {
+	ctx, root := menutest.MenuRig(t)
+	label := strings.Repeat("a", 126) + "é"
+	m := OpenMenu(ctx, root, []kit.MenuItem{{Text: label, Enabled: 1}}, "", "", 20, 20)
+	ctx.Layout()
+	ctx.Key(label, "", 0)
+	require.Equal(t, label, m.query)
+	require.Equal(t, label, m.RowText(0))
 }
 
 func init() {

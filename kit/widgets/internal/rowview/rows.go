@@ -48,12 +48,11 @@ func New(m Model) State {
 
 // Pad returns the inset in pixels for the given renderer scale.
 func Pad(nodes ...kit.Widget) int {
-	rd := kit.NewRenderer()
-	if len(nodes) != 0 {
-		rd = kit.RendererOf(nodes[0])
+	if len(nodes) == 0 {
+		return kit.IRound(0.15 * float32(kit.NewRenderer().Unit()))
 	}
 
-	return kit.IRound(0.15 * float32(rd.Unit()))
+	return kit.IRound(0.15 * float32(kit.RendererOf(nodes[0]).Unit()))
 }
 
 // View reports the first row, visible count and total on axis zero.

@@ -19,7 +19,9 @@ type timer struct {
 
 // Stop cancels a pending callback.
 func (t *timer) Stop() {
-	t.stopped.Store(true)
+	if !t.stopped.Swap(true) {
+		wake()
+	}
 }
 
 // CanSchedule reports whether the window can run timers.
@@ -30,26 +32,54 @@ func (w *Window) CanSchedule() bool {
 // After queues a one-shot callback on the main thread.
 func (w *Window) After(delay time.Duration, fn func()) kit.Timer {
 	w.mu.Lock()
-	defer w.mu.Unlock()
 	if !w.IsOpen() || fn == nil {
+		w.mu.Unlock()
+
 		return nil
 	}
 	t := &timer{due: time.Now().Add(delay), fn: fn}
 	w.timers = append(w.timers, t)
+	w.mu.Unlock()
+	wake()
 
 	return t
 }
 
 // Request coalesces redraws, including those from worker goroutines.
 func (w *Window) Request() {
-	w.pending.Store(true)
+	if w.IsOpen() && !w.pending.Swap(true) {
+		wake()
+	}
 }
 
-// RequestFrame schedules a frame callback with optional 60 Hz pacing.
+// SetVSync changes animation pacing and Metal display synchronization on the main thread.
+func (w *Window) SetVSync(on bool) bool {
+	w.unpaced = !on
+	if !on {
+		w.link.stop()
+		wake()
+	}
+	if w.metalLayer != 0 {
+		send(w.metalLayer, "setDisplaySyncEnabled:", on)
+	}
+
+	return true
+}
+
+// VSync reports whether the window paces animations.
+func (w *Window) VSync() bool {
+	return !w.unpaced
+}
+
+// RequestFrame schedules a frame callback with optional display pacing.
 func (w *Window) RequestFrame(vsync bool) {
+	if !w.IsOpen() {
+		return
+	}
 	w.vsync.Store(vsync)
 	w.frame.Store(true)
-	w.Request()
+	w.pending.Store(true)
+	wake()
 }
 
 // Run processes application events until this window closes or quits.
@@ -64,18 +94,23 @@ func (w *Window) RunFor(d time.Duration) {
 	}
 	w.running = true
 	w.quit.Store(false)
-	defer func() { w.running = false }()
-	end := time.Now().Add(d)
+	defer func() {
+		w.running = false
+
+		for _, win := range app.windows {
+			win.link.stop()
+		}
+	}()
+	var end time.Time
+	if d > 0 {
+		end = time.Now().Add(d)
+	}
 
 	for w.IsOpen() && !w.quit.Load() {
-		wait := time.Second / 60
-		if d > 0 {
-			wait = min(wait, time.Until(end))
-			if wait <= 0 {
-				return
-			}
+		if d > 0 && !time.Now().Before(end) {
+			return
 		}
-		w.processEvents(wait)
+		w.processEvents(end)
 	}
 }
 
@@ -87,35 +122,46 @@ func (w *Window) Running() bool {
 // Quit unwinds the loop without destroying the window.
 func (w *Window) Quit() {
 	w.quit.Store(true)
+	wake()
 }
 
 // Pump drains available events and returns the open window count.
 func (w *Window) Pump() int {
 	if !w.running {
-		w.processEvents(0)
+		w.processEvents(time.Now())
 	}
 
 	return len(app.windows)
 }
 
-func (w *Window) processEvents(wait time.Duration) {
+func (w *Window) processEvents(deadline time.Time) {
 	defer pool()()
-	deadline := time.Now().Add(wait)
 
 	for _, win := range app.windows {
 		win.tick(time.Now())
-		deadline = win.deadline(deadline)
-	}
-	if !w.IsOpen() || w.quit.Load() {
-		return
 	}
 	send(app.id, "updateWindows")
 	send(class("CATransaction"), "flush")
-	until := send(class("NSDate"), "dateWithTimeIntervalSinceNow:", max(0, time.Until(deadline).Seconds()))
+
+	// Arm before checking work so concurrent requests cannot miss the wait.
+	app.waiting.Store(true)
+	defer app.waiting.Store(false)
+	if !w.IsOpen() || w.quit.Load() {
+		return
+	}
+
+	for _, win := range app.windows {
+		deadline = win.deadline(deadline)
+	}
+	until := send(class("NSDate"), "distantFuture")
+	if !deadline.IsZero() {
+		until = send(class("NSDate"), "dateWithTimeIntervalSinceNow:", max(0, time.Until(deadline).Seconds()))
+	}
 
 	for range 128 {
 		event := send(app.id, "nextEventMatchingMask:untilDate:inMode:dequeue:", ^uint64(0), until, app.mode, true)
-		if event == 0 {
+		app.waiting.Store(false)
+		if event == 0 || event == app.wakeEvent {
 			break
 		}
 		if get[int](event, "type") == 11 && get[uint64](event, "modifierFlags")&(1<<20) != 0 {
@@ -131,14 +177,23 @@ func (w *Window) processEvents(wait time.Duration) {
 }
 
 func (w *Window) deadline(end time.Time) time.Time {
-	if w.pending.Load() && w.due.Before(end) {
-		end = w.due
+	if w.pending.Load() {
+		now := time.Now()
+		if w.frameReady(now) {
+			return now
+		}
+		if next := w.link.next; !next.IsZero() && (end.IsZero() || next.Before(end)) {
+			end = next
+		}
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
 	for _, t := range w.timers {
-		if t.due.Before(end) {
+		if t.stopped.Load() {
+			return time.Now()
+		}
+		if end.IsZero() || t.due.Before(end) {
 			end = t.due
 		}
 	}
@@ -175,11 +230,11 @@ func (w *Window) tick(now time.Time) {
 		}
 	}
 
-	if w.IsOpen() && w.pending.Load() && !now.Before(w.due) {
-		w.render(w.frames == 0)
-		w.due = time.Time{}
-		if w.vsync.Load() || w.ctx.Animating() {
-			w.due = now.Add(time.Second / 60)
-		}
+	if !w.IsOpen() || !w.pending.Load() || !w.frameReady(now) {
+		return
 	}
+	if w.link.pulse != nil {
+		w.link.pulse.Store(false)
+	}
+	w.render(w.frames == 0)
 }

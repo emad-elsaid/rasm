@@ -25,7 +25,7 @@ func TestBlitDamage(t *testing.T) {
 		}
 		b := &Buf{data: make([]byte, w*h*4), w: w, h: h}
 		full := [][4]int{{0, 0, w, h}}
-		require.True(t, blitDamage(b, px, w, h, full, damageIsFull(full, false, w, h), nil, 0))
+		require.True(t, blitDamage(b, px, w, h, full, damageIsFull(full, false, w, h)))
 		require.Equal(t, px, pixels(b.data))
 	})
 
@@ -40,19 +40,19 @@ func TestBlitDamage(t *testing.T) {
 		b := &Buf{data: make([]byte, w*h*4), w: w, h: h}
 
 		// the first frame is a full copy
-		require.True(t, blitDamage(a, px, w, h, nil, true, nil, 0))
+		require.True(t, blitDamage(a, px, w, h, nil, true))
 		a.valid = true
 		require.Equal(t, pixels(a.data), px)
 
 		// the other buffer holds the frame before this one: full copy
-		require.True(t, blitDamage(b, px, w, h, [][4]int{{1, 1, 2, 2}}, true, nil, 0))
+		require.True(t, blitDamage(b, px, w, h, [][4]int{{1, 1, 2, 2}}, true))
 		b.valid = true
 
 		// a partial redraw must equal the raster without a full copy
 		px[2*w+3] = 0xBEEF
 		px[4*w+5] = 0xCAFE
-		last := [][4]int{{3, 2, 1, 1}, {5, 4, 1, 1}}
-		require.False(t, blitDamage(a, px, w, h, [][4]int{{5, 4, 1, 1}}, false, last, 2))
+		a.addMiss([][4]int{{3, 2, 1, 1}, {5, 4, 1, 1}})
+		require.False(t, blitDamage(a, px, w, h, [][4]int{{5, 4, 1, 1}}, false))
 		require.Equal(t, px, pixels(a.data))
 	})
 
@@ -62,20 +62,20 @@ func TestBlitDamage(t *testing.T) {
 		a := &Buf{data: make([]byte, w*h*4), w: w, h: h}
 		b := &Buf{data: make([]byte, w*h*4), w: w, h: h}
 
-		require.True(t, blitDamage(a, px, w, h, nil, true, nil, 0))
+		require.True(t, blitDamage(a, px, w, h, nil, true))
 		a.valid = true
 		b.missFull = true // the other buffer missed the first frame
 
 		px[1], px[2] = 2, 3
 		r2 := [][4]int{{1, 0, 2, 1}}
-		require.True(t, blitDamage(b, px, w, h, r2, needsFullCopy(b, false), nil, 0))
+		require.True(t, blitDamage(b, px, w, h, r2, needsFullCopy(b, false)))
 		b.valid, b.missFull = true, false
 		a.addMiss(r2)
 
 		px[3*w+4] = 4
 		r3 := [][4]int{{4, 3, 1, 1}}
 		require.False(t, needsFullCopy(a, false))
-		require.False(t, blitDamage(a, px, w, h, r3, false, a.miss[:], a.missN))
+		require.False(t, blitDamage(a, px, w, h, r3, false))
 		require.Equal(t, px, pixels(a.data), "a caught both frames missed while b was presented")
 	})
 }
@@ -145,8 +145,18 @@ func TestNeedsFullCopy(t *testing.T) {
 	b.missFull = true
 	require.True(t, needsFullCopy(b, false), "a missed full frame forces a copy")
 
-	b.missFull, b.missN = false, 0
-	b.addMiss(make([][4]int, maxRects+1))
-	require.True(t, needsFullCopy(b, false), "too many missed rects force a copy")
+	b.resetMiss(false)
+	b.w, b.h = 128, 2
+
+	rects := make([][4]int, 64)
+	for i := range rects {
+		rects[i] = [4]int{i * 2, 0, 1, 1}
+	}
+	b.addMiss(rects)
+	require.False(t, damageIsFull(rects, false, b.w, b.h))
+	require.False(t, needsFullCopy(b, false))
+	require.Equal(t, rects, b.miss)
+	b.addMiss([][4]int{{0, 0, b.w, b.h}})
+	require.True(t, needsFullCopy(b, false))
 	require.True(t, needsFullCopy(&Buf{valid: true}, true), "this frame is fully damaged")
 }

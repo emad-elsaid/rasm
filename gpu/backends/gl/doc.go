@@ -75,12 +75,8 @@
 //	Text        software glyph-atlas mask uploaded as a texture, quad
 //	EndFrame    one buffer upload, then the batched draw ranges
 //
-// Volatile pixmaps (Pixmap.Key == 0) and updated mesh textures are uploaded
-// when the draw call arrives, but the presents happen at EndFrame: a caller
-// must keep their contents unchanged until the frame ends (see the
-// frame-stability contract in gpu/backends/webgl's documentation). A failed
-// re-upload skips the quad and is kept for diagnosis instead of drawing the
-// previous contents.
+// Each mesh draw retains its texture generation through EndFrame.
+// Volatile pixmaps (Pixmap.Key == 0) must stay unchanged until EndFrame.
 //
 // The backend supports all five primitives. Text is the software text
 // engine's coverage mask, so its shape, advance and placement match the CPU

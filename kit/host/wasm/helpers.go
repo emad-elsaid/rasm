@@ -247,9 +247,5 @@ func canvasCursor(k int) string {
 
 // clipIn applies the shared clipboard policy to received text.
 func clipIn(s string) string {
-	if len(s) > hostutil.ClipMaxBytes {
-		s = s[:hostutil.ClipMaxBytes]
-	}
-
 	return hostutil.ClipSanitize(s)
 }

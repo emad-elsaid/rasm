@@ -6,6 +6,7 @@ package metal
 
 import (
 	"errors"
+	"fmt"
 	"math"
 
 	"github.com/ebitengine/purego/objc"
@@ -26,6 +27,9 @@ type imageKey struct {
 }
 
 func (b *Backend) newTexture(w, h, format int) objc.ID {
+	if !frame.TextureFits(w, h, b.maxTexDim) {
+		return 0
+	}
 	defer pool()()
 	d := send(
 		class("MTLTextureDescriptor"),
@@ -44,7 +48,7 @@ func (b *Backend) newTexture(w, h, format int) objc.ID {
 }
 
 func (b *Backend) upload(w, h int, pixels []byte) objc.ID {
-	if !frame.TextureFits(w, h, 16384) || len(pixels) < w*h*4 {
+	if !frame.TextureFits(w, h, b.maxTexDim) || len(pixels) < w*h*4 {
 		return 0
 	}
 	id := b.newTexture(w, h, rgba8)
@@ -87,7 +91,7 @@ func (b *Backend) releaseTextures() {
 }
 
 func (b *Backend) image(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32, alpha float32, flags int) {
-	if !frame.VisibleImage(img, w, h, alpha) || !frame.TextureFits(img.W, img.H, 16384) {
+	if !frame.VisibleImage(img, w, h, alpha) || !frame.TextureFits(img.W, img.H, b.maxTexDim) {
 		return
 	}
 	uv, ok := frame.ImageSourceUV(img.W, img.H, src)
@@ -119,9 +123,21 @@ func (b *Backend) imageTexture(img *gpu.Pixmap) objc.ID {
 }
 
 func (b *Backend) mesh(vertices []gpu.MeshVertex, indices []uint32, id, flags int, x, y float32) {
+	if b.err != nil || len(vertices) == 0 || len(indices) < 3 {
+		return
+	}
 	slot := frame.BlankTexture
-	if w, h, data, _, ok := gpu.TextureData(id); id != 0 && ok && frame.TextureFits(w, h, 16384) {
+	if id != 0 {
+		w, h, data, _, err := frame.MeshTexture(id, b.maxTexDim)
+		if err != nil {
+			b.err = fmt.Errorf("metal: %w", err)
+
+			return
+		}
 		slot = b.slot(b.upload(w, h, frame.PremultiplyRGBA(data)), flags&gpu.MeshNearest != 0)
+		if slot < 0 {
+			return
+		}
 	}
 	b.batch.Mesh(vertices, indices, slot, x, y)
 }
@@ -165,7 +181,7 @@ func (b *Backend) text(x, y float32, s string, size float32, color [4]float32) {
 	}
 	run, _ := gpu.PrepareText(b.batch.FontFamily(), b.batch.FontFlags(), size, s)
 	_, w, h, ox, oy, ok := run.Mask()
-	if !ok || !frame.TextureFits(w, h, 16384) {
+	if !ok || !frame.TextureFits(w, h, b.maxTexDim) {
 		return
 	}
 	slot := b.slot(b.upload(w, h, frame.TextRGBA(run)), true)

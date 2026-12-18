@@ -3,6 +3,7 @@
 package frame
 
 import (
+	"math"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
@@ -19,6 +20,30 @@ func geomNode(t *testing.T, manager, side, reqw, reqh int) *label.Label {
 }
 
 func TestFrame_Arrange(t *testing.T) {
+	t.Run("SparseGrid", func(t *testing.T) {
+		rd := kit.NewRenderer()
+		a := geomNode(t, kit.GeomGrid, 0, 10, 10)
+		b := geomNode(t, kit.GeomGrid, 0, 10, 10)
+		a.Geom.Column, a.Geom.Row = 63, 63
+		b.Geom.Column, b.Geom.Row = math.MaxInt, 64
+		b.Geom.Sticky = kit.AnchorW | kit.AnchorE | kit.AnchorN | kit.AnchorS
+		f := New(a, b)
+		f.SetGridWeight(1, 64, 0, 5)
+		f.SetGridWeight(1, math.MaxInt, 1, 20)
+		f.SetGridWeight(0, 64, 1, 15)
+		w, h := f.Measure(rd)
+		require.Equal(t, 35, w)
+		require.Equal(t, 25, h)
+		f.W, f.H = 100, 60
+		f.Arrange(rd)
+		require.Equal(t, kit.R(15, 10, 85, 50), kit.R(b.X, b.Y, b.W, b.H))
+
+		a.Geom.Columnspan = math.MaxInt
+		a.Geom.Sticky = kit.AnchorW | kit.AnchorE
+		f.Arrange(rd)
+		require.Equal(t, 100, a.W)
+	})
+
 	t.Run("FramePackMeasureAndArrange", func(t *testing.T) {
 		rd := kit.NewRenderer()
 		kit.SetScale(1)
@@ -125,7 +150,7 @@ func TestFrame_Hit(t *testing.T) {
 }
 
 func TestDistribute(t *testing.T) {
-	var w [gridMax]float32
+	var w [6]float32
 	w[0], w[1], w[5] = 1, 1, 6 // column 5 doesn't exist
 	sizes := []int{0, 0}
 	distribute(sizes, w[:], 10)

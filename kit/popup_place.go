@@ -10,6 +10,7 @@ type PopupPlacement struct {
 	AtX, AtY     int
 	SideX, SideY int
 	SideXL       int
+	FitWindow    bool // The popup handles overflow within a smaller viewport.
 }
 
 // Reset marks every placement field unset.
@@ -86,6 +87,10 @@ func PopupPlace(widget Widget, winW, winH int) {
 			y = oy - h
 		}
 		x = max(0, min(ox, winW-w))
+	}
+	if pl.FitWindow {
+		w, h = min(w, max(0, winW)), min(h, max(0, winH))
+		x, y = max(0, min(x, winW-w)), max(0, min(y, winH-h))
 	}
 	Arrange(p, x, y, w, h, rd)
 }

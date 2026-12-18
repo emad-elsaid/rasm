@@ -3,6 +3,7 @@
 package kit
 
 import (
+	"cmp"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -160,23 +161,38 @@ func (s *contextDamage) add(ctx *Context, r Rect) {
 		return
 	}
 
-	for i := range s.Dirty {
-		if rectOverlap(s.Dirty[i], r) {
-			s.Dirty[i] = rectUnion(s.Dirty[i], r)
-
-			return
-		}
-	}
-	if len(s.Dirty) == maxDirty {
-		for i := 1; i < len(s.Dirty); i++ {
-			s.Dirty[0] = rectUnion(s.Dirty[0], s.Dirty[i])
-		}
-		s.Dirty[0] = rectUnion(s.Dirty[0], r)
-		s.Dirty = s.Dirty[:1]
+	if i := len(s.Dirty) - 1; i >= 0 && rectOverlap(s.Dirty[i], r) {
+		s.Dirty[i] = rectUnion(s.Dirty[i], r)
 
 		return
 	}
 	s.Dirty = append(s.Dirty, r)
+}
+
+// Sort once per frame so sparse invalidations don't scan every earlier region.
+func (s *contextDamage) compact() {
+	if len(s.Dirty) < 2 {
+		return
+	}
+	slices.SortFunc(s.Dirty, func(a, b Rect) int {
+		if a.Ymin != b.Ymin {
+			return cmp.Compare(a.Ymin, b.Ymin)
+		}
+
+		return cmp.Compare(a.Xmin, b.Xmin)
+	})
+
+	out := s.Dirty[:1]
+	for _, r := range s.Dirty[1:] {
+		last := &out[len(out)-1]
+		if rectOverlap(*last, r) || (last.Ymin == r.Ymin && last.Ymax == r.Ymax && last.Xmax == r.Xmin) {
+			*last = rectUnion(*last, r)
+
+			continue
+		}
+		out = append(out, r)
+	}
+	s.Dirty = out
 }
 
 type contextFrame struct {
@@ -192,6 +208,7 @@ type contextUndo struct {
 	Interaction uint
 	Undo        []undoEntry
 	UndoPos     int
+	UndoLimit   int // Maximum entries retained on the next edit; nonpositive keeps all.
 }
 
 var (
@@ -432,9 +449,7 @@ func (ctx *Context) Request() {
 	ctx.Host.Request()
 }
 
-const maxDirty = 24
-
-// DirtyRect schedules a redraw, merging overlapping regions and coalescing them at the limit.
+// DirtyRect schedules a redraw, merging overlapping regions.
 func (ctx *Context) DirtyRect(r Rect) {
 	if r.Xmax <= r.Xmin || r.Ymax <= r.Ymin {
 		return
@@ -453,11 +468,7 @@ func (ctx *Context) queueImageDamage(r Rect) {
 
 		return
 	}
-	if len(ctx.pending) < maxDirty {
-		ctx.pending = append(ctx.pending, r)
-	} else {
-		ctx.pending[0] = rectUnion(ctx.pending[0], r)
-	}
+	ctx.pending = append(ctx.pending, r)
 	host := ctx.Host
 	ctx.imageMu.Unlock()
 	if host != nil {

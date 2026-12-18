@@ -111,7 +111,38 @@ func TestWanted(t *testing.T) {
 	require.NotEmpty(t, nodes)
 }
 
+type sparseRows struct{ kit.Base }
+
+func (*sparseRows) A11yItem(i int, r *kit.A11yNode) bool {
+	if i%65536 == 0 {
+		r.Role = kit.RoleButton
+		r.Name = "row"
+	}
+
+	return i <= 65536
+}
+
 func TestTree(t *testing.T) {
+	t.Run("LargeRowIndices", func(t *testing.T) {
+		ctx, root := a11yRig()
+		defer ctx.Free()
+		rows := kit.InitBase(&sparseRows{})
+		rows.Meta.A11yRole = kit.RoleButton
+		root.Add(rows)
+		nodes, _ := Tree(ctx, "")
+		var ids []uint64
+
+		for _, n := range nodes {
+			if n.Name == "row" {
+				ids = append(ids, n.ID)
+			}
+		}
+		require.Len(t, ids, 2)
+		require.NotEqual(t, ids[0], ids[1])
+		nodes, _ = Tree(ctx, "")
+		require.Equal(t, 1, a11yCountID(nodes, ids[1]))
+	})
+
 	t.Run("A11yControls", func(t *testing.T) {
 		ctx, root := a11yRig()
 		button := buttonw.New("Confirm", buttonw.Opt{})

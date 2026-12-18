@@ -78,14 +78,55 @@ func countCodePoints(str string) int {
 
 // DamerauLevenshtein computes the restricted edit distance (optimal string alignment) between rune sequences.
 func DamerauLevenshtein(a, b string) int {
-	return runeDistance([]rune(a), []rune(b))
+	return runeDistance([]rune(a), []rune(b), max(len(a), len(b)))
 }
 
-func runeDistance(source, target []rune) int {
-	const deletionCost, insertionCost = 1, 1
-	const substitutionCost, transpositionCost = 1, 1
+// Above limit a lower bound suffices to advance the fuzzy search window.
+func runeDistance(source, target []rune, limit int) int {
+	for len(source) > 0 && len(target) > 0 && source[0] == target[0] {
+		source, target = source[1:], target[1:]
+	}
 
-	// only three rows of the table are ever needed
+	for len(source) > 0 && len(target) > 0 && source[len(source)-1] == target[len(target)-1] {
+		source, target = source[:len(source)-1], target[:len(target)-1]
+	}
+	if len(source) == 0 || len(target) == 0 {
+		return len(source) + len(target)
+	}
+	if len(target) > len(source) {
+		source, target = target, source
+	}
+
+	if limit < len(source) {
+		if bound := unmatchedRunes(source, target); bound > limit {
+			return bound
+		}
+	}
+
+	return bandDistance(source, target, min(limit, len(source)))
+}
+
+// Each edit can remove at most one excess rune, including adjacent swaps.
+func unmatchedRunes(source, target []rune) int {
+	counts := make(map[rune]int)
+	for _, r := range target {
+		counts[r]++
+	}
+
+	unmatched := 0
+
+	for _, r := range source {
+		if counts[r] == 0 {
+			unmatched++
+			continue
+		}
+		counts[r]--
+	}
+
+	return unmatched
+}
+
+func bandDistance(source, target []rune, limit int) int {
 	rowLen := len(target) + 1
 	rows := make([]int, rowLen*3)
 	twoRowsBack := rows[:rowLen]
@@ -93,31 +134,42 @@ func runeDistance(source, target []rune) int {
 	current := rows[rowLen*2:]
 
 	for col := range previous {
-		previous[col] = col * insertionCost
+		previous[col] = col
 	}
 
 	for row, srcRune := range source {
-		current[0] = (row + 1) * deletionCost
+		start := max(0, row-limit)
+		end := min(len(target), row+limit+1)
+		current[start] = min(row+1, limit+1)
+		if end < len(target) {
+			current[end+1] = limit + 1
+		}
 
-		for col, dstRune := range target {
+		lowest := current[start]
+		for col := start; col < end; col++ {
+			dstRune := target[col]
 			substitute := previous[col]
 			if srcRune != dstRune {
-				substitute += substitutionCost
+				substitute++
 			}
 
-			remove := previous[col+1] + deletionCost
-			insert := current[col] + insertionCost
+			remove := previous[col+1] + 1
+			insert := current[col] + 1
 			cost := min(remove, insert, substitute)
 			if row > 0 && col > 0 && srcRune == target[col-1] && source[row-1] == dstRune {
-				cost = min(cost, twoRowsBack[col-1]+transpositionCost)
+				cost = min(cost, twoRowsBack[col-1]+1)
 			}
 			current[col+1] = cost
+			lowest = min(lowest, cost)
+		}
+		if lowest > limit {
+			return limit + 1
 		}
 
 		twoRowsBack, previous, current = previous, current, twoRowsBack
 	}
 
-	return previous[len(target)]
+	return min(previous[len(target)], limit+1)
 }
 
 // GetFuzzyMatchErrors returns the match error count or -1 if no match is close enough.
@@ -161,7 +213,7 @@ func GetFuzzyMatchErrors(query, full string) int {
 		// expect the first or second query character to be correct;
 		// this avoids the expensive distance computation most times
 		if c := fullRunes[windowBegin]; c == queryFirst || c == querySecond {
-			distance = runeDistance(queryRunes, fullRunes[windowBegin:windowEnd])
+			distance = runeDistance(queryRunes, fullRunes[windowBegin:windowEnd], maxAcceptable)
 			if distance <= maxAcceptable {
 				return distance
 			}
@@ -170,9 +222,8 @@ func GetFuzzyMatchErrors(query, full string) int {
 			return -1
 		}
 
-		// a distance way too large lets us skip code points: it cannot
-		// possibly shrink fast enough
-		windowOffset := min(max(distance/2, 1), fullSize-windowEnd)
+		// Moving one rune can close at most two edits of the gap to acceptance.
+		windowOffset := min(max((distance-maxAcceptable+1)/2, 1), fullSize-windowEnd)
 		windowBegin += windowOffset
 		windowEnd += windowOffset
 	}
@@ -214,33 +265,46 @@ func (m *initialsMatch) countMainGroupMatches[T any](item *searchItem[T]) int {
 	return count
 }
 
-func (m *initialsMatch) betterThan[T any](other *initialsMatch, item *searchItem[T]) bool {
-	return m.countMainGroupMatches(item) > other.countMainGroupMatches(item)
-}
-
 // matchWordInitials tries to match a query with the first characters of
 // words: "msfv" matches "Mark Sharp from Vertices", "seboulo" matches
 // "select boundary loop". Word order matters, words can be skipped.
 func matchWordInitials[T any](query string, item *searchItem[T], wordMatchMap []int, start int) *initialsMatch {
-	if start >= len(item.words) {
+	var best, candidate initialsMatch
+	bestScore := -1
+
+	for start < len(item.words) {
+		candidate.matchedWordIndices = candidate.matchedWordIndices[:0]
+		ok := candidate.match(query, item.words, wordMatchMap, start)
+		if len(candidate.matchedWordIndices) == 0 {
+			break
+		}
+		start = candidate.matchedWordIndices[0] + 1
+		if !ok {
+			continue
+		}
+		score := candidate.countMainGroupMatches(item)
+		if score == len(candidate.matchedWordIndices) {
+			return &candidate
+		}
+		if score > bestScore {
+			bestScore = score
+			best, candidate = candidate, best
+		}
+	}
+	if bestScore < 0 {
 		return nil
 	}
 
-	match := &initialsMatch{}
-	wordIndex := start
+	return &best
+}
+
+func (m *initialsMatch) match(query string, words []string, wordMatchMap []int, wordIndex int) bool {
 	byteOffset := 0
-	firstFoundWordIndex := -1
 
 	for _, queryUnicode := range query {
 		for {
-			// at the end of words without a complete match
-			if wordIndex >= len(item.words) {
-				if firstFoundWordIndex >= 0 {
-					// try starting the match at another word
-					return matchWordInitials(query, item, wordMatchMap, firstFoundWordIndex+1)
-				}
-
-				return nil
+			if wordIndex >= len(words) {
+				return false
 			}
 
 			// skip words the caller does not want us to use
@@ -249,13 +313,10 @@ func matchWordInitials[T any](query string, item *searchItem[T], wordMatchMap []
 				continue
 			}
 
-			charUnicode, size := utf8.DecodeRuneInString(item.words[wordIndex][byteOffset:])
+			charUnicode, size := utf8.DecodeRuneInString(words[wordIndex][byteOffset:])
 			if size != 0 && queryUnicode == charUnicode {
 				byteOffset += size
-				match.matchedWordIndices = append(match.matchedWordIndices, wordIndex)
-				if firstFoundWordIndex == -1 {
-					firstFoundWordIndex = wordIndex
-				}
+				m.matchedWordIndices = append(m.matchedWordIndices, wordIndex)
 				break
 			}
 
@@ -264,13 +325,8 @@ func matchWordInitials[T any](query string, item *searchItem[T], wordMatchMap []
 			byteOffset = 0
 		}
 	}
-	// prefer a better match that starts at a later word
-	subMatch := matchWordInitials(query, item, wordMatchMap, firstFoundWordIndex+1)
-	if subMatch != nil && subMatch.betterThan(match, item) {
-		return subMatch
-	}
 
-	return match
+	return true
 }
 
 // getBestWordIndexThatStartsWith picks the word starting with the
@@ -451,15 +507,10 @@ func (s *StringSearch[T]) Add(str string, userData T, weight float32) {
 	})
 }
 
-const maxQueryRunes = 256
-
 // Query filters and sorts all added items; the best matches come
 // first, ties keep insertion order unless refined by length, weight
 // and recent-ness.
 func (s *StringSearch[T]) Query(query string) []T {
-	if r := []rune(query); len(r) > maxQueryRunes {
-		query = string(r[:maxQueryRunes])
-	}
 	queryWords, _ := ExtractNormalizedWords(query)
 
 	resultIndicesByScore := make(map[float32][]int)

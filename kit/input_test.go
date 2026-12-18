@@ -400,6 +400,7 @@ func TestContext_Key(t *testing.T) {
 	t.Run("KeyBindingEmitsCall", func(t *testing.T) {
 		ctx, _, _ := inputRig(t)
 		var calls int
+
 		ctx.Tap = func(e Event) {
 			n, kind, ref, a, b := rawOf(e)
 			_ = n
@@ -410,6 +411,9 @@ func TestContext_Key(t *testing.T) {
 			if kind == EvCall && ref == "bound" {
 				calls++
 			}
+		}
+		for i := range 100 {
+			ctx.Bind("ctrl+F"+strconv.Itoa(i), i)
 		}
 		ctx.Bind("ctrl+s", "bound")
 		require.Equal(t, 1, ctx.Key("", "s", Ctrl))

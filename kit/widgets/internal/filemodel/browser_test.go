@@ -5,6 +5,7 @@ package filemodel_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -337,7 +338,7 @@ func TestRename(t *testing.T) {
 		ia := visIndex(f, "a")
 		require.GreaterOrEqual(t, ia, 0)
 
-		for _, name := range []string{".", ".."} {
+		for _, name := range []string{".", "..", "sub/../b", "../" + filepath.Base(dir) + "/b", strings.Repeat("x", 1022) + "é"} {
 			require.False(t, filemodel.Rename(f, ia, name), name)
 		}
 		require.True(t, filemodel.PathExists(filepath.Join(dir, "a")))

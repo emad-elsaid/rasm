@@ -502,9 +502,20 @@ func checkRasterAndClose(t *testing.T, a *app.App) {
 
 type testHostWindow struct {
 	kit.HostWindow
-	open  bool
-	shows int
-	frees int
+	unpaced bool
+	open    bool
+	shows   int
+	frees   int
+}
+
+func (w *testHostWindow) SetVSync(on bool) bool {
+	w.unpaced = !on
+
+	return true
+}
+
+func (w *testHostWindow) VSync() bool {
+	return !w.unpaced
 }
 
 func (w *testHostWindow) Show() {
@@ -642,6 +653,24 @@ func TestApp_Run(t *testing.T) {
 }
 
 func TestApp_Open(t *testing.T) {
+	t.Run("DisableVSync", func(t *testing.T) {
+		window := &testHostWindow{}
+		a := app.NewAppWith("unpaced", [2]int{100, 100}, app.AppOpts{
+			DisableVSync: true,
+			NewWindow: func(string, *kit.Context, int, int) (kit.HostWindow, error) {
+				return window, nil
+			},
+		})
+		defer a.Close()
+		_, err := a.Open()
+		require.NoError(t, err)
+		require.False(t, window.VSync())
+		require.True(t, window.SetVSync(true))
+		_, err = a.Open()
+		require.NoError(t, err)
+		require.True(t, window.VSync())
+	})
+
 	t.Run("OpenReplacesDeadWindow", func(t *testing.T) {
 		first, second := &loopWindow{}, &loopWindow{}
 		windows := []*loopWindow{first, second}

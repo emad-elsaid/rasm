@@ -43,8 +43,6 @@ func (*Sidebar) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "sidebar", A11yRole: kit.RolePane, Flags: kit.ClsInteractive, Caps: kit.CapCurrent}
 }
 
-const maxCategories = 32
-
 type rotKey struct {
 	text string
 	size float32
@@ -131,12 +129,13 @@ func textRotated(rd *kit.Renderer, bx, by float32, s string, color [4]uint8) {
 
 // sidebarCategories collects child categories in order.
 func sidebarCategories(n *Sidebar) []string {
-	out := make([]string, 0, maxCategories)
+	var out []string
+	seen := make(map[string]bool)
 
 	for _, c := range n.Kids {
 		cat := sidebarCategory(c)
-		seen := slices.Contains(out, cat)
-		if !seen && len(out) < maxCategories {
+		if !seen[cat] {
+			seen[cat] = true
 			out = append(out, cat)
 		}
 	}

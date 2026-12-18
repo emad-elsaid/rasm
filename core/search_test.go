@@ -3,6 +3,7 @@
 package core
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -37,6 +38,19 @@ func TestDamerauLevenshtein(t *testing.T) {
 }
 
 func TestGetFuzzyMatchErrors(t *testing.T) {
+	t.Run("AdjacentWindowAtThreshold", func(t *testing.T) {
+		require.Equal(t, 4, GetFuzzyMatchErrors("abcdefgh", "aabXdeYfZWhQ"))
+	})
+
+	t.Run("LongDivergentSuffix", func(t *testing.T) {
+		prefix := strings.Repeat("a", 256)
+		require.Equal(
+			t,
+			-1,
+			GetFuzzyMatchErrors(prefix+strings.Repeat("c", 100000), prefix+strings.Repeat("b", 100000)),
+		)
+	})
+
 	require.Equal(t, 0, GetFuzzyMatchErrors("cube", "add cube")) // substring
 	require.Equal(t, 1, GetFuzzyMatchErrors("cude", "cube"))     // one substitution
 	require.Equal(t, -1, GetFuzzyMatchErrors("xyz", "add cube"))
@@ -55,6 +69,20 @@ func newMenuSearch() *StringSearch[int] {
 }
 
 func TestStringSearch_Query(t *testing.T) {
+	t.Run("LongInitials", func(t *testing.T) {
+		s := NewStringSearch[int](nil, HeuristicFirstGroup)
+		s.Add(strings.Repeat("a ", 32768), 1, 0)
+		require.Equal(t, []int{1}, s.Query(strings.Repeat("a", 16384)))
+	})
+
+	t.Run("LongQuerySuffix", func(t *testing.T) {
+		s := NewStringSearch[int](nil, HeuristicFirstGroup)
+		prefix := strings.Repeat("a", 256)
+		s.Add(prefix, 1, 0)
+		s.Add(prefix+" unique", 2, 0)
+		require.Equal(t, []int{2}, s.Query(prefix+" unique"))
+	})
+
 	t.Run("SearchAdCuFindsAddCubeFirst", func(t *testing.T) {
 		results := newMenuSearch().Query("ad cu")
 		// Apply Scale matches too: "ad"~"apply" and "cu"~"scale", both at

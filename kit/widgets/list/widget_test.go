@@ -3,6 +3,7 @@
 package list
 
 import (
+	"math"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -266,15 +267,24 @@ func TestModel_Text(t *testing.T) {
 
 func TestList_SetMark(t *testing.T) {
 	_, l := listRig(t, New(nil, 0, Opt{}), []string{"one"}, 220, 180)
-	l.SetMark(5, true) // Marks grow to include the requested row.
-	require.True(t, l.Marked(5))
-	require.Equal(t, 6, len(l.Marks))
-	before := len(l.Marks)
-	l.SetMark(listMarkMax, true) // the cap rejects the unbounded row
-	require.Equal(t, before, len(l.Marks))
-	require.False(t, l.Marked(listMarkMax))
+	const last = math.MaxInt
+	l.SetMark(0, true)
+	l.SetMark(last, true)
+	l.SetMark(1<<20, true)
+	require.True(t, l.Marked(last))
+	require.True(t, l.Marked(1<<20))
+	require.Len(t, l.Marks, 1)
+	l.SetMark(2, true)
+	l.SetItems([]string{"one", "two", "three"})
+	l.SetMark(1, true)
+	require.True(t, l.Marked(2))
+	l.SetMark(2, false)
+	require.False(t, l.Marked(2))
+	l.SetMark(last, false)
+	require.False(t, l.Marked(last))
 	l.ClearMarks()
-	require.False(t, l.Marked(5))
+	require.False(t, l.Marked(0))
+	require.False(t, l.Marked(1<<20))
 }
 
 func TestListViewItems(t *testing.T) {

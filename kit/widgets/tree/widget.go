@@ -47,7 +47,6 @@ type treeData struct {
 	roots      []*TreeItem
 	selected   *TreeItem
 	renameItem *TreeItem // stable target while an edit is open
-	columns    [8]int    // toggle columns: icon pairs (off, on)
 	ncolumns   int
 	rowIcon    RowIconFn // the host's pen for a row's two marks
 	rowIconUsr any
@@ -907,14 +906,9 @@ func NodeClearMarks(widget kit.Widget) {
 	}
 }
 
-// IconsChanged rebuilds up to four toggle columns from paired icons.
+// IconsChanged counts complete pairs of off and on icons.
 func (w *Tree) IconsChanged() {
-	t := &w.data
-
-	t.ncolumns = min(4, len(w.ItemIconsS)/2)
-	for i := 0; i < t.ncolumns*2 && i < len(w.ItemIcons); i++ {
-		t.columns[i] = w.ItemIcons[i]
-	}
+	w.data.ncolumns = len(w.ItemIconsS) / 2
 }
 
 // WidgetInfo exposes hierarchical rows as a selectable tree.
@@ -1090,7 +1084,7 @@ func (m model) DrawRow(rd *kit.Renderer, row int, r kit.Rect, color [4]uint8) {
 
 	for k := range t.ncolumns {
 		on := kit.Btoi(it.Toggle(k))
-		icon := t.columns[k*2+on]
+		icon := w.ItemIconAt(k*2 + on)
 		ic := rd.Theme.Text
 		if on != 0 {
 			ic[3] = 115

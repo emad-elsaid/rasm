@@ -5,6 +5,7 @@
 package shell
 
 import (
+	"slices"
 	"sync"
 
 	"github.com/emad-elsaid/bui-go/kit"
@@ -27,7 +28,7 @@ const (
 	ProgressError
 )
 
-// MaxRecentFiles caps the in-memory recent list.
+// MaxRecentFiles is the default number of paths retained in memory.
 const MaxRecentFiles = 10
 
 // ShellCallbacks receives events from all desktop integrations.
@@ -46,10 +47,11 @@ type Tray struct {
 var shellMu sync.Mutex
 
 var shellState = struct {
-	appID  string
-	cb     ShellCallbacks
-	recent []string
-}{}
+	appID       string
+	cb          ShellCallbacks
+	recent      []string
+	recentLimit int
+}{recentLimit: MaxRecentFiles}
 
 // ShellFeatures returns zero because no desktop transport is available.
 func ShellFeatures() int {
@@ -159,6 +161,16 @@ func WindowSetProgress(win kit.HostWindow, state int, value float32) bool {
 	return win.SetProgress(state, value)
 }
 
+// SetRecentLimit sets the number of paths to retain; nonpositive values keep all paths.
+func SetRecentLimit(limit int) {
+	shellMu.Lock()
+	shellState.recentLimit = limit
+	if limit > 0 && len(shellState.recent) > limit {
+		shellState.recent = slices.Delete(shellState.recent, limit, len(shellState.recent))
+	}
+	shellMu.Unlock()
+}
+
 // ShellAddRecent records the path in memory and returns zero without desktop integration.
 func ShellAddRecent(path string) int {
 	if path == "" {
@@ -173,9 +185,9 @@ func ShellAddRecent(path string) int {
 			break
 		}
 	}
-	shellState.recent = append([]string{path}, shellState.recent...)
-	if len(shellState.recent) > MaxRecentFiles {
-		shellState.recent = shellState.recent[:MaxRecentFiles]
+	shellState.recent = slices.Insert(shellState.recent, 0, path)
+	if limit := shellState.recentLimit; limit > 0 && len(shellState.recent) > limit {
+		shellState.recent = slices.Delete(shellState.recent, limit, len(shellState.recent))
 	}
 
 	return 0

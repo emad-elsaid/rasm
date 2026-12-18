@@ -39,12 +39,6 @@ const (
 	EvMotionInterrupt
 )
 
-// MaxMotionRepeat caps the number of finite repeats.
-const MaxMotionRepeat = 1000000
-
-// MaxMotionTime bounds durations and absolute delays.
-const MaxMotionTime = 1e9 * time.Second
-
 // MotionFn receives a motion and the event it triggered.
 type MotionFn func(m *Motion, event int)
 
@@ -118,12 +112,15 @@ type Motion struct {
 	timeline, call, paused, reversed, yoyo bool
 	rendered, started, killed, resolved    bool
 	olinked, open, rendering               bool
+	suspended                              bool
 	refs                                   int
 	stamp                                  uint32
 	edits                                  uint32
 	run                                    int
-	repeat, kind, iteration, events        int
+	repeat, kind, events                   int
+	iteration                              int64
 	anchorParent, anchorLocal              time.Duration
+	lastTick                               time.Duration
 	ts                                     float64
 	dur, rdelay                            time.Duration
 	t, itTime                              time.Duration
@@ -282,11 +279,7 @@ func addTime(a, b time.Duration) time.Duration {
 }
 
 func saneTime(t time.Duration) time.Duration {
-	return min(max(t, 0), MaxMotionTime)
-}
-
-func saneDelay(d time.Duration) time.Duration {
-	return min(max(d, -MaxMotionTime), MaxMotionTime)
+	return max(t, 0)
 }
 
 // ClampRepeat caps finite repeats, mapping negatives and infinity to -1 and NaN to zero.
@@ -298,17 +291,20 @@ func ClampRepeat(repeat float64) int {
 		return -1
 	}
 
-	return int(min(repeat, float64(MaxMotionRepeat)))
+	if repeat >= float64(MaxMotionRepeat) {
+		return MaxMotionRepeat
+	}
+
+	return int(repeat)
 }
 
 // Normalize clamps motion settings and reports whether the original time scale was finite.
 func (v *MotionVars) Normalize() bool {
 	ok := isFinite64(v.TimeScale)
 	v.Duration = saneTime(v.Duration)
-	v.Delay = saneDelay(v.Delay)
 	v.RepeatDelay = saneTime(v.RepeatDelay)
-	v.Repeat = ClampRepeat(float64(v.Repeat))
-	if !(v.TimeScale > 0.0 && v.TimeScale < 1e300) {
+	v.Repeat = max(-1, v.Repeat)
+	if !ok || v.TimeScale <= 0 {
 		v.TimeScale = 1.0
 	}
 
@@ -332,10 +328,10 @@ func MotionDefaults(nkeys int, custom bool) (duration time.Duration, ease Ease) 
 func newMotion(v *MotionVars) *Motion {
 	m := &Motion{refs: 1, ts: 1.0}
 	if v != nil {
-		if v.TimeScale > 0.0 && v.TimeScale < 1e300 {
+		if v.TimeScale > 0.0 && isFinite64(v.TimeScale) {
 			m.ts = v.TimeScale
 		}
-		m.repeat = ClampRepeat(float64(v.Repeat))
+		m.repeat = max(-1, v.Repeat)
 		m.rdelay = saneTime(v.RepeatDelay)
 		m.dur = saneTime(v.Duration)
 		m.yoyo = v.Yoyo
@@ -406,7 +402,7 @@ func (m *Motion) TotalDuration() time.Duration {
 		return never
 	}
 
-	return m.iterationPosition(m.repeat, m.dur)
+	return m.iterationPosition(int64(m.repeat), m.dur)
 }
 
 // Duration returns the length of one iteration.
@@ -445,7 +441,9 @@ func localAt(m *Motion, pt time.Duration) time.Duration {
 		dir = -1.0
 	}
 
-	return addTime(m.anchorLocal, scaleTime(addTime(pt, -m.anchorParent), dir*m.ts))
+	delta := addTime(pt, -max(m.anchorParent, -never))
+
+	return addTime(m.anchorLocal, scaleTime(delta, dir*m.ts))
 }
 
 func reanchor(m *Motion) {
@@ -627,7 +625,7 @@ func renderTween(m *Motion, it time.Duration) {
 }
 
 // renderChild is one child of a timeline at the timeline's time it.
-func renderChild(tl *Motion, c *Motion, it, prevIt time.Duration) {
+func renderChild(tl *Motion, c *Motion, it, prevIt time.Duration, force bool) {
 	c.Retain()
 	if c.call { // a callback fires when the playhead crosses it, either way
 		at := startInParent(c)
@@ -637,14 +635,15 @@ func renderChild(tl *Motion, c *Motion, it, prevIt time.Duration) {
 		if forward || backward || initial {
 			c.fn(c, EvMotionComplete)
 		}
-	} else {
-		renderMotion(c, localAt(c, it), false)
+	} else if force || c.visible(nil) || tl.atEnd(tl.t) {
+		local := localAt(c, it)
+		renderMotion(c, local, force && (local >= 0 || c.started))
 	}
 	c.Release()
 }
 
 // renderTimeline walks the children in order; callbacks may edit the timeline.
-func renderTimeline(tl *Motion, it, prevIt time.Duration) {
+func renderTimeline(tl *Motion, it, prevIt time.Duration, force bool) {
 	if tl.rendering {
 		return
 	}
@@ -657,7 +656,7 @@ func renderTimeline(tl *Motion, it, prevIt time.Duration) {
 		next := c.next
 		edits := tl.edits
 		c.stamp = pass
-		renderChild(tl, c, it, prevIt)
+		renderChild(tl, c, it, prevIt, force)
 		if tl.edits != edits {
 			next = tl.first
 			for next != nil && next.stamp == pass {
@@ -697,19 +696,19 @@ func renderMotion(m *Motion, elapsed time.Duration, force bool) {
 	first := !m.rendered
 	m.t = elapsed
 	m.itTime = it
+	m.iteration = iter
 	if !m.started && (elapsed > 0 || elapsed >= total) {
 		m.started = true
 		motionEmit(m, EvMotionStart)
 	}
 	if m.timeline {
-		renderTimeline(m, it, prevIt)
+		renderTimeline(m, it, prevIt, force)
 	} else if m.resolved {
 		renderTween(m, it)
 	}
 	m.rendered = true
 	motionEmit(m, EvMotionUpdate)
 	if iter != prevIter {
-		m.iteration = iter
 		motionEmit(m, EvMotionRepeat)
 	}
 	if elapsed >= total && (prev < total || first) && !m.endless() {
@@ -830,6 +829,8 @@ func timelineMeasure(tl *Motion) {
 func place(tl, m *Motion, at time.Duration) {
 	m.Retain() // the parent's hold, taken before letting go of the old one
 	detach(m)
+	m.suspended = false
+	m.lastTick = animState.rootTime
 	m.anchorParent = at
 	m.anchorLocal = 0
 	if m.reversed { // a reversed motion starts at its end
@@ -903,9 +904,6 @@ func scanPlainNumber(s string) (float64, string, bool) {
 		return 0, s, false
 	}
 	p = scanExponent(s, p)
-	if p >= 64 {
-		return 0, s, false
-	}
 	v, _ := strconv.ParseFloat(s[:p], 64)
 
 	return v, s[p:], isFinite64(v)
@@ -1026,7 +1024,7 @@ func splitLabel(pos string) (string, string) {
 	for op < len(pos) && ((pos[op] != '+' && pos[op] != '-') || op+1 >= len(pos) || pos[op+1] != '=') {
 		op++
 	}
-	if op == 0 || op >= 64 {
+	if op == 0 {
 		return "", ""
 	}
 
@@ -1148,25 +1146,27 @@ func (m *Motion) trackPhysics(t *track, handed float32) physics {
 }
 
 // iterationTime is the iteration and the time in it for a total time.
-func (m *Motion) iterationTime(elapsed time.Duration) (time.Duration, int) {
+func (m *Motion) iterationTime(elapsed time.Duration) (time.Duration, int64) {
 	if m.open { // nothing ends it: the time is the time
 		return elapsed, 0
 	}
 	if elapsed == never && m.repeat > 0 {
 		if m.yoyo && m.repeat&1 != 0 {
-			return 0, m.repeat
+			return 0, int64(m.repeat)
 		}
 
-		return m.dur, m.repeat
+		return m.dur, int64(m.repeat)
 	}
-	cycle := addTime(m.dur, m.rdelay)
-	iter := 0
+	if m.rdelay > never-m.dur {
+		return min(elapsed, m.dur), 0
+	}
+	cycle := m.dur + m.rdelay
+	var iter int64
 	if cycle > 0 {
-		last := math.MaxInt32
+		iter = int64(elapsed / cycle)
 		if m.repeat >= 0 {
-			last = m.repeat
+			iter = min(iter, int64(m.repeat))
 		}
-		iter = int(min(elapsed/cycle, time.Duration(last)))
 	}
 	it := elapsed - time.Duration(iter)*cycle
 	it = min(it, m.dur)
@@ -1191,11 +1191,19 @@ func (m *Motion) renderUnobserved(elapsed time.Duration) bool {
 	return true
 }
 
+func (m *Motion) atEnd(t time.Duration) bool {
+	if m.reversed {
+		return t <= 0
+	}
+
+	return !m.endless() && t >= m.TotalDuration()
+}
+
 func (m *Motion) endless() bool {
 	return m.open || (m.repeat < 0 && (m.dur > 0 || m.rdelay > 0))
 }
 
-func (m *Motion) iterationPosition(iter int, it time.Duration) time.Duration {
+func (m *Motion) iterationPosition(iter int64, it time.Duration) time.Duration {
 	if iter <= 0 {
 		return it
 	}
@@ -1259,13 +1267,13 @@ func DefaultMotionVars() MotionVars {
 
 // trackValid is a track the engine can read: values for every key, finite.
 func trackValid(in *Track) bool {
-	if in.Values == nil || in.NKeys < 1 || in.NKeys > 65536 {
+	if in.NKeys < 1 || in.N < 1 || in.N > 4 {
 		return false
 	}
-	if in.N < 1 || in.N > 4 {
+	if in.NKeys > len(in.Values)/in.N {
 		return false
 	}
-	if len(in.Values) < in.NKeys*in.N {
+	if in.From && in.NKeys == math.MaxInt/in.N {
 		return false
 	}
 	if in.Current != nil && len(in.Current) < in.NKeys {
@@ -1351,7 +1359,7 @@ func Tween(obj Target, tracks []Track, vars *MotionVars) *Motion {
 	if v.Kind != MotionTweenKind {
 		resolve(m) // physics: the duration comes from the distance
 	}
-	delay := saneDelay(v.Delay)
+	delay := v.Delay
 	startNow(m, delay) // A negative delay starts playback partway through.
 	if v.Immediate || (m.dur == 0 && delay <= 0) {
 		renderMotion(m, localAt(m, animState.rootTime), true)
@@ -1416,7 +1424,7 @@ func Timeline(vars *MotionVars) *Motion {
 	m.dur = 0
 	var delay time.Duration
 	if vars != nil {
-		delay = saneTime(vars.Delay)
+		delay = vars.Delay
 	}
 	startNow(m, delay)
 
@@ -1583,16 +1591,16 @@ func (t *track) segmentPosition(x float32) (int, float32) {
 		}
 	} else {
 		// evenly spaced: the segment and where in it, without a division
-		fk := x * float32(t.nkeys-1)
+		fk := float64(x) * float64(t.nkeys-1)
 		switch {
 		case !(fk >= 0.0):
 			seg = 0
-		case fk >= float32(t.nkeys-2):
+		case fk >= float64(t.nkeys-2):
 			seg = t.nkeys - 2
 		default:
 			seg = int(fk)
 		}
-		u = fk - float32(seg)
+		u = float32(fk - float64(seg))
 	}
 
 	return seg, u

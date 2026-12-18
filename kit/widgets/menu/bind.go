@@ -57,10 +57,7 @@ func openContextMenu(event kit.Event) {
 
 func contextItems(n *kit.Base) []kit.MenuItem {
 	if provider, ok := n.Widget.(kit.ContextMenuProvider); ok {
-		const maxContextItems = 16
-		items := provider.ContextItems()
-
-		return items[:min(len(items), maxContextItems)]
+		return provider.ContextItems()
 	}
 	if n.Meta.Flags&kit.ClsValue != 0 {
 		return kit.ValueContextItems(n)

@@ -16,6 +16,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
 )
 
 // DRM fourcc codes of the little-endian BGRA byte order the target renders.
@@ -407,7 +409,7 @@ func (b *Backend) NewDmabufImages(w, h, n int, fourcc uint32, modifiers []uint64
 	if len(b.dma.formats) == 0 {
 		return nil, ErrNoDmabuf
 	}
-	if w <= 0 || h <= 0 || n <= 0 {
+	if !frame.TextureFits(w, h, b.maxTexDim) || n <= 0 {
 		return nil, fmt.Errorf("vulkan: dmabuf images %dx%d x%d", w, h, n)
 	}
 	if fourcc != DRMFormatARGB8888 && fourcc != DRMFormatXRGB8888 {

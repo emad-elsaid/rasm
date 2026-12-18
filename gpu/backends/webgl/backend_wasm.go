@@ -18,8 +18,7 @@ import (
 )
 
 const (
-	defaultMaxTextures = 256
-	textPad            = 1
+	textPad = 1
 )
 
 // GL constants, from the WebGL1/2 IDL.
@@ -90,6 +89,7 @@ type Backend struct {
 	canvasH     int
 	maxTextures int
 	sink        *gpu.FuncSink
+	drawErr     error
 	closed      bool
 }
 
@@ -206,9 +206,6 @@ func newBackend(el js.Value, cfg Config) (*Backend, error) {
 	if el.Type() != js.TypeObject {
 		return nil, ErrNoCanvas
 	}
-	if cfg.MaxTextures <= 0 {
-		cfg.MaxTextures = defaultMaxTextures
-	}
 	attrs := js.ValueOf(map[string]any{
 		"alpha":                 !cfg.Opaque,
 		"antialias":             !cfg.NoAntialias,
@@ -254,6 +251,11 @@ func (b *Backend) Sink() gpu.Sink {
 	}
 
 	return b.sink
+}
+
+// Err reports a mesh upload failure until the next frame starts.
+func (b *Backend) Err() error {
+	return b.drawErr
 }
 
 // Canvas returns the canvas element, as a js.Value.
@@ -453,6 +455,7 @@ func (b *Backend) beginFrame(w, h int) {
 	if b.closed || w <= 0 || h <= 0 {
 		return
 	}
+	b.drawErr = nil
 	if b.canvasW != w || b.canvasH != h {
 		b.canvas.Set("width", w)
 		b.canvas.Set("height", h)
@@ -619,6 +622,9 @@ func (b *Backend) drawImage(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32
 }
 
 func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
+	if !frame.TextureFits(img.W, img.H, b.maxTexDim) {
+		return -1
+	}
 	volatile := img.Key == 0
 	nearest := flags&gpu.ImageNearest != 0
 	k := imageKey{w: img.W, h: img.H, format: int(img.Format), nearest: nearest}
@@ -653,35 +659,39 @@ func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
 // drawMesh draws an indexed mesh, uploading its gpu texture on first use
 // and on every update generation.
 func (b *Backend) drawMesh(vtx []gpu.MeshVertex, idx []uint32, tex int, flags int, ox, oy float32) {
-	if b.closed || len(vtx) == 0 || len(idx) < 3 {
+	if b.closed || b.drawErr != nil || len(vtx) == 0 || len(idx) < 3 {
 		return
 	}
 	slot := frame.BlankTexture
 	if tex != 0 {
-		if s := b.meshSlot(tex, flags); s >= 0 {
-			slot = s
+		slot = b.meshSlot(tex, flags)
+		if slot < 0 {
+			return
 		}
 	}
 	b.batch.Mesh(vtx, idx, slot, ox, oy)
 }
 
 func (b *Backend) meshSlot(id, flags int) int {
-	w, h, data, gen, ok := gpu.TextureData(id)
-	if !ok || !frame.TextureFits(w, h, b.maxTexDim) {
+	w, h, data, gen, err := frame.MeshTexture(id, b.maxTexDim)
+	if err != nil {
+		b.drawErr = fmt.Errorf("webgl: %w", err)
+
 		return -1
 	}
 	nearest := flags&gpu.MeshNearest != 0
 	k := meshKey{id: id, nearest: nearest}
-	if e, _ := b.meshes.Get(k); e != nil {
-		if e.gen != gen {
-			b.uploadBytes(e.tex, frame.PremultiplyRGBA(data), w, h)
-			e.gen = gen
-		}
-
+	if e, ok := b.meshes.Get(k); ok && e.gen == gen {
 		return e.slot
 	}
 	tex := b.newTexture(nearest)
 	b.uploadBytes(tex, frame.PremultiplyRGBA(data), w, h)
+	if code := b.gl.Call("getError").Int(); code != 0 || !tex.Truthy() {
+		b.gl.Call("deleteTexture", tex)
+		b.drawErr = fmt.Errorf("webgl: mesh texture %d upload failed: 0x%04x", id, code)
+
+		return -1
+	}
 	e := &meshEntry{tex: tex, slot: b.addTexture(tex), gen: gen}
 	if old, ok := b.meshes.Put(k, e); ok {
 		b.release(old.tex, old.slot)
@@ -762,7 +772,7 @@ func (b *Backend) makeText(k textKey) *textEntry {
 		metric(m, "fontBoundingBoxDescent"), k.size)
 	cw := int(math.Ceil(float64(width))) + 2*textPad
 	ch := int(math.Ceil(float64(up+down))) + 2*textPad
-	if cw < 1 || ch < 1 || cw > b.maxTexDim || ch > b.maxTexDim {
+	if !frame.TextureFits(cw, ch, b.maxTexDim) {
 		return nil
 	}
 	c.Set("width", cw)

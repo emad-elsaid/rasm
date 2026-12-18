@@ -84,7 +84,7 @@ func previewNode() *graphnode.GraphNode {
 
 	return graphnode.New("Material Preview", graphnode.Opt{
 		Width: 218, Location: [2]float64{306, 42}, Color: &kit.Color{.21, .42, .36, 1},
-		Inputs: []nodeeditor.Socket{color, factor},
+		Inputs: []nodeeditor.Socket{factor, color},
 		Body:   m,
 	})
 }
@@ -93,7 +93,7 @@ func newEditor() *nodeeditor.NodeEditor {
 	noise, ramp, preview := noiseNode(), rampNode(), previewNode()
 	editor := nodeeditor.New(nodeeditor.Opt{
 		Fill: true, Events: true,
-		Links: []nodeeditor.NodeLink{{From: ramp, To: preview}, {From: noise, To: preview, In: 1}},
+		Links: []nodeeditor.NodeLink{{From: noise, To: preview}, {From: ramp, To: preview, In: 1}},
 	}, noise, ramp, preview)
 	compact := false
 	kit.On(editor, kit.Handlers{Configure: func(_ kit.Widget, w, h int) {

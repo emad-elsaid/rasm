@@ -41,4 +41,5 @@ func TestBackend_Resize(t *testing.T) {
 		require.Equal(t, uint32(0x0000FF), px[(h-1)*w+w-1]&0xFFFFFF, "blue background at %dx%d", w, h)
 		require.Equal(t, uint32(0xFF0000), px[(h/4)*w+w/4]&0xFFFFFF, "red triangle at %dx%d", w, h)
 	}
+	require.ErrorContains(t, back.resize(back.maxTexDim+1, 1), "unsupported target size")
 }

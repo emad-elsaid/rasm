@@ -71,18 +71,23 @@ type Window struct {
 	above     bool // "topmost": kept for a new X window
 	moving    bool // "move" asked the manager, until Button1 is released
 
-	renderPending bool
-	full          bool
-	wantFrame     bool
-	frameVsync    bool
-	frameDue      time.Time
-	nextTimer     int
-	nextHostTimer int64
-	timers        map[int64]*windowTimer
-	clipText      string
-	ownsClip      bool
+	renderPending   bool
+	full            bool
+	wantFrame       bool
+	frameVsync      bool
+	unpaced         bool
+	frameDue        time.Time
+	refresh         time.Duration
+	outputs         []output
+	nextOutputCheck time.Time
+	nextTimer       int
+	nextHostTimer   int64
+	timers          map[int64]*windowTimer
+	clipText        string
+	ownsClip        bool
 
-	clipReq *clipRequest
+	clipReq   *clipRequest
+	transfers map[selectionProperty]*clipTransfer
 
 	cursorFont     xproto.Font
 	cursors        map[int]xproto.Cursor
@@ -415,7 +420,11 @@ func (w *Window) CanSchedule() bool {
 func (w *Window) SetCallbacks(cb kit.WindowCallbacks) {
 	w.mu.Lock()
 	w.cb = cb
+	resume := w.wantFrame && cb.OnFrame != nil
 	w.mu.Unlock()
+	if resume {
+		w.Request()
+	}
 }
 
 // Show maps the window and schedules a redraw.
@@ -439,7 +448,16 @@ func (w *Window) Close() {
 
 		return
 	}
+
 	w.closed = true
+	for key, tr := range w.transfers {
+		tr.expiry.Stop()
+		w.endTransfer(key)
+	}
+	if w.clipReq != nil {
+		close(w.clipReq.done)
+		w.clipReq = nil
+	}
 	xid := w.xid
 	w.xid = 0
 	w.mu.Unlock()
@@ -664,12 +682,41 @@ func (w *Window) RenderNow() {
 	w.sync()
 }
 
-// RequestFrame schedules a frame with an optional 60 Hz cap.
+// SetVSync changes host pacing and requests the matching swap mode on the UI thread.
+func (w *Window) SetVSync(on bool) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if w.vkBack != nil && !w.vkBack.SetVSync(on) {
+		return false
+	}
+	if w.glBack != nil && !w.glBack.SetVSync(on) && !on {
+		return false
+	}
+	w.unpaced = !on
+	w.frameDue = time.Time{}
+	w.wakeLoop()
+
+	return true
+}
+
+// VSync reports whether the host paces animation frames.
+func (w *Window) VSync() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return !w.unpaced
+}
+
+// RequestFrame schedules a frame optionally paced by the active output.
 func (w *Window) RequestFrame(vsync bool) {
 	w.mu.Lock()
 	w.renderPending = true
 	w.wantFrame = true
-	w.frameVsync = vsync // Keep the current frame deadline.
+	w.frameVsync = vsync
+	if !vsync {
+		w.frameDue = time.Time{}
+	}
 	w.mu.Unlock()
 	w.wakeLoop()
 }
@@ -860,6 +907,7 @@ func (w *Window) Touch(id, phase int, x, y float32, timestamp time.Duration, mod
 }
 
 func (win *Window) start() {
+	win.watchOutputs()
 	win.loadKeymap()
 	win.detectableRepeat = enableDetectableAutoRepeat(win.conn)
 	if os.Getenv("BUI_X11_DEBUG") != "" {
@@ -888,7 +936,7 @@ func (w *Window) createXID(transparent bool) bool {
 		xproto.EventMaskPointerMotion | xproto.EventMaskButtonPress |
 		xproto.EventMaskButtonRelease | xproto.EventMaskKeyPress |
 		xproto.EventMaskKeyRelease | xproto.EventMaskLeaveWindow |
-		xproto.EventMaskFocusChange)
+		xproto.EventMaskFocusChange | xproto.EventMaskPropertyChange)
 	// depth/class/visual 0 and CopyFromParent: the root's visual and depth.
 	mask := uint32(xproto.CwBackPixel | xproto.CwEventMask)
 	values := []uint32{w.screen.BlackPixel, eventMask}
@@ -1145,8 +1193,15 @@ func (w *Window) readEvents() {
 			continue
 		}
 		// Take clipboard answers here so a clipboard read on the loop's thread can wait.
-		if sn, ok := ev.(xproto.SelectionNotifyEvent); ok && w.clipIsOurs(&sn) {
-			w.clipNotify(&sn)
+		switch e := ev.(type) {
+		case xproto.SelectionNotifyEvent:
+			w.clipNotify(&e)
+			continue
+		case xproto.SelectionRequestEvent:
+			w.serveSelection(&e)
+			continue
+		case xproto.PropertyNotifyEvent:
+			w.clipProperty(e)
 			continue
 		}
 		select {
@@ -1216,6 +1271,9 @@ func (w *Window) render(full bool) {
 	if xid == 0 {
 		return
 	}
+	if !w.nextOutputCheck.IsZero() && !start.Before(w.nextOutputCheck) {
+		w.loadOutputs()
+	}
 	// attach or drop the GL presenter before drawing this frame
 	w.syncGPU()
 	if wantFrame && hasFrameCB && cb.OnFrame != nil {
@@ -1245,18 +1303,19 @@ func (w *Window) finishFrame(start time.Time, presented, wantFrame, vsync bool) 
 	if presented {
 		w.frames++
 	}
-	if w.wantFrame { // the frame callback asked for the next frame
+	if w.wantFrame && w.cb.OnFrame != nil {
+		w.renderPending = true
+		wantFrame, vsync = true, w.frameVsync
+	}
+	animating := w.ctx.Animating()
+	if animating {
 		w.renderPending = true
 	}
-	if w.ctx.Animating() {
-		w.renderPending = true
-	}
-	// The 60 Hz cap measures the interval between frame starts.
-	if wantFrame || w.ctx.Animating() {
-		if wantFrame && !vsync {
+	if wantFrame || animating {
+		if w.unpaced || (wantFrame && !vsync) {
 			w.frameDue = time.Time{}
 		} else {
-			w.frameDue = start.Add(refreshInterval())
+			w.frameDue = start.Add(w.refreshInterval())
 		}
 	}
 	w.mu.Unlock()
@@ -1306,41 +1365,57 @@ func (w *Window) presentFrame(all bool) {
 	}
 }
 
-// putImage sends one rect, in bands under X's 256 KiB request cap.
+// PutImage and ChangeProperty both use six words before the payload.
+func (w *Window) requestBytes() int {
+	return (int(w.setup.MaximumRequestLength) - 6) * 4
+}
+
 func (w *Window) putImage(pixels []uint32, rw, rh int, xid xproto.Window, gc xproto.Gcontext, depth int, rc [4]int) {
 	rx, ry := max(0, rc[0]), max(0, rc[1])
 	rx1, ry1 := min(rw, rc[0]+rc[2]), min(rh, rc[1]+rc[3])
 	if rx1 <= rx || ry1 <= ry {
 		return
 	}
-	ww, hh := rx1-rx, ry1-ry
-	const maxRequest = 240000
-	rows := max(maxRequest/(ww*4), 1)
+	limit := w.requestBytes() / 4
+	if limit < 1 {
+		return
+	}
+
+	for x := rx; x < rx1; x += limit {
+		width := min(limit, rx1-x)
+
+		rows := limit / width
+		for y := ry; y < ry1; y += rows {
+			height := min(rows, ry1-y)
+			buf := w.imageBytes(pixels[y*rw+x:], rw, width, height, depth)
+			xproto.PutImage(w.conn, xproto.ImageFormatZPixmap, xproto.Drawable(xid), gc,
+				uint16(width), uint16(height), int16(x), int16(y), 0, byte(depth), buf)
+		}
+	}
+}
+
+func (w *Window) imageBytes(pixels []uint32, rw, ww, n, depth int) []byte {
 	alpha := depth == 32
 
-	for y := 0; y < hh; y += rows {
-		n := min(rows, hh-y)
+	buf := w.presentScratch(n * ww * 4)
+	for r := range n {
+		src := pixels[r*rw:]
 
-		buf := w.presentScratch(n * ww * 4)
-		for r := range n {
-			src := pixels[(ry+y+r)*rw+rx:]
-
-			dst := buf[r*ww*4:]
-			for x := range ww {
-				v := src[x]
-				dst[4*x+0] = byte(v)
-				dst[4*x+1] = byte(v >> 8)
-				dst[4*x+2] = byte(v >> 16)
-				if alpha {
-					dst[4*x+3] = byte(v >> 24)
-				} else {
-					dst[4*x+3] = 0
-				}
+		dst := buf[r*ww*4:]
+		for x := range ww {
+			v := src[x]
+			dst[4*x+0] = byte(v)
+			dst[4*x+1] = byte(v >> 8)
+			dst[4*x+2] = byte(v >> 16)
+			if alpha {
+				dst[4*x+3] = byte(v >> 24)
+			} else {
+				dst[4*x+3] = 0
 			}
 		}
-		xproto.PutImage(w.conn, xproto.ImageFormatZPixmap, xproto.Drawable(xid), gc,
-			uint16(ww), uint16(n), int16(rx), int16(ry+y), 0, byte(depth), buf)
 	}
+
+	return buf
 }
 
 func (w *Window) presentScratch(n int) []byte {
@@ -1481,6 +1556,9 @@ func (w *Window) dispatch(ev xgb.Event) {
 			w.renderPending = true
 		}
 		w.mu.Unlock()
+		w.updateRefresh()
+	case xproto.MapNotifyEvent:
+		w.updateRefresh()
 
 	case xproto.FocusInEvent:
 		if e.Mode != notifyGrab && e.Mode != notifyUngrab {
@@ -1499,10 +1577,6 @@ func (w *Window) dispatch(ev xgb.Event) {
 				w.Close()
 			}
 		}
-	case xproto.SelectionRequestEvent:
-		w.serveSelection(&e)
-	case xproto.SelectionNotifyEvent:
-		w.clipNotify(&e)
 	case xproto.SelectionClearEvent:
 		if e.Selection == w.atoms.clipboard {
 			w.mu.Lock()

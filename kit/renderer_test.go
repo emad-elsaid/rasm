@@ -4,6 +4,7 @@
 package kit
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -31,6 +32,74 @@ func TestRenderer_BeginFrame(t *testing.T) {
 	require.Zero(t, len(rd.stack))
 	// measuring still works without a raster
 	require.Positive(t, rd.FontSize())
+}
+
+func TestRendererOf(t *testing.T) {
+	root := newTestStack()
+	ctx := NewContext(root)
+	defer ctx.Free()
+	ctx.Root.layoutScale = 2
+	ctx.RD.ClipReset(100, 100)
+	ctx.RD.ClipPush(1, 1, 80, 80)
+	ctx.RD.ClipPop()
+	scaled := RendererOf(root)
+	require.Equal(t, float32(2), scaled.ViewScale)
+
+	frame := newRenderFrame(ctx, gpu.NewRaster(32, 24), 32, 24)
+	rd := frame.renderer
+	ctx.RD.pushFrame(rd)
+	defer ctx.RD.popFrame(rd)
+	defer rd.EndFrame()
+	rd.ClipPush(4, 4, 8, 8)
+	scaled.ClipPush(1, 1, 5, 5)
+	rd.ClipPop()
+	require.Equal(t, [4]int{0, 0, 32, 24}, rd.Clip)
+}
+
+func TestRenderer_PushFrame(t *testing.T) {
+	t.Run("DeepThenShallow", func(t *testing.T) {
+		owner := NewRenderer()
+		r := gpu.NewRaster(10, 10)
+
+		for _, depth := range []int{4096, 2, 2} {
+			frame := NewRenderer()
+			frame.BeginFrame(r, 10, 10)
+			owner.pushFrame(frame)
+
+			for range depth {
+				frame.ClipPush(1, 1, 5, 5)
+			}
+
+			for range depth {
+				frame.ClipPop()
+			}
+			require.Equal(t, [4]int{0, 0, 10, 10}, frame.Clip)
+			frame.EndFrame()
+			owner.popFrame(frame)
+		}
+		require.Less(t, cap(owner.stack), 4096)
+	})
+
+	owner, outer, inner := NewRenderer(), NewRenderer(), NewRenderer()
+	owner.ClipReset(100, 100)
+	owner.ClipPush(1, 1, 80, 80)
+	owner.ClipPop()
+
+	owner.pushFrame(outer)
+	outer.ClipReset(80, 80)
+	outer.ClipPush(5, 5, 40, 40)
+	owner.pushFrame(inner)
+	inner.ClipReset(20, 20)
+	inner.ClipPush(2, 2, 5, 5)
+	inner.EndFrame()
+	owner.popFrame(inner)
+
+	require.Same(t, outer, owner.currentFrame())
+	outer.ClipPop()
+	require.Equal(t, [4]int{0, 0, 80, 80}, outer.Clip)
+	outer.EndFrame()
+	owner.popFrame(outer)
+	require.Nil(t, owner.currentFrame())
 }
 
 func TestRenderer_TextWidth(t *testing.T) {
@@ -76,6 +145,13 @@ func TestRenderer_RoundBox(t *testing.T) {
 }
 
 func TestRenderer_TextIn(t *testing.T) {
+	t.Run("WideMultiline", func(t *testing.T) {
+		drawRig(8192, 60)
+		line := strings.Repeat("i", 510) + "éXYZ"
+		got := testRD.TextIn(R(0, 0, 8192, 60), line+"\ni", ActiveTheme().Text, AlignLeft, false)
+		require.Equal(t, testRD.TextWidth(line, false), got)
+	})
+
 	t.Run("TextInEllipsizes", func(t *testing.T) {
 		r := gpu.NewRaster(200, 24)
 		testFrame(r)

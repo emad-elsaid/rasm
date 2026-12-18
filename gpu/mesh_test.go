@@ -9,10 +9,19 @@ import (
 )
 
 func resetRegistry() {
-	texSlots, texSerial = nil, nil
+	textures, lastTextureID = make(map[int]*texture), 0
 }
 
 func TestTextureCreate(t *testing.T) {
+	t.Run("ConfiguredByteBudget", func(t *testing.T) {
+		SetTextureBudget(32)
+		t.Cleanup(func() { SetTextureBudget(0) })
+		require.Zero(t, TextureCreate(3, 3, nil, 0))
+		id := TextureCreate(8, 1, nil, 0)
+		require.Positive(t, id)
+		TextureFree(id)
+	})
+
 	t.Run("TextureLifecycle", func(t *testing.T) {
 		resetRegistry()
 		defer resetRegistry()
@@ -32,11 +41,27 @@ func TestTextureCreate(t *testing.T) {
 		_, _, ok = TextureSize(id)
 		require.False(t, ok)
 
-		// the slot is reused with a fresh serial: a different id
 		next := TextureCreate(4, 4, white, 0)
-		require.Equal(t, next&0xFFFF, id&0xFFFF)
 		require.NotEqual(t, next, id)
+		require.False(t, TextureUpdate(id, 0, 0, 4, 4, white, 0))
 		TextureFree(next)
+	})
+
+	t.Run("TextureByteBudget", func(t *testing.T) {
+		for _, size := range [][2]int{{16385, 1}, {1, 32768}} {
+			w, h := size[0], size[1]
+			id := TextureCreate(w, h, nil, 0)
+			require.Positive(t, id)
+			pixel := []byte{1, 2, 3, 4}
+			require.True(t, TextureUpdate(id, w-1, h-1, 1, 1, pixel, 0))
+			_, _, data, _, ok := TextureData(id)
+			require.True(t, ok)
+			require.Equal(t, pixel, data[len(data)-4:])
+			TextureFree(id)
+		}
+		require.Zero(t, TextureCreate(math.MaxInt, math.MaxInt, nil, 0))
+		require.Zero(t, TextureCreate(16385, 16384, nil, 0))
+		require.Equal(t, 1<<30, TextureBytes(32768, 8192))
 	})
 
 	t.Run("TextureExtremeGeometryNoPanic", func(t *testing.T) {
@@ -59,20 +84,29 @@ func TestTextureCreate(t *testing.T) {
 		TextureFree(id)
 	})
 
-	t.Run("TextureRegistryStopsAtRepresentableSlots", func(t *testing.T) {
+	t.Run("TextureRegistryBeyond16Bits", func(t *testing.T) {
 		resetRegistry()
 		defer resetRegistry()
 
-		var last int
-		for i := range texMaxSlots {
-			last = TextureCreate(1, 1, nil, 0)
-			require.NotZero(t, last, "slot %d", i)
+		first := TextureCreate(1, 1, nil, 0)
+		ids := make(map[int]bool)
+
+		for range 1 << 16 {
+			id := TextureCreate(1, 1, nil, 0)
+			require.Positive(t, id)
+			require.False(t, ids[id])
+			ids[id] = true
 		}
-		_, _, ok := TextureSize(last)
-		require.True(t, ok, "the final slot's id must resolve")
-		require.Zero(t, TextureCreate(1, 1, nil, 0), "a full registry refuses before allocating")
-		TextureFree(last)
-		require.NotZero(t, TextureCreate(1, 1, nil, 0), "a freed slot is reusable")
+		TextureFree(first)
+
+		for id := range ids {
+			_, _, ok := TextureSize(id)
+			require.True(t, ok)
+		}
+		lastTextureID = math.MaxInt - 1
+		require.Equal(t, math.MaxInt, TextureCreate(1, 1, nil, 0))
+		require.Zero(t, TextureCreate(1, 1, nil, 0))
+		require.Nil(t, texGet(first))
 	})
 }
 
@@ -96,7 +130,7 @@ func TestTextureUpdate(t *testing.T) {
 		TextureFree(id)
 	})
 
-	t.Run("TextureUpdateLogsGen", func(t *testing.T) {
+	t.Run("TextureUpdateGeneration", func(t *testing.T) {
 		resetRegistry()
 		defer resetRegistry()
 		id := TextureCreate(4, 4, nil, 0)
@@ -104,13 +138,13 @@ func TestTextureUpdate(t *testing.T) {
 		gen := tex.gen
 		require.True(t, TextureUpdate(id, 0, 0, 1, 1, []byte{9, 9, 9, 9}, 4))
 		require.Equal(t, gen+1, tex.gen)
-		require.Equal(t, [4]int{0, 0, 1, 1}, tex.log[(tex.nlog-1)%texLog].rect)
+		require.Equal(t, []byte{9, 9, 9, 9}, tex.rgba[:4])
 		// x and y differ: the vertical bound must use y, not x
 		require.True(t, TextureUpdate(id, 1, 2, 1, 1, []byte{9, 9, 9, 9}, 4))
-		require.Equal(t, [4]int{1, 2, 1, 1}, tex.log[(tex.nlog-1)%texLog].rect)
+		require.Equal(t, []byte{9, 9, 9, 9}, tex.rgba[36:40])
 		// clipped at the bottom edge
-		require.True(t, TextureUpdate(id, 3, 3, 4, 4, make([]byte, 4*4*4), 16))
-		require.Equal(t, [4]int{3, 3, 1, 1}, tex.log[(tex.nlog-1)%texLog].rect)
+		require.True(t, TextureUpdate(id, 3, 3, 4, 4, []byte{9, 9, 9, 9}, 16))
+		require.Equal(t, []byte{9, 9, 9, 9}, tex.rgba[60:])
 		TextureFree(id)
 	})
 

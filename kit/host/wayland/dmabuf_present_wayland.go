@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu/backends/vulkan"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
@@ -24,6 +25,8 @@ import (
 const dmabufEnv = "BUI_WAYLAND_DMABUF"
 
 const dmabufBuffers = 3
+
+const dmabufNegotiationTimeout = 3 * time.Second
 
 var (
 	errNoCompDmabuf   = errors.New("compositor offers no ARGB8888 dmabuf")
@@ -194,11 +197,40 @@ func (h *hostState) dmaEnsure(win *Window, w, hgt int) *dmabufSet {
 		h.dmaStart(win, src, w, hgt)
 		s = win.dma
 	}
+	if s != nil && !s.ready && win.Frames() == 0 {
+		h.waitFirstDmabuf(win, s)
+	}
 	if s == nil || !s.ready {
 		return nil
 	}
 
 	return s
+}
+
+// waitFirstDmabuf dispatches only buffer replies so RenderNow cannot reenter application callbacks.
+func (h *hostState) waitFirstDmabuf(win *Window, s *dmabufSet) {
+	timer := time.NewTimer(dmabufNegotiationTimeout)
+	defer timer.Stop()
+
+	for win.dma == s && !s.ready {
+		select {
+		case event := <-h.queue:
+			if event.sender != 0 {
+				if p, ok := h.display.Context().GetProxy(event.sender).(*dmabufParams); ok && p.probe == s {
+					event.run()
+
+					continue
+				}
+			}
+			h.deferred = append(h.deferred, event.run)
+		case <-timer.C:
+			debugLog("first dmabuf pending; using readback until the compositor replies")
+
+			return
+		case <-h.readerDone:
+			return
+		}
+	}
 }
 
 func (h *hostState) dmaStart(win *Window, src dmabufSource, w, hgt int) {
@@ -265,7 +297,7 @@ func (h *hostState) dmaCreate(win *Window, src dmabufSource, s *dmabufSet, mod u
 		for j, p := range img.Planes {
 			planes[j] = dmabufPlane{FD: p.FD, Offset: p.Offset, Stride: p.Stride}
 		}
-		if err := h.dmabufCreateAsync(s.w, s.h, drmFormatARGB8888, mod, planes, done); err != nil {
+		if err := h.dmabufCreateAsync(s, drmFormatARGB8888, mod, planes, done); err != nil {
 			debugLog("dmabuf create: %v", err)
 			done(nil, false)
 		}
@@ -317,7 +349,9 @@ func (h *hostState) dmaFinish(win *Window, src dmabufSource, s *dmabufSet) {
 	info := fmt.Sprintf("zero-copy dmabuf ARGB8888 modifier %#x device match %s", s.mod, s.match)
 	win.mu.Lock()
 	win.zeroCopy, win.dmaInfo = true, info
-	win.full, win.renderPending = true, true
+	if win.frames > 0 {
+		win.full, win.renderPending = true, true
+	}
 	win.mu.Unlock()
 	debugLog("%s", info)
 	h.signal()
@@ -380,7 +414,7 @@ func (h *hostState) presentDmabuf(win *Window, s *dmabufSet, i int) {
 	_ = surface.DamageBuffer(0, 0, int32(s.w), int32(s.h))
 
 	for i := range win.bufs { // shm buffers are stale after a dmabuf frame
-		win.bufs[i].missFull, win.bufs[i].missN = true, 0
+		win.bufs[i].resetMiss(true)
 	}
 	s.busy[i], s.last = true, i
 	win.mu.Lock()

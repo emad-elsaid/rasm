@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"sync/atomic"
 	"time"
 
 	"github.com/ebitengine/purego"
@@ -22,6 +23,9 @@ type (
 // shared: AppKit has one application and event queue per process.
 var app struct {
 	id, viewClass, mode objc.ID
+	wakeEvent           objc.ID
+	waiting             atomic.Bool
+	video               coreVideo
 	windows             map[objc.ID]*Window
 	cg                  graphics
 }
@@ -79,6 +83,9 @@ func start() error {
 	if err := app.cg.load(); err != nil {
 		return err
 	}
+	if err := app.video.load(); err != nil {
+		return err
+	}
 	protocols := []*objc.Protocol{objc.GetProtocol("NSTextInputClient")}
 	view, err := objc.RegisterClass("BUIContentView", objc.GetClass("NSView"), protocols, nil, methods())
 	if err != nil {
@@ -88,10 +95,24 @@ func start() error {
 	app.windows = make(map[objc.ID]*Window)
 	app.mode = send(str("kCFRunLoopDefaultMode"), "retain")
 	app.id = send(class("NSApplication"), "sharedApplication")
+	event := send(class("NSEvent"),
+		"otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:",
+		15, point{}, 0, 0.0, 0, 0, int16(0), 0, 0)
+	app.wakeEvent = send(event, "retain")
 	send(app.id, "setActivationPolicy:", 0)
 	send(app.id, "finishLaunching")
 
 	return nil
+}
+
+func wake() {
+	if !app.waiting.Swap(false) {
+		return
+	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	defer pool()()
+	send(app.id, "postEvent:atStart:", app.wakeEvent, true)
 }
 
 func methods() []objc.MethodDef {
@@ -103,6 +124,7 @@ func methods() []objc.MethodDef {
 		{Cmd: objc.RegisterName("windowDidResignKey:"), Fn: focus},
 		{Cmd: objc.RegisterName("windowDidResize:"), Fn: resize},
 		{Cmd: objc.RegisterName("windowDidChangeBackingProperties:"), Fn: resize},
+		{Cmd: objc.RegisterName("windowDidChangeScreen:"), Fn: resize},
 		{Cmd: objc.RegisterName("keyDown:"), Fn: key},
 		{Cmd: objc.RegisterName("keyUp:"), Fn: key},
 	}
@@ -129,8 +151,7 @@ func shouldClose(view objc.ID, _ objc.SEL, _ objc.ID) bool {
 
 func willClose(view objc.ID, _ objc.SEL, _ objc.ID) {
 	if w := app.windows[view]; w != nil {
-		w.open.Store(false)
-		delete(app.windows, view)
+		w.closed()
 	}
 }
 
@@ -150,8 +171,11 @@ func focus(view objc.ID, sel objc.SEL, _ objc.ID) {
 	}
 }
 
-func resize(view objc.ID, _ objc.SEL, _ objc.ID) {
+func resize(view objc.ID, sel objc.SEL, _ objc.ID) {
 	if w := app.windows[view]; w != nil {
+		if sel == objc.RegisterName("windowDidChangeScreen:") {
+			w.link.stop()
+		}
 		w.syncSize()
 		if get[bool](view, "inLiveResize") && !w.drawing {
 			w.tick(time.Now())

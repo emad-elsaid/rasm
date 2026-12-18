@@ -271,13 +271,14 @@ func (h *hostState) touchDown(e wl.TouchDownEvent) {
 	}
 
 	c := h.contactFind(e.Id) // its up was lost: the kit replaces it
-	for i := 0; c == nil && i < maxContacts; i++ {
+	for i := 0; c == nil && i < len(h.contacts); i++ {
 		if h.contacts[i].win == nil {
 			c = &h.contacts[i]
 		}
 	}
 	if c == nil {
-		return
+		h.contacts = append(h.contacts, Contact{})
+		c = &h.contacts[len(h.contacts)-1]
 	}
 	*c = Contact{win: win, id: e.Id, x: win.surfacePx(e.X), y: win.surfacePx(e.Y)}
 	win.ctx.Touch(

@@ -49,6 +49,7 @@ type dmabufGlobal struct {
 
 // dmabufParams is zwp_linux_buffer_params_v1.
 type dmabufParams struct {
+	probe *dmabufSet
 	wl.BaseProxy
 	h    *hostState
 	done func(*wl.Buffer, bool) // async create result; nil for create_immed
@@ -255,12 +256,14 @@ func (h *hostState) dmabufCreate(w, hgt int, fourcc uint32, modifier uint64, pla
 
 // dmabufCreateAsync is the non-fatal create: done gets the wl_buffer on created, or false on failed. The fds stay the caller's.
 func (h *hostState) dmabufCreateAsync(
-	w, hgt int,
+	probe *dmabufSet,
 	fourcc uint32,
 	modifier uint64,
 	planes []dmabufPlane,
 	done func(*wl.Buffer, bool),
 ) error {
+	w, hgt := probe.w, probe.h
+
 	d := h.dmabuf
 	switch {
 	case d == nil:
@@ -274,7 +277,7 @@ func (h *hostState) dmabufCreateAsync(
 		h.srvBufs = map[uint32]*wl.Buffer{}
 	}
 	ctx := d.Context()
-	p := &dmabufParams{h: h, done: done}
+	p := &dmabufParams{h: h, probe: probe, done: done}
 	ctx.Register(p)
 	fail := func(err error) error {
 		_ = writeIDs(p, 0)

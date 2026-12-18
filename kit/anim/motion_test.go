@@ -5,6 +5,7 @@ package anim
 
 import (
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -37,6 +38,34 @@ func (o *managedTarget) ReleaseAnimation() {
 }
 
 func TestTween(t *testing.T) {
+	t.Run("LargeTrack", func(t *testing.T) {
+		resetAnimEngine()
+		defer Exit()
+		o := &testTarget{}
+		keys := make([]float32, 65537)
+		keys[len(keys)-1] = 9
+		tr := Track{Prop: PropX, N: 1, NKeys: len(keys), Values: keys}
+		m := Tween(o, []Track{tr}, nil)
+		require.NotNil(t, m)
+		defer m.Release()
+		m.Complete()
+		require.Equal(t, float32(9), o.V[0])
+
+		tr.NKeys, tr.N, tr.From = math.MaxInt/2+1, 2, true
+		require.Nil(t, Tween(o, []Track{tr}, nil))
+	})
+
+	t.Run("MinimumDelay", func(t *testing.T) {
+		resetAnimEngine()
+		defer Exit()
+		v := linearVars(MaxMotionTime)
+		v.Delay = math.MinInt64
+		v.Immediate = true
+		m := Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v)
+		defer m.Release()
+		require.Equal(t, MaxMotionTime, m.TotalTime())
+	})
+
 	t.Run("TimelineOwnsReleasedTween", func(t *testing.T) {
 		resetAnimEngine()
 		t.Cleanup(resetAnimEngine)
@@ -174,7 +203,49 @@ func scalarTrack(prop int, to float32) Track {
 	return Track{Prop: prop, N: 1, NKeys: 2, Values: []float32{0, to}}
 }
 
+func TestClampRepeat(t *testing.T) {
+	require.Equal(t, math.MaxInt, ClampRepeat(math.MaxFloat64))
+	require.Equal(t, 1_000_001, ClampRepeat(1_000_001.9))
+	require.Equal(t, -1, ClampRepeat(math.Inf(1)))
+	require.Zero(t, ClampRepeat(math.NaN()))
+}
+
+func TestMotionVars_Normalize(t *testing.T) {
+	v := linearVars(2e9 * time.Second)
+	v.Delay = -v.Duration
+	v.RepeatDelay = v.Duration
+	v.Repeat = math.MaxInt - 1
+	v.TimeScale = math.MaxFloat64
+	want := v
+	require.True(t, v.Normalize())
+	require.Equal(t, want, v)
+}
+
 func TestMotion_TotalDuration(t *testing.T) {
+	t.Run("LongEndlessYoyo", func(t *testing.T) {
+		resetAnimEngine()
+		defer Exit()
+		v := linearVars(2 * time.Nanosecond)
+		v.Repeat, v.Yoyo = -1, true
+		m := Tween(&testTarget{}, []Track{scalarTrack(PropX, 10)}, &v)
+		defer m.Release()
+		const at = (math.MaxInt32 + 1) * 2 * time.Nanosecond
+		m.Seek(at)
+		require.Zero(t, m.Time())
+		m.SetProgress(0.5)
+		require.Equal(t, at+time.Nanosecond, m.TotalTime())
+	})
+
+	t.Run("LargeFiniteRepeat", func(t *testing.T) {
+		resetAnimEngine()
+		defer Exit()
+		v := linearVars(time.Nanosecond)
+		v.Repeat = math.MaxInt - 2
+		m := Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v)
+		defer m.Release()
+		require.Equal(t, time.Duration(math.MaxInt-1), m.TotalDuration())
+	})
+
 	t.Run("EndlessAtClockLimit", func(t *testing.T) {
 		resetAnimEngine()
 		v := linearVars(time.Second)
@@ -275,6 +346,17 @@ func TestTrack_Segment(t *testing.T) {
 }
 
 func TestTimeline(t *testing.T) {
+	t.Run("LongPositions", func(t *testing.T) {
+		resetAnimEngine()
+		defer Exit()
+		tl := Timeline(nil)
+		defer tl.Release()
+		label := strings.Repeat("a", 80)
+		const at = 2e9 * time.Second
+		require.Equal(t, at, tl.Label(label, strings.Repeat("0", 80)+"2000000000"))
+		require.Equal(t, at+time.Second, tl.Label("after", label+"+=1"))
+	})
+
 	t.Run("ScaledChildCompletes", func(t *testing.T) {
 		resetAnimEngine()
 		tl := Timeline(nil)

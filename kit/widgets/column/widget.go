@@ -83,7 +83,7 @@ func (n *Column) Key(e *kit.InputEvent) int {
 			return 1
 		}
 		s := ctx.ClipboardGet()
-		vals := parseVector(s)
+		vals := parseVector(s, len(components))
 		if len(vals) == len(components) {
 			for i, k := range components {
 				k.SetValue(vals[i])
@@ -96,15 +96,19 @@ func (n *Column) Key(e *kit.InputEvent) int {
 	return 0
 }
 
-// parseVector reads up to 16 bracketed or comma-separated components.
-func parseVector(s string) []float64 {
-	out := make([]float64, 0, 16)
-	for i := 0; i < len(s) && len(out) < 16; {
+// parseVector rejects extra components rather than pasting a partial vector.
+func parseVector(s string, count int) []float64 {
+	out := make([]float64, 0, count)
+
+	for i := 0; i < len(s); {
 		for i < len(s) && (s[i] == '[' || s[i] == '(' || s[i] == ' ' || s[i] == ',') {
 			i++
 		}
 		if i >= len(s) || s[i] == ']' || s[i] == ')' {
 			break
+		}
+		if len(out) == count {
+			return nil
 		}
 		v, n, ok := floatPrefix(s[i:])
 		if !ok {
@@ -124,7 +128,7 @@ func floatPrefix(s string) (float64, int, bool) {
 		i++
 	}
 
-	rest := strings.ToLower(s[i:])
+	rest := strings.ToLower(s[i:min(len(s), i+len("infinity"))])
 	switch {
 	case strings.HasPrefix(rest, "infinity"):
 		v, _ := strconv.ParseFloat(s[:i]+"inf", 64)

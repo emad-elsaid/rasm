@@ -354,6 +354,16 @@ func checkParityProbes(t *testing.T, got, want []uint32) {
 	}
 }
 
+func descriptorPoolScene(s gpu.Sink, width int) {
+	s.BeginFrame(width, 1)
+
+	for i := range width {
+		img := &gpu.Pixmap{W: 1, H: 1, Key: uint64(i + 1), PX: []uint32{0xff000000 | uint32(i+1)}}
+		s.Image(float32(i), 0, 1, 1, img, nil, 1, gpu.ImageNearest)
+	}
+	s.EndFrame()
+}
+
 func TestNewWithConfig(t *testing.T) {
 	t.Run("ValidationOptIn", func(t *testing.T) {
 		back, err := NewWithConfig(Config{Validation: true})
@@ -364,6 +374,23 @@ func TestNewWithConfig(t *testing.T) {
 		px := make([]uint32, parityW*parityH)
 		require.NoError(t, back.ReadFrame(px))
 		require.Greater(t, countNear(px, 0xFFFF00, 8), 12, "validated frame draws")
+	})
+
+	t.Run("FrameOutgrowsDescriptorPool", func(t *testing.T) {
+		back := headlessBackend(t, Config{MaxTextures: 1})
+		defer back.Close()
+		const width = 300
+
+		for iteration := range 2 {
+			descriptorPoolScene(back.Sink(), width)
+			px := make([]uint32, width)
+			require.NoError(t, back.ReadFrame(px))
+
+			for i, v := range px {
+				require.Equal(t, uint32(i+1), v&0xffffff, "frame %d pixel %d", iteration, i)
+			}
+			require.Equal(t, 1, back.images.Len())
+		}
 	})
 
 	// TestTextureCacheChurn pushes more distinct pixmaps and text runs than the
@@ -381,9 +408,6 @@ func TestNewWithConfig(t *testing.T) {
 			for i := range 8 {
 				img := &gpu.Pixmap{W: 1, H: 1, PX: []uint32{0xFF000000 | uint32(i*24)<<16}}
 				s.Image(float32(2+i*7), 4, 6, 6, img, nil, 1, gpu.ImageNearest)
-			}
-
-			for i := range 8 {
 				s.Text(float32(2+i*6), 32, "t"+string(rune('0'+i)), 8, [4]float32{1, 1, 1, 1})
 			}
 			s.EndFrame()

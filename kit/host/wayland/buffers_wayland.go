@@ -6,6 +6,7 @@
 package wayland
 
 import (
+	"time"
 	"unsafe"
 
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
@@ -21,9 +22,9 @@ type Buf struct {
 	busy   bool
 	valid  bool
 	// damage missed while another buffer was presented
-	missN    int
-	miss     [maxRects][4]int
-	missFull bool
+	miss         [][4]int
+	missedPixels int
+	missFull     bool
 }
 
 // addMiss accumulates damage for a buffer that was not presented.
@@ -33,18 +34,28 @@ func (b *Buf) addMiss(rects [][4]int) {
 	}
 
 	for _, r := range rects {
-		if b.missN >= maxRects {
-			b.missFull, b.missN = true, 0
+		b.missedPixels += r[2] * r[3]
+		if b.missedPixels >= b.w*b.h {
+			b.resetMiss(true)
 
 			return
 		}
-		b.miss[b.missN] = r
-		b.missN++
+		b.miss = append(b.miss, r)
 	}
+}
+
+func (b *Buf) resetMiss(full bool) {
+	b.miss = b.miss[:0]
+	b.missedPixels = 0
+	b.missFull = full
 }
 
 func (h *hostState) bufferRelease(win *Window, b *wl.Buffer) {
 	h.post(func() {
+		win.mu.Lock()
+		win.holdUntil = time.Time{}
+		win.mu.Unlock()
+
 		if d := win.dma; d != nil {
 			for i := range d.bufs {
 				if d.bufs[i] == b {
@@ -164,7 +175,7 @@ func memcpyRect(dst []byte, dstW, dstH int, src []uint32, srcW int, r [4]int) {
 
 // damageIsFull is whether this frame's damage covers the whole surface.
 func damageIsFull(rects [][4]int, all bool, w, hgt int) bool {
-	if all || len(rects) > maxRects {
+	if all {
 		return true
 	}
 	if len(rects) == 1 { // one rect over the whole frame (the sink path)
@@ -184,9 +195,7 @@ func needsFullCopy(b *Buf, frameAll bool) bool {
 
 // blitDamage copies the whole frame when copyAll, else the buffer's missed
 // and current damage into b; true means a full copy.
-func blitDamage(b *Buf, px []uint32, w, hgt int, rects [][4]int, copyAll bool,
-	lastRects [][4]int, lastN int,
-) bool {
+func blitDamage(b *Buf, px []uint32, w, hgt int, rects [][4]int, copyAll bool) bool {
 	if copyAll {
 		if len(b.data) >= w*hgt*4 && len(px) >= w*hgt {
 			src := unsafe.Slice((*byte)(unsafe.Pointer(&px[0])), w*hgt*4)
@@ -196,8 +205,8 @@ func blitDamage(b *Buf, px []uint32, w, hgt int, rects [][4]int, copyAll bool,
 		return true
 	}
 
-	for i := range lastN {
-		memcpyRect(b.data, w, hgt, px, w, lastRects[i])
+	for _, r := range b.miss {
+		memcpyRect(b.data, w, hgt, px, w, r)
 	}
 
 	for i := range rects {
@@ -213,26 +222,22 @@ func (h *hostState) present(win *Window, b *Buf, all bool) {
 	defer win.renderMu.Unlock()
 	w := win.raster.Width()
 	hgt := win.raster.Height()
-	px := win.raster.Pixels()
-	back := win.vulkan()
-	if back != nil {
-		// the sink drew into the Vulkan target: read it back for the same
-		// damage copy the software raster uses
-		frame, err := win.readFrame(back, w, hgt)
-		if err != nil {
-			win.detachVulkanLocked()
-			win.gpuFailed(err)
-
-			return // the next frame repaints in software
-		}
-		px = frame
-	}
 	var rects [][4]int
 	if !all {
 		rects = win.raster.Damage()
 	}
 	frameAll := damageIsFull(rects, all, w, hgt)
-	full := blitDamage(b, px, w, hgt, rects, needsFullCopy(b, frameAll), b.miss[:], b.missN)
+	full := true
+	if back := win.vulkan(); back != nil {
+		if err := b.readFrame(back); err != nil {
+			win.detachVulkanLocked()
+			win.gpuFailed(err)
+
+			return
+		}
+	} else {
+		full = blitDamage(b, win.raster.Pixels(), w, hgt, rects, needsFullCopy(b, frameAll))
+	}
 	n := len(rects)
 	if full {
 		_ = win.surface.DamageBuffer(0, 0, int32(w), int32(hgt))
@@ -247,7 +252,7 @@ func (h *hostState) present(win *Window, b *Buf, all bool) {
 }
 
 func (win *Window) recordDamage(b *Buf, frameAll bool, rects [][4]int) {
-	b.missN, b.missFull = 0, false
+	b.resetMiss(false)
 	b.valid = true
 	b.busy = true
 
@@ -257,7 +262,7 @@ func (win *Window) recordDamage(b *Buf, frameAll bool, rects [][4]int) {
 			continue
 		}
 		if frameAll {
-			o.missFull, o.missN = true, 0
+			o.resetMiss(true)
 		} else {
 			o.addMiss(rects)
 		}
@@ -270,15 +275,25 @@ func (win *Window) recordDamage(b *Buf, frameAll bool, rects [][4]int) {
 	win.mu.Unlock()
 }
 
-// commit arms the frame callback, sets the scale and commits buffer.
-func (h *hostState) commit(win *Window, buffer *wl.Buffer) {
-	cb, err := win.surface.Frame()
-	if err == nil {
-		win.frameCB = cb
-		cb.SetDoneHandler(func(wl.CallbackDoneEvent) {
-			h.post(func() { h.frameDone(win, cb) })
-		})
+func (h *hostState) requestFrameCallback(win *Window) bool {
+	if !win.VSync() || win.frameCB != nil {
+		return false
 	}
+	cb, err := win.surface.Frame()
+	if err != nil {
+		return false
+	}
+	win.frameCB = cb
+	cb.SetDoneHandler(func(wl.CallbackDoneEvent) {
+		h.post(func() { h.frameDone(win, cb) })
+	})
+
+	return true
+}
+
+// commit requests pacing when enabled, sets the scale and commits the buffer.
+func (h *hostState) commit(win *Window, buffer *wl.Buffer) {
+	h.requestFrameCallback(win)
 	win.mu.Lock()
 	bscale, fracUsed := win.bscale, win.fracUsed
 	win.mu.Unlock()

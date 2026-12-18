@@ -39,7 +39,9 @@ func readOfferText(offer wl.Proxy, opcode uint32, mime string) (string, bool) {
 	var out []byte
 	buf := make([]byte, 4096)
 
-	deadline := time.Now().Add(hostutil.ClipTimeout)
+	limit := hostutil.ClipboardBudget()
+
+	deadline := time.Now().Add(hostutil.ClipboardTimeout())
 	for {
 		left := time.Until(deadline)
 		if left <= 0 {
@@ -63,7 +65,7 @@ func readOfferText(offer wl.Proxy, opcode uint32, mime string) (string, bool) {
 		if nr == 0 {
 			return hostutil.ClipSanitize(string(out)), true
 		}
-		if len(out)+nr > hostutil.ClipMaxBytes {
+		if nr > limit-len(out) {
 			return "", false
 		}
 		out = append(out, buf[:nr]...)
@@ -114,7 +116,7 @@ func (h *hostState) clipboardGet() (string, bool) {
 }
 
 func (h *hostState) clipboardSet(text string) {
-	if h.dataManager == nil || h.dataDevice == nil || len(text) > hostutil.ClipMaxBytes {
+	if h.dataManager == nil || h.dataDevice == nil || len(text) > hostutil.ClipboardBudget() {
 		return
 	}
 	h.clipMu.Lock()

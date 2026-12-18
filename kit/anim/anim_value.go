@@ -461,11 +461,7 @@ func parseColor(s string) (rgba [4]float32, ok bool) {
 	if len(s) > 0 && s[0] == '#' {
 		return parseHex(s[1:])
 	}
-	low := s
-	if len(low) > 31 {
-		low = low[:31]
-	}
-	low = strings.ToLower(low)
+	low := strings.ToLower(s)
 	if rgba, ok := parseFunc(low); ok {
 		return rgba, true
 	}

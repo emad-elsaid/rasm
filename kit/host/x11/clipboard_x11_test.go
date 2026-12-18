@@ -4,6 +4,7 @@
 package x11
 
 import (
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -15,7 +16,7 @@ import (
 
 func TestClipReply(t *testing.T) {
 	const incr xproto.Atom = 99
-	big := strings.Repeat("x", hostutil.ClipMaxBytes+1)
+	big := strings.Repeat("x", 5)
 
 	tests := []struct {
 		name string
@@ -34,7 +35,7 @@ func TestClipReply(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			text, ok := clipReply(tt.r, incr)
+			text, ok := clipReply(tt.r, incr, 4)
 			require.Equal(t, tt.ok, ok)
 			require.Equal(t, tt.text, text)
 		})
@@ -42,20 +43,78 @@ func TestClipReply(t *testing.T) {
 }
 
 func TestServable(t *testing.T) {
+	defer hostutil.SetClipboardBudget(hostutil.ClipboardBudget())
+	hostutil.SetClipboardBudget(2)
 	require.True(t, servable("hi", true))
 	require.False(t, servable("hi", false))
-	require.True(t, servable(strings.Repeat("x", maxServeBytes), true))
-	require.False(t, servable(strings.Repeat("x", maxServeBytes+1), true))
+	require.False(t, servable("hey", true))
+}
+
+func TestClipBudget(t *testing.T) {
+	require.Zero(t, clipBudget(-1))
+	require.Equal(t, 5, clipBudget(5))
+	limit := clipBudget(math.MaxInt)
+	require.Positive(t, limit)
+	require.Equal(t, min(int64(math.MaxInt), int64(math.MaxUint32))-35, int64(limit))
+}
+
+func TestClipRequest_Accept(t *testing.T) {
+	const incr = 99
+	header := &xproto.GetPropertyReply{Type: incr, Format: 32, Value: []byte{3, 0, 0, 0}}
+	t.Run("unknown size", func(t *testing.T) {
+		req := &clipRequest{budget: 3}
+		require.True(t, req.accept(&xproto.GetPropertyReply{Type: incr, Format: 32}, incr))
+		require.False(t, req.accept(header, incr))
+		require.False(t, req.ok)
+	})
+	t.Run("split rune", func(t *testing.T) {
+		req := &clipRequest{budget: 3}
+		require.True(t, req.accept(header, incr))
+
+		for _, b := range []byte("界") {
+			require.True(t, req.accept(&xproto.GetPropertyReply{Format: 8, Value: []byte{b}}, incr))
+		}
+		require.False(t, req.ok)
+		require.False(t, req.accept(&xproto.GetPropertyReply{Format: 8}, incr))
+		require.True(t, req.ok)
+		require.Equal(t, "界", req.text)
+	})
+	t.Run("oversized total", func(t *testing.T) {
+		req := &clipRequest{budget: 3, incremental: true, data: []byte("abc")}
+		require.False(t, req.accept(&xproto.GetPropertyReply{Format: 8, Value: []byte{1}}, incr))
+		require.False(t, req.ok)
+	})
 }
 
 func TestWindow_ClipAwait(t *testing.T) {
-	old := clipTimeout
-	clipTimeout = 10 * time.Millisecond
-	t.Cleanup(func() { clipTimeout = old })
+	t.Run("progress does not extend the deadline", func(t *testing.T) {
+		deadline := time.Now().Add(-time.Millisecond)
+		req := &clipRequest{done: make(chan struct{}), deadline: deadline, budget: 10, incremental: true}
+		w := &Window{clipReq: req}
+		require.True(t, req.accept(&xproto.GetPropertyReply{Format: 8, Value: []byte("x")}, 99))
+		require.Equal(t, deadline, req.deadline)
+		w.clipAwait(req)
+		require.Nil(t, w.clipReq)
+		require.False(t, req.ok)
+	})
+}
 
-	req := &clipRequest{done: make(chan struct{})}
-	w := &Window{clipReq: req}
-	w.clipAwait(req)
-	require.Nil(t, w.clipReq)
-	require.False(t, req.ok)
+func TestWindow_SendSelection(t *testing.T) {
+	owner := newCursorWindow(t)
+	defer owner.ctx.Free()
+	defer owner.Free()
+	reader := newCursorWindow(t)
+	defer reader.ctx.Free()
+	defer reader.Free()
+	rq := &xproto.SelectionRequestEvent{
+		Requestor: reader.xid, Property: reader.atoms.buiSel, Target: reader.atoms.utf8,
+	}
+	owner.ClipSet(strings.Repeat("a", owner.requestBytes()+1))
+	require.True(t, owner.sendSelection(rq))
+	owner.ClipSet("replacement")
+	require.False(t, owner.sendSelection(rq))
+	rq.Target = reader.atoms.targets
+	require.False(t, owner.sendSelection(rq))
+	rq.Property = reader.atoms.targets
+	require.True(t, owner.sendSelection(rq))
 }

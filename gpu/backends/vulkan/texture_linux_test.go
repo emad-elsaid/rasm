@@ -24,6 +24,39 @@ func TestBackend_CompactTextures(t *testing.T) {
 	require.Equal(t, 0, b.atlasPages[1].slot, "a live page follows its texture remap")
 }
 
+func TestBackend_DrawMesh(t *testing.T) {
+	v := []gpu.MeshVertex{{Col: 0xffffffff}, {X: 8, Col: 0xffffffff}, {Y: 8, Col: 0xffffffff}}
+	idx := []uint32{0, 1, 2}
+	t.Run("DrawTimeGeneration", func(t *testing.T) {
+		b := headlessBackend(t, Config{MaxTextures: 1})
+		defer b.Close()
+		id := gpu.TextureCreate(1, 1, []byte{255, 0, 0, 255}, 0)
+		defer gpu.TextureFree(id)
+		s := b.Sink()
+		s.BeginFrame(16, 8)
+		s.Mesh(v, idx, id, 0, 0, 0)
+		require.True(t, gpu.TextureUpdate(id, 0, 0, 1, 1, []byte{0, 0, 255, 255}, 0))
+		s.Mesh(v, idx, id, 0, 8, 0)
+		s.EndFrame()
+		px := make([]uint32, 16*8)
+		require.NoError(t, b.ReadFrame(px))
+		require.Equal(t, uint32(0xff0000), px[17]&0xffffff)
+		require.Equal(t, uint32(0x0000ff), px[25]&0xffffff)
+	})
+	t.Run("BeyondDevice", func(t *testing.T) {
+		b := headlessBackend(t, Config{})
+		defer b.Close()
+		id := gpu.TextureCreate(b.maxTexDim+1, 1, nil, 0)
+		require.Positive(t, id)
+		defer gpu.TextureFree(id)
+		b.Sink().BeginFrame(8, 8)
+		b.Sink().Mesh(v, idx, id, 0, 0, 0)
+		b.Sink().EndFrame()
+		require.ErrorContains(t, b.Err(), "mesh texture")
+		require.Empty(t, b.batch.Draws())
+	})
+}
+
 func TestBackend_ImageSlot(t *testing.T) {
 	back, err := New()
 	if err != nil {

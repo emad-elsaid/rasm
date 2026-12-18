@@ -34,6 +34,8 @@ type demo struct {
 	tabs       *tabsw.Tabs
 	status     *label.Label
 	render     *label.Label
+	fps        *label.Label
+	vsync      *checkbox.Checkbox
 	shownText  string
 	shownTitle string
 	pages      []string
@@ -49,6 +51,7 @@ func (d *demo) refreshRender() {
 	plan := planRenderer()
 	actual, detail := plan, ""
 	if w := d.app.Window; w != nil {
+		d.syncVSync()
 		actual = w.RendererName()
 		if err := w.GPUErr(); err != nil {
 			detail = err.Error()
@@ -73,19 +76,35 @@ func (d *demo) refreshRender() {
 	d.render.SetDescription(detail)
 }
 
-// watchRender refreshes the footer when a presenter is attached, so a
-// mid-run fallback stops claiming the GPU; it stops once on software.
+// watchRender samples presented frames and tracks renderer fallback.
 func (d *demo) watchRender(w kit.HostWindow) {
+	last, frames := time.Now(), w.Frames()
+	renderer := w.RendererName()
+	changed := false
 	var tick func()
 	tick = func() {
-		d.refreshRender()
-		if w.IsOpen() && w.RendererName() != selection.Software {
-			w.After(time.Second, tick)
+		if !w.IsOpen() {
+			return
 		}
-	}
-	if w.RendererName() != selection.Software {
+		now, total := time.Now(), w.Frames()
+		delta := total - frames
+		text := "FPS: Idle"
+		if delta > 0 {
+			text = fmt.Sprintf("%.0f FPS", float64(delta)/now.Sub(last).Seconds())
+		}
+		last, frames = now, total
+		// At low rates, wait for a sample free of the label's own redraw.
+		changed = text != d.fps.Text && (!changed || delta > 2)
+		if changed {
+			d.fps.SetText(text)
+		}
+		if name := w.RendererName(); name != renderer {
+			renderer = name
+			d.refreshRender()
+		}
 		w.After(time.Second, tick)
 	}
+	w.After(time.Second, tick)
 }
 
 // planRenderer is the forced renderer, else the auto preference.
@@ -134,6 +153,33 @@ func (d *demo) goTab(i int) {
 	d.flash("tab %d · %s", i+1, d.pages[i])
 }
 
+func (d *demo) syncVSync() {
+	window, ok := d.app.Window.(kit.VSyncWindow)
+	d.vsync.SetEnabled(ok)
+	if !ok || window.VSync() {
+		d.vsync.SetValueSilent(1)
+
+		return
+	}
+	d.vsync.SetValueSilent(0)
+}
+
+func (d *demo) setVSync(on bool) {
+	window, ok := d.app.Window.(kit.VSyncWindow)
+	if !ok || !window.SetVSync(on) {
+		d.syncVSync()
+		d.flash("The current presenter cannot change VSync")
+
+		return
+	}
+	if on {
+		d.flash("VSync on · frame pacing enabled")
+
+		return
+	}
+	d.flash("VSync off · the compositor may still limit presentation")
+}
+
 func (d *demo) buildHeader() kit.Widget {
 	title := label.New("BUI Go · Kitchen Sink", label.Opt{
 		Fixed: true,
@@ -160,7 +206,24 @@ func (d *demo) buildHeader() kit.Widget {
 		},
 	})
 
-	return drow(title, version, separator.New(separator.Opt{Factor: new(1.0), Weight: 8}), theme, motion)
+	d.vsync = checkbox.New("VSync", true, checkbox.Opt{
+		Desc:     "Pace animation frames with the display where supported",
+		OnChange: d.setVSync,
+	})
+	d.fps = label.New("— FPS", label.Opt{
+		Align: kit.AlignRight, Bold: true,
+		Desc: "Frames presented per second · idle when no continuous redraw is needed",
+	})
+
+	return drow(
+		title,
+		version,
+		separator.New(separator.Opt{Factor: new(1.0), Weight: 6}),
+		theme,
+		motion,
+		d.vsync,
+		d.fps,
+	)
 }
 
 func (d *demo) buildFooter() kit.Widget {
@@ -180,11 +243,15 @@ func main() {
 }
 
 func run() error {
-	timeout := flag.Duration("timeout", 0, "run time (0: until the window closes)")
+	timeout := flag.Duration("timeout", 0, "run time (0: until window closes or 5s for -bench)")
+	bench := flag.Bool("bench", false, "measure uncapped full-frame rendering offscreen")
 	dump := flag.String("dump", "", "write the current tab as a PNG")
 	dumpTabs := flag.String("dump-tabs", "", "render every tab to PNGs in this directory")
 	startTab := flag.Int("tab", 0, "tab index to show first")
 	flag.Parse()
+	if *bench && (*dump != "" || *dumpTabs != "") {
+		return errors.New("-bench cannot be combined with PNG dumps")
+	}
 
 	d := &demo{}
 	d.assets, d.assetErr = loadAssets()
@@ -195,6 +262,9 @@ func run() error {
 	defer d.app.Close()
 
 	d.setupTabs(*startTab)
+	if *bench {
+		return d.benchmark(*startTab, *timeout)
+	}
 	if *dumpTabs != "" || *dump != "" {
 		// the dump rasterizes on the CPU, whatever the host would pick
 		d.render.SetText(rendererText(selection.Software, selection.Software, selection.Headless))

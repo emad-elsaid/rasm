@@ -24,7 +24,7 @@ import (
 
 // Decode limits bound each side and the combined pixel count.
 const (
-	ImBufMaxSide   = 16384
+	ImBufMaxSide   = 1 << 24 // Largest consecutive integer coordinate in a float32 crop.
 	ImBufMaxPixels = 1 << 28
 )
 
@@ -123,7 +123,7 @@ func newImBufKeys(frames int) uint64 {
 }
 
 func validDimensions(w, h int) bool {
-	return w > 0 && h > 0 && w <= ImBufMaxSide && h <= ImBufMaxSide
+	return w > 0 && h > 0 && max(w, h) <= ImBufMaxSide && w <= ImBufMaxPixels/h
 }
 
 // NewImBuf allocates a frame buffer or returns nil if the dimensions or total pixel count exceed the limits.

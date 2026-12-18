@@ -185,6 +185,27 @@ func TestEaseExit(t *testing.T) {
 }
 
 func TestPoolAdd(t *testing.T) {
+	t.Run("WideIDs", func(t *testing.T) {
+		Exit()
+		defer Exit()
+		easePool.tables = make([]easeTable, math.MaxUint16)
+		a, ok := EasePoints([][2]float32{{0, 0}, {1, 2}})
+		require.True(t, ok)
+		b, ok := EasePoints([][2]float32{{0, 0}, {1, 3}})
+		require.True(t, ok)
+		require.NotEqual(t, a.Table, b.Table)
+		require.Equal(t, float32(1), a.Eval(0.5))
+		require.Equal(t, float32(1.5), b.Eval(0.5))
+
+		Exit()
+		easePool.tables = make([]easeTable, math.MaxUint16)
+		c, ok := EasePoints([][2]float32{{0, 0}, {1, 4}})
+		require.True(t, ok)
+		require.Equal(t, a.Table, c.Table)
+		require.Equal(t, float32(0.5), a.Eval(0.5))
+		require.Equal(t, float32(2), c.Eval(0.5))
+	})
+
 	id, _ := poolAdd([]float32{0, 0}, nil)
 	require.Zero(t, id)
 }

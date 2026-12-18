@@ -48,5 +48,10 @@ func (b *Backend) Sink() gpu.Sink {
 	return b.sink
 }
 
+// Err reports ErrUnsupported outside the browser.
+func (b *Backend) Err() error {
+	return ErrUnsupported
+}
+
 // Close is a no-op.
 func (b *Backend) Close() {}

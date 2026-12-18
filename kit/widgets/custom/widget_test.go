@@ -25,7 +25,8 @@ type customLog struct {
 type customTestClass struct {
 	w, h int
 	customLog
-	freed *Custom
+	freed    *Custom
+	onCancel func()
 }
 
 func (c *customTestClass) NaturalSize() (int, int) {
@@ -34,6 +35,11 @@ func (c *customTestClass) NaturalSize() (int, int) {
 
 func (c *customTestClass) Event(_ *Custom, e *kit.CustomEvent) int {
 	c.events = append(c.events, *e)
+	if e.Type == kit.CustomTouch && e.TouchPhase == kit.TouchCancel && c.onCancel != nil {
+		f := c.onCancel
+		c.onCancel = nil
+		f()
+	}
 
 	return 1
 }
@@ -238,6 +244,19 @@ func TestCustom_SetCursor(t *testing.T) {
 }
 
 func TestCustom_TouchMode(t *testing.T) {
+	t.Run("CancelLeavesNoNestedContact", func(t *testing.T) {
+		ctx, n, log, _ := newCustomRig(t, customTestClass{w: 100, h: 100})
+		n.SetTouch(kit.TouchModeRaw)
+		n.Content().(*customTestClass).onCancel = func() {
+			ctx.Touch(2, kit.TouchDown, 20, 20, time.Second, 0)
+		}
+		ctx.Touch(1, kit.TouchDown, 10, 10, time.Second, 0)
+		ctx.CancelTouches()
+		before := len(log.events)
+		ctx.Touch(2, kit.TouchMove, 21, 20, 2*time.Second, 0)
+		require.Len(t, log.events, before)
+	})
+
 	t.Run("CustomTouchModes", func(t *testing.T) {
 		ctx, n, log, _ := newCustomRig(t, customTestClass{w: 100, h: 100})
 		x, y := float32(n.X+20), float32(n.Y+20)

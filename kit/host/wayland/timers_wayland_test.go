@@ -8,22 +8,59 @@ import (
 	"testing"
 	"time"
 
+	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
 )
 
-func TestWindow_After(t *testing.T) {
-	win := &Window{host: &hostState{wake: make(chan struct{}, 1)}, nextTimer: 1}
-	var ids []int
+func TestHostState_NextWait(t *testing.T) {
+	for _, dma := range []bool{false, true} {
+		name := "shm"
+		if dma {
+			name = "dmabuf"
+		}
+		t.Run(name, func(t *testing.T) {
+			h := &hostState{syncMode: true}
+			win := &Window{host: h, open: true, configured: true, renderPending: true, w: 16, h: 16}
+			h.windows = []*Window{win}
+			b := &wl.Buffer{}
+			if dma {
+				win.gpu = true
+				win.dma = &dmabufSet{ready: true, w: 16, h: 16, busy: []bool{true}, bufs: []*wl.Buffer{b}}
+			} else {
+				for i := range win.bufs {
+					win.bufs[i] = Buf{buffer: &wl.Buffer{}, busy: true, w: 16, h: 16}
+				}
+				win.bufs[0].buffer = b
+			}
+			require.Negative(t, h.nextWait())
+			win.SetVSync(false)
+			require.Negative(t, h.nextWait())
+			win.w++
+			require.Zero(t, h.nextWait())
+			win.w--
+			h.bufferRelease(win, b)
+			require.Zero(t, h.nextWait())
+		})
+	}
+}
 
-	for range maxTimers {
-		id := win.Timer(time.Millisecond)
+func TestWindow_After(t *testing.T) {
+	win := &Window{open: true, host: &hostState{wake: make(chan struct{}, 1)}, nextTimer: 1}
+	win.host.windows = []*Window{win}
+	var ids []int
+	var fired int
+
+	for range 128 {
+		id := win.Timer(0)
 		require.Greater(t, id, 0)
 		ids = append(ids, id)
+		require.NotNil(t, win.After(0, func() { fired++ }))
 	}
-	require.Equal(t, -1, win.Timer(time.Millisecond), "the C's MAX_TIMERS cap")
-	require.Nil(t, win.After(time.Millisecond, func() {}), "host timers share the cap")
 	win.CancelTimer(ids[0])
-	require.NotNil(t, win.After(time.Millisecond, func() {}), "a cancelled slot is reusable")
+	win.After(0, func() { t.Fatal("stopped timer fired") }).Stop()
+	win.host.runDueTimers()
+	require.Equal(t, 128, fired)
+	require.Negative(t, win.host.nextWait())
 }
 
 func TestHostState_RunDueTimers(t *testing.T) {

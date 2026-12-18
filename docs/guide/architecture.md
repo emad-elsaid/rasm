@@ -101,6 +101,11 @@ undo during input and notifies listeners when the value changes.
 and `SetAnimationValue`. Custom targets should use a comparable type, usually
 a pointer, because the engine indexes active tracks by target and property.
 
+Hidden widgets and children of collapsed containers stop driving frames.
+Their tweens resume from the same playhead when shown. A shared timeline
+keeps its children synchronized while any target remains visible. Each
+window requests frames only for its own widgets and unbound playback.
+
 The timeline and caller each hold a running motion. `kit` releases its
 handle immediately. An application that needs playback controls can keep
 the handle and release it later. The last release calls `ReleaseAnimation`

@@ -103,9 +103,6 @@ func setRampStops(band *ramp.Ramp, stops []ColorStop) {
 	if band == nil {
 		return
 	}
-	if len(stops) > 32 {
-		stops = stops[:32]
-	}
 	pos := make([]float32, len(stops))
 
 	cols := make([][4]float32, len(stops))
@@ -264,7 +261,6 @@ func ColorRampAddStop(n *ColorRamp, at ...float64) {
 		return
 	}
 	band := n.band
-	before := ramp.RampCount(band)
 	active := ramp.RampActive(band)
 	pos := 0.0
 	if len(at) > 0 {
@@ -284,8 +280,8 @@ func ColorRampAddStop(n *ColorRamp, at ...float64) {
 		}
 	}
 	ramp.RampAddStopAt(band, pos)
-	if ramp.RampCount(band) == before || !uiDispatches(band) {
-		n.notify() // Notify once if the ramp is full or there is no event loop.
+	if !uiDispatches(band) {
+		n.notify()
 	}
 	colorRampSync(n)
 }

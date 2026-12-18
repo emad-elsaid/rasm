@@ -8,6 +8,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestNextEditable(t *testing.T) {
+	root := newTestStack().BaseWidget()
+	for range 513 {
+		n := newTestStack().BaseWidget()
+		n.Meta.Caps = CapTabStop
+		root.Add(n)
+	}
+	require.Same(t, root.Kids[512], nextEditable(root.Kids[511], 1))
+	require.Same(t, root.Kids[512], nextEditable(root.Kids[0], -1))
+}
+
 func TestMetadata_Has(t *testing.T) {
 	t.Run("CapabilityQueriesAreNilSafe", func(t *testing.T) {
 		var n *Base

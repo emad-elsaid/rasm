@@ -34,16 +34,13 @@ func EasePath(path string) (ease Ease, ok bool) {
 }
 
 func pathPoints(path string) [][2]float32 {
-	const (
-		seg       = 32
-		maxPoints = 4096
-	)
+	const seg = 32
 	var xy [][2]float32
 	var cx, cy float32
 	cmd := byte('M')
 
 	s := path
-	for len(s) > 0 && len(xy) < maxPoints-seg {
+	for len(s) > 0 {
 		s = strings.TrimLeft(s, " ,\n\t")
 		if len(s) == 0 {
 			break
@@ -319,20 +316,20 @@ func ParseEase(name string) (ease Ease, ok bool) {
 	}
 	name, args, hasArgs := strings.Cut(name, "(")
 	low := strings.ToLower(strings.ReplaceAll(name, " ", ""))
-	v, nargs, word := readArgs(args)
 	// Read arguments from the .config(...) suffix.
 	if idx := strings.Index(low, ".config"); idx >= 0 {
 		low = low[:idx]
 	}
 
+	if low == "linear" && hasArgs {
+		return parseLinear(args)
+	}
+	v, nargs, word := readArgs(args)
 	if low == "cubic-bezier" && nargs == 4 {
 		return EaseBezier(v[0], v[1], v[2], v[3]), true
 	}
 	if low == "steps" {
 		return parseSteps(v[:nargs], word), true
-	}
-	if low == "linear" && hasArgs {
-		return parseLinear(args)
 	}
 	if e, ok := wholeEase(low); ok {
 		return e, true
@@ -371,12 +368,11 @@ func parseSteps(v []float32, word string) Ease {
 	return Ease{Kind: EaseKindSteps, Mode: EaseAsIs, P: [4]float32{n, float32(pos)}}
 }
 
-func linearStops(args string) []float32 {
-	pts := make([]float32, 0, 128)
+func linearStops(args string) [][2]float32 {
+	var pts [][2]float32
 	i := 0
 
-	n := 0
-	for i < len(args) && args[i] != ')' && n < 64 {
+	for i < len(args) && args[i] != ')' {
 		for i < len(args) && (args[i] == ' ' || args[i] == ',') {
 			i++
 		}
@@ -395,8 +391,7 @@ func linearStops(args string) []float32 {
 			x = float32(maybe) / 100.0
 			i = len(args) - len(rest2) + 1
 		}
-		pts = append(pts, x, float32(y))
-		n++
+		pts = append(pts, [2]float32{x, float32(y)})
 	}
 
 	return pts
@@ -404,34 +399,35 @@ func linearStops(args string) []float32 {
 
 func parseLinear(args string) (Ease, bool) {
 	pts := linearStops(args)
-	n := len(pts) / 2
+	n := len(pts)
 	if n < 2 {
 		return Ease{Kind: EaseKindLinear, Mode: EaseAsIs}, false
 	}
-	if pts[0] < 0.0 {
-		pts[0] = 0.0
+	if pts[0][0] < 0.0 {
+		pts[0][0] = 0.0
 	}
-	if pts[2*(n-1)] < 0.0 {
-		pts[2*(n-1)] = 1.0
+	if pts[n-1][0] < 0.0 {
+		pts[n-1][0] = 1.0
 	}
 
 	for k := 1; k < n-1; k++ { // stops without an input: spread between their neighbors
-		if pts[2*k] >= 0.0 {
+		if pts[k][0] >= 0.0 {
 			continue
 		}
 
 		j := k + 1
-		for pts[2*j] < 0.0 {
+		for pts[j][0] < 0.0 {
 			j++
 		}
 
-		a, b := pts[2*(k-1)], pts[2*j]
+		a, b := pts[k-1][0], pts[j][0]
 		for m := k; m < j; m++ {
-			pts[2*m] = a + (b-a)*float32(m-k+1)/float32(j-k+1)
+			pts[m][0] = a + (b-a)*float32(m-k+1)/float32(j-k+1)
 		}
+		k = j
 	}
 
-	return EasePoints(flatPairs(pts))
+	return EasePoints(pts)
 }
 
 func parseBack(low string) (Ease, bool) {
@@ -488,7 +484,7 @@ func parsePlugin(low string, v []float32, word string) (Ease, bool) {
 	if len(v) > 1 {
 		b = v[1]
 	}
-	ease = Ease{Kind: EaseKindExpoScale, Mode: EaseAsIs, Table: uint16(id), P: [4]float32{a, b, 0, gen}}
+	ease = Ease{Kind: EaseKindExpoScale, Mode: EaseAsIs, Table: id, P: [4]float32{a, b, 0, gen}}
 
 	return ease, true
 }
@@ -546,16 +542,12 @@ func parseRough(args string, v []float32, word string) (Ease, bool) {
 	if strings.Contains(args, "clamp: true") || strings.Contains(args, "clamp:true") {
 		clamp = 1
 	}
-	none := Ease{Kind: EaseKindLinear, Mode: EaseAsIs}
 
-	return roughEase([4]float32{strength, points, taper, clamp}, &none)
+	return Ease{Kind: EaseKindRough, Mode: EaseAsIs, P: [4]float32{strength, points, taper, clamp}}, true
 }
 
 func parseFamily(low string, v []float32) (Ease, bool) {
 	base, tail, dotted := strings.Cut(low, ".")
-	if len(base) >= 32 {
-		return Ease{Kind: EaseKindLinear, Mode: EaseAsIs}, false
-	}
 	// Joined names such as "quadin" and "sineinout".
 	modes := []string{"inout", "in", "out"}
 	if !dotted {
@@ -592,14 +584,4 @@ func parseFamily(low string, v []float32) (Ease, bool) {
 	}
 
 	return ease, true
-}
-
-func flatPairs(flat []float32) [][2]float32 {
-	xy := make([][2]float32, len(flat)/2)
-	for i := range xy {
-		xy[i][0] = flat[2*i]
-		xy[i][1] = flat[2*i+1]
-	}
-
-	return xy
 }

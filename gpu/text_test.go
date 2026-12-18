@@ -5,9 +5,12 @@ package gpu
 import (
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"golang.org/x/image/font/gofont/goregular"
 )
 
 func mustPrepare(t *testing.T, text string, size float32) *TextRun {
@@ -97,7 +100,7 @@ func TestAddFont(t *testing.T) {
 		require.NotEmpty(t, slotCount())
 		require.NoError(t, AddFont("late-face", 0, inter))
 		require.Zero(t, slotCount(), "a new face invalidates resolved slots")
-		require.Empty(t, gRuns, "a new face invalidates runs")
+		require.Empty(t, gRuns.items, "a new face invalidates runs")
 	})
 
 	t.Run("AddFontCopiesItsData", func(t *testing.T) {
@@ -239,6 +242,38 @@ func TestResolveFonts(t *testing.T) {
 }
 
 func TestOpenSlot(t *testing.T) {
+	t.Run("NinthFallbackBeyondLongPrefix", func(t *testing.T) {
+		names := make([]string, 10)
+		for i := range 9 {
+			names[i] = strings.Repeat("prefix", 6) + strconv.Itoa(i)
+			require.NoError(t, AddFont(names[i], 0, goregular.TTF))
+		}
+		names[9] = "last-inter"
+		require.NoError(t, AddFont(names[9], 0, mustFontBytes(t)))
+		s := openSlot(strings.Join(names, ","), 0, 16)
+		require.Len(t, s.fallbacks, 9)
+
+		for r := rune(0x100); r < 0xffff; r++ {
+			if !hasGlyph(s.primary, r) && hasGlyph(s.fallbacks[8], r) {
+				require.Same(t, s.fallbacks[8], s.faceFor(r))
+
+				return
+			}
+		}
+		t.Fatal("expected Inter to cover a rune missing from Go Regular")
+	})
+
+	t.Run("LargeMasksAndAdvance", func(t *testing.T) {
+		small := mustPrepare(t, "A", 512)
+		large := mustPrepare(t, "A", 1024)
+		require.InDelta(t, 2*small.advance, large.advance, 1)
+		require.Greater(t, large.mh, small.mh)
+		require.Len(t, large.Glyphs(), 1)
+		run, width := PrepareText("", 0, 1024, strings.Repeat("W", 40000))
+		require.Nil(t, run)
+		require.Greater(t, width, float32(1<<25))
+	})
+
 	t.Run("SystemFaceStyleFromOS2", func(t *testing.T) {
 		dir := t.TempDir()
 		bold := renamedFont(t, "Style")
@@ -284,6 +319,59 @@ func TestOpenSlot(t *testing.T) {
 }
 
 func TestSourceFace(t *testing.T) {
+	t.Run("UncachedBacking", func(t *testing.T) {
+		dir := t.TempDir()
+		useFontDirs(t, dir)
+		data := renamedFont(t, "Large")
+		writeFont(t, dir, "seguiemj.ttf", data)
+		old := gFontData.budget
+		gFontData.budget = int64(len(data))
+		t.Cleanup(func() { gFontData.budget = old })
+
+		for _, size := range []float32{16, 24, 32} {
+			run, _ := PrepareText("Large", 0, size, "A")
+			require.NotNil(t, run)
+			require.NotEmpty(t, run.font.primary.path)
+		}
+		require.Empty(t, gFontData.items)
+		require.Empty(t, gParsedFonts.items)
+		require.Empty(t, gFaces.items)
+		require.Empty(t, gSlots.items)
+		require.Empty(t, gRuns.items)
+
+		slot := openSlot("Inter, Large", 0, 16)
+		require.Len(t, slot.fallbacks, 1)
+		require.Empty(t, gSlots.items)
+		run := runGet(openSlot("Inter", 0, 16), "A\uFE0FB\uFE0F")
+		require.NotEmpty(t, run.layout[0].face.path)
+		require.Same(t, run.layout[0].face, run.layout[1].face)
+		require.Empty(t, gRuns.items)
+	})
+
+	t.Run("BackingEviction", func(t *testing.T) {
+		dir := t.TempDir()
+		useFontDirs(t, dir)
+		data := renamedFont(t, "First")
+		path := writeFont(t, dir, "first.ttf", data)
+		other := writeFont(t, dir, "other.ttf", data)
+		old := gFontData.budget
+		gFontData.budget = int64(len(data)) + 4096
+		t.Cleanup(func() { gFontData.budget = old })
+
+		run, _ := PrepareText("First", 0, 16, "A")
+		require.NotNil(t, run)
+		require.Equal(t, path, run.font.primary.path)
+		require.Same(t, run, runGet(run.font, "A"))
+		require.NotEmpty(t, fontPathData(other))
+		require.Empty(t, gParsedFonts.items)
+		require.Empty(t, gFaces.items)
+		require.Empty(t, gSlots.items)
+		require.Empty(t, gRuns.items)
+		require.NotEmpty(t, fontPathData(path))
+		require.NotNil(t, runGet(run.font, "B"))
+		require.Empty(t, gRuns.items)
+	})
+
 	t.Run("PerFaceEmboldenAdvance", func(t *testing.T) {
 		src := &fontSource{reg: newRegistered("s", 0, mustFontBytes(t))}
 		plain := sourceFace(src, 16, 0)

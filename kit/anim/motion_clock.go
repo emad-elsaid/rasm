@@ -55,17 +55,15 @@ func Tick(now time.Duration) bool {
 	animState.inTick = true
 	for i := 0; i < len(animState.run); {
 		c := animState.run[i]
+		if c.suspendHidden(animState.rootTime) {
+			i++
+
+			continue
+		}
 		c.Retain()
 		renderMotion(c, localAt(c, animState.rootTime), false)
 		// Release completed motions from the global timeline.
-		t := localAt(c, animState.rootTime)
-		over := !c.paused
-		if c.reversed {
-			over = over && t <= 0
-		} else {
-			over = over && !c.endless() && t >= c.TotalDuration()
-		}
-		if over && c.parent == r {
+		if !c.paused && c.parent == r && c.atEnd(localAt(c, animState.rootTime)) {
 			detach(c) // the last one takes its place: look at index i again
 		}
 		if i < len(animState.run) && animState.run[i] == c {
@@ -113,19 +111,56 @@ func advanceClock(now time.Duration) {
 	animState.rootTime = addTime(animState.rootTime, dt)
 }
 
-// Active reports whether any motion on the global timeline is unpaused.
+// Active reports whether the global timeline needs another frame.
 func Active() bool {
-	if animState.root == nil {
-		return false
-	}
+	return ActiveFor(nil)
+}
 
-	for i := range animState.run {
-		if !animState.run[i].paused {
+// ActiveFor reports whether any visible playback targets match accept; nil accepts all targets.
+func ActiveFor(accept func(Target) bool) bool {
+	for _, m := range animState.run {
+		if !m.visible(nil) {
+			// Layout may hide the last target after Tick, just before the host sleeps.
+			m.suspended = true
+
+			continue
+		}
+		if !m.paused && (accept == nil || m.visible(accept)) {
 			return true
 		}
 	}
 
 	return false
+}
+
+func (m *Motion) visible(accept func(Target) bool) bool {
+	if m.first == nil {
+		if target, ok := m.obj.(interface{ AnimationVisible() bool }); ok && !target.AnimationVisible() {
+			return false
+		}
+
+		return accept == nil || accept(m.obj)
+	}
+
+	for child := m.first; child != nil; child = child.next {
+		if child.visible(accept) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// Shift the anchor through the first tick after waking to exclude time spent asleep.
+func (m *Motion) suspendHidden(now time.Duration) bool {
+	hidden := !m.visible(nil)
+	if hidden || m.suspended {
+		m.anchorParent = addTime(m.anchorParent, now-m.lastTick)
+	}
+	m.lastTick = now
+	m.suspended = hidden
+
+	return hidden
 }
 
 // SetClock installs a function that returns the current time.

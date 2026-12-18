@@ -106,6 +106,9 @@ func (v *Video) decode(seek bool) (err error) {
 		v.delay = v.next.Timestamp - current.Timestamp
 	}
 	v.delay = max(time.Millisecond, v.delay)
+	if !v.frameFits(current.Width, current.Height) {
+		return ErrVideoUnsupported
+	}
 	v.rgba = current.ConvertRGBA(v.rgba[:0])
 	frame := imbuf.FromRGBA(v.rgba, current.Width, current.Height, 0)
 	if frame == nil {
@@ -114,6 +117,15 @@ func (v *Video) decode(seek bool) (err error) {
 	v.frame = frame
 
 	return nil
+}
+
+func (v *Video) frameFits(w, h int) bool {
+	budget := v.FrameBudget
+	if budget <= 0 {
+		budget = 64 << 20
+	}
+
+	return w > 0 && h > 0 && max(w, h) <= imbuf.ImBufMaxSide && w <= min(budget/4, imbuf.ImBufMaxPixels)/h
 }
 
 func (v *Video) openMovie() error {
@@ -129,7 +141,7 @@ func (v *Video) openMovie() error {
 	if d.CodecType() != "h264" || d.Duration() <= 0 {
 		return ErrVideoUnsupported
 	}
-	if info.Width <= 0 || info.Height <= 0 || int64(info.Width)*int64(info.Height) > 4096*4096 {
+	if !v.frameFits(info.Width, info.Height) {
 		return ErrVideoUnsupported
 	}
 

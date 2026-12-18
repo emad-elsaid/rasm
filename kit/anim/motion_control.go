@@ -111,7 +111,7 @@ func (m *Motion) SetTimeScale(scale float64) bool {
 	}
 	if m != nil && scale > 0.0 {
 		reanchor(m)
-		m.ts = min(scale, 1e300)
+		m.ts = scale
 		if m.parent != nil && m.parent.timeline {
 			timelineMeasure(m.parent)
 		}

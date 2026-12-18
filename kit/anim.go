@@ -13,10 +13,7 @@ import (
 	"github.com/emad-elsaid/bui-go/core"
 )
 
-const (
-	maxAnim       = 32
-	animationTime = 300 * time.Millisecond
-)
+const animationTime = 300 * time.Millisecond
 
 var animationsOn atomic.Bool
 
@@ -87,6 +84,17 @@ func (a *AnimationProgress) progress() *float32 {
 
 type transitioning interface{ progress() *float32 }
 
+// AnimationVisible excludes hidden widgets and descendants of collapsed containers.
+func (n *Base) AnimationVisible() bool {
+	for p := range n.Lineage() {
+		if !p.Visible() || (p.Meta.Flags&ClsCollapsible != 0 && p != n && collapsed(p)) {
+			return false
+		}
+	}
+
+	return true
+}
+
 func animTarget(n *Base) float32 {
 	if c, ok := n.Widget.(Animator); ok {
 		return c.AnimTarget()
@@ -122,15 +130,13 @@ func (ctx *Context) AnimBegin(widget Widget) {
 			return
 		}
 	}
-	if len(ctx.Anim) < maxAnim {
-		if len(ctx.Anim) == 0 {
-			ctx.AnimT = now
-		}
-		ctx.Anim = append(ctx.Anim, n)
-		ctx.AnimStart = append(ctx.AnimStart, now)
-		ctx.AnimFrom = append(ctx.AnimFrom, *progress)
-		ctx.Request()
+	if len(ctx.Anim) == 0 {
+		ctx.AnimT = now
 	}
+	ctx.Anim = append(ctx.Anim, n)
+	ctx.AnimStart = append(ctx.AnimStart, now)
+	ctx.AnimFrom = append(ctx.AnimFrom, *progress)
+	ctx.Request()
 }
 
 // Use square-root easing unless the widget specifies a duration for linear playback.
@@ -183,7 +189,7 @@ func pickTime(t time.Duration) time.Duration {
 // Animating reports whether transitions, custom frames, flings or local playback need another frame.
 func (ctx *Context) Animating() bool {
 	return len(ctx.Anim) > 0 || customAnimating(ctx) || ctx.touchAnimating() ||
-		(!anim.HostClock() && anim.Active())
+		(!anim.HostClock() && anim.ActiveFor(ctx.ownsMotion))
 }
 
 // AnimRunning reports whether the widget has a transition in progress.
@@ -191,6 +197,16 @@ func (ctx *Context) AnimRunning(widget Widget) bool {
 	n := BaseOf(widget)
 
 	return slices.Contains(ctx.Anim, n)
+}
+
+func (ctx *Context) ownsMotion(target anim.Target) bool {
+	w, ok := target.(Widget)
+	if !ok {
+		return true
+	}
+	owner := w.BaseWidget().Ctx()
+
+	return owner == nil || owner == ctx
 }
 
 // EvalNumber evaluates an expression and reports success only for a finite result.

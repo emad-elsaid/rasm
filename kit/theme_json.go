@@ -36,19 +36,11 @@ func addThemeCustom(d *themeDef, key string, v *orderedjson.Value) error {
 		return nil
 	}
 
-	for i := range d.custom { // the later one wins
-		if strings.EqualFold(d.custom[i].name, key) {
-			e.name = d.custom[i].name
-			d.custom[i] = e
-
-			return nil
-		}
-	}
-	if len(d.custom) >= maxEntries {
-		return fmt.Errorf("theme \"%s\" has too many keys", d.name)
+	if d.custom == nil {
+		d.custom = make(map[string]*themeEntry)
 	}
 	e.name = key
-	d.custom = append(d.custom, e)
+	d.custom[themeregistry.Fold(key)] = &e
 
 	return nil
 }
@@ -94,9 +86,6 @@ func addThemeEntry(d *themeDef, key string, v *orderedjson.Value, ignored *int) 
 		*ignored++
 
 		return nil
-	}
-	if len(d.entries) >= maxEntries {
-		return fmt.Errorf("theme \"%s\" has too many keys", d.name)
 	}
 	d.entries = append(d.entries, e)
 
@@ -157,20 +146,15 @@ func (r *ThemeRegistry) LoadJSON(data []byte) error {
 	parsed, err := parseThemes(data, &ignored)
 	r.mu.Lock()
 	r.ignored = ignored
-	r.added = 0
+	r.added = len(parsed)
 
 	for _, d := range parsed {
-		if !r.defs.Register(d) {
-			continue
-		}
-		parsed[r.added] = d
-		r.added++
+		r.defs.Register(d)
 	}
-	registered := parsed[:r.added]
 	r.mu.Unlock()
 
 	if r.onRegister != nil {
-		for _, d := range registered {
+		for _, d := range parsed {
 			r.onRegister(d)
 		}
 	}
@@ -201,11 +185,8 @@ func parseThemes(data []byte, ignored *int) ([]*themeDef, error) {
 		return nil, fmt.Errorf("%w: expected an object with a \"themes\" array", ErrBadTheme)
 	}
 
-	parsed := make([]*themeDef, 0, min(len(themes.Arr), themeregistry.Limit))
+	parsed := make([]*themeDef, 0, len(themes.Arr))
 	for i := range themes.Arr {
-		if len(parsed) >= themeregistry.Limit {
-			return nil, fmt.Errorf("%w: too many themes", ErrBadTheme)
-		}
 		d, err := themeDefFromJSON(&themes.Arr[i], i, ignored)
 		if err != nil {
 			return nil, fmt.Errorf("theme file: %w", err)

@@ -39,7 +39,6 @@ type Config struct {
 	// false and the Text callback stays nil.
 	NoText bool
 
-	// MaxTextures bounds each texture cache (images, text). Zero uses
-	// defaultMaxTextures.
+	// MaxTextures bounds each image, mesh and text cache; zero uses 256.
 	MaxTextures int
 }

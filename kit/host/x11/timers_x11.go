@@ -13,8 +13,6 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 )
 
-const maxTimers = 64
-
 type windowTimer struct {
 	id   int
 	key  int64
@@ -29,11 +27,6 @@ func (w *Window) After(delay time.Duration, f func()) kit.Timer {
 		return nil
 	}
 	w.mu.Lock()
-	if len(w.timers) >= maxTimers {
-		w.mu.Unlock()
-
-		return nil
-	}
 	key := w.nextHostTimer
 	w.nextHostTimer--
 	w.timers[key] = &windowTimer{key: key, due: time.Now().Add(max(0, delay)), fn: f}
@@ -48,14 +41,9 @@ type timerHandle struct {
 	key int64
 }
 
-// Timer schedules a one-shot event after delay and returns a positive ID or -1 if full.
+// Timer schedules a one-shot event after delay and returns its positive ID.
 func (w *Window) Timer(delay time.Duration) int {
 	w.mu.Lock()
-	if len(w.timers) >= maxTimers {
-		w.mu.Unlock()
-
-		return -1
-	}
 	id := w.nextTimer
 	w.nextTimer++
 	w.timers[int64(id)] = &windowTimer{
@@ -71,6 +59,9 @@ func (w *Window) Timer(delay time.Duration) int {
 
 // CancelTimer cancels a pending timer by ID and ignores unknown IDs.
 func (w *Window) CancelTimer(id int) {
+	if id <= 0 {
+		return
+	}
 	w.mu.Lock()
 	delete(w.timers, int64(id))
 	w.mu.Unlock()
@@ -138,7 +129,11 @@ func (w *Window) runDueTimers() {
 	}
 }
 
-func refreshInterval() time.Duration {
+func (w *Window) refreshInterval() time.Duration {
+	if w.refresh > 0 {
+		return w.refresh
+	}
+
 	return time.Second / 60
 }
 

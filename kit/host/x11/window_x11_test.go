@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"math"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/host/selection"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/host/hostutil"
 	"github.com/emad-elsaid/bui-go/kit/host/internal/livelock"
 	"github.com/emad-elsaid/bui-go/kit/shell"
 	"github.com/emad-elsaid/bui-go/kit/widgets/button"
@@ -524,6 +526,23 @@ func serveTestSelection(t *testing.T, text string, none bool) (*xgb.Conn, xproto
 }
 
 func TestWindow_ClipGet(t *testing.T) {
+	t.Run("X11IncrementalLive", func(t *testing.T) {
+		owner := newCursorWindow(t)
+		defer owner.ctx.Free()
+		defer owner.Free()
+		reader := newCursorWindow(t)
+		defer reader.ctx.Free()
+		defer reader.Free()
+
+		want := strings.Repeat("界", 400000)
+		owner.ClipSet(want)
+		owner.sync()
+		got, ok := reader.ClipGet()
+		require.True(t, ok)
+		require.Equal(t, len(want), len(got))
+		require.Equal(t, want, got)
+	})
+
 	t.Run("X11ClipboardExternalLive", func(t *testing.T) {
 		if os.Getenv("DISPLAY") == "" || !Supported() {
 			t.Skip("no X11 display")
@@ -556,6 +575,12 @@ func TestWindow_ClipGet(t *testing.T) {
 		}
 		require.Equal(t, "from outside", got)
 
+		defer hostutil.SetClipboardBudget(hostutil.ClipboardBudget())
+		hostutil.SetClipboardBudget(3)
+		text, ok := win.ClipGet()
+		require.False(t, ok)
+		require.Empty(t, text)
+		hostutil.SetClipboardBudget(0)
 		ctx.ClipboardSet("owned text")
 		require.Equal(t, "owned text", ctx.ClipboardGet())
 	})
@@ -577,7 +602,7 @@ func TestWindow_ClipGet(t *testing.T) {
 		require.False(t, ok)
 		require.Empty(t, text)
 		// A None answer wakes the wait; it does not sit out the 300 ms fallback.
-		require.Less(t, time.Since(start), clipTimeout)
+		require.Less(t, time.Since(start), hostutil.ClipboardTimeout())
 	})
 }
 
@@ -593,6 +618,28 @@ func TestWindow_RenderIfPending(t *testing.T) {
 	require.False(t, w.renderPending, "a due frame renders (xid 0 returns early)")
 }
 
+func TestWindow_SetVSync(t *testing.T) {
+	w := &Window{ctx: kit.NewContext(column.New(column.Opt{}))}
+	defer w.ctx.Free()
+	start := time.Now()
+	require.True(t, w.VSync())
+	w.finishFrame(start, true, true, true)
+	require.True(t, w.frameDue.After(start))
+	require.True(t, w.SetVSync(false))
+	require.False(t, w.VSync())
+	require.Zero(t, w.frameDue)
+	w.RequestFrame(true)
+	w.renderPending = false
+	w.finishFrame(start, true, true, true)
+	require.Zero(t, w.frameDue)
+	require.False(t, w.renderPending)
+	w.SetCallbacks(kit.WindowCallbacks{OnFrame: func(any, kit.HostWindow) {}})
+	require.True(t, w.renderPending)
+	require.True(t, w.SetVSync(true))
+	w.finishFrame(start, true, true, true)
+	require.True(t, w.frameDue.After(start))
+}
+
 func TestWindow_RequestFrame(t *testing.T) {
 	due := time.Now().Add(time.Second)
 	w := &Window{frameDue: due}
@@ -600,6 +647,34 @@ func TestWindow_RequestFrame(t *testing.T) {
 	require.Equal(t, due, w.frameDue, "the C leaves frame_due to the render")
 	require.True(t, w.wantFrame)
 	require.True(t, w.renderPending)
+	w.RequestFrame(false)
+	require.Zero(t, w.frameDue)
+}
+
+func TestWindow_PutImage(t *testing.T) {
+	w := newCursorWindow(t)
+	defer w.ctx.Free()
+	defer w.Free()
+	w.Show()
+	waitViewable(t, w)
+	setup := *w.setup
+	setup.MaximumRequestLength = 6 + 7
+	w.setup = &setup
+	require.Equal(t, 28, w.requestBytes())
+
+	pixels := make([]uint32, 16*8)
+	for i := range pixels {
+		pixels[i] = uint32(i + 1)
+	}
+	w.putImage(pixels, 16, 8, w.xid, w.gc, 24, [4]int{2, 1, 13, 6})
+	reply, err := xproto.GetImage(w.conn, xproto.ImageFormatZPixmap, xproto.Drawable(w.xid),
+		2, 1, 13, 6, 0xffffff).Reply()
+	require.NoError(t, err)
+	require.Len(t, reply.Data, 13*6*4)
+
+	for i := range 13 * 6 {
+		require.Equal(t, pixels[(1+i/13)*16+2+i%13], binary.LittleEndian.Uint32(reply.Data[i*4:])&0xffffff)
+	}
 }
 
 func TestWindow_Render(t *testing.T) {

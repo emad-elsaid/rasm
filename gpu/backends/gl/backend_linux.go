@@ -16,8 +16,6 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
 )
 
-const defaultMaxTextures = 256
-
 // Backend is the native GL presenter of a gpu.Sink stream. It owns an EGL
 // display, a GLES2 context and an RGBA8 offscreen target.
 type Backend struct {
@@ -49,14 +47,13 @@ type Backend struct {
 	texts     *frame.Cache[textKey, *textEntry]
 	textAvail bool
 
-	atlas      *frame.GlyphAtlas
-	atlasPages []atlasPage
-	atlasSize  int
+	atlas                 *frame.GlyphAtlas
+	atlasPages            []atlasPage
+	atlasSize, atlasBytes int
 
-	maxTextures int
-	sink        *gpu.FuncSink
-	closed      bool
-	locked      bool
+	sink   *gpu.FuncSink
+	closed bool
+	locked bool
 
 	scissorOn  bool
 	curScissor [4]int
@@ -79,9 +76,6 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 
 func newBackend(cfg Config, debug bool) (*Backend, error) {
 	runtime.LockOSThread()
-	if cfg.MaxTextures <= 0 {
-		cfg.MaxTextures = defaultMaxTextures
-	}
 	egl, err := newEGLState(cfg.Display, cfg.Visual, debug)
 	if err != nil {
 		runtime.UnlockOSThread()
@@ -96,14 +90,13 @@ func newBackend(cfg Config, debug bool) (*Backend, error) {
 		return nil, err
 	}
 	b := &Backend{
-		egl:         egl,
-		gl:          gl,
-		images:      frame.NewCache[imageKey, *imageEntry](cfg.MaxTextures),
-		meshes:      frame.NewCache[meshKey, *meshEntry](cfg.MaxTextures),
-		texts:       frame.NewCache[textKey, *textEntry](cfg.MaxTextures),
-		textAvail:   !cfg.NoText,
-		maxTextures: cfg.MaxTextures,
-		atlasSize:   cfg.AtlasSize,
+		egl:       egl,
+		gl:        gl,
+		images:    frame.NewCache[imageKey, *imageEntry](cfg.MaxTextures),
+		meshes:    frame.NewCache[meshKey, *meshEntry](cfg.MaxTextures),
+		texts:     frame.NewCache[textKey, *textEntry](cfg.MaxTextures),
+		textAvail: !cfg.NoText,
+		atlasSize: cfg.AtlasSize, atlasBytes: cfg.AtlasBytes,
 	}
 	if err := b.init(); err != nil {
 		b.dispose()
@@ -328,6 +321,34 @@ func (b *Backend) ReadFrame(dst []uint32) error {
 	return nil
 }
 
+// SetVSync requests a swap interval of one or zero on the attached EGL window.
+func (b *Backend) SetVSync(on bool) bool {
+	if !b.SurfaceAttached() || b.egl.api.swapInterval == nil || b.egl.bindCurrent() != nil {
+		return false
+	}
+	var interval int32
+	if on {
+		interval = 1
+	}
+
+	return b.egl.api.swapInterval(b.egl.display, interval) != 0
+}
+
+// Err checks the current frame for drawing failures on the owning thread.
+func (b *Backend) Err() error {
+	if err := b.frameError(); err != nil {
+		return err
+	}
+	if b.closed || b.egl == nil {
+		return ErrNoFrame
+	}
+	if err := b.egl.bindCurrent(); err != nil {
+		return err
+	}
+
+	return b.checkGL("draw frame")
+}
+
 // Close releases the GL objects and the EGL context, then unlocks the
 // creating OS thread; call it from the goroutine that created the backend. The Sink callbacks become no-ops.
 func (b *Backend) Close() {
@@ -422,7 +443,7 @@ func (b *Backend) initSink() {
 		if size <= 0 {
 			size = frame.DefaultAtlasSize
 		}
-		b.atlas = frame.NewGlyphAtlas(min(size, b.maxTexDim))
+		b.atlas = frame.NewGlyphAtlasWithBudget(min(size, b.maxTexDim), b.atlasBytes)
 	}
 }
 
@@ -560,6 +581,11 @@ func (b *Backend) setScissor(s [4]int) {
 
 // resize recreates the RGBA8 offscreen texture and framebuffer.
 func (b *Backend) resize(w, h int) {
+	if !frame.TextureFits(w, h, b.maxTexDim) {
+		b.err = fmt.Errorf("gl: unsupported target size %dx%d", w, h)
+
+		return
+	}
 	if b.fb != 0 && b.fw == w && b.fh == h {
 		return
 	}

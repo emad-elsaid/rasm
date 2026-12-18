@@ -168,7 +168,7 @@ func (rd *Renderer) drawVectorIcon(id int, x, y, s float32, color [4]float32) {
 		case icons.Line:
 			rd.R.Line(px(a[0]), py(a[1]), px(a[2]), py(a[3]), lw*a[4], c)
 		case icons.Poly:
-			n := min(op.NPts, 32)
+			n := op.NPts
 
 			pts := make([][2]float32, n)
 			for k := range n {

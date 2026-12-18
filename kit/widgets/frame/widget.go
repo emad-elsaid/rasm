@@ -4,15 +4,22 @@
 package frame
 
 import (
+	"slices"
+
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/internal/geometry"
 )
 
-const gridMax = 64
+type track struct {
+	weight  float32
+	minimum int
+}
 
-type frameData struct {
-	colWeight, rowWeight [gridMax]float32
-	colMin, rowMin       [gridMax]int
+type gridAxis struct {
+	indices []uint
+	sizes   []int
+	weights []float32
+	total   int
 }
 
 // Frame lays out children using pack, grid, or place geometry.
@@ -23,7 +30,7 @@ type Frame struct {
 	kit.Caption
 	Padding int
 
-	data frameData
+	columns, rows map[uint]track
 }
 
 // New creates a frame node.
@@ -45,22 +52,22 @@ func (*Frame) WidgetInfo() kit.Metadata {
 
 // Destroy clears grid weights and minimum sizes.
 func (w *Frame) Destroy() {
-	w.data = frameData{}
+	w.columns, w.rows = nil, nil
 }
 
 // SetGridWeight sets the extra space weight and minimum size of one grid track.
 func (n *Frame) SetGridWeight(columnAxis, index int, weight float64, minsize int) {
-	if n == nil || index < 0 || index >= gridMax {
+	if n == nil || index < 0 {
 		return
 	}
-	d := &n.data
+	tracks := &n.rows
 	if columnAxis != 0 {
-		d.colWeight[index] = float32(weight)
-		d.colMin[index] = minsize
-	} else {
-		d.rowWeight[index] = float32(weight)
-		d.rowMin[index] = minsize
+		tracks = &n.columns
 	}
+	if *tracks == nil {
+		*tracks = make(map[uint]track)
+	}
+	(*tracks)[uint(index)] = track{float32(weight), minsize}
 	kit.Relayout(n)
 }
 
@@ -236,8 +243,75 @@ func growGridSpan(sizes []int, need, pass int) {
 	}
 }
 
-func gridSizes(rd *kit.Renderer, n *Frame) (colw, rowh [gridMax]int, ncols, nrows int) {
-	d := &n.data
+// Unsigned endpoints fit even when both the index and span are MaxInt.
+func gridEnds(index, span int) (uint, uint) {
+	start := uint(max(0, index))
+
+	return start, start + uint(max(1, span)-1)
+}
+
+func (a *gridAxis) collect(index, span int) {
+	first, last := gridEnds(index, span)
+	a.indices = append(a.indices, first, last)
+}
+
+func (a *gridAxis) prepare(config map[uint]track) {
+	if len(a.indices) == 0 {
+		return
+	}
+
+	last := slices.Max(a.indices)
+	for i := range config {
+		if i <= last {
+			a.indices = append(a.indices, i)
+		}
+	}
+	slices.Sort(a.indices)
+	a.indices = slices.Compact(a.indices)
+	a.sizes = make([]int, len(a.indices))
+	a.weights = make([]float32, len(a.indices))
+}
+
+func (a *gridAxis) span(index, length int) (int, int) {
+	first, last := gridEnds(index, length)
+	i, _ := slices.BinarySearch(a.indices, first)
+	j, _ := slices.BinarySearch(a.indices, last)
+
+	return i, j + 1
+}
+
+func (a *gridAxis) measure(config map[uint]track) {
+	for k, i := range a.indices {
+		t := config[i]
+		a.sizes[k] = max(a.sizes[k], t.minimum)
+		a.weights[k] = t.weight
+		a.total += a.sizes[k]
+	}
+}
+
+func (a *gridAxis) positions(origin, available int) []int {
+	distribute(a.sizes, a.weights, available-a.total)
+	pos := make([]int, len(a.sizes)+1)
+
+	pos[0] = origin
+	for i, size := range a.sizes {
+		pos[i+1] = pos[i] + size
+	}
+
+	return pos
+}
+
+func gridSizes(rd *kit.Renderer, n *Frame) (cols, rows gridAxis) {
+	for _, c := range n.Kids {
+		if geometry.Managed(c, kit.GeomGrid) {
+			g := c.Geom
+			cols.collect(g.Column, g.Columnspan)
+			rows.collect(g.Row, g.Rowspan)
+		}
+	}
+	cols.prepare(n.columns)
+	rows.prepare(n.rows)
+
 	// single-span children first, then spanning ones grow the last cell
 	for pass := range 2 {
 		for _, c := range n.Kids {
@@ -245,41 +319,24 @@ func gridSizes(rd *kit.Renderer, n *Frame) (colw, rowh [gridMax]int, ncols, nrow
 				continue
 			}
 			g := c.Geom
-			c0, r0 := kit.ClampI(g.Column, 0, gridMax-1), kit.ClampI(g.Row, 0, gridMax-1)
-			cs := kit.ClampI(g.Columnspan, 1, gridMax-c0)
-			rs := kit.ClampI(g.Rowspan, 1, gridMax-r0)
-			ncols = max(ncols, c0+cs)
-			nrows = max(nrows, r0+rs)
+			c0, c1 := cols.span(g.Column, g.Columnspan)
+			r0, r1 := rows.span(g.Row, g.Rowspan)
 			cw, ch := geometry.ChildSize(rd, c)
-			growGridSpan(colw[c0:c0+cs], cw+padSum(g.Padx), pass)
-			growGridSpan(rowh[r0:r0+rs], ch+padSum(g.Pady), pass)
+			growGridSpan(cols.sizes[c0:c1], cw+padSum(g.Padx), pass)
+			growGridSpan(rows.sizes[r0:r1], ch+padSum(g.Pady), pass)
 		}
 	}
 
-	for k := range ncols {
-		colw[k] = max(colw[k], d.colMin[k])
-	}
+	cols.measure(n.columns)
+	rows.measure(n.rows)
 
-	for k := range nrows {
-		rowh[k] = max(rowh[k], d.rowMin[k])
-	}
-
-	return colw, rowh, ncols, nrows
+	return cols, rows
 }
 
 func gridRequest(rd *kit.Renderer, n *Frame) (int, int) {
-	colw, rowh, nc, nr := gridSizes(rd, n)
+	cols, rows := gridSizes(rd, n)
 
-	rw, rh := 0, 0
-	for k := range nc {
-		rw += colw[k]
-	}
-
-	for k := range nr {
-		rh += rowh[k]
-	}
-
-	return rw, rh
+	return cols.total, rows.total
 }
 
 func distribute(sizes []int, weights []float32, extra int) {
@@ -306,41 +363,21 @@ func distribute(sizes []int, weights []float32, extra int) {
 }
 
 func doGrid(rd *kit.Renderer, n *Frame, x0, y0, w, h int) {
-	d := &n.data
-	colw, rowh, nc, nr := gridSizes(rd, n)
-	if nc == 0 {
+	cols, rows := gridSizes(rd, n)
+	if len(cols.indices) == 0 {
 		return
 	}
 
-	sw, sh := 0, 0
-	for k := range nc {
-		sw += colw[k]
-	}
-
-	for k := range nr {
-		sh += rowh[k]
-	}
-	distribute(colw[:nc], d.colWeight[:], w-sw)
-	distribute(rowh[:nr], d.rowWeight[:], h-sh)
-	var colx, rowy [gridMax + 1]int
-
-	colx[0] = x0
-	for k := range nc {
-		colx[k+1] = colx[k] + colw[k]
-	}
-
-	rowy[0] = y0
-	for k := range nr {
-		rowy[k+1] = rowy[k] + rowh[k]
-	}
+	colx := cols.positions(x0, w)
+	rowy := rows.positions(y0, h)
 
 	for _, c := range n.Kids {
 		if !geometry.Managed(c, kit.GeomGrid) {
 			continue
 		}
 		g := c.Geom
-		c0, r0 := kit.ClampI(g.Column, 0, gridMax-1), kit.ClampI(g.Row, 0, gridMax-1)
-		c1, r1 := min(nc, c0+g.Columnspan), min(nr, r0+g.Rowspan)
+		c0, c1 := cols.span(g.Column, g.Columnspan)
+		r0, r1 := rows.span(g.Row, g.Rowspan)
 		cx, cy := colx[c0]+g.Padx[0], rowy[r0]+g.Pady[0]
 		cw := max(0, colx[c1]-colx[c0]-padSum(g.Padx))
 		ch := max(0, rowy[r1]-rowy[r0]-padSum(g.Pady))

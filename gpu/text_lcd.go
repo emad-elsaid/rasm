@@ -5,6 +5,8 @@ package gpu
 import (
 	"image"
 	"image/draw"
+	"sync"
+	"unsafe"
 
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/sfnt"
@@ -13,9 +15,45 @@ import (
 )
 
 type glyphRaster struct {
-	buf  sfnt.Buffer
-	path vector.Rasterizer
-	mask image.Alpha
+	buf          sfnt.Buffer
+	path         vector.Rasterizer
+	mask         image.Alpha
+	scratch      image.Gray
+	peak         int
+	segmentBytes int64
+	resetBuffer  bool
+}
+
+// shared: temporary raster buffers are reusable across runs; published masks never enter the pool.
+var glyphRasters = sync.Pool{New: func() any { return new(glyphRaster) }}
+
+func (z *glyphRaster) release() {
+	// Count the alpha mask and both possible vector coverage buffers.
+	const maxScratchBytes = 1 << 20
+	if int64(cap(z.scratch.Pix))+9*int64(cap(z.mask.Pix))+z.segmentBytes > maxScratchBytes {
+		return
+	}
+	if z.peak < cap(z.mask.Pix)/4 {
+		z.mask = image.Alpha{}
+		z.path = vector.Rasterizer{}
+	}
+	z.peak = 0
+	if z.resetBuffer {
+		z.buf = sfnt.Buffer{}
+		z.segmentBytes = 0
+		z.resetBuffer = false
+	}
+	glyphRasters.Put(z)
+}
+
+func (z *glyphRaster) gray(w, h int) *image.Gray {
+	pix := z.scratch.Pix
+	if cap(pix) < w*h || w*h < cap(pix)/4 {
+		pix = make([]byte, w*h)
+	}
+	z.scratch = image.Gray{Pix: pix[:w*h], Stride: w, Rect: image.Rect(0, 0, w, h)}
+
+	return &z.scratch
 }
 
 func (f *fontFace) hinted(r rune) *PixelFont {
@@ -33,9 +71,43 @@ func (f *fontFace) hinted(r rune) *PixelFont {
 	return h
 }
 
+func (z *glyphRaster) segments(g runGlyph) (sfnt.Segments, error) {
+	f := g.face
+	// The CFF interpreter in sfnt.Buffer may retain a reference to the font.
+	if len(f.data) < 4 || string(f.data[:4]) != "\x00\x01\x00\x00" {
+		z.resetBuffer = true
+	}
+	id, err := f.sfnt.GlyphIndex(&z.buf, g.r)
+	if err != nil {
+		return nil, err
+	}
+	ppem := f.ppem
+	if ppem > 1<<15 {
+		ppem = fixed.Int26_6(f.sfnt.UnitsPerEm())
+	}
+	segments, err := f.sfnt.LoadGlyph(&z.buf, id, ppem, nil)
+	if err != nil {
+		z.resetBuffer = true
+
+		return nil, err
+	}
+	z.segmentBytes = int64(cap(segments)) * int64(unsafe.Sizeof(sfnt.Segment{}))
+	if ppem == f.ppem {
+		return segments, nil
+	}
+
+	for i := range segments {
+		for j, p := range segments[i].Args {
+			segments[i].Args[j] = fixed.Point26_6{X: f.scaled(p.X), Y: f.scaled(p.Y)}
+		}
+	}
+
+	return segments, nil
+}
+
 func (z *glyphRaster) draw(dst *image.Gray, g runGlyph, dot fixed.Point26_6, mode TextMode, scale int) bool {
 	var h *PixelFont
-	if mode&TextHint != 0 {
+	if mode&TextHint != 0 && g.face.ppem <= 1<<15 {
 		h = g.face.hinted(g.r)
 	}
 	var segments sfnt.Segments
@@ -46,11 +118,8 @@ func (z *glyphRaster) draw(dst *image.Gray, g runGlyph, dot fixed.Point26_6, mod
 		bounds = h.glyph.Bounds
 		bounds.Min.Y, bounds.Max.Y = -bounds.Max.Y, -bounds.Min.Y
 	} else {
-		id, err := g.face.sfnt.GlyphIndex(&z.buf, g.r)
-		if err != nil {
-			return false
-		}
-		segments, err = g.face.sfnt.LoadGlyph(&z.buf, id, g.face.ppem, nil)
+		var err error
+		segments, err = z.segments(g)
 		if err != nil {
 			return false
 		}
@@ -61,9 +130,13 @@ func (z *glyphRaster) draw(dst *image.Gray, g runGlyph, dot fixed.Point26_6, mod
 	if dr.Empty() {
 		return true
 	}
-	x, y := flt26(dot.X)-float32(dr.Min.X), flt26(dot.Y)-float32(dr.Min.Y)
+	if !textAreaFits(dr.Dx(), dr.Dy()) {
+		return false
+	}
+	x, y := flt26(dot.X-fixed.I(dr.Min.X)), flt26(dot.Y-fixed.I(dr.Min.Y))
 	dr.Min.X *= scale
 	dr.Max.X *= scale
+	z.peak = max(z.peak, dr.Dx()*dr.Dy())
 	path.Reset(dr.Dx(), dr.Dy())
 	if h != nil {
 		h.outline(x, y, float32(scale))
@@ -71,7 +144,11 @@ func (z *glyphRaster) draw(dst *image.Gray, g runGlyph, dot fixed.Point26_6, mod
 		z.outline(segments, x, y, float32(scale))
 	}
 	z.rasterize(path, dr.Size())
-	blitScaled(dst, &z.mask, image.Point{}, dr, dot.Y.Round(), g.face, scale, false)
+	if mode == 0 {
+		blitGlyph(dst, &z.mask, dr, dot.Y.Round(), g.face)
+	} else {
+		blitScaled(dst, &z.mask, dr, dot.Y.Round(), g.face, scale, false)
+	}
 
 	return true
 }

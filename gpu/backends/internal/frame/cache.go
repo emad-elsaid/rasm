@@ -13,8 +13,12 @@ type Cache[K comparable, E any] struct {
 	max   int
 }
 
-// NewCache returns an empty cache holding at most limit live entries.
+// NewCache bounds resident textures per cache, defaulting to 256 for nonpositive limits.
 func NewCache[K comparable, E any](limit int) *Cache[K, E] {
+	if limit <= 0 {
+		limit = 256
+	}
+
 	return &Cache[K, E]{items: map[K]E{}, max: limit}
 }
 
@@ -30,11 +34,14 @@ func (c *Cache[K, E]) Get(k K) (E, bool) {
 	return e, ok
 }
 
-// Put stores e under k and returns the entry evicted to make room, if any.
+// Put returns the replaced or evicted entry so its resources can retire after submission.
 func (c *Cache[K, E]) Put(k K, e E) (evicted E, ok bool) {
-	if _, exists := c.items[k]; !exists {
-		c.order = append(c.order, k)
+	if old, exists := c.items[k]; exists {
+		c.items[k] = e
+
+		return old, true
 	}
+	c.order = append(c.order, k)
 	c.items[k] = e
 	if len(c.order) > c.max {
 		old := c.order[0]

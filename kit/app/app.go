@@ -18,13 +18,14 @@ import (
 
 // AppOpts configures an app; nil pointers preserve the defaults.
 type AppOpts struct {
-	Images    *kit.ImageCache                                              // caller-owned cache shared by this app's windows
-	Theme     *kit.Theme                                                   // nil follows the active theme
-	Padding   *int                                                         // root padding in px; nil uses 0.4 units
-	Spacing   *int                                                         // root spacing in px; nil uses 0.3 units
-	Header    kit.Widget                                                   // a header column above the root
-	A11y      kit.A11yPublisher                                            // accessibility publisher; nil disables publishing
-	NewWindow func(string, *kit.Context, int, int) (kit.HostWindow, error) // success requires a non-nil window
+	DisableVSync bool                                                         // request unpaced rendering for new windows where supported
+	Images       *kit.ImageCache                                              // caller-owned cache shared by this app's windows
+	Theme        *kit.Theme                                                   // nil follows the active theme
+	Padding      *int                                                         // root padding in px; nil uses 0.4 units
+	Spacing      *int                                                         // root spacing in px; nil uses 0.3 units
+	Header       kit.Widget                                                   // a header column above the root
+	A11y         kit.A11yPublisher                                            // accessibility publisher; nil disables publishing
+	NewWindow    func(string, *kit.Context, int, int) (kit.HostWindow, error) // success requires a non-nil window
 }
 
 // App is a window hosting a component tree.
@@ -329,6 +330,11 @@ func (a *App) newWindow(title string, ctx *kit.Context, w, h int) (kit.HostWindo
 	window, err := newWindow(title, ctx, w, h)
 	if err == nil && window == nil {
 		return nil, kit.ErrNoHost
+	}
+	if err == nil && a.Opts.DisableVSync {
+		if v, ok := window.(kit.VSyncWindow); ok {
+			v.SetVSync(false)
+		}
 	}
 
 	return window, err

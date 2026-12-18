@@ -10,6 +10,24 @@ import (
 )
 
 func TestContext_SetAnimationClock(t *testing.T) {
+	t.Run("ConcurrentTransitions", func(t *testing.T) {
+		ctx := NewContext(newTestStack())
+		defer ctx.Free()
+		now := time.Second
+		ctx.SetAnimationClock(func() time.Duration { return now })
+		last := newPropFixture()
+		last.Meta.AnimTime = time.Second
+		last.Anim = 0
+
+		for range 64 {
+			ctx.AnimBegin(newPropFixture())
+		}
+		ctx.AnimBegin(last)
+		now += time.Second
+		ctx.animStep()
+		require.Equal(t, float32(1), last.Anim)
+	})
+
 	t.Run("ContextAnimationClocksAreIndependent", func(t *testing.T) {
 		ctx1 := NewContext(newTestStack())
 		ctx2 := NewContext(newTestStack())

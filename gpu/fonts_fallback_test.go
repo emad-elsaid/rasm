@@ -119,7 +119,7 @@ func TestGroupFind(t *testing.T) {
 		useFontDirs(t, dir)
 
 		// both have the en dash; the list order decides
-		f := groupFind(fallbackSymbols, 0, 0x2013, 16)
+		f := groupFind(fallbackSymbols, 0, 0x2013, 16, nil)
 		require.NotNil(t, f)
 		require.Equal(t, filepath.Join(dir, "NotoSansSymbols2-Regular.ttf"), f.path)
 		require.True(t, hasGlyph(f, 0x2013))
@@ -128,12 +128,12 @@ func TestGroupFind(t *testing.T) {
 		noSymbols := t.TempDir()
 		writeFont(t, noSymbols, "DejaVuSans.ttf", data)
 		useFontDirs(t, noSymbols)
-		f = groupFind(fallbackSymbols, 0, 0x2013, 16)
+		f = groupFind(fallbackSymbols, 0, 0x2013, 16, nil)
 		require.NotNil(t, f)
 		require.Equal(t, filepath.Join(noSymbols, "DejaVuSans.ttf"), f.path)
 
 		// a codepoint of no group takes the any list
-		f = groupFind(fallbackAny, 0, 'A', 16)
+		f = groupFind(fallbackAny, 0, 'A', 16, nil)
 		require.NotNil(t, f)
 		require.Equal(t, filepath.Join(noSymbols, "DejaVuSans.ttf"), f.path)
 		require.True(t, hasGlyph(f, 'A'))
@@ -149,7 +149,7 @@ func TestGroupFind(t *testing.T) {
 		useFontDirs(t, dir)
 
 		// a fallback face's bold comes from its OS/2 weight, never its name
-		f := groupFind(fallbackSymbols, FontBold, 0x2013, 16)
+		f := groupFind(fallbackSymbols, FontBold, 0x2013, 16, nil)
 		require.NotNil(t, f)
 		require.Zero(t, f.have&FontBold)
 		require.NotZero(t, f.synth&FontBold, "a regular fallback is smeared bold")
@@ -162,7 +162,7 @@ func TestGroupFind(t *testing.T) {
 		writeFont(t, boldDir, "NotoSansSymbols2-Regular.ttf", bold)
 		useFontDirs(t, boldDir)
 
-		f = groupFind(fallbackSymbols, FontBold, 0x2013, 16)
+		f = groupFind(fallbackSymbols, FontBold, 0x2013, 16, nil)
 		require.NotNil(t, f)
 		require.NotZero(t, f.have&FontBold)
 		require.Zero(t, f.synth&FontBold)
@@ -174,7 +174,7 @@ func TestGroupFind(t *testing.T) {
 		patchItalic(t, italic)
 		writeFont(t, italicDir, "NotoSansSymbols2-Regular.ttf", italic)
 		useFontDirs(t, italicDir)
-		f = groupFind(fallbackSymbols, FontItalic, 0x2013, 16)
+		f = groupFind(fallbackSymbols, FontItalic, 0x2013, 16, nil)
 		require.NotNil(t, f)
 		require.NotZero(t, f.synth&FontItalic)
 	})
@@ -206,7 +206,7 @@ func TestSystemFallback(t *testing.T) {
 
 	// The installed Han fallback: skipped when the machine has no CJK font.
 	t.Run("SystemFallbackHanIntegration", func(t *testing.T) {
-		if groupFind(fallbackHan, 0, 0x4e00, 16) == nil {
+		if groupFind(fallbackHan, 0, 0x4e00, 16, nil) == nil {
 			t.Skip("no installed Han font")
 		}
 		s := fontGet("", 0, 16)
@@ -229,7 +229,7 @@ func TestSystemFallback(t *testing.T) {
 	// The installed emoji face: skipped when the machine has no colour/symbol
 	// emoji font with U+2764.
 	t.Run("SystemFallbackEmojiIntegration", func(t *testing.T) {
-		want := groupFind(fallbackEmoji, 0, 0x2764, 16)
+		want := groupFind(fallbackEmoji, 0, 0x2764, 16, nil)
 		if want == nil {
 			t.Skip("no installed emoji font with U+2764")
 		}
@@ -262,6 +262,5 @@ func TestFindFontFile(t *testing.T) {
 	writeFont(t, badDir, "NotoSansKR-Regular.otf", []byte("junk"))
 	good := writeFont(t, goodDir, "NotoSansKR-Regular.otf", data)
 	useFontDirs(t, badDir, goodDir)
-	foundFiles = map[string]string{}
 	require.Equal(t, good, findFontFile("NotoSansKR-Regular.otf"), "a corrupt file falls through")
 }

@@ -223,7 +223,21 @@ func TestBuilder_Lines(t *testing.T) {
 	require.Empty(t, b.Draws(), "a zero-length segment draws nothing")
 }
 
+func TestTextureFits(t *testing.T) {
+	require.True(t, TextureFits(32768, 1, 32768))
+	require.False(t, TextureFits(32768, 1, 16384))
+	require.False(t, TextureFits(32768, 32768, 32768))
+	require.False(t, TextureFits(math.MaxInt, math.MaxInt, math.MaxInt))
+	require.Nil(t, PixmapRGBA(&gpu.Pixmap{W: math.MaxInt, H: 2}))
+}
+
 func TestBuilder_Points(t *testing.T) {
+	t.Run("LargeDiscChordError", func(t *testing.T) {
+		const radius = 4096
+		n := pointSegs(radius)
+		require.LessOrEqual(t, radius*(1-math.Cos(math.Pi/float64(n))), 1.0/32)
+		require.LessOrEqual(t, pointSegs(math.MaxFloat32)*3*VertexBytes, 1<<20)
+	})
 	t.Run("PointsAreDiscs", func(t *testing.T) {
 		b := &Builder{}
 		b.Begin(100, 100)

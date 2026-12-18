@@ -45,8 +45,21 @@ do.
 ```bash
 go run ./cmd/showcase                  # a live window (Wayland or X11)
 go run ./cmd/showcase -tab 5           # start on the Data tab
+go run ./cmd/showcase -bench           # uncapped offscreen FPS for five seconds
+go run ./cmd/showcase -bench -tab 5 -timeout 10s
 go run ./cmd/showcase -dump-tabs out   # render every tab to PNGs, no display
 ```
+
+The top-right counter measures frames submitted by the window. Toggle **VSync**
+beside **Transitions** to change pacing while an animation is running.
+The compositor can still limit presentation, and idle windows stay idle.
+
+`-bench` warms up the selected
+tab, then redraws the entire frame without waiting for display refresh. It
+prints the renderer, dimensions, FPS and mean frame time. It tries Vulkan,
+GL, then software; set `BUI_GPU=vulkan`, `gl` or `software` to force one.
+The result includes each backend's offscreen costs: Vulkan waits for a
+readback copy every frame, while GL can queue work until the final readback.
 
 ## Differences in the browser
 

@@ -1,11 +1,6 @@
 //go:build linux && !js
 
-// Opt-in Vulkan presentation on Wayland: the frame renders into the existing
-// headless Vulkan target and is read back into the wl_shm buffer the software
-// path presents. A CPU readback, not zero-copy: the pinned pure-Go client has
-// object ids only, so vkCreateWaylandSurfaceKHR cannot get wl_display*/
-// wl_surface* and VK_KHR_wayland_surface stays unbound. Software is the
-// default and the fallback.
+// Wayland presents Vulkan frames via DMA-BUF or direct readback into wl_shm.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -14,6 +9,7 @@ package wayland
 import (
 	"errors"
 	"fmt"
+	"unsafe"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/gpu/backends/vulkan"
@@ -215,22 +211,17 @@ func (w *Window) teardownVulkan() {
 	w.detachVulkanLocked()
 }
 
-// readFrame copies the Vulkan target into the reusable readback buffer and
-// returns it. The caller holds renderMu.
-func (w *Window) readFrame(back gpuFrameSource, ww, hh int) ([]uint32, error) {
+// readFrame fills the acquired wl_shm mapping while the caller holds renderMu.
+func (b *Buf) readFrame(back gpuFrameSource) error {
 	fw, fh := back.FrameSize()
-	if fw != ww || fh != hh {
-		return nil, fmt.Errorf("%w: frame %dx%d, raster %dx%d", ErrNoVulkanPresenter, fw, fh, ww, hh)
+	if fw != b.w || fh != b.h {
+		return fmt.Errorf("%w: frame %dx%d, buffer %dx%d", ErrNoVulkanPresenter, fw, fh, b.w, b.h)
 	}
-	if cap(w.vkFrame) < ww*hh {
-		w.vkFrame = make([]uint32, ww*hh)
-	}
-	w.vkFrame = w.vkFrame[:ww*hh]
-	if err := back.ReadFrame(w.vkFrame); err != nil {
-		return nil, err
+	if fw <= 0 || fh <= 0 || fw > len(b.data)/4/fh {
+		return fmt.Errorf("%w: invalid shared buffer size", ErrNoVulkanPresenter)
 	}
 
-	return w.vkFrame, nil
+	return back.ReadFrame(unsafe.Slice((*uint32)(unsafe.Pointer(&b.data[0])), fw*fh))
 }
 
 // gpuFailed records a presentation error and hands the next frame back to

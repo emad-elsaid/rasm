@@ -82,6 +82,7 @@ const (
 
 	vkCompositeAlphaOpaque    = 0x00000001
 	vkCompositeAlphaInherit   = 0x00000008
+	vkPresentModeImmediate    = 0
 	vkPresentModeFifo         = 2
 	vkColorSpaceSRGBNonlinear = 0
 

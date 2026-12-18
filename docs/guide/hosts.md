@@ -445,6 +445,40 @@ type WindowCallbacks struct {
 }
 ```
 
+### Frame pacing
+
+Windows pace animation frames by default. Use `app.AppOpts{DisableVSync: true}`
+to request unpaced rendering when creating a window. To change it on the UI
+thread after opening the window:
+
+```go
+if window, ok := a.Window.(kit.VSyncWindow); ok {
+    accepted := window.SetVSync(false)
+    fmt.Println("accepted:", accepted, "pacing enabled:", window.VSync())
+}
+```
+
+`VSync()` reports host pacing, not the monitor's scanout. Check it after the
+first frame, when the presenter has attached. Disabling pacing does not
+schedule redraws on an idle window. `RequestFrame` still requests individual
+callbacks; it does not change the window's presentation mode.
+
+- Wayland can skip frame callbacks, but still waits for free buffers.
+- X11 uses the RandR mode of the output with the largest window overlap.
+  Missing mode timing falls back to 60 Hz. Unpaced mode requests EGL swap
+  interval zero or Vulkan immediate presentation; FIFO-only surfaces stay paced.
+- Cocoa waits for AppKit events and timer deadlines while idle. Paced animation
+  follows a Core Video display link, falling back to the screen's maximum frame
+  rate or 30 Hz if both sources are unavailable. Unpaced mode disables Metal
+  layer display sync.
+- Browsers control pacing and do not implement `kit.VSyncWindow`. The input
+  queue preserves discrete events and coalesces adjacent pointer positions.
+
+For X11 and Wayland, `hostutil.SetClipboardBudget(bytes)` and
+`hostutil.SetClipboardTimeout(duration)` configure native clipboard transfers.
+Nonpositive values restore 16 MiB and 300 ms. X11 uses incremental transfers
+when the selection exceeds the connection's request size.
+
 ### Using a custom host
 
 Pass a constructor to the app:

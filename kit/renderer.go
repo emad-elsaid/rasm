@@ -3,6 +3,7 @@
 package kit
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -25,6 +26,7 @@ type Renderer struct {
 	measureText func(string, int, float32, string) (float32, bool)
 
 	stack      [][4]int
+	clipPeak   int
 	frameStack []*Renderer
 	lastFrame  *gpu.Raster
 	shaders    *shaderState
@@ -52,6 +54,8 @@ func RendererOf(widget Widget) *Renderer {
 		if n.layoutScale > 0 && ctx.RD.ViewScale == 0 {
 			// Pointer and keyboard handlers need the same metrics as the last layout.
 			local := *ctx.RD
+			local.stack = slices.Clone(ctx.RD.stack)
+			local.frameStack = nil
 			local.ViewScale = n.layoutScale
 
 			return &local
@@ -74,6 +78,7 @@ func (rd *Renderer) Sample(x, y int) (uint32, bool) {
 
 // BeginFrame attaches the raster and resets clipping to the frame bounds.
 func (rd *Renderer) BeginFrame(r *gpu.Raster, w, h int) {
+	rd.clipPeak = 0
 	rd.R = r
 	if r != nil {
 		r.SetFont(rd.FontFamily(), textFlags(false))
@@ -89,6 +94,9 @@ func (rd *Renderer) EndFrame() {
 	rd.closeShaders()
 	rd.R = nil
 	rd.stack = rd.stack[:0]
+	if rd.clipPeak != 0 && rd.clipPeak < cap(rd.stack)/4 {
+		rd.stack = nil
+	}
 }
 
 // ClipReset clears the clip stack and restores the full drawing area.
@@ -101,6 +109,7 @@ func (rd *Renderer) ClipReset(w, h int) {
 // ClipPush intersects the current clip with the rectangle, hiding all drawing if disjoint.
 func (rd *Renderer) ClipPush(x, y, w, h int) {
 	rd.stack = append(rd.stack, rd.Clip)
+	rd.clipPeak = max(rd.clipPeak, len(rd.stack))
 	c := &rd.Clip
 	c[0] = max(c[0], x)
 	c[1] = max(c[1], y)
@@ -227,15 +236,10 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 		return rd.textLines(r, s, color, align, bold, pad)
 	}
 	avail := float32(r.W() - 2*pad)
-	fit, ell := rd.fitWithEllipsis(s, avail, bold)
-	prefix := fit
+	drawn, ell := rd.fitWithEllipsis(s, avail, bold)
+	prefix := drawn
 	if ell {
-		prefix = fit[:len(fit)-len("…")]
-	}
-	n := min(len(prefix), 508) // Reserve room for the ellipsis.
-	drawn := prefix[:n]
-	if ell {
-		drawn += "…"
+		prefix = drawn[:len(drawn)-len("…")]
 	}
 	tw := rd.TextWidth(drawn, bold)
 	var x float32
@@ -251,7 +255,7 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 	base := rd.TextBaseline(r)
 	rd.ClipPush(r.Xmin, r.Ymin, r.W(), r.H())
 	rd.TextOut(x, base, drawn, color, bold)
-	if rd.Underline >= 0 && rd.Underline < rd.UnderlineEnd && rd.UnderlineEnd <= len(drawn) {
+	if rd.Underline >= 0 && rd.Underline < rd.UnderlineEnd && rd.UnderlineEnd <= len(prefix) {
 		// Center the underscore under its character.
 		gx := rd.TextWidth(prefix[:rd.Underline], bold)
 		gw := rd.TextWidth(prefix[:rd.UnderlineEnd], bold) - gx
@@ -296,6 +300,7 @@ func (rd *Renderer) ContentWidth(s string, icon int, bold bool) float32 {
 }
 
 func (rd *Renderer) pushFrame(frame *Renderer) {
+	frame.takeIdleClips(rd)
 	rd.frameStack = append(rd.frameStack, frame)
 }
 
@@ -304,7 +309,16 @@ func (rd *Renderer) popFrame(frame *Renderer) {
 	if n == 0 || rd.frameStack[n-1] != frame {
 		panic("kit: render frame stack corrupted")
 	}
+	rd.frameStack[n-1] = nil
 	rd.frameStack = rd.frameStack[:n-1]
+	rd.takeIdleClips(frame)
+}
+
+// Move unused storage, never sharing clip history between active frames.
+func (rd *Renderer) takeIdleClips(from *Renderer) {
+	if len(rd.stack) == 0 && len(from.stack) == 0 && cap(from.stack) > cap(rd.stack) {
+		rd.stack, from.stack = from.stack, nil
+	}
 }
 
 func (rd *Renderer) currentFrame() *Renderer {
@@ -331,9 +345,6 @@ func (rd *Renderer) textLines(r Rect, s string, color [4]uint8, align int, bold 
 	widest := float32(0)
 
 	for line := range strings.SplitSeq(s, "\n") {
-		if len(line) > 511 {
-			line = line[:511]
-		}
 		lr := R(r.Xmin, int(y), r.W(), int(lh))
 		if w := rd.TextInPad(lr, line, color, align, bold, pad); w > widest {
 			widest = w
@@ -352,16 +363,27 @@ func (rd *Renderer) fitWithEllipsis(s string, avail float32, bold bool) (string,
 	const ellipsis = "…"
 	avail -= rd.TextWidth(ellipsis, bold)
 
-	for n := len(s); n > 0; {
-		// back up to a rune boundary (n == len(s): the whole string)
-		for n < len(s) && n > 0 && (s[n]&0xC0) == 0x80 {
-			n--
+	lo, hi := 0, len(s)
+	for lo+1 < hi {
+		mid := lo + (hi-lo)/2
+		for mid < hi && s[mid]&0xc0 == 0x80 {
+			mid++
 		}
-		if rd.TextWidth(s[:n], bold) <= avail {
-			return s[:n] + ellipsis, true
+		if mid == hi {
+			mid--
+			for mid > lo && s[mid]&0xc0 == 0x80 {
+				mid--
+			}
+			if mid == lo {
+				break
+			}
 		}
-		n--
+		if rd.TextWidth(s[:mid], bold) <= avail {
+			lo = mid
+		} else {
+			hi = mid
+		}
 	}
 
-	return ellipsis, true // nothing fits: the ellipsis alone
+	return s[:lo] + ellipsis, true
 }

@@ -591,9 +591,6 @@ func (area *Area) calcTotalRect(screen *Screen, windowRect *kit.Rect) {
 }
 
 func (area *Area) azoneAdd(typ int) *aZone {
-	if len(area.azones) == areaMaxAZones {
-		return nil
-	}
 	area.azones = append(area.azones, aZone{Type: typ})
 
 	return &area.azones[len(area.azones)-1]
@@ -621,18 +618,12 @@ func (area *Area) initActionZones(screen *Screen) {
 
 	for i := range 4 {
 		az := area.azoneAdd(azoneArea)
-		if az != nil {
-			az.Rect = kit.NewRct(int(coords[i][0]), int(coords[i][2]), int(coords[i][1]),
-				int(coords[i][3]))
-		}
+		az.Rect = kit.NewRct(int(coords[i][0]), int(coords[i][2]), int(coords[i][1]), int(coords[i][3]))
 	}
 }
 
 func (area *Area) fullscreenAzoneInit(region *Region) {
 	az := area.azoneAdd(azoneFullscreen)
-	if az == nil {
-		return
-	}
 	fade := int(6.5 * float32(kit.RendererOf(area).Unit()))
 	az.Rect = kit.NewRct(region.WinRct.Xmax-fade, region.WinRct.Xmax,
 		region.WinRct.Ymax-fade, region.WinRct.Ymax)
@@ -735,9 +726,6 @@ func (area *Area) addRegionZones(screen *Screen, node *kit.Base, region *Region)
 		return
 	}
 	az := area.azoneAdd(azoneRegion)
-	if az == nil {
-		return
-	}
 	az.Region = node
 	az.Edge = edge
 	if region.Flag&(RgnFlagHidden|RgnFlagTooSmall) != 0 {
