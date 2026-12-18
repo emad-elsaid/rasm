@@ -8,10 +8,10 @@
   fields, menus, a node editor and Blender's screen/area system.
 - A `kit.Context` that lays the tree out, handles input and tracks damage.
 - A CPU raster (`gpu.Raster`) that draws the same widgets as the C version.
-- Native window hosts (`kit/host/x11`, `kit/host/wayland`, `kit/host/wasm`)
+- Window hosts (`kit/host/x11`, `kit/host/wayland`, `kit/host/cocoa`, `kit/host/wasm`)
   that present the raster and deliver events.
 - GPU presenters (`gpu/backends/gl`, `gpu/backends/vulkan`,
-  `gpu/backends/webgl`); software remains the pixel reference.
+  `gpu/backends/webgl`, `gpu/backends/metal`); software remains the pixel reference.
 - Declarative widget packages with constructors and typed callbacks, plus
   shared options and containers in `kit`.
 - Headless rendering: no display is needed to render, test or export a frame.
@@ -38,8 +38,9 @@ jump to [List View](/components/list-view),
 - It is not cgo. The library builds with the standard Go toolchain.
 - The GPU presenters are chosen automatically by host and can be forced; the
   CPU raster is the reference.
-- Wayland and X11/XWayland are native on Linux. Windows and macOS hosts are
-  future work.
+- Wayland and X11/XWayland are native on Linux. On macOS the experimental
+  Cocoa host prefers Metal with software fallback. Call `Open` or `Run` from the main
+  goroutine. Set `BUI_HOST=headless` for offscreen use.
 
 ## Status
 

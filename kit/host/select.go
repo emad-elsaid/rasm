@@ -22,7 +22,7 @@ func SetHost(name string) error {
 	return selection.SetHost(n)
 }
 
-// HostName is the resolved host: wayland, x11, wasm or headless.
+// HostName is the resolved host: wayland, x11, cocoa, wasm or headless.
 func HostName() string {
 	info, err := selection.ResolveHost(hostCandidates())
 	if err != nil {

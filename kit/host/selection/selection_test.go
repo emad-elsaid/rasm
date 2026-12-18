@@ -31,6 +31,7 @@ func TestNormalizeHost(t *testing.T) {
 		"WAYLAND":  Wayland,
 		"x11":      X11,
 		"xlib":     X11,
+		"Cocoa":    Cocoa,
 		"headless": Headless,
 		"none":     Headless,
 		"wasm":     Browser,
@@ -57,6 +58,7 @@ func TestNormalizeRenderer(t *testing.T) {
 		"egl":      GL,
 		"webgl":    WebGL,
 		"webgl2":   WebGL,
+		"Metal":    Metal,
 		"software": Software,
 		"cpu":      Software,
 	}
@@ -65,7 +67,7 @@ func TestNormalizeRenderer(t *testing.T) {
 		require.NoError(t, err, input)
 		require.Equal(t, want, got, input)
 	}
-	_, err := NormalizeRenderer("metal")
+	_, err := NormalizeRenderer("unknown")
 	require.ErrorIs(t, err, ErrUnknownRenderer)
 }
 
@@ -152,6 +154,15 @@ func TestPlanRenderers(t *testing.T) {
 				),
 				[]string{WebGL, Software},
 			},
+			{
+				Cocoa,
+				renderers(
+					RendererOption{Name: Metal, Available: true},
+					RendererOption{Name: Software, Available: true},
+				),
+				[]string{Metal, Software},
+			},
+			{Cocoa, renderers(RendererOption{Name: Metal, Available: false}), []string{Software}},
 			{Headless, renderers(RendererOption{Name: Software, Available: true}), []string{Software}},
 		}
 		for _, c := range cases {
@@ -258,6 +269,11 @@ func TestResolveHost(t *testing.T) {
 		t.Setenv(HostEnv, "")
 		t.Setenv(RendererEnv, "metal")
 		_, err = ResolveRenderer(X11, renderers(RendererOption{Name: Software, Available: true}))
+		require.ErrorIs(t, err, ErrRendererUnsupported)
+		_, err = ResolveRenderer(Cocoa, renderers(RendererOption{Name: Metal, Available: false}))
+		require.ErrorIs(t, err, ErrRendererUnavailable)
+		t.Setenv(RendererEnv, "unknown")
+		_, err = ResolveRenderer(Cocoa, nil)
 		require.ErrorIs(t, err, ErrUnknownRenderer)
 	})
 

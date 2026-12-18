@@ -23,13 +23,15 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `gpu/imbuf` | Image decoding and scaling (PNG, JPEG, GIF, WebP, QOI, SVG and more) into gpu pixmaps. | gpu only |
 | `gpu/backends/internal/dl` | Run-time shared-library loading for the GPU backends, without cgo. | no module package |
 | `gpu/backends/internal/frame` | Frame builder shared by the GPU backends: batching, texture atlas and caches. | gpu only |
+| `gpu/backends/metal` | macOS Metal renderer with retained BGRA target, drawable presentation and offscreen readback. | gpu and gpu/backends/internal/frame |
 | `kit` | The UI kernel: Context, node tree, layout primitives, input, render and host seams. | core, gpu, gpu/imbuf, kit/anim, kit/theme, kit/icons and its internal cache/registry packages and internal/orderedjson; never widgets, hosts or app |
 | `kit/anim` | Easing, springs and motion clocks driving animated values. | core only |
 | `kit/theme` | Theme data, presets, color parsing and key aliases. | no module package |
 | `kit/icons` | The icon set: vector and SVG data with their rasterization. | gpu only |
 | `kit/shell` | Desktop shell integration API: tray, notifications, progress and recent files. | kit only |
 | `kit/a11y` | Accessibility tree built from a kit node tree. | kit only |
-| `kit/host` | Window host selection: picks the X11, Wayland or wasm host for the platform. | kit and the kit/host sub-packages; never app |
+| `kit/host` | Window host selection: picks the X11, Wayland, Cocoa or wasm host for the platform. | kit and the kit/host sub-packages; never app |
+| `kit/host/cocoa` | Main-thread AppKit host with a Metal layer and Core Graphics fallback. | gpu, gpu/backends/metal, kit and kit/host helpers; never app |
 | `kit/host/hostutil` | Policy shared by the window hosts: clipboard and cursor shape mapping. | kit only |
 | `kit/host/selection` | Host and renderer names, overrides, availability and selection plans. | no module package |
 | `kit/host/wasm` | Browser window host over syscall/js and a canvas. | kit and kit/host/hostutil |

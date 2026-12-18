@@ -34,7 +34,8 @@ func main() {
 
 Constructors return concrete widget pointers. Containers accept any `kit.Widget`.
 Import `kit/app` for windows and `kit/widgets/button` for buttons and `kit/widgets/checkbox` for checkboxes.
-Native windows run on Linux with Wayland or X11. You can also
+Native windows run on Linux with Wayland or X11. The experimental macOS
+host uses AppKit with Metal or software rendering; open it from `main`. You can also
 [render headlessly](docs/guide/testing.md) or [target the browser](docs/guide/hosts.md).
 
 For animation, import [`kit/anim`](kit/anim) directly. Nodes implement
@@ -120,7 +121,7 @@ on Ubuntu. Keep Sway if it runs your desktop.
 
 ## Status
 
-Windows and macOS hosts, audio playback,
+The Windows host, audio playback,
 video beyond H.264 MP4, EXR/AVIF/JXL/HEIC images, native accessibility adapters, desktop
 shell transports (tray, notifications, taskbar progress), color glyphs and
 variable font axes are deferred. See [Architecture](ARCHITECTURE.md) for the current design.
@@ -129,8 +130,8 @@ The Go implementation uses per-context renderers, typed events, typed
 properties, instance widgets embedding `kit.Base` with optional behavior interfaces, GC-owned host
 objects, and thread-safe font caches and parallel contexts (each context on its own
 goroutine). `kit/app` wires widget trees to window hosts,
-with X11/Wayland/WASM hosts selected
-explicitly through `kit/host`, and software/WebGL/native GL/Vulkan presenters
+with X11/Wayland/Cocoa/WASM hosts selected
+explicitly through `kit/host`, and software/WebGL/native GL/Vulkan/Metal presenters
 over `gpu.Sink` (software remains the pixel reference; Wayland Vulkan uses
 dmabuf zero-copy with a readback fallback). File dialogs use the app's window
 factory, and `menu.Bind` handles context clicks. Accessibility hooks are

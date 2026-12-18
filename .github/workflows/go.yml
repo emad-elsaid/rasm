@@ -8,6 +8,22 @@ permissions:
   contents: read
 
 jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go build ./...
+      - run: GOARCH=amd64 go build ./...
+      - run: BUI_GPU=software go test -tags=integration -count=1 -timeout=90s -v ./kit/host/cocoa ./kit/host/selection
+      - name: Metal readback and native presentation
+        run: BUI_GPU=metal MTL_DEBUG_LAYER=1 go test -tags=integration -count=1 -timeout=90s -v ./gpu/backends/metal ./kit/host/cocoa
+
   review:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest

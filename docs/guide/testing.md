@@ -6,6 +6,24 @@ widgets, input and pixels.
 Production `kit` imports no widget plugin. Tests import the widget packages
 they construct, like any other code.
 
+## macOS window smoke test
+
+On a Mac with a logged-in desktop, run:
+
+```bash
+CGO_ENABLED=0 BUI_GPU=software go test -tags=integration -count=1 -timeout=90s -v ./kit/host/cocoa
+CGO_ENABLED=0 BUI_GPU=metal MTL_DEBUG_LAYER=1 go test -tags=integration -count=1 -timeout=90s -v ./gpu/backends/metal ./kit/host/cocoa
+```
+
+This opens a real AppKit window on the main thread. It checks layer content,
+backing size after resize, native pointer and composition callbacks, timers,
+close veto and cleanup. Check Retina scaling, trackpad scrolling and keyboard
+input interactively with `BUI_HOST=cocoa go run ./cmd/inspector`.
+
+The second command requires a Metal device. It checks native presentation
+without fallback and compares offscreen GPU pixels to the software reference
+before and after resize. A clipped update must preserve the rest of the frame.
+
 ## Render a frame
 
 ```go

@@ -7,6 +7,7 @@ the window factory; `kit` itself imports no platform package.
 | Host | Package | Build | Presentation |
 |---|---|---|---|
 | X11 / XWayland | `kit/host/x11` | Linux | `XPutImage` (software), EGL/GL or Vulkan swapchain |
+| Cocoa | `kit/host/cocoa` | macOS | Metal via `CAMetalLayer` or software via Core Graphics |
 | Wayland | `kit/host/wayland` | Linux, not js | `wl_shm` buffers (software), or Vulkan (zero-copy dmabuf, readback fallback) |
 | Browser | `kit/host/wasm` | `js && wasm` | WebGL, else canvas `ImageData` |
 | Headless | `kit.NewHeadlessSurface` | any | keeps the last raster |
@@ -25,6 +26,7 @@ import (
 `kit/host` is a build-tagged bundle:
 
 - `host_linux.go` selects Wayland or X11 on Linux.
+- `host_darwin.go` selects Cocoa on macOS.
 - `host_js.go` selects the browser for `GOOS=js GOARCH=wasm`.
 - `host_stub.go` has no window host elsewhere, so `host.NewWindow` returns
   `kit.ErrNoHost`.
@@ -40,6 +42,7 @@ On Linux the bundle resolves a host in this order:
 `BUI_HOST` or `host.SetHost` replaces the automatic plan:
 
 - `BUI_HOST=wayland` or `host.SetHost("wayland")` forces Wayland.
+- `BUI_HOST=cocoa` or `host.SetHost("cocoa")` forces AppKit on macOS.
 - `BUI_HOST=x11`/`xlib` or `host.SetHost("x11")` forces X11.
 - `host.SetHost("auto")`, or `BUI_HOST=auto` when no Go override is set, clears
   the override and restores the automatic order. `headless` is accepted to
@@ -59,8 +62,8 @@ not know) instead of silently choosing another. The automatic path checks
 ```go
 import "github.com/emad-elsaid/bui-go/kit/host"
 
-host.HostName()         // wayland, x11, wasm or headless
-host.RendererName()     // vulkan, gl, webgl or software
+host.HostName()         // wayland, x11, cocoa, wasm or headless
+host.RendererName()     // vulkan, gl, metal, webgl or software
 host.RendererCandidates()
 sel, err := host.Selected() // both selections plus the candidate lists
 ```
@@ -82,8 +85,8 @@ stderr when the window factory resolves a host. `BUI_X11_DEBUG` and
 
 | Variable | Values | Effect |
 |---|---|---|
-| `BUI_HOST` | `auto`, `wayland`, `x11`, `xlib`, `headless` | Force the Linux host; `auto` is the default |
-| `BUI_GPU` | `auto`, `vulkan`, `vk`, `gl`, `webgl`, `software` | Force a renderer; `auto` is the default |
+| `BUI_HOST` | `auto`, `wayland`, `x11`, `xlib`, `cocoa`, `wasm`, `headless` | Force a host; `auto` is the default |
+| `BUI_GPU` | `auto`, `vulkan`, `vk`, `gl`, `metal`, `webgl`, `software` | Force a renderer; `auto` is the default |
 | `BUI_UI_SCALE` | positive float | X11/Wayland UI scale; overrides the display DPI |
 | `BUI_X11_DEBUG` | any non-empty value | Print X11 setup, presenter and loop diagnostics to stderr |
 | `BUI_WAYLAND_DEBUG` | any non-empty value | Print Wayland protocol and setup diagnostics to stderr |
@@ -104,6 +107,7 @@ host:
 | Host | Priority |
 |---|---|
 | X11 | Vulkan (Xlib swapchain), GL (EGL-on-X11), software |
+| Cocoa | Metal, software |
 | Wayland | Vulkan (dmabuf zero-copy, `wl_shm` readback fallback), software |
 | Browser | WebGL, software `ImageData` |
 | Headless | software |

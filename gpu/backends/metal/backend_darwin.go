@@ -1,0 +1,239 @@
+//go:build !ios
+
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package metal
+
+import (
+	"errors"
+	"fmt"
+	"runtime"
+	"sync"
+
+	"github.com/ebitengine/purego"
+	"github.com/ebitengine/purego/objc"
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
+)
+
+const (
+	rgba8 = 70
+	bgra8 = 80
+)
+
+// shared: Metal's device factory is a process-wide framework symbol.
+var factory = sync.OnceValues(func() (func() objc.ID, error) {
+	lib, err := purego.Dlopen("/System/Library/Frameworks/Metal.framework/Metal", purego.RTLD_LAZY|purego.RTLD_GLOBAL)
+	if err != nil {
+		return nil, fmt.Errorf("metal: load framework: %w", err)
+	}
+	var create func() objc.ID
+	purego.RegisterLibFunc(&create, lib, "MTLCreateSystemDefaultDevice")
+
+	return create, nil
+})
+
+func send(id objc.ID, name string, args ...any) objc.ID {
+	return id.Send(objc.RegisterName(name), args...)
+}
+
+func class(name string) objc.ID {
+	return objc.ID(objc.GetClass(name))
+}
+
+func str(s string) objc.ID {
+	return send(class("NSString"), "stringWithUTF8String:", s)
+}
+
+func failure(op string, err objc.ID) error {
+	if err == 0 {
+		return fmt.Errorf("metal: %s failed", op)
+	}
+	message := objc.Send[string](send(err, "localizedDescription"), objc.RegisterName("UTF8String"))
+
+	return fmt.Errorf("metal: %s: %s", op, message)
+}
+
+func pool() func() {
+	runtime.LockOSThread()
+	p := send(class("NSAutoreleasePool"), "new")
+
+	return func() {
+		send(p, "drain")
+		runtime.UnlockOSThread()
+	}
+}
+
+// Available reports whether the system exposes a default Metal device.
+func Available() bool {
+	create, err := factory()
+	if err != nil {
+		return false
+	}
+	defer pool()()
+	device := create()
+	send(device, "release")
+
+	return device != 0
+}
+
+// Backend owns a Metal command queue, pipelines and textures on the rendering thread.
+type Backend struct {
+	presented                    bool
+	device, queue, layer, target objc.ID
+	pipelines                    [4]objc.ID
+	nearest, linear, white       objc.ID
+	batch                        frame.Builder
+	sink                         gpu.FuncSink
+	atlas                        *frame.GlyphAtlas
+	pages                        []objc.ID
+	pageSlots                    []int
+	textures                     []texture
+	images                       *frame.Cache[imageKey, objc.ID]
+	err                          error
+}
+
+// New creates a backend with a retained offscreen render target.
+func New() (*Backend, error) {
+	create, err := factory()
+	if err != nil {
+		return nil, err
+	}
+	defer pool()()
+	b := &Backend{device: create(), atlas: frame.NewGlyphAtlas(0), images: frame.NewCache[imageKey, objc.ID](64)}
+	if b.device == 0 {
+		return nil, errors.New("metal: no default device")
+	}
+	b.queue = send(b.device, "newCommandQueue")
+	b.nearest = b.sampler(0)
+	b.linear = b.sampler(1)
+	b.white = b.upload(1, 1, []byte{255, 255, 255, 255})
+	if b.queue == 0 || b.nearest == 0 || b.linear == 0 || b.white == 0 {
+		b.Close()
+
+		return nil, errors.New("metal: failed to create rendering resources")
+	}
+	if err := b.compile(); err != nil {
+		b.Close()
+
+		return nil, err
+	}
+	b.sink = gpu.FuncSink{
+		BeginFrameFunc: b.begin, ScissorFunc: b.batch.Scissor, ClearRectFunc: b.batch.Clear,
+		TrianglesFunc: b.batch.Triangles, LinesFunc: b.batch.Lines, PointsFunc: b.batch.Points,
+		FontFunc: b.batch.SetFont, TextFunc: b.text, ImageFunc: b.image, MeshFunc: b.mesh, EndFrameFunc: b.end,
+	}
+
+	return b, nil
+}
+
+// Sink receives one complete primitive stream per frame.
+func (b *Backend) Sink() gpu.Sink {
+	return &b.sink
+}
+
+// Err returns the first resource or command failure.
+func (b *Backend) Err() error {
+	return b.err
+}
+
+// AttachLayer copies each finished frame to a caller-owned CAMetalLayer.
+func (b *Backend) AttachLayer(layer objc.ID) {
+	b.layer = layer
+	send(layer, "setDevice:", b.device)
+	send(layer, "setPixelFormat:", bgra8)
+	send(layer, "setFramebufferOnly:", false)
+}
+
+// Presented reports whether the last frame acquired and submitted a drawable.
+func (b *Backend) Presented() bool {
+	return b.presented && b.err == nil
+}
+
+// Close releases all resources after the last synchronous submission.
+func (b *Backend) Close() {
+	if b.device == 0 {
+		return
+	}
+	b.releaseTextures()
+	b.images.Each(func(_ imageKey, id objc.ID) { send(id, "release") })
+
+	for _, id := range b.pages {
+		send(id, "release")
+	}
+
+	for _, id := range b.pipelines {
+		send(id, "release")
+	}
+
+	for _, id := range []objc.ID{b.target, b.white, b.nearest, b.linear, b.queue, b.device} {
+		send(id, "release")
+	}
+	b.device = 0
+	b.sink = gpu.FuncSink{}
+}
+
+func (b *Backend) sampler(filter int) objc.ID {
+	d := send(class("MTLSamplerDescriptor"), "new")
+	defer send(d, "release")
+	send(d, "setMinFilter:", filter)
+	send(d, "setMagFilter:", filter)
+
+	return send(b.device, "newSamplerStateWithDescriptor:", d)
+}
+
+func (b *Backend) compile() error {
+	var problem objc.ID
+	lib := send(b.device, "newLibraryWithSource:options:error:", str(shaders), 0, &problem)
+	if lib == 0 {
+		return failure("compile shaders", problem)
+	}
+	defer send(lib, "release")
+
+	for _, kind := range []frame.DrawKind{frame.DrawTriangles, frame.DrawClear, frame.DrawLCD} {
+		p, err := b.pipeline(lib, kind)
+		if err != nil {
+			return err
+		}
+		b.pipelines[kind] = p
+	}
+
+	return nil
+}
+
+func (b *Backend) pipeline(lib objc.ID, kind frame.DrawKind) (objc.ID, error) {
+	vertex, fragment := "geometry", "shade"
+	if kind == frame.DrawClear {
+		vertex, fragment = "fullscreen", "replaceColor"
+	}
+	vs := send(lib, "newFunctionWithName:", str(vertex))
+	defer send(vs, "release")
+	fs := send(lib, "newFunctionWithName:", str(fragment))
+	defer send(fs, "release")
+	desc := send(class("MTLRenderPipelineDescriptor"), "new")
+	defer send(desc, "release")
+	send(desc, "setVertexFunction:", vs)
+	send(desc, "setFragmentFunction:", fs)
+
+	color := send(send(desc, "colorAttachments"), "objectAtIndexedSubscript:", 0)
+	send(color, "setPixelFormat:", bgra8)
+	if kind != frame.DrawClear {
+		const one, oneMinusSourceColor, oneMinusSourceAlpha, blendColor = 1, 3, 5, 11
+		src, dst := one, oneMinusSourceAlpha
+		if kind == frame.DrawLCD {
+			src, dst = blendColor, oneMinusSourceColor
+		}
+		send(color, "setBlendingEnabled:", true)
+		send(color, "setSourceRGBBlendFactor:", src)
+		send(color, "setDestinationRGBBlendFactor:", dst)
+		send(color, "setSourceAlphaBlendFactor:", one)
+		send(color, "setDestinationAlphaBlendFactor:", oneMinusSourceAlpha)
+	}
+	var problem objc.ID
+	p := send(b.device, "newRenderPipelineStateWithDescriptor:error:", desc, &problem)
+	if p == 0 {
+		return 0, failure("create pipeline", problem)
+	}
+
+	return p, nil
+}

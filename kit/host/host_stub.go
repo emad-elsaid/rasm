@@ -1,6 +1,6 @@
-//go:build !linux && !(js && wasm)
+//go:build !linux && (!darwin || ios) && !(js && wasm)
 
-// Non-Linux, non-browser builds have no window host: headless software.
+// Platforms without a window host use headless software.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 

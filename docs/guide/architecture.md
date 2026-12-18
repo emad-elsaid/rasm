@@ -207,9 +207,9 @@ debug variable) prints the resolved host and mode. See [Hosts](/guide/hosts).
 
 `kit/host/selection` is the platform-free policy. It owns:
 
-- **Names** — `auto`, `wayland`, `x11`/`xlib`, `wasm`/`browser`,
+- **Names** — `auto`, `wayland`, `x11`/`xlib`, `cocoa`, `wasm`/`browser`,
   `headless`/`none`; renderers `auto`, `vulkan`/`vk`, `gl`/`gles`/`egl`,
-  `webgl`/`webgl2`, `software`/`cpu`/`raster`.
+  `metal`, `webgl`/`webgl2`, `software`/`cpu`/`raster`.
 - **Requests** — a Go override from `SetHost`/`SetRenderer` beats `BUI_HOST`/
   `BUI_GPU`, which beats `auto`.
 - **Plans** — `HostOption` and `RendererOption` carry `Name`, `Available` and
