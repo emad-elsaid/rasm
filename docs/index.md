@@ -1,7 +1,7 @@
 ---
 layout: page
 pageClass: landing
-description: Build creative tools in pure Go with Blender-style node editors, shader-powered widgets and resizable workspaces for Linux and the web.
+description: Build creative tools for Linux, macOS and the web with a pure Go UI toolkit featuring dockable workspaces, node editors, GPU rendering and headless testing.
 ---
 
 <script setup>
@@ -19,7 +19,7 @@ import DemoFrame from './.vitepress/theme/DemoFrame.vue'
 
 The same layout that puts a button beside a text field can put a curve editor beside a histogram. Even a node can hold other widgets, like the color ramp in the marble editor above.
 
-The showcase below is a complete Go app compiled to WebAssembly. Its native Linux build uses the same widgets, layout and callbacks.
+Try the controls below. This is a Go app compiled to WebAssembly, with the same widgets, layout and callbacks as its desktop build.
 
 <div class="window">
 
@@ -132,7 +132,7 @@ func main() {
 
 - [Window hosts →](/guide/hosts)
 
-  The same widget tree can draw in a Wayland or X11 window, on a browser canvas or into a test buffer.
+  See how Linux, macOS and browser hosts handle windows, input and display scaling.
 
 </div>
 </section>

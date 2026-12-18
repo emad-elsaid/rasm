@@ -3,7 +3,7 @@
 ## Requirements
 
 - Go 1.27.5 or newer (the minimum in `go.mod`).
-- Linux for a native window: X11/XWayland, or a Wayland compositor.
+- Native windows: Linux (Wayland or X11/XWayland) or [macOS](/guide/hosts#macos) (AppKit).
 - A browser with `GOOS=js GOARCH=wasm` for the canvas host.
 - No C compiler, CMake or cgo.
 - Headless rendering works on any OS: only `gpu` and `kit` are used.
@@ -43,7 +43,7 @@ go run ./cmd/demo -mode kit
 `demo -mode ui` and `showcase` open a platform window. `demo -mode kit` renders headlessly and
 writes `/tmp/opencode/kit-demo.png`.
 
-If you see `no X11 display` or `no window host`, set `DISPLAY`, start a Wayland
+On Linux, if you see `no X11 display` or `no window host`, set `DISPLAY`, start a Wayland
 session, or use a headless demo:
 
 ```bash
@@ -53,7 +53,10 @@ BUI_HOST=wayland go run ./cmd/demo -mode ui
 
 ## Choose a host or renderer
 
-`kit/host` prefers Wayland when the session has one and falls back to
+On macOS, call `Open` or `Run` from the main goroutine. The Cocoa host
+prefers Metal and falls back to software.
+
+On Linux, `kit/host` prefers Wayland when the session has one and falls back to
 X11/XWayland, then headless. Force a host with `BUI_HOST=wayland` or
 `BUI_HOST=x11`. The renderer is automatic per host (Vulkan, then GL, then
 software on X11; Vulkan then software on Wayland; WebGL then software in the

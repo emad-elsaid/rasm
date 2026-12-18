@@ -18,16 +18,34 @@ async function copy() {
 
 const features = [
   {
-    title: 'One Go build',
+    title: 'Pure Go, no cgo',
     icon: 'M7 7l-5 5 5 5M17 7l5 5-5 5M14 3l-4 18',
-    text: 'Your UI builds alongside the rest of your Go code. No cgo, C compiler or separate UI build step.',
+    text: 'Compose widgets with Go constructors and typed callbacks. Build with the Go toolchain, without a C compiler.',
     link: '/guide/installation',
   },
   {
-    title: 'Layouts that adapt',
+    title: 'Desktop and web',
+    icon: 'M2 4h20v14H2zM2 8h20M6 6h.1M12 18v3M8 21h8',
+    text: 'Use the same widget tree on Linux (Wayland or X11), macOS (AppKit) and the web (WebAssembly).',
+    link: '/guide/hosts',
+  },
+  {
+    title: 'GPU and software rendering',
+    icon: 'M12 3 2 8l10 5 10-5ZM2 12l10 5 10-5M2 16l10 5 10-5',
+    text: 'bui-go selects Vulkan, OpenGL, Metal or WebGL for the platform and falls back to software when needed.',
+    link: '/guide/renderers',
+  },
+  {
+    title: '69 widget packages',
     icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
-    text: 'Give a sidebar a fixed width and let the canvas take the rest. bui-go handles the math as the window resizes.',
+    text: 'Mix buttons and text fields with file browsers, curve editors, color pickers and interactive node graphs.',
     link: '/reference/components',
+  },
+  {
+    title: 'Dockable workspaces',
+    icon: 'M3 4h18v16H3zM10 4v16M10 12h11',
+    text: 'Let users split, dock and maximize editors. Save their workspace layout and restore it next time.',
+    link: '/guide/screens',
   },
   {
     title: 'Pixel tests in CI',
@@ -43,7 +61,7 @@ const features = [
     <section class="hero">
       <div class="intro">
         <h1>Build creative tools<br>in <span>pure Go.</span></h1>
-        <p>bui-go brings Blender-style node editors, color tools and resizable workspaces to Go. The same app runs in a native Linux window and in the browser with WebAssembly.</p>
+        <p>bui-go is a UI toolkit for Linux, macOS and the web. Build a Blender-style workspace with dockable panels, node editors and live previews.</p>
         <div class="actions">
           <a :href="withBase('/guide/first-app.html')">Build an app
             <svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
@@ -58,8 +76,8 @@ const features = [
           <button aria-label="Copy install command" title="Copy install command" @click="copy">
             <svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg>
           </button>
-          <small role="status">{{ feedback }}</small>
         </div>
+        <div class="requirements" role="status">{{ feedback || 'Go 1.27.5+ · GPL-3.0-or-later' }}</div>
       </div>
       <div class="material" id="material">
         <DemoFrame name="material" title="Interactive marble material" />
@@ -138,18 +156,21 @@ p { color: var(--vp-c-text-2); line-height: 1.65; }
 .actions a:first-child { color: #19130e; background: #ff863e; border-color: transparent; }
 .actions a:hover { border-color: var(--accent); filter: brightness(1.1); }
 svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
-.install { margin-top: 24px; font-size: 14px; position: relative; color: var(--vp-c-text-2); gap: 6px; }
+.install { margin-top: 24px; font-size: 14px; color: var(--vp-c-text-2); gap: 6px; }
 .install::before { content: '$'; color: var(--accent); font-family: monospace; }
+.requirements { margin-top: 6px; color: var(--vp-c-text-2); font-size: 13px; }
 code { user-select: all; }
 button { padding: 6px; }
 button:hover { color: var(--accent); }
 button:focus-visible { outline: 2px solid var(--accent); }
-small { position: absolute; top: 100%; }
 .features { display: grid; grid-template-columns: repeat(3,1fr); border-block: 1px solid var(--vp-c-divider); }
-.features a { padding: 38px 10%; }
-.features a:first-child { padding-left: 0; }
-.features a:last-child { padding-right: 0; }
-.features a + a { border-left: 1px solid var(--vp-c-divider); }
+.features a { padding: 30px 8%; }
+@media (min-width: 760px) {
+  .features a:nth-child(3n+1) { padding-left: 0; }
+  .features a:nth-child(3n) { padding-right: 0; }
+  .features a:not(:nth-child(3n+1)) { border-left: 1px solid var(--vp-c-divider); }
+  .features a:nth-child(n+4) { border-top: 1px solid var(--vp-c-divider); }
+}
 .features > a > svg { width: 29px; height: 29px; stroke-width: 1.6; }
 h2 { font-size: 20px; font-weight: 600; letter-spacing: -.035em; margin: 19px 0 10px; gap: 8px; }
 h2 svg { width: 15px; color: var(--vp-c-text-3); }
@@ -171,7 +192,7 @@ h2 svg { width: 15px; color: var(--vp-c-text-3); }
 }
 @media (max-width: 759px) {
   .features { grid-template-columns: 1fr; }
-  .features a, .features a + a { border-left: none; padding: 28px 0; }
+  .features a { padding: 28px 0; }
   .features a + a { border-top: 1px solid var(--vp-c-divider); }
   .features p { max-width: none; }
 }
