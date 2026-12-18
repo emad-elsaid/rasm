@@ -38,13 +38,13 @@ jump to [List View](/components/list-view),
 - It is not cgo. The library builds with the standard Go toolchain.
 - The GPU presenters are chosen automatically by host and can be forced; the
   CPU raster is the reference.
-- Wayland and X11/XWayland are native on Linux. On macOS the experimental
+- Wayland and X11/XWayland are native on Linux. On macOS the
   Cocoa host prefers Metal with software fallback. Call `Open` or `Run` from the main
   goroutine. Set `BUI_HOST=headless` for offscreen use.
 
 ## Status
 
-The raster, text stack, widget kit, input rules, X11 and Wayland hosts, the
+The raster, text stack, widget kit, input rules, Cocoa, X11 and Wayland hosts, the
 browser host and the widget API are implemented. The [architecture guide](/guide/architecture) explains how these parts fit together.
 
 ## License

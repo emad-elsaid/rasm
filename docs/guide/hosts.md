@@ -123,6 +123,27 @@ The concrete X11 and Wayland windows also expose `SetGPU` and `SetRenderer`.
 `SetGPU(true)` requests automatic selection unless a renderer was forced;
 `SetGPU(false)` returns to software.
 
+## macOS
+
+Call `Open`, `Run` and `Close` from the main goroutine. Cocoa pins that
+goroutine to the initial OS thread. One AppKit event loop services all
+open windows. Window creation and `SetSize` take points; `GetSize` returns
+backing pixels. Each context follows its window's backing scale.
+
+```bash
+BUI_GPU=metal go run ./cmd/inspector
+BUI_GPU=software go run ./cmd/inspector
+```
+
+Metal retains the previous frame in a GPU texture, updates damaged regions
+and copies the result to a `CAMetalLayer`. An unavailable drawable schedules
+a retry. A failed GPU command detaches the sink and requests a complete
+software redraw. Check `win.GPUErr()` and `win.RendererName()` after rendering.
+
+Command shortcuts use the kit's Ctrl modifier. AppKit delivers marked and
+committed text through `NSTextInputClient`. The host supports plain-text
+clipboard access; pointer warping and Dock progress are unavailable.
+
 ## X11
 
 `kit/host/x11` is a port of `kit_window_x11.c` over `jezek/xgb`, a pure-Go X

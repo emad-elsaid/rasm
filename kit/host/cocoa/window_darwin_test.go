@@ -182,9 +182,11 @@ func TestWindow_Free(t *testing.T) {
 			drain()
 		}
 		registered = len(app.windows)
-		retained = drainClosedViews(weak)
+		drainClosedViews(weak)
 
 		views := send(weak, "allObjects")
+
+		retained = get[int](views, "count")
 		for i := range retained {
 			v := send(views, "objectAtIndex:", i)
 			t.Logf(
@@ -201,17 +203,17 @@ func TestWindow_Free(t *testing.T) {
 	require.Zero(t, retained, "AppKit content views retained after Free")
 }
 
-func drainClosedViews(weak objc.ID) int {
+func drainClosedViews(weak objc.ID) {
 	end := time.Now().Add(2 * time.Second)
 
 	for {
 		drain := pool()
 		count := get[int](send(weak, "allObjects"), "count")
+		drain()
 		if count == 0 || time.Now().After(end) {
-			drain()
-
-			return count
+			return
 		}
+		drain = pool()
 		until := send(class("NSDate"), "dateWithTimeIntervalSinceNow:", 0.01)
 		e := send(app.id, "nextEventMatchingMask:untilDate:inMode:dequeue:", ^uint64(0), until, app.mode, true)
 		if e != 0 {

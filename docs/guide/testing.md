@@ -16,14 +16,18 @@ CGO_ENABLED=0 BUI_GPU=metal MTL_DEBUG_LAYER=1 go test -tags=integration,metaltes
 CGO_ENABLED=0 go test -tags=integration -run '^$' -bench '^BenchmarkBackend_Sink$' -benchmem -count=6 ./gpu/backends/metal
 ```
 
-This opens a real AppKit window on the main thread. It checks layer content,
-backing size after resize, native pointer and composition callbacks, timers,
-close veto and cleanup. Check Retina scaling, trackpad scrolling and keyboard
-input interactively with `BUI_HOST=cocoa go run ./cmd/inspector`.
+The window tests exercise AppKit on the main thread: keyboard and mouse
+events, marked and committed text, a private pasteboard, multiple windows,
+timers, close veto and weak references after cleanup. They check the native
+backing size and simulate a 1× → 2× → 1× transition. To check physical
+display changes, move `go run ./cmd/inspector` between displays of different scales.
 
 The second command requires a Metal device. It checks native presentation
 without fallback and compares offscreen GPU pixels to the software reference
 before and after resize. A clipped update must preserve the rest of the frame.
+The recovery test closes the active backend and checks the subsequent software
+frame. The benchmark measures warmed 1080p drawing including GPU completion,
+excluding window presentation and pixel readback.
 
 ## Render a frame
 

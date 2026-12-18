@@ -159,6 +159,7 @@ func (b *Backend) Close() {
 	if b.device == 0 {
 		return
 	}
+	defer pool()()
 	b.releaseTextures()
 	b.images.Each(func(_ imageKey, id objc.ID) { send(id, "release") })
 

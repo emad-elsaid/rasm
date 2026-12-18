@@ -34,8 +34,8 @@ func main() {
 
 Constructors return concrete widget pointers. Containers accept any `kit.Widget`.
 Import `kit/app` for windows and `kit/widgets/button` for buttons and `kit/widgets/checkbox` for checkboxes.
-Native windows run on Linux with Wayland or X11. The experimental macOS
-host uses AppKit with Metal or software rendering; open it from `main`. You can also
+Native windows run on Linux with Wayland or X11 and on macOS with
+[AppKit](docs/guide/hosts.md#macos). Open macOS windows from `main`. You can also
 [render headlessly](docs/guide/testing.md) or [target the browser](docs/guide/hosts.md).
 
 For animation, import [`kit/anim`](kit/anim) directly. Nodes implement
@@ -115,7 +115,7 @@ on Ubuntu. Keep Sway if it runs your desktop.
 
 - One toolchain: no CMake, no gcc, no cross-compile pain; `GOOS` just works
 - Go owns widget memory. Close apps and release motion handles when done.
-- Software, WebGL, native GL and Vulkan backends consume the same drawing stream
+- Software, WebGL, native GL, Vulkan and Metal backends consume the same drawing stream.
 - It follows the same pattern as my other pure-Go rewrites (`alpm`, `stow`,
   `diffutils` in [fest](https://github.com/emad-elsaid/fest))
 
