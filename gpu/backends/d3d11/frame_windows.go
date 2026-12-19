@@ -21,6 +21,7 @@ func (b *Backend) begin(w, h int) {
 }
 
 func (b *Backend) end() {
+	defer b.targets.End()
 	defer b.releaseTextures()
 	if b.err != nil || b.batch.Width() == 0 || b.batch.Height() == 0 {
 		return
@@ -120,7 +121,9 @@ func (b *Backend) draw() {
 			b.setBlend(d)
 		}
 		t := texture{b.white, b.nearest}
-		if d.Texture != frame.BlankTexture {
+		if d.Texture <= frame.TargetSlot {
+			t = texture{b.targets.Sample(d.Texture).(*surface).sample, b.linear}
+		} else if d.Texture != frame.BlankTexture {
 			t = b.textures[d.Texture]
 		}
 		if bound.view != t.view {

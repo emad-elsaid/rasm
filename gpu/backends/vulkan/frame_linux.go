@@ -21,6 +21,7 @@ func (b *Backend) beginFrame(w, h int) {
 		return
 	}
 	b.batch.Begin(w, h)
+	b.frameOpen = true
 	if b.slotsDirty {
 		b.compactTextures()
 	}
@@ -45,6 +46,11 @@ func (b *Backend) beginFrame(w, h int) {
 // endFrame records the uploads, the render pass and the readback copy, then
 // submits and waits.
 func (b *Backend) endFrame() {
+	if !b.frameOpen {
+		return
+	}
+	b.frameOpen = false
+	defer b.targets.End()
 	if b.closed || b.err != nil {
 		return
 	}
@@ -55,15 +61,7 @@ func (b *Backend) endFrame() {
 		return
 	}
 
-	if res := b.api.resetCommandBuffer(b.cmd, 0); res != 0 {
-		b.err = fmt.Errorf("vulkan: reset command buffer: %d", res)
-
-		return
-	}
-	begin := commandBufferBeginInfo{SType: stCommandBufferBeginInfo, Flags: vkCommandBufferOneTime}
-	if res := b.api.beginCommandBuffer(b.cmd, &begin); res != 0 {
-		b.err = fmt.Errorf("vulkan: begin command buffer: %d", res)
-
+	if !b.beginCommands() {
 		return
 	}
 
@@ -148,7 +146,9 @@ func (b *Backend) recordDraws(draws []frame.Draw) {
 		}
 
 		tex, key := b.blank, -1
-		if d.Texture >= 0 && d.Texture < len(b.textures) {
+		if d.Texture <= frame.TargetSlot {
+			tex, key = b.targets.Sample(d.Texture).(*surface).tex, d.Texture
+		} else if d.Texture >= 0 && d.Texture < len(b.textures) {
 			if t := b.textures[d.Texture]; t != nil {
 				tex, key = t, d.Texture
 			}
@@ -182,7 +182,23 @@ func (b *Backend) drawLCD(d frame.Draw) {
 	b.api.cmdBindPipeline(b.cmd, vkPipelineBindPointGraphics, b.pipeline)
 }
 
-func (b *Backend) submitFrame() {
+func (b *Backend) beginCommands() bool {
+	if res := b.api.resetCommandBuffer(b.cmd, 0); res != 0 {
+		b.err = fmt.Errorf("vulkan: reset command buffer: %d", res)
+
+		return false
+	}
+	begin := commandBufferBeginInfo{SType: stCommandBufferBeginInfo, Flags: vkCommandBufferOneTime}
+	if res := b.api.beginCommandBuffer(b.cmd, &begin); res != 0 {
+		b.err = fmt.Errorf("vulkan: begin command buffer: %d", res)
+
+		return false
+	}
+
+	return true
+}
+
+func (b *Backend) submitCommands() {
 	if res := b.api.endCommandBuffer(b.cmd); res != 0 {
 		b.err = fmt.Errorf("vulkan: end command buffer: %d", res)
 
@@ -201,11 +217,21 @@ func (b *Backend) submitFrame() {
 		return
 	}
 	if res := b.api.waitForFences(b.dev, 1, &b.fence, 1, uint64(fenceTimeout)); res != 0 {
+		b.api.deviceWaitIdle(b.dev)
 		b.err = fmt.Errorf("vulkan: wait for fence: %d", res)
 
 		return
 	}
-	b.api.resetFences(b.dev, 1, &b.fence)
+	if res := b.api.resetFences(b.dev, 1, &b.fence); res != 0 {
+		b.err = fmt.Errorf("vulkan: reset fence: %d", res)
+	}
+}
+
+func (b *Backend) submitFrame() {
+	b.submitCommands()
+	if b.err != nil {
+		return
+	}
 
 	for _, r := range b.pending {
 		if r.slot >= 0 && r.slot < len(b.textures) && b.textures[r.slot] == r.tex {

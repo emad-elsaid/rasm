@@ -66,7 +66,7 @@ func (b *Backend) ReadFrame() ([]uint32, error) {
 		return nil, errors.New("d3d11: no frame")
 	}
 	if b.staging == nil {
-		desc := surface(b.width, b.height, bgra8)
+		desc := surfaceDesc(b.width, b.height, bgra8)
 		desc.usage, desc.cpu = 3, 0x20000
 		b.staging = b.newTexture(desc)
 		if b.err != nil {
@@ -122,7 +122,7 @@ func (b *Backend) resize(w, h int) error {
 			return err
 		}
 	}
-	d := surface(w, h, bgra8)
+	d := surfaceDesc(w, h, bgra8)
 	d.bind = 0x20
 	b.target = b.newTexture(d)
 	if b.err != nil {
@@ -162,6 +162,6 @@ func (b *Backend) newTexture(d textureDesc) *object {
 	return tex
 }
 
-func surface(w, h int, format uint32) textureDesc {
+func surfaceDesc(w, h int, format uint32) textureDesc {
 	return textureDesc{width: uint32(w), height: uint32(h), mips: 1, layers: 1, format: format, samples: 1}
 }

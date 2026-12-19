@@ -56,9 +56,10 @@ const (
 
 // Backend is the WebGL presenter of a gpu.Sink stream.
 type Backend struct {
-	canvas js.Value
-	gl     js.Value
-	webgl2 bool
+	targets frame.Targets
+	canvas  js.Value
+	gl      js.Value
+	webgl2  bool
 
 	prog      js.Value
 	vbo       js.Value
@@ -330,6 +331,8 @@ func (b *Backend) Close() {
 	}
 
 	b.closed = true
+	b.targets.Close()
+
 	for _, t := range b.textures {
 		if t.Truthy() {
 			b.gl.Call("deleteTexture", t)
@@ -361,12 +364,23 @@ func (b *Backend) initProgram() error {
 		return err
 	}
 	b.prog = prog
+	b.vbo = gl.Call("createBuffer")
+	b.bindProgram()
+	b.maxTexDim = gl.Call("getParameter", glMaxTextureSize).Int()
+
+	b.blank = b.newTexture(true)
+	b.uploadBytes(b.blank, []byte{255, 255, 255, 255}, 1, 1)
+
+	return nil
+}
+
+func (b *Backend) bindProgram() {
+	gl, prog := b.gl, b.prog
 	gl.Call("useProgram", prog)
 	gl.Call("uniform1i", gl.Call("getUniformLocation", prog, "u_tex"), 0)
 	b.viewLoc = gl.Call("getUniformLocation", prog, "u_view")
 	gl.Call("activeTexture", glTexture0)
 
-	b.vbo = gl.Call("createBuffer")
 	gl.Call("bindBuffer", glArrayBuffer, b.vbo)
 	loc := func(name string) js.Value { return gl.Call("getAttribLocation", prog, name) }
 	pos, col, uv := loc("a_pos"), loc("a_col"), loc("a_uv")
@@ -388,12 +402,6 @@ func (b *Backend) initProgram() error {
 	gl.Call("enable", glBlend)
 	gl.Call("blendFunc", glOne, glOneMinusSrcAlpha)
 	gl.Call("blendEquation", 0x8006) // FUNC_ADD
-	b.maxTexDim = gl.Call("getParameter", glMaxTextureSize).Int()
-
-	b.blank = b.newTexture(true)
-	b.uploadBytes(b.blank, []byte{255, 255, 255, 255}, 1, 1)
-
-	return nil
 }
 
 // initText creates the offscreen scratch canvas of the text fallback; a
@@ -432,6 +440,7 @@ func (b *Backend) initSink() {
 		s.TextFunc = b.drawText
 	}
 	b.sink = s
+	b.targets.Bind(s, &b.batch, &Device{b}, b.maxTexDim, true, b.newSurface)
 }
 
 func (b *Backend) sample(x, y int) (uint32, bool) {
@@ -473,6 +482,7 @@ func (b *Backend) beginFrame(w, h int) {
 
 // endFrame uploads the vertex buffer once and replays the draw ranges.
 func (b *Backend) endFrame() {
+	defer b.targets.End()
 	if b.closed {
 		return
 	}
@@ -497,7 +507,9 @@ func (b *Backend) endFrame() {
 				b.gl.Call("blendFuncSeparate", glConstantColor, glOneMinusSrcColor, glOne, glOneMinusSrcAlpha)
 			}
 			tex := b.blank
-			if d.Texture >= 0 && d.Texture < len(b.textures) {
+			if d.Texture <= frame.TargetSlot {
+				tex = b.targets.Sample(d.Texture).(*surface).tex
+			} else if d.Texture >= 0 && d.Texture < len(b.textures) {
 				tex = b.textures[d.Texture]
 			}
 			b.gl.Call("bindTexture", glTexture2D, tex)

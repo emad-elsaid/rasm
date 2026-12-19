@@ -19,8 +19,10 @@ import (
 // Backend is the native GL presenter of a gpu.Sink stream. It owns an EGL
 // display, a GLES2 context and an RGBA8 offscreen target.
 type Backend struct {
-	egl *eglState
-	gl  *glAPI
+	targets       frame.Targets
+	widgetContext uintptr
+	egl           *eglState
+	gl            *glAPI
 
 	batch frame.Builder
 
@@ -438,6 +440,7 @@ func (b *Backend) initSink() {
 		EndFrameFunc:    b.endFrame,
 		SampleFunc:      b.sample,
 	}
+	b.targets.Bind(b.sink, &b.batch, &Device{b}, b.maxTexDim, true, b.newSurface)
 	if b.textAvail {
 		b.sink.TextFunc = b.drawText
 		size := b.atlasSize
@@ -516,6 +519,7 @@ func (b *Backend) beginFrame(w, h int) {
 
 // endFrame uploads the vertex buffer once and replays the draw ranges.
 func (b *Backend) endFrame() {
+	defer b.targets.End()
 	if b.closed || b.err != nil {
 		return
 	}
@@ -545,7 +549,9 @@ func (b *Backend) endFrame() {
 				b.gl.blendFuncSeparate(glConstantColor, glOneMinusSrcColor, glOne, glOneMinusSrcAlpha)
 			}
 			tex := b.blank
-			if d.Texture >= 0 && d.Texture < len(b.textures) {
+			if d.Texture <= frame.TargetSlot {
+				tex = b.targets.Sample(d.Texture).(*surface).tex
+			} else if d.Texture >= 0 && d.Texture < len(b.textures) {
 				tex = b.textures[d.Texture]
 			}
 			b.gl.bindTexture(glTexture2D, tex)
@@ -667,6 +673,11 @@ func (b *Backend) dispose() {
 		_ = b.egl.bindCurrent() // delete this backend's names, not another's
 	}
 	if b.gl != nil {
+		b.targets.Close()
+		if b.widgetContext != 0 {
+			b.egl.api.destroyContext(b.egl.display, b.widgetContext)
+			b.widgetContext = 0
+		}
 		b.deleteResources()
 	}
 	if b.egl != nil {

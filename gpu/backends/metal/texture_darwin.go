@@ -40,7 +40,7 @@ func (b *Backend) newTexture(w, h, format int) objc.ID {
 		false,
 	)
 	if format == bgra8 {
-		send(d, "setUsage:", 4)
+		send(d, "setUsage:", 5)
 		send(d, "setStorageMode:", 2)
 	}
 

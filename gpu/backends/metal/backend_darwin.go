@@ -79,6 +79,7 @@ func Available() bool {
 
 // Backend owns a Metal command queue, pipelines and textures on the rendering thread.
 type Backend struct {
+	targets                      frame.Targets
 	presented                    bool
 	maxTexDim                    int
 	device, queue, layer, target objc.ID
@@ -145,20 +146,9 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 		TrianglesFunc:   b.batch.Triangles, LinesFunc: b.batch.Lines, PointsFunc: b.batch.Points,
 		FontFunc: b.batch.SetFont, TextFunc: b.text, ImageFunc: b.image, MeshFunc: b.mesh, EndFrameFunc: b.end,
 	}
+	b.targets.Bind(&b.sink, &b.batch, &Device{b}, b.maxTexDim, false, b.newSurface)
 
 	return b, nil
-}
-
-func (b *Backend) sample(x, y int) (uint32, bool) {
-	if x < 0 || y < 0 || x >= b.batch.Width() || y >= b.batch.Height() {
-		return 0, false
-	}
-	pixels, err := b.ReadFrame()
-	if err != nil {
-		return 0, false
-	}
-
-	return pixels[y*b.batch.Width()+x], true
 }
 
 // Sink receives one complete primitive stream per frame.
@@ -194,6 +184,7 @@ func (b *Backend) Close() {
 		return
 	}
 	defer pool()()
+	b.targets.Close()
 	b.releaseTextures()
 	b.images.Each(func(_ imageKey, id objc.ID) { send(id, "release") })
 
@@ -210,6 +201,18 @@ func (b *Backend) Close() {
 	}
 	b.device = 0
 	b.sink = gpu.FuncSink{}
+}
+
+func (b *Backend) sample(x, y int) (uint32, bool) {
+	if x < 0 || y < 0 || x >= b.batch.Width() || y >= b.batch.Height() {
+		return 0, false
+	}
+	pixels, err := b.ReadFrame()
+	if err != nil {
+		return 0, false
+	}
+
+	return pixels[y*b.batch.Width()+x], true
 }
 
 func (b *Backend) sampler(filter int) objc.ID {

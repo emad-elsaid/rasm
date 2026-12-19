@@ -47,7 +47,7 @@ func (b *Backend) upload(w, h int, pixels []byte) *object {
 }
 
 func (b *Backend) sampled(w, h int) (*object, *object) {
-	d := surface(w, h, rgba8)
+	d := surfaceDesc(w, h, rgba8)
 	d.bind = 8
 	tex := b.newTexture(d)
 	if tex == nil {

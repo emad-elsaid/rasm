@@ -119,6 +119,7 @@ type glAPI struct {
 	deleteFramebuffers     func(int32, *uint32)
 	readPixels             func(int32, int32, int32, int32, uint32, uint32, []byte)
 	flush                  func()
+	finish                 func()
 }
 
 // loadGL binds libGLESv2.so.2, falling back to eglGetProcAddress.
@@ -216,6 +217,7 @@ func loadGL(proc func(string) uintptr) (*glAPI, error) {
 		{"glDeleteFramebuffers", &g.deleteFramebuffers},
 		{"glReadPixels", &g.readPixels},
 		{"glFlush", &g.flush},
+		{"glFinish", &g.finish},
 	} {
 		bind(item.name, item.dst)
 	}
