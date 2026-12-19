@@ -23,6 +23,7 @@ type Theme struct {
 	RegionBg, HeaderBg, TabsBg                         [4]uint8
 	PanelHeader, PanelBack, PanelSubBack, PanelOutline [4]uint8
 	Text, TextHi, Emboss, Cursor, Selection            [4]uint8
+	NoTextShadow                                       bool
 	MenuShadowFac                                      float32
 	MenuShadowWidth                                    int
 	PanelRoundness                                     float32

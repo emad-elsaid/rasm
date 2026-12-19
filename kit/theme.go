@@ -197,11 +197,12 @@ func ThemeIsLight() bool {
 // goroutines alike; writers publish a new immutable snapshot.
 
 type runtimeSettings struct {
-	scale      float32
-	fontPoints float32
-	fontFamily string
-	textMode   gpu.TextMode
-	shadow     bool
+	scale       float32
+	fontPoints  float32
+	fontFamily  string
+	textMode    gpu.TextMode
+	shadow      bool
+	forceShadow bool
 }
 
 // DefaultTextMode aligns glyphs to pixels with grayscale coverage.
@@ -277,7 +278,10 @@ func (ctx *Context) Scale() float32 {
 
 // SetTextShadow enables or disables text shadows.
 func SetTextShadow(on bool) {
-	updateSettings(func(s *runtimeSettings) { s.shadow = on })
+	updateSettings(func(s *runtimeSettings) {
+		s.shadow = on
+		s.forceShadow = on && ActiveTheme().NoTextShadow
+	})
 }
 
 // Both widget (1) and title (3) shadows use filtering.
@@ -299,7 +303,13 @@ func TextShadowStyle() int {
 
 // TextShadow reports whether text shadows are enabled.
 func TextShadow() bool {
-	return settingsNow().shadow
+	return textShadowFor(ActiveTheme())
+}
+
+func textShadowFor(t *Theme) bool {
+	s := settingsNow()
+
+	return s.shadow && (!t.NoTextShadow || s.forceShadow)
 }
 
 func dpi() int {

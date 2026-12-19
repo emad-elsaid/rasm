@@ -25,6 +25,10 @@ case-insensitively, are `dark`, `default`, `light`, and Blender-prefixed
 versions such as `Blender Dark` and `blender_light`. Registered theme names
 are supported too.
 
+The light preset uses pale panels and number fields, with dark text inputs,
+dropdowns and unchecked boxes. Standard buttons and number fields have a
+corner radius of `0.2 × Unit()` (4 px at a 20 px widget height).
+
 Inspect a theme when you need a color:
 
 ```go
@@ -48,11 +52,8 @@ and applied, false means the context is nil or the name is unknown. It accepts
 `dark`, `light`, or a registered theme name; unlike global `kit.SetTheme`, it
 does not resolve `default` or Blender-prefixed aliases. A successful call pins
 the theme to that context, so later global changes do not affect it. Registered
-and custom themes stay process-wide; global `kit.SetTheme` applies them to
-unpinned contexts. Scale can also be overridden per context with
-`Context.SetScale`. Font family, font size, text shadow defaults and
-custom-theme registration are process-wide; there is no context-local font or
-custom-style registry.
+themes can also be pinned with `registry.Apply(ctx, name)`, including their
+font and shadow overrides. Global `kit.SetTheme` applies to unpinned contexts.
 
 ## Colors
 
@@ -197,15 +198,23 @@ go test -tags noanim ./...
 
 ## Text effects
 
+Dark enables text shadows by default. Light suppresses them with
+`Theme.NoTextShadow`. A custom theme can set `"shadow": true` or
+`"shadow": false` explicitly. Use `rd.TextShadow()` to check a renderer's
+effective setting and `kit.TextShadow()` for the process theme.
+
+To enable shadows on the active light preset, call `SetTextShadow` after
+selecting it. Selecting the preset again restores its default.
+
 ```go
 kit.SetTextShadow(true)
 kit.SetTextShadowStyle(1)
 ```
 
-Text shadows are used by widget labels and menus. The kit version is a simple
-offset. The GL and Vulkan presenters reuse the software raster's glyph coverage
-masks (a per-glyph atlas with a whole-run fallback), so text stays on the CPU
-coverage path; the software raster remains the exact pixel reference.
+`SetTextShadowStyle` sets the style for new renderers: `0` disables shadows,
+`1` is for widgets and `3` for titles. The GL and Vulkan presenters reuse
+the software raster's glyph coverage masks (a per-glyph atlas with a
+whole-run fallback). The software raster remains the exact pixel reference.
 
 ## Next
 

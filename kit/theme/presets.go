@@ -311,7 +311,7 @@ var LightTheme = Theme{
 		Shaded:     0,
 		Shadetop:   0,
 		Shadedown:  -5,
-		Roundness:  0.4,
+		Roundness:  0.2,
 	},
 	Tool: WCol{
 		Outline:    [4]uint8{77, 77, 77, 255},
@@ -324,7 +324,7 @@ var LightTheme = Theme{
 		Shaded:     0,
 		Shadetop:   0,
 		Shadedown:  -5,
-		Roundness:  0.4,
+		Roundness:  0.2,
 	},
 	Toggle: WCol{
 		Outline:    [4]uint8{77, 77, 77, 255},
@@ -337,7 +337,7 @@ var LightTheme = Theme{
 		Shaded:     0,
 		Shadetop:   0,
 		Shadedown:  0,
-		Roundness:  0.4,
+		Roundness:  0.2,
 	},
 	Radio: WCol{
 		Outline:    [4]uint8{77, 77, 77, 255},
@@ -350,7 +350,7 @@ var LightTheme = Theme{
 		Shaded:     0,
 		Shadetop:   5,
 		Shadedown:  -5,
-		Roundness:  0.4,
+		Roundness:  0.2,
 	},
 	Option: WCol{
 		Outline:    [4]uint8{77, 77, 77, 255},
@@ -363,7 +363,7 @@ var LightTheme = Theme{
 		Shaded:     1,
 		Shadetop:   -5,
 		Shadedown:  0,
-		Roundness:  0.4,
+		Roundness:  0.2,
 	},
 	Textfield: WCol{
 		Outline:    [4]uint8{77, 77, 77, 255},
@@ -376,7 +376,7 @@ var LightTheme = Theme{
 		Shaded:     1,
 		Shadetop:   -8,
 		Shadedown:  0,
-		Roundness:  0.4,
+		Roundness:  0.2,
 	},
 	Num: WCol{
 		Outline:    [4]uint8{77, 77, 77, 255},
@@ -389,7 +389,7 @@ var LightTheme = Theme{
 		Shaded:     1,
 		Shadetop:   3,
 		Shadedown:  0,
-		Roundness:  0.4,
+		Roundness:  0.2,
 	},
 	Numslider: WCol{
 		Outline:    [4]uint8{77, 77, 77, 255},
@@ -402,7 +402,7 @@ var LightTheme = Theme{
 		Shaded:     1,
 		Shadetop:   -3,
 		Shadedown:  0,
-		Roundness:  0.4,
+		Roundness:  0.2,
 	},
 	Menu: WCol{
 		Outline:    [4]uint8{61, 61, 61, 255},
@@ -415,7 +415,7 @@ var LightTheme = Theme{
 		Shaded:     0,
 		Shadetop:   10,
 		Shadedown:  -10,
-		Roundness:  0.4,
+		Roundness:  0.2,
 	},
 	Pulldown: WCol{
 		Outline:    [4]uint8{77, 77, 77, 255},
@@ -428,7 +428,7 @@ var LightTheme = Theme{
 		Shaded:     0,
 		Shadetop:   25,
 		Shadedown:  -20,
-		Roundness:  0.4,
+		Roundness:  0.2,
 	},
 	MenuBack: WCol{
 		Outline:    [4]uint8{166, 166, 166, 255},
@@ -441,7 +441,7 @@ var LightTheme = Theme{
 		Shaded:     0,
 		Shadetop:   25,
 		Shadedown:  -20,
-		Roundness:  0.4,
+		Roundness:  0.2,
 	},
 	MenuItem: WCol{
 		Outline:    [4]uint8{0, 0, 0, 0},
@@ -454,7 +454,7 @@ var LightTheme = Theme{
 		Shaded:     0,
 		Shadetop:   38,
 		Shadedown:  0,
-		Roundness:  0.4,
+		Roundness:  0.2,
 	},
 	ListItem: WCol{
 		Outline:    [4]uint8{230, 230, 230, 0},
@@ -467,7 +467,7 @@ var LightTheme = Theme{
 		Shaded:     0,
 		Shadetop:   0,
 		Shadedown:  0,
-		Roundness:  0.4,
+		Roundness:  0.2,
 	},
 	Box: WCol{
 		Outline:    [4]uint8{77, 77, 77, 255},
@@ -480,7 +480,7 @@ var LightTheme = Theme{
 		Shaded:     0,
 		Shadetop:   0,
 		Shadedown:  0,
-		Roundness:  0.4,
+		Roundness:  0.2,
 	},
 	Scroll: WCol{
 		Outline:    [4]uint8{153, 153, 153, 255},
@@ -493,7 +493,7 @@ var LightTheme = Theme{
 		Shaded:     0,
 		Shadetop:   5,
 		Shadedown:  -5,
-		Roundness:  1.0,
+		Roundness:  0.5,
 	},
 	Progress: WCol{
 		Outline:    [4]uint8{179, 179, 179, 255},
@@ -506,7 +506,7 @@ var LightTheme = Theme{
 		Shaded:     0,
 		Shadetop:   0,
 		Shadedown:  0,
-		Roundness:  0.4,
+		Roundness:  0.2,
 	},
 	Tooltip: WCol{
 		Outline:    [4]uint8{25, 25, 26, 255},
@@ -519,7 +519,7 @@ var LightTheme = Theme{
 		Shaded:     0,
 		Shadetop:   25,
 		Shadedown:  -20,
-		Roundness:  0.4,
+		Roundness:  0.2,
 	},
 	Tab: WCol{
 		Outline:    [4]uint8{51, 51, 51, 0},
@@ -532,7 +532,7 @@ var LightTheme = Theme{
 		Shaded:     0,
 		Shadetop:   0,
 		Shadedown:  0,
-		Roundness:  0.4,
+		Roundness:  0.2,
 	},
 	PieMenu: WCol{
 		Outline:    [4]uint8{51, 51, 51, 255},
@@ -545,7 +545,7 @@ var LightTheme = Theme{
 		Shaded:     0,
 		Shadetop:   10,
 		Shadedown:  -10,
-		Roundness:  0.4,
+		Roundness:  0.2,
 	},
 	Curve: WCol{
 		Outline:    [4]uint8{114, 114, 114, 255},
@@ -572,6 +572,7 @@ var LightTheme = Theme{
 	Emboss:              [4]uint8{0, 0, 0, 38},
 	Cursor:              [4]uint8{51, 153, 230, 255},
 	Selection:           [4]uint8{102, 140, 204, 128},
+	NoTextShadow:        true,
 	MenuShadowFac:       0.3,
 	MenuShadowWidth:     4,
 	PanelRoundness:      0.4,

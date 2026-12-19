@@ -185,7 +185,7 @@ func (rd *Renderer) TextShadow() bool {
 		return text.shadow != 0
 	}
 
-	return TextShadow()
+	return textShadowFor(rd.ThemeSnapshot())
 }
 
 // LineHeight returns the line spacing in pixels.

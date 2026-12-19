@@ -1108,8 +1108,11 @@ func resetAppliedText() {
 	if applied.size {
 		SetFontSize(11)
 	}
-	if applied.shadow {
-		SetTextShadow(true)
+	if applied.shadow || settingsNow().forceShadow {
+		updateSettings(func(s *runtimeSettings) {
+			s.shadow = true
+			s.forceShadow = false
+		})
 	}
 }
 
@@ -1145,6 +1148,9 @@ func applyThemeEntry(t *Theme, e *themeEntry) {
 
 // applyThemeValues applies the radius first, then short names, then exact keys.
 func applyThemeValues(t *Theme, d *themeDef) {
+	if d.shadow >= 0 {
+		t.NoTextShadow = d.shadow == 0
+	}
 	if d.radius >= 0 {
 		for i := range themeKeys {
 			k := &themeKeys[i]
@@ -1183,7 +1189,7 @@ func applyThemeDef(d *themeDef) {
 		SetFontSize(d.fontSize)
 	}
 	if d.shadow >= 0 {
-		SetTextShadow(d.shadow != 0)
+		updateSettings(func(s *runtimeSettings) { s.shadow = d.shadow != 0 })
 	}
 	updateActiveTheme(func(t *Theme) { applyThemeValues(t, d) })
 	setActiveThemeDef(d)

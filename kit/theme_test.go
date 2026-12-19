@@ -27,6 +27,9 @@ func TestContext_SetTheme(t *testing.T) {
 	require.NotSame(t, a.ThemeSnapshot(), b.ThemeSnapshot())
 	require.Nil(t, b.Theme)
 	require.Equal(t, theme.LightTheme, *a.Theme)
+	require.False(t, RendererOf(a.Root).TextShadow())
+	require.True(t, RendererOf(b.Root).TextShadow())
+	require.InDelta(t, 0.2, a.Theme.Num.Roundness, 1e-6)
 
 	// a later process-wide change reaches b but not the pinned a
 	_ = SetTheme("dark")
@@ -36,6 +39,15 @@ func TestContext_SetTheme(t *testing.T) {
 	// rendering leaves the pinned theme on the context
 	a.Render(gpu.NewRaster(40, 20), 40, 20, true)
 	require.Equal(t, theme.LightTheme, *a.Theme)
+	require.True(t, a.SetTheme("dark"))
+	require.NoError(t, SetTheme("light"))
+	require.False(t, TextShadow())
+	require.True(t, RendererOf(a.Root).TextShadow())
+	require.False(t, RendererOf(b.Root).TextShadow())
+	SetTextShadow(true)
+	require.True(t, RendererOf(b.Root).TextShadow())
+	require.NoError(t, SetTheme("light"))
+	require.False(t, TextShadow())
 }
 
 func TestSetTheme(t *testing.T) {
@@ -129,6 +141,8 @@ func TestTextShadow(t *testing.T) {
 	require.Equal(t, "Example", FontFamily())
 	require.Equal(t, float32(19), FontSizePoints())
 	require.False(t, TextShadow())
+	SetTextShadow(true)
+	require.True(t, TextShadow())
 
 	require.NoError(t, ThemeLoadJSON([]byte(`{"themes":[{"name":"textreplacement","font.size":14}]}`)))
 	require.Equal(t, "", FontFamily())
