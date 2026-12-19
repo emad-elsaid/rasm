@@ -352,15 +352,14 @@ func nodeEvent(n *Base, kind, mods int, e *InputEvent) {
 	rawEvent(n, kind, mods, e, 1)
 }
 
-// BeginModal activates a tool and attaches it to the root if it has no parent.
+// BeginModal activates a detached tool on this context's root.
 func (ctx *Context) BeginModal(w Widget) {
 	tool := BaseOf(w)
-	if ctx == nil || tool == nil {
+	if ctx == nil || tool == nil || tool.CtxRoot != nil || tool.Parent != nil {
 		return
 	}
-	if tool.Parent == nil {
-		tool.Parent = ctx.Root
-	}
+	tool.Parent = ctx.Root
+	ctx.mountMotions(tool)
 	ctx.Modal = tool
 	ctx.UpdateCursor()
 	ctx.Request()
@@ -372,6 +371,7 @@ func (ctx *Context) EndModal() {
 	ctx.Modal = nil
 	if m != nil {
 		m.Parent = nil
+		ctx.stopTreeMotions(m)
 		m.Free()
 	}
 	ctx.UpdateCursor()

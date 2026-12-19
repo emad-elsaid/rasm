@@ -11,9 +11,14 @@ kit           → kit/anim, kit/theme, kit/icons, internal helpers, core, gpu
 ## Frame order and state ownership
 
 An application owns its windows. Each `kit.Context` owns one widget tree, input
-state, frame callbacks and damage list. Keep a context, its tree and its raster
+state, animation player, frame callbacks and damage list. Keep a context, its tree and its raster
 on one goroutine. `Context.Free` detaches subscriptions and runs cleanup hooks.
 `App.Close` also releases the host window.
+
+`App.Run` and `App.RunFor` finish deferred cleanup after the loop unwinds.
+When driving `win.Run()` yourself after `app.Open()`, use `defer app.Close()`
+in the driving function. A close request during dispatch asks the loop to quit;
+the deferred call releases the window and context once dispatch has stopped.
 
 1. **Input.** The host sends window coordinates to the context. Hit testing checks
    popups before the header and root. Capture can redirect the gesture. Callbacks
@@ -76,6 +81,13 @@ Constructors return concrete pointers. Containers, `kit.On`, and `kit.NewContext
 accept `kit.Widget`. `Child`, `Children` and `ParentWidget` expose the original
 instances. The kernel links the embedded bases for traversal and dispatches
 optional behaviors through their owners.
+
+Mount a detached widget as a root or header. `NewContext` leaves the root
+empty if the widget is already mounted. `SetHeader` ignores mounted widgets
+and clears capture, focus and popups from the previous header when replacing
+it. `Add` and `AddAt` return false for live roots and headers. Ordinary
+children can move between containers. Use these operations rather than writing
+`Parent`, `Kids` or `CtxRoot` directly.
 
 `kit.Base` manages tree membership, geometry, layout invalidation, input routing
 and lifecycle. A setting belongs on `Base` only if it makes sense for every

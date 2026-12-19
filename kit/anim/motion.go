@@ -109,6 +109,7 @@ type label struct {
 
 // Motion controls playback of a tween or timeline.
 type Motion struct {
+	player                                 *Player
 	timeline, call, paused, reversed, yoyo bool
 	rendered, started, killed, resolved    bool
 	olinked, open, rendering               bool
@@ -154,7 +155,8 @@ type objEntry struct {
 	head *Motion
 }
 
-type animationState struct {
+// Player advances one owner’s timelines on its UI goroutine.
+type Player struct {
 	root         *Motion
 	rootTime     time.Duration
 	lastNow      time.Duration
@@ -163,60 +165,83 @@ type animationState struct {
 	fraction     float64 // subnanosecond carry from scaled ticks
 	lagThreshold time.Duration
 	lagAdjusted  time.Duration
-	reduced      bool
 	hostClock    bool
 	drivers      map[driverKey]*driver
 	wake         func()
 	run          []*Motion
 	clock        func() time.Duration
 	objs         map[Target]*objEntry
+	live         map[*Motion]struct{} // includes completed handles that can restart
 	pass         uint32
 	inTick       bool
 }
 
-var animState = animationState{
-	timeScale:    1,
-	lagThreshold: 500 * time.Millisecond,
-	lagAdjusted:  33 * time.Millisecond,
-	drivers:      make(map[driverKey]*driver),
-	objs:         make(map[Target]*objEntry),
+// NewPlayer creates an independent animation clock with default lag smoothing.
+func NewPlayer() *Player {
+	return &Player{
+		timeScale:    1,
+		lagThreshold: 500 * time.Millisecond,
+		lagAdjusted:  33 * time.Millisecond,
+		drivers:      make(map[driverKey]*driver),
+		objs:         make(map[Target]*objEntry),
+		live:         make(map[*Motion]struct{}),
+	}
 }
 
-// The drivers hash.
+// Timeline schedules child motions and callbacks on this player.
+func (p *Player) Timeline(vars *MotionVars) *Motion {
+	m := p.newMotion(vars)
+	m.timeline = true
+	m.dur = 0
+	var delay time.Duration
+	if vars != nil {
+		delay = vars.Delay
+	}
+	startNow(m, delay)
 
-func driverFind(obj Target, prop int) *driver {
-	return animState.drivers[driverKey{obj: obj, prop: prop}]
+	return m
+}
+
+// shared: standalone targets use the package clock.
+var standalone = NewPlayer()
+
+func targetPlayer(obj Target) *Player {
+	if t, ok := obj.(interface{ AnimationPlayer() *Player }); ok {
+		return t.AnimationPlayer()
+	}
+
+	return standalone
+}
+
+func (p *Player) driverFind(obj Target, prop int) *driver {
+	return p.drivers[driverKey{obj: obj, prop: prop}]
 }
 
 func driverSet(obj Target, prop int, m *Motion, track int) {
-	animState.drivers[driverKey{obj: obj, prop: prop}] = &driver{m: m, track: track}
+	m.player.drivers[driverKey{obj: obj, prop: prop}] = &driver{m: m, track: track}
 }
 
 func driverDrop(m *Motion, track int) {
 	t := &m.tracks[track]
 	k := driverKey{obj: m.obj, prop: t.prop}
-	d := animState.drivers[k]
+	d := m.player.drivers[k]
 	if d != nil && d.m == m && d.track == track {
-		delete(animState.drivers, k)
+		delete(m.player.drivers, k)
 	}
 }
 
-func objFind(obj Target) *objEntry {
-	return animState.objs[obj]
-}
-
-func objEntryFor(obj Target) *objEntry {
-	if e := animState.objs[obj]; e != nil {
+func (p *Player) objEntryFor(obj Target) *objEntry {
+	if e := p.objs[obj]; e != nil {
 		return e
 	}
 	e := &objEntry{}
-	animState.objs[obj] = e
+	p.objs[obj] = e
 
 	return e
 }
 
 func objLink(m *Motion) {
-	e := objEntryFor(m.obj)
+	e := m.player.objEntryFor(m.obj)
 	m.oprev = nil
 	m.onext = e.head
 	if e.head != nil {
@@ -232,10 +257,10 @@ func objUnlink(m *Motion) {
 	}
 	if m.oprev != nil {
 		m.oprev.onext = m.onext
-	} else if e := objFind(m.obj); e != nil {
+	} else if e := m.player.objs[m.obj]; e != nil {
 		e.head = m.onext
 		if m.onext == nil {
-			delete(animState.objs, m.obj)
+			delete(m.player.objs, m.obj)
 		}
 	}
 	if m.onext != nil {
@@ -325,8 +350,9 @@ func MotionDefaults(nkeys int, custom bool) (duration time.Duration, ease Ease) 
 	return duration, ease
 }
 
-func newMotion(v *MotionVars) *Motion {
-	m := &Motion{refs: 1, ts: 1.0}
+func (p *Player) newMotion(v *MotionVars) *Motion {
+	m := &Motion{player: p, refs: 1, ts: 1.0}
+	p.live[m] = struct{}{}
 	if v != nil {
 		if v.TimeScale > 0.0 && isFinite64(v.TimeScale) {
 			m.ts = v.TimeScale
@@ -356,6 +382,7 @@ func freeTracks(m *Motion) {
 }
 
 func motionFree(m *Motion) {
+	delete(m.player.live, m)
 	objUnlink(m)
 	freeTracks(m)
 	if target, ok := m.obj.(TargetLifecycle); ok {
@@ -425,11 +452,11 @@ func startInParent(m *Motion) time.Duration {
 }
 
 func parentTime(m *Motion) time.Duration {
-	if m.parent != nil && m.parent != animState.root {
+	if m.parent != nil && m.parent != m.player.root {
 		return m.parent.itTime
 	}
 
-	return animState.rootTime
+	return m.player.rootTime
 }
 
 func localAt(m *Motion, pt time.Duration) time.Duration {
@@ -649,8 +676,8 @@ func renderTimeline(tl *Motion, it, prevIt time.Duration, force bool) {
 	}
 	tl.rendering = true
 	tl.Retain() // a callback can kill it
-	animState.pass++
-	pass := animState.pass
+	tl.player.pass++
+	pass := tl.player.pass
 
 	for c := tl.first; c != nil; {
 		next := c.next
@@ -721,24 +748,24 @@ func renderMotion(m *Motion, elapsed time.Duration, force bool) {
 
 // Placing motions in timelines.
 
-func animRoot() *Motion {
-	if animState.root == nil {
-		animState.root = newMotion(nil)
-		animState.root.timeline = true
-		animState.root.repeat = -1
-		animState.root.t = animState.rootTime
-		animState.root.itTime = animState.rootTime
-		animState.root.dur = never
+func (p *Player) animRoot() *Motion {
+	if p.root == nil {
+		p.root = &Motion{player: p, refs: 1, ts: 1}
+		p.root.timeline = true
+		p.root.repeat = -1
+		p.root.t = p.rootTime
+		p.root.itTime = p.rootTime
+		p.root.dur = never
 	}
 
-	return animState.root
+	return p.root
 }
 
 func linkChild(tl, c *Motion) {
-	if tl == animState.root {
+	if tl == tl.player.root {
 		c.parent = tl
-		c.run = len(animState.run)
-		animState.run = append(animState.run, c)
+		c.run = len(tl.player.run)
+		tl.player.run = append(tl.player.run, c)
 
 		return
 	}
@@ -774,17 +801,17 @@ func detach(m *Motion) {
 	if p == nil {
 		return
 	}
-	if p == animState.root { // swap and pop
-		i := len(animState.run) - 1
-		last := animState.run[i]
-		animState.run[i] = nil
-		animState.run = animState.run[:i]
-		if m.run < len(animState.run) {
-			animState.run[m.run] = last
+	if p == m.player.root { // swap and pop
+		i := len(m.player.run) - 1
+		last := m.player.run[i]
+		m.player.run[i] = nil
+		m.player.run = m.player.run[:i]
+		if m.run < len(m.player.run) {
+			m.player.run[m.run] = last
 			last.run = m.run
 		}
 		m.parent = nil
-		m.Release() // the global timeline's hold
+		m.Release() // the root timeline's hold
 
 		return
 	}
@@ -811,7 +838,7 @@ func detach(m *Motion) {
 
 // timelineMeasure is a timeline's duration: where its last child ends.
 func timelineMeasure(tl *Motion) {
-	if tl == animState.root {
+	if tl == tl.player.root {
 		return
 	}
 	var end time.Duration
@@ -830,7 +857,7 @@ func place(tl, m *Motion, at time.Duration) {
 	m.Retain() // the parent's hold, taken before letting go of the old one
 	detach(m)
 	m.suspended = false
-	m.lastTick = animState.rootTime
+	m.lastTick = m.player.rootTime
 	m.anchorParent = at
 	m.anchorLocal = 0
 	if m.reversed { // a reversed motion starts at its end
@@ -838,7 +865,7 @@ func place(tl, m *Motion, at time.Duration) {
 	}
 	linkChild(tl, m)
 	tl.recent = m
-	if tl != animState.root {
+	if tl != m.player.root {
 		timelineMeasure(tl)
 	} else {
 		wake(m)
@@ -847,10 +874,10 @@ func place(tl, m *Motion, at time.Duration) {
 
 func startNow(m *Motion, delay time.Duration) {
 	// nothing ran: frames didn't tick the clock, so it's behind; a motion starts now
-	if animState.clock != nil && !animState.hostClock && !animState.inTick && !Active() {
-		Tick(animState.clock())
+	if m.player.clock != nil && !m.player.hostClock && !m.player.inTick && !m.player.Active() {
+		m.player.Tick(m.player.clock())
 	}
-	place(animRoot(), m, addTime(animState.rootTime, delay))
+	place(m.player.animRoot(), m, addTime(m.player.rootTime, delay))
 }
 
 // LabelTime returns the label's position or -1 if absent.
@@ -1037,16 +1064,19 @@ func ensurePlaced(m *Motion) {
 		if m.reversed {
 			dir = -1.0
 		}
-		place(animRoot(), m, addTime(animState.rootTime, scaleTime(m.t, -dir/m.ts)))
+		place(m.player.animRoot(), m, addTime(m.player.rootTime, scaleTime(m.t, -dir/m.ts)))
 		m.anchorLocal = m.t
-		m.anchorParent = animState.rootTime
+		m.anchorParent = m.player.rootTime
 	}
 }
 
-// Add places child on the timeline and returns its start time or -1 for an invalid position.
+// Add places child on the timeline and returns its start time or -1 for a different player or invalid position.
 func (tl *Motion) Add(child *Motion, pos string) time.Duration {
 	if tl == nil || child == nil || !tl.timeline {
 		return 0
+	}
+	if tl.player != child.player {
+		return -1
 	}
 	if tl.killed || child.killed { // killed stays killed
 		return 0
@@ -1063,14 +1093,14 @@ func (tl *Motion) Add(child *Motion, pos string) time.Duration {
 	}
 	place(tl, child, at)
 	// Adding a child restarts a finished or empty timeline.
-	if tl.parent == nil && tl != animState.root && !tl.paused && !tl.killed {
+	if tl.parent == nil && tl != tl.player.root && !tl.paused && !tl.killed {
 		ensurePlaced(tl)
 	}
 
 	return at
 }
 
-// Label names a timeline position and returns its time or -1 for an invalid position.
+// Label names a timeline position and returns its time or -1 for a different player or invalid position.
 func (tl *Motion) Label(name, pos string) time.Duration {
 	if tl == nil || name == "" || !tl.timeline {
 		return 0
@@ -1092,7 +1122,7 @@ func (tl *Motion) Call(fn MotionFn, cleanup func(), pos string) time.Duration {
 
 		return 0
 	}
-	c := newMotion(nil)
+	c := tl.player.newMotion(nil)
 	c.call = true
 	c.fn = fn
 	c.cleanup = cleanup
@@ -1106,7 +1136,7 @@ func (m *Motion) claimTrack(t *track, ti int) float32 {
 	// overwrite: another motion driving this property stops driving it
 	var d *driver
 	if m.overwrite != OverwriteNone {
-		d = driverFind(m.obj, t.prop)
+		d = m.player.driverFind(m.obj, t.prop)
 	}
 	var handed float32
 	if d != nil && d.m != nil && d.m != m {
@@ -1342,7 +1372,7 @@ func Tween(obj Target, tracks []Track, vars *MotionVars) *Motion {
 		}
 	}
 
-	m := newMotion(v)
+	m := targetPlayer(obj).newMotion(v)
 	m.obj = obj
 	if obj != nil {
 		objLink(m)
@@ -1362,7 +1392,7 @@ func Tween(obj Target, tracks []Track, vars *MotionVars) *Motion {
 	delay := v.Delay
 	startNow(m, delay) // A negative delay starts playback partway through.
 	if v.Immediate || (m.dur == 0 && delay <= 0) {
-		renderMotion(m, localAt(m, animState.rootTime), true)
+		renderMotion(m, localAt(m, m.player.rootTime), true)
 	}
 
 	return m
@@ -1410,7 +1440,7 @@ func (m *Motion) initTracks(v *MotionVars, tracks []Track) {
 		if in.Eases != nil && in.NKeys == nk && nk > 1 {
 			t.eases = slices.Clone(in.Eases[:nk-1])
 		}
-		t.instant = animState.reduced && isLayoutProp(t.prop)
+		t.instant = ReducedMotion() && isLayoutProp(t.prop)
 		if v.Kind != MotionTweenKind {
 			t.ph = &physics{}
 		}
@@ -1419,16 +1449,7 @@ func (m *Motion) initTracks(v *MotionVars, tracks []Track) {
 
 // Timeline creates a motion that schedules child motions and callbacks.
 func Timeline(vars *MotionVars) *Motion {
-	m := newMotion(vars)
-	m.timeline = true
-	m.dur = 0
-	var delay time.Duration
-	if vars != nil {
-		delay = vars.Delay
-	}
-	startNow(m, delay)
-
-	return m
+	return standalone.Timeline(vars)
 }
 
 // StaggerOffsets returns each target's start delay.

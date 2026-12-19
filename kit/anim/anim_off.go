@@ -440,6 +440,58 @@ func (m *Motion) Retain() {}
 // Release has no effect in noanim builds.
 func (m *Motion) Release() {}
 
+// Player is inert in noanim builds.
+type Player struct{}
+
+// NewPlayer returns an inert player.
+func NewPlayer() *Player {
+	return &Player{}
+}
+
+// Tick reports no playback.
+func (*Player) Tick(time.Duration) bool {
+	return false
+}
+
+// Active reports no playback.
+func (*Player) Active() bool {
+	return false
+}
+
+// Timeline runs cleanup immediately.
+func (*Player) Timeline(vars *MotionVars) *Motion {
+	return Timeline(vars)
+}
+
+// SetTimeScale ignores playback speed.
+func (*Player) SetTimeScale(float64) {}
+
+// SetLagSmoothing ignores clock adjustments.
+func (*Player) SetLagSmoothing(time.Duration, time.Duration) {}
+
+// SetHostClock ignores host timing.
+func (*Player) SetHostClock(bool) {}
+
+// HostClock reports no host timing.
+func (*Player) HostClock() bool {
+	return false
+}
+
+// SetClock ignores the clock.
+func (*Player) SetClock(func() time.Duration) {}
+
+// SetWake ignores wake requests.
+func (*Player) SetWake(func()) {}
+
+// Reset has no effect without playback.
+func (*Player) Reset() {}
+
+// Adopt has no effect without playback.
+func (*Player) Adopt(*Player) {}
+
+// KillTarget has no effect without playback.
+func (*Player) KillTarget(Target, int) {}
+
 // Tick returns false in noanim builds.
 func Tick(now time.Duration) bool {
 	return false

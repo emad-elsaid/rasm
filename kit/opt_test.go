@@ -425,14 +425,14 @@ func TestMotionOf(t *testing.T) {
 				Transition: map[string]any{"duration": time.Second},
 			})
 			require.NotNil(t, kit.MotionOf(n), "the metadata is kept")
-			anim.Tick(0)
-			anim.Tick(250 * time.Millisecond)
+			n.AnimationPlayer().Tick(0)
+			n.AnimationPlayer().Tick(250 * time.Millisecond)
 			mid := n.Value
 			require.Greater(t, mid, 0.1)
 			require.Less(t, mid, 0.9)
 
 			for tick := 300 * time.Millisecond; tick <= 3*time.Second; tick += 100 * time.Millisecond { // lag smoothing clamps a big jump
-				anim.Tick(tick)
+				n.AnimationPlayer().Tick(tick)
 			}
 			require.InDelta(t, 1.0, n.Value, 1e-3)
 		})
@@ -443,8 +443,8 @@ func TestMotionOf(t *testing.T) {
 				Animate: map[int]any{kit.PropWeight: 0.0},
 			})
 			require.InDelta(t, 0.8, n.Value, 1e-6, "the constructor wins until the first tick")
-			anim.Tick(0)
-			anim.Tick(10 * time.Millisecond)
+			n.AnimationPlayer().Tick(0)
+			n.AnimationPlayer().Tick(10 * time.Millisecond)
 			require.InDelta(t, 0.0, n.Value, 1e-6, "an initial-only value holds from the first tick")
 		})
 	}

@@ -189,7 +189,7 @@ func pickTime(t time.Duration) time.Duration {
 // Animating reports whether transitions, widget frames, flings or local playback need another frame.
 func (ctx *Context) Animating() bool {
 	return len(ctx.Anim) > 0 || ctx.framesPending() || ctx.touchAnimating() ||
-		(!anim.HostClock() && anim.ActiveFor(ctx.ownsMotion))
+		(ctx.Playback != nil && !ctx.Playback.HostClock() && ctx.Playback.Active())
 }
 
 // AnimRunning reports whether the widget has a transition in progress.
@@ -199,14 +199,38 @@ func (ctx *Context) AnimRunning(widget Widget) bool {
 	return slices.Contains(ctx.Anim, n)
 }
 
-func (ctx *Context) ownsMotion(target anim.Target) bool {
-	w, ok := target.(Widget)
-	if !ok {
-		return true
+// AnimationPlayer returns the owning context's player or a private clock until mounted.
+func (n *Base) AnimationPlayer() *anim.Player {
+	if ctx := n.Ctx(); ctx != nil && ctx.Playback != nil {
+		return ctx.Playback
 	}
-	owner := w.BaseWidget().Ctx()
+	if n.detached == nil {
+		n.detached = anim.NewPlayer()
+	}
 
-	return owner == nil || owner == ctx
+	return n.detached
+}
+
+func (ctx *Context) mountMotions(n *Base) {
+	if n.detached != nil && ctx.Playback != nil {
+		ctx.Playback.Adopt(n.detached)
+		n.detached = nil
+	}
+
+	for _, child := range n.Kids {
+		ctx.mountMotions(child)
+	}
+}
+
+func (ctx *Context) stopTreeMotions(n *Base) {
+	if ctx.Playback == nil {
+		return
+	}
+	ctx.Playback.KillTarget(n, -1)
+
+	for _, child := range n.Kids {
+		ctx.stopTreeMotions(child)
+	}
 }
 
 // EvalNumber evaluates an expression and reports success only for a finite result.

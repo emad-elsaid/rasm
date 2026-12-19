@@ -135,6 +135,8 @@ func (m *Motion) Kill() {
 	}
 
 	m.killed = true
+	objUnlink(m)
+
 	for i := range m.tracks {
 		if !m.tracks[i].killed {
 			driverDrop(m, i)

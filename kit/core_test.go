@@ -319,6 +319,21 @@ func TestBase_Remove(t *testing.T) {
 }
 
 func TestBase_AddAt(t *testing.T) {
+	t.Run("DetachHookReparents", func(t *testing.T) {
+		target, other, child := newTestStack(), newTestStack(), newTestStack()
+		from := &detachFixture{detached: func(*Base) {}}
+		InitBase(from)
+		from.detach = func(n *Base) {
+			from.detach = func(*Base) {}
+			require.True(t, other.Add(n))
+		}
+		from.Add(child)
+		require.False(t, target.Add(child))
+		require.Same(t, other.BaseWidget(), child.Parent)
+		require.Same(t, child, other.Child(0))
+		require.Empty(t, target.Kids)
+	})
+
 	calls := 0
 	stateful := &acceptingClass{
 		Meta: Metadata{Name: "stateful"},

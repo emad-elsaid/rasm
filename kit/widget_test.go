@@ -6,6 +6,7 @@ package kit_test
 import (
 	"testing"
 
+	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/canvas"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
@@ -47,7 +48,18 @@ func newDot() *dot {
 
 type counterButton struct {
 	kit.Base
-	clicks int
+	clicks   int
+	releases int
+}
+
+func (b *counterButton) Release(*kit.InputEvent) int {
+	b.releases++
+
+	return 1
+}
+
+func (*counterButton) Measure(*kit.Renderer) (int, int) {
+	return 100, 30
 }
 
 func (*counterButton) WidgetInfo() kit.Metadata {
@@ -149,6 +161,67 @@ func TestBase_Add(t *testing.T) {
 }
 
 func TestContext_SetHeader(t *testing.T) {
+	t.Run("ReplaceDuringPress", func(t *testing.T) {
+		ctx := kit.NewContext(newDot())
+		defer ctx.Free()
+		r := gpu.NewRaster(300, 200)
+		old := newCounterButton()
+		ctx.SetHeader(old)
+		ctx.Render(r, 300, 200, true)
+		x, y := old.X+old.W/2, old.Y+old.H/2
+		ctx.Press(x, y, 0)
+		ctx.SetHeader(old)
+		require.Same(t, &old.Base, ctx.Grab)
+		ctx.SetHeader(newCounterButton())
+		ctx.Render(r, 300, 200, false)
+		ctx.Release(x, y, 0)
+		require.Zero(t, old.releases)
+		require.Nil(t, old.Ctx())
+	})
+
+	t.Run("RemoveFocusedHeader", func(t *testing.T) {
+		ctx := kit.NewContext(newDot())
+		defer ctx.Free()
+		field := textarea.New("draft", textarea.Opt{})
+		ctx.SetHeader(field)
+		ctx.Render(gpu.NewRaster(300, 200), 300, 200, true)
+		ctx.FocusNode(field)
+		require.Same(t, field.BaseWidget(), ctx.Focus)
+		ctx.SetHeader(nil)
+		require.Nil(t, ctx.Focus)
+	})
+
+	t.Run("ExclusiveMounts", func(t *testing.T) {
+		child := newDot()
+		root := column.New(column.Opt{}, child)
+		a := kit.NewContext(root)
+		defer a.Free()
+		b := kit.NewContext(column.New(column.Opt{}))
+		defer b.Free()
+		header := newDot()
+		a.SetHeader(header)
+		b.SetHeader(child)
+		require.Nil(t, b.Header())
+		a.SetHeader(root)
+		require.Same(t, &header.Base, a.Header())
+
+		for _, mounted := range []kit.Widget{root, header, child} {
+			other := kit.NewContext(mounted)
+			require.Nil(t, other.Root)
+			other.Free()
+			require.Same(t, a, mounted.BaseWidget().Ctx())
+		}
+		require.False(t, b.Root.Add(root))
+		require.False(t, b.Root.Add(header))
+		b.OpenPopup(header, b.Root, nil)
+		b.OpenPopup(newDot(), header, nil)
+		b.BeginModal(root)
+		require.Empty(t, b.Popups)
+		require.Nil(t, b.Modal)
+		require.True(t, b.Root.Add(child))
+		require.Same(t, b, child.Ctx())
+	})
+
 	t.Run("HeaderReplacement", func(t *testing.T) {
 		root := column.New(column.Opt{}).BaseWidget()
 		ctx := kit.NewContext(root)

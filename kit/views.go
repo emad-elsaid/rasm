@@ -286,9 +286,15 @@ func appendNotifications(out []notify, n *Base) []notify {
 
 // -- popups ----------------------------------------------------------
 
-// OpenPopup closes popups above the parent before adding the new popup to the stack.
+// OpenPopup adds a detached popup above its parent using an anchor in this context.
 func (ctx *Context) OpenPopup(w, anchor, parent Widget) {
 	popup, owner, parentPopup := BaseOf(w), BaseOf(anchor), BaseOf(parent)
+	if popup == nil || popup.CtxRoot != nil || popup.Parent != nil {
+		return
+	}
+	if owner != nil && owner.Ctx() != ctx {
+		return
+	}
 	if parentPopup == nil { // opened from inside a popup: nest under it
 		for nd := owner; nd != nil && parentPopup == nil; nd = nd.Parent {
 			if ctx.PopupIndex(nd) >= 0 {
@@ -306,6 +312,7 @@ func (ctx *Context) OpenPopup(w, anchor, parent Widget) {
 	} else {
 		popup.Parent = ctx.Root
 	}
+	ctx.mountMotions(popup)
 	ctx.Popups = append(ctx.Popups, popup)
 	ctx.openPopupTooltip()
 	if ctx.WinW > 0 {
@@ -341,6 +348,7 @@ func (ctx *Context) ClosePopupsAfter(widget Widget) {
 			body.Parent = owner
 		}
 		p.Parent = nil
+		ctx.stopTreeMotions(p)
 		p.Free()
 	}
 	ctx.Request()

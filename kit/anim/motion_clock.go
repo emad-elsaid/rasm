@@ -5,132 +5,76 @@
 package anim
 
 import (
-	"bytes"
+	"maps"
 	"math"
-	"runtime"
-	"strconv"
-	"sync"
 	"sync/atomic"
 	"time"
 )
 
-// The clock.
-
-// animTickMu serializes clock advances: frames render concurrently, but
-// the timeline must advance once per instant.
-var animTickMu sync.Mutex
-
-// animTickOwner is the goroutine inside a tick, so a callback's tick returns instead of deadlocking.
-var animTickOwner atomic.Int64
-
-func goid() int64 {
-	var buf [32]byte
-	b := bytes.TrimPrefix(buf[:runtime.Stack(buf[:], false)], []byte("goroutine "))
-	id, _ := strconv.ParseInt(string(b[:bytes.IndexByte(b, ' ')]), 10, 64)
-
-	return id
-}
+// shared: reduced motion is a process-wide accessibility preference.
+var reduced atomic.Bool
 
 // Tick advances motions to now and reports whether playback remains active.
 func Tick(now time.Duration) bool {
-	g := goid()
-	if animTickOwner.Load() == g {
-		return Active() // a callback of this very tick: the lock is ours already
+	return standalone.Tick(now)
+}
+
+// Tick advances only this player's motions and reports whether another frame is needed.
+func (p *Player) Tick(now time.Duration) bool {
+	if (p.ticked && now == p.lastNow) || p.inTick {
+		return p.Active() // the same time or a callback of this very tick
 	}
-	animTickMu.Lock()
-	animTickOwner.Store(g)
-	defer animTickMu.Unlock()
-	defer animTickOwner.Store(0)
-	if (animState.ticked && now == animState.lastNow) || animState.inTick {
-		return Active() // the same time or a callback of this very tick
-	}
-	advanceClock(now)
-	r := animState.root
+	p.advanceClock(now)
+	r := p.root
 	if r == nil {
 		return false // nothing was ever started: nothing to keep
 	}
-	r.t = animState.rootTime
-	r.itTime = animState.rootTime
+	r.t = p.rootTime
+	r.itTime = p.rootTime
 
-	animState.inTick = true
-	for i := 0; i < len(animState.run); {
-		c := animState.run[i]
-		if c.suspendHidden(animState.rootTime) {
+	p.inTick = true
+	for i := 0; i < len(p.run); {
+		c := p.run[i]
+		if c.suspendHidden(p.rootTime) {
 			i++
 
 			continue
 		}
 		c.Retain()
-		renderMotion(c, localAt(c, animState.rootTime), false)
-		// Release completed motions from the global timeline.
-		if !c.paused && c.parent == r && c.atEnd(localAt(c, animState.rootTime)) {
+		renderMotion(c, localAt(c, p.rootTime), false)
+		// Release completed motions from the root timeline.
+		if !c.paused && c.parent == r && c.atEnd(localAt(c, p.rootTime)) {
 			detach(c) // the last one takes its place: look at index i again
 		}
-		if i < len(animState.run) && animState.run[i] == c {
+		if i < len(p.run) && p.run[i] == c {
 			i++
 		}
 		c.Release()
 	}
-	animState.inTick = false
-	if len(animState.run) == 0 && animState.root == r { // all done
-		animState.root = nil
+	p.inTick = false
+	if len(p.run) == 0 && p.root == r { // all done
+		p.root = nil
 		r.Release()
 
 		return false
 	}
 
-	return Active()
+	return p.Active()
 }
 
-func advanceClock(now time.Duration) {
-	var dt time.Duration
-	if animState.ticked {
-		dt = now - animState.lastNow
-		if now <= animState.lastNow {
-			dt = 0
-		} else if dt < 0 {
-			dt = never
-		}
-	}
-	if dt > animState.lagThreshold {
-		dt = animState.lagAdjusted // Smooth stalls to avoid a jump in playback.
-	}
-	animState.lastNow = now
-	animState.ticked = true
-	if dt > 0 && animState.timeScale != 1 {
-		ns := float64(dt)*animState.timeScale + animState.fraction
-		if ns >= float64(never) {
-			animState.rootTime = never
-
-			return
-		}
-		whole := math.Round(ns)
-		animState.fraction = ns - whole
-		dt = time.Duration(whole)
-	}
-	animState.rootTime = addTime(animState.rootTime, dt)
-}
-
-// Active reports whether the global timeline needs another frame.
+// Active reports whether the standalone timeline needs another frame.
 func Active() bool {
-	return ActiveFor(nil)
+	return standalone.Active()
+}
+
+// Active reports whether this player needs another frame.
+func (p *Player) Active() bool {
+	return p.activeFor(nil)
 }
 
 // ActiveFor reports whether any visible playback targets match accept; nil accepts all targets.
 func ActiveFor(accept func(Target) bool) bool {
-	for _, m := range animState.run {
-		if !m.visible(nil) {
-			// Layout may hide the last target after Tick, just before the host sleeps.
-			m.suspended = true
-
-			continue
-		}
-		if !m.paused && (accept == nil || m.visible(accept)) {
-			return true
-		}
-	}
-
-	return false
+	return standalone.activeFor(accept)
 }
 
 func (m *Motion) visible(accept func(Target) bool) bool {
@@ -165,54 +109,84 @@ func (m *Motion) suspendHidden(now time.Duration) bool {
 
 // SetClock installs a function that returns the current time.
 func SetClock(now func() time.Duration) {
-	animState.clock = now
+	standalone.SetClock(now)
+}
+
+// SetClock installs a function that returns the current time.
+func (p *Player) SetClock(now func() time.Duration) {
+	p.clock = now
 }
 
 // SetHostClock selects whether the host drives animation ticks.
 func SetHostClock(on bool) {
-	animState.hostClock = on
+	standalone.SetHostClock(on)
+}
+
+// SetHostClock selects whether the host drives animation ticks.
+func (p *Player) SetHostClock(on bool) {
+	p.hostClock = on
 }
 
 // HostClock reports whether the host drives animation ticks.
 func HostClock() bool {
-	return animState.hostClock
+	return standalone.HostClock()
+}
+
+// HostClock reports whether the host drives animation ticks.
+func (p *Player) HostClock() bool {
+	return p.hostClock
 }
 
 // SetReducedMotion sets the global preference for reduced motion.
 func SetReducedMotion(on bool) {
-	animState.reduced = on
+	reduced.Store(on)
 }
 
 // ReducedMotion reports whether reduced motion is requested.
 func ReducedMotion() bool {
-	return animState.reduced
+	return reduced.Load()
 }
 
-// SetTimeScale sets the global playback multiplier, ignoring nonpositive values.
+// SetTimeScale sets the standalone playback multiplier, ignoring nonpositive values.
 func SetTimeScale(scale float64) {
+	standalone.SetTimeScale(scale)
+}
+
+// SetTimeScale sets the player playback multiplier, ignoring nonpositive values.
+func (p *Player) SetTimeScale(scale float64) {
 	if scale > 0.0 {
-		animState.timeScale = scale
+		p.timeScale = scale
 	}
 }
 
 // SetLagSmoothing substitutes adjusted for gaps above threshold; nonpositive thresholds disable it.
 func SetLagSmoothing(threshold, adjusted time.Duration) {
+	standalone.SetLagSmoothing(threshold, adjusted)
+}
+
+// SetLagSmoothing substitutes adjusted for gaps above threshold; nonpositive thresholds disable it.
+func (p *Player) SetLagSmoothing(threshold, adjusted time.Duration) {
 	if threshold > 0 {
-		animState.lagThreshold = threshold
+		p.lagThreshold = threshold
 	} else {
-		animState.lagThreshold = never
+		p.lagThreshold = never
 	}
-	animState.lagAdjusted = max(0, adjusted)
+	p.lagAdjusted = max(0, adjusted)
 }
 
 // SetWake installs the callback that requests a frame when playback starts or resumes.
 func SetWake(wake func()) {
-	animState.wake = wake
+	standalone.SetWake(wake)
+}
+
+// SetWake installs the callback that requests a frame when playback starts or resumes.
+func (p *Player) SetWake(wake func()) {
+	p.wake = wake
 }
 
 func wake(m *Motion) {
-	if animState.wake != nil && !m.paused {
-		animState.wake()
+	if m.player.wake != nil && !m.paused {
+		m.player.wake()
 	}
 }
 
@@ -250,55 +224,139 @@ func KillTarget(obj Target, prop int) {
 	if obj == nil {
 		return
 	}
-	e := objFind(obj)
+	targetPlayer(obj).KillTarget(obj, prop)
+}
+
+// KillTarget stops this player's tracks even after the target has moved to another owner.
+func (p *Player) KillTarget(obj Target, prop int) {
+	obj = targetOwner(obj)
+	e := p.objs[obj]
 	if e == nil {
 		return
 	}
 
-	for c := e.head; c != nil; {
-		next := c.onext
-		c.Retain() // stopping its last track lets go of the timeline's hold
+	// Cleanup callbacks may unlink other motions on this target.
+	var pending []*Motion
+
+	for c := e.head; c != nil; c = c.onext {
+		c.Retain()
+		pending = append(pending, c)
+	}
+
+	for _, c := range pending {
 		killTween(c, obj, prop)
 		c.Release()
-		c = next
 	}
 }
 
-func motionExit() {
-	if animState.root != nil {
-		for len(animState.run) > 0 { // every one leaves, killed or not
-			m := animState.run[len(animState.run)-1]
+// Adopt moves a detached player's timelines to this clock, preserving elapsed time.
+func (p *Player) Adopt(src *Player) {
+	if src == nil || p == src {
+		return
+	}
+
+	for _, m := range src.run {
+		m.anchorParent = addTime(p.rootTime, m.anchorParent-src.rootTime)
+		m.lastTick = p.rootTime
+		linkChild(p.animRoot(), m)
+	}
+
+	for m := range src.live {
+		m.player = p
+		m.stamp = 0
+		p.live[m] = struct{}{}
+	}
+
+	maps.Copy(p.objs, src.objs)
+	maps.Copy(p.drivers, src.drivers)
+
+	src.run = nil
+	clear(src.live)
+	clear(src.objs)
+	clear(src.drivers)
+	src.root.Release()
+	src.root = nil
+}
+
+// Reset stops playback and invalidates retained handles, including completed timelines.
+func (p *Player) Reset() {
+	if p.root != nil {
+		for len(p.run) > 0 { // every one leaves, killed or not
+			m := p.run[len(p.run)-1]
 			m.Retain()
 			m.Kill()
-			if m.parent == animState.root {
+			if m.parent == p.root {
 				detach(m)
 			}
 			m.Release()
 		}
-		animState.root.Release()
-		animState.root = nil
+		p.root.Release()
+		p.root = nil
 	}
-	animState.run = nil
-	animState.drivers = make(map[driverKey]*driver)
-	// motions still held keep no stale links
-	for _, e := range animState.objs {
-		for c := e.head; c != nil; {
-			next := c.onext
-			c.oprev, c.onext = nil, nil
-			c.olinked = false
-			c = next
-		}
+
+	p.run = nil
+	for m := range p.live {
+		m.killed = true
+		m.oprev, m.onext = nil, nil
+		m.olinked = false
 	}
-	animState.objs = make(map[Target]*objEntry)
-	animState.rootTime, animState.lastNow = 0, 0
-	animState.fraction = 0
-	animState.ticked = false
-	animState.inTick = false
+	clear(p.live)
+	clear(p.drivers)
+	clear(p.objs)
+	p.rootTime, p.lastNow = 0, 0
+	p.fraction = 0
+	p.ticked = false
+	p.inTick = false
 }
 
 // Exit stops playback and clears the animation pools.
 func Exit() {
-	motionExit()
+	standalone.Reset()
 	easeExit()
 	valueExit()
+}
+
+func (p *Player) advanceClock(now time.Duration) {
+	var dt time.Duration
+	if p.ticked {
+		dt = now - p.lastNow
+		if now <= p.lastNow {
+			dt = 0
+		} else if dt < 0 {
+			dt = never
+		}
+	}
+	if dt > p.lagThreshold {
+		dt = p.lagAdjusted // Smooth stalls to avoid a jump in playback.
+	}
+	p.lastNow = now
+	p.ticked = true
+	if dt > 0 && p.timeScale != 1 {
+		ns := float64(dt)*p.timeScale + p.fraction
+		if ns >= float64(never) {
+			p.rootTime = never
+
+			return
+		}
+		whole := math.Round(ns)
+		p.fraction = ns - whole
+		dt = time.Duration(whole)
+	}
+	p.rootTime = addTime(p.rootTime, dt)
+}
+
+func (p *Player) activeFor(accept func(Target) bool) bool {
+	for _, m := range p.run {
+		if !m.visible(nil) {
+			// Layout may hide the last target after Tick, just before the host sleeps.
+			m.suspended = true
+
+			continue
+		}
+		if !m.paused && (accept == nil || m.visible(accept)) {
+			return true
+		}
+	}
+
+	return false
 }

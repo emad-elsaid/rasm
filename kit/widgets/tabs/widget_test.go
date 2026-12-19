@@ -41,8 +41,6 @@ func init() {
 
 func TestTabs_Arrange(t *testing.T) {
 	t.Run("HiddenLoopSleepsAndResumes", func(t *testing.T) {
-		anim.Exit()
-		t.Cleanup(anim.Exit)
 		child := labelNode("animated")
 		tabs := New([]Tab{
 			{Title: "Still", Page: labelNode("static")},
@@ -64,8 +62,8 @@ func TestTabs_Arrange(t *testing.T) {
 		s.Click(width+10, 5, 0)
 		s.Frame()
 		require.True(t, s.Ctx.Animating())
-		anim.Tick(0)
-		anim.Tick(100 * time.Millisecond)
+		s.Ctx.Playback.Tick(0)
+		s.Ctx.Playback.Tick(100 * time.Millisecond)
 		require.InDelta(t, 1.1, child.Weight, 1e-5)
 
 		s.Click(5, 5, 0)
@@ -74,9 +72,9 @@ func TestTabs_Arrange(t *testing.T) {
 		s.Click(width+10, 5, 0)
 		s.Frame()
 		require.True(t, s.Ctx.Animating())
-		anim.Tick(400 * time.Millisecond)
+		s.Ctx.Playback.Tick(400 * time.Millisecond)
 		require.InDelta(t, 1.1, child.Weight, 1e-5)
-		anim.Tick(500 * time.Millisecond)
+		s.Ctx.Playback.Tick(500 * time.Millisecond)
 		require.InDelta(t, 1.2, child.Weight, 1e-5)
 	})
 

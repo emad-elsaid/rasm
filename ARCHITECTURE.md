@@ -8,6 +8,7 @@ The [original port record](docs/history/port.md) is historical; no external chec
 
 - Applications: `kit/app` owns the window lifecycle. Compose concrete `kit/widgets/*` values.
 - Extensions: embed `kit.Base`, bind components with `kit.InitBase`, and implement the capabilities you need.
+- Ownership: roots and headers must be detached before mounting. Each context drives its own `anim.Player` and wakes only its host. External loop drivers defer `App.Close` until after the loop returns.
 - Engine integrations: use `kit.Context`, `kit.Host`, `kit.Renderer` and `gpu.Sink` directly.
 - Text interaction: each `kit.Context` routes input and painting to its private `textInteraction`. It owns selection controls, edit commands, clipboard access and IME synchronization. Editors own text and geometry; hosts provide platform services.
 - Android: `kit/host/android` runs `App.Run` inside an ARM64 NativeActivity. The [demo](experiments/android/README.md) packages the experimental bootstrap.

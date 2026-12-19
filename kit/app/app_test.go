@@ -621,6 +621,23 @@ func TestApp_RunFor(t *testing.T) {
 }
 
 func TestApp_Close(t *testing.T) {
+	t.Run("ExternalLoop", func(t *testing.T) {
+		w := &loopWindow{}
+		a := newFakeApp(w)
+		a.Render(100, 100, true)
+		released := 0
+		a.Ctx.OnFree(func() { released++ })
+		win, err := a.Open()
+		require.NoError(t, err)
+		w.onRun = a.Close
+		win.Run()
+		a.Close()
+		a.Close()
+		require.Equal(t, 1, w.quits)
+		require.Equal(t, 1, w.frees)
+		require.Equal(t, 1, released)
+	})
+
 	w := &loopWindow{}
 	a := newFakeApp(w)
 	_, err := a.Open()
@@ -705,6 +722,10 @@ func TestApp_Render(t *testing.T) {
 	a := app.NewApp("headless", btn)
 	defer a.Close()
 	require.Same(t, btn, a.Add(btn, nil)) // already a child: still returned
+	other := app.NewApp("other")
+	defer other.Close()
+	require.Same(t, btn, a.Add(other.Root, btn))
+	require.Nil(t, other.Root.Parent)
 	require.Same(t, a.Root, a.Add())
 	require.Same(t, a.Root, a.Add(column.New(column.Opt{}).BaseWidget(), column.New(column.Opt{}).BaseWidget()))
 	pressed := 0

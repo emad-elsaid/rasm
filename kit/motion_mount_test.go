@@ -81,13 +81,11 @@ func TestMotionTrack(t *testing.T) {
 
 func tickedValue(t *testing.T, start float64, m *Motion, at time.Duration) float64 {
 	t.Helper()
-	anim.Exit()
-	t.Cleanup(anim.Exit)
 	n := newTestScalar()
 	n.Value = start
 	mountMotion(n.BaseWidget(), m)
-	anim.Tick(0)
-	anim.Tick(at)
+	n.AnimationPlayer().Tick(0)
+	n.AnimationPlayer().Tick(at)
 
 	return n.Value
 }

@@ -132,9 +132,10 @@ type Base struct {
 	Parent *Base
 	Kids   []*Base
 
-	CtxRoot *Context // set on a context's root
-	handler *handler
-	frame   *frameState
+	CtxRoot  *Context // set on a context's root
+	handler  *handler
+	frame    *frameState
+	detached *anim.Player
 
 	X, Y, W, H                  int
 	Shown                       Rect // where the last layout put it (empty: not shown)
@@ -328,7 +329,7 @@ func (parent *Base) AddAt(w Widget, index int) bool {
 		return false
 	}
 	child := constructedBase(w)
-	if child == nil || child == parent {
+	if child == nil || child == parent || child.CtxRoot != nil {
 		return false
 	}
 	if parent.Parent.IsWithin(child) {
@@ -345,7 +346,10 @@ func (parent *Base) AddAt(w Widget, index int) bool {
 	}
 	if child.Parent != nil {
 		// keep alive across the move
-		child.Parent.Remove(child)
+		nodeDetach(child, parent.Ctx())
+		if child.Parent != nil || child.CtxRoot != nil || parent.IsWithin(child) {
+			return false
+		}
 	}
 	if index < 0 || index > len(parent.Kids) {
 		index = len(parent.Kids)
@@ -354,6 +358,9 @@ func (parent *Base) AddAt(w Widget, index int) bool {
 	copy(parent.Kids[index+1:], parent.Kids[index:])
 	parent.Kids[index] = child
 	child.Parent = parent
+	if ctx := parent.Ctx(); ctx != nil {
+		ctx.mountMotions(child)
+	}
 	Relayout(parent)
 
 	return true
@@ -369,7 +376,7 @@ func (parent *Base) Remove(w Widget) {
 		return
 	}
 	// A change handler called by the detach hook may free the child.
-	nodeDetach(child)
+	nodeDetach(child, nil)
 }
 
 // Move reorders a child within its parent without interrupting focus or text editing.
@@ -444,7 +451,7 @@ func (n *Base) Child(i int) Widget {
 }
 
 // Run the detach hook while still attached, then clear interaction state and redraw the old bounds.
-func nodeDetach(child *Base) {
+func nodeDetach(child *Base, next *Context) {
 	p := child.Parent
 	if p == nil {
 		return
@@ -452,17 +459,27 @@ func nodeDetach(child *Base) {
 	if c, ok := p.Widget.(ChildDetacher); ok {
 		c.Detach(child)
 	}
-	if ctx := child.Ctx(); ctx != nil {
+	if child.Parent != p {
+		return
+	}
+	ctx := child.Ctx()
+	if ctx != nil {
 		ctx.dropLift(child) // the dragging panel itself left
 		ctx.forget(child)
 		ctx.damageForget(child, nodeInPopup(p)) // what it showed goes
 		Relayout(p)
+	}
+	if child.Parent != p {
+		return
 	}
 	if i := slices.Index(p.Kids, child); i >= 0 {
 		p.Kids = slices.Delete(p.Kids, i, i+1)
 	}
 	child.Parent = nil
 	child.layoutHidden = false
+	if ctx != nil && ctx != next {
+		ctx.stopTreeMotions(child)
+	}
 	if c, ok := p.Widget.(DetachObserver); ok {
 		c.Detached(child)
 	}
@@ -492,12 +509,11 @@ func (n *Base) Free() {
 		return
 	}
 	ctx := n.Ctx()
-	anim.KillTarget(n, -1)
 	if hooks := a11yHooks.Load(); hooks != nil && hooks.NodeFree != nil {
 		hooks.NodeFree(n)
 	}
 	if n.Parent != nil {
-		nodeDetach(n)
+		nodeDetach(n, nil)
 	} else if ctx != nil {
 		ctx.forget(n) // parentless: nodeDetach's forget would be skipped
 	}
@@ -517,6 +533,11 @@ func (n *Base) Free() {
 			ctx.Request()
 		}
 		n.CtxRoot = nil
+		ctx.stopTreeMotions(n)
+	}
+	if n.detached != nil {
+		n.detached.Reset()
+		n.detached = nil
 	}
 	kids := append([]*Base(nil), n.Kids...)
 	n.Kids = nil

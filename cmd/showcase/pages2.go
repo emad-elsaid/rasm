@@ -466,7 +466,7 @@ func (d *demo) motionControls() kit.Widget {
 				case "2×":
 					scale = 2
 				}
-				anim.SetTimeScale(scale)
+				pulse.AnimationPlayer().SetTimeScale(scale)
 				d.flash("animation time scale → %s", v)
 			},
 		}),

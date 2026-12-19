@@ -111,15 +111,13 @@ func TestNew(t *testing.T) {
 	}
 
 	t.Run("BadgeWeightAnimation", func(t *testing.T) {
-		anim.Exit()
-		t.Cleanup(anim.Exit)
 		animated := badge.New("animated", badge.Opt{
 			Initial:    map[int]any{kit.PropWeight: 0.0},
 			Animate:    map[int]any{kit.PropWeight: 2.0},
 			Transition: map[string]any{"duration": time.Second, "ease": "linear"},
 		})
-		anim.Tick(0)
-		anim.Tick(250 * time.Millisecond)
+		animated.AnimationPlayer().Tick(0)
+		animated.AnimationPlayer().Tick(250 * time.Millisecond)
 		require.InDelta(t, 0.5, animated.Weight, 1e-4)
 	})
 }

@@ -325,8 +325,9 @@ wg.Wait()
 ```
 
 Run those tests under `go test -race`. A single context must stay on one
-goroutine. Shared caches (fonts, icons, images, the animation clock) are
-synchronized internally.
+goroutine. Each context owns its motion clock. Use `ctx.Playback.Tick(elapsed)`
+to advance widget tweens in virtual time. Shared font, icon and image caches
+are synchronized internally.
 
 ## Fuzzing
 

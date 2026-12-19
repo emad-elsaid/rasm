@@ -156,10 +156,22 @@ clock explicitly.
 Node animations use a context-local clock, defaulting to kit time. Override it
 with `ctx.SetAnimationClock(func() time.Duration { return elapsed })`; passing `nil`
 restores kit time. Switching clocks rebases running node animations, preserving
-their progress. This does not affect the `kit/anim` package's motion clock:
-`anim.SetClock(now)` changes that package's process-wide clock. Use `time.Duration`
+their progress. Widget tweens run on `ctx.Playback`. Use `time.Duration`
 for `duration`, `delay`, `repeat_delay`, `visual_duration` and `time_constant`
 in transition maps.
+
+`anim.Tween` selects the widget's player automatically. A detached widget
+has its own clock (`node.AnimationPlayer()`); mounting transfers its running
+motions to the context. Moving directly between parents in the same context
+preserves playback. Removing a widget or moving it to another context stops
+its old tweens. Create grouped animations with `ctx.Playback.Timeline(vars)`
+after mounting the widgets. `Add` returns -1 for a child on another player.
+
+For manual timing, set `ctx.Playback.SetHostClock(true)` and call
+`ctx.Playback.Tick(elapsed)` on the UI goroutine. The package functions
+`anim.Tick`, `anim.Timeline` and `anim.SetClock` operate on the standalone
+player for targets without `AnimationPlayer()`. Drive that player on one
+goroutine; rendering a window advances only its own player.
 
 For lower-level control, import `github.com/emad-elsaid/bui-go/kit/anim`.
 Nodes implement `anim.Target`, so a tween takes the node directly. This

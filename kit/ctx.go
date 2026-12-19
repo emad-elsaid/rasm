@@ -14,6 +14,7 @@ import (
 
 // Context binds a widget tree to a host and tracks input and rendering state.
 type Context struct {
+	Playback  *anim.Player // animation timelines owned by this context
 	images    *ImageCache
 	Trace     *Trace // optional synchronous diagnostics on the UI thread
 	Opaque    bool   // the root paints every pixel of its frame
@@ -225,15 +226,14 @@ func snapshotContexts() []*Context {
 	return append([]*Context(nil), contexts...)
 }
 
-var (
-	animClockSet bool
-	animWakeSet  bool
-)
-
-// NewContext binds the root widget to a new context.
+// NewContext binds a detached root; an already mounted widget leaves the context empty.
 func NewContext(w Widget) *Context {
 	root := constructedBase(w)
+	if root != nil && (root.Parent != nil || root.CtxRoot != nil) {
+		root = nil
+	}
 	ctx := &Context{
+		Playback:    anim.NewPlayer(),
 		Root:        root,
 		Cursor:      CursorDefault,
 		LayoutDirty: true,
@@ -243,24 +243,15 @@ func NewContext(w Widget) *Context {
 		themeSeen:   int32(ThemeGen()),
 	}
 	ctx.handlers.Store(new(eventHandlers))
+	ctx.Playback.SetClock(ctx.Now)
+	ctx.Playback.SetWake(ctx.Request)
 	if root != nil {
 		root.CtxRoot = ctx
+		ctx.mountMotions(root)
 	}
 	touchInit(&ctx.touch)
 	themeEnvInit()
 	contextsMu.Lock()
-	if !animClockSet {
-		anim.SetClock(Now)
-		animClockSet = true
-	}
-	if !animWakeSet { // one global wake requests every live context
-		anim.SetWake(func() {
-			for _, c := range snapshotContexts() {
-				c.Request()
-			}
-		})
-		animWakeSet = true
-	}
 	contexts = append(contexts, ctx)
 	contextsMu.Unlock()
 
@@ -326,12 +317,15 @@ func (ctx *Context) Free() {
 		}
 	}
 	contextsMu.Unlock()
+	if ctx.Playback != nil {
+		ctx.Playback.SetWake(nil)
+		ctx.Playback.SetClock(nil)
+		ctx.Playback.Reset()
+	}
 	if ctx.Root != nil && ctx.Root.CtxRoot == ctx {
-		stopTreeMotions(ctx.Root)
 		ctx.Root.CtxRoot = nil
 	}
 	if header := ctx.Header(); header != nil && header.CtxRoot == ctx {
-		stopTreeMotions(header)
 		header.CtxRoot = nil
 	}
 	ctx.Root = nil
@@ -339,14 +333,6 @@ func (ctx *Context) Free() {
 	ctx.viewport.header = nil
 	ctx.Popups = nil
 	ctx.clear()
-}
-
-func stopTreeMotions(n *Base) {
-	anim.KillTarget(n, -1)
-
-	for _, child := range n.Kids {
-		stopTreeMotions(child)
-	}
 }
 
 // HitAt returns the widget under a window point, checking popups first.
@@ -364,17 +350,28 @@ func (ctx *Context) HeaderHeight() int {
 	return ctx.viewport.headerH
 }
 
-// SetHeader places a header above the root or removes it when w is nil.
+// SetHeader installs a detached header, ignores mounted widgets and removes the header for nil.
 func (ctx *Context) SetHeader(w Widget) {
 	header := constructedBase(w)
-	if old := ctx.Header(); old != nil {
-		old.CtxRoot = nil
+	old := ctx.Header()
+	if header == old || (header != nil && (header.Parent != nil || header.CtxRoot != nil)) {
+		return
 	}
 	ctx.viewport.header = header
 	if header != nil {
 		header.CtxRoot = ctx
+		ctx.mountMotions(header)
+	}
+	if old != nil {
+		ctx.dropLift(old)
+		ctx.forget(old)
+		ctx.damageForget(old, false)
+		old.CtxRoot = nil
+		ctx.stopTreeMotions(old)
 	}
 	ctx.LayoutDirty = true
+	ctx.FullDirty = true
+	ctx.Request()
 }
 
 // Deliver routes an event and reports whether a registered context handler handled its kind.

@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/emad-elsaid/bui-go/kit/anim"
-
 	"github.com/emad-elsaid/bui-go/gpu"
 )
 
@@ -53,8 +51,8 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) int {
 	r, w, h := frame.raster, frame.width, frame.height
 	if !ctx.virtualTime() {
 		tickImages(ctx)
-		if !anim.HostClock() {
-			anim.Tick(Now())
+		if ctx.Playback != nil && !ctx.Playback.HostClock() {
+			ctx.Playback.Tick(ctx.Now())
 		}
 	}
 	ctx.flushImageDamage()

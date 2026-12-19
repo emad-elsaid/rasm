@@ -83,7 +83,7 @@ func NewAppWith(title string, size [2]int, o AppOpts, children ...kit.Widget) *A
 	return app
 }
 
-// Add appends children; a single child is returned, otherwise the root.
+// Add returns the single accepted child or the root if zero or multiple children were accepted.
 func (a *App) Add(children ...kit.Widget) kit.Widget {
 	if a == nil || a.Root == nil {
 		return nil
@@ -92,14 +92,13 @@ func (a *App) Add(children ...kit.Widget) kit.Widget {
 	added := 0
 
 	for _, c := range children {
-		if kit.BaseOf(c) == nil {
+		if !a.Root.Add(c) {
 			continue
 		}
 		if first == nil {
 			first = c
 		}
 		added++
-		a.Root.Add(c)
 	}
 	if added == 0 {
 		return a.Root // Add with no children returns the root
@@ -288,14 +287,16 @@ func (a *App) RunFor(d time.Duration) error {
 	return nil
 }
 
-// Close closes the window, stops event delivery and frees the context.
-// It is idempotent.
+// Close requests shutdown during a loop; external loop drivers must call Close again after it returns.
 func (a *App) Close() {
-	if a == nil || a.closed {
+	if a == nil || (a.closed && !a.pendingClose) {
 		return
 	}
 	a.closed = true
 	if a.Window != nil && a.Window.Running() {
+		if a.pendingClose {
+			return
+		}
 		a.pendingClose = true // free after the loop unwinds
 		a.Window.Quit()
 

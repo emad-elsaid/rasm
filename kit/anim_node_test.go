@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit/anim"
 	"github.com/stretchr/testify/require"
 )
@@ -90,29 +91,105 @@ func TestBase_AnimationValue(t *testing.T) {
 }
 
 func TestMountMotion(t *testing.T) {
-	anim.Exit()
-	t.Cleanup(anim.Exit)
 	n := newTestStack()
 	m := &Motion{
 		Initial: map[int]any{anim.PropColor: "#ffffff"},
 		Animate: map[int]any{PropFactor: []int{0, 1, 0}},
 	}
 	mountMotion(n.BaseWidget(), m)
-	require.False(t, anim.Active())
+	require.False(t, n.AnimationPlayer().Active())
 
 	m.Animate[PropWeight] = 3
 	mountMotion(n.BaseWidget(), m)
-	require.True(t, anim.Active())
-	anim.Tick(0)
-	anim.Tick(350 * time.Millisecond)
+	require.True(t, n.AnimationPlayer().Active())
+	n.AnimationPlayer().Tick(0)
+	n.AnimationPlayer().Tick(350 * time.Millisecond)
 	require.Equal(t, float32(3), n.Weight, "unsupported keyframes must not extend the default duration")
 }
 
 func TestBase_AnimationTarget(t *testing.T) {
-	t.Run("ContextFreeStopsOwnedMotions", func(t *testing.T) {
-		anim.Exit()
-		t.Cleanup(anim.Exit)
+	tracks := []anim.Track{{Prop: PropWeight, N: 1, NKeys: 2, Values: []float32{1, 3}}}
+	t.Run("FreeCancelsCleanupPlayback", func(t *testing.T) {
+		child := newTestStack()
+		ctx := NewContext(newTestStack(child))
+		defer ctx.Free()
+		v := anim.DefaultMotionVars()
+		v.Cleanup = func() {
+			anim.Tween(child, tracks, nil).Release()
+		}
+		anim.Tween(child, tracks, &v).Release()
+		child.Free()
+		require.False(t, child.AnimationPlayer().Active())
+	})
 
+	t.Run("CleanupKillsNextMotion", func(t *testing.T) {
+		child := newTestStack()
+		a := NewContext(newTestStack(child))
+		defer a.Free()
+		b := NewContext(newTestStack())
+		defer b.Free()
+		anim.Tween(child, tracks, nil).Release()
+		middle := anim.Tween(child, tracks, nil)
+		defer middle.Release()
+		v := anim.DefaultMotionVars()
+		v.Cleanup = middle.Kill
+		anim.Tween(child, tracks, &v).Release()
+		require.True(t, b.Root.Add(child))
+		require.False(t, a.Playback.Active())
+	})
+
+	t.Run("CleanupStartsMotionDuringMove", func(t *testing.T) {
+		child := newTestStack()
+		a := NewContext(newTestStack(child))
+		defer a.Free()
+		b := NewContext(newTestStack())
+		defer b.Free()
+		v := anim.DefaultMotionVars()
+		v.Cleanup = func() {
+			anim.Tween(child, tracks, nil).Release()
+		}
+		anim.Tween(child, tracks, &v).Release()
+		require.True(t, b.Root.Add(child))
+		require.False(t, a.Playback.Active())
+		require.True(t, b.Playback.Active())
+	})
+
+	t.Run("CompletedHandleAfterFree", func(t *testing.T) {
+		w := newTestStack()
+		ctx := NewContext(w)
+		ctx.Playback.SetClock(nil)
+		m := anim.Tween(w, tracks, nil)
+		defer m.Release()
+		ctx.Playback.Tick(0)
+		ctx.Playback.Tick(500 * time.Millisecond)
+		require.False(t, ctx.Playback.Active())
+		ctx.Free()
+		other := NewContext(w)
+		defer other.Free()
+		w.Weight = 7
+		m.Restart()
+		require.Equal(t, float32(7), w.Weight)
+	})
+
+	t.Run("MountCompletedTimeline", func(t *testing.T) {
+		w := newTestStack()
+		player := w.AnimationPlayer()
+		tl := player.Timeline(nil)
+		defer tl.Release()
+		m := anim.Tween(w, tracks, nil)
+		tl.Add(m, "0")
+		m.Release()
+		player.Tick(0)
+		player.Tick(500 * time.Millisecond)
+		require.False(t, player.Active())
+		ctx := NewContext(w)
+		defer ctx.Free()
+		tl.Restart()
+		require.True(t, ctx.Playback.Active())
+		require.False(t, player.Active())
+	})
+
+	t.Run("ContextFreeStopsOwnedMotions", func(t *testing.T) {
 		for _, header := range []bool{false, true} {
 			child := newTestStack()
 			root := newTestStack(child)
@@ -122,45 +199,39 @@ func TestBase_AnimationTarget(t *testing.T) {
 				ctx.SetHeader(newTestStack(child))
 			}
 			Opt{Animate: map[int]any{PropWeight: 3}}.Apply(child)
-			require.True(t, anim.Active())
+			require.True(t, ctx.Playback.Active())
 			ctx.Free()
-			require.False(t, anim.Active())
+			require.False(t, ctx.Playback.Active())
 		}
 	})
 
 	t.Run("FreeStopsConcreteWidgetMotion", func(t *testing.T) {
-		anim.Exit()
-		t.Cleanup(anim.Exit)
 		w := newTestScalar()
 		tracks := []anim.Track{{Prop: PropFactor, N: 1, NKeys: 2, Values: []float32{0, 1}}}
 		anim.Tween(w, tracks, nil).Release()
-		require.True(t, anim.Active())
+		require.True(t, w.AnimationPlayer().Active())
 		w.Free()
-		require.False(t, anim.Active())
+		require.False(t, w.AnimationPlayer().Active())
 	})
 }
 
 func TestBase_MoveHandlers(t *testing.T) {
 	t.Run("MoveHandlersTransfersMotion", func(t *testing.T) {
-		anim.Exit()
-		t.Cleanup(anim.Exit)
 		src, dst := newTestStack(), newTestStack()
 		Opt{Animate: map[int]any{PropWeight: 3}}.Apply(src)
 		dst.MoveHandlers(src)
 		src.Free()
-		anim.Tick(0)
-		anim.Tick(350 * time.Millisecond)
+		dst.AnimationPlayer().Tick(0)
+		dst.AnimationPlayer().Tick(350 * time.Millisecond)
 		require.Equal(t, float32(3), dst.Weight)
 	})
 
 	t.Run("MoveHandlersClearsPreviousMotion", func(t *testing.T) {
-		anim.Exit()
-		t.Cleanup(anim.Exit)
 		dst := newTestStack()
 		Opt{Animate: map[int]any{PropWeight: 3}}.Apply(dst)
-		require.True(t, anim.Active())
+		require.True(t, dst.AnimationPlayer().Active())
 		dst.MoveHandlers(newTestStack())
-		require.False(t, anim.Active())
+		require.False(t, dst.AnimationPlayer().Active())
 	})
 }
 
@@ -171,9 +242,51 @@ func TestMotionColor(t *testing.T) {
 }
 
 func TestContext_Animating(t *testing.T) {
+	t.Run("OtherFrameCannotDriveCallbacks", func(t *testing.T) {
+		a := NewContext(newTestScalar())
+		defer a.Free()
+		b := NewContext(newTestStack())
+		defer b.Free()
+		r := gpu.NewRaster(100, 100)
+		calls := 0
+		v := anim.DefaultMotionVars()
+		v.Events = anim.EvMotionUpdate
+		v.On = func(*anim.Motion, int) { calls++ }
+		m := anim.Tween(a.Root, []anim.Track{{Prop: PropWeight, N: 1, NKeys: 2, Values: []float32{0, 1}}}, &v)
+		defer m.Release()
+		b.Render(r, 100, 100, true)
+		require.Zero(t, calls)
+		a.Render(r, 100, 100, true)
+		require.Positive(t, calls)
+	})
+
+	t.Run("IndependentPlayback", func(t *testing.T) {
+		run := func() {
+			ctx := NewContext(newTestScalar())
+			defer ctx.Free()
+			r := gpu.NewRaster(100, 100)
+
+			for range 8 {
+				m := anim.Tween(
+					ctx.Root,
+					[]anim.Track{{Prop: PropWeight, N: 1, NKeys: 2, Values: []float32{0, 1}}},
+					nil,
+				)
+				ctx.Render(r, 100, 100, true)
+				m.Kill()
+				m.Release()
+			}
+		}
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			run()
+		}()
+		run()
+		<-done
+	})
+
 	t.Run("OnlyVisibleOwnerNeedsFrames", func(t *testing.T) {
-		anim.Exit()
-		t.Cleanup(anim.Exit)
 		panel := newPropFixture()
 		panel.Meta.Flags |= ClsCollapsible
 		child := newTestScalar()
@@ -195,20 +308,19 @@ func TestContext_Animating(t *testing.T) {
 		require.True(t, ctx.Animating())
 	})
 
-	anim.Exit()
-	anim.SetLagSmoothing(0, 0)
-	anim.SetHostClock(false)
-	defer anim.SetHostClock(false)
-	ctx := NewContext(newTestStack())
 	n := newTestScalar()
+	ctx := NewContext(n)
+	defer ctx.Free()
+	ctx.Playback.SetLagSmoothing(0, 0)
+	ctx.Playback.SetClock(nil)
 	mv := anim.DefaultMotionVars()
 	mv.Duration = time.Second
 	mv.Ease, _ = anim.ParseEase("linear")
 	anim.Tween(n, []anim.Track{{Prop: anim.PropValue, N: 1, NKeys: 2, Values: []float32{0, 10}}}, &mv).Release()
 	require.True(t, ctx.Animating(), "an active tween keeps the host awake")
-	anim.Tick(0)
-	anim.Tick(time.Second)
-	anim.Tick(1010 * time.Millisecond)
+	ctx.Playback.Tick(0)
+	ctx.Playback.Tick(time.Second)
+	ctx.Playback.Tick(1010 * time.Millisecond)
 	require.Equal(t, 10.0, n.Value)
 	require.False(t, ctx.Animating())
 }
