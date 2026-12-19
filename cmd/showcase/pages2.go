@@ -88,11 +88,11 @@ func (d *demo) feedbackPage() kit.Widget {
 
 	meters := section("Meters", "Meter adds low/high/optimum thresholds, as HTML's meter element.",
 		drow(
-			label.New("low", label.Opt{Fixed: true, Color: dim()}),
+			label.New("low", label.Opt{Fixed: true, Muted: true}),
 			meter.New(0.22, meter.Opt{Low: new(0.33), High: new(0.66), Optimum: new(1.0)}),
 		),
 		drow(
-			label.New("high", label.Opt{Fixed: true, Color: dim()}),
+			label.New("high", label.Opt{Fixed: true, Muted: true}),
 			meter.New(0.88, meter.Opt{Low: new(0.33), High: new(0.66), Optimum: new(0.0)}),
 		),
 	)
@@ -101,10 +101,10 @@ func (d *demo) feedbackPage() kit.Widget {
 	hs := scrollbar.New(scrollbar.Opt{Horizontal: true, First: 0.25, Last: 0.75})
 	tall := separator.New(separator.Opt{Factor: new(5.0), Fixed: true})
 	bars := section("Scrollbars and separators", "The stand-alone Tk-style scrollbar reads First/Last fractions.",
-		drow(label.New("vertical", label.Opt{Fixed: true, Color: dim()}), vs, tall),
-		drow(label.New("horizontal", label.Opt{Fixed: true, Color: dim()}), hs),
+		drow(label.New("vertical", label.Opt{Fixed: true, Muted: true}), vs, tall),
+		drow(label.New("horizontal", label.Opt{Fixed: true, Muted: true}), hs),
 		separator.New(separator.Opt{Line: true}),
-		label.New("a line separator above", label.Opt{Color: dim()}),
+		label.New("a line separator above", label.Opt{Muted: true}),
 	)
 
 	return page("Bars, gauges and the small feedback primitives.", progress, meters, bars)
@@ -409,7 +409,7 @@ func easingBars() kit.Widget {
 	bars := make([]kit.Widget, 0, len(eases))
 	for _, name := range eases {
 		bars = append(bars, columnw.New(columnw.Opt{Spacing: new(4)},
-			label.New(name, label.Opt{Fixed: true, Color: dim()}),
+			label.New(name, label.Opt{Fixed: true, Muted: true}),
 			progressw.New(0, progressw.Opt{
 				Opt: tweenValue(0, 1, map[string]any{
 					"duration": 1800 * time.Millisecond, "repeat": -1, "yoyo": true, "ease": name,
@@ -479,7 +479,7 @@ func (d *demo) layoutPage() kit.Widget {
 	cells := make([]kit.Widget, 0, 6)
 	for i := range 6 {
 		cells = append(cells, box.New(box.Opt{Padding: 8},
-			label.New(fmt.Sprintf("cell %d", i+1), label.Opt{Color: dim()})))
+			label.New(fmt.Sprintf("cell %d", i+1), label.Opt{Muted: true})))
 	}
 	grid := section("Grid", "Columns fixes the count; tiles take equal width.",
 		gridw.New(gridw.Opt{Spacing: new(6), Columns: new(3)}, cells...),
@@ -497,11 +497,11 @@ func (d *demo) layoutPage() kit.Widget {
 
 	splitLeft := box.New(
 		box.Opt{Padding: 8},
-		label.New("left pane · 30%", label.Opt{Color: dim()}),
+		label.New("left pane · 30%", label.Opt{Muted: true}),
 	)
 	splitRight := box.New(
 		box.Opt{Padding: 8},
-		label.New("right pane · 70%", label.Opt{Color: dim()}),
+		label.New("right pane · 70%", label.Opt{Muted: true}),
 	)
 	split := splitw.New(splitLeft, splitRight, splitw.Opt{Factor: new(0.3), Spacing: new(0)})
 	split.SetHeight(4)
@@ -512,7 +512,7 @@ func (d *demo) layoutPage() kit.Widget {
 	rows := columnw.New(columnw.Opt{Spacing: new(2)})
 	for i := range 24 {
 		rows.Add(label.New(fmt.Sprintf("scroll row %02d · this viewport is 120 px tall", i+1),
-			label.Opt{Color: dim()}))
+			label.Opt{Muted: true}))
 	}
 	scroll := scrollw.New(rows, scrollw.Opt{Height: 120})
 	scrollPanel := section("Scroll view", "A fixed viewport over taller content; wheel over it.",
@@ -523,12 +523,12 @@ func (d *demo) layoutPage() kit.Widget {
 
 	open := panel.New(
 		"Open panel",
-		panel.Opt{}, label.New("This body can be folded from the header arrow.", label.Opt{Color: dim()}),
+		panel.Opt{}, label.New("This body can be folded from the header arrow.", label.Opt{Muted: true}),
 	)
 	closed := panel.New("Collapsed panel", panel.Opt{Collapsed: true},
 		label.New("You should not see this until you expand it.", label.Opt{}))
 	pinned := panel.New("Pinned panel", panel.Opt{Pinned: true},
-		label.New("Pinned panels stay visible in a sidebar.", label.Opt{Color: dim()}))
+		label.New("Pinned panels stay visible in a sidebar.", label.Opt{Muted: true}))
 	panels := section("Panels", "Collapse, expand and pin; the state is on the node.",
 		open, closed, pinned,
 	)
@@ -564,7 +564,7 @@ func (d *demo) menusPage() kit.Widget {
 		checkbox.New("Wireframe", true, checkbox.Opt{}),
 		slider.New("Size", 0.5, slider.Opt{}),
 		dropdown.New("Mode", []string{"Object", "Edit", "Sculpt"}, "Object", dropdown.Opt{}),
-		label.New("A popover body is a normal component tree.", label.Opt{Color: dim()}),
+		label.New("A popover body is a normal component tree.", label.Opt{Muted: true}),
 	)
 	pop := section("Popovers", "The button opens a floating body; everything inside is a normal component.",
 		fixedRow(popover, buttonw.New("Another popover", buttonw.Opt{Flat: true, OnClick: func() {
@@ -645,7 +645,7 @@ func (d *demo) menuBar() kit.Widget {
 	}, menubutton.Opt{})
 
 	bar := menubar.New(menubar.Opt{Right: []kit.Widget{
-		label.New("right side of the bar", label.Opt{Fixed: true, Color: dim()}),
+		label.New("right side of the bar", label.Opt{Fixed: true, Muted: true}),
 	}}, fileMenu, editMenu)
 	menus := section(
 		"Menu bar",
@@ -659,7 +659,7 @@ func (d *demo) menuBar() kit.Widget {
 func (d *demo) contextMenu() kit.Widget {
 	ctxBox := box.New(box.Opt{Spacing: new(4), Padding: 10, Events: true},
 		label.New("Right-click me", label.Opt{Bold: true}),
-		label.New("A context menu from a raw press event.", label.Opt{Color: dim()}),
+		label.New("A context menu from a raw press event.", label.Opt{Muted: true}),
 	)
 	kit.On(ctxBox, kit.Handlers{Press: func(_ kit.Widget, mods, button, x, y int) {
 		if button != 3 {
@@ -703,7 +703,7 @@ func (d *demo) screenPage() kit.Widget {
 			}}),
 			label.New(
 				fmt.Sprintf("layout: %s", screenView.Layout()),
-				label.Opt{Color: dim()},
+				label.Opt{Muted: true},
 			),
 		),
 	)
@@ -718,7 +718,7 @@ func (d *demo) screenPage() kit.Widget {
 func (d *demo) splitScreen() *screen.Screen {
 	viewport := columnw.New(columnw.Opt{Spacing: new(6)},
 		label.New("3D viewport content", label.Opt{Bold: true}),
-		label.New("(custom area body)", label.Opt{Color: dim()}),
+		label.New("(custom area body)", label.Opt{Muted: true}),
 		progressw.New(0.4, progressw.Opt{Text: "a widget in an area"}),
 	)
 	sidebar := sidebarw.New(sidebarw.Opt{}, []kit.Widget{

@@ -26,17 +26,16 @@ import (
 type inkCheck struct {
 	name string
 	rect kit.Rect
-	min  int
+	ink  [4]uint8
 	need int
 }
 
-func brightCount(r *gpu.Raster, rect kit.Rect, threshold int) int {
+func inkCount(r *gpu.Raster, rect kit.Rect, ink [4]uint8) int {
 	count := 0
 
 	for y := rect.Ymin; y < rect.Ymax; y++ {
 		for x := rect.Xmin; x < rect.Xmax; x++ {
-			pr, pg, pb := demoutil.RGB(demoutil.Px(r, x, y))
-			if pr >= threshold && pg >= threshold && pb >= threshold {
+			if demoutil.Near(demoutil.Px(r, x, y), ink, 70) {
 				count++
 			}
 		}
@@ -117,11 +116,6 @@ func run(timeout time.Duration, dump, dirFlag string) int {
 	}
 
 	kit.SetAnimations(false)
-	if err := kit.SetTheme("dark"); err != nil {
-		fmt.Fprintln(os.Stderr, "filedemo:", err)
-
-		return 1
-	}
 
 	dir := dirFlag
 	sample := dir == ""
@@ -313,9 +307,10 @@ func checkInk(
 	if pathNode == nil {
 		return false, fmt.Errorf("filedemo: path field not found")
 	}
+	th := kit.ActiveTheme()
 	inkChecks := []inkCheck{
-		{"path ink", kit.R(pathNode.X, pathNode.Y, pathNode.W, pathNode.H), 150, 20},
-		{"side ink", kit.R(fb.X, fb.Y, int(10*float32(u)), fb.H), 150, 40},
+		{"path ink", kit.R(pathNode.X, pathNode.Y, pathNode.W, pathNode.H), th.Textfield.Text, 20},
+		{"side ink", kit.R(fb.X, fb.Y, int(10*float32(u)), fb.H), th.Text, 40},
 	}
 	if sample {
 		borderX := int(0.4 * float32(u))
@@ -327,18 +322,18 @@ func checkInk(
 		nameW := tileW - dateW - sizeW
 		dateX := list.X + nameW
 		sizeX := list.X + nameW + dateW
-		sel := list.RowRect(2)
+		y, h := list.RowRect(2).Ymin+2, tileH-4
 		inkChecks = append(inkChecks,
-			inkCheck{"date ink", kit.R(dateX+colPad, sel.Ymin, dateW-2*colPad, tileH), 150, 20},
-			inkCheck{"size ink", kit.R(sizeX+colPad, sel.Ymin, sizeW-2*colPad, tileH), 150, 8},
-			inkCheck{"selected name ink", kit.R(list.X+30, sel.Ymin, nameW-40, tileH), 200, 20},
+			inkCheck{"date ink", kit.R(dateX+colPad, y, dateW-2*colPad, h), th.FileText, 20},
+			inkCheck{"size ink", kit.R(sizeX+colPad, y, sizeW-2*colPad, h), th.FileText, 8},
+			inkCheck{"selected name ink", kit.R(list.X+30, y, nameW-40, h), th.ListItem.TextSel, 20},
 		)
 	}
 
 	ok := true
 
 	for _, c := range inkChecks {
-		got := brightCount(r, c.rect, c.min)
+		got := inkCount(r, c.rect, c.ink)
 		pass := got >= c.need
 		ok = ok && pass
 		fmt.Printf("check %-18s count=%d need>=%d pass=%v\n", c.name, got, c.need, pass)

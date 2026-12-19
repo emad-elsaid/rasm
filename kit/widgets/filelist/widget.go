@@ -246,7 +246,10 @@ func fbDrawRow(rd *kit.Renderer, n *Filelist, l *fbLayout, i int) {
 	tr.Xmin += l.prvW + 2*padx + 1
 	tr.Xmax = t.Xmin + l.colW[fbColName] - l.borderX
 	if editing {
-		rd.TeDraw(n.Edit, &tr, rd.Theme.Textfield.Text)
+		const state = kit.STSelect | kit.STTextInput
+		field := kit.WidgetState(&rd.Theme.Textfield, state)
+		rd.WidgetTextbut(&field, tr, state, kit.CnrAll)
+		rd.TeDraw(n.Edit, &tr, field.Text)
 	} else {
 		col := rd.Theme.ListItem.Text
 		if e.Sel {

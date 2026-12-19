@@ -33,21 +33,9 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/vectorfield"
 )
 
-func dim() *kit.Color {
-	c := kit.Color3(0.55, 0.60, 0.68)
-
-	return &c
-}
-
-func accent() *kit.Color {
-	c := kit.Color3(0.45, 0.75, 1.0)
-
-	return &c
-}
-
 func page(intro string, content ...kit.Widget) kit.Widget {
 	col := column.New(column.Opt{Spacing: new(10)},
-		label.New(intro, label.Opt{Color: dim()}))
+		label.New(intro, label.Opt{Muted: true}))
 	for _, c := range content {
 		col.Add(c)
 	}
@@ -61,7 +49,7 @@ func page(intro string, content ...kit.Widget) kit.Widget {
 func section(title, blurb string, content ...kit.Widget) kit.Widget {
 	body := make([]kit.Widget, 0, len(content)+1)
 	if blurb != "" {
-		body = append(body, label.New(blurb, label.Opt{Color: dim()}))
+		body = append(body, label.New(blurb, label.Opt{Muted: true}))
 	}
 	body = append(body, content...)
 
@@ -114,21 +102,22 @@ func (d *demo) buildPages() ([]string, *tabsw.Tabs) {
 }
 
 func (d *demo) overviewPage() kit.Widget {
+	d.themeName = label.New("theme "+kit.ThemeName(), label.Opt{Fixed: true, Muted: true})
 	hero := box.New(
 		box.Opt{Spacing: new(6), Padding: 12},
 		label.New("A working tour of bui-go", label.Opt{Bold: true}),
 		label.New(
 			"Blender's UI engine, ported to Go. Everything here is built with the same public widget constructors "+
 				"you would use in an addon or tool: no demo-only widgets.",
-			label.Opt{Color: dim()},
+			label.Opt{Muted: true},
 		),
 		roww.New(
 			roww.Opt{Spacing: new(8), Align: true},
-			label.New("kit "+kit.Version, label.Opt{Fixed: true, Color: accent()}),
-			label.New(fmt.Sprintf("theme %s", kit.ThemeName()), label.Opt{Fixed: true, Color: dim()}),
+			label.New("kit "+kit.Version, label.Opt{Fixed: true, Bold: true}),
+			d.themeName,
 			label.New(
 				fmt.Sprintf("animations %v", anim.Available()),
-				label.Opt{Fixed: true, Color: dim()},
+				label.Opt{Fixed: true, Muted: true},
 			),
 		),
 	)
@@ -188,7 +177,7 @@ func featureChips() kit.Widget {
 		cells = append(cells, label.New(t, label.Opt{
 			Fixed: true,
 			Icon:  "CHECKMARK",
-			Color: dim(),
+			Muted: true,
 		}))
 	}
 	chips := section("What the demo exercises", "Twenty of the capabilities that show up across the tabs.",
@@ -338,7 +327,7 @@ func (d *demo) inputsPage() kit.Widget {
 }
 
 func (d *demo) textInputs() kit.Widget {
-	echo := label.New("the live field echoes here", label.Opt{Color: dim()})
+	echo := label.New("the live field echoes here", label.Opt{Muted: true})
 	text := section("Text", "Single line, live, search, hotkey and multi-line. OnChange gets the typed string.",
 		drow(
 			text.New("Name", "Cube", text.Opt{OnChange: func(v string) {
@@ -372,7 +361,7 @@ func (d *demo) typedEvents() kit.Widget {
 		label.New("Raw event inspector", label.Opt{Bold: true}),
 		label.New(
 			"Click, drag, wheel or press a key while this box has focus.",
-			label.Opt{Color: dim()},
+			label.Opt{Muted: true},
 		),
 	)
 	kit.On(events, kit.Handlers{
@@ -441,7 +430,7 @@ func (d *demo) choicesPage() kit.Widget {
 			swatch.New("No alpha", kit.Color3(0.9, 0.75, 0.2), swatch.Opt{NoAlpha: true}),
 			swatch.New("Picker", kit.Color{0.4, 0.4, 0.95, 1}, swatch.Opt{}),
 		),
-		drow(label.New("preview →", label.Opt{Fixed: true, Color: dim()}), preview),
+		drow(label.New("preview →", label.Opt{Fixed: true, Muted: true}), preview),
 	)
 
 	return page("Selection widgets: dropdowns, enum rows and color fields.", dropdowns, colors)

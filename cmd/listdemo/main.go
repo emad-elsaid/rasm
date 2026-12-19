@@ -37,11 +37,6 @@ func main() {
 
 func run(timeout time.Duration, dump string) int {
 	kit.SetAnimations(false)
-	if err := kit.SetTheme("dark"); err != nil {
-		log.Print(err)
-
-		return 1
-	}
 
 	ctx, tree, list, grid := buildViews()
 	if !host.Supported() {
@@ -211,7 +206,8 @@ func checkChevron(r *gpu.Raster, tree *treew.Tree, top int) (bool, int, int) {
 
 	triPx := demoutil.Px(r, triX, triY+2)
 	leafPx := demoutil.Px(r, leafX, leafY)
-	triPass := (triPx>>16)&0xFF > 120 && (leafPx&0xFF) < 80
+	ink := kit.ActiveTheme().ListItem.TextSel
+	triPass := demoutil.Near(triPx, ink, 50) && !demoutil.Near(leafPx, ink, 50)
 	fmt.Printf("check %-18s tri=#%06x leaf=#%06x pass=%v\n",
 		"tree chevron", triPx&0xFFFFFF, leafPx&0xFFFFFF, triPass)
 

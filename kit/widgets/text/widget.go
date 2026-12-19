@@ -178,7 +178,7 @@ func (w *Text) Draw(rd *kit.Renderer) {
 	tc := colors.Text
 	if shown == "" {
 		shown = w.Placeholder
-		tc[3] = uint8(float32(tc[3]) * 0.45)
+		tc[3] = uint8(float32(tc[3]) * 0.65)
 	}
 	if w.Mask != 0 && w.Text != "" {
 		shown = kit.MaskText(w.Text, len(w.Text), nodeMaskString(w.Mask))

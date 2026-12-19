@@ -573,6 +573,7 @@ var LightTheme = Theme{
 	Cursor:              [4]uint8{51, 153, 230, 255},
 	Selection:           [4]uint8{102, 140, 204, 128},
 	NoTextShadow:        true,
+	IconBorder:          142,
 	MenuShadowFac:       0.3,
 	MenuShadowWidth:     4,
 	PanelRoundness:      0.4,

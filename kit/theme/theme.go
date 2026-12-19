@@ -24,6 +24,7 @@ type Theme struct {
 	PanelHeader, PanelBack, PanelSubBack, PanelOutline [4]uint8
 	Text, TextHi, Emboss, Cursor, Selection            [4]uint8
 	NoTextShadow                                       bool
+	IconBorder                                         uint8 // Black outline opacity for default icon tints.
 	MenuShadowFac                                      float32
 	MenuShadowWidth                                    int
 	PanelRoundness                                     float32

@@ -579,7 +579,7 @@ func menuDrawContent(rd *kit.Renderer, n *Menu, row kit.Rect, it *kit.MenuItem, 
 	}
 	if it.Shortcut != "" {
 		sc := text
-		sc[3] = uint8(float32(sc[3]) * 0.55)
+		sc[3] = uint8(float32(sc[3]) * 0.75)
 		sw := min(kit.IRound(rd.TextWidth(it.Shortcut, false)), lr.W()/2)
 		if sw > 0 {
 			sr := kit.R(lr.Xmax-sw, ry, sw, rh)

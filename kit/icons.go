@@ -40,9 +40,9 @@ func IconName(id int) string {
 	return icons.Name(id)
 }
 
-func (rd *Renderer) svgIconDraw(idx int, cx, cy float32, c [4]float32, s float32) {
+func (rd *Renderer) svgIconDraw(idx int, cx, cy float32, c [4]float32, s float32, border uint8) {
 	size := max(int(s+0.5), 1)
-	ib := icons.SVGBitmap(idx, size, c)
+	ib := icons.SVGBitmapWithBorder(idx, size, c, border)
 	if ib == nil {
 		return
 	}
@@ -62,12 +62,14 @@ func (rd *Renderer) Icon(icon int, cx, cy float32, color *[4]uint8, alpha, size 
 		s = float32(rd.IconSize())
 	}
 	var c [4]float32
+	var border uint8
 
 	switch tint := icons.Tint(icon); {
 	case color != nil:
 		c = RGBA(*color)
 	case tint != nil:
 		c = *tint
+		border = rd.Theme.IconBorder
 	default:
 		c = RGBA(rd.Theme.Text)
 		if !svg {
@@ -77,7 +79,7 @@ func (rd *Renderer) Icon(icon int, cx, cy float32, color *[4]uint8, alpha, size 
 	c[3] *= alpha
 	if svg {
 		if c[3] > 0 {
-			rd.svgIconDraw(icon-SVGBase, cx, cy, c, s)
+			rd.svgIconDraw(icon-SVGBase, cx, cy, c, s, border)
 		}
 
 		return

@@ -10,6 +10,7 @@ Displays static text, optionally with an icon.
 | `Icon` | `string` | Optional Blender icon name. |
 | `Align` | `int` | `kit.AlignLeft`, `kit.AlignCenter`, or `kit.AlignRight`. |
 | `Color` | `*kit.Color` | Optional text color. |
+| `Muted` | `bool` | Use the current theme's text at 75% opacity for supporting labels. An explicit `Color` takes precedence. |
 | `Bold` | `bool` | Draw text in bold. |
 | `Desc` | `string` | Shared option: tooltip description. |
 | `Disabled`, `Hidden` | `bool` | Shared options: disable or hide the node. |

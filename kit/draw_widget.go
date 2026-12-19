@@ -401,7 +401,7 @@ func (rd *Renderer) wdMenuText(w *WidgetSpec, r Rect, tc [4]uint8) {
 	}
 
 	sc := tc
-	sc[3] = uint8(float32(sc[3]) * 0.55)
+	sc[3] = uint8(float32(sc[3]) * 0.75)
 	sw := rd.TextWidth(w.Text2, false)
 	right := float32(r.Xmax - rd.Pad())
 	if w.TextRect[2] > 0 {

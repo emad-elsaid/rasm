@@ -33,6 +33,7 @@ type demo struct {
 	app        *app.App
 	tabs       *tabsw.Tabs
 	status     *label.Label
+	themeName  *label.Label
 	render     *label.Label
 	fps        *label.Label
 	vsync      *checkbox.Checkbox
@@ -187,17 +188,23 @@ func (d *demo) buildHeader() kit.Widget {
 	})
 	version := label.New("kit "+kit.Version, label.Opt{
 		Fixed: true,
-		Color: dim(),
+		Muted: true,
 	})
-	theme := enum.New("", []string{"Dark", "Light"}, "Dark", enum.Opt{
+	initial := "Dark"
+	if kit.ThemeIsLight() {
+		initial = "Light"
+	}
+	theme := enum.New("", []string{"Dark", "Light"}, initial, enum.Opt{
 		Weight: 1, Desc: "Switch this context's theme",
 		OnChange: func(v string) {
 			name := strings.ToLower(strings.TrimSpace(v))
 			if d.app.Ctx.SetTheme(name) {
+				d.themeName.SetText("theme " + name)
 				d.flash("theme → %s (F12 flips it)", name)
 			}
 		},
 	})
+	d.app.Bind("f12", func() { theme.SetValue(1 - theme.Value) })
 	motion := checkbox.New("Transitions", kit.AnimationsEnabled(), checkbox.Opt{
 		Weight: 1, Desc: "Enable new layout transitions; running loops and color animations continue",
 		OnChange: func(on bool) {
@@ -228,10 +235,10 @@ func (d *demo) buildHeader() kit.Widget {
 
 func (d *demo) buildFooter() kit.Widget {
 	d.status = label.New("Ready · hover for tooltips · Ctrl+1..0 jumps tabs · F12 flips the theme",
-		label.Opt{Weight: 1, Color: dim()})
+		label.Opt{Weight: 1, Muted: true})
 	keys := label.New("drag splits · wheel scrolls · drag curves and ramp stops",
-		label.Opt{Fixed: true, Color: dim()})
-	d.render = label.New("", label.Opt{Fixed: true, Color: dim()})
+		label.Opt{Fixed: true, Muted: true})
+	d.render = label.New("", label.Opt{Fixed: true, Muted: true})
 
 	return row.New(row.Opt{Spacing: new(10)}, d.status, d.render, keys)
 }
@@ -311,16 +318,6 @@ func (d *demo) setupTabs(startTab int) {
 	if startTab > 0 && startTab < len(d.pages) {
 		tabs.Select(startTab)
 	}
-
-	d.app.Bind("f12", func() {
-		next := "light"
-		if kit.ThemeIsLight() {
-			next = "dark"
-		}
-		if d.app.Ctx.SetTheme(next) {
-			d.flash("theme → %s", next)
-		}
-	})
 
 	for i := 0; i < len(pages) && i < 10; i++ {
 		index := i

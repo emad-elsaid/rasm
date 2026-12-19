@@ -46,11 +46,6 @@ func main() {
 
 func run(timeout time.Duration, dump string) int {
 	kit.SetAnimations(false)
-	if err := kit.SetTheme("dark"); err != nil {
-		log.Print(err)
-
-		return 1
-	}
 
 	ctx, ta1, ta2 := buildTextAreas()
 	if !host.Supported() {
@@ -133,7 +128,6 @@ func checkSelection(win kit.HostWindow, ta2 *textarea.Textarea) bool {
 	lh := (ta2.H - kit.Unit()) / (ta2.Rows - 1)
 	x0 := ta2.X + pad
 	y1 := ta2.Y + (kit.Unit()-lh+1)/2 + lh
-	selWant := blend(theme.Textfield.InnerSel, theme.Selection)
 
 	bgX, bgY := ta2.X+40, y1+2*lh+lh/2
 	selX := x0 + int(win.Renderer().TextWidth("  ", false))
@@ -141,13 +135,24 @@ func checkSelection(win kit.HostWindow, ta2 *textarea.Textarea) bool {
 	caretX := x0 + int(win.Renderer().TextWidth("    ", false))
 	caretY := y1 + 3
 
+	background := func(y int) [4]uint8 {
+		w := theme.Textfield
+		if w.Shaded == 0 {
+			return w.InnerSel
+		}
+		shade := int(w.Shadetop) + int(w.Shadedown-w.Shadetop)*(y-ta2.Y)/ta2.H
+
+		return kit.ColorShade(w.InnerSel, shade)
+	}
+	selWant := blend(background(selY), theme.Selection)
+
 	checks := []struct {
 		name string
 		x, y int
 		want [4]uint8
 		tol  int
 	}{
-		{"focused background", bgX, bgY, theme.Textfield.InnerSel, 0},
+		{"focused background", bgX, bgY, background(bgY), 1},
 		{"selection", selX, selY, selWant, 1},
 		{"caret", caretX, caretY, theme.Cursor, 0},
 	}

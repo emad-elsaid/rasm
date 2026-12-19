@@ -60,6 +60,27 @@ func TestIconImage(t *testing.T) {
 }
 
 func TestRenderer_Icon(t *testing.T) {
+	t.Run("FolderOutlineFollowsWindowTheme", func(t *testing.T) {
+		rd := NewRenderer()
+		id := IconsLookup("FILE_FOLDER")
+		render := func(border uint8) []uint32 {
+			frame := gpu.NewRaster(24, 24)
+			rd.BeginFrame(frame, 24, 24)
+			palette := *rd.Theme
+			palette.IconBorder = border
+			rd.Theme = &palette
+			rd.Fill(0, 0, 24, 24, [4]uint8{153, 153, 153, 255})
+			rd.Icon(id, 12, 12, nil, 1, 16)
+
+			return frame.Pixels()
+		}
+		plain := render(0)
+		outlined := render(142)
+		require.Equal(t, plain[12*24+12], outlined[12*24+12])
+		require.NotEqual(t, plain, outlined)
+		require.Equal(t, plain, render(0))
+	})
+
 	r := drawRig(24, 24)
 	testRD.Icon(IconsLookup("CHECKMARK"), 12, 12, nil, 1, 0)
 	painted := 0

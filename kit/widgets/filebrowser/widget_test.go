@@ -2,9 +2,12 @@
 package filebrowser
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit/coretest"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/emad-elsaid/bui-go/kit/widgets/internal/filemodel"
@@ -14,6 +17,27 @@ import (
 )
 
 func TestNew(t *testing.T) {
+	t.Run("LightInlineRename", func(t *testing.T) {
+		dir := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "example.txt"), nil, 0o600))
+		fb := New(dir, Opt{})
+		ctx := coretest.Bind(fb)
+		t.Cleanup(ctx.Free)
+		r := gpu.NewRaster(1000, 620)
+		ctx.Render(r, 1000, 620, true)
+		require.True(t, ctx.SetTheme("light"))
+		ctx.Render(r, 1000, 620, false)
+
+		row := fb.List().RowRect(1)
+		x, y := row.Xmin+100, row.Ymin+row.H()/2
+		ctx.Press(x, y, 0)
+		ctx.Release(x, y, 0)
+		ctx.Key("", "F2", 0)
+		require.Equal(t, 1, fb.List().RenameRow)
+		ctx.Render(r, 1000, 620, false)
+		require.Less(t, r.Pixels()[y*r.Width()+x+50]&255, uint32(65), "rename needs the text field background")
+	})
+
 	t.Run("FileBrowserMappingAndCallbacks", func(t *testing.T) {
 		dir := t.TempDir()
 		root := column.New(column.Opt{})

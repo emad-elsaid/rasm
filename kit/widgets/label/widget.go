@@ -16,11 +16,12 @@ type Label struct {
 	kit.TextTint
 	Align int
 	Bold  bool
+	Muted bool
 }
 
 // New creates static text, optionally with an icon.
 func New(text string, o Opt) *Label {
-	n := &Label{}
+	n := &Label{Muted: o.Muted}
 	kit.InitBase(n, &n.ImageData, &n.Caption, &n.LeadingIcon, &n.TextTint)
 	o.Apply(n)
 	n.SetText(text)
@@ -93,6 +94,8 @@ func (w *Label) Draw(rd *kit.Renderer) {
 	color := rd.ThemeSnapshot().Text
 	if w.HasColorText {
 		color = w.ColorText
+	} else if w.Muted {
+		color[3] = uint8(float32(color[3]) * 0.75)
 	}
 	if !n.Enabled() {
 		color[3] /= 2

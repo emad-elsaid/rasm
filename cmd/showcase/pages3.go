@@ -35,7 +35,7 @@ func (d *demo) mediaPage() kit.Widget {
 		img := image.New(d.assets.gradient, image.Opt{FS: d.assets.fs, Fit: fit})
 		img.SetHeight(5)
 		cells = append(cells, column.New(column.Opt{Spacing: new(4)},
-			label.New(fit, label.Opt{Fixed: true, Color: dim()}),
+			label.New(fit, label.Opt{Fixed: true, Muted: true}),
 			img,
 		))
 	}
@@ -220,7 +220,7 @@ func (d *demo) customPage() kit.Widget {
 		chips = append(chips, label.New(name, label.Opt{
 			Fixed: true,
 			Icon:  name,
-			Color: dim(),
+			Muted: true,
 		}))
 	}
 	iconPanel := section("Icons", "Blender icon names render in labels and buttons; unknown names stay blank.",

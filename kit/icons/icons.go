@@ -160,12 +160,17 @@ func rasterizeSVG(svg string, size int) *image.RGBA {
 
 // SVGBitmap caches rasterized icons by size and tint, preserving full-color artwork.
 func SVGBitmap(idx, size int, c [4]float32) *gpu.Pixmap {
+	return SVGBitmapWithBorder(idx, size, c, 0)
+}
+
+// SVGBitmapWithBorder adds a one-pixel black outline behind tinted artwork.
+func SVGBitmapWithBorder(idx, size int, c [4]float32, border uint8) *gpu.Pixmap {
 	colored := svgIcons[idx].kind < 0
 	var rgb uint32
 	if !colored {
 		rgb = uint32(c[0]*255+0.5)<<16 | uint32(c[1]*255+0.5)<<8 | uint32(c[2]*255+0.5)
 	}
-	key := [3]uint32{uint32(idx) + 1, uint32(size), rgb}
+	key := [3]uint32{uint32(idx) + 1, uint32(size), rgb | uint32(border)<<24}
 	svgMu.Lock()
 	if p, ok := svgCache[key]; ok {
 		svgMu.Unlock()
@@ -199,7 +204,35 @@ func SVGBitmap(idx, size int, c [4]float32) *gpu.Pixmap {
 		pix[i] = aa<<24 | ((cr*aa+127)/255)<<16 | ((cg*aa+127)/255)<<8 | ((cb*aa)+127)/255
 	}
 
+	if border != 0 && !colored {
+		pix = outlineSVG(pix, w, h, border)
+		w += 2
+		h += 2
+	}
+
 	return cacheSVG(key, &gpu.Pixmap{PX: pix, W: w, H: h, Format: gpu.PixmapARGB})
+}
+
+func outlineSVG(src []uint32, w, h int, opacity uint8) []uint32 {
+	stride := w + 2
+	dst := make([]uint32, stride*(h+2))
+
+	for i, pixel := range src {
+		center := (i/w+1)*stride + i%w + 1
+		alpha := (pixel >> 24) * uint32(opacity) / 255
+
+		for _, j := range [...]int{center - 1, center + 1, center - stride, center + stride} {
+			dst[j] = max(dst[j], alpha<<24)
+		}
+	}
+
+	for i, pixel := range src {
+		center := (i/w+1)*stride + i%w + 1
+		behind := (dst[center] >> 24) * (255 - pixel>>24) / 255
+		dst[center] = pixel + behind<<24
+	}
+
+	return dst
 }
 
 func cacheSVG(key [3]uint32, p *gpu.Pixmap) *gpu.Pixmap {
