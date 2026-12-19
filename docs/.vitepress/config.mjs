@@ -1,31 +1,8 @@
 import { defineConfig } from 'vitepress'
-import { readdir, readFile, unlink, writeFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
-import { gzipSync } from 'node:zlib'
 import { examplesPlugin } from './plugins/examples.mjs'
+import { stagePublic } from './plugins/public.mjs'
 
 const repo = 'https://github.com/emad-elsaid/bui-go'
-
-function gzipExamples() {
-  let outDir
-  return {
-    name: 'gzip-docs-examples',
-    apply: 'build',
-    configResolved(config) {
-      outDir = config.build.outDir
-    },
-    async closeBundle() {
-      const dir = resolve(outDir, 'examples')
-      for (const file of await readdir(dir)) {
-        if (!file.endsWith('.wasm')) continue
-        const path = resolve(dir, file)
-        const compressed = gzipSync(await readFile(path))
-        await writeFile(`${path}.gz`, compressed)
-        await unlink(path)
-      }
-    },
-  }
-}
 
 const componentSidebar = [
   {
@@ -145,8 +122,10 @@ export default defineConfig({
   ignoreDeadLinks: false,
 
   vite: {
-    plugins: [examplesPlugin(), gzipExamples()],
+    build: { copyPublicDir: false },
+    plugins: [examplesPlugin()],
   },
+  buildEnd: stagePublic,
 
   themeConfig: {
     logo: '/bui.svg',

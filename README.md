@@ -68,8 +68,10 @@ npm run dev
 The site is built with VitePress and deployed from `docs/.vitepress/dist`.
 Each `::: example` block embeds a live canvas that runs
 `docs/public/examples/<name>.wasm`, loaded lazily when it nears the viewport.
-`npm run build` builds the wasm modules first (needs Go); `npm run examples`
-does only that step. Every started example keeps its own Go runtime and heap for the life of the page
+`npm run build` builds all modules in one Go invocation, then publishes
+compressed copies. Unchanged modules reuse `docs/.vitepress/cache/wasm`.
+`npm run examples` builds only the development modules. For one example,
+run `npm run examples -- -only hello`. Every started example keeps its own Go runtime and heap for the life of the page
 (tens of MB each), which is why the canvases only start on approach.
 
 ## Test dependencies

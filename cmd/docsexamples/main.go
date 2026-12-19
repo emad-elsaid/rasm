@@ -32,7 +32,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	if err := buildWasm(root, progs); err != nil {
+	if err := buildWasm(root, progs, *only == ""); err != nil {
 		fmt.Fprintln(os.Stderr, "docsexamples:", err)
 		os.Exit(1)
 	}
@@ -104,11 +104,33 @@ func exampleNames(root, only string) ([]string, error) {
 }
 
 // buildWasm compiles every program and stages wasm_exec.js beside the wasm.
-func buildWasm(root string, progs []program) error {
+func buildWasm(root string, progs []program, full bool) error {
 	outDir := filepath.Join(root, "docs", "public", "examples")
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		return err
 	}
+	cache := filepath.Join(root, "docs", ".vitepress", "cache")
+	if err := os.MkdirAll(cache, 0o755); err != nil {
+		return err
+	}
+	stage, err := os.MkdirTemp(cache, "build-")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(stage) }()
+
+	args := []string{"build", "-ldflags=-s -w", "-o", stage}
+	for _, p := range progs {
+		args = append(args, p.pkg)
+	}
+	cmd := exec.Command("go", args...)
+	cmd.Dir = root
+	cmd.Env = append(os.Environ(), "GOOS=js", "GOARCH=wasm")
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("wasm build failed: %w", err)
+	}
+
 	runtime, err := wasmExec()
 	if err != nil {
 		return err
@@ -116,20 +138,38 @@ func buildWasm(root string, progs []program) error {
 	if err := copyFile(runtime, filepath.Join(outDir, "wasm_exec.js")); err != nil {
 		return fmt.Errorf("copy wasm_exec.js: %w", err)
 	}
-	fmt.Println("staged docs/public/examples/wasm_exec.js")
 
 	for _, p := range progs {
-		name := p.name
-		target := filepath.Join(outDir, name+".wasm")
-		cmd := exec.Command("go", "build", "-ldflags=-s -w", "-o", target, p.pkg)
-		cmd.Dir = root
-		cmd.Env = append(os.Environ(), "GOOS=js", "GOARCH=wasm")
-		cmd.Stdout = os.Stdout
-		cmd.Stderr = os.Stderr
-		if err := cmd.Run(); err != nil {
-			return fmt.Errorf("%s: wasm build failed (is the wasm host complete?): %w", name, err)
+		src := filepath.Join(stage, filepath.Base(p.pkg))
+		if err := os.Rename(src, filepath.Join(outDir, p.name+".wasm")); err != nil {
+			return err
 		}
-		fmt.Println("built docs/public/examples/" + name + ".wasm")
+	}
+	fmt.Printf("built %d WebAssembly examples\n", len(progs))
+	if full {
+		return pruneWasm(outDir, progs)
+	}
+
+	return nil
+}
+
+func pruneWasm(dir string, progs []program) error {
+	keep := make(map[string]bool, len(progs))
+	for _, p := range progs {
+		keep[p.name+".wasm"] = true
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".wasm") || keep[e.Name()] {
+			continue
+		}
+		if err := os.Remove(filepath.Join(dir, e.Name())); err != nil {
+			return err
+		}
 	}
 
 	return nil
