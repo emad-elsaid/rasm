@@ -38,7 +38,7 @@ type touchContact struct {
 	id   int
 	role contactRole
 	x, y float32 // its last position, window pixels
-	raw  *Base   // contactRaw: the custom node it belongs to
+	raw  *Base   // contactRaw: the widget it belongs to
 }
 
 // TouchState tracks the gesture shared by non-raw contacts.
@@ -121,13 +121,28 @@ func (ctx *Context) touchScroll(fx, fy float32, phase, mods int) int {
 	return r
 }
 
+// TouchHandler receives individual contacts instead of synthesized pointer gestures.
+type TouchHandler interface {
+	Touch(e *InputEvent, id, phase int) int
+}
+
 func (ctx *Context) touchRaw(c *touchContact, phase, mods int) int {
 	if c.raw == nil {
 		return 0
 	}
 
 	return ctx.inputEntry(func() int {
-		return customTouch(c.raw, c.id, phase, IRound(c.x), IRound(c.y), mods|FromTouch)
+		n := c.raw
+		if phase == TouchDown && ctx.Focus != n {
+			ctx.EndEdit(true)
+			if n.Ctx() != ctx {
+				return 0
+			}
+			ctx.Focus = n
+		}
+		e := ctx.makeEvent(n, IRound(c.x), IRound(c.y), mods|FromTouch)
+
+		return n.Widget.(TouchHandler).Touch(&e, c.id, phase)
 	})
 }
 
@@ -139,10 +154,10 @@ func (ctx *Context) touchPresses(n *Base, x int) bool {
 	if n == nil || !n.Enabled() {
 		return false
 	}
-	if customOf(n) != nil || n.Has(CapCanvas) {
+	if n.Has(CapPointerGrab | CapCanvas) {
 		// a page or an embedded UI scrolls, unless it asked; the strip at
 		// its right edge is its scrollbar
-		return customTouchMode(n) == TouchModePointer || x >= n.X+n.W-Unit()
+		return n.Meta.Flags&ClsDrags != 0 || x >= n.X+n.W-Unit()
 	}
 
 	return n.Meta.Flags&ClsDrags != 0
@@ -422,11 +437,13 @@ func (ctx *Context) touchContactDown(id int, x, y float32, at time.Duration, mod
 	c.role = contactIdle
 	if ctx.Modal == nil && len(ctx.Popups) == 0 { // menus and tools take every finger as the pointer's
 		hit := ctx.hitAll(IRound(x), IRound(y))
-		if customOf(hit) != nil && hit.Enabled() && customTouchMode(hit) == TouchModeRaw {
-			c.role = contactRaw
-			c.raw = hit
+		if hit != nil && hit.Enabled() {
+			if _, ok := hit.Widget.(TouchHandler); ok {
+				c.role = contactRaw
+				c.raw = hit
 
-			return ctx.touchRaw(c, TouchDown, mods)
+				return ctx.touchRaw(c, TouchDown, mods)
+			}
 		}
 	}
 

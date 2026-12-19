@@ -42,7 +42,7 @@ reset the camera, or click **Spin** to resume rotation.
 </style>
 
 The [viewport example](https://github.com/emad-elsaid/bui-go/tree/main/cmd/viewport)
-uses `custom.New()` for input and layout. The browser runs the Go widget
+embeds `kit.Base` and handles input, layout and drawing directly. The browser runs the Go widget
 through WebAssembly and WebGL. On Linux with X11 or XWayland, run
 `go run ./cmd/viewport` to use OpenGL ES with the same mesh and shaders.
 Both versions reuse the last GPU texture while paused.

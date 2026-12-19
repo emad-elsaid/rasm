@@ -472,6 +472,33 @@ func TestContext_CancelPress(t *testing.T) {
 }
 
 func TestContext_Wheel(t *testing.T) {
+	t.Run("PreciseWheelBubblesInNotches", func(t *testing.T) {
+		var events []InputEvent
+		parent := InitBase(&wheelTestClass{handle: func(e *InputEvent) int {
+			events = append(events, *e)
+
+			return 1
+		}})
+		parent.Meta.Caps = CapPreciseWheel
+		child := InitBase(&wheelTestClass{handle: func(*InputEvent) int { return 0 }})
+		child.Meta = Metadata{Flags: ClsInteractive, Caps: CapPreciseWheel}
+		parent.Add(child)
+		ctx := NewContext(parent)
+		t.Cleanup(ctx.Free)
+		ctx.Configure(300, 200)
+		parent.W, parent.H = 300, 200
+		child.W, child.H = 100, 100
+		ctx.Scroll(10, 10, 0.5, -0.25, 0)
+		child.Meta.Caps = 0
+		ctx.ScrollPx(10, 10, float32(Unit()), 0, 0)
+		require.Len(t, events, 2)
+		require.Equal(t, float32(0.5), events[0].WheelX)
+		require.Equal(t, float32(-0.25), events[0].WheelY)
+		require.Equal(t, float32(0.5), events[1].WheelX)
+		require.Zero(t, events[1].WheelY)
+		require.Zero(t, events[1].Mods)
+	})
+
 	t.Run("WheelReachesWidgetThenAncestors", func(t *testing.T) {
 		r := gpu.NewRaster(300, 200)
 		testFrame(r)
@@ -514,18 +541,26 @@ func TestContext_Wheel(t *testing.T) {
 		require.Equal(t, 1, parentWheel)
 	})
 
-	t.Run("CustomPreciseWheelDrainsViewChanges", func(t *testing.T) {
+	t.Run("PreciseWheelDrainsViewChanges", func(t *testing.T) {
 		root := newTestStack()
 		ctx := NewContext(root)
 		t.Cleanup(ctx.Free)
 		root.W, root.H = 300, 200
-		n := newCustomFixture()
+		viewer := newScrollTestWidget()
+		n := InitBase(
+			&wheelTestClass{
+				Meta: Metadata{Flags: ClsInteractive, Caps: CapPreciseWheel},
+				handle: func(*InputEvent) int {
+					viewer.Scroll += 5
+
+					return 1
+				},
+			},
+		)
 		n.W, n.H = 40, 20
 		root.Add(n)
 		ctx.Configure(300, 200)
-		viewer := newScrollTestWidget()
 		root.Add(viewer)
-		n.viewer = viewer
 		var views int
 		ctx.Tap = func(e Event) {
 			if _, kind, _, _, _ := rawOf(e); kind == EvView {
@@ -658,7 +693,7 @@ func TestKeysymIs(t *testing.T) {
 	require.False(t, KeysymIs("Escape", "esc"))
 	require.False(t, KeysymIs("", "a"))
 	require.False(t, KeysymIs("é", "É")) // ASCII-only folding
-	require.Equal(t, -1, timerCustom)
+	require.Equal(t, -1, timerFrame)
 }
 
 func TestRawEvent(t *testing.T) {
@@ -735,4 +770,265 @@ func TestContext_HideTooltip(t *testing.T) {
 	ctx.Dirty = ctx.Dirty[:0]
 	require.Equal(t, 1, ctx.HideTooltip())
 	require.NotEmpty(t, ctx.Dirty)
+}
+
+type pointerProbe struct {
+	Base
+	presses, releases, moves, keys, ups, wheels []InputEvent
+	double, blurred                             bool
+	magnify, rotate                             float32
+}
+
+func (n *pointerProbe) Press(e *InputEvent) int {
+	n.Ctx().Focus = &n.Base
+	n.presses = append(n.presses, *e)
+
+	return 1
+}
+
+func (n *pointerProbe) Dbl(e *InputEvent) int {
+	n.double = true
+
+	return n.Press(e)
+}
+
+func (n *pointerProbe) FinishEdit(bool) {
+	n.blurred = true
+}
+
+func (n *pointerProbe) Release(e *InputEvent) int {
+	n.releases = append(n.releases, *e)
+
+	return 1
+}
+
+func (n *pointerProbe) PointerMove(e *InputEvent) int {
+	n.moves = append(n.moves, *e)
+
+	return 1
+}
+
+func (n *pointerProbe) Key(e *InputEvent) int {
+	n.keys = append(n.keys, *e)
+
+	return 1
+}
+
+func (n *pointerProbe) KeyUp(e *InputEvent) int {
+	n.ups = append(n.ups, *e)
+
+	return 1
+}
+
+func (n *pointerProbe) Wheel(e *InputEvent) int {
+	n.wheels = append(n.wheels, *e)
+
+	return 1
+}
+
+func (n *pointerProbe) Gesture(_ *InputEvent, kind int, amount float32) int {
+	if kind == GestureMagnify {
+		n.magnify = amount
+	} else {
+		n.rotate = amount
+	}
+
+	return 1
+}
+
+func pointerRig(t *testing.T) (*Context, *pointerProbe) {
+	t.Helper()
+	n := &pointerProbe{}
+	InitBase(n)
+	n.Meta = Metadata{Flags: ClsInteractive | ClsButtons, Caps: CapPointerGrab | CapPreciseWheel}
+	ctx := NewContext(newTestStack(n))
+	ctx.Configure(300, 200)
+	t.Cleanup(ctx.Free)
+	n.X, n.Y, n.W, n.H = 5, 5, 100, 100
+
+	return ctx, n
+}
+
+func TestContext_ExtraButton(t *testing.T) {
+	ctx, n := pointerRig(t)
+	x, y := n.X+10, n.Y+10
+
+	require.Equal(t, 1, ctx.Press(x, y, 0))
+	press := n.presses
+	require.Len(t, press, 1)
+	require.Equal(t, 1, press[0].Button)
+	require.False(t, n.double)
+	require.Equal(t, 10, press[0].Lx)
+	require.Equal(t, 10, press[0].Ly)
+	require.Same(t, &n.Base, ctx.Focus)
+
+	// every motion, no drag threshold
+	require.False(t, ctx.Dragging)
+	require.Equal(t, 1, ctx.Motion(x+1, y+1, 0))
+	motion := n.moves
+	require.Len(t, motion, 1)
+	require.False(t, ctx.Dragging)
+
+	// a host's pointer-left sentinel keeps the last position, no event
+	require.Equal(t, 0, ctx.Motion(-100000, -100000, 0))
+	require.Len(t, n.moves, 1)
+	require.Same(t, &n.Base, ctx.Hover)
+
+	// other buttons arrive as their own press/release
+	require.Equal(t, 1, ctx.Button(x, y, 2, false, 0))
+	require.Equal(t, 1, ctx.Button(x, y, 2, true, 0))
+	press = n.presses
+	require.Len(t, press, 2)
+	require.Equal(t, 2, press[1].Button)
+	require.NotZero(t, press[1].Mods&Button2)
+	rel := n.releases
+	require.Len(t, rel, 1)
+	require.Equal(t, 2, rel[0].Button)
+
+	// the context menu is button 3 on the grabbed widget
+	require.Equal(t, 1, ctx.ContextMenu(x, y, 0))
+	press = n.presses
+	require.Len(t, press, 3)
+	require.Equal(t, 3, press[2].Button)
+
+	require.Equal(t, 1, ctx.Release(x, y, 0))
+	rel = n.releases
+	require.Len(t, rel, 2)
+	require.Equal(t, 1, rel[1].Button)
+	require.Nil(t, ctx.Grab)
+	ctx.Motion(x+2, y+2, 0)
+	require.Zero(t, n.moves[len(n.moves)-1].Button)
+}
+
+func TestContext_EndPress(t *testing.T) {
+	ctx, _, owner := inputRig(t)
+	ctx.Press(20, 20, 0)
+	pop := &pointerProbe{}
+	InitBase(pop)
+	ctx.OpenPopup(pop, owner.Base, nil)
+	pop.X, pop.Y, pop.W, pop.H = 100, 100, 60, 40
+	ctx.Motion(110, 110, 0)
+	ctx.Release(110, 110, 0)
+	require.Len(t, pop.releases, 1)
+	require.Equal(t, 1, pop.releases[0].Button)
+}
+
+func TestContext_DispatchPress(t *testing.T) {
+	ctx, n := pointerRig(t)
+	x, y := n.X+10, n.Y+10
+	ctx.Press(x, y, 0)
+	ctx.Release(x, y, 0)
+	ctx.Press(x, y, 0)
+	press := n.presses
+	require.Len(t, press, 2)
+	require.True(t, n.double, "the second press is a double click")
+	require.Nil(t, ctx.LastClickNode)
+
+	ctx.EndEdit(true)
+	require.True(t, n.blurred)
+	require.Nil(t, ctx.Focus)
+}
+
+func TestContext_KeyRelease(t *testing.T) {
+	ctx, n := pointerRig(t)
+	x, y := n.X+5, n.Y+5
+	ctx.Press(x, y, 0)
+
+	require.Equal(t, 1, ctx.Key("a", "a", Shift))
+	keys := n.keys
+	require.Len(t, keys, 1)
+	require.Equal(t, "a", keys[0].Text)
+	require.Equal(t, "a", keys[0].Keysym)
+	require.Equal(t, Shift, keys[0].Mods)
+
+	require.Equal(t, 1, ctx.KeyRelease("a", Shift))
+	ups := n.ups
+	require.Len(t, ups, 1)
+	require.Equal(t, "a", ups[0].Keysym)
+
+	require.Equal(t, 1, ctx.Scroll(x, y, 0.5, -1.5, 0))
+	wh := n.wheels
+	require.Len(t, wh, 1)
+	require.Equal(t, float32(0.5), wh[0].WheelX)
+	require.Equal(t, float32(-1.5), wh[0].WheelY)
+
+	require.Equal(t, 1, ctx.Magnify(x, y, 0.25, 0))
+	require.Equal(t, float32(0.25), n.magnify)
+
+	require.Equal(t, 1, ctx.Rotate(x, y, 12.5, 0))
+	require.Equal(t, float32(12.5), n.rotate)
+	ctx.Release(x, y, 0)
+}
+
+func TestContext_InWheel(t *testing.T) {
+	ctx, n := pointerRig(t)
+	x, y := n.X+5, n.Y+5
+	require.Equal(t, 1, ctx.Wheel(x, y, -1, 0))
+	wh := n.wheels
+	require.Len(t, wh, 1)
+	require.Equal(t, float32(-1), wh[0].WheelY)
+}
+
+func TestBase_SetCursor(t *testing.T) {
+	ctx, n := pointerRig(t)
+	ctx.Motion(n.X+5, n.Y+5, 0)
+	require.Same(t, &n.Base, ctx.Hover)
+	n.SetCursor(CursorHand)
+	require.Equal(t, CursorHand, ctx.Cursor)
+	n.SetCursor(CursorDefault)
+	require.Equal(t, CursorDefault, ctx.Cursor)
+}
+
+type contactProbe struct {
+	Base
+	ids, phases []int
+	onCancel    func()
+}
+
+func (n *contactProbe) Touch(_ *InputEvent, id, phase int) int {
+	n.ids = append(n.ids, id)
+	n.phases = append(n.phases, phase)
+	if phase == TouchCancel && n.onCancel != nil {
+		f := n.onCancel
+		n.onCancel = nil
+		f()
+	}
+
+	return 1
+}
+
+func TestContext_TouchRaw(t *testing.T) {
+	n := &contactProbe{}
+	InitBase(n)
+	n.Meta.Flags = ClsInteractive
+	ctx := NewContext(newTestStack(n))
+	ctx.Configure(300, 200)
+	t.Cleanup(ctx.Free)
+	n.W, n.H = 100, 100
+	require.Equal(t, 1, ctx.Touch(7, TouchDown, 20, 20, time.Second, 0))
+	require.Same(t, &n.Base, ctx.Focus)
+	ctx.Touch(7, TouchMove, 24, 20, 1010*time.Millisecond, 0)
+	ctx.Touch(7, TouchUp, 24, 20, 1020*time.Millisecond, 0)
+	require.Equal(t, []int{7, 7, 7}, n.ids)
+	require.Equal(t, []int{TouchDown, TouchMove, TouchUp}, n.phases)
+
+	n.onCancel = func() {
+		ctx.Touch(2, TouchDown, 20, 20, 2*time.Second, 0)
+	}
+	ctx.Touch(1, TouchDown, 10, 10, 2*time.Second, 0)
+	ctx.CancelTouches()
+	before := len(n.phases)
+	ctx.Touch(2, TouchMove, 21, 20, 3*time.Second, 0)
+	require.Len(t, n.phases, before)
+}
+
+func TestContext_TouchPresses(t *testing.T) {
+	ctx, n := pointerRig(t)
+	n.Meta.Flags |= ClsDrags
+	require.Equal(t, 1, ctx.Touch(1, TouchDown, 25, 25, time.Second, 0))
+	require.Len(t, n.presses, 1)
+	ctx.Touch(1, TouchMove, 35, 25, 1010*time.Millisecond, 0)
+	require.NotEmpty(t, n.moves)
+	ctx.Touch(1, TouchUp, 35, 25, 1020*time.Millisecond, 0)
+	require.NotEmpty(t, n.releases)
 }

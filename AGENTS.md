@@ -7,7 +7,7 @@ no upstream tracking, sibling checkout, file mapping or parity requirement.
 ## Golden rules
 
 1. Pure Go only. No cgo, CMake or vendored C.
-2. Preserve tested behavior and public APIs unless a change is intentional.
+2. Preserve tested behavior unless a change is intentional. Prefer clean API changes over backward compatibility; update callers and documentation together.
 3. Keep GPL-3.0-or-later attribution and SPDX headers on every source file.
 
 ## Build & run
@@ -92,6 +92,8 @@ go run ./cmd/inspector # inspect a tree and step through a transition
 
 ## Widget packages
 
+- Use one widget model everywhere, including demos and app code: embed `kit.Base` directly or through a shared implementation, call `kit.InitBase` and implement behavior on the widget itself.
+- Never add a parallel content interface, event protocol or widget adapter. Use ordinary widget capabilities for application code too.
 - `kit.Context` runs a widget tree without knowing which concrete widgets exist. Keep widget-specific state, construction and callbacks in widget packages; expose only generic kernel capabilities.
 - One concrete widget per `kit/widgets/<name>` package. Lowercase the type name for the directory and package.
 - Define the type and sole public constructor `New` in `widget.go`. Return the concrete pointer. Use options for variants.

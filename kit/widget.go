@@ -20,6 +20,8 @@ const (
 	CapColumn                                // aligned column container
 	CapRow                                   // horizontal stack container
 	CapCurrent                               // "value" is the active index (Current)
+	CapPreciseWheel                          // receives fractional wheel notches on both axes
+	CapPointerGrab                           // receives every pointer motion and additional buttons while grabbed
 )
 
 // Widget owns its tree state. Embed Base and use pointer receivers.

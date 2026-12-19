@@ -6,13 +6,11 @@ package main
 import (
 	"time"
 
-	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/badge"
 	"github.com/emad-elsaid/bui-go/kit/widgets/button"
 	canvasw "github.com/emad-elsaid/bui-go/kit/widgets/canvas"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	customw "github.com/emad-elsaid/bui-go/kit/widgets/custom"
 	"github.com/emad-elsaid/bui-go/kit/widgets/grid"
 	"github.com/emad-elsaid/bui-go/kit/widgets/image"
 	"github.com/emad-elsaid/bui-go/kit/widgets/label"
@@ -94,6 +92,7 @@ type ball struct {
 }
 
 type bounceState struct {
+	kit.Base
 	demo  *demo
 	balls []ball
 	last  time.Time
@@ -101,6 +100,8 @@ type bounceState struct {
 
 func newBounceState() *bounceState {
 	s := &bounceState{}
+	kit.InitBase(s)
+	s.Meta = kit.Metadata{Name: "bounce", Flags: kit.ClsInteractive, Caps: kit.CapPreciseWheel}
 
 	colors := [][4]float32{
 		{0.95, 0.35, 0.45, 1},
@@ -119,21 +120,28 @@ func newBounceState() *bounceState {
 	return s
 }
 
-func (*bounceState) NaturalSize() (int, int) {
+func (*bounceState) Measure(*kit.Renderer) (int, int) {
 	return 600, 150
 }
 
-func (state *bounceState) Frame(n *customw.Custom) {
-	if n.W > 0 && n.H > 0 {
-		state.step(float32(n.W), float32(n.H))
+func (state *bounceState) Frame() {
+	if state.W > 0 && state.H > 0 {
+		state.step(float32(state.W), float32(state.H))
 	}
-	n.Invalidate() // immediate-mode frame: damage the whole node
-	n.RequestFrame(16 * time.Millisecond)
+	state.Invalidate() // immediate-mode frame: damage the whole node
+	state.RequestFrame(16 * time.Millisecond)
 }
 
-func (state *bounceState) Draw(_ *customw.Custom, r *gpu.Raster, rect [4]int) {
-	x, y := float32(rect[0]), float32(rect[1])
-	w, h := float32(rect[2]), float32(rect[3])
+func (state *bounceState) Draw(rd *kit.Renderer) {
+	r := rd.R
+	if r == nil {
+		return
+	}
+	rd.ClipPush(state.X, state.Y, state.W, state.H)
+	defer rd.ClipPop()
+
+	x, y := float32(state.X), float32(state.Y)
+	w, h := float32(state.W), float32(state.H)
 	r.FillRect(x, y, w, h, [4]float32{0.055, 0.065, 0.085, 1})
 	r.DrawText(x+12, y+22, "custom node · click to spawn a ball", 12, [4]float32{0.65, 0.70, 0.80, 1})
 
@@ -142,28 +150,26 @@ func (state *bounceState) Draw(_ *customw.Custom, r *gpu.Raster, rect [4]int) {
 	}
 }
 
-func (state *bounceState) Event(n *customw.Custom, e *kit.CustomEvent) int {
-	switch e.Type {
-	case kit.CustomPress:
-		state.balls = append(state.balls, ball{
-			x: e.X, y: e.Y, vx: float32(60 + len(state.balls)*11),
-			vy: float32(-40 - len(state.balls)*7), r: 12,
-			c: [4]float32{0.35, 0.85, 0.55, 1},
-		})
-		if len(state.balls) > 60 {
-			state.balls = state.balls[len(state.balls)-60:]
-		}
-		n.Invalidate()
-		state.demo.flash("custom ball spawned at %.0f,%.0f", e.X, e.Y)
-
-		return 1
-	case kit.CustomWheel:
-		state.demo.flash("custom wheel %.1f", e.WheelY)
-
-		return 1
+func (state *bounceState) Press(e *kit.InputEvent) int {
+	x, y := float32(e.Lx), float32(e.Ly)
+	state.balls = append(state.balls, ball{
+		x: x, y: y, vx: float32(60 + len(state.balls)*11),
+		vy: float32(-40 - len(state.balls)*7), r: 12,
+		c: [4]float32{0.35, 0.85, 0.55, 1},
+	})
+	if len(state.balls) > 60 {
+		state.balls = state.balls[len(state.balls)-60:]
 	}
+	state.Invalidate()
+	state.demo.flash("custom ball spawned at %.0f,%.0f", x, y)
 
-	return 0
+	return 1
+}
+
+func (state *bounceState) Wheel(e *kit.InputEvent) int {
+	state.demo.flash("custom wheel %.1f", e.WheelY)
+
+	return 1
 }
 
 func (s *bounceState) step(w, h float32) {
@@ -197,14 +203,12 @@ func (s *bounceState) step(w, h float32) {
 }
 
 func (d *demo) customPage() kit.Widget {
-	state := newBounceState()
-	state.demo = d
-	bounce := customw.New()
-	bounce.SetContent(state)
+	bounce := newBounceState()
+	bounce.demo = d
 	bounce.SetHeight(8)
 	custom := section(
 		"Custom node",
-		"A custom widget: Frame asks for the next 16 ms, Draw paints into the raster, Event handles input.",
+		"A custom widget: Frame asks for the next 16 ms, Draw paints into the raster, Press and Wheel handle input.",
 		bounce,
 	)
 

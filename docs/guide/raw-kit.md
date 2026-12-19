@@ -145,34 +145,39 @@ implements `kit.Surface` when you need presentation without a window. See
 
 ## Custom drawing
 
-A custom node receives its rect and a raster whose clip is already set:
+Embed `kit.Base` and implement `Measure` and `Draw` on the widget itself:
 
 ```go
-type tile struct{}
+type tile struct{ kit.Base }
 
-func (tile) NaturalSize() (int, int) { return 80, 40 }
+func newTile() *tile {
+	w := &tile{}
+	kit.InitBase(w)
 
-func (tile) Draw(n *custom.Custom, r *gpu.Raster, rect [4]int) {
-	r.FillRect(float32(rect[0]), float32(rect[1]),
-		float32(rect[2]), float32(rect[3]),
-		[4]float32{0.2, 0.3, 0.4, 1})
+	return w
 }
 
-func newTile() *custom.Custom {
-	node := custom.New()
-	node.SetContent(tile{})
-	return node
+func (*tile) Measure(*kit.Renderer) (int, int) {
+	return 80, 40
+}
+
+func (w *tile) Draw(rd *kit.Renderer) {
+	if rd.R == nil {
+		return
+	}
+	rd.R.FillRect(float32(w.X), float32(w.Y), float32(w.W), float32(w.H),
+		[4]float32{0.2, 0.3, 0.4, 1})
 }
 ```
 
-`CustomContent` requires `NaturalSize`; return zero for the default of eight
-widget units on either axis. `Draw`, `Event`, `Frame` and `Free` are optional
-methods. Store state on the implementation attached with `node.SetContent`. Request another frame with `node.RequestFrame(16*time.Millisecond)`.
+Store state on the widget and invalidate it when the state changes. `Draw` may
+run once per damaged region, so it should paint without advancing the animation.
 
-`Frame` is the immediate-mode update: advance state there, call
-`node.Invalidate()`, then request the next frame. `Draw` may run several times
-per render, once per damaged region, so it must paint the current state without
-changing it.
+Implement `Frame()` for updates after layout. It runs on first display, on
+resize and when a request is due. Call `w.Invalidate()` after a visible change
+and `w.RequestFrame(16*time.Millisecond)` to schedule the next update.
+For input, implement methods such as `Press(e *kit.InputEvent) int` and use
+`e.Lx` and `e.Ly` for widget-local coordinates.
 
 ## Direct raster
 

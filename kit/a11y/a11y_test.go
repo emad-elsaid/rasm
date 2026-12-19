@@ -13,7 +13,6 @@ import (
 	buttonw "github.com/emad-elsaid/bui-go/kit/widgets/button"
 	checkboxw "github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/custom"
 	labelw "github.com/emad-elsaid/bui-go/kit/widgets/label"
 	"github.com/emad-elsaid/bui-go/kit/widgets/meter"
 	"github.com/emad-elsaid/bui-go/kit/widgets/number"
@@ -468,14 +467,17 @@ func TestA11yCtxFree(t *testing.T) {
 	})
 }
 
-type nestedFrame func()
+type nestedFrame struct {
+	kit.Base
+	run func()
+}
 
-func (nestedFrame) NaturalSize() (int, int) {
+func (*nestedFrame) Measure(*kit.Renderer) (int, int) {
 	return 20, 20
 }
 
-func (f nestedFrame) Frame(*custom.Custom) {
-	f()
+func (f *nestedFrame) Frame() {
+	f.run()
 }
 
 func TestPublish(t *testing.T) {
@@ -485,24 +487,26 @@ func TestPublish(t *testing.T) {
 		ctxA := kit.NewContext(rootA)
 		defer ctxA.Free()
 		rdA := ctxA.RD
-		n := custom.New()
+		n := &nestedFrame{}
+		kit.InitBase(n)
 		rootA.Add(n)
 
 		rb := gpu.NewRaster(40, 40)
 		rootB := column.New(column.Opt{}).BaseWidget()
 		ctxB := kit.NewContext(rootB)
 		defer ctxB.Free()
-		b := custom.New()
+		b := &nestedFrame{}
+		kit.InitBase(b)
 		rootB.Add(b)
 		sawNestedRaster := false
-		require.True(t, b.SetContent(nestedFrame(func() {
+		b.run = func() {
 			sawNestedRaster = true
 			require.Same(t, rb, kit.RendererOf(b).R, "the nested callback uses its own frame")
-		})))
+		}
 		defer b.Free()
 
 		done := false
-		cls := nestedFrame(func() {
+		n.run = func() {
 			if done {
 				return
 			}
@@ -510,8 +514,7 @@ func TestPublish(t *testing.T) {
 			require.Same(t, ra, kit.RendererOf(n).R, "the outer callback uses its frame")
 			ctxB.Render(rb, 40, 40, true) // a modal window pumped mid-frame
 			require.Same(t, ra, kit.RendererOf(n).R, "the outer frame is restored after nesting")
-		})
-		require.True(t, n.SetContent(cls))
+		}
 		defer n.Free()
 		n.X, n.Y, n.W, n.H = 0, 0, 20, 20
 

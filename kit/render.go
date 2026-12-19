@@ -144,7 +144,7 @@ func (ctx *Context) runFrameCallbacks() {
 	defer func() {
 		ctx.callbackDepth--
 	}()
-	ctx.customFrames()
+	ctx.updateFrames()
 }
 
 // rectOverlap excludes rectangles that only touch at their edges.

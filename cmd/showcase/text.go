@@ -11,7 +11,6 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/button"
 	"github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
-	"github.com/emad-elsaid/bui-go/kit/widgets/custom"
 	"github.com/emad-elsaid/bui-go/kit/widgets/enum"
 	labelw "github.com/emad-elsaid/bui-go/kit/widgets/label"
 	"golang.org/x/image/font/gofont/goregular"
@@ -20,6 +19,7 @@ import (
 const specimen = "Morning light fills the library.\nAt 8:45, I sit down to read."
 
 type textComparison struct {
+	kit.Base
 	title, detail string
 	off, on       gpu.TextMode
 	face          *gpu.PixelFont
@@ -66,9 +66,9 @@ func textPage() kit.Widget {
 			row.face = hinted
 		}
 		row.px = 14
-		node := custom.New()
-		node.SetContent(row)
-		nodes[i] = node
+		kit.InitBase(row)
+		row.Meta.Name = "textComparison"
+		nodes[i] = row
 	}
 	refresh := func(px int) {
 		for i, row := range rows {
@@ -118,7 +118,7 @@ func textSwitches(sample *kit.Base) kit.Widget {
 		toggle("LCD (RGB)", gpu.TextLCD, false))
 }
 
-func (*textComparison) NaturalSize() (int, int) {
+func (*textComparison) Measure(*kit.Renderer) (int, int) {
 	return 940, 90
 }
 
@@ -154,9 +154,16 @@ func measureParagraphs(c *textComparison, width int) error {
 	return nil
 }
 
-func (c *textComparison) Draw(_ *custom.Custom, r *gpu.Raster, rect [4]int) {
-	x, y := float32(rect[0]), float32(rect[1])
-	width := min(420, (rect[2]-250)/2)
+func (c *textComparison) Draw(rd *kit.Renderer) {
+	r := rd.R
+	if r == nil {
+		return
+	}
+	rd.ClipPush(c.X, c.Y, c.W, c.H)
+	defer rd.ClipPop()
+
+	x, y := float32(c.X), float32(c.Y)
+	width := min(420, (c.W-250)/2)
 	if width < 170 {
 		r.DrawText(x+8, y+35, "Widen the window to compare text.", 14, [4]float32{0.8, 0.8, 0.8, 1})
 
@@ -167,7 +174,7 @@ func (c *textComparison) Draw(_ *custom.Custom, r *gpu.Raster, rect [4]int) {
 	}
 	ink := [4]float32{0.95, 0.95, 0.95, 1}
 	muted := [4]float32{0.68, 0.73, 0.79, 1}
-	r.FillRect(x, y, float32(rect[2]), float32(rect[3]), [4]float32{0.09, 0.1, 0.12, 1})
+	r.FillRect(x, y, float32(c.W), float32(c.H), [4]float32{0.09, 0.1, 0.12, 1})
 	r.DrawText(x+12, y+35, c.title, 14, ink)
 	r.DrawText(x+12, y+57, c.detail, 12, muted)
 	if c.err != nil {

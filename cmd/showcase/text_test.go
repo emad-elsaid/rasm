@@ -8,7 +8,6 @@ import (
 
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/custom"
 	"github.com/stretchr/testify/require"
 )
 
@@ -20,7 +19,7 @@ func TestTextPage(t *testing.T) {
 	var rows int
 	var check func(*kit.Base)
 	check = func(n *kit.Base) {
-		if c, ok := kit.As[*custom.Custom](n).Content().(*textComparison); ok {
+		if c, ok := n.Widget.(*textComparison); ok {
 			rows++
 			require.NoError(t, c.err)
 			require.NotNil(t, c.samples[1], c.title)

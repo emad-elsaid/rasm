@@ -10,7 +10,6 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/gpu/backends/gl"
 	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/custom"
 	"github.com/stretchr/testify/require"
 )
 
@@ -35,12 +34,11 @@ func openDemo(t *testing.T) (*app.App, func(int, int) []uint32) {
 
 func TestNewDemo(t *testing.T) {
 	a, render := openDemo(t)
-	view := a.Root.Child(1).(*custom.Custom)
-	v := view.Content().(*viewport)
+	v := a.Root.Child(1).(*viewport)
 	first := render(800, 600)
 	require.NotNil(t, v.scene)
 	require.False(t, v.dirty)
-	require.Greater(t, view.H, 480)
+	require.Greater(t, v.H, 480)
 	require.Greater(t, first[300*800+400]>>16, uint32(60))
 	a.Ctx.Press(400, 300, 0)
 	a.Ctx.Motion(490, 330, 0)
@@ -52,8 +50,8 @@ func TestNewDemo(t *testing.T) {
 	a.Ctx.Wheel(400, 300, 1, 0)
 	require.Greater(t, v.zoom, float32(1))
 	render(640, 480)
-	require.Equal(t, view.W, v.scene.width)
-	require.Equal(t, view.H, v.scene.height)
+	require.Equal(t, v.W, v.scene.width)
+	require.Equal(t, v.H, v.scene.height)
 
 	click := func(n int) {
 		b := a.Root.Child(0).BaseWidget().Child(n).BaseWidget()

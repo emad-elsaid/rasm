@@ -11,6 +11,8 @@ The [original port record](docs/history/port.md) is historical; no external chec
 - Engine integrations: use `kit.Context`, `kit.Host`, `kit.Renderer` and `gpu.Sink` directly.
 - [Frame order and state ownership](docs/guide/architecture.md#frame-order-and-state-ownership) · [Testing](docs/guide/testing.md) · [Contributing](docs/guide/contributing.md)
 
+Application widgets and built-ins use the same extension model. Implement drawing, input and lifecycle methods on the widget itself. Shared implementations may embed `kit.Base` for the widget. `TestWidgetStructure` checks that `BaseWidget` comes from `kit.Base`, rejects new widget-package interfaces that take their own widget as a delegate argument, and forbids a separate `kit/widgets/custom` package. Widgets implementing `Frame()` receive an update after layout on first display, resize and explicit `RequestFrame` calls.
+
 ## Package map
 
 Mirrors each package's `doc.go`; `internal/architecture` enforces the import rules.

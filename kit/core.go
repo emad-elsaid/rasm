@@ -134,6 +134,7 @@ type Base struct {
 
 	CtxRoot *Context // set on a context's root
 	handler *handler
+	frame   *frameState
 
 	X, Y, W, H                  int
 	Shown                       Rect // where the last layout put it (empty: not shown)
@@ -243,6 +244,9 @@ func InitBase(w Widget, parts ...Component) *Base {
 		return n
 	}
 	n.Widget = w
+	if _, ok := w.(Framer); ok {
+		n.frame = &frameState{}
+	}
 	if info, ok := w.(WidgetInfoProvider); ok {
 		n.Meta = info.WidgetInfo()
 	}
@@ -524,6 +528,7 @@ func (n *Base) Free() {
 			continue
 		}
 	}
+	n.frame = nil
 	if c, ok := n.Widget.(Finalizer); ok {
 		c.Destroy()
 	}

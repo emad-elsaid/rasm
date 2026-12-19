@@ -12,21 +12,66 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/coretest"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/custom"
 	"github.com/emad-elsaid/bui-go/kit/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
-type eventLog []kit.CustomEvent
+type eventLog struct {
+	clicks, phases, ids []int
+	rotate, magnify     float32
+	wheels              []kit.InputEvent
+}
 
-func (*eventLog) NaturalSize() (int, int) {
+type recorder struct {
+	kit.Base
+	log *eventLog
+}
+
+func (*recorder) Measure(*kit.Renderer) (int, int) {
 	return 100, 80
 }
 
-func (log *eventLog) Event(_ *custom.Custom, e *kit.CustomEvent) int {
-	*log = append(*log, *e)
+func (n *recorder) Press(*kit.InputEvent) int {
+	n.log.clicks = append(n.log.clicks, 1)
 
 	return 1
+}
+
+func (n *recorder) Dbl(*kit.InputEvent) int {
+	n.log.clicks = append(n.log.clicks, 2)
+
+	return 1
+}
+
+func (n *recorder) Touch(_ *kit.InputEvent, id, phase int) int {
+	n.log.ids = append(n.log.ids, id)
+	n.log.phases = append(n.log.phases, phase)
+
+	return 1
+}
+
+func (n *recorder) Gesture(_ *kit.InputEvent, kind int, amount float32) int {
+	if kind == kit.GestureMagnify {
+		n.log.magnify = amount
+	} else {
+		n.log.rotate = amount
+	}
+
+	return 1
+}
+
+func (n *recorder) Wheel(e *kit.InputEvent) int {
+	n.log.wheels = append(n.log.wheels, *e)
+
+	return 1
+}
+
+func recordingTree(log *eventLog) kit.Widget {
+	n := &recorder{log: log}
+	kit.InitBase(n)
+	n.Meta = kit.Metadata{Flags: kit.ClsInteractive | kit.ClsButtons, Caps: kit.CapPreciseWheel}
+
+	return column.New(column.Opt{}, n)
 }
 
 func TestRecording_Replay(t *testing.T) {
@@ -77,15 +122,8 @@ func TestRecording_Replay(t *testing.T) {
 	})
 
 	t.Run("Raw contacts and gestures", func(t *testing.T) {
-		tree := func(log *eventLog) kit.Widget {
-			n := custom.New()
-			require.True(t, n.SetContent(log))
-			n.SetTouch(kit.TouchModeRaw)
-
-			return column.New(column.Opt{}, n)
-		}
 		var original, replayed eventLog
-		s := coretest.New(tree(&original), 160, 120)
+		s := coretest.New(recordingTree(&original), 160, 120)
 		defer s.Close()
 		s.Touch(9, kit.TouchDown, 30.25, 31.5, kit.Alt)
 		s.Advance(15 * time.Millisecond)
@@ -103,23 +141,16 @@ func TestRecording_Replay(t *testing.T) {
 		s.Press(30, 30, 0)
 		s.Cancel(0)
 		s.Frame()
-		var phases []int
-
-		for _, e := range original {
-			if e.Type == kit.CustomTouch {
-				require.Equal(t, 9, e.TouchID)
-				phases = append(phases, e.TouchPhase)
-			}
-		}
-		require.Equal(t, []int{kit.TouchDown, kit.TouchMove, kit.TouchCancel}, phases)
-		require.True(t, slices.ContainsFunc(original, func(e kit.CustomEvent) bool { return e.Rotate == -12.5 }))
-		require.True(t, slices.ContainsFunc(original, func(e kit.CustomEvent) bool { return e.Magnify == 0.25 }))
+		require.Equal(t, []int{9, 9, 9}, original.ids)
+		require.Equal(t, []int{kit.TouchDown, kit.TouchMove, kit.TouchCancel}, original.phases)
+		require.Equal(t, float32(-12.5), original.rotate)
+		require.Equal(t, float32(0.25), original.magnify)
 
 		data, err := json.Marshal(s.Recording())
 		require.NoError(t, err)
 		var trace coretest.Recording
 		require.NoError(t, json.Unmarshal(data, &trace))
-		got, err := trace.Replay(tree(&replayed))
+		got, err := trace.Replay(recordingTree(&replayed))
 		require.NoError(t, err)
 		defer got.Close()
 		require.Equal(t, original, replayed)
@@ -127,14 +158,8 @@ func TestRecording_Replay(t *testing.T) {
 	})
 
 	t.Run("Click intervals", func(t *testing.T) {
-		tree := func(log *eventLog) kit.Widget {
-			n := custom.New()
-			require.True(t, n.SetContent(log))
-
-			return column.New(column.Opt{}, n)
-		}
 		var original, replayed eventLog
-		s := coretest.New(tree(&original), 160, 120)
+		s := coretest.New(recordingTree(&original), 160, 120)
 		defer s.Close()
 		s.Click(30, 30, 0)
 		s.Advance(time.Second)
@@ -143,15 +168,8 @@ func TestRecording_Replay(t *testing.T) {
 		s.Click(30, 30, 0)
 		s.Frame()
 
-		var clicks []int
-
-		for _, e := range original {
-			if e.Type == kit.CustomPress {
-				clicks = append(clicks, e.Clicks)
-			}
-		}
-		require.Equal(t, []int{1, 1, 2}, clicks)
-		got, err := s.Recording().Replay(tree(&replayed))
+		require.Equal(t, []int{1, 1, 2}, original.clicks)
+		got, err := s.Recording().Replay(recordingTree(&replayed))
 		require.NoError(t, err)
 		defer got.Close()
 		require.Equal(t, original, replayed)

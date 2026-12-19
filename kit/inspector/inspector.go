@@ -11,7 +11,6 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/custom"
 	"github.com/emad-elsaid/bui-go/kit/widgets/label"
 	"github.com/emad-elsaid/bui-go/kit/widgets/list"
 )
@@ -38,7 +37,7 @@ type Inspector struct {
 	nodes                       []*kit.Base
 	tree                        *list.List
 	info, focus, stats, history *label.Label
-	preview                     *custom.Custom
+	preview                     *preview
 	raster                      *gpu.Raster
 }
 
@@ -55,8 +54,9 @@ func Attach(ctx *kit.Context, r *gpu.Raster) *Inspector {
 	i.stats = label.New("", label.Opt{})
 	i.history = label.New("", label.Opt{})
 
-	i.preview = custom.New()
-	i.preview.SetContent(&preview{i})
+	i.preview = &preview{i: i}
+	kit.InitBase(i.preview)
+	i.preview.Meta = kit.Metadata{Name: "preview", Flags: kit.ClsInteractive}
 	i.Panel = column.New(column.Opt{}, i.preview, i.tree, i.info, i.focus, i.stats, i.history)
 	ctx.Trace = &i.trace
 	i.Refresh()

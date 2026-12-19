@@ -212,6 +212,9 @@ func (n *Base) SetRadius(r float32) {
 func (n *Base) SetCursor(c int) {
 	n.Stale()
 	n.CursorOverride = max(c+1, 0)
+	if ctx := n.Ctx(); ctx != nil && (ctx.Hover == n || ctx.Grab == n) {
+		ctx.UpdateCursor()
+	}
 }
 
 // SetVisible includes or excludes the widget from layout and drawing.

@@ -13,7 +13,7 @@ const (
 	doubleClickInterval = 350 * time.Millisecond
 	doubleClickPx       = 4
 	tooltipDelay        = 500 * time.Millisecond
-	timerCustom         = -1 // custom node frames
+	timerFrame          = -1 // widget frames
 )
 
 // InputEvent describes input at a node in window and node-relative coordinates.
@@ -22,6 +22,7 @@ type InputEvent struct {
 	Lx, Ly         int // relative to the node
 	Dx, Dy         int // since press
 	Mods           int
+	Button         int // pressed or released button; zero for other events
 	Delta          int
 	Inside         bool
 	Dragged        bool
@@ -167,7 +168,7 @@ func deepest(n *Base, x, y int) *Base {
 }
 
 func (ctx *Context) makeEvent(target *Base, x, y, mods int) InputEvent {
-	e := InputEvent{X: x, Y: y, Mods: mods, Text: "", Keysym: ""}
+	e := InputEvent{X: x, Y: y, Mods: mods}
 	if target != nil {
 		e.Lx = x - target.X
 		e.Ly = y - target.Y
@@ -419,43 +420,16 @@ func (ctx *Context) cancelPointer(mods int) int {
 
 // Wheel dispatches discrete wheel steps at window coordinates (x, y).
 func (ctx *Context) Wheel(x, y, delta, mods int) int {
-	return ctx.inputEntry(func() int { return ctx.inWheel(x, y, delta, 0, mods, false) })
+	return ctx.inputEntry(func() int { return ctx.inWheel(x, y, mods, delta, 0, float32(delta), false) })
 }
 
-// wheelAxis dispatches precise scrolling along one axis.
-func (ctx *Context) wheelAxis(x, y, delta int, px float32, mods int, horizontal bool) int {
-	return ctx.inputEntry(func() int { return ctx.inWheel(x, y, delta, px, mods, horizontal) })
-}
-
-// Scroll dispatches fractional wheel notches to custom nodes and wheel steps to other widgets.
+// Scroll dispatches fractional notches or one discrete step per active axis.
 func (ctx *Context) Scroll(x, y int, dx, dy float32, mods int) int {
-	if t := ctx.pointerTarget(x, y); customOf(t) != nil && t.Enabled() {
-		if dx == 0 && dy == 0 {
-			return 0
-		}
-		ctx.HideTooltip()
-		e := ctx.makeEvent(t, x, y, mods)
-		e.WheelX = dx
-		e.WheelY = dy
-		e.Delta = signf(dy)
-
-		return ctx.inputEntry(func() int {
-			if handler, ok := t.Widget.(WheelHandler); ok {
-				handler.Wheel(&e)
-			}
-
-			return 1
-		})
-	}
-	r := 0
-	if dy != 0 {
-		r |= ctx.Wheel(x, y, signf(dy), mods)
-	}
-	if dx != 0 { // X11's buttons 6 / 7: Shift + wheel, left = up
-		r |= ctx.wheelAxis(x, y, -signf(dx), 0, mods|Shift, true)
+	if dx == 0 && dy == 0 {
+		return 0
 	}
 
-	return r
+	return ctx.inputEntry(func() int { return ctx.inWheel(x, y, mods, signf(dy), dx, dy, false) })
 }
 
 // ScrollPx dispatches scroll distances in pixels of content movement.
@@ -470,20 +444,11 @@ func (ctx *Context) ScrollPx(x, y int, dx, dy float32, mods int) int {
 
 		return 1
 	}
-	if t := ctx.pointerTarget(x, y); customOf(t) != nil && t.Enabled() {
-		notch := 2 * float32(Unit())
-
-		return ctx.Scroll(x, y, dx/notch, dy/notch, mods) // custom nodes take notches
-	}
-	r := 0
-	if dy != 0 {
-		r |= ctx.wheelAxis(x, y, signf(dy), dy, mods, false)
-	}
-	if dx != 0 { // Shift + wheel, left = up
-		r |= ctx.wheelAxis(x, y, -signf(dx), -dx, mods|Shift, true)
+	if dx == 0 && dy == 0 {
+		return 0
 	}
 
-	return r
+	return ctx.inputEntry(func() int { return ctx.inWheel(x, y, mods, signf(dy), dx, dy, true) })
 }
 
 func signf(v float32) int {
@@ -521,7 +486,7 @@ func (ctx *Context) handleExtraButton(x, y, button int, release bool, mods int) 
 	if button == 3 {
 		bit = Button3
 	}
-	if ctx.customExtraButton(x, y, button, release, mods|bit) {
+	if ctx.extraButton(x, y, button, release, mods|bit) {
 		return true
 	}
 	if !release && button == 2 && ctx.Grab == nil && ctx.buttonsTarget(x, y, true) != nil {
@@ -622,10 +587,10 @@ func (ctx *Context) KeyRelease(keysym string, mods int) int {
 	}
 
 	for ; n != nil; n = n.Parent {
-		if customOf(n) != nil && n.Enabled() {
-			ce := CustomEvent{Type: CustomKeyUp, Mods: mods, Keysym: e.Keysym}
+		if handler, ok := n.Widget.(KeyUpHandler); ok && n.Enabled() {
+			e.Lx, e.Ly = ctx.PointerX-n.X, ctx.PointerY-n.Y
 
-			return DispatchCustomEvent(n, &ce, ctx.PointerX, ctx.PointerY)
+			return handler.KeyUp(&e)
 		}
 		if n.EventsEnabled() {
 			Emit(n, EvKeyRelease, "\t"+e.Keysym, float64(mods), 0)
@@ -668,8 +633,8 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 		return changed
 	}
 
-	if customOf(ctx.Grab) != nil {
-		return ctx.customMotion(x, y, mods)
+	if ctx.Grab.Has(CapPointerGrab) {
+		return ctx.pointerMotion(x, y, mods)
 	}
 	if ctx.Grab != nil {
 		return changed | ctx.grabMotion(x, y, mods)
@@ -693,7 +658,7 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 	return changed
 }
 
-func (ctx *Context) customMotion(x, y, mods int) int {
+func (ctx *Context) pointerMotion(x, y, mods int) int {
 	if x <= -50000 || y <= -50000 {
 		return 0 // The host reported a window exit while grabbed.
 	}
@@ -713,7 +678,7 @@ func (ctx *Context) customMotion(x, y, mods int) int {
 
 func (ctx *Context) trackPointer(x, y, mods int) {
 	ctx.PointerX, ctx.PointerY = x, y
-	if ctx.Grab == nil || ctx.Modal != nil || customOf(ctx.Grab) != nil {
+	if ctx.Grab == nil || ctx.Modal != nil || ctx.Grab.Has(CapPointerGrab) {
 		return
 	}
 	if !ctx.Dragging {
@@ -775,20 +740,21 @@ func AbsInt(v int) int {
 	return v
 }
 
-// A custom node holding a grab receives other button presses and releases directly.
-func (ctx *Context) customExtraButton(x, y, button int, release bool, mods int) bool {
+// A widget with pointer capture receives other button presses and releases directly.
+func (ctx *Context) extraButton(x, y, button int, release bool, mods int) bool {
 	g := ctx.Grab
-	if customOf(g) == nil || button == ctx.PressButton {
+	if !g.Has(CapPointerGrab) || button == ctx.PressButton {
 		return false
 	}
-	typ := CustomPress
-	clicks := 1
+	e := ctx.makeEvent(g, x, y, mods)
+	e.Button = button
 	if release {
-		typ = CustomRelease
-		clicks = 0
+		if handler, ok := g.Widget.(Releaser); ok {
+			handler.Release(&e)
+		}
+	} else if handler, ok := g.Widget.(Presser); ok {
+		handler.Press(&e)
 	}
-	ce := CustomEvent{Type: typ, Button: button, Mods: mods, Clicks: clicks}
-	DispatchCustomEvent(g, &ce, x, y)
 
 	return true
 }
@@ -799,7 +765,7 @@ func (ctx *Context) inPress(x, y, mods int) int {
 		button = ctx.NextButton
 	}
 	ctx.NextButton = 0
-	if ctx.customExtraButton(x, y, button, false, mods) {
+	if ctx.extraButton(x, y, button, false, mods) {
 		return 1
 	}
 
@@ -814,6 +780,7 @@ func (ctx *Context) inPress(x, y, mods int) int {
 
 	if ctx.Modal != nil {
 		e := ctx.makeEvent(ctx.Modal, x, y, mods)
+		e.Button = button
 		if presser, ok := ctx.Modal.Widget.(Presser); ok {
 			presser.Press(&e)
 		}
@@ -861,6 +828,7 @@ func (ctx *Context) insidePopup(x, y int) bool {
 
 func (ctx *Context) dispatchPress(target *Base, x, y, mods int) {
 	e := ctx.makeEvent(target, x, y, mods)
+	e.Button = ctx.PressButton
 
 	now := ctx.Now()
 	dblPx := doubleClickPx
@@ -898,6 +866,7 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 	grab := ctx.Grab
 	if grab != nil && grab.Enabled() {
 		e := ctx.makeEvent(grab, vx, vy, mods)
+		e.Button = ctx.PressButton
 		e.Inside = e.Inside && !cancelled
 		if c, ok := grab.Widget.(Releaser); ok {
 			c.Release(&e)
@@ -917,6 +886,7 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 		for _, p := range slices.Backward(ctx.Popups) {
 			if p.Contains(x, y) && p != grab {
 				e := ctx.makeEvent(p, x, y, mods)
+				e.Button = ctx.PressButton
 				if c, ok := p.Widget.(Releaser); ok {
 					c.Release(&e)
 				}
@@ -947,11 +917,12 @@ func (ctx *Context) inRelease(x, y, mods int) int {
 		button = ctx.NextButton
 	}
 	ctx.NextButton = 0
-	if ctx.customExtraButton(x, y, button, true, mods) {
+	if ctx.extraButton(x, y, button, true, mods) {
 		return 1
 	}
 	if ctx.Modal != nil {
 		e := ctx.makeEvent(ctx.Modal, x, y, mods)
+		e.Button = button
 		if c, ok := ctx.Modal.Widget.(Releaser); ok {
 			c.Release(&e)
 		}
@@ -1017,7 +988,7 @@ func (ctx *Context) buttonsTarget(x, y int, bubble bool) *Base {
 }
 
 func (ctx *Context) inContextMenu(x, y, mods int) int {
-	if ctx.customExtraButton(x, y, 3, false, mods|Button3) {
+	if ctx.extraButton(x, y, 3, false, mods|Button3) {
 		return 1
 	}
 	if ctx.Grab != nil && ctx.Dragging {
@@ -1193,9 +1164,9 @@ func (ctx *Context) wheelTarget(x, y int) *Base {
 	return target
 }
 
-// pointerTarget honors custom grabs even when a modal tool blocks hit testing.
+// pointerTarget honors pointer grabs even when a modal tool blocks hit testing.
 func (ctx *Context) pointerTarget(x, y int) *Base {
-	if customOf(ctx.Grab) != nil {
+	if ctx.Grab.Has(CapPointerGrab) {
 		return ctx.Grab
 	}
 	if ctx.Modal != nil {
@@ -1206,39 +1177,76 @@ func (ctx *Context) pointerTarget(x, y int) *Base {
 }
 
 // inWheel offers scrolling to the node, then its ancestors and finally the region.
-func (ctx *Context) inWheel(x, y, delta int, px float32, mods int, horizontal bool) int {
+func (ctx *Context) inWheel(x, y, mods, delta int, dx, dy float32, pixels bool) int {
 	ctx.HideTooltip()
-
 	target := ctx.wheelTarget(x, y)
+	if ctx.Grab.Has(CapPointerGrab) {
+		target = ctx.Grab
+	}
+	var handled int
+
 	for n := range target.Lineage() {
 		if !n.Enabled() {
 			continue
 		}
 		e := ctx.makeEvent(n, x, y, mods)
 		e.Delta = delta
-		e.WheelY = px
-		if n == target {
-			nodeEvent(n, EvWheel, mods, &e)
-		}
-		if handler, ok := n.Widget.(WheelHandler); ok {
-			if handler.Wheel(&e) != 0 {
+		if n.Has(CapPreciseWheel) {
+			e.WheelX, e.WheelY = dx, dy
+			if pixels {
+				notch := 2 * float32(Unit())
+				e.WheelX, e.WheelY = dx/notch, dy/notch
+			}
+			if offerWheel(n, target, e) {
 				return 1
 			}
-		} else if n.Meta.Flags&ClsValue != 0 && ValueWheel(n, &e) != 0 {
-			return 1
+			continue
+		}
+		if dy != 0 && offerStep(n, target, e, dy, pixels) {
+			dy, delta, handled = 0, 0, 1
+		}
+		e.Mods |= Shift
+		e.Delta = -signf(dx)
+		if dx != 0 && offerStep(n, target, e, -dx, pixels) {
+			dx, handled = 0, 1
+		}
+		if dx == 0 && dy == 0 {
+			return handled
 		}
 	}
 
-	if len(ctx.Popups) != 0 || horizontal {
-		return 0
+	if len(ctx.Popups) != 0 || dy == 0 {
+		return handled
 	}
-	moved, consumed := ctx.viewport.wheel(ctx.WinH, delta, px)
+	if !pixels {
+		dy = 0
+	}
+	moved, consumed := ctx.viewport.wheel(ctx.WinH, delta, dy)
 	if moved {
 		ctx.LayoutDirty = true
 		ctx.Request()
 	}
 
-	return Btoi(consumed)
+	return handled | Btoi(consumed)
+}
+
+func offerStep(n, target *Base, e InputEvent, distance float32, pixels bool) bool {
+	if pixels {
+		e.WheelY = distance
+	}
+
+	return offerWheel(n, target, e)
+}
+
+func offerWheel(n, target *Base, e InputEvent) bool {
+	if n == target {
+		nodeEvent(n, EvWheel, e.Mods, &e)
+	}
+	if handler, ok := n.Widget.(WheelHandler); ok {
+		return handler.Wheel(&e) != 0
+	}
+
+	return n.Meta.Flags&ClsValue != 0 && ValueWheel(n, &e) != 0
 }
 
 // Scroll phases distinguish wheel input, direct manipulation, coasting and release.

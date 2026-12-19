@@ -186,9 +186,9 @@ func pickTime(t time.Duration) time.Duration {
 	return animationTime
 }
 
-// Animating reports whether transitions, custom frames, flings or local playback need another frame.
+// Animating reports whether transitions, widget frames, flings or local playback need another frame.
 func (ctx *Context) Animating() bool {
-	return len(ctx.Anim) > 0 || customAnimating(ctx) || ctx.touchAnimating() ||
+	return len(ctx.Anim) > 0 || ctx.framesPending() || ctx.touchAnimating() ||
 		(!anim.HostClock() && anim.ActiveFor(ctx.ownsMotion))
 }
 

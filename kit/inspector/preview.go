@@ -5,32 +5,41 @@ package inspector
 import (
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/custom"
 )
 
-type preview struct{ i *Inspector }
+type preview struct {
+	kit.Base
+	i *Inspector
+}
 
-func (p *preview) NaturalSize() (int, int) {
+func (p *preview) Measure(*kit.Renderer) (int, int) {
 	return p.i.raster.Width(), p.i.raster.Height()
 }
 
-func (p *preview) Event(w *custom.Custom, e *kit.CustomEvent) int {
-	if e.Type != kit.CustomPress || w.W <= 0 || w.H <= 0 {
+func (p *preview) Press(e *kit.InputEvent) int {
+	if p.W <= 0 || p.H <= 0 {
 		return 0
 	}
-	width, height := p.NaturalSize()
-	x, y := int(e.X*float32(width)/float32(w.W)), int(e.Y*float32(height)/float32(w.H))
+	width, height := p.Measure(nil)
+	x, y := e.Lx*width/p.W, e.Ly*height/p.H
 	p.i.selectNode(p.i.ctx.InspectAt(x, y))
 
 	return 1
 }
 
-func (p *preview) Draw(_ *custom.Custom, r *gpu.Raster, rect [4]int) {
-	width, height := p.NaturalSize()
+func (p *preview) Draw(rd *kit.Renderer) {
+	r := rd.R
+	if r == nil {
+		return
+	}
+	rd.ClipPush(p.X, p.Y, p.W, p.H)
+	defer rd.ClipPop()
+
+	width, height := p.Measure(rd)
 	if width <= 0 || height <= 0 || r == p.i.raster {
 		return
 	}
-	x, y, w, h := float32(rect[0]), float32(rect[1]), float32(rect[2]), float32(rect[3])
+	x, y, w, h := float32(p.X), float32(p.Y), float32(p.W), float32(p.H)
 	im := gpu.Pixmap{PX: p.i.raster.Pixels(), W: width, H: height}
 	r.DrawImage(x, y, w, h, &im, nil, 1, 0)
 	sx, sy := w/float32(width), h/float32(height)

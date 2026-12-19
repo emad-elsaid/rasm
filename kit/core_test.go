@@ -289,20 +289,6 @@ func TestBase_Free(t *testing.T) {
 		require.Zero(t, detached, "C clears the child's parent before freeing")
 		require.Zero(t, detachedAfter)
 	})
-
-	t.Run("CustomFreeClearsRegistrySlot", func(t *testing.T) {
-		a, b := newCustomFixture().BaseWidget(), newCustomFixture().BaseWidget()
-		before := len(customsSnapshot())
-		a.Free()
-		b.Free()
-		require.Equal(t, before-2, len(customsSnapshot()))
-		customsMu.Lock()
-		defer customsMu.Unlock()
-
-		for _, c := range customs[len(customs):cap(customs)] {
-			require.Nil(t, c, "vacated registry slots hold no pointer")
-		}
-	})
 }
 
 func TestVersionInt(t *testing.T) {

@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode"
@@ -360,6 +361,22 @@ func checkStatements(t *testing.T, files *token.FileSet, statements []ast.Stmt, 
 }
 
 func TestWidgetStructure(t *testing.T) {
+	t.Run("NoNewCustomAdapters", func(t *testing.T) {
+		require.NoDirExists(t, "kit/widgets/custom", "implement each widget directly on kit.Base")
+		walkGoFiles(t, func(path string) {
+			files := token.NewFileSet()
+			file, err := parser.ParseFile(files, path, nil, parser.SkipObjectResolution)
+			require.NoError(t, err)
+			checkWidgetInterfaces(t, files, file, filepath.ToSlash(path))
+
+			for _, imp := range file.Imports {
+				pkg, err := strconv.Unquote(imp.Path.Value)
+				require.NoError(t, err)
+				require.NotEqual(t, module+"/kit/widgets/custom", pkg, "%s: embed kit.Base", path)
+			}
+		})
+	})
+
 	t.Run("WidgetMethodBoundaries", func(t *testing.T) {
 		for _, tc := range []struct {
 			widget kit.Widget
@@ -425,11 +442,75 @@ func TestWidgetStructure(t *testing.T) {
 			typ, ok := ptr.Elem().(*types.Named)
 			require.True(t, ok && typ.Obj().Pkg() == pkg, "return the package's own widget")
 			require.Equal(t, name, strings.ToLower(typ.Obj().Name()))
+			checkWidgetOwnership(t, kernel, ptr)
 			checkWidgetFiles(t, dir, typ.Obj().Name(), scope.Lookup("Opt") != nil)
 			checkWidgetTypes(t, scope, widget, typ.Obj().Name())
 			checkWidgetParameters(t, scope, sig, widget)
 		})
 	}
+}
+
+func checkWidgetInterfaces(t *testing.T, files *token.FileSet, file *ast.File, path string) {
+	if !strings.HasPrefix(path, "kit/") && !strings.HasPrefix(path, "cmd/") &&
+		!strings.HasPrefix(path, "docs/examples/") {
+		return
+	}
+
+	for node := range ast.Preorder(file) {
+		iface, ok := node.(*ast.InterfaceType)
+		if !ok {
+			continue
+		}
+
+		for _, field := range iface.Methods.List {
+			if len(field.Names) == 0 {
+				continue
+			}
+			params := field.Type.(*ast.FuncType).Params
+			if field.Names[0].Name == "Draw" && !rendererOnly(params) {
+				t.Errorf(
+					"%s: implement Draw(*kit.Renderer) on the widget instead of a drawing adapter",
+					files.Position(field.Pos()),
+				)
+			}
+
+			for _, param := range params.List {
+				typ := types.ExprString(param.Type)
+				if strings.HasPrefix(path, "kit/widgets/") && strings.EqualFold(typ, "*"+file.Name.Name) {
+					t.Errorf(
+						"%s: implement %s on %s instead of a delegate",
+						files.Position(field.Pos()),
+						field.Names[0],
+						typ,
+					)
+				}
+			}
+		}
+	}
+}
+
+func rendererOnly(params *ast.FieldList) bool {
+	if params.NumFields() != 1 {
+		return false
+	}
+	ptr, ok := params.List[0].Type.(*ast.StarExpr)
+	if !ok {
+		return false
+	}
+	if sel, ok := ptr.X.(*ast.SelectorExpr); ok {
+		return sel.Sel.Name == "Renderer"
+	}
+	id, ok := ptr.X.(*ast.Ident)
+
+	return ok && id.Name == "Renderer"
+}
+
+func checkWidgetOwnership(t *testing.T, kernel *types.Scope, ptr *types.Pointer) {
+	t.Helper()
+	base := types.NewPointer(kernel.Lookup("Base").Type())
+	want, _, _ := types.LookupFieldOrMethod(base, false, nil, "BaseWidget")
+	got, _, _ := types.LookupFieldOrMethod(ptr, false, nil, "BaseWidget")
+	require.Same(t, want, got, "%s must promote BaseWidget from kit.Base", ptr)
 }
 
 func widgetImporter(t *testing.T, demos []string) func(*testing.T, string) *types.Package {
