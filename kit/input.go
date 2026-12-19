@@ -760,7 +760,7 @@ func (ctx *Context) extraButton(x, y, button int, release bool, mods int) bool {
 }
 
 func (ctx *Context) inPress(x, y, mods int) int {
-	ctx.hideSelection()
+	ctx.text.hide(ctx)
 	button := 1
 	if ctx.NextButton > 0 {
 		button = ctx.NextButton
@@ -798,7 +798,7 @@ func (ctx *Context) inPress(x, y, mods int) int {
 	}
 
 	target := ctx.pressTarget(x, y, button)
-	if ctx.Focus != nil && target != ctx.Focus && (target == nil || target != ctx.editMenu) {
+	if ctx.Focus != nil && target != ctx.Focus && !ctx.text.ownsMenu(target) {
 		ctx.EndEdit(true)
 	}
 	ctx.setHover(target)
@@ -989,7 +989,7 @@ func (ctx *Context) buttonsTarget(x, y int, bubble bool) *Base {
 }
 
 func (ctx *Context) inContextMenu(x, y, mods int) int {
-	ctx.hideSelection()
+	ctx.text.hide(ctx)
 	if ctx.extraButton(x, y, 3, false, mods|Button3) {
 		return 1
 	}
@@ -1014,7 +1014,7 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 		return 1
 	}
 	under := ctx.hitAll(x, y)
-	if ctx.editMenu != nil && under == ctx.editMenu {
+	if ctx.text.ownsMenu(under) {
 		return 1
 	}
 	if ctx.Focus != nil && (under != ctx.Focus || !textMenuTarget(under)) {
@@ -1033,11 +1033,7 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 	}
 	if target != nil {
 		ctx.Deliver(target, PointerEvent{N: target, Kind: EvContextClick, Mods: mods, Button: 3, X: x, Y: y})
-		if target == ctx.Focus && textMenuTarget(target) && len(ctx.Popups) > 0 {
-			if top := ctx.Popups[len(ctx.Popups)-1]; top.Parent == target {
-				ctx.editMenu = top
-			}
-		}
+		ctx.text.trackMenu(ctx, target)
 	}
 
 	return 1
@@ -1060,13 +1056,10 @@ func (ctx *Context) undoKey(keysym string, mods int) int {
 }
 
 func (ctx *Context) inKey(text, keysym string, mods int) int {
-	ctx.hideSelection()
+	ctx.text.hide(ctx)
 	ctx.HideTooltip()
-	if result, ok := ctx.editMenuKey(text, keysym, mods); ok {
+	if result, ok := ctx.text.key(ctx, text, keysym, mods); ok {
 		return result
-	}
-	if ctx.imeSwallowKey(text, keysym) {
-		return 1 // typed text and Escape belong to the IME while it composes
 	}
 	e := ctx.makeEvent(nil, ctx.PointerX, ctx.PointerY, mods)
 	e.Text = text

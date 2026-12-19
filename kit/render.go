@@ -88,7 +88,7 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) int {
 }
 
 func (ctx *Context) paintFrame(frame *renderFrame) int {
-	if ctx.touch.selection.owner != nil {
+	if ctx.text.visible() {
 		ctx.FullDirty = true
 	}
 	r, w, h := frame.raster, frame.width, frame.height
@@ -191,7 +191,7 @@ func (ctx *Context) drawRegion(frame *renderFrame, rect Rect) {
 		rd.Fill(float32(rect.Xmin), float32(rect.Ymin), float32(rect.W()), float32(rect.H()), rd.Theme.RegionBg)
 	}
 	ctx.viewport.draw(ctx.Root, w, h, rd)
-	ctx.drawSelection(rd)
+	ctx.text.draw(ctx, rd)
 
 	for _, p := range ctx.Popups {
 		DrawTree(p, rd)

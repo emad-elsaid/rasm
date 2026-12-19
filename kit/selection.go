@@ -21,24 +21,28 @@ type selectionOverlay struct {
 	reverse, collapsed bool
 }
 
-func (ctx *Context) showSelection() {
+func (t *textInteraction) show(ctx *Context) {
 	if _, ok := ctx.Focus.Widget.(SelectionEditor); !ok || imeComp(ctx.Focus) == nil {
 		return
 	}
-	ctx.touch.selection = selectionOverlay{owner: ctx.Focus}
+	t.selection = selectionOverlay{owner: ctx.Focus}
 	Invalidate(ctx.Focus)
 }
 
-func (ctx *Context) hideSelection() {
-	if ctx.touch.selection.owner != nil {
-		ctx.touch.selection = selectionOverlay{}
+func (t *textInteraction) visible() bool {
+	return t.selection.owner != nil
+}
+
+func (t *textInteraction) hide(ctx *Context) {
+	if t.visible() {
+		t.selection = selectionOverlay{}
 		ctx.FullDirty = true
 		ctx.Request()
 	}
 }
 
-func (ctx *Context) selectionActive() bool {
-	n := ctx.touch.selection.owner
+func (t *textInteraction) active(ctx *Context) bool {
+	n := t.selection.owner
 	if n == nil || n != ctx.Focus || ctx.Modal != nil || len(ctx.Popups) != 0 {
 		return false
 	}
@@ -47,9 +51,9 @@ func (ctx *Context) selectionActive() bool {
 	return c != nil && !c.Composing
 }
 
-func (ctx *Context) drawSelection(rd *Renderer) {
-	s := &ctx.touch.selection
-	if !ctx.selectionActive() {
+func (t *textInteraction) draw(ctx *Context, rd *Renderer) {
+	s := &t.selection
+	if !t.active(ctx) {
 		*s = selectionOverlay{}
 
 		return
@@ -86,11 +90,11 @@ func (ctx *Context) drawSelection(rd *Renderer) {
 	}
 	menu := ctx.touch.State == TouchIdle || s.action != 0
 	if (selected || s.held) && s.handles[0].W() > 0 && menu {
-		ctx.drawSelectionMenu(rd, caret, c.anchor)
+		t.drawMenu(ctx, rd, caret, c.anchor)
 	}
 }
 
-func (ctx *Context) drawSelectionMenu(rd *Renderer, caret, anchor Rect) {
+func (t *textInteraction) drawMenu(ctx *Context, rd *Renderer, caret, anchor Rect) {
 	labels := touchActions()
 	first := 0
 	if anchor.H() == 0 {
@@ -119,21 +123,19 @@ func (ctx *Context) drawSelectionMenu(rd *Renderer, caret, anchor Rect) {
 
 	for i, label := range labels[first:] {
 		r := R(x, y, IRound(rd.TextWidth(string(label), false))+h/2, h)
-		ctx.touch.selection.menu[first+i] = r
+		t.selection.menu[first+i] = r
 		rd.TextInPad(r, string(label), colors.Text, AlignCenter, false, 0)
 		x = r.Xmax
 	}
 }
 
-func (ctx *Context) beginSelection(i int) bool {
-	if !ctx.selectionActive() {
-		ctx.hideSelection()
+func (t *textInteraction) begin(ctx *Context, c *touchContact) bool {
+	if !t.active(ctx) {
+		t.hide(ctx)
 
 		return false
 	}
-	t := &ctx.touch
 	s := &t.selection
-	c := &t.C[i]
 	x, y := IRound(c.x), IRound(c.y)
 
 	s.action = 0
@@ -143,19 +145,17 @@ func (ctx *Context) beginSelection(i int) bool {
 			s.pressed = r
 		}
 	}
-	if s.action == 0 && !ctx.hitHandle(x, y) {
-		ctx.hideSelection()
+	if s.action == 0 && !t.hitHandle(ctx, x, y) {
+		t.hide(ctx)
 
 		return false
 	}
-	t.Lead, t.State, c.role = i, TouchSelection, contactLead
-	t.DownX, t.DownY = c.x, c.y
 
 	return true
 }
 
-func (ctx *Context) hitHandle(x, y int) bool {
-	s := &ctx.touch.selection
+func (t *textInteraction) hitHandle(ctx *Context, x, y int) bool {
+	s := &t.selection
 	c := imeComp(s.owner)
 	best := IRound(22 * ctx.Scale())
 	best *= best
@@ -179,9 +179,9 @@ func (ctx *Context) hitHandle(x, y int) bool {
 	return hit
 }
 
-func (ctx *Context) moveSelection(c *touchContact) int {
-	s := &ctx.touch.selection
-	if !ctx.selectionActive() || s.action != 0 {
+func (t *textInteraction) move(ctx *Context, c *touchContact) int {
+	s := &t.selection
+	if !t.active(ctx) || s.action != 0 {
 		return 1
 	}
 
@@ -207,9 +207,9 @@ func touchActions() [4]editAction {
 	return [...]editAction{editCut, editCopy, editPaste, editSelectAll}
 }
 
-func (ctx *Context) endSelection(c *touchContact, up bool) {
-	s := &ctx.touch.selection
-	if !ctx.selectionActive() {
+func (t *textInteraction) end(ctx *Context, c *touchContact, up bool) {
+	s := &t.selection
+	if !t.active(ctx) {
 		return
 	}
 	Invalidate(s.owner)
@@ -218,8 +218,60 @@ func (ctx *Context) endSelection(c *touchContact, up bool) {
 	}
 	action := touchActions()[s.action-1]
 	n := s.owner
-	ctx.runEditAction(n, action)
+	t.run(ctx, n, action)
 	if action == editSelectAll && ctx.Focus == n {
-		ctx.showSelection()
+		t.show(ctx)
 	}
+}
+
+func touchEditor(ctx *Context) DoublePresser {
+	n := ctx.Grab
+	if n == nil || n != ctx.Focus || !n.Has(CapTextInput|CapMultilineInput) || n.Has(CapNoIme) {
+		return nil
+	}
+	if editor, ok := n.Widget.(SelectionEditor); !ok || !editor.SelectingText() {
+		return nil
+	}
+	editor, _ := n.Widget.(DoublePresser)
+
+	return editor
+}
+
+func (t *textInteraction) press(ctx *Context) bool {
+	if touchEditor(ctx) == nil {
+		return false
+	}
+	t.show(ctx)
+
+	return true
+}
+
+func (t *textInteraction) release() {
+	if n := t.selection.owner; n != nil {
+		Invalidate(n)
+	}
+}
+
+func (t *textInteraction) withinSlop(ctx *Context, c *touchContact) bool {
+	if ctx.Dragging || touchEditor(ctx) == nil {
+		return false
+	}
+	dx, dy := c.x-ctx.touch.DownX, c.y-ctx.touch.DownY
+	slop := touchSlopDP * ctx.Scale()
+
+	return dx*dx+dy*dy <= slop*slop
+}
+
+func (t *textInteraction) hold(ctx *Context, x, y int) {
+	editor := touchEditor(ctx)
+	if editor == nil {
+		return
+	}
+	t.selection.held = true
+	ctx.inputEntry(func() int {
+		e := ctx.makeEvent(ctx.Grab, x, y, FromTouch|Button1)
+		e.Button = 1
+
+		return editor.Dbl(&e)
+	})
 }

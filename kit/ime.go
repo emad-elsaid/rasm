@@ -130,6 +130,10 @@ func imeComp(n *Base) *ImeComp {
 
 // ImeEvent forwards a platform composition event to the focused editor.
 func (ctx *Context) ImeEvent(typ int, e *ImeEvent) int {
+	return ctx.text.compose(ctx, typ, e)
+}
+
+func (t *textInteraction) compose(ctx *Context, typ int, e *ImeEvent) int {
 	f := ctx.Focus
 	c := imeComp(f)
 	if c == nil {
@@ -168,6 +172,10 @@ func (ctx *Context) ImeEvent(typ int, e *ImeEvent) int {
 
 // ImeCommit inserts any unfinished composition when editing ends.
 func (ctx *Context) ImeCommit() {
+	ctx.text.commit(ctx)
+}
+
+func (t *textInteraction) commit(ctx *Context) {
 	f := ctx.Focus
 	c := imeComp(f)
 	if c == nil || !c.Composing || len(c.Text) == 0 {
@@ -177,13 +185,6 @@ func (ctx *Context) ImeCommit() {
 	c.Composing = false
 	imeCompSet(c, &imeNone)
 	ctx.Key(text, "", 0)
-}
-
-// imeSwallowKey reserves typed text and Escape for the IME during composition.
-func (ctx *Context) imeSwallowKey(text, keysym string) bool {
-	c := imeComp(ctx.Focus)
-
-	return c != nil && c.Composing && (text != "" || KeysymIs(keysym, "Escape"))
 }
 
 // ImeComposing reports whether the focused editor has an active composition.
@@ -200,6 +201,10 @@ func (ctx *Context) ImeTextFocus() bool {
 
 // ImeDeleteSurrounding deletes a byte range around the caret without splitting runes.
 func (ctx *Context) ImeDeleteSurrounding(before, after int) bool {
+	return ctx.text.deleteSurrounding(ctx, before, after)
+}
+
+func (t *textInteraction) deleteSurrounding(ctx *Context, before, after int) bool {
 	f := ctx.Focus
 	if imeComp(f) == nil || (before <= 0 && after <= 0) {
 		return false
@@ -243,7 +248,7 @@ func imeRuneRange(s string, caret, before, after int) (a, b int) {
 	return a, b
 }
 
-func (ctx *Context) focusedImeState() imeCtxState {
+func focusedImeState(ctx *Context) imeCtxState {
 	f := ctx.Focus
 	c := imeComp(f)
 	var next imeCtxState
@@ -275,10 +280,13 @@ func (ctx *Context) focusedImeState() imeCtxState {
 
 // ImeState returns the platform state and whether it changed since the last call.
 func (ctx *Context) ImeState() (ImeState, bool) {
-	next := ctx.focusedImeState()
-	changed := next != ctx.ime
-	restart := next.node != nil && next.node != ctx.ime.node
-	ctx.ime = next
+	return ctx.text.syncIME(focusedImeState(ctx))
+}
+
+func (t *textInteraction) syncIME(next imeCtxState) (ImeState, bool) {
+	changed := next != t.ime
+	restart := next.node != nil && next.node != t.ime.node
+	t.ime = next
 
 	// Restart is a one-shot signal, not part of the cached state.
 	next.state.Restart = Btoi(restart)

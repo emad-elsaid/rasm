@@ -9,7 +9,7 @@ The [original port record](docs/history/port.md) is historical; no external chec
 - Applications: `kit/app` owns the window lifecycle. Compose concrete `kit/widgets/*` values.
 - Extensions: embed `kit.Base`, bind components with `kit.InitBase`, and implement the capabilities you need.
 - Engine integrations: use `kit.Context`, `kit.Host`, `kit.Renderer` and `gpu.Sink` directly.
-- Text interaction: `kit.Context` owns touch handles and the edit menu. Editors report selection geometry and map drags to text; hosts supply input, IME and clipboard services.
+- Text interaction: each `kit.Context` routes input and painting to its private `textInteraction`. It owns selection controls, edit commands, clipboard access and IME synchronization. Editors own text and geometry; hosts provide platform services.
 - Android: `kit/host/android` runs `App.Run` inside an ARM64 NativeActivity. The [demo](experiments/android/README.md) packages the experimental bootstrap.
 - External GPU renderers: borrow native commands inside `gpu.Target.Render`, own intermediate resources and register cleanup with `gpu.Device.OnClose`. BUI owns submission and composition.
 - [Frame order and state ownership](docs/guide/architecture.md#frame-order-and-state-ownership) · [Testing](docs/guide/testing.md) · [Contributing](docs/guide/contributing.md)

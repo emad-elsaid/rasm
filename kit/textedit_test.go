@@ -3,7 +3,6 @@
 package kit
 
 import (
-	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -95,31 +94,6 @@ func TestMaskText(t *testing.T) {
 	require.Equal(t, "••", MaskText("aé", 3, "•")) // one mask per rune, not byte
 }
 
-func TestContext_ClipboardGet(t *testing.T) {
-	globalClipboardMu.Lock()
-	prev := globalClipboard
-	globalClipboardMu.Unlock()
-	defer func() {
-		globalClipboardMu.Lock()
-		globalClipboard = prev
-		globalClipboardMu.Unlock()
-	}()
-
-	var wg sync.WaitGroup
-	for range 8 {
-		wg.Go(func() {
-			ctx := NewContext(newTestStack())
-			defer ctx.Free()
-
-			for range 100 {
-				ctx.ClipboardSet("shared")
-				_ = ctx.ClipboardGet()
-			}
-		})
-	}
-	wg.Wait()
-}
-
 func TestRenderer_TeDraw(t *testing.T) {
 	r := drawRig(80, 24)
 	te := NewTextEdit("", false)
@@ -129,12 +103,4 @@ func TestRenderer_TeDraw(t *testing.T) {
 	x := rect.Xmin + Pad()
 	px := pixel(r, x, rect.Ymin+rect.H()/2)
 	require.InDelta(t, cur[2], float64(px&0xFF)/255, 0.02, "the caret paints the cursor color")
-}
-
-func TestContext_ClipboardSet(t *testing.T) {
-	ctx := NewContext(nil)
-	ctx.ClipboardSet("")
-	te := NewTextEdit("abc", true) // all selected
-	TeKey(te, ctx, "", "v", Ctrl)
-	require.Equal(t, "", te.Text)
 }

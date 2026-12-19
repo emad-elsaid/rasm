@@ -4,7 +4,6 @@ package kit
 
 import (
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/emad-elsaid/bui-go/core"
@@ -340,34 +339,4 @@ func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 	ImeSetCandidate(ime, int(FloorF(tx+caretPx))+5, rect.Ymax+1)
 	ImeSetCaret(ime, int(FloorF(tx+caretPx)), rect.Ymin,
 		int(FloorF(0.1*float32(rd.Unit())+0.5)), rect.H())
-}
-
-// -- clipboard ---------------------------------------------------------
-
-var (
-	globalClipboardMu sync.Mutex
-	globalClipboard   string
-)
-
-// ClipboardGet reads the host clipboard, falling back to the last local copy.
-func (ctx *Context) ClipboardGet() string {
-	if ctx != nil {
-		if s, ok := ctx.Host.ClipGet(); ok {
-			return s
-		}
-	}
-	globalClipboardMu.Lock()
-	defer globalClipboardMu.Unlock()
-
-	return globalClipboard
-}
-
-// ClipboardSet saves a local copy and updates the host clipboard when available.
-func (ctx *Context) ClipboardSet(s string) {
-	globalClipboardMu.Lock()
-	globalClipboard = s
-	globalClipboardMu.Unlock()
-	if ctx != nil {
-		ctx.Host.ClipSet(s)
-	}
 }

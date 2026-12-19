@@ -53,12 +53,12 @@ func (a editAction) shortcut() string {
 	return "Ctrl " + strings.ToUpper(a.key())
 }
 
-func (ctx *Context) runEditAction(n *Base, a editAction) {
+func (t *textInteraction) run(ctx *Context, n *Base, a editAction) {
 	if n != ctx.Focus || !textMenuTarget(n) {
 		return
 	}
 	if a == editPaste {
-		if text := ctx.ClipboardGet(); text != "" && n == ctx.Focus {
+		if text := t.clipboardGet(ctx.Host); text != "" && n == ctx.Focus {
 			ctx.Key(text, "Paste", 0)
 		}
 
@@ -79,22 +79,29 @@ func textMenuTarget(n *Base) bool {
 	return !n.Has(CapNoIme) || activeEdit(n) != nil
 }
 
-func (ctx *Context) editMenuKey(text, key string, mods int) (int, bool) {
-	if ctx.editMenu == nil {
-		return 0, false
-	}
-	if mods&Ctrl != 0 || KeysymIs(key, "Delete") {
-		ctx.ClosePopupsAfter(ctx.Popup(ctx.PopupIndex(ctx.editMenu) - 1))
+func (t *textInteraction) ownsMenu(n *Base) bool {
+	return n != nil && n == t.menu
+}
 
-		return 0, false
+func (t *textInteraction) trackMenu(ctx *Context, target *Base) {
+	if target != ctx.Focus || !textMenuTarget(target) {
+		return
 	}
-
-	return ctx.popupKey(&InputEvent{Text: text, Keysym: key, Mods: mods}), true
+	if top := ctx.Popup(ctx.PopupCount() - 1); top != nil && top.Parent == target {
+		t.menu = top
+	}
 }
 
 // TextContextItems opens an edit at the pointer if needed and builds commands for its selection.
 func (ctx *Context) TextContextItems(w Widget, x, y int) []MenuItem {
-	n := BaseOf(w)
+	if ctx == nil {
+		return nil
+	}
+
+	return ctx.text.items(ctx, BaseOf(w), x, y)
+}
+
+func (t *textInteraction) items(ctx *Context, n *Base, x, y int) []MenuItem {
 	if !textMenuTarget(n) || n.Ctx() != ctx {
 		return nil
 	}
@@ -108,7 +115,7 @@ func (ctx *Context) TextContextItems(w Widget, x, y int) []MenuItem {
 	if ctx.Focus != n {
 		return nil
 	}
-	ctx.ImeCommit()
+	t.commit(ctx)
 	undo, redo := ctx.UndoDepth()
 	selected := false
 	if te := activeEdit(n); te != nil {
@@ -120,7 +127,7 @@ func (ctx *Context) TextContextItems(w Widget, x, y int) []MenuItem {
 	item := func(a editAction, enabled bool) MenuItem {
 		return MenuItem{
 			Text: string(a), Shortcut: a.shortcut(), Checked: -1, Enabled: Btoi(enabled),
-			Fn: func(any) { ctx.runEditAction(n, a) },
+			Fn: func(any) { t.run(ctx, n, a) },
 		}
 	}
 

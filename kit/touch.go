@@ -57,7 +57,6 @@ const (
 
 // touch tracks gestures shared by contacts that are not delivered directly to widgets.
 type touch struct {
-	selection    selectionOverlay
 	C            []touchContact
 	cancelling   bool
 	State        TouchState
@@ -87,10 +86,6 @@ func touchInit(t *touch) {
 
 // forget detaches contacts from nodes leaving the tree.
 func (t *touch) forget(subtree *Base) {
-	if n := t.selection.owner; n != nil && n.IsWithin(subtree) {
-		t.selection = selectionOverlay{}
-	}
-
 	for i := range t.C {
 		c := &t.C[i]
 		if c.role == contactRaw && c.raw.IsWithin(subtree) {
@@ -193,8 +188,7 @@ func (ctx *Context) touchBeginLead(i int, at time.Duration, mods int) int {
 		t.State = TouchPress
 		ctx.Motion(x, y, mods|FromTouch)
 		ctx.Press(x, y, mods|FromTouch|Button1)
-		if ctx.touchEditor() != nil {
-			ctx.showSelection()
+		if ctx.text.press(ctx) {
 			t.LongPressAt = ctx.Now() + longPress
 			ctx.armTimer()
 		}
@@ -227,7 +221,7 @@ func (ctx *Context) touchBeginPinch(i, mods int) int {
 	was := t.State
 	r := 0
 	if was == TouchPress {
-		ctx.hideSelection()
+		ctx.text.hide(ctx)
 		r = ctx.cancelPointer(mods | FromTouch)
 		ctx.touchLeave()
 	}
@@ -333,14 +327,10 @@ func (ctx *Context) touchLeadMove(c *touchContact, at time.Duration, mods int) i
 
 	switch t.State {
 	case TouchSelection:
-		return ctx.moveSelection(c)
+		return ctx.text.move(ctx, c)
 	case TouchPress:
-		if !ctx.Dragging && ctx.touchEditor() != nil {
-			dx, dy := c.x-t.DownX, c.y-t.DownY
-			slop := touchSlopDP * ctx.Scale()
-			if dx*dx+dy*dy <= slop*slop {
-				return 0
-			}
+		if ctx.text.withinSlop(ctx, c) {
+			return 0
 		}
 		t.LongPressAt = 0
 
@@ -392,7 +382,7 @@ func (ctx *Context) touchLeadEnd(c *touchContact, phase int, at time.Duration, m
 
 	switch t.State {
 	case TouchSelection:
-		ctx.endSelection(c, up)
+		ctx.text.end(ctx, c, up)
 		r = 1
 	case TouchTap:
 		if up { // lifted in place: the click
@@ -403,13 +393,11 @@ func (ctx *Context) touchLeadEnd(c *touchContact, phase int, at time.Duration, m
 			r = 1
 		}
 	case TouchPress:
-		if n := t.selection.owner; n != nil {
-			Invalidate(n)
-		}
+		ctx.text.release()
 		if up {
 			r = ctx.Release(x, y, m)
 		} else {
-			ctx.hideSelection()
+			ctx.text.hide(ctx)
 			r = ctx.cancelPointer(m)
 		}
 		ctx.touchLeave()
@@ -465,7 +453,10 @@ func (ctx *Context) touchContactDown(id int, x, y float32, at time.Duration, mod
 	c.x, c.y = x, y
 	c.raw = nil
 	c.role = contactIdle
-	if t.State == TouchIdle && ctx.beginSelection(i) {
+	if t.State == TouchIdle && ctx.text.begin(ctx, c) {
+		t.Lead, t.State, c.role = i, TouchSelection, contactLead
+		t.DownX, t.DownY = c.x, c.y
+
 		return 1
 	}
 	if ctx.Modal == nil && len(ctx.Popups) == 0 { // menus and tools take every finger as the pointer's
@@ -579,7 +570,7 @@ func (ctx *Context) CancelTouches() {
 }
 
 func (ctx *Context) touchCancelAll() {
-	ctx.hideSelection()
+	ctx.text.hide(ctx)
 	t := &ctx.touch
 	if t.cancelling {
 		return
@@ -612,19 +603,6 @@ func (ctx *Context) touchCancelAll() {
 	}
 }
 
-func (ctx *Context) touchEditor() DoublePresser {
-	n := ctx.Grab
-	if n == nil || n != ctx.Focus || !n.Has(CapTextInput|CapMultilineInput) || n.Has(CapNoIme) {
-		return nil
-	}
-	if editor, ok := n.Widget.(SelectionEditor); !ok || !editor.SelectingText() {
-		return nil
-	}
-	editor, _ := n.Widget.(DoublePresser)
-
-	return editor
-}
-
 // touchDue returns the deadline for a held finger's long press.
 func (ctx *Context) touchDue() time.Duration {
 	if ctx.touch.State == TouchTap || ctx.touch.State == TouchPress {
@@ -643,15 +621,7 @@ func (ctx *Context) touchTick() {
 	t.LongPressAt = 0
 	x, y := IRound(t.DownX), IRound(t.DownY)
 	if t.State == TouchPress {
-		if editor := ctx.touchEditor(); editor != nil {
-			t.selection.held = true
-			ctx.inputEntry(func() int {
-				e := ctx.makeEvent(ctx.Grab, x, y, FromTouch|Button1)
-				e.Button = 1
-
-				return editor.Dbl(&e)
-			})
-		}
+		ctx.text.hold(ctx, x, y)
 
 		return
 	}

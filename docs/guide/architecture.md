@@ -96,9 +96,13 @@ undo during input and notifies listeners when the value changes.
 
 ### Text interaction
 
+Each context owns a `textInteraction` that coordinates editor focus, menus,
+selection controls and IME state. Clipboard operations use the current host
+with a shared in-process fallback. Widgets and hosts use the `Context` API.
+
 Hosts send contacts to `Context.Touch`. Tapping an editor places the caret;
-holding selects a word. The context draws handles above the widget tree and
-routes their drags to the focused editor. The floating toolbar offers Cut,
+holding selects a word. The text subsystem draws handles above the widget tree
+and routes their drags to the focused editor. The floating toolbar offers Cut,
 Copy, Paste and Select All. Mouse presses and typing dismiss the touch controls.
 
 Right-clicking a text field, search field or text area opens an edit menu

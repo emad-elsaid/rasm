@@ -70,7 +70,7 @@ type contextInput struct {
 	DtInitX, DtInitY           int
 	DtLastX, DtLastY           int
 	touch                      touch
-	ime                        imeCtxState
+	text                       textInteraction
 }
 
 func (s *contextInput) forget(subtree *Base) {
@@ -97,18 +97,15 @@ func (s *contextInput) forget(subtree *Base) {
 		s.LastClickNode = nil
 	}
 	s.touch.forget(subtree)
+	s.text.forget(subtree)
 }
 
 type contextPopup struct {
-	Popups   []*Base
-	editMenu *Base
-	tip      tooltip
+	Popups []*Base
+	tip    tooltip
 }
 
 func (s *contextPopup) forget(ctx *Context, subtree *Base) {
-	if s.editMenu == subtree {
-		s.editMenu = nil
-	}
 	s.tip.forget(ctx, subtree)
 
 	for i, popup := range s.Popups {
@@ -338,6 +335,7 @@ func (ctx *Context) Free() {
 		header.CtxRoot = nil
 	}
 	ctx.Root = nil
+	ctx.text = textInteraction{}
 	ctx.viewport.header = nil
 	ctx.Popups = nil
 	ctx.clear()
@@ -431,18 +429,7 @@ func (ctx *Context) Emit(widget Widget, kind int, ref any, a, b float64) {
 
 // EndEdit clears focus and confirms or cancels the current edit.
 func (ctx *Context) EndEdit(confirm bool) {
-	if confirm {
-		ctx.ImeCommit() // Confirming an edit includes the composition in progress.
-	}
-	f := ctx.Focus
-	ctx.Focus = nil
-	if f != nil {
-		if c, ok := f.Widget.(Editor); ok {
-			c.FinishEdit(confirm)
-		}
-		clearEdit(f)
-		Invalidate(f)
-	}
+	ctx.text.finish(ctx, confirm)
 }
 
 // Request asks the host for a frame unless the current callbacks can still damage it.
