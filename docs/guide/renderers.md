@@ -43,9 +43,10 @@ reset the camera, or click **Spin** to resume rotation.
 
 The [viewport example](https://github.com/emad-elsaid/bui-go/tree/main/cmd/viewport)
 embeds `kit.Base` and handles input, layout and drawing directly. The browser runs the Go widget
-through WebAssembly and WebGL. On Linux with X11 or XWayland, run
-`go run ./cmd/viewport` to use OpenGL ES with the same mesh and shaders.
-Both versions reuse the last GPU texture while paused.
+through WebAssembly and WebGL. Run `go run ./cmd/viewport` on a desktop
+with GPU acceleration. The host selects Vulkan or OpenGL ES on Linux,
+Direct3D 11 on Windows, or Metal on macOS. All versions share the mesh,
+camera and controls and reuse the last GPU texture while paused.
 
 `rd.Device()` returns the current presenter's borrowed device during `Draw`.
 Software, measurement and command recording return `nil`. Use a normal widget
@@ -144,6 +145,23 @@ func clearBlue(ctx gpu.Context) error {
 | `*webgl.Context` | `GL()`, `Framebuffer()`, `Texture()`. The canvas context starts with the RGBA framebuffer bound. End active queries or transform feedback and leave the canvas size unchanged. |
 
 Use the presenter's owning goroutine. Never submit or release borrowed handles.
+An external renderer can record several passes in one callback using its own
+depth buffers, textures and pipelines. Write the final pass into BUI's target.
+Set all required graphics state on entry; BUI restores the state it needs
+for composition. Do not assume bindings survive between callbacks.
+
+Vulkan requests API 1.3. Use `InstanceProcAddr` for instance and physical-device
+commands and `ProcAddr` for device commands. `EnabledExtensions()` returns
+separate instance and device lists. BUI enables no optional core features
+or feature chains. Physical-device support
+alone does not mean a feature is enabled on this device.
+
+GLES requests an ES 2 context; query `GL_VERSION` during rendering. The browser
+tries WebGL 2 then WebGL 1. Check `gl.getParameter(gl.VERSION)` and required
+extensions on the actual context.
+
+### Lifetime and shutdown
+
 Each render callback runs synchronously. Vulkan and Metal wait for the custom
 submission, and GLES synchronizes shared contexts. D3D11 and WebGL order the
 commands before UI sampling. `Device.Retire(fn)` schedules release of native
@@ -156,6 +174,31 @@ before a successful render return `gpu.ErrTarget`. A successful size change
 requires another render. Resizing or closing after a draw keeps its old texture
 alive through submission. Closing a device invalidates its targets. Recreate
 device-dependent widget resources when the device changes.
+
+Register a release function when creating persistent resources. For example,
+an external renderer can return this function to its widget for early disposal:
+
+```go
+func own(d gpu.Device, release func()) func() {
+    destroy := sync.OnceFunc(release)
+    unregister := d.OnClose(destroy)
+
+    return func() {
+        d.Retire(func() {
+            unregister()
+            destroy()
+        })
+    }
+}
+```
+
+`OnClose` runs remaining callbacks once in reverse registration order after
+queued retirements and before BUI releases live targets and the device.
+Unregistering is idempotent. Registrations after shutdown starts are ignored.
+Use callbacks only for cleanup, including clearing stale device references.
+GLES makes its widget context current when available; skip native deletes if
+`Handle()` is zero. WebGL can already be lost; check `isContextLost()`.
+An unexpected fallback can close the device before the widget is destroyed.
 
 ## Resource budgets
 

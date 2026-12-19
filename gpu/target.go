@@ -15,6 +15,8 @@ type Device interface {
 	Backend() string
 	NewTarget(width, height int) (Target, error)
 	Retire(release func())
+	// OnClose runs before native teardown and returns an idempotent unregister function.
+	OnClose(release func()) func()
 }
 
 // Target retains premultiplied color pixels until resized, closed or its device is lost.

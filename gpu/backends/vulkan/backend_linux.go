@@ -39,11 +39,12 @@ const (
 
 // Backend is the headless Vulkan presenter of a gpu.Sink stream.
 type Backend struct {
-	frameOpen bool
-	targets   frame.Targets
-	api       *api
-	lib       uintptr
-	info      Info
+	frameOpen                bool
+	targets                  frame.Targets
+	api                      *api
+	lib                      uintptr
+	info                     Info
+	instanceExts, deviceExts []string
 
 	inst    uint64
 	phys    uint64
@@ -222,6 +223,7 @@ func (b *Backend) openInstance(cfg Config) error {
 	}
 	inst := ir.inst
 	b.inst = inst
+	b.instanceExts = ir.extensions
 	b.onClose(func() { a.destroyInstance(inst, nil) })
 	b.info.HeadlessSurface = ir.headless
 	b.info.Validation = ir.validated

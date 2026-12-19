@@ -19,7 +19,8 @@ type scene struct {
 	width, height              int
 }
 
-func newScene(gl js.Value) (*scene, error) {
+func newScene(ctx gpu.Context) (renderer, error) {
+ gl:=ctx.(*webgl.Context).GL()
 	s := &scene{gl: gl, program: gl.Call("createProgram")}
 	if err := s.link(); err != nil {
 		gl.Call("deleteProgram", s.program)
@@ -69,17 +70,9 @@ func (s *scene) close() {
 	s.gl.Call("deleteProgram", s.program)
 }
 
-func (v *viewport) render(ctx gpu.Context) error {
-	gl := ctx.(*webgl.Context).GL()
-	if v.scene == nil {
-		s, err := newScene(gl)
-		if err != nil {
-			return err
-		}
-		v.scene = s
-	}
-	s := v.scene
-	w, h := ctx.Target().Size()
+func (s *scene) draw(ctx gpu.Context,cam camera) error {
+ gl := s.gl
+w, h := ctx.Target().Size()
 	if s.width != w || s.height != h {
 		gl.Call("bindRenderbuffer", renderbuffer, s.depth)
 		gl.Call("renderbufferStorage", renderbuffer, gl.Get("DEPTH_COMPONENT16"), w, h)
@@ -93,7 +86,7 @@ func (v *viewport) render(ctx gpu.Context) error {
 	gl.Call("clearColor", .095, .115, .15, 1)
 	gl.Call("clear", 0x4100)
 	gl.Call("useProgram", s.program)
-	rot, scale := v.camera(w, h)
+	rot, scale := cam.rotation,cam.scale
 	gl.Call("uniform4f", s.rotation, rot[0], rot[1], rot[2], rot[3])
 	gl.Call("uniform2f", s.scale, scale[0], scale[1])
 

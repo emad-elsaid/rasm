@@ -21,6 +21,7 @@ import (
 type Backend struct {
 	targets       frame.Targets
 	widgetContext uintptr
+	closingWidget bool
 	egl           *eglState
 	gl            *glAPI
 
@@ -673,8 +674,11 @@ func (b *Backend) dispose() {
 		_ = b.egl.bindCurrent() // delete this backend's names, not another's
 	}
 	if b.gl != nil {
+		b.closingWidget = b.widgetContext != 0 && b.bindWidget() == nil
 		b.targets.Close()
+		b.closingWidget = false
 		if b.widgetContext != 0 {
+			_ = b.egl.bindCurrent()
 			b.egl.api.destroyContext(b.egl.display, b.widgetContext)
 			b.widgetContext = 0
 		}

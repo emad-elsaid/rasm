@@ -1,20 +1,18 @@
-//go:build linux || (js && wasm)
+//go:build linux || windows || (darwin && !ios) || (js && wasm)
 
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Command viewport renders Suzanne in a draggable OpenGL ES or WebGL widget.
+// Command viewport renders Suzanne in a draggable native GPU widget.
 package main
 
 import (
 	"log"
 	"math"
-	"runtime"
 	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/widgets/button"
 	"github.com/emad-elsaid/bui-go/kit/widgets/label"
 	"github.com/emad-elsaid/bui-go/kit/widgets/row"
@@ -23,7 +21,8 @@ import (
 type viewport struct {
 	kit.Base
 	target                    gpu.Target
-	scene                     *scene
+	scene                     renderer
+	unregister                func()
 	play                      *button.Button
 	stop                      func()
 	err                       error
@@ -34,22 +33,17 @@ type viewport struct {
 }
 
 func main() {
-	renderer := "webgl"
-	if runtime.GOOS == "linux" {
-		renderer = "gl"
-		if err := host.SetHost("x11"); err != nil {
-			log.Fatal(err)
-		}
-	}
-	if err := host.SetRenderer(renderer); err != nil {
-		log.Fatal(err)
-	}
 	a, v := newDemo()
-	err := a.Run()
-	a.Close()
+	w, err := a.Open()
 	if err != nil {
+		a.Close()
 		log.Fatal(err)
 	}
+	v.stop = w.Quit
+	if v.err == nil {
+		w.Run()
+	}
+	a.Close()
 	if v.err != nil {
 		log.Fatal(v.err)
 	}
@@ -79,7 +73,6 @@ func newDemo() (*app.App, *viewport) {
 
 	a := app.NewAppWith("Suzanne — 3D viewport", [2]int{800, 600}, app.AppOpts{}, bar, v)
 	a.Root.SetFill(true)
-	v.stop = a.Close
 	a.Ctx.OnFree(v.Destroy)
 
 	return a, v
@@ -159,6 +152,10 @@ func (v *viewport) Draw(rd *kit.Renderer) {
 }
 
 func (v *viewport) Destroy() {
+	if v.unregister != nil {
+		v.unregister()
+		v.unregister = nil
+	}
 	if v.scene != nil {
 		v.target.Device().Retire(v.scene.close)
 		v.scene = nil
@@ -198,6 +195,7 @@ func (v *viewport) composite(r *gpu.Raster) error {
 			return err
 		}
 		v.target, v.dirty = target, true
+		v.unregister = d.OnClose(v.Destroy)
 	}
 	resized, err := v.target.Resize(w, h)
 	if err != nil {
@@ -212,4 +210,16 @@ func (v *viewport) composite(r *gpu.Raster) error {
 	}
 
 	return r.DrawTarget(float32(v.X), float32(v.Y), float32(w), float32(h), v.target, 1)
+}
+
+func (v *viewport) render(ctx gpu.Context) error {
+	if v.scene == nil {
+		s, err := newScene(ctx)
+		if err != nil {
+			return err
+		}
+		v.scene = s
+	}
+
+	return v.scene.draw(ctx, v.camera(ctx.Target().Size()))
 }

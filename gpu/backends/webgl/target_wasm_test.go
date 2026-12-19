@@ -22,6 +22,8 @@ func TestDevice_NewTarget(t *testing.T) {
 			defer b.Close()
 			r := gpu.NewRaster(8, 8)
 			r.AttachSink(b.Sink())
+			closed := false
+			r.Device().OnClose(func() { closed = true })
 			target, err := r.Device().NewTarget(4, 4)
 			require.NoError(t, err)
 			defer target.Close()
@@ -31,6 +33,10 @@ func TestDevice_NewTarget(t *testing.T) {
 				gl.Call("clearColor", 0, 1, 0, 1)
 				gl.Call("clear", glColorBufferBit)
 				gl.Call("disable", glBlend)
+				gl.Call("activeTexture", glTexture0+1)
+				gl.Call("colorMask", false, false, false, false)
+				gl.Call("enable", 0x0B44)
+				gl.Call("cullFace", 0x0408)
 				gl.Call("enable", 0x80a0)
 				gl.Call("sampleCoverage", 0, false)
 				if b.webgl2 {
@@ -48,6 +54,9 @@ func TestDevice_NewTarget(t *testing.T) {
 			pixel, ok := b.sample(3, 3)
 			require.True(t, ok)
 			require.Equal(t, uint32(0x00ff00), pixel)
+			require.False(t, closed)
+			b.Close()
+			require.True(t, closed)
 		})
 	}
 }

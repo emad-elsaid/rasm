@@ -30,12 +30,16 @@ func (d *Device) Backend() string {
 
 // Handle returns the borrowed EGL context after the first target allocation.
 func (d *Device) Handle() uintptr {
+	if d.b.closed && !d.b.closingWidget {
+		return 0
+	}
+
 	return d.b.widgetContext
 }
 
 // ProcAddr resolves an OpenGL ES function for use during rendering.
 func (d *Device) ProcAddr(name string) uintptr {
-	if d.b.closed {
+	if d.b.closed && !d.b.closingWidget {
 		return 0
 	}
 
@@ -52,12 +56,12 @@ func (d *Device) Retire(fn func()) {
 	if fn == nil || d.b.widgetContext == 0 {
 		return
 	}
-	d.b.targets.Retire(func() {
-		if d.b.bindWidget() == nil {
-			defer func() { _ = d.b.egl.bindCurrent() }()
-			fn()
-		}
-	})
+	d.b.targets.Retire(func() { d.b.releaseWidget(fn) })
+}
+
+// OnClose runs with the widget context current, or Handle zero if unavailable.
+func (d *Device) OnClose(fn func()) func() {
+	return d.b.targets.OnClose(fn)
 }
 
 // Device returns the owner of the shared context.
@@ -78,6 +82,15 @@ func (c *Context) Framebuffer() uint32 {
 // Texture returns the borrowed GL_TEXTURE_2D color attachment.
 func (c *Context) Texture() uint32 {
 	return c.surface.tex
+}
+
+func (b *Backend) releaseWidget(fn func()) {
+	if b.closingWidget {
+		fn()
+	} else if !b.closed && b.bindWidget() == nil {
+		defer func() { _ = b.egl.bindCurrent() }()
+		fn()
+	}
 }
 
 func (b *Backend) bindWidget() error {
@@ -148,10 +161,7 @@ func (s *surface) Render(t gpu.Target, fn gpu.RenderFunc) error {
 }
 
 func (s *surface) Release() {
-	if s.b.bindWidget() == nil {
-		s.destroy()
-		_ = s.b.egl.bindCurrent()
-	}
+	s.b.releaseWidget(s.destroy)
 }
 
 func (s *surface) destroy() {

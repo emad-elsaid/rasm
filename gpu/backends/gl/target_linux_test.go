@@ -5,6 +5,7 @@ package gl
 import (
 	"testing"
 
+	"github.com/ebitengine/purego"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/stretchr/testify/require"
 )
@@ -49,4 +50,35 @@ func TestDevice_NewTarget(t *testing.T) {
 	require.InDelta(t, 128, pixels[0]&255, 1)
 	require.InDelta(t, 128, pixels[63]>>8&255, 1)
 	require.Zero(t, pixels[63]>>16&255)
+}
+
+func TestDevice_OnClose(t *testing.T) {
+	b := headlessBackend(t, Config{})
+	defer b.Close()
+	r := gpu.NewRaster(8, 8)
+	r.AttachSink(b.Sink())
+	d := r.Device().(*Device)
+	target, err := d.NewTarget(8, 8)
+	require.NoError(t, err)
+	var fb uint32
+	r.BeginFrame(8, 8)
+	require.NoError(t, target.Render(func(c gpu.Context) error {
+		fb = c.(*Context).Framebuffer()
+		b.gl.clear(glColorBufferBit)
+
+		return nil
+	}))
+	r.EndFrame()
+	called := false
+	d.OnClose(func() {
+		require.NotZero(t, d.Handle())
+		var isFramebuffer func(uint32) uint8
+		purego.RegisterFunc(&isFramebuffer, d.ProcAddr("glIsFramebuffer"))
+		require.NotZero(t, isFramebuffer(fb))
+		d.Retire(func() { called = true })
+		require.NotZero(t, isFramebuffer(fb))
+	})
+	b.Close()
+	require.True(t, called)
+	require.Zero(t, d.Handle())
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/ebitengine/purego"
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/gpu/backends/gl"
+	"github.com/emad-elsaid/bui-go/gpu/backends/vulkan"
 )
 
 type scene struct {
@@ -40,7 +41,18 @@ type scene struct {
 	drawArrays                             func(uint32, int32, int32)
 }
 
-func newScene(d *gl.Device) (*scene, error) {
+func newScene(ctx gpu.Context) (renderer, error) {
+	switch c := ctx.(type) {
+	case *gl.Context:
+		return newGL(c.Device().(*gl.Device))
+	case *vulkan.Context:
+		return newVulkan(c.Device().(*vulkan.Device))
+	}
+
+	return nil, gpu.ErrNoDevice
+}
+
+func newGL(d *gl.Device) (*scene, error) {
 	s := &scene{}
 	for name, fn := range map[string]any{
 		"glCreateShader": &s.createShader, "glShaderSource": &s.shaderSource,
@@ -117,19 +129,7 @@ func (s *scene) close() {
 	s.deleteProgram(s.program)
 }
 
-func (v *viewport) render(ctx gpu.Context) error {
-	d, ok := ctx.Device().(*gl.Device)
-	if !ok {
-		return errors.New("viewport requires the Linux GL backend")
-	}
-	if v.scene == nil {
-		s, err := newScene(d)
-		if err != nil {
-			return err
-		}
-		v.scene = s
-	}
-	s := v.scene
+func (s *scene) draw(ctx gpu.Context, cam camera) error {
 	w, h := ctx.Target().Size()
 	if s.width != w || s.height != h {
 		s.bindRenderbuffer(renderbuffer, s.depth)
@@ -144,7 +144,7 @@ func (v *viewport) render(ctx gpu.Context) error {
 	s.clearColor(.095, .115, .15, 1)
 	s.clear(0x4100)
 	s.useProgram(s.program)
-	rot, scale := v.camera(w, h)
+	rot, scale := cam.rotation, cam.scale
 	s.uniform4f(s.rotation, rot[0], rot[1], rot[2], rot[3])
 	s.uniform2f(s.scale, scale[0], scale[1])
 

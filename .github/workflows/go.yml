@@ -23,7 +23,7 @@ jobs:
       - run: BUI_GPU=software go test -tags=integration -count=1 -timeout=90s -v ./kit/host/cocoa ./kit/host/selection
       - name: Metal readback and native presentation
         if: ${{ !cancelled() }}
-        run: BUI_GPU=metal MTL_DEBUG_LAYER=1 go test -tags=integration,metaltest -count=1 -timeout=90s -v ./gpu/backends/metal ./kit/host/cocoa
+        run: BUI_GPU=metal MTL_DEBUG_LAYER=1 go test -tags=integration,metaltest -count=1 -timeout=90s -v ./gpu/backends/metal ./kit/host/cocoa ./cmd/viewport
       - name: Compare warmed 1080p software and Metal frames
         if: ${{ !cancelled() }}
         run: go test -tags=integration -run '^TestBackend_Close$' -bench '^BenchmarkBackend_Sink$' -benchmem -benchtime=500ms -count=6 -v ./gpu/backends/metal

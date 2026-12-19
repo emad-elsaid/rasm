@@ -43,6 +43,11 @@ func (d *Device) Retire(fn func()) {
 	d.b.targets.Retire(fn)
 }
 
+// OnClose registers cleanup before the native device is released.
+func (d *Device) OnClose(fn func()) func() {
+	return d.b.targets.OnClose(fn)
+}
+
 // Device returns the owner of the deferred context.
 func (c *Context) Device() gpu.Device {
 	return c.target.Device()

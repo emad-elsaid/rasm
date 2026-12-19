@@ -3,6 +3,7 @@
 package frame
 
 import (
+	"container/list"
 	"fmt"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -27,6 +28,7 @@ type Targets struct {
 	live      map[*target]struct{}
 	sampled   []Surface
 	retired   []func()
+	cleanup   list.List
 	rendering bool
 	closed    bool
 }
@@ -80,6 +82,19 @@ func (s *Targets) Retire(release func()) {
 	release()
 }
 
+// OnClose registers cleanup in reverse dependency order until shutdown starts.
+func (s *Targets) OnClose(release func()) func() {
+	if release == nil || s.closed || s.device == nil {
+		return func() {}
+	}
+	e := s.cleanup.PushBack(release)
+
+	return func() {
+		s.cleanup.Remove(e)
+		e.Value = nil
+	}
+}
+
 // Sample returns the attachment for a reserved negative draw slot.
 func (s *Targets) Sample(slot int) Surface {
 	return s.sampled[TargetSlot-slot]
@@ -102,6 +117,13 @@ func (s *Targets) End() {
 func (s *Targets) Close() {
 	s.closed = true
 	s.End()
+
+	for s.cleanup.Len() != 0 {
+		e := s.cleanup.Back()
+		release := s.cleanup.Remove(e).(func())
+		e.Value = nil
+		release()
+	}
 
 	for t := range s.live {
 		t.Close()
@@ -168,7 +190,10 @@ func (t *target) Resize(w, h int) (bool, error) {
 
 func (t *target) Render(fn gpu.RenderFunc) error {
 	s := t.owner
-	if fn == nil || t.surface == nil || t.queued || s.rendering {
+	if s.closed || s.rendering {
+		return gpu.ErrTarget
+	}
+	if fn == nil || t.surface == nil || t.queued {
 		return gpu.ErrTarget
 	}
 	s.rendering = true

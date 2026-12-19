@@ -54,3 +54,42 @@ func TestDevice_NewTarget(t *testing.T) {
 		require.Equal(t, uint32(0xff00ff00), pixels[6*16+6])
 	}
 }
+
+func TestDevice_OnClose(t *testing.T) {
+	b := headlessBackend(t, Config{Validation: true})
+	defer b.Close()
+	r := gpu.NewRaster(8, 8)
+	r.AttachSink(b.Sink())
+	d := r.Device().(*Device)
+	target, err := d.NewTarget(8, 8)
+	require.NoError(t, err)
+	var events []string
+	cancel := d.OnClose(func() { events = append(events, "cancelled") })
+	cancel()
+	cancel()
+	d.OnClose(func() { events = append(events, "device") })
+	remove := d.OnClose(func() { events = append(events, "removed") })
+	d.OnClose(func() {
+		remove()
+		require.NotZero(t, d.Handle())
+		require.NotZero(t, d.InstanceProcAddr("vkGetPhysicalDeviceMemoryProperties"))
+		require.NotZero(t, d.ProcAddr("vkDestroyBuffer"))
+		_, err := d.NewTarget(1, 1)
+		require.ErrorIs(t, err, gpu.ErrNoDevice)
+		events = append(events, "resources")
+	})
+	r.BeginFrame(8, 8)
+	require.NoError(t, target.Render(func(gpu.Context) error {
+		d.Retire(func() { events = append(events, "retired") })
+
+		return nil
+	}))
+	r.EndFrame()
+	require.Equal(t, []string{"retired"}, events)
+	b.Close()
+	d.OnClose(func() { events = append(events, "late") })()
+	b.Close()
+	require.Equal(t, []string{"retired", "resources", "device"}, events)
+	require.Zero(t, d.InstanceProcAddr("vkGetPhysicalDeviceMemoryProperties"))
+	require.ErrorIs(t, target.Render(func(gpu.Context) error { return nil }), gpu.ErrTarget)
+}

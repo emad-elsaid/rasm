@@ -48,6 +48,11 @@ func (d *Device) Retire(fn func()) {
 	d.b.targets.Retire(fn)
 }
 
+// OnClose registers cleanup even when the canvas context has been lost.
+func (d *Device) OnClose(fn func()) func() {
+	return d.b.targets.OnClose(fn)
+}
+
 // Device returns the owner of this framebuffer.
 func (c *Context) Device() gpu.Device {
 	return c.target.Device()

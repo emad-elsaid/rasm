@@ -50,9 +50,6 @@ func newInstance(a *api, wantSurface, validation bool) (instanceResult, error) {
 
 	var inst uint64
 	extNames := enabledExtensions(wantSurface, hasHeadless, useDebug)
-	create := func(list []string) int32 {
-		return a.createWithExtensions(&ci, &inst, list)
-	}
 
 	var layerPtr []*byte
 	var layerNames []unsafe.Pointer
@@ -64,10 +61,11 @@ func newInstance(a *api, wantSurface, validation bool) (instanceResult, error) {
 		ci.PPEnabledLayerNames = &layerNames[0]
 	}
 
-	res := create(extNames)
+	res := a.createWithExtensions(&ci, &inst, extNames)
 	if res != 0 && hasHeadless && !wantSurface {
 		// The loader lists the extension but the driver may refuse it.
-		res = create(enabledExtensions(false, false, useDebug))
+		extNames = enabledExtensions(false, false, useDebug)
+		res = a.createWithExtensions(&ci, &inst, extNames)
 		hasHeadless = false
 	}
 	runtime.KeepAlive(layerPtr)
@@ -82,7 +80,7 @@ func newInstance(a *api, wantSurface, validation bool) (instanceResult, error) {
 		return instanceResult{}, err
 	}
 
-	r := instanceResult{inst: inst, validated: useValidation, debug: useDebug}
+	r := instanceResult{inst: inst, validated: useValidation, debug: useDebug, extensions: extNames}
 	if wantSurface {
 		return r, nil
 	}
@@ -93,10 +91,11 @@ func newInstance(a *api, wantSurface, validation bool) (instanceResult, error) {
 
 // instanceResult is what newInstance reports about the created instance.
 type instanceResult struct {
-	inst      uint64
-	headless  bool
-	validated bool
-	debug     bool
+	extensions []string
+	inst       uint64
+	headless   bool
+	validated  bool
+	debug      bool
 }
 
 // hasLayer reports whether the loader advertises an instance layer.
@@ -304,6 +303,7 @@ func (b *Backend) createDevice() error {
 		return fmt.Errorf("vulkan: vkCreateDevice: %d", res)
 	}
 	b.onClose(func() { b.api.destroyDevice(b.dev, nil) })
+	b.deviceExts = names
 	runtime.KeepAlive(extPtr)
 	runtime.KeepAlive(extNames)
 	if err := b.api.bindDevice(b.dev); err != nil {
