@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+cd "$(dirname "$0")"
+out=${1:?provide an output directory}
+mkdir -p "$out/lib/arm64-v8a"
+out=$(realpath "$out")
+sdk=${ANDROID_HOME:-$HOME/android}
+tools=$sdk/build-tools/34.0.0
+export CGO_ENABLED=0 CC=/bin/false CXX=/bin/false
+flags=()
+if [[ ${2:-} == --translated ]]; then
+    src=$(go env GOROOT)/src/runtime/asm_arm64.s
+    grep -q 'MRS.*CNTFRQ_EL0, R1' "$src"
+    sed 's/MRS.*CNTFRQ_EL0, R1/MOVD ZR, R1/' "$src" > "$out/asm_arm64.s"
+    jq -n --arg src "$src" --arg dst "$out/asm_arm64.s" '{Replace:{($src):$dst}}' > "$out/overlay.json"
+    flags+=(-overlay "$out/overlay.json")
+fi
+GOOS=android GOARCH=arm64 go build "${flags[@]}" -buildmode=pie -ldflags='-linkmode internal -checklinkname=0 -E activity -R 65536 -X github.com/emad-elsaid/bui-go/kit/host/android.traceFile=events' -o "$out/probe.pie" .
+go run ./export "$out/probe.pie" "$out/lib/arm64-v8a/libprobe.so"
+"$tools/aapt2" link -I "$sdk/platforms/android-35/android.jar" --manifest AndroidManifest.xml -o "$out/base.apk"
+cd "$out"
+zip -q base.apk lib/arm64-v8a/libprobe.so
+"$tools/zipalign" -f 4 base.apk aligned.apk
+if [[ ! -f probe.jks ]]; then
+    keytool -genkeypair -keystore probe.jks -storepass android -keypass android -alias probe \
+        -keyalg RSA -validity 365 -dname CN=Probe
+fi
+"$tools/apksigner" sign --ks probe.jks --ks-pass pass:android --out probe.apk aligned.apk
+"$tools/apksigner" verify probe.apk

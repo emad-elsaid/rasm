@@ -160,7 +160,7 @@ func applyTextKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 			c := te.Caret
 			te.deleteRange(c, teStep(te, c, true, ctrl))
 		}
-	case text != "" && text[0] >= 0x20 && text[0] != 0x7f && !ctrl:
+	case text != "" && KeysymIs(ks, "Paste"), text != "" && text[0] >= 0x20 && text[0] != 0x7f && !ctrl:
 		te.insert(text)
 	default:
 		return TENone
@@ -312,11 +312,12 @@ func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 	tx := float32(rect.Xmin+p) - te.Scroll
 	h := float32(rect.H())
 	rd.ClipPush(rect.Xmin+1, rect.Ymin, rect.W()-2, rect.H())
-	if a, b, ok := te.selection(); ok {
-		sx := tx + rd.maskedWidth(te.Text, a, mask)
-		sw := rd.maskedWidth(te.Text, b, mask) - rd.maskedWidth(te.Text, a, mask)
+	ime.SetAnchor(Rect{})
+	if _, _, ok := te.selection(); ok {
+		ax := rd.maskedWidth(te.Text, te.Anchor, mask)
+		ime.SetAnchor(R(IRound(tx+ax), rect.Ymin, 1, rect.H()))
 		m := 0.15 * h
-		rd.Fill(sx, float32(rect.Ymin)+m, sw, h-2*m, rd.Theme.Selection)
+		rd.Fill(tx+min(ax, textPx), float32(rect.Ymin)+m, max(ax, textPx)-min(ax, textPx), h-2*m, rd.Theme.Selection)
 	}
 	caret := ClampI(te.Caret, 0, len(te.Text))
 

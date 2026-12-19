@@ -9,6 +9,8 @@ The [original port record](docs/history/port.md) is historical; no external chec
 - Applications: `kit/app` owns the window lifecycle. Compose concrete `kit/widgets/*` values.
 - Extensions: embed `kit.Base`, bind components with `kit.InitBase`, and implement the capabilities you need.
 - Engine integrations: use `kit.Context`, `kit.Host`, `kit.Renderer` and `gpu.Sink` directly.
+- Text interaction: `kit.Context` owns touch handles and the edit menu. Editors report selection geometry and map drags to text; hosts supply input, IME and clipboard services.
+- Android: `kit/host/android` runs `App.Run` inside an ARM64 NativeActivity. The [demo](experiments/android/README.md) packages the experimental bootstrap.
 - External GPU renderers: borrow native commands inside `gpu.Target.Render`, own intermediate resources and register cleanup with `gpu.Device.OnClose`. BUI owns submission and composition.
 - [Frame order and state ownership](docs/guide/architecture.md#frame-order-and-state-ownership) · [Testing](docs/guide/testing.md) · [Contributing](docs/guide/contributing.md)
 
@@ -36,7 +38,8 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `kit/icons` | The icon set: vector and SVG data with their rasterization. | gpu only |
 | `kit/shell` | Desktop shell integration API: tray, notifications, progress and recent files. | kit only |
 | `kit/a11y` | Accessibility tree built from a kit node tree. | kit only |
-| `kit/host` | Window host selection: picks the Win32, X11, Wayland, Cocoa or wasm host for the platform. | kit and the kit/host sub-packages; never app |
+| `kit/host` | Window host selection: picks the Win32, X11, Wayland, Cocoa, Android or wasm host for the platform. | kit and the kit/host sub-packages; never app |
+| `kit/host/android` | One ARM64 NativeActivity, ordered input, soft keyboard and software presentation. Android's looper owns native views and buffers; the Go UI loop owns the context. | kit, gpu and kit/host/selection |
 | `kit/host/win32` | Thread-owned Win32 windows with one message loop per UI thread, Direct3D 11 and GDI fallback. | gpu, gpu/backends/d3d11, kit and kit/host helpers; never app |
 | `kit/host/cocoa` | Main-thread AppKit host with a Metal layer and Core Graphics fallback. | gpu, gpu/backends/metal, kit and kit/host helpers; never app |
 | `kit/host/hostutil` | Policy shared by the window hosts: clipboard and cursor shape mapping. | kit only |

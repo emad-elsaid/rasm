@@ -5,8 +5,10 @@ package text
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/coretest"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/emad-elsaid/bui-go/kit/widgets/internal/fieldtest"
 	"github.com/stretchr/testify/require"
@@ -161,6 +163,76 @@ func TestText_Key(t *testing.T) {
 }
 
 func TestText_Drag(t *testing.T) {
+	t.Run("drag both handles below the field", func(t *testing.T) {
+		field := New("", "one two three", Opt{Live: true})
+		s := coretest.New(column.New(column.Opt{Padding: 48}, field), 360, 200)
+		defer s.Close()
+		s.Frame()
+		x := func(prefix string) float32 {
+			return float32(field.X+s.Ctx.RD.Pad()) + s.Ctx.RD.TextWidth(prefix, false)
+		}
+		y := float32(field.Y + field.H/2)
+		s.Touch(1, kit.TouchDown, x("one t"), y, 0)
+		s.Advance(600 * time.Millisecond)
+		s.Touch(1, kit.TouchUp, x("one t"), y, 0)
+		s.Frame()
+		require.Equal(t, 4, field.Edit.Anchor)
+		require.Equal(t, 7, field.Edit.Caret)
+
+		y = float32(field.Y + field.H + 10)
+		for _, drag := range [][2]string{{"one ", "o"}, {"one two", "one two th"}} {
+			s.Touch(1, kit.TouchDown, x(drag[0]), y, 0)
+			s.Touch(1, kit.TouchMove, x(drag[1]), y, 0)
+			s.Touch(1, kit.TouchUp, x(drag[1]), y, 0)
+			s.Frame()
+			require.Same(t, &field.Base, s.Ctx.Focus)
+		}
+		s.Ctx.ImeEvent(kit.ImeComposition, &kit.ImeEvent{Result: "X"})
+		s.Frame()
+		require.Equal(t, "oXree", field.Text)
+	})
+
+	t.Run("hold selects a word and typing replaces it", func(t *testing.T) {
+		field := New("", "one two", Opt{Live: true})
+		s := coretest.New(column.New(column.Opt{}, field), 320, 100)
+		defer s.Close()
+		s.Frame()
+		x := float32(field.X+s.Ctx.RD.Pad()) + s.Ctx.RD.TextWidth("o", false)
+		y := float32(field.Y + field.H/2)
+
+		s.Touch(1, kit.TouchDown, x, y, 0)
+		s.Touch(1, kit.TouchMove, x+4, y, 0)
+		s.Advance(600 * time.Millisecond)
+		s.Touch(1, kit.TouchUp, x, y, 0)
+		s.Frame()
+		require.NotNil(t, field.Edit)
+		require.Equal(t, 0, field.Edit.Anchor)
+		require.Equal(t, 3, field.Edit.Caret)
+
+		s.Ctx.ImeEvent(kit.ImeComposition, &kit.ImeEvent{Result: "new"})
+		s.Frame()
+		require.Equal(t, "new two", field.Text)
+	})
+
+	t.Run("drag cancels the hold and keeps the selected range", func(t *testing.T) {
+		field := New("", "one two", Opt{})
+		s := coretest.New(column.New(column.Opt{}, field), 320, 100)
+		defer s.Close()
+		s.Frame()
+		x := float32(field.X + s.Ctx.RD.Pad())
+		y := float32(field.Y + field.H/2)
+		end := x + s.Ctx.RD.TextWidth("one tw", false)
+
+		s.Touch(1, kit.TouchDown, x, y, 0)
+		s.Touch(1, kit.TouchMove, end, y, 0)
+		s.Advance(600 * time.Millisecond)
+		s.Touch(1, kit.TouchUp, end, y, 0)
+		s.Frame()
+		require.NotNil(t, field.Edit)
+		require.Equal(t, 0, field.Edit.Anchor)
+		require.Equal(t, 6, field.Edit.Caret)
+	})
+
 	_, _, n := fieldtest.Layout(t, New("", "", Opt{}))
 	n.Edit = kit.NewTextEdit("one two", false)
 

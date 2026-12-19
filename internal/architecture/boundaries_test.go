@@ -70,6 +70,7 @@ func TestBoundaries(t *testing.T) {
 		env  []string
 	}{
 		{"native", []string{"GOOS=" + runtime.GOOS, "GOARCH=" + runtime.GOARCH}},
+		{"android", []string{"GOOS=android", "GOARCH=arm64", "CGO_ENABLED=0"}},
 		{"wasm", []string{"GOOS=js", "GOARCH=wasm"}},
 		{"macos", []string{"GOOS=darwin", "GOARCH=arm64", "CGO_ENABLED=0"}},
 		{"windows", []string{"GOOS=windows", "GOARCH=amd64", "CGO_ENABLED=0"}},

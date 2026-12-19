@@ -15,6 +15,7 @@ import (
 // Canonical host names.
 const (
 	Auto     = "auto"
+	Android  = "android"
 	Wayland  = "wayland"
 	X11      = "x11"
 	Cocoa    = "cocoa"
@@ -100,6 +101,8 @@ func NormalizeHost(name string) (string, error) {
 	switch strings.ToLower(strings.TrimSpace(name)) {
 	case "", Auto:
 		return Auto, nil
+	case Android:
+		return Android, nil
 	case Wayland:
 		return Wayland, nil
 	case X11, "xlib":

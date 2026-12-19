@@ -38,11 +38,11 @@ func openContextMenu(event kit.Event) {
 		if !n.Enabled() || ctx.PopupIndex(n) >= 0 {
 			continue
 		}
-		items := contextItems(n)
+		items := contextItems(n, e.X, e.Y)
 		if len(items) == 0 {
 			continue
 		}
-		if inPopup {
+		if inPopup && ctx.Focus != n {
 			ctx.ClosePopups()
 		}
 		var title string
@@ -55,9 +55,12 @@ func openContextMenu(event kit.Event) {
 	}
 }
 
-func contextItems(n *kit.Base) []kit.MenuItem {
+func contextItems(n *kit.Base, x, y int) []kit.MenuItem {
 	if provider, ok := n.Widget.(kit.ContextMenuProvider); ok {
 		return provider.ContextItems()
+	}
+	if items := n.Ctx().TextContextItems(n, x, y); len(items) > 0 {
+		return items
 	}
 	if n.Meta.Flags&kit.ClsValue != 0 {
 		return kit.ValueContextItems(n)

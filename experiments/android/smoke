@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+apk=${1:?provide the signed probe.apk path}
+pkg=org.buigo.probe
+frame() {
+    local before
+    before=$(events 2>/dev/null | grep -cx posted || true)
+    adb shell "$@"
+    for ((i=0; i<50; i++)); do
+        if (( $(events 2>/dev/null | grep -cx posted || true) > before )); then
+            return
+        fi
+        sleep 0.1
+    done
+    echo 'No new frame posted' >&2
+    exit 1
+}
+start() {
+    frame am start -W -n "$pkg/android.app.NativeActivity"
+}
+events() {
+    adb shell run-as "$pkg" cat files/events
+}
+expect() {
+    local count=$1 event=$2
+    for ((i=0; i<50; i++)); do
+        if [[ $(events 2>/dev/null | grep -cx "$event" || true) == "$count" ]]; then
+            return
+        fi
+        sleep 0.1
+    done
+    echo "Expected $count occurrences of $event" >&2
+    events >&2
+    exit 1
+}
+
+adb install --no-incremental -r "$apk"
+adb shell am force-stop "$pkg"
+adb shell run-as "$pkg" rm -f files/events
+start
+expect 1 surface
+pid=$(adb shell pidof "$pkg")
+read -r x y < <(events | awk '/^button / {print $2, $3; exit}')
+adb shell dumpsys window | grep 'mCurrentFocus=.*org.buigo.probe'
+frame input tap "$x" "$y"
+expect 1 'tap 1'
+events | awk '/^tap 1$/ { tapped=1 } tapped && /^posted$/ { updated=1 } END { exit !updated }'
+read -r x y < <(events | awk '/^slider / {print $2, $3; exit}')
+frame input swipe "$x" "$y" "$((x+x/2))" "$y" 350
+events | awk '/^level / { levels++ } END { exit levels<2 }'
+read -r x y < <(events | awk '/^field / {print $2, $3; exit}')
+frame input tap "$x" "$y"
+for ((i=0; i<30; i++)); do
+    if adb shell dumpsys input_method | grep 'mServedInputConnection=.*EditableInputConnection' >/dev/null; then
+        break
+    fi
+    sleep 0.1
+done
+(( i < 30 )) || { echo 'No Android editor connection' >&2; exit 1; }
+adb shell dumpsys window | grep 'mCurrentFocus=.*org.buigo.probe'
+adb shell input text bui%sgo
+expect 1 'length 6'
+read -r x y < <(events | awk '/^word / {print $2, $3; exit}')
+adb shell input swipe "$x" "$y" "$x" "$y" 800
+read -r x y < <(events | awk '/^handle / {print $2, $3; exit}')
+adb shell input swipe "$x" "$y" "$((x+160))" "$y" 350
+adb shell input text x
+expect 2 'length 1'
+read -r x y < <(events | awk '/^resetButton / {print $2, $3; exit}')
+frame input tap "$x" "$y"
+expect 1 reset
+adb shell input keyevent KEYCODE_HOME
+expect 1 pause
+expect 1 lost
+start
+expect 2 resume
+expect 2 surface
+adb shell input keyevent KEYCODE_BACK
+expect 2 pause
+expect 1 destroy
+expect 2 lost
+start
+expect 3 surface
+expect 3 resume
+expect 1 'Go started'
+expect 1 'tap 1'
+expect 0 'tap 2'
+[[ $(adb shell pidof "$pkg") == "$pid" ]]
+events
+adb shell am force-stop "$pkg"
+
+if [[ ${2:-} == --clipboard ]]; then
+    read -r x y < <(events | awk '/^word / {print $2, $3; exit}')
+    read -r menu cut copy paste emptyPaste < <(events | awk '/^menu / {print $2, $3, $4, $5, $6; exit}')
+    selectWord() {
+        adb shell dumpsys window | grep 'mCurrentFocus=.*org.buigo.probe'
+        frame input swipe "$x" "$y" "$x" "$y" 800
+    }
+    sample() {
+        adb shell run-as "$pkg" rm -f files/events
+        start
+        adb shell dumpsys window | grep 'mCurrentFocus=.*org.buigo.probe'
+        frame input tap "$x" "$y"
+        adb shell input text "$1"
+        expect 1 "length ${#1}"
+        selectWord
+    }
+    sample bui
+    frame input tap "$copy" "$menu"
+    adb shell am force-stop "$pkg"
+    sample go
+    frame input tap "$paste" "$menu"
+    expect 1 'length 3'
+    adb shell am force-stop "$pkg"
+    sample hello
+    frame input tap "$cut" "$menu"
+    expect 1 'length 0'
+    adb shell am force-stop "$pkg"
+    adb shell run-as "$pkg" rm -f files/events
+    start
+    selectWord
+    frame input tap "$emptyPaste" "$menu"
+    expect 1 'length 5'
+    events
+    adb shell am force-stop "$pkg"
+fi

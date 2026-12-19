@@ -44,6 +44,12 @@ type ImeComp struct {
 	CaretW     int
 	CaretH     int
 	CaretValid bool
+	anchor     Rect
+}
+
+// SetAnchor records the fixed selection endpoint in window pixels, or an empty rect for a caret.
+func (c *ImeComp) SetAnchor(r Rect) {
+	c.anchor = r
 }
 
 var imeNone = ImeEvent{CursorPos: -1, SelStart: -1, SelEnd: -1}

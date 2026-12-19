@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Package main exercises App.Run, touch, dragging and text input on Android.
+package main
+
+import (
+	"fmt"
+	"os"
+
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/host/android"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/slider"
+	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+)
+
+func init() {
+	go main()
+}
+
+func main() {
+	f, err := os.OpenFile(android.FilesDir()+"/events", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		panic(err)
+	}
+	defer f.Close()
+	log := func(format string, args ...any) {
+		if _, err := fmt.Fprintf(f, format+"\n", args...); err != nil {
+			panic(err)
+		}
+	}
+	log("Go started")
+
+	total := 0
+	title := label.New("BUI   /   Android", label.Opt{Bold: true, Align: kit.AlignCenter})
+	value := label.New("Taps: 0", label.Opt{Align: kit.AlignCenter})
+	add := button.New("Tap me", button.Opt{OnClick: func() {
+		total++
+		value.SetText(fmt.Sprintf("Taps: %d", total))
+		log("tap %d", total)
+	}})
+	add.SetActiveDefault(true)
+	reset := button.New("Reset", button.Opt{OnClick: func() {
+		total = 0
+		value.SetText("Taps: 0")
+		log("reset")
+	}})
+	level := slider.New("Level", 0.4, slider.Opt{OnChange: func(v float64) {
+		log("level %.3f", v)
+	}})
+	field := text.New("", "", text.Opt{Placeholder: "Type here", Live: true, OnChange: func(s string) {
+		log("length %d", len(s))
+	}})
+
+	pad, gap := 80, 48
+	a := app.NewAppWith("BUI", [2]int{}, app.AppOpts{Padding: &pad, Spacing: &gap}, title, value, add, reset, level, field)
+	defer a.Close()
+	var logged bool
+	a.Ctx.Trace = &kit.Trace{Region: func(kit.Rect) {
+		if logged {
+			return
+		}
+		logged = true
+		o := a.Window.(*android.Window).ContentRect().Min
+		rd := kit.RendererOf(field)
+		log("word %d %d", o.X+field.X+rd.Pad()+int(rd.TextWidth("b", false)), o.Y+field.Y+field.H/2)
+		radius := kit.IRound(9 * a.Ctx.Scale())
+		right := field.X + rd.Pad() + kit.IRound(rd.TextWidth("bui", false))
+		log("handle %d %d", o.X+right+radius, o.Y+field.Y+field.H+radius)
+
+		h := kit.IRound(40 * a.Ctx.Scale())
+		cut := kit.IRound(rd.TextWidth("Cut", false)) + h/2
+		copyWidth := kit.IRound(rd.TextWidth("Copy", false)) + h/2
+		paste := kit.IRound(rd.TextWidth("Paste", false)) + h/2
+		log("menu %d %d %d %d %d", o.Y+field.Y-h*3/4, o.X+cut/2, o.X+cut+copyWidth/2, o.X+cut+copyWidth+paste/2, o.X+paste/2)
+
+		for name, node := range map[string]*kit.Base{"button": &add.Base, "resetButton": &reset.Base, "slider": &level.Base, "field": &field.Base} {
+			log("%s %d %d", name, o.X+node.X+node.W/2, o.Y+node.Y+node.H/2)
+		}
+	}}
+	if err := a.Run(); err != nil {
+		panic(err)
+	}
+}

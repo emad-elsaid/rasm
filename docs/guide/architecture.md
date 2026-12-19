@@ -94,6 +94,26 @@ area.SetTextValue("Revised draft")
 `SetTextValue` replaces the buffer silently. `SetValueString` also records
 undo during input and notifies listeners when the value changes.
 
+### Text interaction
+
+Hosts send contacts to `Context.Touch`. Tapping an editor places the caret;
+holding selects a word. The context draws handles above the widget tree and
+routes their drags to the focused editor. The floating toolbar offers Cut,
+Copy, Paste and Select All. Mouse presses and typing dismiss the touch controls.
+
+Right-clicking a text field, search field or text area opens an edit menu
+with Undo, Redo, Cut, Copy, Paste, Delete and Select All. The selection and
+edit history survive opening or dismissing the menu. `App` binds this menu
+automatically; standalone contexts use `menu.Bind(ctx)`. The same editing
+operations are available with Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, Ctrl+X, Ctrl+C,
+Ctrl+V, Delete and Ctrl+A. On macOS use Command in place of Ctrl.
+
+Single-line fields use `kit.Editing` and `Renderer.TeDraw`. Custom layouts
+implement `kit.SelectionEditor` and `kit.DoublePresser`, and record both
+endpoints with `kit.ImeSetCaret` and `ImeComp.SetAnchor` in window pixels.
+An empty anchor rectangle means the selection is collapsed. The editor owns
+text offsets, line wrapping and scrolling. It needs no platform APIs.
+
 ### Motion targets
 
 `kit` turns `Initial`, `Animate` and `Transition` into tracks for

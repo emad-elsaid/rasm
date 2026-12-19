@@ -208,7 +208,11 @@ func menuPick(n *Menu, row int) {
 		// a menu-search result: remembered as a recent search
 		AddRecentSearch(items[row].Text)
 	}
-	ctx.ClosePopups()
+	if i := ctx.PopupIndex(root); i > 0 && owner == ctx.Focus {
+		ctx.ClosePopupsAfter(ctx.Popup(i - 1))
+	} else {
+		ctx.ClosePopups()
+	}
 
 	switch {
 	case fn != nil:

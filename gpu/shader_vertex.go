@@ -1,4 +1,4 @@
-//go:build linux || (js && wasm)
+//go:build (linux && !android) || (js && wasm)
 
 // SPDX-License-Identifier: GPL-3.0-or-later
 

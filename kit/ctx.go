@@ -100,11 +100,15 @@ func (s *contextInput) forget(subtree *Base) {
 }
 
 type contextPopup struct {
-	Popups []*Base
-	tip    tooltip
+	Popups   []*Base
+	editMenu *Base
+	tip      tooltip
 }
 
 func (s *contextPopup) forget(ctx *Context, subtree *Base) {
+	if s.editMenu == subtree {
+		s.editMenu = nil
+	}
 	s.tip.forget(ctx, subtree)
 
 	for i, popup := range s.Popups {

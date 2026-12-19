@@ -11,6 +11,7 @@ the window factory; `kit` itself imports no platform package.
 | Win32 | `kit/host/win32` | Windows 10 1703 or later | Direct3D 11 via DXGI or software via GDI `StretchDIBits` |
 | Wayland | `kit/host/wayland` | Linux, not js | `wl_shm` buffers (software), or Vulkan (zero-copy dmabuf, readback fallback) |
 | Browser | `kit/host/wasm` | `js && wasm` | WebGL, else canvas `ImageData` |
+| Android (experimental) | `kit/host/android` | `android && arm64` | `NativeActivity` and software RGBA buffers |
 | Headless | `kit.NewHeadlessSurface` | any | keeps the last raster |
 
 ## Choosing a host
@@ -27,6 +28,7 @@ import (
 `kit/host` is a build-tagged bundle:
 
 - `host_linux.go` selects Wayland or X11 on Linux.
+- `host_android_arm64.go` selects Android when the [NativeActivity bootstrap](../../experiments/android/README.md) initialized the event pipe.
 - `host_darwin.go` selects Cocoa on macOS.
 - `host_windows.go` selects Win32 on Windows.
 - `host_js.go` selects the browser for `GOOS=js GOARCH=wasm`.
@@ -65,7 +67,7 @@ not know) instead of silently choosing another. The automatic path checks
 ```go
 import "github.com/emad-elsaid/bui-go/kit/host"
 
-host.HostName()         // wayland, x11, cocoa, win32, wasm or headless
+host.HostName()         // wayland, x11, cocoa, win32, android, wasm or headless
 host.RendererName()     // vulkan, gl, metal, d3d11, webgl or software
 host.RendererCandidates()
 sel, err := host.Selected() // both selections plus the candidate lists
@@ -88,7 +90,7 @@ stderr when the window factory resolves a host. `BUI_X11_DEBUG` and
 
 | Variable | Values | Effect |
 |---|---|---|
-| `BUI_HOST` | `auto`, `wayland`, `x11`, `xlib`, `cocoa`, `win32`, `windows`, `wasm`, `headless` | Force a host; `auto` is the default |
+| `BUI_HOST` | `auto`, `wayland`, `x11`, `xlib`, `cocoa`, `win32`, `windows`, `android`, `wasm`, `headless` | Force a host; `auto` is the default |
 | `BUI_GPU` | `auto`, `vulkan`, `vk`, `gl`, `metal`, `d3d11`, `webgl`, `software` | Force a renderer; `auto` is the default |
 | `BUI_UI_SCALE` | positive float | X11/Wayland UI scale; overrides the display DPI |
 | `BUI_X11_DEBUG` | any non-empty value | Print X11 setup, presenter and loop diagnostics to stderr |

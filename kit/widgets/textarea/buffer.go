@@ -163,6 +163,13 @@ func TextareaSelection(n *Textarea) (start, end int, ok bool) {
 	return n.selection()
 }
 
+// HasSelection reports whether the editor has a nonempty selection.
+func (w *Textarea) HasSelection() bool {
+	_, _, ok := w.selection()
+
+	return ok
+}
+
 func (w *Textarea) selection() (start, end int, ok bool) {
 	t := taSync(kit.RendererOf(w), w)
 	if t.anchor < 0 || t.anchor == t.caret {

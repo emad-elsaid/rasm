@@ -106,6 +106,18 @@ func taDrawState(n *Textarea, focused bool) int {
 	return st
 }
 
+func (w *Textarea) selectionGeometry(rd *kit.Renderer, selected bool) {
+	t := &w.textareaData
+	t.ime.CaretValid = false
+	t.ime.SetAnchor(kit.Rect{})
+	if selected {
+		lh := taLineH(w)
+		y := w.Y + taIns(w, 0) + (taLineOf(t, t.anchor)-t.scroll)*lh
+		x := float32(w.X+taIns(w, 3)) + taCaretX(rd, t, t.anchor)
+		t.ime.SetAnchor(kit.R(kit.IRound(x), y, 1, lh))
+	}
+}
+
 // Draw paints visible lines, selection, caret and IME composition.
 func (w *Textarea) Draw(rd *kit.Renderer) {
 	t := taSync(rd, w)
@@ -123,6 +135,7 @@ func (w *Textarea) Draw(rd *kit.Renderer) {
 	a, b, sel := w.selection()
 
 	x0 := float32(w.X + taIns(w, 3))
+	w.selectionGeometry(rd, focused && sel)
 
 	for line := t.scroll; line < t.nlines; line++ {
 		y := top + (line-t.scroll)*lh

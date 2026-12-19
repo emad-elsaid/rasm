@@ -50,6 +50,23 @@ func (w *Textarea) Dbl(e *kit.InputEvent) int {
 	return 1
 }
 
+// SelectingText excludes drags on the scrollbar.
+func (w *Textarea) SelectingText() bool {
+	return !w.barDrag
+}
+
+// ReverseSelection makes the fixed endpoint the moving caret.
+func (w *Textarea) ReverseSelection() {
+	if w.anchor >= 0 {
+		w.anchor, w.caret = w.caret, w.anchor
+	}
+}
+
+// CollapseSelection drops the anchor without moving the caret.
+func (w *Textarea) CollapseSelection() {
+	w.anchor = -1
+}
+
 // Drag moves the scrollbar or extends the selection to the pointer.
 func (w *Textarea) Drag(e *kit.InputEvent) int {
 	rd := kit.RendererOf(w)
@@ -174,6 +191,8 @@ func taDeleteKey(rd *kit.Renderer, n *Textarea, e *kit.InputEvent) bool {
 
 func taKeyText(e *kit.InputEvent) string {
 	switch {
+	case kit.KeysymIs(e.Keysym, "Paste"):
+		return e.Text
 	case kit.KeysymIs(e.Keysym, "Tab"):
 		return "    "
 	case kit.KeysymIs(e.Keysym, "Return"), kit.KeysymIs(e.Keysym, "KP_Enter"):
