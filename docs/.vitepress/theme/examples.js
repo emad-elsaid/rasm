@@ -67,6 +67,9 @@ export function loadModule(base, name) {
 export function mountExample(canvas, name, base, onError) {
   return Promise.all([loadRuntime(base), loadModule(base, name)]).then(([Go, module]) => {
     const go = new Go()
+    go.exit = code => {
+      if (code !== 0) onError(new Error(`${name} exited with code ${code}`))
+    }
     return WebAssembly.instantiate(module, go.importObject).then((instance) => {
       return serialize(async () => {
         globalThis.__bui_canvas = canvas

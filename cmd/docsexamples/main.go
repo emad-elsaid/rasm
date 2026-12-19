@@ -45,7 +45,10 @@ type program struct {
 }
 
 // extraPrograms are commands built beside the examples.
-var extraPrograms = []program{{name: "showcase", pkg: "./cmd/showcase"}}
+var extraPrograms = []program{
+	{name: "showcase", pkg: "./cmd/showcase"},
+	{name: "viewport", pkg: "./cmd/viewport"},
+}
 
 // programs lists every wasm build, filtered by only (empty: all). A name that
 // matches neither an example nor an extra program is an error.

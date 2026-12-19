@@ -22,6 +22,7 @@ func TestPrograms(t *testing.T) {
 			byName[p.name] = p.pkg
 		}
 		require.Equal(t, "./cmd/showcase", byName["showcase"])
+		require.Equal(t, "./cmd/viewport", byName["viewport"])
 		require.Equal(t, "./docs/examples/hello", byName["hello"])
 		require.NotContains(t, byName, "example", "the shared harness is not a program")
 

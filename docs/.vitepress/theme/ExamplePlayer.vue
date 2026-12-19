@@ -56,16 +56,18 @@ onBeforeUnmount(() => {
 
 <template>
   <figure class="example-player">
-    <p v-if="state === 'none'" class="example-error">This example needs WebAssembly.</p>
+    <slot v-if="$slots.fallback && (state === 'none' || state === 'error')" name="fallback" />
+    <p v-else-if="state === 'none'" class="example-error">This example needs WebAssembly.</p>
     <canvas
       v-else
       ref="canvasEl"
       class="example-canvas"
       :style="frameStyle"
       :data-variant="variant || undefined"
+      @webglcontextlost="$slots.fallback && fail(new Error('WebGL context lost'))"
       :aria-label="caption || `${name}${variant ? ` ${variant}` : ''} example`"
     />
-    <p v-if="state === 'error'" class="example-error">
+    <p v-if="state === 'error' && !$slots.fallback" class="example-error">
       This example failed to start: {{ error }}
     </p>
     <figcaption v-if="caption">{{ caption }}</figcaption>

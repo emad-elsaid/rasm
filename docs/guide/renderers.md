@@ -1,3 +1,7 @@
+<script setup>
+import DemoFrame from '../.vitepress/theme/DemoFrame.vue'
+</script>
+
 # Renderers
 
 The kit always draws through `gpu.Raster`. By default the raster fills pixels.
@@ -27,6 +31,21 @@ pixels in a target raster, with exact area coverage per triangle. It is how
 backend parity is measured.
 
 ## Native GPU targets in widgets
+
+Drag Suzanne to stop the spin and orbit. Scroll to zoom, click **Front** to
+reset the camera, or click **Spin** to resume rotation.
+
+<DemoFrame class="viewport-demo" name="viewport" title="Orbit Suzanne in a depth-tested 3D viewport" />
+
+<style>
+.viewport-demo iframe { height: clamp(300px, 48vw, 460px); }
+</style>
+
+The [viewport example](https://github.com/emad-elsaid/bui-go/tree/main/cmd/viewport)
+uses `custom.New()` for input and layout. The browser runs the Go widget
+through WebAssembly and WebGL. On Linux with X11 or XWayland, run
+`go run ./cmd/viewport` to use OpenGL ES with the same mesh and shaders.
+Both versions reuse the last GPU texture while paused.
 
 `rd.Device()` returns the current presenter's borrowed device during `Draw`.
 Software, measurement and command recording return `nil`. Use a normal widget

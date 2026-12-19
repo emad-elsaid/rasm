@@ -1,7 +1,7 @@
 ---
 layout: page
 pageClass: landing
-description: Build creative tools for Linux, macOS and the web with a pure Go UI toolkit featuring dockable workspaces, node editors, GPU rendering and headless testing.
+description: Build creative tools for Linux, macOS, Windows and the web with a pure Go UI toolkit featuring dockable workspaces, node editors, interactive 3D viewports and headless testing.
 ---
 
 <script setup>
@@ -10,6 +10,29 @@ import DemoFrame from './.vitepress/theme/DemoFrame.vue'
 </script>
 
 <Home>
+
+<section class="tour split">
+<div>
+
+<span class="eyebrow">Interactive 3D</span>
+
+## Put a 3D viewport in your layout
+
+Drag Suzanne to orbit, then scroll to zoom. Click **Front** to reset the view or **Spin** to start the turntable again.
+
+The scene is a custom Go widget beside ordinary buttons. Your renderer owns the mesh, shaders and depth buffer. bui-go clips and draws the GPU texture without copying pixels back to the CPU.
+
+[Build a GPU viewport →](/guide/renderers#native-gpu-targets-in-widgets)
+
+</div>
+<div class="window">
+
+<div class="bar">cmd/viewport <a href="https://github.com/emad-elsaid/bui-go/tree/main/cmd/viewport">View Go source →</a></div>
+
+<DemoFrame name="viewport" title="Interactive 3D viewport with Blender’s Suzanne" />
+
+</div>
+</section>
 
 <section class="tour wide">
 

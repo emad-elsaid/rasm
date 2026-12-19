@@ -61,7 +61,7 @@ const features = [
     <section class="hero">
       <div class="intro">
         <h1>Build creative tools<br>in <span>pure Go.</span></h1>
-        <p>bui-go is a UI toolkit for Linux, macOS and the web. Build a Blender-style workspace with dockable panels, node editors and live previews.</p>
+        <p>bui-go is a UI toolkit for Linux, macOS, Windows and the web. Build a Blender-style workspace with dockable panels, node editors and interactive 3D viewports.</p>
         <div class="actions">
           <a :href="withBase('/guide/first-app.html')">Build an app
             <svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
