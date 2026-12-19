@@ -11,7 +11,7 @@ The [original port record](docs/history/port.md) is historical; no external chec
 - Engine integrations: use `kit.Context`, `kit.Host`, `kit.Renderer` and `gpu.Sink` directly.
 - Text interaction: each `kit.Context` routes input and painting to its private `textInteraction`. It owns selection controls, edit commands, clipboard access and IME synchronization. Editors own text and geometry; hosts provide platform services.
 - Android: `kit/host/android` runs `App.Run` inside an ARM64 NativeActivity. The [demo](experiments/android/README.md) packages the experimental bootstrap.
-- External GPU renderers: borrow native commands inside `gpu.Target.Render`, own intermediate resources and register cleanup with `gpu.Device.OnClose`. BUI owns submission and composition.
+- [External renderers](docs/guide/external-renderers.md): `kit/widgets/viewport` manages the target, clipping and device lifetime. Renderers borrow native commands and own intermediate resources. BUI owns submission and composition.
 - [Frame order and state ownership](docs/guide/architecture.md#frame-order-and-state-ownership) · [Testing](docs/guide/testing.md) · [Contributing](docs/guide/contributing.md)
 
 Application widgets and built-ins use the same extension model. Implement drawing, input and lifecycle methods on the widget itself. Shared implementations may embed `kit.Base` for the widget. `TestWidgetStructure` checks that `BaseWidget` comes from `kit.Base`, rejects new widget-package interfaces that take their own widget as a delegate argument, and forbids a separate `kit/widgets/custom` package. Widgets implementing `Frame()` receive an update after layout on first display, resize and explicit `RequestFrame` calls.

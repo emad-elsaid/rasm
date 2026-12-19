@@ -8,23 +8,24 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/viewport"
 	"github.com/stretchr/testify/require"
 )
 
-func openDemo(t *testing.T, driver string) (*app.App, func(int, int) []uint32) {
+func openDemo(t *testing.T, driver string) (*app.App, *demo, func(int, int) []uint32) {
 	t.Helper()
 	a, v := newDemo()
 	t.Cleanup(a.Close)
 	t.Cleanup(func() {
 		require.Nil(t, v.scene)
-		require.Nil(t, v.target)
 	})
 	sink, read := openBackend(t, driver)
 	r := gpu.NewRaster(800, 600)
 	r.AttachSink(sink)
 
-	return a, func(w, h int) []uint32 {
+	return a, v, func(w, h int) []uint32 {
 		a.Ctx.Render(r, w, h, true)
 		require.NoError(t, v.err)
 		pixels, err := read(w * h)
@@ -37,12 +38,10 @@ func openDemo(t *testing.T, driver string) (*app.App, func(int, int) []uint32) {
 func TestNewDemo(t *testing.T) {
 	for _, driver := range drivers() {
 		t.Run(driver, func(t *testing.T) {
-			a, render := openDemo(t, driver)
-			v := a.Root.Child(1).(*viewport)
+			a, v, render := openDemo(t, driver)
 			first := render(800, 600)
 			require.NotNil(t, v.scene)
-			require.False(t, v.dirty)
-			require.Greater(t, v.H, 480)
+			require.Greater(t, v.view.H, 480)
 			require.Greater(t, first[300*800+400]>>16&255, uint32(60))
 			a.Ctx.Press(400, 300, 0)
 			a.Ctx.Motion(490, 330, 0)
@@ -53,10 +52,8 @@ func TestNewDemo(t *testing.T) {
 			require.Equal(t, turned, render(800, 600))
 			a.Ctx.Wheel(400, 300, 1, 0)
 			require.Greater(t, v.zoom, float32(1))
-			render(640, 480)
-			width, height := v.target.Size()
-			require.Equal(t, v.W, width)
-			require.Equal(t, v.H, height)
+			resized := render(640, 480)
+			require.Greater(t, resized[240*640+320]>>16&255, uint32(60))
 
 			click := func(n int) {
 				b := a.Root.Child(0).BaseWidget().Child(n).BaseWidget()
@@ -73,6 +70,54 @@ func TestNewDemo(t *testing.T) {
 			require.Zero(t, v.yaw)
 			require.Zero(t, v.pitch)
 			require.Equal(t, float32(1), v.zoom)
+		})
+
+		t.Run(driver+"/retained target", func(t *testing.T) {
+			sink, read := openBackend(t, driver)
+			r := gpu.NewRaster(64, 64)
+			r.AttachSink(sink)
+			v := &demo{zoom: 1}
+			var sizes [][2]int
+			failures, closed := 0, 0
+			view := viewport.New(viewport.Opt{
+				Render: func(c gpu.Context) error {
+					w, h := c.Target().Size()
+					sizes = append(sizes, [2]int{w, h})
+					if len(sizes) == 1 {
+						return gpu.ErrTarget
+					}
+
+					return v.render(c)
+				},
+				Fallback: func(_ *kit.Renderer, _ kit.Rect, err error) {
+					require.ErrorIs(t, err, gpu.ErrTarget)
+					failures++
+				},
+				Close: func(d gpu.Device) {
+					closed++
+					v.close(d)
+				},
+			})
+			ctx := kit.NewContext(view)
+			defer ctx.Free()
+			draw := func(w int) {
+				ctx.Render(r, w, 64, true)
+				_, err := read(w * 64)
+				require.NoError(t, err)
+			}
+			draw(64)
+			draw(64)
+			draw(64)
+			view.Redraw()
+			draw(64)
+			draw(48)
+			require.Equal(t, 1, failures)
+			h := view.H
+			require.Equal(t, [][2]int{{64, h}, {64, h}, {64, h}, {48, h}}, sizes)
+			view.Destroy()
+			view.Destroy()
+			require.Equal(t, 1, closed)
+			require.Nil(t, v.scene)
 		})
 	}
 }

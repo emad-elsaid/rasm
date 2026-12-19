@@ -27,7 +27,7 @@ var mesh string // shared: immutable Suzanne triangles from Blender 4.3 (© 2023
 
 const stride = 12
 
-func (v *viewport) camera(w, h int) camera {
+func (v *demo) camera(w, h int) camera {
 	size := v.zoom * min(2.8*float32(w), 3.45*float32(h))
 	sy, cy := math.Sincos(float64(v.yaw))
 	sp, cp := math.Sincos(float64(v.pitch))

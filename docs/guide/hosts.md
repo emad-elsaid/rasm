@@ -28,7 +28,7 @@ import (
 `kit/host` is a build-tagged bundle:
 
 - `host_linux.go` selects Wayland or X11 on Linux.
-- `host_android_arm64.go` selects Android when the [NativeActivity bootstrap](../../experiments/android/README.md) initialized the event pipe.
+- `host_android_arm64.go` selects Android when the [NativeActivity bootstrap](https://github.com/emad-elsaid/bui-go/tree/main/experiments/android) initialized the event pipe.
 - `host_darwin.go` selects Cocoa on macOS.
 - `host_windows.go` selects Win32 on Windows.
 - `host_js.go` selects the browser for `GOOS=js GOARCH=wasm`.

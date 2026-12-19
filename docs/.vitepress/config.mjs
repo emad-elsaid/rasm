@@ -178,6 +178,7 @@ export default defineConfig({
             { text: 'Raw kit and gpu', link: '/guide/raw-kit' },
             { text: 'Hosts', link: '/guide/hosts' },
             { text: 'Renderers', link: '/guide/renderers' },
+            { text: 'External renderers', link: '/guide/external-renderers' },
             { text: 'Architecture (Contributors)', link: '/guide/architecture' },
             { text: 'Widget Plugins', link: '/guide/plugins' },
             { text: 'Examples Tour', link: '/guide/examples' },

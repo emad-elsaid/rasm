@@ -16,20 +16,19 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/button"
 	"github.com/emad-elsaid/bui-go/kit/widgets/label"
 	"github.com/emad-elsaid/bui-go/kit/widgets/row"
+	"github.com/emad-elsaid/bui-go/kit/widgets/viewport"
 )
 
-type viewport struct {
-	kit.Base
-	target                    gpu.Target
-	scene                     renderer
-	unregister                func()
-	play                      *button.Button
-	stop                      func()
-	err                       error
-	last                      time.Time
-	yaw, pitch, zoom          float32
-	x, y                      float32
-	spinning, dragging, dirty bool
+type demo struct {
+	view             *viewport.Viewport
+	scene            renderer
+	play             *button.Button
+	stop             func()
+	err              error
+	last             time.Time
+	yaw, pitch, zoom float32
+	x, y             float32
+	spinning         bool
 }
 
 func main() {
@@ -49,40 +48,34 @@ func main() {
 	}
 }
 
-func newDemo() (*app.App, *viewport) {
-	v := &viewport{zoom: 1, yaw: -0.35, pitch: 0.12, spinning: true}
-	kit.InitBase(v)
-	v.Meta = kit.Metadata{
-		Name:  "viewport",
-		Flags: kit.ClsInteractive | kit.ClsButtons,
-		Caps:  kit.CapPointerGrab | kit.CapPreciseWheel,
-	}
-	v.SetFill(true)
+func newDemo() (*app.App, *demo) {
+	v := &demo{zoom: 1, yaw: -0.35, pitch: 0.12, spinning: true}
+	v.view = viewport.New(viewport.Opt{
+		Fill:   true,
+		Render: v.render, Close: v.close, Fallback: v.fail,
+		OnFrame: v.frame, OnPress: v.press, OnMove: v.move, OnWheel: v.wheel,
+	})
+
 	v.play = button.New("Pause", button.Opt{OnClick: func() {
 		v.spin(!v.spinning)
 	}})
 	reset := button.New("Front", button.Opt{OnClick: func() {
 		v.spin(false)
 		v.yaw, v.pitch, v.zoom = 0, 0, 1
-		v.dirty = true
-		v.Invalidate()
+		v.view.Redraw()
 	}})
 	hint := label.New("Suzanne   /   Drag to orbit", label.Opt{})
 	hint.SetWeight(5)
 	bar := row.New(row.Opt{}, hint, v.play, reset)
 
-	a := app.NewAppWith("Suzanne — 3D viewport", [2]int{800, 600}, app.AppOpts{}, bar, v)
+	a := app.NewAppWith("Suzanne — 3D viewport", [2]int{800, 600}, app.AppOpts{}, bar, v.view)
 	a.Root.SetFill(true)
-	a.Ctx.OnFree(v.Destroy)
+	a.Ctx.OnFree(v.view.Destroy)
 
 	return a, v
 }
 
-func (*viewport) Measure(*kit.Renderer) (int, int) {
-	return 160, 120
-}
-
-func (v *viewport) Frame() {
+func (v *demo) frame() {
 	if !v.spinning {
 		return
 	}
@@ -91,82 +84,52 @@ func (v *viewport) Frame() {
 		v.yaw += float32(min(now.Sub(v.last).Seconds(), 0.1)) * 0.48
 	}
 	v.last = now
-	v.dirty = true
-	v.Invalidate()
-	v.RequestFrame(time.Second / 60)
+	v.view.Redraw()
+	v.view.RequestFrame(time.Second / 60)
 }
 
-func (v *viewport) Press(e *kit.InputEvent) int {
+func (v *demo) press(e *kit.InputEvent) int {
 	v.spin(false)
-	v.dragging, v.x, v.y = true, float32(e.Lx), float32(e.Ly)
-	v.Ctx().Focus = &v.Base
+	v.x, v.y = float32(e.Lx), float32(e.Ly)
 
 	return 1
 }
 
-func (v *viewport) Release(*kit.InputEvent) int {
-	v.dragging = false
-
-	return 1
-}
-
-func (v *viewport) FinishEdit(bool) {
-	v.dragging = false
-}
-
-func (v *viewport) PointerMove(e *kit.InputEvent) int {
-	if !v.dragging {
+func (v *demo) move(e *kit.InputEvent) int {
+	if v.view.Ctx().Grab != &v.view.Base {
 		return 0
 	}
 	x, y := float32(e.Lx), float32(e.Ly)
 	v.yaw += (x - v.x) * 0.01
 	v.pitch = min(1.55, max(-1.55, v.pitch+(y-v.y)*0.01))
 	v.x, v.y = x, y
-	v.dirty = true
-	v.Invalidate()
+	v.view.Redraw()
 
 	return 1
 }
 
-func (v *viewport) Wheel(e *kit.InputEvent) int {
+func (v *demo) wheel(e *kit.InputEvent) int {
 	v.zoom = min(3, max(0.35, v.zoom*float32(math.Exp(float64(e.WheelY)*0.1))))
-	v.dirty = true
-	v.Invalidate()
+	v.view.Redraw()
 
 	return 1
 }
 
-func (v *viewport) Draw(rd *kit.Renderer) {
-	r := rd.R
-	if r == nil || v.W <= 0 || v.H <= 0 {
-		return
-	}
-	rd.ClipPush(v.X, v.Y, v.W, v.H)
-	defer rd.ClipPop()
-	if err := v.composite(r); err != nil {
-		v.err = err
-		if v.stop != nil {
-			v.stop()
-		}
+func (v *demo) fail(_ *kit.Renderer, _ kit.Rect, err error) {
+	v.err = err
+	if v.stop != nil {
+		v.stop()
 	}
 }
 
-func (v *viewport) Destroy() {
-	if v.unregister != nil {
-		v.unregister()
-		v.unregister = nil
-	}
+func (v *demo) close(d gpu.Device) {
 	if v.scene != nil {
-		v.target.Device().Retire(v.scene.close)
+		d.Retire(v.scene.close)
 		v.scene = nil
 	}
-	if v.target != nil {
-		v.target.Close()
-		v.target = nil
-	}
 }
 
-func (v *viewport) spin(on bool) {
+func (v *demo) spin(on bool) {
 	if v.spinning == on {
 		return
 	}
@@ -174,45 +137,13 @@ func (v *viewport) spin(on bool) {
 	v.last = time.Time{}
 	if on {
 		v.play.SetText("Pause")
-		v.RequestFrame(0)
+		v.view.RequestFrame(0)
 	} else {
 		v.play.SetText("Spin")
 	}
 }
 
-func (v *viewport) composite(r *gpu.Raster) error {
-	d := r.Device()
-	if v.target != nil && v.target.Device() != d {
-		v.Destroy()
-	}
-	if d == nil {
-		return gpu.ErrNoDevice
-	}
-	w, h := v.W, v.H
-	if v.target == nil {
-		target, err := d.NewTarget(w, h)
-		if err != nil {
-			return err
-		}
-		v.target, v.dirty = target, true
-		v.unregister = d.OnClose(v.Destroy)
-	}
-	resized, err := v.target.Resize(w, h)
-	if err != nil {
-		return err
-	}
-	if resized || v.dirty {
-		v.dirty = true
-		if err := v.target.Render(v.render); err != nil {
-			return err
-		}
-		v.dirty = false
-	}
-
-	return r.DrawTarget(float32(v.X), float32(v.Y), float32(w), float32(h), v.target, 1)
-}
-
-func (v *viewport) render(ctx gpu.Context) error {
+func (v *demo) render(ctx gpu.Context) error {
 	if v.scene == nil {
 		s, err := newScene(ctx)
 		if err != nil {

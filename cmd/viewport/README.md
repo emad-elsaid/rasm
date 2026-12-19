@@ -5,8 +5,10 @@ Drag to orbit, scroll to zoom, and use **Pause**, **Spin** or **Front**.
 
 The host selects Vulkan or OpenGL ES on Linux, Direct3D 11 on Windows,
 Metal on macOS and WebGL in the browser. The software renderer has no GPU target.
-`main.go` and `scene.go` share input, frame requests, texture reuse, mesh
-and camera. Each adapter uploads the mesh once and owns its depth buffer.
+`main.go` connects the scene to `kit/widgets/viewport`. The widget owns
+the retained color target and composition. Each native adapter uploads the
+mesh once and owns its depth buffer. See the
+[external renderer guide](../../docs/guide/external-renderers.md).
 Build the browser version
 with `go run ./cmd/docsexamples -only viewport` from the repository root.
 

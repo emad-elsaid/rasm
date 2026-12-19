@@ -42,7 +42,7 @@ reset the camera, or click **Spin** to resume rotation.
 </style>
 
 The [viewport example](https://github.com/emad-elsaid/bui-go/tree/main/cmd/viewport)
-embeds `kit.Base` and handles input, layout and drawing directly. The browser runs the Go widget
+uses [`kit/widgets/viewport`](/guide/external-renderers) to embed a native renderer. The browser runs the Go widget
 through WebAssembly and WebGL. Run `go run ./cmd/viewport` on a desktop
 with GPU acceleration. The host selects Vulkan or OpenGL ES on Linux,
 Direct3D 11 on Windows, or Metal on macOS. All versions share the mesh,
@@ -54,67 +54,20 @@ drawing path as a fallback. A `gpu.Target` holds a color texture on that device.
 `Render` updates it; `DrawTarget` samples it at the current position in UI draw
 order. The texture stays on the GPU between those operations.
 
-The example below keeps the scene across UI redraws. The widget supplies
-`render` using the active backend's native bindings and draws a placeholder
-when the renderer is unavailable.
+Use the viewport widget to keep the scene across UI redraws. The application
+supplies `render` using the active backend's native bindings.
 
 ```go
-type Viewport struct {
-    kit.Base
-    target gpu.Target
-    dirty  bool
-    render gpu.RenderFunc
-}
-
-func (v *Viewport) Draw(rd *kit.Renderer) {
-    rect := kit.R(v.X, v.Y, v.W, v.H)
-    if v.W <= 0 || v.H <= 0 || !rd.ClipVisible(rect) {
-        return
-    }
-    if err := v.drawScene(rd, rect); err != nil {
-        rd.Fill(float32(v.X), float32(v.Y), float32(v.W), float32(v.H), [4]uint8{40, 40, 40, 255})
-    }
-}
-
-func (v *Viewport) drawScene(rd *kit.Renderer, rect kit.Rect) error {
-    device := rd.Device()
-    if v.target != nil && v.target.Device() != device {
-        v.Destroy()
-    }
-    if device == nil {
-        return gpu.ErrNoDevice
-    }
-    if v.target == nil {
-        target, err := device.NewTarget(v.W, v.H)
-        if err != nil {
-            return err
-        }
-        v.target, v.dirty = target, true
-    }
-    resized, err := v.target.Resize(v.W, v.H)
-    if err != nil {
-        return err
-    }
-    if resized || v.dirty {
-        v.dirty = true
-        if err := v.target.Render(v.render); err != nil {
-            return err
-        }
-        v.dirty = false
-    }
-
-    return rd.DrawTarget(rect, v.target)
-}
-
-func (v *Viewport) Destroy() {
-    if v.target != nil {
-        v.target.Close()
-        v.target = nil
-    }
-}
+view := viewport.New(viewport.Opt{
+    Render: render,
+    Fallback: func(rd *kit.Renderer, r kit.Rect, err error) {
+        rd.Fill(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()), [4]uint8{40, 40, 40, 255})
+    },
+})
 ```
 
-On a camera or scene change, set `v.dirty = true` and call `kit.Invalidate(v)`.
+On a camera or scene change, call `view.Redraw()`. For custom composition,
+manage the target directly with `Device.NewTarget` and `rd.DrawTarget`.
 `DrawTargetAlpha(rect, target, opacity)` applies opacity without modifying the
 target. Both draw methods scale the entire image to the rectangle and respect
 the current clip. `gpu.Raster` also exposes `Device` and `DrawTarget` directly.
