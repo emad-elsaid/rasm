@@ -471,6 +471,7 @@ swapchain and the software fallback.
 | recording | never selected by a host | inspect the stream, prove a sink | attach manually | any |
 | WebGL | browser first, before software | browser canvas | `BUI_GPU=webgl` (browser only) | `js/wasm` |
 | native GL | X11 after Vulkan, before software | EGL/GLES2 on X11 | `BUI_GPU=gl` (X11 only) | `linux` |
+| Direct3D 11 | Win32 first, before GDI | DXGI swap chain or offscreen BGRA texture | `BUI_GPU=d3d11` | `windows` |
 | Vulkan | X11 first; Wayland first | Vulkan 1.3 swapchain, dmabuf zero-copy or readback | `BUI_GPU=vulkan`/`vk` | `linux` |
 
 Host selection runs first: `auto` uses only the renderers

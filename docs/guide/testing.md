@@ -6,6 +6,19 @@ widgets, input and pixels.
 Production `kit` imports no widget plugin. Tests import the widget packages
 they construct, like any other code.
 
+## Windows rendering and presentation
+
+On an interactive Windows desktop with a Direct3D 11 device, run:
+
+```powershell
+$env:CGO_ENABLED = "0"
+go test -tags live -count=1 ./gpu/backends/d3d11 ./kit/host/win32
+```
+
+The offscreen test reads pixels back from a retained GPU texture and checks
+blending, clipping, texture sampling, text and resize. The window tests exercise
+DXGI presentation, software fallback, GDI pixels, input and window lifetime.
+
 ## macOS window smoke test
 
 On a Mac with a logged-in desktop, run:

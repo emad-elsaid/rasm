@@ -53,6 +53,9 @@ BUI_HOST=wayland go run ./cmd/demo -mode ui
 
 ## Choose a host or renderer
 
+On Windows, Win32 prefers Direct3D 11 with GDI software fallback.
+Set `BUI_GPU=d3d11` to require Direct3D 11 when opening the window.
+
 On macOS, call `Open` or `Run` from the main goroutine. The Cocoa host
 prefers Metal and falls back to software.
 

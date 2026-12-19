@@ -8,6 +8,7 @@ the window factory; `kit` itself imports no platform package.
 |---|---|---|---|
 | X11 / XWayland | `kit/host/x11` | Linux | `XPutImage` (software), EGL/GL or Vulkan swapchain |
 | Cocoa | `kit/host/cocoa` | macOS | Metal via `CAMetalLayer` or software via Core Graphics |
+| Win32 | `kit/host/win32` | Windows 10 1703 or later | Direct3D 11 via DXGI or software via GDI `StretchDIBits` |
 | Wayland | `kit/host/wayland` | Linux, not js | `wl_shm` buffers (software), or Vulkan (zero-copy dmabuf, readback fallback) |
 | Browser | `kit/host/wasm` | `js && wasm` | WebGL, else canvas `ImageData` |
 | Headless | `kit.NewHeadlessSurface` | any | keeps the last raster |
@@ -27,6 +28,7 @@ import (
 
 - `host_linux.go` selects Wayland or X11 on Linux.
 - `host_darwin.go` selects Cocoa on macOS.
+- `host_windows.go` selects Win32 on Windows.
 - `host_js.go` selects the browser for `GOOS=js GOARCH=wasm`.
 - `host_stub.go` has no window host elsewhere, so `host.NewWindow` returns
   `kit.ErrNoHost`.
@@ -43,6 +45,7 @@ On Linux the bundle resolves a host in this order:
 
 - `BUI_HOST=wayland` or `host.SetHost("wayland")` forces Wayland.
 - `BUI_HOST=cocoa` or `host.SetHost("cocoa")` forces AppKit on macOS.
+- `BUI_HOST=win32` or `host.SetHost("windows")` forces Win32 on Windows.
 - `BUI_HOST=x11`/`xlib` or `host.SetHost("x11")` forces X11.
 - `host.SetHost("auto")`, or `BUI_HOST=auto` when no Go override is set, clears
   the override and restores the automatic order. `headless` is accepted to
@@ -62,8 +65,8 @@ not know) instead of silently choosing another. The automatic path checks
 ```go
 import "github.com/emad-elsaid/bui-go/kit/host"
 
-host.HostName()         // wayland, x11, cocoa, wasm or headless
-host.RendererName()     // vulkan, gl, metal, webgl or software
+host.HostName()         // wayland, x11, cocoa, win32, wasm or headless
+host.RendererName()     // vulkan, gl, metal, d3d11, webgl or software
 host.RendererCandidates()
 sel, err := host.Selected() // both selections plus the candidate lists
 ```
@@ -85,8 +88,8 @@ stderr when the window factory resolves a host. `BUI_X11_DEBUG` and
 
 | Variable | Values | Effect |
 |---|---|---|
-| `BUI_HOST` | `auto`, `wayland`, `x11`, `xlib`, `cocoa`, `wasm`, `headless` | Force a host; `auto` is the default |
-| `BUI_GPU` | `auto`, `vulkan`, `vk`, `gl`, `metal`, `webgl`, `software` | Force a renderer; `auto` is the default |
+| `BUI_HOST` | `auto`, `wayland`, `x11`, `xlib`, `cocoa`, `win32`, `windows`, `wasm`, `headless` | Force a host; `auto` is the default |
+| `BUI_GPU` | `auto`, `vulkan`, `vk`, `gl`, `metal`, `d3d11`, `webgl`, `software` | Force a renderer; `auto` is the default |
 | `BUI_UI_SCALE` | positive float | X11/Wayland UI scale; overrides the display DPI |
 | `BUI_X11_DEBUG` | any non-empty value | Print X11 setup, presenter and loop diagnostics to stderr |
 | `BUI_WAYLAND_DEBUG` | any non-empty value | Print Wayland protocol and setup diagnostics to stderr |
@@ -108,6 +111,7 @@ host:
 |---|---|
 | X11 | Vulkan (Xlib swapchain), GL (EGL-on-X11), software |
 | Cocoa | Metal, software |
+| Win32 | Direct3D 11, software |
 | Wayland | Vulkan (dmabuf zero-copy, `wl_shm` readback fallback), software |
 | Browser | WebGL, software `ImageData` |
 | Headless | software |
@@ -122,6 +126,26 @@ selects Vulkan, and an unavailable forced renderer returns a clear error
 The concrete X11 and Wayland windows also expose `SetGPU` and `SetRenderer`.
 `SetGPU(true)` requests automatic selection unless a renderer was forced;
 `SetGPU(false)` returns to software.
+
+## Windows
+
+Create, run and free each window on the same goroutine. `NewWindow` pins
+that goroutine to its OS thread until `Free`. Windows created together share
+the thread's message queue. Running one window also drives its siblings.
+Use `After` to schedule UI work from other goroutines.
+
+Client sizes and pointer coordinates are physical pixels. The host tracks
+per-monitor DPI and uses Unicode keyboard and clipboard text.
+
+Direct3D 11 keeps a BGRA texture on the GPU between frames. The renderer
+updates damaged regions and copies the texture to the DXGI swap chain.
+It uses the system `d3dcompiler_47.dll` to compile the built-in HLSL shaders.
+Set `BUI_GPU=d3d11` to require device creation or `BUI_GPU=software` to use
+GDI. In automatic mode a failed device setup falls back to GDI. A presentation
+failure requests a full software repaint and records the error in `GPUErr()`.
+
+See [Windows verification](testing.md#windows-rendering-and-presentation) for
+the offscreen and desktop tests.
 
 ## macOS
 
@@ -468,6 +492,7 @@ callbacks; it does not change the window's presentation mode.
 - X11 uses the RandR mode of the output with the largest window overlap.
   Missing mode timing falls back to 60 Hz. Unpaced mode requests EGL swap
   interval zero or Vulkan immediate presentation; FIFO-only surfaces stay paced.
+- Win32 targets 60 Hz for paced animation and uses swap interval one on Direct3D 11.
 - Cocoa waits for AppKit events and timer deadlines while idle. Paced animation
   follows a Core Video display link, falling back to the screen's maximum frame
   rate or 30 Hz if both sources are unavailable. Unpaced mode disables Metal

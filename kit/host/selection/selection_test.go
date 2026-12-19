@@ -32,6 +32,8 @@ func TestNormalizeHost(t *testing.T) {
 		"x11":      X11,
 		"xlib":     X11,
 		"Cocoa":    Cocoa,
+		"Win32":    Win32,
+		"windows":  Win32,
 		"headless": Headless,
 		"none":     Headless,
 		"wasm":     Browser,
@@ -48,19 +50,21 @@ func TestNormalizeHost(t *testing.T) {
 
 func TestNormalizeRenderer(t *testing.T) {
 	cases := map[string]string{
-		"":         Auto,
-		"auto":     Auto,
-		"vulkan":   Vulkan,
-		"vk":       Vulkan,
-		"VK":       Vulkan,
-		"gl":       GL,
-		"gles":     GL,
-		"egl":      GL,
-		"webgl":    WebGL,
-		"webgl2":   WebGL,
-		"Metal":    Metal,
-		"software": Software,
-		"cpu":      Software,
+		"":           Auto,
+		"auto":       Auto,
+		"vulkan":     Vulkan,
+		"vk":         Vulkan,
+		"VK":         Vulkan,
+		"gl":         GL,
+		"gles":       GL,
+		"egl":        GL,
+		"webgl":      WebGL,
+		"webgl2":     WebGL,
+		"Metal":      Metal,
+		"D3D11":      D3D11,
+		"Direct3D11": D3D11,
+		"software":   Software,
+		"cpu":        Software,
 	}
 	for input, want := range cases {
 		got, err := NormalizeRenderer(input)
@@ -163,6 +167,15 @@ func TestPlanRenderers(t *testing.T) {
 				[]string{Metal, Software},
 			},
 			{Cocoa, renderers(RendererOption{Name: Metal, Available: false}), []string{Software}},
+			{
+				Win32,
+				renderers(
+					RendererOption{Name: D3D11, Available: true},
+					RendererOption{Name: Software, Available: true},
+				),
+				[]string{D3D11, Software},
+			},
+			{Win32, renderers(RendererOption{Name: D3D11, Available: false}), []string{Software}},
 			{Headless, renderers(RendererOption{Name: Software, Available: true}), []string{Software}},
 		}
 		for _, c := range cases {

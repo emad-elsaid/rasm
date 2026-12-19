@@ -1,0 +1,162 @@
+//go:build live
+
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package win32
+
+import (
+	"testing"
+	"time"
+	"unsafe"
+
+	"github.com/emad-elsaid/bui-go/kit"
+	field "github.com/emad-elsaid/bui-go/kit/widgets/text"
+	"github.com/stretchr/testify/require"
+	"golang.org/x/sys/windows"
+)
+
+func TestWindow_RunFor(t *testing.T) {
+	t.Setenv("BUI_GPU", "software")
+	input := field.New("", "", field.Opt{})
+	ctx := kit.NewContext(input)
+	defer ctx.Free()
+	prev := ctx.Host
+	w, err := NewWindow("Win32 test", ctx, 300, 140)
+	require.NoError(t, err)
+	defer w.Free()
+	w.Show()
+	w.RunFor(80 * time.Millisecond)
+	require.Positive(t, w.Frames())
+	require.Same(t, w, ctx.Host)
+	require.Equal(t, ctx.Scale(), float32(w.dpi)/96)
+	w.Resize(340, 160)
+	w.Pump()
+	require.Equal(t, 340, w.Raster().Width())
+	require.Equal(t, 160, w.Raster().Height())
+
+	var frames int
+	var thread uint32
+	w.SetCallbacks(kit.WindowCallbacks{
+		OnClose: func(any, kit.HostWindow) bool { return false },
+		OnFrame: func(any, kit.HostWindow) {
+			frames++
+			thread = windows.GetCurrentThreadId()
+			w.Quit()
+		},
+	})
+	_, _, _ = user.NewProc("SendMessageW").Call(w.hwnd, 0x10, 0, 0)
+	require.True(t, w.IsOpen())
+	stopped := w.After(0, func() { t.Error("stopped timer fired") })
+	stopped.Stop()
+	go w.After(20*time.Millisecond, func() { w.RequestFrame(true) })
+	w.RunFor(time.Second)
+	require.Equal(t, 1, frames)
+	require.Equal(t, windows.GetCurrentThreadId(), thread)
+	w.Free()
+	require.False(t, w.IsOpen())
+	require.Equal(t, prev, ctx.Host)
+}
+
+func TestWindow_Input(t *testing.T) {
+	input := field.New("", "", field.Opt{})
+	ctx := kit.NewContext(input)
+	defer ctx.Free()
+	w, err := NewWindow("Win32 input", ctx, 300, 140)
+	require.NoError(t, err)
+	defer w.Free()
+	w.Show()
+	w.Pump()
+	send := user.NewProc("SendMessageW")
+	pos := uintptr(20 | 70<<16)
+	_, _, _ = send.Call(w.hwnd, 0x201, 1, pos)
+	_, _, _ = send.Call(w.hwnd, 0x2a3, 0, 0)
+	require.Equal(t, 20, ctx.PointerX)
+	_, _, _ = send.Call(w.hwnd, 0x202, 0, pos)
+	require.Same(t, &input.Base, ctx.Focus)
+	require.Nil(t, ctx.Grab)
+	_, _, _ = post.Call(w.hwnd, 0x100, 'X', 0x2d0001)
+	_, _, _ = post.Call(w.hwnd, 0x101, 'X', 0xc02d0001)
+	w.Pump()
+	require.NotNil(t, input.Edit)
+	require.Equal(t, "x", input.Edit.Text)
+	require.Empty(t, ctx.KeyHeld)
+	_, _, _ = send.Call(w.hwnd, 0x102, 0xd83d, 1)
+	_, _, _ = send.Call(w.hwnd, 0x102, 0xde80, 1)
+	require.Equal(t, "x🚀", input.Edit.Text)
+	_, _, _ = send.Call(w.hwnd, 0x102, '!', 0x20001)
+	_, _, _ = send.Call(w.hwnd, 0x101, '1', 0xc0020001)
+	require.Empty(t, ctx.KeyHeld)
+}
+
+func TestWindow_Key(t *testing.T) {
+	ctx := kit.NewContext(field.New("", "", field.Opt{}))
+	defer ctx.Free()
+	w, err := NewWindow("Shortcut repeat", ctx, 240, 120)
+	require.NoError(t, err)
+	defer w.Free()
+	w.Show()
+	w.Pump()
+	send := user.NewProc("SendMessageW")
+	_, _, _ = send.Call(w.hwnd, 0x102, '!', 0x20001)
+	var state [256]byte
+	_, _, _ = user.NewProc("GetKeyboardState").Call(uintptr(unsafe.Pointer(&state)))
+	restore := state
+	set := user.NewProc("SetKeyboardState")
+	defer func() { _, _, _ = set.Call(uintptr(unsafe.Pointer(&restore))) }()
+	state[0x11] = 0x80
+	_, _, _ = set.Call(uintptr(unsafe.Pointer(&state)))
+	_, _, _ = send.Call(w.hwnd, 0x100, '1', 0x40020001)
+	require.Equal(t, "1", ctx.KeyHeld)
+	_, _, _ = send.Call(w.hwnd, 0x101, '1', 0xc0020001)
+	require.Empty(t, ctx.KeyHeld)
+}
+
+func TestWindow_Present(t *testing.T) {
+	t.Setenv("BUI_GPU", "software")
+	ctx := kit.NewContext(field.New("", "", field.Opt{}))
+	defer ctx.Free()
+	w, err := NewWindow("GDI pixels", ctx, 240, 120)
+	require.NoError(t, err)
+	defer w.Free()
+	w.Show()
+	w.Pump()
+	r := w.Raster()
+	r.Pixels()[10*r.Width()+12] = 0xff123456
+	w.Present(nil, r)
+	dc, _, _ := getDC.Call(w.hwnd)
+	defer func() { _, _, _ = releaseDC.Call(w.hwnd, dc) }()
+	color, _, _ := windows.NewLazySystemDLL("gdi32.dll").NewProc("GetPixel").Call(dc, 12, 10)
+	require.Equal(t, uintptr(0x563412), color)
+}
+
+func TestWindow_Free(t *testing.T) {
+	first := kit.NewContext(field.New("", "", field.Opt{}))
+	defer first.Free()
+	second := kit.NewContext(field.New("", "", field.Opt{}))
+	defer second.Free()
+	a, err := NewWindow("First", first, 240, 120)
+	require.NoError(t, err)
+	defer a.Free()
+	b, err := NewWindow("Second", second, 240, 120)
+	require.NoError(t, err)
+	defer b.Free()
+	a.Show()
+	b.Show()
+	require.Equal(t, 2, a.Pump())
+	require.Positive(t, b.Frames())
+	done := make(chan int)
+	go func() {
+		a.Free()
+		done <- a.Pump()
+	}()
+	require.Zero(t, <-done)
+	require.True(t, a.IsOpen())
+	a.Free()
+	require.Equal(t, 1, b.Pump())
+	before := b.Frames()
+	b.RenderNow()
+	require.Greater(t, b.Frames(), before)
+	b.Free()
+	_, found := threads.Load(b.thread.id)
+	require.False(t, found)
+}

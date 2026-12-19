@@ -202,8 +202,8 @@ The contracts are `kit.HostWindow` (toplevel, loop and query methods),
 (`Size`/`Resize`/`Present`/`Close`). `kit.NewHeadlessSurface` implements
 `Surface`; `kit.NoHost` and `kit.HostFuncs` cover headless and test hosts.
 
-`kit/host` is the build-tagged bundle: Linux selects Wayland/X11,
-`js/wasm` selects the canvas host, other platforms have no window host. Before
+`kit/host` is the build-tagged bundle: Linux selects Wayland/X11, macOS selects
+Cocoa, Windows selects Win32 and `js/wasm` selects the canvas host. Before
 opening a window, the bundle asks `kit/host/selection` for the host plan and
 calls the selected platform constructor. `BUI_HOST_DEBUG` (or either platform
 debug variable) prints the resolved host and mode. See [Hosts](/guide/hosts).
@@ -212,9 +212,9 @@ debug variable) prints the resolved host and mode. See [Hosts](/guide/hosts).
 
 `kit/host/selection` is the platform-free policy. It owns:
 
-- **Names** — `auto`, `wayland`, `x11`/`xlib`, `cocoa`, `wasm`/`browser`,
+- **Names** — `auto`, `wayland`, `x11`/`xlib`, `cocoa`, `win32`/`windows`, `wasm`/`browser`,
   `headless`/`none`; renderers `auto`, `vulkan`/`vk`, `gl`/`gles`/`egl`,
-  `metal`, `webgl`/`webgl2`, `software`/`cpu`/`raster`.
+  `metal`, `d3d11`/`direct3d11`, `webgl`/`webgl2`, `software`/`cpu`/`raster`.
 - **Requests** — a Go override from `SetHost`/`SetRenderer` beats `BUI_HOST`/
   `BUI_GPU`, which beats `auto`.
 - **Plans** — `HostOption` and `RendererOption` carry `Name`, `Available` and

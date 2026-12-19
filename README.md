@@ -34,7 +34,7 @@ func main() {
 
 Constructors return concrete widget pointers. Containers accept any `kit.Widget`.
 Import `kit/app` for windows and `kit/widgets/button` for buttons and `kit/widgets/checkbox` for checkboxes.
-Native windows run on Linux with Wayland or X11 and on macOS with
+Native windows run on [Windows](docs/guide/hosts.md#windows) with Win32, on Linux with Wayland or X11 and on macOS with
 [AppKit](docs/guide/hosts.md#macos). Open macOS windows from `main`. You can also
 [render headlessly](docs/guide/testing.md) or [target the browser](docs/guide/hosts.md).
 
@@ -115,13 +115,13 @@ on Ubuntu. Keep Sway if it runs your desktop.
 
 - One toolchain: no CMake, no gcc, no cross-compile pain; `GOOS` just works
 - Go owns widget memory. Close apps and release motion handles when done.
-- Software, WebGL, native GL, Vulkan and Metal backends consume the same drawing stream.
+- Software, WebGL, native GL, Vulkan, Metal and Direct3D 11 consume the same drawing stream.
 - It follows the same pattern as my other pure-Go rewrites (`alpm`, `stow`,
   `diffutils` in [fest](https://github.com/emad-elsaid/fest))
 
 ## Status
 
-The Windows host, audio playback,
+Audio playback,
 video beyond H.264 MP4, EXR/AVIF/JXL/HEIC images, native accessibility adapters, desktop
 shell transports (tray, notifications, taskbar progress), color glyphs and
 variable font axes are deferred. See [Architecture](ARCHITECTURE.md) for the current design.
@@ -130,8 +130,8 @@ The Go implementation uses per-context renderers, typed events, typed
 properties, instance widgets embedding `kit.Base` with optional behavior interfaces, GC-owned host
 objects, and thread-safe font caches and parallel contexts (each context on its own
 goroutine). `kit/app` wires widget trees to window hosts,
-with X11/Wayland/Cocoa/WASM hosts selected
-explicitly through `kit/host`, and software/WebGL/native GL/Vulkan/Metal presenters
+with Win32/X11/Wayland/Cocoa/WASM hosts selected
+explicitly through `kit/host`, and software/WebGL/native GL/Vulkan/Metal/D3D11 presenters
 over `gpu.Sink` (software remains the pixel reference; Wayland Vulkan uses
 dmabuf zero-copy with a readback fallback). File dialogs use the app's window
 factory, and `menu.Bind` handles context clicks. Accessibility hooks are

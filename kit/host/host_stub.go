@@ -1,4 +1,4 @@
-//go:build !linux && (!darwin || ios) && !(js && wasm)
+//go:build !linux && !windows && (!darwin || ios) && !(js && wasm)
 
 // Platforms without a window host use headless software.
 //

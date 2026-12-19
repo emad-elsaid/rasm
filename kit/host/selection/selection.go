@@ -18,6 +18,7 @@ const (
 	Wayland  = "wayland"
 	X11      = "x11"
 	Cocoa    = "cocoa"
+	Win32    = "win32"
 	Headless = "headless"
 	Browser  = "wasm"
 )
@@ -28,6 +29,7 @@ const (
 	GL       = "gl"
 	WebGL    = "webgl"
 	Metal    = "metal"
+	D3D11    = "d3d11"
 	Software = "software"
 )
 
@@ -104,6 +106,8 @@ func NormalizeHost(name string) (string, error) {
 		return X11, nil
 	case Cocoa:
 		return Cocoa, nil
+	case Win32, "windows":
+		return Win32, nil
 	case Headless, "none":
 		return Headless, nil
 	case Browser, "browser":
@@ -126,6 +130,8 @@ func NormalizeRenderer(name string) (string, error) {
 		return WebGL, nil
 	case Metal:
 		return Metal, nil
+	case D3D11, "direct3d11":
+		return D3D11, nil
 	case Software, "cpu", "raster":
 		return Software, nil
 	}
@@ -272,6 +278,8 @@ func SupportedRenderers(host string) map[string]bool {
 		return map[string]bool{WebGL: true, Software: true}
 	case Cocoa:
 		return map[string]bool{Metal: true, Software: true}
+	case Win32:
+		return map[string]bool{D3D11: true, Software: true}
 	default:
 		return map[string]bool{Software: true}
 	}

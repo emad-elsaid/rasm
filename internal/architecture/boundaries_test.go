@@ -72,6 +72,7 @@ func TestBoundaries(t *testing.T) {
 		{"native", []string{"GOOS=" + runtime.GOOS, "GOARCH=" + runtime.GOARCH}},
 		{"wasm", []string{"GOOS=js", "GOARCH=wasm"}},
 		{"macos", []string{"GOOS=darwin", "GOARCH=arm64", "CGO_ENABLED=0"}},
+		{"windows", []string{"GOOS=windows", "GOARCH=amd64", "CGO_ENABLED=0"}},
 	} {
 		t.Run(target.name, func(t *testing.T) {
 			graph := moduleImports(t, target.env...)
