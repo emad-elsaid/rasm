@@ -24,7 +24,7 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `gpu/internal/software` | Lazy CPU pixel storage and previous-frame damage tiles, shared by direct and streamed software rendering. | none |
 | `gpu/imbuf` | Image decoding and scaling (PNG, JPEG, GIF, WebP, QOI, SVG and more) into gpu pixmaps. | gpu only |
 | `gpu/backends/internal/dl` | Run-time shared-library loading for the GPU backends, without cgo. | no module package |
-| `gpu/backends/internal/frame` | Frame builder shared by the GPU backends: batching, texture atlas and caches. | gpu only |
+| `gpu/backends/internal/frame` | Shared frame builder, texture atlas, caches and native target lifetime through UI submission. | gpu only |
 | `gpu/backends/metal` | macOS Metal renderer with retained BGRA target, drawable presentation and offscreen readback. | gpu and gpu/backends/internal/frame |
 | `gpu/backends/d3d11` | Windows Direct3D 11 renderer with retained BGRA target, DXGI presentation and offscreen readback. | gpu and gpu/backends/internal/frame |
 | `kit` | The UI kernel: Context, node tree, layout primitives, input, render and host seams. | core, gpu, gpu/imbuf, kit/anim, kit/theme, kit/icons, internal/colorfield, internal/orderedjson and its internal cache/registry packages; never widgets, hosts or app |

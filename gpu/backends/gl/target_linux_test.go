@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package gl
+
+import (
+	"testing"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/stretchr/testify/require"
+)
+
+func TestDevice_NewTarget(t *testing.T) {
+	b := headlessBackend(t, Config{})
+	defer b.Close()
+	r := gpu.NewRaster(8, 8)
+	r.AttachSink(b.Sink())
+	d := r.Device().(*Device)
+	target, err := d.NewTarget(8, 8)
+	require.NoError(t, err)
+	defer target.Close()
+	r.BeginFrame(8, 8)
+	r.FillRect(0, 0, 8, 8, [4]float32{0, 0, 1, 1})
+	require.NoError(t, target.Render(func(c gpu.Context) error {
+		require.NotZero(t, c.(*Context).Framebuffer())
+		b.gl.clearColor(1, 0, 0, 1)
+		b.gl.clear(glColorBufferBit)
+		b.gl.enable(glScissorTest)
+		b.gl.scissor(0, 0, 8, 4)
+		b.gl.clearColor(0, 1, 0, 1)
+		b.gl.clear(glColorBufferBit)
+		b.gl.disable(glBlend)
+		b.gl.useProgram(0)
+
+		return nil
+	}))
+	require.NoError(t, r.DrawTarget(0, 0, 8, 8, target, 0.5))
+	changed, err := target.Resize(4, 4)
+	require.NoError(t, err)
+	require.True(t, changed)
+	require.ErrorIs(t, r.DrawTarget(0, 0, 8, 8, target, 1), gpu.ErrTarget)
+	retired := false
+	d.Retire(func() { retired = true })
+	require.False(t, retired)
+	r.EndFrame()
+	require.True(t, retired)
+	pixels := make([]uint32, 64)
+	require.NoError(t, b.ReadFrame(pixels))
+	require.InDelta(t, 128, pixels[0]>>16&255, 1)
+	require.InDelta(t, 128, pixels[0]&255, 1)
+	require.InDelta(t, 128, pixels[63]>>8&255, 1)
+	require.Zero(t, pixels[63]>>16&255)
+}

@@ -20,7 +20,7 @@ var (
 	compileShader = windows.NewLazySystemDLL("d3dcompiler_47.dll").NewProc("D3DCompile")
 )
 
-type object struct{ vtable *[112]uintptr }
+type object struct{ vtable *[115]uintptr }
 
 // ID3D11DeviceContext vtable slots include IUnknown and ID3D11DeviceChild.
 const (
@@ -77,6 +77,8 @@ type swapChainDesc struct {
 
 // Backend owns a device, its immediate context and a retained BGRA frame.
 type Backend struct {
+	targets                               frame.Targets
+	deferred                              *object
 	device, context, swap                 *object
 	target, view, staging                 *object
 	width, height, limit                  int
@@ -127,6 +129,7 @@ func New(hwnd uintptr) (*Backend, error) {
 		TrianglesFunc: b.batch.Triangles, LinesFunc: b.batch.Lines, PointsFunc: b.batch.Points,
 		FontFunc: b.batch.SetFont, TextFunc: b.text, ImageFunc: b.image, MeshFunc: b.mesh,
 	}
+	b.targets.Bind(&b.sink, &b.batch, &Device{b}, b.limit, false, b.newSurface)
 
 	return b, nil
 }
@@ -143,6 +146,8 @@ func (b *Backend) Err() error {
 
 // Close releases all device resources and is safe to repeat.
 func (b *Backend) Close() {
+	b.targets.Close()
+	b.deferred.release()
 	if b.context != nil {
 		b.context.call(clearState)
 	}

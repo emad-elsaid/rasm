@@ -26,6 +26,8 @@ type alphaSink interface {
 
 // FuncSink adapts callbacks to Sink, using no-ops for unsupported operations.
 type FuncSink struct {
+	Device          Device
+	DrawTargetFunc  func([4]float32, Target, float32) error
 	BeginFrameFunc  func(viewportW, viewportH int)
 	ScissorFunc     func(x, y, w, h int)
 	ClearRectFunc   func(x, y, w, h int, rgba [4]float32)

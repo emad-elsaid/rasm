@@ -35,6 +35,7 @@ func (b *Backend) begin(w, h int) {
 
 func (b *Backend) end() {
 	defer pool()()
+	defer b.targets.End()
 	defer b.releaseTextures()
 	b.presented = false
 	if b.err != nil || b.batch.Width() == 0 || b.batch.Height() == 0 {
@@ -154,7 +155,9 @@ func (b *Backend) draw(enc objc.ID, d frame.Draw, bound *texture) {
 		send(enc, "setBlendColorRed:green:blue:alpha:", d.Color[0], d.Color[1], d.Color[2], float32(1))
 	}
 	t := texture{b.white, b.nearest}
-	if d.Texture != frame.BlankTexture {
+	if d.Texture <= frame.TargetSlot {
+		t = texture{b.targets.Sample(d.Texture).(*surface).id, b.linear}
+	} else if d.Texture != frame.BlankTexture {
 		t = b.textures[d.Texture]
 	}
 	if bound.id != t.id {

@@ -26,6 +26,118 @@ is the ARGB word buffer, `r.Image()` exports NRGBA, and `r.BeginFrame`,
 pixels in a target raster, with exact area coverage per triangle. It is how
 backend parity is measured.
 
+## Native GPU targets in widgets
+
+`rd.Device()` returns the current presenter's borrowed device during `Draw`.
+Software, measurement and command recording return `nil`. Use a normal widget
+drawing path as a fallback. A `gpu.Target` holds a color texture on that device.
+`Render` updates it; `DrawTarget` samples it at the current position in UI draw
+order. The texture stays on the GPU between those operations.
+
+The example below keeps the scene across UI redraws. The widget supplies
+`render` using the active backend's native bindings and draws a placeholder
+when the renderer is unavailable.
+
+```go
+type Viewport struct {
+    kit.Base
+    target gpu.Target
+    dirty  bool
+    render gpu.RenderFunc
+}
+
+func (v *Viewport) Draw(rd *kit.Renderer) {
+    rect := kit.R(v.X, v.Y, v.W, v.H)
+    if v.W <= 0 || v.H <= 0 || !rd.ClipVisible(rect) {
+        return
+    }
+    if err := v.drawScene(rd, rect); err != nil {
+        rd.Fill(float32(v.X), float32(v.Y), float32(v.W), float32(v.H), [4]uint8{40, 40, 40, 255})
+    }
+}
+
+func (v *Viewport) drawScene(rd *kit.Renderer, rect kit.Rect) error {
+    device := rd.Device()
+    if v.target != nil && v.target.Device() != device {
+        v.Destroy()
+    }
+    if device == nil {
+        return gpu.ErrNoDevice
+    }
+    if v.target == nil {
+        target, err := device.NewTarget(v.W, v.H)
+        if err != nil {
+            return err
+        }
+        v.target, v.dirty = target, true
+    }
+    resized, err := v.target.Resize(v.W, v.H)
+    if err != nil {
+        return err
+    }
+    if resized || v.dirty {
+        v.dirty = true
+        if err := v.target.Render(v.render); err != nil {
+            return err
+        }
+        v.dirty = false
+    }
+
+    return rd.DrawTarget(rect, v.target)
+}
+
+func (v *Viewport) Destroy() {
+    if v.target != nil {
+        v.target.Close()
+        v.target = nil
+    }
+}
+```
+
+On a camera or scene change, set `v.dirty = true` and call `kit.Invalidate(v)`.
+`DrawTargetAlpha(rect, target, opacity)` applies opacity without modifying the
+target. Both draw methods scale the entire image to the rectangle and respect
+the current clip. `gpu.Raster` also exposes `Device` and `DrawTarget` directly.
+
+### Native callback contract
+
+Type-assert the callback's `gpu.Context` in a platform-specific Go file. Use
+`ctx.Device()` to obtain the corresponding `*backend.Device`. Provide shaders,
+depth attachments, pipelines and synchronization between your own commands.
+Write a complete image with premultiplied alpha. For example, a WebGL callback:
+
+```go
+func clearBlue(ctx gpu.Context) error {
+    gl := ctx.(*webgl.Context).GL()
+    gl.Call("clearColor", 0, 0, 1, 1)
+    gl.Call("clear", 0x4000)
+
+    return nil
+}
+```
+
+| Context | Borrowed resources and responsibilities |
+|---|---|
+| `*vulkan.Context` | `CommandBuffer()`, `Image()`, `ImageView()`. RGBA8 UNORM, `GENERAL` layout on entry and exit. End render passes; leave the primary command buffer recording. `Device.ProcAddr` resolves commands. |
+| `*d3d11.Context` | `DeviceContext()`, `Texture()`, `RenderTargetView()`. BGRA8 UNORM. The deferred context starts with color and viewport bound. The host finishes and executes its command list. |
+| `*metal.Context` | `CommandBuffer()`, `Texture()`. Private BGRA8 UNORM. End encoders and leave submission to the host. |
+| `*gl.Context` | `Framebuffer()`, `Texture()`. A shared GLES context with the RGBA framebuffer bound and viewport set. `Device.ProcAddr` resolves functions. |
+| `*webgl.Context` | `GL()`, `Framebuffer()`, `Texture()`. The canvas context starts with the RGBA framebuffer bound. End active queries or transform feedback and leave the canvas size unchanged. |
+
+Use the presenter's owning goroutine. Never submit or release borrowed handles.
+Each render callback runs synchronously. Vulkan and Metal wait for the custom
+submission, and GLES synchronizes shared contexts. D3D11 and WebGL order the
+commands before UI sampling. `Device.Retire(fn)` schedules release of native
+references after recording and queued uses; native reference-counted APIs
+retain in-flight resources. This is not a CPU readback or a general GPU fence.
+
+Render before the first visible draw of a target in a frame. Repeated draws
+reuse the same contents. Nested renders, cross-device draws, and sampling
+before a successful render return `gpu.ErrTarget`. A successful size change
+requires another render. Resizing or closing after a draw keeps its old texture
+alive through submission. Closing a device invalidates its targets. Recreate
+device-dependent widget resources when the device changes.
+
 ## Resource budgets
 
 - `gpu.SetTextureBudget(bytes)` sets the per-texture RGBA allocation budget

@@ -75,6 +75,10 @@ type vkAtlasPage struct {
 
 // newTexture creates a sampled image, its view and descriptor set.
 func (b *Backend) newTexture(w, h int, nearest bool) (t *texture, err error) {
+	return b.makeTexture(w, h, nearest, 0)
+}
+
+func (b *Backend) makeTexture(w, h int, nearest bool, usage uint32) (t *texture, err error) {
 	if !frame.TextureFits(w, h, b.maxTexDim) {
 		return nil, fmt.Errorf("vulkan: unsupported texture size %dx%d", w, h)
 	}
@@ -95,7 +99,7 @@ func (b *Backend) newTexture(w, h int, nearest bool) (t *texture, err error) {
 		ArrayLayers:   1,
 		Samples:       vkSampleCount1,
 		Tiling:        vkImageTilingOptimal,
-		Usage:         vkImageUsageSampled | vkImageUsageTransferDst,
+		Usage:         vkImageUsageSampled | vkImageUsageTransferDst | usage,
 		SharingMode:   vkSharingModeExclusive,
 		InitialLayout: vkImageLayoutUndefined,
 	}

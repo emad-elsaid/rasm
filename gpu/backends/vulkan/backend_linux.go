@@ -39,9 +39,11 @@ const (
 
 // Backend is the headless Vulkan presenter of a gpu.Sink stream.
 type Backend struct {
-	api  *api
-	lib  uintptr
-	info Info
+	frameOpen bool
+	targets   frame.Targets
+	api       *api
+	lib       uintptr
+	info      Info
 
 	inst    uint64
 	phys    uint64
@@ -296,6 +298,7 @@ func (b *Backend) initSink() {
 		EndFrameFunc:    b.endFrame,
 		SampleFunc:      b.sample,
 	}
+	b.targets.Bind(b.sink, &b.batch, &Device{b}, b.maxTexDim, false, b.newSurface)
 	if b.textAvail {
 		b.sink.TextFunc = b.drawText
 		size := b.atlasSize
@@ -318,6 +321,7 @@ func (b *Backend) dispose() {
 	if b.dev != 0 && b.api.deviceReady {
 		b.api.deviceWaitIdle(b.dev)
 	}
+	b.targets.Close()
 
 	for _, v := range slices.Backward(b.cleanup) {
 		v()
