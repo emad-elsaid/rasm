@@ -108,7 +108,7 @@ func (i *Inspector) querySelection(cmd string) {
 	switch cmd {
 	case "parent":
 		i.parentNode()
-		i.write(i.path.Text)
+		i.write(i.pathText())
 	case "inspect":
 		i.updateProperties()
 		i.write(i.details())

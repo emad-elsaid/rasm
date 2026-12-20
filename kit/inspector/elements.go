@@ -9,6 +9,7 @@ import (
 
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/box"
+	"github.com/emad-elsaid/bui-go/kit/widgets/breadcrumb"
 	"github.com/emad-elsaid/bui-go/kit/widgets/button"
 	"github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
@@ -43,21 +44,23 @@ type propertyChange struct {
 }
 
 type elements struct {
-	nodes                                                                 []*kit.Base
-	snapshots                                                             map[*kit.Base]treeSnapshot
-	items                                                                 map[*kit.Base]*tree.TreeItem
-	tree                                                                  *tree.Tree
-	search                                                                *text.Text
-	query                                                                 string
-	rebuild, filtered                                                     bool
-	count, path, info, geometry, natural, state, clip, value, description *label.Label
-	enabled, fill                                                         *checkbox.Checkbox
-	weight, padding, spacing, height                                      *number.Number
-	undo, redo                                                            []propertyEdit
-	pending                                                               propertyEdit
-	empty, detailsPane                                                    *column.Column
-	undoButton                                                            *button.Button
-	stackFields                                                           *row.Row
+	nodes                                                           []*kit.Base
+	snapshots                                                       map[*kit.Base]treeSnapshot
+	items                                                           map[*kit.Base]*tree.TreeItem
+	tree                                                            *tree.Tree
+	search                                                          *text.Text
+	query                                                           string
+	rebuild, filtered                                               bool
+	count, info, geometry, natural, state, clip, value, description *label.Label
+	path                                                            []string
+	trail                                                           *breadcrumb.Breadcrumb
+	enabled, fill                                                   *checkbox.Checkbox
+	weight, padding, spacing, height                                *number.Number
+	undo, redo                                                      []propertyEdit
+	pending                                                         propertyEdit
+	empty, detailsPane                                              *column.Column
+	undoButton                                                      *button.Button
+	stackFields                                                     *row.Row
 }
 
 func (i *Inspector) elementsPage() kit.Widget {
@@ -92,7 +95,7 @@ func toolButton(icon, desc string, click func()) *button.Button {
 }
 
 func (i *Inspector) properties() kit.Widget {
-	i.path = label.New("", label.Opt{Muted: true})
+	i.trail = breadcrumb.New(nil, breadcrumb.Opt{OnNavigate: i.navigate})
 	i.info = label.New("", label.Opt{Bold: true})
 	i.geometry = label.New("", label.Opt{})
 	i.natural = label.New("", label.Opt{})
@@ -152,9 +155,9 @@ func (i *Inspector) propertyPane() kit.Widget {
 	i.detailsPane = column.New(column.Opt{Spacing: new(8)},
 		box.New(box.Opt{Padding: 8, Spacing: new(5)},
 			row.New(row.Opt{}, i.info, toolButton("TRIA_UP", "Select parent", i.parentNode),
-				toolButton("COPYDOWN", "Copy widget path", func() { i.copyText(i.path.Text) }),
+				toolButton("COPYDOWN", "Copy widget path", func() { i.copyText(i.pathText()) }),
 				toolButton("X", "Deselect", func() { i.selectNode(nil) })),
-			i.path, i.description),
+			i.trail, i.description),
 		panel.New("Layout", panel.Opt{}, i.geometry, i.natural, i.clip),
 		panel.New("State", panel.Opt{}, i.value, i.state),
 		panel.New("Live properties", panel.Opt{Icon: "PREFERENCES"},
@@ -183,10 +186,15 @@ func shortcut(title, key string) kit.Widget {
 }
 
 func (i *Inspector) field(title string, integer bool, apply func(*kit.Base, float64)) *number.Number {
+	var units map[string]float64
+	if integer {
+		units = map[string]float64{"px": 1}
+	}
+
 	return number.New(
 		title,
 		0,
-		number.Opt{Integer: integer, Min: new(0.0), Max: new(4096.0), OnChange: func(v float64) {
+		number.Opt{Integer: integer, Units: units, Min: new(0.0), Max: new(4096.0), OnChange: func(v float64) {
 			if n := i.current(); n != nil {
 				apply(n, v)
 			}
@@ -518,7 +526,9 @@ func (i *Inspector) updateProperties() {
 	i.padding.SetEnabled(s != nil)
 	i.spacing.SetEnabled(s != nil)
 	if n == nil {
-		for _, l := range []*label.Label{i.path, i.info, i.geometry, i.natural, i.state, i.value, i.clip, i.description} {
+		i.setPath(nil)
+
+		for _, l := range []*label.Label{i.info, i.geometry, i.natural, i.state, i.value, i.clip, i.description} {
 			setLabel(l, "")
 		}
 		setLabel(i.info, "Select a widget to inspect its properties")
@@ -526,7 +536,7 @@ func (i *Inspector) updateProperties() {
 
 		return
 	}
-	setLabel(i.path, path(n))
+	i.setPath(n)
 	setLabel(i.info, fmt.Sprintf("%T", n.Widget))
 	setLabel(i.description, n.Desc)
 	setLabel(i.geometry, fmt.Sprintf("Position    %d, %d px     Size    %d × %d px", n.X, n.Y, n.W, n.H))
@@ -581,7 +591,7 @@ func (i *Inspector) updateFields(n *kit.Base, s *kit.StackLayout) {
 func (i *Inspector) details() string {
 	return strings.Join(
 		[]string{
-			i.path.Text,
+			i.pathText(),
 			i.info.Text,
 			i.description.Text,
 			i.geometry.Text,
@@ -627,7 +637,19 @@ func caption(n *kit.Base) string {
 	return fmt.Sprintf("%s   %.52q", name(n), title)
 }
 
-func path(n *kit.Base) string {
+func (i *Inspector) pathText() string {
+	return strings.Join(i.path, " › ")
+}
+
+func (i *Inspector) navigate(index int) {
+	n := i.current()
+	for depth := len(i.path) - 1; depth > index && n != nil; depth-- {
+		n = n.Parent
+	}
+	i.reveal(n)
+}
+
+func (i *Inspector) setPath(n *kit.Base) {
 	var parts []string
 
 	for a := range n.Lineage() {
@@ -643,7 +665,10 @@ func path(n *kit.Base) string {
 	}
 	slices.Reverse(parts)
 
-	return strings.Join(parts, " › ")
+	if !slices.Equal(parts, i.path) {
+		i.path = parts
+		i.trail.SetPath(parts)
+	}
 }
 
 func (i *Inspector) copyText(s string) {

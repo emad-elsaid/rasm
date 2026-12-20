@@ -89,6 +89,9 @@ calls reuse the window. Close it normally or call `tools.Close()` to detach.
 Freeing the target context also closes the inspector.
 
 In **Elements**, drag the divider to resize the tree and properties panes.
+Click an ancestor in the Properties breadcrumb to reveal it in the tree.
+**Copy widget path** includes the full path even when the panel is narrow.
+Padding and gap accept pixel expressions such as `2 * 6 px`.
 Double-click the divider to restore the default split. The properties pane
 scrolls independently, and its Layout, State and Live properties sections collapse.
 
@@ -121,7 +124,8 @@ The waterfall shows time to headers or failure relative to the earliest matching
 request. Each bar matches one list row, newest completion first; red marks
 failures and HTTP errors. Select a bar or row to inspect it. Scroll the chart
 to see more requests, Ctrl-scroll to zoom and Shift-scroll to pan. New results
-and filter changes fit the time range to the matching requests.
+and filter changes fit the time range to the matching requests. Shift-drag to
+measure an interval and count overlapping requests. Shift-click to clear it.
 
 For a headless tree, call `inspector.Attach(ctx)` before rendering.
 Mount the returned `Panel` in a separate tree on the

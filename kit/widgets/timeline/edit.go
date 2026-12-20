@@ -32,6 +32,13 @@ func (w *Timeline) Range() (float64, float64) {
 	return min(w.rangeAnchor, w.rangeEnd), max(w.rangeAnchor, w.rangeEnd)
 }
 
+// ClearRange removes the time selection without firing OnRange.
+func (w *Timeline) ClearRange() {
+	w.ranging = false
+	w.rangeAnchor, w.rangeEnd = 0, 0
+	w.Invalidate()
+}
+
 // Cancel restores the event positions from before the current gesture.
 func (w *Timeline) Cancel() {
 	if w.edit != nil {

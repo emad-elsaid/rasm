@@ -32,6 +32,7 @@ Drag a point to change its frame or channel. Ctrl-click adds or removes a
 point from the selection. Dragging one selected point moves the group.
 Shift-drag sets a time range in either direction. `Range` returns the ordered
 endpoints and `Selection` returns the selected event indices.
+`ClearRange` removes the highlight without calling `OnRange`.
 
 ::: example dope-sheet
 :::

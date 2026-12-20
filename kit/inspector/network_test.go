@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
@@ -79,6 +80,23 @@ func TestWindow_Transport(t *testing.T) {
 		p.Press(x, y, 0)
 		p.Release(x, y, 0)
 		require.Equal(t, 0, int(rows.Value))
+
+		for j := range tools.view.network.records {
+			r := &tools.view.network.records[j]
+			r.started = time.Unix(int64(j), 0)
+			r.elapsed = time.Second
+		}
+		tools.view.updateNetwork()
+		p.Press(chart.X+chart.W-1, chart.Y+5, kit.Shift)
+		p.Motion(chart.X+chart.W*3/4, chart.Y+5, kit.Shift)
+		tools.view.network.records = append(tools.view.network.records, request{
+			id: 100, started: time.Unix(0, 0), elapsed: time.Second,
+		})
+		tools.view.updateNetwork()
+		p.Motion(chart.X+chart.W/2, chart.Y+5, kit.Shift)
+		p.Release(chart.X+chart.W/2, chart.Y+5, kit.Shift)
+		require.Contains(t, tools.view.network.info.Text, "Overlapping requests: 2")
+		require.Equal(t, 1, chart.Selected())
 	})
 	t.Run("clear includes queued requests", func(t *testing.T) {
 		send()
@@ -89,6 +107,9 @@ func TestWindow_Transport(t *testing.T) {
 		p.Press(btn.X+5, btn.Y+5, 0)
 		p.Release(btn.X+5, btn.Y+5, 0)
 		require.Empty(t, tools.view.network.records)
+		require.NotContains(t, tools.view.network.info.Text, "Selection:")
+		start, end := tools.view.network.chart.Range()
+		require.Equal(t, start, end)
 		child.next()
 		require.Empty(t, tools.view.network.records)
 		send()

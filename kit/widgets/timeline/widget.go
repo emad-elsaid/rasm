@@ -110,7 +110,9 @@ func (w *Timeline) Selected() int {
 
 // Select reveals the event's track without firing OnSelect; invalid indices clear selection.
 func (w *Timeline) Select(index int) {
-	w.Cancel()
+	if w.edit != nil {
+		w.Cancel()
+	}
 	w.selection = nil
 	w.selected = -1
 	if index >= 0 && index < len(w.events) {

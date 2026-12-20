@@ -91,6 +91,7 @@ type network struct {
 	errorsOnly     bool
 	rows           *list.List
 	chart          *tl.Timeline
+	origin         time.Time
 	info, detail   *label.Label
 }
 
@@ -104,7 +105,8 @@ func (i *Inspector) networkPage() kit.Widget {
 	n.rows.NoRename = true
 	n.rows.NoUndo = true
 	n.chart = tl.New(tl.Opt{
-		Rows: 5,
+		Rows:    5,
+		OnRange: n.summary,
 		Format: func(seconds float64) string {
 			return time.Duration(seconds * float64(time.Second)).Round(time.Microsecond).String()
 		},
@@ -194,9 +196,26 @@ func (i *Inspector) updateNetwork() {
 	index := slices.IndexFunc(n.shown, func(q request) bool { return q.id == selected })
 	setSelection(n.rows, lines, index)
 	n.updateChart()
-	setLabel(n.info, fmt.Sprintf("%d of %d requests    ·    %d dropped    ·    Status / Method / Time to headers / URL",
-		len(lines), len(n.records), n.inbox.dropped.Load()))
+	n.summary(n.chart.Range())
 	i.requestDetail(int(n.rows.Value))
+}
+
+func (n *network) summary(start, end float64) {
+	detail := "Status / Method / Time to headers / URL"
+	if end > start {
+		count := 0
+
+		for _, r := range n.shown {
+			at := r.started.Sub(n.origin).Seconds()
+			if at < end && at+r.elapsed.Seconds() > start {
+				count++
+			}
+		}
+		duration := time.Duration((end - start) * float64(time.Second))
+		detail = fmt.Sprintf("Selection: %s · Overlapping requests: %d", duration.Round(time.Microsecond), count)
+	}
+	setLabel(n.info, fmt.Sprintf("%d of %d requests    ·    %d dropped    ·    %s",
+		len(n.shown), len(n.records), n.inbox.dropped.Load(), detail))
 }
 
 func (n *network) updateChart() {
@@ -207,6 +226,10 @@ func (n *network) updateChart() {
 		}
 	}
 
+	if !origin.Equal(n.origin) {
+		n.origin = origin
+		n.chart.ClearRange()
+	}
 	end := time.Microsecond.Seconds()
 
 	events := make([]tl.Event, len(n.shown))

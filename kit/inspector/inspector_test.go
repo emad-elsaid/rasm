@@ -30,9 +30,8 @@ func TestAttach(t *testing.T) {
 	require.Equal(t, 20000, i.Last.Pixels)
 	require.Positive(t, i.Last.Layouts)
 	require.Positive(t, i.Last.Draws)
-	panel := coretest.Bind(i.Panel)
+	panel, dst := coretest.Bind(i.Panel), gpu.NewRaster(1040, 720)
 	defer panel.Free()
-	dst := gpu.NewRaster(1040, 720)
 	panel.Render(dst, 1040, 720, true)
 	x, y := b.X+b.W/2, b.Y+b.H/2
 	before := slices.Clone(r.Pixels())
@@ -75,8 +74,23 @@ func TestAttach(t *testing.T) {
 		i.Refresh()
 		require.Same(t, &pop.Base, i.Selected)
 		require.Equal(t, kit.NodeRect(&pop.Base), i.visibleBounds(&pop.Base))
-		require.NotContains(t, i.path.Text, "[-1]")
+		require.NotContains(t, i.pathText(), "[-1]")
 		i.selectNode(nil)
+	})
+	t.Run("breadcrumb reveals parent and keeps the full copy path", func(t *testing.T) {
+		i.selectNode(&b.Base)
+		defer i.selectNode(nil)
+		panel.Render(dst, 1040, 720, true)
+		require.Contains(t, i.details(), " › ")
+		first := i.trail.Kids[0]
+		x, y := first.X+first.W/2, first.Y+first.H/2
+		panel.Press(x, y, 0)
+		panel.Release(x, y, 0)
+		require.Same(t, ctx.Root, i.Selected)
+		require.NotContains(t, i.pathText(), " › ")
+		require.True(t, i.padding.FromText("12 px"))
+		require.Equal(t, 12, stackOf(ctx.Root).Padding)
+		i.undoEdit()
 	})
 	t.Run("drag between event rows does not reveal release target", func(t *testing.T) {
 		i.tabs.Select(2)
