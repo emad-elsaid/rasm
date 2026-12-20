@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+cd "$(dirname "$0")/.."
+adb get-state
+work=$(mktemp -d)
+remote=/data/local/tmp/bui-widgets-${work##*.}
+trap 'rm -rf "$work"; adb shell rm -f "$remote"' EXIT
+GOOS=android GOARCH=arm64 CGO_ENABLED=0 go test -c -o "$work/widget.test" .
+adb push "$work/widget.test" "$remote"
+adb shell chmod 700 "$remote"
+adb shell "cd /data/local/tmp && TMPDIR=/data/local/tmp $remote -test.v -test.run '^TestWidgetPixels$'" | tee "$work/log"
+grep -q '^--- PASS: TestWidgetPixels ' "$work/log"
+if grep -q -- '--- SKIP:' "$work/log"; then exit 1; fi
+for file in kit/widgets/*/widget.go; do
+  name=${file%/*}
+  grep -q -- "--- PASS: TestWidgetPixels/${name##*/} " "$work/log"
+done

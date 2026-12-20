@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Package vectorscope plots Rec. 709 chroma density.
+package vectorscope
+
+import (
+	"image"
+
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/internal/colorplot"
+)
+
+// Vectorscope plots Cb to the right and Cr upward about a neutral center.
+type Vectorscope struct {
+	kit.Base
+	trace colorplot.Trace
+	skin  bool
+}
+
+// New analyzes a frame or displays an empty graticule for nil.
+func New(frame image.Image, o Opt) *Vectorscope {
+	w := &Vectorscope{skin: o.SkinToneLine}
+	kit.InitBase(w)
+	o.Apply(w)
+	w.SetImage(frame)
+
+	return w
+}
+
+// WidgetInfo exposes the plot as a read-only image.
+func (*Vectorscope) WidgetInfo() kit.Metadata {
+	return kit.Metadata{Name: "vectorscope", A11yRole: kit.RoleImage}
+}
+
+// SetImage computes the density immediately without retaining the frame.
+func (w *Vectorscope) SetImage(frame image.Image) {
+	w.trace.Reset()
+	colorplot.Scan(frame, func(_, r, g, b float64) {
+		w.trace.Add(chroma(r, g, b))
+	})
+	w.Invalidate()
+}
+
+// Measure reserves a square of twelve layout units.
+func (*Vectorscope) Measure(rd *kit.Renderer) (int, int) {
+	return 12 * rd.Unit(), 12 * rd.Unit()
+}
+
+// Draw centers the trace over rings, axes and 75 percent color bar targets.
+func (w *Vectorscope) Draw(rd *kit.Renderer) {
+	d := min(w.W, w.H)
+	if d <= 0 {
+		return
+	}
+	rd.ClipPush(w.X, w.Y, w.W, w.H)
+	defer rd.ClipPop()
+	rd.Fill(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), [4]uint8{13, 20, 28, 255})
+	left, top := w.X+(w.W-d)/2, w.Y+(w.H-d)/2
+	r := float32(d) / 2
+	x, y := float32(left)+r, float32(top)+r
+
+	grid := [4]float32{0.26, 0.35, 0.4, 0.65}
+	for i := 1; i <= 4; i++ {
+		rd.R.Circle(x, y, r*0.24*float32(i), 1, grid)
+	}
+	rd.R.Line(x-r, y, x+r, y, 1, grid)
+	rd.R.Line(x, y-r, x, y+r, 1, grid)
+	if w.skin {
+		rd.R.Line(x, y, x-0.47*r, y-0.84*r, 1, [4]float32{1, 0.72, 0.49, 0.7})
+	}
+	w.targets(rd, x, y, r)
+	w.trace.Draw(rd, kit.R(left, top, d, d), [3]uint8{133, 255, 211})
+}
+
+func (*Vectorscope) targets(rd *kit.Renderer, x, y, r float32) {
+	u := rd.Unit()
+
+	for i, name := range []string{"R", "Yl", "G", "Cy", "B", "Mg"} {
+		rgb := [6][3]uint8{{1, 0, 0}, {1, 1, 0}, {0, 1, 0}, {0, 1, 1}, {0, 0, 1}, {1, 0, 1}}[i]
+		a, b, c := rgb[0], rgb[1], rgb[2]
+		col := [4]uint8{85 + 170*a, 85 + 170*b, 85 + 170*c, 255}
+		cx, cy := chroma(float64(a), float64(b), float64(c))
+		dx, dy := float32(2*cx-1)*r, float32(2*cy-1)*r
+		rd.R.Circle(x+0.75*dx, y+0.75*dy, max(2, r*0.035), 1, kit.RGBA(col))
+		if r >= float32(4*u) {
+			rect := kit.R(int(x+dx)-u, int(y+dy)-u/2, 2*u, u)
+			rd.TextIn(rect, name, col, kit.AlignCenter, false)
+		}
+	}
+}
+
+func chroma(r, g, b float64) (float64, float64) {
+	y := colorplot.Luma(r, g, b)
+
+	return 0.5 + 0.8*(b-y)/1.8556, 0.5 - 0.8*(r-y)/1.5748
+}

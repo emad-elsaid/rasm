@@ -15,7 +15,9 @@ a number or expression.
 | `Integer` | `bool` | Use integer formatting and behavior. |
 | `Default` | `*float64` | Value restored by reset. |
 | `Suffix` | `string` | Text displayed after the value. |
+| `Units` | `map[string]float64` | Alternate input suffixes and positive multipliers in the displayed unit. |
 | `OnChange` | `func(float64)` | Called with the changed value. |
+| `OnScrubStart` | `func() func()` | Called before the first value change of a scrub. Return a rollback function for external state or `nil`. |
 | `Desc` | `string` | Shared option: tooltip description. |
 | `Weight` | `float64` | Shared option: row share; zero keeps default. |
 | `Fixed` | `bool` | Shared option: use natural row width. |
@@ -28,6 +30,11 @@ a number or expression.
 | `Animate` | `map[int]any` | Shared option: target motion values. |
 | `Transition` | `map[string]any` | Shared option: motion transition settings. |
 
+Set `field.Mixed` when the number represents differing values. The editor
+starts blank and valid input triggers `OnChange` even if the result equals
+the displayed value. Clear `Mixed` once the values agree. On cancellation,
+the scrub rollback runs before the field restores its starting number.
+
 ## Examples
 
 ### Basic floating-point field
@@ -37,9 +44,10 @@ A minimal field with its default formatting.
 ::: example number-field
 :::
 
-### Bounded scale field
+### Length with unit conversion
 
-Use bounds, fractional steps, precision, and a unit suffix.
+Enter `250 cm` or `2 * 125cm` to set the length to `2.5 m`. The trailing
+unit applies to the entire expression. Bare values use the display unit.
 
 ::: example number-field alternate
 :::

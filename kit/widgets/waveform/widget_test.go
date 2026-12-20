@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package waveform_test
+
+import (
+	"math"
+	"testing"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/coretest"
+	"github.com/emad-elsaid/bui-go/kit/widgets/timeline"
+	"github.com/emad-elsaid/bui-go/kit/widgets/waveform"
+	"github.com/stretchr/testify/require"
+)
+
+func TestNew(t *testing.T) {
+	t.Run("asymmetric peaks survive downsampling and source reuse", func(t *testing.T) {
+		samples := make([]float32, 1000)
+		samples[131], samples[138], samples[279] = 2, -0.5, -1
+		w := waveform.New(samples, waveform.Opt{Color: [4]uint8{255, 255, 255, 255}})
+		clear(samples)
+		rd := kit.NewRenderer()
+		r := gpu.NewRaster(100, 41)
+		rd.BeginFrame(r, 100, 41)
+		rd.ClipReset(100, 41)
+		kit.Arrange(w, 0, 0, 100, 41, rd)
+		w.Draw(rd)
+
+		at := func(x, y int) uint32 {
+			return r.Pixels()[100*y+x]
+		}
+		for _, y := range []int{0, 15, 30} {
+			require.Equal(t, uint32(0xffffff), at(13, y))
+		}
+		require.NotEqual(t, uint32(0xffffff), at(13, 31))
+		require.Equal(t, uint32(0xffffff), at(27, 40))
+		require.NotEqual(t, uint32(0xffffff), at(27, 19))
+		w.SetSamples([]float32{float32(math.NaN())})
+		w.Draw(rd)
+		require.NotEqual(t, uint32(0xffffff), at(13, 0))
+		require.Equal(t, uint32(0xffffff), at(13, 20))
+	})
+	t.Run("scrub zoomed timeline child in clip coordinates", func(t *testing.T) {
+		var seeks []float64
+		w := waveform.New([]float32{-1, 1}, waveform.Opt{OnSeek: func(v float64) {
+			seeks = append(seeks, v)
+		}})
+		line := timeline.New(timeline.Opt{})
+		line.SetEvents([]timeline.Event{{Duration: 1, Child: w}})
+		line.SetView(0.25, 0.75)
+		ctx := coretest.Bind(line)
+		defer ctx.Free()
+		r := gpu.NewRaster(401, 100)
+		ctx.Render(r, 401, 100, true)
+		w.SetCursor(0.6)
+		require.Empty(t, seeks)
+		ctx.Press(100, 60, 0)
+		require.Len(t, seeks, 1)
+		require.InDelta(t, 0.375, seeks[0], 0.002)
+		ctx.Motion(250, 60, 0)
+		ctx.Release(680, 60, 0)
+		require.Equal(t, 1.0, w.Cursor())
+		require.Equal(t, 1.0, seeks[len(seeks)-1])
+		w.SetCursor(math.NaN())
+		require.True(t, math.IsNaN(w.Cursor()))
+	})
+}

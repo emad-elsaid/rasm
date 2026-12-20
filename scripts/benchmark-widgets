@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+cd "$(dirname "$0")/.."
+results=$(mktemp)
+trap 'rm -f "$results"' EXIT
+go test . -run '^TestWidgetStructure/BenchmarkCoverage$' -bench '^BenchmarkWidget$' -benchmem "$@" | tee "$results"
+for file in kit/widgets/*/widget.go; do
+  name=${file%/*}
+  for phase in layout paint; do
+    bench="BenchmarkWidget/${name##*/}/$phase"
+    grep -Eq "^$bench(-[0-9]+)?[[:space:]]+[1-9][0-9]*[[:space:]]" "$results" || {
+      echo "Missing benchmark result: $bench" >&2
+      exit 1
+    }
+  done
+done

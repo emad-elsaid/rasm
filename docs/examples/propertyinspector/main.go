@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Command propertyinspector edits the dimensions of two objects together.
+package main
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+
+	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/propertyinspector"
+	"github.com/emad-elsaid/bui-go/kit/widgets/timeline"
+)
+
+func main() {
+	if example.Alternate() {
+		animate()
+
+		return
+	}
+	// #region propertyinspector
+	fields := []propertyinspector.Field{
+		{Name: "Width", Values: []float64{4, 8}},
+		{Name: "Height", Values: []float64{3, 3}, Keyed: true},
+	}
+	areas := label.New("", label.Opt{})
+	update := func(int) {
+		w, h := fields[0].Values, fields[1].Values
+		areas.SetText(fmt.Sprintf("Area A: %.2f     Area B: %.2f", w[0]*h[0], w[1]*h[1]))
+	}
+	inspector := propertyinspector.New(fields, propertyinspector.Opt{OnChange: update})
+	update(0)
+	root := column.New(column.Opt{}, inspector, areas)
+	// #endregion propertyinspector
+	example.Show("propertyinspector", 440, 180, root)
+}
+
+func animate() {
+	// #region propertyinspector-alternate
+	fields := []propertyinspector.Field{{Name: "Scale", Values: []float64{1}}}
+	keys := map[int]float64{10: 1, 50: 2}
+	frame := 10
+	status := label.New("", label.Opt{})
+	var inspector *propertyinspector.PropertyInspector
+	seek := func(at float64) {
+		frame = int(at)
+		value, keyed := keys[frame]
+		fields[0].Keyed = keyed
+		if keyed {
+			fields[0].Values[0] = value
+		}
+		inspector.Refresh()
+		status.SetText(fmt.Sprintf("Frame %d · %d keys", frame, len(keys)))
+	}
+	sheet := timeline.New(timeline.Opt{Step: 1, OnSeek: seek})
+	sheet.SetView(0, 60)
+	sheet.SetCursor(float64(frame))
+
+	refresh := func() {
+		events := make([]timeline.Event, 0, len(keys))
+		for _, at := range slices.Sorted(maps.Keys(keys)) {
+			events = append(events, timeline.Event{Start: float64(at)})
+		}
+		sheet.SetEvents(events)
+		seek(float64(frame))
+	}
+	inspector = propertyinspector.New(fields, propertyinspector.Opt{OnChange: func(int) {
+		if fields[0].Keyed {
+			keys[frame] = fields[0].Values[0]
+		} else {
+			delete(keys, frame)
+		}
+		refresh()
+	}})
+	refresh()
+	// #endregion propertyinspector-alternate
+	example.Show("propertyinspector", 480, 160, inspector, sheet, status)
+}

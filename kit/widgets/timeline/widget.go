@@ -28,12 +28,19 @@ type Timeline struct {
 	start, end, cursor      float64
 	first, tracks, selected int
 	scrubbing, showCursor   bool
+	selection               []int
+	edit                    *edit
+	ranging                 bool
+	rangeAnchor, rangeEnd   float64
+	header                  int
+	lastX, lastY            int
 }
 
 // New creates a timeline with a visible range of [0, 1].
 func New(o Opt) *Timeline {
 	o.Rows = max(1, o.Rows)
-	w := &Timeline{opt: o, end: 1, selected: -1}
+	o.Tracks = slices.Clone(o.Tracks)
+	w := &Timeline{opt: o, end: 1, selected: -1, tracks: max(o.Rows, len(o.Tracks))}
 	kit.InitBase(w)
 	o.Apply(w)
 
@@ -49,7 +56,9 @@ func (*Timeline) WidgetInfo() kit.Metadata {
 func (w *Timeline) SetEvents(events []Event) {
 	children := make(map[*kit.Base]bool)
 	w.events = slices.Clone(events)
-	w.tracks = 0
+	w.tracks = max(w.opt.Rows, len(w.opt.Tracks))
+	w.edit = nil
+	w.selection = nil
 
 	for i, e := range w.events {
 		w.tracks = max(w.tracks, e.Track+1)
@@ -101,27 +110,46 @@ func (w *Timeline) Selected() int {
 
 // Select reveals the event's track without firing OnSelect; invalid indices clear selection.
 func (w *Timeline) Select(index int) {
+	w.Cancel()
+	w.selection = nil
 	w.selected = -1
 	if index >= 0 && index < len(w.events) {
 		w.selected = index
+		w.selection = []int{index}
 		track := w.events[index].Track
 		w.first = max(0, track-w.opt.Rows+1, min(track, w.first))
 	}
 	w.refresh()
 }
 
-// Measure reserves one unit for the ruler and one per visible track.
+// Measure reserves space for the ruler and the tallest visible set of tracks.
 func (w *Timeline) Measure(rd *kit.Renderer) (int, int) {
-	return 20 * rd.Unit(), (1 + w.opt.Rows) * rd.Unit()
+	units, peak := w.opt.Rows, w.opt.Rows
+	for i := range w.opt.Tracks {
+		units += w.weight(i) - w.weight(i-w.opt.Rows)
+		peak = max(peak, units)
+	}
+
+	return 20 * rd.Unit(), (1 + peak) * rd.Unit()
 }
 
 // Arrange positions child widgets within the visible portion of their events.
 func (w *Timeline) Arrange(rd *kit.Renderer) {
+	w.header = 0
+	for _, track := range w.opt.Tracks {
+		if track.Label != "" {
+			w.header = min(w.W/3, max(w.header, int(rd.TextWidth(track.Label, false))+rd.Unit()))
+		}
+	}
+
 	for _, e := range w.events {
 		if e.Child == nil || kit.BaseOf(e.Child).Parent != &w.Base {
 			continue
 		}
 		r := w.bounds(rd, e)
+		if w.opt.Editable && r.H() > 0 {
+			r.Ymin += min(rd.Unit()/3, r.H()/2)
+		}
 		kit.BaseOf(e.Child).SetLayoutHidden(r.W() <= 0 || r.H() <= 0)
 		kit.Arrange(e.Child, r.Xmin, r.Ymin, r.W(), r.H(), rd)
 	}
@@ -132,17 +160,27 @@ func (w *Timeline) DrawTree(rd *kit.Renderer) {
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
 	defer rd.ClipPop()
 	rd.Fill(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), rd.Theme.FileBack)
+	w.drawHeaders(rd)
+	rd.ClipPush(w.X+w.header, w.Y, w.W-w.header, w.H)
+	defer rd.ClipPop()
 	w.ruler(rd)
+	if w.rangeAnchor != w.rangeEnd {
+		a, b := w.Range()
+		x := w.x(max(w.start, a))
+		if width := w.x(min(w.end, b)) - x; width > 0 {
+			rd.FillF(float32(x), float32(w.Y), float32(width), float32(w.H), kit.RGBAAlpha(rd.Theme.Text, 0.16))
+		}
+	}
 
 	for i, e := range w.events {
 		r := w.bounds(rd, e)
 		if r.W() <= 0 || r.H() <= 0 {
 			continue
 		}
-		if i == w.selected {
+		if slices.Contains(w.selection, i) {
 			rd.Fill(float32(r.Xmin-1), float32(r.Ymin-1), float32(r.W()+2), float32(r.H()+2), rd.Theme.Text)
 		}
-		if e.Child != nil {
+		if e.Child != nil && !w.opt.Editable {
 			continue
 		}
 		color := e.Color
@@ -150,7 +188,7 @@ func (w *Timeline) DrawTree(rd *kit.Renderer) {
 			color = rd.Theme.Selection
 		}
 		rd.Fill(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()), color)
-		if e.Label != "" && r.W() > rd.Unit() {
+		if e.Child == nil && e.Label != "" && r.W() > rd.Unit() {
 			rd.ClipPush(r.Xmin, r.Ymin, r.W(), r.H())
 			rd.TextIn(r, e.Label, rd.Theme.ListItem.TextSel, kit.AlignLeft, false)
 			rd.ClipPop()
@@ -170,15 +208,39 @@ func (w *Timeline) DrawTree(rd *kit.Renderer) {
 	}
 }
 
-// Press picks the last painted event or starts scrubbing empty space.
-func (w *Timeline) Press(e *kit.InputEvent) int {
-	w.scrubbing = false
-	for i, event := range slices.Backward(w.events) {
-		if event.Child == nil && w.bounds(kit.RendererOf(w), event).Inside(e.X, e.Y) {
-			w.Select(i)
-			if w.opt.OnSelect != nil {
-				w.opt.OnSelect(i)
+// Hit keeps clipped children out of the fixed header.
+func (w *Timeline) Hit(x, y int) *kit.Base {
+	if x >= w.X+w.header {
+		for _, child := range slices.Backward(w.Kids) {
+			if hit := kit.Hit(child, x, y); hit != nil {
+				return hit
 			}
+		}
+	}
+
+	return &w.Base
+}
+
+// Press selects events, starts a Shift range or scrubs empty space.
+func (w *Timeline) Press(e *kit.InputEvent) int {
+	w.lastX, w.lastY = e.X, e.Y
+	w.scrubbing = false
+	w.ranging = false
+	w.edit = nil
+	if e.X < w.X+w.header {
+		return 0
+	}
+	if kit.EvShift(e) {
+		w.ranging = true
+		w.rangeAnchor = w.snap(w.timeAt(e.X))
+
+		return w.Drag(e)
+	}
+
+	for i, event := range slices.Backward(w.events) {
+		r := w.bounds(kit.RendererOf(w), event)
+		if (event.Child == nil || w.opt.Editable) && r.Inside(e.X, e.Y) {
+			w.pick(i, r, e)
 
 			return 1
 		}
@@ -188,16 +250,27 @@ func (w *Timeline) Press(e *kit.InputEvent) int {
 	return w.Drag(e)
 }
 
-// Drag moves the playhead inside the visible range.
+// Drag previews an edit, extends a range or moves the playhead.
 func (w *Timeline) Drag(e *kit.InputEvent) int {
+	w.lastX, w.lastY = e.X, e.Y
+	if w.edit != nil {
+		w.preview(e)
+
+		return 1
+	}
+	if w.ranging {
+		w.rangeEnd = w.snap(w.timeAt(e.X))
+		w.Invalidate()
+		if w.opt.OnRange != nil {
+			w.opt.OnRange(w.Range())
+		}
+
+		return 1
+	}
 	if !w.scrubbing {
 		return 0
 	}
-	at := w.timeAt(e.X)
-	if step := w.opt.Step; step > 0 {
-		at = math.Round(at/step) * step
-	}
-	w.SetCursor(max(w.start, min(w.end, at)))
+	w.SetCursor(w.snap(w.timeAt(e.X)))
 	if w.opt.OnSeek != nil {
 		w.opt.OnSeek(w.cursor)
 	}
@@ -205,9 +278,17 @@ func (w *Timeline) Drag(e *kit.InputEvent) int {
 	return 1
 }
 
-// Release ends a scrub gesture.
-func (w *Timeline) Release(*kit.InputEvent) int {
-	w.scrubbing = false
+// Release commits a changed edit once.
+func (w *Timeline) Release(e *kit.InputEvent) int {
+	if e.X != w.lastX || e.Y != w.lastY {
+		w.Drag(e)
+	}
+	d := w.edit
+	w.edit = nil
+	w.scrubbing, w.ranging = false, false
+	if d != nil && w.opt.OnEdit != nil && d.changed(w.events) {
+		w.opt.OnEdit(w.Events())
+	}
 
 	return 1
 }
@@ -246,13 +327,14 @@ func (w *Timeline) refresh() {
 }
 
 func (w *Timeline) timeAt(x int) float64 {
-	return w.start + (w.end-w.start)*(float64(x-w.X)/float64(max(1, w.W-1)))
+	return w.start + (w.end-w.start)*(float64(x-w.X-w.header)/float64(max(1, w.W-w.header-1)))
 }
 
 func (w *Timeline) x(at float64) int {
-	f := max(0.0, min(1.0, (at-w.start)/(w.end-w.start)))
+	f := (at - w.start) / (w.end - w.start)
+	offset := math.Round(f * float64(max(0, w.W-w.header-1)))
 
-	return w.X + int(math.Round(f*float64(max(0, w.W-1))))
+	return w.X + w.header + int(max(-1e7, min(1e7, offset)))
 }
 
 func (w *Timeline) bounds(rd *kit.Renderer, e Event) kit.Rect {
@@ -265,9 +347,7 @@ func (w *Timeline) bounds(rd *kit.Renderer, e Event) kit.Rect {
 		return kit.Rect{}
 	}
 	u := rd.Unit()
-	h := max(0, w.H-u)
-	y := w.Y + u + row*h/w.opt.Rows
-	bottom := w.Y + u + (row+1)*h/w.opt.Rows
+	y, bottom := w.rowBounds(rd, row)
 	x := w.x(e.Start)
 	width := max(3, w.x(end)-x)
 	if e.Duration <= 0 {
@@ -277,8 +357,9 @@ func (w *Timeline) bounds(rd *kit.Renderer, e Event) kit.Rect {
 		}
 		x -= width / 2
 	}
-	width = min(width, w.W)
-	x = max(w.X, min(x, w.X+w.W-width))
+	if e.Child == nil && width <= max(3, u/3) {
+		x = max(w.X+w.header, min(x, w.X+w.W-width))
+	}
 
 	return kit.R(x, y+2, width, max(0, bottom-y-4))
 }
@@ -286,15 +367,17 @@ func (w *Timeline) bounds(rd *kit.Renderer, e Event) kit.Rect {
 func (w *Timeline) ruler(rd *kit.Renderer) {
 	u := rd.Unit()
 
-	count := max(1, w.W/max(1, 5*u))
+	width := w.W - w.header
+
+	count := max(1, width/max(1, 5*u))
 	for i := range count {
-		x := w.X + i*w.W/count
+		x := w.X + w.header + i*width/count
 		at := w.timeAt(x)
 		s := strconv.FormatFloat(at, 'g', 5, 64)
 		if w.opt.Format != nil {
 			s = w.opt.Format(at)
 		}
 		rd.FillF(float32(x), float32(w.Y), 1, float32(w.H), kit.RGBAAlpha(rd.Theme.Text, 0.16))
-		rd.TextIn(kit.R(x, w.Y, w.W/count, u), s, rd.Theme.Text, kit.AlignLeft, false)
+		rd.TextIn(kit.R(x, w.Y, width/count, u), s, rd.Theme.Text, kit.AlignLeft, false)
 	}
 }

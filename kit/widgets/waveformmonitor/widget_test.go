@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package waveformmonitor_test
+
+import (
+	"image"
+	"image/color"
+	"slices"
+	"testing"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/waveformmonitor"
+	"github.com/stretchr/testify/require"
+)
+
+func TestWaveformMonitor_SetImage(t *testing.T) {
+	t.Run("uniform frame spans all columns", func(t *testing.T) {
+		w := waveformmonitor.New(image.NewUniform(color.White), waveformmonitor.Opt{})
+		rd := kit.NewRenderer()
+		r := gpu.NewRaster(257, 63)
+		rd.BeginFrame(r, 257, 63)
+		rd.ClipReset(257, 63)
+		kit.Arrange(w, 0, 0, 257, 63, rd)
+		w.Draw(rd)
+
+		for _, x := range []int{0, 128, 256} {
+			require.Greater(t, r.Pixels()[x]>>8&255, r.Pixels()[62*257+x]>>8&255)
+		}
+	})
+
+	for _, tc := range []struct {
+		name   string
+		parade bool
+		points [][2]int
+	}{
+		{"luma", false, [][2]int{{64, 202}, {192, 73}}},
+		{"parade", true, [][2]int{{64, 0}, {192, 256}, {321, 256}, {449, 0}, {578, 256}, {706, 256}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := waveformmonitor.New(nil, waveformmonitor.Opt{Parade: tc.parade})
+			rd := kit.NewRenderer()
+			u := rd.Unit()
+			width := 257
+			if tc.parade {
+				width *= 3
+			}
+			width += 2 * u
+			height := 257 + 2*(u/2)
+			r := gpu.NewRaster(width, height)
+			rd.BeginFrame(r, width, height)
+			rd.ClipReset(width, height)
+			kit.Arrange(w, 0, 0, width, height, rd)
+			w.Draw(rd)
+			grid := slices.Clone(r.Pixels())
+			frame := image.NewNRGBA(image.Rect(4, 3, 6, 5))
+			frame.SetNRGBA(4, 3, color.NRGBA{255, 0, 0, 255})
+			frame.SetNRGBA(5, 4, color.NRGBA{0, 255, 0, 255})
+			w.SetImage(frame)
+			w.Draw(rd)
+
+			for _, p := range tc.points {
+				i := (p[1]+u/2)*width + 2*u + p[0]
+				require.NotEqual(t, grid[i], r.Pixels()[i], "%v", p)
+			}
+			w.SetImage(nil)
+			w.Draw(rd)
+			require.True(t, slices.Equal(grid, r.Pixels()))
+		})
+	}
+}

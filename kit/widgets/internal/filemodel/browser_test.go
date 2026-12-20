@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -31,6 +32,13 @@ func press(f *filemodel.Browser, key string) {
 	filemodel.Keymap(f, &kit.InputEvent{Keysym: key})
 }
 
+func requireDeleteError(t *testing.T, dir, message string) {
+	t.Helper()
+	var err *os.PathError
+	require.ErrorAs(t, os.Remove(dir), &err)
+	require.Equal(t, `Could not delete "`+filepath.Base(dir)+`": `+err.Err.Error(), message)
+}
+
 func TestCreateFolder(t *testing.T) {
 	t.Run("new folder and rename", func(t *testing.T) {
 		dir := t.TempDir()
@@ -44,6 +52,18 @@ func TestCreateFolder(t *testing.T) {
 
 		f.List.(*filelist.Filelist).Edit = nil
 		f.List.(*filelist.Filelist).RenameRow = -1
+		probe := t.TempDir()
+		require.NoError(t, os.Mkdir(filepath.Join(probe, "a"), 0o755))
+		err := filemodel.RenameTo(filepath.Join(probe, "a"), filepath.Join(probe, "b"))
+		if err != nil {
+			require.ErrorIs(t, err, syscall.ENOTSUP)
+			require.False(t, filemodel.Rename(f, f.Active, "renamed"))
+			require.Contains(t, f.Err, "Could not rename")
+			require.DirExists(t, filepath.Join(dir, "untitled"))
+			require.NoDirExists(t, filepath.Join(dir, "renamed"))
+
+			return
+		}
 		require.True(t, filemodel.Rename(f, f.Active, "renamed"))
 		require.False(t, filemodel.PathExists(filepath.Join(dir, "untitled")))
 		require.True(t, filemodel.PathIsDir(filepath.Join(dir, "renamed")))
@@ -95,15 +115,15 @@ func TestCreateFolder(t *testing.T) {
 		require.NoError(t, os.Mkdir(sub, 0o755))
 		_, f := newTestBrowser(t, dir)
 		filemodel.Navigate(f, sub, true)
-		require.Equal(t, sub+"/", f.Dir)
+		require.Equal(t, sub+string(os.PathSeparator), f.Dir)
 		require.Len(t, f.Back, 1)
 		filemodel.GoBack(f)
-		require.Equal(t, dir+"/", f.Dir)
+		require.Equal(t, dir+string(os.PathSeparator), f.Dir)
 		require.Len(t, f.Fwd, 1)
 		filemodel.GoForward(f)
-		require.Equal(t, sub+"/", f.Dir)
+		require.Equal(t, sub+string(os.PathSeparator), f.Dir)
 		filemodel.GoParent(f)
-		require.Equal(t, dir+"/", f.Dir)
+		require.Equal(t, dir+string(os.PathSeparator), f.Dir)
 	})
 
 	t.Run("execute", func(t *testing.T) {
@@ -216,7 +236,7 @@ func TestKeymap(t *testing.T) {
 		filemodel.Delete(f, i)
 		require.False(t, filemodel.Delete(f, i))
 		require.DirExists(t, sub)
-		require.Contains(t, f.Err, "not empty")
+		requireDeleteError(t, sub, f.Err)
 	})
 }
 
@@ -280,7 +300,19 @@ func TestRenameTo(t *testing.T) {
 			dir := t.TempDir()
 			a, b := filepath.Join(dir, "a"), filepath.Join(dir, "A")
 			require.NoError(t, os.WriteFile(a, []byte("A"), 0o644))
+			_, err := os.Lstat(b)
+			if err == nil {
+				other := filepath.Join(dir, "other")
+				require.NoError(t, os.Link(a, other))
+				require.NoError(t, filemodel.RenameTo(a, b))
+				require.Equal(t, "A", read(other))
+				require.Equal(t, "A", read(b))
+
+				return
+			}
+			require.ErrorIs(t, err, os.ErrNotExist)
 			require.NoError(t, os.Link(a, b))
+			require.FileExists(t, b)
 			require.Error(t, filemodel.RenameTo(a, b))
 			require.FileExists(t, a)
 			require.FileExists(t, b)
@@ -363,6 +395,5 @@ func TestDelete(t *testing.T) {
 	i := visIndex(f, "full")
 	require.False(t, filemodel.Delete(f, i))
 	require.False(t, filemodel.Delete(f, i))
-	require.Contains(t, f.Err, "Could not delete")
-	require.Contains(t, f.Err, "not empty")
+	requireDeleteError(t, sub, f.Err)
 }

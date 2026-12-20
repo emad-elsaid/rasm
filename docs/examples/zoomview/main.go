@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Command zoomview inspects illustrations and browses an embedded asset shelf.
+package main
+
+import (
+	"embed"
+	"fmt"
+
+	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/grid"
+	"github.com/emad-elsaid/bui-go/kit/widgets/image"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/row"
+	"github.com/emad-elsaid/bui-go/kit/widgets/split"
+	"github.com/emad-elsaid/bui-go/kit/widgets/zoomview"
+)
+
+//go:embed *.svg
+var assets embed.FS
+
+func main() {
+	if example.Alternate() {
+		alternate()
+
+		return
+	}
+	// #region zoomview
+	scene := image.New("summit.svg", image.Opt{FS: assets})
+	status := label.New("Alt: measure   Shift: box   Ctrl: lasso", label.Opt{})
+	view := zoomview.New(scene, zoomview.Opt{
+		Fill: true, Zoom: 4, Rulers: true,
+		GuidesX: []float64{72}, GuidesY: []float64{45},
+		OnMeasure: func(_, _ zoomview.Point, d float64) {
+			status.SetText(fmt.Sprintf("Distance: %.2f px", d))
+		},
+		OnSelect: func(s zoomview.Selection) {
+			status.SetText(fmt.Sprintf("Peak selected: %t", s.Contains(zoomview.Point{X: 72, Y: 14})))
+		},
+	})
+	reset := button.New("Reset view", button.Opt{OnClick: func() { view.SetView(0, 0, 4) }})
+	root := column.New(column.Opt{}, row.New(row.Opt{}, status, reset), view)
+	// #endregion zoomview
+	example.Show("zoomview", 620, 410, root)
+}
+
+func alternate() {
+	// #region zoomview-alternate
+	preview := image.New("dunes.svg", image.Opt{FS: assets})
+	view := zoomview.New(preview, zoomview.Opt{Zoom: 3, Rulers: true})
+
+	shelf := grid.New(grid.Opt{Columns: new(1)})
+	for _, name := range []string{"dunes.svg", "summit.svg", "harbor.svg"} {
+		thumb := image.New(name, image.Opt{FS: assets, Events: true})
+		open := func() {
+			preview.SetSource(name)
+			view.Clear()
+			view.SetView(0, 0, 3)
+		}
+		kit.On(thumb, kit.Handlers{Press: func(kit.Widget, int, int, int, int) { open() }})
+		shelf.Add(column.New(column.Opt{}, thumb, button.New(name, button.Opt{OnClick: open})))
+	}
+	root := split.New(shelf, view, split.Opt{Factor: new(0.24)})
+	// #endregion zoomview-alternate
+	example.Show("zoomview", 660, 376, root)
+}

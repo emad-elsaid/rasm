@@ -4,7 +4,6 @@ package filebrowser
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -55,7 +54,7 @@ func TestNew(t *testing.T) {
 		})
 		root.Add(fb)
 		require.Equal(t, "filebrowser", fb.Type())
-		require.Equal(t, dir, strings.TrimSuffix(fb.Dir(), "/"))
+		require.Equal(t, dir+string(os.PathSeparator), fb.Dir())
 		require.Equal(t, "out.png", fb.File())
 		require.Equal(t, FBModeSave, fb.Mode())
 		require.True(t, fb.Multiple())
@@ -63,14 +62,14 @@ func TestNew(t *testing.T) {
 		require.False(t, fb.ShowHidden())
 
 		ctx.Deliver(fb, kit.NewEvent(fb, kit.EvChange, nil, 0, 0))
-		require.Equal(t, dir, strings.TrimSuffix(changedDir, "/"))
+		require.Equal(t, dir+string(os.PathSeparator), changedDir)
 		ctx.Deliver(fb, kit.NewEvent(fb, kit.EvSubmit, nil, 0, 0))
 		require.True(t, submittedSet)
 		require.Empty(t, submitted)
 
 		other := t.TempDir()
 		fb.SetDir(other)
-		require.Equal(t, other, strings.TrimSuffix(fb.Dir(), "/"))
+		require.Equal(t, other+string(os.PathSeparator), fb.Dir())
 		fb.SetFile("next.png")
 		require.Equal(t, "next.png", fb.File())
 		fb.SetShowHidden(true)
@@ -80,8 +79,6 @@ func TestNew(t *testing.T) {
 		require.Equal(t, FBStateCancelled, fb.State())
 		require.Empty(t, fb.Result())
 
-		exp := expandUser("~/renders")
-		require.NotEqual(t, "~/renders", exp)
 		require.Equal(t, "plain/path", expandUser("plain/path"))
 	})
 

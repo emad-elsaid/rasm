@@ -82,6 +82,17 @@ func TestNumber_Display(t *testing.T) {
 }
 
 func TestNumber_FromText(t *testing.T) {
+	t.Run("input units convert to the displayed unit", func(t *testing.T) {
+		w := New("Length", 0, Opt{Suffix: " m", Units: map[string]float64{"cm": 0.01, "mm": 0.001}})
+		ctx := kit.NewContext(w)
+		defer ctx.Free()
+		ctx.Render(gpu.NewRaster(220, 40), 220, 40, true)
+		require.True(t, w.FromText("2 * 125cm"))
+		require.Equal(t, "2.5 m", w.Display())
+		require.True(t, w.FromText("250 mm"))
+		require.False(t, w.FromText("100 kg"))
+		require.Equal(t, 0.25, w.Value)
+	})
 	n := New("", 0, Opt{})
 	n.Suffix = " m"
 	require.True(t, n.FromText("2.5 m"), "the suffix comes off")

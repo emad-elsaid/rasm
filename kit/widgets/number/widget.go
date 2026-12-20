@@ -19,7 +19,11 @@ type Number struct {
 	kit.LabelText
 	kit.HoverIndex
 	kit.NumericRange
-	linked []dragField
+	linked       []dragField
+	units        map[string]float64
+	Mixed        bool // Open a blank editor and notify on explicit entry of the displayed value.
+	onScrubStart func() func()
+	rollback     func()
 
 	DragMode            int
 	Selected            bool
@@ -100,13 +104,29 @@ func (w *Number) ToText() (string, bool) {
 	return w.FormatNumber(w.Value), true
 }
 
-// FromText removes the unit suffix and evaluates the remaining expression.
+// FromText evaluates an expression in the longest matching trailing unit.
 func (w *Number) FromText(s string) bool {
-	v, ok := kit.EvalNumber(strings.TrimSuffix(s, w.Suffix))
-	if !ok {
+	s = strings.TrimSpace(s)
+	suffix, scale := "", 1.0
+	if unit := strings.TrimSpace(w.Suffix); strings.HasSuffix(s, unit) {
+		suffix = unit
+	}
+
+	for unit, factor := range w.units {
+		if len(unit) > len(suffix) && strings.HasSuffix(s, unit) {
+			suffix, scale = unit, factor
+		}
+	}
+	v, ok := kit.EvalNumber(strings.TrimSpace(strings.TrimSuffix(s, suffix)))
+	v *= scale
+	if !ok || !(scale > 0) || math.IsInf(v, 0) || math.IsNaN(v) {
 		return false
 	}
-	w.SetValue(v)
+	if w.Mixed && w.ClampValue(v) == w.Value {
+		kit.Changed(w)
+	} else {
+		w.SetValue(v)
+	}
 
 	return true
 }
@@ -136,6 +156,11 @@ func (w *Number) Negate() {
 
 // Activate opens the inline numeric editor.
 func (w *Number) Activate() {
+	if w.Mixed {
+		kit.BeginEdit(w, "", true)
+
+		return
+	}
 	kit.BeginEdit(w, w.FormatNumber(w.Value), true)
 }
 
@@ -186,8 +211,11 @@ func (w *Number) Cancel() {
 	if w.DragMode >= 2 {
 		w.endMulti(true)
 	} else if w.DragMode >= 0 {
-		w.SetValue(w.DragOrig)
-		w.adjustLinked(0)
+		w.restoreScrub(w.DragOrig)
+
+		for _, peer := range w.linked {
+			peer.node.restoreScrub(peer.start)
+		}
 	}
 	w.DragMode = -1 // ignore the rest of this drag
 }
@@ -251,7 +279,7 @@ func (w *Number) Drag(e *kit.InputEvent) int {
 	if w.DragMode >= 2 && w.multiDrag(e) {
 		return 1
 	}
-	w.SetValue(w.scrubValue(e))
+	w.scrub(w.scrubValue(e))
 	if kit.EvAlt(e) { // Alt edits all linked fields by the same amount.
 		w.adjustLinked(w.Value - w.DragOrig)
 	}
@@ -261,6 +289,12 @@ func (w *Number) Drag(e *kit.InputEvent) int {
 
 // Release ends scrubbing and handles clicks that did not change the value.
 func (w *Number) Release(e *kit.InputEvent) int {
+	w.rollback = nil
+
+	for _, peer := range w.linked {
+		peer.node.rollback = nil
+	}
+
 	if w.DragMode >= 2 {
 		w.endMulti(false)
 	}
@@ -622,7 +656,7 @@ func (w *Number) multiDrag(e *kit.InputEvent) bool {
 		m.DragStart = field.start
 		m.DragX0 = float64(w.multiX0)
 		m.DragMods = e.Mods
-		m.SetValue(m.dragValue(float64(e.X), e.Mods))
+		m.scrub(m.dragValue(float64(e.X), e.Mods))
 		if w.multi == nil {
 			break
 		}
@@ -659,7 +693,7 @@ func (w *Number) drawEditing(rd *kit.Renderer) {
 func (w *Number) endMulti(restore bool) {
 	if restore {
 		for _, field := range w.multi {
-			field.node.SetValue(field.start)
+			field.node.restoreScrub(field.start)
 			if w.multi == nil {
 				return
 			}
@@ -667,6 +701,7 @@ func (w *Number) endMulti(restore bool) {
 	}
 
 	for _, field := range w.multi {
+		field.node.rollback = nil
 		field.node.Selected = false
 		field.node.Invalidate()
 	}
@@ -690,6 +725,24 @@ func snapFloat(v, rng float64, small bool) float64 {
 
 func (w *Number) adjustLinked(delta float64) {
 	for _, peer := range w.linked {
-		peer.node.SetValue(peer.start + delta)
+		peer.node.scrub(peer.start + delta)
 	}
+}
+
+func (w *Number) scrub(value float64) {
+	if w.onScrubStart != nil && w.rollback == nil && w.ClampValue(value) != w.Value {
+		w.rollback = w.onScrubStart()
+		if w.rollback == nil {
+			w.rollback = func() {}
+		}
+	}
+	w.SetValue(value)
+}
+
+func (w *Number) restoreScrub(value float64) {
+	if undo := w.rollback; undo != nil {
+		w.rollback = nil
+		undo()
+	}
+	w.SetValue(value)
 }

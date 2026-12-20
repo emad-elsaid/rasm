@@ -53,7 +53,7 @@ func TestFilebrowser_SetMode(t *testing.T) {
 		p := filepath.Join(dir, "sub", "name.txt")
 		require.NoError(t, os.Mkdir(filepath.Join(dir, "sub"), 0o755))
 		w.SetFile(p)
-		require.Equal(t, filepath.Join(dir, "sub")+"/", f.Dir)
+		require.Equal(t, filepath.Join(dir, "sub")+string(os.PathSeparator), f.Dir)
 		require.Equal(t, "name.txt", f.Fname.Text)
 		require.Equal(t, "name.txt", w.File())
 	})

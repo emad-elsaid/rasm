@@ -54,10 +54,10 @@ func TestPlaceAdd(t *testing.T) {
 
 	t.Run("sorted", func(t *testing.T) {
 		g := &filemodel.Browser{}
-		filemodel.PlaceAdd(g, filemodel.FBCatVolumes, "/z", "", "DISK_DRIVE", true)
-		filemodel.PlaceAdd(g, filemodel.FBCatVolumes, "/a", "", "DISK_DRIVE", true)
-		filemodel.PlaceAdd(g, filemodel.FBCatVolumes, "/m", "", "DISK_DRIVE", true)
-		require.Equal(t, []string{"/a/", "/m/", "/z/"}, []string{
+		filemodel.PlaceAdd(g, filemodel.FBCatVolumes, nativePath("/z"), "", "DISK_DRIVE", true)
+		filemodel.PlaceAdd(g, filemodel.FBCatVolumes, nativePath("/a"), "", "DISK_DRIVE", true)
+		filemodel.PlaceAdd(g, filemodel.FBCatVolumes, nativePath("/m"), "", "DISK_DRIVE", true)
+		require.Equal(t, []string{nativePath("/a/"), nativePath("/m/"), nativePath("/z/")}, []string{
 			g.Places[filemodel.FBCatVolumes][0].Path, g.Places[filemodel.FBCatVolumes][1].Path,
 			g.Places[filemodel.FBCatVolumes][2].Path,
 		})
@@ -89,8 +89,8 @@ func TestPlaceAdd(t *testing.T) {
 
 		h := &filemodel.Browser{BookmarksPath: g.BookmarksPath}
 		require.NoError(t, filemodel.ReadBookmarks(h))
-		require.Equal(t, alpha+"/", h.Places[filemodel.FBCatBookmarks][0].Path)
-		require.Equal(t, beta+"/", h.Places[filemodel.FBCatRecent][0].Path)
+		require.Equal(t, alpha+string(os.PathSeparator), h.Places[filemodel.FBCatBookmarks][0].Path)
+		require.Equal(t, beta+string(os.PathSeparator), h.Places[filemodel.FBCatRecent][0].Path)
 	})
 
 	t.Run("read skips labels and gone paths", func(t *testing.T) {
@@ -100,14 +100,14 @@ func TestPlaceAdd(t *testing.T) {
 		g := &filemodel.Browser{BookmarksPath: path}
 		require.NoError(t, filemodel.ReadBookmarks(g))
 		require.Len(t, g.Places[filemodel.FBCatBookmarks], 1)
-		require.Equal(t, alpha+"/", g.Places[filemodel.FBCatBookmarks][0].Path)
+		require.Equal(t, alpha+string(os.PathSeparator), g.Places[filemodel.FBCatBookmarks][0].Path)
 	})
 
 	t.Run("default paths", func(t *testing.T) {
 		t.Setenv("BUI_BOOKMARKS", "/tmp/custom.txt")
 		require.Equal(t, "/tmp/custom.txt", filemodel.DefaultBookmarksPath())
-		t.Setenv("XDG_CONFIG_HOME", "/tmp/xdg")
-		require.Equal(t, "/tmp/xdg/bui/bookmarks.txt", filemodel.OSBookmarksPath())
+		t.Setenv("XDG_CONFIG_HOME", dir)
+		require.Equal(t, filepath.Join(dir, "bui", "bookmarks.txt"), filemodel.OSBookmarksPath())
 	})
 }
 
@@ -132,7 +132,7 @@ func TestWriteBookmarks(t *testing.T) {
 		require.Equal(t, g.Places[filemodel.FBCatBookmarks], h.Places[filemodel.FBCatBookmarks])
 		require.Equal(t, "Mine", h.Places[filemodel.FBCatBookmarks][0].Label)
 		require.Equal(t, "beta", h.Places[filemodel.FBCatBookmarks][1].Label)
-		require.Equal(t, beta+"/", h.Places[filemodel.FBCatRecent][0].Path)
+		require.Equal(t, beta+string(os.PathSeparator), h.Places[filemodel.FBCatRecent][0].Path)
 	})
 
 	t.Run("BookmarksWriteSkipsNewlinePaths", func(t *testing.T) {
@@ -162,14 +162,15 @@ func TestWriteBookmarks(t *testing.T) {
 		require.NoError(t, os.Mkdir(alpha, 0o755))
 		path := filepath.Join(dir, "cfg", "bookmarks.txt")
 		var wg sync.WaitGroup
-		errs := make(chan error, 64)
+		const writers, saves = 16, 20
+		errs := make(chan error, writers*saves)
 
-		for range 16 {
+		for range writers {
 			wg.Go(func() {
 				g := &filemodel.Browser{BookmarksPath: path}
 				filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, alpha, "Mine", "BOOKMARKS", false)
 
-				for range 20 {
+				for range saves {
 					if err := filemodel.WriteBookmarks(g); err != nil {
 						errs <- err
 					}

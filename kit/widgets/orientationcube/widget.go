@@ -1,0 +1,240 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Package orientationcube controls a Y-up camera with a projected navigation cube.
+package orientationcube
+
+import (
+	"math"
+	"math/cmplx"
+
+	"github.com/emad-elsaid/bui-go/kit"
+)
+
+// View locates the viewer in radians, from +Z toward +X and upward toward +Y.
+type View struct {
+	Yaw, Pitch float64
+}
+
+// Axes returns orthographic unit vectors with real right and imaginary down.
+func (v View) Axes() [3]complex128 {
+	s, c := math.Sincos(v.Yaw)
+	t, u := math.Sincos(v.Pitch)
+
+	return [3]complex128{complex(c, s*t), complex(0, -u), complex(-s, c*t)}
+}
+
+// OrientationCube selects an axis view on click or orbits on drag.
+type OrientationCube struct {
+	kit.Base
+	view, initial View
+	snap          float64
+	start         complex128
+	pressed, hot  int
+	dragging      bool
+}
+
+// New creates a navigation cube, initially facing +Z for a zero View.
+func New(v View, o Opt) *OrientationCube {
+	w := &OrientationCube{snap: o.Snap}
+	kit.InitBase(w)
+	w.HeightUnits = 7
+	o.Apply(w)
+	w.SetView(v)
+	if o.OnChange != nil {
+		kit.On(w, kit.Handlers{Change: func(kit.Widget) { o.OnChange(w.view) }})
+	}
+
+	return w
+}
+
+// WidgetInfo enables pointer capture while orbiting.
+func (*OrientationCube) WidgetInfo() kit.Metadata {
+	return kit.Metadata{
+		Name:     "orientationcube",
+		A11yRole: kit.RoleGroup,
+		Flags:    kit.ClsInteractive | kit.ClsDrags | kit.ClsUnclamped,
+		Cursor:   kit.CursorHand,
+	}
+}
+
+// Measure requests a square seven units across by default.
+func (w *OrientationCube) Measure(rd *kit.Renderer) (int, int) {
+	s := int(w.HeightUnits * float32(rd.Unit()))
+
+	return s, s
+}
+
+// View returns the displayed camera orientation.
+func (w *OrientationCube) View() View {
+	return w.view
+}
+
+// SetView silently synchronizes the cube, clamping pitch at the poles.
+func (w *OrientationCube) SetView(v View) {
+	v.Yaw = math.Remainder(v.Yaw, 2*math.Pi)
+	v.Pitch = min(math.Pi/2, max(-math.Pi/2, v.Pitch))
+	w.view = v
+	w.Invalidate()
+}
+
+// Hit lets pointer events outside the projected silhouette reach the scene.
+func (w *OrientationCube) Hit(x, y int) *kit.Base {
+	if w.faceAt(x, y) == 0 {
+		return nil
+	}
+
+	return &w.Base
+}
+
+// PointerMove lights the face beneath the pointer.
+func (w *OrientationCube) PointerMove(e *kit.InputEvent) int {
+	w.hot = w.faceAt(e.X, e.Y)
+	w.Invalidate()
+
+	return 1
+}
+
+// Leave removes the face highlight.
+func (w *OrientationCube) Leave() int {
+	w.hot = 0
+	w.Invalidate()
+
+	return 1
+}
+
+// Press records a candidate face until the pointer starts orbiting.
+func (w *OrientationCube) Press(e *kit.InputEvent) int {
+	w.pressed = w.faceAt(e.X, e.Y)
+	if w.pressed == 0 {
+		return 0
+	}
+	w.initial, w.dragging = w.view, false
+	w.start = complex(float64(e.X), float64(e.Y))
+	w.hot = w.pressed
+	w.Invalidate()
+
+	return 1
+}
+
+// Drag orbits through half a turn per cube diameter; Shift bypasses snapping.
+func (w *OrientationCube) Drag(e *kit.InputEvent) int {
+	if w.pressed == 0 {
+		return 0
+	}
+	d := complex(float64(e.X), float64(e.Y)) - w.start
+	if !w.dragging && cmplx.Abs(d) < 4*float64(kit.RendererOf(w).Scale()) {
+		return 1
+	}
+	w.dragging, w.hot = true, 0
+	step := math.Pi / float64(max(1, min(w.W, w.H)))
+	yaw, pitch := -real(d)*step, imag(d)*step
+	if w.snap > 0 && !kit.EvShift(e) {
+		yaw = math.Round(yaw/w.snap) * w.snap
+		pitch = math.Round(pitch/w.snap) * w.snap
+	}
+	w.update(View{w.initial.Yaw + yaw, w.initial.Pitch + pitch})
+
+	return 1
+}
+
+// Release completes the orbit or aligns a clicked face.
+func (w *OrientationCube) Release(e *kit.InputEvent) int {
+	w.Drag(e)
+	f := w.pressed
+	w.pressed = 0
+	if f != 0 && !w.dragging && f == w.faceAt(e.X, e.Y) {
+		views := [...]View{
+			{},
+			{Yaw: math.Pi / 2},
+			{Pitch: math.Pi / 2},
+			{},
+			{Yaw: -math.Pi / 2},
+			{Pitch: -math.Pi / 2},
+			{Yaw: math.Pi},
+		}
+		w.update(views[f])
+	}
+	w.dragging = false
+
+	return w.PointerMove(e)
+}
+
+// Cancel abandons a pending click or restores the pre-orbit camera.
+func (w *OrientationCube) Cancel() {
+	if w.pressed != 0 {
+		w.pressed, w.hot, w.dragging = 0, 0, false
+		w.update(w.initial)
+	}
+}
+
+// Draw fills only front-facing faces and labels them by signed model axis.
+func (w *OrientationCube) Draw(rd *kit.Renderer) {
+	rd.ClipPush(w.X, w.Y, w.W, w.H)
+	defer rd.ClipPop()
+	colors := [...][4]float32{{.77, .27, .3, 1}, {.19, .56, .3, 1}, {.19, .4, .76, 1}}
+	labels := [...]string{"", "+X", "+Y", "+Z", "-X", "-Y", "-Z"}
+	w.faces(func(f int, c, u, v complex128) {
+		color := colors[(f-1)%3]
+		if f == w.hot {
+			color = [4]float32{.95, .62, .12, 1}
+		}
+
+		var corners [4][2]float32
+		for i, p := range [...]complex128{c - u - v, c + u - v, c + u + v, c - u + v} {
+			corners[i] = [2]float32{float32(real(p)), float32(imag(p))}
+		}
+		rd.R.Polygon(corners[:], color)
+
+		for i, a := range corners {
+			b := corners[(i+1)%4]
+			rd.R.Line(a[0], a[1], b[0], b[1], 1.5*rd.Scale(), [4]float32{.07, .09, .14, 1})
+		}
+
+		x, y, r := int(real(c)), int(imag(c)), rd.Unit()
+		if math.Abs(imag(u*cmplx.Conj(v))) > float64(r)*.65*max(cmplx.Abs(u), cmplx.Abs(v)) {
+			rect := kit.Rect{Xmin: x - r, Xmax: x + r, Ymin: y - r, Ymax: y + r}
+			rd.TextIn(rect, labels[f], [4]uint8{255, 255, 255, 255}, kit.AlignCenter, false)
+		}
+	})
+}
+
+func (w *OrientationCube) update(v View) {
+	old := w.view
+	w.SetView(v)
+	if old != w.view {
+		kit.Emit(w, kit.EvChange, nil, 0, 0)
+	}
+}
+
+func (w *OrientationCube) faceAt(x, y int) int {
+	var face int
+	w.faces(func(f int, c, u, v complex128) {
+		p := complex(float64(x), float64(y)) - c
+		area := math.Abs(imag(u*cmplx.Conj(v))) + 1e-7
+		if math.Abs(imag(p*cmplx.Conj(v))) <= area && math.Abs(imag(p*cmplx.Conj(u))) <= area {
+			face = f
+		}
+	})
+
+	return face
+}
+
+func (w *OrientationCube) faces(visit func(int, complex128, complex128, complex128)) {
+	c := complex(float64(w.X+w.W/2), float64(w.Y+w.H/2))
+	r := complex(.275*float64(min(w.W, w.H)), 0)
+	axes := w.view.Axes()
+
+	for i, a := range axes {
+		u, v := axes[(i+1)%3], axes[(i+2)%3]
+		depth := imag(u * cmplx.Conj(v))
+		if math.Abs(depth) < 1e-7 {
+			continue
+		}
+		f := i + 1
+		if depth < 0 {
+			f += 3
+			a = -a
+		}
+		visit(f, c+r*a, r*u, r*v)
+	}
+}

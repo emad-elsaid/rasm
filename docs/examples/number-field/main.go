@@ -22,12 +22,13 @@ func main() {
 
 func alternate() {
 	// #region number-field-alternate
-	node := number.New("Scale", 1.25, number.Opt{
+	node := number.New("Length", 1.25, number.Opt{
 		Min:       new(0.0),
 		Max:       new(10.0),
 		Step:      new(0.25),
 		Precision: new(2),
-		Suffix:    "×",
+		Suffix:    " m",
+		Units:     map[string]float64{"cm": 0.01, "mm": 0.001},
 	})
 	// #endregion number-field-alternate
 	example.Show("number-field", 440, 100, node)

@@ -15,6 +15,12 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | [Checkbox](/components/checkbox) | `checkbox.New(label, value, opt)` | Checkbox |
 | [Radio](/components/radio) | `radio.New()` | Single-selection button |
 | [Toggle](/components/toggle) | `toggle.New(label, value, opt)` | Toggle switch |
+| [Range Slider](/components/rangeslider) | `rangeslider.New(label, low, high, opt)` | Adjust two endpoints |
+| [XY Pad](/components/xypad) | `xypad.New(label, x, y, opt)` | Edit two coordinates together |
+| [Dial](/components/dial) | `dial.New(label, value, opt)` | Rotate a numeric control |
+| [Tag Input](/components/taginput) | `taginput.New(tags, opt)` | Add and remove tags |
+| [Breadcrumb](/components/breadcrumb) | `breadcrumb.New(path, opt)` | Navigate a hierarchy |
+| [Toast](/components/toast) | `toast.New(message, opt)` | Show a dismissible notification |
 | [Decorator](/components/decorator) | `decorator.New(value, opt)` | Checkmark without a box |
 | [Number Field](/components/number-field) | `number.New(label, value, opt)` | Floating-point field |
 | [Vector Field](/components/vector-field) | `vectorfield.New(title, value, opt)` | Linked numeric axes |
@@ -66,6 +72,8 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | [List View](/components/list-view) | `list.New(items, value, options)` | Selectable list |
 | [Table](/components/table) | `table.New(columns, data, options)` | Sort, filter and resize typed columns |
 | [Timeline](/components/timeline) | `timeline.New(opt)` | Inspect timed events, scrub keyframes and embed clip controls |
+| [Reorderable](/components/reorderable) | `reorderable.New(opt, children...)` | Drag rows of controls into a new order |
+| [Property Inspector](/components/propertyinspector) | `propertyinspector.New(fields, opt)` | Edit mixed numeric values, keyframes and links |
 | [Tree View](/components/tree-view) | `tree.New(roots, options)` | Outliner tree |
 | [Tree Item](/components/tree-item) | `tree.Item(label, options, children...)` | Tree row |
 | [Grid View](/components/grid-view) | `gridview.New(items, value, options)` | Preview tiles |
@@ -107,6 +115,13 @@ variable-height history, a prompt and a [command palette](/guide/menus#command-p
 | [Curve](/components/curve) | `curve.New()` | Normalized curve editor |
 | [Normal Ball](/components/normal-ball) | `normal.New(label, value, options)` | Normal direction ball |
 | [Histogram](/components/histogram) | `histogram.New(bins, options)` | Histogram display |
+| [Graph Editor](/components/grapheditor) | `grapheditor.New(opt)` | Edit keyframes and Bézier handles |
+| [Waveform](/components/waveform) | `waveform.New(samples, opt)` | Display audio peaks and scrub a clip |
+| [Vectorscope](/components/vectorscope) | `vectorscope.New(frame, opt)` | Inspect chroma distribution |
+| [Waveform Monitor](/components/waveformmonitor) | `waveformmonitor.New(frame, opt)` | Inspect luminance or RGB parade by column |
+| [Gizmo](/components/gizmo) | `gizmo.New(transform, opt)` | Translate, rotate, scale and resize |
+| [Orientation Cube](/components/orientationcube) | `orientationcube.New(view, opt)` | Rotate or align a projected view |
+| [Zoom View](/components/zoomview) | `zoomview.New(child, opt)` | Pan, zoom, measure and select in two dimensions |
 | [ID Selector](/components/id-selector) | `idselector.New(items, value, options)` | Data-block selector |
 | [Path Field](/components/path-field) | `pathfield.New(label, value, options)` | Path with a browse button |
 

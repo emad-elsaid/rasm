@@ -27,7 +27,7 @@ func TestFbPlacesHot(t *testing.T) {
 	filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, "/b", "", "BOOKMARKS", false)
 	n := New()
 	n.BindPlaces(filemodel.PlacesLink(g, filemodel.FBCatBookmarks))
-	n.Hot, n.Desc = 1, "/b/"
+	n.Hot, n.Desc = 1, g.Places[filemodel.FBCatBookmarks][1].Path
 	require.Equal(t, 1, fbPlacesHot(n))
 	filemodel.PlaceRemove(g, filemodel.FBCatBookmarks, 0)
 	require.Equal(t, -1, fbPlacesHot(n))

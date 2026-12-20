@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package zoomview
+
+import (
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/coretest"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/image"
+	"github.com/stretchr/testify/require"
+)
+
+func mount(t *testing.T, v *ZoomView) (*kit.Context, *gpu.Raster) {
+	t.Helper()
+	ctx := coretest.Bind(v)
+	t.Cleanup(ctx.Free)
+	r := gpu.NewRaster(400, 300)
+	ctx.Render(r, 400, 300, true)
+
+	return ctx, r
+}
+
+func TestZoomView_Wheel(t *testing.T) {
+	clicks := 0
+	child := button.New("Inspect", button.Opt{OnClick: func() { clicks++ }})
+	v := New(child, Opt{Rulers: true})
+	ctx, r := mount(t, v)
+	x, y := child.X+10, child.Y+10
+	before := v.World(x, y)
+	width := child.W
+	ctx.Wheel(x, y, 1, 0)
+	ctx.Render(r, 400, 300, false)
+	require.InDelta(t, 1.2, v.Zoom(), 0.001)
+	require.Equal(t, before, v.World(x, y))
+	require.Greater(t, child.W, width)
+	require.InDelta(t, 1.2, kit.RendererOf(child).Scale(), 0.001)
+	require.Zero(t, ctx.RD.ViewScale)
+
+	ctx.Button(x, y, 2, false, 0)
+	ctx.Motion(x+65, y+27, kit.Button2)
+	ctx.Button(x+65, y+27, 2, true, 0)
+	ctx.Render(r, 400, 300, false)
+	require.Equal(t, before, v.World(x+65, y+27))
+	ctx.Press(x+65, y+27, 0)
+	ctx.Release(x+65, y+27, 0)
+	require.Equal(t, 1, clicks)
+}
+
+func TestZoomView_Gesture(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		spread   float32
+		wantZoom float64
+	}{
+		{"Two finger translation", 0, 1},
+		{"Moving pinch", 10, 1.5},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			v := New(nil, Opt{Rulers: true})
+			ctx, r := mount(t, v)
+			anchor := v.World(120, 100)
+			ctx.Touch(1, kit.TouchDown, 100, 100, time.Second, 0)
+			ctx.Touch(2, kit.TouchDown, 140, 100, time.Second, 0)
+			ctx.Touch(1, kit.TouchMove, 112-tc.spread, 124, 1010*time.Millisecond, 0)
+			ctx.Touch(2, kit.TouchMove, 152+tc.spread, 124, 1020*time.Millisecond, 0)
+			ctx.Touch(1, kit.TouchUp, 112-tc.spread, 124, 1030*time.Millisecond, 0)
+			ctx.Touch(2, kit.TouchUp, 152+tc.spread, 124, 1040*time.Millisecond, 0)
+			ctx.Render(r, 400, 300, false)
+			require.InDelta(t, tc.wantZoom, v.Zoom(), 1e-6)
+			got := v.World(132, 124)
+			require.InDelta(t, anchor.X, got.X, 1e-5)
+			require.InDelta(t, anchor.Y, got.Y, 1e-5)
+		})
+	}
+}
+
+func TestZoomView_Arrange(t *testing.T) {
+	t.Run("SVG raster stays bounded while layout grows", func(t *testing.T) {
+		const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="80" viewBox="0 0 160 80">` +
+			`<path fill="#ff0000" d="M0 0H80V80H0Z"/><path fill="#0000ff" d="M80 0H160V80H80Z"/></svg>`
+		files := fstest.MapFS{"scene.svg": {Data: []byte(svg)}}
+		scene := image.New("scene.svg", image.Opt{FS: files})
+		v := New(scene, Opt{Zoom: 14})
+		ctx := coretest.Bind(v)
+		t.Cleanup(ctx.Free)
+		cache := kit.NewImageCache()
+		ctx.SetImageCache(cache)
+		r := gpu.NewRaster(400, 300)
+		ctx.Render(r, 400, 300, true)
+		require.Less(t, cache.Stats().Bytes, int64(9<<20))
+		v.SetView(-1080, -490, 16)
+		ctx.Render(r, 400, 300, true)
+		require.Equal(t, 2560, scene.W)
+		require.Equal(t, 1280, scene.H)
+		require.Equal(t, uint32(0xff0000), r.Pixels()[150*400+180])
+		require.Equal(t, uint32(0x0000ff), r.Pixels()[150*400+220])
+		require.Equal(t, 1, cache.Stats().Decoded)
+	})
+
+	child := image.New("", image.Opt{})
+	pixels := make([]byte, 32*16*4)
+
+	for i := range 32 * 16 {
+		pixels[4*i+3] = 255
+		if i%32 < 16 {
+			pixels[4*i] = 255
+		} else {
+			pixels[4*i+2] = 255
+		}
+	}
+	child.SetImage(pixels, 32, 16)
+	v := New(child, Opt{Zoom: 8, Rulers: true})
+	ctx, r := mount(t, v)
+	v.SetView(-64, -32, 8)
+	ctx.Render(r, 400, 300, false)
+	x, y := v.Window(Point{16, 8})
+	require.Equal(t, uint32(0xff0000), r.Pixels()[y*400+x-20])
+	require.Equal(t, uint32(0x0000ff), r.Pixels()[y*400+x+20])
+	require.NotEqual(t, uint32(0xff0000), r.Pixels()[y*400+x-65])
+	require.NotEqual(t, uint32(0x0000ff), r.Pixels()[(y-33)*400+x+20])
+
+	ctx.Press(x, y, 0)
+	ctx.Motion(x+30, y+40, 0)
+	ctx.Render(r, 400, 300, false)
+	require.NotEqual(t, Point{16, 8}, v.World(x, y))
+	ctx.Cancel(0)
+	ctx.Render(r, 400, 300, false)
+	require.Equal(t, Point{16, 8}, v.World(x, y))
+	require.Equal(t, uint32(0x0000ff), r.Pixels()[y*400+x+20])
+}
+
+func TestZoomView_DrawTree(t *testing.T) {
+	child := button.New("Overflow", button.Opt{})
+	v := New(child, Opt{Rulers: true})
+	ctx, r := mount(t, v)
+	v.SetView(-80, -40, 8)
+	ctx.Render(r, 400, 300, true)
+	kit.Arrange(v, 30, 20, 200, 120, ctx.RD)
+	clear(r.Pixels())
+	ctx.RD.BeginFrame(r, 400, 300)
+	kit.DrawTree(v, ctx.RD)
+	ctx.RD.EndFrame()
+	rect := v.content()
+	pixel := func(x, y int) uint32 { return r.Pixels()[y*400+x] }
+	require.NotZero(t, pixel(rect.Xmin+1, rect.Ymin+1))
+	require.Zero(t, pixel(29, 90))
+	require.Zero(t, pixel(230, 90))
+	require.Zero(t, pixel(120, 19))
+	require.Zero(t, pixel(120, 140))
+	require.Same(t, &v.Base, kit.Hit(v, rect.Xmin-1, 90))
+	require.Same(t, &v.Base, kit.Hit(v, 120, rect.Ymin-1))
+	require.Same(t, &child.Base, kit.Hit(v, rect.Xmin, rect.Ymin))
+	require.Nil(t, kit.Hit(v, 230, 90))
+	require.Equal(t, pixel(31, 21), pixel(rect.Xmin-1, rect.Ymin-1))
+}
+
+func TestZoomView_Press(t *testing.T) {
+	t.Run("Ruler guides snap in screen pixels", func(t *testing.T) {
+		var length float64
+		v := New(nil, Opt{Zoom: 2, Rulers: true, OnMeasure: func(_, _ Point, d float64) { length = d }})
+		ctx, r := mount(t, v)
+		x, y := v.Window(Point{40, 50})
+		ctx.Press(5, y, 0)
+		ctx.Motion(x, y, 0)
+		ctx.Release(x, y, 0)
+		ctx.Press(x, 5, 0)
+		ctx.Motion(x, y, 0)
+		ctx.Release(x, y, 0)
+		ctx.Press(x-60, y-80, kit.Alt)
+		ctx.Motion(x+5, y-4, kit.Alt)
+		ctx.Render(r, 400, 300, false)
+		require.Zero(t, length)
+		ctx.Release(x+5, y-4, kit.Alt)
+		require.InDelta(t, 50, length, 0.001)
+		ctx.Press(x, y, kit.Alt)
+		ctx.Release(x+8, y, kit.Alt)
+		require.InDelta(t, 4, length, 0.001)
+	})
+
+	t.Run("Concave lasso and reversed box", func(t *testing.T) {
+		var selections []Selection
+		v := New(nil, Opt{OnSelect: func(s Selection) { selections = append(selections, s) }})
+		ctx, r := mount(t, v)
+		v.SetView(10, 20, 2)
+		ctx.Press(210, 220, kit.Shift)
+		ctx.Release(30, 40, kit.Shift)
+		ctx.Press(30, 40, kit.Ctrl)
+		ctx.Motion(210, 40, kit.Ctrl)
+		ctx.Motion(210, 100, kit.Ctrl)
+		ctx.Motion(90, 100, kit.Ctrl)
+		ctx.Motion(90, 220, kit.Ctrl)
+		ctx.Render(r, 400, 300, false)
+		ctx.Release(30, 220, kit.Ctrl)
+		require.Len(t, selections, 2)
+		require.True(t, selections[0].Contains(Point{70, 70}))
+		require.False(t, selections[1].Contains(Point{70, 70}))
+		require.True(t, selections[1].Contains(Point{20, 70}))
+		clear(selections[1])
+		require.True(t, v.Selection().Contains(Point{20, 70}))
+		ctx.Press(150, 150, kit.Shift)
+		ctx.Motion(340, 280, kit.Shift)
+		ctx.Cancel(0)
+		require.Len(t, selections, 2)
+		require.True(t, v.Selection().Contains(Point{20, 70}))
+	})
+}

@@ -955,6 +955,29 @@ func (rd *Renderer) imageBounds(box [4]float32) Rect {
 	}
 }
 
+// zoomRaster bounds the whole vector raster, including content outside a cover crop.
+func (r *imageRef) zoomRaster(ctx *Context, target imbuf.ImageFit) imbuf.ImageFit {
+	const maxSide = 2048
+	if r.kind != imageRefSource || (target.Fit != imbuf.FitCover && max(target.BoxW, target.BoxH) <= maxSide) {
+		return target
+	}
+	cache := ctx.ImageCache()
+	info, ok := cache.probe(r.source.resolve(cache))
+	if !ok || info.Flags&imbuf.ImageInfoVector == 0 {
+		return target
+	}
+	whole, ok := imbuf.WholeFit(info, target)
+	side := max(whole.BoxW, whole.BoxH)
+	if !ok || side <= maxSide {
+		return target
+	}
+	scale := float64(maxSide) / float64(side)
+	whole.BoxW = max(1, int(math.Round(float64(whole.BoxW)*scale)))
+	whole.BoxH = max(1, int(math.Round(float64(whole.BoxH)*scale)))
+
+	return whole
+}
+
 func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box [4]float32, alpha float32) {
 	if r == nil || rd.R == nil || box[2] <= 0 || box[3] <= 0 {
 		return
@@ -968,7 +991,11 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 	if bounds.W() <= 0 || bounds.H() <= 0 {
 		return
 	}
-	ib, imgSource, cropped := r.drawFrame(ctx, bounds, target, frame == 0)
+	request := target
+	if rd.ViewScale > 0 {
+		request = r.zoomRaster(ctx, target)
+	}
+	ib, imgSource, cropped := r.drawFrame(ctx, bounds, request, frame == 0)
 	if ib == nil {
 		return
 	}

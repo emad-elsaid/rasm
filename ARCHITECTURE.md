@@ -57,6 +57,8 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `kit/host/internal/livelock` | Serializes live-window tests across test binaries. | no module package |
 | `kit/widgets/*` | Concrete widgets, constructors, options and behavior. | kit, internal/colorfield and other widget packages; no app or host |
 | `kit/widgets/table` | Typed columns, sorting, filtering and resizing over shared row layout and scrolling. | kit and kit/widgets/internal/rowview |
+| `kit/widgets/timeline` | Track layout, child clipping, time navigation and transactional event edits. Applications own clip sources and playback. | kit |
+| `kit/widgets/zoomview` | Camera, guides, selection and measurement around an ordinary child. | kit |
 | `kit/app` | Application lifecycle, window and service wiring. | kit, gpu, host, accessibility and widgets |
 | `kit/coretest` | Virtual-time interaction recording and replay. | kit, gpu |
 | `kit/inspector` | Window-scoped developer tools, target overlays, UI diagnostics and opt-in HTTP tracing. | kit, kit/a11y and widgets |

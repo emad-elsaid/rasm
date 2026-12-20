@@ -13,6 +13,37 @@ once. `npm run build` checks every widget's catalog entry, live example and
 compiled WebAssembly. Run `npm run test:live` after the build to load the
 component pages in headless Chromium and verify that each player draws.
 
+## Widget pixels and performance
+
+`go test . -run 'TestWidgetPixels|TestWidgetStructure/BenchmarkCoverage'`
+requires a sample of every public widget in `doc_bench_test.go`. The same
+fixtures drive layout and full-frame paint benchmarks and SHA-256 comparisons
+of the 256 × 192 software raster in `doc_test.go`. Use deterministic data,
+including fixed image pixels for media. Graph nodes render inside an editor.
+Input-only modal tools exercise input rather than drawing their own content.
+
+CI runs the same goldens on Linux, macOS, Windows and Go WebAssembly under Node.
+`scripts/android-widgets` runs the ARM64 binary on an authorized ADB device.
+Set `ANDROID_SERIAL` if several devices are attached. The `bui-android` runner
+uses this on main when `BUI_ANDROID_RUNNER=true`. Cross-compilation alone
+does not verify Android output. GPU presentation is tested separately.
+Windows file browser tests require permission to create symbolic links
+(Developer Mode or an elevated shell).
+
+For reproducible comparisons, run these commands from the repository root,
+on the same idle machine and Go version, before and after the change:
+
+```bash
+scripts/benchmark-widgets -count=10 -benchtime=100ms > before.txt
+scripts/benchmark-widgets -count=10 -benchtime=100ms > after.txt
+benchstat before.txt after.txt
+```
+
+The script fails if either benchmark is missing for any widget. For one
+widget, use `go test . -run '^$' -bench '^BenchmarkWidget$/^timeline$' -benchmem`.
+Pull requests report time and allocation changes with `benchstat` when the
+base revision includes the suite.
+
 ## Windows rendering and presentation
 
 On an interactive Windows desktop with a Direct3D 11 device, run:
