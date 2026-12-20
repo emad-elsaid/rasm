@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Command timeline shows a request waterfall or an animation editor.
+package main
+
+import (
+	"fmt"
+
+	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/timeline"
+)
+
+func main() {
+	if example.Alternate() {
+		animation()
+
+		return
+	}
+
+	// #region timeline
+	blue := [4]uint8{44, 103, 169, 255}
+	green := [4]uint8{27, 125, 107, 255}
+	red := [4]uint8{177, 65, 60, 255}
+	requests := []timeline.Event{
+		{Label: "GET /index.html", Duration: 165, Color: blue},
+		{Label: "GET /app.css", Track: 1, Start: 110, Duration: 145, Color: green},
+		{Label: "GET /app.js", Track: 2, Start: 110, Duration: 300, Color: green},
+		{Label: "GET /api/profile", Track: 3, Start: 240, Duration: 185, Color: blue},
+		{Label: "503  /api/feed", Track: 4, Start: 310, Duration: 260, Color: red},
+	}
+	detail := label.New("Select a request to inspect its timing", label.Opt{Muted: true})
+	chart := timeline.New(timeline.Opt{
+		Rows:   5,
+		Format: func(ms float64) string { return fmt.Sprintf("%.0f ms", ms) },
+		OnSelect: func(i int) {
+			r := requests[i]
+			detail.SetText(
+				fmt.Sprintf("%s    ·    Start %.0f ms    ·    Duration %.0f ms", r.Label, r.Start, r.Duration),
+			)
+		},
+	})
+	chart.SetView(0, 600)
+	chart.SetEvents(requests)
+	// #endregion timeline
+	example.Show("timeline", 633, 212, label.New("Network requests", label.Opt{Bold: true}), chart, detail)
+}
+
+func animation() {
+	// #region timeline-alternate
+	frame := label.New("Frame 48", label.Opt{Muted: true})
+	track := timeline.New(timeline.Opt{
+		Rows: 4, Step: 1,
+		Format: func(f float64) string { return fmt.Sprintf("%.0f f", f) },
+		OnSeek: func(f float64) { frame.SetText(fmt.Sprintf("Frame %.0f", f)) },
+	})
+	track.SetView(0, 120)
+	gold := [4]uint8{255, 185, 63, 255}
+	track.SetEvents([]timeline.Event{
+		{Start: 8, Color: gold},
+		{Start: 40, Color: gold},
+		{Start: 84, Color: gold},
+		{Start: 112, Color: gold},
+		{Track: 1, Start: 8, Duration: 32, Label: "Ease in", Color: [4]uint8{103, 77, 163, 255}},
+		{Track: 1, Start: 40, Duration: 44, Label: "Camera pan", Color: [4]uint8{46, 102, 171, 255}},
+		{Track: 1, Start: 84, Duration: 28, Label: "Ease out", Color: [4]uint8{103, 77, 163, 255}},
+		{Track: 2, Start: 8, Duration: 104, Label: "Audio", Color: [4]uint8{26, 123, 103, 255}},
+		{Track: 3, Start: 40, Duration: 44, Child: button.New("Jump to pan", button.Opt{
+			OnClick: func() {
+				track.SetCursor(40)
+				frame.SetText("Frame 40")
+			},
+		})},
+	})
+	track.SetCursor(48)
+	// #endregion timeline-alternate
+	example.Show("timeline", 633, 192, label.New("Camera animation", label.Opt{Bold: true}), track, frame)
+}

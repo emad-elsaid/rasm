@@ -64,6 +64,18 @@ and notifies on change; `SetValueSilent` updates without notifying;
 `Separator` provides vertical space and can draw a line. `Canvas` is an empty
 drawing node for custom rendering.
 
+## Timeline
+
+Try the [network waterfall](/components/timeline#network-waterfall) to
+inspect overlapping requests.
+
+![Five HTTP requests with overlapping durations and one failure](/timeline-network.png)
+
+Scrub [animation keyframes and clips](/components/timeline#animation-keyframes-and-clips)
+or use the embedded button to jump to the camera pan.
+
+![Camera keyframes, easing intervals and audio at frame 48](/timeline-animation.png)
+
 ## Icons
 
 Icons use Blender icon names. Look up names with `kit.IconsLookup(name)` or

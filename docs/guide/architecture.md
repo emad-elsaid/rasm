@@ -117,6 +117,12 @@ response bodies. Paths and content type parameters are shown verbatim.
 in flight can appear when they finish. Capture runs only while the window is open. The Network tab
 reports records dropped when the UI cannot drain the queue fast enough.
 
+The waterfall shows time to headers or failure relative to the earliest matching
+request. Each bar matches one list row, newest completion first; red marks
+failures and HTTP errors. Select a bar or row to inspect it. Scroll the chart
+to see more requests, Ctrl-scroll to zoom and Shift-scroll to pan. New results
+and filter changes fit the time range to the matching requests.
+
 For a headless tree, call `inspector.Attach(ctx)` before rendering.
 Mount the returned `Panel` in a separate tree on the
 same goroutine. Call `Refresh()` after rendering the target and `Close()` to

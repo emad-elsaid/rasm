@@ -6,6 +6,13 @@ widgets, input and pixels.
 Production `kit` imports no widget plugin. Tests import the widget packages
 they construct, like any other code.
 
+## Runnable widget examples
+
+From `docs/`, run `npm ci` and `npx playwright install chromium --only-shell`
+once. `npm run build` checks every widget's catalog entry, live example and
+compiled WebAssembly. Run `npm run test:live` after the build to load the
+component pages in headless Chromium and verify that each player draws.
+
 ## Windows rendering and presentation
 
 On an interactive Windows desktop with a Direct3D 11 device, run:

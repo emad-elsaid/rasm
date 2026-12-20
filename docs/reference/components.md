@@ -65,6 +65,7 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 |---|---|---|
 | [List View](/components/list-view) | `list.New(items, value, options)` | Selectable list |
 | [Table](/components/table) | `table.New(columns, data, options)` | Sort, filter and resize typed columns |
+| [Timeline](/components/timeline) | `timeline.New(opt)` | Inspect timed events, scrub keyframes and embed clip controls |
 | [Tree View](/components/tree-view) | `tree.New(roots, options)` | Outliner tree |
 | [Tree Item](/components/tree-item) | `tree.Item(label, options, children...)` | Tree row |
 | [Grid View](/components/grid-view) | `gridview.New(items, value, options)` | Preview tiles |

@@ -4,26 +4,8 @@
 Click a heading to sort, click again to reverse, or drag the boundary between
 headings to redistribute width. Escape cancels a drag.
 
-```go
-type File struct {
-    Name string
-    Bytes int64
-}
-
-files := []File{{"report.csv", 120}, {"notes.txt", 32}}
-view := table.New([]table.Column[File]{
-    {Title: "Name", Weight: 2, Text: func(f File) string { return f.Name }},
-    {
-        Title: "Bytes", Align: kit.AlignRight, Descending: true,
-        Text: func(f File) string { return strconv.FormatInt(f.Bytes, 10) },
-        Compare: func(a, b File) int { return cmp.Compare(a.Bytes, b.Bytes) },
-    },
-}, files, table.Opt{Rows: 8, OnChange: func(index int) {
-    log.Print(files[index].Name)
-}})
-view.SortBy(1, true)
-view.SetFilter(func(f File) bool { return f.Bytes >= 100 })
-```
+::: example table
+:::
 
 Each column needs `Text`. Without `Compare`, sorting uses displayed text.
 Weights default to one. Sorting is stable and leaves the source slice in place.

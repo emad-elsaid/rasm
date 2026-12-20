@@ -373,7 +373,7 @@ func (w *Window) onMouseLeave(_ js.Value, args []js.Value) any {
 	return nil
 }
 
-// onWheel maps a wheel delta to pixel scroll; kit wants up/left negative.
+// onWheel maps DOM deltas to kit pixels, positive right and up.
 func (w *Window) onWheel(_ js.Value, args []js.Value) any {
 	if len(args) == 0 || w.isClosed() {
 		return nil
@@ -389,7 +389,7 @@ func (w *Window) onWheel(_ js.Value, args []js.Value) any {
 	if dx == 0 && dy == 0 {
 		return nil
 	}
-	w.postEvent(inputEvent{kind: evWheel, x: x, y: y, dx: -dx, dy: -dy, mods: keyMods(e)})
+	w.postEvent(inputEvent{kind: evWheel, x: x, y: y, dx: dx, dy: -dy, mods: keyMods(e)})
 
 	return nil
 }

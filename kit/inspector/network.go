@@ -17,6 +17,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/widgets/list"
 	"github.com/emad-elsaid/bui-go/kit/widgets/row"
 	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+	tl "github.com/emad-elsaid/bui-go/kit/widgets/timeline"
 )
 
 type request struct {
@@ -25,6 +26,7 @@ type request struct {
 	status                      int
 	size                        int64
 	elapsed                     time.Duration
+	started                     time.Time
 }
 
 type inbox struct {
@@ -62,9 +64,9 @@ func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
 		return t.base.RoundTrip(r)
 	}
 	q := request{method: r.Method, url: r.URL.Scheme + "://" + r.URL.Host + r.URL.EscapedPath(), size: -1}
-	start := time.Now()
+	q.started = time.Now()
 	resp, err := t.base.RoundTrip(r)
-	q.elapsed = time.Since(start)
+	q.elapsed = time.Since(q.started)
 	if resp != nil {
 		q.protocol = resp.Proto
 		q.status = resp.StatusCode
@@ -88,6 +90,7 @@ type network struct {
 	filter         string
 	errorsOnly     bool
 	rows           *list.List
+	chart          *tl.Timeline
 	info, detail   *label.Label
 }
 
@@ -100,6 +103,16 @@ func (i *Inspector) networkPage() kit.Widget {
 	n.rows = list.New(nil, -1, list.Opt{Rows: 5, Fill: true, OnChange: i.requestDetail})
 	n.rows.NoRename = true
 	n.rows.NoUndo = true
+	n.chart = tl.New(tl.Opt{
+		Rows: 5,
+		Format: func(seconds float64) string {
+			return time.Duration(seconds * float64(time.Second)).Round(time.Microsecond).String()
+		},
+		OnSelect: func(index int) {
+			n.rows.SetValue(float64(index))
+			n.rows.ScrollIntoView()
+		},
+	})
 
 	filter := text.New(
 		"",
@@ -132,6 +145,7 @@ func (i *Inspector) networkPage() kit.Widget {
 			action("Copy log", func() { i.copyText(strings.Join(n.rows.Items, "\n")) }),
 		),
 		n.info,
+		n.chart,
 		n.rows,
 		n.detail,
 	)
@@ -179,13 +193,43 @@ func (i *Inspector) updateNetwork() {
 	}
 	index := slices.IndexFunc(n.shown, func(q request) bool { return q.id == selected })
 	setSelection(n.rows, lines, index)
+	n.updateChart()
 	setLabel(n.info, fmt.Sprintf("%d of %d requests    ·    %d dropped    ·    Status / Method / Time to headers / URL",
 		len(lines), len(n.records), n.inbox.dropped.Load()))
 	i.requestDetail(int(n.rows.Value))
 }
 
+func (n *network) updateChart() {
+	var origin time.Time
+	for _, r := range n.shown {
+		if origin.IsZero() || r.started.Before(origin) {
+			origin = r.started
+		}
+	}
+
+	end := time.Microsecond.Seconds()
+
+	events := make([]tl.Event, len(n.shown))
+	for j, r := range n.shown {
+		e := tl.Event{
+			Start:    r.started.Sub(origin).Seconds(),
+			Duration: r.elapsed.Seconds(),
+			Track:    j,
+			Label:    r.method + " " + r.url,
+		}
+		if r.status == 0 || r.status >= 400 {
+			e.Color = [4]uint8{184, 65, 52, 255}
+		}
+		events[j] = e
+		end = max(end, e.Start+e.Duration)
+	}
+	n.chart.SetEvents(events)
+	n.chart.SetView(0, end)
+}
+
 func (i *Inspector) requestDetail(index int) {
 	n := &i.network
+	n.chart.Select(index)
 	if index < 0 || index >= len(n.shown) {
 		setLabel(n.detail, "Connect a Go HTTP client with client.Transport = tools.Transport(client.Transport)")
 		if len(n.records) > 0 {

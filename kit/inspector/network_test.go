@@ -72,6 +72,13 @@ func TestWindow_Transport(t *testing.T) {
 		send()
 		child.next()
 		require.Equal(t, 2, int(rows.Value))
+		chart := tools.view.network.chart
+		require.Equal(t, 2, chart.Selected())
+		p.Render(gpu.NewRaster(1040, 720), 1040, 720, true)
+		x, y := chart.X+chart.W-2, chart.Y+chart.H/4
+		p.Press(x, y, 0)
+		p.Release(x, y, 0)
+		require.Equal(t, 0, int(rows.Value))
 	})
 	t.Run("clear includes queued requests", func(t *testing.T) {
 		send()
