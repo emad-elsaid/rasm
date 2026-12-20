@@ -55,6 +55,7 @@ It builds a complete app and explains the tree, callbacks, state and rendering.
 Then use the [Visual Tour](docs/guide/tour.md) to explore more components.
 Run `go run ./cmd/showcase` and press Ctrl+Shift+I to [inspect the running window](docs/guide/architecture.md#inspect-a-frame).
 Open **Creative** (`go run ./cmd/showcase -tab 14`) for linked animation editors, transform tools, multi-object properties and image scopes.
+Open **Workspace** (`go run ./cmd/showcase -tab 15`) for code review, task logs, virtual history and a viewport fallback.
 
 Run the [text editor](docs/examples/editor) with `go run ./docs/examples/editor`
 or pass two file paths to open them side by side. Use **Ctrl+N**, **Ctrl+O**, **Ctrl+S**

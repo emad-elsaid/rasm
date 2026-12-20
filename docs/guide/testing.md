@@ -13,6 +13,12 @@ once. `npm run build` checks every widget's catalog entry, live example and
 compiled WebAssembly. Run `npm run test:live` after the build to load the
 component pages in headless Chromium and verify that each player draws.
 
+`scripts/test --headless ./cmd/showcase -run '^TestDemo_BuildPages$'` checks
+the desktop Showcase against every `widgets/*/widget.go` package. The
+test records painted widgets and their layout containers as it visits pages,
+opens popups and activates modal tools. Add a reachable example for every new
+widget. If it needs a gesture to appear, exercise it in the test too.
+
 ## Widget pixels and performance
 
 `go test . -run 'TestWidgetPixels|TestWidgetStructure/BenchmarkCoverage'`

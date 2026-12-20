@@ -74,7 +74,7 @@ func (d *demo) buildPages() ([]string, *tabsw.Tabs) {
 	d.pages = []string{
 		"Overview", "Buttons", "Inputs", "Choices", "Feedback", "Data",
 		"Editors", "Motion", "Layout", "Menus", "Screen", "Media", "Custom",
-		"Text", "Creative",
+		"Text", "Creative", "Workspace",
 	}
 	tabs := tabsw.New([]tabsw.Tab{
 		{Title: d.pages[0], Page: d.overviewPage()},
@@ -92,6 +92,7 @@ func (d *demo) buildPages() ([]string, *tabsw.Tabs) {
 		{Title: d.pages[12], Page: d.customPage()},
 		{Title: d.pages[13], Page: textPage()},
 		{Title: d.pages[14], Page: d.creativePage()},
+		{Title: d.pages[15], Page: d.workspacePage()},
 	}, tabsw.Opt{
 		Fill: true,
 		OnChange: func(i int) {
