@@ -5,6 +5,8 @@ package architecture
 
 import "strings"
 
+const module = "github.com/emad-elsaid/rasm"
+
 func allows(allowed []string, imp string) bool {
 	for _, a := range allowed {
 		if a == imp || strings.HasSuffix(a, "/") && strings.HasPrefix(imp, a) {
@@ -60,8 +62,14 @@ func boundaries(p string) []string {
 		return []string{"", "core", "gpu", "gpu/backends/", "host/", "internal/desktop"}
 	case "a11y":
 		return []string{""}
+	case "widgets/video":
+		return []string{"", "gpu", "gpu/imbuf", "internal/imagecache", "widgets/internal/objectfit"}
 	}
 
+	return prefixBoundaries(p)
+}
+
+func prefixBoundaries(p string) []string {
 	switch {
 	case strings.HasPrefix(p, "gpu/backends/"):
 		return []string{"gpu", "gpu/backends/internal/dl", "gpu/backends/internal/frame"}
@@ -104,6 +112,14 @@ func boundaries(p string) []string {
 	}
 
 	return nil
+}
+
+func lightweight(root, dep string) bool {
+	if allows([]string{"github.com/liqmix/govid", "github.com/liqmix/govid/", "github.com/Eyevinn/mp4ff/"}, dep) {
+		return root == "widgets/video"
+	}
+
+	return true
 }
 
 func componentDependency(p string) bool {

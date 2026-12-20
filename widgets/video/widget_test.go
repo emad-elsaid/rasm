@@ -10,8 +10,10 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
+	"weak"
 
 	"github.com/stretchr/testify/require"
 
@@ -55,7 +57,7 @@ func writeCachePNG(t *testing.T, w, h int) string {
 
 func TestVideo_Measure(t *testing.T) {
 	widget := New(nil, Opt{})
-	player := rasm.NewVideo("movie.mp4")
+	player := Open("movie.mp4")
 	widget.SetVideo(player, rasm.FitContain)
 
 	require.Equal(t, rasm.RoleVideo, widget.Meta.A11yRole)
@@ -71,7 +73,7 @@ func TestVideo_Measure(t *testing.T) {
 }
 
 func TestVideo_Poster(t *testing.T) {
-	player := rasm.NewVideo("missing.mp4")
+	player := Open("missing.mp4")
 	player.SetPoster(writeCachePNG(t, 8, 6))
 	widget := New(nil, Opt{})
 	widget.SetVideo(player, rasm.FitFill)
@@ -83,8 +85,56 @@ func TestVideo_Poster(t *testing.T) {
 	raster := drawRig(20, 16)
 	widget.W, widget.H = 20, 16
 	widget.Draw(testRD)
-	require.Equal(t, rasm.VideoError, player.State())
+	require.Equal(t, Error, player.State())
 	require.NotZero(t, pixel(raster, 10, 8)&0xffffff)
+}
+
+func TestVideo_SetVideo(t *testing.T) {
+	t.Run("replacing the image releases the player", func(t *testing.T) {
+		view := New(nil, Opt{})
+		ref := func() weak.Pointer[Player] {
+			p := Open("movie.mp4")
+			view.SetVideo(p, rasm.FitContain)
+
+			return weak.Make(p)
+		}()
+		view.SetImage([]byte{255, 0, 0, 255}, 1, 1)
+		require.Eventually(t, func() bool {
+			runtime.GC()
+
+			return ref.Value() == nil
+		}, 5*time.Second, 10*time.Millisecond)
+		require.Nil(t, view.Video())
+	})
+
+	player := OpenFS(videoclip.Files, "sample.mp4")
+	mount := func() *rasm.Context {
+		view := New(nil, Opt{})
+		view.SetVideo(player, rasm.FitContain)
+		ctx := rasm.NewContext(view)
+		t.Cleanup(ctx.Free)
+		ctx.SetImageCache(rasm.NewImageCache())
+		_, err := ctx.Render(gpu.NewRaster(192, 96), 192, 96, true)
+		require.NoError(t, err)
+
+		return ctx
+	}
+	a, b := mount(), mount()
+	require.Equal(t, Playing, player.State())
+	require.Positive(t, player.image.Deadline)
+
+	defer rasm.SetAnimations(rasm.AnimationsEnabled())
+	rasm.SetAnimations(false)
+	player.image.Deadline = time.Second
+	require.False(t, a.ImageCache().Tick())
+	require.Zero(t, player.Time())
+
+	rasm.SetAnimations(true)
+	require.True(t, a.ImageCache().Tick())
+	require.LessOrEqual(t, (player.Time() - time.Second/12).Abs(), time.Microsecond)
+	require.False(t, b.ImageCache().Tick(), "wait for the frame to be drawn")
+	require.True(t, a.NeedsRender())
+	require.True(t, b.NeedsRender())
 }
 
 func TestNew(t *testing.T) {
@@ -97,7 +147,7 @@ func TestNew(t *testing.T) {
 		widget := New(src, Opt{Autoplay: new(false), Fit: "fill"})
 		player := widget.Video()
 		require.NoError(t, player.Err())
-		require.Equal(t, rasm.VideoPaused, player.State())
+		require.Equal(t, Paused, player.State())
 		ctx := rasm.NewContext(widget)
 		t.Cleanup(ctx.Free)
 		r := gpu.NewRaster(240, 120)
@@ -132,7 +182,7 @@ func TestNew(t *testing.T) {
 		t.Cleanup(func() { require.NoError(t, file.Close()) })
 		player := New(file, Opt{}).Video()
 		require.NoError(t, player.Err())
-		require.Equal(t, rasm.VideoPlaying, player.State())
+		require.Equal(t, Playing, player.State())
 		require.Equal(t, 4*time.Second, player.Duration())
 	})
 
@@ -141,7 +191,7 @@ func TestNew(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, file.Close())
 		player := New(file, Opt{}).Video()
-		require.Equal(t, rasm.VideoError, player.State())
+		require.Equal(t, Error, player.State())
 		require.ErrorIs(t, player.Err(), os.ErrClosed)
 	})
 
@@ -156,14 +206,14 @@ func TestNew(t *testing.T) {
 
 		player.Seek(time.Second)
 		require.False(t, ended)
-		require.Equal(t, rasm.VideoError, player.State())
+		require.Equal(t, Error, player.State())
 		require.ErrorIs(t, player.Err(), os.ErrClosed)
 	})
 
 	t.Run("reject oversized source before decoding", func(t *testing.T) {
 		src := io.NewSectionReader(bytes.NewReader(nil), 0, imbuf.ImBufMaxFileBytes+1)
 		player := New(src, Opt{}).Video()
-		require.ErrorIs(t, player.Err(), rasm.ErrVideoUnsupported)
+		require.ErrorIs(t, player.Err(), ErrUnsupported)
 		require.ErrorContains(t, player.Err(), "exceeds")
 	})
 
@@ -191,12 +241,12 @@ func TestNew(t *testing.T) {
 
 		player := n.Video()
 		require.NotNil(t, player)
-		require.Equal(t, rasm.VideoError, player.State())
+		require.Equal(t, Error, player.State())
 		require.True(t, player.Muted())
 		require.InDelta(t, 0.5, player.Volume(), 1e-9)
 		require.True(t, player.AudioEffects())
 		require.NotEmpty(t, states)
-		require.Equal(t, rasm.VideoError, states[0], "the failed load is reported")
+		require.Equal(t, Error, states[0], "the failed load is reported")
 		require.Zero(t, ended)
 		_, _, ok := n.ImageSize()
 		require.False(t, ok, "no frames are decoded")
@@ -204,7 +254,7 @@ func TestNew(t *testing.T) {
 		player.Play()
 		player.Pause()
 		player.Seek(time.Second)
-		require.Equal(t, rasm.VideoError, player.State())
+		require.Equal(t, Error, player.State())
 	})
 
 	t.Run("NilVideo", func(t *testing.T) {
@@ -216,7 +266,7 @@ func TestNew(t *testing.T) {
 		empty := New(nil, Opt{})
 		require.Equal(t, "video", empty.Type())
 		require.Nil(t, empty.Video())
-		require.Equal(t, rasm.VideoError, empty.Video().State())
+		require.Equal(t, Error, empty.Video().State())
 		require.Equal(t, "contain", empty.Fit())
 		empty.Video().Play()
 		empty.Video().Pause()

@@ -60,6 +60,7 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `widgets/*` | Concrete widgets, constructors, options and behavior. | rasm, internal/colorfield and other widget packages; no app or host |
 | `widgets/table` | Typed columns, sorting, filtering and resizing over shared row layout and scrolling. | rasm and widgets/internal/rowview |
 | `widgets/timeline` | Track layout, child clipping, time navigation and transactional event edits. Applications own clip sources and playback. | rasm |
+| `widgets/video` | Player, MP4 demuxing, H.264 decoding and playback timing. | rasm, gpu, gpu/imbuf, internal/imagecache and widgets/internal/objectfit |
 | `widgets/zoomview` | Camera, guides, selection and measurement around an ordinary child. | rasm |
 | `app` | Application lifecycle, window and service wiring. | rasm, gpu, host, accessibility and widgets |
 | `coretest` | Virtual-time interaction recording and replay. | rasm, gpu |

@@ -72,7 +72,7 @@ explicit `Padding` and `Spacing`.
 
 ## Video is black
 
-If `node.Video().State()` is `rasm.VideoError`, inspect
+If `node.Video().State()` is `video.Error`, inspect
 `node.Video().Err()`. Check that the source is a non-fragmented H.264 MP4
 and that the reader is still open and supports seeking from both ends.
 

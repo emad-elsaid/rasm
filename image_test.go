@@ -131,20 +131,20 @@ func TestContext_ImageCache(t *testing.T) {
 		require.NotEmpty(t, b.Dirty)
 	})
 
-	t.Run("SharedVideo", func(t *testing.T) {
+	t.Run("SharedTimedImage", func(t *testing.T) {
 		a, b := NewContext(nil), NewContext(nil)
 		defer a.Free()
 		defer b.Free()
-		v := NewVideo("movie.mp4")
+		v := &TimedImage{}
 		rect := R(0, 0, 4, 4)
 
 		for _, ctx := range []*Context{a, b} {
 			ctx.SetImageCache(NewImageCache())
 			ctx.FullDirty = false
-			imageNoteVideo(ctx, v, rect)
+			imageNoteTimed(ctx, v, rect)
 		}
 		a.ImageCache().Exit()
-		v.SetPoster("poster.png")
+		v.SetFallbackFS(nil, "poster.png")
 		a.flushImageDamage()
 		b.flushImageDamage()
 		require.Empty(t, a.Dirty)
@@ -163,20 +163,20 @@ func TestContext_SetImageCache(t *testing.T) {
 	require.NotNil(t, c.animFrame(path, nil))
 	rect := R(0, 0, 4, 4)
 	imageNoteWaiter(ctx, path, rect)
-	v := NewVideo("movie.mp4")
-	imageNoteVideo(ctx, v, rect)
+	v := &TimedImage{}
+	imageNoteTimed(ctx, v, rect)
 	ctx.SetImageCache(c)
 	require.Positive(t, imageNextDue(ctx))
 
 	ctx.SetImageCache(nil)
 	require.Same(t, imageCache, ctx.ImageCache())
 	require.Empty(t, c.source(path).waiters)
-	require.NotContains(t, c.videos, v)
+	require.NotContains(t, c.timed, v)
 	require.NotContains(t, v.caches, c)
 	ctx.FullDirty = false
 	c.source(path).animDue = Now() - time.Second
 	require.False(t, c.Tick())
-	v.SetPoster("other.png")
+	v.SetFallbackFS(nil, "other.png")
 	ctx.flushImageDamage()
 	require.Empty(t, ctx.Dirty)
 }
@@ -208,20 +208,20 @@ func TestImageCache_Clear(t *testing.T) {
 }
 
 func TestImagePassBegin(t *testing.T) {
-	t.Run("Partly visible video", func(t *testing.T) {
+	t.Run("Partly visible timed image", func(t *testing.T) {
 		ctx := NewContext(nil)
 		defer ctx.Free()
 		c := NewImageCache()
 		ctx.SetImageCache(c)
 		ctx.FullDirty = false
-		v := NewVideo("movie.mp4")
+		v := &TimedImage{}
 		rd := NewRenderer()
 		rd.BeginFrame(gpu.NewRaster(10, 10), 10, 10)
 		defer rd.EndFrame()
-		rd.imageRefDraw(ctx, &imageRef{kind: imageRefVideo, video: v}, FitFill, 0, [4]float32{-5, 0, 10, 10}, 1)
-		require.Contains(t, c.videos, v)
+		rd.imageRefDraw(ctx, &imageRef{kind: imageRefTimed, timed: v}, FitFill, 0, [4]float32{-5, 0, 10, 10}, 1)
+		require.Contains(t, c.timed, v)
 		imagePassBegin(ctx, R(0, 0, 5, 10))
-		require.NotContains(t, c.videos, v)
+		require.NotContains(t, c.timed, v)
 	})
 	c := NewImageCache()
 	a, b := NewContext(nil), NewContext(nil)
@@ -620,53 +620,72 @@ func writeGIF(t *testing.T) string {
 	return path
 }
 
-func TestImageNoteVideo(t *testing.T) {
-	v := NewVideo("internal/videoclip/sample.mp4")
+func TestImageNoteTimed(t *testing.T) {
+	v := &TimedImage{}
 	ctx := NewContext(nil)
 	defer ctx.Free()
 	_, drawErr := ctx.Render(gpu.NewRaster(220, 120), 220, 120, true)
 	require.NoError(t, drawErr)
 	rect, other := R(10, 10, 192, 96), R(10, 110, 100, 10)
-	imageNoteVideo(ctx, v, rect)
-	imageNoteVideo(ctx, v, other)
-	require.NotNil(t, v.draw())
+	imageNoteTimed(ctx, v, rect)
+	imageNoteTimed(ctx, v, other)
+	v.Deadline = time.Second
+	v.Advance = func(time.Duration) {
+		v.Deadline = 0
+		v.Invalidate()
+	}
 	require.Positive(t, imageNextDue(ctx))
 	imagePassBegin(ctx, rect)
-	imageNoteVideo(ctx, v, rect)
-	v.due = time.Second
+	imageNoteTimed(ctx, v, rect)
 	ctx.frameTimer()
 	ctx.flushImageDamage()
 	require.Contains(t, ctx.Dirty, rect)
 	require.Contains(t, ctx.Dirty, other)
-	require.LessOrEqual(t, (v.Time() - time.Second/12).Abs(), time.Microsecond)
-	v.draw()
-	v.Pause()
+	require.Zero(t, v.Deadline)
 	require.Zero(t, imageNextDue(ctx))
 	_, drawErr = ctx.Render(gpu.NewRaster(220, 120), 220, 120, true)
 	require.NoError(t, drawErr)
-	v.Play()
+	v.Invalidate()
 	ctx.flushImageDamage()
 	require.Empty(t, ctx.Dirty, "the player is no longer visible")
 }
 
 func TestImageTick(t *testing.T) {
-	t.Run("ImageTickRespectsReducedMotionForVideo", func(t *testing.T) {
+	t.Run("first callback cancels the other", func(t *testing.T) {
 		ctx := NewContext(nil)
 		defer ctx.Free()
-		player := NewVideo("internal/videoclip/sample.mp4")
-		imageNoteVideo(ctx, player, R(0, 0, 192, 96))
-		require.NotNil(t, player.draw())
-		player.due = time.Second
+		ctx.SetImageCache(NewImageCache())
+		a, b := &TimedImage{Deadline: 1}, &TimedImage{Deadline: 1}
+		calls := 0
+
+		for _, src := range []*TimedImage{a, b} {
+			src.Advance = func(time.Duration) {
+				calls++
+				a.Advance, b.Advance = nil, nil
+			}
+			imageNoteTimed(ctx, src, R(0, 0, 10, 10))
+		}
+		require.True(t, ctx.ImageCache().Tick())
+		require.Equal(t, 1, calls)
+	})
+
+	t.Run("ImageTickRespectsReducedMotionForTimedImage", func(t *testing.T) {
+		ctx := NewContext(nil)
+		defer ctx.Free()
+		player := &TimedImage{}
+		imageNoteTimed(ctx, player, R(0, 0, 192, 96))
+		player.Deadline = time.Second
+		player.Advance = func(time.Duration) { player.Deadline = 0 }
 
 		defer SetAnimations(AnimationsEnabled())
 		SetAnimations(false)
 		require.Zero(t, imageNextDue(ctx))
 		require.False(t, ImageTick())
-		require.Zero(t, player.Time())
+		require.Equal(t, time.Second, player.Deadline)
 
 		SetAnimations(true)
 		require.True(t, ImageTick())
-		require.Positive(t, player.Time())
+		require.Zero(t, player.Deadline)
 	})
 
 	t.Run("ImageTickDamagesWithoutHoldingCacheLock", func(t *testing.T) {

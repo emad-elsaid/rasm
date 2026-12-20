@@ -169,7 +169,7 @@ An unexpected fallback can close the device before the widget is destroyed.
   `AtlasBytes` for resident glyph pages and `MaxTextures` per texture cache.
   The atlas keeps at least one valid page and falls back to whole-run masks.
 - `ImageCache.SetBudget` sets the eviction threshold in bytes. Set
-  `rasm.Video.FrameBudget` before loading to bound RGBA conversion per frame.
+  `video.Player.FrameBudget` before loading to bound RGBA conversion per frame.
 
 ```go
 src := gpu.NewRaster(480, 360)

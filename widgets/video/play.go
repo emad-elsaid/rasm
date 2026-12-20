@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package rasm
+package video
 
 import (
 	"bytes"
@@ -12,6 +12,7 @@ import (
 	"github.com/liqmix/govid/h264"
 	"github.com/liqmix/govid/mp4"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
 	"github.com/emad-elsaid/rasm/internal/imagecache"
 )
@@ -21,11 +22,9 @@ type movie struct {
 	demux      *mp4.Demuxer
 	codec      *h264.Codec
 	next       *govid.Frame
-	frame      *imbuf.ImBuf
 	rgba       []byte
 	origin     time.Duration
 	due, delay time.Duration
-	drawn      bool
 }
 
 func (m *movie) read() (*govid.Frame, error) {
@@ -60,11 +59,11 @@ func (m *movie) seek(target time.Duration) error {
 	}
 }
 
-func (v *Video) decode(seek bool) (err error) {
+func (v *Player) decode(seek bool) (err error) {
 	// Malformed MP4 tables can panic inside the demuxer.
 	defer func() {
 		if p := recover(); p != nil {
-			err = fmt.Errorf("%w: %v", ErrVideoUnsupported, p)
+			err = fmt.Errorf("%w: %v", ErrUnsupported, p)
 		}
 	}()
 	if !v.loaded {
@@ -105,19 +104,19 @@ func (v *Video) decode(seek bool) (err error) {
 	}
 	v.delay = max(time.Millisecond, v.delay)
 	if !v.frameFits(current.Width, current.Height) {
-		return ErrVideoUnsupported
+		return ErrUnsupported
 	}
 	v.rgba = current.ConvertRGBA(v.rgba[:0])
 	frame := imbuf.FromRGBA(v.rgba, current.Width, current.Height, 0)
 	if frame == nil {
-		return ErrVideoUnsupported
+		return ErrUnsupported
 	}
-	v.frame = frame
+	v.image.Frame = frame
 
 	return nil
 }
 
-func (v *Video) frameFits(w, h int) bool {
+func (v *Player) frameFits(w, h int) bool {
 	budget := v.FrameBudget
 	if budget <= 0 {
 		budget = 64 << 20
@@ -126,7 +125,7 @@ func (v *Video) frameFits(w, h int) bool {
 	return w > 0 && h > 0 && max(w, h) <= imbuf.ImBufMaxSide && w <= min(budget/4, imbuf.ImBufMaxPixels)/h
 }
 
-func (v *Video) movieSource() (io.ReadSeeker, error) {
+func (v *Player) movieSource() (io.ReadSeeker, error) {
 	if v.reader == nil {
 		data, err := imagecache.ReadFile(v.fsys, v.source)
 		if err != nil {
@@ -140,7 +139,7 @@ func (v *Video) movieSource() (io.ReadSeeker, error) {
 		return nil, err
 	}
 	if size > imbuf.ImBufMaxFileBytes {
-		return nil, fmt.Errorf("%w: video exceeds %d bytes", ErrVideoUnsupported, imbuf.ImBufMaxFileBytes)
+		return nil, fmt.Errorf("%w: video exceeds %d bytes", ErrUnsupported, imbuf.ImBufMaxFileBytes)
 	}
 	if _, err := v.reader.Seek(0, io.SeekStart); err != nil {
 		return nil, err
@@ -149,21 +148,21 @@ func (v *Video) movieSource() (io.ReadSeeker, error) {
 	return v.reader, nil
 }
 
-func (v *Video) openMovie() error {
+func (v *Player) openMovie() error {
 	src, err := v.movieSource()
 	if err != nil {
 		return err
 	}
 	d, err := mp4.NewDemuxer(src)
 	if err != nil {
-		return fmt.Errorf("%w: %w", ErrVideoUnsupported, err)
+		return fmt.Errorf("%w: %w", ErrUnsupported, err)
 	}
 	info := d.VideoInfo()
 	if d.CodecType() != "h264" || d.Duration() <= 0 {
-		return ErrVideoUnsupported
+		return ErrUnsupported
 	}
 	if !v.frameFits(info.Width, info.Height) {
-		return ErrVideoUnsupported
+		return ErrUnsupported
 	}
 
 	v.demux, v.codec = d, h264.NewCodec()
@@ -180,7 +179,7 @@ func (v *Video) openMovie() error {
 	return nil
 }
 
-func (v *Video) step(seek bool) {
+func (v *Player) step(seek bool) {
 	if !seek && v.next == nil {
 		if !v.loop {
 			v.finished = true
@@ -195,7 +194,8 @@ func (v *Video) step(seek bool) {
 	if err := v.decode(seek); err != nil {
 		v.err, v.failed = err, true
 		v.movie = movie{}
-		v.setState(VideoError)
+		v.image.Frame = nil
+		v.setState(Error)
 
 		return
 	}
@@ -203,46 +203,39 @@ func (v *Video) step(seek bool) {
 	v.updateState()
 }
 
-func (v *Video) updateState() {
+func (v *Player) updateState() {
 	switch {
 	case v.finished:
-		v.setState(VideoEnded)
+		v.setState(Ended)
 	case v.paused:
-		v.setState(VideoPaused)
+		v.setState(Paused)
 	default:
-		v.setState(VideoPlaying)
+		v.setState(Playing)
 	}
 }
 
-func (v *Video) draw() *imbuf.ImBuf {
-	if v.state == VideoLoading {
+func (v *Player) prepare() {
+	if v.state == Loading {
 		v.step(true)
 	}
-	v.drawn = true
-	if v.state == VideoPlaying && v.due == 0 {
-		v.due = Now() + v.frameInterval()
+	if v.state != Playing {
+		return
 	}
-
-	return v.frame
+	if v.due == 0 {
+		v.due = rasm.Now() + v.frameInterval()
+	}
+	v.image.Deadline = v.due
 }
 
-func (v *Video) frameInterval() time.Duration {
+func (v *Player) frameInterval() time.Duration {
 	return time.Duration(float64(v.delay) / v.rate)
 }
 
-func (v *Video) deadline() time.Duration {
-	if !v.drawn || v.state != VideoPlaying {
-		return 0
-	}
-
-	return v.due
-}
-
-func (v *Video) advance(now time.Duration) {
-	if d := v.deadline(); d == 0 || now < d {
+func (v *Player) advance(now time.Duration) {
+	if d := v.image.Deadline; d == 0 || now < d {
 		return
 	}
-	v.drawn = false
+	v.image.Deadline = 0
 	v.step(false)
 	if v.due > 0 {
 		if now-v.due > 250*time.Millisecond {
@@ -250,5 +243,5 @@ func (v *Video) advance(now time.Duration) {
 		}
 		v.due += v.frameInterval()
 	}
-	v.damage()
+	v.image.Invalidate()
 }

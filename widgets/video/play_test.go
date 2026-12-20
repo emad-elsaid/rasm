@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package rasm
+package video
 
 import "time"
 
-func advanceVideoTexture(v *Video, tex int) {
+func advanceVideoTexture(v *Player, tex int) {
 	v.Texture(tex, 48, 48)
-	v.due = time.Second
+	v.image.Deadline = time.Second
 	v.Texture(tex, 48, 48)
 }

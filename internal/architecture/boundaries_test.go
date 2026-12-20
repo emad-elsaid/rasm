@@ -15,18 +15,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const module = "github.com/emad-elsaid/rasm"
-
 type pkg struct {
 	ImportPath string
 	Imports    []string
+	Deps       []string
 }
 
 func moduleImports(t *testing.T, env ...string) map[string][]string {
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("go not available")
 	}
-	cmd := exec.Command("go", "list", "-json", "./...")
+	cmd := exec.Command("go", "list", "-json=ImportPath,Imports,Deps", "./...")
 	cmd.Dir = "../.."
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -42,6 +41,15 @@ func moduleImports(t *testing.T, env ...string) map[string][]string {
 		require.NoError(t, dec.Decode(&p))
 
 		rel := strings.TrimPrefix(strings.TrimPrefix(p.ImportPath, module), "/")
+		if rel == "" || rel == "app" || rel == "docs/examples/hello" || strings.HasPrefix(rel, "widgets/") {
+			for _, dep := range p.Deps {
+				if !lightweight(rel, dep) {
+					t.Errorf("%s pulls in %s; keep optional capabilities behind explicit imports", p.ImportPath, dep)
+					break
+				}
+			}
+		}
+
 		for _, imp := range p.Imports {
 			if imp == module || strings.HasPrefix(imp, module+"/") {
 				graph[rel] = append(graph[rel], strings.TrimPrefix(strings.TrimPrefix(imp, module), "/"))

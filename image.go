@@ -41,7 +41,7 @@ type ImageCache struct {
 	epoch     *byte // Unique refresh token without retaining the cache in a widget.
 	decode    func(string, imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit)
 	sources   map[string]*imageSource
-	videos    map[*Video][]imageDamage
+	timed     map[*TimedImage][]imageDamage
 	notify    func(any)
 	notifyArg any
 }
@@ -256,10 +256,10 @@ func (c *ImageCache) Exit() {
 	c.store.Reset()
 	c.sources = nil
 
-	for v := range c.videos {
+	for v := range c.timed {
 		v.forgetCache(c)
 	}
-	c.videos = nil
+	c.timed = nil
 }
 
 // Tick advances visible animations and damages changed rectangles.
@@ -450,23 +450,46 @@ func imageForgetContext(ctx *Context) {
 	c.dropViews(ctx, Rect{}, true)
 }
 
-func imageNoteVideo(ctx *Context, v *Video, rect Rect) {
+// TimedImage shares a changing frame and its redraw subscriptions across widgets on one UI goroutine.
+type TimedImage struct {
+	Frame    *imbuf.ImBuf        // Borrowed pixels, or nil to display the fallback.
+	Prepare  func()              // Called before drawing to load the frame and schedule its successor.
+	Deadline time.Duration       // Next advance in Now units, or zero to stop.
+	Advance  func(time.Duration) // Updates the frame and calls Invalidate when due.
+
+	fallback imageFile
+	viewMu   sync.Mutex
+	caches   map[*ImageCache]struct{}
+}
+
+// SetFallbackFS selects a still image from fsys, or disk if nil, while Frame is nil.
+func (v *TimedImage) SetFallbackFS(fsys fs.FS, path string) {
+	v.fallback = newImageFile(fsys, path)
+	v.Invalidate()
+}
+
+// Size returns the current frame or fallback dimensions using the shared cache.
+func (v *TimedImage) Size() (int, int, bool) {
+	return v.frameSize(imageCache)
+}
+
+func imageNoteTimed(ctx *Context, v *TimedImage, rect Rect) {
 	if ctx == nil || v == nil {
 		return
 	}
 	c := ctx.ImageCache()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.videos == nil {
-		c.videos = make(map[*Video][]imageDamage)
+	if c.timed == nil {
+		c.timed = make(map[*TimedImage][]imageDamage)
 	}
-	views := c.videos[v]
+	views := c.timed[v]
 	if len(views) == 0 {
 		v.noteCache(c)
 	}
 	view := imageDamage{ctx, rect}
 	if !slices.Contains(views, view) {
-		c.videos[v] = append(views, view)
+		c.timed[v] = append(views, view)
 	}
 }
 
@@ -487,18 +510,19 @@ func (c *ImageCache) dropViews(ctx *Context, rect Rect, all bool) {
 		s.waiters = slices.DeleteFunc(s.waiters, covered)
 	}
 
-	for v, views := range c.videos {
+	for v, views := range c.timed {
 		views = slices.DeleteFunc(views, covered)
 		if len(views) == 0 {
-			delete(c.videos, v)
+			delete(c.timed, v)
 			v.forgetCache(c)
 		} else {
-			c.videos[v] = views
+			c.timed[v] = views
 		}
 	}
 }
 
-func (v *Video) damage() {
+// Invalidate requests a redraw of every visible copy across image caches.
+func (v *TimedImage) Invalidate() {
 	v.viewMu.Lock()
 	caches := slices.Collect(maps.Keys(v.caches))
 	v.viewMu.Unlock()
@@ -506,7 +530,7 @@ func (v *Video) damage() {
 
 	for _, c := range caches {
 		c.mu.Lock()
-		damage = append(damage, c.videos[v]...)
+		damage = append(damage, c.timed[v]...)
 		c.mu.Unlock()
 	}
 
@@ -530,11 +554,11 @@ func imageNextDue(ctx *Context) time.Duration {
 	defer c.mu.Unlock()
 	var due time.Duration
 
-	for v, views := range c.videos {
+	for v, views := range c.timed {
 		if !imageVisibleIn(views, ctx) {
 			continue
 		}
-		if d := v.deadline(); d > 0 && (due == 0 || d < due) {
+		if d := v.Deadline; v.Advance != nil && d > 0 && (due == 0 || d < due) {
 			due = d
 		}
 	}
@@ -590,6 +614,10 @@ func tickImages(ctx *Context) bool {
 	return ctx.ImageCache().tickVisible(ctx)
 }
 
+func (v *TimedImage) due(now time.Duration) bool {
+	return v.Advance != nil && v.Deadline > 0 && v.Deadline <= now
+}
+
 func (c *ImageCache) tickVisible(ctx *Context) bool {
 	if !AnimationsEnabled() { // reduced motion: animations hold their frame
 		return false
@@ -597,13 +625,10 @@ func (c *ImageCache) tickVisible(ctx *Context) bool {
 	now := Now()
 	c.mu.Lock()
 
-	var videos []*Video
-	for v, views := range c.videos {
-		if !imageVisibleIn(views, ctx) {
-			continue
-		}
-		if d := v.deadline(); d > 0 && now >= d {
-			videos = append(videos, v)
+	var timed []*TimedImage
+	for v, views := range c.timed {
+		if v.due(now) && imageVisibleIn(views, ctx) {
+			timed = append(timed, v)
 		}
 	}
 	var due []*imageSource
@@ -623,10 +648,12 @@ func (c *ImageCache) tickVisible(ctx *Context) bool {
 	}
 	c.mu.Unlock()
 
-	for _, v := range videos {
-		v.advance(now)
+	for _, v := range timed {
+		if v.due(now) {
+			v.Advance(now)
+		}
 	}
-	changed := len(videos) > 0
+	changed := len(timed) > 0
 	var damage []imageDamage
 
 	for _, s := range due {
@@ -653,7 +680,20 @@ func (c *ImageCache) tickVisible(ctx *Context) bool {
 	return changed
 }
 
-func (v *Video) noteCache(c *ImageCache) {
+func (v *TimedImage) frameSize(c *ImageCache) (int, int, bool) {
+	if v.Frame != nil {
+		return v.Frame.X, v.Frame.Y, true
+	}
+	if v.fallback.path != "" {
+		if info, ok := c.probe(v.fallback.resolve(c)); ok {
+			return info.Width, info.Height, true
+		}
+	}
+
+	return 0, 0, false
+}
+
+func (v *TimedImage) noteCache(c *ImageCache) {
 	v.viewMu.Lock()
 	defer v.viewMu.Unlock()
 	if v.caches == nil {
@@ -662,7 +702,7 @@ func (v *Video) noteCache(c *ImageCache) {
 	v.caches[c] = struct{}{}
 }
 
-func (v *Video) forgetCache(c *ImageCache) {
+func (v *TimedImage) forgetCache(c *ImageCache) {
 	v.viewMu.Lock()
 	delete(v.caches, c)
 	v.viewMu.Unlock()
@@ -722,7 +762,7 @@ const (
 	imageRefOwned
 	imageRefBorrowed
 	imageRefSource
-	imageRefVideo
+	imageRefTimed
 )
 
 type imageRef struct {
@@ -730,7 +770,7 @@ type imageRef struct {
 	owned    *imbuf.ImBuf
 	borrowed *imbuf.ImBuf
 	source   imageFile
-	video    *Video
+	timed    *TimedImage
 }
 
 // ImageData gives a widget an image source, fit mode and animation frame.
@@ -859,6 +899,30 @@ func (n *ImageData) SetImageFrame(frame int) {
 	}
 }
 
+// SetTimedImage borrows an animated source or clears the image when src is nil.
+func (n *ImageData) SetTimedImage(src *TimedImage, fit int) {
+	if n == nil {
+		return
+	}
+	if src == nil {
+		n.ref = nil
+	} else {
+		n.ref = &imageRef{kind: imageRefTimed, timed: src}
+	}
+	n.ImageFit = fit
+	Relayout(n.owner)
+	Invalidate(n.owner)
+}
+
+// TimedImage returns the current timed source, or nil for other image types.
+func (n *ImageData) TimedImage() *TimedImage {
+	if n == nil || n.ref == nil {
+		return nil
+	}
+
+	return n.ref.timed
+}
+
 // ImageSize returns the intrinsic dimensions in pixels and whether they are available.
 func (n *ImageData) ImageSize() (w, h int, ok bool) {
 	if n == nil || n.ref == nil {
@@ -881,8 +945,8 @@ func (n *ImageData) ImageSize() (w, h int, ok bool) {
 		if info, ok := c.probe(r.source.resolve(c)); ok {
 			return info.Width, info.Height, true
 		}
-	case imageRefVideo:
-		if w, h, ok := r.video.frameSize(c); ok {
+	case imageRefTimed:
+		if w, h, ok := r.timed.frameSize(c); ok {
 			return w, h, true
 		}
 	}
@@ -907,15 +971,18 @@ func (r *imageRef) drawFrame(
 		return r.owned, "", false
 	case imageRefBorrowed:
 		return r.borrowed, "", false
-	case imageRefVideo:
-		if r.video == nil {
+	case imageRefTimed:
+		if r.timed == nil {
 			return nil, "", false
 		}
-		imageNoteVideo(ctx, r.video, bounds)
-		if frame := r.video.draw(); frame != nil {
+		imageNoteTimed(ctx, r.timed, bounds)
+		if r.timed.Prepare != nil {
+			r.timed.Prepare()
+		}
+		if frame := r.timed.Frame; frame != nil {
 			return frame, "", false
 		}
-		file = r.video.poster
+		file = r.timed.fallback
 	case imageRefSource:
 		file = r.source
 	default:

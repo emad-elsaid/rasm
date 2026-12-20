@@ -28,6 +28,27 @@ displaying it or provide a cached reader that supports seeking. A plain HTTP
 response body cannot seek. The source limit is 256 MiB. Check
 `view.Video().Err()` for load failures.
 
+## Sharing a player
+
+`github.com/emad-elsaid/rasm/widgets/video` includes the MP4 decoder and
+`video.Player`. Use `video.Open(path)` for disk files,
+`video.OpenFS(fsys, path)` for an `fs.FS`, or `video.OpenReader(src)`
+for a borrowed reader. Attach the same player to multiple views on one UI
+goroutine to share playback and seeking.
+
+```go
+player := video.OpenFS(files, "movie.mp4")
+player.FrameBudget = 32 << 20
+player.SetPoster("poster.png")
+view := video.New(nil, video.Opt{})
+view.SetVideo(player, rasm.FitContain)
+player.Play()
+```
+
+The poster uses the player's filesystem and each view's image cache.
+`State()` reports `video.Loading`, `video.Playing`, `video.Paused`,
+`video.Ended`, or `video.Error`.
+
 ## Attributes
 
 | Attribute | Type | Description |

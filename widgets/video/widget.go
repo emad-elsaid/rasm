@@ -5,6 +5,7 @@ package video
 
 import (
 	"io"
+	"weak"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/internal/objectfit"
@@ -13,8 +14,9 @@ import (
 // Video displays frames without intercepting playback gestures.
 type Video struct {
 	rasm.Base
-	rasm.VideoData
-	meta videoMeta
+	rasm.ImageData
+	player weak.Pointer[Player]
+	meta   videoMeta
 }
 
 // videoMeta retains playback options even when no source is available.
@@ -30,7 +32,7 @@ type videoMeta struct {
 // New displays a seekable H.264 MP4; keep src open until playback is no longer needed.
 func New(src io.ReadSeeker, o Opt) *Video {
 	widget := &Video{}
-	rasm.InitBase(widget, &widget.VideoData)
+	rasm.InitBase(widget, &widget.ImageData)
 	o.Apply(widget)
 	volume := 1.0
 	if o.Volume != nil {
@@ -44,7 +46,7 @@ func New(src io.ReadSeeker, o Opt) *Video {
 		autoplay: autoplay, loop: o.Loop, muted: o.Muted, volume: volume,
 		audioEffects: o.AudioEffects, poster: o.Poster,
 	}
-	player := rasm.NewVideoReader(src)
+	player := OpenReader(src)
 	if player != nil {
 		meta.configure(player, o)
 	}
@@ -54,13 +56,13 @@ func New(src io.ReadSeeker, o Opt) *Video {
 	return widget
 }
 
-func (meta *videoMeta) configure(player *rasm.Video, o Opt) {
+func (meta *videoMeta) configure(player *Player, o Opt) {
 	if o.OnState != nil || o.OnEnded != nil {
-		player.SetListener(func(_ *rasm.Video, state int, _ any) {
+		player.SetListener(func(_ *Player, state int, _ any) {
 			if o.OnState != nil {
 				o.OnState(state)
 			}
-			if state == rasm.VideoEnded && o.OnEnded != nil {
+			if state == Ended && o.OnEnded != nil {
 				o.OnEnded()
 			}
 		}, nil)
@@ -77,6 +79,34 @@ func (meta *videoMeta) configure(player *rasm.Video, o Opt) {
 	if meta.poster != "" {
 		player.SetPoster(meta.poster)
 	}
+}
+
+// SetVideo borrows a player and sets how its frames fit the widget.
+func (v *Video) SetVideo(player *Player, fit int) {
+	if v == nil {
+		return
+	}
+	v.player = weak.Make(player)
+	var src *rasm.TimedImage
+	if player != nil {
+		src = &player.image
+		src.Prepare = player.prepare
+		src.Advance = player.advance
+	}
+	v.SetTimedImage(src, fit)
+}
+
+// Video returns the player displayed by the widget, if any.
+func (v *Video) Video() *Player {
+	if v == nil {
+		return nil
+	}
+	player := v.player.Value()
+	if player == nil || v.TimedImage() != &player.image {
+		return nil
+	}
+
+	return player
 }
 
 // Loop reports whether looping was requested.

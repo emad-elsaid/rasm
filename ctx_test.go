@@ -323,11 +323,11 @@ func TestContext_Free(t *testing.T) {
 		require.NotNil(t, src)
 		imageNoteWaiter(ctx, "nowhere.png", R(0, 0, 4, 4))
 		require.NotEmpty(t, src.waiters)
-		player := NewVideo("movie.mp4")
-		imageNoteVideo(ctx, player, R(0, 0, 4, 4))
+		player := &TimedImage{}
+		imageNoteTimed(ctx, player, R(0, 0, 4, 4))
 		ctx.Free()
 		require.Empty(t, src.waiters)
-		require.NotContains(t, imageCache.videos, player)
+		require.NotContains(t, imageCache.timed, player)
 	})
 
 	t.Run("ContextFreeReleasesKeysAndPopups", func(t *testing.T) {
