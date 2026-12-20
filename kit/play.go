@@ -92,9 +92,7 @@ func (v *Video) decode(seek bool) (err error) {
 		current = v.next
 		v.next, err = v.read()
 		if err != nil {
-			v.next = nil
-			v.finished = true
-			break
+			return err
 		}
 		if !seek || v.next == nil || v.next.Timestamp-v.origin > v.seekT {
 			break
@@ -128,12 +126,35 @@ func (v *Video) frameFits(w, h int) bool {
 	return w > 0 && h > 0 && max(w, h) <= imbuf.ImBufMaxSide && w <= min(budget/4, imbuf.ImBufMaxPixels)/h
 }
 
+func (v *Video) movieSource() (io.ReadSeeker, error) {
+	if v.reader == nil {
+		data, err := imagecache.ReadFile(v.fsys, v.source)
+		if err != nil {
+			return nil, err
+		}
+
+		return bytes.NewReader(data), nil
+	}
+	size, err := v.reader.Seek(0, io.SeekEnd)
+	if err != nil {
+		return nil, err
+	}
+	if size > imbuf.ImBufMaxFileBytes {
+		return nil, fmt.Errorf("%w: video exceeds %d bytes", ErrVideoUnsupported, imbuf.ImBufMaxFileBytes)
+	}
+	if _, err := v.reader.Seek(0, io.SeekStart); err != nil {
+		return nil, err
+	}
+
+	return v.reader, nil
+}
+
 func (v *Video) openMovie() error {
-	data, err := imagecache.ReadFile(v.fsys, v.source)
+	src, err := v.movieSource()
 	if err != nil {
 		return err
 	}
-	d, err := mp4.NewDemuxer(bytes.NewReader(data))
+	d, err := mp4.NewDemuxer(src)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrVideoUnsupported, err)
 	}
@@ -172,12 +193,6 @@ func (v *Video) step(seek bool) {
 		v.due = 0
 	}
 	if err := v.decode(seek); err != nil {
-		if v.frame != nil {
-			v.finished, v.seeking = true, false
-			v.updateState()
-
-			return
-		}
 		v.err, v.failed = err, true
 		v.movie = movie{}
 		v.setState(VideoError)

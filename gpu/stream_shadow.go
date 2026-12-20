@@ -31,9 +31,9 @@ func (r *Raster) streamShadowCells(bbox [4]float32, rgba [4]float32,
 }
 
 func sdBoxMask(px, py float32, box [4]float32, boxRadius float32) (float32, bool) {
-	bhw, bhh := fmaxf(box[2], 0)*0.5, fmaxf(box[3], 0)*0.5
+	bhw, bhh := max(box[2], 0)*0.5, max(box[3], 0)*0.5
 	bcx, bcy := box[0]+bhw, box[1]+bhh
-	brad := clampf(boxRadius, 0, fminf(bhw, bhh))
+	brad := clampf(boxRadius, 0, min(bhw, bhh))
 	db := sdWidgetBox(px, py, bcx, bcy, bhw, bhh, brad, CornerAll)
 	if db <= -0.5 { // inside the box: the box covers the shadow
 		return 0, false
@@ -49,7 +49,7 @@ func (r *Raster) streamShadow(x, y, w, h, radius, size, alpha float32) {
 	shape := [4]float32{x, y + size*0.25, w, h}
 	box := [4]float32{x, y, w, h}
 	hw, hh := w*0.5, h*0.5
-	rad := clampf(radius, 0, fminf(hw, hh))
+	rad := clampf(radius, 0, min(hw, hh))
 	cx, cy := x+hw, y+size*0.25+hh
 	reach := size + 1
 	bbox := [4]float32{x - reach, shape[1] - reach, w + 2*reach, h + 2*reach}
@@ -71,7 +71,7 @@ func (r *Raster) streamShadow(x, y, w, h, radius, size, alpha float32) {
 func (r *Raster) streamBoxShadow(shape [4]float32, radius, sigma float32, rgba [4]float32,
 	box [4]float32, boxRadius float32,
 ) {
-	sigma = fmaxf(sigma, 0)
+	sigma = max(sigma, 0)
 	if shape[2] <= 0 || shape[3] <= 0 || rgba[3] <= 0 {
 		return
 	}
@@ -82,7 +82,7 @@ func (r *Raster) streamBoxShadow(shape [4]float32, radius, sigma float32, rgba [
 	}
 	hw, hh := shape[2]*0.5, shape[3]*0.5
 	cx, cy := shape[0]+hw, shape[1]+hh
-	rad := clampf(radius, 0, fminf(hw, hh))
+	rad := clampf(radius, 0, min(hw, hh))
 	r.streamShadowCells(bbox, rgba, func(px, py float32) float32 {
 		mask, ok := sdBoxMask(px, py, box, boxRadius)
 		if !ok {

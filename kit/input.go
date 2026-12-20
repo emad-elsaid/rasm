@@ -1067,6 +1067,11 @@ func (ctx *Context) inKey(text, keysym string, mods int) int {
 	ctx.KeyHeld = keysym
 	ctx.Interaction++
 	ctx.keyTaken = false
+	if ctx.Modal == nil && len(ctx.Popups) > 0 {
+		if pl := PopupPlaceOf(ctx.Popups[len(ctx.Popups)-1]); pl != nil && pl.CaptureKeys {
+			return ctx.popupKey(&e)
+		}
+	}
 	// Fall back to the node under the pointer if a rebuild removed the hovered widget.
 	start := ctx.Hover
 	if start == nil {
@@ -1166,7 +1171,23 @@ func (n *Base) nodeKey(e *InputEvent) bool {
 func (ctx *Context) wheelTarget(x, y int) *Base {
 	target := ctx.hitAll(x, y)
 	if target == nil {
-		target = ctx.viewport.deepest(ctx.Root, x, y)
+		return ctx.viewport.deepest(ctx.Root, x, y)
+	}
+
+	return target
+}
+
+func wheelStart(target *Base, x, y int) *Base {
+	// An ancestor listening for raw events can mask padding inside a scrollable child.
+	if target != nil && target.EventsEnabled() && target.Meta.Flags&ClsInteractive == 0 {
+		for n := range deepest(target, x, y).Lineage() {
+			if n == target {
+				break
+			}
+			if _, ok := n.Widget.(WheelHandler); ok && n.Enabled() {
+				return n
+			}
+		}
 	}
 
 	return target
@@ -1188,24 +1209,23 @@ func (ctx *Context) pointerTarget(x, y int) *Base {
 func (ctx *Context) inWheel(x, y, mods, delta int, dx, dy float32, pixels bool) int {
 	ctx.HideTooltip()
 	target := ctx.wheelTarget(x, y)
+	start := wheelStart(target, x, y)
 	if ctx.Grab.Has(CapPointerGrab) {
-		target = ctx.Grab
+		start, target = ctx.Grab, ctx.Grab
 	}
 	var handled int
 
-	for n := range target.Lineage() {
+	for n := range start.Lineage() {
 		if !n.Enabled() {
 			continue
+		}
+		if n != start {
+			target = nil
 		}
 		e := ctx.makeEvent(n, x, y, mods)
 		e.Delta = delta
 		if n.Has(CapPreciseWheel) {
-			e.WheelX, e.WheelY = dx, dy
-			if pixels {
-				notch := 2 * float32(Unit())
-				e.WheelX, e.WheelY = dx/notch, dy/notch
-			}
-			if offerWheel(n, target, e) {
+			if offerPrecise(n, target, e, dx, dy, pixels) {
 				return 1
 			}
 			continue
@@ -1238,6 +1258,16 @@ func (ctx *Context) inWheel(x, y, mods, delta int, dx, dy float32, pixels bool) 
 	return handled | Btoi(consumed)
 }
 
+func offerPrecise(n, target *Base, e InputEvent, dx, dy float32, pixels bool) bool {
+	e.WheelX, e.WheelY = dx, dy
+	if pixels {
+		notch := 2 * float32(Unit())
+		e.WheelX, e.WheelY = dx/notch, dy/notch
+	}
+
+	return offerWheel(n, target, e)
+}
+
 func offerStep(n, target *Base, e InputEvent, distance float32, pixels bool) bool {
 	if pixels {
 		e.WheelY = distance
@@ -1247,8 +1277,10 @@ func offerStep(n, target *Base, e InputEvent, distance float32, pixels bool) boo
 }
 
 func offerWheel(n, target *Base, e InputEvent) bool {
-	if n == target {
-		nodeEvent(n, EvWheel, e.Mods, &e)
+	if target != nil {
+		raw := e
+		raw.Lx, raw.Ly = e.X-target.X, e.Y-target.Y
+		nodeEvent(target, EvWheel, raw.Mods, &raw)
 	}
 	if handler, ok := n.Widget.(WheelHandler); ok {
 		return handler.Wheel(&e) != 0

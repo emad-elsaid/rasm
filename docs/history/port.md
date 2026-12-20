@@ -30,7 +30,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/image/cache.c`, `loader.c`, `draw.c` (node images) + `anim.c`'s public player | `kit/image.go`, `kit/widgets/image/widget.go` | **done** (synchronous loader substitution; GIF/animated WebP player; "image" class is a plugin) |
 | `kit/intern/image/video.c`, `play.c` (video player, clock state machine, "video" node class) | `kit/media.go`, `kit/play.go`, `kit/widgets/video/widget.go` | **done** (silent H.264 MP4 via govid; synchronous decode with one frame ahead, in-memory source; "video" class is a plugin) |
 | `kit/intern/audio/sound.c` (sound player API) | `kit/media.go` | **done** (API/state machine; no audio device, reports unsupported) |
-| `kit/intern/shell/shell.c`, `shell_off.c` (tray, notify, progress, recent files, app id, callbacks) | `kit/shell/shell.go` | **done** (API/bookkeeping; no desktop transport, tray/notify/progress unsupported) |
+| `kit/intern/shell/shell.c`, `shell_off.c` (tray, notify, progress, recent files, app id, callbacks) | `kit/shell` | [Desktop transports and availability](../guide/hosts.md#desktop-shell) |
 | `gpu/intern/gpu_fonts.c` (font folder index, by-name lookup, script groups) | `gpu/fonts_index.go`, `gpu/fonts_fallback.go`, `gpu/text.go` | **done** (per-process index, no disk cache) |
 | `gpu/include/GPU_backend_sink.h` | `gpu/sink.go` | **done** |
 | `gpu/intern/gpu_null.c` primitive conversion + `gpu_raster.c`'s `r->gpu` instance branches | `gpu/stream.go` (emission, `SoftwareBackend`) | **done** (consumed by the presenters in `gpu/backends/{gl,vulkan,webgl}`) |
@@ -57,7 +57,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | `kit/intern/kit_widgets.c` (text, search, hotkey) | `kit/widgets/{text,search,hotkey}` | **done** (plugin) |
 | `kit/intern/kit_widgets.c` (dropdown, enum, popover, menubutton, menubar) | `kit/widgets/{dropdown,enum,popover,menubutton,menubar}` | **done** (plugin; internal `popover_panel` lives in `kit/widgets/popoverpanel/widget.go`) |
 | `kit/intern/kit_widgets.c` (swatch) | `kit/widgets/swatch/widget.go` | **done** (plugin; opens the picker directly) |
-| `kit/intern/kit_color.c` (color picker popup, HSV wheel/square/strips, tabs/sliders/hex/alpha, eyedropper) | `kit/widgets/{colorpicker,eyedropper,hsvcircle,hsvsquare,huestrip,valuestrip}` | **done** (shared `ParseHex`/`CAtoi`/`OutlineRect` in `kit/color_util.go`)  |
+| `kit/intern/kit_color.c` (color picker popup, HSV wheel/square/strips, tabs/sliders/hex/alpha, eyedropper) | `kit/widgets/{colorpicker,eyedropper,hsvcircle,hsvsquare,huestrip,valuestrip}` | **done** (shared `ParseHex`/`OutlineRect` in `kit/color_util.go`)  |
 | `kit/intern/kit_color.c` (color ramp band, curve mapping, normal ball, histogram) | `kit/widgets/{ramp,curve,normal,histogram}` | **done** |
 | `kit/intern/kit_widgets.c` (meter) | `kit/widgets/meter/widget.go` | **done** (plugin) |
 | `kit/intern/kit_regions.c` (sidebar category tabs, rotated labels, area header) | `kit/widgets/{sidebar,areaheader}` | **done** |
@@ -104,7 +104,7 @@ From the upstream tree (2026-12-06, shallow clone):
 | n/a (Go addition) | `kit/widgets/{graphnode,nodeeditor}` | **done** (graph nodes and node editor) |
 | n/a (Go addition) | `kit/widgets/{menu,menubar,menubutton}` | **done** (menu items, bars, popups) |
 | n/a (Go addition) | `kit/widgets/screen` | **done** (screens, areas, regions) |
-| n/a (Go addition) | `kit/widgets/{image,video}` | **done** (per-widget `fs.FS` for images, videos and posters; custom image cache keys include a content digest) |
+| n/a (Go addition) | `kit/widgets/{image,video}` | **done** (`fs.FS` for images, `io.ReadSeeker` for video; custom image cache keys include a content digest) |
 | n/a (Go addition) | `kit/widgets/{idselector,pathfield}` | **done** (ID selector and path field) |
 | n/a (Go addition) | `kit/widgets/{popover,colorpicker}` | **done** (popover and color picker) |
 | n/a (Go addition) | `gpu/backend.go`, `kit/surface.go` | **done** (renderer/surface seams) |
@@ -122,7 +122,7 @@ One line per difference: what changed, why.
 - **5** `Raster.View` copies the struct; slices stay shared.
 - **6** No `view_size`; callers declare `gpu.Raster`.
 - **7** Gradient equality uses array `!=`; differs only for ±0/NaN.
-- **8** `fminf`/`fmaxf`/`absf` match C libm; NaN pixelsize falls back to 1.
+- **8** `absf` matches C libm; NaN pixelsize falls back to 1.
 - **9** Counted buffers become slices (`pts[:n]`); `Triangles`/`Points` truncate a short color array where C would overread, other mismatches panic.
 - **10** Pixmap union split into `PX []uint32` and `NV12 []byte`.
 - **11** blenlib boilerplate is Go-native: mutex, map, slice, goroutine, GC.
@@ -168,7 +168,7 @@ One line per difference: what changed, why.
 - **86** `Host` is an interface with `NoHost` as the headless default and `HostFuncs` as a function adapter. `Host.After(delay, f)` takes a `time.Duration` and returns a `Timer` whose `Stop` cancels the callback. `Context.TooltipTimeout()` fires a due tooltip in tests.
 - **87** `Region.WinRct` and `Screen.Rect` use `kit.Rect`, with max-exclusive bounds and methods for intersection, union, translation and resizing.
 - **88** `kit.Color` is RGBA in 0..1 implementing `color.Color` (plus `NRGBA`, `ColorOf`, `WithAlpha`). Typed setters (`SetColor`, `SetBG`, `SetTextColorF`, `SetValueColor`) take it. `ColorField.Color` keeps its `[4]float32` layout.
-- **89** Int clamps use the `min`/`max` builtins. Sorting uses `slices.SortFunc`/`SortStableFunc` with `cmp.Compare`/`cmp.Or`. `kit` float min/max also uses the builtins (NaN propagates); `gpu` keeps `fminf`/`fmaxf` for C libm's NaN-ignoring semantics, covered by `TestFminf`.
+- **89** Integer and floating-point comparisons use the `min`/`max` builtins (NaN propagates). Sorting uses `slices.SortFunc`/`SortStableFunc` with `cmp.Compare`/`cmp.Or`.
 - **94** Process-wide settings are immutable snapshots: `activeTheme` (copy-on-write, `atomic.Pointer[Theme]`), scale/font/shadow (`atomic.Pointer[runtimeSettings]`), the theme generation, theme name/mode, the default text shadow and the animations flag are atomics. `SetTheme`/`SetScale`/`SetFont*` publish and wake; each context adopts the theme in its own `Layout`/`Render` (`adoptTheme`), and `themeChanged` no longer writes other contexts' fields. `TestContext_Render/ConcurrentSettingsChanges` renders while flipping theme/scale/font/shadow under `-race`.
 - **93** Failures are errors. `host.NewWindow` returns `(kit.HostWindow, error)`, `app.App.Open`/`Run`/`RunFor` return errors, `filebrowser.FileDialog` returns one too (`ErrNoHost` when no display), `imbuf.Decode`/`DecodeFrame`/`DecodeFit`/`LoadFile`/`OpenAnim` return `(*T, error)` with `ErrUnsupportedFormat`/`ErrDecode`/`ErrBadDimensions`/`ErrNoFrame`/`ErrNotAnimation`, `core.ParseExpr` returns `(*Expr, error)` (`ErrInvalidExpression` + offset), `AddFont` returns `ErrBadFont`, `SetTheme` returns `ErrUnknownTheme`, `ThemeLoad*` wraps with `%w` (`ErrBadTheme`, `os` errors preserved), and `RecentSearchesSave/Load` return errors. `Probe`/`EvalNumber`/`ParseHex` stay `(T, bool)`: invalid user input is a normal state, not a failure.
 - **92** Each raster owns its sink. `gpu/imbuf` provides image loading and methods on `ImBuf` for pixel access and conversion.
@@ -205,7 +205,7 @@ One line per difference: what changed, why.
 
 - **53** GPU presenters are delivered (WebGL 98, native GL 100, Vulkan 101); mesh textures and the per-glyph text atlas are in. The remaining GPU-side pieces are effects/passes and the `gpu_null` recording API.
 - **54** Video supports silent H.264 MP4; sound has no audio device.
-- **55** No shell transports; bookkeeping only (`ShellFeatures()` is 0).
+- **55** `ShellFeatures()` reports desktop capabilities separately from the in-memory recent list.
 - **56** No XI2 delivery (xgb limitation); `Window.Touch` seam; other hosts deferred.
 - **97** Browser host (`kit/host/wasm`): canvas `ImageData` present, rAF frames, DOM input; no pointer warp, IME overlay, taskbar progress or window id. Details: `docs/guide/presenter-notes.md`.
 - **99** Native Wayland host (`kit/host/wayland`): hand-written protocol parts where the pinned client fails; popups draw in-window; Vulkan presents zero-copy through `zwp_linux_dmabuf_v1` (async-probed buffers, device-matched modifiers; falls back to readback, then software; `BUI_WAYLAND_DMABUF=0`). Details: `docs/guide/presenter-notes.md`.
@@ -269,4 +269,3 @@ Port order from AGENTS.md. Phases 1–10 are done, as are the widget plugin spli
 | 9 | widget constructors | all components, screens, media, motion, editors/templates | editor factories, dict icons |
 | 10 | GPU seam | `stream.go` + `SoftwareBackend`, parity tests, WebGL presenter, native GL presenter (H1 headless + H2 EGL-on-X11), Vulkan presenter (H3: offscreen readback, X11 swapchain, Wayland dmabuf zero-copy presentation with readback fallback, per-glyph text atlas, textured meshes, batching, opt-in validation) | explicit sync (`wp_linux_drm_syncobj`) instead of the fence wait |
 | 11 | widget plugin split | 13 widget packages with typed constructors, composite imports, recording backend, badge example, renderer/surface seams, `Opt.Apply` | image/media cache and custom-theme runtime remain in the kernel (see the Wave 8 status in `audits/2026-12-11.md`) |
-

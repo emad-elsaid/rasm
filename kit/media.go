@@ -4,6 +4,7 @@ package kit
 
 import (
 	"errors"
+	"io"
 	"io/fs"
 	"math"
 	"sync"
@@ -47,6 +48,7 @@ type Video struct {
 	texKey      uint64
 	err         error
 	source      string
+	reader      io.ReadSeeker
 	fsys        fs.FS
 	poster      imageFile
 	viewMu      sync.Mutex
@@ -57,11 +59,8 @@ type Video struct {
 	finished    bool
 	seeking     bool
 	loop        bool
-	controls    bool
 	muted       bool
 	effects     bool
-	scrubbing   bool
-	resume      bool
 
 	pts      time.Duration
 	duration time.Duration
@@ -92,6 +91,15 @@ func NewVideoFS(fsys fs.FS, src string) *Video {
 		volume: 1,
 		state:  VideoLoading,
 	}
+}
+
+// NewVideoReader borrows a seekable MP4 source for the player's lifetime without closing it.
+func NewVideoReader(src io.ReadSeeker) *Video {
+	if src == nil {
+		return nil
+	}
+
+	return &Video{reader: src, rate: 1, volume: 1, state: VideoLoading}
 }
 
 // VideoBackends lists the available video decoders and formats.
@@ -181,15 +189,6 @@ func (v *Video) SetPoster(src string) {
 		v.poster = newImageFile(v.fsys, src)
 		v.damage()
 	}
-}
-
-// SetControls sets the visibility of the playback controls.
-func (v *Video) SetControls(on bool) {
-	if v == nil {
-		return
-	}
-	v.controls = on
-	v.changed()
 }
 
 // State returns the playback state or VideoError for a nil player.
@@ -349,28 +348,6 @@ func (n *VideoData) Video() *Video {
 	}
 
 	return n.ref.video
-}
-
-// ControlsOn reports whether playback controls are enabled.
-func (v *Video) ControlsOn() bool {
-	return v != nil && v.controls
-}
-
-// Scrubbing reports whether a seek drag is active and playback should resume afterward.
-func (v *Video) Scrubbing() (scrubbing, resume bool) {
-	if v == nil {
-		return false, false
-	}
-
-	return v.scrubbing, v.resume
-}
-
-// SetScrubbing records the seek drag state and whether to resume playback on release.
-func (v *Video) SetScrubbing(scrubbing, resume bool) {
-	if v != nil {
-		v.scrubbing = scrubbing
-		v.resume = resume
-	}
 }
 
 func (v *Video) frameSize(c *ImageCache) (int, int, bool) {

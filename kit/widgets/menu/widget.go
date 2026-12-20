@@ -25,6 +25,7 @@ type Menu struct {
 	title    string
 	current  string
 	query    string
+	palette  bool
 	fromRow  int // the parent menu's row that opened this submenu
 	offsets  []int
 	scroll   int
@@ -137,7 +138,13 @@ func (n *Menu) Measure(rd *kit.Renderer) (int, int) {
 		h = kit.RendererOf(n).Unit() // "No results found"
 	}
 
-	return int(w) + 2*menuPad(n), max(h, kit.RendererOf(n).Unit()) + menuTitleH(n) + 2*menuPad(n)
+	width := int(w) + 2*menuPad(n)
+	if n.palette {
+		width = 24 * rd.Unit()
+		h = min(h, 12*rd.Unit())
+	}
+
+	return width, max(h, kit.RendererOf(n).Unit()) + menuTitleH(n) + 2*menuPad(n)
 }
 
 func menuChildRow(n *Menu) int {
@@ -279,7 +286,9 @@ func menuFilter(n *Menu) {
 		}
 	}
 	n.Hot = -1
-	if n.query != "" && len(n.filtered) > 0 {
+	if n.palette {
+		menuStep(n, 1)
+	} else if n.query != "" && len(n.filtered) > 0 {
 		n.Hot = 0
 	}
 	kit.Relayout(n)

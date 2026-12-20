@@ -1,23 +1,15 @@
-// Shell bookkeeping and its unsupported tray/notify/progress boundary.
 // SPDX-License-Identifier: GPL-3.0-or-later
 package shell
 
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/bui-go/kit"
 
 	"github.com/stretchr/testify/require"
 )
-
-func TestShellFeatures(t *testing.T) {
-	require.Zero(t, ShellFeatures())
-	require.Zero(t, ShellFeatures()&ShellFeatureTray)
-	require.Zero(t, ShellFeatures()&ShellFeatureNotify)
-	require.Zero(t, ShellFeatures()&ShellFeatureProgress)
-	require.Zero(t, ShellFeatures()&ShellFeatureRecent)
-}
 
 func TestShellAppID(t *testing.T) {
 	t.Cleanup(func() { shellState.appID = "" })
@@ -62,24 +54,38 @@ func TestShellSetCallbacks(t *testing.T) {
 }
 
 func TestTraySetIcon(t *testing.T) {
-	require.Nil(t, NewTray("icon.png", "tooltip"))
+	_, err := NewTray(kit.NoHost{}, "icon.png", "tooltip")
+	require.Error(t, err)
 
 	require.False(t, TraySetIcon(nil, "icon.png"))
 	require.False(t, TraySetTooltip(nil, "tooltip"))
 	require.False(t, TraySetMenu(nil, []kit.MenuItem{{Text: "Open"}}))
 
-	// The method bookkeeping exists for a host that grows a transport later.
 	tray := &Tray{}
 	require.False(t, TraySetIcon(tray, "icon.png"))
-	require.Equal(t, "icon.png", tray.icon)
 	require.False(t, TraySetTooltip(tray, "tooltip"))
-	require.Equal(t, "tooltip", tray.tooltip)
 	require.False(t, TraySetMenu(tray, []kit.MenuItem{{Text: "Open"}, {Text: "-"}}))
-	require.Len(t, tray.menu, 2)
-	kit.MenuSpecFree(tray.menu)
 
-	require.Zero(t, ShellNotify("title", "body", ""))
 	require.Zero(t, ShellNotify("", "", ""))
+}
+
+func TestTray_Close(t *testing.T) {
+	var next func()
+	tray := &Tray{owner: kit.HostFuncs{AfterFunc: func(_ time.Duration, f func()) kit.Timer {
+		next = f
+
+		return nil
+	}}}
+	ShellSetCallbacks(
+		&ShellCallbacks{Emit: func(any, *Tray, int, any, float64, float64) { t.Error("notification after close") }},
+	)
+	t.Cleanup(func() { ShellSetCallbacks(nil) })
+	tray.selectItem(kit.MenuItem{Enabled: 1, Text: "Quit", Fn: func(any) { tray.Close() }})
+	require.NotNil(t, next)
+	next()
+	next = nil
+	tray.enqueue(func() { t.Error("scheduled after close") })
+	require.Nil(t, next)
 }
 
 func TestRecentFiles(t *testing.T) {
@@ -89,14 +95,14 @@ func TestRecentFiles(t *testing.T) {
 	require.Zero(t, ShellAddRecent(""))
 	require.Empty(t, RecentFiles())
 
-	require.Zero(t, ShellAddRecent("/tmp/a"), "the system list is unsupported")
+	remember("/tmp/a")
 	require.Equal(t, []string{"/tmp/a"}, RecentFiles())
 
-	require.Zero(t, ShellAddRecent("/tmp/b"))
+	remember("/tmp/b")
 	require.Equal(t, []string{"/tmp/b", "/tmp/a"}, RecentFiles())
 
 	// A duplicate moves to the front instead of appearing twice.
-	ShellAddRecent("/tmp/a")
+	remember("/tmp/a")
 	require.Equal(t, []string{"/tmp/a", "/tmp/b"}, RecentFiles())
 	count := 0
 
@@ -108,7 +114,7 @@ func TestRecentFiles(t *testing.T) {
 	require.Equal(t, 1, count)
 
 	for i := range MaxRecentFiles + 3 {
-		ShellAddRecent(fmt.Sprintf("/tmp/%d", i))
+		remember(fmt.Sprintf("/tmp/%d", i))
 	}
 	got := RecentFiles()
 	require.Len(t, got, MaxRecentFiles)
@@ -120,7 +126,7 @@ func TestRecentFiles(t *testing.T) {
 
 	SetRecentLimit(0)
 	t.Cleanup(func() { SetRecentLimit(MaxRecentFiles) })
-	ShellAddRecent("/tmp/unbounded")
+	remember("/tmp/unbounded")
 	require.Len(t, RecentFiles(), MaxRecentFiles+1)
 	SetRecentLimit(1)
 	require.Equal(t, []string{"/tmp/unbounded"}, RecentFiles())

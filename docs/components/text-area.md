@@ -16,16 +16,16 @@ A multi-line text editor.
 
 ## Examples
 
-### Basic notes editor
+### Three-row text area
 
-Uses the default editor height.
+Edit the two lines of delivery instructions. Press Enter to add another line.
 
 ::: example text-area
 :::
 
-### Taller editor
+### Eight-row text area
 
-Sets an explicit six-line natural height.
+The default height is eight rows, leaving room to extend this shot list.
 
 ::: example text-area alternate
 :::

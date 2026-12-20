@@ -338,7 +338,6 @@ func TestImagePoll(t *testing.T) {
 		ImageExit()
 		defer ImageExit()
 		SetImageBudget(1 << 20)
-		SetImageThreads(0)
 		SetImageNotify(nil, nil)
 
 		path := writeCachePNG(t, 8, 8)

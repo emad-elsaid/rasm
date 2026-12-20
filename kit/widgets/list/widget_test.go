@@ -103,6 +103,8 @@ func TestNew(t *testing.T) {
 		require.InDelta(t, 3, l.Value, 0)
 		require.Equal(t, 1, ctx.Wheel(100, 60, 1, 0))
 		require.Equal(t, 0, l.Scroll)
+		ctx.ScrollPx(100, 60, -1, -5, 0)
+		require.Equal(t, 1, l.Scroll)
 		l.Scroll = 0
 		require.Equal(t, 1, ctx.Wheel(100, 60, 1, kit.Ctrl))
 		require.InDelta(t, 2, l.Value, 0)

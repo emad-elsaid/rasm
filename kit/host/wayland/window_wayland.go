@@ -18,6 +18,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host/selection"
+	"github.com/emad-elsaid/bui-go/kit/internal/desktop"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/rajveermalviya/go-wayland/wayland/cursor"
 	"github.com/rajveermalviya/go-wayland/wayland/stable/viewporter"
@@ -51,6 +52,7 @@ type Contact struct {
 
 // Window manages a Wayland surface and its frame state.
 type Window struct {
+	job   desktop.Job
 	host  *hostState
 	ctx   *kit.Context
 	prev  kit.Host
@@ -155,6 +157,7 @@ type hostState struct {
 	pinchScale float64
 
 	dataManager  *wl.DataDeviceManager
+	dataActions  bool
 	dataDevice   *dataDevice
 	offer        *wl.DataOffer
 	pendingOffer *wl.DataOffer
@@ -533,6 +536,7 @@ func (h *hostState) closeWindow(win *Window) {
 	}
 	win.open = false
 	win.mu.Unlock()
+	win.job.Close()
 	if win.pointerLock != nil {
 		win.ctx.Cancel(0)
 	}
@@ -1253,9 +1257,9 @@ func (w *Window) RequestFrame(vsync bool) {
 	w.host.signal()
 }
 
-// SetProgress returns false because this host lacks taskbar progress support.
-func (w *Window) SetProgress(int, float32) bool {
-	return false
+// SetProgress updates the open window's desktop job on the UI loop.
+func (w *Window) SetProgress(state int, value float32) bool {
+	return w.IsOpen() && w.job.Set(state, value)
 }
 
 // -- the loop --
@@ -1845,11 +1849,12 @@ func (h *hostState) bindInputGlobal(name uint32, iface string, version uint32, b
 		obj := wl.NewSeat(h.display.Context())
 		bind(obj, iface, min(version, 5))
 		h.seat = obj
-		h.setupSeat()
+		h.setupSeat(version)
 	case "wl_data_device_manager":
 		obj := wl.NewDataDeviceManager(h.display.Context())
 		bind(obj, iface, min(version, 3)) // set_actions needs v3
 		h.dataManager = obj
+		h.dataActions = version >= 3
 	case "zwp_text_input_manager_v3":
 		obj := textinput.NewTextInputManager(h.display.Context())
 		bind(obj, iface, min(version, 1))

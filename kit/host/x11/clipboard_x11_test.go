@@ -61,6 +61,17 @@ func TestClipBudget(t *testing.T) {
 func TestClipRequest_Accept(t *testing.T) {
 	const incr = 99
 	header := &xproto.GetPropertyReply{Type: incr, Format: 32, Value: []byte{3, 0, 0, 0}}
+	t.Run("binary image", func(t *testing.T) {
+		chunk := &xproto.GetPropertyReply{Type: 7, Format: 8, Value: []byte{0xff, 0, 0x89}}
+		req := &clipRequest{target: 7, image: true, budget: 3}
+		require.False(t, req.accept(chunk, incr))
+		require.Equal(t, chunk.Value, []byte(req.text))
+		req = &clipRequest{target: 7, image: true, budget: 3}
+		require.True(t, req.accept(header, incr))
+		require.True(t, req.accept(chunk, incr))
+		require.False(t, req.accept(&xproto.GetPropertyReply{Type: 7, Format: 8}, incr))
+		require.Equal(t, chunk.Value, []byte(req.text))
+	})
 	t.Run("unknown size", func(t *testing.T) {
 		req := &clipRequest{budget: 3}
 		require.True(t, req.accept(&xproto.GetPropertyReply{Type: incr, Format: 32}, incr))

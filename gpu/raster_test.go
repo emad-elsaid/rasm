@@ -23,15 +23,6 @@ func TestBlend(t *testing.T) {
 	require.Equal(t, uint32(0x00FF0000), blend(0x0000FF00, 0x00FF0000, 256, false))
 }
 
-func TestFminf(t *testing.T) {
-	nan := float32(math.NaN())
-	// A single NaN leaves the other operand unchanged.
-	require.Equal(t, float32(2), fminf(nan, 2))
-	require.Equal(t, float32(2), fminf(2, nan))
-	require.Equal(t, float32(2), fmaxf(nan, 2))
-	require.Equal(t, float32(2), fmaxf(2, nan))
-}
-
 func TestPaintFrom(t *testing.T) {
 	p := paintFrom(0, [4]float32{1, 0, 0, 1})
 	require.Equal(t, uint32(0x00FF0000), p.rgb)

@@ -6,6 +6,8 @@ import (
 	"strings"
 	"unsafe"
 
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/host/hostutil"
 	"golang.org/x/sys/windows"
 )
 
@@ -45,6 +47,37 @@ func (w *Window) ClipGet() (string, bool) {
 	_, _, _ = copyMemory.Call(uintptr(unsafe.Pointer(&buf[0])), ptr, size&^1)
 
 	return strings.ReplaceAll(windows.UTF16ToString(buf), "\r\n", "\n"), true
+}
+
+// ClipImage reads the registered PNG clipboard format, excluding bitmap-only offers.
+func (w *Window) ClipImage() (kit.ClipboardImage, bool) {
+	if !w.active() {
+		return kit.ClipboardImage{}, false
+	}
+	name, _ := windows.UTF16PtrFromString("PNG")
+	format, _, _ := user.NewProc("RegisterClipboardFormatW").Call(uintptr(unsafe.Pointer(name)))
+	if format == 0 {
+		return kit.ClipboardImage{}, false
+	}
+	ok, _, _ := openClipboard.Call(w.hwnd)
+	if ok == 0 {
+		return kit.ClipboardImage{}, false
+	}
+	defer func() { _, _, _ = closeClipboard.Call() }()
+	h, _, _ := user.NewProc("GetClipboardData").Call(format)
+	size, _, _ := kernel.NewProc("GlobalSize").Call(h)
+	if size == 0 || size > uintptr(hostutil.ClipboardBudget()) {
+		return kit.ClipboardImage{}, false
+	}
+	ptr, _, _ := globalLock.Call(h)
+	if ptr == 0 {
+		return kit.ClipboardImage{}, false
+	}
+	defer func() { _, _, _ = globalUnlock.Call(h) }()
+	data := make([]byte, size)
+	_, _, _ = copyMemory.Call(uintptr(unsafe.Pointer(&data[0])), ptr, size)
+
+	return kit.ClipboardImage{MIME: "image/png", Data: data}, true
 }
 
 // ClipSet publishes a NUL-terminated Unicode string to the system clipboard.

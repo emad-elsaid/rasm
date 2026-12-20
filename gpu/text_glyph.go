@@ -12,11 +12,6 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-// TextNative reports whether the built-in software text engine is available.
-func TextNative() bool {
-	return true
-}
-
 // TextGeneration identifies the font state for which prepared runs remain valid.
 func TextGeneration() uint {
 	return uint(gTextGen.Load())

@@ -25,6 +25,7 @@ func boundaries(p string) []string {
 		"internal/colorfield",
 		"internal/orderedjson",
 		"internal/videoclip",
+		"kit/internal/desktop",
 		"kit/internal/themeregistry":
 		return []string{}
 	case "gpu":
@@ -54,7 +55,11 @@ func boundaries(p string) []string {
 		return []string{"kit", "gpu", "kit/host", "kit/a11y", "kit/widgets/"}
 	case "kit/inspector":
 		return []string{"kit", "gpu", "kit/widgets/"}
-	case "kit/shell", "kit/a11y":
+	case "kit/shell":
+		return []string{"kit", "kit/internal/desktop"}
+	case "kit/host/x11", "kit/host/wayland", "kit/host/win32", "kit/host/cocoa":
+		return []string{"kit", "core", "gpu", "gpu/backends/", "kit/host/", "kit/internal/desktop"}
+	case "kit/a11y":
 		return []string{"kit"}
 	}
 

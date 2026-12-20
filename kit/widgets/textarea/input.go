@@ -87,6 +87,9 @@ func (w *Textarea) Drag(e *kit.InputEvent) int {
 
 // Wheel scrolls three lines per step and returns zero if the view stays put.
 func (w *Textarea) Wheel(e *kit.InputEvent) int {
+	if kit.EvShift(e) {
+		return 0
+	}
 	t := taSync(kit.RendererOf(w), w)
 	ns := kit.ClampI(t.scroll-3*e.Delta, 0, max(0, t.nlines-visibleLines(w)))
 	if ns != t.scroll {
@@ -224,16 +227,53 @@ func taAfterKey(rd *kit.Renderer, n *Textarea, keepX, edited bool) {
 	n.see(t.caret)
 }
 
+func (w *Textarea) actionKey(ctx *kit.Context, e *kit.InputEvent) bool {
+	mods := e.Mods & (kit.Shift | kit.Ctrl | kit.Alt)
+	if w.onSubmit != nil && mods == w.submitMods &&
+		(kit.KeysymIs(e.Keysym, "Return") || kit.KeysymIs(e.Keysym, "KP_Enter")) {
+		if !ctx.ImeComposing() {
+			w.onSubmit(w.TextValue())
+		}
+
+		return true
+	}
+
+	return false
+}
+
+func (w *Textarea) paste(ctx *kit.Context) {
+	var text string
+	if w.onPasteImage != nil && ctx.HasImageClipboard() {
+		if img, ok := ctx.ClipboardImage(); ok {
+			w.onPasteImage(img)
+
+			return
+		}
+		var ok bool
+		text, ok = ctx.Host.ClipGet()
+		if !ok {
+			return
+		}
+	} else {
+		text = ctx.ClipboardGet()
+	}
+	rd := kit.RendererOf(w)
+	taReplaceSelection(rd, w, text)
+	taAfterKey(rd, w, false, true)
+}
+
 // Key handles navigation, clipboard commands and edits while focused.
 func (w *Textarea) Key(e *kit.InputEvent) int {
 	ctx := w.Ctx()
 	if ctx == nil || ctx.Focus != &w.Base || !w.Enabled() {
 		return 0
 	}
+	if w.actionKey(ctx, e) {
+		return 1
+	}
 	rd := kit.RendererOf(w)
 	t := taSync(rd, w)
-	ks := e.Keysym
-	ctrl := kit.EvCtrl(e)
+	ks, ctrl := e.Keysym, kit.EvCtrl(e)
 	edited, keepX := false, false
 
 	switch {
@@ -254,9 +294,9 @@ func (w *Textarea) Key(e *kit.InputEvent) int {
 			}
 		}
 	case ctrl && kit.KeysymIs(ks, "v"):
-		// Even an empty paste records undo and clears the selection.
-		taReplaceSelection(rd, w, ctx.ClipboardGet())
-		edited = true
+		w.paste(ctx)
+
+		return 1
 
 	case kit.KeysymIs(ks, "BackSpace"), kit.KeysymIs(ks, "Delete"):
 		edited = taDeleteKey(rd, w, e)

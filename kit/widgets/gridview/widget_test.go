@@ -103,6 +103,8 @@ func TestGridview_Wheel(t *testing.T) {
 		require.Equal(t, 1, g.Scroll)
 		require.Equal(t, 1, ctx.Wheel(100, 100, 1, 0))
 		require.Equal(t, 0, g.Scroll)
+		ctx.ScrollPx(100, 100, -1, -5, 0)
+		require.Equal(t, 1, g.Scroll)
 		require.Equal(t, 1, ctx.Wheel(100, 100, 1, kit.Ctrl))
 		require.InDelta(t, 1, g.Value, 0)
 	})

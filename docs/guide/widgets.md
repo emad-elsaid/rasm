@@ -13,6 +13,8 @@ so nil means “use the default” and zero remains an explicit value.
 
 ## Text and actions
 
+- [Documents and developer tools](/reference/components#documents-and-developer-tools)
+- [Streaming chat](/guide/chat)
 - [Label](/components/label)
 - [Button](/components/button)
 - [IconButton](/components/icon-button)

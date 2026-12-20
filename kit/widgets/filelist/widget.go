@@ -522,6 +522,9 @@ func (w *Filelist) Leave() int {
 
 // Wheel scrolls two rows per step and returns zero at a blocked edge.
 func (w *Filelist) Wheel(e *kit.InputEvent) int {
+	if kit.EvShift(e) {
+		return 0
+	}
 	l := fbListLayout(kit.RendererOf(w), w)
 	ns := kit.ClampI(w.Scroll-e.Delta*l.itemH*fbWheelRows, 0, fbMaxScroll(w, &l))
 	if ns == w.Scroll {

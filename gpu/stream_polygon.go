@@ -89,8 +89,8 @@ func (r *Raster) streamPolygon(pts [][2]float32, rgba [4]float32) {
 
 	miny, maxy := pts[0][1], pts[0][1]
 	for _, p := range pts[1:] {
-		minx, maxx = fminf(minx, p[0]), fmaxf(maxx, p[0])
-		miny, maxy = fminf(miny, p[1]), fmaxf(maxy, p[1])
+		minx, maxx = min(minx, p[0]), max(maxx, p[0])
+		miny, maxy = min(miny, p[1]), max(maxy, p[1])
 	}
 	if _, _, _, _, ok := r.clipBox(minx, miny, maxx, maxy); !ok {
 		return

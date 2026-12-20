@@ -1,41 +1,66 @@
 # Video
 
-`Video` plays H.264 video in non-fragmented MP4 files using a pure-Go decoder.
-Playback is silent. With controls enabled, press Space to play or pause
-and drag the timeline to seek. A failed load shows the poster if provided.
+`video.New` draws silent H.264 video from a non-fragmented MP4. The widget
+renders only the picture. Put playback buttons or a timeline outside the
+video and call `view.Video().Play()`, `Pause()` or `Seek(t)` from their callbacks.
+
+## Sources and seeking
+
+Pass an `io.ReadSeeker` such as an open `*os.File`, a `*bytes.Reader`, or a
+seekable remote reader. The player checks the size with `Seek(0, io.SeekEnd)`,
+rewinds, and seeks to individual samples during playback. Give each player
+its own cursor. Keep the source open until playback ends and close it yourself.
+
+```go
+file, err := os.Open("movie.mp4")
+if err != nil {
+    return err
+}
+defer file.Close()
+view := video.New(file, video.Opt{Loop: true})
+window := app.NewApp("Video", view)
+defer window.Close()
+return window.Run()
+```
+
+Loading and playback read synchronously. For a URL, download the clip before
+displaying it or provide a cached reader that supports seeking. A plain HTTP
+response body cannot seek. The source limit is 256 MiB. Check
+`view.Video().Err()` for load failures.
 
 ## Attributes
 
 | Attribute | Type | Description |
 |---|---|---|
-| `src` | `string` | Video source path. |
-| `FS` | `fs.FS` | Filesystem for this video and its poster. Nil reads from disk. |
+| `src` | `io.ReadSeeker` | Borrowed source; `nil` leaves the surface empty. |
 | `Autoplay` | `*bool` | Nil defaults to true; false pauses after load. |
 | `Loop` | `bool` | Configure looping. |
 | `Muted` | `bool` | Configure muted audio. |
 | `Volume` | `*float64` | Volume; nil defaults to 1. |
 | `AudioEffects` | `bool` | Configure audio effects. |
-| `Controls` | `bool` | Configure player controls. |
-| `Poster` | `string` | Poster image path. |
+| `Poster` | `string` | Optional fallback image on disk. |
 | `Fit` | `string` | `fill`, `contain` (default), `cover`, `none`, `scale-down`. |
 | `OnState` | `func(int)` | Called when player state changes. |
 | `OnEnded` | `func()` | Called when state reports ended. |
 
 ## Examples
 
-### Playback and controls
+### Embedded video
 
-This example loops an embedded clip. `videoclip.Files` is an `embed.FS`
-containing `sample.mp4`. By default, the player reads files from disk (up to 256 MiB).
+This example loops an embedded clip using a seekable in-memory reader.
 
 ::: example video
 :::
 
-### Remote video
+### Remote video only
 
-Press Play to watch [MDN’s CC0 sample](https://interactive-examples.mdn.mozilla.net/media/cc0-videos/friday.mp4).
-The example downloads the MP4 into an in-memory filesystem before playback
-and falls back to the embedded clip if the download fails. It starts paused with `Fit: "cover"`.
+This example downloads [MDN’s `friday.mp4`](https://interactive-examples.mdn.mozilla.net/media/cc0-videos/friday.mp4)
+over HTTPS, then loops the downloaded bytes from memory. If the download or
+initial decoding fails, the canvas shows an error instead of playing the embedded clip.
 
 ::: example video alternate
+:::
+
+::: details Download helper
+<<< @/examples/video/main.go#download
 :::

@@ -74,7 +74,7 @@ func drawnPixels(r *gpu.Raster) int {
 func TestScrollLaneW(t *testing.T) {
 	t.Run("ScrollViewLane", func(t *testing.T) {
 		const w, h = 300, 200
-		bar := scrollBarWFor(testRD)
+		bar := BarWidth(testRD)
 
 		tests := []struct {
 			name           string
@@ -124,7 +124,7 @@ func TestScrollLaneW(t *testing.T) {
 
 	t.Run("ScrollViewLaneStableWhenSqueezed", func(t *testing.T) {
 		const w, h = 300, 200
-		bar := scrollBarWFor(testRD)
+		bar := BarWidth(testRD)
 		sc, kid := newWrapProbe(t, h, w, h-20, h+80)
 
 		// previously squeezed under the lane: text wrapped and overflowed
@@ -148,7 +148,7 @@ func TestScrollLaneW(t *testing.T) {
 
 	t.Run("ScrollViewLaneShrinksIntoScroll", func(t *testing.T) {
 		const w, h = 400, 200
-		bar := scrollBarWFor(testRD)
+		bar := BarWidth(testRD)
 		sc, kid := newWrapProbe(t, h, 300, h-20, h+80)
 
 		settleScroll(sc, w, h)
@@ -175,7 +175,7 @@ func TestScrollMax(t *testing.T) {
 	// The scroll range must include the extra height caused by wrapping beside the scrollbar.
 	t.Run("ScrollViewSqueezedBottomReachable", func(t *testing.T) {
 		const row = 10
-		bar := scrollBarWFor(testRD)
+		bar := BarWidth(testRD)
 
 		tests := []struct {
 			name        string

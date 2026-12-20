@@ -118,6 +118,18 @@ func (w *Textarea) selectionGeometry(rd *kit.Renderer, selected bool) {
 	}
 }
 
+// CaretRect returns the unclipped caret in window pixels, including scroll and IME offsets.
+func (w *Textarea) CaretRect() kit.Rect {
+	rd := kit.RendererOf(w)
+	t := taSync(rd, w)
+	lh := taLineH(w)
+	y := w.Y + taIns(w, 0) + (taLineOf(t, t.caret)-t.scroll)*lh
+	x := float32(w.X+taIns(w, 3)) + taCaretX(rd, t, t.caret) + rd.ImeCaretOffset(&t.ime, false)
+	width := max(1, kit.IRound(0.1*float32(rd.Unit())))
+
+	return kit.R(int(kit.FloorF(x)), y, width, lh)
+}
+
 // Draw paints visible lines, selection, caret and IME composition.
 func (w *Textarea) Draw(rd *kit.Renderer) {
 	t := taSync(rd, w)
@@ -136,6 +148,7 @@ func (w *Textarea) Draw(rd *kit.Renderer) {
 
 	x0 := float32(w.X + taIns(w, 3))
 	w.selectionGeometry(rd, focused && sel)
+	caretLine := taLineOf(t, t.caret)
 
 	for line := t.scroll; line < t.nlines; line++ {
 		y := top + (line-t.scroll)*lh
@@ -154,19 +167,17 @@ func (w *Textarea) Draw(rd *kit.Renderer) {
 			rd.Fill(sx, float32(y), sw, float32(lh), rd.Theme.Selection)
 		}
 		lr := kit.R(w.X, y, w.W, lh)
-		if focused && len(t.ime.Text) > 0 && t.caret >= la && t.caret <= lb {
+		if focused && len(t.ime.Text) > 0 && line == caretLine {
 			taDrawCaretLine(rd, w, la, lb, x0, &lr, colors.Text)
 		} else {
 			taDrawLineSpans(rd, t, la, lb, x0, &lr, colors.Text)
 		}
-		if focused && t.caret >= la && t.caret <= lb {
-			caret := kit.ClampI(t.caret, la, t.len)
-			cx := x0 + rd.TextWidth(t.text[la:caret], false) + rd.ImeCaretOffset(&t.ime, false)
-			rd.Fill(kit.FloorF(cx), float32(y)+1, max(1, kit.FloorF(0.1*float32(rd.Unit())+0.5)),
+		if focused && line == caretLine {
+			c := w.CaretRect()
+			rd.Fill(float32(c.Xmin), float32(y)+1, float32(c.W()),
 				float32(lh)-2, rd.Theme.Cursor)
 			kit.ImeSetCandidate(&t.ime, w.X, y+lh+1) // the caret line's lower edge
-			kit.ImeSetCaret(&t.ime, int(kit.FloorF(cx)), y,
-				max(1, int(kit.FloorF(0.1*float32(rd.Unit())+0.5))), lh)
+			kit.ImeSetCaret(&t.ime, c.Xmin, c.Ymin, c.W(), c.H())
 		}
 	}
 	rd.ClipPop()

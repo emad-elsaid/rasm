@@ -219,10 +219,10 @@ func (s *SoftwareBackend) triangle(a, b, c vec2, ca, cb, cc [4]float32) {
 		cb, cc = cc, cb
 		area = -area
 	}
-	minx := int(floorf(fminf(a[0], fminf(b[0], c[0]))))
-	miny := int(floorf(fminf(a[1], fminf(b[1], c[1]))))
-	maxx := int(ceilf(fmaxf(a[0], fmaxf(b[0], c[0]))))
-	maxy := int(ceilf(fmaxf(a[1], fmaxf(b[1], c[1]))))
+	minx := int(floorf(min(a[0], b[0], c[0])))
+	miny := int(floorf(min(a[1], b[1], c[1])))
+	maxx := int(ceilf(max(a[0], b[0], c[0])))
+	maxy := int(ceilf(max(a[1], b[1], c[1])))
 	x0, x1 := clampi(minx, t.cx0, t.cx1), clampi(maxx, t.cx0, t.cx1)
 	y0, y1 := clampi(miny, t.cy0, t.cy1), clampi(maxy, t.cy0, t.cy1)
 	if x0 >= x1 || y0 >= y1 {
@@ -303,7 +303,7 @@ func (s *SoftwareBackend) composite() {
 		c[1] = a.col[4*i+1] / aw
 		c[2] = a.col[4*i+2] / aw
 		c[3] = aw / sumCov // the weight-averaged straight alpha
-		cov := fminf(sumCov, 1)
+		cov := min(sumCov, 1)
 		putCov(&pixels[i], paintFrom(keepAlpha(keep), c), cov, keep)
 	}
 }

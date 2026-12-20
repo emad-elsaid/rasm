@@ -6,13 +6,55 @@ package wayland
 
 import (
 	"io"
+	"net"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
+	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/unix"
 )
+
+func TestWindow_ClipImage(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "display")
+	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
+	require.NoError(t, err)
+	defer func() { _ = listener.Close() }()
+	display, err := wl.Connect(path)
+	require.NoError(t, err)
+	defer func() { _ = display.Context().Close() }()
+	conn, err := listener.AcceptUnix()
+	require.NoError(t, err)
+	defer func() { _ = conn.Close() }()
+	require.NoError(t, conn.SetDeadline(time.Now().Add(time.Second)))
+	offer := wl.NewDataOffer(display.Context())
+	host := &hostState{offer: offer}
+	win := &Window{host: host}
+	host.acceptMime(offer, "text/plain")
+	_, ok := win.ClipImage()
+	require.False(t, ok)
+	host.acceptMime(offer, "image/png")
+	got := make(chan []byte, 1)
+	go func() {
+		img, _ := win.ClipImage()
+		got <- img.Data
+	}()
+	msg, control := make([]byte, 256), make([]byte, unix.CmsgSpace(4))
+	n, oob, _, _, err := conn.ReadMsgUnix(msg, control)
+	require.NoError(t, err)
+	require.Equal(t, encodeString(offer.ID(), 1, "image/png"), msg[:n])
+	rights, err := unix.ParseSocketControlMessage(control[:oob])
+	require.NoError(t, err)
+	require.Len(t, rights, 1)
+	fds, err := unix.ParseUnixRights(&rights[0])
+	require.NoError(t, err)
+	require.Len(t, fds, 1)
+	data := "\x89PNG\r\n\x1a\n\xff\x00"
+	writeAll(fds[0], data)
+	require.Equal(t, []byte(data), <-got)
+}
 
 func TestSendAsync(t *testing.T) {
 	var p [2]int

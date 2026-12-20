@@ -68,36 +68,6 @@ func clampf(v, lo, hi float32) float32 {
 	return v
 }
 
-// fminf returns the smaller value, ignoring a single NaN.
-func fminf(a, b float32) float32 {
-	if a < b {
-		return a
-	}
-	if b < a {
-		return b
-	}
-	if a == a { // a is not NaN
-		return a
-	}
-
-	return b
-}
-
-// fmaxf returns the larger value, ignoring a single NaN.
-func fmaxf(a, b float32) float32 {
-	if a > b {
-		return a
-	}
-	if b > a {
-		return b
-	}
-	if a == a { // a is not NaN
-		return a
-	}
-
-	return b
-}
-
 func absf(a float32) float32 {
 	return float32(math.Abs(float64(a)))
 }
@@ -424,14 +394,14 @@ func roundEdges(row []uint32, x0, x1, sa, sb int, cx, bx, qy, rad float32, p pai
 		qx := absf(float32(px)+0.5-cx) - bx
 		var d float32
 		if qx <= 0 && qy <= 0 {
-			d = fmaxf(qx, qy) - rad
+			d = max(qx, qy) - rad
 			if d <= -0.5 {
 				row[px] = p.over(row[px], int(p.a), keep)
 				continue
 			}
 		} else {
-			mx, my := fmaxf(qx, 0), fmaxf(qy, 0)
-			d = sqrtf(mx*mx+my*my) + fminf(fmaxf(qx, qy), 0) - rad
+			mx, my := max(qx, 0), max(qy, 0)
+			d = sqrtf(mx*mx+my*my) + min(max(qx, qy), 0) - rad
 		}
 		putCov(&row[px], p, clampf(0.5-d, 0, 1), keep)
 	}
@@ -481,7 +451,7 @@ func sdWidgetBox(sx, sy, cx, cy, hw, hh, rad float32, corners int) float32 {
 	}
 	qx, qy := absf(px)-(hw-rr), absf(py)-(hh-rr)
 	if qx <= 0 || qy <= 0 {
-		return fmaxf(qx, qy) - rr
+		return max(qx, qy) - rr
 	}
 
 	return sqrtf(qx*qx+qy*qy) - rr
@@ -610,7 +580,7 @@ func (inks widgetPaint) baseSpan(row []uint32, sy, cy, hh, hhi, px1 float32, kee
 	pIn, pOut, pEmb := inks.inner, inks.outline, inks.emboss
 	ay := absf(sy - cy)
 	co := clampf(0.5-(ay-hh), 0, 1)
-	ci := fminf(co, clampf(0.5-(ay-hhi), 0, 1))
+	ci := min(co, clampf(0.5-(ay-hhi), 0, 1))
 	ec := float32(0)
 	if inks.hasEmboss && sy > cy {
 		ec = clampf(0.5-(absf(sy-px1-cy)-hh), 0, 1) - co
@@ -653,7 +623,7 @@ func (p *WidgetBase) paintInterior(dst *uint32, sx, sy, px1, ci float32, pIn pai
 
 	pi := pIn
 	if gradient && p.ShadeHorizontal {
-		t := clampf((sx-(x+px1))/fmaxf(1, w-2*px1), 0, 1)
+		t := clampf((sx-(x+px1))/max(1, w-2*px1), 0, 1)
 		pi = p.shade(t, keep)
 	}
 	putCov(dst, pi, ci, keep)
@@ -689,7 +659,7 @@ func (p *WidgetBase) baseEdges(
 		}
 
 		di := inner.distance(sx, sy)
-		ci := fminf(co, clampf(0.5-di, 0, 1))
+		ci := min(co, clampf(0.5-di, 0, 1))
 		if inks.hasInner && ci > 0 {
 			p.paintInterior(&row[px], sx, sy, px1, ci, inks.inner, gradient, keep)
 		}
@@ -734,8 +704,8 @@ func shadowGauss(px, py, hw, hh, corner, sigma float32) float32 {
 
 	y, v := start+dy*0.5, float32(0)
 	for i := 0; i < 4; i, y = i+1, y+dy {
-		delta := fminf(hh-corner-absf(py-y), 0)
-		curved := hw - corner + sqrtf(fmaxf(0, corner*corner-delta*delta))
+		delta := min(hh-corner-absf(py-y), 0)
+		curved := hw - corner + sqrtf(max(0, corner*corner-delta*delta))
 		along := 0.5 * (erfApprox((px+curved)*k) - erfApprox((px-curved)*k))
 		v += along * expf(-(y*y)/(2*sigma*sigma)) * norm
 	}
@@ -773,7 +743,7 @@ func (r *Raster) BoxShadow(
 
 		return
 	}
-	r.shadowKeep(shape, radius, box, boxRadius, fmaxf(sigma, 0), true, rgba, 1, r.alpha != 0)
+	r.shadowKeep(shape, radius, box, boxRadius, max(sigma, 0), true, rgba, 1, r.alpha != 0)
 }
 
 // polySubsamples is the vertical supersampling of Polygon.
@@ -808,7 +778,7 @@ func polygonSample(pts [][2]float32, xs, cov []float32, sy, subW float32, x0, x1
 	slices.Sort(xs[:nx])
 	// even-odd spans with fractional horizontal coverage at the ends
 	for k := 0; k+1 < nx; k += 2 {
-		a, b := fmaxf(xs[k], float32(x0)), fminf(xs[k+1], float32(x1))
+		a, b := max(xs[k], float32(x0)), min(xs[k+1], float32(x1))
 		if b <= a {
 			continue
 		}
@@ -869,7 +839,7 @@ func (r *Raster) Points(co [][2]float32, col [][4]float32, size float32) {
 		co = co[:len(col)]
 	}
 
-	rad := fmaxf(0.5, size*0.5)
+	rad := max(0.5, size*0.5)
 	for i := range co {
 		r.Circle(co[i][0], co[i][1], rad, 0, col[i])
 	}
@@ -970,7 +940,7 @@ func (r *Raster) fillRectKeep(x, y, w, h float32, rgba [4]float32, keep bool) {
 
 	fx0, fx1, fy0, fy1 := x, x+w, y, y+h
 	for py := y0; py < y1; py++ {
-		cy := fminf(fy1, float32(py)+1) - fmaxf(fy0, float32(py))
+		cy := min(fy1, float32(py)+1) - max(fy0, float32(py))
 		if cy <= 0 {
 			continue
 		}
@@ -980,7 +950,7 @@ func (r *Raster) fillRectKeep(x, y, w, h float32, rgba [4]float32, keep bool) {
 
 		ix1 := clampi(int(floorf(fx1)), x0, x1)
 		for px := x0; px < ix0 && px < x1; px++ {
-			cx := fminf(fx1, float32(px)+1) - fmaxf(fx0, float32(px))
+			cx := min(fx1, float32(px)+1) - max(fx0, float32(px))
 			putCov(&row[px], p, cx*cy, keep)
 		}
 		factor := 256
@@ -992,7 +962,7 @@ func (r *Raster) fillRectKeep(x, y, w, h float32, rgba [4]float32, keep bool) {
 		// the leading loop already covered it (ix1 < ix0)
 		from := max(ix1, ix0)
 		for px := from; px < x1; px++ {
-			cx := fminf(fx1, float32(px)+1) - fmaxf(fx0, float32(px))
+			cx := min(fx1, float32(px)+1) - max(fx0, float32(px))
 			putCov(&row[px], p, cx*cy, keep)
 		}
 	}
@@ -1003,7 +973,7 @@ func (r *Raster) roundRectKeep(x, y, w, h, radius float32, rgba [4]float32, keep
 		return
 	}
 	hw, hh := w*0.5, h*0.5
-	rad := fminf(radius, fminf(hw, hh))
+	rad := min(radius, hw, hh)
 	if rad <= 0.25 {
 		r.fillRectKeep(x, y, w, h, rgba, keep)
 
@@ -1053,7 +1023,7 @@ func (r *Raster) circleKeep(cx, cy, radius, lineWidth float32, rgba [4]float32, 
 	if radius <= 0 {
 		return
 	}
-	ext := radius + fmaxf(lineWidth, 0) + 1
+	ext := radius + max(lineWidth, 0) + 1
 	x0, y0, x1, y1, ok := r.clipBox(cx-ext, cy-ext, cx+ext, cy+ext)
 	if !ok {
 		return
@@ -1087,14 +1057,14 @@ func (r *Raster) lineKeep(x1, y1, x2, y2, width float32, rgba [4]float32, keep b
 		width = 1
 	}
 	if y1 == y2 {
-		xa, xb := fminf(x1, x2), fmaxf(x1, x2)
-		r.fillRectKeep(xa, y1-(width-1)*0.5, fmaxf(xb-xa, 1), width, rgba, keep)
+		xa, xb := min(x1, x2), max(x1, x2)
+		r.fillRectKeep(xa, y1-(width-1)*0.5, max(xb-xa, 1), width, rgba, keep)
 
 		return
 	}
 	if x1 == x2 {
-		ya, yb := fminf(y1, y2), fmaxf(y1, y2)
-		r.fillRectKeep(x1-(width-1)*0.5, ya, width, fmaxf(yb-ya, 1), rgba, keep)
+		ya, yb := min(y1, y2), max(y1, y2)
+		r.fillRectKeep(x1-(width-1)*0.5, ya, width, max(yb-ya, 1), rgba, keep)
 
 		return
 	}
@@ -1102,8 +1072,8 @@ func (r *Raster) lineKeep(x1, y1, x2, y2, width float32, rgba [4]float32, keep b
 	ax, ay, bx, by := x1+0.5, y1+0.5, x2+0.5, y2+0.5
 	hw := width * 0.5
 	ix0, iy0, ix1, iy1, ok := r.clipBox(
-		fminf(ax, bx)-hw-1, fminf(ay, by)-hw-1,
-		fmaxf(ax, bx)+hw+1, fmaxf(ay, by)+hw+1)
+		min(ax, bx)-hw-1, min(ay, by)-hw-1,
+		max(ax, bx)+hw+1, max(ay, by)+hw+1)
 	if !ok {
 		return
 	}
@@ -1135,11 +1105,11 @@ func (r *Raster) widgetKeep(x, y, w, h, radius float32, corners int,
 		return
 	}
 	hw, hh := w*0.5, h*0.5
-	rad := clampf(radius, 0, fminf(hw, hh))
+	rad := clampf(radius, 0, min(hw, hh))
 	cx, cy := x+hw, y+hh
 	ow := float32(0)
 	if outline != nil {
-		ow = fmaxf(outlineWidth, 0)
+		ow = max(outlineWidth, 0)
 	}
 	hasEmboss := emboss != nil && emboss[3] > 0
 	emb := float32(1)
@@ -1198,9 +1168,9 @@ func (r *Raster) widgetBaseKeep(p *WidgetBase, keep bool) {
 	}
 
 	hw, hh, cx, cy := w*0.5, h*0.5, x+w*0.5, y+h*0.5
-	rad := clampf(p.Rad, 0, fminf(hw, hh))
+	rad := clampf(p.Rad, 0, min(hw, hh))
 	hwi, hhi := hw-px1, hh-px1
-	radi := clampf(p.Radi, 0, fmaxf(0, fminf(hwi, hhi)))
+	radi := clampf(p.Radi, 0, max(0, min(hwi, hhi)))
 
 	hasInner := p.Inner1[3] > 0 || p.Inner2[3] > 0 || p.AlphaChecker
 	hasOutline := p.Outline[3] > 0
@@ -1226,7 +1196,7 @@ func (r *Raster) widgetBaseKeep(p *WidgetBase, keep bool) {
 	}
 
 	// columns farther than this from the edges never see a corner
-	cornerw := fmaxf(rad, radi) + px1 + 1
+	cornerw := max(rad, radi) + px1 + 1
 	ma := clampi(int(ceilf(x+cornerw-0.5)), x0, x1)
 
 	mb := clampi(int(floorf(x+w-cornerw-0.5))+1, ma, x1)
@@ -1235,7 +1205,7 @@ func (r *Raster) widgetBaseKeep(p *WidgetBase, keep bool) {
 		row := r.row(py)
 		sy := float32(py) + 0.5
 		if gradient && !p.ShadeHorizontal {
-			t := clampf((sy-(y+px1))/fmaxf(1, h-2*px1), 0, 1)
+			t := clampf((sy-(y+px1))/max(1, h-2*px1), 0, 1)
 			inks.inner = p.shade(t, keep)
 		}
 
@@ -1263,7 +1233,7 @@ func (r *Raster) ellipseKeep(cx, cy, rx, ry, lineWidth float32, rgba [4]float32,
 
 		return
 	}
-	ext := fmaxf(lineWidth, 0) + 1
+	ext := max(lineWidth, 0) + 1
 	x0, y0, x1, y1, ok := r.clipBox(cx-rx-ext, cy-ry-ext, cx+rx+ext, cy+ry+ext)
 	if !ok {
 		return
@@ -1284,7 +1254,7 @@ func (r *Raster) ellipseKeep(cx, cy, rx, ry, lineWidth float32, rgba [4]float32,
 			k := sqrtf(dx*dx + dy*dy)
 			gx, gy := dx/rx, dy/ry
 			g := sqrtf(gx*gx + gy*gy)
-			d := -fminf(rx, ry)
+			d := -min(rx, ry)
 			if g > 0 {
 				d = (k - 1) * k / g
 			}
@@ -1325,10 +1295,10 @@ func (r *Raster) shadowKeep(
 		return
 	}
 	hw, hh, cx, cy := w*0.5, h*0.5, x+w*0.5, y+h*0.5
-	rad = clampf(rad, 0, fminf(hw, hh))
-	bhw, bhh := fmaxf(box[2], 0)*0.5, fmaxf(box[3], 0)*0.5
+	rad = clampf(rad, 0, min(hw, hh))
+	bhw, bhh := max(box[2], 0)*0.5, max(box[3], 0)*0.5
 	bcx, bcy := box[0]+bhw, box[1]+bhh
-	brad = clampf(brad, 0, fminf(bhw, bhh))
+	brad = clampf(brad, 0, min(bhw, bhh))
 	p := paintFrom(keepAlpha(keep), rgba)
 	hard := gauss && size < 0.25
 
@@ -1372,10 +1342,10 @@ func (r *Raster) polygonKeep(pts [][2]float32, rgba [4]float32, keep bool) {
 
 	miny, maxy := pts[0][1], pts[0][1]
 	for i := 1; i < n; i++ {
-		minx = fminf(minx, pts[i][0])
-		maxx = fmaxf(maxx, pts[i][0])
-		miny = fminf(miny, pts[i][1])
-		maxy = fmaxf(maxy, pts[i][1])
+		minx = min(minx, pts[i][0])
+		maxx = max(maxx, pts[i][0])
+		miny = min(miny, pts[i][1])
+		maxy = max(maxy, pts[i][1])
 	}
 	x0, y0, x1, y1, ok := r.clipBox(minx, miny, maxx, maxy)
 	if !ok {
@@ -1415,7 +1385,7 @@ func (r *Raster) polygonKeep(pts [][2]float32, rgba [4]float32, keep bool) {
 
 		row := r.row(py)
 		for x := range span {
-			putCov(&row[x0+x], p, fminf(cov[x], 1), keep)
+			putCov(&row[x0+x], p, min(cov[x], 1), keep)
 		}
 	}
 }
@@ -1440,8 +1410,8 @@ func (r *Raster) colorTriangle(v [3][2]float32, c [3][4]float32, keep bool) {
 		area = -area
 	}
 	x0, y0, x1, y1, ok := r.clipBox(
-		fminf(v[0][0], fminf(v[1][0], v[2][0])), fminf(v[0][1], fminf(v[1][1], v[2][1])),
-		fmaxf(v[0][0], fmaxf(v[1][0], v[2][0])), fmaxf(v[0][1], fmaxf(v[1][1], v[2][1])))
+		min(v[0][0], v[1][0], v[2][0]), min(v[0][1], v[1][1], v[2][1]),
+		max(v[0][0], v[1][0], v[2][0]), max(v[0][1], v[1][1], v[2][1]))
 	if !ok {
 		return
 	}

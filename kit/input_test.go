@@ -590,6 +590,16 @@ func TestContext_Wheel(t *testing.T) {
 
 		ctx.Wheel(150, 100, 1, 0) // no interactive node: the container scrolls
 		require.Equal(t, 1, scrolled)
+
+		raw := 0
+		root.SetEvents(true)
+		On(root, Handlers{Wheel: func(Widget, float64, int) { raw++ }})
+		ctx.ScrollPx(150, 100, 0, -3, 0)
+		require.Equal(t, 2, scrolled)
+		require.Equal(t, 1, raw)
+		ctx.SetScrollPhase(ScrollEnd)
+		ctx.ScrollPx(150, 100, 0, 0, 0)
+		require.Equal(t, 2, raw)
 	})
 }
 

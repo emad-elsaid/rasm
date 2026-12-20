@@ -1,0 +1,214 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Command chat demonstrates a streaming conversation with an offline provider.
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/bui-go/kit/widgets/autocomplete"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/markdown"
+	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
+	"github.com/emad-elsaid/bui-go/kit/widgets/richtext"
+	"github.com/emad-elsaid/bui-go/kit/widgets/row"
+	"github.com/emad-elsaid/bui-go/kit/widgets/virtuallist"
+)
+
+type block struct {
+	text string
+	user bool
+}
+
+type chat struct {
+	app     *app.App
+	history *virtuallist.VirtualList
+	prompt  *autocomplete.Autocomplete
+	action  *button.Button
+	latest  *markdown.Markdown
+	blocks  []block
+	cancel  func()
+}
+
+func main() {
+	c := newChat()
+	defer c.app.Close()
+	defer c.stop()
+	if err := c.app.Run(); err != nil {
+		log.Print(err)
+	}
+}
+
+func newChat() *chat {
+	c := &chat{blocks: []block{
+		{text: "### Offline chat\nSend a message for a sample Go response, or try `/table` or `/long`."},
+	}}
+	c.history = virtuallist.New(len(c.blocks), c.message, virtuallist.Opt{
+		Fill: true, FollowEnd: true, Estimate: 80,
+	})
+	c.prompt = autocomplete.New("", autocomplete.Opt{Rows: 2, OnSubmit: c.send, Suggest: suggest})
+	c.prompt.SetGrow(true)
+	c.prompt.SetMaxHeight(160)
+	c.action = button.New("Send", button.Opt{OnClick: func() {
+		if c.cancel != nil {
+			c.stop()
+
+			return
+		}
+		c.send(c.prompt.TextValue())
+	}})
+	header := row.New(row.Opt{},
+		label.New("Simulated provider", label.Opt{Bold: true}),
+		button.New("Commands   Ctrl+Shift+P", button.Opt{OnClick: c.commands}),
+	)
+	footer := row.New(row.Opt{},
+		label.New("Enter to send · Shift+Enter for a new line", label.Opt{Muted: true}),
+		c.action,
+	)
+	c.app = app.NewAppWith("Chat", [2]int{780, 680}, app.AppOpts{}, header, c.history, c.prompt, footer)
+
+	c.app.Root.SetEvents(true)
+	kit.On(c.app.Root, kit.Handlers{Key: func(_ kit.Widget, _, key string, mods int) {
+		if kit.ComboMatches("ctrl+shift+p", mods, key) {
+			c.app.Ctx.KeyTaken()
+			c.commands()
+		}
+	}})
+	c.app.Ctx.FocusNode(c.prompt)
+
+	return c
+}
+
+func (c *chat) message(i int) kit.Widget {
+	b := c.blocks[i]
+	if b.user {
+		return richtext.New([]richtext.Run{
+			{Text: "You\n", Bold: true}, {Text: b.text + "\n"},
+		}, richtext.Opt{})
+	}
+
+	doc := markdown.New(b.text, markdown.Opt{})
+	if i == len(c.blocks)-1 {
+		c.latest = doc
+	}
+
+	return doc
+}
+
+func (c *chat) commands() {
+	menu.OpenPalette(c.app.Ctx, []menu.MenuItem{
+		{Text: "Jump to latest", OnClick: c.history.ScrollToEnd},
+		{Text: "Stop response", Disabled: c.cancel == nil, OnClick: c.stop},
+		{Text: "Load 10,000 older messages", OnClick: c.prepend},
+		{Text: "Clear conversation", OnClick: func() {
+			c.stop()
+			c.blocks = []block{{text: "### New conversation"}}
+			c.history.SetCount(1)
+			c.history.Refresh(0)
+		}},
+	})
+}
+
+func (c *chat) prepend() {
+	older := make([]block, 10000, 10000+len(c.blocks))
+	for i := range older {
+		older[i] = block{text: fmt.Sprintf("Earlier message %d\n", i+1), user: i%2 == 0}
+	}
+	c.blocks = append(older, c.blocks...)
+	c.history.Prepend(len(older))
+}
+
+func (c *chat) send(prompt string) {
+	prompt = strings.TrimSpace(prompt)
+	if prompt == "" || c.cancel != nil {
+		return
+	}
+	c.prompt.SetTextValue("")
+	c.blocks = append(c.blocks, block{text: prompt, user: true}, block{text: "### Assistant\n"})
+	c.history.SetCount(len(c.blocks))
+	c.history.ScrollToEnd()
+	c.action.SetText("Stop")
+	c.latest = nil
+	c.cancel = stream(c.app.Ctx.Host, reply(prompt), c.selecting, func(batch string, done bool) {
+		if batch != "" {
+			c.appendBatch(batch)
+		}
+		if done {
+			c.cancel = nil
+			c.action.SetText("Send")
+		}
+	})
+}
+
+func (c *chat) selecting() bool {
+	ctx := c.app.Ctx
+	if c.latest == nil || ctx.Focus == nil || !ctx.Focus.IsWithin(&c.latest.Base) {
+		return false
+	}
+	text, ok := ctx.Focus.Widget.(*richtext.Richtext)
+
+	return ctx.Grab != nil || ok && text.SelectedText() != ""
+}
+
+// The simulated provider uses blank lines only between independent Markdown blocks.
+func (c *chat) appendBatch(batch string) {
+	i := len(c.blocks) - 1
+	parts := strings.Split(c.blocks[i].text+batch, "\n\n")
+	c.blocks[i].text = parts[0]
+	c.history.Refresh(i)
+
+	for _, part := range parts[1:] {
+		c.blocks = append(c.blocks, block{text: part})
+	}
+	c.history.SetCount(len(c.blocks))
+}
+
+func (c *chat) stop() {
+	if c.cancel != nil {
+		c.cancel()
+		c.cancel = nil
+		c.action.SetText("Send")
+	}
+}
+
+func suggest(trigger rune, query string) []string {
+	if trigger != '/' {
+		return nil
+	}
+	var matches []string
+
+	for _, name := range []string{"code", "table", "long"} {
+		if query != name && strings.HasPrefix(name, query) {
+			matches = append(matches, name)
+		}
+	}
+
+	return matches
+}
+
+func reply(prompt string) string {
+	switch prompt {
+	case "/table":
+		return "| Stage | Owner |\n| --- | --- |\n| Generate tokens | Worker |\n| Render messages | UI loop |"
+	case "/long":
+		var paragraphs [40]string
+
+		for i := range paragraphs {
+			paragraphs[i] = fmt.Sprintf(
+				"**%02d** · Scroll up to pause following. Use the command palette to jump back.",
+				i+1,
+			)
+		}
+
+		return strings.Join(paragraphs[:], "\n\n")
+	default:
+		return fmt.Sprintf("Your prompt contains **%d words**. This demo passes text through a channel:\n\n"+
+			"```go\ntokens := make(chan string, 32)\ngo generate(reply, tokens, stop)\n```\n\n"+
+			"The UI reads a batch on each timer tick.", len(strings.Fields(prompt)))
+	}
+}

@@ -36,30 +36,6 @@ func ParseHex(s string, alpha float32) ([4]float32, bool) {
 	return out, true
 }
 
-// CAtoi skips leading whitespace and parses a signed decimal prefix, returning zero if no digits follow.
-func CAtoi(s string) int {
-	i := 0
-	for i < len(s) && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r' ||
-		s[i] == '\v' || s[i] == '\f') {
-		i++
-	}
-	sign := 1
-	if i < len(s) && (s[i] == '+' || s[i] == '-') {
-		if s[i] == '-' {
-			sign = -1
-		}
-		i++
-	}
-
-	v := 0
-	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
-		v = v*10 + int(s[i]-'0')
-		i++
-	}
-
-	return sign * v
-}
-
 // OutlineRect draws the theme's regular outline around the node.
 func (rd *Renderer) OutlineRect(n *Base) {
 	wb := gpu.WidgetBase{

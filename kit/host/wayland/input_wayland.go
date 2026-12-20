@@ -176,18 +176,20 @@ func (h *hostState) pointerButton(e wl.PointerButtonEvent) {
 	}
 }
 
-func (h *hostState) pointerAxis(e wl.PointerAxisEvent) {
+func (h *hostState) pointerAxis(dx, dy float64, source wl.PointerAxisSource) {
 	win := h.pointerWin
 	if win == nil {
 		return
 	}
-	// a wheel notch is 10 units; touchpads send smaller steps
-	v := float32(e.Value / 10.0)
-	if e.Axis == uint32(wl.PointerAxisVerticalScroll) {
-		win.ctx.Scroll(int(h.px), int(h.py), 0, -v, h.modsNow()&^kit.Button1)
-	} else {
-		win.ctx.Scroll(int(h.px), int(h.py), v, 0, h.modsNow()&^kit.Button1)
+	x, y, mods := int(h.px), int(h.py), h.modsNow()&^kit.Button1
+	// The compositor applies natural scrolling; kit uses positive Y for scrolling up.
+	if source == wl.PointerAxisSourceFinger || source == wl.PointerAxisSourceContinuous {
+		scale := win.surfacePx(1)
+		win.ctx.ScrollPx(x, y, float32(dx*scale), float32(-dy*scale), mods)
+
+		return
 	}
+	win.ctx.Scroll(x, y, float32(dx/10), float32(-dy/10), mods)
 }
 
 // -- seat: touchpad pinches --
@@ -468,11 +470,12 @@ func (h *hostState) focus(win *Window, active bool) {
 	}
 }
 
-func (h *hostState) setupSeat() {
+func (h *hostState) setupSeat(version uint32) {
 	h.seat.SetCapabilitiesHandler(func(e wl.SeatCapabilitiesEvent) {
 		caps := e.Capabilities
 		if caps&uint32(wl.SeatCapabilityPointer) != 0 && h.pointer == nil {
 			h.pointer = h.newPointer()
+			h.pointer.framed = version >= 5
 			_ = writeIDs(h.seat, 0, h.pointer.ID()) // get_pointer
 			h.pinchAttach()
 		}
@@ -518,14 +521,6 @@ func (h *hostState) acceptMime(offer *wl.DataOffer, mime string) {
 	seen := slices.Contains(h.offerMimes[offer.ID()], mime)
 	if !seen {
 		h.offerMimes[offer.ID()] = append(h.offerMimes[offer.ID()], mime)
-	}
-	if offer != h.pendingOffer || h.offerMime != "" {
-		return
-	}
-
-	switch mime {
-	case "text/plain;charset=utf-8", "UTF8_STRING", "text/plain":
-		h.offerMime = mime
 	}
 }
 
@@ -601,7 +596,6 @@ func (h *hostState) attachOffer(offer *wl.DataOffer) {
 		h.forgetOffer(h.pendingOffer)
 	}
 	h.pendingOffer = offer
-	h.offerMime = ""
 }
 
 // forgetOffer drops an offer and its mime types from the maps, then destroys it.

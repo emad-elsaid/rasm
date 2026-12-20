@@ -2,22 +2,16 @@
 
 package video
 
-import (
-	"io/fs"
-
-	"github.com/emad-elsaid/bui-go/kit"
-)
+import "github.com/emad-elsaid/bui-go/kit"
 
 // Opt configures video playback and fitting.
 type Opt struct {
 	kit.Opt
-	FS           fs.FS
 	Autoplay     *bool // nil enables autoplay
 	Loop         bool
 	Muted        bool
 	Volume       *float64 // nil is 1
 	AudioEffects bool
-	Controls     bool
 	Poster       string
 	Fit          string // fill, contain (default), cover, none, scale-down
 	OnState      func(state int)

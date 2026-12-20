@@ -414,7 +414,7 @@ func TestNewAppWith(t *testing.T) {
 			},
 
 			"image":      func() kit.Widget { return image.New("", image.Opt{}) },
-			"video":      func() kit.Widget { return video.New("", video.Opt{}) },
+			"video":      func() kit.Widget { return video.New(nil, video.Opt{}) },
 			"nodeeditor": func() kit.Widget { return nodeeditor.New(nodeeditor.Opt{}) },
 			"colorramp":  func() kit.Widget { return colorramp.New(nil, colorramp.Opt{}) },
 			"histogram":  func() kit.Widget { return histogram.New([]float64{1, 2}, histogram.Opt{}) },

@@ -5,14 +5,8 @@ package screen
 import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/area"
-	"github.com/emad-elsaid/bui-go/kit/widgets/areaheader"
 	"github.com/emad-elsaid/bui-go/kit/widgets/internal/screenmodel"
 )
-
-// HeaderH returns the scaled default editor header height.
-func HeaderH() int {
-	return areaheader.HeaderH()
-}
 
 // Region holds the geometry and visibility of a child.
 type Region = screenmodel.Region

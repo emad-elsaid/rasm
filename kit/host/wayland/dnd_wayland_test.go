@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/coretest"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
 )
@@ -146,6 +147,27 @@ func TestHostState_DragLeave(t *testing.T) {
 }
 
 func TestHostState_DragDrop(t *testing.T) {
+	t.Run("local paths routed to the editor in device pixels", func(t *testing.T) {
+		var paths []string
+		field := textarea.New("", textarea.Opt{OnDropFiles: func(files []string) { paths = files }})
+		s := coretest.New(column.New(column.Opt{Padding: 20}, field), 400, 300)
+		defer s.Close()
+		s.Frame()
+		h, dev, _ := dndFixture(t)
+		win := h.windows[0]
+		win.SetDragHandler(nil)
+		win.ctx, win.rscale = s.Ctx, 2
+		h.offerMimes[9] = []string{"text/uri-list"}
+		h.dragSource = &wl.DataSource{}
+		h.dragURIs = []string{
+			"file:///tmp/a%20b", "file://localhost/tmp/c", "file:relative",
+			"file://remote/share", "https://example.org/file", "file:///tmp/%00",
+		}
+		dev.Dispatch(1, -1, enterBytes(42, 5, float32(field.X+4)/2, float32(field.Y+4)/2, 9))
+		dev.Dispatch(4, -1, nil)
+		require.Equal(t, []string{"/tmp/a b", "/tmp/c"}, paths)
+	})
+
 	_, d, events := dndFixture(t)
 	d.Dispatch(4, -1, nil)
 	d.Dispatch(3, -1, motionBytes(1, 1))

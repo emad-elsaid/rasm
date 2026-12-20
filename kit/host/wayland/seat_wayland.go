@@ -12,7 +12,10 @@ import (
 
 type pointerProxy struct {
 	wl.BaseProxy
-	h *hostState
+	h      *hostState
+	framed bool
+	source wl.PointerAxisSource
+	dx, dy float64
 }
 
 type keyboardProxy struct {
@@ -69,8 +72,19 @@ func (p *pointerProxy) Dispatch(opcode uint32, fd int, data []byte) {
 		}
 		p.h.post(func() { p.h.pointerButton(e) })
 	case 4: // axis(time, axis, value)
-		e := wl.PointerAxisEvent{Time: wl.Uint32(data[0:]), Axis: wl.Uint32(data[4:]), Value: wl.Fixed(data[8:])}
-		p.h.post(func() { p.h.pointerAxis(e) })
+		switch wl.PointerAxis(wl.Uint32(data[4:])) {
+		case wl.PointerAxisVerticalScroll:
+			p.dy += wl.Fixed(data[8:])
+		case wl.PointerAxisHorizontalScroll:
+			p.dx += wl.Fixed(data[8:])
+		}
+		if !p.framed {
+			p.flushAxis()
+		}
+	case 5: // frame
+		p.flushAxis()
+	case 6: // axis_source
+		p.source = wl.PointerAxisSource(wl.Uint32(data))
 	}
 }
 
@@ -92,6 +106,14 @@ func (p *pointerProxy) SetCursor(serial uint32, surface *wl.Surface, hotspotX, h
 // Release is wl_pointer.release.
 func (p *pointerProxy) Release() error {
 	return writeIDs(p, 1)
+}
+
+func (p *pointerProxy) flushAxis() {
+	dx, dy, source := p.dx, p.dy, p.source
+	p.dx, p.dy, p.source = 0, 0, wl.PointerAxisSourceWheel
+	if dx != 0 || dy != 0 {
+		p.h.post(func() { p.h.pointerAxis(dx, dy, source) })
+	}
 }
 
 func (k *keyboardProxy) Dispatch(opcode uint32, fd int, data []byte) {

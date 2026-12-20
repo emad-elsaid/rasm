@@ -154,8 +154,6 @@ func checkVideoErrorControls(t *testing.T, v *Video) {
 	require.True(t, v.Muted())
 	v.SetAudioEffects(true)
 	require.True(t, v.AudioEffects())
-	v.SetControls(true)
-	require.True(t, v.controls)
 	v.SetPoster("poster.png")
 	require.Equal(t, "poster.png", v.poster.path)
 

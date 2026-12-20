@@ -20,12 +20,14 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu/backends/vulkan"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host/selection"
+	"github.com/emad-elsaid/bui-go/kit/internal/desktop"
 	"github.com/jezek/xgb"
 	"github.com/jezek/xgb/xproto"
 )
 
 type windowAtoms struct {
 	delete, clipboard, utf8, targets, buiSel  xproto.Atom
+	png                                       xproto.Atom
 	incr                                      xproto.Atom
 	wmProtocols, netWmName                    xproto.Atom
 	netWmState, stateAbove                    xproto.Atom
@@ -36,6 +38,7 @@ type windowAtoms struct {
 
 // Window manages an X11 top-level window and its frame loop.
 type Window struct {
+	job    desktop.Job
 	conn   *xgb.Conn
 	setup  *xproto.SetupInfo
 	screen *xproto.ScreenInfo
@@ -220,6 +223,7 @@ func internAtoms(conn *xgb.Conn) (windowAtoms, error) {
 		{"WM_DELETE_WINDOW", &a.delete},
 		{"CLIPBOARD", &a.clipboard},
 		{"UTF8_STRING", &a.utf8},
+		{"image/png", &a.png},
 		{"TARGETS", &a.targets},
 		{"BUI_SELECTION", &a.buiSel},
 		{"INCR", &a.incr},
@@ -461,6 +465,7 @@ func (w *Window) Close() {
 	xid := w.xid
 	w.xid = 0
 	w.mu.Unlock()
+	w.job.Close()
 	// a GPU surface points at the window: drop it first
 	w.gpuTeardown()
 	if xid != 0 {
@@ -661,9 +666,9 @@ func (w *Window) Handle() uint32 {
 	return uint32(w.xid)
 }
 
-// SetProgress returns false because this host lacks taskbar progress support.
+// SetProgress updates the open window's desktop job on the UI loop.
 func (w *Window) SetProgress(state int, value float32) bool {
-	return false
+	return w.IsOpen() && w.job.Set(state, value)
 }
 
 // RenderNow draws an open window immediately, even outside the event loop.

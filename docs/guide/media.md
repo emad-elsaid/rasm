@@ -5,9 +5,13 @@ Component references and runnable examples:
 - [Image](/components/image)
 - [Video](/components/video)
 
-Set `FS` on `image.Opt` or `video.Opt` to read from an `fs.FS`
+Set `FS` on `image.Opt` to read from an `fs.FS`
 such as `embed.FS` or `os.DirFS`. Use paths relative to its root.
-Omit `FS` to use ordinary OS paths. Video posters use the video’s filesystem.
+Omit `FS` to use ordinary OS paths.
+
+Pass an `io.ReadSeeker` to `video.New`, for example an open file or
+`bytes.NewReader(data)` for a downloaded clip. The player borrows the source
+and seeks during playback. Close it after the player is finished.
 
 `kit.IconImage` rasterizes an icon for drawing; ordinary widgets accept icon names directly.
 

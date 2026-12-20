@@ -6,8 +6,11 @@
   "type": "module",
   "scripts": {
     "dev": "vitepress dev .",
-    "prebuild": "npm run examples",
+    "lint": "node .vitepress/lint-components.mjs",
+    "prebuild": "npm run lint && npm run examples",
     "build": "vitepress build .",
+    "postbuild": "npm test",
+    "test": "node .vitepress/test-components.mjs",
     "preview": "vitepress preview .",
     "examples": "go run ../cmd/docsexamples"
   },

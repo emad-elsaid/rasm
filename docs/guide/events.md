@@ -35,6 +35,16 @@ dispatched. Mutating the tree there is safe.
 | GridView | `OnChange(int)`, `OnActivate(int)` |
 | FileBrowser | `OnChange(dir)`, `OnSubmit(paths)` |
 
+## Streaming from a goroutine
+
+A channel transfers data between goroutines. The window loop also needs a
+reason to wake up and read it. The [chat example](/guide/chat) starts a
+`Host.After` timer on the UI goroutine when a response begins. Each callback
+drains a bounded batch without blocking, updates one message and schedules
+the next callback only while the stream is active. The producer can block
+on a full channel without holding up input. Stop cancels the timer and
+signals the producer, including when it is blocked sending.
+
 ## Raw handlers
 
 `kit.On` attaches any subset of the kit's event set:

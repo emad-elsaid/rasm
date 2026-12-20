@@ -9,12 +9,15 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | Component | Go constructor | Purpose |
 |---|---|---|
 | [Label](/components/label) | `label.New(text, opt)` | Static text and optional icon |
+| [Badge](/components/badge) | `badge.New(text, opt)` | Compact status label |
 | [Button](/components/button) | `button.New(text, opt)` | Operator button |
 | [Icon Button](/components/icon-button) | `button.New("", button.Opt{Icon: icon})` | Icon-only button |
 | [Checkbox](/components/checkbox) | `checkbox.New(label, value, opt)` | Checkbox |
+| [Radio](/components/radio) | `radio.New()` | Single-selection button |
 | [Toggle](/components/toggle) | `toggle.New(label, value, opt)` | Toggle switch |
 | [Decorator](/components/decorator) | `decorator.New(value, opt)` | Checkmark without a box |
 | [Number Field](/components/number-field) | `number.New(label, value, opt)` | Floating-point field |
+| [Vector Field](/components/vector-field) | `vectorfield.New(title, value, opt)` | Linked numeric axes |
 | [Number Slider](/components/number-slider) | `slider.New(label, value, opt)` | Numeric slider |
 | [Int](/components/int) | `number.New(label, value, number.Opt{Integer: true})` | Integer field |
 | [Num](/components/num) | `number.New(label, value, opt)` | Integer or floating-point field |
@@ -26,6 +29,11 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | [Enum Row](/components/enum-row) | `enum.New(label, items, value, opt)` | Inline enum buttons |
 | [Color Swatch](/components/color-swatch) | `swatch.New(label, value, opt)` | Compact color field |
 | [Color Picker](/components/color-picker) | `colorpicker.New(swatch)` | Full color picker popup |
+| [Eyedropper](/components/eyedropper) | `eyedropper.New(pick)` | Sample a window pixel |
+| [HSV Circle](/components/hsv-circle) | `hsvcircle.New(picker)` | Hue and saturation wheel |
+| [HSV Square](/components/hsv-square) | `hsvsquare.New(picker)` | Saturation and brightness plane |
+| [Hue Strip](/components/hue-strip) | `huestrip.New(picker)` | Horizontal hue control |
+| [Value Strip](/components/value-strip) | `valuestrip.New(picker)` | Vertical brightness control |
 | [Progress](/components/progress) | `progress.New(value, opt)` | Progress bar |
 | [Meter](/components/meter) | `meter.New(value, opt)` | Threshold meter |
 | [Scrollbar](/components/scrollbar) | `scrollbar.New(opt)` | Standalone scrollbar |
@@ -38,8 +46,10 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | [Row](/components/row) | `row.New(opt, children...)` | Horizontal stack |
 | [Box](/components/box) | `box.New(opt, children...)` | Padded box background |
 | [Grid](/components/grid) | `grid.New(opt, children...)` | Fixed-column grid |
+| [Frame](/components/frame) | `frame.New(children...)` | Pack, grid, or place children |
 | [Split](/components/split) | `split.New(left, right, opt)` | Two panes with proportional widths |
 | [Panel](/components/panel) | `panel.New(title, opt, children...)` | Collapsible panel with a header |
+| [Panel Body](/components/panel-body) | `panelbody.New(children...)` | Lay out panel contents |
 | [Tabs](/components/tabs) | `tabs.New(pages, opt)` | Tabbed pages |
 | [Side Tabs](/components/side-tabs) | `sidetabs.New(pages, opt)` | Icon tab strip for a sidebar |
 | [Sidebar](/components/sidebar) | `sidebar.New(opt, panels...)` | Category tabs and panels |
@@ -47,6 +57,7 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | [Separator](/components/separator) | `separator.New(opt)` | Divider |
 | [Spacer](/components/spacer) | `separator.New(separator.Opt{Factor: new(1.0)})` | Empty space |
 | [Canvas](/components/canvas) | `canvas.New(opt)` | Empty custom-drawing node |
+| [Viewport](/components/viewport) | `viewport.New(opt)` | Embed a rendered scene |
 
 ## Data Views
 
@@ -56,7 +67,26 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | [Tree View](/components/tree-view) | `tree.New(roots, options)` | Outliner tree |
 | [Tree Item](/components/tree-item) | `tree.Item(label, options, children...)` | Tree row |
 | [Grid View](/components/grid-view) | `gridview.New(items, value, options)` | Preview tiles |
+| [File List](/components/file-list) | `filelist.New()` | Sortable directory rows with inline renaming |
+| [File System Menu](/components/file-system-menu) | `fsmenu.New()` | File browser places and bookmarks |
 | [File Browser](/components/file-browser) | `filebrowser.New(directory, options)` | Embedded file browser |
+
+## Documents and developer tools
+
+The [streaming chat guide](/guide/chat) shows how to combine documents, a
+variable-height history, a prompt and a [command palette](/guide/menus#command-palette).
+
+| Component | Go constructor | Purpose |
+|---|---|---|
+| [Rich Text](/components/rich-text) | `richtext.New(runs, opt)` | Selectable styled runs and links |
+| [Markdown](/components/markdown) | `markdown.New(source, opt)` | Formatted Markdown with tables and fenced code |
+| [Virtual List](/components/virtual-list) | `virtuallist.New(count, build, opt)` | Mount rows as they enter a scrolling viewport |
+| [Autocomplete](/components/autocomplete) | `autocomplete.New(value, opt)` | Complete `@` mentions and `/` commands in a multiline field |
+| [Code View](/components/code-view) | `codeview.New(source, opt)` | Read highlighted source with optional line numbers |
+| [Code Editor](/components/code-editor) | `codeeditor.New(source, opt)` | Edit code with callback-driven diagnostics and completion |
+| [Diff View](/components/diff-view) | `diffview.New(patch, opt)` | Review a unified patch in one or two columns |
+| [Disclosure](/components/disclosure) | `disclosure.New(title, opt, children...)` | Expand or collapse a group of widgets |
+| [Log View](/components/log-view) | `logview.New(opt)` | Append and filter ANSI-styled log records |
 
 ## Node Editor
 
@@ -70,7 +100,9 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | Component | Go constructor | Purpose |
 |---|---|---|
 | [Color Ramp](/components/color-ramp) | `colorramp.New(stops, options)` | Gradient ramp editor |
+| [Ramp](/components/ramp) | `ramp.New()` | Editable gradient stops |
 | [Curve Mapping](/components/curve-mapping) | `curvemapping.New(points, options)` | Curve editor |
+| [Curve](/components/curve) | `curve.New()` | Normalized curve editor |
 | [Normal Ball](/components/normal-ball) | `normal.New(label, value, options)` | Normal direction ball |
 | [Histogram](/components/histogram) | `histogram.New(bins, options)` | Histogram display |
 | [ID Selector](/components/id-selector) | `idselector.New(items, value, options)` | Data-block selector |
@@ -85,6 +117,7 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | [Menu Show](/components/menu-show) | `menu.MenuShow(ctx, owner, items, options)` | Open a menu from code |
 | [Pie Menu Show](/components/pie-menu-show) | `pie.PieMenuShow(ctx, items, title, x, y)` | Open a pie menu |
 | [Popover](/components/popover) | `popover.New(text, options, children...)` | Button with a floating body |
+| [Popover Panel](/components/popover-panel) | `popoverpanel.New(owner, body)` | Temporary popup container |
 | [Menu Separator](/components/menu-separator) | `menu.MenuSeparator()` | Separator menu item |
 | [Context Menu](/components/context-menu) | `menu.Bind(ctx)` / `app.NewApp(...)` | Enable context-menu dispatch for a bound context |
 
@@ -93,7 +126,9 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | Component | Go constructor | Purpose |
 |---|---|---|
 | [Screen](/components/screen) | `screen.New(options, areas...)` | Split-area layout |
+| [Screen Modal](/components/screen-modal) | `screenmodal.New(host)` | Interactive split or join preview |
 | [Area](/components/area) | `area.New(editor, body, options, regions...)` | One editor area |
+| [Area Header](/components/area-header) | `areaheader.New(opt, children...)` | Editor toolbar |
 | [Region](/components/region) | `screen.ApplyRegion(node, options)` | Named area region |
 | [Two Area Screen](/components/two-area-screen) | `screen.New(options, first, second)` | Common two-pane screen |
 
@@ -102,7 +137,7 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | Component | Go constructor | Purpose |
 |---|---|---|
 | [Image](/components/image) | `image.New(src, options)` | Image or animated image |
-| [Video](/components/video) | `video.New(src, options)` | Video player and controls |
+| [Video](/components/video) | `video.New(src, options)` | Display video frames from an `io.ReadSeeker` |
 
 ## App and plumbing
 

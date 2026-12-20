@@ -1,24 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Command video plays an embedded video with keyboard and timeline controls.
+// Command video displays embedded and downloaded MP4 clips.
 package main
 
 import (
-	_ "embed"
+	"bytes"
 	"io"
-	"io/fs"
 	"net/http"
-	"testing/fstest"
 	"time"
 
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
 	"github.com/emad-elsaid/bui-go/internal/videoclip"
+	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/widgets/label"
 	"github.com/emad-elsaid/bui-go/kit/widgets/video"
 )
-
-//go:embed poster.png
-var poster []byte
 
 func main() {
 	if example.Alternate() {
@@ -27,27 +23,18 @@ func main() {
 		return
 	}
 	// #region video
-	video := video.New(
-		"sample.mp4",
-		video.Opt{
-			FS:       videoclip.Files,
-			Fill:     true,
-			Loop:     true,
-			Controls: true,
-			Muted:    true,
-			Fit:      "contain",
-		},
-	)
-	status := label.New(
-		"Press Space to play or pause, or drag the timeline to seek.",
-		label.Opt{},
-	)
+	data, err := videoclip.Files.ReadFile("sample.mp4")
+	if err != nil {
+		panic(err)
+	}
+	view := video.New(bytes.NewReader(data), video.Opt{Fill: true, Loop: true})
 	// #endregion video
-	example.Show("Video playback", 640, 400, video, status)
+	example.Show("Video playback", 640, 400, view)
 }
 
+// #region download
 func download(url string) []byte {
-	client := http.Client{Timeout: 1500 * time.Millisecond}
+	client := http.Client{Timeout: 3 * time.Second}
 	resp, err := client.Get(url)
 	if err != nil {
 		return nil
@@ -58,38 +45,31 @@ func download(url string) []byte {
 	}
 	const limit = 2 << 20
 	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
-	if err != nil || len(data) > limit || len(data) < 8 || string(data[4:8]) != "ftyp" {
+	if err != nil || len(data) > limit {
 		return nil
 	}
 
 	return data
 }
 
+// #endregion download
+
 func alternate() {
 	// #region video-alternate
 	const url = "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/friday.mp4"
-	var files fs.FS = videoclip.Files
-	message := "Remote clip unavailable. Press Play for the embedded clip."
-	if clip := download(url); clip != nil {
-		files = fstest.MapFS{
-			"sample.mp4": {Data: clip},
-			"poster.png": {Data: poster},
-		}
-		message = "Press Play to watch the remote clip."
+	data := download(url)
+	if len(data) == 0 {
+		example.Show("Remote video", 640, 400, label.New("Could not download the MDN clip.", label.Opt{}))
+
+		return
 	}
-	video := video.New(
-		"sample.mp4",
-		video.Opt{
-			FS:       files,
-			Fill:     true,
-			Autoplay: new(false),
-			Controls: true,
-			Muted:    true,
-			Poster:   "poster.png",
-			Fit:      "cover",
-		},
-	)
-	status := label.New(message, label.Opt{})
+	view := video.New(bytes.NewReader(data), video.Opt{Fill: true, Loop: true})
+	if view.Video().Err() != nil {
+		example.Show("Remote video", 640, 400, label.New("Could not decode the MDN clip.", label.Opt{}))
+
+		return
+	}
+	view.SetGeometry(kit.Geom{Reqh: 1})
+	example.Show("Remote video", 640, 400, view)
 	// #endregion video-alternate
-	example.Show("Remote video", 640, 400, video, status)
 }

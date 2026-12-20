@@ -255,6 +255,9 @@ func (w *Gridview) Dbl(e *kit.InputEvent) int {
 
 // Wheel scrolls by rows or steps the selection with Ctrl.
 func (w *Gridview) Wheel(e *kit.InputEvent) int {
+	if kit.EvShift(e) {
+		return 0
+	}
 	if kit.EvCtrl(e) {
 		dir := -1
 		if e.Delta > 0 {

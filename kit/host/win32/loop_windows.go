@@ -242,6 +242,15 @@ func windowProc(hwnd, id, wp, lp uintptr) uintptr {
 }
 
 func (w *Window) message(id, wp, lp uintptr) (uintptr, bool) {
+	if id != 0 && id == taskbarCreated() {
+		w.taskbarReady = true
+		if w.progressState != 0 {
+			w.applyProgress()
+		}
+
+		return 0, true
+	}
+
 	switch id {
 	case 0x02: // WM_DESTROY
 		w.open.Store(false)

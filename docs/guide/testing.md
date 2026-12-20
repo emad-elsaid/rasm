@@ -111,7 +111,7 @@ each suite's counts and exits nonzero if any suite fails. Counts overlap.
 Every suite fails if any selected test skips. The live suite uses the
 current desktop, including the native Wayland compositor.
 
-Install Go, Bash, `jq`, Noto CJK and color emoji fonts, the [GPU and desktop
+Install Go, Bash, `jq`, `dbus-daemon` for private Linux shell tests, Noto CJK and color emoji fonts, the [GPU and desktop
 dependencies](#linux-gpu-validation), and 32-bit Mesa. On Ubuntu, enable
 `i386` with `sudo dpkg --add-architecture i386`, run `sudo apt update`, then
 install `libegl1:i386 libegl-mesa0:i386 libgles2:i386 libgl1-mesa-dri:i386`.

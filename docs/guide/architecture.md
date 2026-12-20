@@ -15,6 +15,10 @@ state, animation player, frame callbacks and damage list. Keep a context, its tr
 on one goroutine. `Context.Free` detaches subscriptions and runs cleanup hooks.
 `App.Close` also releases the host window.
 
+When a widget is hidden or disabled through its base setters, its optional
+`CancelInteraction()` runs before the context releases focus and capture.
+Rich text uses this to clear a selection shared by adjacent blocks.
+
 `App.Run` and `App.RunFor` finish deferred cleanup after the loop unwinds.
 When driving `win.Run()` yourself after `app.Open()`, use `defer app.Close()`
 in the driving function. A close request during dispatch asks the loop to quit;

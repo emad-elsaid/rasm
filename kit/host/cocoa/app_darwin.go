@@ -22,6 +22,7 @@ type (
 
 // shared: AppKit has one application and event queue per process.
 var app struct {
+	badgeOwner          *Window
 	id, viewClass, mode objc.ID
 	wakeEvent           objc.ID
 	waiting             atomic.Bool

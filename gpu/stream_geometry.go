@@ -2,9 +2,7 @@
 
 package gpu
 
-import (
-	"math"
-)
+import "math"
 
 // curveSegs bounds chord error by r*angle²/8 while preserving small shapes' sampling density.
 func curveSegs(radius float32, sweep, density float64, minimum int) int {
@@ -29,7 +27,7 @@ func roundedPath(x, y, w, h, rad float32, corners, segs int) []vec2 {
 	if w <= 0 || h <= 0 {
 		return nil
 	}
-	rad = clampf(rad, 0, fminf(w, h)*0.5)
+	rad = clampf(rad, 0, min(w, h)*0.5)
 	var rr [4]float32
 	if corners&CornerTopLeft != 0 {
 		rr[0] = rad
@@ -76,7 +74,7 @@ func roundedPath(x, y, w, h, rad float32, corners, segs int) []vec2 {
 }
 
 func circleSegs(rx, ry float32) int {
-	return curveSegs(fmaxf(rx, ry), 2*math.Pi, 12, 16)
+	return curveSegs(max(rx, ry), 2*math.Pi, 12, 16)
 }
 
 // ellipsePath samples an ellipse, n points, no duplicate end.
@@ -157,7 +155,7 @@ func (r *Raster) streamRoundRect(x, y, w, h, radius float32, rgba [4]float32) {
 	if w <= 0 || h <= 0 {
 		return
 	}
-	rad := fminf(radius, fminf(w, h)*0.5)
+	rad := min(radius, min(w, h)*0.5)
 	if rad <= 0.25 {
 		r.streamFillRect(x, y, w, h, rgba)
 
@@ -179,7 +177,7 @@ func (r *Raster) streamCircle(cx, cy, radius, lineWidth float32, rgba [4]float32
 	if radius <= 0 {
 		return
 	}
-	ext := radius + fmaxf(lineWidth, 0) + 1
+	ext := radius + max(lineWidth, 0) + 1
 	if _, _, _, _, ok := r.clipBox(cx-ext, cy-ext, cx+ext, cy+ext); !ok {
 		return
 	}
@@ -190,7 +188,7 @@ func (r *Raster) streamCircle(cx, cy, radius, lineWidth float32, rgba [4]float32
 	b := r.takeBatch()
 	if lineWidth > 0 {
 		half := lineWidth * 0.5
-		ro, ri := radius+half, fmaxf(radius-half, 0)
+		ro, ri := radius+half, max(radius-half, 0)
 		no := curveSegs(ro, 2*math.Pi, 6, 16)
 		outer := ellipsePath(cx, cy, ro, ro, no)
 		inner := ellipsePath(cx, cy, ri, ri, no)
@@ -211,7 +209,7 @@ func (r *Raster) streamEllipse(cx, cy, rx, ry, lineWidth float32, rgba [4]float3
 
 		return
 	}
-	ext := fmaxf(lineWidth, 0) + 1
+	ext := max(lineWidth, 0) + 1
 	if _, _, _, _, ok := r.clipBox(cx-rx-ext, cy-ry-ext, cx+rx+ext, cy+ry+ext); !ok {
 		return
 	}
@@ -259,22 +257,22 @@ func (r *Raster) streamLine(x1, y1, x2, y2, width float32, rgba [4]float32) {
 		width = 1
 	}
 	if y1 == y2 {
-		xa, xb := fminf(x1, x2), fmaxf(x1, x2)
-		r.streamFillRect(xa, y1-(width-1)*0.5, fmaxf(xb-xa, 1), width, rgba)
+		xa, xb := min(x1, x2), max(x1, x2)
+		r.streamFillRect(xa, y1-(width-1)*0.5, max(xb-xa, 1), width, rgba)
 
 		return
 	}
 	if x1 == x2 {
-		ya, yb := fminf(y1, y2), fmaxf(y1, y2)
-		r.streamFillRect(x1-(width-1)*0.5, ya, width, fmaxf(yb-ya, 1), rgba)
+		ya, yb := min(y1, y2), max(y1, y2)
+		r.streamFillRect(x1-(width-1)*0.5, ya, width, max(yb-ya, 1), rgba)
 
 		return
 	}
 	ax, ay, bx, by := x1+0.5, y1+0.5, x2+0.5, y2+0.5
 	hw := width * 0.5
 	if _, _, _, _, ok := r.clipBox(
-		fminf(ax, bx)-hw-1, fminf(ay, by)-hw-1,
-		fmaxf(ax, bx)+hw+1, fmaxf(ay, by)+hw+1); !ok {
+		min(ax, bx)-hw-1, min(ay, by)-hw-1,
+		max(ax, bx)+hw+1, max(ay, by)+hw+1); !ok {
 		return
 	}
 	if !(rgba[3] > 0) {

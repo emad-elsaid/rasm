@@ -10,6 +10,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host/hostutil"
 	"github.com/jezek/xgb/xproto"
 )
@@ -23,6 +24,8 @@ func clipBudget(bytes int) int {
 
 // clipRequest is one in-flight ConvertSelection owned by its waiters.
 type clipRequest struct {
+	target      xproto.Atom
+	image       bool
 	requestor   xproto.Window
 	done        chan struct{}
 	text        string
@@ -50,7 +53,21 @@ func servable(text string, owns bool) bool {
 	return owns && len(text) <= clipBudget(hostutil.ClipboardBudget())
 }
 
+// ClipImage requests PNG data via the X11 selection, including incremental transfers.
+func (w *Window) ClipImage() (kit.ClipboardImage, bool) {
+	data, ok := w.readTarget(w.atoms.png)
+	if !ok || len(data) == 0 {
+		return kit.ClipboardImage{}, false
+	}
+
+	return kit.ClipboardImage{MIME: "image/png", Data: []byte(data)}, true
+}
+
 func (w *Window) readClipboard() (string, bool) {
+	return w.readTarget(w.atoms.utf8)
+}
+
+func (w *Window) readTarget(target xproto.Atom) (string, bool) {
 	w.mu.Lock()
 	xid := w.xid
 	w.mu.Unlock()
@@ -58,21 +75,27 @@ func (w *Window) readClipboard() (string, bool) {
 		return "", false
 	}
 	reply, err := xproto.GetSelectionOwner(w.conn, w.atoms.clipboard).Reply()
-	if err == nil && reply != nil {
-		if reply.Owner == xid {
-			w.mu.Lock()
-			text := w.clipText
-			w.mu.Unlock()
-
-			return text, true
-		}
-		if reply.Owner == 0 {
+	if err != nil || reply == nil || reply.Owner == 0 {
+		return "", false
+	}
+	if reply.Owner == xid {
+		if target != w.atoms.utf8 {
 			return "", false
 		}
+		w.mu.Lock()
+		text := w.clipText
+		w.mu.Unlock()
+
+		return text, true
 	}
 	// The reader completes the request when SelectionNotify arrives.
 	w.mu.Lock()
 	req := w.clipReq
+	if req != nil && req.target != target {
+		w.mu.Unlock()
+
+		return "", false
+	}
 	fresh := req == nil
 	if fresh {
 		id, err := xproto.NewWindowId(w.conn)
@@ -82,6 +105,8 @@ func (w *Window) readClipboard() (string, bool) {
 			return "", false
 		}
 		req = &clipRequest{
+			target:    target,
+			image:     target == w.atoms.png,
 			requestor: id,
 			done:      make(chan struct{}),
 			deadline:  time.Now().Add(hostutil.ClipboardTimeout()),
@@ -95,7 +120,7 @@ func (w *Window) readClipboard() (string, bool) {
 		xproto.CreateWindow(w.conn, 0, req.requestor, w.screen.Root, 0, 0, 1, 1, 0,
 			xproto.WindowClassInputOnly, 0, xproto.CwEventMask, []uint32{xproto.EventMaskPropertyChange})
 		defer xproto.DestroyWindow(w.conn, req.requestor)
-		xproto.ConvertSelection(w.conn, req.requestor, w.atoms.clipboard, w.atoms.utf8,
+		xproto.ConvertSelection(w.conn, req.requestor, w.atoms.clipboard, target,
 			w.atoms.buiSel, xproto.TimeCurrentTime)
 	}
 	w.clipAwait(req)
@@ -123,7 +148,7 @@ func (w *Window) clipAwait(req *clipRequest) {
 }
 
 func (w *Window) clipNotify(e *xproto.SelectionNotifyEvent) {
-	if e.Selection != w.atoms.clipboard || e.Target != w.atoms.utf8 {
+	if e.Selection != w.atoms.clipboard || (e.Target != w.atoms.utf8 && e.Target != w.atoms.png) {
 		return
 	}
 	if e.Property == w.atoms.buiSel || e.Property == xproto.AtomNone {
@@ -182,12 +207,20 @@ func (req *clipRequest) accept(r *xproto.GetPropertyReply, incr xproto.Atom) boo
 
 		return req.incremental
 	}
-	if !req.incremental {
+	if req.image && r.Type != req.target {
+		return false
+	}
+	if !req.incremental && !req.image {
 		req.text, req.ok = clipReply(r, incr, req.budget)
 
 		return false
 	}
 	if r.Format != 8 || len(r.Value) > req.budget-len(req.data) {
+		return false
+	}
+	if req.image && (!req.incremental || len(r.Value) == 0) {
+		req.text, req.ok = string(append(req.data, r.Value...)), true
+
 		return false
 	}
 	if len(r.Value) == 0 {

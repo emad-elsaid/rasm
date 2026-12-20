@@ -233,7 +233,12 @@ func TestHostState_AcceptMime(t *testing.T) {
 	h.acceptMime(offer, "image/png")
 	require.Empty(t, h.offerMime)
 	h.acceptMime(offer, "UTF8_STRING")
-	require.Equal(t, "UTF8_STRING", h.offerMime)
 	h.acceptMime(offer, "text/plain")
+	h.selectOffer(offer)
+	require.Equal(t, "UTF8_STRING", h.offerMime)
+	drag := &wl.DataOffer{}
+	drag.SetID(1)
+	h.attachOffer(drag)
+	h.acceptMime(drag, "text/uri-list")
 	require.Equal(t, "UTF8_STRING", h.offerMime, "the first text mime wins, as the C")
 }

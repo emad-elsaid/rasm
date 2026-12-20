@@ -73,8 +73,8 @@ explicit `Padding` and `Spacing`.
 ## Video is black
 
 If `node.Video().State()` is `kit.VideoError`, inspect
-`node.Video().Err()`. Check that the source is a readable,
-non-fragmented H.264 MP4 and that the path exists in the widget’s `FS`.
+`node.Video().Err()`. Check that the source is a non-fragmented H.264 MP4
+and that the reader is still open and supports seeking from both ends.
 
 ## Tests are order-dependent
 

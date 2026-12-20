@@ -129,6 +129,54 @@ The concrete X11 and Wayland windows also expose `SetGPU` and `SetRenderer`.
 `SetGPU(true)` requests automatic selection unless a renderer was forced;
 `SetGPU(false)` returns to software.
 
+## Desktop shell
+
+`kit/shell` provides desktop integration independently of the chosen renderer.
+Call it from the window's UI loop (the main thread on macOS). Use
+`shell.ShellFeatures()` to discover transports, then check each operation's
+result: a desktop service may disappear or deny permission.
+
+| Feature | Linux (X11 and Wayland) | Windows | macOS |
+| --- | --- | --- | --- |
+| `ShellFeatureTray` | StatusNotifierWatcher, icon theme name and D-Bus menu | Notification area, `.ico` file | Status bar, image file or named image |
+| `ShellFeatureNotify` | Freedesktop Notifications | Notification-area balloon | UserNotifications in an identified `.app` bundle |
+| `ShellFeatureProgress` | KDE JobView service | Taskbar button | Shared Dock badge (latest update wins) |
+| `ShellFeatureRecent` | XDG `recently-used.xbel` | Recent Documents | NSDocumentController |
+
+Open the window before registering a tray. For example, with a `kit.HostWindow`
+named `win` and a platform icon string named `icon`:
+
+```go
+shell.ShellSetAppID("org.example.Editor")
+tray, err := shell.NewTray(win, icon, "Editor")
+if err != nil {
+    return err
+}
+defer tray.Close()
+if !shell.TraySetMenu(tray, []kit.MenuItem{
+    {Text: "Show", Enabled: 1, Checked: -1, Fn: func(any) { win.Show() }},
+    {Text: "Quit", Enabled: 1, Checked: -1, Fn: func(any) { win.Quit() }},
+}) {
+    return errors.New("could not install tray menu")
+}
+win.Run()
+return nil
+```
+
+Keep the host alive until `tray.Close()`. Its `After` queue delivers activation
+and menu callbacks. `ShellSetCallbacks` installs a process-wide listener for
+`kit.EvActivate` and `kit.EvClick` (the menu item's `Ref` follows its `Fn`).
+`TraySetIcon` and `TraySetTooltip` update the registered item.
+
+`ShellNotify(title, body, icon)` returns zero on submission failure. A nonzero
+result means a request, not proof of display: macOS asks permission asynchronously
+and uses the bundle icon. `WindowSetProgress(win, shell.ProgressNormal, 0.5)`
+shows 50%; use `ProgressNone` to clear it. On KDE, `ProgressError` ends the job.
+
+`ShellAddRecent(path)` always remembers nonempty paths in memory and returns
+one when submitted to the desktop. `ClearRecentFiles` and `SetRecentLimit`
+affect only the in-memory list. Browser and mobile hosts have only this list.
+
 ## Windows
 
 Create, run and free each window on the same goroutine. `NewWindow` pins
@@ -168,7 +216,7 @@ software redraw. Check `win.GPUErr()` and `win.RendererName()` after rendering.
 
 Command shortcuts use the kit's Ctrl modifier. AppKit delivers marked and
 committed text through `NSTextInputClient`. The host supports plain-text
-clipboard access; pointer warping and Dock progress are unavailable.
+clipboard access and a shared Dock progress badge; pointer warping is unavailable.
 
 ## X11
 
@@ -182,7 +230,7 @@ The window provides:
 - Clipboard get/set, xcursor pointers, pointer warp and timers through
   `kit.Host.After`.
 - Damage-only presentation: only damaged regions reach `XPutImage`.
-- `WM`/`WMGet` window controls and `SetProgress` (reports unsupported).
+- `WM`/`WMGet` window controls and `SetProgress` through the KDE JobView service.
 - UI scale from `BUI_UI_SCALE`, else `Xft.dpi / 96`, clamped to at least 1.
 
 ```bash
@@ -221,6 +269,10 @@ Live tests open real toplevels: `TestNewWindow/X11WindowLive`, `TestWindow_Rende
 `TestWindow_Present/LiveX11GLPresent` and `TestWindow_Present/LiveX11VulkanPresent`.
 
 ## Wayland
+
+The compositor applies each device's natural-scroll preference. The host
+combines both axes of a pointer frame and converts touchpad and continuous
+motion from surface coordinates to raster pixels. Wheel events use notches.
 
 `kit/host/wayland` is a native port of `kit_window_wayland.c` over
 `github.com/rajveermalviya/go-wayland/wayland` and `github.com/unxed/xkb-go`.

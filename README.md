@@ -42,6 +42,9 @@ For animation, import [`kit/anim`](kit/anim) directly. Nodes implement
 `anim.Target`, so you can pass them to `anim.Tween` without an adapter.
 See [Animations](docs/guide/theming.md#animations) for a working example.
 
+Run `go run ./docs/examples/chat` for a [streaming chat demo](docs/guide/chat.md)
+with a simulated provider, Markdown responses and a searchable command palette.
+
 ## Documentation
 
 The guide lives in [`docs/`](docs/): installation, quick start, layout, widgets,
@@ -86,7 +89,7 @@ and a working C compiler.
 **Arch Linux** (enable `multilib` for the 32-bit tests):
 
 ```bash
-sudo pacman -S --needed gcc jq noto-fonts-cjk noto-fonts-emoji \
+sudo pacman -S --needed gcc jq dbus noto-fonts-cjk noto-fonts-emoji \
   mesa vulkan-icd-loader vulkan-swrast vulkan-validation-layers shaderc spirv-tools glslang \
   lib32-mesa lib32-libglvnd xorg-server-xvfb xorg-xauth sway wayland-utils
 ```
@@ -96,7 +99,7 @@ sudo pacman -S --needed gcc jq noto-fonts-cjk noto-fonts-emoji \
 ```bash
 sudo dpkg --add-architecture i386
 sudo apt update
-sudo apt install build-essential jq fonts-noto-cjk fonts-noto-color-emoji \
+sudo apt install build-essential jq dbus-daemon fonts-noto-cjk fonts-noto-color-emoji \
   libvulkan1 mesa-vulkan-drivers vulkan-validationlayers glslc spirv-tools glslang-tools \
   libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri \
   libegl1:i386 libegl-mesa0:i386 libgles2:i386 libgl1-mesa-dri:i386 \
@@ -124,9 +127,10 @@ on Ubuntu. Keep Sway if it runs your desktop.
 ## Status
 
 Audio playback,
-video beyond H.264 MP4, EXR/AVIF/JXL/HEIC images, native accessibility adapters, desktop
-shell transports (tray, notifications, taskbar progress), color glyphs and
-variable font axes are deferred. See [Architecture](ARCHITECTURE.md) for the current design.
+video beyond H.264 MP4, EXR/AVIF/JXL/HEIC images, native accessibility adapters,
+color glyphs and variable font axes are deferred.
+See [desktop shell support](docs/guide/hosts.md#desktop-shell) for platform requirements
+and [Architecture](ARCHITECTURE.md) for the current design.
 
 The Go implementation uses per-context renderers, typed events, typed
 properties, instance widgets embedding `kit.Base` with optional behavior interfaces, GC-owned host

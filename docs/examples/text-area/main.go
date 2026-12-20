@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Command text-area edits multiline scene notes.
+// Command text-area compares compact and default multiline fields.
 package main
 
 import (
@@ -15,17 +15,17 @@ func main() {
 		return
 	}
 	// #region text-area
-	node := textarea.New("Notes for this scene", textarea.Opt{})
+	node := textarea.New("Leave the parcel at reception.\nCall when you arrive.", textarea.Opt{Rows: 3})
 	// #endregion text-area
-	example.Show("text-area", 440, 100, node)
+	example.Show("text-area", 440, 120, node)
 }
 
 func alternate() {
 	// #region text-area-alternate
 	node := textarea.New(
-		"Rendered with a larger editor.",
-		textarea.Opt{Rows: 6},
+		"Shot list\n\n1. Wide shot of the station\n2. Train arriving\n3. Close-up of the clock\n4. Doors opening",
+		textarea.Opt{},
 	)
 	// #endregion text-area-alternate
-	example.Show("text-area", 440, 150, node)
+	example.Show("text-area", 440, 240, node)
 }

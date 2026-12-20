@@ -6,9 +6,29 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/coretest"
 	"github.com/emad-elsaid/bui-go/kit/widgets/internal/fieldtest"
 	"github.com/stretchr/testify/require"
 )
+
+func TestTextarea_CaretRect(t *testing.T) {
+	w := New("one\ntwo\n三", Opt{Rows: 2})
+	s := coretest.New(w, 160, 40)
+	defer s.Close()
+	s.Ctx.FocusNode(w)
+	s.Frame()
+	first := w.CaretRect()
+	s.Key("", "End", kit.Ctrl)
+	last := w.CaretRect()
+	require.Positive(t, w.scroll)
+	require.Greater(t, last.Xmin, first.Xmin)
+	require.Less(t, last.Ymin, first.Ymin+2*first.H())
+	w.ime.Text, w.ime.Cursor = "ab", 1
+	composing := w.CaretRect()
+	require.Greater(t, composing.Xmin, last.Xmin)
+	s.Frame()
+	require.Equal(t, composing, kit.R(w.ime.CaretX, w.ime.CaretY, w.ime.CaretW, w.ime.CaretH))
+}
 
 func TestTextarea_Draw(t *testing.T) {
 	require.NoError(t, kit.SetTheme("dark"))

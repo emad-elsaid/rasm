@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/gpu/imbuf"
 	"github.com/emad-elsaid/bui-go/internal/videoclip"
 	"github.com/emad-elsaid/bui-go/kit"
 )
@@ -52,7 +54,7 @@ func writeCachePNG(t *testing.T, w, h int) string {
 }
 
 func TestVideo_Measure(t *testing.T) {
-	widget := New("", Opt{})
+	widget := New(nil, Opt{})
 	player := kit.NewVideo("movie.mp4")
 	widget.SetVideo(player, kit.FitContain)
 
@@ -71,7 +73,7 @@ func TestVideo_Measure(t *testing.T) {
 func TestVideo_Poster(t *testing.T) {
 	player := kit.NewVideo("missing.mp4")
 	player.SetPoster(writeCachePNG(t, 8, 6))
-	widget := New("", Opt{})
+	widget := New(nil, Opt{})
 	widget.SetVideo(player, kit.FitFill)
 
 	width, height := widget.Measure(testRD)
@@ -85,105 +87,87 @@ func TestVideo_Poster(t *testing.T) {
 	require.NotZero(t, pixel(raster, 10, 8)&0xffffff)
 }
 
-func TestVideoControlsRects(t *testing.T) {
-	t.Run("VideoControlsWithoutAFrame", func(t *testing.T) {
-		player := kit.NewVideo("missing.mp4")
-		player.SetControls(true)
-		widget := New("", Opt{})
-		widget.SetVideo(player, kit.FitContain)
-
-		raster := drawRig(220, 120)
-		widget.W, widget.H = 220, 120
-		widget.Draw(testRD)
-
-		button, _, _, visible := videoControlsRects(widget)
-		require.True(t, visible)
-		require.NotZero(t, pixel(raster, button.Xmin+button.W()/2, button.Ymin+button.H()/2)&0xffffff)
-	})
-
-	t.Run("VideoPlayButton", func(t *testing.T) {
-		widget, player := playingVideo(t)
-		button, _, _, visible := videoControlsRects(widget)
-		require.True(t, visible)
-
-		click := &kit.InputEvent{X: button.Xmin + button.W()/2, Y: button.Ymin + button.H()/2}
-		widget.Press(click)
+func TestNew(t *testing.T) {
+	t.Run("seek in borrowed source without a control overlay", func(t *testing.T) {
+		clip, err := videoclip.Files.ReadFile("sample.mp4")
+		require.NoError(t, err)
+		src := bytes.NewReader(clip)
+		_, err = src.Seek(10, io.SeekStart)
+		require.NoError(t, err)
+		widget := New(src, Opt{Autoplay: new(false), Fit: "fill"})
+		player := widget.Video()
+		require.NoError(t, player.Err())
 		require.Equal(t, kit.VideoPaused, player.State())
-		widget.Press(click)
-		require.Equal(t, kit.VideoPlaying, player.State())
-	})
-}
-
-func playingVideo(t *testing.T) (*Video, *kit.Video) {
-	t.Helper()
-	player := kit.NewVideoFS(videoclip.Files, "sample.mp4")
-	player.SetControls(true)
-	require.NoError(t, player.Err())
-
-	widget := New("", Opt{})
-	widget.SetVideo(player, kit.FitFill)
-	ctx := kit.NewContext(widget)
-	t.Cleanup(ctx.Free)
-	ctx.Render(gpu.NewRaster(240, 120), 240, 120, true)
-
-	return widget, player
-}
-
-func TestVideo_Key(t *testing.T) {
-	widget, player := playingVideo(t)
-	space := &kit.InputEvent{Keysym: "space"}
-
-	require.Equal(t, 1, widget.Key(space))
-	require.Equal(t, kit.VideoPaused, player.State())
-	require.Equal(t, 1, widget.Key(space))
-	require.Equal(t, kit.VideoPlaying, player.State())
-	require.Zero(t, widget.Key(&kit.InputEvent{Keysym: "return"}))
-}
-
-func TestVideo_Release(t *testing.T) {
-	t.Run("VideoScrubPausesUntilRelease", func(t *testing.T) {
-		widget, player := playingVideo(t)
-		_, timeline, _, visible := videoControlsRects(widget)
-		require.True(t, visible)
-
-		cursor := &kit.InputEvent{X: timeline.Xmin, Y: timeline.Ymin + timeline.H()/2}
-		widget.Press(cursor)
-		require.Equal(t, kit.VideoPaused, player.State())
-
-		cursor.X += timeline.W() / 2
-		widget.Drag(cursor)
-		require.InDelta(t, player.Duration().Seconds()/2, player.Time().Seconds(), 0.1)
-
-		widget.Release(cursor)
-		require.Equal(t, kit.VideoPlaying, player.State())
-	})
-
-	t.Run("VideoSeekRedrawsPausedFrame", func(t *testing.T) {
-		widget, player := playingVideo(t)
-		ctx := widget.Ctx()
-		player.Pause()
-		r := gpu.NewRaster(widget.W, widget.H)
-		ctx.Render(r, widget.W, widget.H, true)
-		firstFrame := pixel(r, 100, 30)
+		ctx := kit.NewContext(widget)
+		t.Cleanup(ctx.Free)
+		r := gpu.NewRaster(240, 120)
+		ctx.Render(r, 240, 120, true)
+		first := pixel(r, 100, 30)
+		pos, err := src.Seek(0, io.SeekCurrent)
+		require.NoError(t, err)
+		require.Nil(t, ctx.HitAt(15, 105))
 
 		player.Seek(player.Duration() / 2)
 		require.True(t, ctx.NeedsRender())
-		ctx.Render(r, widget.W, widget.H, false)
-		require.NotEqual(t, firstFrame, pixel(r, 100, 30))
-	})
-}
+		ctx.Render(r, 240, 120, false)
+		require.NotEqual(t, first, pixel(r, 100, 30))
+		later, err := src.Seek(0, io.SeekCurrent)
+		require.NoError(t, err)
+		require.Greater(t, later, pos)
 
-func TestNew(t *testing.T) {
-	t.Run("VideoFilesystem", func(t *testing.T) {
-		video := New("sample.mp4", Opt{FS: videoclip.Files, Autoplay: new(false)})
-		require.Equal(t, kit.VideoPaused, video.Video().State())
+		player.Seek(0)
+		ctx.Render(r, 240, 120, false)
+		require.Equal(t, first, pixel(r, 100, 30))
+		rewound, err := src.Seek(0, io.SeekCurrent)
+		require.NoError(t, err)
+		require.Less(t, rewound, later)
 	})
 
-	t.Run("VideoMappingAndMissingSource", func(t *testing.T) {
+	t.Run("file stays open for caller", func(t *testing.T) {
+		file, err := os.Open("../../../internal/videoclip/sample.mp4")
+		require.NoError(t, err)
+		t.Cleanup(func() { require.NoError(t, file.Close()) })
+		player := New(file, Opt{}).Video()
+		require.NoError(t, player.Err())
+		require.Equal(t, kit.VideoPlaying, player.State())
+		require.Equal(t, 4*time.Second, player.Duration())
+	})
+
+	t.Run("seek failure reaches caller", func(t *testing.T) {
+		file, err := os.Open("../../../internal/videoclip/sample.mp4")
+		require.NoError(t, err)
+		require.NoError(t, file.Close())
+		player := New(file, Opt{}).Video()
+		require.Equal(t, kit.VideoError, player.State())
+		require.ErrorIs(t, player.Err(), os.ErrClosed)
+	})
+
+	t.Run("lost source during seek is not a normal ending", func(t *testing.T) {
+		file, err := os.Open("../../../internal/videoclip/sample.mp4")
+		require.NoError(t, err)
+		ended := false
+		view := New(file, Opt{OnEnded: func() { ended = true }})
+		player := view.Video()
+		require.NoError(t, player.Err())
+		require.NoError(t, file.Close())
+
+		player.Seek(time.Second)
+		require.False(t, ended)
+		require.Equal(t, kit.VideoError, player.State())
+		require.ErrorIs(t, player.Err(), os.ErrClosed)
+	})
+
+	t.Run("reject oversized source before decoding", func(t *testing.T) {
+		src := io.NewSectionReader(bytes.NewReader(nil), 0, imbuf.ImBufMaxFileBytes+1)
+		player := New(src, Opt{}).Video()
+		require.ErrorIs(t, player.Err(), kit.ErrVideoUnsupported)
+		require.ErrorContains(t, player.Err(), "exceeds")
+	})
+
+	t.Run("InvalidSource", func(t *testing.T) {
 		states := make([]int, 0, 2)
 		ended := 0
-		n := New("clip.mp4", Opt{
-			Controls:     true,
+		n := New(bytes.NewReader([]byte("invalid")), Opt{
 			Loop:         true,
 			Muted:        true,
 			Volume:       new(0.5),
@@ -196,7 +180,6 @@ func TestNew(t *testing.T) {
 		})
 		require.Equal(t, "video", n.Type())
 		require.Equal(t, kit.FitCover, n.ImageFit)
-		require.True(t, n.Controls())
 		require.True(t, n.Loop())
 		require.True(t, n.AudioEffects())
 		require.Equal(t, "poster.png", n.Poster())
@@ -227,18 +210,17 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("VideoDefaults", func(t *testing.T) {
-		empty := New("", Opt{})
+		empty := New(nil, Opt{})
 		require.Equal(t, "video", empty.Type())
 		require.Nil(t, empty.Video())
 		require.Equal(t, kit.VideoError, empty.Video().State())
-		require.False(t, empty.Controls())
 		require.Equal(t, "contain", empty.Fit())
 		empty.Video().Play()
 		empty.Video().Pause()
 		empty.Video().Seek(time.Second)
 
-		require.Equal(t, "fill", New("x", Opt{Fit: "fill"}).Fit())
-		require.True(t, New("x", Opt{}).Autoplay())
-		require.InDelta(t, 1, New("x", Opt{}).Video().Volume(), 1e-9)
+		require.Equal(t, "fill", New(bytes.NewReader(nil), Opt{Fit: "fill"}).Fit())
+		require.True(t, New(bytes.NewReader(nil), Opt{}).Autoplay())
+		require.InDelta(t, 1, New(bytes.NewReader(nil), Opt{}).Video().Volume(), 1e-9)
 	})
 }

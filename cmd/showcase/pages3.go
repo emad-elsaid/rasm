@@ -4,6 +4,7 @@
 package main
 
 import (
+	"bytes"
 	"time"
 
 	"github.com/emad-elsaid/bui-go/kit"
@@ -55,17 +56,14 @@ func (d *demo) mediaPage() kit.Widget {
 }
 
 func (d *demo) videoSection() kit.Widget {
-	video := videow.New(d.assets.video, videow.Opt{
-		FS:       d.assets.fs,
+	video := videow.New(bytes.NewReader(d.assets.video), videow.Opt{
 		Autoplay: new(false),
 		Loop:     true,
 		Muted:    true,
-		Controls: true,
-		Poster:   d.assets.gradient,
 		Fit:      "cover",
 	})
-	video.SetHeight(7)
-	videoPanel := section("Video", "Play the looping H.264 clip, press Space to pause, or drag the timeline to seek.",
+	video.SetGeometry(kit.Geom{Reqh: 7 * kit.Unit()})
+	videoPanel := section("Video", "Use the buttons below the video to play, pause or seek.",
 		video,
 		fixedRow(
 			button.New("Play", button.Opt{Icon: "PLAY", OnClick: func() {

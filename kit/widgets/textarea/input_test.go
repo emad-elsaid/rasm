@@ -31,6 +31,15 @@ func imeRig(t *testing.T, text string) (*kit.Context, *Textarea, *gpu.Raster) {
 	return ctx, n, r
 }
 
+func TestTextarea_Wheel(t *testing.T) {
+	w := New("1\n2\n3\n4\n5\n6", Opt{Rows: 2})
+	s := coretest.New(w, 200, 40)
+	defer s.Close()
+	s.Frame()
+	s.ScrollPx(10, 10, -1, -5, 0)
+	require.Positive(t, w.scroll)
+}
+
 func TestTextarea_Press(t *testing.T) {
 	t.Run("extend across lines and cut from the touch menu", func(t *testing.T) {
 		w := New("first\nsecond", Opt{Rows: 4})
@@ -84,6 +93,91 @@ func TestTextarea_Press(t *testing.T) {
 }
 
 func TestTextarea_Key(t *testing.T) {
+	t.Run("submit modifiers", func(t *testing.T) {
+		var submitted []string
+		n := New("", Opt{SubmitMods: kit.Ctrl, OnSubmit: func(s string) { submitted = append(submitted, s) }})
+		s := coretest.New(n, 320, 180)
+		defer s.Close()
+		s.Frame()
+		s.Ctx.FocusNode(n)
+		s.Key("hello", "", 0)
+		s.Key("", "Return", 0)
+		s.Key("", "Return", kit.Shift)
+		s.Key("", "KP_Enter", kit.Ctrl)
+		require.Equal(t, []string{"hello\n\n"}, submitted)
+		require.Equal(t, submitted[0], n.TextValue())
+		require.Same(t, n.BaseWidget(), s.Ctx.Focus)
+	})
+	t.Run("image paste preserves selection and falls back to text", func(t *testing.T) {
+		var image kit.ClipboardImage
+		n := New("hello", Opt{OnPasteImage: func(img kit.ClipboardImage) { image = img }})
+		s := coretest.New(n, 320, 180)
+		defer s.Close()
+		s.Frame()
+		s.Ctx.FocusNode(n)
+		s.Key("", "a", kit.Ctrl)
+		want := kit.ClipboardImage{MIME: "image/png", Data: []byte{0, 255}}
+		prev := s.Ctx.Host
+		s.Ctx.SetHost(kit.HostFuncs{ClipImageFunc: func() (kit.ClipboardImage, bool) { return want, true }})
+		s.Key("", "v", kit.Ctrl)
+		require.Equal(t, want, image)
+		require.True(t, n.HasSelection())
+		s.Ctx.SetHost(prev)
+		s.SetClipboard("text")
+		s.Key("", "v", kit.Ctrl)
+		require.Equal(t, "text", n.TextValue())
+	})
+	t.Run("image paste uses only current native data", func(t *testing.T) {
+		var changes int
+		n := New("keep", Opt{
+			OnPasteImage: func(kit.ClipboardImage) { t.Fatal("unexpected image") },
+			OnChange:     func(string) { changes++ },
+		})
+		s := coretest.New(n, 320, 180)
+		defer s.Close()
+		s.Frame()
+		s.Ctx.FocusNode(n)
+		s.Key("", "a", kit.Ctrl)
+		host := kit.HostFuncs{ClipImageFunc: func() (kit.ClipboardImage, bool) {
+			return kit.ClipboardImage{}, false
+		}}
+		s.Ctx.SetHost(host)
+		defer s.Ctx.ClipboardSet(s.Ctx.ClipboardGet())
+
+		for _, cached := range []string{"stale", ""} {
+			s.Ctx.ClipboardSet(cached)
+			require.Equal(t, 1, s.Key("", "v", kit.Ctrl))
+			require.Equal(t, "keep", n.TextValue())
+			require.True(t, n.HasSelection())
+			require.Zero(t, changes)
+			undo, _ := s.Ctx.UndoDepth()
+			require.Zero(t, undo)
+		}
+		host.ClipGetFunc = func() (string, bool) { return "current", true }
+		s.Ctx.SetHost(host)
+		s.Key("", "v", kit.Ctrl)
+		require.Equal(t, "current", n.TextValue())
+		require.Equal(t, 1, changes)
+	})
+	t.Run("text-only hosts retain local paste with image callback", func(t *testing.T) {
+		n := New("", Opt{OnPasteImage: func(kit.ClipboardImage) { t.Fatal("unexpected image") }})
+		s := coretest.New(n, 320, 180)
+		defer s.Close()
+		s.Frame()
+		s.Ctx.FocusNode(n)
+		s.Ctx.SetHost(kit.NoHost{})
+		defer s.Ctx.ClipboardSet(s.Ctx.ClipboardGet())
+		s.Ctx.ClipboardSet("local")
+
+		for _, host := range []kit.Host{kit.NoHost{}, kit.HostFuncs{}, &kit.HostFuncs{}} {
+			s.Ctx.SetHost(host)
+			n.SetTextValue("replace")
+			s.Key("", "a", kit.Ctrl)
+			s.Key("", "v", kit.Ctrl)
+			require.Equal(t, "local", n.TextValue())
+			require.False(t, n.HasSelection())
+		}
+	})
 	t.Run("TextareaColumnMemory", func(t *testing.T) {
 		ta := textareaRig(t, 240, 200)
 		ctx := ta.Ctx()

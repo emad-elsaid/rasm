@@ -92,7 +92,7 @@ func TestHostState_PointerButton(t *testing.T) {
 	require.Zero(t, h.buttons)
 	require.Greater(t, rec.release, 0)
 
-	h.pointerAxis(wl.PointerAxisEvent{Axis: uint32(wl.PointerAxisVerticalScroll), Value: -10})
+	h.pointerAxis(0, -10, wl.PointerAxisSourceWheel)
 	require.Greater(t, rec.wheel, 0)
 
 	h.pointerLeave(wl.PointerLeaveEvent{Surface: win.surface})

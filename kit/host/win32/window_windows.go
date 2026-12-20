@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 	"unsafe"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu/backends/d3d11"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host/selection"
+	"github.com/emad-elsaid/bui-go/kit/internal/desktop"
 	"golang.org/x/sys/windows"
 )
 
@@ -33,7 +35,14 @@ type windowClass struct {
 
 // shared: Windows registers one class and routes messages by HWND across UI threads.
 var (
-	user          = windows.NewLazySystemDLL("user32.dll")
+	user           = windows.NewLazySystemDLL("user32.dll")
+	createCOM      = windows.NewLazySystemDLL("ole32.dll").NewProc("CoCreateInstance")
+	taskbarCreated = sync.OnceValue(func() uintptr {
+		name, _ := windows.UTF16PtrFromString("TaskbarButtonCreated")
+		id, _, _ := user.NewProc("RegisterWindowMessageW").Call(uintptr(unsafe.Pointer(name)))
+
+		return id
+	})
 	register      = sync.OnceValues(registerClass)
 	threads       sync.Map
 	createWindow  = user.NewProc("CreateWindowExW")
@@ -49,8 +58,11 @@ var (
 
 // Window owns one HWND, its presentation resources and its pending callbacks.
 type Window struct {
-	backend *d3d11.Backend
-	gpuErr  error
+	taskbarReady  bool
+	progressState int
+	progressValue float32
+	backend       *d3d11.Backend
+	gpuErr        error
 
 	hwnd                                                   uintptr
 	thread                                                 *uiThread
@@ -104,6 +116,7 @@ func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, erro
 	w.open.Store(true)
 	w.paced.Store(true)
 	thread.windows[hwnd] = w
+	_, _, _ = shell.NewProc("DragAcceptFiles").Call(hwnd, 1)
 	ctx.SetHost(w)
 	w.syncDPI()
 	w.SetSize(width, height)
@@ -260,9 +273,58 @@ func (w *Window) WMGet(key string) (float64, float64, bool) {
 	return 0, 0, false
 }
 
-// SetProgress reports that taskbar progress is unavailable.
-func (w *Window) SetProgress(int, float32) bool {
-	return false
+// SetProgress queues the latest state until Explorer creates the taskbar button.
+func (w *Window) SetProgress(state int, value float32) bool {
+	if !w.active() || state < desktop.None || state > desktop.Error || taskbarCreated() == 0 {
+		return false
+	}
+	w.progressState, w.progressValue = state, kit.ClampF(value, 0, 1)
+
+	return !w.taskbarReady || w.applyProgress()
+}
+
+func (w *Window) applyProgress() bool {
+	flags := [...]uintptr{desktop.None: 0, desktop.Normal: 2, desktop.Indeterminate: 1, desktop.Paused: 8, desktop.Error: 4}
+	state := w.progressState
+
+	err := windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED)
+	switch err {
+	case nil, syscall.Errno(1):
+		defer windows.CoUninitialize()
+	case syscall.Errno(windows.RPC_E_CHANGED_MODE):
+	default:
+		return false
+	}
+
+	clsid, _ := windows.GUIDFromString("{56FDF344-FD6D-11D0-958A-006097C9A090}")
+	iid, _ := windows.GUIDFromString("{EA1AFB91-9E28-4B86-90E9-9E9F8A5EEFAF}")
+	var taskbar *struct{ table *[11]uintptr }
+	hr, _, _ := createCOM.Call(uintptr(unsafe.Pointer(&clsid)), 0, 1, uintptr(unsafe.Pointer(&iid)),
+		uintptr(unsafe.Pointer(&taskbar)))
+	if int32(hr) < 0 || taskbar == nil {
+		return false
+	}
+
+	this := uintptr(unsafe.Pointer(taskbar))
+	defer func() { _, _, _ = syscall.SyscallN(taskbar.table[2], this) }()
+	hr, _, _ = syscall.SyscallN(taskbar.table[3], this)
+	if int32(hr) < 0 {
+		return false
+	}
+
+	hr, _, _ = syscall.SyscallN(taskbar.table[10], this, w.hwnd, flags[state])
+	if int32(hr) < 0 || flags[state] < 2 {
+		return int32(hr) >= 0
+	}
+
+	completed := uintptr(w.progressValue * 10000)
+	if unsafe.Sizeof(this) == 4 {
+		hr, _, _ = syscall.SyscallN(taskbar.table[9], this, w.hwnd, completed, 0, 10000, 0)
+	} else {
+		hr, _, _ = syscall.SyscallN(taskbar.table[9], this, w.hwnd, completed, 10000)
+	}
+
+	return int32(hr) >= 0
 }
 
 func (w *Window) active() bool {

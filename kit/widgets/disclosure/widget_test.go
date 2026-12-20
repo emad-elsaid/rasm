@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package disclosure
+
+import (
+	"testing"
+
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/coretest"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/stretchr/testify/require"
+)
+
+func TestNew(t *testing.T) {
+	t.Run("heading controls body and reports only user changes", func(t *testing.T) {
+		var changes []bool
+		body := label.New("details", label.Opt{})
+		w := New("More", Opt{Collapsed: true, OnToggle: func(open bool) { changes = append(changes, open) }}, body)
+		s := coretest.New(w, 200, 90)
+		defer s.Close()
+		closed := s.Frame().Pixels()
+		require.False(t, w.Body.Visible())
+		s.Click(10, 10, 0)
+		require.NotEqual(t, closed, s.Frame().Pixels())
+		require.True(t, w.Body.Visible())
+		require.Equal(t, []bool{true}, changes)
+		require.GreaterOrEqual(t, body.Y, kit.RendererOf(w).Unit())
+		s.Click(10, body.Y+2, 0)
+		require.False(t, w.IsCollapsed())
+		s.Motion(10, 10, 0)
+		s.Key("", "Left", 0)
+		require.True(t, w.IsCollapsed())
+		w.A11yDo(0, kit.A11yCollapse)
+		require.True(t, w.IsCollapsed())
+		w.SetCollapsed(false)
+		require.True(t, w.Body.Visible())
+		require.Equal(t, []bool{true, false}, changes)
+	})
+}
+
+func TestDisclosure_Key(t *testing.T) {
+	body := label.New("details", label.Opt{})
+	w := New("More", Opt{}, body)
+	s := coretest.New(w, 200, 90)
+	defer s.Close()
+	s.Frame()
+	s.Motion(body.X+5, body.Y+5, 0)
+	s.Key("", "Left", 0)
+	require.False(t, w.IsCollapsed())
+	s.Motion(w.X+5, w.Y+5, 0)
+	s.Key("", "Left", 0)
+	require.True(t, w.IsCollapsed())
+}

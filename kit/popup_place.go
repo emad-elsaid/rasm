@@ -11,6 +11,7 @@ type PopupPlacement struct {
 	SideX, SideY int
 	SideXL       int
 	FitWindow    bool // The popup handles overflow within a smaller viewport.
+	CaptureKeys  bool // Route keys to the top popup while retaining editor focus.
 }
 
 // Reset marks every placement field unset.

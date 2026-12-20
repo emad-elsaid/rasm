@@ -7,9 +7,47 @@ package wayland
 import (
 	"testing"
 
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/coretest"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/virtuallist"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
 )
+
+func TestPointerProxy_Dispatch(t *testing.T) {
+	v := virtuallist.New(50, func(int) kit.Widget {
+		return label.New("row", label.Opt{})
+	}, virtuallist.Opt{Height: 100})
+	s := coretest.New(v, 200, 100)
+	defer s.Close()
+	s.Frame()
+	h := &hostState{syncMode: true, pointerWin: &Window{ctx: s.Ctx, rscale: 2}, px: 10, py: 10}
+	p := &pointerProxy{h: h, framed: true}
+	axis := func(fixed int32) {
+		p.Dispatch(4, -1, encode(1, 4, uint32(0), uint32(wl.PointerAxisVerticalScroll), fixed)[8:])
+	}
+	finger := encode(1, 6, uint32(wl.PointerAxisSourceFinger))[8:]
+	axis(1 * 256)
+	p.Dispatch(6, -1, finger)
+	axis(2 * 256)
+	require.Zero(t, v.ScrollPos())
+	p.Dispatch(5, -1, nil)
+	s.Frame()
+	require.Equal(t, 6, v.ScrollPos())
+	p.Dispatch(6, -1, finger)
+	axis(-2 * 256)
+	p.Dispatch(5, -1, nil)
+	s.Frame()
+	require.Equal(t, 2, v.ScrollPos())
+	axis(10 * 256)
+	p.Dispatch(5, -1, nil)
+	s.Frame()
+	require.Equal(t, 2+2*s.Ctx.RD.Unit(), v.ScrollPos())
+	p.framed = false
+	axis(-10 * 256)
+	require.Equal(t, 2, v.ScrollPos())
+}
 
 func TestEncodeSetCursor(t *testing.T) {
 	// wl_pointer.set_cursor hotspots are int32; wl_fixed would shift the cursor

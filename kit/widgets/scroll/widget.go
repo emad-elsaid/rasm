@@ -15,6 +15,7 @@ type Scroll struct {
 	kit.VerticalScroll
 	DragStart float64
 	WheelRem  float32
+	extent    int
 }
 
 // New is a fixed-height viewport over a taller child.
@@ -43,18 +44,29 @@ func (*Scroll) WidgetInfo() kit.Metadata {
 	return kit.Metadata{Name: "scroll", Flags: kit.ClsInteractive}
 }
 
-func scrollBarWFor(rd *kit.Renderer) int {
-	// 0.45 widget units plus two pixels
+// BarWidth returns the width in pixels to reserve for a vertical scrollbar.
+func BarWidth(rd *kit.Renderer) int {
 	return kit.IRound(0.45*float32(rd.Unit()) + 2*rd.Px())
 }
 
 func scrollContentH(rd *kit.Renderer, n *Scroll) int {
+	if n.extent > 0 {
+		return n.extent
+	}
 	if len(n.Kids) == 0 {
 		return 0
 	}
 	_, h := kit.Natural(n.Kids[0], rd)
 
 	return h
+}
+
+// SetExtent supplies the total content height for virtual viewports; zero restores child measurement.
+func (n *Scroll) SetExtent(height int) {
+	if n.extent != height {
+		n.extent = height
+		n.Invalidate()
+	}
 }
 
 func scrollMax(rd *kit.Renderer, n *Scroll) int {
@@ -64,7 +76,7 @@ func scrollMax(rd *kit.Renderer, n *Scroll) int {
 // scrollLaneW reserves a lane only while the content scrolls.
 func scrollLaneW(rd *kit.Renderer, n *Scroll) int {
 	if scrollMax(rd, n) > 0 {
-		return scrollBarWFor(rd)
+		return BarWidth(rd)
 	}
 
 	return 0
@@ -82,7 +94,7 @@ func (n *Scroll) Measure(rd *kit.Renderer) (int, int) {
 	}
 	lane := 0
 	if ch > h {
-		lane = scrollBarWFor(rd)
+		lane = BarWidth(rd)
 	}
 
 	return cw + lane, h
@@ -104,7 +116,7 @@ func (n *Scroll) Arrange(rd *kit.Renderer) {
 	ch := scrollContentH(rd, n)
 	lane := 0
 	if ch > n.H {
-		lane = scrollBarWFor(rd)
+		lane = BarWidth(rd)
 	}
 	if lane > 0 {
 		// Measure again at the narrower width so the scroll range includes wrapped lines.
@@ -119,11 +131,14 @@ func (n *Scroll) Arrange(rd *kit.Renderer) {
 // Hit routes pointer input to the scrollbar or the visible content.
 func (n *Scroll) Hit(x, y int) *kit.Base {
 	rd := kit.RendererOf(n)
-	if scrollLaneW(rd, n) > 0 && x >= n.X+n.W-scrollBarWFor(rd) {
+	if scrollLaneW(rd, n) > 0 && x >= n.X+n.W-BarWidth(rd) {
 		return &n.Base
 	}
-	if len(n.Kids) > 0 {
-		return kit.Hit(n.Kids[0], x, y)
+
+	for _, kid := range n.Kids {
+		if hit := kit.Hit(kid, x, y); hit != nil {
+			return hit
+		}
 	}
 
 	return nil
@@ -144,8 +159,7 @@ func scrollThumb(rd *kit.Renderer, n *Scroll) (ty, th float32) {
 func scrollSet(rd *kit.Renderer, n *Scroll, v int) {
 	v = kit.ClampI(v, 0, scrollMax(rd, n))
 	if v != n.Scroll {
-		n.Scroll = v
-		kit.Relayout(n)
+		n.SetScroll(v)
 	}
 }
 
@@ -174,7 +188,7 @@ func (n *Scroll) Drag(e *kit.InputEvent) int {
 
 // Wheel scrolls by pixel distance or discrete wheel steps.
 func (n *Scroll) Wheel(e *kit.InputEvent) int {
-	if e.Mods&kit.Ctrl != 0 {
+	if e.Mods&(kit.Ctrl|kit.Shift) != 0 {
 		return 0
 	}
 	rd := kit.RendererOf(n)
@@ -200,13 +214,14 @@ func (n *Scroll) DrawTree(rd *kit.Renderer) {
 		return
 	}
 	rd.ClipPush(n.X, n.Y, n.W, n.H)
-	if len(n.Kids) > 0 {
-		kit.DrawTree(n.Kids[0], rd)
+
+	for _, kid := range n.Kids {
+		kit.DrawTree(kid, rd)
 	}
 	rd.ClipPop()
 	if scrollLaneW(rd, n) > 0 {
 		ty, th := scrollThumb(rd, n)
-		bw := scrollBarWFor(rd)
+		bw := BarWidth(rd)
 		w := rd.Theme.Scroll
 		track := kit.R(n.X+n.W-bw*3/4, n.Y, bw/2, n.H)
 		slider := kit.R(track.Xmin, int(ty)+1, bw/2, int(th)-2)

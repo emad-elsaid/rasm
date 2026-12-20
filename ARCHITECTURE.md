@@ -11,6 +11,8 @@ The [original port record](docs/history/port.md) is historical; no external chec
 - Ownership: roots and headers must be detached before mounting. Each context drives its own `anim.Player` and wakes only its host. External loop drivers defer `App.Close` until after the loop returns.
 - Engine integrations: use `kit.Context`, `kit.Host`, `kit.Renderer` and `gpu.Sink` directly.
 - Text interaction: each `kit.Context` routes input and painting to its private `textInteraction`. It owns selection controls, edit commands, clipboard access and IME synchronization. Editors own text and geometry; hosts provide platform services.
+- Attachments: `kit.ImageClipboard` is an optional host capability. `Context.DropFiles` routes local paths from the hit widget to ancestor `FileDropHandler` implementations.
+- Streaming: the [chat example](docs/guide/chat.md) owns message data and passes immutable text through a bounded channel. Only the UI loop updates the virtual list and its visible documents.
 - Android: `kit/host/android` runs `App.Run` inside an ARM64 NativeActivity. The [demo](experiments/android/README.md) packages the experimental bootstrap.
 - [External renderers](docs/guide/external-renderers.md): `kit/widgets/viewport` manages the target, clipping and device lifetime. Renderers borrow native commands and own intermediate resources. BUI owns submission and composition.
 - [Frame order and state ownership](docs/guide/architecture.md#frame-order-and-state-ownership) · [Testing](docs/guide/testing.md) · [Contributing](docs/guide/contributing.md)
@@ -31,23 +33,27 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `gpu/imbuf` | Image decoding and scaling (PNG, JPEG, GIF, WebP, QOI, SVG and more) into gpu pixmaps. | gpu only |
 | `gpu/backends/internal/dl` | Run-time shared-library loading for the GPU backends, without cgo. | no module package |
 | `gpu/backends/internal/frame` | Shared frame builder, texture atlas, caches and native target lifetime through UI submission. | gpu only |
+| `gpu/backends/gl` | Linux OpenGL rendering and EGL presentation. | gpu, gpu/backends/internal/dl and frame |
+| `gpu/backends/vulkan` | Vulkan rendering, swapchains and DMA-BUF presentation. | gpu, gpu/backends/internal/dl and frame |
+| `gpu/backends/webgl` | Browser WebGL rendering and canvas presentation. | gpu and gpu/backends/internal/frame |
 | `gpu/backends/metal` | macOS Metal renderer with retained BGRA target, drawable presentation and offscreen readback. | gpu and gpu/backends/internal/frame |
 | `gpu/backends/d3d11` | Windows Direct3D 11 renderer with retained BGRA target, DXGI presentation and offscreen readback. | gpu and gpu/backends/internal/frame |
 | `kit` | The UI kernel: Context, node tree, layout primitives, input, render and host seams. | core, gpu, gpu/imbuf, kit/anim, kit/theme, kit/icons, internal/colorfield, internal/orderedjson and its internal cache/registry packages; never widgets, hosts or app |
 | `kit/anim` | Easing, springs and motion clocks driving animated values. | core only |
 | `kit/theme` | Theme data, presets, color parsing and key aliases. | no module package |
 | `kit/icons` | The icon set: vector and SVG data with their rasterization. | gpu only |
-| `kit/shell` | Desktop shell integration API: tray, notifications, progress and recent files. | kit only |
+| `kit/shell` | [Desktop integration](docs/guide/hosts.md#desktop-shell): tray events scheduled on the owning host, notifications, progress and recent files. | kit and kit/internal/desktop |
+| `kit/internal/desktop` | Shared progress states, Linux session bus calls and per-window KDE job views. | no module package |
 | `kit/a11y` | Accessibility tree built from a kit node tree. | kit only |
 | `kit/host` | Window host selection: picks the Win32, X11, Wayland, Cocoa, Android or wasm host for the platform. | kit and the kit/host sub-packages; never app |
 | `kit/host/android` | One ARM64 NativeActivity, ordered input, soft keyboard and software presentation. Android's looper owns native views and buffers; the Go UI loop owns the context. | kit, gpu and kit/host/selection |
-| `kit/host/win32` | Thread-owned Win32 windows with one message loop per UI thread, Direct3D 11 and GDI fallback. | gpu, gpu/backends/d3d11, kit and kit/host helpers; never app |
-| `kit/host/cocoa` | Main-thread AppKit host with a Metal layer and Core Graphics fallback. | gpu, gpu/backends/metal, kit and kit/host helpers; never app |
+| `kit/host/win32` | Thread-owned Win32 windows with one message loop per UI thread, Direct3D 11 and GDI fallback. | gpu, gpu/backends/d3d11, kit, kit/internal/desktop and kit/host helpers; never app |
+| `kit/host/cocoa` | Main-thread AppKit host with a Metal layer and Core Graphics fallback. | gpu, gpu/backends/metal, kit, kit/internal/desktop and kit/host helpers; never app |
 | `kit/host/hostutil` | Policy shared by the window hosts: clipboard and cursor shape mapping. | kit only |
 | `kit/host/selection` | Host and renderer names, overrides, availability and selection plans. | no module package |
-| `kit/host/wasm` | Browser window host over syscall/js and a canvas. | kit and kit/host/hostutil |
-| `kit/host/x11` | Pure-Go X11 window host over xgb. | gpu, gpu/backends, kit and kit/host helpers; never app |
-| `kit/host/wayland` | Pure-Go native Wayland window host. | gpu, gpu/backends, kit and kit/host helpers; never app |
+| `kit/host/wasm` | Browser window host over syscall/js and a canvas. | gpu, gpu/backends/webgl, kit and kit/host/hostutil |
+| `kit/host/x11` | Pure-Go X11 window host over xgb. | gpu, gpu/backends, kit, kit/internal/desktop and kit/host helpers; never app |
+| `kit/host/wayland` | Pure-Go native Wayland window host. | gpu, gpu/backends, kit, kit/internal/desktop and kit/host helpers; never app |
 | `kit/host/internal/livelock` | Serializes live-window tests across test binaries. | no module package |
 | `kit/widgets/*` | Concrete widgets, constructors, options and behavior. | kit, internal/colorfield and other widget packages; no app or host |
 | `kit/app` | Application lifecycle, window and service wiring. | kit, gpu, host, accessibility and widgets |

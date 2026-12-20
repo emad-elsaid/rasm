@@ -9,6 +9,7 @@ import (
 	"unsafe"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"golang.org/x/sys/windows"
 )
 
 type point struct{ x, y int32 }
@@ -28,6 +29,7 @@ var (
 	loadCursor     = user.NewProc("LoadCursorW")
 	setCursor      = user.NewProc("SetCursor")
 	screenToClient = user.NewProc("ScreenToClient")
+	shell          = windows.NewLazySystemDLL("shell32.dll")
 )
 
 // SetCursor selects the system cursor for this client area.
@@ -78,6 +80,8 @@ func (w *Window) applyCursor() {
 
 func (w *Window) input(id, wp, lp uintptr) bool {
 	switch id {
+	case 0x233: // WM_DROPFILES
+		w.dropFiles(wp)
 	case 0x100, 0x101, 0x104, 0x105:
 		return w.key(id, wp, lp)
 	case 0x102:
@@ -99,6 +103,31 @@ func (w *Window) input(id, wp, lp uintptr) bool {
 	}
 
 	return true
+}
+
+func (w *Window) dropFiles(handle uintptr) {
+	defer func() { _, _, _ = shell.NewProc("DragFinish").Call(handle) }()
+	var p point
+	inside, _, _ := shell.NewProc("DragQueryPoint").Call(handle, uintptr(unsafe.Pointer(&p)))
+	if inside == 0 {
+		return
+	}
+	query := shell.NewProc("DragQueryFileW")
+	count, _, _ := query.Call(handle, 0xffffffff, 0, 0)
+	var paths []string
+
+	for i := range count {
+		n, _, _ := query.Call(handle, i, 0, 0)
+		if n == 0 || n > 32767 {
+			continue
+		}
+		buf := make([]uint16, n+1)
+		read, _, _ := query.Call(handle, i, uintptr(unsafe.Pointer(&buf[0])), n+1)
+		if read == n {
+			paths = append(paths, windows.UTF16ToString(buf))
+		}
+	}
+	w.ctx.DropFiles(int(p.x), int(p.y), paths)
 }
 
 func (w *Window) mouse(id, wp, lp uintptr) {

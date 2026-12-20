@@ -8,7 +8,7 @@ A search-oriented single-line text field.
 |---|---|---|
 | `value` | `string` | Initial query. |
 | `opt` | `search.Opt` | Optional search and shared widget settings. |
-| `Placeholder` | `string` | Hint text; an empty value uses the kit's Search default. |
+| `Placeholder` | `string` | Hint text displayed when the query is empty. |
 | `Icon` | `string` | Leading icon name. |
 | `Live` | `bool` | Enables updates while typing. |
 | `OnChange` | `func(string)` | Called when the query changes. |
@@ -20,14 +20,15 @@ A search-oriented single-line text field.
 
 ### Basic search
 
-Shows the kit's default search placeholder.
+Type a query to replace the “Search” hint.
 
 ::: example search-field
 :::
 
 ### Live object filter
 
-Adds a query, custom placeholder, and search icon.
+The initial query `c` matches Cube and Camera. Clear it to see all four
+objects, then type `light` to narrow the results as you type.
 
 ::: example search-field alternate
 :::

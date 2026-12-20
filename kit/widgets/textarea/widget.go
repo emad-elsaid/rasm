@@ -45,8 +45,12 @@ type Textarea struct {
 	kit.ChangeHook
 
 	textareaData
-	Rows int
-	HTML bool
+	Rows         int
+	HTML         bool
+	onSubmit     func(string)
+	submitMods   int
+	onPasteImage func(kit.ClipboardImage)
+	onDropFiles  func([]string)
 }
 
 var (
@@ -59,8 +63,18 @@ var (
 
 // New creates a multiline text field with eight rows by default.
 func New(value string, o Opt) *Textarea {
-	n := &Textarea{Rows: 8}
+	n := &Textarea{}
 	kit.InitBase(n)
+	n.Init(value, o)
+
+	return n
+}
+
+// Init initializes a zero-value embedded textarea after kit.InitBase binds its owner.
+func (n *Textarea) Init(value string, o Opt) {
+	n.Rows = 8
+	n.onSubmit, n.submitMods = o.OnSubmit, o.SubmitMods
+	n.onPasteImage, n.onDropFiles = o.OnPasteImage, o.OnDropFiles
 	n.anchor = -1
 	taReindex(kit.RendererOf(n), n)
 	o.Apply(n)
@@ -74,8 +88,16 @@ func New(value string, o Opt) *Textarea {
 			cb(n.TextValue())
 		}})
 	}
+}
 
-	return n
+// DropFiles consumes a native file drop when a callback is configured.
+func (w *Textarea) DropFiles(paths []string) bool {
+	if w.onDropFiles == nil || len(paths) == 0 || !w.Enabled() {
+		return false
+	}
+	w.onDropFiles(paths)
+
+	return true
 }
 
 // Destroy drops the buffer, styling and editing state.

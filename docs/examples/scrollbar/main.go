@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Command scrollbar shows a default scrollbar and a horizontal visible range.
+// Command scrollbar shows how a scrollbar moves a visible range.
 package main
 
 import (
+	"fmt"
+	"math"
+
 	"github.com/emad-elsaid/bui-go/docs/examples/example"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/bui-go/kit/widgets/row"
 	"github.com/emad-elsaid/bui-go/kit/widgets/scrollbar"
 )
 
@@ -15,9 +22,37 @@ func main() {
 		return
 	}
 	// #region scrollbar
-	node := scrollbar.New(scrollbar.Opt{})
+	const total, visible = 20, 5
+	var lines [visible]*label.Label
+	items := column.New(column.Opt{})
+
+	for i := range lines {
+		lines[i] = label.New("", label.Opt{})
+		items.Add(lines[i])
+	}
+	bar := scrollbar.New(scrollbar.Opt{Fixed: true})
+	first := 0
+	show := func(start int) {
+		first = kit.ClampI(start, 0, total-visible)
+		bar.SetFirst(float64(first) / total)
+		bar.SetLast(float64(first+visible) / total)
+
+		for i, line := range lines {
+			line.SetText(fmt.Sprintf("Item %02d of %d", first+i+1, total))
+		}
+	}
+	show(0)
+	kit.On(bar, kit.Handlers{Scroll: func(_ kit.Widget, mode int, amount float64) {
+		if mode == 0 {
+			show(int(math.Round(amount * total)))
+
+			return
+		}
+		show(first + int(amount))
+	}})
+	node := row.New(row.Opt{}, items, bar)
 	// #endregion scrollbar
-	example.Show("scrollbar", 440, 100, node)
+	example.Show("scrollbar", 440, 200, node)
 }
 
 func alternate() {
@@ -27,6 +62,14 @@ func alternate() {
 		First:      0.2,
 		Last:       0.65,
 	})
+	kit.On(node, kit.Handlers{Scroll: func(_ kit.Widget, mode int, amount float64) {
+		if mode != 0 {
+			amount = node.Value + amount*0.05
+		}
+		first := kit.ClampD(amount, 0, 0.55)
+		node.SetFirst(first)
+		node.SetLast(first + 0.45)
+	}})
 	// #endregion scrollbar-alternate
 	example.Show("scrollbar", 440, 100, node)
 }

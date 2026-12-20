@@ -83,6 +83,21 @@ func Spec(items []MenuItem) []kit.MenuItem {
 	return out
 }
 
+// OpenPalette opens a searchable list of leaf commands near the top of the window.
+func OpenPalette(ctx *kit.Context, items []MenuItem) {
+	if ctx == nil {
+		return
+	}
+	commands := menuFilterWalk(nil, Spec(items), "", true)
+	m := New(commands, Opt{Title: "Type a command…"})
+	m.palette = true
+	m.place.CaptureKeys = true
+	m.place.AtX = max(0, (ctx.WinW-24*kit.CtxRenderer(ctx).Unit())/2)
+	m.place.AtY = ctx.WinH / 8
+	ctx.OpenPopup(m, nil, nil)
+	menuStep(m, 1)
+}
+
 // MenuShow opens a popup menu and returns nil without opening one if the context is nil.
 func MenuShow(ctx *kit.Context, w kit.Widget, items []MenuItem, o MenuOpts) *Menu {
 	if ctx == nil {

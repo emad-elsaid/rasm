@@ -85,9 +85,6 @@ func SetImageBudget(bytes int64) {
 	imageCache.SetBudget(bytes)
 }
 
-// SetImageThreads has no effect because requests decode synchronously.
-func SetImageThreads(int) {}
-
 // SetImageNotify registers a callback that may call ImagePoll when results are ready.
 func SetImageNotify(fn func(any), data any) {
 	imageCache.SetNotify(fn, data)
@@ -152,11 +149,6 @@ func ImageExit() {
 func ImagePrefetch(src string, w, h, fit int) {
 	t := imbuf.ImageFit{Fit: fit, BoxW: w, BoxH: h, PosX: 0.5, PosY: 0.5}
 	ImageCachePrefetch(src, t)
-}
-
-// ImageClearCache calls ClearImageCache to discard settled entries.
-func ImageClearCache() {
-	ClearImageCache()
 }
 
 // SetBudget sets the eviction threshold in bytes, treating negative values as zero.

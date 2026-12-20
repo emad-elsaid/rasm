@@ -186,13 +186,6 @@ func (ib *ImBuf) Rekey() {
 	}
 }
 
-// Frame returns the pixels of the requested frame.
-//
-// Deprecated: use Pixels to access the frame's premultiplied ARGB words.
-func (ib *ImBuf) Frame(frame int) []uint32 {
-	return ib.Pixels(frame)
-}
-
 // SizeOf returns the width and height in pixels and the frame count.
 func (ib *ImBuf) SizeOf() (w, h, frames int) {
 	if ib == nil {

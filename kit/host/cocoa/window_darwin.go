@@ -6,6 +6,7 @@ package cocoa
 
 import (
 	"errors"
+	"strconv"
 	"sync"
 	"sync/atomic"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/emad-elsaid/bui-go/gpu/backends/metal"
 	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host/selection"
+	"github.com/emad-elsaid/bui-go/kit/internal/desktop"
 )
 
 // Window owns an NSWindow and its layer-hosting content view on the main thread.
@@ -226,9 +228,40 @@ func (w *Window) SetCallbacks(cb kit.WindowCallbacks) {
 	w.cb = cb
 }
 
-// SetProgress reports that Dock progress is unsupported.
-func (w *Window) SetProgress(int, float32) bool {
-	return false
+// SetProgress shows the latest window's progress on the application Dock badge.
+func (w *Window) SetProgress(state int, value float32) bool {
+	if !w.IsOpen() || !get[bool](class("NSThread"), "isMainThread") {
+		return false
+	}
+	defer pool()()
+	tile := send(app.id, "dockTile")
+	if tile == 0 {
+		return false
+	}
+
+	percent := strconv.Itoa(int(kit.ClampF(value, 0, 1)*100+0.5)) + "%"
+	var badge objc.ID
+
+	switch state {
+	case desktop.None:
+	case desktop.Normal:
+		badge = str(percent)
+	case desktop.Indeterminate:
+		badge = str("…")
+	case desktop.Paused:
+		badge = str("Ⅱ " + percent)
+	case desktop.Error:
+		badge = str("! " + percent)
+	default:
+		return false
+	}
+	send(tile, "setBadgeLabel:", badge)
+	app.badgeOwner = w
+	if state == desktop.None {
+		app.badgeOwner = nil
+	}
+
+	return true
 }
 
 // WM applies supported AppKit window hints in points.
@@ -289,6 +322,10 @@ func (w *Window) closed() {
 		return
 	}
 	delete(app.windows, w.view)
+	if app.badgeOwner == w {
+		send(send(app.id, "dockTile"), "setBadgeLabel:", objc.ID(0))
+		app.badgeOwner = nil
+	}
 	w.link.stop()
 	w.mu.Lock()
 	w.timers = nil

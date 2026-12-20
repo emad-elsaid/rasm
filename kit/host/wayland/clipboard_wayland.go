@@ -6,8 +6,10 @@
 package wayland
 
 import (
+	"slices"
 	"time"
 
+	"github.com/emad-elsaid/bui-go/kit"
 	"github.com/emad-elsaid/bui-go/kit/host/hostutil"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 	"golang.org/x/sys/unix"
@@ -18,24 +20,64 @@ func (h *hostState) selectOffer(offer *wl.DataOffer) {
 		h.forgetOffer(h.offer)
 	}
 	h.offer = offer
+	h.offerMime = ""
 	if offer == nil {
 		h.pendingOffer = nil
-		h.offerMime = ""
+
+		return
+	}
+
+	for _, mime := range h.offerMimes[offer.ID()] {
+		switch mime {
+		case "text/plain;charset=utf-8", "UTF8_STRING", "text/plain":
+			h.offerMime = mime
+
+			return
+		}
 	}
 }
 
 // readOfferText receives one mime type from an offer into a pipe.
 func readOfferText(offer wl.Proxy, opcode uint32, mime string) (string, bool) {
+	data, ok := readOffer(offer, opcode, mime)
+
+	return hostutil.ClipSanitize(string(data)), ok
+}
+
+// ClipImage receives the first supported image representation without text conversion.
+func (w *Window) ClipImage() (kit.ClipboardImage, bool) {
+	h := w.host
+	if h == nil || h.source != nil || h.offer == nil {
+		return kit.ClipboardImage{}, false
+	}
+
+	for _, mime := range []string{"image/png", "image/jpeg", "image/webp", "image/gif"} {
+		if slices.Contains(h.offerMimes[h.offer.ID()], mime) {
+			data, ok := readOffer(h.offer, 1, mime)
+			if ok && len(data) > 0 {
+				return kit.ClipboardImage{MIME: mime, Data: data}, true
+			}
+			break
+		}
+	}
+
+	return kit.ClipboardImage{}, false
+}
+
+func readOffer(offer wl.Proxy, opcode uint32, mime string) ([]byte, bool) {
 	if offer == nil || mime == "" {
-		return "", false
+		return nil, false
 	}
 	var fds [2]int
 	if err := unix.Pipe2(fds[:], unix.O_CLOEXEC); err != nil {
-		return "", false
+		return nil, false
 	}
-	_ = writeString(offer, opcode, mime, fds[1])
+	err := writeString(offer, opcode, mime, fds[1])
 	_ = unix.Close(fds[1])
 	defer func() { _ = unix.Close(fds[0]) }()
+	if err != nil {
+		return nil, false
+	}
 	var out []byte
 	buf := make([]byte, 4096)
 
@@ -45,7 +87,7 @@ func readOfferText(offer wl.Proxy, opcode uint32, mime string) (string, bool) {
 	for {
 		left := time.Until(deadline)
 		if left <= 0 {
-			return "", false
+			return nil, false
 		}
 		pfd := []unix.PollFd{{Fd: int32(fds[0]), Events: unix.POLLIN}}
 		n, err := unix.Poll(pfd, int(left/time.Millisecond)+1)
@@ -53,20 +95,20 @@ func readOfferText(offer wl.Proxy, opcode uint32, mime string) (string, bool) {
 			continue
 		}
 		if err != nil || n <= 0 {
-			return "", false
+			return nil, false
 		}
 		nr, err := unix.Read(fds[0], buf)
 		if err == unix.EINTR || err == unix.EAGAIN {
 			continue
 		}
 		if err != nil {
-			return "", false
+			return nil, false
 		}
 		if nr == 0 {
-			return hostutil.ClipSanitize(string(out)), true
+			return out, true
 		}
 		if nr > limit-len(out) {
-			return "", false
+			return nil, false
 		}
 		out = append(out, buf[:nr]...)
 	}

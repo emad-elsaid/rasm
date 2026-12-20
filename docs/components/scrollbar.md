@@ -26,14 +26,15 @@ interval as fractions of the content.
 
 ### Vertical scrollbar
 
-Use the default orientation and visible interval.
+Drag the thumb, click the track, or scroll over the bar to move through
+20 items. Five are visible at once, so the thumb spans a quarter of the track.
 
 ::: example scrollbar
 :::
 
 ### Horizontal scrollbar
 
-Change orientation and narrow the visible interval.
+Drag the thumb to move a fixed 45% interval along the horizontal track.
 
 ::: example scrollbar alternate
 :::

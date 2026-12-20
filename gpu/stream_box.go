@@ -2,9 +2,7 @@
 
 package gpu
 
-import (
-	"github.com/emad-elsaid/bui-go/internal/colorfield"
-)
+import "github.com/emad-elsaid/bui-go/internal/colorfield"
 
 func (r *Raster) streamWidget(x, y, w, h, radius float32, corners int,
 	innerTop, innerBottom, outline *[4]float32, outlineWidth float32, emboss *[4]float32,
@@ -13,10 +11,10 @@ func (r *Raster) streamWidget(x, y, w, h, radius float32, corners int,
 		return
 	}
 	hw, hh := w*0.5, h*0.5
-	rad := clampf(radius, 0, fminf(hw, hh))
+	rad := clampf(radius, 0, min(hw, hh))
 	ow := float32(0)
 	if outline != nil {
-		ow = fmaxf(outlineWidth, 0)
+		ow = max(outlineWidth, 0)
 	}
 	hasEmboss := emboss != nil && emboss[3] > 0
 	emb := float32(1)
@@ -93,9 +91,9 @@ func (r *Raster) streamWidgetBase(p *WidgetBase) {
 	}
 
 	hw, hh := w*0.5, h*0.5
-	rad := clampf(p.Rad, 0, fminf(hw, hh))
+	rad := clampf(p.Rad, 0, min(hw, hh))
 	hwi, hhi := hw-px1, hh-px1
-	radi := clampf(p.Radi, 0, fmaxf(0, fminf(hwi, hhi)))
+	radi := clampf(p.Radi, 0, max(0, min(hwi, hhi)))
 
 	hasInner := p.Inner1[3] > 0 || p.Inner2[3] > 0 || p.AlphaChecker
 	hasOutline := p.Outline[3] > 0
@@ -108,7 +106,7 @@ func (r *Raster) streamWidgetBase(p *WidgetBase) {
 		return
 	}
 
-	segs := arcSegs(fmaxf(rad, radi))
+	segs := arcSegs(max(rad, radi))
 	outer := roundedPath(x, y, w, h, rad, p.Corners, segs)
 	inner := roundedPath(x+px1, y+px1, w-2*px1, h-2*px1, radi, p.Corners, segs)
 	if hasInner && (w-2*px1 <= 0 || h-2*px1 <= 0) {
@@ -221,9 +219,9 @@ func (r *Raster) streamBaseFill(p *WidgetBase, inner []vec2, px1 float32) {
 		shade := func(q vec2) [4]float32 {
 			var t float32
 			if p.ShadeHorizontal {
-				t = clampf((q[0]-(x+px1))/fmaxf(1, w-2*px1), 0, 1)
+				t = clampf((q[0]-(x+px1))/max(1, w-2*px1), 0, 1)
 			} else {
-				t = clampf((q[1]-(y+px1))/fmaxf(1, h-2*px1), 0, 1)
+				t = clampf((q[1]-(y+px1))/max(1, h-2*px1), 0, 1)
 			}
 
 			return lerp4(p.Inner1, p.Inner2, t)

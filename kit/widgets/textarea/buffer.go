@@ -11,6 +11,9 @@ import (
 func taChanged(rd *kit.Renderer, n *Textarea) {
 	taReindex(rd, n)
 	n.Invalidate()
+	if n.OnChange != nil {
+		n.OnChange()
+	}
 	t := taSync(rd, n)
 	kit.Emit(n, kit.EvChange, nil, float64(t.caret), 0)
 }

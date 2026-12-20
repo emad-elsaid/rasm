@@ -62,14 +62,15 @@ func (noTimer) Stop() {}
 // HostFuncs adapts functions to Host, for tests and embedding hosts.
 // Nil functions are no-ops.
 type HostFuncs struct {
-	RequestFunc  func()
-	CursorFunc   func(cursor int)
-	WarpFunc     func(x, y int)
-	ClipGetFunc  func() (string, bool)
-	ClipSetFunc  func(text string)
-	DataFunc     func() any
-	CanSchedule_ bool
-	AfterFunc    func(delay time.Duration, f func()) Timer
+	RequestFunc   func()
+	CursorFunc    func(cursor int)
+	WarpFunc      func(x, y int)
+	ClipGetFunc   func() (string, bool)
+	ClipImageFunc func() (ClipboardImage, bool)
+	ClipSetFunc   func(text string)
+	DataFunc      func() any
+	CanSchedule_  bool
+	AfterFunc     func(delay time.Duration, f func()) Timer
 }
 
 // Request asks the host to schedule a redraw.
@@ -102,6 +103,15 @@ func (h HostFuncs) ClipGet() (string, bool) {
 	return "", false
 }
 
+// ClipImage reads encoded image data when the host provides it.
+func (h HostFuncs) ClipImage() (ClipboardImage, bool) {
+	if h.ClipImageFunc != nil {
+		return h.ClipImageFunc()
+	}
+
+	return ClipboardImage{}, false
+}
+
 // ClipSet writes text if the host provides a clipboard setter.
 func (h HostFuncs) ClipSet(text string) {
 	if h.ClipSetFunc != nil {
@@ -130,4 +140,8 @@ func (h HostFuncs) After(delay time.Duration, f func()) Timer {
 	}
 
 	return h.AfterFunc(delay, f)
+}
+
+func (h HostFuncs) hasImageClipboard() bool {
+	return h.ClipImageFunc != nil
 }

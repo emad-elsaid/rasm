@@ -222,15 +222,15 @@ func ImageFitApply(f ImageFit, iw, ih int) (dst, src [4]float32) {
 	case FitFill:
 		sx, sy = kx, ky
 	case FitCover:
-		sx = fmaxf(kx, ky)
+		sx = max(kx, ky)
 		sy = sx
 	case FitNone:
 		sx, sy = 1, 1
 	case FitScaleDown:
-		sx = fminf(1, fminf(kx, ky))
+		sx = min(1, kx, ky)
 		sy = sx
 	default:
-		sx = fminf(kx, ky)
+		sx = min(kx, ky)
 		sy = sx
 	}
 
@@ -238,9 +238,9 @@ func ImageFitApply(f ImageFit, iw, ih int) (dst, src [4]float32) {
 	x := (bw - w) * f.PosX
 	y := (bh - h) * f.PosY
 
-	x0, y0 := fmaxf(0, x), fmaxf(0, y)
-	x1, y1 := fminf(bw, x+w), fminf(bh, y+h)
-	dst = [4]float32{x0, y0, fmaxf(0, x1-x0), fmaxf(0, y1-y0)}
+	x0, y0 := max(0, x), max(0, y)
+	x1, y1 := min(bw, x+w), min(bh, y+h)
+	dst = [4]float32{x0, y0, max(0, x1-x0), max(0, y1-y0)}
 	src = [4]float32{(x0 - x) / sx, (y0 - y) / sy, dst[2] / sx, dst[3] / sy}
 
 	return dst, src
@@ -356,34 +356,4 @@ func Finish(ib *ImBuf, p *ImagePlan) *ImBuf {
 
 func clampi(v, lo, hi int) int {
 	return min(max(v, lo), hi)
-}
-
-// fminf returns the smaller value, ignoring a single NaN.
-func fminf(a, b float32) float32 {
-	if a < b {
-		return a
-	}
-	if b < a {
-		return b
-	}
-	if a == a { // a is not NaN
-		return a
-	}
-
-	return b
-}
-
-// fmaxf returns the larger value, ignoring a single NaN.
-func fmaxf(a, b float32) float32 {
-	if a > b {
-		return a
-	}
-	if b > a {
-		return b
-	}
-	if a == a { // a is not NaN
-		return a
-	}
-
-	return b
 }

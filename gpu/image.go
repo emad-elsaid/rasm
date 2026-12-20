@@ -229,8 +229,8 @@ func (r *Raster) imageKeep(x, y, w, h float32, img *Pixmap, src *[4]float32, alp
 
 func (m imageMapping) texelBounds(img *Pixmap) (int, int, int, int) {
 	ix0, iy0 := int(m.sx), int(m.sy)
-	ix1 := int(fmaxf(float32(ix0), ceilf(m.sx+m.sw)-1))
-	iy1 := int(fmaxf(float32(iy0), ceilf(m.sy+m.sh)-1))
+	ix1 := int(max(float32(ix0), ceilf(m.sx+m.sw)-1))
+	iy1 := int(max(float32(iy0), ceilf(m.sy+m.sh)-1))
 	// Fractional source coordinates can round beyond the last pixel.
 	ix1 = min(ix1, img.W-1)
 	iy1 = min(iy1, img.H-1)

@@ -8,6 +8,7 @@
 package wayland
 
 import (
+	"net/url"
 	"strings"
 
 	"github.com/emad-elsaid/bui-go/kit"
@@ -151,7 +152,9 @@ func (h *hostState) offerDrag(src *wl.DataSource, text string, uris []string) {
 	h.dragMu.Unlock()
 	src.SetSendHandler(h.dragSendHandler)
 	// data_source.set_actions: required for drag-and-drop, copy only
-	_ = src.SetActions(uint32(wl.DataDeviceManagerDndActionCopy))
+	if h.dataActions {
+		_ = src.SetActions(uint32(wl.DataDeviceManagerDndActionCopy))
+	}
 	src.SetCancelledHandler(func(wl.DataSourceCancelledEvent) {
 		h.post(func() {
 			h.clearDragSource(src)
@@ -193,7 +196,29 @@ func (w *Window) dragEmit(e DragEvent) {
 	w.mu.Unlock()
 	if fn != nil {
 		fn(e)
+	} else if e.Phase == DragDrop && len(e.URIs) != 0 {
+		w.ctx.DropFiles(int(w.surfacePx(e.X)), int(w.surfacePx(e.Y)), localFiles(e.URIs))
 	}
+}
+
+func localFiles(uris []string) []string {
+	var paths []string
+
+	for _, raw := range uris {
+		u, err := url.Parse(raw)
+		if err != nil || u.Scheme != "file" || u.User != nil {
+			continue
+		}
+		if u.Host != "" && !strings.EqualFold(u.Host, "localhost") {
+			continue
+		}
+		if !strings.HasPrefix(u.Path, "/") || strings.ContainsRune(u.Path, 0) {
+			continue
+		}
+		paths = append(paths, u.Path)
+	}
+
+	return paths
 }
 
 // dragEnter sets win as the drag target.
@@ -211,6 +236,10 @@ func (h *hostState) dragEnter(win *Window, offer *wl.DataOffer, serial uint32, x
 	}
 	if offer.Context() != nil {
 		_ = writeArgs(offer, serial, mime) // accept
+		if h.dataActions {
+			action := uint32(wl.DataDeviceManagerDndActionCopy)
+			_ = offer.SetActions(action, action)
+		}
 	}
 	h.drag = &dragState{win: win, offer: offer, mime: mime, x: x, y: y}
 	if h.pendingOffer == offer {
@@ -235,15 +264,18 @@ func (h *hostState) dragDrop() {
 		return
 	}
 	h.drag = nil
-	text := ""
+	text, ok := "", true
 	if src, _ := h.dragOrigin(); src != nil {
 		text = h.dragPayload(d.mime) // a drag from this process: no pipe
 	} else {
-		text, _ = readOfferText(d.offer, 1, d.mime) // data_offer.receive
+		text, ok = readOfferText(d.offer, 1, d.mime) // data_offer.receive
 	}
 	e := DragEvent{Phase: DragDrop, X: d.x, Y: d.y, Mime: d.mime, Text: text}
 	if d.mime == "text/uri-list" {
 		e.URIs = parseURIList(text)
+	}
+	if ok && h.dataActions && d.offer.Context() != nil {
+		_ = d.offer.Finish()
 	}
 	h.finishDragOffer(d.offer)
 	d.win.dragEmit(e)

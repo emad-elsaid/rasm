@@ -183,6 +183,9 @@ func (w *State) StepBy(dir int) {
 
 // Wheel scrolls by rows or moves the selection with Ctrl.
 func (w *State) Wheel(e *kit.InputEvent) int {
+	if kit.EvShift(e) {
+		return 0
+	}
 	if kit.EvCtrl(e) {
 		dir := -1
 		if e.Delta > 0 {

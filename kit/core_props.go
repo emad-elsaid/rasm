@@ -44,6 +44,9 @@ func (n *Base) setInteractive(field *bool, on, layout bool) {
 		n.Relayout()
 	}
 	if !on {
+		if w, ok := n.Widget.(interface{ CancelInteraction() }); ok {
+			w.CancelInteraction()
+		}
 		if ctx := n.Ctx(); ctx != nil {
 			ctx.forget(n)
 		}

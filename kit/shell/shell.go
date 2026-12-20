@@ -1,14 +1,14 @@
-// The desktop shell's API and bookkeeping; no tray/notify/progress transport.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package shell
 
 import (
+	"errors"
 	"slices"
 	"sync"
 
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/internal/desktop"
 )
 
 // Desktop integration features.
@@ -21,17 +21,17 @@ const (
 
 // Taskbar progress states.
 const (
-	ProgressNone = iota
-	ProgressNormal
-	ProgressIndeterminate
-	ProgressPaused
-	ProgressError
+	ProgressNone          = desktop.None
+	ProgressNormal        = desktop.Normal
+	ProgressIndeterminate = desktop.Indeterminate
+	ProgressPaused        = desktop.Paused
+	ProgressError         = desktop.Error
 )
 
 // MaxRecentFiles is the default number of paths retained in memory.
 const MaxRecentFiles = 10
 
-// ShellCallbacks receives events from all desktop integrations.
+// ShellCallbacks receives tray activation and menu clicks on the owning host.
 type ShellCallbacks struct {
 	Data any
 	Emit func(data any, tray *Tray, kind int, ref any, a, b float64)
@@ -39,13 +39,26 @@ type ShellCallbacks struct {
 
 // Tray holds the icon, tooltip and menu for one tray item.
 type Tray struct {
+	mu      sync.Mutex
+	owner   kit.Host
+	driver  trayDriver
+	closed  bool
 	icon    string
 	tooltip string
 	menu    []kit.MenuItem
 }
 
+type trayDriver interface {
+	updateIcon(string) bool
+	updateTooltip(string) bool
+	updateMenu([]kit.MenuItem) bool
+	close()
+}
+
+// shared: guards process-wide desktop preferences and callbacks.
 var shellMu sync.Mutex
 
+// shared: applications have one desktop identity and recent-file list.
 var shellState = struct {
 	appID       string
 	cb          ShellCallbacks
@@ -53,9 +66,9 @@ var shellState = struct {
 	recentLimit int
 }{recentLimit: MaxRecentFiles}
 
-// ShellFeatures returns zero because no desktop transport is available.
+// ShellFeatures reports available desktop transports, independently of in-memory history.
 func ShellFeatures() int {
-	return 0
+	return desktopFeatures()
 }
 
 // ShellSetAppID sets the application ID, ignoring empty strings.
@@ -97,52 +110,122 @@ func shellEmit(tray *Tray, kind int, ref any, a, b float64) {
 	}
 }
 
-// NewTray returns nil because no tray transport is available.
-func NewTray(icon, tooltip string) *Tray {
-	return nil
+// NewTray registers a desktop item and schedules its callbacks on the owning host.
+func NewTray(owner kit.Host, icon, tooltip string) (*Tray, error) {
+	if owner == nil || !owner.CanSchedule() {
+		return nil, errors.New("tray requires a scheduling host")
+	}
+	t := &Tray{owner: owner, icon: icon, tooltip: tooltip}
+	driver, err := openTray(t)
+	if err != nil {
+		return nil, err
+	}
+	t.driver = driver
+
+	return t, nil
 }
 
-// TraySetIcon stores the icon and returns false because it cannot be displayed.
+// Close unregisters the tray and discards pending callbacks before its host closes.
+func (t *Tray) Close() {
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	driver := t.driver
+	t.driver, t.menu, t.closed = nil, nil, true
+	t.mu.Unlock()
+	if driver != nil {
+		driver.close()
+	}
+}
+
+func (t *Tray) enqueue(fn func()) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.closed {
+		return
+	}
+	t.owner.After(0, func() {
+		if !t.isClosed() {
+			fn()
+		}
+	})
+}
+
+func (t *Tray) isClosed() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	return t.closed
+}
+
+func (t *Tray) selectItem(item kit.MenuItem) {
+	if item.Enabled == 0 || item.Text == "-" || len(item.Sub) != 0 {
+		return
+	}
+	t.enqueue(func() {
+		if item.Fn != nil {
+			item.Fn(item.Data)
+		}
+		if !t.isClosed() {
+			shellEmit(t, kit.EvClick, item.Ref, 0, 0)
+		}
+	})
+}
+
+// TraySetIcon reports whether the desktop accepted the icon update.
 func TraySetIcon(t *Tray, icon string) bool {
 	if t == nil {
 		return false
 	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.driver == nil || !t.driver.updateIcon(icon) {
+		return false
+	}
 	t.icon = icon
 
-	return false
+	return true
 }
 
-// TraySetTooltip stores the tooltip and returns false because it cannot be displayed.
+// TraySetTooltip updates the text shown when hovering over the item.
 func TraySetTooltip(t *Tray, tooltip string) bool {
 	if t == nil {
 		return false
 	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.driver == nil || !t.driver.updateTooltip(tooltip) {
+		return false
+	}
 	t.tooltip = tooltip
 
-	return false
+	return true
 }
 
-// TraySetMenu copies the menu and returns false because it cannot be displayed.
+// TraySetMenu snapshots the menu, including submenus; nil clears it.
 func TraySetMenu(t *Tray, items []kit.MenuItem) bool {
 	if t == nil {
 		return false
 	}
-	kit.MenuSpecFree(t.menu)
-	t.menu = kit.MenuSpecCopy(items)
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	menu := kit.MenuSpecCopy(items)
+	if t.driver == nil || !t.driver.updateMenu(menu) {
+		return false
+	}
+	t.menu = menu
 
-	return false
+	return true
 }
 
 // ShellNotify returns zero when desktop notifications are unavailable.
 func ShellNotify(title, body, icon string) int {
-	if ShellFeatures()&ShellFeatureNotify == 0 {
-		return 0
-	}
 	if title == "" && body == "" {
 		return 0
 	}
 
-	return 0
+	return notify(title, body, icon)
 }
 
 // WindowSetProgress clamps progress to [0, 1] and reports whether the host accepted it.
@@ -154,9 +237,6 @@ func WindowSetProgress(win kit.HostWindow, state int, value float32) bool {
 		value = 0
 	}
 	value = kit.ClampF(value, 0, 1)
-	if ShellFeatures()&ShellFeatureProgress == 0 {
-		return false
-	}
 
 	return win.SetProgress(state, value)
 }
@@ -171,11 +251,20 @@ func SetRecentLimit(limit int) {
 	shellMu.Unlock()
 }
 
-// ShellAddRecent records the path in memory and returns zero without desktop integration.
+// ShellAddRecent records the path in memory and returns one on successful desktop registration.
 func ShellAddRecent(path string) int {
 	if path == "" {
 		return 0
 	}
+	remember(path)
+	if addRecent(path) {
+		return 1
+	}
+
+	return 0
+}
+
+func remember(path string) {
 	shellMu.Lock()
 	defer shellMu.Unlock()
 
@@ -189,8 +278,6 @@ func ShellAddRecent(path string) int {
 	if limit := shellState.recentLimit; limit > 0 && len(shellState.recent) > limit {
 		shellState.recent = slices.Delete(shellState.recent, limit, len(shellState.recent))
 	}
-
-	return 0
 }
 
 // RecentFiles is a copy of the in-memory recent list, newest first.
