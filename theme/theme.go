@@ -12,17 +12,19 @@ type Transition struct {
 
 // Motion groups the interaction timings of a theme.
 type Motion struct {
-	Press, Hover, Color, Selection Transition
+	Press, Hover, Color, Switch, Selection, Expansion, Reorder Transition
 }
 
 // DefaultMotion returns the shared control timings for both presets.
 func DefaultMotion() Motion {
 	return Motion{
-		Press: Transition{Duration: 60 * time.Millisecond},
-		Hover: Transition{Duration: 100 * time.Millisecond},
-		Color: Transition{Duration: 120 * time.Millisecond},
-
+		Press:     Transition{Duration: 60 * time.Millisecond},
+		Hover:     Transition{Duration: 100 * time.Millisecond},
+		Color:     Transition{Duration: 120 * time.Millisecond},
+		Switch:    Transition{Duration: 160 * time.Millisecond, Smooth: true},
 		Selection: Transition{Duration: 180 * time.Millisecond},
+		Expansion: Transition{Duration: 200 * time.Millisecond},
+		Reorder:   Transition{Duration: 220 * time.Millisecond},
 	}
 }
 

@@ -4,12 +4,39 @@ package rangeslider
 
 import (
 	"testing"
+	"time"
 
+	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/stretchr/testify/require"
 )
 
 func TestRangeSlider_Drag(t *testing.T) {
+	t.Run("track click eases but a drag takes over immediately", func(t *testing.T) {
+		w := New("", .1, .9, Opt{})
+		s := coretest.New(w, 210, 40)
+		defer s.Close()
+		s.Motion(80, 30, 0)
+		start := s.Frame()
+		s.Press(80, 30, 0)
+		require.Greater(t, w.ScalarValue(), .3)
+		first := s.Frame()
+		s.Advance(60 * time.Millisecond)
+		middle := s.Frame()
+		const sample = 30*210 + 45
+		if anim.Available() {
+			require.Equal(t, start.Pixels()[sample], first.Pixels()[sample])
+			require.NotEqual(t, first.Pixels()[sample], middle.Pixels()[sample])
+		} else {
+			require.NotEqual(t, start.Pixels()[sample], first.Pixels()[sample])
+		}
+		s.Motion(20, 30, 0)
+		s.Release(20, 30, 0)
+		require.Less(t, w.ScalarValue(), .1)
+		end := s.Frame()
+		require.Equal(t, start.Pixels()[sample], end.Pixels()[sample])
+		require.False(t, s.Ctx.Animating())
+	})
 	t.Run("release completes the drag", func(t *testing.T) {
 		var changes [][2]float64
 		w := New("", .5, .5, Opt{

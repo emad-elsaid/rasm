@@ -607,6 +607,11 @@ func (rd *Renderer) optionRect(rect Rect) (Rect, int) {
 
 // WidgetOptionbut draws a checkbox and moves the left edge of rect past it.
 func (rd *Renderer) WidgetOptionbut(w *WCol, rect *Rect, state int) {
+	rd.WidgetCheck(w, rect, state, float32(Btoi(state&STSelect != 0)))
+}
+
+// WidgetCheck draws an option box with a checkmark scaled from zero to one.
+func (rd *Renderer) WidgetCheck(w *WCol, rect *Rect, state int, check float32) {
 	rt, textX := rd.optionRect(*rect)
 	wtb := rd.newWidgetBase()
 	if state&STIndeterminate != 0 {
@@ -616,8 +621,19 @@ func (rd *Renderer) WidgetOptionbut(w *WCol, rect *Rect, state int) {
 	roundBoxEdges(rd, &wtb, CnrAll, rt, rad)
 	if state&STIndeterminate != 0 {
 		wtb.tria1 = dashTrias(rt)
-	} else if state&STSelect != 0 {
+	} else if check > 0 {
 		wtb.tria1 = checkmarkTrias(rt)
+		if check < 1 {
+			mark := &wtb.tria1
+			cx, cy := float32(rt.Xmin+rt.Xmax)/2, float32(rt.Ymin+rt.Ymax)/2
+
+			for i := range mark.npoly {
+				for j := range mark.nv[i] {
+					p := &mark.v[i][j]
+					p[0], p[1] = lerpPaint(cx, p[0], check), lerpPaint(cy, p[1], check)
+				}
+			}
+		}
 	}
 	rd.widgetbaseDraw(&wtb, w)
 	rect.Xmin = textX
@@ -778,9 +794,59 @@ func (rd *Renderer) drawMenuBackground(w *WCol, rect Rect, corners int) {
 	rd.widgetbaseDraw(&wtb, w)
 }
 
+func (rd *Renderer) popupProgress(timing Transition) float32 {
+	if rd.painting == nil || rd.Ctx == nil || rd.Ctx.PopupIndex(rd.painting) < 0 {
+		return 1
+	}
+	tracks := rd.tracks()
+	if tracks == nil {
+		return 1
+	}
+	type popupEntrance struct{}
+	t := paintChannel(&tracks.values, popupEntrance{}, float32(0))
+
+	return t.sample(rd, 1, timing, lerpPaint)
+}
+
 // WidgetMenuBack draws the themed menu background and shadow.
 func (rd *Renderer) WidgetMenuBack(rect Rect, corners int) {
-	rd.drawMenuBackground(&rd.Theme.MenuBack, rect, corners)
+	w := rd.Theme.MenuBack
+	f := rd.popupProgress(rd.Theme.Motion.Color)
+	inset := min(rect.H()/4, IRound((1-f)*rd.Scale()*3))
+	rect.Ymin += inset
+	rect.Ymax -= inset
+	w.Inner[3] = uint8(float32(w.Inner[3]) * (.75 + .25*f))
+	rd.drawMenuBackground(&w, rect, corners)
+}
+
+// RevealMenu draws a menu from its anchor edge and returns the visible content bounds.
+func (rd *Renderer) RevealMenu(rect Rect, pl *PopupPlacement) Rect {
+	f := rd.popupProgress(rd.Theme.Motion.Expansion)
+	if f < 1 {
+		owner := rd.painting.Parent
+		dx := IRound(float32(rect.W()) * .85 * (1 - f))
+		dy := IRound(float32(rect.H()) * .85 * (1 - f))
+
+		switch {
+		case pl.SideX != PlaceNone:
+			if rect.Xmin < pl.SideX {
+				rect.Xmin += dx
+			} else {
+				rect.Xmax -= dx
+			}
+		case pl.AtY != PlaceNone && rect.Ymin < pl.AtY:
+			rect.Ymin += dy
+		case pl.AtY == PlaceNone && owner != nil && rect.Ymax <= owner.Y:
+			rect.Ymin += dy
+		default:
+			rect.Ymax -= dy
+		}
+	}
+	w := rd.Theme.MenuBack
+	w.Inner[3] = uint8(float32(w.Inner[3]) * (.75 + .25*f))
+	rd.drawMenuBackground(&w, rect, CnrAll)
+
+	return rect
 }
 
 // WidgetTooltipBack draws the themed tooltip background and shadow.

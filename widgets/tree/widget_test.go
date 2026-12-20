@@ -526,6 +526,18 @@ func TestSetTreeViewRoots(t *testing.T) {
 }
 
 func TestTreeItem_Add(t *testing.T) {
+	t.Run("moving a painted root releases its descendants from the old tree", func(t *testing.T) {
+		kid := Item("Kid", TreeItemOpts{})
+		root := Item("Root", TreeItemOpts{}, kid)
+		root.SetExpanded(true)
+		old := New([]*TreeItem{root}, Opt{})
+		s := coretest.New(old, 220, 180)
+		defer s.Close()
+		s.Frame()
+		require.Same(t, old, kid.tree)
+		Item("New", TreeItemOpts{}).Add(root)
+		require.Nil(t, kid.tree)
+	})
 	t.Run("nil is rejected", func(t *testing.T) {
 		a := Item("A", TreeItemOpts{})
 		require.NotPanics(t, func() { a.Add(nil) })

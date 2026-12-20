@@ -73,7 +73,7 @@ func tabsTotal(rd *rasm.Renderer, n *Tabs) int {
 }
 
 func tabsOff(rd *rasm.Renderer, n *Tabs) int {
-	return tabstrip.Offset(n.ScrollX, tabsTotal(rd, n), n.W)
+	return tabstrip.Offset(n.DisplayOffset(n.ScrollX), tabsTotal(rd, n), n.W)
 }
 
 func tabsOverflow(rd *rasm.Renderer, n *Tabs) bool {
@@ -150,7 +150,9 @@ func (n *Tabs) Measure(rd *rasm.Renderer) (int, int) {
 // Arrange shows only the current page below the strip.
 func (n *Tabs) Arrange(rd *rasm.Renderer) {
 	th := tabH(n)
-	n.SetStrip(&n.ScrollX, tabsOff(rd, n))
+	if off := tabstrip.Offset(n.ScrollX, tabsTotal(rd, n), n.W); off != n.ScrollX {
+		n.SetStrip(&n.ScrollX, off)
+	}
 	n.SyncReveal()
 
 	for i, c := range n.Kids {
@@ -202,10 +204,8 @@ func tabsHot(rd *rasm.Renderer, n *Tabs, x, y int) int {
 func (n *Tabs) Press(e *rasm.InputEvent) int {
 	rd := rasm.RendererOf(n)
 	switch hot := tabsHot(rd, n, e.X, e.Y); hot {
-	case tabstrip.Prev:
-		tabsScrollBy(rd, n, -n.StripPage(n.W, tabChevronW(n)))
-	case tabstrip.Next:
-		tabsScrollBy(rd, n, n.StripPage(n.W, tabChevronW(n)))
+	case tabstrip.Prev, tabstrip.Next:
+		n.PageStrip(&n.ScrollX, hot, tabsTotal(rd, n), n.W, tabChevronW(n))
 	default:
 		n.SelectTab(hot)
 	}
@@ -251,40 +251,16 @@ func (n *Tabs) Wheel(e *rasm.InputEvent) int {
 func (n *Tabs) Draw(rd *rasm.Renderer) {
 	th := tabH(n)
 	rad := rasm.WidgetRadius(&rd.Theme.Tab)
-	ov := tabsOverflow(rd, n)
+	total := tabsTotal(rd, n)
+	off := n.PaintOffset(rd, tabstrip.Offset(n.ScrollX, total, n.W))
+	ov := total > n.W
 	if ov {
 		rd.ClipPush(n.X, n.Y, n.W, th)
 	}
 
-	for i, s := range n.Items {
-		tx, tw := tabGeom(rd, n, i)
-		active := i == n.Current
-		var c [4]float32
-		if active {
-			c = rasm.RGBA(rd.Theme.PanelBack)
-		} else {
-			w := rd.Theme.Tab
-			if i == n.Hot {
-				rasm.WidgetActiveColor(&w)
-			}
-			w = rd.ItemState(i, w, rasm.Btoi(i == n.Hot)*rasm.STHover)
-			c = rasm.RGBA(w.Inner)
-		}
-		h := th - 2
-		if active {
-			h += 2
-		}
-		rd.RoundBox(float32(tx), float32(n.Y+2), float32(tw), float32(h), rad, rasm.CnrTL|rasm.CnrTR, c)
-		tr := rasm.R(tx, n.Y+2, tw, th-2)
-		style := rd.Theme.Tab
-		if active {
-			style.Text = style.TextSel
-		}
-		style = rd.ItemState(-1-i, style, rasm.Btoi(active)*rasm.STSelect)
-		rd.TextIn(tr, s, style.Text, rasm.AlignCenter, false)
-	}
+	drawTabs(rd, n, off, th, rad)
 	if ov {
-		off, mx, cw := tabsOff(rd, n), max(0, tabsTotal(rd, n)-n.W), tabChevronW(n)
+		mx, cw := total-n.W, tabChevronW(n)
 		if off > 0 {
 			tabstrip.DrawChevron(rd, n.X, n.Y+2, cw, th-2, 'l', n.Hot == tabstrip.Prev)
 		}
@@ -295,6 +271,47 @@ func (n *Tabs) Draw(rd *rasm.Renderer) {
 	}
 	c := rasm.RGBA(rd.Theme.PanelBack)
 	rd.RoundBox(float32(n.X), float32(n.Y+th), float32(n.W), float32(n.H-th), rad, rasm.CnrAll&^rasm.CnrTL, c)
+}
+
+func drawTabs(rd *rasm.Renderer, n *Tabs, off, th int, rad float32) {
+	const corners = rasm.CnrTL | rasm.CnrTR
+	left := n.X - off
+	tx, tw := tabGeom(rd, n, n.Current)
+	x := rd.Tween("active", float32(tx-left), rd.Theme.Motion.Selection)
+	width := rd.Tween("width", float32(tw), rd.Theme.Motion.Selection)
+	y := float32(n.Y + 2)
+	pad := 2 * rd.Unit()
+	pos := left
+
+	for i, s := range n.Items {
+		w := int(rd.TextWidth(s, false)) + pad
+		if i != n.Current || float32(pos-left) != x || float32(w) != width {
+			style := rd.Theme.Tab
+			hot := i == n.Hot && i != n.Current
+			if hot {
+				rasm.WidgetActiveColor(&style)
+			}
+			style = rd.ItemState(i, style, rasm.Btoi(hot)*rasm.STHover)
+			rd.RoundBox(float32(pos), y, float32(w), float32(th-2), rad, corners, rasm.RGBA(style.Inner))
+		}
+		pos += w + 2
+	}
+	if width > 0 {
+		rd.RoundBox(float32(left)+x, y, width, float32(th), rad, corners, rasm.RGBA(rd.Theme.PanelBack))
+	}
+
+	pos = left
+
+	for i, s := range n.Items {
+		w := int(rd.TextWidth(s, false)) + pad
+		style := rd.Theme.Tab
+		if i == n.Current {
+			style.Text = style.TextSel
+		}
+		style = rd.ItemState(-1-i, style, rasm.Btoi(i == n.Current)*rasm.STSelect)
+		rd.TextIn(rasm.R(pos, n.Y+2, w, th-2), s, style.Text, rasm.AlignCenter, false)
+		pos += w + 2
+	}
 }
 
 // DrawTree paints the tab strip and visible page.

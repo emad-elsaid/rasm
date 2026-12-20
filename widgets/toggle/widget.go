@@ -16,11 +16,12 @@ type Toggle struct {
 	rasm.LeadingIcon
 	rasm.Relief
 	IconOn *icons.Icon
+	Switch bool
 }
 
 // New creates a button that stays pressed.
 func New(label string, value bool, o Opt) *Toggle {
-	n := &Toggle{}
+	n := &Toggle{Switch: o.Switch}
 	rasm.InitBase(n, &n.Scalar, &n.LabelText, &n.LeadingIcon, &n.Relief)
 	control.Configure(&n.Boolean, value, control.CheckOpts(o))
 	if label != "" {
@@ -48,6 +49,11 @@ func (b *Toggle) Draw(rd *rasm.Renderer) {
 		st |= rasm.STSelect
 	}
 	w := rd.WidgetState(&rd.Theme.Toggle, st)
+	if b.Switch {
+		b.drawSwitch(rd, r, w, on)
+
+		return
+	}
 	if b.Emboss {
 		rd.WidgetBut(&w, r, st, b.Corners)
 	}
@@ -70,6 +76,10 @@ func (*Toggle) WidgetInfo() rasm.Metadata {
 
 // Measure uses the label for text sizing unless an image replaces it.
 func (b *Toggle) Measure(rd *rasm.Renderer) (int, int) {
+	if b.Switch {
+		return 2*rd.Unit() + int(rd.TextWidth(b.Label, false)), rd.Unit()
+	}
+
 	return control.MeasureButton(rd, b.Label, b.Icon)
 }
 
@@ -77,4 +87,15 @@ func (b *Toggle) Measure(rd *rasm.Renderer) (int, int) {
 func (b *Toggle) SetIconOn(id *icons.Icon) {
 	b.IconOn = id
 	b.Invalidate()
+}
+
+func (b *Toggle) drawSwitch(rd *rasm.Renderer, r rasm.Rect, w rasm.WCol, on bool) {
+	u := min(float32(rd.Unit()), float32(r.H()), float32(r.W())/1.6)
+	rad := u * .36
+	x, y := float32(r.Xmin), float32(r.Ymin+r.Ymax)/2
+	f := rd.Tween("thumb", float32(rasm.Btoi(on)), rd.Theme.Motion.Switch)
+	rd.RoundBox(x, y-rad, 1.6*u, 2*rad, rad, rasm.CnrAll, rasm.RGBA(w.Inner))
+	rd.R.Circle(x+rad+f*(1.6*u-2*rad), y, rad*.75, 0, rasm.RGBA(w.Text))
+	r.Xmin += rasm.IRound(1.6 * u)
+	rd.TextIn(r, b.Label, w.Text, rasm.AlignLeft, false)
 }

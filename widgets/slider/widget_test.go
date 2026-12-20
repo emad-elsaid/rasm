@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/number"
@@ -28,6 +29,21 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 }
 
 func TestNew(t *testing.T) {
+	t.Run("AltDragUpdatesBothFills", func(t *testing.T) {
+		a, b := New("", 0, Opt{}), New("", 0, Opt{})
+		number.LinkFields([]*number.Number{&a.Number, &b.Number})
+		s := coretest.New(column.New(column.Opt{}, a, b), 240, 96)
+		defer s.Close()
+		r := s.Frame()
+		x, y := b.X+24, b.Y+b.H/2
+		before := pixel(r, x, y)
+		s.Press(a.X+5, a.Y+a.H/2, rasm.Alt)
+		s.Motion(a.X+50, a.Y+a.H/2, rasm.Alt)
+		s.Motion(a.X+190, a.Y+a.H/2, rasm.Alt)
+		require.Greater(t, b.Value, 0.2)
+		require.NotEqual(t, before, pixel(s.Frame(), x, y))
+	})
+
 	t.Run("SliderRange", func(t *testing.T) {
 		slider := New("", 0, Opt{})
 		slider.SetRange(2, 8)

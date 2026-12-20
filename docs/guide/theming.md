@@ -133,8 +133,9 @@ button.New("Mesh", button.Opt{Icon: icons.MeshData})
 
 Both presets use `Theme.Motion` for built-in control transitions. Durations
 are `time.Duration` values. Press takes 60 ms, hover 100 ms, colors including
-focus and disabled states 120 ms, and selection 180 ms. These ease out.
-Set a duration to zero to snap that role.
+focus and disabled states 120 ms, selection 180 ms, expansion 200 ms and
+reordering 220 ms. These ease out. The `toggle.Opt{Switch: true}` thumb uses
+a 160 ms ease-in-out transition. Set a duration to zero to snap that role.
 `theme.DefaultMotion()` returns a fresh set of these defaults.
 
 Paint transitions start on the first draw after a change and request frames

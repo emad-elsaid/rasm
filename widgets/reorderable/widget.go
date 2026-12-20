@@ -16,8 +16,11 @@ import (
 type Reorderable struct {
 	column.Column
 	source, target *rasm.Base
+	dragY, grabY   int
 	onMove         func(int, int)
 }
+
+type gripAlpha *rasm.Base
 
 // New adds a left grip beside each visible child.
 func New(o Opt, children ...rasm.Widget) *Reorderable {
@@ -46,24 +49,24 @@ func (w *Reorderable) Arrange(rd *rasm.Renderer) {
 	vertical.Arrange(rd, &content, &w.StackLayout)
 }
 
-// Draw marks the source and the destination edge in the gutter.
-func (w *Reorderable) Draw(rd *rasm.Renderer) {
+// DrawTree tracks the dragged child directly and slides its neighbors into place.
+func (w *Reorderable) DrawTree(rd *rasm.Renderer) {
+	rd.ClipPush(w.X, w.Y, w.W, w.H)
+	defer rd.ClipPop()
+	var front *rasm.Base
+
 	for _, c := range w.Kids {
 		if !c.Visible() {
 			continue
 		}
-		alpha := float32(0.55)
-		if c == w.source {
-			alpha = 1
+		if c == w.source || w.source == nil && rd.Ctx != nil && rd.Ctx.Overlay.Node.IsWithin(c) {
+			front = c
+			continue
 		}
-		rd.Icon(icons.Grip, float32(c.X-rd.Unit()/2), float32(c.Y+c.H/2), nil, alpha, 0)
-		if c == w.target && c != w.source && w.source != nil {
-			y := c.Y
-			if c.Y > w.source.Y {
-				y += c.H - 2
-			}
-			rd.FillF(float32(c.X-rd.Unit()), float32(y), float32(rd.Unit()), 2, rasm.RGBAAlpha(rd.Theme.Text, 1))
-		}
+		w.drawChild(rd, c)
+	}
+	if front != nil {
+		w.drawChild(rd, front)
 	}
 }
 
@@ -93,6 +96,7 @@ func (w *Reorderable) Press(e *rasm.InputEvent) int {
 		return 0
 	}
 	w.source, w.target = c, c
+	w.grabY, w.dragY = e.Y-c.Y, c.Y
 	rasm.Invalidate(w)
 
 	return 1
@@ -104,6 +108,7 @@ func (w *Reorderable) Drag(e *rasm.InputEvent) int {
 		return 0
 	}
 	w.target = w.childAt(e)
+	w.dragY = e.Y - w.grabY
 	rasm.Invalidate(w)
 
 	return 1
@@ -125,6 +130,39 @@ func (w *Reorderable) Release(e *rasm.InputEvent) int {
 func (w *Reorderable) Cancel() {
 	w.source, w.target = nil, nil
 	rasm.Invalidate(w)
+}
+
+// Detach releases the row's paint tracks and cancels a preview that depends on it.
+func (w *Reorderable) Detach(child *rasm.Base) {
+	w.ForgetTween(child)
+	w.ForgetTween(gripAlpha(child))
+	if child == w.source || child == w.target {
+		w.Cancel()
+	}
+}
+
+func (w *Reorderable) drawChild(rd *rasm.Renderer, c *rasm.Base) {
+	y, alpha, timing := c.Y, float32(0.55), rd.Theme.Motion.Reorder
+	if c == w.source {
+		y = max(w.Y, min(w.dragY, w.Y+w.H-c.H))
+		alpha, timing = 1, rasm.Transition{}
+	} else if w.source != nil && w.target != nil {
+		step := w.source.H + w.Gap(false)
+		switch {
+		case c.Y > w.source.Y && c.Y <= w.target.Y:
+			y -= step
+		case c.Y < w.source.Y && c.Y >= w.target.Y:
+			y += step
+		}
+	}
+	dy := w.Y + rasm.IRound(rd.Tween(c, float32(y-w.Y), timing)) - c.Y
+	if dy != 0 {
+		c.ShiftTree(0, dy)
+		defer c.ShiftTree(0, -dy)
+	}
+	alpha = rd.Tween(gripAlpha(c), alpha, rd.Theme.Motion.Press)
+	rd.Icon(icons.Grip, float32(c.X-rd.Unit()/2), float32(c.Y+c.H/2), nil, alpha, 0)
+	rasm.DrawTree(c, rd)
 }
 
 func (w *Reorderable) childAt(e *rasm.InputEvent) *rasm.Base {

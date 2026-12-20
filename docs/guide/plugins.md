@@ -171,20 +171,25 @@ and `Transition` on the node. A plugin that embeds `rasm.Opt` should call it
 instead of duplicating the field mapping.
 
 Inside `Draw` or `DrawTree`, use the renderer's state helper for automatic
-interaction colors. Use `rasm.WidgetState` for immediate colors.
+interaction colors. Use `Tween` for geometry that follows the model:
 
 ```go
 state := rasm.StateOf(w)
 colors := rd.WidgetState(&rd.Theme.Regular, state)
+x := rd.Tween("thumb", targetX, rd.Theme.Motion.Switch)
 rd.R.Circle(x, centerY, radius, 0, rasm.RGBA(colors.Text))
 ```
 
 `WidgetState` owns one palette per widget. For repeated parts, call
 `rd.ItemState(key, resolvedColors, state)` or `rd.ListItem(key, rect, state)`.
-Keys must be comparable, stable and unique within the widget for each
-palette. Prefer item identity when rows move. The first
+Keys must be comparable, stable and unique within the widget for each kind
+of track (scalar or palette). Prefer item identity when rows move. The first
 paint samples the target directly. Invalidate after changing state; each
 subsequent target change starts from the current interpolated value.
+Call `ForgetTween(key)` when removing a part permanently so a clipped
+widget releases the key without waiting for a full repaint.
+Pass `rasm.Transition{}` while following a pointer directly. Keep hit
+testing, accessibility and callbacks tied to the model.
 
 ## Render and surface seams
 

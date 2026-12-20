@@ -120,17 +120,24 @@ func (w *Disclosure) A11yDo(_, action int) int {
 // Draw paints the heading with a directional triangle.
 func (w *Disclosure) Draw(rd *rasm.Renderer) {
 	state := 0
-	if !w.IsCollapsed() {
-		state |= rasm.WsOpen
-	}
+	col := rd.Theme.Text
 	if !w.Enabled() {
 		state |= rasm.WsDisabled
+		col[3] /= 2
 	}
 	x, y, u := float32(w.X), float32(w.Y), float32(rd.Unit())
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
+	f := rd.Tween("heading", float32(rasm.Btoi(!w.IsCollapsed())), rd.Theme.Motion.Expansion)
+	arrow := x + u/2
+	if f == 1 {
+		state |= rasm.WsOpen
+	} else if f > 0 {
+		rd.TurningTriangle(f, arrow, y+u/2, rasm.RGBAAlpha(col, .8), 0)
+		arrow = 0
+	}
 	rd.DrawWidget(&rasm.WidgetSpec{
 		Kind: rasm.WidgetKindDisclosure, State: state, Text: w.Text, Color: [4]float32{0, 0, 0, -1},
-		Rect: [4]float32{x, y, float32(w.W), u}, Aux: [4]float32{x + u/2},
+		Rect: [4]float32{x, y, float32(w.W), u}, Aux: [4]float32{arrow},
 		TextRect: [4]float32{x + u, y, max(1, float32(w.W)-u), u},
 	})
 	rd.ClipPop()

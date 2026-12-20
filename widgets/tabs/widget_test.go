@@ -332,6 +332,51 @@ func TestTabGeom(t *testing.T) {
 }
 
 func TestTabs_Press(t *testing.T) {
+	t.Run("page from displayed position and interrupt with wheel", func(t *testing.T) {
+		n := overflowTabs(190)
+		s := coretest.New(n, 190, 120)
+		defer s.Close()
+		s.Frame()
+		require.False(t, s.Ctx.Animating())
+		s.Click(n.W-4, 10, 0)
+		goal := n.ScrollX
+		require.Positive(t, goal)
+		s.Frame()
+		x, _ := tabGeom(testRD, n, 0)
+		if !anim.Available() {
+			require.Equal(t, -goal, x)
+
+			return
+		}
+		require.Zero(t, x)
+		rd := rasm.RendererOf(n)
+		rd.ClipReset(400, 120)
+		rd.ClipPush(300, 0, 80, 80)
+		rasm.DrawTree(n, rd)
+		rd.ClipPop()
+		s.Advance(60 * time.Millisecond)
+		s.Frame()
+		x, _ = tabGeom(testRD, n, 0)
+		require.Greater(t, -x, 0)
+		require.Less(t, -x, goal)
+		s.Click(5, 10, 0)
+		s.Frame()
+		reverse, _ := tabGeom(testRD, n, 0)
+		require.Equal(t, x, reverse)
+		s.Advance(60 * time.Millisecond)
+		s.Frame()
+		back, _ := tabGeom(testRD, n, 0)
+		require.Greater(t, back, x)
+		n.Wheel(&rasm.InputEvent{Y: 10, WheelY: -9})
+		s.Frame()
+		require.Equal(t, 9-back, n.ScrollX)
+		x, _ = tabGeom(testRD, n, 0)
+		require.Equal(t, -n.ScrollX, x)
+		s.Advance(time.Second)
+		s.Frame()
+		require.False(t, s.Ctx.Animating())
+	})
+
 	n := overflowTabs(150)
 	total := tabsExtent(n)
 	cw := tabH(n)
@@ -360,6 +405,31 @@ func fillSentinel(r *gpu.Raster, w, h int) {
 }
 
 func TestTabs_Draw(t *testing.T) {
+	t.Run("selection glides across the intermediate tab", func(t *testing.T) {
+		n := New([]Tab{{Title: "One"}, {Title: "Two"}, {Title: "Six"}}, Opt{})
+		s := coretest.New(n, 400, 100)
+		defer s.Close()
+		before := s.Frame()
+		x, w := tabGeom(testRD, n, 1)
+		tx, _ := tabGeom(testRD, n, 2)
+		y := tabH(n) - 4
+		rest := pixel(before, x+w/2, y)
+		active := pixel(before, x/2, y)
+		require.NotEqual(t, rest, active)
+		s.Click(tx+5, 10, 0)
+		require.Equal(t, 2, n.Current)
+		s.Frame()
+		s.Advance(55 * time.Millisecond)
+		mid := s.Frame()
+		if anim.Available() {
+			require.Equal(t, active, pixel(mid, x+w/2, y))
+		}
+		s.Advance(125 * time.Millisecond)
+		end := s.Frame()
+		require.Equal(t, rest, pixel(end, x+w/2, y))
+		require.False(t, s.Ctx.Animating())
+	})
+
 	t.Run("TabsDrawClipsToNodeRect", func(t *testing.T) {
 		r := drawRig(500, 100)
 		fillSentinel(r, 500, 100)

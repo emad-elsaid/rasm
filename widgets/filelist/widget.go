@@ -357,6 +357,7 @@ func (w *Filelist) Draw(rd *rasm.Renderer) {
 		if filemodel.Of(w.binding).ScrollerHot || w.DragMode == 1 {
 			alpha = 255
 		}
+		alpha = rasm.IRound(rd.Tween("scroll", float32(alpha), rd.Theme.Motion.Hover))
 		rd.ScrollerDraw(track, thumb, alpha, w.DragMode == 1)
 	}
 }

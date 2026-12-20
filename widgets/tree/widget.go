@@ -273,6 +273,7 @@ func treeOwner(it *TreeItem) *Tree {
 
 // treeClearItems drops cached tree references throughout a subtree.
 func treeClearItems(it *TreeItem, tree *Tree) {
+	tree.ForgetTween(it)
 	if it.tree == tree {
 		it.tree = nil
 	}
@@ -344,7 +345,7 @@ func treeItemUnlink(it *TreeItem) {
 			tree.data.selected = nil
 		}
 		treeFlatten(tree)
-		it.tree = nil
+		treeClearItems(it, tree)
 		rasm.Invalidate(tree)
 	}
 }
@@ -1055,7 +1056,9 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r rasm.Rect, color [4]uint8) 
 		}
 	}
 	ax := r.Xmin + depth*ind
-	if len(it.kids) != 0 {
+	if len(it.kids) != 0 && t.rowIcon == nil {
+		rd.DisclosureArrow(it, it.Expanded, float32(ax)+float32(ind)*.5, float32(r.Ymin+r.Ymax)*.5, color, 1, 0)
+	} else if len(it.kids) != 0 {
 		icon := icons.RightArrow
 		if it.Expanded {
 			icon = icons.DownArrowHlt

@@ -21,6 +21,7 @@ type CheckOpts struct {
 	Icon     *icons.Icon // Toggle
 	IconOn   *icons.Icon // Toggle's icon while on
 	Flat     bool        // Toggle without emboss
+	Switch   bool        // Toggle with a sliding thumb
 	Default  *bool       // reset value; nil uses value
 	OnChange func(value bool)
 }

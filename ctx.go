@@ -566,6 +566,12 @@ func Invalidate(w Widget) {
 		return
 	}
 	if ctx := n.Ctx(); ctx != nil {
+		if ctx.Dragging && ctx.Grab != nil && n.IsWithin(ctx.Grab) {
+			n = ctx.Grab
+			if ctx.Overlay.Node == n {
+				ctx.DirtyRect(ctx.Overlay.Bounds)
+			}
+		}
 		ctx.damageGrown(NodeRect(n), damageMargin(n, nodeInPopup(n)))
 	}
 }

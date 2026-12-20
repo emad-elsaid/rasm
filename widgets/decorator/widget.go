@@ -28,22 +28,17 @@ func (b *Decorator) Measure(rd *rasm.Renderer) (int, int) {
 
 // Draw shows a keyframe for nonzero values and a dim placeholder otherwise.
 func (b *Decorator) Draw(rd *rasm.Renderer) {
-	name := icons.Decorate
-	if b.Value != 0 {
-		name = icons.DecorateKeyframe
-	}
+	on := rd.Tween("keyframe", float32(rasm.Btoi(b.Value != 0)), rd.Theme.Motion.Selection)
+	hover := rd.Tween("hover", float32(rasm.Btoi(b.Hovered())), rd.Theme.Motion.Hover)
+	alpha := rd.Tween("enabled", rasm.AlphaOr(b, 1, .5), rd.Theme.Motion.Color)
+	x, y := float32(b.X)+float32(b.W)*.5, float32(b.Y)+float32(b.H)*.5
 	c := rd.Theme.Text
-	if b.Hovered() {
-		c[3] = uint8(255 * 0.6)
-	} else {
-		c[3] = uint8(255 * 0.4)
+	c[3] = uint8(102 + 51*hover)
+	if on < 1 {
+		rd.Icon(icons.Decorate, x, y, &c, alpha*(1-on), 0)
 	}
-	if b.Value != 0 {
-		rd.Icon(name, float32(b.X)+float32(b.W)*0.5, float32(b.Y)+float32(b.H)*0.5, nil,
-			rasm.AlphaOr(b, 1, 0.5), 0)
-	} else {
-		rd.Icon(name, float32(b.X)+float32(b.W)*0.5, float32(b.Y)+float32(b.H)*0.5, &c,
-			rasm.AlphaOr(b, 1, 0.5), 0)
+	if on > 0 {
+		rd.Icon(icons.DecorateKeyframe, x, y, nil, alpha*on, 0)
 	}
 }
 

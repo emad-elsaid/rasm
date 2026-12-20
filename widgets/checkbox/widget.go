@@ -44,7 +44,8 @@ func (b *Checkbox) Draw(rd *rasm.Renderer) {
 		st |= rasm.STSelect
 	}
 	w := rd.WidgetState(&rd.Theme.Option, st)
-	rd.WidgetOptionbut(&w, &r, st)
+	check := rd.Tween("check", float32(rasm.OnOff(b.Value != 0)), rd.Theme.Motion.Selection)
+	rd.WidgetCheck(&w, &r, st, check)
 	// The checkbox already reserved space for the label.
 	rd.TextInPad(r, b.Label, w.Text, rasm.AlignLeft, false, 0)
 }

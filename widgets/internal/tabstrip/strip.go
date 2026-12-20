@@ -15,9 +15,10 @@ type Strip struct {
 	rasm.HoverIndex
 	rasm.ChoiceItems
 
-	seen     int
-	revealed bool
-	wheelRem float32
+	seen                int
+	revealed            bool
+	wheelRem            float32
+	shown, goal, paging int
 }
 
 // New binds the axis-specific page reveal operation.
@@ -64,9 +65,48 @@ func Offset(off, total, view int) int {
 	return min(max(off, 0), max(0, total-view))
 }
 
-// StripPage returns the distance to scroll on a chevron click.
-func (n *Strip) StripPage(view, cw int) int {
-	return max(cw, view-2*cw-2*n.stripPeek())
+// PageStrip accumulates repeated clicks and reverses from the last painted position.
+func (n *Strip) PageStrip(field *int, arrow, total, view, cw int) {
+	step := max(cw, view-2*cw-2*n.stripPeek())
+	if arrow == Prev {
+		step = -step
+	}
+	start := n.DisplayOffset(*field)
+	if n.paging == arrow {
+		start = *field
+	}
+	next := Offset(start+step, total, view)
+	if next == *field {
+		return
+	}
+	n.shown = n.DisplayOffset(*field)
+	n.goal, *field = next, next
+	n.paging = arrow
+	n.Invalidate()
+}
+
+// DisplayOffset returns the last painted position while a chevron scroll is running.
+func (n *Strip) DisplayOffset(off int) int {
+	if n.paging != 0 && n.goal == off && n.Ctx() != nil {
+		return n.shown
+	}
+
+	return off
+}
+
+// PaintOffset samples chevron motion, snapping wheel, layout and direct changes.
+func (n *Strip) PaintOffset(rd *rasm.Renderer, off int) int {
+	var timing rasm.Transition
+	if n.paging != 0 && n.goal == off {
+		timing = rd.Theme.Motion.Selection
+	}
+	visual := rd.Tween("scroll", float32(off), timing)
+	n.shown = rasm.IRound(visual)
+	if visual == float32(off) {
+		n.paging = 0
+	}
+
+	return n.shown
 }
 
 // StripReveal scrolls minimally so [p, p+w) is fully visible between the chevrons.
@@ -106,9 +146,10 @@ func (n *Strip) SyncReveal() {
 
 // SetStrip invalidates the strip when its offset changes.
 func (n *Strip) SetStrip(field *int, v int) {
-	if *field == v {
+	if *field == v && n.paging == 0 {
 		return
 	}
+	n.paging = 0
 	*field = v
 	rasm.Invalidate(n)
 }
@@ -121,7 +162,14 @@ func DrawChevron(rd *rasm.Renderer, x, y, w, h int, dir byte, hot bool) {
 	}
 	wc = rd.ItemState(dir, wc, rasm.Btoi(hot)*rasm.STHover)
 	rd.RoundBox(float32(x), float32(y), float32(w), float32(h), 0, 0, rasm.RGBA(wc.Inner))
-	rd.Tria(float32(x)+float32(w)*0.5, float32(y)+float32(h)*0.5, dir, rasm.RGBA(wc.Text), 0)
+	size := rd.Tween(dir, float32(rasm.Btoi(hot)), rd.Theme.Motion.Hover)
+	rd.Tria(
+		float32(x)+float32(w)*0.5,
+		float32(y)+float32(h)*0.5,
+		dir,
+		rasm.RGBA(wc.Text),
+		(.18+.03*size)*float32(rd.Unit()),
+	)
 }
 
 // Configure sets the initial page and change handler.

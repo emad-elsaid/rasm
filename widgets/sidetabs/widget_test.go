@@ -4,8 +4,11 @@ package sidetabs
 
 import (
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/anim"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -77,6 +80,36 @@ func TestSidetabs_Wheel(t *testing.T) {
 	tall.Wheel(bar)
 	require.Zero(t, tall.Scroll)
 	require.Equal(t, 1, tall.Current) // today's behaviour: the bar cycles tabs
+}
+
+func TestSidetabs_Press(t *testing.T) {
+	n := overflowSide(140)
+	s := coretest.New(n, 200, 140)
+	defer s.Close()
+	s.Frame()
+	rasm.Arrange(n, 0, 0, 200, 140, s.Ctx.RD)
+	s.Frame()
+	require.False(t, s.Ctx.Animating())
+	s.Click(8, 136, 0)
+	goal := n.Scroll
+	require.Positive(t, goal)
+	s.Frame()
+	if !anim.Available() {
+		require.Equal(t, sideTabY(n, 0)-goal, sideTabYS(n, 0))
+
+		return
+	}
+	require.Equal(t, sideTabY(n, 0), sideTabYS(n, 0))
+	s.Advance(45 * time.Millisecond)
+	s.Frame()
+	shown := sideTabY(n, 0) - sideTabYS(n, 0)
+	require.Positive(t, shown)
+	require.Less(t, shown, goal)
+	y := sideTabY(n, 3) - shown + sideTabH(n)/2
+	require.NotEqual(t, 3, (y+goal-sideGap(n))/sideTabH(n))
+	s.Click(8, y, 0)
+	require.Equal(t, 3, n.Current)
+	require.Equal(t, shown, n.Scroll)
 }
 
 func TestSideBarW(t *testing.T) {

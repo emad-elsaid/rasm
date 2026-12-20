@@ -492,12 +492,11 @@ func menuTextPath(rd *rasm.Renderer, r rasm.Rect, s string, c [4]uint8) {
 
 // Draw paints the title or query, item rows and submenu indicators.
 func (n *Menu) Draw(rd *rasm.Renderer) {
-	r := rasm.NodeRect(n)
-	rd.WidgetMenuBack(r, rasm.CnrAll)
+	r := rd.RevealMenu(rasm.NodeRect(n), &n.place)
 	v := n.viewport()
 	p := v.Xmin - n.X
 	th := v.Ymin - n.Y - p
-	rd.ClipPush(n.X, n.Y, n.W, n.H)
+	rd.ClipPush(r.Xmin, r.Ymin, r.W(), r.H())
 	defer rd.ClipPop()
 	uu := float32(rasm.RendererOf(n).Unit())
 	mi := &rd.Theme.MenuItem

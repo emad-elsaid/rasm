@@ -3,6 +3,7 @@
 package rasm
 
 import (
+	"math"
 	"time"
 
 	"github.com/emad-elsaid/rasm/anim"
@@ -13,6 +14,7 @@ import (
 type Transition = theme.Transition
 
 type paintTracks struct {
+	values map[any]*paintTrack[float32]
 	styles map[any]*paintTrack[WCol]
 }
 
@@ -38,6 +40,30 @@ func transitionFraction(t Transition, elapsed time.Duration) float32 {
 	}
 
 	return x * (2 - x)
+}
+
+// Tween samples a visual at draw time, using a stable comparable key local to this widget.
+func (rd *Renderer) Tween(key any, target float32, timing Transition) float32 {
+	v := rd.tracks()
+	if v == nil {
+		return target
+	}
+	if math.IsNaN(float64(target)) || math.IsInf(float64(target), 0) {
+		delete(v.values, key)
+
+		return target
+	}
+	t := paintChannel(&v.values, key, target)
+
+	return t.sample(rd, target, timing, lerpPaint)
+}
+
+// ForgetTween releases a removed part's paint tracks even if the widget is clipped.
+func (n *Base) ForgetTween(key any) {
+	if n.visuals != nil {
+		delete(n.visuals.values, key)
+		delete(n.visuals.styles, key)
+	}
 }
 
 // WidgetState animates the widget's primary colors during drawing; use the package-level [WidgetState] for immediate colors.
@@ -104,6 +130,7 @@ func (rd *Renderer) tracks() *paintTracks {
 }
 
 func (p *paintTracks) finish(full bool) {
+	pruneTracks(p.values, full)
 	pruneTracks(p.styles, full)
 }
 

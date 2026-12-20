@@ -14,6 +14,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/frame"
@@ -69,6 +70,37 @@ func TestPanel_Toggle(t *testing.T) {
 }
 
 func TestPanel_Draw(t *testing.T) {
+	t.Run("header click keeps the turning chevron hollow", func(t *testing.T) {
+		p := New("Details", Opt{}, labelNode("Body"))
+		s := coretest.New(column.New(column.Opt{}, p), 240, 160)
+		defer s.Close()
+		s.Ctx.SetAnimationClock(s.Now)
+		s.Frame()
+
+		for _, collapsed := range []bool{true, false} {
+			h := panelHeaderH(p)
+			s.Click(p.X+10, p.Y+h/2, 0)
+			require.Equal(t, collapsed, p.Collapsed)
+			s.Frame()
+			s.Advance(59 * time.Millisecond)
+			r := s.Frame()
+			x := p.X + h/5 + s.Ctx.IconSize()/2
+			y := int(panelIconY(p))
+			pixel := func(x, y int) uint32 { return r.Pixels()[y*r.Width()+x] }
+			require.Equal(t, pixel(x-7, y-1), pixel(x-1, y-1))
+			stroke := false
+
+			for j := y - 5; j <= y+5; j++ {
+				for i := x - 5; i <= x+5; i++ {
+					stroke = stroke || pixel(i, j) != pixel(x-7, j)
+				}
+			}
+			require.True(t, stroke)
+			s.Advance(time.Second)
+			s.Frame()
+		}
+	})
+
 	t.Run("PanelDrawsBackdrop", func(t *testing.T) {
 		r := drawRig(200, 120)
 		p := New("Panel", Opt{})

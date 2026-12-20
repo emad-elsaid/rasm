@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/stretchr/testify/require"
 )
@@ -104,6 +105,12 @@ func TestContext_AnimBegin(t *testing.T) {
 	n.Collapsed = false
 	n.Anim = 0
 	ctx.AnimBegin(n)
+	if !anim.Available() {
+		require.Equal(t, float32(1), n.Anim)
+		require.False(t, ctx.Animating())
+
+		return
+	}
 	require.True(t, ctx.Animating())
 	ctx.AnimStart[0] = Now() - time.Second // the ease is done
 	ctx.animStep()

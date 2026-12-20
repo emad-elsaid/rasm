@@ -43,12 +43,12 @@ func (b *Radio) Draw(rd *rasm.Renderer) {
 	w.Roundness = 0.5 // round option box
 	box := r
 	rd.WidgetOptionbut(&w, &box, st&^rasm.STSelect) // no checkmark: a dot instead
-	if b.Value != 0 {
+	if dotSize := rd.Tween("dot", float32(rasm.OnOff(b.Value != 0)), rd.Theme.Motion.Selection); dotSize > 0 {
 		s := float32(r.H())
 		cx := float32(r.Xmin) + s*0.5 - (s-2*rd.Px())/6
 		cy := float32(r.Ymin) + s*0.5
 		dot := rasm.RGBA(w.Item)
-		rd.R.Circle(cx, cy, s*0.14, 0, dot)
+		rd.R.Circle(cx, cy, s*0.14*dotSize, 0, dot)
 	}
 	tc := rd.Theme.Option.Text
 	if !b.Enabled() {

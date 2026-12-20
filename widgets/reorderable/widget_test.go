@@ -3,13 +3,74 @@
 package reorderable
 
 import (
+	"runtime"
 	"testing"
+	"time"
+	"weak"
 
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/stretchr/testify/require"
 )
+
+func TestReorderable_Detach(t *testing.T) {
+	w := New(Opt{}, label.New("A", label.Opt{}), label.New("B", label.Opt{}))
+	s := coretest.New(scroll.New(w, scroll.Opt{}), 200, 16)
+	defer s.Close()
+	ref := func() weak.Pointer[rasm.Base] {
+		row := label.New("C", label.Opt{})
+		w.Add(row)
+		s.Frame()
+		require.Greater(t, w.H, 16)
+		w.Remove(row)
+
+		return weak.Make(&row.Base)
+	}()
+	require.Eventually(t, func() bool {
+		runtime.GC()
+
+		return ref.Value() == nil
+	}, time.Second, 10*time.Millisecond)
+}
+
+func TestReorderable_Move(t *testing.T) {
+	t.Run("nested content moves without changing committed geometry", func(t *testing.T) {
+		a := label.New("First", label.Opt{})
+		row := column.New(column.Opt{}, a)
+		w := New(Opt{}, row, label.New("Last", label.Opt{}))
+		s := coretest.New(w, 240, 100)
+		defer s.Close()
+		var painted int
+		s.Ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ [4]int) {
+			if n == &a.Base {
+				painted = n.Y
+			}
+		}}
+		s.Frame()
+		from := painted
+		w.Move(0, 1)
+		s.Frame()
+		to := a.Y
+		require.Greater(t, to, from)
+		if anim.Available() {
+			require.Equal(t, from, painted)
+			s.Advance(100 * time.Millisecond)
+			s.Frame()
+			require.Greater(t, painted, from)
+			require.Less(t, painted, to)
+			require.Equal(t, to, a.Y)
+		}
+		s.Advance(time.Second)
+		s.Frame()
+		require.Equal(t, to, painted)
+		require.False(t, s.Ctx.Animating())
+	})
+}
 
 func TestReorderable_Release(t *testing.T) {
 	for _, action := range []string{"drop", "cancel", "outside"} {
@@ -29,7 +90,19 @@ func TestReorderable_Release(t *testing.T) {
 			x, y := first.X/2, last.Y+last.H/2
 			s.Press(x, first.Y+first.H/2, 0)
 			s.Motion(x, y, 0)
+			r := s.Frame()
+			s.Advance(time.Second)
 			s.Frame()
+			first.Invalidate()
+			var painted bool
+			s.Ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ [4]int) {
+				if n == &first.Base {
+					painted = true
+				}
+			}}
+			_, err := s.Ctx.Render(r, 320, 180, false)
+			require.NoError(t, err)
+			require.True(t, painted)
 			require.Same(t, &first.Base, w.Kids[0])
 			require.Empty(t, moves)
 

@@ -4,8 +4,11 @@ package dropdown
 
 import (
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/anim"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/enum"
@@ -92,6 +95,37 @@ func TestNew(t *testing.T) {
 }
 
 func TestDropdown_Press(t *testing.T) {
+	t.Run("click reveals rows without delaying selection", func(t *testing.T) {
+		dd := New("", []string{"One", "Two", "Three", "Four", "Five"}, "One", Opt{})
+		s := coretest.New(column.New(column.Opt{}, dd), 320, 240)
+		defer s.Close()
+		s.Ctx.SetAnimationClock(s.Now)
+		before := s.Frame()
+		s.Click(dd.X+dd.W/2, dd.Y+dd.H/2, 0)
+		start := s.Frame()
+		require.Equal(t, 1, s.Ctx.PopupCount())
+		m := rasm.As[*menu.Menu](s.Ctx.Popup(0))
+		last := m.RowRect(4)
+		x, y := last.Xmin+last.W()/2, last.Ymin+last.H()/2
+		if anim.Available() {
+			require.Equal(t, menutest.Pixel(before, x, y), menutest.Pixel(start, x, y))
+			s.Advance(80 * time.Millisecond)
+			mid := s.Frame()
+			row := m.RowRect(2)
+			require.NotEqual(
+				t,
+				menutest.Pixel(start, x, row.Ymin+row.H()/2),
+				menutest.Pixel(mid, x, row.Ymin+row.H()/2),
+			)
+		} else {
+			require.NotEqual(t, menutest.Pixel(before, x, y), menutest.Pixel(start, x, y))
+		}
+		require.Equal(t, last, m.RowRect(4))
+		s.Click(x, y, 0)
+		require.Equal(t, 4, int(dd.Value))
+		require.Zero(t, s.Ctx.PopupCount())
+	})
+
 	t.Run("DropdownPressOpensMenu", func(t *testing.T) {
 		ctx, root := menutest.PickerRig(t)
 		dd := New("", nil, "", Opt{})

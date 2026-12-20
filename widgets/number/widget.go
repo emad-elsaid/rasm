@@ -26,6 +26,7 @@ type Number struct {
 	rollback     func()
 
 	DragMode            int
+	sliderMoved         bool
 	Selected            bool
 	multi               []dragField
 	multiX0             int
@@ -198,6 +199,7 @@ func (w *Number) Press(e *rasm.InputEvent) int {
 	w.DragStart = w.Value
 	w.DragOrig = w.Value
 	w.DragMode = 0
+	w.sliderMoved = false
 
 	for i, peer := range w.linked {
 		w.linked[i].start = peer.node.Value
@@ -512,11 +514,13 @@ func (w *Number) drawSlider(rd *rasm.Renderer) {
 	r := rasm.NodeRect(w)
 	st := rasm.StateOf(w)
 	colors := rd.WidgetState(&rd.Theme.Numslider, st)
-	span := w.Vmax - w.Vmin
-	if span == 0 {
-		span = 1
+	timing := rd.Theme.Motion.Color
+	if w.sliderMoved {
+		timing = rasm.Transition{}
+		w.sliderMoved = false
 	}
-	rd.WidgetNumslider(&colors, &r, st, w.Corners, float32((w.Value-w.Vmin)/span))
+	factor := rd.Tween("fill", w.sliderFraction(), timing)
+	rd.WidgetNumslider(&colors, &r, st, w.Corners, factor)
 	w.drawTexts(rd, r, colors.Text)
 }
 
@@ -730,6 +734,7 @@ func (w *Number) adjustLinked(delta float64) {
 }
 
 func (w *Number) scrub(value float64) {
+	w.sliderMoved = w.isSlider()
 	if w.onScrubStart != nil && w.rollback == nil && w.ClampValue(value) != w.Value {
 		w.rollback = w.onScrubStart()
 		if w.rollback == nil {

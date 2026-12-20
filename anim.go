@@ -13,8 +13,6 @@ import (
 	"github.com/emad-elsaid/rasm/core"
 )
 
-const animationTime = 300 * time.Millisecond
-
 var animationsOn atomic.Bool
 
 func init() {
@@ -116,7 +114,7 @@ func (ctx *Context) AnimBegin(widget Widget) {
 		return
 	}
 	progress := a.progress()
-	if ctx == nil || !animationsOn.Load() {
+	if ctx == nil || !motionEnabled() {
 		*progress = animTarget(n)
 
 		return
@@ -141,7 +139,6 @@ func (ctx *Context) AnimBegin(widget Widget) {
 	ctx.Request()
 }
 
-// Use square-root easing unless the widget specifies a duration for linear playback.
 func (ctx *Context) animStep() {
 	now := ctx.animationNow()
 
@@ -159,14 +156,11 @@ func (ctx *Context) animStep() {
 		n := ctx.Anim[i]
 		progress := n.Widget.(transitioning).progress()
 		target := animTarget(n)
-		duration := pickTime(n.Meta.AnimTime)
-		fac := float32(float64(now-ctx.AnimStart[i]) / float64(duration))
-		if n.Meta.AnimTime > 0 {
-			fac = min(max(fac, 0), 1)
-		} else {
-			fac = min(float32(math.Sqrt(float64(max(fac, 0)))), 1)
+		fac := transitionFraction(ctx.ThemeSnapshot().Motion.Expansion, now-ctx.AnimStart[i])
+		if duration := n.Meta.AnimTime; duration > 0 {
+			fac = ClampF(float32(now-ctx.AnimStart[i])/float32(duration), 0, 1)
 		}
-		if fac >= 1 {
+		if fac >= 1 || !motionEnabled() {
 			*progress = target
 		} else {
 			*progress = ctx.AnimFrom[i] + (target-ctx.AnimFrom[i])*fac
@@ -178,20 +172,13 @@ func (ctx *Context) animStep() {
 			ctx.Anim[i] = ctx.Anim[last]
 			ctx.AnimStart[i] = ctx.AnimStart[last]
 			ctx.AnimFrom[i] = ctx.AnimFrom[last]
+			ctx.Anim[last] = nil
 			ctx.Anim = ctx.Anim[:last]
 			ctx.AnimStart = ctx.AnimStart[:last]
 			ctx.AnimFrom = ctx.AnimFrom[:last]
 		}
 	}
 	ctx.LayoutDirty = true
-}
-
-func pickTime(t time.Duration) time.Duration {
-	if t > 0 {
-		return t
-	}
-
-	return animationTime
 }
 
 // Animating reports whether transitions, widget frames, flings or local playback need another frame.

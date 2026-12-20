@@ -9,6 +9,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/internal/menutest"
@@ -44,6 +45,28 @@ func TestMenu_Measure(t *testing.T) {
 }
 
 func TestOpenMenu(t *testing.T) {
+	t.Run("surface settles without moving the hit area", func(t *testing.T) {
+		ctx, root := menutest.MenuRig(t)
+		defer ctx.Free()
+		var now time.Duration
+		ctx.SetAnimationClock(func() time.Duration { return now })
+		m := OpenMenu(ctx, root, []rasm.MenuItem{{Text: "One", Enabled: 1}}, "", "", 40, 40)
+		r := gpu.NewRaster(400, 300)
+		_, err := ctx.Render(r, 400, 300, true)
+		require.NoError(t, err)
+		row := m.RowRect(0)
+		x, y := m.X+m.W/2, m.Y+1
+		start := menutest.Pixel(r, x, y)
+		now += time.Second
+		_, err = ctx.Render(r, 400, 300, false)
+		require.NoError(t, err)
+		require.Equal(t, row, m.RowRect(0))
+		if anim.Available() {
+			require.NotEqual(t, start, menutest.Pixel(r, x, y))
+		}
+		require.False(t, ctx.Animating())
+	})
+
 	t.Run("MenuNavigationAndReturn", func(t *testing.T) {
 		ctx, root := menutest.MenuRig(t)
 		var picked []string
@@ -129,6 +152,9 @@ func TestOpenMenu(t *testing.T) {
 		ctx.Layout()
 		r := gpu.NewRaster(400, 300)
 		_, drawErr := ctx.Render(r, 400, 300, true)
+		require.NoError(t, drawErr)
+		now += time.Second
+		_, drawErr = ctx.Render(r, 400, 300, false)
 		require.NoError(t, drawErr)
 
 		row := MenuRowRect(menu, 1)

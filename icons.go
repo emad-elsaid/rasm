@@ -3,6 +3,8 @@
 package rasm
 
 import (
+	"math"
+
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
 )
@@ -57,6 +59,44 @@ func (rd *Renderer) Icon(icon *icons.Icon, cx, cy float32, color *[4]uint8, alph
 		return
 	}
 	icon.DrawVector(rd.R, FloorF(cx-s*0.5+0.5), FloorF(cy-s*0.5+0.5), s, c)
+}
+
+// DisclosureArrow rotates a right-facing indicator down as its item expands.
+func (rd *Renderer) DisclosureArrow(key any, open bool, cx, cy float32, color [4]uint8, alpha, size float32) {
+	f := rd.Tween(key, float32(Btoi(open)), rd.Theme.Motion.Expansion)
+	if f == 0 || f == 1 {
+		name := icons.RightArrow
+		if f == 1 {
+			name = icons.DownArrowHlt
+		}
+		rd.Icon(name, cx, cy, &color, alpha, size)
+
+		return
+	}
+	if size <= 0 {
+		size = float32(rd.IconSize())
+	}
+	s, c := math.Sincos(float64(f) * math.Pi / 2)
+	x, y := float32(c)*size/8, float32(s)*size/8
+
+	ink := RGBAAlpha(color, alpha)
+	for _, side := range [...]float32{-2, 2} {
+		rd.R.Line(cx-x-side*y, cy-y+side*x, cx+x, cy+y, size/16, ink)
+	}
+}
+
+// TurningTriangle turns a right-facing arrow through a fraction of a quarter turn.
+func (rd *Renderer) TurningTriangle(f, cx, cy float32, color [4]float32, size float32) {
+	if size <= 0 {
+		size = float32(rd.IconSize())
+	}
+	s, c := math.Sincos(float64(f) * math.Pi / 2)
+	x, y := float32(c)*size*.25, float32(s)*size*.25
+	rd.R.Polygon([][2]float32{
+		{cx - x*.65 + y, cy - y*.65 - x},
+		{cx - x*.65 - y, cy - y*.65 + x},
+		{cx + x, cy + y},
+	}, color)
 }
 
 // Tria draws a triangle pointing right ('h'), down ('v'), left ('l') or up ('t').

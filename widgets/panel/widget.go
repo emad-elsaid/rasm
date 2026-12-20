@@ -122,16 +122,6 @@ func panelDragOffset(n *Panel) (dx, dy int) {
 	return st.drawn.X - n.X, st.drawn.Y - n.Y
 }
 
-// panelShift moves a subtree for a draw-time drag offset.
-func panelShift(n *rasm.Base, dx, dy int) {
-	n.X += dx
-
-	n.Y += dy
-	for _, c := range n.Kids {
-		panelShift(c, dx, dy)
-	}
-}
-
 // panelReorder moves the kid at self to target, shifting the between.
 func panelReorder(p *rasm.Base, self, target int) {
 	if p == nil || self == target {
@@ -235,8 +225,7 @@ func (n *Panel) Measure(rd *rasm.Renderer) (int, int) {
 		open = 1
 	}
 	if ctx := n.Ctx(); ctx != nil && ctx.AnimRunning(n) {
-		t := n.Anim // smoothstep easing
-		open = t * t * (3 - 2*t)
+		open = n.Anim
 	}
 
 	return max(bw, hw), panelHeaderH(n) + int(float32(bh)*open+0.5)
@@ -322,6 +311,10 @@ func (n *Panel) Hit(x, y int) *rasm.Base {
 		}
 
 		return &n.Base
+	}
+
+	if n.Collapsed {
+		return nil
 	}
 
 	return rasm.Hit(n.Body, x, y)
@@ -604,11 +597,7 @@ func panelDrawHeader(rd *rasm.Renderer, n *Panel, hh int, uu float32, sub, open 
 	if open {
 		icy = float32(n.Y+hh) - float32(hh)*0.14 - isz*0.5
 	}
-	arrow := icons.RightArrow
-	if open {
-		arrow = icons.DownArrowHlt
-	}
-	rd.Icon(arrow, wx+float32(hh)*0.2+isz*0.5, icy, &rd.Theme.Text, alpha, 0)
+	rd.DisclosureArrow("panel", open, wx+float32(hh)*0.2+isz*0.5, icy, rd.Theme.Text, alpha, 0)
 
 	tx := panelTitleX(rd, n)
 	if n.Icon != nil {
@@ -668,8 +657,8 @@ func (n *Panel) DrawTree(rd *rasm.Renderer) {
 		return
 	}
 	if dx, dy := panelDragOffset(n); dx != 0 || dy != 0 { // the drag floats; layout stays put
-		panelShift(&n.Base, dx, dy)
-		defer panelShift(&n.Base, -dx, -dy)
+		n.ShiftTree(dx, dy)
+		defer n.ShiftTree(-dx, -dy)
 	}
 	panelLift(n) // Rasm damages this rect when the float drops mid-frame
 	r := rasm.R(n.X-3, n.Y-3, n.W+6, n.H+6)
