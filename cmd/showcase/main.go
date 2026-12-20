@@ -18,18 +18,18 @@ import (
 	"strings"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/host/selection"
-	"github.com/emad-elsaid/bui-go/kit/inspector"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
-	"github.com/emad-elsaid/bui-go/kit/widgets/enum"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/row"
-	"github.com/emad-elsaid/bui-go/kit/widgets/separator"
-	tabsw "github.com/emad-elsaid/bui-go/kit/widgets/tabs"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/host"
+	"github.com/emad-elsaid/rasm/host/selection"
+	"github.com/emad-elsaid/rasm/inspector"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
+	"github.com/emad-elsaid/rasm/widgets/enum"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/separator"
+	tabsw "github.com/emad-elsaid/rasm/widgets/tabs"
 )
 
 type demo struct {
@@ -82,7 +82,7 @@ func (d *demo) refreshRender() {
 }
 
 // watchRender samples presented frames and tracks renderer fallback.
-func (d *demo) watchRender(w kit.HostWindow) {
+func (d *demo) watchRender(w rasm.HostWindow) {
 	last, frames := time.Now(), w.Frames()
 	renderer := w.RendererName()
 	changed := false
@@ -163,7 +163,7 @@ func (d *demo) goTab(i int) {
 }
 
 func (d *demo) syncVSync() {
-	window, ok := d.app.Window.(kit.VSyncWindow)
+	window, ok := d.app.Window.(rasm.VSyncWindow)
 	d.vsync.SetEnabled(ok)
 	if !ok || window.VSync() {
 		d.vsync.SetValueSilent(1)
@@ -174,7 +174,7 @@ func (d *demo) syncVSync() {
 }
 
 func (d *demo) setVSync(on bool) {
-	window, ok := d.app.Window.(kit.VSyncWindow)
+	window, ok := d.app.Window.(rasm.VSyncWindow)
 	if !ok || !window.SetVSync(on) {
 		d.syncVSync()
 		d.flash("The current presenter cannot change VSync")
@@ -202,17 +202,17 @@ func (d *demo) inspectorButton(text string) *button.Button {
 	})
 }
 
-func (d *demo) buildHeader() kit.Widget {
-	title := label.New("BUI Go · Kitchen Sink", label.Opt{
+func (d *demo) buildHeader() rasm.Widget {
+	title := label.New("Rasm · Kitchen Sink", label.Opt{
 		Fixed: true,
 		Bold:  true,
 	})
-	version := label.New("kit "+kit.Version, label.Opt{
+	version := label.New("rasm "+rasm.Version, label.Opt{
 		Fixed: true,
 		Muted: true,
 	})
 	initial := "Dark"
-	if kit.ThemeIsLight() {
+	if rasm.ThemeIsLight() {
 		initial = "Light"
 	}
 	theme := enum.New("", []string{"Dark", "Light"}, initial, enum.Opt{
@@ -226,10 +226,10 @@ func (d *demo) buildHeader() kit.Widget {
 		},
 	})
 	d.app.Bind("f12", func() { theme.SetValue(1 - theme.Value) })
-	motion := checkbox.New("Transitions", kit.AnimationsEnabled(), checkbox.Opt{
+	motion := checkbox.New("Transitions", rasm.AnimationsEnabled(), checkbox.Opt{
 		Weight: 1, Desc: "Enable new layout transitions; running loops and color animations continue",
 		OnChange: func(on bool) {
-			kit.SetAnimations(on)
+			rasm.SetAnimations(on)
 			d.flash("transitions → %v", on)
 		},
 	})
@@ -239,7 +239,7 @@ func (d *demo) buildHeader() kit.Widget {
 		OnChange: d.setVSync,
 	})
 	d.fps = label.New("— FPS", label.Opt{
-		Align: kit.AlignRight, Bold: true,
+		Align: rasm.AlignRight, Bold: true,
 		Desc: "Frames presented per second · idle when no continuous redraw is needed",
 	})
 
@@ -255,7 +255,7 @@ func (d *demo) buildHeader() kit.Widget {
 	)
 }
 
-func (d *demo) buildFooter() kit.Widget {
+func (d *demo) buildFooter() rasm.Widget {
 	d.status = label.New("Ready · hover for tooltips · Ctrl+1..0 jumps tabs · F12 flips the theme",
 		label.Opt{Weight: 1, Muted: true})
 	keys := label.New("drag splits · wheel scrolls · drag curves and ramp stops",
@@ -287,7 +287,7 @@ func run() error {
 	if d.assetErr != nil {
 		log.Printf("showcase: media assets unavailable: %v", d.assetErr)
 	}
-	d.app = app.NewAppWith("BUI Go · Kitchen Sink", [2]int{1180, 840}, app.AppOpts{})
+	d.app = app.NewAppWith("Rasm · Kitchen Sink", [2]int{1180, 840}, app.AppOpts{})
 	defer d.app.Close()
 
 	d.setupTabs(*startTab)

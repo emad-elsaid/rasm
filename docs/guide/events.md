@@ -1,7 +1,7 @@
 # Events and State
 
 Components expose typed callbacks in their option structs. For anything not
-covered, `kit.On` installs a raw `kit` handler.
+covered, `rasm.On` installs a raw `rasm` handler.
 
 ## Typed callbacks
 
@@ -47,18 +47,18 @@ signals the producer, including when it is blocked sending.
 
 ## Raw handlers
 
-`kit.On` attaches any subset of the kit's event set:
+`rasm.On` attaches any subset of Rasm's event set:
 
 ```go
-kit.On(node, kit.Handlers{
+rasm.On(node, rasm.Handlers{
 	Click: func() { fmt.Println("click") },
-	Key: func(n kit.Widget, text, keysym string, mods int) {
+	Key: func(n rasm.Widget, text, keysym string, mods int) {
 		fmt.Println(text, keysym, mods)
 	},
-	Wheel: func(n kit.Widget, delta float64, mods int) {
+	Wheel: func(n rasm.Widget, delta float64, mods int) {
 		fmt.Println(delta)
 	},
-	Motion: func(n kit.Widget, mods, x, y int) {
+	Motion: func(n rasm.Widget, mods, x, y int) {
 		fmt.Println(x, y)
 	},
 })
@@ -124,32 +124,32 @@ the call for another button. See [Headless Testing](/guide/testing).
 
 ## Typed events
 
-For direct access to typed events, set the widget’s `On` field before calling `kit.On`:
+For direct access to typed events, set the widget’s `On` field before calling `rasm.On`:
 
 ```go
-n.On = func(e kit.Event) {
+n.On = func(e rasm.Event) {
     switch ev := e.(type) {
-    case kit.ChangeEvent:
+    case rasm.ChangeEvent:
         fmt.Println("value", ev.A)
-    case kit.ClickEvent:
+    case rasm.ClickEvent:
         fmt.Println("clicked")
     }
 }
 ```
 
-`ctx.Deliver(n, kit.ChangeEvent{N: n, A: 1})` feeds one by hand (tests,
+`ctx.Deliver(n, rasm.ChangeEvent{N: n, A: 1})` feeds one by hand (tests,
 custom hosts). `ctx.Tap` sees every event before dispatch, for tracing.
-`kit.NewEvent(n, kind, ref, a, b)` constructs a typed event from its kind and payload.
+`rasm.NewEvent(n, kind, ref, a, b)` constructs a typed event from its kind and payload.
 
 ## Binding
 
 `menu.Bind(ctx)` handles context clicks, menu items and hotkeys. A context
-click arrives as a `kit.PointerEvent` with kind `kit.EvContextClick` and
+click arrives as a `rasm.PointerEvent` with kind `rasm.EvContextClick` and
 window coordinates. Widgets with explicit actions can send a `menu.Request`
-with the same kind. Use `kit.BindEvent` before `menu.Bind` to handle that kind
+with the same kind. Use `rasm.BindEvent` before `menu.Bind` to handle that kind
 yourself. Component callbacks ride their node, so they
-work without it. Call it once, after `kit.NewContext` and before
-`host.NewWindow`; `kit.Unbind(ctx)` stops delivery. `app.NewApp` binds for you.
+work without it. Call it once, after `rasm.NewContext` and before
+`host.NewWindow`; `rasm.Unbind(ctx)` stops delivery. `app.NewApp` binds for you.
 `ctx.Deliver` runs registered context handlers before `ctx.On`. Binding and
 unbinding leave the observer in `ctx.On` intact.
 

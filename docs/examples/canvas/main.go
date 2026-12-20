@@ -4,9 +4,9 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/canvas"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/canvas"
 )
 
 func main() {
@@ -27,7 +27,7 @@ func main() {
 		ID: 2, Type: canvas.ItemText, Text: "Canvas display list",
 		Coords: []float32{28, 34}, Size: 18,
 		Fill:   [4]float32{1, 1, 1, 1},
-		Anchor: kit.AnchorN | kit.AnchorW,
+		Anchor: rasm.AnchorN | rasm.AnchorW,
 	})
 	root := drawing
 	// #endregion canvas
@@ -47,7 +47,7 @@ func alternate() {
 		ID: 2, Type: canvas.ItemText, Text: "Configured canvas",
 		Coords: []float32{32, 40}, Size: 24,
 		Fill:   [4]float32{1, 0.92, 0.65, 1},
-		Anchor: kit.AnchorN | kit.AnchorW,
+		Anchor: rasm.AnchorN | rasm.AnchorW,
 	})
 	root := drawing
 	// #endregion canvas-alternate

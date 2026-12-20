@@ -4,11 +4,11 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
-	application "github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
+	"github.com/emad-elsaid/rasm"
+	application "github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
 func main() {
@@ -20,8 +20,8 @@ func main() {
 	// #region context-menu
 	var app *application.App
 	target := label.New("Right-click here", label.Opt{})
-	kit.On(target, kit.Handlers{
-		Press: func(source kit.Widget, _ int, button, x, y int) {
+	rasm.On(target, rasm.Handlers{
+		Press: func(source rasm.Widget, _ int, button, x, y int) {
 			if button == 2 {
 				menu.MenuShow(
 					app.Ctx,
@@ -52,8 +52,8 @@ func alternate() {
 	// #region context-menu-alternate
 	var app *application.App
 	target := label.New("Right-click canvas", label.Opt{})
-	kit.On(target, kit.Handlers{
-		Press: func(source kit.Widget, _ int, button, x, y int) {
+	rasm.On(target, rasm.Handlers{
+		Press: func(source rasm.Widget, _ int, button, x, y int) {
 			if button == 2 {
 				menu.MenuShow(
 					app.Ctx,

@@ -4,7 +4,7 @@ import { ref } from 'vue'
 import { withBase } from 'vitepress'
 import DemoFrame from './DemoFrame.vue'
 
-const install = 'go get github.com/emad-elsaid/bui-go'
+const install = 'go get github.com/emad-elsaid/rasm'
 const feedback = ref('')
 async function copy() {
   try {
@@ -32,7 +32,7 @@ const features = [
   {
     title: 'GPU and software rendering',
     icon: 'M12 3 2 8l10 5 10-5ZM2 12l10 5 10-5M2 16l10 5 10-5',
-    text: 'bui-go selects Vulkan, OpenGL, Metal or WebGL for the platform and falls back to software when needed.',
+    text: 'Rasm selects Vulkan, OpenGL, Metal or WebGL for the platform and falls back to software when needed.',
     link: '/guide/renderers',
   },
   {
@@ -61,7 +61,7 @@ const features = [
     <section class="hero">
       <div class="intro">
         <h1>Build creative tools<br>in <span>pure Go.</span></h1>
-        <p>bui-go is a UI toolkit for Linux, macOS, Windows and the web. Build a Blender-style workspace with dockable panels, node editors and interactive 3D viewports.</p>
+        <p>Rasm is a UI toolkit for Linux, macOS, Windows and the web. Build a Blender-style workspace with dockable panels, node editors and interactive 3D viewports.</p>
         <div class="actions">
           <a :href="withBase('/guide/first-app.html')">Build an app
             <svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
@@ -82,7 +82,7 @@ const features = [
       <div class="material" id="material">
         <DemoFrame name="material" title="Interactive marble material" />
         <p>A noise texture and a color ramp feed one live marble preview.</p>
-        <a href="https://github.com/emad-elsaid/bui-go/tree/main/docs/examples/material">View Go source →</a>
+        <a href="https://github.com/emad-elsaid/rasm/tree/main/docs/examples/material">View Go source →</a>
       </div>
     </section>
     <section aria-label="Features" class="features">

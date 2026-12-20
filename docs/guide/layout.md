@@ -1,6 +1,6 @@
 # Layout
 
-Layout is a tree of containers. The kit decides each child's width and height
+Layout is a tree of containers. Rasm decides each child's width and height
 from its natural size and its weight, then arranges the children in order.
 
 ::: example layout
@@ -16,11 +16,11 @@ from its natural size and its weight, then arranges the children in order.
 
 ## Sizing rules
 
-Components that embed `kit.Opt` accept these shared fields directly:
+Components that embed `rasm.Opt` accept these shared fields directly:
 
 | Field | Meaning |
 |---|---|
-| `Weight` | Share of the spare space in a row or column. `0` keeps the kit default of 1. |
+| `Weight` | Share of the spare space in a row or column. `0` keeps the toolkit default of 1. |
 | `Fixed` | Ask for the natural size instead of sharing space (weight 0). |
 | `Fill` | Grow into the spare height of a column. |
 | `Disabled` | Start disabled. |
@@ -58,11 +58,11 @@ stack and drop into the new slot on release.
 Blender's UI is built on a theme unit:
 
 ```go
-unit := kit.Unit() // 18 at scale 1, plus DPI padding
+unit := rasm.Unit() // 18 at scale 1, plus DPI padding
 ```
 
 Most `Size`, `Rows` and `Height` options are expressed in widget units, not
-pixels. `kit.SetScale` changes the unit and triggers a relayout.
+pixels. `rasm.SetScale` changes the unit and triggers a relayout.
 
 ## Next
 

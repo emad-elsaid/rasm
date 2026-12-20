@@ -9,5 +9,5 @@ import (
 )
 
 func loadAssets() (mediaAssets, error) {
-	return makeAssets(filepath.Join(os.TempDir(), "bui-showcase-assets"))
+	return makeAssets(filepath.Join(os.TempDir(), "rasm-showcase-assets"))
 }

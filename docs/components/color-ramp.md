@@ -1,6 +1,6 @@
 # ColorRamp
 
-`github.com/emad-elsaid/bui-go/kit/widgets/colorramp` provides an editable color ramp.
+`github.com/emad-elsaid/rasm/widgets/colorramp` provides an editable color ramp.
 Add, move, and remove stops, choose interpolation, and edit the active stop.
 
 ## Attributes
@@ -10,7 +10,7 @@ Add, move, and remove stops, choose interpolation, and edit the active stop.
 | `stops` | `[]colorramp.ColorStop` | Stop positions (0..1) and RGBA colors; nil uses black-to-white. |
 | `Interpolation` | `string` | `"Linear"` (default), `"Ease"`, `"B-Spline"`, or `"Constant"`. |
 | `OnChange` | `func([]colorramp.ColorStop)` | Called with stops sorted by position. |
-| `StackOpt` | `kit.StackOpt` | Shared description, sizing, visibility, spacing, and padding options. |
+| `StackOpt` | `rasm.StackOpt` | Shared description, sizing, visibility, spacing, and padding options. |
 
 ## Examples
 

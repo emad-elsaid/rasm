@@ -6,9 +6,9 @@ Button that opens a panel containing ordinary child components.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `popover.New(text, opt, children...)` | `string, popover.Opt, ...kit.Widget` | Creates the button and adds children to its body. |
+| `popover.New(text, opt, children...)` | `string, popover.Opt, ...rasm.Widget` | Creates the button and adds children to its body. |
 | `Icon` | `string` | Optional icon name. |
-| `Opt` | `kit.Opt` | Supports `Desc`, `Weight`, `Fixed`, `Fill`, `Disabled`, `Hidden`, `Events`, `ViewEvents`, `Initial`, `Animate`, and `Transition`. |
+| `Opt` | `rasm.Opt` | Supports `Desc`, `Weight`, `Fixed`, `Fill`, `Disabled`, `Hidden`, `Events`, `ViewEvents`, `Initial`, `Animate`, and `Transition`. |
 | `PopoverBody(popover)` | `*column.Column` | Returns the body node, or nil if unavailable. |
 
 ## Examples

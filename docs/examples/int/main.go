@@ -4,8 +4,8 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit/widgets/number"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/number"
 )
 
 func main() {

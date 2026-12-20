@@ -2,7 +2,7 @@
 
 package gpu
 
-import "github.com/emad-elsaid/bui-go/internal/colorfield"
+import "github.com/emad-elsaid/rasm/internal/colorfield"
 
 func (r *Raster) streamWidget(x, y, w, h, radius float32, corners int,
 	innerTop, innerBottom, outline *[4]float32, outlineWidth float32, emboss *[4]float32,

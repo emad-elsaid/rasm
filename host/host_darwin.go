@@ -1,0 +1,40 @@
+//go:build !ios
+
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package host
+
+import (
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/host/cocoa"
+	"github.com/emad-elsaid/rasm/host/selection"
+)
+
+// NewWindow opens a Cocoa window on the main goroutine.
+func NewWindow(title string, ctx *rasm.Context, width, height int) (rasm.HostWindow, error) {
+	info, err := selection.ResolveHost(hostCandidates())
+	if err != nil {
+		return nil, err
+	}
+	if info.Name == selection.Headless {
+		return nil, rasm.ErrNoHost
+	}
+	w, err := cocoa.NewWindow(title, ctx, width, height)
+	if err != nil {
+		return nil, err
+	}
+
+	return w, nil
+}
+
+func hostCandidates() []selection.HostOption {
+	return []selection.HostOption{{Name: selection.Cocoa, Available: true}, {Name: selection.Headless, Available: true}}
+}
+
+func platformRenderers(host string) []selection.RendererOption {
+	if host == selection.Cocoa {
+		return cocoa.RendererCandidates()
+	}
+
+	return []selection.RendererOption{{Name: selection.Software, Available: true}}
+}

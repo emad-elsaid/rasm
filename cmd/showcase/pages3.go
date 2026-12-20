@@ -7,18 +7,18 @@ import (
 	"bytes"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/badge"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	canvasw "github.com/emad-elsaid/bui-go/kit/widgets/canvas"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/grid"
-	"github.com/emad-elsaid/bui-go/kit/widgets/image"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	videow "github.com/emad-elsaid/bui-go/kit/widgets/video"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/badge"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	canvasw "github.com/emad-elsaid/rasm/widgets/canvas"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/grid"
+	"github.com/emad-elsaid/rasm/widgets/image"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	videow "github.com/emad-elsaid/rasm/widgets/video"
 )
 
-func (d *demo) mediaPage() kit.Widget {
+func (d *demo) mediaPage() rasm.Widget {
 	if !d.assets.ready() {
 		reason := "unknown error"
 		if d.assetErr != nil {
@@ -29,7 +29,7 @@ func (d *demo) mediaPage() kit.Widget {
 	}
 	fits := []string{"fill", "contain", "cover", "none", "scale-down"}
 
-	cells := make([]kit.Widget, 0, len(fits))
+	cells := make([]rasm.Widget, 0, len(fits))
 	for _, fit := range fits {
 		img := image.New(d.assets.gradient, image.Opt{FS: d.assets.fs, Fit: fit})
 		img.SetHeight(5)
@@ -46,7 +46,7 @@ func (d *demo) mediaPage() kit.Widget {
 	still.SetHeight(5)
 	anim := image.New(d.assets.anim, image.Opt{FS: d.assets.fs, Fit: "contain"})
 	anim.SetHeight(7)
-	images := section("Still and animated", "The kit decodes at the drawn size and keeps GIF frames moving.",
+	images := section("Still and animated", "Rasm decodes at the drawn size and keeps GIF frames moving.",
 		drow(still, anim),
 	)
 
@@ -55,14 +55,14 @@ func (d *demo) mediaPage() kit.Widget {
 	return page("Image fitting, animated sources and video playback.", fitPanel, images, videoPanel)
 }
 
-func (d *demo) videoSection() kit.Widget {
+func (d *demo) videoSection() rasm.Widget {
 	video := videow.New(bytes.NewReader(d.assets.video), videow.Opt{
 		Autoplay: new(false),
 		Loop:     true,
 		Muted:    true,
 		Fit:      "cover",
 	})
-	video.SetGeometry(kit.Geom{Reqh: 7 * kit.Unit()})
+	video.SetGeometry(rasm.Geom{Reqh: 7 * rasm.Unit()})
 	videoPanel := section("Video", "Use the buttons below the video to play, pause or seek.",
 		video,
 		fixedRow(
@@ -90,7 +90,7 @@ type ball struct {
 }
 
 type bounceState struct {
-	kit.Base
+	rasm.Base
 	demo  *demo
 	balls []ball
 	last  time.Time
@@ -98,8 +98,8 @@ type bounceState struct {
 
 func newBounceState() *bounceState {
 	s := &bounceState{}
-	kit.InitBase(s)
-	s.Meta = kit.Metadata{Name: "bounce", Flags: kit.ClsInteractive, Caps: kit.CapPreciseWheel}
+	rasm.InitBase(s)
+	s.Meta = rasm.Metadata{Name: "bounce", Flags: rasm.ClsInteractive, Caps: rasm.CapPreciseWheel}
 
 	colors := [][4]float32{
 		{0.95, 0.35, 0.45, 1},
@@ -118,7 +118,7 @@ func newBounceState() *bounceState {
 	return s
 }
 
-func (*bounceState) Measure(*kit.Renderer) (int, int) {
+func (*bounceState) Measure(*rasm.Renderer) (int, int) {
 	return 600, 150
 }
 
@@ -130,7 +130,7 @@ func (state *bounceState) Frame() {
 	state.RequestFrame(16 * time.Millisecond)
 }
 
-func (state *bounceState) Draw(rd *kit.Renderer) {
+func (state *bounceState) Draw(rd *rasm.Renderer) {
 	r := rd.R
 	if r == nil {
 		return
@@ -148,7 +148,7 @@ func (state *bounceState) Draw(rd *kit.Renderer) {
 	}
 }
 
-func (state *bounceState) Press(e *kit.InputEvent) int {
+func (state *bounceState) Press(e *rasm.InputEvent) int {
 	x, y := float32(e.Lx), float32(e.Ly)
 	state.balls = append(state.balls, ball{
 		x: x, y: y, vx: float32(60 + len(state.balls)*11),
@@ -164,7 +164,7 @@ func (state *bounceState) Press(e *kit.InputEvent) int {
 	return 1
 }
 
-func (state *bounceState) Wheel(e *kit.InputEvent) int {
+func (state *bounceState) Wheel(e *rasm.InputEvent) int {
 	state.demo.flash("custom wheel %.1f", e.WheelY)
 
 	return 1
@@ -200,7 +200,7 @@ func (s *bounceState) step(w, h float32) {
 	}
 }
 
-func (d *demo) customPage() kit.Widget {
+func (d *demo) customPage() rasm.Widget {
 	bounce := newBounceState()
 	bounce.demo = d
 	bounce.SetHeight(8)
@@ -217,7 +217,7 @@ func (d *demo) customPage() kit.Widget {
 		"FILE_FOLDER", "PREFERENCES", "PLAY", "PAUSE", "CHECKMARK", "X",
 	}
 
-	chips := make([]kit.Widget, 0, len(icons))
+	chips := make([]rasm.Widget, 0, len(icons))
 	for _, name := range icons {
 		chips = append(chips, label.New(name, label.Opt{
 			Fixed: true,
@@ -229,9 +229,9 @@ func (d *demo) customPage() kit.Widget {
 		grid.New(grid.Opt{Spacing: new(6), Columns: new(4)}, chips...),
 	)
 
-	green := kit.Color3(0.18, 0.55, 0.32)
-	amber := kit.Color3(0.85, 0.55, 0.15)
-	plugin := section("Widget plugin", "kit/widgets/badge is a separate package; kit does not import it.",
+	green := rasm.Color3(0.18, 0.55, 0.32)
+	amber := rasm.Color3(0.85, 0.55, 0.15)
+	plugin := section("Widget plugin", "widgets/badge is a separate package; Rasm does not import it.",
 		fixedRow(
 			badge.New("ready", badge.Opt{Color: &green}),
 			badge.New("build 42", badge.Opt{Color: &amber}),
@@ -247,7 +247,7 @@ func (d *demo) customPage() kit.Widget {
 	)
 }
 
-func canvasSection() kit.Widget {
+func canvasSection() rasm.Widget {
 	canvas := canvasw.New(canvasw.Opt{})
 	canvas.SetHeight(10)
 	blue := [4]float32{0.28, 0.45, 0.70, 1}
@@ -258,7 +258,7 @@ func canvasSection() kit.Widget {
 	})
 	canvas.AddItem(&canvasw.CanvasItem{
 		ID: 2, Type: canvasw.ItemText, Coords: []float32{34, 30},
-		Text: "display-list canvas", Size: 18, Fill: text, Anchor: kit.AnchorN | kit.AnchorW,
+		Text: "display-list canvas", Size: 18, Fill: text, Anchor: rasm.AnchorN | rasm.AnchorW,
 	})
 	canvas.AddItem(&canvasw.CanvasItem{
 		ID: 3, Type: canvasw.ItemOval, Coords: []float32{34, 52, 100, 80},

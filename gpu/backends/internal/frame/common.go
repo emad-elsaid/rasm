@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"unsafe"
 
-	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/rasm/gpu"
 )
 
 // VertexShaderES transforms pixel coordinates for WebGL and GLES2.

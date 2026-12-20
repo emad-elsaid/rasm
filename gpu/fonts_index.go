@@ -22,7 +22,7 @@ import (
 // synthetic folder only. Unset in normal use.
 var testFontDirs []string
 
-// fontDirs searches BUI_FONT_DIR before platform font directories.
+// fontDirs searches RASM_FONT_DIR before platform font directories.
 func fontDirs() []string {
 	if testFontDirs != nil {
 		return testFontDirs
@@ -33,7 +33,7 @@ func fontDirs() []string {
 			dirs = append(dirs, dir)
 		}
 	}
-	add(os.Getenv("BUI_FONT_DIR"))
+	add(os.Getenv("RASM_FONT_DIR"))
 
 	switch runtime.GOOS {
 	case "windows":
@@ -77,7 +77,7 @@ func fontDirs() []string {
 	return dirs
 }
 
-// TextFontDir returns the directory at search index i, starting with BUI_FONT_DIR when set.
+// TextFontDir returns the directory at search index i, starting with RASM_FONT_DIR when set.
 func TextFontDir(i int) (dir string, ok bool) {
 	dirs := fontDirs()
 	if i < 0 || i >= len(dirs) {

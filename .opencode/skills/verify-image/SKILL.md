@@ -44,7 +44,7 @@ a fraction of a cent on hy4-flash. Never skip it to save money.
 
 ## Verified models
 
-Tested 2026-12-06 on `/tmp/opencode/bui-demo.png` (440x330 Blender-style
+Tested 2026-12-06 on `/tmp/opencode/rasm-demo.png` (440x330 Blender-style
 panel). Both models read the image and reported every widget, positions
 within a few pixels:
 

@@ -6,7 +6,7 @@
 
 package gl
 
-import "github.com/emad-elsaid/bui-go/gpu/backends/internal/dl"
+import "github.com/emad-elsaid/rasm/gpu/backends/internal/dl"
 
 // Available reports whether the EGL and GLES2 shared libraries load.
 func Available() bool {

@@ -4,13 +4,13 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/gridview"
-	"github.com/emad-elsaid/bui-go/kit/widgets/list"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-	"github.com/emad-elsaid/bui-go/kit/widgets/row"
-	"github.com/emad-elsaid/bui-go/kit/widgets/tree"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/gridview"
+	"github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/panel"
+	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/tree"
 )
 
 func main() {
@@ -32,8 +32,8 @@ func main() {
 	})
 	grid := gridview.New([]gridview.GridItem{
 		{Label: "Material", Icon: "MATERIAL"},
-		{Label: "Red", Color: &kit.Color{0.9, 0.2, 0.2, 1}},
-		{Label: "Green", Color: &kit.Color{0.2, 0.9, 0.2, 1}},
+		{Label: "Red", Color: &rasm.Color{0.9, 0.2, 0.2, 1}},
+		{Label: "Green", Color: &rasm.Color{0.2, 0.9, 0.2, 1}},
 	}, 0, gridview.Opt{Tile: 3, Rows: 2})
 	row := row.New(row.Opt{}, panel.New("List", panel.Opt{}, list),
 		panel.New("Outliner", panel.Opt{}, tree),

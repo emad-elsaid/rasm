@@ -211,7 +211,7 @@ func resolveFonts(family string, flags int) []*fontSource {
 }
 
 func envFont() *fontSource {
-	if env := os.Getenv("BUI_FONT"); env != "" {
+	if env := os.Getenv("RASM_FONT"); env != "" {
 		src := &fontSource{path: env}
 		if sourceFont(src) != nil {
 			return src
@@ -348,7 +348,7 @@ func familyKeyword(name string) bool {
 	return isGenericFamily(name) || familyListed(familyKeywordsMono+familyKeywordsSerif, name)
 }
 
-// isFam0Family identifies default face substitutes overridden by BUI_FONT.
+// isFam0Family identifies default face substitutes overridden by RASM_FONT.
 func isFam0Family(name string) bool {
 	if familyListed(familyKeywordsSans, name) {
 		return true

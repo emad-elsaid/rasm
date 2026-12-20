@@ -8,8 +8,8 @@ import (
 	"unsafe"
 
 	"github.com/ebitengine/purego"
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/gpu/backends/d3d11"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/backends/d3d11"
 	"golang.org/x/sys/windows"
 )
 

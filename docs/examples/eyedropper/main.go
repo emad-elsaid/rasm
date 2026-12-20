@@ -6,18 +6,18 @@ package main
 import (
 	"fmt"
 
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/canvas"
-	"github.com/emad-elsaid/bui-go/kit/widgets/eyedropper"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/canvas"
+	"github.com/emad-elsaid/rasm/widgets/eyedropper"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 func main() {
 	// #region eyedropper
 	palette := canvas.New(canvas.Opt{})
-	palette.SetGeometry(kit.Geom{Reqh: 92})
+	palette.SetGeometry(rasm.Geom{Reqh: 92})
 	colors := [][4]float32{
 		{0.9, 0.2, 0.3, 1},
 		{1, 0.65, 0.1, 1},

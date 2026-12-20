@@ -4,9 +4,9 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menubutton"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/menubutton"
 )
 
 func main() {

@@ -7,10 +7,10 @@ import (
 	"cmp"
 	"strconv"
 
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/table"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/table"
 )
 
 func main() {
@@ -25,7 +25,7 @@ func main() {
 	view := table.New([]table.Column[File]{
 		{Title: "Name", Weight: 2, Text: func(f File) string { return f.Name }},
 		{
-			Title: "Bytes", Align: kit.AlignRight, Descending: true,
+			Title: "Bytes", Align: rasm.AlignRight, Descending: true,
 			Text:    func(f File) string { return strconv.FormatInt(f.Bytes, 10) },
 			Compare: func(a, b File) int { return cmp.Compare(a.Bytes, b.Bytes) },
 		},

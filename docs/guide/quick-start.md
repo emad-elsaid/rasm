@@ -16,9 +16,9 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 func main() {
@@ -26,7 +26,7 @@ func main() {
 		Padding: new(18),
 		Spacing: new(12),
 	},
-		label.New("Hello, BUI", label.Opt{Bold: true}),
+		label.New("Hello, Rasm", label.Opt{Bold: true}),
 		button.New("Click me", button.Opt{OnClick: func() { fmt.Println("clicked") }}),
 	)
 	defer app.Close()
@@ -44,7 +44,7 @@ Clicking the button prints `clicked`.
 `app.NewAppWith` is a shortcut for the common case:
 
 1. Creates a `column` root with Blender's default padding and spacing.
-2. Creates a `kit.Context` for that root.
+2. Creates a `rasm.Context` for that root.
 3. Calls `menu.Bind`, which enables delivery and routes menu/hotkey callables.
 4. Returns an `*app.App` that can open a window, run the loop or render headlessly.
 
@@ -54,7 +54,7 @@ No display is needed to render a frame:
 
 ```go
 app := app.NewAppWith("Hello", [2]int{420, 320}, app.AppOpts{},
-	label.New("Hello, BUI", label.Opt{}),
+	label.New("Hello, Rasm", label.Opt{}),
 )
 defer app.Close()
 
@@ -72,18 +72,18 @@ If you do not want `App`, build the same thing yourself with the host bundle:
 
 ```go
 import (
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/host"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
 root := column.New(column.Opt{}, label.New("Hello", label.Opt{}))
-ctx := kit.NewContext(root)
+ctx := rasm.NewContext(root)
 defer ctx.Free()
 menu.Bind(ctx)
-defer kit.Unbind(ctx)
+defer rasm.Unbind(ctx)
 
 win, err := host.NewWindow("Hello", ctx, 420, 320)
 if err != nil {
@@ -94,13 +94,13 @@ win.Show()
 win.Run()
 ```
 
-`kit/host` prefers Wayland and falls back to X11/XWayland, then headless.
-`BUI_HOST=wayland` or `BUI_HOST=x11` forces one. Renderers are automatic:
-`BUI_GPU=software` opts out, while `gl`, `vulkan`/`vk` and `webgl` force a
+`host` prefers Wayland and falls back to X11/XWayland, then headless.
+`RASM_HOST=wayland` or `RASM_HOST=x11` forces one. Renderers are automatic:
+`RASM_GPU=software` opts out, while `gl`, `vulkan`/`vk` and `webgl` force a
 specific presenter. See [Hosts](/guide/hosts) and
 [Renderers](/guide/renderers).
 
-This is the form used by `cmd/demo -mode ui`. See [Raw kit and gpu](/guide/raw-kit)
+This is the form used by `cmd/demo -mode ui`. See [Raw Rasm and gpu](/guide/raw-rasm)
 for the lower-level version.
 
 ## Next

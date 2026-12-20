@@ -6,7 +6,7 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/stretchr/testify/require"
 )
 

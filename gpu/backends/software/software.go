@@ -3,7 +3,7 @@
 // Package software provides the CPU rendering backend.
 package software
 
-import "github.com/emad-elsaid/bui-go/gpu"
+import "github.com/emad-elsaid/rasm/gpu"
 
 // Backend consumes a primitive stream and rasterizes it into a gpu.Raster.
 type Backend = gpu.SoftwareBackend

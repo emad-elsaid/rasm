@@ -6,26 +6,26 @@ package demoscene
 import (
 	"fmt"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/panelbody"
+	"github.com/emad-elsaid/rasm/widgets/panelbody"
 
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/decorator"
-	"github.com/emad-elsaid/bui-go/kit/widgets/dropdown"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/number"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-	"github.com/emad-elsaid/bui-go/kit/widgets/progress"
-	roww "github.com/emad-elsaid/bui-go/kit/widgets/row"
-	"github.com/emad-elsaid/bui-go/kit/widgets/scroll"
-	"github.com/emad-elsaid/bui-go/kit/widgets/scrollbar"
-	"github.com/emad-elsaid/bui-go/kit/widgets/slider"
-	"github.com/emad-elsaid/bui-go/kit/widgets/swatch"
-	tabsw "github.com/emad-elsaid/bui-go/kit/widgets/tabs"
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
-	"github.com/emad-elsaid/bui-go/kit/widgets/toggle"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/decorator"
+	"github.com/emad-elsaid/rasm/widgets/dropdown"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/panel"
+	"github.com/emad-elsaid/rasm/widgets/progress"
+	roww "github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/widgets/scrollbar"
+	"github.com/emad-elsaid/rasm/widgets/slider"
+	"github.com/emad-elsaid/rasm/widgets/swatch"
+	tabsw "github.com/emad-elsaid/rasm/widgets/tabs"
+	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/toggle"
 )
 
 // Scene holds the root and controls used for layout and pixel checks.
@@ -145,7 +145,7 @@ func (scene *Scene) addValues(body *panelbody.PanelBody) {
 	dd.Items = []string{"Choice"}
 	dd.Weight = 0
 
-	sw := swatch.New("", kit.Color{}, swatch.Opt{})
+	sw := swatch.New("", rasm.Color{}, swatch.Opt{})
 	sw.Label = "Color"
 	sw.Color = [4]float32{0.2, 0.5, 0.9, 0.6}
 	sw.Weight = 0

@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package codeeditor
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/widgets/textarea"
+	"github.com/stretchr/testify/require"
+)
+
+func TestCodeEditor_SetValueString(t *testing.T) {
+	t.Run("caret inside replacement rune", func(t *testing.T) {
+		w := New("a", Opt{})
+		ctx := rasm.NewContext(w)
+		defer ctx.Free()
+		ctx.Render(gpu.NewRaster(240, 100), 240, 100, true)
+		ctx.Focus = &w.Base
+		textarea.TextareaSetCaret(&w.Textarea, 1)
+		w.SetValueString("é")
+		ctx.Key("x", "x", 0)
+		require.Equal(t, "xé", w.TextValue())
+	})
+	t.Run("listener sees refreshed diagnostics", func(t *testing.T) {
+		w := New("", Opt{Diagnose: func(s string) []Diagnostic {
+			return []Diagnostic{{Start: 0, End: len(s), Message: s}}
+		}})
+		ctx := rasm.NewContext(w)
+		defer ctx.Free()
+		ctx.Render(gpu.NewRaster(240, 100), 240, 100, true)
+		ctx.Focus = &w.Base
+		var messages []string
+		rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
+			messages = append(messages, w.Diagnostics()[0].Message)
+		}})
+		w.SetValueString("a")
+		ctx.Key("b", "b", 0)
+		require.Equal(t, []string{"a", "ba"}, messages)
+	})
+}
+
+func TestCodeEditor_Key(t *testing.T) {
+	t.Run("pasting the same keyword preserves highlighting", func(t *testing.T) {
+		w := New("func", Opt{})
+		ctx := rasm.NewContext(w)
+		defer ctx.Free()
+		ctx.FocusNode(w)
+		r := gpu.NewRaster(240, 100)
+		textarea.TextareaSetCaret(&w.Textarea, 4)
+		ctx.Render(r, 240, 100, true)
+		before := slices.Clone(r.Pixels())
+		ctx.Key("", "a", rasm.Ctrl)
+		ctx.Key("func", "Paste", 0)
+		ctx.Render(r, 240, 100, true)
+		require.Equal(t, "func", w.TextValue())
+		require.True(t, slices.Equal(before, r.Pixels()))
+	})
+
+	var changes []string
+	w := New("", Opt{OnChange: func(s string) { changes = append(changes, s) }, Diagnose: func(s string) []Diagnostic {
+		if s == "pr" {
+			return []Diagnostic{{Start: 0, End: 2, Message: "unknown name"}}
+		}
+
+		return nil
+	}, Complete: func(s string, i int) []string { return []string{s[:i] + "int", "println"} }})
+	ctx := rasm.NewContext(w)
+	defer ctx.Free()
+	r := gpu.NewRaster(300, 120)
+	ctx.Render(r, 300, 120, true)
+	ctx.Focus = &w.Base
+	w.SetValueString("pr")
+	textarea.TextareaSetCaret(&w.Textarea, 2)
+	require.Len(t, w.Diagnostics(), 1)
+	ctx.Key("", "space", rasm.Ctrl)
+	ctx.Key("", "Down", 0)
+	ctx.Render(r, 300, 120, true)
+	ctx.Key("", "Return", 0)
+	require.Equal(t, "println", w.TextValue())
+	require.Equal(t, []string{"pr", "println"}, changes)
+	require.Empty(t, w.Diagnostics())
+	require.True(t, ctx.UndoOnce())
+	require.Equal(t, "pr", w.TextValue())
+	require.Len(t, w.Diagnostics(), 1)
+}
+
+func TestCodeEditor_Fold(t *testing.T) {
+	const source = "func f() {\n  work()\n}\nend"
+	w := New(source, Opt{})
+	ctx := rasm.NewContext(w)
+	defer ctx.Free()
+	ctx.Focus = &w.Base
+	require.False(t, w.Fold(0, 99))
+	require.True(t, w.Fold(0, 2))
+	ctx.Render(gpu.NewRaster(300, 120), 300, 120, true)
+	require.Equal(t, source, w.TextValue())
+	visible := w.Textarea.TextValue()
+	require.Equal(t, "func f() {…\nend", visible)
+	textarea.TextareaSetCaret(&w.Textarea, len(visible))
+	ctx.Key("!", "exclam", 0)
+	require.Equal(t, source+"!", w.TextValue())
+	ctx.Key("", "a", rasm.Ctrl)
+	ctx.Key("", "f", rasm.Ctrl|rasm.Shift)
+	require.Equal(t, "func f() {…", w.Textarea.TextValue())
+	ctx.Key("", "f", rasm.Ctrl|rasm.Shift)
+	require.Equal(t, source+"!", w.Textarea.TextValue())
+}
+
+func TestCodeEditor_Draw(t *testing.T) {
+	render := func(o Opt) []uint32 {
+		w := New("func f() {}", o)
+		ctx := rasm.NewContext(w)
+		defer ctx.Free()
+		r := gpu.NewRaster(240, 100)
+		ctx.Render(r, 240, 100, true)
+
+		return r.Pixels()
+	}
+	syntax := render(Opt{})
+	plain := render(Opt{Highlight: func(string) []textarea.TextSpan { return nil }})
+	marked := render(Opt{Diagnose: func(string) []Diagnostic {
+		return []Diagnostic{{Start: 5, End: 6, Message: "unused"}}
+	}})
+	require.NotEqual(t, plain, syntax)
+	require.NotEqual(t, syntax, marked)
+}

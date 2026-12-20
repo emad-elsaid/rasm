@@ -1,4 +1,4 @@
-// UI demo: the kit demo scene rebuilt entirely through the declarative
+// UI demo: the toolkit demo scene rebuilt entirely through the declarative
 // ui package, in a live X11 window. Writes the raster and checks theme
 // colours at known nodes.
 //
@@ -12,49 +12,49 @@ import (
 	"os"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/cmd/internal/demoscene"
-	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/decorator"
-	dropdownw "github.com/emad-elsaid/bui-go/kit/widgets/dropdown"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
-	"github.com/emad-elsaid/bui-go/kit/widgets/number"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-	progressw "github.com/emad-elsaid/bui-go/kit/widgets/progress"
-	"github.com/emad-elsaid/bui-go/kit/widgets/row"
-	scrollw "github.com/emad-elsaid/bui-go/kit/widgets/scroll"
-	"github.com/emad-elsaid/bui-go/kit/widgets/scrollbar"
-	sliderw "github.com/emad-elsaid/bui-go/kit/widgets/slider"
-	swatchw "github.com/emad-elsaid/bui-go/kit/widgets/swatch"
-	tabsw "github.com/emad-elsaid/bui-go/kit/widgets/tabs"
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
-	"github.com/emad-elsaid/bui-go/kit/widgets/toggle"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/cmd/internal/demoscene"
+	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
+	"github.com/emad-elsaid/rasm/host"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/decorator"
+	dropdownw "github.com/emad-elsaid/rasm/widgets/dropdown"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/panel"
+	progressw "github.com/emad-elsaid/rasm/widgets/progress"
+	"github.com/emad-elsaid/rasm/widgets/row"
+	scrollw "github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/widgets/scrollbar"
+	sliderw "github.com/emad-elsaid/rasm/widgets/slider"
+	swatchw "github.com/emad-elsaid/rasm/widgets/swatch"
+	tabsw "github.com/emad-elsaid/rasm/widgets/tabs"
+	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/toggle"
 )
 
 func uiDemo(timeout time.Duration, dump string) error {
 	const W, H = 480, 360
-	kit.SetAnimations(false)
+	rasm.SetAnimations(false)
 
 	scene := buildUI()
-	ctx := kit.NewContext(scene.Root)
+	ctx := rasm.NewContext(scene.Root)
 	menu.Bind(ctx)
-	defer kit.Unbind(ctx)
+	defer rasm.Unbind(ctx)
 
 	if !host.Supported() {
 		return errors.New("no X11 display (set DISPLAY)")
 	}
-	win, err := host.NewWindow("BUI Go ui demo", ctx, W, H)
+	win, err := host.NewWindow("Rasm ui demo", ctx, W, H)
 	if err != nil {
 		return errors.New("cannot open an X11 window")
 	}
 	defer win.Free()
-	win.SetCallbacks(kit.WindowCallbacks{
-		OnClose: func(any, kit.HostWindow) bool { return true },
+	win.SetCallbacks(rasm.WindowCallbacks{
+		OnClose: func(any, rasm.HostWindow) bool { return true },
 	})
 	win.Show()
 	win.RenderNow()
@@ -89,7 +89,7 @@ func uiDemo(timeout time.Duration, dump string) error {
 }
 
 func buildUI() demoscene.Scene {
-	fixed := kit.Opt{Fixed: true}
+	fixed := rasm.Opt{Fixed: true}
 
 	pageA := column.New(column.Opt{}, label.New("page A content", label.Opt{}))
 	pageB := column.New(column.Opt{}, label.New("page B content", label.Opt{}))
@@ -120,7 +120,7 @@ func buildUI() demoscene.Scene {
 	})
 	valueRow := row.New(row.Opt{}, num, slider, text, dropdown)
 
-	swatch := swatchw.New("Color", kit.Color{0.2, 0.5, 0.9, 0.6}, swatchw.Opt{Opt: fixed})
+	swatch := swatchw.New("Color", rasm.Color{0.2, 0.5, 0.9, 0.6}, swatchw.Opt{Opt: fixed})
 	swatchRow := row.New(row.Opt{}, swatch)
 
 	firstPanel := panel.New("First Panel", panel.Opt{}, label.New("A label in the first panel", label.Opt{}),
@@ -231,8 +231,8 @@ func printLayout(scene demoscene.Scene) {
 	)
 }
 
-func checkUI(win kit.HostWindow, scene demoscene.Scene, height int) error {
-	th := kit.ActiveTheme()
+func checkUI(win rasm.HostWindow, scene demoscene.Scene, height int) error {
+	th := rasm.ActiveTheme()
 	r := win.Raster()
 	failed := 0
 	check := func(name string, x, y int, want [4]uint8) {
@@ -247,7 +247,7 @@ func checkUI(win kit.HostWindow, scene demoscene.Scene, height int) error {
 	}
 
 	check("region background", 5, height-20, th.RegionBg)
-	check("panel header", scene.Panel.X+scene.Panel.W-kit.Unit()/2, scene.Panel.Y+5, th.PanelHeader)
+	check("panel header", scene.Panel.X+scene.Panel.W-rasm.Unit()/2, scene.Panel.Y+5, th.PanelHeader)
 	check(
 		"progress fill",
 		scene.Progress.X+scene.Progress.W/4,
@@ -260,9 +260,9 @@ func checkUI(win kit.HostWindow, scene demoscene.Scene, height int) error {
 		scene.Progress.Y+scene.Progress.H/2,
 		th.Progress.Inner,
 	)
-	check("checkbox selected", scene.Check.X+kit.Unit()/2, scene.Check.Y+scene.Check.H/2, th.Option.InnerSel)
+	check("checkbox selected", scene.Check.X+rasm.Unit()/2, scene.Check.Y+scene.Check.H/2, th.Option.InnerSel)
 
-	lw := int(kit.NewRenderer().TextWidth("Color", false)) + 2*kit.Pad()
+	lw := int(rasm.NewRenderer().TextWidth("Color", false)) + 2*rasm.Pad()
 	swX := scene.Swatch.X + lw + (scene.Swatch.W-lw)/4
 	c := [4]float32{0.2, 0.5, 0.9, 1}
 	wantSwatch := [4]uint8{

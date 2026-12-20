@@ -6,7 +6,7 @@ Groups panels into category tabs in an editor sidebar.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `panels` | `...kit.Widget` | Each panel's `Category` sets its tab. |
+| `panels` | `...rasm.Widget` | Each panel's `Category` sets its tab. |
 | `sidebar.Opt.Current` | `int` | Initial category index; defaults to `0`. |
 | `sidebar.Opt.OnChange` | `func(int)` | Called with the new category index. |
 | `sidebar.Opt.Opt` | `Opt` | Shared component and motion options. |

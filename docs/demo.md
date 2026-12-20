@@ -25,7 +25,7 @@ onMounted(() => {
 <div class="embedded-demo" @wheel.capture="pageScroll" @keydown.tab.stop @keyup.tab.stop>
   <ExamplePlayer v-if="name === 'viewport'" name="viewport">
     <template #fallback>
-      <img src="/suzanne.png" alt="Preview of the clay Suzanne model in a bui-go viewport">
+      <img src="/suzanne.png" alt="Preview of the clay Suzanne model in a Rasm viewport">
       <figcaption>Static preview. The interactive viewport needs WebAssembly and WebGL.</figcaption>
     </template>
   </ExamplePlayer>

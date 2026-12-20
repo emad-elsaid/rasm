@@ -7,7 +7,7 @@ package recording
 import (
 	"slices"
 
-	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/rasm/gpu"
 )
 
 // Kind is the operation a trace record holds.

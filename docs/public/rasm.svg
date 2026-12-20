@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="#ff883e">
+  <title>Rasm</title>
+  <path fill-rule="evenodd" d="M4 2h14a9 9 0 0 1 2 17.8L29 30h-9L10 18v12H4zm6 6v6h8a3 3 0 0 0 0-6z"/>
+  <path fill="#e85013" d="M4 30V18h6v6z"/>
+</svg>

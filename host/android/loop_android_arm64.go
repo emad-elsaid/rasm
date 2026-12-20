@@ -1,0 +1,259 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package android
+
+import (
+	"encoding/binary"
+	"errors"
+	"image"
+	"math"
+	"time"
+
+	"github.com/emad-elsaid/rasm"
+	"golang.org/x/sys/unix"
+)
+
+type timer struct {
+	due time.Time
+	fn  func()
+}
+
+// Stop cancels a pending callback on the UI goroutine.
+func (t *timer) Stop() {
+	t.fn = nil
+}
+
+// CanSchedule reports whether the owner accepts timers.
+func (w *Window) CanSchedule() bool {
+	return w.IsOpen()
+}
+
+// After runs fn from the UI loop once the delay elapses.
+func (w *Window) After(delay time.Duration, fn func()) rasm.Timer {
+	t := &timer{time.Now().Add(delay), fn}
+	if w.IsOpen() && fn != nil {
+		w.timers = append(w.timers, t)
+	}
+
+	return t
+}
+
+// Quit wakes a blocked loop without destroying the Activity.
+func (w *Window) Quit() {
+	if !w.quit.Swap(true) {
+		notify(events[1], make([]byte, 32))
+	}
+}
+
+// Run dispatches Android events until Quit or Close.
+func (w *Window) Run() {
+	w.RunFor(0)
+}
+
+// RunFor dispatches events for at most d, or indefinitely for nonpositive d.
+func (w *Window) RunFor(d time.Duration) {
+	if w.running || !w.IsOpen() {
+		return
+	}
+	w.running = true
+	w.quit.Store(false)
+	if d > 0 {
+		defer w.After(d, w.Quit).Stop()
+	}
+
+	for !w.quit.Load() && w.IsOpen() {
+		w.tick()
+		if w.quit.Load() || !w.IsOpen() {
+			break
+		}
+		fd := []unix.PollFd{{Fd: events[0], Events: unix.POLLIN}}
+		if _, err := unix.Poll(fd, w.timeout()); err != nil && err != unix.EINTR {
+			w.lastErr = err
+			break
+		}
+	}
+	w.running = false
+}
+
+// Pump dispatches a nonblocking event batch and reports whether the window is open.
+func (w *Window) Pump() int {
+	if !w.running && w.IsOpen() {
+		w.tick()
+	}
+	if w.IsOpen() {
+		return 1
+	}
+
+	return 0
+}
+
+func (w *Window) timeout() int {
+	timeout := -1
+
+	for _, t := range w.timers {
+		if t.fn == nil {
+			continue
+		}
+		ms := min(math.MaxInt32, max(0, int(time.Until(t.due)/time.Millisecond)+1))
+		if timeout < 0 || ms < timeout {
+			timeout = ms
+		}
+	}
+
+	return timeout
+}
+
+func (w *Window) tick() {
+	var buf [4096]byte
+	n, err := unix.Read(int(events[0]), buf[:])
+	if err != nil && err != unix.EAGAIN && err != unix.EINTR {
+		w.lastErr = err
+		w.Quit()
+
+		return
+	}
+
+	for i := 0; i+32 <= n && w.IsOpen() && !w.quit.Load(); i += 32 {
+		u := binary.LittleEndian.Uint64
+		w.dispatch(u(buf[i:]), u(buf[i+8:]), u(buf[i+16:]), u(buf[i+24:]))
+	}
+	if !w.IsOpen() {
+		return
+	}
+	if overflow.Load() && n == len(buf) {
+		notify(events[1], make([]byte, 32))
+	} else if overflow.Swap(false) {
+		w.cancelTouches()
+		w.focus(resumed.Load())
+		w.dispatch(7, extent.Load(), 0, 0)
+		w.lastErr = errors.New("android: event pipe overflow")
+	}
+
+	pending := w.timers
+
+	w.timers = nil
+	for _, t := range pending {
+		if !w.IsOpen() || w.quit.Load() {
+			return
+		}
+		if t.fn == nil {
+			continue
+		}
+		if time.Until(t.due) > 0 {
+			w.timers = append(w.timers, t)
+		} else {
+			t.fn()
+		}
+	}
+	w.draw()
+}
+
+func (w *Window) dispatch(kind, a, b, c uint64) {
+	switch kind {
+	case 0:
+		return
+	case 1, 2, 4:
+		w.focus(kind == 1)
+		if kind == 4 {
+			w.content = image.Rectangle{}
+			w.insets = image.Rectangle{}
+		}
+	case 3, 7:
+		w.screen = image.Rect(0, 0, int(uint32(a)), int(a>>32))
+		w.layout()
+	case 5:
+		w.cancelTouches()
+		w.screen = image.Rectangle{}
+		w.layout()
+	case 6:
+		w.frames++
+		w.lastErr = nil
+	case 8:
+		w.content = image.Rect(int(int32(b)), int(int32(b>>32)), int(int32(c)), int(int32(c>>32)))
+		w.layout()
+	case 9:
+		w.touch(a, b, c)
+	case 10:
+		w.key(a, b)
+	case 11:
+		w.lastErr = errors.New("android: surface unavailable")
+	case 12:
+		if a > 0 && a < 0xfffe {
+			w.ctx.SetScale(float32(a) / 160)
+			w.full = true
+		}
+	case 13:
+		w.insets = image.Rectangle{Min: image.Pt(int(uint32(b)), int(b>>32)), Max: image.Pt(int(uint32(c)), int(c>>32))}
+		w.layout()
+	case 14:
+		w.edit(int(a), uint32(b))
+	}
+
+	if kind <= 6 {
+		trace([...]string{"", "resume", "pause", "surface", "destroy", "lost", "posted"}[kind])
+	}
+}
+
+func (w *Window) focus(active bool) {
+	if w.active == active {
+		return
+	}
+	w.active = active
+	w.full = true
+	if !active {
+		w.cancelTouches()
+		w.stopKeyboard()
+	}
+	if w.cb.OnFocus != nil {
+		w.cb.OnFocus(w.cb.Data, w, active)
+	}
+}
+
+func (w *Window) layout() {
+	safe := image.Rectangle{Min: w.insets.Min, Max: w.screen.Max.Sub(w.insets.Max)}
+	w.view = safe.Intersect(w.content)
+	if w.view.Empty() {
+		w.view = safe.Intersect(w.screen)
+	}
+	w.full = true
+}
+
+func (w *Window) touch(a, b, c uint64) {
+	if !w.active || w.view.Empty() {
+		return
+	}
+	var phase int
+	id := uint32(a)
+
+	switch a >> 32 {
+	case 0, 5:
+		phase = rasm.TouchDown
+		w.contacts |= 1 << id
+	case 1, 6:
+		phase = rasm.TouchUp
+		w.contacts &^= 1 << id
+	case 2:
+		phase = rasm.TouchMove
+	case 3:
+		w.cancelTouches()
+
+		return
+	default:
+		return
+	}
+	x := math.Float32frombits(uint32(b)) - float32(w.view.Min.X)
+	y := math.Float32frombits(uint32(b>>32)) - float32(w.view.Min.Y)
+	w.ctx.Touch(int(id), phase, x, y, time.Duration(c), 0)
+	w.Request()
+}
+
+func (w *Window) cancelTouches() {
+	w.ctx.CancelTouches()
+
+	for id := range 32 {
+		if w.contacts&(1<<id) != 0 {
+			w.ctx.Touch(id, rasm.TouchCancel, 0, 0, 0, 0)
+		}
+	}
+	w.contacts = 0
+}

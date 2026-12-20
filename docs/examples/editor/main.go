@@ -12,26 +12,26 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/area"
-	"github.com/emad-elsaid/bui-go/kit/widgets/areaheader"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menubutton"
-	"github.com/emad-elsaid/bui-go/kit/widgets/row"
-	areas "github.com/emad-elsaid/bui-go/kit/widgets/screen"
-	"github.com/emad-elsaid/bui-go/kit/widgets/separator"
-	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/widgets/area"
+	"github.com/emad-elsaid/rasm/widgets/areaheader"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/filebrowser"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/menubutton"
+	"github.com/emad-elsaid/rasm/widgets/row"
+	areas "github.com/emad-elsaid/rasm/widgets/screen"
+	"github.com/emad-elsaid/rasm/widgets/separator"
+	"github.com/emad-elsaid/rasm/widgets/textarea"
 )
 
 func main() {
-	if err := kit.SetTheme("dark"); err != nil {
+	if err := rasm.SetTheme("dark"); err != nil {
 		log.Fatal(err)
 	}
-	kit.SetFont("monospace")
+	rasm.SetFont("monospace")
 	if err := newEditor().run(); err != nil {
 		log.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func (e *editor) run() error {
 	if err != nil {
 		return err
 	}
-	win.SetCallbacks(kit.WindowCallbacks{OnClose: func(any, kit.HostWindow) bool {
+	win.SetCallbacks(rasm.WindowCallbacks{OnClose: func(any, rasm.HostWindow) bool {
 		for _, d := range e.docs {
 			if d.dirty() {
 				e.show(e.active, d)
@@ -95,7 +95,7 @@ func newEditor() *editor {
 			e.addPane(a)
 		}
 	}}, first)
-	e.message = label.New("", label.Opt{Color: &kit.Color{1, .65, .3, 1}, Icon: "ERROR"})
+	e.message = label.New("", label.Opt{Color: &rasm.Color{1, .65, .3, 1}, Icon: "ERROR"})
 	e.discard = button.New("Discard all and quit", button.Opt{
 		Fixed: true, OnClick: func() { e.app.Close() },
 	})
@@ -142,7 +142,7 @@ func tool(icon, desc string, click func()) *button.Button {
 func (e *editor) addPane(a *area.Area) {
 	p := &pane{area: a}
 	e.panes[a] = p
-	kit.On(a, kit.Handlers{Area: func(_ kit.Widget, _, kind int) {
+	rasm.On(a, rasm.Handlers{Area: func(_ rasm.Widget, _, kind int) {
 		if kind == areas.AreaClosed {
 			e.detach(p)
 			delete(e.panes, a)
@@ -157,8 +157,8 @@ func (e *editor) addPane(a *area.Area) {
 	}})
 
 	header := e.paneHeader(p)
-	p.status = label.New("", label.Opt{Color: &kit.Color{.5, .76, 1, 1}, Bold: true})
-	p.info = label.New("", label.Opt{Color: &kit.Color{.72, .74, .79, 1}})
+	p.status = label.New("", label.Opt{Color: &rasm.Color{.5, .76, 1, 1}, Bold: true})
+	p.info = label.New("", label.Opt{Color: &rasm.Color{.72, .74, .79, 1}})
 	footer := areaheader.New(areaheader.Opt{}, p.status, separator.New(separator.Opt{Factor: new(1.0)}), p.info)
 
 	a.Add(header)
@@ -233,11 +233,11 @@ func (e *editor) add(p *pane, d *document) {
 		}},
 	)
 	d.input.SetHTML(true)
-	kit.On(d.input, kit.Handlers{
-		Press: func(kit.Widget, int, int, int, int) { e.active = d.pane },
-		Key: func(_ kit.Widget, _, key string, mods int) {
+	rasm.On(d.input, rasm.Handlers{
+		Press: func(rasm.Widget, int, int, int, int) { e.active = d.pane },
+		Key: func(_ rasm.Widget, _, key string, mods int) {
 			for combo, fn := range e.shortcuts {
-				if kit.ComboMatches(combo, mods, key) {
+				if rasm.ComboMatches(combo, mods, key) {
 					e.app.Ctx.KeyTaken()
 					fn()
 

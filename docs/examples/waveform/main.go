@@ -6,9 +6,9 @@ package main
 import (
 	"math"
 
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit/widgets/timeline"
-	"github.com/emad-elsaid/bui-go/kit/widgets/waveform"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/timeline"
+	"github.com/emad-elsaid/rasm/widgets/waveform"
 )
 
 func main() {

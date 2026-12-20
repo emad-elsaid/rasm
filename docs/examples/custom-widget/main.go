@@ -4,13 +4,13 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/docs/examples/custom-widget/lamp"
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-	"github.com/emad-elsaid/bui-go/kit/widgets/row"
-	"github.com/emad-elsaid/bui-go/kit/widgets/slider"
-	"github.com/emad-elsaid/bui-go/kit/widgets/split"
+	"github.com/emad-elsaid/rasm/docs/examples/custom-widget/lamp"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/panel"
+	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/slider"
+	"github.com/emad-elsaid/rasm/widgets/split"
 )
 
 func main() {

@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 results=$(mktemp)
 trap 'rm -f "$results"' EXIT
 go test . -run '^TestWidgetStructure/BenchmarkCoverage$' -bench '^BenchmarkWidget$' -benchmem "$@" | tee "$results"
-for file in kit/widgets/*/widget.go; do
+for file in widgets/*/widget.go; do
   name=${file%/*}
   for phase in layout paint; do
     bench="BenchmarkWidget/${name##*/}/$phase"

@@ -6,8 +6,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/gpu/backends/recording"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/backends/recording"
 )
 
 func TestRecorder_Sink(t *testing.T) {

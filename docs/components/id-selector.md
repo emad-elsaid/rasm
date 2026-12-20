@@ -1,6 +1,6 @@
 # IDSelector
 
-`github.com/emad-elsaid/bui-go/kit/widgets/colorramp` provides a data-block selector
+`github.com/emad-elsaid/rasm/widgets/colorramp` provides a data-block selector
 with a browse dropdown, editable name, fake-user toggle, duplicate, and unlink
 buttons. An empty value means no data-block is selected.
 
@@ -15,7 +15,7 @@ buttons. An empty value means no data-block is selected.
 | `OnChange` | `func(string)` | Called when the selected name changes. |
 | `OnNew` | `func(string)` | Called when the selected data-block is duplicated. |
 | `OnUnlink` | `func()` | Called when the selected data-block is unlinked. |
-| `StackOpt` | `kit.StackOpt` | Shared description, sizing, visibility, spacing, and padding options. |
+| `StackOpt` | `rasm.StackOpt` | Shared description, sizing, visibility, spacing, and padding options. |
 
 ## Examples
 

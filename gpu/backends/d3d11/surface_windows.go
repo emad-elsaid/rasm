@@ -5,8 +5,8 @@ package d3d11
 import (
 	"unsafe"
 
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
 // Device borrows the D3D11 device used by the window.

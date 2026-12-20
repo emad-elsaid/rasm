@@ -6,10 +6,10 @@ package main
 import (
 	_ "embed"
 
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/docs/examples/fireball/fireball"
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/split"
+	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/docs/examples/fireball/fireball"
+	"github.com/emad-elsaid/rasm/widgets/split"
 )
 
 // #region fireball

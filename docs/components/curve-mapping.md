@@ -1,6 +1,6 @@
 # CurveMapping
 
-`github.com/emad-elsaid/bui-go/kit/widgets/colorramp` provides an editable curve graph.
+`github.com/emad-elsaid/rasm/widgets/colorramp` provides an editable curve graph.
 Click to add points, Ctrl-click to add anywhere, drag to move, and press `X`
 or `Delete` to remove a selected point.
 
@@ -12,7 +12,7 @@ or `Delete` to remove a selected point.
 | `Channels` | `[]string` | Channel tabs; nil defaults to `["C"]`, with at most four. |
 | `Height` | `*float64` | Widget height; nil keeps the default of 8 units. |
 | `OnChange` | `func(string, []curvemapping.CurvePoint)` | Reports the active channel and points. |
-| `StackOpt` | `kit.StackOpt` | Shared description, sizing, visibility, spacing, and padding options. |
+| `StackOpt` | `rasm.StackOpt` | Shared description, sizing, visibility, spacing, and padding options. |
 
 ## Examples
 

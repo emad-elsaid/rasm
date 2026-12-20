@@ -3,7 +3,7 @@
 Every context can render without a display. That is how the project tests
 widgets, input and pixels.
 
-Production `kit` imports no widget plugin. Tests import the widget packages
+Production `rasm` imports no widget plugin. Tests import the widget packages
 they construct, like any other code.
 
 ## Runnable widget examples
@@ -24,8 +24,8 @@ Input-only modal tools exercise input rather than drawing their own content.
 
 CI runs the same goldens on Linux, macOS, Windows and Go WebAssembly under Node.
 `scripts/android-widgets` runs the ARM64 binary on an authorized ADB device.
-Set `ANDROID_SERIAL` if several devices are attached. The `bui-android` runner
-uses this on main when `BUI_ANDROID_RUNNER=true`. Cross-compilation alone
+Set `ANDROID_SERIAL` if several devices are attached. The `rasm-android` runner
+uses this on main when `RASM_ANDROID_RUNNER=true`. Cross-compilation alone
 does not verify Android output. GPU presentation is tested separately.
 Windows file browser tests require permission to create symbolic links
 (Developer Mode or an elevated shell).
@@ -50,7 +50,7 @@ On an interactive Windows desktop with a Direct3D 11 device, run:
 
 ```powershell
 $env:CGO_ENABLED = "0"
-go test -tags live -count=1 ./gpu/backends/d3d11 ./kit/host/win32
+go test -tags live -count=1 ./gpu/backends/d3d11 ./host/win32
 ```
 
 The offscreen test reads pixels back from a retained GPU texture and checks
@@ -62,8 +62,8 @@ DXGI presentation, software fallback, GDI pixels, input and window lifetime.
 On a Mac with a logged-in desktop, run:
 
 ```bash
-CGO_ENABLED=0 BUI_GPU=software go test -tags=integration -count=1 -timeout=90s -v ./kit/host/cocoa
-CGO_ENABLED=0 BUI_GPU=metal MTL_DEBUG_LAYER=1 go test -tags=integration,metaltest -count=1 -timeout=90s -v ./gpu/backends/metal ./kit/host/cocoa
+CGO_ENABLED=0 RASM_GPU=software go test -tags=integration -count=1 -timeout=90s -v ./host/cocoa
+CGO_ENABLED=0 RASM_GPU=metal MTL_DEBUG_LAYER=1 go test -tags=integration,metaltest -count=1 -timeout=90s -v ./gpu/backends/metal ./host/cocoa
 CGO_ENABLED=0 go test -tags=integration -run '^$' -bench '^BenchmarkBackend_Sink$' -benchmem -count=6 ./gpu/backends/metal
 ```
 
@@ -98,10 +98,10 @@ With a manual context:
 
 ```go
 root := column.New(column.Opt{}, label.New("hello", label.Opt{}))
-ctx := kit.NewContext(root)
+ctx := rasm.NewContext(root)
 defer ctx.Free()
 menu.Bind(ctx)
-defer kit.Unbind(ctx)
+defer rasm.Unbind(ctx)
 
 raster := gpu.NewRaster(320, 200)
 ctx.Configure(320, 200)
@@ -175,7 +175,7 @@ scripts/test --headless -tags noanim ./...
 scripts/test --386              # 32-bit bounds and GLES3 checks
 scripts/test --gpu              # strict offscreen Vulkan and OpenGL validation
 scripts/test --live             # strict desktop, app, host and GPU checks
-scripts/test -tags=live ./kit/host/wayland  # current Wayland session only
+scripts/test -tags=live ./host/wayland  # current Wayland session only
 scripts/test ./gpu/backends/vulkan -run '^TestNewWithConfig$/^ValidationOptIn$'
 ```
 
@@ -185,7 +185,7 @@ display and excludes hardware-only cases. Default builds omit live tests;
 `--headless` also clears the display variables. The `noanim` build omits
 engine-dependent cases while retaining motion metadata and fallback tests.
 Mixed tests register their subtests using `coretest.Live` or `anim.Available()`.
-Set `BUI_BASE_DIR` to a base checkout to include the global-state comparison.
+Set `RASM_BASE_DIR` to a base checkout to include the global-state comparison.
 
 ## Linux GPU validation
 
@@ -226,14 +226,14 @@ GPU packages above. On Arch, install `xorg-server-xvfb xorg-xauth sway wayland-u
 The virtual job excludes physical DRM devices, DMA-BUF export, modifier
 negotiation with real hardware and zero-copy presentation. Its summary
 reports when native coverage did not run. To automate native checks, register
-a dedicated Linux Actions runner with the `bui-gpu` label and set the repository
-variable `BUI_GPU_RUNNER=true`. Run the service in an active desktop session
+a dedicated Linux Actions runner with the `rasm-gpu` label and set the repository
+variable `RASM_GPU_RUNNER=true`. Run the service in an active desktop session
 with access to X11, Wayland, `/dev/dri` and `/dev/udmabuf`. The hardware job
 runs `scripts/test --live` on pushes to `main` only.
 
 ## Record and replay interactions
 
-`kit/coretest` drives a bound tree with a virtual clock and an in-memory
+`coretest` drives a bound tree with a virtual clock and an in-memory
 clipboard. `New` lays out the tree immediately. Use session methods to record
 input, and `Frame` wherever the test needs a full raster:
 
@@ -245,8 +245,8 @@ s.Frame()
 s.Click(field.X+field.W/2, field.Y+field.H/2, 0)
 require.Same(t, field.BaseWidget(), s.Focus())
 s.SetClipboard("hello")
-s.Key("", "v", kit.Ctrl)
-s.KeyRelease("v", kit.Ctrl)
+s.Key("", "v", rasm.Ctrl)
+s.KeyRelease("v", rasm.Ctrl)
 s.Advance(50 * time.Millisecond)
 s.Resize(400, 120)
 want := s.Frame()
@@ -288,14 +288,14 @@ Keep correctness tests in `name_test.go` and benchmarks in `name_bench_test.go`.
 Both require `name.go` in the same directory. Use `-run '^$'` to run only benchmarks.
 
 ```bash
-go test -tags=live ./kit/host/wayland -run '^$' -bench '^BenchmarkWaylandPresent$' -benchtime=200x
+go test -tags=live ./host/wayland -run '^$' -bench '^BenchmarkWaylandPresent$' -benchtime=200x
 go test -tags=live ./gpu/backends/vulkan -run '^$' -bench . -benchmem
 ```
 
 For a frame comparison:
 
 ```bash
-go test ./kit -run '^$' -bench '^BenchmarkFrame$' -benchmem -count=10 > before.txt
+go test . -run '^$' -bench '^BenchmarkFrame$' -benchmem -count=10 > before.txt
 # Repeat after the change, writing after.txt.
 go run golang.org/x/perf/cmd/benchstat@v0.0.0-20261209194708-331cfee220ce before.txt after.txt
 ```
@@ -323,15 +323,15 @@ g := p >> 8 & 0xff
 b := p & 0xff
 ```
 
-Compare against `kit.ActiveTheme()` colors or known values. Allow a small
+Compare against `rasm.ActiveTheme()` colors or known values. Allow a small
 tolerance for antialiased edges.
 
 ## Keep tests deterministic
 
 ```go
-enabled := kit.AnimationsEnabled()
-t.Cleanup(func() { kit.SetAnimations(enabled) })
-kit.SetAnimations(false)
+enabled := rasm.AnimationsEnabled()
+t.Cleanup(func() { rasm.SetAnimations(enabled) })
+rasm.SetAnimations(false)
 require.True(t, app.Ctx.SetTheme("dark"))
 app.Ctx.SetScale(1)
 ```
@@ -373,7 +373,7 @@ Run each target in its owning package:
 
 ```bash
 go test ./core -run '^$' -fuzz '^FuzzParseExpr$' -fuzztime 10s
-go test ./kit/widgets/internal/screenmodel -run '^$' -fuzz '^FuzzParseThemeJSON$' -fuzztime 10s
+go test ./widgets/internal/screenmodel -run '^$' -fuzz '^FuzzParseThemeJSON$' -fuzztime 10s
 go test ./gpu/imbuf -run '^$' -fuzz '^FuzzDecode$' -fuzztime 10s
 ```
 
@@ -384,10 +384,10 @@ Their seed corpora run with the normal test suite.
 
 A headless test does not need the X11 loop. Render, press, release, then assert
 on your own state or on typed getters such as `n.TextValue()` or
-`filebrowser.FBResultAt` (from `kit/widgets/filebrowser`). This keeps tests fast
+`filebrowser.FBResultAt` (from `widgets/filebrowser`). This keeps tests fast
 and works in CI without a display.
 
 ## Next
 
-- [Raw kit and gpu](/guide/raw-kit)
+- [Raw Rasm and gpu](/guide/raw-rasm)
 - [Troubleshooting](/guide/troubleshooting)

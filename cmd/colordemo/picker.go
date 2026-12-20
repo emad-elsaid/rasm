@@ -9,32 +9,32 @@ import (
 	"log"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/hsvcircle"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
-	roww "github.com/emad-elsaid/bui-go/kit/widgets/row"
-	"github.com/emad-elsaid/bui-go/kit/widgets/slider"
-	"github.com/emad-elsaid/bui-go/kit/widgets/swatch"
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
-	"github.com/emad-elsaid/bui-go/kit/widgets/valuestrip"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/host"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/colorpicker"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/hsvcircle"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/menu"
+	roww "github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/slider"
+	"github.com/emad-elsaid/rasm/widgets/swatch"
+	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/valuestrip"
 )
 
 func picker(timeout time.Duration, dump string) {
 	root := column.New(column.Opt{})
-	ctx := kit.NewContext(root)
+	ctx := rasm.NewContext(root)
 	menu.Bind(ctx)
-	kit.SetAnimations(false)
+	rasm.SetAnimations(false)
 
 	root.Add(label.New("Color picker: click the swatch to open the HSV wheel popup", label.Opt{}))
 	row := roww.New(roww.Opt{})
-	sw := swatch.New("", kit.Color{}, swatch.Opt{})
+	sw := swatch.New("", rasm.Color{}, swatch.Opt{})
 	sw.Weight = 0
 	sw.Color = [4]float32{0.9, 0.35, 0.1, 0.65}
 	row.Add(sw)
@@ -44,24 +44,24 @@ func picker(timeout time.Duration, dump string) {
 	if !host.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
-	win, err := host.NewWindow("BUI Go color picker demo", ctx, 640, 520)
+	win, err := host.NewWindow("Rasm color picker demo", ctx, 640, 520)
 	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}
 	defer win.Free()
-	win.SetCallbacks(kit.WindowCallbacks{OnClose: func(any, kit.HostWindow) bool { return true }})
+	win.SetCallbacks(rasm.WindowCallbacks{OnClose: func(any, rasm.HostWindow) bool { return true }})
 	win.Show()
 	win.RenderNow()
 
 	W, H := win.GetSize()
 	fmt.Printf("window=0x%x raster=%dx%d scale=%.2f unit=%d\n",
-		win.Handle(), W, H, kit.Scale(), kit.Unit())
+		win.Handle(), W, H, rasm.Scale(), rasm.Unit())
 
 	// a real click on the swatch opens the picker
 	ctx.Press(sw.X+sw.W/2, sw.Y+sw.H/2, 0)
 	ctx.Release(sw.X+sw.W/2, sw.Y+sw.H/2, 0)
 	demoutil.Check("swatch click opens one popup", ctx.PopupCount() == 1)
-	picker := kit.As[*colorpicker.ColorPicker](ctx.Popup(0))
+	picker := rasm.As[*colorpicker.ColorPicker](ctx.Popup(0))
 	demoutil.Check("popup is the color picker", picker != nil)
 	win.RenderNow()
 
@@ -79,10 +79,10 @@ func picker(timeout time.Duration, dump string) {
 	fmt.Printf("live frames=%d popups=%d\n", win.Frames(), ctx.PopupCount())
 }
 
-func checkPicker(win kit.HostWindow, picker *colorpicker.ColorPicker, sw *swatch.Swatch) {
+func checkPicker(win rasm.HostWindow, picker *colorpicker.ColorPicker, sw *swatch.Swatch) {
 	W, H := win.GetSize()
 	r := win.Raster()
-	theme := kit.ActiveTheme()
+	theme := rasm.ActiveTheme()
 	menuBg := demoutil.ARGB(theme.MenuBack.Inner)
 
 	area, strip := picker.Circle, picker.ValueStrip
@@ -123,7 +123,7 @@ func checkWheel(
 	v := int(0.9*255 + 0.5)
 	cr, cg, cb := demoutil.RGB(center)
 	demoutil.Check("wheel center is gray at the swatch value",
-		kit.AbsInt(cr-cg) <= 3 && kit.AbsInt(cg-cb) <= 3 && kit.AbsInt(cr-v) <= 5)
+		rasm.AbsInt(cr-cg) <= 3 && rasm.AbsInt(cg-cb) <= 3 && rasm.AbsInt(cr-v) <= 5)
 
 	rightPx := demoutil.Px(r, cx+rad-8, cy)
 	demoutil.Check("wheel right side is the blue-violet hue",
@@ -153,19 +153,19 @@ func checkSliders(r *gpu.Raster, sl0, sl1, alpha *slider.Slider) (uint32, uint32
 
 func checkHex(hex *text.Text, sw *swatch.Swatch) {
 	hexText := hex.Text
-	hc, ok := kit.ParseHex(hexText, 1)
+	hc, ok := rasm.ParseHex(hexText, 1)
 	swc := sw.ColorValue()
 	demoutil.Check("hex field is '#RRGGBB' of the swatch",
 		ok && len(hexText) == 7 && hexText[0] == '#' &&
-			kit.AbsInt(int(hc[0]*255+0.5)-int(swc[0]*255+0.5)) <= 1 &&
-			kit.AbsInt(int(hc[1]*255+0.5)-int(swc[1]*255+0.5)) <= 1 &&
-			kit.AbsInt(int(hc[2]*255+0.5)-int(swc[2]*255+0.5)) <= 1)
+			rasm.AbsInt(int(hc[0]*255+0.5)-int(swc[0]*255+0.5)) <= 1 &&
+			rasm.AbsInt(int(hc[1]*255+0.5)-int(swc[1]*255+0.5)) <= 1 &&
+			rasm.AbsInt(int(hc[2]*255+0.5)-int(swc[2]*255+0.5)) <= 1)
 }
 
-func checkDropper(win kit.HostWindow, ctx *kit.Context, sw *swatch.Swatch, dropper *button.Button) {
+func checkDropper(win rasm.HostWindow, ctx *rasm.Context, sw *swatch.Swatch, dropper *button.Button) {
 	W, _ := win.GetSize()
 	r := win.Raster()
-	theme := kit.ActiveTheme()
+	theme := rasm.ActiveTheme()
 	regionBg := demoutil.ARGB(theme.RegionBg)
 
 	// The dropper samples the last frame.

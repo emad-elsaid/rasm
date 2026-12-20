@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/rasm/gpu"
 )
 
 // defaultFamily is the CSS family when the toolkit sets none.

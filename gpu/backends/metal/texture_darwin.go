@@ -10,8 +10,8 @@ import (
 	"math"
 
 	"github.com/ebitengine/purego/objc"
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
 type region struct{ X, Y, Z, Width, Height, Depth int }

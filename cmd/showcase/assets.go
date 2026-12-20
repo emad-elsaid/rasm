@@ -14,7 +14,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/emad-elsaid/bui-go/internal/videoclip"
+	"github.com/emad-elsaid/rasm/internal/videoclip"
 )
 
 type mediaAssets struct {

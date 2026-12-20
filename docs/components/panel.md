@@ -6,13 +6,13 @@ Creates a collapsible titled panel; children are placed in its body.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `panel.New` | `string, panel.Opt, ...kit.Widget` | Panel with options. |
+| `panel.New` | `string, panel.Opt, ...rasm.Widget` | Panel with options. |
 | `panel.Opt.Opt` | `Opt` | Shared component and motion options. |
 | `panel.Opt.Icon` | `string` | Icon name for the panel header. |
 | `panel.Opt.Collapsed` | `bool` | Starts the panel collapsed. |
 | `panel.Opt.Category` | `string` | Sidebar tab where the panel appears. |
 | `panel.Opt.Pinned` | `bool` | Shows the panel under every sidebar tab. |
-| `panel.Opt.Header` | `[]kit.Widget` | Header widgets placed before the title. |
+| `panel.Opt.Header` | `[]rasm.Widget` | Header widgets placed before the title. |
 | `panel.Opt.OnToggle` | `func(bool)` | Called when the panel opens or closes. |
 | `panel.Opt.OnPin` | `func(bool)` | Called when pin state changes. |
 | `panel.Opt.OnMove` | `func(int, int)` | Called with old and new indices. |

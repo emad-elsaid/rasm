@@ -1,6 +1,6 @@
 # GraphNode
 
-`kit/widgets/graphnode` builds nodes with sockets, a widget body, canvas coordinates, and
+`widgets/graphnode` builds nodes with sockets, a widget body, canvas coordinates, and
 optional change callbacks.
 
 ## Attributes
@@ -13,9 +13,9 @@ optional change callbacks.
 | `Location` | `[2]float64` | Canvas position. |
 | `Width` | `float64` | Node width; defaults to 140. |
 | `Kind` | `string` | Header color key; unknown uses fallback. |
-| `Color` | `*kit.Color` | Explicit color overrides `Kind`. |
+| `Color` | `*rasm.Color` | Explicit color overrides `Kind`. |
 | `Collapsed` | `bool` | Starts with the node collapsed. |
-| `Body` | `kit.Widget` | Optional widget or layout between the output and input sockets. |
+| `Body` | `rasm.Widget` | Optional widget or layout between the output and input sockets. |
 | `OnChange` | `func(*graphnode.GraphNode, string, any)` | Node change callback. |
 
 Construct with `graphnode.New(title, graphnode.Opt{...})`.

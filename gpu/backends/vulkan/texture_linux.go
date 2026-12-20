@@ -11,8 +11,8 @@ import (
 	"math"
 	"unsafe"
 
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
 // texture is one sampled image plus its descriptor set.

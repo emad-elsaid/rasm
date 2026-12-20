@@ -7,19 +7,19 @@ invalidate measurements and request a redraw.
 ## Theme presets
 
 ```go
-if err := kit.SetTheme("dark"); err != nil {
+if err := rasm.SetTheme("dark"); err != nil {
 	log.Fatal(err)
 }
-if err := kit.SetTheme("light"); err != nil {
+if err := rasm.SetTheme("light"); err != nil {
 	log.Fatal(err)
 }
-if err := kit.SetTheme("Blender Dark"); err != nil {
+if err := rasm.SetTheme("Blender Dark"); err != nil {
 	log.Fatal(err)
 }
 ```
 
-Global `kit.SetTheme` returns an error. Handle it (for example,
-`errors.Is(err, kit.ErrUnknownTheme)`) before assuming the theme changed; an
+Global `rasm.SetTheme` returns an error. Handle it (for example,
+`errors.Is(err, rasm.ErrUnknownTheme)`) before assuming the theme changed; an
 unknown name leaves the current theme in place. Supported built-in names,
 case-insensitively, are `dark`, `default`, `light`, and Blender-prefixed
 versions such as `Blender Dark` and `blender_light`. Registered theme names
@@ -51,37 +51,37 @@ ctx.SetScale(1.25)    // this context; clamped to 0.5..4
 
 Context `SetTheme` returns `bool`, not `error`: true means the theme was found
 and applied, false means the context is nil or the name is unknown. It accepts
-`dark`, `light`, or a registered theme name; unlike global `kit.SetTheme`, it
+`dark`, `light`, or a registered theme name; unlike global `rasm.SetTheme`, it
 does not resolve `default` or Blender-prefixed aliases. A successful call pins
 the theme to that context, so later global changes do not affect it. Registered
 themes can also be pinned with `registry.Apply(ctx, name)`, including their
-font and shadow overrides. Global `kit.SetTheme` applies to unpinned contexts.
+font and shadow overrides. Global `rasm.SetTheme` applies to unpinned contexts.
 
 ## Colors
 
-Widget colors are `kit.Color` (RGBA in 0..1), which implements `color.Color`,
+Widget colors are `rasm.Color` (RGBA in 0..1), which implements `color.Color`,
 so stdlib colors convert both ways:
 
 ```go
-c := kit.Color{0.2, 0.5, 0.9, 1}
+c := rasm.Color{0.2, 0.5, 0.9, 1}
 nrgba := c.NRGBA()                 // image/color
-same := kit.ColorOf(color.White)   // anything color.Color
+same := rasm.ColorOf(color.White)   // anything color.Color
 faded := c.WithAlpha(0.5)
 ```
 
-`kit.Color` is an alias of `kit.Color`.
+`rasm.Color` is an alias of `rasm.Color`.
 
-`kit.Theme` contains the widget color groups (`Regular`, `Option`, `Num`,
+`rasm.Theme` contains the widget color groups (`Regular`, `Option`, `Num`,
 `Menu`, `Progress`, `Tab`, ...), region and panel colors, text colors and the
 node editor colors. Treat the theme as read-only while drawing.
 
 ## Scale and units
 
 ```go
-kit.SetScale(1.0) // 0.5 .. 4
-unit := kit.Unit()
-pad := kit.Pad()
-px := kit.Px()
+rasm.SetScale(1.0) // 0.5 .. 4
+unit := rasm.Unit()
+pad := rasm.Pad()
+px := rasm.Px()
 ```
 
 `Unit` is Blender's widget unit at the current DPI and scale. Most sizes in
@@ -96,11 +96,11 @@ depends on the font. The Text tab in `go run ./cmd/showcase -tab 13` has live
 switches and separate fixed OFF/ON samples.
 
 ```go
-kit.SetTextMode(kit.DefaultTextMode | gpu.TextHint)
-kit.SetTextMode(kit.TextMode() | gpu.TextLCD)
+rasm.SetTextMode(rasm.DefaultTextMode | gpu.TextHint)
+rasm.SetTextMode(rasm.TextMode() | gpu.TextLCD)
 ```
 
-`kit.SetTextMode` applies process-wide. Use `0` for fractional grayscale,
+`rasm.SetTextMode` applies process-wide. Use `0` for fractional grayscale,
 `gpu.TextWholeAdvances` to round spacing, `gpu.TextLinearCoverage` to skip
 gamma correction, or `gpu.TextSnap` to align origins. Enable `gpu.TextLCD`
 for horizontal RGB filtering. Alpha-preserving surfaces use grayscale automatically.
@@ -108,11 +108,11 @@ When changing modes at runtime, request a relayout
 and repaint of the window.
 
 ```go
-kit.SetFont("Inter")
-kit.SetFontSize(11)
+rasm.SetFont("Inter")
+rasm.SetFontSize(11)
 
-family := kit.FontFamily()
-points := kit.FontSizePoints()
+family := rasm.FontFamily()
+points := rasm.FontSizePoints()
 ```
 
 An empty family uses the built-in default. Font lookup falls back through the
@@ -126,15 +126,15 @@ The light preset adds a one-pixel outline to automatically tinted SVG icons.
 and full-color artwork keep their original edges.
 
 ```go
-id := kit.IconsLookup("MESH_DATA")
-name := kit.IconName(id)
+id := rasm.IconsLookup("MESH_DATA")
+name := rasm.IconName(id)
 ```
 
 Enumerate the icon set:
 
 ```go
-for i := range kit.IconListCount() {
-	fmt.Println(kit.IconListName(i))
+for i := range rasm.IconListCount() {
+	fmt.Println(rasm.IconListName(i))
 }
 ```
 
@@ -145,17 +145,17 @@ icon rather than failing.
 ## Animations
 
 ```go
-kit.SetAnimations(false)
-kit.SetAnimations(true)
+rasm.SetAnimations(false)
+rasm.SetAnimations(true)
 ```
 
-`kit.SetAnimations(false)` disables built-in node animations and enables
+`rasm.SetAnimations(false)` disables built-in node animations and enables
 reduced motion for tweens. To sample a tween at a specific time, drive its
 clock explicitly.
 
-Node animations use a context-local clock, defaulting to kit time. Override it
+Node animations use a context-local clock, defaulting to Rasm time. Override it
 with `ctx.SetAnimationClock(func() time.Duration { return elapsed })`; passing `nil`
-restores kit time. Switching clocks rebases running node animations, preserving
+restores Rasm time. Switching clocks rebases running node animations, preserving
 their progress. Widget tweens run on `ctx.Playback`. Use `time.Duration`
 for `duration`, `delay`, `repeat_delay`, `visual_duration` and `time_constant`
 in transition maps.
@@ -173,7 +173,7 @@ For manual timing, set `ctx.Playback.SetHostClock(true)` and call
 player for targets without `AnimationPlayer()`. Drive that player on one
 goroutine; rendering a window advances only its own player.
 
-For lower-level control, import `github.com/emad-elsaid/bui-go/kit/anim`.
+For lower-level control, import `github.com/emad-elsaid/rasm/anim`.
 Nodes implement `anim.Target`, so a tween takes the node directly. This
 example animates a slider from zero to one. Add `node` to your app's tree:
 
@@ -219,14 +219,14 @@ go test -tags noanim ./...
 Dark enables text shadows by default. Light suppresses them with
 `Theme.NoTextShadow`. A custom theme can set `"shadow": true` or
 `"shadow": false` explicitly. Use `rd.TextShadow()` to check a renderer's
-effective setting and `kit.TextShadow()` for the process theme.
+effective setting and `rasm.TextShadow()` for the process theme.
 
 To enable shadows on the active light preset, call `SetTextShadow` after
 selecting it. Selecting the preset again restores its default.
 
 ```go
-kit.SetTextShadow(true)
-kit.SetTextShadowStyle(1)
+rasm.SetTextShadow(true)
+rasm.SetTextShadowStyle(1)
 ```
 
 `SetTextShadowStyle` sets the style for new renderers: `0` disables shadows,
@@ -237,4 +237,4 @@ whole-run fallback). The software raster remains the exact pixel reference.
 ## Next
 
 - [Headless Testing](/guide/testing)
-- [Raw kit and gpu](/guide/raw-kit)
+- [Raw Rasm and gpu](/guide/raw-rasm)

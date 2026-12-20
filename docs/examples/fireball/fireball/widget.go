@@ -6,17 +6,17 @@ package fireball
 import (
 	"time"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/row"
-	"github.com/emad-elsaid/bui-go/kit/widgets/slider"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/slider"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
+	"github.com/emad-elsaid/rasm/widgets/panel"
 
 	_ "embed"
 
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/gpu"
 )
 
 // #region fireball-state
@@ -26,8 +26,8 @@ var fireShader string
 
 // Fireball owns the flame parameters and animation clock.
 type Fireball struct {
-	kit.Base
-	timer              kit.Timer
+	rasm.Base
+	timer              rasm.Timer
 	last, elapsed      time.Duration
 	speed, heightScale float64
 	brightness, hue    float64
@@ -41,18 +41,18 @@ func New() *Fireball {
 		brightness:  1,
 		hue:         30,
 	}
-	kit.InitBase(f)
+	rasm.InitBase(f)
 
 	return f
 }
 
 // WidgetInfo identifies the flame preview.
-func (*Fireball) WidgetInfo() kit.Metadata {
-	return kit.Metadata{Name: "fireball"}
+func (*Fireball) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{Name: "fireball"}
 }
 
 // Measure reserves a 320 by 240 pixel preview.
-func (*Fireball) Measure(*kit.Renderer) (int, int) {
+func (*Fireball) Measure(*rasm.Renderer) (int, int) {
 	return 320, 240
 }
 
@@ -61,11 +61,11 @@ func (*Fireball) Measure(*kit.Renderer) (int, int) {
 // #region fireball-draw
 
 // Draw renders the flame and schedules the next frame when running.
-func (f *Fireball) Draw(rd *kit.Renderer) {
+func (f *Fireball) Draw(rd *rasm.Renderer) {
 	if f.W <= 0 || f.H <= 0 {
 		return
 	}
-	rect := kit.NodeRect(f)
+	rect := rasm.NodeRect(f)
 	err := rd.Shader(rect, fireShader, gpu.Uniforms{
 		"uTime":       f.elapsed.Seconds(),
 		"uHeight":     f.heightScale - 1,
@@ -85,7 +85,7 @@ func (f *Fireball) Draw(rd *kit.Renderer) {
 	ctx := f.Ctx()
 	if ctx != nil && f.timer == nil && ctx.Host.CanSchedule() {
 		if f.last == 0 {
-			f.last = kit.Now()
+			f.last = rasm.Now()
 		}
 		f.timer = ctx.Host.After(16*time.Millisecond, f.tick)
 	}
@@ -161,7 +161,7 @@ func (f *Fireball) tick() {
 	if f.speed == 0 {
 		return
 	}
-	now := kit.Now()
+	now := rasm.Now()
 	f.elapsed += time.Duration(float64(now-f.last) * f.speed)
 	f.last = now
 	f.Invalidate()

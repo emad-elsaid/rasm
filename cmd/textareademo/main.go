@@ -13,12 +13,12 @@ import (
 	"os"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
+	"github.com/emad-elsaid/rasm/host"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/textarea"
 )
 
 // blend is the raster's src-over blend at the source's alpha.
@@ -45,7 +45,7 @@ func main() {
 }
 
 func run(timeout time.Duration, dump string) int {
-	kit.SetAnimations(false)
+	rasm.SetAnimations(false)
 
 	ctx, ta1, ta2 := buildTextAreas()
 	if !host.Supported() {
@@ -53,7 +53,7 @@ func run(timeout time.Duration, dump string) int {
 
 		return 1
 	}
-	win, err := host.NewWindow("BUI Go textarea demo", ctx, W, H)
+	win, err := host.NewWindow("Rasm textarea demo", ctx, W, H)
 	if err != nil {
 		log.Print("cannot open an X11 window")
 
@@ -87,17 +87,17 @@ func run(timeout time.Duration, dump string) int {
 	return 0
 }
 
-func buildTextAreas() (*kit.Context, *textarea.Textarea, *textarea.Textarea) {
+func buildTextAreas() (*rasm.Context, *textarea.Textarea, *textarea.Textarea) {
 	root := column.New(column.Opt{})
 	root.Padding = 14
-	ctx := kit.NewContext(root)
+	ctx := rasm.NewContext(root)
 
 	root.Add(label.New("Multi-line textarea (Blender text box look)", label.Opt{}))
 
 	code := `package main
 
 func main() {
-    msg := "hello, bui"
+    msg := "hello, rasm"
     for i := 0; i < 3; i++ {
         println(msg, i)
     }
@@ -121,13 +121,13 @@ func main() {
 	return ctx, ta1, ta2
 }
 
-func checkSelection(win kit.HostWindow, ta2 *textarea.Textarea) bool {
+func checkSelection(win rasm.HostWindow, ta2 *textarea.Textarea) bool {
 	r := win.Raster()
-	theme := kit.ActiveTheme()
-	pad := kit.Pad()
-	lh := (ta2.H - kit.Unit()) / (ta2.Rows - 1)
+	theme := rasm.ActiveTheme()
+	pad := rasm.Pad()
+	lh := (ta2.H - rasm.Unit()) / (ta2.Rows - 1)
 	x0 := ta2.X + pad
-	y1 := ta2.Y + (kit.Unit()-lh+1)/2 + lh
+	y1 := ta2.Y + (rasm.Unit()-lh+1)/2 + lh
 
 	bgX, bgY := ta2.X+40, y1+2*lh+lh/2
 	selX := x0 + int(win.Renderer().TextWidth("  ", false))
@@ -142,7 +142,7 @@ func checkSelection(win kit.HostWindow, ta2 *textarea.Textarea) bool {
 		}
 		shade := int(w.Shadetop) + int(w.Shadedown-w.Shadetop)*(y-ta2.Y)/ta2.H
 
-		return kit.ColorShade(w.InnerSel, shade)
+		return rasm.ColorShade(w.InnerSel, shade)
 	}
 	selWant := blend(background(selY), theme.Selection)
 
@@ -171,9 +171,9 @@ func checkSelection(win kit.HostWindow, ta2 *textarea.Textarea) bool {
 	return ok && textPass
 }
 
-func checkTextInk(win kit.HostWindow, ta2 *textarea.Textarea, tx0, y1, lh int) bool {
+func checkTextInk(win rasm.HostWindow, ta2 *textarea.Textarea, tx0, y1, lh int) bool {
 	r := win.Raster()
-	pad := kit.Pad()
+	pad := rasm.Pad()
 	// text ink on the selected line: bright pixels past the selection
 	bright := 0
 
@@ -191,14 +191,14 @@ func checkTextInk(win kit.HostWindow, ta2 *textarea.Textarea, tx0, y1, lh int) b
 	return textPass
 }
 
-func checkSpan(win kit.HostWindow, ta1 *textarea.Textarea) bool {
+func checkSpan(win rasm.HostWindow, ta1 *textarea.Textarea) bool {
 	r := win.Raster()
-	pad := kit.Pad()
-	lh := (ta1.H - kit.Unit()) / (ta1.Rows - 1)
+	pad := rasm.Pad()
+	lh := (ta1.H - rasm.Unit()) / (ta1.Rows - 1)
 	// the orange "func" span on the first area
 	span := 0
 
-	sy := ta1.Y + (kit.Unit()-lh+1)/2 + 2*lh
+	sy := ta1.Y + (rasm.Unit()-lh+1)/2 + 2*lh
 	for y := sy; y < sy+lh; y++ {
 		for x := ta1.X + pad; x < ta1.X+pad+int(win.Renderer().TextWidth("func", false)); x++ {
 			pr, pg, pb := demoutil.RGB(demoutil.Px(r, x, y))

@@ -51,7 +51,7 @@ case "${1:-}" in
     export VK_INSTANCE_LAYERS="VK_LAYER_KHRONOS_validation${VK_INSTANCE_LAYERS:+:$VK_INSTANCE_LAYERS}"
     export VK_LAYER_SETTINGS_PATH="$PWD/scripts" MESA_DEBUG=context
     if [[ $mode != gpu ]]; then
-      set -- -tags=live "$@" ./kit/host/x11 ./kit/host/wayland ./kit/app ./kit/host ./cmd/regiondemo
+      set -- -tags=live "$@" ./host/x11 ./host/wayland ./app ./host ./cmd/regiondemo
     else
       unset DISPLAY WAYLAND_DISPLAY
       echo "Offscreen GPU checks only; run scripts/test --live for DMA-BUF, DRM and window presentation."
@@ -59,7 +59,7 @@ case "${1:-}" in
     if [[ $mode != live ]]; then
       hardware='^TestBackend_(DmabufFormats|ReadDmabufImage|NewDmabufImages|UseDmabufImage|DrmDevices)$'
       if [[ $mode == virtual ]]; then
-        : "${BUI_SWAY_TEST_SOCKET:?Run scripts/virtual-desktop to start a private compositor}"
+        : "${RASM_SWAY_TEST_SOCKET:?Run scripts/virtual-desktop to start a private compositor}"
         hardware+='|^TestHostState_(DmabufFormats|DmabufCreate)$/^WaylandDmabuf(Discovery|Buffer)Live$'
         hardware+='|^TestWindow_GPUZeroCopy$/^WaylandZeroCopy(Alpha|ResizeLoop|ScaleChange|CloseCleansUp)?Live$'
         hardware+='|^TestWindow_GPUZeroCopy$/^WaylandZeroCopyFallbacksLive$/^(probe_fails|first_modifier|Vulkan_)'
@@ -91,7 +91,7 @@ jq -sr --arg mode "$mode" '
     "/x11/TestWindow_Present/LiveX11GLPresent", "/x11/TestWindow_Present/LiveX11VulkanPresent",
     "/wayland/TestWindow_Vulkan/WaylandVulkanLive", "/wayland/TestHostState_Present",
     "/wayland/TestWindow_DragStart/WaylandDragLive",
-    "/wayland/TestWindow_GPUZeroCopy/WaylandZeroCopyFallbacksLive/BUI_WAYLAND_DMABUF=0"
+    "/wayland/TestWindow_GPUZeroCopy/WaylandZeroCopyFallbacksLive/RASM_WAYLAND_DMABUF=0"
   ] else [] end) + (if $mode == "live" then [
     "/vulkan/TestBackend_ReadDmabufImage", "/vulkan/TestBackend_DrmDevices",
     "/wayland/TestWindow_GPUZeroCopy/WaylandZeroCopyLive",

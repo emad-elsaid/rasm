@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Package hotkey captures keyboard shortcuts as display labels.
+package hotkey
+
+import (
+	"strings"
+
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/internal/textfield"
+)
+
+// Hotkey captures a key combination as a display label.
+type Hotkey struct {
+	textfield.Field
+	capturing bool
+}
+
+// New creates a shortcut field that begins capture on click.
+func New(label, value string, o Opt) *Hotkey {
+	w := &Hotkey{}
+	rasm.InitBase(w, &w.LabelText, &w.TextInput)
+	textfield.Configure(&w.Field, label, value, textfield.Options(o))
+
+	return w
+}
+
+// HotkeyCapturing reports whether the field is listening for a key combination.
+func HotkeyCapturing(n *Hotkey) bool {
+	return n != nil && n.capturing
+}
+
+var keyLabelNames = []struct{ ks, name string }{
+	{"space", "Spacebar"},
+	{"Return", "Return"},
+	{"Escape", "Esc"},
+	{"BackSpace", "Backspace"},
+	{"Delete", "Delete"},
+	{"Tab", "Tab"},
+	{"Prior", "Page Up"},
+	{"Next", "Page Down"},
+}
+
+// keyLabel formats a shortcut such as "Ctrl Shift A".
+func keyLabel(e *rasm.InputEvent) string {
+	var b strings.Builder
+	if rasm.EvCtrl(e) {
+		b.WriteString("Ctrl ")
+	}
+	if rasm.EvAlt(e) {
+		b.WriteString("Alt ")
+	}
+	if rasm.EvShift(e) {
+		b.WriteString("Shift ")
+	}
+
+	for _, kn := range keyLabelNames {
+		if rasm.KeysymIs(e.Keysym, kn.ks) {
+			return b.String() + kn.name
+		}
+	}
+	k := e.Keysym
+	if len(k) == 1 && k[0] >= 'a' && k[0] <= 'z' {
+		k = string(k[0] - 'a' + 'A')
+	}
+	k = strings.ReplaceAll(k, "_", " ")
+
+	return b.String() + k
+}
+
+func isModifier(ks string) bool {
+	mods := []string{
+		"Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R",
+		"Meta_L", "Meta_R", "Super_L", "Super_R", "Caps_Lock", "Win_L", "Win_R",
+	}
+	for _, m := range mods {
+		if rasm.KeysymIs(ks, m) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// Activate takes focus and starts listening for a shortcut.
+func (w *Hotkey) Activate() {
+	ctx := w.Ctx()
+	w.capturing = true
+	if ctx != nil {
+		if ctx.Focus != nil && ctx.Focus != &w.Base {
+			if editor, ok := ctx.Focus.Widget.(rasm.Editor); ok {
+				editor.FinishEdit(true)
+			}
+		}
+		ctx.Focus = &w.Base
+	}
+	w.Invalidate()
+}
+
+// Press starts shortcut capture if it is not already active.
+func (w *Hotkey) Press(e *rasm.InputEvent) int {
+	if !w.capturing {
+		w.Activate()
+	}
+
+	return 1
+}
+
+// FinishEdit stops capture without changing the stored shortcut.
+func (w *Hotkey) FinishEdit(bool) {
+	w.capturing = false
+	w.Invalidate()
+}
+
+// Key records a shortcut or cancels capture on Escape.
+func (w *Hotkey) Key(e *rasm.InputEvent) int {
+	if !w.capturing {
+		if rasm.ValueKey(w, e) {
+			return 1
+		}
+
+		return 0
+	}
+	ctx := w.Ctx()
+	if rasm.KeysymIs(e.Keysym, "Escape") {
+		if ctx != nil {
+			ctx.Focus = nil
+		}
+		w.FinishEdit(false)
+	} else if !isModifier(e.Keysym) {
+		buf := keyLabel(e)
+		if ctx != nil {
+			ctx.Focus = nil
+		}
+		w.FinishEdit(false)
+		w.FromText(buf)
+	}
+
+	return 1
+}
+
+// Measure reserves six widget units by one.
+func (w *Hotkey) Measure(rd *rasm.Renderer) (int, int) {
+	return 6 * rd.Unit(), rd.Unit()
+}
+
+// Draw displays the shortcut or the capture prompt.
+func (w *Hotkey) Draw(rd *rasm.Renderer) {
+	r := rasm.NodeRect(w)
+	capturing := w.capturing
+	st := rasm.StateOf(w)
+	if capturing {
+		st |= rasm.STSelect
+	}
+	colors := rasm.WidgetState(&rd.Theme.Regular, st)
+	rd.WidgetBut(&colors, r, st, w.Corners)
+	v := "None"
+	if capturing {
+		v = "Press a key"
+	} else if w.Text != "" {
+		v = w.Text
+	}
+	if w.Label != "" {
+		v = w.Label + ": " + v
+	}
+	rd.TextIn(r, v, colors.Text, rasm.AlignCenter, false)
+}
+
+// WidgetInfo identifies a key capture field with IME disabled.
+func (*Hotkey) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{
+		Name:     "hotkey",
+		A11yRole: rasm.RoleTextInput,
+		Flags:    rasm.ClsInteractive | rasm.ClsValue,
+		Caps:     rasm.CapNoIme,
+	}
+}

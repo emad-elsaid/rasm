@@ -13,24 +13,24 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
-	"github.com/emad-elsaid/bui-go/kit/widgets/filelist"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/host"
+	"github.com/emad-elsaid/rasm/widgets/filebrowser"
+	"github.com/emad-elsaid/rasm/widgets/filelist"
+	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 type inkCheck struct {
 	name string
-	rect kit.Rect
+	rect rasm.Rect
 	ink  [4]uint8
 	need int
 }
 
-func inkCount(r *gpu.Raster, rect kit.Rect, ink [4]uint8) int {
+func inkCount(r *gpu.Raster, rect rasm.Rect, ink [4]uint8) int {
 	count := 0
 
 	for y := rect.Ymin; y < rect.Ymax; y++ {
@@ -47,7 +47,7 @@ func inkCount(r *gpu.Raster, rect kit.Rect, ink [4]uint8) int {
 // makeSample writes a deterministic listing to a fresh temporary directory.
 // The returned cleanup removes only that directory.
 func makeSample() (dir string, cleanup func(), err error) {
-	root, err := os.MkdirTemp("", "bui-filedemo-")
+	root, err := os.MkdirTemp("", "rasm-filedemo-")
 	if err != nil {
 		return "", func() {}, err
 	}
@@ -115,7 +115,7 @@ func run(timeout time.Duration, dump, dirFlag string) int {
 		return 1
 	}
 
-	kit.SetAnimations(false)
+	rasm.SetAnimations(false)
 
 	dir := dirFlag
 	sample := dir == ""
@@ -143,9 +143,9 @@ func showBrowser(timeout time.Duration, dump, dir string, sample bool) int {
 	fb.SetFilters([]string{"All files\t*", "Text\t.txt .md", "Images\t.png .jpg"})
 	fb.SetDir(dir)
 
-	ctx := kit.NewContext(fb)
+	ctx := rasm.NewContext(fb)
 	menu.Bind(ctx)
-	win, err := host.NewWindow("BUI Go file browser", ctx, W, H)
+	win, err := host.NewWindow("Rasm file browser", ctx, W, H)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "filedemo: cannot open a window:", err)
 
@@ -188,12 +188,12 @@ func showBrowser(timeout time.Duration, dump, dir string, sample bool) int {
 	return 0
 }
 
-func selectSample(ctx *kit.Context, list *filelist.Filelist) {
+func selectSample(ctx *rasm.Context, list *filelist.Filelist) {
 	for _, row := range []int{2, 4} {
 		r := list.RowRect(row)
 		mods := 0
 		if row == 4 {
-			mods = kit.Ctrl
+			mods = rasm.Ctrl
 		}
 		x, y := list.X+100, r.Ymin+r.H()/2
 		ctx.Press(x, y, mods)
@@ -202,16 +202,16 @@ func selectSample(ctx *kit.Context, list *filelist.Filelist) {
 }
 
 func checkBrowser(
-	win kit.HostWindow,
+	win rasm.HostWindow,
 	fb *filebrowser.Filebrowser,
 	list *filelist.Filelist,
 	dir string,
 	sample bool,
 ) int {
 	r := win.Raster()
-	u := kit.Unit()
+	u := rasm.Unit()
 	borderY := int(0.05 * float32(u))
-	tileH := int(math.Ceil(float64(kit.NewRenderer().FontSize()*1.25))*1.4 + 0.5)
+	tileH := int(math.Ceil(float64(rasm.NewRenderer().FontSize()*1.25))*1.4 + 0.5)
 	headerH := int(float32(tileH)*1.2) + 2*borderY
 	itemH := tileH + 2*borderY
 
@@ -243,8 +243,8 @@ func checkBrowser(
 }
 
 func checkColors(r *gpu.Raster, list *filelist.Filelist, sample bool) bool {
-	theme := kit.ActiveTheme()
-	u := kit.Unit()
+	theme := rasm.ActiveTheme()
+	u := rasm.Unit()
 	margin := int(0.4 * float32(u))
 	bh := int(1.3*float32(u) + 0.5)
 	barH := bh + 2*margin
@@ -252,8 +252,8 @@ func checkColors(r *gpu.Raster, list *filelist.Filelist, sample bool) bool {
 	sel := list.RowRect(2)
 	plain := list.RowRect(3)
 	selX, bgY := sel.Xmax-20, sel.Ymin+3
-	headerWant := kit.ColorOver(theme.FileHeader, theme.FileBack)
-	altWant := kit.ColorOver(theme.FileRowAlternate, theme.FileBack)
+	headerWant := rasm.ColorOver(theme.FileHeader, theme.FileBack)
+	altWant := rasm.ColorOver(theme.FileRowAlternate, theme.FileBack)
 
 	type check struct {
 		name string
@@ -296,37 +296,37 @@ func checkInk(
 	tileH int,
 	sample bool,
 ) (bool, error) {
-	u := kit.Unit()
-	pathNode := (*kit.Base)(nil)
+	u := rasm.Unit()
+	pathNode := (*rasm.Base)(nil)
 
 	for _, k := range fb.Kids {
-		if kit.Is[*text.Text](k) && k.Desc == "Directory path" {
+		if rasm.Is[*text.Text](k) && k.Desc == "Directory path" {
 			pathNode = k
 		}
 	}
 	if pathNode == nil {
 		return false, fmt.Errorf("filedemo: path field not found")
 	}
-	th := kit.ActiveTheme()
+	th := rasm.ActiveTheme()
 	inkChecks := []inkCheck{
-		{"path ink", kit.R(pathNode.X, pathNode.Y, pathNode.W, pathNode.H), th.Textfield.Text, 20},
-		{"side ink", kit.R(fb.X, fb.Y, int(10*float32(u)), fb.H), th.Text, 40},
+		{"path ink", rasm.R(pathNode.X, pathNode.Y, pathNode.W, pathNode.H), th.Textfield.Text, 20},
+		{"side ink", rasm.R(fb.X, fb.Y, int(10*float32(u)), fb.H), th.Text, 40},
 	}
 	if sample {
 		borderX := int(0.4 * float32(u))
 		tileW := list.W - 2*borderX
 		colPad := int(0.5 * float32(u))
-		dateW := int(kit.NewRenderer().TextWidth("30 Sep 2099 03:59", false) + 2*float32(colPad) + 0.5*float32(u))
-		sizeW := int(kit.NewRenderer().TextWidth("098.7 MiB", false) + 2*float32(colPad))
+		dateW := int(rasm.NewRenderer().TextWidth("30 Sep 2099 03:59", false) + 2*float32(colPad) + 0.5*float32(u))
+		sizeW := int(rasm.NewRenderer().TextWidth("098.7 MiB", false) + 2*float32(colPad))
 
 		nameW := tileW - dateW - sizeW
 		dateX := list.X + nameW
 		sizeX := list.X + nameW + dateW
 		y, h := list.RowRect(2).Ymin+2, tileH-4
 		inkChecks = append(inkChecks,
-			inkCheck{"date ink", kit.R(dateX+colPad, y, dateW-2*colPad, h), th.FileText, 20},
-			inkCheck{"size ink", kit.R(sizeX+colPad, y, sizeW-2*colPad, h), th.FileText, 8},
-			inkCheck{"selected name ink", kit.R(list.X+30, y, nameW-40, h), th.ListItem.TextSel, 20},
+			inkCheck{"date ink", rasm.R(dateX+colPad, y, dateW-2*colPad, h), th.FileText, 20},
+			inkCheck{"size ink", rasm.R(sizeX+colPad, y, sizeW-2*colPad, h), th.FileText, 8},
+			inkCheck{"selected name ink", rasm.R(list.X+30, y, nameW-40, h), th.ListItem.TextSel, 20},
 		)
 	}
 

@@ -9,9 +9,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
-	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/filebrowser"
+	"github.com/emad-elsaid/rasm/widgets/textarea"
 )
 
 type document struct {
@@ -19,7 +19,7 @@ type document struct {
 	crlf              bool
 	input             *textarea.Textarea
 	pane              *pane
-	history           kit.TextUndo
+	history           rasm.TextUndo
 }
 
 func (d *document) dirty() bool {

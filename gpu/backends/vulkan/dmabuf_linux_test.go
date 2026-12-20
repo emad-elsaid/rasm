@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/unix"
 
-	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/rasm/gpu"
 )
 
 const modLinear = 0

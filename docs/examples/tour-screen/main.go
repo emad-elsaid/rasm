@@ -4,19 +4,19 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/area"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/area"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/screen"
 )
 
 func main() {
 	// #region tour-screen
 	viewport := area.New("3D Viewport",
 		column.New(column.Opt{}, label.New("Viewport body", label.Opt{})),
-		area.Opt{Header: []kit.Widget{
+		area.Opt{Header: []rasm.Widget{
 			label.New("View", label.Opt{}),
 			label.New("Object Mode", label.Opt{}),
 		}},
@@ -26,7 +26,7 @@ func main() {
 			label.New("Camera", label.Opt{}),
 			label.New("Light", label.Opt{}),
 		),
-		area.Opt{Header: []kit.Widget{
+		area.Opt{Header: []rasm.Widget{
 			label.New("Outliner", label.Opt{}),
 		}},
 	)

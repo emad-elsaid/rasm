@@ -1,6 +1,6 @@
 # Gizmo
 
-`github.com/emad-elsaid/bui-go/kit/widgets/gizmo` edits a `Transform` with
+`github.com/emad-elsaid/rasm/widgets/gizmo` edits a `Transform` with
 red X, green Y and blue Z handles. `New(value, opt)` centers the origin in
 the widget. Zero translation and rotation with unit scale is the identity;
 nonpositive input scales default to one.
@@ -15,10 +15,10 @@ nonpositive input scales default to one.
 | `Size` | `[3]float64` | Unscaled box dimensions, default 80 per axis. |
 | `Snap` | `float64` | Drag increments in model units, radians or scale factors. Zero disables snapping; hold Shift to bypass. |
 | `OnChange` | `func(Transform)` | Live edits, including restoration on cancellation. |
-| `Opt` | `kit.Opt` | Shared sizing, visibility and event options. |
+| `Opt` | `rasm.Opt` | Shared sizing, visibility and event options. |
 
 Place the control after the scene in a `frame.Frame`, giving both
-`kit.Geom{Manager: kit.GeomPlace, Relwidth: 1, Relheight: 1}`.
+`rasm.Geom{Manager: rasm.GeomPlace, Relwidth: 1, Relheight: 1}`.
 Only handles capture input. Use `SetTransform` for silent synchronization,
 `SetAxes` for camera changes and `SetMode(mode, step)` to switch tools.
 Rotation edits the selected angle; the application composes rotations.

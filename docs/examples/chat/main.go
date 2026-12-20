@@ -8,16 +8,16 @@ import (
 	"log"
 	"strings"
 
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/autocomplete"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/markdown"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
-	"github.com/emad-elsaid/bui-go/kit/widgets/richtext"
-	"github.com/emad-elsaid/bui-go/kit/widgets/row"
-	"github.com/emad-elsaid/bui-go/kit/widgets/virtuallist"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/widgets/autocomplete"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/markdown"
+	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/richtext"
+	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/virtuallist"
 )
 
 type block struct {
@@ -73,8 +73,8 @@ func newChat() *chat {
 	c.app = app.NewAppWith("Chat", [2]int{780, 680}, app.AppOpts{}, header, c.history, c.prompt, footer)
 
 	c.app.Root.SetEvents(true)
-	kit.On(c.app.Root, kit.Handlers{Key: func(_ kit.Widget, _, key string, mods int) {
-		if kit.ComboMatches("ctrl+shift+p", mods, key) {
+	rasm.On(c.app.Root, rasm.Handlers{Key: func(_ rasm.Widget, _, key string, mods int) {
+		if rasm.ComboMatches("ctrl+shift+p", mods, key) {
 			c.app.Ctx.KeyTaken()
 			c.commands()
 		}
@@ -84,7 +84,7 @@ func newChat() *chat {
 	return c
 }
 
-func (c *chat) message(i int) kit.Widget {
+func (c *chat) message(i int) rasm.Widget {
 	b := c.blocks[i]
 	if b.user {
 		return richtext.New([]richtext.Run{

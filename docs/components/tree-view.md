@@ -1,6 +1,6 @@
 # TreeView
 
-`kit/widgets/list` provides an indexed outliner tree. Arrows expand rows;
+`widgets/list` provides an indexed outliner tree. Arrows expand rows;
 double-click or `F2` renames. Toggle columns are clicked or dragged.
 
 ## Attributes

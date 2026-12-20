@@ -8,7 +8,7 @@
 
 package gl
 
-import "github.com/emad-elsaid/bui-go/gpu"
+import "github.com/emad-elsaid/rasm/gpu"
 
 // Backend is the native GL presenter; unavailable on this platform.
 type Backend struct {

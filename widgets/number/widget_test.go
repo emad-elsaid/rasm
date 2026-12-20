@@ -1,0 +1,461 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package number
+
+import (
+	"testing"
+
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/stretchr/testify/require"
+)
+
+var testRD = rasm.NewRenderer()
+
+// drawRig points the shared test renderer at a fresh raster.
+func drawRig(w, h int) *gpu.Raster {
+	r := gpu.NewRaster(w, h)
+	testRD.BeginFrame(r, w, h)
+	testRD.ClipReset(w, h)
+
+	return r
+}
+
+func pixel(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
+}
+
+func TestNumber_SetStep(t *testing.T) {
+	w := New("", 0, Opt{})
+	w.SetRange(-4, 12)
+	w.SetStep(0.25)
+	w.SetPrecision(5)
+
+	require.Equal(t, -4.0, w.Vmin)
+	require.Equal(t, 12.0, w.Vmax)
+	require.Equal(t, 0.25, w.Step)
+	require.Equal(t, 5, w.Precision)
+	require.True(t, w.HasMin)
+	require.True(t, w.HasMax)
+
+	var nilNumber *Number
+	nilNumber.SetRange(0, 1)
+	nilNumber.SetStep(1)
+	nilNumber.SetPrecision(0)
+}
+
+func numberRig(t *testing.T) (*rasm.Context, *Number) {
+	t.Helper()
+	drawRig(160, 40)
+	root := column.New(column.Opt{}).BaseWidget()
+	ctx := rasm.NewContext(root)
+	ctx.WinW, ctx.WinH = 160, 40
+	root.X, root.Y, root.W, root.H = 0, 0, 160, 40
+	n := New("", 0, Opt{})
+	root.Add(n)
+	ctx.Layout()
+
+	return ctx, n
+}
+
+func TestNumber_Display(t *testing.T) {
+	num := New("", 0, Opt{})
+	num.Value = 1.25
+	require.Equal(t, "1.250", num.Display())
+
+	num.Integer = true
+	num.Value = 2.6
+	require.Equal(t, "3", num.Display(), "integers round to nearest")
+	num.Suffix = " px"
+	require.Equal(t, "3 px", num.Display(), "integers keep the suffix")
+
+	unit := New("", 0, Opt{})
+	unit.Value = 1.25
+	unit.Suffix = " m"
+	require.Equal(t, "1.25 m", unit.Display(), "trailing zeros stripped")
+
+	deg := New("", 0, Opt{})
+	deg.Value = 90
+	deg.Suffix = "°"
+	require.Equal(t, "90°", deg.Display())
+}
+
+func TestNumber_FromText(t *testing.T) {
+	t.Run("input units convert to the displayed unit", func(t *testing.T) {
+		w := New("Length", 0, Opt{Suffix: " m", Units: map[string]float64{"cm": 0.01, "mm": 0.001}})
+		ctx := rasm.NewContext(w)
+		defer ctx.Free()
+		ctx.Render(gpu.NewRaster(220, 40), 220, 40, true)
+		require.True(t, w.FromText("2 * 125cm"))
+		require.Equal(t, "2.5 m", w.Display())
+		require.True(t, w.FromText("250 mm"))
+		require.False(t, w.FromText("100 kg"))
+		require.Equal(t, 0.25, w.Value)
+	})
+	n := New("", 0, Opt{})
+	n.Suffix = " m"
+	require.True(t, n.FromText("2.5 m"), "the suffix comes off")
+	require.InDelta(t, 2.5, n.Value, 1e-12)
+
+	require.True(t, n.FromText("1/3 + 2**2"))
+	require.InDelta(t, 1.0/3.0+4.0, n.Value, 1e-12)
+
+	before := n.Value
+	require.False(t, n.FromText("1 +"), "a bad expression is no number")
+	require.Equal(t, before, n.Value)
+
+	require.False(t, n.FromText("1/0"), "a division by zero is no number")
+	require.Equal(t, before, n.Value)
+
+	i := New("", 0, Opt{})
+	i.Integer = true
+	require.True(t, i.FromText("7"))
+	require.InDelta(t, 7.0, i.Value, 0)
+}
+
+func TestNumber_Snap(t *testing.T) {
+	integer := New("", 0, Opt{})
+	integer.Integer = true
+	integer.Vmin, integer.Vmax = -100, 100
+	require.InDelta(t, 20.0, integer.Snap(27, rasm.Ctrl), 1e-12)
+	require.InDelta(t, 0.0, integer.Snap(27, rasm.Ctrl|rasm.Shift), 1e-12)
+
+	float := New("", 0, Opt{})
+	float.Vmin, float.Vmax = 0, 1
+	require.InDelta(t, 0.4, float.Snap(0.37, rasm.Ctrl), 1e-12)
+	require.InDelta(t, 0.37, float.Snap(0.37, rasm.Ctrl|rasm.Shift), 1e-12)
+	float.Vmax = 1.04 // off the 0.1 snap grid, so the limit guard is visible
+	require.InDelta(t, 1.04, float.Snap(1.04, rasm.Ctrl), 1e-12, "a limit never snaps")
+
+	wide := New("", 0, Opt{})
+	wide.Vmin, wide.Vmax = 0, 100
+	require.InDelta(t, 37.0, wide.Snap(37.4, rasm.Ctrl), 1e-12, "unbounded floats snap as 20 wide")
+
+	deg := New("", 0, Opt{})
+	deg.Vmin, deg.Vmax = 0, 360
+	deg.Suffix = "°"
+	require.InDelta(t, 40.0, deg.Snap(37.4, rasm.Ctrl), 1e-12, "degrees keep their range")
+
+	require.InDelta(t, 0.374, float.Snap(0.374, 0), 1e-12, "no rasm.Ctrl, no snap")
+}
+
+func TestNumber_Press(t *testing.T) {
+	t.Run("NumberDragKeepsPressTarget", func(t *testing.T) {
+		ctx, n := numberRig(t)
+		other := New("", 0, Opt{})
+		ctx.Root.Add(other)
+		ctx.WinH, ctx.Root.H = 120, 120
+		ctx.Layout()
+		n.Vmin, n.Vmax = 0, 100
+		n.SetValue(50)
+		x, y := n.X+n.W/2, n.Y+n.H/2
+		oy := other.Y + other.H/2
+		var wx, wy int
+		ctx.SetHost(rasm.HostFuncs{WarpFunc: func(x, y int) { wx, wy = x, y }})
+
+		ctx.Press(x, y, 0)
+		ctx.Motion(x+30, y, 0)
+		first := n.Value
+		ctx.Motion(x+40, oy, 0)
+		require.Greater(t, n.Value, first)
+		require.Same(t, n.BaseWidget(), ctx.Hover)
+		require.Equal(t, [2]int{x, y}, [2]int{ctx.PointerX, ctx.PointerY})
+
+		ctx.Motion(ctx.WinW+10, oy, 0)
+		before := n.Value
+		ctx.Motion(ctx.WinW+12, oy, 0)
+		edge := n.Value
+		require.Less(t, edge-before, 1.0)
+		ctx.Motion(wx, wy, 0)
+		require.Equal(t, edge, n.Value)
+		ctx.Motion(wx-10, wy, 0)
+		require.Less(t, n.Value, edge)
+		ctx.Release(wx-10, wy, 0)
+		require.Equal(t, [2]int{x, y}, [2]int{wx, wy})
+		ctx.Motion(x, oy, 0)
+		require.Same(t, other.BaseWidget(), ctx.Hover)
+	})
+
+	t.Run("NumberCtrlClickBeginsEdit", func(t *testing.T) {
+		ctx, n := numberRig(t)
+		n.SetValue(3.5)
+		require.Equal(t, 1, n.Press(&rasm.InputEvent{Mods: rasm.Ctrl}))
+		require.NotNil(t, n.Edit)
+		require.Equal(t, -1, n.DragMode)
+		require.Same(t, n.BaseWidget(), ctx.Focus)
+		require.Equal(t, "3.500", n.Edit.Text)
+		require.Equal(t, 0, n.Edit.Anchor)
+		require.Equal(t, len(n.Edit.Text), n.Edit.Caret)
+	})
+}
+
+func TestNumber_DragValue(t *testing.T) {
+	intNode := New("", 0, Opt{})
+	intNode.Integer = true
+	intNode.Vmin, intNode.Vmax = 0, 10
+	intNode.DragStart, intNode.DragX0 = 5, 100
+	require.InDelta(t, 10.0, intNode.dragValue(200, 0), 1e-12)
+	require.InDelta(t, 116.0, intNode.DragX0, 1e-12, "the start point moved past the limit")
+	require.InDelta(t, 9.0, intNode.dragValue(190, 0), 1e-12, "dragging back responds at once")
+
+	float := New("", 0, Opt{})
+	float.Vmin, float.Vmax = 0, 1
+	float.Step = 0.01
+	float.DragStart, float.DragX0 = 0.9, 100
+	require.InDelta(t, 1.0, float.dragValue(120, 0), 1e-12)
+	require.InDelta(t, 110.0, float.DragX0, 1e-9)
+	require.InDelta(t, 0.99, float.dragValue(119, 0), 1e-9)
+}
+
+func TestNumber_Key(t *testing.T) {
+	_, n := numberRig(t)
+	n.SetValue(3.5)
+	n.Press(&rasm.InputEvent{Mods: rasm.Ctrl})
+	require.NotNil(t, n.Edit)
+
+	n.Key(&rasm.InputEvent{Text: "2.5", Keysym: "2"})
+	require.Equal(t, "2.5", n.Edit.Text)
+	require.InDelta(t, 3.5, n.Value, 1e-12, "typing does not touch the value yet")
+
+	require.Equal(t, 1, n.Key(&rasm.InputEvent{Keysym: "Return"}))
+	require.Nil(t, n.Edit)
+	require.InDelta(t, 2.5, n.Value, 1e-12)
+}
+
+func TestNumber_Drag(t *testing.T) {
+	t.Run("EditBeyond32Fields", func(t *testing.T) {
+		root := column.New(column.Opt{})
+
+		fields := make([]*Number, 33)
+		for i := range fields {
+			fields[i] = New("", 10, Opt{})
+			fields[i].SetRange(0, 100)
+			root.Add(fields[i])
+		}
+		ctx := rasm.NewContext(root)
+		defer ctx.Free()
+		ctx.WinW, ctx.WinH = 200, 1200
+		root.W, root.H = ctx.WinW, ctx.WinH
+		ctx.Layout()
+
+		first, last := fields[0], fields[32]
+		first.Press(&rasm.InputEvent{X: 100, Y: first.Y + 5})
+		first.Drag(&rasm.InputEvent{X: 100, Y: fields[1].Y + 5, Dy: 20})
+
+		for _, field := range fields[1:] {
+			first.Drag(&rasm.InputEvent{X: 100, Y: field.Y + 5, Dy: 20})
+		}
+		first.Drag(&rasm.InputEvent{X: 110, Y: last.Y + 5, Dx: 10})
+		first.Drag(&rasm.InputEvent{X: 120, Y: last.Y + 5, Dx: 10})
+		require.Greater(t, last.Value, 10.0)
+		first.Release(&rasm.InputEvent{Dragged: true})
+		require.False(t, last.Selected)
+	})
+
+	t.Run("AltDragLinkedFields", func(t *testing.T) {
+		_, n := numberRig(t)
+		peer := New("", 0, Opt{})
+		LinkFields([]*Number{n, peer})
+		n.SetValue(3)
+		peer.SetValue(7)
+		n.Press(&rasm.InputEvent{Mods: rasm.Alt})
+		n.Drag(&rasm.InputEvent{Mods: rasm.Alt, X: 40, Dx: 40})
+		n.Drag(&rasm.InputEvent{Mods: rasm.Alt, X: 70, Dx: 70})
+		require.NotEqual(t, 3.0, n.Value)
+		require.InDelta(t, 7+n.Value-3, peer.Value, 1e-12)
+		n.Cancel()
+		require.Equal(t, 7.0, peer.Value)
+	})
+
+	t.Run("MultiDragStopsWhenCallbackRemovesField", func(t *testing.T) {
+		for _, action := range []string{"drag", "cancel"} {
+			t.Run(action, func(t *testing.T) {
+				root := column.New(column.Opt{})
+				owner, other := New("", 0, Opt{}), New("", 0, Opt{})
+				root.Add(owner)
+				root.Add(other)
+				ctx := rasm.NewContext(root)
+				defer ctx.Free()
+				ctx.Grab = owner.BaseWidget()
+				owner.DragMode = 3
+				owner.Value, other.Value = 5, 9
+				owner.multi = []dragField{{owner, 1}, {other, 2}}
+				owner.OnChange = func() { root.Remove(other) }
+
+				if action == "cancel" {
+					owner.Cancel()
+				} else {
+					owner.Drag(&rasm.InputEvent{X: 10})
+				}
+				require.Nil(t, other.Parent)
+				require.Equal(t, 9.0, other.Value)
+			})
+		}
+	})
+
+	t.Run("NumberMultiDragCollectsAndEdits", func(t *testing.T) {
+		rasm.SetAnimations(false)
+		defer rasm.SetAnimations(true)
+		a := New("", 0, Opt{})
+
+		b := New("", 0, Opt{})
+		for _, n := range []*Number{a, b} {
+			n.Vmin, n.Vmax = 0, 100
+		}
+		a.Value, b.Value = 10, 20
+		root := column.New(column.Opt{}).BaseWidget()
+		a.Label = "A"
+		b.Label = "B"
+		root.Add(a)
+		root.Add(b)
+		ctx := rasm.NewContext(root)
+		ctx.WinW, ctx.WinH = 200, 200
+		root.X, root.Y, root.W, root.H = 0, 0, 200, 200
+		ctx.Layout()
+
+		require.Equal(t, 1, a.Press(&rasm.InputEvent{X: a.X + 10, Y: a.Y + 5}))
+		require.Zero(t, a.DragMode)
+		// a mostly vertical drag starts the gesture, collects B under the pointer
+		ev := &rasm.InputEvent{X: a.X + 11, Y: b.Y + 5, Dx: 1, Dy: b.Y - a.Y}
+		a.Drag(ev) // the gesture decides: collects the start field
+		a.Drag(ev) // and the field under the pointer
+		require.Equal(t, 2, a.DragMode)
+		require.Equal(t, []dragField{{a, 10}, {b, 20}}, a.multi)
+		require.NotZero(t, rasm.StateOf(b)&rasm.STSelect)
+
+		// moving past the x threshold edits them all by the same motion
+		ev2 := &rasm.InputEvent{X: ev.X + 10, Y: b.Y + 5, Dx: 10, Dy: b.Y - a.Y}
+		a.Drag(ev2) // crosses the threshold: switch to editing
+		require.Equal(t, 3, a.DragMode)
+		ev2.X += 10
+		a.Drag(ev2)
+		require.InDelta(t, 11.0, a.Value, 1e-9)
+		require.InDelta(t, 21.0, b.Value, 1e-9)
+
+		// release clears the collection and the selection flags
+		require.Equal(t, 1, a.Release(&rasm.InputEvent{Dragged: true}))
+		require.Empty(t, a.multi)
+		require.Zero(t, rasm.StateOf(b)&rasm.STSelect)
+	})
+}
+
+func TestNumber_Cancel(t *testing.T) {
+	_, n := numberRig(t)
+	linked := New("", 0, Opt{})
+	n.linked = []dragField{{linked, 2}}
+	n.DragOrig = 3
+	n.DragMode = 1
+	n.SetValue(7)
+	linked.SetValue(9)
+
+	n.Cancel()
+	require.InDelta(t, 3.0, n.Value, 1e-12)
+	require.InDelta(t, 2.0, linked.Value, 1e-12)
+	require.Equal(t, -1, n.DragMode)
+
+	// a multi-drag restores every collected field and drops the selection
+	other := New("", 0, Opt{})
+	other.Selected = true
+	other.SetValue(9)
+	n.multi = []dragField{{other, 4}}
+	n.DragMode = 2
+	n.Cancel()
+	require.InDelta(t, 4.0, other.Value, 1e-12)
+	require.False(t, other.Selected)
+	require.Empty(t, n.multi)
+
+	// Escape while dragged cancels through the class hook
+	t.Run("escape", func(t *testing.T) {
+		ctx, n := numberRig(t)
+		n.SetValue(5)
+		cx, cy := n.X+n.W/2, n.Y+n.H/2
+		ctx.Press(cx, cy, 0)
+		require.Same(t, n.BaseWidget(), ctx.Grab)
+		ctx.Motion(cx+40, cy, 0)
+		require.Greater(t, n.Value, 5.0)
+		require.Equal(t, 1, ctx.Key("", "Escape", 0))
+		require.InDelta(t, 5.0, n.Value, 1e-12)
+		require.Equal(t, -1, n.DragMode)
+		ctx.Release(cx+40, cy, 0)
+	})
+}
+
+func TestNumber_MultiDrag(t *testing.T) {
+	root := column.New(column.Opt{})
+	owner, other := New("", 0, Opt{}), New("", 0, Opt{})
+	root.Add(owner)
+	root.Add(other)
+	ctx := rasm.NewContext(root)
+	defer ctx.Free()
+	ctx.Grab = owner.BaseWidget()
+	owner.DragMode = 2
+	owner.Selected = true
+	other.Selected = true
+	owner.multi = []dragField{{owner, 1}, {other, 2}}
+
+	root.Remove(other)
+
+	require.Empty(t, owner.multi)
+	require.Equal(t, -1, owner.DragMode)
+	require.False(t, owner.Selected)
+	require.False(t, other.Selected)
+}
+
+func TestNumber_Draw(t *testing.T) {
+	r := drawRig(140, 40)
+
+	num := New("", 0, Opt{})
+	num.Value = 3.5
+	num.X, num.Y, num.W, num.H = 10, 10, 100, 20
+	num.Draw(testRD)
+	require.Equal(t, uint32(0x00545454), pixel(r, num.X+num.W/2, num.Y+3),
+		"the number field's inner color")
+}
+
+func TestNew(t *testing.T) {
+	t.Run("IntegerOption", func(t *testing.T) {
+		n := New("Count", 5, Opt{Integer: true})
+		require.Equal(t, "number", n.Type())
+		require.InDelta(t, 5, n.Value, 1e-9)
+		require.True(t, n.Integer)
+		require.InDelta(t, 1, n.Step, 1e-9)
+		require.Equal(t, 0, n.Precision)
+
+		// explicit options still win
+		n = New("Count", 2, Opt{Integer: true, Precision: new(2), Step: new(0.5)})
+		require.InDelta(t, 0.5, n.Step, 1e-9)
+		require.Equal(t, 2, n.Precision)
+		require.True(t, n.Integer)
+
+		n = New("Amount", 0.4, Opt{})
+		require.False(t, n.Integer)
+		require.InDelta(t, 0.1, n.Step, 1e-9)
+		require.Equal(t, 3, n.Precision)
+	})
+	t.Run("NumberModes", func(t *testing.T) {
+		integer := New("Count", 4, Opt{Integer: true})
+		require.True(t, integer.Integer)
+		require.Equal(t, 4.0, integer.Value)
+		require.Equal(t, 1.0, integer.Step)
+		decimal := New("Amount", 0.4, Opt{})
+		require.False(t, decimal.Integer)
+		require.Equal(t, 0.4, decimal.Value)
+		require.Equal(t, 0.1, decimal.Step)
+	})
+}
+
+func TestEvalNumber(t *testing.T) {
+	v, ok := EvalNumber("2*pi")
+	require.True(t, ok)
+	require.InDelta(t, 6.283185, v, 1e-5)
+	v, ok = EvalNumber("1/3 + 2^2")
+	require.True(t, ok)
+	require.InDelta(t, 1.0/3+4, v, 1e-9)
+	_, ok = EvalNumber("not a number")
+	require.False(t, ok)
+	_, ok = EvalNumber("1/0")
+	require.False(t, ok)
+	_, ok = EvalNumber("sqrt(-1)")
+	require.False(t, ok)
+}

@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Package codeeditor edits source with token styling, diagnostics, completions and folding.
+package codeeditor
+
+import (
+	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/textarea"
+)
+
+// CodeEditor shares textarea editing, selection, undo and IME behavior.
+type CodeEditor struct {
+	textarea.Textarea
+	highlight   func(string) []textarea.TextSpan
+	diagnose    func(string) []Diagnostic
+	complete    func(string, int) []string
+	diagnostics []Diagnostic
+	choices     []string
+	choice      int
+	source      string
+	start, end  int
+}
+
+// New creates a source editor with eight visible rows by default.
+func New(source string, o Opt) *CodeEditor {
+	w := &CodeEditor{highlight: o.Highlight, diagnose: o.Diagnose, complete: o.Complete}
+	rasm.InitBase(w)
+	w.Init(source, textarea.Opt{Opt: o.Opt, Rows: o.Rows, OnChange: o.OnChange})
+	w.OnChange = w.refresh
+	w.refresh()
+
+	return w
+}
+
+// WidgetInfo exposes the multiline editing capabilities under the codeeditor name.
+func (w *CodeEditor) WidgetInfo() rasm.Metadata {
+	info := w.Textarea.WidgetInfo()
+	info.Name = "codeeditor"
+
+	return info
+}
+
+// TextValue returns the complete source, including folded text.
+func (w *CodeEditor) TextValue() string {
+	if w.end > 0 {
+		return w.source
+	}
+
+	return w.Textarea.TextValue()
+}
+
+// SetTextValue replaces the document silently and removes any fold.
+func (w *CodeEditor) SetTextValue(s string) {
+	w.replace(s)
+	w.refresh()
+}
+
+// SetValueString replaces the document and notifies listeners on change.
+func (w *CodeEditor) SetValueString(s string) {
+	if w.TextValue() == s {
+		return
+	}
+	rasm.RecordUndo(w, rasm.UndoText)
+	w.Unfold()
+	w.replace(s)
+	rasm.Changed(w)
+}
+
+// Diagnostics returns a snapshot for the current full document.
+func (w *CodeEditor) Diagnostics() []Diagnostic {
+	return slices.Clone(w.diagnostics)
+}
+
+// Fold collapses the lines after first through last (zero-based, inclusive).
+func (w *CodeEditor) Fold(first, last int) bool {
+	s := w.TextValue()
+	lines := strings.Split(s, "\n")
+	if first < 0 || last <= first || last >= len(lines) {
+		return false
+	}
+	w.Unfold()
+
+	w.source = s
+	for _, line := range lines[:first+1] {
+		w.start += len(line) + 1
+	}
+	w.start--
+
+	w.end = w.start
+	for _, line := range lines[first+1 : last+1] {
+		w.end += len(line) + 1
+	}
+	w.choices = nil
+	w.Textarea.SetTextValue(s[:w.start] + "…" + s[w.end:])
+	textarea.TextareaSetCaret(&w.Textarea, w.start)
+	w.style()
+
+	return true
+}
+
+// Unfold restores the hidden lines and maps the current selection back to source bytes.
+func (w *CodeEditor) Unfold() {
+	if w.end == 0 {
+		return
+	}
+	restore := func(i int) int {
+		if i <= w.start {
+			return i
+		}
+
+		return w.end + max(0, i-w.start-len("…"))
+	}
+	a, b, selected := textarea.TextareaSelection(&w.Textarea)
+	caret := restore(textarea.TextareaCaret(&w.Textarea))
+	a, b = restore(a), restore(b)
+	w.SetTextValue(w.source)
+	if selected {
+		if caret == a {
+			a, b = b, a
+		}
+		textarea.TextareaSetSelection(&w.Textarea, a, b)
+	} else {
+		textarea.TextareaSetCaret(&w.Textarea, caret)
+	}
+}
+
+// DeleteSelection expands a fold before deleting the selected source.
+func (w *CodeEditor) DeleteSelection() bool {
+	w.Unfold()
+	ok := w.Textarea.DeleteSelection()
+	if ok {
+		w.refresh()
+	}
+
+	return ok
+}
+
+// DeleteSurrounding expands a fold before deleting whole runes around the caret.
+func (w *CodeEditor) DeleteSurrounding(before, after int) bool {
+	w.Unfold()
+
+	return w.Textarea.DeleteSurrounding(before, after)
+}
+
+// Key opens completion with Ctrl+Space and expands folded text before editing.
+func (w *CodeEditor) Key(e *rasm.InputEvent) int {
+	if w.Ctx() == nil || w.Ctx().Focus != &w.Base || !w.Enabled() {
+		return 0
+	}
+	if rasm.EvCtrl(e) && rasm.EvShift(e) && rasm.KeysymIs(e.Keysym, "f") {
+		return rasm.Btoi(w.toggleFold())
+	}
+	w.Unfold()
+	if rasm.EvCtrl(e) && rasm.KeysymIs(e.Keysym, "space") && w.complete != nil {
+		w.choices = slices.Clone(w.complete(w.TextValue(), textarea.TextareaCaret(&w.Textarea)))
+		w.choice = 0
+		w.Invalidate()
+
+		return 1
+	}
+	if len(w.choices) > 0 && w.completionKey(e.Keysym) {
+		return 1
+	}
+
+	return w.Textarea.Key(e)
+}
+
+// Press dismisses any completion before placing the caret.
+func (w *CodeEditor) Press(e *rasm.InputEvent) int {
+	w.choices = nil
+
+	return w.Textarea.Press(e)
+}
+
+// Draw overlays the selected completion or the diagnostic under the caret.
+func (w *CodeEditor) Draw(rd *rasm.Renderer) {
+	w.Textarea.Draw(rd)
+	if w.Ctx() == nil || w.Ctx().Focus != &w.Base || w.end > 0 {
+		return
+	}
+	msg := w.message()
+	if msg == "" {
+		return
+	}
+	h := rd.Unit()
+	line := rasm.R(w.X, w.Y+w.H-h, w.W, h)
+	rd.ClipPush(w.X, w.Y, w.W, w.H)
+	rd.Fill(float32(w.X), float32(line.Ymin), float32(w.W), float32(h), [4]uint8{32, 36, 48, 255})
+	rd.TextOut(float32(w.X+4), rd.TextBaseline(line), msg, [4]uint8{255, 255, 255, 255}, false)
+	rd.ClipPop()
+}
+
+func (w *CodeEditor) replace(s string) {
+	w.source, w.start, w.end = "", 0, 0
+	w.Textarea.SetTextValue(s)
+
+	caret := textarea.TextareaCaret(&w.Textarea)
+	for caret > 0 && !boundary(s, caret) {
+		caret--
+	}
+	textarea.TextareaSetCaret(&w.Textarea, caret)
+}
+
+func (w *CodeEditor) toggleFold() bool {
+	if w.end > 0 {
+		w.Unfold()
+
+		return true
+	}
+	a, b, selected := textarea.TextareaSelection(&w.Textarea)
+	if !selected {
+		return false
+	}
+	s := w.TextValue()
+	first := strings.Count(s[:a], "\n")
+
+	return w.Fold(first, first+strings.Count(s[a:b-1], "\n"))
+}
+
+func (w *CodeEditor) message() string {
+	if len(w.choices) > 0 {
+		return w.choices[w.choice]
+	}
+
+	caret := textarea.TextareaCaret(&w.Textarea)
+	for _, d := range w.diagnostics {
+		if caret >= d.Start && caret < d.End {
+			return d.Message
+		}
+	}
+
+	return ""
+}
+
+func (w *CodeEditor) completionKey(key string) bool {
+	w.Invalidate()
+	n := len(w.choices)
+
+	switch key {
+	case "Up":
+		w.choice = (w.choice + n - 1) % n
+	case "Down":
+		w.choice = (w.choice + 1) % n
+	case "Escape":
+		w.choices = nil
+	case "Tab", "Return", "KP_Enter":
+		text := w.choices[w.choice]
+		w.choices = nil
+		w.accept(text)
+	default:
+		w.choices = nil
+
+		return false
+	}
+
+	return true
+}
+
+func (w *CodeEditor) accept(text string) {
+	if !w.HasSelection() {
+		s := w.TextValue()
+		end := textarea.TextareaCaret(&w.Textarea)
+
+		start := end
+		for start > 0 {
+			r, size := utf8.DecodeLastRuneInString(s[:start])
+			if r != '_' && !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+				break
+			}
+			start -= size
+		}
+		textarea.TextareaSetSelection(&w.Textarea, start, end)
+	}
+	w.Textarea.Key(&rasm.InputEvent{Keysym: "Paste", Text: text})
+}

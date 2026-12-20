@@ -7,7 +7,7 @@ accepts `column.Opt`.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `column.New` | `column.Opt, ...kit.Widget` | Column with options. |
+| `column.New` | `column.Opt, ...rasm.Widget` | Column with options. |
 | `column.Opt.Opt` | `Opt` | Shared component and motion options. |
 | `column.Opt.Align` | `bool` | Joins children into one aligned block. |
 | `column.Opt.Spacing` | `*int` | Pixel gap; nil keeps the theme gap. |

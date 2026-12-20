@@ -7,7 +7,7 @@ Run these commands from the repository root. Windowed demos use the
 |---|---|---|
 | `go run ./cmd/showcase` | Kitchen sink: 13 tabs, variants, motion, editors, media, custom nodes | window |
 | `go run ./cmd/demo -mode ui` | Configured widgets: panels, tabs, scroll, inputs, numbers, colors | window |
-| `go run ./cmd/demo -mode kit` | A raw node tree through `Context.Render` | headless |
+| `go run ./cmd/demo -mode rasm` | A raw node tree through `Context.Render` | headless |
 | `go run ./cmd/demo -mode raster` | Pure `gpu` drawing: shapes, text, images, meshes | headless |
 | `go run ./cmd/listdemo` | List, tree and grid views with selection and hover | window |
 | `go run ./cmd/textareademo` | Multi-line text, spans, selection and caret | window |
@@ -18,7 +18,7 @@ Run these commands from the repository root. Windowed demos use the
 | `go run ./cmd/editordemo` | Editors and templates, headless | headless |
 | `go run ./cmd/screendemo` | Screen, areas, headers, sidebar, footer | window |
 | `go run ./cmd/regiondemo` | Regions, sidebar tabs, canvas display list | window |
-| `go run ./cmd/windowdemo` | The kit demo in a real window | window |
+| `go run ./cmd/windowdemo` | The Rasm demo in a real window | window |
 | `go run ./cmd/gpudemo` | CPU raster versus the instance-stream seam | window or headless |
 
 ## Flags
@@ -37,7 +37,7 @@ Headless demos write to `/tmp/opencode/` by default.
 ## Suggested order
 
 1. `demo -mode ui` — constructing widgets with options.
-2. `demo -mode kit` — setting widget properties directly.
+2. `demo -mode rasm` — setting widget properties directly.
 3. `listdemo` — data views and selection.
 4. `nodedemo` — the node editor.
 5. `screendemo` — Blender's area layout.
@@ -71,8 +71,8 @@ Add one:
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm"
 )
 
 func main() {

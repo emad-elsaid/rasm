@@ -2,7 +2,7 @@
 // Fenced code blocks are skipped, so the directive can be documented.
 export function examplesPlugin() {
   return {
-    name: 'bui-docs-examples',
+    name: 'rasm-docs-examples',
     enforce: 'pre',
     transform(code, id) {
       if (!id.split('?')[0].endsWith('.md')) return null

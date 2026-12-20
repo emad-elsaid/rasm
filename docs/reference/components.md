@@ -165,9 +165,9 @@ variable-height history, a prompt and a [command palette](/guide/menus#command-p
 | `(*app.App).Run`, `(*app.App).RunFor` | Open and run the window loop |
 | `(*app.App).Open`, `(*app.App).Close` | Window lifecycle |
 | `(*app.App).Render`, `(*app.App).RenderRaster` | Draw with or without a window |
-| `menu.Bind(ctx)`, `kit.Unbind(ctx)` | Install or remove the context dispatcher |
-| `kit.On(node, handlers)` | Raw kit event handlers |
-| `kit.Click(node)` | Invoke a node's click callback |
+| `menu.Bind(ctx)`, `rasm.Unbind(ctx)` | Install or remove the context dispatcher |
+| `rasm.On(node, handlers)` | Raw Rasm event handlers |
+| `rasm.Click(node)` | Invoke a node's click callback |
 
 ## Other component APIs
 
@@ -183,7 +183,7 @@ variable-height history, a prompt and a [command palette](/guide/menus#command-p
 ## Reading more
 
 ```bash
-go doc ./kit/app
-go doc ./kit/widgets/button
-go doc ./kit/widgets/list
+go doc ./app
+go doc ./widgets/button
+go doc ./widgets/list
 ```

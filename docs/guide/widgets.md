@@ -1,6 +1,6 @@
 # Widgets
 
-Import `kit/widgets/<name>` and call `<name>.New`. Pass required inputs, then
+Import `widgets/<name>` and call `<name>.New`. Pass required inputs, then
 one `Opt` by value, then children. Use `Opt{}` for defaults. Widgets without
 options omit that parameter.
 
@@ -53,7 +53,7 @@ and notifies on change; `SetValueSilent` updates without notifying;
 - [ColorSwatch](/components/color-swatch)
 - [ColorPicker](/components/color-picker)
 
-`Color` is `[4]float32` in 0..1. `kit.Color3(r, g, b)` builds an opaque color.
+`Color` is `[4]float32` in 0..1. `rasm.Color3(r, g, b)` builds an opaque color.
 
 ## Feedback
 
@@ -78,8 +78,8 @@ or use the embedded button to jump to the camera pan.
 
 ## Icons
 
-Icons use Blender icon names. Look up names with `kit.IconsLookup(name)` or
-enumerate them with `kit.IconListCount` / `kit.IconListName`. Unknown names
+Icons use Blender icon names. Look up names with `rasm.IconsLookup(name)` or
+enumerate them with `rasm.IconListCount` / `rasm.IconListName`. Unknown names
 render as a blank icon.
 
 ::: example icons

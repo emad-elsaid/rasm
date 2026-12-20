@@ -4,11 +4,11 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-	"github.com/emad-elsaid/bui-go/kit/widgets/sidebar"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/panel"
+	"github.com/emad-elsaid/rasm/widgets/sidebar"
 )
 
 func main() {
@@ -18,7 +18,7 @@ func main() {
 		return
 	}
 	// #region sidebar
-	root := sidebar.New(sidebar.Opt{}, []kit.Widget{
+	root := sidebar.New(sidebar.Opt{}, []rasm.Widget{
 		panel.New("Transform", panel.Opt{Category: "Item"},
 			label.New("Location: 0, 0, 0",
 				label.Opt{})),
@@ -31,7 +31,7 @@ func main() {
 
 func alternate() {
 	// #region sidebar-alternate
-	root := sidebar.New(sidebar.Opt{Current: 1}, []kit.Widget{
+	root := sidebar.New(sidebar.Opt{Current: 1}, []rasm.Widget{
 		panel.New("Transform", panel.Opt{Category: "Item"},
 			label.New("Location: 0, 0, 0",
 				label.Opt{})),

@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
-	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
-	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/filebrowser"
+	"github.com/emad-elsaid/rasm/widgets/screen"
+	"github.com/emad-elsaid/rasm/widgets/textarea"
 	"github.com/stretchr/testify/require"
 )
 
@@ -43,16 +43,16 @@ func TestNewEditor(t *testing.T) {
 			e.app.Key("!", "exclam", 0, 0)
 			require.Equal(t, "β!", textarea.TextareaText(d.input))
 
-			e.app.Key("", "z", 0, kit.Ctrl)
-			e.app.Key("", "z", 0, kit.Ctrl)
+			e.app.Key("", "z", 0, rasm.Ctrl)
+			e.app.Key("", "z", 0, rasm.Ctrl)
 			require.Empty(t, textarea.TextareaText(d.input))
-			e.app.Key("", "z", 0, kit.Ctrl|kit.Shift)
+			e.app.Key("", "z", 0, rasm.Ctrl|rasm.Shift)
 			require.Equal(t, "β", textarea.TextareaText(d.input))
 		})
 	}
 }
 
-type closedDialog struct{ kit.HostWindow }
+type closedDialog struct{ rasm.HostWindow }
 
 func (closedDialog) Show() {}
 
@@ -67,9 +67,9 @@ func TestMain(t *testing.T) {
 	defer e.app.Close()
 	path := filepath.Join(t.TempDir(), "hello.go")
 	require.NoError(t, os.WriteFile(path, []byte("package main\r\n"), 0o640))
-	t.Setenv("BUI_BOOKMARKS", filepath.Join(t.TempDir(), "bookmarks"))
-	e.app.Ctx.NewWindow = func(_ string, ctx *kit.Context, _, _ int) (kit.HostWindow, error) {
-		fb := kit.As[*filebrowser.Filebrowser](ctx.Root)
+	t.Setenv("RASM_BOOKMARKS", filepath.Join(t.TempDir(), "bookmarks"))
+	e.app.Ctx.NewWindow = func(_ string, ctx *rasm.Context, _, _ int) (rasm.HostWindow, error) {
+		fb := rasm.As[*filebrowser.Filebrowser](ctx.Root)
 		target := path
 		if fb.Mode() == filebrowser.FBModeSave {
 			target += ".txt"
@@ -81,19 +81,19 @@ func TestMain(t *testing.T) {
 	}
 
 	e.app.Render(0, 0, true)
-	e.app.Key("", "o", 0, kit.Ctrl)
+	e.app.Key("", "o", 0, rasm.Ctrl)
 	d := e.active.doc
 	require.Equal(t, "package main\n", textarea.TextareaText(d.input))
 
 	e.app.Key("x\r\n", "x", 0, 0)
 	require.True(t, d.dirty())
-	e.app.Key("", "s", 0, kit.Ctrl)
+	e.app.Key("", "s", 0, rasm.Ctrl)
 	require.False(t, d.dirty())
 	data, err := os.ReadFile(path)
 	require.NoError(t, err)
 	require.Equal(t, "x\r\npackage main\r\n", string(data))
 
-	e.app.Key("", "s", 0, kit.Ctrl|kit.Shift)
+	e.app.Key("", "s", 0, rasm.Ctrl|rasm.Shift)
 	require.FileExists(t, path+".txt")
 	e.app.Key("y", "y", 0, 0)
 	e.write(d, filepath.Dir(path))

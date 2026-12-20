@@ -7,10 +7,10 @@ package main
 import (
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/viewport"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/widgets/viewport"
 	"github.com/stretchr/testify/require"
 )
 
@@ -89,7 +89,7 @@ func TestNewDemo(t *testing.T) {
 
 					return v.render(c)
 				},
-				Fallback: func(_ *kit.Renderer, _ kit.Rect, err error) {
+				Fallback: func(_ *rasm.Renderer, _ rasm.Rect, err error) {
 					require.ErrorIs(t, err, gpu.ErrTarget)
 					failures++
 				},
@@ -98,7 +98,7 @@ func TestNewDemo(t *testing.T) {
 					v.close(d)
 				},
 			})
-			ctx := kit.NewContext(view)
+			ctx := rasm.NewContext(view)
 			defer ctx.Free()
 			draw := func(w int) {
 				ctx.Render(r, w, 64, true)

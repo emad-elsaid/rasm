@@ -8,8 +8,8 @@ Displays static text, optionally with an icon.
 | --- | --- | --- |
 | `text` | `string` | Text to display. |
 | `Icon` | `string` | Optional Blender icon name. |
-| `Align` | `int` | `kit.AlignLeft`, `kit.AlignCenter`, or `kit.AlignRight`. |
-| `Color` | `*kit.Color` | Optional text color. |
+| `Align` | `int` | `rasm.AlignLeft`, `rasm.AlignCenter`, or `rasm.AlignRight`. |
+| `Color` | `*rasm.Color` | Optional text color. |
 | `Muted` | `bool` | Use the current theme's text at 75% opacity for supporting labels. An explicit `Color` takes precedence. |
 | `Bold` | `bool` | Draw text in bold. |
 | `Desc` | `string` | Shared option: tooltip description. |

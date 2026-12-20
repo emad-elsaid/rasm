@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package vectorscope_test
+
+import (
+	"image"
+	"image/color"
+	"slices"
+	"testing"
+
+	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/widgets/vectorscope"
+	"github.com/stretchr/testify/require"
+)
+
+func TestVectorscope_SetImage(t *testing.T) {
+	w := vectorscope.New(nil, vectorscope.Opt{})
+	ctx := coretest.Bind(w)
+	defer ctx.Free()
+	r := gpu.NewRaster(257, 257)
+	ctx.Render(r, 257, 257, true)
+	grid := slices.Clone(r.Pixels())
+	require.NotEqual(t, grid[0], grid[128*257+128])
+
+	for _, tc := range []struct {
+		name string
+		c    color.RGBA
+		x, y int
+	}{
+		{"neutral", color.RGBA{85, 85, 85, 255}, 128, 128},
+		{"red", color.RGBA{255, 0, 0, 255}, 105, 26},
+		{"blue", color.RGBA{0, 0, 128, 128}, 230, 137},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			frame := image.NewRGBA(image.Rect(9, 5, 11, 6))
+			frame.SetRGBA(9, 5, tc.c)
+			w.SetImage(frame)
+			clear(frame.Pix)
+			ctx.Render(r, 257, 257, true)
+			i := tc.y*257 + tc.x
+			require.NotEqual(t, grid[i], r.Pixels()[i])
+			w.SetImage(frame)
+			ctx.Render(r, 257, 257, true)
+			require.True(t, slices.Equal(grid, r.Pixels()))
+		})
+	}
+}

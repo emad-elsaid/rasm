@@ -20,14 +20,14 @@ import DemoFrame from './.vitepress/theme/DemoFrame.vue'
 
 Drag Suzanne to orbit, then scroll to zoom. Click **Front** to reset the view or **Spin** to start the turntable again.
 
-The scene is a custom Go widget beside ordinary buttons. Your renderer owns the mesh, shaders and depth buffer. bui-go clips and draws the GPU texture without copying pixels back to the CPU.
+The scene is a custom Go widget beside ordinary buttons. Your renderer owns the mesh, shaders and depth buffer. Rasm clips and draws the GPU texture without copying pixels back to the CPU.
 
 [Build a GPU viewport →](/guide/renderers#native-gpu-targets-in-widgets)
 
 </div>
 <div class="window">
 
-<div class="bar">cmd/viewport <a href="https://github.com/emad-elsaid/bui-go/tree/main/cmd/viewport">View Go source →</a></div>
+<div class="bar">cmd/viewport <a href="https://github.com/emad-elsaid/rasm/tree/main/cmd/viewport">View Go source →</a></div>
 
 <DemoFrame name="viewport" title="Interactive 3D viewport with Blender’s Suzanne" />
 
@@ -48,7 +48,7 @@ Try the controls below. This is a Go app compiled to WebAssembly, with the same 
 
 <div class="bar">cmd/showcase <a href="./guide/showcase.html">Open showcase →</a></div>
 
-<DemoFrame name="showcase" title="Interactive bui-go widget showcase" />
+<DemoFrame name="showcase" title="Interactive Rasm widget showcase" />
 
 </div>
 </section>
@@ -60,7 +60,7 @@ Try the controls below. This is a Go app compiled to WebAssembly, with the same 
 
 ## Turn a fragment shader into a widget
 
-The fireball is a widget, just like the sliders beside it. It gets its size from the layout, and bui-go clips the effect to its bounds. The same approach works for a live texture preview, a waveform or a heat map.
+The fireball is a widget, just like the sliders beside it. It gets its size from the layout, and Rasm clips the effect to its bounds. The same approach works for a live texture preview, a waveform or a heat map.
 
 Go values feed directly into GLSL uniforms, so the flame can change color without recompiling the shader. An optional Go function can draw the same effect in software.
 
@@ -69,7 +69,7 @@ Go values feed directly into GLSL uniforms, so the flame can change color withou
 </div>
 <div class="window">
 
-<div class="bar">Fireball <a href="https://github.com/emad-elsaid/bui-go/tree/main/docs/examples/fireball">View Go source →</a></div>
+<div class="bar">Fireball <a href="https://github.com/emad-elsaid/rasm/tree/main/docs/examples/fireball">View Go source →</a></div>
 
 <DemoFrame name="fireball" title="Animated fireball with flame and light controls" />
 
@@ -87,7 +87,7 @@ This is a complete desktop app. The button’s click handler is an ordinary Go f
 
 When a panel is useful in two places, write a function that returns it. You get typed arguments, editor support and the same refactoring tools you use for the rest of your code.
 
-[Install bui-go →](/guide/installation) · [Build a to-do app →](/guide/first-app)
+[Install Rasm →](/guide/installation) · [Build a to-do app →](/guide/first-app)
 
 </div>
 <div class="window">
@@ -101,14 +101,14 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 func main() {
     app := app.NewApp("Hello",
-        label.New("Hello, BUI", label.Opt{}),
+        label.New("Hello, Rasm", label.Opt{}),
         button.New("Click me", button.Opt{
             OnClick: func() { fmt.Println("clicked") },
         }),
@@ -168,7 +168,7 @@ func main() {
 
 When a slider changes the color of a preview, the file browser beside it can stay untouched. The software renderer tracks which regions need repainting, so a small change doesn’t have to redraw the whole window.
 
-bui-go grew out of [BUI](https://github.com/ppmpreetham/BUI) and Blender. It’s developed independently under GPL-3.0-or-later.
+Rasm grew out of [BUI](https://github.com/ppmpreetham/BUI) and Blender. It’s developed independently under GPL-3.0-or-later.
 
 [Explore the architecture →](/guide/how-it-fits)
 

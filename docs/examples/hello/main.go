@@ -6,10 +6,10 @@ package main
 import (
 	"fmt"
 
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 func main() {
@@ -18,7 +18,7 @@ func main() {
 		Padding: new(18),
 		Spacing: new(12),
 	},
-		label.New("Hello, BUI", label.Opt{Bold: true}),
+		label.New("Hello, Rasm", label.Opt{Bold: true}),
 		button.New("Click me", button.Opt{OnClick: func() { fmt.Println("clicked") }}),
 	)
 	// #endregion hello

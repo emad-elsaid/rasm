@@ -1,8 +1,8 @@
 {
-  "name": "bui-go-docs",
+  "name": "rasm-docs",
   "version": "1.0.0",
   "private": true,
-  "description": "Documentation for bui-go",
+  "description": "Documentation for Rasm",
   "type": "module",
   "scripts": {
     "dev": "vitepress dev .",

@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package list
+
+import (
+	"github.com/emad-elsaid/rasm"
+)
+
+// Opt configures a list widget.
+type Opt struct {
+	rasm.Opt
+	Rows     int      // visible rows; 0 uses 5
+	Icons    []string // parallel to the items
+	OnChange func(index int)
+	OnRename func(index int, name string)
+}

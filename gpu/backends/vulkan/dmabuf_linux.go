@@ -17,7 +17,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
+	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
 // DRM fourcc codes of the little-endian BGRA byte order the target renders.

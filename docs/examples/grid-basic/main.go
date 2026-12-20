@@ -4,9 +4,9 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/gridview"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/gridview"
 )
 
 func main() {
@@ -18,9 +18,9 @@ func main() {
 	// #region grid-basic
 	grid := gridview.New([]gridview.GridItem{
 		{Label: "Material", Icon: "MATERIAL"},
-		{Label: "Red", Color: &kit.Color{0.9, 0.2, 0.2, 1}},
-		{Label: "Green", Color: &kit.Color{0.2, 0.9, 0.2, 1}},
-		{Label: "Blue", Color: &kit.Color{0.2, 0.3, 0.9, 1}},
+		{Label: "Red", Color: &rasm.Color{0.9, 0.2, 0.2, 1}},
+		{Label: "Green", Color: &rasm.Color{0.2, 0.9, 0.2, 1}},
+		{Label: "Blue", Color: &rasm.Color{0.2, 0.3, 0.9, 1}},
 	}, 0, gridview.Opt{Tile: 3, Rows: 2})
 	// #endregion grid-basic
 	example.Show("grid-basic", 380, 280, grid)
@@ -30,9 +30,9 @@ func alternate() {
 	// #region grid-basic-alternate
 	grid := gridview.New([]gridview.GridItem{
 		{Label: "Wood", Icon: "MATERIAL"},
-		{Label: "Gold", Color: &kit.Color{0.9, 0.65, 0.1, 1}},
-		{Label: "Ocean", Color: &kit.Color{0.1, 0.35, 0.8, 1}},
-		{Label: "Leaf", Color: &kit.Color{0.2, 0.65, 0.25, 1}},
+		{Label: "Gold", Color: &rasm.Color{0.9, 0.65, 0.1, 1}},
+		{Label: "Ocean", Color: &rasm.Color{0.1, 0.35, 0.8, 1}},
+		{Label: "Leaf", Color: &rasm.Color{0.2, 0.65, 0.25, 1}},
 	}, 2, gridview.Opt{Tile: 3.5, Rows: 2.5})
 	// #endregion grid-basic-alternate
 	example.Show("grid-basic-alternate", 400, 300, grid)

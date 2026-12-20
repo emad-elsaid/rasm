@@ -10,7 +10,7 @@ Component references and runnable examples:
 - [Menu separator](/components/menu-separator)
 - [Context menu](/components/context-menu)
 
-The `kit/widgets/menu` package builds popup items and wires callbacks. A `MenuItem`
+The `widgets/menu` package builds popup items and wires callbacks. A `MenuItem`
 can set `Text`, `Icon`, `Shortcut`, `Description`, `Checked`, `Disabled`,
 `Sub`, `OnClick`, `Data`, or `Ref`. `Checked` is a `*bool`: nil omits the
 checkbox. `Data` is passed to an owner's `PopupPick`; `Ref` is delivered as
@@ -31,8 +31,8 @@ Use a root key handler when the shortcut should also work during text entry:
 
 ```go
 a.Root.SetEvents(true)
-kit.On(a.Root, kit.Handlers{Key: func(_ kit.Widget, _, key string, mods int) {
-    if kit.ComboMatches("ctrl+shift+p", mods, key) {
+rasm.On(a.Root, rasm.Handlers{Key: func(_ rasm.Widget, _, key string, mods int) {
+    if rasm.ComboMatches("ctrl+shift+p", mods, key) {
         a.Ctx.KeyTaken()
         menu.OpenPalette(a.Ctx, []menu.MenuItem{
             {Text: "New document", OnClick: newDocument},

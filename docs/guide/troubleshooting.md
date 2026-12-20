@@ -12,7 +12,7 @@ if err != nil {
 defer win.Free()
 ```
 
-Set `DISPLAY`, start a Wayland session, import the `kit/host` bundle, or use
+Set `DISPLAY`, start a Wayland session, import the `host` bundle, or use
 headless rendering (`App.RenderRaster` / `Context.Render`). `host.Supported()` is
 still the cheap pre-check.
 
@@ -39,8 +39,8 @@ still the cheap pre-check.
 The unit depends on DPI and scale:
 
 ```go
-kit.SetScale(1.0)
-unit := kit.Unit()
+rasm.SetScale(1.0)
+unit := rasm.Unit()
 ```
 
 Use widget units for `Rows`, `Height`, `Tile` and `Size`; use pixels only for
@@ -55,8 +55,8 @@ explicit `Padding` and `Spacing`.
 
 ## Text is missing or the wrong size
 
-- `kit.SetFont("")` restores the default family.
-- `kit.SetFontSize` is clamped to `6..48`.
+- `rasm.SetFont("")` restores the default family.
+- `rasm.SetFontSize` is clamped to `6..48`.
 - Missing glyphs fall back through registered and system fonts; an absent font
   file is not an error.
 - Changing font or scale resets measurements; force a reload by creating the
@@ -72,7 +72,7 @@ explicit `Padding` and `Spacing`.
 
 ## Video is black
 
-If `node.Video().State()` is `kit.VideoError`, inspect
+If `node.Video().State()` is `rasm.VideoError`, inspect
 `node.Video().Err()`. Check that the source is a non-fragmented H.264 MP4
 and that the reader is still open and supports seeking from both ends.
 
@@ -83,7 +83,7 @@ settings with `t.Cleanup`. To check for leaked state, run each test twice
 in the same process:
 
 ```bash
-go test -count=2 ./kit
+go test -count=2 .
 ```
 
 `-count=1` bypasses the test cache but does not isolate tests in a package.
@@ -97,7 +97,7 @@ npm run build
 ```
 
 - Dead links fail the build; add the page or fix the path.
-- The VitePress `base` is `/bui-go/`; change it in
+- The VitePress `base` is `/rasm/`; change it in
   `docs/.vitepress/config.mjs` if you deploy elsewhere.
 - Node and npm are only needed for the docs.
 
@@ -106,6 +106,6 @@ npm run build
 Read the closest demo under `cmd/`, then the package doc:
 
 ```bash
-go doc ./kit/app
-go doc ./kit
+go doc ./app
+go doc .
 ```

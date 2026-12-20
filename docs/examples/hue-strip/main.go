@@ -4,16 +4,16 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/huestrip"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/huestrip"
 )
 
 func main() {
 	// #region hue-strip
 	color := example.NewHSV(0.35, 1, 1)
 	strip := huestrip.New(color)
-	strip.SetGeometry(kit.Geom{Reqh: 40})
+	strip.SetGeometry(rasm.Geom{Reqh: 40})
 	values := color.Readout(strip)
 	// #endregion hue-strip
 	example.Show("hue-strip", 480, 140, strip, values)

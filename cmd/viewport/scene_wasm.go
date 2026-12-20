@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"syscall/js"
 
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/gpu/backends/webgl"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/backends/webgl"
 )
 
 type scene struct {
@@ -20,7 +20,7 @@ type scene struct {
 }
 
 func newScene(ctx gpu.Context) (renderer, error) {
- gl:=ctx.(*webgl.Context).GL()
+	gl := ctx.(*webgl.Context).GL()
 	s := &scene{gl: gl, program: gl.Call("createProgram")}
 	if err := s.link(); err != nil {
 		gl.Call("deleteProgram", s.program)
@@ -70,9 +70,9 @@ func (s *scene) close() {
 	s.gl.Call("deleteProgram", s.program)
 }
 
-func (s *scene) draw(ctx gpu.Context,cam camera) error {
- gl := s.gl
-w, h := ctx.Target().Size()
+func (s *scene) draw(ctx gpu.Context, cam camera) error {
+	gl := s.gl
+	w, h := ctx.Target().Size()
 	if s.width != w || s.height != h {
 		gl.Call("bindRenderbuffer", renderbuffer, s.depth)
 		gl.Call("renderbufferStorage", renderbuffer, gl.Get("DEPTH_COMPONENT16"), w, h)
@@ -86,7 +86,7 @@ w, h := ctx.Target().Size()
 	gl.Call("clearColor", .095, .115, .15, 1)
 	gl.Call("clear", 0x4100)
 	gl.Call("useProgram", s.program)
-	rot, scale := cam.rotation,cam.scale
+	rot, scale := cam.rotation, cam.scale
 	gl.Call("uniform4f", s.rotation, rot[0], rot[1], rot[2], rot[3])
 	gl.Call("uniform2f", s.scale, scale[0], scale[1])
 

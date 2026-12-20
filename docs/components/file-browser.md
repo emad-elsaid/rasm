@@ -1,6 +1,6 @@
 # FileBrowser
 
-`github.com/emad-elsaid/bui-go/kit/widgets/list` provides an in-place browser.
+`github.com/emad-elsaid/rasm/widgets/list` provides an in-place browser.
 
 ## Attributes
 
@@ -23,7 +23,7 @@
 
 Construct with `filebrowser.New(dir, filebrowser.Opt{...})`.
 For a modal dialog that opens its own window and pumps it, use
-`filebrowser.FileDialog` from `kit/widgets/filebrowser`.
+`filebrowser.FileDialog` from `widgets/filebrowser`.
 
 Use `browser.Dir()`, `browser.SetDir(path)`, `browser.File()`, `browser.SetFile(name)`,
 `browser.SetShowHidden(show)` and `browser.Refresh()` to control the listing.

@@ -4,7 +4,7 @@ import DemoFrame from '../.vitepress/theme/DemoFrame.vue'
 
 # Renderers
 
-The kit always draws through `gpu.Raster`. By default the raster fills pixels.
+Rasm always draws through `gpu.Raster`. By default the raster fills pixels.
 Attach a `gpu.Sink` and it emits an instance stream instead, which a backend
 consumes. Software stays the pixel reference for every other renderer.
 
@@ -14,7 +14,7 @@ consumes. Software stays the pixel reference for every other renderer.
 
 ```go
 r := gpu.NewRaster(480, 360)
-ctx := kit.NewContext(root)
+ctx := rasm.NewContext(root)
 defer ctx.Free()
 ctx.Render(r, 480, 360, true)
 ```
@@ -41,8 +41,8 @@ reset the camera, or click **Spin** to resume rotation.
 .viewport-demo iframe { height: clamp(300px, 48vw, 460px); }
 </style>
 
-The [viewport example](https://github.com/emad-elsaid/bui-go/tree/main/cmd/viewport)
-uses [`kit/widgets/viewport`](/guide/external-renderers) to embed a native renderer. The browser runs the Go widget
+The [viewport example](https://github.com/emad-elsaid/rasm/tree/main/cmd/viewport)
+uses [`widgets/viewport`](/guide/external-renderers) to embed a native renderer. The browser runs the Go widget
 through WebAssembly and WebGL. Run `go run ./cmd/viewport` on a desktop
 with GPU acceleration. The host selects Vulkan or OpenGL ES on Linux,
 Direct3D 11 on Windows, or Metal on macOS. All versions share the mesh,
@@ -60,7 +60,7 @@ supplies `render` using the active backend's native bindings.
 ```go
 view := viewport.New(viewport.Opt{
     Render: render,
-    Fallback: func(rd *kit.Renderer, r kit.Rect, err error) {
+    Fallback: func(rd *rasm.Renderer, r rasm.Rect, err error) {
         rd.Fill(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()), [4]uint8{40, 40, 40, 255})
     },
 })
@@ -99,13 +99,13 @@ func clearBlue(ctx gpu.Context) error {
 
 Use the presenter's owning goroutine. Never submit or release borrowed handles.
 An external renderer can record several passes in one callback using its own
-depth buffers, textures and pipelines. Write the final pass into BUI's target.
-Set all required graphics state on entry; BUI restores the state it needs
+depth buffers, textures and pipelines. Write the final pass into Rasm's target.
+Set all required graphics state on entry; Rasm restores the state it needs
 for composition. Do not assume bindings survive between callbacks.
 
 Vulkan requests API 1.3. Use `InstanceProcAddr` for instance and physical-device
 commands and `ProcAddr` for device commands. `EnabledExtensions()` returns
-separate instance and device lists. BUI enables no optional core features
+separate instance and device lists. Rasm enables no optional core features
 or feature chains. Physical-device support
 alone does not mean a feature is enabled on this device.
 
@@ -146,7 +146,7 @@ func own(d gpu.Device, release func()) func() {
 ```
 
 `OnClose` runs remaining callbacks once in reverse registration order after
-queued retirements and before BUI releases live targets and the device.
+queued retirements and before Rasm releases live targets and the device.
 Unregistering is idempotent. Registrations after shutdown starts are ignored.
 Use callbacks only for cleanup, including clearing stale device references.
 GLES makes its widget context current when available; skip native deletes if
@@ -167,7 +167,7 @@ An unexpected fallback can close the device before the widget is destroyed.
   `AtlasBytes` for resident glyph pages and `MaxTextures` per texture cache.
   The atlas keeps at least one valid page and falls back to whole-run masks.
 - `ImageCache.SetBudget` sets the eviction threshold in bytes. Set
-  `kit.Video.FrameBudget` before loading to bound RGBA conversion per frame.
+  `rasm.Video.FrameBudget` before loading to bound RGBA conversion per frame.
 
 ```go
 src := gpu.NewRaster(480, 360)
@@ -203,7 +203,7 @@ void main() {
     color = vec4(red, 0.0, 0.0, 1.0);
 }`
 
-func drawTint(rd *kit.Renderer, rect kit.Rect, red float64) error {
+func drawTint(rd *rasm.Renderer, rect rasm.Rect, red float64) error {
     return rd.Shader(rect, tint, gpu.Uniforms{"red": red},
         func(dst []byte, w, h int) {
             for i := range w * h {
@@ -313,17 +313,17 @@ input, or guarantee device-specific replay parity.
 
 | Variable | Values | Effect |
 |---|---|---|
-| `BUI_HOST` | `auto`, `wayland`, `x11`, `xlib`, `headless` | Force the host whose renderer plan is used; `auto` is the default |
-| `BUI_GPU` | `auto`, `vulkan`, `vk`, `gl`, `webgl`, `software` | Force a presenter; `auto` walks the host priority |
-| `BUI_UI_SCALE` | positive float | X11/Wayland UI scale; overrides the display DPI |
-| `BUI_X11_DEBUG` | any non-empty value | Print X11 setup, presenter and loop diagnostics to stderr |
-| `BUI_WAYLAND_DEBUG` | any non-empty value | Print Wayland protocol and setup diagnostics to stderr |
-| `BUI_WAYLAND_DMABUF` | `0` | Disable Wayland Vulkan zero-copy (dmabuf); present through readback |
-| `BUI_HOST_DEBUG` | any non-empty value | On Linux, print the selected host and mode when the window factory runs |
+| `RASM_HOST` | `auto`, `wayland`, `x11`, `xlib`, `headless` | Force the host whose renderer plan is used; `auto` is the default |
+| `RASM_GPU` | `auto`, `vulkan`, `vk`, `gl`, `webgl`, `software` | Force a presenter; `auto` walks the host priority |
+| `RASM_UI_SCALE` | positive float | X11/Wayland UI scale; overrides the display DPI |
+| `RASM_X11_DEBUG` | any non-empty value | Print X11 setup, presenter and loop diagnostics to stderr |
+| `RASM_WAYLAND_DEBUG` | any non-empty value | Print Wayland protocol and setup diagnostics to stderr |
+| `RASM_WAYLAND_DMABUF` | `0` | Disable Wayland Vulkan zero-copy (dmabuf); present through readback |
+| `RASM_HOST_DEBUG` | any non-empty value | On Linux, print the selected host and mode when the window factory runs |
 
-`BUI_GPU` is trimmed and lowercased; `vk` is Vulkan, `cpu`/`raster` are
+`RASM_GPU` is trimmed and lowercased; `vk` is Vulkan, `cpu`/`raster` are
 software, `gles`/`egl` are GL and `webgl2` is WebGL. The host is resolved first,
-so `BUI_HOST` decides which candidates exist before `BUI_GPU` is read. With
+so `RASM_HOST` decides which candidates exist before `RASM_GPU` is read. With
 `auto`, X11 tries Vulkan, GL and software; Wayland tries Vulkan and software;
 the browser tries WebGL and software; headless is software. A forced renderer is
 planned alone and fails with a clear error when unavailable; only `auto` falls
@@ -332,7 +332,7 @@ through the candidates.
 Native hosts attach the automatic plan on their own. `SetGPU(false)` forces one
 window to software, and `SetGPU(true)` re-arms the automatic plan unless a
 renderer was forced. The X11 and Wayland windows expose `SetRenderer`,
-`RendererName`, `GPU` and `GPUErr`; `kit/host` exposes `SetRenderer`,
+`RendererName`, `GPU` and `GPUErr`; `host` exposes `SetRenderer`,
 `RendererName`, `RendererCandidates` and `Selected`. `host.SetRenderer`
 validates against the current host up front and returns
 `selection.ErrRendererUnavailable`, `selection.ErrRendererUnsupported` or
@@ -360,18 +360,18 @@ selection before any window exists, and attaching can still walk to the next
 candidate or fall back to software.
 
 `host.RendererName()` and `host.RendererCandidates()` are shortcuts for the
-resolved host. A `kit.HostWindow` reports what actually attached with
+resolved host. A `rasm.HostWindow` reports what actually attached with
 `win.RendererName()` and `win.GPUErr()`; `GPUErr` is the last
-attach or present failure before the fallback. On Linux, `BUI_HOST_DEBUG=1`
+attach or present failure before the fallback. On Linux, `RASM_HOST_DEBUG=1`
 prints the host and mode when the window factory resolves the host, while
-`BUI_X11_DEBUG`/`BUI_WAYLAND_DEBUG` include presenter diagnostics.
+`RASM_X11_DEBUG`/`RASM_WAYLAND_DEBUG` include presenter diagnostics.
 
 ```bash
-BUI_HOST_DEBUG=1 go run ./cmd/demo -mode ui
-# bui host: wayland (auto)
+RASM_HOST_DEBUG=1 go run ./cmd/demo -mode ui
+# rasm host: wayland (auto)
 ```
 
-`BUI_GPU=software` is the deterministic opt-out for tests and pixel
+`RASM_GPU=software` is the deterministic opt-out for tests and pixel
 comparisons: the host keeps the software raster and never attempts an attach.
 
 ## Recording
@@ -409,7 +409,7 @@ if err != nil {
 defer b.Close()
 
 src := gpu.NewRaster(480, 360)
-src.SetFont(kit.FontFamily(), 0)
+src.SetFont(rasm.FontFamily(), 0)
 src.AttachSink(b.Sink())
 ctx.Render(src, 480, 360, true)
 ```
@@ -422,7 +422,7 @@ so nothing else may resize that canvas.
 
 The browser host owns this path when the plan selects WebGL: it builds the
 backend with `webgl.NewFromElement(canvas)` and attaches its sink to the window
-raster. `BUI_GPU=software` or a failed attach leaves the host on the Canvas2D
+raster. `RASM_GPU=software` or a failed attach leaves the host on the Canvas2D
 `ImageData` presenter, with the failure in `GPUErr`.
 
 Implemented callbacks: triangles in one interleaved buffer with premultiplied
@@ -459,7 +459,7 @@ if err != nil {
 defer b.Close()
 
 src := gpu.NewRaster(480, 360)
-src.SetFont(kit.FontFamily(), 0)
+src.SetFont(rasm.FontFamily(), 0)
 src.AttachSink(b.Sink())
 ctx.Render(src, 480, 360, true)
 
@@ -480,7 +480,7 @@ target; `Present()` draws that texture to the window with a full-screen quad
 and calls `eglSwapBuffers`. `Detach()` returns to offscreen rendering, and
 `ReadSurfacePixels` reads the window's back buffer.
 
-`kit/host/x11` drives this path when the renderer plan reaches GL (default
+`host/x11` drives this path when the renderer plan reaches GL (default
 after Vulkan) or the window forces it with `SetRenderer("gl")`.
 Software stays the fallback. Text comes from the per-glyph
 atlas: `TextRun.Glyphs()` crops each glyph's coverage at its actual pen phase,
@@ -516,7 +516,7 @@ if err != nil {
 defer b.Close()
 
 src := gpu.NewRaster(480, 360)
-src.SetFont(kit.FontFamily(), 0)
+src.SetFont(rasm.FontFamily(), 0)
 src.AttachSink(b.Sink())
 ctx.Render(src, 480, 360, true)
 
@@ -546,8 +546,8 @@ Presentation is full-surface here too: damage gates frame rendering, and
 `Present` copies the complete offscreen image into the swapchain. There is no
 damage-preserving swapchain path.
 
-`kit/host/x11` walks to it first in the automatic plan; force it with
-`BUI_GPU=vulkan` or `SetRenderer("vulkan")`. Attach failures walk to the next
+`host/x11` walks to it first in the automatic plan; force it with
+`RASM_GPU=vulkan` or `SetRenderer("vulkan")`. Attach failures walk to the next
 candidate, then software; present failures detach the sink and drop straight to
 software. Draws batch by texture and scissor; `Config.VertexBytes` presizes the
 mapped vertex buffer and sets its minimum size. By default the first nonempty
@@ -569,17 +569,17 @@ true. `Info` reports the device, API and driver versions, queue family,
 
 Vulkan on Wayland presents zero-copy when it can and falls back automatically:
 zero-copy dmabuf (`zwp_linux_dmabuf_v1`), then Vulkan readback, then software.
-`kit/host/wayland` renders the stream into exported dmabuf images
+`host/wayland` renders the stream into exported dmabuf images
 (`NewDmabufImages`, `UseDmabufImage`; `EndFrame` waits on the fence) and
 attaches them as `wl_buffer`s; the readback fallback renders into the headless
 target and calls `ReadFrame` directly into the acquired `wl_shm` buffer.
 The first frame waits up to 3 seconds for compositor approval before falling back
 to readback. Late approval enables zero-copy on the next frame.
-`BUI_WAYLAND_DMABUF=0` forces readback; `Window.GPUZeroCopy()` and
-`Window.GPUInfo()` (also logged with `BUI_WAYLAND_DEBUG`) report the choice,
+`RASM_WAYLAND_DMABUF=0` forces readback; `Window.GPUZeroCopy()` and
+`Window.GPUInfo()` (also logged with `RASM_WAYLAND_DEBUG`) report the choice,
 modifier and device match. Negotiation and limits are in
 [Hosts](/guide/hosts). Vulkan is first in the wayland plan; force it with
-`BUI_GPU=vulkan` or `BUI_GPU=vk`. The host draws full frames while the sink is
+`RASM_GPU=vulkan` or `RASM_GPU=vk`. The host draws full frames while the sink is
 attached and stays on software after any attach/present failure. Transparent
 Wayland windows keep it (premultiplied `0xAARRGGBB`); X11 transparent windows
 stay software. `TestWindow_Vulkan/WaylandVulkanLive` checks the readback path,
@@ -594,16 +594,16 @@ swapchain and the software fallback.
 
 | Renderer | Automatic priority | When to use | Force | Build |
 |---|---|---|---|---|
-| software | fallback on every host | tests, reference pixels, deterministic output | `BUI_GPU=software` (opt-out) | any |
+| software | fallback on every host | tests, reference pixels, deterministic output | `RASM_GPU=software` (opt-out) | any |
 | recording | never selected by a host | inspect the stream, prove a sink | attach manually | any |
-| WebGL | browser first, before software | browser canvas | `BUI_GPU=webgl` (browser only) | `js/wasm` |
-| native GL | X11 after Vulkan, before software | EGL/GLES2 on X11 | `BUI_GPU=gl` (X11 only) | `linux` |
-| Direct3D 11 | Win32 first, before GDI | DXGI swap chain or offscreen BGRA texture | `BUI_GPU=d3d11` | `windows` |
-| Vulkan | X11 first; Wayland first | Vulkan 1.3 swapchain, dmabuf zero-copy or readback | `BUI_GPU=vulkan`/`vk` | `linux` |
+| WebGL | browser first, before software | browser canvas | `RASM_GPU=webgl` (browser only) | `js/wasm` |
+| native GL | X11 after Vulkan, before software | EGL/GLES2 on X11 | `RASM_GPU=gl` (X11 only) | `linux` |
+| Direct3D 11 | Win32 first, before GDI | DXGI swap chain or offscreen BGRA texture | `RASM_GPU=d3d11` | `windows` |
+| Vulkan | X11 first; Wayland first | Vulkan 1.3 swapchain, dmabuf zero-copy or readback | `RASM_GPU=vulkan`/`vk` | `linux` |
 
 Host selection runs first: `auto` uses only the renderers
 `selection.SupportedRenderers(host)` allows, then filters them by the
-`Available` probe. `BUI_GPU` or `host.SetRenderer` replaces that priority with
+`Available` probe. `RASM_GPU` or `host.SetRenderer` replaces that priority with
 one renderer; an unavailable or unsupported forced renderer is an error, not a
 fallback. Software remains the authority: a GPU presenter is accepted by parity
 tests against the software raster, not by matching a driver's output.
@@ -611,5 +611,5 @@ tests against the software raster, not by matching a driver's output.
 ## Next
 
 - [Hosts](/guide/hosts)
-- [Raw kit and gpu](/guide/raw-kit)
+- [Raw Rasm and gpu](/guide/raw-rasm)
 - [Architecture](/guide/architecture)

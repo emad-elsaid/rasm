@@ -10,68 +10,68 @@ import (
 	"os"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/anim"
-	"github.com/emad-elsaid/bui-go/kit/widgets/area"
-	"github.com/emad-elsaid/bui-go/kit/widgets/box"
-	buttonw "github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
-	"github.com/emad-elsaid/bui-go/kit/widgets/colorramp"
-	columnw "github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/curvemapping"
-	"github.com/emad-elsaid/bui-go/kit/widgets/dropdown"
-	"github.com/emad-elsaid/bui-go/kit/widgets/enum"
-	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
-	"github.com/emad-elsaid/bui-go/kit/widgets/graphnode"
-	gridw "github.com/emad-elsaid/bui-go/kit/widgets/grid"
-	"github.com/emad-elsaid/bui-go/kit/widgets/gridview"
-	"github.com/emad-elsaid/bui-go/kit/widgets/histogram"
-	"github.com/emad-elsaid/bui-go/kit/widgets/idselector"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	listw "github.com/emad-elsaid/bui-go/kit/widgets/list"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menubar"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menubutton"
-	"github.com/emad-elsaid/bui-go/kit/widgets/meter"
-	"github.com/emad-elsaid/bui-go/kit/widgets/nodeeditor"
-	"github.com/emad-elsaid/bui-go/kit/widgets/normal"
-	"github.com/emad-elsaid/bui-go/kit/widgets/number"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-	"github.com/emad-elsaid/bui-go/kit/widgets/pathfield"
-	"github.com/emad-elsaid/bui-go/kit/widgets/pie"
-	popoverw "github.com/emad-elsaid/bui-go/kit/widgets/popover"
-	progressw "github.com/emad-elsaid/bui-go/kit/widgets/progress"
-	"github.com/emad-elsaid/bui-go/kit/widgets/row"
-	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
-	scrollw "github.com/emad-elsaid/bui-go/kit/widgets/scroll"
-	"github.com/emad-elsaid/bui-go/kit/widgets/scrollbar"
-	"github.com/emad-elsaid/bui-go/kit/widgets/separator"
-	sidebarw "github.com/emad-elsaid/bui-go/kit/widgets/sidebar"
-	"github.com/emad-elsaid/bui-go/kit/widgets/slider"
-	splitw "github.com/emad-elsaid/bui-go/kit/widgets/split"
-	"github.com/emad-elsaid/bui-go/kit/widgets/swatch"
-	"github.com/emad-elsaid/bui-go/kit/widgets/tabs"
-	treew "github.com/emad-elsaid/bui-go/kit/widgets/tree"
-	"github.com/emad-elsaid/bui-go/kit/widgets/vectorfield"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/anim"
+	"github.com/emad-elsaid/rasm/widgets/area"
+	"github.com/emad-elsaid/rasm/widgets/box"
+	buttonw "github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
+	"github.com/emad-elsaid/rasm/widgets/colorramp"
+	columnw "github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/curvemapping"
+	"github.com/emad-elsaid/rasm/widgets/dropdown"
+	"github.com/emad-elsaid/rasm/widgets/enum"
+	"github.com/emad-elsaid/rasm/widgets/filebrowser"
+	"github.com/emad-elsaid/rasm/widgets/graphnode"
+	gridw "github.com/emad-elsaid/rasm/widgets/grid"
+	"github.com/emad-elsaid/rasm/widgets/gridview"
+	"github.com/emad-elsaid/rasm/widgets/histogram"
+	"github.com/emad-elsaid/rasm/widgets/idselector"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	listw "github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/menubar"
+	"github.com/emad-elsaid/rasm/widgets/menubutton"
+	"github.com/emad-elsaid/rasm/widgets/meter"
+	"github.com/emad-elsaid/rasm/widgets/nodeeditor"
+	"github.com/emad-elsaid/rasm/widgets/normal"
+	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/panel"
+	"github.com/emad-elsaid/rasm/widgets/pathfield"
+	"github.com/emad-elsaid/rasm/widgets/pie"
+	popoverw "github.com/emad-elsaid/rasm/widgets/popover"
+	progressw "github.com/emad-elsaid/rasm/widgets/progress"
+	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/screen"
+	scrollw "github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/widgets/scrollbar"
+	"github.com/emad-elsaid/rasm/widgets/separator"
+	sidebarw "github.com/emad-elsaid/rasm/widgets/sidebar"
+	"github.com/emad-elsaid/rasm/widgets/slider"
+	splitw "github.com/emad-elsaid/rasm/widgets/split"
+	"github.com/emad-elsaid/rasm/widgets/swatch"
+	"github.com/emad-elsaid/rasm/widgets/tabs"
+	treew "github.com/emad-elsaid/rasm/widgets/tree"
+	"github.com/emad-elsaid/rasm/widgets/vectorfield"
 )
 
-func tweenValue(from, to float64, transition map[string]any) kit.Opt {
-	return kit.Opt{
-		Initial:    map[int]any{kit.PropFactor: from},
-		Animate:    map[int]any{kit.PropFactor: to},
+func tweenValue(from, to float64, transition map[string]any) rasm.Opt {
+	return rasm.Opt{
+		Initial:    map[int]any{rasm.PropFactor: from},
+		Animate:    map[int]any{rasm.PropFactor: to},
 		Transition: transition,
 	}
 }
 
-func tweenColor(from, to string, transition map[string]any) kit.Opt {
-	return kit.Opt{
+func tweenColor(from, to string, transition map[string]any) rasm.Opt {
+	return rasm.Opt{
 		Initial:    map[int]any{anim.PropColor: from},
 		Animate:    map[int]any{anim.PropColor: to},
 		Transition: transition,
 	}
 }
 
-func (d *demo) feedbackPage() kit.Widget {
+func (d *demo) feedbackPage() rasm.Widget {
 	progress := section(
 		"Progress",
 		"Value is clamped to 0..1; Text is optional. The last bar is a value tween from the motion engine.",
@@ -110,17 +110,17 @@ func (d *demo) feedbackPage() kit.Widget {
 	return page("Bars, gauges and the small feedback primitives.", progress, meters, bars)
 }
 
-func (d *demo) dataPage() kit.Widget {
+func (d *demo) dataPage() rasm.Widget {
 	listPanel := d.listSection()
 
 	treePanel := d.treeSection()
 
 	grid := gridview.New([]gridview.GridItem{
 		{Label: "Material", Icon: "MATERIAL"},
-		{Label: "Red", Color: new(kit.Color3(0.9, 0.2, 0.2))},
-		{Label: "Green", Color: new(kit.Color3(0.2, 0.9, 0.3))},
-		{Label: "Blue", Color: new(kit.Color3(0.2, 0.35, 0.95))},
-		{Label: "Orange", Color: new(kit.Color3(0.95, 0.55, 0.1))},
+		{Label: "Red", Color: new(rasm.Color3(0.9, 0.2, 0.2))},
+		{Label: "Green", Color: new(rasm.Color3(0.2, 0.9, 0.3))},
+		{Label: "Blue", Color: new(rasm.Color3(0.2, 0.35, 0.95))},
+		{Label: "Orange", Color: new(rasm.Color3(0.95, 0.55, 0.1))},
 		{Label: "Image", Icon: "IMAGE_DATA"},
 	}, 0, gridview.Opt{
 		Tile: 3,
@@ -146,7 +146,7 @@ func (d *demo) dataPage() kit.Widget {
 	return page("Indexed views over your own slices and the file system.", views)
 }
 
-func (d *demo) listSection() kit.Widget {
+func (d *demo) listSection() rasm.Widget {
 	var list *listw.List
 	list = listw.New([]string{"Cube", "Camera", "Light", "Mesh", "Empty", "Armature"}, 0, listw.Opt{
 		Rows:  6,
@@ -185,7 +185,7 @@ func (d *demo) listSection() kit.Widget {
 	return listPanel
 }
 
-func (d *demo) treeSection() kit.Widget {
+func (d *demo) treeSection() rasm.Widget {
 	tree := treew.New([]*treew.TreeItem{
 		treew.Item("Scene", treew.TreeItemOpts{Icon: "SCENE_DATA", Data: "scene"},
 			treew.Item("Cube", treew.TreeItemOpts{Icon: "MESH_CUBE"}),
@@ -211,7 +211,7 @@ func (d *demo) treeSection() kit.Widget {
 	return treePanel
 }
 
-func (d *demo) browserSection() kit.Widget {
+func (d *demo) browserSection() rasm.Widget {
 	home, _ := os.UserHomeDir()
 	browser := filebrowser.New(home, filebrowser.Opt{
 		Mode:    filebrowser.FBModeOpen,
@@ -232,7 +232,7 @@ func (d *demo) browserSection() kit.Widget {
 }
 
 //go:fix inline
-func (d *demo) editorsPage() kit.Widget {
+func (d *demo) editorsPage() rasm.Widget {
 	graph := d.nodeGraph()
 
 	rampPanel, curvePanel := d.colorEditors()
@@ -279,7 +279,7 @@ func (d *demo) editorsPage() kit.Widget {
 	return page("Blender's data editors and composite templates, all interactive.", graph, grid, templates)
 }
 
-func (d *demo) nodeGraph() kit.Widget {
+func (d *demo) nodeGraph() rasm.Widget {
 	tools := graphnode.New("Inspector", graphnode.Opt{
 		Location: [2]float64{-460, 20},
 		Body:     d.inspectorButton("Open inspector"),
@@ -329,12 +329,12 @@ func (d *demo) nodeGraph() kit.Widget {
 	return graph
 }
 
-func (d *demo) colorEditors() (kit.Widget, kit.Widget) {
+func (d *demo) colorEditors() (rasm.Widget, rasm.Widget) {
 	ramp := colorramp.New([]colorramp.ColorStop{
-		{Pos: 0, Color: kit.Color3(0.05, 0.05, 0.12)},
-		{Pos: 0.45, Color: kit.Color3(0.1, 0.5, 0.95)},
-		{Pos: 0.75, Color: kit.Color3(0.95, 0.4, 0.2)},
-		{Pos: 1, Color: kit.Color3(1, 0.95, 0.6)},
+		{Pos: 0, Color: rasm.Color3(0.05, 0.05, 0.12)},
+		{Pos: 0.45, Color: rasm.Color3(0.1, 0.5, 0.95)},
+		{Pos: 0.75, Color: rasm.Color3(0.95, 0.4, 0.2)},
+		{Pos: 1, Color: rasm.Color3(1, 0.95, 0.6)},
 	}, colorramp.Opt{
 		Interpolation: "Ease",
 		OnChange: func(stops []colorramp.ColorStop) {
@@ -360,10 +360,10 @@ func (d *demo) colorEditors() (kit.Widget, kit.Widget) {
 	return rampPanel, curvePanel
 }
 
-func (d *demo) motionPage() kit.Widget {
+func (d *demo) motionPage() rasm.Widget {
 	easePanel := easingBars()
 
-	colors := make([]kit.Widget, 0, 4)
+	colors := make([]rasm.Widget, 0, 4)
 
 	pairs := [][2]string{
 		{"#ff5a5f", "#2ec4b6"},
@@ -372,7 +372,7 @@ func (d *demo) motionPage() kit.Widget {
 		{"#8338ec", "#fb5607"},
 	}
 	for i, p := range pairs {
-		colors = append(colors, swatch.New("", kit.Color3(0.2, 0.2, 0.2), swatch.Opt{
+		colors = append(colors, swatch.New("", rasm.Color3(0.2, 0.2, 0.2), swatch.Opt{
 			Opt: tweenColor(p[0], p[1], map[string]any{
 				"duration": time.Duration(1200+250*i) * time.Millisecond,
 				"repeat":   -1,
@@ -385,9 +385,9 @@ func (d *demo) motionPage() kit.Widget {
 		drow(colors...),
 	)
 
-	wave := make([]kit.Widget, 0, 12)
+	wave := make([]rasm.Widget, 0, 12)
 	for i := range 12 {
-		wave = append(wave, swatch.New("", kit.Color3(0.2, 0.2, 0.25), swatch.Opt{
+		wave = append(wave, swatch.New("", rasm.Color3(0.2, 0.2, 0.25), swatch.Opt{
 			Opt: tweenColor("#313244", "#f5c2e7", map[string]any{
 				"duration": 600 * time.Millisecond,
 				"repeat":   -1,
@@ -403,14 +403,14 @@ func (d *demo) motionPage() kit.Widget {
 
 	controls := d.motionControls()
 
-	return page("Motion is a first-class property of the kit; tabs, panels and these bars share one clock.",
+	return page("Motion is a first-class property of Rasm; tabs, panels and these bars share one clock.",
 		easePanel, colorPanel, wavePanel, controls)
 }
 
-func easingBars() kit.Widget {
+func easingBars() rasm.Widget {
 	eases := []string{"linear", "easeIn", "easeOut", "easeInOut", "backOut", "elasticOut"}
 
-	bars := make([]kit.Widget, 0, len(eases))
+	bars := make([]rasm.Widget, 0, len(eases))
 	for _, name := range eases {
 		bars = append(bars, columnw.New(columnw.Opt{Spacing: new(4)},
 			label.New(name, label.Opt{Fixed: true, Muted: true}),
@@ -428,7 +428,7 @@ func easingBars() kit.Widget {
 	return easePanel
 }
 
-func (d *demo) motionControls() kit.Widget {
+func (d *demo) motionControls() rasm.Widget {
 	pulse := progressw.New(0, progressw.Opt{Text: "press replay"})
 	replay := func(ease string, spring bool) {
 		vars := anim.DefaultMotionVars()
@@ -440,7 +440,7 @@ func (d *demo) motionControls() kit.Widget {
 			vars.Duration = 800 * time.Millisecond
 		}
 		anim.Tween(pulse, []anim.Track{{
-			Prop: kit.PropFactor, N: 1, NKeys: 2, Values: []float32{0, 1},
+			Prop: rasm.PropFactor, N: 1, NKeys: 2, Values: []float32{0, 1},
 		}}, &vars).Release()
 	}
 	controls := section("Play it yourself", "These buttons start a one-shot tween on the bar above.",
@@ -479,8 +479,8 @@ func (d *demo) motionControls() kit.Widget {
 	return controls
 }
 
-func (d *demo) layoutPage() kit.Widget {
-	cells := make([]kit.Widget, 0, 6)
+func (d *demo) layoutPage() rasm.Widget {
+	cells := make([]rasm.Widget, 0, 6)
 	for i := range 6 {
 		cells = append(cells, box.New(box.Opt{Padding: 8},
 			label.New(fmt.Sprintf("cell %d", i+1), label.Opt{Muted: true})))
@@ -541,11 +541,11 @@ func (d *demo) layoutPage() kit.Widget {
 		grid, weights, splitPanel, scrollPanel, tabsPanel, panels)
 }
 
-func (d *demo) nestedTabs() kit.Widget {
+func (d *demo) nestedTabs() rasm.Widget {
 	pageA := columnw.New(columnw.Opt{}, label.New("Geometry page", label.Opt{Bold: true}),
 		buttonw.New("A button in a nested tab", buttonw.Opt{Fixed: true}))
 	pageB := columnw.New(columnw.Opt{}, label.New("Material page", label.Opt{Bold: true}),
-		swatch.New("Base color", kit.Color3(0.9, 0.4, 0.2), swatch.Opt{Fixed: true}))
+		swatch.New("Base color", rasm.Color3(0.9, 0.4, 0.2), swatch.Opt{Fixed: true}))
 	pageC := columnw.New(columnw.Opt{}, label.New("Physics page", label.Opt{Bold: true}),
 		checkbox.New("Enabled", true, checkbox.Opt{Fixed: true}))
 	nested := tabs.New([]tabs.Tab{
@@ -561,7 +561,7 @@ func (d *demo) nestedTabs() kit.Widget {
 	return tabsPanel
 }
 
-func (d *demo) menusPage() kit.Widget {
+func (d *demo) menusPage() rasm.Widget {
 	menusView := d.menuBar()
 
 	popover := popoverw.New("Settings", popoverw.Opt{Icon: "PREFERENCES"},
@@ -614,7 +614,7 @@ func (d *demo) menusPage() kit.Widget {
 	)
 }
 
-func (d *demo) menuBar() kit.Widget {
+func (d *demo) menuBar() rasm.Widget {
 	fileMenu := menubutton.New("File", []menu.MenuItem{
 		{
 			Text: "New", Icon: "FILE_NEW", Shortcut: "Ctrl N", Description: "New file",
@@ -648,7 +648,7 @@ func (d *demo) menuBar() kit.Widget {
 		{Text: "Locked", Disabled: true},
 	}, menubutton.Opt{})
 
-	bar := menubar.New(menubar.Opt{Right: []kit.Widget{
+	bar := menubar.New(menubar.Opt{Right: []rasm.Widget{
 		label.New("right side of the bar", label.Opt{Fixed: true, Muted: true}),
 	}}, fileMenu, editMenu)
 	menus := section(
@@ -660,12 +660,12 @@ func (d *demo) menuBar() kit.Widget {
 	return menus
 }
 
-func (d *demo) contextMenu() kit.Widget {
+func (d *demo) contextMenu() rasm.Widget {
 	ctxBox := box.New(box.Opt{Spacing: new(4), Padding: 10, Events: true},
 		label.New("Right-click me", label.Opt{Bold: true}),
 		label.New("A context menu from a raw press event.", label.Opt{Muted: true}),
 	)
-	kit.On(ctxBox, kit.Handlers{Press: func(_ kit.Widget, mods, button, x, y int) {
+	rasm.On(ctxBox, rasm.Handlers{Press: func(_ rasm.Widget, mods, button, x, y int) {
 		if button != 3 {
 			return
 		}
@@ -682,7 +682,7 @@ func (d *demo) contextMenu() kit.Widget {
 	return context
 }
 
-func (d *demo) screenPage() kit.Widget {
+func (d *demo) screenPage() rasm.Widget {
 	screenView := d.splitScreen()
 
 	tools := section("Area operations", "Areas split, dock and maximize from code; the layout text round-trips.",
@@ -725,7 +725,7 @@ func (d *demo) splitScreen() *screen.Screen {
 		label.New("(custom area body)", label.Opt{Muted: true}),
 		progressw.New(0.4, progressw.Opt{Text: "a widget in an area"}),
 	)
-	sidebar := sidebarw.New(sidebarw.Opt{}, []kit.Widget{
+	sidebar := sidebarw.New(sidebarw.Opt{}, []rasm.Widget{
 		panel.New("Transform", panel.Opt{Category: "Item"},
 			vectorfield.New("Location", []float64{0, 0, 0}, vectorfield.Opt{Axes: "XYZ"}),
 			vectorfield.New("Rotation", []float64{0, 0, 0}, vectorfield.Opt{Axes: "XYZ"}),
@@ -736,7 +736,7 @@ func (d *demo) splitScreen() *screen.Screen {
 		),
 	}...)
 	left := area.New("3D Viewport", viewport, area.Opt{
-		Header: []kit.Widget{
+		Header: []rasm.Widget{
 			label.New("View", label.Opt{}),
 			buttonw.New(
 				"Options",
@@ -745,7 +745,7 @@ func (d *demo) splitScreen() *screen.Screen {
 		},
 	})
 	right := area.New("Properties", sidebar, area.Opt{
-		Header: []kit.Widget{
+		Header: []rasm.Widget{
 			label.New("Properties", label.Opt{}),
 		},
 	})

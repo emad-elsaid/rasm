@@ -15,7 +15,7 @@ import (
 	"unsafe"
 
 	"github.com/ebitengine/purego"
-	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
+	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
 // newInstance creates the instance. wantSurface enables VK_KHR_surface and
@@ -36,8 +36,8 @@ func newInstance(a *api, wantSurface, validation bool) (instanceResult, error) {
 	useValidation := validation && hasLayer(a, "VK_LAYER_KHRONOS_validation")
 	useDebug := useValidation && has["VK_EXT_debug_utils"]
 
-	appName, _ := syscall.BytePtrFromString("bui-go")
-	engineName, _ := syscall.BytePtrFromString("bui-go vulkan")
+	appName, _ := syscall.BytePtrFromString("Rasm")
+	engineName, _ := syscall.BytePtrFromString("Rasm vulkan")
 	app := applicationInfo{
 		SType:              stApplicationInfo,
 		PApplicationName:   appName,

@@ -9,28 +9,28 @@ import (
 	"image/png"
 	"os"
 
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/colorramp"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/curvemapping"
-	"github.com/emad-elsaid/bui-go/kit/widgets/histogram"
-	"github.com/emad-elsaid/bui-go/kit/widgets/idselector"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
-	"github.com/emad-elsaid/bui-go/kit/widgets/normal"
-	"github.com/emad-elsaid/bui-go/kit/widgets/pathfield"
-	"github.com/emad-elsaid/bui-go/kit/widgets/row"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/widgets/colorramp"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/curvemapping"
+	"github.com/emad-elsaid/rasm/widgets/histogram"
+	"github.com/emad-elsaid/rasm/widgets/idselector"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/normal"
+	"github.com/emad-elsaid/rasm/widgets/pathfield"
+	"github.com/emad-elsaid/rasm/widgets/row"
 )
 
-func section(title string, child kit.Widget) *column.Column {
+func section(title string, child rasm.Widget) *column.Column {
 	return column.New(column.Opt{Spacing: new(4)},
 		label.New(title, label.Opt{}), child)
 }
 
 func main() {
 	const W, H = 900, 820
-	kit.SetAnimations(false)
+	rasm.SetAnimations(false)
 
 	bins := make([]float64, 0, 3*64)
 
@@ -58,7 +58,7 @@ func main() {
 		section("Path Field", pathfield.New("File", "/home/emad/scene.blend", pathfield.Opt{})),
 	)
 
-	ctx := kit.NewContext(root)
+	ctx := rasm.NewContext(root)
 	menu.Bind(ctx)
 	r := gpu.NewRaster(W, H)
 	regions := ctx.Render(r, W, H, true)

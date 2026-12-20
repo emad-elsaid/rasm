@@ -1,6 +1,6 @@
 # Eyedropper
 
-Start `eyedropper.New` as a modal tool on the window's `kit.Context`.
+Start `eyedropper.New` as a modal tool on the window's `rasm.Context`.
 The next press ends sampling. Only a press inside the raster reports RGB.
 
 ## Live example

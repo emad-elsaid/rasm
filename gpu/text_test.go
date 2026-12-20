@@ -212,7 +212,7 @@ func TestResolveFonts(t *testing.T) {
 		serif := writeFont(t, dir, "DejaVuSerif.ttf", data)
 		probe := writeFont(t, dir, "MyFont.ttf", data)
 		useFontDirs(t, dir)
-		t.Setenv("BUI_FONT", "")
+		t.Setenv("RASM_FONT", "")
 		flushFontCaches()
 
 		require.Equal(t, serif, resolveFonts("serif", 0)[0].path, "g_families serif")
@@ -425,17 +425,17 @@ func TestDefaultFont(t *testing.T) {
 		require.Equal(t, original, interFont().src[0])
 	})
 
-	t.Run("BUIFontOverridesDefaultFace", func(t *testing.T) {
+	t.Run("RasmFontOverridesDefaultFace", func(t *testing.T) {
 		data, err := DefaultFont()
 		require.NoError(t, err)
 		dir := t.TempDir()
 		path := writeFont(t, dir, "custom.ttf", data)
 		useFontDirs(t, dir)
-		t.Setenv("BUI_FONT", path)
+		t.Setenv("RASM_FONT", path)
 		flushFontCaches()
 
 		list := resolveFonts("", 0)
-		require.Len(t, list, 1, "BUI_FONT is the default face")
+		require.Len(t, list, 1, "RASM_FONT is the default face")
 		require.Equal(t, path, list[0].path)
 		require.Equal(t, path, resolveFonts("sans-serif", 0)[0].path)
 		require.Equal(t, path, resolveFonts("Inter", 0)[0].path)
@@ -443,10 +443,10 @@ func TestDefaultFont(t *testing.T) {
 		require.Empty(t, resolveFonts("serif", 0)[0].path, "serif is not fam 0")
 
 		bad := writeFont(t, dir, "bad.ttf", []byte("not a font"))
-		t.Setenv("BUI_FONT", bad)
+		t.Setenv("RASM_FONT", bad)
 		flushFontCaches()
 		list = resolveFonts("", 0)
-		require.Empty(t, list[0].path, "an unloadable BUI_FONT falls back to Inter")
+		require.Empty(t, list[0].path, "an unloadable RASM_FONT falls back to Inter")
 	})
 
 	t.Run("ExplicitFontPathFamily", func(t *testing.T) {
@@ -455,7 +455,7 @@ func TestDefaultFont(t *testing.T) {
 		dir := t.TempDir()
 		path := writeFont(t, dir, "explicit.ttf", data)
 		useFontDirs(t, dir)
-		t.Setenv("BUI_FONT", "")
+		t.Setenv("RASM_FONT", "")
 		flushFontCaches()
 
 		list := resolveFonts(path, 0)

@@ -1,6 +1,6 @@
 # ListView
 
-`github.com/emad-elsaid/bui-go/kit/widgets/list` provides an indexed list view.
+`github.com/emad-elsaid/rasm/widgets/list` provides an indexed list view.
 Value is an index; wheel scrolls, arrows select, double-click or `F2`
 renames.
 

@@ -13,18 +13,18 @@ import (
 	"os"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/widgets/area"
-	"github.com/emad-elsaid/bui-go/kit/widgets/areaheader"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
-	panelw "github.com/emad-elsaid/bui-go/kit/widgets/panel"
-	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
-	"github.com/emad-elsaid/bui-go/kit/widgets/separator"
-	sidebarw "github.com/emad-elsaid/bui-go/kit/widgets/sidebar"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
+	"github.com/emad-elsaid/rasm/host"
+	"github.com/emad-elsaid/rasm/widgets/area"
+	"github.com/emad-elsaid/rasm/widgets/areaheader"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/menu"
+	panelw "github.com/emad-elsaid/rasm/widgets/panel"
+	"github.com/emad-elsaid/rasm/widgets/screen"
+	"github.com/emad-elsaid/rasm/widgets/separator"
+	sidebarw "github.com/emad-elsaid/rasm/widgets/sidebar"
 )
 
 type scene struct {
@@ -126,10 +126,10 @@ func (s *scene) addSidebar() {
 	}
 }
 
-func rectOf(w kit.Widget) kit.Rect {
+func rectOf(w rasm.Widget) rasm.Rect {
 	n := w.BaseWidget()
 
-	return kit.R(n.X, n.Y, n.W, n.H)
+	return rasm.R(n.X, n.Y, n.W, n.H)
 }
 
 const W, H = 900, 560
@@ -142,10 +142,10 @@ func main() {
 }
 
 func run(timeout time.Duration, dump string) int {
-	kit.SetAnimations(false)
-	kit.SetScale(1)
+	rasm.SetAnimations(false)
+	rasm.SetScale(1)
 	s := buildScene()
-	ctx := kit.NewContext(s.screen)
+	ctx := rasm.NewContext(s.screen)
 	menu.Bind(ctx)
 
 	if !host.Supported() {
@@ -153,7 +153,7 @@ func run(timeout time.Duration, dump string) int {
 
 		return 1
 	}
-	win, err := host.NewWindow("BUI Go screen demo", ctx, W, H)
+	win, err := host.NewWindow("Rasm screen demo", ctx, W, H)
 	if err != nil {
 		log.Print("cannot open an X11 window")
 
@@ -186,9 +186,9 @@ func run(timeout time.Duration, dump string) int {
 	return 0
 }
 
-func (s *scene) checkPixels(win kit.HostWindow, divider int) bool {
+func (s *scene) checkPixels(win rasm.HostWindow, divider int) bool {
 	r := win.Raster()
-	theme := kit.ActiveTheme()
+	theme := rasm.ActiveTheme()
 
 	left0, right0 := rectOf(s.left), rectOf(s.right)
 	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), W, H, win.Frames())
@@ -218,7 +218,7 @@ func (s *scene) checkPixels(win kit.HostWindow, divider int) bool {
 	return ok
 }
 
-func (s *scene) checkDrag(win kit.HostWindow, ctx *kit.Context, divider int) bool {
+func (s *scene) checkDrag(win rasm.HostWindow, ctx *rasm.Context, divider int) bool {
 	left0 := rectOf(s.left)
 	// the draggable edge: press the divider, drag it 70 px, release
 	winY := H / 2
@@ -230,7 +230,7 @@ func (s *scene) checkDrag(win kit.HostWindow, ctx *kit.Context, divider int) boo
 	left1 := rectOf(s.left)
 	moved := left1.W() > left0.W()
 	fmt.Printf("edge drag: left %v -> %v moved=%v\n", left0, left1, moved)
-	want := kit.ActiveTheme().EditorBorder
+	want := rasm.ActiveTheme().EditorBorder
 	px := demoutil.Px(win.Raster(), divider+70, winY)
 	pass := demoutil.Near(px, want, 2)
 	fmt.Printf("check %-16s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",
@@ -247,17 +247,17 @@ func (s *scene) checkDrag(win kit.HostWindow, ctx *kit.Context, divider int) boo
 	return moved && pass && back
 }
 
-func (s *scene) checkMaximize(win kit.HostWindow, ctx *kit.Context, divider int) bool {
+func (s *scene) checkMaximize(win rasm.HostWindow, ctx *rasm.Context, divider int) bool {
 	left0 := rectOf(s.left)
 	winY := H / 2
 	ctx.Motion(divider+40, winY, 0)
-	ctx.Key("", "space", kit.Ctrl)
+	ctx.Key("", "space", rasm.Ctrl)
 	win.RenderNow()
-	maximized := !s.left.Visible() && rectOf(s.right) == kit.R(0, 0, W, H)
+	maximized := !s.left.Visible() && rectOf(s.right) == rasm.R(0, 0, W, H)
 	fmt.Printf("maximize: right=%v leftvisible=%v pass=%v\n", rectOf(s.right),
 		s.left.Visible(), maximized)
 
-	ctx.Key("", "space", kit.Ctrl)
+	ctx.Key("", "space", rasm.Ctrl)
 	win.RenderNow()
 	restored := s.left.Visible() && rectOf(s.left) == left0
 	fmt.Printf("restore: left=%v pass=%v\n", rectOf(s.left), restored)

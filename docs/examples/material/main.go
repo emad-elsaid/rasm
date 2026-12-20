@@ -4,15 +4,15 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/docs/examples/material/material"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/colorramp"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/graphnode"
-	"github.com/emad-elsaid/bui-go/kit/widgets/nodeeditor"
-	"github.com/emad-elsaid/bui-go/kit/widgets/slider"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/docs/examples/material/material"
+	"github.com/emad-elsaid/rasm/widgets/colorramp"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/graphnode"
+	"github.com/emad-elsaid/rasm/widgets/nodeeditor"
+	"github.com/emad-elsaid/rasm/widgets/slider"
 )
 
 func main() {
@@ -41,7 +41,7 @@ func noiseNode() *graphnode.GraphNode {
 	}
 
 	return graphnode.New("Noise Texture", graphnode.Opt{
-		Width: 204, Color: &kit.Color{.4, .32, .55, 1},
+		Width: 204, Color: &rasm.Color{.4, .32, .55, 1},
 		Outputs: []nodeeditor.Socket{factor.Socket},
 		Body: column.New(column.Opt{}, control("Scale", &t.Scale, 12, 2),
 			control("Detail", &t.Detail, 8, 0),
@@ -61,16 +61,16 @@ func rampNode() *graphnode.GraphNode {
 		color.Set(&colors)
 	}
 	ramp = colorramp.New([]colorramp.ColorStop{
-		{Pos: 0, Color: kit.Color{.13, .075, .2, 1}},
-		{Pos: .265, Color: kit.Color{.34, .16, .37, 1}},
-		{Pos: .53, Color: kit.Color{.91, .275, .13, 1}},
-		{Pos: .765, Color: kit.Color{1, .56, .22, 1}},
-		{Pos: 1, Color: kit.Color{1, .9, .68, 1}},
+		{Pos: 0, Color: rasm.Color{.13, .075, .2, 1}},
+		{Pos: .265, Color: rasm.Color{.34, .16, .37, 1}},
+		{Pos: .53, Color: rasm.Color{.91, .275, .13, 1}},
+		{Pos: .765, Color: rasm.Color{1, .56, .22, 1}},
+		{Pos: 1, Color: rasm.Color{1, .9, .68, 1}},
 	}, colorramp.Opt{OnChange: publish})
 	publish(nil)
 
 	return graphnode.New("Color Ramp", graphnode.Opt{
-		Width: 224, Location: [2]float64{14, 200}, Color: &kit.Color{.65, .33, .17, 1},
+		Width: 224, Location: [2]float64{14, 200}, Color: &rasm.Color{.65, .33, .17, 1},
 		Outputs: []nodeeditor.Socket{color.Socket}, Body: ramp,
 	})
 }
@@ -83,7 +83,7 @@ func previewNode() *graphnode.GraphNode {
 	factor.Type = "float"
 
 	return graphnode.New("Material Preview", graphnode.Opt{
-		Width: 218, Location: [2]float64{306, 42}, Color: &kit.Color{.21, .42, .36, 1},
+		Width: 218, Location: [2]float64{306, 42}, Color: &rasm.Color{.21, .42, .36, 1},
 		Inputs: []nodeeditor.Socket{factor, color},
 		Body:   m,
 	})
@@ -96,7 +96,7 @@ func newEditor() *nodeeditor.NodeEditor {
 		Links: []nodeeditor.NodeLink{{From: noise, To: preview}, {From: ramp, To: preview, In: 1}},
 	}, noise, ramp, preview)
 	compact := false
-	kit.On(editor, kit.Handlers{Configure: func(_ kit.Widget, w, h int) {
+	rasm.On(editor, rasm.Handlers{Configure: func(_ rasm.Widget, w, h int) {
 		narrow := h > w
 		if narrow != compact {
 			compact = narrow

@@ -5,7 +5,7 @@ popup restores the body's original parent. For a button that manages this
 automatically, use [Popover](/components/popover).
 
 ```go
-func openPanel(ctx *kit.Context, owner *kit.Base) {
+func openPanel(ctx *rasm.Context, owner *rasm.Base) {
     if len(owner.Kids) > 0 {
         ctx.OpenPopup(popoverpanel.New(owner, owner.Kids[0]), owner, nil)
     }

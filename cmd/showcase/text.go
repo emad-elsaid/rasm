@@ -7,19 +7,19 @@ import (
 	"slices"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
-	"github.com/emad-elsaid/bui-go/kit/widgets/enum"
-	labelw "github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
+	"github.com/emad-elsaid/rasm/widgets/enum"
+	labelw "github.com/emad-elsaid/rasm/widgets/label"
 	"golang.org/x/image/font/gofont/goregular"
 )
 
 const specimen = "Morning light fills the library.\nAt 8:45, I sit down to read."
 
 type textComparison struct {
-	kit.Base
+	rasm.Base
 	title, detail string
 	off, on       gpu.TextMode
 	face          *gpu.PixelFont
@@ -29,7 +29,7 @@ type textComparison struct {
 	err           error
 }
 
-func textPage() kit.Widget {
+func textPage() rasm.Widget {
 	data, err := gpu.DefaultFont()
 	if err != nil {
 		return labelw.New(err.Error(), labelw.Opt{})
@@ -59,14 +59,14 @@ func textPage() kit.Widget {
 		},
 	}
 
-	nodes := make([]kit.Widget, len(rows))
+	nodes := make([]rasm.Widget, len(rows))
 	for i, row := range rows {
 		row.face = inter
 		if row.on&gpu.TextHint != 0 {
 			row.face = hinted
 		}
 		row.px = 14
-		kit.InitBase(row)
+		rasm.InitBase(row)
 		row.Meta.Name = "textComparison"
 		nodes[i] = row
 	}
@@ -90,21 +90,21 @@ func textPage() kit.Widget {
 
 	return page(
 		"Inter unless noted · Median render time per paragraph (11 runs, lower is faster). Cached display and GPU upload excluded.",
-		append([]kit.Widget{textSwitches(nodes[0].BaseWidget()), controls}, nodes...)...)
+		append([]rasm.Widget{textSwitches(nodes[0].BaseWidget()), controls}, nodes...)...)
 }
 
-func textSwitches(sample *kit.Base) kit.Widget {
-	toggle := func(label string, flag gpu.TextMode, inverted bool) kit.Widget {
-		checked := (kit.TextMode()&flag != 0) != inverted
+func textSwitches(sample *rasm.Base) rasm.Widget {
+	toggle := func(label string, flag gpu.TextMode, inverted bool) rasm.Widget {
+		checked := (rasm.TextMode()&flag != 0) != inverted
 
 		return checkbox.New(label, checked, checkbox.Opt{Weight: 1, OnChange: func(on bool) {
-			mode := kit.TextMode() &^ flag
+			mode := rasm.TextMode() &^ flag
 			if on != inverted {
 				mode |= flag
 			}
-			kit.SetTextMode(mode)
+			rasm.SetTextMode(mode)
 			if ctx := sample.Ctx(); ctx != nil {
-				kit.Relayout(ctx.Root)
+				rasm.Relayout(ctx.Root)
 				ctx.Root.Invalidate()
 			}
 		}})
@@ -118,7 +118,7 @@ func textSwitches(sample *kit.Base) kit.Widget {
 		toggle("LCD (RGB)", gpu.TextLCD, false))
 }
 
-func (*textComparison) Measure(*kit.Renderer) (int, int) {
+func (*textComparison) Measure(*rasm.Renderer) (int, int) {
 	return 940, 90
 }
 
@@ -154,7 +154,7 @@ func measureParagraphs(c *textComparison, width int) error {
 	return nil
 }
 
-func (c *textComparison) Draw(rd *kit.Renderer) {
+func (c *textComparison) Draw(rd *rasm.Renderer) {
 	r := rd.R
 	if r == nil {
 		return

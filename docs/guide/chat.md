@@ -55,10 +55,10 @@ files to the application.
 | macOS, Android, browser | Unavailable | Unavailable |
 
 ```go
-var images []kit.ClipboardImage
+var images []rasm.ClipboardImage
 var files []string
 prompt := textarea.New("", textarea.Opt{
-    OnPasteImage: func(img kit.ClipboardImage) { images = append(images, img) },
+    OnPasteImage: func(img rasm.ClipboardImage) { images = append(images, img) },
     OnDropFiles: func(paths []string) { files = append(files, paths...) },
 })
 ```

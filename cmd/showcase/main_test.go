@@ -6,10 +6,10 @@ package main
 import (
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/host/selection"
-	"github.com/emad-elsaid/bui-go/kit/theme"
+	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/host"
+	"github.com/emad-elsaid/rasm/host/selection"
+	"github.com/emad-elsaid/rasm/theme"
 	"github.com/stretchr/testify/require"
 )
 
@@ -72,15 +72,15 @@ func TestRendererText(t *testing.T) {
 
 func TestPlanRenderer(t *testing.T) {
 	t.Run("forced wins over the host pick", func(t *testing.T) {
-		t.Setenv("BUI_GPU", "gl")
+		t.Setenv("RASM_GPU", "gl")
 		require.Equal(t, selection.GL, planRenderer())
 	})
 	t.Run("auto follows the host pick", func(t *testing.T) {
-		t.Setenv("BUI_GPU", "")
+		t.Setenv("RASM_GPU", "")
 		require.Equal(t, host.RendererName(), planRenderer())
 	})
 	t.Run("unknown falls back to the host pick", func(t *testing.T) {
-		t.Setenv("BUI_GPU", "bogus")
+		t.Setenv("RASM_GPU", "bogus")
 		require.Equal(t, host.RendererName(), planRenderer())
 	})
 }

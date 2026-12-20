@@ -12,8 +12,8 @@ import (
 	"runtime"
 	"unsafe"
 
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
 // Backend is the native GL presenter of a gpu.Sink stream. It owns an EGL

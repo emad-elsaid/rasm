@@ -12,7 +12,7 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
+	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
 // beginFrame sizes the target and starts the frame builder.

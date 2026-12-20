@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
+	"github.com/emad-elsaid/rasm/widgets/textarea"
 )
 
 const literals = `"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|` + "`[^`]*`" +

@@ -6,34 +6,34 @@ package main
 import (
 	"fmt"
 
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/anim"
-	"github.com/emad-elsaid/bui-go/kit/widgets/box"
-	buttonw "github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/decorator"
-	"github.com/emad-elsaid/bui-go/kit/widgets/dropdown"
-	"github.com/emad-elsaid/bui-go/kit/widgets/enum"
-	"github.com/emad-elsaid/bui-go/kit/widgets/grid"
-	"github.com/emad-elsaid/bui-go/kit/widgets/hotkey"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/number"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-	"github.com/emad-elsaid/bui-go/kit/widgets/progress"
-	roww "github.com/emad-elsaid/bui-go/kit/widgets/row"
-	"github.com/emad-elsaid/bui-go/kit/widgets/scroll"
-	"github.com/emad-elsaid/bui-go/kit/widgets/search"
-	"github.com/emad-elsaid/bui-go/kit/widgets/slider"
-	"github.com/emad-elsaid/bui-go/kit/widgets/swatch"
-	tabsw "github.com/emad-elsaid/bui-go/kit/widgets/tabs"
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
-	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
-	"github.com/emad-elsaid/bui-go/kit/widgets/toggle"
-	"github.com/emad-elsaid/bui-go/kit/widgets/vectorfield"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/anim"
+	"github.com/emad-elsaid/rasm/widgets/box"
+	buttonw "github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/decorator"
+	"github.com/emad-elsaid/rasm/widgets/dropdown"
+	"github.com/emad-elsaid/rasm/widgets/enum"
+	"github.com/emad-elsaid/rasm/widgets/grid"
+	"github.com/emad-elsaid/rasm/widgets/hotkey"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/panel"
+	"github.com/emad-elsaid/rasm/widgets/progress"
+	roww "github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/widgets/search"
+	"github.com/emad-elsaid/rasm/widgets/slider"
+	"github.com/emad-elsaid/rasm/widgets/swatch"
+	tabsw "github.com/emad-elsaid/rasm/widgets/tabs"
+	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textarea"
+	"github.com/emad-elsaid/rasm/widgets/toggle"
+	"github.com/emad-elsaid/rasm/widgets/vectorfield"
 )
 
-func page(intro string, content ...kit.Widget) kit.Widget {
+func page(intro string, content ...rasm.Widget) rasm.Widget {
 	col := column.New(column.Opt{Spacing: new(10)},
 		label.New(intro, label.Opt{Muted: true}))
 	for _, c := range content {
@@ -46,8 +46,8 @@ func page(intro string, content ...kit.Widget) kit.Widget {
 	})
 }
 
-func section(title, blurb string, content ...kit.Widget) kit.Widget {
-	body := make([]kit.Widget, 0, len(content)+1)
+func section(title, blurb string, content ...rasm.Widget) rasm.Widget {
+	body := make([]rasm.Widget, 0, len(content)+1)
 	if blurb != "" {
 		body = append(body, label.New(blurb, label.Opt{Muted: true}))
 	}
@@ -56,7 +56,7 @@ func section(title, blurb string, content ...kit.Widget) kit.Widget {
 	return panel.New(title, panel.Opt{}, body...)
 }
 
-func fixedRow(children ...kit.Widget) kit.Widget {
+func fixedRow(children ...rasm.Widget) rasm.Widget {
 	for _, c := range children {
 		if c != nil && c.BaseWidget().Type() != "separator" {
 			c.BaseWidget().SetWeight(0)
@@ -66,7 +66,7 @@ func fixedRow(children ...kit.Widget) kit.Widget {
 	return roww.New(roww.Opt{Spacing: new(8)}, children...)
 }
 
-func drow(children ...kit.Widget) kit.Widget {
+func drow(children ...rasm.Widget) rasm.Widget {
 	return roww.New(roww.Opt{Spacing: new(8)}, children...)
 }
 
@@ -102,11 +102,11 @@ func (d *demo) buildPages() ([]string, *tabsw.Tabs) {
 	return d.pages, tabs
 }
 
-func (d *demo) overviewPage() kit.Widget {
-	d.themeName = label.New("theme "+kit.ThemeName(), label.Opt{Fixed: true, Muted: true})
+func (d *demo) overviewPage() rasm.Widget {
+	d.themeName = label.New("theme "+rasm.ThemeName(), label.Opt{Fixed: true, Muted: true})
 	hero := box.New(
 		box.Opt{Spacing: new(6), Padding: 12},
-		label.New("A working tour of bui-go", label.Opt{Bold: true}),
+		label.New("A working tour of Rasm", label.Opt{Bold: true}),
 		label.New(
 			"Blender's UI engine, ported to Go. Everything here is built with the same public widget constructors "+
 				"you would use in an addon or tool: no demo-only widgets.",
@@ -114,7 +114,7 @@ func (d *demo) overviewPage() kit.Widget {
 		),
 		roww.New(
 			roww.Opt{Spacing: new(8), Align: true},
-			label.New("kit "+kit.Version, label.Opt{Fixed: true, Bold: true}),
+			label.New("rasm "+rasm.Version, label.Opt{Fixed: true, Bold: true}),
 			d.themeName,
 			label.New(
 				fmt.Sprintf("animations %v", anim.Available()),
@@ -123,7 +123,7 @@ func (d *demo) overviewPage() kit.Widget {
 		),
 	)
 
-	nav := make([]kit.Widget, 0, len(d.pages)-1)
+	nav := make([]rasm.Widget, 0, len(d.pages)-1)
 	for i := 1; i < len(d.pages); i++ {
 		index := i
 		nav = append(nav, buttonw.New(d.pages[i], buttonw.Opt{
@@ -164,7 +164,7 @@ func (d *demo) overviewPage() kit.Widget {
 	)
 }
 
-func featureChips() kit.Widget {
+func featureChips() rasm.Widget {
 	traits := []string{
 		"Typed events", "Typed properties", "Per-context theme", "X11 window",
 		"Retained tree", "Layout weights", "Collapsible panels", "Scroll views",
@@ -173,7 +173,7 @@ func featureChips() kit.Widget {
 		"Accessibility", "Animation", "Custom nodes", "Display-list canvas",
 	}
 
-	cells := make([]kit.Widget, 0, len(traits))
+	cells := make([]rasm.Widget, 0, len(traits))
 	for _, t := range traits {
 		cells = append(cells, label.New(t, label.Opt{
 			Fixed: true,
@@ -187,7 +187,7 @@ func featureChips() kit.Widget {
 	return chips
 }
 
-func (d *demo) buttonsPage() kit.Widget {
+func (d *demo) buttonsPage() rasm.Widget {
 	variants := section("Variants", "Same constructor, different options: flat, icon, both, disabled and fixed width.",
 		fixedRow(
 			buttonw.New("Default", buttonw.Opt{}),
@@ -206,7 +206,7 @@ func (d *demo) buttonsPage() kit.Widget {
 
 	clicks := d.clickCounter()
 
-	tips := section("Tooltips", "Hover and wait; Desc becomes the kit's tooltip.",
+	tips := section("Tooltips", "Hover and wait; Desc becomes Rasm's tooltip.",
 		fixedRow(
 			buttonw.New("Hover me", buttonw.Opt{Desc: "A tooltip from button.Opt.Desc"}),
 			buttonw.New("And me", buttonw.Opt{Icon: "INFO", Desc: "Icons and text can be combined"}),
@@ -232,7 +232,7 @@ func (d *demo) buttonsPage() kit.Widget {
 	)
 }
 
-func (d *demo) clickCounter() kit.Widget {
+func (d *demo) clickCounter() rasm.Widget {
 	counter := label.New("0 clicks", label.Opt{Bold: true})
 	add := func(n int) func() {
 		return func() { d.flash("counter +%d", n) }
@@ -262,7 +262,7 @@ func (d *demo) clickCounter() kit.Widget {
 	return clicks
 }
 
-func (d *demo) inputsPage() kit.Widget {
+func (d *demo) inputsPage() rasm.Widget {
 	booleans := section("Booleans", "Checkbox, Toggle and Decorator share CheckOpts; Toggle can carry an on/off icon.",
 		fixedRow(
 			checkbox.New("Checkbox", true, checkbox.Opt{}),
@@ -327,7 +327,7 @@ func (d *demo) inputsPage() kit.Widget {
 	)
 }
 
-func (d *demo) textInputs() kit.Widget {
+func (d *demo) textInputs() rasm.Widget {
 	echo := label.New("the live field echoes here", label.Opt{Muted: true})
 	text := section("Text", "Single line, live, search, hotkey and multi-line. OnChange gets the typed string.",
 		drow(
@@ -356,7 +356,7 @@ func (d *demo) textInputs() kit.Widget {
 	return text
 }
 
-func (d *demo) typedEvents() kit.Widget {
+func (d *demo) typedEvents() rasm.Widget {
 	events := box.New(
 		box.Opt{Spacing: new(4), Padding: 10, Events: true},
 		label.New("Raw event inspector", label.Opt{Bold: true}),
@@ -365,26 +365,26 @@ func (d *demo) typedEvents() kit.Widget {
 			label.Opt{Muted: true},
 		),
 	)
-	kit.On(events, kit.Handlers{
-		Press: func(_ kit.Widget, mods, button, x, y int) {
+	rasm.On(events, rasm.Handlers{
+		Press: func(_ rasm.Widget, mods, button, x, y int) {
 			d.flash("raw press · button %d · mods %d · local %d,%d", button, mods, x, y)
 		},
-		Motion: func(_ kit.Widget, mods, x, y int) {
+		Motion: func(_ rasm.Widget, mods, x, y int) {
 			d.flash("raw motion · mods %d · local %d,%d", mods, x, y)
 		},
-		Key: func(_ kit.Widget, text, keysym string, mods int) {
+		Key: func(_ rasm.Widget, text, keysym string, mods int) {
 			d.flash("raw key · %q · %s · mods %d", text, keysym, mods)
 		},
-		Wheel: func(_ kit.Widget, delta float64, mods int) {
+		Wheel: func(_ rasm.Widget, delta float64, mods int) {
 			d.flash("raw wheel · %.2f · mods %d", delta, mods)
 		},
 	})
-	raw := section("Typed events", "Opt.Events turns on raw delivery; the handler receives typed kit events.", events)
+	raw := section("Typed events", "Opt.Events turns on raw delivery; the handler receives typed Rasm events.", events)
 
 	return raw
 }
 
-func (d *demo) choicesPage() kit.Widget {
+func (d *demo) choicesPage() rasm.Widget {
 	items := []string{"Cube", "Camera", "Light", "Mesh"}
 	icons := []string{"MESH_CUBE", "CAMERA_DATA", "LIGHT", "MESH_DATA"}
 	dropdowns := section(
@@ -416,20 +416,20 @@ func (d *demo) choicesPage() kit.Widget {
 		),
 	)
 
-	preview := swatch.New("Preview", kit.Color3(0.25, 0.55, 0.95), swatch.Opt{})
+	preview := swatch.New("Preview", rasm.Color3(0.25, 0.55, 0.95), swatch.Opt{})
 	colors := section("Color", "Swatches open the full picker on click; circle, square and no-alpha are options.",
 		fixedRow(
 			swatch.New(
 				"Circle",
-				kit.Color3(0.9, 0.35, 0.2),
-				swatch.Opt{OnChange: func(c kit.Color) {
+				rasm.Color3(0.9, 0.35, 0.2),
+				swatch.Opt{OnChange: func(c rasm.Color) {
 					preview.SetColor([4]float32(c))
 					d.flash("color → rgba(%.2f %.2f %.2f %.2f)", c[0], c[1], c[2], c[3])
 				}},
 			),
-			swatch.New("Square", kit.Color3(0.2, 0.8, 0.4), swatch.Opt{Picker: "square"}),
-			swatch.New("No alpha", kit.Color3(0.9, 0.75, 0.2), swatch.Opt{NoAlpha: true}),
-			swatch.New("Picker", kit.Color{0.4, 0.4, 0.95, 1}, swatch.Opt{}),
+			swatch.New("Square", rasm.Color3(0.2, 0.8, 0.4), swatch.Opt{Picker: "square"}),
+			swatch.New("No alpha", rasm.Color3(0.9, 0.75, 0.2), swatch.Opt{NoAlpha: true}),
+			swatch.New("Picker", rasm.Color{0.4, 0.4, 0.95, 1}, swatch.Opt{}),
 		),
 		drow(label.New("preview →", label.Opt{Fixed: true, Muted: true}), preview),
 	)

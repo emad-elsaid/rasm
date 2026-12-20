@@ -7,7 +7,7 @@ package example
 import "syscall/js"
 
 func alternateRequested() bool {
-	canvas := js.Global().Get("__bui_canvas")
+	canvas := js.Global().Get("__rasm_canvas")
 
 	return canvas.Truthy() && canvas.Get("dataset").Get("variant").String() == "alternate"
 }

@@ -1,11 +1,11 @@
 # Contributing
 
-bui-go evolves independently. The Go API, tests and software raster are the
+Rasm evolves independently. The Go API, tests and software raster are the
 reference for behavior. Preserve attribution to BUI and Blender. Work entirely
 in this repository, using `AGENTS.md` for project conventions.
 
 - Organize by ownership. Classify new package dependencies in `internal/architecture`.
-- Applications use `kit/app` and widgets; extension authors use `kit.Base` and capabilities.
+- Applications use `app` and widgets; extension authors use `rasm.Base` and capabilities.
 - Review exported changes in the pull request API comparison. Prefer one canonical operation per behavior.
 - Keep new state on its owner. Document any necessary new package variable with `// shared: reason`.
 - Run `go vet ./...`, `golangci-lint run ./...` and the headless tests.
@@ -26,7 +26,7 @@ The disabled engine exposes the same API, including cleanup callbacks.
 
 ## License
 
-bui-go is GPL-3.0-or-later. Every source file carries the SPDX header.
+Rasm is GPL-3.0-or-later. Every source file carries the SPDX header.
 
 ## Next
 

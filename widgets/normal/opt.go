@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package normal
+
+import (
+	"github.com/emad-elsaid/rasm"
+)
+
+// Opt sets the sphere size and direction change callback.
+type Opt struct {
+	rasm.Opt
+	Size     *float64 // widget units; nil uses 4
+	OnChange func(value [3]float64)
+}

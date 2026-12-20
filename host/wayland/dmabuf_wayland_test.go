@@ -1,0 +1,623 @@
+//go:build linux && !js
+
+// linux-dmabuf tests: wire encoding, feedback parsing, and a live udmabuf buffer.
+// SPDX-License-Identifier: GPL-3.0-or-later
+package wayland
+
+import (
+	"encoding/binary"
+	"errors"
+	"math/rand"
+	"sync"
+	"testing"
+	"time"
+	"unsafe"
+
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	"github.com/stretchr/testify/require"
+	"golang.org/x/sys/unix"
+)
+
+var dmaLE = binary.LittleEndian
+
+func dmaWords(b []byte) []uint32 {
+	out := make([]uint32, len(b)/4)
+	for i := range out {
+		out[i] = dmaLE.Uint32(b[i*4:])
+	}
+
+	return out
+}
+
+func TestEncodeDmabufCreateParams(t *testing.T) {
+	require.Equal(t, []uint32{5, 12<<16 | 1, 9}, dmaWords(encodeDmabufCreateParams(5, 9)))
+	mod := uint64(0x0123456789abcdef)
+	add := encodeDmabufAdd(9, 2, dmabufPlane{FD: 7, Offset: 64, Stride: 256}, mod)
+	require.Equal(t, []uint32{9, 28<<16 | 1, 2, 64, 256, 0x01234567, 0x89abcdef}, dmaWords(add))
+	imm := encodeDmabufCreateImmed(9, 11, 64, 48, drmFormatARGB8888, 0)
+	require.Equal(t, []uint32{9, 28<<16 | 3, 11, 64, 48, 0x34325241, 0}, dmaWords(imm))
+}
+
+func dmaArr(b []byte) []byte {
+	out := make([]byte, 4, 4+len(b)+3)
+	dmaLE.PutUint32(out, uint32(len(b)))
+
+	out = append(out, b...)
+	for len(out)%4 != 0 {
+		out = append(out, 0)
+	}
+
+	return out
+}
+
+func dmaTableFD(t *testing.T, entries []dmabufTableEntry, trunc int) (int, uint32) {
+	t.Helper()
+	fd, err := unix.MemfdCreate("table", unix.MFD_CLOEXEC)
+	require.NoError(t, err)
+
+	b := make([]byte, len(entries)*16)
+	for i, e := range entries {
+		binary.NativeEndian.PutUint32(b[i*16:], e.Fourcc)
+		binary.NativeEndian.PutUint64(b[i*16+8:], e.Modifier)
+	}
+	size := uint32(len(b))
+	if trunc >= 0 {
+		b = b[:trunc]
+	}
+	_, err = unix.Write(fd, b)
+	require.NoError(t, err)
+
+	return fd, size
+}
+
+func dmaFdClosed(fd int) bool {
+	_, err := unix.FcntlInt(uintptr(fd), unix.F_GETFD, 0)
+
+	return err == unix.EBADF
+}
+
+func dmaU32(v uint32) []byte {
+	return dmaLE.AppendUint32(nil, v)
+}
+
+func dmaIdx(i ...uint16) []byte {
+	b := make([]byte, 2*len(i))
+	for k, v := range i {
+		binary.NativeEndian.PutUint16(b[k*2:], v)
+	}
+
+	return dmaArr(b)
+}
+
+func dmaDev(v uint64) []byte {
+	return dmaArr(binary.NativeEndian.AppendUint64(nil, v))
+}
+
+func TestHostState_DmabufFormats(t *testing.T) {
+	t.Run("DmabufFormatsFiltered", func(t *testing.T) {
+		h := &hostState{dmabuf: &dmabufGlobal{version: 4, feedback: newDmabufFeedback(nil)}}
+		fb := h.dmabuf.feedback
+		fd, size := dmaTableFD(t, []dmabufTableEntry{{0x3231564e, 0}, {drmFormatXRGB8888, 2}}, -1)
+
+		fb.Dispatch(1, fd, dmaU32(size))
+		fb.Dispatch(5, -1, dmaIdx(0, 1))
+		fb.Dispatch(3, -1, nil)
+		fb.Dispatch(0, -1, nil)
+
+		require.Equal(t, []dmabufFormat{{drmFormatXRGB8888, []uint64{2}}}, h.dmabufFormats())
+		_, ok := h.dmabufMainDevice()
+		require.True(t, ok)
+		require.Nil(t, (&hostState{}).dmabufFormats())
+	})
+
+	t.Run("DmabufV3Modifiers", func(t *testing.T) {
+		d := &dmabufGlobal{version: 3}
+		ev := func(f uint32, hi, lo uint32) []byte { return append(append(dmaU32(f), dmaU32(hi)...), dmaU32(lo)...) }
+		d.Dispatch(0, -1, dmaU32(drmFormatARGB8888))
+		d.Dispatch(1, -1, ev(drmFormatARGB8888, 0, 0))
+		d.Dispatch(1, -1, ev(drmFormatARGB8888, 0x01000000, 1))
+		d.Dispatch(1, -1, ev(drmFormatARGB8888, 0, 0))
+		d.Dispatch(1, -1, ev(drmFormatXRGB8888, 0x00ffffff, 0xffffffff))
+		h := &hostState{dmabuf: d}
+		require.Equal(t, []dmabufFormat{
+			{drmFormatARGB8888, []uint64{0, 0x0100000000000001}},
+			{drmFormatXRGB8888, []uint64{drmModInvalid}},
+		}, h.dmabufFormats())
+
+		d2 := &dmabufGlobal{version: 2}
+		d2.Dispatch(0, -1, dmaU32(drmFormatXRGB8888))
+		require.Equal(
+			t,
+			[]dmabufFormat{{drmFormatXRGB8888, []uint64{drmModInvalid}}},
+			(&hostState{dmabuf: d2}).dmabufFormats(),
+		)
+	})
+
+	if !coretest.Live {
+		return
+	}
+
+	t.Run("WaylandDmabufDiscoveryLive", func(t *testing.T) {
+		liveHost(t)
+		win := liveDmabufWindow(t)
+		h := win.host
+		if h.dmabuf == nil {
+			t.Fatal("no zwp_linux_dmabuf_v1")
+		}
+		fm := h.dmabufFormats()
+		devn, ok := h.dmabufMainDevice()
+		t.Logf("dmabuf v%d main device %#x (%v) formats %+v", h.dmabuf.version, devn, ok, fm)
+		require.NotEmpty(t, fm)
+
+		for _, f := range fm {
+			require.NotEmpty(t, f.Modifiers)
+		}
+		if h.dmabuf.version >= 4 {
+			require.True(t, ok)
+			require.NotEmpty(t, h.dmabuf.feedback.trancheList())
+		}
+		require.NoError(t, h.err())
+	})
+}
+
+func TestDmabufGlobal_Dispatch(t *testing.T) {
+	rng := rand.New(rand.NewSource(1))
+	objs := []wl.Dispatcher{
+		&dmabufGlobal{version: 3},
+		&dmabufGlobal{version: 4},
+		newDmabufFeedback(nil),
+		&dmabufParams{h: &hostState{}},
+	}
+
+	for range 2000 {
+		data := make([]byte, rng.Intn(40))
+		rng.Read(data)
+		if len(data) >= 4 && rng.Intn(2) == 0 {
+			dmaLE.PutUint32(data, uint32(rng.Intn(24)))
+		}
+		fd, err := unix.MemfdCreate("fuzz", unix.MFD_CLOEXEC)
+		require.NoError(t, err)
+		_, _ = unix.Write(fd, make([]byte, rng.Intn(64)))
+		o := objs[rng.Intn(len(objs))]
+		op := uint32(rng.Intn(9))
+		require.NotPanics(t, func() { o.Dispatch(op, fd, data) })
+		_, isFB := o.(*dmabufFeedback)
+		if isFB && op == 1 {
+			require.True(t, dmaFdClosed(fd))
+		} else {
+			_ = unix.Close(fd)
+		}
+	}
+}
+
+func TestHostState_DmabufCreate(t *testing.T) {
+	t.Run("DmabufCreateNoGlobal", func(t *testing.T) {
+		for _, modifier := range []uint64{drmModLinear, drmModInvalid} {
+			_, err := (&hostState{}).dmabufCreate(8, 8, drmFormatARGB8888, modifier, []dmabufPlane{{FD: 3}})
+			require.Error(t, err)
+		}
+
+		h := &hostState{dmabuf: &dmabufGlobal{}}
+		_, err := h.dmabufCreate(0, 8, drmFormatARGB8888, 0, []dmabufPlane{{FD: 3}})
+		require.Error(t, err)
+		_, err = h.dmabufCreate(8, 8, drmFormatARGB8888, 0, nil)
+		require.Error(t, err)
+	})
+
+	if !coretest.Live {
+		return
+	}
+
+	t.Run("WaylandDmabufBufferLive", func(t *testing.T) {
+		liveHost(t)
+		win := liveDmabufWindow(t)
+		h := win.host
+		if h.dmabuf == nil {
+			t.Fatal("no zwp_linux_dmabuf_v1")
+		}
+		const w, hgt = 64, 64
+		var bufs [2]*wl.Buffer
+		var released [2]bool
+
+		for i := range bufs {
+			fd := udmabuf(t, w*hgt*4)
+			defer func() { _ = unix.Close(fd) }()
+			b, err := h.dmabufCreate(w, hgt, drmFormatXRGB8888, drmModLinear, []dmabufPlane{{FD: fd, Stride: w * 4}})
+			require.NoError(t, err)
+			bufs[i] = b
+			b.SetReleaseHandler(func(wl.BufferReleaseEvent) { released[i] = true })
+		}
+		pump := func(what string, cond func() bool) {
+			t.Helper()
+			deadline := time.Now().Add(liveWait)
+
+			for !cond() {
+				require.NoError(t, h.err(), what)
+				require.True(t, time.Now().Before(deadline), "timeout: "+what)
+				win.Pump()
+				time.Sleep(2 * time.Millisecond)
+			}
+		}
+
+		for i, b := range bufs {
+			framed := false
+			cb, err := win.surface.Frame()
+			require.NoError(t, err)
+			cb.SetDoneHandler(func(wl.CallbackDoneEvent) { framed = true })
+			require.NoError(t, win.surface.Attach(b, 0, 0))
+			require.NoError(t, win.surface.DamageBuffer(0, 0, w, hgt))
+			require.NoError(t, win.surface.Commit())
+			pump("frame callback", func() bool { return framed })
+			if i == 1 {
+				pump("release of the replaced buffer", func() bool { return released[0] })
+			}
+		}
+		require.NoError(t, h.err())
+	})
+}
+
+type udmabufCreate struct {
+	memfd, flags uint32
+	offset, size uint64
+}
+
+const udmabufCreateIoctl = 0x40187542
+
+// udmabuf makes a linear DMA-BUF using /dev/udmabuf.
+func udmabuf(t *testing.T, size int) int {
+	t.Helper()
+	dfd, err := unix.Open("/dev/udmabuf", unix.O_RDWR|unix.O_CLOEXEC, 0)
+	if err != nil {
+		t.Fatalf("udmabuf unusable: %v", err)
+	}
+	defer func() { _ = unix.Close(dfd) }()
+	mfd, err := unix.MemfdCreate("udma", unix.MFD_CLOEXEC|unix.MFD_ALLOW_SEALING)
+	require.NoError(t, err)
+	defer func() { _ = unix.Close(mfd) }()
+	require.NoError(t, unix.Ftruncate(mfd, int64(size)))
+	_, err = unix.FcntlInt(uintptr(mfd), unix.F_ADD_SEALS, unix.F_SEAL_SHRINK)
+	require.NoError(t, err)
+
+	c := udmabufCreate{memfd: uint32(mfd), size: uint64(size)}
+	r, _, e := unix.Syscall(unix.SYS_IOCTL, uintptr(dfd), udmabufCreateIoctl, uintptr(unsafe.Pointer(&c)))
+	if e != 0 {
+		t.Fatalf("UDMABUF_CREATE: %v", e)
+	}
+
+	return int(r)
+}
+
+func liveDmabufWindow(t *testing.T) *Window {
+	t.Helper()
+	t.Setenv("RASM_UI_SCALE", "1")
+	win, err := NewWindow("dmabuf test", rasm.NewContext(column.New(column.Opt{})), 64, 64)
+	require.NoError(t, err)
+	t.Cleanup(win.Free)
+	win.Show()
+	win.RenderNow()
+
+	return win
+}
+
+func TestDmabufParams_Dispatch(t *testing.T) {
+	h := &hostState{}
+	var got *wl.Buffer
+	var ok, called bool
+	p := &dmabufParams{h: h, done: func(b *wl.Buffer, k bool) { got, ok, called = b, k, true }}
+
+	p.Dispatch(0, -1, dmaU32(0xff000001))
+	require.True(t, called)
+	require.True(t, ok)
+	require.Equal(t, uint32(0xff000001), got.ID())
+	require.Same(t, got, h.srvBufs[0xff000001])
+
+	h.dmabufBufDestroy(got)
+	require.Empty(t, h.srvBufs)
+
+	called = false
+	p = &dmabufParams{h: h, done: func(b *wl.Buffer, k bool) { got, ok, called = b, k, true }}
+	p.Dispatch(1, -1, nil)
+	require.True(t, called)
+	require.False(t, ok)
+	require.Nil(t, got)
+	require.NoError(t, h.err(), "an async failed is not a display error")
+
+	p = &dmabufParams{h: h, done: func(*wl.Buffer, bool) { t.Fatal("short created must not complete") }}
+	p.Dispatch(0, -1, []byte{1})
+	imm := &dmabufParams{h: h}
+	imm.Dispatch(1, -1, nil)
+	require.Error(t, h.err(), "create_immed failed stays a display error")
+}
+
+func TestEncodeDmabufCreate(t *testing.T) {
+	require.Equal(
+		t,
+		[]uint32{9, 24<<16 | 2, 64, 48, 0x34325241, 0},
+		dmaWords(encodeDmabufCreate(9, 64, 48, drmFormatARGB8888, 0)),
+	)
+}
+
+const modXTiled = 0x100000000000001
+
+func dmaFmts(mods ...uint64) []dmabufFormat {
+	return []dmabufFormat{{Fourcc: drmFormatARGB8888, Modifiers: mods}}
+}
+
+func vkFmts(mods ...uint64) []vulkan.DmabufFormat {
+	return []vulkan.DmabufFormat{{Fourcc: drmFormatARGB8888, Modifiers: mods}}
+}
+
+func TestDmabufNegotiate(t *testing.T) {
+	const igpu, dgpu = 0xe280, 0x2280
+	feedback := func(main uint64, tr ...dmabufTranche) dmabufOffer {
+		return dmabufOffer{Main: main, HasMain: true, Tranches: tr}
+	}
+
+	tests := []struct {
+		name  string
+		offer dmabufOffer
+		vk    []vulkan.DmabufFormat
+		devs  []uint64
+		mods  []uint64
+		match string
+		err   error
+	}{
+		{
+			"tiled before linear in tranche order",
+			feedback(igpu, dmabufTranche{Device: igpu, Formats: dmaFmts(drmModLinear, modXTiled, 7)}),
+			vkFmts(modXTiled, drmModLinear, 9),
+			[]uint64{igpu},
+			[]uint64{modXTiled, drmModLinear},
+			"main", nil,
+		},
+		{
+			"two tranches keep order",
+			feedback(
+				igpu,
+				dmabufTranche{Device: igpu, Formats: dmaFmts(7)},
+				dmabufTranche{Device: igpu, Formats: dmaFmts(modXTiled)},
+			),
+			vkFmts(modXTiled, 7),
+			[]uint64{igpu},
+			[]uint64{7, modXTiled},
+			"main",
+			nil,
+		},
+		{
+			"linear only",
+			feedback(igpu, dmabufTranche{Device: igpu, Formats: dmaFmts(drmModLinear)}),
+			vkFmts(drmModLinear, modXTiled),
+			[]uint64{igpu},
+			[]uint64{drmModLinear},
+			"main", nil,
+		},
+		{
+			"empty intersection",
+			feedback(igpu, dmabufTranche{Device: igpu, Formats: dmaFmts(5)}),
+			vkFmts(modXTiled),
+			[]uint64{igpu},
+			nil, "", errNoCommonMod,
+		},
+		{
+			"invalid modifier is not usable",
+			dmabufOffer{Tranches: []dmabufTranche{{Formats: dmaFmts(drmModInvalid)}}},
+			vkFmts(drmModInvalid, modXTiled), nil, nil, "", errNoCommonMod,
+		},
+
+		{
+			"hybrid: only a tranche on the Vulkan device",
+			feedback(igpu,
+				dmabufTranche{Device: igpu, Formats: dmaFmts(modXTiled)},
+				dmabufTranche{Device: dgpu, Formats: dmaFmts(modXTiled, 3)}),
+			vkFmts(3, modXTiled),
+			[]uint64{dgpu},
+			[]uint64{modXTiled, 3},
+			"tranche", nil,
+		},
+		{
+			"hybrid mismatch without a matching tranche",
+			feedback(igpu, dmabufTranche{Device: igpu, Formats: dmaFmts(modXTiled)}),
+			vkFmts(modXTiled),
+			[]uint64{dgpu},
+			nil, "", errDeviceMismatch,
+		},
+		{
+			"primary node matches too",
+			feedback(igpu, dmabufTranche{Device: igpu, Formats: dmaFmts(modXTiled)}),
+			vkFmts(modXTiled),
+			[]uint64{0xe200, igpu},
+			[]uint64{modXTiled},
+			"main", nil,
+		},
+		{
+			"no feedback and unknown Vulkan devices",
+			dmabufOffer{Tranches: []dmabufTranche{{Formats: dmaFmts(modXTiled)}}},
+			vkFmts(modXTiled), nil,
+			[]uint64{modXTiled},
+			"unknown", nil,
+		},
+
+		{
+			"compositor has no ARGB8888",
+			feedback(
+				igpu,
+				dmabufTranche{
+					Device:  igpu,
+					Formats: []dmabufFormat{{Fourcc: drmFormatXRGB8888, Modifiers: []uint64{modXTiled}}},
+				},
+			),
+			vkFmts(modXTiled),
+			[]uint64{igpu},
+			nil,
+			"",
+			errNoCompDmabuf,
+		},
+		{
+			"Vulkan has no ARGB8888", feedback(igpu, dmabufTranche{Device: igpu, Formats: dmaFmts(modXTiled)}),
+			[]vulkan.DmabufFormat{{Fourcc: drmFormatXRGB8888, Modifiers: []uint64{modXTiled}}},
+			[]uint64{igpu},
+			nil, "", errNoVkDmabuf,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			mods, match, err := dmabufNegotiate(tc.offer, tc.vk, tc.devs)
+			if tc.err != nil {
+				require.ErrorIs(t, err, tc.err)
+
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tc.mods, mods)
+			require.Equal(t, tc.match, match)
+		})
+	}
+
+	t.Run("linear-only hook", func(t *testing.T) {
+		dmabufLinearOnly = true
+		defer func() { dmabufLinearOnly = false }()
+		o := feedback(igpu, dmabufTranche{Device: igpu, Formats: dmaFmts(modXTiled, drmModLinear)})
+		mods, _, err := dmabufNegotiate(o, vkFmts(modXTiled, drmModLinear), []uint64{igpu})
+		require.NoError(t, err)
+		require.Equal(t, []uint64{drmModLinear}, mods)
+		_, _, err = dmabufNegotiate(o, vkFmts(modXTiled), []uint64{igpu})
+		require.ErrorIs(t, err, errNoCommonMod)
+	})
+}
+
+func TestDmabufSet_Acquire(t *testing.T) {
+	a, b, c := &wl.Buffer{}, &wl.Buffer{}, &wl.Buffer{}
+	s := &dmabufSet{bufs: []*wl.Buffer{a, b, c}, busy: make([]bool, 3), last: -1}
+	win := &Window{dma: s}
+	h := &hostState{syncMode: true}
+	var order []int
+
+	for range 3 {
+		i := s.acquire()
+		order = append(order, i)
+		s.busy[i], s.last = true, i
+	}
+	require.Equal(t, []int{0, 1, 2}, order)
+	require.Equal(t, -1, s.acquire())
+	h.bufferRelease(win, b)
+	require.Equal(t, []bool{true, false, true}, s.busy)
+	require.Equal(t, 1, s.acquire())
+}
+
+// dmaFake is a presenter with dmabuf methods that fail on demand.
+type dmaFake struct {
+	fakeSource
+	err error
+}
+
+func (f *dmaFake) DrmDevices() (uint64, uint64, bool) {
+	return 0, 0, false
+}
+
+func (f *dmaFake) DmabufFormats() []vulkan.DmabufFormat {
+	return vkFmts(drmModLinear)
+}
+
+func (f *dmaFake) FreeDmabufImages() {}
+
+func (f *dmaFake) UseDmabufImage(int) error {
+	return f.err
+}
+
+func (f *dmaFake) Err() error {
+	return f.err
+}
+
+func (f *dmaFake) NewDmabufImages(int, int, int, uint32, []uint64) ([]vulkan.DmabufImage, error) {
+	return nil, errors.New("no images")
+}
+
+func TestHostState_DmaEnsure(t *testing.T) {
+	t.Run("FirstFrameTimeoutDefersCallbacksAndFallsBack", func(t *testing.T) {
+		t.Setenv(dmabufEnv, "1")
+		h := &hostState{dmabuf: &dmabufGlobal{}, queue: make(chan queuedEvent, 2)}
+		src := &dmaFake{}
+		probe := &dmabufSet{w: 8, h: 8, pending: 1, bufs: make([]*wl.Buffer, 1)}
+		win := &Window{host: h, vkBack: src, dma: probe}
+		var order []int
+		h.post(func() { order = append(order, 1) })
+		h.post(func() { order = append(order, 2) })
+		start := time.Now()
+		require.Nil(t, h.dmaEnsure(win, 8, 8))
+		require.GreaterOrEqual(t, time.Since(start), 3*time.Second)
+		require.Empty(t, order)
+		require.Same(t, probe, win.dma)
+		require.False(t, win.GPUZeroCopy())
+		require.NoError(t, win.GPUErr())
+		win.frames = 1
+		h.dmaCreated(win, src, probe, 0, &wl.Buffer{}, true)
+		require.True(t, win.GPUZeroCopy())
+		require.True(t, win.renderPending)
+		h.post(func() { order = append(order, 3) })
+		h.processQueue()
+		require.Equal(t, []int{1, 2, 3}, order)
+	})
+
+	t.Run("DmaEnsureWithoutGlobalReadsBack", func(t *testing.T) {
+		win := &Window{host: &hostState{}, vkBack: &dmaFake{}}
+		require.Nil(t, win.host.dmaEnsure(win, 8, 8))
+		require.True(t, win.dmaOff)
+		require.False(t, win.GPUZeroCopy())
+		require.Contains(t, win.dmaInfo, errNoDmabufGlobal.Error())
+		require.Contains(t, win.GPUInfo(), "readback")
+	})
+
+	t.Run("DmaEnsureEnvDisables", func(t *testing.T) {
+		t.Setenv(dmabufEnv, "0")
+		win := &Window{host: &hostState{dmabuf: &dmabufGlobal{}}, vkBack: &dmaFake{}}
+		require.Nil(t, win.host.dmaEnsure(win, 8, 8))
+		require.Contains(t, win.dmaInfo, errDmabufDisabled.Error())
+	})
+}
+
+func TestHostState_DmaDemote(t *testing.T) {
+	boom := errors.New("device lost")
+	win := &Window{host: &hostState{}, vkBack: &dmaFake{}, zeroCopy: true}
+	win.host.dmaDemote(win, boom)
+	require.False(t, win.GPUZeroCopy())
+	require.ErrorIs(t, win.GPUErr(), boom)
+	require.True(t, win.dmaOff)
+	require.True(t, win.renderPending)
+}
+
+func TestHostState_PresentDmabuf(t *testing.T) {
+	t.Run("PresentDmabufAfterTeardownSkips", func(t *testing.T) {
+		win := &Window{host: &hostState{}}
+		require.NotPanics(t, func() { win.host.presentDmabuf(win, &dmabufSet{}, 0) })
+	})
+
+	t.Run("DmabufPresentCloseStress", func(t *testing.T) {
+		win := &Window{host: &hostState{}, vkBack: &dmaFake{}}
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+
+			for range 1000 {
+				win.host.presentDmabuf(win, &dmabufSet{}, 0)
+			}
+		}()
+		go func() {
+			defer wg.Done()
+
+			for range 1000 {
+				win.mu.Lock()
+				win.vkBack = nil
+				win.mu.Unlock()
+				win.mu.Lock()
+				win.vkBack = &dmaFake{}
+				win.mu.Unlock()
+			}
+		}()
+		wg.Wait()
+	})
+}

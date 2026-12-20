@@ -7,7 +7,7 @@ columns; `grid.New` accepts explicit grid and stack options.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `grid.New` | `grid.Opt, ...kit.Widget` | Configurable grid. |
+| `grid.New` | `grid.Opt, ...rasm.Widget` | Configurable grid. |
 | `grid.Opt.Columns` | `*int` | Column count; nil defaults to two. |
 | `grid.Opt.StackOpt` | `StackOpt` | Shared sizing and stack layout options. |
 | `StackOpt.Opt` | `Opt` | Shared component and motion options. |

@@ -8,7 +8,7 @@ import (
 	"image/png"
 	"testing/fstest"
 
-	"github.com/emad-elsaid/bui-go/internal/videoclip"
+	"github.com/emad-elsaid/rasm/internal/videoclip"
 )
 
 // A browser tab has no filesystem: the demo media is served from memory.

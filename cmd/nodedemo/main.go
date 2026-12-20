@@ -9,17 +9,17 @@ import (
 	"log"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/dropdown"
-	"github.com/emad-elsaid/bui-go/kit/widgets/graphnode"
-	"github.com/emad-elsaid/bui-go/kit/widgets/nodeeditor"
-	"github.com/emad-elsaid/bui-go/kit/widgets/number"
-	"github.com/emad-elsaid/bui-go/kit/widgets/swatch"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/host"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/dropdown"
+	"github.com/emad-elsaid/rasm/widgets/graphnode"
+	"github.com/emad-elsaid/rasm/widgets/nodeeditor"
+	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/swatch"
 )
 
 func colorBytes(c [4]float32) [4]uint8 {
@@ -80,28 +80,28 @@ func main() {
 
 	const winW, winH = 900, 620
 	editor := nodeeditor.New(nodeeditor.Opt{})
-	ctx := kit.NewContext(editor)
-	kit.SetAnimations(false)
+	ctx := rasm.NewContext(editor)
+	rasm.SetAnimations(false)
 
 	value, math, rgb := buildGraph(editor)
 
 	if !host.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
-	win, err := host.NewWindow("BUI Go node editor", ctx, winW, winH)
+	win, err := host.NewWindow("Rasm node editor", ctx, winW, winH)
 	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}
 	defer win.Free()
-	win.SetCallbacks(kit.WindowCallbacks{
-		OnClose: func(any, kit.HostWindow) bool { return true },
+	win.SetCallbacks(rasm.WindowCallbacks{
+		OnClose: func(any, rasm.HostWindow) bool { return true },
 	})
 	win.Show()
 	win.RenderNow()
 
 	W, H := win.GetSize()
 	fmt.Printf("window=0x%x raster=%dx%d scale=%.2f unit=%d\n",
-		win.Handle(), W, H, kit.Scale(), kit.Unit())
+		win.Handle(), W, H, rasm.Scale(), rasm.Unit())
 
 	r := win.Raster()
 	checkGraph(editor)
@@ -148,7 +148,7 @@ func buildGraph(editor *nodeeditor.NodeEditor) (*graphnode.GraphNode, *graphnode
 	rgb := graphNode("Color", "#83314a", 40, 200, []string{
 		"o||color",
 	})
-	rgb.Add(swatch.New("", kit.Color{.735, .735, .735, 1}, swatch.Opt{}))
+	rgb.Add(swatch.New("", rasm.Color{.735, .735, .735, 1}, swatch.Opt{}))
 	shader := graphNode("Principled", "#2b652b", 470, 160, []string{
 		"o|BSDF|shader",
 		"i|Base Color|color|",
@@ -178,8 +178,8 @@ func buildGraph(editor *nodeeditor.NodeEditor) (*graphnode.GraphNode, *graphnode
 func checkGraph(editor *nodeeditor.NodeEditor) {
 	zoom := editor.Zoom()
 	panx, pany := editor.Pan()
-	demoutil.Check("view is panned and zoomed", kit.AbsInt(int(zoom*1000)-1160) <= 2 &&
-		kit.AbsInt(int(panx)-32) <= 1 && kit.AbsInt(int(pany)-18) <= 1)
+	demoutil.Check("view is panned and zoomed", rasm.AbsInt(int(zoom*1000)-1160) <= 2 &&
+		rasm.AbsInt(int(panx)-32) <= 1 && rasm.AbsInt(int(pany)-18) <= 1)
 	demoutil.Check("three links are stored", len(nodeeditor.NodeEditorNodeLinks(editor)) == 3)
 
 	selected, active := 0, 0
@@ -196,7 +196,7 @@ func checkGraph(editor *nodeeditor.NodeEditor) {
 }
 
 func checkNodes(editor *nodeeditor.NodeEditor, value, math, rgb *graphnode.GraphNode, r *gpu.Raster) {
-	theme := kit.ActiveTheme()
+	theme := rasm.ActiveTheme()
 	// every node header carries its class color.
 	headers := true
 
@@ -234,7 +234,7 @@ func checkNodes(editor *nodeeditor.NodeEditor, value, math, rgb *graphnode.Graph
 	white := edgeHas(r, mx, my, mh, func(p uint32) bool {
 		rr, gg, bb := int((p>>16)&255), int((p>>8)&255), int(p&255)
 
-		return rr > 160 && gg > 160 && bb > 160 && kit.AbsInt(rr-gg) <= 6 && kit.AbsInt(rr-bb) <= 6
+		return rr > 160 && gg > 160 && bb > 160 && rasm.AbsInt(rr-gg) <= 6 && rasm.AbsInt(rr-bb) <= 6
 	})
 	demoutil.Check("active node has the active outline", white)
 }
@@ -251,7 +251,7 @@ func checkLink(editor *nodeeditor.NodeEditor, value, math *graphnode.GraphNode, 
 		for x := linkX - 3; x <= linkX+3; x++ {
 			p := demoutil.Px(r, x, y)
 			rr, gg, bb := int((p>>16)&255), int((p>>8)&255), int(p&255)
-			if rr > 175 && rr < 235 && kit.AbsInt(rr-gg) <= 4 && kit.AbsInt(rr-bb) <= 4 {
+			if rr > 175 && rr < 235 && rasm.AbsInt(rr-gg) <= 4 && rasm.AbsInt(rr-bb) <= 4 {
 				linkOK = true
 				break
 			}
@@ -262,7 +262,7 @@ func checkLink(editor *nodeeditor.NodeEditor, value, math *graphnode.GraphNode, 
 }
 
 func checkCanvas(editor *nodeeditor.NodeEditor, value *graphnode.GraphNode, r *gpu.Raster, width, height int) {
-	theme := kit.ActiveTheme()
+	theme := rasm.ActiveTheme()
 	// the grid background away from every node.
 	bgOK := 0
 

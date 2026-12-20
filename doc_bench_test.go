@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package bui_test
+package rasm_test
 
 import (
 	"bytes"
@@ -10,104 +10,104 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/coretest"
-	"github.com/emad-elsaid/bui-go/kit/widgets/area"
-	"github.com/emad-elsaid/bui-go/kit/widgets/areaheader"
-	"github.com/emad-elsaid/bui-go/kit/widgets/autocomplete"
-	"github.com/emad-elsaid/bui-go/kit/widgets/badge"
-	"github.com/emad-elsaid/bui-go/kit/widgets/box"
-	"github.com/emad-elsaid/bui-go/kit/widgets/breadcrumb"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/canvas"
-	"github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
-	"github.com/emad-elsaid/bui-go/kit/widgets/codeeditor"
-	"github.com/emad-elsaid/bui-go/kit/widgets/codeview"
-	"github.com/emad-elsaid/bui-go/kit/widgets/colorpicker"
-	"github.com/emad-elsaid/bui-go/kit/widgets/colorramp"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/curve"
-	"github.com/emad-elsaid/bui-go/kit/widgets/curvemapping"
-	"github.com/emad-elsaid/bui-go/kit/widgets/decorator"
-	"github.com/emad-elsaid/bui-go/kit/widgets/dial"
-	"github.com/emad-elsaid/bui-go/kit/widgets/diffview"
-	"github.com/emad-elsaid/bui-go/kit/widgets/disclosure"
-	"github.com/emad-elsaid/bui-go/kit/widgets/dropdown"
-	"github.com/emad-elsaid/bui-go/kit/widgets/enum"
-	"github.com/emad-elsaid/bui-go/kit/widgets/eyedropper"
-	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
-	"github.com/emad-elsaid/bui-go/kit/widgets/filelist"
-	"github.com/emad-elsaid/bui-go/kit/widgets/frame"
-	"github.com/emad-elsaid/bui-go/kit/widgets/fsmenu"
-	"github.com/emad-elsaid/bui-go/kit/widgets/gizmo"
-	"github.com/emad-elsaid/bui-go/kit/widgets/grapheditor"
-	"github.com/emad-elsaid/bui-go/kit/widgets/graphnode"
-	"github.com/emad-elsaid/bui-go/kit/widgets/grid"
-	"github.com/emad-elsaid/bui-go/kit/widgets/gridview"
-	"github.com/emad-elsaid/bui-go/kit/widgets/histogram"
-	"github.com/emad-elsaid/bui-go/kit/widgets/hotkey"
-	"github.com/emad-elsaid/bui-go/kit/widgets/hsvcircle"
-	"github.com/emad-elsaid/bui-go/kit/widgets/hsvsquare"
-	"github.com/emad-elsaid/bui-go/kit/widgets/huestrip"
-	"github.com/emad-elsaid/bui-go/kit/widgets/idselector"
-	"github.com/emad-elsaid/bui-go/kit/widgets/image"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/list"
-	"github.com/emad-elsaid/bui-go/kit/widgets/logview"
-	"github.com/emad-elsaid/bui-go/kit/widgets/markdown"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menubar"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menubutton"
-	"github.com/emad-elsaid/bui-go/kit/widgets/meter"
-	"github.com/emad-elsaid/bui-go/kit/widgets/nodeeditor"
-	"github.com/emad-elsaid/bui-go/kit/widgets/normal"
-	"github.com/emad-elsaid/bui-go/kit/widgets/number"
-	"github.com/emad-elsaid/bui-go/kit/widgets/orientationcube"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panelbody"
-	"github.com/emad-elsaid/bui-go/kit/widgets/pathfield"
-	"github.com/emad-elsaid/bui-go/kit/widgets/pie"
-	"github.com/emad-elsaid/bui-go/kit/widgets/popover"
-	"github.com/emad-elsaid/bui-go/kit/widgets/popoverpanel"
-	"github.com/emad-elsaid/bui-go/kit/widgets/progress"
-	"github.com/emad-elsaid/bui-go/kit/widgets/propertyinspector"
-	"github.com/emad-elsaid/bui-go/kit/widgets/radio"
-	"github.com/emad-elsaid/bui-go/kit/widgets/ramp"
-	"github.com/emad-elsaid/bui-go/kit/widgets/rangeslider"
-	"github.com/emad-elsaid/bui-go/kit/widgets/reorderable"
-	"github.com/emad-elsaid/bui-go/kit/widgets/richtext"
-	"github.com/emad-elsaid/bui-go/kit/widgets/row"
-	"github.com/emad-elsaid/bui-go/kit/widgets/screen"
-	"github.com/emad-elsaid/bui-go/kit/widgets/screenmodal"
-	"github.com/emad-elsaid/bui-go/kit/widgets/scroll"
-	"github.com/emad-elsaid/bui-go/kit/widgets/scrollbar"
-	"github.com/emad-elsaid/bui-go/kit/widgets/search"
-	"github.com/emad-elsaid/bui-go/kit/widgets/separator"
-	"github.com/emad-elsaid/bui-go/kit/widgets/sidebar"
-	"github.com/emad-elsaid/bui-go/kit/widgets/sidetabs"
-	"github.com/emad-elsaid/bui-go/kit/widgets/slider"
-	"github.com/emad-elsaid/bui-go/kit/widgets/split"
-	"github.com/emad-elsaid/bui-go/kit/widgets/swatch"
-	"github.com/emad-elsaid/bui-go/kit/widgets/table"
-	"github.com/emad-elsaid/bui-go/kit/widgets/tabs"
-	"github.com/emad-elsaid/bui-go/kit/widgets/taginput"
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
-	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
-	"github.com/emad-elsaid/bui-go/kit/widgets/timeline"
-	"github.com/emad-elsaid/bui-go/kit/widgets/toast"
-	"github.com/emad-elsaid/bui-go/kit/widgets/toggle"
-	"github.com/emad-elsaid/bui-go/kit/widgets/tree"
-	"github.com/emad-elsaid/bui-go/kit/widgets/valuestrip"
-	"github.com/emad-elsaid/bui-go/kit/widgets/vectorfield"
-	"github.com/emad-elsaid/bui-go/kit/widgets/vectorscope"
-	"github.com/emad-elsaid/bui-go/kit/widgets/video"
-	"github.com/emad-elsaid/bui-go/kit/widgets/viewport"
-	"github.com/emad-elsaid/bui-go/kit/widgets/virtuallist"
-	"github.com/emad-elsaid/bui-go/kit/widgets/waveform"
-	"github.com/emad-elsaid/bui-go/kit/widgets/waveformmonitor"
-	"github.com/emad-elsaid/bui-go/kit/widgets/xypad"
-	"github.com/emad-elsaid/bui-go/kit/widgets/zoomview"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/widgets/area"
+	"github.com/emad-elsaid/rasm/widgets/areaheader"
+	"github.com/emad-elsaid/rasm/widgets/autocomplete"
+	"github.com/emad-elsaid/rasm/widgets/badge"
+	"github.com/emad-elsaid/rasm/widgets/box"
+	"github.com/emad-elsaid/rasm/widgets/breadcrumb"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/canvas"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
+	"github.com/emad-elsaid/rasm/widgets/codeeditor"
+	"github.com/emad-elsaid/rasm/widgets/codeview"
+	"github.com/emad-elsaid/rasm/widgets/colorpicker"
+	"github.com/emad-elsaid/rasm/widgets/colorramp"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/curve"
+	"github.com/emad-elsaid/rasm/widgets/curvemapping"
+	"github.com/emad-elsaid/rasm/widgets/decorator"
+	"github.com/emad-elsaid/rasm/widgets/dial"
+	"github.com/emad-elsaid/rasm/widgets/diffview"
+	"github.com/emad-elsaid/rasm/widgets/disclosure"
+	"github.com/emad-elsaid/rasm/widgets/dropdown"
+	"github.com/emad-elsaid/rasm/widgets/enum"
+	"github.com/emad-elsaid/rasm/widgets/eyedropper"
+	"github.com/emad-elsaid/rasm/widgets/filebrowser"
+	"github.com/emad-elsaid/rasm/widgets/filelist"
+	"github.com/emad-elsaid/rasm/widgets/frame"
+	"github.com/emad-elsaid/rasm/widgets/fsmenu"
+	"github.com/emad-elsaid/rasm/widgets/gizmo"
+	"github.com/emad-elsaid/rasm/widgets/grapheditor"
+	"github.com/emad-elsaid/rasm/widgets/graphnode"
+	"github.com/emad-elsaid/rasm/widgets/grid"
+	"github.com/emad-elsaid/rasm/widgets/gridview"
+	"github.com/emad-elsaid/rasm/widgets/histogram"
+	"github.com/emad-elsaid/rasm/widgets/hotkey"
+	"github.com/emad-elsaid/rasm/widgets/hsvcircle"
+	"github.com/emad-elsaid/rasm/widgets/hsvsquare"
+	"github.com/emad-elsaid/rasm/widgets/huestrip"
+	"github.com/emad-elsaid/rasm/widgets/idselector"
+	"github.com/emad-elsaid/rasm/widgets/image"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/logview"
+	"github.com/emad-elsaid/rasm/widgets/markdown"
+	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/menubar"
+	"github.com/emad-elsaid/rasm/widgets/menubutton"
+	"github.com/emad-elsaid/rasm/widgets/meter"
+	"github.com/emad-elsaid/rasm/widgets/nodeeditor"
+	"github.com/emad-elsaid/rasm/widgets/normal"
+	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/orientationcube"
+	"github.com/emad-elsaid/rasm/widgets/panel"
+	"github.com/emad-elsaid/rasm/widgets/panelbody"
+	"github.com/emad-elsaid/rasm/widgets/pathfield"
+	"github.com/emad-elsaid/rasm/widgets/pie"
+	"github.com/emad-elsaid/rasm/widgets/popover"
+	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
+	"github.com/emad-elsaid/rasm/widgets/progress"
+	"github.com/emad-elsaid/rasm/widgets/propertyinspector"
+	"github.com/emad-elsaid/rasm/widgets/radio"
+	"github.com/emad-elsaid/rasm/widgets/ramp"
+	"github.com/emad-elsaid/rasm/widgets/rangeslider"
+	"github.com/emad-elsaid/rasm/widgets/reorderable"
+	"github.com/emad-elsaid/rasm/widgets/richtext"
+	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/screen"
+	"github.com/emad-elsaid/rasm/widgets/screenmodal"
+	"github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/widgets/scrollbar"
+	"github.com/emad-elsaid/rasm/widgets/search"
+	"github.com/emad-elsaid/rasm/widgets/separator"
+	"github.com/emad-elsaid/rasm/widgets/sidebar"
+	"github.com/emad-elsaid/rasm/widgets/sidetabs"
+	"github.com/emad-elsaid/rasm/widgets/slider"
+	"github.com/emad-elsaid/rasm/widgets/split"
+	"github.com/emad-elsaid/rasm/widgets/swatch"
+	"github.com/emad-elsaid/rasm/widgets/table"
+	"github.com/emad-elsaid/rasm/widgets/tabs"
+	"github.com/emad-elsaid/rasm/widgets/taginput"
+	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textarea"
+	"github.com/emad-elsaid/rasm/widgets/timeline"
+	"github.com/emad-elsaid/rasm/widgets/toast"
+	"github.com/emad-elsaid/rasm/widgets/toggle"
+	"github.com/emad-elsaid/rasm/widgets/tree"
+	"github.com/emad-elsaid/rasm/widgets/valuestrip"
+	"github.com/emad-elsaid/rasm/widgets/vectorfield"
+	"github.com/emad-elsaid/rasm/widgets/vectorscope"
+	"github.com/emad-elsaid/rasm/widgets/video"
+	"github.com/emad-elsaid/rasm/widgets/viewport"
+	"github.com/emad-elsaid/rasm/widgets/virtuallist"
+	"github.com/emad-elsaid/rasm/widgets/waveform"
+	"github.com/emad-elsaid/rasm/widgets/waveformmonitor"
+	"github.com/emad-elsaid/rasm/widgets/xypad"
+	"github.com/emad-elsaid/rasm/widgets/zoomview"
 	"github.com/stretchr/testify/require"
 )
 
@@ -141,7 +141,7 @@ func BenchmarkWidget(b *testing.B) {
 	}
 }
 
-func sampleRoot(w kit.Widget) kit.Widget {
+func sampleRoot(w rasm.Widget) rasm.Widget {
 	switch v := w.(type) {
 	case *graphnode.GraphNode:
 		return nodeeditor.New(nodeeditor.Opt{}, v)
@@ -154,17 +154,17 @@ func sampleRoot(w kit.Widget) kit.Widget {
 	return w
 }
 
-func exerciseModal(w kit.Widget) {
+func exerciseModal(w rasm.Widget) {
 	switch v := w.(type) {
 	case *eyedropper.Eyedropper:
-		v.Press(&kit.InputEvent{X: 10, Y: 10})
+		v.Press(&rasm.InputEvent{X: 10, Y: 10})
 	case *screenmodal.ScreenModal:
-		v.PointerMove(&kit.InputEvent{X: 10, Y: 10})
+		v.PointerMove(&rasm.InputEvent{X: 10, Y: 10})
 	}
 }
 
-func checkModal(t *testing.T, w kit.Widget, frame *gpu.Raster) {
-	ctx := kit.BaseOf(w).Ctx()
+func checkModal(t *testing.T, w rasm.Widget, frame *gpu.Raster) {
+	ctx := rasm.BaseOf(w).Ctx()
 	switch w.(type) {
 	case *eyedropper.Eyedropper:
 		var picked [3]float32
@@ -184,33 +184,33 @@ func checkModal(t *testing.T, w kit.Widget, frame *gpu.Raster) {
 
 type splitPreview struct{ x int }
 
-func (p *splitPreview) PointerMove(e *kit.InputEvent) int {
+func (p *splitPreview) PointerMove(e *rasm.InputEvent) int {
 	p.x = e.X
 
 	return 1
 }
 
-func (p *splitPreview) Press(*kit.InputEvent) int {
+func (p *splitPreview) Press(*rasm.InputEvent) int {
 	return 1
 }
 
 func (*splitPreview) Destroy() {}
 
-func widgetName(w kit.Widget) string {
+func widgetName(w rasm.Widget) string {
 	return path.Base(reflect.TypeOf(w).Elem().PkgPath())
 }
 
-func widgetSamples(tb testing.TB) []kit.Widget {
+func widgetSamples(tb testing.TB) []rasm.Widget {
 	items := []string{"One", "Two", "Three"}
-	actions := []kit.MenuItem{{Text: "Open", Enabled: 1}, {Text: "Save", Enabled: 1}}
+	actions := []rasm.MenuItem{{Text: "Open", Enabled: 1}, {Text: "Save", Enabled: 1}}
 	content := func() *label.Label { return label.New("Scene", label.Opt{}) }
-	color := kit.Color{0.2, 0.5, 0.8, 1}
+	color := rasm.Color{0.2, 0.5, 0.8, 1}
 	picker := func() *colorpicker.ColorPicker { return colorpicker.New(swatch.New("Color", color, swatch.Opt{})) }
 	region := func() *area.Area { return area.New("Scene", content(), area.Opt{}) }
 	node := func() *graphnode.GraphNode { return graphnode.New("Source", graphnode.Opt{Body: content()}) }
 	entry := func() *menubutton.Menubutton { return menubutton.New("File", nil, menubutton.Opt{}) }
 
-	return []kit.Widget{
+	return []rasm.Widget{
 		region(),
 		areaheader.New(areaheader.Opt{}, content()),
 		autocomplete.New("Cube", autocomplete.Opt{}),
@@ -223,7 +223,7 @@ func widgetSamples(tb testing.TB) []kit.Widget {
 		codeeditor.New("package main", codeeditor.Opt{}),
 		codeview.New("package main", codeview.Opt{}),
 		picker(),
-		colorramp.New([]colorramp.ColorStop{{Color: color}, {Pos: 1, Color: kit.Color{1, 1, 1, 1}}}, colorramp.Opt{}),
+		colorramp.New([]colorramp.ColorStop{{Color: color}, {Pos: 1, Color: rasm.Color{1, 1, 1, 1}}}, colorramp.Opt{}),
 		column.New(column.Opt{}, content(), content()),
 		curve.New(),
 		curvemapping.New([]curvemapping.CurvePoint{{X: 0, Y: 0}, {X: 1, Y: 1}}, curvemapping.Opt{}),
@@ -265,7 +265,7 @@ func widgetSamples(tb testing.TB) []kit.Widget {
 		panel.New("Scene", panel.Opt{}, content()),
 		panelbody.New(content()),
 		pathfield.New("File", "scene.png", pathfield.Opt{}),
-		pie.New(&kit.Context{PointerX: 128, PointerY: 96}, actions, pie.Opt{}),
+		pie.New(&rasm.Context{PointerX: 128, PointerY: 96}, actions, pie.Opt{}),
 		popover.New("Options", popover.Opt{}, content()),
 		popoverpanel.New(&content().Base, &content().Base),
 		progress.New(0.6, progress.Opt{}),
@@ -310,10 +310,10 @@ func widgetSamples(tb testing.TB) []kit.Widget {
 		vectorfield.New("XYZ", []float64{1, 2, 3}, vectorfield.Opt{}),
 		vectorscope.New(sampleFrame(), vectorscope.Opt{}),
 		sampleVideo(),
-		viewport.New(viewport.Opt{Fallback: func(rd *kit.Renderer, r kit.Rect, _ error) {
-			rd.TextIn(r, "Preview", rd.Theme.Text, kit.AlignCenter, false)
+		viewport.New(viewport.Opt{Fallback: func(rd *rasm.Renderer, r rasm.Rect, _ error) {
+			rd.TextIn(r, "Preview", rd.Theme.Text, rasm.AlignCenter, false)
 		}}),
-		virtuallist.New(1000, func(int) kit.Widget { return content() }, virtuallist.Opt{}),
+		virtuallist.New(1000, func(int) rasm.Widget { return content() }, virtuallist.Opt{}),
 		waveform.New([]float32{0, 0.2, -0.9, 0.7, -0.3, 0.1, 0}, waveform.Opt{}),
 		waveformmonitor.New(sampleFrame(), waveformmonitor.Opt{}),
 		xypad.New("Position", 0.4, 0.6, xypad.Opt{}),
@@ -321,7 +321,7 @@ func widgetSamples(tb testing.TB) []kit.Widget {
 	}
 }
 
-func sampleGraph() kit.Widget {
+func sampleGraph() rasm.Widget {
 	w := grapheditor.New(grapheditor.Opt{})
 	w.SetKeys(
 		[]grapheditor.Keyframe{{Time: 0.1, Value: 0.2, Out: grapheditor.Point{Time: 0.3}}, {Time: 0.9, Value: 0.8}},
@@ -342,7 +342,7 @@ func sampleFrame() stdimage.Image {
 	return img
 }
 
-func sampleBrowser(dir string) kit.Widget {
+func sampleBrowser(dir string) rasm.Widget {
 	w := filebrowser.New(dir, filebrowser.Opt{})
 	w.SetSearch("missing-asset")
 
@@ -355,21 +355,21 @@ func sampleBrowser(dir string) kit.Widget {
 	return w
 }
 
-func sampleImage() kit.Widget {
+func sampleImage() rasm.Widget {
 	w := image.New("", image.Opt{})
 	w.SetImage([]byte{20, 60, 200, 255, 200, 40, 20, 255}, 2, 1)
 
 	return w
 }
 
-func sampleVideo() kit.Widget {
+func sampleVideo() rasm.Widget {
 	w := video.New(bytes.NewReader(nil), video.Opt{Autoplay: new(false)})
 	w.SetImage([]byte{20, 60, 200, 255, 200, 40, 20, 255}, 2, 1)
 
 	return w
 }
 
-func sampleCanvas() kit.Widget {
+func sampleCanvas() rasm.Widget {
 	w := canvas.New(canvas.Opt{})
 	w.AddItem(
 		&canvas.CanvasItem{
@@ -383,14 +383,14 @@ func sampleCanvas() kit.Widget {
 	return w
 }
 
-func sampleLog() kit.Widget {
+func sampleLog() rasm.Widget {
 	w := logview.New(logview.Opt{})
 	w.Append("Started", "Ready")
 
 	return w
 }
 
-func sampleTimeline() kit.Widget {
+func sampleTimeline() rasm.Widget {
 	w := timeline.New(timeline.Opt{Rows: 2, Tracks: []timeline.Track{{Label: "Video", Height: 2}, {Label: "Audio"}}})
 	w.SetEvents([]timeline.Event{{Start: 0.1, Duration: 0.5, Label: "Clip"}, {Track: 1, Start: 0.4}})
 	w.SetCursor(0.3)

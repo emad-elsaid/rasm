@@ -1,4 +1,4 @@
-module github.com/emad-elsaid/bui-go
+module github.com/emad-elsaid/rasm
 
 go 1.27.5
 

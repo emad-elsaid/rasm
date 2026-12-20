@@ -63,7 +63,7 @@ The compositor can still limit presentation, and idle windows stay idle.
 `-bench` warms up the selected
 tab, then redraws the entire frame without waiting for display refresh. It
 prints the renderer, dimensions, FPS and mean frame time. It tries Vulkan,
-GL, then software; set `BUI_GPU=vulkan`, `gl` or `software` to force one.
+GL, then software; set `RASM_GPU=vulkan`, `gl` or `software` to force one.
 The result includes each backend's offscreen costs: Vulkan waits for a
 readback copy every frame, while GL can queue work until the final readback.
 
@@ -84,7 +84,7 @@ The browser build is the same Go code, with a few differences:
 - **Memory.** The canvas starts when it scrolls near the viewport and then
   holds a full Go runtime and heap until you reload the page.
 
-The source is [`cmd/showcase`](https://github.com/emad-elsaid/bui-go/tree/main/cmd/showcase);
+The source is [`cmd/showcase`](https://github.com/emad-elsaid/rasm/tree/main/cmd/showcase);
 each tab is a small function, so it doubles as a recipe book. Continue with the
 [Visual Tour](/guide/tour) for a step-by-step build-up, or the
 [Quick Start](/guide/quick-start) to write your own.

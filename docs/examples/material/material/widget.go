@@ -4,13 +4,13 @@
 package material
 
 import (
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/gpu"
 )
 
 // Material displays a textured sphere.
 type Material struct {
-	kit.Base
+	rasm.Base
 	factor func(float64, float64) float64
 	colors *Palette
 	sphere gpu.Pixmap
@@ -22,12 +22,12 @@ type Texture struct {
 }
 
 // Palette maps the texture factor to a color.
-type Palette [512]kit.Color
+type Palette [512]rasm.Color
 
 // New creates an empty preview for a material node.
 func New() *Material {
 	m := &Material{}
-	kit.InitBase(m)
+	rasm.InitBase(m)
 
 	return m
 }
@@ -45,19 +45,19 @@ func (m *Material) SetFactor(f func(float64, float64) float64) {
 }
 
 // WidgetInfo identifies the material preview.
-func (*Material) WidgetInfo() kit.Metadata {
-	return kit.Metadata{Name: "material"}
+func (*Material) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{Name: "material"}
 }
 
 // Measure reserves a square nine UI units across.
-func (*Material) Measure(rd *kit.Renderer) (int, int) {
+func (*Material) Measure(rd *rasm.Renderer) (int, int) {
 	return 9 * rd.Unit(), 9 * rd.Unit()
 }
 
 // Draw centers the textured sphere on a rounded background.
-func (m *Material) Draw(rd *kit.Renderer) {
+func (m *Material) Draw(rd *rasm.Renderer) {
 	x, y, w, h := float32(m.X), float32(m.Y), float32(m.W), float32(m.H)
-	rd.RoundBox(x, y, w, h, 7*rd.Scale(), kit.CnrAll, kit.Color{.105, .11, .12, 1})
+	rd.RoundBox(x, y, w, h, 7*rd.Scale(), rasm.CnrAll, rasm.Color{.105, .11, .12, 1})
 	d := min(w, h) * .93
 	rd.R.DrawImage(x+(w-d)/2, y+(h-d)/2, d, d, &m.sphere, nil, 1, 0)
 }

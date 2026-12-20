@@ -1,4 +1,4 @@
-# bui-go
+# Rasm
 
 An independent, pure-Go UI toolkit derived from [BUI](https://github.com/ppmpreetham/BUI) and Blender.
 It lays out a widget tree, dispatches input and draws through software or GPU backends without cgo.
@@ -6,7 +6,7 @@ It lays out a widget tree, dispatches input and draws through software or GPU ba
 ## Quick start
 
 Use Go 1.27.5 or newer. In a Go module, run
-`go get github.com/emad-elsaid/bui-go`, save this as `main.go`, then run `go run .`:
+`go get github.com/emad-elsaid/rasm`, save this as `main.go`, then run `go run .`:
 
 ```go
 package main
@@ -15,14 +15,14 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 func main() {
 	app := app.NewApp("Hello",
-		label.New("Hello, BUI", label.Opt{}),
+		label.New("Hello, Rasm", label.Opt{}),
 		button.New("Click me", button.Opt{OnClick: func() { fmt.Println("clicked") }}),
 	)
 	defer app.Close()
@@ -32,13 +32,13 @@ func main() {
 }
 ```
 
-Constructors return concrete widget pointers. Containers accept any `kit.Widget`.
-Import `kit/app` for windows and `kit/widgets/button` for buttons and `kit/widgets/checkbox` for checkboxes.
+Constructors return concrete widget pointers. Containers accept any `rasm.Widget`.
+Import `app` for windows and `widgets/button` for buttons and `widgets/checkbox` for checkboxes.
 Native windows run on [Windows](docs/guide/hosts.md#windows) with Win32, on Linux with Wayland or X11 and on macOS with
 [AppKit](docs/guide/hosts.md#macos). Open macOS windows from `main`. You can also
 [render headlessly](docs/guide/testing.md) or [target the browser](docs/guide/hosts.md).
 
-For animation, import [`kit/anim`](kit/anim) directly. Nodes implement
+For animation, import [`anim`](anim) directly. Nodes implement
 `anim.Target`, so you can pass them to `anim.Tween` without an adapter.
 See [Animations](docs/guide/theming.md#animations) for a working example.
 
@@ -134,11 +134,11 @@ See [desktop shell support](docs/guide/hosts.md#desktop-shell) for platform requ
 and [Architecture](ARCHITECTURE.md) for the current design.
 
 The Go implementation uses per-context renderers, typed events, typed
-properties, instance widgets embedding `kit.Base` with optional behavior interfaces, GC-owned host
+properties, instance widgets embedding `rasm.Base` with optional behavior interfaces, GC-owned host
 objects, and thread-safe font caches and parallel contexts (each context on its own
-goroutine). `kit/app` wires widget trees to window hosts,
+goroutine). `app` wires widget trees to window hosts,
 with Win32/X11/Wayland/Cocoa/WASM hosts selected
-explicitly through `kit/host`, and software/WebGL/native GL/Vulkan/Metal/D3D11 presenters
+explicitly through `host`, and software/WebGL/native GL/Vulkan/Metal/D3D11 presenters
 over `gpu.Sink` (software remains the pixel reference; Wayland Vulkan uses
 dmabuf zero-copy with a readback fallback). File dialogs use the app's window
 factory, and `menu.Bind` handles context clicks. Accessibility hooks are

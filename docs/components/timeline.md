@@ -1,6 +1,6 @@
 # Timeline
 
-Use `kit/widgets/timeline` with one time unit throughout: frames, seconds or
+Use `widgets/timeline` with one time unit throughout: frames, seconds or
 elapsed milliseconds. Scroll through tracks, Ctrl-scroll to zoom around the
 pointer, or Shift-scroll to pan. Horizontal trackpad gestures pan directly.
 

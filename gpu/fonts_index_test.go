@@ -13,14 +13,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// useFontDirs points the font folders at dirs (BUI_FONT_DIR and the scan
+// useFontDirs points the font folders at dirs (RASM_FONT_DIR and the scan
 // list both), and restores the real folders afterwards.
 func useFontDirs(t *testing.T, dirs ...string) {
 	t.Helper()
 	old := testFontDirs
 	testFontDirs = dirs
 	if len(dirs) > 0 {
-		t.Setenv("BUI_FONT_DIR", dirs[0])
+		t.Setenv("RASM_FONT_DIR", dirs[0])
 	}
 	resetFontIndex()
 	flushFontCaches()
@@ -124,18 +124,18 @@ func TestTextFontDir(t *testing.T) {
 	old := testFontDirs
 	testFontDirs = nil
 	t.Cleanup(func() { testFontDirs = old })
-	t.Setenv("BUI_FONT_DIR", "/tmp/bui-fonts")
+	t.Setenv("RASM_FONT_DIR", "/tmp/rasm-fonts")
 	t.Setenv("HOME", "/home/someone")
 
 	dirs := fontDirs()
-	require.Equal(t, "/tmp/bui-fonts", dirs[0], "BUI_FONT_DIR comes first")
+	require.Equal(t, "/tmp/rasm-fonts", dirs[0], "RASM_FONT_DIR comes first")
 	last, ok := TextFontDir(len(dirs) - 1)
 	require.True(t, ok)
 	require.Equal(t, dirs[len(dirs)-1], last)
 
 	dir, ok := TextFontDir(0)
 	require.True(t, ok)
-	require.Equal(t, "/tmp/bui-fonts", dir)
+	require.Equal(t, "/tmp/rasm-fonts", dir)
 	_, ok = TextFontDir(-1)
 	require.False(t, ok)
 	_, ok = TextFontDir(len(dirs))
@@ -145,7 +145,7 @@ func TestTextFontDir(t *testing.T) {
 		require.Equal(t, "/usr/share/fonts/truetype/dejavu", dirs[1])
 		require.Equal(t, "/home/someone/.local/share/fonts", dirs[len(dirs)-2])
 		require.Equal(t, "/home/someone/.fonts", dirs[len(dirs)-1])
-		// BUI_FONT_DIR, the 14 system folders and the 2 of the user's
+		// RASM_FONT_DIR, the 14 system folders and the 2 of the user's
 		require.Len(t, dirs, 17)
 	}
 }

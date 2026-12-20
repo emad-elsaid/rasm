@@ -4,33 +4,33 @@ For most apps, start at the top of this diagram and import the packages you use:
 
 ```text
 your app
-  kit/widgets/*
+  widgets/*
                 │ builds
                 ▼
-          kit.Widget tree
+          rasm.Widget tree
                 │ owned by
                 ▼
-           kit.Context
+           rasm.Context
        layout · input · redraw
                 │ draws into
                 ▼
            gpu.Raster
                 │ shown by
                 ▼
-        kit/host window
+        host window
 ```
 
 The [to-do app](/guide/first-app) uses `app.NewApp`, `row.New`, and constructors
-from `kit/widgets/button`. Those helpers create nodes and a context for you.
+from `widgets/button`. Those helpers create nodes and a context for you.
 
 ## Which package should I use?
 
 | If you want to… | Use |
 |---|---|
-| Build a normal application window | `kit/app` |
-| Add buttons, fields, labels, views or editors | `kit/widgets/button`, `kit/widgets/list`, `kit/widgets/colorramp`, and other `kit/widgets/*` widget packages |
+| Build a normal application window | `app` |
+| Add buttons, fields, labels, views or editors | `widgets/button`, `widgets/list`, `widgets/colorramp`, and other `widgets/*` widget packages |
 | Arrange children | `column.New`, `row.New`, `panel.New`, and related containers |
-| Control input, layout, context or host behavior directly | `kit` |
+| Control input, layout, context or host behavior directly | `rasm` |
 | Draw pixels or implement a renderer | `gpu` |
 | Use rectangles, color math or expression parsing | `core` |
 
@@ -53,5 +53,5 @@ such as `SetText` are the safe default for changes after construction.
 
 ## When to drop a layer
 
-Use `kit.NewContext` directly for headless rendering or a custom host.
+Use `rasm.NewContext` directly for headless rendering or a custom host.
 Use `gpu` for raster primitives, a custom sink or a renderer backend.

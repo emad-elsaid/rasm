@@ -1,0 +1,273 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Package rangeslider edits an ordered interval on one horizontal track.
+package rangeslider
+
+import (
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/emad-elsaid/rasm"
+)
+
+// RangeSlider exposes the selected endpoint as its accessible numeric value.
+type RangeSlider struct {
+	rasm.Base
+	rasm.LabelText
+	min, max, step              float64
+	low, high                   float64
+	initialLow, initialHigh     float64
+	upper, dragging, joined     bool
+	startLow, startHigh, offset float64
+}
+
+// New clamps and orders the initial endpoints without notifying listeners.
+func New(label string, low, high float64, o Opt) *RangeSlider {
+	w := &RangeSlider{}
+	rasm.InitBase(w, &w.LabelText)
+	o.Apply(w)
+	w.SetLabel(label)
+	if span := o.Max - o.Min; span > 0 && !math.IsInf(span, 0) {
+		w.min, w.max = o.Min, o.Max
+	} else {
+		w.max = 1
+	}
+	if o.Step > 0 && o.Step <= w.max-w.min {
+		w.step = o.Step
+	}
+	w.low, w.high = w.min, w.max
+	w.SetValues(low, high)
+	w.initialLow, w.initialHigh = w.Values()
+	if cb := o.OnChange; cb != nil {
+		rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) { cb(w.low, w.high) }})
+	}
+
+	return w
+}
+
+// WidgetInfo makes the range a focusable slider.
+func (*RangeSlider) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{
+		Name:     "rangeslider",
+		A11yRole: rasm.RoleSlider,
+		Flags:    rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags,
+		Caps:     rasm.CapTabStop | rasm.CapNoIme,
+		Cursor:   rasm.CursorEW,
+	}
+}
+
+// Values returns both endpoints in ascending order.
+func (w *RangeSlider) Values() (low, high float64) {
+	return w.low, w.high
+}
+
+// SetValues clamps and orders the pair, notifying once per change.
+func (w *RangeSlider) SetValues(low, high float64) {
+	if math.IsNaN(low) || math.IsNaN(high) {
+		return
+	}
+	low, high = max(w.min, min(low, w.max)), max(w.min, min(high, w.max))
+	low, high = min(low, high), max(low, high)
+	if low == w.low && high == w.high {
+		return
+	}
+	w.low, w.high = low, high
+	rasm.Changed(w)
+}
+
+// ScalarValue returns the selected endpoint, initially the lower one.
+func (w *RangeSlider) ScalarValue() float64 {
+	if w.upper {
+		return w.high
+	}
+
+	return w.low
+}
+
+// Bounds limits the selected endpoint to its own side of the other handle.
+func (w *RangeSlider) Bounds() (float64, float64, float64, bool, bool) {
+	step := w.step
+	if step == 0 {
+		step = (w.max - w.min) / 100
+	}
+	if w.upper {
+		return w.low, w.max, step, true, true
+	}
+
+	return w.min, w.high, step, true, true
+}
+
+// SetValue moves only the selected endpoint without crossing its neighbor.
+func (w *RangeSlider) SetValue(v float64) {
+	if w.upper {
+		w.SetValues(w.low, max(w.low, v))
+	} else {
+		w.SetValues(min(w.high, v), w.high)
+	}
+}
+
+// Display includes both values and marks the active handle.
+func (w *RangeSlider) Display() string {
+	if w.upper {
+		return fmt.Sprintf("%.5g – [%.5g]", w.low, w.high)
+	}
+
+	return fmt.Sprintf("[%.5g] – %.5g", w.low, w.high)
+}
+
+// ToText copies both endpoints without rounding.
+func (w *RangeSlider) ToText() (string, bool) {
+	return fmt.Sprintf("%g, %g", w.low, w.high), true
+}
+
+// FromText accepts two comma-separated numeric expressions.
+func (w *RangeSlider) FromText(s string) bool {
+	a, b, ok := strings.Cut(s, ",")
+	lo, lok := rasm.EvalNumber(a)
+	hi, hok := rasm.EvalNumber(b)
+	if !ok || !lok || !hok {
+		return false
+	}
+	w.SetValues(lo, hi)
+
+	return true
+}
+
+// Reset restores both initial endpoints.
+func (w *RangeSlider) Reset() {
+	w.SetValues(w.initialLow, w.initialHigh)
+}
+
+// StepBy nudges the selected handle by steps or hundredths of the track.
+func (w *RangeSlider) StepBy(dir int) {
+	_, _, step, _, _ := w.Bounds()
+	w.SetValue(w.ScalarValue() + float64(dir)*step)
+}
+
+// Key switches handles with Space and moves them with arrows, Home and End.
+func (w *RangeSlider) Key(e *rasm.InputEvent) int {
+	switch {
+	case rasm.KeysymIs(e.Keysym, "space"):
+		w.upper = !w.upper
+		w.Invalidate()
+	case rasm.KeysymIs(e.Keysym, "Left"), rasm.KeysymIs(e.Keysym, "Down"):
+		w.StepBy(-1)
+	case rasm.KeysymIs(e.Keysym, "Right"), rasm.KeysymIs(e.Keysym, "Up"):
+		w.StepBy(1)
+	case rasm.KeysymIs(e.Keysym, "Home"):
+		w.SetValue(w.min)
+	case rasm.KeysymIs(e.Keysym, "End"):
+		w.SetValue(w.max)
+	default:
+		return rasm.Btoi(rasm.ValueKey(w, e))
+	}
+
+	return 1
+}
+
+// Wheel steps the active handle on Ctrl-scroll.
+func (w *RangeSlider) Wheel(e *rasm.InputEvent) int {
+	return rasm.ValueWheel(w, e)
+}
+
+// Press selects the closest handle and preserves the grab offset on its thumb.
+func (w *RangeSlider) Press(e *rasm.InputEvent) int {
+	v := w.at(e.Lx)
+	w.upper = v > w.low+(w.high-w.low)/2
+	w.startLow, w.startHigh = w.Values()
+	w.offset = v - w.ScalarValue()
+	w.dragging = true
+	w.Invalidate()
+	pad, span := w.track()
+	if math.Abs(w.offset)*float64(span)/(w.max-w.min) > float64(pad) {
+		w.offset = 0
+		w.joined = false
+
+		return w.Drag(e)
+	}
+	w.joined = w.low == w.high
+
+	return 1
+}
+
+// Drag resolves coincident handles by direction and snaps relative to Min.
+func (w *RangeSlider) Drag(e *rasm.InputEvent) int {
+	if !w.dragging {
+		return 0
+	}
+	v := w.at(e.Lx) - w.offset
+	if w.joined && v != w.startLow {
+		w.upper = v > w.startLow
+		w.joined = false
+	}
+	if w.step > 0 && v > w.min && v < w.max {
+		v = w.min + math.Round((v-w.min)/w.step)*w.step
+	}
+	w.SetValue(v)
+
+	return 1
+}
+
+// Release applies the final drag position before ending the grab.
+func (w *RangeSlider) Release(e *rasm.InputEvent) int {
+	if e.Dragged || e.Dx != 0 {
+		w.Drag(e)
+	}
+	w.dragging = false
+
+	return 1
+}
+
+// Cancel restores the endpoint captured at press time.
+func (w *RangeSlider) Cancel() {
+	if w.dragging {
+		w.dragging = false
+		w.SetValues(w.startLow, w.startHigh)
+	}
+}
+
+// Measure reserves a caption row above the track.
+func (*RangeSlider) Measure(rd *rasm.Renderer) (int, int) {
+	return 10 * rd.Unit(), 2 * rd.Unit()
+}
+
+// Draw paints the selected interval and rings the active thumb.
+func (w *RangeSlider) Draw(rd *rasm.Renderer) {
+	c := rasm.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
+	r := rasm.NodeRect(w)
+	r.Ymax -= w.H / 2
+	value := w.Display()
+	rd.TextIn(r, value, c.Text, rasm.AlignRight, false)
+	r.Xmax -= int(rd.TextWidth(value, false)) + 2*rd.Pad()
+	if r.W() > 0 {
+		rd.TextIn(r, w.Label, c.Text, rasm.AlignLeft, false)
+	}
+
+	pad, span := w.track()
+	x, y := float32(w.X+pad), float32(w.Y)+float32(w.H)*.75
+	width := float32(span)
+	a := x + width*float32((w.low-w.min)/(w.max-w.min))
+	b := x + width*float32((w.high-w.min)/(w.max-w.min))
+	rad := float32(pad) * .8
+	rd.R.Line(x, y, x+width, y, rad, rasm.RGBA(c.Inner))
+	rd.R.Line(a, y, b, y, rad, rasm.RGBA(c.Item))
+	if !w.upper {
+		a, b = b, a
+	}
+	rd.R.Circle(a, y, rad, 0, rasm.RGBA(c.Text))
+	rd.R.Circle(b, y, rad+rd.Px(), 0, rasm.RGBA(c.Item))
+	rd.R.Circle(b, y, rad*.65, 0, rasm.RGBA(c.Text))
+}
+
+func (w *RangeSlider) track() (int, int) {
+	pad := min(w.W/4, w.H/5, rasm.RendererOf(w).Unit()/3)
+
+	return pad, max(1, w.W-2*pad)
+}
+
+func (w *RangeSlider) at(x int) float64 {
+	pad, span := w.track()
+
+	return w.min + float64(x-pad)/float64(span)*(w.max-w.min)
+}

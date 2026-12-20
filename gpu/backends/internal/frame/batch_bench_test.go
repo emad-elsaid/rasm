@@ -5,7 +5,7 @@ package frame
 import (
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/rasm/gpu"
 )
 
 func BenchmarkBuilder_Sink(b *testing.B) {

@@ -1,6 +1,6 @@
-# Agent Guide: bui-go
+# Agent Guide: Rasm
 
-bui-go is an independent, pure-Go UI engine derived from BUI and Blender.
+Rasm is an independent, pure-Go UI engine derived from BUI and Blender.
 Its Go APIs, tests, software raster and documentation define behavior. There is
 no upstream tracking, sibling checkout, file mapping or parity requirement.
 
@@ -20,7 +20,7 @@ scripts/test --headless -race ./...
 scripts/test --gpu                   # strict offscreen GL and Vulkan validation
 scripts/virtual-desktop -race        # hosted Xvfb + Sway presentation checks
 scripts/test --live                  # strict display and GPU correctness checks
-go test -tags=live -run '^$' -bench . -benchmem ./kit ./gpu/backends/vulkan ./kit/host/wayland
+go test -tags=live -run '^$' -bench . -benchmem . ./gpu/backends/vulkan ./host/wayland
 go vet ./...          # lints
 golangci-lint run ./... # includes readability checks
 golangci-lint fmt ./... # gofumpt, goimports and golines
@@ -58,7 +58,7 @@ go run ./cmd/showcase # press Ctrl+Shift+I to inspect the running window
 - `internal/architecture` checks native and wasm imports. Classify new packages there.
 - Prefer instance ownership. Justify new package variables with a short `// shared: reason` comment.
 - Keep UI callbacks on the owning goroutine. Never mutate a tree from a trace hook.
-- Use `kit/coretest` for reproducible gestures. Preserve callback and cleanup order.
+- Use `coretest` for reproducible gestures. Preserve callback and cleanup order.
 - After a set of changes, run a review subagent against local contracts and fix findings.
 
 ## Audits
@@ -92,13 +92,13 @@ go run ./cmd/showcase # press Ctrl+Shift+I to inspect the running window
 
 ## Widget packages
 
-- Use one widget model everywhere, including demos and app code: embed `kit.Base` directly or through a shared implementation, call `kit.InitBase` and implement behavior on the widget itself.
+- Use one widget model everywhere, including demos and app code: embed `rasm.Base` directly or through a shared implementation, call `rasm.InitBase` and implement behavior on the widget itself.
 - Never add a parallel content interface, event protocol or widget adapter. Use ordinary widget capabilities for application code too.
-- `kit.Context` runs a widget tree without knowing which concrete widgets exist. Keep widget-specific state, construction and callbacks in widget packages; expose only generic kernel capabilities.
-- One concrete widget per `kit/widgets/<name>` package. Lowercase the type name for the directory and package.
+- `rasm.Context` runs a widget tree without knowing which concrete widgets exist. Keep widget-specific state, construction and callbacks in widget packages; expose only generic kernel capabilities.
+- One concrete widget per `widgets/<name>` package. Lowercase the type name for the directory and package.
 - Define the type and sole public constructor `New` in `widget.go`. Return the concrete pointer. Use options for variants.
 - Put required inputs first, then one `Opt` by value, then variadic children for containers. Keep fixed roles such as split panes explicit.
 - Define `Opt` in `opt.go` with useful zero-value defaults. Omit both the file and parameter for optionless widgets.
 - Put headless behavior tests in `widget_test.go`. Additional implementation and test files are fine.
-- Keep shared implementation in `kit/widgets/internal` and the kernel independent of widgets.
+- Keep shared implementation in `widgets/internal` and the kernel independent of widgets.
 - Run `go test . -run TestWidgetStructure` to check the contract.

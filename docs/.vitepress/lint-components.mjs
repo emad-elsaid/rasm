@@ -7,7 +7,7 @@ import { examplesPlugin } from './plugins/examples.mjs'
 const read = path => readFileSync(path, 'utf8')
 const catalog = read('reference/components.md')
 const sidebar = config.themeConfig.sidebar
-const widgets = readdirSync('../kit/widgets').filter(name => existsSync(`../kit/widgets/${name}/widget.go`))
+const widgets = readdirSync('../widgets').filter(name => existsSync(`../widgets/${name}/widget.go`))
 const missing = new Set(widgets)
 const errors = []
 

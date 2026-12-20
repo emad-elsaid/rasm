@@ -6,9 +6,9 @@ Horizontal bar for pulldown menus.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `menubar.New(opt, items...)` | `menubar.Opt, ...kit.Widget` | Creates a bar from left-side nodes. |
-| `Right` | `[]kit.Widget` | Adds nodes at the far right edge. |
-| `Opt` | `kit.Opt` | Supports `Desc`, `Weight`, `Fixed`, `Fill`, `Disabled`, `Hidden`, `Events`, `ViewEvents`, `Initial`, `Animate`, and `Transition`. |
+| `menubar.New(opt, items...)` | `menubar.Opt, ...rasm.Widget` | Creates a bar from left-side nodes. |
+| `Right` | `[]rasm.Widget` | Adds nodes at the far right edge. |
+| `Opt` | `rasm.Opt` | Supports `Desc`, `Weight`, `Fixed`, `Fill`, `Disabled`, `Hidden`, `Events`, `ViewEvents`, `Initial`, `Animate`, and `Transition`. |
 
 ## Examples
 

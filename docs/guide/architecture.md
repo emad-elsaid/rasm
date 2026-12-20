@@ -3,14 +3,14 @@
 Dependencies point from application wiring to widgets and the kernel:
 
 ```text
-kit/app       → kit/host, kit/a11y, widget packages, kit
-kit/widgets/* → kit, other widget packages
-kit           → kit/anim, kit/theme, kit/icons, internal helpers, core, gpu
+app       → host, a11y, widget packages, rasm
+widgets/* → rasm, other widget packages
+rasm      → anim, theme, icons, internal helpers, core, gpu
 ```
 
 ## Frame order and state ownership
 
-An application owns its windows. Each `kit.Context` owns one widget tree, input
+An application owns its windows. Each `rasm.Context` owns one widget tree, input
 state, animation player, frame callbacks and damage list. Keep a context, its tree and its raster
 on one goroutine. `Context.Free` detaches subscriptions and runs cleanup hooks.
 `App.Close` also releases the host window.
@@ -45,11 +45,11 @@ before rendering. `SetImageCache` detaches previous subscriptions. A caller
 that supplied a cache owns `Exit` after its last window closes.
 
 ```go
-images := kit.NewImageCache()
+images := rasm.NewImageCache()
 defer images.Exit()
 window := app.NewAppWith("Editor", [2]int{800, 600}, app.AppOpts{Images: images})
 defer window.Close()
-themes := kit.NewThemeRegistry()
+themes := rasm.NewThemeRegistry()
 if err := themes.LoadJSON([]byte(`{"themes":[{"name":"Studio","font.size":15}]}`)); err != nil {
     return err
 }
@@ -70,7 +70,7 @@ The app displays the highlight and dimensions. The picker consumes the click.
 Press **Escape** to cancel.
 
 To add the same tools to your own `*app.App`, import
-`github.com/emad-elsaid/bui-go/kit/inspector` and bind a callback before `Run`:
+`github.com/emad-elsaid/rasm/inspector` and bind a callback before `Run`:
 
 ```go
 tools := inspector.New(window.Ctx)
@@ -141,8 +141,8 @@ Trace callbacks are synchronous and must not mutate the observed tree.
 
 ## Widget composition
 
-Constructors return concrete pointers. Containers, `kit.On`, and `kit.NewContext`
-accept `kit.Widget`. `Child`, `Children` and `ParentWidget` expose the original
+Constructors return concrete pointers. Containers, `rasm.On`, and `rasm.NewContext`
+accept `rasm.Widget`. `Child`, `Children` and `ParentWidget` expose the original
 instances. The kernel links the embedded bases for traversal and dispatches
 optional behaviors through their owners.
 
@@ -153,12 +153,12 @@ it. `Add` and `AddAt` return false for live roots and headers. Ordinary
 children can move between containers. Use these operations rather than writing
 `Parent`, `Kids` or `CtxRoot` directly.
 
-`kit.Base` manages tree membership, geometry, layout invalidation, input routing
+`rasm.Base` manages tree membership, geometry, layout invalidation, input routing
 and lifecycle. A setting belongs on `Base` only if it makes sense for every
 widget. Widgets own their specialized state and expose typed methods. Shared
-capabilities such as `kit.NumericRange` and `kit.VerticalScroll` are embedded
+capabilities such as `rasm.NumericRange` and `rasm.VerticalScroll` are embedded
 only where supported. In a custom constructor, pass each embedded component
-by address, for example `kit.InitBase(w, &w.Caption, &w.LeadingIcon)`.
+by address, for example `rasm.InitBase(w, &w.Caption, &w.LeadingIcon)`.
 This connects setters to the owning widget for layout and redraw.
 
 ```go
@@ -188,16 +188,16 @@ automatically; standalone contexts use `menu.Bind(ctx)`. The same editing
 operations are available with Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, Ctrl+X, Ctrl+C,
 Ctrl+V, Delete and Ctrl+A. On macOS use Command in place of Ctrl.
 
-Single-line fields use `kit.Editing` and `Renderer.TeDraw`. Custom layouts
-implement `kit.SelectionEditor` and `kit.DoublePresser`, and record both
-endpoints with `kit.ImeSetCaret` and `ImeComp.SetAnchor` in window pixels.
+Single-line fields use `rasm.Editing` and `Renderer.TeDraw`. Custom layouts
+implement `rasm.SelectionEditor` and `rasm.DoublePresser`, and record both
+endpoints with `rasm.ImeSetCaret` and `ImeComp.SetAnchor` in window pixels.
 An empty anchor rectangle means the selection is collapsed. The editor owns
 text offsets, line wrapping and scrolling. It needs no platform APIs.
 
 ### Motion targets
 
-`kit` turns `Initial`, `Animate` and `Transition` into tracks for
-`kit/anim`. A `*kit.Base` satisfies `anim.Target` through `AnimationValue`
+`rasm` turns `Initial`, `Animate` and `Transition` into tracks for
+`anim`. A `*rasm.Base` satisfies `anim.Target` through `AnimationValue`
 and `SetAnimationValue`. Custom targets should use a comparable type, usually
 a pointer, because the engine indexes active tracks by target and property.
 
@@ -206,7 +206,7 @@ Their tweens resume from the same playhead when shown. A shared timeline
 keeps its children synchronized while any target remains visible. Each
 window requests frames only for its own widgets and unbound playback.
 
-The timeline and caller each hold a running motion. `kit` releases its
+The timeline and caller each hold a running motion. `rasm` releases its
 handle immediately. An application that needs playback controls can keep
 the handle and release it later. The last release calls `ReleaseAnimation`
 on targets implementing `anim.TargetLifecycle`, then runs the motion's
@@ -232,10 +232,10 @@ Import one package per widget, including layout containers and composite editors
 
 ```go
 import (
-    "github.com/emad-elsaid/bui-go/kit/widgets/button"
-    "github.com/emad-elsaid/bui-go/kit/widgets/column"
-    "github.com/emad-elsaid/bui-go/kit/widgets/label"
-    "github.com/emad-elsaid/bui-go/kit/widgets/text"
+    "github.com/emad-elsaid/rasm/widgets/button"
+    "github.com/emad-elsaid/rasm/widgets/column"
+    "github.com/emad-elsaid/rasm/widgets/label"
+    "github.com/emad-elsaid/rasm/widgets/text"
 )
 ```
 
@@ -243,18 +243,18 @@ import (
 
 The rule is one-way:
 
-- The `kit` kernel package imports no `kit/widgets/*` package.
-- `kit.Context` runs the tree without knowing concrete widgets. It provides
+- The `rasm` kernel package imports no `widgets/*` package.
+- `rasm.Context` runs the tree without knowing concrete widgets. It provides
   window creation and event dispatch; widgets construct dialogs and menus.
 - Composite widgets import the packages they build.
 - Applications, demos and `_test` packages import the plugin packages they
   construct.
-- Inside `kit`, a widget behavior is found by capability, never by naming a concrete leaf type. `kit/widgets/*` may import `kit` and each other (acyclic); the
+- Inside `rasm`, a widget behavior is found by capability, never by naming a concrete leaf type. `widgets/*` may import `rasm` and each other (acyclic); the
   kernel may not import them.
 
 ## Kernel API
 
-`kit/kernel_api.go` is the generic surface a widget package uses. Nothing in it
+`kernel_api.go` is the generic surface a widget package uses. Nothing in it
 names a leaf widget type.
 
 - **Node and frame helpers** — `CancelPress`, `Is`, `Emit`, `Changed`,
@@ -263,17 +263,17 @@ names a leaf widget type.
 - **Editing** — `BeginEdit`, `EditKey`, `EditNext`, `RecordUndo`.
 - **Drawing** — `Renderer.DrawNodeImage`, `Renderer.DrawNodeImageFit`.
   `ctx.RD.Sample(x, y)` reads a packed ARGB pixel from the last rendered buffer.
-- **Behaviors** — the kernel checks optional interfaces such as `kit.Measurer`,
-  `kit.Drawer` and `kit.Presser` at the point of use.
+- **Behaviors** — the kernel checks optional interfaces such as `rasm.Measurer`,
+  `rasm.Drawer` and `rasm.Presser` at the point of use.
 
-`kit.Widget` requires `BaseWidget() *kit.Base`, provided by embedding `kit.Base`.
+`rasm.Widget` requires `BaseWidget() *rasm.Base`, provided by embedding `rasm.Base`.
 The tree holds pointers to that embedded state. Each base stores its owner:
 its `Widget` field points back to the concrete instance for behavior dispatch.
 `WidgetInfo()` supplies optional metadata defaults.
 
 ### Capabilities
 
-`Metadata.Caps` is a `kit.Capability` bit set that tells the kernel what role a
+`Metadata.Caps` is a `rasm.Capability` bit set that tells the kernel what role a
 widget plays without naming it. Bits name kernel mechanisms only: `CapTextInput`, `CapTabStop`,
 `CapMultilineInput`, `CapNoIme`, `CapPopupOwner`, `CapBorrowedBody`,
 `CapCanvas`, `CapSplit`, `CapColumn`, `CapRow` and `CapCurrent`. Other behavior
@@ -285,11 +285,11 @@ popup. Methods define how each instance responds.
 ### Typed constructors
 
 Widget constructors such as `button.New("", button.Opt{})` return concrete pointers.
-`kit.InitBase(w, components...)` initializes the embedded base and binds
+`rasm.InitBase(w, components...)` initializes the embedded base and binds
 the supplied components to their owner. APIs such as `Add`,
 `NewContext` and `SetHeader` accept constructed widgets without initializing
-them. Use `w.BaseWidget()` when an API requires `*kit.Base`.
-`kit.Is[*button.Button](n)` checks the Go type of the widget. `Base.Type()`
+them. Use `w.BaseWidget()` when an API requires `*rasm.Base`.
+`rasm.Is[*button.Button](n)` checks the Go type of the widget. `Base.Type()`
 returns its descriptive metadata name.
 
 ## Host factory
@@ -297,26 +297,26 @@ returns its descriptive metadata name.
 `host.NewWindow` opens a window using the selected platform host. Apps can
 provide their own constructor through `app.AppOpts.NewWindow`.
 
-The contracts are `kit.HostWindow` (toplevel, loop and query methods),
-`kit.Host` (input, clipboard, cursor, timers) and `kit.Surface`
-(`Size`/`Resize`/`Present`/`Close`). `kit.NewHeadlessSurface` implements
-`Surface`; `kit.NoHost` and `kit.HostFuncs` cover headless and test hosts.
+The contracts are `rasm.HostWindow` (toplevel, loop and query methods),
+`rasm.Host` (input, clipboard, cursor, timers) and `rasm.Surface`
+(`Size`/`Resize`/`Present`/`Close`). `rasm.NewHeadlessSurface` implements
+`Surface`; `rasm.NoHost` and `rasm.HostFuncs` cover headless and test hosts.
 
-`kit/host` is the build-tagged bundle: Linux selects Wayland/X11, macOS selects
+`host` is the build-tagged bundle: Linux selects Wayland/X11, macOS selects
 Cocoa, Windows selects Win32 and `js/wasm` selects the canvas host. Before
-opening a window, the bundle asks `kit/host/selection` for the host plan and
-calls the selected platform constructor. `BUI_HOST_DEBUG` (or either platform
+opening a window, the bundle asks `host/selection` for the host plan and
+calls the selected platform constructor. `RASM_HOST_DEBUG` (or either platform
 debug variable) prints the resolved host and mode. See [Hosts](/guide/hosts).
 
 ## Host selection
 
-`kit/host/selection` is the platform-free policy. It owns:
+`host/selection` is the platform-free policy. It owns:
 
 - **Names** — `auto`, `wayland`, `x11`/`xlib`, `cocoa`, `win32`/`windows`, `wasm`/`browser`,
   `headless`/`none`; renderers `auto`, `vulkan`/`vk`, `gl`/`gles`/`egl`,
   `metal`, `d3d11`/`direct3d11`, `webgl`/`webgl2`, `software`/`cpu`/`raster`.
-- **Requests** — a Go override from `SetHost`/`SetRenderer` beats `BUI_HOST`/
-  `BUI_GPU`, which beats `auto`.
+- **Requests** — a Go override from `SetHost`/`SetRenderer` beats `RASM_HOST`/
+  `RASM_GPU`, which beats `auto`.
 - **Plans** — `HostOption` and `RendererOption` carry `Name`, `Available` and
   a `Detail` for a miss. `PlanHosts` and `PlanRenderers` walk only available
   candidates for `auto`; an explicit name is planned alone and fails with
@@ -329,9 +329,9 @@ debug variable) prints the resolved host and mode. See [Hosts](/guide/hosts).
   real probes. `Selection` holds both `HostInfo` and `RendererInfo`, each with
   the chosen name, request mode and ordered candidate list.
 
-The `kit/host` bundle exposes the reads as `HostName`, `RendererName`, `RendererCandidates` and `Selected`, and the
+The `host` bundle exposes the reads as `HostName`, `RendererName`, `RendererCandidates` and `Selected`, and the
 writes as `SetHost` and `SetRenderer`. Platform hosts import `selection` for
-their `RendererCandidates` and plans; `kit` does not.
+their `RendererCandidates` and plans; `rasm` does not.
 
 ## Renderer seam
 
@@ -350,15 +350,15 @@ mask when a run cannot be split. Backends that do not consume an extension
 degrade to the older primitive: an untextured triangle list, or a single
 text-mask quad.
 
-The host owns the presenter decision through `kit/host/selection`. Each
+The host owns the presenter decision through `host/selection`. Each
 platform host reports `RendererCandidates` with availability and a `Detail`;
 `selection.PlanRenderers` keeps only the renderers
 `selection.SupportedRenderers(host)` allows and preserves the host's order. On
-X11, `kit/host/x11` walks Vulkan then GL and attaches the winner to the window
-raster; `BUI_GPU` or `SetGPU(true)` sets the request, `SetRenderer` forces one,
+X11, `host/x11` walks Vulkan then GL and attaches the winner to the window
+raster; `RASM_GPU` or `SetGPU(true)` sets the request, `SetRenderer` forces one,
 and attach or context-creation failures walk to the next candidate, then
 software. A present or swap failure after attach drops straight to software; it
-does not retry the remaining candidates. On Wayland, `kit/host/wayland` attaches
+does not retry the remaining candidates. On Wayland, `host/wayland` attaches
 the Vulkan presenter and renders straight into exported dmabuf images the
 compositor samples (zero-copy), falling back to a `ReadFrame` copy into the
 `wl_shm` buffer, then to software. The browser host
@@ -368,30 +368,30 @@ walks the attach plan; a forced renderer is tried alone. See
 
 ## Adding a widget plugin
 
-1. Create `kit/widgets/<name>` with a type embedding `kit.Base` and implement
+1. Create `widgets/<name>` with a type embedding `rasm.Base` and implement
    the needed methods (`Measure`, `Draw`, ...) on pointer receivers.
-2. Return `kit.Metadata` from `WidgetInfo()` for kernel roles or accessibility.
-3. Define `X` and `New` in `widget.go`. Return `*X`; call `kit.InitBase(w, components...)` once in the constructor.
+2. Return `rasm.Metadata` from `WidgetInfo()` for kernel roles or accessibility.
+3. Define `X` and `New` in `widget.go`. Return `*X`; call `rasm.InitBase(w, components...)` once in the constructor.
 4. Put `Opt` in `opt.go` when the widget has options.
-5. Keep `kit` free of the import.
+5. Keep `rasm` free of the import.
 6. Add headless tests in `widget_test.go`. Run `go test . -run TestWidgetStructure`.
 
-`kit/widgets/badge` is a worked example: it imports `kit` and
+`widgets/badge` is a worked example: it imports `rasm` and
 defines the `badge` widget and its constructor. See
 [Widget Plugins](/guide/plugins).
 
 ## Adding a host
 
-1. Create a package under `kit/host/<platform>` with a type implementing
-   `kit.HostWindow` (or at least `kit.Surface` for an embedded target).
+1. Create a package under `host/<platform>` with a type implementing
+   `rasm.HostWindow` (or at least `rasm.Surface` for an embedded target).
 2. Add a `selection.HostOption` to the matching bundle's `hostCandidates`, with
    an `Available` probe and a `Detail` for a miss.
 3. Report renderers with `selection.RendererOption` values from the package,
    and add each supported name to `selection.SupportedRenderers` for that host.
 4. Add its constructor to the host bundle's explicit selection.
 5. Put the platform behind a build tag and import it from the matching
-   `kit/host` bundle (`host_linux.go`, `host_js.go`, `host_stub.go`).
-6. Keep `kit` free of the platform package. The host imports `kit`, not the
+   `host` bundle (`host_linux.go`, `host_js.go`, `host_stub.go`).
+6. Keep `rasm` free of the platform package. The host imports `rasm`, not the
    reverse.
 7. Add display-free unit tests for mapping and protocol helpers, and a `Live`
    test that skips without a display.
@@ -420,4 +420,4 @@ See [Renderers](/guide/renderers).
 - [Widget Plugins](/guide/plugins)
 - [Hosts](/guide/hosts)
 - [Renderers](/guide/renderers)
-- [Raw kit and gpu](/guide/raw-kit)
+- [Raw Rasm and gpu](/guide/raw-rasm)

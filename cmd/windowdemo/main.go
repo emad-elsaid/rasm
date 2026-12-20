@@ -1,4 +1,4 @@
-// Window demo: the kit demo tree in a real X11 window; -timeout 0 waits for close.
+// Window demo: the toolkit demo tree in a real X11 window; -timeout 0 waits for close.
 // SPDX-License-Identifier: GPL-3.0-or-later
 package main
 
@@ -9,12 +9,12 @@ import (
 	"os"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/cmd/internal/demoscene"
-	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/cmd/internal/demoscene"
+	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
+	"github.com/emad-elsaid/rasm/host"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
 func main() {
@@ -27,9 +27,9 @@ func main() {
 func run(timeout time.Duration, dump string) int {
 	const W, H = 480, 360
 	root := column.New(column.Opt{})
-	ctx := kit.NewContext(root)
+	ctx := rasm.NewContext(root)
 	menu.Bind(ctx)
-	kit.SetAnimations(false)
+	rasm.SetAnimations(false)
 
 	scene := demoscene.Build(root)
 	if !host.Supported() {
@@ -37,16 +37,16 @@ func run(timeout time.Duration, dump string) int {
 
 		return 1
 	}
-	win, err := host.NewWindow("BUI Go window demo", ctx, W, H)
+	win, err := host.NewWindow("Rasm window demo", ctx, W, H)
 	if err != nil {
 		log.Print("cannot open an X11 window")
 
 		return 1
 	}
 	defer win.Free()
-	win.SetCallbacks(kit.WindowCallbacks{
-		OnClose: func(any, kit.HostWindow) bool { return true },
-		OnFocus: func(_ any, _ kit.HostWindow, active bool) {
+	win.SetCallbacks(rasm.WindowCallbacks{
+		OnClose: func(any, rasm.HostWindow) bool { return true },
+		OnFocus: func(_ any, _ rasm.HostWindow, active bool) {
 			fmt.Printf("focus=%v\n", active)
 		},
 	})

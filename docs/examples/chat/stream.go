@@ -6,16 +6,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/rasm"
 )
 
 // stream batches a simulated token source on the UI loop and returns a stop function.
-func stream(host kit.Host, reply string, paused func() bool, update func(string, bool)) func() {
+func stream(host rasm.Host, reply string, paused func() bool, update func(string, bool)) func() {
 	tokens := make(chan string, 32)
 	stop := make(chan struct{})
 	go generate(reply, tokens, stop)
 
-	var timer kit.Timer
+	var timer rasm.Timer
 	var drain func()
 	drain = func() {
 		if timer == nil {

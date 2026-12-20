@@ -7,9 +7,9 @@ import (
 	"log"
 	"os"
 
-	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/rasm/app"
 
-	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/rasm"
 )
 
 // Run opens app, closes it on return and exits on failure.
@@ -27,7 +27,7 @@ func runAndClose(app *app.App) error {
 }
 
 // Show wraps children in a padded app, then runs it.
-func Show(name string, w, h int, children ...kit.Widget) {
+func Show(name string, w, h int, children ...rasm.Widget) {
 	Run(app.NewAppWith(name, [2]int{w, h}, app.AppOpts{
 		Padding: new(16),
 		Spacing: new(10),

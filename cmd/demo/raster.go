@@ -8,7 +8,7 @@ import (
 	"math"
 	"os"
 
-	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/rasm/gpu"
 )
 
 var (
@@ -62,7 +62,7 @@ func rasterDemo() {
 
 	gpu.TextureFree(whiteTex)
 
-	out := "/tmp/opencode/bui-demo.png"
+	out := "/tmp/opencode/rasm-demo.png"
 	f, err := os.Create(out)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -158,8 +158,8 @@ func drawCard(r *gpu.Raster) {
 		Outline: [4]float32{0, 0, 0, 0.35}, Emboss: [4]float32{1, 1, 1, 0.25},
 	})
 	r.SetFont("", 0)
-	r.DrawText(310, 36, "BUI 2*3+1 = 7", 11, [4]float32{0.1, 0.1, 0.12, 1})
-	r.DrawText(36, 40, "BUI in pure Go", 16, [4]float32{0.95, 0.95, 0.97, 1})
+	r.DrawText(310, 36, "Rasm 2*3+1 = 7", 11, [4]float32{0.1, 0.1, 0.12, 1})
+	r.DrawText(36, 40, "Rasm in pure Go", 16, [4]float32{0.95, 0.95, 0.97, 1})
 	r.SetFont("", gpu.FontBold)
 	r.DrawText(36, 130, "2*pi evaluates", 11, [4]float32{0.7, 0.75, 0.85, 1})
 	r.DrawText(310, 290, "0.0000123456", 10, [4]float32{0.8, 0.8, 0.85, 1})

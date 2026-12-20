@@ -2,7 +2,7 @@ import { defineConfig } from 'vitepress'
 import { examplesPlugin } from './plugins/examples.mjs'
 import { stagePublic } from './plugins/public.mjs'
 
-const repo = 'https://github.com/emad-elsaid/bui-go'
+const repo = 'https://github.com/emad-elsaid/rasm'
 
 const componentSidebar = [
   {
@@ -164,10 +164,11 @@ const componentSidebar = [
 ]
 
 export default defineConfig({
-  title: 'bui-go',
+  title: 'Rasm',
   appearance: 'dark',
   description: "Blender's UI engine in pure Go",
-  base: '/bui-go/',
+  base: '/rasm/',
+  head: [['link', { rel: 'icon', href: '/rasm/rasm.svg' }]],
   ignoreDeadLinks: false,
 
   vite: {
@@ -177,7 +178,7 @@ export default defineConfig({
   buildEnd: stagePublic,
 
   themeConfig: {
-    logo: '/bui.svg',
+    logo: '/rasm.svg',
     nav: [
       { text: 'Guide', link: '/guide/introduction' },
       { text: 'Components', link: '/reference/components', activeMatch: '^/(components|reference)/' },
@@ -189,7 +190,7 @@ export default defineConfig({
         {
           text: 'Getting Started',
           items: [
-            { text: 'What is bui-go?', link: '/guide/introduction' },
+            { text: 'What is Rasm?', link: '/guide/introduction' },
             { text: 'Installation', link: '/guide/installation' },
             { text: 'First App: To-do', link: '/guide/first-app' },
             { text: 'Quick Start', link: '/guide/quick-start' },
@@ -225,7 +226,7 @@ export default defineConfig({
           items: [
             { text: 'Theming', link: '/guide/theming' },
             { text: 'Headless Testing', link: '/guide/testing' },
-            { text: 'Raw kit and gpu', link: '/guide/raw-kit' },
+            { text: 'Raw Rasm and gpu', link: '/guide/raw-rasm' },
             { text: 'Hosts', link: '/guide/hosts' },
             { text: 'Renderers', link: '/guide/renderers' },
             { text: 'External renderers', link: '/guide/external-renderers' },

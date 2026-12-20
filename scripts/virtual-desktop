@@ -44,7 +44,7 @@ for _ in {1..100}; do
     if wayland-info >/dev/null 2>&1; then
       ipc=("$XDG_RUNTIME_DIR"/sway-ipc.*.sock)
       [[ -S ${ipc[0]} ]] || continue
-      export BUI_SWAY_TEST_SOCKET=${ipc[0]}
+      export RASM_SWAY_TEST_SOCKET=${ipc[0]}
       # Only one package may own input focus at a time.
       if ! scripts/test --virtual -p 1 "$@"; then
         grep -E 'wl_display.*\.error\(|\[ERROR\]' "$XDG_RUNTIME_DIR/sway.log" >&2 || true

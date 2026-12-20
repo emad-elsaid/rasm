@@ -12,8 +12,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/gpu"
 )
 
 // Px reads a raster pixel or returns zero outside the raster.
@@ -34,8 +34,8 @@ func RGB(px uint32) (int, int, int) {
 func Near(px uint32, want [4]uint8, tol int) bool {
 	r, g, b := RGB(px)
 
-	return kit.AbsInt(r-int(want[0])) <= tol && kit.AbsInt(g-int(want[1])) <= tol &&
-		kit.AbsInt(b-int(want[2])) <= tol
+	return rasm.AbsInt(r-int(want[0])) <= tol && rasm.AbsInt(g-int(want[1])) <= tol &&
+		rasm.AbsInt(b-int(want[2])) <= tol
 }
 
 // Ink counts non-background pixels in the clipped rectangle.
@@ -72,7 +72,7 @@ func Check(name string, ok bool) {
 }
 
 // DumpPNG saves the window raster or exits on failure.
-func DumpPNG(win kit.HostWindow, path string) {
+func DumpPNG(win rasm.HostWindow, path string) {
 	if err := DumpRaster(win.Raster(), path); err != nil {
 		log.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func CheckTimeout(d time.Duration) error {
 }
 
 // RunWindow runs win for timeout, or until the window closes when it is zero.
-func RunWindow(win kit.HostWindow, timeout time.Duration) {
+func RunWindow(win rasm.HostWindow, timeout time.Duration) {
 	if timeout > 0 {
 		fmt.Println("window open: capture with 'import -window', timeout", timeout)
 		win.RunFor(timeout)

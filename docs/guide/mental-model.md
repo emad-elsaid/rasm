@@ -3,15 +3,15 @@
 Four objects explain almost everything:
 
 ```
-widget constructors          kit.Context              kit.HostWindow
+widget constructors          rasm.Context              rasm.HostWindow
       |                       |                       |
       v                       v                       v
- kit.Widget tree  ---->  layout + input + damage  ---->  gpu.Raster  ---->  host
+ rasm.Widget tree  ---->  layout + input + damage  ---->  gpu.Raster  ---->  host
 ```
 
 ## The widget tree
 
-Every concrete widget embeds `kit.Base` and implements `kit.Widget`.
+Every concrete widget embeds `rasm.Base` and implements `rasm.Widget`.
 The constructor returns the concrete type, so you can use its methods directly:
 
 ```go
@@ -19,7 +19,7 @@ button := button.New("Save", button.Opt{OnClick: save})
 row := row.New(row.Opt{}, label.New("Document", label.Opt{}), button)
 ```
 
-`row.Child(1)` returns the same button through the `kit.Widget` interface.
+`row.Child(1)` returns the same button through the `rasm.Widget` interface.
 Containers are nodes too. `column.New`, `row.New`, `panel.New` and `split.New`
 arrange their children. Leaf widgets draw themselves and handle input.
 
@@ -31,7 +31,7 @@ button.SetText("Saved")
 button.SetEnabled(false)
 ```
 
-Use `BaseWidget()` to get the `*kit.Base` from a concrete widget.
+Use `BaseWidget()` to get the `*rasm.Base` from a concrete widget.
 `Lineage` walks from that node to the root, in the same order used for
 keyboard and wheel event propagation:
 
@@ -43,7 +43,7 @@ for n := range button.BaseWidget().Lineage() {
 
 ## The context
 
-A `kit.Context` owns one tree. It is responsible for:
+A `rasm.Context` owns one tree. It is responsible for:
 
 - Measuring and arranging nodes.
 - Hit testing, focus, hover, drag, tooltips and popups.
@@ -53,14 +53,14 @@ A `kit.Context` owns one tree. It is responsible for:
 Create one context per window or headless tree and reuse it across frames:
 
 ```go
-ctx := kit.NewContext(root)
+ctx := rasm.NewContext(root)
 defer ctx.Free()
 ```
 
 ## The window
 
-`kit.HostWindow` is the platform host (`*x11.Window`, `*wayland.Window` or
-`*wasm.Window`, chosen by `kit/host`). It owns a connection, a raster and a
+`rasm.HostWindow` is the platform host (`*x11.Window`, `*wayland.Window` or
+`*wasm.Window`, chosen by `host`). It owns a connection, a raster and a
 loop:
 
 ```go
@@ -87,19 +87,19 @@ A frame is roughly:
 4. Draw the tree into a `gpu.Raster`.
 5. Present only the damaged regions to the window.
 
-Damage tracking is why the kit does not redraw the whole window on every
+Damage tracking is why the toolkit does not redraw the whole window on every
 keystroke.
 
 ## Context callbacks
 
-`kit.On` attaches callbacks to the concrete widget. `menu.Bind(ctx)` adds the context-level
+`rasm.On` attaches callbacks to the concrete widget. `menu.Bind(ctx)` adds the context-level
 dispatcher for menu items and hotkeys; component callbacks need no binding.
 
 ```go
-ctx := kit.NewContext(root)
+ctx := rasm.NewContext(root)
 defer ctx.Free()
 menu.Bind(ctx)
-defer kit.Unbind(ctx)
+defer rasm.Unbind(ctx)
 ```
 
 Call it once, after `NewContext` and before `NewWindow`. `app.NewApp` does this
@@ -128,4 +128,4 @@ wg.Wait()
 - [How the pieces fit](/guide/how-it-fits)
 - [Layout](/guide/layout)
 - [Events and State](/guide/events)
-- [Raw kit and gpu](/guide/raw-kit)
+- [Raw Rasm and gpu](/guide/raw-rasm)

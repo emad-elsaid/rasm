@@ -10,13 +10,13 @@ import (
 	"math"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/row"
-	"github.com/emad-elsaid/bui-go/kit/widgets/viewport"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/viewport"
 )
 
 type demo struct {
@@ -88,14 +88,14 @@ func (v *demo) frame() {
 	v.view.RequestFrame(time.Second / 60)
 }
 
-func (v *demo) press(e *kit.InputEvent) int {
+func (v *demo) press(e *rasm.InputEvent) int {
 	v.spin(false)
 	v.x, v.y = float32(e.Lx), float32(e.Ly)
 
 	return 1
 }
 
-func (v *demo) move(e *kit.InputEvent) int {
+func (v *demo) move(e *rasm.InputEvent) int {
 	if v.view.Ctx().Grab != &v.view.Base {
 		return 0
 	}
@@ -108,14 +108,14 @@ func (v *demo) move(e *kit.InputEvent) int {
 	return 1
 }
 
-func (v *demo) wheel(e *kit.InputEvent) int {
+func (v *demo) wheel(e *rasm.InputEvent) int {
 	v.zoom = min(3, max(0.35, v.zoom*float32(math.Exp(float64(e.WheelY)*0.1))))
 	v.view.Redraw()
 
 	return 1
 }
 
-func (v *demo) fail(_ *kit.Renderer, _ kit.Rect, err error) {
+func (v *demo) fail(_ *rasm.Renderer, _ rasm.Rect, err error) {
 	v.err = err
 	if v.stop != nil {
 		v.stop()

@@ -2,9 +2,9 @@
 
 This module runs `App.Run()` with a counter, slider and text field in
 Android's built-in `NativeActivity` with `CGO_ENABLED=0`. It uses the local
-checkout through `replace`. The smoke script installs `org.buigo.probe`,
+checkout through `replace`. The smoke script installs `org.rasm.probe`,
 taps the button, drags the slider, checks the Android input connection, types
-`bui go` using ADB, holds the first word, extends the selection with the right
+`rasm go` using ADB, holds the first word, extends the selection with the right
 handle, replaces it, presses Reset, Home and Back, and leaves the APK installed
 but stopped. Keep the device unlocked and the app fullscreen during the test.
 
@@ -19,7 +19,7 @@ directory outside the checkout; it contains the generated debug signing key.
 out=$(mktemp -d)
 bash experiments/android/build "$out"
 bash experiments/android/smoke "$out/probe.apk"
-adb shell am start -n org.buigo.probe/android.app.NativeActivity
+adb shell am start -n org.rasm.probe/android.app.NativeActivity
 ```
 
 Add `--clipboard` after the APK path to test the floating Copy, Cut and Paste
@@ -41,7 +41,7 @@ time. No C compiler, NDK, external linker, `import "C"` or cgo bindings are used
 Assembly registers callbacks on the Activity thread and starts the Go runtime
 once on a pthread. The initial stack supplies the system page size. Library
 mode runs package initialization, so the demo's Android `init` starts `main`
-in a goroutine. `kit/host/android` claims one window. Its UI loop waits on
+in a goroutine. `host/android` claims one window. Its UI loop waits on
 a pipe for lifecycle events, touch contacts, keyboard events and redraws,
 with a timeout for the next timer. `Context.Touch` handles gestures. The
 host uses the device density and content rectangle for layout and input.
@@ -53,7 +53,7 @@ while a text field is active. The system keyboard gets an input connection
 from that view. During editing the host samples its UTF-16 text every 32 ms
 and forwards changes through `Context.ImeEvent` and Backspace. This is basic
 text entry: native selection, preedit spans and surrounding-text corrections
-are not synchronized. BUI draws the touch handles and edit menu. The Android
+are not synchronized. Rasm draws the touch handles and edit menu. The Android
 host transfers plain text through Android's `ClipboardManager` on the Activity
 looper. The demo logs event names, control geometry and text
 lengths to `files/events`, not entered text.

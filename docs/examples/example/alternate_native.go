@@ -7,5 +7,5 @@ package example
 import "os"
 
 func alternateRequested() bool {
-	return os.Getenv("BUI_EXAMPLE_VARIANT") == "alternate"
+	return os.Getenv("RASM_EXAMPLE_VARIANT") == "alternate"
 }

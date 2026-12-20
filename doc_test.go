@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package bui_test
+package rasm_test
 
 import (
 	"crypto/sha256"
@@ -14,6 +14,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"reflect"
 	"strconv"
@@ -22,23 +23,23 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/coretest"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
-	"github.com/emad-elsaid/bui-go/kit/widgets/dropdown"
-	"github.com/emad-elsaid/bui-go/kit/widgets/frame"
-	"github.com/emad-elsaid/bui-go/kit/widgets/hotkey"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/list"
-	"github.com/emad-elsaid/bui-go/kit/widgets/meter"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-	"github.com/emad-elsaid/bui-go/kit/widgets/textarea"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
+	"github.com/emad-elsaid/rasm/widgets/dropdown"
+	"github.com/emad-elsaid/rasm/widgets/frame"
+	"github.com/emad-elsaid/rasm/widgets/hotkey"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/meter"
+	"github.com/emad-elsaid/rasm/widgets/panel"
+	"github.com/emad-elsaid/rasm/widgets/textarea"
 	"github.com/stretchr/testify/require"
 )
 
-const module = "github.com/emad-elsaid/bui-go"
+const module = "github.com/emad-elsaid/rasm"
 
 func TestMatchingSourceFiles(t *testing.T) {
 	walkGoFiles(t, func(path string) {
@@ -482,7 +483,7 @@ func TestWidgetPixels(t *testing.T) {
 
 func TestWidgetStructure(t *testing.T) {
 	t.Run("NoNewCustomAdapters", func(t *testing.T) {
-		require.NoDirExists(t, "kit/widgets/custom", "implement each widget directly on kit.Base")
+		require.NoDirExists(t, "widgets/custom", "implement each widget directly on rasm.Base")
 		walkGoFiles(t, func(path string) {
 			files := token.NewFileSet()
 			file, err := parser.ParseFile(files, path, nil, parser.SkipObjectResolution)
@@ -492,14 +493,14 @@ func TestWidgetStructure(t *testing.T) {
 			for _, imp := range file.Imports {
 				pkg, err := strconv.Unquote(imp.Path.Value)
 				require.NoError(t, err)
-				require.NotEqual(t, module+"/kit/widgets/custom", pkg, "%s: embed kit.Base", path)
+				require.NotEqual(t, module+"/widgets/custom", pkg, "%s: embed rasm.Base", path)
 			}
 		})
 	})
 
 	t.Run("WidgetMethodBoundaries", func(t *testing.T) {
 		for _, tc := range []struct {
-			widget kit.Widget
+			widget rasm.Widget
 			absent []string
 		}{
 			{(*label.Label)(nil), []string{"SetRows", "SetValue", "SetIconOn", "SetEmboss", "SetLive"}},
@@ -523,11 +524,11 @@ func TestWidgetStructure(t *testing.T) {
 		}
 	})
 
-	const root = "kit/widgets"
+	const root = "widgets"
 	demos, err := filepath.Glob("docs/examples/*/*/widget.go")
 	require.NoError(t, err)
 	load := widgetImporter(t, demos)
-	kernel := load(t, "kit").Scope()
+	kernel := load(t, ".").Scope()
 	widget := kernel.Lookup("Widget").Type().Underlying().(*types.Interface)
 	checkWidgetTypes(t, kernel, widget, "Base")
 
@@ -548,7 +549,7 @@ func TestWidgetStructure(t *testing.T) {
 			name := widgetName(w)
 			require.False(t, samples[name], "duplicate benchmark for %s", name)
 			samples[name] = true
-			kit.BaseOf(w).Free()
+			rasm.BaseOf(w).Free()
 		}
 
 		for _, dir := range dirs {
@@ -591,8 +592,7 @@ func TestWidgetStructure(t *testing.T) {
 }
 
 func checkWidgetInterfaces(t *testing.T, files *token.FileSet, file *ast.File, path string) {
-	if !strings.HasPrefix(path, "kit/") && !strings.HasPrefix(path, "cmd/") &&
-		!strings.HasPrefix(path, "docs/examples/") {
+	if strings.HasPrefix(path, "gpu/") || strings.HasPrefix(path, "core/") {
 		return
 	}
 
@@ -609,14 +609,14 @@ func checkWidgetInterfaces(t *testing.T, files *token.FileSet, file *ast.File, p
 			params := field.Type.(*ast.FuncType).Params
 			if field.Names[0].Name == "Draw" && !rendererOnly(params) {
 				t.Errorf(
-					"%s: implement Draw(*kit.Renderer) on the widget instead of a drawing adapter",
+					"%s: implement Draw(*rasm.Renderer) on the widget instead of a drawing adapter",
 					files.Position(field.Pos()),
 				)
 			}
 
 			for _, param := range params.List {
 				typ := types.ExprString(param.Type)
-				if strings.HasPrefix(path, "kit/widgets/") && strings.EqualFold(typ, "*"+file.Name.Name) {
+				if strings.HasPrefix(path, "widgets/") && strings.EqualFold(typ, "*"+file.Name.Name) {
 					t.Errorf(
 						"%s: implement %s on %s instead of a delegate",
 						files.Position(field.Pos()),
@@ -650,12 +650,12 @@ func checkWidgetOwnership(t *testing.T, kernel *types.Scope, ptr *types.Pointer)
 	base := types.NewPointer(kernel.Lookup("Base").Type())
 	want, _, _ := types.LookupFieldOrMethod(base, false, nil, "BaseWidget")
 	got, _, _ := types.LookupFieldOrMethod(ptr, false, nil, "BaseWidget")
-	require.Same(t, want, got, "%s must promote BaseWidget from kit.Base", ptr)
+	require.Same(t, want, got, "%s must promote BaseWidget from rasm.Base", ptr)
 }
 
 func widgetImporter(t *testing.T, demos []string) func(*testing.T, string) *types.Package {
 	cmd := exec.Command("go", "list", "-deps", "-export", "-f", "{{.ImportPath}} {{.Export}}",
-		"./kit/widgets/...")
+		"./widgets/...")
 
 	for _, demo := range demos {
 		cmd.Args = append(cmd.Args, "./"+filepath.ToSlash(filepath.Dir(demo)))
@@ -674,7 +674,7 @@ func widgetImporter(t *testing.T, demos []string) func(*testing.T, string) *type
 
 	return func(t *testing.T, dir string) *types.Package {
 		t.Helper()
-		pkg, err := imp.Import(module + "/" + filepath.ToSlash(dir))
+		pkg, err := imp.Import(path.Join(module, filepath.ToSlash(dir)))
 		require.NoError(t, err, "loading %s", dir)
 
 		return pkg

@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/gpu/backends/gl"
-	"github.com/emad-elsaid/bui-go/gpu/backends/vulkan"
-	"github.com/emad-elsaid/bui-go/kit/host/selection"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/backends/gl"
+	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
+	"github.com/emad-elsaid/rasm/host/selection"
 )
 
 type offscreen interface {

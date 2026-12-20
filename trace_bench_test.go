@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package rasm_test
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/dropdown"
+	"github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/meter"
+	"github.com/emad-elsaid/rasm/widgets/textarea"
+)
+
+func BenchmarkFrame(b *testing.B) {
+	b.Run("Idle", func(b *testing.B) {
+		benchFrames(b, button.New("Idle", button.Opt{}), nil)
+	})
+	b.Run("Buttons1000", func(b *testing.B) {
+		root := column.New(column.Opt{})
+		for range 1000 {
+			root.Add(button.New("Item", button.Opt{}))
+		}
+		benchFrames(b, root, func(ctx *rasm.Context, _ int) {
+			root.Relayout()
+			ctx.FullDirty = true
+		})
+	})
+	b.Run("Depth64", func(b *testing.B) {
+		leaf := button.New("Depth", button.Opt{})
+
+		var root rasm.Widget = leaf
+		for range 64 {
+			root = column.New(column.Opt{}, root)
+		}
+		benchFrames(b, root, func(_ *rasm.Context, _ int) { leaf.Relayout() })
+	})
+	b.Run("Scroll", func(b *testing.B) {
+		items := make([]string, 10000)
+		for j := range items {
+			items[j] = "List item"
+		}
+		w := list.New(items, 0, list.Opt{Rows: 10})
+		benchFrames(b, w, func(ctx *rasm.Context, j int) { ctx.Wheel(w.X+5, w.Y+5, 2*(j%2)-1, 0) })
+	})
+	b.Run("Typing", func(b *testing.B) {
+		w := textarea.New("Draft", textarea.Opt{})
+		benchFrames(b, w, func(ctx *rasm.Context, j int) {
+			ctx.Focus = &w.Base
+			if j%2 == 0 {
+				ctx.Key("a", "a", 0)
+			} else {
+				ctx.Key("", "BackSpace", 0)
+			}
+		})
+	})
+	b.Run("Menu", func(b *testing.B) {
+		w := dropdown.New("Pick", []string{"one", "two", "three"}, "one", dropdown.Opt{})
+		benchFrames(b, w, func(ctx *rasm.Context, _ int) {
+			ctx.ClosePopups()
+			w.Activate()
+		})
+	})
+	b.Run("Move", func(b *testing.B) {
+		root := column.New(column.Opt{}, button.New("Move", button.Opt{}))
+		benchFrames(b, root, func(_ *rasm.Context, j int) { root.SetPadding(j%2 + 1) })
+	})
+	b.Run("Dashboard", func(b *testing.B) {
+		root := column.New(column.Opt{})
+
+		var meters [12]*meter.Meter
+		for j := range meters {
+			meters[j] = meter.New(0, meter.Opt{})
+			root.Add(meters[j])
+		}
+		benchFrames(b, root, func(_ *rasm.Context, j int) {
+			for k, m := range meters {
+				m.SetValue(float64((j+k)%100) / 100)
+			}
+		})
+	})
+}
+
+func benchFrames(b *testing.B, root rasm.Widget, step func(*rasm.Context, int)) {
+	ctx := coretest.Bind(root)
+	defer ctx.Free()
+	r := gpu.NewRaster(480, 360)
+	ctx.Render(r, 480, 360, true)
+	var layouts, draws, pixels int64
+	ctx.Trace = &rasm.Trace{
+		Phase: func(p rasm.Phase, begin bool) {
+			if begin && p == rasm.PhaseLayout {
+				layouts++
+			}
+		},
+		Draw:   func(*rasm.Base, [4]int) { draws++ },
+		Region: func(r rasm.Rect) { pixels += int64(r.W() * r.H()) },
+	}
+	var samples [1024]time.Duration
+	j := 0
+	b.ReportAllocs()
+
+	for b.Loop() {
+		start := time.Now()
+		if step != nil {
+			step(ctx, j)
+		}
+		ctx.Render(r, 480, 360, false)
+		samples[j%len(samples)] = time.Since(start)
+		j++
+	}
+	window := samples[:min(j, len(samples))]
+	slices.Sort(window)
+	b.ReportMetric(float64(window[(len(window)-1)*95/100]), "p95-ns")
+	b.ReportMetric(float64(layouts)/float64(j), "layouts/op")
+	b.ReportMetric(float64(draws)/float64(j), "draws/op")
+	b.ReportMetric(float64(pixels)/float64(j), "px/op")
+	ctx.Trace = nil
+	commands := gpu.NewCommandBuffer()
+	r.AttachSink(commands)
+	commands.Reset()
+	if step != nil {
+		step(ctx, j)
+	}
+	ctx.Render(r, 480, 360, false)
+	r.DetachSink()
+	var count int
+
+	for _, cmd := range commands.Commands() {
+		switch cmd.Kind {
+		case gpu.CommandClearRect,
+			gpu.CommandTriangles,
+			gpu.CommandLines,
+			gpu.CommandPoints,
+			gpu.CommandImage,
+			gpu.CommandText,
+			gpu.CommandMesh:
+			count++
+		}
+	}
+	b.ReportMetric(float64(count), "commands/sample")
+}

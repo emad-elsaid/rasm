@@ -4,12 +4,12 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/area"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/separator"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/area"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/separator"
 )
 
 func main() {
@@ -24,7 +24,7 @@ func main() {
 		"Image Editor",
 		body,
 		area.Opt{
-			Header: []kit.Widget{
+			Header: []rasm.Widget{
 				label.New("View", label.Opt{}),
 				separator.New(separator.Opt{}),
 				label.New("Image", label.Opt{}),
@@ -45,7 +45,7 @@ func alternate() {
 		"Scene Editor",
 		body,
 		area.Opt{
-			Header: []kit.Widget{
+			Header: []rasm.Widget{
 				label.New("Scene", label.Opt{}),
 				separator.New(separator.Opt{}),
 				label.New("Objects", label.Opt{}),

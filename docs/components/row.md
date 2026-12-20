@@ -7,7 +7,7 @@ unless `Fixed` is set.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `row.New` | `row.Opt, ...kit.Widget` | Row with options. |
+| `row.New` | `row.Opt, ...rasm.Widget` | Row with options. |
 | `row.Opt.Opt` | `Opt` | Shared component and motion options. |
 | `row.Opt.Align` | `bool` | Joins children into one aligned block. |
 | `row.Opt.Spacing` | `*int` | Pixel gap; nil keeps the theme gap. |

@@ -9,11 +9,11 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/internal/videoclip"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/video"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/internal/videoclip"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/video"
 )
 
 func main() {
@@ -69,7 +69,7 @@ func alternate() {
 
 		return
 	}
-	view.SetGeometry(kit.Geom{Reqh: 1})
+	view.SetGeometry(rasm.Geom{Reqh: 1})
 	example.Show("Remote video", 640, 400, view)
 	// #endregion video-alternate
 }

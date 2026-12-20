@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/app"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/app"
 	"github.com/stretchr/testify/require"
 )
 
@@ -17,8 +17,8 @@ func TestTextPage(t *testing.T) {
 	defer app.Close()
 	frame := app.RenderRaster(1180, 760, true)
 	var rows int
-	var check func(*kit.Base)
-	check = func(n *kit.Base) {
+	var check func(*rasm.Base)
+	check = func(n *rasm.Base) {
 		if c, ok := n.Widget.(*textComparison); ok {
 			rows++
 			require.NoError(t, c.err)

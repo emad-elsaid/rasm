@@ -1,4 +1,4 @@
-// Demo: -mode raster (gpu widgets), kit (node tree) or ui (configured widgets).
+// Demo: -mode raster (gpu widgets), rasm (node tree) or ui (configured widgets).
 // SPDX-License-Identifier: GPL-3.0-or-later
 package main
 
@@ -9,7 +9,7 @@ import (
 )
 
 func main() {
-	mode := flag.String("mode", "raster", "raster, kit or ui")
+	mode := flag.String("mode", "raster", "raster, rasm or ui")
 	timeout := flag.Duration("timeout", 8*time.Second, "ui mode run time (0: until closed)")
 	dump := flag.String("dump", "/tmp/opencode/ui-demo.png", "ui mode PNG path")
 	flag.Parse()
@@ -17,8 +17,8 @@ func main() {
 	switch *mode {
 	case "raster":
 		rasterDemo()
-	case "kit":
-		kitDemo()
+	case "rasm":
+		rasmDemo()
 	case "ui":
 		if err := uiDemo(*timeout, *dump); err != nil {
 			log.Fatal(err)

@@ -7,7 +7,7 @@ package d3d11
 import (
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/stretchr/testify/require"
 )
 

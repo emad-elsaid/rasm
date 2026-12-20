@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/coretest"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/stretchr/testify/require"
 )
 
@@ -29,10 +29,10 @@ func TestStream(t *testing.T) {
 		s := coretest.New(label.New("", label.Opt{}), 320, 80)
 		defer s.Close()
 		var queued func()
-		host := kit.HostFuncs{AfterFunc: func(_ time.Duration, f func()) kit.Timer {
+		host := rasm.HostFuncs{AfterFunc: func(_ time.Duration, f func()) rasm.Timer {
 			queued = f
 
-			return kit.NoHost{}.After(0, nil)
+			return rasm.NoHost{}.After(0, nil)
 		}}
 		stop := stream(host, "cancel", nil, func(string, bool) {
 			t.Fatal("queued callback completed a cancelled response")

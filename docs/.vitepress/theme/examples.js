@@ -1,6 +1,6 @@
 // Page-wide example runtime: one wasm_exec.js, one compiled module per
 // example, one Go instance per canvas. Startup is serialized because the host
-// reads the canvas from globalThis.__bui_canvas.
+// reads the canvas from globalThis.__rasm_canvas.
 
 const modules = new Map()
 let runtime = null
@@ -72,14 +72,14 @@ export function mountExample(canvas, name, base, onError) {
     }
     return WebAssembly.instantiate(module, go.importObject).then((instance) => {
       return serialize(async () => {
-        globalThis.__bui_canvas = canvas
+        globalThis.__rasm_canvas = canvas
         try {
           const { width, height } = canvas
           if (name === 'file-browser') await runFileBrowser(go, instance, onError)
           else go.run(instance).catch(onError)
           await claimed(canvas, width, height)
         } finally {
-          if (globalThis.__bui_canvas === canvas) delete globalThis.__bui_canvas
+          if (globalThis.__rasm_canvas === canvas) delete globalThis.__rasm_canvas
         }
       })
     })

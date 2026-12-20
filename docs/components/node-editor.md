@@ -1,6 +1,6 @@
 # NodeEditor
 
-`kit/widgets/nodeeditor` creates a pan-and-zoom canvas. Drag headers to move nodes,
+`widgets/nodeeditor` creates a pan-and-zoom canvas. Drag headers to move nodes,
 connect sockets, or drag links away to unlink. Middle mouse pans;
 wheel zooms.
 

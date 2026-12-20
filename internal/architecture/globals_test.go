@@ -20,7 +20,7 @@ func TestGlobals(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, map[string]bool{"pkg.a": false, "pkg.b": false, "pkg.c": true}, names)
 	})
-	if dir := os.Getenv("BUI_BASE_DIR"); dir != "" {
+	if dir := os.Getenv("RASM_BASE_DIR"); dir != "" {
 		t.Run("pull request", func(t *testing.T) {
 			base, err := globals(os.DirFS(dir))
 			require.NoError(t, err)

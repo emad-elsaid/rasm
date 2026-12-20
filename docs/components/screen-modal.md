@@ -5,7 +5,7 @@ The `screenmodal.Host` moves the preview in `PointerMove`, confirms it
 in `Press`, and clears it in `Destroy`.
 
 ```go
-func startPreview(ctx *kit.Context, host screenmodal.Host) {
+func startPreview(ctx *rasm.Context, host screenmodal.Host) {
     ctx.BeginModal(screenmodal.New(host))
 }
 ```

@@ -44,7 +44,7 @@ func TestTextVMetrics(t *testing.T) {
 		dir := t.TempDir()
 		path := writeFont(t, dir, "metrics.ttf", data)
 		useFontDirs(t, dir)
-		t.Setenv("BUI_FONT", "")
+		t.Setenv("RASM_FONT", "")
 		flushFontCaches()
 
 		ta, td, tg, wa, wd, ok := os2Metrics(data, 0)

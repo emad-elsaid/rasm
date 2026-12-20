@@ -11,7 +11,7 @@ when space runs out.
 | `tags` | `[]string` | Initial tags in display order. Surrounding whitespace, empty tags and exact duplicates are removed. |
 | `Placeholder` | `string` | Hint in the empty editor. Defaults to “Add tag”. |
 | `OnChange` | `func([]string)` | Receives a copy of the tags after each successful addition or removal. |
-| `Opt` | `kit.Opt` | Shared sizing, visibility, input and motion options. |
+| `Opt` | `rasm.Opt` | Shared sizing, visibility, input and motion options. |
 
 `Tags()` returns a copy. `AddTag` and `RemoveTag` report whether the list changed.
 

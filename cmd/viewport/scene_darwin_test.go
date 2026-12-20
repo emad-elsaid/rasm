@@ -7,8 +7,8 @@ package main
 import (
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/gpu/backends/metal"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/backends/metal"
 	"github.com/stretchr/testify/require"
 )
 

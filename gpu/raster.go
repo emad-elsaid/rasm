@@ -7,8 +7,8 @@ import (
 	"math"
 	"slices"
 
-	"github.com/emad-elsaid/bui-go/gpu/internal/software"
-	"github.com/emad-elsaid/bui-go/internal/colorfield"
+	"github.com/emad-elsaid/rasm/gpu/internal/software"
+	"github.com/emad-elsaid/rasm/internal/colorfield"
 )
 
 // Corner masks select which corners of a box to round.

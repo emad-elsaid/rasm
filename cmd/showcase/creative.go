@@ -7,31 +7,31 @@ import (
 	"math"
 	"strings"
 
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/breadcrumb"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/dial"
-	"github.com/emad-elsaid/bui-go/kit/widgets/gizmo"
-	"github.com/emad-elsaid/bui-go/kit/widgets/grapheditor"
-	"github.com/emad-elsaid/bui-go/kit/widgets/image"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/number"
-	"github.com/emad-elsaid/bui-go/kit/widgets/orientationcube"
-	"github.com/emad-elsaid/bui-go/kit/widgets/propertyinspector"
-	"github.com/emad-elsaid/bui-go/kit/widgets/rangeslider"
-	"github.com/emad-elsaid/bui-go/kit/widgets/reorderable"
-	"github.com/emad-elsaid/bui-go/kit/widgets/tabs"
-	"github.com/emad-elsaid/bui-go/kit/widgets/taginput"
-	"github.com/emad-elsaid/bui-go/kit/widgets/timeline"
-	"github.com/emad-elsaid/bui-go/kit/widgets/toast"
-	"github.com/emad-elsaid/bui-go/kit/widgets/vectorscope"
-	"github.com/emad-elsaid/bui-go/kit/widgets/waveform"
-	"github.com/emad-elsaid/bui-go/kit/widgets/waveformmonitor"
-	"github.com/emad-elsaid/bui-go/kit/widgets/xypad"
-	"github.com/emad-elsaid/bui-go/kit/widgets/zoomview"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/breadcrumb"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/dial"
+	"github.com/emad-elsaid/rasm/widgets/gizmo"
+	"github.com/emad-elsaid/rasm/widgets/grapheditor"
+	"github.com/emad-elsaid/rasm/widgets/image"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/orientationcube"
+	"github.com/emad-elsaid/rasm/widgets/propertyinspector"
+	"github.com/emad-elsaid/rasm/widgets/rangeslider"
+	"github.com/emad-elsaid/rasm/widgets/reorderable"
+	"github.com/emad-elsaid/rasm/widgets/tabs"
+	"github.com/emad-elsaid/rasm/widgets/taginput"
+	"github.com/emad-elsaid/rasm/widgets/timeline"
+	"github.com/emad-elsaid/rasm/widgets/toast"
+	"github.com/emad-elsaid/rasm/widgets/vectorscope"
+	"github.com/emad-elsaid/rasm/widgets/waveform"
+	"github.com/emad-elsaid/rasm/widgets/waveformmonitor"
+	"github.com/emad-elsaid/rasm/widgets/xypad"
+	"github.com/emad-elsaid/rasm/widgets/zoomview"
 )
 
-func (d *demo) creativePage() kit.Widget {
+func (d *demo) creativePage() rasm.Widget {
 	return tabs.New([]tabs.Tab{
 		{Title: "Animation", Page: d.animationPage()},
 		{Title: "Transforms", Page: d.transformsPage()},
@@ -40,7 +40,7 @@ func (d *demo) creativePage() kit.Widget {
 	}, tabs.Opt{Fill: true})
 }
 
-func (d *demo) animationPage() kit.Widget {
+func (d *demo) animationPage() rasm.Widget {
 	graph := grapheditor.New(grapheditor.Opt{
 		Snap: grapheditor.Point{Time: 1, Value: 0.05},
 		OnChange: func(i int, key grapheditor.Keyframe) {
@@ -118,7 +118,7 @@ func (d *demo) clipTrack() *timeline.Timeline {
 	return track
 }
 
-func (d *demo) transformsPage() kit.Widget {
+func (d *demo) transformsPage() rasm.Widget {
 	view := orientationcube.View{Yaw: math.Pi / 4, Pitch: math.Pi / 6}
 	g := gizmo.New(
 		gizmo.Transform{},
@@ -136,7 +136,7 @@ func (d *demo) transformsPage() kit.Widget {
 	}
 	cube := orientationcube.New(view, orientationcube.Opt{OnChange: syncView})
 
-	mode := func(name string, tool gizmo.Mode, step float64) kit.Widget {
+	mode := func(name string, tool gizmo.Mode, step float64) rasm.Widget {
 		return button.New(name, button.Opt{OnClick: func() { g.SetMode(tool, step) }})
 	}
 	tools := drow(mode("Move", gizmo.Translate, 1), mode("Rotate", gizmo.Rotate, math.Pi/12),
@@ -169,7 +169,7 @@ func (d *demo) transformsPage() kit.Widget {
 	)
 }
 
-func (d *demo) propertiesPage() kit.Widget {
+func (d *demo) propertiesPage() rasm.Widget {
 	fields := []propertyinspector.Field{
 		{Name: "Width", Values: []float64{4, 8}},
 		{Name: "Height", Values: []float64{3, 3}, Keyed: true},
@@ -201,7 +201,7 @@ func (d *demo) propertiesPage() kit.Widget {
 	)
 }
 
-func modifierStack() kit.Widget {
+func modifierStack() rasm.Widget {
 	result := label.New("", label.Opt{})
 	var stack *reorderable.Reorderable
 	var scale, offset *number.Number
@@ -226,7 +226,7 @@ func modifierStack() kit.Widget {
 	return drow(stack, result)
 }
 
-func (d *demo) scopesPage() kit.Widget {
+func (d *demo) scopesPage() rasm.Widget {
 	preview := image.New("", image.Opt{})
 	view := zoomview.New(preview, zoomview.Opt{Rulers: true, OnMeasure: func(_, _ zoomview.Point, distance float64) {
 		d.flash("Distance · %.1f px", distance)

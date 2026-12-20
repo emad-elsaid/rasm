@@ -6,7 +6,7 @@ Creates a column with the theme box background.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `box.New` | `box.Opt, ...kit.Widget` | Box with options. |
+| `box.New` | `box.Opt, ...rasm.Widget` | Box with options. |
 | `box.Opt.Opt` | `Opt` | Shared component and motion options. |
 | `box.Opt.Align` | `bool` | Joins children into one aligned block. |
 | `box.Opt.Spacing` | `*int` | Pixel gap; nil keeps the theme gap. |

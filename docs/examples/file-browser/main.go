@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit/widgets/filebrowser"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/filebrowser"
 )
 
 func main() {
@@ -60,11 +60,11 @@ func alternate(dir string) {
 // makeSample writes demo files under a stable subdirectory name.
 // The returned cleanup removes only the fresh temporary root.
 func makeSample() (dir string, cleanup func(), err error) {
-	root, err := os.MkdirTemp("", "bui-docs-")
+	root, err := os.MkdirTemp("", "rasm-docs-")
 	if err != nil {
 		return "", func() {}, err
 	}
-	dir = filepath.Join(root, "bui-docs-files")
+	dir = filepath.Join(root, "rasm-docs-files")
 	if err := writeSample(dir); err != nil {
 		_ = os.RemoveAll(root)
 

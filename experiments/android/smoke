@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 apk=${1:?provide the signed probe.apk path}
-pkg=org.buigo.probe
+pkg=org.rasm.probe
 frame() {
     local before
     before=$(events 2>/dev/null | grep -cx posted || true)
@@ -42,7 +42,7 @@ start
 expect 1 surface
 pid=$(adb shell pidof "$pkg")
 read -r x y < <(events | awk '/^button / {print $2, $3; exit}')
-adb shell dumpsys window | grep 'mCurrentFocus=.*org.buigo.probe'
+adb shell dumpsys window | grep 'mCurrentFocus=.*org.rasm.probe'
 frame input tap "$x" "$y"
 expect 1 'tap 1'
 events | awk '/^tap 1$/ { tapped=1 } tapped && /^posted$/ { updated=1 } END { exit !updated }'
@@ -58,8 +58,8 @@ for ((i=0; i<30; i++)); do
     sleep 0.1
 done
 (( i < 30 )) || { echo 'No Android editor connection' >&2; exit 1; }
-adb shell dumpsys window | grep 'mCurrentFocus=.*org.buigo.probe'
-adb shell input text bui%sgo
+adb shell dumpsys window | grep 'mCurrentFocus=.*org.rasm.probe'
+adb shell input text rasm
 expect 1 'length 6'
 read -r x y < <(events | awk '/^word / {print $2, $3; exit}')
 adb shell input swipe "$x" "$y" "$x" "$y" 800
@@ -94,19 +94,19 @@ if [[ ${2:-} == --clipboard ]]; then
     read -r x y < <(events | awk '/^word / {print $2, $3; exit}')
     read -r menu cut copy paste emptyPaste < <(events | awk '/^menu / {print $2, $3, $4, $5, $6; exit}')
     selectWord() {
-        adb shell dumpsys window | grep 'mCurrentFocus=.*org.buigo.probe'
+        adb shell dumpsys window | grep 'mCurrentFocus=.*org.rasm.probe'
         frame input swipe "$x" "$y" "$x" "$y" 800
     }
     sample() {
         adb shell run-as "$pkg" rm -f files/events
         start
-        adb shell dumpsys window | grep 'mCurrentFocus=.*org.buigo.probe'
+        adb shell dumpsys window | grep 'mCurrentFocus=.*org.rasm.probe'
         frame input tap "$x" "$y"
         adb shell input text "$1"
         expect 1 "length ${#1}"
         selectWord
     }
-    sample bui
+    sample rasm
     frame input tap "$copy" "$menu"
     adb shell am force-stop "$pkg"
     sample go

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package d3d11 renders the kit primitive stream to Direct3D 11 textures and Win32 swap chains.
+// Package d3d11 renders the toolkit primitive stream to Direct3D 11 textures and Win32 swap chains.
 package d3d11
 
 import (
@@ -9,8 +9,8 @@ import (
 	"syscall"
 	"unsafe"
 
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 	"golang.org/x/sys/windows"
 )
 

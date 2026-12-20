@@ -1,6 +1,6 @@
 # NormalBall
 
-`github.com/emad-elsaid/bui-go/kit/widgets/colorramp` provides a direction picker drawn
+`github.com/emad-elsaid/rasm/widgets/colorramp` provides a direction picker drawn
 as a lit sphere. Drag the sphere to aim it.
 
 ## Attributes
@@ -11,7 +11,7 @@ as a lit sphere. Drag the sphere to aim it.
 | `value` | `[3]float64` | Initial direction; normalized by the component. |
 | `Size` | `*float64` | Widget size; nil keeps the default of 4 units. |
 | `OnChange` | `func([3]float64)` | Called with the normalized direction. |
-| `Opt` | `kit.Opt` | Shared description, sizing, visibility, events, and motion options. |
+| `Opt` | `rasm.Opt` | Shared description, sizing, visibility, events, and motion options. |
 
 ## Examples
 

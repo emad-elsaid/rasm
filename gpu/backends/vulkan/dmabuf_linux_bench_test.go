@@ -6,7 +6,7 @@ package vulkan
 import (
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/rasm/gpu"
 )
 
 func bigScene(s gpu.Sink) {

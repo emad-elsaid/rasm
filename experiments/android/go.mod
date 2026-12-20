@@ -1,8 +1,8 @@
-module bui.local/androidprobe
+module rasm.local/androidprobe
 
 go 1.27.5
 
-require github.com/emad-elsaid/bui-go v0.0.0
+require github.com/emad-elsaid/rasm v0.0.0
 
 require (
 	github.com/Eyevinn/mp4ff v0.51.0 // indirect
@@ -19,4 +19,4 @@ require (
 	golang.org/x/text v0.44.0 // indirect
 )
 
-replace github.com/emad-elsaid/bui-go => ../..
+replace github.com/emad-elsaid/rasm => ../..

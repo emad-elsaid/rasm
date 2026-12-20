@@ -9,8 +9,8 @@ compose several widgets.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `zoomview.New` | `kit.Widget, zoomview.Opt` | Creates a `*zoomview.ZoomView`; nil gives an empty workspace. |
-| `zoomview.Opt.Opt` | `kit.Opt` | Shared sizing and event options. |
+| `zoomview.New` | `rasm.Widget, zoomview.Opt` | Creates a `*zoomview.ZoomView`; nil gives an empty workspace. |
+| `zoomview.Opt.Opt` | `rasm.Opt` | Shared sizing and event options. |
 | `zoomview.Opt.Zoom` | `float64` | Initial magnification; zero defaults to 1. |
 | `zoomview.Opt.Rulers` | `bool` | Show the top and left rulers in unzoomed pixels. |
 | `zoomview.Opt.GuidesX`, `GuidesY` | `[]float64` | Initial vertical and horizontal snap positions. |

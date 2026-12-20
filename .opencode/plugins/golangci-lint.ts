@@ -7,7 +7,7 @@ import { Plugin } from "@opencode/plugin"
 const execFileAsync = promisify(execFile)
 
 export default Plugin.define({
-  id: "bui-go-lint",
+  id: "rasm-lint",
   async setup(ctx) {
     const pending = new Set<string>()
 

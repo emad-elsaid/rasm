@@ -7,7 +7,7 @@ import (
 	"unsafe"
 
 	"github.com/ebitengine/purego"
-	"github.com/emad-elsaid/bui-go/gpu/backends/vulkan"
+	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
 )
 
 type vkAPI struct {

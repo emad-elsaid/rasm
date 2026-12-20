@@ -41,10 +41,10 @@ jobs:
           go-version-file: go.mod
       - run: go build ./...
       - run: GOARCH=amd64 go build ./...
-      - run: BUI_GPU=software go test -tags=integration -count=1 -timeout=90s -v ./kit/host/cocoa ./kit/host/selection
+      - run: RASM_GPU=software go test -tags=integration -count=1 -timeout=90s -v ./host/cocoa ./host/selection
       - name: Metal readback and native presentation
         if: ${{ !cancelled() }}
-        run: BUI_GPU=metal MTL_DEBUG_LAYER=1 go test -tags=integration,metaltest -count=1 -timeout=90s -v ./gpu/backends/metal ./kit/host/cocoa ./cmd/viewport
+        run: RASM_GPU=metal MTL_DEBUG_LAYER=1 go test -tags=integration,metaltest -count=1 -timeout=90s -v ./gpu/backends/metal ./host/cocoa ./cmd/viewport
       - name: Compare warmed 1080p software and Metal frames
         if: ${{ !cancelled() }}
         run: go test -tags=integration -run '^TestBackend_Close$' -bench '^BenchmarkBackend_Sink$' -benchmem -benchtime=500ms -count=6 -v ./gpu/backends/metal
@@ -65,12 +65,11 @@ jobs:
         shell: bash
         run: |
           go install golang.org/x/exp/cmd/apidiff@v0.0.0-20261217223541-e6460879a3b2
-          module=$(go list -m)
-          (cd .base && apidiff -m -w "$RUNNER_TEMP/base.api" "$module")
-          apidiff -m "$RUNNER_TEMP/base.api" "$module" | tee "$RUNNER_TEMP/api.diff"
+          (cd .base && apidiff -m -w "$RUNNER_TEMP/base.api" "$(go list -m)")
+          apidiff -m "$RUNNER_TEMP/base.api" "$(go list -m)" | tee "$RUNNER_TEMP/api.diff"
           sed 's/^/    /' "$RUNNER_TEMP/api.diff" >> "$GITHUB_STEP_SUMMARY"
       - name: Check new shared state
-        run: BUI_BASE_DIR="$PWD/.base" go test ./internal/architecture -run TestGlobals -count=1
+        run: RASM_BASE_DIR="$PWD/.base" go test ./internal/architecture -run TestGlobals -count=1
       - name: Compare widget layout and paint
         shell: bash
         run: |
@@ -86,7 +85,7 @@ jobs:
         shell: bash
         run: |
           bench() {
-            go test ./kit -run '^$' -bench '^BenchmarkFrame$' -benchmem -count=6 -benchtime=250ms
+            go test . -run '^$' -bench '^BenchmarkFrame$' -benchmem -count=6 -benchtime=250ms
           }
           (cd .base && bench) > "$RUNNER_TEMP/base.txt"
           bench | tee "$RUNNER_TEMP/frames.txt"
@@ -120,7 +119,7 @@ jobs:
       - name: Lint WebAssembly
         run: |
           golangci-lint run ./...
-          golangci-lint run --no-config --enable-only unused ./kit/host/wasm
+          golangci-lint run --no-config --enable-only unused ./host/wasm
         env:
           GOOS: js
           GOARCH: wasm
@@ -213,12 +212,12 @@ jobs:
             echo '**Hardware coverage: NOT RUN.**' >> "$GITHUB_STEP_SUMMARY"
           fi
         env:
-          HARDWARE: ${{ vars.BUI_GPU_RUNNER }}
+          HARDWARE: ${{ vars.RASM_GPU_RUNNER }}
 
   hardware:
     name: Native GPU / DRM + DMA-BUF zero-copy
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.BUI_GPU_RUNNER == 'true'
-    runs-on: [self-hosted, linux, bui-gpu]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.RASM_GPU_RUNNER == 'true'
+    runs-on: [self-hosted, linux, rasm-gpu]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -262,13 +261,13 @@ jobs:
           CGO_ENABLED: "0"
       - name: Widget behavior
         shell: bash
-        run: scripts/test --headless ./kit/widgets/...
+        run: scripts/test --headless ./widgets/...
         env:
           CGO_ENABLED: "0"
 
   android-widgets:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.BUI_ANDROID_RUNNER == 'true'
-    runs-on: [self-hosted, linux, bui-android]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.RASM_ANDROID_RUNNER == 'true'
+    runs-on: [self-hosted, linux, rasm-android]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4

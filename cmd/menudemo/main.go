@@ -11,17 +11,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	menuw "github.com/emad-elsaid/bui-go/kit/widgets/menu"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menubar"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menubutton"
-	"github.com/emad-elsaid/bui-go/kit/widgets/panel"
-	piew "github.com/emad-elsaid/bui-go/kit/widgets/pie"
-	"github.com/emad-elsaid/bui-go/kit/widgets/separator"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
+	"github.com/emad-elsaid/rasm/host"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	menuw "github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/menubar"
+	"github.com/emad-elsaid/rasm/widgets/menubutton"
+	"github.com/emad-elsaid/rasm/widgets/panel"
+	piew "github.com/emad-elsaid/rasm/widgets/pie"
+	"github.com/emad-elsaid/rasm/widgets/separator"
 )
 
 // closeRGB: each color channel within d.
@@ -35,27 +35,27 @@ func main() {
 	flag.Parse()
 
 	root := column.New(column.Opt{})
-	ctx := kit.NewContext(root)
-	kit.SetAnimations(false)
+	ctx := rasm.NewContext(root)
+	rasm.SetAnimations(false)
 
 	file := buildMenuBar(root)
 	if !host.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
-	win, err := host.NewWindow("BUI Go menu demo", ctx, 560, 420)
+	win, err := host.NewWindow("Rasm menu demo", ctx, 560, 420)
 	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}
 	defer win.Free()
-	win.SetCallbacks(kit.WindowCallbacks{
-		OnClose: func(any, kit.HostWindow) bool { return true },
+	win.SetCallbacks(rasm.WindowCallbacks{
+		OnClose: func(any, rasm.HostWindow) bool { return true },
 	})
 	win.Show()
 	win.RenderNow() // layout: the menubutton gets its rect
 
 	W, H := win.GetSize()
 	fmt.Printf("window=0x%x raster=%dx%d scale=%.2f unit=%d\n",
-		win.Handle(), W, H, kit.Scale(), kit.Unit())
+		win.Handle(), W, H, rasm.Scale(), rasm.Unit())
 
 	menu, tip, beforeTip := showMenu(ctx, file.BaseWidget(), win)
 	checkMenu(win, menu, tip, beforeTip)
@@ -112,15 +112,15 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 	return file
 }
 
-func showMenu(ctx *kit.Context, file *kit.Base, win kit.HostWindow) (*menuw.Menu, kit.Rect, uint32) {
-	menu := menuw.OpenMenu(ctx, file, []kit.MenuItem{
-		{Text: "New", Icon: kit.IconsLookup("PLUS"), Shortcut: "Ctrl+N", Checked: -1, Enabled: 1},
-		{Text: "Open...", Icon: kit.IconsLookup("FILE_FOLDER"), Shortcut: "Ctrl+O", Checked: -1, Enabled: 1},
+func showMenu(ctx *rasm.Context, file *rasm.Base, win rasm.HostWindow) (*menuw.Menu, rasm.Rect, uint32) {
+	menu := menuw.OpenMenu(ctx, file, []rasm.MenuItem{
+		{Text: "New", Icon: rasm.IconsLookup("PLUS"), Shortcut: "Ctrl+N", Checked: -1, Enabled: 1},
+		{Text: "Open...", Icon: rasm.IconsLookup("FILE_FOLDER"), Shortcut: "Ctrl+O", Checked: -1, Enabled: 1},
 		{Text: "-"},
 		{Text: "Auto Save", Checked: 1, Enabled: 1},
 		{Text: "Locked", Checked: 0, Enabled: 0},
 		{Text: "-"},
-		{Text: "Export", Checked: -1, Enabled: 1, Sub: []kit.MenuItem{
+		{Text: "Export", Checked: -1, Enabled: 1, Sub: []rasm.MenuItem{
 			{Text: "glTF", Checked: -1, Enabled: 1},
 			{Text: "OBJ", Checked: -1, Enabled: 1},
 		}},
@@ -131,7 +131,7 @@ func showMenu(ctx *kit.Context, file *kit.Base, win kit.HostWindow) (*menuw.Menu
 	ctx.Hover = file
 	ctx.PointerX, ctx.PointerY = file.X+file.W/2, file.Y+file.H/2
 	ctx.TooltipTimeout()
-	tip := kit.TooltipRect(ctx)
+	tip := rasm.TooltipRect(ctx)
 
 	// the tooltip's pixels before it is drawn (the first frame)
 	beforeTip := demoutil.Px(win.Raster(), tip.Xmin+tip.W()/2, tip.Ymin+tip.H()/2)
@@ -140,10 +140,10 @@ func showMenu(ctx *kit.Context, file *kit.Base, win kit.HostWindow) (*menuw.Menu
 	return menu, tip, beforeTip
 }
 
-func checkMenu(win kit.HostWindow, menu *menuw.Menu, tip kit.Rect, beforeTip uint32) {
+func checkMenu(win rasm.HostWindow, menu *menuw.Menu, tip rasm.Rect, beforeTip uint32) {
 	W, H := win.GetSize()
 	r := win.Raster()
-	theme := kit.ActiveTheme()
+	theme := rasm.ActiveTheme()
 	menuBg := demoutil.ARGB(theme.MenuBack.Inner)
 	regionBg := demoutil.ARGB(theme.RegionBg)
 
@@ -176,14 +176,14 @@ func checkMenu(win kit.HostWindow, menu *menuw.Menu, tip kit.Rect, beforeTip uin
 		tip.Xmin, tip.Ymin, tip.W(), tip.H(), beforeTip, afterTip)
 }
 
-func checkPie(win kit.HostWindow, ctx *kit.Context) {
+func checkPie(win rasm.HostWindow, ctx *rasm.Context) {
 	W, H := win.GetSize()
-	theme := kit.ActiveTheme()
+	theme := rasm.ActiveTheme()
 	ctx.ClosePopups()
 	ctx.HideTooltip()
 	ctx.Hover = nil
 	ctx.PointerX, ctx.PointerY = W/2, H/2
-	pie := kit.As[*piew.Pie](piew.OpenPie(ctx, []kit.MenuItem{
+	pie := rasm.As[*piew.Pie](piew.OpenPie(ctx, []rasm.MenuItem{
 		{Text: "Delete", Checked: -1, Enabled: 1},
 		{Text: "Duplicate", Checked: -1, Enabled: 1},
 		{Text: "Extrude", Checked: -1, Enabled: 1},
@@ -192,13 +192,13 @@ func checkPie(win kit.HostWindow, ctx *kit.Context) {
 		{Text: "Scale", Checked: -1, Enabled: 1},
 		{Text: "Snap", Checked: -1, Enabled: 1},
 		{Text: "Select", Checked: -1, Enabled: 1},
-	}, "Mesh", kit.PlaceNone, kit.PlaceNone))
+	}, "Mesh", rasm.PlaceNone, rasm.PlaceNone))
 	ctx.Motion(W/2+60, H/2, 0) // the East sector and item
 	win.RenderNow()
 
 	r := win.Raster()
 	cx, cy := W/2, H/2
-	ring := int(16 * kit.Scale())
+	ring := int(16 * rasm.Scale())
 	east := demoutil.Px(r, cx+ring, cy)
 	west := demoutil.Px(r, cx-ring, cy)
 

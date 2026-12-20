@@ -7,12 +7,12 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/row"
-	"github.com/emad-elsaid/bui-go/kit/widgets/scrollbar"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/scrollbar"
 )
 
 func main() {
@@ -33,7 +33,7 @@ func main() {
 	bar := scrollbar.New(scrollbar.Opt{Fixed: true})
 	first := 0
 	show := func(start int) {
-		first = kit.ClampI(start, 0, total-visible)
+		first = rasm.ClampI(start, 0, total-visible)
 		bar.SetFirst(float64(first) / total)
 		bar.SetLast(float64(first+visible) / total)
 
@@ -42,7 +42,7 @@ func main() {
 		}
 	}
 	show(0)
-	kit.On(bar, kit.Handlers{Scroll: func(_ kit.Widget, mode int, amount float64) {
+	rasm.On(bar, rasm.Handlers{Scroll: func(_ rasm.Widget, mode int, amount float64) {
 		if mode == 0 {
 			show(int(math.Round(amount * total)))
 
@@ -62,11 +62,11 @@ func alternate() {
 		First:      0.2,
 		Last:       0.65,
 	})
-	kit.On(node, kit.Handlers{Scroll: func(_ kit.Widget, mode int, amount float64) {
+	rasm.On(node, rasm.Handlers{Scroll: func(_ rasm.Widget, mode int, amount float64) {
 		if mode != 0 {
 			amount = node.Value + amount*0.05
 		}
-		first := kit.ClampD(amount, 0, 0.55)
+		first := rasm.ClampD(amount, 0, 0.55)
 		node.SetFirst(first)
 		node.SetLast(first + 0.45)
 	}})

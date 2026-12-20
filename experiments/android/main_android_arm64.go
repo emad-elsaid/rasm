@@ -7,13 +7,13 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/host/android"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/slider"
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/host/android"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/slider"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func init() {
@@ -34,8 +34,8 @@ func main() {
 	log("Go started")
 
 	total := 0
-	title := label.New("BUI   /   Android", label.Opt{Bold: true, Align: kit.AlignCenter})
-	value := label.New("Taps: 0", label.Opt{Align: kit.AlignCenter})
+	title := label.New("Rasm   /   Android", label.Opt{Bold: true, Align: rasm.AlignCenter})
+	value := label.New("Taps: 0", label.Opt{Align: rasm.AlignCenter})
 	add := button.New("Tap me", button.Opt{OnClick: func() {
 		total++
 		value.SetText(fmt.Sprintf("Taps: %d", total))
@@ -55,28 +55,45 @@ func main() {
 	}})
 
 	pad, gap := 80, 48
-	a := app.NewAppWith("BUI", [2]int{}, app.AppOpts{Padding: &pad, Spacing: &gap}, title, value, add, reset, level, field)
+	a := app.NewAppWith(
+		"Rasm",
+		[2]int{},
+		app.AppOpts{Padding: &pad, Spacing: &gap},
+		title,
+		value,
+		add,
+		reset,
+		level,
+		field,
+	)
 	defer a.Close()
 	var logged bool
-	a.Ctx.Trace = &kit.Trace{Region: func(kit.Rect) {
+	a.Ctx.Trace = &rasm.Trace{Region: func(rasm.Rect) {
 		if logged {
 			return
 		}
 		logged = true
 		o := a.Window.(*android.Window).ContentRect().Min
-		rd := kit.RendererOf(field)
+		rd := rasm.RendererOf(field)
 		log("word %d %d", o.X+field.X+rd.Pad()+int(rd.TextWidth("b", false)), o.Y+field.Y+field.H/2)
-		radius := kit.IRound(9 * a.Ctx.Scale())
-		right := field.X + rd.Pad() + kit.IRound(rd.TextWidth("bui", false))
+		radius := rasm.IRound(9 * a.Ctx.Scale())
+		right := field.X + rd.Pad() + rasm.IRound(rd.TextWidth("rasm", false))
 		log("handle %d %d", o.X+right+radius, o.Y+field.Y+field.H+radius)
 
-		h := kit.IRound(40 * a.Ctx.Scale())
-		cut := kit.IRound(rd.TextWidth("Cut", false)) + h/2
-		copyWidth := kit.IRound(rd.TextWidth("Copy", false)) + h/2
-		paste := kit.IRound(rd.TextWidth("Paste", false)) + h/2
-		log("menu %d %d %d %d %d", o.Y+field.Y-h*3/4, o.X+cut/2, o.X+cut+copyWidth/2, o.X+cut+copyWidth+paste/2, o.X+paste/2)
+		h := rasm.IRound(40 * a.Ctx.Scale())
+		cut := rasm.IRound(rd.TextWidth("Cut", false)) + h/2
+		copyWidth := rasm.IRound(rd.TextWidth("Copy", false)) + h/2
+		paste := rasm.IRound(rd.TextWidth("Paste", false)) + h/2
+		log(
+			"menu %d %d %d %d %d",
+			o.Y+field.Y-h*3/4,
+			o.X+cut/2,
+			o.X+cut+copyWidth/2,
+			o.X+cut+copyWidth+paste/2,
+			o.X+paste/2,
+		)
 
-		for name, node := range map[string]*kit.Base{"button": &add.Base, "resetButton": &reset.Base, "slider": &level.Base, "field": &field.Base} {
+		for name, node := range map[string]*rasm.Base{"button": &add.Base, "resetButton": &reset.Base, "slider": &level.Base, "field": &field.Base} {
 			log("%s %d %d", name, o.X+node.X+node.W/2, o.Y+node.Y+node.H/2)
 		}
 	}}

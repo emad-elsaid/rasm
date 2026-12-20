@@ -6,8 +6,8 @@ package main
 import (
 	"strings"
 
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit/widgets/autocomplete"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/autocomplete"
 )
 
 func main() {

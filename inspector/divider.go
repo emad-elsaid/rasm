@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package inspector
+
+import (
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/row"
+)
+
+const defaultShare = 0.54
+
+type divider struct {
+	rasm.Base
+	left, right *rasm.Base
+	start       float32
+}
+
+func panes(left, right rasm.Widget) *row.Row {
+	d := &divider{left: rasm.BaseOf(left), right: rasm.BaseOf(right)}
+	rasm.InitBase(d)
+	d.Meta.Name = "Pane divider"
+	d.Meta.Flags = rasm.ClsInteractive
+	d.Meta.Cursor = rasm.CursorEW
+	d.Meta.DragCursor = rasm.CursorEW
+	d.SetDescription("Drag to resize · Double-click to reset")
+	d.SetWeight(0)
+	d.resize(defaultShare)
+
+	return row.New(row.Opt{Spacing: new(0)}, left, d, right)
+}
+
+func (d *divider) Measure(rd *rasm.Renderer) (int, int) {
+	return max(10, rd.Unit()/2), rd.Unit()
+}
+
+func (d *divider) Draw(rd *rasm.Renderer) {
+	x, y := d.X+d.W/2, d.Y+d.H/2
+	color := rasm.RGBAAlpha(rd.Theme.Text, 0.22)
+	if d.Hovered() || d.Pressed() {
+		color = rasm.RGBA(rd.Theme.Progress.Item)
+		tint(rd, rasm.NodeRect(d), rasm.RGBAAlpha(rd.Theme.Progress.Item, 0.18))
+	}
+	tint(rd, rasm.R(x, d.Y, 1, d.H), color)
+	tint(rd, rasm.R(x-1, y-rd.Unit(), 3, rd.Unit()*2), color)
+}
+
+func (d *divider) Press(*rasm.InputEvent) int {
+	d.start = d.left.Weight
+
+	return 1
+}
+
+func (d *divider) Drag(e *rasm.InputEvent) int {
+	width := max(1, d.left.W+d.right.W)
+	minimum := min(0.45, float32(14*rasm.RendererOf(d).Unit())/float32(width))
+	share := d.start + float32(e.Dx)/float32(width)
+	d.resize(max(minimum, min(1-minimum, share)))
+
+	return 1
+}
+
+func (d *divider) Dbl(*rasm.InputEvent) int {
+	d.start = defaultShare
+	d.resize(defaultShare)
+
+	return 1
+}
+
+func (d *divider) Cancel() {
+	d.resize(d.start)
+}
+
+func (d *divider) resize(share float32) {
+	d.left.SetWeight(share)
+	d.right.SetWeight(1 - share)
+}

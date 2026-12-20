@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package metal renders the kit primitive stream with Metal on macOS.
+// Package metal renders the toolkit primitive stream with Metal on macOS.
 package metal
 
-import "github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
+import "github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 
 type scissor struct{ X, Y, Width, Height int }
 

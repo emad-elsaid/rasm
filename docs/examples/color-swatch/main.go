@@ -4,9 +4,9 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/swatch"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/swatch"
 )
 
 func main() {
@@ -16,7 +16,7 @@ func main() {
 		return
 	}
 	// #region color-swatch
-	node := swatch.New("Tint", kit.Color3(0.2, 0.6, 0.9), swatch.Opt{})
+	node := swatch.New("Tint", rasm.Color3(0.2, 0.6, 0.9), swatch.Opt{})
 	// #endregion color-swatch
 	example.Show("color-swatch", 440, 100, node)
 }
@@ -24,7 +24,7 @@ func main() {
 func alternate() {
 	// #region color-swatch-alternate
 	node := swatch.New(
-		"Accent", kit.Color3(0.9, 0.2, 0.35),
+		"Accent", rasm.Color3(0.9, 0.2, 0.35),
 		swatch.Opt{Picker: "square", NoAlpha: true},
 	)
 	// #endregion color-swatch-alternate

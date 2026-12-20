@@ -7,7 +7,7 @@
 
 package webgl
 
-import "github.com/emad-elsaid/bui-go/gpu"
+import "github.com/emad-elsaid/rasm/gpu"
 
 // Backend is the WebGL presenter; unavailable outside the browser.
 type Backend struct {

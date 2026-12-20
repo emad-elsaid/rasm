@@ -1,7 +1,7 @@
-// GPU stream demo: a kit scene rendered twice, once by the CPU raster and
+// GPU stream demo: a Rasm scene rendered twice, once by the CPU raster and
 // once through the instance-stream seam into SoftwareBackend, compared
 // numerically and shown in an X11 window (or dumped). The scene is the
-// kit demo tree, which exercises every primitive the kit emits.
+// Rasm demo tree, which exercises every primitive the toolkit emits.
 // SPDX-License-Identifier: GPL-3.0-or-later
 package main
 
@@ -15,12 +15,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/cmd/internal/demoscene"
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/gpu/backends/software"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/cmd/internal/demoscene"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/backends/software"
+	"github.com/emad-elsaid/rasm/host"
+	"github.com/emad-elsaid/rasm/widgets/column"
 )
 
 const (
@@ -29,22 +29,22 @@ const (
 
 func buildScene() demoscene.Scene {
 	root := column.New(column.Opt{})
-	kit.SetAnimations(false)
+	rasm.SetAnimations(false)
 
 	return demoscene.Build(root)
 }
 
 func renderCPU(r *gpu.Raster, root *column.Column) {
-	ctx := kit.NewContext(root)
+	ctx := rasm.NewContext(root)
 	ctx.Render(r, W, H, true)
 }
 
 func renderStream(root *column.Column, src, dst *gpu.Raster) *software.Backend {
 	ss := software.New(dst)
-	dst.SetFont(kit.FontFamily(), 0)
+	dst.SetFont(rasm.FontFamily(), 0)
 	dst.SetAlpha(src.Alpha())
 	src.AttachSink(ss.Sink())
-	ctx := kit.NewContext(root)
+	ctx := rasm.NewContext(root)
 	ctx.Render(src, W, H, true)
 	src.DetachSink()
 
@@ -238,9 +238,9 @@ func showFrame(dst *gpu.Raster, timeout time.Duration) {
 	// The window's own context is an opaque empty column, so its frame loop
 	// never repaints over the stream pixels copied in.
 	empty := column.New(column.Opt{})
-	windowCtx := kit.NewContext(empty)
+	windowCtx := rasm.NewContext(empty)
 	windowCtx.Opaque = true
-	win, err := host.NewWindow("BUI GPU stream demo", windowCtx, W, H)
+	win, err := host.NewWindow("Rasm GPU stream demo", windowCtx, W, H)
 	if err != nil {
 		fmt.Println("cannot open an X11 window: dumped only")
 

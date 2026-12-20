@@ -11,7 +11,7 @@ Click **×** or call `Dismiss()` to close it early.
 | `Icon` | `string` | Leading icon name. Defaults to `INFO`. |
 | `Duration` | `time.Duration` | Zero uses five seconds. A negative duration keeps the toast open until dismissed. |
 | `OnDismiss` | `func()` | Runs once after the toast closes, including on timeout. |
-| `Opt` | `kit.Opt` | Shared sizing, visibility, input and motion options. |
+| `Opt` | `rasm.Opt` | Shared sizing, visibility, input and motion options. |
 
 ## Examples
 

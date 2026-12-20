@@ -6,28 +6,28 @@
 - Native windows: Linux (Wayland or X11/XWayland) or [macOS](/guide/hosts#macos) (AppKit).
 - A browser with `GOOS=js GOARCH=wasm` for the canvas host.
 - No C compiler, CMake or cgo.
-- Headless rendering works on any OS: only `gpu` and `kit` are used.
+- Headless rendering works on any OS: only `gpu` and `rasm` are used.
 
 ## Add the module
 
 ```bash
-go get github.com/emad-elsaid/bui-go
+go get github.com/emad-elsaid/rasm
 ```
 
 Then import the app helpers and the widget packages you use:
 
 ```go
 import (
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/text"
+	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 ```
 
-`kit/app` uses `kit/host` for the default window factory. Raw `kit`
-applications must import `kit/host` themselves to open
-windows. Headless rendering needs no display; `kit.NewHeadlessSurface` provides
+`app` uses `host` for the default window factory. Raw `rasm`
+applications must import `host` themselves to open
+windows. Headless rendering needs no display; `rasm.NewHeadlessSurface` provides
 a surface when needed.
 
 ## Run the demos
@@ -37,34 +37,34 @@ From a clone of the repository:
 ```bash
 go run ./cmd/demo -mode ui
 go run ./cmd/showcase
-go run ./cmd/demo -mode kit
+go run ./cmd/demo -mode rasm
 ```
 
-`demo -mode ui` and `showcase` open a platform window. `demo -mode kit` renders headlessly and
-writes `/tmp/opencode/kit-demo.png`.
+`demo -mode ui` and `showcase` open a platform window. `demo -mode rasm` renders headlessly and
+writes `/tmp/opencode/rasm-demo.png`.
 
 On Linux, if you see `no X11 display` or `no window host`, set `DISPLAY`, start a Wayland
 session, or use a headless demo:
 
 ```bash
 DISPLAY=:0 go run ./cmd/demo -mode ui
-BUI_HOST=wayland go run ./cmd/demo -mode ui
+RASM_HOST=wayland go run ./cmd/demo -mode ui
 ```
 
 ## Choose a host or renderer
 
 On Windows, Win32 prefers Direct3D 11 with GDI software fallback.
-Set `BUI_GPU=d3d11` to require Direct3D 11 when opening the window.
+Set `RASM_GPU=d3d11` to require Direct3D 11 when opening the window.
 
 On macOS, call `Open` or `Run` from the main goroutine. The Cocoa host
 prefers Metal and falls back to software.
 
-On Linux, `kit/host` prefers Wayland when the session has one and falls back to
-X11/XWayland, then headless. Force a host with `BUI_HOST=wayland` or
-`BUI_HOST=x11`. The renderer is automatic per host (Vulkan, then GL, then
+On Linux, `host` prefers Wayland when the session has one and falls back to
+X11/XWayland, then headless. Force a host with `RASM_HOST=wayland` or
+`RASM_HOST=x11`. The renderer is automatic per host (Vulkan, then GL, then
 software on X11; Vulkan then software on Wayland; WebGL then software in the
-browser). Force one with `BUI_GPU=software`, `BUI_GPU=gl` or
-`BUI_GPU=vulkan` (also `vk`). See [Hosts](/guide/hosts) and
+browser). Force one with `RASM_GPU=software`, `RASM_GPU=gl` or
+`RASM_GPU=vulkan` (also `vk`). See [Hosts](/guide/hosts) and
 [Renderers](/guide/renderers).
 
 ## Build the documentation

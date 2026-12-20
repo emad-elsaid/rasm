@@ -5,8 +5,8 @@ package gl
 import (
 	"fmt"
 
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
 // Device provides a GLES context sharing textures with the UI but isolated from its state.

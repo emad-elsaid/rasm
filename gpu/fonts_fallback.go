@@ -70,7 +70,7 @@ var fallbackBoldFiles = [fallbackGroups]string{
 	"NotoSans-Bold.ttf|segoeuib.ttf|arialbd.ttf|DejaVuSans-Bold.ttf",
 }
 
-// Most wanted first: the bundled Noto (BUI_FONT_DIR), then Windows, macOS,
+// Most wanted first: the bundled Noto (RASM_FONT_DIR), then Windows, macOS,
 // then Linux.
 var fallbackRegularFiles = [fallbackGroups]string{
 	// Hangul

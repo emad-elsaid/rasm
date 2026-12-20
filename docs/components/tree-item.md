@@ -1,6 +1,6 @@
 # tree.Item
 
-`github.com/emad-elsaid/bui-go/kit/widgets/list` represents each tree row as a
+`github.com/emad-elsaid/rasm/widgets/list` represents each tree row as a
 `TreeItem`, with an optional payload and named toggle state.
 
 ## Attributes

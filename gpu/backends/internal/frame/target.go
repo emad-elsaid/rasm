@@ -6,7 +6,7 @@ import (
 	"container/list"
 	"fmt"
 
-	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/rasm/gpu"
 )
 
 // TargetSlot starts the descending range below blank (-1) and unbound (-2) textures.

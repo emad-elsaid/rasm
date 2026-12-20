@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package vectorfield
+
+import (
+	"testing"
+
+	"github.com/emad-elsaid/rasm"
+	"github.com/stretchr/testify/require"
+)
+
+func TestVectorField_Values(t *testing.T) {
+	var changes [][]float64
+	w := New("Position", []float64{1, 2}, Opt{
+		OnChange: func(v []float64) { changes = append(changes, v) },
+	})
+	ctx := rasm.NewContext(w)
+	defer ctx.Free()
+	rasm.Bind(ctx)
+
+	w.SetValuesSilent([]float64{3})
+	require.Empty(t, changes)
+	require.Equal(t, []float64{3, 2}, w.Values())
+
+	w.SetValues([]float64{4, 5})
+	w.fields[1].SetValue(6)
+	require.Equal(t, [][]float64{{4, 5}, {4, 6}}, changes)
+}

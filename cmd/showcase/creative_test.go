@@ -5,12 +5,12 @@ package main
 import (
 	"testing"
 
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/grapheditor"
-	"github.com/emad-elsaid/bui-go/kit/widgets/tabs"
-	"github.com/emad-elsaid/bui-go/kit/widgets/timeline"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/grapheditor"
+	"github.com/emad-elsaid/rasm/widgets/tabs"
+	"github.com/emad-elsaid/rasm/widgets/timeline"
 	"github.com/stretchr/testify/require"
 )
 
@@ -19,8 +19,8 @@ func TestDemo_CreativePage(t *testing.T) {
 	t.Cleanup(d.app.Close)
 	d.setupTabs(14)
 	creative := d.tabs.Kids[d.tabs.Current].Widget.(*tabs.Tabs)
-	find := func(name string) *kit.Base {
-		n := kit.FindWidget(creative, func(n *kit.Base) bool { return n.Type() == name })
+	find := func(name string) *rasm.Base {
+		n := rasm.FindWidget(creative, func(n *rasm.Base) bool { return n.Type() == name })
 		require.NotNil(t, n, name)
 		require.Positive(t, n.W, name)
 		require.Positive(t, n.H, name)
@@ -41,7 +41,7 @@ func TestDemo_CreativePage(t *testing.T) {
 			find(name)
 		}
 		if i == 2 {
-			show := kit.FindWidget(creative, func(n *kit.Base) bool {
+			show := rasm.FindWidget(creative, func(n *rasm.Base) bool {
 				b, ok := n.Widget.(*button.Button)
 
 				return ok && b.Text == "Show notification"

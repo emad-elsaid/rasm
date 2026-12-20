@@ -1,6 +1,6 @@
 # Graph editor
 
-Use `kit/widgets/grapheditor` to edit an animation channel or an open Bézier
+Use `widgets/grapheditor` to edit an animation channel or an open Bézier
 path. Drag a square to move a key with its handles. Drag a circle to adjust
 one tangent. Shift-drag a key to pull out its incoming handle or Ctrl-drag
 for the outgoing handle, even when the handle starts at the key.
@@ -33,4 +33,4 @@ reports each changed key during a drag; `Keys()` returns a detached snapshot.
 maps a point to window pixels and `At` converts pixels back to graph units.
 
 Run `go run ./docs/examples/grapheditor` for the curve or
-`BUI_EXAMPLE_VARIANT=alternate go run ./docs/examples/grapheditor` for the path.
+`RASM_EXAMPLE_VARIANT=alternate go run ./docs/examples/grapheditor` for the path.

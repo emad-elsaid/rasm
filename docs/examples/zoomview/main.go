@@ -7,16 +7,16 @@ import (
 	"embed"
 	"fmt"
 
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/grid"
-	"github.com/emad-elsaid/bui-go/kit/widgets/image"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/row"
-	"github.com/emad-elsaid/bui-go/kit/widgets/split"
-	"github.com/emad-elsaid/bui-go/kit/widgets/zoomview"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/grid"
+	"github.com/emad-elsaid/rasm/widgets/image"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/split"
+	"github.com/emad-elsaid/rasm/widgets/zoomview"
 )
 
 //go:embed *.svg
@@ -60,7 +60,7 @@ func alternate() {
 			view.Clear()
 			view.SetView(0, 0, 3)
 		}
-		kit.On(thumb, kit.Handlers{Press: func(kit.Widget, int, int, int, int) { open() }})
+		rasm.On(thumb, rasm.Handlers{Press: func(rasm.Widget, int, int, int, int) { open() }})
 		shelf.Add(column.New(column.Opt{}, thumb, button.New(name, button.Opt{OnClick: open})))
 	}
 	root := split.New(shelf, view, split.Opt{Factor: new(0.24)})

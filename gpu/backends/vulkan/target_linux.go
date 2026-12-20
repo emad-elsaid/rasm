@@ -6,8 +6,8 @@ import (
 	"slices"
 	"syscall"
 
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/gpu/backends/internal/frame"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
 // Device borrows the presenter's Vulkan instance and logical device.
@@ -49,7 +49,7 @@ func (d *Device) GraphicsQueueFamily() uint32 {
 	return d.b.qfam
 }
 
-// InstanceProcAddr resolves an instance or physical-device command through BUI's loader.
+// InstanceProcAddr resolves an instance or physical-device command through Rasm's loader.
 func (d *Device) InstanceProcAddr(name string) uintptr {
 	p, err := syscall.BytePtrFromString(name)
 	if err != nil || d.b.inst == 0 {

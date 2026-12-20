@@ -6,7 +6,7 @@
 
 package vulkan
 
-import "github.com/emad-elsaid/bui-go/gpu"
+import "github.com/emad-elsaid/rasm/gpu"
 
 // Backend is unavailable on this platform.
 type Backend struct{}

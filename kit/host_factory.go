@@ -1,8 +1,0 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-
-package kit
-
-import "errors"
-
-// ErrNoHost is returned when no window host is available.
-var ErrNoHost = errors.New("no window host")

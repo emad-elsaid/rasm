@@ -15,15 +15,15 @@ In a new directory:
 mkdir todo
 cd todo
 go mod init example.com/todo
-go get github.com/emad-elsaid/bui-go
+go get github.com/emad-elsaid/rasm
 ```
 
 The first five snippets are the body of `main`. Start with these imports:
 
 ```go
 import (
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 ```
 
@@ -33,7 +33,7 @@ Create `main.go`. The first version is a static window:
 :::
 
 `app.NewAppWith` builds the app and root tree; here it also sets a compact window
-size for the live preview. Import each widget from `github.com/emad-elsaid/bui-go/kit/widgets/<name>` as you need it.
+size for the live preview. Import each widget from `github.com/emad-elsaid/rasm/widgets/<name>` as you need it.
 
 ## 2. Arrange the controls
 
@@ -82,7 +82,7 @@ heading, title input, Add button, and task list are all still there:
 
 ## 6. Mark tasks complete
 
-Import `checkbox` and `github.com/emad-elsaid/bui-go/kit` for the task card.
+Import `checkbox` and `github.com/emad-elsaid/rasm` for the task card.
 From here on, put the snippet at package level and call `buildApp` from `main`:
 
 ```go
@@ -103,7 +103,7 @@ completion as ordinary Go state:
 
 ## 7. Delete a task
 
-Add a Delete button to each card. A `kit.Widget` reference lets the callback
+Add a Delete button to each card. A `rasm.Widget` reference lets the callback
 remove that exact card from its parent list:
 
 ::: example todo-step-7
@@ -125,7 +125,7 @@ styling. All controls and fields from the previous step remain:
 ::: example todo
 :::
 
-The summary uses `fmt` to format its count. The final app also imports `kit` to
+The summary uses `fmt` to format its count. The final app also imports `rasm` to
 keep each task's node alongside its data.
 
 Try adding a task, marking it complete, deleting it, and moving it up or down.
@@ -133,7 +133,7 @@ The final app also uses a scrollable task list and themed cards.
 
 `SetText` updates the completion summary without triggering an input callback.
 The finished source is
-[`docs/examples/todo/main.go`](https://github.com/emad-elsaid/bui-go/blob/main/docs/examples/todo/main.go).
+[`docs/examples/todo/main.go`](https://github.com/emad-elsaid/rasm/blob/main/docs/examples/todo/main.go).
 Copy its app code into your module to keep building on your own.
 
 Each preview runs the compiled Go example in its own browser canvas. A canvas
@@ -165,12 +165,12 @@ func TestAddButton(t *testing.T) {
 }
 ```
 
-Import `testing`, `kit/app` and `kit/widgets/button` in the test file. See
+Import `testing`, `app` and `widgets/button` in the test file. See
 [Headless Testing](/guide/testing) for pixel checks and more input methods.
 
 ## What you built
 
-The widgets form a `kit.Widget` tree. A `kit.Context` lays it out, dispatches
+The widgets form a `rasm.Widget` tree. A `rasm.Context` lays it out, dispatches
 input and tracks which areas need redrawing. `app.App` connects that context to a
 window and its event loop. The widget API builds this same tree; it does not
 replace the renderer or widget system.

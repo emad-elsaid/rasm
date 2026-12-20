@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const module = "github.com/emad-elsaid/bui-go"
+const module = "github.com/emad-elsaid/rasm"
 
 type pkg struct {
 	ImportPath string
@@ -77,13 +77,13 @@ func TestBoundaries(t *testing.T) {
 	} {
 		t.Run(target.name, func(t *testing.T) {
 			graph := moduleImports(t, target.env...)
-			require.Contains(t, graph, "kit")
-			require.Contains(t, graph, "kit/widgets/button")
+			require.Contains(t, graph, "")
+			require.Contains(t, graph, "widgets/button")
 
 			for root, imports := range graph {
 				checkImports(t, root, imports)
 				require.False(t, root == "ui" || strings.HasPrefix(root, "ui/"), "parallel widget API: %s", root)
-				if !strings.HasPrefix(root, "kit/widgets/") && root != "kit" {
+				if !strings.HasPrefix(root, "widgets/") && root != "" {
 					continue
 				}
 				t.Run(root, func(t *testing.T) {

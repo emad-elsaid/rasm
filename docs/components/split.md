@@ -7,7 +7,7 @@ the available width. The gap between the children is spacing, not a drag handle.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `left`, `right` | `kit.Widget` | The two children, in display order. |
+| `left`, `right` | `rasm.Widget` | The two children, in display order. |
 | `split.Opt.Factor` | `*float64` | Left fraction; nil defaults to `0.4`. |
 | `split.Opt.StackOpt` | `StackOpt` | Shared sizing and layout options. |
 | `StackOpt.Opt` | `Opt` | Shared component and motion options. |

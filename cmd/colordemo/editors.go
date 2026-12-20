@@ -10,16 +10,16 @@ import (
 	"math"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	curvew "github.com/emad-elsaid/bui-go/kit/widgets/curve"
-	"github.com/emad-elsaid/bui-go/kit/widgets/histogram"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	normalw "github.com/emad-elsaid/bui-go/kit/widgets/normal"
-	rampw "github.com/emad-elsaid/bui-go/kit/widgets/ramp"
-	roww "github.com/emad-elsaid/bui-go/kit/widgets/row"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
+	"github.com/emad-elsaid/rasm/host"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	curvew "github.com/emad-elsaid/rasm/widgets/curve"
+	"github.com/emad-elsaid/rasm/widgets/histogram"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	normalw "github.com/emad-elsaid/rasm/widgets/normal"
+	rampw "github.com/emad-elsaid/rasm/widgets/ramp"
+	roww "github.com/emad-elsaid/rasm/widgets/row"
 )
 
 func lum(p uint32) int {
@@ -34,20 +34,20 @@ func gauss(x, mu, sigma float64) float32 {
 
 func editors(timeout time.Duration, dump string) {
 	root := column.New(column.Opt{})
-	ctx := kit.NewContext(root)
-	kit.SetAnimations(false)
+	ctx := rasm.NewContext(root)
+	rasm.SetAnimations(false)
 
 	ramp, curve, normal, hist := addEditors(root)
 
 	if !host.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
-	win, err := host.NewWindow("BUI Go color editors demo", ctx, 720, 620)
+	win, err := host.NewWindow("Rasm color editors demo", ctx, 720, 620)
 	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}
 	defer win.Free()
-	win.SetCallbacks(kit.WindowCallbacks{OnClose: func(any, kit.HostWindow) bool { return true }})
+	win.SetCallbacks(rasm.WindowCallbacks{OnClose: func(any, rasm.HostWindow) bool { return true }})
 	win.Show()
 	win.RenderNow()
 
@@ -106,7 +106,7 @@ func addEditors(
 }
 
 func checkEditors(
-	win kit.HostWindow,
+	win rasm.HostWindow,
 	ramp *rampw.Ramp,
 	curve *curvew.Curve,
 	normal *normalw.Normal,
@@ -115,10 +115,10 @@ func checkEditors(
 ) {
 	W, H := win.GetSize()
 	fmt.Printf("window=0x%x raster=%dx%d scale=%.2f unit=%d\n",
-		win.Handle(), W, H, kit.Scale(), kit.Unit())
+		win.Handle(), W, H, rasm.Scale(), rasm.Unit())
 
 	r := win.Raster()
-	theme := kit.ActiveTheme()
+	theme := rasm.ActiveTheme()
 	regionBg := demoutil.ARGB(theme.RegionBg)
 
 	demoutil.Check("ramp, curve, normal and histogram all measured",
@@ -180,18 +180,18 @@ func checkEditors(
 func exerciseEditors(ramp *rampw.Ramp, curve *curvew.Curve, normal *normalw.Normal, ncy int) {
 	// interaction: add a ramp stop, add a curve point, aim the ball
 	before := rampw.RampCount(ramp)
-	ramp.Widget.(kit.Presser).Press(&kit.InputEvent{X: ramp.X + ramp.W/2, Mods: kit.Ctrl})
+	ramp.Widget.(rasm.Presser).Press(&rasm.InputEvent{X: ramp.X + ramp.W/2, Mods: rasm.Ctrl})
 	demoutil.Check("Ctrl+click adds a ramp stop", rampw.RampCount(ramp) == before+1)
-	ramp.Widget.(kit.Releaser).Release(&kit.InputEvent{})
+	ramp.Widget.(rasm.Releaser).Release(&rasm.InputEvent{})
 
 	beforePts := curvew.CurveCount(curve, 0)
-	curve.Widget.(kit.Presser).Press(&kit.InputEvent{
-		X: curve.X + curve.W/2, Y: curve.Y + curve.H/2, Mods: kit.Ctrl,
+	curve.Widget.(rasm.Presser).Press(&rasm.InputEvent{
+		X: curve.X + curve.W/2, Y: curve.Y + curve.H/2, Mods: rasm.Ctrl,
 	})
 	demoutil.Check("Ctrl+click adds a curve point", curvew.CurveCount(curve, 0) == beforePts+1)
-	curve.Widget.(kit.Releaser).Release(&kit.InputEvent{})
+	curve.Widget.(rasm.Releaser).Release(&rasm.InputEvent{})
 
-	normal.Widget.(kit.Presser).Press(&kit.InputEvent{X: normal.X + normal.W, Y: ncy})
+	normal.Widget.(rasm.Presser).Press(&rasm.InputEvent{X: normal.X + normal.W, Y: ncy})
 	demoutil.Check("normal ball maps the rim to +X",
 		math.Abs(float64(normal.Color[0])-1) < 1e-4 &&
 			math.Abs(float64(normal.Color[2])) < 1e-4)

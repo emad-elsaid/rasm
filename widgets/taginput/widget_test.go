@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package taginput
+
+import (
+	"testing"
+
+	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/stretchr/testify/require"
+)
+
+func TestNew(t *testing.T) {
+	t.Run("keyboard", func(t *testing.T) {
+		var changes [][]string
+		w := New([]string{" go ", "", "go"}, Opt{OnChange: func(tags []string) {
+			changes = append(changes, tags)
+		}})
+		s := coretest.New(w, 480, 120)
+		defer s.Close()
+		s.Frame()
+		s.Click(w.field.X+5, w.field.Y+5, 0)
+		s.Key(" ui ", "", 0)
+		s.Key("", "Return", 0)
+		s.Frame()
+		require.Equal(t, []string{"go", "ui"}, w.Tags())
+		require.Same(t, &w.field.Base, s.Focus())
+
+		s.Key("go", "", 0)
+		s.Key("", "KP_Enter", 0)
+		s.Key("a", "a", 0)
+		s.Key("", "BackSpace", 0)
+		require.Len(t, changes, 1)
+		s.Key("", "BackSpace", 0)
+		s.Frame()
+		require.Equal(t, [][]string{{"go", "ui"}, {"go"}}, changes)
+		changes[1][0] = "modified"
+		require.Equal(t, []string{"go"}, w.Tags())
+	})
+
+	t.Run("pointer and wrapping", func(t *testing.T) {
+		w := New([]string{"Design", "Review"}, Opt{})
+		next := label.New("Notes", label.Opt{})
+		s := coretest.New(column.New(column.Opt{}, w, next), 520, 160)
+		defer s.Close()
+		s.Frame()
+		s.Resize(210, 160)
+		s.Frame()
+		require.Greater(t, w.field.Y, w.Kids[0].Y)
+		require.GreaterOrEqual(t, next.Y, w.field.Y+w.field.H)
+		s.Click(w.field.X+5, w.field.Y+5, 0)
+		s.Key("Ready", "", 0)
+		add := w.field.Parent.Kids[1]
+		s.Click(add.X+5, add.Y+5, 0)
+		s.Frame()
+		require.Equal(t, []string{"Design", "Review", "Ready"}, w.Tags())
+
+		chip := w.Kids[1]
+		s.Click(chip.X+5, chip.Y+5, 0)
+		s.Frame()
+		require.Equal(t, []string{"Design", "Ready"}, w.Tags())
+		s.Resize(520, 160)
+		s.Frame()
+		require.Equal(t, w.Kids[0].Y, w.field.Y)
+	})
+}

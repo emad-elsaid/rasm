@@ -13,17 +13,17 @@ import (
 	"os"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
-	"github.com/emad-elsaid/bui-go/gpu"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	"github.com/emad-elsaid/bui-go/kit/widgets/gridview"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	listw "github.com/emad-elsaid/bui-go/kit/widgets/list"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
-	roww "github.com/emad-elsaid/bui-go/kit/widgets/row"
-	treew "github.com/emad-elsaid/bui-go/kit/widgets/tree"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/host"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/gridview"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	listw "github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/menu"
+	roww "github.com/emad-elsaid/rasm/widgets/row"
+	treew "github.com/emad-elsaid/rasm/widgets/tree"
 )
 
 const W, H = 760, 560
@@ -36,7 +36,7 @@ func main() {
 }
 
 func run(timeout time.Duration, dump string) int {
-	kit.SetAnimations(false)
+	rasm.SetAnimations(false)
 
 	ctx, tree, list, grid := buildViews()
 	if !host.Supported() {
@@ -45,7 +45,7 @@ func run(timeout time.Duration, dump string) int {
 		return 1
 	}
 
-	win, err := host.NewWindow("BUI Go lists demo", ctx, W, H)
+	win, err := host.NewWindow("Rasm lists demo", ctx, W, H)
 	if err != nil {
 		log.Print("cannot open an X11 window")
 
@@ -89,7 +89,7 @@ func run(timeout time.Duration, dump string) int {
 	return 0
 }
 
-func printViews(win kit.HostWindow, tree *treew.Tree, list *listw.List, grid *gridview.Gridview) {
+func printViews(win rasm.HostWindow, tree *treew.Tree, list *listw.List, grid *gridview.Gridview) {
 	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), W, H, win.Frames())
 	fmt.Printf("tree=%d,%d,%d,%d list=%d,%d,%d,%d grid=%d,%d,%d,%d\n",
 		tree.X, tree.Y, tree.W, tree.H, list.X, list.Y, list.W, list.H,
@@ -99,10 +99,10 @@ func printViews(win kit.HostWindow, tree *treew.Tree, list *listw.List, grid *gr
 		list.Hot, gridCols(grid), int(grid.Value))
 }
 
-func buildViews() (*kit.Context, *treew.Tree, *listw.List, *gridview.Gridview) {
+func buildViews() (*rasm.Context, *treew.Tree, *listw.List, *gridview.Gridview) {
 	root := column.New(column.Opt{})
 	root.Padding = 12
-	ctx := kit.NewContext(root)
+	ctx := rasm.NewContext(root)
 	menu.Bind(ctx)
 	root.Add(label.New("Data views: tree, list, grid view", label.Opt{}))
 
@@ -177,7 +177,7 @@ func populateTree(tree *treew.Tree) {
 }
 
 func checkList(r *gpu.Raster, list *listw.List, top int) bool {
-	theme := kit.ActiveTheme()
+	theme := rasm.ActiveTheme()
 	// 1. the selected list row (index 2) fills with the selection color
 	selY := list.Y + top + 2*20 + 10
 	selX := list.X + list.W - 40
@@ -206,7 +206,7 @@ func checkChevron(r *gpu.Raster, tree *treew.Tree, top int) (bool, int, int) {
 
 	triPx := demoutil.Px(r, triX, triY+2)
 	leafPx := demoutil.Px(r, leafX, leafY)
-	ink := kit.ActiveTheme().ListItem.TextSel
+	ink := rasm.ActiveTheme().ListItem.TextSel
 	triPass := demoutil.Near(triPx, ink, 50) && !demoutil.Near(leafPx, ink, 50)
 	fmt.Printf("check %-18s tri=#%06x leaf=#%06x pass=%v\n",
 		"tree chevron", triPx&0xFFFFFF, leafPx&0xFFFFFF, triPass)
@@ -215,7 +215,7 @@ func checkChevron(r *gpu.Raster, tree *treew.Tree, top int) (bool, int, int) {
 }
 
 func checkGrid(r *gpu.Raster, grid *gridview.Gridview) bool {
-	theme := kit.ActiveTheme()
+	theme := rasm.ActiveTheme()
 	// 4. the selected grid tile's top band fills with the selection color
 	tile := gridTile(grid, 3)
 	gx, gy := tile.Xmin+tile.W()/2, tile.Ymin+3
@@ -255,25 +255,25 @@ func checkTreeText(r *gpu.Raster, tree *treew.Tree, triY, ind int) bool {
 
 // viewTop includes padding and column headers.
 func viewTop() int {
-	p := int(0.15*float32(kit.Unit()) + 0.5)
+	p := int(0.15*float32(rasm.Unit()) + 0.5)
 
-	return p + kit.Unit()
+	return p + rasm.Unit()
 }
 
 func gridCols(n *gridview.Gridview) int {
-	p := kit.Pad()
-	cols := max((n.W-p)/(4*kit.Unit()+p), 1)
+	p := rasm.Pad()
+	cols := max((n.W-p)/(4*rasm.Unit()+p), 1)
 
 	return cols
 }
 
 // gridTile is the grid view's tile rect for an item.
-func gridTile(n *gridview.Gridview, i int) kit.Rect {
-	tile, p, cols := 4*kit.Unit(), kit.Pad(), gridCols(n)
+func gridTile(n *gridview.Gridview, i int) rasm.Rect {
+	tile, p, cols := 4*rasm.Unit(), rasm.Pad(), gridCols(n)
 	gap := float32(n.W-cols*tile) / float32(cols+1)
 	row, col := i/cols, i%cols
 
-	return kit.R(
+	return rasm.R(
 		int(float32(n.X)+gap+float32(col)*(float32(tile)+gap)+0.5),
 		n.Y+p+(row-n.Scroll)*(tile+p), tile, tile)
 }

@@ -9,13 +9,13 @@ import (
 	"math"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/internal/videoclip"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/row"
-	"github.com/emad-elsaid/bui-go/kit/widgets/timeline"
-	"github.com/emad-elsaid/bui-go/kit/widgets/video"
-	"github.com/emad-elsaid/bui-go/kit/widgets/waveform"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/internal/videoclip"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/timeline"
+	"github.com/emad-elsaid/rasm/widgets/video"
+	"github.com/emad-elsaid/rasm/widgets/waveform"
 )
 
 func soundtrack() []float32 {

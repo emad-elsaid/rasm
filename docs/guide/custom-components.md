@@ -5,7 +5,7 @@ aside: false
 # Custom Components
 
 Use [Fireball](#fireball) when you already have a renderer that produces pixels.
-Use [Lamp](#lamp-a-minimal-custom-widget) when you want to draw with bui-go's
+Use [Lamp](#lamp-a-minimal-custom-widget) when you want to draw with Rasm's
 own shapes and handle input yourself. Both examples run from the repository root.
 
 ## Fireball
@@ -20,7 +20,7 @@ change its hue and brightness while the motion is paused.
 go run ./docs/examples/fireball
 ```
 
-Fireball and Lamp both embed `kit.Base`. The difference is what happens in
+Fireball and Lamp both embed `rasm.Base`. The difference is what happens in
 `Draw`: Fireball asks the renderer to run a fragment shader, while Lamp
 paints circles, rectangles, and lines. Neither widget manages a graphics context.
 
@@ -34,13 +34,13 @@ but the settings and clock belong to the individual widget.
 
 | Field | Purpose |
 |---|---|
-| `kit.Base` | Provides the node, its bounds, context, and invalidation methods. |
+| `rasm.Base` | Provides the node, its bounds, context, and invalidation methods. |
 | `timer` | Holds the one pending wake-up, or `nil` when none is scheduled. |
 | `last`, `elapsed` | Track the previous clock reading and the animation's elapsed time. |
 | `speed`, `heightScale` | Control the rate of motion and how high the flame stretches. |
 | `brightness`, `hue` | Control light intensity and palette rotation. |
 
-`fireball.New` picks the starting values and calls `kit.InitBase(f)` to bind
+`fireball.New` picks the starting values and calls `rasm.InitBase(f)` to bind
 the embedded base to the concrete widget. `WidgetInfo` names it for the UI.
 `Measure` requests 320 × 240 pixels; the parent decides the actual bounds.
 
@@ -77,7 +77,7 @@ groups in the right pane.
 
 <<< @/examples/fireball/fireball/widget.go#fireball-draw
 
-Skip empty bounds. `kit.NodeRect(f)` supplies the widget's actual position
+Skip empty bounds. `rasm.NodeRect(f)` supplies the widget's actual position
 and size. `rd.Shader` respects the renderer's clip, so the effect stays
 inside the preview when you resize the window.
 
@@ -164,7 +164,7 @@ to tint the glass and halo, then drag **Glow** to adjust the halo's strength.
 
 <<< @/examples/custom-widget/lamp/widget.go#lamp-state
 
-`kit.Base` provides the node, its bounds, and tree operations. Each lamp
+`rasm.Base` provides the node, its bounds, and tree operations. Each lamp
 keeps its own settings:
 
 | Field | Initial value | Effect |
@@ -175,7 +175,7 @@ keeps its own settings:
 | `Glow` | `1` | Changes the opacity of the circles behind the bulb. |
 | `Hue` | `44` | Picks the light color in degrees. Try 120 for green or 220 for blue. |
 
-`lamp.New` creates a fresh pointer and calls `kit.InitBase(lamp)` so the
+`lamp.New` creates a fresh pointer and calls `rasm.InitBase(lamp)` so the
 embedded base knows which concrete widget owns it. `WidgetInfo` supplies
 the name and the interactive flag. `Measure` requests six UI units of
 width and seven of height, using `rd.Unit()` to follow the UI scale.
@@ -184,7 +184,7 @@ width and seven of height, using `rd.Unit()` to follow the UI scale.
 
 <<< @/examples/custom-widget/lamp/widget.go#lamp-press
 
-The kit delivers a press to the widget under the pointer. The Lamp doesn't
+Rasm delivers a press to the widget under the pointer. The Lamp doesn't
 need the pointer coordinates, so it leaves the event unnamed. `!l.On`
 flips just this bulb's state. `Invalidate()` requests a repaint, and `1`
 tells the input dispatcher that the widget handled the press.
@@ -231,7 +231,7 @@ Run either version from the repository root:
 
 ```sh
 go run ./docs/examples/custom-widget
-BUI_EXAMPLE_VARIANT=alternate go run ./docs/examples/custom-widget
+RASM_EXAMPLE_VARIANT=alternate go run ./docs/examples/custom-widget
 ```
 
 <details>

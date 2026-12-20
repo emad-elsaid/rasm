@@ -1,6 +1,6 @@
 # GridView
 
-`github.com/emad-elsaid/bui-go/kit/widgets/list` provides a preview-tile grid.
+`github.com/emad-elsaid/rasm/widgets/list` provides a preview-tile grid.
 The value is an item index; double-click or Return activates a tile.
 
 ## Attributes

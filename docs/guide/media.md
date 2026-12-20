@@ -13,7 +13,7 @@ Pass an `io.ReadSeeker` to `video.New`, for example an open file or
 `bytes.NewReader(data)` for a downloaded clip. The player borrows the source
 and seeks during playback. Close it after the player is finished.
 
-`kit.IconImage` rasterizes an icon for drawing; ordinary widgets accept icon names directly.
+`rasm.IconImage` rasterizes an icon for drawing; ordinary widgets accept icon names directly.
 
 For in-memory pixels, `node.SetImage` and `node.SetImBuf` attach image
 data to an existing node. Image dimensions become available after the source

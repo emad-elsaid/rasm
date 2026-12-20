@@ -5,14 +5,14 @@ package example
 import (
 	"fmt"
 
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 // HSVColor keeps a standalone color control and its numeric readout in sync.
 type HSVColor struct {
 	hsv     [3]float32
-	control kit.Widget
+	control rasm.Widget
 	text    *label.Label
 }
 
@@ -28,15 +28,15 @@ func (c *HSVColor) HSV() [3]float32 {
 
 // SetHSV clamps drags outside the control and updates the displayed values.
 func (c *HSVColor) SetHSV(h, s, v float32) {
-	c.hsv = [3]float32{h, kit.ClampF(s, 0, 1), kit.ClampF(v, 0, 1)}
+	c.hsv = [3]float32{h, rasm.ClampF(s, 0, 1), rasm.ClampF(v, 0, 1)}
 	if c.text != nil {
 		c.text.SetText(c.description())
-		kit.Invalidate(c.control)
+		rasm.Invalidate(c.control)
 	}
 }
 
 // Readout connects the control to a label showing degrees and percentages.
-func (c *HSVColor) Readout(control kit.Widget) *label.Label {
+func (c *HSVColor) Readout(control rasm.Widget) *label.Label {
 	c.control = control
 	c.text = label.New(c.description(), label.Opt{})
 

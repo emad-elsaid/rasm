@@ -1,6 +1,6 @@
 # Table
 
-`kit/widgets/table` displays typed records in a scrollable, read-only table.
+`widgets/table` displays typed records in a scrollable, read-only table.
 Click a heading to sort, click again to reverse, or drag the boundary between
 headings to redistribute width. Escape cancels a drag.
 

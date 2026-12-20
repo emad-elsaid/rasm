@@ -4,9 +4,9 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 func main() {
@@ -27,8 +27,8 @@ func main() {
 func alternate() {
 	// #region label-alternate
 	node := label.New("Centered status", label.Opt{
-		Align: kit.AlignCenter,
-		Color: &kit.Color{0.7, 0.8, 1, 1},
+		Align: rasm.AlignCenter,
+		Color: &rasm.Color{0.7, 0.8, 1, 1},
 	})
 	// #endregion label-alternate
 	example.Show("label", 440, 100, node)

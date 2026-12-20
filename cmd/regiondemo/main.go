@@ -12,20 +12,20 @@ import (
 	"os"
 	"time"
 
-	"github.com/emad-elsaid/bui-go/cmd/internal/demoutil"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/host"
-	"github.com/emad-elsaid/bui-go/kit/widgets/areaheader"
-	"github.com/emad-elsaid/bui-go/kit/widgets/button"
-	canvasw "github.com/emad-elsaid/bui-go/kit/widgets/canvas"
-	"github.com/emad-elsaid/bui-go/kit/widgets/column"
-	framew "github.com/emad-elsaid/bui-go/kit/widgets/frame"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	panelw "github.com/emad-elsaid/bui-go/kit/widgets/panel"
-	"github.com/emad-elsaid/bui-go/kit/widgets/radio"
-	"github.com/emad-elsaid/bui-go/kit/widgets/row"
-	"github.com/emad-elsaid/bui-go/kit/widgets/separator"
-	sidebarw "github.com/emad-elsaid/bui-go/kit/widgets/sidebar"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
+	"github.com/emad-elsaid/rasm/host"
+	"github.com/emad-elsaid/rasm/widgets/areaheader"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	canvasw "github.com/emad-elsaid/rasm/widgets/canvas"
+	"github.com/emad-elsaid/rasm/widgets/column"
+	framew "github.com/emad-elsaid/rasm/widgets/frame"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	panelw "github.com/emad-elsaid/rasm/widgets/panel"
+	"github.com/emad-elsaid/rasm/widgets/radio"
+	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/separator"
+	sidebarw "github.com/emad-elsaid/rasm/widgets/sidebar"
 )
 
 type scene struct {
@@ -80,7 +80,7 @@ func buildScene() *scene {
 func (s *scene) addSidebar(body *row.Row) {
 	s.sidebar = sidebarw.New(sidebarw.Opt{})
 	s.sidebar.Weight = 0
-	s.sidebar.SetGeometry(kit.Geom{Reqw: 210})
+	s.sidebar.SetGeometry(rasm.Geom{Reqw: 210})
 	s.sidebar.Current = 0
 
 	item := panel("Transform", "Item", false)
@@ -119,11 +119,11 @@ func (s *scene) addFrame(body *row.Row) {
 		radioRow.Add(r)
 		s.radios = append(s.radios, r)
 	}
-	radioRow.SetGeometry(kit.Geom{Manager: kit.GeomPack, Anchor: kit.AnchorW, Pady: [2]int{0, 4}})
+	radioRow.SetGeometry(rasm.Geom{Manager: rasm.GeomPack, Anchor: rasm.AnchorW, Pady: [2]int{0, 4}})
 	s.frame.Add(radioRow)
 
 	s.canvas = canvasw.New(canvasw.Opt{})
-	s.canvas.SetGeometry(kit.Geom{Manager: kit.GeomPack, Expand: 1, Fill: 3})
+	s.canvas.SetGeometry(rasm.Geom{Manager: rasm.GeomPack, Expand: 1, Fill: 3})
 	s.canvas.SetBG([4]float32{0x17 / 255.0, 0x19 / 255.0, 0x1d / 255.0, 1})
 	s.canvas.SetHitItems(true)
 	s.frame.Add(s.canvas)
@@ -139,7 +139,7 @@ func (s *scene) addShapes() {
 	})
 	s.canvas.SetItem(&canvasw.CanvasItem{
 		ID: 2, Type: canvasw.ItemText, Coords: []float32{40, 50},
-		Text: "Canvas display list", Size: 18, Fill: text, Anchor: kit.AnchorN | kit.AnchorW,
+		Text: "Canvas display list", Size: 18, Fill: text, Anchor: rasm.AnchorN | rasm.AnchorW,
 	})
 	s.canvas.SetItem(&canvasw.CanvasItem{
 		ID: 3, Type: canvasw.ItemOval, Coords: []float32{40, 145, 150, 215},
@@ -183,7 +183,7 @@ func (s *scene) addImage() {
 	s.canvas.SetItem(&canvasw.CanvasItem{
 		ID: 8, Type: canvasw.ItemText, Coords: []float32{220, 285},
 		Text: "image item via gpu.Raster", Size: 14, Fill: text,
-		Anchor: kit.AnchorN | kit.AnchorW,
+		Anchor: rasm.AnchorN | rasm.AnchorW,
 	})
 }
 
@@ -197,16 +197,16 @@ func main() {
 }
 
 func run(timeout time.Duration, dump string) int {
-	kit.SetAnimations(false)
+	rasm.SetAnimations(false)
 	s := buildScene()
-	ctx := kit.NewContext(s.root)
+	ctx := rasm.NewContext(s.root)
 
 	if !host.Supported() {
 		log.Print("no X11 display (set DISPLAY)")
 
 		return 1
 	}
-	win, err := host.NewWindow("BUI Go regions demo", ctx, W, H)
+	win, err := host.NewWindow("Rasm regions demo", ctx, W, H)
 	if err != nil {
 		log.Print("cannot open an X11 window")
 
@@ -237,11 +237,11 @@ func run(timeout time.Duration, dump string) int {
 	return 0
 }
 
-func (s *scene) checkPixels(win kit.HostWindow) bool {
+func (s *scene) checkPixels(win rasm.HostWindow) bool {
 	r := win.Raster()
-	theme := kit.ActiveTheme()
+	theme := rasm.ActiveTheme()
 	rad := s.radios[0]
-	dotX := rad.X + rad.H/2 - int((float32(rad.H)-2*kit.Px())/6)
+	dotX := rad.X + rad.H/2 - int((float32(rad.H)-2*rasm.Px())/6)
 	dotY := rad.Y + rad.H/2
 	checks := []struct {
 		name string

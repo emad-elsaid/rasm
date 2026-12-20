@@ -4,13 +4,13 @@
 package main
 
 import (
-	"github.com/emad-elsaid/bui-go/docs/examples/example"
-	"github.com/emad-elsaid/bui-go/kit"
-	"github.com/emad-elsaid/bui-go/kit/app"
-	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menu"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menubar"
-	"github.com/emad-elsaid/bui-go/kit/widgets/menubutton"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/menubar"
+	"github.com/emad-elsaid/rasm/widgets/menubutton"
 )
 
 func main() {
@@ -23,7 +23,7 @@ func main() {
 	}
 	file := menubutton.New("File", items, menubutton.Opt{})
 	bar := menubar.New(menubar.Opt{
-		Right: []kit.Widget{label.New("ready", label.Opt{})},
+		Right: []rasm.Widget{label.New("ready", label.Opt{})},
 	}, file)
 
 	app := app.NewAppWith("Menu", [2]int{620, 260}, app.AppOpts{

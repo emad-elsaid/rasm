@@ -3,13 +3,13 @@
 // Package lamp draws a switchable light bulb.
 package lamp
 
-import "github.com/emad-elsaid/bui-go/kit"
+import "github.com/emad-elsaid/rasm"
 
 // #region lamp-state
 
 // Lamp holds the shape and lighting of a single bulb.
 type Lamp struct {
-	kit.Base
+	rasm.Base
 	On     bool
 	Size   float32
 	Height float32
@@ -25,21 +25,21 @@ func New() *Lamp {
 		Glow:   1,
 		Hue:    44,
 	}
-	kit.InitBase(lamp)
+	rasm.InitBase(lamp)
 
 	return lamp
 }
 
 // WidgetInfo marks the lamp as interactive.
-func (*Lamp) WidgetInfo() kit.Metadata {
-	return kit.Metadata{
+func (*Lamp) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{
 		Name:  "lamp",
-		Flags: kit.ClsInteractive,
+		Flags: rasm.ClsInteractive,
 	}
 }
 
 // Measure reserves six by seven UI units.
-func (*Lamp) Measure(rd *kit.Renderer) (int, int) {
+func (*Lamp) Measure(rd *rasm.Renderer) (int, int) {
 	unit := rd.Unit()
 
 	return 6 * unit, 7 * unit
@@ -50,7 +50,7 @@ func (*Lamp) Measure(rd *kit.Renderer) (int, int) {
 // #region lamp-press
 
 // Press toggles the bulb and requests a redraw.
-func (l *Lamp) Press(*kit.InputEvent) int {
+func (l *Lamp) Press(*rasm.InputEvent) int {
 	l.On = !l.On
 	l.Invalidate()
 
@@ -62,7 +62,7 @@ func (l *Lamp) Press(*kit.InputEvent) int {
 // #region lamp-draw
 
 // Draw paints the bulb and its glow when lit.
-func (l *Lamp) Draw(rd *kit.Renderer) {
+func (l *Lamp) Draw(rd *rasm.Renderer) {
 	size := min(l.W, l.H)
 	if size <= 0 {
 		return
@@ -111,13 +111,13 @@ func (l *Lamp) Draw(rd *kit.Renderer) {
 func lampColor(degrees, low, high float32) [4]float32 {
 	h := degrees / 60
 	channel := func(v float32) float32 {
-		return low + (high-low)*kit.ClampF(v, 0, 1)
+		return low + (high-low)*rasm.ClampF(v, 0, 1)
 	}
 
 	return [4]float32{
-		channel(kit.FAbs(h-3) - 1),
-		channel(2 - kit.FAbs(h-2)),
-		channel(2 - kit.FAbs(h-4)),
+		channel(rasm.FAbs(h-3) - 1),
+		channel(2 - rasm.FAbs(h-2)),
+		channel(2 - rasm.FAbs(h-4)),
 		1,
 	}
 }
