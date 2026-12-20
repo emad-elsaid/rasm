@@ -14,6 +14,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -21,6 +22,8 @@ import (
 	"github.com/emad-elsaid/bui-go/kit/app"
 	"github.com/emad-elsaid/bui-go/kit/host"
 	"github.com/emad-elsaid/bui-go/kit/host/selection"
+	"github.com/emad-elsaid/bui-go/kit/inspector"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
 	"github.com/emad-elsaid/bui-go/kit/widgets/checkbox"
 	"github.com/emad-elsaid/bui-go/kit/widgets/enum"
 	"github.com/emad-elsaid/bui-go/kit/widgets/label"
@@ -31,6 +34,7 @@ import (
 
 type demo struct {
 	app        *app.App
+	tools      *inspector.Window
 	tabs       *tabsw.Tabs
 	status     *label.Label
 	themeName  *label.Label
@@ -141,8 +145,12 @@ func rendererName(n string) string {
 }
 
 func (d *demo) flash(format string, args ...any) {
+	message := fmt.Sprintf(format, args...)
+	if d.tools != nil {
+		d.tools.Log(message)
+	}
 	if d.status != nil {
-		d.status.SetText(fmt.Sprintf(format, args...))
+		d.status.SetText(message)
 	}
 }
 
@@ -179,6 +187,19 @@ func (d *demo) setVSync(on bool) {
 		return
 	}
 	d.flash("VSync off · the compositor may still limit presentation")
+}
+
+func (d *demo) showInspector() {
+	if err := d.tools.Show(); err != nil {
+		d.flash("Cannot open inspector: %v", err)
+	}
+}
+
+func (d *demo) inspectorButton(text string) *button.Button {
+	return button.New(text, button.Opt{
+		Fixed: true, Disabled: d.tools == nil,
+		Desc: "Inspect this window (Ctrl+Shift+I)", OnClick: d.showInspector,
+	})
 }
 
 func (d *demo) buildHeader() kit.Widget {
@@ -226,6 +247,7 @@ func (d *demo) buildHeader() kit.Widget {
 		title,
 		version,
 		separator.New(separator.Opt{Factor: new(1.0), Weight: 6}),
+		d.inspectorButton("Inspector"),
 		theme,
 		motion,
 		d.vsync,
@@ -310,6 +332,10 @@ func (d *demo) runWindow(timeout time.Duration) error {
 }
 
 func (d *demo) setupTabs(startTab int) {
+	if runtime.GOOS != "js" && runtime.GOOS != "android" {
+		d.tools = inspector.New(d.app.Ctx)
+		d.app.Bind("ctrl+shift+i", d.showInspector)
+	}
 	pages, tabs := d.buildPages()
 	d.tabs = tabs
 	d.app.Root.Add(d.buildHeader())

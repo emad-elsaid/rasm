@@ -54,7 +54,7 @@ func boundaries(p string) []string {
 	case "kit/app":
 		return []string{"kit", "gpu", "kit/host", "kit/a11y", "kit/widgets/"}
 	case "kit/inspector":
-		return []string{"kit", "gpu", "kit/widgets/"}
+		return []string{"kit", "kit/a11y", "kit/widgets/"}
 	case "kit/shell":
 		return []string{"kit", "kit/internal/desktop"}
 	case "kit/host/x11", "kit/host/wayland", "kit/host/win32", "kit/host/cocoa":

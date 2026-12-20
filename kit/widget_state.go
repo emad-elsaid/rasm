@@ -191,6 +191,7 @@ func (c *ChangeHook) beforeChange() {
 // Scalar tracks a numeric or boolean value and its reset target.
 type Scalar struct {
 	ChangeHook
+	NoUndo     bool // The owner manages its own edit history.
 	defaultSet bool
 	component
 	Value, Defval float64

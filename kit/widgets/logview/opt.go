@@ -8,5 +8,6 @@ import "github.com/emad-elsaid/bui-go/kit"
 type Opt struct {
 	kit.Opt
 	Rows   int
+	Limit  int // Maximum records to retain; nonpositive keeps all.
 	Filter string
 }

@@ -53,7 +53,7 @@ events, data views, node editor, screens, theming and testing.
 New to the library? Follow the [step-by-step to-do app tutorial](docs/guide/first-app.md).
 It builds a complete app and explains the tree, callbacks, state and rendering.
 Then use the [Visual Tour](docs/guide/tour.md) to explore more components.
-Run `go run ./cmd/inspector` to select widgets, inspect layout and step through a transition.
+Run `go run ./cmd/showcase` and press Ctrl+Shift+I to [inspect the running window](docs/guide/architecture.md#inspect-a-frame).
 
 Run the [text editor](docs/examples/editor) with `go run ./docs/examples/editor`
 or pass two file paths to open them side by side. Use **Ctrl+N**, **Ctrl+O**, **Ctrl+S**

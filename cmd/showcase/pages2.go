@@ -280,6 +280,10 @@ func (d *demo) editorsPage() kit.Widget {
 }
 
 func (d *demo) nodeGraph() kit.Widget {
+	tools := graphnode.New("Inspector", graphnode.Opt{
+		Location: [2]float64{-460, 20},
+		Body:     d.inspectorButton("Open inspector"),
+	})
 	in := 0.5
 	value := graphnode.New("Value", graphnode.Opt{
 		Outputs:  []nodeeditor.Socket{{Type: "float"}},
@@ -317,7 +321,7 @@ func (d *demo) nodeGraph() kit.Widget {
 		OnLinks: func(links []nodeeditor.NodeLink) {
 			d.flash("node editor now has %d links", len(links))
 		},
-	}, value, mathNode, out)
+	}, tools, value, mathNode, out)
 	graph := section("Node editor", "Pan, zoom, drag nodes and sockets; controls live in the node body.",
 		editor,
 	)

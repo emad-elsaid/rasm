@@ -64,20 +64,70 @@ operations use the shared defaults.
 
 ### Inspect a frame
 
-Run `go run ./cmd/inspector` on a desktop. Click the preview or tree to select a
-widget. Cyan shows selection, orange shows paint regions. Toggle the panel and
-step its transition 16 ms at a time. The labels report bounds, stack padding,
-last draw clip, focus, pointer grab, event targets, elapsed time and paint work.
+Run `go run ./cmd/showcase` on a desktop and press **Ctrl+Shift+I**. Click
+**Pick widget** in Developer Tools, move over the application and click a widget.
+The app displays the highlight and dimensions. The picker consumes the click.
+Press **Escape** to cancel.
 
-To inspect your own tree, call `inspector.Attach(ctx, raster)` before rendering
-into a software raster. Mount the returned `Panel` in a separate tree on the
+To add the same tools to your own `*app.App`, import
+`github.com/emad-elsaid/bui-go/kit/inspector` and bind a callback before `Run`:
+
+```go
+tools := inspector.New(window.Ctx)
+show := func() {
+    if err := tools.Show(); err != nil {
+        log.Print(err)
+    }
+}
+window.Bind("f12", show)
+window.Add(button.New("Inspect", button.Opt{OnClick: show}))
+```
+
+Call `Show` on the UI goroutine once the target window is open. It uses the
+context's child window factory and reserves its trace slot while open. Repeated
+calls reuse the window. Close it normally or call `tools.Close()` to detach.
+Freeing the target context also closes the inspector.
+
+In **Elements**, drag the divider to resize the tree and properties panes.
+Double-click the divider to restore the default split. The properties pane
+scrolls independently, and its Layout, State and Live properties sections collapse.
+
+| Tool | What to try |
+| --- | --- |
+| Elements | Hover a tree row to highlight its widget. Select it to inspect geometry, clip and state. **Ctrl+F** focuses search; **Ctrl+Shift+C** toggles the picker in Developer Tools. Edit enabled state, fill, weight, height, padding and gap. **Undo edit** or **Ctrl+Z** reverses an edit on its original widget; **Ctrl+Y** or **Ctrl+Shift+Z** reapplies it. A drag counts as one edit. Edits persist after closing the tools. |
+| Console | Run `help`, `inspect`, `children`, `parent`, `find button`, `focus`, `frame`, `pick`, `repaint`, `undo` or `clear`. Call `tools.Log(message)` from UI callbacks to add application output while open. |
+| Events | Filter the last 500 delivered events by name or target, pause capture, copy the log or select a row to reveal its widget. |
+| Performance | Click a [table](/components/table) header to sort the last 180 painted frames. Click again to reverse the order or drag a header divider to resize columns. Filter by a minimum duration (ms) or count, or show only frames over the 60 Hz budget. Click a timeline bar to reveal its matching row. The timeline and summary cover the full recording. **Copy CSV** exports filtered rows in table order with durations in nanoseconds. Times include diagnostic work and exclude display presentation. |
+| Memory | Inspect Go process metrics and image-cache activity. Set a baseline and compare widget counts after navigation. |
+| Rendering | Toggle widget boundaries, selection highlighting and damage borders on the application. Inspect individual paint regions. |
+| Accessibility | Search the accessibility tree, inspect focus and state or filter interactive entries missing names. |
+| Network | Filter the last 500 HTTP exchanges from instrumented clients by status, method or URL. Select one to inspect protocol, content type and declared length. |
+
+To connect an HTTP client, wrap its transport once before starting requests:
+
+```go
+client := &http.Client{Transport: tools.Transport(nil)}
+```
+
+Pass an existing `http.RoundTripper` instead of `nil` to retain custom behavior.
+The wrapper measures time until response headers or failure. It records the
+scheme, host and path, omitting URL userinfo, query strings and request and
+response bodies. Paths and content type parameters are shown verbatim.
+**Clear** removes completed requests, including queued results. Requests still
+in flight can appear when they finish. Capture runs only while the window is open. The Network tab
+reports records dropped when the UI cannot drain the queue fast enough.
+
+For a headless tree, call `inspector.Attach(ctx)` before rendering.
+Mount the returned `Panel` in a separate tree on the
 same goroutine. Call `Refresh()` after rendering the target and `Close()` to
 detach. `Strict` catches nested rendering and layout during paint.
 
 For custom tools, install `Context.Trace` instead. `Phase` receives `true` on
 entry and `false` on exit. `Event` observes delivery before application handlers.
-`Draw` counts widget draw calls, not GPU commands. Trace callbacks are synchronous
-and must not mutate the observed tree.
+`Draw` counts widget draw calls, not GPU commands. `Overlay` draws over the
+application inside each damage clip after tooltips. `Pick` intercepts primary
+presses and receives the deepest visible widget, or nil on Escape or a miss.
+Trace callbacks are synchronous and must not mutate the observed tree.
 
 ## Widget composition
 

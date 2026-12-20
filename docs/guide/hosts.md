@@ -205,8 +205,8 @@ open windows. Window creation and `SetSize` take points; `GetSize` returns
 backing pixels. Each context follows its window's backing scale.
 
 ```bash
-BUI_GPU=metal go run ./cmd/inspector
-BUI_GPU=software go run ./cmd/inspector
+BUI_GPU=metal go run ./cmd/showcase
+BUI_GPU=software go run ./cmd/showcase
 ```
 
 Metal retains the previous frame in a GPU texture, updates damaged regions

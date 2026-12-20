@@ -56,9 +56,10 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `kit/host/wayland` | Pure-Go native Wayland window host. | gpu, gpu/backends, kit, kit/internal/desktop and kit/host helpers; never app |
 | `kit/host/internal/livelock` | Serializes live-window tests across test binaries. | no module package |
 | `kit/widgets/*` | Concrete widgets, constructors, options and behavior. | kit, internal/colorfield and other widget packages; no app or host |
+| `kit/widgets/table` | Typed columns, sorting, filtering and resizing over shared row layout and scrolling. | kit and kit/widgets/internal/rowview |
 | `kit/app` | Application lifecycle, window and service wiring. | kit, gpu, host, accessibility and widgets |
 | `kit/coretest` | Virtual-time interaction recording and replay. | kit, gpu |
-| `kit/inspector` | Optional interactive software preview and frame diagnostics. | kit, widgets and gpu |
+| `kit/inspector` | Window-scoped developer tools, target overlays, UI diagnostics and opt-in HTTP tracing. | kit, kit/a11y and widgets |
 | `kit/internal/imagecache` | Image processing helpers. | gpu/imbuf |
 | `kit/internal/themeregistry` | Ordered named definitions. | no module package |
 | `cmd/internal/demoutil` | Helpers shared by the demo commands. | gpu and kit |

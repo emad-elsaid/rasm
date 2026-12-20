@@ -489,6 +489,7 @@ func treeAddRows(tree *Tree, it *TreeItem, depth int) {
 
 func treeFlatten(n *Tree) {
 	t := &n.data
+	clear(t.rows)
 	t.rows = t.rows[:0]
 	t.depth = t.depth[:0]
 
@@ -753,12 +754,20 @@ func (w *Tree) ContextItems() []kit.MenuItem {
 		return nil
 	}
 
-	return []kit.MenuItem{
+	items := []kit.MenuItem{
 		{Text: "Expand All", Checked: -1, Enabled: 1, Data: w, Fn: treeExpandAll},
 		{Text: "Collapse All", Checked: -1, Enabled: 1, Data: w, Fn: treeCollapseAll},
-		{Text: "-", Checked: -1, Enabled: 1, Data: w},
-		{Text: "Rename", Shortcut: "F2", Checked: -1, Enabled: 1, Data: w, Fn: treeRenameSelected},
 	}
+	if w.NoRename {
+		if len(w.data.selected.kids) == 0 {
+			return nil
+		}
+
+		return items
+	}
+
+	return append(items, kit.MenuItem{Text: "-", Checked: -1, Enabled: 1, Data: w},
+		kit.MenuItem{Text: "Rename", Shortcut: "F2", Checked: -1, Enabled: 1, Data: w, Fn: treeRenameSelected})
 }
 
 // A 16-bit limit keeps row arithmetic within an int.

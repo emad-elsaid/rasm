@@ -71,6 +71,7 @@ const componentSidebar = [
     text: 'Data Views',
     items: [
       { text: 'List View', link: '/components/list-view' },
+      { text: 'Table', link: '/components/table' },
       { text: 'Tree View', link: '/components/tree-view' },
       { text: 'Tree Item', link: '/components/tree-item' },
       { text: 'Grid View', link: '/components/grid-view' },

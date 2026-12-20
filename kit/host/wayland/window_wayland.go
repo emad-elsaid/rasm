@@ -476,7 +476,7 @@ func NewWindow(title string, ctx *kit.Context, width, height int) (*Window, erro
 		h.initMu.Lock()
 		for i, v := range h.windows {
 			if v == win {
-				h.windows = append(h.windows[:i], h.windows[i+1:]...)
+				h.windows = slices.Delete(h.windows, i, i+1)
 				break
 			}
 		}
@@ -1050,7 +1050,7 @@ func (w *Window) Free() {
 	h.initMu.Lock()
 	for i, win := range h.windows {
 		if win == w {
-			h.windows = append(h.windows[:i], h.windows[i+1:]...)
+			h.windows = slices.Delete(h.windows, i, i+1)
 			break
 		}
 	}

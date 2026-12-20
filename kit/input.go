@@ -380,21 +380,54 @@ func (ctx *Context) EndModal() {
 
 // Press dispatches a primary button press at window coordinates (x, y).
 func (ctx *Context) Press(x, y, mods int) int {
+	if tr := ctx.Trace; tr != nil && tr.Pick != nil && ctx.Grab == nil {
+		ctx.pickMotion(x, y, mods)
+		ctx.pickPressed = true
+		ctx.LastClickNode = nil
+		if ctx.Trace == tr && tr.Pick != nil {
+			tr.Pick(ctx.InspectAt(x, y))
+		}
+
+		return 1
+	}
+	ctx.pickPressed = false
+
 	return ctx.inputEntry(func() int { return ctx.inPress(x, y, mods) })
 }
 
 // Release ends a primary button press at window coordinates (x, y).
 func (ctx *Context) Release(x, y, mods int) int {
+	if ctx.pickPressed {
+		ctx.pickPressed = false
+		ctx.pickMotion(x, y, mods)
+
+		return 1
+	}
+
 	return ctx.inputEntry(func() int { return ctx.inRelease(x, y, mods) })
 }
 
 // Motion updates hover or drag state at window coordinates (x, y).
 func (ctx *Context) Motion(x, y, mods int) int {
+	if ctx.pickPressed || (ctx.Grab == nil && ctx.Trace != nil && ctx.Trace.Pick != nil) {
+		ctx.pickMotion(x, y, mods)
+
+		return 1
+	}
+
 	return ctx.inputEntry(func() int { return ctx.inMotion(x, y, mods) })
+}
+
+func (ctx *Context) pickMotion(x, y, mods int) {
+	ctx.trackPointer(x, y, mods)
+	ctx.HideTooltip()
+	ctx.setHover(ctx.hitAll(x, y))
+	ctx.UpdateCursor()
 }
 
 // Cancel aborts the current press and all active touches when the host loses the pointer.
 func (ctx *Context) Cancel(mods int) int {
+	ctx.pickPressed = false
 	touched := ctx.touch.State != TouchIdle
 	ctx.touchCancelAll()
 	r := ctx.cancelPointer(mods)
@@ -560,11 +593,26 @@ func (ctx *Context) ContextMenu(x, y, mods int) int {
 
 // Key dispatches a key press with its typed text, key name and modifiers.
 func (ctx *Context) Key(text, keysym string, mods int) int {
+	if tr := ctx.Trace; tr != nil && tr.Pick != nil && KeysymIs(keysym, "Escape") {
+		ctx.pickEscape = true
+		tr.Pick(nil)
+
+		return 1
+	}
+	if KeysymIs(keysym, "Escape") {
+		ctx.pickEscape = false
+	}
+
 	return ctx.inputEntry(func() int { return ctx.inKey(text, keysym, mods) })
 }
 
 // KeyRelease clears a matching held key and dispatches the release to key handlers.
 func (ctx *Context) KeyRelease(keysym string, mods int) int {
+	if ctx.pickEscape && KeysymIs(keysym, "Escape") {
+		ctx.pickEscape = false
+
+		return 1
+	}
 	e := ctx.makeEvent(nil, ctx.PointerX, ctx.PointerY, mods)
 	e.Text = ""
 	if keysym == "" {
@@ -828,6 +876,7 @@ func (ctx *Context) insidePopup(x, y int) bool {
 }
 
 func (ctx *Context) dispatchPress(target *Base, x, y, mods int) {
+	ctx.PressInteraction = ctx.Interaction
 	e := ctx.makeEvent(target, x, y, mods)
 	e.Button = ctx.PressButton
 

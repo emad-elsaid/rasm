@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package rowview shares row layout, selection and editing between lists and trees.
+// Package rowview shares row layout, selection and editing across data views.
 package rowview
 
 import (
@@ -20,6 +20,7 @@ type State struct {
 	kit.VerticalScroll
 	kit.IconItems
 	Headers   []string
+	NoRename  bool
 	SelMode   int
 	RenameRow int
 }
@@ -171,9 +172,8 @@ func (w *State) StepBy(dir int) {
 		return
 	}
 	i := ops.Selected()
-	start := max(i, 0)
-	ops.SelectRow(kit.ClampI(start-dir, 0, count-1))
-	if w.SelMode >= 2 { // extended / single: the keyboard moves the selection
+	ops.SelectRow(kit.ClampI(i-dir, 0, count-1))
+	if w.SelectionMode() >= 2 { // extended / single: the keyboard moves the selection
 		ops.ResetMarks()
 		ops.Mark(ops.Selected(), true)
 		kit.Emit(w, kit.EvChange, nil, float64(ops.Selected()), 0)
@@ -261,7 +261,7 @@ func (w *State) Draw(rd *kit.Renderer) {
 	ops := w.model
 	r := kit.NodeRect(w)
 	box := rd.Theme.Box
-	if w.Meta.A11yRole == kit.RoleTree {
+	if w.Meta.A11yRole == kit.RoleTree || w.Meta.A11yRole == kit.RoleTable {
 		box.Inner = rd.Theme.FileBack
 	}
 	if !w.Enabled() {
@@ -274,7 +274,7 @@ func (w *State) Draw(rd *kit.Renderer) {
 	sel := ops.Selected()
 	rd.ClipPush(w.X+1, w.Y+1, w.W-2, w.H-2)
 	w.drawHeaders(rd, w.X+p, w.W-2*p-sb)
-	if w.Meta.A11yRole == kit.RoleTree {
+	if w.Meta.A11yRole == kit.RoleTree || w.Meta.A11yRole == kit.RoleTable {
 		w.drawTreeStripes(rd, rh)
 	}
 
@@ -346,8 +346,12 @@ func (w *State) SetHeaders(headers []string) {
 	w.Invalidate()
 }
 
-// SelectionMode reports the row selection policy.
+// SelectionMode reports the row selection policy; tables always use a single active row.
 func (w *State) SelectionMode() int {
+	if w.Meta.A11yRole == kit.RoleTable {
+		return 0
+	}
+
 	return w.SelMode
 }
 
@@ -358,16 +362,20 @@ func (w *State) SetSelMode(mode int) {
 	w.Invalidate()
 }
 
-// A11yItem exposes a visible row as a list option or tree item.
+// A11yItem exposes a visible row with the role of its data view.
 func (w *State) A11yItem(i int, r *kit.A11yNode) bool {
 	ops := w.model
 	row := w.Scroll + i
-	if i >= w.VisibleRows() || row >= ops.Count() {
+	if i < 0 || i >= w.VisibleRows() || row < 0 || row >= ops.Count() {
 		return false
 	}
-	if w.Meta.A11yRole == kit.RoleTree {
+
+	switch w.Meta.A11yRole {
+	case kit.RoleTree:
 		r.Role = kit.RoleTreeItem
-	} else {
+	case kit.RoleTable:
+		r.Role = kit.RoleRow
+	default:
 		r.Role = kit.RoleListBoxOption
 	}
 	r.Name = ops.Text(row)
@@ -385,10 +393,14 @@ func (w *State) A11yItem(i int, r *kit.A11yNode) bool {
 
 // A11yDo selects a row relative to the first visible row on an accessibility click.
 func (w *State) A11yDo(item, action int) int {
-	if item < 0 || action != kit.A11yClick {
+	if item < 0 || item >= w.VisibleRows() || action != kit.A11yClick {
 		return 0
 	}
-	w.clickSelect(w.Scroll+item, &kit.InputEvent{})
+	row := w.Scroll + item
+	if row < 0 || row >= w.model.Count() {
+		return 0
+	}
+	w.clickSelect(row, &kit.InputEvent{})
 
 	return 1
 }
@@ -466,8 +478,11 @@ func (w *State) ScrollIntoView() {
 	w.Invalidate()
 }
 
-// BeginRename opens an editor on the given row.
+// BeginRename opens a row editor unless the view disables renaming.
 func (w *State) BeginRename(row int) {
+	if w.NoRename {
+		return
+	}
 	ops := w.model
 	w.RenameRow = row
 	ops.RenameBegin(row)
@@ -481,6 +496,11 @@ func (w *State) maxScroll() int {
 func (w *State) drawHeaders(rd *kit.Renderer, x0, width int) {
 	hh := w.HeaderHeight()
 	if hh == 0 {
+		return
+	}
+	if h, ok := w.model.(interface{ DrawHeader(*kit.Renderer, kit.Rect) }); ok {
+		h.DrawHeader(rd, kit.R(x0, w.Y+Pad(w), width, hh))
+
 		return
 	}
 	ncols := min(16, len(w.Headers))
@@ -501,7 +521,7 @@ func (w *State) drawHeaders(rd *kit.Renderer, x0, width int) {
 }
 
 func (w *State) selectedRow(row, sel int) bool {
-	if w.SelMode != 0 {
+	if w.SelectionMode() != 0 {
 		return w.model.RowMarked(row)
 	}
 
@@ -511,7 +531,7 @@ func (w *State) selectedRow(row, sel int) bool {
 // clickSelect applies browse, multiple or extended selection rules.
 func (w *State) clickSelect(row int, e *kit.InputEvent) {
 	ops := w.model
-	selMode := w.SelMode
+	selMode := w.SelectionMode()
 	if selMode == 0 {
 		ops.SelectRow(row)
 

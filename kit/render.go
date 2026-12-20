@@ -195,6 +195,9 @@ func (ctx *Context) drawRegion(frame *renderFrame, rect Rect) {
 		DrawTree(p, rd)
 	}
 	rd.drawTooltip(ctx)
+	if tr := ctx.Trace; tr != nil && tr.Overlay != nil {
+		tr.Overlay(rd)
+	}
 	rd.ClipReset(w, h)
 }
 

@@ -17,11 +17,12 @@ type LogView struct {
 	filter        string
 	height, first int
 	follow        bool
+	limit         int
 }
 
 // New creates an empty log following its last visible line.
 func New(o Opt) *LogView {
-	w := &LogView{height: o.Rows, filter: strings.ToLower(o.Filter), follow: true}
+	w := &LogView{height: o.Rows, filter: strings.ToLower(o.Filter), follow: true, limit: o.Limit}
 	kit.InitBase(w)
 	o.Apply(w)
 	if w.height <= 0 {
@@ -44,6 +45,19 @@ func (w *LogView) Append(records ...string) {
 		for text := range strings.SplitSeq(strings.TrimSuffix(record, "\n"), "\n") {
 			w.lines = append(w.lines, parseLine(strings.TrimSuffix(text, "\r")))
 			w.index(len(w.lines) - 1)
+		}
+	}
+	if drop := len(w.lines) - w.limit; w.limit > 0 && drop > 0 {
+		clear(w.lines[:drop])
+
+		w.lines = w.lines[drop:]
+		for len(w.matches) > 0 && w.matches[0] < drop {
+			w.matches = w.matches[1:]
+			w.first = max(0, w.first-1)
+		}
+
+		for j := range w.matches {
+			w.matches[j] -= drop
 		}
 	}
 	kit.Invalidate(w)

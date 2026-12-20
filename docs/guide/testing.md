@@ -33,7 +33,7 @@ The window tests exercise AppKit on the main thread: keyboard and mouse
 events, marked and committed text, a private pasteboard, multiple windows,
 timers, close veto and weak references after cleanup. They check the native
 backing size and simulate a 1× → 2× → 1× transition. To check physical
-display changes, move `go run ./cmd/inspector` between displays of different scales.
+display changes, run `go run ./cmd/showcase` and move the window between displays of different scales.
 
 The second command requires a Metal device. It checks native presentation
 without fallback and compares offscreen GPU pixels to the software reference

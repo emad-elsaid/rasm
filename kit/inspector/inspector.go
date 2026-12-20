@@ -1,171 +1,214 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package inspector observes a context on its UI thread and displays a selectable software preview.
+// Package inspector provides in-process developer tools for a running widget tree.
 package inspector
 
 import (
 	"fmt"
 	"strings"
 	"time"
+	"weak"
 
-	"github.com/emad-elsaid/bui-go/gpu"
 	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/widgets/badge"
+	"github.com/emad-elsaid/bui-go/kit/widgets/box"
+	"github.com/emad-elsaid/bui-go/kit/widgets/button"
 	"github.com/emad-elsaid/bui-go/kit/widgets/column"
 	"github.com/emad-elsaid/bui-go/kit/widgets/label"
-	"github.com/emad-elsaid/bui-go/kit/widgets/list"
+	"github.com/emad-elsaid/bui-go/kit/widgets/row"
+	"github.com/emad-elsaid/bui-go/kit/widgets/tabs"
+	"github.com/emad-elsaid/bui-go/kit/widgets/toggle"
 )
 
-// Stats describes the last frame, counting widget draw calls and clipped paint areas.
+const (
+	elementsTab = iota
+	consoleTab
+	eventsTab
+	performanceTab
+	memoryTab
+	renderingTab
+	accessibilityTab
+	networkTab
+)
+
+// Stats describes one render pass; elapsed time ends at raster submission.
 type Stats struct {
-	Elapsed                time.Duration
-	Layouts, Draws, Pixels int
-	Regions                []kit.Rect
+	Elapsed, Layout, Paint, Submit time.Duration
+	Layouts, Draws, Pixels         int
+	Regions                        []kit.Rect
 }
 
-// Inspector observes one tree; mount its panel in a separate context on the same thread.
+type span struct {
+	phase kit.Phase
+	start time.Time
+}
+
+// Inspector owns a tools panel mounted separately from its observed context.
 type Inspector struct {
-	Panel                       *column.Column
-	Selected                    *kit.Base
-	Last                        Stats
-	Strict                      bool
-	ctx                         *kit.Context
-	trace                       kit.Trace
-	stack                       []kit.Phase
-	start                       time.Time
-	clips                       map[*kit.Base][4]int
-	events                      []string
-	nodes                       []*kit.Base
-	tree                        *list.List
-	info, focus, stats, history *label.Label
-	preview                     *preview
-	raster                      *gpu.Raster
+	Panel                     *column.Column
+	Selected                  *kit.Base
+	Last                      Stats
+	Strict                    bool
+	ctx                       *kit.Context
+	trace                     kit.Trace
+	stack                     []span
+	clips                     map[*kit.Base][4]int
+	dirty                     bool
+	start                     time.Time
+	tabs                      *tabs.Tabs
+	picker                    *toggle.Toggle
+	target, status, selection *label.Label
+	elements
+	overlay
+	events events
+	performance
+	memory
+	accessibility
+	console
+	network network
 }
 
-// Attach reserves the context's trace slot until Close; refresh after rendering the target.
-func Attach(ctx *kit.Context, r *gpu.Raster) *Inspector {
+// Attach reserves the target trace slot; mount Panel separately and call Refresh on the UI goroutine.
+func Attach(ctx *kit.Context) *Inspector {
 	if ctx.Trace != nil {
 		panic("inspector: trace already installed")
 	}
-	i := &Inspector{ctx: ctx, raster: r, clips: make(map[*kit.Base][4]int)}
-	i.trace = kit.Trace{Phase: i.phase, Region: i.region, Draw: i.draw, Event: i.event}
-	i.tree = list.New(nil, -1, list.Opt{Rows: 6, OnChange: i.selectRow})
-	i.info = label.New("", label.Opt{})
-	i.focus = label.New("", label.Opt{})
-	i.stats = label.New("", label.Opt{})
-	i.history = label.New("", label.Opt{})
+	i := &Inspector{ctx: ctx, start: time.Now(), clips: make(map[*kit.Base][4]int)}
+	i.trace = kit.Trace{Phase: i.phase, Region: i.region, Draw: i.draw, Event: i.event, Overlay: i.drawOverlay}
+	i.picker = toggle.New("Pick widget", false, toggle.Opt{
+		Fixed: true, Icon: "EYEDROPPER", Desc: "Select a widget in the application (Ctrl+Shift+C)", OnChange: i.pick,
+	})
+	i.target = label.New("", label.Opt{Muted: true, Align: kit.AlignRight, Fixed: true})
+	i.status = label.New("", label.Opt{Muted: true, Icon: "TIME"})
+	i.selection = label.New("", label.Opt{Bold: true})
+	i.tabs = tabs.New([]tabs.Tab{
+		{Title: "Elements", Page: i.elementsPage()},
+		{Title: "Console", Page: i.consolePage()},
+		{Title: "Events", Page: i.eventsPage()},
+		{Title: "Performance", Page: i.performancePage()},
+		{Title: "Memory", Page: i.memoryPage()},
+		{Title: "Rendering", Page: i.renderingPage()},
+		{Title: "Accessibility", Page: i.accessibilityPage()},
+		{Title: "Network", Page: i.networkPage()},
+	}, tabs.Opt{Fill: true, OnChange: func(int) { i.dirty = true }})
+	i.Panel = column.New(column.Opt{Padding: 6, Spacing: new(6)},
+		box.New(box.Opt{Padding: 7}, row.New(
+			row.Opt{Spacing: new(12)},
+			i.picker,
+			i.selection,
+			i.target,
+			badge.New(
+				"Attached",
+				badge.Opt{Fixed: true, Color: &kit.Color{0.08, 0.38, 0.3, 1}, TextColor: &kit.Color{1, 1, 1, 1}},
+			),
+		)),
+		i.tabs, row.New(row.Opt{Padding: 3}, i.status))
 
-	i.preview = &preview{i: i}
-	kit.InitBase(i.preview)
-	i.preview.Meta = kit.Metadata{Name: "preview", Flags: kit.ClsInteractive}
-	i.Panel = column.New(column.Opt{}, i.preview, i.tree, i.info, i.focus, i.stats, i.history)
+	i.Panel.SetEvents(true)
+	kit.On(i.Panel, kit.Handlers{Key: i.panelKey})
 	ctx.Trace = &i.trace
 	i.Refresh()
 
 	return i
 }
 
-// Close detaches the observer without disturbing a replacement trace.
+// Close removes the diagnostics and repaints the target without the overlay.
 func (i *Inspector) Close() {
 	if i.ctx.Trace == &i.trace {
 		i.ctx.Trace = nil
 	}
+	if i.highlight != nil || i.outlines || i.damage {
+		i.repaint()
+	}
 }
 
-// Refresh rebuilds the tree and labels after an input or render pass.
+// Refresh reconciles the widget tree and updates the active tool after dispatch.
 func (i *Inspector) Refresh() {
-	i.nodes = nil
-	var names []string
-	var visit func(*kit.Base, int)
-	visit = func(n *kit.Base, depth int) {
-		if n == nil {
-			return
-		}
-		i.nodes = append(i.nodes, n)
-
-		names = append(names, strings.Repeat("  ", depth)+name(n))
-		for _, child := range n.Kids {
-			visit(child, depth+1)
-		}
+	i.dirty = false
+	i.clearFlashes(time.Now())
+	i.syncTree()
+	if i.picked != nil {
+		i.reveal(i.picked)
+		i.picked = nil
 	}
+	i.syncHighlight()
 	c := i.ctx
-	visit(c.Header(), 0)
-	visit(c.Root, 0)
-
-	for _, p := range c.Popups {
-		visit(p, 0)
+	renderer := "headless"
+	if w, ok := c.Host.(kit.HostWindow); ok {
+		renderer = w.RendererName()
 	}
-	i.tree.SetItems(names)
-	i.selectNode(i.Selected)
-	i.focus.SetText(fmt.Sprintf("Focus: %s   Grab: %s   Hover: %s", name(c.Focus), name(c.Grab), name(c.Hover)))
-	s := i.Last
-	i.stats.SetText(
-		fmt.Sprintf(
-			"%s   layouts: %d   draws: %d   damage: %d px",
-			s.Elapsed.Round(time.Microsecond),
-			s.Layouts,
-			s.Draws,
-			s.Pixels,
-		),
-	)
-	i.history.SetText(strings.Join(i.events, " → "))
-}
+	setLabel(i.target, fmt.Sprintf("%s    %d × %d    %.0f%%", renderer, c.WinW, c.WinH, c.Scale()*100))
+	setLabel(i.selection, i.selectionText())
+	setLabel(i.status, fmt.Sprintf(
+		"%s    ·    %d draws    ·    %d px    ·    %d widgets         Focus: %s     Grab: %s     Hover: %s",
+		i.Last.Elapsed.Round(time.Microsecond),
+		i.Last.Draws,
+		i.Last.Pixels,
+		len(i.nodes),
+		name(c.Focus),
+		name(c.Grab),
+		name(c.Hover),
+	))
 
-func (i *Inspector) selectRow(index int) {
-	if index >= 0 && index < len(i.nodes) {
-		i.selectNode(i.nodes[index])
-	}
-}
-
-func (i *Inspector) selectNode(n *kit.Base) {
-	index := -1
-
-	for j, node := range i.nodes {
-		if node == n {
-			index = j
-			break
+	switch i.tabs.Current {
+	case elementsTab:
+		i.updateProperties()
+	case eventsTab:
+		if i.events.changed || i.events.selectedOnly {
+			i.updateEvents()
+		}
+	case performanceTab:
+		if i.changed {
+			i.updatePerformance()
+		}
+	case memoryTab:
+		i.updateMemory()
+	case renderingTab:
+		i.updateRendering()
+	case accessibilityTab:
+		i.updateAccessibility()
+	case networkTab:
+		if i.network.changed {
+			i.updateNetwork()
 		}
 	}
-	i.tree.SetValueInitial(float64(index))
-	i.tree.Invalidate()
-	i.preview.Invalidate()
-	if index < 0 {
-		i.Selected = nil
-		i.info.SetText("Select a widget in the preview or tree")
-
-		return
-	}
-	i.Selected = n
-	text := fmt.Sprintf("%s   (%d,%d) %d×%d", name(n), n.X, n.Y, n.W, n.H)
-	if s, ok := n.Widget.(interface{ StackState() *kit.StackLayout }); ok {
-		text += fmt.Sprintf("   padding: %d", s.StackState().Padding)
-	}
-	if clip, ok := i.clips[n]; ok {
-		text += fmt.Sprintf("   clip: %v", clip)
-	}
-	i.info.SetText(text)
 }
 
 func (i *Inspector) phase(p kit.Phase, begin bool) {
-	if !begin {
-		i.stack = i.stack[:len(i.stack)-1]
-		if p == kit.PhaseFrame && len(i.stack) == 0 {
-			i.Last.Elapsed = time.Since(i.start)
+	if begin {
+		if i.Strict && len(i.stack) > 0 && (p == kit.PhaseFrame || i.stack[len(i.stack)-1].phase == kit.PhasePaint) {
+			panic("inspector: reentrant " + string(p))
 		}
+		if p == kit.PhaseFrame && len(i.stack) == 0 {
+			i.Last = Stats{Regions: i.Last.Regions[:0]}
+			clear(i.clips)
+		}
+		if p == kit.PhaseLayout {
+			i.Last.Layouts++
+		}
+		i.stack = append(i.stack, span{p, time.Now()})
 
 		return
 	}
-	if i.Strict && len(i.stack) > 0 && (p == kit.PhaseFrame || i.stack[len(i.stack)-1] == kit.PhasePaint) {
-		panic("inspector: reentrant " + string(p))
+	last := len(i.stack) - 1
+	elapsed := time.Since(i.stack[last].start)
+	i.stack = i.stack[:last]
+	i.dirty = true
+
+	switch p {
+	case kit.PhaseFrame:
+		i.Last.Elapsed = elapsed
+		if last == 0 && !i.paused && !i.clearing && len(i.Last.Regions) > 0 {
+			i.recordFrame()
+		}
+		i.clearing = false
+	case kit.PhaseLayout:
+		i.Last.Layout += elapsed
+	case kit.PhasePaint:
+		i.Last.Paint += elapsed
+	case kit.PhaseSubmit:
+		i.Last.Submit += elapsed
 	}
-	if p == kit.PhaseFrame && len(i.stack) == 0 {
-		i.start = time.Now()
-		i.Last = Stats{Regions: i.Last.Regions[:0]}
-		clear(i.clips)
-	}
-	if p == kit.PhaseLayout {
-		i.Last.Layouts++
-	}
-	i.stack = append(i.stack, p)
 }
 
 func (i *Inspector) region(r kit.Rect) {
@@ -179,16 +222,83 @@ func (i *Inspector) draw(n *kit.Base, clip [4]int) {
 }
 
 func (i *Inspector) event(n *kit.Base, e kit.Event) {
-	if len(i.events) == 4 {
-		i.events = i.events[1:]
+	i.dirty = true
+	if i.events.paused {
+		return
 	}
-	i.events = append(i.events, fmt.Sprintf("%s:%T", name(n), e))
+	kind := strings.TrimPrefix(fmt.Sprintf("%T", e), "kit.")
+	switch e.(type) {
+	case kit.PointerEvent, kit.RawEvent:
+		names := [...]string{
+			kit.EvPress:        "Press",
+			kit.EvRelease:      "Release",
+			kit.EvDouble:       "Double",
+			kit.EvMotion:       "Motion",
+			kit.EvEnter:        "Enter",
+			kit.EvLeave:        "Leave",
+			kit.EvContextClick: "ContextClick",
+			kit.EvCall:         "Call",
+			kit.EvBrowse:       "Browse",
+			kit.EvView:         "View",
+			kit.EvScroll:       "Scroll",
+			kit.EvConfigure:    "Configure",
+			kit.EvArea:         "Area",
+			kit.EvResize:       "Resize",
+			kit.EvA11yTree:     "A11yTree",
+			kit.EvA11yAction:   "A11yAction",
+		}
+		if k := e.EventKind(); uint(k) < uint(len(names)) && names[k] != "" {
+			kind = names[k]
+		}
+	}
+	target := name(n)
+	if n != nil {
+		target = caption(n)
+	}
+	entry := eventRecord{time.Since(i.start), kind, target, weak.Make(n)}
+	i.events.records = appendBounded(i.events.records, entry, 500)
+	i.events.changed = true
+}
+
+func appendBounded[T any](items []T, item T, limit int) []T {
+	if len(items) == limit {
+		copy(items, items[1:])
+		items = items[:limit-1]
+	}
+
+	return append(items, item)
 }
 
 func name(n *kit.Base) string {
 	if n == nil {
 		return "—"
 	}
+	if n.Meta.Name == "" {
+		return fmt.Sprintf("%T", n.Widget)
+	}
 
 	return n.Meta.Name
+}
+
+func setLabel(l *label.Label, s string) {
+	if l.Text != s {
+		l.SetText(s)
+	}
+}
+
+func action(title string, fn func()) *button.Button {
+	icon := ""
+
+	switch {
+	case strings.HasPrefix(title, "Copy"):
+		icon = "COPYDOWN"
+	case title == "Clear":
+		icon = "X"
+	case strings.HasPrefix(title, "Reset"):
+		icon = "LOOP_BACK"
+	case title == "Run":
+		icon = "PLAY"
+	}
+
+	return button.New(title, button.Opt{Fixed: true, Icon: icon, OnClick: fn})
 }

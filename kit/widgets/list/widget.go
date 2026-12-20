@@ -61,6 +61,15 @@ func New(items []string, value int, o Opt) *List {
 	return widget
 }
 
+// ClearSelection silently removes the active row without changing multiple-selection marks.
+func (w *List) ClearSelection() {
+	w.Stale()
+	if w.Value != -1 {
+		w.Value = -1
+		w.Invalidate()
+	}
+}
+
 // ListViewItems returns the list's row labels.
 func ListViewItems(n *List) []string {
 	if n == nil {

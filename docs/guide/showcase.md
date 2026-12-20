@@ -8,7 +8,7 @@ pageClass: showcase-page
 The showcase is the whole package in one window: a tour of the widget API
 with one tab per family of components. It is the same program you can run
 natively with `go run ./cmd/showcase`, compiled to WebAssembly and running
-below. Click around: every control is live and every callback is wired.
+below. The inspector controls require a desktop window and are disabled in the browser.
 
 <ExamplePlayer name="showcase" aspect="1180 / 840" caption="cmd/showcase, running as a WebAssembly module on a canvas" />
 
@@ -32,8 +32,14 @@ below. Click around: every control is live and every callback is wired.
 
 ## Keys
 
+On desktop, click **Inspector** in the header or **Open inspector** in the
+Editors tab’s node graph to [inspect the live showcase](./architecture.md#inspect-a-frame).
+Choose **Pick widget** in Developer Tools, then click a control in the showcase
+to reveal its tree entry and live properties without activating it.
+
 | Key | Action |
 | --- | --- |
+| `Ctrl+Shift+I` | Open the desktop inspector |
 | `Ctrl+1` ... `Ctrl+0` | Jump to a tab |
 | `F12` | Switch between the dark and light theme |
 

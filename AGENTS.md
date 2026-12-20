@@ -24,7 +24,7 @@ go test -tags=live -run '^$' -bench . -benchmem ./kit ./gpu/backends/vulkan ./ki
 go vet ./...          # lints
 golangci-lint run ./... # includes readability checks
 golangci-lint fmt ./... # gofumpt, goimports and golines
-go run ./cmd/inspector # inspect a tree and step through a transition
+go run ./cmd/showcase # press Ctrl+Shift+I to inspect the running window
 ```
 
 ## Verification policy

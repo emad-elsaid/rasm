@@ -777,6 +777,14 @@ func (w *Window) RunFor(d time.Duration) {
 	w.Run()
 }
 
+// PollPending services just this X11 connection from another window's UI loop without waiting.
+func (w *Window) PollPending() {
+	if w.isRunning() {
+		return
+	}
+	w.dispatchPending()
+}
+
 // Pump services windows without active loops and returns the number of open windows.
 func (w *Window) Pump() int {
 	if w != nil && !w.isRunning() {
@@ -1084,6 +1092,12 @@ func (w *Window) isRunning() bool {
 	return w.running
 }
 
+func (w *Window) dispatchPending() {
+	w.drainEvents()
+	w.runDueTimers()
+	w.renderIfPending()
+}
+
 // pumpOne processes pending work for one window.
 func (w *Window) pumpOne() {
 	w.drainWake()
@@ -1105,9 +1119,7 @@ func (w *Window) pumpOne() {
 		}
 		timer.Stop()
 	}
-	w.drainEvents()
-	w.runDueTimers()
-	w.renderIfPending()
+	w.dispatchPending()
 }
 
 // frameWait returns the delay until the next frame, or -1 if none is pending.

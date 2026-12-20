@@ -11,6 +11,19 @@ import (
 )
 
 func TestLogView_Append(t *testing.T) {
+	t.Run("limit applies before filtering", func(t *testing.T) {
+		w := New(Opt{Limit: 3, Filter: "error"})
+		s := coretest.New(w, 240, 80)
+		defer s.Close()
+		w.Append("error one\ninfo\nerror two", "done")
+		require.Equal(t, 1, w.Len())
+		text, ok := w.Line(0)
+		require.True(t, ok)
+		require.Equal(t, "error two", text)
+		w.SetFilter("")
+		require.Equal(t, 3, w.Len())
+		s.Frame()
+	})
 	t.Run("filter spans ANSI boundaries", func(t *testing.T) {
 		w := New(Opt{Filter: "ERROR"})
 		s := coretest.New(w, 240, 80)

@@ -46,6 +46,9 @@ type Context struct {
 }
 
 type contextInput struct {
+	pickPressed               bool
+	pickEscape                bool
+	PressInteraction          uint // Interaction that began the current grab, even after intervening keys.
 	Hover, Grab, Focus, Modal *Base
 	Overlay                   DragOverlay
 

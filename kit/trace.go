@@ -18,10 +18,12 @@ const (
 
 // Trace observes UI work synchronously; callbacks must not mutate the observed tree.
 type Trace struct {
-	Phase  func(Phase, bool)
-	Region func(Rect)
-	Draw   func(*Base, [4]int)
-	Event  func(*Base, Event)
+	Phase   func(Phase, bool)
+	Region  func(Rect)
+	Draw    func(*Base, [4]int)
+	Event   func(*Base, Event)
+	Overlay func(*Renderer) // draw diagnostics inside the current damage clip
+	Pick    func(*Base)     // intercept primary presses for inspection; Escape passes nil
 }
 
 func (tr *Trace) enter(p Phase) func() {

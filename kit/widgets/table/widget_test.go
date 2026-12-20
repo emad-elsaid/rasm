@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package table
+
+import (
+	"cmp"
+	"strconv"
+	"testing"
+
+	"github.com/emad-elsaid/bui-go/gpu"
+	"github.com/emad-elsaid/bui-go/kit"
+	"github.com/emad-elsaid/bui-go/kit/coretest"
+	"github.com/stretchr/testify/require"
+)
+
+func TestNew(t *testing.T) {
+	type entry struct {
+		name  string
+		count int
+	}
+	cols := []Column[entry]{
+		{Title: "Name", Text: func(e entry) string { return e.name }},
+		{
+			Title: "Count", Align: kit.AlignRight, Text: func(e entry) string { return strconv.Itoa(e.count) },
+			Compare: func(a, b entry) int { return cmp.Compare(a.count, b.count) },
+		},
+	}
+	data := []entry{{"z", 10}, {"b", 2}, {"a", 2}}
+	var changes []int
+	w := New(cols, data, Opt{OnChange: func(index int) { changes = append(changes, index) }})
+	ctx := coretest.Bind(w)
+	defer ctx.Free()
+	dst := gpu.NewRaster(400, 160)
+	ctx.Render(dst, 400, 160, true)
+	t.Run("promoted icon setter has an owner", func(t *testing.T) {
+		require.NotPanics(t, func() { w.SetIconNames([]string{"DOT"}) })
+	})
+	click := func(x, y int) {
+		ctx.Press(x, y, 0)
+		ctx.Release(x, y, 0)
+	}
+	t.Run("stable numeric sorting and source selection", func(t *testing.T) {
+		click(320, 12)
+		require.Equal(t, "b", w.Row(0).name)
+		require.Equal(t, "a", w.Row(1).name)
+		click(60, w.RowY(0)+5)
+		require.Equal(t, []int{1}, changes)
+		click(320, 12)
+		require.Equal(t, "z", w.Row(0).name)
+		require.Equal(t, 1, w.Selected())
+		require.Equal(t, "z", data[0].name)
+		var node kit.A11yNode
+		require.True(t, w.A11yItem(1, &node))
+		require.EqualValues(t, kit.RoleRow, node.Role)
+		require.NotZero(t, node.Flags&kit.A11ySelected)
+		require.Equal(t, "Name: b, Count: 2", node.Name)
+	})
+	t.Run("filter and data replacement retain sorting", func(t *testing.T) {
+		w.SortBy(0, false)
+		w.Select(1)
+		w.SetFilter(func(e entry) bool { return e.name != "b" })
+		require.Equal(t, -1, w.Selected())
+		require.Equal(t, 2, w.Len())
+		require.Equal(t, "a", w.Row(0).name)
+		w.SetData(nil)
+		ctx.Render(dst, 400, 160, false)
+		require.Zero(t, w.Len())
+		w.SetData(data)
+		require.Equal(t, 2, w.Len())
+		w.SetFilter(nil)
+		require.Equal(t, "a", w.Row(0).name)
+		require.Equal(t, 3, w.Len())
+	})
+	t.Run("dragged boundaries also move the header hit target", func(t *testing.T) {
+		w.SortBy(-1, false)
+		require.Equal(t, kit.CursorEW, w.CursorAt(200, 12))
+		ctx.Press(200, 12, 0)
+		ctx.Motion(260, 12, 0)
+		ctx.Release(260, 12, 0)
+		ctx.Render(dst, 400, 160, false)
+		require.Equal(t, kit.CursorEW, w.CursorAt(260, 12))
+		require.Equal(t, "z", w.Row(0).name)
+		click(230, 12)
+		require.Equal(t, "a", w.Row(0).name)
+		ctx.Press(260, 12, 0)
+		ctx.Motion(120, 12, 0)
+		ctx.Key("", "Escape", 0)
+		ctx.Release(120, 12, 0)
+		require.Equal(t, kit.CursorEW, w.CursorAt(260, 12))
+	})
+	t.Run("first keyboard selection uses the first displayed row", func(t *testing.T) {
+		w.SortBy(0, false)
+		w.Select(-1)
+		w.Key(&kit.InputEvent{Keysym: "Down"})
+		require.Equal(t, 2, w.Selected())
+	})
+	t.Run("single selection only reports source indices", func(t *testing.T) {
+		w.SortBy(0, false)
+		w.Select(-1)
+		changes = nil
+		w.SetSelMode(2)
+		click(80, w.RowY(0)+5)
+		require.Equal(t, []int{2}, changes)
+	})
+	t.Run("accessibility ignores rows outside viewport", func(t *testing.T) {
+		w.SetView(0, -1)
+		require.False(t, w.A11yItem(0, &kit.A11yNode{}))
+		w.SetView(0, 0)
+		require.Zero(t, w.A11yDo(20, kit.A11yClick))
+	})
+	t.Run("renamed and hidden headers preserve cells", func(t *testing.T) {
+		w.SetHeaders([]string{"File", "Size"})
+		var node kit.A11yNode
+		require.True(t, w.A11yItem(0, &node))
+		require.Contains(t, node.Name, "File: ")
+		w.SetHeaders(nil)
+		ctx.Render(gpu.NewRaster(600, 160), 600, 160, true)
+		require.Greater(t, w.edges[len(cols)], 590)
+	})
+}
