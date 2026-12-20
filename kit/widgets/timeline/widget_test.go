@@ -3,6 +3,7 @@
 package timeline_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/emad-elsaid/bui-go/gpu"
@@ -14,6 +15,45 @@ import (
 )
 
 func TestNew(t *testing.T) {
+	t.Run("fractional grid includes the first tick and excludes the end", func(t *testing.T) {
+		var ticks []string
+		w := timeline.New(timeline.Opt{Step: 0.01, Format: func(at float64) string {
+			text := fmt.Sprintf("%.2f", at)
+			ticks = append(ticks, text)
+
+			return text
+		}})
+		w.SetView(0.07, 0.11)
+		ctx := coretest.Bind(w)
+		defer ctx.Free()
+		ctx.Render(gpu.NewRaster(401, 80), 401, 80, true)
+		require.Equal(t, []string{"0.07", "0.08", "0.09", "0.10"}, ticks)
+	})
+	t.Run("scrubbing to a frame keeps the playhead on its ruler line", func(t *testing.T) {
+		var seek float64
+		w := timeline.New(timeline.Opt{
+			Step:   1,
+			Format: func(at float64) string { return fmt.Sprintf("%.0f f", at) },
+			OnSeek: func(at float64) { seek = at },
+		})
+		w.SetView(0, 35)
+		ctx := coretest.Bind(w)
+		defer ctx.Free()
+		dst := gpu.NewRaster(401, 80)
+		ctx.Render(dst, 401, 80, true)
+
+		row := dst.Pixels()[50*401 : 51*401]
+		for j, x := range []int{103, 206, 309} {
+			line := row[x]
+			require.NotEqual(t, row[x-1], line)
+			ctx.Press(x, 5, 0)
+			ctx.Release(x, 5, 0)
+			ctx.Render(dst, 401, 80, false)
+			require.Equal(t, float64(9*(j+1)), seek)
+			require.NotEqual(t, line, row[x])
+			require.Equal(t, row[x-1], row[x+1])
+		}
+	})
 	t.Run("touching decimal endpoints are not overlaps", func(t *testing.T) {
 		w := timeline.New(timeline.Opt{Editable: true, NoOverlap: true, Step: 0.1})
 		w.SetEvents([]timeline.Event{{Duration: 0.2}, {Start: 0.3, Duration: 0.2}})

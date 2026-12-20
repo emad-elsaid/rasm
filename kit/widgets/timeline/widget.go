@@ -368,13 +368,28 @@ func (w *Timeline) bounds(rd *kit.Renderer, e Event) kit.Rect {
 
 func (w *Timeline) ruler(rd *kit.Renderer) {
 	u := rd.Unit()
-
 	width := w.W - w.header
-
 	count := max(1, width/max(1, 5*u))
-	for i := range count {
+	ticks := count
+	step := w.opt.Step
+	var first, stride float64
+	if step > 0 && !math.IsInf(step, 0) {
+		stride = max(step, w.round((w.end-w.start)/float64(count)))
+		// Allow one rounding unit when a decimal endpoint lies on the grid.
+		ceil := func(at float64) float64 {
+			return math.Ceil(math.Nextafter(at/stride, math.Inf(-1)))
+		}
+		first = ceil(w.start)
+		ticks = int(ceil(w.end) - first)
+	}
+
+	for i := range ticks {
 		x := w.X + w.header + i*width/count
 		at := w.timeAt(x)
+		if stride > 0 {
+			at = w.round((first + float64(i)) * stride)
+			x = w.x(at)
+		}
 		s := strconv.FormatFloat(at, 'g', 5, 64)
 		if w.opt.Format != nil {
 			s = w.opt.Format(at)

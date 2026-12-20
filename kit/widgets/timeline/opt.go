@@ -15,7 +15,7 @@ type Opt struct {
 	kit.Opt
 	Rows      int // Visible tracks, default 1.
 	Tracks    []Track
-	Step      float64 // Positive values snap scrubbing, range endpoints and edits.
+	Step      float64 // Positive values snap ruler ticks, scrubbing, range endpoints and edits.
 	Editable  bool
 	NoOverlap bool // Reject edits that overlap other intervals on the same track.
 	Format    func(float64) string
