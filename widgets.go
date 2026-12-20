@@ -53,19 +53,29 @@ func DrawFilteredKids(n *Base, rd *Renderer, shown func(*Base) bool) {
 }
 
 func drawTreeIn(n *Base, rd *Renderer) {
-	if c, ok := n.Widget.(TreeDrawer); ok {
-		rd.traceDraw(n)
-		c.DrawTree(rd)
-
-		return
-	}
-	lift := drawLift(rd)
-	if lift == nil || !lift.IsWithin(n) {
+	c, tree := n.Widget.(TreeDrawer)
+	if !tree && !drawLift(rd).IsWithin(n) {
 		margin := max(classMargin(n), n.Reach)
 		rect := R(n.X-margin, n.Y-margin, n.W+2*margin, n.H+2*margin)
 		if !rd.ClipVisible(rect) {
 			return
 		}
+	}
+	parent := rd.painting
+	rd.painting = n
+	defer func() {
+		rd.painting = parent
+		if n.visuals != nil {
+			clip := rd.Clip
+			full := clip[0] <= n.X && clip[1] <= n.Y && clip[2] >= n.X+n.W && clip[3] >= n.Y+n.H
+			n.visuals.finish(full || rd.Ctx != nil && rd.Ctx.FullDirty)
+		}
+	}()
+	if tree {
+		rd.traceDraw(n)
+		c.DrawTree(rd)
+
+		return
 	}
 	if c, ok := n.Widget.(Drawer); ok {
 		rd.traceDraw(n)

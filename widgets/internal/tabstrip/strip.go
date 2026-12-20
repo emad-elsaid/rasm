@@ -119,6 +119,7 @@ func DrawChevron(rd *rasm.Renderer, x, y, w, h int, dir byte, hot bool) {
 	if hot {
 		rasm.WidgetActiveColor(&wc)
 	}
+	wc = rd.ItemState(dir, wc, rasm.Btoi(hot)*rasm.STHover)
 	rd.RoundBox(float32(x), float32(y), float32(w), float32(h), 0, 0, rasm.RGBA(wc.Inner))
 	rd.Tria(float32(x)+float32(w)*0.5, float32(y)+float32(h)*0.5, dir, rasm.RGBA(wc.Text), 0)
 }

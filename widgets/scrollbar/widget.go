@@ -100,10 +100,7 @@ func (n *Scrollbar) Wheel(e *rasm.InputEvent) int {
 // Draw paints the track and hides the thumb when the full range is visible.
 func (n *Scrollbar) Draw(rd *rasm.Renderer) {
 	track, thumb, _ := n.rects()
-	color := rd.Theme.Scroll
-	if n.Hovered() || n.Pressed() {
-		rasm.WidgetActiveColor(&color)
-	}
+	color := rd.WidgetState(&rd.Theme.Scroll, rasm.StateOf(n))
 	full := n.Value <= 0 && n.Factor >= 1
 	none := rasm.Rect{}
 	if full {

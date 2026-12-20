@@ -47,7 +47,7 @@ func (b *Toggle) Draw(rd *rasm.Renderer) {
 	if on {
 		st |= rasm.STSelect
 	}
-	w := rasm.WidgetState(&rd.Theme.Toggle, st)
+	w := rd.WidgetState(&rd.Theme.Toggle, st)
 	if b.Emboss {
 		rd.WidgetBut(&w, r, st, b.Corners)
 	}
@@ -55,13 +55,7 @@ func (b *Toggle) Draw(rd *rasm.Renderer) {
 	if on && b.IconOn != nil {
 		icon = b.IconOn
 	}
-	tc := rd.Theme.Text
-	if b.Emboss {
-		tc = w.Text
-	} else if !b.Enabled() {
-		tc[3] /= 2
-	}
-	rd.ChoiceTextIcon(r, b.Label, icon, tc, rasm.AlignCenter, st)
+	rd.ChoiceTextIcon(r, b.Label, icon, w.Text, rasm.AlignCenter, st)
 }
 
 // WidgetInfo exposes a value button in the toggle drag group.

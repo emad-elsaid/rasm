@@ -95,12 +95,7 @@ func (w *Fsmenu) Draw(rd *rasm.Renderer) {
 		if i == fbPlacesHot(w) && w.Hovered() {
 			st |= rasm.STHover
 		}
-		style := rasm.WidgetState(&rd.Theme.ListItem, st&rasm.STSelect)
-		rd.WidgetListItemBut(&style, row, st)
-		col := rd.Theme.ListItem.Text
-		if active {
-			col = rd.Theme.ListItem.TextSel
-		}
+		col := rd.ListItem(i, row, st)
 		rd.TextIcon(row, pl.Label, pl.Icon, col, rasm.AlignLeft, true)
 	}
 }

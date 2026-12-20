@@ -205,7 +205,7 @@ func (*XYPad) Measure(rd *rasm.Renderer) (int, int) {
 
 // Draw paints a quarter grid, guides and the current point.
 func (w *XYPad) Draw(rd *rasm.Renderer) {
-	c := rasm.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
+	c := rd.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
 	r := w.plot(rd)
 	x0, y0 := float32(r.Xmin), float32(r.Ymin)
 	x1, y1 := float32(r.Xmax), float32(r.Ymax)

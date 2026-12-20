@@ -331,11 +331,13 @@ func (grid *Gridview) Draw(rd *rasm.Renderer) {
 		if !sel {
 			w.Inner[0], w.Inner[1], w.Inner[2] = rd.Theme.Text[0], rd.Theme.Text[1], rd.Theme.Text[2]
 			if hot {
+				st |= rasm.STHover
 				w.Inner[3] = 28
 			} else {
 				w.Inner[3] = 11
 			}
 		}
+		w = rd.ItemState(i, w, st)
 		rd.WidgetListItemBut(&w, t, 0)
 		pad := 0.35 * uu
 		pw, ph := float32(t.W())-2*pad, float32(t.H())-2*pad-uu

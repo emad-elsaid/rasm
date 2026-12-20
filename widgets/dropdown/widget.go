@@ -98,7 +98,7 @@ func (n *Dropdown) Draw(rd *rasm.Renderer) {
 	if picker.OwnsPopup(&n.Base) {
 		st |= rasm.STSelect
 	}
-	w := rasm.WidgetState(&rd.Theme.Menu, st)
+	w := rd.WidgetState(&rd.Theme.Menu, st)
 	rd.WidgetMenubut(&w, &r, st, n.Corners)
 	i := int(n.Value)
 	if n.IconOnly {

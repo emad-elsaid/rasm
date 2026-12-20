@@ -12,9 +12,10 @@ import (
 
 // Renderer holds one context's raster, clip stack and text settings for a frame.
 type Renderer struct {
-	R     *gpu.Raster
-	Ctx   *Context // the context drawing, for image waiters
-	Theme *Theme   // this context's theme
+	R        *gpu.Raster
+	Ctx      *Context // the context drawing, for image waiters
+	Theme    *Theme   // this context's theme
+	painting *Base
 
 	Clip [4]int // current clip (x0, y0, x1, y1)
 

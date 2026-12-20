@@ -136,6 +136,7 @@ type Base struct {
 	handler  *handler
 	frame    *frameState
 	detached *anim.Player
+	visuals  *paintTracks
 
 	X, Y, W, H                  int
 	Shown                       Rect // where the last layout put it (empty: not shown)

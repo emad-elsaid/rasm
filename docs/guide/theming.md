@@ -131,6 +131,17 @@ button.New("Mesh", button.Opt{Icon: icons.MeshData})
 
 ## Animations
 
+Both presets use `Theme.Motion` for built-in control transitions. Durations
+are `time.Duration` values. Press takes 60 ms, hover 100 ms, colors including
+focus and disabled states 120 ms, and selection 180 ms. These ease out.
+Set a duration to zero to snap that role.
+`theme.DefaultMotion()` returns a fresh set of these defaults.
+
+Paint transitions start on the first draw after a change and request frames
+only while visible and in progress. `anim.SetReducedMotion(true)` and the
+`noanim` build tag snap built-in transitions to their targets.
+See [plugin paint helpers](plugins.md#shared-options-and-motion).
+
 ```go
 rasm.SetAnimations(false)
 rasm.SetAnimations(true)

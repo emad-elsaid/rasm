@@ -126,14 +126,22 @@ func (s *contextPopup) forget(ctx *Context, subtree *Base) {
 }
 
 type contextAnimation struct {
-	Anim      []*Base
-	AnimStart []time.Duration
-	AnimFrom  []float32
-	AnimT     time.Duration
-	clock     func() time.Duration
+	painting               map[*Base]Rect
+	paintTime, clockOffset time.Duration
+	Anim                   []*Base
+	AnimStart              []time.Duration
+	AnimFrom               []float32
+	AnimT                  time.Duration
+	clock                  func() time.Duration
 }
 
 func (s *contextAnimation) forget(subtree *Base) {
+	for n := range s.painting {
+		if n.IsWithin(subtree) {
+			delete(s.painting, n)
+		}
+	}
+
 	for i := len(s.Anim) - 1; i >= 0; i-- {
 		if !s.Anim[i].IsWithin(subtree) {
 			continue
@@ -150,6 +158,7 @@ func (s *contextAnimation) forget(subtree *Base) {
 }
 
 func (s *contextAnimation) clear() {
+	s.painting = nil
 	s.Anim, s.AnimStart, s.AnimFrom = nil, nil, nil
 	s.AnimT = 0
 }

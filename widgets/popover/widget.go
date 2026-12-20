@@ -95,7 +95,7 @@ func (n *Popover) DrawTree(rd *rasm.Renderer) {
 	if picker.OwnsPopup(&n.Base) {
 		st |= rasm.STSelect
 	}
-	w := rasm.WidgetState(&rd.Theme.Menu, st)
+	w := rd.WidgetState(&rd.Theme.Menu, st)
 	rd.WidgetMenubut(&w, &r, st, n.Corners)
 	rd.TextIcon(r, n.Text, n.Icon, w.Text, rasm.AlignLeft, n.Enabled())
 }

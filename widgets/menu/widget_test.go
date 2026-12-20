@@ -5,6 +5,7 @@ package menu
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
@@ -119,6 +120,8 @@ func TestOpenMenu(t *testing.T) {
 
 	t.Run("MenuHoverChangesPixels", func(t *testing.T) {
 		ctx, root := menutest.MenuRig(t)
+		var now time.Duration
+		ctx.SetAnimationClock(func() time.Duration { return now })
 		menu := OpenMenu(ctx, root, []rasm.MenuItem{
 			{Text: "One", Enabled: 1},
 			{Text: "Two", Enabled: 1},
@@ -135,6 +138,9 @@ func TestOpenMenu(t *testing.T) {
 		rasm.Invalidate(menu)
 		ctx.FullDirty = true
 		_, drawErr = ctx.Render(r, 400, 300, true)
+		require.NoError(t, drawErr)
+		now += 100 * time.Millisecond
+		_, drawErr = ctx.Render(r, 400, 300, false)
 		require.NoError(t, drawErr)
 		require.NotEqual(t, before, menutest.Pixel(r, x, y), "the hovered row is filled")
 	})

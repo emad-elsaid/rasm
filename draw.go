@@ -156,7 +156,7 @@ func widgetColorDisabled(w *WCol) {
 	w.TextSel[3] = uint8(float32(w.TextSel[3]) * f)
 }
 
-// WidgetState returns a copy of the theme colors adjusted for the widget state.
+// WidgetState returns state colors immediately without animation; use [Renderer.WidgetState] when drawing a widget.
 func WidgetState(theme *WCol, state int) WCol {
 	w := *theme
 	if state&STDisabled != 0 {
@@ -649,6 +649,27 @@ func (rd *Renderer) WidgetMenuItemBut(w *WCol, rect *Rect) {
 func (rd *Renderer) WidgetListItemBut(w *WCol, rect Rect, state int) {
 	wtb := rd.newWidgetBase()
 	roundBoxEdges(rd, &wtb, CnrAll, rect, rd.WidgetRadius(w))
+	listHover(w, state)
+	rd.widgetbaseDraw(&wtb, w)
+}
+
+// ListItem paints a transitioning row and returns its current text color.
+func (rd *Renderer) ListItem(key any, rect Rect, state int) [4]uint8 {
+	w := WidgetState(&rd.Theme.ListItem, state&STSelect)
+	listHover(&w, state)
+	if state&STSelect != 0 {
+		w.Text = w.TextSel
+	}
+	if state&STDisabled != 0 {
+		w.Text[3] /= 2
+	}
+	w = rd.ItemState(key, w, state)
+	rd.WidgetListItemBut(&w, rect, 0)
+
+	return w.Text
+}
+
+func listHover(w *WCol, state int) {
 	if state&STHover != 0 {
 		colorBlendV3V3((*[3]uint8)(w.Inner[:3]), (*[3]uint8)(w.Text[:3]), 0.2)
 		if state&STSelect != 0 {
@@ -657,7 +678,6 @@ func (rd *Renderer) WidgetListItemBut(w *WCol, rect Rect, state int) {
 			w.Inner[3] = 20
 		}
 	}
-	rd.widgetbaseDraw(&wtb, w)
 }
 
 // WidgetBox draws a box using the theme fill unless color supplies a nontransparent override.

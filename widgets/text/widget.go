@@ -159,7 +159,7 @@ func (w *Text) Draw(rd *rasm.Renderer) {
 	if editing {
 		st = rasm.STSelect | rasm.STTextInput
 	}
-	colors := rasm.WidgetState(&rd.Theme.Textfield, st)
+	colors := rd.WidgetState(&rd.Theme.Textfield, st)
 	rd.WidgetTextbut(&colors, r, st, w.Corners)
 	if w.Icon != nil {
 		ic := colors.Text

@@ -267,6 +267,7 @@ func (n *Tabs) Draw(rd *rasm.Renderer) {
 			if i == n.Hot {
 				rasm.WidgetActiveColor(&w)
 			}
+			w = rd.ItemState(i, w, rasm.Btoi(i == n.Hot)*rasm.STHover)
 			c = rasm.RGBA(w.Inner)
 		}
 		h := th - 2
@@ -275,11 +276,12 @@ func (n *Tabs) Draw(rd *rasm.Renderer) {
 		}
 		rd.RoundBox(float32(tx), float32(n.Y+2), float32(tw), float32(h), rad, rasm.CnrTL|rasm.CnrTR, c)
 		tr := rasm.R(tx, n.Y+2, tw, th-2)
-		col := rd.Theme.Tab.Text
+		style := rd.Theme.Tab
 		if active {
-			col = rd.Theme.Tab.TextSel
+			style.Text = style.TextSel
 		}
-		rd.TextIn(tr, s, col, rasm.AlignCenter, false)
+		style = rd.ItemState(-1-i, style, rasm.Btoi(active)*rasm.STSelect)
+		rd.TextIn(tr, s, style.Text, rasm.AlignCenter, false)
 	}
 	if ov {
 		off, mx, cw := tabsOff(rd, n), max(0, tabsTotal(rd, n)-n.W), tabChevronW(n)

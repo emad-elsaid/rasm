@@ -39,7 +39,7 @@ func (b *Radio) Draw(rd *rasm.Renderer) {
 	if b.Value != 0 {
 		st |= rasm.STSelect
 	}
-	w := rasm.WidgetState(&rd.Theme.Option, st)
+	w := rd.WidgetState(&rd.Theme.Option, st)
 	w.Roundness = 0.5 // round option box
 	box := r
 	rd.WidgetOptionbut(&w, &box, st&^rasm.STSelect) // no checkmark: a dot instead

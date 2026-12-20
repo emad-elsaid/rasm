@@ -140,7 +140,7 @@ func (w *Swatch) Draw(rd *rasm.Renderer) {
 	}
 	r := rasm.R(w.X+lw, w.Y, w.W-lw, w.H)
 	st := rasm.StateOf(w)
-	col := rasm.WidgetState(&rd.Theme.Regular, st)
+	col := rd.WidgetState(&rd.Theme.Regular, st)
 	// Show opaque color on the left and apply alpha on the right.
 	opaque := [4]float32{w.Color[0], w.Color[1], w.Color[2], 1}
 	rd.WidgetSwatch(&col, r, st, w.Corners, opaque)

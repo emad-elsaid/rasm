@@ -222,12 +222,9 @@ func (n *Scroll) DrawTree(rd *rasm.Renderer) {
 	if scrollLaneW(rd, n) > 0 {
 		ty, th := scrollThumb(rd, n)
 		bw := BarWidth(rd)
-		w := rd.Theme.Scroll
+		w := rd.WidgetState(&rd.Theme.Scroll, rasm.StateOf(n))
 		track := rasm.R(n.X+n.W-bw*3/4, n.Y, bw/2, n.H)
 		slider := rasm.R(track.Xmin, int(ty)+1, bw/2, int(th)-2)
-		if n.Hovered() {
-			rasm.WidgetActiveColor(&w)
-		}
 		rd.WidgetScroll(&w, track, slider, n.Pressed())
 	}
 }

@@ -191,16 +191,19 @@ func fbDrawName(rd *rasm.Renderer, rect rasm.Rect, s string, col [4]uint8) {
 	rd.TextInPad(rect, buf, col, rasm.AlignLeft, false, 0)
 }
 
-func fbDrawTileBackground(rd *rasm.Renderer, r rasm.Rect, selected, highlighted bool) {
+func fbDrawTileBackground(rd *rasm.Renderer, r rasm.Rect, i int, selected, highlighted bool) [4]uint8 {
 	w := rd.Theme.ListItem
-	bg, outline := w.Inner, w.Outline
+	state := 0
 	if selected {
-		bg, outline = w.InnerSel, w.OutlineSel
+		w.Inner, w.Outline, w.Text = w.InnerSel, w.OutlineSel, w.TextSel
+		state |= rasm.STSelect
 	}
-	bgF, outlineF := rasm.RGBA(bg), rasm.RGBA(outline)
 	if highlighted { // hover: at least 10%
-		bgF[3] = min(bgF[3]+0.1, 1.0)
+		state |= rasm.STHover
+		w.Inner[3] = min(229, w.Inner[3]) + 26
 	}
+	w = rd.ItemState(i, w, state)
+	bgF, outlineF := rasm.RGBA(w.Inner), rasm.RGBA(w.Outline)
 	rad := w.Roundness * float32(rd.Unit())
 	if outlineF[3] > 0 {
 		rd.RoundBox(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()), rad, rasm.CnrAll, outlineF)
@@ -213,6 +216,8 @@ func fbDrawTileBackground(rd *rasm.Renderer, r rasm.Rect, selected, highlighted 
 		rd.RoundBox(float32(r.Xmin+in), float32(r.Ymin+in), float32(r.W()-2*in), float32(r.H()-2*in),
 			max(0, rad-float32(in)), rasm.CnrAll, bgF)
 	}
+
+	return w.Text
 }
 
 // fbDrawBackground shades alternating rows.
@@ -233,8 +238,9 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 	filemodel.EntryDetails(f, e)
 	editing := n.Edit != nil && i == n.RenameRow
 	padx := int(0.1 * float32(rd.Unit()))
+	var col [4]uint8
 	if !editing {
-		fbDrawTileBackground(rd, t, e.Sel, n.Hovered() && i == n.Hot)
+		col = fbDrawTileBackground(rd, t, i, e.Sel, n.Hovered() && i == n.Hot)
 	}
 	alpha := float32(1)
 	if e.Hidden {
@@ -251,10 +257,6 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 		rd.WidgetTextbut(&field, tr, state, rasm.CnrAll)
 		rd.TeDraw(n.Edit, &tr, field.Text)
 	} else {
-		col := rd.Theme.ListItem.Text
-		if e.Sel {
-			col = rd.Theme.ListItem.TextSel
-		}
 		fbDrawName(rd, tr, e.Name, col)
 	}
 	var details [fbColNum]string

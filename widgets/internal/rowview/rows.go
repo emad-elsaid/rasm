@@ -291,18 +291,13 @@ func (w *State) Draw(rd *rasm.Renderer) {
 		if i == w.Hot && w.Hovered() {
 			st |= rasm.STHover
 		}
-		style := rasm.WidgetState(&rd.Theme.ListItem, st&rasm.STSelect)
-		rd.WidgetListItemBut(&style, row, st)
+		if !w.Enabled() {
+			st |= rasm.STDisabled
+		}
+		tc := rd.ListItem(i, row, st)
 		if w.Edit != nil && i == w.RenameRow {
 			rd.TeDraw(w.Edit, &row, rd.Theme.ListItem.Text)
 		} else {
-			tc := rd.Theme.ListItem.Text
-			if st&rasm.STSelect != 0 {
-				tc = rd.Theme.ListItem.TextSel
-			}
-			if !w.Enabled() {
-				tc[3] /= 2
-			}
 			ops.DrawRow(rd, i, row, tc)
 		}
 	}

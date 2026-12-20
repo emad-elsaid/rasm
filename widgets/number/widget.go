@@ -405,7 +405,7 @@ func (w *Number) Draw(rd *rasm.Renderer) {
 			st |= rasm.STHoverRight
 		}
 	}
-	colors := rasm.WidgetState(&rd.Theme.Num, st)
+	colors := rd.WidgetState(&rd.Theme.Num, st)
 	rd.WidgetNumbut(&colors, &r, st, w.Corners)
 	w.drawTexts(rd, r, colors.Text)
 }
@@ -511,7 +511,7 @@ func (w *Number) isSlider() bool {
 func (w *Number) drawSlider(rd *rasm.Renderer) {
 	r := rasm.NodeRect(w)
 	st := rasm.StateOf(w)
-	colors := rasm.WidgetState(&rd.Theme.Numslider, st)
+	colors := rd.WidgetState(&rd.Theme.Numslider, st)
 	span := w.Vmax - w.Vmin
 	if span == 0 {
 		span = 1
@@ -685,7 +685,7 @@ func (w *Number) drawTexts(rd *rasm.Renderer, r rasm.Rect, color [4]uint8) {
 
 func (w *Number) drawEditing(rd *rasm.Renderer) {
 	r := rasm.NodeRect(w)
-	colors := rasm.WidgetState(&rd.Theme.Textfield, rasm.STSelect|rasm.STTextInput)
+	colors := rd.WidgetState(&rd.Theme.Textfield, rasm.STSelect|rasm.STTextInput)
 	rd.WidgetTextbut(&colors, r, rasm.STSelect, w.Corners)
 	rd.TeDraw(w.Edit, &r, colors.Text)
 }

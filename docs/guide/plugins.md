@@ -170,6 +170,22 @@ pixel without editing `rasm`.
 and `Transition` on the node. A plugin that embeds `rasm.Opt` should call it
 instead of duplicating the field mapping.
 
+Inside `Draw` or `DrawTree`, use the renderer's state helper for automatic
+interaction colors. Use `rasm.WidgetState` for immediate colors.
+
+```go
+state := rasm.StateOf(w)
+colors := rd.WidgetState(&rd.Theme.Regular, state)
+rd.R.Circle(x, centerY, radius, 0, rasm.RGBA(colors.Text))
+```
+
+`WidgetState` owns one palette per widget. For repeated parts, call
+`rd.ItemState(key, resolvedColors, state)` or `rd.ListItem(key, rect, state)`.
+Keys must be comparable, stable and unique within the widget for each
+palette. Prefer item identity when rows move. The first
+paint samples the target directly. Invalidate after changing state; each
+subsequent target change starts from the current interpolated value.
+
 ## Render and surface seams
 
 `gpu.Sink` is the renderer contract. `gpu.SoftwareBackend` and

@@ -98,12 +98,16 @@ func (n *Menubutton) Draw(rd *rasm.Renderer) {
 		st = rasm.STHover
 	}
 	w := rd.Theme.Pulldown
-	rd.WidgetPulldownbut(&w, r, st, rasm.CnrAll)
-	color := w.Text
-	if open || st&rasm.STHover != 0 {
-		color = w.TextSel
+	if st != 0 {
+		w.Inner, w.Text = w.InnerSel, w.TextSel
+	} else {
+		w.Inner[3], w.Outline[3] = 0, 0
 	}
-	rd.TextIcon(r, n.Text, n.Icon, color, rasm.AlignCenter, n.Enabled())
+	w = rd.ItemState(nil, w, st)
+	if w.Inner[3] != 0 || w.Outline[3] != 0 {
+		rd.WidgetBut(&w, r, st, rasm.CnrAll)
+	}
+	rd.TextIcon(r, n.Text, n.Icon, w.Text, rasm.AlignCenter, n.Enabled())
 }
 
 // SetMenuItems replaces the owned menu specification with a copy.

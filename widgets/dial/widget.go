@@ -181,7 +181,7 @@ func (*Dial) Measure(rd *rasm.Renderer) (int, int) {
 
 // Draw paints a graduated arc, a radial needle and the numeric readout.
 func (w *Dial) Draw(rd *rasm.Renderer) {
-	c := rasm.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
+	c := rd.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
 	x, y, r := w.geometry(rd)
 	cx, cy, rad := float32(x), float32(y), float32(r)
 	rd.R.Circle(cx, cy, rad*.78, 0, rasm.RGBA(c.Inner))

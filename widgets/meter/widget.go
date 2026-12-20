@@ -137,7 +137,7 @@ func (w *Meter) Draw(rd *rasm.Renderer) {
 	if !w.Enabled() {
 		st = rasm.STDisabled
 	}
-	col := rasm.WidgetState(&rd.Theme.Progress, st)
+	col := rd.WidgetState(&rd.Theme.Progress, st)
 	span := w.Vmax - w.Vmin
 	f := float32(0)
 	if span > 0 {

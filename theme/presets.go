@@ -6,6 +6,7 @@ package theme
 
 // DarkTheme is Blender's "dark" preset.
 var DarkTheme = Theme{
+	Motion: DefaultMotion(),
 	Regular: WCol{
 		Outline:    [4]uint8{61, 61, 61, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
@@ -300,6 +301,7 @@ var DarkTheme = Theme{
 
 // LightTheme is Blender's "light" preset.
 var LightTheme = Theme{
+	Motion: DefaultMotion(),
 	Regular: WCol{
 		Outline:    [4]uint8{77, 77, 77, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},

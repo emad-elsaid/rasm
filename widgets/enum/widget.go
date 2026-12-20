@@ -155,7 +155,7 @@ func (n *Enum) Draw(rd *rasm.Renderer) {
 		if vertical && i != last {
 			st |= rasm.STAlignDown
 		}
-		w := rasm.WidgetState(&rd.Theme.Radio, st)
+		w := rd.ItemState(i, rasm.WidgetState(&rd.Theme.Radio, st), st)
 		rd.WidgetBut(&w, s, st, corners)
 		label := labels[i]
 		if n.IconOnly {

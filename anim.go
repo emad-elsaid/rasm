@@ -69,6 +69,8 @@ func (ctx *Context) SetAnimationClock(now func() time.Duration) {
 	newNow := ctx.animationNow()
 
 	delta := newNow - oldNow
+
+	ctx.clockOffset += delta
 	for i := range ctx.AnimStart {
 		ctx.AnimStart[i] += delta
 	}
@@ -141,10 +143,16 @@ func (ctx *Context) AnimBegin(widget Widget) {
 
 // Use square-root easing unless the widget specifies a duration for linear playback.
 func (ctx *Context) animStep() {
+	now := ctx.animationNow()
+
+	ctx.paintTime = now - ctx.clockOffset
+	for n, bounds := range ctx.painting {
+		ctx.add(ctx, bounds)
+		delete(ctx.painting, n)
+	}
 	if len(ctx.Anim) == 0 {
 		return
 	}
-	now := ctx.animationNow()
 
 	ctx.AnimT = now
 	for i := len(ctx.Anim) - 1; i >= 0; i-- {
@@ -188,7 +196,7 @@ func pickTime(t time.Duration) time.Duration {
 
 // Animating reports whether transitions, widget frames, flings or local playback need another frame.
 func (ctx *Context) Animating() bool {
-	return len(ctx.Anim) > 0 || ctx.framesPending() || ctx.touchAnimating() ||
+	return len(ctx.painting) > 0 || len(ctx.Anim) > 0 || ctx.framesPending() || ctx.touchAnimating() ||
 		(ctx.Playback != nil && !ctx.Playback.HostClock() && ctx.Playback.Active())
 }
 
@@ -212,6 +220,7 @@ func (n *Base) AnimationPlayer() *anim.Player {
 }
 
 func (ctx *Context) mountMotions(n *Base) {
+	n.visuals = nil
 	if n.detached != nil && ctx.Playback != nil {
 		ctx.Playback.Adopt(n.detached)
 		n.detached = nil

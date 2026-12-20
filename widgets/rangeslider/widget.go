@@ -234,7 +234,7 @@ func (*RangeSlider) Measure(rd *rasm.Renderer) (int, int) {
 
 // Draw paints the selected interval and rings the active thumb.
 func (w *RangeSlider) Draw(rd *rasm.Renderer) {
-	c := rasm.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
+	c := rd.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
 	r := rasm.NodeRect(w)
 	r.Ymax -= w.H / 2
 	value := w.Display()

@@ -21,22 +21,24 @@ func TestAttach(t *testing.T) {
 	clicks := 0
 	b := button.New("Pick", button.Opt{OnClick: func() { clicks++ }})
 	ctx := coretest.Bind(column.New(column.Opt{}, b))
+	ctx.SetAnimationClock(func() time.Duration { return 0 })
 	defer ctx.Free()
-	r := gpu.NewRaster(200, 100)
-	i := Attach(ctx)
+	r, i := gpu.NewRaster(200, 100), Attach(ctx)
 	defer i.Close()
 	i.Strict = true
 	_, drawErr := ctx.Render(r, 200, 100, true)
 	require.NoError(t, drawErr)
-	require.Equal(t, 20000, i.Last.Pixels)
-	require.Positive(t, i.Last.Layouts)
-	require.Positive(t, i.Last.Draws)
+	t.Run("initial frame metrics", func(t *testing.T) {
+		require.Equal(t, 20000, i.Last.Pixels)
+		require.Positive(t, i.Last.Layouts)
+		require.Positive(t, i.Last.Draws)
+	})
+
 	panel, dst := coretest.Bind(i.Panel), gpu.NewRaster(1040, 720)
 	defer panel.Free()
 	_, drawErr = panel.Render(dst, 1040, 720, true)
 	require.NoError(t, drawErr)
-	x, y := b.X+b.W/2, b.Y+b.H/2
-	before := slices.Clone(r.Pixels())
+	x, y, before := b.X+b.W/2, b.Y+b.H/2, slices.Clone(r.Pixels())
 	t.Run("undo follows edited target", func(t *testing.T) {
 		b.SetWeight(2)
 		ctx.Root.SetWeight(5)
@@ -331,6 +333,11 @@ func TestAttach(t *testing.T) {
 		require.NoError(t, drawErr)
 	})
 	t.Run("idle frame and detach", func(t *testing.T) {
+		now := time.Second
+		ctx.SetAnimationClock(func() time.Duration { return now })
+		now += time.Second
+		_, err := ctx.Render(r, 200, 100, false)
+		require.NoError(t, err)
 		_, drawErr := ctx.Render(r, 200, 100, false)
 		require.NoError(t, drawErr)
 		require.Zero(t, i.Last.Draws)

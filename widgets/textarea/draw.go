@@ -137,7 +137,7 @@ func (w *Textarea) Draw(rd *rasm.Renderer) {
 	focused := ctx != nil && ctx.Focus == &w.Base
 	r := rasm.NodeRect(w)
 	st := taDrawState(w, focused)
-	colors := rasm.WidgetState(&rd.Theme.Textfield, st)
+	colors := rd.WidgetState(&rd.Theme.Textfield, st)
 	rd.WidgetTextbut(&colors, r, st, w.Corners)
 
 	top := w.Y + taIns(w, 0)

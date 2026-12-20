@@ -89,7 +89,7 @@ func (b *Button) Draw(rd *rasm.Renderer) {
 	if b.Pressed() {
 		st = (st &^ rasm.STHover) | rasm.STSelect
 	}
-	w := rasm.WidgetState(&rd.Theme.Regular, st)
+	w := rd.WidgetState(&rd.Theme.Regular, st)
 	if b.Emboss {
 		rd.WidgetBut(&w, r, st, b.Corners)
 	}
@@ -98,13 +98,7 @@ func (b *Button) Draw(rd *rasm.Renderer) {
 
 		return
 	}
-	col := rd.Theme.Text
-	if b.Emboss {
-		col = w.Text
-	} else if !b.Enabled() {
-		col[3] /= 2
-	}
-	rd.TextIcon(r, b.Text, b.Icon, col, rasm.AlignCenter, b.Enabled())
+	rd.TextIcon(r, b.Text, b.Icon, w.Text, rasm.AlignCenter, b.Enabled())
 }
 
 // WidgetInfo identifies a clickable button without a value.

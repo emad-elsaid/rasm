@@ -2,6 +2,30 @@
 
 package theme
 
+import "time"
+
+// Transition eases out unless Smooth requests ease-in-out; nonpositive durations snap.
+type Transition struct {
+	Duration time.Duration
+	Smooth   bool
+}
+
+// Motion groups the interaction timings of a theme.
+type Motion struct {
+	Press, Hover, Color, Selection Transition
+}
+
+// DefaultMotion returns the shared control timings for both presets.
+func DefaultMotion() Motion {
+	return Motion{
+		Press: Transition{Duration: 60 * time.Millisecond},
+		Hover: Transition{Duration: 100 * time.Millisecond},
+		Color: Transition{Duration: 120 * time.Millisecond},
+
+		Selection: Transition{Duration: 180 * time.Millisecond},
+	}
+}
+
 // WCol defines widget colors, shading and border styles.
 type WCol struct {
 	Outline, OutlineSel, Inner, InnerSel, Item, Text, TextSel [4]uint8
@@ -17,6 +41,7 @@ type WCol struct {
 
 // Theme defines widget styles and interface colors.
 type Theme struct {
+	Motion Motion
 	Regular, Tool, Toggle, Radio, Option, Textfield, Num, Numslider, Menu,
 	Pulldown, MenuBack, MenuItem, ListItem, Box, Scroll, Progress, Tooltip,
 	Tab, PieMenu, Curve WCol

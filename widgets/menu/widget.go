@@ -560,8 +560,12 @@ func menuDrawRows(rd *rasm.Renderer, n *Menu, items []rasm.MenuItem, current str
 		}
 
 		w := rasm.WidgetStateMenuItem(mi, st)
+		if st&(rasm.STHover|rasm.STActiveDefault) == 0 {
+			w.Inner[3], w.Outline[3] = 0, 0
+		}
+		w = rd.ItemState(i, w, st)
 		wr := row
-		if st&(rasm.STHover|rasm.STActiveDefault) != 0 {
+		if w.Inner[3] != 0 || w.Outline[3] != 0 {
 			rd.WidgetMenuItemBut(&w, &wr)
 		}
 

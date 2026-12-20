@@ -316,12 +316,12 @@ func (n *Sidebar) Draw(rd *rasm.Renderer) {
 
 	for i, r := range rects {
 		active := i == rasm.ClampI(n.Current, 0, len(rects)-1)
-		fill := rasm.RGBA(rd.Theme.Tab.Inner)
-		line := rasm.RGBA(rd.Theme.Tab.Outline)
+		style := rd.Theme.Tab
 		if active {
-			fill = rasm.RGBA(rd.Theme.Tab.InnerSel)
-			line = rasm.RGBA(rd.Theme.Tab.OutlineSel)
+			style.Inner, style.Outline, style.Text = style.InnerSel, style.OutlineSel, style.TextSel
 		}
+		style = rd.ItemState(i, style, rasm.Btoi(active)*rasm.STSelect)
+		fill, line := rasm.RGBA(style.Inner), rasm.RGBA(style.Outline)
 		x, y, w, h := r.Xmin, r.Ymin, r.W(), r.H()
 		rd.R.WidgetBase(&gpu.WidgetBase{
 			Rect: [4]float32{float32(x), float32(y), float32(w), float32(h)},
@@ -342,11 +342,7 @@ func (n *Sidebar) Draw(rd *rasm.Renderer) {
 		bx := float32(x + vOfs - sizeOfs)
 		by := float32(y + padText)
 		textRotated(rd, bx-1, by, cats[i], black)
-		if active {
-			textRotated(rd, bx, by, cats[i], rd.Theme.Tab.TextSel)
-		} else {
-			textRotated(rd, bx, by, cats[i], rd.Theme.Tab.Text)
-		}
+		textRotated(rd, bx, by, cats[i], style.Text)
 	}
 }
 

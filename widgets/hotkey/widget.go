@@ -152,7 +152,7 @@ func (w *Hotkey) Draw(rd *rasm.Renderer) {
 	if capturing {
 		st |= rasm.STSelect
 	}
-	colors := rasm.WidgetState(&rd.Theme.Regular, st)
+	colors := rd.WidgetState(&rd.Theme.Regular, st)
 	rd.WidgetBut(&colors, r, st, w.Corners)
 	v := "None"
 	if capturing {
