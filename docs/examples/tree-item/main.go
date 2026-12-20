@@ -5,6 +5,7 @@ package main
 
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/tree"
 )
 
@@ -16,9 +17,9 @@ func main() {
 	}
 	// #region tree-item
 	root := tree.Item(
-		"Scene", tree.TreeItemOpts{Icon: "SCENE_DATA"},
+		"Scene", tree.TreeItemOpts{Icon: icons.SceneData},
 		tree.Item("Cube", tree.TreeItemOpts{
-			Icon:    "MESH_CUBE",
+			Icon:    icons.MeshCube,
 			Data:    "cube",
 			Toggles: map[string]bool{"hide": true},
 		}),
@@ -35,11 +36,11 @@ func alternate() {
 	// #region tree-item-alternate
 	root := tree.Item(
 		"Assets", tree.TreeItemOpts{
-			Icon:     "FILE_FOLDER",
+			Icon:     icons.FileFolder,
 			Expanded: new(false),
 		},
 		tree.Item("Texture", tree.TreeItemOpts{
-			Icon:    "IMAGE_DATA",
+			Icon:    icons.ImageData,
 			Data:    "texture.png",
 			Toggles: map[string]bool{"hide": false},
 		}),

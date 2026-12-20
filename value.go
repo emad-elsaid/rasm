@@ -2,7 +2,11 @@
 
 package rasm
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/emad-elsaid/rasm/icons"
+)
 
 func valueCopy(n *Base) {
 	if provider, ok := n.Widget.(TextProvider); ok {
@@ -38,16 +42,16 @@ func ValueContextItems(widget Widget) []MenuItem {
 
 	return []MenuItem{
 		{
-			Text: "Copy Value", Icon: IconsLookup("COPYDOWN"), Shortcut: "Ctrl C", Checked: -1, Enabled: 1,
+			Text: "Copy Value", Icon: icons.Copydown, Shortcut: "Ctrl C", Checked: -1, Enabled: 1,
 			Fn: func(any) { valueCopy(n) },
 		},
 		{
-			Text: "Paste Value", Icon: IconsLookup("PASTEDOWN"), Shortcut: "Ctrl V", Checked: -1, Enabled: 1,
+			Text: "Paste Value", Icon: icons.Pastedown, Shortcut: "Ctrl V", Checked: -1, Enabled: 1,
 			Fn: func(any) { valuePaste(n) },
 		},
 		{Text: "-"},
 		{
-			Text: "Reset to Default Value", Icon: IconsLookup("LOOP_BACK"), Shortcut: "Backspace",
+			Text: "Reset to Default Value", Icon: icons.LoopBack, Shortcut: "Backspace",
 			Checked: -1, Enabled: 1, Fn: func(any) { valueReset(n) },
 		},
 	}

@@ -65,7 +65,7 @@ func requireSelection(t *testing.T, f *filemodel.Browser, count, last int) {
 	require.Equal(t, last, gotLast)
 }
 
-func TestFileIconName(t *testing.T) {
+func TestFileIcon(t *testing.T) {
 	cases := []struct{ name, want string }{
 		{"README", "FILE_BLANK"},
 		{"script.py", "FILE_SCRIPT"},
@@ -82,7 +82,7 @@ func TestFileIconName(t *testing.T) {
 		{"scene.BLEND1", "FILE_BLANK"},
 	}
 	for _, c := range cases {
-		require.Equal(t, c.want, filemodel.FileIconName(c.name), c.name)
+		require.Equal(t, c.want, filemodel.FileIcon(c.name).Name(), c.name)
 	}
 }
 

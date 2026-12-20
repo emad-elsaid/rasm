@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/internal/rowview"
 	"github.com/stretchr/testify/require"
@@ -113,9 +114,9 @@ func TestNew(t *testing.T) {
 	t.Run("ListItemIcons", func(t *testing.T) {
 		// A list without a row-icon callback keeps its shared item icons.
 		list := New(nil, 0, Opt{})
-		list.SetIconNames([]string{"A", "A"})
-		require.Equal(t, 2, list.IconNameCount())
-		require.Equal(t, rasm.IconsLookup("A"), list.ItemIcon(0))
+		list.SetIcons([]*icons.Icon{icons.Add, icons.Add})
+		require.Equal(t, 2, len(list.ItemIcons))
+		require.Equal(t, icons.Add, list.ItemIcon(0))
 	})
 
 	t.Run("OwnedListProperties", func(t *testing.T) {
@@ -192,7 +193,7 @@ func TestListScroll(t *testing.T) {
 		name := ""
 		lv := New([]string{"One", "Two"}, 1, Opt{
 			Rows:     3,
-			Icons:    []string{"FILE", "FOLDER"},
+			Icons:    []*icons.Icon{icons.File, icons.FileFolder},
 			OnChange: func(i int) { changed = i },
 			OnRename: func(i int, text string) { renamed, name = i, text },
 		})
@@ -200,7 +201,7 @@ func TestListScroll(t *testing.T) {
 		require.Equal(t, "list", lv.Type())
 		require.Equal(t, []string{"One", "Two"}, lv.Items)
 		require.Equal(t, 3, lv.Rows)
-		require.Equal(t, []string{"FILE", "FOLDER"}, lv.ItemIconsS)
+		require.Equal(t, []*icons.Icon{icons.File, icons.FileFolder}, lv.ItemIcons)
 		require.Equal(t, 1, int(lv.Value))
 		require.Zero(t, ListScroll(lv))
 		require.False(t, ListEditing(lv))
@@ -292,7 +293,7 @@ func TestList_SetMark(t *testing.T) {
 func TestListViewItems(t *testing.T) {
 	t.Run("ListViewHeaderClickAndRowIcons", func(t *testing.T) {
 		ctx, l := listRig(t, New(nil, 0, Opt{}), []string{"Alpha", "Beta"}, 220, 140)
-		l.ItemIcons = []int{rasm.IconsLookup("OBJECT_DATA"), 0}
+		l.ItemIcons = []*icons.Icon{icons.ObjectData, nil}
 		l.SetHeaders([]string{"Name", "Size"})
 		ctx.Layout()
 		var clicks []float64

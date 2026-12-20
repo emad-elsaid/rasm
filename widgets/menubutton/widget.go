@@ -24,8 +24,8 @@ func New(text string, items []menu.MenuItem, opt Opt) *Menubutton {
 	rasm.InitBase(button, &button.Caption, &button.LeadingIcon)
 	opt.Apply(button)
 	button.SetText(text)
-	if opt.Icon != "" {
-		button.SetIconName(opt.Icon)
+	if opt.Icon != nil {
+		button.SetIcon(opt.Icon)
 	}
 	button.SetMenuItems(items)
 

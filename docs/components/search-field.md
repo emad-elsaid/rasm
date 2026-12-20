@@ -9,7 +9,7 @@ A search-oriented single-line text field.
 | `value` | `string` | Initial query. |
 | `opt` | `search.Opt` | Optional search and shared widget settings. |
 | `Placeholder` | `string` | Hint text displayed when the query is empty. |
-| `Icon` | `string` | Leading icon name. |
+| `Icon` | `*icons.Icon` | Leading icon. |
 | `Live` | `bool` | Enables updates while typing. |
 | `OnChange` | `func(string)` | Called when the query changes. |
 | `Desc` | `string` | Shared tooltip description. |

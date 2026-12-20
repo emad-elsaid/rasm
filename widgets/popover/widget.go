@@ -26,8 +26,8 @@ func New(text string, opt Opt, children ...rasm.Widget) *Popover {
 	n.Add(body)
 	opt.Apply(n)
 	n.SetText(text)
-	if opt.Icon != "" {
-		n.SetIconName(opt.Icon)
+	if opt.Icon != nil {
+		n.SetIcon(opt.Icon)
 	}
 
 	for _, c := range children {

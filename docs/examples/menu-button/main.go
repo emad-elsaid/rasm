@@ -5,6 +5,7 @@ package main
 
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
 )
@@ -26,7 +27,7 @@ func main() {
 			},
 			{Text: "Redo", Disabled: true},
 		},
-		menubutton.Opt{Icon: "MENU"},
+		menubutton.Opt{Icon: icons.MenuPanel},
 	)
 	// #endregion menu-button
 	example.Show("Menu button", 420, 120, button)
@@ -46,7 +47,7 @@ func alternate() {
 				},
 			},
 		},
-		menubutton.Opt{Icon: "FILE"},
+		menubutton.Opt{Icon: icons.File},
 	)
 	// #endregion menu-button-alternate
 	example.Show("Menu button alternate", 420, 120, button)

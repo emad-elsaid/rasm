@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	canvasw "github.com/emad-elsaid/rasm/widgets/canvas"
@@ -66,11 +67,11 @@ func (d *demo) videoSection() rasm.Widget {
 	videoPanel := section("Video", "Use the buttons below the video to play, pause or seek.",
 		video,
 		fixedRow(
-			button.New("Play", button.Opt{Icon: "PLAY", OnClick: func() {
+			button.New("Play", button.Opt{Icon: icons.Play, OnClick: func() {
 				video.Video().Play()
 				d.flash("video state → %d", video.Video().State())
 			}}),
-			button.New("Pause", button.Opt{Icon: "PAUSE", Flat: true, OnClick: func() {
+			button.New("Pause", button.Opt{Icon: icons.Pause, Flat: true, OnClick: func() {
 				video.Video().Pause()
 				d.flash("video state → %d", video.Video().State())
 			}}),
@@ -212,20 +213,20 @@ func (d *demo) customPage() rasm.Widget {
 
 	drawPanel := canvasSection()
 
-	icons := []string{
-		"MESH_CUBE", "CAMERA_DATA", "LIGHT", "MATERIAL", "SCENE_DATA", "IMAGE_DATA",
-		"FILE_FOLDER", "PREFERENCES", "PLAY", "PAUSE", "CHECKMARK", "X",
+	marks := []*icons.Icon{
+		icons.MeshCube, icons.CameraData, icons.Light, icons.Material, icons.SceneData, icons.ImageData,
+		icons.FileFolder, icons.Preferences, icons.Play, icons.Pause, icons.Checkmark, icons.X,
 	}
 
-	chips := make([]rasm.Widget, 0, len(icons))
-	for _, name := range icons {
-		chips = append(chips, label.New(name, label.Opt{
+	chips := make([]rasm.Widget, 0, len(marks))
+	for _, name := range marks {
+		chips = append(chips, label.New(name.Name(), label.Opt{
 			Fixed: true,
 			Icon:  name,
 			Muted: true,
 		}))
 	}
-	iconPanel := section("Icons", "Blender icon names render in labels and buttons; unknown names stay blank.",
+	iconPanel := section("Icons", "Built-in icons in labels and buttons.",
 		grid.New(grid.Opt{Spacing: new(6), Columns: new(4)}, chips...),
 	)
 

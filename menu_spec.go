@@ -2,10 +2,12 @@
 
 package rasm
 
+import "github.com/emad-elsaid/rasm/icons"
+
 // MenuItem represents a menu command, separator or submenu.
 type MenuItem struct {
 	Text     string // "-" is a separator
-	Icon     int
+	Icon     *icons.Icon
 	Shortcut string
 	Checked  int // -1 none, 0/1 checkbox
 	Enabled  int

@@ -3,6 +3,8 @@
 
 package rasm
 
+import "github.com/emad-elsaid/rasm/icons"
+
 // ItemText returns the item at index i or an empty string outside the list.
 func (n *ChoiceItems) ItemText(i int) string {
 	if n == nil {
@@ -16,13 +18,13 @@ func (n *ChoiceItems) ItemText(i int) string {
 	return ""
 }
 
-// ItemIcon asks the widget for an item's icon or returns zero without a provider.
-func (n *ChoiceItems) ItemIcon(i int) int {
+// ItemIcon asks the widget for an item's icon or returns nil without a provider.
+func (n *ChoiceItems) ItemIcon(i int) *icons.Icon {
 	if n != nil {
 		if w, ok := n.owner.Widget.(ItemIconProvider); ok {
 			return w.ItemIconAt(i)
 		}
 	}
 
-	return 0
+	return nil
 }

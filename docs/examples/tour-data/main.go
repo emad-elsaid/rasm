@@ -6,6 +6,7 @@ package main
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/gridview"
 	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/panel"
@@ -15,12 +16,12 @@ import (
 
 func main() {
 	// #region tour-data
-	root := tree.Item("Scene", tree.TreeItemOpts{Icon: "SCENE_DATA"},
+	root := tree.Item("Scene", tree.TreeItemOpts{Icon: icons.SceneData},
 		tree.Item("Cube", tree.TreeItemOpts{
-			Icon:    "MESH_CUBE",
+			Icon:    icons.MeshCube,
 			Toggles: map[string]bool{"hide": true},
 		}),
-		tree.Item("Camera", tree.TreeItemOpts{Icon: "CAMERA_DATA"}),
+		tree.Item("Camera", tree.TreeItemOpts{Icon: icons.CameraData}),
 	)
 	tree := tree.New([]*tree.TreeItem{root}, tree.Opt{
 		Rows:    5,
@@ -28,10 +29,10 @@ func main() {
 	})
 	list := list.New([]string{"Cube", "Camera", "Light", "Mesh"}, 0, list.Opt{
 		Rows:  5,
-		Icons: []string{"MESH_CUBE", "CAMERA_DATA", "LIGHT", "MESH_DATA"},
+		Icons: []*icons.Icon{icons.MeshCube, icons.CameraData, icons.Light, icons.MeshData},
 	})
 	grid := gridview.New([]gridview.GridItem{
-		{Label: "Material", Icon: "MATERIAL"},
+		{Label: "Material", Icon: icons.Material},
 		{Label: "Red", Color: &rasm.Color{0.9, 0.2, 0.2, 1}},
 		{Label: "Green", Color: &rasm.Color{0.2, 0.9, 0.2, 1}},
 	}, 0, gridview.Opt{Tile: 3, Rows: 2})

@@ -6,6 +6,7 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/icons"
 )
 
 // WidgetKind selects the standalone widget drawing routine.
@@ -385,7 +386,7 @@ func (rd *Renderer) wdMenuItem(w *WidgetSpec, r Rect) Rect {
 	if check == 3 {
 		ac := wc.Text
 		ac[3] = uint8(float32(ac[3]) * 0.8)
-		rd.Icon(IconsLookup("RIGHTARROW"), float32(r.Xmax)-0.5*float32(rd.Unit()),
+		rd.Icon(icons.RightArrow, float32(r.Xmax)-0.5*float32(rd.Unit()),
 			float32(r.Ymin)+float32(r.H())*0.5, &ac, 1.0, 0.6*float32(rd.Unit()))
 	}
 
@@ -429,11 +430,11 @@ func (rd *Renderer) wdListItem(w *WidgetSpec, r Rect, st int) Rect {
 	tc = w.textColor(tc)
 
 	if disclosure && w.Aux[0] > 0 {
-		name := "DISCLOSURE_TRI_RIGHT"
+		name := icons.DisclosureTriRight
 		if w.State&WsOpen != 0 {
-			name = "DISCLOSURE_TRI_DOWN"
+			name = icons.DisclosureTriDown
 		}
-		rd.Icon(IconsLookup(name), w.Aux[0], float32(r.Ymin)+float32(r.H())*0.5, &tc, 0.8, 0)
+		rd.Icon(name, w.Aux[0], float32(r.Ymin)+float32(r.H())*0.5, &tc, 0.8, 0)
 	}
 	rd.wdTextAt(w, r, w.Text, tc, align)
 
@@ -520,10 +521,10 @@ func (rd *Renderer) wdPanelHeader(w *WidgetSpec, r Rect, st int) Rect {
 func (rd *Renderer) wdPanelArrow(w *WidgetSpec, r Rect) {
 	hh := float32(r.H())
 	isz := float32(rd.IconSize())
-	name := "RIGHTARROW"
+	name := icons.RightArrow
 	offset := float32(0.17)
 	if w.State&WsOpen != 0 {
-		name = "DOWNARROW_HLT"
+		name = icons.DownArrowHlt
 		offset = 0.14
 	}
 
@@ -532,7 +533,7 @@ func (rd *Renderer) wdPanelArrow(w *WidgetSpec, r Rect) {
 		alpha = 0.4
 	}
 	icy := float32(r.Ymin) + hh - hh*offset - isz*0.5
-	rd.Icon(IconsLookup(name), float32(r.Xmin)+hh*0.2+isz*0.5, icy, &rd.Theme.Text, alpha, 0)
+	rd.Icon(name, float32(r.Xmin)+hh*0.2+isz*0.5, icy, &rd.Theme.Text, alpha, 0)
 }
 
 func (rd *Renderer) wdSeparator(r Rect, st int) {

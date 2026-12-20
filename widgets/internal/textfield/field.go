@@ -3,7 +3,10 @@
 // Package textfield shares value editing and initialization across single-line fields.
 package textfield
 
-import "github.com/emad-elsaid/rasm"
+import (
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
+)
 
 // Field stores the label and editable value of a single-line field.
 type Field struct {
@@ -37,7 +40,7 @@ func (w *Field) Reset() {
 type Options struct {
 	rasm.Opt
 	Placeholder string
-	Icon        string
+	Icon        *icons.Icon
 	Live        bool
 	OnChange    func(value string)
 }

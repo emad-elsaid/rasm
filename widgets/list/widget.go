@@ -39,7 +39,7 @@ func New(items []string, value int, o Opt) *List {
 	widget.SetRows(rows)
 	widget.SetItems(items)
 	if len(o.Icons) > 0 {
-		widget.SetIconNames(o.Icons)
+		widget.SetIcons(o.Icons)
 	}
 	widget.SetValueInitial(float64(value))
 	if o.OnChange != nil || o.OnRename != nil {

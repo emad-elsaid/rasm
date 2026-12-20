@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/internal/menutest"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -116,10 +117,10 @@ func TestPopoverBody(t *testing.T) {
 
 	t.Run("PopoverButton", func(t *testing.T) {
 		label := label.New("inside", label.Opt{})
-		pop := New("Open", Opt{Icon: "FILE"}, label)
+		pop := New("Open", Opt{Icon: icons.File}, label)
 		require.Equal(t, "popover", pop.Type())
 		require.Equal(t, "Open", pop.Text)
-		require.Equal(t, rasm.IconsLookup("FILE"), pop.Icon)
+		require.Equal(t, icons.File, pop.Icon)
 		body := PopoverBody(pop)
 		require.NotNil(t, body)
 		require.Len(t, body.Kids, 1)

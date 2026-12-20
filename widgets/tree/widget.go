@@ -11,6 +11,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/internal/rowview"
 )
 
@@ -25,7 +26,7 @@ type Tree struct {
 type TreeItem struct {
 	Values      []string // extra columns
 	label       string
-	Icon        int
+	Icon        *icons.Icon
 	Expanded    bool
 	Marked      bool // multi-selection
 	Data        any
@@ -74,16 +75,16 @@ func New(roots []*TreeItem, o Opt) *Tree {
 	}
 	widget.SetRows(rows)
 
-	icons := make([]string, 0, 2*len(o.Columns))
+	marks := make([]*icons.Icon, 0, 2*len(o.Columns))
 	for _, c := range o.Columns {
 		pair, ok := treeToggleIcons[c]
 		if !ok {
-			pair = [2]string{"CHECKMARK", "X"}
+			pair = [2]*icons.Icon{icons.Checkmark, icons.X}
 		}
-		icons = append(icons, pair[0], pair[1])
+		marks = append(marks, pair[0], pair[1])
 	}
-	if len(icons) > 0 {
-		widget.SetIconNames(icons)
+	if len(marks) > 0 {
+		widget.SetIcons(marks)
 	}
 	widget.data.names = append([]string{}, o.Columns...)
 	SetTreeViewRoots(widget, roots)
@@ -94,7 +95,7 @@ func New(roots []*TreeItem, o Opt) *Tree {
 
 // TreeItemOpts configures a tree row.
 type TreeItemOpts struct {
-	Icon     string
+	Icon     *icons.Icon
 	Expanded *bool // nil defaults to expanded
 	Data     any
 	Toggles  map[string]bool
@@ -102,7 +103,7 @@ type TreeItemOpts struct {
 
 // Item builds a tree row and its children.
 func Item(label string, o TreeItemOpts, children ...*TreeItem) *TreeItem {
-	it := &TreeItem{label: label, Icon: rasm.IconsLookup(o.Icon), Expanded: true}
+	it := &TreeItem{label: label, Icon: o.Icon, Expanded: true}
 	it.Data = o.Data
 	it.Toggles = map[string]bool{}
 	it.SetRef(it)
@@ -153,11 +154,11 @@ func (t *TreeItem) IsExpanded() bool {
 }
 
 // Toggle columns and their off and on icons.
-var treeToggleIcons = map[string][2]string{
-	"hide":   {"HIDE_OFF", "HIDE_ON"},
-	"select": {"RESTRICT_SELECT_OFF", "RESTRICT_SELECT_ON"},
-	"render": {"RESTRICT_RENDER_OFF", "RESTRICT_RENDER_ON"},
-	"lock":   {"UNLOCKED", "LOCKED"},
+var treeToggleIcons = map[string][2]*icons.Icon{
+	"hide":   {icons.HideOff, icons.HideOn},
+	"select": {icons.RestrictSelectOff, icons.RestrictSelectOn},
+	"render": {icons.RestrictRenderOff, icons.RestrictRenderOn},
+	"lock":   {icons.Unlocked, icons.Locked},
 }
 
 // SetTreeViewRoots replaces the root items, skipping nil entries.
@@ -622,7 +623,7 @@ type RowIcon struct {
 	Item     *TreeItem
 	Raster   *gpu.Raster
 	Part     int
-	Icon     int
+	Icon     *icons.Icon
 	CX, CY   float32
 	Size     float32
 	Color    [4]uint8
@@ -637,13 +638,13 @@ func treeRowMark(
 	rd *rasm.Renderer,
 	n *Tree,
 	it *TreeItem,
-	part, icon int,
+	part int, icon *icons.Icon,
 	cx, cy float32,
 	color [4]uint8,
 	alpha float32,
 ) {
 	t := &n.data
-	if icon == 0 {
+	if icon == nil {
 		return
 	}
 	if t.rowIcon == nil {
@@ -917,7 +918,7 @@ func NodeClearMarks(widget rasm.Widget) {
 
 // IconsChanged counts complete pairs of off and on icons.
 func (w *Tree) IconsChanged() {
-	w.data.ncolumns = len(w.ItemIconsS) / 2
+	w.data.ncolumns = len(w.ItemIcons) / 2
 }
 
 // WidgetInfo exposes hierarchical rows as a selectable tree.
@@ -1055,9 +1056,9 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r rasm.Rect, color [4]uint8) 
 	}
 	ax := r.Xmin + depth*ind
 	if len(it.kids) != 0 {
-		icon := rasm.IconsLookup("RIGHTARROW")
+		icon := icons.RightArrow
 		if it.Expanded {
-			icon = rasm.IconsLookup("DOWNARROW_HLT")
+			icon = icons.DownArrowHlt
 		}
 		treeRowMark(rd, w, it, RowIconDisclosure, icon, float32(ax)+float32(ind)*0.5,
 			float32(r.Ymin)+float32(r.H())*0.5, color, 1)
@@ -1076,7 +1077,7 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r rasm.Rect, color [4]uint8) 
 	if t.rowIcon != nil {
 		// Rasm's metrics, the host's mark: the label keeps its place.
 		tr := lr
-		if it.Icon != 0 {
+		if it.Icon != nil {
 			treeRowMark(rd, w, it, RowIconItem, it.Icon, rasm.TextIconCX(lr, it.Label()),
 				float32(lr.Ymin)+float32(lr.H())*0.5, color, 1)
 			tr.Xmin = rasm.TextLabelX(lr)

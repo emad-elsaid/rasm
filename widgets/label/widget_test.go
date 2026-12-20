@@ -7,6 +7,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/stretchr/testify/require"
 )
 
@@ -30,7 +31,7 @@ func TestLabel_Draw(t *testing.T) {
 	r := gpu.NewRaster(80, 24)
 	rd.BeginFrame(r, 80, 24)
 	n := New("", Opt{})
-	n.Icon = rasm.IconsLookup("CHECKMARK")
+	n.Icon = icons.Checkmark
 	n.X, n.Y, n.W, n.H = 0, 0, 40, 20
 	n.Draw(rd)
 	ink := 0

@@ -6,6 +6,7 @@ package panel
 import (
 	"slices"
 
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/panelbody"
 
 	"github.com/emad-elsaid/rasm"
@@ -54,8 +55,8 @@ func New(title string, o Opt, children ...rasm.Widget) *Panel {
 	if o.Pinned {
 		w.SetPinned(true)
 	}
-	if o.Icon != "" {
-		w.SetIconName(o.Icon)
+	if o.Icon != nil {
+		w.SetIcon(o.Icon)
 	}
 	if o.Collapsed {
 		w.SetCollapsed(true)
@@ -603,14 +604,14 @@ func panelDrawHeader(rd *rasm.Renderer, n *Panel, hh int, uu float32, sub, open 
 	if open {
 		icy = float32(n.Y+hh) - float32(hh)*0.14 - isz*0.5
 	}
-	arrow := "RIGHTARROW"
+	arrow := icons.RightArrow
 	if open {
-		arrow = "DOWNARROW_HLT"
+		arrow = icons.DownArrowHlt
 	}
-	rd.Icon(rasm.IconsLookup(arrow), wx+float32(hh)*0.2+isz*0.5, icy, &rd.Theme.Text, alpha, 0)
+	rd.Icon(arrow, wx+float32(hh)*0.2+isz*0.5, icy, &rd.Theme.Text, alpha, 0)
 
 	tx := panelTitleX(rd, n)
-	if n.Icon != 0 {
+	if n.Icon != nil {
 		rd.Icon(n.Icon, tx+isz*0.5, panelIconY(n), nil, 1, 0)
 		tx += isz + 0.25*uu
 	}
@@ -632,7 +633,7 @@ func panelDrawHeader(rd *rasm.Renderer, n *Panel, hh int, uu float32, sub, open 
 
 	if n.Pinned && panelUsePin(n) {
 		// the pin icon: xmax - 2.2 units
-		rd.Icon(rasm.IconsLookup("PINNED"), float32(n.X+n.W)-2.2*uu+isz*0.5,
+		rd.Icon(icons.Pinned, float32(n.X+n.W)-2.2*uu+isz*0.5,
 			panelIconY(n), &rd.Theme.Text, 1, 0)
 	}
 }
@@ -644,7 +645,7 @@ func panelDrawGripAndBorder(rd *rasm.Renderer, n *Panel, hh int, uu, rad float32
 	if float32(n.W) < 5*uu {
 		ga *= max((float32(n.W)-uu)/(4*uu), 0)
 	}
-	rd.Icon(rasm.IconsLookup("GRIP"), float32(n.X+n.W)-1.15*uu+isz*0.5,
+	rd.Icon(icons.Grip, float32(n.X+n.W)-1.15*uu+isz*0.5,
 		panelIconY(n), &rd.Theme.Text, ga, 0)
 
 	c := rasm.RGBA(rd.Theme.PanelOutline)

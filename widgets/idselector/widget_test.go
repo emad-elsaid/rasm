@@ -7,6 +7,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -19,7 +20,7 @@ func TestIDSelectorValue(t *testing.T) {
 	var created string
 	unlinked := 0
 	sel := New([]string{"Metal", "Glass"}, "Metal", Opt{
-		Icon:     "MATERIAL",
+		Icon:     icons.Material,
 		FakeUser: true,
 		OnChange: func(name string) { changed = name },
 		OnNew:    func(name string) { created = name },
@@ -45,7 +46,7 @@ func TestIDSelectorValue(t *testing.T) {
 	require.Equal(t, "Plastic", changed)
 	require.Equal(t, []string{"Metal", "Plastic"}, IDSelectorItems(sel))
 	require.Equal(t, 1, int(browse.Value))
-	require.Equal(t, []string{"MATERIAL", "MATERIAL"}, browse.ItemIconsS)
+	require.Equal(t, []*icons.Icon{icons.Material, icons.Material}, browse.ItemIcons)
 
 	// a duplicate gets the next free .NNN name and reports OnNew
 	rasm.Click(dup)
@@ -87,7 +88,7 @@ func checkSelectorControls(t *testing.T, sel *IDSelector) {
 	require.True(t, browse.IconOnly)
 	require.Zero(t, browse.Weight)
 	require.Equal(t, []string{"Metal", "Glass"}, IDSelectorItems(sel))
-	require.Equal(t, []string{"MATERIAL", "MATERIAL"}, browse.ItemIconsS, "one icon per item")
+	require.Equal(t, []*icons.Icon{icons.Material, icons.Material}, browse.ItemIcons, "one icon per item")
 	require.Equal(t, "text", name.Type())
 	require.InDelta(t, 6, name.Weight, 1e-6)
 	require.Equal(t, "Metal", IDSelectorValue(sel))
@@ -95,8 +96,8 @@ func checkSelectorControls(t *testing.T, sel *IDSelector) {
 	require.Equal(t, "", IDSelectorValue(empty), "\"\" is upstream's empty selection")
 	require.Equal(t, "toggle", fake.Type())
 	require.True(t, fake.Emboss)
-	require.Equal(t, rasm.IconsLookup("FAKE_USER_OFF"), fake.Icon)
-	require.Equal(t, rasm.IconsLookup("FAKE_USER_ON"), fake.IconOn)
+	require.Equal(t, icons.FakeUserOff, fake.Icon)
+	require.Equal(t, icons.FakeUserOn, fake.IconOn)
 	require.True(t, IDSelectorFakeUser(sel))
 	require.Zero(t, dup.Weight)
 	require.Zero(t, unlink.Weight)
@@ -105,7 +106,7 @@ func checkSelectorControls(t *testing.T, sel *IDSelector) {
 func TestIDSelectorItems(t *testing.T) {
 	var changed string
 	sel := New([]string{"Metal", "Plastic"}, "Plastic", Opt{
-		Icon: "MATERIAL", FakeUser: true, OnChange: func(name string) { changed = name },
+		Icon: icons.Material, FakeUser: true, OnChange: func(name string) { changed = name },
 	})
 	coretest.Bind(column.New(column.Opt{}, sel))
 	browse := sel.browse
@@ -122,7 +123,7 @@ func TestIDSelectorItems(t *testing.T) {
 	// external item replacement keeps an icon per item
 	SetIDSelectorItems(sel, []string{"Wood", "Stone", "Air"})
 	require.Equal(t, []string{"Wood", "Stone", "Air"}, IDSelectorItems(sel))
-	require.Equal(t, []string{"MATERIAL", "MATERIAL", "MATERIAL"}, browse.ItemIconsS)
+	require.Equal(t, []*icons.Icon{icons.Material, icons.Material, icons.Material}, browse.ItemIcons)
 
 	SetIDSelectorFakeUser(sel, false)
 	require.False(t, IDSelectorFakeUser(sel))

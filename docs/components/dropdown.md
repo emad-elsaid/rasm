@@ -10,7 +10,7 @@ A menu button for choosing one item from a list.
 | `items` | `[]string` | Available item names. |
 | `value` | `string` | Initially selected item; should match an item. |
 | `opt` | `dropdown.Opt` | Optional menu and shared widget settings. |
-| `Icons` | `[]string` | Optional icons parallel to `items`; empty entries omit icons. |
+| `Icons` | `[]*icons.Icon` | Optional icons parallel to `items`; `nil` entries omit icons. |
 | `IconOnly` | `bool` | Shows icons without item text. |
 | `OnChange` | `func(string)` | Called with the selected item. |
 | `Desc` | `string` | Shared tooltip description. |

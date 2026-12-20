@@ -5,6 +5,7 @@ package toggle
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/internal/control"
 )
 
@@ -14,7 +15,7 @@ type Toggle struct {
 	rasm.LabelText
 	rasm.LeadingIcon
 	rasm.Relief
-	IconOn int
+	IconOn *icons.Icon
 }
 
 // New creates a button that stays pressed.
@@ -25,11 +26,11 @@ func New(label string, value bool, o Opt) *Toggle {
 	if label != "" {
 		n.SetLabel(label)
 	}
-	if o.Icon != "" {
-		n.SetIconName(o.Icon)
+	if o.Icon != nil {
+		n.SetIcon(o.Icon)
 	}
-	if o.IconOn != "" {
-		n.SetIconOnName(o.IconOn)
+	if o.IconOn != nil {
+		n.SetIconOn(o.IconOn)
 	}
 	if o.Flat {
 		n.SetEmboss(false)
@@ -51,7 +52,7 @@ func (b *Toggle) Draw(rd *rasm.Renderer) {
 		rd.WidgetBut(&w, r, st, b.Corners)
 	}
 	icon := b.Icon
-	if on && b.IconOn != 0 {
+	if on && b.IconOn != nil {
 		icon = b.IconOn
 	}
 	tc := rd.Theme.Text
@@ -78,14 +79,8 @@ func (b *Toggle) Measure(rd *rasm.Renderer) (int, int) {
 	return control.MeasureButton(rd, b.Label, b.Icon)
 }
 
-// SetIconOnName looks up the icon shown when the toggle is active.
-func (b *Toggle) SetIconOnName(name string) {
-	b.Stale()
-	b.SetIconOn(rasm.IconsLookup(name))
-}
-
-// SetIconOn selects the active icon, or zero to reuse the normal icon.
-func (b *Toggle) SetIconOn(id int) {
+// SetIconOn selects the active icon, or nil to reuse the normal icon.
+func (b *Toggle) SetIconOn(id *icons.Icon) {
 	b.IconOn = id
 	b.Invalidate()
 }

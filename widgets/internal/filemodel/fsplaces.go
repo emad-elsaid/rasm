@@ -15,6 +15,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/icons"
 )
 
 // fbOSReadDir reads entries synchronously, following links for metadata but retaining link identity.
@@ -67,16 +68,17 @@ func fbOSReadDir(f *Browser) bool {
 
 // fbUserDir is one of the six user folders, by its name in $HOME.
 type fbUserDir struct {
-	xdgKey, name, icon string
+	xdgKey, name string
+	icon         *icons.Icon
 }
 
 var gUserDirs = []fbUserDir{
-	{"XDG_DESKTOP_DIR", "Desktop", "DESKTOP"},
-	{"XDG_DOCUMENTS_DIR", "Documents", "DOCUMENTS"},
-	{"XDG_DOWNLOAD_DIR", "Downloads", "IMPORT"},
-	{"XDG_VIDEOS_DIR", "Videos", "FILE_MOVIE"},
-	{"XDG_PICTURES_DIR", "Pictures", "FILE_IMAGE"},
-	{"XDG_MUSIC_DIR", "Music", "FILE_SOUND"},
+	{"XDG_DESKTOP_DIR", "Desktop", icons.Desktop},
+	{"XDG_DOCUMENTS_DIR", "Documents", icons.Documents},
+	{"XDG_DOWNLOAD_DIR", "Downloads", icons.Import},
+	{"XDG_VIDEOS_DIR", "Videos", icons.FileMovie},
+	{"XDG_PICTURES_DIR", "Pictures", icons.FileImage},
+	{"XDG_MUSIC_DIR", "Music", icons.FileSound},
 }
 
 func fbUserDirsForOS() []fbUserDir {
@@ -84,7 +86,7 @@ func fbUserDirsForOS() []fbUserDir {
 		return gUserDirs
 	}
 	dirs := slices.Clone(gUserDirs)
-	dirs[3] = fbUserDir{"", "Movies", "FILE_MOVIE"}
+	dirs[3] = fbUserDir{"", "Movies", icons.FileMovie}
 
 	return dirs
 }
@@ -122,7 +124,7 @@ func XdgUserDirs(home string) map[string]string {
 
 func readUserDirs(f *Browser, home string) {
 	xdg := XdgUserDirs(home)
-	PlaceAdd(f, FBCatSystem, home, "Home", "HOME", false)
+	PlaceAdd(f, FBCatSystem, home, "Home", icons.Home, false)
 
 	for _, d := range fbUserDirsForOS() {
 		p, ok := xdg[d.xdgKey]
@@ -190,7 +192,7 @@ func readVolumes(f *Browser) bool {
 				!dirPrefix(fsname, "/dev") || strings.HasPrefix(fsname, "/dev/loop") {
 				continue
 			}
-			PlaceAdd(f, FBCatVolumes, dir, "", "DISK_DRIVE", true)
+			PlaceAdd(f, FBCatVolumes, dir, "", icons.DiskDrive, true)
 			found = true
 		}
 	case "darwin":
@@ -203,7 +205,7 @@ func readVolumes(f *Browser) bool {
 				if name == "" || name[0] == '.' {
 					continue
 				}
-				PlaceAdd(f, FBCatVolumes, PathJoin("/Volumes", name), name, "DISK_DRIVE", true)
+				PlaceAdd(f, FBCatVolumes, PathJoin("/Volumes", name), name, icons.DiskDrive, true)
 				found = true
 			}
 		}
@@ -217,7 +219,7 @@ func fbOSReadSystem(f *Browser) {
 		readUserDirs(f, home)
 	}
 	if !readVolumes(f) {
-		PlaceAdd(f, FBCatVolumes, "/", "", "DISK_DRIVE", true)
+		PlaceAdd(f, FBCatVolumes, "/", "", icons.DiskDrive, true)
 	}
 }
 
@@ -233,8 +235,8 @@ func fbPlaceDefaultLabel(path string) string {
 	return PathBasename(path)
 }
 
-func fbPlaceInsert(f *Browser, cat FBCategory, at int, path, label, icon string) {
-	pl := FBPlace{Path: path, Icon: rasm.IconsLookup(icon), Label: label}
+func fbPlaceInsert(f *Browser, cat FBCategory, at int, path, label string, icon *icons.Icon) {
+	pl := FBPlace{Path: path, Icon: icon, Label: label}
 	if label == "" {
 		pl.Label = fbPlaceDefaultLabel(path)
 	}
@@ -250,7 +252,7 @@ func PlaceRemove(f *Browser, cat FBCategory, i int) {
 }
 
 // PlaceAdd appends or inserts a place in sorted order, skipping duplicate paths.
-func PlaceAdd(f *Browser, cat FBCategory, path, label, icon string, sorted bool) {
+func PlaceAdd(f *Browser, cat FBCategory, path, label string, icon *icons.Icon, sorted bool) {
 	p := PathSlashEnsure(path)
 	if fbPlaceFind(f, cat, p) >= 0 {
 		return
@@ -267,7 +269,7 @@ func PlaceAdd(f *Browser, cat FBCategory, path, label, icon string, sorted bool)
 
 var (
 	fbSections     = [FBCatNum]string{"", "", "[Bookmarks]", "[Recent]"}
-	fbSectionIcons = [FBCatNum]string{"", "", "BOOKMARKS", "FILE_FOLDER"}
+	fbSectionIcons = [FBCatNum]*icons.Icon{nil, nil, icons.Bookmarks, icons.FileFolder}
 )
 
 // ReadBookmarks loads saved places from the bookmarks file.

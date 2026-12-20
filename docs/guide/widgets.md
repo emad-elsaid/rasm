@@ -78,9 +78,9 @@ or use the embedded button to jump to the camera pan.
 
 ## Icons
 
-Icons use Blender icon names. Look up names with `rasm.IconsLookup(name)` or
-enumerate them with `rasm.IconListCount` / `rasm.IconListName`. Unknown names
-render as a blank icon.
+Import `github.com/emad-elsaid/rasm/icons` and pass icons directly, for example
+`button.New("Run", button.Opt{Icon: icons.Play})`. Go links only the artwork
+referenced by your application and its widgets.
 
 ::: example icons
 :::

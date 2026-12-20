@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/box"
 	"github.com/emad-elsaid/rasm/widgets/breadcrumb"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -79,18 +80,18 @@ func (i *Inspector) elementsPage() rasm.Widget {
 	i.count = label.New("", label.Opt{Muted: true, Align: rasm.AlignRight})
 	left := column.New(
 		column.Opt{Padding: 6, Spacing: new(7)},
-		row.New(row.Opt{}, label.New("Widget tree", label.Opt{Bold: true, Icon: "OUTLINER"}), i.count),
-		row.New(row.Opt{}, i.search, toolButton("X", "Clear search", func() {
+		row.New(row.Opt{}, label.New("Widget tree", label.Opt{Bold: true, Icon: icons.Outliner}), i.count),
+		row.New(row.Opt{}, i.search, toolButton(icons.X, "Clear search", func() {
 			i.search.SetTextValue("")
 			i.filter("")
-		}), toolButton("ADD", "Expand all", func() { i.expand(true) }), toolButton("REMOVE", "Collapse all", func() { i.expand(false) })),
+		}), toolButton(icons.Add, "Expand all", func() { i.expand(true) }), toolButton(icons.Remove, "Collapse all", func() { i.expand(false) })),
 		i.tree,
 	)
 
 	return panes(left, i.properties())
 }
 
-func toolButton(icon, desc string, click func()) *button.Button {
+func toolButton(icon *icons.Icon, desc string, click func()) *button.Button {
 	return button.New("", button.Opt{Icon: icon, Desc: desc, Flat: true, Fixed: true, OnClick: click})
 }
 
@@ -146,21 +147,21 @@ func (i *Inspector) propertyPane() rasm.Widget {
 	i.empty = column.New(column.Opt{Padding: 8, Spacing: new(10)},
 		label.New("No widget selected", label.Opt{Bold: true}),
 		label.New("Select a tree row or pick a widget in the app.", label.Opt{Muted: true}),
-		button.New("Pick widget    Ctrl+Shift+C", button.Opt{Icon: "EYEDROPPER", OnClick: func() { i.pick(true) }}),
+		button.New("Pick widget    Ctrl+Shift+C", button.Opt{Icon: icons.Eyedropper, OnClick: func() { i.pick(true) }}),
 		panel.New("Shortcuts", panel.Opt{},
 			shortcut("Find widgets", "Ctrl+F"), shortcut("Cancel picker", "Esc"),
 			shortcut("Reset panes", "Double-click divider")))
 	i.stackFields = row.New(row.Opt{}, i.padding, i.spacing)
-	i.undoButton = button.New("Undo edit", button.Opt{Icon: "LOOP_BACK", Fixed: true, OnClick: i.undoEdit})
+	i.undoButton = button.New("Undo edit", button.Opt{Icon: icons.LoopBack, Fixed: true, OnClick: i.undoEdit})
 	i.detailsPane = column.New(column.Opt{Spacing: new(8)},
 		box.New(box.Opt{Padding: 8, Spacing: new(5)},
-			row.New(row.Opt{}, i.info, toolButton("TRIA_UP", "Select parent", i.parentNode),
-				toolButton("COPYDOWN", "Copy widget path", func() { i.copyText(i.pathText()) }),
-				toolButton("X", "Deselect", func() { i.selectNode(nil) })),
+			row.New(row.Opt{}, i.info, toolButton(icons.TriaUp, "Select parent", i.parentNode),
+				toolButton(icons.Copydown, "Copy widget path", func() { i.copyText(i.pathText()) }),
+				toolButton(icons.X, "Deselect", func() { i.selectNode(nil) })),
 			i.trail, i.description),
 		panel.New("Layout", panel.Opt{}, i.geometry, i.natural, i.clip),
 		panel.New("State", panel.Opt{}, i.value, i.state),
-		panel.New("Live properties", panel.Opt{Icon: "PREFERENCES"},
+		panel.New("Live properties", panel.Opt{Icon: icons.Preferences},
 			row.New(row.Opt{}, i.enabled, i.fill), row.New(row.Opt{}, i.weight, i.height), i.stackFields),
 		row.New(row.Opt{}, i.undoButton, action("Copy details", func() { i.copyText(i.details()) })))
 	content := column.New(column.Opt{Spacing: new(0)}, i.empty, i.detailsPane)
@@ -168,7 +169,7 @@ func (i *Inspector) propertyPane() rasm.Widget {
 	return column.New(column.Opt{Padding: 6, Spacing: new(7)},
 		row.New(
 			row.Opt{},
-			label.New("Properties", label.Opt{Bold: true, Icon: "PROPERTIES"}),
+			label.New("Properties", label.Opt{Bold: true, Icon: icons.Properties}),
 			button.New(
 				"Inspect focus",
 				button.Opt{Fixed: true, Flat: true, OnClick: func() { i.reveal(i.ctx.Focus) }},
@@ -361,7 +362,7 @@ func (i *Inspector) syncItem(n *rasm.Base) {
 
 		return
 	}
-	if icon := rasm.IconsLookup(nodeIcon(n)); item.Icon != icon {
+	if icon := nodeIcon(n); item.Icon != icon {
 		item.Icon = icon
 		i.tree.Invalidate()
 	}
@@ -496,18 +497,18 @@ func (i *Inspector) selectionText() string {
 	return "No selection"
 }
 
-func nodeIcon(n *rasm.Base) string {
+func nodeIcon(n *rasm.Base) *icons.Icon {
 	switch {
 	case !n.Visible():
-		return "HIDE_ON"
+		return icons.HideOn
 	case len(n.Kids) > 0:
-		return "GROUP"
+		return icons.Group
 	case n.Meta.A11yRole == rasm.RoleLabel:
-		return "TEXT"
+		return icons.Text
 	case n.Meta.A11yRole == rasm.RoleCheckbox:
-		return "CHECKMARK"
+		return icons.Checkmark
 	default:
-		return "DOT"
+		return icons.Dot
 	}
 }
 

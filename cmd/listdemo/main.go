@@ -17,6 +17,7 @@ import (
 	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/host"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/gridview"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -129,9 +130,9 @@ func buildViews() (*rasm.Context, *treew.Tree, *listw.List, *gridview.Gridview) 
 		"Dropdown", "Swatch", "Curve",
 	}
 	list.SetHeaders([]string{"Widget", "Kind"})
-	list.SetIconNames([]string{
-		"MESH_CUBE", "COLLAPSEMENU", "TEXT",
-		"DRIVER", "CHECKMARK", "DOWNARROW_HLT", "COLOR", "CURVE_DATA",
+	list.SetIcons([]*icons.Icon{
+		icons.MeshCube, icons.Collapsemenu, icons.Text,
+		icons.Driver, icons.Checkmark, icons.DownArrowHlt, icons.Color, icons.CurveData,
 	})
 	list.Value = 2
 
@@ -140,9 +141,9 @@ func buildViews() (*rasm.Context, *treew.Tree, *listw.List, *gridview.Gridview) 
 		"Cube", "Sphere", "Cone", "Torus", "Plane",
 		"Circle", "Cylinder", "Icosphere",
 	}
-	grid.SetIconNames([]string{
-		"MESH_CUBE", "MESH_UVSPHERE", "MESH_CONE",
-		"MESH_TORUS", "MESH_PLANE", "MESH_CIRCLE", "MESH_CYLINDER", "MESH_ICOSPHERE",
+	grid.SetIcons([]*icons.Icon{
+		icons.MeshCube, icons.MeshUvsphere, icons.MeshCone,
+		icons.MeshTorus, icons.MeshPlane, icons.MeshCircle, icons.MeshCylinder, icons.MeshIcosphere,
 	})
 	grid.Value = 3
 
@@ -156,12 +157,12 @@ func buildViews() (*rasm.Context, *treew.Tree, *listw.List, *gridview.Gridview) 
 }
 
 func populateTree(tree *treew.Tree) {
-	scene := treew.Item("Scene", treew.TreeItemOpts{Icon: "SCENE_DATA"})
-	camera := treew.Item("Camera", treew.TreeItemOpts{Icon: "CAMERA_DATA"})
-	cube := treew.Item("Cube", treew.TreeItemOpts{Icon: "MESH_CUBE"})
-	mesh := treew.Item("Mesh", treew.TreeItemOpts{Icon: "MESH_DATA"})
-	material := treew.Item("Material", treew.TreeItemOpts{Icon: "MATERIAL"})
-	light := treew.Item("Light", treew.TreeItemOpts{Icon: "LIGHT"})
+	scene := treew.Item("Scene", treew.TreeItemOpts{Icon: icons.SceneData})
+	camera := treew.Item("Camera", treew.TreeItemOpts{Icon: icons.CameraData})
+	cube := treew.Item("Cube", treew.TreeItemOpts{Icon: icons.MeshCube})
+	mesh := treew.Item("Mesh", treew.TreeItemOpts{Icon: icons.MeshData})
+	material := treew.Item("Material", treew.TreeItemOpts{Icon: icons.Material})
+	light := treew.Item("Light", treew.TreeItemOpts{Icon: icons.Light})
 
 	scene.Add(camera)
 	scene.Add(cube)
@@ -179,7 +180,7 @@ func populateTree(tree *treew.Tree) {
 	treew.TreeSetRoots(tree, []*treew.TreeItem{scene})
 	treew.TreeSelect(tree, cube)
 	tree.SetHeaders([]string{"Name", "Kind"})
-	tree.SetIconNames([]string{"HIDE_OFF", "HIDE_ON"})
+	tree.SetIcons([]*icons.Icon{icons.HideOff, icons.HideOn})
 }
 
 func checkList(r *gpu.Raster, list *listw.List, top int) bool {

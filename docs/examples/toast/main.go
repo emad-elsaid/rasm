@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/toast"
 )
@@ -14,7 +15,7 @@ import (
 func main() {
 	// #region toast
 	node := toast.New("Project saved", toast.Opt{
-		Icon: "CHECKMARK", Duration: 4 * time.Second,
+		Icon: icons.Checkmark, Duration: 4 * time.Second,
 	})
 	save := button.New("Save project", button.Opt{
 		OnClick: func() {

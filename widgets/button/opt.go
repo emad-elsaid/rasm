@@ -4,12 +4,13 @@ package button
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 )
 
 // Opt configures Button.
 type Opt struct {
 	rasm.Opt
-	Icon    string
+	Icon    *icons.Icon
 	Flat    bool // no emboss
 	OnClick func()
 }

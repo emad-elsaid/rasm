@@ -5,6 +5,7 @@ package pathfield
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/filebrowser"
 	"github.com/emad-elsaid/rasm/widgets/row"
@@ -25,7 +26,7 @@ func New(label, value string, o Opt) *PathField {
 		Weight: 8, OnChange: o.OnChange,
 	})
 	button := button.New("", button.Opt{
-		Icon: "FILE_FOLDER", Fixed: true, Desc: "Open the file browser",
+		Icon: icons.FileFolder, Fixed: true, Desc: "Open the file browser",
 	})
 	root := &PathField{field: field, directory: o.Directory, onBrowse: o.OnBrowse}
 	o.Align = true

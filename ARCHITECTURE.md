@@ -42,7 +42,7 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `rasm` | The UI kernel: Context, node tree, layout primitives, input, render and host seams. | core, gpu, gpu/imbuf, anim, theme, icons, internal/colorfield, internal/orderedjson and its internal cache/registry packages; never widgets, hosts or app |
 | `anim` | Easing, springs and motion clocks driving animated values. | core only |
 | `theme` | Theme data, presets, color parsing and key aliases. | no module package |
-| `icons` | The icon set: vector and SVG data with their rasterization. | gpu only |
+| `icons` | Independently linkable artwork rasterized at the requested size and tint. `go generate ./icons` rebuilds SVG definitions and a test-only list. | gpu only |
 | `shell` | [Desktop integration](docs/guide/hosts.md#desktop-shell): tray events scheduled on the owning host, notifications, progress and recent files. | rasm and internal/desktop |
 | `internal/desktop` | Shared progress states, Linux session bus calls and per-window KDE job views. | no module package |
 | `a11y` | Accessibility tree built from a Rasm node tree. | rasm only |

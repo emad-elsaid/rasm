@@ -7,10 +7,10 @@ Creates a labeled pulldown menu.
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `menubutton.New(text, items, opt)` | `string, []MenuItem, menubutton.Opt` | Creates a pulldown. |
-| `Icon` | `string` | Optional icon name. |
+| `Icon` | `*icons.Icon` | Optional icon. |
 | `Opt` | `rasm.Opt` | Supports `Desc`, `Weight`, `Fixed`, `Fill`, `Disabled`, `Hidden`, `Events`, `ViewEvents`, `Initial`, `Animate`, and `Transition`. |
 | `MenuItem.Text` | `string` | Item label; `"-"` creates a separator. |
-| `MenuItem.Icon` | `string` | Item icon name. |
+| `MenuItem.Icon` | `*icons.Icon` | Item icon. |
 | `MenuItem.Shortcut` | `string` | Shortcut label. |
 | `MenuItem.Description` | `string` | Description retained on the Go side. |
 | `MenuItem.Checked` | `*bool` | Nil omits a checkbox; otherwise shows its value. |

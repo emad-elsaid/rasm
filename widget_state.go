@@ -2,7 +2,11 @@
 
 package rasm
 
-import "cmp"
+import (
+	"cmp"
+
+	"github.com/emad-elsaid/rasm/icons"
+)
 
 // ValueRange constrains a scalar to optional lower and upper limits.
 type ValueRange struct {
@@ -163,7 +167,7 @@ type LabelText struct {
 // LeadingIcon draws an icon alongside text.
 type LeadingIcon struct {
 	component
-	Icon int
+	Icon *icons.Icon
 }
 
 // Relief controls the raised background on buttons and toggles.

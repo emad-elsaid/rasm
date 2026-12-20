@@ -91,7 +91,7 @@ func Configure(n *Choice, label string, items []string, value string, o menu.Cho
 	}
 	n.SetItems(items)
 	if len(o.Icons) > 0 {
-		n.SetIconNames(o.Icons)
+		n.SetIcons(o.Icons)
 	}
 	if value == "" {
 		n.SetValueInitial(-1)

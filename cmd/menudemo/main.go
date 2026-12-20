@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
 	"github.com/emad-elsaid/rasm/host"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	menuw "github.com/emad-elsaid/rasm/widgets/menu"
@@ -114,8 +115,8 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 
 func showMenu(ctx *rasm.Context, file *rasm.Base, win rasm.HostWindow) (*menuw.Menu, rasm.Rect, uint32) {
 	menu := menuw.OpenMenu(ctx, file, []rasm.MenuItem{
-		{Text: "New", Icon: rasm.IconsLookup("PLUS"), Shortcut: "Ctrl+N", Checked: -1, Enabled: 1},
-		{Text: "Open...", Icon: rasm.IconsLookup("FILE_FOLDER"), Shortcut: "Ctrl+O", Checked: -1, Enabled: 1},
+		{Text: "New", Icon: icons.Plus, Shortcut: "Ctrl+N", Checked: -1, Enabled: 1},
+		{Text: "Open...", Icon: icons.FileFolder, Shortcut: "Ctrl+O", Checked: -1, Enabled: 1},
 		{Text: "-"},
 		{Text: "Auto Save", Checked: 1, Enabled: 1},
 		{Text: "Locked", Checked: 0, Enabled: 0},

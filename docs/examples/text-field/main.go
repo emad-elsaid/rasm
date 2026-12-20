@@ -5,6 +5,7 @@ package main
 
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
@@ -29,7 +30,7 @@ func alternate() {
 		"Object name", "",
 		text.Opt{
 			Placeholder: "Type a name…",
-			Icon:        "OBJECT_DATA",
+			Icon:        icons.ObjectData,
 			Live:        true,
 		},
 	)

@@ -7,6 +7,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/stretchr/testify/require"
 )
 
@@ -30,10 +31,10 @@ func TestToggle_Draw(t *testing.T) {
 
 func TestToggle_SetIconOn(t *testing.T) {
 	n := New("", false, Opt{})
-	n.SetIcon(3)
-	n.SetIconOn(7)
-	require.Equal(t, 7, n.IconOn)
-	n.SetIconOn(0)
-	require.Equal(t, 0, n.IconOn)
-	require.Equal(t, 3, n.Icon)
+	n.SetIcon(icons.Add)
+	n.SetIconOn(icons.Remove)
+	require.Equal(t, icons.Remove, n.IconOn)
+	n.SetIconOn(nil)
+	require.Nil(t, n.IconOn)
+	require.Equal(t, icons.Add, n.Icon)
 }

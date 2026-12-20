@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/enum"
 	"github.com/emad-elsaid/rasm/widgets/internal/menutest"
@@ -19,7 +20,7 @@ var testRD = rasm.NewRenderer()
 func TestDropdown_Draw(t *testing.T) {
 	dd := New("", nil, "", Opt{})
 	dd.Items = []string{"Alpha", "Beta"}
-	dd.SetItemIconNames([]string{"", "CHECKMARK"})
+	dd.SetIcons([]*icons.Icon{nil, icons.Checkmark})
 	dd.Label = "Mode"
 	w, h := rasm.Natural(dd, testRD)
 	widest := testRD.ContentWidth("Beta", dd.ItemIconAt(1), false)
@@ -62,26 +63,23 @@ func TestDropdown_Draw(t *testing.T) {
 
 func TestNew(t *testing.T) {
 	t.Run("ChoiceWidgetsOwnDynamicIconItems", func(t *testing.T) {
-		for _, icons := range []*picker.Choice{&New("", nil, "", Opt{}).Choice, &enum.New("", nil, "", enum.Opt{}).Choice} {
-			icons.SetIconNames([]string{"CHECKMARK"})
-			require.Equal(t, 1, icons.IconNameCount())
-			name, ok := icons.IconNameAt(0)
-			require.True(t, ok)
-			require.Equal(t, "CHECKMARK", name)
-			require.Equal(t, rasm.IconsLookup("CHECKMARK"), icons.ItemIcon(0))
+		for _, choice := range []*picker.Choice{&New("", nil, "", Opt{}).Choice, &enum.New("", nil, "", enum.Opt{}).Choice} {
+			choice.SetIcons([]*icons.Icon{icons.Checkmark})
+			require.Len(t, choice.ItemIcons, 1)
+			require.Equal(t, icons.Checkmark, choice.ItemIcon(0))
 		}
 	})
 
 	t.Run("ChoiceAndMenuMapping", func(t *testing.T) {
 		var picked string
 		dd := New("Mode", []string{"Object", "Edit", "Sculpt"}, "Edit", Opt{
-			Icons: []string{"X", "Y", "Z"}, OnChange: func(v string) { picked = v },
+			Icons: []*icons.Icon{icons.X, icons.Play, icons.Pause}, OnChange: func(v string) { picked = v },
 		})
 		require.Equal(t, "dropdown", dd.Type())
 		require.Equal(t, "Mode", dd.Label)
 		require.Equal(t, []string{"Object", "Edit", "Sculpt"}, dd.Items)
 		require.Equal(t, 1, int(dd.Value))
-		require.Equal(t, []string{"X", "Y", "Z"}, dd.ItemIconsS)
+		require.Equal(t, []*icons.Icon{icons.X, icons.Play, icons.Pause}, dd.ItemIcons)
 		require.Equal(t, 1, int(dd.Defval))
 
 		root := column.New(column.Opt{}, dd)

@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/emad-elsaid/rasm/icons"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/graphnode"
@@ -347,11 +349,11 @@ func drawNode(rd *rasm.Renderer, editor *NodeEditor, node *graphnode.GraphNode, 
 	// Draw the collapse arrow before the title.
 	tc := [4]uint8{230, 230, 230, 255}
 	arrowX, arrowY, size := nodeChevron(node, x, y, s)
-	icon := "DOWNARROW_HLT"
+	icon := icons.DownArrowHlt
 	if node.Collapsed {
-		icon = "RIGHTARROW"
+		icon = icons.RightArrow
 	}
-	rd.Icon(rasm.IconsLookup(icon), arrowX, arrowY, &tc, 1, size)
+	rd.Icon(icon, arrowX, arrowY, &tc, 1, size)
 	if s > 0.3 {
 		tr := rasm.R(rasm.IRound(x+nodeMarginX*s), int(y), int(w-nodeMarginX*s)-rd.Pad(), int(hh))
 		rd.TextInPad(tr, node.Label, tc, rasm.AlignLeft, false, 0)

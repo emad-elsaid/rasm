@@ -4,12 +4,13 @@ package panel
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 )
 
 // Opt configures a panel widget.
 type Opt struct {
 	rasm.Opt
-	Icon      string
+	Icon      *icons.Icon
 	Collapsed bool
 	Category  string        // in a Sidebar: the tab it shows under
 	Pinned    bool          // in a Sidebar: shown under every tab

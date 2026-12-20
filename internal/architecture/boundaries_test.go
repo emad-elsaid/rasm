@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -65,6 +66,19 @@ func checkImports(t testing.TB, root string, imports []string) {
 }
 
 func TestBoundaries(t *testing.T) {
+	t.Run("unused icon artwork", func(t *testing.T) {
+		out := filepath.Join(t.TempDir(), "hello.wasm")
+		cmd := exec.Command("go", "build", "-ldflags=-s -w", "-o", out, "./docs/examples/hello")
+		cmd.Dir = "../.."
+		cmd.Env = append(os.Environ(), "GOFLAGS=", "GOOS=js", "GOARCH=wasm")
+		log, err := cmd.CombinedOutput()
+		require.NoError(t, err, "%s", log)
+		data, err := os.ReadFile(out)
+		require.NoError(t, err)
+		require.True(t, bytes.Contains(data, []byte("RIGHTARROW")))
+		require.False(t, bytes.Contains(data, []byte("OUTLINER_COLLECTION")))
+	})
+
 	for _, target := range []struct {
 		name string
 		env  []string

@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/idselector"
 )
 
@@ -21,7 +22,7 @@ func main() {
 		[]string{"Metal", "Glass", "Plastic"},
 		"Metal",
 		idselector.Opt{
-			Icon:     "MATERIAL",
+			Icon:     icons.Material,
 			FakeUser: true,
 			OnChange: func(name string) {
 				fmt.Println("selected", name)
@@ -38,7 +39,7 @@ func alternate() {
 		[]string{"Stone", "Wood", "Fabric"},
 		"Wood",
 		idselector.Opt{
-			Icon:     "TEXTURE",
+			Icon:     icons.Texture,
 			FakeUser: true,
 		},
 	)

@@ -5,6 +5,7 @@ package search
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/internal/textfield"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
@@ -16,12 +17,12 @@ type Search struct{ text.Text }
 func New(value string, o Opt) *Search {
 	w := &Search{}
 	rasm.InitBase(w, &w.LabelText, &w.LeadingIcon, &w.TextInput, &w.FieldStyle)
-	w.Icon = rasm.IconsLookup("SEARCH")
+	w.Icon = icons.Search
 	w.Live = true
 	textfield.Configure(&w.Field, "", value, textfield.Options(o))
 	w.SetPlaceholder(o.Placeholder)
-	if o.Icon != "" {
-		w.SetIconName(o.Icon)
+	if o.Icon != nil {
+		w.SetIcon(o.Icon)
 	}
 	if o.Live {
 		w.SetLive(true)

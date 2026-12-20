@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/internal/menutest"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/stretchr/testify/require"
@@ -18,7 +19,7 @@ var testRD = rasm.NewRenderer()
 
 func TestMenu_Measure(t *testing.T) {
 	menu := New([]rasm.MenuItem{
-		{Text: "Alpha", Icon: rasm.IconsLookup("CHECKMARK"), Checked: -1, Shortcut: "Ctrl+A", Enabled: 1},
+		{Text: "Alpha", Icon: icons.Checkmark, Checked: -1, Shortcut: "Ctrl+A", Enabled: 1},
 		{Text: "-"},
 		{Text: "Beta", Checked: 1, Enabled: 1},
 		{Text: "Gamma", Enabled: 0},

@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/stretchr/testify/require"
 )
 
@@ -34,7 +35,7 @@ func TestNew(t *testing.T) {
 	_, drawErr := ctx.Render(dst, 400, 160, true)
 	require.NoError(t, drawErr)
 	t.Run("promoted icon setter has an owner", func(t *testing.T) {
-		require.NotPanics(t, func() { w.SetIconNames([]string{"DOT"}) })
+		require.NotPanics(t, func() { w.SetIcons([]*icons.Icon{icons.Dot}) })
 	})
 	click := func(x, y int) {
 		ctx.Press(x, y, 0)

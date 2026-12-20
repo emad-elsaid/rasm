@@ -12,6 +12,7 @@ import (
 	"weak"
 
 	"github.com/emad-elsaid/rasm/anim"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/canvas"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/decorator"
@@ -114,14 +115,14 @@ func TestOpt_Apply(t *testing.T) {
 		col := rasm.Color{1, 0.5, 0.25, 1}
 		n := label.New("Hi", label.Opt{
 			Desc:  "d",
-			Icon:  "CHECKMARK",
+			Icon:  icons.Checkmark,
 			Align: rasm.AlignCenter,
 			Color: &col,
 			Bold:  true,
 		})
 		require.Equal(t, "label", n.Type())
 		require.Equal(t, "Hi", n.Text)
-		require.Equal(t, rasm.IconsLookup("CHECKMARK"), n.Icon)
+		require.Equal(t, icons.Checkmark, n.Icon)
 		require.Equal(t, rasm.AlignCenter, n.Align)
 		require.True(t, n.HasColorText)
 		require.Equal(t, [4]uint8{255, 128, 64, 255}, n.ColorText)
@@ -130,13 +131,13 @@ func TestOpt_Apply(t *testing.T) {
 		require.Zero(t, label.New("x", label.Opt{}).Align)
 
 		tf := text.New("Name", "Cube", text.Opt{
-			Placeholder: "type", Icon: "FILE", Live: true,
+			Placeholder: "type", Icon: icons.File, Live: true,
 		})
 		require.Equal(t, "text", tf.Type())
 		require.Equal(t, "Name", tf.Label)
 		require.Equal(t, "Cube", tf.Text)
 		require.Equal(t, "type", tf.Placeholder)
-		require.Equal(t, rasm.IconsLookup("FILE"), tf.Icon)
+		require.Equal(t, icons.File, tf.Icon)
 		require.NotZero(t, tf.Live)
 
 		sf := search.New("", search.Opt{})
@@ -233,7 +234,7 @@ func TestOpt_Apply(t *testing.T) {
 	t.Run("PanelMapping", func(t *testing.T) {
 		child := label.New("", label.Opt{}).BaseWidget()
 		panel := panel.New("Body", panel.Opt{
-			Icon: "MESH_DATA", Collapsed: true, Category: "Object", Pinned: true,
+			Icon: icons.MeshData, Collapsed: true, Category: "Object", Pinned: true,
 		}, child)
 		require.Equal(t, "panel", panel.Type())
 		require.Equal(t, "Body", panel.Text)
@@ -285,7 +286,7 @@ func TestOpt_Apply(t *testing.T) {
 
 	t.Run("SideTabsAndSidebar", func(t *testing.T) {
 		page := column.New(column.Opt{}).BaseWidget()
-		tabs := sidetabs.New([]sidetabs.SideTab{{Icon: "OBJECT", Title: "Object", Page: page}}, sidetabs.Opt{})
+		tabs := sidetabs.New([]sidetabs.SideTab{{Icon: icons.ObjectData, Title: "Object", Page: page}}, sidetabs.Opt{})
 		require.Equal(t, "sidetabs", tabs.Type())
 		require.Same(t, page, tabs.Kids[0])
 

@@ -5,6 +5,7 @@ package main
 
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/tree"
 )
 
@@ -16,18 +17,18 @@ func main() {
 	}
 	// #region tree-basic
 	root := tree.Item(
-		"Scene", tree.TreeItemOpts{Icon: "SCENE_DATA"},
+		"Scene", tree.TreeItemOpts{Icon: icons.SceneData},
 		tree.Item("Cube", tree.TreeItemOpts{
-			Icon:    "MESH_CUBE",
+			Icon:    icons.MeshCube,
 			Toggles: map[string]bool{"hide": true},
 		}),
 		tree.Item(
-			"Camera", tree.TreeItemOpts{Icon: "CAMERA_DATA"},
+			"Camera", tree.TreeItemOpts{Icon: icons.CameraData},
 		),
 		tree.Item(
 			"Collection",
-			tree.TreeItemOpts{Icon: "OUTLINER_COLLECTION"},
-			tree.Item("Light", tree.TreeItemOpts{Icon: "LIGHT"}),
+			tree.TreeItemOpts{Icon: icons.OutlinerCollection},
+			tree.Item("Light", tree.TreeItemOpts{Icon: icons.Light}),
 		),
 	)
 	tree := tree.New(
@@ -42,13 +43,13 @@ func main() {
 func alternate() {
 	// #region tree-basic-alternate
 	root := tree.Item(
-		"Workspace", tree.TreeItemOpts{Icon: "WORKSPACE"},
+		"Workspace", tree.TreeItemOpts{Icon: icons.Workspace},
 		tree.Item("Modeling", tree.TreeItemOpts{
-			Icon:    "SCULPTMODE_HLT",
+			Icon:    icons.SculptmodeHlt,
 			Toggles: map[string]bool{"select": true},
 		}),
 		tree.Item("Animation", tree.TreeItemOpts{
-			Icon: "ACTION",
+			Icon: icons.Action,
 		}),
 	)
 	tree := tree.New(

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
@@ -79,7 +80,7 @@ func (i *Inspector) performancePage() rasm.Widget {
 }
 
 func legend(title string, color rasm.Color) rasm.Widget {
-	return label.New(title, label.Opt{Icon: "DOT", Color: &color, Bold: true, Fixed: true})
+	return label.New(title, label.Opt{Icon: icons.Dot, Color: &color, Bold: true, Fixed: true})
 }
 
 func frameColumns() []table.Column[*frameSample] {

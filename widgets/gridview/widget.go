@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 )
 
 // Gridview lays out selectable previews in scrollable rows of square tiles.
@@ -24,7 +25,7 @@ type Gridview struct {
 // GridItem describes a preview tile where Color takes precedence over Icon.
 type GridItem struct {
 	Label string
-	Icon  string
+	Icon  *icons.Icon
 	Color *rasm.Color
 }
 
@@ -96,14 +97,14 @@ func GridViewItems(n *Gridview) []GridItem {
 	}
 	labels := n.Items
 
-	icons := n.ItemIconsS
+	marks := n.ItemIcons
 	colors := n.colors
 
 	out := make([]GridItem, len(labels))
 	for i, label := range labels {
 		out[i].Label = label
-		if i < len(icons) {
-			out[i].Icon = icons[i]
+		if i < len(marks) {
+			out[i].Icon = marks[i]
 		}
 		if i < len(colors) && colors[i] != [4]float32{} {
 			c := rasm.Color(colors[i])
@@ -120,18 +121,18 @@ func SetGridViewItems(n *Gridview, items []GridItem) {
 		return
 	}
 	labels := make([]string, len(items))
-	icons := make([]string, len(items))
+	marks := make([]*icons.Icon, len(items))
 
 	colors := make([][4]float32, len(items))
 	for i, it := range items {
 		labels[i] = it.Label
-		icons[i] = it.Icon
+		marks[i] = it.Icon
 		if it.Color != nil {
 			colors[i] = [4]float32(*it.Color)
 		}
 	}
 	n.SetItems(labels)
-	n.SetIconNames(icons)
+	n.SetIcons(marks)
 	GridviewSetColors(n, colors)
 }
 

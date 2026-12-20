@@ -4,12 +4,13 @@ package menu
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 )
 
 // MenuItem describes a menu entry or a separator when Text is "-".
 type MenuItem struct {
 	Text        string
-	Icon        string
+	Icon        *icons.Icon
 	Shortcut    string
 	Description string
 	Checked     *bool // nil: no checkbox; false/true: a checkbox
@@ -50,7 +51,7 @@ func Spec(items []MenuItem) []rasm.MenuItem {
 	for i, it := range items {
 		out[i] = rasm.MenuItem{
 			Text:     it.Text,
-			Icon:     rasm.IconsLookup(it.Icon),
+			Icon:     it.Icon,
 			Shortcut: it.Shortcut,
 			Checked:  -1,
 			Enabled:  1,

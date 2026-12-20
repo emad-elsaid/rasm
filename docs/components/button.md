@@ -7,7 +7,7 @@ An operator button that invokes a callback when released over it.
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `text` | `string` | Button label. |
-| `Icon` | `string` | Optional Blender icon name. |
+| `Icon` | `*icons.Icon` | Optional built-in icon. |
 | `Flat` | `bool` | Remove the button emboss. |
 | `OnClick` | `func()` | Callback invoked on activation. |
 | `Desc` | `string` | Shared option: tooltip description. |

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/box"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -29,8 +30,8 @@ func New(message string, o Opt) *Toast {
 	if o.Duration == 0 {
 		o.Duration = 5 * time.Second
 	}
-	if o.Icon == "" {
-		o.Icon = "INFO"
+	if o.Icon == nil {
+		o.Icon = icons.Info
 	}
 	w := &Toast{
 		message:  label.New(message, label.Opt{Icon: o.Icon}),
@@ -38,7 +39,7 @@ func New(message string, o Opt) *Toast {
 	}
 	w.closeButton = button.New("", button.Opt{
 		Fixed: true, Desc: "Dismiss notification", Disabled: o.Disabled,
-		Icon: "X", Flat: true, OnClick: w.Dismiss,
+		Icon: icons.X, Flat: true, OnClick: w.Dismiss,
 	})
 	content := row.New(row.Opt{}, w.message, w.closeButton)
 

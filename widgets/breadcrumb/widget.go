@@ -5,6 +5,7 @@ package breadcrumb
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/label"
 )
@@ -38,7 +39,7 @@ func (w *Breadcrumb) SetPath(path []string) {
 
 	for i, name := range path {
 		if i > 0 {
-			w.Add(label.New("", label.Opt{Icon: "RIGHTARROW", Muted: true}))
+			w.Add(label.New("", label.Opt{Icon: icons.RightArrow, Muted: true}))
 		}
 		if i == len(path)-1 {
 			w.Add(label.New(name, label.Opt{Bold: true}))

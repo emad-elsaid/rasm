@@ -1,7 +1,7 @@
-// Generated SVG icon data. Do not edit.
-// SPDX-License-Identifier: GPL-2.0-or-later
+// Blender SVG artwork, originally GPL-2.0-or-later.
+// SPDX-License-Identifier: GPL-3.0-or-later
 
-package icons
+package main
 
 type svgIcon struct {
 	name string
@@ -9,6 +9,7 @@ type svgIcon struct {
 	svg  string
 }
 
+// shared: immutable source catalog for the generator
 var svgIcons = []svgIcon{
 	{
 		"NONE",

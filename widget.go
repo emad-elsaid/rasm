@@ -2,7 +2,11 @@
 
 package rasm
 
-import "time"
+import (
+	"time"
+
+	"github.com/emad-elsaid/rasm/icons"
+)
 
 // Capability assigns a kernel role without naming a concrete widget.
 type Capability uint32
@@ -220,46 +224,21 @@ type IconObserver interface {
 // IconItems stores per-item icons for widgets that present icon-bearing items.
 type IconItems struct {
 	component
-	ItemIconsS []string
-	ItemIcons  []int
+	ItemIcons []*icons.Icon
 }
 
-// SetItemIconNames copies the names and resolves their IDs in item order.
-func (i *IconItems) SetItemIconNames(names []string) {
-	i.ItemIconsS = append([]string(nil), names...)
-
-	i.ItemIcons = make([]int, max(1, len(names)))
-	for index, name := range names {
-		i.ItemIcons[index] = IconsLookup(name)
-	}
-}
-
-// ItemIconAt returns the resolved icon ID or zero for an invalid index.
-func (i *IconItems) ItemIconAt(index int) int {
-	if index >= 0 && index < len(i.ItemIcons) {
-		return i.ItemIcons[index]
+// ItemIconAt returns nil for an invalid index.
+func (i *IconItems) ItemIconAt(index int) *icons.Icon {
+	if index < 0 || index >= len(i.ItemIcons) {
+		return nil
 	}
 
-	return 0
+	return i.ItemIcons[index]
 }
 
-// IconNameCount counts supplied names, including empty entries.
-func (i *IconItems) IconNameCount() int {
-	return len(i.ItemIconsS)
-}
-
-// IconNameAt returns the original name and whether the index was in range.
-func (i *IconItems) IconNameAt(index int) (string, bool) {
-	if index < 0 || index >= len(i.ItemIconsS) {
-		return "", false
-	}
-
-	return i.ItemIconsS[index], true
-}
-
-// ItemIconProvider returns a row's icon ID or zero for no icon.
+// ItemIconProvider supplies optional row icons.
 type ItemIconProvider interface {
-	ItemIconAt(index int) int
+	ItemIconAt(index int) *icons.Icon
 }
 
 // ViewProvider reports the first visible position, visible length and total length along an axis.

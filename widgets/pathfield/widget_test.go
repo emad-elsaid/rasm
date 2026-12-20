@@ -7,6 +7,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -31,7 +32,7 @@ func TestPathFieldBrowse(t *testing.T) {
 	require.InDelta(t, 8, text.Weight, 1e-6)
 	require.Equal(t, "button", button.Type())
 	require.Zero(t, button.Weight)
-	require.Equal(t, rasm.IconsLookup("FILE_FOLDER"), button.Icon)
+	require.Equal(t, icons.FileFolder, button.Icon)
 	require.True(t, PathFieldDirectory(field))
 	require.Equal(t, "/tmp/start", PathFieldValue(field))
 

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
@@ -110,11 +111,11 @@ func (w *Filebrowser) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "filebrowser", A11yRole: rasm.RoleGroup, Flags: rasm.ClsInteractive}
 }
 
-func fbButton(f *filemodel.Browser, icon, label, tip string, cb func()) *button.Button {
+func fbButton(f *filemodel.Browser, icon *icons.Icon, label, tip string, cb func()) *button.Button {
 	b := button.New(label, button.Opt{})
 	f.Self.BaseWidget().Add(b)
-	if icon != "" {
-		b.Icon = rasm.IconsLookup(icon)
+	if icon != nil {
+		b.Icon = icon
 	}
 	b.Desc = tip
 	b.OnClick = cb
@@ -123,11 +124,11 @@ func fbButton(f *filemodel.Browser, icon, label, tip string, cb func()) *button.
 }
 
 func fbBuildHeader(f *filemodel.Browser) {
-	f.BPrev = fbButton(f, "BACK", "", "Move to previous folder", func() { filemodel.GoBack(f) })
-	f.BNext = fbButton(f, "FORWARD", "", "Move to next folder", func() { filemodel.GoForward(f) })
-	f.BParent = fbButton(f, "FILE_PARENT", "", "Move to parent directory", func() { filemodel.GoParent(f) })
-	f.BRefresh = fbButton(f, "FILE_REFRESH", "", "Refresh the file list", func() { filemodel.Reload(f) })
-	f.BNewDir = fbButton(f, "NEWFOLDER", "", "Create a new folder", func() { filemodel.CreateFolder(f) })
+	f.BPrev = fbButton(f, icons.Back, "", "Move to previous folder", func() { filemodel.GoBack(f) })
+	f.BNext = fbButton(f, icons.Forward, "", "Move to next folder", func() { filemodel.GoForward(f) })
+	f.BParent = fbButton(f, icons.FileParent, "", "Move to parent directory", func() { filemodel.GoParent(f) })
+	f.BRefresh = fbButton(f, icons.FileRefresh, "", "Refresh the file list", func() { filemodel.Reload(f) })
+	f.BNewDir = fbButton(f, icons.Newfolder, "", "Create a new folder", func() { filemodel.CreateFolder(f) })
 
 	f.Path = text.New("", "", text.Opt{})
 	f.Path.Desc = "Directory path"
@@ -143,8 +144,8 @@ func fbBuildHeader(f *filemodel.Browser) {
 	f.BHidden.Desc = "Show hidden dot files (Ctrl+H)"
 	f.BHidden.OnChange = func() { filemodel.FilterSort(f) }
 	f.Self.BaseWidget().Add(f.BHidden)
-	f.BHidden.Icon = rasm.IconsLookup("HIDE_ON")
-	f.BHidden.IconOn = rasm.IconsLookup("HIDE_OFF")
+	f.BHidden.Icon = icons.HideOn
+	f.BHidden.IconOn = icons.HideOff
 }
 
 var fbCategoryTitles = [FBCatNum]string{"Volumes", "System", "Bookmarks", "Recent"}
@@ -186,8 +187,8 @@ func fbBuildExec(f *filemodel.Browser) {
 	f.FilterDD = dropdown.New("", nil, "", dropdown.Opt{})
 	f.FilterDD.OnChange = func() { filemodel.FilterSort(f) }
 	f.Self.BaseWidget().Add(f.FilterDD)
-	f.BCancel = fbButton(f, "", "Cancel", "", func() { filemodel.Finish(f, FBStateCancelled) })
-	f.BExec = fbButton(f, "", "", "", func() { filemodel.Submit(f) })
+	f.BCancel = fbButton(f, nil, "Cancel", "", func() { filemodel.Finish(f, FBStateCancelled) })
+	f.BExec = fbButton(f, nil, "", "", func() { filemodel.Submit(f) })
 	f.BExec.SetActiveDefault(true)
 }
 

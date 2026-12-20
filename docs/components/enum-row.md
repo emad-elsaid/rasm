@@ -10,7 +10,7 @@ An inline row of joined buttons for choosing one enum item.
 | `items` | `[]string` | Available item names. |
 | `value` | `string` | Initially selected item; should match an item. |
 | `opt` | `enum.Opt` | Optional row and shared widget settings. |
-| `Icons` | `[]string` | Optional icons parallel to `items`; empty entries omit icons. |
+| `Icons` | `[]*icons.Icon` | Optional icons parallel to `items`; `nil` entries omit icons. |
 | `Vertical` | `bool` | Stacks the choices vertically. |
 | `IconOnly` | `bool` | Shows icons without item text. |
 | `OnChange` | `func(string)` | Called with the selected item. |

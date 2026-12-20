@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
@@ -179,7 +180,7 @@ func TestNew(t *testing.T) {
 		ctx := coretest.Bind(root)
 		changed, activated := -1, -1
 		gv := New([]GridItem{
-			{Label: "mat", Icon: "NODE_MATERIAL"},
+			{Label: "mat", Icon: icons.NodeMaterial},
 			{Label: "red", Color: &rasm.Color{1, 0, 0, 1}},
 		}, 1, Opt{
 			Tile: 3, Rows: 4,
@@ -189,7 +190,7 @@ func TestNew(t *testing.T) {
 		root.Add(gv)
 		require.Equal(t, "gridview", gv.Type())
 		require.Equal(t, []string{"mat", "red"}, gv.Items)
-		require.Equal(t, []string{"NODE_MATERIAL", ""}, gv.ItemIconsS)
+		require.Equal(t, []*icons.Icon{icons.NodeMaterial, nil}, gv.ItemIcons)
 		tile := gv.Tile
 		require.InDelta(t, 3, tile, 1e-6)
 		require.InDelta(t, 4, gv.HeightUnits, 1e-6)

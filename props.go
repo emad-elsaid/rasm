@@ -2,7 +2,12 @@
 
 package rasm
 
-import "unicode/utf8"
+import (
+	"slices"
+	"unicode/utf8"
+
+	"github.com/emad-elsaid/rasm/icons"
+)
 
 // SetText replaces the displayed text and requests layout.
 func (v *Caption) SetText(s string) {
@@ -58,13 +63,8 @@ func (v *FieldStyle) SetMask(s string) {
 	Invalidate(n)
 }
 
-// SetIconName looks up the normal icon by registry name.
-func (v *LeadingIcon) SetIconName(name string) {
-	v.SetIcon(IconsLookup(name))
-}
-
-// SetIcon selects the normal icon by numeric ID.
-func (v *LeadingIcon) SetIcon(id int) {
+// SetIcon selects the normal icon for the widget.
+func (v *LeadingIcon) SetIcon(id *icons.Icon) {
 	n := v.owner
 	n.Stale()
 	v.Icon = id
@@ -289,11 +289,11 @@ func (v *ChoiceItems) SetItems(value []string) {
 	Invalidate(n)
 }
 
-// SetIconNames assigns icons by registry name in item order.
-func (v *IconItems) SetIconNames(value []string) {
+// SetIcons copies icons in item order.
+func (v *IconItems) SetIcons(value []*icons.Icon) {
 	n := v.owner
 	n.Stale()
-	v.SetItemIconNames(value)
+	v.ItemIcons = slices.Clone(value)
 	if c, ok := n.Widget.(IconObserver); ok {
 		c.IconsChanged()
 	}

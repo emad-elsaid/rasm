@@ -5,6 +5,7 @@ package main
 
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 )
@@ -30,7 +31,7 @@ func alternate() {
 	// #region panel-alternate
 	root := panel.New(
 		"Appearance",
-		panel.Opt{Icon: "PREFERENCES", Collapsed: true},
+		panel.Opt{Icon: icons.Preferences, Collapsed: true},
 		label.New("Theme: Dark", label.Opt{}),
 		label.New("Scale: 1.0", label.Opt{}),
 	)

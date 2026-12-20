@@ -5,6 +5,7 @@ package sidetabs
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/internal/tabstrip"
 )
@@ -19,7 +20,7 @@ type Sidetabs struct {
 
 // SideTab defines one page; an empty Group starts a new tab group.
 type SideTab struct {
-	Icon  string
+	Icon  *icons.Icon
 	Title string
 	Page  rasm.Widget
 	Group bool
@@ -32,12 +33,12 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 	rasm.InitBase(w, &w.Selection, &w.HoverIndex, &w.ChoiceItems, &w.VerticalScroll, &w.IconItems)
 	o.Apply(w)
 	items := make([]string, len(pages))
-	icons := make([]string, len(pages))
+	marks := make([]*icons.Icon, len(pages))
 
 	groups := make([]string, len(pages))
 	for i, p := range pages {
 		items[i] = p.Title
-		icons[i] = p.Icon
+		marks[i] = p.Icon
 		if p.Group {
 			groups[i] = "1"
 		} else {
@@ -45,7 +46,7 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 		}
 	}
 	w.SetItems(items)
-	w.SetIconNames(icons)
+	w.SetIcons(marks)
 	w.SetGroups(groups)
 
 	for _, p := range pages {

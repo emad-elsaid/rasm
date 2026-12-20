@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -35,7 +36,7 @@ func New(tags []string, o Opt) *TagInput {
 	rasm.On(w.field, rasm.Handlers{Key: w.key})
 	add := button.New("", button.Opt{
 		Fixed: true, Desc: "Add tag", Disabled: o.Disabled,
-		Icon: "ADD", OnClick: w.submit,
+		Icon: icons.Add, OnClick: w.submit,
 	})
 	w.Add(row.New(row.Opt{Align: true}, w.field, add))
 
@@ -78,7 +79,7 @@ func (w *TagInput) AddTag(tag string) bool {
 	}
 	chip := button.New(tag, button.Opt{
 		Desc: "Remove " + tag, Disabled: !w.Enabled(),
-		Icon: "X", OnClick: func() {
+		Icon: icons.X, OnClick: func() {
 			if w.Enabled() {
 				w.RemoveTag(tag)
 			}

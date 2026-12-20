@@ -5,6 +5,7 @@ package main
 
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
 )
 
@@ -16,7 +17,7 @@ func main() {
 	}
 	// #region button
 	node := button.New("Run", button.Opt{
-		Icon: "PLAY",
+		Icon: icons.Play,
 	})
 	// #endregion button
 	example.Show("button", 440, 100, node)
@@ -25,7 +26,7 @@ func main() {
 func alternate() {
 	// #region button-alternate
 	node := button.New("Stop", button.Opt{
-		Icon: "PAUSE",
+		Icon: icons.Pause,
 		Flat: true,
 	})
 	// #endregion button-alternate

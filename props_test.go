@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/stretchr/testify/require"
 )
 
@@ -30,7 +31,7 @@ func TestCaption_SetText(t *testing.T) {
 		"SetFlag", "SetRef", "SetNoPropagate", "SetCollapsed", "SetInteger", "SetVertical",
 		"Numeric", "Choices", "Field", "Links", "Offsets", "SetNum", "GetNum", "SetStr", "GetStr",
 		"SetStrs", "GetStrs", "SetText", "SetLabel", "SetIcon", "SetValue", "SetValueSilent",
-		"SetValueInitial", "SetMin", "SetMask", "SetTextValue", "TextValue", "SetItems", "SetIconNames",
+		"SetValueInitial", "SetMin", "SetMask", "SetTextValue", "TextValue", "SetItems", "SetIcons",
 		"SetScrollX", "SetFactor", "SetColor", "ColorValue", "SetCurrent", "SetSpacing", "SetRows",
 		"SetBG", "SetImage", "SetVideo", "ItemText", "ItemIcon",
 	} {
@@ -86,24 +87,16 @@ func TestChoiceItems_SetItems(t *testing.T) {
 	})
 }
 
-func TestIconItems_SetIconNames(t *testing.T) {
+func TestIconItems_SetIcons(t *testing.T) {
 	w := newPropFixture()
-	names := []string{"ADD", "", "REMOVE"}
-	w.SetIconNames(names)
-	names[0] = ""
-	require.Equal(t, 3, w.IconNameCount())
+	input := []*icons.Icon{icons.Add, nil, icons.Remove}
+	w.SetIcons(input)
+	input[0] = nil
+	require.Same(t, icons.Add, w.ItemIconAt(0))
+	require.Same(t, icons.Remove, w.ItemIconAt(2))
 
-	for i, want := range []string{"ADD", "", "REMOVE"} {
-		name, ok := w.IconNameAt(i)
-		require.True(t, ok)
-		require.Equal(t, want, name)
-		require.Equal(t, IconsLookup(want), w.ItemIconAt(i))
-	}
-
-	for _, i := range []int{-1, w.IconNameCount()} {
-		_, ok := w.IconNameAt(i)
-		require.False(t, ok)
-		require.Zero(t, w.ItemIconAt(i))
+	for _, i := range []int{-1, 1, 3} {
+		require.Nil(t, w.ItemIconAt(i))
 	}
 }
 

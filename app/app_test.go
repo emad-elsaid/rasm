@@ -16,6 +16,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/host"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
@@ -399,13 +400,13 @@ func TestNewAppWith(t *testing.T) {
 			},
 			"menubar": func() rasm.Widget { return menubar.New(menubar.Opt{}) },
 			"list": func() rasm.Widget {
-				return list.New([]string{"a", "b"}, 0, list.Opt{Icons: []string{"FILE", "FILE"}})
+				return list.New([]string{"a", "b"}, 0, list.Opt{Icons: []*icons.Icon{icons.File, icons.File}})
 			},
 			"tree": func() rasm.Widget {
 				root := tree.Item(
 					"r",
-					tree.TreeItemOpts{Icon: "FILE"},
-					tree.Item("c", tree.TreeItemOpts{Icon: "FILE"}),
+					tree.TreeItemOpts{Icon: icons.File},
+					tree.Item("c", tree.TreeItemOpts{Icon: icons.File}),
 				)
 
 				return tree.New([]*tree.TreeItem{root}, tree.Opt{})
@@ -422,7 +423,7 @@ func TestNewAppWith(t *testing.T) {
 			"panel":       func() rasm.Widget { return panel.New("p", panel.Opt{}, body()) },
 			"tabs":        func() rasm.Widget { return tabsw.New([]tabsw.Tab{{Title: "a", Page: body()}}, tabsw.Opt{}) },
 			"sidetabs": func() rasm.Widget {
-				return sidetabs.New([]sidetabs.SideTab{{Icon: "FILE", Title: "a", Page: body()}}, sidetabs.Opt{})
+				return sidetabs.New([]sidetabs.SideTab{{Icon: icons.File, Title: "a", Page: body()}}, sidetabs.Opt{})
 			},
 
 			"image":      func() rasm.Widget { return image.New("", image.Opt{}) },

@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/decorator"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -58,7 +59,7 @@ func New(fields []Field, o Opt) *PropertyInspector {
 		f := &fields[i]
 		r := &w.rows[i]
 		r.field, r.source = f, -1
-		r.name = label.New(f.Name, label.Opt{Icon: "UNLINKED"})
+		r.name = label.New(f.Name, label.Opt{Icon: icons.Unlinked})
 		var initial float64
 		if len(f.Values) > 0 {
 			initial = f.Values[0]
@@ -132,11 +133,11 @@ func (w *PropertyInspector) Link(source, target int) bool {
 		}
 	}
 	r.source = source
-	icon := "UNLINKED"
+	icon := icons.Unlinked
 	if source >= 0 {
-		icon = "LINKED"
+		icon = icons.Linked
 	}
-	r.name.SetIconName(icon)
+	r.name.SetIcon(icon)
 	w.changed(target)
 
 	return true
@@ -147,7 +148,7 @@ func (w *PropertyInspector) Refresh() {
 	for i, r := range w.rows {
 		if r.source >= 0 && (len(r.field.Values) == 0 || len(w.rows[r.source].field.Values) != len(r.field.Values)) {
 			w.rows[i].source = -1
-			r.name.SetIconName("UNLINKED")
+			r.name.SetIcon(icons.Unlinked)
 		}
 	}
 

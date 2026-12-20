@@ -4,12 +4,13 @@ package label
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 )
 
 // Opt configures Label.
 type Opt struct {
 	rasm.Opt
-	Icon  string
+	Icon  *icons.Icon
 	Align int
 	Color *rasm.Color
 	Muted bool // Reduce theme text opacity for supporting labels; explicit Color takes precedence.

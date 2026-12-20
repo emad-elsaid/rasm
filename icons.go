@@ -7,42 +7,14 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 )
 
-// SVGBase is the first ID reserved for SVG icons.
-const SVGBase = icons.SVGBase
-
-// IconImage rasterizes a named SVG icon or returns nil for an unknown name.
-func IconImage(name string, size int, color [4]float32) *gpu.Pixmap {
-	return icons.Image(name, size, color)
+// IconImage rasterizes an SVG icon, returning nil for an absent or primitive icon.
+func IconImage(icon *icons.Icon, size int, color [4]float32) *gpu.Pixmap {
+	return icon.SVGBitmapWithBorder(size, color, 0)
 }
 
-// IconTint returns the icon's default tint or nil for an untinted icon.
-func IconTint(icon int) *[4]float32 {
-	return icons.Tint(icon)
-}
-
-// IconsLookup returns the icon ID for a name or zero if unknown.
-func IconsLookup(name string) int {
-	return icons.Lookup(name)
-}
-
-// IconListCount returns the number of names in the icon catalog.
-func IconListCount() int {
-	return icons.ListCount()
-}
-
-// IconListName returns the name at a catalog index or an empty string.
-func IconListName(i int) string {
-	return icons.ListName(i)
-}
-
-// IconName returns the name for an icon ID or an empty string if unknown.
-func IconName(id int) string {
-	return icons.Name(id)
-}
-
-func (rd *Renderer) svgIconDraw(idx int, cx, cy float32, c [4]float32, s float32, border uint8) {
+func (rd *Renderer) svgIconDraw(icon *icons.Icon, cx, cy float32, c [4]float32, s float32, border uint8) {
 	size := max(int(s+0.5), 1)
-	ib := icons.SVGBitmapWithBorder(idx, size, c, border)
+	ib := icon.SVGBitmapWithBorder(size, c, border)
 	if ib == nil {
 		return
 	}
@@ -52,11 +24,11 @@ func (rd *Renderer) svgIconDraw(idx int, cx, cy float32, c [4]float32, s float32
 }
 
 // Icon draws an icon centered at (cx, cy).
-func (rd *Renderer) Icon(icon int, cx, cy float32, color *[4]uint8, alpha, size float32) {
-	svg := icon >= SVGBase && icon < SVGBase+icons.SVGCount()
-	if !svg && !icons.HasVector(icon) {
+func (rd *Renderer) Icon(icon *icons.Icon, cx, cy float32, color *[4]uint8, alpha, size float32) {
+	if icon == nil {
 		return
 	}
+	svg := icon.IsSVG()
 	s := size
 	if s <= 0 {
 		s = float32(rd.IconSize())
@@ -64,7 +36,7 @@ func (rd *Renderer) Icon(icon int, cx, cy float32, color *[4]uint8, alpha, size 
 	var c [4]float32
 	var border uint8
 
-	switch tint := icons.Tint(icon); {
+	switch tint := icon.Tint(); {
 	case color != nil:
 		c = RGBA(*color)
 	case tint != nil:
@@ -79,12 +51,12 @@ func (rd *Renderer) Icon(icon int, cx, cy float32, color *[4]uint8, alpha, size 
 	c[3] *= alpha
 	if svg {
 		if c[3] > 0 {
-			rd.svgIconDraw(icon-SVGBase, cx, cy, c, s, border)
+			rd.svgIconDraw(icon, cx, cy, c, s, border)
 		}
 
 		return
 	}
-	rd.drawVectorIcon(icon, FloorF(cx-s*0.5+0.5), FloorF(cy-s*0.5+0.5), s, c)
+	icon.DrawVector(rd.R, FloorF(cx-s*0.5+0.5), FloorF(cy-s*0.5+0.5), s, c)
 }
 
 // Tria draws a triangle pointing right ('h'), down ('v'), left ('l') or up ('t').
@@ -146,66 +118,12 @@ func (rd *Renderer) ChevronDown(cx, cy float32, col [4]uint8) {
 	rd.R.Line(cx, cy+s*0.55, cx+s, cy-s*0.45, lw, c)
 }
 
-func (rd *Renderer) drawVectorIcon(id int, x, y, s float32, color [4]float32) {
-	lw := max(1, s*0.085)
-	px := func(v float32) float32 { return x + v*s }
-	py := func(v float32) float32 { return y + v*s }
-
-	vops := icons.VectorOps(id)
-	for i := range vops {
-		op := &vops[i]
-		var c [4]float32
-		if op.ColorMode == 2 {
-			c = op.RGBA
-			c[3] *= color[3]
-		} else {
-			c = color
-			if op.ColorMode == 1 {
-				c[3] *= op.K
-			}
-		}
-
-		a := op.A
-		switch op.Kind {
-		case icons.Line:
-			rd.R.Line(px(a[0]), py(a[1]), px(a[2]), py(a[3]), lw*a[4], c)
-		case icons.Poly:
-			n := op.NPts
-
-			pts := make([][2]float32, n)
-			for k := range n {
-				p := icons.Point(op, k)
-				pts[k] = [2]float32{px(p[0]), py(p[1])}
-			}
-			rd.R.Polygon(pts, c)
-		case icons.Disc:
-			rd.R.Circle(px(a[0]), py(a[1]), a[2]*s, 0, c)
-		case icons.Ring:
-			rd.R.Ellipse(px(a[0]), py(a[1]), a[2]*s, a[3]*s, lw*a[4], c)
-		case icons.Rect:
-			rd.R.FillRect(px(a[0]), py(a[1]), a[2]*s, a[3]*s, c)
-		case icons.Frame:
-			rd.R.Widget(px(a[0]), py(a[1]), a[2]*s, a[3]*s, a[4]*s, CnrAll, nil, nil, &c, lw*a[5], nil)
-		case icons.Box:
-			rd.R.RoundRect(px(a[0]), py(a[1]), a[2]*s, a[3]*s, a[4]*s, c)
-		}
-	}
-}
-
-// IconsDraw draws a vector icon at (x, y) and ignores unknown IDs.
-func (rd *Renderer) IconsDraw(id int, x, y, s float32, color [4]float32) {
-	if !icons.HasVector(id) {
-		return
-	}
-	rd.drawVectorIcon(id, x, y, s, color)
-}
-
 func textIconLeftCX(rd *Renderer, r Rect) float32 {
 	return float32(r.Xmin) + 0.2*float32(rd.Unit()) + float32(rd.IconSize())*0.5
 }
 
 // TextIcon draws a label with an optional icon, dimming the icon when disabled.
-func (rd *Renderer) TextIcon(r Rect, s string, icon int, color [4]uint8, align int, enabled bool) {
+func (rd *Renderer) TextIcon(r Rect, s string, icon *icons.Icon, color [4]uint8, align int, enabled bool) {
 	alpha := float32(1)
 	if !enabled {
 		alpha = 0.5
@@ -214,28 +132,28 @@ func (rd *Renderer) TextIcon(r Rect, s string, icon int, color [4]uint8, align i
 }
 
 // ChoiceTextIcon dims idle toggle and enum icons without dimming their labels.
-func (rd *Renderer) ChoiceTextIcon(r Rect, s string, icon int, color [4]uint8, align, state int) {
+func (rd *Renderer) ChoiceTextIcon(r Rect, s string, icon *icons.Icon, color [4]uint8, align, state int) {
 	alpha := float32(1)
 	if state&STDisabled != 0 {
 		alpha = 0.5
 	}
 	if state&(STSelect|STHover) == 0 {
 		alpha *= 0.75
-		if IconTint(icon) != nil {
+		if icon.Tint() != nil {
 			alpha *= 0.8
 		}
 	}
 	rd.textIconAlpha(r, s, icon, color, align, alpha)
 }
 
-func (rd *Renderer) textIconAlpha(r Rect, s string, icon int, color [4]uint8, align int, alpha float32) {
-	if icon == 0 {
+func (rd *Renderer) textIconAlpha(r Rect, s string, icon *icons.Icon, color [4]uint8, align int, alpha float32) {
+	if icon == nil {
 		rd.TextIn(r, s, color, align, false)
 
 		return
 	}
 	var tint *[4]uint8
-	if IconTint(icon) == nil {
+	if icon.Tint() == nil {
 		tint = &[4]uint8{color[0], color[1], color[2], 255}
 	}
 	if s == "" {

@@ -137,6 +137,10 @@ jobs:
       - name: gofmt
         run: test -z "$(gofmt -l .)"
       - run: go mod tidy -diff
+      - name: Check generated icon artwork and test list
+        run: |
+          go generate ./icons
+          git diff --exit-code -- icons/artwork.go icons/artwork_test.go
       - name: Install rendering dependencies
         run: |
           sudo apt-get update

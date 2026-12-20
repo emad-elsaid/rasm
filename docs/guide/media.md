@@ -13,7 +13,14 @@ Pass an `io.ReadSeeker` to `video.New`, for example an open file or
 `bytes.NewReader(data)` for a downloaded clip. The player borrows the source
 and seeks during playback. Close it after the player is finished.
 
-`rasm.IconImage` rasterizes an icon for drawing; ordinary widgets accept icon names directly.
+## Built-in icons
+
+`rasm.IconImage(icons.Play, size, tint)` rasterizes SVG artwork for drawing.
+Ordinary widgets accept `*icons.Icon` directly.
+Built-in icons use precompiled vector paths, rasterized at the requested size.
+After editing the SVG catalog in `cmd/iconbuild/svg_data.go`, run `go generate ./icons`
+from the repository root and include both `icons/artwork.go` and `icons/artwork_test.go`.
+Only tests compile the full SVG list.
 
 For in-memory pixels, `node.SetImage` and `node.SetImBuf` attach image
 data to an existing node. Image dimensions become available after the source

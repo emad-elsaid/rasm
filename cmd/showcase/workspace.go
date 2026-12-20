@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/autocomplete"
 	"github.com/emad-elsaid/rasm/widgets/codeeditor"
 	"github.com/emad-elsaid/rasm/widgets/codeview"
@@ -26,9 +27,9 @@ import (
 
 func (d *demo) workspacePage() rasm.Widget {
 	return sidetabs.New([]sidetabs.SideTab{
-		{Title: "Code review", Icon: "TEXT", Page: d.reviewPage()},
-		{Title: "Activity", Icon: "CONSOLE", Page: activityPage()},
-		{Title: "Viewport", Icon: "SHADING_RENDERED", Page: previewPage()},
+		{Title: "Code review", Icon: icons.Text, Page: d.reviewPage()},
+		{Title: "Activity", Icon: icons.Console, Page: activityPage()},
+		{Title: "Viewport", Icon: icons.ShadingRendered, Page: previewPage()},
 	}, sidetabs.Opt{Fill: true})
 }
 

@@ -25,8 +25,8 @@ func New(text string, o Opt) *Label {
 	rasm.InitBase(n, &n.ImageData, &n.Caption, &n.LeadingIcon, &n.TextTint)
 	o.Apply(n)
 	n.SetText(text)
-	if o.Icon != "" {
-		n.SetIconName(o.Icon)
+	if o.Icon != nil {
+		n.SetIcon(o.Icon)
 	}
 
 	switch o.Align {
@@ -107,7 +107,7 @@ func (w *Label) Draw(rd *rasm.Renderer) {
 			return
 		}
 	}
-	if w.Icon != 0 {
+	if w.Icon != nil {
 		rd.TextIcon(rect, w.Text, w.Icon, color, w.Align, n.Enabled())
 	} else {
 		rd.TextInPad(rect, w.Text, color, w.Align, w.Bold, int(rd.Px()))

@@ -7,6 +7,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/stretchr/testify/require"
 )
 
@@ -54,7 +55,7 @@ func TestButton_SetActiveDefault(t *testing.T) {
 	require.NotZero(t, rasm.StateOf(&b.Base)&rasm.STActiveDefault)
 	b.SetActiveDefault(false)
 	require.Zero(t, rasm.StateOf(b)&rasm.STActiveDefault)
-	icon := New("", Opt{Flat: true, Icon: "FILE"})
+	icon := New("", Opt{Flat: true, Icon: icons.File})
 	require.NotZero(t, rasm.StateOf(icon)&rasm.STNoEmboss)
 	require.NotZero(t, icon.Icon)
 	w, h := rasm.Natural(icon, testRD)

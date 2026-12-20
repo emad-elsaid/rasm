@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/row"
@@ -21,7 +22,7 @@ type IDSelector struct {
 	browse   *dropdown.Dropdown
 	name     *text.Text
 	fake     *toggle.Toggle
-	icon     string
+	icon     *icons.Icon
 	onNew    func(string)
 	onUnlink func()
 }
@@ -31,26 +32,26 @@ func New(items []string, value string, o Opt) *IDSelector {
 	items = append([]string(nil), items...)
 	icon := o.Icon
 
-	icons := make([]string, len(items))
-	for i := range icons {
-		icons[i] = icon
+	marks := make([]*icons.Icon, len(items))
+	for i := range marks {
+		marks[i] = icon
 	}
 
 	browse := dropdown.New("", items, value, dropdown.Opt{
-		Fixed: true, Desc: "Browse data-blocks", Icons: icons,
+		Fixed: true, Desc: "Browse data-blocks", Icons: marks,
 		IconOnly: true,
 	})
 	name := text.New("", value, text.Opt{Weight: 6, Desc: "Data-block name"})
 	fake := toggle.New("", o.FakeUser, toggle.Opt{
 		Fixed: true, Desc: "Save this data-block even if it has no users",
-		Icon:   "FAKE_USER_OFF",
-		IconOn: "FAKE_USER_ON",
+		Icon:   icons.FakeUserOff,
+		IconOn: icons.FakeUserOn,
 	})
 	dup := button.New("", button.Opt{
-		Icon: "DUPLICATE", Fixed: true, Desc: "Duplicate the data-block",
+		Icon: icons.Duplicate, Fixed: true, Desc: "Duplicate the data-block",
 	})
 	unlink := button.New("", button.Opt{
-		Icon: "X", Fixed: true, Desc: "Unlink the data-block",
+		Icon: icons.X, Fixed: true, Desc: "Unlink the data-block",
 	})
 
 	root := &IDSelector{
@@ -179,12 +180,12 @@ func setIDItems(n *IDSelector, items []string) {
 		return
 	}
 
-	icons := make([]string, len(items))
-	for i := range icons {
-		icons[i] = n.icon
+	marks := make([]*icons.Icon, len(items))
+	for i := range marks {
+		marks[i] = n.icon
 	}
 	n.browse.SetItems(items)
-	n.browse.SetIconNames(icons)
+	n.browse.SetIcons(marks)
 }
 
 // updateIDSelection writes the name and selection, optionally notifying.

@@ -53,7 +53,7 @@ func boundaries(p string) []string {
 	case "app":
 		return []string{"", "gpu", "host", "a11y", "widgets/"}
 	case "inspector":
-		return []string{"", "a11y", "widgets/"}
+		return []string{"", "a11y", "icons", "widgets/"}
 	case "shell":
 		return []string{"", "internal/desktop"}
 	case "host/x11", "host/wayland", "host/win32", "host/cocoa":

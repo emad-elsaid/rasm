@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/box"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -36,12 +37,12 @@ func (i *Inspector) memoryPage() rasm.Widget {
 		column.Opt{Padding: 10, Spacing: new(9)},
 		box.New(
 			box.Opt{Padding: 8},
-			label.New("Go process    ·    sampled once per second", label.Opt{Bold: true, Icon: "TIME"}),
+			label.New("Go process    ·    sampled once per second", label.Opt{Bold: true, Icon: icons.Time}),
 			m.heap,
 		),
 		box.New(
 			box.Opt{Padding: 8},
-			label.New("Image cache", label.Opt{Bold: true, Icon: "IMAGE_DATA"}),
+			label.New("Image cache", label.Opt{Bold: true, Icon: icons.ImageData}),
 			m.cache,
 			m.decode,
 		),

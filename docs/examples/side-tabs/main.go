@@ -5,6 +5,7 @@ package main
 
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/sidetabs"
@@ -19,7 +20,7 @@ func main() {
 	// #region side-tabs
 	root := sidetabs.New([]sidetabs.SideTab{
 		{
-			Icon:  "OBJECT_DATAMODE",
+			Icon:  icons.ObjectDatamode,
 			Title: "Object",
 			Page: column.New(
 				column.Opt{},
@@ -27,7 +28,7 @@ func main() {
 			),
 		},
 		{
-			Icon:  "MODIFIER",
+			Icon:  icons.Modifier,
 			Title: "Modifiers",
 			Page: column.New(
 				column.Opt{},
@@ -35,7 +36,7 @@ func main() {
 			),
 		},
 		{
-			Icon:  "MATERIAL",
+			Icon:  icons.Material,
 			Title: "Material",
 			Group: true,
 			Page: column.New(
@@ -52,7 +53,7 @@ func alternate() {
 	// #region side-tabs-alternate
 	root := sidetabs.New([]sidetabs.SideTab{
 		{
-			Icon:  "OBJECT_DATAMODE",
+			Icon:  icons.ObjectDatamode,
 			Title: "Object",
 			Page: column.New(
 				column.Opt{},
@@ -60,7 +61,7 @@ func alternate() {
 			),
 		},
 		{
-			Icon:  "MODIFIER",
+			Icon:  icons.Modifier,
 			Title: "Modifiers",
 			Page: column.New(
 				column.Opt{},
@@ -68,7 +69,7 @@ func alternate() {
 			),
 		},
 		{
-			Icon:  "MATERIAL",
+			Icon:  icons.Material,
 			Title: "Material",
 			Group: true,
 			Page: column.New(

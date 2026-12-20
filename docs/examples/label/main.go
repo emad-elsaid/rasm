@@ -6,6 +6,7 @@ package main
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
@@ -17,7 +18,7 @@ func main() {
 	}
 	// #region label
 	node := label.New("Render complete", label.Opt{
-		Icon: "CHECKMARK",
+		Icon: icons.Checkmark,
 		Bold: true,
 	})
 	// #endregion label

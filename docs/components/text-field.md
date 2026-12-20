@@ -10,7 +10,7 @@ A labeled single-line text editor.
 | `value` | `string` | Initial text. |
 | `opt` | `text.Opt` | Optional field and shared widget settings. |
 | `Placeholder` | `string` | Hint shown when the value is empty. |
-| `Icon` | `string` | Leading icon name. |
+| `Icon` | `*icons.Icon` | Leading icon. |
 | `Live` | `bool` | Enables updates while typing. |
 | `OnChange` | `func(string)` | Called when the text changes. |
 | `Desc` | `string` | Shared tooltip description. |

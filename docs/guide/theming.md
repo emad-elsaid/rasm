@@ -126,21 +126,8 @@ The light preset adds a one-pixel outline to automatically tinted SVG icons.
 and full-color artwork keep their original edges.
 
 ```go
-id := rasm.IconsLookup("MESH_DATA")
-name := rasm.IconName(id)
+button.New("Mesh", button.Opt{Icon: icons.MeshData})
 ```
-
-Enumerate the icon set:
-
-```go
-for i := range rasm.IconListCount() {
-	fmt.Println(rasm.IconListName(i))
-}
-```
-
-Widget constructors take icon names as strings, for example
-`button.New("Run", button.Opt{Icon: "PLAY"})`. An unknown name renders a blank
-icon rather than failing.
 
 ## Animations
 

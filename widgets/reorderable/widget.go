@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/internal/vertical"
 )
@@ -55,7 +56,7 @@ func (w *Reorderable) Draw(rd *rasm.Renderer) {
 		if c == w.source {
 			alpha = 1
 		}
-		rd.Icon(rasm.IconsLookup("GRIP"), float32(c.X-rd.Unit()/2), float32(c.Y+c.H/2), nil, alpha, 0)
+		rd.Icon(icons.Grip, float32(c.X-rd.Unit()/2), float32(c.Y+c.H/2), nil, alpha, 0)
 		if c == w.target && c != w.source && w.source != nil {
 			y := c.Y
 			if c.Y > w.source.Y {

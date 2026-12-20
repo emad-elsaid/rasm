@@ -5,6 +5,7 @@ package main
 
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 )
 
@@ -27,10 +28,10 @@ func alternate() {
 	node := dropdown.New(
 		"Mode", []string{"Object", "Edit", "Sculpt"}, "Sculpt",
 		dropdown.Opt{
-			Icons: []string{
-				"OBJECT_DATA",
-				"EDITMODE_HLT",
-				"SCULPTMODE_HLT",
+			Icons: []*icons.Icon{
+				icons.ObjectData,
+				icons.EditmodeHlt,
+				icons.SculptmodeHlt,
 			},
 		},
 	)

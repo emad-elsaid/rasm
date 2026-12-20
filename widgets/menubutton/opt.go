@@ -4,10 +4,11 @@ package menubutton
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 )
 
 // Opt configures the Menubutton.
 type Opt struct {
 	rasm.Opt
-	Icon string
+	Icon *icons.Icon
 }

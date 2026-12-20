@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
@@ -98,7 +99,7 @@ type FBEntry struct {
 
 	// cached on first draw
 	HasDetails bool
-	Icon       int
+	Icon       *icons.Icon
 	Date       string
 	SizeStr    string
 }
@@ -107,7 +108,7 @@ type FBEntry struct {
 type FBPlace struct {
 	Path  string
 	Label string
-	Icon  int
+	Icon  *icons.Icon
 }
 
 // FBFilter is one dropdown entry.

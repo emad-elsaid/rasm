@@ -6,6 +6,7 @@ package main
 import (
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/popover"
@@ -14,7 +15,7 @@ import (
 
 func main() {
 	// #region popover-open
-	pop := popover.New("Settings", popover.Opt{Icon: "PREFERENCES"},
+	pop := popover.New("Settings", popover.Opt{Icon: icons.Preferences},
 		checkbox.New("Wireframe", true, checkbox.Opt{}),
 		slider.New("Size", 0.5, slider.Opt{}),
 		label.New("Popover body", label.Opt{}),

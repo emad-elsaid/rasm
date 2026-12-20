@@ -10,6 +10,7 @@ import (
 	"weak"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/box"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -76,10 +77,13 @@ func Attach(ctx *rasm.Context) *Inspector {
 	i := &Inspector{ctx: ctx, start: time.Now(), clips: make(map[*rasm.Base][4]int)}
 	i.trace = rasm.Trace{Phase: i.phase, Region: i.region, Draw: i.draw, Event: i.event, Overlay: i.drawOverlay}
 	i.picker = toggle.New("Pick widget", false, toggle.Opt{
-		Fixed: true, Icon: "EYEDROPPER", Desc: "Select a widget in the application (Ctrl+Shift+C)", OnChange: i.pick,
+		Fixed:    true,
+		Icon:     icons.Eyedropper,
+		Desc:     "Select a widget in the application (Ctrl+Shift+C)",
+		OnChange: i.pick,
 	})
 	i.target = label.New("", label.Opt{Muted: true, Align: rasm.AlignRight, Fixed: true})
-	i.status = label.New("", label.Opt{Muted: true, Icon: "TIME"})
+	i.status = label.New("", label.Opt{Muted: true, Icon: icons.Time})
 	i.selection = label.New("", label.Opt{Bold: true})
 	i.tabs = tabs.New([]tabs.Tab{
 		{Title: "Elements", Page: i.elementsPage()},
@@ -287,17 +291,17 @@ func setLabel(l *label.Label, s string) {
 }
 
 func action(title string, fn func()) *button.Button {
-	icon := ""
+	var icon *icons.Icon
 
 	switch {
 	case strings.HasPrefix(title, "Copy"):
-		icon = "COPYDOWN"
+		icon = icons.Copydown
 	case title == "Clear":
-		icon = "X"
+		icon = icons.X
 	case strings.HasPrefix(title, "Reset"):
-		icon = "LOOP_BACK"
+		icon = icons.LoopBack
 	case title == "Run":
-		icon = "PLAY"
+		icon = icons.Play
 	}
 
 	return button.New(title, button.Opt{Fixed: true, Icon: icon, OnClick: fn})

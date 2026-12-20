@@ -24,8 +24,8 @@ func New(label, value string, o Opt) *Text {
 	if o.Placeholder != "" {
 		w.SetPlaceholder(o.Placeholder)
 	}
-	if o.Icon != "" {
-		w.SetIconName(o.Icon)
+	if o.Icon != nil {
+		w.SetIcon(o.Icon)
 	}
 	if o.Live {
 		w.SetLive(true)
@@ -161,7 +161,7 @@ func (w *Text) Draw(rd *rasm.Renderer) {
 	}
 	colors := rasm.WidgetState(&rd.Theme.Textfield, st)
 	rd.WidgetTextbut(&colors, r, st, w.Corners)
-	if w.Icon != 0 {
+	if w.Icon != nil {
 		ic := colors.Text
 		ic[3] = uint8(float32(ic[3]) * 0.7)
 		rd.Icon(w.Icon, float32(r.Xmin)+0.2*float32(rd.Unit())+float32(rd.IconSize())*0.5,
@@ -201,7 +201,7 @@ func (*Text) WidgetInfo() rasm.Metadata {
 }
 
 func (w *Text) inset(rd *rasm.Renderer) int {
-	if w.Icon == 0 {
+	if w.Icon == nil {
 		return 0
 	}
 

@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/internal/rowview"
 	"github.com/stretchr/testify/require"
@@ -262,14 +263,14 @@ func TestTreeItem_Toggle(t *testing.T) {
 
 	t.Run("TreeHeadersColumnsAndToggles", func(t *testing.T) {
 		ctx, tr := listRig(t, New(nil, Opt{}), 240, 200)
-		root := Item("Object", TreeItemOpts{Icon: "OBJECT_DATA"})
+		root := Item("Object", TreeItemOpts{Icon: icons.ObjectData})
 		kid := Item("Child", TreeItemOpts{})
 		root.Add(kid)
 		root.SetValues([]string{"Mesh", "Cube"})
 		TreeSetRoots(tr, []*TreeItem{root})
 		TreeSelect(tr, root)
 		tr.SetHeaders([]string{"Name", "Type", "Data"})
-		tr.SetIconNames([]string{"HIDE_OFF", "HIDE_ON"})
+		tr.SetIcons([]*icons.Icon{icons.HideOff, icons.HideOn})
 		require.Equal(t, 1, tr.data.ncolumns)
 		ctx.Layout()
 
@@ -383,8 +384,8 @@ func TestTreeSetRowIcon(t *testing.T) {
 	rasm.MeasureReset()
 	drawRig(240, 160)
 	tr := New(nil, Opt{})
-	itemIcon := rasm.IconsLookup("OBJECT_DATA")
-	root := Item("Root", TreeItemOpts{Icon: "OBJECT_DATA"})
+	itemIcon := icons.ObjectData
+	root := Item("Root", TreeItemOpts{Icon: icons.ObjectData})
 	kid := Item("Kid", TreeItemOpts{})
 	root.Add(kid)
 	TreeSetRoots(tr, []*TreeItem{root})
@@ -400,7 +401,7 @@ func TestTreeSetRowIcon(t *testing.T) {
 	rasm.DrawTree(tr, testRD)
 	require.Len(t, marks, 2)
 	require.Equal(t, RowIconDisclosure, marks[0].Part)
-	require.Equal(t, rasm.IconsLookup("DOWNARROW_HLT"), marks[0].Icon)
+	require.Equal(t, icons.DownArrowHlt, marks[0].Icon)
 	require.Equal(t, 1, marks[0].Selected)
 	require.Equal(t, root, marks[0].Item)
 	require.Equal(t, RowIconItem, marks[1].Part)
@@ -413,7 +414,7 @@ func TestTreeSetRowIcon(t *testing.T) {
 	marks = nil
 	rasm.DrawTree(tr, testRD)
 	require.Len(t, marks, 2)
-	require.Equal(t, rasm.IconsLookup("RIGHTARROW"), marks[0].Icon)
+	require.Equal(t, icons.RightArrow, marks[0].Icon)
 
 	NodeClearMarks(tr)
 	marks = nil
@@ -486,10 +487,10 @@ func TestTree_IconsChanged(t *testing.T) {
 	_, ok := tr.Widget.(*Tree)
 	require.True(t, ok)
 
-	tr.SetIconNames([]string{"A", "A", "B", "B"})
+	tr.SetIcons([]*icons.Icon{icons.Add, icons.Add, icons.Remove, icons.Remove})
 	require.Equal(t, 2, tr.data.ncolumns)
-	require.Equal(t, rasm.IconsLookup("A"), tr.ItemIconAt(0))
-	require.Equal(t, rasm.IconsLookup("B"), tr.ItemIconAt(2))
+	require.Equal(t, icons.Add, tr.ItemIconAt(0))
+	require.Equal(t, icons.Remove, tr.ItemIconAt(2))
 }
 
 func TestSetTreeViewRoots(t *testing.T) {
@@ -569,7 +570,7 @@ func treeFixture(t *testing.T) (*rasm.Context, *column.Column, *TreeItem, *TreeI
 	t.Helper()
 	root := column.New(column.Opt{})
 	ctx := coretest.Bind(root)
-	child := Item("Child", TreeItemOpts{Icon: "MESH_DATA"})
+	child := Item("Child", TreeItemOpts{Icon: icons.MeshData})
 	top := Item("Top", TreeItemOpts{Data: "payload"},
 		child,
 		Item("Leaf", TreeItemOpts{Expanded: new(false)}))
@@ -602,11 +603,11 @@ func TestSelectedTreeItem(t *testing.T) {
 	require.Equal(t, 3, TreeRowCount(tv))
 	require.Nil(t, SelectedTreeItem(tv))
 	require.Equal(t,
-		[]string{"HIDE_OFF", "HIDE_ON", "RESTRICT_RENDER_OFF", "RESTRICT_RENDER_ON"},
-		tv.ItemIconsS)
+		[]*icons.Icon{icons.HideOff, icons.HideOn, icons.RestrictRenderOff, icons.RestrictRenderOn},
+		tv.ItemIcons)
 	require.Equal(t, "payload", top.Data)
 	require.Equal(t, 2, top.ChildCount())
-	require.Equal(t, rasm.IconsLookup("MESH_DATA"), top.Child(0).Icon)
+	require.Equal(t, icons.MeshData, top.Child(0).Icon)
 	require.Equal(t, "Child", top.Child(0).Label())
 	require.False(t, top.Child(1).Expanded)
 
@@ -629,7 +630,7 @@ func TestSelectedTreeItem(t *testing.T) {
 
 	ok := false
 	small := New(nil, Opt{Columns: []string{"custom"}, OnChange: func(*TreeItem) { ok = true }})
-	require.Equal(t, []string{"CHECKMARK", "X"}, small.ItemIconsS)
+	require.Equal(t, []*icons.Icon{icons.Checkmark, icons.X}, small.ItemIcons)
 	ctx.Deliver(small, rasm.NewEvent(small, rasm.EvChange, nil, 0, 0))
 	require.True(t, ok)
 }

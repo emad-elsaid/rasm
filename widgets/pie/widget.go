@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
@@ -55,7 +56,7 @@ func New(ctx *rasm.Context, items []rasm.MenuItem, opt Opt) *Pie {
 		level := make([]rasm.MenuItem, pieMaxItems)
 		copy(level, items[:pieMaxItems-1])
 		level[pieMaxItems-1] = rasm.MenuItem{
-			Text: "More", Icon: rasm.IconsLookup("PLUS"), Checked: -1, Enabled: 1,
+			Text: "More", Icon: icons.Plus, Checked: -1, Enabled: 1,
 			Sub: items[pieMaxItems-1:],
 		}
 		items = level
@@ -164,7 +165,7 @@ func pieItemRect(rd *rasm.Renderer, n *Pie, i int) rasm.Rect {
 	it := &n.items[i]
 	uu := float32(rasm.RendererOf(n).Unit())
 	w := rd.TextWidth(it.Text, false) + 2*float32(rasm.RendererOf(n).Pad())
-	if it.Icon != 0 {
+	if it.Icon != nil {
 		w += float32(rasm.RendererOf(n).IconSize()) + 0.3*uu
 	}
 	w = max(w, 3*uu) + 1.5*uu
@@ -536,7 +537,7 @@ func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 		rd.WidgetBut(&w, wr, 0, rasm.CnrAll)
 		start, end := pieAccelRange(it.Text, n.accel[i])
 		rd.TextUnderlineRange(start, end)
-		if it.Icon != 0 && it.Text != "" {
+		if it.Icon != nil && it.Text != "" {
 			is := float32(rasm.RendererOf(n).IconSize())
 			x0 := float32(r.Xmin) + 0.3*uu
 			alpha := float32(1)

@@ -5,6 +5,7 @@ package colorpicker
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/enum"
 	"github.com/emad-elsaid/rasm/widgets/eyedropper"
@@ -278,7 +279,7 @@ func (p *ColorPicker) addFields() {
 	p.Add(p.Hex)
 	p.Hex.OnChange = p.hexChanged
 
-	p.Dropper = button.New("", button.Opt{Icon: "EYEDROPPER", Desc: "Sample a color from the window"})
+	p.Dropper = button.New("", button.Opt{Icon: icons.Eyedropper, Desc: "Sample a color from the window"})
 	p.Add(p.Dropper)
 	p.Dropper.OnClick = p.sample
 }

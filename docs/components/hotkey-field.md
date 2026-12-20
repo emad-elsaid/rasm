@@ -10,7 +10,7 @@ A field that captures a key binding after activation.
 | `value` | `string` | Initial binding text. |
 | `opt` | `hotkey.Opt` | Optional field and shared widget settings. |
 | `Placeholder` | `string` | Hint shown when the value is empty. |
-| `Icon` | `string` | Leading icon name. |
+| `Icon` | `*icons.Icon` | Leading icon. |
 | `Live` | `bool` | Enables updates while typing. |
 | `OnChange` | `func(string)` | Called when the binding changes. |
 | `Desc` | `string` | Shared tooltip description. |

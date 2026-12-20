@@ -6,6 +6,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/areaheader"
 	"github.com/emad-elsaid/rasm/widgets/sidebar"
 )
@@ -504,7 +505,7 @@ func (area *Area) drawActionZones(rd *rasm.Renderer, space rasm.Rect) {
 		} else if az.Type == azoneFullscreen {
 			// the corner icon that leaves focus mode
 			u := float32(rd.Unit())
-			rd.Icon(rasm.IconsLookup("FULLSCREEN_EXIT"),
+			rd.Icon(icons.FullscreenExit,
 				wx(space, float32(az.Rect.Xmax)-u*0.5),
 				wy(space, float32(az.Rect.Ymax)-u*0.5), nil, 0.75, 0)
 		}

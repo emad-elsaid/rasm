@@ -10,7 +10,7 @@ buttons. An empty value means no data-block is selected.
 |---|---|---|
 | `items` | `[]string` | Available data-block names. |
 | `value` | `string` | Selected name; empty means no selection. |
-| `Icon` | `string` | Data-block icon shown in the browse menu. |
+| `Icon` | `*icons.Icon` | Data-block icon shown in the browse menu. |
 | `FakeUser` | `bool` | Initial fake-user toggle state. |
 | `OnChange` | `func(string)` | Called when the selected name changes. |
 | `OnNew` | `func(string)` | Called when the selected data-block is duplicated. |

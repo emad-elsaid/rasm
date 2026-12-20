@@ -7,6 +7,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/menubar"
@@ -16,10 +17,10 @@ import (
 func main() {
 	// #region menu-open
 	items := []menu.MenuItem{
-		{Text: "New", Icon: "FILE_NEW", Shortcut: "Ctrl N", OnClick: func() {}},
-		{Text: "Open", Icon: "FILEBROWSER", Shortcut: "Ctrl O", OnClick: func() {}},
+		{Text: "New", Icon: icons.FileNew, Shortcut: "Ctrl N", OnClick: func() {}},
+		{Text: "Open", Icon: icons.Filebrowser, Shortcut: "Ctrl O", OnClick: func() {}},
 		menu.MenuSeparator(),
-		{Text: "Quit", Icon: "X", OnClick: func() {}},
+		{Text: "Quit", Icon: icons.X, OnClick: func() {}},
 	}
 	file := menubutton.New("File", items, menubutton.Opt{})
 	bar := menubar.New(menubar.Opt{

@@ -5,6 +5,7 @@ package main
 
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/list"
 )
 
@@ -19,9 +20,9 @@ func main() {
 		[]string{"Cube", "Camera", "Light", "Mesh", "Empty"},
 		0, list.Opt{
 			Rows: 5,
-			Icons: []string{
-				"MESH_CUBE", "CAMERA_DATA", "LIGHT",
-				"MESH_DATA", "EMPTY_DATA",
+			Icons: []*icons.Icon{
+				icons.MeshCube, icons.CameraData, icons.Light,
+				icons.MeshData, icons.EmptyData,
 			},
 		})
 	// #endregion list-basic
@@ -34,9 +35,9 @@ func alternate() {
 		[]string{"Sphere", "Suzanne", "Cylinder", "Plane"}, 1,
 		list.Opt{
 			Rows: 4,
-			Icons: []string{
-				"MESH_UVSPHERE", "MESH_MONKEY",
-				"MESH_CYLINDER", "MESH_PLANE",
+			Icons: []*icons.Icon{
+				icons.MeshUvsphere, icons.MeshMonkey,
+				icons.MeshCylinder, icons.MeshPlane,
 			},
 		},
 	)

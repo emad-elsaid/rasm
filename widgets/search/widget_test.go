@@ -17,7 +17,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, rasm.ClsInteractive|rasm.ClsValue|rasm.ClsDrags, s.Meta.Flags)
 		require.Equal(t, "Search", s.Placeholder)
 		require.True(t, s.Live)
-		require.Equal(t, "SEARCH", rasm.IconName(s.Icon))
+		require.Equal(t, "SEARCH", s.Icon.Name())
 
 		ctx, _, s := fieldtest.Layout(t, New("", Opt{}))
 		// Pressing the magnifier still starts editing.

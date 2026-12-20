@@ -5,6 +5,7 @@ package main
 
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/popover"
@@ -19,7 +20,7 @@ func main() {
 	// #region popover
 	settings := popover.New(
 		"Settings",
-		popover.Opt{Icon: "PREFERENCES"},
+		popover.Opt{Icon: icons.Preferences},
 		checkbox.New(
 			"Wireframe",
 			true,
@@ -35,7 +36,7 @@ func alternate() {
 	// #region popover-alternate
 	display := popover.New(
 		"Display",
-		popover.Opt{Icon: "HIDE_OFF"},
+		popover.Opt{Icon: icons.HideOff},
 		checkbox.New(
 			"Show overlays",
 			false,

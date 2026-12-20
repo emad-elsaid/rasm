@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/curve"
@@ -70,7 +71,7 @@ func New(points []CurvePoint, o Opt) *CurveMapping {
 		first = separator.New(separator.Opt{Factor: new(1.0), Weight: 4})
 	}
 	reset := button.New("", button.Opt{
-		Icon: "LOOP_BACK", Fixed: true, Desc: "Reset the curve",
+		Icon: icons.LoopBack, Fixed: true, Desc: "Reset the curve",
 	})
 	tools := row.New(row.Opt{}, first, reset)
 	rasm.InitStack(root, o.StackOpt, []rasm.Widget{tools, graph})

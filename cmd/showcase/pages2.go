@@ -12,6 +12,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/anim"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/box"
 	buttonw "github.com/emad-elsaid/rasm/widgets/button"
@@ -116,12 +117,12 @@ func (d *demo) dataPage() rasm.Widget {
 	treePanel := d.treeSection()
 
 	grid := gridview.New([]gridview.GridItem{
-		{Label: "Material", Icon: "MATERIAL"},
+		{Label: "Material", Icon: icons.Material},
 		{Label: "Red", Color: new(rasm.Color3(0.9, 0.2, 0.2))},
 		{Label: "Green", Color: new(rasm.Color3(0.2, 0.9, 0.3))},
 		{Label: "Blue", Color: new(rasm.Color3(0.2, 0.35, 0.95))},
 		{Label: "Orange", Color: new(rasm.Color3(0.95, 0.55, 0.1))},
-		{Label: "Image", Icon: "IMAGE_DATA"},
+		{Label: "Image", Icon: icons.ImageData},
 	}, 0, gridview.Opt{
 		Tile: 3,
 		Rows: 2,
@@ -149,8 +150,15 @@ func (d *demo) dataPage() rasm.Widget {
 func (d *demo) listSection() rasm.Widget {
 	var list *listw.List
 	list = listw.New([]string{"Cube", "Camera", "Light", "Mesh", "Empty", "Armature"}, 0, listw.Opt{
-		Rows:  6,
-		Icons: []string{"MESH_CUBE", "CAMERA_DATA", "LIGHT", "MESH_DATA", "EMPTY_DATA", "ARMATURE_DATA"},
+		Rows: 6,
+		Icons: []*icons.Icon{
+			icons.MeshCube,
+			icons.CameraData,
+			icons.Light,
+			icons.MeshData,
+			icons.EmptyData,
+			icons.ArmatureData,
+		},
 		OnChange: func(i int) {
 			d.flash("list selected %d", i)
 		},
@@ -187,11 +195,11 @@ func (d *demo) listSection() rasm.Widget {
 
 func (d *demo) treeSection() rasm.Widget {
 	tree := treew.New([]*treew.TreeItem{
-		treew.Item("Scene", treew.TreeItemOpts{Icon: "SCENE_DATA", Data: "scene"},
-			treew.Item("Cube", treew.TreeItemOpts{Icon: "MESH_CUBE"}),
-			treew.Item("Camera", treew.TreeItemOpts{Icon: "CAMERA_DATA"}),
-			treew.Item("Collection", treew.TreeItemOpts{Icon: "OUTLINER_COLLECTION"},
-				treew.Item("Light", treew.TreeItemOpts{Icon: "LIGHT"}),
+		treew.Item("Scene", treew.TreeItemOpts{Icon: icons.SceneData, Data: "scene"},
+			treew.Item("Cube", treew.TreeItemOpts{Icon: icons.MeshCube}),
+			treew.Item("Camera", treew.TreeItemOpts{Icon: icons.CameraData}),
+			treew.Item("Collection", treew.TreeItemOpts{Icon: icons.OutlinerCollection},
+				treew.Item("Light", treew.TreeItemOpts{Icon: icons.Light}),
 			),
 		),
 	}, treew.Opt{
@@ -256,7 +264,7 @@ func (d *demo) editorsPage() rasm.Widget {
 
 	templates := section("Templates", "IDSelector and PathField are composite property rows.",
 		idselector.New([]string{"Cube", "Sphere", "Glass", "Metal"}, "Cube", idselector.Opt{
-			Icon: "MESH_DATA",
+			Icon: icons.MeshData,
 			OnChange: func(name string) {
 				d.flash("id selector → %q", name)
 			},
@@ -445,7 +453,7 @@ func (d *demo) motionControls() rasm.Widget {
 	}
 	controls := section("Play it yourself", "These buttons start a one-shot tween on the bar above.",
 		fixedRow(
-			buttonw.New("Replay", buttonw.Opt{Icon: "PLAY", OnClick: func() {
+			buttonw.New("Replay", buttonw.Opt{Icon: icons.Play, OnClick: func() {
 				replay("easeOut", false)
 				d.flash("one-shot tween · easeOut")
 			}}),
@@ -564,7 +572,7 @@ func (d *demo) nestedTabs() rasm.Widget {
 func (d *demo) menusPage() rasm.Widget {
 	menusView := d.menuBar()
 
-	popover := popoverw.New("Settings", popoverw.Opt{Icon: "PREFERENCES"},
+	popover := popoverw.New("Settings", popoverw.Opt{Icon: icons.Preferences},
 		checkbox.New("Wireframe", true, checkbox.Opt{}),
 		slider.New("Size", 0.5, slider.Opt{}),
 		dropdown.New("Mode", []string{"Object", "Edit", "Sculpt"}, "Object", dropdown.Opt{}),
@@ -585,7 +593,7 @@ func (d *demo) menusPage() rasm.Widget {
 		{Text: "Texture", OnClick: func() { d.flash("pie → Texture") }},
 	}
 	pie := section("Pie menu", "A radial menu at a fixed point; click a slice to pick.",
-		fixedRow(buttonw.New("Open pie menu", buttonw.Opt{Icon: "MODE_EDIT", OnClick: func() {
+		fixedRow(buttonw.New("Open pie menu", buttonw.Opt{Icon: icons.EditmodeHlt, OnClick: func() {
 			pie.PieMenuShow(d.app.Ctx, pieItems, "Mode", 700, 400)
 			d.flash("pie menu opened")
 		}})),
@@ -617,15 +625,15 @@ func (d *demo) menusPage() rasm.Widget {
 func (d *demo) menuBar() rasm.Widget {
 	fileMenu := menubutton.New("File", []menu.MenuItem{
 		{
-			Text: "New", Icon: "FILE_NEW", Shortcut: "Ctrl N", Description: "New file",
+			Text: "New", Icon: icons.FileNew, Shortcut: "Ctrl N", Description: "New file",
 			OnClick: func() { d.flash("menu → New") },
 		},
 		{
-			Text: "Open…", Icon: "FILEBROWSER", Shortcut: "Ctrl O",
+			Text: "Open…", Icon: icons.Filebrowser, Shortcut: "Ctrl O",
 			OnClick: func() { d.flash("menu → Open") },
 		},
 		{
-			Text: "Save", Icon: "FILE_TICK", Shortcut: "Ctrl S",
+			Text: "Save", Icon: icons.FileTick, Shortcut: "Ctrl S",
 			OnClick: func() { d.flash("menu → Save") },
 		},
 		menu.MenuSeparator(),
@@ -634,7 +642,7 @@ func (d *demo) menuBar() rasm.Widget {
 			{Text: "other.blend", OnClick: func() { d.flash("menu → recent other.blend") }},
 		}},
 		menu.MenuSeparator(),
-		{Text: "Quit", Icon: "X", OnClick: func() { d.flash("menu → Quit (demo only)") }},
+		{Text: "Quit", Icon: icons.X, OnClick: func() { d.flash("menu → Quit (demo only)") }},
 	}, menubutton.Opt{})
 
 	editMenu := menubutton.New("Edit", []menu.MenuItem{
@@ -642,7 +650,7 @@ func (d *demo) menuBar() rasm.Widget {
 		{Text: "Redo", Shortcut: "Ctrl Shift Z", OnClick: func() { d.flash("menu → Redo") }},
 		menu.MenuSeparator(),
 		{
-			Text: "Wireframe", Icon: "MESH_DATA", Checked: new(true),
+			Text: "Wireframe", Icon: icons.MeshData, Checked: new(true),
 			OnClick: func() { d.flash("menu → Wireframe checked") },
 		},
 		{Text: "Locked", Disabled: true},

@@ -7,6 +7,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/stretchr/testify/require"
 )
@@ -44,9 +45,9 @@ func overflowSide(h int) *Sidetabs {
 
 func TestNew(t *testing.T) {
 	n := New(nil, Opt{})
-	n.SetIconNames([]string{"OBJECT_DATA"})
-	require.Equal(t, 1, n.IconNameCount())
-	require.Equal(t, rasm.IconsLookup("OBJECT_DATA"), n.ItemIcon(0))
+	n.SetIcons([]*icons.Icon{icons.ObjectData})
+	require.Equal(t, 1, len(n.ItemIcons))
+	require.Equal(t, icons.ObjectData, n.ItemIcon(0))
 }
 
 func sideExtent(n *Sidetabs) int {

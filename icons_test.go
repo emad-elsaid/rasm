@@ -9,50 +9,27 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestIconsLookup(t *testing.T) {
-	// SVG names precede vector-only names.
-	require.Equal(t, SVGBase, IconsLookup("NONE"))
-	require.Greater(t, IconsLookup("TRASH"), SVGBase)
-	require.Equal(t, "TRASH", IconName(IconsLookup("TRASH")))
-	require.Equal(t, "ADD", IconName(IconsLookup("ADD")))
-	require.Zero(t, IconsLookup(""))
-	require.Zero(t, IconsLookup("NO_SUCH_ICON"))
-
-	// every listed name maps back to its own index
-	require.Equal(t, 781, icons.SVGCount())
-	require.Equal(t, 787, IconListCount())
-
-	for i := range IconListCount() {
-		name := IconListName(i)
-		require.NotEmpty(t, name, "list entry %d", i)
-		require.Equal(t, name, IconName(IconsLookup(name)))
-	}
-	require.Zero(t, IconListName(IconListCount()))
-}
-
-func TestIconTint(t *testing.T) {
+func TestIconImage(t *testing.T) {
 	// Scene icons use the first theme tint.
-	tint := IconTint(IconsLookup("SCENE_DATA"))
+	tint := icons.SceneData.Tint()
 	require.NotNil(t, tint)
 	require.InDelta(t, 0xcc/255.0, float64(tint[0]), 1e-6)
 	require.InDelta(t, 0xcc/255.0, float64(tint[1]), 1e-6)
 	require.InDelta(t, 0xcc/255.0, float64(tint[2]), 1e-6)
-	require.Nil(t, IconTint(IconsLookup("TRASH"))) // mono: the text color
-}
+	require.Nil(t, icons.Trash.Tint()) // mono: the text color
 
-func TestIconImage(t *testing.T) {
 	white := [4]float32{1, 1, 1, 1}
-	right := IconImage("RIGHTARROW", 16, white)
+	right := IconImage(icons.RightArrow, 16, white)
 	require.NotNil(t, right)
 	require.Equal(t, 7, right.W)
 	require.Equal(t, 11, right.H)
 
-	down := IconImage("DOWNARROW_HLT", 16, white)
+	down := IconImage(icons.DownArrowHlt, 16, white)
 	require.NotNil(t, down)
 	require.Equal(t, 11, down.W)
 	require.Equal(t, 7, down.H)
 
-	right17 := IconImage("RIGHTARROW", 17, white)
+	right17 := IconImage(icons.RightArrow, 17, white)
 	require.NotNil(t, right17)
 	require.Equal(t, 8, right17.W)
 	require.Equal(t, 12, right17.H)
@@ -62,7 +39,7 @@ func TestIconImage(t *testing.T) {
 func TestRenderer_Icon(t *testing.T) {
 	t.Run("FolderOutlineFollowsWindowTheme", func(t *testing.T) {
 		rd := NewRenderer()
-		id := IconsLookup("FILE_FOLDER")
+		id := icons.FileFolder
 		render := func(border uint8) []uint32 {
 			frame := gpu.NewRaster(24, 24)
 			rd.BeginFrame(frame, 24, 24)
@@ -82,7 +59,7 @@ func TestRenderer_Icon(t *testing.T) {
 	})
 
 	r := drawRig(24, 24)
-	testRD.Icon(IconsLookup("CHECKMARK"), 12, 12, nil, 1, 0)
+	testRD.Icon(icons.Checkmark, 12, 12, nil, 1, 0)
 	painted := 0
 
 	for _, p := range r.Pixels() {
@@ -92,26 +69,25 @@ func TestRenderer_Icon(t *testing.T) {
 	}
 	require.Greater(t, painted, 0, "the checkmark paints coverage")
 
-	ib := IconImage("CHECKMARK", 16, [4]float32{1, 1, 1, 1})
+	ib := IconImage(icons.Checkmark, 16, [4]float32{1, 1, 1, 1})
 	require.NotNil(t, ib)
 	require.Equal(t, 12, ib.W)
 	require.Equal(t, 9, ib.H)
 	require.Len(t, ib.PX, 12*9)
-	ib20 := IconImage("CHECKBOX_HLT", 20, [4]float32{1, 1, 1, 1})
+	ib20 := IconImage(icons.CheckboxHlt, 20, [4]float32{1, 1, 1, 1})
 	require.NotNil(t, ib20)
 	require.Equal(t, 15, ib20.W)
 	require.Equal(t, 15, ib20.H)
 	// A 1600×1600 icon scaled to 55 pixels stays exactly 55 pixels wide in float32.
-	ib55 := IconImage("SCENE_DATA", 55, [4]float32{1, 1, 1, 1})
+	ib55 := IconImage(icons.SceneData, 55, [4]float32{1, 1, 1, 1})
 	require.NotNil(t, ib55)
 	require.Equal(t, 55, ib55.W)
 	require.Equal(t, 55, ib55.H)
 
 	r2 := drawRig(24, 24)
 	// MINUS has only a vector definition.
-	viewID := IconsLookup("MINUS")
-	require.Less(t, viewID, SVGBase)
-	testRD.IconsDraw(viewID, 4, 4, 16, [4]float32{1, 1, 1, 1})
+	viewID := icons.Minus
+	testRD.Icon(viewID, 12, 12, nil, 1, 16)
 	painted = 0
 
 	for _, p := range r2.Pixels() {
@@ -127,7 +103,7 @@ func TestRenderer_TextIcon(t *testing.T) {
 	rect := Rect{0, 0, 120, 20}
 	require.InDelta(t, float64(TextIconCX(rect, "")), float64(rect.Xmin)+60, 1e-6)
 	require.Less(t, TextIconCX(rect, "label"), TextIconCX(rect, ""))
-	testRD.TextIcon(rect, "label", IconsLookup("CHECKMARK"), [4]uint8{255, 255, 255, 255}, AlignCenter, true)
+	testRD.TextIcon(rect, "label", icons.Checkmark, [4]uint8{255, 255, 255, 255}, AlignCenter, true)
 	var icon, label int
 
 	for i, p := range r.Pixels() {

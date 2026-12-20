@@ -8,8 +8,8 @@ A button that stays pressed while its value is on.
 | --- | --- | --- |
 | `label` | `string` | Text beside the toggle. |
 | `value` | `bool` | Initial pressed state. |
-| `Icon` | `string` | Optional icon. |
-| `IconOn` | `string` | Optional icon while on. |
+| `Icon` | `*icons.Icon` | Optional icon. |
+| `IconOn` | `*icons.Icon` | Optional icon while on. |
 | `Flat` | `bool` | Remove the emboss. |
 | `Default` | `*bool` | Reset value; nil uses `value`. |
 | `OnChange` | `func(bool)` | Callback with the updated value. |

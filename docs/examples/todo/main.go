@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/box"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
@@ -109,17 +110,17 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 			label.New(item.description, label.Opt{Color: &muted}),
 		),
 		button.New("", button.Opt{
-			Icon: "TRIA_UP", Flat: true,
+			Icon: icons.TriaUp, Flat: true,
 			Fixed: true, Desc: "Move task up",
 			OnClick: func() { list.moveTask(item, -1) },
 		}),
 		button.New("", button.Opt{
-			Icon: "TRIA_DOWN", Flat: true,
+			Icon: icons.TriaDown, Flat: true,
 			Fixed: true, Desc: "Move task down",
 			OnClick: func() { list.moveTask(item, 1) },
 		}),
 		button.New("", button.Opt{
-			Icon: "X", Flat: true,
+			Icon: icons.X, Flat: true,
 			Fixed: true, Desc: "Delete task",
 			OnClick: func() { list.removeTask(item) },
 		}),

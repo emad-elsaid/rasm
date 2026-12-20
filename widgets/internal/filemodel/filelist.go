@@ -10,6 +10,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/icons"
 )
 
 var (
@@ -52,18 +53,18 @@ var gExtAudio = []string{
 // The first matching file extension wins.
 var gFileTypes = []struct {
 	exts []string
-	icon string
+	icon *icons.Icon
 }{
-	{gExtScript, "FILE_SCRIPT"},
-	{gExtText, "FILE_TEXT"},
-	{gExtFont, "FILE_FONT"},
-	{gExtBtx, "FILE_BLANK"},
-	{gExtVolume, "FILE_VOLUME"},
-	{gExtArchive, "FILE_ARCHIVE"},
-	{gExt3D, "FILE_3D"},
-	{gExtImage, "FILE_IMAGE"},
-	{gExtMovie, "FILE_MOVIE"},
-	{gExtAudio, "FILE_SOUND"},
+	{gExtScript, icons.FileScript},
+	{gExtText, icons.FileText},
+	{gExtFont, icons.FileFont},
+	{gExtBtx, icons.FileBlank},
+	{gExtVolume, icons.FileVolume},
+	{gExtArchive, icons.FileArchive},
+	{gExt3D, icons.File3d},
+	{gExtImage, icons.FileImage},
+	{gExtMovie, icons.FileMovie},
+	{gExtAudio, icons.FileSound},
 }
 
 func asciiIEq(a, b string) bool {
@@ -90,18 +91,18 @@ func extIn(dot string, exts []string) bool {
 	return false
 }
 
-// FileIconName chooses an icon from the filename extension.
-func FileIconName(name string) string {
+// FileIcon chooses an icon from the filename extension.
+func FileIcon(name string) *icons.Icon {
 	dot := strings.LastIndexByte(name, '.')
 	if dot < 0 {
-		return "FILE_BLANK"
+		return icons.FileBlank
 	}
 	suffix := name[dot:]
 	if asciiIEq(suffix, ".blend") {
-		return "FILE_BLEND"
+		return icons.FileBlend
 	}
 	if len(suffix) >= 7 && suffix[:6] == ".blend" && suffix[6] >= '0' && suffix[6] <= '9' {
-		return "FILE_BACKUP" // Numbered backups start with .blend1.
+		return icons.FileBackup // Numbered backups start with .blend1.
 	}
 
 	for _, t := range gFileTypes {
@@ -110,7 +111,7 @@ func FileIconName(name string) string {
 		}
 	}
 
-	return "FILE_BLANK"
+	return icons.FileBlank
 }
 
 // -- entries -----------------------------------------------------------
@@ -143,21 +144,21 @@ func fbEntryAdd(f *Browser, name string) *FBEntry {
 
 // EntryDetails caches the icon and detail columns on first draw.
 func EntryDetails(f *Browser, e *FBEntry) {
-	kindIcons := [...]string{"", "FILE_FOLDER", "FILE_PARENT"}
+	kindIcons := [...]*icons.Icon{nil, icons.FileFolder, icons.FileParent}
 	if e.HasDetails {
 		return
 	}
-	icon := ""
+	var icon *icons.Icon
 
 	switch {
 	case e.Kind == FBKindFile:
-		icon = FileIconName(e.Name)
+		icon = FileIcon(e.Name)
 	case e.Kind == FBKindDir && e.Link:
-		icon = "FOLDER_REDIRECT"
+		icon = icons.FolderRedirect
 	default:
 		icon = kindIcons[e.Kind]
 	}
-	e.Icon = rasm.IconsLookup(icon)
+	e.Icon = icon
 	if e.Kind != FBKindParent {
 		e.Date = fbFormatDatetime(f, e.Mtime)
 	}
