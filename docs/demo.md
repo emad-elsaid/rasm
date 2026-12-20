@@ -18,7 +18,7 @@ function pageScroll(event) {
 
 onMounted(() => {
   const demo = location.hash.slice(1)
-  if (['material', 'showcase', 'fireball', 'viewport'].includes(demo)) name.value = demo
+  if (['material', 'todo', 'chat', 'showcase', 'fireball', 'viewport'].includes(demo)) name.value = demo
 })
 </script>
 

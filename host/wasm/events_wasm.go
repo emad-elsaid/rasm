@@ -71,7 +71,10 @@ func (w *Window) unbindCanvas() {
 
 // onContextLost leaves the loop to swap in a software canvas; the handler returns first.
 func (w *Window) onContextLost(js.Value, []js.Value) any {
-	go w.post(w.fallbackSoftware)
+	w.mu.Lock()
+	w.lost = true
+	w.mu.Unlock()
+	w.requestFull()
 
 	return nil
 }
@@ -139,7 +142,7 @@ func (w *Window) onFrame() {
 		}
 	}()
 	if !running {
-		w.tick(true)
+		w.ctx.ReportRenderError(w.tick(true))
 
 		return
 	}

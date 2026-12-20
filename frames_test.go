@@ -60,18 +60,21 @@ func frameRig(t *testing.T) (*rasm.Context, *frameProbe, *gpu.Raster) {
 
 func TestContext_UpdateFrames(t *testing.T) {
 	ctx, n, r := frameRig(t)
-	ctx.Render(r, 300, 200, true)
+	_, drawErr := ctx.Render(r, 300, 200, true)
+	require.NoError(t, drawErr)
 	require.Equal(t, 1, n.frames, "the first render frames")
 	require.GreaterOrEqual(t, n.draws, 1)
 	require.Equal(t, [4]int{n.X, n.Y, n.W, n.H}, n.drawN)
 
 	// a second frame with nothing pending: no frame callback
-	ctx.Render(r, 300, 200, false)
+	_, drawErr = ctx.Render(r, 300, 200, false)
+	require.NoError(t, drawErr)
 	require.Equal(t, 1, n.frames)
 
 	n.RequestFrame(0)
 	require.True(t, ctx.Animating())
-	ctx.Render(r, 300, 200, false)
+	_, drawErr = ctx.Render(r, 300, 200, false)
+	require.NoError(t, drawErr)
 	require.Equal(t, 2, n.frames)
 	require.False(t, ctx.Animating())
 
@@ -93,7 +96,8 @@ func TestBase_RequestFrame(t *testing.T) {
 		},
 	})
 
-	ctx.Render(r, 300, 200, true) // the first render ran its frame
+	_, drawErr := ctx.Render(r, 300, 200, true) // the first render ran its frame
+	require.NoError(t, drawErr)
 	before := n.frames
 	n.RequestFrame(math.MaxInt64)
 	n.RequestFrame(time.Millisecond)
@@ -104,7 +108,8 @@ func TestBase_RequestFrame(t *testing.T) {
 
 	require.True(t, ctx.Animating())
 	require.Greater(t, requested, 0)
-	ctx.Render(r, 300, 200, false)
+	_, drawErr = ctx.Render(r, 300, 200, false)
+	require.NoError(t, drawErr)
 	require.Equal(t, before+1, n.frames)
 
 	// a demand frame requests the host right away
@@ -119,7 +124,8 @@ func TestContext_FrameNodes(t *testing.T) {
 		other := newFrameProbe()
 		ctx.Root.Add(other)
 		n.onFrame = other.Free
-		ctx.Render(r, 300, 200, true)
+		_, drawErr := ctx.Render(r, 300, 200, true)
+		require.NoError(t, drawErr)
 		require.Zero(t, other.frames)
 		require.Equal(t, 1, other.frees)
 	})
@@ -144,7 +150,8 @@ func TestContext_FrameNodes(t *testing.T) {
 					root.Add(n)
 					n.X, n.Y, n.W, n.H = 0, 0, 20, 20
 					ctx.Configure(120, 80)
-					ctx.Render(r, 120, 80, true)
+					_, drawErr := ctx.Render(r, 120, 80, true)
+					require.NoError(t, drawErr)
 					n.Free()
 				}
 			})

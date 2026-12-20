@@ -127,22 +127,19 @@ func (a *App) Cursor() int {
 	return a.Ctx.Cursor
 }
 
-// Render draws into the window's raster, or into the kept headless
-// raster when no window is open. It returns the regions redrawn (0:
-// nothing changed, nothing to present). With a window the raster's own
-// size wins; w and h only default the headless frame.
-func (a *App) Render(w, h int, full bool) int {
+// Render returns the redrawn region count and submission error; w and h only size headless frames.
+func (a *App) Render(w, h int, full bool) (int, error) {
 	if a == nil || a.Ctx == nil {
-		return 0
+		return 0, nil
 	}
 	if a.Window != nil && a.Window.IsOpen() {
 		r := a.Window.Raster()
 
 		return a.Ctx.Render(r, r.Width(), r.Height(), full)
 	}
-	_, regions := a.renderFrame(w, h, full)
+	_, regions, err := a.renderFrame(w, h, full)
 
-	return regions
+	return regions, err
 }
 
 // RenderRaster keeps a headless raster and redraws only changed regions on subsequent calls.
@@ -150,7 +147,7 @@ func (a *App) RenderRaster(w, h int, full bool) *gpu.Raster {
 	if a == nil || a.Ctx == nil {
 		return nil
 	}
-	r, _ := a.renderFrame(w, h, full)
+	r, _, _ := a.renderFrame(w, h, full)
 
 	return r
 }
@@ -256,8 +253,16 @@ func (a *App) Open() (rasm.HostWindow, error) {
 	if err != nil {
 		return nil, err
 	}
-	w.Show()
+	if a.closed {
+		w.Free()
+
+		return nil, ErrAppClosed
+	}
 	a.Window = w
+	w.Show()
+	if a.closed {
+		return nil, ErrAppClosed
+	}
 
 	return w, nil
 }
@@ -268,10 +273,10 @@ func (a *App) Run() error {
 	if err != nil {
 		return err
 	}
-	w.Run()
+	err = w.Run()
 	a.finalizeClose()
 
-	return nil
+	return err
 }
 
 // RunFor opens the window and runs the loop for at most d; d <= 0 runs
@@ -281,10 +286,10 @@ func (a *App) RunFor(d time.Duration) error {
 	if err != nil {
 		return err
 	}
-	w.RunFor(d)
+	err = w.RunFor(d)
 	a.finalizeClose()
 
-	return nil
+	return err
 }
 
 // Close requests shutdown during a loop; external loop drivers must call Close again after it returns.
@@ -305,7 +310,7 @@ func (a *App) Close() {
 	a.finalizeClose()
 }
 
-func (a *App) renderFrame(w, h int, full bool) (*gpu.Raster, int) {
+func (a *App) renderFrame(w, h int, full bool) (*gpu.Raster, int, error) {
 	if w <= 0 {
 		w = a.Size[0]
 	}
@@ -317,7 +322,9 @@ func (a *App) renderFrame(w, h int, full bool) (*gpu.Raster, int) {
 		full = true
 	}
 
-	return a.Raster, a.Ctx.Render(a.Raster, w, h, full)
+	regions, err := a.Ctx.Render(a.Raster, w, h, full)
+
+	return a.Raster, regions, err
 }
 
 func (a *App) newWindow(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {

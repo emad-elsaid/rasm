@@ -1,4 +1,4 @@
-# Rasm
+# <img src="docs/public/rasm.svg" width="36" height="36" align="center" alt=""> Rasm
 
 An independent, pure-Go UI toolkit derived from [BUI](https://github.com/ppmpreetham/BUI) and Blender.
 It lays out a widget tree, dispatches input and draws through software or GPU backends without cgo.

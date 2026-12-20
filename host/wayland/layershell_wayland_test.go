@@ -109,7 +109,7 @@ func TestLayerShell_GetLayerSurface(t *testing.T) {
 		win.WM("anchor", float64(rasm.AnchorN|rasm.AnchorW|rasm.AnchorE), 0)
 		win.WM("layer", float64(layerTop), 0)
 		win.Show()
-		win.RenderNow()
+		require.NoError(t, win.RenderNow())
 		require.Equal(t, 1, win.Frames())
 
 		_, layer, _ = win.WMGet("layer")

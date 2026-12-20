@@ -46,6 +46,7 @@ type demo struct {
 	pages      []string
 	assets     mediaAssets
 	assetErr   error
+	renderErr  error
 }
 
 // refreshRender writes the attached backend into the footer.
@@ -58,8 +59,8 @@ func (d *demo) refreshRender() {
 	if w := d.app.Window; w != nil {
 		d.syncVSync()
 		actual = w.RendererName()
-		if err := w.GPUErr(); err != nil {
-			detail = err.Error()
+		if d.renderErr != nil {
+			detail = d.renderErr.Error()
 		}
 	}
 	if detail == "" {
@@ -317,18 +318,18 @@ func (d *demo) runWindow(timeout time.Duration) error {
 	if !host.Supported() {
 		return errors.New("no X11 display (set DISPLAY) or use -dump-tabs DIR")
 	}
+	d.app.Ctx.OnRenderError = func(err error) {
+		d.renderErr = err
+		d.refreshRender()
+	}
 	w, err := d.app.Open()
 	if err != nil {
 		return err
 	}
-	w.RenderNow() // the first frame attaches the presenter
 	d.refreshRender()
 	d.watchRender(w)
-	if timeout > 0 {
-		return d.app.RunFor(timeout)
-	}
 
-	return d.app.Run()
+	return d.app.RunFor(timeout)
 }
 
 func (d *demo) setupTabs(startTab int) {

@@ -5,6 +5,7 @@ import { readdirSync } from 'node:fs'
 import { chromium } from 'playwright'
 import { serve } from 'vitepress'
 import config from './config.mjs'
+import { painted } from './painted.mjs'
 
 function failedRequestX({ canvas, previous }) {
   const probe = document.createElement('canvas').getContext('2d')
@@ -37,13 +38,6 @@ async function checkTimeline(page, canvas) {
   await wheel(0, -40, 1)
   await wheel(0, 40, -1)
   await page.keyboard.up('Control')
-}
-
-function painted(canvas) {
-  const probe = document.createElement('canvas').getContext('2d')
-  probe.drawImage(canvas, 0, 0, 300, 150)
-  const pixels = new Uint32Array(probe.getImageData(0, 0, 300, 150).data.buffer)
-  return pixels.some(pixel => pixel !== pixels[0])
 }
 
 async function check(page, slug) {

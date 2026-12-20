@@ -33,7 +33,8 @@ func TestNew(t *testing.T) {
 		cb.SetValue(1)
 		r := gpu.NewRaster(240, 24)
 		whites := func() int {
-			ctx.Render(r, 240, 24, true)
+			_, drawErr := ctx.Render(r, 240, 24, true)
+			require.NoError(t, drawErr)
 			n := 0
 
 			for y := cb.Y; y < cb.Y+cb.H; y++ {

@@ -17,6 +17,7 @@ import (
 	"github.com/emad-elsaid/rasm/host/selection"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/host/internal/livelock"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
@@ -59,18 +60,18 @@ func TestNewWindow(t *testing.T) {
 		require.True(t, win.IsOpen())
 
 		win.Show()
-		win.RenderNow()
+		require.NoError(t, win.RenderNow())
 		require.Equal(t, 1, win.Frames())
 
 		win.SetSize(80, 70)
 		w, h = win.GetSize()
 		require.Equal(t, 80, w)
 		require.Equal(t, 70, h)
-		win.RenderNow()
+		require.NoError(t, win.RenderNow())
 		waitFrames(t, win, 2)
 
 		require.False(t, win.GPU())
-		win.SetGPU(true)
+		require.NoError(t, win.SetGPU(true))
 		require.False(t, win.GPU())
 
 		ctx.ClipboardSet("wayland host text")
@@ -83,7 +84,7 @@ func TestNewWindow(t *testing.T) {
 		require.True(t, win.IsOpen())
 
 		win.Quit()
-		win.RunFor(20 * time.Millisecond)
+		require.NoError(t, win.RunFor(20*time.Millisecond))
 		require.True(t, win.IsOpen())
 
 		win.Close()
@@ -192,7 +193,7 @@ func TestWindow_ApplyViewport(t *testing.T) {
 		require.NoError(t, err)
 		defer win.Free()
 		win.Show()
-		win.RenderNow()
+		require.NoError(t, win.RenderNow())
 
 		win.SetSize(120, 90)
 		win.mu.Lock()
@@ -204,7 +205,7 @@ func TestWindow_ApplyViewport(t *testing.T) {
 			require.Equal(t, 120, vpw, "SetSize re-applies the viewport destination")
 			require.Equal(t, 90, vph)
 		}
-		win.RenderNow()
+		require.NoError(t, win.RenderNow())
 		waitFrames(t, win, 2)
 	})
 }
@@ -386,6 +387,34 @@ func TestMain(m *testing.M) {
 	code := m.Run()
 	release()
 	os.Exit(code)
+}
+
+func TestWindow_SetGPU(t *testing.T) {
+	w := &Window{host: &hostState{}}
+	t.Setenv(gpuEnv, "gl")
+	require.ErrorIs(t, w.SetGPU(true), selection.ErrRendererUnsupported)
+	require.False(t, w.gpu)
+	require.NoError(t, w.SetGPU(false))
+}
+
+func TestWindow_Run(t *testing.T) {
+	h := &hostState{openCount: 1}
+	ctx := rasm.NewContext(column.New(column.Opt{}))
+	var reported []error
+	ctx.OnRenderError = func(err error) { reported = append(reported, err) }
+	w := &Window{
+		host: h, ctx: ctx, open: true, configured: true, raster: gpu.NewRaster(4, 4),
+		gpu: true, gpuForced: true, gpuAPI: "gl", renderPending: true,
+	}
+	h.windows = []*Window{w}
+	require.ErrorIs(t, w.Run(), selection.ErrRendererUnsupported)
+	require.Empty(t, reported)
+	require.True(t, w.full && w.renderPending)
+	w.gpu = true
+	w.holdUntil = time.Time{}
+	require.NoError(t, h.turn(true))
+	require.Len(t, reported, 1)
+	require.ErrorIs(t, reported[0], selection.ErrRendererUnsupported)
 }
 
 func TestWindow_SetRenderer(t *testing.T) {

@@ -10,7 +10,7 @@ import "github.com/emad-elsaid/rasm/gpu"
 type Surface interface {
 	Size() (w, h int)
 	Resize(w, h int)
-	Present(regions []Rect, r *gpu.Raster)
+	Present(regions []Rect, r *gpu.Raster) error
 	Close()
 }
 
@@ -37,9 +37,11 @@ func (s *HeadlessSurface) Resize(w, h int) {
 }
 
 // Present keeps the last presented raster.
-func (s *HeadlessSurface) Present(_ []Rect, r *gpu.Raster) {
+func (s *HeadlessSurface) Present(_ []Rect, r *gpu.Raster) error {
 	s.raster = r
 	s.frames++
+
+	return nil
 }
 
 // Raster returns the last presented raster.

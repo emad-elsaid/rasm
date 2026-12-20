@@ -512,14 +512,16 @@ func TestPublish(t *testing.T) {
 			}
 			done = true
 			require.Same(t, ra, rasm.RendererOf(n).R, "the outer callback uses its frame")
-			ctxB.Render(rb, 40, 40, true) // a modal window pumped mid-frame
+			_, drawErr := ctxB.Render(rb, 40, 40, true) // a modal window pumped mid-frame
+			require.NoError(t, drawErr)
 			require.Same(t, ra, rasm.RendererOf(n).R, "the outer frame is restored after nesting")
 		}
 		defer n.Free()
 		n.X, n.Y, n.W, n.H = 0, 0, 20, 20
 
 		ctxA.Configure(60, 60)
-		ctxA.Render(ra, 60, 60, true)
+		_, drawErr := ctxA.Render(ra, 60, 60, true)
+		require.NoError(t, drawErr)
 		require.True(t, done)
 		require.True(t, sawNestedRaster)
 		require.Same(t, rdA, ctxA.RD, "rendering preserves the context renderer")
@@ -542,14 +544,17 @@ func TestPublish(t *testing.T) {
 		}
 		SetTitle(ctx, "My Window")
 		r := gpu.NewRaster(80, 40)
-		ctx.Render(r, 80, 40, true)
-		ctx.Render(r, 80, 40, true)
+		_, drawErr := ctx.Render(r, 80, 40, true)
+		require.NoError(t, drawErr)
+		_, drawErr = ctx.Render(r, 80, 40, true)
+		require.NoError(t, drawErr)
 		require.GreaterOrEqual(t, calls, 2)
 		require.Empty(t, ctx.Dirty, "publishing does not damage")
 
 		SetWanted(ctx, false)
 		before := calls
-		ctx.Render(r, 80, 40, true)
+		_, drawErr = ctx.Render(r, 80, 40, true)
+		require.NoError(t, drawErr)
 		require.Equal(t, before, calls, "a disabled reader does not publish")
 	})
 
@@ -716,6 +721,7 @@ func TestInstall(t *testing.T) {
 	defer ctx.Free()
 	calls := 0
 	ctx.A11y = func([]rasm.A11yNode, uint64) { calls++ }
-	ctx.Render(gpu.NewRaster(20, 20), 20, 20, true)
+	_, drawErr := ctx.Render(gpu.NewRaster(20, 20), 20, 20, true)
+	require.NoError(t, drawErr)
 	require.Equal(t, 1, calls)
 }

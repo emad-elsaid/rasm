@@ -61,7 +61,10 @@ func main() {
 	ctx := rasm.NewContext(root)
 	menu.Bind(ctx)
 	r := gpu.NewRaster(W, H)
-	regions := ctx.Render(r, W, H, true)
+	regions, err := ctx.Render(r, W, H, true)
+	if err != nil {
+		panic(err)
+	}
 	if regions == 0 {
 		fmt.Fprintln(os.Stderr, "nothing rendered")
 		os.Exit(1)

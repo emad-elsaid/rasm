@@ -62,7 +62,6 @@ type Window struct {
 	progressState int
 	progressValue float32
 	backend       *d3d11.Backend
-	gpuErr        error
 
 	hwnd                                                   uintptr
 	thread                                                 *uiThread
@@ -122,13 +121,16 @@ func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, err
 	w.SetSize(width, height)
 	w.raster = gpu.NewRaster(w.width, w.height)
 	if renderer.Name == selection.D3D11 {
-		w.backend, w.gpuErr = d3d11.New(hwnd)
-		if w.backend != nil {
+		w.backend, err = d3d11.New(hwnd)
+		switch {
+		case err == nil:
 			w.raster.AttachSink(w.backend.Sink())
-		} else if renderer.Mode == selection.D3D11 {
+		case renderer.Mode == selection.D3D11:
 			w.Free()
 
-			return nil, w.gpuErr
+			return nil, err
+		default:
+			ctx.ReportRenderError(err)
 		}
 	}
 
@@ -353,10 +355,11 @@ func (w *Window) syncDPI() {
 }
 
 type uiThread struct {
-	id      uint32
-	oldDPI  uintptr
-	refs    int
-	windows map[uintptr]*Window
+	failLoop func(error)
+	id       uint32
+	oldDPI   uintptr
+	refs     int
+	windows  map[uintptr]*Window
 }
 
 func lockThread() *uiThread {

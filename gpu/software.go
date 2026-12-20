@@ -97,10 +97,12 @@ func (s *SoftwareBackend) Sink() Sink {
 			s.stats.Meshes++
 			s.Target.Mesh32(vtx, idx, tex, flags, nil, ox, oy)
 		},
-		EndFrameFunc: func() {
+		EndFrameFunc: func() error {
 			if s.Target != nil {
-				s.Target.EndFrame()
+				return s.Target.EndFrame()
 			}
+
+			return nil
 		},
 	}
 

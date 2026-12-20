@@ -739,15 +739,19 @@ func TestContext_HideTooltip(t *testing.T) {
 		node.Weight = 0
 		root.Add(node)
 		r := gpu.NewRaster(400, 300)
-		ctx.Render(r, 400, 300, true)
+		_, drawErr := ctx.Render(r, 400, 300, true)
+		require.NoError(t, drawErr)
 		ctx.Hover = node
 		ctx.TooltipTimeout()
-		ctx.Render(r, 400, 300, false)
+		_, drawErr = ctx.Render(r, 400, 300, false)
+		require.NoError(t, drawErr)
 		require.True(t, ctx.TooltipVisible())
 		node.SetVisible(false)
-		ctx.Render(r, 400, 300, false)
+		_, drawErr = ctx.Render(r, 400, 300, false)
+		require.NoError(t, drawErr)
 		full := gpu.NewRaster(400, 300)
-		ctx.Render(full, 400, 300, true)
+		_, drawErr = ctx.Render(full, 400, 300, true)
+		require.NoError(t, drawErr)
 		require.True(t, slices.Equal(full.Pixels(), r.Pixels()), "partial frame retained tooltip pixels")
 	})
 
@@ -757,7 +761,8 @@ func TestContext_HideTooltip(t *testing.T) {
 	node.Weight = 0
 	root.Add(node)
 	r := gpu.NewRaster(400, 300)
-	ctx.Render(r, 400, 300, true)
+	_, drawErr := ctx.Render(r, 400, 300, true)
+	require.NoError(t, drawErr)
 
 	ctx.PointerX, ctx.PointerY = node.X+5, node.Y+3
 	ctx.Hover = node
@@ -772,7 +777,8 @@ func TestContext_HideTooltip(t *testing.T) {
 	px, py := rr.Xmin+rr.W()/2, rr.Ymin+rr.H()/2
 	before := pixel(r, px, py)
 	ctx.FullDirty = true
-	ctx.Render(r, 400, 300, true)
+	_, drawErr = ctx.Render(r, 400, 300, true)
+	require.NoError(t, drawErr)
 	after := pixel(r, px, py)
 	require.NotEqual(t, before, after, "the tooltip is drawn")
 

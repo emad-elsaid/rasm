@@ -108,7 +108,10 @@ func TestNodeEditor_Press(t *testing.T) {
 		n.Add(body)
 		nodeLayout(t, ctx, editor, 40, 30, 1)
 		r := gpu.NewRaster(700, 500)
-		render := func() { ctx.Render(r, 700, 500, true) }
+		render := func() {
+			_, err := ctx.Render(r, 700, 500, true)
+			require.NoError(t, err)
+		}
 		render()
 		old := rasm.NodeRect(body)
 		ctx.Press(120, 60, 0)

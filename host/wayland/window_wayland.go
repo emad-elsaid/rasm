@@ -17,6 +17,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
 	"github.com/emad-elsaid/rasm/host/selection"
 	"github.com/emad-elsaid/rasm/internal/desktop"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
@@ -103,7 +104,6 @@ type Window struct {
 	gpu           bool
 	gpuAPI        string
 	gpuForced     bool
-	gpuErr        error
 	vkBack        gpuFrameSource
 	lastBuf       int
 	dma           *dmabufSet
@@ -227,7 +227,7 @@ type hostState struct {
 	deferred      []func()
 	wake          chan struct{}
 	running       bool
-	runningDone   chan struct{}
+	waitRunning   func() error
 	quit          bool
 	keepAlive     bool
 	stop          func() bool
@@ -341,31 +341,47 @@ func (h *hostState) frameDone(win *Window, cb *wl.Callback) {
 	win.mu.Unlock()
 }
 
-func (h *hostState) doRender(win *Window) {
+// doRender reports whether a failed frame has a fallback pending.
+func (h *hostState) doRender(win *Window) (bool, error) {
+	if retry, err := win.syncVulkanPlan(nil, nil); err != nil {
+		return retry, err
+	}
 	win.mu.Lock()
 	w, hgt := max(1, win.w), max(1, win.h)
 	full := win.full
 	win.mu.Unlock()
-	win.syncVulkan()
 	var b *Buf
 	zi := -1
 	s := h.dmaEnsure(win, w, hgt)
+	if err := h.err(); err != nil {
+		return false, err
+	}
 	if s != nil {
 		zi = s.acquire()
 	} else {
-		b = h.bufAcquire(win, w, hgt)
+		var err error
+		b, err = h.bufAcquire(win, w, hgt)
+		if err != nil {
+			return false, err
+		}
 	}
 	if b == nil && zi < 0 {
 		win.mu.Lock()
 		win.renderPending = true
 		win.mu.Unlock()
 
-		return
+		return false, nil
 	}
-	if s != nil && !h.useDmabuf(win, zi) {
-		return
+	if s != nil {
+		if ok, err := h.useDmabuf(win, zi); !ok {
+			return err != nil, err
+		}
 	}
 
+	return h.drawFrame(win, w, hgt, full, b, s, zi)
+}
+
+func (h *hostState) drawFrame(win *Window, w, hgt int, full bool, b *Buf, s *dmabufSet, zi int) (bool, error) {
 	win.renderMu.Lock()
 	resized := win.raster.Width() != w || win.raster.Height() != hgt
 	full = full || resized
@@ -378,22 +394,46 @@ func (h *hostState) doRender(win *Window) {
 	win.mu.Lock()
 	win.full = false
 	win.mu.Unlock()
-	regions := win.ctx.Render(win.raster, w, hgt, full)
-	if regions != 0 || full {
-		if s != nil {
-			h.presentDmabuf(win, s, zi)
-		} else {
-			h.present(win, b, full)
+	regions, err := win.ctx.Render(win.raster, w, hgt, full)
+	if err != nil {
+		switch {
+		case s != nil && errors.Is(err, vulkan.ErrDmabufSize):
+			h.dmaDemote(win, err)
+		case win.vulkan() != nil:
+			win.failRenderer(err)
+		default:
+			return false, err
 		}
-		win.mu.Lock()
-		win.frames++
-		win.mu.Unlock()
-	} else if win.ctx.Animating() && h.requestFrameCallback(win) {
-		_ = win.surface.Commit()
+
+		return true, err
 	}
+	if regions == 0 && !full {
+		if !win.ctx.Animating() {
+			return false, nil
+		}
+		requested, err := h.requestFrameCallback(win)
+		if !requested {
+			return false, err
+		}
+
+		return false, win.surface.Commit()
+	}
+	if s != nil {
+		err = h.presentDmabuf(win, s, zi)
+	} else {
+		err = h.present(win, b, full)
+	}
+	if err != nil {
+		return h.err() == nil, err
+	}
+	win.mu.Lock()
+	win.frames++
+	win.mu.Unlock()
+
+	return false, nil
 }
 
-func (h *hostState) useDmabuf(win *Window, zi int) bool {
+func (h *hostState) useDmabuf(win *Window, zi int) (bool, error) {
 	win.renderMu.Lock()
 	src, _ := win.vulkan().(dmabufSource)
 	var err error
@@ -402,23 +442,23 @@ func (h *hostState) useDmabuf(win *Window, zi int) bool {
 	}
 	win.renderMu.Unlock()
 	if src == nil {
-		return false // the presenter was torn down by a close
+		return false, nil
 	}
 	if err != nil {
 		h.dmaDemote(win, err)
 
-		return false
+		return false, err
 	}
 
-	return true
+	return true, nil
 }
 
-func (h *hostState) renderWindow(win *Window) {
+func (h *hostState) renderWindow(win *Window) (bool, error) {
 	win.mu.Lock()
 	if !win.open {
 		win.mu.Unlock()
 
-		return
+		return false, nil
 	}
 	before := win.frames
 	wantFrame := win.wantFrame && win.cb.OnFrame != nil
@@ -436,10 +476,10 @@ func (h *hostState) renderWindow(win *Window) {
 	if !win.open { // the frame callback can close the window
 		win.mu.Unlock()
 
-		return
+		return false, nil
 	}
 	win.mu.Unlock()
-	h.doRender(win)
+	retry, err := h.doRender(win)
 	// the draw recorded the caret: the IME follows it
 	h.imeSync(win)
 	animating := win.ctx.Animating()
@@ -451,6 +491,8 @@ func (h *hostState) renderWindow(win *Window) {
 		win.holdUntil = time.Now().Add(stalledFrameRetry)
 	}
 	win.mu.Unlock()
+
+	return retry, err
 }
 
 // NewWindow installs the window as the context host and waits for its first configure event.
@@ -825,7 +867,10 @@ func (h *hostState) createWindow(title string, ctx *rasm.Context, width, height 
 		return nil, err
 	}
 
-	api, apiErr := requestedRenderer()
+	api, err := requestedRenderer()
+	if err != nil {
+		return nil, err
+	}
 	win := &Window{
 		host:      h,
 		ctx:       ctx,
@@ -834,9 +879,8 @@ func (h *hostState) createWindow(title string, ctx *rasm.Context, width, height 
 		title:     title,
 		nextTimer: 1,
 		open:      true,
-		gpu:       api != selection.Software && apiErr == nil,
+		gpu:       api != selection.Software,
 		gpuAPI:    api,
-		gpuErr:    apiErr,
 		layer:     -1,
 	}
 	if !h.surfaceCreate(win) {
@@ -1138,23 +1182,27 @@ func (w *Window) Renderer() *rasm.Renderer {
 
 // SetGPU asks for the GPU presenter: true follows RASM_GPU/SetRenderer (auto
 // by default), false returns to software.
-func (w *Window) SetGPU(on bool) {
+func (w *Window) SetGPU(on bool) error {
 	w.mu.Lock()
-	if on {
-		var err error
-		if !w.gpuForced {
-			w.gpuAPI, err = requestedRenderer()
+	if on && !w.gpuForced {
+		api, err := requestedRenderer()
+		if err != nil {
+			w.mu.Unlock()
+
+			return err
 		}
-		w.gpuErr = err
-		w.gpu = err == nil && w.gpuAPI != selection.Software
-	} else {
-		w.gpuAPI, w.gpuForced = selection.Software, false
-		w.gpu = false
+		w.gpuAPI = api
 	}
+	if !on {
+		w.gpuAPI, w.gpuForced = selection.Software, false
+	}
+	w.gpu = w.gpuAPI != selection.Software
 	w.full = true
 	w.renderPending = true
 	w.mu.Unlock()
 	w.host.signal()
+
+	return nil
 }
 
 // SetRenderer forces one renderer for this window; an unavailable explicit
@@ -1171,7 +1219,6 @@ func (w *Window) SetRenderer(name string) error {
 	w.gpuAPI = mode
 	w.gpuForced = mode != selection.Auto
 	w.gpu = mode != selection.Software
-	w.gpuErr = nil
 
 	w.full = true
 	w.renderPending = true
@@ -1216,7 +1263,7 @@ func (w *Window) Handle() uint32 {
 }
 
 // RenderNow draws a full frame immediately if the window is open and configured.
-func (w *Window) RenderNow() {
+func (w *Window) RenderNow() error {
 	w.mu.Lock()
 	open, configured := w.open, w.configured
 	if open && configured {
@@ -1224,8 +1271,12 @@ func (w *Window) RenderNow() {
 	}
 	w.mu.Unlock()
 	if open && configured {
-		w.host.renderWindow(w)
+		_, err := w.host.renderWindow(w)
+
+		return err
 	}
+
+	return nil
 }
 
 // SetVSync controls waiting for compositor frame callbacks, not buffer availability.
@@ -1287,10 +1338,13 @@ func (h *hostState) processQueue() {
 }
 
 // turn processes events, timers and pending frames.
-func (h *hostState) turn() {
+func (h *hostState) turn(pump bool) error {
 	h.turnMu.Lock()
 	defer h.turnMu.Unlock()
 	h.processQueue()
+	if err := h.err(); err != nil {
+		return err
+	}
 	h.runRepeat()
 	h.runDueTimers()
 	now := time.Now()
@@ -1303,30 +1357,41 @@ func (h *hostState) turn() {
 		ready := win.open && win.frameReady() && !win.holdUntil.After(now)
 		win.mu.Unlock()
 		if ready {
-			h.renderWindow(win)
+			retry, err := h.renderWindow(win)
+			if err != nil && !retry && (!pump || h.err() != nil) {
+				return err
+			}
+			win.ctx.ReportRenderError(err)
 		}
 	}
+
+	return h.err()
 }
 
 // Run processes all Wayland windows until Quit or the last window closes without keep-alive.
-func (w *Window) Run() {
+func (w *Window) Run() (err error) {
 	h := w.host
 	h.loopMu.Lock()
 	if h.running {
-		done := h.runningDone
+		wait := h.waitRunning
 		h.loopMu.Unlock()
-		<-done
 
-		return
+		return wait()
 	}
 	h.running = true
 	h.quit = false
-	h.runningDone = make(chan struct{})
+	done := make(chan struct{})
+	h.waitRunning = func() error {
+		<-done
+
+		return err
+	}
 	h.loopMu.Unlock()
 	defer func() {
 		h.loopMu.Lock()
 		h.running = false
-		close(h.runningDone)
+		h.waitRunning = nil
+		close(done)
 		h.loopMu.Unlock()
 	}()
 
@@ -1337,19 +1402,18 @@ func (w *Window) Run() {
 		h.loopMu.Lock()
 		keepAlive, quit := h.keepAlive, h.quit
 		h.loopMu.Unlock()
-		if open == 0 && !keepAlive {
-			return
-		}
-		if quit {
-			return
+		if open == 0 && !keepAlive || quit || h.err() != nil {
+			return h.err()
 		}
 		h.waitForTurn()
-		h.turn()
+		if err := h.turn(false); err != nil {
+			return err
+		}
 		h.loopMu.Lock()
 		stop := h.stop
 		h.loopMu.Unlock()
 		if stop != nil && stop() {
-			return
+			return nil
 		}
 	}
 }
@@ -1368,15 +1432,14 @@ func (h *hostState) waitForTurn() {
 }
 
 // RunFor runs the loop for at most d (d <= 0: until the window closes).
-func (w *Window) RunFor(d time.Duration) {
+func (w *Window) RunFor(d time.Duration) error {
 	if d <= 0 {
-		w.Run()
-
-		return
+		return w.Run()
 	}
 	timer := time.AfterFunc(d, w.Quit)
 	defer timer.Stop()
-	w.Run()
+
+	return w.Run()
 }
 
 // Pump processes pending work without blocking and returns the number of open windows.
@@ -1385,7 +1448,7 @@ func (w *Window) Pump() int {
 	if h.display == nil {
 		return 0
 	}
-	h.turn()
+	w.ctx.ReportRenderError(h.turn(true))
 	h.initMu.Lock()
 	defer h.initMu.Unlock()
 

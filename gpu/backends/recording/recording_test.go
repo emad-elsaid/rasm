@@ -36,7 +36,7 @@ func TestRecorder_Sink(t *testing.T) {
 
 	r.SetFont("Test, Sans", gpu.FontBold)
 	r.SetClip(0, 0, 0, 0)
-	r.EndFrame()
+	require.NoError(t, r.EndFrame())
 	r.DetachSink()
 
 	ops := rec.Ops()
@@ -112,7 +112,7 @@ func TestRecorder_Ops(t *testing.T) {
 
 		rec.Reset()
 		require.Empty(t, rec.Ops())
-		rec.Sink().EndFrame()
+		require.NoError(t, rec.Sink().EndFrame())
 		require.Equal(t, []recording.Op{{Kind: recording.EndFrame}}, rec.Ops())
 	})
 
@@ -126,7 +126,7 @@ func TestRecorder_Ops(t *testing.T) {
 
 		r.BeginFrame(W, H)
 		r.FillRect(4, 4, 8, 8, red)
-		r.EndFrame()
+		require.NoError(t, r.EndFrame())
 		require.Equal(t, uint32(0), r.Pixels()[6*W+6], "a sink frame must not touch pixels")
 		attached := len(rec.Ops())
 		require.NotZero(t, attached)
@@ -135,7 +135,7 @@ func TestRecorder_Ops(t *testing.T) {
 		require.False(t, r.SinkAttached())
 		r.Clear(0, 0, W, H)
 		r.FillRect(4, 4, 8, 8, red)
-		r.EndFrame()
+		require.NoError(t, r.EndFrame())
 		require.Len(t, rec.Ops(), attached, "a detached raster must not reach the recorder")
 		cpu := r.Pixels()
 		require.Equal(t, uint32(0x00FF0000), cpu[6*W+6], "CPU rendering resumes")
@@ -144,7 +144,7 @@ func TestRecorder_Ops(t *testing.T) {
 		require.True(t, r.SinkAttached())
 		r.BeginFrame(W, H)
 		r.FillRect(4, 4, 8, 8, [4]float32{0, 1, 0, 1})
-		r.EndFrame()
+		require.NoError(t, r.EndFrame())
 		require.Greater(t, len(rec.Ops()), attached)
 		require.Equal(t, uint32(0x00FF0000), cpu[6*W+6], "the old CPU frame was not modified")
 		require.Zero(t, r.Pixels()[6*W+6], "the raster released the old CPU frame")

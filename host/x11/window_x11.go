@@ -68,7 +68,6 @@ type Window struct {
 	vkBack *vulkan.Backend
 	glDpy  uintptr
 	glXid  xproto.Window
-	gpuErr error
 
 	frameless bool // "override": kept for a new X window
 	above     bool // "topmost": kept for a new X window
@@ -272,8 +271,14 @@ func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, err
 		return nil, fmt.Errorf("x11: atoms: %w", err)
 	}
 
+	mode, err := requestedRenderer()
+	if err != nil {
+		conn.Close()
+
+		return nil, err
+	}
 	win := initWindow(conn, setup, screen, atoms, ctx, title, width, height)
-	win.gpuAPI, win.gpuErr = requestedRenderer()
+	win.gpuAPI = mode
 	win.gpuWanted = win.gpuAPI != selection.Software
 	if !win.createXID(false) {
 		conn.Close()
@@ -576,16 +581,14 @@ func (w *Window) Renderer() *rasm.Renderer {
 	return w.ctx.RD
 }
 
-// SetGPU asks for the GPU presenter: true follows RASM_GPU/SetRenderer (auto
-// by default), false returns to software. It attaches on the next frame.
-func (w *Window) SetGPU(on bool) {
+// SetGPU selects the configured renderer or software for the next frame.
+func (w *Window) SetGPU(on bool) error {
+	var err error
 	w.mu.Lock()
 	if on {
-		var err error
 		if !w.gpuForced {
 			w.gpuAPI, err = requestedRenderer()
 		}
-		w.gpuErr = err
 		w.gpuWanted = err == nil && w.gpuAPI != selection.Software
 	} else {
 		w.gpuAPI, w.gpuForced = selection.Software, false
@@ -594,6 +597,8 @@ func (w *Window) SetGPU(on bool) {
 	w.gpuDirty = true
 	w.mu.Unlock()
 	w.requestFull()
+
+	return err
 }
 
 // SetRenderer forces one renderer for this window; an unavailable explicit
@@ -610,7 +615,6 @@ func (w *Window) SetRenderer(name string) error {
 	w.gpuAPI = mode
 	w.gpuForced = mode != selection.Auto
 	w.gpuWanted = mode != selection.Software
-	w.gpuErr = nil
 	w.gpuDirty = true
 	w.mu.Unlock()
 	w.requestFull()
@@ -641,15 +645,6 @@ func (w *Window) GPU() bool {
 	return w.glBack != nil || w.vkBack != nil
 }
 
-// GPUErr is the last GPU attach/present failure, if any. A window falls back
-// to software and keeps running.
-func (w *Window) GPUErr() error {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-
-	return w.gpuErr
-}
-
 // Frames returns the number of frames rendered by this window.
 func (w *Window) Frames() int {
 	w.mu.Lock()
@@ -672,7 +667,7 @@ func (w *Window) SetProgress(state int, value float32) bool {
 }
 
 // RenderNow draws an open window immediately, even outside the event loop.
-func (w *Window) RenderNow() {
+func (w *Window) RenderNow() error {
 	w.mu.Lock()
 	xid := w.xid
 	if xid != 0 {
@@ -681,10 +676,12 @@ func (w *Window) RenderNow() {
 	}
 	w.mu.Unlock()
 	if xid == 0 {
-		return
+		return nil
 	}
-	w.render(true)
+	err := w.render(true, false)
 	w.sync()
+
+	return err
 }
 
 // SetVSync changes host pacing and requests the matching swap mode on the UI thread.
@@ -727,12 +724,12 @@ func (w *Window) RequestFrame(vsync bool) {
 }
 
 // Run processes events for this window until Quit or closure without keep-alive.
-func (w *Window) Run() {
+func (w *Window) Run() error {
 	w.mu.Lock()
 	if w.running {
 		w.mu.Unlock()
 
-		return
+		return nil
 	}
 	w.running = true
 	w.quitting = false
@@ -748,33 +745,32 @@ func (w *Window) Run() {
 
 	for {
 		if !w.IsOpen() && !KeepAlive() {
-			return
+			return nil
 		}
 		if w.isQuitting() {
-			return
+			return nil
 		}
-		w.drainEvents()
-		w.runDueTimers()
-		w.renderIfPending()
+		if err := w.dispatchPending(); err != nil {
+			return err
+		}
 		if !w.waitEvent() {
-			return
+			return nil
 		}
 		if stop := StopCheck(); stop != nil && stop() {
-			return
+			return nil
 		}
 	}
 }
 
 // RunFor runs the loop for at most d (d <= 0: until the window closes).
-func (w *Window) RunFor(d time.Duration) {
+func (w *Window) RunFor(d time.Duration) error {
 	if d <= 0 {
-		w.Run()
-
-		return
+		return w.Run()
 	}
 	timer := time.AfterFunc(d, w.Quit)
 	defer timer.Stop()
-	w.Run()
+
+	return w.Run()
 }
 
 // PollPending services just this X11 connection from another window's UI loop without waiting.
@@ -782,7 +778,7 @@ func (w *Window) PollPending() {
 	if w.isRunning() {
 		return
 	}
-	w.dispatchPending()
+	w.ctx.ReportRenderError(w.dispatchPending())
 }
 
 // Pump services windows without active loops and returns the number of open windows.
@@ -1092,10 +1088,11 @@ func (w *Window) isRunning() bool {
 	return w.running
 }
 
-func (w *Window) dispatchPending() {
+func (w *Window) dispatchPending() error {
 	w.drainEvents()
 	w.runDueTimers()
-	w.renderIfPending()
+
+	return w.renderIfPending()
 }
 
 // pumpOne processes pending work for one window.
@@ -1119,7 +1116,7 @@ func (w *Window) pumpOne() {
 		}
 		timer.Stop()
 	}
-	w.dispatchPending()
+	w.ctx.ReportRenderError(w.dispatchPending())
 }
 
 // frameWait returns the delay until the next frame, or -1 if none is pending.
@@ -1257,23 +1254,25 @@ func (w *Window) drainEvents() {
 	}
 }
 
-func (w *Window) renderIfPending() {
+func (w *Window) renderIfPending() error {
 	w.mu.Lock()
 	pending, full := w.renderPending, w.full
 	if pending && !w.frameDue.IsZero() && time.Now().Before(w.frameDue) {
 		w.mu.Unlock()
 
-		return // Leave the frame pending until its deadline.
+		return nil
 	}
 	w.renderPending = false
 	w.full = false
 	w.mu.Unlock()
 	if pending {
-		w.render(full)
+		return w.render(full, true)
 	}
+
+	return nil
 }
 
-func (w *Window) render(full bool) {
+func (w *Window) render(full, loop bool) error {
 	start := time.Now()
 	w.mu.Lock()
 	xid := w.xid
@@ -1286,32 +1285,54 @@ func (w *Window) render(full bool) {
 	cb := w.cb
 	w.mu.Unlock()
 	if xid == 0 {
-		return
+		return nil
 	}
 	if !w.nextOutputCheck.IsZero() && !start.Before(w.nextOutputCheck) {
 		w.loadOutputs()
 	}
-	// attach or drop the GL presenter before drawing this frame
-	w.syncGPU()
+	if err := w.syncGPU(); err != nil {
+		return err
+	}
 	if wantFrame && hasFrameCB && cb.OnFrame != nil {
 		cb.OnFrame(cb.Data, w)
 	}
 	w.mu.Lock()
 	xid = w.xid
 	ww, hh := w.w, w.h
+	accelerated := w.glBack != nil || w.vkBack != nil
 	w.mu.Unlock()
 	if xid == 0 {
-		return
+		return nil
 	}
-	ww, hh = max(1, ww), max(1, hh)
+	presented, err := w.drawFrame(max(1, ww), max(1, hh), full, accelerated)
+	w.finishFrame(start, presented, wantFrame, vsync)
+	if err != nil && loop && accelerated {
+		w.ctx.ReportRenderError(err)
+
+		return nil
+	}
+
+	return err
+}
+
+func (w *Window) drawFrame(ww, hh int, full, accelerated bool) (bool, error) {
 	if w.raster.Width() != ww || w.raster.Height() != hh {
 		full = true
 	}
-	regions := w.ctx.Render(w.raster, ww, hh, full)
-	if regions != 0 || full {
-		w.Present(nil, w.raster)
+	regions, err := w.ctx.Render(w.raster, ww, hh, full)
+	if err != nil {
+		if accelerated {
+			w.gpuFailed()
+		}
+
+		return false, err
 	}
-	w.finishFrame(start, regions != 0 || full, wantFrame, vsync)
+	if regions == 0 && !full {
+		return false, nil
+	}
+	err = w.Present(nil, w.raster)
+
+	return err == nil, err
 }
 
 func (w *Window) finishFrame(start time.Time, presented, wantFrame, vsync bool) {
@@ -1338,7 +1359,7 @@ func (w *Window) finishFrame(start time.Time, presented, wantFrame, vsync bool) 
 	w.mu.Unlock()
 }
 
-func (w *Window) presentFrame(all bool) {
+func (w *Window) presentFrame(all bool) error {
 	w.mu.Lock()
 	xid, gc := w.xid, w.gc
 	depth := w.depth
@@ -1346,25 +1367,13 @@ func (w *Window) presentFrame(all bool) {
 	vk := w.vkBack
 	w.mu.Unlock()
 	if xid == 0 {
-		return
+		return nil
 	}
 	if vk != nil {
-		// the sink drew into the offscreen target: copy into a swapchain
-		// image and present. A hard failure hands the window to software.
-		if err := vk.Present(); err != nil {
-			w.gpuFailed(err)
-		}
-
-		return
+		return vk.Present()
 	}
 	if back != nil {
-		// the sink drew into the offscreen target: blit and swap. A failed
-		// swap hands the window back to the software raster.
-		if err := back.Present(); err != nil {
-			w.gpuFailed(err)
-		}
-
-		return
+		return back.Present()
 	}
 	pixels := w.raster.Pixels()
 	rw, rh := w.raster.Width(), w.raster.Height()
@@ -1372,7 +1381,7 @@ func (w *Window) presentFrame(all bool) {
 	if !all {
 		d := w.raster.Damage()
 		if len(d) == 0 {
-			return // nothing changed: no upload
+			return nil
 		}
 		rects = d
 	}
@@ -1380,6 +1389,8 @@ func (w *Window) presentFrame(all bool) {
 	for _, rc := range rects {
 		w.putImage(pixels, rw, rh, xid, gc, depth, rc)
 	}
+
+	return nil
 }
 
 // PutImage and ChangeProperty both use six words before the payload.

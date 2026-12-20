@@ -36,13 +36,13 @@ func BenchmarkLayout(b *testing.B) {
 	ctx := rasm.NewContext(root)
 	b.Cleanup(ctx.Free)
 	r := gpu.NewRaster(800, 600)
-	ctx.Render(r, 800, 600, true) // warm the measure cache
+	_, _ = ctx.Render(r, 800, 600, true) // warm the measure cache
 	b.ReportAllocs()
 
 	for b.Loop() {
 		rasm.MeasureReset()
 		ctx.LayoutDirty = true
-		ctx.Render(r, 800, 600, true)
+		_, _ = ctx.Render(r, 800, 600, true)
 	}
 }
 
@@ -51,11 +51,11 @@ func BenchmarkDrawFull(b *testing.B) {
 	ctx := rasm.NewContext(root)
 	b.Cleanup(ctx.Free)
 	r := gpu.NewRaster(800, 600)
-	ctx.Render(r, 800, 600, true)
+	_, _ = ctx.Render(r, 800, 600, true)
 	b.ReportAllocs()
 
 	for b.Loop() {
-		ctx.Render(r, 800, 600, true)
+		_, _ = ctx.Render(r, 800, 600, true)
 	}
 }
 
@@ -82,7 +82,7 @@ func BenchmarkParallelDraw(b *testing.B) {
 		ctx := rasm.NewContext(benchTree())
 		b.Cleanup(ctx.Free)
 		r := gpu.NewRaster(800, 600)
-		ctx.Render(r, 800, 600, true)
+		_, _ = ctx.Render(r, 800, 600, true)
 		pool <- rig{ctx, r}
 	}
 	b.ReportAllocs()
@@ -92,7 +92,7 @@ func BenchmarkParallelDraw(b *testing.B) {
 		defer func() { pool <- rg }()
 
 		for pb.Next() {
-			rg.ctx.Render(rg.r, 800, 600, true)
+			_, _ = rg.ctx.Render(rg.r, 800, 600, true)
 		}
 	})
 }

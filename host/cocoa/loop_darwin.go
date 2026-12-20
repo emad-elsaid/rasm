@@ -83,18 +83,27 @@ func (w *Window) RequestFrame(vsync bool) {
 }
 
 // Run processes application events until this window closes or quits.
-func (w *Window) Run() {
-	w.RunFor(0)
+func (w *Window) Run() error {
+	return w.RunFor(0)
 }
 
 // RunFor limits the event loop duration when d is positive.
-func (w *Window) RunFor(d time.Duration) {
+func (w *Window) RunFor(d time.Duration) error {
 	if w.running {
-		return
+		return nil
 	}
 	w.running = true
 	w.quit.Store(false)
+	var failure error
+	prev := app.failLoop
+	app.failLoop = func(err error) {
+		if failure == nil {
+			failure = err
+			w.Quit()
+		}
+	}
 	defer func() {
+		app.failLoop = prev
 		w.running = false
 
 		for _, win := range app.windows {
@@ -108,10 +117,12 @@ func (w *Window) RunFor(d time.Duration) {
 
 	for w.IsOpen() && !w.quit.Load() {
 		if d > 0 && !time.Now().Before(end) {
-			return
+			break
 		}
 		w.processEvents(end)
 	}
+
+	return failure
 }
 
 // Running reports whether the window owns the application loop.
@@ -236,5 +247,14 @@ func (w *Window) tick(now time.Time) {
 	if w.link.pulse != nil {
 		w.link.pulse.Store(false)
 	}
-	w.render(w.frames == 0)
+
+	accelerated := w.backend != nil
+	if err := w.render(w.frames == 0); err != nil {
+		if app.failLoop != nil && (!accelerated || w.backend != nil) {
+			app.failLoop(err)
+
+			return
+		}
+		w.ctx.ReportRenderError(err)
+	}
 }

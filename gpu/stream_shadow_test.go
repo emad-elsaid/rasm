@@ -15,7 +15,7 @@ func TestRaster_StreamBoxShadow(t *testing.T) {
 		r.FillRect(0, 0, W, H, [4]float32{0.16, 0.16, 0.17, 1})
 		r.BoxShadow([4]float32{10, 10, 80, 60}, 5, 0,
 			[4]float32{0.1, 0.1, 0.4, 0.5}, [4]float32{20, 20, 60, 40}, 5)
-		r.EndFrame()
+		require.NoError(t, r.EndFrame())
 	}
 
 	cpu := NewRaster(W, H)

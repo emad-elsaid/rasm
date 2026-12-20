@@ -120,7 +120,7 @@ func closeXDisplay(dpy uintptr) {
 // syncGPU reconciles the requested renderer with the window's state. It
 // must run on the goroutine that renders: the GL context is current on that
 // goroutine's OS thread.
-func (w *Window) syncGPU() {
+func (w *Window) syncGPU() error {
 	w.mu.Lock()
 	want := w.gpuWanted && !w.closed && w.xid != 0
 	xid := w.xid
@@ -134,23 +134,20 @@ func (w *Window) syncGPU() {
 		active = false
 	}
 	if !want || active {
-		return
+		return nil
 	}
-	if err := w.gpuSetup(); err != nil {
-		w.mu.Lock()
-		w.gpuWanted = false
-		w.gpuErr = err
-		w.mu.Unlock()
-		debugGPU("renderer off: %v", err)
-
-		return
-	}
+	err := w.gpuSetup()
 	w.mu.Lock()
 	attached := w.glBack != nil || w.vkBack != nil
 	if !attached {
 		w.gpuWanted = false // software was selected
 	}
 	w.mu.Unlock()
+	if err != nil {
+		w.requestFull()
+	}
+
+	return err
 }
 
 // gpuSetup walks the renderer plan and attaches the first one that works.
@@ -197,7 +194,7 @@ func (w *Window) gpuSetup() error {
 			err = fmt.Errorf("%w: %s", ErrNoGLPresenter, opt.Name)
 		}
 		if err == nil {
-			return nil
+			break
 		}
 		failures = append(failures, fmt.Errorf("%s: %w", opt.Name, err))
 		if explicit {
@@ -205,7 +202,11 @@ func (w *Window) gpuSetup() error {
 		}
 	}
 
-	return errors.Join(failures...)
+	if len(failures) > 0 {
+		w.ctx.ReportRenderError(errors.Join(failures...))
+	}
+
+	return nil
 }
 
 func rendererPlan(api string, forced bool, depth int) ([]selection.RendererOption, bool, error) {
@@ -255,7 +256,7 @@ func (w *Window) setupGL(xid xproto.Window, ww, hh int, visual uint32, r *gpu.Ra
 	if !back.SetVSync(!w.unpaced) {
 		w.unpaced = false
 	}
-	w.gpuActive, w.gpuErr = selection.GL, nil
+	w.gpuActive = selection.GL
 	w.mu.Unlock()
 	r.AttachSink(back.Sink())
 	r.Invalidate()
@@ -290,7 +291,7 @@ func (w *Window) setupVulkan(xid xproto.Window, ww, hh int, r *gpu.Raster) error
 	if !back.SetVSync(!w.unpaced) {
 		w.unpaced = false
 	}
-	w.gpuActive, w.gpuErr = selection.Vulkan, nil
+	w.gpuActive = selection.Vulkan
 	w.mu.Unlock()
 	r.AttachSink(back.Sink())
 	r.Invalidate()
@@ -324,11 +325,9 @@ func (w *Window) gpuTeardown() {
 	closeXDisplay(dpy)
 }
 
-// gpuFailed records a presentation error and hands the window back to the
-// software path.
-func (w *Window) gpuFailed(err error) {
+// gpuFailed schedules a full software redraw after a failed GPU frame.
+func (w *Window) gpuFailed() {
 	w.mu.Lock()
-	w.gpuErr = err
 	w.gpuWanted = false
 	w.mu.Unlock()
 	w.gpuTeardown()

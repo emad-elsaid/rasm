@@ -22,7 +22,6 @@ import (
 type Window struct {
 	backend                        *metal.Backend
 	metalLayer                     objc.ID
-	gpuErr                         error
 	command                        bool
 	marked, selected               textRange
 	id, view, layer                objc.ID
@@ -58,12 +57,13 @@ func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, err
 		return nil, err
 	}
 	if renderer.Name == selection.Metal {
-		w.gpuErr = w.attachMetal()
-		if w.gpuErr != nil && renderer.Mode == selection.Metal {
+		err = w.attachMetal()
+		if err != nil && renderer.Mode == selection.Metal {
 			w.Free()
 
-			return nil, w.gpuErr
+			return nil, err
 		}
+		ctx.ReportRenderError(err)
 	}
 
 	return w, nil
@@ -211,11 +211,6 @@ func (w *Window) RendererName() string {
 	}
 
 	return selection.Software
-}
-
-// GPUErr reports the Metal failure that caused a software fallback.
-func (w *Window) GPUErr() error {
-	return w.gpuErr
 }
 
 // Frames counts submitted layer images.

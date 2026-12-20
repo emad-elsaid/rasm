@@ -18,7 +18,7 @@ func TestCommandBuffer_Replay(t *testing.T) {
 			r.FillRect(1.25, 2.5, 20.5, 17.25, [4]float32{0.9, 0.1, 0.2, 0.75})
 			r.Line(5, 5, 30, 28, 1, [4]float32{0.2, 0.8, 0.3, 1})
 			r.SetClip(0, 0, 0, 0)
-			r.EndFrame()
+			require.NoError(t, r.EndFrame())
 		}
 		want := NewRaster(width, height)
 		wantBackend := NewSoftwareBackend(want)
@@ -53,7 +53,7 @@ func TestCommandBuffer_Replay(t *testing.T) {
 			r.SetClip(27, 5, 5, 9)
 			r.FillRect(0, 0, width, height, [4]float32{0.2, 0.8, 0.4, 0.5})
 			r.SetClip(0, 0, 0, 0)
-			r.EndFrame()
+			require.NoError(t, r.EndFrame())
 		}
 
 		want := NewRaster(width, height)

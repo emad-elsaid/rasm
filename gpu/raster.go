@@ -305,15 +305,15 @@ func (r *Raster) View(x0, y0, x1, y1 int) Raster {
 	return dst
 }
 
-// EndFrame computes the damage list against the previous frame.
-func (r *Raster) EndFrame() {
-	r.EndFrameRegion(0, 0, r.w, r.h)
+// EndFrame computes damage and returns any error submitting the frame to its sink.
+func (r *Raster) EndFrame() error {
+	return r.EndFrameRegion(0, 0, r.w, r.h)
 }
 
 // EndFrameRegion is EndFrame that only diffs tiles touching the region
 // that was redrawn: the rest of the frame is known to be unchanged, so a
 // partial redraw costs O(region), not O(window).
-func (r *Raster) EndFrameRegion(rx, ry, rw, rh int) {
+func (r *Raster) EndFrameRegion(rx, ry, rw, rh int) error {
 	if r.fullDamage || rw <= 0 || rh <= 0 {
 		rx, ry, rw, rh = 0, 0, r.w, r.h
 	}
@@ -325,14 +325,15 @@ func (r *Raster) EndFrameRegion(rx, ry, rw, rh int) {
 			r.damage = append(r.damage, [4]int{x0, y0, x1 - x0, y1 - y0})
 		}
 		r.fullDamage = false
-		r.endSinkFrame()
 
-		return
+		return r.endSinkFrame()
 	}
 	if r.w > 0 && r.h > 0 {
 		r.damage = r.software().Damage(r.damage, r.fullDamage, x0, y0, x1, y1)
 		r.fullDamage = false
 	}
+
+	return nil
 }
 
 // FillRect fills an axis-aligned rect, anti-aliased on fractional edges.

@@ -34,7 +34,7 @@ func TestDevice_NewTarget(t *testing.T) {
 	require.NoError(t, r.DrawTarget(2, 2, 4, 4, target, 1))
 	target.Close()
 	r.FillRect(3, 3, 2, 2, [4]float32{1, 0, 0, 1})
-	r.EndFrame()
+	require.NoError(t, r.EndFrame())
 	pixels, err := b.ReadFrame()
 	require.NoError(t, err)
 	require.Zero(t, pixels[0])

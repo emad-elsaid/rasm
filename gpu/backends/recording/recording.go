@@ -158,8 +158,10 @@ func New() *Recorder {
 				MeshTexture: tex, Flags: flags, MeshOffset: [2]float32{ox, oy},
 			})
 		},
-		EndFrameFunc: func() {
+		EndFrameFunc: func() error {
 			r.ops = append(r.ops, Op{Kind: EndFrame})
+
+			return nil
 		},
 	}
 

@@ -298,7 +298,7 @@ func liveDmabufWindow(t *testing.T) *Window {
 	require.NoError(t, err)
 	t.Cleanup(win.Free)
 	win.Show()
-	win.RenderNow()
+	require.NoError(t, win.RenderNow())
 
 	return win
 }
@@ -552,7 +552,6 @@ func TestHostState_DmaEnsure(t *testing.T) {
 		require.Empty(t, order)
 		require.Same(t, probe, win.dma)
 		require.False(t, win.GPUZeroCopy())
-		require.NoError(t, win.GPUErr())
 		win.frames = 1
 		h.dmaCreated(win, src, probe, 0, &wl.Buffer{}, true)
 		require.True(t, win.GPUZeroCopy())
@@ -584,7 +583,8 @@ func TestHostState_DmaDemote(t *testing.T) {
 	win := &Window{host: &hostState{}, vkBack: &dmaFake{}, zeroCopy: true}
 	win.host.dmaDemote(win, boom)
 	require.False(t, win.GPUZeroCopy())
-	require.ErrorIs(t, win.GPUErr(), boom)
+	require.Contains(t, win.GPUInfo(), boom.Error())
+	require.True(t, win.full)
 	require.True(t, win.dmaOff)
 	require.True(t, win.renderPending)
 }
@@ -592,7 +592,7 @@ func TestHostState_DmaDemote(t *testing.T) {
 func TestHostState_PresentDmabuf(t *testing.T) {
 	t.Run("PresentDmabufAfterTeardownSkips", func(t *testing.T) {
 		win := &Window{host: &hostState{}}
-		require.NotPanics(t, func() { win.host.presentDmabuf(win, &dmabufSet{}, 0) })
+		require.NoError(t, win.host.presentDmabuf(win, &dmabufSet{}, 0))
 	})
 
 	t.Run("DmabufPresentCloseStress", func(t *testing.T) {
@@ -603,7 +603,11 @@ func TestHostState_PresentDmabuf(t *testing.T) {
 			defer wg.Done()
 
 			for range 1000 {
-				win.host.presentDmabuf(win, &dmabufSet{}, 0)
+				if err := win.host.presentDmabuf(win, &dmabufSet{}, 0); err != nil {
+					t.Error(err)
+
+					return
+				}
 			}
 		}()
 		go func() {

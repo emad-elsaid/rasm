@@ -50,7 +50,7 @@ func TestDevice_NewTarget(t *testing.T) {
 			}))
 			require.NoError(t, r.DrawTarget(2, 2, 4, 4, target, 1))
 			target.Close()
-			r.EndFrame()
+			require.NoError(t, r.EndFrame())
 			pixel, ok := b.sample(3, 3)
 			require.True(t, ok)
 			require.Equal(t, uint32(0x00ff00), pixel)

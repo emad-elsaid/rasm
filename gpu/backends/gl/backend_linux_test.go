@@ -51,7 +51,7 @@ func parityScene(s gpu.Sink) {
 	s.Text(25, 61, "li", 13, [4]float32{0.85, 0.4, 1, 0.75})
 	s.Font("", 0)
 	s.Text(40, 60, "a", 9, [4]float32{1, 1, 1, 1})
-	s.EndFrame()
+	_ = s.EndFrame()
 }
 
 func TestBackend_Sink(t *testing.T) {
@@ -167,7 +167,7 @@ func TestBackend_Sink(t *testing.T) {
 			s.Font("", gpu.FontBold)
 			s.Text(3.4, 30.3, "ffi", 13, [4]float32{1, 1, 1, 1})
 			s.Font("", 0)
-			s.EndFrame()
+			require.NoError(t, s.EndFrame())
 		}
 		scene(back.Sink())
 		require.Zero(t, back.atlas.Len(), "overlapping ink takes the whole-run fallback")
@@ -203,7 +203,7 @@ func TestBackend_Sink(t *testing.T) {
 			s.Font("", gpu.FontBold)
 			s.Text(3.4, 30.3, "T.", 13, [4]float32{1, 1, 1, 1})
 			s.Font("", 0)
-			s.EndFrame()
+			require.NoError(t, s.EndFrame())
 		}
 		scene(back.Sink())
 		require.Positive(t, back.atlas.Len(), "box overlap without shared ink keeps the atlas")
@@ -266,14 +266,14 @@ func TestBackend_Sink(t *testing.T) {
 		// b is current when a's frame ends: a must rebind before replaying.
 		a.Sink().BeginFrame(w, h)
 		clearTo(a.Sink(), red)
-		a.Sink().EndFrame()
+		require.NoError(t, a.Sink().EndFrame())
 		aPix := make([]uint32, w*h)
 		require.NoError(t, a.ReadFrame(aPix))
 		require.Equal(t, uint32(0x00FF0000), aPix[0], "a keeps its own red frame")
 
 		b.Sink().BeginFrame(w, h)
 		clearTo(b.Sink(), green)
-		b.Sink().EndFrame()
+		require.NoError(t, b.Sink().EndFrame())
 		bPix := make([]uint32, w*h)
 		require.NoError(t, b.ReadFrame(bPix))
 		require.Equal(t, uint32(0x0000FF00), bPix[0], "b keeps its own green frame")
@@ -282,7 +282,7 @@ func TestBackend_Sink(t *testing.T) {
 		a.Close()
 		b.Sink().BeginFrame(w, h)
 		clearTo(b.Sink(), green)
-		b.Sink().EndFrame()
+		require.NoError(t, b.Sink().EndFrame())
 		require.NoError(t, b.ReadFrame(bPix))
 		require.Equal(t, uint32(0x0000FF00), bPix[0], "b survives a's teardown")
 	})
@@ -461,7 +461,7 @@ func meshTextureScene(s gpu.Sink, tex int) {
 	s.Scissor(4, 34, 8, 20)
 	s.Mesh(v, idx, tex, gpu.MeshNearest, 4, 34)
 	s.Scissor(0, 0, 0, 0)
-	s.EndFrame()
+	_ = s.EndFrame()
 }
 
 // meshTestTexture is a 4x2 pattern with per-texel alpha: red, green, blue,
@@ -488,7 +488,7 @@ func textAtlasScene(s gpu.Sink) {
 	s.Text(18.5, 54.2, "fi 2", 11, [4]float32{0.4, 0.9, 1, 1})
 
 	s.Font("", 0)
-	s.EndFrame()
+	_ = s.EndFrame()
 }
 
 // TestGlyphAtlasParity checks the per-glyph atlas against the software
@@ -532,7 +532,7 @@ func TestNewWithConfig(t *testing.T) {
 				txt := string(rune('A'+i)) + string(rune('a'+frame))
 				s.Text(float32(2+i*11)+float32(frame%3)*0.3, 30, txt, 13, white)
 			}
-			s.EndFrame()
+			require.NoError(t, s.EndFrame())
 			px := make([]uint32, 96*64)
 			require.NoError(t, back.ReadFrame(px))
 			require.Greater(t, countBright(px), 0, "frame %d text", frame)
@@ -566,7 +566,7 @@ func TestNewWithConfig(t *testing.T) {
 				gpu.TextureFree(other)
 			}
 			s.Mesh(v, []uint32{0, 1, 2, 0, 2, 3}, tex, gpu.MeshNearest, 0, 0)
-			s.EndFrame()
+			require.NoError(t, s.EndFrame())
 			px := make([]uint32, 16*16)
 			require.NoError(t, back.ReadFrame(px))
 
@@ -585,7 +585,7 @@ func TestNewWithConfig(t *testing.T) {
 		s.BeginFrame(8, 8)
 		s.Image(0, 0, 4, 4, img, nil, 1, gpu.ImageNearest)
 		s.Image(4, 4, 4, 4, img, nil, 1, 0)
-		s.EndFrame()
+		require.NoError(t, s.EndFrame())
 		require.Equal(t, 2, back.images.Len())
 	})
 }
@@ -618,7 +618,7 @@ func TestBackend_ReadFrame(t *testing.T) {
 	r.Clear(0, 0, w, h)
 	r.SetFont("", gpu.FontUnderline)
 	r.DrawText(2, 20, "   ", 16, white)
-	r.EndFrame()
+	require.NoError(t, r.EndFrame())
 
 	got := make([]uint32, w*h)
 	require.NoError(t, b.ReadFrame(got))

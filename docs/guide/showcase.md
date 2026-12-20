@@ -29,6 +29,9 @@ below. The inspector controls require a desktop window and are disabled in the b
 | Screen | Editor-style areas, split areas, a sidebar and a saved screen layout |
 | Media | Images with each object-fit mode, still and animated images, and video states |
 | Custom | A custom node, a canvas, a widget plugin and the icon set |
+| Text | Compare text rendering modes and their drawing times |
+| Creative | Linked animation editors, transform tools, multi-object properties and image scopes |
+| Workspace | Code review, task logs, virtual history and a viewport fallback |
 
 ## Keys
 

@@ -83,7 +83,8 @@ func TestImage_SetHeldFrame(t *testing.T) {
 	require.Equal(t, 2, h)
 
 	raster := gpu.NewRaster(160, 80)
-	ctx.Render(raster, 160, 80, true)
+	_, drawErr := ctx.Render(raster, 160, 80, true)
+	require.NoError(t, drawErr)
 	px := raster.Pixels()[(img.Y+img.H/2)*raster.Width()+(img.X+img.W/2)]
 	require.Equal(t, uint32(0xff0000), px&0xffffff, "the image draws its decoded pixels")
 
@@ -122,7 +123,8 @@ func TestImage_SetSource(t *testing.T) {
 		root.Add(red)
 		root.Add(blue)
 		raster := gpu.NewRaster(160, 80)
-		ctx.Render(raster, 160, 80, true)
+		_, drawErr := ctx.Render(raster, 160, 80, true)
+		require.NoError(t, drawErr)
 		pixel := func(n *Image) uint32 {
 			return raster.Pixels()[(n.Y+n.H/2)*raster.Width()+n.X+n.W/2] & 0xffffff
 		}

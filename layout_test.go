@@ -64,7 +64,8 @@ func TestContext_Layout(t *testing.T) {
 
 			if render {
 				r := gpu.NewRaster(100, 50)
-				ctx.Render(r, 100, 50, true)
+				_, drawErr := ctx.Render(r, 100, 50, true)
+				require.NoError(t, drawErr)
 				require.NotSame(t, ctx.RD, probe.measured)
 				require.Same(t, probe.measured, probe.arranged)
 			} else {

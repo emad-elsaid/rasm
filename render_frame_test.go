@@ -55,7 +55,8 @@ func TestNewRenderFrame(t *testing.T) {
 
 			r := gpu.NewRaster(64, 64)
 			for f := range 10 {
-				ctx.Render(r, 64, 64, f == 0)
+				_, drawErr := ctx.Render(r, 64, 64, f == 0)
+				require.NoError(t, drawErr)
 				rasm.ImageTick()
 			}
 			if r.Pixels()[32*64+32] == 0 {

@@ -18,6 +18,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/webgl"
+	"github.com/emad-elsaid/rasm/host/selection"
 )
 
 // CanvasID is the canvas element the host presents into.
@@ -104,7 +105,7 @@ type Window struct {
 
 	gpuBack *webgl.Backend
 	gpuAPI  string
-	gpuErr  error
+	lost    bool
 
 	clipText string
 	clipHave bool
@@ -150,7 +151,7 @@ func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, err
 	}
 
 	mode, modeErr := requestedRenderer()
-	gpuBack, gpuErr, fatal := chooseRenderer(canvas, mode, modeErr)
+	gpuBack, cause, fatal := chooseRenderer(canvas, mode, modeErr)
 	if fatal != nil {
 		if created {
 			canvas.Call("remove")
@@ -162,7 +163,11 @@ func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, err
 	if gpuBack == nil {
 		canvas, g2d, err = canvasContext(canvas, created)
 		if err != nil {
-			return nil, err
+			if created {
+				canvas.Call("remove")
+			}
+
+			return nil, errors.Join(cause, err)
 		}
 	}
 
@@ -174,7 +179,6 @@ func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, err
 		g2d:       g2d,
 		gpuBack:   gpuBack,
 		gpuAPI:    mode,
-		gpuErr:    gpuErr,
 		title:     title,
 		created:   created,
 		injected:  page.Truthy(),
@@ -184,6 +188,7 @@ func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, err
 		nextTimer: 1,
 	}
 	w.start(width, height)
+	ctx.ReportRenderError(cause)
 
 	return w, nil
 }
@@ -595,18 +600,19 @@ func (w *Window) SetProgress(state int, value float32) bool {
 }
 
 // RenderNow renders this frame inline instead of waiting for rAF.
-func (w *Window) RenderNow() {
+func (w *Window) RenderNow() error {
 	w.mu.Lock()
 	if w.closed {
 		w.mu.Unlock()
 
-		return
+		return nil
 	}
 	w.renderPending, w.full = false, false
 	w.mu.Unlock()
 	w.opMu.Lock()
-	w.render(true)
-	w.opMu.Unlock()
+	defer w.opMu.Unlock()
+
+	return w.render(true)
 }
 
 // RequestFrame schedules a browser animation frame regardless of the vsync flag.
@@ -620,9 +626,9 @@ func (w *Window) RequestFrame(_ bool) {
 }
 
 // Run processes browser events until the window closes or Quit is called.
-func (w *Window) Run() {
+func (w *Window) Run() error {
 	if !w.beginRun() {
-		return
+		return nil
 	}
 	defer w.endRun()
 	w.scheduleRender()
@@ -630,32 +636,33 @@ func (w *Window) Run() {
 
 	for {
 		if !w.looping() {
-			return
+			return nil
 		}
-		w.tick(frame)
+		if err := w.tick(frame); err != nil {
+			return err
+		}
 		if !w.looping() {
-			return
+			return nil
 		}
 		frame = w.wait()
 	}
 }
 
 // RunFor runs the loop for at most d; d <= 0 runs until the window closes.
-func (w *Window) RunFor(d time.Duration) {
+func (w *Window) RunFor(d time.Duration) error {
 	if d <= 0 {
-		w.Run()
-
-		return
+		return w.Run()
 	}
 	t := time.AfterFunc(d, w.Quit)
 	defer t.Stop()
-	w.Run()
+
+	return w.Run()
 }
 
 // Pump handles what is pending and reports this window's open state.
 func (w *Window) Pump() int {
 	if !w.Running() {
-		w.tick(true)
+		w.ctx.ReportRenderError(w.tick(true))
 	}
 	if w.IsOpen() {
 		return 1
@@ -755,19 +762,38 @@ func (w *Window) isClosed() bool {
 }
 
 // tick runs one loop step; a frame renders only when rAF delivered it.
-func (w *Window) tick(frame bool) {
+func (w *Window) tick(frame bool) error {
 	w.opMu.Lock()
-	defer w.opMu.Unlock()
 	if w.isClosed() {
-		return
+		w.opMu.Unlock()
+
+		return nil
 	}
 	w.checkScale()
 	w.runPosts()
 	w.dispatchEvents()
 	w.runTimers()
-	if frame {
-		w.renderFrame()
+	w.mu.Lock()
+	lost := w.lost
+	w.lost = false
+	w.mu.Unlock()
+
+	var err error
+	autoGPU := w.gpuBack != nil && w.gpuAPI != selection.WebGL
+	if lost && w.gpuBack != nil {
+		err = w.fallbackSoftware(errors.New("webgl: context lost"))
+	} else if frame {
+		err = w.renderFrame()
 	}
+	recovered := autoGPU && w.g2d.Truthy()
+	w.opMu.Unlock()
+	if recovered {
+		w.ctx.ReportRenderError(err)
+
+		return nil
+	}
+
+	return err
 }
 
 // wait blocks until a callback, a frame or a timer needs the loop.
@@ -882,7 +908,7 @@ func (w *Window) timerWait() time.Duration {
 	return wait
 }
 
-func (w *Window) renderFrame() {
+func (w *Window) renderFrame() error {
 	w.mu.Lock()
 	pending, full := w.renderPending, w.full
 	if pending {
@@ -890,12 +916,14 @@ func (w *Window) renderFrame() {
 	}
 	w.mu.Unlock()
 	if pending {
-		w.render(full)
+		return w.render(full)
 	}
+
+	return nil
 }
 
 // render runs the frame callback, draws the frame and presents damaged regions.
-func (w *Window) render(full bool) {
+func (w *Window) render(full bool) error {
 	w.mu.Lock()
 	want := w.wantFrame
 	hasCB := w.cb.OnFrame != nil
@@ -911,7 +939,7 @@ func (w *Window) render(full bool) {
 	if w.closed {
 		w.mu.Unlock()
 
-		return
+		return nil
 	}
 	ww, hh := w.w, w.h
 	w.mu.Unlock()
@@ -919,11 +947,13 @@ func (w *Window) render(full bool) {
 	if w.raster.Width() != ww || w.raster.Height() != hh {
 		full = true
 	}
-	regions := w.ctx.Render(w.raster, ww, hh, full)
+	regions, err := w.ctx.Render(w.raster, ww, hh, full)
+	if err != nil {
+		return w.fallbackSoftware(err)
+	}
 	if regions != 0 || full {
-		w.Present(nil, w.raster)
-		if w.contextLost() {
-			w.fallbackSoftware()
+		if err := w.Present(nil, w.raster); err != nil {
+			return err
 		}
 	}
 	w.mu.Lock()
@@ -938,6 +968,8 @@ func (w *Window) render(full bool) {
 	if pending {
 		w.ensureFrame()
 	}
+
+	return nil
 }
 
 // scheduleRender is Host.Request: mark a frame and ask rAF for it.

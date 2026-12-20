@@ -10,6 +10,7 @@ The [original port record](docs/history/port.md) is historical; no external chec
 - Extensions: embed `rasm.Base`, bind components with `rasm.InitBase`, and implement the capabilities you need.
 - Ownership: roots and headers must be detached before mounting. Each context drives its own `anim.Player` and wakes only its host. External loop drivers defer `App.Close` until after the loop returns.
 - Engine integrations: use `rasm.Context`, `rasm.Host`, `rasm.Renderer` and `gpu.Sink` directly.
+- Frame failures: `Sink.EndFrame` propagates submission errors through `Context.Render`. Manual `RenderNow` and `Present` return errors directly. Hosts report automatic fallback through `Context.OnRenderError` and return terminal loop errors from `Run` and `RunFor`.
 - Text interaction: each `rasm.Context` routes input and painting to its private `textInteraction`. It owns selection controls, edit commands, clipboard access and IME synchronization. Editors own text and geometry; hosts provide platform services.
 - Attachments: `rasm.ImageClipboard` is an optional host capability. `Context.DropFiles` routes local paths from the hit widget to ancestor `FileDropHandler` implementations.
 - Streaming: the [chat example](docs/guide/chat.md) owns message data and passes immutable text through a bounded channel. Only the UI loop updates the virtual list and its visible documents.

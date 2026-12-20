@@ -24,7 +24,8 @@ func TestNewEditor(t *testing.T) {
 
 			second := screen.SplitArea(first.area, axis, .5)
 			require.NotNil(t, second)
-			e.app.Render(0, 0, true)
+			_, drawErr := e.app.Render(0, 0, true)
+			require.NoError(t, drawErr)
 			require.Len(t, e.panes, 2)
 			d := e.active.doc
 			require.Greater(t, d.input.H, 250)
@@ -80,7 +81,8 @@ func TestMain(t *testing.T) {
 		return closedDialog{}, nil
 	}
 
-	e.app.Render(0, 0, true)
+	_, drawErr := e.app.Render(0, 0, true)
+	require.NoError(t, drawErr)
 	e.app.Key("", "o", 0, rasm.Ctrl)
 	d := e.active.doc
 	require.Equal(t, "package main\n", textarea.TextareaText(d.input))

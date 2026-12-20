@@ -31,7 +31,8 @@ func TestInspector_PerformancePage(t *testing.T) {
 	}
 	i.Refresh()
 	dst := gpu.NewRaster(1040, 720)
-	panel.Render(dst, 1040, 720, true)
+	_, drawErr := panel.Render(dst, 1040, 720, true)
+	require.NoError(t, drawErr)
 	p := &i.performance
 	rows := p.rows
 	first := func() string { return rows.Row(0).cell(0) }

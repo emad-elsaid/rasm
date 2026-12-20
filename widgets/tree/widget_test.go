@@ -158,7 +158,8 @@ func TestTreeSetRoots(t *testing.T) {
 		require.True(t, ctx.SetTheme("dark"))
 		ctx.SetScale(1)
 		r := gpu.NewRaster(200, 120)
-		ctx.Render(r, 200, 120, true)
+		_, drawErr := ctx.Render(r, 200, 120, true)
+		require.NoError(t, drawErr)
 
 		for i, want := range []uint32{40, 43, 40, 43} {
 			require.Equal(t, want, pixel(r, 150, tr.RowY(i)+10)&255)
@@ -342,7 +343,8 @@ func TestTreeItem_Toggle(t *testing.T) {
 		})
 		ctx := coretest.Bind(column.New(column.Opt{}, tree))
 		ctx.Configure(300, 200)
-		ctx.Render(gpu.NewRaster(300, 200), 300, 200, true)
+		_, drawErr := ctx.Render(gpu.NewRaster(300, 200), 300, 200, true)
+		require.NoError(t, drawErr)
 
 		ctx.Deliver(tree, rasm.NewEvent(tree, rasm.EvToggle, row, 0, 1))
 		require.Equal(t, map[string]bool{"hide": true}, row.Toggles)
@@ -365,7 +367,8 @@ func TestTreeItem_Toggle(t *testing.T) {
 		})
 		ctx := coretest.Bind(column.New(column.Opt{}, tree))
 		ctx.Configure(300, 200)
-		ctx.Render(gpu.NewRaster(300, 200), 300, 200, true)
+		_, drawErr := ctx.Render(gpu.NewRaster(300, 200), 300, 200, true)
+		require.NoError(t, drawErr)
 
 		columns[0] = "lock"
 		ctx.Deliver(tree, rasm.NewEvent(tree, rasm.EvToggle, row, 0, 1))

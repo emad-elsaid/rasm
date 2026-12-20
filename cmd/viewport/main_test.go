@@ -26,7 +26,8 @@ func openDemo(t *testing.T, driver string) (*app.App, *demo, func(int, int) []ui
 	r.AttachSink(sink)
 
 	return a, v, func(w, h int) []uint32 {
-		a.Ctx.Render(r, w, h, true)
+		_, drawErr := a.Ctx.Render(r, w, h, true)
+		require.NoError(t, drawErr)
 		require.NoError(t, v.err)
 		pixels, err := read(w * h)
 		require.NoError(t, err)
@@ -101,7 +102,8 @@ func TestNewDemo(t *testing.T) {
 			ctx := rasm.NewContext(view)
 			defer ctx.Free()
 			draw := func(w int) {
-				ctx.Render(r, w, 64, true)
+				_, drawErr := ctx.Render(r, w, 64, true)
+				require.NoError(t, drawErr)
 				_, err := read(w * 64)
 				require.NoError(t, err)
 			}

@@ -384,11 +384,11 @@ func (h *hostState) dmaOffFor(win *Window, src dmabufSource, reason error) {
 	debugLog("%s", info)
 }
 
-// dmaDemote falls back to readback after a runtime failure and records it in GPUErr.
+// dmaDemote schedules a full readback frame after a zero-copy failure.
 func (h *hostState) dmaDemote(win *Window, err error) {
 	h.dmaFree(win, win.vulkan())
 	win.mu.Lock()
-	win.dmaOff, win.gpuErr = true, err
+	win.dmaOff = true
 	win.dmaInfo = "readback (zero-copy failed: " + err.Error() + ")"
 	win.full, win.renderPending = true, true
 	win.mu.Unlock()
@@ -396,7 +396,7 @@ func (h *hostState) dmaDemote(win *Window, err error) {
 }
 
 // presentDmabuf attaches the image just rendered into buffer i.
-func (h *hostState) presentDmabuf(win *Window, s *dmabufSet, i int) {
+func (h *hostState) presentDmabuf(win *Window, s *dmabufSet, i int) error {
 	win.renderMu.Lock()
 	defer win.renderMu.Unlock()
 	src, _ := win.vulkan().(dmabufSource)
@@ -404,14 +404,23 @@ func (h *hostState) presentDmabuf(win *Window, s *dmabufSet, i int) {
 	surface := win.surface
 	win.mu.Unlock()
 	if src == nil || surface == nil {
-		return // closeWindow tore the presenter or surface down
+		return nil
 	}
 	if err := src.Err(); err != nil {
 		h.dmaDemote(win, err)
 
-		return
+		return err
 	}
-	_ = surface.DamageBuffer(0, 0, int32(s.w), int32(s.h))
+	if err := surface.DamageBuffer(0, 0, int32(s.w), int32(s.h)); err != nil {
+		h.setErr(err)
+
+		return err
+	}
+	if err := h.commit(win, s.bufs[i]); err != nil {
+		h.setErr(err)
+
+		return err
+	}
 
 	for i := range win.bufs { // shm buffers are stale after a dmabuf frame
 		win.bufs[i].resetMiss(true)
@@ -420,7 +429,8 @@ func (h *hostState) presentDmabuf(win *Window, s *dmabufSet, i int) {
 	win.mu.Lock()
 	win.lastBuf = i
 	win.mu.Unlock()
-	h.commit(win, s.bufs[i])
+
+	return nil
 }
 
 // GPUZeroCopy reports whether frames reach the compositor through dmabuf.

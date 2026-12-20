@@ -20,27 +20,29 @@ func (b *Backend) begin(w, h int) {
 	b.batch.Begin(w, h)
 }
 
-func (b *Backend) end() {
+func (b *Backend) end() error {
 	defer b.targets.End()
 	defer b.releaseTextures()
 	if b.err != nil || b.batch.Width() == 0 || b.batch.Height() == 0 {
-		return
+		return b.Err()
 	}
 	if err := b.resize(b.batch.Width(), b.batch.Height()); err != nil {
 		b.err = err
 
-		return
+		return b.Err()
 	}
 	if len(b.batch.Draws()) == 0 {
-		return
+		return b.Err()
 	}
 	b.updatePages()
 	if err := b.uploadVertices(); err != nil {
 		b.err = err
 
-		return
+		return b.Err()
 	}
 	b.draw()
+
+	return b.Err()
 }
 
 func (b *Backend) uploadVertices() error {

@@ -82,12 +82,12 @@ func (b *Buf) destroy() {
 	*b = Buf{}
 }
 
-func (h *hostState) bufCreate(win *Window, w, hgt int) (Buf, bool) {
+func (h *hostState) bufCreate(win *Window, w, hgt int) (Buf, error) {
 	stride := w * 4
 	size := stride * hgt
 	fd, err := unix.MemfdCreate("rasm-shm", unix.MFD_CLOEXEC)
 	if err != nil {
-		return Buf{}, false
+		return Buf{}, err
 	}
 	ok := false
 	defer func() {
@@ -96,17 +96,17 @@ func (h *hostState) bufCreate(win *Window, w, hgt int) (Buf, bool) {
 		}
 	}()
 	if err := unix.Ftruncate(fd, int64(size)); err != nil {
-		return Buf{}, false
+		return Buf{}, err
 	}
 	data, err := unix.Mmap(fd, 0, size, unix.PROT_READ|unix.PROT_WRITE, unix.MAP_SHARED)
 	if err != nil {
-		return Buf{}, false
+		return Buf{}, err
 	}
 	pool, err := h.shm.CreatePool(fd, int32(size))
 	if err != nil {
 		_ = unix.Munmap(data)
 
-		return Buf{}, false
+		return Buf{}, err
 	}
 	// ARGB8888 is premultiplied: the raster's frame when it keeps alpha
 	format := uint32(wl.ShmFormatXrgb8888)
@@ -121,15 +121,15 @@ func (h *hostState) bufCreate(win *Window, w, hgt int) (Buf, bool) {
 	if err != nil {
 		_ = unix.Munmap(data)
 
-		return Buf{}, false
+		return Buf{}, err
 	}
 	buf.SetReleaseHandler(func(wl.BufferReleaseEvent) { h.bufferRelease(win, buf) })
 
-	return Buf{buffer: buf, data: data, size: size, w: w, h: hgt}, true
+	return Buf{buffer: buf, data: data, size: size, w: w, h: hgt}, nil
 }
 
 // bufAcquire obtains a correctly sized buffer not held by the compositor.
-func (h *hostState) bufAcquire(win *Window, w, hgt int) *Buf {
+func (h *hostState) bufAcquire(win *Window, w, hgt int) (*Buf, error) {
 	for i := range win.bufs { // a new size drops the old buffers
 		b := &win.bufs[i]
 		if b.buffer != nil && (b.w != w || b.h != hgt) {
@@ -140,18 +140,18 @@ func (h *hostState) bufAcquire(win *Window, w, hgt int) *Buf {
 	for i := range win.bufs {
 		b := &win.bufs[i]
 		if b.buffer == nil {
-			created, ok := h.bufCreate(win, w, hgt)
-			if !ok {
-				continue
+			created, err := h.bufCreate(win, w, hgt)
+			if err != nil {
+				return nil, err
 			}
 			*b = created
 		}
 		if !b.busy {
-			return b
+			return b, nil
 		}
 	}
 
-	return nil
+	return nil, nil
 }
 
 func memcpyRect(dst []byte, dstW, dstH int, src []uint32, srcW int, r [4]int) {
@@ -217,7 +217,7 @@ func blitDamage(b *Buf, px []uint32, w, hgt int, rects [][4]int, copyAll bool) b
 }
 
 // present copies the damaged regions or the full frame into b and commits it.
-func (h *hostState) present(win *Window, b *Buf, all bool) {
+func (h *hostState) present(win *Window, b *Buf, all bool) error {
 	win.renderMu.Lock()
 	defer win.renderMu.Unlock()
 	w := win.raster.Width()
@@ -233,22 +233,36 @@ func (h *hostState) present(win *Window, b *Buf, all bool) {
 			win.detachVulkanLocked()
 			win.gpuFailed(err)
 
-			return
+			return err
 		}
 	} else {
 		full = blitDamage(b, win.raster.Pixels(), w, hgt, rects, needsFullCopy(b, frameAll))
 	}
 	n := len(rects)
 	if full {
-		_ = win.surface.DamageBuffer(0, 0, int32(w), int32(hgt))
+		if err := win.surface.DamageBuffer(0, 0, int32(w), int32(hgt)); err != nil {
+			h.setErr(err)
+
+			return err
+		}
 	}
 
 	for i := 0; !full && i < n; i++ {
 		r := rects[i]
-		_ = win.surface.DamageBuffer(int32(r[0]), int32(r[1]), int32(r[2]), int32(r[3]))
+		if err := win.surface.DamageBuffer(int32(r[0]), int32(r[1]), int32(r[2]), int32(r[3])); err != nil {
+			h.setErr(err)
+
+			return err
+		}
+	}
+	if err := h.commit(win, b.buffer); err != nil {
+		h.setErr(err)
+
+		return err
 	}
 	win.recordDamage(b, frameAll, rects)
-	h.commit(win, b.buffer)
+
+	return nil
 }
 
 func (win *Window) recordDamage(b *Buf, frameAll bool, rects [][4]int) {
@@ -275,53 +289,66 @@ func (win *Window) recordDamage(b *Buf, frameAll bool, rects [][4]int) {
 	win.mu.Unlock()
 }
 
-func (h *hostState) requestFrameCallback(win *Window) bool {
+func (h *hostState) requestFrameCallback(win *Window) (bool, error) {
 	if !win.VSync() || win.frameCB != nil {
-		return false
+		return false, nil
 	}
 	cb, err := win.surface.Frame()
 	if err != nil {
-		return false
+		return false, err
 	}
 	win.frameCB = cb
 	cb.SetDoneHandler(func(wl.CallbackDoneEvent) {
 		h.post(func() { h.frameDone(win, cb) })
 	})
 
-	return true
+	return true, nil
 }
 
 // commit requests pacing when enabled, sets the scale and commits the buffer.
-func (h *hostState) commit(win *Window, buffer *wl.Buffer) {
-	h.requestFrameCallback(win)
+func (h *hostState) commit(win *Window, buffer *wl.Buffer) error {
+	if _, err := h.requestFrameCallback(win); err != nil {
+		return err
+	}
 	win.mu.Lock()
 	bscale, fracUsed := win.bscale, win.fracUsed
 	win.mu.Unlock()
 	if fracUsed {
-		_ = win.surface.SetBufferScale(1)
-	} else {
-		_ = win.surface.SetBufferScale(int32(bscale))
+		bscale = 1
 	}
-	_ = win.surface.Attach(buffer, 0, 0)
-	_ = win.surface.Commit()
+	if err := win.surface.SetBufferScale(int32(bscale)); err != nil {
+		return err
+	}
+	if err := win.surface.Attach(buffer, 0, 0); err != nil {
+		return err
+	}
+
+	return win.surface.Commit()
 }
 
 // presentRaster presents the window's current raster damage, acquiring a buffer.
-func (h *hostState) presentRaster(win *Window, all bool) {
+func (h *hostState) presentRaster(win *Window, all bool) error {
 	win.mu.Lock()
 	open, configured := win.open, win.configured
 	win.mu.Unlock()
 	if !open || !configured {
-		return
+		return nil
+	}
+	if err := h.err(); err != nil {
+		return err
 	}
 	rw, rh := win.raster.Width(), win.raster.Height()
-	b := h.bufAcquire(win, max(1, rw), max(1, rh))
+	b, err := h.bufAcquire(win, max(1, rw), max(1, rh))
+	if err != nil {
+		return err
+	}
 	if b == nil {
 		win.mu.Lock()
 		win.renderPending = true
 		win.mu.Unlock()
 
-		return
+		return nil
 	}
-	h.present(win, b, all)
+
+	return h.present(win, b, all)
 }

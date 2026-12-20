@@ -33,13 +33,13 @@ func (b *Backend) begin(w, h int) {
 	b.batch.Begin(w, h)
 }
 
-func (b *Backend) end() {
+func (b *Backend) end() error {
 	defer pool()()
 	defer b.targets.End()
 	defer b.releaseTextures()
 	b.presented = false
 	if b.err != nil || b.batch.Width() == 0 || b.batch.Height() == 0 {
-		return
+		return b.Err()
 	}
 	const load, clearTarget = 1, 2
 	action := load
@@ -50,7 +50,7 @@ func (b *Backend) end() {
 	if b.target == 0 {
 		b.err = errors.New("metal: no render target")
 
-		return
+		return b.Err()
 	}
 	pass := send(class("MTLRenderPassDescriptor"), "renderPassDescriptor")
 	color := send(send(pass, "colorAttachments"), "objectAtIndexedSubscript:", 0)
@@ -64,20 +64,22 @@ func (b *Backend) end() {
 	if encoder == 0 {
 		b.err = errors.New("metal: no render command encoder")
 
-		return
+		return b.Err()
 	}
 	b.encode(encoder)
 	send(encoder, "endEncoding")
 	if b.err != nil {
-		return
+		return b.Err()
 	}
 	if b.layer != 0 {
 		b.present(cmd)
 		if b.err != nil {
-			return
+			return b.Err()
 		}
 	}
 	b.err = submit(cmd)
+
+	return b.Err()
 }
 
 func (b *Backend) present(cmd objc.ID) {

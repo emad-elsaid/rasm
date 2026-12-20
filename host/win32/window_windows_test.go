@@ -5,11 +5,13 @@
 package win32
 
 import (
+	"errors"
 	"testing"
 	"time"
 	"unsafe"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/gpu"
 	field "github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/windows"
@@ -25,7 +27,7 @@ func TestWindow_RunFor(t *testing.T) {
 	require.NoError(t, err)
 	defer w.Free()
 	w.Show()
-	w.RunFor(80 * time.Millisecond)
+	require.NoError(t, w.RunFor(80*time.Millisecond))
 	require.Positive(t, w.Frames())
 	require.Same(t, w, ctx.Host)
 	require.Equal(t, ctx.Scale(), float32(w.dpi)/96)
@@ -49,9 +51,18 @@ func TestWindow_RunFor(t *testing.T) {
 	stopped := w.After(0, func() { t.Error("stopped timer fired") })
 	stopped.Stop()
 	go w.After(20*time.Millisecond, func() { w.RequestFrame(true) })
-	w.RunFor(time.Second)
+	require.NoError(t, w.RunFor(time.Second))
 	require.Equal(t, 1, frames)
 	require.Equal(t, windows.GetCurrentThreadId(), thread)
+	failure := errors.New("paint failed")
+	ctx.OnRenderError = func(err error) { t.Errorf("unexpected recovery: %v", err) }
+	w.Raster().AttachSink(&gpu.FuncSink{EndFrameFunc: func() error { return failure }})
+	w.After(0, func() {
+		w.SetSize(370, 180)
+		_, _, _ = user.NewProc("SendMessageW").Call(w.hwnd, 0xf, 0, 0)
+	})
+	require.ErrorIs(t, w.RunFor(time.Second), failure)
+	w.Raster().DetachSink()
 	w.Free()
 	require.False(t, w.IsOpen())
 	require.Equal(t, prev, ctx.Host)
@@ -122,7 +133,7 @@ func TestWindow_Present(t *testing.T) {
 	w.Pump()
 	r := w.Raster()
 	r.Pixels()[10*r.Width()+12] = 0xff123456
-	w.Present(nil, r)
+	require.NoError(t, w.Present(nil, r))
 	dc, _, _ := getDC.Call(w.hwnd)
 	defer func() { _, _, _ = releaseDC.Call(w.hwnd, dc) }()
 	color, _, _ := windows.NewLazySystemDLL("gdi32.dll").NewProc("GetPixel").Call(dc, 12, 10)
@@ -154,7 +165,7 @@ func TestWindow_Free(t *testing.T) {
 	a.Free()
 	require.Equal(t, 1, b.Pump())
 	before := b.Frames()
-	b.RenderNow()
+	require.NoError(t, b.RenderNow())
 	require.Greater(t, b.Frames(), before)
 	b.Free()
 	_, found := threads.Load(b.thread.id)

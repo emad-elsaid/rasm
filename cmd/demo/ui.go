@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"image/png"
+	"log"
 	"os"
 	"time"
 
@@ -57,7 +58,9 @@ func uiDemo(timeout time.Duration, dump string) error {
 		OnClose: func(any, rasm.HostWindow) bool { return true },
 	})
 	win.Show()
-	win.RenderNow()
+	if err := win.RenderNow(); err != nil {
+		log.Print(err)
+	}
 
 	if dump != "" {
 		f, err := os.Create(dump)
@@ -78,10 +81,8 @@ func uiDemo(timeout time.Duration, dump string) error {
 		fmt.Printf("wrote %s\n", dump)
 	}
 
-	if timeout > 0 {
-		win.RunFor(timeout)
-	} else {
-		win.Run()
+	if err := win.RunFor(timeout); err != nil {
+		log.Print(err)
 	}
 	fmt.Printf("closed frames=%d\n", win.Frames())
 

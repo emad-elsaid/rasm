@@ -256,7 +256,7 @@ func TestWindow_WMGet(t *testing.T) {
 			require.True(t, win.Raster().Alpha())
 			// The 32-bit PutImage path presents a mapped ARGB window.
 			win.Show()
-			win.RenderNow()
+			require.NoError(t, win.RenderNow())
 			require.True(t, win.IsOpen())
 			require.Greater(t, win.Frames(), 0)
 

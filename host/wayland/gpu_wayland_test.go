@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
 	"github.com/emad-elsaid/rasm/host/selection"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -70,13 +71,61 @@ func TestWindow_SyncVulkanPlan(t *testing.T) {
 	newSource := func(int, int) (gpuFrameSource, error) { return src, nil }
 	cands := []selection.RendererOption{{Name: selection.Vulkan, Available: true}}
 
-	w.syncVulkanPlan(cands, newSource)
+	_, err := w.syncVulkanPlan(cands, newSource)
+	require.NoError(t, err)
 	require.Same(t, src, w.vulkan())
 
 	w.raster.SetAlpha(true)
-	w.syncVulkanPlan(cands, newSource)
+	_, err = w.syncVulkanPlan(cands, newSource)
+	require.NoError(t, err)
 	require.Same(t, src, w.vulkan(), "an alpha raster keeps the Vulkan presenter")
 	require.False(t, src.closed)
+
+	for _, mode := range []string{selection.Auto, selection.Vulkan} {
+		t.Run(mode, func(t *testing.T) {
+			w := &Window{open: true, gpu: true, gpuForced: true, gpuAPI: mode, raster: gpu.NewRaster(4, 4)}
+			boom := errors.New("attach failed")
+			retry, err := w.syncVulkanPlan(cands, func(int, int) (gpuFrameSource, error) {
+				return nil, boom
+			})
+			require.ErrorIs(t, err, boom)
+			require.ErrorIs(t, err, ErrNoVulkanPresenter)
+			require.Equal(t, mode == selection.Auto, retry)
+			require.False(t, w.gpu)
+			require.True(t, w.full && w.renderPending)
+		})
+	}
+}
+
+func TestHostState_DrawFrame(t *testing.T) {
+	for _, mode := range []string{"readback", "dmabuf", "resize"} {
+		t.Run(mode, func(t *testing.T) {
+			boom := errors.New("submission failed")
+			if mode == "resize" {
+				boom = vulkan.ErrDmabufSize
+			}
+			src := &dmaFake{}
+			src.sink = &gpu.FuncSink{EndFrameFunc: func() error { return boom }}
+			h := &hostState{}
+			win := &Window{host: h, ctx: rasm.NewContext(column.New(column.Opt{})), raster: gpu.NewRaster(4, 4)}
+			win.gpu, win.vkBack = true, src
+			win.raster.AttachSink(src.Sink())
+			if mode != "readback" {
+				win.dma, win.zeroCopy = &dmabufSet{ready: true}, true
+			}
+
+			retry, err := h.drawFrame(win, 4, 4, true, nil, win.dma, 0)
+			require.ErrorIs(t, err, boom)
+			require.True(t, retry)
+			require.True(t, win.full && win.renderPending)
+			require.Zero(t, win.Frames())
+			require.Zero(t, src.reads)
+			require.False(t, win.GPUZeroCopy())
+			require.Equal(t, mode == "resize", win.GPU())
+			require.Equal(t, mode != "resize", src.closed)
+			require.Equal(t, mode == "resize", win.raster.SinkAttached())
+		})
+	}
 }
 
 func TestBuf_ReadFrame(t *testing.T) {
@@ -120,7 +169,7 @@ func TestWindow_Vulkan(t *testing.T) {
 		require.Nil(t, win.vulkan())
 		require.True(t, src.closed)
 
-		r.EndFrame()
+		require.NoError(t, r.EndFrame())
 		require.Equal(t, [][4]int{{0, 0, 4, 3}}, r.Damage(), "the next software frame is full")
 	})
 
@@ -142,8 +191,7 @@ func TestWindow_Vulkan(t *testing.T) {
 			require.NoError(t, err)
 			defer win.Free()
 			win.Show()
-			win.RenderNow()
-			if err := win.GPUErr(); err != nil {
+			if err := win.RenderNow(); err != nil {
 				t.Fatalf("no Vulkan presenter on this machine: %v", err)
 			}
 			require.True(t, win.GPU(), "the Vulkan sink is attached")
@@ -165,8 +213,7 @@ func TestWindow_Vulkan(t *testing.T) {
 
 			// a resize re-renders full and lands in the target's new size
 			win.SetSize(56, 44)
-			win.RenderNow()
-			require.NoError(t, win.GPUErr())
+			require.NoError(t, win.RenderNow())
 			fw, fh = back.FrameSize()
 			require.Equal(t, 56, fw)
 			require.Equal(t, 44, fh)
@@ -193,5 +240,4 @@ func TestWindow_GpuFailed(t *testing.T) {
 	require.False(t, win.gpu)
 	require.True(t, win.full)
 	require.True(t, win.renderPending)
-	require.Error(t, win.GPUErr())
 }

@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import config from './config.mjs'
+import { existsSync, readFileSync } from 'node:fs'
+import config, { widgetPackages as widgets } from './config.mjs'
 import { examplesPlugin } from './plugins/examples.mjs'
 
 const read = path => readFileSync(path, 'utf8')
 const catalog = read('reference/components.md')
 const sidebar = config.themeConfig.sidebar
-const widgets = readdirSync('../widgets').filter(name => existsSync(`../widgets/${name}/widget.go`))
 const missing = new Set(widgets)
 const errors = []
 

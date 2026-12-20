@@ -27,9 +27,3 @@ func TestCanvasReplaceErr(t *testing.T) {
 	require.NoError(t, canvasReplaceErr(true))
 	require.Error(t, canvasReplaceErr(false))
 }
-
-func TestLostCause(t *testing.T) {
-	require.ErrorIs(t, lostCause(nil), errContextLost)
-	boom := errors.New("boom")
-	require.ErrorIs(t, lostCause(boom), boom)
-}

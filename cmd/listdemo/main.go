@@ -53,7 +53,9 @@ func run(timeout time.Duration, dump string) int {
 	}
 	defer win.Free()
 	win.Show()
-	win.RenderNow()
+	if err := win.RenderNow(); err != nil {
+		log.Print(err)
+	}
 
 	// hover the fifth list row, then draw again
 	top := viewTop()
@@ -61,7 +63,9 @@ func run(timeout time.Duration, dump string) int {
 	hoverX := list.X + 120
 	hoverY := list.Y + top + hoverRow*20 + 10
 	ctx.Motion(hoverX, hoverY, 0)
-	win.RenderNow()
+	if err := win.RenderNow(); err != nil {
+		log.Print(err)
+	}
 
 	r := win.Raster()
 	printViews(win, tree, list, grid)
@@ -83,7 +87,9 @@ func run(timeout time.Duration, dump string) int {
 	}
 	if timeout > 0 {
 		fmt.Println("window open: capture with 'import -window', timeout", timeout)
-		win.RunFor(timeout)
+		if err := win.RunFor(timeout); err != nil {
+			log.Print(err)
+		}
 	}
 
 	return 0

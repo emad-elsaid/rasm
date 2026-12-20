@@ -20,8 +20,8 @@ type HostWindow interface {
 	Close()
 	Free()
 	IsOpen() bool
-	Run()
-	RunFor(d time.Duration)
+	Run() error
+	RunFor(d time.Duration) error
 	Pump() int
 	Running() bool
 	Quit()
@@ -32,7 +32,7 @@ type HostWindow interface {
 
 	Raster() *gpu.Raster
 	Renderer() *Renderer
-	RenderNow()
+	RenderNow() error
 	RequestFrame(vsync bool)
 
 	SetCallbacks(cb WindowCallbacks)
@@ -41,8 +41,6 @@ type HostWindow interface {
 
 	// RendererName is the attached renderer, or software after a fallback.
 	RendererName() string
-	// GPUErr is the last attach or present failure that dropped the presenter.
-	GPUErr() error
 
 	WM(key string, a, b float64)
 	WMGet(key string) (a, b float64, ok bool)

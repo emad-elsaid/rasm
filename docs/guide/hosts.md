@@ -118,9 +118,8 @@ host:
 | Browser | WebGL, software `ImageData` |
 | Headless | software |
 
-On attach or context-creation failure the host walks to the next candidate; if
-every candidate fails, it stays on software and records the error in
-`GPUErr()`. A forced renderer is tried alone: `RASM_GPU=gl` never silently
+On attach or context-creation failure the host tries the next candidate,
+ending with software. A forced renderer is tried alone: `RASM_GPU=gl` never silently
 selects Vulkan, and an unavailable forced renderer returns a clear error
 (`selection.ErrRendererUnavailable` or `selection.ErrRendererUnsupported`).
 
@@ -128,6 +127,25 @@ selects Vulkan, and an unavailable forced renderer returns a clear error
 The concrete X11 and Wayland windows also expose `SetGPU` and `SetRenderer`.
 `SetGPU(true)` requests automatic selection unless a renderer was forced;
 `SetGPU(false)` returns to software.
+
+### Handling frame failures
+
+`ctx.Render` and `app.Render` return `(regions, err)`. A failed submission
+returns zero regions and leaves a full redraw pending. `win.RenderNow()` and
+`win.Present()` return errors directly, even when a software repaint is queued.
+
+For automatic rendering, install `OnRenderError` before opening the window
+to observe fallback on the UI thread. `Run` and `RunFor` return errors that
+stop the loop, including failures to open the window when using `app.App`.
+
+```go
+a.Ctx.OnRenderError = func(err error) {
+    log.Printf("renderer fallback: %v", err)
+}
+if err := a.Run(); err != nil {
+    return err
+}
+```
 
 ## Desktop shell
 
@@ -159,7 +177,9 @@ if !shell.TraySetMenu(tray, []rasm.MenuItem{
 }) {
     return errors.New("could not install tray menu")
 }
-win.Run()
+if err := win.Run(); err != nil {
+    panic(err)
+}
 return nil
 ```
 
@@ -192,7 +212,7 @@ updates damaged regions and copies the texture to the DXGI swap chain.
 It uses the system `d3dcompiler_47.dll` to compile the built-in HLSL shaders.
 Set `RASM_GPU=d3d11` to require device creation or `RASM_GPU=software` to use
 GDI. In automatic mode a failed device setup falls back to GDI. A presentation
-failure requests a full software repaint and records the error in `GPUErr()`.
+failure requests a full software repaint and reports the frame error.
 
 See [Windows verification](testing.md#windows-rendering-and-presentation) for
 the offscreen and desktop tests.
@@ -212,7 +232,7 @@ RASM_GPU=software go run ./cmd/showcase
 Metal retains the previous frame in a GPU texture, updates damaged regions
 and copies the result to a `CAMetalLayer`. An unavailable drawable schedules
 a retry. A failed GPU command detaches the sink and requests a complete
-software redraw. Check `win.GPUErr()` and `win.RendererName()` after rendering.
+software redraw. Check `win.RendererName()` for the active renderer.
 
 Command shortcuts use Rasm's Ctrl modifier. AppKit delivers marked and
 committed text through `NSTextInputClient`. The host supports plain-text
@@ -323,7 +343,7 @@ asynchronous `params.create` (`created`/`failed` are non-fatal, unlike
 `create_immed`), so a rejected modifier just moves to the next one; frames use
 the readback path until a probe succeeds. A display error or any Vulkan error
 afterwards demotes the window to readback (and then software) and is reported
-by `GPUErr`. Resizes and scale changes recreate the images and buffers.
+as a frame error. Resizes and scale changes recreate the images and buffers.
 `Window.GPUZeroCopy()` reports the path; `Window.GPUInfo()` and
 `RASM_WAYLAND_DEBUG` add the modifier and device-match result.
 `RASM_WAYLAND_DMABUF=0` forces readback.
@@ -340,7 +360,7 @@ copies `ReadFrame` into the `wl_shm` buffer. The target is cleared and redrawn
 each frame while the sink is attached, so the host presents full frames;
 transparent windows keep Vulkan (premultiplied `0xAARRGGBB`, ARGB8888 on both
 paths). Any attach or present failure drops the sink and continues on the
-software raster (`GPUErr` reports it). `win.SetGPU(true)` asks for the
+software raster. `win.SetGPU(true)` asks for the
 automatic priority, and `win.GPU()` reports whether one is attached.
 
 ### Layer-shell
@@ -401,7 +421,7 @@ synthetic routing tests (`TestHostState_DragEnter/DragEnterMotionDropURIList`, `
 - **Frames** — WebGL draws the sink stream straight to the canvas through
   `webgl.NewFromElement`. When WebGL is unavailable or `RASM_GPU=software` is
   set, the raster's damaged rects are copied into canvas `ImageData` rows at
-  their stride offset. A failed WebGL attach records `GPUErr`; if the attempt
+  their stride offset. A failed automatic WebGL attach reports the error; if the attempt
   locked the canvas, the host replaces it with a fresh 2D canvas and continues
   on `ImageData`. `requestAnimationFrame` drives frames.
 - **Scale** — `devicePixelRatio` becomes the toolkit scale; the canvas backing
@@ -470,8 +490,8 @@ type HostWindow interface {
 	Close()
 	Free()
 	IsOpen() bool
-	Run()
-	RunFor(d time.Duration)
+	Run() error
+	RunFor(d time.Duration) error
 	Pump() int
 	Running() bool
 	Quit()
@@ -482,14 +502,13 @@ type HostWindow interface {
 
 	Raster() *gpu.Raster
 	Renderer() *Renderer
-	RenderNow()
+	RenderNow() error
 	RequestFrame(vsync bool)
 
 	SetCallbacks(cb WindowCallbacks)
 	Handle() uint32
 	Frames() int
 	RendererName() string
-	GPUErr() error
 
 	WM(key string, a, b float64)
 	WMGet(key string) (a, b float64, ok bool)
@@ -503,7 +522,7 @@ type HostWindow interface {
 type Surface interface {
 	Size() (w, h int)
 	Resize(w, h int)
-	Present(regions []Rect, r *gpu.Raster)
+	Present(regions []Rect, r *gpu.Raster) error
 	Close()
 }
 ```

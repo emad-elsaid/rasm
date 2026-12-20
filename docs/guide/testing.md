@@ -10,8 +10,9 @@ they construct, like any other code.
 
 From `docs/`, run `npm ci` and `npx playwright install chromium --only-shell`
 once. `npm run build` checks every widget's catalog entry, live example and
-compiled WebAssembly. Run `npm run test:live` after the build to load the
-component pages in headless Chromium and verify that each player draws.
+compiled WebAssembly. Run `npm run test:live` after the build to check that
+Suzanne keeps rotating as the landing page scrolls, the showcase starts on
+demand and each component player draws in headless Chromium.
 
 `scripts/test --headless ./cmd/showcase -run '^TestDemo_BuildPages$'` checks
 the desktop Showcase against every `widgets/*/widget.go` package. The
@@ -111,7 +112,9 @@ defer rasm.Unbind(ctx)
 
 raster := gpu.NewRaster(320, 200)
 ctx.Configure(320, 200)
-ctx.Render(raster, 320, 200, true)
+if _, err := ctx.Render(raster, 320, 200, true); err != nil {
+    panic(err)
+}
 ```
 
 ## Click a widget
@@ -363,9 +366,12 @@ finish both frames before reading pixels or freeing the contexts:
 
 ```go
 var wg sync.WaitGroup
-wg.Go(func() { ctxA.Render(ra, 800, 600, true) })
-wg.Go(func() { ctxB.Render(rb, 800, 600, true) })
+var errA, errB error
+wg.Go(func() { _, errA = ctxA.Render(ra, 800, 600, true) })
+wg.Go(func() { _, errB = ctxB.Render(rb, 800, 600, true) })
 wg.Wait()
+require.NoError(t, errA)
+require.NoError(t, errB)
 ```
 
 Run those tests under `go test -race`. A single context must stay on one

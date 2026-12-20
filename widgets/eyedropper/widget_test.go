@@ -15,7 +15,8 @@ func TestEyedropper_Press(t *testing.T) {
 	ctx := rasm.NewContext(column.New(column.Opt{}))
 	defer ctx.Free()
 	r := gpu.NewRaster(2, 2)
-	ctx.Render(r, 2, 2, true)
+	_, drawErr := ctx.Render(r, 2, 2, true)
+	require.NoError(t, drawErr)
 	r.FillRect(1, 0, 1, 1, [4]float32{1, 0, 1, 1})
 	var got [3]float32
 	w := New(func(rgb [3]float32) {

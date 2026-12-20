@@ -83,7 +83,7 @@ func (r *screenRig) take() []screenEvent {
 func (r *screenRig) render(w, h int) {
 	testFrame(r.r)
 	testRD.ClipReset(w, h)
-	r.ctx.Render(r.r, w, h, true)
+	_, _ = r.ctx.Render(r.r, w, h, true)
 }
 
 // headerOf adds an area header and a main label to an area.

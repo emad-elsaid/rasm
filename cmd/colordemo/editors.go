@@ -49,15 +49,17 @@ func editors(timeout time.Duration, dump string) {
 	defer win.Free()
 	win.SetCallbacks(rasm.WindowCallbacks{OnClose: func(any, rasm.HostWindow) bool { return true }})
 	win.Show()
-	win.RenderNow()
+	if err := win.RenderNow(); err != nil {
+		log.Print(err)
+	}
 
 	checkEditors(win, ramp, curve, normal, hist, dump)
-	win.RenderNow()
+	if err := win.RenderNow(); err != nil {
+		log.Print(err)
+	}
 
-	if timeout > 0 {
-		win.RunFor(timeout)
-	} else {
-		win.Run()
+	if err := win.RunFor(timeout); err != nil {
+		log.Print(err)
 	}
 	fmt.Printf("live frames=%d\n", win.Frames())
 }

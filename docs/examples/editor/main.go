@@ -62,9 +62,8 @@ func (e *editor) run() error {
 
 		return true
 	}})
-	win.Run()
 
-	return nil
+	return win.Run()
 }
 
 type editor struct {

@@ -36,7 +36,7 @@ func TestHostState_Present(t *testing.T) {
 		waitBufFree(t, win, buf)
 		child.Text = text
 		child.Invalidate()
-		win.RenderNow()
+		require.NoError(t, win.RenderNow())
 		waitFrames(t, win, frame)
 
 		win.mu.Lock()
@@ -153,16 +153,16 @@ func TestWindow_SetVSync(t *testing.T) {
 	require.True(t, win.VSync())
 	require.True(t, win.SetVSync(false))
 	win.Show()
-	win.RenderNow()
+	require.NoError(t, win.RenderNow())
 	require.Equal(t, 1, win.Frames())
 	require.Nil(t, win.frameCB)
 	require.True(t, win.SetVSync(true))
 	win.RequestFrame(true)
-	win.RenderNow()
+	require.NoError(t, win.RenderNow())
 	require.False(t, win.renderPending)
 	require.NotNil(t, win.frameCB)
 	require.True(t, win.SetVSync(false))
-	win.RenderNow()
+	require.NoError(t, win.RenderNow())
 	require.False(t, win.frameReady())
 	require.True(t, win.holdUntil.IsZero())
 	require.True(t, win.SetVSync(true))
@@ -182,14 +182,14 @@ func TestWindow_RenderNow(t *testing.T) {
 	defer win.Free()
 	win.Show()
 	// Submit both buffers before dispatching any release events.
-	win.RenderNow()
-	win.RenderNow()
+	require.NoError(t, win.RenderNow())
+	require.NoError(t, win.RenderNow())
 	require.True(t, win.bufs[0].busy && win.bufs[1].busy)
 
 	before := win.Frames()
 	child.Text = "B"
 	child.Invalidate()
-	win.RenderNow()
+	require.NoError(t, win.RenderNow())
 	require.Equal(t, before, win.Frames())
 
 	win.mu.Lock()

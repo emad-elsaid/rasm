@@ -11,11 +11,12 @@
     "build": "vitepress build .",
     "postbuild": "npm test",
     "test": "node .vitepress/test-components.mjs",
-    "test:live": "node .vitepress/run-components.mjs",
+    "test:live": "node .vitepress/run-landing.mjs && node .vitepress/run-components.mjs",
     "preview": "vitepress preview .",
     "examples": "go run ../cmd/docsexamples"
   },
   "devDependencies": {
+    "@iconify-json/simple-icons": "1.2.106",
     "buffer": "^6.0.3",
     "memfs-browser": "^3.5.10302",
     "playwright": "^1.66.1",

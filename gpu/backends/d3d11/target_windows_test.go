@@ -27,7 +27,7 @@ func scene(s gpu.Sink, w, h, id int) {
 	s.Text(3, 42, "Ag", 14, [4]float32{1, 1, 1, 1})
 	s.Font("", int(gpu.TextSnap|gpu.TextLCD))
 	s.Text(32, 42, "li", 14, [4]float32{1, 0.5, 0.25, 0.8})
-	s.EndFrame()
+	_ = s.EndFrame()
 }
 
 func TestBackend_ReadFrame(t *testing.T) {
@@ -43,7 +43,7 @@ func TestBackend_ReadFrame(t *testing.T) {
 		const h = 52
 		s.BeginFrame(w, h)
 		s.ClearRect(1, 1, 1, 1, [4]float32{1, 1, 1, 1})
-		s.EndFrame()
+		require.NoError(t, s.EndFrame())
 		blank, err := b.ReadFrame()
 		require.NoError(t, err)
 		require.Zero(t, blank[0])
@@ -62,7 +62,7 @@ func TestBackend_ReadFrame(t *testing.T) {
 		s.BeginFrame(w, h)
 		s.Scissor(1, 1, 2, 2)
 		s.ClearRect(0, 0, w, h, [4]float32{0, 1, 0, 1})
-		s.EndFrame()
+		require.NoError(t, s.EndFrame())
 		updated, err := b.ReadFrame()
 		require.NoError(t, err)
 		require.Equal(t, uint32(0xff00ff00), updated[w+1])

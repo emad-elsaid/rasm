@@ -58,7 +58,8 @@ func TestNewApp(t *testing.T) {
 		value := number.New("Size", 1, number.Opt{})
 		a := app.NewApp("test", value)
 		defer a.Close()
-		a.Render(320, 240, true)
+		_, drawErr := a.Render(320, 240, true)
+		require.NoError(t, drawErr)
 		var observed rasm.Event
 		a.Ctx.On = func(e rasm.Event) { observed = e }
 		a.ContextMenu(value.X+5, value.Y+5, 0)
@@ -86,7 +87,8 @@ func TestNewApp(t *testing.T) {
 		}))
 		a := app.NewApp("test")
 		a.Ctx.A11y = func([]rasm.A11yNode, uint64) {}
-		a.Ctx.Render(gpu.NewRaster(20, 20), 20, 20, true)
+		_, drawErr := a.Ctx.Render(gpu.NewRaster(20, 20), 20, 20, true)
+		require.NoError(t, drawErr)
 		a.Close()
 		require.Equal(t, 1, calls)
 		require.Equal(t, 1, published)
@@ -105,7 +107,8 @@ func TestNewApp(t *testing.T) {
 		ctx := a.Ctx
 		calls := 0
 		ctx.A11y = func([]rasm.A11yNode, uint64) { calls++ }
-		ctx.Render(gpu.NewRaster(20, 20), 20, 20, true)
+		_, drawErr := ctx.Render(gpu.NewRaster(20, 20), 20, 20, true)
+		require.NoError(t, drawErr)
 		require.Equal(t, 1, calls)
 		a.Close()
 	})
@@ -146,7 +149,9 @@ func TestNewAppWith(t *testing.T) {
 			},
 		})
 		defer a.Close()
-		require.Positive(t, a.Render(160, 80, true))
+		regions, renderErr := a.Render(160, 80, true)
+		require.NoError(t, renderErr)
+		require.Positive(t, regions)
 		require.Same(t, cache, a.Ctx.ImageCache())
 		require.Same(t, &theme, a.Ctx.ThemeSnapshot())
 		child := rasm.NewContext(nil)
@@ -174,7 +179,9 @@ func TestNewAppWith(t *testing.T) {
 		require.Same(t, a.Root, a.Add(label.New("a", label.Opt{}), label.New("b", label.Opt{})))
 
 		require.Nil(t, a.Window, "no window until Open")
-		require.NotZero(t, a.Render(320, 240, true))
+		regions, renderErr := a.Render(320, 240, true)
+		require.NoError(t, renderErr)
+		require.NotZero(t, regions)
 		require.Nil(t, a.Window, "headless rendering must not open a window")
 		require.NotNil(t, a.Raster)
 		require.Equal(t, 320, a.Raster.Width())
@@ -207,7 +214,8 @@ func TestNewAppWith(t *testing.T) {
 		require.Equal(t, 3, a.Root.Spacing)
 		require.Same(t, header, a.Ctx.Header().Widget)
 
-		a.Render(320, 240, true)
+		_, drawErr := a.Render(320, 240, true)
+		require.NoError(t, drawErr)
 		require.NotZero(t, a.Ctx.HeaderHeight())
 		require.Equal(t, 0, header.Y)
 		require.GreaterOrEqual(t, a.Root.Y, a.Ctx.HeaderHeight())
@@ -228,14 +236,16 @@ func TestNewAppWith(t *testing.T) {
 			require.NoError(t, err)
 			require.NotNil(t, win)
 			require.True(t, win.IsOpen())
-			win.RenderNow()
+			require.NoError(t, win.RenderNow())
 			require.NotZero(t, win.Raster().Width())
 			require.NotZero(t, win.Raster().Height())
 
 			a.Press(btn.X+btn.W/2, btn.Y+btn.H/2, 0)
 			a.Release(btn.X+btn.W/2, btn.Y+btn.H/2, 0)
 			require.Equal(t, 1, clicks)
-			require.NotZero(t, a.Render(0, 0, false))
+			regions, renderErr := a.Render(0, 0, false)
+			require.NoError(t, renderErr)
+			require.NotZero(t, regions)
 
 			require.NoError(t, a.RunFor(40*time.Millisecond))
 			require.NotZero(t, win.Frames())
@@ -338,7 +348,9 @@ func TestNewAppWith(t *testing.T) {
 			a := app.NewAppWith("Host window", [2]int{160, 120}, app.AppOpts{})
 			defer a.Close()
 			require.Nil(t, a.Window, "no window until Open")
-			require.NotZero(t, a.Render(160, 120, true), "headless render needs no window")
+			regions, renderErr := a.Render(160, 120, true)
+			require.NoError(t, renderErr)
+			require.NotZero(t, regions, "headless render needs no window")
 
 			if !host.Supported() {
 				t.Fatal("no desktop display")
@@ -347,7 +359,7 @@ func TestNewAppWith(t *testing.T) {
 			require.NoError(t, err)
 			host := win
 			require.True(t, host.IsOpen())
-			host.RenderNow()
+			require.NoError(t, host.RenderNow())
 			require.NotZero(t, host.Frames())
 			require.True(t, host == a.Window, "App.Window is the open window")
 		})
@@ -435,7 +447,9 @@ func TestNewAppWith(t *testing.T) {
 					require.Same(t, w, app.Add(w))
 					require.Same(t, w, app.Root.Child(0))
 					require.Same(t, app.Root, w.BaseWidget().ParentWidget())
-					require.NotZero(t, app.Render(480, 320, true))
+					regions, renderErr := app.Render(480, 320, true)
+					require.NoError(t, renderErr)
+					require.NotZero(t, regions)
 				})
 			})
 		}
@@ -454,7 +468,9 @@ func TestApp_Press(t *testing.T) {
 		require.Zero(t, a.Wheel(1, 1, 1, 0))
 		require.Zero(t, a.Magnify(1, 1, 1, 0))
 		require.Zero(t, a.Rotate(1, 1, 1, 0))
-		require.Zero(t, a.Render(10, 10, true))
+		regions, renderErr := a.Render(10, 10, true)
+		require.NoError(t, renderErr)
+		require.Zero(t, regions)
 		require.Nil(t, a.RenderRaster(10, 10, true))
 		require.Equal(t, rasm.CursorDefault, a.Cursor())
 		require.Nil(t, a.Add(label.New("x", label.Opt{})))
@@ -470,7 +486,9 @@ func TestApp_Press(t *testing.T) {
 		var a *app.App
 		require.Nil(t, a.Add(column.New(column.Opt{}).BaseWidget()))
 		require.Equal(t, rasm.CursorDefault, a.Cursor())
-		require.Zero(t, a.Render(1, 1, true))
+		regions, renderErr := a.Render(1, 1, true)
+		require.NoError(t, renderErr)
+		require.Zero(t, regions)
 		require.Nil(t, a.RenderRaster(1, 1, true))
 		require.Zero(t, a.Press(0, 0, 0)+a.Release(0, 0, 0)+a.Motion(0, 0, 0)+a.ContextMenu(0, 0, 0))
 		require.Zero(
@@ -545,6 +563,7 @@ func (w *testHostWindow) Free() {
 
 type loopWindow struct {
 	rasm.HostWindow
+	runErr        error
 	open, running bool
 	frees, quits  int
 	onRun         func()
@@ -571,16 +590,18 @@ func (w *loopWindow) Quit() {
 	w.quits++
 }
 
-func (w *loopWindow) Run() {
+func (w *loopWindow) Run() error {
 	w.running = true
 	defer func() { w.running = false }()
 	if w.onRun != nil {
 		w.onRun()
 	}
+
+	return w.runErr
 }
 
-func (w *loopWindow) RunFor(time.Duration) {
-	w.Run()
+func (w *loopWindow) RunFor(time.Duration) error {
+	return w.Run()
 }
 
 func newFakeApp(w *loopWindow) *app.App {
@@ -624,13 +645,14 @@ func TestApp_Close(t *testing.T) {
 	t.Run("ExternalLoop", func(t *testing.T) {
 		w := &loopWindow{}
 		a := newFakeApp(w)
-		a.Render(100, 100, true)
+		_, drawErr := a.Render(100, 100, true)
+		require.NoError(t, drawErr)
 		released := 0
 		a.Ctx.OnFree(func() { released++ })
 		win, err := a.Open()
 		require.NoError(t, err)
 		w.onRun = a.Close
-		win.Run()
+		require.NoError(t, win.Run())
 		a.Close()
 		a.Close()
 		require.Equal(t, 1, w.quits)
@@ -649,12 +671,24 @@ func TestApp_Close(t *testing.T) {
 	require.Nil(t, a.Ctx)
 	_, err = a.Open()
 	require.ErrorIs(t, err, app.ErrAppClosed)
-	require.Zero(t, a.Render(10, 10, true))
+	regions, renderErr := a.Render(10, 10, true)
+	require.NoError(t, renderErr)
+	require.Zero(t, regions)
 	require.Nil(t, a.RenderRaster(10, 10, true))
 	require.ErrorIs(t, a.Run(), app.ErrAppClosed)
 }
 
 func TestApp_Run(t *testing.T) {
+	t.Run("LoopFailure", func(t *testing.T) {
+		failure := errors.New("present failed")
+		w := &loopWindow{runErr: failure}
+		a := newFakeApp(w)
+		require.ErrorIs(t, a.RunFor(time.Millisecond), failure)
+		w.onRun = a.Close
+		require.ErrorIs(t, a.Run(), failure)
+		require.Equal(t, 1, w.frees)
+	})
+
 	t.Run("CloseDuringRunDefersCleanup", func(t *testing.T) {
 		w := &loopWindow{}
 		a := newFakeApp(w)
@@ -677,6 +711,22 @@ func TestApp_Run(t *testing.T) {
 }
 
 func TestApp_Open(t *testing.T) {
+	t.Run("CloseDuringFallback", func(t *testing.T) {
+		w := &loopWindow{}
+		a := newFakeApp(w)
+		a.Ctx.OnRenderError = func(error) { a.Close() }
+		a.Opts.NewWindow = func(_ string, ctx *rasm.Context, _, _ int) (rasm.HostWindow, error) {
+			ctx.ReportRenderError(errors.New("GPU unavailable"))
+
+			return w, nil
+		}
+		win, err := a.Open()
+		require.ErrorIs(t, err, app.ErrAppClosed)
+		require.Nil(t, win)
+		require.Nil(t, a.Window)
+		require.Equal(t, 1, w.frees)
+	})
+
 	t.Run("DisableVSync", func(t *testing.T) {
 		window := &testHostWindow{}
 		a := app.NewAppWith("unpaced", [2]int{100, 100}, app.AppOpts{
@@ -733,7 +783,9 @@ func TestApp_Render(t *testing.T) {
 	a.Bind("ctrl+s", nil)
 	require.Equal(t, rasm.CursorDefault, a.Cursor())
 
-	require.NotZero(t, a.Render(0, 0, true), "zero size takes the app size")
+	regions, renderErr := a.Render(0, 0, true)
+	require.NoError(t, renderErr)
+	require.NotZero(t, regions, "zero size takes the app size")
 	r := a.RenderRaster(0, 0, false)
 	require.Equal(t, 420, r.Width())
 	require.Same(t, r, a.RenderRaster(0, 0, false), "same size keeps the raster")

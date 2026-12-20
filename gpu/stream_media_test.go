@@ -19,7 +19,7 @@ func TestRaster_StreamText(t *testing.T) {
 
 	src.BeginFrame(W, H)
 	ok := src.DrawText(4, 20, "sink", 14, [4]float32{1, 1, 1, 1})
-	src.EndFrame()
+	require.NoError(t, src.EndFrame())
 	src.DetachSink()
 
 	require.True(t, ok)
@@ -59,7 +59,7 @@ func TestRaster_StreamMesh(t *testing.T) {
 	mi := []uint16{0, 1, 2, 0, 2, 3}
 	clip := [4]float32{10, 10, 30, 30}
 	r.Mesh(mv, mi, 0, 0, &clip, 0, 0)
-	r.EndFrame()
+	require.NoError(t, r.EndFrame())
 	r.DetachSink()
 
 	require.Equal(t, []string{
@@ -80,7 +80,7 @@ func TestRaster_StreamImage(t *testing.T) {
 		W: 2, H: 2, Format: PixmapARGB,
 		PX: []uint32{0x00112233, 0x00445566, 0x00778899, 0x00AABBCC},
 	}, nil, 1, 0)
-	r.EndFrame()
+	require.NoError(t, r.EndFrame())
 	r.DetachSink()
 	require.Zero(t, tris, "a transparent or pixel-less image must emit nothing")
 }

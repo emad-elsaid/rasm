@@ -3,7 +3,8 @@
 ## Requirements
 
 - Go 1.27.5 or newer (the minimum in `go.mod`).
-- Native windows: Linux (Wayland or X11/XWayland) or [macOS](/guide/hosts#macos) (AppKit).
+- Native windows: [Windows](/guide/hosts#windows) (Win32), Linux (Wayland or X11/XWayland) or [macOS](/guide/hosts#macos) (AppKit).
+- Experimental [Android ARM64](https://github.com/emad-elsaid/rasm/tree/main/experiments/android) support uses NativeActivity and software rendering.
 - A browser with `GOOS=js GOARCH=wasm` for the canvas host.
 - No C compiler, CMake or cgo.
 - Headless rendering works on any OS: only `gpu` and `rasm` are used.

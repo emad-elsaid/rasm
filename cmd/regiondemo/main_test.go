@@ -23,7 +23,7 @@ func TestBuildScene(t *testing.T) {
 	require.NotNil(t, win)
 	defer win.Free()
 	win.Show()
-	win.RenderNow()
+	require.NoError(t, win.RenderNow())
 	require.GreaterOrEqual(t, win.Frames(), 1)
 	hh := int(26*rasm.Scale() + 0.5)
 	require.Equal(t, rasm.R(0, 0, 760, hh), rasm.R(s.header.X, s.header.Y, s.header.W, s.header.H))

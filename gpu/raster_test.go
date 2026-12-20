@@ -57,15 +57,15 @@ func TestNewRaster(t *testing.T) {
 		r.AttachSink(&FuncSink{})
 		r.BeginFrame(160, 120)
 		r.FillRect(0, 0, 160, 120, [4]float32{1, 0, 0, 1})
-		r.EndFrame()
+		require.NoError(t, r.EndFrame())
 		require.Nil(t, r.cpu)
 
 		r.DetachSink()
 		r.FillRect(0, 0, 1, 1, [4]float32{0, 1, 0, 1})
 		require.Equal(t, uint32(0x00ff00), r.Pixels()[0])
-		r.EndFrameRegion(0, 0, 1, 1)
+		require.NoError(t, r.EndFrameRegion(0, 0, 1, 1))
 		require.Equal(t, [][4]int{{0, 0, 160, 120}}, r.Damage())
-		r.EndFrame()
+		require.NoError(t, r.EndFrame())
 		require.Empty(t, r.Damage())
 	})
 
@@ -73,7 +73,7 @@ func TestNewRaster(t *testing.T) {
 		r := NewRaster(40, 30)
 		for range 3 {
 			r.BeginFrame(40, 30)
-			r.EndFrame()
+			require.NoError(t, r.EndFrame())
 			require.NotNil(t, r.cpu)
 			r.AttachSink(&FuncSink{})
 			require.Nil(t, r.cpu)
@@ -81,7 +81,7 @@ func TestNewRaster(t *testing.T) {
 			for _, width := range []int{1920, 3840} {
 				r.BeginFrame(width, width*9/16)
 				r.Clear(0, 0, width, r.Height())
-				r.EndFrameRegion(0, 0, 20, 20)
+				require.NoError(t, r.EndFrameRegion(0, 0, 20, 20))
 				require.Nil(t, r.cpu)
 			}
 			r.DetachSink()
@@ -237,7 +237,7 @@ func TestRaster_WidgetBase(t *testing.T) {
 				src.SetClip(5, 5, 22, 12)
 			}
 			src.WidgetBase(&WidgetBase{Rect: [4]float32{0.75, 0.75, 36, 20}, AlphaChecker: true})
-			src.EndFrame()
+			require.NoError(t, src.EndFrame())
 
 			return dst.Pixels()
 		}
@@ -254,7 +254,7 @@ func TestRaster_WidgetBase(t *testing.T) {
 			Rect: [4]float32{-1.3, 2.7, 140.7, 46.7}, Pixelsize: 2,
 			Radi: 8, Rad: 16, Corners: CornerBottomLeft, AlphaChecker: true,
 		})
-		src.EndFrame()
+		require.NoError(t, src.EndFrame())
 		require.Equal(t, uint32(160), dst.Pixels()[11*160+3]&255)
 		require.Less(t, int(backend.Stats().Triangles), 1000)
 	})
@@ -297,7 +297,7 @@ func TestRaster_WidgetBase(t *testing.T) {
 			wb.AlphaChecker = true
 
 			r.WidgetBase(&wb)
-			r.EndFrame()
+			require.NoError(t, r.EndFrame())
 		}
 
 		cpu := NewRaster(W, H)
@@ -335,21 +335,21 @@ func TestRaster_Widget(t *testing.T) {
 func TestRaster_Damage(t *testing.T) {
 	t.Run("DamageFullThenNone", func(t *testing.T) {
 		r := NewRaster(100, 80)
-		r.EndFrame()
+		require.NoError(t, r.EndFrame())
 		require.Equal(t, [][4]int{{0, 0, 100, 80}}, r.Damage())
-		r.EndFrame()
+		require.NoError(t, r.EndFrame())
 		require.Empty(t, r.Damage())
 	})
 
 	t.Run("DamageTileGranularityAndMerge", func(t *testing.T) {
 		r := NewRaster(100, 80)
 		red := [4]float32{1, 0, 0, 1}
-		r.EndFrame()
+		require.NoError(t, r.EndFrame())
 		r.FillRect(10, 10, 5, 5, red)
-		r.EndFrame()
+		require.NoError(t, r.EndFrame())
 		require.Equal(t, [][4]int{{0, 0, 64, 32}}, r.Damage())
 		r.FillRect(10, 10, 5, 40, red) // spans two tile rows: the rects merge
-		r.EndFrame()
+		require.NoError(t, r.EndFrame())
 		require.Equal(t, [][4]int{{0, 0, 64, 64}}, r.Damage())
 	})
 }
@@ -388,7 +388,7 @@ func TestRaster_View(t *testing.T) {
 		v := r.View(0, 0, 20, 20)
 		v.FillRect(0, 0, 80, 60, red)
 		r.FillRect(40, 40, 10, 10, red)
-		r.EndFrame()
+		require.NoError(t, r.EndFrame())
 		require.Zero(t, px(dst, 30, 30))
 		require.Equal(t, uint32(0xff0000), px(dst, 45, 45))
 	})
@@ -608,10 +608,10 @@ func checkColorFrames(check func(string, *Raster)) {
 func TestRaster_EndFrameRegion(t *testing.T) {
 	t.Run("SaturatingEdges", func(t *testing.T) {
 		r := NewRaster(8, 8)
-		r.EndFrame()
+		require.NoError(t, r.EndFrame())
 		r.SetClip(1, 1, math.MaxInt, math.MaxInt)
 		r.FillRect(0, 0, 8, 8, [4]float32{1, 0, 0, 1})
-		r.EndFrameRegion(1, 1, math.MaxInt, math.MaxInt)
+		require.NoError(t, r.EndFrameRegion(1, 1, math.MaxInt, math.MaxInt))
 		require.NotEmpty(t, r.Damage())
 		require.NotZero(t, r.Pixels()[63])
 		r.Clear(1, 1, math.MaxInt, math.MaxInt)
@@ -620,15 +620,15 @@ func TestRaster_EndFrameRegion(t *testing.T) {
 
 	r := NewRaster(300, 300)
 	red := [4]float32{1, 0, 0, 1}
-	r.EndFrame()
+	require.NoError(t, r.EndFrame())
 	r.FillRect(10, 10, 2, 2, red)
-	r.EndFrameRegion(8, 8, 8, 8)
+	require.NoError(t, r.EndFrameRegion(8, 8, 8, 8))
 	require.Equal(t, [][4]int{{0, 0, 64, 32}}, r.Damage())
 
 	// a change outside the region is not the region's business
 	r.FillRect(200, 200, 2, 2, red)
-	r.EndFrameRegion(8, 8, 8, 8)
+	require.NoError(t, r.EndFrameRegion(8, 8, 8, 8))
 	require.Empty(t, r.Damage())
-	r.EndFrame() // the full diff still finds it
+	require.NoError(t, r.EndFrame()) // the full diff still finds it
 	require.Equal(t, [][4]int{{192, 192, 64, 32}}, r.Damage())
 }

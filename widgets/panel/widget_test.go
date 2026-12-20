@@ -109,7 +109,8 @@ func TestPanel_Draw(t *testing.T) {
 		t.Cleanup(ctx.Free)
 		ctx.WinW, ctx.WinH = 240, 320
 		img := gpu.NewRaster(240, 320)
-		ctx.Render(img, 240, 320, true)
+		_, drawErr := ctx.Render(img, 240, 320, true)
+		require.NoError(t, drawErr)
 
 		h := sha256.New()
 
@@ -486,7 +487,8 @@ func TestPanelDragState(t *testing.T) {
 
 				// and the panel is drawn at the pointer, not at its slot
 				img := gpu.NewRaster(240, 400)
-				r.ctx.Render(img, 240, 400, true)
+				_, drawErr := r.ctx.Render(img, 240, 400, true)
+				require.NoError(t, drawErr)
 				hc := rasm.RGBA(r.ctx.ThemeSnapshot().PanelHeader)
 				p := pixel(img, st.drawn.X+20, st.drawn.Y+4)
 				require.InDelta(t, hc[0], float64((p>>16)&0xFF)/255, 0.02, "header at the drawn origin")
@@ -504,11 +506,13 @@ func TestPanelDragState(t *testing.T) {
 		require.Less(t, st.drawn.Y, r.b.Y+r.b.H/2)
 
 		lifted := gpu.NewRaster(240, 400)
-		r.ctx.Render(lifted, 240, 400, true)
+		_, drawErr := r.ctx.Render(lifted, 240, 400, true)
+		require.NoError(t, drawErr)
 		lift := r.ctx.Overlay.Node
 		r.ctx.Overlay.Node = nil // the old draw order: the sibling after it covers it
 		plain := gpu.NewRaster(240, 400)
-		r.ctx.Render(plain, 240, 400, true)
+		_, drawErr = r.ctx.Render(plain, 240, 400, true)
+		require.NoError(t, drawErr)
 		r.ctx.Overlay.Node = lift
 
 		lo := st.drawn.Y * 240
@@ -527,7 +531,8 @@ func TestPanelDragState(t *testing.T) {
 		y := r.b.Y + r.b.H/2 + 2
 		r.ctx.Motion(r.gripX, y, 0)
 		img := gpu.NewRaster(240, 400)
-		r.ctx.Render(img, 240, 400, true)
+		_, drawErr := r.ctx.Render(img, 240, 400, true)
+		require.NoError(t, drawErr)
 
 		st := panelDragState(r.a)
 		require.NotNil(t, st)
@@ -563,19 +568,23 @@ func TestPanelDragState(t *testing.T) {
 			t.Run(tc.name, func(t *testing.T) {
 				r := newDragRig(t)
 				img := gpu.NewRaster(240, 400)
-				r.ctx.Render(img, 240, 400, true)
+				_, drawErr := r.ctx.Render(img, 240, 400, true)
+				require.NoError(t, drawErr)
 
 				r.press(t, r.a)
 				r.ctx.Motion(r.gripX, r.a.Y+300, 0)
 				st := panelDragState(r.a)
 				require.NotNil(t, st)
-				r.ctx.Render(img, 240, 400, true) // the float draws at its drawn place
+				_, drawErr = r.ctx.Render(img, 240, 400, true) // the float draws at its drawn place
+				require.NoError(t, drawErr)
 
 				tc.drop(r)
-				regions := r.ctx.Render(img, 240, 400, false)
+				regions, err := r.ctx.Render(img, 240, 400, false)
+				require.NoError(t, err)
 				require.Greater(t, regions, 0, "the drop damages the float's drawn rect")
 				partial := append([]uint32(nil), img.Pixels()...)
-				r.ctx.Render(img, 240, 400, true)
+				_, drawErr = r.ctx.Render(img, 240, 400, true)
+				require.NoError(t, drawErr)
 				require.Equal(t, partial, img.Pixels(), "damage missed pixels the float drew")
 			})
 		}
@@ -601,7 +610,8 @@ func TestPanelDragState(t *testing.T) {
 		ctx.Layout()
 
 		img := gpu.NewRaster(240, 400)
-		ctx.Render(img, 240, 400, true)
+		_, drawErr := ctx.Render(img, 240, 400, true)
+		require.NoError(t, drawErr)
 		gripX := a.X + a.W - panelGripW(a)/2
 		gripY := a.Y + panelHeaderH(a)/2
 		ctx.Press(gripX, gripY, 0)
@@ -609,13 +619,16 @@ func TestPanelDragState(t *testing.T) {
 		st := panelDragState(a)
 		require.NotNil(t, st)
 		require.Greater(t, st.drawn.Y, inner.Y+inner.H, "the float leaves the hidden ancestor")
-		ctx.Render(img, 240, 400, true)
+		_, drawErr = ctx.Render(img, 240, 400, true)
+		require.NoError(t, drawErr)
 
 		inner.SetVisible(false)
-		regions := ctx.Render(img, 240, 400, false)
+		regions, err := ctx.Render(img, 240, 400, false)
+		require.NoError(t, err)
 		require.Greater(t, regions, 0, "hiding the ancestor damages the float")
 		partial := append([]uint32(nil), img.Pixels()...)
-		ctx.Render(img, 240, 400, true)
+		_, drawErr = ctx.Render(img, 240, 400, true)
+		require.NoError(t, drawErr)
 		require.Equal(t, partial, img.Pixels(), "damage missed pixels the float drew")
 	})
 
@@ -650,7 +663,8 @@ func TestPanelDragState(t *testing.T) {
 		require.Greater(t, st.drawn.Y, cover.Y)
 
 		img := gpu.NewRaster(240, 400)
-		ctx.Render(img, 240, 400, true)
+		_, drawErr := ctx.Render(img, 240, 400, true)
+		require.NoError(t, drawErr)
 		hc := rasm.RGBA(ctx.ThemeSnapshot().PanelHeader)
 		p := pixel(img, a.X+20, st.drawn.Y+4)
 		require.InDelta(t, hc[0], float64((p>>16)&0xFF)/255, 0.02, "the float draws above the later frame child")
@@ -779,13 +793,16 @@ func TestPanelDragDamage(t *testing.T) {
 			t.Run(parent, func(t *testing.T) {
 				r := newDragRigIn(t, parent)
 				img := gpu.NewRaster(240, 400)
-				r.ctx.Render(img, 240, 400, true)
+				_, drawErr := r.ctx.Render(img, 240, 400, true)
+				require.NoError(t, drawErr)
 
 				check := func(what string) {
 					t.Helper()
-					r.ctx.Render(img, 240, 400, false)
+					_, drawErr := r.ctx.Render(img, 240, 400, false)
+					require.NoError(t, drawErr)
 					partial := append([]uint32(nil), img.Pixels()...)
-					r.ctx.Render(img, 240, 400, true)
+					_, drawErr = r.ctx.Render(img, 240, 400, true)
+					require.NoError(t, drawErr)
 					require.Equal(t, partial, img.Pixels(), "damage missed pixels: %s", what)
 				}
 
@@ -836,7 +853,8 @@ func TestPanelDragDamage(t *testing.T) {
 		ctx.Layout()
 
 		img := gpu.NewRaster(240, 400)
-		ctx.Render(img, 240, 400, true)
+		_, drawErr := ctx.Render(img, 240, 400, true)
+		require.NoError(t, drawErr)
 		gripX := a.X + a.W - panelGripW(a)/2
 		gripY := a.Y + panelHeaderH(a)/2
 		ctx.Press(gripX, gripY, 0)
@@ -847,9 +865,11 @@ func TestPanelDragDamage(t *testing.T) {
 			st = panelDragState(a)
 			require.NotNil(t, st)
 			require.Greater(t, st.drawn.Y, inner.Y+inner.H, "the float leaves the parent's layout rect")
-			ctx.Render(img, 240, 400, false)
+			_, drawErr := ctx.Render(img, 240, 400, false)
+			require.NoError(t, drawErr)
 			partial := append([]uint32(nil), img.Pixels()...)
-			ctx.Render(img, 240, 400, true)
+			_, drawErr = ctx.Render(img, 240, 400, true)
+			require.NoError(t, drawErr)
 			require.Equal(t, partial, img.Pixels(), "damage missed pixels: motion %d", i)
 		}
 		hc := rasm.RGBA(ctx.ThemeSnapshot().PanelHeader)

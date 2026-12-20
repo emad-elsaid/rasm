@@ -39,7 +39,8 @@ func TestNew(t *testing.T) {
 		ctx := coretest.Bind(root)
 		ctx.Configure(420, 120)
 		raster := gpu.NewRaster(420, 120)
-		ctx.Render(raster, 420, 120, true)
+		_, drawErr := ctx.Render(raster, 420, 120, true)
+		require.NoError(t, drawErr)
 
 		for name, n := range map[string]rasm.Widget{"id selector": id, "path field": path} {
 			require.NotZero(t, n.BaseWidget().W, name)
@@ -62,7 +63,8 @@ func TestNew(t *testing.T) {
 		ctx := coretest.Bind(root)
 		ctx.Configure(420, 760)
 		raster := gpu.NewRaster(420, 760)
-		ctx.Render(raster, 420, 760, true)
+		_, drawErr := ctx.Render(raster, 420, 760, true)
+		require.NoError(t, drawErr)
 
 		for name, n := range map[string]*rasm.Base{
 			"color ramp":  ramp.BaseWidget(),

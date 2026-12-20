@@ -84,7 +84,8 @@ func TestWindow_Show(t *testing.T) {
 	require.ErrorIs(t, tools.Show(), rasm.ErrNoHost)
 	parent := &testWindow{open: true, raster: gpu.NewRaster(300, 180)}
 	ctx.SetHost(parent)
-	ctx.Render(parent.raster, 300, 180, true)
+	_, drawErr := ctx.Render(parent.raster, 300, 180, true)
+	require.NoError(t, drawErr)
 
 	t.Run("failed open releases trace and panel", func(t *testing.T) {
 		var panel *rasm.Context
@@ -103,7 +104,8 @@ func TestWindow_Show(t *testing.T) {
 		require.NoError(t, tools.Show())
 		defer tools.Close()
 		p := tools.panel
-		p.Render(gpu.NewRaster(1040, 720), 1040, 720, true)
+		_, drawErr := p.Render(gpu.NewRaster(1040, 720), 1040, 720, true)
+		require.NoError(t, drawErr)
 		tree := tools.view.tree
 		p.Motion(tree.X+50, tree.RowY(0)+5, 0)
 		p.Key("", "c", rasm.Ctrl|rasm.Shift)
@@ -148,7 +150,8 @@ func TestWindow_Show(t *testing.T) {
 		require.Same(t, first, child)
 		require.True(t, child.open)
 		require.NotSame(t, ctx.Root, tools.panel.Root)
-		tools.panel.Render(child.raster, 1040, 720, true)
+		_, drawErr := tools.panel.Render(child.raster, 1040, 720, true)
+		require.NoError(t, drawErr)
 		f := tools.view.picker
 		tools.panel.Press(f.X+5, f.Y+5, 0)
 		tools.panel.Release(f.X+5, f.Y+5, 0)
@@ -156,12 +159,15 @@ func TestWindow_Show(t *testing.T) {
 		ctx.Motion(b.X+5, b.Y+5, 0)
 		ctx.Press(b.X+5, b.Y+5, 0)
 		ctx.Release(b.X+5, b.Y+5, 0)
-		ctx.Render(parent.raster, 300, 180, false)
+		_, drawErr = ctx.Render(parent.raster, 300, 180, false)
+		require.NoError(t, drawErr)
 		child.next()
 		require.Len(t, tools.view.nodes, 3)
 		require.Same(t, &b.Base, tools.view.Selected)
 		require.Positive(t, tools.view.Last.Draws)
-		require.Positive(t, tools.panel.Render(child.raster, 1040, 720, false))
+		regions, renderErr := tools.panel.Render(child.raster, 1040, 720, false)
+		require.NoError(t, renderErr)
+		require.Positive(t, regions)
 
 		child.cb.OnClose(nil, child)
 		child.next()

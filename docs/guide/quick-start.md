@@ -91,7 +91,9 @@ if err != nil {
 }
 defer win.Free()
 win.Show()
-win.Run()
+if err := win.Run(); err != nil {
+    panic(err)
+}
 ```
 
 `host` prefers Wayland and falls back to X11/XWayland, then headless.

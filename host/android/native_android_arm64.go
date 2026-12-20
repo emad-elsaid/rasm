@@ -113,10 +113,19 @@ func trace(name string) {
 }
 
 func notify(fd int32, data []byte) {
+	if err := signal(fd, data); err != nil {
+		trace("notify: " + err.Error())
+	}
+}
+
+func signal(fd int32, data []byte) error {
 	for {
 		_, err := unix.Write(int(fd), data)
+		if err == unix.EAGAIN {
+			return nil
+		}
 		if err != unix.EINTR {
-			return
+			return err
 		}
 	}
 }

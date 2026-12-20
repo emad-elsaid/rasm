@@ -51,7 +51,9 @@ func picker(timeout time.Duration, dump string) {
 	defer win.Free()
 	win.SetCallbacks(rasm.WindowCallbacks{OnClose: func(any, rasm.HostWindow) bool { return true }})
 	win.Show()
-	win.RenderNow()
+	if err := win.RenderNow(); err != nil {
+		log.Print(err)
+	}
 
 	W, H := win.GetSize()
 	fmt.Printf("window=0x%x raster=%dx%d scale=%.2f unit=%d\n",
@@ -63,7 +65,9 @@ func picker(timeout time.Duration, dump string) {
 	demoutil.Check("swatch click opens one popup", ctx.PopupCount() == 1)
 	picker := rasm.As[*colorpicker.ColorPicker](ctx.Popup(0))
 	demoutil.Check("popup is the color picker", picker != nil)
-	win.RenderNow()
+	if err := win.RenderNow(); err != nil {
+		log.Print(err)
+	}
 
 	checkPicker(win, picker, sw)
 	if dump != "" {
@@ -71,10 +75,8 @@ func picker(timeout time.Duration, dump string) {
 	}
 
 	checkDropper(win, ctx, sw, picker.Dropper)
-	if timeout > 0 {
-		win.RunFor(timeout)
-	} else {
-		win.Run()
+	if err := win.RunFor(timeout); err != nil {
+		log.Print(err)
 	}
 	fmt.Printf("live frames=%d popups=%d\n", win.Frames(), ctx.PopupCount())
 }

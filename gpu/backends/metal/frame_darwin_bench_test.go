@@ -21,7 +21,7 @@ func dashboard(s gpu.Sink) {
 		s.ClearRect(int(x), int(y), 220, 28, [4]float32{0.25, 0.3, 0.35, 1})
 		s.Text(x+10, y+19, "Material properties", 14, [4]float32{1, 1, 1, 1})
 	}
-	s.EndFrame()
+	_ = s.EndFrame()
 }
 
 func BenchmarkBackend_Sink(b *testing.B) {

@@ -52,7 +52,7 @@ func TestBackend_UploadVertices(t *testing.T) {
 		for i, n := range []int{len(co), 0, 0, len(co), 3, 3, 3, 0, 0, 0} {
 			s.BeginFrame(16, 16)
 			s.Triangles(co[:n], col[:n])
-			s.EndFrame()
+			require.NoError(t, s.EndFrame())
 			require.NoError(t, b.Err())
 			require.GreaterOrEqual(t, b.vboCap, floor)
 			if i < 6 {
@@ -71,7 +71,7 @@ func TestBackend_UploadVertices(t *testing.T) {
 	s := back.Sink()
 	s.BeginFrame(16, 16)
 	s.ClearRect(0, 0, 16, 16, [4]float32{1, 0, 0, 1})
-	s.EndFrame()
+	require.NoError(t, s.EndFrame())
 	require.NoError(t, back.Err())
 	require.Zero(t, back.vbo)
 
@@ -79,7 +79,7 @@ func TestBackend_UploadVertices(t *testing.T) {
 		s.BeginFrame(16, 16)
 		s.Triangles(make([][2]float32, count), make([][4]float32, count))
 		previous := back.vboPtr
-		s.EndFrame()
+		require.NoError(t, s.EndFrame())
 		require.NoError(t, back.Err())
 		require.NotNil(t, back.vboPtr)
 		require.GreaterOrEqual(t, back.vboCap, len(back.batch.Data()))
@@ -106,7 +106,7 @@ func TestBackend_Resize(t *testing.T) {
 		s.ClearRect(0, 0, w, h, [4]float32{0, 0, 1, 1})
 		s.Triangles([][2]float32{{0, 0}, {float32(w), 0}, {0, float32(h)}},
 			[][4]float32{{1, 0, 0, 1}, {1, 0, 0, 1}, {1, 0, 0, 1}})
-		s.EndFrame()
+		require.NoError(t, s.EndFrame())
 
 		fw, fh := back.FrameSize()
 		require.Equal(t, w, fw)

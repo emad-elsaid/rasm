@@ -200,7 +200,8 @@ func TestNodeEditor_DrawTree(t *testing.T) {
 		check.SetEvents(true)
 		n.Add(check)
 		nodeLayout(t, ctx, editor, 40, 30, 1)
-		ctx.Render(gpu.NewRaster(700, 500), 700, 500, true)
+		_, drawErr := ctx.Render(gpu.NewRaster(700, 500), 700, 500, true)
+		require.NoError(t, drawErr)
 		ctx.ContextMenu(check.X+5, check.Y+5, 0)
 		require.Nil(t, ctx.Grab)
 		ctx.ContextMenu(check.X+5, check.Y+5, rasm.Ctrl)
@@ -220,7 +221,8 @@ func TestNodeEditor_DrawTree(t *testing.T) {
 		act.SetActive(true)
 
 		r := gpu.NewRaster(700, 500)
-		ctx.Render(r, 700, 500, true)
+		_, drawErr := ctx.Render(r, 700, 500, true)
+		require.NoError(t, drawErr)
 
 		theme := ctx.ThemeSnapshot()
 		// node body: a blank spot below A's socket row.
@@ -289,7 +291,10 @@ func TestNodeEditor_Gesture(t *testing.T) {
 		require.True(t, n.Add(body))
 		nodeLayout(t, ctx, editor, 40, 30, 1)
 		r := gpu.NewRaster(700, 500)
-		render := func() { ctx.Render(r, 700, 500, true) }
+		render := func() {
+			_, err := ctx.Render(r, 700, 500, true)
+			require.NoError(t, err)
+		}
 		render()
 
 		_, out, _ := graphnode.GraphNodeSocketPos(editor, n, false, 0)

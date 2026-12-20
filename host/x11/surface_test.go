@@ -45,12 +45,9 @@ func TestWindow_Present(t *testing.T) {
 		win.Show()
 		waitViewable(t, win)
 
-		win.SetGPU(true)
-		win.RenderNow()
-		if !win.GPU() {
-			t.Fatalf("EGL-on-X11 unavailable: %v", win.GPUErr())
-		}
-		require.NoError(t, win.GPUErr())
+		require.NoError(t, win.SetGPU(true))
+		require.NoError(t, win.RenderNow())
+		require.True(t, win.GPU())
 		require.True(t, win.raster.SinkAttached())
 		win.mu.Lock()
 		back := win.glBack
@@ -59,7 +56,7 @@ func TestWindow_Present(t *testing.T) {
 
 		compareGL(t, win, back, "first frame")
 		require.True(t, win.SetVSync(false))
-		win.RenderNow()
+		require.NoError(t, win.RenderNow())
 		compareGL(t, win, back, "unpaced frame")
 		require.True(t, win.SetVSync(true))
 
@@ -67,18 +64,17 @@ func TestWindow_Present(t *testing.T) {
 		// stream's viewport; both must still match software
 		win.SetSize(120, 100)
 		win.sync()
-		win.RenderNow()
+		require.NoError(t, win.RenderNow())
 		compareGL(t, win, back, "resized frame")
 
 		// force a present failure: the host must drop the presenter and paint
 		// the next frame with the software raster
 		back.Detach()
-		win.RenderNow()
+		require.ErrorIs(t, win.RenderNow(), gl.ErrNoWindowSurface)
 		require.False(t, win.GPU(), "a failed present falls back to software")
-		require.ErrorIs(t, win.GPUErr(), gl.ErrNoWindowSurface)
 		require.False(t, win.raster.SinkAttached())
 
-		win.RenderNow()
+		require.NoError(t, win.RenderNow())
 		ww, hh := win.GetSize()
 
 		captured := captureWindow(t, win, ww, hh)
@@ -107,12 +103,9 @@ func TestWindow_Present(t *testing.T) {
 		win.Show()
 		waitViewable(t, win)
 
-		win.SetGPU(true)
-		win.RenderNow()
-		if !win.GPU() {
-			t.Fatalf("Vulkan-on-X11 unavailable: %v", win.GPUErr())
-		}
-		require.NoError(t, win.GPUErr())
+		require.NoError(t, win.SetGPU(true))
+		require.NoError(t, win.RenderNow())
+		require.True(t, win.GPU())
 		require.True(t, win.raster.SinkAttached())
 		win.mu.Lock()
 		back := win.vkBack
@@ -123,24 +116,23 @@ func TestWindow_Present(t *testing.T) {
 		compareVK(t, win, back, "first frame")
 		accepted := win.SetVSync(false)
 		require.Equal(t, !accepted, win.VSync())
-		win.RenderNow()
+		require.NoError(t, win.RenderNow())
 		compareVK(t, win, back, "after pacing request")
 		require.True(t, win.SetVSync(true))
 
 		win.SetSize(120, 100)
 		win.sync()
-		win.RenderNow()
+		require.NoError(t, win.RenderNow())
 		compareVK(t, win, back, "resized frame")
 
 		// a closed presenter makes the next Present fail: the host drops the
 		// sink and renders the following frame with the software raster.
 		back.Close()
-		win.RenderNow()
+		require.ErrorIs(t, win.RenderNow(), vulkan.ErrNoWindowSurface)
 		require.False(t, win.GPU(), "a failed present falls back to software")
-		require.ErrorIs(t, win.GPUErr(), vulkan.ErrNoWindowSurface)
 		require.False(t, win.raster.SinkAttached())
 
-		win.RenderNow()
+		require.NoError(t, win.RenderNow())
 		ww, hh := win.GetSize()
 
 		captured := captureWindow(t, win, ww, hh)
@@ -362,7 +354,7 @@ func TestWindow_RenderNow(t *testing.T) {
 
 	win.Show()
 	waitViewable(t, win)
-	win.RenderNow()
+	require.NoError(t, win.RenderNow())
 
 	compare := func() {
 		got := captureWindow(t, win, 64, 64)
@@ -379,7 +371,7 @@ func TestWindow_RenderNow(t *testing.T) {
 	// a partial redraw must not leave stale pixels
 	child.Text = "B"
 	child.Invalidate()
-	win.RenderNow()
+	require.NoError(t, win.RenderNow())
 	compare()
 }
 
@@ -410,7 +402,7 @@ func TestWindow_WatchOutputs(t *testing.T) {
 		_, err := randr.GetCrtcInfo(w.conn, 0, 0).Reply()
 		require.Error(t, err, "a disappearing CRTC still completes its request")
 		w.nextOutputCheck = time.Now().Add(-time.Second)
-		w.RenderNow()
+		require.NoError(t, w.RenderNow())
 		require.True(t, w.nextOutputCheck.After(time.Now()))
 	}
 }
@@ -548,7 +540,8 @@ func compareGL(t *testing.T, win *Window, back *gl.Backend, what string) {
 	t.Helper()
 	ww, hh := win.GetSize()
 	ref := gpu.NewRaster(ww, hh)
-	rasm.NewContext(liveScene()).Render(ref, ww, hh, true)
+	_, err := rasm.NewContext(liveScene()).Render(ref, ww, hh, true)
+	require.NoError(t, err)
 
 	// the surface follows the resize asynchronously: poll briefly
 	var got []uint32
@@ -588,7 +581,8 @@ func compareVK(t *testing.T, win *Window, back *vulkan.Backend, what string) {
 	require.Equal(t, hh, fh, "%s frame height", what)
 
 	ref := gpu.NewRaster(ww, hh)
-	rasm.NewContext(liveScene()).Render(ref, ww, hh, true)
+	_, err := rasm.NewContext(liveScene()).Render(ref, ww, hh, true)
+	require.NoError(t, err)
 	want := ref.Pixels()
 
 	// the WSI copy reaches the window asynchronously: poll briefly.

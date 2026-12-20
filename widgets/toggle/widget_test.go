@@ -16,7 +16,8 @@ func TestToggle_Draw(t *testing.T) {
 	defer ctx.Free()
 	r := gpu.NewRaster(240, 24)
 	draw := func() uint32 {
-		ctx.Render(r, 240, 24, true)
+		_, drawErr := ctx.Render(r, 240, 24, true)
+		require.NoError(t, drawErr)
 
 		return r.Pixels()[(tg.Y+tg.H/2)*r.Width()+tg.X+tg.W-4]
 	}

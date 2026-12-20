@@ -39,30 +39,27 @@ func (g *graphics) load() error {
 }
 
 // Present records a Metal submission or displays a software raster through Core Graphics.
-func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) {
+func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) error {
 	if !w.IsOpen() || r == nil || r.Width() == 0 || r.Height() == 0 {
-		return
+		return nil
 	}
 	defer pool()()
 	if w.backend != nil && r == w.raster {
 		if err := w.backend.Err(); err != nil {
-			w.gpuErr = err
-			w.detachMetal()
-			w.ctx.FullDirty = true
-			w.Request()
+			w.fallback()
 
-			return
+			return err
 		}
 		if !w.backend.Presented() {
 			w.ctx.FullDirty = true
 			w.Request()
 
-			return
+			return nil
 		}
 		send(w.metalLayer, "setHidden:", false)
 		w.frames++
 
-		return
+		return nil
 	}
 	if w.metalLayer != 0 {
 		send(w.metalLayer, "setHidden:", true)
@@ -78,7 +75,7 @@ func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) {
 	const littleEndianSkipFirst = 2<<12 | 6
 	img := g.image(r.Width(), r.Height(), 8, 32, r.Width()*4, space, littleEndianSkipFirst, provider, 0, false, 0)
 	if img == 0 {
-		return
+		return fmt.Errorf("cocoa: cannot create frame image")
 	}
 	defer g.releaseImage(img)
 	transaction := class("CATransaction")
@@ -87,16 +84,24 @@ func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) {
 	send(w.layer, "setContents:", img)
 	send(transaction, "commit")
 	w.frames++
+
+	return nil
 }
 
 // RenderNow repaints the entire window synchronously.
-func (w *Window) RenderNow() {
-	w.render(true)
+func (w *Window) RenderNow() error {
+	return w.render(true)
 }
 
-func (w *Window) render(full bool) {
+func (w *Window) fallback() {
+	w.detachMetal()
+	w.ctx.FullDirty = true
+	w.Request()
+}
+
+func (w *Window) render(full bool) error {
 	if !w.IsOpen() || w.drawing {
-		return
+		return nil
 	}
 	w.drawing = true
 	start := time.Now()
@@ -107,16 +112,23 @@ func (w *Window) render(full bool) {
 		w.cb.OnFrame(w.cb.Data, w)
 	}
 	if !w.IsOpen() {
-		return
+		return nil
 	}
 	if w.raster.Width() != w.width || w.raster.Height() != w.height {
 		full = true
 	}
-	if w.ctx.Render(w.raster, w.width, w.height, full) != 0 || full {
-		w.Present(nil, w.raster)
+	n, err := w.ctx.Render(w.raster, w.width, w.height, full)
+	if err != nil {
+		if w.backend != nil {
+			w.fallback()
+		}
+	} else if n != 0 || full {
+		err = w.Present(nil, w.raster)
 	}
 	if w.ctx.Animating() || (w.frame.Load() && w.cb.OnFrame != nil) {
 		w.Request()
 	}
 	w.pace(start)
+
+	return err
 }

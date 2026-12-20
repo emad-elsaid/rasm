@@ -112,10 +112,14 @@ func CheckTimeout(d time.Duration) error {
 func RunWindow(win rasm.HostWindow, timeout time.Duration) {
 	if timeout > 0 {
 		fmt.Println("window open: capture with 'import -window', timeout", timeout)
-		win.RunFor(timeout)
+		if err := win.RunFor(timeout); err != nil {
+			log.Print(err)
+		}
 
 		return
 	}
 	fmt.Println("window open: capture with 'import -window', close the window to exit")
-	win.Run()
+	if err := win.Run(); err != nil {
+		log.Print(err)
+	}
 }

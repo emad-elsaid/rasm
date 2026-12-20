@@ -1,8 +1,11 @@
 import { defineConfig } from 'vitepress'
+import { existsSync, readdirSync } from 'node:fs'
 import { examplesPlugin } from './plugins/examples.mjs'
 import { stagePublic } from './plugins/public.mjs'
 
 const repo = 'https://github.com/emad-elsaid/rasm'
+const widgets = new URL('../../widgets/', import.meta.url)
+export const widgetPackages = readdirSync(widgets).filter(name => existsSync(new URL(`${name}/widget.go`, widgets)))
 
 const componentSidebar = [
   {
@@ -166,7 +169,7 @@ const componentSidebar = [
 export default defineConfig({
   title: 'Rasm',
   appearance: 'dark',
-  description: "Blender's UI engine in pure Go",
+  description: 'A cross-platform Go UI framework with built-in tools for creative applications.',
   base: '/rasm/',
   head: [['link', { rel: 'icon', href: '/rasm/rasm.svg' }]],
   ignoreDeadLinks: false,
@@ -178,6 +181,7 @@ export default defineConfig({
   buildEnd: stagePublic,
 
   themeConfig: {
+    widgetCount: widgetPackages.length,
     logo: '/rasm.svg',
     nav: [
       { text: 'Guide', link: '/guide/introduction' },

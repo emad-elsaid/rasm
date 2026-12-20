@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 	"image/png"
+	"log"
 	"os"
 
 	"github.com/emad-elsaid/rasm"
@@ -24,7 +25,9 @@ func rasmDemo() {
 	rasm.SetAnimations(false)
 
 	scene := demoscene.Build(root)
-	ctx.Render(r, W, H, true)
+	if _, err := ctx.Render(r, W, H, true); err != nil {
+		log.Fatal(err)
+	}
 	fmt.Printf(
 		"panel1=%d,%d,%d,%d panel2=%d,%d,%d,%d tabs=%d,%d,%d,%d scroll=%d,%d,%d,%d sb=%d,%d,%d,%d\n",
 		scene.Panel.X,

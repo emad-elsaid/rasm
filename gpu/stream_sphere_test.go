@@ -30,7 +30,7 @@ func TestRaster_StreamSphere(t *testing.T) {
 				src.SetClip(19, 23, 74, 79)
 			}
 			src.Sphere(64, 64, 60, [3]float32{0.4, -0.6, 0.7}, [4]float32{0.75, 0.75, 0.75, 1})
-			src.EndFrame()
+			require.NoError(t, src.EndFrame())
 
 			return dst.Pixels()
 		}
@@ -48,7 +48,7 @@ func TestRaster_StreamSphere(t *testing.T) {
 			src.SetClip(9, 7, 143, 150)
 			color := [4]float32{0.75, 0.5, 0.25, 1}
 			src.Sphere(79.5, 81, 73, light, color)
-			src.EndFrame()
+			require.NoError(t, src.EndFrame())
 			require.Less(t, int(ss.Stats().Triangles), side*side/2)
 			require.Zero(t, px(dst, 8, 81))
 			require.Zero(t, px(dst, 152, 81))

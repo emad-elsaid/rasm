@@ -43,7 +43,7 @@ func BenchmarkBuilder_Sink(b *testing.B) {
 					r.Triangles(co[:n], col[:n])
 					large = !large
 				}
-				r.EndFrame()
+				_ = r.EndFrame()
 			}
 			if name != "Alternating" {
 				b.ReportMetric(float64(len(builder.Data())/VertexBytes), "vertices/op")
@@ -87,7 +87,7 @@ func BenchmarkBuilder_Triangles(b *testing.B) {
 				for i := range 400 {
 					r.RoundRect(float32(i%20)*50, float32(i/20)*36, 44, 30, 6, color)
 				}
-				r.EndFrame()
+				_ = r.EndFrame()
 				if len(builder.Data()) == 0 {
 					b.Fatal("missing vertices")
 				}

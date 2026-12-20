@@ -179,8 +179,10 @@ func (b *CommandBuffer) Mesh(vtx []MeshVertex, idx []uint32, tex, flags int, ox,
 }
 
 // EndFrame records the frame boundary.
-func (b *CommandBuffer) EndFrame() {
+func (b *CommandBuffer) EndFrame() error {
 	b.record(DrawingCommand{Kind: CommandEndFrame})
+
+	return nil
 }
 
 // SetAlpha records the frame's premultiplied-alpha mode.
@@ -216,7 +218,7 @@ func (s *FuncSink) ExecuteCommand(c DrawingCommand) error {
 	case CommandMesh:
 		s.Mesh(c.Vertices, c.Indices, c.Texture, c.Flags, c.OffsetX, c.OffsetY)
 	case CommandEndFrame:
-		s.EndFrame()
+		return s.EndFrame()
 	case CommandSetAlpha:
 		s.SetAlpha(c.AlphaOn)
 	default:

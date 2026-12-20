@@ -70,7 +70,9 @@ if err != nil {
 }
 defer win.Free()
 win.Show()
-win.Run()
+if err := win.Run(); err != nil {
+    panic(err)
+}
 ```
 
 `Run` processes host events, renders when needed and presents damaged rectangles.
@@ -117,9 +119,11 @@ timer, or a command queue.
 
 ```go
 var wg sync.WaitGroup
-wg.Go(func() { ctxA.Render(rA, w, h, true) })
-wg.Go(func() { ctxB.Render(rB, w, h, true) })
+var errA, errB error
+wg.Go(func() { _, errA = ctxA.Render(rA, w, h, true) })
+wg.Go(func() { _, errB = ctxB.Render(rB, w, h, true) })
 wg.Wait()
+return errors.Join(errA, errB)
 ```
 
 ## Next

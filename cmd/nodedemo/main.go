@@ -97,7 +97,9 @@ func main() {
 		OnClose: func(any, rasm.HostWindow) bool { return true },
 	})
 	win.Show()
-	win.RenderNow()
+	if err := win.RenderNow(); err != nil {
+		log.Print(err)
+	}
 
 	W, H := win.GetSize()
 	fmt.Printf("window=0x%x raster=%dx%d scale=%.2f unit=%d\n",
@@ -116,16 +118,18 @@ func main() {
 	// a wheel zoom over the canvas exercises the live input path.
 	before := editor.Zoom()
 	ctx.Wheel(W/2, H/2, 1, 0)
-	win.RenderNow()
+	if err := win.RenderNow(); err != nil {
+		log.Print(err)
+	}
 	after := editor.Zoom()
 	demoutil.Check("wheel zooms the live canvas", after > before)
 	editor.SetZoom(before) // back to the captured view
-	win.RenderNow()
+	if err := win.RenderNow(); err != nil {
+		log.Print(err)
+	}
 
-	if *timeout > 0 {
-		win.RunFor(*timeout)
-	} else {
-		win.Run()
+	if err := win.RunFor(*timeout); err != nil {
+		log.Print(err)
 	}
 	fmt.Printf("live frames=%d links=%d zoom=%.3f\n",
 		win.Frames(), len(nodeeditor.NodeEditorNodeLinks(editor)), editor.Zoom())

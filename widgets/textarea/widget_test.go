@@ -142,7 +142,8 @@ func TestTextarea_Ime(t *testing.T) {
 		}))
 		require.Equal(t, "かな", n.ime.Text)
 
-		ctx.Render(r, 300, 200, true)
+		_, drawErr := ctx.Render(r, 300, 200, true)
+		require.NoError(t, drawErr)
 		require.True(t, n.ime.CandValid)
 		require.True(t, n.ime.CaretValid)
 		require.GreaterOrEqual(t, n.ime.CaretX, n.X)

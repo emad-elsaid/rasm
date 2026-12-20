@@ -5,12 +5,14 @@
 package cocoa
 
 import (
+	"errors"
 	"os"
 	"testing"
 	"time"
 
 	"github.com/ebitengine/purego/objc"
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/host/selection"
 	field "github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
@@ -42,6 +44,32 @@ func mainThread(f func()) {
 }
 
 func TestWindow_RunFor(t *testing.T) {
+	t.Run("live resize failure", func(t *testing.T) {
+		t.Setenv(selection.RendererEnv, selection.Software)
+		failure := errors.New("resize failed")
+		var err, reported error
+		mainThread(func() {
+			ctx := rasm.NewContext(field.New("", "", field.Opt{}))
+			defer ctx.Free()
+			ctx.OnRenderError = func(e error) { reported = e }
+			var w *Window
+			w, err = NewWindow("Resize", ctx, 180, 80)
+			if err != nil {
+				return
+			}
+			defer w.Free()
+			w.Show()
+			w.After(0, func() {
+				w.raster.AttachSink(&gpu.FuncSink{EndFrameFunc: func() error { return failure }})
+				w.Request()
+				w.tick(time.Now())
+			})
+			err = w.RunFor(time.Second)
+		})
+		require.ErrorIs(t, err, failure)
+		require.NoError(t, reported)
+	})
+
 	var err error
 	var independent, focused, typed, clipboard, scaleOK, secondAlive bool
 	var scale float64
@@ -65,7 +93,9 @@ func TestWindow_RunFor(t *testing.T) {
 		defer b.Free()
 		b.Show()
 		a.Show()
-		a.RunFor(200 * time.Millisecond)
+		if err = a.RunFor(200 * time.Millisecond); err != nil {
+			return
+		}
 		independent = a.Handle() != b.Handle() && a.Frames() > 0 && b.Frames() > 0 && a.Raster() != b.Raster()
 		scale = a.scale
 		backing := get[rect](a.view, "convertRectToBacking:", get[rect](a.view, "bounds"))
@@ -76,7 +106,7 @@ func TestWindow_RunFor(t *testing.T) {
 		clipboard = pasteboardRoundTrip()
 		a.Close()
 		count := b.Frames()
-		b.RenderNow()
+		err = b.RenderNow()
 		secondAlive = b.IsOpen() && b.Frames() > count && len(app.windows) == 1
 	})
 	require.NoError(t, err)
@@ -103,7 +133,9 @@ func TestWindow_RequestFrame(t *testing.T) {
 		}
 		defer w.Free()
 		w.Show()
-		w.RunFor(100 * time.Millisecond)
+		if err = w.RunFor(100 * time.Millisecond); err != nil {
+			return
+		}
 		w.SetCallbacks(rasm.WindowCallbacks{OnFrame: func(any, rasm.HostWindow) {
 			frames++
 			if frames == 1 {
@@ -121,7 +153,7 @@ func TestWindow_RequestFrame(t *testing.T) {
 		})
 		defer worker.Stop()
 		start := time.Now()
-		w.RunFor(3 * time.Second)
+		err = w.RunFor(3 * time.Second)
 		quit = time.Since(start) < 2*time.Second
 		released = w.link.id == 0
 	})
@@ -148,7 +180,9 @@ func TestWindow_Pace(t *testing.T) {
 		}
 		defer w.Free()
 		w.Show()
-		w.RunFor(100 * time.Millisecond)
+		if err = w.RunFor(100 * time.Millisecond); err != nil {
+			return
+		}
 		create := app.video.create
 		defer func() { app.video.create = create }()
 		app.video.create = func(uint32, *uintptr) int32 {
@@ -167,7 +201,7 @@ func TestWindow_Pace(t *testing.T) {
 			w.Quit()
 		}})
 		w.RequestFrame(true)
-		w.RunFor(2 * time.Second)
+		err = w.RunFor(2 * time.Second)
 		elapsed = time.Since(start)
 		idle = w.deadline(time.Time{})
 	})
@@ -262,13 +296,16 @@ func TestWindow_Free(t *testing.T) {
 			send(weak, "addObject:", w.view)
 			ids[w.view] = i
 			w.Show()
-			w.RenderNow()
+			err = w.RenderNow()
 			w.Pump()
 			w.Free()
 			w.Free()
 			ctx.Free()
 			send(class("CATransaction"), "flush")
 			drain()
+			if err != nil {
+				return
+			}
 		}
 		registered = len(app.windows)
 		drainClosedViews(weak)
@@ -328,13 +365,14 @@ func TestWindow_UpdateBacking(t *testing.T) {
 		defer w.Free()
 		defer pool()()
 		w.Show()
-		w.RunFor(100 * time.Millisecond)
+		if err = w.RunFor(100 * time.Millisecond); err != nil {
+			return
+		}
 
 		bounds := get[rect](w.view, "bounds")
 		for _, scale := range []float64{1, 2, 1} {
 			w.updateBacking(bounds, scale)
-			w.RenderNow()
-			if err = w.GPUErr(); err != nil {
+			if err = w.RenderNow(); err != nil {
 				return
 			}
 			sizes = append(sizes, [2]int{w.raster.Width(), w.raster.Height()})
@@ -355,12 +393,14 @@ func TestNewWindow(t *testing.T) {
 	done := make(chan struct{})
 	var err error
 	var opened, presented, resized, moved, vetoed, closed, restored, fired, canceled bool
+	var reported []error
 	var composed, committed, replaced bool
 	onMain <- func() {
 		defer close(done)
 		input := field.New("", "", field.Opt{})
 		ctx := rasm.NewContext(input)
 		defer ctx.Free()
+		ctx.OnRenderError = func(err error) { reported = append(reported, err) }
 		prev := ctx.Host
 		var w *Window
 		w, err = NewWindow("AppKit smoke", ctx, 240, 160)
@@ -370,9 +410,11 @@ func TestNewWindow(t *testing.T) {
 		defer pool()()
 		defer w.Free()
 		w.Show()
-		w.RunFor(100 * time.Millisecond)
+		if err = w.RunFor(100 * time.Millisecond); err != nil {
+			return
+		}
 		opened = w.IsOpen() && w.Handle() != 0 && get[bool](w.id, "isVisible")
-		presented = w.Frames() > 0 && w.RendererName() == mode && w.GPUErr() == nil
+		presented = w.Frames() > 0 && w.RendererName() == mode
 		if mode == selection.Metal {
 			presented = presented && w.raster.SinkAttached() && send(w.metalLayer, "superlayer") == w.layer
 		} else {
@@ -381,9 +423,11 @@ func TestNewWindow(t *testing.T) {
 		w.SetSize(320, 200)
 		w.After(0, func() { canceled = true }).Stop()
 		w.After(time.Millisecond, func() { fired = true })
-		w.RunFor(100 * time.Millisecond)
+		if err = w.RunFor(100 * time.Millisecond); err != nil {
+			return
+		}
 		resized = w.raster.Width() == int(320*w.scale) && w.raster.Height() == int(200*w.scale)
-		resized = resized && w.RendererName() == mode && w.GPUErr() == nil
+		resized = resized && w.RendererName() == mode
 		e := send(class("NSEvent"), "mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:",
 			5, point{12, 20}, 0, 0.0, int(w.Handle()), 0, 1, 0, float32(0))
 		send(w.view, "mouseMoved:", e)
@@ -393,7 +437,9 @@ func TestNewWindow(t *testing.T) {
 		composed = ctx.ImeComposing() && get[textRange](w.view, "markedRange").Length == 2
 		send(w.view, "insertText:replacementRange:", str("日本"), textRange{})
 		committed = !ctx.ImeComposing() && input.Edit != nil && input.Edit.Text == "日本"
-		ctx.Render(w.raster, w.width, w.height, true)
+		if _, err = ctx.Render(w.raster, w.width, w.height, true); err != nil {
+			return
+		}
 		caret := get[rect](w.view, "firstRectForCharacterRange:actualRange:", textRange{}, 0)
 		send(w.view, "insertText:replacementRange:", str("語"), textRange{1, 1})
 		replaced = committed && caret.H > 0 && input.Edit.Text == "日語" && get[textRange](w.view, "selectedRange").Location == 2
@@ -408,6 +454,7 @@ func TestNewWindow(t *testing.T) {
 	}
 	<-done
 	require.NoError(t, err)
+	require.Empty(t, reported)
 	require.True(t, opened, "visible window")
 	require.True(t, presented, "layer image")
 	require.True(t, resized, "resized framebuffer")

@@ -51,7 +51,9 @@ func main() {
 		OnClose: func(any, rasm.HostWindow) bool { return true },
 	})
 	win.Show()
-	win.RenderNow() // layout: the menubutton gets its rect
+	if err := win.RenderNow(); err != nil { // layout: the menubutton gets its rect
+		log.Print(err)
+	}
 
 	W, H := win.GetSize()
 	fmt.Printf("window=0x%x raster=%dx%d scale=%.2f unit=%d\n",
@@ -69,10 +71,8 @@ func main() {
 		demoutil.DumpPNG(win, piePath)
 	}
 
-	if *timeout > 0 {
-		win.RunFor(*timeout)
-	} else {
-		win.Run()
+	if err := win.RunFor(*timeout); err != nil {
+		log.Print(err)
 	}
 	fmt.Printf("live frames=%d popups=%d\n", win.Frames(), ctx.PopupCount())
 }
@@ -135,7 +135,9 @@ func showMenu(ctx *rasm.Context, file *rasm.Base, win rasm.HostWindow) (*menuw.M
 
 	// the tooltip's pixels before it is drawn (the first frame)
 	beforeTip := demoutil.Px(win.Raster(), tip.Xmin+tip.W()/2, tip.Ymin+tip.H()/2)
-	win.RenderNow()
+	if err := win.RenderNow(); err != nil {
+		log.Print(err)
+	}
 
 	return menu, tip, beforeTip
 }
@@ -194,7 +196,9 @@ func checkPie(win rasm.HostWindow, ctx *rasm.Context) {
 		{Text: "Select", Checked: -1, Enabled: 1},
 	}, "Mesh", rasm.PlaceNone, rasm.PlaceNone))
 	ctx.Motion(W/2+60, H/2, 0) // the East sector and item
-	win.RenderNow()
+	if err := win.RenderNow(); err != nil {
+		log.Print(err)
+	}
 
 	r := win.Raster()
 	cx, cy := W/2, H/2

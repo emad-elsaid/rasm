@@ -481,10 +481,10 @@ func (b *Backend) beginFrame(w, h int) {
 }
 
 // endFrame uploads the vertex buffer once and replays the draw ranges.
-func (b *Backend) endFrame() {
+func (b *Backend) endFrame() error {
 	defer b.targets.End()
 	if b.closed {
-		return
+		return b.Err()
 	}
 	draws := b.batch.Draws()
 	if data := b.batch.Data(); len(data) > 0 && len(draws) > 0 {
@@ -520,6 +520,8 @@ func (b *Backend) endFrame() {
 		}
 	}
 	b.deletePending()
+
+	return b.Err()
 }
 
 // setScissor applies a draw's clip in GL's bottom-left coordinates.

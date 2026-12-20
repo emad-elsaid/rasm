@@ -48,7 +48,9 @@ r := gpu.NewRaster(480, 360)
 ctx := rasm.NewContext(root)
 defer ctx.Free()
 
-ctx.Render(r, 480, 360, true)
+if _, err := ctx.Render(r, 480, 360, true); err != nil {
+    panic(err)
+}
 ```
 
 `Context` owns the tree, input, popup, damage, animation, undo and frame
@@ -88,7 +90,9 @@ if err != nil {
 }
 defer win.Free()
 win.Show()
-win.Run()
+if err := win.Run(); err != nil {
+    panic(err)
+}
 ```
 
 `host.NewWindow(title, ctx, w, h)` returns `rasm.ErrNoHost` when no host is
@@ -222,7 +226,9 @@ dst := gpu.NewRaster(320, 200)
 
 backend := gpu.NewSoftwareBackend(dst)
 src.AttachSink(backend.Sink())
-ctx.Render(src, 320, 200, true)
+if _, err := ctx.Render(src, 320, 200, true); err != nil {
+    panic(err)
+}
 src.DetachSink()
 ```
 
@@ -244,7 +250,9 @@ defer back.Close()
 src := gpu.NewRaster(320, 200)
 src.SetFont(rasm.FontFamily(), 0)
 src.AttachSink(back.Sink())
-ctx.Render(src, 320, 200, true)
+if _, err := ctx.Render(src, 320, 200, true); err != nil {
+    panic(err)
+}
 
 frame := make([]uint32, 320*200)
 err = back.ReadFrame(frame) // top-down 0x00RRGGBB

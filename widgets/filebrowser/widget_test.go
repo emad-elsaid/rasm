@@ -23,9 +23,11 @@ func TestNew(t *testing.T) {
 		ctx := coretest.Bind(fb)
 		t.Cleanup(ctx.Free)
 		r := gpu.NewRaster(1000, 620)
-		ctx.Render(r, 1000, 620, true)
+		_, drawErr := ctx.Render(r, 1000, 620, true)
+		require.NoError(t, drawErr)
 		require.True(t, ctx.SetTheme("light"))
-		ctx.Render(r, 1000, 620, false)
+		_, drawErr = ctx.Render(r, 1000, 620, false)
+		require.NoError(t, drawErr)
 
 		row := fb.List().RowRect(1)
 		x, y := row.Xmin+100, row.Ymin+row.H()/2
@@ -33,7 +35,8 @@ func TestNew(t *testing.T) {
 		ctx.Release(x, y, 0)
 		ctx.Key("", "F2", 0)
 		require.Equal(t, 1, fb.List().RenameRow)
-		ctx.Render(r, 1000, 620, false)
+		_, drawErr = ctx.Render(r, 1000, 620, false)
+		require.NoError(t, drawErr)
 		require.Less(t, r.Pixels()[y*r.Width()+x+50]&255, uint32(65), "rename needs the text field background")
 	})
 

@@ -40,9 +40,12 @@ func main() {
 	}
 	v.stop = w.Quit
 	if v.err == nil {
-		w.Run()
+		err = w.Run()
 	}
 	a.Close()
+	if err != nil {
+		log.Fatal(err)
+	}
 	if v.err != nil {
 		log.Fatal(v.err)
 	}

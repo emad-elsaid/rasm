@@ -34,7 +34,7 @@ func TestRaster_StreamGradient(t *testing.T) {
 				r.BeginFrame(32, 24)
 				r.SetClip(3, 1, 16, 20)
 				r.Gradient(3, 0, 2, 24, tc.tl, tc.tr, tc.br, tc.bl)
-				r.EndFrame()
+				require.NoError(t, r.EndFrame())
 			}
 			if tc.linear {
 				require.EqualValues(t, 2, ss.Stats().Triangles)

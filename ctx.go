@@ -14,19 +14,20 @@ import (
 
 // Context binds a widget tree to a host and tracks input and rendering state.
 type Context struct {
-	Playback  *anim.Player // animation timelines owned by this context
-	images    *ImageCache
-	Trace     *Trace // optional synchronous diagnostics on the UI thread
-	Opaque    bool   // the root paints every pixel of its frame
-	Root      *Base
-	viewport  rootViewport
-	Host      Host
-	A11y      A11yPublisher                                        // host accessibility publisher; nil disables it
-	NewWindow func(string, *Context, int, int) (HostWindow, error) // optional child window factory
-	On        func(Event)                                          // context-level events: menu items, hotkeys
-	Tap       func(Event)                                          // sees every event before dispatch (tests, tracing)
-	handlers  atomic.Pointer[eventHandlers]
-	cleanup   []func()
+	Playback      *anim.Player // animation timelines owned by this context
+	images        *ImageCache
+	Trace         *Trace      // optional synchronous diagnostics on the UI thread
+	OnRenderError func(error) // recovered renderer failures on the UI thread
+	Opaque        bool        // the root paints every pixel of its frame
+	Root          *Base
+	viewport      rootViewport
+	Host          Host
+	A11y          A11yPublisher                                        // host accessibility publisher; nil disables it
+	NewWindow     func(string, *Context, int, int) (HostWindow, error) // optional child window factory
+	On            func(Event)                                          // context-level events: menu items, hotkeys
+	Tap           func(Event)                                          // sees every event before dispatch (tests, tracing)
+	handlers      atomic.Pointer[eventHandlers]
+	cleanup       []func()
 	contextInput
 	contextPopup
 	contextAnimation

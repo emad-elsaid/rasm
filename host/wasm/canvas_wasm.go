@@ -6,6 +6,7 @@
 package wasm
 
 import (
+	"errors"
 	"strconv"
 	"syscall/js"
 
@@ -72,19 +73,26 @@ func (w *Window) point(e js.Value) (int, int) {
 }
 
 // Present uploads the full raster to new canvas image data and only damaged rectangles thereafter.
-func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) {
+func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) error {
 	if w.gpuBack != nil {
-		return // WebGL drew the frame from the sink
+		if w.contextLost() {
+			return w.fallbackSoftware(errors.New("webgl: context lost"))
+		}
+
+		return nil
 	}
 	if r == nil {
 		r = w.raster
 	}
 	if r == nil || w.isClosed() {
-		return
+		return nil
+	}
+	if !w.g2d.Truthy() {
+		return errors.New("wasm: canvas has no 2d context")
 	}
 	rw, rh := r.Width(), r.Height()
 	if rw < 1 || rh < 1 {
-		return
+		return nil
 	}
 	data, fresh := w.ensureImage(rw, rh)
 	rects := r.Damage()
@@ -92,7 +100,7 @@ func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) {
 		rects = [][4]int{{0, 0, rw, rh}}
 	}
 	if len(rects) == 0 {
-		return
+		return nil
 	}
 	pix := r.Pixels()
 	alpha := r.Alpha()
@@ -105,6 +113,8 @@ func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) {
 		}
 		w.upload(data, x0, y0, x1-x0, y1-y0, pix, rw, alpha)
 	}
+
+	return nil
 }
 
 // ensureImage keeps one canvas-sized ImageData; fresh means it was made now.

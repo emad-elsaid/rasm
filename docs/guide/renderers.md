@@ -16,7 +16,9 @@ consumes. Software stays the pixel reference for every other renderer.
 r := gpu.NewRaster(480, 360)
 ctx := rasm.NewContext(root)
 defer ctx.Free()
-ctx.Render(r, 480, 360, true)
+if _, err := ctx.Render(r, 480, 360, true); err != nil {
+    panic(err)
+}
 ```
 
 `Raster` records damage while drawing. `ctx.Render(..., true)` forces a full
@@ -175,7 +177,9 @@ dst := gpu.NewRaster(480, 360)
 
 backend := gpu.NewSoftwareBackend(dst)
 src.AttachSink(backend.Sink())
-ctx.Render(src, 480, 360, true)
+if _, err := ctx.Render(src, 480, 360, true); err != nil {
+    panic(err)
+}
 src.DetachSink()
 
 stats := backend.Stats() // frames, triangles, lines, points, meshes, texts, scissors
@@ -249,7 +253,7 @@ type Sink interface {
 	Image(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int)
 	Text(x, y float32, text string, size float32, rgba [4]float32)
 	Mesh(vtx []MeshVertex, idx []uint32, tex int, flags int, ox, oy float32)
-	EndFrame()
+	EndFrame() error
 }
 ```
 
@@ -299,7 +303,9 @@ snapshot, `Reset` clears the capture, and `Replay` sends commands to a
 src := gpu.NewRaster(320, 200)
 capture := gpu.NewCommandBuffer()
 src.AttachSink(capture)
-ctx.Render(src, 320, 200, true)
+if _, err := ctx.Render(src, 320, 200, true); err != nil {
+    panic(err)
+}
 src.DetachSink()
 
 dst := gpu.NewRaster(320, 200)
@@ -332,7 +338,7 @@ through the candidates.
 Native hosts attach the automatic plan on their own. `SetGPU(false)` forces one
 window to software, and `SetGPU(true)` re-arms the automatic plan unless a
 renderer was forced. The X11 and Wayland windows expose `SetRenderer`,
-`RendererName`, `GPU` and `GPUErr`; `host` exposes `SetRenderer`,
+`RendererName` and `GPU`; `host` exposes `SetRenderer`,
 `RendererName`, `RendererCandidates` and `Selected`. `host.SetRenderer`
 validates against the current host up front and returns
 `selection.ErrRendererUnavailable`, `selection.ErrRendererUnsupported` or
@@ -361,8 +367,9 @@ candidate or fall back to software.
 
 `host.RendererName()` and `host.RendererCandidates()` are shortcuts for the
 resolved host. A `rasm.HostWindow` reports what actually attached with
-`win.RendererName()` and `win.GPUErr()`; `GPUErr` is the last
-attach or present failure before the fallback. On Linux, `RASM_HOST_DEBUG=1`
+`win.RendererName()`. Check the error returned by `RenderNow` or install
+[`ctx.OnRenderError`](/guide/hosts#handling-frame-failures) for automatic fallback.
+On Linux, `RASM_HOST_DEBUG=1`
 prints the host and mode when the window factory resolves the host, while
 `RASM_X11_DEBUG`/`RASM_WAYLAND_DEBUG` include presenter diagnostics.
 
@@ -382,7 +389,9 @@ trace. It is backend-seam proof and a debugging tool, not a renderer.
 ```go
 rec := recording.New()
 r.AttachSink(rec.Sink())
-ctx.Render(r, 480, 360, true)
+if _, err := ctx.Render(r, 480, 360, true); err != nil {
+    panic(err)
+}
 
 ops := rec.Ops() // []recording.Op, deep-copied
 rec.Reset()
@@ -411,7 +420,9 @@ defer b.Close()
 src := gpu.NewRaster(480, 360)
 src.SetFont(rasm.FontFamily(), 0)
 src.AttachSink(b.Sink())
-ctx.Render(src, 480, 360, true)
+if _, err := ctx.Render(src, 480, 360, true); err != nil {
+    panic(err)
+}
 ```
 
 `webgl.NewWithConfig(webgl.Config{...})` and `webgl.NewFromElement(el)` are the
@@ -423,7 +434,7 @@ so nothing else may resize that canvas.
 The browser host owns this path when the plan selects WebGL: it builds the
 backend with `webgl.NewFromElement(canvas)` and attaches its sink to the window
 raster. `RASM_GPU=software` or a failed attach leaves the host on the Canvas2D
-`ImageData` presenter, with the failure in `GPUErr`.
+`ImageData` presenter when automatic selection is enabled.
 
 Implemented callbacks: triangles in one interleaved buffer with premultiplied
 source-over blending, 1px line quads, 12..64-gon point fans, scissored clears,
@@ -461,7 +472,9 @@ defer b.Close()
 src := gpu.NewRaster(480, 360)
 src.SetFont(rasm.FontFamily(), 0)
 src.AttachSink(b.Sink())
-ctx.Render(src, 480, 360, true)
+if _, err := ctx.Render(src, 480, 360, true); err != nil {
+    panic(err)
+}
 
 frame := make([]uint32, 480*360)
 err = b.ReadFrame(frame) // top-down 0x00RRGGBB
@@ -518,7 +531,9 @@ defer b.Close()
 src := gpu.NewRaster(480, 360)
 src.SetFont(rasm.FontFamily(), 0)
 src.AttachSink(b.Sink())
-ctx.Render(src, 480, 360, true)
+if _, err := ctx.Render(src, 480, 360, true); err != nil {
+    panic(err)
+}
 
 frame := make([]uint32, 480*360)
 err = b.ReadFrame(frame)

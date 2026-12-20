@@ -53,7 +53,7 @@ func streamScene(r *Raster) {
 	r.RoundRect(360, 240, 100, 80, 12, [4]float32{0.9, 0.5, 0.1, 0.45})
 	// raw triangle lists: a tiled quad keeps the shared edge exact
 	streamSceneMeshes(r)
-	r.EndFrame()
+	_ = r.EndFrame()
 }
 
 func streamSceneWidgets(r *Raster) {
@@ -269,7 +269,7 @@ func TestRaster_AttachSink(t *testing.T) {
 			r.FillRect(20, 20, 80, 60, [4]float32{0.9, 0.2, 0.2, 0.5})
 			r.Circle(100, 80, 40, 0, [4]float32{0.2, 0.6, 0.9, 0.7})
 			r.RoundRect(60, 50, 90, 70, 12, [4]float32{0.1, 0.9, 0.3, 0.4})
-			r.EndFrame()
+			require.NoError(t, r.EndFrame())
 		}
 
 		cpu := NewRaster(W, H)
@@ -352,7 +352,11 @@ func TestRaster_AttachSink(t *testing.T) {
 			TextFunc: func(x, y float32, text string, size float32, rgba [4]float32) {
 				events = append(events, "text:"+text)
 			},
-			EndFrameFunc: func() { events = append(events, "end") },
+			EndFrameFunc: func() error {
+				events = append(events, "end")
+
+				return nil
+			},
 		})
 		require.True(t, r.SinkAttached())
 
@@ -367,7 +371,7 @@ func TestRaster_AttachSink(t *testing.T) {
 		r.DrawText(5, 30, "hi", 12, [4]float32{1, 1, 1, 1})
 
 		r.SetClip(0, 0, 0, 0)
-		r.EndFrame()
+		require.NoError(t, r.EndFrame())
 		r.DetachSink()
 
 		require.False(t, r.SinkAttached())
@@ -424,7 +428,7 @@ func TestRaster_AttachSink(t *testing.T) {
 		r.DrawImage(10, 10, 20, 20, &pm, nil, 1, 0)
 		r.Mesh([]MeshVertex{{0, 0, 0, 0, 0xFFFFFFFF}, {8, 0, 0, 0, 0xFFFFFFFF}, {0, 8, 0, 0, 0xFFFFFFFF}},
 			[]uint16{0, 1, 2}, 0, 0, nil, 10, 10)
-		r.EndFrame()
+		require.NoError(t, r.EndFrame())
 
 		require.Greater(t, tris, 100)
 		require.Equal(t, 1, lines)
@@ -455,7 +459,7 @@ func TestRaster_AttachSink(t *testing.T) {
 		r.BeginFrame(64, 64)
 		r.SetFont("Test, Sans", FontBold)
 		r.DrawImage(4, 4, 32, 32, pm, nil, 0.75, ImageNearest)
-		r.EndFrame()
+		require.NoError(t, r.EndFrame())
 		r.DetachSink()
 
 		require.Equal(t, "Test, Sans", gotFont)
@@ -495,7 +499,7 @@ func TestRaster_AttachSink(t *testing.T) {
 		r.DrawImage(0, 0, 10, 10, &Pixmap{W: 1, H: 1, PX: []uint32{0xFFFFFFFF}}, nil, 1, 0)
 		r.Mesh([]MeshVertex{{0, 0, 0, 0, 0xFFFFFFFF}, {8, 0, 0, 0, 0xFFFFFFFF}, {0, 8, 0, 0, 0xFFFFFFFF}},
 			[]uint16{0, 1, 2}, 0, 0, nil, 0, 0)
-		r.EndFrame()
+		require.NoError(t, r.EndFrame())
 		r.DetachSink()
 
 		require.Zero(t, tris, "no triangle batch may leak through an empty clip")
@@ -529,7 +533,7 @@ func approxScene(r *Raster) {
 	r.BoxShadow([4]float32{390, 20, 80, 60}, 12, 0, [4]float32{0.9, 0.2, 0.2, 0.8},
 		[4]float32{396, 26, 68, 48}, 6)
 	r.Sphere(80, 220, 30, [3]float32{-0.5, 0.6, 0.8}, [4]float32{0.6, 0.4, 0.2, 1})
-	r.EndFrame()
+	_ = r.EndFrame()
 }
 
 func TestRaster_DetachSink(t *testing.T) {

@@ -124,7 +124,8 @@ func TestOpenMenu(t *testing.T) {
 		}, "", "", 40, 40)
 		ctx.Layout()
 		r := gpu.NewRaster(400, 300)
-		ctx.Render(r, 400, 300, true)
+		_, drawErr := ctx.Render(r, 400, 300, true)
+		require.NoError(t, drawErr)
 
 		row := MenuRowRect(menu, 1)
 		x, y := row.Xmin+4, row.Ymin+row.H()/2
@@ -132,7 +133,8 @@ func TestOpenMenu(t *testing.T) {
 		menu.Hot = 1
 		rasm.Invalidate(menu)
 		ctx.FullDirty = true
-		ctx.Render(r, 400, 300, true)
+		_, drawErr = ctx.Render(r, 400, 300, true)
+		require.NoError(t, drawErr)
 		require.NotEqual(t, before, menutest.Pixel(r, x, y), "the hovered row is filled")
 	})
 
@@ -273,7 +275,8 @@ func TestMenu_Wheel(t *testing.T) {
 
 	x, y := m.X+m.W/2, m.Y+m.H/2
 	require.Equal(t, 1, ctx.Wheel(x, y, -100, 0))
-	ctx.Render(gpu.NewRaster(400, 300), 400, 300, true)
+	_, drawErr := ctx.Render(gpu.NewRaster(400, 300), 400, 300, true)
+	require.NoError(t, drawErr)
 	require.Equal(t, -1, menuRowAt(m, m.Y+menuPad(m)+1))
 	last := m.RowRect(39)
 	require.LessOrEqual(t, last.Ymax, ctx.WinH)
@@ -299,7 +302,8 @@ func TestMenu_Placement(t *testing.T) {
 			10,
 		)
 		ctx.Key("target", "t", 0)
-		ctx.Render(gpu.NewRaster(400, 300), 400, 300, true)
+		_, drawErr := ctx.Render(gpu.NewRaster(400, 300), 400, 300, true)
+		require.NoError(t, drawErr)
 		require.Equal(t, parent+" ▸ Target", m.RowText(0))
 		require.LessOrEqual(t, m.X+m.W, ctx.WinW)
 	})

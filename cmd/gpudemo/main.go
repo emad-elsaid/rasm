@@ -36,7 +36,9 @@ func buildScene() demoscene.Scene {
 
 func renderCPU(r *gpu.Raster, root *column.Column) {
 	ctx := rasm.NewContext(root)
-	ctx.Render(r, W, H, true)
+	if _, err := ctx.Render(r, W, H, true); err != nil {
+		log.Fatal(err)
+	}
 }
 
 func renderStream(root *column.Column, src, dst *gpu.Raster) *software.Backend {
@@ -45,7 +47,9 @@ func renderStream(root *column.Column, src, dst *gpu.Raster) *software.Backend {
 	dst.SetAlpha(src.Alpha())
 	src.AttachSink(ss.Sink())
 	ctx := rasm.NewContext(root)
-	ctx.Render(src, W, H, true)
+	if _, err := ctx.Render(src, W, H, true); err != nil {
+		log.Fatal(err)
+	}
 	src.DetachSink()
 
 	return ss
@@ -249,12 +253,12 @@ func showFrame(dst *gpu.Raster, timeout time.Duration) {
 	defer win.Free()
 	win.Show()
 	copy(win.Raster().Pixels(), dst.Pixels())
-	win.RenderNow()
+	if err := win.RenderNow(); err != nil {
+		log.Print(err)
+	}
 	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), W, H, win.Frames())
-	if timeout > 0 {
-		win.RunFor(timeout)
-	} else {
-		win.Run()
+	if err := win.RunFor(timeout); err != nil {
+		log.Print(err)
 	}
 	same := 0
 

@@ -8,6 +8,7 @@
 package wasm
 
 import (
+	"errors"
 	"fmt"
 	"syscall/js"
 
@@ -76,6 +77,13 @@ func replaceCanvas(old js.Value) (js.Value, js.Value) {
 		return old, js.Value{}
 	}
 	canvas := doc.Call("createElement", "canvas")
+	if !canvas.Truthy() {
+		return old, js.Value{}
+	}
+	g2d := canvas.Call("getContext", "2d")
+	if !g2d.Truthy() {
+		return old, js.Value{}
+	}
 	if id := old.Get("id"); id.Truthy() {
 		canvas.Set("id", id)
 	}
@@ -99,9 +107,11 @@ func replaceCanvas(old js.Value) (js.Value, js.Value) {
 		parent.Call("replaceChild", canvas, old)
 	} else if body := doc.Get("body"); body.Truthy() {
 		body.Call("appendChild", canvas)
+	} else {
+		return old, js.Value{}
 	}
 
-	return canvas, canvas.Call("getContext", "2d")
+	return canvas, g2d
 }
 
 // dropGPU releases the WebGL backend and returns the raster to software.
@@ -126,14 +136,6 @@ func (w *Window) GPU() bool {
 	return w.gpuBack != nil
 }
 
-// GPUErr is the last WebGL attach failure, if any.
-func (w *Window) GPUErr() error {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-
-	return w.gpuErr
-}
-
 // RendererName is the attached renderer, or software.
 func (w *Window) RendererName() string {
 	if w.GPU() {
@@ -155,22 +157,21 @@ func (w *Window) contextLost() bool {
 }
 
 // fallbackSoftware swaps a lost WebGL canvas for a fresh 2D one and redraws.
-func (w *Window) fallbackSoftware() {
+func (w *Window) fallbackSoftware(cause error) error {
 	if w.isClosed() || w.gpuBack == nil {
-		return
+		return cause
 	}
 	w.dropGPU()
 	old := w.canvas
 	canvas, g2d := replaceCanvas(old)
-	w.mu.Lock()
-	w.gpuErr = lostCause(w.gpuErr)
-	w.mu.Unlock()
 	if !g2d.Truthy() || canvas.Equal(old) {
-		return
+		return errors.Join(cause, errors.New("wasm: cannot replace WebGL canvas with a 2d canvas"))
 	}
 	w.unbindCanvas()
 	w.canvas, w.g2d = canvas, g2d
 	w.dropImage()
 	w.bindCanvas()
 	w.requestFull()
+
+	return cause
 }

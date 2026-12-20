@@ -102,7 +102,7 @@ func (s *Session) Frame() *gpu.Raster {
 	s.steps = append(s.steps, Step{Kind: "frame"})
 	w, h := s.Ctx.WinW, s.Ctx.WinH
 	r := gpu.NewRaster(w, h)
-	s.Ctx.Render(r, w, h, true)
+	_, _ = s.Ctx.Render(r, w, h, true) // fresh software raster
 	s.Frames = append(s.Frames, r)
 
 	return r

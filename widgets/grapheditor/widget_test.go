@@ -27,7 +27,8 @@ func mount(t *testing.T, opt grapheditor.Opt) (*grapheditor.GraphEditor, *rasm.C
 	})
 	ctx := coretest.Bind(w)
 	t.Cleanup(ctx.Free)
-	ctx.Render(gpu.NewRaster(600, 300), 600, 300, true)
+	_, drawErr := ctx.Render(gpu.NewRaster(600, 300), 600, 300, true)
+	require.NoError(t, drawErr)
 
 	return w, ctx
 }
@@ -62,7 +63,8 @@ func TestGraphEditor_Drag(t *testing.T) {
 			ctx.Motion(tx, ty, 0)
 			ctx.Release(tx, ty, 0)
 			ctx.Motion(x, y, 0)
-			ctx.Render(gpu.NewRaster(600, 300), 600, 300, true)
+			_, drawErr := ctx.Render(gpu.NewRaster(600, 300), 600, 300, true)
+			require.NoError(t, drawErr)
 			require.Equal(t, tc.index, w.Selected())
 			require.Equal(t, []grapheditor.Keyframe{tc.want}, changes)
 			require.Equal(t, tc.want, w.Keys()[tc.index])

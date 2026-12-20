@@ -46,39 +46,44 @@ func (w *Window) Quit() {
 }
 
 // Run dispatches Android events until Quit or Close.
-func (w *Window) Run() {
-	w.RunFor(0)
+func (w *Window) Run() error {
+	return w.RunFor(0)
 }
 
 // RunFor dispatches events for at most d, or indefinitely for nonpositive d.
-func (w *Window) RunFor(d time.Duration) {
+func (w *Window) RunFor(d time.Duration) error {
 	if w.running || !w.IsOpen() {
-		return
+		return nil
 	}
 	w.running = true
+	defer func() {
+		w.running = false
+	}()
 	w.quit.Store(false)
 	if d > 0 {
 		defer w.After(d, w.Quit).Stop()
 	}
 
 	for !w.quit.Load() && w.IsOpen() {
-		w.tick()
+		if err := w.tick(); err != nil {
+			return err
+		}
 		if w.quit.Load() || !w.IsOpen() {
 			break
 		}
 		fd := []unix.PollFd{{Fd: events[0], Events: unix.POLLIN}}
 		if _, err := unix.Poll(fd, w.timeout()); err != nil && err != unix.EINTR {
-			w.lastErr = err
-			break
+			return err
 		}
 	}
-	w.running = false
+
+	return nil
 }
 
 // Pump dispatches a nonblocking event batch and reports whether the window is open.
 func (w *Window) Pump() int {
 	if !w.running && w.IsOpen() {
-		w.tick()
+		w.ctx.ReportRenderError(w.tick())
 	}
 	if w.IsOpen() {
 		return 1
@@ -103,14 +108,14 @@ func (w *Window) timeout() int {
 	return timeout
 }
 
-func (w *Window) tick() {
+func (w *Window) tick() error {
 	var buf [4096]byte
 	n, err := unix.Read(int(events[0]), buf[:])
 	if err != nil && err != unix.EAGAIN && err != unix.EINTR {
-		w.lastErr = err
-		w.Quit()
-
-		return
+		return err
+	}
+	if err == nil && n == 0 {
+		return errors.New("android: event pipe closed")
 	}
 
 	for i := 0; i+32 <= n && w.IsOpen() && !w.quit.Load(); i += 32 {
@@ -118,23 +123,30 @@ func (w *Window) tick() {
 		w.dispatch(u(buf[i:]), u(buf[i+8:]), u(buf[i+16:]), u(buf[i+24:]))
 	}
 	if !w.IsOpen() {
-		return
+		return nil
 	}
 	if overflow.Load() && n == len(buf) {
-		notify(events[1], make([]byte, 32))
+		if err := signal(events[1], make([]byte, 32)); err != nil {
+			return err
+		}
 	} else if overflow.Swap(false) {
 		w.cancelTouches()
 		w.focus(resumed.Load())
-		w.dispatch(7, extent.Load(), 0, 0)
-		w.lastErr = errors.New("android: event pipe overflow")
+		w.setExtent(extent.Load())
+		w.ctx.ReportRenderError(errors.New("android: event pipe overflow"))
 	}
 
 	pending := w.timers
 
 	w.timers = nil
-	for _, t := range pending {
-		if !w.IsOpen() || w.quit.Load() {
-			return
+	for i, t := range pending {
+		if !w.IsOpen() {
+			return nil
+		}
+		if w.quit.Load() {
+			w.timers = append(w.timers, pending[i:]...)
+
+			return nil
 		}
 		if t.fn == nil {
 			continue
@@ -145,7 +157,8 @@ func (w *Window) tick() {
 			t.fn()
 		}
 	}
-	w.draw()
+
+	return w.draw()
 }
 
 func (w *Window) dispatch(kind, a, b, c uint64) {
@@ -159,15 +172,13 @@ func (w *Window) dispatch(kind, a, b, c uint64) {
 			w.insets = image.Rectangle{}
 		}
 	case 3, 7:
-		w.screen = image.Rect(0, 0, int(uint32(a)), int(a>>32))
-		w.layout()
+		w.setExtent(a)
 	case 5:
 		w.cancelTouches()
 		w.screen = image.Rectangle{}
 		w.layout()
 	case 6:
 		w.frames++
-		w.lastErr = nil
 	case 8:
 		w.content = image.Rect(int(int32(b)), int(int32(b>>32)), int(int32(c)), int(int32(c>>32)))
 		w.layout()
@@ -176,7 +187,7 @@ func (w *Window) dispatch(kind, a, b, c uint64) {
 	case 10:
 		w.key(a, b)
 	case 11:
-		w.lastErr = errors.New("android: surface unavailable")
+		w.retrySurface()
 	case 12:
 		if a > 0 && a < 0xfffe {
 			w.ctx.SetScale(float32(a) / 160)
@@ -192,6 +203,21 @@ func (w *Window) dispatch(kind, a, b, c uint64) {
 	if kind <= 6 {
 		trace([...]string{"", "resume", "pause", "surface", "destroy", "lost", "posted"}[kind])
 	}
+}
+
+func (w *Window) retrySurface() {
+	if w.retrying {
+		return
+	}
+	w.full = true
+	w.retrying = true
+	w.After(50*time.Millisecond, func() { w.retrying = false })
+	w.ctx.ReportRenderError(errors.New("android: surface unavailable"))
+}
+
+func (w *Window) setExtent(a uint64) {
+	w.screen = image.Rect(0, 0, int(uint32(a)), int(a>>32))
+	w.layout()
 }
 
 func (w *Window) focus(active bool) {

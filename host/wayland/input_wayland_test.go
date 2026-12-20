@@ -83,7 +83,7 @@ func newInputWindow(t *testing.T) (*Window, *inputRecorder) {
 	require.NoError(t, err)
 	t.Cleanup(win.Free)
 	win.Show()
-	win.RenderNow()
+	require.NoError(t, win.RenderNow())
 	// the frame's layout is the one the pointer hits
 	n.X, n.Y, n.W, n.H = 0, 0, 64, 64
 	ctx.Focus = n

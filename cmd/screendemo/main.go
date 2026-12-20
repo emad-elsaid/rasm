@@ -161,7 +161,9 @@ func run(timeout time.Duration, dump string) int {
 	}
 	defer win.Free()
 	win.Show()
-	win.RenderNow()
+	if err := win.RenderNow(); err != nil {
+		log.Print(err)
+	}
 	divider := rectOf(s.right).Xmin - 2
 	pixelsOK := s.checkPixels(win, divider)
 	dragOK := s.checkDrag(win, ctx, divider)
@@ -180,7 +182,9 @@ func run(timeout time.Duration, dump string) int {
 	}
 	if timeout > 0 {
 		fmt.Println("window open: capture with 'import -window', timeout", timeout)
-		win.RunFor(timeout)
+		if err := win.RunFor(timeout); err != nil {
+			log.Print(err)
+		}
 	}
 
 	return 0
@@ -225,7 +229,9 @@ func (s *scene) checkDrag(win rasm.HostWindow, ctx *rasm.Context, divider int) b
 	ctx.Press(divider, winY, 0)
 	ctx.Motion(divider+70, winY, 0)
 	ctx.Release(divider+70, winY, 0)
-	win.RenderNow()
+	if err := win.RenderNow(); err != nil {
+		log.Print(err)
+	}
 
 	left1 := rectOf(s.left)
 	moved := left1.W() > left0.W()
@@ -240,7 +246,9 @@ func (s *scene) checkDrag(win rasm.HostWindow, ctx *rasm.Context, divider int) b
 	ctx.Press(divider+70, winY, 0)
 	ctx.Motion(divider, winY, 0)
 	ctx.Release(divider, winY, 0)
-	win.RenderNow()
+	if err := win.RenderNow(); err != nil {
+		log.Print(err)
+	}
 	back := rectOf(s.left) == left0
 	fmt.Printf("edge back: left=%v restored=%v\n", rectOf(s.left), back)
 
@@ -252,13 +260,17 @@ func (s *scene) checkMaximize(win rasm.HostWindow, ctx *rasm.Context, divider in
 	winY := H / 2
 	ctx.Motion(divider+40, winY, 0)
 	ctx.Key("", "space", rasm.Ctrl)
-	win.RenderNow()
+	if err := win.RenderNow(); err != nil {
+		log.Print(err)
+	}
 	maximized := !s.left.Visible() && rectOf(s.right) == rasm.R(0, 0, W, H)
 	fmt.Printf("maximize: right=%v leftvisible=%v pass=%v\n", rectOf(s.right),
 		s.left.Visible(), maximized)
 
 	ctx.Key("", "space", rasm.Ctrl)
-	win.RenderNow()
+	if err := win.RenderNow(); err != nil {
+		log.Print(err)
+	}
 	restored := s.left.Visible() && rectOf(s.left) == left0
 	fmt.Printf("restore: left=%v pass=%v\n", rectOf(s.left), restored)
 

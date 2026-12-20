@@ -4,12 +4,10 @@
 package wasm
 
 import (
-	"errors"
 	"fmt"
 )
 
-// attachOutcome decides after a failed WebGL attach: an explicit request is
-// an error, auto falls back to software and keeps the cause for GPUErr.
+// attachOutcome separates recoverable auto fallback from explicit renderer failure.
 func attachOutcome(explicit bool, attachErr error) (fallback, fatal error) {
 	if attachErr == nil {
 		return nil, nil
@@ -31,15 +29,4 @@ func canvasReplaceErr(created bool) error {
 	return fmt.Errorf(
 		"wasm: the page's canvas is locked to WebGL and cannot be replaced; request the software renderer",
 	)
-}
-
-var errContextLost = errors.New("webgl: context lost")
-
-// lostCause keeps an earlier GPU error and otherwise records the context loss.
-func lostCause(prev error) error {
-	if prev != nil {
-		return prev
-	}
-
-	return errContextLost
 }

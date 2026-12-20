@@ -18,7 +18,7 @@
 //	src := gpu.NewRaster(w, h) // the stream source, never rasterized
 //	src.SetFont(family, 0)
 //	src.AttachSink(b.Sink())
-//	ctx.Render(src, w, h, true) // BeginFrame .. EndFrame reach the GPU
+//	if _, err := ctx.Render(src, w, h, true); err != nil { log.Fatal(err) }
 //
 // The backend owns the canvas backing size: BeginFrame sets canvas.width
 // and canvas.height to the frame size and the viewport to match, so the

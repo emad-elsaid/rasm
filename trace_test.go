@@ -22,7 +22,8 @@ func TestTrace_Enter(t *testing.T) {
 			phases = append(phases, p)
 		}
 	}}
-	ctx.Render(r, 180, 60, true)
+	_, drawErr := ctx.Render(r, 180, 60, true)
+	require.NoError(t, drawErr)
 	require.Equal(
 		t,
 		[]rasm.Phase{
@@ -36,11 +37,15 @@ func TestTrace_Enter(t *testing.T) {
 		phases,
 	)
 	phases = nil
-	require.Zero(t, ctx.Render(r, 180, 60, false))
+	regions, renderErr := ctx.Render(r, 180, 60, false)
+	require.NoError(t, renderErr)
+	require.Zero(t, regions)
 	require.Equal(t, []rasm.Phase{rasm.PhaseFrame}, phases)
 	areas := 0
 	ctx.Trace.Region = func(r rasm.Rect) { areas += r.W() * r.H() }
 	ctx.DirtyRect(rasm.R(12, 12, 8, 8))
-	require.Equal(t, 1, ctx.Render(r, 180, 60, false))
+	regions, renderErr = ctx.Render(r, 180, 60, false)
+	require.NoError(t, renderErr)
+	require.Equal(t, 1, regions)
 	require.Equal(t, 64, areas)
 }

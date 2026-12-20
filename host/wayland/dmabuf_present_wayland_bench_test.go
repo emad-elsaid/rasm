@@ -31,7 +31,6 @@ func BenchmarkWaylandPresent(b *testing.B) {
 			b.ResetTimer()
 			wall, cpu, render := s.measureFrames(b, b.N)
 			b.StopTimer()
-			require.NoError(b, s.win.GPUErr())
 			require.Equal(b, tc.mode == "zero-copy", s.win.GPUZeroCopy())
 			b.ReportMetric(float64(b.N)/wall.Seconds(), "frames/s")
 			b.ReportMetric(float64(cpu)/float64(b.N), "cpu-ns/frame")
@@ -65,7 +64,9 @@ func (s *zcScene) measureFrames(t testing.TB, frames int) (wall, cpu, render tim
 		s.change()
 		before := s.win.Frames()
 		t0 := time.Now()
-		s.win.RenderNow()
+		if err := s.win.RenderNow(); err != nil {
+			t.Fatal(err)
+		}
 		if s.win.Frames() > before {
 			now := time.Now()
 			render += now.Sub(t0)

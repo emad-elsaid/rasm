@@ -46,7 +46,8 @@ func TestOpenPalette(t *testing.T) {
 	})
 	m := rasm.As[*Menu](ctx.Popup(0))
 	require.NotNil(t, m)
-	ctx.Render(gpu.NewRaster(640, 480), 640, 480, true)
+	_, drawErr := ctx.Render(gpu.NewRaster(640, 480), 640, 480, true)
+	require.NoError(t, drawErr)
 	require.Equal(t, 3, m.RowCount())
 	require.Equal(t, 1, m.Hot)
 	ctx.Key("open", "", 0)
@@ -77,8 +78,8 @@ func TestMenuShow(t *testing.T) {
 	require.Equal(t, "-", MenuRowText(menu, 1))
 
 	// lay the popup out before clicking its first row
-	r := ctx.Render(gpu.NewRaster(320, 240), 320, 240, true)
-	_ = r
+	_, err := ctx.Render(gpu.NewRaster(320, 240), 320, 240, true)
+	require.NoError(t, err)
 	row := MenuRowRect(menu, 0)
 	ctx.Press(row.Xmin+4, row.Ymin+row.H()/2, 0)
 	ctx.Release(row.Xmin+4, row.Ymin+row.H()/2, 0)

@@ -227,7 +227,7 @@ func TestPrepareText(t *testing.T) {
 		r.SetFont("tofu-test", 0)
 		r.BeginFrame(40, 24)
 		r.DrawText(4, 16, "中", 16, [4]float32{1, 1, 1, 1})
-		r.EndFrame()
+		require.NoError(t, r.EndFrame())
 		ink := 0
 
 		for _, p := range r.Pixels() {

@@ -8,6 +8,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"log"
 	"math"
 	"os"
 	"path/filepath"
@@ -153,7 +154,9 @@ func showBrowser(timeout time.Duration, dump, dir string, sample bool) int {
 	}
 	defer win.Free()
 	win.Show()
-	win.RenderNow()
+	if err := win.RenderNow(); err != nil {
+		log.Print(err)
+	}
 
 	list := fb.List()
 	if list == nil {
@@ -163,7 +166,9 @@ func showBrowser(timeout time.Duration, dump, dir string, sample bool) int {
 	}
 	if sample {
 		selectSample(ctx, list)
-		win.RenderNow()
+		if err := win.RenderNow(); err != nil {
+			log.Print(err)
+		}
 	}
 	r := win.Raster()
 	status := checkBrowser(win, fb, list, dir, sample)

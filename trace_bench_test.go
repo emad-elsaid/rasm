@@ -91,7 +91,7 @@ func benchFrames(b *testing.B, root rasm.Widget, step func(*rasm.Context, int)) 
 	ctx := coretest.Bind(root)
 	defer ctx.Free()
 	r := gpu.NewRaster(480, 360)
-	ctx.Render(r, 480, 360, true)
+	_, _ = ctx.Render(r, 480, 360, true)
 	var layouts, draws, pixels int64
 	ctx.Trace = &rasm.Trace{
 		Phase: func(p rasm.Phase, begin bool) {
@@ -111,7 +111,7 @@ func benchFrames(b *testing.B, root rasm.Widget, step func(*rasm.Context, int)) 
 		if step != nil {
 			step(ctx, j)
 		}
-		ctx.Render(r, 480, 360, false)
+		_, _ = ctx.Render(r, 480, 360, false)
 		samples[j%len(samples)] = time.Since(start)
 		j++
 	}
@@ -128,7 +128,7 @@ func benchFrames(b *testing.B, root rasm.Widget, step func(*rasm.Context, int)) 
 	if step != nil {
 		step(ctx, j)
 	}
-	ctx.Render(r, 480, 360, false)
+	_, _ = ctx.Render(r, 480, 360, false)
 	r.DetachSink()
 	var count int
 

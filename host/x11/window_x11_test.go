@@ -6,6 +6,7 @@ package x11
 
 import (
 	"encoding/binary"
+	"errors"
 	"math"
 	"os"
 	"testing"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
 	"github.com/emad-elsaid/rasm/host/selection"
 
 	"github.com/emad-elsaid/rasm"
@@ -230,7 +232,7 @@ func TestNewWindow(t *testing.T) {
 			require.NotNil(t, win)
 			defer win.Free()
 
-			win.RenderNow()
+			require.NoError(t, win.RenderNow())
 			require.Equal(t, 1, win.Frames())
 			win.Pump()
 			require.Equal(t, 1, win.Frames())
@@ -248,12 +250,12 @@ func TestNewWindow(t *testing.T) {
 
 			win.Show()
 			win.Quit()
-			win.RunFor(10 * time.Millisecond)
-			win.RunFor(10 * time.Millisecond)
+			require.NoError(t, win.RunFor(10*time.Millisecond))
+			require.NoError(t, win.RunFor(10*time.Millisecond))
 			require.True(t, win.IsOpen())
 
 			require.False(t, win.GPU())
-			win.SetGPU(true)
+			require.NoError(t, win.SetGPU(true))
 			require.False(t, win.GPU()) // software presents; the request is only stored
 
 			win.Close()
@@ -284,17 +286,16 @@ func TestNewWindow(t *testing.T) {
 			a, b := mk("race a"), mk("race b")
 			defer a.Free()
 			defer b.Free()
-			done := make(chan struct{}, 2)
+			done := make(chan error, 2)
 			go func() {
-				a.RunFor(50 * time.Millisecond)
-				done <- struct{}{}
+				done <- a.RunFor(50 * time.Millisecond)
 			}()
 			go func() {
-				b.RunFor(50 * time.Millisecond)
-				done <- struct{}{}
+				done <- b.RunFor(50 * time.Millisecond)
 			}()
-			<-done
-			<-done
+			first, second := <-done, <-done
+			require.NoError(t, first)
+			require.NoError(t, second)
 		})
 	}
 
@@ -398,14 +399,14 @@ func TestWindow_Run(t *testing.T) {
 	}
 	SetKeepAlive(true)
 	SetStopCheck(func() bool { return true })
-	done := make(chan struct{})
+	done := make(chan error, 1)
 	go func() {
-		w.Run()
-		close(done)
+		done <- w.Run()
 	}()
 	Wake() // a turn, then the stop check
 	select {
-	case <-done:
+	case err := <-done:
+		require.NoError(t, err)
 	case <-time.After(2 * time.Second):
 		t.Fatal("keep-alive Run did not stop")
 	}
@@ -481,13 +482,13 @@ func waitViewable(t *testing.T, w *Window) {
 
 func TestWindow_RenderIfPending(t *testing.T) {
 	w := &Window{renderPending: true, full: true, frameDue: time.Now().Add(time.Minute)}
-	w.renderIfPending()
+	require.NoError(t, w.renderIfPending())
 	require.True(t, w.renderPending, "a frame before its due time stays pending")
 
 	w.mu.Lock()
 	w.frameDue = time.Now().Add(-time.Millisecond)
 	w.mu.Unlock()
-	w.renderIfPending()
+	require.NoError(t, w.renderIfPending())
 	require.False(t, w.renderPending, "a due frame renders (xid 0 returns early)")
 }
 
@@ -526,8 +527,37 @@ func TestWindow_RequestFrame(t *testing.T) {
 
 func TestWindow_Render(t *testing.T) {
 	w := &Window{wantFrame: true}
-	w.render(true) // xid 0 returns before drawing
+	require.NoError(t, w.render(true, false))
 	require.True(t, w.wantFrame, "without on_frame the request stays, as the C")
+
+	for _, mode := range []string{"manual", "loop"} {
+		t.Run(mode+" submission failure", func(t *testing.T) {
+			ctx := rasm.NewContext(column.New(column.Opt{}))
+			defer ctx.Free()
+			var reported []error
+			ctx.OnRenderError = func(err error) { reported = append(reported, err) }
+			failure := errors.New("submission failed")
+			r := gpu.NewRaster(16, 16)
+			r.AttachSink(&gpu.FuncSink{EndFrameFunc: func() error { return failure }})
+			win := &Window{
+				ctx: ctx, xid: 1, w: 16, h: 16, raster: r, renderPending: true,
+				gpuWanted: true, glXid: 1, vkBack: &vulkan.Backend{},
+			}
+			if mode == "manual" {
+				require.ErrorIs(t, win.RenderNow(), failure)
+				require.Empty(t, reported)
+			} else {
+				require.NoError(t, win.renderIfPending())
+				require.Len(t, reported, 1)
+				require.ErrorIs(t, reported[0], failure)
+			}
+			require.False(t, win.GPU())
+			require.False(t, r.SinkAttached())
+			require.True(t, win.renderPending)
+			require.True(t, win.full)
+			require.Zero(t, win.Frames())
+		})
+	}
 }
 
 type touchbot struct {
@@ -605,12 +635,11 @@ func TestWindow_GPU(t *testing.T) {
 		t.Setenv(gpuEnv, "")
 		r := gpu.NewRaster(16, 16)
 		w := &Window{xid: 1, depth: 24, w: 16, h: 16, raster: r, gpuWanted: true}
-		w.syncGPU()
+		require.NoError(t, w.syncGPU())
 
 		require.Nil(t, w.glBack)
 		require.Nil(t, w.vkBack)
 		require.False(t, w.GPU())
-		require.NoError(t, w.GPUErr())
 		require.False(t, w.gpuWanted, "no GPU is selected")
 		require.False(t, r.SinkAttached(), "the raster keeps drawing pixels")
 	})
@@ -624,9 +653,10 @@ func TestWindow_GPU(t *testing.T) {
 		require.Nil(t, w.glBack)
 		require.False(t, r.SinkAttached())
 
-		// the loop records the failure and stops asking for GL
-		w.syncGPU()
-		require.Error(t, w.GPUErr())
+		w.renderPending = true
+		require.ErrorIs(t, w.RunFor(time.Second), selection.ErrRendererUnavailable)
+		require.True(t, w.full)
+		require.True(t, w.renderPending)
 		require.False(t, w.gpuWanted)
 		require.False(t, w.GPU())
 		require.False(t, r.SinkAttached())
@@ -648,8 +678,12 @@ func TestWindow_SetGPU(t *testing.T) {
 	t.Setenv("DISPLAY", "")
 	t.Setenv(gpuEnv, "")
 	w := &Window{gpuWanted: true, gpuAPI: selection.Auto}
-	w.SetGPU(false)
+	require.NoError(t, w.SetGPU(false))
 	require.False(t, w.gpuWanted)
 	require.Equal(t, selection.Software, w.gpuAPI)
 	require.Equal(t, selection.Software, w.RendererName())
+
+	t.Setenv(gpuEnv, "invalid")
+	require.ErrorIs(t, w.SetGPU(true), selection.ErrUnknownRenderer)
+	require.False(t, w.gpuWanted)
 }

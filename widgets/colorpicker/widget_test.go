@@ -203,7 +203,8 @@ func TestColorPicker_SetHSV(t *testing.T) {
 		p.SetHSV(1.0/3, 0.5, 0.5)
 
 		r := gpu.NewRaster(ctx.WinW, ctx.WinH)
-		ctx.Render(r, ctx.WinW, ctx.WinH, true)
+		_, drawErr := ctx.Render(r, ctx.WinW, ctx.WinH, true)
+		require.NoError(t, drawErr)
 
 		a := p.Square
 		tl := pixel(r, a.X+2, a.Y+2)
@@ -332,7 +333,8 @@ func TestColorPicker_HSV(t *testing.T) {
 		p.SetHSV(0, 1, 0.5)
 
 		r := gpu.NewRaster(ctx.WinW, ctx.WinH)
-		ctx.Render(r, ctx.WinW, ctx.WinH, true)
+		_, drawErr := ctx.Render(r, ctx.WinW, ctx.WinH, true)
+		require.NoError(t, drawErr)
 
 		area := p.Circle
 		cx, cy, rad := float32(area.X+area.W/2), float32(area.Y+area.H/2), float32(area.W/2-1)
@@ -374,7 +376,8 @@ func TestColorPicker_Sample(t *testing.T) {
 		r := gpu.NewRaster(ctx.WinW, ctx.WinH)
 		target := gpu.NewRaster(ctx.WinW, ctx.WinH)
 		r.AttachSink(gpu.NewSoftwareBackend(target).Sink())
-		ctx.Render(r, ctx.WinW, ctx.WinH, true)
+		_, drawErr := ctx.Render(r, ctx.WinW, ctx.WinH, true)
+		require.NoError(t, drawErr)
 
 		d := p.Dropper
 		x, y := d.X+d.W/2, d.Y+d.H/2
@@ -396,7 +399,8 @@ func TestColorPicker_Sample(t *testing.T) {
 	p := openPicker(t, ctx, sw)
 
 	r := gpu.NewRaster(120, 80)
-	ctx.Render(r, 120, 80, true)
+	_, drawErr := ctx.Render(r, 120, 80, true)
+	require.NoError(t, drawErr)
 	r.FillRect(10, 10, 1, 1, [4]float32{0.2, 0.4, 0.8, 1})
 
 	p.Dropper.OnClick()

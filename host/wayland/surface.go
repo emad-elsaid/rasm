@@ -21,10 +21,12 @@ func (w *Window) Resize(width, height int) {
 }
 
 // Present presents the window's current damage.
-func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) {
+func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) error {
 	if r == nil || r == w.raster {
-		w.host.presentRaster(w, false)
+		return w.host.presentRaster(w, false)
 	}
+
+	return nil
 }
 
 var (

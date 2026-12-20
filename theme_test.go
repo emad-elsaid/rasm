@@ -37,7 +37,8 @@ func TestContext_SetTheme(t *testing.T) {
 	require.Equal(t, theme.LightTheme, *a.Theme, "a pinned context keeps its theme")
 
 	// rendering leaves the pinned theme on the context
-	a.Render(gpu.NewRaster(40, 20), 40, 20, true)
+	_, drawErr := a.Render(gpu.NewRaster(40, 20), 40, 20, true)
+	require.NoError(t, drawErr)
 	require.Equal(t, theme.LightTheme, *a.Theme)
 	require.True(t, a.SetTheme("dark"))
 	require.NoError(t, SetTheme("light"))

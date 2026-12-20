@@ -18,7 +18,7 @@ func TestNewSoftwareBackend(t *testing.T) {
 		r.BeginFrame(80, 80)
 		r.DrawImage(3.5, 4.25, 40.5, 33.75, pm, nil, 0.8, 0)
 		r.DrawImage(50, 50, 20, 20, pm, nil, 1, ImageNearest)
-		r.EndFrame()
+		require.NoError(t, r.EndFrame())
 	}
 
 	cpu := NewRaster(80, 80)
@@ -43,7 +43,7 @@ func TestSoftwareBackend_Sink(t *testing.T) {
 		s.ClearRect(3, 5, 24, 19, [4]float32{1, 0, 0, 1})
 		s.Scissor(4, 6, 2, 2)
 		s.ClearRect(0, 0, 9, 9, [4]float32{0, 1, 0, 1})
-		s.EndFrame()
+		require.NoError(t, s.EndFrame())
 		require.Equal(t, uint32(0xff), px(r, 27, 5))
 		require.Equal(t, uint32(0xff0000), px(r, 26, 5))
 		require.Equal(t, uint32(0xff0000), px(r, 3, 6))
@@ -56,7 +56,7 @@ func TestSoftwareBackend_Sink(t *testing.T) {
 		src.AttachSink(ss.Sink())
 		src.BeginFrame(32, 24)
 		src.FillRect(2, 2, 10, 10, [4]float32{1, 0, 0, 1})
-		src.EndFrame()
+		require.NoError(t, src.EndFrame())
 		src.DetachSink()
 		require.NotEmpty(t, dst.Damage())
 	})
@@ -65,14 +65,18 @@ func TestSoftwareBackend_Sink(t *testing.T) {
 		dst := NewRaster(40, 30)
 		var regions int
 		ss := NewSoftwareBackend(dst)
-		ss.Sink().(*FuncSink).EndFrameFunc = func() { regions++ }
+		ss.Sink().(*FuncSink).EndFrameFunc = func() error {
+			regions++
+
+			return nil
+		}
 
 		src := NewRaster(40, 30)
 		src.AttachSink(ss.Sink())
 		src.BeginFrame(40, 30)
 		src.SetAlpha(true)
 		src.Clear(0, 0, 40, 30)
-		src.EndFrameRegion(5, 5, 10, 10) // fullDamage from SetAlpha: must report the full frame
+		require.NoError(t, src.EndFrameRegion(5, 5, 10, 10)) // fullDamage from SetAlpha: must report the full frame
 
 		d := src.Damage()
 		require.Len(t, d, 1)
@@ -87,7 +91,7 @@ func TestSoftwareBackend_Sink(t *testing.T) {
 		src := NewRaster(20, 10)
 		src.AttachSink(ss.Sink())
 		src.BeginFrame(20, 10)
-		src.EndFrameRegion(3, 3, 0, 5) // An empty region reports the full frame.
+		require.NoError(t, src.EndFrameRegion(3, 3, 0, 5)) // An empty region reports the full frame.
 
 		d := src.Damage()
 		require.Len(t, d, 1)

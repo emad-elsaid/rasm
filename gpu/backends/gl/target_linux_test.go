@@ -42,7 +42,7 @@ func TestDevice_NewTarget(t *testing.T) {
 	retired := false
 	d.Retire(func() { retired = true })
 	require.False(t, retired)
-	r.EndFrame()
+	require.NoError(t, r.EndFrame())
 	require.True(t, retired)
 	pixels := make([]uint32, 64)
 	require.NoError(t, b.ReadFrame(pixels))
@@ -68,7 +68,7 @@ func TestDevice_OnClose(t *testing.T) {
 
 		return nil
 	}))
-	r.EndFrame()
+	require.NoError(t, r.EndFrame())
 	called := false
 	d.OnClose(func() {
 		require.NotZero(t, d.Handle())

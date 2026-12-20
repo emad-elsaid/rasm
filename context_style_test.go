@@ -3,6 +3,7 @@
 package rasm_test
 
 import (
+	"errors"
 	"slices"
 	"sync"
 	"testing"
@@ -47,6 +48,24 @@ func TestContext_ThemeSnapshot(t *testing.T) {
 }
 
 func TestContext_Render(t *testing.T) {
+	t.Run("RetryAfterSubmissionFailure", func(t *testing.T) {
+		ctx := rasm.NewContext(nil)
+		defer ctx.Free()
+		r := gpu.NewRaster(32, 24)
+		failure := errors.New("submission failed")
+		r.AttachSink(&gpu.FuncSink{EndFrameFunc: func() error { return failure }})
+		n, err := ctx.Render(r, 32, 24, true)
+		require.ErrorIs(t, err, failure)
+		require.Zero(t, n)
+		require.True(t, ctx.NeedsRender())
+
+		r.DetachSink()
+		n, err = ctx.Render(r, 32, 24, false)
+		require.NoError(t, err)
+		require.Equal(t, 1, n)
+		require.False(t, ctx.NeedsRender())
+	})
+
 	t.Run("ExternalPluginWidget", func(t *testing.T) {
 		n := newDot()
 		require.NotNil(t, n)
@@ -61,7 +80,8 @@ func TestContext_Render(t *testing.T) {
 		defer ctx.Free()
 
 		r := gpu.NewRaster(120, 80)
-		ctx.Render(r, 120, 80, true)
+		_, drawErr := ctx.Render(r, 120, 80, true)
+		require.NoError(t, drawErr)
 
 		require.Positive(t, n.W)
 		require.Positive(t, n.H)
@@ -84,8 +104,10 @@ func TestContext_Render(t *testing.T) {
 		b.SetScale(1)
 
 		aRaster, bRaster := gpu.NewRaster(180, 50), gpu.NewRaster(180, 50)
-		a.Render(aRaster, 180, 50, true)
-		b.Render(bRaster, 180, 50, true)
+		_, drawErr := a.Render(aRaster, 180, 50, true)
+		require.NoError(t, drawErr)
+		_, drawErr = b.Render(bRaster, 180, 50, true)
+		require.NoError(t, drawErr)
 
 		aWidth, aHeight := rasm.Natural(a.Root, a.RD)
 		bWidth, bHeight := rasm.Natural(b.Root, b.RD)
@@ -94,7 +116,8 @@ func TestContext_Render(t *testing.T) {
 
 		b.SetScale(2)
 		bRaster = gpu.NewRaster(180, 50)
-		b.Render(bRaster, 180, 50, true)
+		_, drawErr = b.Render(bRaster, 180, 50, true)
+		require.NoError(t, drawErr)
 		require.Equal(t, a.Scale(), b.Scale())
 		require.NotEqual(
 			t,
@@ -119,7 +142,8 @@ func TestContext_Render(t *testing.T) {
 
 				r := gpu.NewRaster(320, 200)
 				for frame := range 8 {
-					ctx.Render(r, 320, 200, frame == 0)
+					_, drawErr := ctx.Render(r, 320, 200, frame == 0)
+					require.NoError(t, drawErr)
 					assert.Len(t, r.Pixels(), 320*200)
 				}
 			}(i)
@@ -158,7 +182,8 @@ func TestContext_Render(t *testing.T) {
 					case <-stop:
 						return
 					default:
-						ctx.Render(r, 400, 300, true)
+						_, drawErr := ctx.Render(r, 400, 300, true)
+						require.NoError(t, drawErr)
 					}
 				}
 			})
@@ -180,10 +205,14 @@ func TestContext_Render(t *testing.T) {
 	t.Run("RenderFullAndClean", func(t *testing.T) {
 		ctx, r, _ := renderRig(t)
 		require.True(t, ctx.NeedsRender() || ctx.LayoutDirty)
-		require.Equal(t, 1, ctx.Render(r, 200, 100, true))
+		regions, renderErr := ctx.Render(r, 200, 100, true)
+		require.NoError(t, renderErr)
+		require.Equal(t, 1, regions)
 		require.True(t, slices.ContainsFunc(r.Pixels(), func(p uint32) bool { return p != 0 }))
 		require.False(t, ctx.NeedsRender())
-		require.Equal(t, 0, ctx.Render(r, 200, 100, false))
+		regions, renderErr = ctx.Render(r, 200, 100, false)
+		require.NoError(t, renderErr)
+		require.Equal(t, 0, regions)
 	})
 
 	t.Run("RenderCommandsReplayMatchesCPU", func(t *testing.T) {
@@ -195,14 +224,16 @@ func TestContext_Render(t *testing.T) {
 		directRoot := column.New(column.Opt{}).BaseWidget()
 		directRoot.Add(label.New("Command replay", label.Opt{}))
 		directContext := rasm.NewContext(directRoot)
-		directContext.Render(directRaster, width, height, true)
+		_, drawErr := directContext.Render(directRaster, width, height, true)
+		require.NoError(t, drawErr)
 
 		recordingRoot := column.New(column.Opt{}).BaseWidget()
 		recordingRoot.Add(label.New("Command replay", label.Opt{}))
 		recordingContext := rasm.NewContext(recordingRoot)
 		commands := gpu.NewCommandBuffer()
 		recordingRaster.AttachSink(commands)
-		recordingContext.Render(recordingRaster, width, height, true)
+		_, drawErr = recordingContext.Render(recordingRaster, width, height, true)
+		require.NoError(t, drawErr)
 		recordingRaster.DetachSink()
 
 		backend := gpu.NewSoftwareBackend(replayRaster)
@@ -212,10 +243,12 @@ func TestContext_Render(t *testing.T) {
 
 	t.Run("RenderDamageRegions", func(t *testing.T) {
 		ctx, r, root := renderRig(t)
-		ctx.Render(r, 200, 100, true)
+		_, drawErr := ctx.Render(r, 200, 100, true)
+		require.NoError(t, drawErr)
 		before := append([]uint32(nil), r.Pixels()...)
 		rasm.As[*label.Label](root.Child(0)).SetText("changed") // the label property change damages it
-		regions := ctx.Render(r, 200, 100, false)
+		regions, renderErr := ctx.Render(r, 200, 100, false)
+		require.NoError(t, renderErr)
 		require.Equal(t, 1, regions)
 		require.False(t, ctx.NeedsRender())
 		require.NotEqual(t, before, r.Pixels(), "the label’s pixels were repainted")

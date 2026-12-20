@@ -20,13 +20,13 @@ type Window struct {
 	raster                         *gpu.Raster
 	screen, content, view, insets  image.Rectangle
 	frames                         int
-	lastErr                        error
 	timers                         []*timer
 	imeTimer                       rasm.Timer
 	editor                         *rasm.Base
 	previousText                   []rune
 	contacts, generation           uint32
 	active, running, full, ime     bool
+	retrying                       bool
 	requested, frame, quit, closed atomic.Bool
 }
 
@@ -137,11 +137,6 @@ func (*Window) RendererName() string {
 	return selection.Software
 }
 
-// GPUErr reports the last presentation failure.
-func (w *Window) GPUErr() error {
-	return w.lastErr
-}
-
 // WM ignores desktop window manager commands.
 func (*Window) WM(string, float64, float64) {}
 
@@ -169,20 +164,21 @@ func (w *Window) RequestFrame(bool) {
 }
 
 // RenderNow requests a full redraw, deferring while a buffer is in flight.
-func (w *Window) RenderNow() {
+func (w *Window) RenderNow() error {
 	w.full = true
 	w.Request()
-	w.draw()
+
+	return w.draw()
 }
 
 // Present publishes a complete RGBA buffer for the Activity looper.
-func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) {
+func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) error {
 	if !w.IsOpen() || r == nil || w.view.Empty() || ready.Load() != 0 {
-		return
+		return nil
 	}
 	width, height := w.screen.Dx(), w.screen.Dy()
 	if r.Width() != w.view.Dx() || r.Height() != w.view.Dy() {
-		return
+		return nil
 	}
 	n := width * height * 4
 	if len(pixels) != n {
@@ -201,21 +197,30 @@ func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) {
 		}
 	}
 	ready.Store(uint64(height)<<32 | uint64(width))
-	notify(wake, []byte{1, 0, 0, 0, 0, 0, 0, 0})
+	if err := signal(wake, []byte{1, 0, 0, 0, 0, 0, 0, 0}); err != nil {
+		ready.Store(0)
+
+		return err
+	}
+
+	return nil
 }
 
-func (w *Window) draw() {
-	if !w.IsOpen() || !w.active || w.view.Empty() || ready.Load() != 0 {
-		return
+func (w *Window) draw() error {
+	if !w.IsOpen() || !w.active || w.view.Empty() {
+		return nil
+	}
+	if w.retrying || ready.Load() != 0 {
+		return nil
 	}
 	if !w.requested.Swap(false) && !w.full {
-		return
+		return nil
 	}
 	if w.frame.Swap(false) && w.cb.OnFrame != nil {
 		w.cb.OnFrame(w.cb.Data, w)
 	}
 	if !w.IsOpen() || w.quit.Load() {
-		return
+		return nil
 	}
 
 	width, height := w.Size()
@@ -225,8 +230,14 @@ func (w *Window) draw() {
 	}
 	full := w.full
 	w.full = false
-	if w.ctx.Render(w.raster, width, height, full) != 0 || full {
-		w.Present(nil, w.raster)
+	regions, err := w.ctx.Render(w.raster, width, height, full)
+	if err == nil && (regions != 0 || full) {
+		err = w.Present(nil, w.raster)
+	}
+	if err != nil {
+		w.full = true
 	}
 	w.syncKeyboard()
+
+	return err
 }

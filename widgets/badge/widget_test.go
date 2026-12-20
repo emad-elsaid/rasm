@@ -46,7 +46,8 @@ func TestBadge_Draw(t *testing.T) {
 		defer ctx.Free()
 
 		r := gpu.NewRaster(160, 60)
-		ctx.Render(r, 160, 60, true)
+		_, drawErr := ctx.Render(r, 160, 60, true)
+		require.NoError(t, drawErr)
 		require.Positive(t, b.W)
 		require.Positive(t, b.H)
 
@@ -75,7 +76,8 @@ func TestBadge_Draw(t *testing.T) {
 			ctx := rasm.NewContext(column.New(column.Opt{}, b))
 			defer ctx.Free()
 			r := gpu.NewRaster(160, 60)
-			ctx.Render(r, 160, 60, true)
+			_, drawErr := ctx.Render(r, 160, 60, true)
+			require.NoError(t, drawErr)
 			px := func(x, y int) uint32 { return r.Pixels()[y*r.Width()+x] }
 
 			return px(b.X+b.H/4, b.Y+b.H/2), px(159, 59)

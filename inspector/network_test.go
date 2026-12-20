@@ -29,7 +29,8 @@ func (responseTransport) RoundTrip(*http.Request) (*http.Response, error) {
 func TestWindow_Transport(t *testing.T) {
 	ctx := coretest.Bind(column.New(column.Opt{}))
 	defer ctx.Free()
-	ctx.Render(gpu.NewRaster(200, 100), 200, 100, true)
+	_, drawErr := ctx.Render(gpu.NewRaster(200, 100), 200, 100, true)
+	require.NoError(t, drawErr)
 	ctx.SetHost(&testWindow{open: true})
 	child := &testWindow{}
 	ctx.NewWindow = func(_ string, c *rasm.Context, _, _ int) (rasm.HostWindow, error) {
@@ -65,7 +66,8 @@ func TestWindow_Transport(t *testing.T) {
 		send()
 		child.next()
 		p := tools.panel
-		p.Render(gpu.NewRaster(1040, 720), 1040, 720, true)
+		_, drawErr := p.Render(gpu.NewRaster(1040, 720), 1040, 720, true)
+		require.NoError(t, drawErr)
 		rows := tools.view.network.rows
 		p.Press(rows.X+10, rows.RowY(1)+5, 0)
 		p.Release(rows.X+10, rows.RowY(1)+5, 0)
@@ -75,7 +77,8 @@ func TestWindow_Transport(t *testing.T) {
 		require.Equal(t, 2, int(rows.Value))
 		chart := tools.view.network.chart
 		require.Equal(t, 2, chart.Selected())
-		p.Render(gpu.NewRaster(1040, 720), 1040, 720, true)
+		_, drawErr = p.Render(gpu.NewRaster(1040, 720), 1040, 720, true)
+		require.NoError(t, drawErr)
 		x, y := chart.X+chart.W-2, chart.Y+chart.H/4
 		p.Press(x, y, 0)
 		p.Release(x, y, 0)
@@ -102,7 +105,8 @@ func TestWindow_Transport(t *testing.T) {
 		send()
 		tools.view.tabs.Select(7)
 		p := tools.panel
-		p.Render(gpu.NewRaster(1040, 720), 1040, 720, true)
+		_, drawErr := p.Render(gpu.NewRaster(1040, 720), 1040, 720, true)
+		require.NoError(t, drawErr)
 		btn := tools.view.tabs.Kids[7].Kids[0].Kids[2]
 		p.Press(btn.X+5, btn.Y+5, 0)
 		p.Release(btn.X+5, btn.Y+5, 0)

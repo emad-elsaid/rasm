@@ -42,8 +42,11 @@ func requestedRenderer() (string, error) {
 	if err != nil {
 		return selection.Software, err
 	}
+	if mode != selection.Auto && mode != selection.Software {
+		_, _, err = selection.PlanRenderers(mode, selection.Wayland, RendererCandidates())
+	}
 
-	return mode, nil
+	return mode, err
 }
 
 // gpuFrameSource is the readback surface of a presenter, so tests can stand
@@ -63,18 +66,11 @@ func (w *Window) vulkan() gpuFrameSource {
 	return w.vkBack
 }
 
-// syncVulkan reconciles the requested presenter with the window. The caller
-// is the render goroutine.
-func (w *Window) syncVulkan() {
-	w.syncVulkanPlan(nil, nil)
-}
-
-// syncVulkanPlan is syncVulkan with an explicit candidate list and presenter
-// factory; nil means the real Vulkan backend.
+// syncVulkanPlan reports whether an attach failure allows automatic software fallback.
 func (w *Window) syncVulkanPlan(
 	candidates []selection.RendererOption,
 	makePresenter func(int, int) (gpuFrameSource, error),
-) {
+) (bool, error) {
 	w.mu.Lock()
 	want := w.gpu && w.open
 	api, forced := w.gpuAPI, w.gpuForced
@@ -85,19 +81,19 @@ func (w *Window) syncVulkanPlan(
 			w.teardownVulkan()
 		}
 
-		return
+		return false, nil
 	}
 	w.mu.Lock()
 	r := w.raster
 	w.mu.Unlock()
 	if r == nil {
-		return
+		return false, nil
 	}
-	plan, err := rendererPlan(api, forced, candidates)
+	plan, explicit, err := rendererPlan(api, forced, candidates)
 	if err != nil {
 		w.failRenderer(err)
 
-		return
+		return false, err
 	}
 	if len(plan) == 0 || plan[0].Name != selection.Vulkan {
 		w.mu.Lock()
@@ -107,22 +103,30 @@ func (w *Window) syncVulkanPlan(
 			w.teardownVulkan()
 		}
 
-		return
+		return false, nil
 	}
 	if attached != nil {
-		return
+		return false, nil
 	}
 	ww, hh := max(1, r.Width()), max(1, r.Height())
 	if err := w.setupVulkanWith(ww, hh, makePresenter); err != nil {
 		w.failRenderer(err)
+
+		return !explicit, err
 	}
+
+	return false, nil
 }
 
-func rendererPlan(api string, forced bool, candidates []selection.RendererOption) ([]selection.RendererOption, error) {
+func rendererPlan(
+	api string,
+	forced bool,
+	candidates []selection.RendererOption,
+) ([]selection.RendererOption, bool, error) {
 	if !forced {
-		mode, err := requestedRenderer()
+		mode, err := selection.RendererRequest()
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		api = mode
 	}
@@ -132,9 +136,8 @@ func rendererPlan(api string, forced bool, candidates []selection.RendererOption
 	if candidates == nil {
 		candidates = RendererCandidates()
 	}
-	plan, _, err := selection.PlanRenderers(api, selection.Wayland, candidates)
 
-	return plan, err
+	return selection.PlanRenderers(api, selection.Wayland, candidates)
 }
 
 // setupVulkanWith creates the headless presenter and attaches its sink to
@@ -147,7 +150,7 @@ func (w *Window) setupVulkanWith(ww, hh int, makePresenter func(int, int) (gpuFr
 	}
 	back, err := makePresenter(ww, hh)
 	if err != nil {
-		return fmt.Errorf("%w: %v", ErrNoVulkanPresenter, err)
+		return fmt.Errorf("%w: %w", ErrNoVulkanPresenter, err)
 	}
 	if back == nil {
 		return fmt.Errorf("%w: nil presenter", ErrNoVulkanPresenter)
@@ -155,7 +158,6 @@ func (w *Window) setupVulkanWith(ww, hh int, makePresenter func(int, int) (gpuFr
 	w.renderMu.Lock()
 	w.mu.Lock()
 	w.vkBack = back
-	w.gpuErr = nil
 	w.dmaOff = false
 	w.dmaInfo = ""
 	w.mu.Unlock()
@@ -173,16 +175,10 @@ func (w *Window) setupVulkanWith(ww, hh int, makePresenter func(int, int) (gpuFr
 	return nil
 }
 
-// failRenderer records an attach error and returns to software.
+// failRenderer returns to software outside the presentation lock.
 func (w *Window) failRenderer(err error) {
-	w.mu.Lock()
-	w.gpuErr = err
-	w.gpu = false
-	w.full = true
-	w.renderPending = true
-	w.mu.Unlock()
 	w.teardownVulkan()
-	debugLog("presenter off: %v", err)
+	w.gpuFailed(err)
 }
 
 // detachVulkanLocked drops the sink and closes the presenter. The caller
@@ -224,22 +220,12 @@ func (b *Buf) readFrame(back gpuFrameSource) error {
 	return back.ReadFrame(unsafe.Slice((*uint32)(unsafe.Pointer(&b.data[0])), fw*fh))
 }
 
-// gpuFailed records a presentation error and hands the next frame back to
-// the software raster.
+// gpuFailed schedules a full software repaint.
 func (w *Window) gpuFailed(err error) {
 	w.mu.Lock()
-	w.gpuErr = err
 	w.gpu = false
 	w.full = true
 	w.renderPending = true
 	w.mu.Unlock()
 	debugLog("Vulkan present failed: %v", err)
-}
-
-// GPUErr is the last presenter attach/present failure, if any.
-func (w *Window) GPUErr() error {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-
-	return w.gpuErr
 }

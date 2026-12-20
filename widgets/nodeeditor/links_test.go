@@ -108,11 +108,13 @@ func TestNodeEditorClear(t *testing.T) {
 	ctx := rasm.NewContext(editor)
 	t.Cleanup(ctx.Free)
 	r := gpu.NewRaster(600, 400)
-	ctx.Render(r, 600, 400, true)
+	_, drawErr := ctx.Render(r, 600, 400, true)
+	require.NoError(t, drawErr)
 	x, y, _ := graphnode.GraphNodeSocketPos(editor, dest, true, 0)
 	ctx.Press(int(x), int(y), 0)
 	require.Empty(t, editor.Kids)
-	ctx.Render(r, 600, 400, true)
+	_, drawErr = ctx.Render(r, 600, 400, true)
+	require.NoError(t, drawErr)
 	ctx.Release(10, 10, 0)
 }
 

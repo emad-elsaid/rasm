@@ -120,13 +120,13 @@ func BenchmarkWidget(b *testing.B) {
 			defer ctx.Free()
 			defer ctx.Root.Free()
 			frame := gpu.NewRaster(widgetWidth, widgetHeight)
-			ctx.Render(frame, widgetWidth, widgetHeight, true)
+			_, _ = ctx.Render(frame, widgetWidth, widgetHeight, true)
 			b.Run("paint", func(b *testing.B) {
 				b.ReportAllocs()
 
 				for b.Loop() {
 					exerciseModal(widget)
-					ctx.Render(frame, widgetWidth, widgetHeight, true)
+					_, _ = ctx.Render(frame, widgetWidth, widgetHeight, true)
 				}
 			})
 			b.Run("layout", func(b *testing.B) {

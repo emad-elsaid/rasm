@@ -51,7 +51,9 @@ func run(timeout time.Duration, dump string) int {
 		},
 	})
 	win.Show()
-	win.RenderNow()
+	if err := win.RenderNow(); err != nil {
+		log.Print(err)
+	}
 	if dump != "" {
 		if err := demoutil.DumpRaster(win.Raster(), dump); err != nil {
 			log.Print(err)
@@ -81,10 +83,8 @@ func run(timeout time.Duration, dump string) int {
 		scene.Button.H,
 	)
 
-	if timeout > 0 {
-		win.RunFor(timeout)
-	} else {
-		win.Run()
+	if err := win.RunFor(timeout); err != nil {
+		log.Print(err)
 	}
 	fmt.Printf("closed frames=%d\n", win.Frames())
 

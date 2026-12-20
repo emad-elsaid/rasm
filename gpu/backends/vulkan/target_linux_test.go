@@ -46,8 +46,8 @@ func TestDevice_NewTarget(t *testing.T) {
 		if i == 2 {
 			target.Close()
 		}
-		r.EndFrame()
-		r.EndFrame()
+		require.NoError(t, r.EndFrame())
+		require.NoError(t, r.EndFrame())
 		require.NoError(t, b.ReadFrame(pixels))
 		require.Equal(t, uint32(0xff0000ff), pixels[3*16+3])
 		require.Equal(t, uint32(0xffff0000), pixels[4*16+4])
@@ -84,7 +84,7 @@ func TestDevice_OnClose(t *testing.T) {
 
 		return nil
 	}))
-	r.EndFrame()
+	require.NoError(t, r.EndFrame())
 	require.Equal(t, []string{"retired"}, events)
 	b.Close()
 	d.OnClose(func() { events = append(events, "late") })()

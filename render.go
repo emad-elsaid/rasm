@@ -31,8 +31,15 @@ func (ctx *Context) NeedsRender() bool {
 	return ctx.LayoutDirty || ctx.FullDirty || len(ctx.Dirty) > 0 || len(ctx.pending) > 0
 }
 
-// Render draws into r and returns the number of regions drawn.
-func (ctx *Context) Render(r *gpu.Raster, w, h int, full bool) int {
+// ReportRenderError notifies the application of a recovered host error.
+func (ctx *Context) ReportRenderError(err error) {
+	if err != nil && ctx != nil && ctx.OnRenderError != nil {
+		ctx.OnRenderError(err)
+	}
+}
+
+// Render returns the region count and submission error, retrying failed frames in full on the next draw.
+func (ctx *Context) Render(r *gpu.Raster, w, h int, full bool) (int, error) {
 	if ctx.Trace != nil {
 		defer ctx.Trace.enter(PhaseFrame)()
 	}
@@ -41,13 +48,18 @@ func (ctx *Context) Render(r *gpu.Raster, w, h int, full bool) int {
 	ctx.RD.pushFrame(frame.renderer)
 	defer ctx.RD.popFrame(frame.renderer)
 	defer frame.renderer.EndFrame()
-	regions := ctx.renderFrame(&frame, full)
+	regions, err := ctx.renderFrame(&frame, full)
+	if err != nil {
+		ctx.FullDirty = true
+
+		return 0, err
+	}
 	ctx.RD.lastFrame = r
 
-	return regions
+	return regions, nil
 }
 
-func (ctx *Context) renderFrame(frame *renderFrame, full bool) int {
+func (ctx *Context) renderFrame(frame *renderFrame, full bool) (int, error) {
 	r, w, h := frame.raster, frame.width, frame.height
 	if !ctx.virtualTime() {
 		tickImages(ctx)
@@ -79,28 +91,31 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) int {
 		ctx.Layout()
 	}
 	if !ctx.FullDirty && len(ctx.Dirty) == 0 {
-		return 0
+		return 0, nil
 	}
 
 	return ctx.paintFrame(frame)
 }
 
-func (ctx *Context) paintFrame(frame *renderFrame) int {
+func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 	if ctx.text.visible() {
 		ctx.FullDirty = true
 	}
 	r, w, h := frame.raster, frame.width, frame.height
 	ctx.ImageCache().FrameBegin()
 	r.BeginFrame(w, h)
+	var bounds Rect
+	full := ctx.FullDirty
 	var regions int
-	if ctx.FullDirty {
+	if full {
 		ctx.drawRegion(frame, R(0, 0, w, h))
-		ctx.finishFrame(r, Rect{}, true)
 		regions = 1
 	} else {
 		ctx.compact()
 
-		bbox := ctx.Dirty[0]
+		regions = len(ctx.Dirty)
+
+		bounds = ctx.Dirty[0]
 		for _, d := range ctx.Dirty {
 			d.Xmin = max(d.Xmin, 0)
 			d.Ymin = max(d.Ymin, 0)
@@ -109,10 +124,13 @@ func (ctx *Context) paintFrame(frame *renderFrame) int {
 			if d.Xmax > d.Xmin && d.Ymax > d.Ymin {
 				ctx.drawRegion(frame, d)
 			}
-			bbox = rectUnion(bbox, d)
+			bounds = rectUnion(bounds, d)
 		}
-		ctx.finishFrame(r, bbox, false)
-		regions = len(ctx.Dirty)
+	}
+	if err := ctx.finishFrame(r, bounds, full); err != nil {
+		return 0, err
+	}
+	if !full && !r.SinkAttached() {
 		ctx.checkDamage(frame)
 	}
 
@@ -126,18 +144,18 @@ func (ctx *Context) paintFrame(frame *renderFrame) int {
 		ctx.armTimer()
 	}
 
-	return regions
+	return regions, nil
 }
 
-func (ctx *Context) finishFrame(r *gpu.Raster, bounds Rect, full bool) {
+func (ctx *Context) finishFrame(r *gpu.Raster, bounds Rect, full bool) error {
 	if ctx.Trace != nil {
 		defer ctx.Trace.enter(PhaseSubmit)()
 	}
 	if full {
-		r.EndFrame()
-	} else {
-		r.EndFrameRegion(bounds.Xmin, bounds.Ymin, bounds.W(), bounds.H())
+		return r.EndFrame()
 	}
+
+	return r.EndFrameRegion(bounds.Xmin, bounds.Ymin, bounds.W(), bounds.H())
 }
 
 func (ctx *Context) runFrameCallbacks() {
@@ -211,7 +229,7 @@ func (ctx *Context) checkDamage(frame *renderFrame) {
 	partial := append([]uint32(nil), r.Pixels()...)
 	r.BeginFrame(w, h)
 	ctx.drawRegion(frame, R(0, 0, w, h))
-	r.EndFrame()
+	_ = r.EndFrame() // software-only damage check
 	px := r.Pixels()
 	var missed int
 

@@ -65,7 +65,8 @@ func TestContext_ImeEvent(t *testing.T) {
 		require.Equal(t, 6, te.Ime.SelEnd)
 
 		// the draw records the composition width and the candidate window
-		ctx.Render(r, 300, 200, true)
+		_, drawErr := ctx.Render(r, 300, 200, true)
+		require.NoError(t, drawErr)
 		require.True(t, te.Ime.CandValid)
 		require.True(t, te.Ime.CaretValid)
 		st, changed := ctx.ImeState()

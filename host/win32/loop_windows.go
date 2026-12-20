@@ -75,27 +75,38 @@ func (w *Window) RequestFrame(vsync bool) {
 }
 
 // Run dispatches events until close or Quit.
-func (w *Window) Run() {
-	w.RunFor(0)
+func (w *Window) Run() error {
+	return w.RunFor(0)
 }
 
 // RunFor dispatches events for at most d, or indefinitely for nonpositive d.
-func (w *Window) RunFor(d time.Duration) {
+func (w *Window) RunFor(d time.Duration) error {
 	if !w.thread.current() || w.running || w.freed {
-		return
+		return nil
 	}
 	w.running = true
 	w.quit.Store(false)
-	defer func() { w.running = false }()
+	var failure error
+	prev := w.thread.failLoop
+	w.thread.failLoop = func(err error) {
+		if failure == nil {
+			failure = err
+			w.Quit()
+		}
+	}
+	defer func() {
+		w.thread.failLoop = prev
+		w.running = false
+	}()
 	var end time.Time
 	if d > 0 {
 		end = time.Now().Add(d)
 	}
 
 	for w.IsOpen() && !w.quit.Load() && (end.IsZero() || time.Now().Before(end)) {
-		_, next := w.process(end)
+		next := w.process(end)
 		if !w.IsOpen() || w.quit.Load() {
-			return
+			break
 		}
 		timeout := uintptr(0xffffffff)
 		if !next.IsZero() {
@@ -107,6 +118,8 @@ func (w *Window) RunFor(d time.Duration) {
 		}
 		_, _, _ = wait.Call(0, 0, timeout, 0x4ff, 4)
 	}
+
+	return failure
 }
 
 // Running reports whether this window is driving the thread's queue.
@@ -128,9 +141,9 @@ func (w *Window) Pump() int {
 	if w.running {
 		return len(w.thread.windows)
 	}
-	count, _ := w.process(time.Now())
+	w.process(time.Now())
 
-	return count
+	return len(w.thread.windows)
 }
 
 func (w *Window) wake() {
@@ -139,7 +152,7 @@ func (w *Window) wake() {
 	}
 }
 
-func (w *Window) process(end time.Time) (int, time.Time) {
+func (w *Window) process(end time.Time) time.Time {
 	var msg message
 
 	for range 128 {
@@ -165,7 +178,7 @@ func (w *Window) process(end time.Time) (int, time.Time) {
 		end = win.tick(end)
 	}
 
-	return len(w.thread.windows), end
+	return end
 }
 
 // TranslateMessage posts WM_CHAR behind any key-up already queued.
@@ -221,9 +234,12 @@ func (w *Window) tick(end time.Time) time.Time {
 		if end.IsZero() || w.next.Before(end) {
 			return w.next
 		}
-	} else {
-		w.render(w.frames == 0)
+
+		return end
 	}
+
+	accelerated := w.backend != nil
+	w.frameResult(accelerated, w.render(w.frames == 0))
 
 	return end
 }
@@ -253,12 +269,7 @@ func (w *Window) message(id, wp, lp uintptr) (uintptr, bool) {
 
 	switch id {
 	case 0x02: // WM_DESTROY
-		w.open.Store(false)
-		w.detachGPU()
-		delete(w.thread.windows, w.hwnd)
-		w.mu.Lock()
-		w.timers = nil
-		w.mu.Unlock()
+		w.destroyed()
 	case 0x05: // WM_SIZE
 		w.minimized = wp == 1
 		if !w.minimized {
@@ -276,7 +287,8 @@ func (w *Window) message(id, wp, lp uintptr) (uintptr, bool) {
 			w.cb.OnFocus(w.cb.Data, w, id == 7)
 		}
 	case 0x0f: // WM_PAINT
-		w.paint()
+		accelerated := w.backend != nil
+		w.frameResult(accelerated, w.paint())
 	case 0x10: // WM_CLOSE
 		if w.cb.OnClose == nil || w.cb.OnClose(w.cb.Data, w) {
 			w.Close()
@@ -306,4 +318,13 @@ func (w *Window) message(id, wp, lp uintptr) (uintptr, bool) {
 	}
 
 	return 0, true
+}
+
+func (w *Window) destroyed() {
+	w.open.Store(false)
+	w.detachGPU()
+	delete(w.thread.windows, w.hwnd)
+	w.mu.Lock()
+	w.timers = nil
+	w.mu.Unlock()
 }

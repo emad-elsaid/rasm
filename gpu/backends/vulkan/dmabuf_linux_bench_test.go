@@ -19,7 +19,7 @@ func bigScene(s gpu.Sink) {
 		s.Triangles([][2]float32{{x, y}, {x + 80, y}, {x, y + 90}}, [][4]float32{c, c, c})
 	}
 	s.Text(20, 40, "The quick brown fox jumps over the lazy dog", 18, [4]float32{1, 1, 1, 1})
-	s.EndFrame()
+	_ = s.EndFrame()
 }
 
 func BenchmarkReadbackFrame(bn *testing.B) {

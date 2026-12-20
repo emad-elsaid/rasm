@@ -21,7 +21,7 @@ func TestBackend_Mesh(t *testing.T) {
 	v := []gpu.MeshVertex{{Col: 0xffffffff}, {X: 8, Col: 0xffffffff}, {Y: 8, Col: 0xffffffff}}
 	b.Sink().BeginFrame(8, 8)
 	b.Sink().Mesh(v, []uint32{0, 1, 2}, id, 0, 0, 0)
-	b.Sink().EndFrame()
+	require.Error(t, b.Sink().EndFrame())
 	require.ErrorContains(t, b.Err(), "mesh texture")
 	require.Empty(t, b.batch.Draws())
 }

@@ -67,7 +67,7 @@ func TestBuilder_Sink(t *testing.T) {
 
 		r.BeginFrame(64, 32)
 		r.FillRect(2, 3, 10, 4, [4]float32{1, 0, 0, 1})
-		r.EndFrame()
+		require.NoError(t, r.EndFrame())
 
 		draws := b.Draws()
 		require.Len(t, draws, 1)
@@ -210,7 +210,7 @@ func TestBuilder_Scissor(t *testing.T) {
 		r.BeginFrame(64, 32)
 		r.SetClip(10, 5, 20, 10)
 		r.FillRect(0, 0, 64, 32, [4]float32{0, 1, 0, 1})
-		r.EndFrame()
+		require.NoError(t, r.EndFrame())
 
 		draws := b.Draws()
 		require.NotEmpty(t, draws)

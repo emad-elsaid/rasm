@@ -17,7 +17,7 @@
 //	src.SetFont(family, 0)
 //	src.BeginFrame(w, h)
 //	...                           // draw widgets, emit Sink calls
-//	src.EndFrame()
+//	if err := src.EndFrame(); err != nil { log.Fatal(err) }
 //
 //	dst := make([]uint32, w*h)    // optional readback, top-down 0x00RRGGBB
 //	if err := b.ReadFrame(dst); err != nil {

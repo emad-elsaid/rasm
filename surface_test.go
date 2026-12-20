@@ -22,7 +22,7 @@ func TestNewHeadlessSurface(t *testing.T) {
 	}())
 
 	r := gpu.NewRaster(30, 40)
-	s.Present(nil, r)
+	require.NoError(t, s.Present(nil, r))
 	require.Same(t, r, s.Raster())
 	require.Equal(t, 1, s.Frames())
 

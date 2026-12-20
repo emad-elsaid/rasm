@@ -78,7 +78,8 @@ func TestHistogram_Draw(t *testing.T) {
 		ctx := coretest.Bind(root)
 		ctx.Configure(200, 120)
 		raster := gpu.NewRaster(200, 120)
-		ctx.Render(raster, 200, 120, true)
+		_, drawErr := ctx.Render(raster, 200, 120, true)
+		require.NoError(t, drawErr)
 		require.NotZero(t, h.W)
 		require.NotZero(t, h.H)
 		idx := func(x, y int) uint32 { return raster.Pixels()[y*raster.Width()+x] }
@@ -96,7 +97,8 @@ func TestHistogram_Draw(t *testing.T) {
 		ctx2 := coretest.Bind(root2)
 		ctx2.Configure(200, 120)
 		raster2 := gpu.NewRaster(200, 120)
-		ctx2.Render(raster2, 200, 120, true)
+		_, drawErr = ctx2.Render(raster2, 200, 120, true)
+		require.NoError(t, drawErr)
 		idx2 := func(x, y int) uint32 { return raster2.Pixels()[y*raster2.Width()+x] }
 		red := idx2(rgb.X+3, rgb.Y+8)
 		blue := idx2(rgb.X+rgb.W-4, rgb.Y+8)

@@ -26,13 +26,15 @@ func TestAttach(t *testing.T) {
 	i := Attach(ctx)
 	defer i.Close()
 	i.Strict = true
-	ctx.Render(r, 200, 100, true)
+	_, drawErr := ctx.Render(r, 200, 100, true)
+	require.NoError(t, drawErr)
 	require.Equal(t, 20000, i.Last.Pixels)
 	require.Positive(t, i.Last.Layouts)
 	require.Positive(t, i.Last.Draws)
 	panel, dst := coretest.Bind(i.Panel), gpu.NewRaster(1040, 720)
 	defer panel.Free()
-	panel.Render(dst, 1040, 720, true)
+	_, drawErr = panel.Render(dst, 1040, 720, true)
+	require.NoError(t, drawErr)
 	x, y := b.X+b.W/2, b.Y+b.H/2
 	before := slices.Clone(r.Pixels())
 	t.Run("undo follows edited target", func(t *testing.T) {
@@ -45,7 +47,8 @@ func TestAttach(t *testing.T) {
 		}
 		selectRow(1)
 		require.Same(t, &b.Base, i.Selected)
-		panel.Render(dst, 1040, 720, true)
+		_, drawErr := panel.Render(dst, 1040, 720, true)
+		require.NoError(t, drawErr)
 		w := i.weight
 		x, y := w.X+w.W-4, w.Y+w.H/2
 		panel.Press(x, y, 0)
@@ -80,7 +83,8 @@ func TestAttach(t *testing.T) {
 	t.Run("breadcrumb reveals parent and keeps the full copy path", func(t *testing.T) {
 		i.selectNode(&b.Base)
 		defer i.selectNode(nil)
-		panel.Render(dst, 1040, 720, true)
+		_, drawErr := panel.Render(dst, 1040, 720, true)
+		require.NoError(t, drawErr)
 		require.Contains(t, i.details(), " › ")
 		first := i.trail.Kids[0]
 		x, y := first.X+first.W/2, first.Y+first.H/2
@@ -98,7 +102,8 @@ func TestAttach(t *testing.T) {
 		i.event(ctx.Root, rasm.PointerEvent{Kind: rasm.EvPress})
 		i.event(&b.Base, rasm.PointerEvent{Kind: rasm.EvRelease})
 		i.Refresh()
-		panel.Render(dst, 1040, 720, true)
+		_, drawErr := panel.Render(dst, 1040, 720, true)
+		require.NoError(t, drawErr)
 		l := i.events.rows
 		panel.Press(l.X+10, l.RowY(0)+5, 0)
 		panel.Release(l.X+10, l.RowY(1)+5, 0)
@@ -125,7 +130,8 @@ func TestAttach(t *testing.T) {
 	t.Run("one undo per drag and none for cancellation", func(t *testing.T) {
 		i.selectNode(&b.Base)
 		defer i.selectNode(nil)
-		panel.Render(dst, 1040, 720, true)
+		_, drawErr := panel.Render(dst, 1040, 720, true)
+		require.NoError(t, drawErr)
 		before := b.Weight
 		w := i.weight
 		x, y := w.X+w.W/2, w.Y+w.H/2
@@ -152,7 +158,8 @@ func TestAttach(t *testing.T) {
 	t.Run("multi drag replays both properties", func(t *testing.T) {
 		i.selectNode(ctx.Root)
 		defer i.selectNode(nil)
-		panel.Render(dst, 1040, 720, true)
+		_, drawErr := panel.Render(dst, 1040, 720, true)
+		require.NoError(t, drawErr)
 		w := i.weight
 		x, y := w.X+w.W/2, w.Y+w.H/2
 		y2 := i.padding.Y + i.padding.H/2
@@ -169,7 +176,8 @@ func TestAttach(t *testing.T) {
 		require.Equal(t, weight, ctx.Root.Weight)
 		require.Equal(t, pad, stackOf(ctx.Root).Padding)
 	})
-	panel.Render(dst, 1040, 720, true)
+	_, drawErr = panel.Render(dst, 1040, 720, true)
+	require.NoError(t, drawErr)
 	t.Run("drag divider and double click to reset", func(t *testing.T) {
 		panes := i.tabs.Kids[0]
 		left, right := panes.Kids[0], panes.Kids[len(panes.Kids)-1]
@@ -178,7 +186,8 @@ func TestAttach(t *testing.T) {
 		panel.Press(x, y, 0)
 		panel.Motion(x-120, y, 0)
 		panel.Release(x-120, y, 0)
-		panel.Render(dst, 1040, 720, false)
+		_, drawErr := panel.Render(dst, 1040, 720, false)
+		require.NoError(t, drawErr)
 		require.InDelta(t, start-120, left.W, 1)
 
 		x = (left.X + left.W + right.X) / 2
@@ -186,7 +195,8 @@ func TestAttach(t *testing.T) {
 			panel.Press(x, y, 0)
 			panel.Release(x, y, 0)
 		}
-		panel.Render(dst, 1040, 720, false)
+		_, drawErr = panel.Render(dst, 1040, 720, false)
+		require.NoError(t, drawErr)
 		require.Equal(t, start, left.W)
 	})
 
@@ -194,7 +204,8 @@ func TestAttach(t *testing.T) {
 		i.pick(true)
 		ctx.Motion(x, y, 0)
 		i.Refresh()
-		ctx.Render(r, 200, 100, false)
+		_, drawErr := ctx.Render(r, 200, 100, false)
+		require.NoError(t, drawErr)
 		require.False(t, slices.Equal(before, r.Pixels()))
 		ctx.Press(x, y, 0)
 		ctx.Release(x, y, 0)
@@ -205,7 +216,8 @@ func TestAttach(t *testing.T) {
 		require.Contains(t, i.clip.Text, "Draw clip")
 		i.selectNode(nil)
 		ctx.Motion(-1, -1, 0)
-		ctx.Render(r, 200, 100, false)
+		_, drawErr = ctx.Render(r, 200, 100, false)
+		require.NoError(t, drawErr)
 		require.True(t, slices.Equal(before, r.Pixels()))
 	})
 	t.Run("escape restores interaction and records events", func(t *testing.T) {
@@ -225,7 +237,8 @@ func TestAttach(t *testing.T) {
 		i.tabs.Select(2)
 		i.Refresh()
 		require.Contains(t, i.events.rows.Items[0], "ClickEvent")
-		panel.Render(dst, 1040, 720, true)
+		_, drawErr := panel.Render(dst, 1040, 720, true)
+		require.NoError(t, drawErr)
 		l := i.events.rows
 		panel.Press(l.X+15, l.RowY(0)+5, 0)
 		panel.Release(l.X+15, l.RowY(0)+5, 0)
@@ -235,7 +248,9 @@ func TestAttach(t *testing.T) {
 		for j := range i.tabs.Kids {
 			i.tabs.Select(j)
 			i.Refresh()
-			require.Positive(t, panel.Render(dst, 1040, 720, true))
+			regions, renderErr := panel.Render(dst, 1040, 720, true)
+			require.NoError(t, renderErr)
+			require.Positive(t, regions)
 		}
 		i.tabs.Select(0)
 		i.selectNode(ctx.Root)
@@ -267,7 +282,8 @@ func TestAttach(t *testing.T) {
 		i.tabs.Select(6)
 		defer i.tabs.Select(0)
 		i.Refresh()
-		panel.Render(dst, 1040, 720, true)
+		_, drawErr := panel.Render(dst, 1040, 720, true)
+		require.NoError(t, drawErr)
 		a := &i.accessibility
 		last := len(a.entries) - 1
 		require.Positive(t, last)
@@ -287,16 +303,19 @@ func TestAttach(t *testing.T) {
 		require.Equal(t, "new", last)
 	})
 	i.selectNode(nil)
-	ctx.Render(r, 200, 100, true)
+	_, drawErr = ctx.Render(r, 200, 100, true)
+	require.NoError(t, drawErr)
 	t.Run("paint flashes clear from idle frames", func(t *testing.T) {
 		original := slices.Clone(r.Pixels())
 		i.damage = true
 		ctx.DirtyRect(rasm.R(10, 40, 60, 30))
-		ctx.Render(r, 200, 100, false)
+		_, drawErr := ctx.Render(r, 200, 100, false)
+		require.NoError(t, drawErr)
 		require.False(t, slices.Equal(original, r.Pixels()))
 		i.flashUntil = time.Now().Add(-time.Second)
 		i.Refresh()
-		ctx.Render(r, 200, 100, false)
+		_, drawErr = ctx.Render(r, 200, 100, false)
+		require.NoError(t, drawErr)
 		require.True(t, slices.Equal(original, r.Pixels()))
 		require.True(t, i.flashUntil.IsZero())
 	})
@@ -308,11 +327,15 @@ func TestAttach(t *testing.T) {
 		require.NotPanics(t, func() { ctx.Press(x, y, 0) })
 		ctx.Release(x, y, 0)
 		require.Nil(t, i.trace.Pick)
-		ctx.Render(r, 200, 100, true)
+		_, drawErr := ctx.Render(r, 200, 100, true)
+		require.NoError(t, drawErr)
 	})
-	ctx.Render(r, 200, 100, false)
-	require.Zero(t, i.Last.Draws)
-	require.Empty(t, i.Last.Regions)
-	i.Close()
-	require.Nil(t, ctx.Trace)
+	t.Run("idle frame and detach", func(t *testing.T) {
+		_, drawErr := ctx.Render(r, 200, 100, false)
+		require.NoError(t, drawErr)
+		require.Zero(t, i.Last.Draws)
+		require.Empty(t, i.Last.Regions)
+		i.Close()
+		require.Nil(t, ctx.Trace)
+	})
 }

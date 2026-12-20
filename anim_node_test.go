@@ -254,9 +254,11 @@ func TestContext_Animating(t *testing.T) {
 		v.On = func(*anim.Motion, int) { calls++ }
 		m := anim.Tween(a.Root, []anim.Track{{Prop: PropWeight, N: 1, NKeys: 2, Values: []float32{0, 1}}}, &v)
 		defer m.Release()
-		b.Render(r, 100, 100, true)
+		_, drawErr := b.Render(r, 100, 100, true)
+		require.NoError(t, drawErr)
 		require.Zero(t, calls)
-		a.Render(r, 100, 100, true)
+		_, drawErr = a.Render(r, 100, 100, true)
+		require.NoError(t, drawErr)
 		require.Positive(t, calls)
 	})
 
@@ -272,7 +274,8 @@ func TestContext_Animating(t *testing.T) {
 					[]anim.Track{{Prop: PropWeight, N: 1, NKeys: 2, Values: []float32{0, 1}}},
 					nil,
 				)
-				ctx.Render(r, 100, 100, true)
+				_, drawErr := ctx.Render(r, 100, 100, true)
+				require.NoError(t, drawErr)
 				m.Kill()
 				m.Release()
 			}

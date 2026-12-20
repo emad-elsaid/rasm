@@ -54,15 +54,14 @@ func (r *Raster) clipEmpty() bool {
 }
 
 // endSinkFrame closes the frame the sink saw begun in BeginFrame.
-func (r *Raster) endSinkFrame() {
-	if r.sink != nil {
-		s := r.stream
-		if s.peak < cap(s.spare.col)/4 {
-			s.spare = streamBatch{}
-		}
-		s.peak = 0
-		r.sink.EndFrame()
+func (r *Raster) endSinkFrame() error {
+	s := r.stream
+	if s.peak < cap(s.spare.col)/4 {
+		s.spare = streamBatch{}
 	}
+	s.peak = 0
+
+	return r.sink.EndFrame()
 }
 
 // emitClip reports whether the same sink remains attached after the scissor callback.

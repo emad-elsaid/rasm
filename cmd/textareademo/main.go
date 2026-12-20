@@ -61,7 +61,9 @@ func run(timeout time.Duration, dump string) int {
 	}
 	defer win.Free()
 	win.Show()
-	win.RenderNow()
+	if err := win.RenderNow(); err != nil {
+		log.Print(err)
+	}
 
 	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), W, H, win.Frames())
 	fmt.Printf("ta1=%d,%d,%d,%d ta2=%d,%d,%d,%d\n",
@@ -81,7 +83,9 @@ func run(timeout time.Duration, dump string) int {
 	}
 	if timeout > 0 {
 		fmt.Println("window open: capture with 'import -window', timeout", timeout)
-		win.RunFor(timeout)
+		if err := win.RunFor(timeout); err != nil {
+			log.Print(err)
+		}
 	}
 
 	return 0

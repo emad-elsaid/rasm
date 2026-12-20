@@ -17,7 +17,7 @@ type Sink interface {
 	Image(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int)
 	Text(x, y float32, text string, size float32, rgba [4]float32)
 	Mesh(vtx []MeshVertex, idx []uint32, tex int, flags int, ox, oy float32)
-	EndFrame()
+	EndFrame() error
 }
 
 type alphaSink interface {
@@ -39,7 +39,7 @@ type FuncSink struct {
 	ImageFunc       func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int)
 	TextFunc        func(x, y float32, text string, size float32, rgba [4]float32)
 	MeshFunc        func(vtx []MeshVertex, idx []uint32, tex int, flags int, ox, oy float32)
-	EndFrameFunc    func()
+	EndFrameFunc    func() error
 	SampleFunc      func(x, y int) (uint32, bool)
 	SetAlphaFunc    func(bool)
 	// BorrowTriangles permits reusing generated vertex slices as soon as TrianglesFunc returns.
@@ -133,10 +133,12 @@ func (s *FuncSink) Mesh(v []MeshVertex, i []uint32, tex, flags int, ox, oy float
 }
 
 // EndFrame forwards the frame boundary.
-func (s *FuncSink) EndFrame() {
+func (s *FuncSink) EndFrame() error {
 	if s != nil && s.EndFrameFunc != nil {
-		s.EndFrameFunc()
+		return s.EndFrameFunc()
 	}
+
+	return nil
 }
 
 var _ Sink = (*FuncSink)(nil)

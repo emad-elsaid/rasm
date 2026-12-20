@@ -45,29 +45,29 @@ func (b *Backend) beginFrame(w, h int) {
 
 // endFrame records the uploads, the render pass and the readback copy, then
 // submits and waits.
-func (b *Backend) endFrame() {
+func (b *Backend) endFrame() error {
 	if !b.frameOpen {
-		return
+		return b.Err()
 	}
 	b.frameOpen = false
 	defer b.targets.End()
 	if b.closed || b.err != nil {
-		return
+		return b.Err()
 	}
 	data, draws := b.batch.Data(), b.batch.Draws()
 	if err := b.uploadVertices(data); err != nil {
 		b.err = err
 
-		return
+		return b.Err()
 	}
 
 	if !b.beginCommands() {
-		return
+		return b.Err()
 	}
 
 	b.recordUploads()
 	if b.err != nil {
-		return
+		return b.Err()
 	}
 	if b.atlas != nil { // NoText leaves no atlas to clear
 		for _, p := range b.atlas.Pages {
@@ -78,6 +78,8 @@ func (b *Backend) endFrame() {
 	b.recordPass(len(data) > 0, draws)
 	b.submitFrame()
 	b.dma.last = b.dma.sel
+
+	return b.Err()
 }
 
 func (b *Backend) recordPass(hasVertices bool, draws []frame.Draw) {
