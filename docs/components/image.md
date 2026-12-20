@@ -2,6 +2,8 @@
 
 `Image` loads a local image source and fits it into its node rectangle.
 Animated sources play unless `Frame` selects a still frame.
+Import a [decoder for each file format](/guide/media#choose-image-formats)
+in your application. The examples use `import _ "image/png"`.
 
 ## Attributes
 

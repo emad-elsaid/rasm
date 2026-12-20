@@ -1,16 +1,18 @@
-// QOI stores RGB or RGBA pixels as literal, index, difference, luma and run chunks.
-
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package imbuf
+// Package qoi enables QOI decoding in imbuf.
+package qoi
 
 import (
 	"bytes"
 	"encoding/binary"
+
+	"github.com/emad-elsaid/rasm/gpu/imbuf"
+	"github.com/emad-elsaid/rasm/gpu/imbuf/internal/codec"
 )
 
 // qoiEnd is the spec's end marker: seven zero bytes and a one.
-var qoiEnd = [8]byte{0, 0, 0, 0, 0, 0, 0, 1}
+const qoiEnd = "\x00\x00\x00\x00\x00\x00\x00\x01"
 
 type qoiHeader struct {
 	w, h     int
@@ -45,18 +47,18 @@ func qoiHash(c [4]byte) int {
 }
 
 // decodeQOI decodes to premultiplied 0xAARRGGBB, top-down rows.
-func decodeQOI(d []byte) *ImBuf {
+func decodeQOI(d []byte) *imbuf.ImBuf {
 	h, ok := qoiHeaderOf(d)
 	if !ok {
 		return nil
 	}
-	if !validDimensions(h.w, h.h) {
+	if !imbuf.ValidDimensions(h.w, h.h) {
 		return nil
 	}
 	if h.w*h.h > 64*len(d) { // QOI packs at most 62 px per byte
 		return nil
 	}
-	ib := NewImBuf(h.w, h.h, 1)
+	ib := imbuf.NewImBuf(h.w, h.h, 1)
 	if ib == nil {
 		return nil
 	}
@@ -79,10 +81,10 @@ func decodeQOI(d []byte) *ImBuf {
 		if h.channels == 3 {
 			a = 255 // the header's channels: no alpha in a 3-channel file
 		}
-		ib.Rect[i] = wuffsPremulPixel(c[0], c[1], c[2], a)
+		ib.Rect[i] = imbuf.Premul16(c[0], c[1], c[2], a)
 	}
 
-	if p+8 > len(d) || !bytes.Equal(d[p:p+8], qoiEnd[:]) {
+	if p+8 > len(d) || string(d[p:p+8]) != qoiEnd {
 		return nil // the footer follows the pixels (trailing bytes ignored)
 	}
 
@@ -139,4 +141,14 @@ func qoiChunk(d []byte, p int, c [4]byte, index *[64][4]byte) ([4]byte, int, int
 	}
 
 	return c, p, run, true
+}
+
+func init() {
+	codec.RegisterStill(imbuf.ImageQOI, isQOI, probe, decodeQOI)
+}
+
+func probe(data []byte) (int, int, bool) {
+	h, ok := qoiHeaderOf(data)
+
+	return h.w, h.h, ok
 }

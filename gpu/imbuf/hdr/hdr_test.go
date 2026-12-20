@@ -1,10 +1,12 @@
 // Radiance HDR tests: flat and RLE scanlines, the sRGB transfer, header
 // rejections.
 // SPDX-License-Identifier: GPL-3.0-or-later
-package imbuf
+package hdr
 
 import (
 	"testing"
+
+	"github.com/emad-elsaid/rasm/gpu/imbuf"
 
 	"github.com/stretchr/testify/require"
 )
@@ -24,14 +26,14 @@ func TestDecodeHDR(t *testing.T) {
 		// 0.5 linear, sRGB 188
 		scan := []byte{255, 0, 0, 136, 0, 255, 0, 136}
 		data := hdrBuild("-Y 1 +X 2", scan)
-		require.Equal(t, ImageHDR, DetectFormat(data))
-		info, ok := Probe(data)
+		require.Equal(t, imbuf.ImageHDR, imbuf.DetectFormat(data))
+		info, ok := imbuf.Probe(data)
 		require.True(t, ok)
-		require.Equal(t, ImageHDR, info.Format)
+		require.Equal(t, imbuf.ImageHDR, info.Format)
 		require.Equal(t, 2, info.Width)
 		require.Equal(t, 1, info.Height)
 
-		ib, err := Decode(data, 0, 0)
+		ib, err := imbuf.Decode(data, 0, 0)
 		require.NoError(t, err)
 		require.NotNil(t, ib)
 		require.Equal(t, uint32(0xFFFFBCBC), ib.Pixels(0)[0])
@@ -49,7 +51,7 @@ func TestDecodeHDR(t *testing.T) {
 		}
 		data := hdrBuild("-Y 1 +X 8", scan)
 
-		ib, err := Decode(data, 0, 0)
+		ib, err := imbuf.Decode(data, 0, 0)
 		require.NoError(t, err)
 		require.NotNil(t, ib)
 		require.Equal(t, 8, ib.X)
@@ -65,7 +67,7 @@ func TestDecodeHDR(t *testing.T) {
 		row0 := []byte{255, 0, 0, 136}
 		row1 := []byte{0, 255, 0, 136}
 		data := hdrBuild("-Y 2 +X 1", row0, row1)
-		ib, err := Decode(data, 0, 0)
+		ib, err := imbuf.Decode(data, 0, 0)
 		require.NoError(t, err)
 		require.NotNil(t, ib)
 		require.Equal(t, 2, ib.Y)
@@ -73,7 +75,7 @@ func TestDecodeHDR(t *testing.T) {
 		require.Equal(t, uint32(0xFFBCFFBC), ib.Pixels(0)[1])
 
 		// one scanline missing: the rest stays transparent
-		ib, err = Decode(hdrBuild("-Y 2 +X 1", row0), 0, 0)
+		ib, err = imbuf.Decode(hdrBuild("-Y 2 +X 1", row0), 0, 0)
 		require.NoError(t, err)
 		require.NotNil(t, ib)
 		require.Equal(t, uint32(0xFFFFBCBC), ib.Pixels(0)[0])
@@ -83,15 +85,15 @@ func TestDecodeHDR(t *testing.T) {
 	t.Run("HDRRejects", func(t *testing.T) {
 		// The signature matches, but the header rejects XYZE.
 		data := []byte("#?RADIANCE\nFORMAT=32-bit_rle_xyze\n\n-Y 1 +X 1\n")
-		require.Equal(t, ImageHDR, DetectFormat(data))
-		_, ok := Probe(data)
+		require.Equal(t, imbuf.ImageHDR, imbuf.DetectFormat(data))
+		_, ok := imbuf.Probe(data)
 		require.False(t, ok)
-		decodeErr(t, data)
+		require.Nil(t, decodeHDR(data))
 
 		// only "-Y h +X w" is understood
 		data = []byte("#?RGBE\n\n+Y 1 +X 1\n")
-		require.Equal(t, ImageHDR, DetectFormat(data))
-		_, ok = Probe(data)
+		require.Equal(t, imbuf.ImageHDR, imbuf.DetectFormat(data))
+		_, ok = imbuf.Probe(data)
 		require.False(t, ok)
 	})
 }

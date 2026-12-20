@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	_ "github.com/emad-elsaid/rasm/gpu/imbuf/svg"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/stretchr/testify/require"

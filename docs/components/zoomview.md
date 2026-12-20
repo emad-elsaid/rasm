@@ -35,6 +35,7 @@ the content area's top left in screen pixels. `World(x, y)` and `Window(p)`
 convert between window and content coordinates. `Selection()` returns the
 last committed polygon.
 
+The examples enable SVG with `import _ "github.com/emad-elsaid/rasm/gpu/imbuf/svg"`.
 At high magnification, SVG previews use a raster up to 2048 pixels on
 the longer side. Layout, measurements and hit testing keep the full zoom.
 

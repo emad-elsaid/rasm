@@ -32,7 +32,8 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `internal/colorfield` | Transparency palette, HSV conversion and wheel coordinates shared by rasterizers and controls. | no module package |
 | `gpu` | Raster drawing, text engine and the Sink primitive stream. Attaching a sink releases the CPU frame. | gpu/internal/software, internal/colorfield |
 | `gpu/internal/software` | Lazy CPU pixel storage and previous-frame damage tiles, shared by direct and streamed software rendering. | none |
-| `gpu/imbuf` | Image decoding and scaling (PNG, JPEG, GIF, WebP, QOI, SVG and more) into gpu pixmaps. | gpu only |
+| `gpu/imbuf` | Pixel buffers, scaling and still-image decoding through Go's `image` registry. | gpu only |
+| `gpu/imbuf/<format>` | Application-selected animation, vector and specialized raster decoders; `all` also imports standard raster formats. | gpu/imbuf and shared codec helpers |
 | `gpu/backends/internal/dl` | Run-time shared-library loading for the GPU backends, without cgo. | no module package |
 | `gpu/backends/internal/frame` | Shared frame builder, texture atlas, caches and native target lifetime through UI submission. | gpu only |
 | `gpu/backends/gl` | Linux OpenGL rendering and EGL presentation. | gpu, gpu/backends/internal/dl and frame |
@@ -70,6 +71,6 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `cmd/internal/demoutil` | Helpers shared by the demo commands. | gpu and rasm |
 | `docs/examples/example` | Harness that runs and renders the documentation examples. | rasm, widgets/*, host and app |
 
-**Boundary enforcement.** `internal/architecture` checks native and wasm dependencies: `core`/`gpu` independence, `rasm` never importing widgets, hosts or app, `app` never importing cmd, and components never importing the runtime. Intra-widget imports and host-to-host helper imports are intentionally permissive (the compiler prevents cycles); the table documents intended layering, not an exhaustive allowlist.
+**Boundary enforcement.** `internal/architecture` checks direct imports and the transitive production dependencies of the kernel, widgets, app and Hello on native, Android, WASM, macOS and Windows. Keep optional capabilities in their owning packages. Adding an external dependency to a widget requires an explicit scope in `lightweight`; importing it through a helper still counts. Applications select [image decoders](docs/guide/media.md) themselves.
 
 **Plugin contract.** Each `widgets/<name>` package defines one widget and its `New` constructor in `widget.go`. Pass required inputs, then a single `Opt` value from `opt.go` if configurable, then any variadic children. The result is a concrete pointer. `TestWidgetStructure` checks this contract and requires `widget_test.go`. Shared implementations live under `widgets/internal`. Constructors bind embedded components explicitly, e.g. `rasm.InitBase(w, &w.Caption, &w.LeadingIcon)`. Widgets without components call `rasm.InitBase(w)`. A plugin imports the kernel and the lower-level widget packages it composes. Apps import the feature packages they use. Widget names are metadata, never used for lookup.

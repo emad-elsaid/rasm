@@ -35,6 +35,8 @@ func boundaries(p string) []string {
 		return []string{"gpu/imbuf"}
 	case "gpu/imbuf", "icons":
 		return []string{"gpu"}
+	case "gpu/imbuf/all":
+		return []string{"gpu/imbuf/"}
 	case "coretest":
 		return []string{"", "gpu"}
 	case "anim":
@@ -71,6 +73,8 @@ func boundaries(p string) []string {
 
 func prefixBoundaries(p string) []string {
 	switch {
+	case strings.HasPrefix(p, "gpu/imbuf/"):
+		return []string{"gpu/imbuf", "gpu/imbuf/internal/"}
 	case strings.HasPrefix(p, "gpu/backends/"):
 		return []string{"gpu", "gpu/backends/internal/dl", "gpu/backends/internal/frame"}
 	case p == "host" || strings.HasPrefix(p, "host/"):
@@ -115,11 +119,37 @@ func prefixBoundaries(p string) []string {
 }
 
 func lightweight(root, dep string) bool {
+	switch dep {
+	case "image/png", "image/jpeg", "image/gif", "github.com/srwiley/oksvg",
+		"golang.org/x/text/encoding/htmlindex", "golang.org/x/image/bmp", "golang.org/x/image/tiff", "golang.org/x/image/webp":
+		return false
+	}
+	if strings.HasPrefix(dep, module+"/gpu/imbuf/") {
+		return false
+	}
 	if allows([]string{"github.com/liqmix/govid", "github.com/liqmix/govid/", "github.com/Eyevinn/mp4ff/"}, dep) {
 		return root == "widgets/video"
 	}
+	if allows([]string{"github.com/alecthomas/chroma/", "github.com/dlclark/regexp2/"}, dep) {
+		return root == "widgets/codeview" || root == "widgets/markdown"
+	}
+	if allows([]string{"github.com/yuin/goldmark", "github.com/yuin/goldmark/"}, dep) {
+		return root == "widgets/markdown"
+	}
+	if root == "app" || root == "docs/examples/hello" {
+		return true
+	}
+	first, _, _ := strings.Cut(dep, "/")
 
-	return true
+	return !strings.Contains(first, ".") || allows([]string{
+		module, module + "/",
+		"github.com/ebitengine/purego", "github.com/ebitengine/purego/",
+		"github.com/golang/freetype/", "github.com/srwiley/rasterx",
+		"golang.org/x/image/font", "golang.org/x/image/font/", "golang.org/x/image/math/fixed",
+		"golang.org/x/image/vector", "golang.org/x/image/internal/safemath", "golang.org/x/sys/",
+		"golang.org/x/text/transform", "golang.org/x/text/encoding", "golang.org/x/text/encoding/charmap",
+		"golang.org/x/text/encoding/internal", "golang.org/x/text/encoding/internal/identifier",
+	}, dep)
 }
 
 func componentDependency(p string) bool {

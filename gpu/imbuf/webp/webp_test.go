@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package imbuf
+package webp
 
 import (
 	"testing"
@@ -10,6 +10,11 @@ import (
 )
 
 func TestWebpFrames(t *testing.T) {
+	t.Run("reject truncated oversized chunk", func(t *testing.T) {
+		data := []byte("RIFF\x00\x00\x00\x00WEBPANMF\xff\xff\xff\x7f")
+		require.Empty(t, webpFrames(data))
+	})
+
 	t.Run("WebPAnimFrameCoordinatesAndFlags", func(t *testing.T) {
 		// ANMF: x/y are stored in 2-pixel units; the flags keep the raw bits
 		payload := make([]byte, 16)
@@ -21,7 +26,7 @@ func TestWebpFrames(t *testing.T) {
 		put24(payload[12:15], 50)
 		payload[15] = 0x03 // dispose | no-blend
 
-		d := append([]byte("RIFF\x00\x00\x00\x00WEBP"), webpTestChunk("ANMF", payload)...)
+		d := append([]byte("RIFF\x00\x00\x00\x00WEBP"), appendWebPChunk(nil, "ANMF", payload)...)
 
 		fr := webpFrames(d)
 		require.Len(t, fr, 1)

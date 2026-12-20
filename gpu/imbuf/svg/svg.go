@@ -1,8 +1,7 @@
-// SVG sizing uses CSS dimensions, then the viewBox, then a 300 by 150 pixel default.
-
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package imbuf
+// Package svg enables SVG decoding in imbuf.
+package svg
 
 import (
 	"bytes"
@@ -11,9 +10,21 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/emad-elsaid/rasm/gpu/imbuf"
+
 	"github.com/srwiley/oksvg"
 	"github.com/srwiley/rasterx"
 )
+
+func init() {
+	imbuf.RegisterDecoder(imbuf.ImageSVG, imbuf.Decoder{
+		Detect: svgDetect,
+		Probe:  probeSVG,
+		Decode: func(data []byte, plan imbuf.ImagePlan) (*imbuf.ImBuf, error) {
+			return decodeSVG(data, plan.FW, plan.FH), nil
+		},
+	})
+}
 
 // isSVG looks for an opening svg element in the first kilobyte of XML after an optional BOM.
 func isSVG(d []byte) bool {
@@ -178,7 +189,7 @@ func svgExponent(s string, i int) int {
 	return i
 }
 
-// svgUnits converts lengths to CSS pixels.
+// shared: immutable CSS pixel conversions
 var svgUnits = []struct {
 	name string
 	px   float32
@@ -241,10 +252,10 @@ func svgViewBox(d []byte, from, to int) (w, h float32, ok bool) {
 }
 
 // probeSVG reports the natural CSS size and marks the image as vector.
-func probeSVG(d []byte) (ImageInfo, bool) {
+func probeSVG(d []byte) (imbuf.ImageInfo, bool) {
 	from, to, ok := svgRootTag(d)
 	if !ok {
-		return ImageInfo{}, false
+		return imbuf.ImageInfo{}, false
 	}
 	var w, h float32
 	hasW, hasH := false, false
@@ -255,7 +266,7 @@ func probeSVG(d []byte) (ImageInfo, bool) {
 		h, hasH = v, true
 	}
 	vw, vh, ratio := svgViewBox(d, from, to)
-	flags := ImageInfoVector
+	flags := imbuf.ImageInfoVector
 
 	switch {
 	case hasW && !hasH:
@@ -263,28 +274,28 @@ func probeSVG(d []byte) (ImageInfo, bool) {
 			h = w * vh / vw
 		} else {
 			h = 150
-			flags |= ImageInfoNoHeight | ImageInfoNoRatio
+			flags |= imbuf.ImageInfoNoHeight | imbuf.ImageInfoNoRatio
 		}
 	case hasH && !hasW:
 		if ratio {
 			w = h * vw / vh
 		} else {
 			w = 300
-			flags |= ImageInfoNoWidth | ImageInfoNoRatio
+			flags |= imbuf.ImageInfoNoWidth | imbuf.ImageInfoNoRatio
 		}
 	case !hasW && !hasH:
 		if !ratio {
-			flags |= ImageInfoNoRatio
+			flags |= imbuf.ImageInfoNoRatio
 		}
-		flags |= ImageInfoNoWidth | ImageInfoNoHeight
+		flags |= imbuf.ImageInfoNoWidth | imbuf.ImageInfoNoHeight
 		if ratio {
 			w, h = vw, vh
 		} else {
 			w, h = 300, 150
 		}
 	}
-	info := ImageInfo{
-		Format: ImageSVG,
+	info := imbuf.ImageInfo{
+		Format: imbuf.ImageSVG,
 		Width:  max(1, int(math.Ceil(float64(w)))),
 		Height: max(1, int(math.Ceil(float64(h)))),
 		Frames: 1,
@@ -358,7 +369,7 @@ func svgDetect(d []byte) bool {
 }
 
 // decodeSVG rasterizes at the requested dimensions, using intrinsic size for nonpositive dimensions.
-func decodeSVG(d []byte, wantW, wantH int) *ImBuf {
+func decodeSVG(d []byte, wantW, wantH int) *imbuf.ImBuf {
 	icon, err := oksvg.ReadIconStream(bytes.NewReader(d), oksvg.IgnoreErrorMode)
 	if err != nil || icon == nil {
 		return nil
@@ -383,9 +394,9 @@ func decodeSVG(d []byte, wantW, wantH int) *ImBuf {
 		}
 		wantW, wantH = info.Width, info.Height
 	}
-	wantW = clampi(wantW, 1, ImBufMaxSide)
-	wantH = clampi(wantH, 1, ImBufMaxSide)
-	if int64(wantW)*int64(wantH) > ImBufMaxPixels {
+	wantW = min(max(1, wantW), imbuf.ImBufMaxSide)
+	wantH = min(max(1, wantH), imbuf.ImBufMaxSide)
+	if int64(wantW)*int64(wantH) > imbuf.ImBufMaxPixels {
 		return nil
 	}
 
@@ -413,9 +424,9 @@ func decodeSVG(d []byte, wantW, wantH int) *ImBuf {
 	return imageToImBufPremul(img) // rasterx's RGBA is already premultiplied
 }
 
-func svgViewport(d []byte, from, to int, info ImageInfo, wantW, wantH int) (vbW, vbH float64) {
+func svgViewport(d []byte, from, to int, info imbuf.ImageInfo, wantW, wantH int) (vbW, vbH float64) {
 	// Without a viewBox, use both natural dimensions if available or the requested box otherwise.
-	natural := info.Flags&(ImageInfoNoWidth|ImageInfoNoHeight) == 0
+	natural := info.Flags&(imbuf.ImageInfoNoWidth|imbuf.ImageInfoNoHeight) == 0
 	switch {
 	case natural:
 		vbW, vbH = float64(info.Width), float64(info.Height)
@@ -432,4 +443,23 @@ func svgViewport(d []byte, from, to int, info ImageInfo, wantW, wantH int) (vbW,
 	}
 
 	return vbW, vbH
+}
+
+func imageToImBufPremul(rgba *image.RGBA) *imbuf.ImBuf {
+	b := rgba.Bounds()
+	w, h := b.Dx(), b.Dy()
+	ib := imbuf.NewImBuf(w, h, 1)
+	if ib == nil {
+		return nil
+	}
+
+	for y := range h {
+		for x := range w {
+			i := rgba.PixOffset(b.Min.X+x, b.Min.Y+y)
+			r, g, bl, a := rgba.Pix[i], rgba.Pix[i+1], rgba.Pix[i+2], rgba.Pix[i+3]
+			ib.Rect[y*w+x] = uint32(a)<<24 | uint32(r)<<16 | uint32(g)<<8 | uint32(bl)
+		}
+	}
+
+	return ib
 }

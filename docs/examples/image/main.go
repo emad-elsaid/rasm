@@ -5,6 +5,7 @@ package main
 
 import (
 	"embed"
+	_ "image/png"
 
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/image"

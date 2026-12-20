@@ -1,13 +1,15 @@
-// Radiance RGBE supports flat and RLE scanlines in -Y +X order with clipped sRGB output.
-
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package imbuf
+// Package hdr enables HDR decoding in imbuf.
+package hdr
 
 import (
 	"bytes"
 	"fmt"
 	"math"
+
+	"github.com/emad-elsaid/rasm/gpu/imbuf"
+	"github.com/emad-elsaid/rasm/gpu/imbuf/internal/codec"
 )
 
 const (
@@ -49,7 +51,13 @@ func hdrHeader(d []byte) (w, h, data int, ok bool) {
 		line = line[:63]
 	}
 	var hh, ww int
-	if n, err := fmt.Sscanf(string(line), "-Y %d +X %d", &hh, &ww); n != 2 || err != nil || !validDimensions(ww, hh) {
+	if n, err := fmt.Sscanf(
+		string(line),
+		"-Y %d +X %d",
+		&hh,
+		&ww,
+	); n != 2 || err != nil ||
+		!imbuf.ValidDimensions(ww, hh) {
 		return 0, 0, 0, false
 	}
 
@@ -151,12 +159,12 @@ func imbSRGB(lut *[imbSRGBSteps + 1]byte, v float32) uint32 {
 	return 0
 }
 
-func decodeHDR(d []byte) *ImBuf {
+func decodeHDR(d []byte) *imbuf.ImBuf {
 	w, h, p, ok := hdrHeader(d)
 	if !ok {
 		return nil
 	}
-	ib := NewImBuf(w, h, 1)
+	ib := imbuf.NewImBuf(w, h, 1)
 	if ib == nil {
 		return nil
 	}
@@ -166,7 +174,7 @@ func decodeHDR(d []byte) *ImBuf {
 	for y := range h {
 		n := hdrReadScanline(d[p:], scan, w)
 		if n == 0 {
-			// truncated: the rest transparent (NewImBuf's words are zero)
+			// truncated: the rest transparent (imbuf.NewImBuf's words are zero)
 			break
 		}
 		p += n
@@ -187,4 +195,14 @@ func decodeHDR(d []byte) *ImBuf {
 	}
 
 	return ib
+}
+
+func init() {
+	codec.RegisterStill(imbuf.ImageHDR, isHDR, probe, decodeHDR)
+}
+
+func probe(data []byte) (int, int, bool) {
+	w, h, _, ok := hdrHeader(data)
+
+	return w, h, ok
 }

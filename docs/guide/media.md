@@ -5,6 +5,30 @@ Component references and runnable examples:
 - [Image](/components/image)
 - [Video](/components/video)
 
+## Choose image formats
+
+Import the decoders your application needs in `main`. For PNG and JPEG:
+
+```go
+import (
+    _ "image/jpeg"
+    _ "image/png"
+)
+```
+
+Rasm uses Go's `image` registry for still images, including embedded files
+and video posters. A normal import also registers the decoder, so if you
+already use `png.Encode`, you need no extra import. For BMP or TIFF, import
+`golang.org/x/image/bmp` or `golang.org/x/image/tiff`.
+
+For animated GIF or WebP, import `github.com/emad-elsaid/rasm/gpu/imbuf/gif`
+or `github.com/emad-elsaid/rasm/gpu/imbuf/webp`. The standard `image/gif`
+decoder alone returns the first frame. The same Rasm package prefix provides
+`hdr`, `pnm`, `qoi`, `svg` and `tga`. An image viewer can import
+`github.com/emad-elsaid/rasm/gpu/imbuf/all` to enable every decoder.
+Built-in icons and raw pixels need no decoder. Use `svg` for SVG files
+supplied at runtime.
+
 Set `FS` on `image.Opt` to read from an `fs.FS`
 such as `embed.FS` or `os.DirFS`. Use paths relative to its root.
 Omit `FS` to use ordinary OS paths.

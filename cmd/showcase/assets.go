@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 
+	_ "github.com/emad-elsaid/rasm/gpu/imbuf/gif"
 	"github.com/emad-elsaid/rasm/internal/videoclip"
 )
 

@@ -1,10 +1,14 @@
-// TGA supports indexed, truecolor and grayscale images with either origin axis and optional RLE, ignoring the attribute count.
-
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package imbuf
+// Package tga enables TGA decoding in imbuf.
+package tga
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+
+	"github.com/emad-elsaid/rasm/gpu/imbuf"
+	"github.com/emad-elsaid/rasm/gpu/imbuf/internal/codec"
+)
 
 // tgaHeader is the 18-byte Truevision header.
 type tgaHeader struct {
@@ -124,7 +128,7 @@ func tgaPalette(d []byte, t tgaHeader, p int) []uint32 {
 		case 32:
 			b, g, r, a = e[0], e[1], e[2], e[3]
 		}
-		pal[i] = wuffsPremulPixel(r, g, b, a)
+		pal[i] = imbuf.Premul16(r, g, b, a)
 	}
 
 	return pal
@@ -157,19 +161,19 @@ func tgaPixel(d []byte, t tgaHeader, pal []uint32, p int) (uint32, int, bool) {
 			g := tga5(uint32(v) >> 5)
 			b := tga5(uint32(v))
 
-			return wuffsPremulPixel(r, g, b, 255), 2, true
+			return imbuf.Premul16(r, g, b, 255), 2, true
 		case 24:
 			if p+3 > len(d) {
 				return 0, 0, false
 			}
 
-			return wuffsPremulPixel(d[p+2], d[p+1], d[p], 255), 3, true
+			return imbuf.Premul16(d[p+2], d[p+1], d[p], 255), 3, true
 		default: // 32
 			if p+4 > len(d) {
 				return 0, 0, false
 			}
 
-			return wuffsPremulPixel(d[p+2], d[p+1], d[p], d[p+3]), 4, true
+			return imbuf.Premul16(d[p+2], d[p+1], d[p], d[p+3]), 4, true
 		}
 	default: // grayscale
 		if p >= len(d) {
@@ -177,12 +181,12 @@ func tgaPixel(d []byte, t tgaHeader, pal []uint32, p int) (uint32, int, bool) {
 		}
 		v := d[p]
 
-		return wuffsPremulPixel(v, v, v, 255), 1, true
+		return imbuf.Premul16(v, v, v, 255), 1, true
 	}
 }
 
 // decodeTGA decodes to premultiplied 0xAARRGGBB, top-down rows.
-func decodeTGA(d []byte) *ImBuf {
+func decodeTGA(d []byte) *imbuf.ImBuf {
 	t, p, ok := tgaConfig(d)
 	if !ok {
 		return nil
@@ -190,7 +194,7 @@ func decodeTGA(d []byte) *ImBuf {
 	if t.typ|8 == 9 && t.cmap == 0 {
 		return nil // Indexed images require a palette.
 	}
-	ib := NewImBuf(t.w, t.h, 1)
+	ib := imbuf.NewImBuf(t.w, t.h, 1)
 	if ib == nil {
 		return nil
 	}
@@ -278,4 +282,14 @@ func tgaPackets(d []byte, t tgaHeader, pal []uint32, p int, put func(int, uint32
 	}
 
 	return true
+}
+
+func init() {
+	codec.RegisterStill(imbuf.ImageTGA, isTGA, probe, decodeTGA)
+}
+
+func probe(data []byte) (int, int, bool) {
+	t, _, ok := tgaConfig(data)
+
+	return t.w, t.h, ok
 }

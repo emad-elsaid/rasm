@@ -1,10 +1,12 @@
 // SVG tests: the CSS size, the vector flag, rasterizing at the fit size,
 // transparency outside the shapes.
 // SPDX-License-Identifier: GPL-3.0-or-later
-package imbuf
+package svg
 
 import (
 	"testing"
+
+	"github.com/emad-elsaid/rasm/gpu/imbuf"
 
 	"github.com/stretchr/testify/require"
 )
@@ -13,16 +15,16 @@ const svgRectRed = `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="1
 	`<rect x="2" y="2" width="6" height="6" fill="#ff0000"/></svg>`
 
 func TestProbeSVG(t *testing.T) {
-	require.Equal(t, ImageSVG, DetectFormat([]byte(svgRectRed)))
-	info, ok := Probe([]byte(svgRectRed))
+	require.Equal(t, imbuf.ImageSVG, imbuf.DetectFormat([]byte(svgRectRed)))
+	info, ok := imbuf.Probe([]byte(svgRectRed))
 	require.True(t, ok)
-	require.Equal(t, ImageSVG, info.Format)
+	require.Equal(t, imbuf.ImageSVG, info.Format)
 	require.Equal(t, 10, info.Width)
 	require.Equal(t, 10, info.Height)
 	require.Equal(t, 1, info.Frames)
-	require.NotZero(t, info.Flags&ImageInfoVector)
+	require.NotZero(t, info.Flags&imbuf.ImageInfoVector)
 
-	ib, err := Decode([]byte(svgRectRed), 0, 0)
+	ib, err := imbuf.Decode([]byte(svgRectRed), 0, 0)
 	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, 10, ib.X)
@@ -35,7 +37,7 @@ func TestProbeSVG(t *testing.T) {
 func TestDecodeSVG(t *testing.T) {
 	t.Run("SVGDecodeScaled", func(t *testing.T) {
 		// contain into 5 x 5: decodes at 5 x 5, never upscaled
-		ib, err := Decode([]byte(svgRectRed), 5, 5)
+		ib, err := imbuf.Decode([]byte(svgRectRed), 5, 5)
 		require.NoError(t, err)
 		require.NotNil(t, ib)
 		require.Equal(t, 5, ib.X)
@@ -44,8 +46,8 @@ func TestDecodeSVG(t *testing.T) {
 		require.Equal(t, uint32(0), ib.Pixels(0)[0])
 
 		// a vector in a fill box rasterizes above its own size
-		f := ImageFit{Fit: FitFill, BoxW: 20, BoxH: 20, PosX: 0.5, PosY: 0.5}
-		ib, err = DecodeFit([]byte(svgRectRed), f)
+		f := imbuf.ImageFit{Fit: imbuf.FitFill, BoxW: 20, BoxH: 20, PosX: 0.5, PosY: 0.5}
+		ib, err = imbuf.DecodeFit([]byte(svgRectRed), f)
 		require.NoError(t, err)
 		require.NotNil(t, ib)
 		require.Equal(t, 20, ib.X)
@@ -56,12 +58,12 @@ func TestDecodeSVG(t *testing.T) {
 	t.Run("SVGUnitsAndViewBoxOnly", func(t *testing.T) {
 		cm := `<svg xmlns="http://www.w3.org/2000/svg" width="1cm" height="1cm" viewBox="0 0 10 10">` +
 			`<rect x="2" y="2" width="6" height="6" fill="#ff0000"/></svg>`
-		info, ok := Probe([]byte(cm))
+		info, ok := imbuf.Probe([]byte(cm))
 		require.True(t, ok)
 		require.Equal(t, 38, info.Width, "1cm is 96/2.54 px, ceilinged")
 		require.Equal(t, 38, info.Height)
 
-		ib, err := Decode([]byte(cm), 0, 0)
+		ib, err := imbuf.Decode([]byte(cm), 0, 0)
 		require.NoError(t, err)
 		require.NotNil(t, ib)
 		require.Equal(t, 38, ib.X)
@@ -69,15 +71,15 @@ func TestDecodeSVG(t *testing.T) {
 
 		// no width/height: the viewBox's size, no ratio
 		only := `<svg viewBox="0 0 4 2"><rect width="4" height="2" fill="#00ff00"/></svg>`
-		info, ok = Probe([]byte(only))
+		info, ok = imbuf.Probe([]byte(only))
 		require.True(t, ok)
 		require.Equal(t, 4, info.Width)
 		require.Equal(t, 2, info.Height)
-		require.NotZero(t, info.Flags&ImageInfoNoWidth)
-		require.NotZero(t, info.Flags&ImageInfoNoHeight)
-		require.Zero(t, info.Flags&ImageInfoNoRatio)
+		require.NotZero(t, info.Flags&imbuf.ImageInfoNoWidth)
+		require.NotZero(t, info.Flags&imbuf.ImageInfoNoHeight)
+		require.Zero(t, info.Flags&imbuf.ImageInfoNoRatio)
 
-		ib, err = Decode([]byte(only), 0, 0)
+		ib, err = imbuf.Decode([]byte(only), 0, 0)
 		require.NoError(t, err)
 		require.NotNil(t, ib)
 		require.Equal(t, 4, ib.X)
@@ -89,7 +91,7 @@ func TestDecodeSVG(t *testing.T) {
 	t.Run("SVGHalfOpacityIsPremultiplied", func(t *testing.T) {
 		half := `<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4" viewBox="0 0 4 4">` +
 			`<rect width="4" height="4" fill="#ff0000" fill-opacity="0.5"/></svg>`
-		ib, err := Decode([]byte(half), 0, 0)
+		ib, err := imbuf.Decode([]byte(half), 0, 0)
 		require.NoError(t, err)
 		require.NotNil(t, ib)
 		px := ib.Pixels(0)[5]
@@ -101,11 +103,12 @@ func TestDecodeSVG(t *testing.T) {
 	t.Run("SVGRejectsNonSVG", func(t *testing.T) {
 		// "<svg" alone is not enough: the document must parse
 		bad := []byte("<svg><g></svg>")
-		require.NotEqual(t, ImageSVG, DetectFormat(bad))
-		decodeErr(t, bad)
+		require.NotEqual(t, imbuf.ImageSVG, imbuf.DetectFormat(bad))
+		_, err := imbuf.Decode(bad, 0, 0)
+		require.Error(t, err)
 
-		require.NotEqual(t, ImageSVG, DetectFormat([]byte("<html><body>hi</body></html>")))
-		require.NotEqual(t, ImageSVG, DetectFormat([]byte("not xml at all")))
+		require.NotEqual(t, imbuf.ImageSVG, imbuf.DetectFormat([]byte("<html><body>hi</body></html>")))
+		require.NotEqual(t, imbuf.ImageSVG, imbuf.DetectFormat([]byte("not xml at all")))
 	})
 
 	t.Run("SVGDefaultStretches", func(t *testing.T) {

@@ -1,11 +1,13 @@
 // QOI decode tests: RGB/RGBA chunks, index, diff, luma, run and the end
 // marker.
 // SPDX-License-Identifier: GPL-3.0-or-later
-package imbuf
+package qoi
 
 import (
 	"encoding/binary"
 	"testing"
+
+	"github.com/emad-elsaid/rasm/gpu/imbuf"
 
 	"github.com/stretchr/testify/require"
 )
@@ -19,7 +21,7 @@ func qoiBuild(w, h, channels int, chunks []byte) []byte {
 	d = append(d, byte(channels), 0)
 	d = append(d, chunks...)
 
-	return append(d, qoiEnd[:]...)
+	return append(d, qoiEnd...)
 }
 
 func TestDecodeQOI(t *testing.T) {
@@ -30,14 +32,14 @@ func TestDecodeQOI(t *testing.T) {
 			0xC1, // run: two more greens
 		}
 		data := qoiBuild(2, 2, 4, chunks)
-		require.Equal(t, ImageQOI, DetectFormat(data))
-		info, ok := Probe(data)
+		require.Equal(t, imbuf.ImageQOI, imbuf.DetectFormat(data))
+		info, ok := imbuf.Probe(data)
 		require.True(t, ok)
-		require.Equal(t, ImageQOI, info.Format)
+		require.Equal(t, imbuf.ImageQOI, info.Format)
 		require.Equal(t, 2, info.Width)
 		require.Equal(t, 2, info.Height)
 
-		ib, err := Decode(data, 0, 0)
+		ib, err := imbuf.Decode(data, 0, 0)
 		require.NoError(t, err)
 		require.NotNil(t, ib)
 		require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[0])
@@ -56,7 +58,7 @@ func TestDecodeQOI(t *testing.T) {
 		}
 		data := qoiBuild(2, 2, 4, chunks)
 
-		ib, err := Decode(data, 0, 0)
+		ib, err := imbuf.Decode(data, 0, 0)
 		require.NoError(t, err)
 		require.NotNil(t, ib)
 
@@ -70,22 +72,22 @@ func TestDecodeQOI(t *testing.T) {
 	t.Run("QOIRGBKeepsAlpha", func(t *testing.T) {
 		// RGBA alpha 128, then an RGB op: the spec leaves alpha unchanged
 		data := qoiBuild(2, 1, 4, []byte{0xFF, 10, 20, 30, 128, 0xFE, 40, 50, 60})
-		ib, err := Decode(data, 0, 0)
+		ib, err := imbuf.Decode(data, 0, 0)
 		require.NoError(t, err)
 		require.NotNil(t, ib)
 		px := ib.Pixels(0)
 		require.Equal(t, uint32(0x80050A0F), px[0])
 		require.Equal(t, uint8(px[1]>>24), uint8(128), "the RGB op keeps the previous alpha")
-		require.Equal(t, wuffsPremulPixel(40, 50, 60, 128), px[1])
+		require.Equal(t, uint32(0x8014191e), px[1])
 	})
 
 	t.Run("QOIThreeChannelsAreOpaque", func(t *testing.T) {
 		// an RGBA chunk with alpha 0 in a 3-channel file is still opaque
 		data := qoiBuild(1, 1, 3, []byte{0xFF, 0, 255, 0, 0})
-		info, ok := Probe(data)
+		info, ok := imbuf.Probe(data)
 		require.True(t, ok)
 		require.Equal(t, 1, info.Width)
-		ib, err := Decode(data, 0, 0)
+		ib, err := imbuf.Decode(data, 0, 0)
 		require.NoError(t, err)
 		require.NotNil(t, ib)
 		require.Equal(t, uint32(0xFF00FF00), ib.Pixels(0)[0])
@@ -93,15 +95,15 @@ func TestDecodeQOI(t *testing.T) {
 
 	t.Run("QOIRejects", func(t *testing.T) {
 		good := qoiBuild(1, 1, 4, []byte{0xFF, 255, 0, 0, 255})
-		decodeOK(t, good)
-		decodeErr(t, good[:len(good)-1])
+		require.NotNil(t, decodeQOI(good))
+		require.Nil(t, decodeQOI(good[:len(good)-1]))
 
 		badChannels := qoiBuild(1, 1, 2, []byte{0xFF, 255, 0, 0, 255})
-		require.Equal(t, ImageQOI, DetectFormat(badChannels))
-		_, ok := Probe(badChannels)
+		require.Equal(t, imbuf.ImageQOI, imbuf.DetectFormat(badChannels))
+		_, ok := imbuf.Probe(badChannels)
 		require.False(t, ok)
 
-		decodeErr(t, qoiBuild(2, 1, 4, []byte{0xFF, 1, 2, 3, 255})) // truncated pixels
+		require.Nil(t, decodeQOI(qoiBuild(2, 1, 4, []byte{0xFF, 1, 2, 3, 255}))) // truncated pixels
 	})
 
 	t.Run("QOIRunDoesNotCache", func(t *testing.T) {
@@ -112,7 +114,7 @@ func TestDecodeQOI(t *testing.T) {
 		}
 		data := qoiBuild(3, 1, 4, chunks)
 
-		ib, err := Decode(data, 0, 0)
+		ib, err := imbuf.Decode(data, 0, 0)
 		require.NoError(t, err)
 		require.NotNil(t, ib)
 
@@ -125,7 +127,6 @@ func TestDecodeQOI(t *testing.T) {
 	t.Run("DecodeHugeHeaderShortBody", func(t *testing.T) {
 		q := append([]byte("qoif"), 0, 0, 0x40, 0, 0, 0, 0x40, 0, 4, 0)
 		require.Nil(t, decodeQOI(append(q, 0, 0, 0, 0)))
-		require.Nil(t, decodePNM([]byte("P3\n16000 16000\n255\n0 0 0")))
 		allocs := testing.AllocsPerRun(3, func() { decodeQOI(q) })
 		require.Less(t, allocs, 10.0)
 	})

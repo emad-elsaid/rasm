@@ -45,7 +45,8 @@ view.SetVideo(player, rasm.FitContain)
 player.Play()
 ```
 
-The poster uses the player's filesystem and each view's image cache.
+The poster uses the player's filesystem and each view's image cache. Register
+its format, e.g. `import _ "image/png"` for PNG.
 `State()` reports `video.Loading`, `video.Playing`, `video.Paused`,
 `video.Ended`, or `video.Error`.
 

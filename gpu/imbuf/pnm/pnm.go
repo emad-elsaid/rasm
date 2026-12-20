@@ -1,8 +1,12 @@
-// PGM and PPM support ASCII and binary samples up to 16 bits.
-
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package imbuf
+// Package pnm enables PNM decoding in imbuf.
+package pnm
+
+import (
+	"github.com/emad-elsaid/rasm/gpu/imbuf"
+	"github.com/emad-elsaid/rasm/gpu/imbuf/internal/codec"
+)
 
 // The signature accepts P2, P3, P5 or P6 followed by whitespace other than vertical tab or form feed.
 func isPNM(d []byte) bool {
@@ -49,14 +53,14 @@ func pnmHeader(d []byte) (kind, w, h, maxval, data int, ok bool) {
 	if !okw || !okh || !okm || p >= len(d) {
 		return 0, 0, 0, 0, 0, false
 	}
-	if mv == 0 || mv > 65535 || !validDimensions(int(wv), int(hv)) {
+	if mv == 0 || mv > 65535 || !imbuf.ValidDimensions(int(wv), int(hv)) {
 		return 0, 0, 0, 0, 0, false
 	}
 
 	return int(d[1]), int(wv), int(hv), int(mv), p + 1, true
 }
 
-func decodePNM(d []byte) *ImBuf {
+func decodePNM(d []byte) *imbuf.ImBuf {
 	kind, w, h, maxval, p, ok := pnmHeader(d)
 	if !ok {
 		return nil
@@ -78,7 +82,7 @@ func decodePNM(d []byte) *ImBuf {
 	if ascii && n > (len(d)+1)/2 { // each ASCII sample takes at least 2 bytes
 		return nil
 	}
-	ib := NewImBuf(w, h, 1)
+	ib := imbuf.NewImBuf(w, h, 1)
 	if ib == nil {
 		return nil
 	}
@@ -114,4 +118,14 @@ func pnmSample(d []byte, p *int, ascii bool, size int) uint32 {
 	}
 
 	return uint32(d[i])
+}
+
+func init() {
+	codec.RegisterStill(imbuf.ImagePNM, isPNM, probe, decodePNM)
+}
+
+func probe(data []byte) (int, int, bool) {
+	_, w, h, _, _, ok := pnmHeader(data)
+
+	return w, h, ok
 }

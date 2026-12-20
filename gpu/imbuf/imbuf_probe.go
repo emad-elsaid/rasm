@@ -5,73 +5,96 @@ package imbuf
 
 import (
 	"bytes"
-	"image/jpeg"
-	"image/png"
+	"image"
 	"io"
 	"os"
-
-	"golang.org/x/image/bmp"
-	"golang.org/x/image/tiff"
 )
 
-func isPNG(d []byte) bool {
-	return len(d) >= 8 && bytes.Equal(d[:8], []byte{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A})
+// Decoder handles one encoded format; Animated is optional for still formats.
+type Decoder struct {
+	Detect   func([]byte) bool
+	Probe    func([]byte) (ImageInfo, bool)
+	Decode   func([]byte, ImagePlan) (*ImBuf, error)
+	Animated func([]byte) bool
 }
 
-func isJPEG(d []byte) bool {
-	return len(d) >= 3 && d[0] == 0xFF && d[1] == 0xD8 && d[2] == 0xFF
+// shared: format packages register once during initialization.
+var decoders [ImageRaster + 1]Decoder
+
+// RegisterDecoder installs a format during package initialization, before any image reads.
+func RegisterDecoder(format int, decoder Decoder) {
+	if format <= ImageNone || format >= ImageRaster || decoders[format].Detect != nil {
+		panic("imbuf: invalid or duplicate decoder")
+	}
+	if decoder.Detect == nil || decoder.Probe == nil || decoder.Decode == nil {
+		panic("imbuf: incomplete decoder")
+	}
+	decoders[format] = decoder
 }
 
-func isGIF(d []byte) bool {
-	return len(d) >= 6 && (bytes.Equal(d[:6], []byte("GIF87a")) || bytes.Equal(d[:6], []byte("GIF89a")))
+// DetectFormat checks enabled signatures before the less specific TGA header.
+func DetectFormat(data []byte) int {
+	format, _ := detect(data)
+
+	return format
 }
 
-func isWebP(d []byte) bool {
-	return len(d) >= 16 && bytes.Equal(d[:4], []byte("RIFF")) && bytes.Equal(d[8:12], []byte("WEBP"))
-}
+func detect(data []byte) (int, image.Config) {
+	for format, d := range decoders {
+		if format != ImageTGA && d.Detect != nil && d.Detect(data) {
+			return format, image.Config{}
+		}
+	}
+	config, name, err := image.DecodeConfig(bytes.NewReader(data))
+	if name != "" {
+		if err != nil {
+			config = image.Config{}
+		}
 
-func isBMP(d []byte) bool {
-	return len(d) >= 14 && d[0] == 'B' && d[1] == 'M'
-}
-
-func isTIFF(d []byte) bool {
-	return len(d) >= 8 &&
-		((d[0] == 'I' && d[1] == 'I' && (d[2] == 42 || d[2] == 43) && d[3] == 0) ||
-			(d[0] == 'M' && d[1] == 'M' && d[2] == 0 && (d[3] == 42 || d[3] == 43)))
-}
-
-// DetectFormat checks signatures before the less specific TGA header and returns ImageNone for unknown data.
-func DetectFormat(d []byte) int {
-	if len(d) < 4 {
-		return ImageNone
+		return rasterFormat(name), config
+	}
+	if d := decoders[ImageTGA]; d.Detect != nil && d.Detect(data) {
+		return ImageTGA, image.Config{}
 	}
 
-	switch {
-	case isPNG(d):
-		return ImagePNG
-	case isJPEG(d):
-		return ImageJPEG
-	case isWebP(d):
-		return ImageWebP
-	case isGIF(d):
-		return ImageGIF
-	case isBMP(d):
-		return ImageBMP
-	case isQOI(d):
-		return ImageQOI
-	case isHDR(d):
-		return ImageHDR
-	case isPNM(d):
-		return ImagePNM
-	case isTIFF(d):
-		return ImageTIFF
-	case svgDetect(d):
-		return ImageSVG
-	case isTGA(d):
-		return ImageTGA
+	return ImageNone, image.Config{}
+}
+
+// Probe reads dimensions and frame count using the enabled decoders.
+func Probe(data []byte) (ImageInfo, bool) {
+	format, config := detect(data)
+	if format == ImageNone {
+		return ImageInfo{}, false
+	}
+	info := ImageInfo{Width: config.Width, Height: config.Height}
+	if probe := decoders[format].Probe; probe != nil {
+		var ok bool
+		info, ok = probe(data)
+		if !ok {
+			return ImageInfo{}, false
+		}
+	}
+	if !ValidDimensions(info.Width, info.Height) {
+		return ImageInfo{}, false
+	}
+	info.Format = format
+	info.Frames = max(1, info.Frames)
+	if orientation(format, data) >= 5 {
+		info.Width, info.Height = info.Height, info.Width
 	}
 
-	return ImageNone
+	return info, true
+}
+
+func orientation(format int, data []byte) int {
+	switch format {
+	case ImageJPEG:
+		return JPEGOrientation(data)
+	case ImageTIFF:
+		return TIFFOrientation(data)
+	}
+
+	return 1
 }
 
 // ImageFormatName returns the display name of an image format.
@@ -107,128 +130,11 @@ func ImageFormatName(format int) string {
 		return "jxl"
 	case ImageHEIC:
 		return "heic"
+	case ImageRaster:
+		return "raster"
 	}
 
 	return ""
-}
-
-// Probe reads image dimensions and frame count without decoding pixels.
-func Probe(data []byte) (ImageInfo, bool) {
-	format := DetectFormat(data)
-	if format == ImageNone {
-		return ImageInfo{}, false
-	}
-
-	info, ok := probeHeader(data, ImageInfo{Format: format, Frames: 1})
-	if !ok {
-		return ImageInfo{}, false
-	}
-	if !validDimensions(info.Width, info.Height) {
-		return ImageInfo{}, false
-	}
-
-	return info, true
-}
-
-func probeHeader(data []byte, info ImageInfo) (ImageInfo, bool) {
-	switch info.Format {
-	case ImagePNG:
-		c, err := png.DecodeConfig(bytes.NewReader(data))
-		if err != nil {
-			return ImageInfo{}, false
-		}
-		info.Width, info.Height = c.Width, c.Height
-
-	case ImageJPEG:
-		c, err := jpeg.DecodeConfig(bytes.NewReader(data))
-		if err != nil {
-			return ImageInfo{}, false
-		}
-		info.Width, info.Height = c.Width, c.Height
-		if JPEGOrientation(data) >= 5 {
-			info.Width, info.Height = info.Height, info.Width
-		}
-
-	case ImageGIF:
-		w, h, frames, _, ok := gifInfo(data)
-		if !ok {
-			return ImageInfo{}, false
-		}
-		info.Width, info.Height, info.Frames = w, h, max(1, frames)
-
-	case ImageWebP:
-		w, h, frames, _, animated, ok := webpInfo(data)
-		if !ok {
-			return ImageInfo{}, false
-		}
-		info.Width, info.Height, info.Frames = w, h, max(1, frames)
-		if !animated {
-			info.Frames = 1
-		}
-
-	case ImageBMP:
-		c, err := bmp.DecodeConfig(bytes.NewReader(data))
-		if err != nil {
-			return ImageInfo{}, false
-		}
-		info.Width, info.Height = c.Width, c.Height
-
-	case ImageTIFF:
-		c, err := tiff.DecodeConfig(bytes.NewReader(data))
-		if err != nil {
-			return ImageInfo{}, false
-		}
-		info.Width, info.Height = c.Width, c.Height
-		if TIFFOrientation(data) >= 5 {
-			info.Width, info.Height = info.Height, info.Width
-		}
-
-	default:
-		return probeOther(data, info)
-	}
-
-	return info, true
-}
-
-func probeOther(data []byte, info ImageInfo) (ImageInfo, bool) {
-	switch info.Format {
-	case ImageQOI:
-		h, ok := qoiHeaderOf(data)
-		if !ok {
-			return ImageInfo{}, false
-		}
-		info.Width, info.Height = h.w, h.h
-
-	case ImageHDR:
-		w, h, _, ok := hdrHeader(data)
-		if !ok {
-			return ImageInfo{}, false
-		}
-		info.Width, info.Height = w, h
-
-	case ImagePNM:
-		_, w, h, _, _, ok := pnmHeader(data)
-		if !ok {
-			return ImageInfo{}, false
-		}
-		info.Width, info.Height = w, h
-
-	case ImageSVG:
-		svg, ok := probeSVG(data)
-		if !ok {
-			return ImageInfo{}, false
-		}
-		info.Width, info.Height, info.Flags = svg.Width, svg.Height, svg.Flags
-
-	case ImageTGA:
-		t, _, ok := tgaConfig(data)
-		if !ok {
-			return ImageInfo{}, false
-		}
-		info.Width, info.Height = t.w, t.h
-	}
-
-	return info, true
 }
 
 // ProbeFile reads the image header, retrying beyond 64 KiB when metadata requires it.

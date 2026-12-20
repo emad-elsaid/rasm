@@ -6,10 +6,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"image"
-	"image/draw"
-	"image/jpeg"
-	"image/png"
 	"io"
 	"math"
 	"os"
@@ -17,9 +13,6 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm/gpu"
-	"golang.org/x/image/bmp"
-	"golang.org/x/image/tiff"
-	"golang.org/x/image/webp"
 )
 
 // Decode limits bound each side and the combined pixel count.
@@ -47,6 +40,7 @@ const (
 	ImageAVIF
 	ImageJXL
 	ImageHEIC
+	ImageRaster // Other formats registered through image.RegisterFormat.
 )
 
 // ImageInfo flags describe source image properties.
@@ -122,13 +116,14 @@ func newImBufKeys(frames int) uint64 {
 	return imbKey.Add(uint64(frames)) - uint64(frames) + 1
 }
 
-func validDimensions(w, h int) bool {
+// ValidDimensions reports whether a single frame fits the decode limits.
+func ValidDimensions(w, h int) bool {
 	return w > 0 && h > 0 && max(w, h) <= ImBufMaxSide && w <= ImBufMaxPixels/h
 }
 
 // NewImBuf allocates a frame buffer or returns nil if the dimensions or total pixel count exceed the limits.
 func NewImBuf(x, y, frames int) *ImBuf {
-	if frames <= 0 || !validDimensions(x, y) {
+	if frames <= 0 || !ValidDimensions(x, y) {
 		return nil
 	}
 	if frames > ImBufMaxPixels/(x*y) {
@@ -334,259 +329,41 @@ func FromARGB(argb []uint32, w, h int) *ImBuf {
 	return ib
 }
 
-func decodeStill(data []byte, format int) image.Image {
-	r := bytes.NewReader(data)
-	var (
-		img image.Image
-		err error
-	)
-
-	switch format {
-	case ImagePNG:
-		img, err = png.Decode(r)
-	case ImageJPEG:
-		img, err = jpeg.Decode(r)
-	case ImageWebP:
-		img, err = webp.Decode(r)
-	case ImageBMP:
-		img, err = bmp.Decode(r)
-	case ImageTIFF:
-		img, err = tiff.Decode(r)
-	}
-	if err != nil {
-		return nil
-	}
-
-	return img
-}
-
-// imageToImBuf converts any image.Image to premultiplied 0xAARRGGBB.
-func imageToImBuf(img image.Image) *ImBuf {
-	if img == nil {
-		return nil
-	}
-	b := img.Bounds()
-	w, h := b.Dx(), b.Dy()
-	ib := NewImBuf(w, h, 1)
-	if ib == nil {
-		return nil
-	}
-	nrgba := image.NewNRGBA(image.Rect(0, 0, w, h))
-	draw.Draw(nrgba, nrgba.Bounds(), img, b.Min, draw.Src)
-
-	for y := range h {
-		Premultiply(ib.Rect[y*w:(y+1)*w], nrgba.Pix[y*nrgba.Stride:], w)
-	}
-
-	return ib
-}
-
-// Use 16-bit intermediates for PNG, BMP, GIF, TGA and QOI pixels.
-func wuffsPremulPixel(r, g, b, a uint8) uint32 {
-	if a == 0 {
-		return 0
-	}
-	a16 := uint32(a) * 0x10201 // 0x101 * 0x101
-	m := func(c uint8) uint32 { return ((uint32(c) * a16) / 0xFFFF) >> 8 }
-
-	return uint32(a)<<24 | m(r)<<16 | m(g)<<8 | m(b)
-}
-
-// Convert straight color channels with 16-bit precision.
-func imageToImBufWuffs(img image.Image) *ImBuf {
-	if img == nil {
-		return nil
-	}
-	b := img.Bounds()
-	w, h := b.Dx(), b.Dy()
-	ib := NewImBuf(w, h, 1)
-	if ib == nil {
-		return nil
-	}
-	nrgba := image.NewNRGBA(image.Rect(0, 0, w, h))
-	draw.Draw(nrgba, nrgba.Bounds(), img, b.Min, draw.Src)
-
-	for y := range h {
-		row := nrgba.Pix[y*nrgba.Stride:]
-		for x := range w {
-			ib.Rect[y*w+x] = wuffsPremulPixel(row[x*4], row[x*4+1], row[x*4+2], row[x*4+3])
-		}
-	}
-
-	return ib
-}
-
-// imageToImBufPremul is for a source that is already premultiplied
-// (rasterx's *image.RGBA): copy the words without a straight/premul trip.
-func imageToImBufPremul(img image.Image) *ImBuf {
-	rgba, ok := img.(*image.RGBA)
-	if !ok {
-		return imageToImBuf(img)
-	}
-	b := rgba.Bounds()
-	w, h := b.Dx(), b.Dy()
-	ib := NewImBuf(w, h, 1)
-	if ib == nil {
-		return nil
-	}
-
-	for y := range h {
-		for x := range w {
-			i := rgba.PixOffset(b.Min.X+x, b.Min.Y+y)
-			r, g, bl, a := rgba.Pix[i], rgba.Pix[i+1], rgba.Pix[i+2], rgba.Pix[i+3]
-			ib.Rect[y*w+x] = uint32(a)<<24 | uint32(r)<<16 | uint32(g)<<8 | uint32(bl)
-		}
-	}
-
-	return ib
-}
-
-func premulPixel(r, g, b, a uint8) uint32 {
-	if a == 255 {
-		return 0xFF000000 | uint32(r)<<16 | uint32(g)<<8 | uint32(b)
-	}
-	if a == 0 {
-		return 0
-	}
-	pr := uint32(r)*uint32(a) + 128
-	pg := uint32(g)*uint32(a) + 128
-	pb := uint32(b)*uint32(a) + 128
-	pr = (pr + (pr >> 8)) >> 8
-	pg = (pg + (pg >> 8)) >> 8
-	pb = (pb + (pb >> 8)) >> 8
-
-	return uint32(a)<<24 | pr<<16 | pg<<8 | pb
-}
-
-func overPremul(dst, src uint32) uint32 {
-	sa := src >> 24
-	if sa == 255 {
-		return src
-	}
-	if src == 0 {
-		return dst
-	}
-	ia := 255 - sa
-	r := (src>>16)&0xFF + (((dst>>16)&0xFF)*ia+127)/255
-	g := (src>>8)&0xFF + (((dst>>8)&0xFF)*ia+127)/255
-	b := src&0xFF + ((dst&0xFF)*ia+127)/255
-	a := sa + (dst>>24)*ia/255
-	if r > 255 {
-		r = 255
-	}
-	if g > 255 {
-		g = 255
-	}
-	if b > 255 {
-		b = 255
-	}
-	if a > 255 {
-		a = 255
-	}
-
-	return a<<24 | r<<16 | g<<8 | b
-}
-
 // DecodeFit decodes, scales, crops and orients an image to fit the target.
 func DecodeFit(data []byte, target ImageFit) (*ImBuf, error) {
 	info, ok := Probe(data)
 	if !ok {
 		return nil, ErrUnsupportedFormat
 	}
-	_, _, _, _, webpAnim, _ := webpInfo(data)
-	animated := info.Format == ImageGIF || (info.Format == ImageWebP && webpAnim)
-	if animated {
-		return decodeAnimFit(data, target, info)
-	}
-	orient := 1
-
-	switch info.Format {
-	case ImageJPEG:
-		orient = JPEGOrientation(data)
-	case ImageTIFF:
-		orient = TIFFOrientation(data)
-	}
+	decoder := decoders[info.Format]
+	animated := decoder.Animated != nil && decoder.Animated(data)
 	vector := info.Flags&ImageInfoVector != 0 && target.Fit == FitFill
-	plan, ok := ImagePlanFor(target, info.Width, info.Height, orient, vector)
-	if !ok {
+	plan, ok := ImagePlanFor(target, info.Width, info.Height, orientation(info.Format, data), vector)
+	if !ok && !animated {
 		return nil, ErrBadDimensions
 	}
-
-	ib := decodePlanned(data, info.Format, plan)
-	if ib == nil {
-		return nil, fmt.Errorf("%w: %s", ErrDecode, ImageFormatName(info.Format))
+	decode := decoder.Decode
+	if decode == nil {
+		decode = decodeRaster
 	}
-	ib.FType = info.Format
-	ib = Finish(ib, &plan)
-	if ib == nil {
-		return nil, ErrDecode
-	}
-	ib.SrcFlags = info.Flags
-
-	return ib, nil
-}
-
-func decodePlanned(data []byte, format int, plan ImagePlan) *ImBuf {
-	switch format {
-	case ImageTGA:
-		return decodeTGA(data)
-	case ImageQOI:
-		return decodeQOI(data)
-	case ImagePNM:
-		return decodePNM(data)
-	case ImageHDR:
-		return decodeHDR(data)
-	case ImageSVG:
-		w, h := plan.FW, plan.FH
-		if plan.Orient >= 5 {
-			w, h = h, w
-		}
-
-		return decodeSVG(data, w, h)
-	default:
-		img := decodeStill(data, format)
-		if img == nil {
-			return nil
-		}
-
-		switch format {
-		case ImagePNG, ImageBMP: // Use 16-bit precision when premultiplying these formats.
-			return imageToImBufWuffs(img)
-		default:
-			return imageToImBuf(img)
-		}
-	}
-}
-
-func decodeAnimFit(data []byte, target ImageFit, info ImageInfo) (*ImBuf, error) {
-	if !animPreflight(data, info.Format) {
-		return nil, fmt.Errorf("%w: %s", ErrDecodeBudget, ImageFormatName(info.Format))
-	}
-	var ib *ImBuf
-	if info.Format == ImageGIF {
-		ib = decodeGIF(data)
-	} else {
-		ib = decodeWebPAnim(data)
+	ib, err := decode(data, plan)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s", err, ImageFormatName(info.Format))
 	}
 	if ib == nil {
 		return nil, fmt.Errorf("%w: %s", ErrDecode, ImageFormatName(info.Format))
 	}
-	ib.FType = info.Format
-	if target.Frame > 0 {
+	if animated && target.Frame > 0 {
 		ib = extractFrame(ib, target.Frame-1)
 		if ib == nil {
 			return nil, ErrNoFrame
 		}
 	}
-	plan, ok := ImagePlanFor(target, info.Width, info.Height, 1, false)
 	if !ok {
 		return nil, ErrBadDimensions
 	}
-	ib = Finish(ib, &plan)
-	if ib == nil {
-		return nil, ErrDecode
-	}
 	ib.FType = info.Format
+	ib = Finish(ib, &plan)
 	ib.SrcFlags = info.Flags
 
 	return ib, nil
@@ -663,8 +440,8 @@ func OpenAnim(data []byte, maxW, maxH int) (*Anim, error) {
 	}
 	cp := bytes.Clone(data)
 	info, ok := Probe(cp)
-	_, _, _, _, webpAnim, _ := webpInfo(cp)
-	if !ok || (info.Format != ImageGIF && (info.Format != ImageWebP || !webpAnim)) {
+	animated := decoders[info.Format].Animated
+	if !ok || animated == nil || !animated(cp) {
 		return nil, ErrNotAnimation
 	}
 	f := FitWithin(maxW, maxH)
@@ -723,8 +500,7 @@ var (
 	ErrNoFrame = errors.New("frame out of range")
 	// ErrNotAnimation is a still image passed to OpenAnim.
 	ErrNotAnimation = errors.New("not an animation")
-	// ErrDecodeBudget is an animation whose declared frames exceed the
-	// cumulative decoder budget (see animBudgetOK).
+	// ErrDecodeBudget reports an animation exceeding the cumulative pixel budget.
 	ErrDecodeBudget = fmt.Errorf("%w: image decode budget exceeded", ErrDecode)
 )
 
