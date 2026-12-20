@@ -506,10 +506,8 @@ coverage, so shape edges can differ by one pixel of antialiasing. One backend
 is current on one goroutine; the window's render loop is that goroutine.
 Transparent 32-bit windows stay on software.
 
-Presentation is full-surface: damage only gates whether a frame is rendered,
-not which area is shown. `Present` draws the whole offscreen target into the
-window with a full-screen quad, so the GPU path does not preserve partially
-updated buffers.
+OpenGL keeps the offscreen texture between frames and redraws damaged regions.
+`Present` draws the entire texture into the window with a full-screen quad.
 
 Parity: `TestBackend_Sink/HeadlessParity` checks the headless path, and
 `TestWindow_Present/LiveX11GLPresent` renders through an X11 window when a display exists.
@@ -557,9 +555,11 @@ swapchain image. The offscreen target follows the swapchain format (RGBA8
 preferred, BGRA8 fallback) so the copy is byte-for-byte. A size change recreates
 the swapchain; `SurfaceAttached()` reports whether a window surface exists.
 
-Presentation is full-surface here too: damage gates frame rendering, and
-`Present` copies the complete offscreen image into the swapchain. There is no
-damage-preserving swapchain path.
+Vulkan derives the update area from draw clips and clear rectangles. It keeps
+the pixels between disjoint clips, even when their bounding rectangle spans
+the window. The backend copies that rectangle into the readback buffer.
+When drawing directly through `Sink`, clear the whole target to start fresh.
+On X11, `Present` still copies the complete image into the swapchain.
 
 `host/x11` walks to it first in the automatic plan; force it with
 `RASM_GPU=vulkan` or `SetRenderer("vulkan")`. Attach failures walk to the next
@@ -587,15 +587,15 @@ zero-copy dmabuf (`zwp_linux_dmabuf_v1`), then Vulkan readback, then software.
 `host/wayland` renders the stream into exported dmabuf images
 (`NewDmabufImages`, `UseDmabufImage`; `EndFrame` waits on the fence) and
 attaches them as `wl_buffer`s; the readback fallback renders into the headless
-target and calls `ReadFrame` directly into the acquired `wl_shm` buffer.
+target and calls `ReadFrameRegions` directly into the acquired `wl_shm` buffer.
 The first frame waits up to 3 seconds for compositor approval before falling back
 to readback. Late approval enables zero-copy on the next frame.
 `RASM_WAYLAND_DMABUF=0` forces readback; `Window.GPUZeroCopy()` and
 `Window.GPUInfo()` (also logged with `RASM_WAYLAND_DEBUG`) report the choice,
 modifier and device match. Negotiation and limits are in
 [Hosts](/guide/hosts). Vulkan is first in the wayland plan; force it with
-`RASM_GPU=vulkan` or `RASM_GPU=vk`. The host draws full frames while the sink is
-attached and stays on software after any attach/present failure. Transparent
+`RASM_GPU=vulkan` or `RASM_GPU=vk`. Each zero-copy image is repainted where
+it missed changes since its last use. Transparent
 Wayland windows keep it (premultiplied `0xAARRGGBB`); X11 transparent windows
 stay software. `TestWindow_Vulkan/WaylandVulkanLive` checks the readback path,
 `TestWindow_GPUZeroCopy/WaylandZeroCopyLive` the dmabuf path.

@@ -348,7 +348,6 @@ func (h *hostState) doRender(win *Window) (bool, error) {
 	}
 	win.mu.Lock()
 	w, hgt := max(1, win.w), max(1, win.h)
-	full := win.full
 	win.mu.Unlock()
 	var b *Buf
 	zi := -1
@@ -378,6 +377,11 @@ func (h *hostState) doRender(win *Window) (bool, error) {
 		}
 	}
 
+	win.mu.Lock()
+	full := win.full
+	win.full = false
+	win.mu.Unlock()
+
 	return h.drawFrame(win, w, hgt, full, b, s, zi)
 }
 
@@ -386,14 +390,9 @@ func (h *hostState) drawFrame(win *Window, w, hgt int, full bool, b *Buf, s *dma
 	resized := win.raster.Width() != w || win.raster.Height() != hgt
 	full = full || resized
 	win.renderMu.Unlock()
-	if win.vulkan() != nil {
-		// the Vulkan target is cleared and redrawn per frame: a partial
-		// stream would drop the untouched regions, so present full frames
-		full = true
+	if s != nil {
+		s.repair = s.missed[zi]
 	}
-	win.mu.Lock()
-	win.full = false
-	win.mu.Unlock()
 	regions, err := win.ctx.Render(win.raster, w, hgt, full)
 	if err != nil {
 		switch {

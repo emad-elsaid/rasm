@@ -16,20 +16,27 @@ func BenchmarkWaylandPresent(b *testing.B) {
 	for _, tc := range []struct {
 		width, height int
 		mode          string
+		partial       bool
 	}{
-		{1920, 1080, "zero-copy"},
-		{1920, 1080, "readback"},
-		{3840, 2160, "zero-copy"},
-		{3840, 2160, "readback"},
+		{1920, 1080, "zero-copy", false},
+		{1920, 1080, "readback", false},
+		{1920, 1080, "zero-copy", true},
+		{1920, 1080, "readback", true},
+		{3840, 2160, "zero-copy", false},
+		{3840, 2160, "readback", false},
 	} {
-		b.Run(fmt.Sprintf("%dx%d/%s", tc.width, tc.height, tc.mode), func(b *testing.B) {
+		name := fmt.Sprintf("%dx%d/%s", tc.width, tc.height, tc.mode)
+		if tc.partial {
+			name += "/button"
+		}
+		b.Run(name, func(b *testing.B) {
 			s := newMeasuredScene(b, tc.width, tc.height, tc.mode)
 			s.frames(b, 10)
 			require.Equal(b, tc.width, s.win.raster.Width())
 			require.Equal(b, tc.height, s.win.raster.Height())
 
 			b.ResetTimer()
-			wall, cpu, render := s.measureFrames(b, b.N)
+			wall, cpu, render := s.measureFrames(b, b.N, tc.partial)
 			b.StopTimer()
 			require.Equal(b, tc.mode == "zero-copy", s.win.GPUZeroCopy())
 			b.ReportMetric(float64(b.N)/wall.Seconds(), "frames/s")
@@ -54,17 +61,28 @@ func newMeasuredScene(t testing.TB, width, height int, mode string) *zcScene {
 	return s
 }
 
-func (s *zcScene) measureFrames(t testing.TB, frames int) (wall, cpu, render time.Duration) {
+func (s *zcScene) measureFrames(t testing.TB, frames int, partial bool) (wall, cpu, render time.Duration) {
 	t.Helper()
 	cpu0, start := cpuTime(), time.Now()
 
 	deadline := start.Add(20 * liveWait)
 
 	for done := 0; done < frames; {
-		s.change()
+		if partial {
+			s.btns[0].Text = fmt.Sprintf("frame %d", done)
+			s.btns[0].Invalidate()
+		} else {
+			s.change()
+		}
 		before := s.win.Frames()
 		t0 := time.Now()
-		if err := s.win.RenderNow(); err != nil {
+		var err error
+		if partial {
+			_, err = s.win.host.renderWindow(s.win)
+		} else {
+			err = s.win.RenderNow()
+		}
+		if err != nil {
 			t.Fatal(err)
 		}
 		if s.win.Frames() > before {

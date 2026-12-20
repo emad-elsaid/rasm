@@ -9,6 +9,13 @@ no upstream tracking, sibling checkout, file mapping or parity requirement.
 1. Pure Go only. No cgo, CMake or vendored C.
 2. Preserve tested behavior unless a change is intentional. Prefer clean API changes over backward compatibility; update callers and documentation together.
 3. Keep GPL-3.0-or-later attribution and SPDX headers on every source file.
+4. Prefer the smallest correct design. Minimize new responsibilities, dependencies and API changes before counting lines or files.
+
+## Change scope
+
+- Before editing, identify who owns the behavior and trace what data and hooks are already available there. Try the owner-local solution first.
+- Before widening a shared contract, state the concrete requirement the local design cannot meet. Use a failing case or measurement when the tradeoff is uncertain. Check for hidden coupling to implementation details or callback order.
+- Before handoff, commit or push, inspect the diff. Which changes could be reverted while still meeting the requirements? Remove them and rerun affected checks.
 
 ## Build & run
 
@@ -59,7 +66,7 @@ go run ./cmd/showcase # press Ctrl+Shift+I to inspect the running window
 - Prefer instance ownership. Justify new package variables with a short `// shared: reason` comment.
 - Keep UI callbacks on the owning goroutine. Never mutate a tree from a trace hook.
 - Use `coretest` for reproducible gestures. Preserve callback and cleanup order.
-- After a set of changes, run a review subagent against local contracts and fix findings.
+- After a set of changes, ask a review subagent to check local contracts and challenge the scope: what could be removed or kept local? Fix findings.
 
 ## Audits
 

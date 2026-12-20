@@ -56,5 +56,10 @@ func (b *Backend) ReadFrame([]uint32) error {
 	return ErrUnsupported
 }
 
+// ReadFrameRegions always fails with ErrUnsupported.
+func (b *Backend) ReadFrameRegions([]uint32, [][4]int) error {
+	return ErrUnsupported
+}
+
 // Close is a no-op.
 func (b *Backend) Close() {}

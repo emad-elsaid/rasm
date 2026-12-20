@@ -88,6 +88,7 @@ const (
 
 	vkImageAspectColor     = 0x0001
 	vkSampleCount1         = 0x0001
+	vkAttachmentLoadLoad   = 0
 	vkAttachmentLoadClear  = 1
 	vkAttachmentStoreStore = 0
 

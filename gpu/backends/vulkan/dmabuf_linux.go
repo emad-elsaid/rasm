@@ -212,19 +212,21 @@ type physicalDeviceDrmProperties struct {
 }
 
 type dmabufTarget struct {
+	retained             bool
 	image, mem, view, fb uint64
 	w, h                 int
 }
 
 type dmabufState struct {
-	pass    uint64
-	hooked  bool
-	probed  bool
-	formats []DmabufFormat
-	planes  map[uint64]uint32
-	targets []*dmabufTarget
-	sel     int // selected target index + 1; 0 means the readback target
-	last    int // target of the last submitted frame, using the same encoding
+	loadPass uint64
+	pass     uint64
+	hooked   bool
+	probed   bool
+	formats  []DmabufFormat
+	planes   map[uint64]uint32
+	targets  []*dmabufTarget
+	sel      int // selected target index + 1; 0 means the readback target
+	last     int // target of the last submitted frame, using the same encoding
 }
 
 // deviceExtensions lists the device extensions to enable: swapchain for a
@@ -449,7 +451,11 @@ func (b *Backend) hookDmabuf() error {
 	if b.dma.hooked {
 		return nil
 	}
-	pass, err := b.createRenderPass(vkImageLayoutGeneral)
+	pass, err := b.createRenderPass(vkImageLayoutGeneral, false)
+	if err != nil {
+		return err
+	}
+	b.dma.loadPass, err = b.createRenderPass(vkImageLayoutGeneral, true)
 	if err != nil {
 		return err
 	}

@@ -63,6 +63,81 @@ func parityScene(s gpu.Sink) {
 }
 
 func TestBackend_Sink(t *testing.T) {
+	t.Run("DisjointClipsSpanTarget", func(t *testing.T) {
+		back := headlessBackend(t, Config{Validation: true})
+		defer back.Close()
+		s := back.Sink()
+		s.BeginFrame(7, 5)
+		s.ClearRect(0, 0, 7, 5, [4]float32{1, 0, 0, 1})
+		require.NoError(t, s.EndFrame())
+
+		s.BeginFrame(7, 5)
+		s.ClearRect(0, 0, 1, 1, [4]float32{0, 1, 0, 1})
+		s.ClearRect(6, 4, 1, 1, [4]float32{0, 0, 1, 1})
+		require.NoError(t, s.EndFrame())
+		got := make([]uint32, 35)
+		require.NoError(t, back.ReadFrame(got))
+		require.Equal(t, uint32(0xff00ff00), got[0])
+		require.Equal(t, uint32(0xffff0000), got[17])
+		require.Equal(t, uint32(0xff0000ff), got[34])
+
+		s.BeginFrame(7, 5)
+		require.NoError(t, s.EndFrame())
+		unchanged := make([]uint32, len(got))
+		require.NoError(t, back.ReadFrame(unchanged))
+		require.Equal(t, got, unchanged)
+
+		r := gpu.NewRaster(7, 5)
+		r.AttachSink(s)
+		r.BeginFrame(7, 5)
+		r.FillRect(1, 1, 2, 2, [4]float32{0, 1, 0, 1})
+		require.NoError(t, r.EndFrameRegion(1, 1, 2, 2))
+		require.NoError(t, back.ReadFrame(got))
+		require.Equal(t, uint32(0xff00ff00), got[8])
+		require.Equal(t, uint32(0xffff0000), got[17])
+		require.Equal(t, uint32(0xff0000ff), got[34])
+	})
+
+	t.Run("PartialFrame", func(t *testing.T) {
+		back := headlessBackend(t, Config{Validation: true})
+		defer back.Close()
+		r := gpu.NewRaster(13, 9)
+		r.AttachSink(back.Sink())
+		r.BeginFrame(13, 9)
+		r.FillRect(0, 0, 13, 9, [4]float32{1, 0, 0, 1})
+		require.NoError(t, r.EndFrame())
+		r.BeginFrame(13, 9)
+		r.SetClip(3, 2, 5, 4)
+		r.FillRect(0, 0, 13, 9, [4]float32{0, 1, 0, 1})
+		require.NoError(t, r.EndFrameRegion(3, 2, 5, 4))
+		r.BeginFrame(13, 9)
+		r.SetClip(0, 0, 1, 1)
+		r.FillRect(0, 0, 1, 1, [4]float32{0, 0, 1, 0.5})
+		require.NoError(t, r.EndFrameRegion(0, 0, 1, 1))
+		got := make([]uint32, 13*9)
+		require.NoError(t, back.ReadFrameRegions(got, [][4]int{{3, 2, 5, 4}, {12, 8, 1, 1}}))
+		require.Zero(t, got[0])
+		require.Equal(t, uint32(0xff00ff00), got[2*13+3])
+		require.Equal(t, uint32(0xff00ff00), got[5*13+7])
+		require.Zero(t, got[5*13+8])
+		require.Equal(t, uint32(0xffff0000), got[8*13+12])
+		require.Error(t, back.ReadFrameRegions(got, [][4]int{{12, 8, 2, 1}}))
+		require.NoError(t, back.ReadFrame(got))
+		require.Equal(t, uint32(255), got[0]>>24)
+		require.InDelta(t, 128, got[0]&255, 1)
+
+		for i, px := range got {
+			if i == 0 {
+				continue
+			}
+			want := uint32(0xffff0000)
+			if x, y := i%13, i/13; x >= 3 && x < 8 && y >= 2 && y < 6 {
+				want = 0xff00ff00
+			}
+			require.Equal(t, want, px, "pixel %d", i)
+		}
+	})
+
 	// TestHeadlessParity renders one scene both ways and compares pixels.
 	t.Run("HeadlessParity", func(t *testing.T) {
 		back := headlessBackend(t, Config{})

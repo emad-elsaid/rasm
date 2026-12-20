@@ -56,12 +56,44 @@ func (f *fakeSource) ReadFrame(dst []uint32) error {
 	return nil
 }
 
+func (f *fakeSource) ReadFrameRegions(dst []uint32, _ [][4]int) error {
+	return f.ReadFrame(dst)
+}
+
 func TestRendererCandidates(t *testing.T) {
 	cands := RendererCandidates()
 	require.Len(t, cands, 2)
 	require.Equal(t, selection.Vulkan, cands[0].Name)
 	require.Equal(t, selection.Software, cands[1].Name)
 	require.True(t, cands[1].Available)
+}
+
+func TestWindow_PresentationSink(t *testing.T) {
+	ctx := rasm.NewContext(nil)
+	defer ctx.Free()
+	s := &dmabufSet{w: 16, h: 8, ready: true, repair: rasm.R(0, 0, 2, 2)}
+	win := &Window{ctx: ctx, dma: s}
+	r := gpu.NewRaster(s.w, s.h)
+	target := gpu.NewRaster(s.w, s.h)
+	r.AttachSink(win.presentationSink(gpu.NewSoftwareBackend(target).Sink()))
+	_, err := ctx.Render(r, s.w, s.h, true)
+	require.NoError(t, err)
+	require.Equal(t, rasm.R(0, 0, s.w, s.h), s.changed)
+	bg := target.Pixels()[0]
+	target.Pixels()[0] = ^bg
+
+	n, err := ctx.Render(r, s.w, s.h, false)
+	require.NoError(t, err)
+	require.Zero(t, n)
+	require.Equal(t, ^bg, target.Pixels()[0])
+
+	dirty := rasm.R(12, 4, 2, 2)
+	ctx.DirtyRect(dirty)
+	n, err = ctx.Render(r, s.w, s.h, false)
+	require.NoError(t, err)
+	require.Equal(t, 2, n)
+	require.Equal(t, dirty, s.changed)
+	require.Equal(t, bg, target.Pixels()[0])
 }
 
 func TestWindow_SyncVulkanPlan(t *testing.T) {
@@ -132,20 +164,20 @@ func TestBuf_ReadFrame(t *testing.T) {
 	t.Run("ReadFrameCopiesTheTarget", func(t *testing.T) {
 		buf := &Buf{w: 3, h: 2, data: make([]byte, 24)}
 		src := &fakeSource{fw: 3, fh: 2, px: []uint32{1, 2, 3, 4, 5, 6}}
-		require.NoError(t, buf.readFrame(src))
+		require.NoError(t, buf.readFrame(src, nil, true))
 		require.Equal(t, src.px, pixels(buf.data))
 		require.Equal(t, 1, src.reads)
 		src.px[0] = 9
-		require.Zero(t, testing.AllocsPerRun(10, func() { _ = buf.readFrame(src) }))
+		require.Zero(t, testing.AllocsPerRun(10, func() { _ = buf.readFrame(src, nil, true) }))
 		require.Equal(t, uint32(9), pixels(buf.data)[0])
 	})
 
 	t.Run("ReadFrameRejectsSizeMismatch", func(t *testing.T) {
 		buf := &Buf{w: 3, h: 4, data: make([]byte, 48)}
 		src := &fakeSource{fw: 4, fh: 4}
-		require.ErrorIs(t, buf.readFrame(src), ErrNoVulkanPresenter)
+		require.ErrorIs(t, buf.readFrame(src, nil, true), ErrNoVulkanPresenter)
 		buf.w = 4
-		require.ErrorIs(t, buf.readFrame(src), ErrNoVulkanPresenter)
+		require.ErrorIs(t, buf.readFrame(src, nil, true), ErrNoVulkanPresenter)
 		require.Zero(t, src.reads)
 	})
 
@@ -153,7 +185,7 @@ func TestBuf_ReadFrame(t *testing.T) {
 		buf := &Buf{w: 2, h: 1, data: make([]byte, 8)}
 		boom := errors.New("device lost")
 		src := &fakeSource{fw: 2, fh: 1, err: boom}
-		require.ErrorIs(t, buf.readFrame(src), boom)
+		require.ErrorIs(t, buf.readFrame(src, nil, true), boom)
 	})
 }
 

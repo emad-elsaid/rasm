@@ -227,16 +227,16 @@ func (h *hostState) present(win *Window, b *Buf, all bool) error {
 		rects = win.raster.Damage()
 	}
 	frameAll := damageIsFull(rects, all, w, hgt)
-	full := true
+	full := needsFullCopy(b, frameAll)
 	if back := win.vulkan(); back != nil {
-		if err := b.readFrame(back); err != nil {
+		if err := b.readFrame(back, rects, full); err != nil {
 			win.detachVulkanLocked()
 			win.gpuFailed(err)
 
 			return err
 		}
 	} else {
-		full = blitDamage(b, win.raster.Pixels(), w, hgt, rects, needsFullCopy(b, frameAll))
+		full = blitDamage(b, win.raster.Pixels(), w, hgt, rects, full)
 	}
 	n := len(rects)
 	if full {

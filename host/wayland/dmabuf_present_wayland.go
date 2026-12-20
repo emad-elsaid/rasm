@@ -16,6 +16,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 	"golang.org/x/sys/unix"
@@ -131,6 +132,9 @@ func (o dmabufOffer) commonModifiers(vkMods, vkDevs []uint64) ([]uint64, bool) {
 
 // dmabufSet is one window's exported images and their wl_buffers.
 type dmabufSet struct {
+	missed   [dmabufBuffers]rasm.Rect
+	repair   rasm.Rect
+	changed  rasm.Rect
 	w, h     int
 	cands    []uint64
 	mod      uint64
@@ -341,7 +345,11 @@ func (h *hostState) dmaFinish(win *Window, src dmabufSource, s *dmabufSet) {
 
 		return
 	}
+
 	s.ready = true
+	for i := range s.missed {
+		s.missed[i] = rasm.R(0, 0, s.w, s.h)
+	}
 
 	for i := range win.bufs {
 		win.bufs[i].destroy()
@@ -370,6 +378,9 @@ func (h *hostState) dmaFree(win *Window, back gpuFrameSource) {
 		src.FreeDmabufImages()
 	}
 	win.mu.Lock()
+	if win.zeroCopy {
+		win.full = true
+	}
 	win.zeroCopy = false
 	win.mu.Unlock()
 }
@@ -411,7 +422,13 @@ func (h *hostState) presentDmabuf(win *Window, s *dmabufSet, i int) error {
 
 		return err
 	}
-	if err := surface.DamageBuffer(0, 0, int32(s.w), int32(s.h)); err != nil {
+	changed := s.changed
+	if err := surface.DamageBuffer(
+		int32(changed.Xmin),
+		int32(changed.Ymin),
+		int32(changed.W()),
+		int32(changed.H()),
+	); err != nil {
 		h.setErr(err)
 
 		return err
@@ -426,11 +443,45 @@ func (h *hostState) presentDmabuf(win *Window, s *dmabufSet, i int) error {
 		win.bufs[i].resetMiss(true)
 	}
 	s.busy[i], s.last = true, i
+	s.recordDamage(i, changed)
 	win.mu.Lock()
 	win.lastBuf = i
 	win.mu.Unlock()
 
 	return nil
+}
+
+// BeginFrame runs after animation and layout invalidations, before damage compaction.
+func (s *dmabufSet) prepareDamage(ctx *rasm.Context) {
+	full := rasm.R(0, 0, s.w, s.h)
+	if ctx.FullDirty || len(ctx.Dirty) == 0 {
+		s.changed = full
+
+		return
+	}
+	changed := ctx.Dirty[0]
+
+	for _, d := range ctx.Dirty[1:] {
+		changed.Union(d)
+	}
+
+	s.changed, _ = changed.Isect(full)
+	if !s.repair.IsEmpty() {
+		ctx.Dirty = append(ctx.Dirty, s.repair)
+	}
+}
+
+func (s *dmabufSet) recordDamage(current int, changed rasm.Rect) {
+	for i := range s.missed {
+		switch {
+		case i == current:
+			s.missed[i] = rasm.Rect{}
+		case s.missed[i].IsEmpty():
+			s.missed[i] = changed
+		case !changed.IsEmpty():
+			s.missed[i].Union(changed)
+		}
+	}
 }
 
 // GPUZeroCopy reports whether frames reach the compositor through dmabuf.

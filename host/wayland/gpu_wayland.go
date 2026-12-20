@@ -55,6 +55,7 @@ type gpuFrameSource interface {
 	Sink() gpu.Sink
 	FrameSize() (int, int)
 	ReadFrame(dst []uint32) error
+	ReadFrameRegions(dst []uint32, rects [][4]int) error
 	Close()
 }
 
@@ -158,11 +159,12 @@ func (w *Window) setupVulkanWith(ww, hh int, makePresenter func(int, int) (gpuFr
 	w.renderMu.Lock()
 	w.mu.Lock()
 	w.vkBack = back
+	w.full = true
 	w.dmaOff = false
 	w.dmaInfo = ""
 	w.mu.Unlock()
 
-	w.raster.AttachSink(back.Sink())
+	w.raster.AttachSink(w.presentationSink(back.Sink()))
 	w.raster.Invalidate()
 	w.renderMu.Unlock()
 	if b, ok := back.(*vulkan.Backend); ok {
@@ -173,6 +175,22 @@ func (w *Window) setupVulkanWith(ww, hh int, makePresenter func(int, int) (gpuFr
 	}
 
 	return nil
+}
+
+func (w *Window) presentationSink(sink gpu.Sink) gpu.Sink {
+	f, ok := sink.(*gpu.FuncSink)
+	if !ok || f == nil {
+		return sink
+	}
+	local := *f
+	local.BeginFrameFunc = func(width, height int) {
+		if s := w.dma; s != nil && s.ready {
+			s.prepareDamage(w.ctx)
+		}
+		f.BeginFrame(width, height)
+	}
+
+	return &local
 }
 
 // failRenderer returns to software outside the presentation lock.
@@ -208,7 +226,7 @@ func (w *Window) teardownVulkan() {
 }
 
 // readFrame fills the acquired wl_shm mapping while the caller holds renderMu.
-func (b *Buf) readFrame(back gpuFrameSource) error {
+func (b *Buf) readFrame(back gpuFrameSource, rects [][4]int, full bool) error {
 	fw, fh := back.FrameSize()
 	if fw != b.w || fh != b.h {
 		return fmt.Errorf("%w: frame %dx%d, buffer %dx%d", ErrNoVulkanPresenter, fw, fh, b.w, b.h)
@@ -217,7 +235,13 @@ func (b *Buf) readFrame(back gpuFrameSource) error {
 		return fmt.Errorf("%w: invalid shared buffer size", ErrNoVulkanPresenter)
 	}
 
-	return back.ReadFrame(unsafe.Slice((*uint32)(unsafe.Pointer(&b.data[0])), fw*fh))
+	dst := unsafe.Slice((*uint32)(unsafe.Pointer(&b.data[0])), fw*fh)
+	if full {
+		return back.ReadFrame(dst)
+	}
+	b.addMiss(rects)
+
+	return back.ReadFrameRegions(dst, b.miss)
 }
 
 // gpuFailed schedules a full software repaint.

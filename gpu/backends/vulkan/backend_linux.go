@@ -32,6 +32,7 @@ const (
 	vkSubpassExternal            = 0xFFFFFFFF
 	vkPipelineStageColorOutput   = 0x00000400
 	vkPipelineStageTransfer      = 0x00001000
+	vkAccessColorAttachmentRead  = 0x00000080
 	vkAccessColorAttachmentWrite = 0x00000100
 	vkAccessTransferRead         = 0x00000800
 	vkDescriptorPoolFreeSet      = 0x0001
@@ -78,6 +79,8 @@ type Backend struct {
 	pfence     uint64
 
 	renderPass  uint64
+	loadPass    uint64
+	retained    bool
 	layout      uint64
 	pipeline    uint64
 	lcdPipeline uint64

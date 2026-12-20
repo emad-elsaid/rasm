@@ -16,11 +16,15 @@ import (
 
 // init builds the render pass, pipeline, descriptor layout and resources.
 func (b *Backend) init() error {
-	rp, err := b.createRenderPass(vkImageLayoutTransferSrc)
+	rp, err := b.createRenderPass(vkImageLayoutTransferSrc, false)
 	if err != nil {
 		return err
 	}
 	b.renderPass = rp
+	b.loadPass, err = b.createRenderPass(vkImageLayoutTransferSrc, true)
+	if err != nil {
+		return err
+	}
 	if err := b.createPipeline(); err != nil {
 		return err
 	}
@@ -51,7 +55,7 @@ func (b *Backend) init() error {
 }
 
 // The shared graphics pipeline requires identical dependencies on every render target.
-func (b *Backend) createRenderPass(final uint32) (uint64, error) {
+func (b *Backend) createRenderPass(final uint32, load bool) (uint64, error) {
 	att := attachmentDescription{
 		Format:        b.targetFmt,
 		Samples:       vkSampleCount1,
@@ -59,6 +63,10 @@ func (b *Backend) createRenderPass(final uint32) (uint64, error) {
 		StoreOp:       vkAttachmentStoreStore,
 		InitialLayout: vkImageLayoutUndefined,
 		FinalLayout:   final,
+	}
+	if load {
+		att.LoadOp = vkAttachmentLoadLoad
+		att.InitialLayout = final
 	}
 	ref := attachmentReference{Attachment: 0, Layout: vkImageLayoutColorAttachment}
 	sub := subpassDescription{
@@ -73,7 +81,7 @@ func (b *Backend) createRenderPass(final uint32) (uint64, error) {
 			SrcStageMask:  vkPipelineStageAllCommands,
 			DstStageMask:  vkPipelineStageColorOutput,
 			SrcAccessMask: vkAccessMemoryWrite,
-			DstAccessMask: vkAccessColorAttachmentWrite,
+			DstAccessMask: vkAccessColorAttachmentRead | vkAccessColorAttachmentWrite,
 		},
 		{
 			SrcSubpass:    0,

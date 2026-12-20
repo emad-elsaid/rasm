@@ -125,11 +125,11 @@ The scene is a custom Go widget beside ordinary buttons. Your renderer owns the 
 
 <span class="eyebrow">Live showcase</span>
 
-## One widget tree, very different apps
+## From code review to animation editing
 
-Try **Workspace** for code review, task logs and a virtual history list. Switch to **Creative** for linked animation editors, transform controls and image scopes.
+Open **Workspace** to review code and browse task logs. Switch to **Creative** to explore linked animation editors and transform controls.
 
-Both use the same layout and input system. A color ramp can sit inside a graph node, and a [timeline](/components/timeline) can show animation clips or the timing of HTTP requests.
+The same [timeline](/components/timeline) widget can show animation clips in a video editor or the duration of HTTP requests in a network inspector.
 
 <div v-if="!showcase"><button class="launch" @click="showcase = true">Run the full showcase in WebAssembly</button></div>
 
@@ -169,9 +169,9 @@ Go values feed directly into GLSL uniforms, so the flame can change color withou
 
 <span class="eyebrow">Under the hood</span>
 
-## A small edit deserves a small redraw
+## Redraw only what changes
 
-When a slider changes the color of a preview, the file browser beside it can stay untouched. The software renderer tracks which regions need repainting, so a small change doesn’t have to redraw the whole window.
+Rasm tracks which parts of the window need repainting. When you drag a color slider, Rasm can redraw the slider and preview without repainting the file browser beside them.
 
 Rasm grew out of [BUI](https://github.com/ppmpreetham/BUI) and Blender. It’s developed independently under GPL-3.0-or-later.
 

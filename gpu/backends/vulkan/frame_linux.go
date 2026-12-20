@@ -43,8 +43,6 @@ func (b *Backend) beginFrame(w, h int) {
 	}
 }
 
-// endFrame records the uploads, the render pass and the readback copy, then
-// submits and waits.
 func (b *Backend) endFrame() error {
 	if !b.frameOpen {
 		return b.Err()
@@ -84,15 +82,26 @@ func (b *Backend) endFrame() error {
 
 func (b *Backend) recordPass(hasVertices bool, draws []frame.Draw) {
 	pass, fbuf, dma := b.renderPass, b.fb, b.dmaTarget()
+	load, retained := b.loadPass, &b.retained
 	if dma != nil {
 		pass, fbuf = b.dma.pass, dma.fb
+		load, retained = b.dma.loadPass, &dma.retained
 	}
+	damage := [4]int{0, 0, b.fw, b.fh}
+	if *retained {
+		pass = load
+		damage = drawBounds(draws, damage)
+	}
+	*retained = true
 	initial := clearValue{Color: clearColorValue{Float32: [4]float32{0, 0, 0, 0}}}
 	rp := renderPassBeginInfo{
-		SType:           stRenderPassBeginInfo,
-		RenderPass:      pass,
-		Framebuffer:     fbuf,
-		RenderArea:      rect2D{Extent: extent2D{uint32(b.fw), uint32(b.fh)}},
+		SType:       stRenderPassBeginInfo,
+		RenderPass:  pass,
+		Framebuffer: fbuf,
+		RenderArea: rect2D{
+			Offset: offset2D{int32(damage[0]), int32(damage[1])},
+			Extent: extent2D{uint32(damage[2]), uint32(damage[3])},
+		},
 		ClearValueCount: 1,
 		PClearValues:    &initial,
 	}
@@ -112,8 +121,35 @@ func (b *Backend) recordPass(hasVertices bool, draws []frame.Draw) {
 	b.api.cmdEndRenderPass(b.cmd)
 
 	if dma == nil {
-		b.recordReadback()
+		b.recordReadback(damage)
 	}
+}
+
+func containsRect(bounds, r [4]int) bool {
+	if r[2] <= 0 || r[3] <= 0 || r[0] < bounds[0] || r[1] < bounds[1] {
+		return false
+	}
+
+	return r[0] <= bounds[0]+bounds[2]-r[2] && r[1] <= bounds[1]+bounds[3]-r[3]
+}
+
+// A scissor bounds writes but never guarantees full coverage.
+func drawBounds(draws []frame.Draw, full [4]int) [4]int {
+	if len(draws) == 0 {
+		return full
+	}
+	x, y, right, bottom := full[2], full[3], 0, 0
+
+	for _, d := range draws {
+		s := d.Scissor
+		if s == full || !containsRect(full, s) {
+			return full
+		}
+		x, y = min(x, s[0]), min(y, s[1])
+		right, bottom = max(right, s[0]+s[2]), max(bottom, s[1]+s[3])
+	}
+
+	return [4]int{x, y, right - x, bottom - y}
 }
 
 func (b *Backend) recordDraws(draws []frame.Draw) {
@@ -246,11 +282,14 @@ func (b *Backend) submitFrame() {
 }
 
 // recordReadback copies the target into the host-visible readback buffer.
-func (b *Backend) recordReadback() {
+func (b *Backend) recordReadback(d [4]int) {
 	region := bufferImageCopy{
 		SType:            stBufferImageCopy2,
+		BufferOffset:     uint64(d[1]*b.fw+d[0]) * 4,
+		BufferRowLength:  uint32(b.fw),
+		ImageOffset:      offset3D{X: int32(d[0]), Y: int32(d[1])},
 		ImageSubresource: imageSubresourceLayers{AspectMask: vkImageAspectColor, LayerCount: 1},
-		ImageExtent:      extent3D{uint32(b.fw), uint32(b.fh), 1},
+		ImageExtent:      extent3D{uint32(d[2]), uint32(d[3]), 1},
 	}
 	copyInfo := copyImageToBufferInfo2{
 		SType:          stCopyImageToBufferInfo2,
@@ -496,6 +535,11 @@ func (b *Backend) createVertexBuffer(size int) error {
 // ReadFrame copies the last frame into dst as top-down premultiplied 0xAARRGGBB words,
 // matching Raster.Pixels with alpha on.
 func (b *Backend) ReadFrame(dst []uint32) error {
+	return b.ReadFrameRegions(dst, nil)
+}
+
+// ReadFrameRegions updates x,y,width,height rectangles in a full-size destination, or the whole frame for an empty list.
+func (b *Backend) ReadFrameRegions(dst []uint32, rects [][4]int) error {
 	if b.fw <= 0 || b.fh <= 0 {
 		return ErrNoFrame
 	}
@@ -512,19 +556,39 @@ func (b *Backend) ReadFrame(dst []uint32) error {
 		return fmt.Errorf("%w: format %d", ErrNoFormat, b.targetFmt)
 	}
 	raw := unsafe.Slice((*uint32)(b.readPtr), b.fw*b.fh)
+	if len(rects) == 0 {
+		b.copyPixels(dst, raw)
+
+		return nil
+	}
+
+	for _, r := range rects {
+		if !containsRect([4]int{0, 0, b.fw, b.fh}, r) {
+			return fmt.Errorf("vulkan: invalid readback rectangle %v", r)
+		}
+		x, y, w, h := r[0], r[1], r[2], r[3]
+
+		for row := y; row < y+h; row++ {
+			i := row*b.fw + x
+			b.copyPixels(dst[i:i+w], raw[i:i+w])
+		}
+	}
+
+	return nil
+}
+
+func (b *Backend) copyPixels(dst, raw []uint32) {
 	if b.targetFmt == vkFormatBGRA8UNorm {
 		// BGRA8 bytes pack as 0xAARRGGBB, the frame's own layout.
 		copy(dst, raw)
 
-		return nil
+		return
 	}
 
 	for i, v := range raw {
 		// RGBA8 bytes pack as 0xAABBGGRR; frames are 0xAARRGGBB.
 		dst[i] = v&0xFF000000 | v&0xFF<<16 | v&0xFF00 | v>>16&0xFF
 	}
-
-	return nil
 }
 
 func (b *Backend) sample(x, y int) (uint32, bool) {
@@ -556,6 +620,7 @@ func (b *Backend) sample(x, y int) (uint32, bool) {
 
 // destroyTarget frees the offscreen image, view, framebuffer and readback.
 func (b *Backend) destroyTarget() {
+	b.retained = false
 	a := b.api
 	if b.fb != 0 {
 		a.destroyFramebuffer(b.dev, b.fb, nil)

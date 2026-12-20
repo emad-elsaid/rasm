@@ -355,10 +355,13 @@ ignored; synchronisation is a CPU wait on the frame fence before commit, not
 explicit sync (`wp_linux_drm_syncobj`); `VK_KHR_wayland_surface` stays unbound
 because the pinned client has object ids only.
 
-The readback path renders into the headless `gpu/backends/vulkan` target and
-copies `ReadFrame` into the `wl_shm` buffer. The target is cleared and redrawn
-each frame while the sink is attached, so the host presents full frames;
-transparent windows keep Vulkan (premultiplied `0xAARRGGBB`, ARGB8888 on both
+Each zero-copy image keeps its pixels between uses. Rasm repaints the current
+damage and any changes the image missed while the compositor held it. Only
+the new damage is reported to the compositor.
+
+The readback path updates damaged regions of a retained Vulkan target and
+copies new and missed changes into the acquired `wl_shm` buffer.
+Transparent windows keep Vulkan (premultiplied `0xAARRGGBB`, ARGB8888 on both
 paths). Any attach or present failure drops the sink and continues on the
 software raster. `win.SetGPU(true)` asks for the
 automatic priority, and `win.GPU()` reports whether one is attached.
