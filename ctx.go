@@ -510,6 +510,7 @@ func (ctx *Context) damageGrown(r Rect, m int) {
 type DragOverlay struct {
 	Node   *Base
 	Bounds Rect
+	X, Y   int // Painted origin, excluding the damage margin.
 }
 
 // dropLift forgets the drag when its floating node leaves with subtree.

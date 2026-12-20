@@ -167,6 +167,7 @@ func panelLiftRect(n *Panel) rasm.Rect {
 func panelLift(n *Panel) {
 	if ctx := n.Ctx(); ctx != nil && ctx.Overlay.Node == &n.Base {
 		ctx.Overlay.Bounds = panelLiftRect(n)
+		ctx.Overlay.X, ctx.Overlay.Y = n.drag.drawn.X, n.drag.drawn.Y
 	}
 }
 
@@ -424,7 +425,8 @@ func (n *Panel) Press(e *rasm.InputEvent) int {
 		at := dragPoint{n.X, n.Y}
 		n.drag = dragState{active: true, grab: dragPoint{e.X - at.X, e.Y - at.Y}, origin: at, drawn: at}
 		if ctx != nil {
-			ctx.Overlay = rasm.DragOverlay{Node: &n.Base, Bounds: panelLiftRect(n)}
+			ctx.Overlay.Node = &n.Base
+			panelLift(n)
 		}
 
 		return 1

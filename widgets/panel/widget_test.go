@@ -19,6 +19,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/split"
 	"github.com/stretchr/testify/require"
@@ -157,6 +158,39 @@ func TestPanel_Draw(t *testing.T) {
 }
 
 func TestPanel_Drag(t *testing.T) {
+	t.Run("drag behind the fixed header", func(t *testing.T) {
+		p := New("Transform", Opt{}, number.New("Location", 0, number.Opt{}))
+		s := coretest.New(column.New(column.Opt{}, p), 260, 240)
+		defer s.Close()
+		header := number.New("Header", 0, number.Opt{})
+		s.Ctx.SetHeader(header)
+		s.Frame()
+		at := grip(p)
+		s.Press(at.X, at.Y, 0)
+		s.Motion(at.X, header.H/2, 0)
+		require.Same(t, &header.Base, s.Ctx.Hover)
+	})
+
+	t.Run("hover follows the floating header across the old field", func(t *testing.T) {
+		field := number.New("Location", 0, number.Opt{})
+		p := New("Transform", Opt{}, field)
+		s := coretest.New(column.New(column.Opt{}, p), 260, 240)
+		defer s.Close()
+		s.Frame()
+		at := grip(p)
+		x, y := field.X+field.W/2, field.Y+field.H/2
+		s.Motion(x, y, 0)
+		require.True(t, field.Hovered())
+		s.Press(at.X, at.Y, 0)
+		s.Motion(x, y, 0)
+		s.Frame()
+		require.False(t, field.Hovered())
+		require.Same(t, &p.Base, s.Ctx.Hover)
+		require.Same(t, &field.Base, s.Ctx.HitAt(x, y+y-at.Y))
+		s.Release(x, y, 0)
+		require.True(t, field.Hovered())
+	})
+
 	t.Run("PanelDragReorders", func(t *testing.T) {
 		root := column.New(column.Opt{}).BaseWidget()
 		a, b := New("A", Opt{}), New("B", Opt{})

@@ -135,7 +135,29 @@ func (ctx *Context) hitAll(x, y int) *Base {
 		}
 	}
 
-	return ctx.viewport.hit(ctx.Root, x, y)
+	lift := ctx.Overlay
+	if lift.Node == nil || y < ctx.viewport.headerH && !lift.Node.IsWithin(ctx.Header()) {
+		return ctx.viewport.hit(ctx.Root, x, y)
+	}
+	if hit := lift.hit(x, y); hit != nil {
+		return hit
+	}
+	under := ctx.viewport.hit(ctx.Root, x, y)
+	if under.IsWithin(lift.Node) {
+		return nil
+	}
+
+	return under
+}
+
+func (lift DragOverlay) hit(x, y int) *Base {
+	for p := lift.Node.Parent; p != nil; p = p.Parent {
+		if !p.Visible() || !p.Contains(x, y) || p.clipExcludes(x, y) {
+			return nil
+		}
+	}
+
+	return Hit(lift.Node, x-lift.X+lift.Node.X, y-lift.Y+lift.Node.Y)
 }
 
 // InspectAt picks the deepest visible node, including noninteractive labels and containers.
