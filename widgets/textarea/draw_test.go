@@ -40,8 +40,6 @@ func TestTextarea_CaretRect(t *testing.T) {
 func TestTextarea_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 
-	require.NoError(t, rasm.SetTheme("dark"))
-	rasm.SetScale(1)
 	fieldtest.Frame(rd, 240, 140)
 
 	ta := textareaRig(t, 240, 140)

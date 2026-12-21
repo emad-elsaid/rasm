@@ -15,7 +15,8 @@ type VirtualList struct {
 	scroll.Scroll
 	build                   func(int) rasm.Widget
 	count, height, estimate int
-	width, epoch            int
+	width                   int
+	epoch                   *rasm.LayoutEpoch
 	scale                   float32
 	heights                 heights
 	mounted                 map[int]*rasm.Base
@@ -271,7 +272,7 @@ func (v *VirtualList) rowHeight(rd *rasm.Renderer, index int) int {
 	if h := v.heights.rows[index]; h == 0 {
 		rasm.Arrange(row, v.X, v.Y, v.width, v.heights.estimate, rd)
 
-		row.NatGen = 0
+		row.NatGen = nil
 	} else if row.Parent == nil {
 		return h
 	}

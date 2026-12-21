@@ -3,13 +3,8 @@
 package rasm
 
 import (
-	"errors"
-	"fmt"
 	"math"
-	"os"
 	"strings"
-	"sync"
-	"sync/atomic"
 
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/theme"
@@ -22,88 +17,11 @@ type (
 	Theme = theme.Theme
 )
 
-// shared: app and render goroutines read the same active theme and generation.
-var (
-	initialTheme = theme.DarkTheme
-	activeTheme  atomic.Pointer[Theme]
-	themeName    atomic.Pointer[string]
-	themeLight   atomic.Bool
-	themeGen     atomic.Int32
-	themeMarked  atomic.Bool // a theme was chosen: RASM_THEME no longer applies
-)
+// DefaultTheme returns a private copy of the dark preset.
+func DefaultTheme() *Theme {
+	t := theme.DarkTheme()
 
-// ActiveTheme returns the current read-only theme snapshot.
-func ActiveTheme() *Theme {
-	if t := activeTheme.Load(); t != nil {
-		return t
-	}
-
-	activeTheme.CompareAndSwap(nil, &initialTheme)
-
-	return activeTheme.Load()
-}
-
-// setActiveTheme installs a new immutable theme snapshot.
-func setActiveTheme(t Theme) {
-	activeTheme.Store(&t)
-}
-
-// updateActiveTheme clones the live theme, applies fn and publishes it; fn reruns on a lost race.
-func updateActiveTheme(fn func(*Theme)) {
-	for {
-		old := ActiveTheme()
-		t := *old
-		fn(&t)
-
-		if activeTheme.CompareAndSwap(old, &t) {
-			return
-		}
-	}
-}
-
-func setThemeName(name string) {
-	themeName.Store(&name)
-}
-
-// ThemeGen returns the generation contexts use to detect theme changes.
-func ThemeGen() int {
-	return int(themeGen.Load())
-}
-
-// ThemeName returns the active theme name, defaulting to dark.
-func ThemeName() string {
-	themeEnvInit()
-
-	if p := themeName.Load(); p != nil {
-		return *p
-	}
-
-	return "dark"
-}
-
-// ErrUnknownTheme is returned for a theme name that resolves to nothing.
-var ErrUnknownTheme = errors.New("unknown theme") // shared: callers can distinguish lookup failures from bad files.
-
-// SetTheme selects a registered theme or preset, leaving the theme unchanged on ErrUnknownTheme.
-func SetTheme(name string) error {
-	themeMarked.Store(true) // Even an invalid choice suppresses RASM_THEME.
-
-	if name == "" {
-		return fmt.Errorf("%w: empty name", ErrUnknownTheme)
-	}
-
-	if setRegisteredTheme(name) {
-		return nil
-	}
-
-	t := themeFromName(name)
-	if t < 0 {
-		return fmt.Errorf("%w: %q", ErrUnknownTheme, name)
-	}
-
-	themeFrom(t)
-
-	return nil
+	return &t
 }
 
 // themeFromName accepts case-insensitive dark and light names with an optional Blender prefix.
@@ -123,136 +41,81 @@ func themeFromName(name string) int {
 	return -1
 }
 
-// shared: serialize startup theme selection from RASM_THEME across contexts.
-var themeEnvMu sync.Mutex
-
-func themeEnvInit() {
-	themeEnvMu.Lock()
-	defer themeEnvMu.Unlock()
-
-	if themeMarked.Load() {
-		return
-	}
-
-	themeMarked.Store(true)
-
-	env := os.Getenv("RASM_THEME")
-	if env == "" {
-		return
-	}
-
-	if t := themeFromName(env); t > 0 { // Dark is already the default.
-		themeFrom(t)
-	}
-}
-
-func themeFrom(light int) {
-	themeLight.Store(light != 0)
-
-	if themeLight.Load() {
-		setActiveTheme(theme.LightTheme)
-		setThemeName("light")
-	} else {
-		setActiveTheme(theme.DarkTheme)
-		setThemeName("dark")
-	}
-
-	setActiveThemeDef(nil)
-	resetAppliedText() // leaving a custom theme that set the text
-	themeChanged()
-}
-
-// SetTheme pins a preset or a theme from the default registry to this context.
+// SetTheme selects a built-in preset, leaving the context unchanged for unknown names.
 func (ctx *Context) SetTheme(name string) bool {
-	return defaultThemes.Apply(ctx, name)
+	if ctx == nil {
+		return false
+	}
+
+	switch themeFromName(name) {
+	case 0:
+		ctx.applyTheme(theme.DarkTheme(), nil, false)
+	case 1:
+		ctx.applyTheme(theme.LightTheme(), nil, true)
+	default:
+		return false
+	}
+
+	return true
 }
 
-// Apply pins a palette and its text settings to ctx without changing process defaults.
+// Apply copies a registered theme or built-in preset into ctx.
 func (r *ThemeRegistry) Apply(ctx *Context, name string) bool {
 	if ctx == nil {
 		return false
 	}
 
-	var (
-		t    Theme
-		text *themeDef
-	)
+	if d := r.lookup(name); d != nil {
+		ctx.applyTheme(d.theme, d, d.light)
 
-	switch {
-	case strings.EqualFold(name, "dark"):
-		t = theme.DarkTheme
-	case strings.EqualFold(name, "light"):
-		t = theme.LightTheme
-	default:
-		found := r.lookup(name)
-		if found == nil {
-			return false
-		}
-
-		t = materializeTheme(found)
-		text = found
+		return true
 	}
 
+	return ctx.SetTheme(name)
+}
+
+// ThemeName returns the selected registry name or preset.
+func (ctx *Context) ThemeName() string {
+	if d := ctx.themeText(); d != nil {
+		return d.name
+	}
+
+	return ctx.ThemeMode()
+}
+
+// ThemeMode returns the underlying preset name.
+func (ctx *Context) ThemeMode() string {
+	if ctx.ThemeIsLight() {
+		return "light"
+	}
+
+	return "dark"
+}
+
+// ThemeIsLight reports whether the selected theme uses the light preset.
+func (ctx *Context) ThemeIsLight() bool {
+	if ctx == nil {
+		return false
+	}
+
+	if ctx.Theme == nil {
+		return ctx.style.fallbackLight
+	}
+
+	return ctx.Theme == ctx.style.palette && ctx.style.light
+}
+
+func (ctx *Context) applyTheme(t Theme, d *themeDef, light bool) {
 	ctx.Theme = &t
 	ctx.style.palette = &t
-	ctx.style.text = text
-	ctx.themeSeen = int32(ThemeGen())
-
-	MeasureReset()
-
-	ctx.LayoutDirty = true
-	ctx.FullDirty = true
-	ctx.Request()
-
-	return true
-}
-
-// ThemeIsLight reports whether the active theme uses the light preset.
-func ThemeIsLight() bool {
-	return themeLight.Load()
-}
-
-// -- metrics ----------------------------------------------------------
-// The scale, font and shadow settings are read from render and app
-// goroutines alike; writers publish a new immutable snapshot.
-
-type runtimeSettings struct {
-	scale       float32
-	fontPoints  float32
-	fontFamily  string
-	textMode    gpu.TextMode
-	shadow      bool
-	forceShadow bool
+	ctx.style.text = d
+	ctx.style.light = light
+	ctx.style.shadow = nil
+	ctx.MeasureReset()
 }
 
 // DefaultTextMode aligns glyphs to pixels with grayscale coverage.
 const DefaultTextMode = gpu.TextSnap
-
-// shared: contexts inherit a common snapshot of application style defaults.
-var currentSettings atomic.Pointer[runtimeSettings]
-
-func settingsNow() *runtimeSettings {
-	if s := currentSettings.Load(); s != nil {
-		return s
-	}
-
-	s := &runtimeSettings{scale: 1, fontPoints: 11, shadow: true, textMode: DefaultTextMode}
-	currentSettings.CompareAndSwap(nil, s)
-
-	return currentSettings.Load()
-}
-
-func updateSettings(fn func(*runtimeSettings)) {
-	for {
-		old := settingsNow()
-		s := *old
-		fn(&s)
-
-		if currentSettings.CompareAndSwap(old, &s) {
-			return
-		}
-	}
-}
 
 // ClampF limits v to the inclusive range [lo, hi].
 func ClampF(v, lo, hi float32) float32 {
@@ -267,123 +130,109 @@ func ClampF(v, lo, hi float32) float32 {
 	return v
 }
 
-// SetScale clamps the default UI scale to [0.5, 4].
-func SetScale(scale float32) {
-	updateSettings(func(s *runtimeSettings) { s.scale = ClampF(scale, 0.5, 4) })
-	MeasureReset()
-}
-
-// Scale returns the default UI scale.
-func Scale() float32 {
-	return settingsNow().scale
-}
-
-// SetScale sets the scale used by this context, clamped to [0.5, 4].
+// SetScale clamps the UI scale to [0.5, 4].
 func (ctx *Context) SetScale(scale float32) {
 	if ctx == nil {
 		return
 	}
 
 	ctx.style.scale = ClampF(scale, 0.5, 4)
-	ctx.style.scaleSet = true
+	ctx.MeasureReset()
+}
 
-	MeasureReset()
+// Scale returns the UI scale, defaulting to one.
+func (ctx *Context) Scale() float32 {
+	if ctx != nil && ctx.style.scale > 0 {
+		return ctx.style.scale
+	}
 
-	ctx.LayoutDirty = true
+	return 1
+}
+
+// SetTextShadow overrides the current theme's shadow preference until the next theme selection.
+func (ctx *Context) SetTextShadow(on bool) {
+	ctx.style.shadow = &on
 	ctx.FullDirty = true
 	ctx.Request()
 }
 
-// Scale returns this context's scale or the process default when unset.
-func (ctx *Context) Scale() float32 {
-	if ctx != nil && ctx.style.scaleSet {
-		return ctx.style.scale
+// TextShadow reports whether this context draws text shadows.
+func (ctx *Context) TextShadow() bool {
+	if ctx != nil && ctx.style.shadow != nil {
+		return *ctx.style.shadow
 	}
 
-	return Scale()
+	return !ctx.ThemeSnapshot().NoTextShadow
 }
 
-// SetTextShadow enables or disables text shadows.
-func SetTextShadow(on bool) {
-	updateSettings(func(s *runtimeSettings) {
-		s.shadow = on
-		s.forceShadow = on && ActiveTheme().NoTextShadow
-	})
+// SetTextShadowStyle selects the shadow filter for subsequent frames.
+func (ctx *Context) SetTextShadowStyle(style int) {
+	ctx.RD.Shadow = style
+	ctx.FullDirty = true
+	ctx.Request()
 }
 
-// shared: SetTextShadowStyle sets the default for all text renderers.
-var defaultShadow atomic.Int32
-
-func init() {
-	defaultShadow.Store(1)
-}
-
-// SetTextShadowStyle sets the default text shadow style.
-func SetTextShadowStyle(style int) {
-	defaultShadow.Store(int32(style))
-}
-
-// TextShadowStyle returns the default text shadow style.
-func TextShadowStyle() int {
-	return int(defaultShadow.Load())
-}
-
-// TextShadow reports whether text shadows are enabled.
-func TextShadow() bool {
-	return textShadowFor(ActiveTheme())
-}
-
-func textShadowFor(t *Theme) bool {
-	s := settingsNow()
-
-	return s.shadow && (!t.NoTextShadow || s.forceShadow)
-}
-
-func dpi() int {
-	return int(72*settingsNow().scale + 1e-4)
-}
-
-// Px returns the scaled pixel size, with a minimum of one pixel.
+// Px returns the default stroke width in pixels.
 func Px() float32 {
-	return float32(max(1, dpi()/64))
+	return 1
 }
 
-// Unit returns the widget height in pixels, 20 at scale 1.
+// Unit returns the default widget height in pixels.
 func Unit() int {
-	return IRound(18*(float32(dpi())/72)) + 2*int(Px())
+	return 20
 }
 
-// SetFont selects the UI font family and clears cached measurements.
-func SetFont(family string) {
-	updateSettings(func(s *runtimeSettings) { s.fontFamily = family })
-	MeasureReset()
+// SetFont overrides the theme's font family.
+func (ctx *Context) SetFont(family string) {
+	ctx.style.fontFamily = &family
+	ctx.MeasureReset()
 }
 
-// FontFamily returns the current UI font family.
-func FontFamily() string {
-	return settingsNow().fontFamily
+// FontFamily returns the selected font family.
+func (ctx *Context) FontFamily() string {
+	if ctx != nil && ctx.style.fontFamily != nil {
+		return *ctx.style.fontFamily
+	}
+
+	if d := ctx.themeText(); d != nil {
+		return d.fontFamily
+	}
+
+	return ""
 }
 
-// SetTextMode selects UI text rendering for subsequent frames; zero restores fractional grayscale.
-func SetTextMode(mode gpu.TextMode) {
-	updateSettings(func(s *runtimeSettings) { s.textMode = mode })
-	MeasureReset()
+// SetTextMode selects text rendering flags; zero enables fractional grayscale.
+func (ctx *Context) SetTextMode(mode gpu.TextMode) {
+	ctx.style.textMode = &mode
+	ctx.MeasureReset()
 }
 
-// TextMode reports the current UI text rendering flags.
-func TextMode() gpu.TextMode {
-	return settingsNow().textMode
+// TextMode returns the selected text rendering flags.
+func (ctx *Context) TextMode() gpu.TextMode {
+	if ctx != nil && ctx.style.textMode != nil {
+		return *ctx.style.textMode
+	}
+
+	return DefaultTextMode
 }
 
-// SetFontSize clamps the UI font size to [6, 48] points.
-func SetFontSize(points float32) {
-	updateSettings(func(s *runtimeSettings) { s.fontPoints = ClampF(points, 6, 48) })
-	MeasureReset()
+// SetFontSize overrides the theme's font size, clamped to [6, 48] points.
+func (ctx *Context) SetFontSize(points float32) {
+	ctx.style.fontPoints = ClampF(points, 6, 48)
+	ctx.MeasureReset()
 }
 
-// FontSizePoints returns the UI font size in points.
-func FontSizePoints() float32 {
-	return settingsNow().fontPoints
+// FontSizePoints returns the unscaled font size in points.
+func (ctx *Context) FontSizePoints() float32 {
+	if ctx != nil && ctx.style.fontPoints > 0 {
+		return ctx.style.fontPoints
+	}
+
+	if d := ctx.themeText(); d != nil && d.fontSize > 0 {
+		return d.fontSize
+	}
+
+	return 11
 }
 
 // Pad returns the horizontal text margin in pixels.
@@ -415,17 +264,17 @@ func RGBAAlpha(c [4]uint8, alpha float32) [4]float32 {
 	return out
 }
 
-func textFlags(bold bool) int {
+func (rd *Renderer) textFlags(bold bool) int {
 	if bold {
-		return gpu.FontBold | int(TextMode())
+		return gpu.FontBold | int(rd.TextMode())
 	}
 
-	return int(TextMode())
+	return int(rd.TextMode())
 }
 
 // IconSize scales the 16-pixel icon slot independently of widget borders.
 func IconSize() int {
-	return IRound(16 * Scale())
+	return 16
 }
 
 // Label alignment options.

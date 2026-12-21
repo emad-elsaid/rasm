@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func scene(s gpu.Sink, w, h, id int) {
+func scene(s gpu.Sink, w, h int, id *gpu.Texture) {
 	s.BeginFrame(w, h)
 	s.ClearRect(0, 0, w, h, [4]float32{0, 0, 1, 1})
 	s.ClearRect(3, 3, 20, 20, [4]float32{1, 0, 0, 1})
@@ -39,10 +39,10 @@ func TestBackend_ReadFrame(t *testing.T) {
 
 	defer b.Close()
 
-	id := gpu.TextureCreate(1, 1, []byte{255, 255, 0, 255}, 4)
-	require.NotZero(t, id)
+	id := gpu.NewTexture(1, 1, []byte{255, 255, 0, 255}, 4)
+	require.NotNil(t, id)
 
-	defer gpu.TextureFree(id)
+	defer id.Free()
 
 	s := b.Sink()
 

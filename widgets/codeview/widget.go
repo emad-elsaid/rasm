@@ -28,7 +28,7 @@ type Codeview struct {
 	widths           [][]float32
 	size             float32
 	mode             gpu.TextMode
-	generation       uint
+	generation       *gpu.TextGeneration
 	width, gutter    int
 }
 
@@ -152,7 +152,7 @@ func (w *Codeview) Draw(rd *rasm.Renderer) {
 	lh := int(rd.LineHeight())
 	first := max(0, (rd.Clip[1]-y+w.Scroll)/lh)
 	end := min(len(w.lines), (rd.Clip[3]-y+w.Scroll+lh-1)/lh)
-	rd.R.SetFont("monospace", int(rasm.TextMode()))
+	rd.R.SetFont("monospace", int(rd.TextMode()))
 
 	if w.numbers {
 		color := rasm.RGBA(rgb(style.Get(chroma.Comment).Colour))
@@ -203,7 +203,7 @@ func (w *Codeview) clamp(rd *rasm.Renderer) {
 }
 
 func (w *Codeview) measureLines(rd *rasm.Renderer) {
-	mode, gen := rasm.TextMode(), gpu.TextGeneration()
+	mode, gen := rd.TextMode(), rd.TextResources().TextGeneration()
 	if w.size == rd.FontSize() && w.mode == mode && w.generation == gen {
 		return
 	}
@@ -256,7 +256,7 @@ func highlight(language, text string) (tokens []chroma.Token) {
 }
 
 func monoWidth(rd *rasm.Renderer, s string) float32 {
-	if width, ok := gpu.MeasureText("monospace", int(rasm.TextMode()), rd.FontSize(), s); ok {
+	if width, ok := rd.TextResources().MeasureText("monospace", int(rd.TextMode()), rd.FontSize(), s); ok {
 		return width
 	}
 

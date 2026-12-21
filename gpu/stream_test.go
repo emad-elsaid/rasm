@@ -123,7 +123,7 @@ func streamSceneMeshes(r *Raster) {
 		{20, 30, 0, 0, 0xFF3070C0},
 	}
 	mi := []uint16{0, 1, 2, 0, 2, 3}
-	r.Mesh(mv, mi, 0, 0, nil, 110, 365)
+	r.Mesh(mv, mi, nil, 0, nil, 110, 365)
 
 	// image (the SoftwareBackend Image extension draws the pixels)
 	img := make([]uint32, 16*12)
@@ -463,7 +463,7 @@ func TestRaster_AttachSink(t *testing.T) {
 		pm.W, pm.H, pm.PX = 2, 2, []uint32{0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF}
 		r.DrawImage(10, 10, 20, 20, &pm, nil, 1, 0)
 		r.Mesh([]MeshVertex{{0, 0, 0, 0, 0xFFFFFFFF}, {8, 0, 0, 0, 0xFFFFFFFF}, {0, 8, 0, 0, 0xFFFFFFFF}},
-			[]uint16{0, 1, 2}, 0, 0, nil, 10, 10)
+			[]uint16{0, 1, 2}, nil, 0, nil, 10, 10)
 		require.NoError(t, r.EndFrame())
 
 		require.Greater(t, tris, 100)
@@ -539,7 +539,7 @@ func TestRaster_AttachSink(t *testing.T) {
 		r.DrawText(2, 20, "x", 10, white)
 		r.DrawImage(0, 0, 10, 10, &Pixmap{W: 1, H: 1, PX: []uint32{0xFFFFFFFF}}, nil, 1, 0)
 		r.Mesh([]MeshVertex{{0, 0, 0, 0, 0xFFFFFFFF}, {8, 0, 0, 0, 0xFFFFFFFF}, {0, 8, 0, 0, 0xFFFFFFFF}},
-			[]uint16{0, 1, 2}, 0, 0, nil, 0, 0)
+			[]uint16{0, 1, 2}, nil, 0, nil, 0, 0)
 		require.NoError(t, r.EndFrame())
 		r.DetachSink()
 

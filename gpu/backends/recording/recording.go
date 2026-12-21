@@ -81,10 +81,9 @@ type Op struct {
 	Pixmap gpu.Pixmap  // Image: pixmap snapshot, copied
 	Text   string      // Text: the string
 
-	// Mesh: vertices, indices, texture id and offset are all copied.
 	MeshVerts   []gpu.MeshVertex
 	MeshIndices []uint32
-	MeshTexture int
+	MeshTexture *gpu.Texture // borrowed, unlike pixmap snapshots
 	MeshOffset  [2]float32
 }
 
@@ -140,7 +139,7 @@ func New() *Recorder {
 			})
 		},
 
-		MeshFunc: func(vtx []gpu.MeshVertex, idx []uint32, tex int, flags int, ox, oy float32) {
+		MeshFunc: func(vtx []gpu.MeshVertex, idx []uint32, tex *gpu.Texture, flags int, ox, oy float32) {
 			r.ops = append(r.ops, Op{
 				Kind:      Mesh,
 				MeshVerts: slices.Clone(vtx), MeshIndices: slices.Clone(idx),

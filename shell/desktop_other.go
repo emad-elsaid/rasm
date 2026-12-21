@@ -10,11 +10,11 @@ func desktopFeatures() int {
 	return 0
 }
 
-func notifyDesktop(string, string, string) int {
+func notifyDesktop(string, string, string, string) int {
 	return 0
 }
 
-func addRecentFile(string) bool {
+func addRecentFile(string, string) bool {
 	return false
 }
 

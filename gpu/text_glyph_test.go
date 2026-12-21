@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"golang.org/x/image/font/gofont/goregular"
 )
 
 func TestBlitGlyph(t *testing.T) {
@@ -40,23 +41,26 @@ func TestBlitGlyph(t *testing.T) {
 	require.Equal(t, byte(255), italic.Pix[1*italic.Stride+3])
 }
 
-func TestTextVMetrics(t *testing.T) {
+func TestTextResources_TextVMetrics(t *testing.T) {
+	fonts := NewTextResources()
+
 	t.Run("TextVMetricsUseOS2Gap", func(t *testing.T) {
 		data, err := DefaultFont()
 		require.NoError(t, err)
 
 		dir := t.TempDir()
 		path := writeFont(t, dir, "metrics.ttf", data)
-		useFontDirs(t, dir)
+		tr := fontsIn(dir)
+
 		t.Setenv("RASM_FONT", "")
-		flushFontCaches()
+		tr.flushFontCaches()
 
 		ta, td, tg, wa, wd, ok := os2Metrics(data, 0)
 		require.True(t, ok)
 
-		f := openSlot(path, 0, 16).primary
+		f := tr.openSlot(path, 0, 16).primary
 		upem := float32(f.sfnt.UnitsPerEm())
-		ascent, descent, gap, ok2 := TextVMetrics(path, 0)
+		ascent, descent, gap, ok2 := tr.TextVMetrics(path, 0)
 		require.True(t, ok2)
 
 		a, d := ta, -td
@@ -70,7 +74,7 @@ func TestTextVMetrics(t *testing.T) {
 	})
 
 	t.Run("TextVMetrics", func(t *testing.T) {
-		ascent, descent, gap, ok := TextVMetrics("", 0)
+		ascent, descent, gap, ok := fonts.TextVMetrics("", 0)
 		require.True(t, ok)
 		require.InDelta(t, float64(ascent), 0.97, 0.3)  // Inter's hhea ascent ~0.97 em
 		require.InDelta(t, float64(descent), 0.26, 0.2) // ~0.26 em
@@ -81,12 +85,15 @@ func TestTextVMetrics(t *testing.T) {
 }
 
 func TestRaster_DrawTextRun(t *testing.T) {
+	fonts := NewTextResources()
+	require.NoError(t, fonts.AddFont("", 0, goregular.TTF))
+
 	const mode = int(TextSnap | TextLCD)
 
-	run, width := PrepareText("", mode, 15, "library")
+	run, width := fonts.PrepareText("", mode, 15, "library")
 	require.NotEmpty(t, run.LCDMask())
 
-	gray, grayWidth := PrepareText("", int(TextSnap), 15, "library")
+	gray, grayWidth := fonts.PrepareText("", int(TextSnap), 15, "library")
 	require.Equal(t, width, grayWidth)
 	require.Empty(t, gray.LCDMask())
 
@@ -103,6 +110,7 @@ func TestRaster_DrawTextRun(t *testing.T) {
 	ref.DrawTextRun(2, 20, run, ink)
 	require.Equal(t, ref.Pixels(), target.Pixels())
 	require.Equal(t, FontItalic, target.fontFlags)
+	require.Same(t, src.TextResources(), target.TextResources())
 
 	for _, r := range []*Raster{src, ref} {
 		r.SetAlpha(true)
@@ -114,69 +122,71 @@ func TestRaster_DrawTextRun(t *testing.T) {
 	require.Equal(t, ref.Pixels(), target.Pixels())
 }
 
-func TestMeasureText(t *testing.T) {
+func TestTextResources_MeasureText(t *testing.T) {
+	fonts := NewTextResources()
+
 	t.Run("MeasurementOnly", func(t *testing.T) {
-		flushFontCaches()
+		fonts.flushFontCaches()
 
 		for _, text := range []string{"AV", "a\tb", "漢字", "a\u200d\uFE0F", "🙂", "\xff"} {
-			width, ok := MeasureText("", FontBold, 16, text)
+			width, ok := fonts.MeasureText("", FontBold, 16, text)
 			require.True(t, ok)
 
-			s := openSlot("", FontBold, 16)
-			_, cached := gRuns.get(runKey{s, text})
+			s := fonts.openSlot("", FontBold, 16)
+			_, cached := fonts.runs.get(runKey{s, text})
 			require.False(t, cached, "measurement must not retain a drawable run")
 
-			_, drawn := PrepareText("", FontBold, 16, text)
+			_, drawn := fonts.PrepareText("", FontBold, 16, text)
 			require.Equal(t, drawn, width)
 		}
 	})
 
 	t.Run("MeasureText", func(t *testing.T) {
-		w1, ok := MeasureText("", 0, 12, "i")
+		w1, ok := fonts.MeasureText("", 0, 12, "i")
 		require.True(t, ok)
 
-		w3, ok := MeasureText("", 0, 12, "iii")
+		w3, ok := fonts.MeasureText("", 0, 12, "iii")
 		require.True(t, ok)
 		require.Greater(t, w3, w1) // three i's are wider than one
 
 		// spaces advance too, but a lone space has nothing to draw
-		ws, ok := MeasureText("", 0, 12, " ")
+		ws, ok := fonts.MeasureText("", 0, 12, " ")
 		require.True(t, ok)
 		require.Greater(t, ws, float32(0))
 
-		run, _ := PrepareText("", 0, 12, " ")
+		run, _ := fonts.PrepareText("", 0, 12, " ")
 		require.Nil(t, run)
 
 		// the empty string measures zero and succeeds
-		w, ok := MeasureText("", 0, 12, "")
+		w, ok := fonts.MeasureText("", 0, 12, "")
 		require.True(t, ok)
 		require.Zero(t, w)
 
 		// size scales the advance
-		w12, _ := MeasureText("", 0, 12, "hello")
-		w24, _ := MeasureText("", 0, 24, "hello")
+		w12, _ := fonts.MeasureText("", 0, 12, "hello")
+		w24, _ := fonts.MeasureText("", 0, 24, "hello")
 		require.InDelta(t, w24, w12*2, 2.0)
 	})
 
 	t.Run("SyntheticBoldWidensAdvance", func(t *testing.T) {
 		// Synthetic bold widens each glyph advance.
-		plain, _ := MeasureText("", 0, 16, "Hi")
-		bold, ok := MeasureText("", FontBold, 16, "Hi")
+		plain, _ := fonts.MeasureText("", 0, 16, "Hi")
+		bold, ok := fonts.MeasureText("", FontBold, 16, "Hi")
 		require.True(t, ok)
 		require.Greater(t, bold, plain)
 	})
 
 	t.Run("WalkPrefilter", func(t *testing.T) {
 		// tab draws as a space; joiners draw nothing and add no width
-		tab, _ := MeasureText("", 0, 16, "\t")
-		space, _ := MeasureText("", 0, 16, " ")
+		tab, _ := fonts.MeasureText("", 0, 16, "\t")
+		space, _ := fonts.MeasureText("", 0, 16, " ")
 		require.InDelta(t, float64(tab), float64(space), 0.01)
 
-		plain, _ := MeasureText("", 0, 16, "AV")
-		joined, _ := MeasureText("", 0, 16, "AV\u200d")
+		plain, _ := fonts.MeasureText("", 0, 16, "AV")
+		joined, _ := fonts.MeasureText("", 0, 16, "AV\u200d")
 		require.InDelta(t, float64(joined), float64(plain), 0.01)
 
-		run, _ := PrepareText("", 0, 16, "A\u200dV")
+		run, _ := fonts.PrepareText("", 0, 16, "A\u200dV")
 		require.NotNil(t, run)
 	})
 }
@@ -201,9 +211,11 @@ func TestRaster_MeasureText(t *testing.T) {
 	require.Equal(t, 1, calls)
 }
 
-func TestPrepareText(t *testing.T) {
+func TestTextResources_PrepareText(t *testing.T) {
+	fonts := NewTextResources()
+
 	t.Run("RunMaskShape", func(t *testing.T) {
-		run := mustPrepare(t, "Ag", 16)
+		run := mustPrepare(t, fonts, "Ag", 16)
 		require.Greater(t, run.mw, 0)
 		require.Greater(t, run.mh, 0)
 
@@ -241,16 +253,17 @@ func TestPrepareText(t *testing.T) {
 	t.Run("MissingGlyphAdvancesAndDrawsTofu", func(t *testing.T) {
 		data, err := DefaultFont()
 		require.NoError(t, err)
-		require.NoError(t, AddFont("tofu-test", 0, data))
+		require.NoError(t, fonts.AddFont("tofu-test", 0, data))
 
-		w, ok := MeasureText("tofu-test", 0, 16, "中")
+		w, ok := fonts.MeasureText("tofu-test", 0, 16, "中")
 		require.True(t, ok)
 		require.Greater(t, w, float32(0), "the .notdef advance is used")
 
-		we, _ := MeasureText("tofu-test", 0, 16, "")
+		we, _ := fonts.MeasureText("tofu-test", 0, 16, "")
 		require.Greater(t, w, we, "an empty string is zero wide")
 
 		r := NewRaster(40, 24)
+		r.SetTextResources(fonts)
 		r.SetFont("tofu-test", 0)
 		r.BeginFrame(40, 24)
 		r.DrawText(4, 16, "中", 16, [4]float32{1, 1, 1, 1})
@@ -269,6 +282,8 @@ func TestPrepareText(t *testing.T) {
 }
 
 func TestRaster_DrawText(t *testing.T) {
+	fonts := NewTextResources()
+
 	t.Run("DrawTextPixels", func(t *testing.T) {
 		r := NewRaster(64, 24)
 		ok := r.DrawText(4, 17, "Hello", 14, [4]float32{1, 1, 1, 1})
@@ -285,15 +300,15 @@ func TestRaster_DrawText(t *testing.T) {
 		require.Greater(t, lit, 20) // letters are visible
 
 		// the run cache returns the same run for the same text
-		run1, _ := PrepareText("", 0, 14, "Hello")
-		run2, _ := PrepareText("", 0, 14, "Hello")
+		run1, _ := fonts.PrepareText("", 0, 14, "Hello")
+		run2, _ := fonts.PrepareText("", 0, 14, "Hello")
 		require.Equal(t, run1, run2)
 
 		// the generation is stable until fonts change
-		gen := TextGeneration()
+		gen := fonts.TextGeneration()
 
-		require.NoError(t, AddFont("test-face", FontBold, mustFontBytes(t)))
-		require.NotEqual(t, gen, TextGeneration())
+		require.NoError(t, fonts.AddFont("test-face", FontBold, mustFontBytes(t)))
+		require.NotSame(t, gen, fonts.TextGeneration())
 	})
 
 	t.Run("TextClipAndAlpha", func(t *testing.T) {
@@ -325,8 +340,10 @@ func TestBlurTextMask(t *testing.T) {
 }
 
 func TestTextRun_Glyphs(t *testing.T) {
+	fonts := NewTextResources()
+
 	t.Run("MasksSurviveScratchReuse", func(t *testing.T) {
-		run := mustPrepare(t, "Hello", 16)
+		run := mustPrepare(t, fonts, "Hello", 16)
 		mask, _, _, _, _, _ := run.Mask()
 		glyphs := run.Glyphs()
 		require.NotEmpty(t, glyphs)
@@ -335,7 +352,7 @@ func TestTextRun_Glyphs(t *testing.T) {
 		first := append([]byte(nil), glyphs[0].Mask...)
 
 		for size := 12; size < 60; size++ {
-			mustPrepare(t, "Other text", float32(size)).Glyphs()
+			mustPrepare(t, fonts, "Other text", float32(size)).Glyphs()
 		}
 
 		require.Equal(t, original, mask)
@@ -347,7 +364,7 @@ func TestTextRun_Glyphs(t *testing.T) {
 	t.Run("TextGlyphsReconstructMask", func(t *testing.T) {
 		for _, text := range []string{"Hello", "Ag j", "WAVE", "fi"} {
 			t.Run(text, func(t *testing.T) {
-				run, width := PrepareText("", 0, 16, text)
+				run, width := fonts.PrepareText("", 0, 16, text)
 				require.NotNil(t, run)
 				require.Positive(t, width)
 
@@ -387,29 +404,29 @@ func TestTextRun_Glyphs(t *testing.T) {
 	// whole-run mask: the atlas draws source-over quads, but the software run
 	// mask adds coverage, so overlapping ink cannot be split.
 	t.Run("TextGlyphsOverlapFallback", func(t *testing.T) {
-		run, _ := PrepareText("", FontBold, 13, "ffi")
+		run, _ := fonts.PrepareText("", FontBold, 13, "ffi")
 		require.NotNil(t, run)
 		require.Nil(t, run.Glyphs(), "overlapping ink falls back")
 		require.Nil(t, run.Glyphs(), "the fallback is cached")
 
-		run, _ = PrepareText("", 0, 13, "Agy")
+		run, _ = fonts.PrepareText("", 0, 13, "Agy")
 		require.NotNil(t, run)
 		require.NotEmpty(t, run.Glyphs(), "separated ink keeps the atlas")
 
 		// bold "T." has intersecting ink boxes with no shared ink pixel
-		run, _ = PrepareText("", FontBold, 13, "T.")
+		run, _ = fonts.PrepareText("", FontBold, 13, "T.")
 		require.NotNil(t, run)
 		require.NotEmpty(t, run.Glyphs(), "box intersection without shared ink keeps the atlas")
 	})
 
 	// TestTextGlyphsFallback marks the runs the atlas cannot split.
 	t.Run("TextGlyphsFallback", func(t *testing.T) {
-		run, _ := PrepareText("", 0, 14, "   ")
+		run, _ := fonts.PrepareText("", 0, 14, "   ")
 		if run != nil {
 			require.Nil(t, run.Glyphs(), "whitespace has no glyph ink")
 		}
 
-		run, _ = PrepareText("", FontUnderline, 14, "under")
+		run, _ = fonts.PrepareText("", FontUnderline, 14, "under")
 		require.NotNil(t, run)
 		require.Nil(t, run.Glyphs(), "the underline is a run-level stroke")
 

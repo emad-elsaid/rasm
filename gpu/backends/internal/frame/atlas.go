@@ -83,7 +83,7 @@ type GlyphAtlas struct {
 	MaxPages int
 	Pages    []*AtlasPage
 	entries  map[GlyphKey]AtlasEntry
-	gen      uint
+	gen      *gpu.TextGeneration
 }
 
 // NewGlyphAtlas budgets 8 MiB of pages, or one larger explicitly requested texture.
@@ -109,7 +109,7 @@ func NewGlyphAtlasWithBudget(size, budget int) *GlyphAtlas {
 
 	return &GlyphAtlas{
 		Size: size, MaxPages: max(1, budget/max(minPageCost, n)),
-		entries: map[GlyphKey]AtlasEntry{}, gen: gpu.TextGeneration(),
+		entries: map[GlyphKey]AtlasEntry{},
 	}
 }
 
@@ -233,15 +233,17 @@ func (a *GlyphAtlas) Reset() {
 }
 
 // Stale reports whether the font generation changed since the last call.
-func (a *GlyphAtlas) Stale() bool {
-	gen := gpu.TextGeneration()
+func (a *GlyphAtlas) Stale(text *gpu.TextResources) bool {
+	gen := text.TextGeneration()
 	if gen == a.gen {
 		return false
 	}
 
+	stale := a.gen != nil
+
 	a.gen = gen
 
-	return true
+	return stale
 }
 
 // DrawGlyphs queues one quad per glyph of text; pageSlot uploads page i and
@@ -250,11 +252,11 @@ func (a *GlyphAtlas) DrawGlyphs(b *Builder, x, y float32, text string, size floa
 	rgba [4]float32, pageSlot func(i int, p *AtlasPage) int,
 ) bool {
 	family, flags := b.FontFamily(), b.FontFlags()
-	if flags&int(gpu.TextModeMask) != 0 {
+	if flags&int(gpu.TextModeMask) != 0 || a.gen != b.TextResources().TextGeneration() {
 		return false
 	}
 
-	run, _ := gpu.PrepareText(family, flags, size, text)
+	run, _ := b.TextResources().PrepareText(family, flags, size, text)
 	if run == nil {
 		return false
 	}

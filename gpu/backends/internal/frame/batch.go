@@ -59,8 +59,23 @@ type Builder struct {
 	scissor  [4]int
 	clipped  bool
 	family   string
+	text     *gpu.TextResources
 	flags    int
 	sink     *gpu.FuncSink
+}
+
+// SetTextResources binds the raster's fonts to this batch.
+func (b *Builder) SetTextResources(text *gpu.TextResources) {
+	b.text = text
+}
+
+// TextResources returns the bound resources or private fonts for standalone batches.
+func (b *Builder) TextResources() *gpu.TextResources {
+	if b.text == nil {
+		b.text = gpu.NewTextResources()
+	}
+
+	return b.text
 }
 
 // Begin starts a frame of w x h pixels and resets the clip.
@@ -307,14 +322,15 @@ func (b *Builder) TextQuad(box [4]float32, color [4]float32, tex int) {
 func (b *Builder) Sink() gpu.Sink {
 	if b.sink == nil || b.sink.BeginFrameFunc == nil {
 		b.sink = &gpu.FuncSink{
-			BeginFrameFunc:  b.Begin,
-			ScissorFunc:     b.Scissor,
-			ClearRectFunc:   b.Clear,
-			TrianglesFunc:   b.Triangles,
-			BorrowTriangles: true,
-			LinesFunc:       b.Lines,
-			PointsFunc:      b.Points,
-			FontFunc:        b.SetFont,
+			BeginFrameFunc:       b.Begin,
+			ScissorFunc:          b.Scissor,
+			ClearRectFunc:        b.Clear,
+			TrianglesFunc:        b.Triangles,
+			BorrowTriangles:      true,
+			LinesFunc:            b.Lines,
+			PointsFunc:           b.Points,
+			FontFunc:             b.SetFont,
+			SetTextResourcesFunc: b.SetTextResources,
 		}
 	}
 

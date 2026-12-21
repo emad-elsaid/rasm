@@ -82,9 +82,9 @@ func TestPickerEnumSegment(t *testing.T) {
 	})
 
 	t.Run("A11yEnumSegmentsAndSelection", func(t *testing.T) {
-		a11y.Install()
-
 		ctx, root := a11yRig()
+		a11y.Install(ctx)
+
 		enum := New("", nil, "", Opt{})
 
 		enum.Items = []string{"Low", "Mid", "High"}
@@ -148,9 +148,6 @@ func TestEnum_Press(t *testing.T) {
 }
 
 func a11yRig() (*rasm.Context, *rasm.Base) {
-	rasm.SetScale(1)
-	rasm.MeasureReset()
-
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := rasm.NewContext(root)
 

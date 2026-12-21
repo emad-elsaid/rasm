@@ -7,23 +7,30 @@ import (
 	"bytes"
 	"image"
 	"math"
-	"sync"
 
 	"golang.org/x/image/math/fixed"
 )
 
-// TextGeneration identifies the font state for which prepared runs remain valid.
-func TextGeneration() uint {
-	return uint(gTextGen.Load())
+// TextGeneration identifies one font registry revision by pointer identity.
+type TextGeneration byte
+
+// TextGeneration changes when a font is registered or the installed index is reset.
+func (tr *TextResources) TextGeneration() *TextGeneration {
+	return tr.generation.Load()
 }
 
 // PrepareText lays out text for concurrent drawing and returns its width even when whitespace produces a nil run.
-func PrepareText(family string, flags int, size float32, text string) (run *TextRun, width float32) {
+func (tr *TextResources) PrepareText(
+	family string,
+	flags int,
+	size float32,
+	text string,
+) (run *TextRun, width float32) {
 	if text == "" {
 		return nil, 0
 	}
 
-	s := fontGet(family, flags, size)
+	s := tr.fontGet(family, flags, size)
 	if s == nil {
 		return nil, 0
 	}
@@ -47,9 +54,6 @@ func PrepareText(family string, flags int, size float32, text string) (run *Text
 
 	return e, e.advance
 }
-
-// shared: contexts loading glyphs from the same cached font must serialize access.
-var glyphMu sync.Mutex
 
 // metrics sizes the padded mask from actual glyph ink as well as face metrics.
 func (e *TextRun) metrics(raster *glyphRaster) (pad, above, mw, mh int) {
@@ -91,13 +95,13 @@ func (e *TextRun) build() {
 		return
 	}
 
-	glyphMu.Lock()
-	defer glyphMu.Unlock()
+	e.font.owner.glyphMu.Lock()
+	defer e.font.owner.glyphMu.Unlock()
 
 	s := e.font
-	raster := glyphRasters.Get().(*glyphRaster)
+	raster := e.font.owner.rasters.Get().(*glyphRaster)
 
-	defer raster.release()
+	defer raster.release(&e.font.owner.rasters)
 
 	pad, above, mw, mh := e.metrics(raster)
 	if s.flags&FontShadow != 0 {
@@ -386,12 +390,12 @@ func (e *TextRun) Glyphs() []TextGlyph {
 }
 
 func (e *TextRun) rasterizeGlyphs() []TextGlyph {
-	glyphMu.Lock()
-	defer glyphMu.Unlock()
+	e.font.owner.glyphMu.Lock()
+	defer e.font.owner.glyphMu.Unlock()
 
-	raster := glyphRasters.Get().(*glyphRaster)
+	raster := e.font.owner.rasters.Get().(*glyphRaster)
 
-	defer raster.release()
+	defer raster.release(&e.font.owner.rasters)
 
 	scratch := raster.gray(e.mw, e.mh)
 	pixels := 0
@@ -499,6 +503,23 @@ func inkBounds(img *image.Gray) (x0, y0, x1, y1 int, ok bool) {
 	return x0, y0, x1, y1, x1 > x0 && y1 > y0
 }
 
+// TextResources returns the raster's fonts and caches, private by default.
+func (r *Raster) TextResources() *TextResources {
+	if r.text == nil {
+		r.text = NewTextResources()
+	}
+
+	return r.text
+}
+
+// SetTextResources binds fonts to this raster and its sink; nil selects a new private owner.
+func (r *Raster) SetTextResources(text *TextResources) {
+	r.text = text
+	if s, ok := r.sink.(textResourceSink); ok {
+		s.SetTextResources(r.TextResources())
+	}
+}
+
 // SetFont selects the CSS family list and style flags used by DrawText.
 func (r *Raster) SetFont(family string, flags int) {
 	r.fontFamily = family
@@ -522,11 +543,13 @@ func (r *Raster) DrawText(x, y float32, text string, size float32, rgba [4]float
 	}
 
 	flags := r.textFlags(r.fontFlags)
-	if fontGet(r.fontFamily, flags, size) == nil {
+
+	fonts := r.TextResources()
+	if fonts.fontGet(r.fontFamily, flags, size) == nil {
 		return false
 	}
 
-	run, _ := PrepareText(r.fontFamily, flags, size, text)
+	run, _ := fonts.PrepareText(r.fontFamily, flags, size, text)
 	if run != nil {
 		r.DrawTextRun(x, y, run, rgba)
 	}
@@ -534,7 +557,7 @@ func (r *Raster) DrawText(x, y float32, text string, size float32, rgba [4]float
 	return true
 }
 
-// DrawTextRun draws a prepared run at baseline position (x, y).
+// DrawTextRun draws a prepared run at (x, y) using the run's font registry.
 func (r *Raster) DrawTextRun(x, y float32, run *TextRun, rgba [4]float32) {
 	if run == nil || run.font == nil {
 		return
@@ -544,6 +567,11 @@ func (r *Raster) DrawTextRun(x, y float32, run *TextRun, rgba [4]float32) {
 	flags := r.textFlags(f.flags)
 
 	if r.sink != nil {
+		if s, ok := r.sink.(textResourceSink); ok && f.owner != r.text {
+			s.SetTextResources(f.owner)
+			defer s.SetTextResources(r.TextResources())
+		}
+
 		if f.family != r.fontFamily || flags != r.textFlags(r.fontFlags) {
 			r.sink.Font(f.family, flags)
 			defer r.sink.Font(r.fontFamily, r.textFlags(r.fontFlags))
@@ -555,7 +583,7 @@ func (r *Raster) DrawTextRun(x, y float32, run *TextRun, rgba [4]float32) {
 	}
 
 	if flags != f.flags {
-		run, _ = PrepareText(f.family, flags, float32(f.px), run.text)
+		run, _ = f.owner.PrepareText(f.family, flags, float32(f.px), run.text)
 	}
 
 	r.drawTextRunKeep(x, y, run, rgba, r.alpha != 0)
@@ -609,17 +637,17 @@ func (r *Raster) drawTextRunKeep(x, y float32, run *TextRun, rgba [4]float32, ke
 }
 
 // MeasureText returns the advance width of a string.
-func MeasureText(family string, flags int, size float32, text string) (width float32, ok bool) {
+func (tr *TextResources) MeasureText(family string, flags int, size float32, text string) (width float32, ok bool) {
 	if text == "" {
 		return 0, true
 	}
 
-	s := fontGet(family, flags, size)
+	s := tr.fontGet(family, flags, size)
 	if s == nil {
 		return 0, false
 	}
 
-	return gWidths.measure(runKey{s, text}), true
+	return tr.widths.measure(runKey{s, text}), true
 }
 
 // MeasureText uses the attached backend's metrics when it provides them.
@@ -628,7 +656,7 @@ func (r *Raster) MeasureText(family string, flags int, size float32, text string
 		return measure(family, flags, size, text)
 	}
 
-	return MeasureText(family, flags, size, text)
+	return r.TextResources().MeasureText(family, flags, size, text)
 }
 
 // MeasureTextFunc returns the backend metric callback, if one is attached.
@@ -645,8 +673,8 @@ func (r *Raster) MeasureTextFunc() func(string, int, float32, string) (float32, 
 }
 
 // TextVMetrics returns the resolved face's vertical metrics in em units, preferring OS/2 Windows metrics.
-func TextVMetrics(family string, flags int) (ascent, descent, gap float32, ok bool) {
-	s := fontGet(family, flags, 64)
+func (tr *TextResources) TextVMetrics(family string, flags int) (ascent, descent, gap float32, ok bool) {
+	s := tr.fontGet(family, flags, 64)
 	if s == nil || s.primary == nil {
 		return 0, 0, 0, false
 	}

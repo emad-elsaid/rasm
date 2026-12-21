@@ -42,7 +42,7 @@ func renderCPU(r *gpu.Raster, root *column.Column) {
 
 func renderStream(root *column.Column, src, dst *gpu.Raster) *software.Backend {
 	ss := software.New(dst)
-	dst.SetFont(rasm.FontFamily(), 0)
+	dst.SetFont("", 0)
 	dst.SetAlpha(src.Alpha())
 	src.AttachSink(ss.Sink())
 

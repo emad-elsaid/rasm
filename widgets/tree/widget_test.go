@@ -17,9 +17,6 @@ import (
 
 func listRig(t *testing.T, n *Tree, w, h int) (*rasm.Context, *Tree) {
 	t.Helper()
-	require.NoError(t, rasm.SetTheme("dark"))
-	rasm.SetScale(1)
-	rasm.MeasureReset()
 	require.NotNil(t, n)
 
 	ctx := rasm.NewContext(n)
@@ -44,9 +41,6 @@ func drawRig(w, h int) {
 }
 
 func TestTreeIndent(t *testing.T) {
-	rasm.SetScale(1)
-	rasm.MeasureReset()
-
 	tr := New(nil, Opt{})
 	require.NotNil(t, tr)
 	require.Equal(t, 8, tr.Rows)
@@ -416,9 +410,6 @@ func TestNode_Toggle(t *testing.T) {
 }
 
 func TestSetRowIcon(t *testing.T) {
-	require.NoError(t, rasm.SetTheme("dark"))
-	rasm.SetScale(1)
-	rasm.MeasureReset()
 	drawRig(240, 160)
 
 	tr := New(nil, Opt{})
@@ -471,9 +462,6 @@ func TestSetRowIcon(t *testing.T) {
 
 func TestTree_Guides(t *testing.T) {
 	t.Run("TreeDrawTriangleAndGuides", func(t *testing.T) {
-		require.NoError(t, rasm.SetTheme("dark"))
-		rasm.SetScale(1)
-		rasm.MeasureReset()
 		drawRig(220, 160)
 
 		tr := New(nil, Opt{})
@@ -509,9 +497,6 @@ func TestTree_Guides(t *testing.T) {
 	})
 
 	t.Run("TreeCollapseHidesGuides", func(t *testing.T) {
-		require.NoError(t, rasm.SetTheme("dark"))
-		rasm.SetScale(1)
-		rasm.MeasureReset()
 		drawRig(220, 120)
 
 		tr := New(nil, Opt{})
@@ -539,9 +524,6 @@ func TestTree_Guides(t *testing.T) {
 }
 
 func TestTree_IconsChanged(t *testing.T) {
-	rasm.SetScale(1)
-	rasm.MeasureReset()
-
 	tr := New(nil, Opt{})
 	_, ok := tr.Widget.(*Tree)
 	require.True(t, ok)
@@ -764,16 +746,10 @@ func TestSelectTreeItem(t *testing.T) {
 	require.Nil(t, Selected(tree))
 }
 
-func init() {
-	a11y.Install()
-}
-
 func a11yRig() (*rasm.Context, *column.Column) {
-	rasm.SetScale(1)
-	rasm.MeasureReset()
-
 	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
+	a11y.Install(ctx)
 
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}

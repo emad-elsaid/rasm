@@ -358,7 +358,7 @@ back.
 
 Two Go-only extensions widen the stream without changing the raster API.
 `Sink.Mesh` carries indexed triangles with per-vertex UVs and colors plus a
-texture id, so a texture-capable backend draws the mesh rather than an
+`*gpu.Texture`, so a texture-capable backend draws the mesh rather than an
 untextured triangle list.
 
 `TextRun.Glyphs()` exposes one coverage mask per glyph at its actual pen phase.

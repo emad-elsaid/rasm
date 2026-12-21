@@ -24,10 +24,7 @@ type glyphRaster struct {
 	resetBuffer  bool
 }
 
-// shared: temporary raster buffers are reusable across runs; published masks never enter the pool.
-var glyphRasters = sync.Pool{New: func() any { return new(glyphRaster) }}
-
-func (z *glyphRaster) release() {
+func (z *glyphRaster) release(pool *sync.Pool) {
 	// Count the alpha mask and both possible vector coverage buffers.
 	if int64(cap(z.scratch.Pix))+9*int64(cap(z.mask.Pix))+z.segmentBytes > maxScratchBytes {
 		return
@@ -45,7 +42,7 @@ func (z *glyphRaster) release() {
 		z.resetBuffer = false
 	}
 
-	glyphRasters.Put(z)
+	pool.Put(z)
 }
 
 func (z *glyphRaster) gray(w, h int) *image.Gray {

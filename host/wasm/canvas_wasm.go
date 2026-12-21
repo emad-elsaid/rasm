@@ -58,7 +58,7 @@ func (w *Window) measure(width, height int) {
 		return
 	}
 
-	rasm.SetScale(scale)
+	w.ctx.SetScale(scale)
 	canvas.Set("width", bw)
 	canvas.Set("height", bh)
 	w.dropImage()

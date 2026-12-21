@@ -355,7 +355,7 @@ g := p >> 8 & 0xff
 b := p & 0xff
 ```
 
-Compare against `rasm.ActiveTheme()` colors or known values. Allow a small
+Compare against `ctx.ThemeSnapshot()` colors or known values. Allow a small
 tolerance for antialiased edges.
 
 ## Keep tests deterministic
@@ -366,11 +366,8 @@ require.True(t, app.Ctx.SetTheme("dark"))
 app.Ctx.SetScale(1)
 ```
 
-The default theme, scale, and fonts apply process-wide.
-Tests that change these settings should restore them with `t.Cleanup` and avoid
-running concurrently with tests that depend on those settings. `-count=1`
-bypasses the test cache but doesn't isolate tests within a package.
-A local theme affects only its own context.
+Give each test a fresh context so changes to the theme, scale, or font
+affect only that test.
 
 ## Golden frames
 

@@ -45,9 +45,8 @@ func BenchmarkLayout(b *testing.B) {
 	b.ReportAllocs()
 
 	for b.Loop() {
-		rasm.MeasureReset()
+		ctx.MeasureReset()
 
-		ctx.LayoutDirty = true
 		_, _ = ctx.Render(r, 800, 600, true)
 	}
 }

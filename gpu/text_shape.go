@@ -57,9 +57,6 @@ type TextGlyph struct {
 
 const defaultRunBudget = 64 << 20
 
-// shared: measurement and drawing reuse shaped runs for the same font slot and text.
-var gRuns = newTextCache[runKey, *TextRun](defaultRunBudget - gSlots.budget)
-
 type runKey struct {
 	slot *fontSlot
 	text string
@@ -67,7 +64,7 @@ type runKey struct {
 
 func runGet(s *fontSlot, text string) *TextRun {
 	key := runKey{s, text}
-	if e, ok := gRuns.get(key); ok {
+	if e, ok := s.owner.runs.get(key); ok {
 		return e
 	}
 
@@ -78,19 +75,19 @@ func runGet(s *fontSlot, text string) *TextRun {
 	e.layout, e.advance = layoutRun(s, key.text, true)
 
 	// A run can outlive its slot in the family cache.
-	return gRuns.put(key, e, 192+s.backingBytes()+int64(len(text))+32*int64(cap(e.layout)))
+	return s.owner.runs.put(key, e, 192+s.backingBytes()+int64(len(text))+32*int64(cap(e.layout)))
 }
 
-func (e *TextRun) fontsResident() bool {
+func (e *TextRun) fontsResident(tr *TextResources) bool {
 	s := e.font
-	if gSlots.peekLocked(slotKey{s.family, s.px, s.flags}) != s || !s.fontsResident() {
+	if tr.slots.peekLocked(slotKey{s.family, s.px, s.flags}) != s || !s.fontsResident(tr) {
 		return false
 	}
 
 	var prev *fontFace
 
 	for _, g := range e.layout {
-		if g.face != prev && g.face != e.font.primary && !g.face.fontsResident() {
+		if g.face != prev && g.face != e.font.primary && !g.face.fontsResident(tr) {
 			return false
 		}
 
@@ -101,7 +98,7 @@ func (e *TextRun) fontsResident() bool {
 }
 
 func (e *TextRun) charge(bytes int64) {
-	chargeText(gRuns, runKey{e.font, e.text}, e, bytes)
+	chargeText(e.font.owner.runs, runKey{e.font, e.text}, e, bytes)
 }
 
 // ASCII metrics in font units are shared by all sizes of one parsed face.
@@ -220,7 +217,7 @@ func (s *fontSlot) pick(r rune, rs *runScript, emoji bool) *fontFace {
 
 	style := s.flags & (FontBold | FontItalic)
 	if emoji {
-		if f := groupFind(fallbackEmoji, style, int(r), s.px, rs); f != nil {
+		if f := s.owner.groupFind(fallbackEmoji, style, int(r), s.px, rs); f != nil {
 			return f
 		}
 	}
@@ -232,7 +229,7 @@ func (s *fontSlot) pick(r rune, rs *runScript, emoji bool) *fontFace {
 	}
 
 	if rs != nil {
-		if f := systemFallback(int(r), style, rs, s.px); f != nil {
+		if f := s.owner.systemFallback(int(r), style, rs, s.px); f != nil {
 			return f
 		}
 	}

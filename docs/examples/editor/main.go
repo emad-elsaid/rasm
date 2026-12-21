@@ -29,12 +29,6 @@ import (
 )
 
 func main() {
-	if err := rasm.SetTheme("dark"); err != nil {
-		log.Fatal(err)
-	}
-
-	rasm.SetFont("monospace")
-
 	if err := newEditor().run(); err != nil {
 		log.Fatal(err)
 	}
@@ -114,6 +108,8 @@ func newEditor() *editor {
 		e.screen,
 		e.notice,
 	)
+	e.app.Ctx.SetTheme("dark")
+	e.app.Ctx.SetFont("monospace")
 	e.addPane(first)
 
 	e.shortcuts = map[string]func(){

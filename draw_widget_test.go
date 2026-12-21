@@ -37,8 +37,6 @@ func countInk(r *gpu.Raster) int {
 
 func TestRenderer_DrawWidget(t *testing.T) {
 	t.Run("DrawWidgetEveryKindPaints", func(t *testing.T) {
-		SetScale(1)
-
 		kinds := []WidgetKind{
 			WidgetKindButton, WidgetKindToggle, WidgetKindCheckbox, WidgetKindRadio,
 			WidgetKindNumber, WidgetKindSlider, WidgetKindText, WidgetKindMenu,
@@ -79,12 +77,10 @@ func TestRenderer_DrawWidget(t *testing.T) {
 
 		require.NotEqual(t, plain, hover)
 		require.NotEqual(t, plain, disabled)
-		require.Equal(t, packed(ActiveTheme().Regular.InnerSel), selected)
+		require.Equal(t, packed(DefaultTheme().Regular.InnerSel), selected)
 	})
 
 	t.Run("DrawWidgetCheckboxChecked", func(t *testing.T) {
-		SetScale(1)
-
 		plain := drawRig(140, 80)
 		testFrame(plain).DrawWidget(widgetSpec(WidgetKindCheckbox, 100))
 
@@ -108,21 +104,17 @@ func TestRenderer_DrawWidget(t *testing.T) {
 	})
 
 	t.Run("DrawWidgetProgressFill", func(t *testing.T) {
-		SetScale(1)
-
 		r := drawRig(160, 80)
 		testFrame(r).DrawWidget(&WidgetSpec{
 			Kind: WidgetKindProgress, Corners: CnrAll,
 			Rect: [4]float32{20, 20, 100, 32}, Value: 0.5,
 		})
-		require.Equal(t, packed(ActiveTheme().Progress.Item), pixel(r, 35, 36))
-		require.Equal(t, packed(ActiveTheme().Progress.Inner), pixel(r, 100, 36))
+		require.Equal(t, packed(DefaultTheme().Progress.Item), pixel(r, 35, 36))
+		require.Equal(t, packed(DefaultTheme().Progress.Inner), pixel(r, 100, 36))
 	})
 
 	t.Run("DrawWidgetTabCorners", func(t *testing.T) {
-		SetScale(1)
-
-		inner := packed(ActiveTheme().Tab.Inner)
+		inner := packed(DefaultTheme().Tab.Inner)
 		r := drawRig(160, 90)
 		testFrame(r).DrawWidget(&WidgetSpec{
 			Kind: WidgetKindTab, Corners: CnrTL | CnrTR,
@@ -134,8 +126,6 @@ func TestRenderer_DrawWidget(t *testing.T) {
 	})
 
 	t.Run("DrawWidgetDisclosureTriangle", func(t *testing.T) {
-		SetScale(1)
-
 		rect := [4]float32{20, 20, 100, 32}
 		noTri := drawRig(140, 80)
 		testFrame(noTri).DrawWidget(&WidgetSpec{Kind: WidgetKindDisclosure, Corners: CnrAll, Rect: rect})
@@ -167,8 +157,6 @@ func TestRenderer_DrawWidget(t *testing.T) {
 	})
 
 	t.Run("DrawWidgetSeparatorLine", func(t *testing.T) {
-		SetScale(1)
-
 		h := drawRig(140, 80)
 		testFrame(h).DrawWidget(&WidgetSpec{
 			Kind: WidgetKindSeparator, Rect: [4]float32{20, 20, 100, 5},
@@ -185,8 +173,6 @@ func TestRenderer_DrawWidget(t *testing.T) {
 	})
 
 	t.Run("DrawWidgetTextRect", func(t *testing.T) {
-		SetScale(1)
-
 		rect := [4]float32{20, 20, 100, 40}
 
 		tests := []struct {
@@ -220,8 +206,6 @@ func TestRenderer_DrawWidget(t *testing.T) {
 	})
 
 	t.Run("DrawWidgetClip", func(t *testing.T) {
-		SetScale(1)
-
 		spec := widgetSpec(WidgetKindButton, 60)
 
 		out := drawRig(120, 80)
@@ -251,8 +235,6 @@ func TestRenderer_DrawWidget(t *testing.T) {
 	})
 
 	t.Run("DrawWidgetRestoresActive", func(t *testing.T) {
-		SetScale(1)
-
 		cur := drawRig(40, 40)
 		other := gpu.NewRaster(120, 80)
 		rd := testFrame(other)
@@ -288,8 +270,6 @@ func kindName(k WidgetKind) string {
 }
 
 func buttonCenter(w *WidgetSpec) uint32 {
-	SetScale(1)
-
 	r := drawRig(120, 80)
 
 	w.Text = ""

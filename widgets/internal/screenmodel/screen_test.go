@@ -48,8 +48,6 @@ type screenRig struct {
 
 func newScreenRig(t *testing.T, w int) *screenRig {
 	t.Helper()
-	rasm.SetScale(1)
-	rasm.MeasureReset()
 
 	scr := testScreen()
 
@@ -318,9 +316,6 @@ func TestArea_Arrange(t *testing.T) {
 	})
 
 	t.Run("LoneArea", func(t *testing.T) {
-		rasm.SetScale(1)
-		rasm.MeasureReset()
-
 		a := testArea("editor")
 		ctx := rasm.NewContext(a)
 
@@ -417,8 +412,6 @@ func TestScreen_Layout(t *testing.T) {
 
 func TestArea_ForwardEvent(t *testing.T) {
 	t.Run("AreaEventReachesScreenThenArea", func(t *testing.T) {
-		rasm.SetScale(1)
-
 		screen := testScreen().BaseWidget()
 		area := testArea("Viewport").BaseWidget()
 		screen.Add(area)
@@ -534,13 +527,13 @@ func TestScreen_DrawTree(t *testing.T) {
 		return uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
 	}
 	// the area header of the right area
-	require.Equal(t, rgba32(rasm.ActiveTheme().AreaHeader), pixel(r.r, 400, 10))
+	require.Equal(t, rgba32(rasm.DefaultTheme().AreaHeader), pixel(r.r, 400, 10))
 	// the main region's background (a label over the region back)
-	require.Equal(t, rgba32(rasm.ActiveTheme().RegionBg), pixel(r.r, 400, 200))
+	require.Equal(t, rgba32(rasm.DefaultTheme().RegionBg), pixel(r.r, 400, 200))
 	// the divider between the areas is the editor border
-	require.Equal(t, rgba32(rasm.ActiveTheme().EditorBorder), pixel(r.r, 300, 200))
+	require.Equal(t, rgba32(rasm.DefaultTheme().EditorBorder), pixel(r.r, 300, 200))
 	// the left area has no regions: the window back shows through
-	require.Equal(t, rgba32(rasm.ActiveTheme().RegionBg), pixel(r.r, 10, 200))
+	require.Equal(t, rgba32(rasm.DefaultTheme().RegionBg), pixel(r.r, 10, 200))
 }
 
 func TestScreen_Detach(t *testing.T) {
@@ -622,12 +615,9 @@ func TestScreen_ResizeOnly(t *testing.T) {
 }
 
 func TestEdgeAlignTolerance(t *testing.T) {
-	old := rasm.Scale()
-	defer rasm.SetScale(old)
-
-	rasm.SetScale(1.25)
-
 	rd := rasm.NewRenderer()
+
+	rd.ViewScale = 1.25
 	require.InDelta(t, 8.75, edgeAlignTolerance(rd), 1e-6, "7 * scale, not truncated")
 	require.InDelta(t, areaMinX*1.25, areaJointolenceX(rd), 1e-6)
 	require.InDelta(t, headerYUnscaled*1.25, areaJointolenceY(rd), 1e-6)

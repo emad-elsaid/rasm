@@ -196,7 +196,7 @@ func populateTree(tree *treew.Tree) {
 }
 
 func checkList(r *gpu.Raster, list *listw.List, top int) bool {
-	theme := rasm.ActiveTheme()
+	theme := list.Ctx().ThemeSnapshot()
 	// 1. the selected list row (index 2) fills with the selection color
 	selY := list.Y + top + 2*20 + 10
 	selX := list.X + list.W - 40
@@ -225,7 +225,7 @@ func checkChevron(r *gpu.Raster, tree *treew.Tree, top int) (bool, int, int) {
 
 	triPx := demoutil.Px(r, triX, triY+2)
 	leafPx := demoutil.Px(r, leafX, leafY)
-	ink := rasm.ActiveTheme().ListItem.TextSel
+	ink := tree.Ctx().ThemeSnapshot().ListItem.TextSel
 	triPass := demoutil.Near(triPx, ink, 50) && !demoutil.Near(leafPx, ink, 50)
 	fmt.Printf("check %-18s tri=#%06x leaf=#%06x pass=%v\n",
 		"tree chevron", triPx&0xFFFFFF, leafPx&0xFFFFFF, triPass)
@@ -234,7 +234,7 @@ func checkChevron(r *gpu.Raster, tree *treew.Tree, top int) (bool, int, int) {
 }
 
 func checkGrid(r *gpu.Raster, grid *gridview.Gridview) bool {
-	theme := rasm.ActiveTheme()
+	theme := grid.Ctx().ThemeSnapshot()
 	// 4. the selected grid tile's top band fills with the selection color
 	tile := gridTile(grid, 3)
 	gx, gy := tile.Xmin+tile.W()/2, tile.Ymin+3

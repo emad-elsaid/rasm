@@ -18,13 +18,13 @@ type testRow struct {
 	measures      *int
 }
 
-func (r *testRow) Measure(*rasm.Renderer) (int, int) {
+func (r *testRow) Measure(rd *rasm.Renderer) (int, int) {
 	*r.measures++
 
 	h := r.height
 
 	if h == 0 {
-		h = int(rasm.FontSizePoints())
+		h = int(rd.FontSize())
 	}
 
 	if r.W < 100 {
@@ -66,10 +66,6 @@ func TestVirtualList_Arrange(t *testing.T) {
 	})
 
 	t.Run("font size invalidates mounted and offscreen heights", func(t *testing.T) {
-		defer rasm.SetFontSize(rasm.FontSizePoints())
-
-		rasm.SetFontSize(10)
-
 		v := New(100, rows(func(int) int {
 			return 0
 		}, new(int)), Opt{Height: 100})
@@ -77,12 +73,12 @@ func TestVirtualList_Arrange(t *testing.T) {
 
 		defer s.Close()
 
+		s.Ctx.SetFontSize(10)
 		s.Frame()
 		require.Len(t, v.Kids, 10)
 		v.ScrollToItem(50)
 		s.Frame()
-		rasm.SetFontSize(25)
-		v.Relayout()
+		s.Ctx.SetFontSize(25)
 		s.Frame()
 		require.Len(t, v.Kids, 4)
 		require.Equal(t, 25, v.Kids[0].H)

@@ -31,6 +31,10 @@ func (r *Raster) AttachSink(s Sink) {
 
 	r.sink = s
 	if s != nil {
+		if state, ok := s.(textResourceSink); ok {
+			state.SetTextResources(r.TextResources())
+		}
+
 		if state, ok := s.(alphaSink); ok {
 			state.SetAlpha(r.alpha != 0)
 		}

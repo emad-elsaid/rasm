@@ -14,8 +14,6 @@ import (
 // MenuRig creates a context sized for popup placement tests.
 func MenuRig(t *testing.T) (*rasm.Context, *rasm.Base) {
 	t.Helper()
-	rasm.SetScale(1)
-	rasm.MeasureReset()
 
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := rasm.NewContext(root)

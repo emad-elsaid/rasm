@@ -144,11 +144,6 @@ func TestPanel_Draw(t *testing.T) {
 	})
 
 	t.Run("PanelRenderGoldenNonDrag", func(t *testing.T) {
-		mode := rasm.TextMode()
-
-		rasm.SetTextMode(0)
-		t.Cleanup(func() { rasm.SetTextMode(mode) })
-
 		root := column.New(column.Opt{}).BaseWidget()
 
 		for _, s := range []string{"Alpha", "Beta", "Gamma"} {
@@ -159,6 +154,8 @@ func TestPanel_Draw(t *testing.T) {
 
 		ctx := rasm.NewContext(root)
 		t.Cleanup(ctx.Free)
+
+		ctx.SetTextMode(0)
 
 		ctx.WinW, ctx.WinH = 240, 320
 
@@ -408,16 +405,10 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
-func init() {
-	a11y.Install()
-}
-
 func a11yRig() (*rasm.Context, *rasm.Base) {
-	rasm.SetScale(1)
-	rasm.MeasureReset()
-
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := rasm.NewContext(root)
+	a11y.Install(ctx)
 
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}

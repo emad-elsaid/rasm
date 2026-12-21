@@ -148,7 +148,7 @@ func TestMenubar_Arrange(t *testing.T) {
 	px := menutest.Pixel(r, bar.W/2, bar.H/2)
 	require.Equal(
 		t,
-		rasm.RGBA(rasm.ActiveTheme().HeaderBg),
+		rasm.RGBA(rasm.DefaultTheme().HeaderBg),
 		rasm.RGBA([4]uint8{uint8(px >> 16), uint8(px >> 8), uint8(px), 255}),
 	)
 }

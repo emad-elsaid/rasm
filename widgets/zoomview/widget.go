@@ -134,7 +134,7 @@ func (v *ZoomView) SetView(dx, dy, zoom float64) {
 func (v *ZoomView) Wheel(e *rasm.InputEvent) int {
 	if e.Mods&rasm.FromTouch != 0 {
 		if v.mode == idle {
-			notch := float32(2 * rasm.Unit())
+			notch := float32(2 * v.Ctx().Unit())
 			v.SetView(v.offset.X-float64(e.WheelX*notch), v.offset.Y+float64(e.WheelY*notch), v.zoom)
 		}
 

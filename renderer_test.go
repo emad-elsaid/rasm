@@ -14,9 +14,27 @@ import (
 func TestNewRenderer(t *testing.T) {
 	rd := NewRenderer()
 	require.Equal(t, float32(1), rd.TextScale)
-	require.Equal(t, TextShadowStyle(), rd.Shadow)
+	require.Equal(t, 1, rd.Shadow)
 	require.Equal(t, -1, rd.Underline)
 	require.Nil(t, rd.R)
+}
+
+func TestRenderer_SetTextResources(t *testing.T) {
+	first, second := NewRenderer(), NewRenderer()
+	fonts := first.TextResources()
+	require.NotSame(t, fonts, second.TextResources())
+
+	r := gpu.NewRaster(40, 20)
+	target := gpu.NewRaster(40, 20)
+	r.AttachSink(gpu.NewSoftwareBackend(target).Sink())
+	second.BeginFrame(r, 40, 20)
+	require.Same(t, second.TextResources(), target.TextResources())
+
+	second.SetTextResources(fonts)
+	require.Same(t, fonts, r.TextResources())
+	require.Same(t, fonts, target.TextResources())
+	second.EndFrame()
+	require.Same(t, fonts, second.TextResources())
 }
 
 func TestRenderer_BeginFrame(t *testing.T) {
@@ -51,6 +69,8 @@ func TestRendererOf(t *testing.T) {
 
 	frame := newRenderFrame(ctx, gpu.NewRaster(32, 24), 32, 24)
 	rd := frame.renderer
+	require.Same(t, ctx.RD.TextResources(), rd.TextResources())
+	require.Same(t, scaled.TextResources(), rd.TextResources())
 	ctx.RD.pushFrame(rd)
 
 	defer ctx.RD.popFrame(rd)
@@ -131,7 +151,7 @@ var testRD = NewRenderer()
 
 // testFrame points the shared test renderer at r and returns it.
 func testFrame(r *gpu.Raster) *Renderer {
-	testRD.Theme = ActiveTheme()
+	testRD.Theme = DefaultTheme()
 	testRD.BeginFrame(r, r.Width(), r.Height())
 
 	return testRD
@@ -161,7 +181,7 @@ func TestRenderer_TextIn(t *testing.T) {
 		drawRig(8192, 60)
 
 		line := strings.Repeat("i", 510) + "éXYZ"
-		got := testRD.TextIn(R(0, 0, 8192, 60), line+"\ni", ActiveTheme().Text, AlignLeft, false)
+		got := testRD.TextIn(R(0, 0, 8192, 60), line+"\ni", DefaultTheme().Text, AlignLeft, false)
 		require.Equal(t, testRD.TextWidth(line, false), got)
 	})
 
@@ -173,7 +193,7 @@ func TestRenderer_TextIn(t *testing.T) {
 		// wide text in a narrow rect: drawn, and narrower than the full text
 		full := "the quick brown fox jumps over the lazy dog"
 		rect := R(0, 0, 80, 24)
-		drawn := testRD.TextIn(rect, full, ActiveTheme().Text, AlignLeft, false)
+		drawn := testRD.TextIn(rect, full, DefaultTheme().Text, AlignLeft, false)
 		require.Less(t, drawn, testRD.TextWidth(full, false))
 		require.Greater(t, drawn, float32(10))
 	})
@@ -183,7 +203,7 @@ func TestRenderer_TextIn(t *testing.T) {
 		testFrame(r)
 		testRD.ClipReset(40, 20)
 
-		w := testRD.TextIn(R(0, 0, 6, 20), "some long text", ActiveTheme().Text, AlignLeft, false)
+		w := testRD.TextIn(R(0, 0, 6, 20), "some long text", DefaultTheme().Text, AlignLeft, false)
 		require.Greater(t, w, float32(0)) // at least the ellipsis
 	})
 }

@@ -44,12 +44,16 @@ func (ctx *Context) Render(r *gpu.Raster, w, h int, full bool) (int, error) {
 		defer ctx.Trace.enter(PhaseFrame)()
 	}
 
-	ctx.adoptTheme()
-
 	frame := newRenderFrame(ctx, r, w, h)
 	ctx.RD.pushFrame(frame.renderer)
 
-	defer ctx.RD.popFrame(frame.renderer)
+	defer func() {
+		ctx.RD.popFrame(frame.renderer)
+
+		if frame.renderer.Theme != ctx.ThemeSnapshot() {
+			ctx.MeasureReset()
+		}
+	}()
 	defer frame.renderer.EndFrame()
 
 	regions, err := ctx.renderFrame(&frame, full)
@@ -164,7 +168,7 @@ func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 	ctx.FullDirty = false
 	ctx.Dirty = ctx.Dirty[:0]
 
-	if hooks := a11yHooks.Load(); ctx.A11y != nil && hooks != nil && hooks.Publish != nil {
+	if hooks := ctx.a11yHooks.Load(); ctx.A11y != nil && hooks != nil {
 		hooks.Publish(ctx, "")
 	}
 
@@ -292,12 +296,12 @@ func (ctx *Context) checkDamage(frame *renderFrame) {
 // -- the region scrollbar ---------------------------------------------
 
 // ScrollerRects returns the scrollbar track and thumb bounds.
-func ScrollerRects(area Rect, scroll, contentH, alpha int) (track, thumb Rect) {
+func (ctx *Context) ScrollerRects(area Rect, scroll, contentH, alpha int) (track, thumb Rect) {
 	top, viewH := area.Ymin, area.H()
-	minW := 5*settingsNow().scale + 2*Px()
-	maxW := 0.45*float32(Unit()) + 2*Px()
+	minW := 5*ctx.Scale() + 2*ctx.Px()
+	maxW := 0.45*float32(ctx.Unit()) + 2*ctx.Px()
 	sw := int((maxW-minW)*(float32(alpha)/255.0) + minW)
-	xmax := area.Xmax - int(0.1*float32(Unit()))
+	xmax := area.Xmax - int(0.1*float32(ctx.Unit()))
 
 	track = R(xmax-sw, top, sw, viewH)
 
@@ -307,7 +311,7 @@ func ScrollerRects(area Rect, scroll, contentH, alpha int) (track, thumb Rect) {
 
 	scroll = ClampI(scroll, 0, contentH)
 
-	thumbMin := 30 * settingsNow().scale
+	thumbMin := 30 * ctx.Scale()
 	t0 := float32(top) + float32(viewH)*float32(scroll)/float32(contentH)
 	t1 := float32(top) + float32(viewH)*float32(scroll+viewH)/float32(contentH)
 
@@ -337,23 +341,24 @@ func (rd *Renderer) ScrollerDraw(track, thumb Rect, alpha int, pressed bool) {
 
 // RegionScrollUpdateAlpha fades the scrollbar as the pointer moves away.
 func (ctx *Context) RegionScrollUpdateAlpha(x, y int) int {
-	if !ctx.viewport.updateAlpha(ctx.WinW, ctx.WinH, x, y) {
+	if !ctx.viewport.updateAlpha(ctx, x, y) {
 		return 0
 	}
 
-	full := int(0.45*float32(Unit())+2*Px()) + Unit()
+	full := int(0.45*float32(ctx.Unit())+2*ctx.Px()) + ctx.Unit()
 	top := ctx.HeaderHeight()
 	ctx.DirtyRect(R(ctx.WinW-full, top, full, ctx.WinH-top))
 
 	return 1
 }
 
-func (v *rootViewport) updateAlpha(w, h, x, y int) bool {
+func (v *rootViewport) updateAlpha(ctx *Context, x, y int) bool {
+	w, h := ctx.WinW, ctx.WinH
 	if v.limit(h) == 0 {
 		return false
 	}
 
-	track, _ := v.scrollRects(w, h)
+	track, _ := v.scrollRects(ctx, w, h)
 	dx := 0
 
 	if x < track.Xmin {
@@ -362,7 +367,7 @@ func (v *rootViewport) updateAlpha(w, h, x, y int) bool {
 		dx = x - track.Xmax
 	}
 
-	alpha := 1 - ClampF(float32(dx)/(26*settingsNow().scale), 0, 1)
+	alpha := 1 - ClampF(float32(dx)/(26*ctx.Scale()), 0, 1)
 	if y < v.headerH {
 		alpha = 0
 	}

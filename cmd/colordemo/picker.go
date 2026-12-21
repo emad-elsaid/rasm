@@ -62,7 +62,7 @@ func picker(timeout time.Duration, dump string) {
 
 	W, H := win.GetSize()
 	fmt.Printf("window=0x%x raster=%dx%d scale=%.2f unit=%d\n",
-		win.Handle(), W, H, rasm.Scale(), rasm.Unit())
+		win.Handle(), W, H, win.Renderer().Scale(), win.Renderer().Unit())
 
 	picker := openPicker(ctx, sw)
 
@@ -99,7 +99,7 @@ func openPicker(ctx *rasm.Context, sw *swatch.Swatch) *colorpicker.ColorPicker {
 func checkPicker(win rasm.HostWindow, picker *colorpicker.ColorPicker, sw *swatch.Swatch) {
 	W, H := win.GetSize()
 	r := win.Raster()
-	theme := rasm.ActiveTheme()
+	theme := win.Renderer().ThemeSnapshot()
 	menuBg := demoutil.ARGB(theme.MenuBack.Inner)
 
 	area, strip := picker.Circle, picker.ValueStrip
@@ -185,7 +185,7 @@ func checkHex(hex *text.Text, sw *swatch.Swatch) {
 func checkDropper(win rasm.HostWindow, ctx *rasm.Context, sw *swatch.Swatch, dropper *button.Button) {
 	W, _ := win.GetSize()
 	r := win.Raster()
-	theme := rasm.ActiveTheme()
+	theme := win.Renderer().ThemeSnapshot()
 	regionBg := demoutil.ARGB(theme.RegionBg)
 
 	// The dropper samples the last frame.

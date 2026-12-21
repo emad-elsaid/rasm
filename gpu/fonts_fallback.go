@@ -113,24 +113,18 @@ func fallbackFilesFor(group, bold int) string {
 	return fallbackRegularFiles[group]
 }
 
-// shared: contexts reuse font path lookups, including misses stored as empty strings.
-var foundFiles = newTextCache[string, string](1 << 20)
-
-// shared: reading a font's OS/2 style once serves every size of that face.
-var groupStyles = newTextCache[string, int](1 << 20)
-
 // findFontFile returns the first readable path in search order or an empty string.
-func findFontFile(name string) string {
-	path, ok := foundFiles.get(name)
+func (tr *TextResources) findFontFile(name string) string {
+	path, ok := tr.foundFiles.get(name)
 	if ok {
 		return path
 	}
 
-	generation := gTextGen.Load()
+	generation := tr.generation.Load()
 
 	path = ""
 
-	for _, dir := range fontDirs() {
+	for _, dir := range tr.fontDirs() {
 		p := dir + "/" + name
 		st, err := os.Stat(p)
 
@@ -138,7 +132,7 @@ func findFontFile(name string) string {
 			continue
 		}
 
-		data := fontPathData(p)
+		data := tr.fontPathData(p)
 		if data == nil {
 			continue
 		}
@@ -153,7 +147,7 @@ func findFontFile(name string) string {
 	}
 
 	if path == "" && name != "" {
-		for _, candidate := range indexReady().paths {
+		for _, candidate := range tr.indexReady().paths {
 			if sameName(filepath.Base(candidate), name) {
 				path = candidate
 
@@ -162,7 +156,7 @@ func findFontFile(name string) string {
 		}
 	}
 
-	return foundFiles.putCurrent(name, path, int64(len(name))+int64(len(path)), generation)
+	return tr.foundFiles.putCurrent(name, path, int64(len(name))+int64(len(path)), generation)
 }
 
 // shared: family aliases resolve to the same ordered file candidates in every context.
@@ -191,7 +185,7 @@ var genericFiles = []struct {
 }
 
 // genericSource resolves generic monospace and serif families by filename.
-func genericSource(name string, style int) *fontSource {
+func (tr *TextResources) genericSource(name string, style int) *fontSource {
 	for _, g := range genericFiles {
 		if !familyListed(g.names, name) {
 			continue
@@ -199,12 +193,12 @@ func genericSource(name string, style int) *fontSource {
 
 		want := style & (FontBold | FontItalic)
 		if want != 0 {
-			if path := firstFile(g.files[want]); path != "" {
+			if path := tr.firstFile(g.files[want]); path != "" {
 				return &fontSource{family: name, flags: want, path: path}
 			}
 		}
 
-		if path := firstFile(g.files[0]); path != "" {
+		if path := tr.firstFile(g.files[0]); path != "" {
 			return &fontSource{family: name, flags: 0, path: path}
 		}
 
@@ -215,13 +209,13 @@ func genericSource(name string, style int) *fontSource {
 }
 
 // firstFile returns the first installed filename in list order.
-func firstFile(list string) string {
+func (tr *TextResources) firstFile(list string) string {
 	for name := range strings.SplitSeq(list, "|") {
 		if name == "" {
 			continue
 		}
 
-		if path := findFontFile(name); path != "" {
+		if path := tr.findFontFile(name); path != "" {
 			return path
 		}
 	}
@@ -230,10 +224,10 @@ func firstFile(list string) string {
 }
 
 // familyFileProbe tries filenames derived from the family name.
-func familyFileProbe(name string) *fontSource {
+func (tr *TextResources) familyFileProbe(name string) *fontSource {
 	squashed := strings.ReplaceAll(name, " ", "")
 	for _, f := range []string{name + ".ttf", squashed + ".ttf", name + ".otf", squashed + "-Regular.ttf"} {
-		if path := findFontFile(f); path != "" {
+		if path := tr.findFontFile(f); path != "" {
 			return &fontSource{family: name, path: path}
 		}
 	}
@@ -242,20 +236,20 @@ func familyFileProbe(name string) *fontSource {
 }
 
 // groupSource uses OS/2 weight for bold and always synthesizes italic.
-func groupSource(path string) *fontSource {
-	flags, ok := groupStyles.get(path)
+func (tr *TextResources) groupSource(path string) *fontSource {
+	flags, ok := tr.groupStyles.get(path)
 	if !ok {
-		generation := gTextGen.Load()
+		generation := tr.generation.Load()
 
-		flags = fontDataOS2Style(fontPathData(path), 0) & FontBold
-		groupStyles.putCurrent(path, flags, int64(len(path)), generation)
+		flags = fontDataOS2Style(tr.fontPathData(path), 0) & FontBold
+		tr.groupStyles.putCurrent(path, flags, int64(len(path)), generation)
 	}
 
 	return &fontSource{path: path, flags: flags}
 }
 
 // groupFace loads candidate k at the requested size and synthesizes missing styles.
-func groupFace(g, bold, style, k, px int) *fontFace {
+func (tr *TextResources) groupFace(g, bold, style, k, px int) *fontFace {
 	if k < 0 || g < 0 || g >= fallbackGroups {
 		return nil
 	}
@@ -265,16 +259,16 @@ func groupFace(g, bold, style, k, px int) *fontFace {
 		return nil
 	}
 
-	path := findFontFile(names[k])
+	path := tr.findFontFile(names[k])
 	if path == "" {
 		return nil
 	}
 
-	return sourceFace(groupSource(path), px, style)
+	return tr.sourceFace(tr.groupSource(path), px, style)
 }
 
 // groupFind selects the first face covering cp, trying bold before regular for bold text.
-func groupFind(g, style, cp, px int, rs *runScript) *fontFace {
+func (tr *TextResources) groupFind(g, style, cp, px int, rs *runScript) *fontFace {
 	bold := 0
 	if style&FontBold != 0 {
 		bold = 1
@@ -282,12 +276,12 @@ func groupFind(g, style, cp, px int, rs *runScript) *fontFace {
 
 	for w := bold; w >= 0; w-- {
 		for name := range strings.SplitSeq(fallbackFilesFor(g, w), "|") {
-			path := findFontFile(name)
+			path := tr.findFontFile(name)
 			if path == "" {
 				continue
 			}
 
-			if f := rs.coveringFace(path, style, cp, px); f != nil {
+			if f := rs.coveringFace(tr, path, style, cp, px); f != nil {
 				return f
 			}
 		}
@@ -316,7 +310,7 @@ func newRunScript(text []rune, flags int) *runScript {
 }
 
 // Reuse a fallback within one layout even when its file exceeds the cache budget.
-func (rs *runScript) coveringFace(path string, style, cp, px int) *fontFace {
+func (rs *runScript) coveringFace(tr *TextResources, path string, style, cp, px int) *fontFace {
 	var f *fontFace
 
 	if rs != nil {
@@ -324,7 +318,7 @@ func (rs *runScript) coveringFace(path string, style, cp, px int) *fontFace {
 	}
 
 	if f == nil {
-		f = sourceFace(groupSource(path), px, style)
+		f = tr.sourceFace(tr.groupSource(path), px, style)
 	}
 
 	if !hasGlyph(f, rune(cp)) {
@@ -360,21 +354,21 @@ func runHanGroup(rs *runScript) int {
 }
 
 // systemFallback searches the character's script before trying all scripts, preferring real bold when requested.
-func systemFallback(cp, style int, rs *runScript, px int) *fontFace {
+func (tr *TextResources) systemFallback(cp, style int, rs *runScript, px int) *fontFace {
 	group := fallbackGroup(cp)
 	if group == fallbackHan && rs != nil {
 		han := runHanGroup(rs)
 		if han != fallbackHan {
-			if f := groupFind(han, style, cp, px, rs); f != nil {
+			if f := tr.groupFind(han, style, cp, px, rs); f != nil {
 				return f // Japanese or Korean forms of the character
 			}
 		}
 	}
 
-	f := groupFind(group, style, cp, px, rs)
+	f := tr.groupFind(group, style, cp, px, rs)
 	if f != nil || group == fallbackAny {
 		return f
 	}
 
-	return groupFind(fallbackAny, style, cp, px, rs)
+	return tr.groupFind(fallbackAny, style, cp, px, rs)
 }

@@ -5,8 +5,6 @@ package app_test
 import (
 	"errors"
 	"math"
-	"os"
-	"os/exec"
 	"testing"
 	"time"
 
@@ -73,28 +71,16 @@ func TestNewApp(t *testing.T) {
 	})
 
 	t.Run("NewPreservesAccessibilityHooks", func(t *testing.T) {
-		if os.Getenv("RASM_TEST_CUSTOM_A11Y") == "" {
-			cmd := exec.Command(os.Args[0], "-test.run=^TestNewApp$/^NewPreservesAccessibilityHooks$", "-test.count=1")
-
-			cmd.Env = append(os.Environ(), "RASM_TEST_CUSTOM_A11Y=1")
-
-			out, err := cmd.CombinedOutput()
-			require.NoError(t, err, "%s", out)
-
-			return
-		}
-
 		calls := 0
 		published := 0
 
-		require.True(t, rasm.SetA11yHooks(rasm.A11yHooks{
+		hooks := rasm.A11yHooks{
 			NodeFree: func(*rasm.Base) {},
 			CtxFree:  func(*rasm.Context) { calls++ },
 			Forget:   func(*rasm.Context, *rasm.Base) {},
 			Publish:  func(*rasm.Context, string) { published++ },
-		}))
-
-		a := app.NewApp("test")
+		}
+		a := app.NewAppWith("test", [2]int{}, app.Opts{A11yHooks: hooks})
 
 		a.Ctx.A11y = func([]rasm.A11yNode, uint64) {}
 
@@ -107,17 +93,6 @@ func TestNewApp(t *testing.T) {
 	})
 
 	t.Run("NewInstallsAccessibilityHooks", func(t *testing.T) {
-		if os.Getenv("RASM_TEST_DEFAULT_A11Y") == "" {
-			cmd := exec.Command(os.Args[0], "-test.run=^TestNewApp$/^NewInstallsAccessibilityHooks$", "-test.count=1")
-
-			cmd.Env = append(os.Environ(), "RASM_TEST_DEFAULT_A11Y=1")
-
-			out, err := cmd.CombinedOutput()
-			require.NoError(t, err, "%s", out)
-
-			return
-		}
-
 		a := app.NewApp("test")
 		ctx := a.Ctx
 		calls := 0
@@ -152,11 +127,36 @@ func TestNewApp(t *testing.T) {
 }
 
 func TestNewAppWith(t *testing.T) {
+	t.Run("ChildPublishesBeforeWindowFactoryReturns", func(t *testing.T) {
+		calls := 0
+
+		child := rasm.NewContext(label.New("Child", label.Opt{}))
+		defer child.Free()
+
+		child.A11y = func([]rasm.A11yNode, uint64) { calls++ }
+
+		a := app.NewAppWith("Parent", [2]int{}, app.Opts{
+			NewWindow: func(_ string, ctx *rasm.Context, _, _ int) (rasm.HostWindow, error) {
+				_, err := ctx.Render(gpu.NewRaster(80, 40), 80, 40, true)
+				require.NoError(t, err)
+				require.Equal(t, 1, calls)
+
+				return &testHostWindow{}, nil
+			},
+		})
+
+		defer a.Close()
+
+		window, err := a.Ctx.NewWindow("Child", child, 80, 40)
+		require.NoError(t, err)
+		window.Free()
+	})
+
 	t.Run("OwnedResources", func(t *testing.T) {
 		cache := rasm.NewImageCache()
 		defer cache.Exit()
 
-		theme := *rasm.ActiveTheme()
+		theme := *rasm.DefaultTheme()
 		a := app.NewAppWith("Isolated", [2]int{160, 80}, app.Opts{
 			Images: cache, Theme: &theme,
 			NewWindow: func(_ string, c *rasm.Context, _, _ int) (rasm.HostWindow, error) {
@@ -174,7 +174,8 @@ func TestNewAppWith(t *testing.T) {
 		require.NoError(t, renderErr)
 		require.Positive(t, regions)
 		require.Same(t, cache, a.Ctx.ImageCache())
-		require.Same(t, &theme, a.Ctx.ThemeSnapshot())
+		require.Equal(t, &theme, a.Ctx.ThemeSnapshot())
+		require.NotSame(t, &theme, a.Ctx.ThemeSnapshot())
 
 		child := rasm.NewContext(nil)
 

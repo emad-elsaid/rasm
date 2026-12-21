@@ -504,12 +504,10 @@ func TestMenuSearchKey(t *testing.T) {
 	require.Equal(t, label, m.RowText(0))
 }
 
-func init() {
-	a11y.Install()
-}
-
 func TestMenuItems(t *testing.T) {
 	ctx, root := menutest.MenuRig(t)
+	a11y.Install(ctx)
+
 	picked := 0
 	items := []rasm.MenuItem{
 		{Text: "Alpha", Shortcut: "Ctrl+A", Checked: -1, Enabled: 1, Fn: func(any) { picked = 1 }},

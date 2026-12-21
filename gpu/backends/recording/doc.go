@@ -10,10 +10,7 @@
 // indices are copied at callback time, so later raster or caller mutations
 // cannot rewrite it.
 //
-// Every gpu.Sink callback is captured, including the Mesh extension: a mesh
-// op keeps its vertices (and their UVs), unsigned indices, texture id, flags
-// and offset, so the trace records texture identity instead of falling back
-// to the stream's untextured expansion.
+// Mesh operations borrow the texture pointer to preserve identity without copying pixels.
 //
 // Attach with r.AttachSink(New().Sink()) and read the stream with Ops.
 // Like gpu.Raster, a Recorder is single-threaded: the toolkit serializes

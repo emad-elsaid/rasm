@@ -17,10 +17,10 @@ func TestBackend_Mesh(t *testing.T) {
 
 	defer b.Close()
 
-	id := gpu.TextureCreate(b.maxTexDim+1, 1, nil, 0)
-	require.Positive(t, id)
+	id := gpu.NewTexture(b.maxTexDim+1, 1, nil, 0)
+	require.NotNil(t, id)
 
-	defer gpu.TextureFree(id)
+	defer id.Free()
 
 	v := []gpu.MeshVertex{{Col: 0xffffffff}, {X: 8, Col: 0xffffffff}, {Y: 8, Col: 0xffffffff}}
 

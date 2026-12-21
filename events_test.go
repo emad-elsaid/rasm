@@ -12,8 +12,6 @@ import (
 )
 
 func eventRig() (*Context, *Base) {
-	SetScale(1)
-
 	root := newTestStack().BaseWidget()
 	n := newTestCaption("").BaseWidget()
 	root.Add(n)

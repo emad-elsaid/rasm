@@ -261,7 +261,7 @@ func citemBBoxEx(rd *rasm.Renderer, ci *cItem, tight bool) ([4]float32, bool) {
 
 func canvasTextBounds(rd *rasm.Renderer, it *Item, tight bool) [4]float32 {
 	size := canvasTextSize(rd, it)
-	tw := canvasTextWidth(it, size)
+	tw := canvasTextWidth(rd, it, size)
 	x, base := textItemOrigin(it, it.Coords, 0, 0, size, tw)
 
 	if tight {
@@ -279,8 +279,8 @@ func canvasTextSize(rd *rasm.Renderer, it *Item) float32 {
 	return it.Size
 }
 
-func canvasTextWidth(it *Item, size float32) float32 {
-	if w, ok := gpu.MeasureText(it.Family, it.TextFlags|int(rasm.TextMode()), size, it.Text); ok {
+func canvasTextWidth(rd *rasm.Renderer, it *Item, size float32) float32 {
+	if w, ok := rd.TextResources().MeasureText(it.Family, it.TextFlags|int(rd.TextMode()), size, it.Text); ok {
 		return w
 	}
 
@@ -770,12 +770,12 @@ func canvasText(rd *rasm.Renderer, it *Item, ox, oy float32) {
 	tw := float32(0)
 
 	if it.Anchor&rasm.AnchorW == 0 { // the width only moves centred / right text
-		tw = canvasTextWidth(it, size)
+		tw = canvasTextWidth(rd, it, size)
 	}
 
 	x, y := textItemOrigin(it, p, ox, oy, size, tw)
 
-	rd.R.SetFont(it.Family, it.TextFlags|int(rasm.TextMode()))
+	rd.R.SetFont(it.Family, it.TextFlags|int(rd.TextMode()))
 	rd.R.DrawText(rasm.FloorF(x+0.5), rasm.FloorF(y+0.5), it.Text, size, it.canvasColor())
 }
 

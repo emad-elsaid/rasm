@@ -19,8 +19,8 @@ const (
 	notifications = "org.freedesktop.Notifications"
 )
 
-func appName() string {
-	if id := AppID(); id != "" {
+func appName(id string) string {
+	if id != "" {
 		return id
 	}
 
@@ -53,14 +53,14 @@ func desktopFeatures() int {
 	return flags
 }
 
-func notifyDesktop(title, body, icon string) int {
+func notifyDesktop(app, title, body, icon string) int {
 	bus, err := dbus.SessionBus()
 	if err != nil || !desktop.Owned(bus, notifications) {
 		return 0
 	}
 
 	hints := map[string]dbus.Variant{}
-	if app := AppID(); app != "" {
+	if app != "" {
 		hints["desktop-entry"] = dbus.MakeVariant(strings.TrimSuffix(app, ".desktop"))
 	}
 
@@ -68,7 +68,7 @@ func notifyDesktop(title, body, icon string) int {
 
 	var id uint32
 
-	call := desktop.Call(service, notifications+".Notify", appName(), uint32(0), icon,
+	call := desktop.Call(service, notifications+".Notify", appName(app), uint32(0), icon,
 		title, html.EscapeString(body), []string{}, hints, int32(-1))
 
 	if call.Store(&id) != nil {

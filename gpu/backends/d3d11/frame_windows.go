@@ -14,7 +14,7 @@ func (b *Backend) begin(w, h int) {
 		return
 	}
 
-	if b.atlas.Stale() {
+	if b.atlas.Stale(b.batch.TextResources()) {
 		b.releasePages()
 		b.atlas.Reset()
 	}

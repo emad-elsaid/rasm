@@ -63,28 +63,95 @@ type fontSource struct {
 	index  int // face in a collection
 }
 
-// shared: contexts may measure and draw from the same font and run caches concurrently.
-var cacheMu sync.RWMutex
+// TextResources owns a font registry, installed font index and bounded caches safe for concurrent use.
+type TextResources struct {
+	mu          sync.RWMutex
+	registered  []*registeredFont
+	inter       *registeredFont
+	generation  atomic.Pointer[TextGeneration]
+	slots       *textCache[slotKey, *fontSlot]
+	faces       *textCache[faceKey, *fontFace]
+	parsedFonts *textCache[fontKey, *parsedFont]
+	fontData    *textCache[string, []byte]
+	runs        *textCache[runKey, *TextRun]
+	widths      widthCache
+	foundFiles  *textCache[string, string]
+	groupStyles *textCache[string, int]
+	glyphMu     sync.Mutex
+	rasters     sync.Pool
+	indexMu     sync.Mutex
+	indexGen    uint
+	index       *fontIndex
+	indexWait   chan struct{}
+	dirs        []string
+}
 
-// shared: registering a font changes family resolution and invalidates text across contexts.
-var (
-	gRegistered []*registeredFont
-	gInter      *registeredFont
-	gTextGen    atomic.Uint64
-)
+// NewTextResources creates an independent font registry and text caches.
+func NewTextResources() *TextResources {
+	tr := &TextResources{}
+	tr.generation.Store(new(TextGeneration))
 
-func interFont() *registeredFont {
-	cacheMu.Lock()
-	defer cacheMu.Unlock()
+	tr.slots = newTextCache[slotKey, *fontSlot](tr, 1<<20)
+	tr.faces = newTextCache[faceKey, *fontFace](tr, 2<<20)
+	tr.parsedFonts = newTextCache[fontKey, *parsedFont](tr, 128<<20)
+	tr.fontData = newTextCache[string, []byte](tr, 128<<20)
+	tr.foundFiles = newTextCache[string, string](tr, 1<<20)
+	tr.groupStyles = newTextCache[string, int](tr, 1<<20)
 
-	if gInter == nil {
+	tr.widths.budget = tr.slots.budget
+	tr.runs = newTextCache[runKey, *TextRun](tr, defaultRunBudget-tr.widths.budget)
+	tr.rasters.New = func() any { return new(glyphRaster) }
+
+	return tr
+}
+
+// AddFont registers a copy of a TrueType or OpenType font under a family name and style flags.
+func (tr *TextResources) AddFont(family string, flags int, data []byte) error {
+	r := newRegistered(family, flags, slices.Clone(data))
+	if r == nil {
+		return fmt.Errorf("%w: %q", ErrBadFont, family)
+	}
+
+	tr.mu.Lock()
+
+	tr.registered = append(tr.registered, r)
+	tr.mu.Unlock()
+	tr.flushFontCaches() // A newly registered face may replace a cached fallback.
+
+	return nil
+}
+
+// SetTextCacheBudgets adjusts installed font and shaped run byte budgets; negative keeps the current value.
+func (tr *TextResources) SetTextCacheBudgets(fontBytes, runBytes int64) {
+	tr.mu.Lock()
+	defer tr.mu.Unlock()
+
+	if fontBytes >= 0 {
+		tr.fontData.setBudgetLocked(fontBytes)
+		tr.parsedFonts.setBudgetLocked(fontBytes)
+		tr.pruneFontCaches()
+	}
+
+	if runBytes >= 0 {
+		tr.widths.reset()
+
+		tr.widths.budget = min(tr.slots.budget, runBytes/2)
+		tr.runs.setBudgetLocked(runBytes - tr.widths.budget)
+	}
+}
+
+func (tr *TextResources) interFont() *registeredFont {
+	tr.mu.Lock()
+	defer tr.mu.Unlock()
+
+	if tr.inter == nil {
 		// Keep the license in binaries that bundle the face.
 		runtime.KeepAlive(interLicense)
 
-		gInter = newRegistered("", 0, interData)
+		tr.inter = newRegistered("", 0, interData)
 	}
 
-	return gInter
+	return tr.inter
 }
 
 func newRegistered(family string, flags int, data []byte) *registeredFont {
@@ -93,22 +160,6 @@ func newRegistered(family string, flags int, data []byte) *registeredFont {
 	}
 
 	return &registeredFont{src: data, family: family, flags: flags & (FontBold | FontItalic)}
-}
-
-// AddFont registers a copy of a TrueType or OpenType font under a family name and style flags.
-func AddFont(family string, flags int, data []byte) error {
-	r := newRegistered(family, flags, slices.Clone(data))
-	if r == nil {
-		return fmt.Errorf("%w: %q", ErrBadFont, family)
-	}
-
-	cacheMu.Lock()
-
-	gRegistered = append(gRegistered, r)
-	cacheMu.Unlock()
-	flushFontCaches() // A newly registered face may replace a cached fallback.
-
-	return nil
 }
 
 // fontFace tracks synthetic styles separately so each fallback uses its own weight and slant.
@@ -139,6 +190,7 @@ func (f *fontFace) emboldenStep() fixed.Int26_6 {
 
 // fontSlot is a (family list, size, style) resolved to a face.
 type fontSlot struct {
+	owner     *TextResources
 	identity  *maphash.Seed
 	family    string
 	flags     int
@@ -162,18 +214,15 @@ func (s *fontSlot) backingBytes() int64 {
 	return int64(len(s.family)) + 8*int64(cap(s.fallbacks))
 }
 
-// shared: contexts reuse resolved families across frames.
-var gSlots = newTextCache[slotKey, *fontSlot](1 << 20)
-
 // resolveFonts prefers registered faces, skips unresolved names and uses later faces as per-glyph fallbacks.
-func resolveFonts(family string, flags int) []*fontSource {
+func (tr *TextResources) resolveFonts(family string, flags int) []*fontSource {
 	style := flags & (FontBold | FontItalic)
 	if strings.Trim(family, " \t\"'") == "" { // The empty family selects the default face.
-		if r := registeredNamed("", style); r != nil {
+		if r := tr.registeredNamed("", style); r != nil {
 			return []*fontSource{{family: r.family, flags: r.flags, reg: r}}
 		}
 
-		if src := envFont(); src != nil {
+		if src := tr.envFont(); src != nil {
 			return []*fontSource{src}
 		}
 	}
@@ -194,8 +243,8 @@ func resolveFonts(family string, flags int) []*fontSource {
 		return false
 	}
 
-	if needsSystemIndex(family) {
-		warmFontIndex() // read the folders meanwhile, off this thread
+	if tr.needsSystemIndex(family) {
+		tr.warmFontIndex() // read the folders meanwhile, off this thread
 	}
 
 	for name := range strings.SplitSeq(family, ",") {
@@ -204,13 +253,13 @@ func resolveFonts(family string, flags int) []*fontSource {
 			continue
 		}
 
-		if src := resolveFamily(name, style); src != nil && !seen(src) {
+		if src := tr.resolveFamily(name, style); src != nil && !seen(src) {
 			out = append(out, src)
 		}
 	}
 
 	if len(out) == 0 {
-		if r := interFont(); r != nil {
+		if r := tr.interFont(); r != nil {
 			out = append(out, &fontSource{reg: r})
 		}
 	}
@@ -218,10 +267,10 @@ func resolveFonts(family string, flags int) []*fontSource {
 	return out
 }
 
-func envFont() *fontSource {
+func (tr *TextResources) envFont() *fontSource {
 	if env := os.Getenv("RASM_FONT"); env != "" {
 		src := &fontSource{path: env}
-		if sourceFont(src) != nil {
+		if tr.sourceFont(src) != nil {
 			return src
 		}
 	}
@@ -229,29 +278,29 @@ func envFont() *fontSource {
 	return nil
 }
 
-func resolveFamily(name string, style int) *fontSource {
+func (tr *TextResources) resolveFamily(name string, style int) *fontSource {
 	// Registered faces take priority even for keywords.
-	if r := registeredNamed(name, style); r != nil {
+	if r := tr.registeredNamed(name, style); r != nil {
 		return &fontSource{family: r.family, flags: r.flags, reg: r}
 	}
 
 	// Look up installed families only for non-keywords.
 	if !familyKeyword(name) {
-		if src := installedFamily(name, style); src != nil {
+		if src := tr.installedFamily(name, style); src != nil {
 			return src
 		}
-	} else if src := genericSource(name, style); src != nil { // mono/serif
+	} else if src := tr.genericSource(name, style); src != nil { // mono/serif
 		return src
 	}
 
 	if isFam0Family(name) {
-		if src := envFont(); src != nil {
+		if src := tr.envFont(); src != nil {
 			return src
 		}
 	}
 
 	if familyKeyword(name) {
-		if r := interFont(); r != nil {
+		if r := tr.interFont(); r != nil {
 			return &fontSource{family: name, reg: r}
 		}
 	}
@@ -259,24 +308,24 @@ func resolveFamily(name string, style int) *fontSource {
 	return nil
 }
 
-func installedFamily(name string, style int) *fontSource {
+func (tr *TextResources) installedFamily(name string, style int) *fontSource {
 	if isFontFilePath(name) {
 		src := &fontSource{path: strings.Clone(name)}
-		if sourceFont(src) != nil {
+		if tr.sourceFont(src) != nil {
 			return src
 		}
 	}
 
-	if path, index, have, ok := fontNamed(name, style); ok {
+	if path, index, have, ok := tr.fontNamed(name, style); ok {
 		return &fontSource{family: name, flags: have, path: path, index: index}
 	}
 
-	return familyFileProbe(name)
+	return tr.familyFileProbe(name)
 }
 
 // needsSystemIndex reports whether any entry of the list may come from an
 // installed font (neither generic nor registered).
-func needsSystemIndex(family string) bool {
+func (tr *TextResources) needsSystemIndex(family string) bool {
 	for name := range strings.SplitSeq(family, ",") {
 		name = strings.Trim(name, " \t\"'")
 		if name == "" || isGenericFamily(name) {
@@ -285,7 +334,7 @@ func needsSystemIndex(family string) bool {
 
 		registered := false
 
-		for _, r := range registeredSnapshot() {
+		for _, r := range tr.registeredSnapshot() {
 			if strings.EqualFold(r.family, name) {
 				registered = true
 
@@ -302,16 +351,16 @@ func needsSystemIndex(family string) bool {
 }
 
 // registeredSnapshot copies the registered list for a lock-free scan.
-func registeredSnapshot() []*registeredFont {
-	cacheMu.RLock()
-	defer cacheMu.RUnlock()
+func (tr *TextResources) registeredSnapshot() []*registeredFont {
+	tr.mu.RLock()
+	defer tr.mu.RUnlock()
 
-	return slices.Clone(gRegistered)
+	return slices.Clone(tr.registered)
 }
 
 // registeredNamed prefers a matching style but accepts another style of the same family.
-func registeredNamed(name string, style int) *registeredFont {
-	regs := registeredSnapshot()
+func (tr *TextResources) registeredNamed(name string, style int) *registeredFont {
+	regs := tr.registeredSnapshot()
 	for pass := range 2 {
 		for _, r := range regs {
 			if !strings.EqualFold(r.family, name) {
@@ -372,7 +421,7 @@ func isFam0Family(name string) bool {
 	return familyListed("|segoe ui|helvetica|arial|dejavu sans|liberation sans|noto sans|", name)
 }
 
-func openSlot(family string, flags int, size float32) *fontSlot {
+func (tr *TextResources) openSlot(family string, flags int, size float32) *fontSlot {
 	if math.IsNaN(float64(size)) || math.IsInf(float64(size), 0) || size >= 1<<25 {
 		return nil
 	}
@@ -384,26 +433,26 @@ func openSlot(family string, flags int, size float32) *fontSlot {
 	}
 
 	key := slotKey{family, px, flags}
-	if entry := gSlots.latest(key); entry != nil {
+	if entry := tr.slots.latest(key); entry != nil {
 		return entry.value
 	}
 
-	if s, ok := gSlots.lookup(key); ok {
+	if s, ok := tr.slots.lookup(key); ok {
 		return s
 	}
 
-	generation := gTextGen.Load()
+	generation := tr.generation.Load()
 
 	key.family = strings.Clone(family)
 
-	list := resolveFonts(key.family, flags)
+	list := tr.resolveFonts(key.family, flags)
 
 	if len(list) == 0 {
 		return nil
 	}
 
 	style := flags & (FontBold | FontItalic)
-	primary, chosen := primaryFace(list, px, style)
+	primary, chosen := tr.primaryFace(list, px, style)
 
 	if primary == nil {
 		return nil
@@ -411,6 +460,7 @@ func openSlot(family string, flags int, size float32) *fontSlot {
 
 	seed := maphash.MakeSeed()
 	s := &fontSlot{
+		owner:    tr,
 		identity: &seed,
 		family:   key.family,
 		flags:    flags,
@@ -426,7 +476,7 @@ func openSlot(family string, flags int, size float32) *fontSlot {
 
 	s.ascent, s.height = faceVmetrics(primary)
 
-	return gSlots.putCurrent(key, s, 128+s.backingBytes(), generation)
+	return tr.slots.putCurrent(key, s, 128+s.backingBytes(), generation)
 }
 
 func (s *fontSlot) addFallbacks(list []*fontSource, chosen *fontSource, style int) {
@@ -435,28 +485,28 @@ func (s *fontSlot) addFallbacks(list []*fontSource, chosen *fontSource, style in
 			continue
 		}
 
-		if f := sourceFace(src, s.px, style); f != nil {
+		if f := s.owner.sourceFace(src, s.px, style); f != nil {
 			s.fallbacks = append(s.fallbacks, f)
 		}
 	}
 }
 
-func slotCount() int {
-	cacheMu.RLock()
-	defer cacheMu.RUnlock()
+func (tr *TextResources) slotCount() int {
+	tr.mu.RLock()
+	defer tr.mu.RUnlock()
 
-	return len(gSlots.items)
+	return len(tr.slots.items)
 }
 
 // sourceFace caches faces by file, face index, style and pixel size.
-func sourceFace(src *fontSource, px, style int) *fontFace {
+func (tr *TextResources) sourceFace(src *fontSource, px, style int) *fontFace {
 	key := faceKey{reg: src.reg, path: src.path, index: src.index, px: px, style: style, have: src.flags}
-	if have, ok := gFaces.get(key); ok {
+	if have, ok := tr.faces.get(key); ok {
 		return have
 	}
 
-	generation := gTextGen.Load()
-	parsed := sourceFont(src)
+	generation := tr.generation.Load()
+	parsed := tr.sourceFont(src)
 
 	if parsed == nil {
 		return nil
@@ -488,7 +538,7 @@ func sourceFace(src *fontSource, px, style int) *fontFace {
 		}
 	}
 
-	return gFaces.putCurrent(key, f, 1024+int64(len(key.path)), generation)
+	return tr.faces.putCurrent(key, f, 1024+int64(len(key.path)), generation)
 }
 
 type faceKey struct {
@@ -514,18 +564,11 @@ type parsedFont struct {
 	path  string
 }
 
-// shared: contexts reuse font bytes, parsed tables and sized faces under common memory limits.
-var (
-	gFaces       = newTextCache[faceKey, *fontFace](2 << 20)
-	gParsedFonts = newTextCache[fontKey, *parsedFont](128 << 20)
-	gFontData    = newTextCache[string, []byte](128 << 20)
-)
-
 // sourceFont parses the font file or registered bytes once (face index in
 // a collection).
-func sourceFont(src *fontSource) *parsedFont {
+func (tr *TextResources) sourceFont(src *fontSource) *parsedFont {
 	key := fontKey{reg: src.reg, path: src.path, index: src.index}
-	if have, ok := gParsedFonts.get(key); ok {
+	if have, ok := tr.parsedFonts.get(key); ok {
 		return have
 	}
 
@@ -534,7 +577,7 @@ func sourceFont(src *fontSource) *parsedFont {
 	if src.reg != nil {
 		data = src.reg.src
 	} else {
-		data = fontPathData(src.path)
+		data = tr.fontPathData(src.path)
 	}
 
 	if data == nil {
@@ -554,44 +597,25 @@ func sourceFont(src *fontSource) *parsedFont {
 	parsed := &parsedFont{font: f, data: data, kern: hasKernTable(data, src.index), path: src.path}
 	parsed.ascii.load(f)
 
-	return gParsedFonts.put(key, parsed, int64(len(data))+int64(unsafe.Sizeof(parsed.ascii)))
+	return tr.parsedFonts.put(key, parsed, int64(len(data))+int64(unsafe.Sizeof(parsed.ascii)))
 }
 
-// SetTextCacheBudgets adjusts installed font and shaped run byte budgets; negative keeps the current value.
-func SetTextCacheBudgets(fontBytes, runBytes int64) {
-	cacheMu.Lock()
-	defer cacheMu.Unlock()
-
-	if fontBytes >= 0 {
-		gFontData.setBudgetLocked(fontBytes)
-		gParsedFonts.setBudgetLocked(fontBytes)
-		pruneFontCaches()
-	}
-
-	if runBytes >= 0 {
-		gWidths.reset()
-
-		gWidths.budget = min(gSlots.budget, runBytes/2)
-		gRuns.setBudgetLocked(runBytes - gWidths.budget)
-	}
-}
-
-func pruneFontCaches() {
-	gWidths.reset()
-	gParsedFonts.prune()
-	gFaces.prune()
-	gSlots.prune()
-	gRuns.prune()
+func (tr *TextResources) pruneFontCaches() {
+	tr.widths.reset()
+	tr.parsedFonts.prune()
+	tr.faces.prune()
+	tr.slots.prune()
+	tr.runs.prune()
 }
 
 // fontPathData reads an installed font file once (installed files are read
 // whole: opentype's faces hold the bytes).
-func fontPathData(path string) []byte {
-	if d, ok := gFontData.get(path); ok {
+func (tr *TextResources) fontPathData(path string) []byte {
+	if d, ok := tr.fontData.get(path); ok {
 		return d
 	}
 
-	generation := gTextGen.Load()
+	generation := tr.generation.Load()
 	st, err := os.Stat(path)
 
 	if err != nil || !st.Mode().IsRegular() || st.Size() > 256<<20 {
@@ -610,47 +634,47 @@ func fontPathData(path string) []byte {
 		return nil
 	}
 
-	cacheMu.Lock()
-	defer cacheMu.Unlock()
+	tr.mu.Lock()
+	defer tr.mu.Unlock()
 
-	if generation != gTextGen.Load() {
+	if generation != tr.generation.Load() {
 		return d
 	}
 
-	d, evicted := gFontData.putLocked(path, d, int64(len(path))+int64(cap(d)))
+	d, evicted := tr.fontData.putLocked(path, d, int64(len(path))+int64(cap(d)))
 	if evicted {
-		pruneFontCaches()
+		tr.pruneFontCaches()
 	}
 
 	return d
 }
 
-// Check backing identity under cacheMu so an old load cannot pin a replaced file.
-func fontResident(path string, data []byte) bool {
+// Check backing identity under tr.mu so an old load cannot pin a replaced file.
+func (tr *TextResources) fontResident(path string, data []byte) bool {
 	if path == "" {
 		return true
 	}
 
-	cached := gFontData.peekLocked(path)
+	cached := tr.fontData.peekLocked(path)
 
 	return len(data) != 0 && len(cached) != 0 && &cached[0] == &data[0]
 }
 
-func (f *parsedFont) fontsResident() bool {
-	return fontResident(f.path, f.data)
+func (f *parsedFont) fontsResident(tr *TextResources) bool {
+	return tr.fontResident(f.path, f.data)
 }
 
-func (f *fontFace) fontsResident() bool {
-	return fontResident(f.path, f.data)
+func (f *fontFace) fontsResident(tr *TextResources) bool {
+	return tr.fontResident(f.path, f.data)
 }
 
-func (s *fontSlot) fontsResident() bool {
-	if !s.primary.fontsResident() {
+func (s *fontSlot) fontsResident(tr *TextResources) bool {
+	if !s.primary.fontsResident(tr) {
 		return false
 	}
 
 	for _, f := range s.fallbacks {
-		if !f.fontsResident() {
+		if !f.fontsResident(tr) {
 			return false
 		}
 	}
@@ -659,20 +683,20 @@ func (s *fontSlot) fontsResident() bool {
 }
 
 // flushFontCaches clears resolved slots, prepared runs and face lookup caches.
-func flushFontCaches() {
-	cacheMu.Lock()
+func (tr *TextResources) flushFontCaches() {
+	tr.mu.Lock()
 
-	gSlots.reset()
-	gWidths.reset()
-	gRuns.reset()
-	gTextGen.Add(1)
-	gFaces.reset()
-	gParsedFonts.reset()
-	gFontData.reset()
-	foundFiles.reset()
-	groupStyles.reset()
+	tr.slots.reset()
+	tr.widths.reset()
+	tr.runs.reset()
+	tr.generation.Store(new(TextGeneration))
+	tr.faces.reset()
+	tr.parsedFonts.reset()
+	tr.fontData.reset()
+	tr.foundFiles.reset()
+	tr.groupStyles.reset()
 
-	cacheMu.Unlock()
+	tr.mu.Unlock()
 }
 
 func ceil26(v fixed.Int26_6) int {
@@ -684,11 +708,11 @@ func ceil26(v fixed.Int26_6) int {
 	return (n + 63) / 64
 }
 
-func fontGet(family string, flags int, size float32) *fontSlot {
-	return openSlot(family, flags, size)
+func (tr *TextResources) fontGet(family string, flags int, size float32) *fontSlot {
+	return tr.openSlot(family, flags, size)
 }
 
-func primaryFace(list []*fontSource, px, style int) (*fontFace, *fontSource) {
+func (tr *TextResources) primaryFace(list []*fontSource, px, style int) (*fontFace, *fontSource) {
 	// Use the first face that loads.
 	var (
 		primary *fontFace
@@ -696,7 +720,7 @@ func primaryFace(list []*fontSource, px, style int) (*fontFace, *fontSource) {
 	)
 
 	for _, src := range list {
-		if primary = sourceFace(src, px, style); primary != nil {
+		if primary = tr.sourceFace(src, px, style); primary != nil {
 			chosen = src
 
 			break
@@ -704,8 +728,8 @@ func primaryFace(list []*fontSource, px, style int) (*fontFace, *fontSource) {
 	}
 
 	if primary == nil { // Fall back to the default face if none load.
-		if r := interFont(); r != nil {
-			primary = sourceFace(&fontSource{reg: r}, px, style)
+		if r := tr.interFont(); r != nil {
+			primary = tr.sourceFace(&fontSource{reg: r}, px, style)
 		}
 	}
 

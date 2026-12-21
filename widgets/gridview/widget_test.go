@@ -16,9 +16,6 @@ import (
 
 func listRig(t *testing.T, n *Gridview, items []string, w, h int) (*rasm.Context, *Gridview) {
 	t.Helper()
-	require.NoError(t, rasm.SetTheme("dark"))
-	rasm.SetScale(1)
-	rasm.MeasureReset()
 	require.NotNil(t, n)
 	n.SetItems(items)
 
@@ -44,9 +41,6 @@ func drawRig(w, h int) {
 }
 
 func TestGridview_Measure(t *testing.T) {
-	rasm.SetScale(1)
-	rasm.MeasureReset()
-
 	g := New(nil, 0, Opt{})
 	require.NotNil(t, g)
 	require.Equal(t, float32(4), g.Tile)
@@ -152,9 +146,6 @@ func TestGridview_Wheel(t *testing.T) {
 }
 
 func TestGridview_Draw(t *testing.T) {
-	require.NoError(t, rasm.SetTheme("dark"))
-	rasm.SetScale(1)
-	rasm.MeasureReset()
 	drawRig(220, 200)
 
 	g := New(nil, 0, Opt{})

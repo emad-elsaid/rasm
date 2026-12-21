@@ -38,6 +38,7 @@ type Raster struct {
 	// 0xFF000000 keeps alpha (premultiplied 0xAARRGGBB), else the alpha byte stays 0.
 	alpha uint32
 
+	text       *TextResources
 	fontFamily string
 	fontFlags  int
 

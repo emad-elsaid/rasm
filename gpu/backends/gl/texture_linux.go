@@ -9,6 +9,7 @@ package gl
 import (
 	"fmt"
 	"math"
+	"weak"
 
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
@@ -29,7 +30,7 @@ type imageEntry struct {
 }
 
 type textKey struct {
-	gen    uint
+	gen    *gpu.TextGeneration
 	family string
 	flags  int
 	size   float32
@@ -37,7 +38,7 @@ type textKey struct {
 }
 
 type meshKey struct {
-	id      int
+	id      weak.Pointer[gpu.Texture]
 	nearest bool
 }
 
@@ -233,13 +234,13 @@ func (b *Backend) cachedImage(e *imageEntry, img *gpu.Pixmap, volatile bool) int
 
 // drawMesh draws an indexed mesh, uploading its gpu texture on first use
 // and on every update generation.
-func (b *Backend) drawMesh(vtx []gpu.MeshVertex, idx []uint32, tex int, flags int, ox, oy float32) {
+func (b *Backend) drawMesh(vtx []gpu.MeshVertex, idx []uint32, tex *gpu.Texture, flags int, ox, oy float32) {
 	if b.closed || b.frameError() != nil || len(vtx) == 0 || len(idx) < 3 {
 		return
 	}
 
 	slot := frame.BlankTexture
-	if tex != 0 {
+	if tex != nil {
 		slot = b.meshSlot(tex, flags)
 		if slot < 0 {
 			return
@@ -249,7 +250,7 @@ func (b *Backend) drawMesh(vtx []gpu.MeshVertex, idx []uint32, tex int, flags in
 	b.batch.Mesh(vtx, idx, slot, ox, oy)
 }
 
-func (b *Backend) meshSlot(id, flags int) int {
+func (b *Backend) meshSlot(id *gpu.Texture, flags int) int {
 	w, h, data, gen, err := frame.MeshTexture(id, b.maxTexDim)
 	if err != nil {
 		b.drawErr = fmt.Errorf("gl: %w", err)
@@ -258,7 +259,7 @@ func (b *Backend) meshSlot(id, flags int) int {
 	}
 
 	nearest := flags&gpu.MeshNearest != 0
-	k := meshKey{id: id, nearest: nearest}
+	k := meshKey{id: weak.Make(id), nearest: nearest}
 
 	if e, ok := b.meshes.Get(k); ok && e.gen == gen {
 		return e.slot
@@ -296,7 +297,7 @@ func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]floa
 	}
 
 	k := textKey{
-		gen:    gpu.TextGeneration(),
+		gen:    b.batch.TextResources().TextGeneration(),
 		family: b.batch.FontFamily(),
 		flags:  b.batch.FontFlags(),
 		size:   size,
@@ -321,10 +322,6 @@ func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]floa
 func (b *Backend) drawGlyphs(x, y float32, text string, size float32, rgba [4]float32) bool {
 	if b.atlas == nil {
 		return false
-	}
-
-	if b.atlas.Stale() {
-		b.resetAtlas()
 	}
 
 	return b.atlas.DrawGlyphs(&b.batch, x, y, text, size, rgba, b.ensureAtlasPage)
@@ -394,9 +391,9 @@ func (b *Backend) resetAtlas() {
 	b.atlas.Reset()
 }
 
-// makeText rasterizes one string with gpu.PrepareText and uploads its mask.
+// makeText rasterizes one string with gpu.TextResources.PrepareText and uploads its mask.
 func (b *Backend) makeText(k textKey) *textEntry {
-	run, _ := gpu.PrepareText(k.family, k.flags, k.size, k.text)
+	run, _ := b.batch.TextResources().PrepareText(k.family, k.flags, k.size, k.text)
 	_, w, h, ox, oy, ok := run.Mask()
 
 	if !ok || !frame.TextureFits(w, h, b.maxTexDim) {

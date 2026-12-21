@@ -141,7 +141,7 @@ func main() {
 
 func checkSelection(win rasm.HostWindow, ta2 *textarea.Textarea) bool {
 	r := win.Raster()
-	theme := rasm.ActiveTheme()
+	theme := win.Renderer().ThemeSnapshot()
 	pad := rasm.Pad()
 	lh := (ta2.H - rasm.Unit()) / (ta2.Rows - 1)
 	x0 := ta2.X + pad

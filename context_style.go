@@ -4,11 +4,19 @@
 
 package rasm
 
+import "github.com/emad-elsaid/rasm/gpu"
+
 type contextStyle struct {
-	text     *themeDef
-	palette  *Theme
-	scale    float32
-	scaleSet bool
+	fallback      *Theme
+	fallbackLight bool
+	light         bool
+	shadow        *bool
+	fontFamily    *string
+	fontPoints    float32
+	textMode      *gpu.TextMode
+	text          *themeDef
+	palette       *Theme
+	scale         float32
 }
 
 // InheritResources uses the parent's explicit cache and theme where the child has no override.
@@ -22,14 +30,7 @@ func (ctx *Context) InheritResources(parent *Context) {
 	}
 
 	if ctx.Theme == nil && parent.Theme != nil {
-		t := *parent.Theme
-
-		ctx.Theme = &t
-		ctx.style.palette = &t
-		ctx.style.text = parent.themeText()
-		ctx.LayoutDirty = true
-		ctx.FullDirty = true
-		ctx.Request()
+		ctx.applyTheme(*parent.Theme, parent.themeText(), parent.ThemeIsLight())
 	}
 }
 
@@ -41,22 +42,14 @@ func (ctx *Context) themeText() *themeDef {
 	return ctx.style.text
 }
 
-func (ctx *Context) styleScale() float32 {
-	if ctx != nil && ctx.style.scaleSet {
-		return ctx.style.scale
-	}
-
-	return settingsNow().scale
-}
-
 // Unit returns the standard widget height in pixels at the current scale.
 func (ctx *Context) Unit() int {
-	return unitForScale(ctx.styleScale())
+	return unitForScale(ctx.Scale())
 }
 
 // Px returns the scaled stroke width in pixels, with a minimum of one.
 func (ctx *Context) Px() float32 {
-	return pxForScale(ctx.styleScale())
+	return pxForScale(ctx.Scale())
 }
 
 // Pad returns 40% of a widget unit rounded to whole pixels.
@@ -66,7 +59,7 @@ func (ctx *Context) Pad() int {
 
 // IconSize returns the standard icon side length in pixels.
 func (ctx *Context) IconSize() int {
-	return IRound(16 * ctx.styleScale())
+	return IRound(16 * ctx.Scale())
 }
 
 func unitForScale(scale float32) int {
@@ -82,15 +75,10 @@ func pxForScale(scale float32) float32 {
 	return float32(max(1, dpi/64))
 }
 
-// ThemeSnapshot returns this context's theme, falling back to the active
-// process theme when the context has not selected one.
+// ThemeSnapshot returns the frame palette or the context's selected theme.
 func (ctx *Context) ThemeSnapshot() *Theme {
 	if ctx == nil {
-		return ActiveTheme()
-	}
-
-	if ctx.Theme != nil {
-		return ctx.Theme
+		return DefaultTheme()
 	}
 
 	if ctx.RD != nil {
@@ -99,5 +87,13 @@ func (ctx *Context) ThemeSnapshot() *Theme {
 		}
 	}
 
-	return ActiveTheme()
+	if ctx.Theme != nil {
+		return ctx.Theme
+	}
+
+	if ctx.style.fallback == nil {
+		return DefaultTheme()
+	}
+
+	return ctx.style.fallback
 }

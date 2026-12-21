@@ -10,9 +10,6 @@ import (
 	"unsafe"
 )
 
-// shared: width-only queries share the run budget and cacheMu with drawing.
-var gWidths = widthCache{budget: gSlots.budget}
-
 type widthCache struct {
 	table  atomic.Pointer[widthTable]
 	budget int64
@@ -62,7 +59,7 @@ func (c *widthCache) measure(key runKey) float32 {
 
 	var width float32
 
-	if run, found := gRuns.get(key); found {
+	if run, found := key.slot.owner.runs.get(key); found {
 		width = run.advance
 	} else {
 		width = measureRun(key.slot, key.text)
@@ -88,10 +85,9 @@ func (t *widthTable) indices(hash uint64) (int, int) {
 }
 
 func (c *widthCache) store(key runKey, hash uint64, width float32) {
-	cacheMu.Lock()
-	defer cacheMu.Unlock()
-
 	s := key.slot
+	s.owner.mu.Lock()
+	defer s.owner.mu.Unlock()
 
 	const (
 		entryBytes = int64(unsafe.Sizeof(measuredWidth{}))
@@ -101,7 +97,7 @@ func (c *widthCache) store(key runKey, hash uint64, width float32) {
 	n := c.budget / (slotBytes + 2*entryBytes)
 	cost := entryBytes + int64(len(key.text))
 
-	if n == 0 || cost > c.budget-n*slotBytes || gSlots.peekLocked(slotKey{s.family, s.px, s.flags}) != s {
+	if n == 0 || cost > c.budget-n*slotBytes || s.owner.slots.peekLocked(slotKey{s.family, s.px, s.flags}) != s {
 		return
 	}
 

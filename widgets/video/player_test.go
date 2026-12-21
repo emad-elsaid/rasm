@@ -34,13 +34,14 @@ func TestOpen(t *testing.T) {
 		require.False(t, v.Muted())
 		require.False(t, v.AudioEffects())
 		require.False(t, v.HasAudio())
-		require.Zero(t, v.Texture(0, 10, 10))
+		require.Zero(t, v.Texture(nil, 10, 10))
 	})
 
 	t.Run("ZeroValue", func(t *testing.T) {
 		var v Player
 
-		require.Equal(t, 7, v.Texture(7, 100, 100))
+		prev := gpu.NewTexture(1, 1, nil, 0)
+		require.Same(t, prev, v.Texture(prev, 100, 100))
 		require.Equal(t, Error, v.State())
 		require.ErrorIs(t, v.Err(), os.ErrNotExist)
 	})
@@ -74,14 +75,15 @@ func TestOpen(t *testing.T) {
 			gotData = data
 		}, "tag")
 
-		require.Equal(t, 7, v.Texture(7, 100, 100))
+		prev := gpu.NewTexture(1, 1, nil, 0)
+		require.Same(t, prev, v.Texture(prev, 100, 100))
 		require.Equal(t, Error, v.State())
 		require.ErrorIs(t, v.Err(), os.ErrNotExist)
 		require.Equal(t, []int{Error}, states)
 		require.Equal(t, "tag", gotData)
 
 		// The texture passed in comes back unchanged; no first frame is invented.
-		require.Equal(t, 7, v.Texture(7, 100, 100))
+		require.Same(t, prev, v.Texture(prev, 100, 100))
 		require.Len(t, states, 1, "the state does not change twice")
 
 		checkErrorControls(t, v)
@@ -104,28 +106,34 @@ func TestOpen(t *testing.T) {
 		require.True(t, ok)
 		require.Equal(t, [2]int{192, 96}, [2]int{w, h})
 
-		tex := v.Texture(0, 48, 48)
-		require.Positive(t, tex)
+		tex := v.Texture(nil, 48, 48)
+		require.NotNil(t, tex)
 
-		defer gpu.TextureFree(tex)
+		defer tex.Free()
 
-		w, h, rgba, gen, ok := gpu.TextureData(tex)
+		w, h, rgba, gen, ok := tex.Data()
 		require.True(t, ok)
 		require.Equal(t, [2]int{48, 24}, [2]int{w, h})
 
 		first := string(rgba)
 
-		require.Equal(t, tex, v.Texture(tex, 48, 48))
+		require.Same(t, tex, v.Texture(tex, 48, 48))
 
-		_, _, _, nextGen, _ := gpu.TextureData(tex)
+		_, _, _, nextGen, _ := tex.Data()
 		require.Equal(t, gen, nextGen, "paused frame is not uploaded twice")
+
+		require.True(t, tex.Update(0, 0, 1, 1, []byte{rgba[0] ^ 255, 0, 0, 0}, 4))
+		require.Same(t, tex, v.Texture(tex, 48, 48))
+
+		_, _, rgba, _, _ = tex.Data()
+		require.Equal(t, first[:4], string(rgba[:4]), "restore an externally modified frame")
 
 		v.Seek(1520 * time.Millisecond)
 		require.NoError(t, v.Err())
 		require.Equal(t, 1500*time.Millisecond, v.Time())
-		require.Equal(t, tex, v.Texture(tex, 48, 48))
+		require.Same(t, tex, v.Texture(tex, 48, 48))
 
-		_, _, rgba, _, _ = gpu.TextureData(tex)
+		_, _, rgba, _, _ = tex.Data()
 		require.NotEqual(t, first, string(rgba))
 
 		v.Seek(10 * time.Second)
@@ -149,7 +157,7 @@ func TestOpen(t *testing.T) {
 		v.Play()
 		require.ErrorIs(t, v.Err(), ErrUnsupported)
 		require.Equal(t, Error, v.State())
-		require.Zero(t, v.Texture(0, 0, 0))
+		require.Zero(t, v.Texture(nil, 0, 0))
 	})
 }
 

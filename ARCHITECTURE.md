@@ -7,10 +7,13 @@ The [original port record](docs/history/port.md) is historical; no external chec
 ## Start here
 
 - Applications: `app` owns the window lifecycle. Compose concrete `widgets/*` values.
+- Style: each context owns its palette, text settings, scale and layout epoch. `ThemeRegistry.Apply` takes a snapshot. Reloading a definition never wakes a window.
 - Extensions: embed `rasm.Base`, bind components with `rasm.InitBase`, and implement the capabilities you need.
 - Ownership: roots and headers must be detached before mounting. Each context drives its own `anim.Player` and wakes only its host. Standalone targets use an explicit player. Callers own custom property IDs through `anim.Properties`. External loop drivers defer `App.Close` until after the loop returns.
 - Interaction motion: `DrawTree` scopes paint tracks to each `Base`. `Context` samples its animation clock once per frame and damages only active widgets. Paint tracks never write model values or invalidate measurement. Layout transitions use `AnimBegin` when size changes.
 - Engine integrations: use `rasm.Context`, `rasm.Host`, `rasm.Renderer` and `gpu.Sink` directly.
+- Mesh textures: callers own `*gpu.Texture` pixels and lend them to drawing and command replay. Backends own uploaded copies and use weak keys to avoid retaining CPU pixels.
+- Text resources: each renderer owns a `gpu.TextResources` registry and bounded caches across frames. `SetTextResources` shares them explicitly. Rasters pass the owner to built-in sinks, whose atlas keys distinguish font revisions across renderers.
 - Frame failures: `Sink.EndFrame` propagates submission errors through `Context.Render`. Manual `RenderNow` and `Present` return errors directly. Hosts report automatic fallback through `Context.OnRenderError` and return terminal loop errors from `Run` and `RunFor`.
 - Partial frames: Vulkan derives update bounds from draw scissors. Wayland tracks damage per DMA-BUF image and adds missed regions at frame start, after recording new damage.
 - Text interaction: each `rasm.Context` routes input and painting to its private `textInteraction`. It owns selection controls, edit commands, clipboard access and IME synchronization. Editors own text and geometry; hosts provide platform services.
@@ -46,9 +49,9 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `anim` | Easing, springs and motion clocks driving animated values. | core only |
 | `theme` | Theme data, presets, color parsing and key aliases. | no module package |
 | `icons` | Independently linkable artwork rasterized at the requested size and tint. `go generate ./icons` rebuilds SVG definitions and a test-only list. | gpu only |
-| `shell` | [Desktop integration](docs/guide/hosts.md#desktop-shell): tray events scheduled on the owning host, notifications, progress and recent files. | rasm and internal/desktop |
+| `shell` | [Desktop integration](docs/guide/hosts.md#desktop-shell): each `Session` owns application identity, tray callbacks and in-memory history. Hosts schedule tray events and windows handle progress. | rasm and internal/desktop |
 | `internal/desktop` | Shared progress states, Linux session bus calls and per-window KDE job views. | no module package |
-| `a11y` | Accessibility tree built from a Rasm node tree. | rasm only |
+| `a11y` | Accessibility tree, reader state and lifecycle hooks owned by each context. | rasm only |
 | `host` | Window host selection: picks the Win32, X11, Wayland, Cocoa, Android or wasm host for the platform. | rasm and the host sub-packages; never app |
 | `host/android` | One ARM64 NativeActivity, ordered input, soft keyboard and software presentation. Android's looper owns native views and buffers; the Go UI loop owns the context. | rasm, gpu and host/selection |
 | `host/win32` | Thread-owned Win32 windows with one message loop per UI thread, Direct3D 11 and GDI fallback. | gpu, gpu/backends/d3d11, rasm, internal/desktop and host helpers; never app |

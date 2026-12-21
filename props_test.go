@@ -93,7 +93,7 @@ func TestChoiceItems_SetItems(t *testing.T) {
 		n := newPropFixture()
 		root := newTestStack(n)
 
-		n.NatGen, root.NatGen = 7, 7
+		n.NatGen, root.NatGen = new(LayoutEpoch), new(LayoutEpoch)
 		n.arrange = false
 		root.arrange = false
 

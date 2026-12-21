@@ -9,7 +9,9 @@ import (
 )
 
 func TestChargeText(t *testing.T) {
-	cache := newTextCache[string, *int](1024)
+	fonts := NewTextResources()
+
+	cache := newTextCache[string, *int](fonts, 1024)
 	old := cache.put("label", new(int), 1)
 	chargeText(cache, "label", old, 1024)
 

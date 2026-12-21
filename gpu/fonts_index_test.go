@@ -13,27 +13,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// useFontDirs points the font folders at dirs (RASM_FONT_DIR and the scan
-// list both), and restores the real folders afterwards.
-func useFontDirs(t *testing.T, dirs ...string) {
-	t.Helper()
+func fontsIn(dirs ...string) *TextResources {
+	tr := NewTextResources()
 
-	old := testFontDirs
+	tr.dirs = dirs
 
-	testFontDirs = dirs
-
-	if len(dirs) > 0 {
-		t.Setenv("RASM_FONT_DIR", dirs[0])
-	}
-
-	resetFontIndex()
-	flushFontCaches()
-	t.Cleanup(func() {
-		testFontDirs = old
-
-		resetFontIndex()
-		flushFontCaches()
-	})
+	return tr
 }
 
 func writeFont(t *testing.T, dir, name string, data []byte) string {
@@ -137,30 +122,27 @@ func renamedFont(t *testing.T, to string) []byte {
 	return data
 }
 
-func TestTextFontDir(t *testing.T) {
-	old := testFontDirs
+func TestTextResources_TextFontDir(t *testing.T) {
+	fonts := NewTextResources()
 
-	testFontDirs = nil
-
-	t.Cleanup(func() { testFontDirs = old })
 	t.Setenv("RASM_FONT_DIR", "/tmp/rasm-fonts")
 	t.Setenv("HOME", "/home/someone")
 
-	dirs := fontDirs()
+	dirs := fonts.fontDirs()
 	require.Equal(t, "/tmp/rasm-fonts", dirs[0], "RASM_FONT_DIR comes first")
 
-	last, ok := TextFontDir(len(dirs) - 1)
+	last, ok := fonts.TextFontDir(len(dirs) - 1)
 	require.True(t, ok)
 	require.Equal(t, dirs[len(dirs)-1], last)
 
-	dir, ok := TextFontDir(0)
+	dir, ok := fonts.TextFontDir(0)
 	require.True(t, ok)
 	require.Equal(t, "/tmp/rasm-fonts", dir)
 
-	_, ok = TextFontDir(-1)
+	_, ok = fonts.TextFontDir(-1)
 	require.False(t, ok)
 
-	_, ok = TextFontDir(len(dirs))
+	_, ok = fonts.TextFontDir(len(dirs))
 	require.False(t, ok)
 
 	if runtime.GOOS == "linux" {
@@ -214,19 +196,20 @@ func TestNameUTF8(t *testing.T) {
 	require.Equal(t, "😀", nameUTF8([]byte{0xd8, 0x3d, 0xde, 0}, true))
 }
 
-func TestFontIndexReady(t *testing.T) {
+func TestTextResources_FontIndexReady(t *testing.T) {
 	dir := t.TempDir()
 	data := mustFontBytes(t)
 	writeFont(t, dir, "inter.ttf", data)
 	writeFont(t, dir, "inter-copy.otf", data)
 	writeFont(t, dir, "readme.txt", []byte("not a font"))
-	useFontDirs(t, dir)
 
-	require.False(t, FontIndexReady())
+	tr := fontsIn(dir)
 
-	path, index, have, ok := fontNamed("Inter", 0)
+	require.False(t, tr.FontIndexReady())
+
+	path, index, have, ok := tr.fontNamed("Inter", 0)
 	require.True(t, ok, "the scan indexes the family name from the name table")
-	require.True(t, FontIndexReady())
+	require.True(t, tr.FontIndexReady())
 	// os.ReadDir is sorted: the .otf copy is read first
 	require.Equal(t, filepath.Join(dir, "inter-copy.otf"), path)
 	require.Equal(t, 0, index)
@@ -234,7 +217,7 @@ func TestFontIndexReady(t *testing.T) {
 	require.True(t, fontFileName(filepath.Base(path)), "the .otf extension was scanned")
 
 	// both files are indexed (one family record each)
-	idx := indexReady()
+	idx := tr.indexReady()
 	n := 0
 
 	for _, e := range idx.named {
@@ -245,16 +228,17 @@ func TestFontIndexReady(t *testing.T) {
 
 	require.Equal(t, 2, n)
 
-	_, _, _, ok = fontNamed("No Such Family", 0)
+	_, _, _, ok = tr.fontNamed("No Such Family", 0)
 	require.False(t, ok)
 }
 
-func TestFontNamed(t *testing.T) {
+func TestTextResources_FontNamed(t *testing.T) {
 	t.Run("DeepCollectionWithLongName", func(t *testing.T) {
 		root := t.TempDir()
 		deep := filepath.Join(root, "one", "two", "three", "four", "five")
 		require.NoError(t, os.MkdirAll(deep, 0o755))
-		useFontDirs(t, root)
+
+		tr := fontsIn(root)
 
 		name := strings.Repeat("A", 300)
 
@@ -283,7 +267,7 @@ func TestFontNamed(t *testing.T) {
 		}
 
 		path := writeFont(t, deep, "deep.ttc", data)
-		got, index, _, ok := fontNamed(name, 0)
+		got, index, _, ok := tr.fontNamed(name, 0)
 		require.True(t, ok)
 		require.Equal(t, path, got)
 		require.Equal(t, 32, index)
@@ -300,49 +284,48 @@ func TestFontNamed(t *testing.T) {
 	writeFont(t, dir, "inter.ttf", regular)
 	writeFont(t, dir, "inter-bold.ttf", bold)
 	writeFont(t, dir, "inter-italic.ttf", italic)
-	useFontDirs(t, dir)
 
-	path, _, have, ok := fontNamed("Inter", 0)
+	tr := fontsIn(dir)
+
+	path, _, have, ok := tr.fontNamed("Inter", 0)
 	require.True(t, ok)
 	require.Equal(t, filepath.Join(dir, "inter.ttf"), path)
 	require.Zero(t, have)
 
-	path, _, have, ok = fontNamed("Inter", FontBold)
+	path, _, have, ok = tr.fontNamed("Inter", FontBold)
 	require.True(t, ok)
 	require.Equal(t, filepath.Join(dir, "inter-bold.ttf"), path)
 	require.Equal(t, FontBold, have)
 
-	path, _, have, ok = fontNamed("Inter", FontItalic)
+	path, _, have, ok = tr.fontNamed("Inter", FontItalic)
 	require.True(t, ok)
 	require.Equal(t, filepath.Join(dir, "inter-italic.ttf"), path)
 	require.Equal(t, FontItalic, have)
 
 	// nearest style: bold weighs 2, italic 1, so bold+italic takes the bold face
-	path, _, have, ok = fontNamed("Inter", FontBold|FontItalic)
+	path, _, have, ok = tr.fontNamed("Inter", FontBold|FontItalic)
 	require.True(t, ok)
 	require.Equal(t, filepath.Join(dir, "inter-bold.ttf"), path)
 	require.Equal(t, FontBold, have)
 }
 
-func fontNamedPathIs(t *testing.T, family, want string) bool {
-	t.Helper()
-
-	path, _, _, ok := fontNamed(family, 0)
+func fontNamedPathIs(tr *TextResources, family, want string) bool {
+	path, _, _, ok := tr.fontNamed(family, 0)
 
 	return ok && path == want
 }
 
-func TestRescanFonts(t *testing.T) {
+func TestTextResources_RescanFonts(t *testing.T) {
 	dir := t.TempDir()
-	useFontDirs(t, dir)
+	tr := fontsIn(dir)
 
-	_, _, _, ok := fontNamed("Latte", 0)
+	_, _, _, ok := tr.fontNamed("Latte", 0)
 	require.False(t, ok)
 
 	writeFont(t, dir, "latte.ttf", renamedFont(t, "Latte"))
-	RescanFonts()
+	tr.RescanFonts()
 
-	path, _, _, ok := fontNamed("Latte", 0)
+	path, _, _, ok := tr.fontNamed("Latte", 0)
 	require.True(t, ok, "RescanFonts reads the folders again")
 	require.Equal(t, filepath.Join(dir, "latte.ttf"), path)
 }

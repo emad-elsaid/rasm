@@ -15,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
 	_ "github.com/emad-elsaid/rasm/gpu/imbuf/all"
 	"github.com/stretchr/testify/require"
@@ -418,25 +417,25 @@ func TestDecodeFrame(t *testing.T) {
 func TestImBuf_Texture(t *testing.T) {
 	ib := imbuf.FromRGBA([]byte{255, 128, 0, 128}, 1, 1, 0)
 	tex := ib.Texture(0)
-	require.NotZero(t, tex)
+	require.NotNil(t, tex)
 
-	defer gpu.TextureFree(tex)
+	defer tex.Free()
 
-	w, h, ok := gpu.TextureSize(tex)
+	w, h, ok := tex.Size()
 	require.True(t, ok)
 	require.Equal(t, 1, w)
 	require.Equal(t, 1, h)
 
-	_, _, rgba, _, _ := gpu.TextureData(tex)
+	_, _, rgba, _, _ := tex.Data()
 	require.Equal(t, []byte{255, 128, 0, 128}, rgba)
 	require.False(t, ib.TextureUpdate(1, tex))
 	require.True(t, ib.TextureUpdate(0, tex))
 
 	other := imbuf.FromRGBA([]byte{0, 255, 0, 255, 0, 255, 0, 255}, 2, 1, 0)
 	otherTex := other.Texture(0)
-	require.NotZero(t, otherTex)
+	require.NotNil(t, otherTex)
 
-	defer gpu.TextureFree(otherTex)
+	defer otherTex.Free()
 
 	require.False(t, ib.TextureUpdate(0, otherTex)) // size mismatch
 }

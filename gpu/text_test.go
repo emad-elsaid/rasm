@@ -13,10 +13,10 @@ import (
 	"golang.org/x/image/font/gofont/goregular"
 )
 
-func mustPrepare(t *testing.T, text string, size float32) *TextRun {
+func mustPrepare(t *testing.T, fonts *TextResources, text string, size float32) *TextRun {
 	t.Helper()
 
-	run, _ := PrepareText("", 0, size, text)
+	run, _ := fonts.PrepareText("", 0, size, text)
 	require.NotNil(t, run, "prepare %q", text)
 
 	return run
@@ -31,14 +31,45 @@ func mustFontBytes(t *testing.T) []byte {
 	return data
 }
 
-func TestAddFont(t *testing.T) {
+func TestNewTextResources(t *testing.T) {
+	first, second := NewTextResources(), NewTextResources()
+	run, width := first.PrepareText("Inter", 0, 16, "Width")
+	require.NotNil(t, run)
+
+	other, _ := second.PrepareText("Inter", 0, 16, "Width")
+	require.NotSame(t, run, other)
+
+	gen := first.TextGeneration()
+
+	require.NoError(t, second.AddFont("Inter", 0, goregular.TTF))
+
+	registered, advance := second.PrepareText("Inter", 0, 16, "Width")
+	require.NotNil(t, registered)
+	require.NotEqual(t, width, advance)
+
+	measured, ok := second.MeasureText("Inter", 0, 16, "Width")
+	require.True(t, ok)
+	require.Equal(t, advance, measured)
+
+	second.SetTextCacheBudgets(0, 0)
+	second.RescanFonts()
+	require.Same(t, gen, first.TextGeneration())
+
+	cached, _ := first.PrepareText("Inter", 0, 16, "Width")
+	require.Same(t, run, cached)
+	require.NotEmpty(t, cached.Glyphs())
+}
+
+func TestTextResources_AddFont(t *testing.T) {
+	fonts := NewTextResources()
+
 	t.Run("FaceListSynthIsPerFace", func(t *testing.T) {
 		// a bold request: the regular primary is synthesized, the registered bold
 		// fallback is real (each face its own slot style)
-		require.NoError(t, AddFont("mixplain", 0, mustFontBytes(t)))
-		require.NoError(t, AddFont("mixbold", FontBold, mustFontBytes(t)))
+		require.NoError(t, fonts.AddFont("mixplain", 0, mustFontBytes(t)))
+		require.NoError(t, fonts.AddFont("mixbold", FontBold, mustFontBytes(t)))
 
-		s := openSlot("mixplain, mixbold", FontBold, 16)
+		s := fonts.openSlot("mixplain, mixbold", FontBold, 16)
 		require.NotNil(t, s)
 		require.NotZero(t, s.primary.synth&FontBold)
 		require.Greater(t, s.primary.embolden, float32(0))
@@ -47,7 +78,7 @@ func TestAddFont(t *testing.T) {
 		require.Zero(t, s.fallbacks[0].embolden)
 
 		// the same registered fallback requested regular needs no synthesis
-		s = openSlot("mixplain, mixbold", 0, 16)
+		s = fonts.openSlot("mixplain, mixbold", 0, 16)
 		require.NotNil(t, s)
 		require.Zero(t, s.primary.synth)
 		require.Zero(t, s.fallbacks[0].synth)
@@ -56,23 +87,24 @@ func TestAddFont(t *testing.T) {
 	t.Run("AddFontWinsOverSystemIndex", func(t *testing.T) {
 		dir := t.TempDir()
 		writeFont(t, dir, "srgnf.ttf", renamedFont(t, "SrgnF"))
-		useFontDirs(t, dir)
-		require.True(t, fontNamedPathIs(t, "SrgnF", filepath.Join(dir, "srgnf.ttf")))
 
-		require.NoError(t, AddFont("SrgnF", 0, mustFontBytes(t)))
+		tr := fontsIn(dir)
+		require.True(t, fontNamedPathIs(tr, "SrgnF", filepath.Join(dir, "srgnf.ttf")))
 
-		list := resolveFonts("SrgnF", 0)
+		require.NoError(t, tr.AddFont("SrgnF", 0, mustFontBytes(t)))
+
+		list := tr.resolveFonts("SrgnF", 0)
 		require.Len(t, list, 1)
 		require.NotNil(t, list[0].reg, "AddFont wins over the installed family")
 		require.Equal(t, "SrgnF", list[0].family)
 	})
 
 	t.Run("AddFont", func(t *testing.T) {
-		require.NoError(t, AddFont("test-bold", FontBold, mustFontBytes(t)))
-		require.ErrorIs(t, AddFont("test-bad", 0, []byte{1, 2, 3}), ErrBadFont) // not a font
+		require.NoError(t, fonts.AddFont("test-bold", FontBold, mustFontBytes(t)))
+		require.ErrorIs(t, fonts.AddFont("test-bad", 0, []byte{1, 2, 3}), ErrBadFont) // not a font
 
 		// a face registered bold is picked for the style, un-synthesized
-		run, width := PrepareText("test-bold", FontBold, 16, "Hi")
+		run, width := fonts.PrepareText("test-bold", FontBold, 16, "Hi")
 		require.NotNil(t, run)
 		require.Greater(t, width, float32(0))
 		require.Equal(t, 0, run.font.synth&FontBold)
@@ -80,22 +112,22 @@ func TestAddFont(t *testing.T) {
 
 	t.Run("SameFamilyStyleResolution", func(t *testing.T) {
 		// A registered bold face takes priority over synthetic bold.
-		require.NoError(t, AddFont("duo", 0, mustFontBytes(t)))
-		require.NoError(t, AddFont("duo", FontBold, mustFontBytes(t)))
+		require.NoError(t, fonts.AddFont("duo", 0, mustFontBytes(t)))
+		require.NoError(t, fonts.AddFont("duo", FontBold, mustFontBytes(t)))
 
-		s := fontGet("duo", FontBold, 16)
+		s := fonts.fontGet("duo", FontBold, 16)
 		require.NotNil(t, s)
 		require.Zero(t, s.synth&FontBold)
 
-		s = fontGet("duo", 0, 16)
+		s = fonts.fontGet("duo", 0, 16)
 		require.NotNil(t, s)
 	})
 
 	t.Run("QuotedFamilyList", func(t *testing.T) {
 		// Strip quotes around CSS family names.
-		require.NoError(t, AddFont("quoted-face", 0, mustFontBytes(t)))
+		require.NoError(t, fonts.AddFont("quoted-face", 0, mustFontBytes(t)))
 
-		run, _ := PrepareText(`'quoted-face', serif`, 0, 16, "Hi")
+		run, _ := fonts.PrepareText(`'quoted-face', serif`, 0, 16, "Hi")
 		require.NotNil(t, run)
 	})
 
@@ -104,12 +136,12 @@ func TestAddFont(t *testing.T) {
 		require.NoError(t, err)
 
 		// resolve the fallback first
-		_, _ = MeasureText("", 0, 19, "x")
+		_, _ = fonts.MeasureText("", 0, 19, "x")
 
-		require.NotEmpty(t, slotCount())
-		require.NoError(t, AddFont("late-face", 0, inter))
-		require.Zero(t, slotCount(), "a new face invalidates resolved slots")
-		require.Empty(t, gRuns.items, "a new face invalidates runs")
+		require.NotEmpty(t, fonts.slotCount())
+		require.NoError(t, fonts.AddFont("late-face", 0, inter))
+		require.Zero(t, fonts.slotCount(), "a new face invalidates resolved slots")
+		require.Empty(t, fonts.runs.items, "a new face invalidates runs")
 	})
 
 	t.Run("AddFontCopiesItsData", func(t *testing.T) {
@@ -117,28 +149,30 @@ func TestAddFont(t *testing.T) {
 		require.NoError(t, err)
 
 		buf := append([]byte(nil), data...)
-		require.NoError(t, AddFont("copytest", 0, buf))
+		require.NoError(t, fonts.AddFont("copytest", 0, buf))
 
 		for i := range buf {
 			buf[i] = 0 // the caller reuses its buffer
 		}
 
-		run, width := PrepareText("copytest", 0, 16, "Hi")
+		run, width := fonts.PrepareText("copytest", 0, 16, "Hi")
 		require.NotNil(t, run, "the registered face survives the caller's buffer")
 		require.Greater(t, width, float32(0))
 	})
 }
 
-func TestFontGet(t *testing.T) {
+func TestTextResources_FontGet(t *testing.T) {
+	fonts := NewTextResources()
+
 	t.Run("SyntheticBoldSmears", func(t *testing.T) {
 		// the default face has no bold: the slot synthesizes it
-		s := fontGet("", FontBold, 16)
+		s := fonts.fontGet("", FontBold, 16)
 		require.NotNil(t, s)
 		require.NotZero(t, s.synth&FontBold)
 		require.Greater(t, s.embolden, float32(0))
 
-		plain, _ := PrepareText("", 0, 16, "bold")
-		bold, _ := PrepareText("", FontBold, 16, "bold")
+		plain, _ := fonts.PrepareText("", 0, 16, "bold")
+		bold, _ := fonts.PrepareText("", FontBold, 16, "bold")
 
 		require.NotNil(t, plain)
 		require.NotNil(t, bold)
@@ -156,14 +190,14 @@ func TestFontGet(t *testing.T) {
 	})
 
 	t.Run("SyntheticItalicShears", func(t *testing.T) {
-		s := fontGet("", FontItalic, 16)
+		s := fonts.fontGet("", FontItalic, 16)
 		require.NotNil(t, s)
 		require.NotZero(t, s.synth&FontItalic)
 
 		// the same text, sheared vs not: the shear moves the upper half
 		// right of the unsheared upper half (letter shapes cancel out)
-		plain, _ := PrepareText("", 0, 16, "Kg")
-		ital, _ := PrepareText("", FontItalic, 16, "Kg")
+		plain, _ := fonts.PrepareText("", 0, 16, "Kg")
+		ital, _ := fonts.PrepareText("", FontItalic, 16, "Kg")
 
 		require.NotNil(t, plain)
 		require.NotNil(t, ital)
@@ -198,27 +232,30 @@ func absInt(v int) int {
 	return v
 }
 
-func TestResolveFonts(t *testing.T) {
+func TestTextResources_ResolveFonts(t *testing.T) {
+	fonts := NewTextResources()
+
 	t.Run("ResolveFontsSystemFamily", func(t *testing.T) {
 		dir := t.TempDir()
 		writeFont(t, dir, "synth.ttf", renamedFont(t, "Synth"))
-		useFontDirs(t, dir)
 
-		list := resolveFonts("Synth", 0)
+		tr := fontsIn(dir)
+
+		list := tr.resolveFonts("Synth", 0)
 		require.Len(t, list, 1)
 		require.Nil(t, list[0].reg, "a system face, not a registered one")
 		require.Equal(t, filepath.Join(dir, "synth.ttf"), list[0].path)
 
-		s := openSlot("Synth", 0, 16)
+		s := tr.openSlot("Synth", 0, 16)
 		require.NotNil(t, s)
 		require.Equal(t, filepath.Join(dir, "synth.ttf"), s.primary.path)
 
-		w, ok := MeasureText("Synth", 0, 16, "Hi")
+		w, ok := tr.MeasureText("Synth", 0, 16, "Hi")
 		require.True(t, ok)
 		require.Greater(t, w, float32(0))
 
 		// a CSS list: the system face is the primary, the rest are fallbacks
-		list = resolveFonts("Synth, serif", 0)
+		list = tr.resolveFonts("Synth, serif", 0)
 		require.Len(t, list, 2)
 		require.NotNil(t, list[1].reg, "the keyword family is the embedded Inter")
 	})
@@ -230,48 +267,51 @@ func TestResolveFonts(t *testing.T) {
 		dir := t.TempDir()
 		serif := writeFont(t, dir, "DejaVuSerif.ttf", data)
 		probe := writeFont(t, dir, "MyFont.ttf", data)
-		useFontDirs(t, dir)
-		t.Setenv("RASM_FONT", "")
-		flushFontCaches()
+		tr := fontsIn(dir)
 
-		require.Equal(t, serif, resolveFonts("serif", 0)[0].path, "g_families serif")
-		require.Equal(t, probe, resolveFonts("MyFont", 0)[0].path, "<Family>.ttf probe")
+		t.Setenv("RASM_FONT", "")
+		tr.flushFontCaches()
+
+		require.Equal(t, serif, tr.resolveFonts("serif", 0)[0].path, "g_families serif")
+		require.Equal(t, probe, tr.resolveFonts("MyFont", 0)[0].path, "<Family>.ttf probe")
 	})
 
 	t.Run("FontListResolvesFallbacks", func(t *testing.T) {
 		data, err := DefaultFont()
 		require.NoError(t, err)
-		require.NoError(t, AddFont("FallbackFace", 0, data))
+		require.NoError(t, fonts.AddFont("FallbackFace", 0, data))
 
-		list := resolveFonts("Inter, FallbackFace", 0)
+		list := fonts.resolveFonts("Inter, FallbackFace", 0)
 		require.Len(t, list, 2, "the list resolves to primary + fallback")
 		require.Equal(t, "FallbackFace", list[1].family)
 
-		slot := openSlot("Inter, FallbackFace", 0, 16)
+		slot := fonts.openSlot("Inter, FallbackFace", 0, 16)
 		require.NotNil(t, slot)
 		require.Len(t, slot.fallbacks, 1)
 		require.Same(t, slot.primary, slot.faceFor('A'), "the primary has ASCII")
 		// a rune both faces lack still uses the primary's .notdef
 		require.Same(t, slot.primary, slot.faceFor(0x10FFFD))
 
-		run, width := PrepareText("Inter, FallbackFace", 0, 16, "Hello")
+		run, width := fonts.PrepareText("Inter, FallbackFace", 0, 16, "Hello")
 		require.NotNil(t, run)
 		require.Greater(t, width, float32(0))
 	})
 }
 
-func TestOpenSlot(t *testing.T) {
+func TestTextResources_OpenSlot(t *testing.T) {
+	fonts := NewTextResources()
+
 	t.Run("NinthFallbackBeyondLongPrefix", func(t *testing.T) {
 		names := make([]string, 10)
 		for i := range 9 {
 			names[i] = strings.Repeat("prefix", 6) + strconv.Itoa(i)
-			require.NoError(t, AddFont(names[i], 0, goregular.TTF))
+			require.NoError(t, fonts.AddFont(names[i], 0, goregular.TTF))
 		}
 
 		names[9] = "last-inter"
-		require.NoError(t, AddFont(names[9], 0, mustFontBytes(t)))
+		require.NoError(t, fonts.AddFont(names[9], 0, mustFontBytes(t)))
 
-		s := openSlot(strings.Join(names, ","), 0, 16)
+		s := fonts.openSlot(strings.Join(names, ","), 0, 16)
 		require.Len(t, s.fallbacks, 9)
 
 		for r := rune(0x100); r < 0xffff; r++ {
@@ -286,13 +326,13 @@ func TestOpenSlot(t *testing.T) {
 	})
 
 	t.Run("LargeMasksAndAdvance", func(t *testing.T) {
-		small := mustPrepare(t, "A", 512)
-		large := mustPrepare(t, "A", 1024)
+		small := mustPrepare(t, fonts, "A", 512)
+		large := mustPrepare(t, fonts, "A", 1024)
 		require.InDelta(t, 2*small.advance, large.advance, 1)
 		require.Greater(t, large.mh, small.mh)
 		require.Len(t, large.Glyphs(), 1)
 
-		run, width := PrepareText("", 0, 1024, strings.Repeat("W", 40000))
+		run, width := fonts.PrepareText("", 0, 1024, strings.Repeat("W", 40000))
 		require.Nil(t, run)
 		require.Greater(t, width, float32(1<<25))
 	})
@@ -306,16 +346,17 @@ func TestOpenSlot(t *testing.T) {
 		italic := renamedFont(t, "Style")
 		patchItalic(t, italic)
 		writeFont(t, dir, "style-i.ttf", italic)
-		useFontDirs(t, dir)
 
-		s := openSlot("Style", FontBold, 16)
+		tr := fontsIn(dir)
+
+		s := tr.openSlot("Style", FontBold, 16)
 		require.NotNil(t, s)
 		require.NotZero(t, s.primary.have&FontBold, "the OS/2 weight is the face's own bold")
 		require.Zero(t, s.primary.synth&FontBold)
 		require.Zero(t, s.primary.embolden)
 
 		// a bold face asked italic: only the italic is synthesized
-		s = openSlot("Style", FontBold|FontItalic, 16)
+		s = tr.openSlot("Style", FontBold|FontItalic, 16)
 		require.NotNil(t, s)
 		require.Equal(t, FontItalic, s.primary.synth)
 	})
@@ -323,94 +364,89 @@ func TestOpenSlot(t *testing.T) {
 	t.Run("OpenSlotSkipsUnloadableSource", func(t *testing.T) {
 		// a stale index entry (the file went away) gives way to the next entry
 		src := &fontSource{path: filepath.Join(t.TempDir(), "goney.ttf")}
-		require.Nil(t, sourceFace(src, 16, 0))
+		require.Nil(t, fonts.sourceFace(src, 16, 0))
 
 		// Use the default face if the entire list fails to load.
 		dir := t.TempDir()
 		path := writeFont(t, dir, "goney.ttf", renamedFont(t, "Goney"))
-		useFontDirs(t, dir)
-		require.True(t, fontNamedPathIs(t, "Goney", path))
+		tr := fontsIn(dir)
+		require.True(t, fontNamedPathIs(tr, "Goney", path))
 
 		require.NoError(t, os.Remove(path))
 
-		s := openSlot("Goney", 0, 16)
+		s := tr.openSlot("Goney", 0, 16)
 		require.NotNil(t, s)
 		require.Empty(t, s.primary.path, "the embedded Inter draws it")
 
-		w, ok := MeasureText("Goney", 0, 16, "Hi")
+		w, ok := tr.MeasureText("Goney", 0, 16, "Hi")
 		require.True(t, ok)
 		require.Greater(t, w, float32(0))
 	})
 }
 
-func TestSourceFace(t *testing.T) {
+func TestTextResources_SourceFace(t *testing.T) {
+	fonts := NewTextResources()
+
 	t.Run("UncachedBacking", func(t *testing.T) {
 		dir := t.TempDir()
-		useFontDirs(t, dir)
+		tr := fontsIn(dir)
 
 		data := renamedFont(t, "Large")
 		writeFont(t, dir, "seguiemj.ttf", data)
 
-		old := gFontData.budget
-
-		gFontData.budget = int64(len(data))
-
-		t.Cleanup(func() { gFontData.budget = old })
+		tr.fontData.budget = int64(len(data))
 
 		for _, size := range []float32{16, 24, 32} {
-			run, _ := PrepareText("Large", 0, size, "A")
+			run, _ := tr.PrepareText("Large", 0, size, "A")
 			require.NotNil(t, run)
 			require.NotEmpty(t, run.font.primary.path)
 		}
 
-		require.Empty(t, gFontData.items)
-		require.Empty(t, gParsedFonts.items)
-		require.Empty(t, gFaces.items)
-		require.Empty(t, gSlots.items)
-		require.Empty(t, gRuns.items)
+		require.Empty(t, tr.fontData.items)
+		require.Empty(t, tr.parsedFonts.items)
+		require.Empty(t, tr.faces.items)
+		require.Empty(t, tr.slots.items)
+		require.Empty(t, tr.runs.items)
 
-		slot := openSlot("Inter, Large", 0, 16)
+		slot := tr.openSlot("Inter, Large", 0, 16)
 		require.Len(t, slot.fallbacks, 1)
-		require.Empty(t, gSlots.items)
+		require.Empty(t, tr.slots.items)
 
-		run := runGet(openSlot("Inter", 0, 16), "A\uFE0FB\uFE0F")
+		run := runGet(tr.openSlot("Inter", 0, 16), "A\uFE0FB\uFE0F")
 		require.NotEmpty(t, run.layout[0].face.path)
 		require.Same(t, run.layout[0].face, run.layout[1].face)
-		require.Empty(t, gRuns.items)
+		require.Empty(t, tr.runs.items)
 	})
 
 	t.Run("BackingEviction", func(t *testing.T) {
 		dir := t.TempDir()
-		useFontDirs(t, dir)
+		tr := fontsIn(dir)
 
 		data := renamedFont(t, "First")
 		path := writeFont(t, dir, "first.ttf", data)
 		other := writeFont(t, dir, "other.ttf", data)
-		old := gFontData.budget
 
-		gFontData.budget = int64(len(data)) + 4096
+		tr.fontData.budget = int64(len(data)) + 4096
 
-		t.Cleanup(func() { gFontData.budget = old })
-
-		run, _ := PrepareText("First", 0, 16, "A")
+		run, _ := tr.PrepareText("First", 0, 16, "A")
 		require.NotNil(t, run)
 		require.Equal(t, path, run.font.primary.path)
 		require.Same(t, run, runGet(run.font, "A"))
-		require.NotEmpty(t, fontPathData(other))
-		require.Empty(t, gParsedFonts.items)
+		require.NotEmpty(t, tr.fontPathData(other))
+		require.Empty(t, tr.parsedFonts.items)
 
-		require.Empty(t, gFaces.items)
-		require.Empty(t, gSlots.items)
-		require.Empty(t, gRuns.items)
-		require.NotEmpty(t, fontPathData(path))
+		require.Empty(t, tr.faces.items)
+		require.Empty(t, tr.slots.items)
+		require.Empty(t, tr.runs.items)
+		require.NotEmpty(t, tr.fontPathData(path))
 		require.NotNil(t, runGet(run.font, "B"))
-		require.Empty(t, gRuns.items)
+		require.Empty(t, tr.runs.items)
 	})
 
 	t.Run("PerFaceEmboldenAdvance", func(t *testing.T) {
 		src := &fontSource{reg: newRegistered("s", 0, mustFontBytes(t))}
-		plain := sourceFace(src, 16, 0)
-		bold := sourceFace(src, 16, FontBold)
+		plain := fonts.sourceFace(src, 16, 0)
+		bold := fonts.sourceFace(src, 16, FontBold)
 
 		require.NotNil(t, plain)
 		require.NotNil(t, bold)
@@ -427,32 +463,34 @@ func TestSourceFace(t *testing.T) {
 	t.Run("FaceCacheCachesPerFileAndSize", func(t *testing.T) {
 		dir := t.TempDir()
 		path := writeFont(t, dir, "cache.ttf", renamedFont(t, "Cache"))
-		useFontDirs(t, dir)
+		tr := fontsIn(dir)
 
 		src := &fontSource{path: path}
 
-		f16 := sourceFace(src, 16, 0)
+		f16 := tr.sourceFace(src, 16, 0)
 		require.NotNil(t, f16)
-		require.Same(t, f16, sourceFace(src, 16, 0), "same (file, index, style, px) reuses the face")
-		require.NotSame(t, f16, sourceFace(src, 20, 0), "another size is another face")
+		require.Same(t, f16, tr.sourceFace(src, 16, 0), "same (file, index, style, px) reuses the face")
+		require.NotSame(t, f16, tr.sourceFace(src, 20, 0), "another size is another face")
 
 		// the parsed font stays cached: a later slot at a new size doesn't reread
 		require.NoError(t, os.Remove(path))
-		require.NotNil(t, sourceFace(src, 24, 0))
+		require.NotNil(t, tr.sourceFace(src, 24, 0))
 	})
 }
 
-func TestInterFont(t *testing.T) {
-	useFontDirs(t, t.TempDir())
+func TestTextResources_InterFont(t *testing.T) {
+	tr := fontsIn(t.TempDir())
 
 	for _, family := range []string{"", " ", ",", " , , ", "Nope, , Inter"} {
-		list := resolveFonts(family, 0)
+		list := tr.resolveFonts(family, 0)
 		require.Len(t, list, 1, "%q resolves to one face", family)
-		require.Same(t, interFont(), list[0].reg, "%q is the embedded Inter", family)
+		require.Same(t, tr.interFont(), list[0].reg, "%q is the embedded Inter", family)
 	}
 }
 
 func TestDefaultFont(t *testing.T) {
+	fonts := NewTextResources()
+
 	t.Run("CallerOwned", func(t *testing.T) {
 		first, err := DefaultFont()
 		require.NoError(t, err)
@@ -464,7 +502,7 @@ func TestDefaultFont(t *testing.T) {
 		second, err := DefaultFont()
 		require.NoError(t, err)
 		require.Equal(t, original, second[0])
-		require.Equal(t, original, interFont().src[0])
+		require.Equal(t, original, fonts.interFont().src[0])
 	})
 
 	t.Run("RasmFontOverridesDefaultFace", func(t *testing.T) {
@@ -473,23 +511,24 @@ func TestDefaultFont(t *testing.T) {
 
 		dir := t.TempDir()
 		path := writeFont(t, dir, "custom.ttf", data)
-		useFontDirs(t, dir)
-		t.Setenv("RASM_FONT", path)
-		flushFontCaches()
+		tr := fontsIn(dir)
 
-		list := resolveFonts("", 0)
+		t.Setenv("RASM_FONT", path)
+		tr.flushFontCaches()
+
+		list := tr.resolveFonts("", 0)
 		require.Len(t, list, 1, "RASM_FONT is the default face")
 		require.Equal(t, path, list[0].path)
-		require.Equal(t, path, resolveFonts("sans-serif", 0)[0].path)
-		require.Equal(t, path, resolveFonts("Inter", 0)[0].path)
-		require.Equal(t, path, resolveFonts("Arial", 0)[0].path, "an uninstalled fam-0 name")
-		require.Empty(t, resolveFonts("serif", 0)[0].path, "serif is not fam 0")
+		require.Equal(t, path, tr.resolveFonts("sans-serif", 0)[0].path)
+		require.Equal(t, path, tr.resolveFonts("Inter", 0)[0].path)
+		require.Equal(t, path, tr.resolveFonts("Arial", 0)[0].path, "an uninstalled fam-0 name")
+		require.Empty(t, tr.resolveFonts("serif", 0)[0].path, "serif is not fam 0")
 
 		bad := writeFont(t, dir, "bad.ttf", []byte("not a font"))
 		t.Setenv("RASM_FONT", bad)
-		flushFontCaches()
+		tr.flushFontCaches()
 
-		list = resolveFonts("", 0)
+		list = tr.resolveFonts("", 0)
 		require.Empty(t, list[0].path, "an unloadable RASM_FONT falls back to Inter")
 	})
 
@@ -499,11 +538,12 @@ func TestDefaultFont(t *testing.T) {
 
 		dir := t.TempDir()
 		path := writeFont(t, dir, "explicit.ttf", data)
-		useFontDirs(t, dir)
-		t.Setenv("RASM_FONT", "")
-		flushFontCaches()
+		tr := fontsIn(dir)
 
-		list := resolveFonts(path, 0)
+		t.Setenv("RASM_FONT", "")
+		tr.flushFontCaches()
+
+		list := tr.resolveFonts(path, 0)
 		require.NotEmpty(t, list)
 		require.Equal(t, path, list[0].path, "face_lookup step 2")
 	})

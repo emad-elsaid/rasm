@@ -53,14 +53,14 @@ type rotKey struct {
 }
 
 type rotEntry struct {
-	gen    uint
+	gen    *gpu.TextGeneration
 	img    *gpu.Pixmap
 	ox     int
 	ascent int
 }
 
 // rotHash combines the text, size and color into a cache key.
-func rotHash(s, family string, size float32, c [4]uint8) rotKey {
+func rotHash(rd *rasm.Renderer, s, family string, size float32, c [4]uint8) rotKey {
 	h := uint64(1469598103934665603)
 	for i := range len(s) {
 		h = (h ^ uint64(s[i])) * 1099511628211
@@ -71,7 +71,7 @@ func rotHash(s, family string, size float32, c [4]uint8) rotKey {
 	}
 
 	h = (h ^ uint64(size*64)) * 1099511628211
-	h = (h ^ uint64(rasm.TextMode())) * 1099511628211
+	h = (h ^ uint64(rd.TextMode())) * 1099511628211
 
 	rgb := uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
 
@@ -342,12 +342,12 @@ func regionOverlaps(n *rasm.Base) bool {
 // textRotated draws text a quarter turn clockwise.
 func (n *Sidebar) textRotated(rd *rasm.Renderer, bx, by float32, s string, color [4]uint8) {
 	size := rd.FontSize()
-	key := rotHash(s, rd.FontFamily(), size, color)
-	gen := gpu.TextGeneration()
+	key := rotHash(rd, s, rd.FontFamily(), size, color)
+	gen := rd.TextResources().TextGeneration()
 
 	e := n.rotCache[key]
 	if e == nil || e.gen != gen {
-		run, _ := gpu.PrepareText(rd.FontFamily(), int(rasm.TextMode()&^gpu.TextLCD), size, s)
+		run, _ := rd.TextResources().PrepareText(rd.FontFamily(), int(rd.TextMode()&^gpu.TextLCD), size, s)
 		mask, mw, mh, ox, ascent, ok := run.Mask()
 
 		if !ok {

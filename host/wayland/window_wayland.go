@@ -1757,7 +1757,7 @@ func (w *Window) applyScale(bscale int) {
 		}
 	}
 
-	rasm.SetScale(w.uiScale)
+	uiScale := w.uiScale
 
 	if !w.configured && w.designW > 0 {
 		w.lw = max(1, int(float32(w.designW)*w.uiScale/float32(w.bscale)))
@@ -1769,6 +1769,7 @@ func (w *Window) applyScale(bscale int) {
 	w.full = true
 	w.renderPending = true
 	w.mu.Unlock()
+	w.ctx.SetScale(uiScale)
 	w.applyViewport()
 }
 
@@ -1796,7 +1797,7 @@ func (w *Window) applyFractional(scale float32) {
 		}
 	}
 
-	rasm.SetScale(w.uiScale)
+	uiScale := w.uiScale
 
 	if !w.configured && w.designW > 0 {
 		w.lw = max(1, int(float32(w.designW)*w.uiScale/scale))
@@ -1808,6 +1809,7 @@ func (w *Window) applyFractional(scale float32) {
 	w.full = true
 	w.renderPending = true
 	w.mu.Unlock()
+	w.ctx.SetScale(uiScale)
 	w.applyViewport()
 }
 

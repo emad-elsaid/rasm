@@ -204,13 +204,12 @@ and `*wasm.Window`. Set `app.Opts.NewWindow` to supply the window factory for th
 child dialogs. Set `app.Opts.A11y` or `Context.A11y` to a `rasm.A11yPublisher`
 function to receive the tree and focused node ID after each rendered frame.
 
-`app` installs the default hooks unless you configure your own. In a raw
-Rasm app, call `a11y.Install()` before using the accessibility APIs. The first
-hook installation remains in effect for the process lifetime. `rasm.NewEventKind` allocates a
-kind for a plugin event.
+`app` installs the default hooks unless you supply all four callbacks in
+`app.Opts.A11yHooks`. For a standalone context, call `a11y.Install(ctx)` or
+`ctx.SetA11yHooks(hooks)` before using the accessibility APIs. Each context
+keeps its first complete set of hooks.
 
-Custom accessibility hooks replace the standard lifecycle implementation and
-must provide all four callbacks before you use any accessibility API.
+`rasm.NewEventKind` allocates a kind for a plugin event.
 
 ## Current limits
 

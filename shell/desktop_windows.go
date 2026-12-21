@@ -62,7 +62,7 @@ func desktopFeatures() int {
 	return ShellFeatureTray | ShellFeatureNotify | ShellFeatureProgress | ShellFeatureRecent
 }
 
-func addRecentFile(path string) bool {
+func addRecentFile(_, path string) bool {
 	absolute, err := filepath.Abs(path)
 	if err != nil {
 		return false
@@ -78,7 +78,7 @@ func addRecentFile(path string) bool {
 	return true
 }
 
-func notifyDesktop(title, body, icon string) int {
+func notifyDesktop(_, title, body, icon string) int {
 	if body == "" {
 		body, title = title, ""
 	}
@@ -350,7 +350,7 @@ func (d *windowsTray) activate(event uintptr) {
 
 	switch event {
 	case 0x202, 0x401:
-		t.enqueue(func() { shellEmit(t, rasm.EvActivate, nil, float64(x), float64(y)) })
+		t.enqueue(func() { t.emit(rasm.EvActivate, nil, float64(x), float64(y)) })
 	case 0x205, 0x7b:
 		t.mu.Lock()
 

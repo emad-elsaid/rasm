@@ -32,14 +32,14 @@ func TestBackend_DrawMesh(t *testing.T) {
 		b := headlessBackend(t, Config{MaxTextures: 1})
 		defer b.Close()
 
-		id := gpu.TextureCreate(1, 1, []byte{255, 0, 0, 255}, 0)
+		id := gpu.NewTexture(1, 1, []byte{255, 0, 0, 255}, 0)
 
-		defer gpu.TextureFree(id)
+		defer id.Free()
 
 		s := b.Sink()
 		s.BeginFrame(16, 8)
 		s.Mesh(v, idx, id, 0, 0, 0)
-		require.True(t, gpu.TextureUpdate(id, 0, 0, 1, 1, []byte{0, 0, 255, 255}, 0))
+		require.True(t, id.Update(0, 0, 1, 1, []byte{0, 0, 255, 255}, 0))
 		s.Mesh(v, idx, id, 0, 8, 0)
 		require.NoError(t, s.EndFrame())
 
@@ -53,10 +53,10 @@ func TestBackend_DrawMesh(t *testing.T) {
 		b := headlessBackend(t, Config{})
 		defer b.Close()
 
-		id := gpu.TextureCreate(b.maxTexDim+1, 1, nil, 0)
-		require.Positive(t, id)
+		id := gpu.NewTexture(b.maxTexDim+1, 1, nil, 0)
+		require.NotNil(t, id)
 
-		defer gpu.TextureFree(id)
+		defer id.Free()
 
 		b.Sink().BeginFrame(8, 8)
 		b.Sink().Mesh(v, idx, id, 0, 0, 0)

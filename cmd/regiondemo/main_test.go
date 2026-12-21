@@ -30,13 +30,13 @@ func TestBuildScene(t *testing.T) {
 	require.NoError(t, win.RenderNow())
 	require.GreaterOrEqual(t, win.Frames(), 1)
 
-	hh := int(26*rasm.Scale() + 0.5)
+	hh := int(26*ctx.Scale() + 0.5)
 	require.Equal(t, rasm.R(0, 0, 760, hh), rasm.R(s.header.X, s.header.Y, s.header.W, s.header.H))
 	require.Greater(t, s.sidebar.W, 0)
 	require.Greater(t, s.frame.W, 0)
 	require.Greater(t, s.canvas.H, 0)
 
-	theme := rasm.ActiveTheme()
+	theme := ctx.ThemeSnapshot()
 	require.True(t, demoutil.Near(demoutil.Px(win.Raster(), 5, 5), theme.AreaHeader, 2))
 	require.True(t, demoutil.Near(demoutil.Px(win.Raster(), s.sidebar.X+s.sidebar.W-2, s.sidebar.Y+2),
 		theme.TabsBg, 2))

@@ -163,12 +163,14 @@ An unexpected fallback can close the device before you destroy the widget.
 
 ## Resource budgets
 
-- `gpu.SetTextureBudget(bytes)` sets the allocation budget for each texture
-  with red, green, blue, and alpha channels
-  before rendering. Nonpositive values restore 1 GiB. Device dimensions still
-  apply when uploading to hardware.
-- `gpu.SetTextCacheBudgets(fontBytes, runBytes)` adjusts installed font and
-  text caches. Width-only measurements use up to 1 MiB or half the run budget,
+Each renderer owns its fonts and caches. Use `fonts := rd.TextResources()`
+to access them or `other.SetTextResources(fonts)` to share them.
+
+- `gpu.NewTexture(w, h, rgba, pitch)` copies up to 1 GiB of pixel data.
+  Use `gpu.NewTextureWithBudget(w, h, rgba, pitch, bytes)` to set a smaller
+  limit for one allocation. Device dimensions still apply during upload.
+- `fonts.SetTextCacheBudgets(fontBytes, runBytes)` adjusts the font and text budgets.
+  Width-only measurements use up to 1 MiB or half the run budget,
   whichever is smaller. Drawing uses the remainder for layouts and masks.
   Zero turns off the corresponding cache. A negative value keeps the current budget.
   Rasm pools temporary glyph buffers separately and discards those larger than 1 MiB.
@@ -267,7 +269,7 @@ type Sink interface {
 		alpha float32, flags int,
 	)
 	Text(x, y float32, text string, size float32, rgba [4]float32)
-	Mesh(vtx []MeshVertex, idx []uint32, tex int, flags int, ox, oy float32)
+	Mesh(vtx []MeshVertex, idx []uint32, tex *Texture, flags int, ox, oy float32)
 	EndFrame() error
 }
 ```
@@ -277,8 +279,8 @@ with red, green, blue, and alpha values from 0 to 1. The `Font` Go extension
 carries the raster's current face. `Image` carries the pixmap so a
 texture-capable backend doesn't fall back to an average color.
 
-The other Go extension, `Mesh`, draws indexed triangles with a texture ID.
-Each `MeshVertex` supplies UV coordinates. Set `tex == 0` to draw vertex
+The other Go extension, `Mesh`, draws indexed triangles with a `*gpu.Texture`.
+Each `MeshVertex` supplies UV coordinates. Pass `nil` to draw vertex
 colors only. The `flags` parameter carries `gpu.MeshNearest`. The raster
 sets the scissor before the call, and `ox, oy` translate the vertices.
 
@@ -424,8 +426,8 @@ are `BeginFrame`, `Scissor`, `ClearRect`, `Triangles`, `Lines`, `Points`,
 
 The recorder copies coordinates, colors, source rectangles, and pixmap pixels
 during each callback so later changes don't affect the trace. `Mesh` records
-the vertices, indices, texture ID, flags, and offset. The ID identifies the
-texture, but the trace doesn't copy its pixels.
+the vertices, indices, texture pointer, flags, and offset. The trace borrows
+the texture. Finish replay before calling `Update` or `Free` on it.
 
 ## Browser rendering {#webgl}
 
@@ -441,7 +443,7 @@ if err != nil {
 defer b.Close()
 
 src := gpu.NewRaster(480, 360)
-src.SetFont(rasm.FontFamily(), 0)
+src.SetFont(ctx.FontFamily(), 0)
 src.AttachSink(b.Sink())
 if _, err := ctx.Render(src, 480, 360, true); err != nil {
     panic(err)
@@ -465,7 +467,7 @@ It clips clears with a scissor, caches textures by `Pixmap.Key` and draws
 textured meshes through `Sink.Mesh`.
 
 For nonzero text modes, including the default `gpu.TextSnap`, WebGL uploads
-text masks from `gpu.PrepareText`. With zero text-mode flags, WebGL uses
+text masks from `TextResources.PrepareText`. With zero text-mode flags, WebGL uses
 `fillText` on an offscreen Canvas2D canvas and uploads the result as a texture.
 The browser's glyph shapes and advances can differ from the software raster.
 The text callback is unavailable if WebGL can't create this path or you set
@@ -499,7 +501,7 @@ if err != nil {
 defer b.Close()
 
 src := gpu.NewRaster(480, 360)
-src.SetFont(rasm.FontFamily(), 0)
+src.SetFont(ctx.FontFamily(), 0)
 src.AttachSink(b.Sink())
 if _, err := ctx.Render(src, 480, 360, true); err != nil {
     panic(err)
@@ -561,7 +563,7 @@ if err != nil {
 defer b.Close()
 
 src := gpu.NewRaster(480, 360)
-src.SetFont(rasm.FontFamily(), 0)
+src.SetFont(ctx.FontFamily(), 0)
 src.AttachSink(b.Sink())
 if _, err := ctx.Render(src, 480, 360, true); err != nil {
     panic(err)
@@ -611,7 +613,7 @@ consecutive frames below one quarter of capacity.
 If the system has `VK_LAYER_KHRONOS_validation`, `Config.Validation` enables
 that layer with `VK_EXT_debug_utils`. Otherwise, Vulkan ignores the setting.
 
-Vulkan uses its own `frame.GlyphAtlas`. `gpu.PrepareText` lays out the run.
+Vulkan uses its own `frame.GlyphAtlas`. `TextResources.PrepareText` lays out the run.
 `TextRun.Glyphs()` crops each glyph's coverage at its pen phase.
 `frame.GlyphAtlas` packs the masks into pages. Vulkan uploads subregions with
 `vkCmdCopyBufferToImage2` and draws each glyph as a nearest-sampled quad with

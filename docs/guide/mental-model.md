@@ -112,8 +112,7 @@ The window loop owns that goroutine. To update the tree from elsewhere,
 send work to the loop through a timer or a command queue.
 
 Different contexts own independent animation players and can render concurrently.
-Rasm synchronizes shared font, icon, and image caches. Each frame adopts a
-snapshot of the global theme, scale, and font settings.
+Each context owns its theme, scale, font settings, and layout caches.
 
 ```go
 var wg sync.WaitGroup

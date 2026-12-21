@@ -40,10 +40,14 @@ func privateBus(t *testing.T) *dbus.Conn {
 }
 
 func TestDesktopFeatures(t *testing.T) {
+	var s Session
+
+	s.SetAppID("org.example.Editor")
+
 	bus := privateBus(t)
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	require.Equal(t, ShellFeatureRecent, Features())
-	require.Zero(t, Notify("missing", "", ""))
+	require.Zero(t, s.Notify("missing", "", ""))
 
 	for _, name := range []string{watcher, notifications, "org.kde.JobViewServer"} {
 		result, err := bus.RequestName(name, dbus.NameFlagDoNotQueue)
@@ -58,7 +62,7 @@ func TestDesktopFeatures(t *testing.T) {
 		send := func(app string, id uint32, icon, title, body string, actions []string,
 			hints map[string]dbus.Variant, timeout int32,
 		) (uint32, *dbus.Error) {
-			received <- icon + " " + title + " " + body
+			received <- app + " " + icon + " " + title + " " + body
 
 			return 42, nil
 		}
@@ -66,8 +70,8 @@ func TestDesktopFeatures(t *testing.T) {
 			t,
 			bus.ExportMethodTable(map[string]any{"Notify": send}, "/org/freedesktop/Notifications", notifications),
 		)
-		require.Equal(t, 42, Notify("Ready", "A < B", "info"))
-		require.Equal(t, "info Ready A &lt; B", <-received)
+		require.Equal(t, 42, s.Notify("Ready", "A < B", "info"))
+		require.Equal(t, "org.example.Editor info Ready A &lt; B", <-received)
 	})
 
 	t.Run("job", func(t *testing.T) {
@@ -133,7 +137,7 @@ func TestDesktopFeatures(t *testing.T) {
 
 			return nil
 		}}
-		tray, err := NewTray(host, "folder", "Test")
+		tray, err := s.NewTray(host, "folder", "Test")
 		require.NoError(t, err)
 
 		defer tray.Close()
@@ -148,6 +152,9 @@ func TestDesktopFeatures(t *testing.T) {
 		require.Equal(t, name, receive(t, names))
 
 		item := bus.Object(name, itemPath)
+		id, err := item.GetProperty(itemInterface + ".Id")
+		require.NoError(t, err)
+		require.Equal(t, s.AppID(), id.Value())
 
 		require.True(t, TraySetTooltip(tray, "changed"))
 		require.True(t, TraySetIcon(tray, "edit"))
@@ -195,13 +202,11 @@ func TestDesktopFeatures(t *testing.T) {
 		)
 		require.Empty(t, queue)
 		require.NoError(t, desktop.Call(item, itemInterface+".Activate", int32(1), int32(2)).Err)
-		SetCallbacks(
+		s.SetCallbacks(
 			&Callbacks{
 				Emit: func(any, *Tray, int, any, float64, float64) { t.Error("closed tray delivered event") },
 			},
 		)
-
-		defer SetCallbacks(nil)
 
 		tray.Close()
 		receive(t, queue)()

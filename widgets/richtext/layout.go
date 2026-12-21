@@ -17,7 +17,7 @@ type layout struct {
 	family               string
 	size                 float32
 	mode                 gpu.TextMode
-	generation           uint
+	generation           *gpu.TextGeneration
 	lines                []line
 }
 
@@ -38,7 +38,7 @@ type fragment struct {
 func (w *Richtext) wrap(rd *rasm.Renderer, limit int) *layout {
 	p := &w.page
 	size, family := rd.FontSize(), rd.FontFamily()
-	mode, gen := rasm.TextMode(), gpu.TextGeneration()
+	mode, gen := rd.TextMode(), rd.TextResources().TextGeneration()
 	sameFont := p.size == size && p.family == family && p.mode == mode && p.generation == gen
 
 	if sameFont && p.limit == limit && len(p.lines) > 0 {
@@ -187,7 +187,7 @@ func (f fragment) display(text string, end int) string {
 }
 
 func (f fragment) measure(rd *rasm.Renderer, text string, end int) float32 {
-	width, _ := rd.R.MeasureText(f.family, f.flags, f.size, f.display(text, end))
+	width, _ := rd.MeasureText(f.family, f.flags, f.size, f.display(text, end))
 
 	return width
 }

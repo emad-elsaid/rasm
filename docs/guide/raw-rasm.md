@@ -250,7 +250,7 @@ if err != nil {
 defer back.Close()
 
 src := gpu.NewRaster(320, 200)
-src.SetFont(rasm.FontFamily(), 0)
+src.SetFont(ctx.FontFamily(), 0)
 src.AttachSink(back.Sink())
 if _, err := ctx.Render(src, 320, 200, true); err != nil {
     panic(err)
@@ -287,7 +287,7 @@ rd := rasm.NewRenderer()
 rd.BeginFrame(r, 200, 60)
 defer rd.EndFrame()
 
-th := rasm.ActiveTheme()
+th := rd.ThemeSnapshot()
 w := rasm.WidgetState(&th.Regular, 0)
 
 rect := rasm.Rect{Xmin: 20, Ymin: 20, Xmax: 140, Ymax: 48}

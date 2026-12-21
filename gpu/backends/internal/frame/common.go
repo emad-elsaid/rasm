@@ -41,14 +41,14 @@ void main() {
 }`
 
 // MeshTexture resolves a live texture and checks its dimensions before upload.
-func MeshTexture(id, limit int) (int, int, []byte, uint32, error) {
-	w, h, data, gen, ok := gpu.TextureData(id)
+func MeshTexture(id *gpu.Texture, limit int) (int, int, []byte, uint32, error) {
+	w, h, data, gen, ok := id.Data()
 	if !ok {
-		return 0, 0, nil, 0, fmt.Errorf("invalid mesh texture %d", id)
+		return 0, 0, nil, 0, fmt.Errorf("invalid mesh texture %p", id)
 	}
 
 	if !TextureFits(w, h, limit) {
-		return 0, 0, nil, 0, fmt.Errorf("mesh texture %d is %dx%d; device limit is %d per side", id, w, h, limit)
+		return 0, 0, nil, 0, fmt.Errorf("mesh texture %p is %dx%d; device limit is %d per side", id, w, h, limit)
 	}
 
 	return w, h, data, gen, nil

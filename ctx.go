@@ -4,12 +4,14 @@ package rasm
 
 import (
 	"cmp"
+	"os"
 	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/emad-elsaid/rasm/anim"
+	"github.com/emad-elsaid/rasm/theme"
 )
 
 // Context binds a widget tree to a host and tracks input and rendering state.
@@ -28,6 +30,8 @@ type Context struct {
 	On            func(Event)                                          // context-level events: menu items, hotkeys
 	Tap           func(Event)                                          // sees every event before dispatch (tests, tracing)
 	handlers      atomic.Pointer[eventHandlers]
+	a11yHooks     atomic.Pointer[A11yHooks]
+	A11yState     any // reader state owned by the accessibility package
 	cleanup       []func()
 	contextInput
 	contextPopup
@@ -36,10 +40,10 @@ type Context struct {
 	contextFrame
 	contextUndo
 
-	RD        *Renderer // frame state for this context
-	Theme     *Theme    // nil follows the active theme
-	themeSeen int32     // the ThemeGen this context adopted
-	style     contextStyle
+	RD           *Renderer // frame state for this context
+	Theme        *Theme    // nil uses the startup preset
+	measureEpoch *LayoutEpoch
+	style        contextStyle
 
 	// Constructor defaults stay direct for keyed Context literals.
 	LayoutDirty bool
@@ -178,7 +182,7 @@ func (s *contextAnimation) clear() {
 }
 
 type contextDamage struct {
-	ArrangeEpoch int
+	ArrangeEpoch *LayoutEpoch
 	Dirty        []Rect
 	imageMu      sync.Mutex
 	pending      []Rect
@@ -245,20 +249,6 @@ type contextUndo struct {
 	UndoLimit   int // Maximum entries retained on the next edit; nonpositive keeps all.
 }
 
-// shared: layout and theme changes must reach every live context.
-var (
-	contextsMu sync.Mutex
-	contexts   []*Context
-)
-
-// snapshotContexts copies the live contexts for a lock-free walk.
-func snapshotContexts() []*Context {
-	contextsMu.Lock()
-	defer contextsMu.Unlock()
-
-	return append([]*Context(nil), contexts...)
-}
-
 // NewContext binds a detached root; an already mounted widget leaves the context empty.
 func NewContext(w Widget) *Context {
 	root := constructedBase(w)
@@ -267,16 +257,25 @@ func NewContext(w Widget) *Context {
 	}
 
 	ctx := &Context{
-		Playback:    anim.NewPlayer(),
-		Root:        root,
-		Cursor:      CursorDefault,
-		LayoutDirty: true,
-		FullDirty:   true,
-		RD:          NewRenderer(),
-		Host:        NoHost{},
-		themeSeen:   int32(ThemeGen()),
+		Playback:     anim.NewPlayer(),
+		Root:         root,
+		Cursor:       CursorDefault,
+		LayoutDirty:  true,
+		FullDirty:    true,
+		RD:           NewRenderer(),
+		Host:         NoHost{},
+		measureEpoch: new(LayoutEpoch),
 	}
+
+	ctx.RD.Ctx = ctx
+	ctx.style.fallback = ctx.RD.Theme
 	ctx.handlers.Store(new(eventHandlers))
+
+	if themeFromName(os.Getenv("RASM_THEME")) == 1 {
+		*ctx.style.fallback = theme.LightTheme()
+		ctx.style.fallbackLight = true
+	}
+
 	ctx.Playback.SetClock(ctx.Now)
 	ctx.Playback.SetWake(ctx.Request)
 
@@ -286,11 +285,6 @@ func NewContext(w Widget) *Context {
 	}
 
 	touchInit(&ctx.touch)
-	themeEnvInit()
-	contextsMu.Lock()
-
-	contexts = append(contexts, ctx)
-	contextsMu.Unlock()
 
 	return ctx
 }
@@ -319,7 +313,7 @@ func (ctx *Context) OnFree(cleanup func()) {
 	}
 }
 
-// Free unregisters the context to stop wake requests and releases the tree; repeated calls are safe.
+// Free releases context resources and detaches the tree; repeated calls are safe.
 func (ctx *Context) Free() {
 	ctx.imageMu.Lock()
 
@@ -341,7 +335,7 @@ func (ctx *Context) Free() {
 
 	ctx.releaseImages()
 
-	if hooks := a11yHooks.Load(); hooks != nil && hooks.CtxFree != nil {
+	if hooks := ctx.a11yHooks.Load(); hooks != nil {
 		hooks.CtxFree(ctx)
 	}
 
@@ -353,14 +347,6 @@ func (ctx *Context) Free() {
 	}
 
 	ctx.Keys = nil
-
-	contextsMu.Lock()
-
-	if i := slices.Index(contexts, ctx); i >= 0 {
-		contexts = slices.Delete(contexts, i, i+1)
-	}
-
-	contextsMu.Unlock()
 
 	if ctx.Playback != nil {
 		ctx.Playback.SetWake(nil)
@@ -514,7 +500,9 @@ func (ctx *Context) mountTree(n *Base) {
 		ctx.hasViewListeners = true
 	}
 
+	n.arrange = true
 	n.visuals = nil
+
 	if n.detached != nil && ctx.Playback != nil {
 		ctx.Playback.Adopt(n.detached)
 
@@ -562,7 +550,7 @@ func (ctx *Context) flushImageDamage() {
 
 // forget clears interaction state for a departing subtree.
 func (ctx *Context) forget(subtree *Base) {
-	if hooks := a11yHooks.Load(); hooks != nil && hooks.Forget != nil {
+	if hooks := ctx.a11yHooks.Load(); hooks != nil {
 		hooks.Forget(ctx, subtree)
 	}
 
@@ -611,13 +599,13 @@ func (ctx *Context) damageForget(n *Base, inPopup bool) {
 
 // classMargin allows for drawing beyond a widget's bounds.
 func classMargin(n *Base) int {
-	return max(3, int(Ceil(n.Meta.Overhang*float32(Unit())))+1)
+	return max(3, int(Ceil(n.Meta.Overhang*float32(n.Ctx().Unit())))+1)
 }
 
 // damageMargin includes the scaled shadow and six extra pixels for popups.
 func damageMargin(n *Base, inPopup bool) int {
 	if inPopup {
-		shadow := int(float32(RendererOf(n).Theme.MenuShadowWidth)*settingsNow().scale) + 6
+		shadow := int(float32(RendererOf(n).Theme.MenuShadowWidth)*n.Ctx().Scale()) + 6
 
 		return max(shadow, classMargin(n))
 	}

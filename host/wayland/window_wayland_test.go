@@ -224,6 +224,19 @@ func TestWindow_ApplyViewport(t *testing.T) {
 }
 
 func TestWindow_ApplyScale(t *testing.T) {
+	t.Run("redraw can lock the window", func(t *testing.T) {
+		ctx := rasm.NewContext(column.New(column.Opt{}))
+		defer ctx.Free()
+
+		win := &Window{ctx: ctx, open: true, lw: 10, lh: 10}
+		ctx.SetHost(rasm.HostFuncs{RequestFunc: func() {
+			require.True(t, win.mu.TryLock(), "scale change requested redraw under the window lock")
+			win.mu.Unlock()
+		}})
+		win.applyScale(2)
+		win.applyFractional(1.25)
+	})
+
 	t.Run("ApplyScale", func(t *testing.T) {
 		t.Setenv("RASM_UI_SCALE", "1.5")
 

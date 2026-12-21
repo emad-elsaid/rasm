@@ -162,12 +162,15 @@ On Linux, both X11 and Wayland support these features.
 | `ShellFeatureProgress` | K Desktop Environment (KDE) JobView service | Taskbar button | Shared Dock badge showing the last update |
 | `ShellFeatureRecent` | Desktop history in `recently-used.xbel` | Recent Documents | NSDocumentController |
 
+Use one `shell.Session` per app. Windows that share a session also
+share its app ID, tray callbacks, and in-memory history.
 Open the window before registering a tray. For example, with a `rasm.HostWindow`
 named `win` and a platform icon string named `icon`:
 
 ```go
-shell.SetAppID("org.example.Editor")
-tray, err := shell.NewTray(win, icon, "Editor")
+var session shell.Session
+session.SetAppID("org.example.Editor")
+tray, err := session.NewTray(win, icon, "Editor")
 if err != nil {
     return err
 }
@@ -185,16 +188,16 @@ return nil
 ```
 
 Keep the host alive until `tray.Close()`. Its `After` queue delivers activation
-and menu callbacks. `shell.SetCallbacks` installs a process-wide listener for
+and menu callbacks. `session.SetCallbacks` listens to all trays in the session for
 `rasm.EvActivate` and `rasm.EvClick`. For each `rasm.MenuItem`, `Ref` follows `Fn`.
 `TraySetIcon` and `TraySetTooltip` update the registered item.
 
-`shell.Notify(title, body, icon)` returns zero on submission failure. A nonzero
+`session.Notify(title, body, icon)` returns zero on submission failure. A nonzero
 result means a request, not proof of display: macOS asks permission asynchronously
 and uses the bundle icon. `WindowSetProgress(win, shell.ProgressNormal, 0.5)`
 shows 50%. Use `ProgressNone` to clear it. On KDE, `ProgressError` ends the job.
 
-`shell.AddRecent(path)` always remembers nonempty paths in memory and returns
+`session.AddRecent(path)` always remembers nonempty paths in memory and returns
 one when submitted to the desktop. `ClearRecentFiles` and `SetRecentLimit`
 affect only the in-memory list. Browser and mobile hosts have only this list.
 

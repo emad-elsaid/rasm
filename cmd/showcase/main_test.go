@@ -184,12 +184,12 @@ func TestDemo_SetupTabs(t *testing.T) {
 	d.setupTabs(5)
 	d.app.RenderRaster(0, 0, true)
 
-	first, next := d.app.Ctx.ThemeSnapshot(), &theme.LightTheme
+	first, next := d.app.Ctx.ThemeSnapshot(), theme.LightTheme()
 	if first.PanelBack == next.PanelBack {
-		next = &theme.DarkTheme
+		next = theme.DarkTheme()
 	}
 
-	for _, want := range []*theme.Theme{next, first} {
+	for _, want := range []*theme.Theme{&next, first} {
 		require.Equal(t, 1, d.app.Key("", "F12", 0, 0))
 		d.app.KeyRelease("F12", 0)
 
@@ -197,7 +197,7 @@ func TestDemo_SetupTabs(t *testing.T) {
 		require.Equal(t, want.PanelBack, d.app.Ctx.ThemeSnapshot().PanelBack)
 		require.Equal(t, uint32(want.RegionBg[0]), r.Pixels()[0]&255)
 
-		if want.PanelBack == theme.LightTheme.PanelBack {
+		if want.PanelBack == theme.LightTheme().PanelBack {
 			require.Equal(t, "theme light", d.themeName.Text)
 
 			ink := 0

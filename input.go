@@ -835,7 +835,7 @@ func (ctx *Context) trackPointer(x, y, mods int) {
 	}
 
 	if !ctx.Dragging {
-		threshold := max(3, int(0.15*float32(Unit())))
+		threshold := max(3, int(0.15*float32(ctx.Unit())))
 		if AbsInt(x-ctx.PressX) <= threshold && AbsInt(y-ctx.PressY) <= threshold {
 			return
 		}
@@ -1019,7 +1019,7 @@ func (ctx *Context) dispatchPress(target *Base, x, y, mods int) {
 	dblPx := doubleClickPx
 
 	if mods&FromTouch != 0 {
-		dblPx = Unit() // a finger lands wider
+		dblPx = ctx.Unit() // a finger lands wider
 	}
 
 	if ctx.LastClickNode == target && now-ctx.LastClickT < doubleClickInterval &&
@@ -1523,7 +1523,7 @@ func (ctx *Context) scrollViewport(delta int, dy float32, pixels bool) int {
 		dy = 0
 	}
 
-	moved, consumed := ctx.viewport.wheel(ctx.WinH, delta, dy)
+	moved, consumed := ctx.viewport.wheel(ctx.WinH, delta, ctx.Unit(), dy)
 	if moved {
 		ctx.LayoutDirty = true
 		ctx.Request()
@@ -1536,7 +1536,7 @@ func offerPrecise(n, target *Base, e InputEvent, dx, dy float32, pixels bool) bo
 	e.WheelX, e.WheelY = dx, dy
 
 	if pixels {
-		notch := 2 * float32(Unit())
+		notch := 2 * float32(n.Ctx().Unit())
 
 		e.WheelX, e.WheelY = dx/notch, dy/notch
 	}

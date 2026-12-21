@@ -15,8 +15,6 @@ import (
 
 func TestNormalGeom(t *testing.T) {
 	t.Run("NormalMappingRoundTrip", func(t *testing.T) {
-		rasm.SetScale(1)
-
 		n := New("", [3]float64{0, 0, 1}, Opt{})
 		require.NotNil(t, n)
 		require.Equal(t, "normal", n.Type())
@@ -74,8 +72,6 @@ func TestNormalGeom(t *testing.T) {
 }
 
 func TestNormal_Draw(t *testing.T) {
-	rasm.SetScale(1)
-
 	r := drawRig(160, 160)
 	n := New("", [3]float64{0, 0, 1}, Opt{})
 
@@ -127,8 +123,6 @@ func TestBallValue(t *testing.T) {
 }
 
 func TestNormal_Measure(t *testing.T) {
-	rasm.SetScale(1)
-
 	u := testRD.Unit()
 	normal := New("", [3]float64{0, 0, 1}, Opt{})
 	require.Equal(t, rasm.RoleGroup, normal.Meta.A11yRole)

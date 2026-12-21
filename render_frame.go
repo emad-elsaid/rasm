@@ -13,10 +13,11 @@ type renderFrame struct {
 }
 
 func newRenderFrame(ctx *Context, raster *gpu.Raster, width, height int) renderFrame {
-	rd := NewRenderer()
+	rd := rendererWithTheme(ctx.ThemeSnapshot())
 
 	rd.Ctx = ctx
-	rd.Theme = ctx.ThemeSnapshot()
+	rd.text = ctx.RD.TextResources()
+	rd.Shadow = ctx.RD.Shadow
 	rd.BeginFrame(raster, width, height)
 
 	return renderFrame{

@@ -310,18 +310,19 @@ func (b *Backend) openDevice() error {
 // uploaded as a texture, exactly as the GL backend does it.
 func (b *Backend) initSink() {
 	b.sink = &gpu.FuncSink{
-		BeginFrameFunc:  b.beginFrame,
-		ScissorFunc:     b.batch.Scissor,
-		ClearRectFunc:   b.batch.Clear,
-		TrianglesFunc:   b.batch.Triangles,
-		BorrowTriangles: true,
-		LinesFunc:       b.batch.Lines,
-		PointsFunc:      b.batch.Points,
-		FontFunc:        b.batch.SetFont,
-		ImageFunc:       b.drawImage,
-		MeshFunc:        b.drawMesh,
-		EndFrameFunc:    b.endFrame,
-		SampleFunc:      b.sample,
+		BeginFrameFunc:       b.beginFrame,
+		ScissorFunc:          b.batch.Scissor,
+		ClearRectFunc:        b.batch.Clear,
+		TrianglesFunc:        b.batch.Triangles,
+		BorrowTriangles:      true,
+		LinesFunc:            b.batch.Lines,
+		PointsFunc:           b.batch.Points,
+		SetTextResourcesFunc: b.batch.SetTextResources,
+		FontFunc:             b.batch.SetFont,
+		ImageFunc:            b.drawImage,
+		MeshFunc:             b.drawMesh,
+		EndFrameFunc:         b.endFrame,
+		SampleFunc:           b.sample,
 	}
 	b.targets.Bind(b.sink, &b.batch, &Device{b}, b.maxTexDim, false, b.newSurface)
 

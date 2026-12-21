@@ -13,8 +13,6 @@ import (
 )
 
 func TestSet(t *testing.T) {
-	rasm.SetScale(1)
-
 	h := New(nil, Opt{})
 	require.NotNil(t, h)
 	require.Equal(t, "histogram", h.Type())
@@ -41,8 +39,6 @@ func TestSet(t *testing.T) {
 
 func TestHistogram_Draw(t *testing.T) {
 	t.Run("HistogramDraw", func(t *testing.T) {
-		rasm.SetScale(1)
-
 		r := drawRig(240, 140)
 		h := New(nil, Opt{})
 
@@ -131,8 +127,6 @@ func pixelLum(p uint32) int {
 }
 
 func TestHistogram_Measure(t *testing.T) {
-	rasm.SetScale(1)
-
 	u := testRD.Unit()
 	hist := New(nil, Opt{})
 	require.Equal(t, rasm.RoleImage, hist.Meta.A11yRole)

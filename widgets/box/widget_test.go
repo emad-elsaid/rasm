@@ -34,7 +34,7 @@ func TestBox_Draw(t *testing.T) {
 
 	t.Run("BoxDrawUsesWidgetBox", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		theme := *rasm.ActiveTheme()
+		theme := *rasm.DefaultTheme()
 
 		theme.Box = rasm.WCol{
 			Inner:       [4]uint8{10, 20, 30, 255},

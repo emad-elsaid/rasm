@@ -165,7 +165,7 @@ func (ctx *Context) touchPresses(n *Base, x int) bool {
 	if n.Has(CapPointerGrab | CapCanvas) {
 		// a page or an embedded UI scrolls, unless it asked; the strip at
 		// its right edge is its scrollbar
-		return n.Meta.Flags&ClsDrags != 0 || x >= n.X+n.W-Unit()
+		return n.Meta.Flags&ClsDrags != 0 || x >= n.X+n.W-n.Ctx().Unit()
 	}
 
 	return n.Meta.Flags&ClsDrags != 0
@@ -330,7 +330,7 @@ func (ctx *Context) touchFlingStart(at time.Duration) {
 		return // it rested before lifting
 	}
 
-	scale := settingsNow().scale
+	scale := ctx.Scale()
 	fx, activeX := flingStart(vx, scale)
 	fy, activeY := flingStart(vy, scale)
 
@@ -370,7 +370,7 @@ func (ctx *Context) touchLeadMove(c *touchContact, at time.Duration, mods int) i
 	case TouchTap:
 		dx := c.x - t.DownX
 		dy := c.y - t.DownY
-		slop := float32(touchSlopDP) * settingsNow().scale
+		slop := float32(touchSlopDP) * ctx.Scale()
 
 		vtAdd(&t.VT, at, c.x, c.y)
 

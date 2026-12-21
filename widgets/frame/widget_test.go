@@ -54,9 +54,6 @@ func TestFrame_Arrange(t *testing.T) {
 	t.Run("FramePackMeasureAndArrange", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 
-		rasm.SetScale(1)
-		rasm.MeasureReset()
-
 		a := geomNode(t, rasm.GeomPack, 0, 40, 10)
 		b := geomNode(t, rasm.GeomPack, 0, 100, 30)
 
@@ -78,9 +75,6 @@ func TestFrame_Arrange(t *testing.T) {
 	t.Run("FramePlace", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 
-		rasm.SetScale(1)
-		rasm.MeasureReset()
-
 		f := New()
 		c := label.New("", label.Opt{})
 		c.SetGeometry(rasm.Geom{Manager: rasm.GeomPlace, Relx: 0.5, Rely: 0.5, Anchor: rasm.AnchorN | rasm.AnchorW})
@@ -96,9 +90,6 @@ func TestFrame_Arrange(t *testing.T) {
 
 func TestFrameHeaderH(t *testing.T) {
 	rd := rasm.NewRenderer()
-
-	rasm.SetScale(1)
-	rasm.MeasureReset()
 
 	f := New()
 
@@ -125,9 +116,6 @@ func TestFrameHeaderH(t *testing.T) {
 
 func TestFrame_SetGridWeight(t *testing.T) {
 	rd := rasm.NewRenderer()
-
-	rasm.SetScale(1)
-	rasm.MeasureReset()
 
 	f := New()
 	a := geomNode(t, rasm.GeomGrid, -1, 10, 10)

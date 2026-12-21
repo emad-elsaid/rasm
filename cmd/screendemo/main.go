@@ -157,8 +157,6 @@ func main() {
 }
 
 func run(timeout time.Duration, dump string) int {
-	rasm.SetScale(1)
-
 	s := buildScene()
 	ctx := rasm.NewContext(s.screen)
 	ctx.SetAnimations(false)
@@ -217,7 +215,7 @@ func run(timeout time.Duration, dump string) int {
 
 func (s *scene) checkPixels(win rasm.HostWindow, divider int) bool {
 	r := win.Raster()
-	theme := rasm.ActiveTheme()
+	theme := win.Renderer().ThemeSnapshot()
 
 	left0, right0 := rectOf(s.left), rectOf(s.right)
 
@@ -266,7 +264,7 @@ func (s *scene) checkDrag(win rasm.HostWindow, ctx *rasm.Context, divider int) b
 	moved := left1.W() > left0.W()
 	fmt.Printf("edge drag: left %v -> %v moved=%v\n", left0, left1, moved)
 
-	want := rasm.ActiveTheme().EditorBorder
+	want := win.Renderer().ThemeSnapshot().EditorBorder
 	px := demoutil.Px(win.Raster(), divider+70, winY)
 	pass := demoutil.Near(px, want, 2)
 	fmt.Printf("check %-16s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",

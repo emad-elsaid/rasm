@@ -18,7 +18,7 @@ type (
 )
 
 func (b *Backend) begin(w, h int) {
-	if b.atlas.Stale() {
+	if b.atlas.Stale(b.batch.TextResources()) {
 		b.atlas.Reset()
 
 		for _, id := range b.pages {

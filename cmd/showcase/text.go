@@ -106,19 +106,18 @@ func textComparisons() []*textComparison {
 
 func textSwitches(sample *rasm.Base) rasm.Widget {
 	toggle := func(label string, flag gpu.TextMode, inverted bool) rasm.Widget {
-		checked := (rasm.TextMode()&flag != 0) != inverted
+		checked := (rasm.DefaultTextMode&flag != 0) != inverted
 
 		return checkbox.New(label, checked, checkbox.Opt{Weight: 1, OnChange: func(on bool) {
-			mode := rasm.TextMode() &^ flag
+			ctx := sample.Ctx()
+			mode := ctx.TextMode() &^ flag
+
 			if on != inverted {
 				mode |= flag
 			}
 
-			rasm.SetTextMode(mode)
-
-			if ctx := sample.Ctx(); ctx != nil {
-				rasm.Relayout(ctx.Root)
-				ctx.Root.Invalidate()
+			if ctx != nil {
+				ctx.SetTextMode(mode)
 			}
 		}})
 	}

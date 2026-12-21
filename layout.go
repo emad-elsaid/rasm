@@ -2,6 +2,9 @@
 
 package rasm
 
+// LayoutEpoch identifies a measurement pass by pointer identity across independent contexts.
+type LayoutEpoch byte
+
 // NaturalW is the width of Natural.
 func NaturalW(widget Widget, rd *Renderer) int {
 	n := BaseOf(widget)
@@ -14,8 +17,16 @@ func NaturalW(widget Widget, rd *Renderer) int {
 func Natural(widget Widget, rd *Renderer) (w, h int) {
 	n := BaseOf(widget)
 	scale := rd.ViewScale
+	epoch := rd.epoch
 
-	if n.NatGen == int(gEpoch.Load()) && n.natScale == scale {
+	if rd.Ctx != nil {
+		epoch = rd.Ctx.measureEpoch
+	} else if epoch == nil {
+		epoch = new(LayoutEpoch)
+		rd.epoch = epoch
+	}
+
+	if epoch != nil && n.NatGen == epoch && n.natScale == scale {
 		return n.NatW, n.NatH
 	}
 
@@ -49,7 +60,7 @@ func Natural(widget Widget, rd *Renderer) (w, h int) {
 
 	n.NatW, n.NatH = w, h
 	n.natScale = scale
-	n.NatGen = int(gEpoch.Load())
+	n.NatGen = epoch
 
 	return n.NatW, n.NatH
 }
@@ -80,17 +91,6 @@ func Arrange(widget Widget, x, y, w, h int, rd *Renderer) {
 	if c, ok := n.Widget.(Arranger); ok {
 		c.Arrange(rd)
 	}
-}
-
-// ConfigurePending reports whether any context has geometry to report.
-func ConfigurePending() bool {
-	for _, c := range snapshotContexts() {
-		if c.configurePending {
-			return true
-		}
-	}
-
-	return false
 }
 
 // damageMoved marks old and new bounds and computes how far the subtree draws beyond them.
@@ -134,23 +134,8 @@ func (ctx *Context) damageMoved(n *Base, shown bool, inPopup bool) int {
 	return reach
 }
 
-// adoptTheme applies the latest immutable theme on the context's own goroutine.
-func (ctx *Context) adoptTheme() {
-	if ctx.RD != nil && ctx.RD.currentFrame() != nil {
-		return
-	}
-
-	if gen := ThemeGen(); ctx.Theme == nil && ctx.themeSeen != int32(gen) {
-		ctx.themeSeen = int32(gen)
-		ctx.LayoutDirty = true
-		ctx.FullDirty = true
-	}
-}
-
 // Layout updates dirty geometry and tracks damage from moved nodes.
 func (ctx *Context) Layout() {
-	ctx.adoptTheme()
-
 	rd := ctx.RD
 	if rd != nil {
 		if frame := rd.currentFrame(); frame != nil {
@@ -166,7 +151,7 @@ func (ctx *Context) Layout() {
 	}
 
 	w, h := ctx.WinW, ctx.WinH
-	track := ctx.viewport.track(w, h)
+	track := ctx.viewport.track(ctx, w, h)
 
 	if ctx.Trace != nil {
 		defer ctx.Trace.enter(PhaseLayout)()
@@ -178,7 +163,7 @@ func (ctx *Context) Layout() {
 
 	if thumbMoved {
 		ctx.damageGrown(track, 0)
-		ctx.damageGrown(ctx.viewport.track(ctx.WinW, ctx.WinH), 0)
+		ctx.damageGrown(ctx.viewport.track(ctx, ctx.WinW, ctx.WinH), 0)
 	}
 
 	for _, r := range []*Base{ctx.Root, ctx.Header()} {
@@ -199,8 +184,8 @@ func (ctx *Context) layoutViewport(w, h int, rd *Renderer) bool {
 	}
 
 	// a measure epoch change arranges everything, rect or no
-	ctx.arrangeAll = ctx.ArrangeEpoch != int(gEpoch.Load())
-	ctx.ArrangeEpoch = int(gEpoch.Load())
+	ctx.arrangeAll = ctx.ArrangeEpoch != ctx.measureEpoch
+	ctx.ArrangeEpoch = ctx.measureEpoch
 	ctx.viewport.arrange(ctx.Root, w, h, rd)
 
 	for _, p := range ctx.Popups {

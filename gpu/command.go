@@ -38,6 +38,7 @@ type DrawingCommand struct {
 	Size       float32
 	Family     string
 	FontFlags  int
+	Fonts      *TextResources
 	X, Y, W, H float32
 	Alpha      float32
 	AlphaOn    bool
@@ -47,7 +48,7 @@ type DrawingCommand struct {
 	Text       string
 	Vertices   []MeshVertex
 	Indices    []uint32
-	Texture    int
+	Texture    *Texture // borrowed through replay
 	OffsetX    float32
 	OffsetY    float32
 }
@@ -84,6 +85,7 @@ type CommandExecutor interface {
 // CommandBuffer records Sink calls in order, copying all transient input.
 type CommandBuffer struct {
 	commands []DrawingCommand
+	fonts    *TextResources
 }
 
 // NewCommandBuffer creates an empty drawing stream.
@@ -103,6 +105,8 @@ func (b *CommandBuffer) Commands() []DrawingCommand {
 
 // Reset discards all recorded operations.
 func (b *CommandBuffer) Reset() {
+	clear(b.commands)
+
 	b.commands = b.commands[:0]
 }
 
@@ -123,7 +127,7 @@ func (b *CommandBuffer) Replay(executor CommandExecutor) error {
 
 // BeginFrame records the frame dimensions.
 func (b *CommandBuffer) BeginFrame(w, h int) {
-	b.record(DrawingCommand{Kind: CommandBeginFrame, Width: w, Height: h})
+	b.record(DrawingCommand{Kind: CommandBeginFrame, Width: w, Height: h, Fonts: b.textResources()})
 }
 
 // Scissor records a clipping rectangle.
@@ -151,6 +155,11 @@ func (b *CommandBuffer) Points(coords [][2]float32, colors [][4]float32, size fl
 	b.record(DrawingCommand{Kind: CommandPoints, Coords: coords, Colors: colors, Size: size})
 }
 
+// SetTextResources selects the fonts borrowed through replay.
+func (b *CommandBuffer) SetTextResources(fonts *TextResources) {
+	b.fonts = fonts
+}
+
 // Font records a font selection.
 func (b *CommandBuffer) Font(family string, flags int) {
 	b.record(DrawingCommand{Kind: CommandFont, Family: family, FontFlags: flags})
@@ -158,7 +167,7 @@ func (b *CommandBuffer) Font(family string, flags int) {
 
 // MeasureText measures immediately without recording a command.
 func (b *CommandBuffer) MeasureText(family string, flags int, size float32, text string) (float32, bool) {
-	return MeasureText(family, flags, size, text)
+	return b.textResources().MeasureText(family, flags, size, text)
 }
 
 // Image records a scaled pixmap draw.
@@ -171,11 +180,13 @@ func (b *CommandBuffer) Image(x, y, w, h float32, img *Pixmap, src *[4]float32, 
 
 // Text records a positioned text run.
 func (b *CommandBuffer) Text(x, y float32, text string, size float32, rgba [4]float32) {
-	b.record(DrawingCommand{Kind: CommandText, X: x, Y: y, Text: text, Size: size, Color: rgba})
+	b.record(DrawingCommand{
+		Kind: CommandText, X: x, Y: y, Text: text, Size: size, Color: rgba, Fonts: b.textResources(),
+	})
 }
 
 // Mesh records an indexed mesh draw.
-func (b *CommandBuffer) Mesh(vtx []MeshVertex, idx []uint32, tex, flags int, ox, oy float32) {
+func (b *CommandBuffer) Mesh(vtx []MeshVertex, idx []uint32, tex *Texture, flags int, ox, oy float32) {
 	b.record(DrawingCommand{
 		Kind: CommandMesh, Vertices: vtx, Indices: idx, Texture: tex,
 		Flags: flags, OffsetX: ox, OffsetY: oy,
@@ -194,12 +205,24 @@ func (b *CommandBuffer) SetAlpha(on bool) {
 	b.record(DrawingCommand{Kind: CommandSetAlpha, AlphaOn: on})
 }
 
+func (b *CommandBuffer) textResources() *TextResources {
+	if b.fonts == nil {
+		b.fonts = NewTextResources()
+	}
+
+	return b.fonts
+}
+
 func (b *CommandBuffer) record(command DrawingCommand) {
 	b.commands = append(b.commands, command.Clone())
 }
 
 // ExecuteCommand replays an operation into a Sink, including frame and state calls.
 func (s *FuncSink) ExecuteCommand(c DrawingCommand) error {
+	if c.Fonts != nil {
+		s.SetTextResources(c.Fonts)
+	}
+
 	switch c.Kind {
 	case CommandBeginFrame:
 		s.BeginFrame(c.Width, c.Height)

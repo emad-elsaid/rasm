@@ -62,9 +62,6 @@ func TestNodeRect(t *testing.T) {
 }
 
 func rig() (*Context, *Base) {
-	SetScale(1)
-	MeasureReset()
-
 	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 

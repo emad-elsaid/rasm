@@ -21,6 +21,10 @@ func (b *Backend) beginFrame(w, h int) {
 		return
 	}
 
+	if b.atlas != nil && b.atlas.Stale(b.batch.TextResources()) {
+		b.resetAtlas()
+	}
+
 	b.batch.Begin(w, h)
 
 	b.frameOpen = true

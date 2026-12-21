@@ -22,10 +22,6 @@ func rgb(c rasm.Color) uint32 {
 	return r<<16 | g<<8 | b
 }
 
-func init() {
-	a11y.Install()
-}
-
 func TestBadge_Draw(t *testing.T) {
 	t.Run("BadgeRendersThroughUI", func(t *testing.T) {
 		accent := rasm.Color{0.18, 0.55, 0.32, 1}
@@ -43,6 +39,7 @@ func TestBadge_Draw(t *testing.T) {
 
 		root := column.New(column.Opt{}, b)
 		ctx := rasm.NewContext(root)
+		a11y.Install(ctx)
 
 		defer ctx.Free()
 

@@ -236,7 +236,7 @@ func activateStatus(target objc.ID, _ objc.SEL, button objc.ID) {
 
 	p := objc.Send[point](class("NSEvent"), objc.RegisterName("mouseLocation"))
 	t := s.tray
-	t.enqueue(func() { shellEmit(t, rasm.EvActivate, nil, p.X, p.Y) })
+	t.enqueue(func() { t.emit(rasm.EvActivate, nil, p.X, p.Y) })
 }
 
 func chooseStatus(target objc.ID, _ objc.SEL, row objc.ID) {

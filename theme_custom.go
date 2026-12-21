@@ -6,7 +6,6 @@ import (
 	"errors"
 	"math"
 	"strings"
-	"sync"
 
 	"github.com/emad-elsaid/rasm/internal/themeregistry"
 	"github.com/emad-elsaid/rasm/theme"
@@ -839,9 +838,7 @@ func setWColNum(w *WCol, k *themeKey, v float64) bool {
 // -- reading and setting single keys ----------------------------------
 
 // ThemeColor returns an active theme color as RGBA components in [0, 1].
-func ThemeColor(key string) ([4]float32, bool) {
-	themeEnvInit()
-
+func (ctx *Context) ThemeColor(key string) ([4]float32, bool) {
 	var zero [4]float32
 
 	if key == "" {
@@ -849,22 +846,22 @@ func ThemeColor(key string) ([4]float32, bool) {
 	}
 
 	if slot, ok := shortThemeColorSlots[key]; ok {
-		return RGBA(*themeColorPtr(ActiveTheme(), slot)), true
+		return RGBA(*themeColorPtr(ctx.ThemeSnapshot(), slot)), true
 	}
 
 	if before, after, ok := strings.Cut(key, "."); ok {
 		if set, ok := shortThemeSets[before]; ok {
 			if field, ok := shortWColColor(after); ok {
-				return RGBA(*wcolColor(themeWCol(ActiveTheme(), set), field)), true
+				return RGBA(*wcolColor(themeWCol(ctx.ThemeSnapshot(), set), field)), true
 			}
 		}
 	}
 
 	if k := findThemeKey(key); k != nil && k.kind == tkColor {
-		return RGBA(*themeKeyColor(ActiveTheme(), k)), true
+		return RGBA(*themeKeyColor(ctx.ThemeSnapshot(), k)), true
 	}
 
-	if e := themeCustomFind(activeThemeDef(), key); e != nil && e.isColor {
+	if e := themeCustomFind(ctx.themeText(), key); e != nil && e.isColor {
 		return RGBA(e.color), true
 	}
 
@@ -945,14 +942,12 @@ func shortWColColor(field string) (int, bool) {
 }
 
 // ThemeNum looks up a numeric setting, including custom keys, in the active theme.
-func ThemeNum(key string) (float64, bool) {
-	themeEnvInit()
-
+func (ctx *Context) ThemeNum(key string) (float64, bool) {
 	if k := findThemeKey(key); k != nil {
-		return themeKeyGetNum(ActiveTheme(), k)
+		return themeKeyGetNum(ctx.ThemeSnapshot(), k)
 	}
 
-	if e := themeCustomFind(activeThemeDef(), key); e != nil && !e.isColor {
+	if e := themeCustomFind(ctx.themeText(), key); e != nil && !e.isColor {
 		return e.num, true
 	}
 
@@ -960,9 +955,7 @@ func ThemeNum(key string) (float64, bool) {
 }
 
 // ThemeSetColor sets an active theme color and reports whether the key was accepted.
-func ThemeSetColor(key string, c [4]float32) bool {
-	themeMarked.Store(true)
-
+func (ctx *Context) ThemeSetColor(key string, c [4]float32) bool {
 	k := findThemeKey(key)
 	if k == nil {
 		return false
@@ -970,17 +963,21 @@ func ThemeSetColor(key string, c [4]float32) bool {
 
 	b := [4]uint8{toByte(c[0]), toByte(c[1]), toByte(c[2]), toByte(c[3])}
 
-	var ok bool
-
-	updateActiveTheme(func(t *Theme) { ok = themeKeySetColor(t, k, b) })
-
-	if !ok {
+	t := *ctx.ThemeSnapshot()
+	if !themeKeySetColor(&t, k, b) {
 		return false
 	}
 
-	themeChanged()
+	ctx.replacePalette(t)
 
 	return true
+}
+
+func (ctx *Context) replacePalette(t Theme) {
+	ctx.style.text = ctx.themeText()
+	ctx.Theme = &t
+	ctx.style.palette = &t
+	ctx.MeasureReset()
 }
 
 func toByte(v float32) uint8 {
@@ -988,23 +985,18 @@ func toByte(v float32) uint8 {
 }
 
 // ThemeSetNum sets a numeric theme value and reports whether the key was accepted.
-func ThemeSetNum(key string, v float64) bool {
-	themeMarked.Store(true)
-
+func (ctx *Context) ThemeSetNum(key string, v float64) bool {
 	k := findThemeKey(key)
 	if k == nil || math.IsInf(v, 0) || math.IsNaN(v) {
 		return false
 	}
 
-	var ok bool
-
-	updateActiveTheme(func(t *Theme) { ok = themeKeySetNum(t, k, v) })
-
-	if !ok {
+	t := *ctx.ThemeSnapshot()
+	if !themeKeySetNum(&t, k, v) {
 		return false
 	}
 
-	themeChanged()
+	ctx.replacePalette(t)
 
 	return true
 }
@@ -1029,7 +1021,6 @@ type themeDef struct {
 	name       string
 	light      bool
 	fontFamily string
-	fontSet    bool
 	fontSize   float32
 	shadow     int // -1: not set
 	radius     float32
@@ -1041,126 +1032,6 @@ type themeDef struct {
 // Name returns the spelling supplied by the theme file.
 func (d *themeDef) Name() string {
 	return d.name
-}
-
-// shared: synchronize changes to the active definition and its text overrides.
-var themeMu sync.Mutex
-
-func activeThemeDef() *themeDef {
-	themeMu.Lock()
-	defer themeMu.Unlock()
-
-	return activeDef
-}
-
-func setActiveThemeDef(d *themeDef) {
-	themeMu.Lock()
-
-	activeDef = d
-	themeMu.Unlock()
-}
-
-// shared: switching the application theme must undo the previous text overrides.
-var (
-	activeDef   *themeDef
-	appliedText struct {
-		font, size, shadow bool
-	}
-)
-
-// ThemeIgnored counts keys ignored during the last theme load.
-func ThemeIgnored() int {
-	return defaultThemes.Ignored()
-}
-
-// ThemeAdded counts themes added by the last load.
-func ThemeAdded() int {
-	return defaultThemes.Added()
-}
-
-// ThemeCount returns the number of registered themes.
-func ThemeCount() int {
-	return defaultThemes.Count()
-}
-
-// ThemeAt is a registered theme materialized over its preset, nil past the end.
-func ThemeAt(i int) *Theme {
-	d := defaultThemes.definitionAt(i)
-	if d == nil {
-		return nil
-	}
-
-	return &d.theme
-}
-
-// ThemeNameAt is a registered theme's name, "" past the end.
-func ThemeNameAt(i int) string {
-	return defaultThemes.NameAt(i)
-}
-
-// ThemeMode returns the preset underlying the active theme.
-func ThemeMode() string {
-	themeEnvInit()
-
-	if themeLight.Load() {
-		return "light"
-	}
-
-	return "dark"
-}
-
-func setRegisteredTheme(name string) bool {
-	found := defaultThemes.lookup(name)
-	if found == nil {
-		return false
-	}
-
-	applyThemeDef(found)
-
-	return true
-}
-
-func themeLoadPreset(light bool) {
-	themeLight.Store(light)
-
-	if light {
-		setActiveTheme(theme.LightTheme)
-	} else {
-		setActiveTheme(theme.DarkTheme)
-	}
-}
-
-func resetAppliedText() {
-	themeMu.Lock()
-
-	applied := appliedText
-
-	appliedText = struct{ font, size, shadow bool }{}
-	themeMu.Unlock()
-
-	if applied.font {
-		SetFont("")
-	}
-
-	if applied.size {
-		SetFontSize(11)
-	}
-
-	if applied.shadow || settingsNow().forceShadow {
-		updateSettings(func(s *runtimeSettings) {
-			s.shadow = true
-			s.forceShadow = false
-		})
-	}
-}
-
-func themeChanged() {
-	themeGen.Add(1)
-	MeasureReset()
-
-	for _, ctx := range snapshotContexts() {
-		ctx.Host.Request() // the frame adopts the new snapshot
-	}
 }
 
 func applyThemeEntry(t *Theme, e *themeEntry) {
@@ -1214,41 +1085,13 @@ func applyThemeValues(t *Theme, d *themeDef) {
 	}
 }
 
-func applyThemeDef(d *themeDef) {
-	themeLoadPreset(d.light)
-	resetAppliedText()
-	themeMu.Lock()
-
-	appliedText.font = d.fontSet
-	appliedText.size = d.fontSize > 0
-	appliedText.shadow = d.shadow >= 0
-	themeMu.Unlock()
-
-	if d.fontSet {
-		SetFont(d.fontFamily)
-	}
-
-	if d.fontSize > 0 {
-		SetFontSize(d.fontSize)
-	}
-
-	if d.shadow >= 0 {
-		updateSettings(func(s *runtimeSettings) { s.shadow = d.shadow != 0 })
-	}
-
-	updateActiveTheme(func(t *Theme) { applyThemeValues(t, d) })
-	setActiveThemeDef(d)
-	setThemeName(d.name)
-	themeChanged()
-}
-
 func materializeTheme(d *themeDef) Theme {
 	var t Theme
 
 	if d.light {
-		t = theme.LightTheme
+		t = theme.LightTheme()
 	} else {
-		t = theme.DarkTheme
+		t = theme.DarkTheme()
 	}
 
 	applyThemeValues(&t, d)

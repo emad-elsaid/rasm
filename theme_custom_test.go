@@ -12,39 +12,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// saveThemeState restores the active theme and registry around a test.
-func saveThemeState(t testing.TB) {
-	t.Helper()
-
-	name := ThemeName()
-	theme, light := ActiveTheme(), ThemeIsLight()
-	marked, def := themeMarked.Load(), activeDef
-	themes, text, settings := defaultThemes, appliedText, settingsNow()
-
-	defaultThemes = &ThemeRegistry{onRegister: themes.onRegister}
-	for i := range themes.Count() {
-		defaultThemes.defs.Register(themes.definitionAt(i))
-	}
-
-	defaultThemes.added, defaultThemes.ignored = themes.Added(), themes.Ignored()
-
-	t.Cleanup(func() {
-		setActiveTheme(*theme)
-		setThemeName(name)
-		themeLight.Store(light)
-		themeMarked.Store(marked)
-
-		activeDef = def
-		defaultThemes, appliedText = themes, text
-
-		currentSettings.Store(settings)
-		themeChanged()
-	})
-}
-
 func TestFindThemeKey(t *testing.T) {
-	saveThemeState(t)
-	require.NoError(t, SetTheme("dark"))
+	ctx := NewContext(nil)
+	t.Cleanup(ctx.Free)
+
 	require.Len(t, themeKeys, 370)
 
 	seen := make(map[string]bool, len(themeKeys))
@@ -55,17 +26,17 @@ func TestFindThemeKey(t *testing.T) {
 
 		seen[k.name] = true
 		if k.kind == tkColor {
-			_, ok := ThemeColor(k.name)
+			_, ok := ctx.ThemeColor(k.name)
 			require.True(t, ok, k.name)
 		} else {
-			_, ok := ThemeNum(k.name)
+			_, ok := ctx.ThemeNum(k.name)
 			require.True(t, ok, k.name)
 		}
 
 		if k.blender != "" {
-			_, ok := ThemeColor(k.blender)
+			_, ok := ctx.ThemeColor(k.blender)
 			if k.kind != tkColor {
-				_, ok = ThemeNum(k.blender)
+				_, ok = ctx.ThemeNum(k.blender)
 			}
 
 			require.True(t, ok, k.blender)
@@ -73,9 +44,7 @@ func TestFindThemeKey(t *testing.T) {
 	}
 
 	aliases := []string{
-		"background",
-		"foreground",
-		"border",
+		"background", "foreground", "border",
 		"primary.background",
 		"primary.foreground",
 		"secondary.background",
@@ -103,10 +72,12 @@ func TestFindThemeKey(t *testing.T) {
 	}
 }
 
-func TestThemeColor(t *testing.T) {
+func TestContext_ThemeColor(t *testing.T) {
 	t.Run("ThemeKeyTableAgainstDarkPreset", func(t *testing.T) {
-		saveThemeState(t)
-		require.NoError(t, SetTheme("dark"))
+		ctx := NewContext(nil)
+		t.Cleanup(ctx.Free)
+
+		require.True(t, ctx.SetTheme("dark"))
 
 		colors := []struct {
 			key  string
@@ -139,7 +110,7 @@ func TestThemeColor(t *testing.T) {
 		}
 		for _, tc := range colors {
 			t.Run(tc.key, func(t *testing.T) {
-				got, ok := ThemeColor(tc.key)
+				got, ok := ctx.ThemeColor(tc.key)
 				require.True(t, ok)
 				require.Equal(t, RGBA(tc.want), got)
 			})
@@ -164,7 +135,7 @@ func TestThemeColor(t *testing.T) {
 		}
 		for _, tc := range nums {
 			t.Run(tc.key, func(t *testing.T) {
-				got, ok := ThemeNum(tc.key)
+				got, ok := ctx.ThemeNum(tc.key)
 				require.True(t, ok)
 				require.InDelta(t, tc.want, got, 1e-6)
 			})
@@ -182,64 +153,71 @@ func TestThemeColor(t *testing.T) {
 			{"region_bg", [4]uint8{48, 48, 48, 255}},
 		}
 		for _, tc := range shorts {
-			got, ok := ThemeColor(tc.key)
+			got, ok := ctx.ThemeColor(tc.key)
 			require.True(t, ok, tc.key)
 			require.Equal(t, RGBA(tc.want), got, tc.key)
 		}
 
-		_, ok := ThemeColor("nope")
+		_, ok := ctx.ThemeColor("nope")
 		require.False(t, ok)
 
-		_, ok = ThemeColor("regular.nope")
+		_, ok = ctx.ThemeColor("regular.nope")
 		require.False(t, ok)
 
-		_, ok = ThemeNum("nope")
+		_, ok = ctx.ThemeNum("nope")
 		require.False(t, ok)
 
-		_, ok = ThemeNum("text")
+		_, ok = ctx.ThemeNum("text")
 		require.False(t, ok) // a color, not a number
 
-		_, ok = ThemeColor("button.roundness")
+		_, ok = ctx.ThemeColor("button.roundness")
 
 		require.False(t, ok) // a number, not a color
 	})
 
 	t.Run("ThemeAliasExactKeyPrecedence", func(t *testing.T) {
-		saveThemeState(t)
+		ctx := NewContext(nil)
+		t.Cleanup(ctx.Free)
+
+		reg := NewThemeRegistry()
 
 		for _, colors := range []string{
 			`"foreground":"#010203","button.text":"#040506"`,
 			`"button.text":"#040506","foreground":"#010203"`,
 		} {
-			require.NoError(t, ThemeLoadJSON([]byte(`{"themes":[{"name":"AliasOrder","colors":{`+colors+`}}]}`)))
-			require.NoError(t, SetTheme("AliasOrder"))
+			require.NoError(t, reg.LoadJSON([]byte(`{"themes":[{"name":"AliasOrder","colors":{`+colors+`}}]}`)))
+			require.True(t, reg.Apply(ctx, "AliasOrder"))
 
-			got, ok := ThemeColor("button.text")
+			got, ok := ctx.ThemeColor("button.text")
 			require.True(t, ok)
 			require.Equal(t, RGBA([4]uint8{4, 5, 6, 255}), got)
 		}
 	})
 
-	t.Run("ThemeReloadReappliesActiveReplacements", func(t *testing.T) {
-		saveThemeState(t)
-		require.NoError(t, ThemeLoadJSON([]byte(`{"themes":[{"name":"Reload","colors":{"text":"#010203"}}]}`)))
-		require.NoError(t, SetTheme("Reload"))
+	t.Run("ThemeReloadRequiresExplicitApply", func(t *testing.T) {
+		ctx := NewContext(nil)
+		t.Cleanup(ctx.Free)
 
-		gen := ThemeGen()
+		reg := NewThemeRegistry()
+		require.NoError(t, reg.LoadJSON([]byte(`{"themes":[{"name":"Reload","colors":{"text":"#010203"}}]}`)))
+		require.True(t, reg.Apply(ctx, "Reload"))
+
+		gen := ctx.measureEpoch
 
 		require.NoError(
 			t,
-			ThemeLoadJSON(
+			reg.LoadJSON(
 				[]byte(
 					`{"themes":[{"name":"reload","colors":{"text":"#040506"}},{"name":"Reload","colors":{"text":"#070809"}}]}`,
 				),
 			),
 		)
-		require.Equal(t, 2, ThemeAdded())
-		require.Equal(t, gen+2, ThemeGen())
-		require.Equal(t, "Reload", ThemeName())
+		require.Equal(t, 2, reg.Added())
+		require.Same(t, gen, ctx.measureEpoch)
+		require.True(t, reg.Apply(ctx, "Reload"))
+		require.Equal(t, "Reload", ctx.ThemeName())
 
-		color, ok := ThemeColor("text")
+		color, ok := ctx.ThemeColor("text")
 
 		require.True(t, ok)
 		require.Equal(t, RGBA([4]uint8{7, 8, 9, 255}), color)
@@ -267,18 +245,21 @@ const aliasThemeJSON = `{
   ]
 }`
 
-func TestThemeNum(t *testing.T) {
-	saveThemeState(t)
-	require.NoError(t, SetTheme("dark"))
+func TestContext_ThemeNum(t *testing.T) {
+	ctx := NewContext(nil)
+	t.Cleanup(ctx.Free)
 
-	require.NoError(t, ThemeLoadJSON([]byte(aliasThemeJSON)))
-	require.Equal(t, 1, ThemeAdded())
-	require.Equal(t, 3, ThemeIgnored()) // muted.foreground, bubble.radius, unknown.color
-	require.NoError(t, ThemeLoadJSON([]byte(aliasThemeJSON)))
+	reg := NewThemeRegistry()
+	require.True(t, reg.Apply(ctx, "dark"))
 
-	require.NoError(t, SetTheme("aliastheme")) // any case
-	require.Equal(t, "AliasTheme", ThemeName())
-	require.Equal(t, "dark", ThemeMode())
+	require.NoError(t, reg.LoadJSON([]byte(aliasThemeJSON)))
+	require.Equal(t, 1, reg.Added())
+	require.Equal(t, 3, reg.Ignored()) // muted.foreground, bubble.radius, unknown.color
+	require.NoError(t, reg.LoadJSON([]byte(aliasThemeJSON)))
+
+	require.True(t, reg.Apply(ctx, "aliastheme")) // any case
+	require.Equal(t, "AliasTheme", ctx.ThemeName())
+	require.Equal(t, "dark", ctx.ThemeMode())
 
 	cases := []struct {
 		key  string
@@ -293,179 +274,185 @@ func TestThemeNum(t *testing.T) {
 		{"user_interface.wcol_num.inner", [4]uint8{0x0a, 0x0b, 0x0c, 255}},
 	}
 	for _, tc := range cases {
-		got, ok := ThemeColor(tc.key)
+		got, ok := ctx.ThemeColor(tc.key)
 		require.True(t, ok, tc.key)
 		require.Equal(t, RGBA(tc.want), got, tc.key)
 	}
 
-	num, ok := ThemeNum("button.border.width")
+	num, ok := ctx.ThemeNum("button.border.width")
 	require.True(t, ok)
 	require.Equal(t, 3.0, num)
 
-	num, ok = ThemeNum("button.corners.top_left")
+	num, ok = ctx.ThemeNum("button.corners.top_left")
 	require.True(t, ok)
 	require.Equal(t, 0.0, num)
 
-	num, ok = ThemeNum("button.gradient.top")
+	num, ok = ctx.ThemeNum("button.gradient.top")
 	require.True(t, ok)
 	require.Equal(t, 7.0, num)
 
-	num, ok = ThemeNum("button.emboss.enabled")
+	num, ok = ctx.ThemeNum("button.emboss.enabled")
 	require.True(t, ok)
 	require.Equal(t, 0.0, num)
 
-	num, ok = ThemeNum("slider.roundness")
+	num, ok = ctx.ThemeNum("slider.roundness")
 	require.True(t, ok)
 	require.InDelta(t, 1.0, num, 1e-6) // "radius"
 
-	num, ok = ThemeNum("panel.roundness")
+	num, ok = ctx.ThemeNum("panel.roundness")
 	require.True(t, ok)
 	require.InDelta(t, 0.4, num, 1e-6) // radius is for widgets only
 
 	t.Run("CustomThemeKeys", func(t *testing.T) {
-		c, ok := ThemeColor("muted.foreground")
+		c, ok := ctx.ThemeColor("muted.foreground")
 		require.True(t, ok)
 		require.Equal(t, RGBA([4]uint8{0x86, 0x96, 0xa0, 255}), c)
 
-		c, ok = ThemeColor("Muted.Foreground")
+		c, ok = ctx.ThemeColor("Muted.Foreground")
 		require.True(t, ok)
 		require.Equal(t, RGBA([4]uint8{0x86, 0x96, 0xa0, 255}), c)
 
-		num, ok := ThemeNum("bubble.radius")
+		num, ok := ctx.ThemeNum("bubble.radius")
 		require.True(t, ok)
 		require.Equal(t, 14.0, num)
 
-		_, ok = ThemeColor("bubble.radius")
+		_, ok = ctx.ThemeColor("bubble.radius")
 		require.False(t, ok)
 
-		_, ok = ThemeNum("muted.foreground")
+		_, ok = ctx.ThemeNum("muted.foreground")
 		require.False(t, ok)
-		require.False(t, ThemeSetColor("muted.foreground", [4]float32{1, 1, 1, 1}))
+		require.False(t, ctx.ThemeSetColor("muted.foreground", [4]float32{1, 1, 1, 1}))
 
 		// gone with the theme
-		require.NoError(t, SetTheme("dark"))
+		require.True(t, reg.Apply(ctx, "dark"))
 
-		_, ok = ThemeColor("muted.foreground")
+		_, ok = ctx.ThemeColor("muted.foreground")
 		require.False(t, ok)
 
-		_, ok = ThemeColor("region.background")
+		_, ok = ctx.ThemeColor("region.background")
 		require.True(t, ok)
 	})
 }
 
-func TestThemeSetColor(t *testing.T) {
-	saveThemeState(t)
-	require.NoError(t, SetTheme("dark"))
+func TestContext_ThemeSetColor(t *testing.T) {
+	ctx := NewContext(nil)
+	t.Cleanup(ctx.Free)
 
-	gen := ThemeGen()
+	reg := NewThemeRegistry()
+	require.True(t, reg.Apply(ctx, "dark"))
+
+	gen := ctx.measureEpoch
 
 	red := [4]float32{1, 0, 0, 1}
-	require.True(t, ThemeSetColor("button.background", red))
+	require.True(t, ctx.ThemeSetColor("button.background", red))
 
-	c, ok := ThemeColor("button.background")
+	c, ok := ctx.ThemeColor("button.background")
 	require.True(t, ok)
 	require.Equal(t, [4]float32{1, 0, 0, 1}, c)
-	require.True(t, ThemeSetColor("user_interface.wcol_regular.inner", red))
+	require.True(t, ctx.ThemeSetColor("user_interface.wcol_regular.inner", red))
 
-	c, _ = ThemeColor("regular.inner")
+	c, _ = ctx.ThemeColor("regular.inner")
 
 	require.Equal(t, [4]float32{1, 0, 0, 1}, c)
-	require.False(t, ThemeSetColor("button.border.width", red))
-	require.False(t, ThemeSetColor("button.nonsense", red))
+	require.False(t, ctx.ThemeSetColor("button.border.width", red))
+	require.False(t, ctx.ThemeSetColor("button.nonsense", red))
 
-	require.True(t, ThemeSetNum("button.roundness", 0.25))
+	require.True(t, ctx.ThemeSetNum("button.roundness", 0.25))
 
-	num, ok := ThemeNum("button.roundness")
+	num, ok := ctx.ThemeNum("button.roundness")
 	require.True(t, ok)
 	require.InDelta(t, 0.25, num, 1e-6)
-	require.True(t, ThemeSetNum("button.roundness", 7))
+	require.True(t, ctx.ThemeSetNum("button.roundness", 7))
 
-	num, _ = ThemeNum("button.roundness")
+	num, _ = ctx.ThemeNum("button.roundness")
 	require.InDelta(t, 1.0, num, 1e-6)
-	require.True(t, ThemeSetNum("button.roundness", -2))
+	require.True(t, ctx.ThemeSetNum("button.roundness", -2))
 
-	num, _ = ThemeNum("button.roundness")
+	num, _ = ctx.ThemeNum("button.roundness")
 
 	require.InDelta(t, 0.0, num, 1e-6)
 
-	require.True(t, ThemeSetNum("button.border.width", 4))
+	require.True(t, ctx.ThemeSetNum("button.border.width", 4))
 
-	num, _ = ThemeNum("button.border.width")
+	num, _ = ctx.ThemeNum("button.border.width")
 	require.Equal(t, 4.0, num)
-	require.InDelta(t, 3.0, ActiveTheme().Regular.BorderExtra, 1e-6)
-	require.True(t, ThemeSetNum("button.border.width", 0))
+	require.InDelta(t, 3.0, ctx.ThemeSnapshot().Regular.BorderExtra, 1e-6)
+	require.True(t, ctx.ThemeSetNum("button.border.width", 0))
 
-	num, _ = ThemeNum("button.border.width")
+	num, _ = ctx.ThemeNum("button.border.width")
 	require.Equal(t, 0.0, num)
-	require.InDelta(t, -1.0, ActiveTheme().Regular.BorderExtra, 1e-6)
+	require.InDelta(t, -1.0, ctx.ThemeSnapshot().Regular.BorderExtra, 1e-6)
 
 	t.Run("ThemeButtonFlags", func(t *testing.T) {
-		require.True(t, ThemeSetNum("button.corners.top_left", 0))
-		require.NotZero(t, ActiveTheme().Regular.SquareCorners&CnrTL)
+		require.True(t, ctx.ThemeSetNum("button.corners.top_left", 0))
+		require.NotZero(t, ctx.ThemeSnapshot().Regular.SquareCorners&CnrTL)
 
-		num, _ := ThemeNum("button.corners.top_left")
+		num, _ := ctx.ThemeNum("button.corners.top_left")
 		require.Equal(t, 0.0, num)
-		require.True(t, ThemeSetNum("button.corners.top_left", 1))
-		require.Zero(t, ActiveTheme().Regular.SquareCorners&CnrTL)
+		require.True(t, ctx.ThemeSetNum("button.corners.top_left", 1))
+		require.Zero(t, ctx.ThemeSnapshot().Regular.SquareCorners&CnrTL)
 
-		num, _ = ThemeNum("button.corners.top_left")
+		num, _ = ctx.ThemeNum("button.corners.top_left")
 		require.Equal(t, 1.0, num)
 
-		require.True(t, ThemeSetNum("button.emboss.enabled", 0))
-		require.NotZero(t, ActiveTheme().Regular.NoEmboss)
+		require.True(t, ctx.ThemeSetNum("button.emboss.enabled", 0))
+		require.NotZero(t, ctx.ThemeSnapshot().Regular.NoEmboss)
 
-		num, _ = ThemeNum("button.emboss.enabled")
+		num, _ = ctx.ThemeNum("button.emboss.enabled")
 		require.Equal(t, 0.0, num)
-		require.True(t, ThemeSetNum("button.emboss.enabled", 1))
-		require.Zero(t, ActiveTheme().Regular.NoEmboss)
+		require.True(t, ctx.ThemeSetNum("button.emboss.enabled", 1))
+		require.Zero(t, ctx.ThemeSnapshot().Regular.NoEmboss)
 
-		num, _ = ThemeNum("button.emboss.enabled")
+		num, _ = ctx.ThemeNum("button.emboss.enabled")
 		require.Equal(t, 1.0, num)
 	})
 
 	t.Run("ThemeShadow", func(t *testing.T) {
-		require.True(t, ThemeSetNum("menu.shadow.strength", 9))
+		require.True(t, ctx.ThemeSetNum("menu.shadow.strength", 9))
 
-		num, _ := ThemeNum("menu.shadow.strength")
+		num, _ := ctx.ThemeNum("menu.shadow.strength")
 		require.InDelta(t, 1.0, num, 1e-6)
-		require.True(t, ThemeSetNum("menu.shadow.size", -5))
+		require.True(t, ctx.ThemeSetNum("menu.shadow.size", -5))
 
-		num, _ = ThemeNum("menu.shadow.size")
+		num, _ = ctx.ThemeNum("menu.shadow.size")
 		require.Equal(t, 0.0, num)
-		require.True(t, ThemeSetNum("menu.shadow.size", 1e300))
+		require.True(t, ctx.ThemeSetNum("menu.shadow.size", 1e300))
 
-		num, _ = ThemeNum("menu.shadow.size")
+		num, _ = ctx.ThemeNum("menu.shadow.size")
 
 		require.Equal(t, 200.0, num)
-		require.False(t, ThemeSetNum("menu.shadow.size", math.Inf(1)))
+		require.False(t, ctx.ThemeSetNum("menu.shadow.size", math.Inf(1)))
 
-		num, _ = ThemeNum("menu.shadow.size")
+		num, _ = ctx.ThemeNum("menu.shadow.size")
 		require.Equal(t, 200.0, num)
 	})
 
-	require.False(t, ThemeSetNum("button.background", 1))
+	require.False(t, ctx.ThemeSetNum("button.background", 1))
 
-	require.Greater(t, ThemeGen(), gen)
+	require.NotSame(t, gen, ctx.measureEpoch)
 }
 
-func TestThemeCount(t *testing.T) {
-	saveThemeState(t)
-	require.NoError(t, SetTheme("dark"))
+func TestThemeRegistry_Count(t *testing.T) {
+	ctx := NewContext(nil)
+	t.Cleanup(ctx.Free)
 
-	before := ThemeCount()
+	reg := NewThemeRegistry()
+	require.True(t, reg.Apply(ctx, "dark"))
 
-	require.ErrorContains(t, ThemeLoadJSON(nil), "no theme text")
-	require.Equal(t, before, ThemeCount())
+	before := reg.Count()
 
-	err := ThemeLoadJSON([]byte(`{"name":"x","themes":[{"name":"Ok"},{ }]}`))
+	require.ErrorContains(t, reg.LoadJSON(nil), "no theme text")
+	require.Equal(t, before, reg.Count())
+
+	err := reg.LoadJSON([]byte(`{"name":"x","themes":[{"name":"Ok"},{ }]}`))
 	require.ErrorContains(t, err, "themes[1]")
-	require.Equal(t, before, ThemeCount())
+	require.Equal(t, before, reg.Count())
 
-	require.ErrorContains(t, ThemeLoadJSON([]byte(`{"themes": [`)), "theme file:")
-	require.ErrorContains(t, ThemeLoadJSON([]byte(`[1, 2]`)), `"themes"`)
-	require.ErrorContains(t, ThemeLoadJSON([]byte(`{"themes":[{"name":"X","mode":"purple"}]}`)), "mode must be")
+	require.ErrorContains(t, reg.LoadJSON([]byte(`{"themes": [`)), "theme file:")
+	require.ErrorContains(t, reg.LoadJSON([]byte(`[1, 2]`)), `"themes"`)
+	require.ErrorContains(t, reg.LoadJSON([]byte(`{"themes":[{"name":"X","mode":"purple"}]}`)), "mode must be")
 
-	err = ThemeLoadFile("no/such/file.json")
+	err = reg.LoadFile("no/such/file.json")
 	require.ErrorIs(t, err, os.ErrNotExist)
 	require.ErrorContains(t, err, "no/such/file.json")
 
@@ -488,7 +475,7 @@ func TestThemeCount(t *testing.T) {
 	registry := NewThemeRegistry()
 	require.NoError(t, registry.LoadJSON([]byte(many.String())))
 	require.Equal(t, 65, registry.Count())
-	require.Equal(t, before, ThemeCount())
+	require.Equal(t, before, reg.Count())
 
 	dir := t.TempDir()
 	path := filepath.Join(dir, "theme.json")
@@ -496,61 +483,64 @@ func TestThemeCount(t *testing.T) {
 		t,
 		os.WriteFile(path, []byte(`{"themes":[{"name":"FromFile","colors":{"text":"#010203"}}]}`), 0o644),
 	)
-	require.NoError(t, ThemeLoadFile(path))
-	require.Equal(t, before+1, ThemeCount())
-	require.NoError(t, SetTheme("FromFile"))
+	require.NoError(t, reg.LoadFile(path))
+	require.Equal(t, before+1, reg.Count())
+	require.True(t, reg.Apply(ctx, "FromFile"))
 
-	c, ok := ThemeColor("text")
+	c, ok := ctx.ThemeColor("text")
 	require.True(t, ok)
 	require.Equal(t, RGBA([4]uint8{1, 2, 3, 255}), c)
 }
 
-func TestThemeAt(t *testing.T) {
-	saveThemeState(t)
-	require.NoError(t, SetTheme("dark"))
+func TestThemeRegistry_At(t *testing.T) {
+	ctx := NewContext(nil)
+	t.Cleanup(ctx.Free)
 
-	before := ThemeCount()
+	reg := NewThemeRegistry()
+	require.True(t, reg.Apply(ctx, "dark"))
+
+	before := reg.Count()
 
 	src := `{"themes":[
 	  {"name":"RegA","mode":"dark","radius":0.9,"colors":{"text":"#010203"}},
 	  {"name":"RegB","mode":"light","colors":{"background":"#fafafa"}}
 	]}`
-	require.NoError(t, ThemeLoadJSON([]byte(src)))
-	require.Equal(t, 2, ThemeAdded())
-	require.Equal(t, before+2, ThemeCount())
-	require.Equal(t, "RegA", ThemeNameAt(before))
-	require.Equal(t, "RegB", ThemeNameAt(before+1))
-	require.Equal(t, "", ThemeNameAt(before+2))
-	require.Nil(t, ThemeAt(-1))
-	require.Nil(t, ThemeAt(before+2))
+	require.NoError(t, reg.LoadJSON([]byte(src)))
+	require.Equal(t, 2, reg.Added())
+	require.Equal(t, before+2, reg.Count())
+	require.Equal(t, "RegA", reg.NameAt(before))
+	require.Equal(t, "RegB", reg.NameAt(before+1))
+	require.Equal(t, "", reg.NameAt(before+2))
+	require.Nil(t, reg.At(-1))
+	require.Nil(t, reg.At(before+2))
 
-	require.NotNil(t, ThemeAt(before))
-	require.Equal(t, [4]uint8{1, 2, 3, 255}, ThemeAt(before).Text)
-	require.InDelta(t, 0.9, ThemeAt(before).Regular.Roundness, 1e-6)
-	require.InDelta(t, 0.4, ThemeAt(before).PanelRoundness, 1e-6)
+	require.NotNil(t, reg.At(before))
+	require.Equal(t, [4]uint8{1, 2, 3, 255}, reg.At(before).Text)
+	require.InDelta(t, 0.9, reg.At(before).Regular.Roundness, 1e-6)
+	require.InDelta(t, 0.4, reg.At(before).PanelRoundness, 1e-6)
 
-	require.NoError(t, SetTheme("rega"))
-	require.Equal(t, "RegA", ThemeName())
-	require.Equal(t, "dark", ThemeMode())
-	require.False(t, ThemeIsLight())
+	require.True(t, reg.Apply(ctx, "rega"))
+	require.Equal(t, "RegA", ctx.ThemeName())
+	require.Equal(t, "dark", ctx.ThemeMode())
+	require.False(t, ctx.ThemeIsLight())
 
-	require.NoError(t, SetTheme("regb"))
-	require.Equal(t, "light", ThemeMode())
-	require.True(t, ThemeIsLight())
+	require.True(t, reg.Apply(ctx, "regb"))
+	require.Equal(t, "light", ctx.ThemeMode())
+	require.True(t, ctx.ThemeIsLight())
 
-	c, ok := ThemeColor("region.background")
+	c, ok := ctx.ThemeColor("region.background")
 	require.True(t, ok)
 	require.Equal(t, RGBA([4]uint8{250, 250, 250, 255}), c)
 
 	// the same name replaces the older theme
-	require.NoError(t, ThemeLoadJSON([]byte(`{"themes":[{"name":"REGA","colors":{"text":"#040506"}}]}`)))
-	require.Equal(t, 1, ThemeAdded())
-	require.Equal(t, before+2, ThemeCount())
-	require.Equal(t, [4]uint8{4, 5, 6, 255}, ThemeAt(before).Text)
+	require.NoError(t, reg.LoadJSON([]byte(`{"themes":[{"name":"REGA","colors":{"text":"#040506"}}]}`)))
+	require.Equal(t, 1, reg.Added())
+	require.Equal(t, before+2, reg.Count())
+	require.Equal(t, [4]uint8{4, 5, 6, 255}, reg.At(before).Text)
 
-	require.NoError(t, SetTheme("dark"))
+	require.True(t, reg.Apply(ctx, "dark"))
 
-	c, ok = ThemeColor("text")
+	c, ok = ctx.ThemeColor("text")
 	require.True(t, ok)
 	require.Equal(t, RGBA([4]uint8{230, 230, 230, 255}), c)
 }

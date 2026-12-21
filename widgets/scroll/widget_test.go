@@ -14,7 +14,7 @@ import (
 var testRD = rasm.NewRenderer()
 
 func testFrame(r *gpu.Raster) *rasm.Renderer {
-	testRD.Theme = rasm.ActiveTheme()
+	testRD.Theme = rasm.DefaultTheme()
 	testRD.BeginFrame(r, r.Width(), r.Height())
 
 	return testRD
@@ -58,8 +58,6 @@ func newWrapProbe(t *testing.T, h, fullW, fitH, wrapH int) (*Scroll, *rasm.Base)
 }
 
 func settleScroll(sc *Scroll, w, h int) {
-	rasm.MeasureReset()
-
 	sc.X, sc.Y, sc.W, sc.H = 0, 0, w, h
 	sc.Arrange(testRD)
 }
@@ -137,7 +135,6 @@ func TestScrollLaneW(t *testing.T) {
 
 		// previously squeezed under the lane: text wrapped and overflowed
 		rasm.Arrange(kid, 0, 0, w-bar, h+80, testRD)
-		rasm.MeasureReset()
 
 		_, squeezedH := rasm.Natural(kid, testRD)
 		require.Equal(t, h+80, squeezedH, "the squeezed child only overflows because of the lane")

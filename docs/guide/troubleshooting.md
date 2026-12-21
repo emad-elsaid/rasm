@@ -41,8 +41,8 @@ Use `host.Supported()` for a quick pre-check.
 The unit depends on DPI and scale:
 
 ```go
-rasm.SetScale(1.0)
-unit := rasm.Unit()
+ctx.SetScale(1.0)
+unit := ctx.Unit()
 ```
 
 Use widget units for `Rows`, `Height`, `Tile`, and `Size`. Use pixels only for
@@ -57,12 +57,11 @@ explicit `Padding` and `Spacing`.
 
 ## Text is missing or the wrong size
 
-- `rasm.SetFont("")` restores the default family.
-- `rasm.SetFontSize` clamps the size to `6..48`.
+- `ctx.SetFont("")` restores the default family.
+- `ctx.SetFontSize` clamps the size to `6..48`.
 - Rasm searches registered and system fonts for missing glyphs. A missing font
   file isn't an error.
-- Changing font or scale resets measurements. Force a reload by creating the
-  context after the change.
+- Changing the font or scale resets measurements for that context.
 
 ## Images are blank
 
@@ -80,8 +79,7 @@ and that the reader is still open and supports seeking from both ends.
 
 ## Tests are order-dependent
 
-Prefer `ctx.SetTheme` and `ctx.SetScale` for local changes. Restore process-wide
-settings with `t.Cleanup`. To check for leaked state, run each test twice
+Create a fresh context for each test. To check for leaked state, run each test twice
 in the same process:
 
 ```bash

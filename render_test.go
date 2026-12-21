@@ -13,9 +13,6 @@ import (
 
 func TestContext_RenderFrame(t *testing.T) {
 	t.Run("ThemeStableWithinFrame", func(t *testing.T) {
-		saveThemeState(t)
-		require.NoError(t, SetTheme("dark"))
-
 		ctx := NewContext(nil)
 
 		defer ctx.Free()
@@ -28,13 +25,13 @@ func TestContext_RenderFrame(t *testing.T) {
 
 		before := frame.renderer.Theme
 
-		require.NoError(t, SetTheme("light"))
+		require.True(t, ctx.SetTheme("light"))
 		ctx.Layout()
 		require.Same(t, before, frame.renderer.Theme)
 		require.Same(t, before, ctx.ThemeSnapshot())
 		ctx.RD.popFrame(frame.renderer)
 		ctx.Layout()
-		require.Same(t, ActiveTheme(), ctx.ThemeSnapshot())
+		require.Same(t, ctx.Theme, ctx.ThemeSnapshot())
 	})
 
 	ctx := NewContext(nil)
@@ -61,18 +58,21 @@ func TestContext_RenderFrame(t *testing.T) {
 	require.NotEqual(t, outer.renderer.Clip, inner.renderer.Clip)
 }
 
-func TestScrollerRects(t *testing.T) {
+func TestContext_ScrollerRects(t *testing.T) {
+	ctx := NewContext(nil)
+	defer ctx.Free()
+
 	area := R(0, 0, 200, 100)
-	track, thumb := ScrollerRects(area, 0, 400, 255)
+	track, thumb := ctx.ScrollerRects(area, 0, 400, 255)
 	require.Equal(t, R(187, 0, 11, 100), track)
 	require.Equal(t, R(187, 0, 11, 30), thumb)
 
 	// at the end the thumb is pinned inside the track
-	_, thumb = ScrollerRects(area, 300, 400, 255)
+	_, thumb = ctx.ScrollerRects(area, 300, 400, 255)
 	require.Equal(t, R(187, 70, 11, 30), thumb)
 
 	// a faint scrollbar is narrower
-	track, _ = ScrollerRects(area, 0, 400, 0)
+	track, _ = ctx.ScrollerRects(area, 0, 400, 0)
 	require.Equal(t, 7, track.W())
 }
 

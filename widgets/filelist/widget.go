@@ -171,7 +171,7 @@ func fbScrollerRects(n *Filelist, l *fbLayout) (track, thumb rasm.Rect) {
 		alpha = 255
 	}
 
-	return rasm.ScrollerRects(area, n.Scroll, fbContentH(n, l), alpha)
+	return n.Ctx().ScrollerRects(area, n.Scroll, fbContentH(n, l), alpha)
 }
 
 // -- drawing -----------------------------------------------------------

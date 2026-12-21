@@ -14,8 +14,6 @@ import (
 )
 
 func TestEvaluate(t *testing.T) {
-	rasm.SetScale(1)
-
 	ramp := New()
 	require.NotNil(t, ramp)
 	require.Equal(t, "ramp", ramp.Type())
@@ -75,8 +73,6 @@ func TestEvaluate(t *testing.T) {
 }
 
 func TestGet(t *testing.T) {
-	rasm.SetScale(1)
-
 	ramp := New()
 	pos := []float32{0.8, 0, 0.4}
 	cols := [][4]float32{
@@ -144,8 +140,6 @@ func checkRampRemoval(t *testing.T, ramp *Ramp) {
 }
 
 func TestCount(t *testing.T) {
-	rasm.SetScale(1)
-
 	ramp := New()
 
 	ramp.X, ramp.Y, ramp.W, ramp.H = 10, 20, 201, 60
@@ -181,7 +175,6 @@ func TestCount(t *testing.T) {
 }
 
 func TestRamp_Press(t *testing.T) {
-	rasm.SetScale(1)
 	t.Run("insert past 32 stops", func(t *testing.T) {
 		r := New()
 		pos := make([]float32, 32)
@@ -295,8 +288,6 @@ func TestRamp_Press(t *testing.T) {
 }
 
 func TestRamp_Draw(t *testing.T) {
-	rasm.SetScale(1)
-
 	r := drawRig(260, 120)
 	ramp := New()
 
@@ -331,8 +322,6 @@ func TestRamp_Draw(t *testing.T) {
 }
 
 func TestRamp_Measure(t *testing.T) {
-	rasm.SetScale(1)
-
 	u := testRD.Unit()
 	ramp := New()
 	require.Equal(t, rasm.RoleGroup, ramp.Meta.A11yRole)

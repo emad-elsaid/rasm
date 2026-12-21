@@ -62,7 +62,7 @@ func TestRaster_StreamMesh(t *testing.T) {
 	}
 	mi := []uint16{0, 1, 2, 0, 2, 3}
 	clip := [4]float32{10, 10, 30, 30}
-	r.Mesh(mv, mi, 0, 0, &clip, 0, 0)
+	r.Mesh(mv, mi, nil, 0, &clip, 0, 0)
 	require.NoError(t, r.EndFrame())
 	r.DetachSink()
 

@@ -14,7 +14,7 @@
 // batched by (texture, scissor): a descriptor or scissor is set only when it
 // changes, and contiguous ranges merge into one vkCmdDraw. Config.VertexBytes
 // optionally presizes the mapped vertex buffer. Text uses the same
-// software glyph atlas as the GL backend: gpu.PrepareText lays out the run,
+// software glyph atlas as the GL backend: gpu.TextResources.PrepareText lays out the run,
 // its coverage mask is uploaded as a premultiplied texture and drawn as a
 // snapped textured quad. Config.NoText disables the text path.
 //

@@ -107,7 +107,7 @@ func (d *demo) buildPages() ([]string, *tabsw.Tabs) {
 }
 
 func (d *demo) overviewHeader() rasm.Widget {
-	d.themeName = label.New("theme "+rasm.ThemeName(), label.Opt{Fixed: true, Muted: true})
+	d.themeName = label.New("theme "+d.app.Ctx.ThemeName(), label.Opt{Fixed: true, Muted: true})
 
 	return box.New(
 		box.Opt{Spacing: new(6), Padding: 12},

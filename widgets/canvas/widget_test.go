@@ -102,9 +102,6 @@ func TestCitemSame(t *testing.T) {
 func TestCanvasFind(t *testing.T) {
 	rd := rasm.NewRenderer()
 
-	rasm.SetScale(1)
-	rasm.MeasureReset()
-
 	c := New(Opt{})
 
 	require.Equal(t, 10*rasm.Unit(), func() int {
@@ -143,9 +140,6 @@ func TestCanvasFind(t *testing.T) {
 }
 
 func TestCanvas_Hit(t *testing.T) {
-	rasm.SetScale(1)
-	rasm.MeasureReset()
-
 	c := New(Opt{})
 	c.SetEvents(true)
 
@@ -181,9 +175,6 @@ func TestPixmapFromRGBA(t *testing.T) {
 }
 
 func TestCanvas_Delete(t *testing.T) {
-	rasm.SetScale(1)
-	rasm.MeasureReset()
-
 	c := New(Opt{})
 	c.SetItem(&Item{ID: 1, Type: ItemRect, Coords: []float32{0, 0, 10, 10}})
 	c.SetItem(&Item{ID: 2, Type: ItemRect, Coords: []float32{0, 0, 10, 10}})

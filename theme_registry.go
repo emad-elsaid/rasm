@@ -3,25 +3,16 @@
 package rasm
 
 import (
-	"strings"
 	"sync"
 
 	"github.com/emad-elsaid/rasm/internal/themeregistry"
 )
-
-// shared: package-level theme operations follow the process-wide active preset.
-var defaultThemes = &ThemeRegistry{onRegister: func(d *themeDef) {
-	if active := activeThemeDef(); active != nil && strings.EqualFold(active.name, d.name) {
-		applyThemeDef(d)
-	}
-}}
 
 // ThemeRegistry holds an independent set of named themes; the zero value is empty.
 type ThemeRegistry struct {
 	mu             sync.Mutex
 	defs           themeregistry.Registry[*themeDef]
 	added, ignored int
-	onRegister     func(*themeDef)
 }
 
 // NewThemeRegistry creates an empty registry for application-local themes.

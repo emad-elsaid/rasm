@@ -6,18 +6,17 @@ import (
 	"cmp"
 	"math"
 	"slices"
-	"sync"
 	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
 )
 
-// shared: accessibility hooks locate each tree by its owning context.
-var trees sync.Map
-
 func peek(ctx *rasm.Context) *a11yCtx {
-	v, _ := trees.Load(ctx)
-	a, _ := v.(*a11yCtx)
+	if ctx == nil {
+		return nil
+	}
+
+	a, _ := ctx.A11yState.(*a11yCtx)
 
 	return a
 }
@@ -141,7 +140,7 @@ func SetSubtree(widget rasm.Widget, nodes []rasm.A11yNode) bool {
 		}
 	}
 
-	a11ySubRelease(node)
+	node.ReleaseA11ySubtree()
 
 	if len(nodes) > 0 {
 		sub := &rasm.A11ySub{Nodes: slices.Clone(nodes)}
@@ -154,8 +153,10 @@ func SetSubtree(widget rasm.Widget, nodes []rasm.A11yNode) bool {
 		node.A11ySub = sub
 	}
 
-	if ctx := node.Ctx(); ctx != nil && peek(ctx) != nil {
-		peek(ctx).dirty = true
+	ctx := node.Ctx()
+	if a := peek(ctx); a != nil {
+		a.dirty = true
+
 		ctx.Request()
 	}
 
@@ -259,8 +260,8 @@ func a11yState(ctx *rasm.Context) *a11yCtx {
 	a := peek(ctx)
 	if a == nil {
 		a = &a11yCtx{}
-		trees.Store(ctx, a)
-		ctx.OnFree(func() { trees.Delete(ctx) })
+		ctx.A11yState = a
+		ctx.OnFree(func() { ctx.A11yState = nil })
 	}
 
 	return a
@@ -873,38 +874,7 @@ func a11yTop(n *rasm.Base) *rasm.Base {
 	return n
 }
 
-func a11ySubRelease(holder *rasm.Base) {
-	sub := holder.A11ySub
-	if sub == nil {
-		return
-	}
-
-	for i := range sub.Nodes {
-		if w := sub.Nodes[i].Widget; w != nil && w.A11yHolder == holder {
-			w.A11yHolder = nil
-		}
-	}
-
-	holder.A11ySub = nil
-}
-
 // -- rasm internals ----------------------------------------------------
-
-func a11yNodeFree(n *rasm.Base) {
-	a11ySubRelease(n)
-
-	holder := n.A11yHolder
-	if holder != nil && holder.A11ySub != nil {
-		nodes := holder.A11ySub.Nodes
-		for i := range nodes {
-			if nodes[i].Widget == n {
-				nodes[i].Widget = nil
-			}
-		}
-	}
-
-	n.A11yHolder = nil
-}
 
 func a11yCtxFree(ctx *rasm.Context) {
 	// holders and widgets must not keep a stale holder after the context goes,
@@ -916,7 +886,7 @@ func a11yCtxFree(ctx *rasm.Context) {
 			return
 		}
 
-		a11yNodeFree(n)
+		n.ReleaseA11y()
 
 		for _, k := range n.Kids {
 			walk(k)
@@ -943,17 +913,12 @@ func a11yForget(ctx *rasm.Context, subtree *rasm.Base) {
 	}
 }
 
-func hooks() rasm.A11yHooks {
-	return rasm.A11yHooks{
-		NodeFree: a11yNodeFree,
+// Install reports whether it installed the standard hooks on ctx.
+func Install(ctx *rasm.Context) bool {
+	return ctx.SetA11yHooks(rasm.A11yHooks{
+		NodeFree: (*rasm.Base).ReleaseA11y,
 		CtxFree:  a11yCtxFree,
 		Forget:   a11yForget,
 		Publish:  Publish,
-	}
-}
-
-// Install configures the standard hooks if no hooks are already installed.
-// It reports whether this call installed them.
-func Install() bool {
-	return rasm.SetA11yHooks(hooks())
+	})
 }

@@ -236,7 +236,7 @@ func (d *demo) buildHeader() rasm.Widget {
 	})
 	initial := "Dark"
 
-	if rasm.ThemeIsLight() {
+	if d.app.Ctx.ThemeIsLight() {
 		initial = "Light"
 	}
 

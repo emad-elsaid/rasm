@@ -12,11 +12,13 @@ import (
 )
 
 func TestWidthCache_Measure(t *testing.T) {
+	fonts := NewTextResources()
+
 	t.Run("BudgetPressure", func(t *testing.T) {
 		cache := widthCache{budget: 512}
 
 		for i := range 2000 {
-			s := openSlot("", i%2, float32(12+i%3))
+			s := fonts.openSlot("", i%2, float32(12+i%3))
 			key := runKey{s, strings.Repeat("W", i%32) + strconv.Itoa(i%11)}
 			require.Equal(t, measureRun(s, key.text), cache.measure(key))
 			require.LessOrEqual(t, cache.table.Load().used, cache.budget)
@@ -24,9 +26,7 @@ func TestWidthCache_Measure(t *testing.T) {
 	})
 
 	t.Run("ConcurrentBudgetChanges", func(t *testing.T) {
-		old := gRuns.budget + gWidths.budget
-
-		t.Cleanup(func() { SetTextCacheBudgets(-1, old) })
+		tr := NewTextResources()
 
 		var wg sync.WaitGroup
 
@@ -36,8 +36,8 @@ func TestWidthCache_Measure(t *testing.T) {
 
 				for j := range 500 {
 					text := "Amount " + strconv.Itoa(j%32)
-					w, ok := MeasureText("", 0, size, text)
-					run, drawn := PrepareText("", 0, size, text)
+					w, ok := tr.MeasureText("", 0, size, text)
+					run, drawn := tr.PrepareText("", 0, size, text)
 
 					if !ok || run == nil || w != drawn {
 						t.Errorf("size %v: %q measured %v, drawn %v", size, text, w, drawn)
@@ -49,14 +49,14 @@ func TestWidthCache_Measure(t *testing.T) {
 		}
 
 		for range 100 {
-			SetTextCacheBudgets(-1, 0)
-			SetTextCacheBudgets(-1, 8192)
+			tr.SetTextCacheBudgets(-1, 0)
+			tr.SetTextCacheBudgets(-1, 8192)
 		}
 
 		wg.Wait()
-		SetTextCacheBudgets(-1, 0)
-		MeasureText("", 0, 12, "uncached")
-		require.Nil(t, gWidths.table.Load())
-		require.Empty(t, gRuns.items)
+		tr.SetTextCacheBudgets(-1, 0)
+		tr.MeasureText("", 0, 12, "uncached")
+		require.Nil(t, tr.widths.table.Load())
+		require.Empty(t, tr.runs.items)
 	})
 }

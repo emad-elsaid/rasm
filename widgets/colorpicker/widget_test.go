@@ -17,8 +17,6 @@ import (
 
 func colorRig(t *testing.T) (*rasm.Context, *swatch.Swatch) {
 	t.Helper()
-	rasm.SetScale(1)
-	rasm.MeasureReset()
 
 	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)

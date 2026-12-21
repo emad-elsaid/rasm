@@ -141,24 +141,25 @@ func TestRecorder_Ops(t *testing.T) {
 	t.Run("MeshCapturesTextureIdentityAndUVs", func(t *testing.T) {
 		rec := recording.New()
 		vtx := []gpu.MeshVertex{{X: 0, Y: 0, U: 0, V: 0}, {X: 4, Y: 0, U: 1, V: 0}, {X: 0, Y: 4, U: 0, V: 1}}
-		rec.Sink().Mesh(vtx, []uint32{0, 1, 2}, 7, gpu.MeshNearest, 2, 3)
+		a, b := gpu.NewTexture(1, 1, nil, 0), gpu.NewTexture(1, 1, nil, 0)
+		rec.Sink().Mesh(vtx, []uint32{0, 1, 2}, a, gpu.MeshNearest, 2, 3)
 
 		vtx[1].U = 0.5 // later mutation must not rewrite the trace
-		rec.Sink().Mesh([]gpu.MeshVertex{{U: 0.25}, {U: 0.5}, {U: 0.75}}, []uint32{0, 1, 2}, 8, 0, 0, 0)
+		rec.Sink().Mesh([]gpu.MeshVertex{{U: 0.25}, {U: 0.5}, {U: 0.75}}, []uint32{0, 1, 2}, b, 0, 0, 0)
 
 		ops := rec.Ops()
 		require.Len(t, ops, 2)
 
 		require.Equal(t, recording.Mesh, ops[0].Kind)
 		require.Equal(t, "mesh", ops[0].Kind.String())
-		require.Equal(t, 7, ops[0].MeshTexture)
+		require.Same(t, a, ops[0].MeshTexture)
 		require.Equal(t, gpu.MeshNearest, ops[0].Flags)
 		require.Equal(t, [2]float32{2, 3}, ops[0].MeshOffset)
 		require.Equal(t, float32(1), ops[0].MeshVerts[1].U)
 		require.Equal(t, []uint32{0, 1, 2}, ops[0].MeshIndices)
 
 		require.NotEqual(t, ops[0].MeshVerts[1].U, ops[1].MeshVerts[1].U, "two UV mappings are distinguishable")
-		require.Equal(t, 8, ops[1].MeshTexture)
+		require.Same(t, b, ops[1].MeshTexture)
 
 		ops[0].MeshVerts[0].U = 99
 		require.Equal(t, float32(0), rec.Ops()[0].MeshVerts[0].U, "Ops is a deep copy")

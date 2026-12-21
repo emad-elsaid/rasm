@@ -4,7 +4,6 @@ package gpu
 
 import (
 	"math"
-	"sync/atomic"
 )
 
 // Mesh and Mesh32 determine index width independently of the MeshIndex32 flag.
@@ -20,26 +19,16 @@ type MeshVertex struct {
 	Col  uint32
 }
 
-// texture holds straight-alpha RGBA8 pixels and their upload generation.
-type texture struct {
+// Texture owns straight-alpha RGBA8 pixels. Do not copy or mutate it during rendering.
+type Texture struct {
 	w, h int
 	rgba []byte // nil for a render target
 	gen  uint32
 }
 
-// shared: texture handles cross raster and backend boundaries on the render goroutine.
-var (
-	textures      = make(map[int]*texture)
-	lastTextureID int
-)
-
-func texGet(id int) *texture {
-	return textures[id]
-}
-
 // texCopy copies a w x h block into the texture at x, y, clipped, moving
 // the source along. It reports whether any pixels were copied.
-func texCopy(t *texture, x, y, w, h int, src []byte, pitch int) bool {
+func texCopy(t *Texture, x, y, w, h int, src []byte, pitch int) bool {
 	if t == nil || t.rgba == nil {
 		return false
 	}
@@ -134,36 +123,28 @@ func addSat(a, b int) int {
 	return s
 }
 
-// shared: all backends check the same per-texture allocation policy.
-var textureBudget atomic.Int64
-
-// SetTextureBudget sets the per-texture byte ceiling before rendering; nonpositive restores 1 GiB.
-func SetTextureBudget(bytes int) {
-	textureBudget.Store(int64(bytes))
-}
-
-// TextureBytes returns the RGBA8 byte count or zero for invalid or over-budget sizes.
+// TextureBytes returns the RGBA8 byte count or zero for invalid sizes or allocations over 1 GiB.
 func TextureBytes(w, h int) int {
-	budget := int(textureBudget.Load())
-	if budget <= 0 {
-		budget = 1 << 30
-	}
-
-	if w <= 0 || h <= 0 || w > budget/4/h {
+	if w <= 0 || h <= 0 || w > (1<<30)/4/h {
 		return 0
 	}
 
 	return w * h * 4
 }
 
-// TextureCreate registers straight RGBA8 (nil is transparent, zero pitch means w*4), returning zero on failure.
-func TextureCreate(w, h int, rgba []byte, pitch int) int {
+// NewTexture copies straight RGBA8 pixels, using transparent black for nil and a tight stride for zero pitch.
+func NewTexture(w, h int, rgba []byte, pitch int) *Texture {
+	return NewTextureWithBudget(w, h, rgba, pitch, 0)
+}
+
+// NewTextureWithBudget applies an additional byte limit when budget is positive.
+func NewTextureWithBudget(w, h int, rgba []byte, pitch, budget int) *Texture {
 	n := TextureBytes(w, h)
-	if n == 0 || lastTextureID == maxInt {
-		return 0
+	if n == 0 || budget > 0 && n > budget {
+		return nil
 	}
 
-	t := &texture{w: w, h: h, gen: 1, rgba: make([]byte, n)}
+	t := &Texture{w: w, h: h, gen: 1, rgba: make([]byte, n)}
 	if rgba != nil {
 		if pitch <= 0 {
 			pitch = w * 4
@@ -172,17 +153,11 @@ func TextureCreate(w, h int, rgba []byte, pitch int) int {
 		texCopy(t, 0, 0, w, h, rgba, pitch)
 	}
 
-	lastTextureID++
-
-	textures[lastTextureID] = t
-
-	return lastTextureID
+	return t
 }
 
-// TextureUpdate copies a w x h block into texture tex at x, y (clipped).
-// Returns false for a bad id.
-func TextureUpdate(tex, x, y, w, h int, rgba []byte, pitch int) bool {
-	t := texGet(tex)
+// Update copies a clipped block of pixels at x, y.
+func (t *Texture) Update(x, y, w, h int, rgba []byte, pitch int) bool {
 	if t == nil || t.rgba == nil || rgba == nil {
 		return false // a render target has no CPU copy
 	}
@@ -211,27 +186,24 @@ func TextureUpdate(tex, x, y, w, h int, rgba []byte, pitch int) bool {
 	return true
 }
 
-// TextureFree frees a texture id for good.
-func TextureFree(tex int) {
-	delete(textures, tex)
+// Free releases the pixels and invalidates the texture for all borrowers.
+func (t *Texture) Free() {
+	if t != nil {
+		*t = Texture{}
+	}
 }
 
-// TextureSize reports a live texture's size; ok is false for a bad id.
-func TextureSize(tex int) (w, h int, ok bool) {
-	t := texGet(tex)
-	if t == nil {
+// Size reports a live texture's dimensions.
+func (t *Texture) Size() (w, h int, ok bool) {
+	if t == nil || t.rgba == nil {
 		return 0, 0, false
 	}
 
 	return t.w, t.h, true
 }
 
-// TextureData exposes a CPU texture's straight-alpha RGBA8 bytes and its
-// generation, for sinks that upload textures. The slice is live and
-// read-only; gen changes on every TextureUpdate. ok is false for a bad id
-// or a render target.
-func TextureData(tex int) (w, h int, rgba []byte, gen uint32, ok bool) {
-	t := texGet(tex)
+// Data borrows read-only pixels and their upload generation until the next Update or Free.
+func (t *Texture) Data() (w, h int, rgba []byte, gen uint32, ok bool) {
 	if t == nil || t.rgba == nil {
 		return 0, 0, nil, 0, false
 	}
@@ -241,7 +213,7 @@ func TextureData(tex int) (w, h int, rgba []byte, gen uint32, ok bool) {
 
 // texSample samples the texture at (u, v), clamped to the edge, texel
 // centers at +0.5 like the GPU samplers; out is 0..1 RGBA.
-func texSample(t *texture, u, v float32, nearest bool) (out [4]float32) {
+func texSample(t *Texture, u, v float32, nearest bool) (out [4]float32) {
 	if nearest {
 		x := clampi(int(floorf(u*float32(t.w))), 0, t.w-1)
 		y := clampi(int(floorf(v*float32(t.h))), 0, t.h-1)
@@ -311,7 +283,7 @@ func meshFx(v float32) int64 {
 // meshTriangle fills one triangle: pixel centers inside (top-left rule),
 // clipped to [cx0, cx1) x [cy0, cy1).
 func (r *Raster) meshTriangle(va, vb, vc *MeshVertex, ox, oy float32,
-	t *texture, nearest bool, cx0, cy0, cx1, cy1 int, keep bool,
+	t *Texture, nearest bool, cx0, cy0, cx1, cy1 int, keep bool,
 ) {
 	X := [3]int64{meshFx(va.X + ox), meshFx(vb.X + ox), meshFx(vc.X + ox)}
 	Y := [3]int64{meshFx(va.Y + oy), meshFx(vb.Y + oy), meshFx(vc.Y + oy)}
@@ -375,7 +347,7 @@ func (r *Raster) meshTriangle(va, vb, vc *MeshVertex, ox, oy float32,
 	}
 }
 
-func meshFlatColor(vertex *MeshVertex, t *texture, flatUV, nearest bool, color [4]float32) ([4]float32, [4]float32) {
+func meshFlatColor(vertex *MeshVertex, t *Texture, flatUV, nearest bool, color [4]float32) ([4]float32, [4]float32) {
 	tflat := [4]float32{1, 1, 1, 1} // the texel when uv is constant
 	if flatUV && t != nil {
 		tflat = texSample(t, vertex.U, vertex.V, nearest)
@@ -430,7 +402,7 @@ func meshEdges(xs, ys [3]int64, x0, y0 int) ([3]int64, [3]int64, [3]int64, [3]in
 func meshColor(
 	v [3]*MeshVertex,
 	col [3][4]float32,
-	t *texture,
+	t *Texture,
 	tflat [4]float32,
 	nearest, flatCol, flatUV bool,
 	e0, e1 int64,
@@ -471,7 +443,7 @@ func meshColor(
 // 1/256 px vertex precision, like D3D); anti-aliasing comes from the mesh
 // itself. Clip (x0, y0, x1, y1 in vertex space, also translated) narrows
 // the raster's clip to whole pixels like a scissor rectangle.
-func (r *Raster) Mesh(vtx []MeshVertex, idx []uint16, tex int, flags int, clip *[4]float32, ox, oy float32) {
+func (r *Raster) Mesh(vtx []MeshVertex, idx []uint16, tex *Texture, flags int, clip *[4]float32, ox, oy float32) {
 	if r.sink != nil {
 		r.streamMesh(vtx, idx, tex, flags, clip, ox, oy)
 
@@ -482,7 +454,7 @@ func (r *Raster) Mesh(vtx []MeshVertex, idx []uint16, tex int, flags int, clip *
 }
 
 // Mesh32 is Mesh with uint32 indices.
-func (r *Raster) Mesh32(vtx []MeshVertex, idx []uint32, tex int, flags int, clip *[4]float32, ox, oy float32) {
+func (r *Raster) Mesh32(vtx []MeshVertex, idx []uint32, tex *Texture, flags int, clip *[4]float32, ox, oy float32) {
 	if r.sink != nil {
 		r.streamMesh32(vtx, idx, tex, flags, clip, ox, oy)
 
@@ -496,7 +468,7 @@ func meshIndexed[I uint16 | uint32](
 	r *Raster,
 	vtx []MeshVertex,
 	idx []I,
-	tex int,
+	tex *Texture,
 	flags int,
 	clip *[4]float32,
 	ox, oy float32,
@@ -547,14 +519,9 @@ func (r *Raster) meshClip(clip *[4]float32, ox, oy float32) (cx0, cy0, cx1, cy1 
 	return cx0, cy0, cx1, cy1
 }
 
-func meshTex(tex int) *texture {
-	if tex == 0 {
-		return nil
-	}
-
-	t := texGet(tex)
+func meshTex(t *Texture) *Texture {
 	if t != nil && t.rgba == nil {
-		return nil // a render target: nothing to sample on the CPU
+		return nil
 	}
 
 	return t

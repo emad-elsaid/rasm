@@ -53,7 +53,7 @@ func openTray(t *Tray) (trayDriver, error) {
 
 func (s *statusItem) register(t *Tray) error {
 	activate := func(x, y int32) *dbus.Error {
-		t.enqueue(func() { shellEmit(t, rasm.EvActivate, nil, float64(x), float64(y)) })
+		t.enqueue(func() { t.emit(rasm.EvActivate, nil, float64(x), float64(y)) })
 
 		return nil
 	}
@@ -75,8 +75,10 @@ func (s *statusItem) register(t *Tray) error {
 		return err
 	}
 
+	name := appName(t.session.AppID())
+
 	s.props, err = prop.Export(s.bus, itemPath, prop.Map{itemInterface: {
-		"Category": {Value: "ApplicationStatus"}, "Id": {Value: appName()}, "Title": {Value: appName()},
+		"Category": {Value: "ApplicationStatus"}, "Id": {Value: name}, "Title": {Value: name},
 		"Status": {Value: "Active"}, "WindowId": {Value: int32(0)}, "ItemIsMenu": {Value: false},
 		"Menu": {Value: menuPath}, "IconName": {Value: t.icon}, "IconPixmap": {Value: []pixmap{}},
 		"ToolTip": {Value: tooltip{Title: t.tooltip}},

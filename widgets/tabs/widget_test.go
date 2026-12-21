@@ -36,10 +36,6 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
-func init() {
-	a11y.Install()
-}
-
 func TestTabs_Arrange(t *testing.T) {
 	t.Run("HiddenLoopSleepsAndResumes", func(t *testing.T) {
 		child := labelNode("animated")
@@ -182,11 +178,9 @@ func TestTabs_Measure(t *testing.T) {
 }
 
 func a11yRig() (*rasm.Context, *rasm.Base) {
-	rasm.SetScale(1)
-	rasm.MeasureReset()
-
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := rasm.NewContext(root)
+	a11y.Install(ctx)
 
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}

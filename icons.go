@@ -243,7 +243,7 @@ func TextIconCX(r Rect, label string) float32 {
 
 // TextLabelX returns the left edge of the label after the icon and its padding.
 func TextLabelX(r Rect) int {
-	return r.Xmin + IconSize() + IRound(2*Scale())
+	return r.Xmin + IconSize() + 2
 }
 
 // TextWidthN measures the first n bytes of s, using all of s if n is out of range.

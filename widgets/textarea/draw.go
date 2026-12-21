@@ -11,7 +11,7 @@ func taTextF(rd *rasm.Renderer, x, baseline float32, s string, c [4]float32) {
 		return
 	}
 
-	rd.R.SetFont(rd.FontFamily(), int(rasm.TextMode()))
+	rd.R.SetFont(rd.FontFamily(), int(rd.TextMode()))
 
 	px := rasm.FloorF(x + 0.5)
 	py := rasm.FloorF(baseline + 0.5)

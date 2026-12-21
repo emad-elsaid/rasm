@@ -40,6 +40,7 @@ type Callbacks struct {
 // Tray holds the icon, tooltip and menu for one tray item.
 type Tray struct {
 	mu      sync.Mutex
+	session *Session
 	owner   rasm.Host
 	driver  trayDriver
 	closed  bool
@@ -55,16 +56,14 @@ type trayDriver interface {
 	close()
 }
 
-// shared: guards process-wide desktop preferences and callbacks.
-var shellMu sync.Mutex
-
-// shared: applications have one desktop identity and recent-file list.
-var shellState = struct {
+// Session owns an application's desktop identity, tray callbacks and history; its zero value is ready to use.
+type Session struct {
+	mu          sync.Mutex
 	appID       string
 	cb          Callbacks
 	recent      []string
 	recentLimit int
-}{recentLimit: MaxRecentFiles}
+}
 
 // Features reports available desktop transports, independently of in-memory history.
 func Features() int {
@@ -72,60 +71,51 @@ func Features() int {
 }
 
 // SetAppID sets the application ID, ignoring empty strings.
-func SetAppID(id string) {
+func (s *Session) SetAppID(id string) {
 	if id == "" {
 		return
 	}
 
-	shellMu.Lock()
+	s.mu.Lock()
 
-	shellState.appID = id
-	shellMu.Unlock()
+	s.appID = id
+	s.mu.Unlock()
 }
 
 // AppID returns the application ID or an empty string if unset.
-func AppID() string {
-	shellMu.Lock()
-	defer shellMu.Unlock()
+func (s *Session) AppID() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
-	return shellState.appID
+	return s.appID
 }
 
 // SetCallbacks copies the callbacks or clears them if cb is nil.
-func SetCallbacks(cb *Callbacks) {
-	shellMu.Lock()
-	defer shellMu.Unlock()
+func (s *Session) SetCallbacks(cb *Callbacks) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
 	if cb == nil {
-		shellState.cb = Callbacks{}
+		s.cb = Callbacks{}
 
 		return
 	}
 
-	shellState.cb = *cb
-}
-
-func shellEmit(tray *Tray, kind int, ref any, a, b float64) {
-	shellMu.Lock()
-
-	cb := shellState.cb
-	shellMu.Unlock()
-
-	if cb.Emit != nil {
-		cb.Emit(cb.Data, tray, kind, ref, a, b)
-	}
+	s.cb = *cb
 }
 
 // NewTray registers a desktop item and schedules its callbacks on the owning host.
-func NewTray(owner rasm.Host, icon, tooltip string) (*Tray, error) {
+func (s *Session) NewTray(owner rasm.Host, icon, tooltip string) (*Tray, error) {
 	if owner == nil || !owner.CanSchedule() {
 		return nil, errors.New("tray requires a scheduling host")
 	}
 
-	t := &Tray{owner: owner, icon: icon, tooltip: tooltip}
+	t := &Tray{session: s, owner: owner, icon: icon, tooltip: tooltip}
 
 	driver, err := openTray(t)
 	if err != nil {
+		t.Close()
+
 		return nil, err
 	}
 
@@ -149,6 +139,17 @@ func (t *Tray) Close() {
 
 	if driver != nil {
 		driver.close()
+	}
+}
+
+func (t *Tray) emit(kind int, ref any, a, b float64) {
+	t.session.mu.Lock()
+
+	cb := t.session.cb
+	t.session.mu.Unlock()
+
+	if cb.Emit != nil {
+		cb.Emit(cb.Data, t, kind, ref, a, b)
 	}
 }
 
@@ -185,7 +186,7 @@ func (t *Tray) selectItem(item rasm.MenuItem) {
 		}
 
 		if !t.isClosed() {
-			shellEmit(t, rasm.EvClick, item.Ref, 0, 0)
+			t.emit(rasm.EvClick, item.Ref, 0, 0)
 		}
 	})
 }
@@ -246,12 +247,12 @@ func TraySetMenu(t *Tray, items []rasm.MenuItem) bool {
 }
 
 // Notify returns zero when desktop notifications are unavailable.
-func Notify(title, body, icon string) int {
+func (s *Session) Notify(title, body, icon string) int {
 	if title == "" && body == "" {
 		return 0
 	}
 
-	return notifyDesktop(title, body, icon)
+	return notifyDesktop(s.AppID(), title, body, icon)
 }
 
 // WindowSetProgress clamps progress to [0, 1] and reports whether the host accepted it.
@@ -270,62 +271,68 @@ func WindowSetProgress(win rasm.HostWindow, state int, value float32) bool {
 }
 
 // SetRecentLimit sets the number of paths to retain; nonpositive values keep all paths.
-func SetRecentLimit(limit int) {
-	shellMu.Lock()
+func (s *Session) SetRecentLimit(limit int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
-	shellState.recentLimit = limit
-	if limit > 0 && len(shellState.recent) > limit {
-		shellState.recent = slices.Delete(shellState.recent, limit, len(shellState.recent))
+	if limit <= 0 {
+		limit = -1
 	}
 
-	shellMu.Unlock()
+	s.recentLimit = limit
+	s.trimRecent()
 }
 
 // AddRecent records the path in memory and returns one on successful desktop registration.
-func AddRecent(path string) int {
+func (s *Session) AddRecent(path string) int {
 	if path == "" {
 		return 0
 	}
 
-	remember(path)
+	s.remember(path)
 
-	if addRecentFile(path) {
+	if addRecentFile(s.AppID(), path) {
 		return 1
 	}
 
 	return 0
 }
 
-func remember(path string) {
-	shellMu.Lock()
-	defer shellMu.Unlock()
+// RecentFiles returns a copy of the in-memory recent list, newest first.
+func (s *Session) RecentFiles() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
-	for i, p := range shellState.recent {
-		if p == path {
-			shellState.recent = append(shellState.recent[:i], shellState.recent[i+1:]...)
-
-			break
-		}
-	}
-
-	shellState.recent = slices.Insert(shellState.recent, 0, path)
-	if limit := shellState.recentLimit; limit > 0 && len(shellState.recent) > limit {
-		shellState.recent = slices.Delete(shellState.recent, limit, len(shellState.recent))
-	}
-}
-
-// RecentFiles is a copy of the in-memory recent list, newest first.
-func RecentFiles() []string {
-	shellMu.Lock()
-	defer shellMu.Unlock()
-
-	return append([]string(nil), shellState.recent...)
+	return slices.Clone(s.recent)
 }
 
 // ClearRecentFiles empties the in-memory recent list.
-func ClearRecentFiles() {
-	shellMu.Lock()
+func (s *Session) ClearRecentFiles() {
+	s.mu.Lock()
 
-	shellState.recent = nil
-	shellMu.Unlock()
+	s.recent = nil
+	s.mu.Unlock()
+}
+
+func (s *Session) remember(path string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if i := slices.Index(s.recent, path); i >= 0 {
+		s.recent = slices.Delete(s.recent, i, i+1)
+	}
+
+	s.recent = slices.Insert(s.recent, 0, path)
+	s.trimRecent()
+}
+
+func (s *Session) trimRecent() {
+	limit := s.recentLimit
+	if limit == 0 {
+		limit = MaxRecentFiles
+	}
+
+	if limit > 0 && len(s.recent) > limit {
+		s.recent = slices.Delete(s.recent, limit, len(s.recent))
+	}
 }

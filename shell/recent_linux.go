@@ -35,7 +35,7 @@ func recentPath() string {
 	return filepath.Join(dir, "recently-used.xbel")
 }
 
-func addRecentFile(path string) bool {
+func addRecentFile(appID, path string) bool {
 	name := recentPath()
 	abs, err := filepath.Abs(path)
 
@@ -76,12 +76,12 @@ func addRecentFile(path string) bool {
 		return false
 	}
 
-	recordBookmark(doc.Root(), abs)
+	recordBookmark(doc.Root(), abs, appName(appID))
 
 	return saveRecent(doc, name, before)
 }
 
-func recordBookmark(root *etree.Element, path string) {
+func recordBookmark(root *etree.Element, path, name string) {
 	const ns = "http://www.freedesktop.org/standards/"
 
 	root.CreateAttr("xmlns:bookmark", ns+"desktop-bookmarks")
@@ -107,7 +107,7 @@ func recordBookmark(root *etree.Element, path string) {
 
 	child(meta, "mime:mime-type").CreateAttr("type", kind)
 
-	app := findChild(child(meta, "bookmark:applications"), "bookmark:application", "name", appName())
+	app := findChild(child(meta, "bookmark:applications"), "bookmark:application", "name", name)
 	count, _ := strconv.Atoi(app.SelectAttrValue("count", "0"))
 	app.CreateAttr("count", strconv.Itoa(count+1))
 	app.CreateAttr("modified", now)

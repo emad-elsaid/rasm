@@ -6,7 +6,6 @@ import (
 	"cmp"
 	"iter"
 	"slices"
-	"sync/atomic"
 	"time"
 
 	"github.com/emad-elsaid/rasm/anim"
@@ -141,7 +140,7 @@ type Base struct {
 	Shown                       Rect // where the last layout put it (empty: not shown)
 	Reach                       int  // how far past its rect it and its kids draw
 	NatW, NatH                  int
-	NatGen                      int
+	NatGen                      *LayoutEpoch
 	natScale                    float32
 	layoutScale                 float32
 	layoutHidden                bool
@@ -299,17 +298,12 @@ func (n *Base) Type() string {
 	return n.Meta.Name
 }
 
-// shared: a theme change invalidates cached natural sizes in every tree.
-var gEpoch atomic.Int32
-
-// The first epoch is 1 so a zero NatGen always means stale.
-func init() {
-	gEpoch.Store(1)
-}
-
-// MeasureReset invalidates cached measurements for all widgets.
-func MeasureReset() {
-	gEpoch.Add(1)
+// MeasureReset invalidates all measurements and requests a full layout and redraw.
+func (ctx *Context) MeasureReset() {
+	ctx.measureEpoch = new(LayoutEpoch)
+	ctx.LayoutDirty = true
+	ctx.FullDirty = true
+	ctx.Request()
 }
 
 // Ctx returns the context containing the widget, or nil if detached.
@@ -508,6 +502,10 @@ func nodeDetach(child *Base, next *Context) {
 	child.Parent = nil
 	child.layoutHidden = false
 
+	if ctx != next || next == nil {
+		child.detachA11yLinks(child)
+	}
+
 	if ctx != nil && ctx != next {
 		ctx.stopTreeMotions(child)
 	}
@@ -530,7 +528,7 @@ func (n *Base) Relayout() {
 // Stale invalidates cached measurements for the widget and its ancestors.
 func (n *Base) Stale() {
 	for ; n != nil; n = n.Parent {
-		n.NatGen = 0
+		n.NatGen = nil
 		n.arrange = true
 	}
 }
@@ -541,9 +539,32 @@ func (n *Base) Free() {
 		return
 	}
 
+	var hooks *A11yHooks
+
 	ctx := n.Ctx()
-	if hooks := a11yHooks.Load(); hooks != nil && hooks.NodeFree != nil {
+	if ctx != nil {
+		hooks = ctx.a11yHooks.Load()
+	}
+
+	n.freeTree(ctx, hooks)
+}
+
+// IsWithin reports whether the widget is subtree or one of its descendants.
+func (n *Base) IsWithin(subtree *Base) bool {
+	for ; n != nil; n = n.Parent {
+		if n == subtree {
+			return true
+		}
+	}
+
+	return false
+}
+
+func (n *Base) freeTree(ctx *Context, hooks *A11yHooks) {
+	if hooks != nil {
 		hooks.NodeFree(n)
+	} else {
+		n.ReleaseA11y()
 	}
 
 	if n.Parent != nil {
@@ -588,28 +609,19 @@ func (n *Base) Free() {
 
 	for _, c := range kids {
 		c.Parent = nil // Clear the parent first to skip detach hooks.
-		if !c.Retained {
-			c.Free()
+		if c.Retained {
+			c.detachA11yLinks(c)
 
 			continue
 		}
+
+		c.freeTree(nil, hooks)
 	}
 
 	n.frame = nil
 	if c, ok := n.Widget.(Finalizer); ok {
 		c.Destroy()
 	}
-}
-
-// IsWithin reports whether the widget is subtree or one of its descendants.
-func (n *Base) IsWithin(subtree *Base) bool {
-	for ; n != nil; n = n.Parent {
-		if n == subtree {
-			return true
-		}
-	}
-
-	return false
 }
 
 // ClampD limits v to [lo, hi], leaving a NaN value unchanged.

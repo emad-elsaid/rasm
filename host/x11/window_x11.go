@@ -321,7 +321,7 @@ func initWindow(
 	width, height int,
 ) *Window {
 	scale := displayScale(conn, screen)
-	rasm.SetScale(scale)
+	ctx.SetScale(scale)
 
 	w, h := int(float32(width)*scale), int(float32(height)*scale)
 	if w < 1 {

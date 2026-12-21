@@ -103,7 +103,7 @@ func TestPopover_Press(t *testing.T) {
 		pp.X, pp.Y, pp.W, pp.H = 10, 10, 100, 40
 		pp.Widget.(rasm.Drawer).Draw(testRD)
 
-		bg := rasm.RGBA(rasm.ActiveTheme().MenuBack.Inner)
+		bg := rasm.RGBA(rasm.DefaultTheme().MenuBack.Inner)
 		px := menutest.Pixel(r, pp.X+pp.W/2, pp.Y+pp.H/2)
 		require.InDelta(t, bg[2], float64(px&0xFF)/255, 0.03)
 	})

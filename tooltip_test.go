@@ -10,8 +10,6 @@ import (
 
 func menuRig(t *testing.T) (*Context, *Base) {
 	t.Helper()
-	SetScale(1)
-	MeasureReset()
 
 	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
@@ -60,7 +58,7 @@ func TestTooltipRect(t *testing.T) {
 
 		wrap := max(
 			testRD.LineHeight(),
-			min(tipMaxWidth*settingsNow().scale, float32(ctx.WinW)-testRD.LineHeight()*tipPaddingX),
+			min(tipMaxWidth*ctx.Scale(), float32(ctx.WinW)-testRD.LineHeight()*tipPaddingX),
 		)
 		require.LessOrEqual(t, w, wrap+1)
 
@@ -71,7 +69,7 @@ func TestTooltipRect(t *testing.T) {
 		require.Greater(t, r.W(), 0)
 		require.Greater(t, r.H(), 0)
 
-		mx, my := int(5*settingsNow().scale), int(7*settingsNow().scale)
+		mx, my := int(5*ctx.Scale()), int(7*ctx.Scale())
 		require.GreaterOrEqual(t, r.Xmin, mx)
 		require.GreaterOrEqual(t, r.Ymin, my)
 		require.LessOrEqual(t, r.Xmax, ctx.WinW-mx)

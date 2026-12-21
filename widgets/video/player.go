@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"math"
 	"time"
+	"weak"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
@@ -30,7 +31,8 @@ var ErrUnsupported = errors.New("rasm: unsupported video") // shared: stable err
 type Player struct {
 	movie
 	FrameBudget int // RGBA bytes per decoded frame, set before loading; zero uses 64 MiB.
-	texture     int
+	texture     weak.Pointer[gpu.Texture]
+	texGen      uint32
 	texKey      uint64
 	err         error
 	source      string
@@ -287,9 +289,9 @@ func (v *Player) SetListener(fn func(*Player, int, any), data any) {
 }
 
 // Texture uploads the current frame, reusing a matching texture.
-func (v *Player) Texture(tex, maxW, maxH int) int {
+func (v *Player) Texture(tex *gpu.Texture, maxW, maxH int) *gpu.Texture {
 	if v == nil {
-		return 0
+		return nil
 	}
 
 	v.advance(rasm.Now())
@@ -316,8 +318,8 @@ func (v *Player) Texture(tex, maxW, maxH int) int {
 		w, h = plan.FW, plan.FH
 	}
 
-	if tex != 0 && tex == v.texture && v.texKey == ib.Key {
-		if tw, th, ok := gpu.TextureSize(tex); ok && tw == w && th == h {
+	if tex != nil && tex == v.texture.Value() && v.texKey == ib.Key {
+		if tw, th, _, gen, ok := tex.Data(); ok && tw == w && th == h && gen == v.texGen {
 			return tex
 		}
 	}
@@ -327,14 +329,13 @@ func (v *Player) Texture(tex, maxW, maxH int) int {
 	}
 
 	if !ib.TextureUpdate(0, tex) {
-		if tex > 0 {
-			gpu.TextureFree(tex)
-		}
+		tex.Free()
 
 		tex = ib.Texture(0)
 	}
 
-	v.texture, v.texKey = tex, v.image.Frame.Key
+	v.texture, v.texKey = weak.Make(tex), v.image.Frame.Key
+	_, _, _, v.texGen, _ = tex.Data()
 
 	return tex
 }

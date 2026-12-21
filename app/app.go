@@ -20,11 +20,12 @@ import (
 type Opts struct {
 	DisableVSync bool                                                           // request unpaced rendering for new windows where supported
 	Images       *rasm.ImageCache                                               // caller-owned cache shared by this app's windows
-	Theme        *rasm.Theme                                                    // nil follows the active theme
+	Theme        *rasm.Theme                                                    // nil uses the context default
 	Padding      *int                                                           // root padding in px; nil uses 0.4 units
 	Spacing      *int                                                           // root spacing in px; nil uses 0.3 units
 	Header       rasm.Widget                                                    // a header column above the root
 	A11y         rasm.A11yPublisher                                             // accessibility publisher; nil disables publishing
+	A11yHooks    rasm.A11yHooks                                                 // a complete set replaces the standard hooks
 	NewWindow    func(string, *rasm.Context, int, int) (rasm.HostWindow, error) // success requires a non-nil window
 }
 
@@ -72,15 +73,20 @@ func NewAppWith(title string, size [2]int, o Opts, children ...rasm.Widget) *App
 
 	app := &App{Title: title, Size: size, Opts: o}
 
-	a11y.Install()
-
 	app.Root = column.New(column.Opt{
 		Padding: pad, Spacing: &gap,
 	}, children...)
 	app.Ctx = rasm.NewContext(app.Root)
+
+	app.installA11y(app.Ctx)
 	app.Ctx.SetImageCache(o.Images)
 
-	app.Ctx.Theme = o.Theme
+	if o.Theme != nil {
+		t := *o.Theme
+
+		app.Ctx.Theme = &t
+	}
+
 	app.Ctx.NewWindow = app.newWindow
 	app.Ctx.A11y = o.A11y
 	menu.Bind(app.Ctx)
@@ -363,9 +369,16 @@ func (a *App) renderFrame(w, h int, full bool) (*gpu.Raster, int, error) {
 	return a.Raster, regions, err
 }
 
+func (a *App) installA11y(ctx *rasm.Context) {
+	if !ctx.SetA11yHooks(a.Opts.A11yHooks) {
+		a11y.Install(ctx)
+	}
+}
+
 func (a *App) newWindow(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
-	if ctx != nil {
+	if ctx != nil && ctx != a.Ctx {
 		ctx.InheritResources(a.Ctx)
+		a.installA11y(ctx)
 	}
 
 	newWindow := a.Opts.NewWindow

@@ -131,7 +131,8 @@ func New(hwnd uintptr) (*Backend, error) {
 		BeginFrameFunc: b.begin, EndFrameFunc: b.end, SampleFunc: b.sample,
 		ScissorFunc: b.batch.Scissor, ClearRectFunc: b.batch.Clear, BorrowTriangles: true,
 		TrianglesFunc: b.batch.Triangles, LinesFunc: b.batch.Lines, PointsFunc: b.batch.Points,
-		FontFunc: b.batch.SetFont, TextFunc: b.text, ImageFunc: b.image, MeshFunc: b.mesh,
+		SetTextResourcesFunc: b.batch.SetTextResources,
+		FontFunc:             b.batch.SetFont, TextFunc: b.text, ImageFunc: b.image, MeshFunc: b.mesh,
 	}
 	b.targets.Bind(&b.sink, &b.batch, &Device{b}, b.limit, false, b.newSurface)
 

@@ -271,7 +271,7 @@ func run(timeout time.Duration, dump string) int {
 
 func (s *scene) checkPixels(win rasm.HostWindow) bool {
 	r := win.Raster()
-	theme := rasm.ActiveTheme()
+	theme := win.Renderer().ThemeSnapshot()
 	rad := s.radios[0]
 	dotX := rad.X + rad.H/2 - int((float32(rad.H)-2*rasm.Px())/6)
 	dotY := rad.Y + rad.H/2

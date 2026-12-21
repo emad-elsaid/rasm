@@ -1,27 +1,20 @@
 # Theming
 
-Contexts follow the process theme while `ctx.Theme` is nil. Use
-`ctx.ThemeSnapshot()` to read the effective theme. Theme and scale setters
-invalidate measurements and request a redraw.
+Each context owns its theme, scale, and text settings. Use `ctx.ThemeSnapshot()`
+to read the current palette. Changing the theme or scale requests layout
+and a redraw for that window.
 
 ## Theme presets
 
 ```go
-if err := rasm.SetTheme("dark"); err != nil {
-	log.Fatal(err)
-}
-if err := rasm.SetTheme("light"); err != nil {
-	log.Fatal(err)
-}
-if err := rasm.SetTheme("Blender Dark"); err != nil {
-	log.Fatal(err)
+if !ctx.SetTheme("light") {
+	log.Fatal("unknown theme")
 }
 ```
 
-Check the error from `rasm.SetTheme` before assuming the theme changed.
-Use `errors.Is(err, rasm.ErrUnknownTheme)` to detect an unknown name,
-which leaves the current theme in place. The function accepts registered
-names and matches built-in names without regard to case. Built-in names
+`rasm.NewContext` reads `RASM_THEME` and defaults to dark.
+`ctx.SetTheme` returns `false` for an unknown name and keeps the current
+theme. It matches built-in names without regard to case. Built-in names
 include `dark`, `default`, `light`, and Blender-prefixed versions such as
 `Blender Dark` and `blender_light`.
 
@@ -34,29 +27,27 @@ window's theme when it changes. A fixed `Color` overrides this behavior.
 Inspect a theme when you need a color:
 
 ```go
-th := ctx.ThemeSnapshot() // the local override or the active process theme
+th := ctx.ThemeSnapshot()
 bg := th.RegionBg
 text := th.Text
 accent := th.PanelHeader
 ```
 
-## Context-local theme and scale
+## Custom themes
 
 ```go
-if !ctx.SetTheme("light") {
+registry := rasm.NewThemeRegistry()
+if err := registry.LoadFile("themes.json"); err != nil {
+	log.Fatal(err)
+}
+if !registry.Apply(ctx, "Studio") {
 	log.Fatal("unknown theme")
 }
-ctx.SetScale(1.25)    // this context; clamped to 0.5..4
 ```
 
-`ctx.SetTheme` returns a `bool` rather than an `error`. It returns `true` when
-it finds and applies the theme, or `false` for a nil context or unknown name.
-It accepts `dark`, `light`, or a registered theme name. Unlike `rasm.SetTheme`,
-it doesn't resolve `default` or Blender-prefixed aliases.
-
-A successful call pins the theme to that context, so later global changes
-don't affect it. Use `registry.Apply(ctx, name)` to pin a registered theme
-with its font and shadow overrides. Global `rasm.SetTheme` applies to unpinned contexts.
+`Apply` copies the palette and selects its font and shadow settings.
+After reloading the file, call `Apply` again for each window you want to update.
+Use `ctx.ThemeColor` and `ctx.ThemeNum` to read custom keys.
 
 ## Colors
 
@@ -78,10 +69,10 @@ text, and the node editor. Treat the theme as read-only while drawing.
 ## Scale and units
 
 ```go
-rasm.SetScale(1.0) // 0.5 .. 4
-unit := rasm.Unit()
-pad := rasm.Pad()
-px := rasm.Px()
+ctx.SetScale(1.0) // 0.5 .. 4
+unit := ctx.Unit()
+pad := ctx.Pad()
+px := ctx.Px()
 ```
 
 `Unit` is Blender's widget unit at the current DPI and scale. Most sizes in
@@ -96,24 +87,23 @@ depends on the font. The Text tab in `go run ./cmd/showcase -tab 13` has live
 switches and separate fixed samples with each setting off and on.
 
 ```go
-rasm.SetTextMode(rasm.DefaultTextMode | gpu.TextHint)
-rasm.SetTextMode(rasm.TextMode() | gpu.TextLCD)
+ctx.SetTextMode(rasm.DefaultTextMode | gpu.TextHint)
+ctx.SetTextMode(ctx.TextMode() | gpu.TextLCD)
 ```
 
-`rasm.SetTextMode` applies process-wide. Use `0` for fractional grayscale,
+Use `0` for fractional grayscale,
 `gpu.TextWholeAdvances` to round spacing, `gpu.TextLinearCoverage` to skip
 gamma correction, or `gpu.TextSnap` to align origins. Enable `gpu.TextLCD`
 for horizontal filtering of red, green, and blue subpixels.
 Alpha-preserving surfaces use grayscale automatically.
-When changing modes at runtime, request a relayout
-and repaint of the window.
+Changing modes requests layout and a redraw.
 
 ```go
-rasm.SetFont("Inter")
-rasm.SetFontSize(11)
+ctx.SetFont("Inter")
+ctx.SetFontSize(11)
 
-family := rasm.FontFamily()
-points := rasm.FontSizePoints()
+family := ctx.FontFamily()
+points := ctx.FontSizePoints()
 ```
 
 An empty family uses the built-in default. Font lookup falls back through the
@@ -226,17 +216,17 @@ go test -tags noanim ./...
 Dark enables text shadows by default. Light suppresses them with
 `Theme.NoTextShadow`. A custom theme can set `"shadow": true` or
 `"shadow": false` explicitly. Use `rd.TextShadow()` to check a renderer's
-effective setting and `rasm.TextShadow()` for the process theme.
+effective setting and `ctx.TextShadow()` for the context.
 
 To enable shadows on the active light preset, call `SetTextShadow` after
 selecting it. Selecting the preset again restores its default.
 
 ```go
-rasm.SetTextShadow(true)
-rasm.SetTextShadowStyle(1)
+ctx.SetTextShadow(true)
+ctx.SetTextShadowStyle(1)
 ```
 
-`SetTextShadowStyle` sets the style for new renderers: `0` disables shadows,
+`SetTextShadowStyle` sets the style for subsequent frames: `0` disables shadows,
 `1` is for widgets and `3` for titles. The GL and Vulkan presenters reuse
 the software raster's glyph coverage masks through a per-glyph atlas with a
 whole-run fallback. The software raster remains the exact pixel reference.

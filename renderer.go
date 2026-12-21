@@ -16,6 +16,7 @@ type Renderer struct {
 	Ctx      *Context // the context drawing, for image waiters
 	Theme    *Theme   // this context's theme
 	painting *Base
+	epoch    *LayoutEpoch
 	icons    icons.Cache
 
 	Clip [4]int // current clip (x0, y0, x1, y1)
@@ -26,6 +27,7 @@ type Renderer struct {
 	Underline    int     // byte start to underline, -1 none
 	UnderlineEnd int     // byte end to underline
 
+	text        *gpu.TextResources
 	measureText func(string, int, float32, string) (float32, bool)
 
 	stack      [][4]int
@@ -38,7 +40,11 @@ type Renderer struct {
 // NewRenderer is a renderer with no raster: measuring needs the text
 // state but no pixels.
 func NewRenderer() *Renderer {
-	return &Renderer{TextScale: 1, Shadow: TextShadowStyle(), Underline: -1, UnderlineEnd: -1, Theme: ActiveTheme()}
+	return rendererWithTheme(DefaultTheme())
+}
+
+func rendererWithTheme(t *Theme) *Renderer {
+	return &Renderer{TextScale: 1, Shadow: 1, Underline: -1, UnderlineEnd: -1, Theme: t}
 }
 
 // RendererOf is the renderer a node draws and measures with: its context's,
@@ -60,6 +66,7 @@ func RendererOf(widget Widget) *Renderer {
 			// Pointer and keyboard handlers need the same metrics as the last layout.
 			local := *ctx.RD
 
+			local.text = ctx.RD.TextResources()
 			local.stack = slices.Clone(ctx.RD.stack)
 			local.frameStack = nil
 			local.ViewScale = n.layoutScale
@@ -88,7 +95,8 @@ func (rd *Renderer) BeginFrame(r *gpu.Raster, w, h int) {
 	rd.R = r
 
 	if r != nil {
-		r.SetFont(rd.FontFamily(), textFlags(false))
+		r.SetTextResources(rd.TextResources())
+		r.SetFont(rd.FontFamily(), rd.textFlags(false))
 	}
 
 	rd.measureText = r.MeasureTextFunc()
@@ -177,30 +185,28 @@ func (rd *Renderer) FontSize() float32 {
 		ts = 1
 	}
 
-	points := FontSizePoints()
-	if text := rd.Ctx.themeText(); text != nil && text.fontSize > 0 {
-		points = ClampF(text.fontSize, 6, 48)
-	}
+	points := rd.Ctx.FontSizePoints()
 
 	return FloorF(points*rd.Scale()*ts + 0.5)
 }
 
 // FontFamily returns the context's selected family or the shared default.
 func (rd *Renderer) FontFamily() string {
-	if text := rd.Ctx.themeText(); text != nil && text.fontSet {
-		return text.fontFamily
-	}
+	return rd.Ctx.FontFamily()
+}
 
-	return FontFamily()
+// TextMode returns the text rendering flags used for measurement and drawing.
+func (rd *Renderer) TextMode() gpu.TextMode {
+	return rd.Ctx.TextMode()
 }
 
 // TextShadow reports whether this context's text uses shadows.
 func (rd *Renderer) TextShadow() bool {
-	if text := rd.Ctx.themeText(); text != nil && text.shadow >= 0 {
-		return text.shadow != 0
+	if rd.Ctx != nil {
+		return rd.Ctx.TextShadow()
 	}
 
-	return textShadowFor(rd.ThemeSnapshot())
+	return !rd.ThemeSnapshot().NoTextShadow
 }
 
 // LineHeight returns the line spacing in pixels.
@@ -213,24 +219,39 @@ func (rd *Renderer) TextBaseline(r Rect) float32 {
 	return float32(r.Ymin) + float32(r.H())*0.5 + rd.FontSize()*0.36
 }
 
-// TextWidth returns the width in pixels, using an estimate if measurement fails.
-func (rd *Renderer) TextWidth(s string, bold bool) float32 {
-	family, flags, size := rd.FontFamily(), textFlags(bold), rd.FontSize()
-
-	var (
-		w  float32
-		ok bool
-	)
-
-	switch {
-	case rd.measureText != nil:
-		w, ok = rd.measureText(family, flags, size, s)
-	case rd.R != nil:
-		w, ok = rd.R.MeasureText(family, flags, size, s)
-	default:
-		w, ok = gpu.MeasureText(family, flags, size, s)
+// TextResources returns the renderer's font registry and caches, private by default.
+func (rd *Renderer) TextResources() *gpu.TextResources {
+	if rd.text == nil {
+		rd.text = gpu.NewTextResources()
 	}
 
+	return rd.text
+}
+
+// SetTextResources shares fonts and caches across renderers; nil selects a new private owner.
+func (rd *Renderer) SetTextResources(text *gpu.TextResources) {
+	rd.text = text
+	if rd.R != nil {
+		rd.R.SetTextResources(rd.TextResources())
+	}
+}
+
+// MeasureText uses backend metrics when available, otherwise the renderer's fonts.
+func (rd *Renderer) MeasureText(family string, flags int, size float32, s string) (float32, bool) {
+	if rd.measureText != nil {
+		return rd.measureText(family, flags, size, s)
+	}
+
+	if rd.R != nil {
+		return rd.R.MeasureText(family, flags, size, s)
+	}
+
+	return rd.TextResources().MeasureText(family, flags, size, s)
+}
+
+// TextWidth returns the width in pixels, using an estimate if measurement fails.
+func (rd *Renderer) TextWidth(s string, bold bool) float32 {
+	w, ok := rd.MeasureText(rd.FontFamily(), rd.textFlags(bold), rd.FontSize(), s)
 	if !ok {
 		return float32(len(s)) * rd.FontSize() * 0.55
 	}
@@ -297,7 +318,7 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 
 // TextOut draws the shadow and text at whole-pixel coordinates without fitting to a box.
 func (rd *Renderer) TextOut(x, baseline float32, s string, color [4]uint8, bold bool) {
-	family, flags := rd.FontFamily(), textFlags(bold)
+	family, flags := rd.FontFamily(), rd.textFlags(bold)
 	px := FloorF(x + 0.5)
 	py := FloorF(baseline + 0.5)
 	c := RGBA(color)

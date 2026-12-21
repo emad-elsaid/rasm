@@ -152,7 +152,7 @@ func taReindex(rd *rasm.Renderer, n *Textarea) {
 
 	t.wrappedPx = wrap
 	t.wrappedH = n.H
-	t.wrappedMode = rasm.TextMode()
+	t.wrappedMode = rd.TextMode()
 	t.nlines = taSplit(rd, t, wrap, true)
 
 	if wrap > 0 && n.H > 0 && t.nlines > visibleLines(n) {
@@ -166,7 +166,7 @@ func taSync(rd *rasm.Renderer, n *Textarea) *textareaData {
 	t := &n.textareaData
 	wrap := taWrapPx(n, n.W)
 
-	if wrap != t.wrappedPx || (wrap > 0 && (t.wrappedH != n.H || t.wrappedMode != rasm.TextMode())) {
+	if wrap != t.wrappedPx || (wrap > 0 && (t.wrappedH != n.H || t.wrappedMode != rd.TextMode())) {
 		taReindex(rd, n)
 	}
 

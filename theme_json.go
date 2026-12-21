@@ -127,11 +127,10 @@ func themeDefFromJSON(v *orderedjson.Value, index int, ignored *int) (*themeDef,
 
 	if fam := v.Get("font.family"); fam != nil && fam.Kind == orderedjson.String {
 		d.fontFamily = fam.Str
-		d.fontSet = true
 	}
 
 	if size := v.Get("font.size"); size != nil && size.Kind == orderedjson.Number && size.Num > 0 {
-		d.fontSize = float32(size.Num)
+		d.fontSize = ClampF(float32(size.Num), 6, 48)
 	}
 
 	if shadow := v.Get("shadow"); shadow != nil && shadow.Kind == orderedjson.Bool {
@@ -154,11 +153,6 @@ func themeDefFromJSON(v *orderedjson.Value, index int, ignored *int) (*themeDef,
 	return d, nil
 }
 
-// ThemeLoadJSON registers themes from JSON without adding any on error.
-func ThemeLoadJSON(data []byte) error {
-	return defaultThemes.LoadJSON(data)
-}
-
 // LoadJSON registers themes in file order, leaving existing definitions intact on error.
 func (r *ThemeRegistry) LoadJSON(data []byte) error {
 	var ignored int
@@ -175,12 +169,6 @@ func (r *ThemeRegistry) LoadJSON(data []byte) error {
 	}
 
 	r.mu.Unlock()
-
-	if r.onRegister != nil {
-		for _, d := range parsed {
-			r.onRegister(d)
-		}
-	}
 
 	return err
 }
@@ -225,11 +213,6 @@ func parseThemes(data []byte, ignored *int) ([]*themeDef, error) {
 	}
 
 	return parsed, nil
-}
-
-// ThemeLoadFile checks the file size before reading and bounds the read itself.
-func ThemeLoadFile(path string) error {
-	return defaultThemes.LoadFile(path)
 }
 
 // LoadFile reads a bounded JSON theme file into this registry.

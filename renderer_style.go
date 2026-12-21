@@ -4,7 +4,7 @@
 
 package rasm
 
-// Scale returns the local view scale, falling back to the context or process scale.
+// Scale returns the local view scale, falling back to the context scale or one.
 func (rd *Renderer) Scale() float32 {
 	if rd != nil && rd.ViewScale > 0 {
 		return rd.ViewScale
@@ -14,7 +14,7 @@ func (rd *Renderer) Scale() float32 {
 		return rd.Ctx.Scale()
 	}
 
-	return Scale()
+	return 1
 }
 
 // Unit is the renderer-context equivalent of Unit.
@@ -69,5 +69,5 @@ func (rd *Renderer) ThemeSnapshot() *Theme {
 		return rd.Theme
 	}
 
-	return ActiveTheme()
+	return DefaultTheme()
 }

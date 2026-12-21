@@ -62,12 +62,13 @@ func (s *SoftwareBackend) Sink() Sink {
 			s.stats.Scissors++
 			s.Target.SetClip(x, y, w, h)
 		},
-		TrianglesFunc:   s.drawTriangles,
-		BorrowTriangles: true,
-		LinesFunc:       s.drawLines,
-		PointsFunc:      s.drawPoints,
-		TextFunc:        s.drawText,
-		MeshFunc:        s.drawMesh,
+		TrianglesFunc:        s.drawTriangles,
+		BorrowTriangles:      true,
+		LinesFunc:            s.drawLines,
+		PointsFunc:           s.drawPoints,
+		TextFunc:             s.drawText,
+		MeshFunc:             s.drawMesh,
+		SetTextResourcesFunc: s.setTextResources,
 		FontFunc: func(family string, flags int) {
 			if s.Target != nil {
 				s.Target.SetFont(family, flags)
@@ -93,6 +94,12 @@ func (s *SoftwareBackend) Sink() Sink {
 	}
 
 	return s.sink
+}
+
+func (s *SoftwareBackend) setTextResources(text *TextResources) {
+	if s.Target != nil {
+		s.Target.SetTextResources(text)
+	}
 }
 
 func (s *SoftwareBackend) clearRect(x, y, w, h int, rgba [4]float32) {
@@ -138,7 +145,7 @@ func (s *SoftwareBackend) drawText(x, y float32, text string, size float32, rgba
 	s.Target.DrawText(x, y, text, size, rgba)
 }
 
-func (s *SoftwareBackend) drawMesh(vtx []MeshVertex, idx []uint32, tex int, flags int, ox, oy float32) {
+func (s *SoftwareBackend) drawMesh(vtx []MeshVertex, idx []uint32, tex *Texture, flags int, ox, oy float32) {
 	if s.Target == nil {
 		return
 	}

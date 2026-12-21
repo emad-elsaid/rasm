@@ -16,7 +16,7 @@ type Sink interface {
 	MeasureText(family string, flags int, size float32, text string) (float32, bool)
 	Image(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int)
 	Text(x, y float32, text string, size float32, rgba [4]float32)
-	Mesh(vtx []MeshVertex, idx []uint32, tex int, flags int, ox, oy float32)
+	Mesh(vtx []MeshVertex, idx []uint32, tex *Texture, flags int, ox, oy float32)
 	EndFrame() error
 }
 
@@ -24,26 +24,38 @@ type alphaSink interface {
 	SetAlpha(bool)
 }
 
+type textResourceSink interface {
+	SetTextResources(*TextResources)
+}
+
 // FuncSink adapts callbacks to Sink, using no-ops for unsupported operations.
 type FuncSink struct {
-	Device          Device
-	DrawTargetFunc  func([4]float32, Target, float32) error
-	BeginFrameFunc  func(viewportW, viewportH int)
-	ScissorFunc     func(x, y, w, h int)
-	ClearRectFunc   func(x, y, w, h int, rgba [4]float32)
-	TrianglesFunc   func(coords [][2]float32, colors [][4]float32)
-	LinesFunc       func(coords [][2]float32, colors [][4]float32)
-	PointsFunc      func(coords [][2]float32, colors [][4]float32, size float32)
-	FontFunc        func(family string, flags int)
-	MeasureTextFunc func(family string, flags int, size float32, text string) (float32, bool)
-	ImageFunc       func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int)
-	TextFunc        func(x, y float32, text string, size float32, rgba [4]float32)
-	MeshFunc        func(vtx []MeshVertex, idx []uint32, tex int, flags int, ox, oy float32)
-	EndFrameFunc    func() error
-	SampleFunc      func(x, y int) (uint32, bool)
-	SetAlphaFunc    func(bool)
+	Device               Device
+	DrawTargetFunc       func([4]float32, Target, float32) error
+	BeginFrameFunc       func(viewportW, viewportH int)
+	ScissorFunc          func(x, y, w, h int)
+	ClearRectFunc        func(x, y, w, h int, rgba [4]float32)
+	TrianglesFunc        func(coords [][2]float32, colors [][4]float32)
+	LinesFunc            func(coords [][2]float32, colors [][4]float32)
+	PointsFunc           func(coords [][2]float32, colors [][4]float32, size float32)
+	SetTextResourcesFunc func(*TextResources)
+	FontFunc             func(family string, flags int)
+	MeasureTextFunc      func(family string, flags int, size float32, text string) (float32, bool)
+	ImageFunc            func(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int)
+	TextFunc             func(x, y float32, text string, size float32, rgba [4]float32)
+	MeshFunc             func(vtx []MeshVertex, idx []uint32, tex *Texture, flags int, ox, oy float32)
+	EndFrameFunc         func() error
+	SampleFunc           func(x, y int) (uint32, bool)
+	SetAlphaFunc         func(bool)
 	// BorrowTriangles permits reusing generated vertex slices as soon as TrianglesFunc returns.
 	BorrowTriangles bool
+}
+
+// SetTextResources binds the font registry used for measurement and drawing.
+func (s *FuncSink) SetTextResources(text *TextResources) {
+	if s != nil && s.SetTextResourcesFunc != nil {
+		s.SetTextResourcesFunc(text)
+	}
 }
 
 // SetAlpha forwards an alpha mode change.
@@ -126,7 +138,7 @@ func (s *FuncSink) Text(x, y float32, text string, size float32, c [4]float32) {
 }
 
 // Mesh forwards an indexed mesh draw.
-func (s *FuncSink) Mesh(v []MeshVertex, i []uint32, tex, flags int, ox, oy float32) {
+func (s *FuncSink) Mesh(v []MeshVertex, i []uint32, tex *Texture, flags int, ox, oy float32) {
 	if s != nil && s.MeshFunc != nil {
 		s.MeshFunc(v, i, tex, flags, ox, oy)
 	}

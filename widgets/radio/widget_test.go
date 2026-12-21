@@ -13,8 +13,6 @@ import (
 var testRD = rasm.NewRenderer()
 
 func TestRadio_Press(t *testing.T) {
-	rasm.SetScale(1)
-
 	r := New()
 
 	r.Label = "Pick"

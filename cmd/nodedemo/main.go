@@ -116,7 +116,7 @@ func main() {
 
 	W, H := win.GetSize()
 	fmt.Printf("window=0x%x raster=%dx%d scale=%.2f unit=%d\n",
-		win.Handle(), W, H, rasm.Scale(), rasm.Unit())
+		win.Handle(), W, H, win.Renderer().Scale(), win.Renderer().Unit())
 
 	r := win.Raster()
 
@@ -228,7 +228,7 @@ func checkGraph(editor *nodeeditor.NodeEditor) {
 }
 
 func checkNodes(editor *nodeeditor.NodeEditor, value, math, rgb *graphnode.GraphNode, r *gpu.Raster) {
-	theme := rasm.ActiveTheme()
+	theme := editor.Ctx().ThemeSnapshot()
 	// every node header carries its class color.
 	headers := true
 
@@ -303,7 +303,7 @@ func checkLink(editor *nodeeditor.NodeEditor, value, math *graphnode.GraphNode, 
 }
 
 func checkCanvas(editor *nodeeditor.NodeEditor, value *graphnode.GraphNode, r *gpu.Raster, width, height int) {
-	theme := rasm.ActiveTheme()
+	theme := editor.Ctx().ThemeSnapshot()
 	// the grid background away from every node.
 	bgOK := 0
 

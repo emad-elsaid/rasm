@@ -13,22 +13,19 @@ import (
 )
 
 func TestRunGet(t *testing.T) {
+	fonts := NewTextResources()
+
 	t.Run("UncachedSlot", func(t *testing.T) {
-		slot := *openSlot("", 0, 16)
+		slot := *fonts.openSlot("", 0, 16)
 		require.NotSame(t, runGet(&slot, "abc"), runGet(&slot, "abc"))
 	})
 
-	old, widthBudget := gRuns, gWidths.budget
+	tr := NewTextResources()
 
-	gRuns = newTextCache[runKey, *TextRun](1024)
+	tr.runs.budget = 1024
 
-	t.Cleanup(func() {
-		gRuns = old
-		gWidths.budget = widthBudget
-	})
-
-	s := openSlot("", 0, 64)
-	gen := TextGeneration()
+	s := tr.openSlot("", 0, 64)
+	gen := tr.TextGeneration()
 	first := runGet(s, "a")
 	second := runGet(s, "b")
 	require.Same(t, first, runGet(s, "a"))
@@ -37,11 +34,12 @@ func TestRunGet(t *testing.T) {
 	require.Same(t, first, runGet(s, "a"))
 	require.NotSame(t, second, runGet(s, "b"))
 
-	large := mustPrepare(t, "a", 64)
+	large, _ := tr.PrepareText("", 0, 64, "a")
+	require.NotNil(t, large)
 	require.NotSame(t, large, runGet(s, "a"))
-	SetTextCacheBudgets(-1, 0)
+	tr.SetTextCacheBudgets(-1, 0)
 	require.NotSame(t, runGet(s, "a"), runGet(s, "a"))
-	require.Equal(t, gen, TextGeneration())
+	require.Same(t, gen, tr.TextGeneration())
 }
 
 func TestAsksEmoji(t *testing.T) {
@@ -81,8 +79,10 @@ func TestUtf8Next(t *testing.T) {
 }
 
 func TestKernAdvance(t *testing.T) {
+	fonts := NewTextResources()
+
 	t.Run("KerningUsesLegacyKernOnly", func(t *testing.T) {
-		s := fontGet("", 0, 16)
+		s := fonts.fontGet("", 0, 16)
 		require.NotNil(t, s)
 		require.False(t, s.primary.kern, "the embedded Inter has no kern table")
 		require.Zero(t, kernAdvance(s.primary, 'A', 'V'), "no legacy kern table, no kerning")
@@ -110,9 +110,9 @@ func TestKernAdvance(t *testing.T) {
 		}
 
 		src := &fontSource{path: path}
-		require.NotNil(t, sourceFont(src))
+		require.NotNil(t, fonts.sourceFont(src))
 
-		f := sourceFace(src, 13, 0)
+		f := fonts.sourceFace(src, 13, 0)
 		require.NotNil(t, f)
 		require.True(t, f.kern)
 

@@ -6,9 +6,80 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"golang.org/x/image/font/gofont/goregular"
 )
 
 func TestCommandBuffer_Replay(t *testing.T) {
+	t.Run("standalone buffers replace previous fonts", func(t *testing.T) {
+		target := NewRaster(80, 30)
+		backend := NewSoftwareBackend(target)
+		prior := NewCommandBuffer()
+		fonts := NewTextResources()
+		require.NoError(t, fonts.AddFont("", 0, goregular.TTF))
+		prior.SetTextResources(fonts)
+		prior.BeginFrame(80, 30)
+		require.NoError(t, prior.Replay(backend))
+		require.Same(t, fonts, target.TextResources())
+
+		frame := NewCommandBuffer()
+		frame.BeginFrame(80, 30)
+		require.NoError(t, frame.Replay(backend))
+		require.NotSame(t, fonts, target.TextResources())
+
+		require.NoError(t, prior.Replay(backend))
+
+		text := NewCommandBuffer()
+		ink := [4]float32{1, 1, 1, 1}
+		text.Text(2, 20, "Mixed", 16, ink)
+		require.NoError(t, text.Replay(backend))
+
+		want := NewRaster(80, 30)
+		want.DrawText(2, 20, "Mixed", 16, ink)
+		require.Equal(t, want.Pixels(), target.Pixels())
+	})
+
+	t.Run("text uses each recorded font registry", func(t *testing.T) {
+		fonts := NewTextResources()
+		require.NoError(t, fonts.AddFont("", 0, goregular.TTF))
+
+		run, _ := fonts.PrepareText("", 0, 16, "Mixed")
+		require.NotNil(t, run)
+
+		draw := func(r *Raster) {
+			r.BeginFrame(120, 30)
+			r.DrawTextRun(0, 20, run, [4]float32{1, 1, 1, 1})
+			r.DrawText(60, 20, "Mixed", 16, [4]float32{1, 1, 1, 1})
+			require.NoError(t, r.EndFrame())
+		}
+
+		want := NewRaster(120, 30)
+		draw(want)
+
+		commands := NewCommandBuffer()
+		src := NewRaster(120, 30)
+		src.AttachSink(commands)
+		draw(src)
+
+		target := NewRaster(120, 30)
+		require.NoError(t, commands.Replay(NewSoftwareBackend(target)))
+		require.Equal(t, want.Pixels(), target.Pixels())
+	})
+
+	t.Run("mesh borrows its texture through replay", func(t *testing.T) {
+		tex := NewTexture(1, 1, []byte{255, 0, 0, 255}, 4)
+		commands := NewCommandBuffer()
+		commands.BeginFrame(4, 4)
+		commands.SetAlpha(true)
+		commands.Mesh([]MeshVertex{
+			{Col: 0xffffffff}, {X: 4, Col: 0xffffffff}, {Y: 4, Col: 0xffffffff},
+		}, []uint32{0, 1, 2}, tex, 0, 0, 0)
+		require.NoError(t, commands.EndFrame())
+
+		target := NewRaster(4, 4)
+		require.NoError(t, commands.Replay(NewSoftwareBackend(target)))
+		require.Equal(t, uint32(0xffff0000), target.Pixels()[0])
+	})
+
 	t.Run("CommandBufferReplayParity", func(t *testing.T) {
 		const width, height = 48, 36
 

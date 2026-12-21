@@ -15,8 +15,6 @@ import (
 )
 
 func regionSetup() {
-	rasm.SetScale(1)
-	rasm.MeasureReset()
 }
 
 func TestSidebarCategories(t *testing.T) {

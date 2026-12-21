@@ -237,7 +237,7 @@ func TestBackend_Sink(t *testing.T) {
 
 		tex := meshTestTexture()
 
-		defer gpu.TextureFree(tex)
+		defer tex.Free()
 
 		meshTextureScene(back.Sink(), tex)
 
@@ -549,15 +549,15 @@ func TestNewWithConfig(t *testing.T) {
 		require.Less(t, len(back.textures), 64, "slot array stays bounded")
 	})
 
-	// TestMeshTextureUpdate uploads the same texture id again after an update
+	// TestMeshTextureUpdate uploads the same texture again after an update
 	// and evicts through more textures than the cache holds.
 	t.Run("MeshTextureUpdate", func(t *testing.T) {
 		back := headlessBackend(t, Config{MaxTextures: 3})
 		defer back.Close()
 
-		tex := gpu.TextureCreate(1, 1, []byte{255, 0, 0, 255}, 0)
+		tex := gpu.NewTexture(1, 1, []byte{255, 0, 0, 255}, 0)
 
-		defer gpu.TextureFree(tex)
+		defer tex.Free()
 
 		draw := func() uint32 {
 			s := back.Sink()
@@ -572,9 +572,9 @@ func TestNewWithConfig(t *testing.T) {
 			}
 
 			for range 5 {
-				other := gpu.TextureCreate(1, 1, []byte{0, 0, 255, 255}, 0)
+				other := gpu.NewTexture(1, 1, []byte{0, 0, 255, 255}, 0)
 				s.Mesh(v, []uint32{0, 1, 2}, other, 0, 0, 0)
-				gpu.TextureFree(other)
+				other.Free()
 			}
 
 			s.Mesh(v, []uint32{0, 1, 2, 0, 2, 3}, tex, gpu.MeshNearest, 0, 0)
@@ -586,7 +586,7 @@ func TestNewWithConfig(t *testing.T) {
 			return px[8*16+8] & 0xFFFFFF
 		}
 		require.Equal(t, uint32(0xFF0000), draw())
-		require.True(t, gpu.TextureUpdate(tex, 0, 0, 1, 1, []byte{0, 255, 0, 255}, 0))
+		require.True(t, tex.Update(0, 0, 1, 1, []byte{0, 255, 0, 255}, 0))
 		require.Equal(t, uint32(0x00FF00), draw(), "updated texture contents are re-uploaded")
 	})
 
@@ -889,7 +889,7 @@ func abs(v int) int {
 
 // meshTextureScene draws one nearest, one linear, one untextured and one
 // scissored mesh through the shared sink contract.
-func meshTextureScene(s gpu.Sink, tex int) {
+func meshTextureScene(s gpu.Sink, tex *gpu.Texture) {
 	s.BeginFrame(parityW, parityH)
 	s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.1, 0.15, 1})
 
@@ -903,7 +903,7 @@ func meshTextureScene(s gpu.Sink, tex int) {
 
 	s.Mesh(v, idx, tex, gpu.MeshNearest, 4, 4)
 	s.Mesh(v, idx, tex, 0, 22, 20)
-	s.Mesh(v, idx, 0, 0, 40, 32)
+	s.Mesh(v, idx, nil, 0, 40, 32)
 
 	s.Scissor(4, 34, 8, 20)
 	s.Mesh(v, idx, tex, gpu.MeshNearest, 4, 34)
@@ -913,8 +913,8 @@ func meshTextureScene(s gpu.Sink, tex int) {
 }
 
 // meshTestTexture is a 4x2 pattern with per-texel alpha.
-func meshTestTexture() int {
-	return gpu.TextureCreate(4, 2, []byte{
+func meshTestTexture() *gpu.Texture {
+	return gpu.NewTexture(4, 2, []byte{
 		255, 0, 0, 255, 0, 255, 0, 200, 0, 0, 255, 128, 255, 255, 0, 64,
 		0, 255, 255, 255, 255, 0, 255, 160, 80, 160, 255, 96, 255, 128, 0, 32,
 	}, 0)

@@ -8,21 +8,23 @@ import (
 	"testing"
 )
 
-func BenchmarkMeasureText(b *testing.B) {
+func BenchmarkTextResources_MeasureText(b *testing.B) {
+	fonts := NewTextResources()
+
 	const size = 14
 
 	var labels [256]string
 
 	for i := range labels {
 		labels[i] = "Label " + strconv.Itoa(i)
-		MeasureText("", 0, size, labels[i])
+		fonts.MeasureText("", 0, size, labels[i])
 	}
 
 	for _, n := range []int{1, 2, len(labels)} {
 		b.Run(strconv.Itoa(n), func(b *testing.B) {
 			i := 0
 			for b.Loop() {
-				MeasureText("", 0, size, labels[i&(n-1)])
+				fonts.MeasureText("", 0, size, labels[i&(n-1)])
 
 				i++
 			}
@@ -33,7 +35,7 @@ func BenchmarkMeasureText(b *testing.B) {
 		b.RunParallel(func(pb *testing.PB) {
 			i := 0
 			for pb.Next() {
-				MeasureText("", 0, size, labels[i%len(labels)])
+				fonts.MeasureText("", 0, size, labels[i%len(labels)])
 
 				i++
 			}
@@ -41,14 +43,14 @@ func BenchmarkMeasureText(b *testing.B) {
 	})
 
 	b.Run("Unique", func(b *testing.B) {
-		flushFontCaches()
-		MeasureText("", 0, size, "warmup")
+		fonts.flushFontCaches()
+		fonts.MeasureText("", 0, size, "warmup")
 
 		start := liveTextHeap()
 
 		i := 0
 		for b.Loop() {
-			MeasureText("", 0, size, "Record "+strconv.Itoa(i))
+			fonts.MeasureText("", 0, size, "Record "+strconv.Itoa(i))
 
 			i++
 		}
@@ -67,14 +69,16 @@ func liveTextHeap() int64 {
 	return int64(stats.HeapAlloc)
 }
 
-func BenchmarkPrepareText(b *testing.B) {
+func BenchmarkTextResources_PrepareText(b *testing.B) {
+	fonts := NewTextResources()
+
 	for _, glyphs := range []bool{false, true} {
 		b.Run("Glyphs="+strconv.FormatBool(glyphs), func(b *testing.B) {
-			flushFontCaches()
+			fonts.flushFontCaches()
 
 			i := 0
 			for b.Loop() {
-				run, _ := PrepareText("", 0, 14, "Record "+strconv.Itoa(i))
+				run, _ := fonts.PrepareText("", 0, 14, "Record "+strconv.Itoa(i))
 				if glyphs {
 					run.Glyphs()
 				}

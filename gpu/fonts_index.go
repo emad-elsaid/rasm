@@ -12,19 +12,39 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"sync"
 	"unicode/utf16"
 
 	"golang.org/x/image/font/sfnt"
 )
 
-// shared: tests redirect the process font index to synthetic directories.
-var testFontDirs []string
+// TextFontDir returns the directory at search index i, starting with RASM_FONT_DIR when set.
+func (tr *TextResources) TextFontDir(i int) (dir string, ok bool) {
+	dirs := tr.fontDirs()
+	if i < 0 || i >= len(dirs) {
+		return "", false
+	}
+
+	return dirs[i], true
+}
+
+// FontIndexReady reports whether the installed families are indexed.
+func (tr *TextResources) FontIndexReady() bool {
+	tr.indexMu.Lock()
+	defer tr.indexMu.Unlock()
+
+	return tr.index != nil
+}
+
+// RescanFonts clears cached fonts and resolved faces so the next lookup scans the directories again.
+func (tr *TextResources) RescanFonts() {
+	tr.resetFontIndex()
+	tr.flushFontCaches()
+}
 
 // fontDirs searches RASM_FONT_DIR before platform font directories.
-func fontDirs() []string {
-	if testFontDirs != nil {
-		return testFontDirs
+func (tr *TextResources) fontDirs() []string {
+	if tr.dirs != nil {
+		return tr.dirs
 	}
 
 	var dirs []string
@@ -82,16 +102,6 @@ func fontDirs() []string {
 	return dirs
 }
 
-// TextFontDir returns the directory at search index i, starting with RASM_FONT_DIR when set.
-func TextFontDir(i int) (dir string, ok bool) {
-	dirs := fontDirs()
-	if i < 0 || i >= len(dirs) {
-		return "", false
-	}
-
-	return dirs[i], true
-}
-
 // namedFace identifies an installed font face by family name.
 type namedFace struct {
 	family string
@@ -105,50 +115,42 @@ type fontIndex struct {
 	named []namedFace
 }
 
-// shared: concurrent font lookups wait for one directory scan per index generation.
-var (
-	fontIndexMu   sync.Mutex
-	fontIndexGen  uint
-	fontIndexVal  *fontIndex
-	fontIndexWait chan struct{} // closed when the build in flight ends
-)
-
 // warmFontIndex starts a background scan once per index generation.
-func warmFontIndex() {
-	fontIndexMu.Lock()
+func (tr *TextResources) warmFontIndex() {
+	tr.indexMu.Lock()
 
-	if fontIndexVal != nil || fontIndexWait != nil {
-		fontIndexMu.Unlock()
+	if tr.index != nil || tr.indexWait != nil {
+		tr.indexMu.Unlock()
 
 		return
 	}
 
 	wait := make(chan struct{})
 
-	fontIndexWait = wait
+	tr.indexWait = wait
 
-	gen := fontIndexGen
-	fontIndexMu.Unlock()
+	gen := tr.indexGen
+	tr.indexMu.Unlock()
 
-	dirs := fontDirs() // read on this thread: the goroutine owns no globals
+	dirs := tr.fontDirs() // read on this thread: the goroutine owns no globals
 
-	go fontIndexBuildAndPublish(gen, wait, dirs)
+	go tr.fontIndexBuildAndPublish(gen, wait, dirs)
 }
 
 // indexReady starts the scan if needed and waits for the index.
-func indexReady() *fontIndex {
+func (tr *TextResources) indexReady() *fontIndex {
 	for {
-		fontIndexMu.Lock()
+		tr.indexMu.Lock()
 
-		if fontIndexVal != nil {
-			idx := fontIndexVal
-			fontIndexMu.Unlock()
+		if tr.index != nil {
+			idx := tr.index
+			tr.indexMu.Unlock()
 
 			return idx
 		}
 
-		if wait := fontIndexWait; wait != nil {
-			fontIndexMu.Unlock()
+		if wait := tr.indexWait; wait != nil {
+			tr.indexMu.Unlock()
 			<-wait
 
 			continue
@@ -156,53 +158,39 @@ func indexReady() *fontIndex {
 
 		wait := make(chan struct{})
 
-		fontIndexWait = wait
+		tr.indexWait = wait
 
-		gen := fontIndexGen
-		fontIndexMu.Unlock()
-		fontIndexBuildAndPublish(gen, wait, fontDirs())
+		gen := tr.indexGen
+		tr.indexMu.Unlock()
+		tr.fontIndexBuildAndPublish(gen, wait, tr.fontDirs())
 	}
 }
 
-func fontIndexBuildAndPublish(gen uint, wait chan struct{}, dirs []string) {
+func (tr *TextResources) fontIndexBuildAndPublish(gen uint, wait chan struct{}, dirs []string) {
 	idx := buildFontIndex(dirs)
 
-	fontIndexMu.Lock()
+	tr.indexMu.Lock()
 
-	if gen == fontIndexGen { // a reset since: don't publish a stale read
-		fontIndexVal = idx
+	if gen == tr.indexGen { // a reset since: don't publish a stale read
+		tr.index = idx
 	}
 
-	if fontIndexWait == wait {
-		fontIndexWait = nil
+	if tr.indexWait == wait {
+		tr.indexWait = nil
 	}
 
-	fontIndexMu.Unlock()
+	tr.indexMu.Unlock()
 	close(wait)
 }
 
-// FontIndexReady reports whether the installed families are indexed.
-func FontIndexReady() bool {
-	fontIndexMu.Lock()
-	defer fontIndexMu.Unlock()
+func (tr *TextResources) resetFontIndex() {
+	tr.indexMu.Lock()
 
-	return fontIndexVal != nil
-}
+	tr.indexGen++
 
-func resetFontIndex() {
-	fontIndexMu.Lock()
-
-	fontIndexGen++
-
-	fontIndexVal = nil
-	fontIndexWait = nil
-	fontIndexMu.Unlock()
-}
-
-// RescanFonts clears cached fonts and resolved faces so the next lookup scans the directories again.
-func RescanFonts() {
-	resetFontIndex()
-	flushFontCaches()
+	tr.index = nil
+	tr.indexWait = nil
+	tr.indexMu.Unlock()
 }
 
 func buildFontIndex(dirs []string) *fontIndex {
@@ -540,8 +528,8 @@ func sameName(a, b string) bool {
 }
 
 // fontNamed finds the closest installed style, weighting bold twice as heavily as italic.
-func fontNamed(family string, style int) (path string, index, have int, ok bool) {
-	idx := indexReady()
+func (tr *TextResources) fontNamed(family string, style int) (path string, index, have int, ok bool) {
+	idx := tr.indexReady()
 	best, bestCost := -1, 99
 
 	for i := range idx.named {

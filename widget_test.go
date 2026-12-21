@@ -311,9 +311,6 @@ func TestBase_Invalidate(t *testing.T) {
 }
 
 func rig() (*rasm.Context, *rasm.Base) {
-	rasm.SetScale(1)
-	rasm.MeasureReset()
-
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := rasm.NewContext(root)
 

@@ -11,16 +11,39 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestSetA11yHooks(t *testing.T) {
+func TestContext_SetA11yHooks(t *testing.T) {
+	t.Run("RecursiveFreeUsesOwningHooks", func(t *testing.T) {
+		child := newTestStack()
+		root := newTestStack(child)
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		var freed []*Base
+
+		require.True(t, ctx.SetA11yHooks(A11yHooks{
+			NodeFree: func(n *Base) { freed = append(freed, n) },
+			CtxFree:  func(*Context) {},
+			Forget:   func(*Context, *Base) {},
+			Publish:  func(*Context, string) {},
+		}))
+
+		other := NewContext(newTestStack())
+		defer other.Free()
+
+		other.Root.Free()
+		root.Free()
+		require.Len(t, freed, 2)
+		require.Same(t, root.BaseWidget(), freed[0])
+		require.Same(t, child.BaseWidget(), freed[1])
+	})
+
 	t.Run("A11yHooksConcurrentPublication", func(t *testing.T) {
-		old := a11yHooks.Swap(nil)
+		ctx := NewContext(newTestStack())
 
-		t.Cleanup(func() { a11yHooks.Store(old) })
+		ctx.A11y = func([]A11yNode, uint64) {}
 
-		var (
-			calls      atomic.Int32
-			incomplete atomic.Bool
-		)
+		var calls atomic.Int32
 
 		hooks := A11yHooks{
 			NodeFree: func(*Base) { calls.Add(1) },
@@ -40,7 +63,7 @@ func TestSetA11yHooks(t *testing.T) {
 			<-start
 
 			for range 1000 {
-				SetA11yHooks(hooks)
+				ctx.SetA11yHooks(hooks)
 			}
 		}()
 		go func() {
@@ -49,29 +72,17 @@ func TestSetA11yHooks(t *testing.T) {
 			<-start
 
 			for range 1000 {
-				snapshot := a11yHooks.Load()
-				if snapshot != nil {
-					if snapshot.NodeFree == nil || snapshot.CtxFree == nil || snapshot.Forget == nil ||
-						snapshot.Publish == nil {
-						incomplete.Store(true)
-					}
-				}
-
-				ctx := NewContext(newTestStack())
-
-				ctx.A11y = func([]A11yNode, uint64) {}
-
 				_, drawErr := ctx.Render(gpu.NewRaster(8, 8), 8, 8, true)
-				require.NoError(t, drawErr)
-				ctx.Free()
+				if drawErr != nil {
+					t.Error(drawErr)
+				}
 			}
 		}()
 
 		close(start)
 		wg.Wait()
-		require.False(t, incomplete.Load())
 
-		got := a11yHooks.Load()
+		got := ctx.a11yHooks.Load()
 		require.NotNil(t, got)
 		require.NotNil(t, got.NodeFree)
 		require.NotNil(t, got.CtxFree)
@@ -79,16 +90,14 @@ func TestSetA11yHooks(t *testing.T) {
 		require.NotNil(t, got.Publish)
 
 		before := calls.Load()
-		ctx := NewContext(newTestStack())
+
 		ctx.Free()
 		require.Greater(t, calls.Load(), before)
 	})
 
 	t.Run("DefaultA11yHooksDoNotReplaceConfiguredHooks", func(t *testing.T) {
-		old := a11yHooks.Swap(nil)
-
-		t.Cleanup(func() { a11yHooks.Store(old) })
-		require.False(t, SetA11yHooks(A11yHooks{}))
+		ctx := new(Context)
+		require.False(t, ctx.SetA11yHooks(A11yHooks{}))
 
 		first := A11yHooks{
 			NodeFree: func(*Base) {},
@@ -102,21 +111,19 @@ func TestSetA11yHooks(t *testing.T) {
 			{NodeFree: first.NodeFree, CtxFree: first.CtxFree, Publish: first.Publish},
 			{NodeFree: first.NodeFree, CtxFree: first.CtxFree, Forget: first.Forget},
 		} {
-			require.False(t, SetA11yHooks(incomplete))
+			require.False(t, ctx.SetA11yHooks(incomplete))
 		}
 
-		require.True(t, SetA11yHooks(first))
+		require.True(t, ctx.SetA11yHooks(first))
 
-		configured := a11yHooks.Load()
+		configured := ctx.a11yHooks.Load()
 
-		require.False(t, SetA11yHooks(first))
-		require.Same(t, configured, a11yHooks.Load())
+		require.False(t, ctx.SetA11yHooks(first))
+		require.Same(t, configured, ctx.a11yHooks.Load())
 	})
 
 	t.Run("CompetingA11yHookInstallers", func(t *testing.T) {
-		old := a11yHooks.Swap(nil)
-
-		t.Cleanup(func() { a11yHooks.Store(old) })
+		ctx := new(Context)
 
 		var (
 			called [2][4]atomic.Int32
@@ -130,7 +137,7 @@ func TestSetA11yHooks(t *testing.T) {
 			wg.Go(func() {
 				<-start
 
-				won[i] = SetA11yHooks(A11yHooks{
+				won[i] = ctx.SetA11yHooks(A11yHooks{
 					NodeFree: func(*Base) { called[i][0].Add(1) },
 					CtxFree:  func(*Context) { called[i][1].Add(1) },
 					Forget:   func(*Context, *Base) { called[i][2].Add(1) },
@@ -143,7 +150,7 @@ func TestSetA11yHooks(t *testing.T) {
 		wg.Wait()
 		require.NotEqual(t, won[0], won[1])
 
-		hooks := a11yHooks.Load()
+		hooks := ctx.a11yHooks.Load()
 		require.NotNil(t, hooks)
 		hooks.NodeFree(nil)
 		hooks.CtxFree(nil)

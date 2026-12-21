@@ -27,7 +27,6 @@ type nodeEmit struct {
 
 func nodeRig(t *testing.T, w, h int) (*rasm.Context, *NodeEditor) {
 	t.Helper()
-	rasm.MeasureReset()
 
 	editor := New(Opt{})
 	require.NotNil(t, editor)

@@ -18,9 +18,6 @@ import (
 
 func listRig(t *testing.T, n *List, items []string, w, h int) (*rasm.Context, *List) {
 	t.Helper()
-	require.NoError(t, rasm.SetTheme("dark"))
-	rasm.SetScale(1)
-	rasm.MeasureReset()
 	require.NotNil(t, n)
 	n.SetItems(items)
 
@@ -47,9 +44,6 @@ func drawRig(w, h int) {
 
 func TestNew(t *testing.T) {
 	t.Run("ListMeasureRowsAndHeaders", func(t *testing.T) {
-		rasm.SetScale(1)
-		rasm.MeasureReset()
-
 		l := New(nil, 0, Opt{})
 		require.NotNil(t, l)
 
@@ -391,9 +385,6 @@ func TestViewItems(t *testing.T) {
 
 func TestModel_DrawRow(t *testing.T) {
 	t.Run("ListDrawSelectedAndHoverPixels", func(t *testing.T) {
-		require.NoError(t, rasm.SetTheme("dark"))
-		rasm.SetScale(1)
-		rasm.MeasureReset()
 		drawRig(240, 140)
 
 		l := New(nil, 0, Opt{})
@@ -427,9 +418,6 @@ func TestModel_DrawRow(t *testing.T) {
 	})
 
 	t.Run("ListDrawTextInk", func(t *testing.T) {
-		require.NoError(t, rasm.SetTheme("dark"))
-		rasm.SetScale(1)
-		rasm.MeasureReset()
 		drawRig(240, 120)
 
 		l := New(nil, 0, Opt{})
@@ -457,16 +445,10 @@ func TestModel_DrawRow(t *testing.T) {
 	})
 }
 
-func init() {
-	a11y.Install()
-}
-
 func a11yRig() (*rasm.Context, *column.Column) {
-	rasm.SetScale(1)
-	rasm.MeasureReset()
-
 	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
+	a11y.Install(ctx)
 
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}

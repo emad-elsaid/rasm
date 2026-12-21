@@ -13,8 +13,6 @@ import (
 )
 
 func regionSetup() {
-	rasm.SetScale(1)
-	rasm.MeasureReset()
 }
 
 func TestScaledHeaderHeight(t *testing.T) {

@@ -476,18 +476,19 @@ func (b *Backend) init() error {
 // primitives; Image and Text are the presenter's.
 func (b *Backend) initSink() {
 	b.sink = &gpu.FuncSink{
-		BeginFrameFunc:  b.beginFrame,
-		ScissorFunc:     b.batch.Scissor,
-		ClearRectFunc:   b.batch.Clear,
-		TrianglesFunc:   b.batch.Triangles,
-		BorrowTriangles: true,
-		LinesFunc:       b.batch.Lines,
-		PointsFunc:      b.batch.Points,
-		FontFunc:        b.batch.SetFont,
-		ImageFunc:       b.drawImage,
-		MeshFunc:        b.drawMesh,
-		EndFrameFunc:    b.endFrame,
-		SampleFunc:      b.sample,
+		BeginFrameFunc:       b.beginFrame,
+		ScissorFunc:          b.batch.Scissor,
+		ClearRectFunc:        b.batch.Clear,
+		TrianglesFunc:        b.batch.Triangles,
+		BorrowTriangles:      true,
+		LinesFunc:            b.batch.Lines,
+		PointsFunc:           b.batch.Points,
+		SetTextResourcesFunc: b.batch.SetTextResources,
+		FontFunc:             b.batch.SetFont,
+		ImageFunc:            b.drawImage,
+		MeshFunc:             b.drawMesh,
+		EndFrameFunc:         b.endFrame,
+		SampleFunc:           b.sample,
 	}
 	b.targets.Bind(b.sink, &b.batch, &Device{b}, b.maxTexDim, true, b.newSurface)
 
@@ -563,6 +564,10 @@ func (b *Backend) beginFrame(w, h int) {
 	}
 
 	b.drawErr = nil
+	if b.atlas != nil && b.atlas.Stale(b.batch.TextResources()) {
+		b.resetAtlas()
+	}
+
 	b.batch.Begin(w, h)
 	b.resize(w, h)
 

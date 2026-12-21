@@ -24,13 +24,10 @@ func TestContext_Scale(t *testing.T) {
 	t.Cleanup(a.Free)
 	t.Cleanup(b.Free)
 
-	global := rasm.Scale()
-
 	a.SetScale(2)
 
 	require.Equal(t, float32(2), a.Scale())
-	require.Equal(t, global, b.Scale())
-	require.Equal(t, global, rasm.Scale())
+	require.Equal(t, float32(1), b.Scale())
 
 	b.SetScale(0.1)
 	require.Equal(t, float32(0.5), b.Scale())
@@ -47,10 +44,50 @@ func TestContext_ThemeSnapshot(t *testing.T) {
 	require.True(t, a.SetTheme("light"))
 	require.NotSame(t, a.ThemeSnapshot(), b.ThemeSnapshot())
 	require.Same(t, a.Theme, a.ThemeSnapshot())
-	require.Equal(t, rasm.ActiveTheme(), b.ThemeSnapshot())
+	require.Equal(t, rasm.DefaultTheme(), b.ThemeSnapshot())
+}
+
+func TestContext_InheritResources(t *testing.T) {
+	t.Setenv("RASM_THEME", "light")
+
+	parent, child := rasm.NewContext(nil), rasm.NewContext(nil)
+	t.Cleanup(parent.Free)
+	t.Cleanup(child.Free)
+	require.True(t, child.ThemeIsLight())
+	require.True(t, parent.SetTheme("dark"))
+	child.InheritResources(parent)
+	require.False(t, child.ThemeIsLight())
+
+	require.True(t, child.SetTheme("light"))
+	child.InheritResources(parent)
+	require.True(t, child.ThemeIsLight())
+
+	child.SetTheme("dark")
+
+	child.Theme = nil
+	require.Equal(t, "light", child.ThemeMode())
+	require.False(t, child.TextShadow())
 }
 
 func TestContext_Render(t *testing.T) {
+	t.Run("theme selected during a frame wakes the next frame", func(t *testing.T) {
+		ctx, n, r := frameRig(t)
+		ctx.SetTheme("dark")
+
+		n.onFrame = func() { ctx.SetTheme("light") }
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+
+		before := r.Pixels()[0]
+
+		require.True(t, ctx.NeedsRender())
+
+		_, err = ctx.Render(r, 300, 200, false)
+		require.NoError(t, err)
+		require.NotEqual(t, before, r.Pixels()[0])
+	})
+
 	t.Run("RetryAfterSubmissionFailure", func(t *testing.T) {
 		ctx := rasm.NewContext(nil)
 		defer ctx.Free()
@@ -103,7 +140,6 @@ func TestContext_Render(t *testing.T) {
 	})
 
 	t.Run("ContextsRenderWithIndependentStyles", func(t *testing.T) {
-		activeTheme, activeScale := rasm.ActiveTheme(), rasm.Scale()
 		aLabel, bLabel := label.New("Context style", label.Opt{}), label.New("Context style", label.Opt{})
 		a, b := rasm.NewContext(aLabel), rasm.NewContext(bLabel)
 		t.Cleanup(a.Free)
@@ -138,8 +174,6 @@ func TestContext_Render(t *testing.T) {
 			bRaster.Pixels(),
 			"context themes still render independently at equal scale",
 		)
-		require.Same(t, activeTheme, rasm.ActiveTheme())
-		require.Equal(t, activeScale, rasm.Scale())
 	})
 
 	t.Run("ConcurrentContexts", func(t *testing.T) {
@@ -168,56 +202,33 @@ func TestContext_Render(t *testing.T) {
 		wg.Wait()
 	})
 
-	// Race test: asserts nothing, run with -race.
 	t.Run("ConcurrentSettingsChanges", func(t *testing.T) {
-		rasm.SetScale(1)
-		rasm.SetFont("")
-		rasm.SetFontSize(11)
-		rasm.SetTextShadow(true)
-		rasm.SetTextShadowStyle(1)
-		t.Cleanup(func() {
-			rasm.SetScale(1)
-			rasm.SetFont("")
-			rasm.SetFontSize(11)
-			rasm.SetTextShadow(true)
-			rasm.SetTextShadowStyle(1)
-		})
-
-		const workers = 3
-
-		stop := make(chan struct{})
-
 		var wg sync.WaitGroup
 
-		for range workers {
+		for i := range 4 {
 			wg.Go(func() {
 				ctx := rasm.NewContext(concurrentTree("Label text"))
+				defer ctx.Free()
+
 				r := gpu.NewRaster(400, 300)
 
-				for {
-					select {
-					case <-stop:
-						return
-					default:
-						_, drawErr := ctx.Render(r, 400, 300, true)
-						require.NoError(t, drawErr)
-					}
+				for j := range 10 {
+					name := []string{"light", "dark"}[(i+j)%2]
+					ctx.SetTheme(name)
+					ctx.SetScale(float32(i + 1))
+					ctx.SetFontSize(float32(9 + j))
+					ctx.SetTextShadow(j%3 != 0)
+					ctx.SetTextShadowStyle(i % 3)
+
+					_, err := ctx.Render(r, 400, 300, false)
+					assert.NoError(t, err)
+					assert.Equal(t, name, ctx.ThemeName())
+					assert.Equal(t, float32(i+1), ctx.Scale())
+					assert.Equal(t, float32(9+j), ctx.FontSizePoints())
 				}
 			})
 		}
 
-		for i := range 200 {
-			name := []string{"light", "dark"}[i%2]
-
-			_ = rasm.SetTheme(name)
-
-			rasm.SetScale(float32(0.75 + float64(i%4)*0.25))
-			rasm.SetFontSize(float32(9 + i%6))
-			rasm.SetTextShadow(i%3 != 0)
-			rasm.SetTextShadowStyle(i % 3)
-		}
-
-		close(stop)
 		wg.Wait()
 	})
 

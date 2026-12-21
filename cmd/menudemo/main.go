@@ -64,7 +64,7 @@ func main() {
 
 	W, H := win.GetSize()
 	fmt.Printf("window=0x%x raster=%dx%d scale=%.2f unit=%d\n",
-		win.Handle(), W, H, rasm.Scale(), rasm.Unit())
+		win.Handle(), W, H, win.Renderer().Scale(), win.Renderer().Unit())
 
 	menu, tip, beforeTip := showMenu(ctx, file.BaseWidget(), win)
 	checkMenu(win, menu, tip, beforeTip)
@@ -165,7 +165,7 @@ func showMenu(ctx *rasm.Context, file *rasm.Base, win rasm.HostWindow) (*menuw.M
 func checkMenu(win rasm.HostWindow, menu *menuw.Menu, tip rasm.Rect, beforeTip uint32) {
 	W, H := win.GetSize()
 	r := win.Raster()
-	theme := rasm.ActiveTheme()
+	theme := win.Renderer().ThemeSnapshot()
 	menuBg := demoutil.ARGB(theme.MenuBack.Inner)
 	regionBg := demoutil.ARGB(theme.RegionBg)
 
@@ -202,7 +202,7 @@ func checkMenu(win rasm.HostWindow, menu *menuw.Menu, tip rasm.Rect, beforeTip u
 
 func checkPie(win rasm.HostWindow, ctx *rasm.Context) {
 	W, H := win.GetSize()
-	theme := rasm.ActiveTheme()
+	theme := win.Renderer().ThemeSnapshot()
 
 	ctx.ClosePopups()
 	ctx.HideTooltip()
@@ -230,7 +230,7 @@ func checkPie(win rasm.HostWindow, ctx *rasm.Context) {
 
 	r := win.Raster()
 	cx, cy := W/2, H/2
-	ring := int(16 * rasm.Scale())
+	ring := int(16 * ctx.Scale())
 	east := demoutil.Px(r, cx+ring, cy)
 	west := demoutil.Px(r, cx-ring, cy)
 

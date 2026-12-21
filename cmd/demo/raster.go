@@ -56,7 +56,7 @@ func rasterDemo() {
 
 	r.DrawImage(292, 322, 50, 50, pm, nil, 1, 0)
 
-	whiteTex := gpu.TextureCreate(2, 2,
+	whiteTex := gpu.NewTexture(2, 2,
 		[]byte{255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255}, 0)
 	r.Mesh([]gpu.MeshVertex{
 		{X: 350, Y: 322, U: 0, V: 0, Col: 0xFF0000FF}, // red
@@ -65,7 +65,7 @@ func rasterDemo() {
 		{X: 350, Y: 384, U: 0, V: 1, Col: 0xFF00FFFF}, // yellow
 	}, []uint16{0, 1, 2, 0, 2, 3}, whiteTex, 0, nil, 0, 0)
 
-	gpu.TextureFree(whiteTex)
+	whiteTex.Free()
 
 	out := "/tmp/opencode/rasm-demo.png"
 

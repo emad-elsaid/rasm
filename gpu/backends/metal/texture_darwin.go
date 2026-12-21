@@ -134,14 +134,14 @@ func (b *Backend) imageTexture(img *gpu.Pixmap) objc.ID {
 	return id
 }
 
-func (b *Backend) mesh(vertices []gpu.MeshVertex, indices []uint32, id, flags int, x, y float32) {
+func (b *Backend) mesh(vertices []gpu.MeshVertex, indices []uint32, id *gpu.Texture, flags int, x, y float32) {
 	if b.err != nil || len(vertices) == 0 || len(indices) < 3 {
 		return
 	}
 
 	slot := frame.BlankTexture
 
-	if id != 0 {
+	if id != nil {
 		w, h, data, _, err := frame.MeshTexture(id, b.maxTexDim)
 		if err != nil {
 			b.err = fmt.Errorf("metal: %w", err)
@@ -201,7 +201,7 @@ func (b *Backend) text(x, y float32, s string, size float32, color [4]float32) {
 		return
 	}
 
-	run, _ := gpu.PrepareText(b.batch.FontFamily(), b.batch.FontFlags(), size, s)
+	run, _ := b.batch.TextResources().PrepareText(b.batch.FontFamily(), b.batch.FontFlags(), size, s)
 	_, w, h, ox, oy, ok := run.Mask()
 
 	if !ok || !frame.TextureFits(w, h, b.maxTexDim) {

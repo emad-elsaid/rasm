@@ -277,7 +277,7 @@ func checkBrowser(
 }
 
 func checkColors(r *gpu.Raster, list *filelist.Filelist, sample bool) bool {
-	theme := rasm.ActiveTheme()
+	theme := list.Ctx().ThemeSnapshot()
 	u := rasm.Unit()
 	margin := int(0.4 * float32(u))
 	bh := int(1.3*float32(u) + 0.5)
@@ -346,7 +346,7 @@ func checkInk(
 		return false, fmt.Errorf("filedemo: path field not found")
 	}
 
-	th := rasm.ActiveTheme()
+	th := list.Ctx().ThemeSnapshot()
 	inkChecks := []inkCheck{
 		{"path ink", rasm.R(pathNode.X, pathNode.Y, pathNode.W, pathNode.H), th.Textfield.Text, 20},
 		{"side ink", rasm.R(fb.X, fb.Y, int(10*float32(u)), fb.H), th.Text, 40},

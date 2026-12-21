@@ -66,13 +66,13 @@ func (v *rootViewport) deepest(root *Base, x, y int) *Base {
 	return deepest(root, x, y)
 }
 
-func (v *rootViewport) wheel(h, delta int, px float32) (moved, consumed bool) {
+func (v *rootViewport) wheel(h, delta, unit int, px float32) (moved, consumed bool) {
 	limit := v.limit(h)
 	if limit == 0 {
 		return false, false
 	}
 
-	step := delta * 2 * Unit()
+	step := delta * 2 * unit
 	if px != 0 {
 		step = ScrollTake(&v.wheelRem, px)
 	}
@@ -106,23 +106,23 @@ func (v *rootViewport) draw(root *Base, w, h int, rd *Renderer) {
 	}
 
 	if v.limit(h) > 0 {
-		track, thumb := v.scrollRects(w, h)
+		track, thumb := v.scrollRects(rd.Ctx, w, h)
 		rd.ScrollerDraw(track, thumb, v.alpha, false)
 	}
 }
 
-func (v *rootViewport) scrollRects(w, h int) (track, thumb Rect) {
+func (v *rootViewport) scrollRects(ctx *Context, w, h int) (track, thumb Rect) {
 	area := R(0, v.headerH, w, h-v.headerH)
 
-	return ScrollerRects(area, v.scrollY, v.contentH, v.alpha)
+	return ctx.ScrollerRects(area, v.scrollY, v.contentH, v.alpha)
 }
 
-func (v *rootViewport) track(w, h int) Rect {
+func (v *rootViewport) track(ctx *Context, w, h int) Rect {
 	if v.limit(h) == 0 {
 		return Rect{}
 	}
 
-	track, _ := v.scrollRects(w, h)
+	track, _ := v.scrollRects(ctx, w, h)
 
 	return track
 }

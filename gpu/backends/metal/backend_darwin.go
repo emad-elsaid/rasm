@@ -159,7 +159,8 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 		BeginFrameFunc: b.begin, ScissorFunc: b.batch.Scissor, ClearRectFunc: b.clear,
 		BorrowTriangles: true,
 		TrianglesFunc:   b.batch.Triangles, LinesFunc: b.batch.Lines, PointsFunc: b.batch.Points,
-		FontFunc: b.batch.SetFont, TextFunc: b.text, ImageFunc: b.image, MeshFunc: b.mesh, EndFrameFunc: b.end,
+		SetTextResourcesFunc: b.batch.SetTextResources,
+		FontFunc:             b.batch.SetFont, TextFunc: b.text, ImageFunc: b.image, MeshFunc: b.mesh, EndFrameFunc: b.end,
 	}
 	b.targets.Bind(&b.sink, &b.batch, &Device{b}, b.maxTexDim, false, b.newSurface)
 

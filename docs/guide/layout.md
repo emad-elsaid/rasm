@@ -58,11 +58,11 @@ Release the grip to drop the panel into the new slot.
 Rasm uses Blender's theme unit to size widgets:
 
 ```go
-unit := rasm.Unit() // 18 at scale 1, plus DPI padding
+unit := ctx.Unit() // 20 pixels at scale 1
 ```
 
 Most `Size`, `Rows`, and `Height` options use widget units rather than
-pixels. `rasm.SetScale` changes the unit and triggers a relayout.
+pixels. `ctx.SetScale` changes the unit and triggers a relayout.
 
 ## Next
 

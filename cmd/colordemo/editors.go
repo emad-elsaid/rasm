@@ -131,10 +131,10 @@ func checkEditors(
 ) {
 	W, H := win.GetSize()
 	fmt.Printf("window=0x%x raster=%dx%d scale=%.2f unit=%d\n",
-		win.Handle(), W, H, rasm.Scale(), rasm.Unit())
+		win.Handle(), W, H, win.Renderer().Scale(), win.Renderer().Unit())
 
 	r := win.Raster()
-	theme := rasm.ActiveTheme()
+	theme := win.Renderer().ThemeSnapshot()
 	regionBg := demoutil.ARGB(theme.RegionBg)
 
 	demoutil.Check("ramp, curve, normal and histogram all measured",

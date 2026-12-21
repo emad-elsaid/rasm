@@ -24,11 +24,9 @@ import (
 )
 
 func a11yRig() (*rasm.Context, *rasm.Base) {
-	rasm.SetScale(1)
-	rasm.MeasureReset()
-
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := rasm.NewContext(root)
+	Install(ctx)
 
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
@@ -62,10 +60,6 @@ func a11yByName(t *testing.T, nodes []rasm.A11yNode, name string) rasm.A11yNode 
 	t.Fatalf("no accessibility node named %q", name)
 
 	return rasm.A11yNode{}
-}
-
-func init() {
-	Install()
 }
 
 func TestWanted(t *testing.T) {
@@ -338,6 +332,102 @@ func TestTree(t *testing.T) {
 }
 
 func TestSetSubtree(t *testing.T) {
+	t.Run("retained siblings separate when their parent is freed", func(t *testing.T) {
+		ctx, root := a11yRig()
+		defer ctx.Free()
+
+		holder := box.New(box.Opt{}).BaseWidget()
+		widget := buttonw.New("Real", buttonw.Opt{}).BaseWidget()
+
+		root.Add(holder)
+		root.Add(widget)
+
+		holder.Retained, widget.Retained = true, true
+		t.Cleanup(holder.Free)
+		t.Cleanup(widget.Free)
+		require.True(t, SetSubtree(holder, []rasm.A11yNode{
+			{ID: 1, Parent: -1, Role: rasm.RoleButton, Widget: widget},
+		}))
+
+		root.Free()
+		require.Nil(t, widget.A11yHolder)
+		require.Nil(t, holder.A11ySub.Nodes[0].Widget)
+	})
+
+	t.Run("MoveAcrossContexts", func(t *testing.T) {
+		old, root := a11yRig()
+		defer old.Free()
+
+		next, dst := a11yRig()
+		defer next.Free()
+
+		clicks := 0
+		widget := buttonw.New("Real", buttonw.Opt{OnClick: func() { clicks++ }}).BaseWidget()
+		group := column.New(column.Opt{}, widget).BaseWidget()
+		holder := box.New(box.Opt{}).BaseWidget()
+		root.Add(holder)
+		root.Add(group)
+		require.True(t, SetSubtree(holder, []rasm.A11yNode{
+			{ID: 1, Parent: -1, Role: rasm.RoleButton, Name: "Linked", Widget: widget},
+		}))
+
+		nodes, _ := Tree(old, "")
+		id := a11yByName(t, nodes, "Linked").ID
+		require.True(t, dst.Add(group))
+
+		req := &rasm.A11yRequest{ID: id, Action: rasm.A11yClick}
+		require.False(t, Action(old, req))
+		require.Zero(t, clicks)
+
+		nodes, _ = Tree(old, "")
+		require.Equal(t, -1, a11yIndexOfName(nodes, "Linked"))
+		require.Nil(t, holder.A11ySub.Nodes[0].Widget)
+		require.Nil(t, widget.A11yHolder)
+
+		nodes, _ = Tree(next, "")
+		require.Equal(t, id, a11yByName(t, nodes, "Real").ID)
+		require.True(t, Action(next, req))
+		require.Equal(t, 1, clicks)
+	})
+
+	t.Run("MoveHolderKeepsInternalLinks", func(t *testing.T) {
+		old, root := a11yRig()
+		defer old.Free()
+
+		next, dst := a11yRig()
+		defer next.Free()
+
+		inside := buttonw.New("Inside", buttonw.Opt{}).BaseWidget()
+		outside := buttonw.New("Outside", buttonw.Opt{}).BaseWidget()
+		holder := column.New(column.Opt{}, inside).BaseWidget()
+		root.Add(holder)
+		root.Add(outside)
+		require.True(t, SetSubtree(holder, []rasm.A11yNode{
+			{ID: 1, Parent: -1, Name: "Internal", Widget: inside},
+			{ID: 2, Parent: -1, Name: "External", Widget: outside},
+		}))
+
+		require.True(t, dst.Add(holder))
+		require.Nil(t, outside.A11yHolder)
+		require.Same(t, holder, inside.A11yHolder)
+
+		nodes, _ := Tree(next, "")
+		require.Equal(t, -1, a11yIndexOfName(nodes, "External"))
+		require.Equal(t, a11yNodeID(inside), a11yByName(t, nodes, "Internal").ID)
+	})
+
+	t.Run("DetachedWidgetFreeClearsHolder", func(t *testing.T) {
+		widget := buttonw.New("Real", buttonw.Opt{}).BaseWidget()
+		holder := column.New(column.Opt{}, widget).BaseWidget()
+		require.True(t, SetSubtree(holder, []rasm.A11yNode{
+			{ID: 1, Parent: -1, Role: rasm.RoleButton, Widget: widget},
+		}))
+
+		widget.Free()
+		require.Nil(t, widget.A11yHolder)
+		require.Nil(t, holder.A11ySub.Nodes[0].Widget)
+	})
+
 	t.Run("A11ySubtreeAttachActAndDetach", func(t *testing.T) {
 		ctx, root := a11yRig()
 		holder := box.New(box.Opt{}).BaseWidget()
@@ -454,6 +544,8 @@ func TestA11yCtxFree(t *testing.T) {
 	t.Run("A11yContextFreeClearsHoldersWithoutTree", func(t *testing.T) {
 		root := column.New(column.Opt{}).BaseWidget()
 		ctx := rasm.NewContext(root)
+		Install(ctx)
+
 		holder := column.New(column.Opt{}).BaseWidget()
 		root.Add(holder)
 
@@ -470,6 +562,7 @@ func TestA11yCtxFree(t *testing.T) {
 
 		root2 := column.New(column.Opt{}).BaseWidget()
 		ctx2 := rasm.NewContext(root2)
+		Install(ctx2)
 
 		defer ctx2.Free()
 
@@ -483,9 +576,6 @@ func TestA11yCtxFree(t *testing.T) {
 	})
 
 	t.Run("FreeClearsMatchingContextField", func(t *testing.T) {
-		rasm.SetScale(1)
-		rasm.MeasureReset()
-
 		root := column.New(column.Opt{}).BaseWidget()
 		ctx := rasm.NewContext(root)
 
@@ -600,6 +690,7 @@ func TestPublish(t *testing.T) {
 		root.Add(labelw.New("live", labelw.Opt{}))
 
 		ctx := rasm.NewContext(root)
+		Install(ctx)
 
 		defer ctx.Free()
 
@@ -801,12 +892,12 @@ func checkHostAction(t *testing.T, ctx *rasm.Context, id uint64) {
 }
 
 func TestInstall(t *testing.T) {
-	Install()
-	Install()
-
 	ctx := rasm.NewContext(column.New(column.Opt{}))
 
 	defer ctx.Free()
+
+	require.True(t, Install(ctx))
+	require.False(t, Install(ctx))
 
 	calls := 0
 

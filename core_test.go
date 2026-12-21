@@ -241,13 +241,24 @@ func TestBase_Ctx(t *testing.T) {
 	require.Nil(t, ctx.Hover)
 }
 
-func TestMeasureReset(t *testing.T) {
-	n := newTestStack().BaseWidget()
-	require.Zero(t, n.NatGen) // starts stale
-	MeasureReset()
-	n.Stale()
-	require.Zero(t, n.NatGen)
-	require.True(t, n.arrange)
+func TestContext_MeasureReset(t *testing.T) {
+	a, b := NewContext(newTestStack()), NewContext(newTestStack())
+	defer a.Free()
+	defer b.Free()
+
+	a.Layout()
+	b.Layout()
+
+	first, second := a.Root.NatGen, b.Root.NatGen
+
+	a.MeasureReset()
+	require.True(t, a.LayoutDirty)
+	require.False(t, b.LayoutDirty)
+	a.Layout()
+	Natural(b.Root, b.RD)
+
+	require.NotSame(t, first, a.Root.NatGen)
+	require.Same(t, second, b.Root.NatGen)
 }
 
 func TestBase_Relayout(t *testing.T) {

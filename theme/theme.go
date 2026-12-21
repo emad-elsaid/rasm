@@ -61,3 +61,13 @@ type Theme struct {
 	AreaHeader                                       [4]uint8
 	EditorBorder, EditorOutline, EditorOutlineActive [4]uint8
 }
+
+// DarkTheme returns a private copy of the dark preset.
+func DarkTheme() Theme {
+	return darkTheme
+}
+
+// LightTheme returns a private copy of the light preset.
+func LightTheme() Theme {
+	return lightTheme
+}

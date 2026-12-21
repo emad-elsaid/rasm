@@ -11,8 +11,6 @@ import (
 )
 
 func TestEvaluate(t *testing.T) {
-	rasm.SetScale(1)
-
 	curve := New()
 	require.NotNil(t, curve)
 	require.Equal(t, "curve", curve.Type())
@@ -103,8 +101,6 @@ func TestCount(t *testing.T) {
 	})
 
 	t.Run("CurveInteractionAndHitTests", func(t *testing.T) {
-		rasm.SetScale(1)
-
 		curve := New()
 
 		curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 200
@@ -151,8 +147,6 @@ func TestCount(t *testing.T) {
 	})
 
 	t.Run("CurveAddPointKeepsCurveShape", func(t *testing.T) {
-		rasm.SetScale(1)
-
 		addAt := func(t *testing.T, pts [][2]float32, fx float32) (float32, float32) {
 			curve := New()
 
@@ -182,8 +176,6 @@ func TestCount(t *testing.T) {
 }
 
 func TestCurve_Draw(t *testing.T) {
-	rasm.SetScale(1)
-
 	r := drawRig(260, 220)
 	curve := New()
 
@@ -218,8 +210,6 @@ func TestSet(t *testing.T) {
 }
 
 func TestCurve_Measure(t *testing.T) {
-	rasm.SetScale(1)
-
 	u := testRD.Unit()
 	curve := New()
 	require.Equal(t, rasm.RoleGroup, curve.Meta.A11yRole)

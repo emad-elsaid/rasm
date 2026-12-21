@@ -120,7 +120,7 @@ func (n *Scroll) Arrange(rd *rasm.Renderer) {
 		// Measure at full width so wrapping in the scrollbar lane cannot change whether the lane appears.
 		rasm.Arrange(kid, n.X, n.Y-n.Scroll, n.W, max(n.H, scrollContentH(rd, n)), rd)
 
-		kid.NatGen = 0
+		kid.NatGen = nil
 	}
 
 	ch := scrollContentH(rd, n)
@@ -134,7 +134,7 @@ func (n *Scroll) Arrange(rd *rasm.Renderer) {
 		// Measure again at the narrower width so the scroll range includes wrapped lines.
 		rasm.Arrange(kid, n.X, n.Y-n.Scroll, n.W-lane, max(n.H, ch), rd)
 
-		kid.NatGen = 0
+		kid.NatGen = nil
 		ch = scrollContentH(rd, n)
 	}
 

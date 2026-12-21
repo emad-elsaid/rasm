@@ -415,26 +415,22 @@ func DecodeFrame(data []byte, frame, maxW, maxH int) (*ImBuf, error) {
 	return DecodeFit(data, f)
 }
 
-// Texture creates an RGBA texture for a frame or returns zero if unavailable.
-func (ib *ImBuf) Texture(frame int) int {
+// Texture creates an RGBA texture for a frame or returns nil if unavailable.
+func (ib *ImBuf) Texture(frame int) *gpu.Texture {
 	px := ib.Pixels(frame)
 	if px == nil {
-		return 0
+		return nil
 	}
 
 	rgba := make([]byte, len(px)*4)
 	unpremultiply(rgba, px, len(px))
 
-	return gpu.TextureCreate(ib.X, ib.Y, rgba, ib.X*4)
+	return gpu.NewTexture(ib.X, ib.Y, rgba, ib.X*4)
 }
 
 // TextureUpdate replaces the pixels of a matching-size texture in place.
-func (ib *ImBuf) TextureUpdate(frame, tex int) bool {
-	if tex <= 0 {
-		return false
-	}
-
-	tw, th, ok := gpu.TextureSize(tex)
+func (ib *ImBuf) TextureUpdate(frame int, tex *gpu.Texture) bool {
+	tw, th, ok := tex.Size()
 	if !ok || tw != ib.X || th != ib.Y {
 		return false
 	}
@@ -447,7 +443,7 @@ func (ib *ImBuf) TextureUpdate(frame, tex int) bool {
 	rgba := make([]byte, len(px)*4)
 	unpremultiply(rgba, px, len(px))
 
-	return gpu.TextureUpdate(tex, 0, 0, ib.X, ib.Y, rgba, ib.X*4)
+	return tex.Update(0, 0, ib.X, ib.Y, rgba, ib.X*4)
 }
 
 func (ib *ImBuf) frameSlice(frame int) []uint32 {

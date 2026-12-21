@@ -209,7 +209,7 @@ func printLayout(scene demoscene.Scene) {
 }
 
 func checkUI(win rasm.HostWindow, scene demoscene.Scene, height int) error {
-	th := rasm.ActiveTheme()
+	th := win.Renderer().ThemeSnapshot()
 	r := win.Raster()
 	failed := 0
 	check := func(name string, x, y int, want [4]uint8) {

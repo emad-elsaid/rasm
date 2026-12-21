@@ -126,10 +126,9 @@ func TestColumn_Arrange(t *testing.T) {
 
 		placed := lbl.X
 
-		require.NoError(t, rasm.SetTheme("light"))
+		require.True(t, ctx.SetTheme("light"))
 		ctx.Layout() // re-arranges at the new epoch even when rects match
 		require.Equal(t, placed, lbl.X)
-		require.NoError(t, rasm.SetTheme("dark"))
 	})
 }
 
