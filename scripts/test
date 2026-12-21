@@ -2,6 +2,22 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 
+case "${1:-}" in
+  --doctor|--changed|--quick) exec scripts/check "$@" ;;
+  --json)
+    shift
+    log=$(mktemp)
+    trap 'rm -f "$log"' EXIT
+    status=0
+    "$0" "$@" >"$log" 2>&1 || status=$?
+    jq -Rs --argjson status "$status" '
+      {status:$status, ok:($status == 0),
+       suites:[scan("Tests and subtests: (\\d+) passed, (\\d+) failed, (\\d+) skipped, (\\d+) validation errors")
+         | map(tonumber) | {passed:.[0], failed:.[1], skipped:.[2], validationErrors:.[3]}],
+       output: .}' "$log"
+    exit "$status" ;;
+esac
+
 run_suite() {
   local name=$1 result=PASS counts
   shift
@@ -75,6 +91,31 @@ log=$(mktemp)
 trap 'if (($?)); then echo "$setup" >&2; fi; rm -f "$log"' EXIT
 status=0
 go test -count=1 -json "$@" >"$log" || status=$?
+failure_report() {
+  local flags=()
+  while (($#)); do
+    case "$1" in
+      -tags) [[ $# -gt 1 ]] || break; flags+=("$1" "$2"); shift ;;
+      -tags=*|-race|-race=*) flags+=("$1") ;;
+      -args) break ;;
+    esac
+    shift
+  done
+  mkdir -p .artifacts
+  report=$(mktemp -d .artifacts/test.XXXXXXXX)
+  cp "$log" "$report/events.jsonl"
+  echo "Failure log: $report/events.jsonl" >&2
+  jq -r 'select(.Action=="fail" and .Test) | select(.Test | test("^TestWidgetPixels/[a-z0-9]+$")) | .Test | split("/")[1]' "$log" |
+    while read -r widget; do
+      dir=$report/$widget
+      if ! scripts/ui render "$widget" "$dir" "${flags[@]}" >&2; then
+        echo "Could not reproduce $widget" >&2
+      elif [[ -f .artifacts/baseline/$widget/actual.png ]]; then
+        cp ".artifacts/baseline/$widget/actual.png" "$dir/expected.png"
+        scripts/ui diff "$dir/expected.png" "$dir/actual.png" "$dir/diff.png" || [[ $? == 1 ]]
+      fi
+    done
+}
 if ((status != 0)); then
   jq -r 'select(.Output) | .Output | rtrimstr("\n")' "$log" >&2
 fi
@@ -125,5 +166,6 @@ jq -sr --arg mode "$mode" '
     then error("Khronos synchronization validation not confirmed; check vulkan-validation-layers")
   elif ($skips|length) > 0 then error("incomplete verification")
   else empty end
-' "$log"
+' "$log" || status=$?
+if ((status != 0)); then failure_report "$@"; fi
 exit "$status"

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+
+usage() {
+  echo "Usage: scripts/ui inspect WIDGET | render WIDGET DIR [go flags] | replay WIDGET RECORDING DIR | diff EXPECTED ACTUAL OUTPUT" >&2
+  exit 2
+}
+
+recording=
+flags=()
+case "${1:-}" in
+  inspect) [[ $# == 2 ]] || usage ;;
+  render) [[ $# -ge 3 ]] || usage; out=$3; flags=("${@:4}") ;;
+  replay) [[ $# == 4 ]] || usage; recording=$3; out=$4 ;;
+  diff)
+    [[ $# == 4 ]] || usage
+    exec magick compare -metric AE "$2" "$3" "$4" ;;
+  *) usage ;;
+esac
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+if [[ $1 == inspect ]]; then out=$tmp; fi
+mkdir -p "$out"
+jq -n --arg src "$PWD/scripts/ui.go.in" '{Replace:{"ui_probe_test.go":$src}}' >"$tmp/overlay.json"
+export RASM_WIDGET=$2 RASM_RECORDING=$recording RASM_OUTPUT=$out
+unset DISPLAY WAYLAND_DISPLAY
+go test "${flags[@]}" -overlay="$tmp/overlay.json" -count=1 -run '^TestUIProbe$' . >&2
+cat "$out/tree.json"

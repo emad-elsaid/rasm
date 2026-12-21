@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package rasm_test
+
+import (
+	"encoding/json"
+	"image/png"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/stretchr/testify/require"
+)
+
+func TestUIProbe(t *testing.T) {
+	name := os.Getenv("RASM_WIDGET")
+	for _, w := range widgetSamples(t) {
+		if widgetName(w) != name {
+			continue
+		}
+		root := sampleRoot(w)
+		defer rasm.BaseOf(root).Free()
+		var steps coretest.Recording
+		var ctx *rasm.Context
+		if path := os.Getenv("RASM_RECORDING"); path != "" {
+			data, err := os.ReadFile(path)
+			require.NoError(t, err)
+			require.NoError(t, json.Unmarshal(data, &steps))
+			session, err := steps.Replay(root)
+			require.NoError(t, err)
+			defer session.Close()
+			ctx = session.Ctx
+		} else {
+			steps = coretest.Recording{{Kind: "resize", Width: widgetWidth, Height: widgetHeight}}
+			ctx = coretest.Bind(root)
+			defer ctx.Free()
+		}
+		saveProbe(t, ctx, steps)
+
+		return
+	}
+	t.Fatalf("unknown fixture %q; see widgetSamples in doc_bench_test.go", name)
+}
+
+func saveProbe(t *testing.T, ctx *rasm.Context, steps coretest.Recording) {
+	width, height := widgetWidth, widgetHeight
+	if os.Getenv("RASM_RECORDING") != "" {
+		width, height = ctx.WinW, ctx.WinH
+	}
+	frame := gpu.NewRaster(width, height)
+	_, err := ctx.Render(frame, width, height, true)
+	require.NoError(t, err)
+	dir := os.Getenv("RASM_OUTPUT")
+	for name, value := range map[string]any{"tree": probeNode(ctx, ctx.Root), "recording": steps} {
+		data, err := json.MarshalIndent(value, "", "  ")
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name+".json"), append(data, '\n'), 0o600))
+	}
+	f, err := os.Create(filepath.Join(dir, "actual.png"))
+	require.NoError(t, err)
+	err = png.Encode(f, frame.Image())
+	require.NoError(t, f.Close())
+	require.NoError(t, err)
+}
+
+func probeNode(ctx *rasm.Context, n *rasm.Base) map[string]any {
+	children := []any{}
+	for child := range n.Children() {
+		children = append(children, probeNode(ctx, rasm.BaseOf(child)))
+	}
+
+	return map[string]any{
+		"type": n.Type(), "bounds": n.Shown, "focused": n == ctx.Focus,
+		"hovered": n == ctx.Hover, "grabbed": n == ctx.Grab, "children": children,
+	}
+}

@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+[[ $# == 1 ]] || { echo "Usage: scripts/test --doctor|--quick|--changed" >&2; exit 2; }
+
+quick() {
+  git ls-files -z --cached --others --exclude-standard -- '*.go' scripts/ui.go.in |
+    while IFS= read -r -d '' path; do
+      if [[ -f $path ]]; then printf '%s\0' "$path"; fi
+    done |
+    xargs -0 awk '
+      FNR == 1 { header = 0 }
+      /^\/\/ .*SPDX-License-Identifier: GPL-3.0-or-later$/ { header = 1 }
+      /^package / && !header { print FILENAME ": add // SPDX-License-Identifier: GPL-3.0-or-later before package"; bad = 1 }
+      /^[[:space:]]*\/\*/ { print FILENAME ":" FNR ": use short // comments"; bad = 1 }
+      END { exit bad }'
+  exec scripts/test --headless . "$@" -run '^Test(MatchingSourceFiles|MatchingTestFunctions|FunctionLayout|WidgetStructure)$'
+}
+
+case "$1" in
+  --doctor)
+    status=0
+    for tool in go jq git golangci-lint glslc spirv-dis spirv-val glslangValidator xvfb-run Xvfb xauth sway swaymsg wayland-info; do
+      command -v "$tool" || { echo "Missing $tool"; status=1; }
+    done
+    go version || status=1
+    command -v magick || echo "Optional: install ImageMagick 7 for scripts/ui diff."
+    echo "Live: DISPLAY=${DISPLAY:-unset} WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-unset}"
+    echo "See README.md → Test dependencies. Run --gpu and --live to verify drivers."
+    exit "$status" ;;
+  --quick) quick ;;
+  --changed) ;;
+  *) exit 2 ;;
+esac
+
+files=$({ git diff --no-renames --name-only -z HEAD && git ls-files -z --others --exclude-standard; } | jq -Rs 'split("\u0000")')
+if jq -e 'any(. == "go.mod" or . == "go.sum")' <<<"$files" >/dev/null ||
+   ! git diff --quiet --no-renames --diff-filter=D HEAD -- . ':!*.go'; then
+  exec scripts/test --headless ./...
+fi
+
+packages=$(go list -json=Dir,ImportPath,Deps,TestImports,XTestImports,EmbedFiles,TestEmbedFiles,XTestEmbedFiles,TestGoFiles,XTestGoFiles ./... |
+  jq -sr --arg root "$PWD/" --argjson files "$files" '
+    def dir: (.Dir + "/") | ltrimstr($root);
+    INDEX(.[]; .ImportPath) as $index |
+    [$files[] | select(endswith(".go")) | sub("[^/]+$"; "")] as $dirs |
+    [.[].Dir + "/"] as $known |
+    if any($dirs[]; . as $d | $known | index($root + $d) == null) then "./..."
+    else
+      [.[] | . as $p | select(($dirs | index($p | dir)) != null or
+        any((.EmbedFiles + .TestEmbedFiles + .XTestEmbedFiles)[]?; . as $f | $files | index(($p | dir) + $f) != null))
+        | .ImportPath] as $changed |
+      [.[] | select(any((.ImportPath, .Deps[]?, ((.TestImports + .XTestImports)[]? | ., $index[.].Deps[]?));
+        . as $dep | $changed | index($dep) != null))] |
+      if length > 0 and all(.TestGoFiles == null and .XTestGoFiles == null) then "no-tests" else empty end,
+      .[].ImportPath
+    end')
+if [[ -z $packages ]]; then
+  echo "No changed Go packages; running structural checks."
+  quick
+fi
+mapfile -t targets <<<"$packages"
+if [[ ${targets[0]} == no-tests ]]; then
+  echo "Building changed packages without tests; running structural checks."
+  quick "${targets[@]:1}"
+fi
+printf 'Checking %s\n' "${targets[@]}"
+exec scripts/test --headless "${targets[@]}"
