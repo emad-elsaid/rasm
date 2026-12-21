@@ -457,8 +457,9 @@ through its private Sway socket. These synthetic routing tests pass headless:
 - **Scale**: `devicePixelRatio` becomes the toolkit scale. The canvas backing
   size is the CSS size times the device pixel ratio. A `ResizeObserver` follows the CSS box when
   the browser has one, and the `resize` event is a fallback.
-- **Input**: the host queues DOM mouse, touchscreen, wheel, key, and paste events for the
-  window loop and maps them to Rasm input.
+- **Input**: click, tap, or scroll over a canvas to give it focus. Only the
+  focused canvas receives keystrokes and pasted text. When focus moves, the
+  previous canvas stops dragging, clears held keys, and cancels active touches.
 - **Clipboard**: writes go to `navigator.clipboard.writeText`, with an
   `execCommand` textarea fallback. `ClipGet` returns the text cached by
   `ClipSet` or a paste event.

@@ -27,9 +27,9 @@ import (
 
 func (d *demo) workspacePage() rasm.Widget {
 	return sidetabs.New([]sidetabs.SideTab{
-		{Title: "Code review", Icon: icons.Text, Page: d.reviewPage()},
-		{Title: "Activity", Icon: icons.Console, Page: activityPage()},
-		{Title: "Viewport", Icon: icons.ShadingRendered, Page: previewPage()},
+		{Title: "Code review", Icon: icons.Text(), Page: d.reviewPage()},
+		{Title: "Activity", Icon: icons.Console(), Page: activityPage()},
+		{Title: "Viewport", Icon: icons.ShadingRendered(), Page: previewPage()},
 	}, sidetabs.Opt{Fill: true})
 }
 

@@ -21,7 +21,7 @@ type texture struct {
 }
 
 type imageKey struct {
-	key    uint64
+	key    gpu.PixmapKey
 	w, h   int
 	format gpu.PixmapFormat
 }
@@ -123,7 +123,7 @@ func (b *Backend) imageTexture(img *gpu.Pixmap) objc.ID {
 	}
 
 	id := b.upload(img.W, img.H, frame.PixmapRGBA(img))
-	if id == 0 || img.Key == 0 {
+	if id == 0 || img.Key == (gpu.PixmapKey{}) {
 		return id
 	}
 

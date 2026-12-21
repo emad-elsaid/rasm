@@ -11,25 +11,25 @@ import (
 
 func TestIconImage(t *testing.T) {
 	// Scene icons use the first theme tint.
-	tint := icons.SceneData.Tint()
+	tint := icons.SceneData().Tint()
 	require.NotNil(t, tint)
 	require.InDelta(t, 0xcc/255.0, float64(tint[0]), 1e-6)
 	require.InDelta(t, 0xcc/255.0, float64(tint[1]), 1e-6)
 	require.InDelta(t, 0xcc/255.0, float64(tint[2]), 1e-6)
-	require.Nil(t, icons.Trash.Tint()) // mono: the text color
+	require.Nil(t, icons.Trash().Tint()) // mono: the text color
 
 	white := [4]float32{1, 1, 1, 1}
-	right := IconImage(icons.RightArrow, 16, white)
+	right := IconImage(icons.RightArrow(), 16, white)
 	require.NotNil(t, right)
 	require.Equal(t, 7, right.W)
 	require.Equal(t, 11, right.H)
 
-	down := IconImage(icons.DownArrowHlt, 16, white)
+	down := IconImage(icons.DownArrowHlt(), 16, white)
 	require.NotNil(t, down)
 	require.Equal(t, 11, down.W)
 	require.Equal(t, 7, down.H)
 
-	right17 := IconImage(icons.RightArrow, 17, white)
+	right17 := IconImage(icons.RightArrow(), 17, white)
 	require.NotNil(t, right17)
 	require.Equal(t, 8, right17.W)
 	require.Equal(t, 12, right17.H)
@@ -39,7 +39,7 @@ func TestIconImage(t *testing.T) {
 func TestRenderer_Icon(t *testing.T) {
 	t.Run("FolderOutlineFollowsWindowTheme", func(t *testing.T) {
 		rd := NewRenderer()
-		id := icons.FileFolder
+		id := icons.FileFolder()
 		render := func(border uint8) []uint32 {
 			frame := gpu.NewRaster(24, 24)
 			rd.BeginFrame(frame, 24, 24)
@@ -62,7 +62,7 @@ func TestRenderer_Icon(t *testing.T) {
 
 	r := gpu.NewRaster(24, 24)
 
-	testFrame(r).Icon(icons.Checkmark, 12, 12, nil, 1, 0)
+	testFrame(r).Icon(icons.Checkmark(), 12, 12, nil, 1, 0)
 
 	painted := 0
 
@@ -74,26 +74,26 @@ func TestRenderer_Icon(t *testing.T) {
 
 	require.Greater(t, painted, 0, "the checkmark paints coverage")
 
-	ib := IconImage(icons.Checkmark, 16, [4]float32{1, 1, 1, 1})
+	ib := IconImage(icons.Checkmark(), 16, [4]float32{1, 1, 1, 1})
 	require.NotNil(t, ib)
 	require.Equal(t, 12, ib.W)
 	require.Equal(t, 9, ib.H)
 	require.Len(t, ib.PX, 12*9)
 
-	ib20 := IconImage(icons.CheckboxHlt, 20, [4]float32{1, 1, 1, 1})
+	ib20 := IconImage(icons.CheckboxHlt(), 20, [4]float32{1, 1, 1, 1})
 	require.NotNil(t, ib20)
 	require.Equal(t, 15, ib20.W)
 	require.Equal(t, 15, ib20.H)
 
 	// A 1600×1600 icon scaled to 55 pixels stays exactly 55 pixels wide in float32.
-	ib55 := IconImage(icons.SceneData, 55, [4]float32{1, 1, 1, 1})
+	ib55 := IconImage(icons.SceneData(), 55, [4]float32{1, 1, 1, 1})
 	require.NotNil(t, ib55)
 	require.Equal(t, 55, ib55.W)
 	require.Equal(t, 55, ib55.H)
 
 	r2 := gpu.NewRaster(24, 24)
 	// MINUS has only a vector definition.
-	viewID := icons.Minus
+	viewID := icons.Minus()
 	testFrame(r2).Icon(viewID, 12, 12, nil, 1, 16)
 
 	painted = 0
@@ -112,7 +112,7 @@ func TestRenderer_TextIcon(t *testing.T) {
 	rect := Rect{0, 0, 120, 20}
 	require.InDelta(t, float64(TextIconCX(rect, "")), float64(rect.Xmin)+60, 1e-6)
 	require.Less(t, TextIconCX(rect, "label"), TextIconCX(rect, ""))
-	testFrame(r).TextIcon(rect, "label", icons.Checkmark, [4]uint8{255, 255, 255, 255}, AlignCenter, true)
+	testFrame(r).TextIcon(rect, "label", icons.Checkmark(), [4]uint8{255, 255, 255, 255}, AlignCenter, true)
 
 	var icon, label int
 

@@ -124,11 +124,11 @@ func (w *Filebrowser) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "filebrowser", A11yRole: rasm.RoleGroup, Flags: rasm.ClsInteractive}
 }
 
-func fbButton(f *filemodel.Browser, icon *icons.Icon, label, tip string, cb func()) *button.Button {
+func fbButton(f *filemodel.Browser, icon icons.Icon, label, tip string, cb func()) *button.Button {
 	b := button.New(label, button.Opt{})
 	f.Self.BaseWidget().Add(b)
 
-	if icon != nil {
+	if !icon.IsZero() {
 		b.Icon = icon
 	}
 
@@ -139,11 +139,11 @@ func fbButton(f *filemodel.Browser, icon *icons.Icon, label, tip string, cb func
 }
 
 func fbBuildHeader(f *filemodel.Browser) {
-	f.BPrev = fbButton(f, icons.Back, "", "Move to previous folder", func() { filemodel.GoBack(f) })
-	f.BNext = fbButton(f, icons.Forward, "", "Move to next folder", func() { filemodel.GoForward(f) })
-	f.BParent = fbButton(f, icons.FileParent, "", "Move to parent directory", func() { filemodel.GoParent(f) })
-	f.BRefresh = fbButton(f, icons.FileRefresh, "", "Refresh the file list", func() { filemodel.Reload(f) })
-	f.BNewDir = fbButton(f, icons.Newfolder, "", "Create a new folder", func() { filemodel.CreateFolder(f) })
+	f.BPrev = fbButton(f, icons.Back(), "", "Move to previous folder", func() { filemodel.GoBack(f) })
+	f.BNext = fbButton(f, icons.Forward(), "", "Move to next folder", func() { filemodel.GoForward(f) })
+	f.BParent = fbButton(f, icons.FileParent(), "", "Move to parent directory", func() { filemodel.GoParent(f) })
+	f.BRefresh = fbButton(f, icons.FileRefresh(), "", "Refresh the file list", func() { filemodel.Reload(f) })
+	f.BNewDir = fbButton(f, icons.Newfolder(), "", "Create a new folder", func() { filemodel.CreateFolder(f) })
 
 	f.Path = text.New("", "", text.Opt{})
 	f.Path.Desc = "Directory path"
@@ -160,8 +160,8 @@ func fbBuildHeader(f *filemodel.Browser) {
 	f.BHidden.OnChange = func() { filemodel.FilterSort(f) }
 	f.Self.BaseWidget().Add(f.BHidden)
 
-	f.BHidden.Icon = icons.HideOn
-	f.BHidden.IconOn = icons.HideOff
+	f.BHidden.Icon = icons.HideOn()
+	f.BHidden.IconOn = icons.HideOff()
 }
 
 func fbBuildSide(w *Filebrowser) {
@@ -206,8 +206,8 @@ func fbBuildExec(f *filemodel.Browser) {
 	f.FilterDD.OnChange = func() { filemodel.FilterSort(f) }
 	f.Self.BaseWidget().Add(f.FilterDD)
 
-	f.BCancel = fbButton(f, nil, "Cancel", "", func() { filemodel.Finish(f, FBStateCancelled) })
-	f.BExec = fbButton(f, nil, "", "", func() { filemodel.Submit(f) })
+	f.BCancel = fbButton(f, icons.Icon{}, "Cancel", "", func() { filemodel.Finish(f, FBStateCancelled) })
+	f.BExec = fbButton(f, icons.Icon{}, "", "", func() { filemodel.Submit(f) })
 	f.BExec.SetActiveDefault(true)
 }
 

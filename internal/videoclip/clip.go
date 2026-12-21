@@ -5,7 +5,10 @@ package videoclip
 
 import "embed"
 
-// Files contains sample.mp4.
-//
 //go:embed sample.mp4
-var Files embed.FS // shared: demos read the same embedded MP4 without a disk dependency.
+var files embed.FS // shared: demos read the same embedded MP4 without a disk dependency.
+
+// Files returns the read-only file system containing sample.mp4.
+func Files() embed.FS {
+	return files
+}

@@ -26,7 +26,7 @@ func New(text string, items []menu.Item, opt Opt) *Menubutton {
 	opt.Apply(button)
 	button.SetText(text)
 
-	if opt.Icon != nil {
+	if !opt.Icon.IsZero() {
 		button.SetIcon(opt.Icon)
 	}
 

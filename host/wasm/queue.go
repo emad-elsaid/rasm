@@ -18,6 +18,7 @@ const (
 	evTouch
 	evLeave
 	evFocus
+	evCanvasBlur
 	evPaste
 )
 

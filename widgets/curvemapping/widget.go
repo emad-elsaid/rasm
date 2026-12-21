@@ -77,7 +77,7 @@ func New(points []CurvePoint, o Opt) *CurveMapping {
 	}
 
 	reset := button.New("", button.Opt{
-		Icon: icons.LoopBack, Fixed: true, Desc: "Reset the curve",
+		Icon: icons.LoopBack(), Fixed: true, Desc: "Reset the curve",
 	})
 	tools := row.New(row.Opt{}, first, reset)
 	rasm.InitStack(root, o.StackOpt, []rasm.Widget{tools, graph})

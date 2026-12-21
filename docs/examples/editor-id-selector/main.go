@@ -23,7 +23,7 @@ func main() {
 		[]string{"Metal", "Glass", "Plastic"},
 		"Metal",
 		idselector.Opt{
-			Icon:     icons.Material,
+			Icon:     icons.Material(),
 			FakeUser: true,
 			OnChange: func(name string) {
 				fmt.Println("selected", name)
@@ -40,7 +40,7 @@ func alternate() {
 		[]string{"Stone", "Wood", "Fabric"},
 		"Wood",
 		idselector.Opt{
-			Icon:     icons.Texture,
+			Icon:     icons.Texture(),
 			FakeUser: true,
 		},
 	)

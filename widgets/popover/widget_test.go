@@ -133,10 +133,10 @@ func TestBody(t *testing.T) {
 
 	t.Run("PopoverButton", func(t *testing.T) {
 		label := label.New("inside", label.Opt{})
-		pop := New("Open", Opt{Icon: icons.File}, label)
+		pop := New("Open", Opt{Icon: icons.File()}, label)
 		require.Equal(t, "popover", pop.Type())
 		require.Equal(t, "Open", pop.Text)
-		require.Equal(t, icons.File, pop.Icon)
+		require.Equal(t, icons.File(), pop.Icon)
 
 		body := Body(pop)
 

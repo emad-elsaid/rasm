@@ -73,11 +73,11 @@ func (d *demo) videoSection() rasm.Widget {
 	videoPanel := section("Video", "Use the buttons below the video to play, pause or seek.",
 		video,
 		fixedRow(
-			button.New("Play", button.Opt{Icon: icons.Play, OnClick: func() {
+			button.New("Play", button.Opt{Icon: icons.Play(), OnClick: func() {
 				video.Video().Play()
 				d.flash("video state → %d", video.Video().State())
 			}}),
-			button.New("Pause", button.Opt{Icon: icons.Pause, Flat: true, OnClick: func() {
+			button.New("Pause", button.Opt{Icon: icons.Pause(), Flat: true, OnClick: func() {
 				video.Video().Pause()
 				d.flash("video state → %d", video.Video().State())
 			}}),
@@ -234,9 +234,9 @@ func (d *demo) customPage() rasm.Widget {
 
 	drawPanel := canvasSection()
 
-	marks := []*icons.Icon{
-		icons.MeshCube, icons.CameraData, icons.Light, icons.Material, icons.SceneData, icons.ImageData,
-		icons.FileFolder, icons.Preferences, icons.Play, icons.Pause, icons.Checkmark, icons.X,
+	marks := []icons.Icon{
+		icons.MeshCube(), icons.CameraData(), icons.Light(), icons.Material(), icons.SceneData(), icons.ImageData(),
+		icons.FileFolder(), icons.Preferences(), icons.Play(), icons.Pause(), icons.Checkmark(), icons.X(),
 	}
 
 	chips := make([]rasm.Widget, 0, len(marks))

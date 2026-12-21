@@ -38,12 +38,12 @@ func (i *Inspector) memoryPage() rasm.Widget {
 		column.Opt{Padding: 10, Spacing: new(9)},
 		box.New(
 			box.Opt{Padding: 8},
-			label.New("Go process    ·    sampled once per second", label.Opt{Bold: true, Icon: icons.Time}),
+			label.New("Go process    ·    sampled once per second", label.Opt{Bold: true, Icon: icons.Time()}),
 			m.heap,
 		),
 		box.New(
 			box.Opt{Padding: 8},
-			label.New("Image cache", label.Opt{Bold: true, Icon: icons.ImageData}),
+			label.New("Image cache", label.Opt{Bold: true, Icon: icons.ImageData()}),
 			m.cache,
 			m.decode,
 		),

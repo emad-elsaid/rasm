@@ -8,10 +8,12 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 )
 
-// Channels contains the luma and RGB plot colors.
-var Channels = [4][4]float32{
-	{0.9, 0.9, 0.9, 1}, {0.95, 0.35, 0.35, 1}, {0.4, 0.85, 0.4, 1}, {0.45, 0.55, 1, 1},
-} // shared: plots use consistent channel colors across editors.
+// Channel returns the plot color for luma, red, green or blue.
+func Channel(index int) [4]float32 {
+	return [...][4]float32{
+		{0.9, 0.9, 0.9, 1}, {0.95, 0.35, 0.35, 1}, {0.4, 0.85, 0.4, 1}, {0.45, 0.55, 1, 1},
+	}[index]
+}
 
 // Outline draws a rectangle border in the supplied color.
 func Outline(rd *rasm.Renderer, r rasm.Rect, c [4]uint8) {

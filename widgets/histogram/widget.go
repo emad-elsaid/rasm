@@ -93,9 +93,9 @@ func (n *Histogram) Draw(rd *rasm.Renderer) {
 			var col [4]float32
 
 			if h.channels == 3 {
-				col = colorplot.Channels[ch+1]
+				col = colorplot.Channel(ch + 1)
 			} else {
-				col = colorplot.Channels[0]
+				col = colorplot.Channel(0)
 			}
 
 			pts[0] = [2]float32{float32(n.X), float32(n.Y + n.H)}

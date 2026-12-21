@@ -457,10 +457,6 @@ func (w *Window) Close() {
 		t.Stop()
 	}
 
-	if activeWindow == w {
-		activeWindow = nil
-	}
-
 	if id.Truthy() {
 		if timer {
 			js.Global().Call("clearTimeout", id)
@@ -470,6 +466,8 @@ func (w *Window) Close() {
 	}
 
 	w.detach()
+	w.setDragging(false)
+	w.releaseInput()
 	w.dropGPU()
 
 	if created {
@@ -779,10 +777,6 @@ func (w *Window) start(width, height int) {
 
 	w.installHost()
 	w.attach()
-
-	if activeWindow == nil {
-		activeWindow = w
-	}
 
 	w.SetTitle(w.title)
 	w.SetCursor(rasm.CursorDefault)

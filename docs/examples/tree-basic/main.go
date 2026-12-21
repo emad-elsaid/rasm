@@ -18,18 +18,18 @@ func main() {
 
 	// #region tree-basic
 	root := tree.Item(
-		"Scene", tree.NodeOpts{Icon: icons.SceneData},
+		"Scene", tree.NodeOpts{Icon: icons.SceneData()},
 		tree.Item("Cube", tree.NodeOpts{
-			Icon:    icons.MeshCube,
+			Icon:    icons.MeshCube(),
 			Toggles: map[string]bool{"hide": true},
 		}),
 		tree.Item(
-			"Camera", tree.NodeOpts{Icon: icons.CameraData},
+			"Camera", tree.NodeOpts{Icon: icons.CameraData()},
 		),
 		tree.Item(
 			"Collection",
-			tree.NodeOpts{Icon: icons.OutlinerCollection},
-			tree.Item("Light", tree.NodeOpts{Icon: icons.Light}),
+			tree.NodeOpts{Icon: icons.OutlinerCollection()},
+			tree.Item("Light", tree.NodeOpts{Icon: icons.Light()}),
 		),
 	)
 	tree := tree.New(
@@ -44,13 +44,13 @@ func main() {
 func alternate() {
 	// #region tree-basic-alternate
 	root := tree.Item(
-		"Workspace", tree.NodeOpts{Icon: icons.Workspace},
+		"Workspace", tree.NodeOpts{Icon: icons.Workspace()},
 		tree.Item("Modeling", tree.NodeOpts{
-			Icon:    icons.SculptmodeHlt,
+			Icon:    icons.SculptmodeHlt(),
 			Toggles: map[string]bool{"select": true},
 		}),
 		tree.Item("Animation", tree.NodeOpts{
-			Icon: icons.Action,
+			Icon: icons.Action(),
 		}),
 	)
 	tree := tree.New(

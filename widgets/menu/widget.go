@@ -101,7 +101,7 @@ func menuTitleH(n *Menu) int {
 
 func menuHasIcons(items []rasm.MenuItem) bool {
 	for i := range items {
-		if !menuSpecIsSep(&items[i]) && (items[i].Icon != nil || items[i].Checked >= 0) {
+		if !menuSpecIsSep(&items[i]) && (!items[i].Icon.IsZero() || items[i].Checked >= 0) {
 			return true
 		}
 	}
@@ -573,7 +573,7 @@ func (n *Menu) Draw(rd *rasm.Renderer) {
 		copy(ic[:], mi.Text[:])
 
 		ic[3] = 180
-		rd.Icon(icons.Search, float32(n.X+p)+0.2*uu+float32(rasm.RendererOf(n).IconSize())*0.5,
+		rd.Icon(icons.Search(), float32(n.X+p)+0.2*uu+float32(rasm.RendererOf(n).IconSize())*0.5,
 			float32(n.Y+p)+float32(th)*0.5, &ic, 1, 0)
 
 		qr := rasm.R(n.X+p, n.Y+p, v.W(), th)
@@ -709,7 +709,7 @@ func menuDrawContent(rd *rasm.Renderer, n *Menu, row rasm.Rect, it *rasm.MenuIte
 		ac := text
 
 		ac[3] = uint8(float32(ac[3]) * 0.8)
-		rd.Icon(icons.RightArrow, float32(row.Xmax)-0.5*uu,
+		rd.Icon(icons.RightArrow(), float32(row.Xmax)-0.5*uu,
 			float32(ry)+float32(rh)*0.5, &ac, 1, 0.6*uu)
 	}
 }
@@ -717,7 +717,7 @@ func menuDrawContent(rd *rasm.Renderer, n *Menu, row rasm.Rect, it *rasm.MenuIte
 func menuDrawIcon(rd *rasm.Renderer, it *rasm.MenuItem, cx, cy float32) {
 	if it.Checked >= 0 {
 		menuCheckIcon(rd, cx, cy, it.Checked > 0)
-	} else if it.Icon != nil {
+	} else if !it.Icon.IsZero() {
 		alpha := float32(1)
 		if it.Enabled == 0 {
 			alpha = 0.5

@@ -60,7 +60,7 @@ func TestNew(t *testing.T) {
 		subClicks, topClicks := 0, 0
 		items := []menu.Item{
 			{
-				Text: "New", Icon: icons.File, Shortcut: "Ctrl N", Checked: new(bool),
+				Text: "New", Icon: icons.File(), Shortcut: "Ctrl N", Checked: new(bool),
 				Data: data1, Ref: ref1, OnClick: func() { topClicks++ },
 			},
 			{Text: "More", Sub: []menu.Item{
@@ -73,7 +73,7 @@ func TestNew(t *testing.T) {
 
 		require.Len(t, spec, 4)
 		require.Equal(t, "New", spec[0].Text)
-		require.Equal(t, icons.File, spec[0].Icon)
+		require.Equal(t, icons.File(), spec[0].Icon)
 		require.Equal(t, "Ctrl N", spec[0].Shortcut)
 		require.Equal(t, 0, spec[0].Checked)
 		require.Equal(t, 1, spec[0].Enabled)
@@ -93,10 +93,10 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 1, topClicks)
 		require.Equal(t, 1, subClicks)
 
-		mb := menubutton.New("File", items, menubutton.Opt{Icon: icons.File})
+		mb := menubutton.New("File", items, menubutton.Opt{Icon: icons.File()})
 		require.Equal(t, "menubutton", mb.Type())
 		require.Equal(t, "File", mb.Text)
-		require.Equal(t, icons.File, mb.Icon)
+		require.Equal(t, icons.File(), mb.Icon)
 
 		right := label.New("right", label.Opt{})
 		bar := New(Opt{Right: []rasm.Widget{right}}, mb,

@@ -28,7 +28,7 @@ func main() {
 			},
 			{Text: "Redo", Disabled: true},
 		},
-		menubutton.Opt{Icon: icons.MenuPanel},
+		menubutton.Opt{Icon: icons.MenuPanel()},
 	)
 	// #endregion menu-button
 	example.Show("Menu button", 420, 120, button)
@@ -48,7 +48,7 @@ func alternate() {
 				},
 			},
 		},
-		menubutton.Opt{Icon: icons.File},
+		menubutton.Opt{Icon: icons.File()},
 	)
 	// #endregion menu-button-alternate
 	example.Show("Menu button alternate", 420, 120, button)

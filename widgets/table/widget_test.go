@@ -40,7 +40,7 @@ func TestNew(t *testing.T) {
 	_, drawErr := ctx.Render(dst, 400, 160, true)
 	require.NoError(t, drawErr)
 	t.Run("promoted icon setter has an owner", func(t *testing.T) {
-		require.NotPanics(t, func() { w.SetIcons([]*icons.Icon{icons.Dot}) })
+		require.NotPanics(t, func() { w.SetIcons([]icons.Icon{icons.Dot()}) })
 	})
 
 	click := func(x, y int) {

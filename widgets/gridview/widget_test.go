@@ -185,7 +185,7 @@ func TestNew(t *testing.T) {
 		ctx := coretest.Bind(root)
 		changed, activated := -1, -1
 		gv := New([]GridItem{
-			{Label: "mat", Icon: icons.NodeMaterial},
+			{Label: "mat", Icon: icons.NodeMaterial()},
 			{Label: "red", Color: &rasm.Color{1, 0, 0, 1}},
 		}, 1, Opt{
 			Tile: 3, Rows: 4,
@@ -195,7 +195,7 @@ func TestNew(t *testing.T) {
 		root.Add(gv)
 		require.Equal(t, "gridview", gv.Type())
 		require.Equal(t, []string{"mat", "red"}, gv.Items)
-		require.Equal(t, []*icons.Icon{icons.NodeMaterial, nil}, gv.ItemIcons)
+		require.Equal(t, []icons.Icon{icons.NodeMaterial(), {}}, gv.ItemIcons)
 
 		tile := gv.Tile
 

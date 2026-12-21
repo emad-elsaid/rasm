@@ -40,9 +40,9 @@ func overflowSide(rd *rasm.Renderer, h int) *Sidetabs {
 
 func TestNew(t *testing.T) {
 	n := New(nil, Opt{})
-	n.SetIcons([]*icons.Icon{icons.ObjectData})
+	n.SetIcons([]icons.Icon{icons.ObjectData()})
 	require.Equal(t, 1, len(n.ItemIcons))
-	require.Equal(t, icons.ObjectData, n.ItemIcon(0))
+	require.Equal(t, icons.ObjectData(), n.ItemIcon(0))
 }
 
 func sideExtent(n *Sidetabs) int {

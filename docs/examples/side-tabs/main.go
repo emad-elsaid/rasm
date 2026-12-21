@@ -21,7 +21,7 @@ func main() {
 	// #region side-tabs
 	root := sidetabs.New([]sidetabs.SideTab{
 		{
-			Icon:  icons.ObjectDatamode,
+			Icon:  icons.ObjectDatamode(),
 			Title: "Object",
 			Page: column.New(
 				column.Opt{},
@@ -29,7 +29,7 @@ func main() {
 			),
 		},
 		{
-			Icon:  icons.Modifier,
+			Icon:  icons.Modifier(),
 			Title: "Modifiers",
 			Page: column.New(
 				column.Opt{},
@@ -37,7 +37,7 @@ func main() {
 			),
 		},
 		{
-			Icon:  icons.Material,
+			Icon:  icons.Material(),
 			Title: "Material",
 			Group: true,
 			Page: column.New(
@@ -54,7 +54,7 @@ func alternate() {
 	// #region side-tabs-alternate
 	root := sidetabs.New([]sidetabs.SideTab{
 		{
-			Icon:  icons.ObjectDatamode,
+			Icon:  icons.ObjectDatamode(),
 			Title: "Object",
 			Page: column.New(
 				column.Opt{},
@@ -62,7 +62,7 @@ func alternate() {
 			),
 		},
 		{
-			Icon:  icons.Modifier,
+			Icon:  icons.Modifier(),
 			Title: "Modifiers",
 			Page: column.New(
 				column.Opt{},
@@ -70,7 +70,7 @@ func alternate() {
 			),
 		},
 		{
-			Icon:  icons.Material,
+			Icon:  icons.Material(),
 			Title: "Material",
 			Group: true,
 			Page: column.New(

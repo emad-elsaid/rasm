@@ -356,7 +356,7 @@ func TestAttach(t *testing.T) {
 		defer b.SetEnabled(true)
 
 		i.Refresh()
-		require.Equal(t, id, a.entries[int(a.rows.Value)].ID)
+		require.True(t, id == a.entries[int(a.rows.Value)].ID)
 	})
 	t.Run("console retains newest thousand lines", func(t *testing.T) {
 		i.command("clear")

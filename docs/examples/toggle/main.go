@@ -18,7 +18,7 @@ func main() {
 
 	// #region toggle
 	node := toggle.New("Snap", false, toggle.Opt{
-		Icon: icons.SnapOn,
+		Icon: icons.SnapOn(),
 	})
 	// #endregion toggle
 	example.Show("toggle", 440, 100, node)
@@ -27,8 +27,8 @@ func main() {
 func alternate() {
 	// #region toggle-alternate
 	node := toggle.New("Snap", true, toggle.Opt{
-		Icon:   icons.SnapOff,
-		IconOn: icons.SnapOn,
+		Icon:   icons.SnapOff(),
+		IconOn: icons.SnapOn(),
 		Flat:   true,
 	})
 	// #endregion toggle-alternate

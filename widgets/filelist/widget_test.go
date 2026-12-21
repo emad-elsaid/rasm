@@ -22,7 +22,7 @@ func TestFilelist_Key(t *testing.T) {
 	w.RenameRow = 3
 	require.Equal(t, 3, w.RenameRow)
 
-	for _, k := range filemodel.KeymapTable {
+	for _, k := range filemodel.KeymapTable() {
 		require.Zero(t, w.Key(&rasm.InputEvent{Keysym: k.Keysym, Mods: k.Mods}), k.Keysym)
 	}
 

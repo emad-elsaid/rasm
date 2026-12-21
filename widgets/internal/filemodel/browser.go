@@ -99,7 +99,7 @@ type FBEntry struct {
 
 	// cached on first draw
 	HasDetails bool
-	Icon       *icons.Icon
+	Icon       icons.Icon
 	Date       string
 	SizeStr    string
 }
@@ -108,7 +108,7 @@ type FBEntry struct {
 type FBPlace struct {
 	Path  string
 	Label string
-	Icon  *icons.Icon
+	Icon  icons.Icon
 }
 
 // FBFilter is one dropdown entry.
@@ -290,35 +290,39 @@ func fbActDeselectAll(f *Browser, mods int) {
 	SelectAll(f, false)
 }
 
-// KeymapTable matches Ctrl and Alt exactly; Shift passes through.
-var KeymapTable = []struct {
+type shortcut struct {
 	Keysym string
 	Mods   int
 	fn     fbAction
-}{
-	{"Escape", 0, fbActCancel},
-	{"BackSpace", 0, fbActParent},
-	{"Up", rasm.Alt, fbActParent},
-	{"Left", rasm.Alt, fbActBack},
-	{"Right", rasm.Alt, fbActForward},
-	{"h", rasm.Ctrl, fbActHidden},
-	{"b", rasm.Ctrl, fbActBookmark},
-	{"r", 0, fbActRefresh},
-	{"i", 0, fbActNewFolder},
-	{"Delete", 0, ActDelete},
-	{"F2", 0, fbActRename},
-	{"Return", rasm.Ctrl, fbActRename},
-	{"Return", 0, fbActActivate},
-	{"KP_Enter", 0, fbActActivate},
-	{"Up", 0, fbActUp},
-	{"Down", 0, fbActDown},
-	{"Home", 0, fbActHome},
-	{"End", 0, fbActEnd},
-	{"Prior", 0, fbActPageUp},
-	{"Next", 0, fbActPageDown},
-	{"a", 0, fbActSelectAll},
-	{"a", rasm.Alt, fbActDeselectAll},
-} // shared: all file browsers dispatch the same default shortcuts.
+}
+
+// KeymapTable matches Ctrl and Alt exactly; Shift passes through.
+func KeymapTable() []shortcut {
+	return []shortcut{
+		{"Escape", 0, fbActCancel},
+		{"BackSpace", 0, fbActParent},
+		{"Up", rasm.Alt, fbActParent},
+		{"Left", rasm.Alt, fbActBack},
+		{"Right", rasm.Alt, fbActForward},
+		{"h", rasm.Ctrl, fbActHidden},
+		{"b", rasm.Ctrl, fbActBookmark},
+		{"r", 0, fbActRefresh},
+		{"i", 0, fbActNewFolder},
+		{"Delete", 0, ActDelete},
+		{"F2", 0, fbActRename},
+		{"Return", rasm.Ctrl, fbActRename},
+		{"Return", 0, fbActActivate},
+		{"KP_Enter", 0, fbActActivate},
+		{"Up", 0, fbActUp},
+		{"Down", 0, fbActDown},
+		{"Home", 0, fbActHome},
+		{"End", 0, fbActEnd},
+		{"Prior", 0, fbActPageUp},
+		{"Next", 0, fbActPageDown},
+		{"a", 0, fbActSelectAll},
+		{"a", rasm.Alt, fbActDeselectAll},
+	}
+}
 
 // Keymap dispatches a browser shortcut and returns 1 if handled.
 func Keymap(f *Browser, e *rasm.InputEvent) int {
@@ -331,7 +335,7 @@ func Keymap(f *Browser, e *rasm.InputEvent) int {
 		}
 	}
 
-	for _, k := range KeymapTable {
+	for _, k := range KeymapTable() {
 		if mods == k.Mods && rasm.KeysymIs(e.Keysym, k.Keysym) {
 			k.fn(f, e.Mods)
 

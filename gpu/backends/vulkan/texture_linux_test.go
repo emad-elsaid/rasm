@@ -73,7 +73,7 @@ func TestBackend_ImageSlot(t *testing.T) {
 	}
 	defer back.Close()
 
-	img := &gpu.Pixmap{W: back.maxTexDim + 1, H: 1, Key: 9}
+	img := &gpu.Pixmap{W: back.maxTexDim + 1, H: 1, Key: gpu.NewPixmapKey()}
 	require.Equal(t, -1, back.imageSlot(img, 0))
 	require.NoError(t, back.err)
 }

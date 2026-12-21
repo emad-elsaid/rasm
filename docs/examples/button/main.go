@@ -18,7 +18,7 @@ func main() {
 
 	// #region button
 	node := button.New("Run", button.Opt{
-		Icon: icons.Play,
+		Icon: icons.Play(),
 	})
 	// #endregion button
 	example.Show("button", 440, 100, node)
@@ -27,7 +27,7 @@ func main() {
 func alternate() {
 	// #region button-alternate
 	node := button.New("Stop", button.Opt{
-		Icon: icons.Pause,
+		Icon: icons.Pause(),
 		Flat: true,
 	})
 	// #endregion button-alternate

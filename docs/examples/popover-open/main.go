@@ -15,7 +15,7 @@ import (
 
 func main() {
 	// #region popover-open
-	pop := popover.New("Settings", popover.Opt{Icon: icons.Preferences},
+	pop := popover.New("Settings", popover.Opt{Icon: icons.Preferences()},
 		checkbox.New("Wireframe", true, checkbox.Opt{}),
 		slider.New("Size", 0.5, slider.Opt{}),
 		label.New("Popover body", label.Opt{}),

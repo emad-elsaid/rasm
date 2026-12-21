@@ -8,7 +8,7 @@ import "github.com/emad-elsaid/rasm"
 func Bind(ctx *rasm.Context) {
 	var history RecentSearches
 
-	rasm.BindEvent(ctx, rasm.EvContextClick, func(event rasm.Event) {
+	rasm.BindEvent(ctx, rasm.BuiltinKind(rasm.EvContextClick), func(event rasm.Event) {
 		openContextMenu(event, &history)
 	})
 }

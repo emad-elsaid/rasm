@@ -22,7 +22,7 @@ type IDSelector struct {
 	browse   *dropdown.Dropdown
 	name     *text.Text
 	fake     *toggle.Toggle
-	icon     *icons.Icon
+	icon     icons.Icon
 	onNew    func(string)
 	onUnlink func()
 }
@@ -33,7 +33,7 @@ func New(items []string, value string, o Opt) *IDSelector {
 
 	icon := o.Icon
 
-	marks := make([]*icons.Icon, len(items))
+	marks := make([]icons.Icon, len(items))
 	for i := range marks {
 		marks[i] = icon
 	}
@@ -45,14 +45,14 @@ func New(items []string, value string, o Opt) *IDSelector {
 	name := text.New("", value, text.Opt{Weight: 6, Desc: "Data-block name"})
 	fake := toggle.New("", o.FakeUser, toggle.Opt{
 		Fixed: true, Desc: "Save this data-block even if it has no users",
-		Icon:   icons.FakeUserOff,
-		IconOn: icons.FakeUserOn,
+		Icon:   icons.FakeUserOff(),
+		IconOn: icons.FakeUserOn(),
 	})
 	dup := button.New("", button.Opt{
-		Icon: icons.Duplicate, Fixed: true, Desc: "Duplicate the data-block",
+		Icon: icons.Duplicate(), Fixed: true, Desc: "Duplicate the data-block",
 	})
 	unlink := button.New("", button.Opt{
-		Icon: icons.X, Fixed: true, Desc: "Unlink the data-block",
+		Icon: icons.X(), Fixed: true, Desc: "Unlink the data-block",
 	})
 
 	root := &IDSelector{
@@ -189,7 +189,7 @@ func setIDItems(n *IDSelector, items []string) {
 		return
 	}
 
-	marks := make([]*icons.Icon, len(items))
+	marks := make([]icons.Icon, len(items))
 	for i := range marks {
 		marks[i] = n.icon
 	}

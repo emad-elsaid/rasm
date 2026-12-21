@@ -189,7 +189,7 @@ func featureChips() rasm.Widget {
 	for _, t := range traits {
 		cells = append(cells, label.New(t, label.Opt{
 			Fixed: true,
-			Icon:  icons.Checkmark,
+			Icon:  icons.Checkmark(),
 			Muted: true,
 		}))
 	}
@@ -205,15 +205,15 @@ func (d *demo) buttonsPage() rasm.Widget {
 		fixedRow(
 			buttonw.New("Default", buttonw.Opt{}),
 			buttonw.New("Flat", buttonw.Opt{Flat: true}),
-			buttonw.New("Save", buttonw.Opt{Icon: icons.FileTick}),
-			buttonw.New("Play", buttonw.Opt{Icon: icons.Play, Flat: true}),
+			buttonw.New("Save", buttonw.Opt{Icon: icons.FileTick()}),
+			buttonw.New("Play", buttonw.Opt{Icon: icons.Play(), Flat: true}),
 			buttonw.New("Disabled", buttonw.Opt{Disabled: true}),
 			buttonw.New("Fixed", buttonw.Opt{Fixed: true}),
 		),
 		drow(
-			buttonw.New("", buttonw.Opt{Icon: icons.TriaRight, Flat: true, Desc: "Flat icon button"}),
-			buttonw.New("", buttonw.Opt{Icon: icons.TriaLeft, Desc: "Embossed icon button"}),
-			buttonw.New("", buttonw.Opt{Icon: icons.Question, Flat: true, Desc: "Another icon only"}),
+			buttonw.New("", buttonw.Opt{Icon: icons.TriaRight(), Flat: true, Desc: "Flat icon button"}),
+			buttonw.New("", buttonw.Opt{Icon: icons.TriaLeft(), Desc: "Embossed icon button"}),
+			buttonw.New("", buttonw.Opt{Icon: icons.Question(), Flat: true, Desc: "Another icon only"}),
 		),
 	)
 
@@ -222,7 +222,7 @@ func (d *demo) buttonsPage() rasm.Widget {
 	tips := section("Tooltips", "Hover and wait; Desc becomes Rasm's tooltip.",
 		fixedRow(
 			buttonw.New("Hover me", buttonw.Opt{Desc: "A tooltip from button.Opt.Desc"}),
-			buttonw.New("And me", buttonw.Opt{Icon: icons.Info, Desc: "Icons and text can be combined"}),
+			buttonw.New("And me", buttonw.Opt{Icon: icons.Info(), Desc: "Icons and text can be combined"}),
 			checkbox.New("Toggle me", false, checkbox.Opt{Desc: "Booleans take tooltips too"}),
 		),
 	)
@@ -337,7 +337,7 @@ func booleanInputs() rasm.Widget {
 		),
 		fixedRow(
 			toggle.New("Toggle", true, toggle.Opt{}),
-			toggle.New("Icon", false, toggle.Opt{Icon: icons.Locked, IconOn: icons.Unlocked}),
+			toggle.New("Icon", false, toggle.Opt{Icon: icons.Locked(), IconOn: icons.Unlocked()}),
 			toggle.New("Flat", true, toggle.Opt{Flat: true}),
 			decorator.New(true, decorator.Opt{}),
 			decorator.New(false, decorator.Opt{}),
@@ -405,7 +405,7 @@ func (d *demo) typedEvents() rasm.Widget {
 
 func (d *demo) choicesPage() rasm.Widget {
 	items := []string{"Cube", "Camera", "Light", "Mesh"}
-	marks := []*icons.Icon{icons.MeshCube, icons.CameraData, icons.Light, icons.MeshData}
+	marks := []icons.Icon{icons.MeshCube(), icons.CameraData(), icons.Light(), icons.MeshData()}
 	dropdowns := section(
 		"Dropdowns and enums",
 		"Dropdown is a menu button; EnumRow is an inline radio group. Icons are parallel to items.",
@@ -430,7 +430,7 @@ func (d *demo) choicesPage() rasm.Widget {
 			enum.New("Axis", []string{"X", "Y", "Z"}, "Y", enum.Opt{Vertical: true}),
 			enum.New("Snap", []string{"GRID", "VERTEX", "FACE"}, "VERTEX", enum.Opt{
 				IconOnly: true,
-				Fixed:    true, Icons: []*icons.Icon{icons.SnapGrid, icons.SnapVertex, icons.SnapFace},
+				Fixed:    true, Icons: []icons.Icon{icons.SnapGrid(), icons.SnapVertex(), icons.SnapFace()},
 			}),
 		),
 	)

@@ -41,7 +41,7 @@ func TestContext_SetA11yHooks(t *testing.T) {
 	t.Run("A11yHooksConcurrentPublication", func(t *testing.T) {
 		ctx := NewContext(newTestStack())
 
-		ctx.A11y = func([]A11yNode, uint64) {}
+		ctx.A11y = func([]A11yNode, A11yID) {}
 
 		var calls atomic.Int32
 

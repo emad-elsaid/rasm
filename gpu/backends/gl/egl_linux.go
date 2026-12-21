@@ -11,12 +11,12 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"unsafe"
 
 	"github.com/ebitengine/purego"
 
 	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
+	"github.com/emad-elsaid/rasm/gpu/internal/egl"
 )
 
 // EGL 1.5 and extension constants.
@@ -121,8 +121,6 @@ func newEGLState(nativeDisplay uintptr, visual uint32, debug bool) (*eglState, e
 		return nil, err
 	}
 
-	retainDisplay(e.display)
-
 	if err := e.makeCurrent(debug); err != nil {
 		e.destroy()
 
@@ -201,17 +199,15 @@ func (e *eglState) openDisplay() error {
 	var reasons []string
 
 	try := func(name string, d uintptr) bool {
-		if e.initializeDisplay(d) == nil {
+		err := e.initializeDisplay(d)
+		if err == nil {
 			e.display = d
 			e.platform = name
 
 			return true
 		}
 
-		reasons = append(reasons, name+": "+e.lastError())
-		if e.api.terminate != nil {
-			e.api.terminate(d)
-		}
+		reasons = append(reasons, name+": "+err.Error())
 
 		return false
 	}
@@ -340,9 +336,8 @@ func (e *eglState) gbmPlatformDisplay() (uintptr, string) {
 }
 
 func (e *eglState) initializeDisplay(d uintptr) error {
-	var major, minor int32
-
-	if e.api.initialize(d, &major, &minor) == 0 {
+	major, minor, ok := egl.Acquire(d, e.api.initialize)
+	if !ok {
 		return fmt.Errorf("%w: eglInitialize %s", ErrNoDisplay, eglError(e.api.getError()))
 	}
 
@@ -352,38 +347,6 @@ func (e *eglState) initializeDisplay(d uintptr) error {
 	e.clientAPI = e.queryString(d, eglClientAPIs)
 
 	return nil
-}
-
-// shared: only the last backend using an EGL display handle may terminate it.
-var (
-	eglDisplaysMu sync.Mutex
-	eglDisplays   = map[uintptr]int{}
-)
-
-func retainDisplay(d uintptr) {
-	if d == 0 {
-		return
-	}
-
-	eglDisplaysMu.Lock()
-
-	eglDisplays[d]++
-	eglDisplaysMu.Unlock()
-}
-
-func releaseDisplay(d uintptr) bool {
-	eglDisplaysMu.Lock()
-	defer eglDisplaysMu.Unlock()
-
-	if eglDisplays[d] > 1 {
-		eglDisplays[d]--
-
-		return false
-	}
-
-	delete(eglDisplays, d)
-
-	return true
 }
 
 // bindCurrent makes this state's context and surface current again after
@@ -632,8 +595,8 @@ func (e *eglState) destroy() {
 		e.api.destroyContext(e.display, e.context)
 	}
 
-	if e.display != 0 && releaseDisplay(e.display) && e.api.terminate != nil {
-		e.api.terminate(e.display)
+	if e.display != 0 {
+		egl.Release(e.display, e.api.terminate)
 	}
 
 	if e.api.releaseThread != nil {

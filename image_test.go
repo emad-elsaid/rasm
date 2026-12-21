@@ -347,12 +347,12 @@ func TestNodeImageRef(t *testing.T) {
 
 	// same pixels: no new key (immediate-mode setters)
 	n.SetImage(rgba, 2, 2)
-	require.Equal(t, key, r.owned.Key)
+	require.True(t, key == r.owned.Key)
 
 	// changed pixels: rekey in place
 	rgba[0] = 0
 	n.SetImage(rgba, 2, 2)
-	require.NotEqual(t, key, r.owned.Key)
+	require.True(t, key != r.owned.Key)
 
 	ib := imbuf.FromARGB([]uint32{0xFF112233}, 1, 1)
 	n.SetImBuf(ib)

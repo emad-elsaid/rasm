@@ -22,7 +22,7 @@ func TestScreen_Release(t *testing.T) {
 			calls := 0
 
 			if mode == "custom" {
-				rasm.BindEvent(r.ctx, rasm.EvContextClick, func(rasm.Event) { calls++ })
+				rasm.BindEvent(r.ctx, rasm.BuiltinKind(rasm.EvContextClick), func(rasm.Event) { calls++ })
 			}
 
 			if mode != "standalone" {

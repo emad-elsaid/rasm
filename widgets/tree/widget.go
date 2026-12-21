@@ -26,7 +26,7 @@ type Tree struct {
 type Node struct {
 	Values      []string // extra columns
 	label       string
-	Icon        *icons.Icon
+	Icon        icons.Icon
 	Expanded    bool
 	Marked      bool // multi-selection
 	Data        any
@@ -78,11 +78,11 @@ func New(roots []*Node, o Opt) *Tree {
 
 	widget.SetRows(rows)
 
-	marks := make([]*icons.Icon, 0, 2*len(o.Columns))
+	marks := make([]icons.Icon, 0, 2*len(o.Columns))
 	for _, c := range o.Columns {
 		pair, ok := treeToggleIcons[c]
 		if !ok {
-			pair = [2]*icons.Icon{icons.Checkmark, icons.X}
+			pair = [2]icons.Icon{icons.Checkmark(), icons.X()}
 		}
 
 		marks = append(marks, pair[0], pair[1])
@@ -101,7 +101,7 @@ func New(roots []*Node, o Opt) *Tree {
 
 // NodeOpts configures a tree row.
 type NodeOpts struct {
-	Icon     *icons.Icon
+	Icon     icons.Icon
 	Expanded *bool // nil defaults to expanded
 	Data     any
 	Toggles  map[string]bool
@@ -168,11 +168,11 @@ func (t *Node) IsExpanded() bool {
 }
 
 // shared: each toggle column uses the same off/on icon pair across trees.
-var treeToggleIcons = map[string][2]*icons.Icon{
-	"hide":   {icons.HideOff, icons.HideOn},
-	"select": {icons.RestrictSelectOff, icons.RestrictSelectOn},
-	"render": {icons.RestrictRenderOff, icons.RestrictRenderOn},
-	"lock":   {icons.Unlocked, icons.Locked},
+var treeToggleIcons = map[string][2]icons.Icon{
+	"hide":   {icons.HideOff(), icons.HideOn()},
+	"select": {icons.RestrictSelectOff(), icons.RestrictSelectOn()},
+	"render": {icons.RestrictRenderOff(), icons.RestrictRenderOn()},
+	"lock":   {icons.Unlocked(), icons.Locked()},
 }
 
 // SetTreeViewRoots replaces the root items, skipping nil entries.
@@ -681,7 +681,7 @@ type RowIcon struct {
 	Item     *Node
 	Raster   *gpu.Raster
 	Part     int
-	Icon     *icons.Icon
+	Icon     icons.Icon
 	CX, CY   float32
 	Size     float32
 	Color    [4]uint8
@@ -696,14 +696,14 @@ func treeRowMark(
 	rd *rasm.Renderer,
 	n *Tree,
 	it *Node,
-	part int, icon *icons.Icon,
+	part int, icon icons.Icon,
 	cx, cy float32,
 	color [4]uint8,
 	alpha float32,
 ) {
 	t := &n.data
 
-	if icon == nil {
+	if icon.IsZero() {
 		return
 	}
 
@@ -1148,9 +1148,9 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r rasm.Rect, color [4]uint8) 
 	if len(it.kids) != 0 && t.rowIcon == nil {
 		rd.DisclosureArrow(it, it.Expanded, float32(ax)+float32(ind)*.5, float32(r.Ymin+r.Ymax)*.5, color, 1, 0)
 	} else if len(it.kids) != 0 {
-		icon := icons.RightArrow
+		icon := icons.RightArrow()
 		if it.Expanded {
-			icon = icons.DownArrowHlt
+			icon = icons.DownArrowHlt()
 		}
 
 		treeRowMark(rd, w, it, RowIconDisclosure, icon, float32(ax)+float32(ind)*0.5,
@@ -1174,7 +1174,7 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r rasm.Rect, color [4]uint8) 
 	if t.rowIcon != nil {
 		// Rasm's metrics, the host's mark: the label keeps its place.
 		tr := lr
-		if it.Icon != nil {
+		if !it.Icon.IsZero() {
 			treeRowMark(rd, w, it, RowIconItem, it.Icon, rasm.TextIconCX(lr, it.Label()),
 				float32(lr.Ymin)+float32(lr.H())*0.5, color, 1)
 

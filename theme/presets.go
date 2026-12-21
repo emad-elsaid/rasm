@@ -1,13 +1,65 @@
-// Generated theme presets. Do not edit by hand.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package theme
 
-// DarkTheme is Blender's "dark" preset.
-var darkTheme = Theme{
-	Motion: DefaultMotion(),
-	Regular: WCol{
+// shared: preset values are built once and copied into each caller's palette.
+var presets = [...]Theme{darkPreset(), lightPreset()}
+
+// DarkTheme returns a private copy of the dark preset.
+func DarkTheme() Theme {
+	return presets[0]
+}
+
+// LightTheme returns a private copy of the light preset.
+func LightTheme() Theme {
+	return presets[1]
+}
+
+func darkPreset() Theme {
+	t := Theme{
+		Motion:              DefaultMotion(),
+		RegionBg:            [4]uint8{48, 48, 48, 255},
+		HeaderBg:            [4]uint8{24, 24, 24, 255},
+		TabsBg:              [4]uint8{24, 24, 24, 255},
+		PanelHeader:         [4]uint8{61, 61, 61, 255},
+		PanelBack:           [4]uint8{61, 61, 61, 255},
+		PanelSubBack:        [4]uint8{0, 0, 0, 31},
+		PanelOutline:        [4]uint8{255, 255, 255, 17},
+		Text:                [4]uint8{230, 230, 230, 255},
+		TextHi:              [4]uint8{255, 255, 255, 255},
+		Emboss:              [4]uint8{0, 0, 0, 38},
+		Cursor:              [4]uint8{113, 168, 255, 255},
+		Selection:           [4]uint8{71, 114, 179, 128},
+		MenuShadowFac:       0.2,
+		MenuShadowWidth:     6,
+		PanelRoundness:      0.4,
+		FileBack:            [4]uint8{40, 40, 40, 255},
+		FileText:            [4]uint8{230, 230, 230, 255},
+		FileHeader:          [4]uint8{48, 48, 48, 179},
+		FileRowAlternate:    [4]uint8{255, 255, 255, 4},
+		NodeBack:            [4]uint8{26, 26, 26, 255},
+		NodeGrid:            [4]uint8{48, 48, 48, 255},
+		NodeWire:            [4]uint8{26, 26, 26, 255},
+		NodeBody:            [4]uint8{48, 48, 48, 255},
+		NodeOutline:         [4]uint8{255, 255, 255, 38},
+		NodeSelected:        [4]uint8{237, 87, 0, 255},
+		NodeActive:          [4]uint8{255, 255, 255, 255},
+		AreaHeader:          [4]uint8{48, 48, 48, 255},
+		EditorBorder:        [4]uint8{22, 22, 22, 255},
+		EditorOutline:       [4]uint8{255, 255, 255, 21},
+		EditorOutlineActive: [4]uint8{255, 255, 255, 42},
+	}
+	darkButtons(&t)
+	darkInputs(&t)
+	darkMenus(&t)
+	darkPanels(&t)
+	darkEditors(&t)
+
+	return t
+}
+
+func darkButtons(t *Theme) {
+	t.Regular = WCol{
 		Outline:    [4]uint8{61, 61, 61, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{84, 84, 84, 255},
@@ -19,8 +71,9 @@ var darkTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	Tool: WCol{
+	}
+
+	t.Tool = WCol{
 		Outline:    [4]uint8{61, 61, 61, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{84, 84, 84, 255},
@@ -32,8 +85,9 @@ var darkTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	Toggle: WCol{
+	}
+
+	t.Toggle = WCol{
 		Outline:    [4]uint8{61, 61, 61, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{84, 84, 84, 255},
@@ -45,8 +99,9 @@ var darkTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	Radio: WCol{
+	}
+
+	t.Radio = WCol{
 		Outline:    [4]uint8{61, 61, 61, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{84, 84, 84, 255},
@@ -58,8 +113,11 @@ var darkTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	Option: WCol{
+	}
+}
+
+func darkInputs(t *Theme) {
+	t.Option = WCol{
 		Outline:    [4]uint8{61, 61, 61, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{84, 84, 84, 255},
@@ -71,8 +129,9 @@ var darkTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	Textfield: WCol{
+	}
+
+	t.Textfield = WCol{
 		Outline:    [4]uint8{61, 61, 61, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{29, 29, 29, 255},
@@ -84,8 +143,9 @@ var darkTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	Num: WCol{
+	}
+
+	t.Num = WCol{
 		Outline:    [4]uint8{61, 61, 61, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{84, 84, 84, 255},
@@ -97,8 +157,9 @@ var darkTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	Numslider: WCol{
+	}
+
+	t.Numslider = WCol{
 		Outline:    [4]uint8{61, 61, 61, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{84, 84, 84, 255},
@@ -110,8 +171,11 @@ var darkTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	Menu: WCol{
+	}
+}
+
+func darkMenus(t *Theme) {
+	t.Menu = WCol{
 		Outline:    [4]uint8{61, 61, 61, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{40, 40, 40, 255},
@@ -123,8 +187,9 @@ var darkTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	Pulldown: WCol{
+	}
+
+	t.Pulldown = WCol{
 		Outline:    [4]uint8{61, 61, 61, 0},
 		OutlineSel: [4]uint8{61, 61, 61, 0},
 		Inner:      [4]uint8{34, 34, 34, 0},
@@ -136,8 +201,9 @@ var darkTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	MenuBack: WCol{
+	}
+
+	t.MenuBack = WCol{
 		Outline:    [4]uint8{36, 36, 36, 255},
 		OutlineSel: [4]uint8{36, 36, 36, 255},
 		Inner:      [4]uint8{24, 24, 24, 255},
@@ -149,8 +215,9 @@ var darkTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	MenuItem: WCol{
+	}
+
+	t.MenuItem = WCol{
 		Outline:    [4]uint8{61, 61, 61, 0},
 		OutlineSel: [4]uint8{61, 61, 61, 0},
 		Inner:      [4]uint8{24, 24, 24, 0},
@@ -162,8 +229,11 @@ var darkTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	ListItem: WCol{
+	}
+}
+
+func darkPanels(t *Theme) {
+	t.ListItem = WCol{
 		Outline:    [4]uint8{45, 45, 45, 0},
 		OutlineSel: [4]uint8{45, 45, 45, 255},
 		Inner:      [4]uint8{255, 255, 255, 0},
@@ -175,8 +245,9 @@ var darkTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	Box: WCol{
+	}
+
+	t.Box = WCol{
 		Outline:    [4]uint8{61, 61, 61, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{29, 29, 29, 128},
@@ -188,8 +259,9 @@ var darkTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	Scroll: WCol{
+	}
+
+	t.Scroll = WCol{
 		Outline:    [4]uint8{61, 61, 61, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{34, 34, 34, 0},
@@ -201,8 +273,9 @@ var darkTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.5,
-	},
-	Progress: WCol{
+	}
+
+	t.Progress = WCol{
 		Outline:    [4]uint8{61, 61, 61, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{34, 34, 34, 255},
@@ -214,8 +287,11 @@ var darkTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	Tooltip: WCol{
+	}
+}
+
+func darkEditors(t *Theme) {
+	t.Tooltip = WCol{
 		Outline:    [4]uint8{36, 36, 36, 255},
 		OutlineSel: [4]uint8{36, 36, 36, 255},
 		Inner:      [4]uint8{29, 29, 29, 255},
@@ -227,8 +303,9 @@ var darkTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	Tab: WCol{
+	}
+
+	t.Tab = WCol{
 		Outline:    [4]uint8{29, 29, 29, 255},
 		OutlineSel: [4]uint8{29, 29, 29, 255},
 		Inner:      [4]uint8{29, 29, 29, 255},
@@ -240,8 +317,9 @@ var darkTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	PieMenu: WCol{
+	}
+
+	t.PieMenu = WCol{
 		Outline:    [4]uint8{36, 36, 36, 255},
 		OutlineSel: [4]uint8{36, 36, 36, 255},
 		Inner:      [4]uint8{24, 24, 24, 255},
@@ -253,8 +331,9 @@ var darkTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	Curve: WCol{
+	}
+
+	t.Curve = WCol{
 		Outline:    [4]uint8{114, 114, 114, 255},
 		OutlineSel: [4]uint8{154, 154, 154, 255},
 		Inner:      [4]uint8{84, 84, 84, 255},
@@ -266,43 +345,56 @@ var darkTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	RegionBg:            [4]uint8{48, 48, 48, 255},
-	HeaderBg:            [4]uint8{24, 24, 24, 255},
-	TabsBg:              [4]uint8{24, 24, 24, 255},
-	PanelHeader:         [4]uint8{61, 61, 61, 255},
-	PanelBack:           [4]uint8{61, 61, 61, 255},
-	PanelSubBack:        [4]uint8{0, 0, 0, 31},
-	PanelOutline:        [4]uint8{255, 255, 255, 17},
-	Text:                [4]uint8{230, 230, 230, 255},
-	TextHi:              [4]uint8{255, 255, 255, 255},
-	Emboss:              [4]uint8{0, 0, 0, 38},
-	Cursor:              [4]uint8{113, 168, 255, 255},
-	Selection:           [4]uint8{71, 114, 179, 128},
-	MenuShadowFac:       0.2,
-	MenuShadowWidth:     6,
-	PanelRoundness:      0.4,
-	FileBack:            [4]uint8{40, 40, 40, 255},
-	FileText:            [4]uint8{230, 230, 230, 255},
-	FileHeader:          [4]uint8{48, 48, 48, 179},
-	FileRowAlternate:    [4]uint8{255, 255, 255, 4},
-	NodeBack:            [4]uint8{26, 26, 26, 255},
-	NodeGrid:            [4]uint8{48, 48, 48, 255},
-	NodeWire:            [4]uint8{26, 26, 26, 255},
-	NodeBody:            [4]uint8{48, 48, 48, 255},
-	NodeOutline:         [4]uint8{255, 255, 255, 38},
-	NodeSelected:        [4]uint8{237, 87, 0, 255},
-	NodeActive:          [4]uint8{255, 255, 255, 255},
-	AreaHeader:          [4]uint8{48, 48, 48, 255},
-	EditorBorder:        [4]uint8{22, 22, 22, 255},
-	EditorOutline:       [4]uint8{255, 255, 255, 21},
-	EditorOutlineActive: [4]uint8{255, 255, 255, 42},
-} // shared: dark theme variants start from this preset.
+	}
+}
 
-// LightTheme is Blender's "light" preset.
-var lightTheme = Theme{
-	Motion: DefaultMotion(),
-	Regular: WCol{
+func lightPreset() Theme {
+	t := Theme{
+		Motion:              DefaultMotion(),
+		RegionBg:            [4]uint8{179, 179, 179, 255},
+		HeaderBg:            [4]uint8{153, 153, 153, 255},
+		TabsBg:              [4]uint8{179, 179, 179, 255},
+		PanelHeader:         [4]uint8{204, 204, 204, 255},
+		PanelBack:           [4]uint8{204, 204, 204, 255},
+		PanelSubBack:        [4]uint8{0, 0, 0, 31},
+		PanelOutline:        [4]uint8{255, 255, 255, 34},
+		Text:                [4]uint8{0, 0, 0, 255},
+		TextHi:              [4]uint8{255, 255, 255, 255},
+		Emboss:              [4]uint8{0, 0, 0, 38},
+		Cursor:              [4]uint8{51, 153, 230, 255},
+		Selection:           [4]uint8{102, 140, 204, 128},
+		NoTextShadow:        true,
+		IconBorder:          142,
+		MenuShadowFac:       0.3,
+		MenuShadowWidth:     4,
+		PanelRoundness:      0.4,
+		FileBack:            [4]uint8{153, 153, 153, 255},
+		FileText:            [4]uint8{0, 0, 0, 255},
+		FileHeader:          [4]uint8{173, 173, 173, 255},
+		FileRowAlternate:    [4]uint8{255, 255, 255, 15},
+		NodeBack:            [4]uint8{29, 29, 29, 255},
+		NodeGrid:            [4]uint8{40, 40, 40, 255},
+		NodeWire:            [4]uint8{26, 26, 26, 255},
+		NodeBody:            [4]uint8{102, 102, 102, 255},
+		NodeOutline:         [4]uint8{0, 0, 0, 38},
+		NodeSelected:        [4]uint8{237, 87, 0, 255},
+		NodeActive:          [4]uint8{255, 255, 255, 255},
+		AreaHeader:          [4]uint8{179, 179, 179, 255},
+		EditorBorder:        [4]uint8{153, 153, 153, 255},
+		EditorOutline:       [4]uint8{179, 179, 179, 255},
+		EditorOutlineActive: [4]uint8{204, 204, 204, 255},
+	}
+	lightButtons(&t)
+	lightInputs(&t)
+	lightMenus(&t)
+	lightPanels(&t)
+	lightEditors(&t)
+
+	return t
+}
+
+func lightButtons(t *Theme) {
+	t.Regular = WCol{
 		Outline:    [4]uint8{77, 77, 77, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{219, 219, 219, 255},
@@ -314,8 +406,9 @@ var lightTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  -5,
 		Roundness:  0.2,
-	},
-	Tool: WCol{
+	}
+
+	t.Tool = WCol{
 		Outline:    [4]uint8{77, 77, 77, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{219, 219, 219, 255},
@@ -327,8 +420,9 @@ var lightTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  -5,
 		Roundness:  0.2,
-	},
-	Toggle: WCol{
+	}
+
+	t.Toggle = WCol{
 		Outline:    [4]uint8{77, 77, 77, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{219, 219, 219, 255},
@@ -340,8 +434,9 @@ var lightTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	Radio: WCol{
+	}
+
+	t.Radio = WCol{
 		Outline:    [4]uint8{77, 77, 77, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{59, 59, 59, 255},
@@ -353,8 +448,11 @@ var lightTheme = Theme{
 		Shadetop:   5,
 		Shadedown:  -5,
 		Roundness:  0.2,
-	},
-	Option: WCol{
+	}
+}
+
+func lightInputs(t *Theme) {
+	t.Option = WCol{
 		Outline:    [4]uint8{77, 77, 77, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{60, 60, 60, 255},
@@ -366,8 +464,9 @@ var lightTheme = Theme{
 		Shadetop:   -5,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	Textfield: WCol{
+	}
+
+	t.Textfield = WCol{
 		Outline:    [4]uint8{77, 77, 77, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{40, 40, 40, 255},
@@ -379,8 +478,9 @@ var lightTheme = Theme{
 		Shadetop:   -8,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	Num: WCol{
+	}
+
+	t.Num = WCol{
 		Outline:    [4]uint8{77, 77, 77, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{211, 211, 211, 255},
@@ -392,8 +492,9 @@ var lightTheme = Theme{
 		Shadetop:   3,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	Numslider: WCol{
+	}
+
+	t.Numslider = WCol{
 		Outline:    [4]uint8{77, 77, 77, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{153, 153, 153, 255},
@@ -405,8 +506,11 @@ var lightTheme = Theme{
 		Shadetop:   -3,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	Menu: WCol{
+	}
+}
+
+func lightMenus(t *Theme) {
+	t.Menu = WCol{
 		Outline:    [4]uint8{61, 61, 61, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{59, 59, 59, 255},
@@ -418,8 +522,9 @@ var lightTheme = Theme{
 		Shadetop:   10,
 		Shadedown:  -10,
 		Roundness:  0.2,
-	},
-	Pulldown: WCol{
+	}
+
+	t.Pulldown = WCol{
 		Outline:    [4]uint8{77, 77, 77, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 0},
 		Inner:      [4]uint8{179, 179, 179, 204},
@@ -431,8 +536,9 @@ var lightTheme = Theme{
 		Shadetop:   25,
 		Shadedown:  -20,
 		Roundness:  0.2,
-	},
-	MenuBack: WCol{
+	}
+
+	t.MenuBack = WCol{
 		Outline:    [4]uint8{166, 166, 166, 255},
 		OutlineSel: [4]uint8{36, 36, 36, 255},
 		Inner:      [4]uint8{192, 192, 192, 255},
@@ -444,8 +550,9 @@ var lightTheme = Theme{
 		Shadetop:   25,
 		Shadedown:  -20,
 		Roundness:  0.2,
-	},
-	MenuItem: WCol{
+	}
+
+	t.MenuItem = WCol{
 		Outline:    [4]uint8{0, 0, 0, 0},
 		OutlineSel: [4]uint8{61, 61, 61, 0},
 		Inner:      [4]uint8{0, 0, 0, 0},
@@ -457,8 +564,11 @@ var lightTheme = Theme{
 		Shadetop:   38,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	ListItem: WCol{
+	}
+}
+
+func lightPanels(t *Theme) {
+	t.ListItem = WCol{
 		Outline:    [4]uint8{230, 230, 230, 0},
 		OutlineSel: [4]uint8{45, 45, 45, 255},
 		Inner:      [4]uint8{26, 26, 26, 0},
@@ -470,8 +580,9 @@ var lightTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	Box: WCol{
+	}
+
+	t.Box = WCol{
 		Outline:    [4]uint8{77, 77, 77, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{128, 128, 128, 128},
@@ -483,8 +594,9 @@ var lightTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	Scroll: WCol{
+	}
+
+	t.Scroll = WCol{
 		Outline:    [4]uint8{153, 153, 153, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{80, 80, 80, 0},
@@ -496,8 +608,9 @@ var lightTheme = Theme{
 		Shadetop:   5,
 		Shadedown:  -5,
 		Roundness:  0.5,
-	},
-	Progress: WCol{
+	}
+
+	t.Progress = WCol{
 		Outline:    [4]uint8{179, 179, 179, 255},
 		OutlineSel: [4]uint8{61, 61, 61, 255},
 		Inner:      [4]uint8{204, 204, 204, 255},
@@ -509,8 +622,11 @@ var lightTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	Tooltip: WCol{
+	}
+}
+
+func lightEditors(t *Theme) {
+	t.Tooltip = WCol{
 		Outline:    [4]uint8{25, 25, 26, 255},
 		OutlineSel: [4]uint8{36, 36, 36, 255},
 		Inner:      [4]uint8{25, 25, 26, 239},
@@ -522,8 +638,9 @@ var lightTheme = Theme{
 		Shadetop:   25,
 		Shadedown:  -20,
 		Roundness:  0.2,
-	},
-	Tab: WCol{
+	}
+
+	t.Tab = WCol{
 		Outline:    [4]uint8{51, 51, 51, 0},
 		OutlineSel: [4]uint8{29, 29, 29, 255},
 		Inner:      [4]uint8{128, 128, 128, 204},
@@ -535,8 +652,9 @@ var lightTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	PieMenu: WCol{
+	}
+
+	t.PieMenu = WCol{
 		Outline:    [4]uint8{51, 51, 51, 255},
 		OutlineSel: [4]uint8{36, 36, 36, 255},
 		Inner:      [4]uint8{33, 33, 33, 239},
@@ -548,8 +666,9 @@ var lightTheme = Theme{
 		Shadetop:   10,
 		Shadedown:  -10,
 		Roundness:  0.2,
-	},
-	Curve: WCol{
+	}
+
+	t.Curve = WCol{
 		Outline:    [4]uint8{114, 114, 114, 255},
 		OutlineSel: [4]uint8{154, 154, 154, 255},
 		Inner:      [4]uint8{84, 84, 84, 255},
@@ -561,37 +680,5 @@ var lightTheme = Theme{
 		Shadetop:   0,
 		Shadedown:  0,
 		Roundness:  0.2,
-	},
-	RegionBg:            [4]uint8{179, 179, 179, 255},
-	HeaderBg:            [4]uint8{153, 153, 153, 255},
-	TabsBg:              [4]uint8{179, 179, 179, 255},
-	PanelHeader:         [4]uint8{204, 204, 204, 255},
-	PanelBack:           [4]uint8{204, 204, 204, 255},
-	PanelSubBack:        [4]uint8{0, 0, 0, 31},
-	PanelOutline:        [4]uint8{255, 255, 255, 34},
-	Text:                [4]uint8{0, 0, 0, 255},
-	TextHi:              [4]uint8{255, 255, 255, 255},
-	Emboss:              [4]uint8{0, 0, 0, 38},
-	Cursor:              [4]uint8{51, 153, 230, 255},
-	Selection:           [4]uint8{102, 140, 204, 128},
-	NoTextShadow:        true,
-	IconBorder:          142,
-	MenuShadowFac:       0.3,
-	MenuShadowWidth:     4,
-	PanelRoundness:      0.4,
-	FileBack:            [4]uint8{153, 153, 153, 255},
-	FileText:            [4]uint8{0, 0, 0, 255},
-	FileHeader:          [4]uint8{173, 173, 173, 255},
-	FileRowAlternate:    [4]uint8{255, 255, 255, 15},
-	NodeBack:            [4]uint8{29, 29, 29, 255},
-	NodeGrid:            [4]uint8{40, 40, 40, 255},
-	NodeWire:            [4]uint8{26, 26, 26, 255},
-	NodeBody:            [4]uint8{102, 102, 102, 255},
-	NodeOutline:         [4]uint8{0, 0, 0, 38},
-	NodeSelected:        [4]uint8{237, 87, 0, 255},
-	NodeActive:          [4]uint8{255, 255, 255, 255},
-	AreaHeader:          [4]uint8{179, 179, 179, 255},
-	EditorBorder:        [4]uint8{153, 153, 153, 255},
-	EditorOutline:       [4]uint8{179, 179, 179, 255},
-	EditorOutlineActive: [4]uint8{204, 204, 204, 255},
-} // shared: light theme variants start from this preset.
+	}
+}

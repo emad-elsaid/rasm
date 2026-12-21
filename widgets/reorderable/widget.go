@@ -175,7 +175,7 @@ func (w *Reorderable) drawChild(rd *rasm.Renderer, c *rasm.Base) {
 	}
 
 	alpha = rd.Tween(gripAlpha(c), alpha, rd.Theme.Motion.Press)
-	rd.Icon(icons.Grip, float32(c.X-rd.Unit()/2), float32(c.Y+c.H/2), nil, alpha, 0)
+	rd.Icon(icons.Grip(), float32(c.X-rd.Unit()/2), float32(c.Y+c.H/2), nil, alpha, 0)
 	rasm.DrawTree(c, rd)
 }
 

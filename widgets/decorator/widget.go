@@ -37,11 +37,11 @@ func (b *Decorator) Draw(rd *rasm.Renderer) {
 	c[3] = uint8(102 + 51*hover)
 
 	if on < 1 {
-		rd.Icon(icons.Decorate, x, y, &c, alpha*(1-on), 0)
+		rd.Icon(icons.Decorate(), x, y, &c, alpha*(1-on), 0)
 	}
 
 	if on > 0 {
-		rd.Icon(icons.DecorateKeyframe, x, y, nil, alpha*on, 0)
+		rd.Icon(icons.DecorateKeyframe(), x, y, nil, alpha*on, 0)
 	}
 }
 

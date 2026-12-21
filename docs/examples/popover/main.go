@@ -21,7 +21,7 @@ func main() {
 	// #region popover
 	settings := popover.New(
 		"Settings",
-		popover.Opt{Icon: icons.Preferences},
+		popover.Opt{Icon: icons.Preferences()},
 		checkbox.New(
 			"Wireframe",
 			true,
@@ -37,7 +37,7 @@ func alternate() {
 	// #region popover-alternate
 	display := popover.New(
 		"Display",
-		popover.Opt{Icon: icons.HideOff},
+		popover.Opt{Icon: icons.HideOff()},
 		checkbox.New(
 			"Show overlays",
 			false,

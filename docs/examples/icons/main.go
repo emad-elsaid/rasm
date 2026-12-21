@@ -13,9 +13,9 @@ import (
 
 func main() {
 	// #region icons
-	row := row.New(row.Opt{}, label.New("Mesh", label.Opt{Icon: icons.MeshData}),
-		label.New("Camera", label.Opt{Icon: icons.CameraData}),
-		button.New("Delete", button.Opt{Icon: icons.Trash, OnClick: func() {}}),
+	row := row.New(row.Opt{}, label.New("Mesh", label.Opt{Icon: icons.MeshData()}),
+		label.New("Camera", label.Opt{Icon: icons.CameraData()}),
+		button.New("Delete", button.Opt{Icon: icons.Trash(), OnClick: func() {}}),
 	)
 	// #endregion icons
 	example.Show("icons", 480, 110, row)

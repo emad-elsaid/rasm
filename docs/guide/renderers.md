@@ -380,7 +380,8 @@ fmt.Println(sel.Renderer.Name, sel.Renderer.Mode, sel.Renderer.Candidates)
 
 `Available` is an optimistic load or probe, not proof of a usable device or
 context. The GL probe loads `libEGL` and `libGLESv2`. The Vulkan probe loads
-`libvulkan`. The WebGL probe tries to create a context on a detached canvas.
+`libvulkan`. Each WebGL probe tries to create a context on a detached canvas
+and releases it through `WEBGL_lose_context` when the browser supports the extension.
 A successful probe marks the renderer as available.
 
 On Linux, X11 and Wayland check the display variable and probe the connection.

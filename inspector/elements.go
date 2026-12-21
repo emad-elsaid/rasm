@@ -81,18 +81,18 @@ func (i *Inspector) elementsPage() rasm.Widget {
 
 	left := column.New(
 		column.Opt{Padding: 6, Spacing: new(7)},
-		row.New(row.Opt{}, label.New("Widget tree", label.Opt{Bold: true, Icon: icons.Outliner}), i.count),
-		row.New(row.Opt{}, i.search, toolButton(icons.X, "Clear search", func() {
+		row.New(row.Opt{}, label.New("Widget tree", label.Opt{Bold: true, Icon: icons.Outliner()}), i.count),
+		row.New(row.Opt{}, i.search, toolButton(icons.X(), "Clear search", func() {
 			i.search.SetTextValue("")
 			i.filter("")
-		}), toolButton(icons.Add, "Expand all", func() { i.expand(true) }), toolButton(icons.Remove, "Collapse all", func() { i.expand(false) })),
+		}), toolButton(icons.Add(), "Expand all", func() { i.expand(true) }), toolButton(icons.Remove(), "Collapse all", func() { i.expand(false) })),
 		i.tree,
 	)
 
 	return panes(left, i.properties())
 }
 
-func toolButton(icon *icons.Icon, desc string, click func()) *button.Button {
+func toolButton(icon icons.Icon, desc string, click func()) *button.Button {
 	return button.New("", button.Opt{Icon: icon, Desc: desc, Flat: true, Fixed: true, OnClick: click})
 }
 
@@ -145,24 +145,29 @@ func (i *Inspector) properties() rasm.Widget {
 }
 
 func (i *Inspector) propertyPane() rasm.Widget {
-	i.empty = column.New(column.Opt{Padding: 8, Spacing: new(10)},
+	i.empty = column.New(
+		column.Opt{Padding: 8, Spacing: new(10)},
 		label.New("No widget selected", label.Opt{Bold: true}),
 		label.New("Select a tree row or pick a widget in the app.", label.Opt{Muted: true}),
-		button.New("Pick widget    Ctrl+Shift+C", button.Opt{Icon: icons.Eyedropper, OnClick: func() { i.pick(true) }}),
+		button.New(
+			"Pick widget    Ctrl+Shift+C",
+			button.Opt{Icon: icons.Eyedropper(), OnClick: func() { i.pick(true) }},
+		),
 		panel.New("Shortcuts", panel.Opt{},
 			shortcut("Find widgets", "Ctrl+F"), shortcut("Cancel picker", "Esc"),
-			shortcut("Reset panes", "Double-click divider")))
+			shortcut("Reset panes", "Double-click divider")),
+	)
 	i.stackFields = row.New(row.Opt{}, i.padding, i.spacing)
-	i.undoButton = button.New("Undo edit", button.Opt{Icon: icons.LoopBack, Fixed: true, OnClick: i.undoEdit})
+	i.undoButton = button.New("Undo edit", button.Opt{Icon: icons.LoopBack(), Fixed: true, OnClick: i.undoEdit})
 	i.detailsPane = column.New(column.Opt{Spacing: new(8)},
 		box.New(box.Opt{Padding: 8, Spacing: new(5)},
-			row.New(row.Opt{}, i.info, toolButton(icons.TriaUp, "Select parent", i.parentNode),
-				toolButton(icons.Copydown, "Copy widget path", func() { i.copyText(i.pathText()) }),
-				toolButton(icons.X, "Deselect", func() { i.selectNode(nil) })),
+			row.New(row.Opt{}, i.info, toolButton(icons.TriaUp(), "Select parent", i.parentNode),
+				toolButton(icons.Copydown(), "Copy widget path", func() { i.copyText(i.pathText()) }),
+				toolButton(icons.X(), "Deselect", func() { i.selectNode(nil) })),
 			i.trail, i.description),
 		panel.New("Layout", panel.Opt{}, i.geometry, i.natural, i.clip),
 		panel.New("State", panel.Opt{}, i.value, i.state),
-		panel.New("Live properties", panel.Opt{Icon: icons.Preferences},
+		panel.New("Live properties", panel.Opt{Icon: icons.Preferences()},
 			row.New(row.Opt{}, i.enabled, i.fill), row.New(row.Opt{}, i.weight, i.height), i.stackFields),
 		row.New(row.Opt{}, i.undoButton, action("Copy details", func() { i.copyText(i.details()) })))
 
@@ -171,7 +176,7 @@ func (i *Inspector) propertyPane() rasm.Widget {
 	return column.New(column.Opt{Padding: 6, Spacing: new(7)},
 		row.New(
 			row.Opt{},
-			label.New("Properties", label.Opt{Bold: true, Icon: icons.Properties}),
+			label.New("Properties", label.Opt{Bold: true, Icon: icons.Properties()}),
 			button.New(
 				"Inspect focus",
 				button.Opt{Fixed: true, Flat: true, OnClick: func() { i.reveal(i.ctx.Focus) }},
@@ -559,18 +564,18 @@ func (i *Inspector) selectionText() string {
 	return "No selection"
 }
 
-func nodeIcon(n *rasm.Base) *icons.Icon {
+func nodeIcon(n *rasm.Base) icons.Icon {
 	switch {
 	case !n.Visible():
-		return icons.HideOn
+		return icons.HideOn()
 	case len(n.Kids) > 0:
-		return icons.Group
+		return icons.Group()
 	case n.Meta.A11yRole == rasm.RoleLabel:
-		return icons.Text
+		return icons.Text()
 	case n.Meta.A11yRole == rasm.RoleCheckbox:
-		return icons.Checkmark
+		return icons.Checkmark()
 	default:
-		return icons.Dot
+		return icons.Dot()
 	}
 }
 

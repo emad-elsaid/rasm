@@ -5,11 +5,55 @@
 package webgl
 
 import (
+	"syscall/js"
 	"testing"
 
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/stretchr/testify/require"
 )
+
+func TestProbeWebGL(t *testing.T) {
+	released := 0
+	lose := js.FuncOf(func(js.Value, []js.Value) any {
+		released++
+
+		return nil
+	})
+
+	defer lose.Release()
+
+	extension := js.FuncOf(func(_ js.Value, args []js.Value) any {
+		if args[0].String() == "WEBGL_lose_context" {
+			return map[string]any{"loseContext": lose}
+		}
+
+		return nil
+	})
+	defer extension.Release()
+
+	version := "webgl2"
+	context := js.FuncOf(func(_ js.Value, args []js.Value) any {
+		if args[0].String() == version {
+			return map[string]any{"getExtension": extension}
+		}
+
+		return nil
+	})
+
+	defer context.Release()
+
+	canvas := js.ValueOf(map[string]any{"getContext": context})
+	require.True(t, probeWebGL(canvas))
+
+	version = "webgl"
+
+	require.True(t, probeWebGL(canvas))
+	require.Equal(t, 2, released)
+
+	version = ""
+
+	require.False(t, probeWebGL(canvas))
+}
 
 func TestBackend_DrawMesh(t *testing.T) {
 	b := &Backend{maxTexDim: 8}

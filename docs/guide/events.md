@@ -148,8 +148,9 @@ every event before dispatch.
 `menu.Bind(ctx)` handles context clicks, menu actions, and hotkeys. A context
 click arrives as a `rasm.PointerEvent` with kind `rasm.EvContextClick` and
 window coordinates. Widgets with explicit actions can send a `menu.Request`
-with the same kind. Use `rasm.BindEvent` before `menu.Bind` to handle that kind
-yourself. Component callbacks belong to their node and work without a binding.
+with the same kind. Call `rasm.BindEvent(ctx, rasm.BuiltinKind(rasm.EvContextClick), handle)`
+before `menu.Bind` to handle that kind yourself. Component callbacks belong
+to their node and work without a binding.
 
 Call `menu.Bind(ctx)` once, after `rasm.NewContext` and before `host.NewWindow`.
 `app.NewApp` binds for you. Call `rasm.Unbind(ctx)` to stop delivery.

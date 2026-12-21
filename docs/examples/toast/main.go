@@ -15,7 +15,7 @@ import (
 func main() {
 	// #region toast
 	node := toast.New("Project saved", toast.Opt{
-		Icon: icons.Checkmark, Duration: 4 * time.Second,
+		Icon: icons.Checkmark(), Duration: 4 * time.Second,
 	})
 	save := button.New("Save project", button.Opt{
 		OnClick: func() {

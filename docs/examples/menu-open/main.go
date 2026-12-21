@@ -17,10 +17,10 @@ import (
 func main() {
 	// #region menu-open
 	items := []menu.Item{
-		{Text: "New", Icon: icons.FileNew, Shortcut: "Ctrl N", OnClick: func() {}},
-		{Text: "Open", Icon: icons.Filebrowser, Shortcut: "Ctrl O", OnClick: func() {}},
+		{Text: "New", Icon: icons.FileNew(), Shortcut: "Ctrl N", OnClick: func() {}},
+		{Text: "Open", Icon: icons.Filebrowser(), Shortcut: "Ctrl O", OnClick: func() {}},
 		menu.Separator(),
-		{Text: "Quit", Icon: icons.X, OnClick: func() {}},
+		{Text: "Quit", Icon: icons.X(), OnClick: func() {}},
 	}
 	file := menubutton.New("File", items, menubutton.Opt{})
 	bar := menubar.New(menubar.Opt{

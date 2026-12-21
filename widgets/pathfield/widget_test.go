@@ -35,7 +35,7 @@ func TestBrowse(t *testing.T) {
 	require.InDelta(t, 8, text.Weight, 1e-6)
 	require.Equal(t, "button", button.Type())
 	require.Zero(t, button.Weight)
-	require.Equal(t, icons.FileFolder, button.Icon)
+	require.Equal(t, icons.FileFolder(), button.Icon)
 	require.True(t, Directory(field))
 	require.Equal(t, "/tmp/start", Value(field))
 

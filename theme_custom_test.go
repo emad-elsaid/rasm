@@ -19,8 +19,7 @@ func TestFindThemeKey(t *testing.T) {
 	require.Len(t, themeKeys, 370)
 
 	seen := make(map[string]bool, len(themeKeys))
-	for i := range themeKeys {
-		k := &themeKeys[i]
+	for _, k := range themeKeys {
 		require.NotEmpty(t, k.name)
 		require.False(t, seen[k.name], k.name)
 
@@ -67,7 +66,7 @@ func TestFindThemeKey(t *testing.T) {
 		require.NotEmpty(t, targets, name)
 
 		for _, target := range targets {
-			require.NotNil(t, findThemeKey(target), target)
+			require.GreaterOrEqual(t, findThemeKey(target), 0, target)
 		}
 	}
 }

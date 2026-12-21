@@ -33,7 +33,7 @@ import ("image/color"; "github.com/srwiley/rasterx")
 // shared: widgets reuse immutable icon paths across frames and windows.
 var (
 `)
-	tests.WriteString(header + "\n// shared: catalog tests use one icon list.\nvar allSVGs = [...]*Icon{\n")
+	tests.WriteString(header + "\nfunc allSVGs() []Icon {\nreturn []Icon{\n")
 
 	for _, src := range svgIcons {
 		text := sanitizeSVG(src.svg)
@@ -56,10 +56,10 @@ var (
 		}
 
 		name := identifier(src.name)
-		fmt.Fprintf(&tests, "%s,\n", name)
+		fmt.Fprintf(&tests, "%s(),\n", name)
 		fmt.Fprintf(
 			&artwork,
-			"%s = &Icon{name:%q,kind:%d,width:%g,height:%g,layers:[]layer{\n",
+			"art%s = artwork{name:%q,kind:%d,width:%g,height:%g,layers:[]layer{\n",
 			name,
 			src.name,
 			src.kind,
@@ -73,7 +73,11 @@ var (
 
 	artwork.WriteString(")\n")
 
-	tests.WriteString("}\n")
+	for _, src := range svgIcons {
+		fmt.Fprintf(&artwork, "\nfunc %[1]s() Icon {\nreturn Icon{&art%[1]s}\n}\n", identifier(src.name))
+	}
+
+	tests.WriteString("}\n}\n")
 	write("artwork.go", artwork.Bytes())
 	write("artwork_test.go", tests.Bytes())
 }

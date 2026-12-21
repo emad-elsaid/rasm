@@ -17,6 +17,26 @@ const (
 	ImageNearest = 1 << 0 // nearest texel (CSS image-rendering: pixelated); else bilinear
 )
 
+// PixmapKey identifies one frame of immutable pixels; its zero value forces an upload on every draw.
+type PixmapKey struct {
+	buffer *byte
+	frame  int
+}
+
+// NewPixmapKey returns a unique key for a new or updated pixel buffer.
+func NewPixmapKey() PixmapKey {
+	return PixmapKey{buffer: new(byte)}
+}
+
+// WithFrame selects a frame in the same buffer, preserving the zero key for volatile pixels.
+func (k PixmapKey) WithFrame(frame int) PixmapKey {
+	if k.buffer != nil {
+		k.frame = frame
+	}
+
+	return k
+}
+
 // Pixmap is an image to draw: premultiplied ARGB words, or a video frame
 // in NV12 (W*H luma then W*H/2 interleaved chroma, limited range,
 // opaque). Key names the pixels for the GPU atlas: nonzero and unique
@@ -25,15 +45,17 @@ type Pixmap struct {
 	PX     []uint32 // PixmapARGB: the words
 	NV12   []byte   // NV12: luma then interleaved chroma
 	W, H   int
-	Key    uint64
+	Key    PixmapKey
 	Format PixmapFormat
 	Stream uint64 // 0: a still image
 }
 
-// shared: NV12 conversion and drawing use identical 16.16 limited-range coefficients.
-var kYuv = [2][5]int{
-	{76309, 104597, 25675, 53279, 132201}, // BT.601
-	{76309, 117489, 13975, 34925, 138438}, // BT.709
+func yuvCoefficients(format PixmapFormat) [5]int {
+	if format == PixmapNV12BT709 {
+		return [5]int{76309, 117489, 13975, 34925, 138438}
+	}
+
+	return [5]int{76309, 104597, 25675, 53279, 132201}
 }
 
 // yuvArgb converts one NV12 sample to premultiplied opaque ARGB.
@@ -68,10 +90,7 @@ func PixmapRead(img *Pixmap, y0, rows int, dst []uint32) {
 		return
 	}
 
-	k := &kYuv[0]
-	if img.Format == PixmapNV12BT709 {
-		k = &kYuv[1]
-	}
+	k := yuvCoefficients(img.Format)
 
 	yp := img.NV12[:img.W*img.H]
 	uv := img.W * img.H
@@ -82,7 +101,7 @@ func PixmapRead(img *Pixmap, y0, rows int, dst []uint32) {
 
 		cr := img.NV12[uv+(y>>1)*img.W : uv+(y>>1)*img.W+img.W]
 		for x := range img.W {
-			dst[di] = yuvArgb(k, int(yr[x]), int(cr[x&^1]), int(cr[x&^1+1]))
+			dst[di] = yuvArgb(&k, int(yr[x]), int(cr[x&^1]), int(cr[x&^1+1]))
 			di++
 		}
 	}
@@ -313,10 +332,8 @@ func (r *Raster) scaleARGB(img *Pixmap, m imageMapping, ga uint32, nearest, keep
 // rasterNV12 draws a video frame: 1:1 per-pixel, or scaled with bilinear
 // luma and bilinear chroma at half resolution (texel centers at .5).
 func (r *Raster) rasterNV12(img *Pixmap, m imageMapping, ga uint32, nearest, keep bool) {
-	k := &kYuv[0]
-	if img.Format == PixmapNV12BT709 {
-		k = &kYuv[1]
-	}
+	coefficients := yuvCoefficients(img.Format)
+	k := &coefficients
 
 	iw := img.W
 	uv := iw * img.H

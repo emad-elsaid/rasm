@@ -11,7 +11,7 @@ Double-click a row or press `F2` to rename it.
 | `items` | `[]string` | Visible item labels. |
 | `value` | `int` | Initially selected item index. |
 | `Rows` | `int` | Visible row count. The default is 5. |
-| `Icons` | `[]*icons.Icon` | Optional icons parallel to `items`. |
+| `Icons` | `[]icons.Icon` | Optional icons parallel to `items`. |
 | `OnChange` | `func(index int)` | Called with the selected index. |
 | `OnRename` | `func(index int, name string)` | Called after rename. |
 | `Desc` | `string` | Shared option: tooltip. |

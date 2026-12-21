@@ -68,7 +68,7 @@ func (i *Inspector) updateAccessibility() {
 
 	var (
 		lines    []string
-		selected uint64
+		selected rasm.A11yID
 	)
 
 	if j := int(a.rows.Value); j >= 0 && j < len(a.entries) {
@@ -101,7 +101,7 @@ func (i *Inspector) updateAccessibility() {
 			continue
 		}
 
-		if n.ID == focus && focus != 0 {
+		if n.ID == focus {
 			desc += "    [focused]"
 		}
 
@@ -148,11 +148,8 @@ func (i *Inspector) describeAccessible(index int) {
 	setLabel(
 		a.detail,
 		fmt.Sprintf(
-			"%s    ID %d    %.0f × %.0f    Focusable: %t    Editable: %t    Checked: %t    Selected: %t",
-			role(
-				n.Role,
-			),
-			n.ID,
+			"%s    %.0f × %.0f    Focusable: %t    Editable: %t    Checked: %t    Selected: %t",
+			role(n.Role),
 			n.W,
 			n.H,
 			n.Flags&rasm.A11yFocusable != 0,

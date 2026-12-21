@@ -652,7 +652,7 @@ func TestContext_ContextMenu(t *testing.T) {
 		var click PointerEvent
 
 		ctx.On = func(e Event) {
-			if e.EventKind() == EvContextClick {
+			if e.EventKind() == BuiltinKind(EvContextClick) {
 				click = e.(PointerEvent)
 			}
 		}
@@ -676,8 +676,8 @@ func TestContext_ContextMenu(t *testing.T) {
 
 		calls := [2]int{}
 
-		BindEvent(first, EvContextClick, func(Event) { calls[0]++ })
-		BindEvent(second, EvContextClick, func(Event) { calls[1]++ })
+		BindEvent(first, BuiltinKind(EvContextClick), func(Event) { calls[0]++ })
+		BindEvent(second, BuiltinKind(EvContextClick), func(Event) { calls[1]++ })
 
 		for _, ctx := range []*Context{first, second} {
 			ctx.WinW, ctx.WinH = 100, 100

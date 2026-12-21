@@ -335,13 +335,13 @@ func (rd *Renderer) TextOut(x, baseline float32, s string, color [4]uint8, bold 
 }
 
 // ContentWidth measures the label, icon and any gap between them in pixels.
-func (rd *Renderer) ContentWidth(s string, icon *icons.Icon, bold bool) float32 {
+func (rd *Renderer) ContentWidth(s string, icon icons.Icon, bold bool) float32 {
 	w := float32(0)
 	if s != "" {
 		w = rd.TextWidth(s, bold)
 	}
 
-	if icon != nil {
+	if !icon.IsZero() {
 		w += float32(rd.IconSize())
 		if s != "" {
 			w += 0.25 * float32(rd.Unit())

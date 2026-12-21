@@ -66,7 +66,7 @@ func TestText_Key(t *testing.T) {
 		n.SetEvents(true)
 
 		ctx.Tap = func(e rasm.Event) {
-			if e.EventKind() == rasm.EventKind(rasm.EvSubmit) {
+			if e.EventKind() == rasm.BuiltinKind(rasm.EvSubmit) {
 				submits++
 			}
 		}

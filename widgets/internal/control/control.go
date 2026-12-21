@@ -18,11 +18,11 @@ type Boolean struct {
 // CheckOpts configures Checkbox, Toggle and Decorator.
 type CheckOpts struct {
 	rasm.Opt
-	Icon     *icons.Icon // Toggle
-	IconOn   *icons.Icon // Toggle's icon while on
-	Flat     bool        // Toggle without emboss
-	Switch   bool        // Toggle with a sliding thumb
-	Default  *bool       // reset value; nil uses value
+	Icon     icons.Icon // Toggle
+	IconOn   icons.Icon // Toggle's icon while on
+	Flat     bool       // Toggle without emboss
+	Switch   bool       // Toggle with a sliding thumb
+	Default  *bool      // reset value; nil uses value
 	OnChange func(value bool)
 }
 
@@ -129,7 +129,7 @@ func (b *Boolean) Activate() {
 }
 
 // MeasureButton sizes a button or toggle to its label and icon.
-func MeasureButton(rd *rasm.Renderer, s string, icon *icons.Icon) (int, int) {
+func MeasureButton(rd *rasm.Renderer, s string, icon icons.Icon) (int, int) {
 	w := rd.Unit()
 	if s != "" {
 		w = max(int(rd.ContentWidth(s, icon, false))+2*rd.Unit(), 3*rd.Unit())

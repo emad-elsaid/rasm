@@ -93,7 +93,7 @@ func openWindow(title string, ctx *rasm.Context, width, height int) (*Window, er
 	send(id, "setAcceptsMouseMovedEvents:", true)
 	send(id, "center")
 
-	view := send(send(app.viewClass, "alloc"), "initWithFrame:", frame)
+	view := send(send(class(viewClass), "alloc"), "initWithFrame:", frame)
 	layer := send(class("CALayer"), "layer")
 	send(view, "setLayer:", layer)
 	send(view, "setWantsLayer:", true)

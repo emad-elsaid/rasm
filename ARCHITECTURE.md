@@ -10,6 +10,8 @@ The [original port record](docs/history/port.md) is historical; no external chec
 - Linux windows: `host.Options.WindowFactory()` shares a Wayland display or X11 loop among related windows. Each app creates its own factory by default.
 - Style: each context owns its palette, text settings, scale and layout epoch. `ThemeRegistry.Apply` takes a snapshot. Reloading a definition never wakes a window.
 - Extensions: embed `rasm.Base`, bind components with `rasm.InitBase`, and implement the capabilities you need.
+- Identity: custom event kinds, accessibility nodes and pixmap frames use comparable keys. Compare them with `==`. They need no registry or process-wide sequence.
+- Shared data: packages keep lookup tables private and return values or copies. Native callbacks, framework bindings and EGL display lifetimes follow their platform's process boundaries.
 - Ownership: roots and headers must be detached before mounting. Each context drives its own `anim.Player` and wakes only its host. Standalone targets use an explicit player. Callers own custom property IDs through `anim.Properties`. External loop drivers defer `App.Close` until after the loop returns.
 - Interaction motion: `DrawTree` scopes paint tracks to each `Base`. `Context` samples its animation clock once per frame and damages only active widgets. Paint tracks never write model values or invalidate measurement. Layout transitions use `AnimBegin` when size changes.
 - Engine integrations: use `rasm.Context`, `rasm.Host`, `rasm.Renderer` and `gpu.Sink` directly.
@@ -35,13 +37,14 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `internal/orderedjson` | Ordered JSON parser shared by themes and screen layouts; first-match duplicate lookup. | no module package |
 | `core` | Blender's blenlib subset: rects, string search and cursor stepping, wcwidth, expression evaluator. | no module package |
 | `internal/colorfield` | Transparency palette, HSV conversion and wheel coordinates shared by rasterizers and controls. | no module package |
-| `gpu` | Raster drawing, text engine and the Sink primitive stream. Attaching a sink releases the CPU frame. | gpu/internal/software, internal/colorfield |
+| `gpu` | Raster drawing, text engine and the Sink primitive stream. Attaching a sink releases the CPU frame. | gpu/internal/software, gpu/internal/egl, internal/colorfield |
+| `gpu/internal/egl` | EGL can return the same process-wide display handle to shaders and GL backends. Only its last user may terminate it. | none |
 | `gpu/internal/software` | Lazy CPU pixel storage and previous-frame damage tiles, shared by direct and streamed software rendering. | none |
 | `gpu/imbuf` | Pixel buffers, scaling and caller-owned `Decoders` with Go's `image` registry as the still-image fallback. Each `ImageCache` owns its selection. | gpu only |
 | `gpu/imbuf/<format>` | Application-selected animation, vector and specialized raster decoders; `all` also imports standard raster formats. | gpu/imbuf and shared codec helpers |
 | `gpu/backends/internal/dl` | Run-time shared-library loading for the GPU backends, without cgo. | no module package |
 | `gpu/backends/internal/frame` | Shared frame builder, texture atlas, caches and native target lifetime through UI submission. | gpu only |
-| `gpu/backends/gl` | Linux OpenGL rendering and EGL presentation. | gpu, gpu/backends/internal/dl and frame |
+| `gpu/backends/gl` | Linux OpenGL rendering and EGL presentation. | gpu, gpu/internal/egl, gpu/backends/internal/dl and frame |
 | `gpu/backends/vulkan` | Vulkan rendering, swapchains and DMA-BUF presentation. | gpu, gpu/backends/internal/dl and frame |
 | `gpu/backends/webgl` | Browser WebGL rendering and canvas presentation. | gpu and gpu/backends/internal/frame |
 | `gpu/backends/metal` | macOS Metal renderer with retained BGRA target, drawable presentation and offscreen readback. | gpu and gpu/backends/internal/frame |

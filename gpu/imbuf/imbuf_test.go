@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
 	"github.com/emad-elsaid/rasm/gpu/imbuf/all"
 	"github.com/stretchr/testify/require"
@@ -267,28 +268,41 @@ func TestNewImBuf(t *testing.T) {
 		require.Equal(t, ((96+2*4+15)&^15)+2*2*2*4, frames.Size, "delays join the header")
 	})
 
-	t.Run("ImBufFramesHaveDistinctKeys", func(t *testing.T) {
-		ib := imbuf.NewImBuf(2, 2, 3)
-		require.NotNil(t, ib)
-		require.Equal(t, ib.Key, ib.Pixmap(0).Key)
-		require.Equal(t, ib.Key+1, ib.Pixmap(1).Key)
-		require.Equal(t, ib.Key+2, ib.Pixmap(2).Key)
-
-		other := imbuf.NewImBuf(2, 2, 2)
-		require.Equal(t, ib.Key+3, other.Key, "buffer key ranges do not overlap")
-		require.NotEqual(t, ib.Pixmap(2).Key, other.Pixmap(0).Key)
-
-		old := ib.Key
-		ib.Rekey()
-		require.NotEqual(t, old, ib.Key, "a rekey starts a fresh range")
-		require.NotEqual(t, ib.Pixmap(0).Key, ib.Pixmap(1).Key)
-	})
-
 	t.Run("NewImBufRejectsOverflowingFrames", func(t *testing.T) {
 		require.Nil(t, imbuf.NewImBuf(2, 1, math.MaxInt))
 		require.Nil(t, imbuf.NewImBuf(imbuf.ImBufMaxSide, imbuf.ImBufMaxSide, 2))
 		require.NotNil(t, imbuf.NewImBuf(2, 2, 3))
 	})
+}
+
+func TestImBuf_Pixmap(t *testing.T) {
+	data := testGIF(t)
+	seen := map[gpu.PixmapKey]bool{}
+
+	for stream := range 2 {
+		set := imbuf.NewDecoders(all.Decoders()...)
+		ib, err := set.Decode(data, 0, 0)
+		require.NoError(t, err)
+
+		ib.Stream = uint64(stream + 1)
+
+		for range 2 {
+			for frame := range ib.Frames {
+				p := ib.Pixmap(frame)
+				require.Equal(t, ib.Stream, p.Stream)
+				require.NotZero(t, p.Key)
+				require.False(t, seen[p.Key])
+				require.True(t, p.Key == ib.Pixmap(frame).Key)
+
+				seen[p.Key] = true
+			}
+
+			ib.Rekey()
+		}
+
+		ib.Key = gpu.PixmapKey{}
+		require.Zero(t, ib.Pixmap(1).Key)
+	}
 }
 
 func TestImBuf_Delay(t *testing.T) {

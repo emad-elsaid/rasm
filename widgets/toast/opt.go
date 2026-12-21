@@ -12,7 +12,7 @@ import (
 // Opt sets the icon, lifetime and dismissal callback of a notification.
 type Opt struct {
 	rasm.Opt
-	Icon      *icons.Icon
+	Icon      icons.Icon
 	Duration  time.Duration
 	OnDismiss func()
 }

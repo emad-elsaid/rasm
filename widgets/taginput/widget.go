@@ -39,7 +39,7 @@ func New(tags []string, o Opt) *TagInput {
 
 	add := button.New("", button.Opt{
 		Fixed: true, Desc: "Add tag", Disabled: o.Disabled,
-		Icon: icons.Add, OnClick: w.submit,
+		Icon: icons.Add(), OnClick: w.submit,
 	})
 	w.Add(row.New(row.Opt{Align: true}, w.field, add))
 
@@ -84,7 +84,7 @@ func (w *TagInput) AddTag(tag string) bool {
 
 	chip := button.New(tag, button.Opt{
 		Desc: "Remove " + tag, Disabled: !w.Enabled(),
-		Icon: icons.X, OnClick: func() {
+		Icon: icons.X(), OnClick: func() {
 			if w.Enabled() {
 				w.RemoveTag(tag)
 			}

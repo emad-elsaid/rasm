@@ -105,7 +105,7 @@ func TestVideo_SetVideo(t *testing.T) {
 		require.Nil(t, view.Video())
 	})
 
-	player := OpenFS(videoclip.Files, "sample.mp4")
+	player := OpenFS(videoclip.Files(), "sample.mp4")
 	mount := func() *rasm.Context {
 		view := New(nil, Opt{})
 		view.SetVideo(player, rasm.FitContain)
@@ -141,7 +141,7 @@ func TestVideo_SetVideo(t *testing.T) {
 
 func TestNew(t *testing.T) {
 	t.Run("seek in borrowed source without a control overlay", func(t *testing.T) {
-		clip, err := videoclip.Files.ReadFile("sample.mp4")
+		clip, err := videoclip.Files().ReadFile("sample.mp4")
 		require.NoError(t, err)
 
 		src := bytes.NewReader(clip)

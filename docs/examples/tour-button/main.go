@@ -14,7 +14,7 @@ func main() {
 	// #region tour-button
 	label := label.New("Hello, Rasm", label.Opt{Bold: true})
 	button := button.New("Save", button.Opt{
-		Icon:    icons.FileTick,
+		Icon:    icons.FileTick(),
 		OnClick: func() {},
 	})
 	// #endregion tour-button

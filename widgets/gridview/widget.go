@@ -25,7 +25,7 @@ type Gridview struct {
 // GridItem describes a preview tile where Color takes precedence over Icon.
 type GridItem struct {
 	Label string
-	Icon  *icons.Icon
+	Icon  icons.Icon
 	Color *rasm.Color
 }
 
@@ -130,7 +130,7 @@ func SetGridViewItems(n *Gridview, items []GridItem) {
 	}
 
 	labels := make([]string, len(items))
-	marks := make([]*icons.Icon, len(items))
+	marks := make([]icons.Icon, len(items))
 
 	colors := make([][4]float32, len(items))
 	for i, it := range items {

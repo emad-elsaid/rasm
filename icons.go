@@ -10,11 +10,11 @@ import (
 )
 
 // IconImage rasterizes an SVG icon, returning nil for an absent or primitive icon.
-func IconImage(icon *icons.Icon, size int, color [4]float32) *gpu.Pixmap {
+func IconImage(icon icons.Icon, size int, color [4]float32) *gpu.Pixmap {
 	return icon.SVGBitmapWithBorder(size, color, 0)
 }
 
-func (rd *Renderer) svgIconDraw(icon *icons.Icon, cx, cy float32, c [4]float32, s float32, border uint8) {
+func (rd *Renderer) svgIconDraw(icon icons.Icon, cx, cy float32, c [4]float32, s float32, border uint8) {
 	size := max(int(s+0.5), 1)
 	ib := rd.icons.Bitmap(icon, size, c, border)
 
@@ -28,8 +28,8 @@ func (rd *Renderer) svgIconDraw(icon *icons.Icon, cx, cy float32, c [4]float32, 
 }
 
 // Icon draws an icon centered at (cx, cy).
-func (rd *Renderer) Icon(icon *icons.Icon, cx, cy float32, color *[4]uint8, alpha, size float32) {
-	if icon == nil {
+func (rd *Renderer) Icon(icon icons.Icon, cx, cy float32, color *[4]uint8, alpha, size float32) {
+	if icon.IsZero() {
 		return
 	}
 
@@ -74,9 +74,9 @@ func (rd *Renderer) Icon(icon *icons.Icon, cx, cy float32, color *[4]uint8, alph
 func (rd *Renderer) DisclosureArrow(key any, open bool, cx, cy float32, color [4]uint8, alpha, size float32) {
 	f := rd.Tween(key, float32(Btoi(open)), rd.Theme.Motion.Expansion)
 	if f == 0 || f == 1 {
-		name := icons.RightArrow
+		name := icons.RightArrow()
 		if f == 1 {
-			name = icons.DownArrowHlt
+			name = icons.DownArrowHlt()
 		}
 
 		rd.Icon(name, cx, cy, &color, alpha, size)
@@ -180,7 +180,7 @@ func textIconLeftCX(rd *Renderer, r Rect) float32 {
 }
 
 // TextIcon draws a label with an optional icon, dimming the icon when disabled.
-func (rd *Renderer) TextIcon(r Rect, s string, icon *icons.Icon, color [4]uint8, align int, enabled bool) {
+func (rd *Renderer) TextIcon(r Rect, s string, icon icons.Icon, color [4]uint8, align int, enabled bool) {
 	alpha := float32(1)
 	if !enabled {
 		alpha = 0.5
@@ -190,7 +190,7 @@ func (rd *Renderer) TextIcon(r Rect, s string, icon *icons.Icon, color [4]uint8,
 }
 
 // ChoiceTextIcon dims idle toggle and enum icons without dimming their labels.
-func (rd *Renderer) ChoiceTextIcon(r Rect, s string, icon *icons.Icon, color [4]uint8, align, state int) {
+func (rd *Renderer) ChoiceTextIcon(r Rect, s string, icon icons.Icon, color [4]uint8, align, state int) {
 	alpha := float32(1)
 	if state&STDisabled != 0 {
 		alpha = 0.5
@@ -206,8 +206,8 @@ func (rd *Renderer) ChoiceTextIcon(r Rect, s string, icon *icons.Icon, color [4]
 	rd.textIconAlpha(r, s, icon, color, align, alpha)
 }
 
-func (rd *Renderer) textIconAlpha(r Rect, s string, icon *icons.Icon, color [4]uint8, align int, alpha float32) {
-	if icon == nil {
+func (rd *Renderer) textIconAlpha(r Rect, s string, icon icons.Icon, color [4]uint8, align int, alpha float32) {
+	if icon.IsZero() {
 		rd.TextIn(r, s, color, align, false)
 
 		return

@@ -634,7 +634,7 @@ func TestNewWithConfig(t *testing.T) {
 		back := headlessBackend(t, Config{})
 		defer back.Close()
 
-		img := &gpu.Pixmap{W: 1, H: 1, Key: 7, PX: []uint32{0xFFFFFFFF}}
+		img := &gpu.Pixmap{W: 1, H: 1, Key: gpu.NewPixmapKey(), PX: []uint32{0xFFFFFFFF}}
 		s := back.Sink()
 		s.BeginFrame(8, 8)
 		s.Image(0, 0, 4, 4, img, nil, 1, gpu.ImageNearest)

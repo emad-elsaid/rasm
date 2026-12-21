@@ -26,11 +26,11 @@ func New(text string, o Opt) *Button {
 	rasm.InitBase(n, &n.ImageData, &n.LabelText, &n.Caption, &n.LeadingIcon, &n.Relief)
 	o.Apply(n)
 
-	if text != "" || o.Icon == nil {
+	if text != "" || o.Icon.IsZero() {
 		n.SetText(text)
 	}
 
-	if o.Icon != nil {
+	if !o.Icon.IsZero() {
 		n.SetIcon(o.Icon)
 	}
 

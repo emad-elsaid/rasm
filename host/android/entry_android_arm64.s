@@ -67,13 +67,13 @@ start:
 	MOVD $1, R2
 	MOVD $runtime·islibrary(SB), R1
 	MOVB R2, (R1)
-	MOVD $thread<>(SB), R0
+	STP.W (R29, R30), -32(RSP)
+	ADD $16, RSP, R0 // pthread_create only needs the output slot during the call.
 	MOVD ZR, R1
 	MOVD $boot<>(SB), R2
 	MOVD ZR, R3
-	STP.W (R29, R30), -16(RSP)
 	CALL android_pthread_create(SB)
-	LDP.P 16(RSP), (R29, R30)
+	LDP.P 32(RSP), (R29, R30)
 	CBNZW R0, done
 	MOVD $1, R2
 	MOVD $started<>(SB), R1
@@ -87,7 +87,6 @@ failed:
 	CALL probeSlot(SB)
 
 GLOBL started<>(SB),NOPTR,$4
-GLOBL thread<>(SB),NOPTR,$8
 
 TEXT boot<>(SB),NOSPLIT|NOFRAME,$0
 	SUB $64, RSP

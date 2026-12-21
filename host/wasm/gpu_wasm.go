@@ -18,15 +18,18 @@ import (
 
 // RendererCandidates lists the browser renderers: WebGL, then software.
 func RendererCandidates() []selection.RendererOption {
-	ok := webgl.Available()
+	return browserRenderers(webgl.Available())
+}
+
+func browserRenderers(webglAvailable bool) []selection.RendererOption {
 	detail := ""
 
-	if !ok {
+	if !webglAvailable {
 		detail = "no WebGL context"
 	}
 
 	return []selection.RendererOption{
-		{Name: selection.WebGL, Available: ok, Detail: detail},
+		{Name: selection.WebGL, Available: webglAvailable, Detail: detail},
 		{Name: selection.Software, Available: true},
 	}
 }
@@ -48,11 +51,8 @@ func chooseRenderer(canvas js.Value, mode string, modeErr error) (back *webgl.Ba
 		return nil, nil, modeErr
 	}
 
-	if mode == "" {
-		mode = selection.Auto
-	}
-
-	plan, explicit, err := selection.PlanRenderers(mode, selection.Browser, RendererCandidates())
+	// Try the target directly: a probe context can evict another window's context.
+	plan, explicit, err := selection.PlanRenderers(mode, selection.Browser, browserRenderers(true))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -108,9 +108,7 @@ func replaceCanvas(old js.Value) (js.Value, js.Value) {
 		canvas.Set("height", h)
 	}
 
-	if tab := old.Get("tabIndex"); tab.Truthy() {
-		canvas.Set("tabIndex", tab)
-	}
+	canvas.Set("tabIndex", old.Get("tabIndex"))
 
 	if css := old.Get("style").Get("cssText"); css.Truthy() {
 		canvas.Get("style").Set("cssText", css)
@@ -182,6 +180,7 @@ func (w *Window) fallbackSoftware(cause error) error {
 	w.dropGPU()
 
 	old := w.canvas
+	focused := w.ownsInput()
 	canvas, g2d := replaceCanvas(old)
 
 	if !g2d.Truthy() || canvas.Equal(old) {
@@ -193,6 +192,11 @@ func (w *Window) fallbackSoftware(cause error) error {
 	w.canvas, w.g2d = canvas, g2d
 	w.dropImage()
 	w.bindCanvas()
+
+	if focused {
+		w.takeInput()
+	}
+
 	w.requestFull()
 
 	return cause

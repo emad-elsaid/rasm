@@ -20,16 +20,18 @@ type (
 	rect  struct{ X, Y, W, H float64 }
 )
 
-// shared: AppKit has one application and event queue per process.
+const viewClass = "RasmContentView"
+
+// shared: AppKit routes all view callbacks, dock updates and wakeups through one NSApplication.
 var app struct {
-	failLoop            func(error)
-	badgeOwner          *Window
-	id, viewClass, mode objc.ID
-	wakeEvent           objc.ID
-	waiting             atomic.Bool
-	video               coreVideo
-	windows             map[objc.ID]*Window
-	cg                  graphics
+	failLoop   func(error)
+	badgeOwner *Window
+	id, mode   objc.ID
+	wakeEvent  objc.ID
+	waiting    atomic.Bool
+	video      coreVideo
+	windows    map[objc.ID]*Window
+	cg         graphics
 }
 
 func init() {
@@ -96,12 +98,11 @@ func start() error {
 
 	protocols := []*objc.Protocol{objc.GetProtocol("NSTextInputClient")}
 
-	view, err := objc.RegisterClass("RasmContentView", objc.GetClass("NSView"), protocols, nil, methods())
+	_, err := objc.RegisterClass(viewClass, objc.GetClass("NSView"), protocols, nil, methods())
 	if err != nil {
 		return fmt.Errorf("cocoa: register view: %w", err)
 	}
 
-	app.viewClass = objc.ID(view)
 	app.windows = make(map[objc.ID]*Window)
 	app.mode = send(str("kCFRunLoopDefaultMode"), "retain")
 	app.id = send(class("NSApplication"), "sharedApplication")

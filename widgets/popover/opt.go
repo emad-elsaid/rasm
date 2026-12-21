@@ -10,5 +10,5 @@ import (
 // Opt configures the Popover.
 type Opt struct {
 	rasm.Opt
-	Icon *icons.Icon
+	Icon icons.Icon
 }

@@ -167,7 +167,7 @@ type LabelText struct {
 // LeadingIcon draws an icon alongside text.
 type LeadingIcon struct {
 	component
-	Icon *icons.Icon
+	Icon icons.Icon
 }
 
 // Relief controls the raised background on buttons and toggles.

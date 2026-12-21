@@ -29,10 +29,10 @@ func alternate() {
 	node := dropdown.New(
 		"Mode", []string{"Object", "Edit", "Sculpt"}, "Sculpt",
 		dropdown.Opt{
-			Icons: []*icons.Icon{
-				icons.ObjectData,
-				icons.EditmodeHlt,
-				icons.SculptmodeHlt,
+			Icons: []icons.Icon{
+				icons.ObjectData(),
+				icons.EditmodeHlt(),
+				icons.SculptmodeHlt(),
 			},
 		},
 	)

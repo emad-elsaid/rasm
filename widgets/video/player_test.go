@@ -90,7 +90,7 @@ func TestOpen(t *testing.T) {
 	})
 
 	t.Run("VideoPlayback", func(t *testing.T) {
-		v := OpenFS(videoclip.Files, "sample.mp4")
+		v := OpenFS(videoclip.Files(), "sample.mp4")
 
 		var states []int
 

@@ -61,6 +61,7 @@ const (
 	EvA11yAction
 	EvGesture // A = the amount
 	EvContextClick
+	eventKindCount
 )
 
 // Modifier / button state bits for input calls.
@@ -164,7 +165,7 @@ type Base struct {
 	Geom *Geom // geometry manager info
 
 	// accessibility (a11y)
-	A11yID     uint64
+	a11yToken  *byte
 	A11ySub    *A11ySub
 	A11yHolder *Base
 
@@ -257,7 +258,6 @@ func InitBase(w Widget, parts ...Component) *Base {
 		n.Meta = info.WidgetInfo()
 	}
 
-	n.A11yID = NewA11yID()
 	n.visible, n.enabled, n.arrange = true, true, true
 
 	n.Weight = cmp.Or(n.Weight, 1)

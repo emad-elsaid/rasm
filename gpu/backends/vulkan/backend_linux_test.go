@@ -424,7 +424,7 @@ func TestBackend_Sink(t *testing.T) {
 		back := headlessBackend(t, Config{})
 		defer back.Close()
 
-		img := &gpu.Pixmap{W: 1, H: 1, Key: 7, PX: []uint32{0xFFFFFFFF}}
+		img := &gpu.Pixmap{W: 1, H: 1, Key: gpu.NewPixmapKey(), PX: []uint32{0xFFFFFFFF}}
 		s := back.Sink()
 		s.BeginFrame(8, 8)
 		s.Image(0, 0, 4, 4, img, nil, 1, gpu.ImageNearest)
@@ -472,7 +472,7 @@ func descriptorPoolScene(s gpu.Sink, width int) {
 	s.BeginFrame(width, 1)
 
 	for i := range width {
-		img := &gpu.Pixmap{W: 1, H: 1, Key: uint64(i + 1), PX: []uint32{0xff000000 | uint32(i+1)}}
+		img := &gpu.Pixmap{W: 1, H: 1, Key: gpu.NewPixmapKey(), PX: []uint32{0xff000000 | uint32(i+1)}}
 		s.Image(float32(i), 0, 1, 1, img, nil, 1, gpu.ImageNearest)
 	}
 

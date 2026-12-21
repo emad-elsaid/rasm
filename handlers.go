@@ -244,18 +244,18 @@ func (ctx *Context) EventsEnabled() bool {
 
 // Bind enables delivery and dispatches callables before the context's On callback.
 func Bind(ctx *Context) {
-	BindEvent(ctx, EvCall, dispatchContext)
+	BindEvent(ctx, BuiltinKind(EvCall), dispatchContext)
 }
 
 // BindEvent enables dispatch and installs the first context handler for kind until Unbind.
 func BindEvent(ctx *Context, kind EventKind, handle func(Event)) {
-	if ctx == nil || handle == nil {
+	if ctx == nil || kind == (EventKind{}) || handle == nil {
 		return
 	}
 
 	for {
 		old := ctx.handlers.Load()
-		next := eventHandlers{EvCall: dispatchContext}
+		next := eventHandlers{BuiltinKind(EvCall): dispatchContext}
 
 		if old != nil {
 			if (*old)[kind] != nil {

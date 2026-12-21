@@ -17,14 +17,14 @@ func main() {
 	}
 
 	// #region icon-button
-	node := button.New("", button.Opt{Icon: icons.Trash})
+	node := button.New("", button.Opt{Icon: icons.Trash()})
 	// #endregion icon-button
 	example.Show("icon-button", 440, 100, node)
 }
 
 func alternate() {
 	// #region icon-button-alternate
-	node := button.New("", button.Opt{Icon: icons.Preferences, Flat: true})
+	node := button.New("", button.Opt{Icon: icons.Preferences(), Flat: true})
 	// #endregion icon-button-alternate
 	example.Show("icon-button", 440, 100, node)
 }

@@ -8,7 +8,7 @@ For pointer input, `OnClick` runs when the user releases the pointer over the bu
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `text` | `string` | Button label. |
-| `Icon` | `*icons.Icon` | Optional built-in icon. |
+| `Icon` | `icons.Icon` | Optional built-in icon. |
 | `Flat` | `bool` | Draw the button without a raised edge. |
 | `OnClick` | `func()` | Run this function when the user activates the button. |
 | `Desc` | `string` | Shared option: tooltip description. |

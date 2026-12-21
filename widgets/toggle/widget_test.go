@@ -79,10 +79,10 @@ func TestToggle_Draw(t *testing.T) {
 
 func TestToggle_SetIconOn(t *testing.T) {
 	n := New("", false, Opt{})
-	n.SetIcon(icons.Add)
-	n.SetIconOn(icons.Remove)
-	require.Equal(t, icons.Remove, n.IconOn)
-	n.SetIconOn(nil)
-	require.Nil(t, n.IconOn)
-	require.Equal(t, icons.Add, n.Icon)
+	n.SetIcon(icons.Add())
+	n.SetIconOn(icons.Remove())
+	require.Equal(t, icons.Remove(), n.IconOn)
+	n.SetIconOn(icons.Icon{})
+	require.True(t, n.IconOn.IsZero())
+	require.Equal(t, icons.Add(), n.Icon)
 }

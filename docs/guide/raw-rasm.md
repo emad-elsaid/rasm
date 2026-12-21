@@ -211,6 +211,11 @@ if err != nil {
 r.DrawImage(0, 0, float32(ib.X), float32(ib.Y), ib.Pixmap(0), nil, 1, 0)
 ```
 
+`ib.Pixmap` gives each frame a stable `gpu.PixmapKey`. After you edit pixels
+in place, call `ib.Rekey()` before you request the next pixmap. If you build
+a `gpu.Pixmap` directly, set `Key` to `gpu.NewPixmapKey()` whenever the
+pixels change. Leave `Key` at its zero value to upload pixels on every draw.
+
 `images.Probe` reads a header without decoding pixels. To read one frame
 of an animation, select a [decoder](media.md) with
 `images := imbuf.NewDecoders(gif.Decoder())` and call `images.DecodeFrame`.

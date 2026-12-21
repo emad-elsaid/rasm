@@ -31,7 +31,7 @@ func alternate() {
 		"Object name", "",
 		text.Opt{
 			Placeholder: "Type a name…",
-			Icon:        icons.ObjectData,
+			Icon:        icons.ObjectData(),
 			Live:        true,
 		},
 	)

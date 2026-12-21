@@ -13,8 +13,17 @@ import (
 
 //go:generate go run ../cmd/iconbuild
 
-// Icon is an immutable drawing shared by widgets; nil denotes no icon.
+// Icon is a comparable handle to shared artwork; the zero value denotes no icon.
 type Icon struct {
+	*artwork
+}
+
+// IsZero reports whether the handle has no artwork.
+func (icon Icon) IsZero() bool {
+	return icon.artwork == nil
+}
+
+type artwork struct {
 	name          string
 	kind          int
 	width, height float64
@@ -37,7 +46,7 @@ type stroke struct {
 	join         rasterx.JoinMode
 }
 
-func (icon *Icon) draw(d *rasterx.Dasher, target rasterx.Matrix2D) {
+func (icon Icon) draw(d *rasterx.Dasher, target rasterx.Matrix2D) {
 	var path rasterx.Path
 
 	for _, l := range icon.layers {

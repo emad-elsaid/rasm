@@ -9,7 +9,7 @@ Use `search.New` to let users enter a search query on one line.
 | `value` | `string` | Initial query. |
 | `opt` | `search.Opt` | Optional search and shared widget settings. |
 | `Placeholder` | `string` | Hint text displayed when the query is empty. |
-| `Icon` | `*icons.Icon` | Leading icon. |
+| `Icon` | `icons.Icon` | Leading icon. |
 | `Live` | `bool` | Enables updates while typing. |
 | `OnChange` | `func(string)` | Called when the query changes. |
 | `Desc` | `string` | Shared tooltip description. |

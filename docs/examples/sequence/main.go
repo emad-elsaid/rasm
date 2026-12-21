@@ -30,7 +30,7 @@ func soundtrack() []float32 {
 }
 
 func main() {
-	data, err := videoclip.Files.ReadFile("sample.mp4")
+	data, err := videoclip.Files().ReadFile("sample.mp4")
 	if err != nil {
 		panic(err)
 	}

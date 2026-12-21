@@ -122,16 +122,16 @@ func TestChoiceItems_SetItems(t *testing.T) {
 
 func TestIconItems_SetIcons(t *testing.T) {
 	w := newPropFixture()
-	input := []*icons.Icon{icons.Add, nil, icons.Remove}
+	input := []icons.Icon{icons.Add(), {}, icons.Remove()}
 	w.SetIcons(input)
 
-	input[0] = nil
+	input[0] = icons.Icon{}
 
-	require.Same(t, icons.Add, w.ItemIconAt(0))
-	require.Same(t, icons.Remove, w.ItemIconAt(2))
+	require.Equal(t, icons.Add(), w.ItemIconAt(0))
+	require.Equal(t, icons.Remove(), w.ItemIconAt(2))
 
 	for _, i := range []int{-1, 1, 3} {
-		require.Nil(t, w.ItemIconAt(i))
+		require.True(t, w.ItemIconAt(i).IsZero())
 	}
 }
 

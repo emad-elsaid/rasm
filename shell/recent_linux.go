@@ -11,15 +11,11 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"sync"
 	"time"
 
 	"github.com/beevik/etree"
 	"golang.org/x/sys/unix"
 )
-
-// shared: serialize read-modify-write of the user's single XBEL file.
-var recentMu sync.Mutex
 
 func recentPath() string {
 	dir := os.Getenv("XDG_DATA_HOME")
@@ -43,9 +39,6 @@ func addRecentFile(appID, path string) bool {
 		return false
 	}
 
-	recentMu.Lock()
-	defer recentMu.Unlock()
-
 	if os.MkdirAll(filepath.Dir(name), 0o700) != nil {
 		return false
 	}
@@ -57,7 +50,8 @@ func addRecentFile(appID, path string) bool {
 
 	defer func() { _ = lock.Close() }()
 
-	if unix.Flock(int(lock.Fd()), unix.LOCK_EX|unix.LOCK_NB) != nil {
+	// Lock the stable sidecar because saveRecent replaces the XBEL inode.
+	if !lockRecent(int(lock.Fd())) {
 		return false
 	}
 
@@ -79,6 +73,23 @@ func addRecentFile(appID, path string) bool {
 	recordBookmark(doc.Root(), abs, appName(appID))
 
 	return saveRecent(doc, name, before)
+}
+
+func lockRecent(fd int) bool {
+	deadline := time.Now().Add(300 * time.Millisecond)
+
+	for {
+		err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB)
+		if err == nil {
+			return true
+		}
+
+		if !errors.Is(err, unix.EWOULDBLOCK) && !errors.Is(err, unix.EINTR) || !time.Now().Before(deadline) {
+			return false
+		}
+
+		time.Sleep(time.Millisecond)
+	}
 }
 
 func recordBookmark(root *etree.Element, path, name string) {

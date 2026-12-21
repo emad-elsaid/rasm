@@ -208,7 +208,7 @@ func TestOn(t *testing.T) {
 		var raw, clicks int
 
 		n.On = func(e Event) {
-			if e.EventKind() == EvClick {
+			if e.EventKind() == BuiltinKind(EvClick) {
 				raw++
 			}
 		}

@@ -116,8 +116,40 @@ func rawInputOf(e Event) (*Base, int, any, float64, float64) {
 	return nil, 0, nil, 0, 0
 }
 
+type pluginEvent struct{ kind EventKind }
+
+func (e pluginEvent) EventKind() EventKind {
+	return e.kind
+}
+
+func TestBuiltinKind(t *testing.T) {
+	seen := map[EventKind]bool{{}: true, NewEventKind(): true}
+
+	for code := EvChange; code < eventKindCount; code++ {
+		kind := BuiltinKind(code)
+		require.False(t, seen[kind], "duplicate kind for code %d", code)
+		require.True(t, kind == BuiltinKind(code))
+
+		seen[kind] = true
+	}
+
+	require.Zero(t, BuiltinKind(-1))
+	require.Zero(t, BuiltinKind(eventKindCount))
+}
+
 func TestNewEventKind(t *testing.T) {
+	ctx, _ := eventRig()
+	defer ctx.Free()
+
 	a, b := NewEventKind(), NewEventKind()
-	require.NotEqual(t, a, b)
-	require.Greater(t, int(a), int(EvContextClick))
+
+	var calls []string
+
+	BindEvent(ctx, a, func(Event) { calls = append(calls, "a") })
+	BindEvent(ctx, b, func(Event) { calls = append(calls, "b") })
+	BindEvent(ctx, BuiltinKind(-1), func(Event) { t.Fatal("invalid kind dispatched") })
+	require.False(t, ctx.Deliver(nil, pluginEvent{BuiltinKind(0)}))
+	require.True(t, ctx.Deliver(nil, pluginEvent{b}))
+	require.True(t, ctx.Deliver(nil, pluginEvent{a}))
+	require.Equal(t, []string{"b", "a"}, calls)
 }

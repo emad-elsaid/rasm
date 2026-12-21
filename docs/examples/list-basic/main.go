@@ -21,9 +21,9 @@ func main() {
 		[]string{"Cube", "Camera", "Light", "Mesh", "Empty"},
 		0, list.Opt{
 			Rows: 5,
-			Icons: []*icons.Icon{
-				icons.MeshCube, icons.CameraData, icons.Light,
-				icons.MeshData, icons.EmptyData,
+			Icons: []icons.Icon{
+				icons.MeshCube(), icons.CameraData(), icons.Light(),
+				icons.MeshData(), icons.EmptyData(),
 			},
 		})
 	// #endregion list-basic
@@ -36,9 +36,9 @@ func alternate() {
 		[]string{"Sphere", "Suzanne", "Cylinder", "Plane"}, 1,
 		list.Opt{
 			Rows: 4,
-			Icons: []*icons.Icon{
-				icons.MeshUvsphere, icons.MeshMonkey,
-				icons.MeshCylinder, icons.MeshPlane,
+			Icons: []icons.Icon{
+				icons.MeshUvsphere(), icons.MeshMonkey(),
+				icons.MeshCylinder(), icons.MeshPlane(),
 			},
 		},
 	)

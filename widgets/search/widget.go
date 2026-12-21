@@ -18,12 +18,12 @@ func New(value string, o Opt) *Search {
 	w := &Search{}
 	rasm.InitBase(w, &w.LabelText, &w.LeadingIcon, &w.TextInput, &w.FieldStyle)
 
-	w.Icon = icons.Search
+	w.Icon = icons.Search()
 	w.Live = true
 	textfield.Configure(&w.Field, "", value, textfield.Options(o))
 	w.SetPlaceholder(o.Placeholder)
 
-	if o.Icon != nil {
+	if !o.Icon.IsZero() {
 		w.SetIcon(o.Icon)
 	}
 

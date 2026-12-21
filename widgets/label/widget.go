@@ -26,7 +26,7 @@ func New(text string, o Opt) *Label {
 	o.Apply(n)
 	n.SetText(text)
 
-	if o.Icon != nil {
+	if !o.Icon.IsZero() {
 		n.SetIcon(o.Icon)
 	}
 
@@ -120,7 +120,7 @@ func (w *Label) Draw(rd *rasm.Renderer) {
 		}
 	}
 
-	if w.Icon != nil {
+	if !w.Icon.IsZero() {
 		rd.TextIcon(rect, w.Text, w.Icon, color, w.Align, n.Enabled())
 	} else {
 		rd.TextInPad(rect, w.Text, color, w.Align, w.Bold, int(rd.Px()))

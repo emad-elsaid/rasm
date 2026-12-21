@@ -32,7 +32,7 @@ func alternate() {
 	// #region panel-alternate
 	root := panel.New(
 		"Appearance",
-		panel.Opt{Icon: icons.Preferences, Collapsed: true},
+		panel.Opt{Icon: icons.Preferences(), Collapsed: true},
 		label.New("Theme: Dark", label.Opt{}),
 		label.New("Scale: 1.0", label.Opt{}),
 	)

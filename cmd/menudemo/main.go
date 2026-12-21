@@ -129,8 +129,8 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 
 func showMenu(ctx *rasm.Context, file *rasm.Base, win rasm.HostWindow) (*menuw.Menu, rasm.Rect, uint32) {
 	menu := menuw.New([]rasm.MenuItem{
-		{Text: "New", Icon: icons.Plus, Shortcut: "Ctrl+N", Checked: -1, Enabled: 1},
-		{Text: "Open...", Icon: icons.FileFolder, Shortcut: "Ctrl+O", Checked: -1, Enabled: 1},
+		{Text: "New", Icon: icons.Plus(), Shortcut: "Ctrl+N", Checked: -1, Enabled: 1},
+		{Text: "Open...", Icon: icons.FileFolder(), Shortcut: "Ctrl+O", Checked: -1, Enabled: 1},
 		{Text: "-"},
 		{Text: "Auto Save", Checked: 1, Enabled: 1},
 		{Text: "Locked", Checked: 0, Enabled: 0},

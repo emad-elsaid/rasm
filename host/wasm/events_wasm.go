@@ -6,7 +6,6 @@
 package wasm
 
 import (
-	"strings"
 	"syscall/js"
 	"time"
 
@@ -24,18 +23,17 @@ func (w *Window) attach() {
 	w.bindCanvas()
 	w.listen(w.win, "mousemove", w.onMouseMove)
 	w.listen(w.win, "mouseup", w.onMouseUp)
-	w.listen(w.win, "keydown", w.onKey)
-	w.listen(w.win, "keyup", w.onKey)
 	w.listen(w.win, "blur", w.onBlur)
 	w.listen(w.win, "focus", w.onFocus)
 	w.listen(w.win, "resize", w.onResize)
-	w.listen(w.doc, "paste", w.onPaste)
 }
 
 // bindCanvas installs the listeners and resize observer owned by the current canvas.
 func (w *Window) bindCanvas() {
 	w.listen(w.canvas, "mousedown", w.onMouseDown)
-	w.listen(w.canvas, "focus", w.onCanvasFocus)
+	w.listen(w.canvas, "keydown", w.onKey)
+	w.listen(w.canvas, "keyup", w.onKey)
+	w.listen(w.canvas, "paste", w.onPaste)
 	w.listen(w.canvas, "blur", w.onCanvasBlur)
 	w.listen(w.canvas, "mouseleave", w.onMouseLeave)
 	w.listen(w.canvas, "wheel", w.onWheel, map[string]any{"passive": false})
@@ -53,7 +51,7 @@ func (w *Window) bindCanvas() {
 	w.observeResize()
 }
 
-// unbindCanvas removes what bindCanvas installed, leaving window and document listeners.
+// unbindCanvas removes what bindCanvas installed, leaving window listeners.
 func (w *Window) unbindCanvas() {
 	keep := w.listeners[:0]
 	for _, l := range w.listeners {
@@ -179,17 +177,17 @@ func (w *Window) onFrame() {
 	w.wakeLoop()
 }
 
-// shared: only one canvas can own document-level keyboard, paste and pointer input.
-var activeWindow *Window
-
 func (w *Window) ownsInput() bool {
-	return activeWindow == w
+	root := w.doc
+	if w.canvas.Truthy() && w.canvas.Get("getRootNode").Type() == js.TypeFunction {
+		root = w.canvas.Call("getRootNode")
+	}
+
+	return root.Truthy() && root.Get("activeElement").Equal(w.canvas)
 }
 
 // releaseInput drops state that belonged to the previous owner.
 func (w *Window) releaseInput() {
-	w.setDragging(false)
-
 	if w.ctx != nil {
 		w.ctx.KeyHeld = ""
 		w.ctx.CancelTouches()
@@ -197,11 +195,9 @@ func (w *Window) releaseInput() {
 }
 
 func (w *Window) takeInput() {
-	if activeWindow != nil && activeWindow != w {
-		activeWindow.releaseInput()
+	if !w.ownsInput() {
+		w.canvas.Call("focus", map[string]any{"preventScroll": true})
 	}
-
-	activeWindow = w
 }
 
 // postEvent queues one input event in order and makes sure a loop or a
@@ -281,6 +277,8 @@ func (w *Window) dispatch(ev inputEvent) {
 		w.ctx.Motion(offscreen, offscreen, 0)
 	case evFocus:
 		w.focus(ev.active)
+	case evCanvasBlur:
+		w.releaseInput()
 	case evPaste:
 		w.mu.Lock()
 
@@ -293,10 +291,7 @@ func (w *Window) dispatch(ev inputEvent) {
 // Losing page focus clears held keys.
 func (w *Window) focus(active bool) {
 	if !active {
-		w.setDragging(false)
-
-		w.ctx.KeyHeld = ""
-		w.ctx.CancelTouches()
+		w.releaseInput()
 
 		if n := len(w.ctx.Popups); n > 0 && rasm.IsFullWindowPopup(w.ctx.Popups[n-1]) {
 			w.ctx.ClosePopups()
@@ -315,19 +310,10 @@ func (w *Window) focus(active bool) {
 
 // -- mouse --
 
-func (w *Window) onCanvasFocus(js.Value, []js.Value) any {
-	w.takeInput()
-
-	return nil
-}
-
 // onCanvasBlur gives the keyboard back to the page.
 func (w *Window) onCanvasBlur(js.Value, []js.Value) any {
-	if w.ownsInput() {
-		w.releaseInput()
-
-		activeWindow = nil
-	}
+	w.setDragging(false)
+	w.postEvent(inputEvent{kind: evCanvasBlur})
 
 	return nil
 }
@@ -365,7 +351,6 @@ func (w *Window) onMouseDown(_ js.Value, args []js.Value) any {
 	switch e.Get("button").Int() {
 	case 0:
 		e.Call("preventDefault") // no text selection drag
-		w.canvas.Call("focus")
 		w.setDragging(true)
 		w.postEvent(inputEvent{kind: evPress, x: x, y: y, mods: mods | rasm.Button1})
 	case 1:
@@ -422,7 +407,7 @@ func (w *Window) onMouseUp(_ js.Value, args []js.Value) any {
 }
 
 func (w *Window) onMouseLeave(_ js.Value, args []js.Value) any {
-	if len(args) == 0 || w.isClosed() || !w.ownsInput() {
+	if len(args) == 0 || w.isClosed() {
 		return nil
 	}
 
@@ -524,7 +509,7 @@ func (w *Window) onKey(_ js.Value, args []js.Value) any {
 	}
 
 	e := args[0]
-	if ignoreKeyTarget(e.Get("target")) || !w.ownsInput() {
+	if !w.acceptsKey(e) {
 		return nil // a page control or another canvas owns the keyboard
 	}
 
@@ -564,6 +549,7 @@ func (w *Window) onKey(_ js.Value, args []js.Value) any {
 }
 
 func (w *Window) onBlur(_ js.Value, _ []js.Value) any {
+	w.setDragging(false)
 	w.postEvent(inputEvent{kind: evFocus, active: false})
 
 	return nil
@@ -590,9 +576,7 @@ func (w *Window) onPaste(_ js.Value, args []js.Value) any {
 	}
 
 	e := args[0]
-	target := e.Get("target")
-
-	if ignoreKeyTarget(target) || !w.ownsInput() || !target.Equal(w.canvas) {
+	if !w.acceptsKey(e) {
 		return nil // leave page controls, other targets and inactive canvases alone
 	}
 
@@ -628,16 +612,6 @@ func mouseMods(e js.Value) int {
 	return mods
 }
 
-// ignoreKeyTarget reports a focused page control, which keeps the keys.
-func ignoreKeyTarget(t js.Value) bool {
-	if !t.Truthy() {
-		return false
-	}
-
-	switch strings.ToLower(t.Get("tagName").String()) {
-	case "input", "textarea", "select":
-		return true
-	}
-
-	return t.Get("isContentEditable").Truthy()
+func (w *Window) acceptsKey(e js.Value) bool {
+	return e.Get("target").Equal(w.canvas) && w.ownsInput() && !w.canvas.Get("isContentEditable").Truthy()
 }

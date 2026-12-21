@@ -920,7 +920,7 @@ func (area *Area) canClose() bool {
 	return false
 }
 
-func menuItem(label string, icon *icons.Icon, fn func()) rasm.MenuItem {
+func menuItem(label string, icon icons.Icon, fn func()) rasm.MenuItem {
 	return rasm.MenuItem{Text: label, Icon: icon, Checked: -1, Enabled: 1, Fn: func(any) { fn() }}
 }
 
@@ -945,9 +945,9 @@ func (screen *Screen) ContextItems() []rasm.MenuItem {
 
 	var items []rasm.MenuItem
 
-	items = append(items, menuItem("Vertical Split", icons.SplitVertical,
+	items = append(items, menuItem("Vertical Split", icons.SplitVertical(),
 		func() { screen.menuSplit(AxisV) }))
-	items = append(items, menuItem("Horizontal Split", icons.SplitHorizontal,
+	items = append(items, menuItem("Horizontal Split", icons.SplitHorizontal(),
 		func() { screen.menuSplit(AxisH) }))
 
 	if sa1 != nil && sa2 != nil {
@@ -956,11 +956,11 @@ func (screen *Screen) ContextItems() []rasm.MenuItem {
 		dir := sa1.orientationTo(sa2)
 		if dir != dirNone {
 			first, second := "Join Right", "Join Left"
-			icon1, icon2 := icons.AreaJoin, icons.AreaJoinLeft
+			icon1, icon2 := icons.AreaJoin(), icons.AreaJoinLeft()
 
 			if dir == dirN || dir == dirS {
 				first, second = "Join Up", "Join Down"
-				icon1, icon2 = icons.AreaJoinUp, icons.AreaJoinDown
+				icon1, icon2 = icons.AreaJoinUp(), icons.AreaJoinDown()
 			}
 
 			items = append(items,
@@ -974,7 +974,7 @@ func (screen *Screen) ContextItems() []rasm.MenuItem {
 		}
 
 		// Swap just needs two areas.
-		items = append(items, menuItem("Swap Areas", icons.AreaSwap,
+		items = append(items, menuItem("Swap Areas", icons.AreaSwap(),
 			func() {
 				screen.swapAreas(screen.menuSA1, screen.menuSA2)
 				screen.changed()
@@ -983,7 +983,7 @@ func (screen *Screen) ContextItems() []rasm.MenuItem {
 
 	if screen.edgeCanExtend(rasm.RendererOf(screen), edge) {
 		items = append(items, rasm.MenuItem{Text: "-"})
-		items = append(items, menuItem("Merge Edge", nil, screen.menuMergeEdge))
+		items = append(items, menuItem("Merge Edge", icons.Icon{}, screen.menuMergeEdge))
 	}
 
 	return items
@@ -1002,9 +1002,9 @@ func (area *Area) menuItems(items []rasm.MenuItem, touch bool) []rasm.MenuItem {
 
 	if touch {
 		items = append(items,
-			menuItem("Horizontal Split", icons.SplitHorizontal,
+			menuItem("Horizontal Split", icons.SplitHorizontal(),
 				func() { area.menuAreaSplit(AxisH) }),
-			menuItem("Vertical Split", icons.SplitVertical,
+			menuItem("Vertical Split", icons.SplitVertical(),
 				func() { area.menuAreaSplit(AxisV) }),
 			rasm.MenuItem{Text: "-"})
 	}
@@ -1015,7 +1015,7 @@ func (area *Area) menuItems(items []rasm.MenuItem, touch bool) []rasm.MenuItem {
 			label = "Move/Join/Dock Area"
 		}
 
-		items = append(items, menuItem(label, icons.AreaDock, area.menuAreaJoin))
+		items = append(items, menuItem(label, icons.AreaDock(), area.menuAreaJoin))
 		items = append(items, rasm.MenuItem{Text: "-"})
 	}
 
@@ -1024,17 +1024,17 @@ func (area *Area) menuItems(items []rasm.MenuItem, touch bool) []rasm.MenuItem {
 		label = "Restore Areas"
 	}
 
-	items = append(items, menuItem(label, nil, area.menuAreaMaximize))
+	items = append(items, menuItem(label, icons.Icon{}, area.menuAreaMaximize))
 	if area.full == 0 {
-		items = append(items, menuItem("Focus Mode", nil, area.menuAreaFocus))
+		items = append(items, menuItem("Focus Mode", icons.Icon{}, area.menuAreaFocus))
 	}
 
-	items = append(items, menuItem("Duplicate Area into New Window", nil, func() {
+	items = append(items, menuItem("Duplicate Area into New Window", icons.Icon{}, func() {
 		area.screen().areaWindowRequest(area)
 	}))
 	if area.canClose() && area.full == 0 {
 		items = append(items, rasm.MenuItem{Text: "-"})
-		items = append(items, menuItem("Close Area", icons.X, func() {
+		items = append(items, menuItem("Close Area", icons.X(), func() {
 			screen := area.screen()
 			if screen.closeArea(area, nil) {
 				screen.removeUnusedEdges()
@@ -1093,7 +1093,7 @@ func (area *Area) ContextItems() []rasm.MenuItem {
 
 	var items []rasm.MenuItem
 
-	items = append(items, menuItem(label, nil, func() {
+	items = append(items, menuItem(label, icons.Icon{}, func() {
 		if area.menuRegion != nil {
 			area.regionToggleHidden(area.menuRegion)
 		}
@@ -1112,7 +1112,7 @@ func (area *Area) ContextItems() []rasm.MenuItem {
 		flip = "Flip to Bottom"
 	}
 
-	items = append(items, menuItem(flip, nil, func() {
+	items = append(items, menuItem(flip, icons.Icon{}, func() {
 		if area.menuRegion != nil {
 			area.regionFlip(area.menuRegion)
 		}

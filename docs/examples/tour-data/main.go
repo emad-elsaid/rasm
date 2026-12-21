@@ -16,12 +16,12 @@ import (
 
 func main() {
 	// #region tour-data
-	root := tree.Item("Scene", tree.NodeOpts{Icon: icons.SceneData},
+	root := tree.Item("Scene", tree.NodeOpts{Icon: icons.SceneData()},
 		tree.Item("Cube", tree.NodeOpts{
-			Icon:    icons.MeshCube,
+			Icon:    icons.MeshCube(),
 			Toggles: map[string]bool{"hide": true},
 		}),
-		tree.Item("Camera", tree.NodeOpts{Icon: icons.CameraData}),
+		tree.Item("Camera", tree.NodeOpts{Icon: icons.CameraData()}),
 	)
 	tree := tree.New([]*tree.Node{root}, tree.Opt{
 		Rows:    5,
@@ -29,10 +29,10 @@ func main() {
 	})
 	list := list.New([]string{"Cube", "Camera", "Light", "Mesh"}, 0, list.Opt{
 		Rows:  5,
-		Icons: []*icons.Icon{icons.MeshCube, icons.CameraData, icons.Light, icons.MeshData},
+		Icons: []icons.Icon{icons.MeshCube(), icons.CameraData(), icons.Light(), icons.MeshData()},
 	})
 	grid := gridview.New([]gridview.GridItem{
-		{Label: "Material", Icon: icons.Material},
+		{Label: "Material", Icon: icons.Material()},
 		{Label: "Red", Color: &rasm.Color{0.9, 0.2, 0.2, 1}},
 		{Label: "Green", Color: &rasm.Color{0.2, 0.9, 0.2, 1}},
 	}, 0, gridview.Opt{Tile: 3, Rows: 2})

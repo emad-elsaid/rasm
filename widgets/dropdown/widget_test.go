@@ -23,7 +23,7 @@ func TestDropdown_Draw(t *testing.T) {
 	dd := New("", nil, "", Opt{})
 
 	dd.Items = []string{"Alpha", "Beta"}
-	dd.SetIcons([]*icons.Icon{nil, icons.Checkmark})
+	dd.SetIcons([]icons.Icon{{}, icons.Checkmark()})
 
 	dd.Label = "Mode"
 
@@ -75,9 +75,9 @@ func TestDropdown_Draw(t *testing.T) {
 func TestNew(t *testing.T) {
 	t.Run("ChoiceWidgetsOwnDynamicIconItems", func(t *testing.T) {
 		for _, choice := range []*picker.Choice{&New("", nil, "", Opt{}).Choice, &enum.New("", nil, "", enum.Opt{}).Choice} {
-			choice.SetIcons([]*icons.Icon{icons.Checkmark})
+			choice.SetIcons([]icons.Icon{icons.Checkmark()})
 			require.Len(t, choice.ItemIcons, 1)
-			require.Equal(t, icons.Checkmark, choice.ItemIcon(0))
+			require.Equal(t, icons.Checkmark(), choice.ItemIcon(0))
 		}
 	})
 
@@ -85,13 +85,13 @@ func TestNew(t *testing.T) {
 		var picked string
 
 		dd := New("Mode", []string{"Object", "Edit", "Sculpt"}, "Edit", Opt{
-			Icons: []*icons.Icon{icons.X, icons.Play, icons.Pause}, OnChange: func(v string) { picked = v },
+			Icons: []icons.Icon{icons.X(), icons.Play(), icons.Pause()}, OnChange: func(v string) { picked = v },
 		})
 		require.Equal(t, "dropdown", dd.Type())
 		require.Equal(t, "Mode", dd.Label)
 		require.Equal(t, []string{"Object", "Edit", "Sculpt"}, dd.Items)
 		require.Equal(t, 1, int(dd.Value))
-		require.Equal(t, []*icons.Icon{icons.X, icons.Play, icons.Pause}, dd.ItemIcons)
+		require.Equal(t, []icons.Icon{icons.X(), icons.Play(), icons.Pause()}, dd.ItemIcons)
 		require.Equal(t, 1, int(dd.Defval))
 
 		root := column.New(column.Opt{}, dd)

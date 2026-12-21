@@ -95,12 +95,12 @@ func newEditor() *editor {
 			e.addPane(a)
 		}
 	}}, first)
-	e.message = label.New("", label.Opt{Color: &rasm.Color{1, .65, .3, 1}, Icon: icons.Error})
+	e.message = label.New("", label.Opt{Color: &rasm.Color{1, .65, .3, 1}, Icon: icons.Error()})
 	e.discard = button.New("Discard all and quit", button.Opt{
 		Fixed: true, OnClick: func() { e.app.Close() },
 	})
 	e.notice = row.New(row.Opt{Hidden: true, Padding: 4},
-		e.message, e.discard, tool(icons.X, "Dismiss", func() { e.notice.SetVisible(false) }))
+		e.message, e.discard, tool(icons.X(), "Dismiss", func() { e.notice.SetVisible(false) }))
 	e.app = app.NewAppWith(
 		"Text Editor",
 		[2]int{1120, 720},
@@ -134,7 +134,7 @@ func (e *editor) warn(msg string, quit bool) {
 	e.notice.SetVisible(true)
 }
 
-func tool(icon *icons.Icon, desc string, click func()) *button.Button {
+func tool(icon icons.Icon, desc string, click func()) *button.Button {
 	return button.New("", button.Opt{
 		Icon: icon, Flat: true,
 		Fixed: true, Desc: desc, OnClick: click,
@@ -185,27 +185,27 @@ func (e *editor) paneHeader(p *pane) *areaheader.Areaheader {
 		}
 	}
 	file := menubutton.New("File", []menu.Item{
-		{Text: "New", Icon: icons.FileNew, Shortcut: "Ctrl N", OnClick: func() { e.blank(p) }},
-		{Text: "Open…", Icon: icons.FileFolder, Shortcut: "Ctrl O", OnClick: open},
+		{Text: "New", Icon: icons.FileNew(), Shortcut: "Ctrl N", OnClick: func() { e.blank(p) }},
+		{Text: "Open…", Icon: icons.FileFolder(), Shortcut: "Ctrl O", OnClick: open},
 		menu.Separator(),
-		{Text: "Save", Icon: icons.FileTick, Shortcut: "Ctrl S", OnClick: save},
+		{Text: "Save", Icon: icons.FileTick(), Shortcut: "Ctrl S", OnClick: save},
 		{Text: "Save As…", Shortcut: "Ctrl Shift S", OnClick: func() { e.pick(p, filebrowser.FBModeSave) }},
 		menu.Separator(),
-		{Text: "Split Side by Side", Icon: icons.SplitVertical, OnClick: vertical},
-		{Text: "Split Top and Bottom", Icon: icons.SplitHorizontal, OnClick: horizontal},
-		{Text: "Join into Neighbor", Icon: icons.AreaJoin, OnClick: join},
-	}, menubutton.Opt{Icon: icons.Text})
+		{Text: "Split Side by Side", Icon: icons.SplitVertical(), OnClick: vertical},
+		{Text: "Split Top and Bottom", Icon: icons.SplitHorizontal(), OnClick: horizontal},
+		{Text: "Join into Neighbor", Icon: icons.AreaJoin(), OnClick: join},
+	}, menubutton.Opt{Icon: icons.Text()})
 
-	p.title = button.New("", button.Opt{Icon: icons.DownArrowHlt, OnClick: func() { e.showDocuments(p) }})
+	p.title = button.New("", button.Opt{Icon: icons.DownArrowHlt(), OnClick: func() { e.showDocuments(p) }})
 
 	return areaheader.New(areaheader.Opt{}, file,
-		tool(icons.FileNew, "New  Ctrl N", func() { e.blank(p) }),
-		tool(icons.FileFolder, "Open  Ctrl O", open),
-		tool(icons.FileTick, "Save  Ctrl S", save),
+		tool(icons.FileNew(), "New  Ctrl N", func() { e.blank(p) }),
+		tool(icons.FileFolder(), "Open  Ctrl O", open),
+		tool(icons.FileTick(), "Save  Ctrl S", save),
 		p.title, separator.New(separator.Opt{Factor: new(1.0)}),
-		tool(icons.SplitVertical, "Split side by side", vertical),
-		tool(icons.SplitHorizontal, "Split top and bottom", horizontal),
-		tool(icons.AreaJoin, "Join into a neighbor", join),
+		tool(icons.SplitVertical(), "Split side by side", vertical),
+		tool(icons.SplitHorizontal(), "Split top and bottom", horizontal),
+		tool(icons.AreaJoin(), "Join into a neighbor", join),
 	)
 }
 

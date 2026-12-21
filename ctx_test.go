@@ -3,6 +3,7 @@
 package rasm
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -338,7 +339,7 @@ func TestContext_Emit(t *testing.T) {
 		ctx.On = func(Event) {}
 		ctx.Emit(n, EvClick, nil, 0, 0)
 		ctx.Emit(nil, EvCall, func() {}, 0, 0)
-		require.Equal(t, []EventKind{EvClick, EvCall}, kinds)
+		require.True(t, slices.Equal(kinds, []EventKind{BuiltinKind(EvClick), BuiltinKind(EvCall)}))
 	})
 
 	t.Run("EventsOffStopsDelivery", func(t *testing.T) {

@@ -15,7 +15,7 @@ type Toggle struct {
 	rasm.LabelText
 	rasm.LeadingIcon
 	rasm.Relief
-	IconOn *icons.Icon
+	IconOn icons.Icon
 	Switch bool
 }
 
@@ -29,11 +29,11 @@ func New(label string, value bool, o Opt) *Toggle {
 		n.SetLabel(label)
 	}
 
-	if o.Icon != nil {
+	if !o.Icon.IsZero() {
 		n.SetIcon(o.Icon)
 	}
 
-	if o.IconOn != nil {
+	if !o.IconOn.IsZero() {
 		n.SetIconOn(o.IconOn)
 	}
 
@@ -66,7 +66,7 @@ func (b *Toggle) Draw(rd *rasm.Renderer) {
 	}
 
 	icon := b.Icon
-	if on && b.IconOn != nil {
+	if on && !b.IconOn.IsZero() {
 		icon = b.IconOn
 	}
 
@@ -92,8 +92,8 @@ func (b *Toggle) Measure(rd *rasm.Renderer) (int, int) {
 	return control.MeasureButton(rd, b.Label, b.Icon)
 }
 
-// SetIconOn selects the active icon, or nil to reuse the normal icon.
-func (b *Toggle) SetIconOn(id *icons.Icon) {
+// SetIconOn selects the active icon, or the zero value to reuse the normal icon.
+func (b *Toggle) SetIconOn(id icons.Icon) {
 	b.IconOn = id
 	b.Invalidate()
 }

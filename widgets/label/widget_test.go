@@ -34,7 +34,7 @@ func TestLabel_Draw(t *testing.T) {
 
 	n := New("", Opt{})
 
-	n.Icon = icons.Checkmark
+	n.Icon = icons.Checkmark()
 	n.X, n.Y, n.W, n.H = 0, 0, 40, 20
 	n.Draw(rd)
 

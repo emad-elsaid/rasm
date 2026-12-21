@@ -10,7 +10,6 @@ package webgl
 import (
 	"fmt"
 	"math"
-	"sync"
 	"syscall/js"
 	"weak"
 
@@ -96,7 +95,7 @@ type Backend struct {
 }
 
 type imageKey struct {
-	key     uint64
+	key     gpu.PixmapKey
 	ptr     uintptr
 	w, h    int
 	format  int
@@ -179,13 +178,6 @@ func NewFromElementWithConfig(el any, cfg Config) (*Backend, error) {
 
 // Available reports whether a detached canvas can create a WebGL context.
 func Available() bool {
-	return available()
-}
-
-// shared: probing each window would allocate extra browser WebGL contexts.
-var available = sync.OnceValue(probeWebGL)
-
-func probeWebGL() bool {
 	var canvas js.Value
 
 	if doc := js.Global().Get("document"); doc.Truthy() {
@@ -194,15 +186,24 @@ func probeWebGL() bool {
 		canvas = ctor.New(1, 1)
 	}
 
-	if !canvas.Truthy() {
+	return canvas.Truthy() && probeWebGL(canvas)
+}
+
+func probeWebGL(canvas js.Value) bool {
+	gl := canvas.Call("getContext", "webgl2")
+	if !gl.Truthy() {
+		gl = canvas.Call("getContext", "webgl")
+	}
+
+	if !gl.Truthy() {
 		return false
 	}
 
-	if canvas.Call("getContext", "webgl2").Truthy() {
-		return true
+	if ext := gl.Call("getExtension", "WEBGL_lose_context"); ext.Truthy() {
+		ext.Call("loseContext")
 	}
 
-	return canvas.Call("getContext", "webgl").Truthy()
+	return true
 }
 
 func newBackend(el js.Value, cfg Config) (*Backend, error) {
@@ -702,7 +703,7 @@ func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
 		return -1
 	}
 
-	volatile := img.Key == 0
+	volatile := img.Key == (gpu.PixmapKey{})
 	nearest := flags&gpu.ImageNearest != 0
 	k := imageKey{w: img.W, h: img.H, format: int(img.Format), nearest: nearest}
 

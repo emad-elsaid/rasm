@@ -34,22 +34,16 @@ type windowClass struct {
 	menu, name                         *uint16
 }
 
-// shared: Windows registers one class and routes messages by HWND across UI threads.
+// shared: the process-wide window class calls windowProc on each HWND's owning thread.
 var (
-	user           = windows.NewLazySystemDLL("user32.dll")
-	createCOM      = windows.NewLazySystemDLL("ole32.dll").NewProc("CoCreateInstance")
-	taskbarCreated = sync.OnceValue(func() uintptr {
-		name, _ := windows.UTF16PtrFromString("TaskbarButtonCreated")
-		id, _, _ := user.NewProc("RegisterWindowMessageW").Call(uintptr(unsafe.Pointer(name)))
+	register = sync.OnceValues(registerClass)
+	threads  sync.Map
+)
 
-		return id
-	})
-	register      = sync.OnceValues(registerClass)
-	threads       sync.Map
-	createWindow  = user.NewProc("CreateWindowExW")
-	destroyWindow = user.NewProc("DestroyWindow")
-	showWindow    = user.NewProc("ShowWindow")
-	setWindowText = user.NewProc("SetWindowTextW")
+// shared: system DLL bindings resolve once for all UI threads.
+var (
+	user          = windows.NewLazySystemDLL("user32.dll")
+	createCOM     = windows.NewLazySystemDLL("ole32.dll").NewProc("CoCreateInstance")
 	getClientRect = user.NewProc("GetClientRect")
 	setWindowPos  = user.NewProc("SetWindowPos")
 	adjustRect    = user.NewProc("AdjustWindowRectExForDpi")
@@ -118,6 +112,7 @@ func NewWindowWithRenderer(title string, ctx *rasm.Context, width, height int, m
 
 	const defaultPos = 0x80000000
 
+	createWindow := user.NewProc("CreateWindowExW")
 	hwnd, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(class.name)), uintptr(unsafe.Pointer(name)),
 		style, defaultPos, defaultPos, 1, 1, 0, 0, class.instance, 0)
 
@@ -159,7 +154,7 @@ func NewWindowWithRenderer(title string, ctx *rasm.Context, width, height int, m
 // Show makes the window visible and schedules its first paint.
 func (w *Window) Show() {
 	if w.active() {
-		_, _, _ = showWindow.Call(w.hwnd, 5)
+		_, _, _ = user.NewProc("ShowWindow").Call(w.hwnd, 5)
 		w.Request()
 	}
 }
@@ -167,7 +162,7 @@ func (w *Window) Show() {
 // Close destroys the native window without invoking the user-close veto.
 func (w *Window) Close() {
 	if w.active() {
-		_, _, _ = destroyWindow.Call(w.hwnd)
+		_, _, _ = user.NewProc("DestroyWindow").Call(w.hwnd)
 	}
 }
 
@@ -222,7 +217,7 @@ func (w *Window) SetCallbacks(cb rasm.WindowCallbacks) {
 // SetTitle updates the Unicode window caption.
 func (w *Window) SetTitle(title string) {
 	if name, err := windows.UTF16PtrFromString(title); err == nil && w.active() {
-		_, _, _ = setWindowText.Call(w.hwnd, uintptr(unsafe.Pointer(name)))
+		_, _, _ = user.NewProc("SetWindowTextW").Call(w.hwnd, uintptr(unsafe.Pointer(name)))
 	}
 }
 
@@ -274,7 +269,7 @@ func (w *Window) WM(key string, a, _ float64) {
 	case "state":
 		commands := [...]uintptr{9, 6, 0, 3}
 		if a >= 0 && a < 4 {
-			_, _, _ = showWindow.Call(w.hwnd, commands[int(a)])
+			_, _, _ = user.NewProc("ShowWindow").Call(w.hwnd, commands[int(a)])
 		}
 	}
 }
@@ -303,7 +298,7 @@ func (w *Window) WMGet(key string) (float64, float64, bool) {
 
 // SetProgress queues the latest state until Explorer creates the taskbar button.
 func (w *Window) SetProgress(state int, value float32) bool {
-	if !w.active() || state < desktop.None || state > desktop.Error || taskbarCreated() == 0 {
+	if !w.active() || state < desktop.None || state > desktop.Error || w.thread.taskbarCreated == 0 {
 		return false
 	}
 
@@ -388,11 +383,12 @@ func (w *Window) syncDPI() {
 }
 
 type uiThread struct {
-	failLoop func(error)
-	id       uint32
-	oldDPI   uintptr
-	refs     int
-	windows  map[uintptr]*Window
+	failLoop       func(error)
+	id             uint32
+	oldDPI         uintptr
+	taskbarCreated uintptr
+	refs           int
+	windows        map[uintptr]*Window
 }
 
 func lockThread() *uiThread {
@@ -408,6 +404,9 @@ func lockThread() *uiThread {
 
 	old, _, _ := threadDPI.Call(^uintptr(3)) // Per-monitor v2
 	thread := &uiThread{id: id, oldDPI: old, refs: 1, windows: make(map[uintptr]*Window)}
+	name, _ := windows.UTF16PtrFromString("TaskbarButtonCreated")
+
+	thread.taskbarCreated, _, _ = user.NewProc("RegisterWindowMessageW").Call(uintptr(unsafe.Pointer(name)))
 	threads.Store(id, thread)
 
 	return thread

@@ -7,7 +7,6 @@ package shell
 import (
 	"errors"
 	"runtime"
-	"sync"
 
 	"github.com/ebitengine/purego/objc"
 	"github.com/emad-elsaid/rasm"
@@ -20,16 +19,22 @@ type statusItem struct {
 	commands             map[objc.ID]rasm.MenuItem
 }
 
-// shared: AppKit routes actions by native target on the main thread.
-var statusTargets = make(map[objc.ID]*statusItem)
+func statusClass() (objc.Class, error) {
+	const name = "RasmStatusTarget"
 
-// shared: Objective-C class names are registered once per process.
-var statusClass = sync.OnceValues(func() (objc.Class, error) {
-	return objc.RegisterClass("RasmStatusTarget", objc.GetClass("NSObject"), nil, nil, []objc.MethodDef{
-		{Cmd: objc.RegisterName("activate:"), Fn: activateStatus},
-		{Cmd: objc.RegisterName("choose:"), Fn: chooseStatus},
+	if target := objc.GetClass(name); target != 0 {
+		return target, nil
+	}
+
+	// Main-thread registration; each target retains its callback as representedObject.
+	return objc.RegisterClass(name, objc.GetClass("NSMenuItem"), nil, nil, []objc.MethodDef{
+		{Cmd: objc.RegisterName("rasmAction:"), Fn: func(target objc.ID, _ objc.SEL, sender objc.ID) {
+			if action := objc.Block(send(target, "representedObject")); action != 0 {
+				action.Invoke(sender)
+			}
+		}},
 	})
-})
+}
 
 func openTray(t *Tray) (trayDriver, error) {
 	runtime.LockOSThread()
@@ -64,10 +69,12 @@ func openTray(t *Tray) (trayDriver, error) {
 		return nil, errors.New("shell: cannot create status button or load its icon")
 	}
 
-	statusTargets[s.target] = s
+	action := objc.NewBlock(s.action)
+	send(s.target, "setRepresentedObject:", action)
+	action.Release()
 	s.updateTooltip(t.tooltip)
 	send(s.button, "setTarget:", s.target)
-	send(s.button, "setAction:", objc.RegisterName("activate:"))
+	send(s.button, "setAction:", objc.RegisterName("rasmAction:"))
 
 	const leftUp, rightDown = 2, 3
 
@@ -181,7 +188,7 @@ func (s *statusItem) buildMenu(items []rasm.MenuItem) objc.ID {
 		}
 
 		send(row, "setTarget:", s.target)
-		send(row, "setAction:", objc.RegisterName("choose:"))
+		send(row, "setAction:", objc.RegisterName("rasmAction:"))
 
 		s.commands[row] = item
 	}
@@ -204,7 +211,7 @@ func (s *statusItem) close() {
 		return
 	}
 
-	delete(statusTargets, s.target)
+	send(s.target, "setRepresentedObject:", 0)
 	send(s.button, "setTarget:", 0)
 
 	if s.item != 0 {
@@ -216,9 +223,12 @@ func (s *statusItem) close() {
 	send(s.target, "release")
 }
 
-func activateStatus(target objc.ID, _ objc.SEL, button objc.ID) {
-	s := statusTargets[target]
-	if s == nil {
+func (s *statusItem) action(_ objc.Block, sender objc.ID) {
+	if sender != s.button {
+		if item, ok := s.commands[sender]; ok && item.Enabled != 0 {
+			s.tray.selectItem(item)
+		}
+
 		return
 	}
 
@@ -227,7 +237,7 @@ func activateStatus(target objc.ID, _ objc.SEL, button objc.ID) {
 	const rightDown, control = 3, 1 << 18
 
 	if s.menu != 0 && (send(event, "type") == rightDown || send(event, "modifierFlags")&control != 0) {
-		send(class("NSMenu"), "popUpContextMenu:withEvent:forView:", s.menu, event, button)
+		send(class("NSMenu"), "popUpContextMenu:withEvent:forView:", s.menu, event, sender)
 
 		return
 	}
@@ -237,12 +247,4 @@ func activateStatus(target objc.ID, _ objc.SEL, button objc.ID) {
 	p := objc.Send[point](class("NSEvent"), objc.RegisterName("mouseLocation"))
 	t := s.tray
 	t.enqueue(func() { t.emit(rasm.EvActivate, nil, p.X, p.Y) })
-}
-
-func chooseStatus(target objc.ID, _ objc.SEL, row objc.ID) {
-	if s := statusTargets[target]; s != nil {
-		if item, ok := s.commands[row]; ok && item.Enabled != 0 {
-			s.tray.selectItem(item)
-		}
-	}
 }

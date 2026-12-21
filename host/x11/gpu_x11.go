@@ -24,12 +24,17 @@ import (
 // gpuEnv is the renderer switch: RASM_GPU=auto|vulkan|vk|gl|software.
 const gpuEnv = selection.RendererEnv
 
-// shared: callers distinguish X display failures from GPU presenter failures with errors.Is.
-var (
+type presenterError string
+
+func (e presenterError) Error() string {
+	return string(e)
+}
+
+const (
 	// ErrNoXDisplay means libX11 could not be loaded or XOpenDisplay failed.
-	ErrNoXDisplay = errors.New("x11: cannot open the X display for EGL")
+	ErrNoXDisplay presenterError = "x11: cannot open the X display for EGL"
 	// ErrNoGLPresenter means this window cannot use a GPU presenter.
-	ErrNoGLPresenter = errors.New("x11: GPU presenter unavailable")
+	ErrNoGLPresenter presenterError = "x11: GPU presenter unavailable"
 )
 
 // RendererCandidates lists the X11 renderers in priority order.
@@ -67,49 +72,44 @@ func requestedRenderer(name string) (string, error) {
 	return mode, nil
 }
 
-// shared: EGL windows resolve Xlib's display entry points once because xgb has no Display*.
-var xlib struct {
-	once  sync.Once
+type xlib struct {
 	open  func(uintptr) uintptr
 	close func(uintptr) int32
-	err   error
 }
 
-func loadXlib() error {
-	xlib.once.Do(func() {
-		lib, err := purego.Dlopen("libX11.so.6", purego.RTLD_NOW)
-		if err != nil {
-			xlib.err = fmt.Errorf("%w: %v", ErrNoXDisplay, err)
+// shared: libX11 must stay loaded while any GL or Vulkan presenter owns a Display.
+var loadXlib = sync.OnceValues(func() (xlib, error) {
+	lib, err := purego.Dlopen("libX11.so.6", purego.RTLD_NOW)
+	if err != nil {
+		return xlib{}, fmt.Errorf("%w: %v", ErrNoXDisplay, err)
+	}
 
-			return
-		}
+	p, err := purego.Dlsym(lib, "XOpenDisplay")
+	if err != nil || p == 0 {
+		_ = purego.Dlclose(lib)
 
-		p, err := purego.Dlsym(lib, "XOpenDisplay")
-		if err != nil || p == 0 {
-			xlib.err = fmt.Errorf("%w: missing XOpenDisplay", ErrNoXDisplay)
+		return xlib{}, fmt.Errorf("%w: missing XOpenDisplay", ErrNoXDisplay)
+	}
 
-			return
-		}
+	var x xlib
 
-		purego.RegisterFunc(&xlib.open, p)
+	purego.RegisterFunc(&x.open, p)
 
-		if q, err := purego.Dlsym(lib, "XCloseDisplay"); err == nil && q != 0 {
-			purego.RegisterFunc(&xlib.close, q)
-		}
+	if q, err := purego.Dlsym(lib, "XCloseDisplay"); err == nil && q != 0 {
+		purego.RegisterFunc(&x.close, q)
+	}
 
-		// the library stays loaded: a window may attach after another tore down
-	})
-
-	return xlib.err
-}
+	return x, nil
+})
 
 // openXDisplay opens the process's X display (nil: $DISPLAY).
 func openXDisplay() (uintptr, error) {
-	if err := loadXlib(); err != nil {
+	x, err := loadXlib()
+	if err != nil {
 		return 0, err
 	}
 
-	dpy := xlib.open(0)
+	dpy := x.open(0)
 	if dpy == 0 {
 		return 0, ErrNoXDisplay
 	}
@@ -119,8 +119,12 @@ func openXDisplay() (uintptr, error) {
 
 // closeXDisplay closes a display opened by openXDisplay.
 func closeXDisplay(dpy uintptr) {
-	if dpy != 0 && xlib.close != nil {
-		xlib.close(dpy)
+	if dpy == 0 {
+		return
+	}
+
+	if x, err := loadXlib(); err == nil && x.close != nil {
+		x.close(dpy)
 	}
 }
 

@@ -42,7 +42,7 @@ func (m *Material) update() {
 		m.sphere = gpu.Pixmap{W: size, H: size, PX: make([]uint32, size*size)}
 	}
 
-	m.sphere.Key++
+	m.sphere.Key = gpu.NewPixmapKey()
 
 	for i := range m.sphere.PX {
 		x := (float64(i%size)+.5)*2/size - 1

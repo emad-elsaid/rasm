@@ -60,7 +60,7 @@ func New(fields []Field, o Opt) *PropertyInspector {
 		r := &w.rows[i]
 
 		r.field, r.source = f, -1
-		r.name = label.New(f.Name, label.Opt{Icon: icons.Unlinked})
+		r.name = label.New(f.Name, label.Opt{Icon: icons.Unlinked()})
 
 		var initial float64
 
@@ -145,10 +145,10 @@ func (w *PropertyInspector) Link(source, target int) bool {
 
 	r.source = source
 
-	icon := icons.Unlinked
+	icon := icons.Unlinked()
 
 	if source >= 0 {
-		icon = icons.Linked
+		icon = icons.Linked()
 	}
 
 	r.name.SetIcon(icon)
@@ -163,7 +163,7 @@ func (w *PropertyInspector) Refresh() {
 		if r.source >= 0 && (len(r.field.Values) == 0 || len(w.rows[r.source].field.Values) != len(r.field.Values)) {
 			w.rows[i].source = -1
 
-			r.name.SetIcon(icons.Unlinked)
+			r.name.SetIcon(icons.Unlinked())
 		}
 	}
 

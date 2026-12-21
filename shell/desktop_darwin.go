@@ -15,7 +15,7 @@ import (
 	"github.com/ebitengine/purego/objc"
 )
 
-// shared: AppKit and the main bundle are process-wide.
+// shared: pin one dlopen reference per framework for process-wide Objective-C classes.
 var macFeatures = sync.OnceValue(func() int {
 	if !loadFramework("AppKit") {
 		return 0

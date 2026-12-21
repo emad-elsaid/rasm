@@ -420,7 +420,7 @@ func (rd *Renderer) wdMenuItem(w *WidgetSpec, r Rect) Rect {
 		ac := wc.Text
 
 		ac[3] = uint8(float32(ac[3]) * 0.8)
-		rd.Icon(icons.RightArrow, float32(r.Xmax)-0.5*float32(rd.Unit()),
+		rd.Icon(icons.RightArrow(), float32(r.Xmax)-0.5*float32(rd.Unit()),
 			float32(r.Ymin)+float32(r.H())*0.5, &ac, 1.0, 0.6*float32(rd.Unit()))
 	}
 
@@ -473,9 +473,9 @@ func (rd *Renderer) wdListItem(w *WidgetSpec, r Rect, st int) Rect {
 	tc = w.textColor(tc)
 
 	if disclosure && w.Aux[0] > 0 {
-		name := icons.DisclosureTriRight
+		name := icons.DisclosureTriRight()
 		if w.State&WsOpen != 0 {
-			name = icons.DisclosureTriDown
+			name = icons.DisclosureTriDown()
 		}
 
 		rd.Icon(name, w.Aux[0], float32(r.Ymin)+float32(r.H())*0.5, &tc, 0.8, 0)
@@ -578,11 +578,11 @@ func (rd *Renderer) wdPanelHeader(w *WidgetSpec, r Rect, st int) Rect {
 func (rd *Renderer) wdPanelArrow(w *WidgetSpec, r Rect) {
 	hh := float32(r.H())
 	isz := float32(rd.IconSize())
-	name := icons.RightArrow
+	name := icons.RightArrow()
 	offset := float32(0.17)
 
 	if w.State&WsOpen != 0 {
-		name = icons.DownArrowHlt
+		name = icons.DownArrowHlt()
 		offset = 0.14
 	}
 

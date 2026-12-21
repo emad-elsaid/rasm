@@ -2,8 +2,6 @@
 
 package rasm
 
-import "sync/atomic"
-
 // Accessibility roles describe what a node represents.
 const (
 	RoleGeneric = iota
@@ -130,9 +128,30 @@ const (
 	A11yActionCount
 )
 
+// A11yID is an opaque, process-local identity for comparison; its zero value identifies no node.
+type A11yID struct {
+	token *byte
+	item  int
+	Key   uint64 // SetSubtree requires a nonzero key unique within the holder.
+}
+
+// NewA11yID returns a distinct identity for an accessibility tree root.
+func NewA11yID() A11yID {
+	return A11yID{token: new(byte)}
+}
+
+// A11yID identifies an item by index or the widget itself for -1, even across context moves.
+func (n *Base) A11yID(item int) A11yID {
+	if n.a11yToken == nil {
+		n.a11yToken = new(byte)
+	}
+
+	return A11yID{token: n.a11yToken, item: item}
+}
+
 // A11yNode represents a flat tree entry with parents before children and siblings in reading order.
 type A11yNode struct {
-	ID          uint64 // a subtree: the host's key, nonzero and unique in it
+	ID          A11yID
 	Parent      int32  // index of the parent; -1: a child of the subtree's holder
 	Role        uint16 // Role*
 	Level       uint16 // headings 1..6, tree items' depth; 0: none
@@ -154,22 +173,14 @@ type A11ySub struct {
 
 // A11yRequest describes a screen reader action on a tree node.
 type A11yRequest struct {
-	ID     uint64
+	ID     A11yID
 	Action int     // A11yClick ...
 	Num    float64 // A11ySetValue's number
 	Text   *string // A11ySetValue's text; nil: Num
 }
 
 // A11yPublisher receives the accessibility tree and focused node ID after rendering.
-type A11yPublisher func(nodes []A11yNode, focus uint64)
-
-// shared: nodes need distinct accessibility IDs even before mounting.
-var a11ySeq atomic.Uint64
-
-// NewA11yID allocates a node creation id for the a11y tree.
-func NewA11yID() uint64 {
-	return a11ySeq.Add(1)
-}
+type A11yPublisher func(nodes []A11yNode, focus A11yID)
 
 // A11yHooks define the accessibility lifecycle callbacks.
 type A11yHooks struct {

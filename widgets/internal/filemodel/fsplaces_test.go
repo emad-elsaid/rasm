@@ -50,17 +50,17 @@ func TestPlaceAdd(t *testing.T) {
 	require.NoError(t, os.Mkdir(beta, 0o755))
 
 	f := &filemodel.Browser{}
-	filemodel.PlaceAdd(f, filemodel.FBCatBookmarks, beta, "", icons.Bookmarks, false)
-	filemodel.PlaceAdd(f, filemodel.FBCatBookmarks, alpha, "", icons.Bookmarks, false)
-	filemodel.PlaceAdd(f, filemodel.FBCatBookmarks, beta, "", icons.Bookmarks, false) // no duplicate
+	filemodel.PlaceAdd(f, filemodel.FBCatBookmarks, beta, "", icons.Bookmarks(), false)
+	filemodel.PlaceAdd(f, filemodel.FBCatBookmarks, alpha, "", icons.Bookmarks(), false)
+	filemodel.PlaceAdd(f, filemodel.FBCatBookmarks, beta, "", icons.Bookmarks(), false) // no duplicate
 	require.Len(t, f.Places[filemodel.FBCatBookmarks], 2)
 	require.Equal(t, "beta", f.Places[filemodel.FBCatBookmarks][0].Label)
 
 	t.Run("sorted", func(t *testing.T) {
 		g := &filemodel.Browser{}
-		filemodel.PlaceAdd(g, filemodel.FBCatVolumes, nativePath("/z"), "", icons.DiskDrive, true)
-		filemodel.PlaceAdd(g, filemodel.FBCatVolumes, nativePath("/a"), "", icons.DiskDrive, true)
-		filemodel.PlaceAdd(g, filemodel.FBCatVolumes, nativePath("/m"), "", icons.DiskDrive, true)
+		filemodel.PlaceAdd(g, filemodel.FBCatVolumes, nativePath("/z"), "", icons.DiskDrive(), true)
+		filemodel.PlaceAdd(g, filemodel.FBCatVolumes, nativePath("/a"), "", icons.DiskDrive(), true)
+		filemodel.PlaceAdd(g, filemodel.FBCatVolumes, nativePath("/m"), "", icons.DiskDrive(), true)
 		require.Equal(t, []string{nativePath("/a/"), nativePath("/m/"), nativePath("/z/")}, []string{
 			g.Places[filemodel.FBCatVolumes][0].Path, g.Places[filemodel.FBCatVolumes][1].Path,
 			g.Places[filemodel.FBCatVolumes][2].Path,
@@ -80,7 +80,7 @@ func TestPlaceAdd(t *testing.T) {
 
 	t.Run("write and read", func(t *testing.T) {
 		g := &filemodel.Browser{BookmarksPath: filepath.Join(dir, "cfg", "bookmarks.txt")}
-		filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, alpha, "", icons.Bookmarks, false)
+		filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, alpha, "", icons.Bookmarks(), false)
 		filemodel.AddRecent(g, beta)
 		require.NoError(t, filemodel.WriteBookmarks(g))
 
@@ -127,8 +127,8 @@ func TestWriteBookmarks(t *testing.T) {
 		require.NoError(t, os.Mkdir(beta, 0o755))
 
 		g := &filemodel.Browser{BookmarksPath: filepath.Join(dir, "cfg", "deep", "bookmarks.txt")}
-		filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, alpha, "Mine", icons.Bookmarks, false)
-		filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, beta, "", icons.Bookmarks, false)
+		filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, alpha, "Mine", icons.Bookmarks(), false)
+		filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, beta, "", icons.Bookmarks(), false)
 		filemodel.AddRecent(g, beta)
 		require.NoError(t, filemodel.WriteBookmarks(g))
 
@@ -184,7 +184,7 @@ func TestWriteBookmarks(t *testing.T) {
 		for range writers {
 			wg.Go(func() {
 				g := &filemodel.Browser{BookmarksPath: path}
-				filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, alpha, "Mine", icons.Bookmarks, false)
+				filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, alpha, "Mine", icons.Bookmarks(), false)
 
 				for range saves {
 					if err := filemodel.WriteBookmarks(g); err != nil {

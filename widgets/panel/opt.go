@@ -10,7 +10,7 @@ import (
 // Opt configures a panel widget.
 type Opt struct {
 	rasm.Opt
-	Icon      *icons.Icon
+	Icon      icons.Icon
 	Collapsed bool
 	Category  string        // in a Sidebar: the tab it shows under
 	Pinned    bool          // in a Sidebar: shown under every tab

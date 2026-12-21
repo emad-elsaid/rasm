@@ -12,6 +12,8 @@ import (
 	"unsafe"
 
 	"github.com/ebitengine/purego"
+
+	"github.com/emad-elsaid/rasm/gpu/internal/egl"
 )
 
 const (
@@ -103,12 +105,6 @@ type shaderDriverLinux struct {
 	mu       sync.Mutex
 	closed   bool
 }
-
-// shared: an EGL display must stay initialized until its last shader context closes.
-var shaderDisplays = struct {
-	sync.Mutex
-	refs map[uintptr]int
-}{refs: make(map[uintptr]int)}
 
 func openShaderDriver() (shaderDriver, error) {
 	d := &shaderDriverLinux{
@@ -421,8 +417,8 @@ func (c *shaderContext) init() error {
 		return fmt.Errorf("%w: initialize surfaceless EGL", ErrShaderUnavailable)
 	}
 
-	if err = shaderAcquireDisplay(c.e, c.display); err != nil {
-		return fmt.Errorf("%w: %v", ErrShaderUnavailable, err)
+	if _, _, ok := egl.Acquire(c.display, c.e.initialize); !ok {
+		return fmt.Errorf("%w: eglInitialize failed", ErrShaderUnavailable)
 	}
 
 	c.acquired = true
@@ -497,7 +493,7 @@ func (c *shaderContext) cleanup() {
 		}
 
 		if c.acquired {
-			shaderReleaseDisplay(c.e, c.display)
+			egl.Release(c.display, c.e.terminate)
 		}
 
 		_ = c.e.release()
@@ -597,36 +593,4 @@ func (gl *shaderGL) bind(glLib uintptr, e shaderEGL) error {
 	}
 
 	return nil
-}
-
-func shaderAcquireDisplay(e shaderEGL, display uintptr) error {
-	shaderDisplays.Lock()
-	defer shaderDisplays.Unlock()
-
-	if shaderDisplays.refs[display] == 0 {
-		var major, minor int32
-
-		if e.initialize(display, &major, &minor) == 0 {
-			return errors.New("eglInitialize failed")
-		}
-	}
-
-	shaderDisplays.refs[display]++
-
-	return nil
-}
-
-func shaderReleaseDisplay(e shaderEGL, display uintptr) {
-	shaderDisplays.Lock()
-	defer shaderDisplays.Unlock()
-
-	if shaderDisplays.refs[display] <= 1 {
-		delete(shaderDisplays.refs, display)
-
-		_ = e.terminate(display)
-
-		return
-	}
-
-	shaderDisplays.refs[display]--
 }

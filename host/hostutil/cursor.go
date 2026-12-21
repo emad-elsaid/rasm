@@ -12,28 +12,25 @@ type CursorShape struct {
 	CSS      string
 }
 
-// Cursors is indexed by rasm.Cursor*.
-var Cursors = [rasm.CursorProgress + 1]CursorShape{
-	rasm.CursorDefault:    {68, "left_ptr", "default"},
-	rasm.CursorEW:         {108, "sb_h_double_arrow", "ew-resize"},
-	rasm.CursorNS:         {116, "sb_v_double_arrow", "ns-resize"},
-	rasm.CursorText:       {152, "xterm", "text"},
-	rasm.CursorCrosshair:  {34, "crosshair", "crosshair"},
-	rasm.CursorHand:       {60, "hand2", "pointer"},
-	rasm.CursorMove:       {52, "fleur", "move"},
-	rasm.CursorNone:       {68, "left_ptr", "none"},
-	rasm.CursorNESW:       {12, "bottom_left_corner", "nesw-resize"},
-	rasm.CursorNWSE:       {14, "bottom_right_corner", "nwse-resize"},
-	rasm.CursorNotAllowed: {24, "crossed_circle", "not-allowed"},
-	rasm.CursorWait:       {150, "watch", "wait"},
-	rasm.CursorProgress:   {150, "watch", "progress"},
-} // shared: X11, Wayland and CSS names must agree for each cursor ID.
-
 // CursorFor clamps unknown cursors to the default shape.
 func CursorFor(c int) CursorShape {
-	if c < 0 || c >= len(Cursors) {
-		return Cursors[rasm.CursorDefault]
+	if c < 0 || c > rasm.CursorProgress {
+		c = rasm.CursorDefault
 	}
 
-	return Cursors[c]
+	return [...]CursorShape{
+		rasm.CursorDefault:    {68, "left_ptr", "default"},
+		rasm.CursorEW:         {108, "sb_h_double_arrow", "ew-resize"},
+		rasm.CursorNS:         {116, "sb_v_double_arrow", "ns-resize"},
+		rasm.CursorText:       {152, "xterm", "text"},
+		rasm.CursorCrosshair:  {34, "crosshair", "crosshair"},
+		rasm.CursorHand:       {60, "hand2", "pointer"},
+		rasm.CursorMove:       {52, "fleur", "move"},
+		rasm.CursorNone:       {68, "left_ptr", "none"},
+		rasm.CursorNESW:       {12, "bottom_left_corner", "nesw-resize"},
+		rasm.CursorNWSE:       {14, "bottom_right_corner", "nwse-resize"},
+		rasm.CursorNotAllowed: {24, "crossed_circle", "not-allowed"},
+		rasm.CursorWait:       {150, "watch", "wait"},
+		rasm.CursorProgress:   {150, "watch", "progress"},
+	}[c]
 }

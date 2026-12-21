@@ -436,7 +436,7 @@ func (ctx *Context) Deliver(widget Widget, e Event) bool {
 	}
 
 	kind := e.EventKind()
-	if n == nil || kind == EvCall || kind == EvContextClick {
+	if n == nil || kind == BuiltinKind(EvCall) || kind == BuiltinKind(EvContextClick) {
 		handle := (*handlers)[kind]
 		if handle != nil {
 			handle(e)
@@ -450,7 +450,7 @@ func (ctx *Context) Deliver(widget Widget, e Event) bool {
 	}
 
 	// The screen handles area notices before the area itself.
-	if kind == EvArea {
+	if kind == BuiltinKind(EvArea) {
 		if c, ok := n.Widget.(EventForwarder); ok {
 			if s := c.ForwardEvent(); s != nil && s.On != nil {
 				s.On(e)

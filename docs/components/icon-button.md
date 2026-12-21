@@ -6,7 +6,7 @@ Pass an empty caption and set `Icon` in `button.Opt`.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `Icon` | `*icons.Icon` | Built-in icon, such as `icons.Trash`. |
+| `Icon` | `icons.Icon` | Built-in icon, such as `icons.Trash()`. |
 | `Flat` | `bool` | Hide the default embossing. |
 | `OnClick` | `func()` | Callback invoked on activation. |
 | `Desc` | `string` | Shared option: tooltip description. |

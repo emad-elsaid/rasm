@@ -24,8 +24,8 @@ func TestFsmenu_Key(t *testing.T) {
 
 func TestFbPlacesHot(t *testing.T) {
 	g := &filemodel.Browser{}
-	filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, "/a", "", icons.Bookmarks, false)
-	filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, "/b", "", icons.Bookmarks, false)
+	filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, "/a", "", icons.Bookmarks(), false)
+	filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, "/b", "", icons.Bookmarks(), false)
 
 	n := New()
 	n.BindPlaces(filemodel.PlacesLink(g, filemodel.FBCatBookmarks))

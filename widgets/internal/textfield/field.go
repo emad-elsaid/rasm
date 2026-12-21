@@ -41,7 +41,7 @@ func (w *Field) Reset() {
 type Options struct {
 	rasm.Opt
 	Placeholder string
-	Icon        *icons.Icon
+	Icon        icons.Icon
 	Live        bool
 	OnChange    func(value string)
 }

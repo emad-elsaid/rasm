@@ -33,7 +33,7 @@ type Player struct {
 	FrameBudget int // RGBA bytes per decoded frame, set before loading; zero uses 64 MiB.
 	texture     weak.Pointer[gpu.Texture]
 	texGen      uint32
-	texKey      uint64
+	texKey      gpu.PixmapKey
 	err         error
 	source      string
 	reader      io.ReadSeeker

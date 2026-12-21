@@ -28,7 +28,7 @@ const (
 	nifInfo      = 16
 )
 
-// shared: all tray windows use the same Win32 class and system entry points.
+// shared: Win32 owns one tray class and its permanent Go callback per process.
 var (
 	user32      = windows.NewLazySystemDLL("user32.dll")
 	shell32     = windows.NewLazySystemDLL("shell32.dll")

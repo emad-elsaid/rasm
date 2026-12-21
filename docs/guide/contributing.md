@@ -9,6 +9,8 @@ in this repository, using `AGENTS.md` for project conventions.
 - Review exported changes in the pull request API comparison. Prefer one canonical operation per behavior.
 - Keep new state on its owner. Document any necessary new package variable with `// shared: reason`.
 - Keep renderer fixtures, callbacks and runtime constructors out of package variables, including in tests.
+- Keep lookup tables private and read-only. Return values or copies so callers can't edit shared data.
+- Use a comparable key with a private identity token when objects from different owners must stay distinct.
 - In `anim` and `widgets`, limit package variables to nonempty lookup tables and exported error sentinels.
 - Run `go vet ./...`, `golangci-lint run ./...` and the headless tests.
 

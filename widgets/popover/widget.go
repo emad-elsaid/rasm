@@ -29,7 +29,7 @@ func New(text string, opt Opt, children ...rasm.Widget) *Popover {
 	opt.Apply(n)
 	n.SetText(text)
 
-	if opt.Icon != nil {
+	if !opt.Icon.IsZero() {
 		n.SetIcon(opt.Icon)
 	}
 

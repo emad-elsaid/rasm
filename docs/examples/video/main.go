@@ -24,7 +24,7 @@ func main() {
 	}
 
 	// #region video
-	data, err := videoclip.Files.ReadFile("sample.mp4")
+	data, err := videoclip.Files().ReadFile("sample.mp4")
 	if err != nil {
 		panic(err)
 	}

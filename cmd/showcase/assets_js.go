@@ -29,7 +29,7 @@ func loadAssets() (mediaAssets, error) {
 		files[name] = &fstest.MapFile{Data: b.Bytes()}
 	}
 
-	clip, err := videoclip.Files.ReadFile("sample.mp4")
+	clip, err := videoclip.Files().ReadFile("sample.mp4")
 	if err != nil {
 		return mediaAssets{}, err
 	}

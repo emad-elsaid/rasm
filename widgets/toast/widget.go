@@ -31,8 +31,8 @@ func New(message string, o Opt) *Toast {
 		o.Duration = 5 * time.Second
 	}
 
-	if o.Icon == nil {
-		o.Icon = icons.Info
+	if o.Icon.IsZero() {
+		o.Icon = icons.Info()
 	}
 
 	w := &Toast{
@@ -42,7 +42,7 @@ func New(message string, o Opt) *Toast {
 
 	w.closeButton = button.New("", button.Opt{
 		Fixed: true, Desc: "Dismiss notification", Disabled: o.Disabled,
-		Icon: icons.X, Flat: true, OnClick: w.Dismiss,
+		Icon: icons.X(), Flat: true, OnClick: w.Dismiss,
 	})
 
 	content := row.New(row.Opt{}, w.message, w.closeButton)

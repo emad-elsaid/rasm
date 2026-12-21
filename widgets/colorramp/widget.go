@@ -64,10 +64,10 @@ func New(stops []ColorStop, o Opt) *ColorRamp {
 		Weight: 3,
 	})
 	add := button.New("", button.Opt{
-		Icon: icons.Add, Fixed: true, Desc: "Add a stop after the active one",
+		Icon: icons.Add(), Fixed: true, Desc: "Add a stop after the active one",
 	})
 	remove := button.New("", button.Opt{
-		Icon: icons.Remove, Fixed: true, Desc: "Delete the active stop",
+		Icon: icons.Remove(), Fixed: true, Desc: "Delete the active stop",
 	})
 	gap := separator.New(separator.Opt{Factor: new(1.0), Weight: 3})
 	tools := row.New(row.Opt{}, add, remove, gap, interpNode)

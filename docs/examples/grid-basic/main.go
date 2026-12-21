@@ -19,7 +19,7 @@ func main() {
 
 	// #region grid-basic
 	grid := gridview.New([]gridview.GridItem{
-		{Label: "Material", Icon: icons.Material},
+		{Label: "Material", Icon: icons.Material()},
 		{Label: "Red", Color: &rasm.Color{0.9, 0.2, 0.2, 1}},
 		{Label: "Green", Color: &rasm.Color{0.2, 0.9, 0.2, 1}},
 		{Label: "Blue", Color: &rasm.Color{0.2, 0.3, 0.9, 1}},
@@ -31,7 +31,7 @@ func main() {
 func alternate() {
 	// #region grid-basic-alternate
 	grid := gridview.New([]gridview.GridItem{
-		{Label: "Wood", Icon: icons.Material},
+		{Label: "Wood", Icon: icons.Material()},
 		{Label: "Gold", Color: &rasm.Color{0.9, 0.65, 0.1, 1}},
 		{Label: "Ocean", Color: &rasm.Color{0.1, 0.35, 0.8, 1}},
 		{Label: "Leaf", Color: &rasm.Color{0.2, 0.65, 0.25, 1}},

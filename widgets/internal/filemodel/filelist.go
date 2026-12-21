@@ -16,36 +16,36 @@ import (
 // shared: all file lists use the same icon precedence for overlapping extensions.
 var gFileTypes = []struct {
 	exts []string
-	icon *icons.Icon
+	icon icons.Icon
 }{
-	{[]string{".py"}, icons.FileScript},
+	{[]string{".py"}, icons.FileScript()},
 	{[]string{
 		".txt", ".glsl", ".osl", ".data", ".pov", ".ini", ".mcr", ".inc", ".fountain", ".toml",
 		".md", ".json", ".c", ".h", ".cc", ".hh", ".cpp", ".rs", ".js", ".ts",
 		".css", ".html", ".xml", ".yaml", ".yml", ".csv", ".log", ".cfg",
-	}, icons.FileText},
-	{[]string{".ttf", ".pfb", ".otf", ".woff", ".woff2"}, icons.FileFont},
-	{[]string{".btx"}, icons.FileBlank},
-	{[]string{".vdb"}, icons.FileVolume},
-	{[]string{".zip", ".tar", ".gz", ".xz", ".bz2", ".7z", ".zst"}, icons.FileArchive},
+	}, icons.FileText()},
+	{[]string{".ttf", ".pfb", ".otf", ".woff", ".woff2"}, icons.FileFont()},
+	{[]string{".btx"}, icons.FileBlank()},
+	{[]string{".vdb"}, icons.FileVolume()},
+	{[]string{".zip", ".tar", ".gz", ".xz", ".bz2", ".7z", ".zst"}, icons.FileArchive()},
 	{[]string{
 		".abc", ".usd", ".usda", ".usdc", ".usdz", ".obj", ".mtl",
 		".3ds", ".fbx", ".glb", ".gltf", ".svg", ".pdf", ".ply", ".stl",
-	}, icons.File3d},
+	}, icons.File3d()},
 	{[]string{
 		".png", ".tga", ".bmp", ".jpg", ".jpeg", ".sgi", ".rgb", ".rgba", ".tif", ".tiff", ".tx",
 		".jp2", ".j2c", ".hdr", ".dds", ".dpx", ".cin", ".exr", ".psd", ".pdd", ".psb", ".webp",
 		".avif", ".gif",
-	}, icons.FileImage},
+	}, icons.FileImage()},
 	{[]string{
 		".avi", ".flc", ".mov", ".movie", ".mp4", ".m4v", ".m2v", ".m2t", ".m2ts", ".mts",
 		".ts", ".mv", ".avs", ".wmv", ".ogv", ".ogg", ".r3d", ".dv", ".mpeg", ".mpg",
 		".mpg2", ".vob", ".mkv", ".flv", ".divx", ".xvid", ".mxf", ".webm",
-	}, icons.FileMovie},
+	}, icons.FileMovie()},
 	{[]string{
 		".wav", ".mp2", ".mp3", ".ac3", ".aac", ".flac", ".wma",
 		".eac3", ".aif", ".aiff", ".m4a", ".mka", ".opus",
-	}, icons.FileSound},
+	}, icons.FileSound()},
 }
 
 func asciiIEq(a, b string) bool {
@@ -73,19 +73,19 @@ func extIn(dot string, exts []string) bool {
 }
 
 // FileIcon chooses an icon from the filename extension.
-func FileIcon(name string) *icons.Icon {
+func FileIcon(name string) icons.Icon {
 	dot := strings.LastIndexByte(name, '.')
 	if dot < 0 {
-		return icons.FileBlank
+		return icons.FileBlank()
 	}
 
 	suffix := name[dot:]
 	if asciiIEq(suffix, ".blend") {
-		return icons.FileBlend
+		return icons.FileBlend()
 	}
 
 	if len(suffix) >= 7 && suffix[:6] == ".blend" && suffix[6] >= '0' && suffix[6] <= '9' {
-		return icons.FileBackup // Numbered backups start with .blend1.
+		return icons.FileBackup() // Numbered backups start with .blend1.
 	}
 
 	for _, t := range gFileTypes {
@@ -94,7 +94,7 @@ func FileIcon(name string) *icons.Icon {
 		}
 	}
 
-	return icons.FileBlank
+	return icons.FileBlank()
 }
 
 // -- entries -----------------------------------------------------------
@@ -129,19 +129,19 @@ func fbEntryAdd(f *Browser, name string) *FBEntry {
 
 // EntryDetails caches the icon and detail columns on first draw.
 func EntryDetails(f *Browser, e *FBEntry) {
-	kindIcons := [...]*icons.Icon{nil, icons.FileFolder, icons.FileParent}
+	kindIcons := [...]icons.Icon{{}, icons.FileFolder(), icons.FileParent()}
 
 	if e.HasDetails {
 		return
 	}
 
-	var icon *icons.Icon
+	var icon icons.Icon
 
 	switch {
 	case e.Kind == FBKindFile:
 		icon = FileIcon(e.Name)
 	case e.Kind == FBKindDir && e.Link:
-		icon = icons.FolderRedirect
+		icon = icons.FolderRedirect()
 	default:
 		icon = kindIcons[e.Kind]
 	}

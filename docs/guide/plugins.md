@@ -204,13 +204,28 @@ and `*wasm.Window`. Set `app.Opts.NewWindow` to supply the window factory for th
 child dialogs. Set `app.Opts.A11y` or `Context.A11y` to a `rasm.A11yPublisher`
 function to receive the tree and focused node ID after each rendered frame.
 
+Treat `rasm.A11yID` values as opaque IDs local to the process. Compare them
+with `==` or use them as map keys. A widget keeps its ID and the ID for each
+item index when it moves between contexts.
+
+If your bridge sends numeric IDs over the wire, assign those numbers in the
+bridge. Keep a mapping in both directions instead of serializing `rasm.A11yID`.
+For an incoming action, look up the full ID and pass it to `a11y.Action`.
+
+For `a11y.SetSubtree`, set `ID.Key` to a unique, nonzero number within each
+subtree. Reference each widget at most once. The key alone only identifies a
+node within its subtree.
+
 `app` installs the default hooks unless you supply all four callbacks in
 `app.Opts.A11yHooks`. For a standalone context, call `a11y.Install(ctx)` or
 `ctx.SetA11yHooks(hooks)` before using the accessibility APIs. Each context
 keeps its first complete set of hooks.
 
-`rasm.NewEventKind` reserves a process-wide kind so independently loaded
-plugins can exchange events without coordinating their IDs.
+Call `rasm.NewEventKind()` once per plugin event and share the returned key
+with the sender and handler. Pass that key to `rasm.BindEvent` and return it
+from the event's `EventKind()` method. Send it with `ctx.Deliver(nil, event)`
+to reach the context handler. Compare keys with `==`. Keys are local to the
+process. Use `rasm.BuiltinKind(rasm.EvCall)` for a built-in event.
 
 ## Current limits
 

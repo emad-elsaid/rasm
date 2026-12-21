@@ -162,8 +162,8 @@ var gRegionTypes = [RgnNum]regionTypeDef{
 	RgnWindow: {Name: "window", Alignment: RgnAlignNone, AlignMask: 1 << RgnAlignNone},
 }
 
-func regionTypeInfo(typ int) *regionTypeDef {
-	return &gRegionTypes[rasm.ClampI(typ, 0, RgnNum-1)]
+func regionTypeInfo(typ int) regionTypeDef {
+	return gRegionTypes[rasm.ClampI(typ, 0, RgnNum-1)]
 }
 
 func regionTypeFromName(name string) int {
@@ -395,7 +395,7 @@ func checkOverlapAfterShift(regions []*rasm.Base, index int, region *Region, ali
 	}
 }
 
-func regionPreferredSize(rd *rasm.Renderer, node *rasm.Base, region *Region, info *regionTypeDef) (int, int) {
+func regionPreferredSize(rd *rasm.Renderer, node *rasm.Base, region *Region, info regionTypeDef) (int, int) {
 	alignment := region.Alignment
 	naturalW, naturalH := 0, 0
 
@@ -486,7 +486,7 @@ func regionVerticalRect(rd *rasm.Renderer, region *Region, winrct *rasm.Rect, pr
 	winrct.Sanitize()
 }
 
-func regionHorizontalRect(rd *rasm.Renderer, region *Region, info *regionTypeDef, winrct *rasm.Rect, prefSizeX int) {
+func regionHorizontalRect(rd *rasm.Renderer, region *Region, info regionTypeDef, winrct *rasm.Rect, prefSizeX int) {
 	alignment := region.Alignment
 
 	width := winrct.SizeX() + 1

@@ -9,7 +9,6 @@ import (
 	"io"
 	"math"
 	"os"
-	"sync/atomic"
 	"time"
 
 	"github.com/emad-elsaid/rasm/gpu"
@@ -102,19 +101,10 @@ type ImBuf struct {
 	SrcFlags     int
 	Crop         [4]float32
 	Loops        int
-	Key          uint64
+	Key          gpu.PixmapKey
 	Size         int
 	Delays       []time.Duration
 	Rect         []uint32
-}
-
-// shared: frame keys must never collide across independently decoded images.
-var imbKey atomic.Uint64
-
-// newImBufKeys reserves frames consecutive identities and returns the first,
-// so Key+frame names one frame without overlap between buffers.
-func newImBufKeys(frames int) uint64 {
-	return imbKey.Add(uint64(frames)) - uint64(frames) + 1
 }
 
 // ValidDimensions reports whether a single frame fits the decode limits.
@@ -136,7 +126,7 @@ func NewImBuf(x, y, frames int) *ImBuf {
 	ib := &ImBuf{
 		X: x, Y: y, Frames: frames,
 		SrcX: x, SrcY: y,
-		Key:          newImBufKeys(frames),
+		Key:          gpu.NewPixmapKey(),
 		PixmapFormat: gpu.PixmapARGB,
 		Rect:         make([]uint32, pixels),
 	}
@@ -185,7 +175,7 @@ func allocLike(ib *ImBuf, w, h int) *ImBuf {
 // Rekey assigns fresh frame identities after an in-place pixel change.
 func (ib *ImBuf) Rekey() {
 	if ib != nil {
-		ib.Key = newImBufKeys(ib.Frames)
+		ib.Key = gpu.NewPixmapKey()
 	}
 }
 
@@ -253,12 +243,10 @@ func (ib *ImBuf) Pixmap(frame int) *gpu.Pixmap {
 		return nil
 	}
 
-	key := uint64(0) // keep the volatile contract for a zero key
-	if ib.Key != 0 {
-		key = ib.Key + uint64(frame)
+	return &gpu.Pixmap{
+		PX: px, W: ib.X, H: ib.Y, Key: ib.Key.WithFrame(frame),
+		Format: ib.PixmapFormat, Stream: ib.Stream,
 	}
-
-	return &gpu.Pixmap{PX: px, W: ib.X, H: ib.Y, Key: key, Format: ib.PixmapFormat, Stream: ib.Stream}
 }
 
 // Premultiply converts n straight RGBA pixels to premultiplied 0xAARRGGBB words in dst.

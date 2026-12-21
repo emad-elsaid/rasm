@@ -39,7 +39,7 @@ func (w *Breadcrumb) SetPath(path []string) {
 
 	for i, name := range path {
 		if i > 0 {
-			w.Add(label.New("", label.Opt{Icon: icons.RightArrow, Muted: true}))
+			w.Add(label.New("", label.Opt{Icon: icons.RightArrow(), Muted: true}))
 		}
 
 		if i == len(path)-1 {

@@ -10,7 +10,7 @@ import (
 // Opt configures Button.
 type Opt struct {
 	rasm.Opt
-	Icon    *icons.Icon
+	Icon    icons.Icon
 	Flat    bool // no emboss
 	OnClick func()
 }

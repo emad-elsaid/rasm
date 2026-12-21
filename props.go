@@ -76,7 +76,7 @@ func (v *FieldStyle) SetMask(s string) {
 }
 
 // SetIcon selects the normal icon for the widget.
-func (v *LeadingIcon) SetIcon(id *icons.Icon) {
+func (v *LeadingIcon) SetIcon(id icons.Icon) {
 	n := v.owner
 	n.Stale()
 
@@ -338,7 +338,7 @@ func (v *ChoiceItems) SetItems(value []string) {
 }
 
 // SetIcons copies icons in item order.
-func (v *IconItems) SetIcons(value []*icons.Icon) {
+func (v *IconItems) SetIcons(value []icons.Icon) {
 	n := v.owner
 	n.Stale()
 

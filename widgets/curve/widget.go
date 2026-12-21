@@ -338,7 +338,7 @@ func drawCurveChannels(rd *rasm.Renderer, n *Curve, active spline) {
 				idx = ch
 			}
 
-			col := colorplot.Channels[idx]
+			col := colorplot.Channel(idx)
 			line := active
 
 			if !current {

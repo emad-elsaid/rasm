@@ -357,7 +357,7 @@ func (b *Backend) createDevice() error {
 		return fmt.Errorf("%w: VK_KHR_swapchain", ErrNoPresent)
 	}
 
-	b.dmabufExts = slices.Contains(names, dmabufExtensions[0]) && b.api.getMemoryFd != nil &&
+	b.dmabufExts = slices.Contains(names, drmFormatModifier) && b.api.getMemoryFd != nil &&
 		b.api.getImageModifierProps != nil
 	b.fetchQueues()
 	b.api.memoryProperties(b.phys, &b.memProp)

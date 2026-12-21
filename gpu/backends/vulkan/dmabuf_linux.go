@@ -46,10 +46,7 @@ type DmabufImage struct {
 	Planes        []DmabufPlane
 }
 
-// shared: device selection and export must agree on the required DMA-BUF extensions.
-var dmabufExtensions = [...]string{
-	"VK_EXT_image_drm_format_modifier", "VK_KHR_external_memory_fd", "VK_EXT_external_memory_dma_buf",
-}
+const drmFormatModifier = "VK_EXT_image_drm_format_modifier"
 
 const (
 	stFormatProperties2                 = 1000059002
@@ -260,13 +257,14 @@ func (b *Backend) deviceExtensions() []string {
 		has[bytesToString(e.Name[:])] = true
 	}
 
-	for _, n := range dmabufExtensions {
+	required := []string{drmFormatModifier, "VK_KHR_external_memory_fd", "VK_EXT_external_memory_dma_buf"}
+	for _, n := range required {
 		if !has[n] {
 			return names
 		}
 	}
 
-	return append(names, dmabufExtensions[:]...)
+	return append(names, required...)
 }
 
 func (b *Backend) dmaTarget() *dmabufTarget {

@@ -20,7 +20,7 @@ type Sidetabs struct {
 
 // SideTab defines one page; an empty Group starts a new tab group.
 type SideTab struct {
-	Icon  *icons.Icon
+	Icon  icons.Icon
 	Title string
 	Page  rasm.Widget
 	Group bool
@@ -35,7 +35,7 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 	o.Apply(w)
 
 	items := make([]string, len(pages))
-	marks := make([]*icons.Icon, len(pages))
+	marks := make([]icons.Icon, len(pages))
 
 	groups := make([]string, len(pages))
 	for i, p := range pages {

@@ -20,7 +20,7 @@ import (
 func TestMenu_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 	menu := New([]rasm.MenuItem{
-		{Text: "Alpha", Icon: icons.Checkmark, Checked: -1, Shortcut: "Ctrl+A", Enabled: 1},
+		{Text: "Alpha", Icon: icons.Checkmark(), Checked: -1, Shortcut: "Ctrl+A", Enabled: 1},
 		{Text: "-"},
 		{Text: "Beta", Checked: 1, Enabled: 1},
 		{Text: "Gamma", Enabled: 0},

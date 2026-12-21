@@ -67,7 +67,7 @@ func generateAssets(dir string, gifWriter func(string) error) (mediaAssets, erro
 		return fail(err)
 	}
 
-	a.video, err = videoclip.Files.ReadFile("sample.mp4")
+	a.video, err = videoclip.Files().ReadFile("sample.mp4")
 	if err != nil {
 		return fail(err)
 	}

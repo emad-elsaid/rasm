@@ -138,9 +138,9 @@ func buildViews() (*rasm.Context, *treew.Tree, *listw.List, *gridview.Gridview) 
 		"Dropdown", "Swatch", "Curve",
 	}
 	list.SetHeaders([]string{"Widget", "Kind"})
-	list.SetIcons([]*icons.Icon{
-		icons.MeshCube, icons.Collapsemenu, icons.Text,
-		icons.Driver, icons.Checkmark, icons.DownArrowHlt, icons.Color, icons.CurveData,
+	list.SetIcons([]icons.Icon{
+		icons.MeshCube(), icons.Collapsemenu(), icons.Text(),
+		icons.Driver(), icons.Checkmark(), icons.DownArrowHlt(), icons.Color(), icons.CurveData(),
 	})
 
 	list.Value = 2
@@ -151,9 +151,9 @@ func buildViews() (*rasm.Context, *treew.Tree, *listw.List, *gridview.Gridview) 
 		"Cube", "Sphere", "Cone", "Torus", "Plane",
 		"Circle", "Cylinder", "Icosphere",
 	}
-	grid.SetIcons([]*icons.Icon{
-		icons.MeshCube, icons.MeshUvsphere, icons.MeshCone,
-		icons.MeshTorus, icons.MeshPlane, icons.MeshCircle, icons.MeshCylinder, icons.MeshIcosphere,
+	grid.SetIcons([]icons.Icon{
+		icons.MeshCube(), icons.MeshUvsphere(), icons.MeshCone(),
+		icons.MeshTorus(), icons.MeshPlane(), icons.MeshCircle(), icons.MeshCylinder(), icons.MeshIcosphere(),
 	})
 
 	grid.Value = 3
@@ -169,12 +169,12 @@ func buildViews() (*rasm.Context, *treew.Tree, *listw.List, *gridview.Gridview) 
 }
 
 func populateTree(tree *treew.Tree) {
-	scene := treew.Item("Scene", treew.NodeOpts{Icon: icons.SceneData})
-	camera := treew.Item("Camera", treew.NodeOpts{Icon: icons.CameraData})
-	cube := treew.Item("Cube", treew.NodeOpts{Icon: icons.MeshCube})
-	mesh := treew.Item("Mesh", treew.NodeOpts{Icon: icons.MeshData})
-	material := treew.Item("Material", treew.NodeOpts{Icon: icons.Material})
-	light := treew.Item("Light", treew.NodeOpts{Icon: icons.Light})
+	scene := treew.Item("Scene", treew.NodeOpts{Icon: icons.SceneData()})
+	camera := treew.Item("Camera", treew.NodeOpts{Icon: icons.CameraData()})
+	cube := treew.Item("Cube", treew.NodeOpts{Icon: icons.MeshCube()})
+	mesh := treew.Item("Mesh", treew.NodeOpts{Icon: icons.MeshData()})
+	material := treew.Item("Material", treew.NodeOpts{Icon: icons.Material()})
+	light := treew.Item("Light", treew.NodeOpts{Icon: icons.Light()})
 
 	scene.Add(camera)
 	scene.Add(cube)
@@ -192,7 +192,7 @@ func populateTree(tree *treew.Tree) {
 	treew.SetRoots(tree, []*treew.Node{scene})
 	treew.Select(tree, cube)
 	tree.SetHeaders([]string{"Name", "Kind"})
-	tree.SetIcons([]*icons.Icon{icons.HideOff, icons.HideOn})
+	tree.SetIcons([]icons.Icon{icons.HideOff(), icons.HideOn()})
 }
 
 func checkList(r *gpu.Raster, list *listw.List, top int) bool {

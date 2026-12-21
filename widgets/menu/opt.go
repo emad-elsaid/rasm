@@ -17,7 +17,7 @@ type Opt struct {
 // ChoiceOpts configures Dropdown and Enum.
 type ChoiceOpts struct {
 	rasm.Opt
-	Icons    []*icons.Icon // parallel to the items; nil leaves an item iconless
+	Icons    []icons.Icon // parallel to the items; zero leaves an item iconless
 	OnChange func(value string)
 }
 

@@ -52,9 +52,6 @@ func (c *ImeComp) SetAnchor(r Rect) {
 	c.anchor = r
 }
 
-// shared: all composition resets use -1 for absent cursor and selection offsets.
-var imeNone = ImeEvent{CursorPos: -1, SelStart: -1, SelEnd: -1}
-
 // imeCompSet stores the composition text, cursor and target clause.
 func imeCompSet(c *ImeComp, e *ImeEvent) {
 	s := ""
@@ -153,7 +150,7 @@ func (t *textInteraction) compose(ctx *Context, typ int, e *ImeEvent) int {
 	switch typ {
 	case ImeCompositionStart:
 		c.Composing = true
-		imeCompSet(c, &imeNone)
+		imeCompSet(c, nil)
 
 		// the composition replaces the selection
 		if activeEdit(f) != nil {
@@ -176,7 +173,7 @@ func (t *textInteraction) compose(ctx *Context, typ int, e *ImeEvent) int {
 		}
 	case ImeCompositionEnd:
 		c.Composing = false
-		imeCompSet(c, &imeNone)
+		imeCompSet(c, nil)
 	default:
 		return 0
 	}
@@ -202,7 +199,7 @@ func (t *textInteraction) commit(ctx *Context) {
 	text := c.Text
 
 	c.Composing = false
-	imeCompSet(c, &imeNone)
+	imeCompSet(c, nil)
 	ctx.Key(text, "", 0)
 }
 

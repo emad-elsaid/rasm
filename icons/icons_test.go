@@ -14,7 +14,7 @@ import (
 func TestIcon_Name(t *testing.T) {
 	seen := make(map[string]bool)
 
-	for _, icon := range append(allSVGs[:], Collection, Minus, New, Redo, Search, Undo) {
+	for _, icon := range append(allSVGs(), Collection(), Minus(), New(), Redo(), Search(), Undo()) {
 		name := icon.Name()
 		require.NotEmpty(t, name)
 		require.False(t, seen[name], "duplicate icon %s", name)
@@ -27,14 +27,14 @@ func TestCache_Bitmap(t *testing.T) {
 	var a, b Cache
 
 	white := [4]float32{1, 1, 1, 1}
-	p := a.Bitmap(Checkmark, 16, white, 0)
+	p := a.Bitmap(Checkmark(), 16, white, 0)
 	require.NotNil(t, p)
-	require.Same(t, p, a.Bitmap(Checkmark, 16, white, 0))
-	require.NotSame(t, p, b.Bitmap(Checkmark, 16, white, 0))
+	require.Same(t, p, a.Bitmap(Checkmark(), 16, white, 0))
+	require.NotSame(t, p, b.Bitmap(Checkmark(), 16, white, 0))
 }
 
 func TestIcon_SVGBitmapWithBorder(t *testing.T) {
-	require.Len(t, allSVGs, 781)
+	require.Len(t, allSVGs(), 781)
 
 	// Catalog dimensions and ARGB pixels from the original SVG renderer.
 	for _, tc := range []struct {
@@ -48,7 +48,7 @@ func TestIcon_SVGBitmapWithBorder(t *testing.T) {
 		t.Run(fmt.Sprintf("%dpx", tc.size), func(t *testing.T) {
 			h := sha256.New()
 
-			for _, icon := range allSVGs {
+			for _, icon := range allSVGs() {
 				p := icon.SVGBitmapWithBorder(tc.size, [4]float32{0.6, 0.371, 0.9, 1}, tc.border)
 				require.NotNil(t, p, icon.Name())
 				require.NoError(t, binary.Write(h, binary.LittleEndian, [2]uint32{uint32(p.W), uint32(p.H)}))

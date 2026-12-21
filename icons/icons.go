@@ -23,9 +23,9 @@ var svgTints = [9][4]float32{
 	{204 / 255.0, 48 / 255.0, 72 / 255.0, 1},      // fund
 }
 
-// Name returns the original Blender name, or an empty string for nil.
-func (icon *Icon) Name() string {
-	if icon == nil {
+// Name returns the original Blender name, or an empty string for the zero value.
+func (icon Icon) Name() string {
+	if icon.IsZero() {
 		return ""
 	}
 
@@ -33,13 +33,13 @@ func (icon *Icon) Name() string {
 }
 
 // IsSVG reports whether the icon has precompiled SVG artwork.
-func (icon *Icon) IsSVG() bool {
-	return icon != nil && icon.width > 0
+func (icon Icon) IsSVG() bool {
+	return !icon.IsZero() && icon.width > 0
 }
 
 // Tint returns the theme color for an icon with a preset tint.
-func (icon *Icon) Tint() *[4]float32 {
-	if icon == nil || icon.kind <= 0 {
+func (icon Icon) Tint() *[4]float32 {
+	if icon.IsZero() || icon.kind <= 0 {
 		return nil
 	}
 
@@ -49,7 +49,7 @@ func (icon *Icon) Tint() *[4]float32 {
 }
 
 type cacheKey struct {
-	icon  *Icon
+	icon  Icon
 	size  int
 	color uint32
 }
@@ -61,7 +61,7 @@ type Cache struct {
 	entries map[cacheKey]*gpu.Pixmap
 }
 
-func rasterizeSVG(icon *Icon, size int) *image.RGBA {
+func rasterizeSVG(icon Icon, size int) *image.RGBA {
 	vbW, vbH := float32(icon.width), float32(icon.height)
 	if vbW <= 0 || vbH <= 0 {
 		return nil
@@ -89,12 +89,12 @@ func rasterizeSVG(icon *Icon, size int) *image.RGBA {
 }
 
 // SVGBitmapWithBorder adds a one-pixel black outline behind tinted artwork.
-func (icon *Icon) SVGBitmapWithBorder(size int, c [4]float32, border uint8) *gpu.Pixmap {
+func (icon Icon) SVGBitmapWithBorder(size int, c [4]float32, border uint8) *gpu.Pixmap {
 	return (*Cache)(nil).Bitmap(icon, size, c, border)
 }
 
 // Bitmap rasterizes an icon at the requested size, tint and border opacity.
-func (cache *Cache) Bitmap(icon *Icon, size int, c [4]float32, border uint8) *gpu.Pixmap {
+func (cache *Cache) Bitmap(icon Icon, size int, c [4]float32, border uint8) *gpu.Pixmap {
 	if !icon.IsSVG() {
 		return nil
 	}

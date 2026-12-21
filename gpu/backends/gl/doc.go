@@ -76,7 +76,7 @@
 //	EndFrame    one buffer upload, then the batched draw ranges
 //
 // Each mesh draw retains its texture generation through EndFrame.
-// Volatile pixmaps (Pixmap.Key == 0) must stay unchanged until EndFrame.
+// Pixmaps with a zero key must stay unchanged until EndFrame.
 //
 // The backend supports all five primitives. Text is the software text
 // engine's coverage mask, so its shape, advance and placement match the CPU

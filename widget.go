@@ -225,13 +225,13 @@ type IconObserver interface {
 // IconItems stores per-item icons for widgets that present icon-bearing items.
 type IconItems struct {
 	component
-	ItemIcons []*icons.Icon
+	ItemIcons []icons.Icon
 }
 
-// ItemIconAt returns nil for an invalid index.
-func (i *IconItems) ItemIconAt(index int) *icons.Icon {
+// ItemIconAt returns the zero icon for an invalid index.
+func (i *IconItems) ItemIconAt(index int) icons.Icon {
 	if index < 0 || index >= len(i.ItemIcons) {
-		return nil
+		return icons.Icon{}
 	}
 
 	return i.ItemIcons[index]
@@ -239,7 +239,7 @@ func (i *IconItems) ItemIconAt(index int) *icons.Icon {
 
 // ItemIconProvider supplies optional row icons.
 type ItemIconProvider interface {
-	ItemIconAt(index int) *icons.Icon
+	ItemIconAt(index int) icons.Icon
 }
 
 // ViewProvider reports the first visible position, visible length and total length along an axis.

@@ -20,6 +20,7 @@ func allows(allowed []string, imp string) bool {
 func boundaries(p string) []string {
 	switch p {
 	case "core",
+		"gpu/internal/egl",
 		"gpu/internal/software",
 		"theme",
 		"internal/architecture",
@@ -30,7 +31,9 @@ func boundaries(p string) []string {
 		"internal/themeregistry":
 		return []string{}
 	case "gpu":
-		return []string{"gpu/internal/software", "internal/colorfield"}
+		return []string{"gpu/internal/software", "gpu/internal/egl", "internal/colorfield"}
+	case "gpu/backends/gl":
+		return []string{"gpu", "gpu/internal/egl", "gpu/backends/internal/frame", "gpu/backends/internal/dl"}
 	case "internal/imagecache":
 		return []string{"gpu/imbuf"}
 	case "gpu/imbuf", "icons":

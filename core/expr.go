@@ -706,7 +706,7 @@ func (s *exprParseState) constantArgs(n int) bool {
 
 // addFunc appends a function call, folding when its arguments are
 // constants and no jump barrier stands between them.
-func (s *exprParseState) addFunc(f *builtinOp) bool {
+func (s *exprParseState) addFunc(f builtinOp) bool {
 	prev := len(s.ops)
 
 	fe := &exprFE{}
@@ -956,7 +956,7 @@ func (s *exprParseState) atom() bool {
 			return false
 		}
 
-		return s.addFunc(&negateDef)
+		return s.addFunc(negateDef)
 	case '(':
 		return s.nextToken() && s.parseExpr() && s.token == ')' && s.nextToken()
 	case tokenNumber:
@@ -998,7 +998,7 @@ func (s *exprParseState) identifier(name string) bool {
 		args := s.functionArgs()
 		for j := i; j < len(builtinOps); j++ {
 			if builtinOps[j].arity == args && builtinOps[j].name == name {
-				return s.addFunc(&builtinOps[j])
+				return s.addFunc(builtinOps[j])
 			}
 		}
 
@@ -1046,7 +1046,7 @@ func (s *exprParseState) unary() bool {
 			return false
 		}
 
-		return s.addFunc(&powDef)
+		return s.addFunc(powDef)
 	}
 
 	return true
@@ -1058,17 +1058,17 @@ func (s *exprParseState) mul() bool {
 	}
 
 	for {
-		var f *builtinOp
+		var f builtinOp
 
 		switch s.token {
 		case '*':
-			f = &mulDef
+			f = mulDef
 		case '/':
-			f = &divDef
+			f = divDef
 		case tokenFloorDiv:
-			f = &floorDivDef
+			f = floorDivDef
 		case '%':
-			f = &modDef
+			f = modDef
 		default:
 			return true
 		}
@@ -1091,7 +1091,7 @@ func (s *exprParseState) add() bool {
 				return false
 			}
 
-			if !s.addFunc(&addDef) {
+			if !s.addFunc(addDef) {
 				return false
 			}
 		case '-':
@@ -1099,7 +1099,7 @@ func (s *exprParseState) add() bool {
 				return false
 			}
 
-			if !s.addFunc(&subDef) {
+			if !s.addFunc(subDef) {
 				return false
 			}
 		default:
@@ -1132,7 +1132,7 @@ func (s *exprParseState) cmpChain(curFunc exprFunc) bool {
 		}
 
 		s.setJump(jump)
-	} else if !s.addFunc(&builtinOp{arity: 2, fn: curFunc}) {
+	} else if !s.addFunc(builtinOp{arity: 2, fn: curFunc}) {
 		return false
 	}
 
@@ -1169,7 +1169,7 @@ func (s *exprParseState) not() bool {
 			return false
 		}
 
-		return s.addFunc(&notDef)
+		return s.addFunc(notDef)
 	}
 
 	return s.cmp()

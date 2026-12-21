@@ -48,7 +48,7 @@ type textEntry struct {
 // imageKey identifies a cached pixmap: content key, or slice identity for
 // uncached (volatile) pixmaps.
 type imageKey struct {
-	key     uint64
+	key     gpu.PixmapKey
 	ptr     uintptr
 	w, h    int
 	format  gpu.PixmapFormat
@@ -654,7 +654,7 @@ func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
 		return -1
 	}
 
-	volatile := img.Key == 0
+	volatile := img.Key == (gpu.PixmapKey{})
 	nearest := flags&gpu.ImageNearest != 0
 	k := imageKey{w: img.W, h: img.H, format: img.Format, nearest: nearest}
 

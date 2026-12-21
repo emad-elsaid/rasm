@@ -117,7 +117,7 @@ The light preset adds a one-pixel outline to automatically tinted SVG icons.
 and full-color artwork keep their original edges.
 
 ```go
-button.New("Mesh", button.Opt{Icon: icons.MeshData})
+button.New("Mesh", button.Opt{Icon: icons.MeshData()})
 ```
 
 ## Animations

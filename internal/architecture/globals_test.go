@@ -49,12 +49,63 @@ func TestGlobals(t *testing.T) {
 		names, err := globals(
 			fstest.MapFS{
 				"pkg/a.go": {
-					Data: []byte("package pkg\nvar (\na,b int\nc atomic.Uint64 // shared: process clock\n)\nvar _ = 0"),
+					Data: []byte("package pkg\nvar (\na,b int\nc = [...]int{1} // shared: lookup\n)\nvar _ = 0"),
 				},
 			},
 		)
 		require.NoError(t, err)
 		require.Equal(t, map[string]bool{"pkg/a.go:a": false, "pkg/a.go:b": false, "pkg/a.go:c": true}, names)
+	})
+	t.Run("lookup data is private and read-only", func(t *testing.T) {
+		names, err := globals(fstest.MapFS{
+			"pkg/data.go": {Data: []byte(`package pkg
+type labels []string
+// shared: lookup data
+var (
+	Colors = [...]int{1}
+	palette = [...]int{1}
+	index = map[int]int{1: 2}
+	cache = map[int]int{1: 2}
+	alias = [...]int{1}
+	address = [...]int{1}
+	byName = map[string]int{"a": 1}
+	titles = labels{"a"}
+	ranged = [...]int{0}
+	counter atomic.Uint64
+)
+`)},
+			"pkg/write.go": {Data: []byte(`package pkg
+func change() *int {
+	palette[0]++
+	delete(index, 1)
+	cache[2] = 3
+	p := alias[:]
+	p[0]++
+	m := byName
+	m["a"]++
+	t := titles
+	t[0] = "b"
+	for ranged[0] = range 2 {}
+	return &address[0]
+}
+`)},
+		})
+		require.NoError(t, err)
+		require.Len(t, names, 10)
+
+		for name, allowed := range names {
+			require.False(t, allowed, name)
+		}
+	})
+	t.Run("local writes do not affect a shadowed table", func(t *testing.T) {
+		names, err := globals(fstest.MapFS{
+			"pkg/a.go": {Data: []byte(`package pkg
+var data = [...]int{1} // shared: fixed
+func f(data []int) { data[0]++ }
+`)},
+		})
+		require.NoError(t, err)
+		require.True(t, names["pkg/a.go:data"])
 	})
 	t.Run("repository", func(t *testing.T) {
 		current, err := globals(os.DirFS("../.."))

@@ -10,8 +10,8 @@ import (
 // Opt configures a list widget.
 type Opt struct {
 	rasm.Opt
-	Rows     int           // visible rows; 0 uses 5
-	Icons    []*icons.Icon // parallel to the items
+	Rows     int          // visible rows; 0 uses 5
+	Icons    []icons.Icon // parallel to the items
 	OnChange func(index int)
 	OnRename func(index int, name string)
 }

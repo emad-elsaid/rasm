@@ -82,7 +82,7 @@ or use the embedded button to jump to the camera pan.
 ## Icons
 
 Import `github.com/emad-elsaid/rasm/icons` and pass icons directly, for example
-`button.New("Run", button.Opt{Icon: icons.Play})`. Go links only the artwork
+`button.New("Run", button.Opt{Icon: icons.Play()})`. Go links only the artwork
 that your app and its widgets reference.
 
 ::: example icons

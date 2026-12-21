@@ -67,7 +67,7 @@ func TestNewApp(t *testing.T) {
 		a.ContextMenu(value.X+5, value.Y+5, 0)
 		require.Equal(t, 1, a.Ctx.PopupCount())
 		require.Same(t, value.BaseWidget(), a.Ctx.Popup(0).Parent)
-		require.Equal(t, rasm.EventKind(rasm.EvContextClick), observed.EventKind())
+		require.True(t, observed.EventKind() == rasm.BuiltinKind(rasm.EvContextClick))
 	})
 
 	t.Run("NewPreservesAccessibilityHooks", func(t *testing.T) {
@@ -82,7 +82,7 @@ func TestNewApp(t *testing.T) {
 		}
 		a := app.NewAppWith("test", [2]int{}, app.Opts{A11yHooks: hooks})
 
-		a.Ctx.A11y = func([]rasm.A11yNode, uint64) {}
+		a.Ctx.A11y = func([]rasm.A11yNode, rasm.A11yID) {}
 
 		_, drawErr := a.Ctx.Render(gpu.NewRaster(20, 20), 20, 20, true)
 		require.NoError(t, drawErr)
@@ -97,7 +97,7 @@ func TestNewApp(t *testing.T) {
 		ctx := a.Ctx
 		calls := 0
 
-		ctx.A11y = func([]rasm.A11yNode, uint64) { calls++ }
+		ctx.A11y = func([]rasm.A11yNode, rasm.A11yID) { calls++ }
 
 		_, drawErr := ctx.Render(gpu.NewRaster(20, 20), 20, 20, true)
 		require.NoError(t, drawErr)
@@ -133,7 +133,7 @@ func TestNewAppWith(t *testing.T) {
 		child := rasm.NewContext(label.New("Child", label.Opt{}))
 		defer child.Free()
 
-		child.A11y = func([]rasm.A11yNode, uint64) { calls++ }
+		child.A11y = func([]rasm.A11yNode, rasm.A11yID) { calls++ }
 
 		a := app.NewAppWith("Parent", [2]int{}, app.Opts{
 			NewWindow: func(_ string, ctx *rasm.Context, _, _ int) (rasm.HostWindow, error) {
@@ -422,7 +422,7 @@ func TestNewAppWith(t *testing.T) {
 		a := app.NewAppWith(
 			"Host",
 			[2]int{320, 240},
-			app.Opts{A11y: func([]rasm.A11yNode, uint64) {}},
+			app.Opts{A11y: func([]rasm.A11yNode, rasm.A11yID) {}},
 		)
 		defer a.Close()
 
@@ -453,13 +453,13 @@ func TestNewAppWith(t *testing.T) {
 			},
 			"menubar": func() rasm.Widget { return menubar.New(menubar.Opt{}) },
 			"list": func() rasm.Widget {
-				return list.New([]string{"a", "b"}, 0, list.Opt{Icons: []*icons.Icon{icons.File, icons.File}})
+				return list.New([]string{"a", "b"}, 0, list.Opt{Icons: []icons.Icon{icons.File(), icons.File()}})
 			},
 			"tree": func() rasm.Widget {
 				root := tree.Item(
 					"r",
-					tree.NodeOpts{Icon: icons.File},
-					tree.Item("c", tree.NodeOpts{Icon: icons.File}),
+					tree.NodeOpts{Icon: icons.File()},
+					tree.Item("c", tree.NodeOpts{Icon: icons.File()}),
 				)
 
 				return tree.New([]*tree.Node{root}, tree.Opt{})
@@ -476,7 +476,7 @@ func TestNewAppWith(t *testing.T) {
 			"panel":       func() rasm.Widget { return panel.New("p", panel.Opt{}, body()) },
 			"tabs":        func() rasm.Widget { return tabsw.New([]tabsw.Tab{{Title: "a", Page: body()}}, tabsw.Opt{}) },
 			"sidetabs": func() rasm.Widget {
-				return sidetabs.New([]sidetabs.SideTab{{Icon: icons.File, Title: "a", Page: body()}}, sidetabs.Opt{})
+				return sidetabs.New([]sidetabs.SideTab{{Icon: icons.File(), Title: "a", Page: body()}}, sidetabs.Opt{})
 			},
 
 			"image":      func() rasm.Widget { return image.New("", image.Opt{}) },

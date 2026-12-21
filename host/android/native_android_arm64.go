@@ -46,7 +46,7 @@ import (
 //go:cgo_import_dynamic android_AKeyEvent_getMetaState AKeyEvent_getMetaState "libandroid.so"
 //go:cgo_import_dynamic android_ANativeActivity_hideSoftInput ANativeActivity_hideSoftInput "libandroid.so"
 
-// shared: the Activity looper owns the window and consumes one published frame at a time.
+// shared: entry_android_arm64.s addresses these symbols directly across Activity recreation.
 var (
 	path       [4096]byte
 	events     [2]int32
@@ -57,11 +57,15 @@ var (
 	resumed    atomic.Bool
 	extent     atomic.Uint64
 	pixels     []byte
-	claimed    atomic.Bool
-	traceFile  string
 	editorText []uint16
 	editorBusy atomic.Uint32
 )
+
+// shared: only one Go window can consume the NativeActivity event pipe.
+var claimed atomic.Bool
+
+// shared: experiments/android/build sets the process trace filename with -X.
+var traceFile string
 
 // shared: the looper reads these NUL-terminated JNI name/signature pairs before Go starts.
 var methods = [...][2]string{

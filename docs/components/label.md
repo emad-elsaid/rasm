@@ -7,7 +7,7 @@ Displays static text, optionally with an icon.
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `text` | `string` | Text to display. |
-| `Icon` | `*icons.Icon` | Optional built-in icon. |
+| `Icon` | `icons.Icon` | Optional built-in icon. |
 | `Align` | `int` | `rasm.AlignLeft`, `rasm.AlignCenter`, or `rasm.AlignRight`. |
 | `Color` | `*rasm.Color` | Optional text color. |
 | `Muted` | `bool` | Use the current theme's text at 75% opacity for supporting labels. An explicit `Color` takes precedence. |

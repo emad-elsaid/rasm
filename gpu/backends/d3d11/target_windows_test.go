@@ -20,7 +20,7 @@ func scene(s gpu.Sink, w, h int, id *gpu.Texture) {
 	c := [4]float32{0, 1, 0, 0.5}
 	s.Triangles([][2]float32{{5, 5}, {21, 5}, {5, 21}}, [][4]float32{c, c, c})
 
-	img := &gpu.Pixmap{W: 2, H: 1, Key: 1, PX: []uint32{0xff00ff00, 0xffff0000}}
+	img := &gpu.Pixmap{W: 2, H: 1, Key: gpu.NewPixmapKey(), PX: []uint32{0xff00ff00, 0xffff0000}}
 	s.Image(24, 4, 16, 16, img, nil, 1, gpu.ImageNearest)
 	s.Mesh([]gpu.MeshVertex{
 		{X: 44, Y: 5, Col: 0xffffffff}, {X: 60, Y: 5, Col: 0xffffffff}, {X: 44, Y: 21, Col: 0xffffffff},

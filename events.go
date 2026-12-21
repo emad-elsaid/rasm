@@ -5,18 +5,36 @@ package rasm
 import (
 	"strconv"
 	"strings"
-	"sync/atomic"
 )
 
-// EventKind identifies the payload delivered to an event handler.
-type EventKind int
+// EventKind is a comparable routing key for built-in and plugin events.
+type EventKind struct {
+	token *byte
+}
 
-// shared: custom event kinds must be unique across widget packages.
-var customEventKind atomic.Uint64
+// shared: each built-in event has one fixed identity across contexts.
+var builtinKinds = func() [eventKindCount]EventKind {
+	var kinds [eventKindCount]EventKind
 
-// NewEventKind reserves a kind for a plugin event.
+	for i := EvChange; i < len(kinds); i++ {
+		kinds[i] = NewEventKind()
+	}
+
+	return kinds
+}()
+
+// BuiltinKind returns the key for an Ev constant or the zero key for an unknown code.
+func BuiltinKind(code int) EventKind {
+	if uint(code) >= eventKindCount {
+		return EventKind{}
+	}
+
+	return builtinKinds[code]
+}
+
+// NewEventKind reserves a unique key for a plugin event.
 func NewEventKind() EventKind {
-	return EventKind(EvContextClick + int(customEventKind.Add(1)))
+	return EventKind{token: new(byte)}
 }
 
 // Event is what Base.On and Context.On receive.
@@ -34,7 +52,7 @@ type ChangeEvent struct {
 
 // EventKind returns EvChange.
 func (ChangeEvent) EventKind() EventKind {
-	return EvChange
+	return BuiltinKind(EvChange)
 }
 
 // ToggleEvent is EvToggle. Column >= 0 is a tree toggle column; Column
@@ -48,7 +66,7 @@ type ToggleEvent struct {
 
 // EventKind returns EvToggle.
 func (ToggleEvent) EventKind() EventKind {
-	return EvToggle
+	return BuiltinKind(EvToggle)
 }
 
 // MoveEvent is EvMove: a row moved from one index to another.
@@ -59,7 +77,7 @@ type MoveEvent struct {
 
 // EventKind returns EvMove.
 func (MoveEvent) EventKind() EventKind {
-	return EvMove
+	return BuiltinKind(EvMove)
 }
 
 // RenameEvent is EvRename: a row's new text.
@@ -71,7 +89,7 @@ type RenameEvent struct {
 
 // EventKind returns EvRename.
 func (RenameEvent) EventKind() EventKind {
-	return EvRename
+	return BuiltinKind(EvRename)
 }
 
 // ActivateEvent is EvActivate: a row was activated (double-click/Return).
@@ -82,7 +100,7 @@ type ActivateEvent struct {
 
 // EventKind returns EvActivate.
 func (ActivateEvent) EventKind() EventKind {
-	return EvActivate
+	return BuiltinKind(EvActivate)
 }
 
 // ClickEvent is EvClick: a button or row was clicked.
@@ -93,7 +111,7 @@ type ClickEvent struct {
 
 // EventKind returns EvClick.
 func (ClickEvent) EventKind() EventKind {
-	return EvClick
+	return BuiltinKind(EvClick)
 }
 
 // SubmitEvent is EvSubmit: a text field was confirmed.
@@ -104,7 +122,7 @@ type SubmitEvent struct {
 
 // EventKind returns EvSubmit.
 func (SubmitEvent) EventKind() EventKind {
-	return EvSubmit
+	return BuiltinKind(EvSubmit)
 }
 
 // BrowseEvent is EvBrowse: a path field's browse button.
@@ -112,7 +130,7 @@ type BrowseEvent struct{ N *Base }
 
 // EventKind returns EvBrowse.
 func (BrowseEvent) EventKind() EventKind {
-	return EvBrowse
+	return BuiltinKind(EvBrowse)
 }
 
 // ViewEvent is EvView: a scrolled view moved.
@@ -120,7 +138,7 @@ type ViewEvent struct{ N *Base }
 
 // EventKind returns EvView.
 func (ViewEvent) EventKind() EventKind {
-	return EvView
+	return BuiltinKind(EvView)
 }
 
 // ScrollEvent is EvScroll: a scrollbar request. Mode 0 moveto (Amount is
@@ -133,7 +151,7 @@ type ScrollEvent struct {
 
 // EventKind returns EvScroll.
 func (ScrollEvent) EventKind() EventKind {
-	return EvScroll
+	return BuiltinKind(EvScroll)
 }
 
 // ConfigureEvent is EvConfigure: the node's geometry changed.
@@ -144,7 +162,7 @@ type ConfigureEvent struct {
 
 // EventKind returns EvConfigure.
 func (ConfigureEvent) EventKind() EventKind {
-	return EvConfigure
+	return BuiltinKind(EvConfigure)
 }
 
 // AreaEvent is EvArea: a screen area notice.
@@ -155,7 +173,7 @@ type AreaEvent struct {
 
 // EventKind returns EvArea.
 func (AreaEvent) EventKind() EventKind {
-	return EvArea
+	return BuiltinKind(EvArea)
 }
 
 // ResizeEvent is EvResize: an area's region was resized.
@@ -167,7 +185,7 @@ type ResizeEvent struct {
 
 // EventKind returns EvResize.
 func (ResizeEvent) EventKind() EventKind {
-	return EvResize
+	return BuiltinKind(EvResize)
 }
 
 // GestureEvent is EvGesture.
@@ -181,7 +199,7 @@ type GestureEvent struct {
 
 // EventKind returns EvGesture.
 func (GestureEvent) EventKind() EventKind {
-	return EvGesture
+	return BuiltinKind(EvGesture)
 }
 
 // KeyEvent is EvKey: a key press. Releases arrive as KeyReleaseEvent.
@@ -195,7 +213,7 @@ type KeyEvent struct {
 
 // EventKind returns EvKey.
 func (KeyEvent) EventKind() EventKind {
-	return EvKey
+	return BuiltinKind(EvKey)
 }
 
 // KeyReleaseEvent is EvKeyRelease.
@@ -207,7 +225,7 @@ type KeyReleaseEvent struct {
 
 // EventKind returns EvKeyRelease.
 func (KeyReleaseEvent) EventKind() EventKind {
-	return EvKeyRelease
+	return BuiltinKind(EvKeyRelease)
 }
 
 // WheelEvent is EvWheel: Delta is the discrete steps, Precise the
@@ -224,13 +242,13 @@ type WheelEvent struct {
 
 // EventKind returns EvWheel.
 func (WheelEvent) EventKind() EventKind {
-	return EvWheel
+	return BuiltinKind(EvWheel)
 }
 
 // PointerEvent reports a pointer action; context clicks use window coordinates.
 type PointerEvent struct {
 	N      *Base
-	Kind   EventKind
+	Kind   int
 	Mods   int
 	Button int
 	X, Y   int
@@ -238,7 +256,7 @@ type PointerEvent struct {
 
 // EventKind returns the pointer action.
 func (e PointerEvent) EventKind() EventKind {
-	return e.Kind
+	return BuiltinKind(e.Kind)
 }
 
 // CallEvent is EvCall: a menu item or hotkey invoked a callable.
@@ -249,20 +267,20 @@ type CallEvent struct {
 
 // EventKind returns EvCall.
 func (CallEvent) EventKind() EventKind {
-	return EvCall
+	return BuiltinKind(EvCall)
 }
 
 // RawEvent carries a kind with no typed payload yet (accessibility).
 type RawEvent struct {
 	N    *Base
-	Kind EventKind
+	Kind int
 	Ref  any
 	A, B float64
 }
 
 // EventKind returns the original event kind.
 func (e RawEvent) EventKind() EventKind {
-	return e.Kind
+	return BuiltinKind(e.Kind)
 }
 
 // NewEvent builds the typed event for a raw (kind, ref, a, b) payload.
@@ -271,7 +289,7 @@ func NewEvent(widget Widget, kind int, ref any, a, b float64) Event {
 }
 
 func eventOf(n *Base, kind int, ref any, a, b float64) Event {
-	switch EventKind(kind) {
+	switch kind {
 	case EvChange:
 		return ChangeEvent{N: n, A: a, B: b, Item: ref}
 	case EvToggle:
@@ -302,10 +320,10 @@ func eventOf(n *Base, kind int, ref any, a, b float64) Event {
 		return CallEvent{N: n, Fn: ref}
 	}
 
-	return inputEventOf(n, EventKind(kind), ref, a, b)
+	return inputEventOf(n, kind, ref, a, b)
 }
 
-func inputEventOf(n *Base, kind EventKind, ref any, a, b float64) Event {
+func inputEventOf(n *Base, kind int, ref any, a, b float64) Event {
 	switch kind {
 	case EvGesture:
 		mods, gk, gx, gy := gestureParts(ref)

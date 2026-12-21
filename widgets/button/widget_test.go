@@ -24,7 +24,7 @@ func TestButton_Click(t *testing.T) {
 	var events int
 
 	ctx.Tap = func(e rasm.Event) {
-		if e.EventKind() == rasm.EventKind(rasm.EvClick) {
+		if e.EventKind() == rasm.BuiltinKind(rasm.EvClick) {
 			events++
 		}
 	}
@@ -51,7 +51,7 @@ func TestButton_SetActiveDefault(t *testing.T) {
 	b.SetActiveDefault(false)
 	require.Zero(t, rasm.StateOf(b)&rasm.STActiveDefault)
 
-	icon := New("", Opt{Flat: true, Icon: icons.File})
+	icon := New("", Opt{Flat: true, Icon: icons.File()})
 	require.NotZero(t, rasm.StateOf(icon)&rasm.STNoEmboss)
 	require.NotZero(t, icon.Icon)
 

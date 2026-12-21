@@ -112,9 +112,9 @@ func TestNew(t *testing.T) {
 	t.Run("ListItemIcons", func(t *testing.T) {
 		// A list without a row-icon callback keeps its shared item icons.
 		list := New(nil, 0, Opt{})
-		list.SetIcons([]*icons.Icon{icons.Add, icons.Add})
+		list.SetIcons([]icons.Icon{icons.Add(), icons.Add()})
 		require.Equal(t, 2, len(list.ItemIcons))
-		require.Equal(t, icons.Add, list.ItemIcon(0))
+		require.Equal(t, icons.Add(), list.ItemIcon(0))
 	})
 
 	t.Run("OwnedListProperties", func(t *testing.T) {
@@ -195,7 +195,7 @@ func TestScroll(t *testing.T) {
 		name := ""
 		lv := New([]string{"One", "Two"}, 1, Opt{
 			Rows:     3,
-			Icons:    []*icons.Icon{icons.File, icons.FileFolder},
+			Icons:    []icons.Icon{icons.File(), icons.FileFolder()},
 			OnChange: func(i int) { changed = i },
 			OnRename: func(i int, text string) { renamed, name = i, text },
 		})
@@ -204,7 +204,7 @@ func TestScroll(t *testing.T) {
 		require.Equal(t, "list", lv.Type())
 		require.Equal(t, []string{"One", "Two"}, lv.Items)
 		require.Equal(t, 3, lv.Rows)
-		require.Equal(t, []*icons.Icon{icons.File, icons.FileFolder}, lv.ItemIcons)
+		require.Equal(t, []icons.Icon{icons.File(), icons.FileFolder()}, lv.ItemIcons)
 		require.Equal(t, 1, int(lv.Value))
 		require.Zero(t, Scroll(lv))
 		require.False(t, Editing(lv))
@@ -307,7 +307,7 @@ func TestViewItems(t *testing.T) {
 	t.Run("ListViewHeaderClickAndRowIcons", func(t *testing.T) {
 		ctx, l := listRig(t, New(nil, 0, Opt{}), []string{"Alpha", "Beta"}, 220, 140)
 
-		l.ItemIcons = []*icons.Icon{icons.ObjectData, nil}
+		l.ItemIcons = []icons.Icon{icons.ObjectData(), {}}
 		l.SetHeaders([]string{"Name", "Size"})
 		ctx.Layout()
 

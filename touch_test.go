@@ -133,7 +133,7 @@ func TestContext_Touch(t *testing.T) {
 
 		var click PointerEvent
 
-		BindEvent(ctx, EvContextClick, func(e Event) { click = e.(PointerEvent) })
+		BindEvent(ctx, BuiltinKind(EvContextClick), func(e Event) { click = e.(PointerEvent) })
 
 		ctx.Touch(1, TouchDown, 30, 30, 1000*time.Millisecond, 0)
 

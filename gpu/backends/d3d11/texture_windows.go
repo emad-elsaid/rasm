@@ -19,7 +19,7 @@ type page struct {
 }
 
 type imageKey struct {
-	key    uint64
+	key    gpu.PixmapKey
 	w, h   int
 	format gpu.PixmapFormat
 }
@@ -138,7 +138,7 @@ func (b *Backend) imageView(img *gpu.Pixmap) *object {
 	}
 
 	view := b.upload(img.W, img.H, frame.PixmapRGBA(img))
-	if view == nil || img.Key == 0 {
+	if view == nil || img.Key == (gpu.PixmapKey{}) {
 		return view
 	}
 

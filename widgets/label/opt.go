@@ -10,7 +10,7 @@ import (
 // Opt configures Label.
 type Opt struct {
 	rasm.Opt
-	Icon  *icons.Icon
+	Icon  icons.Icon
 	Align int
 	Color *rasm.Color
 	Muted bool // Reduce theme text opacity for supporting labels; explicit Color takes precedence.

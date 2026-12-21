@@ -57,7 +57,7 @@ func New(ctx *rasm.Context, items []rasm.MenuItem, opt Opt) *Pie {
 		copy(level, items[:pieMaxItems-1])
 
 		level[pieMaxItems-1] = rasm.MenuItem{
-			Text: "More", Icon: icons.Plus, Checked: -1, Enabled: 1,
+			Text: "More", Icon: icons.Plus(), Checked: -1, Enabled: 1,
 			Sub: items[pieMaxItems-1:],
 		}
 		items = level
@@ -171,7 +171,7 @@ func pieItemRect(rd *rasm.Renderer, n *Pie, i int) rasm.Rect {
 	uu := float32(rasm.RendererOf(n).Unit())
 	w := rd.TextWidth(it.Text, false) + 2*float32(rasm.RendererOf(n).Pad())
 
-	if it.Icon != nil {
+	if !it.Icon.IsZero() {
 		w += float32(rasm.RendererOf(n).IconSize()) + 0.3*uu
 	}
 
@@ -597,7 +597,7 @@ func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 		start, end := pieAccelRange(it.Text, n.accel[i])
 		rd.TextUnderlineRange(start, end)
 
-		if it.Icon != nil && it.Text != "" {
+		if !it.Icon.IsZero() && it.Text != "" {
 			is := float32(rasm.RendererOf(n).IconSize())
 			x0 := float32(r.Xmin) + 0.3*uu
 			alpha := float32(1)

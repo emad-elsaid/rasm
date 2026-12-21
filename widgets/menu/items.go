@@ -10,7 +10,7 @@ import (
 // Item describes a menu entry or a separator when Text is "-".
 type Item struct {
 	Text        string
-	Icon        *icons.Icon
+	Icon        icons.Icon
 	Shortcut    string
 	Description string
 	Checked     *bool // nil: no checkbox; false/true: a checkbox

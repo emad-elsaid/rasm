@@ -232,7 +232,7 @@ func TestBind(t *testing.T) {
 
 		calls := 0
 
-		rasm.BindEvent(ctx, rasm.EvContextClick, func(rasm.Event) { calls++ })
+		rasm.BindEvent(ctx, rasm.BuiltinKind(rasm.EvContextClick), func(rasm.Event) { calls++ })
 		menu.Bind(ctx)
 		menu.Bind(ctx)
 		ctx.Deliver(ctx.Root, rasm.PointerEvent{N: ctx.Root, Kind: rasm.EvContextClick})

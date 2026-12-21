@@ -18,9 +18,9 @@ func main() {
 
 	// #region tree-item
 	root := tree.Item(
-		"Scene", tree.NodeOpts{Icon: icons.SceneData},
+		"Scene", tree.NodeOpts{Icon: icons.SceneData()},
 		tree.Item("Cube", tree.NodeOpts{
-			Icon:    icons.MeshCube,
+			Icon:    icons.MeshCube(),
 			Data:    "cube",
 			Toggles: map[string]bool{"hide": true},
 		}),
@@ -37,11 +37,11 @@ func alternate() {
 	// #region tree-item-alternate
 	root := tree.Item(
 		"Assets", tree.NodeOpts{
-			Icon:     icons.FileFolder,
+			Icon:     icons.FileFolder(),
 			Expanded: new(false),
 		},
 		tree.Item("Texture", tree.NodeOpts{
-			Icon:    icons.ImageData,
+			Icon:    icons.ImageData(),
 			Data:    "texture.png",
 			Toggles: map[string]bool{"hide": false},
 		}),

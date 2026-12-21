@@ -80,12 +80,12 @@ func Attach(ctx *rasm.Context) *Inspector {
 	i.trace = rasm.Trace{Phase: i.phase, Region: i.region, Draw: i.draw, Event: i.event, Overlay: i.drawOverlay}
 	i.picker = toggle.New("Pick widget", false, toggle.Opt{
 		Fixed:    true,
-		Icon:     icons.Eyedropper,
+		Icon:     icons.Eyedropper(),
 		Desc:     "Select a widget in the application (Ctrl+Shift+C)",
 		OnChange: i.pick,
 	})
 	i.target = label.New("", label.Opt{Muted: true, Align: rasm.AlignRight, Fixed: true})
-	i.status = label.New("", label.Opt{Muted: true, Icon: icons.Time})
+	i.status = label.New("", label.Opt{Muted: true, Icon: icons.Time()})
 	i.selection = label.New("", label.Opt{Bold: true})
 	i.tabs = tabs.New([]tabs.Tab{
 		{Title: "Elements", Page: i.elementsPage()},
@@ -249,9 +249,18 @@ func (i *Inspector) event(n *rasm.Base, e rasm.Event) {
 		return
 	}
 
+	var k int
+
+	switch ev := e.(type) {
+	case rasm.PointerEvent:
+		k = ev.Kind
+	case rasm.RawEvent:
+		k = ev.Kind
+	}
+
 	kind := strings.TrimPrefix(fmt.Sprintf("%T", e), "rasm.")
-	switch e.(type) {
-	case rasm.PointerEvent, rasm.RawEvent:
+
+	if k > 0 {
 		names := [...]string{
 			rasm.EvPress:        "Press",
 			rasm.EvRelease:      "Release",
@@ -270,7 +279,7 @@ func (i *Inspector) event(n *rasm.Base, e rasm.Event) {
 			rasm.EvA11yTree:     "A11yTree",
 			rasm.EvA11yAction:   "A11yAction",
 		}
-		if k := e.EventKind(); uint(k) < uint(len(names)) && names[k] != "" {
+		if k < len(names) && names[k] != "" {
 			kind = names[k]
 		}
 	}
@@ -315,17 +324,17 @@ func setLabel(l *label.Label, s string) {
 }
 
 func action(title string, fn func()) *button.Button {
-	var icon *icons.Icon
+	var icon icons.Icon
 
 	switch {
 	case strings.HasPrefix(title, "Copy"):
-		icon = icons.Copydown
+		icon = icons.Copydown()
 	case title == "Clear":
-		icon = icons.X
+		icon = icons.X()
 	case strings.HasPrefix(title, "Reset"):
-		icon = icons.LoopBack
+		icon = icons.LoopBack()
 	case title == "Run":
-		icon = icons.Play
+		icon = icons.Play()
 	}
 
 	return button.New(title, button.Opt{Fixed: true, Icon: icon, OnClick: fn})

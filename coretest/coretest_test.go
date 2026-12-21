@@ -149,11 +149,11 @@ func TestBind(t *testing.T) {
 		root := column.New(column.Opt{})
 		ctx := coretest.Bind(root)
 		clicks := 0
-		btn := button.New("Run", button.Opt{Icon: icons.Play, OnClick: func() { clicks++ }})
+		btn := button.New("Run", button.Opt{Icon: icons.Play(), OnClick: func() { clicks++ }})
 		root.Add(btn)
 		require.Equal(t, "button", btn.Type())
 		require.Equal(t, "Run", btn.Text)
-		require.Equal(t, icons.Play, btn.Icon)
+		require.Equal(t, icons.Play(), btn.Icon)
 
 		rasm.Click(btn)
 		require.Equal(t, 1, clicks)
@@ -167,7 +167,7 @@ func TestBind(t *testing.T) {
 		rasm.NodeKey(off, &rasm.InputEvent{Keysym: "Return"})
 		require.Equal(t, 2, clicks)
 
-		ib := button.New("", button.Opt{Icon: icons.Add, Flat: true, OnClick: func() { clicks++ }})
+		ib := button.New("", button.Opt{Icon: icons.Add(), Flat: true, OnClick: func() { clicks++ }})
 		require.False(t, ib.Emboss)
 		rasm.Click(ib)
 		require.Equal(t, 3, clicks)
@@ -306,10 +306,10 @@ func TestBind(t *testing.T) {
 			require.Equal(t, 0, sb.Current)
 
 			st := sidetabs.New([]sidetabs.SideTab{
-				{Icon: icons.ObjectData, Title: "Object", Page: column.New(column.Opt{})},
-				{Icon: icons.Modifier, Title: "Modifiers", Page: column.New(column.Opt{}), Group: true},
+				{Icon: icons.ObjectData(), Title: "Object", Page: column.New(column.Opt{})},
+				{Icon: icons.Modifier(), Title: "Modifiers", Page: column.New(column.Opt{}), Group: true},
 			}, sidetabs.Opt{})
-			require.Equal(t, []*icons.Icon{icons.ObjectData, icons.Modifier}, st.ItemIcons)
+			require.Equal(t, []icons.Icon{icons.ObjectData(), icons.Modifier()}, st.ItemIcons)
 			require.Equal(t, []string{"Object", "Modifiers"}, st.Items)
 			require.Equal(t, []string{"0", "1"}, st.Groups)
 			require.Equal(t, 0, st.Current)
@@ -469,12 +469,12 @@ func checkSliderAndBooleans(t *testing.T, root *column.Column) {
 	tg := toggle.New(
 		"Toggle",
 		false,
-		toggle.Opt{Icon: icons.Checkmark, OnChange: func(v bool) { toggled = v }},
+		toggle.Opt{Icon: icons.Checkmark(), OnChange: func(v bool) { toggled = v }},
 	)
 	root.Add(tg)
 	tg.SetValue(1)
 	require.True(t, toggled)
-	require.Equal(t, icons.Checkmark, tg.Icon)
+	require.Equal(t, icons.Checkmark(), tg.Icon)
 
 	dec := decorator.New(true, decorator.Opt{})
 	root.Add(dec)

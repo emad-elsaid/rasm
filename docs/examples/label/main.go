@@ -19,7 +19,7 @@ func main() {
 
 	// #region label
 	node := label.New("Render complete", label.Opt{
-		Icon: icons.Checkmark,
+		Icon: icons.Checkmark(),
 		Bold: true,
 	})
 	// #endregion label

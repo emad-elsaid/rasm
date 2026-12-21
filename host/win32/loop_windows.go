@@ -291,7 +291,7 @@ func windowProc(hwnd, id, wp, lp uintptr) uintptr {
 }
 
 func (w *Window) message(id, wp, lp uintptr) (uintptr, bool) {
-	if id != 0 && id == taskbarCreated() {
+	if id != 0 && id == w.thread.taskbarCreated {
 		w.taskbarReady = true
 		if w.progressState != 0 {
 			w.applyProgress()
