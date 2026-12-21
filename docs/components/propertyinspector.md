@@ -1,7 +1,9 @@
 # Property Inspector
 
 `propertyinspector.New` binds a slice of numeric fields. Keep the same object
-order in each `Values` slice. **Mixed** shows that values differ; the number
+order in each `Values` slice.
+
+**Mixed** shows that values differ. The number
 shows the first object's value. Mixed fields open with blank input. Entering
 any valid value, even the first object's value, applies it to every object.
 Cancel a scrub to restore each object's original value and its linked values.
@@ -23,7 +25,7 @@ controls and linked values silently.
 
 Scrub the ruler to a frame, set Scale, then click the dot to store the value.
 Scrub back to that frame to recall it. Click the dot again to remove the key.
-The application owns the keys and uses `Refresh` when the playhead moves.
+The app owns the keys and uses `Refresh` when the playhead moves.
 
 ::: example propertyinspector alternate
 :::

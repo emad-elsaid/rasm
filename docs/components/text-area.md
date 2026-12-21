@@ -1,6 +1,6 @@
-# TextArea
+# Text area {#textarea}
 
-A multi-line text editor.
+Use `textarea.New` to edit multiple lines of text.
 
 ## Attributes
 
@@ -8,7 +8,7 @@ A multi-line text editor.
 |---|---|---|
 | `value` | `string` | Initial text. |
 | `opt` | `textarea.Opt` | Optional editor and shared widget settings. |
-| `Rows` | `int` | Natural height in lines; zero keeps the toolkit default of 8. |
+| `Rows` | `int` | Natural height in lines. Zero keeps the toolkit default of 8. |
 | `OnChange` | `func(string)` | Called when the text changes. |
 | `Desc` | `string` | Shared tooltip description. |
 | `Weight`, `Fixed`, `Fill` | `float64`, `bool`, `bool` | Shared layout sizing controls. |

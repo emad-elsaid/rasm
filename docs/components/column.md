@@ -1,6 +1,6 @@
-# column.New
+# `column.New`
 
-Stacks children vertically. `Column` uses theme defaults; `column.New`
+Stack children vertically with `Column` for theme defaults. `column.New`
 accepts `column.Opt`.
 
 ## Attributes
@@ -10,7 +10,7 @@ accepts `column.Opt`.
 | `column.New` | `column.Opt, ...rasm.Widget` | Column with options. |
 | `column.Opt.Opt` | `Opt` | Shared component and motion options. |
 | `column.Opt.Align` | `bool` | Joins children into one aligned block. |
-| `column.Opt.Spacing` | `*int` | Pixel gap; nil keeps the theme gap. |
+| `column.Opt.Spacing` | `*int` | Gap in pixels. Use `nil` for the theme default. |
 | `column.Opt.Padding` | `int` | Inner padding in pixels. |
 
 ## Examples

@@ -1,4 +1,4 @@
-# Events and State
+# Events and state
 
 Components expose typed callbacks in their option structs. For anything not
 covered, `rasm.On` installs a raw `rasm` handler.
@@ -17,8 +17,8 @@ button := button.New("+1", button.Opt{
 })
 ```
 
-Callbacks run on the window loop goroutine, while the event is being
-dispatched. Mutating the tree there is safe.
+The window loop runs callbacks on its own goroutine during event dispatch.
+You can safely update the tree in a callback.
 
 | Component | Callback |
 |---|---|
@@ -40,10 +40,10 @@ dispatched. Mutating the tree there is safe.
 A channel transfers data between goroutines. The window loop also needs a
 reason to wake up and read it. The [chat example](/guide/chat) starts a
 `Host.After` timer on the UI goroutine when a response begins. Each callback
-drains a bounded batch without blocking, updates one message and schedules
+drains a bounded batch without blocking, updates one message, and schedules
 the next callback only while the stream is active. The producer can block
 on a full channel without holding up input. Stop cancels the timer and
-signals the producer, including when it is blocked sending.
+signals the producer even if a send blocks.
 
 ## Raw handlers
 
@@ -64,8 +64,8 @@ rasm.On(node, rasm.Handlers{
 })
 ```
 
-`Handlers` includes press, release, double click, motion, enter/leave, key
-release, wheel, gesture, resize, configure, area and submit callbacks.
+`Handlers` includes press, release, double click, motion, enter, leave, key
+release, wheel, gesture, resize, configure, area, and submit callbacks.
 
 Callbacks receive the owning widget. The `Ref` slot stays available to the caller. A later `On` call merges fields instead of replacing the
 whole handler.
@@ -83,7 +83,7 @@ label.SetText("new")       // display update, no callback
 ```
 
 Numeric node values use `float64`, including fields configured for integer
-input. `SetValueInitial` also sets the default value; use `SetValue` for a
+input. `SetValueInitial` also sets the default value. Use `SetValue` for a
 clamped, notifying change, or `SetValueSilent` to update without notifying.
 Use `SetText` when syncing a label from your own model.
 
@@ -102,10 +102,11 @@ tabs := tabs.New(pages, tabs.Opt{
 })
 ```
 
-When the labels are wider than the node, the strip scrolls: plain wheel over it, or the chevron buttons at its ends; selecting a tab scrolls it into view. Ctrl+wheel still cycles tabs.
+If the labels don't fit, scroll the strip with the mouse wheel or the chevron
+buttons at either end. Selecting a tab scrolls it into view. Ctrl+wheel cycles tabs.
 
 Call `p.SetCollapsed(true)` or `p.Toggle()` on a panel. Call `tabs.Select(i)`
-to change pages; `tabs.Current` and `tabs.Page()` give the index and widget.
+to change pages. `tabs.Current` and `tabs.Page()` give the index and widget.
 
 ## Headless input
 
@@ -137,23 +138,27 @@ n.On = func(e rasm.Event) {
 }
 ```
 
-`ctx.Deliver(n, rasm.ChangeEvent{N: n, A: 1})` feeds one by hand (tests,
-custom hosts). `ctx.Tap` sees every event before dispatch, for tracing.
+In tests and custom hosts, send an event with
+`ctx.Deliver(n, rasm.ChangeEvent{N: n, A: 1})`. Use `ctx.Tap` to trace
+every event before dispatch.
 `rasm.NewEvent(n, kind, ref, a, b)` constructs a typed event from its kind and payload.
 
 ## Binding
 
-`menu.Bind(ctx)` handles context clicks, menu items and hotkeys. A context
+`menu.Bind(ctx)` handles context clicks, menu actions, and hotkeys. A context
 click arrives as a `rasm.PointerEvent` with kind `rasm.EvContextClick` and
 window coordinates. Widgets with explicit actions can send a `menu.Request`
 with the same kind. Use `rasm.BindEvent` before `menu.Bind` to handle that kind
-yourself. Component callbacks ride their node, so they
-work without it. Call it once, after `rasm.NewContext` and before
-`host.NewWindow`; `rasm.Unbind(ctx)` stops delivery. `app.NewApp` binds for you.
+yourself. Component callbacks belong to their node and work without a binding.
+
+Call `menu.Bind(ctx)` once, after `rasm.NewContext` and before `host.NewWindow`.
+`app.NewApp` binds for you. Call `rasm.Unbind(ctx)` to stop delivery.
 `ctx.Deliver` runs registered context handlers before `ctx.On`. Binding and
 unbinding leave the observer in `ctx.On` intact.
 
-## Disabled and hidden
+<a id="disabled-and-hidden"></a>
+
+## Control input and visibility
 
 `Opt.Disabled` and `Opt.Hidden` set the initial state. Change them later with:
 
@@ -162,7 +167,8 @@ node.SetEnabled(false)
 node.SetVisible(false)
 ```
 
-Disabled widgets do not receive input; hidden widgets are not laid out.
+`SetEnabled(false)` stops the widget from receiving input.
+`SetVisible(false)` also removes it from layout.
 
 ## Next
 

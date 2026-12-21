@@ -1,7 +1,7 @@
-# Headless Testing
+# Headless testing
 
-Every context can render without a display. That is how the project tests
-widgets, input and pixels.
+Every context can render without a display. That's how the project tests
+widgets, input, and pixels.
 
 Production `rasm` imports no widget plugin. Tests import the widget packages
 they construct, like any other code.
@@ -9,33 +9,36 @@ they construct, like any other code.
 ## Runnable widget examples
 
 From `docs/`, run `npm ci` and `npx playwright install chromium --only-shell`
-once. `npm run build` checks every widget's catalog entry, live example and
+once. `npm run build` checks every widget's catalog entry, live example, and
 compiled WebAssembly. Run `npm run test:live` after the build to check that
 Suzanne keeps rotating as the landing page scrolls, the showcase starts on
-demand and each component player draws in headless Chromium.
+demand, and each component player draws in headless Chromium.
 
 `scripts/test --headless ./cmd/showcase -run '^TestDemo_BuildPages$'` checks
 the desktop Showcase against every `widgets/*/widget.go` package. The
 test records painted widgets and their layout containers as it visits pages,
-opens popups and activates modal tools. Add a reachable example for every new
+opens popups, and activates modal tools. Add a reachable example for every new
 widget. If it needs a gesture to appear, exercise it in the test too.
 
 ## Widget pixels and performance
 
 `go test . -run 'TestWidgetPixels|TestWidgetStructure/BenchmarkCoverage'`
 requires a sample of every public widget in `doc_bench_test.go`. The same
-fixtures drive layout and full-frame paint benchmarks and SHA-256 comparisons
-of the 256 × 192 software raster in `doc_test.go`. Use deterministic data,
-including fixed image pixels for media. Graph nodes render inside an editor.
+fixtures drive layout and full-frame paint benchmarks. In `doc_test.go`,
+the tests compare `sha256` hashes of the 256 × 192 software raster.
+Use deterministic data, including fixed image pixels for media.
+Graph nodes render inside an editor.
 Input-only modal tools exercise input rather than drawing their own content.
 
-CI runs the same goldens on Linux, macOS, Windows and Go WebAssembly under Node.
-`scripts/android-widgets` runs the ARM64 binary on an authorized ADB device.
-Set `ANDROID_SERIAL` if several devices are attached. The `rasm-android` runner
-uses this on main when `RASM_ANDROID_RUNNER=true`. Cross-compilation alone
-does not verify Android output. GPU presentation is tested separately.
-Windows file browser tests require permission to create symbolic links
-(Developer Mode or an elevated shell).
+CI runs the same goldens on Linux, macOS, Windows, and Go WebAssembly under Node.
+`scripts/android-widgets` uses Android Debug Bridge to run the ARM64 binary
+on an authorized device. Set `ANDROID_SERIAL` if you connect several devices.
+The `rasm-android` runner uses this on main when `RASM_ANDROID_RUNNER=true`.
+Cross-compilation alone
+doesn't verify Android output. Separate tests check GPU presentation.
+
+Windows file browser tests require permission to create symbolic links.
+Use Developer Mode or an elevated shell.
 
 For reproducible comparisons, run these commands from the repository root,
 on the same idle machine and Go version, before and after the change:
@@ -61,22 +64,27 @@ go test -tags live -count=1 ./gpu/backends/d3d11 ./host/win32
 ```
 
 The offscreen test reads pixels back from a retained GPU texture and checks
-blending, clipping, texture sampling, text and resize. The window tests exercise
-DXGI presentation, software fallback, GDI pixels, input and window lifetime.
+blending, clipping, texture sampling, text, and resize. The window tests exercise
+presentation through DirectX Graphics Infrastructure, software fallback,
+pixels from the Graphics Device Interface, input, and window lifetime.
 
 ## macOS window smoke test
 
 On a Mac with a logged-in desktop, run:
 
 ```bash
-CGO_ENABLED=0 RASM_GPU=software go test -tags=integration -count=1 -timeout=90s -v ./host/cocoa
-CGO_ENABLED=0 RASM_GPU=metal MTL_DEBUG_LAYER=1 go test -tags=integration,metaltest -count=1 -timeout=90s -v ./gpu/backends/metal ./host/cocoa
-CGO_ENABLED=0 go test -tags=integration -run '^$' -bench '^BenchmarkBackend_Sink$' -benchmem -count=6 ./gpu/backends/metal
+CGO_ENABLED=0 RASM_GPU=software go test -tags=integration \
+  -count=1 -timeout=90s -v ./host/cocoa
+CGO_ENABLED=0 RASM_GPU=metal MTL_DEBUG_LAYER=1 \
+  go test -tags=integration,metaltest -count=1 -timeout=90s -v \
+  ./gpu/backends/metal ./host/cocoa
+CGO_ENABLED=0 go test -tags=integration -run '^$' \
+  -bench '^BenchmarkBackend_Sink$' -benchmem -count=6 ./gpu/backends/metal
 ```
 
 The window tests exercise AppKit on the main thread: keyboard and mouse
 events, marked and committed text, a private pasteboard, multiple windows,
-timers, close veto and weak references after cleanup. They check the native
+timers, close veto, and weak references after cleanup. They check the native
 backing size and simulate a 1× → 2× → 1× transition. To check physical
 display changes, run `go run ./cmd/showcase` and move the window between displays of different scales.
 
@@ -84,8 +92,8 @@ The second command requires a Metal device. It checks native presentation
 without fallback and compares offscreen GPU pixels to the software reference
 before and after resize. A clipped update must preserve the rest of the frame.
 The recovery test closes the active backend and checks the subsequent software
-frame. The benchmark measures warmed 1080p drawing including GPU completion,
-excluding window presentation and pixel readback.
+frame. After warmup, the benchmark measures 1080p drawing through GPU completion.
+It excludes window presentation and pixel readback.
 
 ## Render a frame
 
@@ -140,7 +148,7 @@ require.True(t, clicked)
 ```
 
 `Press`, `Release` and `Motion` take `(x, y, mods)`. They default to the left
-button; set `ctx.NextButton` before the call for another button. `ctx.Key(text,
+button. Set `ctx.NextButton` before the call for another button. `ctx.Key(text,
 keysym, mods)` and `ctx.Wheel(x, y, delta, mods)` cover the rest.
 
 ## Run all local suites
@@ -158,15 +166,19 @@ each suite's counts and exits nonzero if any suite fails. Counts overlap.
 Every suite fails if any selected test skips. The live suite uses the
 current desktop, including the native Wayland compositor.
 
-Install Go, Bash, `jq`, `dbus-daemon` for private Linux shell tests, Noto CJK and color emoji fonts, the [GPU and desktop
-dependencies](#linux-gpu-validation), and 32-bit Mesa. On Ubuntu, enable
-`i386` with `sudo dpkg --add-architecture i386`, run `sudo apt update`, then
+Install Go, Bash, `jq`, the [GPU and desktop dependencies](#linux-gpu-validation),
+and 32-bit Mesa. Install `dbus-daemon` for private Linux shell tests.
+Use Noto fonts for Chinese, Japanese, Korean, and color emoji.
+
+On Ubuntu, enable `i386` with `sudo dpkg --add-architecture i386`,
+run `sudo apt update`, then
 install `libegl1:i386 libegl-mesa0:i386 libgles2:i386 libgl1-mesa-dri:i386`.
 On Arch, use `lib32-mesa` and `lib32-libglvnd` from multilib.
-Go's race detector needs `CGO_ENABLED=1` and a C compiler such as GCC
-(`build-essential` on Ubuntu). The native suite needs an active X11 and
+
+Go's race detector needs `CGO_ENABLED=1` and a C compiler such as GCC.
+On Ubuntu, install `build-essential`. The native suite needs an active X11 and
 Wayland session with GPU buffer sharing and access to `/dev/dri` and
-`/dev/udmabuf`. A virtual display alone cannot complete it.
+`/dev/udmabuf`. A virtual display alone can't complete it.
 
 Benchmarks, lint, cross-platform builds and pull request comparisons run
 separately.
@@ -175,7 +187,7 @@ separately.
 
 Use `scripts/test` from the repository root with Bash and `jq`. It disables
 test caching, prints skipped test names and reasons, and fails on Go failures,
-GPU validation errors, no passing tests or unexpected skips.
+GPU validation errors, no passing tests, or unexpected skips.
 
 ```bash
 scripts/test --headless ./...   # strict checks without a display
@@ -188,9 +200,12 @@ scripts/test -tags=live ./host/wayland  # current Wayland session only
 scripts/test ./gpu/backends/vulkan -run '^TestNewWithConfig$/^ValidationOptIn$'
 ```
 
-The `live` build tag includes desktop and DMA-BUF tests. `--live` and
+The `live` build tag includes desktop tests and tests for the Linux
+`dma-buf` buffer sharing framework. `--live` and
 `scripts/virtual-desktop` select it automatically. The latter uses a private
-display and excludes hardware-only cases. Default builds omit live tests;
+display and excludes hardware-only cases.
+
+Default builds omit live tests.
 `--headless` also clears the display variables. The `noanim` build omits
 engine-dependent cases while retaining motion metadata and fallback tests.
 Mixed tests register their subtests using `coretest.Live` or `anim.Available()`.
@@ -199,42 +214,46 @@ Set `RASM_BASE_DIR` to a base checkout to include the global-state comparison.
 ## Linux GPU validation
 
 The Linux backend tests require shader tools, a Vulkan 1.3 device, the Khronos
-validation layer and EGL/GLES with `GL_KHR_debug`. Software Mesa works for
+validation layer, and OpenGL ES with `libEGL` and `GL_KHR_debug`. Software Mesa works for
 offscreen validation. Missing validators fail even in the headless test suite.
 
 ```bash
 # Arch
-sudo pacman -S --needed jq shaderc spirv-tools glslang vulkan-validation-layers mesa vulkan-swrast
+sudo pacman -S --needed jq shaderc spirv-tools glslang \
+  vulkan-validation-layers mesa vulkan-swrast
 # Ubuntu
-sudo apt install jq glslc spirv-tools glslang-tools vulkan-validationlayers mesa-vulkan-drivers libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri
+sudo apt install jq glslc spirv-tools glslang-tools vulkan-validationlayers \
+  mesa-vulkan-drivers libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri
 ```
 
 Both GPU commands verify that the Vulkan layer reports synchronization checks
 as active and that the GL debug queue delivers a probe. They check the GL
-program against driver state, link the GLES shaders with `glslangValidator`,
-validate embedded Vulkan binaries with `spirv-val` and compare recompiled
+program against driver state, link the OpenGL ES shaders with `glslangValidator`,
+validate embedded Vulkan binaries with `spirv-val`, and compare recompiled
 shader assembly, allowing reordered decorations. Use the scripts to detect
 driver errors printed outside Go assertions.
 
-`--gpu` excludes DRM device and DMA-BUF export tests. `--live` includes them
-and requires X11, Wayland, DMA-BUF support and an awake display.
+`--gpu` excludes Direct Rendering Manager device tests and `dma-buf` export
+tests. `--live` includes them and requires X11, Wayland, `dma-buf` support,
+and an awake display.
 
-### GitHub Actions desktop checks
+### Desktop checks in CI {#github-actions-desktop-checks}
 
-Every push and pull request runs `scripts/virtual-desktop -race`. Xvfb supplies
-an X11 display. Sway runs inside it and supplies a Wayland seat, pointer and
+GitHub Actions runs `scripts/virtual-desktop -race` on every push and pull request.
+Xvfb supplies an X11 display. Sway runs inside it and supplies a Wayland seat, pointer, and
 compositor. The drag test uses `swaymsg` on that private socket to press the
 pointer button and waits for the compositor to accept the drag.
 Mesa renders OpenGL with LLVMpipe and Vulkan with Lavapipe.
-The job requires both X11 presenters, Wayland Vulkan readback and the shared
-memory fallback. Missing displays, validators and unexpected skips fail the job.
+The job requires both X11 presenters, Wayland Vulkan readback, and the shared
+memory fallback. Missing displays, missing validators, and unexpected skips fail the job.
 
 To reproduce on Ubuntu, install `xvfb xauth sway wayland-utils` alongside the
-GPU packages above. On Arch, install `xorg-server-xvfb xorg-xauth sway wayland-utils`.
+GPU packages in [Linux GPU validation](#linux-gpu-validation).
+On Arch, install `xorg-server-xvfb xorg-xauth sway wayland-utils`.
 
-The virtual job excludes physical DRM devices, DMA-BUF export, modifier
-negotiation with real hardware and zero-copy presentation. Its summary
-reports when native coverage did not run. To automate native checks, register
+The virtual job excludes physical Direct Rendering Manager devices, `dma-buf`
+export, modifier negotiation with real hardware, and zero-copy presentation.
+Its summary reports when native coverage didn't run. To automate native checks, register
 a dedicated Linux Actions runner with the `rasm-gpu` label and set the repository
 variable `RASM_GPU_RUNNER=true`. Run the service in an active desktop session
 with access to X11, Wayland, `/dev/dri` and `/dev/udmabuf`. The hardware job
@@ -274,10 +293,10 @@ require.Equal(t, want.Pixels(), got.Frames[1].Pixels())
 ```
 
 `Recording()` snapshots the initial size and ordered actions, including
-frame boundaries. Each `Frame()` retains a separate raster in `Frames`;
-the JSON contains only inputs, including typed and pasted text. Replay
+frame boundaries. Each `Frame()` retains a separate raster in `Frames`.
+The JSON contains only inputs, including typed and pasted text. Replay
 trusted fixtures on a fresh tree with the same initial state and callbacks.
-Direct changes through `s.Ctx` and application state are outside the trace.
+Direct changes through `s.Ctx` and app state are outside the trace.
 
 Use `Press`, `Motion`, `Release` and `Cancel` for drags, or `Button` for
 extra buttons. `Touch` takes `(id, phase, x, y, mods)` and timestamps the
@@ -287,9 +306,11 @@ contact automatically. `CancelTouches`, `Wheel`, `Scroll`, `ScrollPx`,
 `Now()` starts at one second. Only `Advance` moves time, running due host
 timers in deadline order, then registration order for ties. Durations in
 JSON are nanoseconds. Call `Frame` explicitly after advancing to draw the
-new state. Each session owns a private image cache. Virtual time drives input,
-touch, scheduled widget callbacks and local transitions. Session frames do not
-advance real-time media or the process-wide motion timeline.
+new state. Each session owns a private image cache.
+
+Virtual time drives input events such as `Touch`, scheduled widget callbacks,
+and local transitions. Session frames don't advance real-time media or the
+process-wide motion timeline.
 
 ## Frame performance
 
@@ -297,7 +318,8 @@ Keep correctness tests in `name_test.go` and benchmarks in `name_bench_test.go`.
 Both require `name.go` in the same directory. Use `-run '^$'` to run only benchmarks.
 
 ```bash
-go test -tags=live ./host/wayland -run '^$' -bench '^BenchmarkWaylandPresent$' -benchtime=200x
+go test -tags=live ./host/wayland -run '^$' \
+  -bench '^BenchmarkWaylandPresent$' -benchtime=200x
 go test -tags=live ./gpu/backends/vulkan -run '^$' -bench . -benchmem
 ```
 
@@ -306,16 +328,17 @@ For a frame comparison:
 ```bash
 go test . -run '^$' -bench '^BenchmarkFrame$' -benchmem -count=10 > before.txt
 # Repeat after the change, writing after.txt.
-go run golang.org/x/perf/cmd/benchstat@v0.0.0-20261209194708-331cfee220ce before.txt after.txt
+go run golang.org/x/perf/cmd/benchstat@v0.0.0-20261209194708-331cfee220ce \
+  before.txt after.txt
 ```
 
 Use the same toolchain and idle machine for both runs. The suite exercises idle
-frames, 1,000 buttons, 64 nested containers, scrolling, typing, menus, movement
+frames, 1,000 buttons, 64 nested containers, scrolling, typing, menus, movement,
 and a changing dashboard. It includes trace overhead. `p95-ns` samples the last
 1,024 frames at most. `px/op` counts painted area including overlap.
 `commands/sample` measures a separate untimed command-stream frame.
 
-The hard budgets are deterministic: no layout, paint or submission on an idle
+The hard budgets are deterministic: no layout, paint, or submission on an idle
 frame, and only 64 painted pixels for an isolated 8×8 invalidation. Review
 timing and allocation changes in the pull request comparison.
 Use `s.Ctx.Now()` in time-dependent callbacks.
@@ -345,16 +368,16 @@ require.True(t, app.Ctx.SetTheme("dark"))
 app.Ctx.SetScale(1)
 ```
 
-Global state (the theme default, scale, fonts) is
-process-wide. Tests that change it should restore it with `t.Cleanup` and avoid
+The default theme, scale, and fonts apply process-wide.
+Tests that change these settings should restore them with `t.Cleanup` and avoid
 running concurrently with tests that depend on those settings. `-count=1`
-disables the test cache; it does not isolate tests within a package.
-A context's own theme is per context.
+bypasses the test cache but doesn't isolate tests within a package.
+A local theme affects only its own context.
 
 ## Golden frames
 
 The project hashes the frame buffer for pixel-exact tests. The test helper
-`frameHash` in `gpu/raster_test.go` shows the encoding; keep the expected hash
+`frameHash` in `gpu/raster_test.go` shows the encoding. Keep the expected hash
 inline in the test and regenerate it only for an intentional rendering change.
 For antialiased or font-dependent scenes, prefer targeted pixel samples over a
 whole-frame hash.
@@ -376,8 +399,8 @@ require.NoError(t, errB)
 
 Run those tests under `go test -race`. A single context must stay on one
 goroutine. Each context owns its motion clock. Use `ctx.Playback.Tick(elapsed)`
-to advance widget tweens in virtual time. Shared font, icon and image caches
-are synchronized internally.
+to advance widget tweens in virtual time. Rasm synchronizes access to shared
+font, icon, and image caches internally.
 
 ## Fuzzing
 
@@ -385,7 +408,8 @@ Run each target in its owning package:
 
 ```bash
 go test ./core -run '^$' -fuzz '^FuzzParseExpr$' -fuzztime 10s
-go test ./widgets/internal/screenmodel -run '^$' -fuzz '^FuzzParseThemeJSON$' -fuzztime 10s
+go test ./widgets/internal/screenmodel -run '^$' \
+  -fuzz '^FuzzParseThemeJSON$' -fuzztime 10s
 go test ./gpu/imbuf -run '^$' -fuzz '^FuzzDecode$' -fuzztime 10s
 ```
 
@@ -394,9 +418,9 @@ Their seed corpora run with the normal test suite.
 
 ## Test the callback, not the window
 
-A headless test does not need the X11 loop. Render, press, release, then assert
+A headless test doesn't need the X11 loop. Render, press, release, then assert
 on your own state or on typed getters such as `n.TextValue()` or
-`filebrowser.FBResultAt` (from `widgets/filebrowser`). This keeps tests fast
+`browser.Result()` from `widgets/filebrowser`. This keeps tests fast
 and works in CI without a display.
 
 ## Next

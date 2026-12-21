@@ -1,7 +1,7 @@
-# Examples Tour
+# Examples tour
 
 Run these commands from the repository root. Windowed demos use the
-[selected host](/guide/hosts): Wayland or X11 on Linux.
+[selected host](/guide/hosts). On Linux, choose Wayland or X11.
 
 | Demo | Shows | Display |
 |---|---|---|
@@ -9,12 +9,12 @@ Run these commands from the repository root. Windowed demos use the
 | `go run ./cmd/demo -mode ui` | Configured widgets: panels, tabs, scroll, inputs, numbers, colors | window |
 | `go run ./cmd/demo -mode rasm` | A raw node tree through `Context.Render` | headless |
 | `go run ./cmd/demo -mode raster` | Pure `gpu` drawing: shapes, text, images, meshes | headless |
-| `go run ./cmd/listdemo` | List, tree and grid views with selection and hover | window |
-| `go run ./cmd/textareademo` | Multi-line text, spans, selection and caret | window |
-| `go run ./cmd/nodedemo` | Node editor with sockets, controls and links | window |
-| `go run ./cmd/menudemo` | Menus, submenus, checkboxes, tooltip and pie menu | window |
+| `go run ./cmd/listdemo` | List, tree, and grid views with selection and hover | window |
+| `go run ./cmd/textareademo` | Multiline text, spans, selection, and caret | window |
+| `go run ./cmd/nodedemo` | Node editor with sockets, controls, and links | window |
+| `go run ./cmd/menudemo` | Menus, submenus, checkboxes, a tooltip, and a pie menu | window |
 | `go run ./cmd/filedemo` | File browser with a sample folder and filters | window |
-| `go run ./cmd/colordemo -mode picker` | Picker popup; use `-mode editors` for the ramp, curve, normal ball and histogram | window |
+| `go run ./cmd/colordemo -mode picker` | Color picker popup. Use `-mode editors` for the ramp, curve, normal ball, and histogram. | window |
 | `go run ./cmd/editordemo` | Editors and templates, headless | headless |
 | `go run ./cmd/screendemo` | Screen, areas, headers, sidebar, footer | window |
 | `go run ./cmd/regiondemo` | Regions, sidebar tabs, canvas display list | window |
@@ -36,24 +36,24 @@ Headless demos write to `/tmp/opencode/` by default.
 
 ## Suggested order
 
-1. `demo -mode ui` — constructing widgets with options.
-2. `demo -mode rasm` — setting widget properties directly.
-3. `listdemo` — data views and selection.
-4. `nodedemo` — the node editor.
-5. `screendemo` — Blender's area layout.
-6. `showcase` — everything together.
-7. `gpudemo` — the rendering seam.
+1. `demo -mode ui`: construct widgets with options.
+2. `demo -mode rasm`: set widget properties directly.
+3. `listdemo`: explore data views and selection.
+4. `nodedemo`: try the node editor.
+5. `screendemo`: explore Blender's area layout.
+6. `showcase`: see the widgets together.
+7. `gpudemo`: explore the rendering interface.
 
 ## Reading the source
 
-The demos check pixels as well as drawing. They are useful as integration tests:
+The demos check the pixels they draw, so you can use them as integration tests:
 
 ```bash
 go run ./cmd/demo -mode ui -timeout 2s -dump /tmp/ui.png
 ```
 
-Open the PNG and compare it with the widget checks printed on stdout. The
-`cmd/*` source is also the best place to copy accurate option combinations.
+Open `/tmp/ui.png` and compare the image with the widget checks on standard
+output. See `cmd/*` for working combinations of widget options.
 
 ## Interactive examples
 
@@ -72,7 +72,7 @@ package main
 
 import (
 	"github.com/emad-elsaid/rasm/docs/examples/example"
-	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
 func main() {
@@ -85,7 +85,8 @@ func main() {
 
 Import the widget packages the example constructs, as in any program.
 
-2. Build the player (`npm run build` does this for every example):
+2. Build the player. To build every example, run `npm run build` from `docs/`.
+   To build only `hello`, run this command from the repository root:
 
 ```bash
 go run ./cmd/docsexamples -only hello # docs/public/examples/hello.wasm
@@ -108,14 +109,14 @@ alternate UI:
 ```
 
 Put its code in `// #region name-alternate` in the same `main.go` file. The
-standard variant returns `false`; the alternate player sets the canvas
+standard variant returns `false`. The alternate player sets the canvas
 `data-variant="alternate"` before starting Go.
 
 `example.Show` wraps the children in a padded app. `example.Run` runs an app
-you built yourself. The `.wasm` files and `wasm_exec.js` are generated and
-git-ignored.
+you built yourself. The build generates `.wasm` files and `wasm_exec.js`.
+Git ignores these files.
 
-The [Showcase](/guide/showcase) is built the same way from `cmd/showcase`
-(`go run ./cmd/docsexamples -only showcase`), so every `npm run build` ships it
-with the other examples. A command can be added to the same page by listing it
-in `extraPrograms` in `cmd/docsexamples/main.go`.
+Each `npm run build` includes the [Showcase](/guide/showcase) from `cmd/showcase`
+alongside the other examples. To build it separately, run
+`go run ./cmd/docsexamples -only showcase`. To add another command to the same
+page, list it in `extraPrograms` in `cmd/docsexamples/main.go`.

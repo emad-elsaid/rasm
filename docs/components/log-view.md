@@ -1,7 +1,7 @@
-# Log View
+# Log view
 
-`logview.New(opt)` displays ANSI-styled records and follows new output
-until the user scrolls away.
+`logview.New(opt)` displays log records with terminal escape sequences for
+text color and bold formatting. The view follows new output until the user scrolls away.
 
 ## Filter a build log
 

@@ -1,4 +1,4 @@
-# box.New
+# `box.New`
 
 Creates a column with the theme box background.
 
@@ -9,7 +9,7 @@ Creates a column with the theme box background.
 | `box.New` | `box.Opt, ...rasm.Widget` | Box with options. |
 | `box.Opt.Opt` | `Opt` | Shared component and motion options. |
 | `box.Opt.Align` | `bool` | Joins children into one aligned block. |
-| `box.Opt.Spacing` | `*int` | Pixel gap; nil keeps the theme gap. |
+| `box.Opt.Spacing` | `*int` | Gap in pixels. Use `nil` for the theme default. |
 | `box.Opt.Padding` | `int` | Inner padding in pixels. |
 
 ## Examples

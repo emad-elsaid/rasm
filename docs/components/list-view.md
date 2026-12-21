@@ -1,8 +1,8 @@
-# ListView
+# List view {#listview}
 
 `github.com/emad-elsaid/rasm/widgets/list` provides an indexed list view.
-Value is an index; wheel scrolls, arrows select, double-click or `F2`
-renames.
+`value` selects a row by index. Scroll with the wheel and select a row with the arrow keys.
+Double-click a row or press `F2` to rename it.
 
 ## Attributes
 
@@ -10,12 +10,12 @@ renames.
 | --- | --- | --- |
 | `items` | `[]string` | Visible item labels. |
 | `value` | `int` | Initially selected item index. |
-| `Rows` | `int` | Visible row count; defaults to 5. |
+| `Rows` | `int` | Visible row count. The default is 5. |
 | `Icons` | `[]*icons.Icon` | Optional icons parallel to `items`. |
 | `OnChange` | `func(index int)` | Called with the selected index. |
 | `OnRename` | `func(index int, name string)` | Called after rename. |
 | `Desc` | `string` | Shared option: tooltip. |
-| `Disabled`, `Hidden` | `bool` | Shared options: disable or hide. |
+| `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
 | `Weight`, `Fixed`, `Fill` | `float64`, `bool`, `bool` | Sizing. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
 | `Initial`, `Animate` | `map[int]any` | Motion values keyed by animation constants. |

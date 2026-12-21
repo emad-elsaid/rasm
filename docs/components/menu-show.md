@@ -1,14 +1,14 @@
-# MenuShow
+# `MenuShow`
 
-Opens a popup menu in a context. A non-nil owner anchors it below that node; `At` supplies an explicit screen position.
+Opens a popup menu in a context. A non-nil owner anchors it below that node. `At` supplies an explicit screen position.
 
 ## Attributes
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `MenuShow(ctx, owner, items, opts)` | `*rasm.Context, rasm.Widget, []MenuItem, MenuOpts` | Opens a popup; a nil context returns nil. |
+| `MenuShow(ctx, owner, items, opts)` | `*rasm.Context, rasm.Widget, []MenuItem, MenuOpts` | Opens a popup. Returns `nil` for a `nil` context. |
 | `Title` | `string` | Popup title. |
-| `At` | `*[2]int` | Optional screen position; nil uses placement below the owner. |
+| `At` | `*[2]int` | Optional screen position. Pass `nil` to open below the owner. |
 | `OnPick` | `func(text string)` | Called for plain items. Items with callbacks or payloads keep their own dispatch. |
 | `MenuItem` | `MenuItem` | Items support `Text`, `Icon`, `Shortcut`, `Description`, `Checked`, `Disabled`, `OnClick`, `Sub`, `Data`, and `Ref`. |
 

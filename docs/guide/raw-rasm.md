@@ -1,4 +1,4 @@
-# Raw Rasm and gpu
+# Using a context and raster directly {#raw-rasm-and-gpu}
 
 Use a context directly for headless rendering or custom window integration.
 
@@ -21,13 +21,13 @@ root.Add(label)
 root.Add(button)
 ```
 
-`Add` attaches a constructed widget to the tree; it does not initialize it.
+`Add` attaches a constructed widget to the tree. It doesn't initialize the widget.
 Built-in constructors handle their own setup. For custom widgets, call
 `rasm.InitBase(w)` in the constructor to initialize the embedded base.
 
 Class names match Rasm's widgets: `column`, `row`, `panel`, `tabs`,
 `scroll`, `button`, `label`, `number`, `text`, `dropdown`, `list`, `tree`,
-`gridview`, and so on. Properties are set through typed methods:
+`gridview`, and so on. Set properties with typed methods:
 
 ```go
 label.SetText("hello")
@@ -36,10 +36,10 @@ panel.SetCollapsed(true)
 tree.SetHeaders([]string{"Name", "Kind"})
 ```
 
-Class-specific properties have their own functions in the plugin that owns the
-class (`screen.RegionSetSize`, `filebrowser.FBSetDir`, `ramp.RampSetActive`,
-`meter.MeterSetBounds`, …), and typed getters mirror them
-(`filebrowser.FBResultAt`, `graphnode.GraphNodePos`, `n.TextValue()`).
+Each plugin provides functions or methods for its own properties. For example,
+use `screen.RegionSetSize`, `browser.SetDir`, `ramp.RampSetActive`, or
+`meter.SetBounds` to update a widget. Read values with typed getters such as
+`browser.Result()`, `node.Pos()`, and `n.TextValue()`.
 
 ## Render headlessly
 
@@ -53,17 +53,19 @@ if _, err := ctx.Render(r, 480, 360, true); err != nil {
 }
 ```
 
-`Context` owns the tree, input, popup, damage, animation, undo and frame
-bookkeeping through embedded internal subsystems. Its `RD` is a renderer used
-for measurement and dispatch; each `Context.Render` creates a frame-local
-renderer with that frame's raster and clip state, then clears the raster at
-`EndFrame`. Default settings and shared caches remain process-wide.
-Context-local style overrides are limited to theme and scale; fonts and other
-defaults remain shared. For one-off drawing, make a renderer with
+`Context` manages the tree, input, popups, damage, animation, undo, and frame
+bookkeeping through embedded internal subsystems. It uses `RD` for measurement
+and dispatch. Each `Context.Render` creates a renderer with that frame's
+raster and clip state, then clears the raster reference at `EndFrame`.
+
+Contexts share default settings and caches across the process. You can override
+only the theme and scale per context. All contexts share fonts and other
+defaults. For one-off drawing, make a renderer with
 `rasm.NewRenderer()` and call `BeginFrame`.
 
-`ctx.Render` returns the number of regions drawn. The first call with `full`
-true draws everything; pass `false` on later calls to draw only damaged rects.
+`ctx.Render` returns the number of regions drawn. Pass `true` for `full` on
+the first call to draw everything. Pass `false` on later calls to draw only
+damaged rectangles.
 
 ## Open a window
 
@@ -97,7 +99,7 @@ if err := win.Run(); err != nil {
 
 `host.NewWindow(title, ctx, w, h)` returns `rasm.ErrNoHost` when no host is
 available. `Window.Run` owns the loop. `Window.RunFor(d)` runs for a bounded
-duration; `Window.RenderNow` renders once without entering the loop.
+duration. `Window.RenderNow` renders once without entering the loop.
 
 For a manually created context, set `ctx.NewWindow = host.NewWindow` so path
 fields can open file dialogs. Set `pathfield.Opt.OnBrowse` to choose a path
@@ -106,7 +108,7 @@ yourself. Call `menu.Bind(ctx)` to open context menus on secondary clicks.
 
 ## The host seam
 
-A context talks to its window through `rasm.Host`; headless contexts use
+A context communicates with its window through `rasm.Host`. Headless contexts use
 `rasm.NoHost`:
 
 ```go
@@ -122,8 +124,8 @@ type Host interface {
 }
 ```
 
-The platform windows implement it through `rasm.HostWindow`
-(`*x11.Window`, `*wayland.Window`, `*wasm.Window`). For tests or a custom loop,
+The platform windows `*x11.Window`, `*wayland.Window`, and `*wasm.Window`
+implement this interface through `rasm.HostWindow`. For tests or a custom loop,
 `rasm.HostFuncs` adapts functions:
 
 ```go
@@ -137,7 +139,7 @@ For timers, set `CanSchedule_: true` and supply an `AfterFunc` that schedules
 `f` on the host loop and returns a `rasm.Timer`. Its `Stop` method cancels
 the callback. `ctx.TooltipTimeout()` fires a due tooltip immediately in tests.
 
-A custom host can be supplied directly to an app:
+Pass your custom host's window factory directly to the app:
 
 ```go
 opts := app.AppOpts{NewWindow: myWindow}
@@ -195,10 +197,10 @@ r.DrawText(32, 40, "hello", 12, [4]float32{1, 1, 1, 1})
 ```
 
 `cmd/demo` shows the primitive set: rectangles, circles,
-polygons, gradients, images, text, meshes and the widget base shapes.
+polygons, gradients, images, text, meshes, and the widget base shapes.
 
-Images decode with `imbuf.LoadFile` (path) or `imbuf.Decode` (bytes), then draw
-from the frame's pixmap:
+Load an image from a path with `imbuf.LoadFile` or decode bytes with
+`imbuf.Decode`. Then draw the frame's pixmap:
 
 ```go
 ib, err := imbuf.LoadFile("scene.png", 800, 600)
@@ -208,15 +210,15 @@ if err != nil {
 r.DrawImage(0, 0, float32(ib.X), float32(ib.Y), ib.Pixmap(0), nil, 1, 0)
 ```
 
-`imbuf.DecodeFrame` reads one frame of an animation; `imbuf.Probe` reads a header
+`imbuf.DecodeFrame` reads one frame of an animation. `imbuf.Probe` reads a header
 without decoding pixels.
 
 ## Use a renderer directly
 
 The raster is the default renderer. To send the same draw calls to another
 backend, attach its `gpu.Sink` to a source raster and render the context into
-that source. The sink sees the stream; the source raster is only a coordinate
-surface and is never filled.
+that source. The sink receives the draw calls. The source raster supplies
+coordinates without storing the rendered pixels.
 
 Software, as the reference, consumes the stream back into pixels:
 
@@ -232,8 +234,8 @@ if _, err := ctx.Render(src, 320, 200, true); err != nil {
 src.DetachSink()
 ```
 
-GL and Vulkan are native presenters chosen by the host plan; both are pure Go
-and require `linux`:
+The host plan can select GL or Vulkan for native presentation. Both presenters
+use pure Go and require `linux`:
 
 ```go
 import (
@@ -258,9 +260,9 @@ frame := make([]uint32, 320*200)
 err = back.ReadFrame(frame) // top-down 0x00RRGGBB
 ```
 
-`vulkan.New()` has the same shape and requires Vulkan 1.3. For the window
-path (X11, or the Wayland dmabuf/readback paths), let the host own the presenter instead of
-attaching manually:
+`vulkan.New()` follows the same pattern and requires Vulkan 1.3. For X11
+windows and both Wayland paths, `dmabuf` and readback, let the host manage
+the presenter instead of attaching it manually:
 
 ```bash
 RASM_GPU=gl go run ./cmd/demo -mode ui
@@ -273,7 +275,7 @@ Use `host.SetRenderer` before opening a window to force a renderer.
 Wayland windows also expose `SetGPU` and `SetRenderer`. A window that already presents through a host must not have
 a second sink attached. `webgl.New(canvasID)` is the browser equivalent and needs
 `GOOS=js GOARCH=wasm`. See [Renderers](/guide/renderers) for capabilities,
-configs and the parity rules.
+configurations, and the parity rules.
 
 ## Widget primitives
 
@@ -293,12 +295,12 @@ rd.WidgetBut(&w, rect, 0, rasm.CnrAll)
 rd.TextIn(rect, "Button", th.Text, rasm.AlignCenter, false)
 ```
 
-A renderer draws only between `BeginFrame` and `EndFrame`. Text measurement
-(`rd.TextWidth`, `rd.FontSize`) works without a raster, which is what
-`Window.Renderer()` gives you outside a frame.
+A renderer draws only between `BeginFrame` and `EndFrame`. Outside a frame,
+`Window.Renderer()` returns a renderer without a raster. You can still measure
+text with `rd.TextWidth` and `rd.FontSize`.
 
-Use these when you are porting a widget or drawing a custom editor body; keep
-the theme colors and the unit-based rects.
+Use these primitives to port a widget or draw a custom editor body.
+Keep the theme colors and unit-based rectangles.
 
 ## Next
 

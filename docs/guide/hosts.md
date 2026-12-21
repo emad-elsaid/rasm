@@ -1,17 +1,17 @@
 # Hosts
 
-A host turns the toolkit into a real application window: it owns the platform
-window, delivers input, runs timers and presents the raster. Hosts live behind
-the window factory; `rasm` itself imports no platform package.
+Choose a host to open a window for your app. The host owns the platform
+window, delivers input, runs timers, and presents the raster. The window
+factory selects the host. `rasm` itself imports no platform package.
 
 | Host | Package | Build | Presentation |
 |---|---|---|---|
-| X11 / XWayland | `host/x11` | Linux | `XPutImage` (software), EGL/GL or Vulkan swapchain |
+| X11 or XWayland | `host/x11` | Linux | Software via `XPutImage`, GL via `libEGL`, or a Vulkan swapchain |
 | Cocoa | `host/cocoa` | macOS | Metal via `CAMetalLayer` or software via Core Graphics |
-| Win32 | `host/win32` | Windows 10 1703 or later | Direct3D 11 via DXGI or software via GDI `StretchDIBits` |
-| Wayland | `host/wayland` | Linux, not js | `wl_shm` buffers (software), or Vulkan (zero-copy dmabuf, readback fallback) |
+| Win32 | `host/win32` | Windows 10 1703 or later | Direct3D 11 via the DirectX Graphics Infrastructure (DXGI) or software via `StretchDIBits` in the Graphics Device Interface (GDI) |
+| Wayland | `host/wayland` | Linux, not js | Software via `wl_shm` buffers or Vulkan via zero-copy dmabuf with a readback fallback |
 | Browser | `host/wasm` | `js && wasm` | WebGL, else canvas `ImageData` |
-| Android (experimental) | `host/android` | `android && arm64` | `NativeActivity` and software RGBA buffers |
+| Experimental Android | `host/android` | `android && arm64` | `NativeActivity` and software buffers with red, green, blue, and alpha channels in that order |
 | Headless | `rasm.NewHeadlessSurface` | any | keeps the last raster |
 
 ## Choosing a host
@@ -37,10 +37,10 @@ import (
 
 On Linux the bundle resolves a host in this order:
 
-1. **Wayland**, when `WAYLAND_DISPLAY` is set and `wayland.Supported()` can
+1. **Wayland**, when the environment defines `WAYLAND_DISPLAY` and `wayland.Supported()` can
    connect.
 2. **X11/XWayland**, when `DISPLAY` works, including XWayland sessions.
-3. **Headless**, when neither connects; `host.NewWindow` returns
+3. **Headless**, when neither connects. `host.NewWindow` returns
    `rasm.ErrNoHost`.
 
 `RASM_HOST` or `host.SetHost` replaces the automatic plan:
@@ -49,14 +49,14 @@ On Linux the bundle resolves a host in this order:
 - `RASM_HOST=cocoa` or `host.SetHost("cocoa")` forces AppKit on macOS.
 - `RASM_HOST=win32` or `host.SetHost("windows")` forces Win32 on Windows.
 - `RASM_HOST=x11`/`xlib` or `host.SetHost("x11")` forces X11.
-- `host.SetHost("auto")`, or `RASM_HOST=auto` when no Go override is set, clears
-  the override and restores the automatic order. `headless` is accepted to
-  force the no-window choice.
+- `host.SetHost("auto")` clears the override and restores the automatic order.
+  Use `RASM_HOST=auto` if your Go code doesn't override the host.
+- `headless` forces the no-window choice.
 
-Forcing `RASM_HOST=wayland` without a compositor makes `NewWindow` fail; it does
-not fall back. `host.SetHost` validates the forced host up front and returns
-`selection.ErrHostUnavailable` (or `selection.ErrUnknownHost` for a name it does
-not know) instead of silently choosing another. The automatic path checks
+Without a compositor, `RASM_HOST=wayland` makes `NewWindow` fail without
+fallback. `host.SetHost` validates the forced host up front. It returns
+`selection.ErrHostUnavailable` for an unavailable host or `selection.ErrUnknownHost`
+for an unknown name instead of choosing another host. The automatic path checks
 `wayland.Supported()` first, so it falls back to X11, then headless.
 
 `host.Supported()` reports whether the selected host can open a window.
@@ -75,10 +75,10 @@ sel, err := host.Selected() // both selections plus the candidate lists
 
 Each `HostOption` and `RendererOption` has `Name`, `Available` and a `Detail`
 explaining a miss, such as `WAYLAND_DISPLAY is not set` or
-`libvulkan does not load`. `Available` is an optimistic display/library probe,
-not proof that a window or presenter will attach. `host.Selected()` returns a
-`selection.Selection` with the resolved `Host` and `Renderer` infos; each info
-also carries `Mode` (`auto` or the forced name) and its ordered candidate list.
+`libvulkan does not load`. `Available` checks the display or library.
+Even if the check passes, a window or presenter can fail to attach. `host.Selected()` returns a
+`selection.Selection` with the resolved `Host` and `Renderer`. Each includes
+an ordered candidate list and a `Mode` of `auto` or the forced name.
 See [Renderers](/guide/renderers#detecting-the-choice) for the renderer probe
 details.
 
@@ -90,49 +90,48 @@ stderr when the window factory resolves a host. `RASM_X11_DEBUG` and
 
 | Variable | Values | Effect |
 |---|---|---|
-| `RASM_HOST` | `auto`, `wayland`, `x11`, `xlib`, `cocoa`, `win32`, `windows`, `android`, `wasm`, `headless` | Force a host; `auto` is the default |
-| `RASM_GPU` | `auto`, `vulkan`, `vk`, `gl`, `metal`, `d3d11`, `webgl`, `software` | Force a renderer; `auto` is the default |
-| `RASM_UI_SCALE` | positive float | X11/Wayland UI scale; overrides the display DPI |
-| `RASM_X11_DEBUG` | any non-empty value | Print X11 setup, presenter and loop diagnostics to stderr |
+| `RASM_HOST` | `auto`, `wayland`, `x11`, `xlib`, `cocoa`, `win32`, `windows`, `android`, `wasm`, `headless` | Force a host. The default is `auto`. |
+| `RASM_GPU` | `auto`, `vulkan`, `vk`, `gl`, `metal`, `d3d11`, `webgl`, `software` | Force a renderer. The default is `auto`. |
+| `RASM_UI_SCALE` | positive float | Override the display DPI for UI scaling on X11 and Wayland |
+| `RASM_X11_DEBUG` | any non-empty value | Print X11 setup, presenter, and loop diagnostics to stderr |
 | `RASM_WAYLAND_DEBUG` | any non-empty value | Print Wayland protocol and setup diagnostics to stderr |
-| `RASM_WAYLAND_DMABUF` | `0` | Disable Wayland Vulkan zero-copy (dmabuf); present through readback |
+| `RASM_WAYLAND_DMABUF` | `0` | Use Vulkan readback instead of zero-copy dmabuf on Wayland |
 | `RASM_HOST_DEBUG` | any non-empty value | On Linux, print the selected host and mode when the window factory runs |
 
-`RASM_HOST` and `RASM_GPU` are trimmed and lowercased. `xlib` is `x11`, `vk` is
+Rasm trims whitespace from `RASM_HOST` and `RASM_GPU` and converts both values to lowercase.
+`xlib` is `x11`, `vk` is
 `vulkan`, `cpu`/`raster` are `software`, and `none` is `headless`. With no
-variable set, the platform default is Wayland-if-available, X11 otherwise, and
-the host-aware renderer priority below. `RASM_GPU=software` is the deterministic
-opt-out for tests and pixel comparisons.
+variable set, Linux prefers Wayland and falls back to X11. The host determines
+renderer priority. Use `RASM_GPU=software` for deterministic tests and pixel comparisons.
 
 ## Automatic renderers
 
-Host selection runs first, then the renderer plan is derived from the chosen
-host:
+Rasm selects a host first, then tries renderers in this order:
 
 | Host | Priority |
 |---|---|
-| X11 | Vulkan (Xlib swapchain), GL (EGL-on-X11), software |
+| X11 | Vulkan with an Xlib swapchain, GL via `libEGL` on X11, software |
 | Cocoa | Metal, software |
 | Win32 | Direct3D 11, software |
-| Wayland | Vulkan (dmabuf zero-copy, `wl_shm` readback fallback), software |
+| Wayland | Vulkan with zero-copy dmabuf or `wl_shm` readback, software |
 | Browser | WebGL, software `ImageData` |
 | Headless | software |
 
 On attach or context-creation failure the host tries the next candidate,
-ending with software. A forced renderer is tried alone: `RASM_GPU=gl` never silently
-selects Vulkan, and an unavailable forced renderer returns a clear error
-(`selection.ErrRendererUnavailable` or `selection.ErrRendererUnsupported`).
+ending with software. If you force a renderer, the host tries only that renderer.
+For example, `RASM_GPU=gl` never selects Vulkan. If the host can't use your
+choice, it returns `selection.ErrRendererUnavailable` or `selection.ErrRendererUnsupported`.
 
 `rasm.HostWindow` reports the attached renderer through `win.RendererName()`.
 The concrete X11 and Wayland windows also expose `SetGPU` and `SetRenderer`.
-`SetGPU(true)` requests automatic selection unless a renderer was forced;
+`SetGPU(true)` requests automatic selection unless you force a renderer.
 `SetGPU(false)` returns to software.
 
 ### Handling frame failures
 
 `ctx.Render` and `app.Render` return `(regions, err)`. A failed submission
 returns zero regions and leaves a full redraw pending. `win.RenderNow()` and
-`win.Present()` return errors directly, even when a software repaint is queued.
+`win.Present()` return errors directly, even when the host queues a software repaint.
 
 For automatic rendering, install `OnRenderError` before opening the window
 to observe fallback on the UI thread. `Run` and `RunFor` return errors that
@@ -150,16 +149,18 @@ if err := a.Run(); err != nil {
 ## Desktop shell
 
 `shell` provides desktop integration independently of the chosen renderer.
-Call it from the window's UI loop (the main thread on macOS). Use
+Call it from the window's UI loop. On macOS, this loop runs on the main thread. Use
 `shell.ShellFeatures()` to discover transports, then check each operation's
 result: a desktop service may disappear or deny permission.
 
-| Feature | Linux (X11 and Wayland) | Windows | macOS |
+On Linux, both X11 and Wayland support these features.
+
+| Feature | Linux | Windows | macOS |
 | --- | --- | --- | --- |
-| `ShellFeatureTray` | StatusNotifierWatcher, icon theme name and D-Bus menu | Notification area, `.ico` file | Status bar, image file or named image |
+| `ShellFeatureTray` | StatusNotifierWatcher, icon theme name, and D-Bus menu | Notification area, `.ico` file | Status bar with an image file or named image |
 | `ShellFeatureNotify` | Freedesktop Notifications | Notification-area balloon | UserNotifications in an identified `.app` bundle |
-| `ShellFeatureProgress` | KDE JobView service | Taskbar button | Shared Dock badge (latest update wins) |
-| `ShellFeatureRecent` | XDG `recently-used.xbel` | Recent Documents | NSDocumentController |
+| `ShellFeatureProgress` | K Desktop Environment (KDE) JobView service | Taskbar button | Shared Dock badge showing the last update |
+| `ShellFeatureRecent` | Desktop history in `recently-used.xbel` | Recent Documents | NSDocumentController |
 
 Open the window before registering a tray. For example, with a `rasm.HostWindow`
 named `win` and a platform icon string named `icon`:
@@ -185,13 +186,13 @@ return nil
 
 Keep the host alive until `tray.Close()`. Its `After` queue delivers activation
 and menu callbacks. `ShellSetCallbacks` installs a process-wide listener for
-`rasm.EvActivate` and `rasm.EvClick` (the menu item's `Ref` follows its `Fn`).
+`rasm.EvActivate` and `rasm.EvClick`. For each `rasm.MenuItem`, `Ref` follows `Fn`.
 `TraySetIcon` and `TraySetTooltip` update the registered item.
 
 `ShellNotify(title, body, icon)` returns zero on submission failure. A nonzero
 result means a request, not proof of display: macOS asks permission asynchronously
 and uses the bundle icon. `WindowSetProgress(win, shell.ProgressNormal, 0.5)`
-shows 50%; use `ProgressNone` to clear it. On KDE, `ProgressError` ends the job.
+shows 50%. Use `ProgressNone` to clear it. On KDE, `ProgressError` ends the job.
 
 `ShellAddRecent(path)` always remembers nonempty paths in memory and returns
 one when submitted to the desktop. `ClearRecentFiles` and `SetRecentLimit`
@@ -207,9 +208,10 @@ Use `After` to schedule UI work from other goroutines.
 Client sizes and pointer coordinates are physical pixels. The host tracks
 per-monitor DPI and uses Unicode keyboard and clipboard text.
 
-Direct3D 11 keeps a BGRA texture on the GPU between frames. The renderer
+Direct3D 11 keeps a texture on the GPU between frames. Its channels follow
+blue, green, red, and alpha order. The renderer
 updates damaged regions and copies the texture to the DXGI swap chain.
-It uses the system `d3dcompiler_47.dll` to compile the built-in HLSL shaders.
+It uses the system `d3dcompiler_47.dll` to compile the built-in High Level Shading Language (HLSL) shaders.
 Set `RASM_GPU=d3d11` to require device creation or `RASM_GPU=software` to use
 GDI. In automatic mode a failed device setup falls back to GDI. A presentation
 failure requests a full software repaint and reports the frame error.
@@ -221,7 +223,7 @@ the offscreen and desktop tests.
 
 Call `Open`, `Run` and `Close` from the main goroutine. Cocoa pins that
 goroutine to the initial OS thread. One AppKit event loop services all
-open windows. Window creation and `SetSize` take points; `GetSize` returns
+open windows. Window creation and `SetSize` take points. `GetSize` returns
 backing pixels. Each context follows its window's backing scale.
 
 ```bash
@@ -236,7 +238,7 @@ software redraw. Check `win.RendererName()` for the active renderer.
 
 Command shortcuts use Rasm's Ctrl modifier. AppKit delivers marked and
 committed text through `NSTextInputClient`. The host supports plain-text
-clipboard access and a shared Dock progress badge; pointer warping is unavailable.
+clipboard access and a shared Dock progress badge. It doesn't support pointer warping.
 
 ## X11
 
@@ -245,9 +247,9 @@ protocol client. It needs no cgo and works under XWayland.
 
 The window provides:
 
-- A toplevel with `WM_DELETE_WINDOW`, title, size, move/resize, above,
-  maximized and opacity hints.
-- Clipboard get/set, xcursor pointers, pointer warp and timers through
+- A top-level window with `WM_DELETE_WINDOW` and hints for title, size,
+  moving, resizing, always-on-top behavior, maximization, and opacity.
+- Clipboard reads and writes, xcursor pointers, pointer warping, and timers through
   `rasm.Host.After`.
 - Damage-only presentation: only damaged regions reach `XPutImage`.
 - `WM`/`WMGet` window controls and `SetProgress` through the KDE JobView service.
@@ -263,7 +265,7 @@ RASM_X11_DEBUG=1 go run ./cmd/demo -mode ui
 
 ### GPU presentation
 
-X11 tries Vulkan, GL and then software. Force one with:
+X11 tries Vulkan, GL, and then software. Force one with:
 
 ```bash
 RASM_GPU=gl go run ./cmd/demo -mode ui
@@ -271,21 +273,22 @@ RASM_GPU=vulkan go run ./cmd/demo -mode ui
 RASM_GPU=software go run ./cmd/demo -mode ui
 ```
 
-A window can also ask with `win.SetGPU(true)`; without a forced renderer that
-is the automatic priority. `win.GPU()` reports whether a presenter is attached
-and `win.RendererName()` names it (`vulkan`, `gl` or `software`).
+`win.SetGPU(true)` requests the same order unless you force a renderer.
+`win.GPU()` reports whether the window has a GPU presenter.
+`win.RendererName()` returns `vulkan`, `gl`, or `software`.
 
 The presenter attaches on the render goroutine before a frame draws.
-`raster.AttachSink` replaces `XPutImage`; the window keeps no GPU state in
-`rasm`. An attach failure walks to the next candidate, then software; a swap
-failure detaches the sink, marks the raster dirty and continues on software.
-Transparent (32-bit ARGB) windows stay on software.
+`raster.AttachSink` replaces `XPutImage`. The window keeps no GPU state in
+`rasm`. If attachment fails, the host tries the next candidate, then software.
+If a swap fails, the host detaches the sink, marks the raster dirty, and continues on software.
+Transparent windows stay on software and use 32-bit pixels with alpha,
+red, green, and blue channels in that order.
 
 `host/x11` also exposes `SetKeepAlive` and `SetStopCheck` for hosts that
 drive `Pump` themselves.
 
 Live tests open real toplevels: `TestNewWindow/X11WindowLive`, `TestWindow_RenderNow`,
-`TestWindow_ClipGet/X11ClipboardExternalLive`, `TestWindow_WMGet/X11WMLive`; the GPU paths are
+`TestWindow_ClipGet/X11ClipboardExternalLive`, and `TestWindow_WMGet/X11WMLive`. The GPU paths are
 `TestWindow_Present/LiveX11GLPresent` and `TestWindow_Present/LiveX11VulkanPresent`.
 
 ## Wayland
@@ -296,27 +299,28 @@ motion from surface coordinates to raster pixels. Wheel events use notches.
 
 `host/wayland` is a native port of `kit_window_wayland.c` over
 `github.com/rajveermalviya/go-wayland/wayland` and `github.com/unxed/xkb-go`.
-It is pure Go and needs no cgo or X server.
+It uses pure Go and needs no cgo or X server.
 
-- **W1** — registry, `wl_compositor`/`wl_shm`, xdg-shell toplevels, two shared
-  memory buffers with damage-only copies, frame callbacks, configure/resize/
-  close, pointer, XKB keyboard with repeat, timers/wake and xcursor cursors.
-- **W2** — `wl_data_device` clipboard, outputs and fractional scale through
-  `wp_viewporter` (falling back to integer buffer scale), `xdg-decoration`,
-  touch contacts and pinch gestures.
-- **W3** — `zwp_text_input_v3` IME and `zwp_primary_selection_v1`. Preedit,
-  commit and delete-surrounding arrive in protocol order as
-  `Context.ImeEvent`/`Context.ImeDeleteSurrounding`; the focused widget reports
-  its caret rect. Middle click pastes the primary selection; a copy sets it.
-  The host registers its own text-input proxy: events route by surface id, so a
-  stale focus enter for an already destroyed surface is ignored instead of
-  panicking the reader.
-- **W4** — Vulkan presentation, layer-shell and drag-and-drop. The frame
-  renders into exported dmabuf images the compositor samples (or, as a fallback,
-  the headless target copied into the `wl_shm` buffer the software path
-  presents). `zwlr_layer_shell_v1` v4 maps
-  a window onto a background/bottom/top/overlay layer, and `wl_data_device`
-  carries drag sources and destinations.
+- **W1**: the registry, `wl_compositor`, `wl_shm`, and xdg-shell top-level windows.
+  Two shared memory buffers copy only damaged regions. The host handles frame
+  callbacks, configuration, resizing, closing, timers, and wakeups. It supports
+  pointer input, xcursor cursors, and the X Keyboard Extension (XKB) with key repeat.
+- **W2**: the `wl_data_device` clipboard, outputs, `xdg-decoration`, touchscreen
+  contacts, and pinch gestures. Fractional scaling uses `wp_viewporter` and
+  falls back to integer buffer scaling.
+- **W3**: input method editor support via `zwp_text_input_v3` and primary
+  selection via `zwp_primary_selection_v1`. The host delivers preedit, commit,
+  and delete-surrounding events in protocol order through `Context.ImeEvent`
+  and `Context.ImeDeleteSurrounding`. The focused widget reports its caret rectangle.
+  Copying sets the primary selection. A middle click pastes it.
+  The host registers its own text-input proxy and routes events by surface ID.
+  It ignores stale focus entry events for destroyed surfaces so the reader doesn't panic.
+- **W4**: presentation through Vulkan, layer-shell, and drag and drop.
+  The compositor samples exported dmabuf images that hold the rendered frame.
+  As a fallback, the host copies the headless target into the `wl_shm` buffer
+  that the software path presents. `zwlr_layer_shell_v1` v4 maps a window
+  to the background, bottom, top, or overlay layer. `wl_data_device` carries
+  drag sources and destinations.
 
 ### Vulkan zero-copy and readback
 
@@ -327,69 +331,81 @@ RASM_WAYLAND_DMABUF=0 RASM_GPU=vulkan go run ./cmd/demo -mode ui
 ```
 
 With no `RASM_GPU` the Wayland host tries Vulkan and falls back to software.
-`RASM_GPU=vulkan` (or `vk`) forces Vulkan with the best present path, in this
-order: **zero-copy dmabuf**, then **Vulkan readback** into the `wl_shm` buffer
-the software path presents, then **software**.
+`RASM_GPU=vulkan` or `RASM_GPU=vk` forces Vulkan. The host prefers **zero-copy
+dmabuf**, then tries **Vulkan readback** into the `wl_shm` buffer that the
+software path presents. **Software** is the final fallback for presentation failures.
 
 Zero-copy: the presenter renders into three exportable dmabuf images and the
 host hands them to the compositor as `wl_buffer`s from the hand-written
-`zwp_linux_dmabuf_v1` client. It is tried only when the compositor advertises
-ARGB8888 (used for every window, premultiplied like the raster), the Vulkan
-device exports a modifier the compositor accepts, and the device matches
-(the v4 feedback `main_device` against the Vulkan DRM nodes; on a hybrid GPU
-only a tranche whose target device is the Vulkan device counts). Modifiers go
-in compositor tranche order with LINEAR last. Every buffer is probed with the
-asynchronous `params.create` (`created`/`failed` are non-fatal, unlike
-`create_immed`), so a rejected modifier just moves to the next one; frames use
-the readback path until a probe succeeds. A display error or any Vulkan error
-afterwards demotes the window to readback (and then software) and is reported
-as a frame error. Resizes and scale changes recreate the images and buffers.
-`Window.GPUZeroCopy()` reports the path; `Window.GPUInfo()` and
+`zwp_linux_dmabuf_v1` client. Zero-copy requires all three conditions:
+
+- The compositor advertises ARGB8888. Every window uses premultiplied colors, like the raster.
+- The Vulkan device exports a modifier the compositor accepts.
+- The tranche, a group of formats, passes the device check. If the host knows
+  both the tranche target and the Vulkan device's Direct Rendering Manager (DRM)
+  nodes, the target must match one of those nodes.
+
+The host tries modifiers in compositor tranche order, with LINEAR last.
+It probes each buffer with asynchronous `params.create`. Unlike `create_immed`,
+this request lets the host handle `created` or `failed` without a fatal error.
+If the compositor rejects a modifier, the host tries the next one.
+Frames use readback until a probe succeeds.
+
+After a successful probe, the host reports any display or Vulkan error as a
+frame error and switches to readback, then software if necessary.
+Resizes and scale changes recreate the images and buffers.
+`Window.GPUZeroCopy()` reports the path. `Window.GPUInfo()` and
 `RASM_WAYLAND_DEBUG` add the modifier and device-match result.
 `RASM_WAYLAND_DMABUF=0` forces readback.
 
-Known limits: a hybrid GPU whose compositor has no tranche on the Vulkan device
-reads back; a compositor without `zwp_linux_dmabuf_v1` reads back; only the
-default (not per-surface) feedback is used, so later feedback changes are
-ignored; synchronisation is a CPU wait on the frame fence before commit, not
-explicit sync (`wp_linux_drm_syncobj`); `VK_KHR_wayland_surface` stays unbound
-because the pinned client has object ids only.
+The host uses readback if the compositor lacks `zwp_linux_dmabuf_v1` or
+no tranche passes these checks. It uses only default
+feedback and ignores per-surface feedback and later changes.
+
+The CPU waits on the frame fence before commit instead of using explicit
+sync through `wp_linux_drm_syncobj`. The pinned client exposes only object IDs,
+so the host can't bind `VK_KHR_wayland_surface`.
 
 Each zero-copy image keeps its pixels between uses. Rasm repaints the current
-damage and any changes the image missed while the compositor held it. Only
-the new damage is reported to the compositor.
+damage and any changes the image missed while the compositor held it. Rasm
+reports only the new damage to the compositor.
 
 The readback path updates damaged regions of a retained Vulkan target and
 copies new and missed changes into the acquired `wl_shm` buffer.
-Transparent windows keep Vulkan (premultiplied `0xAARRGGBB`, ARGB8888 on both
-paths). Any attach or present failure drops the sink and continues on the
-software raster. `win.SetGPU(true)` asks for the
-automatic priority, and `win.GPU()` reports whether one is attached.
+Transparent windows keep Vulkan. Both paths use premultiplied ARGB8888
+pixels in `0xAARRGGBB` format. Any attach or present failure drops the sink
+and continues on the software raster. `win.SetGPU(true)` requests automatic
+selection. `win.GPU()` reports whether the window has a GPU presenter.
 
 ### Layer-shell
 
-`WM("layer", layer, keyboard)` recreates the surface role. The layer is `0`
-background, `1` bottom, `2` top or `3` overlay; `-1` returns to a regular
-toplevel. `keyboard` is the layer surface's keyboard interactivity (`0` none,
-`1` exclusive, `2` on demand). `WM("anchor", edges, exclusive)` sets the anchor
-bitfield (`rasm.AnchorN|AnchorS|AnchorW|AnchorE`) and exclusive zone; anchoring
-both ends of an axis asks the compositor for that axis' size. Without the
-protocol the window stays an xdg toplevel; `WMGet("layer")` reports whether
-the compositor has it (`0`/`1`) and the window's current layer.
+`WM("layer", layer, keyboard)` recreates the surface role. Set `layer` to `0`
+for background, `1` for bottom, `2` for top, or `3` for overlay. Use `-1` to
+return to a regular top-level window. Set `keyboard` to `0` for no keyboard
+input, `1` for exclusive input, or `2` for input on demand.
+
+`WM("anchor", edges, exclusive)` sets the anchor bitfield
+`rasm.AnchorN|AnchorS|AnchorW|AnchorE` and the exclusive zone. Anchoring
+both ends of an axis asks the compositor to set the size along that axis.
+Without the protocol, the window stays an xdg top-level window.
+`WMGet("layer")` reports protocol support as `0` or `1` and returns the window's current layer.
 
 ### Drag and drop
 
 `Window.DragStart(text, uris)` starts a drag from the window over
-`wl_data_device`, offering `text/plain` and/or `text/uri-list`. The serial is
-the last input event's, as the protocol requires (pointer button, touch or
-keyboard); a synthetic test has none, so a drag cannot start unattended. `Window.SetDragHandler(fn)` receives `DragEvent`s
-(`DragEnter`, `DragMotion`, `DragLeave`, `DragDrop`) with window-local
-coordinates, the chosen MIME type, and the text or parsed URI list at drop.
+`wl_data_device`, offering `text/plain`, `text/uri-list`, or both. The protocol
+requires the serial from the last pointer button, touchscreen, or keyboard event.
+A synthetic test lacks that serial, so it can't start a drag unattended.
+
+`Window.SetDragHandler(fn)` registers a handler for four `DragEvent` types:
+`DragEnter`, `DragMotion`, `DragLeave`, and `DragDrop`. Events include
+window-local coordinates and the chosen media type. On drop, the handler
+also receives the text or parsed URI list.
 
 Deliberate limitations:
 
-- `xdg_popup` is not bound: every Rasm popup (menus, pie menus, tooltips,
-  popovers) draws in-window, so no popup surface is needed.
+- Rasm draws all popups inside the window, including menus, pie menus,
+  tooltips, and popovers. The host doesn't bind `xdg_popup` or need a popup surface.
 - The compositor-drawn cursor uses `wp_cursor_shape_manager_v1` when present,
   with the fixed xcursor client cursor as fallback.
 
@@ -406,47 +422,48 @@ Live tests: `TestNewWindow/WaylandWindowLive`, `TestHostState_Present`,
 `TestSupported`. Missing required compositor features or drivers fail the
 live suite. `TestWindow_DragStart/WaylandDragLive` needs an input serial
 from the compositor. The virtual desktop suite supplies a pointer press
-through its private Sway socket. The
-synthetic routing tests (`TestHostState_DragEnter/DragEnterMotionDropURIList`, `TestHostState_DragLeave`,
-`TestDragMime`, `TestWindow_DragStart/DragStartGuards`) pass headless.
+through its private Sway socket. These synthetic routing tests pass headless:
+`TestHostState_DragEnter/DragEnterMotionDropURIList`, `TestHostState_DragLeave`,
+`TestDragMime`, and `TestWindow_DragStart/DragStartGuards`.
 
-## WASM
+## Wasm
 
-`host/wasm` is a browser host built on `syscall/js`. It implements the same
+`host/wasm` runs WebAssembly in the browser through `syscall/js`. It implements the same
 `rasm.HostWindow` contract as the native hosts.
 
-- **Canvas** — looks for the element named by `wasm.CanvasID` (default
-  `rasm-canvas`), then creates one if the document has a body. `SetCanvasID`
-  renames it.
-- **Injected canvas** — when the embedder sets `globalThis.__rasm_canvas` to an
+- **Canvas**: the host looks for the element whose ID matches `wasm.CanvasID`.
+  The default is `rasm-canvas`. If the element doesn't exist and the document
+  has a body, the host creates the canvas. `SetCanvasID` renames it.
+- **Injected canvas**: when the embedder sets `globalThis.__rasm_canvas` to an
   `HTMLCanvasElement`, the host captures it once per instance and uses it
   instead of looking up the id.
-- **Frames** — WebGL draws the sink stream straight to the canvas through
-  `webgl.NewFromElement`. When WebGL is unavailable or `RASM_GPU=software` is
-  set, the raster's damaged rects are copied into canvas `ImageData` rows at
-  their stride offset. A failed automatic WebGL attach reports the error; if the attempt
-  locked the canvas, the host replaces it with a fresh 2D canvas and continues
+- **Frames**: the host uses `webgl.NewFromElement` to draw the sink stream
+  directly to the canvas with WebGL. If WebGL is unavailable or you set
+  `RASM_GPU=software`, the host copies damaged raster rectangles into canvas
+  `ImageData` rows at their stride offset. The host reports any error during
+  automatic WebGL attachment. If the attempt locked the canvas, the host
+  replaces it with a fresh 2D canvas and continues
   on `ImageData`. `requestAnimationFrame` drives frames.
-- **Scale** — `devicePixelRatio` becomes the toolkit scale; the canvas backing
-  size is the CSS size times DPR. A `ResizeObserver` follows the CSS box when
+- **Scale**: `devicePixelRatio` becomes the toolkit scale. The canvas backing
+  size is the CSS size times the device pixel ratio. A `ResizeObserver` follows the CSS box when
   the browser has one, and the `resize` event is a fallback.
-- **Input** — DOM mouse, touch, wheel, key and paste events are queued to the
-  window loop and mapped to Rasm input.
-- **Clipboard** — writes go to `navigator.clipboard.writeText`, with an
-  `execCommand` textarea fallback. Reads are asynchronous, so `ClipGet` serves
-  the cached text from a resolved `readText`, a paste event or a write.
-- **Timers** — `Host.After` uses `setTimeout`; `CanSchedule` is true.
+- **Input**: the host queues DOM mouse, touchscreen, wheel, key, and paste events for the
+  window loop and maps them to Rasm input.
+- **Clipboard**: writes go to `navigator.clipboard.writeText`, with an
+  `execCommand` textarea fallback. `ClipGet` returns the text cached by
+  `ClipSet` or a paste event.
+- **Timers**: `Host.After` uses `setTimeout`. `CanSchedule` returns true.
 
-The window has no pointer warp (`Warp` records nothing), no IME overlay, no
-native window id (`Handle` returns 0) and no taskbar progress
-(`SetProgress` returns false). `WM`/`WMGet` cover canvas opacity, visibility,
-focus, screen size and scale.
+The browser lacks pointer warping, an input method editor overlay, a native
+window ID, and taskbar progress. `Warp` records nothing, `Handle` returns
+0, and `SetProgress` returns false. `WM` and `WMGet` cover canvas opacity,
+visibility, focus, screen size, and scale.
 
 The browser host tries WebGL first, then software `ImageData`. `RASM_GPU=webgl`
-forces WebGL and `RASM_GPU=software` keeps the deterministic Canvas2D path;
-either way the canvas sizing, DPR, cursor and clipboard behavior are unchanged.
+forces WebGL and `RASM_GPU=software` keeps the deterministic Canvas2D path.
+Both paths use the same canvas sizing, device pixel ratio, cursor, and clipboard behavior.
 WebGL text uses the Canvas2D fallback, so glyph shapes can differ from the
-software raster; use `RASM_GPU=software` for pixel comparisons. The shared docs
+software raster. Use `RASM_GPU=software` for pixel comparisons. The shared docs
 example runner, `docs/examples/example.Run`, calls `host.SetRenderer("software")`
 so every example canvas stays on the deterministic `ImageData` path. See
 [WebGL](/guide/renderers#webgl).
@@ -458,7 +475,7 @@ loads `wasm_exec.js` once, instantiates one Go program per example and
 serializes startup because the host reads the canvas from
 `globalThis.__rasm_canvas`. `cmd/docsexamples` builds each
 `docs/examples/<name>` to `docs/public/examples/<name>.wasm`. The page clears
-the global once the canvas has been claimed.
+the global once the host claims the canvas.
 
 ## Host contract
 
@@ -477,7 +494,7 @@ type Host interface {
 }
 ```
 
-`Timer` has one method, `Stop`. `rasm.NoHost` is the all-no-op headless default;
+`Timer` has one method, `Stop`. The headless default, `rasm.NoHost`, does nothing.
 `rasm.HostFuncs` adapts functions for tests and custom loops. A context adopts a
 host with `ctx.SetHost(h)`.
 
@@ -560,20 +577,21 @@ if window, ok := a.Window.(rasm.VSyncWindow); ok {
 ```
 
 `VSync()` reports host pacing, not the monitor's scanout. Check it after the
-first frame, when the presenter has attached. Disabling pacing does not
+first frame, when the presenter has attached. Turning off pacing doesn't
 schedule redraws on an idle window. `RequestFrame` still requests individual
-callbacks; it does not change the window's presentation mode.
+callbacks without changing the window's presentation mode.
 
 - Wayland can skip frame callbacks, but still waits for free buffers.
 - X11 uses the RandR mode of the output with the largest window overlap.
-  Missing mode timing falls back to 60 Hz. Unpaced mode requests EGL swap
-  interval zero or Vulkan immediate presentation; FIFO-only surfaces stay paced.
+  Missing mode timing falls back to 60 Hz. Unpaced mode requests a `libEGL` swap
+  interval zero or Vulkan immediate presentation. Surfaces that support only
+  `VK_PRESENT_MODE_FIFO_KHR` stay paced.
 - Win32 targets 60 Hz for paced animation and uses swap interval one on Direct3D 11.
 - Cocoa waits for AppKit events and timer deadlines while idle. Paced animation
   follows a Core Video display link, falling back to the screen's maximum frame
   rate or 30 Hz if both sources are unavailable. Unpaced mode disables Metal
   layer display sync.
-- Browsers control pacing and do not implement `rasm.VSyncWindow`. The input
+- Browsers control pacing and don't implement `rasm.VSyncWindow`. The input
   queue preserves discrete events and coalesces adjacent pointer positions.
 
 For X11 and Wayland, `hostutil.SetClipboardBudget(bytes)` and
@@ -589,7 +607,7 @@ Pass a constructor to the app:
 opts := app.AppOpts{NewWindow: myWindow}
 ```
 
-A custom window implements `rasm.HostWindow`; the kernel imports nothing
+A custom window implements `rasm.HostWindow`. The kernel imports nothing
 platform-specific.
 
 ## Live tests

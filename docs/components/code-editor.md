@@ -1,4 +1,4 @@
-# Code Editor
+# Code editor
 
 `codeeditor.New(source, opt)` edits multiline source with Go highlighting by
 default. For read-only snippets, use [Code View](/components/code-view).
@@ -17,5 +17,5 @@ default. For read-only snippets, use [Code View](/components/code-view).
 | `Complete(source, caret)` | `[]string` of completion candidates. |
 
 These callbacks run synchronously. `Diagnostics()` returns the current
-diagnostics. `Fold(first, last)` uses zero-based line indices; `Unfold()`
+diagnostics. `Fold(first, last)` uses zero-based line indices. `Unfold()`
 restores the hidden lines. `TextValue()` returns the full source.

@@ -1,13 +1,11 @@
-# Visual Tour
+# Visual tour
 
-Start with one label. Each step adds one idea, and every image is rendered from
-the code beside it. The programs live in `docs/examples/`; the guide imports
-their usage region.
+Start with one label. Each step adds one idea and runs the code beside it.
+The guide imports the usage section of each program from `docs/examples/`.
 
 Every step is live: the frame is a canvas running the example's own Go code as
-a WebAssembly module. A canvas starts only when it scrolls near the viewport,
-and it then keeps a full Go runtime and heap (tens of megabytes) until you
-reload the page, so a long tour holds several of them at once.
+a WebAssembly module. Each example starts as you scroll near it. Its Go runtime
+and heap use tens of megabytes and stay in memory until you reload the page.
 
 ## 1. A label
 
@@ -40,7 +38,7 @@ A column of rows: label + text field, number + dropdown, and two buttons.
 
 ## 5. Wrap it in a panel
 
-A panel adds a header, a collapse control and a body. The progress bar is just
+A panel adds a header, a collapse control, and a body. The progress bar is just
 another child. Drag the header grip to float the panel and reorder it.
 
 ::: example tour-panel
@@ -55,8 +53,7 @@ another child. Drag the header grip to float the panel and reorder it.
 
 ## 7. Scroll a taller column
 
-`ScrollView` gives a fixed-height viewport to a child that is taller than the
-space.
+Use `ScrollView` to scroll a tall child inside a fixed-height viewport.
 
 ::: example tour-scroll
 :::
@@ -71,22 +68,22 @@ share of the available width.
 
 ## 9. Add data views
 
-Lists, trees and grids are indexed views. This row is three panels, one per
-view.
+Lists, trees, and grids look up items by index. This row shows one panel
+for each view.
 
 ::: example tour-data
 :::
 
 ## 10. Embed a node editor
 
-The node editor is a pan/zoom canvas with nodes, sockets, controls and links.
+Pan and zoom the node editor to explore its nodes, sockets, controls, and links.
 
 ::: example tour-editor
 :::
 
 ## 11. Lay out a screen
 
-A screen splits the window into areas. Each area has an editor type, a header
+A screen splits the window into areas. Each area has an editor type, a header,
 and a body.
 
 ::: example tour-screen
@@ -94,8 +91,8 @@ and a body.
 
 ## Where to go next
 
-- [Widgets](/guide/widgets) — variants of every widget family
-- [Layout](/guide/layout) — columns, rows, boxes, grids and panels
+- [Widgets](/guide/widgets): variants of every widget family
+- [Layout](/guide/layout): columns, rows, boxes, grids, and panels
 - [Lists, Trees, Grids](/guide/data-views)
 - [Node Editor](/guide/node-editor)
 - [Screens and Areas](/guide/screens)

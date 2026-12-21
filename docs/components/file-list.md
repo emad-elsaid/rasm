@@ -1,4 +1,4 @@
-# File List
+# File list
 
 `filelist.New()` creates the row view used by [File Browser](/components/file-browser).
 Click a column heading to sort by name, modification date, or size.

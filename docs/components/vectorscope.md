@@ -13,6 +13,7 @@ reference for checking the hue of skin tones.
 ::: example vectorscope
 :::
 
-`SetImage(frame)` samples straight RGB from visible pixels and ignores
-fully transparent pixels. You can reuse the frame after the call returns.
+`SetImage(frame)` samples unpremultiplied red, green, and blue values
+from visible pixels and ignores fully transparent pixels. You can reuse
+the frame after the call returns.
 Pass `nil` to clear the trace and keep the graticule.

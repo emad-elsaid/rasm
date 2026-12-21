@@ -7,15 +7,15 @@ A gauge that colors a value according to low, high, and optimum thresholds.
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `value` | `float64` | Current gauge value. |
-| `meter.Opt` | `meter.Opt` | Configuration; use the zero value for defaults. |
+| `meter.Opt` | `meter.Opt` | Configuration. Use the zero value for defaults. |
 | `Min`, `Max` | `*float64` | Optional scale bounds. |
 | `Low`, `High` | `*float64` | Thresholds defining the gauge zones. |
 | `Optimum` | `*float64` | Value marking the preferred zone. |
 | `Desc` | `string` | Shared option: tooltip description. |
-| `Weight` | `float64` | Shared option: row share; zero keeps default. |
+| `Weight` | `float64` | Shared option: row share. Zero keeps the default. |
 | `Fixed` | `bool` | Shared option: use natural row width. |
 | `Fill` | `bool` | Shared option: grow into spare column height. |
-| `Disabled` | `bool` | Shared option: start disabled. |
+| `Disabled` | `bool` | Shared option: start with input turned off. |
 | `Hidden` | `bool` | Shared option: start hidden. |
 | `Events` | `bool` | Shared option: forward raw input events. |
 | `ViewEvents` | `bool` | Shared option: report view changes. |

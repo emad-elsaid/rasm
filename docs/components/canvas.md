@@ -1,4 +1,4 @@
-# canvas.New
+# `canvas.New`
 
 Creates a retained display-list canvas. Add or update drawing items with
 `canvas.AddItem`.
@@ -11,7 +11,7 @@ Creates a retained display-list canvas. Add or update drawing items with
 | `canvas.CanvasItem.ID` | `int` | Item identifier used to update or remove the item. |
 | `canvas.CanvasItem.Type` | `int` | Item kind, such as `canvas.ItemRect`, `canvas.ItemText`, or `canvas.ItemRoundrect`. |
 | `canvas.CanvasItem.Coords` | `[]float32` | Item coordinates in canvas units. |
-| `canvas.CanvasItem.Fill` | `[4]float32` | RGBA fill color with channels in the `0..1` range. |
+| `canvas.CanvasItem.Fill` | `[4]float32` | Red, green, blue, and alpha values for the fill, each from 0 to 1. |
 | `canvas.CanvasItem.Text` | `string` | Text for `canvas.ItemText`. |
 | `canvas.CanvasItem.Size` | `float32` | Text size for `canvas.ItemText`. |
 | `canvas.CanvasItem.Radius` | `float32` | Corner radius for rounded rectangles. |

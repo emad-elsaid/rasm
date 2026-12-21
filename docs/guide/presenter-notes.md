@@ -1,30 +1,309 @@
 # Presenter and host notes
 
-Implementation notes for the browser, Wayland, GL and Vulkan paths, moved out of
-ARCHITECTURE.md. Not linked from the site navigation.
+Use these notes to trace how a host delivers input and presents a frame.
+The decision numbers refer to the [original port record](/history/port).
+For app settings, see [Hosts](/guide/hosts) and [Renderers](/guide/renderers).
 
-## Decision 97
+## Browser host: decision 97 {#decision-97}
 
-The browser host (`host/wasm`) presents `gpu.Raster` damage as canvas `ImageData`, takes its scale from `devicePixelRatio`, drives frames from `requestAnimationFrame` and maps DOM mouse/touch/wheel/key/paste events into the context. The DOM has no pointer warp, no IME overlay (no hidden editable element), no taskbar progress and no native window id (`Handle` is 0); clipboard reads are async, so `ClipGet` serves the text cached from `navigator.clipboard`, a paste event or the `execCommand` fallback.
+`host/wasm` copies damaged regions from `gpu.Raster` to canvas `ImageData`.
+It takes the scale from `devicePixelRatio` and schedules frames with
+`requestAnimationFrame`. It forwards mouse, wheel, key, and paste events
+from the DOM to the context. It also forwards `touchstart`, `touchmove`,
+`touchend`, and `touchcancel`.
 
-## Decision 99
+Clipboard reads are asynchronous. `ClipGet` returns text cached by `ClipSet`
+or a paste event. `ClipSet` writes through `navigator.clipboard` or falls
+back to `execCommand`.
+The host has no pointer warp, hidden editable element for input method editors,
+taskbar progress, or native window ID. `Handle` returns 0.
 
-The native Wayland host (`host/wayland`, `linux && !js`) ports `kit_window_wayland.c` over `github.com/rajveermalviya/go-wayland/wayland` and `unxed/xkb-go` (no cgo). W1: registry, `wl_compositor`/`wl_shm`, xdg-shell toplevels, two shm buffers with damage-only copies (the alternating buffer also gets the previous frame's damage), frame callbacks, configure/resize/close, pointer, XKB keyboard, repeat, timers/wake and xcursor cursors. W2: `wl_data_device` clipboard, outputs plus fractional scale through `wp_viewporter` (falling back to integer `wl_surface.set_buffer_scale`), xdg-decoration, touch contacts and pinch gestures. Deliberate substitutions: the client library's registry/string requests are written by hand (it pads the string length, which libwayland rejects), and pointer/keyboard/touch/data-device/text-input events are dispatched by hand because the library type-asserts objects (closed surfaces, server-created data offers, a text-input focus surface that may already be destroyed) and loses a keymap fd that a compositor attaches to an earlier message of the same flush. xkb-go does not read KWin's `modifier_map` names, so Shift/Control/Mod1 use their fixed XKB indices. W3: `zwp_text_input_v3` enables on a text focus and disables on keyboard/text-input leave; `done` applies preedit, commit and delete_surrounding_text in protocol order onto `Context.ImeEvent`/`ImeDeleteSurrounding`, and the cursor rectangle is the caret rect the focused widget's draw reports (raster pixels over the buffer scale). `zwp_primary_selection_v1` keeps its own offer state and pastes on middle click into a text focus; a copy also sets it, because the toolkit reports selections only through its clipboard calls. `xdg_popup` is not bound: every Rasm popup (menus, pie menus, tooltips, popovers) draws in-window, so no surface belongs there. `zwlr_layer_shell_v1`/`zwlr_layer_surface_v1` are hand-written bindings (the pinned client has none) and are bound when advertised: `WM("layer", -1..3, keyboard)` recreates the surface role as a toplevel or a background/bottom/top/overlay layer surface, and `WM("anchor", edges, exclusive)` sets the anchor bitfield plus exclusive zone (a doubly anchored axis asks the compositor for its size). `WMGet("layer")` reports whether the compositor has the protocol and the window's layer. Drag-and-drop uses the same `wl_data_device` but a separate offer trail: `Window.DragStart` offers text and/or `text/uri-list` through `start_drag`, and `Window.SetDragHandler` receives enter/motion/leave/drop with the text, URI list and window-local position; a drop from this process reads its own payload. Vulkan presentation (`RASM_GPU=vulkan`/`vk`, or the automatic first choice) presents zero-copy through `zwp_linux_dmabuf_v1` when it can (see the zero-copy paragraph below) and otherwise renders into the headless target and reads the frame back into the same wl_shm buffer the software path presents (`VK_KHR_wayland_surface` stays unbound: the pinned client has object ids only). Vulkan retains untouched pixels on partial frames, alpha windows keep the presenter and present premultiplied `0xAARRGGBB` into the ARGB shm buffer, and any attach/present failure falls back to the software raster. `wp_cursor_shape_manager_v1` is used when the compositor advertises it (compositor-drawn cursor); otherwise the host falls back to xcursor-theme cursors.
+## Wayland host: decision 99 {#decision-99}
 
-Zero-copy building blocks (`dmabuf_wayland.go`, `dmabuf_feedback_wayland.go`): `zwp_linux_dmabuf_v1` is hand-written (bound at min(advertised, 4) when >= 2). `hostState.dmabufFormats()` lists ARGB8888/XRGB8888 with modifiers (v4 feedback tranches in order, rebuilt on every `done`; v3 `modifier` events; v2 reports the invalid modifier), `dmabufMainDevice()` the main `dev_t`, and `dmabufCreate` wraps planes into a `wl_buffer` through `create_immed` (fds stay the caller's; the caller sets the release handler; a rejected buffer arrives as a display error through `setErr`); `dmabufCreateAsync` sends the non-fatal `params.create` and the `created(new_id)` event registers a server-allocated `wl_buffer` routed by id (`hostState.srvBufs`) while `failed` just reports false. Live tests build a linear buffer with `/dev/udmabuf` and present it.
+`host/wayland` ports `kit_window_wayland.c` to Linux without cgo.
+It uses `github.com/rajveermalviya/go-wayland/wayland` and `unxed/xkb-go`.
 
-Zero-copy presentation (`dmabuf_present_wayland.go`, decision 99): when `RASM_GPU` selects Vulkan the window negotiates once per (re)size. `dmabufNegotiate` (a pure function) takes the compositor's tranches (or the flat v2/v3 list), the Vulkan `DmabufFormats` and the Vulkan DRM nodes (`Backend.DrmDevices`, `VK_EXT_physical_device_drm`, primary and render `dev_t`) and returns ARGB8888 modifiers in tranche order, tiled first and LINEAR last; a tranche is usable when its target device is a Vulkan node (or unknown), and a hybrid GPU whose main device differs only qualifies through such a tranche (match `main`, `tranche` or `unknown`). For each candidate the window exports three images restricted to that one modifier (`NewDmabufImages`), sends an async `params.create` per image and closes the plane fds right away (the compositor holds its own dups); any `failed` frees the images and moves to the next modifier, and frames go through the readback path until all three `created` arrive. A frame then picks a free buffer round-robin, `UseDmabufImage(i)`, renders (the fence wait inside `EndFrame` completes the GPU work), checks `Backend.Err`, reports new damage separately from the repairs for missed frames, arms the frame callback and attaches/commits with the shm path's scale/viewport handling; the buffer stays busy until `wl_buffer.release`, and the stalled-render re-arm in `doRender` is shared. A resize or scale change destroys the `wl_buffer`s then frees the images and renegotiates; detaching Vulkan does the same before the backend closes. A display error, `UseDmabufImage` error or `Backend.Err` demotes the window to readback (then software, because Vulkan errors are sticky) and reports the frame error; a refusal (no dmabuf global, no shared modifier, device mismatch, every probe failed, `RASM_WAYLAND_DMABUF=0`) just reads back and is explained by `Window.GPUInfo()`. `Window.GPUZeroCopy()` reports the path. Tests: negotiation table, `created`/`failed` dispatch, live tiled and linear-only runs that read the presented dmabuf back with `Backend.ReadDmabufImage` and compare it with the software raster, fallbacks (probe failure, first-modifier failure, env switch, simulated Vulkan errors), 30 resizes and scale flips and open/close loops with a stable fd count, and an alpha window. Known limits: hybrid GPUs without a tranche on the Vulkan device, compositors without dmabuf, default feedback only (later feedback changes are ignored), and a CPU fence wait instead of explicit sync (`wp_linux_drm_syncobj`).
+### Window and input protocols
 
-Zero-copy cost (opt-in: `go test -tags=live ./host/wayland -run '^$' -bench '^BenchmarkWaylandPresent$' -benchtime=200x`; Intel Xe, KWin, a scene where three buttons change per frame): about 460 vs 185 frames/s and 0.6 vs 2.2 ms process CPU per frame at 1920x1080, about 340 vs 75 frames/s and 0.6 vs 6.8 ms at 3840x2160. Caveats: the loop is serial and RenderNow includes the GPU fence wait, so frames/s tracks render plus present cost (it is near 1/RenderNow) and is not a compositor latency or display rate figure; stalls on `wl_buffer.release` are possible but did not dominate here; the full-frame cases copy the whole image, while the button cases update only new and missed damage, and the CPU number counts only this process.
+The host registers `wl_compositor` and `wl_shm` and creates xdg-shell
+toplevels. It handles frame callbacks, configuration, resize, close, timers,
+and wakeups. Two shared memory buffers alternate. The host copies the current
+damage and the damage the other buffer received on the previous frame.
 
-## Decision 98
+The host tracks outputs and uses `wp_viewporter` for fractional scaling.
+It falls back to integer `wl_surface.set_buffer_scale`. It supports
+xdg-decoration, touchscreen contacts, pinch gestures, and keyboard repeat.
+The compositor draws the pointer through `wp_cursor_shape_manager_v1` when
+available. Otherwise the host loads xcursor theme cursors.
 
-The WebGL presenter (`gpu/backends/webgl`, `js/wasm`) consumes `gpu.Sink` directly: one interleaved vertex buffer per frame, premultiplied source-over blending, `drawArrays` ranges with GL scissor, and texture caches keyed by `Pixmap.Key` (zero keys re-upload). Lines are 1px quads (the sink carries no width), points are 12..64-gon fans, NV12 images convert on the CPU, and textured meshes upload through the `Sink.Mesh` extension. Text is the browser's Canvas2D text stack rasterized per string, not the software raster's per-glyph atlas, so text is not pixel-identical; the text callback is unavailable when that path cannot be created. Software remains the pixel reference.
+The pinned client needs three workarounds:
 
-## Decision 100
+- Rasm writes registry and string requests directly because libwayland rejects
+  the client's padded string lengths.
+- Rasm dispatches pointer, keyboard, `wl_touch`, data device, and text input events
+  directly. The client's type assertions can fail on destroyed surfaces and
+  server-created offers. It can also lose a keymap file descriptor attached
+  to an earlier message in the same flush.
+- Rasm uses fixed X Keyboard Extension indices for Shift, Control, and Mod1 because xkb-go
+  doesn't read KWin's `modifier_map` names.
 
-The native presenter (`gpu/backends/gl`, `linux && !js`) is purego-loaded EGL/GLES2 with no cgo. H1 provides the headless context and FBO readback; H2 adds an EGL-on-X11 window surface. `Config.Display` is an Xlib `Display*` (opened through purego `libX11.so.6`: `XOpenDisplay`/`XCloseDisplay`) so EGL opens on `EGL_PLATFORM_X11_KHR`; the xgb window id is valid on that display. `AttachWindow` chooses a window-capable config matching the X visual (`EGL_NATIVE_VISUAL_ID`), creates the surface and makes it current; `Present` draws the persistent RGBA8 FBO texture into the default framebuffer with a full-screen quad (GLES2 has no `glBlitFramebuffer`, v flipped) and calls `eglSwapBuffers`; `Detach` destroys the surface; `ReadSurfacePixels` blits and reads the window's back buffer. `host/x11` uses it in the automatic plan (force it with `RASM_GPU=gl` or `SetGPU(true)`): the presenter attaches on the loop goroutine before a frame draws, `raster.AttachSink` replaces `XPutImage`, resize/DPR are the window's physical size, and any EGL/GL attach or swap failure tears the presenter down, detaches the sink, marks the raster dirty and keeps running software. The GL context is current on the creating goroutine's OS thread (`runtime.LockOSThread`), so a GPU window renders on one goroutine. Transparent 32-bit windows stay software. Text comes from the per-glyph atlas: `TextRun.Glyphs` crops each glyph's coverage at its actual pen phase, `frame.GlyphAtlas` shelf-packs pages, and each glyph draws as one nearest-sampled quad with the software pen snap. Runs that cannot be split (underline, oversized glyph, full pages, overlapping ink) fall back to the whole-run mask texture. `Config.AtlasSize` bounds a page; the text callback remains available.
+### Text, clipboard, and drag operations {#text-clipboard-and-drag-operations}
 
-## Decision 101
+Text focus enables `zwp_text_input_v3`. A keyboard or text input leave event
+disables it. On `done`, the host applies preedit, commit, and surrounding text
+deletion in protocol order through `Context.ImeEvent` and `ImeDeleteSurrounding`.
+It divides the caret rectangle from the focused widget's draw by the buffer scale.
 
-The Vulkan presenter (`gpu/backends/vulkan`, `linux && !js`) is the Phase H3 presenter: `purego` loads `libvulkan.so.1`, a headless instance/device renders the shared `frame.Builder` stream into an RGBA8 offscreen image (one pipeline with dynamic viewport/scissor, premultiplied source-over) and `vkCmdCopyImageToBuffer2` reads the frame back as premultiplied `0xAARRGGBB` (opaque pixels carry `0xFF` alpha). Text uses the same per-glyph atlas as GL: coverage masks upload as premultiplied nearest-sampled pages (sub-rect uploads through `vkCmdCopyBufferToImage2`), one quad per glyph at the software pen snap, with the whole-run mask as fallback; the text callback remains available (the atlas run matches the raster on all 3293 edge-free pixels, mean 0.04, coverage 152 vs 151). Triangles, lines, points, cached pixmaps and meshes pass the parity test (edge-free max channel diff 1, mean 1.9, 1px line centroid within 1). Two driver facts shaped it: on Mesa 26.3.1/ANV the Vulkan 1.0 copy entry points are unusable (`vkCmdCopyBufferToImage` faults in blorp with an uninitialized surface format, `vkCmdCopyImageToBuffer` copies nothing), so the presenter requires Vulkan 1.3 and records only the `*2` copies; and `VK_EXT_headless_surface` is advertised by the loader but `vkCreateHeadlessSurfaceEXT` returns `VK_ERROR_EXTENSION_NOT_PRESENT`, so the frame path is offscreen image plus readback and the probe result is reported in `Info.HeadlessSurface`. Present adds VK_KHR_surface + VK_KHR_xlib_surface and VK_KHR_swapchain: the offscreen target takes the swapchain's format (RGBA8 preferred, BGRA8 fallback, so the copy is byte-for-byte), `Present` acquires a FIFO image, `vkCmdCopyImage2`/`vkCmdBlitImage2`s the frame in and calls `vkQueuePresentKHR`, and a size change recreates the swapchain. `host/x11` tries it first (force it with `RASM_GPU=vulkan` or `SetGPU(true)`): the presenter attaches on the render goroutine, `raster.AttachSink` replaces `XPutImage`, and any attach/present failure detaches the sink and falls back to software. Live `TestWindow_Present/LiveX11VulkanPresent`: 96x96 edge-free worst diff 2, mean 0.195, 24/9216 over tolerance; resized 120x100 worst 2, mean 0.168; a closed presenter falls back and the X capture matches the raster pixel-for-pixel. Draws batch by (texture, scissor): a descriptor or scissor changes only when the state does, contiguous ranges merge into one `vkCmdDraw`, and `Config.VertexBytes` presizes the mapped vertex buffer. `Config.Validation` enables `VK_LAYER_KHRONOS_validation` plus `VK_EXT_debug_utils` (warnings/errors to stderr) when the layer is installed and is ignored otherwise (`Info.Validation`). Wayland selects it automatically (force with `RASM_GPU=vulkan`), attaches `Sink()` and repaints damaged regions in exported dmabuf images (zero-copy) or, as a fallback, the headless target copied into the wl_shm buffer. `VK_KHR_wayland_surface` stays unbound: `vkCreateWaylandSurfaceKHR` needs the connection's `wl_display*`/`wl_surface*`, and the pinned pure-Go client keeps object ids only, which is why the dmabuf path exists. Dmabuf export (`dmabuf_linux.go`, for a zero-copy Wayland path): the offscreen/headless target is now `B8G8R8A8_UNORM` (DRM ARGB8888/XRGB8888 byte order, readback unchanged), and when the device has `VK_EXT_image_drm_format_modifier`, `VK_KHR_external_memory_fd` and `VK_EXT_external_memory_dma_buf` they are enabled at device creation. `Backend.DmabufFormats` lists modifiers that are color-attachment capable and dma-buf exportable (`vkGetPhysicalDeviceFormatProperties2` + `vkGetPhysicalDeviceImageFormatProperties2`); `NewDmabufImages` creates dedicated-allocation images with a modifier list, exports the memory with `vkGetMemoryFdKHR` and returns one dup'd fd per memory plane with `vkGetImageSubresourceLayout` offset/stride (the driver may pick a multi-plane CCS modifier; on this Mesa ANV it picks `0x100000000000008` with 3 planes, linear is also offered). `UseDmabufImage(i)` renders the next frame straight into image i through a second render pass whose final layout is GENERAL (compatible with the same pipeline); `EndFrame` waits on the fence (2 s) so the compositor may sample right after `wl_surface.commit`, and `ReadFrame` returns `ErrDmabufFrame` while an image is selected (`UseDmabufImage(-1)` returns to readback; a frame size that differs from the image sets `ErrDmabufSize`). `Backend.DrmDevices` reports the DRM primary/render `dev_t` (`VK_EXT_physical_device_drm`), `Backend.Err` the sticky frame error, and `ReadDmabufImage(i, dst)` copies an exported image to the CPU (the driver untiles it) for verification. Tests import the fds into a second Vulkan image (and mmap linear ones) and compare against the readback frame exactly. 1080p frame: about 1.3 ms to a dmabuf image versus 6 ms with readback.
+`wl_data_device` handles the clipboard. `zwp_primary_selection_v1` tracks
+offers separately and pastes into a focused text field on middle click.
+Copy sets both selections because Rasm reports selections only through clipboard calls.
+
+Drag operations share `wl_data_device` but track their own offers.
+`Window.DragStart` offers text, `text/uri-list` or both through `start_drag`.
+`Window.SetDragHandler` registers a callback for enter, motion, leave, and drop events.
+The callback receives window-local coordinates. Only `DragDrop` carries the payload.
+A drop within the process reads its own payload.
+
+### Popups and layers
+
+Menus, pie menus, tooltips and popovers draw inside the window, so the host
+doesn't bind `xdg_popup`. Rasm supplies bindings for `zwlr_layer_shell_v1`
+and `zwlr_layer_surface_v1` when the compositor advertises them.
+
+- `WM("layer", -1..3, keyboard)` recreates the surface as a toplevel or a
+  background, bottom, top, or overlay layer.
+- `WM("anchor", edges, exclusive)` sets the anchor bits and exclusive zone.
+  Anchoring both ends of an axis asks the compositor to choose its size.
+- `WMGet("layer")` reports protocol support and the window's layer.
+
+### Choose a presentation path
+
+Wayland tries Vulkan first. Force it with `RASM_GPU=vulkan` or `RASM_GPU=vk`.
+The pinned client exposes object IDs, but `vkCreateWaylandSurfaceKHR` needs
+`wl_display*` and `wl_surface*`. Instead of binding `VK_KHR_wayland_surface`,
+the host tries these paths in order:
+
+1. Render directly into images the compositor can sample through `zwp_linux_dmabuf_v1`.
+2. Render into the headless target and copy damaged regions into the software path's `wl_shm` buffer.
+3. Use the software raster if Vulkan fails.
+
+Vulkan preserves untouched pixels on partial frames. Transparent windows keep
+Vulkan and store premultiplied `0xAARRGGBB` pixels in the buffer.
+The channel order is alpha, red, green, and blue.
+
+### Discover buffer formats
+
+`dmabuf_wayland.go` and `dmabuf_feedback_wayland.go` implement the Linux
+dmabuf protocol. The host requires version 2 or later and binds at most version 4.
+`dmabufMainDevice()` returns the main device's `dev_t`.
+`hostState.dmabufFormats()` lists ARGB8888 and XRGB8888 modifiers by protocol version:
+
+| Version | Modifier source |
+| --- | --- |
+| 4 | Ordered feedback groups called tranches, rebuilt on each `done` |
+| 3 | `modifier` events |
+| 2 | The invalid modifier |
+
+`dmabufCreate` wraps planes in a `wl_buffer` through `create_immed`.
+The caller owns the file descriptors and sets the release handler.
+Rejection triggers a display error through `setErr`.
+
+Use `dmabufCreateAsync` to probe without risking a display error.
+It sends `params.create`. On `created(new_id)`, `hostState.srvBufs` tracks
+the server-allocated buffer by ID. On `failed`, the probe returns false.
+Live tests present a linear buffer from `/dev/udmabuf`.
+
+### Negotiate and present a zero-copy frame
+
+`dmabuf_present_wayland.go` negotiates once per size. `dmabufNegotiate`
+compares compositor tranches with Vulkan `DmabufFormats` and `Backend.DrmDevices`.
+Versions 2 and 3 supply a flat list instead of tranches.
+The function returns ARGB8888 modifiers in tranche order.
+Tiled formats come first and LINEAR comes last.
+
+The host rejects a tranche only if it knows both devices and the target
+doesn't match any Vulkan node. A different main device doesn't rule out zero-copy.
+`Window.GPUInfo()` reports the match as `main`, `tranche` or `unknown`.
+The host uses default feedback and ignores later changes during presentation.
+
+1. Export three images with `NewDmabufImages` for one modifier.
+2. Send `params.create` for each image. Close the plane descriptors because
+   the compositor holds duplicates.
+3. Wait for all three `created` events. On `failed`, free the images and try
+   the next modifier. Frames can use readback while approval is pending.
+4. Pick a free buffer in round-robin order and call `UseDmabufImage(i)`.
+   Add changes the buffer missed during `BeginFrame`, then render the frame.
+5. Wait for the GPU fence in `EndFrame` and check `Backend.Err`. Report only new damage.
+   Arm the frame callback, attach and commit with the shared memory path's
+   scale and viewport settings.
+6. Keep the buffer busy until `wl_buffer.release`. Both paths use `doRender`
+   to resume stalled rendering.
+
+The CPU waits on the fence instead of using `wp_linux_drm_syncobj`.
+On resize or scale change, the host destroys the buffers, frees the images,
+and negotiates again. Detaching Vulkan releases the same resources before closing the backend.
+
+Call `Window.GPUZeroCopy()` to check the active path and `Window.GPUInfo()`
+to diagnose readback. Missing protocol support, incompatible devices or
+modifiers, failed probes and `RASM_WAYLAND_DMABUF=0` all select readback.
+Display errors, `UseDmabufImage` errors and `Backend.Err` also report a frame
+error. Persistent Vulkan errors force software rendering.
+
+### Verify zero-copy presentation
+
+Tests cover negotiation, `created` and `failed` dispatch, first-modifier
+rejection, total probe failure, the environment switch, and simulated Vulkan errors.
+Live tests compare tiled and linear images from `Backend.ReadDmabufImage`
+with the software raster. They also exercise transparent windows and check
+descriptor counts across 30 resizes, scale changes, and cycles of opening and closing windows.
+
+Run the presentation benchmark on a live Wayland display:
+
+```sh
+go test -tags=live ./host/wayland -run '^$' \
+  -bench '^BenchmarkWaylandPresent$' -benchtime=200x
+```
+
+On Intel Xe with KWin, three buttons changed per frame. Zero-copy reduced
+process CPU time most at 4K:
+
+| Resolution | Zero-copy frames/s | Readback frames/s | Zero-copy CPU ms/frame | Readback CPU ms/frame |
+| --- | ---: | ---: | ---: | ---: |
+| 1920 × 1080 | 460 | 185 | 0.6 | 2.2 |
+| 3840 × 2160 | 340 | 75 | 0.6 | 6.8 |
+
+The serial loop measures rendering and presentation, including the GPU fence
+wait in `RenderNow`. It doesn't measure display rate or compositor latency.
+Stalls on `wl_buffer.release` didn't dominate these runs. Full-frame cases
+copy the whole image, while button cases update only new and missed damage.
+
+## Browser presenter: decision 98 {#decision-98}
+
+The WebGL presenter in `gpu/backends/webgl` consumes `gpu.Sink` directly on `js/wasm`.
+Each frame uses one interleaved vertex buffer, premultiplied source-over
+blending and `drawArrays` ranges with GL scissoring. `Pixmap.Key` identifies
+cached textures. A zero key forces a new upload.
+
+Lines use 1px quads because the sink carries no width. Points use fans with
+12 to 64 sides. The CPU converts NV12 images. `Sink.Mesh` supplies textured meshes.
+
+With the default `gpu.TextSnap` mode, WebGL uploads text masks from Go.
+With zero text-mode flags, Canvas2D rasterizes whole strings. Its glyphs can
+differ from the software raster's output. If Canvas2D initialization fails,
+the text callback is unavailable. Software remains the pixel reference.
+
+## Native GL presenter: decision 100 {#decision-100}
+
+`gpu/backends/gl` uses `purego` to load `libEGL` and `libGLESv2` on Linux.
+It supports headless framebuffer readback and window surfaces on X11.
+`Config.Display` takes an Xlib `Display*` from `XOpenDisplay` in `libX11.so.6`.
+The xgb window ID works on that display. Release it with `XCloseDisplay`.
+
+1. Open the display on `EGL_PLATFORM_X11_KHR`. `AttachWindow` matches the X visual
+   through `EGL_NATIVE_VISUAL_ID`, creates the surface and makes it current.
+2. Attach the sink with `raster.AttachSink` before drawing. This replaces
+   `XPutImage`. Use physical window dimensions for resize and scale changes.
+3. Call `Present` to draw the persistent RGBA8 framebuffer texture to the
+   default framebuffer. GLES2 lacks `glBlitFramebuffer`, so the presenter
+   flips the vertical texture coordinate on a full-screen quad and calls `eglSwapBuffers`.
+4. Use `ReadSurfacePixels` to copy and read the back buffer. Call `Detach`
+   to destroy the surface.
+
+`host/x11` can select GL automatically. Force it with `RASM_GPU=gl`.
+The render goroutine locks its OS thread with `runtime.LockOSThread` to
+keep the context current. On swap failure, the host detaches the sink,
+tears down the presenter and marks the raster dirty for software rendering.
+Transparent 32-bit windows use software.
+
+### Glyph atlases {#share-glyphs-with-vulkan}
+
+GL and Vulkan each own a glyph atlas. Both use the same implementation.
+`TextRun.Glyphs` crops coverage at each glyph's pen phase. `frame.GlyphAtlas`
+packs masks into rows on pages bounded by `Config.AtlasSize`.
+Each glyph uses one nearest-sampled quad at the software pen position.
+Underlines, oversized glyphs, full pages, and overlapping ink require a
+whole-run mask. The text callback stays available.
+
+## Vulkan presenter: decision 101 {#decision-101}
+
+`gpu/backends/vulkan` loads `libvulkan.so.1` through `purego` on Linux.
+The headless device renders the shared `frame.Builder` stream into an offscreen
+image with one pipeline, dynamic viewport and scissor, and premultiplied
+source-over blending. `vkCmdCopyImageToBuffer2` returns premultiplied
+`0xAARRGGBB` pixels with `0xFF` alpha for opaque pixels.
+
+The presenter batches by texture and scissor. It changes descriptors and
+scissors only when necessary and merges contiguous ranges into one `vkCmdDraw`.
+`Config.VertexBytes` sets the initial mapped vertex buffer size.
+Vulkan uploads premultiplied regions of its glyph atlas with
+`vkCmdCopyBufferToImage2`.
+
+### Driver requirements
+
+Two observations on Mesa 26.3.1 with Intel's Vulkan driver `anv` explain the backend's requirements:
+
+- `vkCmdCopyBufferToImage` faulted in blorp with an uninitialized surface
+  format, and `vkCmdCopyImageToBuffer` copied nothing. Rasm requires Vulkan
+  1.3 and uses the `*2` copy commands.
+- The loader advertised `VK_EXT_headless_surface`, but `vkCreateHeadlessSurfaceEXT`
+  returned `VK_ERROR_EXTENSION_NOT_PRESENT`. `Info.HeadlessSurface` reports
+  the probe result. Offscreen readback works without the extension.
+
+`Config.Validation` requests `VK_LAYER_KHRONOS_validation` and `VK_EXT_debug_utils`
+for warnings and errors on stderr. Check `Info.Validation` because the request
+has no effect if the layer is missing.
+
+### X11 presentation {#present-on-x11}
+
+`host/x11` tries Vulkan first. Force it with `RASM_GPU=vulkan`.
+The render goroutine attaches the sink in place of `XPutImage`.
+Presentation requires `VK_KHR_surface`, `VK_KHR_xlib_surface` and `VK_KHR_swapchain`.
+
+The offscreen format matches the swapchain for byte-for-byte copies.
+Rasm prefers RGBA8 and falls back to BGRA8. `Present` acquires an image in first-in, first-out mode,
+copies or blits with `vkCmdCopyImage2` or `vkCmdBlitImage2`, then calls
+`vkQueuePresentKHR`. Resizing recreates the swapchain.
+
+### Wayland image export {#export-images-for-wayland}
+
+`dmabuf_linux.go` uses `B8G8R8A8_UNORM` for the headless target to match the
+Direct Rendering Manager's ARGB8888/XRGB8888 byte order.
+Readback keeps the same pixel format.
+At device creation, Rasm enables `VK_EXT_image_drm_format_modifier`,
+`VK_KHR_external_memory_fd` and `VK_EXT_external_memory_dma_buf` when available.
+
+`Backend.DmabufFormats` lists exportable color attachment modifiers using
+`vkGetPhysicalDeviceFormatProperties2` and `vkGetPhysicalDeviceImageFormatProperties2`.
+`Backend.DrmDevices` uses `VK_EXT_physical_device_drm` to report the primary
+and render nodes' `dev_t` values.
+
+`NewDmabufImages` allocates dedicated images from a modifier list and exports
+memory with `vkGetMemoryFdKHR`. Each plane gets a duplicate descriptor and
+the offset and stride from `vkGetImageSubresourceLayout`. Mesa's `anv` driver chose
+the three-plane color control surface modifier `0x100000000000008` and also offered linear images.
+
+`UseDmabufImage(i)` selects the next frame's target. A compatible second
+render pass leaves the image in `GENERAL` layout. `EndFrame` waits up to
+two seconds on the fence so the compositor can sample after `wl_surface.commit`.
+
+`ReadFrame` returns `ErrDmabufFrame` while the frame targets an exported image.
+Call `UseDmabufImage(-1)` to resume readback. A size mismatch sets
+`ErrDmabufSize`. `Backend.Err` retains the frame error.
+
+### Check rendering accuracy
+
+The original parity runs recorded these results:
+
+- Glyph atlas: all 3,293 edge-free pixels matched, with mean difference 0.04
+  and coverage 152 versus 151.
+- Triangles, lines, points, cached pixmaps and meshes: maximum edge-free
+  channel difference 1, mean difference 1.9 and line centroid within one pixel.
+- `TestWindow_Present/LiveX11VulkanPresent`: at 96 × 96, the worst edge-free
+  difference was 2, the mean was 0.195 and 24 of 9,216 pixels exceeded tolerance.
+  At 120 × 100 the worst difference was 2 and the mean was 0.168.
+  After closing the presenter, the X capture matched the software raster exactly.
+
+`ReadDmabufImage(i, dst)` asks the driver to untile an exported image for CPU
+inspection. Tests import descriptors into a second Vulkan image and memory-map
+linear images for exact comparison with readback. A 1080p frame took about
+1.3 ms with dmabuf and 6 ms with readback.

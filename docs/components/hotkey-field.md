@@ -1,4 +1,4 @@
-# HotkeyField
+# Hotkey field {#hotkeyfield}
 
 A field that captures a key binding after activation.
 
@@ -21,7 +21,7 @@ A field that captures a key binding after activation.
 
 ### Basic search shortcut
 
-Displays a shortcut that can be recaptured by activating the field.
+Activate the field to record a new shortcut.
 
 ::: example hotkey-field
 :::

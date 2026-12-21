@@ -1,4 +1,4 @@
-# PieMenuShow
+# `PieMenuShow`
 
 Opens a radial menu centered around the supplied point. Use `rasm.PlaceNone` for pointer placement.
 
@@ -6,10 +6,10 @@ Opens a radial menu centered around the supplied point. Use `rasm.PlaceNone` for
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `PieMenuShow(ctx, items, title, atX, atY)` | `*rasm.Context, []MenuItem, string, int, int` | Opens the pie menu; a nil context returns nil. |
-| `items` | `[]MenuItem` | Uses regular menu item callbacks and payloads. |
+| `PieMenuShow(ctx, items, title, atX, atY)` | `*rasm.Context, []MenuItem, string, int, int` | Opens the pie menu. Returns `nil` for a `nil` context. |
+| `items` | `[]MenuItem` | Uses the same callbacks and payloads as a regular menu. |
 | `title` | `string` | Menu title. |
-| `atX`, `atY` | `int` | Screen position; `rasm.PlaceNone` uses the pointer. |
+| `atX`, `atY` | `int` | Screen position. `rasm.PlaceNone` uses the pointer. |
 
 ## Examples
 

@@ -7,11 +7,11 @@ Blender-style keyframe dot for an animated property.
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `value` | `bool` | Initial keyframe state. |
-| `Default` | `*bool` | Reset value; nil uses `value`. |
+| `Default` | `*bool` | Reset value. Pass `nil` to reset to `value`. |
 | `OnChange` | `func(bool)` | Callback with the updated value. |
 | `Desc` | `string` | Shared option: tooltip description. |
-| `Disabled`, `Hidden` | `bool` | Shared options: disable or hide the node. |
-| `Weight` | `float64` | Shared option: row share; zero keeps the default. |
+| `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
+| `Weight` | `float64` | Share of row space. Zero keeps the default. |
 | `Fixed`, `Fill` | `bool` | Shared options: keep natural width or fill column height. |
 | `Events`, `ViewEvents` | `bool` | Shared options: forward input or report scroll changes. |
 | `Initial`, `Animate` | `map[int]any` | Motion values keyed by animation constants. |

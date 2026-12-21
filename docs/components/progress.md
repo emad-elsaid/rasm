@@ -9,10 +9,10 @@ A determinate progress bar. The drawing clamps its value to 0..1.
 | `value` | `float64` | Progress fraction. |
 | `Text` | `string` | Optional text drawn inside the bar. |
 | `Desc` | `string` | Shared option: tooltip description. |
-| `Weight` | `float64` | Shared option: row share; zero keeps default. |
+| `Weight` | `float64` | Shared option: row share. Zero keeps the default. |
 | `Fixed` | `bool` | Shared option: use natural row width. |
 | `Fill` | `bool` | Shared option: grow into spare column height. |
-| `Disabled` | `bool` | Shared option: start disabled. |
+| `Disabled` | `bool` | Shared option: start with input turned off. |
 | `Hidden` | `bool` | Shared option: start hidden. |
 | `Events` | `bool` | Shared option: forward raw input events. |
 | `ViewEvents` | `bool` | Shared option: report view changes. |

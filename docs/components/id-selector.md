@@ -1,20 +1,20 @@
 # IDSelector
 
-`github.com/emad-elsaid/rasm/widgets/colorramp` provides a data-block selector
+`github.com/emad-elsaid/rasm/widgets/idselector` provides a data-block selector
 with a browse dropdown, editable name, fake-user toggle, duplicate, and unlink
-buttons. An empty value means no data-block is selected.
+buttons. An empty value indicates no selection.
 
 ## Attributes
 
 | Attribute | Type | Description |
 |---|---|---|
 | `items` | `[]string` | Available data-block names. |
-| `value` | `string` | Selected name; empty means no selection. |
+| `value` | `string` | Selected name or an empty string for no selection. |
 | `Icon` | `*icons.Icon` | Data-block icon shown in the browse menu. |
 | `FakeUser` | `bool` | Initial fake-user toggle state. |
 | `OnChange` | `func(string)` | Called when the selected name changes. |
-| `OnNew` | `func(string)` | Called when the selected data-block is duplicated. |
-| `OnUnlink` | `func()` | Called when the selected data-block is unlinked. |
+| `OnNew` | `func(string)` | Runs when the user duplicates the selected data-block. |
+| `OnUnlink` | `func()` | Runs when the user unlinks the selected data-block. |
 | `StackOpt` | `rasm.StackOpt` | Shared description, sizing, visibility, spacing, and padding options. |
 
 ## Examples

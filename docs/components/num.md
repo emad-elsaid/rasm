@@ -16,10 +16,10 @@ Use `number.New` for both integer and floating-point fields. Set `Integer` to en
 | `Suffix` | `string` | Text displayed after the value. |
 | `OnChange` | `func(float64)` | Called with the changed value. |
 | `Desc` | `string` | Shared option: tooltip description. |
-| `Weight` | `float64` | Shared option: row share; zero keeps default. |
+| `Weight` | `float64` | Shared option: row share. Zero keeps the default. |
 | `Fixed` | `bool` | Shared option: use natural row width. |
 | `Fill` | `bool` | Shared option: grow into spare column height. |
-| `Disabled` | `bool` | Shared option: start disabled. |
+| `Disabled` | `bool` | Shared option: start with input turned off. |
 | `Hidden` | `bool` | Shared option: start hidden. |
 | `Events` | `bool` | Shared option: forward raw input events. |
 | `ViewEvents` | `bool` | Shared option: report view changes. |
@@ -38,7 +38,7 @@ A floating-point value starts with fractional number behavior.
 
 ### Integer sample count
 
-Setting `Integer: true` selects integer mode; bounds remain configurable.
+Setting `Integer: true` selects integer mode. You can still set the bounds.
 
 ::: example num alternate
 :::

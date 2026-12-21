@@ -3,7 +3,7 @@
 `Image` loads a local image source and fits it into its node rectangle.
 Animated sources play unless `Frame` selects a still frame.
 Import a [decoder for each file format](/guide/media#choose-image-formats)
-in your application. The examples use `import _ "image/png"`.
+in your app. The examples use `import _ "image/png"`.
 
 ## Attributes
 
@@ -11,8 +11,8 @@ in your application. The examples use `import _ "image/png"`.
 |---|---|---|
 | `src` | `string` | Local image source path. |
 | `FS` | `fs.FS` | Filesystem for this image. Nil reads from disk. |
-| `Fit` | `string` | `fill`, `contain` (default), `cover`, `none`, `scale-down`. |
-| `Frame` | `*int` | Hold frame `n`; nil plays animated sources. |
+| `Fit` | `string` | Choose `fill`, `contain`, `cover`, `none`, or `scale-down`. The default is `contain`. |
+| `Frame` | `*int` | Hold frame `n` or pass `nil` to play animated sources. |
 
 ## Examples
 
@@ -21,7 +21,7 @@ Both examples embed `sample.png` in an `embed.FS` named `assets`.
 
 ### Contain
 
-The checked-in image is shown whole, preserving its aspect ratio.
+The widget displays the entire sample image and preserves its aspect ratio.
 
 ::: example image
 :::

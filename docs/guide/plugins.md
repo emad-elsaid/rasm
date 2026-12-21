@@ -1,9 +1,9 @@
-# Widget Plugins
+# Widget plugins
 
 A widget is a pointer to a Go value. Embed `rasm.Base` for tree and layout
 state, put your own state alongside it, and implement the behaviors you need.
 
-## A custom widget: Lamp
+## A custom widget: `Lamp`
 
 Each bulb owns its `On` state. Click it to switch between lit and unlit.
 To build one, embed `rasm.Base`, initialize it in the constructor, and
@@ -21,7 +21,7 @@ implement the methods that handle layout, drawing, and input.
 
 ### Use the Lamp in your app
 
-Put the definition above in `lamp/widget.go` in your module. Import that package from `main.go` using your module path:
+Save the widget definition in `lamp/widget.go` in your module. Import that package from `main.go` using your module path:
 
 ```go
 package main
@@ -47,7 +47,7 @@ func main() {
 
 ### One lamp
 
-Click the lit bulb to toggle it. The example adds a right-hand panel for
+Click the lit bulb to turn it off. The example adds a right-hand panel for
 adjusting the shape and light. Each slider changes a field on the same
 `Lamp` and requests a redraw.
 
@@ -55,7 +55,7 @@ adjusting the shape and light. Each slider changes a field on the same
 :::
 
 <details>
-<summary>Show the lampInspector function used above</summary>
+<summary>Show the lampInspector function that builds the controls</summary>
 
 <<< @/examples/custom-widget/main.go#lamp-controls
 
@@ -69,10 +69,11 @@ and check that the other keeps its state.
 ::: example custom-widget alternate
 :::
 
-`rasm.InitBase(w)` initializes the embedded base and is only for custom widget
-constructors; there is no initialization hook. Constructors return their
-concrete pointer type. Pass constructed widgets directly to `Add`, `NewContext`
-or `SetHeader`; those APIs do not initialize them. Use `w.BaseWidget()` when an
+Call `rasm.InitBase(w)` only in custom widget constructors to initialize the
+embedded base. Rasm provides no initialization hook. Constructors return a
+pointer to the concrete widget. Pass constructed widgets directly to `Add`,
+`NewContext`, or `SetHeader`. These APIs don't initialize widgets.
+Use `w.BaseWidget()` when an
 API requires `*rasm.Base`. Keep widgets by pointer: adding a widget again moves
 it, so construct a new one for each occurrence.
 
@@ -93,50 +94,49 @@ subtree traversal, so omit it to let the kernel draw children normally.
 - Values: `SetNum`, `GetNum`, `SetStr`, `GetStr`, `SetStrs`, `GetStrs`, `StepBy`,
   `Reset`, `Negate`, `Activate`.
 - Popups and menus: `PopupPick`, `ContextItems`.
-- Accessibility: `A11yItem`, `A11yDo`. Set `A11yRole` when the widget is not
-  just decoration, or the accessibility walker will skip it.
+- Accessibility: `A11yItem`, `A11yDo`. Set `A11yRole` for every nondecorative
+  widget. The accessibility walker skips widgets without a role.
 
-The full list lives in `widget.go`; the rest (`Destroy`, `View`, `SetView`,
+See `widget.go` for the full list. The same pattern applies to `Destroy`, `View`, `SetView`,
 `AnimTarget`, `Accept`, `Detach`, `Detached`, `ForwardEvent`, `RowText`,
-`IconsChanged`) follow the same pattern.
+and `IconsChanged`.
 
 Check each behavior at compile time, for example `var _ rasm.ViewProvider = (*list)(nil)`.
 The kernel checks `ViewSetter` separately so a read-only view can still report its position.
 
 ## The plugin contract
 
-A widget plugin is a plain Go package:
+A widget plugin is a plain Go package with two parts:
 
-- a concrete type implementing `rasm.Widget`,
-- a constructor returning a fresh concrete pointer; custom widgets call
-  `rasm.InitBase(w)` inside it.
+- A concrete type that implements `rasm.Widget`.
+- A constructor that returns a new pointer to that type. For custom widgets,
+  call `rasm.InitBase(w)` inside the constructor.
 
-There is no class registration or `Plugin` interface. Some built-in packages
-use `init` to install kernel hooks; construction uses
-typed constructors. Nothing is looked up by name: `Metadata.Name` and
-`Base.Type()` are metadata for debugging, props and accessibility only.
+Widgets require neither class registration nor a `Plugin` interface. Some built-in packages
+use `init` to install kernel hooks. Create widgets with typed constructors.
+Rasm uses `Metadata.Name` and `Base.Type()` only for debugging, props, and
+accessibility, never for name lookup.
 
 ## Wiring
 
-An application imports exactly the widget packages it constructs:
+Import the packages for the widgets your app constructs:
 
 ```go
 import (
-	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/column"
 )
 
 root := column.New(column.Opt{})
 root.Add(button.New("", button.Opt{}))
 ```
 
-`rasm` provides shared options and containers. Import feature
+`rasm` provides shared options. Import feature
 packages such as `widgets/button` explicitly for their constructors.
 
-Composite widgets import the lower-level plugins they build: `filebrowser`
-imports `controls`, `text`, `panel` and `menus`; `colorpicker` imports
-`controls`, `text`, `number` and `menus`. The import graph is acyclic, and Go
-rejects cycles.
+Composite widgets import the widgets they use. For example, `filebrowser`
+imports `filelist`, `text`, `panel`, and `menu`. The `colorpicker` package
+imports `hsvcircle`, `slider`, and `text`. Go rejects import cycles.
 
 To customize a built-in widget, write a constructor or compose existing widgets.
 
@@ -145,21 +145,21 @@ To customize a built-in widget, write a constructor or compose existing widgets.
 | Type | Contract | Wiring |
 |---|---|---|
 | Widget | `rasm.Widget` and optional behavior interfaces | a package with `New<Name>()` |
-| Host | `rasm.HostWindow` (or `rasm.Surface`) | `app.AppOpts.NewWindow` or direct construction |
+| Host | `rasm.HostWindow` or `rasm.Surface` | `app.AppOpts.NewWindow` or direct construction |
 | Renderer/backend | `gpu.Sink` | `raster.AttachSink(backend.Sink())` |
 
-Widgets live under `widgets/*`; hosts under `host/*`; renderers under
-`gpu/backends/*`. An app selects its host constructor, and a
-renderer is attached to a raster by the host or application.
+Find widgets under `widgets/*`, hosts under `host/*`, and renderers under
+`gpu/backends/*`. The app selects its host constructor. Either the host
+or the app attaches the renderer to a raster.
 
 ## Boundaries
 
-A widget plugin package may import `rasm` (and `gpu` through `rasm.Renderer`) and
-the lower-level widget packages it composes. The `rasm` kernel package imports
+A widget plugin can import `rasm` and the lower-level widget packages it
+composes. Use `rasm.Renderer` to access `gpu`. The `rasm` kernel package imports
 no `widgets/*` package.
 
 `widget_test.go` is the reference for a private widget: it lives in
-`package rasm_test`, builds a widget from its own Go type, renders it and checks a
+`package rasm_test`, builds a widget from its own Go type, renders it, and checks a
 pixel without editing `rasm`.
 
 `widgets/badge` is a standalone widget built with `rasm.Opt` and `rasm.Base`.
@@ -182,39 +182,41 @@ rd.R.Circle(x, centerY, radius, 0, rasm.RGBA(colors.Text))
 
 `WidgetState` owns one palette per widget. For repeated parts, call
 `rd.ItemState(key, resolvedColors, state)` or `rd.ListItem(key, rect, state)`.
-Keys must be comparable, stable and unique within the widget for each kind
-of track (scalar or palette). Prefer item identity when rows move. The first
-paint samples the target directly. Invalidate after changing state; each
+For each track type, scalar or palette, use comparable, stable keys that are
+unique within the widget. Prefer item identity when rows move.
+
+The first paint samples the target directly. Invalidate after changing state. Each
 subsequent target change starts from the current interpolated value.
 Call `ForgetTween(key)` when removing a part permanently so a clipped
 widget releases the key without waiting for a full repaint.
 Pass `rasm.Transition{}` while following a pointer directly. Keep hit
-testing, accessibility and callbacks tied to the model.
+testing, accessibility, and callbacks tied to the model.
 
 ## Render and surface seams
 
 `gpu.Sink` is the renderer contract. `gpu.SoftwareBackend` and
-`gpu/backends/recording.Recorder` provide sinks; optional operations are
-implemented through `gpu.FuncSink` callbacks.
+`gpu/backends/recording.Recorder` provide sinks. Use `gpu.FuncSink` callbacks
+to implement optional operations.
 
-`rasm.Surface` is the presentation contract; `rasm.NewHeadlessSurface` and the
-platform windows (`*x11.Window`, `*wayland.Window`, `*wasm.Window`) implement
-it. Set `AppOpts.NewWindow` to supply the window factory for the app and its
+`rasm.Surface` defines the presentation contract. `rasm.NewHeadlessSurface`
+returns a surface that implements it, as do `*x11.Window`, `*wayland.Window`,
+and `*wasm.Window`. Set `AppOpts.NewWindow` to supply the window factory for the app and its
 child dialogs. Set `AppOpts.A11y` or `Context.A11y` to a `rasm.A11yPublisher`
 function to receive the tree and focused node ID after each rendered frame.
-`app` installs the default hooks if none are configured; a raw
-Rasm app calls `a11y.Install()` before using the accessibility APIs. The first
+
+`app` installs the default hooks unless you configure your own. In a raw
+Rasm app, call `a11y.Install()` before using the accessibility APIs. The first
 hook installation remains in effect for the process lifetime. `rasm.NewEventKind` allocates a
 kind for a plugin event.
 
 Custom accessibility hooks replace the standard lifecycle implementation and
-must provide all four callbacks before any accessibility API is used.
+must provide all four callbacks before you use any accessibility API.
 
 ## Current limits
 
-- Plugin event kinds, theme tokens and icons do not have per-app tables.
+- Plugin event kinds, theme tokens, and icons don't have per-app tables.
 - `rasm.Is[*Lamp](n)` checks the concrete widget type. A matching metadata name
-  alone does not identify a widget.
+  alone doesn't identify a widget.
 
 ## Next
 

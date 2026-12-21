@@ -2,7 +2,7 @@
 aside: false
 ---
 
-# Custom Components
+# Custom components
 
 Use [Fireball](#fireball) when you already have a renderer that produces pixels.
 Use [Lamp](#lamp-a-minimal-custom-widget) when you want to draw with Rasm's
@@ -14,14 +14,14 @@ own shapes and handle input yourself. Both examples run from the repository root
 
 Try **Blue** or **Green**, then drag **Height** to shorten or stretch the
 flames. Set **Speed** to zero to inspect a single frame. You can still
-change its hue and brightness while the motion is paused.
+change its hue and brightness while the flame stands still.
 
 ```sh
 go run ./docs/examples/fireball
 ```
 
-Fireball and Lamp both embed `rasm.Base`. The difference is what happens in
-`Draw`: Fireball asks the renderer to run a fragment shader, while Lamp
+Fireball and Lamp both embed `rasm.Base`. In `Draw`, Fireball
+runs a fragment shader through the renderer, while Lamp
 paints circles, rectangles, and lines. Neither widget manages a graphics context.
 
 ### 1. Define the widget and its defaults
@@ -35,14 +35,14 @@ but the settings and clock belong to the individual widget.
 | Field | Purpose |
 |---|---|
 | `rasm.Base` | Provides the node, its bounds, context, and invalidation methods. |
-| `timer` | Holds the one pending wake-up, or `nil` when none is scheduled. |
+| `timer` | Holds the pending wake-up or `nil` if no timer is pending. |
 | `last`, `elapsed` | Track the previous clock reading and the animation's elapsed time. |
 | `speed`, `heightScale` | Control the rate of motion and how high the flame stretches. |
 | `brightness`, `hue` | Control light intensity and palette rotation. |
 
 `fireball.New` picks the starting values and calls `rasm.InitBase(f)` to bind
 the embedded base to the concrete widget. `WidgetInfo` names it for the UI.
-`Measure` requests 320 × 240 pixels; the parent decides the actual bounds.
+`Measure` requests 320 × 240 pixels. The parent sets the actual bounds.
 
 ### 2. Put the widget in a window
 
@@ -84,21 +84,24 @@ inside the preview when you resize the window.
 | Argument | What the renderer receives |
 |---|---|
 | `rect` | Where to draw. Its size becomes the built-in `vec2 uResolution`. |
-| `fireShader` | GLSL ES 3.00 source. The renderer caches compiled programs by source within the UI context. |
-| `gpu.Uniforms` | A map of GLSL `float` names to Go `float64` values for this draw. |
-| `f.shade` | An optional Go function to call if the platform cannot run the shader. |
+| `fireShader` | OpenGL ES Shading Language 3.00 source. The renderer caches compiled programs by source within the UI context. |
+| `gpu.Uniforms` | A map of shader `float` names to Go `float64` values for this draw. |
+| `f.shade` | An optional Go function to call if the platform can't run the shader. |
 
 `uTime` is the animation clock. `uHeight` and `uBrightness` are offsets
 from 1. `uHue` rotates the warm palette by `(hue - 30) / 360` turns.
 Dragging a slider changes a uniform without recompiling the program.
 
 **The fallback is optional.** Its signature is `func(dst []byte, w, h int)`.
-Fill the supplied buffer with straight-alpha RGBA bytes, from the top row
-down. The renderer handles pixel packing, clipping, and compositing. Try
-passing `""` instead of `fireShader` to exercise `f.shade` on a GPU machine.
+Fill the buffer from the top row down. For each pixel, write the red, green,
+blue, and alpha bytes in that order. Use straight alpha.
+The renderer handles pixel packing, clipping, and compositing.
+
+Pass `""` instead of `fireShader` to exercise `f.shade` on a GPU machine.
 Omit the last argument to receive `gpu.ErrShaderUnavailable` instead.
-Shader compilation errors are returned to the caller so a typo stays visible;
-this example draws the diagnostic with `TextIn`.
+
+`rd.Shader` returns compilation errors to the caller. This example draws
+the diagnostic with `TextIn` so you can spot typos.
 
 ### 5. Schedule one redraw at a time
 
@@ -115,21 +118,22 @@ animation is running, it multiplies the elapsed interval by the current
 speed, saves the new clock reading, and calls `Invalidate`. That marks the
 widget for repaint. The next `Draw` schedules the next tick.
 
-### 6. Stop the timer when the widget is removed
+### 6. Stop the timer when you remove the widget {#_6-stop-the-timer-when-the-widget-is-removed}
 
 <<< @/examples/fireball/fireball/widget.go#fireball-free
 
 `Destroy` stops the outstanding callback and clears the handle. The UI
 context owns the shader cache and releases it on `Context.Free()`.
 
-### Complete Fireball source
+### Complete `Fireball` source
 
 Keep these files together in `docs/examples/fireball/`. The same shader
-runs on Linux GLES3 and browser WebGL2. Its rising, distorted layers of heat
-were inspired by [Masatatsu Nakamura's THREE.Fire](https://github.com/mattatz/THREE.Fire).
+runs on Linux OpenGL ES 3 and browser WebGL 2.
+[Masatatsu Nakamura's `THREE.Fire`](https://github.com/mattatz/THREE.Fire)
+inspired the rising, distorted layers of heat.
 
 <details>
-<summary>main.go — complete widget, controls, imports, and window setup</summary>
+<summary>main.go: complete widget, controls, imports, and window setup</summary>
 
 <<< @/examples/fireball/main.go
 
@@ -138,14 +142,14 @@ were inspired by [Masatatsu Nakamura's THREE.Fire](https://github.com/mattatz/TH
 </details>
 
 <details>
-<summary>fireball.frag — shared fragment shader</summary>
+<summary>fireball.frag: shared fragment shader</summary>
 
 <<< @/examples/fireball/fireball/fireball.frag{glsl}
 
 </details>
 
 <details>
-<summary>fallback.go — software rendering when the shader is unavailable</summary>
+<summary>fallback.go: software rendering when the shader is unavailable</summary>
 
 <<< @/examples/fireball/fireball/fallback.go
 
@@ -153,7 +157,7 @@ were inspired by [Masatatsu Nakamura's THREE.Fire](https://github.com/mattatz/TH
 
 ## Lamp: a minimal custom widget
 
-Click the bulb on the left to toggle it. Drag **Size** to scale the whole
+Click the bulb on the left to turn it on or off. Drag **Size** to scale the whole
 bulb or **Height** to stretch its neck. With the bulb on, change **Hue**
 to tint the glass and halo, then drag **Glow** to adjust the halo's strength.
 
@@ -186,8 +190,8 @@ width and seven of height, using `rd.Unit()` to follow the UI scale.
 
 Rasm delivers a press to the widget under the pointer. The Lamp doesn't
 need the pointer coordinates, so it leaves the event unnamed. `!l.On`
-flips just this bulb's state. `Invalidate()` requests a repaint, and `1`
-tells the input dispatcher that the widget handled the press.
+flips just this bulb's state. `Invalidate()` requests a repaint. Return `1`
+to mark the press as handled.
 
 ### 3. Draw with the built-in raster
 
@@ -198,8 +202,8 @@ tells the input dispatcher that the widget handled the press.
 2. `u` divides the square into seven drawing units, scaled by `Size`.
    `neck` sets the length of the glass below the dome. The center `x, y`
    accounts for the node's position and shifts up to leave room for the base.
-3. The three colors are RGBA values. When `On` is true, `lampColor`
-   converts the hue into RGB values. Overlapping translucent circles build
+3. Each color has red, green, blue, and alpha channels. When `On` is true,
+   `lampColor` converts the hue into red, green, and blue values. Overlapping translucent circles build
    a halo. When `On` is false, the gray palette stays in place.
 4. A filled circle and a rectangle form the bulb. The local `line`
    helper converts filament coordinates into raster positions. The last
@@ -225,7 +229,7 @@ the available height. Calling `lamp.New()` twice gives each child a separate
 `On` field. Set only `first.On` before `Add`, then click either bulb to
 check that its neighbor stays unchanged.
 
-### Complete Lamp source
+### Complete `Lamp` source
 
 Run either version from the repository root:
 
@@ -235,14 +239,14 @@ RASM_EXAMPLE_VARIANT=alternate go run ./docs/examples/custom-widget
 ```
 
 <details>
-<summary>lamp/widget.go — reusable widget, including the package and import</summary>
+<summary>lamp/widget.go: reusable widget, including the package and import</summary>
 
 <<< @/examples/custom-widget/lamp/widget.go
 
 </details>
 
 <details>
-<summary>main.go — both layouts and the example window</summary>
+<summary>main.go: both layouts and the example window</summary>
 
 <<< @/examples/custom-widget/main.go
 

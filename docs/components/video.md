@@ -25,7 +25,7 @@ return window.Run()
 
 Loading and playback read synchronously. For a URL, download the clip before
 displaying it or provide a cached reader that supports seeking. A plain HTTP
-response body cannot seek. The source limit is 256 MiB. Check
+response body can't seek. The source limit is 256 MiB. Check
 `view.Video().Err()` for load failures.
 
 ## Sharing a player
@@ -46,7 +46,7 @@ player.Play()
 ```
 
 The poster uses the player's filesystem and each view's image cache. Register
-its format, e.g. `import _ "image/png"` for PNG.
+its format. For example, use `import _ "image/png"` for a `.png` poster.
 `State()` reports `video.Loading`, `video.Playing`, `video.Paused`,
 `video.Ended`, or `video.Error`.
 
@@ -54,14 +54,14 @@ its format, e.g. `import _ "image/png"` for PNG.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `src` | `io.ReadSeeker` | Borrowed source; `nil` leaves the surface empty. |
-| `Autoplay` | `*bool` | Nil defaults to true; false pauses after load. |
+| `src` | `io.ReadSeeker` | Borrowed source. `nil` leaves the surface empty. |
+| `Autoplay` | `*bool` | Defaults to `true` for `nil`. Set to `false` to pause after loading. |
 | `Loop` | `bool` | Configure looping. |
 | `Muted` | `bool` | Configure muted audio. |
-| `Volume` | `*float64` | Volume; nil defaults to 1. |
+| `Volume` | `*float64` | Volume. Use `nil` for the default of 1. |
 | `AudioEffects` | `bool` | Configure audio effects. |
 | `Poster` | `string` | Optional fallback image on disk. |
-| `Fit` | `string` | `fill`, `contain` (default), `cover`, `none`, `scale-down`. |
+| `Fit` | `string` | Defaults to `contain`. Other modes are `fill`, `cover`, `none`, and `scale-down`. |
 | `OnState` | `func(int)` | Called when player state changes. |
 | `OnEnded` | `func()` | Called when state reports ended. |
 
@@ -76,7 +76,7 @@ This example loops an embedded clip using a seekable in-memory reader.
 
 ### Remote video only
 
-This example downloads [MDN’s `friday.mp4`](https://interactive-examples.mdn.mozilla.net/media/cc0-videos/friday.mp4)
+This example downloads [Mozilla’s `friday.mp4`](https://interactive-examples.mdn.mozilla.net/media/cc0-videos/friday.mp4)
 over HTTPS, then loops the downloaded bytes from memory. If the download or
 initial decoding fails, the canvas shows an error instead of playing the embedded clip.
 

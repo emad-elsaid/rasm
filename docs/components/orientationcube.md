@@ -1,4 +1,4 @@
-# OrientationCube
+# `OrientationCube`
 
 `github.com/emad-elsaid/rasm/widgets/orientationcube` provides a
 Y-up camera control. Click a visible face to look from that axis toward the
@@ -9,9 +9,9 @@ origin, or drag to orbit. The empty corners pass input to the scene below.
 | Attribute | Type | Description |
 |---|---|---|
 | `view` | `View` | Initial `Yaw` from +Z toward +X and `Pitch` toward +Y, in radians. |
-| `Snap` | `float64` | Orbit increment in radians; zero is continuous. Hold Shift to bypass. |
+| `Snap` | `float64` | Orbit increment in radians. Zero allows continuous rotation. Hold Shift to bypass. |
 | `OnChange` | `func(View)` | Receives live camera changes and cancellation rollbacks. |
-| `Opt` | `rasm.Opt` | Shared sizing, visibility and event options. |
+| `Opt` | `rasm.Opt` | Shared sizing, visibility, and event options. |
 
 Read `cube.View()` or call `cube.SetView(view)` to synchronize silently.
 Pitch stops at the poles. `view.Axes()` projects the three model axes

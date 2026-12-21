@@ -9,7 +9,7 @@ fenced code blocks.
 :::
 
 `LineNumbers` and `MaxCodeLines` apply to embedded [Code View](/components/code-view)
-blocks. `OnLink` receives the destination so the application can decide how
+blocks. `OnLink` receives the destination so the app can decide how
 to open it.
 
 See [Streaming chat](/guide/chat) for an example of updating a response as

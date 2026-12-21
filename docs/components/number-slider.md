@@ -1,7 +1,7 @@
-# NumberSlider
+# Number slider {#numberslider}
 
-A numeric field whose filled track visualizes its value. Its default range is
-0..1.
+Use `slider.New` to show a numeric value as a filled track.
+The default range runs from 0 to 1.
 
 ## Attributes
 
@@ -9,7 +9,7 @@ A numeric field whose filled track visualizes its value. Its default range is
 | --- | --- | --- |
 | `label` | `string` | Field label. |
 | `value` | `float64` | Initial value. |
-| `Min`, `Max` | `*float64` | Optional range bounds; default to 0 and 1. |
+| `Min`, `Max` | `*float64` | Optional range bounds. Defaults are 0 and 1. |
 | `Step` | `*float64` | Drag and keyboard increment. |
 | `Precision` | `*int` | Decimal places displayed. |
 | `Integer` | `bool` | Use integer formatting and behavior. |
@@ -17,10 +17,10 @@ A numeric field whose filled track visualizes its value. Its default range is
 | `Suffix` | `string` | Text displayed after the value. |
 | `OnChange` | `func(float64)` | Called with the changed value. |
 | `Desc` | `string` | Shared option: tooltip description. |
-| `Weight` | `float64` | Shared option: row share; zero keeps default. |
+| `Weight` | `float64` | Shared option: row share. Zero keeps the default. |
 | `Fixed` | `bool` | Shared option: use natural row width. |
 | `Fill` | `bool` | Shared option: grow into spare column height. |
-| `Disabled` | `bool` | Shared option: start disabled. |
+| `Disabled` | `bool` | Shared option: start with input turned off. |
 | `Hidden` | `bool` | Shared option: start hidden. |
 | `Events` | `bool` | Shared option: forward raw input events. |
 | `ViewEvents` | `bool` | Shared option: report view changes. |

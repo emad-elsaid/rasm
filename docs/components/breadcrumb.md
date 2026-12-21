@@ -10,7 +10,7 @@ oldest ancestors first.
 | --- | --- | --- |
 | `path` | `[]string` | Labels in root-to-current order. |
 | `OnNavigate` | `func(int)` | Receives the selected ancestor's zero-based index in the full path. |
-| `Opt` | `rasm.Opt` | Shared sizing, visibility, input and motion options. |
+| `Opt` | `rasm.Opt` | Shared sizing, visibility, input, and motion options. |
 
 ## Examples
 

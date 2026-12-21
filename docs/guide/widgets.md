@@ -5,11 +5,14 @@ one `Opt` by value, then children. Use `Opt{}` for defaults. Widgets without
 options omit that parameter.
 
 ```go
-row.New(row.Opt{}, label.New("Name", label.Opt{}), text.New("", "Cube", text.Opt{}))
+row.New(row.Opt{},
+    label.New("Name", label.Opt{}),
+    text.New("", "Cube", text.Opt{}),
+)
 ```
 
-Optional numeric settings use pointers (for example `new(12)` or `new(0.0)`),
-so nil means “use the default” and zero remains an explicit value.
+Optional numeric settings take pointers such as `new(12)` or `new(0.0)`.
+Pass `nil` to use the default or `new(0.0)` to set an explicit zero.
 
 ## Text and actions
 
@@ -32,9 +35,9 @@ so nil means “use the default” and zero remains an explicit value.
 - [Int](/components/int)
 - [Num](/components/num)
 
-At the node level, numeric values use `float64`: `SetValue` clamps, relayouts,
-and notifies on change; `SetValueSilent` updates without notifying;
-`SetValueInitial` initializes the value and default.
+Nodes store numeric values as `float64`. `SetValue` clamps the value, updates
+the layout, and sends a notification on change. `SetValueSilent` updates the
+value without a notification. `SetValueInitial` sets both the value and its default.
 
 ## Text input
 
@@ -80,7 +83,7 @@ or use the embedded button to jump to the camera pan.
 
 Import `github.com/emad-elsaid/rasm/icons` and pass icons directly, for example
 `button.New("Run", button.Opt{Icon: icons.Play})`. Go links only the artwork
-referenced by your application and its widgets.
+that your app and its widgets reference.
 
 ::: example icons
 :::

@@ -1,7 +1,7 @@
-# Value Strip
+# Value strip
 
 `valuestrip.New` controls the brightness of a picker along a vertical strip.
-It preserves the hue and saturation selected on the [HSV Circle](/components/hsv-circle).
+It preserves the hue and saturation selected on the [color circle](/components/hsv-circle).
 
 ## Live example
 
@@ -10,6 +10,6 @@ Drag up toward bright orange or down toward black. The **V** reading shows brigh
 ::: example value-strip
 :::
 
-::: details HSV state and readout
+::: details Store and display hue, saturation, and value
 <<< @/examples/example/hsv.go
 :::

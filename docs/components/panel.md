@@ -1,6 +1,6 @@
-# panel.New
+# `panel.New`
 
-Creates a collapsible titled panel; children are placed in its body.
+`panel.New` creates a collapsible panel with a title and places its children in the body.
 
 ## Attributes
 

@@ -1,6 +1,7 @@
 # Component Index
 
-Use the [Components catalog](/components/label) for a browsable component reference. Every entry below links to its component page; constructor names match the current Go API.
+Browse the [component catalog](/components/label) or use the tables to find
+a Go constructor. Each component name links to its examples and options.
 To build a custom widget, see the [Widget Plugins guide](/guide/plugins).
 For a runnable gallery, see [Custom Components](/guide/custom-components).
 
@@ -36,8 +37,8 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | [Color Swatch](/components/color-swatch) | `swatch.New(label, value, opt)` | Compact color field |
 | [Color Picker](/components/color-picker) | `colorpicker.New(swatch)` | Full color picker popup |
 | [Eyedropper](/components/eyedropper) | `eyedropper.New(pick)` | Sample a window pixel |
-| [HSV Circle](/components/hsv-circle) | `hsvcircle.New(picker)` | Hue and saturation wheel |
-| [HSV Square](/components/hsv-square) | `hsvsquare.New(picker)` | Saturation and brightness plane |
+| [Color wheel](/components/hsv-circle) | `hsvcircle.New(picker)` | Choose hue and saturation |
+| [Color square](/components/hsv-square) | `hsvsquare.New(picker)` | Choose saturation and brightness |
 | [Hue Strip](/components/hue-strip) | `huestrip.New(picker)` | Horizontal hue control |
 | [Value Strip](/components/value-strip) | `valuestrip.New(picker)` | Vertical brightness control |
 | [Progress](/components/progress) | `progress.New(value, opt)` | Progress bar |
@@ -65,15 +66,15 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | [Canvas](/components/canvas) | `canvas.New(opt)` | Empty custom-drawing node |
 | [Viewport](/components/viewport) | `viewport.New(opt)` | Embed a rendered scene |
 
-## Data Views
+## Data views
 
 | Component | Go constructor | Purpose |
 |---|---|---|
 | [List View](/components/list-view) | `list.New(items, value, options)` | Selectable list |
-| [Table](/components/table) | `table.New(columns, data, options)` | Sort, filter and resize typed columns |
-| [Timeline](/components/timeline) | `timeline.New(opt)` | Inspect timed events, scrub keyframes and embed clip controls |
+| [Table](/components/table) | `table.New(columns, data, options)` | Sort, filter, and resize typed columns |
+| [Timeline](/components/timeline) | `timeline.New(opt)` | Inspect timed events, scrub keyframes, and embed clip controls |
 | [Reorderable](/components/reorderable) | `reorderable.New(opt, children...)` | Drag rows of controls into a new order |
-| [Property Inspector](/components/propertyinspector) | `propertyinspector.New(fields, opt)` | Edit mixed numeric values, keyframes and links |
+| [Property Inspector](/components/propertyinspector) | `propertyinspector.New(fields, opt)` | Edit mixed numeric values, keyframes, and links |
 | [Tree View](/components/tree-view) | `tree.New(roots, options)` | Outliner tree |
 | [Tree Item](/components/tree-item) | `tree.Item(label, options, children...)` | Tree row |
 | [Grid View](/components/grid-view) | `gridview.New(items, value, options)` | Preview tiles |
@@ -84,7 +85,7 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 ## Documents and developer tools
 
 The [streaming chat guide](/guide/chat) shows how to combine documents, a
-variable-height history, a prompt and a [command palette](/guide/menus#command-palette).
+variable-height history, a prompt, and a [command palette](/guide/menus#command-palette).
 
 | Component | Go constructor | Purpose |
 |---|---|---|
@@ -96,16 +97,16 @@ variable-height history, a prompt and a [command palette](/guide/menus#command-p
 | [Code Editor](/components/code-editor) | `codeeditor.New(source, opt)` | Edit code with callback-driven diagnostics and completion |
 | [Diff View](/components/diff-view) | `diffview.New(patch, opt)` | Review a unified patch in one or two columns |
 | [Disclosure](/components/disclosure) | `disclosure.New(title, opt, children...)` | Expand or collapse a group of widgets |
-| [Log View](/components/log-view) | `logview.New(opt)` | Append and filter ANSI-styled log records |
+| [Log View](/components/log-view) | `logview.New(opt)` | Append and filter log records with terminal colors |
 
-## Node Editor
+## Node editor
 
 | Component | Go constructor | Purpose |
 |---|---|---|
 | [Graph Node](/components/graph-node) | `graphnode.New(title, options)` | Node with sockets and controls |
 | [Node Editor](/components/node-editor) | `nodeeditor.New(opt, nodes...)` | Pan/zoom canvas with links |
 
-## Editors and Templates
+## Editors and templates
 
 | Component | Go constructor | Purpose |
 |---|---|---|
@@ -118,14 +119,14 @@ variable-height history, a prompt and a [command palette](/guide/menus#command-p
 | [Graph Editor](/components/grapheditor) | `grapheditor.New(opt)` | Edit keyframes and Bézier handles |
 | [Waveform](/components/waveform) | `waveform.New(samples, opt)` | Display audio peaks and scrub a clip |
 | [Vectorscope](/components/vectorscope) | `vectorscope.New(frame, opt)` | Inspect chroma distribution |
-| [Waveform Monitor](/components/waveformmonitor) | `waveformmonitor.New(frame, opt)` | Inspect luminance or RGB parade by column |
-| [Gizmo](/components/gizmo) | `gizmo.New(transform, opt)` | Translate, rotate, scale and resize |
+| [Waveform Monitor](/components/waveformmonitor) | `waveformmonitor.New(frame, opt)` | Inspect luminance or separate red, green, and blue channels by column |
+| [Gizmo](/components/gizmo) | `gizmo.New(transform, opt)` | Translate, rotate, scale, and resize |
 | [Orientation Cube](/components/orientationcube) | `orientationcube.New(view, opt)` | Rotate or align a projected view |
-| [Zoom View](/components/zoomview) | `zoomview.New(child, opt)` | Pan, zoom, measure and select in two dimensions |
+| [Zoom View](/components/zoomview) | `zoomview.New(child, opt)` | Pan, zoom, measure, and select in two dimensions |
 | [ID Selector](/components/id-selector) | `idselector.New(items, value, options)` | Data-block selector |
 | [Path Field](/components/path-field) | `pathfield.New(label, value, options)` | Path with a browse button |
 
-## Menus and Popovers
+## Menus and popovers
 
 | Component | Go constructor or API | Purpose |
 |---|---|---|
@@ -135,10 +136,10 @@ variable-height history, a prompt and a [command palette](/guide/menus#command-p
 | [Pie Menu Show](/components/pie-menu-show) | `pie.PieMenuShow(ctx, items, title, x, y)` | Open a pie menu |
 | [Popover](/components/popover) | `popover.New(text, options, children...)` | Button with a floating body |
 | [Popover Panel](/components/popover-panel) | `popoverpanel.New(owner, body)` | Temporary popup container |
-| [Menu Separator](/components/menu-separator) | `menu.MenuSeparator()` | Separator menu item |
+| [Menu Separator](/components/menu-separator) | `menu.MenuSeparator()` | Separate groups of actions in a menu |
 | [Context Menu](/components/context-menu) | `menu.Bind(ctx)` / `app.NewApp(...)` | Enable context-menu dispatch for a bound context |
 
-## Screens and Areas
+## Screens and areas
 
 | Component | Go constructor | Purpose |
 |---|---|---|

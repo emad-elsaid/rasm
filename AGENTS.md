@@ -10,6 +10,7 @@ no upstream tracking, sibling checkout, file mapping or parity requirement.
 2. Preserve tested behavior unless a change is intentional. Prefer clean API changes over backward compatibility; update callers and documentation together.
 3. Keep GPL-3.0-or-later attribution and SPDX headers on every source file.
 4. Prefer the smallest correct design. Minimize new responsibilities, dependencies and API changes before counting lines or files.
+5. Never add or expand linter exceptions without explicit user approval. Fix findings at the source. Report blockers and ask first, including for baselines, exclusions, inline suppressions, weaker thresholds, or disabled rules.
 
 ## Change scope
 

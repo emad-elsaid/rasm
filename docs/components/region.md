@@ -2,7 +2,7 @@
 
 A region is an area child such as a header, toolbar, sidebar, footer,
 or the main `window` body. `AreaRegionOf` retrieves one by name.
-Only one region of each type is allowed per area.
+Each area accepts only one region of each type.
 
 ## Attributes
 
@@ -14,7 +14,7 @@ Only one region of each type is allowed per area.
 | `Hidden` | `bool` | Initially hide the region. |
 | `Overlap` | `*bool` | Set whether the region overlaps the window. |
 | `Hotkey` | `string` | Hotkey associated with the region. |
-| `Resizable` | `*bool` | Set whether the region can be resized. |
+| `Resizable` | `*bool` | Control whether users can resize the region. |
 | `MaxSize` | `*int` | Maximum region size. |
 | `OnResize` | `func(int, bool)` | Called with size and hidden state. |
 

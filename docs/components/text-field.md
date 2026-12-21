@@ -1,6 +1,6 @@
-# TextField
+# Text field {#textfield}
 
-A labeled single-line text editor.
+Use `text.New` to display a label and edit one line of text.
 
 ## Attributes
 

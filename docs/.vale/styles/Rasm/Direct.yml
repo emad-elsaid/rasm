@@ -1,0 +1,8 @@
+extends: existence
+message: "Rewrite '%s' more directly."
+link: https://developers.google.com/tech-writing/one/clear-sentences
+level: error
+scope: sentence
+ignorecase: true
+raw:
+  - '^(?:there is|there are)\b|\b(?:in order to|due to the fact that|at this point in time|it is important to note that)\b'

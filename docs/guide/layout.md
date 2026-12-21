@@ -21,9 +21,9 @@ Components that embed `rasm.Opt` accept these shared fields directly:
 | Field | Meaning |
 |---|---|
 | `Weight` | Share of the spare space in a row or column. `0` keeps the toolkit default of 1. |
-| `Fixed` | Ask for the natural size instead of sharing space (weight 0). |
+| `Fixed` | Use the natural size with an effective weight of zero. |
 | `Fill` | Grow into the spare height of a column. |
-| `Disabled` | Start disabled. |
+| `Disabled` | Ignore input until you enable the widget. |
 | `Hidden` | Start hidden. |
 
 A typical form row gives the label its natural width and lets the field grow:
@@ -37,14 +37,14 @@ row.New(row.Opt{},
 
 ## Panels and navigation
 
-- [Panel](/components/panel) is collapsible and can be pinned or categorized.
+- [Panel](/components/panel) lets you collapse, pin, or categorize content.
 - [Tabs](/components/tabs) shows one page at a time.
 - [SideTabs](/components/side-tabs) provides an icon-oriented page selector.
 - [Sidebar](/components/sidebar) groups panels by category.
 - [ScrollView](/components/scroll-view) clips taller content to a viewport.
 
-Panels can be reordered by dragging their header grip; they float along their
-stack and drop into the new slot on release.
+Drag a panel by its header grip to move it along the stack.
+Release the grip to drop the panel into the new slot.
 
 ## Alignment
 
@@ -55,13 +55,13 @@ stack and drop into the new slot on release.
 
 ## Units
 
-Blender's UI is built on a theme unit:
+Rasm uses Blender's theme unit to size widgets:
 
 ```go
 unit := rasm.Unit() // 18 at scale 1, plus DPI padding
 ```
 
-Most `Size`, `Rows` and `Height` options are expressed in widget units, not
+Most `Size`, `Rows`, and `Height` options use widget units rather than
 pixels. `rasm.SetScale` changes the unit and triggers a relayout.
 
 ## Next

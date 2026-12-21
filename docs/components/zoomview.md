@@ -1,4 +1,4 @@
-# zoomview.New
+# `zoomview.New`
 
 Inspect an image or a widget subtree at 10–1600% magnification. The view
 scales the child's natural bounds and local UI metrics. Its rulers stay fixed
@@ -9,18 +9,18 @@ compose several widgets.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `zoomview.New` | `rasm.Widget, zoomview.Opt` | Creates a `*zoomview.ZoomView`; nil gives an empty workspace. |
+| `zoomview.New` | `rasm.Widget, zoomview.Opt` | Creates a `*zoomview.ZoomView`. A `nil` child gives an empty workspace. |
 | `zoomview.Opt.Opt` | `rasm.Opt` | Shared sizing and event options. |
-| `zoomview.Opt.Zoom` | `float64` | Initial magnification; zero defaults to 1. |
+| `zoomview.Opt.Zoom` | `float64` | Initial magnification. Zero defaults to 1. |
 | `zoomview.Opt.Rulers` | `bool` | Show the top and left rulers in unzoomed pixels. |
 | `zoomview.Opt.GuidesX`, `GuidesY` | `[]float64` | Initial vertical and horizontal snap positions. |
 | `zoomview.Opt.OnMeasure` | `func(zoomview.Point, zoomview.Point, float64)` | Receives both endpoints and their Euclidean distance on release. |
-| `zoomview.Opt.OnSelect` | `func(zoomview.Selection)` | Receives a copy of the closed polygon; use `Contains` to test points. |
+| `zoomview.Opt.OnSelect` | `func(zoomview.Selection)` | Receives a copy of the closed polygon. Use `Contains` to test points. |
 
 ## Interaction
 
 Wheel or pinch to zoom. Drag or slide two fingers together to pan. Interactive children
-handle their usual clicks; use the middle button to drag over a control.
+handle their usual clicks. Use the middle button to drag over a control.
 
 | Drag | Action |
 |---|---|
@@ -29,7 +29,7 @@ handle their usual clicks; use the middle button to drag over a control.
 | Ctrl | Trace a freehand lasso. Release to close it. |
 | From a ruler | Pull a guide into the view. Box corners and measurement endpoints snap within six screen pixels. |
 
-Click the rulers' shared corner or call `Clear()` to remove guides, selection
+Click the rulers' shared corner or call `Clear()` to clear the guides, selection,
 and measurement. `SetView(dx, dy, zoom)` positions the origin relative to
 the content area's top left in screen pixels. `World(x, y)` and `Window(p)`
 convert between window and content coordinates. `Selection()` returns the

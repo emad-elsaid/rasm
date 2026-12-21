@@ -4,8 +4,9 @@ This tutorial builds a small interactive app one step at a time. It introduces
 the library's usual path: create widgets, arrange them in a tree, respond to
 callbacks, and run the app.
 
-You need Go 1.27.5 or newer. Run the app on Linux (Wayland or X11/XWayland)
-or macOS, or try the live example below in your browser.
+You need Go 1.27.5 or newer to run the app on your desktop.
+On Linux, use Wayland, X11, or XWayland. You can also run the app on macOS
+or try the live example in your browser.
 
 ## 1. Create the module
 
@@ -32,7 +33,7 @@ Create `main.go`. The first version is a static window:
 ::: example todo-step-1
 :::
 
-`app.NewAppWith` builds the app and root tree; here it also sets a compact window
+`app.NewAppWith` builds the app and root tree. Here it also sets a compact window
 size for the live preview. Import each widget from `github.com/emad-elsaid/rasm/widgets/<name>` as you need it.
 
 ## 2. Arrange the controls
@@ -42,25 +43,26 @@ Import `text`, `button`, and `row`. Add a text field and a button in a row under
 ::: example todo-step-2
 :::
 
-`row.New` and `column.New` are containers. They are nodes in the same tree as
-buttons and labels. The parent controls how its children are arranged.
+`row.New` and `column.New` create containers. Like buttons and labels, each
+container forms a node in the tree. It arranges its own children.
 
 ## 3. Add a task on click
 
-Import `box`, `column`, and `scroll`. Give the Add button a click callback and append a task to a column. For now,
-every click adds the same “New task”; the next step connects the text field:
+Import `box`, `column`, and `scroll`. Give the Add button a click callback
+that appends a task to a column. Each click adds the same task until you
+connect the text field in the next step:
 
 ::: example todo-step-3
 :::
 
 Callbacks run on the app's event-loop goroutine, so they can update the tree
-directly. No separate data-binding layer is required.
+directly. You don't need a separate data-binding layer.
 
 ## 4. Use the text field
 
 Keep the same heading, input, button, and task list. Capture the input's current
 value in Go state, then have Add use that value instead of a fixed string. The
-field starts with “Plan the week” so the new value is visible; edit it before
+field starts with “Plan the week.” Edit it before
 clicking Add to try a different task:
 
 ::: example todo-step-4
@@ -69,8 +71,8 @@ clicking Add to try a different task:
 This step needs `"strings"` from the standard library to ignore titles that
 contain only whitespace.
 
-Try adding a task in the canvas. The callback updates the existing node tree;
-the context notices the change and redraws the affected area.
+Try adding a task in the canvas. The callback updates the existing node tree.
+The context detects the change and redraws the affected area.
 
 ## 5. Add task descriptions
 
@@ -171,9 +173,8 @@ Import `testing`, `app` and `widgets/button` in the test file. See
 ## What you built
 
 The widgets form a `rasm.Widget` tree. A `rasm.Context` lays it out, dispatches
-input and tracks which areas need redrawing. `app.App` connects that context to a
-window and its event loop. The widget API builds this same tree; it does not
-replace the renderer or widget system.
+input, and tracks which areas need redrawing. `app.App` connects that context to a
+window and its event loop. The widget API uses the same tree and renderer.
 
 Continue with [How the pieces fit](/guide/how-it-fits), then the
 [Visual Tour](/guide/tour) or [Events and State](/guide/events).

@@ -9,12 +9,12 @@ optional named regions. Use `SplitArea`, `JoinArea`, `DockArea`,
 | Attribute | Type | Description |
 |---|---|---|
 | `editor` | `string` | Name shown for this editor area. |
-| `body` | `rasm.Widget` | Main area content; may be nil. |
+| `body` | `rasm.Widget` | Main content or `nil`. |
 | `regions` | `...rasm.Widget` | Optional named region nodes and options. |
-| `area.Opt.Header` | `[]rasm.Widget` | Header children; nil omits the header. |
+| `area.Opt.Header` | `[]rasm.Widget` | Header children. Pass `nil` to omit the header. |
 
 `area.New(editor, body, opt, regions...)` creates an area. `screen.SplitArea`
-returns the new area or nil; rearrangement operations return success.
+returns the new area or `nil`. The other operations report whether they succeeded.
 `DockArea` accepts the `DockLeft`, `DockRight`, `DockTop`,
 `DockBottom`, or `DockCenter` constants.
 
@@ -22,7 +22,7 @@ returns the new area or nil; rearrangement operations return success.
 
 ### Header and body
 
-The area has a small editor header above its content.
+A small editor header sits at the top of the area.
 
 ::: example area
 :::

@@ -1,6 +1,6 @@
 # Architecture
 
-Dependencies point from application wiring to widgets and the kernel:
+Dependencies point from app wiring to widgets and the kernel:
 
 ```text
 app       → host, a11y, widget packages, rasm
@@ -10,24 +10,25 @@ rasm      → anim, theme, icons, internal helpers, core, gpu
 
 ## Frame order and state ownership
 
-An application owns its windows. Each `rasm.Context` owns one widget tree, input
-state, animation player, frame callbacks and damage list. Keep a context, its tree and its raster
-on one goroutine. `Context.Free` detaches subscriptions and runs cleanup hooks.
+An app owns its windows. Each `rasm.Context` owns one widget tree, input
+state, animation player, frame callbacks, and damage list. Keep a context,
+its tree, and its raster on one goroutine. `Context.Free` detaches subscriptions
+and runs cleanup hooks.
 `App.Close` also releases the host window.
 
-When a widget is hidden or disabled through its base setters, its optional
+When you hide or turn off a widget through its base setters, its optional
 `CancelInteraction()` runs before the context releases focus and capture.
 Rich text uses this to clear a selection shared by adjacent blocks.
 
 `App.Run` and `App.RunFor` finish deferred cleanup after the loop unwinds.
 When driving `win.Run()` yourself after `app.Open()`, use `defer app.Close()`
-in the driving function. A close request during dispatch asks the loop to quit;
-the deferred call releases the window and context once dispatch has stopped.
+in the driving function. A close request during dispatch asks the loop to quit.
+The deferred call releases the window and context once dispatch has stopped.
 
 1. **Input.** The host sends window coordinates to the context. Hit testing checks
    popups before the header and root. Capture can redirect the gesture. Callbacks
    can change state and request layout or damage a rectangle.
-2. **Frame.** `Render` adopts the theme and processes media, transitions and
+2. **Frame.** `Render` adopts the theme and processes media, transitions, and
    scrolling. A resize can trigger layout immediately, even outside `Render`.
 3. **Layout.** Measure natural sizes, arrange the viewport and popups, then
    invalidate old and new bounds. View changes and frame callbacks can require
@@ -40,32 +41,34 @@ the deferred call releases the window and context once dispatch has stopped.
 
 ### Resources
 
-Use an image cache per application or share one explicitly. Install a cache
+Use an image cache per app or share one explicitly. Install a cache
 before rendering. `SetImageCache` detaches previous subscriptions. A caller
 that supplied a cache owns `Exit` after its last window closes.
 
 ```go
 images := rasm.NewImageCache()
 defer images.Exit()
-window := app.NewAppWith("Editor", [2]int{800, 600}, app.AppOpts{Images: images})
+opts := app.AppOpts{Images: images}
+window := app.NewAppWith("Editor", [2]int{800, 600}, opts)
 defer window.Close()
 themes := rasm.NewThemeRegistry()
-if err := themes.LoadJSON([]byte(`{"themes":[{"name":"Studio","font.size":15}]}`)); err != nil {
+data := []byte(`{"themes":[{"name":"Studio","font.size":15}]}`)
+if err := themes.LoadJSON(data); err != nil {
     return err
 }
 themes.Apply(window.Ctx, "Studio")
 ```
 
-`Apply` pins a snapshot, including font selection, size and shadow overrides.
+`Apply` pins a snapshot, including font selection, size, and shadow overrides.
 Replacing a named definition takes effect on the next `Apply`. Child windows
-inherit the parent’s resources unless configured separately. Font bytes and
-glyph caches are shared by the GPU package. Package-level theme and image
+inherit the parent’s resources unless configured separately. The GPU package
+shares font bytes and glyph caches. Package-level theme and image
 operations use the shared defaults.
 
 ### Inspect a frame
 
 Run `go run ./cmd/showcase` on a desktop and press **Ctrl+Shift+I**. Click
-**Pick widget** in Developer Tools, move over the application and click a widget.
+**Pick widget** in Developer Tools, move over the app, and click a widget.
 The app displays the highlight and dimensions. The picker consumes the click.
 Press **Escape** to cancel.
 
@@ -93,18 +96,18 @@ Click an ancestor in the Properties breadcrumb to reveal it in the tree.
 **Copy widget path** includes the full path even when the panel is narrow.
 Padding and gap accept pixel expressions such as `2 * 6 px`.
 Double-click the divider to restore the default split. The properties pane
-scrolls independently, and its Layout, State and Live properties sections collapse.
+scrolls independently, and its Layout, State, and Live properties sections collapse.
 
 | Tool | What to try |
 | --- | --- |
-| Elements | Hover a tree row to highlight its widget. Select it to inspect geometry, clip and state. **Ctrl+F** focuses search; **Ctrl+Shift+C** toggles the picker in Developer Tools. Edit enabled state, fill, weight, height, padding and gap. **Undo edit** or **Ctrl+Z** reverses an edit on its original widget; **Ctrl+Y** or **Ctrl+Shift+Z** reapplies it. A drag counts as one edit. Edits persist after closing the tools. |
-| Console | Run `help`, `inspect`, `children`, `parent`, `find button`, `focus`, `frame`, `pick`, `repaint`, `undo` or `clear`. Call `tools.Log(message)` from UI callbacks to add application output while open. |
+| Elements | Hover a tree row to highlight its widget or select it to inspect geometry, clip, and state. **Ctrl+F** focuses search and **Ctrl+Shift+C** toggles the picker in Developer Tools. Edit enabled state, fill, weight, height, padding, and gap. **Undo edit** or **Ctrl+Z** reverses an edit on its original widget. **Ctrl+Y** or **Ctrl+Shift+Z** reapplies it. A drag counts as one edit. Edits persist after closing the tools. |
+| Console | Run `help`, `inspect`, `children`, `parent`, `find button`, `focus`, `frame`, `pick`, `repaint`, `undo`, or `clear`. Call `tools.Log(message)` from UI callbacks to add app output while open. |
 | Events | Filter the last 500 delivered events by name or target, pause capture, copy the log or select a row to reveal its widget. |
-| Performance | Click a [table](/components/table) header to sort the last 180 painted frames. Click again to reverse the order or drag a header divider to resize columns. Filter by a minimum duration (ms) or count, or show only frames over the 60 Hz budget. Click a timeline bar to reveal its matching row. The timeline and summary cover the full recording. **Copy CSV** exports filtered rows in table order with durations in nanoseconds. Times include diagnostic work and exclude display presentation. |
+| Performance | Click a [table](/components/table) header to sort the last 180 painted frames. Click again to reverse the order or drag a header divider to resize columns. Filter by a minimum duration in milliseconds or count, or show only frames over the 60 Hz budget. Click a timeline bar to reveal its matching row. The timeline and summary cover the full recording. **Copy CSV** exports filtered rows in table order with durations in nanoseconds. Times include diagnostic work and exclude display presentation. |
 | Memory | Inspect Go process metrics and image-cache activity. Set a baseline and compare widget counts after navigation. |
-| Rendering | Toggle widget boundaries, selection highlighting and damage borders on the application. Inspect individual paint regions. |
-| Accessibility | Search the accessibility tree, inspect focus and state or filter interactive entries missing names. |
-| Network | Filter the last 500 HTTP exchanges from instrumented clients by status, method or URL. Select one to inspect protocol, content type and declared length. |
+| Rendering | Toggle widget boundaries, selection highlighting, and damage borders on the app. Inspect individual paint regions. |
+| Accessibility | Search the accessibility tree, inspect focus and state, or filter interactive entries missing names. |
+| Network | Filter the last 500 HTTP exchanges from instrumented clients by status, method, or URL. Select one to inspect protocol, media type, and declared length. |
 
 To connect an HTTP client, wrap its transport once before starting requests:
 
@@ -114,16 +117,19 @@ client := &http.Client{Transport: tools.Transport(nil)}
 
 Pass an existing `http.RoundTripper` instead of `nil` to retain custom behavior.
 The wrapper measures time until response headers or failure. It records the
-scheme, host and path, omitting URL userinfo, query strings and request and
-response bodies. Paths and content type parameters are shown verbatim.
+scheme, host, and path. It omits URL userinfo, query strings, and request and
+response bodies. The inspector shows paths and media type parameters verbatim.
+
 **Clear** removes completed requests, including queued results. Requests still
 in flight can appear when they finish. Capture runs only while the window is open. The Network tab
-reports records dropped when the UI cannot drain the queue fast enough.
+reports records dropped when the UI can't drain the queue fast enough.
 
 The waterfall shows time to headers or failure relative to the earliest matching
-request. Each bar matches one list row, newest completion first; red marks
-failures and HTTP errors. Select a bar or row to inspect it. Scroll the chart
-to see more requests, Ctrl-scroll to zoom and Shift-scroll to pan. New results
+request. Each bar matches one list row, newest completion first. Red marks
+failures and HTTP errors. Select a bar or row to inspect it.
+
+Scroll the chart to see more requests, Ctrl-scroll to zoom, and Shift-scroll
+to pan. New results
 and filter changes fit the time range to the matching requests. Shift-drag to
 measure an interval and count overlapping requests. Shift-click to clear it.
 
@@ -133,9 +139,9 @@ same goroutine. Call `Refresh()` after rendering the target and `Close()` to
 detach. `Strict` catches nested rendering and layout during paint.
 
 For custom tools, install `Context.Trace` instead. `Phase` receives `true` on
-entry and `false` on exit. `Event` observes delivery before application handlers.
+entry and `false` on exit. `Event` observes delivery before app handlers.
 `Draw` counts widget draw calls, not GPU commands. `Overlay` draws over the
-application inside each damage clip after tooltips. `Pick` intercepts primary
+app inside each damage clip after tooltips. `Pick` intercepts primary
 presses and receives the deepest visible widget, or nil on Escape or a miss.
 Trace callbacks are synchronous and must not mutate the observed tree.
 
@@ -153,11 +159,11 @@ it. `Add` and `AddAt` return false for live roots and headers. Ordinary
 children can move between containers. Use these operations rather than writing
 `Parent`, `Kids` or `CtxRoot` directly.
 
-`rasm.Base` manages tree membership, geometry, layout invalidation, input routing
+`rasm.Base` manages tree membership, geometry, layout invalidation, input routing,
 and lifecycle. A setting belongs on `Base` only if it makes sense for every
-widget. Widgets own their specialized state and expose typed methods. Shared
-capabilities such as `rasm.NumericRange` and `rasm.VerticalScroll` are embedded
-only where supported. In a custom constructor, pass each embedded component
+widget. Widgets own their specialized state and expose typed methods. Embed
+shared capabilities such as `rasm.NumericRange` and `rasm.VerticalScroll`
+only in widgets that support them. In a custom constructor, pass each embedded component
 by address, for example `rasm.InitBase(w, &w.Caption, &w.LeadingIcon)`.
 This connects setters to the owning widget for layout and redraw.
 
@@ -173,26 +179,26 @@ undo during input and notifies listeners when the value changes.
 ### Text interaction
 
 Each context owns a `textInteraction` that coordinates editor focus, menus,
-selection controls and IME state. Clipboard operations use the current host
+selection controls, and input method editor state. Clipboard operations use the current host
 with a shared in-process fallback. Widgets and hosts use the `Context` API.
 
-Hosts send contacts to `Context.Touch`. Tapping an editor places the caret;
-holding selects a word. The text subsystem draws handles above the widget tree
+Hosts send contacts to `Context.Touch`. Tap an editor to place the caret or
+press and hold to select a word. The text subsystem draws handles over the widget tree
 and routes their drags to the focused editor. The floating toolbar offers Cut,
-Copy, Paste and Select All. Mouse presses and typing dismiss the touch controls.
+Copy, Paste, and Select All. Mouse presses and typing dismiss the handles and toolbar.
 
 Right-clicking a text field, search field or text area opens an edit menu
-with Undo, Redo, Cut, Copy, Paste, Delete and Select All. The selection and
+with Undo, Redo, Cut, Copy, Paste, Delete, and Select All. The selection and
 edit history survive opening or dismissing the menu. `App` binds this menu
-automatically; standalone contexts use `menu.Bind(ctx)`. The same editing
+automatically. Standalone contexts use `menu.Bind(ctx)`. The same editing
 operations are available with Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, Ctrl+X, Ctrl+C,
-Ctrl+V, Delete and Ctrl+A. On macOS use Command in place of Ctrl.
+Ctrl+V, Delete, and Ctrl+A. On macOS use Command in place of Ctrl.
 
 Single-line fields use `rasm.Editing` and `Renderer.TeDraw`. Custom layouts
 implement `rasm.SelectionEditor` and `rasm.DoublePresser`, and record both
 endpoints with `rasm.ImeSetCaret` and `ImeComp.SetAnchor` in window pixels.
-An empty anchor rectangle means the selection is collapsed. The editor owns
-text offsets, line wrapping and scrolling. It needs no platform APIs.
+An empty anchor rectangle indicates a collapsed selection. The editor owns
+text offsets, line wrapping, and scrolling. It needs no platform APIs.
 
 ### Motion targets
 
@@ -207,7 +213,7 @@ keeps its children synchronized while any target remains visible. Each
 window requests frames only for its own widgets and unbound playback.
 
 The timeline and caller each hold a running motion. `rasm` releases its
-handle immediately. An application that needs playback controls can keep
+handle immediately. An app that needs playback controls can keep
 the handle and release it later. The last release calls `ReleaseAnimation`
 on targets implementing `anim.TargetLifecycle`, then runs the motion's
 `Cleanup` callback. See [Animations](/guide/theming#animations).
@@ -245,25 +251,25 @@ The rule is one-way:
 
 - The `rasm` kernel package imports no `widgets/*` package.
 - `rasm.Context` runs the tree without knowing concrete widgets. It provides
-  window creation and event dispatch; widgets construct dialogs and menus.
+  window creation and event dispatch. Widgets construct dialogs and menus.
 - Composite widgets import the packages they build.
-- Applications, demos and `_test` packages import the plugin packages they
-  construct.
-- Inside `rasm`, a widget behavior is found by capability, never by naming a concrete leaf type. `widgets/*` may import `rasm` and each other (acyclic); the
-  kernel may not import them.
+- Apps, demos, and `_test` packages import the plugins whose widgets they construct.
+- `rasm` finds widget behaviors by capability, never by concrete leaf type.
+  Packages in `widgets/*` can import `rasm` and each other without forming cycles.
 
 ## Kernel API
 
 `kernel_api.go` is the generic surface a widget package uses. Nothing in it
 names a leaf widget type.
 
-- **Node and frame helpers** — `CancelPress`, `Is`, `Emit`, `Changed`,
+- **Node and frame helpers**: `CancelPress`, `Is`, `Emit`, `Changed`,
   `Invalidate`, `NodeHasImage`, `NodeRect`, `AlphaOr`, `StateOf`,
   `FormatNumber`, `Snap`.
-- **Editing** — `BeginEdit`, `EditKey`, `EditNext`, `RecordUndo`.
-- **Drawing** — `Renderer.DrawNodeImage`, `Renderer.DrawNodeImageFit`.
-  `ctx.RD.Sample(x, y)` reads a packed ARGB pixel from the last rendered buffer.
-- **Behaviors** — the kernel checks optional interfaces such as `rasm.Measurer`,
+- **Editing**: `BeginEdit`, `EditKey`, `EditNext`, `RecordUndo`.
+- **Drawing**: `Renderer.DrawNodeImage`, `Renderer.DrawNodeImageFit`.
+  `ctx.RD.Sample(x, y)` reads a packed pixel from the last rendered buffer.
+  The channel order is alpha, red, green, and blue.
+- **Behaviors**: the kernel checks optional interfaces such as `rasm.Measurer`,
   `rasm.Drawer` and `rasm.Presser` at the point of use.
 
 `rasm.Widget` requires `BaseWidget() *rasm.Base`, provided by embedding `rasm.Base`.
@@ -273,11 +279,12 @@ its `Widget` field points back to the concrete instance for behavior dispatch.
 
 ### Capabilities
 
-`Metadata.Caps` is a `rasm.Capability` bit set that tells the kernel what role a
-widget plays without naming it. Bits name kernel mechanisms only: `CapTextInput`, `CapTabStop`,
+`Metadata.Caps` is a `rasm.Capability` bit set that identifies a widget's role
+without naming its type. Bits name kernel mechanisms only: `CapTextInput`, `CapTabStop`,
 `CapMultilineInput`, `CapNoIme`, `CapPopupOwner`, `CapBorrowedBody`,
 `CapCanvas`, `CapSplit`, `CapColumn`, `CapRow` and `CapCurrent`. Other behavior
-uses optional methods (`PopupPick`, `RowText`, `ForwardEvent`, ...) or widget flags (`ClsCollapsible`, `ClsUnclamped`).
+uses optional methods such as `PopupPick`, `RowText`, and `ForwardEvent`
+or widget flags such as `ClsCollapsible` and `ClsUnclamped`.
 
 For example, `CapTextInput` opens an edit on focus and `CapPopupOwner` opens a
 popup. Methods define how each instance responds.
@@ -297,41 +304,46 @@ returns its descriptive metadata name.
 `host.NewWindow` opens a window using the selected platform host. Apps can
 provide their own constructor through `app.AppOpts.NewWindow`.
 
-The contracts are `rasm.HostWindow` (toplevel, loop and query methods),
-`rasm.Host` (input, clipboard, cursor, timers) and `rasm.Surface`
-(`Size`/`Resize`/`Present`/`Close`). `rasm.NewHeadlessSurface` implements
-`Surface`; `rasm.NoHost` and `rasm.HostFuncs` cover headless and test hosts.
+The host uses three contracts:
 
-`host` is the build-tagged bundle: Linux selects Wayland/X11, macOS selects
-Cocoa, Windows selects Win32 and `js/wasm` selects the canvas host. Before
+- `rasm.HostWindow` provides top-level window, loop, and query methods.
+- `rasm.Host` handles input, the clipboard, the cursor, and timers.
+- `rasm.Surface` defines `Size`, `Resize`, `Present`, and `Close`.
+
+`rasm.NewHeadlessSurface` implements `Surface`.
+`rasm.NoHost` and `rasm.HostFuncs` cover headless and test hosts.
+
+Build tags select the `host` bundle. Linux selects Wayland or X11, macOS selects
+Cocoa, Windows selects Win32, and `js/wasm` selects the canvas host. Before
 opening a window, the bundle asks `host/selection` for the host plan and
-calls the selected platform constructor. `RASM_HOST_DEBUG` (or either platform
-debug variable) prints the resolved host and mode. See [Hosts](/guide/hosts).
+calls the selected platform constructor. Set `RASM_HOST_DEBUG` or either platform
+debug variable to print the resolved host and mode. See [Hosts](/guide/hosts).
 
 ## Host selection
 
 `host/selection` is the platform-free policy. It owns:
 
-- **Names** — `auto`, `wayland`, `x11`/`xlib`, `cocoa`, `win32`/`windows`, `wasm`/`browser`,
-  `headless`/`none`; renderers `auto`, `vulkan`/`vk`, `gl`/`gles`/`egl`,
+- **Host names**: `auto`, `wayland`, `x11`/`xlib`, `cocoa`, `win32`/`windows`,
+  `wasm`/`browser`, `headless`/`none`.
+- **Renderer names**: `auto`, `vulkan`/`vk`, `gl`/`gles`/`egl`,
   `metal`, `d3d11`/`direct3d11`, `webgl`/`webgl2`, `software`/`cpu`/`raster`.
-- **Requests** — a Go override from `SetHost`/`SetRenderer` beats `RASM_HOST`/
+- **Requests**: a Go override from `SetHost`/`SetRenderer` beats `RASM_HOST`/
   `RASM_GPU`, which beats `auto`.
-- **Plans** — `HostOption` and `RendererOption` carry `Name`, `Available` and
+- **Plans**: `HostOption` and `RendererOption` carry `Name`, `Available` and
   a `Detail` for a miss. `PlanHosts` and `PlanRenderers` walk only available
-  candidates for `auto`; an explicit name is planned alone and fails with
+  candidates for `auto`. An explicit request tries only the named candidate and fails with
   `ErrHostUnavailable`, `ErrRendererUnavailable` or `ErrRendererUnsupported`
   instead of switching.
-- **Host-aware renderer support** — `SupportedRenderers(host)` is X11
+- **Host-aware renderer support**: `SupportedRenderers(host)` is X11
   Vulkan/GL/software, Wayland Vulkan/software, browser WebGL/software and
   headless software.
-- **Resolution** — `ResolveHost` and `ResolveRenderer` apply the request to the
+- **Resolution**: `ResolveHost` and `ResolveRenderer` apply the request to the
   real probes. `Selection` holds both `HostInfo` and `RendererInfo`, each with
-  the chosen name, request mode and ordered candidate list.
+  the chosen name, request mode, and ordered candidate list.
 
 The `host` bundle exposes the reads as `HostName`, `RendererName`, `RendererCandidates` and `Selected`, and the
 writes as `SetHost` and `SetRenderer`. Platform hosts import `selection` for
-their `RendererCandidates` and plans; `rasm` does not.
+their `RendererCandidates` and plans. The `rasm` package doesn't import `selection`.
 
 ## Renderer seam
 
@@ -343,35 +355,37 @@ back.
 Two Go-only extensions widen the stream without changing the raster API.
 `Sink.Mesh` carries indexed triangles with per-vertex UVs and colors plus a
 texture id, so a texture-capable backend draws the mesh rather than an
-untextured triangle list. `TextRun.Glyphs()` exposes one coverage mask per
-glyph at its actual pen phase; GL and Vulkan pack those masks with
-`frame.GlyphAtlas` in `gpu/backends/internal/frame` and draw one quad per glyph, falling back to the whole-run
-mask when a run cannot be split. Backends that do not consume an extension
+untextured triangle list.
+
+`TextRun.Glyphs()` exposes one coverage mask per glyph at its actual pen phase.
+GL and Vulkan pack those masks with `frame.GlyphAtlas` in
+`gpu/backends/internal/frame` and draw one quad per glyph. If they can't split
+a run, they use the whole-run mask. Backends that don't consume an extension
 degrade to the older primitive: an untextured triangle list, or a single
 text-mask quad.
 
 The host owns the presenter decision through `host/selection`. Each
-platform host reports `RendererCandidates` with availability and a `Detail`;
+platform host reports `RendererCandidates` with availability and a `Detail`.
 `selection.PlanRenderers` keeps only the renderers
-`selection.SupportedRenderers(host)` allows and preserves the host's order. On
-X11, `host/x11` walks Vulkan then GL and attaches the winner to the window
-raster; `RASM_GPU` or `SetGPU(true)` sets the request, `SetRenderer` forces one,
-and attach or context-creation failures walk to the next candidate, then
-software. A present or swap failure after attach drops straight to software; it
-does not retry the remaining candidates. On Wayland, `host/wayland` attaches
-the Vulkan presenter and renders straight into exported dmabuf images the
-compositor samples (zero-copy), falling back to a `ReadFrame` copy into the
-`wl_shm` buffer, then to software. The browser host
-attaches WebGL to the canvas and falls back to Canvas2D `ImageData`. Only `auto`
-walks the attach plan; a forced renderer is tried alone. See
-[Renderers](/guide/renderers).
+`selection.SupportedRenderers(host)` allows and preserves the host's order.
+
+Request GPU rendering with `RASM_GPU` or `SetGPU(true)`. Use `SetRenderer`
+to force one renderer. Only `auto` tries multiple [renderers](/guide/renderers):
+
+- **X11:** `host/x11` tries Vulkan, then GL, then software if context creation
+  or attachment fails. After attachment, a present or swap failure switches
+  straight to software.
+- **Wayland:** `host/wayland` uses Vulkan to render into exported dmabuf images
+  that the compositor samples directly. It falls back to copying pixels into
+  the `wl_shm` buffer, then to software.
+- **Browser:** the host attaches WebGL to the canvas and falls back to Canvas2D `ImageData`.
 
 ## Adding a widget plugin
 
 1. Create `widgets/<name>` with a type embedding `rasm.Base` and implement
-   the needed methods (`Measure`, `Draw`, ...) on pointer receivers.
+   the needed methods such as `Measure` and `Draw` on pointer receivers.
 2. Return `rasm.Metadata` from `WidgetInfo()` for kernel roles or accessibility.
-3. Define `X` and `New` in `widget.go`. Return `*X`; call `rasm.InitBase(w, components...)` once in the constructor.
+3. Define `X` and `New` in `widget.go`. In `New`, call `rasm.InitBase(w, components...)` once and return `*X`.
 4. Put `Opt` in `opt.go` when the widget has options.
 5. Keep `rasm` free of the import.
 6. Add headless tests in `widget_test.go`. Run `go test . -run TestWidgetStructure`.
@@ -383,14 +397,14 @@ defines the `badge` widget and its constructor. See
 ## Adding a host
 
 1. Create a package under `host/<platform>` with a type implementing
-   `rasm.HostWindow` (or at least `rasm.Surface` for an embedded target).
+   `rasm.HostWindow`. For an embedded target, implement at least `rasm.Surface`.
 2. Add a `selection.HostOption` to the matching bundle's `hostCandidates`, with
    an `Available` probe and a `Detail` for a miss.
 3. Report renderers with `selection.RendererOption` values from the package,
    and add each supported name to `selection.SupportedRenderers` for that host.
 4. Add its constructor to the host bundle's explicit selection.
 5. Put the platform behind a build tag and import it from the matching
-   `host` bundle (`host_linux.go`, `host_js.go`, `host_stub.go`).
+   `host` bundle in `host_linux.go`, `host_js.go`, or `host_stub.go`.
 6. Keep `rasm` free of the platform package. The host imports `rasm`, not the
    reverse.
 7. Add display-free unit tests for mapping and protocol helpers, and a `Live`
@@ -400,7 +414,7 @@ See [Hosts](/guide/hosts).
 
 ## Adding a renderer
 
-1. Consume `gpu.Sink` in a new package under `gpu/backends/<name>`. Do not
+1. Consume `gpu.Sink` in a new package under `gpu/backends/<name>`. Don't
    change `gpu.Raster`.
 2. Expose `Sink() gpu.Sink` and release any owned context in `Close()`.
 3. Use `gpu.FuncSink` and leave unsupported callbacks nil.
@@ -409,9 +423,9 @@ See [Hosts](/guide/hosts).
 5. If it presents into a window, add a `selection.RendererOption` from its
    availability probe to the host's `RendererCandidates`, and add its name to
    `selection.SupportedRenderers` for that host.
-6. On setup (attach/context) failure, fall back to the next automatic candidate
-   (then software); a present/swap failure goes straight to software. A forced
-   renderer must fail instead of switching.
+6. In automatic mode, try the next candidate if attachment or context creation
+   fails. Use software when candidates run out or immediately if presentation
+   or swapping fails. A forced renderer must fail instead of switching.
 
 See [Renderers](/guide/renderers).
 

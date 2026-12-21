@@ -10,5 +10,5 @@ hidden children. `OnMove` runs once after the order changes.
 ::: example reorderable
 :::
 
-Try moving **Offset** above **Scale**. The modifier stack now adds 3 before
+Try moving **Offset** before **Scale**. The modifier stack now adds 3 before
 multiplying by 2, changing the output from 23 to 26.

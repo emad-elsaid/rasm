@@ -7,12 +7,13 @@ and brighter traces indicate more pixels at that level.
 
 ## Compare luma and channels
 
-Set `Parade: true` to see red, green and blue side by side. Each panel
+Set `Parade: true` to see red, green, and blue side by side. Each panel
 spans the full picture width.
 
 ::: example waveformmonitor
 :::
 
-Call `SetImage(frame)` to replace the distribution. It reads straight RGB,
-skips fully transparent pixels and releases the source before returning.
+Call `SetImage(frame)` to replace the distribution. It skips fully
+transparent pixels and reads unpremultiplied red, green, and blue values.
+It releases the source before returning.
 Pass `nil` to clear the trace and keep the graticule.

@@ -1,6 +1,6 @@
-# Quick Start
+# Quick start
 
-This is the smallest useful application: a window, a label and a button.
+Build an app with a window, a label, and a button.
 
 ::: example hello
 :::
@@ -27,7 +27,9 @@ func main() {
 		Spacing: new(12),
 	},
 		label.New("Hello, Rasm", label.Opt{Bold: true}),
-		button.New("Click me", button.Opt{OnClick: func() { fmt.Println("clicked") }}),
+		button.New("Click me", button.Opt{
+			OnClick: func() { fmt.Println("clicked") },
+		}),
 	)
 	defer app.Close()
 	if err := app.Run(); err != nil {
@@ -45,12 +47,12 @@ Clicking the button prints `clicked`.
 
 1. Creates a `column` root with Blender's default padding and spacing.
 2. Creates a `rasm.Context` for that root.
-3. Calls `menu.Bind`, which enables delivery and routes menu/hotkey callables.
-4. Returns an `*app.App` that can open a window, run the loop or render headlessly.
+3. Calls `menu.Bind` to route menu actions and hotkeys to their callbacks.
+4. Returns an `*app.App` that can open a window, run the loop, or render headlessly.
 
 ## Headless version
 
-No display is needed to render a frame:
+Use `RenderRaster` to draw a frame without a display:
 
 ```go
 app := app.NewAppWith("Hello", [2]int{420, 320}, app.AppOpts{},
@@ -63,12 +65,12 @@ _ = raster // inspect raster.Pixels() or encode raster.Image()
 ```
 
 `RenderRaster` keeps the frame buffer on the app, so later calls redraw only
-what changed when `full` is `false`; `true` forces a full redraw. This is the
+what changed when `full` is `false`. Pass `true` to force a full redraw. This is the
 basis of [headless testing](/guide/testing).
 
 ## Manual version
 
-If you do not want `App`, build the same thing yourself with the host bundle:
+To manage the window yourself, use the host bundle directly:
 
 ```go
 import (
@@ -107,7 +109,7 @@ for the lower-level version.
 
 ## Next
 
-- [Build a to-do app](/guide/first-app) — the step-by-step learning path
+- [Build a to-do app](/guide/first-app): the step-by-step learning path
 - [How the pieces fit](/guide/how-it-fits)
 - [Mental Model](/guide/mental-model)
 - [Layout](/guide/layout)

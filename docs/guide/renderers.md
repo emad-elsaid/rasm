@@ -22,15 +22,17 @@ if _, err := ctx.Render(r, 480, 360, true); err != nil {
 ```
 
 `Raster` records damage while drawing. `ctx.Render(..., true)` forces a full
-redraw; use `false` for subsequent damage-only frames. Damage is
-readable with `r.Damage()`; `r.Invalidate()` makes the next `EndFrame` report
-full-frame damage, but does not itself redraw a context. `r.Pixels()`
-is the ARGB word buffer, `r.Image()` exports NRGBA, and `r.BeginFrame`,
-`r.EndFrame`, `r.SetClip` and `r.Clear` are the frame primitives.
+redraw. Pass `false` to redraw only damaged regions on later frames.
+Read the damage with `r.Damage()`. Calling `r.Invalidate()` makes the next
+`EndFrame` report full-frame damage but doesn't redraw the context.
+
+`r.Pixels()` returns a buffer of `0xAARRGGBB` words. `r.Image()` exports
+an `image.NRGBA`. The frame primitives are `r.BeginFrame`, `r.EndFrame`,
+`r.SetClip`, and `r.Clear`.
 
 `gpu.SoftwareBackend` is the reference consumer: it turns the stream back into
-pixels in a target raster, with exact area coverage per triangle. It is how
-backend parity is measured.
+pixels in a target raster, with exact area coverage per triangle. Parity tests
+compare other backends against these pixels.
 
 ## Native GPU targets in widgets
 
@@ -53,17 +55,20 @@ camera and controls and reuse the last GPU texture while paused.
 `rd.Device()` returns the current presenter's borrowed device during `Draw`.
 Software, measurement and command recording return `nil`. Use a normal widget
 drawing path as a fallback. A `gpu.Target` holds a color texture on that device.
-`Render` updates it; `DrawTarget` samples it at the current position in UI draw
+`Render` updates it. `DrawTarget` samples it at the current position in UI draw
 order. The texture stays on the GPU between those operations.
 
-Use the viewport widget to keep the scene across UI redraws. The application
+Use the viewport widget to keep the scene across UI redraws. The app
 supplies `render` using the active backend's native bindings.
 
 ```go
 view := viewport.New(viewport.Opt{
     Render: render,
     Fallback: func(rd *rasm.Renderer, r rasm.Rect, err error) {
-        rd.Fill(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()), [4]uint8{40, 40, 40, 255})
+        rd.Fill(
+            float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()),
+            [4]uint8{40, 40, 40, 255},
+        )
     },
 })
 ```
@@ -78,7 +83,7 @@ the current clip. `gpu.Raster` also exposes `Device` and `DrawTarget` directly.
 
 Type-assert the callback's `gpu.Context` in a platform-specific Go file. Use
 `ctx.Device()` to obtain the corresponding `*backend.Device`. Provide shaders,
-depth attachments, pipelines and synchronization between your own commands.
+depth attachments, pipelines, and synchronization between your own commands.
 Write a complete image with premultiplied alpha. For example, a WebGL callback:
 
 ```go
@@ -93,35 +98,35 @@ func clearBlue(ctx gpu.Context) error {
 
 | Context | Borrowed resources and responsibilities |
 |---|---|
-| `*vulkan.Context` | `CommandBuffer()`, `Image()`, `ImageView()`. RGBA8 UNORM, `GENERAL` layout on entry and exit. End render passes; leave the primary command buffer recording. `Device.ProcAddr` resolves commands. |
-| `*d3d11.Context` | `DeviceContext()`, `Texture()`, `RenderTargetView()`. BGRA8 UNORM. The deferred context starts with color and viewport bound. The host finishes and executes its command list. |
-| `*metal.Context` | `CommandBuffer()`, `Texture()`. Private BGRA8 UNORM. End encoders and leave submission to the host. |
-| `*gl.Context` | `Framebuffer()`, `Texture()`. A shared GLES context with the RGBA framebuffer bound and viewport set. `Device.ProcAddr` resolves functions. |
-| `*webgl.Context` | `GL()`, `Framebuffer()`, `Texture()`. The canvas context starts with the RGBA framebuffer bound. End active queries or transform feedback and leave the canvas size unchanged. |
+| `*vulkan.Context` | `CommandBuffer()`, `Image()`, `ImageView()`. The `VK_FORMAT_R8G8B8A8_UNORM` image uses `GENERAL` layout on entry and exit. End render passes and leave the primary command buffer recording. `Device.ProcAddr` resolves commands. |
+| `*d3d11.Context` | `DeviceContext()`, `Texture()`, `RenderTargetView()`. The texture uses `DXGI_FORMAT_B8G8R8A8_UNORM`. The deferred context starts with color and viewport bound. The host finishes and executes its command list. |
+| `*metal.Context` | `CommandBuffer()`, `Texture()`. The private texture uses `MTLPixelFormatBGRA8Unorm`. End encoders and leave submission to the host. |
+| `*gl.Context` | `Framebuffer()`, `Texture()`. The shared OpenGL ES context starts with the `GL_RGBA` framebuffer bound and viewport set. `Device.ProcAddr` resolves functions. |
+| `*webgl.Context` | `GL()`, `Framebuffer()`, `Texture()`. The canvas context starts with the `gl.RGBA` framebuffer bound. End active queries or transform feedback and leave the canvas size unchanged. |
 
 Use the presenter's owning goroutine. Never submit or release borrowed handles.
 An external renderer can record several passes in one callback using its own
-depth buffers, textures and pipelines. Write the final pass into Rasm's target.
-Set all required graphics state on entry; Rasm restores the state it needs
-for composition. Do not assume bindings survive between callbacks.
+depth buffers, textures, and pipelines. Write the final pass into Rasm's target.
+Set all required graphics state on entry. Rasm restores the state it needs
+for composition. Don't assume bindings survive between callbacks.
 
 Vulkan requests API 1.3. Use `InstanceProcAddr` for instance and physical-device
 commands and `ProcAddr` for device commands. `EnabledExtensions()` returns
 separate instance and device lists. Rasm enables no optional core features
-or feature chains. Physical-device support
-alone does not mean a feature is enabled on this device.
+or feature chains. A physical device can support features that Rasm doesn't
+enable on the logical device.
 
-GLES requests an ES 2 context; query `GL_VERSION` during rendering. The browser
+The GL backend requests an OpenGL ES 2 context. Query `GL_VERSION` during rendering. The browser
 tries WebGL 2 then WebGL 1. Check `gl.getParameter(gl.VERSION)` and required
 extensions on the actual context.
 
 ### Lifetime and shutdown
 
 Each render callback runs synchronously. Vulkan and Metal wait for the custom
-submission, and GLES synchronizes shared contexts. D3D11 and WebGL order the
+submission, and OpenGL ES synchronizes shared contexts. D3D11 and WebGL order the
 commands before UI sampling. `Device.Retire(fn)` schedules release of native
-references after recording and queued uses; native reference-counted APIs
-retain in-flight resources. This is not a CPU readback or a general GPU fence.
+references after recording and queued uses. Native reference-counted APIs
+retain in-flight resources. `Retire` isn't a CPU readback or a general GPU fence.
 
 Render before the first visible draw of a target in a frame. Repeated draws
 reuse the same contents. Nested renders, cross-device draws, and sampling
@@ -149,27 +154,30 @@ func own(d gpu.Device, release func()) func() {
 
 `OnClose` runs remaining callbacks once in reverse registration order after
 queued retirements and before Rasm releases live targets and the device.
-Unregistering is idempotent. Registrations after shutdown starts are ignored.
+Unregistering is idempotent. Rasm ignores new registrations once shutdown starts.
 Use callbacks only for cleanup, including clearing stale device references.
-GLES makes its widget context current when available; skip native deletes if
-`Handle()` is zero. WebGL can already be lost; check `isContextLost()`.
-An unexpected fallback can close the device before the widget is destroyed.
+
+OpenGL ES makes its widget context current when available. Skip native deletes if
+`Handle()` is zero. Check `isContextLost()` in case WebGL already lost its context.
+An unexpected fallback can close the device before you destroy the widget.
 
 ## Resource budgets
 
-- `gpu.SetTextureBudget(bytes)` sets the per-texture RGBA allocation budget
+- `gpu.SetTextureBudget(bytes)` sets the allocation budget for each texture
+  with red, green, blue, and alpha channels
   before rendering. Nonpositive values restore 1 GiB. Device dimensions still
   apply when uploading to hardware.
 - `gpu.SetTextCacheBudgets(fontBytes, runBytes)` adjusts installed font and
   text caches. Width-only measurements use up to 1 MiB or half the run budget,
   whichever is smaller. Drawing uses the remainder for layouts and masks.
-  Zero disables the corresponding cache; negative keeps the current value.
-  Temporary glyph buffers are pooled separately and discarded above 1 MiB.
+  Zero turns off the corresponding cache. A negative value keeps the current budget.
+  Rasm pools temporary glyph buffers separately and discards those larger than 1 MiB.
 - `gl.Config`, `vulkan.Config` and `metal.Config` expose `AtlasSize` in pixels,
   `AtlasBytes` for resident glyph pages and `MaxTextures` per texture cache.
   The atlas keeps at least one valid page and falls back to whole-run masks.
 - `ImageCache.SetBudget` sets the eviction threshold in bytes. Set
-  `video.Player.FrameBudget` before loading to bound RGBA conversion per frame.
+  `video.Player.FrameBudget` before loading to limit the bytes per frame
+  for conversion to four-channel color with alpha.
 
 ```go
 src := gpu.NewRaster(480, 360)
@@ -182,7 +190,8 @@ if _, err := ctx.Render(src, 480, 360, true); err != nil {
 }
 src.DetachSink()
 
-stats := backend.Stats() // frames, triangles, lines, points, meshes, texts, scissors
+// Counts frames, triangles, lines, points, meshes, texts, and scissors.
+stats := backend.Stats()
 ```
 
 `SoftwareBackend` also consumes `Mesh`, matching the CPU mesh to within two
@@ -194,7 +203,7 @@ channel steps. `SoftwareBackend.NoText` skips text. The parity tests are
 ## Fragment shaders
 
 Inside a widget's `Draw` method, call `rd.Shader` with a destination
-rectangle, GLSL ES 3.00 source, and scalar `float` uniforms. The renderer
+rectangle, OpenGL ES Shading Language 3.00 source, and scalar `float` uniforms. The renderer
 supplies `vec2 uResolution` in pixels. Keep the source constant and change
 the uniforms so each draw can reuse the same compiled program.
 
@@ -220,13 +229,14 @@ func drawTint(rd *rasm.Renderer, rect rasm.Rect, red float64) error {
 ```
 
 Here `red` ranges from 0 to 1. Both paths produce straight-alpha color.
-The optional Go callback receives a cleared RGBA buffer, with the **top**
-row first. GLSL's `gl_FragCoord` starts at the **bottom**; the renderer
+The optional Go callback receives a cleared buffer with channels in red,
+green, blue, and alpha order and the **top** row first.
+In the shader, `gl_FragCoord` starts at the **bottom**. The renderer
 flips the result before drawing it.
 
 Linux uses offscreen GLES3 and browsers use WebGL2. If neither is
 available, or the source is empty, the callback runs instead. Without a
-callback the call returns `gpu.ErrShaderUnavailable`. Invalid GLSL returns
+callback the call returns `gpu.ErrShaderUnavailable`. Invalid shader source returns
 a compiler diagnostic rather than silently selecting the fallback.
 
 The UI context owns the cache and releases it on `Free`. A standalone
@@ -235,7 +245,7 @@ existing image operation, so recorded commands capture pixels and replay
 without a shader driver. See the [interactive Fireball](/guide/custom-components#fireball)
 for animation, color presets, and the complete source.
 
-## The Sink seam
+## The `Sink` seam
 
 `gpu.Sink` is the entire backend contract. `gpu.FuncSink` adapts optional
 callbacks to the interface and skips callbacks that are nil.
@@ -249,21 +259,28 @@ type Sink interface {
 	Lines(coords [][2]float32, colors [][4]float32)
 	Points(coords [][2]float32, colors [][4]float32, size float32)
 	Font(family string, flags int)
-	MeasureText(family string, flags int, size float32, text string) (float32, bool)
-	Image(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int)
+	MeasureText(
+		family string, flags int, size float32, text string,
+	) (float32, bool)
+	Image(
+		x, y, w, h float32, img *Pixmap, src *[4]float32,
+		alpha float32, flags int,
+	)
 	Text(x, y float32, text string, size float32, rgba [4]float32)
 	Mesh(vtx []MeshVertex, idx []uint32, tex int, flags int, ox, oy float32)
 	EndFrame() error
 }
 ```
 
-Positions are pixels with y down; colors are straight RGBA in 0..1. `Font` is a
-Go extension carrying the raster's current face; `Image` carries the pixmap so
-a texture-capable backend does not fall back to an average color. `Mesh` is the
-other Go extension: indexed triangles with per-vertex UVs (`MeshVertex`) and a
-texture id, where `tex == 0` draws vertex colors only and `flags` carries
-`gpu.MeshNearest`. The scissor is already set and `ox, oy` translate the
-vertices.
+Positions use pixels, with y increasing downward. Colors use straight alpha
+with red, green, blue, and alpha values from 0 to 1. The `Font` Go extension
+carries the raster's current face. `Image` carries the pixmap so a
+texture-capable backend doesn't fall back to an average color.
+
+The other Go extension, `Mesh`, draws indexed triangles with a texture ID.
+Each `MeshVertex` supplies UV coordinates. Set `tex == 0` to draw vertex
+colors only. The `flags` parameter carries `gpu.MeshNearest`. The raster
+sets the scissor before the call, and `ox, oy` translate the vertices.
 
 Attach and detach on the raster:
 
@@ -274,10 +291,9 @@ src.DetachSink()
 src.SinkAttached() // false after detach
 ```
 
-Backends expose `Sink() gpu.Sink`. Optional operations are represented by
-`gpu.FuncSink` callbacks; an unavailable callback is a no-op, and textured
-meshes without `MeshFunc` degrade to their plain triangle list (vertex colors,
-no texture).
+Backends expose `Sink() gpu.Sink`. Each `gpu.FuncSink` callback implements an
+optional operation. A missing callback normally does nothing. Without `MeshFunc`,
+textured meshes fall back to plain triangles with vertex colors and no texture.
 
 Normalized constant-opacity horizontal and vertical gradients use two triangles. Bilinear
 and varying-opacity gradients retain the sampled grid. Lit spheres merge smooth
@@ -312,34 +328,36 @@ dst := gpu.NewRaster(320, 200)
 err := capture.Replay(gpu.NewSoftwareBackend(dst))
 ```
 
-This captures the typed primitive stream; it does not capture widget trees,
-input, or guarantee device-specific replay parity.
+The buffer captures the typed primitive stream but excludes widget trees and
+input. Replay results can differ across devices.
 
 ### Environment
 
 | Variable | Values | Effect |
 |---|---|---|
-| `RASM_HOST` | `auto`, `wayland`, `x11`, `xlib`, `headless` | Force the host whose renderer plan is used; `auto` is the default |
-| `RASM_GPU` | `auto`, `vulkan`, `vk`, `gl`, `webgl`, `software` | Force a presenter; `auto` walks the host priority |
-| `RASM_UI_SCALE` | positive float | X11/Wayland UI scale; overrides the display DPI |
-| `RASM_X11_DEBUG` | any non-empty value | Print X11 setup, presenter and loop diagnostics to stderr |
+| `RASM_HOST` | `auto`, `wayland`, `x11`, `xlib`, `headless` | Choose the host and its renderer plan. The default is `auto`. |
+| `RASM_GPU` | `auto`, `vulkan`, `vk`, `gl`, `webgl`, `software` | Force a presenter or use `auto` to follow the host's priority order. |
+| `RASM_UI_SCALE` | positive float | Override the display DPI with a UI scale on X11 or Wayland. |
+| `RASM_X11_DEBUG` | any non-empty value | Print X11 setup, presenter, and loop diagnostics to stderr |
 | `RASM_WAYLAND_DEBUG` | any non-empty value | Print Wayland protocol and setup diagnostics to stderr |
-| `RASM_WAYLAND_DMABUF` | `0` | Disable Wayland Vulkan zero-copy (dmabuf); present through readback |
+| `RASM_WAYLAND_DMABUF` | `0` | Use Vulkan readback instead of zero-copy dmabuf presentation on Wayland. |
 | `RASM_HOST_DEBUG` | any non-empty value | On Linux, print the selected host and mode when the window factory runs |
 
-`RASM_GPU` is trimmed and lowercased; `vk` is Vulkan, `cpu`/`raster` are
-software, `gles`/`egl` are GL and `webgl2` is WebGL. The host is resolved first,
-so `RASM_HOST` decides which candidates exist before `RASM_GPU` is read. With
-`auto`, X11 tries Vulkan, GL and software; Wayland tries Vulkan and software;
-the browser tries WebGL and software; headless is software. A forced renderer is
-planned alone and fails with a clear error when unavailable; only `auto` falls
-through the candidates.
+Rasm resolves `RASM_HOST` first to determine the candidates. It then trims
+whitespace from `RASM_GPU` and converts the value to lowercase. The aliases
+are `vk` for Vulkan, `cpu` or `raster` for software, `gles` or `egl` for GL,
+and `webgl2` for WebGL.
+
+Only `auto` tries multiple candidates. X11 tries Vulkan, GL, and software in
+that order. Wayland tries Vulkan before software, and the browser tries WebGL
+before software. Headless rendering always uses software. If you force a
+renderer, Rasm tries only that renderer and reports an error if it's unavailable.
 
 Native hosts attach the automatic plan on their own. `SetGPU(false)` forces one
-window to software, and `SetGPU(true)` re-arms the automatic plan unless a
-renderer was forced. The X11 and Wayland windows expose `SetRenderer`,
-`RendererName` and `GPU`; `host` exposes `SetRenderer`,
-`RendererName`, `RendererCandidates` and `Selected`. `host.SetRenderer`
+window to software. `SetGPU(true)` restores the automatic plan unless you
+forced a renderer. The X11 and Wayland windows expose `SetRenderer`,
+`RendererName`, and `GPU`. The `host` package exposes `SetRenderer`,
+`RendererName`, `RendererCandidates`, and `Selected`. `host.SetRenderer`
 validates against the current host up front and returns
 `selection.ErrRendererUnavailable`, `selection.ErrRendererUnsupported` or
 `selection.ErrUnknownRenderer` instead of choosing another renderer.
@@ -357,10 +375,13 @@ fmt.Println(sel.Renderer.Name, sel.Renderer.Mode, sel.Renderer.Candidates)
 ```
 
 `Available` is an optimistic load or probe, not proof of a usable device or
-context. A renderer candidate is available when its libraries load
-(`libEGL`/`libGLESv2`, `libvulkan`) or a detached canvas can create a WebGL
-context; a window host candidate is available when its display variable is set
-and the probe can connect, while headless is always available.
+context. The GL probe loads `libEGL` and `libGLESv2`. The Vulkan probe loads
+`libvulkan`. The WebGL probe tries to create a context on a detached canvas.
+A successful probe marks the renderer as available.
+
+On Linux, X11 and Wayland check the display variable and probe the connection.
+The browser host checks for `document`. Cocoa and the headless host always
+report availability.
 `HostName`/`RendererName` therefore report the planned
 selection before any window exists, and attaching can still walk to the next
 candidate or fall back to software.
@@ -384,7 +405,7 @@ comparisons: the host keeps the software raster and never attempts an attach.
 ## Recording
 
 `gpu/backends/recording` records the stream into a deterministic command
-trace. It is backend-seam proof and a debugging tool, not a renderer.
+trace. Use it to debug and verify the backend interface without rendering pixels.
 
 ```go
 rec := recording.New()
@@ -397,17 +418,19 @@ ops := rec.Ops() // []recording.Op, deep-copied
 rec.Reset()
 ```
 
-Each `Op` has a `Kind` (`BeginFrame`, `Scissor`, `ClearRect`, `Triangles`,
-`Lines`, `Points`, `Font`, `Image`, `Text`, `Mesh`, `EndFrame`) and only the fields
-that kind documents. Coordinates, colors, source rects and pixmap pixels are
-copied at callback time, so later mutations do not rewrite the trace.
-`Mesh` records the vertices, indices, texture ID, flags and offset. The ID
-identifies the texture; the trace does not copy its pixels.
+Each `Op` has a `Kind` and only the fields that kind documents. The kinds
+are `BeginFrame`, `Scissor`, `ClearRect`, `Triangles`, `Lines`, `Points`,
+`Font`, `Image`, `Text`, `Mesh`, and `EndFrame`.
 
-## WebGL
+The recorder copies coordinates, colors, source rectangles, and pixmap pixels
+during each callback so later changes don't affect the trace. `Mesh` records
+the vertices, indices, texture ID, flags, and offset. The ID identifies the
+texture, but the trace doesn't copy its pixels.
 
-`gpu/backends/webgl` consumes the stream with WebGL2 (falling back to WebGL1)
-in the browser. Build it for `js/wasm`; other builds compile and return
+## Browser rendering {#webgl}
+
+`gpu/backends/webgl` consumes the stream with WebGL 2 in the browser and
+falls back to WebGL 1. Build it for `js/wasm`. Other builds compile and return
 `webgl.ErrUnsupported`.
 
 ```go
@@ -433,33 +456,39 @@ so nothing else may resize that canvas.
 
 The browser host owns this path when the plan selects WebGL: it builds the
 backend with `webgl.NewFromElement(canvas)` and attaches its sink to the window
-raster. `RASM_GPU=software` or a failed attach leaves the host on the Canvas2D
-`ImageData` presenter when automatic selection is enabled.
+raster. The host uses the Canvas2D `ImageData` presenter if you set
+`RASM_GPU=software` or if automatic selection fails to attach WebGL.
 
-Implemented callbacks: triangles in one interleaved buffer with premultiplied
-source-over blending, 1px line quads, 12..64-gon point fans, scissored clears,
-pixmap textures keyed by `Pixmap.Key`, textured meshes through `Sink.Mesh`, and
-text through a Canvas2D fallback.
+WebGL draws triangles from one interleaved buffer with premultiplied source-over
+blending. It draws lines as 1px quads and points as fans with 12 to 64 sides.
+It clips clears with a scissor, caches textures by `Pixmap.Key` and draws
+textured meshes through `Sink.Mesh`.
 
-Text is the browser's stack: each distinct string is rasterized with `fillText`
-into an offscreen canvas and uploaded as a texture. Glyph shapes and advances
-therefore do not match the software raster pixel for pixel; the text callback
-is unavailable when that path cannot be created or `NoText` is set. The per-glyph atlas
-(`frame.GlyphAtlas` in `gpu/backends/internal/frame`) serves the native backends; WebGL keeps the
-whole-string Canvas2D path. Images are uploaded per `Pixmap.Key`; a zero key
-re-uploads. Meshes sample the same texture cache, with nearest or bilinear
-filtering chosen per draw. NV12 frames are converted on the CPU. Context loss
-must be handled by recreating the backend.
+For nonzero text modes, including the default `gpu.TextSnap`, WebGL uploads
+text masks from `gpu.PrepareText`. With zero text-mode flags, WebGL uses
+`fillText` on an offscreen Canvas2D canvas and uploads the result as a texture.
+The browser's glyph shapes and advances can differ from the software raster.
+The text callback is unavailable if WebGL can't create this path or you set
+`NoText`. Native backends instead use the per-glyph atlas `frame.GlyphAtlas`
+in `gpu/backends/internal/frame`.
+
+WebGL caches images by `Pixmap.Key`, dimensions, format, and filtering mode.
+Eviction or switching between nearest and bilinear filtering can trigger another upload.
+A zero key forces a new upload on every draw. Meshes use a separate texture cache.
+The CPU converts NV12 frames. If the browser loses
+the context, recreate the backend.
 
 ## Native GL
 
-`gpu/backends/gl` draws the stream with EGL and OpenGL ES 2.0. It is pure Go:
-`libEGL`, `libGBM` and `libGLESv2` are loaded with `purego`, never cgo.
+`gpu/backends/gl` draws the stream with OpenGL ES 2.0 and manages contexts
+through `libEGL`. This pure Go backend uses `purego` to load `libEGL`,
+`libGBM`, and `libGLESv2` without cgo.
 
 ### H1: headless
 
-`gl.New()` or `gl.NewWithConfig(gl.Config{...})` creates a surfaceless EGL
-context, falling back to GBM and then the default display. Frames render into
+`gl.New()` or `gl.NewWithConfig(gl.Config{...})` creates a surfaceless
+context through `libEGL`. If that fails, the backend tries the Generic Buffer
+Manager and then the default display. Frames render into
 an offscreen RGBA8 framebuffer that `BeginFrame` resizes.
 
 ```go
@@ -480,30 +509,34 @@ frame := make([]uint32, 480*360)
 err = b.ReadFrame(frame) // top-down 0x00RRGGBB
 ```
 
-`gl.Info` reports the platform, EGL and GL versions, renderer and maximum
-texture size. `Config` has `Width`, `Height`, `NoText`, `MaxTextures`,
+`gl.Info` reports the platform, renderer, and maximum texture size.
+Check `EGLVersion` and `GLVersion` for the API versions.
+`Config` has `Width`, `Height`, `NoText`, `MaxTextures`,
 `AtlasSize`, `Display` and `Visual`.
 
-### H2: EGL on X11
+### H2: window surfaces on X11 {#h2-egl-on-x11}
 
 Set `Config.Display` to an Xlib `Display*` and `Config.Visual` to the window's
-X visual. `AttachWindow(display, window, w, h)` creates the EGL window surface
+X visual. `AttachWindow(display, window, w, h)` creates the window surface through `libEGL`
 and makes it current. `BeginFrame` and the sink keep drawing into the offscreen
-target; `Present()` draws that texture to the window with a full-screen quad
+target. `Present()` draws that texture to the window with a full-screen quad
 and calls `eglSwapBuffers`. `Detach()` returns to offscreen rendering, and
 `ReadSurfacePixels` reads the window's back buffer.
 
-`host/x11` drives this path when the renderer plan reaches GL (default
-after Vulkan) or the window forces it with `SetRenderer("gl")`.
-Software stays the fallback. Text comes from the per-glyph
-atlas: `TextRun.Glyphs()` crops each glyph's coverage at its actual pen phase,
-`frame.GlyphAtlas` shelf-packs the masks into pages, and each glyph draws as
+`host/x11` tries GL after Vulkan by default. Call `SetRenderer("gl")`
+to force GL for a window.
+Software stays the fallback.
+
+`TextRun.Glyphs()` crops each glyph's coverage at its actual pen phase.
+`frame.GlyphAtlas` shelf-packs the masks into pages. GL draws each glyph as
 one nearest-sampled quad with the software pen snap. `Config.AtlasSize` bounds
-a page. Runs that cannot be split faithfully (an underline, an oversized glyph,
-full pages, overlapping ink) fall back to a whole-run mask texture, so coverage still matches
-the CPU raster. GL's fill rule is binary while the raster integrates exact
+a page. Underlines, oversized glyphs, full pages, or overlapping ink can
+prevent GL from splitting a run accurately. GL then uses a whole-run mask
+texture to match the CPU raster's coverage.
+
+GL's fill rule is binary while the raster integrates exact
 coverage, so shape edges can differ by one pixel of antialiasing. One backend
-is current on one goroutine; the window's render loop is that goroutine.
+is current only on the goroutine that runs the window's render loop.
 Transparent 32-bit windows stay on software.
 
 OpenGL keeps the offscreen texture between frames and redraws damaged regions.
@@ -516,7 +549,8 @@ Parity: `TestBackend_Sink/HeadlessParity` checks the headless path, and
 ## Vulkan
 
 `gpu/backends/vulkan` is the Phase H3 presenter. `purego` loads
-`libvulkan.so.1`; frames render into an offscreen RGBA8 image and read back via
+`libvulkan.so.1`. The backend renders frames into an offscreen RGBA8 image
+and reads them back with
 `vkCmdCopyImageToBuffer2`.
 
 ```go
@@ -537,12 +571,13 @@ frame := make([]uint32, 480*360)
 err = b.ReadFrame(frame)
 ```
 
-The backend requires Vulkan 1.3: on Mesa/ANV the Vulkan 1.0 copy commands are
-unusable, so only the `*2` variants are recorded. `Config` has `Width`,
+The backend requires Vulkan 1.3. The Vulkan 1.0 copy commands don't work
+on Mesa's Intel Vulkan driver, `anv`, so the backend records only the `*2`
+variants. `Config` has `Width`,
 `Height`, `NoText`, `MaxTextures`, `AtlasSize`, `VertexBytes`, `Validation`,
 `Display` and `Window`.
 
-On Linux the Vulkan loader can load Mesa's Lavapipe and LLVM even when a
+On Linux the Vulkan loader can load Mesa's Lavapipe and `libLLVM` even when a
 hardware device renders the window. To measure their cost on a machine with
 a working hardware driver and a loader that supports driver filtering, run
 `VK_LOADER_DRIVERS_DISABLE='lvp*' go run ./cmd/showcase`. This excludes matching
@@ -551,9 +586,10 @@ Lavapipe manifests for that launch. The default keeps all drivers available.
 With `Config.Display` and `Config.Window` set, the instance enables
 `VK_KHR_surface` and `VK_KHR_xlib_surface`, the device enables
 `VK_KHR_swapchain`, and `Present()` copies the frame into the acquired
-swapchain image. The offscreen target follows the swapchain format (RGBA8
-preferred, BGRA8 fallback) so the copy is byte-for-byte. A size change recreates
-the swapchain; `SurfaceAttached()` reports whether a window surface exists.
+swapchain image. The backend prefers RGBA8 and falls back to BGRA8. The
+offscreen target matches the swapchain format for a byte-for-byte copy.
+A size change recreates the swapchain. `SurfaceAttached()` reports whether a
+window surface exists.
 
 Vulkan derives the update area from draw clips and clear rectangles. It keeps
 the pixels between disjoint clips, even when their bounding rectangle spans
@@ -561,67 +597,75 @@ the window. The backend copies that rectangle into the readback buffer.
 When drawing directly through `Sink`, clear the whole target to start fresh.
 On X11, `Present` still copies the complete image into the swapchain.
 
-`host/x11` walks to it first in the automatic plan; force it with
-`RASM_GPU=vulkan` or `SetRenderer("vulkan")`. Attach failures walk to the next
-candidate, then software; present failures detach the sink and drop straight to
-software. Draws batch by texture and scissor; `Config.VertexBytes` presizes the
+`host/x11` tries Vulkan first in automatic mode. Force Vulkan with
+`RASM_GPU=vulkan` or `SetRenderer("vulkan")`. If attachment fails in automatic
+mode, the host tries the next candidate and then software. If presentation
+fails, the host detaches the sink and switches directly to software.
+
+Vulkan batches draws by texture and scissor. `Config.VertexBytes` presizes the
 mapped vertex buffer and sets its minimum size. By default the first nonempty
 upload allocates it. Growth reserves space for small changes between frames.
 The shared frame builder and Vulkan release excess vertex capacity after three
 consecutive frames below one quarter of capacity.
-`Config.Validation` enables `VK_LAYER_KHRONOS_validation` with
-`VK_EXT_debug_utils` when the layer is installed, and is ignored otherwise.
 
-Text uses the shared per-glyph atlas: `gpu.PrepareText` lays out the run,
-`TextRun.Glyphs()` crops each glyph's coverage at its pen phase,
-`frame.GlyphAtlas` packs the masks into pages (sub-rect uploads through
-`vkCmdCopyBufferToImage2`), and each glyph draws as a nearest-sampled quad with
-the software pen snap. Runs that cannot be split (underline, oversized glyph,
-full pages, overlapping ink) fall back to the whole-run mask texture, and the
-text callback remains available.
-true. `Info` reports the device, API and driver versions, queue family,
+If the system has `VK_LAYER_KHRONOS_validation`, `Config.Validation` enables
+that layer with `VK_EXT_debug_utils`. Otherwise, Vulkan ignores the setting.
+
+Vulkan uses its own `frame.GlyphAtlas`. `gpu.PrepareText` lays out the run.
+`TextRun.Glyphs()` crops each glyph's coverage at its pen phase.
+`frame.GlyphAtlas` packs the masks into pages. Vulkan uploads subregions with
+`vkCmdCopyBufferToImage2` and draws each glyph as a nearest-sampled quad with
+the software pen snap. Underlines, oversized glyphs, full pages, or overlapping
+ink can prevent Vulkan from splitting a run. Vulkan then uses the whole-run
+mask texture and keeps the text callback available.
+
+`Info` reports the device, API and driver versions, queue family,
 `HeadlessSurface`, `Surface` and `Validation`.
 
-Vulkan on Wayland presents zero-copy when it can and falls back automatically:
-zero-copy dmabuf (`zwp_linux_dmabuf_v1`), then Vulkan readback, then software.
-`host/wayland` renders the stream into exported dmabuf images
-(`NewDmabufImages`, `UseDmabufImage`; `EndFrame` waits on the fence) and
-attaches them as `wl_buffer`s; the readback fallback renders into the headless
-target and calls `ReadFrameRegions` directly into the acquired `wl_shm` buffer.
+Wayland tries zero-copy dmabuf presentation through `zwp_linux_dmabuf_v1`,
+then Vulkan readback, then software. `host/wayland` uses `NewDmabufImages`
+and `UseDmabufImage` to render the stream into exported dmabuf images.
+`EndFrame` waits on the fence. The host attaches each image as a `wl_buffer`.
+
+The readback fallback renders into the headless target and calls
+`ReadFrameRegions` to write directly into the acquired `wl_shm` buffer.
 The first frame waits up to 3 seconds for compositor approval before falling back
 to readback. Late approval enables zero-copy on the next frame.
-`RASM_WAYLAND_DMABUF=0` forces readback; `Window.GPUZeroCopy()` and
-`Window.GPUInfo()` (also logged with `RASM_WAYLAND_DEBUG`) report the choice,
-modifier and device match. Negotiation and limits are in
-[Hosts](/guide/hosts). Vulkan is first in the wayland plan; force it with
-`RASM_GPU=vulkan` or `RASM_GPU=vk`. Each zero-copy image is repainted where
-it missed changes since its last use. Transparent
-Wayland windows keep it (premultiplied `0xAARRGGBB`); X11 transparent windows
-stay software. `TestWindow_Vulkan/WaylandVulkanLive` checks the readback path,
-`TestWindow_GPUZeroCopy/WaylandZeroCopyLive` the dmabuf path.
+
+`RASM_WAYLAND_DMABUF=0` forces readback. `Window.GPUZeroCopy()` and
+`Window.GPUInfo()` report the choice, modifier, and device match.
+`RASM_WAYLAND_DEBUG` logs the same details. See [Hosts](/guide/hosts) for
+negotiation and limits. Wayland tries Vulkan first. Force it with
+`RASM_GPU=vulkan` or `RASM_GPU=vk`.
+
+For each zero-copy image, Rasm repaints regions that changed since its last use.
+Transparent Wayland windows retain zero-copy with premultiplied `0xAARRGGBB`.
+Transparent X11 windows use software. `TestWindow_Vulkan/WaylandVulkanLive`
+checks the readback path, and `TestWindow_GPUZeroCopy/WaylandZeroCopyLive`
+checks the dmabuf path.
 
 Parity: `TestBackend_Sink/HeadlessParity`, `TestBackend_Sink/NoTextLeavesCallbackUnset`, `TestBackend_Resize`,
 `TestNewWithConfig/TextureCacheChurn`, `TestBackend_Sink/MeshTextureParity`, `TestBackend_Sink/GlyphAtlasParity` and
-`TestBackend_Sink/GlyphAtlasFallback` run headless; `TestWindow_Present/LiveX11VulkanPresent` covers the X11
+`TestBackend_Sink/GlyphAtlasFallback` run headless. `TestWindow_Present/LiveX11VulkanPresent` covers the X11
 swapchain and the software fallback.
 
 ## Choosing a renderer
 
 | Renderer | Automatic priority | When to use | Force | Build |
 |---|---|---|---|---|
-| software | fallback on every host | tests, reference pixels, deterministic output | `RASM_GPU=software` (opt-out) | any |
+| software | fallback on every host | tests, reference pixels, deterministic output | `RASM_GPU=software` to opt out of hardware acceleration | any |
 | recording | never selected by a host | inspect the stream, prove a sink | attach manually | any |
-| WebGL | browser first, before software | browser canvas | `RASM_GPU=webgl` (browser only) | `js/wasm` |
-| native GL | X11 after Vulkan, before software | EGL/GLES2 on X11 | `RASM_GPU=gl` (X11 only) | `linux` |
-| Direct3D 11 | Win32 first, before GDI | DXGI swap chain or offscreen BGRA texture | `RASM_GPU=d3d11` | `windows` |
-| Vulkan | X11 first; Wayland first | Vulkan 1.3 swapchain, dmabuf zero-copy or readback | `RASM_GPU=vulkan`/`vk` | `linux` |
+| WebGL | browser first, before software | browser canvas | `RASM_GPU=webgl` in browsers only | `js/wasm` |
+| native GL | X11 after Vulkan, before software | OpenGL ES 2 through `libEGL` on X11 | `RASM_GPU=gl` on X11 only | `linux` |
+| Direct3D 11 | Win32 first, before the Graphics Device Interface | DirectX Graphics Infrastructure swap chain or offscreen BGRA8 texture | `RASM_GPU=d3d11` | `windows` |
+| Vulkan | first on X11 and Wayland | Vulkan 1.3 swapchain, dmabuf zero-copy, or readback | `RASM_GPU=vulkan`/`vk` | `linux` |
 
 Host selection runs first: `auto` uses only the renderers
 `selection.SupportedRenderers(host)` allows, then filters them by the
 `Available` probe. `RASM_GPU` or `host.SetRenderer` replaces that priority with
-one renderer; an unavailable or unsupported forced renderer is an error, not a
-fallback. Software remains the authority: a GPU presenter is accepted by parity
-tests against the software raster, not by matching a driver's output.
+one renderer. If the host can't use that renderer, Rasm returns an error
+instead of trying a fallback. Parity tests evaluate GPU presenters against
+the software raster rather than a driver's output.
 
 ## Next
 

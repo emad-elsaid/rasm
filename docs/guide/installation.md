@@ -1,13 +1,16 @@
 # Installation
 
+Check the requirements for your target platform, then add Rasm to your Go project.
+
 ## Requirements
 
-- Go 1.27.5 or newer (the minimum in `go.mod`).
-- Native windows: [Windows](/guide/hosts#windows) (Win32), Linux (Wayland or X11/XWayland) or [macOS](/guide/hosts#macos) (AppKit).
+- Use Go 1.27.5 or newer, as specified in `go.mod`.
+- For native windows, use Win32 on [Windows](/guide/hosts#windows) or AppKit on [macOS](/guide/hosts#macos).
+  On Linux, use Wayland, X11, or XWayland.
 - Experimental [Android ARM64](https://github.com/emad-elsaid/rasm/tree/main/experiments/android) support uses NativeActivity and software rendering.
 - A browser with `GOOS=js GOARCH=wasm` for the canvas host.
-- No C compiler, CMake or cgo.
-- Headless rendering works on any OS: only `gpu` and `rasm` are used.
+- You don't need a C compiler, CMake, or cgo.
+- Headless rendering works on any OS and uses only `gpu` and `rasm`.
 
 ## Add the module
 
@@ -28,7 +31,7 @@ import (
 
 `app` uses `host` for the default window factory. Raw `rasm`
 applications must import `host` themselves to open
-windows. Headless rendering needs no display; `rasm.NewHeadlessSurface` provides
+windows. Headless rendering needs no display. `rasm.NewHeadlessSurface` provides
 a surface when needed.
 
 ## Run the demos
@@ -54,7 +57,7 @@ RASM_HOST=wayland go run ./cmd/demo -mode ui
 
 ## Choose a host or renderer
 
-On Windows, Win32 prefers Direct3D 11 with GDI software fallback.
+On Windows, Win32 prefers Direct3D 11 and falls back to the Graphics Device Interface (GDI) for software rendering.
 Set `RASM_GPU=d3d11` to require Direct3D 11 when opening the window.
 
 On macOS, call `Open` or `Run` from the main goroutine. The Cocoa host
@@ -62,16 +65,22 @@ prefers Metal and falls back to software.
 
 On Linux, `host` prefers Wayland when the session has one and falls back to
 X11/XWayland, then headless. Force a host with `RASM_HOST=wayland` or
-`RASM_HOST=x11`. The renderer is automatic per host (Vulkan, then GL, then
-software on X11; Vulkan then software on Wayland; WebGL then software in the
-browser). Force one with `RASM_GPU=software`, `RASM_GPU=gl` or
-`RASM_GPU=vulkan` (also `vk`). See [Hosts](/guide/hosts) and
+`RASM_HOST=x11`. Each host tries renderers in order:
+
+| Host | Renderer order |
+| --- | --- |
+| X11 | Vulkan, GL, then software |
+| Wayland | Vulkan, then software |
+| Browser | WebGL, then software |
+
+Force one with `RASM_GPU=software`, `RASM_GPU=gl`, or `RASM_GPU=vulkan`.
+You can shorten `vulkan` to `vk`. See [Hosts](/guide/hosts) and
 [Renderers](/guide/renderers).
 
 ## Build the documentation
 
-The docs are a VitePress site under `docs/`. Node 20+ and npm are needed only
-for the docs, not for the library.
+Use Node 20 or later and npm to build the VitePress site in `docs/`.
+The library itself doesn't require either tool.
 
 ```bash
 cd docs

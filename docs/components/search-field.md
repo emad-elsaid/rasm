@@ -1,6 +1,6 @@
-# SearchField
+# Search field {#searchfield}
 
-A search-oriented single-line text field.
+Use `search.New` to let users enter a search query on one line.
 
 ## Attributes
 

@@ -6,7 +6,10 @@
   "type": "module",
   "scripts": {
     "dev": "vitepress dev .",
-    "lint": "node .vitepress/lint-components.mjs",
+    "lint": "npm run lint:writing && node .vitepress/lint-components.mjs",
+    "lint:writing": "node .vitepress/lint-writing.mjs",
+    "prevale": "vale --no-global sync --if-needed",
+    "vale": "vale --no-global",
     "prebuild": "npm run lint && npm run examples",
     "build": "vitepress build .",
     "postbuild": "npm test",
@@ -17,6 +20,7 @@
   },
   "devDependencies": {
     "@iconify-json/simple-icons": "1.2.106",
+    "@vale-cli/vale": "3.32.0",
     "buffer": "^6.0.3",
     "memfs-browser": "^3.5.10302",
     "playwright": "^1.66.1",

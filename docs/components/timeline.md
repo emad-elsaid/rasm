@@ -1,6 +1,6 @@
 # Timeline
 
-Use `widgets/timeline` with one time unit throughout: frames, seconds or
+Use `widgets/timeline` with one time unit throughout: frames, seconds, or
 elapsed milliseconds. Scroll through tracks, Ctrl-scroll to zoom around the
 pointer, or Shift-scroll to pan. Horizontal trackpad gestures pan directly.
 
@@ -20,7 +20,7 @@ frames or click the embedded button to move to the start of the camera pan.
 ::: example timeline alternate
 :::
 
-`Step` aligns ruler ticks and scrubbing to the same grid; `Format` controls ruler labels. Use `Label` and
+`Step` aligns ruler ticks and scrubbing to the same grid. `Format` controls ruler labels. Use `Label` and
 `Color` for lightweight intervals. A `Child` receives its own input and uses
 its natural width at a point. `OnSelect` receives the index of a clicked
 marker or interval. `SetEvents` replaces the data and clears selection.
@@ -47,10 +47,10 @@ snapshot on release after a change. Cancel restores the original positions.
 
 `Rows` controls how many tracks fit onscreen. `Tracks` sets fixed labels and
 relative heights. A child keeps its full time-scaled width as it scrolls out
-of view. Drag the strip above it to edit the clip without activating the child.
+of view. Drag the strip along its top edge to edit the clip without activating the child.
 
 The preview and thumbnails below use the bundled MP4. The separate audio
-track shows generated PCM samples. Scrub the ruler to seek the preview.
+track shows generated pulse-code modulation samples. Scrub the ruler to seek the preview.
 
 ::: example sequence
 :::

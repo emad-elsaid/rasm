@@ -8,7 +8,7 @@ for the outgoing handle, even when the handle starts at the key.
 ## Animation curve
 
 Time increases to the right and value increases upward. `SetKeys` copies and
-sorts keys by time. Dragging cannot move a key past its neighbors. `Snap`
+sorts keys by time. You can't drag a key past its neighbors. `Snap`
 rounds key and handle positions to whole frames and 0.05 value increments
 in this example. Leave either step at zero for continuous motion.
 
@@ -27,7 +27,7 @@ pointer in either mode.
 `In` and `Out` are offsets from the key. `Segment(i)` returns the four
 absolute control points from key `i` to `i+1`. In graph mode it limits
 handle times to that segment without rewriting the offsets. `OnChange`
-reports each changed key during a drag; `Keys()` returns a detached snapshot.
+reports each changed key during a drag. `Keys()` returns a detached snapshot.
 
 `SetView` takes lower-left and upper-right points. After layout, `Position`
 maps a point to window pixels and `At` converts pixels back to graph units.

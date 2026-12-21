@@ -1,6 +1,7 @@
 # Button
 
-An operator button that invokes a callback when released over it.
+Use a button to run an action when the user clicks it.
+For pointer input, `OnClick` runs when the user releases the pointer over the button.
 
 ## Attributes
 
@@ -8,11 +9,11 @@ An operator button that invokes a callback when released over it.
 | --- | --- | --- |
 | `text` | `string` | Button label. |
 | `Icon` | `*icons.Icon` | Optional built-in icon. |
-| `Flat` | `bool` | Remove the button emboss. |
-| `OnClick` | `func()` | Callback invoked on activation. |
+| `Flat` | `bool` | Draw the button without a raised edge. |
+| `OnClick` | `func()` | Run this function when the user activates the button. |
 | `Desc` | `string` | Shared option: tooltip description. |
-| `Disabled`, `Hidden` | `bool` | Shared options: disable or hide the node. |
-| `Weight` | `float64` | Shared option: row share; zero keeps the default. |
+| `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
+| `Weight` | `float64` | Share of row space. Zero keeps the default. |
 | `Fixed`, `Fill` | `bool` | Shared options: keep natural width or fill column height. |
 | `Events`, `ViewEvents` | `bool` | Shared options: forward input or report scroll changes. |
 | `Initial`, `Animate` | `map[int]any` | Motion values keyed by animation constants. |

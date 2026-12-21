@@ -1,4 +1,4 @@
-# Menus and Popovers
+# Menus and popovers
 
 Component references and runnable examples:
 
@@ -13,8 +13,8 @@ Component references and runnable examples:
 The `widgets/menu` package builds popup items and wires callbacks. A `MenuItem`
 can set `Text`, `Icon`, `Shortcut`, `Description`, `Checked`, `Disabled`,
 `Sub`, `OnClick`, `Data`, or `Ref`. `Checked` is a `*bool`: nil omits the
-checkbox. `Data` is passed to an owner's `PopupPick`; `Ref` is delivered as
-an `EV_CALL` payload when `OnClick` is nil. `Text: "-"` is equivalent to
+checkbox. The owner's `PopupPick` receives `Data`. When `OnClick` is nil,
+the menu sends `Ref` as the `EV_CALL` payload. `Text: "-"` is equivalent to
 `MenuSeparator()`. Plain popup items can use the `MenuShow` `OnPick` fallback.
 
 For context menus, the component's own `ContextItems` hook takes precedence
@@ -25,13 +25,13 @@ call `MenuShow` at the pointer position.
 
 `menu.OpenPalette` lists leaf actions by their full menu paths. Type to filter
 with fuzzy search, use the arrow keys to move, and press Enter to run the
-highlighted action. Disabled parent menus also disable their descendants.
+highlighted action. Setting `Disabled` on a parent menu blocks all its descendants.
 The palette receives keystrokes while open without moving the editor's focus.
 Use a root key handler when the shortcut should also work during text entry:
 
 ```go
 a.Root.SetEvents(true)
-rasm.On(a.Root, rasm.Handlers{Key: func(_ rasm.Widget, _, key string, mods int) {
+openPalette := func(_ rasm.Widget, _, key string, mods int) {
     if rasm.ComboMatches("ctrl+shift+p", mods, key) {
         a.Ctx.KeyTaken()
         menu.OpenPalette(a.Ctx, []menu.MenuItem{
@@ -39,5 +39,6 @@ rasm.On(a.Root, rasm.Handlers{Key: func(_ rasm.Widget, _, key string, mods int) 
             {Text: "Save document", OnClick: saveDocument},
         })
     }
-}})
+}
+rasm.On(a.Root, rasm.Handlers{Key: openPalette})
 ```

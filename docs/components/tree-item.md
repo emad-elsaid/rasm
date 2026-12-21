@@ -1,7 +1,7 @@
-# tree.Item
+# `tree.Item`
 
-`github.com/emad-elsaid/rasm/widgets/list` represents each tree row as a
-`TreeItem`, with an optional payload and named toggle state.
+`github.com/emad-elsaid/rasm/widgets/tree` represents each tree row as a
+`TreeItem`. Each row can carry a payload and named toggle state.
 
 ## Attributes
 
@@ -13,7 +13,7 @@
 
 Use `tree.Item(label, opts, children...)`. Nil `Expanded` means
 default open. `Add` appends children and returns its sole child when one
-exists; otherwise it returns the parent.
+exists. Otherwise, it returns the parent.
 `SetExpanded`, `IsExpanded`, `Data`, and `Toggles` are helpers.
 
 ## Examples

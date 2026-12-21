@@ -1,15 +1,15 @@
-# NormalBall
+# Normal ball {#normalball}
 
-`github.com/emad-elsaid/rasm/widgets/colorramp` provides a direction picker drawn
-as a lit sphere. Drag the sphere to aim it.
+Use `normal.New` from `widgets/normal` to pick a direction.
+Drag the lit sphere to aim it.
 
 ## Attributes
 
 | Attribute | Type | Description |
 |---|---|---|
-| `label` | `string` | Accessibility label; currently not displayed. |
-| `value` | `[3]float64` | Initial direction; normalized by the component. |
-| `Size` | `*float64` | Widget size; nil keeps the default of 4 units. |
+| `label` | `string` | Accessibility label. The widget hides it from view. |
+| `value` | `[3]float64` | Initial direction. The widget normalizes this vector. |
+| `Size` | `*float64` | Widget size in units. The default is 4 for `nil`. |
 | `OnChange` | `func([3]float64)` | Called with the normalized direction. |
 | `Opt` | `rasm.Opt` | Shared description, sizing, visibility, events, and motion options. |
 

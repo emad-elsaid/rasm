@@ -1,4 +1,4 @@
-# ColorPicker
+# Color picker {#colorpicker}
 
 A color swatch that opens Blender’s full color picker popup.
 
@@ -9,7 +9,7 @@ A color swatch that opens Blender’s full color picker popup.
 | Attribute | Type | Description |
 |---|---|---|
 | `label` | `string` | Visible label. |
-| `value` | `rasm.Color` | Initial RGBA color; `rasm.Color3(r, g, b)` creates opaque RGB. |
+| `value` | `rasm.Color` | Initial red, green, blue, and alpha values. Use `rasm.Color3(r, g, b)` for an opaque color. |
 | `opt` | `swatch.Opt` | Picker settings and shared widget options. |
 | `Picker` | `string` | `"circle"` by default or `"square"`. |
 | `NoAlpha` | `bool` | Hides alpha controls. |

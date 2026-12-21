@@ -23,16 +23,16 @@ your app
 The [to-do app](/guide/first-app) uses `app.NewApp`, `row.New`, and constructors
 from `widgets/button`. Those helpers create nodes and a context for you.
 
-## Which package should I use?
+## Choose a package {#which-package-should-i-use}
 
-| If you want to… | Use |
+| Task | Package or constructor |
 |---|---|
-| Build a normal application window | `app` |
-| Add buttons, fields, labels, views or editors | `widgets/button`, `widgets/list`, `widgets/colorramp`, and other `widgets/*` widget packages |
+| Build an app window | `app` |
+| Add buttons, fields, labels, views, or editors | `widgets/button`, `widgets/list`, `widgets/colorramp`, and other `widgets/*` packages |
 | Arrange children | `column.New`, `row.New`, `panel.New`, and related containers |
-| Control input, layout, context or host behavior directly | `rasm` |
+| Control input, layout, context, or host behavior directly | `rasm` |
 | Draw pixels or implement a renderer | `gpu` |
-| Use rectangles, color math or expression parsing | `core` |
+| Use rectangles, color math, or expression parsing | `core` |
 
 Browse the [component directory](/reference/components), or jump to
 [Row](/components/row), [List View](/components/list-view), or
@@ -43,8 +43,8 @@ Browse the [component directory](/reference/components), or jump to
 1. The host receives platform input and passes it to the context.
 2. The context finds the node under the pointer and dispatches its event.
 3. The widget callback runs on the app's event-loop goroutine.
-4. Your callback updates Go state and/or changes nodes through typed property
-   setters. Numeric `Base` values are `float64`, even for integer-mode fields.
+4. Your callback can update Go state, change nodes through typed property
+   setters, or do both. Numeric `Base` values use `float64`, even for integer-mode fields.
 5. The context lays out dirty nodes, draws damaged regions, and the host
    presents them.
 
@@ -54,4 +54,4 @@ such as `SetText` are the safe default for changes after construction.
 ## When to drop a layer
 
 Use `rasm.NewContext` directly for headless rendering or a custom host.
-Use `gpu` for raster primitives, a custom sink or a renderer backend.
+Use `gpu` for raster primitives, a custom sink, or a renderer backend.

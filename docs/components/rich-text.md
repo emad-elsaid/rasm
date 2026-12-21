@@ -1,4 +1,4 @@
-# Rich Text
+# Rich text
 
 `richtext.New(runs, opt)` wraps styled text and lets users select across run
 boundaries. Use [Markdown](/components/markdown) for markup source.

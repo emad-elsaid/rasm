@@ -1,4 +1,4 @@
-# XY Pad
+# XY pad
 
 `xypad.New(label, x, y, opt)` edits two coordinates with one gesture.
 Click or drag the crosshair. X increases to the right and Y increases upward.

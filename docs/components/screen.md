@@ -1,20 +1,20 @@
 # Screen
 
-A screen arranges editor areas in visual order. `AxisV` splits
-left/right; `AxisH` splits top/bottom. `Factor` is the first area's
+A screen arranges editor areas in visual order. `AxisV` places areas
+side by side. `AxisH` stacks them vertically. `Factor` is the first area's
 share. `s.Layout()` serializes the arrangement for restoration.
 
 ## Attributes
 
 | Attribute | Type | Description |
 |---|---|---|
-| `Axis` | `int` | `AxisV` (left/right) or `AxisH` (top/bottom). |
-| `Factor` | `float32` | First area's share; defaults to `0.5` if invalid. |
+| `Axis` | `int` | `AxisV` places areas side by side. `AxisH` stacks them. |
+| `Factor` | `float32` | First area's share. Invalid values default to `0.5`. |
 | `Saved` | `string` | Serialized layout to restore when creating the screen. |
 | `ResizeOnly` | `bool` | Restrict operations to resizing edges. |
 | `Transparent` | `bool` | Let the host draw region contents. |
 | `OnArea` | `func(*screen.Area, int, int)` | Called for area events. |
-| `OnWindow` | `func(*screen.Area)` | Called when an area is dragged out. |
+| `OnWindow` | `func(*screen.Area)` | Runs when the user drags an area out. |
 | `OnChange` | `func(string)` | Called with the updated layout JSON. |
 
 `screen.New(opts, areas...)` takes area templates in visual order.
@@ -31,7 +31,7 @@ Two editor areas share the screen, with the first using 65%.
 
 ### Horizontal split
 
-The same editor areas are stacked, with the first using 35%.
+The screen stacks the same areas. The first takes 35% of the height.
 
 ::: example screen alternate
 :::

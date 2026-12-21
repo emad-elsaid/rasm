@@ -1,4 +1,4 @@
-# separator.New
+# `separator.New`
 
 Adds vertical separation, optionally drawing a horizontal line.
 
@@ -7,7 +7,7 @@ Adds vertical separation, optionally drawing a horizontal line.
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `separator.Opt.Line` | `bool` | Draw a line when true. |
-| `separator.Opt.Factor` | `*float64` | Size in units; nil defaults to `0.5`. |
+| `separator.Opt.Factor` | `*float64` | Size in units. Use `nil` for the default of `0.5`. |
 | `separator.Opt.Opt` | `rasm.Opt` | Shared component and motion options. |
 
 ## Examples

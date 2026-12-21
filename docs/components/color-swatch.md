@@ -1,13 +1,13 @@
-# ColorSwatch
+# Color swatch {#colorswatch}
 
-An RGBA color field whose swatch opens a color picker.
+Click the swatch to open a color picker and adjust the color and opacity.
 
 ## Attributes
 
 | Attribute | Type | Description |
 |---|---|---|
 | `label` | `string` | Visible label. |
-| `value` | `rasm.Color` | Initial RGBA color; `rasm.Color3(r, g, b)` creates opaque RGB. |
+| `value` | `rasm.Color` | Initial red, green, blue, and alpha values. Use `rasm.Color3(r, g, b)` for an opaque color. |
 | `opt` | `swatch.Opt` | Optional picker and shared widget settings. |
 | `Picker` | `string` | `"circle"` by default or `"square"`. |
 | `NoAlpha` | `bool` | Hides alpha controls. |

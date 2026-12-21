@@ -1,7 +1,7 @@
-# PathField
+# `PathField`
 
-`github.com/emad-elsaid/rasm/widgets/colorramp` provides a path text field with
-a folder button. Without a custom picker, the host's native chooser is used.
+`github.com/emad-elsaid/rasm/widgets/pathfield` provides a path text field with
+a folder button. By default, the field opens the host's native chooser.
 
 ## Attributes
 
@@ -10,15 +10,15 @@ a folder button. Without a custom picker, the host's native chooser is used.
 | `label` | `string` | Text field label. |
 | `value` | `string` | Initial path. |
 | `Directory` | `bool` | Choose folders instead of files. |
-| `OnBrowse` | `func() string` | Custom picker result; return `""` when cancelled. |
-| `OnChange` | `func(string)` | Called when the path is edited. |
+| `OnBrowse` | `func() string` | Custom picker. Return `""` if the user cancels. |
+| `OnChange` | `func(string)` | Runs when the user edits the path. |
 | `StackOpt` | `rasm.StackOpt` | Shared description, sizing, visibility, spacing, and padding options. |
 
 ## Examples
 
-### A file path
+### Choose a file {#a-file-path}
 
-Enter a project file path or open the file browser.
+Enter the path to a project file or open the file browser.
 
 ::: example editor-path-field
 :::

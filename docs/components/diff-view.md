@@ -1,4 +1,4 @@
-# Diff View
+# Diff view
 
 `diffview.New(patch, opt)` displays a unified patch. Click a hunk header to
 collapse or expand its lines.

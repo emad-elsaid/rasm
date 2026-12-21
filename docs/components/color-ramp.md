@@ -1,4 +1,4 @@
-# ColorRamp
+# Color ramp {#colorramp}
 
 `github.com/emad-elsaid/rasm/widgets/colorramp` provides an editable color ramp.
 Add, move, and remove stops, choose interpolation, and edit the active stop.
@@ -7,8 +7,8 @@ Add, move, and remove stops, choose interpolation, and edit the active stop.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `stops` | `[]colorramp.ColorStop` | Stop positions (0..1) and RGBA colors; nil uses black-to-white. |
-| `Interpolation` | `string` | `"Linear"` (default), `"Ease"`, `"B-Spline"`, or `"Constant"`. |
+| `stops` | `[]colorramp.ColorStop` | Each stop pairs a position from 0 to 1 with red, green, blue, and alpha values. Pass `nil` for a black-to-white ramp. |
+| `Interpolation` | `string` | Choose `"Linear"`, `"Ease"`, `"B-Spline"`, or `"Constant"`. The default is `"Linear"`. |
 | `OnChange` | `func([]colorramp.ColorStop)` | Called with stops sorted by position. |
 | `StackOpt` | `rasm.StackOpt` | Shared description, sizing, visibility, spacing, and padding options. |
 

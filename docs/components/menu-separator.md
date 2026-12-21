@@ -6,7 +6,7 @@ Separates related command groups in a menu.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `MenuSeparator()` | `MenuItem` | Returns a menu item with `Text: "-"`. |
+| `MenuSeparator()` | `MenuItem` | Returns a separator with `Text: "-"`. |
 | `MenuItem{Text: "-"}` | `MenuItem` | Equivalent inline separator form. |
 
 ## Examples

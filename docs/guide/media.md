@@ -1,4 +1,4 @@
-# Images and Video
+# Images and video
 
 Component references and runnable examples:
 
@@ -7,7 +7,8 @@ Component references and runnable examples:
 
 ## Choose image formats
 
-Import the decoders your application needs in `main`. For PNG and JPEG:
+Import the decoders your app needs in `main`. For example, to load
+`.png` and `.jpg` files:
 
 ```go
 import (
@@ -18,10 +19,10 @@ import (
 
 Rasm uses Go's `image` registry for still images, including embedded files
 and video posters. A normal import also registers the decoder, so if you
-already use `png.Encode`, you need no extra import. For BMP or TIFF, import
+already use `png.Encode`, you need no extra import. For `.bmp` or `.tiff` files, import
 `golang.org/x/image/bmp` or `golang.org/x/image/tiff`.
 
-For animated GIF or WebP, import `github.com/emad-elsaid/rasm/gpu/imbuf/gif`
+For animated `.gif` or `.webp` files, import `github.com/emad-elsaid/rasm/gpu/imbuf/gif`
 or `github.com/emad-elsaid/rasm/gpu/imbuf/webp`. The standard `image/gif`
 decoder alone returns the first frame. The same Rasm package prefix provides
 `hdr`, `pnm`, `qoi`, `svg` and `tga`. An image viewer can import
@@ -48,7 +49,8 @@ Only tests compile the full SVG list.
 
 Pass an `io.ReadSeeker` to `video.New`, for example an open file or
 `bytes.NewReader(data)` for a downloaded clip. The player borrows the source
-and seeks during playback. Close it after the player is finished.
+and seeks during playback. Keep the source open for the player's lifetime,
+including when you stop and restart playback. The player never closes it for you.
 
 Use `player := node.Video()` to access playback.
 Call `player.Play()`, `player.Pause()`, `player.Seek(2*time.Second)` or

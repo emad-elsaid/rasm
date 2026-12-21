@@ -1,4 +1,4 @@
-# Code View
+# Code view
 
 `codeview.New(source, opt)` displays read-only source. For editable text,
 use [Code Editor](/components/code-editor).
