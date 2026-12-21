@@ -17,10 +17,13 @@ func main() {
 	for i := range samples {
 		t := float64(i) / 8000
 		gain := math.Exp(-4*math.Mod(t, 0.75)) * (0.75 + 0.23*math.Cos(7*t))
+
 		samples[i] = float32(gain * math.Sin(2*math.Pi*220*t))
 	}
+
 	track := timeline.New(timeline.Opt{Tracks: []timeline.Track{{Label: "Audio", Height: 4}}})
 	track.SetView(0, 8)
+
 	clip := waveform.New(samples, waveform.Opt{OnSeek: func(fraction float64) {
 		track.SetCursor(1 + 6*fraction)
 	}})

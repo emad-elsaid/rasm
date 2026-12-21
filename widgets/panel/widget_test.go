@@ -28,15 +28,18 @@ import (
 func TestPanel_Measure(t *testing.T) {
 	p := New("", Opt{})
 	require.NotNil(t, p)
+
 	body := p.Body
 	require.NotNil(t, body)
 	require.Same(t, &p.Base, body.Parent)
 	require.Equal(t, rasm.IRound(0.4*float32(testRD.Unit())), body.Padding)
 
 	p.Text = "Header"
+
 	first, second := labelNode("first"), labelNode("second")
 	body.Add(first)
 	body.Add(second)
+
 	w, h := rasm.Natural(p, testRD)
 	require.Greater(t, w, 0)
 	rasm.Arrange(p, 0, 0, w, h, testRD)
@@ -49,11 +52,15 @@ func TestPanel_Measure(t *testing.T) {
 func TestPanel_Toggle(t *testing.T) {
 	rasm.SetAnimations(false)
 	defer rasm.SetAnimations(true)
+
 	p := New("P", Opt{})
 	p.Body.Add(labelNode("content"))
+
 	root := column.New(column.Opt{}).BaseWidget()
 	root.Add(p)
+
 	ctx := rasm.NewContext(root)
+
 	ctx.WinW, ctx.WinH = 200, 200
 	_ = ctx
 
@@ -67,6 +74,7 @@ func TestPanel_Toggle(t *testing.T) {
 	rasm.Arrange(p, 0, 0, 200, 200, testRD)
 	require.NotZero(t, p.Body.Visible())
 	require.False(t, p.Collapsed)
+
 	_, h := rasm.Natural(p, testRD)
 	require.Greater(t, h, panelHeaderH(p))
 }
@@ -75,7 +83,9 @@ func TestPanel_Draw(t *testing.T) {
 	t.Run("header click keeps the turning chevron hollow", func(t *testing.T) {
 		p := New("Details", Opt{}, labelNode("Body"))
 		s := coretest.New(column.New(column.Opt{}, p), 240, 160)
+
 		defer s.Close()
+
 		s.Ctx.SetAnimationClock(s.Now)
 		s.Frame()
 
@@ -85,12 +95,14 @@ func TestPanel_Draw(t *testing.T) {
 			require.Equal(t, collapsed, p.Collapsed)
 			s.Frame()
 			s.Advance(59 * time.Millisecond)
+
 			r := s.Frame()
 			x := p.X + h/5 + s.Ctx.IconSize()/2
 			y := int(panelIconY(p))
 			pixel := func(x, y int) uint32 { return r.Pixels()[y*r.Width()+x] }
 
 			require.Equal(t, pixel(x-7, y-1), pixel(x-1, y-1))
+
 			stroke := false
 
 			for j := y - 5; j <= y+5; j++ {
@@ -98,6 +110,7 @@ func TestPanel_Draw(t *testing.T) {
 					stroke = stroke || pixel(i, j) != pixel(x-7, j)
 				}
 			}
+
 			require.True(t, stroke)
 			s.Advance(time.Second)
 			s.Frame()
@@ -108,11 +121,15 @@ func TestPanel_Draw(t *testing.T) {
 		r := drawRig(200, 120)
 		p := New("Panel", Opt{})
 		p.Body.Add(labelNode("body content"))
+
 		root := column.New(column.Opt{}).BaseWidget()
 		root.Add(p)
+
 		ctx := rasm.NewContext(root)
+
 		ctx.WinW, ctx.WinH = 200, 120
 		root.X, root.Y, root.W, root.H = 0, 0, 200, 120
+
 		ctx.Layout()
 
 		require.Greater(t, p.H, 0)
@@ -131,6 +148,7 @@ func TestPanel_Draw(t *testing.T) {
 
 	t.Run("PanelRenderGoldenNonDrag", func(t *testing.T) {
 		mode := rasm.TextMode()
+
 		rasm.SetTextMode(0)
 		t.Cleanup(func() { rasm.SetTextMode(mode) })
 
@@ -141,9 +159,12 @@ func TestPanel_Draw(t *testing.T) {
 			p.Body.Add(labelNode(s + " body"))
 			root.Add(p)
 		}
+
 		ctx := rasm.NewContext(root)
 		t.Cleanup(ctx.Free)
+
 		ctx.WinW, ctx.WinH = 240, 320
+
 		img := gpu.NewRaster(240, 320)
 		_, drawErr := ctx.Render(img, 240, 320, true)
 		require.NoError(t, drawErr)
@@ -151,10 +172,12 @@ func TestPanel_Draw(t *testing.T) {
 		h := sha256.New()
 
 		var buf [4]byte
+
 		for _, px := range img.Pixels() {
 			binary.LittleEndian.PutUint32(buf[:], px)
 			h.Write(buf[:])
 		}
+
 		got := fmt.Sprintf("%x", h.Sum(nil))
 		require.Equal(t, "4cf1676cc3f626f3aa99f7c22ef89a3e0d3c497c5939b948ab9e2d314c0114a7", got)
 	})
@@ -164,10 +187,13 @@ func TestPanel_Drag(t *testing.T) {
 	t.Run("drag behind the fixed header", func(t *testing.T) {
 		p := New("Transform", Opt{}, number.New("Location", 0, number.Opt{}))
 		s := coretest.New(column.New(column.Opt{}, p), 260, 240)
+
 		defer s.Close()
+
 		header := number.New("Header", 0, number.Opt{})
 		s.Ctx.SetHeader(header)
 		s.Frame()
+
 		at := grip(p)
 		s.Press(at.X, at.Y, 0)
 		s.Motion(at.X, header.H/2, 0)
@@ -178,8 +204,11 @@ func TestPanel_Drag(t *testing.T) {
 		field := number.New("Location", 0, number.Opt{})
 		p := New("Transform", Opt{}, field)
 		s := coretest.New(column.New(column.Opt{}, p), 260, 240)
+
 		defer s.Close()
+
 		s.Frame()
+
 		at := grip(p)
 		x, y := field.X+field.W/2, field.Y+field.H/2
 		s.Motion(x, y, 0)
@@ -200,7 +229,9 @@ func TestPanel_Drag(t *testing.T) {
 		a, b := New("A", Opt{}), New("B", Opt{})
 		root.Add(a)
 		root.Add(b)
+
 		ctx := rasm.NewContext(root)
+
 		ctx.WinW, ctx.WinH = 200, 400
 		ctx.Layout()
 		require.Same(t, &a.Base, root.Kids[0])
@@ -211,12 +242,15 @@ func TestPanel_Drag(t *testing.T) {
 		a.Drag(&rasm.InputEvent{X: 10, Y: b.Y + b.H - 1})
 		require.Same(t, &b.Base, root.Kids[0])
 		require.Same(t, &a.Base, root.Kids[1])
+
 		from, to := -1, -1
+
 		ctx.Tap = func(e rasm.Event) {
 			if m, ok := e.(rasm.MoveEvent); ok {
 				from, to = m.From, m.To
 			}
 		}
+
 		a.Release(nil)
 		require.Zero(t, a.DragMode)
 		require.Equal(t, 0, from)
@@ -226,6 +260,7 @@ func TestPanel_Drag(t *testing.T) {
 	t.Run("PanelDragAncestorDetachDropsLift", func(t *testing.T) {
 		rasm.SetAnimations(false)
 		t.Cleanup(func() { rasm.SetAnimations(true) })
+
 		outer, inner := column.New(column.Opt{}).BaseWidget(), column.New(column.Opt{}).BaseWidget()
 		a := New("A", Opt{})
 		a.Body.Add(labelNode("content"))
@@ -234,6 +269,7 @@ func TestPanel_Drag(t *testing.T) {
 
 		ctx := rasm.NewContext(outer)
 		t.Cleanup(ctx.Free)
+
 		ctx.WinW, ctx.WinH = 240, 400
 		ctx.Layout()
 
@@ -249,13 +285,16 @@ func TestPanel_Drag(t *testing.T) {
 
 	t.Run("PanelDragEscapeRestoresOrder", func(t *testing.T) {
 		r := newDragRig(t)
+
 		var moves int
+
 		r.ctx.Tap = func(e rasm.Event) {
 			if _, ok := e.(rasm.MoveEvent); ok {
 				moves++
 			}
 		}
 		r.press(t, r.a)
+
 		y := r.b.Y + r.b.H/2 + 2
 		r.ctx.Motion(r.gripX, y, 0)
 		require.Same(t, &r.b.Base, r.root.Kids[0])
@@ -271,7 +310,9 @@ func TestPanel_Drag(t *testing.T) {
 
 	t.Run("PanelDragSecondTouchCancels", func(t *testing.T) {
 		r := newDragRig(t)
+
 		var moves int
+
 		r.ctx.Tap = func(e rasm.Event) {
 			if _, ok := e.(rasm.MoveEvent); ok {
 				moves++
@@ -305,7 +346,9 @@ func TestPanelHeaderH(t *testing.T) {
 	t.Run("PanelIconCentersStayInTheHeader", func(t *testing.T) {
 		// a panel far down the column must not draw its icons in the panel above
 		p := New("", Opt{})
+
 		p.Y = 260
+
 		y := panelIconY(p)
 		require.Greater(t, y, float32(p.Y))
 		require.Less(t, y, float32(p.Y+panelHeaderH(p)))
@@ -314,6 +357,7 @@ func TestPanelHeaderH(t *testing.T) {
 	t.Run("PanelSubGripAndBodyDoNotDrag", func(t *testing.T) {
 		rasm.SetAnimations(false)
 		t.Cleanup(func() { rasm.SetAnimations(true) })
+
 		root := column.New(column.Opt{}).BaseWidget()
 		parent := New("Parent", Opt{})
 		sub := New("Sub", Opt{})
@@ -323,6 +367,7 @@ func TestPanelHeaderH(t *testing.T) {
 
 		ctx := rasm.NewContext(root)
 		t.Cleanup(ctx.Free)
+
 		ctx.WinW, ctx.WinH = 240, 320
 		ctx.Layout()
 
@@ -377,8 +422,10 @@ func init() {
 func a11yRig() (*rasm.Context, *rasm.Base) {
 	rasm.SetScale(1)
 	rasm.MeasureReset()
+
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := rasm.NewContext(root)
+
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
 
@@ -393,6 +440,7 @@ func a11yByRole(t *testing.T, nodes []rasm.A11yNode, role uint16) rasm.A11yNode 
 			return n
 		}
 	}
+
 	t.Fatalf("no accessibility node with role %d", role)
 
 	return rasm.A11yNode{}
@@ -409,6 +457,7 @@ func TestPanel_A11yDo(t *testing.T) {
 	require.NotZero(t, an.Flags&rasm.A11yExpanded)
 
 	require.True(t, a11y.Action(ctx, &rasm.A11yRequest{ID: an.ID, Action: rasm.A11yCollapse}))
+
 	nodes, _ = a11y.Tree(ctx, "")
 	an = a11yByRole(t, nodes, rasm.RoleGroup)
 	require.True(t, p.Collapsed)
@@ -436,6 +485,7 @@ func newDragRigIn(t *testing.T, parent string) *dragRig {
 	t.Helper()
 	rasm.SetAnimations(false)
 	t.Cleanup(func() { rasm.SetAnimations(true) })
+
 	root := newParent(parent)
 	a, b := New("A", Opt{}), New("B", Opt{})
 	a.Body.Add(labelNode("A body content"))
@@ -443,10 +493,13 @@ func newDragRigIn(t *testing.T, parent string) *dragRig {
 	for range 5 {
 		b.Body.Add(labelNode("B body content"))
 	}
+
 	root.Add(a)
 	root.Add(b)
+
 	ctx := rasm.NewContext(root)
 	t.Cleanup(ctx.Free)
+
 	ctx.WinW, ctx.WinH = 240, 400
 	ctx.Layout()
 	require.Greater(t, a.H, 0)
@@ -492,6 +545,7 @@ func (r *dragRig) before(n *Panel) dragPoint {
 
 func (r *dragRig) press(t *testing.T, n *Panel) {
 	t.Helper()
+
 	p := grip(n)
 	r.ctx.Press(p.X, p.Y, 0)
 	require.Equal(t, r.ctx, n.Ctx())
@@ -519,7 +573,9 @@ func TestPanelDragState(t *testing.T) {
 				press := grip(dragged)
 				origin := dragPoint{dragged.X, dragged.Y}
 				siblingOld := dragPoint{sibling.X, sibling.Y}
+
 				r.press(t, dragged)
+
 				to := r.cross(sibling, tc.from)
 				r.ctx.Motion(to.X, to.Y, 0)
 
@@ -530,11 +586,14 @@ func TestPanelDragState(t *testing.T) {
 				require.NotNil(t, st)
 				require.Equal(t, origin, st.origin)
 				require.Equal(t, dragPoint{press.X - origin.X, press.Y - origin.Y}, st.grab)
+
 				drawn := dragPoint{origin.X + to.X - press.X, origin.Y + to.Y - press.Y}
 				require.Equal(t, drawn, st.drawn, "the panel follows the pointer")
+
 				dx, dy := panelDragOffset(dragged)
 				require.Equal(t, to.X-press.X, dx)
 				require.Equal(t, to.Y-press.Y, dy)
+
 				if r.horizontal {
 					require.Zero(t, dy, "a horizontal stack floats on X only")
 				} else {
@@ -564,6 +623,7 @@ func TestPanelDragState(t *testing.T) {
 				img := gpu.NewRaster(240, 400)
 				_, drawErr := r.ctx.Render(img, 240, 400, true)
 				require.NoError(t, drawErr)
+
 				hc := rasm.RGBA(r.ctx.ThemeSnapshot().PanelHeader)
 				p := pixel(img, st.drawn.X+20, st.drawn.Y+4)
 				require.InDelta(t, hc[0], float64((p>>16)&0xFF)/255, 0.02, "header at the drawn origin")
@@ -576,6 +636,7 @@ func TestPanelDragState(t *testing.T) {
 		r.press(t, r.a)
 		r.ctx.Motion(r.gripX, r.b.Y+panelHeaderH(r.b)+20, 0) // over B's body, before its midpoint
 		require.Same(t, &r.a.Base, r.root.Kids[0], "no reorder yet")
+
 		st := panelDragState(r.a)
 		require.NotNil(t, st)
 		require.Less(t, st.drawn.Y, r.b.Y+r.b.H/2)
@@ -583,11 +644,16 @@ func TestPanelDragState(t *testing.T) {
 		lifted := gpu.NewRaster(240, 400)
 		_, drawErr := r.ctx.Render(lifted, 240, 400, true)
 		require.NoError(t, drawErr)
+
 		lift := r.ctx.Overlay.Node
+
 		r.ctx.Overlay.Node = nil // the old draw order: the sibling after it covers it
+
 		plain := gpu.NewRaster(240, 400)
+
 		_, drawErr = r.ctx.Render(plain, 240, 400, true)
 		require.NoError(t, drawErr)
+
 		r.ctx.Overlay.Node = lift
 
 		lo := st.drawn.Y * 240
@@ -603,8 +669,10 @@ func TestPanelDragState(t *testing.T) {
 	t.Run("PanelDragMidFramePNG", func(t *testing.T) {
 		r := newDragRig(t)
 		r.press(t, r.a)
+
 		y := r.b.Y + r.b.H/2 + 2
 		r.ctx.Motion(r.gripX, y, 0)
+
 		img := gpu.NewRaster(240, 400)
 		_, drawErr := r.ctx.Render(img, 240, 400, true)
 		require.NoError(t, drawErr)
@@ -616,6 +684,7 @@ func TestPanelDragState(t *testing.T) {
 		require.Greater(t, st.drawn.Y, r.b.Y)
 		require.Less(t, st.drawn.Y, r.b.Y+r.b.H, "the floating panel overlaps the sibling")
 		require.Greater(t, st.drawn.Y+panelHeaderH(r.a), r.b.Y)
+
 		bp := pixel(img, r.a.X+20, st.drawn.Y+4)
 		hc := rasm.RGBA(r.ctx.ThemeSnapshot().PanelHeader)
 		require.InDelta(t, hc[0], float64((bp>>16)&0xFF)/255, 0.02)
@@ -648,16 +717,21 @@ func TestPanelDragState(t *testing.T) {
 
 				r.press(t, r.a)
 				r.ctx.Motion(r.gripX, r.a.Y+300, 0)
+
 				st := panelDragState(r.a)
 				require.NotNil(t, st)
+
 				_, drawErr = r.ctx.Render(img, 240, 400, true) // the float draws at its drawn place
 				require.NoError(t, drawErr)
 
 				tc.drop(r)
+
 				regions, err := r.ctx.Render(img, 240, 400, false)
 				require.NoError(t, err)
 				require.Greater(t, regions, 0, "the drop damages the float's drawn rect")
+
 				partial := append([]uint32(nil), img.Pixels()...)
+
 				_, drawErr = r.ctx.Render(img, 240, 400, true)
 				require.NoError(t, drawErr)
 				require.Equal(t, partial, img.Pixels(), "damage missed pixels the float drew")
@@ -668,6 +742,7 @@ func TestPanelDragState(t *testing.T) {
 	t.Run("PanelDragAncestorHideDamagesFloat", func(t *testing.T) {
 		rasm.SetAnimations(false)
 		t.Cleanup(func() { rasm.SetAnimations(true) })
+
 		outer := column.New(column.Opt{}).BaseWidget()
 		inner := column.New(column.Opt{}).BaseWidget()
 		a, b := New("A", Opt{}), New("B", Opt{})
@@ -676,33 +751,42 @@ func TestPanelDragState(t *testing.T) {
 		for range 5 {
 			b.Body.Add(labelNode("B body content"))
 		}
+
 		inner.Add(a)
 		inner.Add(b)
 		outer.Add(inner)
+
 		ctx := rasm.NewContext(outer)
 		t.Cleanup(ctx.Free)
+
 		ctx.WinW, ctx.WinH = 240, 400
 		ctx.Layout()
 
 		img := gpu.NewRaster(240, 400)
 		_, drawErr := ctx.Render(img, 240, 400, true)
 		require.NoError(t, drawErr)
+
 		gripX := a.X + a.W - panelGripW(a)/2
 		gripY := a.Y + panelHeaderH(a)/2
 		ctx.Press(gripX, gripY, 0)
 		ctx.Motion(gripX, inner.Y+inner.H+120, 0)
+
 		st := panelDragState(a)
 
 		require.NotNil(t, st)
 		require.Greater(t, st.drawn.Y, inner.Y+inner.H, "the float leaves the hidden ancestor")
+
 		_, drawErr = ctx.Render(img, 240, 400, true)
 		require.NoError(t, drawErr)
 
 		inner.SetVisible(false)
+
 		regions, err := ctx.Render(img, 240, 400, false)
 		require.NoError(t, err)
 		require.Greater(t, regions, 0, "hiding the ancestor damages the float")
+
 		partial := append([]uint32(nil), img.Pixels()...)
+
 		_, drawErr = ctx.Render(img, 240, 400, true)
 		require.NoError(t, drawErr)
 		require.Equal(t, partial, img.Pixels(), "damage missed pixels the float drew")
@@ -711,6 +795,7 @@ func TestPanelDragState(t *testing.T) {
 	t.Run("PanelDragRaisesAboveFrameSiblings", func(t *testing.T) {
 		rasm.SetAnimations(false)
 		t.Cleanup(func() { rasm.SetAnimations(true) })
+
 		parentFrame := frame.New().BaseWidget()
 		top := column.New(column.Opt{}).BaseWidget()
 		cover := frame.New().BaseWidget()
@@ -725,8 +810,10 @@ func TestPanelDragState(t *testing.T) {
 		for _, c := range []*rasm.Base{top, cover} {
 			c.SetGeometry(rasm.Geom{Manager: rasm.GeomPlace, Relwidth: 1, Relheight: 1})
 		}
+
 		ctx := rasm.NewContext(parentFrame)
 		t.Cleanup(ctx.Free)
+
 		ctx.WinW, ctx.WinH = 240, 400
 		ctx.Layout()
 		require.Greater(t, a.H, 0)
@@ -735,6 +822,7 @@ func TestPanelDragState(t *testing.T) {
 		gripY := a.Y + panelHeaderH(a)/2
 		ctx.Press(gripX, gripY, 0)
 		ctx.Motion(gripX, a.Y+60, 0)
+
 		st := panelDragState(a)
 		require.NotNil(t, st)
 		require.Greater(t, st.drawn.Y, cover.Y)
@@ -742,6 +830,7 @@ func TestPanelDragState(t *testing.T) {
 		img := gpu.NewRaster(240, 400)
 		_, drawErr := ctx.Render(img, 240, 400, true)
 		require.NoError(t, drawErr)
+
 		hc := rasm.RGBA(ctx.ThemeSnapshot().PanelHeader)
 		p := pixel(img, a.X+20, st.drawn.Y+4)
 		require.InDelta(t, hc[0], float64((p>>16)&0xFF)/255, 0.02, "the float draws above the later frame child")
@@ -811,16 +900,20 @@ func TestPanelDragState(t *testing.T) {
 				r := newDragRigIn(t, tc.parent)
 				start := grip(r.a)
 				r.press(t, r.a)
+
 				to := tc.pointer(r, start)
 				r.ctx.Motion(to.X, to.Y, 0)
+
 				st := panelDragState(r.a)
 				require.NotNil(t, st)
+
 				if !tc.swaps {
 					require.Same(t, &r.a.Base, r.root.Kids[0], "the wrong axis does not reorder")
 					require.Equal(t, st.origin, st.drawn, "the wrong axis does not move the float")
 
 					return
 				}
+
 				require.Same(t, &r.b.Base, r.root.Kids[0])
 				require.Equal(t, dragDestination(st.origin, start, to, tc.axisX), st.drawn)
 			})
@@ -832,12 +925,15 @@ func TestPanelDragState(t *testing.T) {
 			t.Run(parent, func(t *testing.T) {
 				r := newDragRigIn(t, parent)
 				r.press(t, r.a)
+
 				to := r.past(r.b)
 				r.ctx.Motion(to.X, to.Y, 0)
+
 				st := panelDragState(r.a)
 				require.NotNil(t, st)
 				require.Same(t, &r.b.Base, r.root.Kids[0], "a horizontal parent reorders on X")
 				require.Greater(t, st.drawn.X, r.a.X, "the float overhangs its layout slot on X")
+
 				const m = 6
 
 				require.Equal(t, rasm.R(st.drawn.X-m, st.drawn.Y-m, r.a.W+2*m, r.a.H+2*m), r.ctx.Overlay.Bounds,
@@ -851,16 +947,19 @@ func TestPanelDragOffset(t *testing.T) {
 	r := newDragRig(t)
 	r.press(t, r.a)
 	r.ctx.Motion(r.gripX, r.a.Y+30, 0)
+
 	dx, dy := panelDragOffset(r.a)
 	require.NotZero(t, dx+dy)
 
 	r.root.Remove(r.a) // the grab is forgotten with the panel
 	require.Nil(t, r.ctx.Overlay.Node)
+
 	dx, dy = panelDragOffset(r.a)
 	require.Zero(t, dx+dy, "a detached panel keeps no float")
 
 	r.root.Add(r.a)
 	r.ctx.Layout()
+
 	dx, dy = panelDragOffset(r.a)
 	require.Zero(t, dx+dy, "a reattached panel keeps no float")
 }
@@ -876,9 +975,12 @@ func TestPanelDragDamage(t *testing.T) {
 
 				check := func(what string) {
 					t.Helper()
+
 					_, drawErr := r.ctx.Render(img, 240, 400, false)
 					require.NoError(t, drawErr)
+
 					partial := append([]uint32(nil), img.Pixels()...)
+
 					_, drawErr = r.ctx.Render(img, 240, 400, true)
 					require.NoError(t, drawErr)
 					require.Equal(t, partial, img.Pixels(), "damage missed pixels: %s", what)
@@ -886,25 +988,31 @@ func TestPanelDragDamage(t *testing.T) {
 
 				r.press(t, r.a)
 				check("press")
+
 				start, end := grip(r.a), r.past(r.b)
 
 				last := start
 				for i := 1; i <= 6; i++ {
 					x := start.X + i*(end.X-start.X)/6
 					y := start.Y + i*(end.Y-start.Y)/6
+
 					if !r.horizontal { // a wrong-axis wobble must not move the float
 						x = start.X + i*7
 					} else {
 						y = start.Y + i*7
 					}
+
 					last = dragPoint{x, y}
 					r.ctx.Motion(x, y, 0)
+
 					st := panelDragState(r.a)
 					require.NotNil(t, st)
+
 					want := dragDestination(st.origin, start, dragPoint{x, y}, r.horizontal)
 					require.Equal(t, want, st.drawn, "motion %d follows the stack axis", i)
 					check(fmt.Sprintf("motion %d", i))
 				}
+
 				r.ctx.Release(last.X, last.Y, 0)
 				check("release")
 			})
@@ -914,6 +1022,7 @@ func TestPanelDragDamage(t *testing.T) {
 	t.Run("PanelDragDamageOutsideParent", func(t *testing.T) {
 		rasm.SetAnimations(false)
 		t.Cleanup(func() { rasm.SetAnimations(true) })
+
 		root := column.New(column.Opt{}).BaseWidget()
 		inner := column.New(column.Opt{}).BaseWidget()
 		a, b := New("A", Opt{}), New("B", Opt{})
@@ -922,35 +1031,45 @@ func TestPanelDragDamage(t *testing.T) {
 		for range 5 {
 			b.Body.Add(labelNode("B body content"))
 		}
+
 		inner.Add(a)
 		inner.Add(b)
 		root.Add(inner)
+
 		ctx := rasm.NewContext(root)
 		t.Cleanup(ctx.Free)
+
 		ctx.WinW, ctx.WinH = 240, 400
 		ctx.Layout()
 
 		img := gpu.NewRaster(240, 400)
 		_, drawErr := ctx.Render(img, 240, 400, true)
 		require.NoError(t, drawErr)
+
 		gripX := a.X + a.W - panelGripW(a)/2
 		gripY := a.Y + panelHeaderH(a)/2
 		ctx.Press(gripX, gripY, 0)
+
 		var st *dragState
 
 		for i, y := range []int{inner.Y + inner.H + 40, inner.Y + inner.H + 100, 360} {
 			ctx.Motion(gripX, y, 0)
+
 			st = panelDragState(a)
 			require.NotNil(t, st)
 			require.Greater(t, st.drawn.Y, inner.Y+inner.H, "the float leaves the parent's layout rect")
+
 			_, drawErr := ctx.Render(img, 240, 400, false)
 			require.NoError(t, drawErr)
+
 			partial := append([]uint32(nil), img.Pixels()...)
+
 			_, drawErr = ctx.Render(img, 240, 400, true)
 
 			require.NoError(t, drawErr)
 			require.Equal(t, partial, img.Pixels(), "damage missed pixels: motion %d", i)
 		}
+
 		hc := rasm.RGBA(ctx.ThemeSnapshot().PanelHeader)
 		p := pixel(img, a.X+20, st.drawn.Y+4)
 		require.InDelta(t, hc[0], float64((p>>16)&0xFF)/255, 0.02, "the float draws outside the parent")
@@ -962,17 +1081,22 @@ func TestPanel_Release(t *testing.T) {
 		for _, tc := range dragCases {
 			t.Run(tc.name, func(t *testing.T) {
 				r := newDragRigIn(t, tc.parent)
+
 				var moves []rasm.MoveEvent
+
 				r.ctx.Tap = func(e rasm.Event) {
 					if m, ok := e.(rasm.MoveEvent); ok {
 						moves = append(moves, m)
 					}
 				}
+
 				panels := [2]*Panel{r.a, r.b}
 				dragged, sibling := panels[tc.from], panels[tc.to]
 				r.press(t, dragged)
+
 				to := r.cross(sibling, tc.from)
 				r.ctx.Motion(to.X, to.Y, 0)
+
 				st := panelDragState(dragged)
 
 				require.NotNil(t, st)
@@ -989,10 +1113,12 @@ func TestPanel_Release(t *testing.T) {
 				require.Nil(t, panelDragState(dragged))
 				require.Nil(t, r.ctx.Overlay.Node)
 				require.Nil(t, r.ctx.Grab)
+
 				dx, dy := panelDragOffset(dragged)
 				require.Zero(t, dx+dy, "the panel sits at its committed slot")
 
 				r.ctx.Layout()
+
 				if r.horizontal {
 					require.GreaterOrEqual(t, r.a.X, r.b.X+r.b.W)
 				} else {
@@ -1004,7 +1130,9 @@ func TestPanel_Release(t *testing.T) {
 
 	t.Run("PanelDragPressReleaseKeepsOrder", func(t *testing.T) {
 		r := newDragRig(t)
+
 		var moves int
+
 		r.ctx.Tap = func(e rasm.Event) {
 			if _, ok := e.(rasm.MoveEvent); ok {
 				moves++
@@ -1032,13 +1160,16 @@ func TestPanel_Cancel(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newDragRig(t)
+
 			var moves int
+
 			r.ctx.Tap = func(e rasm.Event) {
 				if _, ok := e.(rasm.MoveEvent); ok {
 					moves++
 				}
 			}
 			r.press(t, r.a)
+
 			y := r.b.Y + r.b.H/2 + 2
 			r.ctx.Motion(r.gripX, y, 0)
 
@@ -1062,6 +1193,7 @@ func newParent(name string) *rasm.Base {
 	case "column":
 		return column.New(column.Opt{}).BaseWidget()
 	}
+
 	panic("newParent: unknown " + name)
 }
 

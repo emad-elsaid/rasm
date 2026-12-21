@@ -20,17 +20,23 @@ type Normal struct {
 func New(label string, value [3]float64, o Opt) *Normal {
 	n := &Normal{}
 	rasm.InitBase(n, &n.LabelText, &n.ColorField)
+
 	n.HeightUnits = 4
 	o.Apply(n)
+
 	if label != "" {
 		n.SetLabel(label)
 	}
+
 	if o.Size != nil {
 		n.SetHeight(float32(*o.Size))
 	}
+
 	n.store(value)
+
 	if o.OnChange != nil {
 		cb := o.OnChange
+
 		rasm.On(n, rasm.Handlers{Change: func(rasm.Widget) { cb(n.direction()) }})
 	}
 
@@ -77,10 +83,12 @@ func normalAim(n *Normal, e *rasm.InputEvent) int {
 	nx := (float32(e.X) - cx) / r
 	ny := -(float32(e.Y) - cy) / r
 	d := float32(math.Hypot(float64(nx), float64(ny)))
+
 	if d > 1 {
 		nx /= d
 		ny /= d
 	}
+
 	n.Color = [4]float32{nx, ny, float32(math.Sqrt(float64(max(0, 1-nx*nx-ny*ny)))), 1}
 	n.Invalidate()
 	rasm.Emit(n, rasm.EvChange, nil, 0, 0)
@@ -93,14 +101,18 @@ func (n *Normal) Draw(rd *rasm.Renderer) {
 	cx, cy, r := normalGeom(n)
 	rim := [4]float32{0.1, 0.1, 0.1, 1}
 	rd.R.Circle(cx, cy, r+1.5, 0, rim)
+
 	base := [4]float32{0.75, 0.75, 0.75, 1}
 	dis := [4]float32{0.4, 0.4, 0.4, 1}
 	light := [3]float32{n.Color[0], n.Color[1], n.Color[2]}
 	shade := base
+
 	if !n.Enabled() {
 		shade = dis
 	}
+
 	rd.R.Sphere(cx, cy, r, light, shade)
+
 	hover := rd.Tween("rim", float32(rasm.Btoi(n.Hovered())), rd.Theme.Motion.Hover)
 	if hover > 0 {
 		c := rasm.RGBAAlpha(rd.Theme.Text, 0.4*hover)
@@ -111,9 +123,11 @@ func (n *Normal) Draw(rd *rasm.Renderer) {
 func (n *Normal) store(value [3]float64) {
 	x, y, z := value[0], value[1], value[2]
 	l := math.Sqrt(x*x + y*y + z*z)
+
 	if l == 0 {
 		l = 1
 	}
+
 	n.SetColor([4]float32{
 		float32(x / l), float32(y / l), float32(z / l), 1,
 	})
@@ -139,7 +153,9 @@ func SetNormalBallValue(n *Normal, value [3]float64) {
 	if n == nil {
 		return
 	}
+
 	n.store(value)
+
 	if h := rasm.Callbacks(n); h.Change != nil {
 		h.Change(n)
 	}

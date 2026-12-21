@@ -41,10 +41,12 @@ func makeAssets(dir string) (mediaAssets, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return mediaAssets{}, err
 	}
+
 	own, err := os.MkdirTemp(dir, "assets-")
 	if err != nil {
 		return mediaAssets{}, err
 	}
+
 	a := mediaAssets{
 		gradient: filepath.Join(own, "gradient.png"),
 		checker:  filepath.Join(own, "checker.png"),
@@ -59,12 +61,15 @@ func makeAssets(dir string) (mediaAssets, error) {
 	if err := writePNG(a.gradient, gradientImage(480, 120)); err != nil {
 		return fail(err)
 	}
+
 	if err := writePNG(a.checker, checkerImage(180, 100)); err != nil {
 		return fail(err)
 	}
+
 	if err := gifWriter(a.anim); err != nil {
 		return fail(err)
 	}
+
 	a.video, err = videoclip.Files.ReadFile("sample.mp4")
 	if err != nil {
 		return fail(err)
@@ -102,6 +107,7 @@ func checkerImage(w, h int) *image.RGBA {
 			if (x/18+y/18)%2 == 0 {
 				c = color.RGBA{90, 130, 200, 255}
 			}
+
 			img.SetRGBA(x, y, c)
 		}
 	}
@@ -114,6 +120,7 @@ func writeGIF(path string) error {
 	if err != nil {
 		return err
 	}
+
 	if err := encodeGIF(f); err != nil {
 		_ = f.Close()
 
@@ -125,11 +132,13 @@ func writeGIF(path string) error {
 
 func encodeGIF(wr io.Writer) error {
 	const w, h, frames = 320, 120, 18
+
 	delays := make([]int, frames)
 
 	out := make([]*image.Paletted, frames)
 	for f := range frames {
 		delays[f] = 7
+
 		pal := color.Palette(palette.Plan9)
 		frame := image.NewPaletted(image.Rect(0, 0, w, h), pal)
 		t := float64(f) / float64(frames)
@@ -141,11 +150,14 @@ func encodeGIF(wr io.Writer) error {
 				dx, dy := float64(x)-cx, float64(y)-cy
 				if dx*dx+dy*dy < 28*28 {
 					frame.SetColorIndex(x, y, uint8(pal.Index(color.RGBA{255, 190, 80, 255})))
+
 					continue
 				}
+
 				frame.SetColorIndex(x, y, uint8(pal.Index(color.RGBA{18, 22, 34, 255})))
 			}
 		}
+
 		out[f] = frame
 	}
 
@@ -156,6 +168,7 @@ func clamp01(v float64) float64 {
 	if v < 0 {
 		return 0
 	}
+
 	if v > 1 {
 		return 1
 	}

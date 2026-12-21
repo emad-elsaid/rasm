@@ -338,6 +338,7 @@ func eventText(n *Base, index int) string {
 	if n == nil {
 		return ""
 	}
+
 	if c, ok := n.Widget.(RowTextProvider); ok {
 		return c.RowText(index)
 	}
@@ -363,9 +364,11 @@ func splitRaw(ref any) (string, string) {
 func rawParts(ref any) (mods, second int) {
 	s, _ := ref.(string)
 	f := strings.Fields(s)
+
 	if len(f) > 0 {
 		mods, _ = strconv.Atoi(f[0])
 	}
+
 	if len(f) > 1 {
 		second, _ = strconv.Atoi(f[1])
 	}

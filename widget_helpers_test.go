@@ -29,12 +29,14 @@ func TestFindWidget(t *testing.T) {
 	deep := rasm.InitBase(&findWidget{name: "label"})
 	column := rasm.InitBase(&findWidget{name: "column"})
 	column.Add(deep)
+
 	root := rasm.InitBase(&findWidget{name: "column"})
 	root.Add(label)
 	root.Add(column)
 
 	isLabel := func(n *rasm.Base) bool { return n.Meta.Name == "label" }
 	isMissing := func(n *rasm.Base) bool { return n.Meta.Name == "missing" }
+
 	require.Nil(t, rasm.FindWidget(nil, isLabel))
 	require.Nil(t, rasm.FindWidget(label, isLabel), "the root itself is excluded")
 	require.Same(t, label, rasm.FindWidget(root, isLabel))

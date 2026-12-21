@@ -202,6 +202,7 @@ func (screen *Screen) Arrange(rd *rasm.Renderer) {
 	if len(screen.Kids) == 0 || screen.W < 2 || screen.H < 2 {
 		return
 	}
+
 	rect := screen.windowRect()
 	screen.ensureVerts(rd)
 	screen.scaleVertices(&rect)
@@ -209,12 +210,16 @@ func (screen *Screen) Arrange(rd *rasm.Renderer) {
 	for _, area := range screen.areas {
 		if !area.Visible() {
 			rasm.Arrange(area, screen.X, screen.Y, 0, 0, rd)
+
 			continue
 		}
+
 		area.calcTotalRect(screen, &rect)
+
 		r := spaceToWindow(rasm.NodeRect(screen), &area.totrct)
 		rasm.Arrange(area, r.Xmin, r.Ymin, r.W(), r.H(), rd)
 	}
+
 	if screen.Transparent() {
 		// The host lays the region contents out: tell it when something moved.
 		sig := uint64(1469598103934665603)
@@ -232,6 +237,7 @@ func (screen *Screen) Arrange(rd *rasm.Renderer) {
 				}
 			}
 		}
+
 		if sig != screen.geomSig {
 			screen.geomSig = sig
 			rasm.Emit(screen, rasm.EvConfigure, nil, float64(screen.W), float64(screen.H))
@@ -244,6 +250,7 @@ func (screen *Screen) DrawTree(rd *rasm.Renderer) {
 	if !screen.Visible() {
 		return
 	}
+
 	r := rasm.R(screen.X-3, screen.Y-3, screen.W+6, screen.H+6)
 	if !rd.ClipVisible(r) {
 		return
@@ -252,25 +259,30 @@ func (screen *Screen) DrawTree(rd *rasm.Renderer) {
 	for _, k := range screen.areas {
 		rasm.DrawTree(k, rd)
 	}
+
 	rd.ClipPush(screen.X, screen.Y, screen.W, screen.H)
 	screen.drawEdges(rd)
+
 	if screen.op == opMove || screen.Anim > 0 {
 		// Fade in and out quadratically.
 		t := screen.Anim
 		factor := 1 - (1-t)*(1-t)
+
 		if screen.op == opMove {
 			factor = t * t
 		}
+
 		screen.drawMoveHighlight(rd, screen.fadeAxis, factor)
 	}
+
 	sa1, sa2 := screen.jd.sa1, screen.jd.sa2
 
 	switch {
 	case screen.op == opJoin && sa1 != nil && sa1 == sa2 && screen.jd.splitFac > 0:
-
 		screen.drawSplitPreview(rd, sa1, screen.jd.splitDir, screen.jd.splitFac)
 	case screen.op == opJoin && sa1 != nil && sa2 != nil && sa1 != sa2:
 		screen.drawJoinHighlight(rd, sa1, sa2, screen.jd.dir)
+
 		if screen.jd.dir == dirNone {
 			screen.drawDockPreview(rd, sa1, sa2, screen.jd.dockTarget, screen.jd.factor)
 		}
@@ -278,6 +290,7 @@ func (screen *Screen) DrawTree(rd *rasm.Renderer) {
 	case screen.op == opSplit && sa1 != nil && screen.jd.splitFac > 0:
 		screen.drawSplitPreview(rd, sa1, screen.jd.splitDir, screen.jd.splitFac)
 	}
+
 	rd.ClipPop()
 }
 
@@ -288,6 +301,7 @@ func (screen *Screen) Hit(x, y int) *rasm.Base {
 		if !area.Visible() {
 			continue
 		}
+
 		if az := area.actionZoneAt(sx, sy); az != nil {
 			// Favor action zones over the edge zone.
 			if az.Type == azoneArea {
@@ -297,6 +311,7 @@ func (screen *Screen) Hit(x, y int) *rasm.Base {
 			return &area.Base
 		}
 	}
+
 	if screen.state == ScreenNormal {
 		rect := screen.windowRect()
 		if screen.activeEdge(&rect, sx, sy, int(borderPadding(rasm.RendererOf(screen)))) != nil {
@@ -318,6 +333,7 @@ func (screen *Screen) PointerMove(e *rasm.InputEvent) int {
 	// the area under the pointer gets the brighter outline
 	x, y := spaceFromWindow(rasm.NodeRect(screen), e.X, e.Y)
 	area := screen.areaAt(x, y)
+
 	if area != screen.active {
 		screen.active = area
 		rasm.Invalidate(screen)
@@ -354,24 +370,30 @@ func (screen *Screen) Detach(child *rasm.Base) {
 	if area == nil {
 		return
 	}
+
 	if area.closing || area.v1 == nil {
 		return // the screen is closing it, or never placed it
 	}
+
 	nested := screen.closing() // from a close handler: that close cleans up
+
 	area.closing = true
 
 	for _, other := range screen.areas {
 		if other.full != 0 {
 			screen.stateApply(other, other.full)
+
 			break
 		}
 	}
+
 	if len(screen.Kids) == 1 {
 		screen.freeGeometry() // the last one: the screen starts over
 	} else if screen.closeArea(area, nil) && !nested {
 		screen.removeUnusedEdges()
 		screen.removeUnusedVertices()
 	}
+
 	area.closing = false // closed: its unlink comes next
 }
 
@@ -381,10 +403,13 @@ func (screen *Screen) Detached(child *rasm.Base) {
 	if area == nil {
 		return
 	}
+
 	byHost := area.v1 != nil && !area.closing
+
 	area.v1, area.v2, area.v3, area.v4 = nil, nil, nil, nil
 	area.full = 0
 	area.newPending = false
+
 	if byHost && !screen.closing() {
 		screen.changed()
 	}
@@ -393,6 +418,7 @@ func (screen *Screen) Detached(child *rasm.Base) {
 // SetTransparent lets the host draw the screen contents.
 func (screen *Screen) SetTransparent(on bool) {
 	rasm.Stale(screen)
+
 	screen.hostContent = on
 	rasm.Invalidate(screen)
 }
@@ -405,6 +431,7 @@ func (screen *Screen) Transparent() bool {
 // SetResizeOnly restricts screen editing to dragging edges.
 func (screen *Screen) SetResizeOnly(on bool) {
 	rasm.Stale(screen)
+
 	screen.resizeOnly = on
 	screen.changed()
 }
@@ -457,11 +484,13 @@ func (screen *Screen) ensureVerts(rd *rasm.Renderer) {
 	if len(screen.verts) != 0 || len(screen.Kids) == 0 {
 		return
 	}
+
 	// Before the first layout the screen has no size yet: its natural one.
 	w, h := screen.W, screen.H
 	if w < 2 || h < 2 {
 		w, h = rasm.Natural(screen, rd)
 	}
+
 	rect := rasm.Rect{Xmin: 0, Xmax: w, Ymin: 0, Ymax: h}
 	screen.firstArea(&rect)
 }
@@ -506,6 +535,7 @@ type Area struct {
 // InitArea assigns a stable identity and the initial editor.
 func InitArea(a *Area, editor string) {
 	areaNextID++
+
 	a.id = areaNextID
 	a.editor = editor
 }
@@ -523,18 +553,20 @@ func (area *Area) Measure(rd *rasm.Renderer) (int, int) {
 	for _, c := range area.Kids {
 		r := regionOf(c)
 		cw, ch := rasm.Natural(c, rd)
+
 		if r == nil {
 			w = max(w, cw)
 			h = max(h, ch)
+
 			continue
 		}
+
 		if regionIsHidden(r) || r.Overlap || r.Alignment == RgnAlignFloat {
 			continue
 		}
 
 		switch {
 		case r.Alignment == RgnAlignLeft || r.Alignment == RgnAlignRight:
-
 			if r.SizeX > 1 {
 				sideW += int(float32(r.SizeX) * rd.Scale())
 			} else {
@@ -555,19 +587,25 @@ func (area *Area) Arrange(rd *rasm.Renderer) {
 	if len(area.pendingRegions) > 0 {
 		area.restoreRegions() // the host has had its chance to create them
 	}
+
 	screen := area.screen()
+
 	var rect rasm.Rect
+
 	if screen != nil {
 		rect = screen.windowRect()
 	}
+
 	if area.W <= 0 || area.H <= 0 {
 		for _, c := range area.Kids {
 			rasm.Arrange(c, area.X, area.Y, 0, 0, rd)
 		}
+
 		area.azones = area.azones[:0]
 
 		return
 	}
+
 	if screen != nil {
 		area.updateRegionSizes(rd, screen, &rect)
 	} else {
@@ -580,18 +618,23 @@ func (area *Area) DrawTree(rd *rasm.Renderer) {
 	if !area.Visible() || area.W <= 0 || area.H <= 0 {
 		return
 	}
+
 	r := rasm.R(area.X-3, area.Y-3, area.W+6, area.H+6)
 	if !rd.ClipVisible(r) {
 		return
 	}
+
 	space := area.space()
 	rd.ClipPush(area.X, area.Y, area.W, area.H)
 	area.drawRegionBackgrounds(rd)
+
 	// the main region first, regions over it (overlapping ones float above)
 	var lifted *rasm.Base
+
 	if rd.Ctx != nil {
 		lifted = rd.Ctx.Overlay.Node
 	}
+
 	var deferred *rasm.Base
 
 	for pass := range 2 {
@@ -599,19 +642,25 @@ func (area *Area) DrawTree(rd *rasm.Renderer) {
 			if (regionOf(c) != nil) == (pass == 1) {
 				if lifted != nil && lifted.IsWithin(c) {
 					deferred = c // a dragged panel goes above every region
+
 					continue
 				}
+
 				rasm.DrawTree(c, rd)
 			}
 		}
 	}
+
 	if deferred != nil {
 		rasm.DrawTree(deferred, rd)
 	}
+
 	area.drawActionZones(rd, space)
+
 	if area.rmd.active {
 		screenDrawRegionScaleHighlight(rd, space, rgnOf(area.rmd.region))
 	}
+
 	rd.ClipPop()
 }
 
@@ -621,17 +670,20 @@ func (area *Area) Hit(x, y int) *rasm.Base {
 	if area.actionZoneAt(sx, sy) != nil {
 		return &area.Base
 	}
+
 	// regions over the main region first
 	for pass := 1; pass >= 0; pass-- {
 		for _, c := range slices.Backward(area.Kids) {
 			if (regionOf(c) != nil) != (pass == 1) {
 				continue
 			}
+
 			if f := rasm.Hit(c, x, y); f != nil {
 				return f
 			}
 		}
 	}
+
 	// Empty header space accepts right-clicks unless the host draws the region contents.
 	screen := area.screen()
 	if screen != nil && screen.Transparent() {
@@ -656,6 +708,7 @@ func (area *Area) SetEditor(editor string) {
 	}
 
 	rasm.Stale(area)
+
 	area.editor = editor
 }
 
@@ -676,16 +729,20 @@ func (area *Area) DisplayText() string {
 // SetFullMode switches an attached area to ScreenNormal, ScreenMaximized or ScreenFull.
 func (area *Area) SetFullMode(state int) bool {
 	rasm.Stale(area)
+
 	screen := area.screen()
 	if screen == nil || state < ScreenNormal || state > ScreenFull {
 		return false
 	}
+
 	if area.full == state {
 		return true
 	}
+
 	if area.full != ScreenNormal {
 		screen.stateToggle(area, area.full)
 	}
+
 	if state != ScreenNormal && area.full != state {
 		screen.stateToggle(area, state)
 	}
@@ -731,6 +788,7 @@ func regionProps(n *rasm.Base) *Region {
 	if n == nil {
 		return nil
 	}
+
 	if rgnOf(n) != nil {
 		if rgnOf(n).Type == RgnWindow {
 			return nil
@@ -738,6 +796,7 @@ func regionProps(n *rasm.Base) *Region {
 
 		return rgnOf(n)
 	}
+
 	if rasm.Is[*areaheader.Areaheader](n) || rasm.Is[*sidebar.Sidebar](n) {
 		return regionEnsure(n)
 	}
@@ -800,7 +859,9 @@ func (area *Area) editableScreen(rd *rasm.Renderer) *Screen {
 	if screen == nil {
 		return nil
 	}
+
 	screen.ensureVerts(rd) // operations before the first layout
+
 	if area.v1 != nil && !area.closing {
 		return screen
 	}
@@ -812,6 +873,7 @@ func (screen *Screen) finishEdit() {
 	if screen.closing() {
 		return // an edit from a close handler: the close cleans up
 	}
+
 	screen.removeDuplicateEdges()
 	screen.removeUnusedEdges()
 	screen.removeUnusedVertices()
@@ -822,15 +884,19 @@ func (area *Area) split(axis int, factor float32) *Area {
 	rd := rasm.RendererOf(area)
 	screen := area.editableScreen(rd)
 	validAxis := axis == AxisH || axis == AxisV
+
 	if screen == nil || !validAxis || !(factor > 0 && factor < 1) {
 		return nil
 	}
+
 	newa := screen.splitArea(area, axis, factor)
 	if newa == nil {
 		return nil
 	}
+
 	// The creation handler may close the area, so look it up by its permanent ID.
 	id := newa.id
+
 	screen.finishEdit()
 
 	for _, c := range screen.areas {
@@ -846,13 +912,16 @@ func (area *Area) split(axis int, factor float32) *Area {
 func AreaJoin(keep, gone *Area) bool {
 	rd := rasm.RendererOf(keep)
 	screen := keep.editableScreen(rd)
+
 	if screen == nil || gone.editableScreen(rd) != screen || keep == gone ||
 		keep.orientationTo(gone) == dirNone {
 		return false
 	}
+
 	if !screen.joinAreas(keep, gone) {
 		return false
 	}
+
 	screen.finishEdit()
 
 	return true
@@ -862,15 +931,19 @@ func AreaJoin(keep, gone *Area) bool {
 func AreaDock(area, target *Area, where int, factor float32) bool {
 	rd := rasm.RendererOf(area)
 	screen := area.editableScreen(rd)
+
 	if screen == nil || target.editableScreen(rd) != screen || area == target {
 		return false
 	}
+
 	if where < DockLeft || where > DockCenter || !(factor > 0 && factor < 1) {
 		return false
 	}
+
 	if !screen.areaDockingApply(area, target, where, factor) {
 		return false
 	}
+
 	screen.finishEdit()
 
 	return true
@@ -880,9 +953,11 @@ func AreaDock(area, target *Area, where int, factor float32) bool {
 func AreaSwap(a, b *Area) bool {
 	rd := rasm.RendererOf(a)
 	screen := a.editableScreen(rd)
+
 	if screen == nil || b.editableScreen(rd) != screen || a == b {
 		return false
 	}
+
 	screen.swapAreas(a, b)
 	screen.changed()
 
@@ -893,9 +968,11 @@ func AreaSwap(a, b *Area) bool {
 func AreaClose(area *Area) bool {
 	rd := rasm.RendererOf(area)
 	screen := area.editableScreen(rd)
+
 	if screen == nil || !screen.closeArea(area, nil) {
 		return false
 	}
+
 	screen.finishEdit()
 
 	return true
@@ -905,10 +982,12 @@ func AreaClose(area *Area) bool {
 func RegionSetName(w rasm.Widget, v string) bool {
 	n := rasm.BaseOf(w)
 	rasm.Stale(n)
+
 	typ := regionTypeFromName(v)
 	if n == nil || typ < 0 {
 		return false
 	}
+
 	area := AreaOf(n.Parent)
 	if area != nil && typ != RgnWindow {
 		other := area.region(typ)
@@ -916,11 +995,13 @@ func RegionSetName(w rasm.Widget, v string) bool {
 			return false // one region of each type
 		}
 	}
+
 	r := regionEnsure(n)
 	if r.Type != typ {
 		r.Type = typ
 		r.Alignment = regionTypeInfo(typ).Alignment
 	}
+
 	regionPropsChanged(n)
 
 	return true

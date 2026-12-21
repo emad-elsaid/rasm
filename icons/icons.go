@@ -43,6 +43,7 @@ func (icon *Icon) Tint() *[4]float32 {
 	if icon == nil || icon.kind <= 0 {
 		return nil
 	}
+
 	c := svgTints[icon.kind]
 
 	return &c
@@ -73,10 +74,13 @@ func rasterizeSVG(icon *Icon, size int) *image.RGBA {
 	if longest := max(vbW, vbH); longest > 1800 || longest < 100 {
 		grid = longest
 	}
+
 	sc := float32(size) / grid
 	w := max(1, int(math.Ceil(float64(vbW*sc))))
 	h := max(1, int(math.Ceil(float64(vbH*sc))))
+
 	sc = float32(w) / vbW
+
 	target := rasterx.Identity.Scale(float64(w)/icon.width, float64(vbH*sc)/icon.height)
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	scanner := rasterx.NewScannerGV(w, h, img, img.Bounds())
@@ -91,24 +95,34 @@ func (icon *Icon) SVGBitmapWithBorder(size int, c [4]float32, border uint8) *gpu
 	if !icon.IsSVG() {
 		return nil
 	}
+
 	size = max(1, size)
+
 	colored := icon.kind < 0
+
 	var rgb uint32
+
 	if !colored {
 		rgb = uint32(c[0]*255+0.5)<<16 | uint32(c[1]*255+0.5)<<8 | uint32(c[2]*255+0.5)
 	}
+
 	key := cacheKey{icon, size, rgb | uint32(border)<<24}
+
 	svgMu.Lock()
+
 	if p, ok := svgCache[key]; ok {
 		svgMu.Unlock()
 
 		return p
 	}
+
 	svgMu.Unlock()
+
 	img := rasterizeSVG(icon, size)
 	if img == nil {
 		return nil
 	}
+
 	w, h := img.Bounds().Dx(), img.Bounds().Dy()
 	pix := make([]uint32, w*h)
 	cr, cg, cb := rgb>>16, (rgb>>8)&0xFF, rgb&0xFF
@@ -117,27 +131,38 @@ func (icon *Icon) SVGBitmapWithBorder(size int, c [4]float32, border uint8) *gpu
 		r, g, b, a := img.Pix[i*4], img.Pix[i*4+1], img.Pix[i*4+2], img.Pix[i*4+3]
 		if colored {
 			pix[i] = uint32(a)<<24 | uint32(r)<<16 | uint32(g)<<8 | uint32(b)
+
 			continue
 		}
-		// Multiply grayscale coverage by alpha before applying the tint.
-		var sr, sg, sb int
-		if a != 0 {
-			sr = min(255, (int(r)*255+int(a)/2)/int(a))
-			sg = min(255, (int(g)*255+int(a)/2)/int(a))
-			sb = min(255, (int(b)*255+int(a)/2)/int(a))
-		}
-		gray := 0.2126*float32(sr) + 0.7152*float32(sg) + 0.0722*float32(sb)
-		aa := min(uint32(gray*float32(a)/255+0.5), 255)
+
+		aa := tintCoverage(r, g, b, a)
+
 		pix[i] = aa<<24 | ((cr*aa+127)/255)<<16 | ((cg*aa+127)/255)<<8 | ((cb*aa)+127)/255
 	}
 
 	if border != 0 && !colored {
 		pix = outlineSVG(pix, w, h, border)
+
 		w += 2
 		h += 2
 	}
 
 	return cacheSVG(key, &gpu.Pixmap{PX: pix, W: w, H: h, Format: gpu.PixmapARGB})
+}
+
+func tintCoverage(r, g, b, a uint8) uint32 {
+	// Multiply grayscale coverage by alpha before applying the tint.
+	var sr, sg, sb int
+
+	if a != 0 {
+		sr = min(255, (int(r)*255+int(a)/2)/int(a))
+		sg = min(255, (int(g)*255+int(a)/2)/int(a))
+		sb = min(255, (int(b)*255+int(a)/2)/int(a))
+	}
+
+	gray := 0.2126*float32(sr) + 0.7152*float32(sg) + 0.0722*float32(sb)
+
+	return min(uint32(gray*float32(a)/255+0.5), 255)
 }
 
 func outlineSVG(src []uint32, w, h int, opacity uint8) []uint32 {
@@ -156,6 +181,7 @@ func outlineSVG(src []uint32, w, h int, opacity uint8) []uint32 {
 	for i, pixel := range src {
 		center := (i/w+1)*stride + i%w + 1
 		behind := (dst[center] >> 24) * (255 - pixel>>24) / 255
+
 		dst[center] = pixel + behind<<24
 	}
 
@@ -164,14 +190,17 @@ func outlineSVG(src []uint32, w, h int, opacity uint8) []uint32 {
 
 func cacheSVG(key cacheKey, p *gpu.Pixmap) *gpu.Pixmap {
 	svgMu.Lock()
+
 	if old, ok := svgCache[key]; ok {
 		svgMu.Unlock()
 
 		return old
 	}
+
 	if len(svgCache) >= svgCacheMax*3/4 {
 		svgCache = make(map[cacheKey]*gpu.Pixmap)
 	}
+
 	svgCache[key] = p
 	svgMu.Unlock()
 

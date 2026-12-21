@@ -63,8 +63,11 @@ func (ctx *Context) SetAnimationClock(now func() time.Duration) {
 	if ctx == nil {
 		return
 	}
+
 	oldNow := ctx.animationNow()
+
 	ctx.clock = now
+
 	newNow := ctx.animationNow()
 
 	delta := newNow - oldNow
@@ -73,6 +76,7 @@ func (ctx *Context) SetAnimationClock(now func() time.Duration) {
 	for i := range ctx.AnimStart {
 		ctx.AnimStart[i] += delta
 	}
+
 	ctx.AnimT += delta
 }
 
@@ -100,6 +104,7 @@ func animTarget(n *Base) float32 {
 	if c, ok := n.Widget.(Animator); ok {
 		return c.AnimTarget()
 	}
+
 	if collapsed(n) {
 		return 0
 	}
@@ -111,9 +116,11 @@ func animTarget(n *Base) float32 {
 func (ctx *Context) AnimBegin(widget Widget) {
 	n := BaseOf(widget)
 	a, ok := n.owner().(transitioning)
+
 	if !ok {
 		return
 	}
+
 	progress := a.progress()
 	if ctx == nil || !motionEnabled() {
 		*progress = animTarget(n)
@@ -131,9 +138,11 @@ func (ctx *Context) AnimBegin(widget Widget) {
 			return
 		}
 	}
+
 	if len(ctx.Anim) == 0 {
 		ctx.AnimT = now
 	}
+
 	ctx.Anim = append(ctx.Anim, n)
 	ctx.AnimStart = append(ctx.AnimStart, now)
 	ctx.AnimFrom = append(ctx.AnimFrom, *progress)
@@ -148,6 +157,7 @@ func (ctx *Context) animStep() {
 		ctx.add(ctx, bounds)
 		delete(ctx.painting, n)
 	}
+
 	if len(ctx.Anim) == 0 {
 		return
 	}
@@ -158,18 +168,23 @@ func (ctx *Context) animStep() {
 		progress := n.Widget.(transitioning).progress()
 		target := animTarget(n)
 		fac := transitionFraction(ctx.ThemeSnapshot().Motion.Expansion, now-ctx.AnimStart[i])
+
 		if duration := n.Meta.AnimTime; duration > 0 {
 			fac = ClampF(float32(now-ctx.AnimStart[i])/float32(duration), 0, 1)
 		}
+
 		if fac >= 1 || !motionEnabled() {
 			*progress = target
 		} else {
 			*progress = ctx.AnimFrom[i] + (target-ctx.AnimFrom[i])*fac
 		}
+
 		n.Stale()     // its size follows `anim`
 		Invalidate(n) // its pixels follow it, even when its rect stays
+
 		if *progress == target {
 			last := len(ctx.Anim) - 1
+
 			ctx.Anim[i] = ctx.Anim[last]
 			ctx.AnimStart[i] = ctx.AnimStart[last]
 			ctx.AnimFrom[i] = ctx.AnimFrom[last]
@@ -179,6 +194,7 @@ func (ctx *Context) animStep() {
 			ctx.AnimFrom = ctx.AnimFrom[:last]
 		}
 	}
+
 	ctx.LayoutDirty = true
 }
 
@@ -200,6 +216,7 @@ func (n *Base) AnimationPlayer() *anim.Player {
 	if ctx := n.Ctx(); ctx != nil && ctx.Playback != nil {
 		return ctx.Playback
 	}
+
 	if n.detached == nil {
 		n.detached = anim.NewPlayer()
 	}
@@ -211,6 +228,7 @@ func (ctx *Context) mountMotions(n *Base) {
 	n.visuals = nil
 	if n.detached != nil && ctx.Playback != nil {
 		ctx.Playback.Adopt(n.detached)
+
 		n.detached = nil
 	}
 
@@ -223,6 +241,7 @@ func (ctx *Context) stopTreeMotions(n *Base) {
 	if ctx.Playback == nil {
 		return
 	}
+
 	ctx.Playback.KillTarget(n, -1)
 
 	for _, child := range n.Kids {
@@ -236,6 +255,7 @@ func EvalNumber(expr string) (float64, bool) {
 	if err != nil {
 		return 0, false
 	}
+
 	v, status := e.Eval(nil)
 	if status != core.EvalSuccess || math.IsInf(v, 0) || math.IsNaN(v) {
 		return 0, false

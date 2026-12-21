@@ -21,12 +21,15 @@ func New(label, value string, o Opt) *Text {
 	w := &Text{}
 	rasm.InitBase(w, &w.LabelText, &w.LeadingIcon, &w.TextInput, &w.FieldStyle)
 	textfield.Configure(&w.Field, label, value, textfield.Options(o))
+
 	if o.Placeholder != "" {
 		w.SetPlaceholder(o.Placeholder)
 	}
+
 	if o.Icon != nil {
 		w.SetIcon(o.Icon)
 	}
+
 	if o.Live {
 		w.SetLive(true)
 	}
@@ -51,6 +54,7 @@ func (w *Text) Press(e *rasm.InputEvent) int {
 	if w.Edit == nil {
 		rasm.BeginEdit(w, w.Text, false)
 	}
+
 	rd := rasm.RendererOf(w)
 	rd.TeClick(w.Edit, w.textX(rd, e), rasm.EvShift(e))
 	w.Invalidate()
@@ -63,6 +67,7 @@ func (w *Text) Dbl(e *rasm.InputEvent) int {
 	if w.Edit == nil {
 		return w.Press(e)
 	}
+
 	rd := rasm.RendererOf(w)
 	rasm.TeSelectWord(w.Edit, rd.TeIndexAt(w.Edit, w.textX(rd, e)))
 	w.Invalidate()
@@ -90,42 +95,56 @@ func (w *Text) Key(e *rasm.InputEvent) int {
 
 		return 0
 	}
+
 	te := w.Edit
 	before := te.Text
 	ctx := w.Ctx()
 	res := rasm.TeKey(te, ctx, e.Text, e.Keysym, e.Mods)
+
 	if w.Live && res == rasm.TEChanged && before != te.Text {
 		w.FromText(te.Text)
 	}
+
 	if res == rasm.TENext || res == rasm.TEPrev {
 		if ctx != nil {
 			ctx.Focus = nil
+
 			w.FinishEdit(true)
+
 			w.Edit = nil
+
 			dir := -1
+
 			if res == rasm.TENext {
 				dir = 1
 			}
+
 			rasm.EditNext(w, dir)
 		}
+
 		w.Invalidate()
 
 		return 1
 	}
+
 	if res == rasm.TEConfirm && w.EventsEnabled() {
 		rasm.Emit(w, rasm.EvSubmit, nil, 0, 0)
 	}
+
 	if res == rasm.TEConfirm || res == rasm.TECancel {
 		// end the edit and release focus
 		if ctx != nil {
 			ctx.Focus = nil
+
 			if res == rasm.TEConfirm {
 				w.FinishEdit(true)
 			}
+
 			// cancel: live fields already applied the text
 			w.Edit = nil
 		}
 	}
+
 	w.Invalidate()
 
 	return 1
@@ -156,36 +175,48 @@ func (w *Text) Draw(rd *rasm.Renderer) {
 	inset := w.inset(rd)
 	editing := w.Edit != nil
 	st := rasm.StateOf(w)
+
 	if editing {
 		st = rasm.STSelect | rasm.STTextInput
 	}
+
 	colors := rd.WidgetState(&rd.Theme.Textfield, st)
 	rd.WidgetTextbut(&colors, r, st, w.Corners)
+
 	if w.Icon != nil {
 		ic := colors.Text
+
 		ic[3] = uint8(float32(ic[3]) * 0.7)
 		rd.Icon(w.Icon, float32(r.Xmin)+0.2*float32(rd.Unit())+float32(rd.IconSize())*0.5,
 			float32(r.Ymin)+float32(r.H())*0.5, &ic, 1.0, 0)
 	}
+
 	tr := r
+
 	tr.Xmin += inset
+
 	if editing {
 		rd.TeDraw(w.Edit, &tr, colors.Text)
 
 		return
 	}
+
 	shown := w.Text
 	tc := colors.Text
+
 	if shown == "" {
 		shown = w.Placeholder
 		tc[3] = uint8(float32(tc[3]) * 0.65)
 	}
+
 	if w.Mask != 0 && w.Text != "" {
 		shown = rasm.MaskText(w.Text, len(w.Text), nodeMaskString(w.Mask))
 	}
+
 	if w.Label != "" {
 		shown = w.Label + ": " + shown
 	}
+
 	rd.TextIn(tr, shown, tc, rasm.AlignLeft, false)
 }
 

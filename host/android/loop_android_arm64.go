@@ -55,11 +55,15 @@ func (w *Window) RunFor(d time.Duration) error {
 	if w.running || !w.IsOpen() {
 		return nil
 	}
+
 	w.running = true
+
 	defer func() {
 		w.running = false
 	}()
+
 	w.quit.Store(false)
+
 	if d > 0 {
 		defer w.After(d, w.Quit).Stop()
 	}
@@ -68,9 +72,11 @@ func (w *Window) RunFor(d time.Duration) error {
 		if err := w.tick(); err != nil {
 			return err
 		}
+
 		if w.quit.Load() || !w.IsOpen() {
 			break
 		}
+
 		fd := []unix.PollFd{{Fd: events[0], Events: unix.POLLIN}}
 		if _, err := unix.Poll(fd, w.timeout()); err != nil && err != unix.EINTR {
 			return err
@@ -85,6 +91,7 @@ func (w *Window) Pump() int {
 	if !w.running && w.IsOpen() {
 		w.ctx.ReportRenderError(w.tick())
 	}
+
 	if w.IsOpen() {
 		return 1
 	}
@@ -99,6 +106,7 @@ func (w *Window) timeout() int {
 		if t.fn == nil {
 			continue
 		}
+
 		ms := min(math.MaxInt32, max(0, int(time.Until(t.due)/time.Millisecond)+1))
 		if timeout < 0 || ms < timeout {
 			timeout = ms
@@ -110,10 +118,13 @@ func (w *Window) timeout() int {
 
 func (w *Window) tick() error {
 	var buf [4096]byte
+
 	n, err := unix.Read(int(events[0]), buf[:])
+
 	if err != nil && err != unix.EAGAIN && err != unix.EINTR {
 		return err
 	}
+
 	if err == nil && n == 0 {
 		return errors.New("android: event pipe closed")
 	}
@@ -122,9 +133,11 @@ func (w *Window) tick() error {
 		u := binary.LittleEndian.Uint64
 		w.dispatch(u(buf[i:]), u(buf[i+8:]), u(buf[i+16:]), u(buf[i+24:]))
 	}
+
 	if !w.IsOpen() {
 		return nil
 	}
+
 	if overflow.Load() && n == len(buf) {
 		if err := signal(events[1], make([]byte, 32)); err != nil {
 			return err
@@ -143,14 +156,17 @@ func (w *Window) tick() error {
 		if !w.IsOpen() {
 			return nil
 		}
+
 		if w.quit.Load() {
 			w.timers = append(w.timers, pending[i:]...)
 
 			return nil
 		}
+
 		if t.fn == nil {
 			continue
 		}
+
 		if time.Until(t.due) > 0 {
 			w.timers = append(w.timers, t)
 		} else {
@@ -167,6 +183,7 @@ func (w *Window) dispatch(kind, a, b, c uint64) {
 		return
 	case 1, 2, 4:
 		w.focus(kind == 1)
+
 		if kind == 4 {
 			w.content = image.Rectangle{}
 			w.insets = image.Rectangle{}
@@ -175,6 +192,7 @@ func (w *Window) dispatch(kind, a, b, c uint64) {
 		w.setExtent(a)
 	case 5:
 		w.cancelTouches()
+
 		w.screen = image.Rectangle{}
 		w.layout()
 	case 6:
@@ -191,6 +209,7 @@ func (w *Window) dispatch(kind, a, b, c uint64) {
 	case 12:
 		if a > 0 && a < 0xfffe {
 			w.ctx.SetScale(float32(a) / 160)
+
 			w.full = true
 		}
 	case 13:
@@ -209,6 +228,7 @@ func (w *Window) retrySurface() {
 	if w.retrying {
 		return
 	}
+
 	w.full = true
 	w.retrying = true
 	w.After(50*time.Millisecond, func() { w.retrying = false })
@@ -224,12 +244,15 @@ func (w *Window) focus(active bool) {
 	if w.active == active {
 		return
 	}
+
 	w.active = active
 	w.full = true
+
 	if !active {
 		w.cancelTouches()
 		w.stopKeyboard()
 	}
+
 	if w.cb.OnFocus != nil {
 		w.cb.OnFocus(w.cb.Data, w, active)
 	}
@@ -237,10 +260,13 @@ func (w *Window) focus(active bool) {
 
 func (w *Window) layout() {
 	safe := image.Rectangle{Min: w.insets.Min, Max: w.screen.Max.Sub(w.insets.Max)}
+
 	w.view = safe.Intersect(w.content)
+
 	if w.view.Empty() {
 		w.view = safe.Intersect(w.screen)
 	}
+
 	w.full = true
 }
 
@@ -248,15 +274,19 @@ func (w *Window) touch(a, b, c uint64) {
 	if !w.active || w.view.Empty() {
 		return
 	}
+
 	var phase int
+
 	id := uint32(a)
 
 	switch a >> 32 {
 	case 0, 5:
 		phase = rasm.TouchDown
+
 		w.contacts |= 1 << id
 	case 1, 6:
 		phase = rasm.TouchUp
+
 		w.contacts &^= 1 << id
 	case 2:
 		phase = rasm.TouchMove
@@ -267,6 +297,7 @@ func (w *Window) touch(a, b, c uint64) {
 	default:
 		return
 	}
+
 	x := math.Float32frombits(uint32(b)) - float32(w.view.Min.X)
 	y := math.Float32frombits(uint32(b>>32)) - float32(w.view.Min.Y)
 	w.ctx.Touch(int(id), phase, x, y, time.Duration(c), 0)
@@ -281,5 +312,6 @@ func (w *Window) cancelTouches() {
 			w.ctx.Touch(id, rasm.TouchCancel, 0, 0, 0, 0)
 		}
 	}
+
 	w.contacts = 0
 }

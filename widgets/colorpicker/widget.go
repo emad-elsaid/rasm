@@ -42,10 +42,12 @@ func New(swatch Source) *ColorPicker {
 	if rasm.BaseOf(swatch) == nil {
 		return nil
 	}
+
 	color := swatch.ColorValue()
 	p := &ColorPicker{swatch: swatch, alpha: color[3]}
 	rasm.InitBase(p)
 	p.place.Reset()
+
 	p.hsv[0], p.hsv[1], p.hsv[2] = pickerpart.RGBToHSV(color[0], color[1], color[2])
 	if swatch.SquarePicker() {
 		p.Square = hsvsquare.New(p)
@@ -58,6 +60,7 @@ func New(swatch Source) *ColorPicker {
 		p.Add(p.Circle)
 		p.Add(p.ValueStrip)
 	}
+
 	p.addFields()
 	p.sync()
 
@@ -87,9 +90,11 @@ func (p *ColorPicker) Measure(rd *rasm.Renderer) (int, int) {
 	uu := rd.Unit()
 	pad := 2 * rasm.IRound(0.2*float32(uu))
 	rows := 5
+
 	if p.swatch.AlphaEnabled() {
 		rows++
 	}
+
 	h := pickerAreaH(rd) + (rows+1)*uu
 	if p.Square != nil {
 		h += int(1.2 * float32(uu))
@@ -105,26 +110,35 @@ func (p *ColorPicker) Arrange(rd *rasm.Renderer) {
 	iw := p.W - 2*pad
 	y := p.Y + pad
 	ah := pickerAreaH(rd)
+
 	if p.Square != nil {
 		rasm.Arrange(p.Square, p.X+pad, y, iw, ah, rd)
+
 		y += ah + int(0.3*float32(uu))
 		rasm.Arrange(p.HueStrip, p.X+pad, y, iw, int(0.8*float32(uu)), rd)
+
 		y += int(0.8 * float32(uu))
 	} else {
 		sw := rasm.IRound(0.9 * float32(uu))
 		gap := rasm.IRound(0.5 * float32(uu))
 		rasm.Arrange(p.Circle, p.X+pad+(iw-sw-gap-ah)/2, y, ah, ah, rd)
 		rasm.Arrange(p.ValueStrip, p.X+pad+iw-sw, y, sw, ah, rd)
+
 		y += ah
 	}
+
 	y += int(0.4 * float32(uu))
 	rasm.Arrange(p.Tabs, p.X+pad, y, iw, uu, rd)
+
 	y += uu + int(0.2*float32(uu))
+
 	col := [4]*slider.Slider{p.Sliders[0], p.Sliders[1], p.Sliders[2], p.AlphaSlider}
 	ncol := 3
+
 	if p.swatch.AlphaEnabled() {
 		ncol = 4
 	}
+
 	p.AlphaSlider.SetLayoutVisible(p.swatch.AlphaEnabled())
 
 	for i := range ncol {
@@ -132,12 +146,16 @@ func (p *ColorPicker) Arrange(rd *rasm.Renderer) {
 		if i == 0 {
 			col[i].Corners |= rasm.CnrTL | rasm.CnrTR
 		}
+
 		if i == ncol-1 {
 			col[i].Corners |= rasm.CnrBL | rasm.CnrBR
 		}
+
 		rasm.Arrange(col[i], p.X+pad, y, iw, uu, rd)
+
 		y += uu
 	}
+
 	y += int(0.2 * float32(uu))
 	rasm.Arrange(p.Hex, p.X+pad, y, iw-uu-int(0.2*float32(uu)), uu, rd)
 	rasm.Arrange(p.Dropper, p.X+pad+iw-uu, y, uu, uu, rd)
@@ -175,7 +193,9 @@ func (p *ColorPicker) rgba() [4]float32 {
 func (p *ColorPicker) sync() {
 	rgba := p.rgba()
 	mode := rasm.ClampI(int(p.Tabs.Value), 0, 2) // 0 RGB, 1 HSV, 2 HSL
+
 	var vals [3]float32
+
 	names := [3][3]string{{"R", "G", "B"}, {"H", "S", "V"}, {"H", "S", "L"}}
 
 	switch mode {
@@ -188,6 +208,7 @@ func (p *ColorPicker) sync() {
 		if s == 0 {
 			h = p.hsv[0]
 		}
+
 		vals = [3]float32{h, s, l}
 	}
 
@@ -196,6 +217,7 @@ func (p *ColorPicker) sync() {
 		p.Sliders[i].Value = float64(vals[i])
 		p.Sliders[i].Invalidate()
 	}
+
 	p.AlphaSlider.Value = float64(p.alpha)
 	p.Hex.Text = "#" + hexByte(rgba[0]) + hexByte(rgba[1]) + hexByte(rgba[2])
 	p.Invalidate()
@@ -203,6 +225,7 @@ func (p *ColorPicker) sync() {
 
 func hexByte(v float32) string {
 	const digits = "0123456789ABCDEF"
+
 	n := rasm.IRound(v * 255)
 
 	return string([]byte{digits[(n>>4)&0xf], digits[n&0xf]})
@@ -218,9 +241,11 @@ func (p *ColorPicker) setRGB(rgb [3]float32) {
 	if s == 0 {
 		h = p.hsv[0] // Preserve hue through shades of gray.
 	}
+
 	if v == 0 {
 		s = p.hsv[1]
 	}
+
 	p.SetHSV(h, s, v)
 }
 
@@ -259,17 +284,21 @@ func (p *ColorPicker) addFields() {
 	p.Tabs = enum.New("", []string{"RGB", "HSV", "HSL"}, "HSV", enum.Opt{})
 	p.Tabs.SetDefault(0) // Open in HSV, reset to RGB.
 	p.Add(p.Tabs)
+
 	p.Tabs.OnChange = p.sync
 
 	opt := slider.Opt{Step: new(0.01)}
 	for i := range p.Sliders {
 		s := slider.New("", 0, opt)
 		p.Add(s)
+
 		s.OnChange = p.sliderChanged
 		p.Sliders[i] = s
 	}
+
 	p.AlphaSlider = slider.New("A", 0, opt)
 	p.Add(p.AlphaSlider)
+
 	p.AlphaSlider.OnChange = func() {
 		p.alpha = float32(p.AlphaSlider.Value)
 		p.apply()
@@ -277,9 +306,11 @@ func (p *ColorPicker) addFields() {
 
 	p.Hex = text.New("Hex", "", text.Opt{})
 	p.Add(p.Hex)
+
 	p.Hex.OnChange = p.hexChanged
 
 	p.Dropper = button.New("", button.Opt{Icon: icons.Eyedropper, Desc: "Sample a color from the window"})
 	p.Add(p.Dropper)
+
 	p.Dropper.OnClick = p.sample
 }

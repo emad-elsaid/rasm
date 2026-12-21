@@ -36,6 +36,7 @@ func isSVG(d []byte) bool {
 	for p < len(d) && (d[p] == ' ' || d[p] == '\t' || d[p] == '\r' || d[p] == '\n') {
 		p++
 	}
+
 	if p >= len(d) || d[p] != '<' {
 		return false
 	}
@@ -60,14 +61,18 @@ func svgRootTag(d []byte) (from, to int, ok bool) {
 		if d[i] != '<' {
 			continue
 		}
+
 		if string(d[i:i+4]) == "<!--" {
 			end := bytes.Index(d[i+4:], []byte("-->"))
 			if end < 0 {
 				return 0, 0, false
 			}
+
 			i += 4 + end + 2
+
 			continue
 		}
+
 		if string(d[i:i+4]) == "<svg" && i+4 < len(d) &&
 			strings.IndexByte(" \t\r\n>/", d[i+4]) >= 0 {
 			return svgTagEnd(d, i)
@@ -108,6 +113,7 @@ func svgTagAttr(d []byte, from, to int, name string) (at, n int, ok bool) {
 		for v < to && svgSpace(d[v]) {
 			v++
 		}
+
 		if v >= to || d[v] != '=' {
 			continue
 		}
@@ -116,9 +122,11 @@ func svgTagAttr(d []byte, from, to int, name string) (at, n int, ok bool) {
 		for v < to && svgSpace(d[v]) {
 			v++
 		}
+
 		if v >= to || (d[v] != '"' && d[v] != '\'') {
 			continue
 		}
+
 		q := d[v]
 
 		e := v + 1
@@ -139,29 +147,38 @@ func svgFloat(s string) (float32, string) {
 		s[i] == '\v' || s[i] == '\f') {
 		i++
 	}
+
 	if i < len(s) && (s[i] == '+' || s[i] == '-') {
 		i++
 	}
+
 	digits := 0
 
 	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
 		i++
+
 		digits++
 	}
+
 	if i < len(s) && s[i] == '.' {
 		j := i + 1
 		for j < len(s) && s[j] >= '0' && s[j] <= '9' {
 			j++
+
 			digits++
 		}
+
 		if digits > 0 {
 			i = j
 		}
 	}
+
 	if digits == 0 {
 		return 0, s
 	}
+
 	i = svgExponent(s, i)
+
 	v, err := strconv.ParseFloat(s[:i], 32)
 	if err != nil {
 		return 0, s
@@ -181,6 +198,7 @@ func svgExponent(s string, i int) int {
 		for k < len(s) && s[k] >= '0' && s[k] <= '9' {
 			k++
 		}
+
 		if k > j {
 			i = k
 		}
@@ -232,7 +250,9 @@ func svgViewBox(d []byte, from, to int) (w, h float32, ok bool) {
 	if !ok || n >= 128 {
 		return 0, 0, false
 	}
+
 	s := string(d[at : at+n])
+
 	var v [4]float32
 
 	for i := range 4 {
@@ -240,10 +260,12 @@ func svgViewBox(d []byte, from, to int) (w, h float32, ok bool) {
 			s[0] == '\n' || s[0] == '\r') {
 			s = s[1:]
 		}
+
 		f, rest := svgFloat(s)
 		if rest == s {
 			return 0, 0, false
 		}
+
 		v[i] = f
 		s = rest
 	}
@@ -257,14 +279,19 @@ func probeSVG(d []byte) (imbuf.ImageInfo, bool) {
 	if !ok {
 		return imbuf.ImageInfo{}, false
 	}
+
 	var w, h float32
+
 	hasW, hasH := false, false
+
 	if v, ok := svgAttrLength(d, from, to, "width"); ok {
 		w, hasW = v, true
 	}
+
 	if v, ok := svgAttrLength(d, from, to, "height"); ok {
 		h, hasH = v, true
 	}
+
 	vw, vh, ratio := svgViewBox(d, from, to)
 	flags := imbuf.ImageInfoVector
 
@@ -274,6 +301,7 @@ func probeSVG(d []byte) (imbuf.ImageInfo, bool) {
 			h = w * vh / vw
 		} else {
 			h = 150
+
 			flags |= imbuf.ImageInfoNoHeight | imbuf.ImageInfoNoRatio
 		}
 	case hasH && !hasW:
@@ -281,19 +309,23 @@ func probeSVG(d []byte) (imbuf.ImageInfo, bool) {
 			w = h * vw / vh
 		} else {
 			w = 300
+
 			flags |= imbuf.ImageInfoNoWidth | imbuf.ImageInfoNoRatio
 		}
 	case !hasW && !hasH:
 		if !ratio {
 			flags |= imbuf.ImageInfoNoRatio
 		}
+
 		flags |= imbuf.ImageInfoNoWidth | imbuf.ImageInfoNoHeight
+
 		if ratio {
 			w, h = vw, vh
 		} else {
 			w, h = 300, 150
 		}
 	}
+
 	info := imbuf.ImageInfo{
 		Format: imbuf.ImageSVG,
 		Width:  max(1, int(math.Ceil(float64(w)))),
@@ -309,10 +341,13 @@ func probeSVG(d []byte) (imbuf.ImageInfo, bool) {
 func svgAspect(d []byte) (ax, ay float64, meet bool) {
 	// Without preserveAspectRatio the viewBox stretches to fill the viewport.
 	ax, ay, meet = -1, -1, true
+
 	from, to, ok := svgRootTag(d)
+
 	if !ok {
 		return ax, ay, meet
 	}
+
 	at, n, ok := svgTagAttr(d, from, to, "preserveAspectRatio")
 	if !ok || n <= 0 || at+n > len(d) {
 		return ax, ay, meet
@@ -360,9 +395,11 @@ func svgDetect(d []byte) bool {
 	if !isSVG(d) {
 		return false
 	}
+
 	if _, _, ok := svgRootTag(d); !ok {
 		return false
 	}
+
 	icon, err := oksvg.ReadIconStream(bytes.NewReader(d), oksvg.IgnoreErrorMode)
 
 	return err == nil && icon != nil
@@ -380,10 +417,12 @@ func decodeSVG(d []byte, wantW, wantH int) *imbuf.ImBuf {
 	vbW, vbH := icon.ViewBox.W, icon.ViewBox.H
 	from, to, rootOK := svgRootTag(d)
 	_, _, hasViewBox := svgViewBox(d, from, to)
+
 	if !rootOK || !hasViewBox || vbW <= 0 || vbH <= 0 {
 		if !haveInfo {
 			return nil
 		}
+
 		vbX, vbY = 0, 0
 		vbW, vbH = svgViewport(d, from, to, info, wantW, wantH)
 	}
@@ -392,21 +431,27 @@ func decodeSVG(d []byte, wantW, wantH int) *imbuf.ImBuf {
 		if !haveInfo {
 			return nil
 		}
+
 		wantW, wantH = info.Width, info.Height
 	}
+
 	wantW = min(max(1, wantW), imbuf.ImBufMaxSide)
 	wantH = min(max(1, wantH), imbuf.ImBufMaxSide)
+
 	if int64(wantW)*int64(wantH) > imbuf.ImBufMaxPixels {
 		return nil
 	}
 
 	ax, ay, meet := svgAspect(d)
 	scale := math.Min(float64(wantW)/vbW, float64(wantH)/vbH)
+
 	if !meet {
 		scale = math.Max(float64(wantW)/vbW, float64(wantH)/vbH)
 	}
+
 	sw, sh := vbW*scale, vbH*scale
 	sx, sy := (float64(wantW)-sw)*ax, (float64(wantH)-sh)*ay
+
 	if ax < 0 { // preserveAspectRatio="none": stretch
 		sw, sh = float64(wantW), float64(wantH)
 		sx, sy = 0, 0
@@ -433,6 +478,7 @@ func svgViewport(d []byte, from, to int, info imbuf.ImageInfo, wantW, wantH int)
 		if v, ok := svgAttrLength(d, from, to, "width"); ok {
 			vbW = float64(v)
 		}
+
 		if v, ok := svgAttrLength(d, from, to, "height"); ok {
 			vbH = float64(v)
 		}
@@ -449,6 +495,7 @@ func imageToImBufPremul(rgba *image.RGBA) *imbuf.ImBuf {
 	b := rgba.Bounds()
 	w, h := b.Dx(), b.Dy()
 	ib := imbuf.NewImBuf(w, h, 1)
+
 	if ib == nil {
 		return nil
 	}
@@ -457,6 +504,7 @@ func imageToImBufPremul(rgba *image.RGBA) *imbuf.ImBuf {
 		for x := range w {
 			i := rgba.PixOffset(b.Min.X+x, b.Min.Y+y)
 			r, g, bl, a := rgba.Pix[i], rgba.Pix[i+1], rgba.Pix[i+2], rgba.Pix[i+3]
+
 			ib.Rect[y*w+x] = uint32(a)<<24 | uint32(r)<<16 | uint32(g)<<8 | uint32(bl)
 		}
 	}

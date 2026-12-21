@@ -23,6 +23,7 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 func TestRenderer_Checker(t *testing.T) {
 	t.Run("FractionalOrigin", func(t *testing.T) {
 		rd := NewRenderer()
+
 		rd.ViewScale = 0.05
 		rd.R = gpu.NewRaster(8, 8)
 		rd.R.BeginFrame(8, 8)
@@ -43,6 +44,7 @@ func TestRenderer_Checker(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rd := NewRenderer()
+
 			rd.ViewScale = tc.scale
 			rd.R = gpu.NewRaster(40, 40)
 			rd.R.BeginFrame(40, 40)

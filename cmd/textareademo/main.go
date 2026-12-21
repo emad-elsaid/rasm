@@ -27,9 +27,11 @@ func blend(d, s [4]uint8) [4]uint8 {
 	nf := 256 - f
 
 	var o [4]uint8
+
 	for i := range 3 {
 		o[i] = uint8((int(s[i])*f + int(d[i])*nf + 128) >> 8)
 	}
+
 	o[3] = 255
 
 	return o
@@ -40,6 +42,7 @@ const W, H = 720, 480
 func main() {
 	timeout := flag.Duration("timeout", 6*time.Second, "run time (0: until closed)")
 	dump := flag.String("dump", "", "write the rendered raster to this PNG")
+
 	flag.Parse()
 	os.Exit(run(*timeout, *dump))
 }
@@ -48,11 +51,13 @@ func run(timeout time.Duration, dump string) int {
 	rasm.SetAnimations(false)
 
 	ctx, ta1, ta2 := buildTextAreas()
+
 	if !host.Supported() {
 		log.Print("no X11 display (set DISPLAY)")
 
 		return 1
 	}
+
 	win, err := host.NewWindow("Rasm textarea demo", ctx, W, H)
 	if err != nil {
 		log.Print("cannot open an X11 window")
@@ -60,7 +65,9 @@ func run(timeout time.Duration, dump string) int {
 		return 1
 	}
 	defer win.Free()
+
 	win.Show()
+
 	if err := win.RenderNow(); err != nil {
 		log.Print(err)
 	}
@@ -68,21 +75,27 @@ func run(timeout time.Duration, dump string) int {
 	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), W, H, win.Frames())
 	fmt.Printf("ta1=%d,%d,%d,%d ta2=%d,%d,%d,%d\n",
 		ta1.X, ta1.Y, ta1.W, ta1.H, ta2.X, ta2.Y, ta2.W, ta2.H)
+
 	selectionOK := checkSelection(win, ta2)
 	spanOK := checkSpan(win, ta1)
+
 	if dump != "" {
 		if err := demoutil.DumpRaster(win.Raster(), dump); err != nil {
 			log.Print(err)
 
 			return 1
 		}
+
 		fmt.Println("wrote", dump)
 	}
+
 	if !selectionOK || !spanOK {
 		return 2
 	}
+
 	if timeout > 0 {
 		fmt.Println("window open: capture with 'import -window', timeout", timeout)
+
 		if err := win.RunFor(timeout); err != nil {
 			log.Print(err)
 		}
@@ -93,7 +106,9 @@ func run(timeout time.Duration, dump string) int {
 
 func buildTextAreas() (*rasm.Context, *textarea.Textarea, *textarea.Textarea) {
 	root := column.New(column.Opt{})
+
 	root.Padding = 14
+
 	ctx := rasm.NewContext(root)
 
 	root.Add(label.New("Multi-line textarea (Blender text box look)", label.Opt{}))
@@ -144,6 +159,7 @@ func checkSelection(win rasm.HostWindow, ta2 *textarea.Textarea) bool {
 		if w.Shaded == 0 {
 			return w.InnerSel
 		}
+
 		shade := int(w.Shadetop) + int(w.Shadedown-w.Shadetop)*(y-ta2.Y)/ta2.H
 
 		return rasm.ColorShade(w.InnerSel, shade)
@@ -165,6 +181,7 @@ func checkSelection(win rasm.HostWindow, ta2 *textarea.Textarea) bool {
 	for _, c := range checks {
 		px := demoutil.Px(r, c.x, c.y)
 		pass := demoutil.Near(px, c.want, c.tol)
+
 		ok = ok && pass
 		fmt.Printf("check %-18s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",
 			c.name, c.x, c.y, px&0xFFFFFF, c.want[0], c.want[1], c.want[2], pass)
@@ -189,6 +206,7 @@ func checkTextInk(win rasm.HostWindow, ta2 *textarea.Textarea, tx0, y1, lh int) 
 			}
 		}
 	}
+
 	textPass := bright > 10
 	fmt.Printf("check %-18s bright=%d pass=%v\n", "text ink", bright, textPass)
 
@@ -211,6 +229,7 @@ func checkSpan(win rasm.HostWindow, ta1 *textarea.Textarea) bool {
 			}
 		}
 	}
+
 	spanPass := span > 5
 	fmt.Printf("check %-18s orange pixels=%d pass=%v\n", "span foreground", span, spanPass)
 

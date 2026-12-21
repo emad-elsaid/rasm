@@ -24,8 +24,10 @@ func TestDemo_BuildPages(t *testing.T) {
 	files, err := filepath.Glob("../../widgets/*/widget.go")
 	require.NoError(t, err)
 	require.NotEmpty(t, files)
+
 	assets, err := makeAssets(t.TempDir())
 	require.NoError(t, err)
+
 	d := &demo{app: app.NewAppWith("Coverage", [2]int{1440, 1800}, app.Opts{}), assets: assets}
 	t.Cleanup(d.app.Close)
 	d.setupTabs(0)
@@ -33,12 +35,15 @@ func TestDemo_BuildPages(t *testing.T) {
 	shown := map[string]bool{}
 	record := func(n *rasm.Base) {
 		pkg, _, _ := strings.Cut(fmt.Sprintf("%T", n.Widget), ".")
+
 		shown[strings.TrimPrefix(pkg, "*")] = true
 	}
+
 	d.app.Ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, clip [4]int) {
 		if max(n.X, clip[0]) >= min(n.X+n.W, clip[2]) || max(n.Y, clip[1]) >= min(n.Y+n.H, clip[3]) {
 			return
 		}
+
 		// Layout-only containers participate through their painted children.
 		for a := range n.Lineage() {
 			record(a)
@@ -48,6 +53,7 @@ func TestDemo_BuildPages(t *testing.T) {
 	for i, title := range d.pages {
 		d.goTab(i)
 		d.app.RenderRaster(0, 0, true)
+
 		root := d.tabs.Kids[i]
 		if nested, ok := root.Widget.(interface {
 			Select(int)
@@ -56,28 +62,22 @@ func TestDemo_BuildPages(t *testing.T) {
 			for j, name := range nested.Titles() {
 				nested.Select(j)
 				d.app.RenderRaster(0, 0, true)
+
 				if title == "Creative" && name == "Properties" {
 					d.showcaseClick(root, "Show notification")
 				}
 			}
 		}
+
 		d.showcaseTools(title, root, record)
 	}
 
-	var missing []string
-
 	for _, file := range files {
 		name := filepath.Base(filepath.Dir(file))
-		if !shown[name] {
-			missing = append(missing, name)
-		}
+		t.Run(name, func(t *testing.T) {
+			require.True(t, shown[name], "Add a live showcase example for %s and exercise its activation", name)
+		})
 	}
-	require.Empty(
-		t,
-		missing,
-		"Showcase must display each widget; add a live example and exercise its activation if needed: %s",
-		strings.Join(missing, ", "),
-	)
 }
 
 func (d *demo) showcaseClick(root *rasm.Base, text string) {
@@ -93,6 +93,7 @@ func (d *demo) clickAndRender(n *rasm.Base) {
 	if n == nil {
 		return
 	}
+
 	x, y := n.X+n.W/2, n.Y+n.H/2
 	d.app.Ctx.Press(x, y, 0)
 	d.app.Ctx.Release(x, y, 0)
@@ -113,11 +114,13 @@ func (d *demo) showcaseTools(title string, root *rasm.Base, record func(*rasm.Ba
 				return ok && w.SquarePicker() == square
 			})
 			d.clickAndRender(n)
+
 			if !square && ctx.PopupCount() > 0 {
 				if p, ok := ctx.Popup(0).Widget.(*colorpicker.ColorPicker); ok && p.Dropper != nil {
 					d.clickAndRender(&p.Dropper.Base)
 				}
 			}
+
 			ctx.ClosePopups()
 		}
 	case "Menus":
@@ -129,6 +132,7 @@ func (d *demo) showcaseTools(title string, root *rasm.Base, record func(*rasm.Ba
 	case "Screen":
 		d.previewSplit(root)
 	}
+
 	if ctx.Modal != nil {
 		record(ctx.Modal)
 	}
@@ -139,15 +143,18 @@ func (d *demo) previewSplit(root *rasm.Base) {
 	if n == nil {
 		return
 	}
+
 	a := screen.AreaByEditor(n.Widget.(*screen.Screen), "3D Viewport")
 	if a == nil {
 		return
 	}
+
 	ctx := d.app.Ctx
 	x, y := a.X+a.W, a.Y+a.H/2
 	ctx.Motion(x, y, 0)
 	ctx.ContextMenu(x, y, 0)
 	d.app.RenderRaster(0, 0, true)
+
 	if ctx.PopupCount() == 0 {
 		return
 	}
@@ -157,7 +164,9 @@ func (d *demo) previewSplit(root *rasm.Base) {
 		if menu.RowText(p, j) != "Vertical Split" {
 			continue
 		}
+
 		r := menu.RowRect(p, j)
+
 		x, y = r.Xmin+r.W()/2, r.Ymin+r.H()/2
 		ctx.Motion(x, y, 0)
 		ctx.Press(x, y, 0)
@@ -183,11 +192,14 @@ func TestDemo_SetupTabs(t *testing.T) {
 	for _, want := range []*theme.Theme{next, first} {
 		require.Equal(t, 1, d.app.Key("", "F12", 0, 0))
 		d.app.KeyRelease("F12", 0)
+
 		r := d.app.RenderRaster(0, 0, false)
 		require.Equal(t, want.PanelBack, d.app.Ctx.ThemeSnapshot().PanelBack)
 		require.Equal(t, uint32(want.RegionBg[0]), r.Pixels()[0]&255)
+
 		if want.PanelBack == theme.LightTheme.PanelBack {
 			require.Equal(t, "theme light", d.themeName.Text)
+
 			ink := 0
 
 			for y := d.status.Y; y < d.status.Y+d.status.H; y++ {
@@ -197,6 +209,7 @@ func TestDemo_SetupTabs(t *testing.T) {
 					}
 				}
 			}
+
 			require.Greater(t, ink, 20, "supporting text needs dark ink on the light footer")
 		} else {
 			require.Equal(t, "theme dark", d.themeName.Text)

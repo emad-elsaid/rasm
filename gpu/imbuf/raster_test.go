@@ -15,11 +15,14 @@ import (
 func TestDecodeRaster(t *testing.T) {
 	palette := color.Palette{color.RGBA{R: 255, A: 255}, color.Black}
 	frame := image.NewPaletted(image.Rect(3, 3, 5, 5), palette)
+
 	var data bytes.Buffer
+
 	require.NoError(t, gif.EncodeAll(&data, &gif.GIF{
 		Image: []*image.Paletted{frame}, Delay: []int{0},
 		Config: image.Config{ColorModel: palette, Width: 8, Height: 8},
 	}))
+
 	ib, err := decodeRaster(data.Bytes(), ImagePlan{IW: 8, IH: 8})
 
 	require.NoError(t, err)

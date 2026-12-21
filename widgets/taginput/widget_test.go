@@ -14,11 +14,14 @@ import (
 func TestNew(t *testing.T) {
 	t.Run("keyboard", func(t *testing.T) {
 		var changes [][]string
+
 		w := New([]string{" go ", "", "go"}, Opt{OnChange: func(tags []string) {
 			changes = append(changes, tags)
 		}})
 		s := coretest.New(w, 480, 120)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Click(w.field.X+5, w.field.Y+5, 0)
 		s.Key(" ui ", "", 0)
@@ -35,6 +38,7 @@ func TestNew(t *testing.T) {
 		s.Key("", "BackSpace", 0)
 		s.Frame()
 		require.Equal(t, [][]string{{"go", "ui"}, {"go"}}, changes)
+
 		changes[1][0] = "modified"
 
 		require.Equal(t, []string{"go"}, w.Tags())
@@ -44,7 +48,9 @@ func TestNew(t *testing.T) {
 		w := New([]string{"Design", "Review"}, Opt{})
 		next := label.New("Notes", label.Opt{})
 		s := coretest.New(column.New(column.Opt{}, w, next), 520, 160)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Resize(210, 160)
 		s.Frame()

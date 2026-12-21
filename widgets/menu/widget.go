@@ -37,11 +37,14 @@ type Menu struct {
 func New(items []rasm.MenuItem, opt Opt) *Menu {
 	w := &Menu{}
 	rasm.InitBase(w, &w.HoverIndex)
+
 	w.all = rasm.MenuSpecCopy(items)
 	w.title, w.current, w.fromRow = opt.Title, opt.Current, -1
 	w.place.Reset()
+
 	w.place.FitWindow = true
 	w.Hot = -1
+
 	if opt.Current != "" {
 		for i := range items {
 			if !menuSpecIsSep(&items[i]) && items[i].Text == opt.Current {
@@ -112,29 +115,40 @@ func (n *Menu) Measure(rd *rasm.Renderer) (int, int) {
 	for i := range items {
 		if menuSpecIsSep(&items[i]) {
 			h += menuSepH(n)
+
 			continue
 		}
+
 		h += rasm.RendererOf(n).Unit()
+
 		textW = max(textW, menuPathWidth(rd, items[i].Text))
+
 		if items[i].Shortcut != "" {
 			scW = max(scW, rd.TextWidth(items[i].Shortcut, false))
 		}
+
 		sub = sub || len(items[i].Sub) > 0
 	}
+
 	w := textW + 2*float32(rasm.RendererOf(n).Pad())
 	if menuHasIcons(items) {
 		w += float32(rasm.RendererOf(n).IconSize()) + 0.3*uu
 	}
+
 	if scW > 0 {
 		w += scW + 1.5*uu
 	}
+
 	if sub {
 		w += uu
 	}
+
 	if n.title != "" {
 		w = max(w, rd.TextWidth(n.title, false)+2*float32(rasm.RendererOf(n).Pad()))
 	}
+
 	w = max(w, 9*uu)
+
 	if len(items) == 0 && n.query != "" {
 		h = rasm.RendererOf(n).Unit() // "No results found"
 	}
@@ -153,6 +167,7 @@ func menuChildRow(n *Menu) int {
 	if ctx == nil {
 		return -1
 	}
+
 	k := ctx.PopupIndex(n)
 	if k >= 0 && k+1 < len(ctx.Popups) && ctx.Popups[k+1].Parent == &n.Base {
 		if m := rasm.As[*Menu](ctx.Popups[k+1]); m != nil {
@@ -166,15 +181,20 @@ func menuChildRow(n *Menu) int {
 func menuOpenSub(n *Menu, row int) {
 	ctx := n.Ctx()
 	items := menuItems(n)
+
 	if ctx == nil || row < 0 || row >= len(items) {
 		return
 	}
+
 	if len(items[row].Sub) == 0 || menuChildRow(n) == row {
 		return
 	}
+
 	sub := New(items[row].Sub, Opt{})
 	n.reveal(row)
+
 	ry, _ := menuRowGeom(n, row)
+
 	sub.place.SideX = n.X + n.W
 	sub.place.SideY = ry - menuPad(n)
 	sub.place.SideXL = n.X
@@ -188,6 +208,7 @@ func menuRoot(n *Menu) *Menu {
 		if parent == nil {
 			return n
 		}
+
 		n = parent
 	}
 }
@@ -197,25 +218,30 @@ func menuPick(n *Menu, row int) {
 	if row < 0 || row >= len(items) || menuSpecIsSep(&items[row]) || items[row].Enabled == 0 {
 		return
 	}
+
 	if len(items[row].Sub) > 0 {
 		menuOpenSub(n, row)
 
 		return
 	}
+
 	ctx := n.Ctx()
 	if ctx == nil {
 		return
 	}
+
 	// take what we need before the menus (and their copies) are freed
 	fn := items[row].Fn
 	data, _ := ItemPayload(items[row])
 	ref := items[row].Ref
 	root := menuRoot(n)
 	owner := root.Parent
+
 	if root.query != "" {
 		// a menu-search result: remembered as a recent search
 		AddRecentSearch(items[row].Text)
 	}
+
 	if i := ctx.PopupIndex(root); i > 0 && owner == ctx.Focus {
 		ctx.ClosePopupsAfter(ctx.Popup(i - 1))
 	} else {
@@ -240,16 +266,21 @@ func menuFilterWalk(dst, items []rasm.MenuItem, path string, parentEnabled bool)
 		if menuSpecIsSep(&it) {
 			continue
 		}
+
 		if path != "" {
 			it.Text = path + pathSeparator + it.Text
 		}
+
 		if !parentEnabled {
 			it.Enabled = 0
 		}
+
 		if len(it.Sub) > 0 {
 			dst = menuFilterWalk(dst, it.Sub, it.Text, it.Enabled != 0)
+
 			continue
 		}
+
 		it.Sub = nil
 		dst = append(dst, it)
 	}
@@ -261,6 +292,7 @@ func menuFilter(n *Menu) {
 	n.offsets = n.offsets[:0]
 	n.scroll, n.wheelRem = 0, 0
 	rasm.MenuSpecFree(n.filtered)
+
 	n.filtered = nil
 	if n.query != "" {
 		// Index every leaf by its full path, such as "Menu > Sub > Item".
@@ -270,12 +302,14 @@ func menuFilter(n *Menu) {
 		for i := range all {
 			search.Add(all[i].Text, i+1, 0)
 		}
+
 		found := search.Query(n.query)
 		used := make([]bool, len(all))
 
 		n.filtered = make([]rasm.MenuItem, 0, len(found))
 		for _, id := range found[:min(len(found), len(all))] {
 			i := id - 1
+
 			n.filtered = append(n.filtered, all[i])
 			used[i] = true
 		}
@@ -286,18 +320,22 @@ func menuFilter(n *Menu) {
 			}
 		}
 	}
+
 	n.Hot = -1
 	if n.palette {
 		menuStep(n, 1)
 	} else if n.query != "" && len(n.filtered) > 0 {
 		n.Hot = 0
 	}
+
 	rasm.Relayout(n)
+
 	if ctx := n.Ctx(); ctx != nil {
 		ctx.ClosePopupsAfter(n)
 		rasm.Invalidate(n) // old size
 		rasm.PopupPlace(n, ctx.WinW, ctx.WinH)
 	}
+
 	rasm.Invalidate(n)
 }
 
@@ -307,8 +345,10 @@ func (n *Menu) PointerMove(e *rasm.InputEvent) int {
 	if hot == n.Hot {
 		return 0
 	}
+
 	n.Hot = hot
 	rasm.Invalidate(n)
+
 	items := menuItems(n)
 	if hot >= 0 && len(items[hot].Sub) > 0 {
 		menuOpenSub(n, hot)
@@ -349,6 +389,7 @@ func menuStep(n *Menu, d int) {
 		default:
 			i = count - 1
 		}
+
 		if !menuSpecIsSep(&items[i]) && items[i].Enabled != 0 {
 			n.Hot = i
 			n.reveal(i)
@@ -366,6 +407,7 @@ func menuSearchKey(n *Menu, e *rasm.InputEvent) int {
 
 		return 1
 	}
+
 	if rasm.KeysymIs(e.Keysym, "BackSpace") && n.query != "" {
 		l := len(n.query)
 		for {
@@ -374,11 +416,13 @@ func menuSearchKey(n *Menu, e *rasm.InputEvent) int {
 				break
 			}
 		}
+
 		n.query = n.query[:l]
 		menuFilter(n)
 
 		return 1
 	}
+
 	if e.Text != "" && e.Text[0] >= 0x20 && !rasm.EvCtrl(e) {
 		n.query += e.Text
 		menuFilter(n)
@@ -392,6 +436,7 @@ func menuSearchKey(n *Menu, e *rasm.InputEvent) int {
 // Key handles row navigation, selection and search.
 func (n *Menu) Key(e *rasm.InputEvent) int {
 	items := menuItems(n)
+
 	if rasm.KeysymIs(e.Keysym, "Down") || rasm.KeysymIs(e.Keysym, "Up") {
 		if rasm.KeysymIs(e.Keysym, "Down") {
 			menuStep(n, 1)
@@ -401,22 +446,26 @@ func (n *Menu) Key(e *rasm.InputEvent) int {
 
 		return 1
 	}
+
 	if rasm.KeysymIs(e.Keysym, "Return") || rasm.KeysymIs(e.Keysym, "KP_Enter") {
 		menuPick(n, n.Hot)
 
 		return 1
 	}
+
 	if rasm.KeysymIs(e.Keysym, "Right") && n.Hot >= 0 && n.Hot < len(items) &&
 		len(items[n.Hot].Sub) > 0 {
 		menuOpenSub(n, n.Hot)
 
 		return 1
 	}
+
 	if rasm.KeysymIs(e.Keysym, "Left") && n.Parent != nil && rasm.Is[*Menu](n.Parent) {
 		n.Ctx().ClosePopupsAfter(n.Parent)
 
 		return 1
 	}
+
 	// Home and End also navigate the menu.
 	if rasm.KeysymIs(e.Keysym, "Home") || rasm.KeysymIs(e.Keysym, "End") {
 		n.Hot = -1
@@ -428,6 +477,7 @@ func (n *Menu) Key(e *rasm.InputEvent) int {
 
 		return 1
 	}
+
 	// Typing always searches from the top menu.
 	return menuSearchKey(menuRoot(n), e)
 }
@@ -436,9 +486,11 @@ func menuCheckIcon(rd *rasm.Renderer, cx, cy float32, on bool) {
 	s := rasm.IRound(0.6 * float32(rd.Unit()))
 	r := rasm.R(int(cx-float32(s)*0.5), int(cy-float32(s)*0.5), s, s)
 	state := 0
+
 	if on {
 		state = rasm.STSelect
 	}
+
 	w := rasm.WidgetState(&rd.Theme.Option, state)
 	rd.WidgetOptionbut(&w, &r, state)
 }
@@ -451,10 +503,13 @@ func menuPathWidth(rd *rasm.Renderer, s string) float32 {
 	for {
 		part, rest, more := strings.Cut(s, pathSeparator)
 		w := rd.TextWidth(part, false)
+
 		if !more {
 			return width + w
 		}
+
 		width += float32(rasm.IRound(w + 2*rd.TextWidth(" ", false) + 0.3*rd.FontSize()))
+
 		s = rest
 	}
 }
@@ -464,6 +519,7 @@ func menuFitPath(rd *rasm.Renderer, s string, width int) string {
 	if !found || menuPathWidth(rd, s) <= float32(width) {
 		return s
 	}
+
 	short := "…" + pathSeparator + leaf
 	if menuPathWidth(rd, short) <= float32(width) {
 		return short
@@ -478,14 +534,18 @@ func menuTextPath(rd *rasm.Renderer, r rasm.Rect, s string, c [4]uint8) {
 	for r.W() > 0 {
 		part, rest, more := strings.Cut(s, pathSeparator)
 		w := rd.TextInPad(r, part, c, rasm.AlignLeft, false, 0)
+
 		if !more {
 			return
 		}
+
 		gap := rd.TextWidth(" ", false)
 		tri := 0.3 * rd.FontSize()
 		x := float32(r.Xmin) + w
 		rd.Tria(x+gap+tri*0.4, float32(r.Ymin)+float32(r.H())*0.5, 'h', rasm.RGBA(c), tri*0.5)
+
 		r.Xmin += rasm.IRound(w + 2*gap + tri)
+
 		s = rest
 	}
 }
@@ -497,31 +557,44 @@ func (n *Menu) Draw(rd *rasm.Renderer) {
 	p := v.Xmin - n.X
 	th := v.Ymin - n.Y - p
 	rd.ClipPush(r.Xmin, r.Ymin, r.W(), r.H())
+
 	defer rd.ClipPop()
+
 	uu := float32(rasm.RendererOf(n).Unit())
 	mi := &rd.Theme.MenuItem
+
 	if th > 0 && n.query != "" {
 		var ic [4]uint8
+
 		copy(ic[:], mi.Text[:])
+
 		ic[3] = 180
 		rd.Icon(icons.Search, float32(n.X+p)+0.2*uu+float32(rasm.RendererOf(n).IconSize())*0.5,
 			float32(n.Y+p)+float32(th)*0.5, &ic, 1, 0)
+
 		qr := rasm.R(n.X+p, n.Y+p, v.W(), th)
+
 		qr.Xmin += rd.IconSize() + int(0.3*uu) - rd.Pad()
 		rd.TextIn(qr, n.query, mi.Text, rasm.AlignLeft, false)
 	} else if th > 0 && n.title != "" {
 		tr := rasm.R(n.X+p, n.Y+p, n.W-2*p, th)
 		rd.TextIn(tr, n.title, rd.Theme.MenuBack.Text, rasm.AlignLeft, false)
 	}
+
 	items := menuItems(n)
+
 	rd.ClipPush(v.Xmin, v.Ymin, v.W(), v.H())
+
 	defer rd.ClipPop()
+
 	if len(items) == 0 && n.query != "" {
 		nr := rasm.R(n.X+p, n.Y+p+th, n.W-2*p, rasm.RendererOf(n).Unit())
 		tc := mi.Text
+
 		tc[3] = 128
 		rd.TextIn(nr, "No results found", tc, rasm.AlignLeft, false)
 	}
+
 	menuDrawRows(rd, n, items, n.current)
 }
 
@@ -536,6 +609,7 @@ func menuDrawRows(rd *rasm.Renderer, n *Menu, items []rasm.MenuItem, current str
 		if row.Ymin >= v.Ymax {
 			break
 		}
+
 		it := &items[i]
 		if menuSpecIsSep(it) {
 			rd.FillF(
@@ -545,15 +619,19 @@ func menuDrawRows(rd *rasm.Renderer, n *Menu, items []rasm.MenuItem, current str
 				1,
 				rasm.RGBAAlpha(mi.Text, 0.15),
 			)
+
 			continue
 		}
+
 		st := 0
 		if it.Enabled == 0 {
 			st = rasm.STDisabled
 		}
+
 		if (i == n.Hot || i == openChild) && it.Enabled != 0 {
 			st |= rasm.STHover
 		}
+
 		if current != "" && it.Text == current {
 			st |= rasm.STActiveDefault // the current enum value
 		}
@@ -562,14 +640,18 @@ func menuDrawRows(rd *rasm.Renderer, n *Menu, items []rasm.MenuItem, current str
 		if st&(rasm.STHover|rasm.STActiveDefault) == 0 {
 			w.Inner[3], w.Outline[3] = 0, 0
 		}
+
 		w = rd.ItemState(i, w, st)
+
 		wr := row
+
 		if w.Inner[3] != 0 || w.Outline[3] != 0 {
 			rd.WidgetMenuItemBut(&w, &wr)
 		}
 
 		menuDrawContent(rd, n, row, it, w.Text, icons)
 	}
+
 	if limit := n.scrollLimit(); limit > 0 {
 		h := max(2, int(float64(v.H())*float64(v.H())/float64(limit+v.H())))
 		y := v.Ymin + int(float64(n.scroll)*float64(v.H()-h)/float64(limit))
@@ -581,33 +663,47 @@ func menuDrawContent(rd *rasm.Renderer, n *Menu, row rasm.Rect, it *rasm.MenuIte
 	uu := float32(rasm.RendererOf(n).Unit())
 	ry, rh := row.Ymin, row.H()
 	tx := float32(row.Xmin + rasm.RendererOf(n).Pad())
+
 	if showIcons {
 		cx := tx + float32(rasm.RendererOf(n).IconSize())*0.5 - 0.1*uu
 		menuDrawIcon(rd, it, cx, float32(ry)+float32(rh)*0.5)
+
 		tx += float32(rasm.RendererOf(n).IconSize()) + 0.2*uu
 	}
 
 	rd.ClipPush(row.Xmin, row.Ymin, row.W(), rh)
+
 	lr := row
+
 	lr.Xmin = rasm.IRound(tx)
+
 	lr.Xmax -= rd.Pad()
+
 	if len(it.Sub) > 0 {
 		lr.Xmax -= rd.Unit()
 	}
+
 	if it.Shortcut != "" {
 		sc := text
+
 		sc[3] = uint8(float32(sc[3]) * 0.75)
+
 		sw := min(rasm.IRound(rd.TextWidth(it.Shortcut, false)), lr.W()/2)
+
 		if sw > 0 {
 			sr := rasm.R(lr.Xmax-sw, ry, sw, rh)
 			rd.TextInPad(sr, it.Shortcut, sc, rasm.AlignRight, false, 0)
+
 			lr.Xmax = sr.Xmin - rd.Pad()
 		}
 	}
+
 	menuTextPath(rd, lr, it.Text, text)
 	rd.ClipPop()
+
 	if len(it.Sub) > 0 {
 		ac := text
+
 		ac[3] = uint8(float32(ac[3]) * 0.8)
 		rd.Icon(icons.RightArrow, float32(row.Xmax)-0.5*uu,
 			float32(ry)+float32(rh)*0.5, &ac, 1, 0.6*uu)
@@ -622,6 +718,7 @@ func menuDrawIcon(rd *rasm.Renderer, it *rasm.MenuItem, cx, cy float32) {
 		if it.Enabled == 0 {
 			alpha = 0.5
 		}
+
 		rd.Icon(it.Icon, cx, cy, nil, alpha, 0)
 	}
 }
@@ -638,33 +735,41 @@ func (n *Menu) A11yItem(i int, r *rasm.A11yNode) bool {
 	if i >= len(items) {
 		return false
 	}
+
 	it := &items[i]
 	if menuSpecIsSep(it) {
 		return true // generic: not shown
 	}
+
 	r.Role = rasm.RoleMenuItem
 	if it.Checked >= 0 {
 		r.Role = rasm.RoleMenuItemCheckbox
 	}
+
 	r.Name = it.Text
 	_, r.Description = ItemPayload(*it)
 	r.Flags = rasm.A11yClickable | rasm.A11yFocusable
+
 	if it.Enabled == 0 {
 		r.Flags |= rasm.A11yDisabled
 	}
+
 	if it.Checked >= 0 {
 		r.Flags |= rasm.A11yCheckable
 		if it.Checked != 0 {
 			r.Flags |= rasm.A11yChecked
 		}
 	}
+
 	if len(it.Sub) > 0 {
 		r.Flags |= rasm.A11yPopup | rasm.A11yExpandable
 		if menuChildRow(n) == i {
 			r.Flags |= rasm.A11yExpanded
 		}
 	}
+
 	rr := RowRect(n, i)
+
 	r.X, r.Y, r.W, r.H = float32(rr.Xmin), float32(rr.Ymin), float32(rr.W()), float32(rr.H())
 
 	return true
@@ -675,11 +780,13 @@ func (n *Menu) A11yDo(item, action int) int {
 	if item < 0 || item >= n.RowCount() {
 		return 0
 	}
+
 	if action == rasm.A11yClick || action == rasm.A11yExpand {
 		menuPick(n, item)
 
 		return 1
 	}
+
 	if action == rasm.A11yFocus {
 		n.Hot = item
 		n.reveal(item)
@@ -696,8 +803,10 @@ func OpenMenu(ctx *rasm.Context, owner rasm.Widget, items []rasm.MenuItem, title
 	menu := New(items, Opt{Title: title, Current: current})
 	if atX > rasm.PlaceNone && atY > rasm.PlaceNone && (atX != 0 || atY != 0) {
 		pl := menu.Placement()
+
 		pl.AtX, pl.AtY = atX, atY
 	}
+
 	ctx.OpenPopup(menu, owner, nil)
 }
 

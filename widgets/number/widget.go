@@ -45,6 +45,7 @@ type dragField struct {
 func New(label string, value float64, o Opt) *Number {
 	w := &Number{}
 	rasm.InitBase(w, &w.LabelText, &w.HoverIndex, &w.NumericRange)
+
 	w.Vmin = -1e30
 	w.Vmax = 1e30
 	o.Configure(w, label, value)
@@ -63,6 +64,7 @@ func LinkFields(fields []*Number) {
 		if field == nil {
 			continue
 		}
+
 		field.linked = make([]dragField, 0, len(fields)-1)
 
 		for _, peer := range fields {
@@ -70,6 +72,7 @@ func LinkFields(fields []*Number) {
 				field.linked = append(field.linked, dragField{node: peer})
 			}
 		}
+
 		if col := rasm.As[*column.Column](field.Parent); col != nil {
 			col.Vector = true
 		}
@@ -87,10 +90,13 @@ func (w *Number) Display() string {
 	if w.Suffix != "" && !w.Integer {
 		// Keep up to five decimals and strip trailing zeros.
 		prec := max(w.Precision, 5)
+
 		buf = strconv.FormatFloat(w.Value, 'f', prec, 64)
+
 		if strings.IndexByte(buf, '.') >= 0 {
 			buf = strings.TrimRight(buf, "0")
 			buf = strings.TrimSuffix(buf, ".")
+
 			if buf == "-0" {
 				buf = "0"
 			}
@@ -108,7 +114,9 @@ func (w *Number) ToText() (string, bool) {
 // FromText evaluates an expression in the longest matching trailing unit.
 func (w *Number) FromText(s string) bool {
 	s = strings.TrimSpace(s)
+
 	suffix, scale := "", 1.0
+
 	if unit := strings.TrimSpace(w.Suffix); strings.HasSuffix(s, unit) {
 		suffix = unit
 	}
@@ -118,11 +126,15 @@ func (w *Number) FromText(s string) bool {
 			suffix, scale = unit, factor
 		}
 	}
+
 	v, ok := rasm.EvalNumber(strings.TrimSpace(strings.TrimSuffix(s, suffix)))
+
 	v *= scale
+
 	if !ok || !(scale > 0) || math.IsInf(v, 0) || math.IsNaN(v) {
 		return false
 	}
+
 	if w.Mixed && w.ClampValue(v) == w.Value {
 		rasm.Changed(w)
 	} else {
@@ -142,6 +154,7 @@ func (w *Number) StepBy(dir int) {
 			step = 0.01
 		}
 	}
+
 	w.SetValue(w.Value + float64(dir)*step)
 }
 
@@ -162,6 +175,7 @@ func (w *Number) Activate() {
 
 		return
 	}
+
 	rasm.BeginEdit(w, w.FormatNumber(w.Value), true)
 }
 
@@ -190,12 +204,15 @@ func (w *Number) Press(e *rasm.InputEvent) int {
 
 		return 1
 	}
+
 	if rasm.EvCtrl(e) {
 		w.Activate()
+
 		w.DragMode = -1
 
 		return 1
 	}
+
 	w.DragStart = w.Value
 	w.DragOrig = w.Value
 	w.DragMode = 0
@@ -219,6 +236,7 @@ func (w *Number) Cancel() {
 			peer.node.restoreScrub(peer.start)
 		}
 	}
+
 	w.DragMode = -1 // ignore the rest of this drag
 }
 
@@ -227,6 +245,7 @@ func (w *Number) ForgetDrag(subtree *rasm.Base) {
 	for _, field := range w.multi {
 		if field.node.IsWithin(subtree) {
 			w.endMulti(false)
+
 			w.DragMode = -1
 
 			return
@@ -256,16 +275,21 @@ func (w *Number) Drag(e *rasm.InputEvent) int {
 
 		return 1
 	}
+
 	if w.DragMode < 0 {
 		return 1 // cancelled
 	}
+
 	if w.DragMode == 0 { // the gesture decides: vertical = multi-drag
 		len2 := float32(e.Dx)*float32(e.Dx) + float32(e.Dy)*float32(e.Dy)
 		margin := 0.25 * float32(rasm.RendererOf(w).Unit())
+
 		if len2 <= margin*margin {
 			return 1
 		}
+
 		w.dragOrigin(e)
+
 		// Only plain number fields participate.
 		if rasm.Is[*Number](w) && w.Ctx() != nil && float32(e.Dy)*float32(e.Dy) > 0.75*0.75*len2 {
 			w.DragMode = 2
@@ -276,12 +300,16 @@ func (w *Number) Drag(e *rasm.InputEvent) int {
 
 			return 1
 		}
+
 		w.DragMode = 1
 	}
+
 	if w.DragMode >= 2 && w.multiDrag(e) {
 		return 1
 	}
+
 	w.scrub(w.scrubValue(e))
+
 	if rasm.EvAlt(e) { // Alt edits all linked fields by the same amount.
 		w.adjustLinked(w.Value - w.DragOrig)
 	}
@@ -300,17 +328,23 @@ func (w *Number) Release(e *rasm.InputEvent) int {
 	if w.DragMode >= 2 {
 		w.endMulti(false)
 	}
+
 	mode := w.DragMode
+
 	w.DragMode = 0
+
 	if mode < 0 || w.Edit != nil {
 		return 1
 	}
+
 	if e.Dragged && (mode >= 2 || w.Value != w.DragOrig) {
 		return 1
 	}
+
 	if !e.Dragged && !e.Inside {
 		return 1
 	}
+
 	if rasm.Is[*Number](w) {
 		aw := w.arrowWidth()
 		if e.Lx < aw {
@@ -318,12 +352,14 @@ func (w *Number) Release(e *rasm.InputEvent) int {
 
 			return 1
 		}
+
 		if e.Lx >= w.W-aw {
 			w.StepBy(1)
 
 			return 1
 		}
 	}
+
 	w.Activate()
 
 	return 1
@@ -334,6 +370,7 @@ func (w *Number) Key(e *rasm.InputEvent) int {
 	if w.Edit != nil {
 		return rasm.EditKey(w, e)
 	}
+
 	if rasm.ValueKey(w, e) {
 		return 1
 	}
@@ -351,13 +388,16 @@ func (w *Number) PointerMove(e *rasm.InputEvent) int {
 	if !rasm.Is[*Number](w) {
 		return 0
 	}
+
 	aw := w.arrowWidth()
 	zone := 0
+
 	if e.Lx < aw {
 		zone = 1
 	} else if e.Lx >= w.W-aw {
 		zone = 2
 	}
+
 	if zone != w.Hot {
 		w.Hot = zone
 		w.Invalidate()
@@ -392,13 +432,16 @@ func (w *Number) Draw(rd *rasm.Renderer) {
 
 		return
 	}
+
 	if w.isSlider() {
 		w.drawSlider(rd)
 
 		return
 	}
+
 	r := rasm.NodeRect(w)
 	st := rasm.StateOf(w)
+
 	if st&rasm.STHover != 0 {
 		switch w.Hot {
 		case 1:
@@ -407,6 +450,7 @@ func (w *Number) Draw(rd *rasm.Renderer) {
 			st |= rasm.STHoverRight
 		}
 	}
+
 	colors := rd.WidgetState(&rd.Theme.Num, st)
 	rd.WidgetNumbut(&colors, &r, st, w.Corners)
 	w.drawTexts(rd, r, colors.Text)
@@ -474,30 +518,37 @@ func (w *Number) Snap(v float64, mods int) float64 {
 	if mods&rasm.Ctrl == 0 || v == w.Vmin || v == w.Vmax {
 		return v
 	}
+
 	small := mods&rasm.Shift != 0
+
 	if w.Integer {
 		t := int64(v)
 		m := int64(10)
+
 		if small {
 			m = 100
 		}
 
 		return float64(m * (t / m))
 	}
+
 	rng := w.Vmax - w.Vmin
 	if w.isSlider() && small {
 		if rng < 2.10 {
 			return math.Round(v*100.0) * 0.01
 		}
+
 		if rng < 21.0 {
 			return math.Round(v*10.0) * 0.1
 		}
 
 		return math.Round(v)
 	}
+
 	if w.isSlider() {
 		return snapFloat(v, rng, false)
 	}
+
 	// too coarse for unbounded floats, but allowed for degrees
 	if rng >= 21.0 && !strings.Contains(w.Suffix, "°") {
 		rng = 20.0
@@ -515,10 +566,12 @@ func (w *Number) drawSlider(rd *rasm.Renderer) {
 	st := rasm.StateOf(w)
 	colors := rd.WidgetState(&rd.Theme.Numslider, st)
 	timing := rd.Theme.Motion.Color
+
 	if w.sliderMoved {
 		timing = rasm.Transition{}
 		w.sliderMoved = false
 	}
+
 	factor := rd.Tween("fill", w.sliderFraction(), timing)
 	rd.WidgetNumslider(&colors, &r, st, w.Corners, factor)
 	w.drawTexts(rd, r, colors.Text)
@@ -528,6 +581,7 @@ func integerDragScale(span float64) float64 {
 	if span > 256 {
 		return 1
 	}
+
 	if span > 32 {
 		return 0.5
 	}
@@ -541,30 +595,39 @@ func (w *Number) dragValue(mx float64, mods int) float64 {
 	if w.Integer {
 		fac := integerDragScale(vmax - vmin)
 		t := float64(int64(w.DragStart + (mx-w.DragX0)*fac))
+
 		t = w.Snap(t, mods)
+
 		if t < vmin {
 			w.DragX0 -= (vmin - t) / fac
+
 			t = vmin
 		} else if t > vmax {
 			w.DragX0 += (t - vmax) / fac
+
 			t = vmax
 		}
 
 		return t
 	}
+
 	fac := 0.01
 	if w.Step > 0 {
 		fac = w.Step
 	}
+
 	if mods&rasm.Shift != 0 {
 		fac *= 0.1
 	}
+
 	t := w.Snap(w.DragStart+(mx-w.DragX0)*fac, mods)
 	if t < vmin {
 		w.DragX0 -= (vmin - t) / fac
+
 		t = vmin
 	} else if t > vmax {
 		w.DragX0 -= (vmax - t) / fac
+
 		t = vmax
 	}
 
@@ -575,9 +638,11 @@ func (w *Number) dragValue(mx float64, mods int) float64 {
 func (w *Number) sliderDragValue(mx float64, mods int) float64 {
 	width := float64(max(1, w.W))
 	fac := 1.0
+
 	if mods&rasm.Shift != 0 {
 		fac = 0.05
 	}
+
 	mxFl := w.DragX0*(1.0-fac) + mx*fac
 	f := rasm.ClampD((mxFl-w.DragX0)/width+float64(w.DragF0), 0, 1)
 	// Restore the press point without correcting for continuous mouse motion.
@@ -607,8 +672,10 @@ func (w *Number) scrubValue(e *rasm.InputEvent) float64 {
 		} else {
 			w.DragStart = w.Value
 		}
+
 		w.DragX0 = float64(e.X)
 	}
+
 	if w.isSlider() {
 		return w.sliderDragValue(float64(e.X), e.Mods)
 	}
@@ -619,6 +686,7 @@ func (w *Number) scrubValue(e *rasm.InputEvent) float64 {
 // dragOrigin excludes motion inside the drag threshold.
 func (w *Number) dragOrigin(e *rasm.InputEvent) {
 	th := max(3, int(0.15*float32(rasm.RendererOf(w).Unit()))) // the core's drag threshold
+
 	w.DragX0 = float64((e.X - e.Dx) + rasm.ClampI(e.Dx, -th, th))
 	w.DragF0 = w.sliderFraction()
 	w.DragStart = w.Value
@@ -631,6 +699,7 @@ func (w *Number) multiDrag(e *rasm.InputEvent) bool {
 	if ctx == nil {
 		return true
 	}
+
 	threshold := max(3, int(0.25*float32(rasm.RendererOf(w).Unit())))
 	if w.DragMode == 2 { // collecting
 		under := rasm.As[*Number](ctx.HitAt(w.X+w.W/2, e.Y))
@@ -639,28 +708,35 @@ func (w *Number) multiDrag(e *rasm.InputEvent) bool {
 			w.multi = append(w.multi, dragField{under, under.Value})
 			under.Invalidate()
 		}
+
 		if rasm.AbsInt(e.X-w.multiX0) <= threshold {
 			return true
 		}
+
 		// Resume scrubbing immediately if no other field joined.
 		if len(w.multi) == 1 {
 			w.endMulti(false)
+
 			w.DragMode = 1
 
 			return false
 		}
+
 		w.DragMode = 3
 		w.multiX0 = e.X
 
 		return true
 	}
+
 	// SetValue callbacks can detach a field and end the drag.
 	for _, field := range w.multi {
 		m := field.node
+
 		m.DragStart = field.start
 		m.DragX0 = float64(w.multiX0)
 		m.DragMods = e.Mods
 		m.scrub(m.dragValue(float64(e.X), e.Mods))
+
 		if w.multi == nil {
 			break
 		}
@@ -676,9 +752,11 @@ func (w *Number) arrowWidth() int {
 func (w *Number) drawTexts(rd *rasm.Renderer, r rasm.Rect, color [4]uint8) {
 	val := w.Display()
 	tr := r // narrowed by the widget (arrow zones), plus the text margin
+
 	if w.Label != "" {
 		vw := rd.TextWidth(val, false)
 		lr := tr
+
 		lr.Xmax = int(float64(tr.Xmax) - float64(vw) - float64(rd.Pad()))
 		rd.TextIn(lr, w.Label, color, rasm.AlignLeft, false)
 		rd.TextIn(tr, val, color, rasm.AlignRight, false)
@@ -698,6 +776,7 @@ func (w *Number) endMulti(restore bool) {
 	if restore {
 		for _, field := range w.multi {
 			field.node.restoreScrub(field.start)
+
 			if w.multi == nil {
 				return
 			}
@@ -709,6 +788,7 @@ func (w *Number) endMulti(restore bool) {
 		field.node.Selected = false
 		field.node.Invalidate()
 	}
+
 	w.multi = nil
 }
 
@@ -717,9 +797,11 @@ func snapFloat(v, rng float64, small bool) float64 {
 	if small {
 		f = 0.1
 	}
+
 	if rng < 2.10 {
 		return math.Round(v*10.0/f) * 0.1 * f
 	}
+
 	if rng < 21.0 {
 		return math.Round(v/f) * f
 	}
@@ -741,13 +823,16 @@ func (w *Number) scrub(value float64) {
 			w.rollback = func() {}
 		}
 	}
+
 	w.SetValue(value)
 }
 
 func (w *Number) restoreScrub(value float64) {
 	if undo := w.rollback; undo != nil {
 		w.rollback = nil
+
 		undo()
 	}
+
 	w.SetValue(value)
 }

@@ -28,7 +28,9 @@ func New(root rasm.Widget, width, height int) *Session {
 	if !validSize(width, height) {
 		panic("coretest: invalid initial size")
 	}
+
 	s := &Session{Ctx: Bind(root), now: time.Second}
+
 	s.images = rasm.NewImageCache()
 	s.Ctx.SetImageCache(s.images)
 	s.Ctx.SetHost(sessionHost{s, rasm.HostFuncs{
@@ -46,6 +48,7 @@ func New(root rasm.Widget, width, height int) *Session {
 func (s *Session) Close() {
 	s.Ctx.Free()
 	s.images.Exit()
+
 	s.timers = nil
 }
 
@@ -73,13 +76,17 @@ func (s *Session) Advance(d time.Duration) {
 	if d < 0 || d > math.MaxInt64-s.now {
 		panic("coretest: invalid time advance")
 	}
+
 	s.steps = append(s.steps, Step{Kind: "advance", Duration: d})
+
 	end := s.now + d
 
 	for len(s.timers) != 0 && s.timers[0].due <= end {
 		t := s.timers[0]
+
 		s.timers = s.timers[1:]
 		s.now = t.due
+
 		if t.fire != nil {
 			t.fire()
 		}
@@ -93,6 +100,7 @@ func (s *Session) Resize(width, height int) {
 	if !validSize(width, height) {
 		panic("coretest: invalid size")
 	}
+
 	s.steps = append(s.steps, Step{Kind: "resize", Width: width, Height: height})
 	s.Ctx.Configure(width, height)
 }
@@ -100,8 +108,10 @@ func (s *Session) Resize(width, height int) {
 // Frame renders and retains a new full raster at the current virtual time.
 func (s *Session) Frame() *gpu.Raster {
 	s.steps = append(s.steps, Step{Kind: "frame"})
+
 	w, h := s.Ctx.WinW, s.Ctx.WinH
 	r := gpu.NewRaster(w, h)
+
 	_, _ = s.Ctx.Render(r, w, h, true) // fresh software raster
 	s.Frames = append(s.Frames, r)
 
@@ -243,6 +253,7 @@ func (s *Session) after(delay time.Duration, fire func()) rasm.Timer {
 	for i > 0 && s.timers[i-1].due > t.due {
 		i--
 	}
+
 	s.timers = slices.Insert(s.timers, i, t)
 
 	return t

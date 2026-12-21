@@ -28,6 +28,7 @@ func New() *Curve {
 	for c := range 4 {
 		w.data.pts[c] = [][2]float32{{0, 0}, {1, 1}}
 	}
+
 	w.HeightUnits = 8
 
 	return w
@@ -57,6 +58,7 @@ func newSpline(points [][2]float32) spline {
 	if n < 2 {
 		return spline{points: points}
 	}
+
 	p := slices.Clone(points)
 	slices.SortStableFunc(p, func(a, b [2]float32) int {
 		return cmp.Compare(a[0], b[0])
@@ -66,6 +68,7 @@ func newSpline(points [][2]float32) spline {
 	for i := 0; i+1 < n; i++ {
 		dd[i] = (p[i+1][1] - p[i][1]) / max(1e-9, p[i+1][0]-p[i][0])
 	}
+
 	m[0] = dd[0]
 
 	m[n-1] = dd[n-2]
@@ -81,8 +84,10 @@ func newSpline(points [][2]float32) spline {
 			a := m[i] / dd[i]
 			b := m[i+1] / dd[i]
 			s := a*a + b*b
+
 			if s > 9 {
 				t := 3 / float32(math.Sqrt(float64(s)))
+
 				m[i] = t * a * dd[i]
 				m[i+1] = t * b * dd[i]
 			}
@@ -95,21 +100,26 @@ func newSpline(points [][2]float32) spline {
 func (s spline) eval(x float32) float32 {
 	p, m := s.points, s.tangents
 	n := len(p)
+
 	if n == 0 {
 		return x
 	}
+
 	if x <= p[0][0] {
 		return p[0][1]
 	}
+
 	if x >= p[n-1][0] || n < 2 {
 		return p[n-1][1]
 	}
+
 	j := sort.Search(n, func(i int) bool {
 		return x <= p[i][0]
 	})
 	if j == n {
 		return p[n-1][1]
 	}
+
 	i := j - 1
 	h := max(1e-9, p[j][0]-p[i][0])
 	t := (x - p[i][0]) / h
@@ -144,32 +154,39 @@ func (n *Curve) Press(e *rasm.InputEvent) int {
 	for i := range d.pts[ch] {
 		sx, sy := curveToPx(n, d.pts[ch][i][0], d.pts[ch][i][1])
 		dist := float32(math.Hypot(float64(sx-float32(e.X)), float64(sy-float32(e.Y))))
+
 		if dist < best {
 			near = i
 			best = dist
 		}
 	}
+
 	if near < 0 {
 		fx := rasm.ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
 		fy := rasm.ClampF(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
 		value := Evaluate(n, ch, fx)
 		_, cy := curveToPx(n, fx, value)
 		onCurve := rasm.FAbs(cy-float32(e.Y)) < 0.5*float32(rasm.RendererOf(n).Unit())
+
 		if onCurve || rasm.EvCtrl(e) {
 			if onCurve {
 				fy = value
 			}
+
 			near = len(d.pts[ch])
 			d.pts[ch] = append(d.pts[ch], [2]float32{fx, fy})
 			d.selected = near
 			d.drag = near
+
 			curveChanged(n)
 
 			return 1
 		}
 	}
+
 	d.selected = near
 	d.drag = near
+
 	n.Invalidate()
 
 	return 1
@@ -181,14 +198,18 @@ func (n *Curve) Drag(e *rasm.InputEvent) int {
 	if d.drag < 0 || d.drag >= len(d.pts[d.channel]) {
 		return 0
 	}
+
 	fx := rasm.ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
 	fy := rasm.ClampF(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
+
 	if rasm.EvCtrl(e) { // snap to the grid
 		fx = rasm.FloorF(fx*8+0.5) / 8
 		fy = rasm.FloorF(fy*8+0.5) / 8
 	}
+
 	d.pts[d.channel][d.drag][0] = fx
 	d.pts[d.channel][d.drag][1] = fy
+
 	curveChanged(n)
 
 	return 1
@@ -204,10 +225,12 @@ func (n *Curve) Release(e *rasm.InputEvent) int {
 func removeCurvePoint(n *Curve) {
 	d := &n.data
 	ch, s := d.channel, d.selected
+
 	if s >= 0 && len(d.pts[ch]) > 2 {
 		d.pts[ch] = slices.Delete(d.pts[ch], s, s+1)
 		d.selected = -1
 		d.drag = -1
+
 		curveChanged(n)
 	}
 }
@@ -236,36 +259,31 @@ func (n *Curve) Draw(rd *rasm.Renderer) {
 	rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), back)
 	rd.ClipPush(n.X, n.Y, n.W, n.H)
 
-	for k := range 5 {
-		g := rasm.RGBA(wc.OutlineSel)
-		if k%4 == 0 {
-			g[3] = 92.0 / 255
-		} else {
-			g[3] = 64.0 / 255
-		}
-		rd.FillF(rasm.FloorF(float32(n.X)+float32(n.W-1)*float32(k)/4+0.5),
-			float32(n.Y), 1, float32(n.H), g)
-		rd.FillF(float32(n.X),
-			rasm.FloorF(float32(n.Y)+float32(n.H-1)*float32(k)/4+0.5),
-			float32(n.W), 1, g)
-	}
+	drawCurveGrid(rd, n)
+
 	const steps = 96
+
 	active := newSpline(d.pts[d.channel])
 
 	var poly [steps + 3][2]float32
+
 	for i := 0; i <= steps; i++ {
 		x := float32(i) / steps
+
 		poly[i][0], poly[i][1] = curveToPx(n, x, active.eval(x))
 	}
+
 	poly[steps+1] = [2]float32{float32(n.X + n.W), float32(n.Y + n.H)}
 	poly[steps+2] = [2]float32{float32(n.X), float32(n.Y + n.H)}
 	rd.R.Polygon(poly[:], rasm.RGBA(wc.Item))
 
 	drawCurveChannels(rd, n, active)
+
 	ch := d.channel
 	pointSize := max(2*rd.Px(), min(6*rd.Scale(), 20))
 	pt := rasm.RGBA(wc.Text)
 	ptSel := rasm.RGBA(wc.TextSel)
+
 	pt[3] = 1
 	ptSel[3] = 1
 
@@ -273,14 +291,35 @@ func (n *Curve) Draw(rd *rasm.Renderer) {
 		sx, sy := curveToPx(n, d.pts[ch][i][0], d.pts[ch][i][1])
 		col := pt
 		size := pointSize
+
 		if i == d.selected {
 			col = ptSel
+
 			size *= 1.4
 		}
+
 		rd.R.Circle(sx, sy, size*0.5, 0, col)
 	}
+
 	rd.ClipPop()
 	colorplot.Outline(rd, rasm.NodeRect(n), wc.Outline)
+}
+
+func drawCurveGrid(rd *rasm.Renderer, n *Curve) {
+	for k := range 5 {
+		g := rasm.RGBA(rd.Theme.Curve.OutlineSel)
+		if k%4 == 0 {
+			g[3] = 92.0 / 255
+		} else {
+			g[3] = 64.0 / 255
+		}
+
+		rd.FillF(rasm.FloorF(float32(n.X)+float32(n.W-1)*float32(k)/4+0.5),
+			float32(n.Y), 1, float32(n.H), g)
+		rd.FillF(float32(n.X),
+			rasm.FloorF(float32(n.Y)+float32(n.H-1)*float32(k)/4+0.5),
+			float32(n.W), 1, g)
+	}
 }
 
 func drawCurveChannels(rd *rasm.Renderer, n *Curve, active spline) {
@@ -293,25 +332,31 @@ func drawCurveChannels(rd *rasm.Renderer, n *Curve, active spline) {
 			if (pass == 0) == current {
 				continue // other channels first, dimmed
 			}
+
 			idx := 0
 			if d.nchannels > 1 {
 				idx = ch
 			}
+
 			col := colorplot.Channels[idx]
 			line := active
+
 			if !current {
 				col[3] = 0.25
 				line = newSpline(d.pts[ch])
 			} else {
 				col = rasm.RGBA(wc.InnerSel)
 			}
+
 			px, py := curveToPx(n, 0, line.eval(0))
 
 			const lineSteps = 96
+
 			for i := 1; i <= lineSteps; i++ {
 				x := float32(i) / lineSteps
 				sx, sy := curveToPx(n, x, line.eval(x))
 				rd.R.Line(px, py, sx, sy, 1, col)
+
 				px, py = sx, sy
 			}
 		}
@@ -321,6 +366,7 @@ func drawCurveChannels(rd *rasm.Renderer, n *Curve, active spline) {
 // SetChannelCount limits the number of channels to one through four.
 func (n *Curve) SetChannelCount(count int) {
 	n.Stale()
+
 	n.data.nchannels = max(1, min(count, len(n.data.pts)))
 	n.Invalidate()
 }
@@ -328,6 +374,7 @@ func (n *Curve) SetChannelCount(count int) {
 // SetChannel selects an available channel and clears the point selection.
 func (n *Curve) SetChannel(channel int) {
 	n.Stale()
+
 	n.data.channel = max(0, min(channel, n.data.nchannels-1))
 	n.data.selected = -1
 	n.data.drag = -1
@@ -358,7 +405,9 @@ func Count(n *Curve, ch int) int {
 // Get returns a control point and reports whether it exists.
 func Get(n *Curve, ch, i int) ([2]float32, bool) {
 	d := &n.data
+
 	ch = max(0, min(ch, 3))
+
 	if i < 0 || i >= len(d.pts[ch]) {
 		return [2]float32{}, false
 	}
@@ -369,13 +418,16 @@ func Get(n *Curve, ch, i int) ([2]float32, bool) {
 // Set replaces the control points in channel ch.
 func Set(n *Curve, ch int, xy [][2]float32, count int) {
 	d := &n.data
+
 	ch = max(0, min(ch, 3))
 	count = max(0, min(count, len(xy)))
 	d.pts[ch] = slices.Clone(xy[:count])
 	d.selected = -1
+
 	if ch == d.channel {
 		d.drag = -1
 	}
+
 	n.Invalidate()
 }
 

@@ -30,15 +30,19 @@ func (screen *Screen) windowRect() rasm.Rect {
 func (screen *Screen) changed() {
 	rasm.Relayout(screen)
 	rasm.Invalidate(screen)
+
 	// Consume each notice before dispatch and rescan afterward because handlers can edit the screen.
 	for i := 0; i < len(screen.Kids); i++ {
 		area := screen.area(i)
 		if area.newPending {
 			area.newPending = false
+
 			rasm.Emit(screen, rasm.EvArea, nil, float64(i), AreaNew)
+
 			i = -1
 		}
 	}
+
 	rasm.Emit(screen, rasm.EvChange, nil, 0, 0)
 }
 
@@ -72,27 +76,35 @@ func (screen *Screen) freeArea(area *Area) {
 	if screen.active == area {
 		screen.active = nil
 	}
+
 	if screen.jd.sa1 == area {
 		screen.jd.sa1 = nil
 	}
+
 	if screen.jd.sa2 == area {
 		screen.jd.sa2 = nil
 	}
+
 	if area.closing {
 		return // the host is removing it, or a close handler is closing it already
 	}
+
 	index := screen.areaIndex(area)
 	retained := area.Retained
 	// the close handler may drop the host's last hold
 	attached := area.Parent == &screen.Base
+
 	area.closing = true
+
 	if index >= 0 && !area.newPending { // the host never heard of one made now
 		rasm.Emit(area, rasm.EvArea, nil, float64(index), AreaClosed)
 	}
+
 	area.newPending = false
 	if attached && area.Parent == &screen.Base {
 		screen.Remove(area)
 	}
+
 	area.closing = false
 	if attached && !retained {
 		area.Free() // made here (a split): nobody else holds it
@@ -103,6 +115,7 @@ func (screen *Screen) splitArea(area *Area, dirAxis int, fac float32) *Area {
 	if area == nil {
 		return nil
 	}
+
 	windowRect := screen.windowRect()
 
 	split := screen.splitPoint(&area.areaGeometry, &windowRect, dirAxis, fac)
@@ -111,6 +124,7 @@ func (screen *Screen) splitArea(area *Area, dirAxis int, fac float32) *Area {
 	}
 
 	var newa *Area
+
 	if dirAxis == AxisH {
 		newa = screen.splitHorizontal(area, split, fac)
 	} else {
@@ -121,6 +135,7 @@ func (screen *Screen) splitArea(area *Area, dirAxis int, fac float32) *Area {
 		screen.addEdge(area.v2, sv2)
 		screen.addEdge(sv2, area.v3)
 		screen.addEdge(sv1, sv2)
+
 		if fac > 0.5 {
 			// new areas: right
 			newa = screen.addArea(area, sv1, sv2, area.v3, area.v4)
@@ -138,6 +153,7 @@ func (screen *Screen) splitArea(area *Area, dirAxis int, fac float32) *Area {
 
 	screen.removeDuplicateEdges()
 	screen.removeUnusedEdges()
+
 	newa.newPending = true // the host hears of it once the edit is done
 
 	return newa
@@ -169,12 +185,15 @@ func (saA *areaGeometry) orientation(saB *areaGeometry, rd *rasm.Renderer) int {
 	if topA == bottomB && overlapX >= minX {
 		return dirN // saA to bottom of saB
 	}
+
 	if bottomA == topB && overlapX >= minX {
 		return dirS // saA on top of saB
 	}
+
 	if leftA == rightB && overlapY >= minY {
 		return dirW // saA to right of saB
 	}
+
 	if rightA == leftB && overlapY >= minY {
 		return dirE // saA to left of saB
 	}
@@ -249,17 +268,22 @@ func (screen *Screen) areasCanAlignGeom(sa1, sa2 *areaGeometry, skip1, skip2 *Ar
 	if dir == dirNone {
 		return false
 	}
+
 	offset1, offset2 := sa1.offsets(sa2, dir)
 	tolerance := int(areaJointolenceX(rasm.RendererOf(screen)))
+
 	if dirIsHorizontal(dir) {
 		tolerance = int(areaJointolenceY(rasm.RendererOf(screen)))
 	}
+
 	if rasm.AbsInt(offset1) >= tolerance || rasm.AbsInt(offset2) >= tolerance {
 		return false // misalignment is too great
 	}
+
 	// Areas that are smaller than minimum sizes, sharing an edge to be moved.
 	vertical := dirIsVertical(dir)
 	lo, hi := min(sa1.v1.y, sa2.v1.y), max(sa1.v3.y, sa2.v3.y)
+
 	if vertical {
 		lo, hi = min(sa1.v1.x, sa2.v1.x), max(sa1.v3.x, sa2.v3.x)
 	}
@@ -268,10 +292,12 @@ func (screen *Screen) areasCanAlignGeom(sa1, sa2 *areaGeometry, skip1, skip2 *Ar
 		if area == skip1 || area == skip2 {
 			continue
 		}
+
 		a1, a3 := area.v1.y, area.v3.y
 		if vertical {
 			a1, a3 = area.v1.x, area.v3.x
 		}
+
 		if a3-a1 < tolerance && (a1 == lo || a3 == hi) {
 			return false // a narrow area interferes
 		}
@@ -285,6 +311,7 @@ func (screen *Screen) areasAlign(sa1, sa2 *Area, dir int) bool {
 	if !screen.areasCanAlign(sa1, sa2, dir) {
 		return false
 	}
+
 	if dirIsHorizontal(dir) {
 		// horizontal join, use average for new top and bottom.
 		top := (sa1.v2.y + sa2.v2.y) / 2
@@ -319,22 +346,26 @@ func (screen *Screen) areaJoinAligned(sa1, sa2 *Area) bool {
 		sa1.v2 = sa2.v2
 		screen.addEdge(sa1.v2, sa1.v3)
 		screen.addEdge(sa1.v1, sa1.v4)
+
 	case dirN: // sa1 to bottom of sa2 = North.
 		sa1.v2 = sa2.v2
 		sa1.v3 = sa2.v3
 		screen.addEdge(sa1.v1, sa1.v2)
 		screen.addEdge(sa1.v3, sa1.v4)
+
 	case dirE: // sa1 to left of sa2 = East.
 		sa1.v3 = sa2.v3
 		sa1.v4 = sa2.v4
 		screen.addEdge(sa1.v2, sa1.v3)
 		screen.addEdge(sa1.v1, sa1.v4)
+
 	case dirS: // sa1 on top of sa2 = South.
 		sa1.v1 = sa2.v1
 		sa1.v4 = sa2.v4
 		screen.addEdge(sa1.v1, sa1.v2)
 		screen.addEdge(sa1.v3, sa1.v4)
 	}
+
 	screen.freeArea(sa2)
 
 	return true
@@ -344,29 +375,37 @@ func (screen *Screen) areaJoinAligned(sa1, sa2 *Area) bool {
 func (screen *Screen) trimArea(area **Area, size int, dir int, reverse bool) *Area {
 	vertical := dirIsVertical(dir)
 	tolerance := areaJointolenceX(rasm.RendererOf(screen))
+
 	if !vertical {
 		tolerance = areaJointolenceY(rasm.RendererOf(screen))
 	}
+
 	if float32(rasm.AbsInt(size)) < tolerance {
 		return nil
 	}
+
 	a := *area
 	span := a.v3.y - a.v1.y
+
 	if vertical {
 		span = a.v3.x - a.v1.x
 	}
+
 	fac := float32(rasm.AbsInt(size)) / float32(span)
 	if reverse == vertical {
 		fac = 1 - fac
 	}
+
 	axis := AxisH
 	if vertical {
 		axis = AxisV
 	}
+
 	newsa := screen.splitArea(*area, axis, fac)
 	if newsa == nil {
 		return nil // too narrow to slice: nothing to swap
 	}
+
 	// The split returns the smaller area, so the halves may need swapping.
 	if ((fac > 0.5) == vertical) != reverse {
 		*area, newsa = newsa, *area
@@ -381,26 +420,33 @@ func (screen *Screen) trimmedCopy(a *areaGeometry, size, dir int, reverse bool) 
 	c := areaGeometry{&v[0], &v[1], &v[2], &v[3]}
 	vertical := dirIsVertical(dir)
 	tolerance := areaJointolenceX(rasm.RendererOf(screen))
+
 	if !vertical {
 		tolerance = areaJointolenceY(rasm.RendererOf(screen))
 	}
+
 	if float32(rasm.AbsInt(size)) < tolerance {
 		return &c
 	}
+
 	span := a.v3.y - a.v1.y
 	if vertical {
 		span = a.v3.x - a.v1.x
 	}
+
 	fac := float32(rasm.AbsInt(size)) / float32(span)
 	if reverse == vertical {
 		fac = 1 - fac
 	}
+
 	axis := AxisH
 	if vertical {
 		axis = AxisV
 	}
+
 	windowRect := screen.windowRect()
 	split := screen.splitPoint(a, &windowRect, axis, fac)
+
 	if split == 0 {
 		return &c
 	}
@@ -428,6 +474,7 @@ func (screen *Screen) areaJoinCanAlign(sa1, sa2 *Area, dir, offset1, offset2 int
 	} else {
 		g1 = screen.trimmedCopy(g1, offset1, dir, false)
 	}
+
 	if offset2 > 0 {
 		g1 = screen.trimmedCopy(g1, offset2, dir, true)
 	} else {
@@ -443,6 +490,7 @@ func (screen *Screen) joinAreasEx(sa1, sa2 *Area, closeAllRemainders bool) bool 
 	if dir == dirNone {
 		return false
 	}
+
 	offset1, offset2 := sa1.offsetsTo(sa2, dir)
 	if !screen.areaJoinCanAlign(sa1, sa2, dir, offset1, offset2) {
 		return false
@@ -450,11 +498,13 @@ func (screen *Screen) joinAreasEx(sa1, sa2 *Area, closeAllRemainders bool) bool 
 
 	// Split Left/Top into a new area if overhanging.
 	var side1, side2 *Area
+
 	if offset1 > 0 {
 		side1 = screen.trimArea(&sa2, offset1, dir, false)
 	} else {
 		side1 = screen.trimArea(&sa1, offset1, dir, false)
 	}
+
 	// Split Right/Bottom into a new area if overhanging.
 	if offset2 > 0 {
 		side2 = screen.trimArea(&sa1, offset2, dir, true)
@@ -471,10 +521,12 @@ func (screen *Screen) joinAreasEx(sa1, sa2 *Area, closeAllRemainders bool) bool 
 		if side1 != nil {
 			screen.closeArea(side1, sa1)
 		}
+
 		if side2 != nil {
 			screen.closeArea(side2, sa1)
 		}
 	}
+
 	if screen.active == sa2 {
 		screen.active = nil
 	}
@@ -490,22 +542,27 @@ func (screen *Screen) closeArea(area *Area, notArea *Area) bool {
 	if area == nil {
 		return false
 	}
+
 	var sa2 *Area
+
 	bestAlignment := float32(0)
 
 	for _, neighbor := range screen.areas {
 		if neighbor == area || neighbor == notArea || neighbor.closing {
 			continue
 		}
+
 		dir := area.orientationTo(neighbor)
 		if dir != dirNone {
 			vertical := dirIsVertical(dir)
 			areaLength := area.v3.y - area.v1.y
 			arLength := neighbor.v3.y - neighbor.v1.y
+
 			if vertical {
 				areaLength = area.v3.x - area.v1.x
 				arLength = neighbor.v3.x - neighbor.v1.x
 			}
+
 			alignment := float32(min(areaLength, arLength)) / float32(max(areaLength, arLength))
 			if alignment > bestAlignment {
 				bestAlignment = alignment
@@ -513,6 +570,7 @@ func (screen *Screen) closeArea(area *Area, notArea *Area) bool {
 			}
 		}
 	}
+
 	// Join from neighbor into this area to close it.
 	return sa2 != nil && screen.joinAreasEx(sa2, area, true)
 }
@@ -524,6 +582,7 @@ func (screen *Screen) swapAreas(a, b *Area) {
 	a.v3, b.v3 = b.v3, a.v3
 	a.v4, b.v4 = b.v4, a.v4
 	a.totrct, b.totrct = b.totrct, a.totrct
+
 	rasm.Relayout(screen)
 }
 
@@ -541,14 +600,17 @@ func (screen *Screen) areaDockingApply(sa1, sa2 *Area, dockTarget int, factor fl
 		if newa == nil {
 			return false
 		}
+
 		// Select the docked half: the split returns right or top above 0.5 and left or bottom otherwise.
 		if (fac > 0.5) == farSide {
 			sa2 = newa
 		}
 	}
+
 	if sameArea {
 		return true
 	}
+
 	if !alignedNeighbors || !screen.joinAreas(sa1, sa2) {
 		// Move the source into the target's place and close what is left.
 		screen.swapAreas(sa2, sa1)
@@ -573,6 +635,7 @@ func (screen *Screen) stateApply(area *Area, state int) {
 			}
 		}
 	}
+
 	if area.full != 0 {
 		area.full = 0
 		screen.state = ScreenNormal
@@ -594,6 +657,7 @@ func (screen *Screen) stateToggle(area *Area, state int) {
 
 func (screen *Screen) splitHorizontal(area *Area, split int, fac float32) *Area {
 	var newa *Area
+
 	sv1 := screen.addVertex(area.v1.x, split)
 	sv2 := screen.addVertex(area.v4.x, split)
 
@@ -602,6 +666,7 @@ func (screen *Screen) splitHorizontal(area *Area, split int, fac float32) *Area 
 	screen.addEdge(area.v3, sv2)
 	screen.addEdge(sv2, area.v4)
 	screen.addEdge(sv1, sv2)
+
 	if fac > 0.5 {
 		// new areas: top
 		newa = screen.addArea(area, sv1, area.v2, area.v3, sv2)
@@ -624,11 +689,14 @@ func dockSplit(dockTarget int, factor float32) (int, float32, bool) {
 	if dockTarget == DockLeft || dockTarget == DockRight {
 		dir = AxisV
 	}
+
 	farSide := dockTarget == DockRight || dockTarget == DockTop
 	fac := factor
+
 	if farSide {
 		fac = 1 - factor
 	}
+
 	if farSide && fac == 0.5 {
 		fac = math.Nextafter32(0.5, 1) // a tie would hand back the near half
 	}
@@ -642,6 +710,7 @@ func (screen *Screen) setAreaFullState(area *Area, state int) {
 			screen.stateApply(other, other.full) // one at a time
 		}
 	}
+
 	if state == ScreenFull {
 		// temporarily hide the side panels/header
 		for _, c := range area.Kids {
@@ -649,12 +718,14 @@ func (screen *Screen) setAreaFullState(area *Area, state int) {
 			if region == nil {
 				continue
 			}
+
 			region.FlagFullscreen = region.Flag
 			if regionHiddenInFocus(region.Type) {
 				region.Flag |= RgnFlagHidden
 			}
 		}
 	}
+
 	area.full = state
 	screen.state = state
 }

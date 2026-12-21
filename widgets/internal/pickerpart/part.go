@@ -26,6 +26,7 @@ func (part *Part) Wheel(e *rasm.InputEvent) int {
 	if p == nil {
 		return 0
 	}
+
 	hsv := p.HSV()
 	p.SetHSV(hsv[0], hsv[1], hsv[2]+0.05*float32(e.Delta))
 
@@ -38,13 +39,16 @@ func (part *Part) DrawCursor(rd *rasm.Renderer, x, y float32) {
 	hsv := part.Picker.HSV()
 	r, g, b := HSVToRGB(hsv[0], hsv[1], hsv[2])
 	radius := ((12.0 * rd.Scale()) + rd.Px()) * 0.5
+
 	if part.Pressed() {
 		radius = ((20.0 * rd.Scale()) + rd.Px()) * 0.5
 	}
+
 	v := hsv[2]
 	bg := [4]float32{0, 0, 0, v / 2}
 	fg := [4]float32{1, 1, 1, min(1-v+0.2, 0.8)}
 	col := [4]float32{r, g, b, 1}
+
 	rd.R.Circle(x, y, radius+1, 0, bg)
 	rd.R.Circle(x, y, radius, 0, fg)
 	rd.R.Circle(x, y, radius-1, 0, col)
@@ -63,17 +67,22 @@ func HSVToRGB(h, s, v float32) (r, g, b float32) {
 // RGBToHSV converts RGB to HSV with hue in turns.
 func RGBToHSV(r, g, b float32) (h, s, v float32) {
 	k := float32(0)
+
 	if g < b {
 		g, b = b, g
 		k = -1
 	}
+
 	minGB := b
+
 	if r < g {
 		r, g = g, r
 		k = -2.0/6.0 - k
 		minGB = min(g, b)
 	}
+
 	chroma := r - minGB
+
 	h = rasm.FAbs(k + (g-b)/(6*chroma+1e-20))
 	s = chroma / (r + 1e-20)
 	v = r

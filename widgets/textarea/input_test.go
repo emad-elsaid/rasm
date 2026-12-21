@@ -16,11 +16,14 @@ import (
 
 func imeRig(t *testing.T, text string) (*rasm.Context, *Textarea, *gpu.Raster) {
 	t.Helper()
+
 	r := gpu.NewRaster(300, 200)
 	fieldtest.Renderer.BeginFrame(r, 300, 200)
 	fieldtest.Renderer.ClipReset(300, 200)
+
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := rasm.NewContext(root)
+
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 
 	n := New("", Opt{})
@@ -35,7 +38,9 @@ func imeRig(t *testing.T, text string) (*rasm.Context, *Textarea, *gpu.Raster) {
 func TestTextarea_Wheel(t *testing.T) {
 	w := New("1\n2\n3\n4\n5\n6", Opt{Rows: 2})
 	s := coretest.New(w, 200, 40)
+
 	defer s.Close()
+
 	s.Frame()
 	s.ScrollPx(10, 10, -1, -5, 0)
 	require.Positive(t, w.scroll)
@@ -45,8 +50,11 @@ func TestTextarea_Press(t *testing.T) {
 	t.Run("extend across lines and cut from the touch menu", func(t *testing.T) {
 		w := New("first\nsecond", Opt{Rows: 4})
 		s := coretest.New(column.New(column.Opt{Padding: 60}, w), 400, 260)
+
 		defer s.Close()
+
 		s.Frame()
+
 		x := float32(w.X + taIns(w, 3))
 		y := float32(w.Y + taIns(w, 0))
 		h := float32(taLineH(w))
@@ -79,6 +87,7 @@ func TestTextarea_Press(t *testing.T) {
 	require.False(t, ctx.Focus == ta.BaseWidget())
 
 	SetText(ta, "abc\ndef")
+
 	// a click on the second line starts editing there
 	lineH := taLineH(ta)
 	ctx.Press(fieldtest.Renderer.Pad(), fieldtest.Renderer.Pad()/2+lineH+lineH/2, 0)
@@ -98,9 +107,12 @@ func TestTextarea_Press(t *testing.T) {
 func TestTextarea_Key(t *testing.T) {
 	t.Run("submit modifiers", func(t *testing.T) {
 		var submitted []string
+
 		n := New("", Opt{SubmitMods: rasm.Ctrl, OnSubmit: func(s string) { submitted = append(submitted, s) }})
 		s := coretest.New(n, 320, 180)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Ctx.FocusNode(n)
 		s.Key("hello", "", 0)
@@ -113,12 +125,16 @@ func TestTextarea_Key(t *testing.T) {
 	})
 	t.Run("image paste preserves selection and falls back to text", func(t *testing.T) {
 		var image rasm.ClipboardImage
+
 		n := New("hello", Opt{OnPasteImage: func(img rasm.ClipboardImage) { image = img }})
 		s := coretest.New(n, 320, 180)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Ctx.FocusNode(n)
 		s.Key("", "a", rasm.Ctrl)
+
 		want := rasm.ClipboardImage{MIME: "image/png", Data: []byte{0, 255}}
 		prev := s.Ctx.Host
 		s.Ctx.SetHost(rasm.HostFuncs{ClipImageFunc: func() (rasm.ClipboardImage, bool) { return want, true }})
@@ -133,19 +149,24 @@ func TestTextarea_Key(t *testing.T) {
 	})
 	t.Run("image paste uses only current native data", func(t *testing.T) {
 		var changes int
+
 		n := New("keep", Opt{
 			OnPasteImage: func(rasm.ClipboardImage) { t.Fatal("unexpected image") },
 			OnChange:     func(string) { changes++ },
 		})
 		s := coretest.New(n, 320, 180)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Ctx.FocusNode(n)
 		s.Key("", "a", rasm.Ctrl)
+
 		host := rasm.HostFuncs{ClipImageFunc: func() (rasm.ClipboardImage, bool) {
 			return rasm.ClipboardImage{}, false
 		}}
 		s.Ctx.SetHost(host)
+
 		defer s.Ctx.ClipboardSet(s.Ctx.ClipboardGet())
 
 		for _, cached := range []string{"stale", ""} {
@@ -154,9 +175,11 @@ func TestTextarea_Key(t *testing.T) {
 			require.Equal(t, "keep", n.TextValue())
 			require.True(t, n.HasSelection())
 			require.Zero(t, changes)
+
 			undo, _ := s.Ctx.UndoDepth()
 			require.Zero(t, undo)
 		}
+
 		host.ClipGetFunc = func() (string, bool) { return "current", true }
 		s.Ctx.SetHost(host)
 		s.Key("", "v", rasm.Ctrl)
@@ -166,11 +189,15 @@ func TestTextarea_Key(t *testing.T) {
 	t.Run("text-only hosts retain local paste with image callback", func(t *testing.T) {
 		n := New("", Opt{OnPasteImage: func(rasm.ClipboardImage) { t.Fatal("unexpected image") }})
 		s := coretest.New(n, 320, 180)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Ctx.FocusNode(n)
 		s.Ctx.SetHost(rasm.NoHost{})
+
 		defer s.Ctx.ClipboardSet(s.Ctx.ClipboardGet())
+
 		s.Ctx.ClipboardSet("local")
 
 		for _, host := range []rasm.Host{rasm.NoHost{}, rasm.HostFuncs{}, &rasm.HostFuncs{}} {
@@ -227,6 +254,7 @@ func TestTextarea_Key(t *testing.T) {
 		SetText(ta, "hello world")
 
 		SetSelection(ta, 0, 5)
+
 		a, b, ok := Selection(ta)
 		require.True(t, ok)
 		require.Equal(t, 0, a)
@@ -256,6 +284,7 @@ func TestTextarea_Key(t *testing.T) {
 		SetSelection(ta, 0, 3)
 		require.Equal(t, 1, ctx.Key("", "v", rasm.Ctrl))
 		require.Equal(t, "", Text(ta), "an empty clipboard still deletes the selection")
+
 		u, _ := ctx.UndoDepth()
 
 		require.Equal(t, 1, u, "the paste recorded undo")

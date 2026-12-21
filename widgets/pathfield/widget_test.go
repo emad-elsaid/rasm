@@ -16,6 +16,7 @@ import (
 
 func TestBrowse(t *testing.T) {
 	var changed []string
+
 	picked := "/tmp/chosen"
 	field := New("Path", "/tmp/start", Opt{
 		Directory: true,
@@ -25,6 +26,7 @@ func TestBrowse(t *testing.T) {
 	require.Equal(t, "row", field.Type())
 	require.Len(t, field.Kids, 2)
 	require.True(t, field.Align)
+
 	text := rasm.As[*text.Text](field.Child(0))
 	button := rasm.As[*button.Button](field.Child(1))
 
@@ -45,6 +47,7 @@ func TestBrowse(t *testing.T) {
 
 	// a cancelled host picker changes nothing
 	picked = ""
+
 	rasm.Click(button)
 	require.Equal(t, []string{"/tmp/chosen"}, changed)
 
@@ -71,13 +74,17 @@ func TestValue(t *testing.T) {
 		t.Run(title, func(t *testing.T) {
 			field := New("Path", "/old", Opt{Directory: directory})
 			ctx := rasm.NewContext(column.New(column.Opt{}, field))
+
 			defer ctx.Free()
+
 			var got string
+
 			ctx.NewWindow = func(name string, _ *rasm.Context, _, _ int) (rasm.HostWindow, error) {
 				got = name
 
 				return nil, rasm.ErrNoHost
 			}
+
 			Browse(field)
 			require.Equal(t, title, got)
 			require.Equal(t, "/old", Value(field))
@@ -87,7 +94,9 @@ func TestValue(t *testing.T) {
 	t.Run("PathFieldWithoutWindowFactory", func(t *testing.T) {
 		field := New("Path", "/old", Opt{})
 		ctx := rasm.NewContext(column.New(column.Opt{}, field))
+
 		defer ctx.Free()
+
 		Browse(field)
 		require.Equal(t, "/old", Value(field))
 	})

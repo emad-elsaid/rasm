@@ -22,6 +22,7 @@ func soundtrack() []float32 {
 	samples := make([]float32, 4*8000)
 	for i := range samples {
 		t := float64(i) / 8000
+
 		samples[i] = float32(math.Sin(2*math.Pi*220*t) * math.Exp(-5*math.Mod(t, 0.5)))
 	}
 
@@ -33,6 +34,11 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
+
+	showSequence(data)
+}
+
+func showSequence(data []byte) {
 	// #region sequence
 	paused := func(offset time.Duration) *video.Video {
 		view := video.New(bytes.NewReader(data), video.Opt{Autoplay: new(false), Muted: true})
@@ -46,14 +52,18 @@ func main() {
 	preview := paused(0)
 	status := label.New("Scrub the ruler to preview", label.Opt{})
 
-	var track *timeline.Timeline
-	var clips []timeline.Event
-	var seek func(float64)
+	var (
+		track *timeline.Timeline
+		clips []timeline.Event
+		seek  func(float64)
+	)
+
 	audio := waveform.New(soundtrack(), waveform.Opt{OnSeek: func(f float64) {
 		at := clips[2].Start + f*clips[2].Duration
 		track.SetCursor(at)
 		seek(at)
 	}})
+
 	clips = []timeline.Event{
 		{Duration: 2, Child: clip("Take A", 0)},
 		{Start: 2, Duration: 2, Child: clip("Take B", 2*time.Second)},
@@ -71,6 +81,7 @@ func main() {
 				return
 			}
 		}
+
 		status.SetText(fmt.Sprintf("%.2f s    ·    Gap", at))
 	}
 	track = timeline.New(timeline.Opt{
@@ -80,6 +91,7 @@ func main() {
 		OnSeek: seek,
 		OnEdit: func(updated []timeline.Event) {
 			clips = updated
+
 			status.SetText("Edit saved · scrub to preview")
 		},
 	})

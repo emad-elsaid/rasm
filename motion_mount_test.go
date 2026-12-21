@@ -74,6 +74,7 @@ func TestMotionTrack(t *testing.T) {
 		require.True(t, ok)
 		require.Equal(t, anim.UnitEm, tr.Unit)
 		require.Equal(t, []int8{1}, tr.Rel)
+
 		_, ok = motionTrack(anim.PropValue, "1px", "2%")
 		require.False(t, ok)
 	})
@@ -81,7 +82,9 @@ func TestMotionTrack(t *testing.T) {
 
 func tickedValue(t *testing.T, start float64, m *Motion, at time.Duration) float64 {
 	t.Helper()
+
 	n := newTestScalar()
+
 	n.Value = start
 	mountMotion(n.BaseWidget(), m)
 	n.AnimationPlayer().Tick(0)

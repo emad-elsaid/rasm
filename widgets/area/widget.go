@@ -20,12 +20,15 @@ func New(editor string, body rasm.Widget, o Opt, regions ...rasm.Widget) *Area {
 	rasm.InitBase(n)
 	screenmodel.InitArea(&n.Area, editor)
 	o.Apply(n)
+
 	if !o.Fixed { // Fill the available space by default.
 		n.SetFill(true)
 	}
+
 	if o.Header != nil {
 		n.Add(areaheader.New(areaheader.Opt{}, o.Header...))
 	}
+
 	if body != nil {
 		n.Add(body)
 	}

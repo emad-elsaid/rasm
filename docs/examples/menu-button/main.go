@@ -16,6 +16,7 @@ func main() {
 
 		return
 	}
+
 	// #region menu-button
 	button := menubutton.New(
 		"Edit",

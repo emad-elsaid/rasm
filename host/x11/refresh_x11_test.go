@@ -16,10 +16,13 @@ import (
 func TestModePeriod(t *testing.T) {
 	mode := randr.ModeInfo{Htotal: 2200, Vtotal: 1125, DotClock: 148500000}
 	require.Equal(t, time.Second/60, modePeriod(mode))
+
 	mode.ModeFlags = randr.ModeFlagInterlace
 	require.Equal(t, time.Second/120, modePeriod(mode))
+
 	mode.ModeFlags = randr.ModeFlagDoubleScan
 	require.Equal(t, time.Second/30, modePeriod(mode))
+
 	mode.DotClock = 0
 	require.Zero(t, modePeriod(mode))
 }
@@ -34,6 +37,7 @@ func TestWindow_SelectOutput(t *testing.T) {
 	require.Equal(t, start.Add(time.Second/120), w.frameDue)
 	w.selectOutput(image.Pt(-40, 0))
 	require.Equal(t, start.Add(time.Second/75), w.frameDue)
+
 	w.outputs = nil
 	w.selectOutput(image.Point{})
 	require.Equal(t, start.Add(time.Second/60), w.frameDue)

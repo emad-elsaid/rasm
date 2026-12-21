@@ -15,6 +15,7 @@ func main() {
 
 		return
 	}
+
 	// #region tree-item
 	root := tree.Item(
 		"Scene", tree.NodeOpts{Icon: icons.SceneData},
@@ -46,6 +47,7 @@ func alternate() {
 		}),
 	)
 	root.SetExpanded(true)
+
 	tree := tree.New(
 		[]*tree.Node{root},
 		tree.Opt{Rows: 5},

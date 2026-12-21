@@ -19,14 +19,17 @@ type Port struct {
 // OutputPort stores the latest value and returns its synchronous publisher.
 func OutputPort[T any]() (*Port, func(T)) {
 	var value T
+
 	p := &Port{value: &value}
 
 	return p, func(v T) {
 		if p.sending {
 			return
 		}
+
 		value = v
 		p.sending = true
+
 		defer func() { p.sending = false }()
 
 		for _, target := range p.targets {
@@ -45,15 +48,18 @@ func InputPort[T any](receive func(T), fallback T) *Port {
 
 		return ok
 	}}
+
 	p.receive = func(source *Port) {
 		if receive == nil {
 			return
 		}
+
 		if source == nil {
 			receive(fallback)
 
 			return
 		}
+
 		receive(*source.value.(*T))
 	}
 
@@ -64,13 +70,16 @@ func (p *Port) connect(source *Port) {
 	if p.source == source {
 		return
 	}
+
 	if old := p.source; old != nil {
 		old.targets = slices.DeleteFunc(slices.Clone(old.targets), func(t *Port) bool { return t == p })
 	}
+
 	p.source = source
 	if source != nil {
 		source.targets = append(source.targets, p)
 	}
+
 	p.pending = true
 }
 
@@ -107,5 +116,6 @@ func SyncPorts(prev []*Port, next map[*Port]*Port, inputs []*Port) {
 // Disconnect removes the input without notifying its receiver.
 func Disconnect(in *Port) {
 	in.connect(nil)
+
 	in.pending = false
 }

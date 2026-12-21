@@ -68,13 +68,17 @@ func (ctx *Context) SetImageCache(cache *ImageCache) {
 	if cache == imageCache {
 		cache = nil
 	}
+
 	if ctx.images == cache {
 		return
 	}
+
 	imageForgetContext(ctx)
+
 	ctx.images = cache
 	ctx.LayoutDirty = true
 	ctx.FullDirty = true
+
 	if ctx.Host != nil {
 		ctx.Request()
 	}
@@ -161,6 +165,7 @@ func (c *ImageCache) SetBudget(bytes int64) {
 // SetNotify registers a callback that may call Poll when results are ready.
 func (c *ImageCache) SetNotify(fn func(any), data any) {
 	c.mu.Lock()
+
 	c.notify, c.notifyArg = fn, data
 	c.mu.Unlock()
 }
@@ -213,12 +218,14 @@ func (c *ImageCache) Get(src string, target imbuf.ImageFit) *imbuf.ImBuf {
 // Scaled requests a whole-image fit and may return nil, true while pending.
 func (c *ImageCache) Scaled(src string, want imbuf.ImageFit) (*imbuf.ImBuf, bool) {
 	c.mu.Lock()
+
 	whole, ok := c.wholeLocked(src, want)
 	if !ok {
 		c.mu.Unlock()
 
 		return nil, false
 	}
+
 	ib, req := c.store.Lookup(src, whole)
 	c.mu.Unlock()
 	c.run(req, nil)
@@ -236,13 +243,16 @@ func (c *ImageCache) Prefetch(src string, target imbuf.ImageFit) {
 // Clear drops settled entries, cached headers and animation frames.
 func (c *ImageCache) Clear() {
 	c.mu.Lock()
+
 	c.epoch = new(byte)
 	c.store.Clear()
 
 	var views []imageDamage
+
 	for _, s := range c.sources {
 		views = append(views, s.waiters...)
 	}
+
 	c.sources = nil
 	c.mu.Unlock()
 	queueImageViews(views)
@@ -252,13 +262,16 @@ func (c *ImageCache) Clear() {
 func (c *ImageCache) Exit() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
 	c.epoch = new(byte)
 	c.store.Reset()
+
 	c.sources = nil
 
 	for v := range c.timed {
 		v.forgetCache(c)
 	}
+
 	c.timed = nil
 }
 
@@ -269,6 +282,7 @@ func (c *ImageCache) Tick() bool {
 
 func (c *ImageCache) cached(src string, data []byte, target imbuf.ImageFit) *imbuf.ImBuf {
 	c.mu.Lock()
+
 	ib, req := c.store.Lookup(src, target)
 	c.mu.Unlock()
 	c.run(req, data)
@@ -280,15 +294,19 @@ func (c *ImageCache) run(req *imagecache.Request, data []byte) {
 	if req == nil {
 		return
 	}
+
 	decode := c.decode
 	if decode == nil {
 		decode = imagecache.DecodeFile
 	}
+
 	req.Decode(data, decode)
 	c.mu.Lock()
+
 	ready := c.store.Complete(req)
 	fn, arg := c.notify, c.notifyArg
 	c.mu.Unlock()
+
 	if ready && fn != nil {
 		fn(arg)
 	}
@@ -309,9 +327,11 @@ func (c *ImageCache) sourceLocked(src string) *imageSource {
 	if src == "" {
 		return nil
 	}
+
 	if c.sources == nil {
 		c.sources = map[string]*imageSource{}
 	}
+
 	s := c.sources[src]
 	if s == nil {
 		s = &imageSource{path: src}
@@ -324,23 +344,30 @@ func (c *ImageCache) sourceLocked(src string) *imageSource {
 // sourceInfo probes the header once; the file is read outside c.mu.
 func (c *ImageCache) sourceInfo(s *imageSource, data []byte) (imbuf.ImageInfo, bool) {
 	c.mu.Lock()
+
 	if s.state != 0 {
 		info, ok := s.info, s.state > 0
 		c.mu.Unlock()
 
 		return info, ok
 	}
+
 	c.mu.Unlock()
 
-	var i imbuf.ImageInfo
-	var ok bool
+	var (
+		i  imbuf.ImageInfo
+		ok bool
+	)
+
 	if data != nil {
 		i, ok = imbuf.Probe(data)
 	} else {
 		i, ok = imbuf.ProbeFile(s.path)
 	}
+
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
 	if s.state == 0 {
 		if ok {
 			s.info = i
@@ -366,9 +393,11 @@ func (c *ImageCache) wholeLocked(src string, want imbuf.ImageFit) (imbuf.ImageFi
 	if src == "" {
 		return imbuf.ImageFit{}, false
 	}
+
 	s := c.sourceLocked(src)
 	if s.state <= 0 {
 		w := want
+
 		w.Fit += imbuf.FitWhole
 
 		return w, true
@@ -379,28 +408,36 @@ func (c *ImageCache) wholeLocked(src string, want imbuf.ImageFit) (imbuf.ImageFi
 
 func (c *ImageCache) sourceAnim(s *imageSource, data []byte) *imbuf.Anim {
 	c.mu.Lock()
+
 	for !s.animChecked && s.animLoading != nil {
 		ch := s.animLoading
 		c.mu.Unlock()
 		<-ch // same source only: wait for its single loader
 		c.mu.Lock()
 	}
+
 	if s.animChecked {
 		a := s.anim
 		c.mu.Unlock()
 
 		return a
 	}
+
 	s.animLoading = make(chan struct{})
+
 	w, h := max(1, s.info.Width), max(1, s.info.Height)
 	c.mu.Unlock()
 
-	var a *imbuf.Anim
-	var first *imbuf.ImBuf
-	var delay time.Duration
+	var (
+		a     *imbuf.Anim
+		first *imbuf.ImBuf
+		delay time.Duration
+	)
+
 	if data == nil {
 		data, _ = imagecache.ReadFile(nil, s.path)
 	}
+
 	if data != nil {
 		if an, err := imbuf.OpenAnim(data, w, h); err == nil {
 			a = an
@@ -410,13 +447,17 @@ func (c *ImageCache) sourceAnim(s *imageSource, data []byte) *imbuf.Anim {
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
 	s.animChecked = true
 	s.anim = a
+
 	if first != nil {
 		s.animFrame = first
 		s.animDue = Now() + animDelay(delay)
 	}
+
 	close(s.animLoading)
+
 	s.animLoading = nil
 
 	return a
@@ -428,6 +469,7 @@ func (c *ImageCache) animFrame(src string, data []byte) *imbuf.ImBuf {
 	if s == nil || c.sourceAnim(s, data) == nil {
 		return nil
 	}
+
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
@@ -447,6 +489,7 @@ func imageForgetContext(ctx *Context) {
 	c := ctx.ImageCache()
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
 	c.dropViews(ctx, Rect{}, true)
 }
 
@@ -477,16 +520,20 @@ func imageNoteTimed(ctx *Context, v *TimedImage, rect Rect) {
 	if ctx == nil || v == nil {
 		return
 	}
+
 	c := ctx.ImageCache()
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
 	if c.timed == nil {
 		c.timed = make(map[*TimedImage][]imageDamage)
 	}
+
 	views := c.timed[v]
 	if len(views) == 0 {
 		v.noteCache(c)
 	}
+
 	view := imageDamage{ctx, rect}
 	if !slices.Contains(views, view) {
 		c.timed[v] = append(views, view)
@@ -498,6 +545,7 @@ func imagePassBegin(ctx *Context, rect Rect) {
 	c := ctx.ImageCache()
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
 	c.dropViews(ctx, rect, ctx.FullDirty)
 }
 
@@ -524,12 +572,15 @@ func (c *ImageCache) dropViews(ctx *Context, rect Rect, all bool) {
 // Invalidate requests a redraw of every visible copy across image caches.
 func (v *TimedImage) Invalidate() {
 	v.viewMu.Lock()
+
 	caches := slices.Collect(maps.Keys(v.caches))
 	v.viewMu.Unlock()
+
 	var damage []imageDamage
 
 	for _, c := range caches {
 		c.mu.Lock()
+
 		damage = append(damage, c.timed[v]...)
 		c.mu.Unlock()
 	}
@@ -547,17 +598,21 @@ func imageVisibleIn(views []imageDamage, ctx *Context) bool {
 
 func imageNextDue(ctx *Context) time.Duration {
 	c := ctx.ImageCache()
+
 	if !AnimationsEnabled() {
 		return 0
 	}
+
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
 	var due time.Duration
 
 	for v, views := range c.timed {
 		if !imageVisibleIn(views, ctx) {
 			continue
 		}
+
 		if d := v.Deadline; v.Advance != nil && d > 0 && (due == 0 || d < due) {
 			due = d
 		}
@@ -567,9 +622,11 @@ func imageNextDue(ctx *Context) time.Duration {
 		if s.anim == nil || s.animFrame == nil || s.animDue <= 0 {
 			continue
 		}
+
 		if !imageVisibleIn(s.waiters, ctx) {
 			continue
 		}
+
 		if due == 0 || s.animDue < due {
 			due = s.animDue
 		}
@@ -583,11 +640,14 @@ func imageNoteWaiter(ctx *Context, source string, rect Rect) {
 	if ctx == nil || source == "" || rect.Xmax <= rect.Xmin || rect.Ymax <= rect.Ymin {
 		return
 	}
+
 	c := ctx.ImageCache()
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
 	s := c.sourceLocked(source)
 	view := imageDamage{ctx, rect}
+
 	if !slices.Contains(s.waiters, view) {
 		s.waiters = append(s.waiters, view)
 	}
@@ -622,48 +682,33 @@ func (c *ImageCache) tickVisible(ctx *Context) bool {
 	if !AnimationsEnabled() { // reduced motion: animations hold their frame
 		return false
 	}
+
 	now := Now()
-	c.mu.Lock()
 
-	var timed []*TimedImage
-	for v, views := range c.timed {
-		if v.due(now) && imageVisibleIn(views, ctx) {
-			timed = append(timed, v)
-		}
-	}
-	var due []*imageSource
-
-	for _, s := range c.sources {
-		if s.anim == nil || s.animFrame == nil || s.animStep {
-			continue
-		}
-		if !imageVisibleIn(s.waiters, ctx) {
-			continue
-		}
-		if s.animDue > 0 && now < s.animDue {
-			continue
-		}
-		s.animStep = true
-		due = append(due, s)
-	}
-	c.mu.Unlock()
+	timed, due := c.visibleFramesDue(ctx, now)
 
 	for _, v := range timed {
 		if v.due(now) {
 			v.Advance(now)
 		}
 	}
+
 	changed := len(timed) > 0
+
 	var damage []imageDamage
 
 	for _, s := range due {
 		ib, delay := s.anim.Next() // the animStep flag makes this the only stepper
+
 		c.mu.Lock()
+
 		s.animStep = false
 		if c.sources[s.path] != s {
 			c.mu.Unlock()
+
 			continue
 		}
+
 		if ib != nil {
 			s.animFrame = ib
 			s.animDue = now + animDelay(delay)
@@ -672,6 +717,7 @@ func (c *ImageCache) tickVisible(ctx *Context) bool {
 		} else {
 			s.animDue = now + 100*time.Millisecond
 		}
+
 		c.mu.Unlock()
 	}
 
@@ -680,10 +726,45 @@ func (c *ImageCache) tickVisible(ctx *Context) bool {
 	return changed
 }
 
+func (c *ImageCache) visibleFramesDue(ctx *Context, now time.Duration) ([]*TimedImage, []*imageSource) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	var timed []*TimedImage
+
+	for v, views := range c.timed {
+		if v.due(now) && imageVisibleIn(views, ctx) {
+			timed = append(timed, v)
+		}
+	}
+
+	var due []*imageSource
+
+	for _, s := range c.sources {
+		if s.anim == nil || s.animFrame == nil || s.animStep {
+			continue
+		}
+
+		if !imageVisibleIn(s.waiters, ctx) {
+			continue
+		}
+
+		if s.animDue > 0 && now < s.animDue {
+			continue
+		}
+
+		s.animStep = true
+		due = append(due, s)
+	}
+
+	return timed, due
+}
+
 func (v *TimedImage) frameSize(c *ImageCache) (int, int, bool) {
 	if v.Frame != nil {
 		return v.Frame.X, v.Frame.Y, true
 	}
+
 	if v.fallback.path != "" {
 		if info, ok := c.probe(v.fallback.resolve(c)); ok {
 			return info.Width, info.Height, true
@@ -696,9 +777,11 @@ func (v *TimedImage) frameSize(c *ImageCache) (int, int, bool) {
 func (v *TimedImage) noteCache(c *ImageCache) {
 	v.viewMu.Lock()
 	defer v.viewMu.Unlock()
+
 	if v.caches == nil {
 		v.caches = make(map[*ImageCache]struct{})
 	}
+
 	v.caches[c] = struct{}{}
 }
 
@@ -717,18 +800,23 @@ type imageFile struct {
 func newImageFile(fsys fs.FS, path string) imageFile {
 	f := imageFile{path: path, fsys: fsys}
 	if fsys != nil && path != "" {
-		var mu sync.Mutex
-		var epoch *byte
-		var key string
-		var data []byte
+		var (
+			mu    sync.Mutex
+			epoch *byte
+			key   string
+			data  []byte
+		)
+
 		f.load = func(current *byte) (string, []byte) {
 			mu.Lock()
 			defer mu.Unlock()
+
 			if epoch != current || key == "" {
 				b, err := imagecache.ReadFile(fsys, path)
 				if err != nil || len(b) == 0 {
 					return "", nil
 				}
+
 				// Key by content so the shared cache never holds the widget's filesystem.
 				key = fmt.Sprintf("\x00%x:%s", sha256.Sum256(b), path)
 				data, epoch = b, current
@@ -744,11 +832,13 @@ func newImageFile(fsys fs.FS, path string) imageFile {
 func (f imageFile) resolve(c *ImageCache) (string, []byte) {
 	if f.load != nil {
 		c.mu.Lock()
+
 		epoch := c.epoch
 		if epoch == nil {
 			epoch = new(byte)
 			c.epoch = epoch
 		}
+
 		c.mu.Unlock()
 
 		return f.load(epoch)
@@ -816,29 +906,35 @@ func (n *ImageData) SetImage(rgba []byte, w, h int) {
 	if n == nil {
 		return
 	}
+
 	if len(rgba) == 0 || w <= 0 || h <= 0 {
 		n.SetImBuf(nil)
 
 		return
 	}
+
 	fresh := imbuf.FromRGBA(rgba, w, h, 0)
 	if fresh == nil {
 		n.SetImBuf(nil)
 
 		return
 	}
+
 	r := n.ref
 	resized := r == nil || r.kind != imageRefOwned || r.owned == nil ||
 		r.owned.X != w || r.owned.Y != h
+
 	if resized {
 		n.ref = &imageRef{kind: imageRefOwned, owned: fresh}
 	} else if !samePixels(r.owned.Rect, fresh.Rect) {
 		copy(r.owned.Rect, fresh.Rect)
 		r.owned.Rekey()
 	}
+
 	if resized {
 		Relayout(n.owner)
 	}
+
 	Invalidate(n.owner)
 }
 
@@ -847,11 +943,13 @@ func (n *ImageData) SetImBuf(ib *imbuf.ImBuf) {
 	if n == nil {
 		return
 	}
+
 	if ib == nil {
 		n.ref = nil
 	} else {
 		n.ref = &imageRef{kind: imageRefBorrowed, borrowed: ib}
 	}
+
 	Relayout(n.owner)
 	Invalidate(n.owner)
 }
@@ -866,11 +964,13 @@ func (n *ImageData) SetImageSourceFS(fsys fs.FS, src string, fit int) {
 	if n == nil {
 		return
 	}
+
 	if src == "" && fsys == nil {
 		n.ref = nil
 	} else {
 		n.ref = &imageRef{kind: imageRefSource, source: newImageFile(fsys, src)}
 	}
+
 	n.ImageFit = fit
 	Relayout(n.owner)
 	Invalidate(n.owner)
@@ -890,9 +990,11 @@ func (n *ImageData) SetImageFrame(frame int) {
 	if n == nil {
 		return
 	}
+
 	if frame < 0 {
 		frame = 0
 	}
+
 	if n.ImageFrame != frame {
 		n.ImageFrame = frame
 		Invalidate(n.owner)
@@ -904,11 +1006,13 @@ func (n *ImageData) SetTimedImage(src *TimedImage, fit int) {
 	if n == nil {
 		return
 	}
+
 	if src == nil {
 		n.ref = nil
 	} else {
 		n.ref = &imageRef{kind: imageRefTimed, timed: src}
 	}
+
 	n.ImageFit = fit
 	Relayout(n.owner)
 	Invalidate(n.owner)
@@ -975,13 +1079,17 @@ func (r *imageRef) drawFrame(
 		if r.timed == nil {
 			return nil, "", false
 		}
+
 		imageNoteTimed(ctx, r.timed, bounds)
+
 		if r.timed.Prepare != nil {
 			r.timed.Prepare()
 		}
+
 		if frame := r.timed.Frame; frame != nil {
 			return frame, "", false
 		}
+
 		file = r.timed.fallback
 	case imageRefSource:
 		file = r.source
@@ -991,6 +1099,7 @@ func (r *imageRef) drawFrame(
 
 	c := ctx.ImageCache()
 	source, data := file.resolve(c)
+
 	if r.kind == imageRefSource && animate {
 		if frame := c.animFrame(source, data); frame != nil {
 			return frame, source, false
@@ -1001,10 +1110,12 @@ func (r *imageRef) drawFrame(
 	if !ok {
 		return nil, source, false
 	}
+
 	ib = c.cached(source, data, whole)
 	if ib == nil {
 		// Poll here because synchronous decoding does not wake the UI thread.
 		c.Poll()
+
 		if whole, ok := c.Whole(source, target); ok {
 			ib = c.cached(source, data, whole)
 		}
@@ -1025,20 +1136,27 @@ func (rd *Renderer) imageBounds(box [4]float32) Rect {
 // zoomRaster bounds the whole vector raster, including content outside a cover crop.
 func (r *imageRef) zoomRaster(ctx *Context, target imbuf.ImageFit) imbuf.ImageFit {
 	const maxSide = 2048
+
 	if r.kind != imageRefSource || (target.Fit != imbuf.FitCover && max(target.BoxW, target.BoxH) <= maxSide) {
 		return target
 	}
+
 	cache := ctx.ImageCache()
 	info, ok := cache.probe(r.source.resolve(cache))
+
 	if !ok || info.Flags&imbuf.ImageInfoVector == 0 {
 		return target
 	}
+
 	whole, ok := imbuf.WholeFit(info, target)
 	side := max(whole.BoxW, whole.BoxH)
+
 	if !ok || side <= maxSide {
 		return target
 	}
+
 	scale := float64(maxSide) / float64(side)
+
 	whole.BoxW = max(1, int(math.Round(float64(whole.BoxW)*scale)))
 	whole.BoxH = max(1, int(math.Round(float64(whole.BoxH)*scale)))
 
@@ -1055,13 +1173,16 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 		PosX: 0.5, PosY: 0.5, Frame: max(0, frame),
 	}
 	bounds := rd.imageBounds(box)
+
 	if bounds.W() <= 0 || bounds.H() <= 0 {
 		return
 	}
+
 	request := target
 	if rd.ViewScale > 0 {
 		request = r.zoomRaster(ctx, target)
 	}
+
 	ib, imgSource, cropped := r.drawFrame(ctx, bounds, request, frame == 0)
 	if ib == nil {
 		return
@@ -1074,32 +1195,45 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 			return
 		}
 	}
+
 	dst, src := imbuf.ImageFitApply(target, w, h)
 	if cropped {
-		kx := ib.Crop[2] / float32(w)
-		ky := ib.Crop[3] / float32(h)
-		src[0] = ib.Crop[0] + src[0]*kx
-		src[1] = ib.Crop[1] + src[1]*ky
-		src[2] *= kx
-		src[3] *= ky
+		src = cropImageSource(src, ib)
 	}
 
 	dst[0] += box[0]
 	dst[1] += box[1]
+
 	if dst[2] <= 0 || dst[3] <= 0 {
 		return
 	}
+
 	imageNoteWaiter(ctx, imgSource, rd.imageBounds(dst))
 
 	fi := 0
 	if ib.Frames > 1 && frame > 0 {
 		fi = min(frame-1, ib.Frames-1)
 	}
+
 	pm := ib.Pixmap(fi)
 	if pm == nil {
 		return
 	}
+
 	rd.R.DrawImage(dst[0], dst[1], dst[2], dst[3], pm, &src, alpha, 0)
+}
+
+func cropImageSource(src [4]float32, ib *imbuf.ImBuf) [4]float32 {
+	kx := ib.Crop[2] / float32(ib.SrcX)
+	ky := ib.Crop[3] / float32(ib.SrcY)
+
+	src[0] = ib.Crop[0] + src[0]*kx
+	src[1] = ib.Crop[1] + src[1]*ky
+
+	src[2] *= kx
+	src[3] *= ky
+
+	return src
 }
 
 // nodeImageDraw centers the image at its intrinsic size.
@@ -1108,17 +1242,21 @@ func (rd *Renderer) nodeImageDraw(n *Base, r Rect, alpha float32) {
 	if d == nil {
 		return
 	}
+
 	w, h, ok := d.ImageSize()
 	if !ok {
 		return
 	}
+
 	box := [4]float32{
 		float32(r.Xmin + (r.W()-w)/2), float32(r.Ymin + (r.H()-h)/2),
 		float32(w), float32(h),
 	}
 	ctx := rd.Ctx
+
 	if ctx == nil {
 		ctx = n.Ctx()
 	}
+
 	rd.imageRefDraw(ctx, d.ref, FitFill, d.ImageFrame, box, alpha)
 }

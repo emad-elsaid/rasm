@@ -28,21 +28,28 @@ func New(label string, value float64, o Opt) *Dial {
 	rasm.InitBase(w, &w.LabelText, &w.NumericRange)
 	o.Apply(w)
 	w.SetLabel(label)
+
 	if span := o.Max - o.Min; !(span > 0 && span <= math.MaxFloat64) {
 		o.Min, o.Max = 0, 1
 	}
+
 	w.SetMin(o.Min)
 	w.SetMax(o.Max)
+
 	w.snap = o.Step > 0 && o.Step <= o.Max-o.Min
 	if !w.snap {
 		o.Step = (o.Max - o.Min) / 100
 	}
+
 	w.SetStep(o.Step)
 	w.SetSuffix(o.Suffix)
+
 	if math.IsNaN(value) {
 		value = o.Min
 	}
+
 	w.SetValueInitial(w.ClampValue(value))
+
 	if cb := o.OnChange; cb != nil {
 		rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) { cb(w.Value) }})
 	}
@@ -127,6 +134,7 @@ func (w *Dial) Press(e *rasm.InputEvent) int {
 	if math.Hypot(float64(e.X)-x, float64(e.Y)-y) > r {
 		return 0
 	}
+
 	w.start = w.Value
 	w.angle = 0
 	w.dragging = true
@@ -139,18 +147,25 @@ func (w *Dial) Drag(e *rasm.InputEvent) int {
 	if !w.dragging {
 		return 0
 	}
+
 	x, y, r := w.geometry(rasm.RendererOf(w))
 	dx, dy := float64(e.X)-x, y-float64(e.Y)
+
 	if math.Hypot(dx, dy) < max(1, r*.12) {
 		return 1
 	}
+
 	a := math.Atan2(dx, dy)
+
 	w.angle += math.Remainder(a-w.angle, 2*math.Pi)
+
 	bounded := max(-halfSweep, min(halfSweep, w.angle))
 	v := w.Vmin + (bounded+halfSweep)/(2*halfSweep)*(w.Vmax-w.Vmin)
+
 	if w.snap && bounded < halfSweep {
 		v = w.Vmin + math.Round((v-w.Vmin)/w.Step)*w.Step
 	}
+
 	w.SetValue(v)
 
 	return 1
@@ -161,6 +176,7 @@ func (w *Dial) Release(e *rasm.InputEvent) int {
 	if e.Dragged || e.Dx != 0 || e.Dy != 0 {
 		w.Drag(e)
 	}
+
 	w.dragging = false
 
 	return 1
@@ -185,6 +201,7 @@ func (w *Dial) Draw(rd *rasm.Renderer) {
 	x, y, r := w.geometry(rd)
 	cx, cy, rad := float32(x), float32(y), float32(r)
 	rd.R.Circle(cx, cy, rad*.78, 0, rasm.RGBA(c.Inner))
+
 	fraction := (w.Value - w.Vmin) / (w.Vmax - w.Vmin)
 
 	for i := range 37 {
@@ -192,22 +209,28 @@ func (w *Dial) Draw(rd *rasm.Renderer) {
 		sin, cos := math.Sincos((2*t - 1) * halfSweep)
 		dx, dy := rad*float32(sin), -rad*float32(cos)
 		col := c.Inner
+
 		if t <= fraction {
 			col = c.Item
 		}
+
 		length := float32(.9)
 		if i%6 == 0 {
 			length = .83
 		}
+
 		rd.R.Line(cx+length*dx, cy+length*dy, cx+dx, cy+dy, 2*rd.Scale(), rasm.RGBA(col))
 	}
 
 	sin, cos := math.Sincos((2*fraction - 1) * halfSweep)
 	dx, dy := rad*float32(sin), -rad*float32(cos)
 	rd.R.Line(cx+.49*dx, cy+.49*dy, cx+.74*dx, cy+.74*dy, 3*rd.Scale(), rasm.RGBA(c.Text))
+
 	box := rasm.NodeRect(w)
+
 	box.Ymax -= min(w.H/3, rd.Unit())
 	rd.TextIn(box, w.Display(), c.Text, rasm.AlignCenter, false)
+
 	box.Ymin, box.Ymax = box.Ymax, w.Y+w.H
 	rd.TextIn(box, w.Label, c.Text, rasm.AlignCenter, false)
 }

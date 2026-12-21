@@ -70,8 +70,11 @@ func runGet(s *fontSlot, text string) *TextRun {
 	if e, ok := gRuns.get(key); ok {
 		return e
 	}
+
 	key.text = strings.Clone(text)
+
 	e := &TextRun{font: s, text: key.text}
+
 	e.layout, e.advance = layoutRun(s, key.text, true)
 
 	// A run can outlive its slot in the family cache.
@@ -83,12 +86,14 @@ func (e *TextRun) fontsResident() bool {
 	if gSlots.peekLocked(slotKey{s.family, s.px, s.flags}) != s || !s.fontsResident() {
 		return false
 	}
+
 	var prev *fontFace
 
 	for _, g := range e.layout {
 		if g.face != prev && g.face != e.font.primary && !g.face.fontsResident() {
 			return false
 		}
+
 		prev = g.face
 	}
 
@@ -112,6 +117,7 @@ func (m *asciiMetrics) load(f *sfnt.Font) {
 		if err != nil {
 			continue
 		}
+
 		advance, err := f.GlyphAdvance(nil, id, units, font.HintingNone)
 		if err == nil {
 			m[i].id, m[i].advance = id, advance
@@ -124,9 +130,11 @@ func hasGlyph(f *fontFace, r rune) bool {
 	if f == nil || f.sfnt == nil {
 		return false
 	}
+
 	if uint32(r) < utf8.RuneSelf && f.ascii[r].id != 0 {
 		return true
 	}
+
 	g, err := f.sfnt.GlyphIndex(nil, r)
 
 	return err == nil && g != 0
@@ -137,16 +145,20 @@ func kernAdvance(f *fontFace, a, b rune) fixed.Int26_6 {
 	if f == nil || !f.kern || f.sfnt == nil {
 		return 0
 	}
+
 	left, _ := f.sfnt.GlyphIndex(nil, a)
 	right, _ := f.sfnt.GlyphIndex(nil, b)
 	k, _ := f.sfnt.Kern(nil, left, right, fixed.Int26_6(f.sfnt.UnitsPerEm()), font.HintingNone)
+
 	if k == 0 {
 		return 0
 	}
+
 	upem := float64(f.sfnt.UnitsPerEm())
 	if upem <= 0 {
 		return 0
 	}
+
 	// f.ppem is px*64 (26.6), so k*ppem/upem lands back in 1/64 px
 	return fixed.Int26_6(math.Round(float64(k) * float64(f.ppem) / upem))
 }
@@ -156,20 +168,26 @@ func hasKernTable(data []byte, index int) bool {
 	if data == nil {
 		return false
 	}
+
 	r := bytes.NewReader(data)
 	offsets := fontFaceOffsets(r)
+
 	if index < 0 || index >= len(offsets) {
 		return false
 	}
+
 	off := int64(offsets[index])
 	hdr := readAt(r, off, 12)
+
 	if hdr == nil {
 		return false
 	}
+
 	nt := int(be16(hdr[4:]))
 	if nt == 0 {
 		return false
 	}
+
 	dir := readAt(r, off+12, nt*16)
 	if dir == nil {
 		return false
@@ -194,10 +212,12 @@ func (s *fontSlot) pick(r rune, rs *runScript, emoji bool) *fontFace {
 	if s.primary == nil {
 		return nil
 	}
+
 	// Control codes keep the primary face's missing glyph.
 	if r <= ' ' || (!emoji && hasGlyph(s.primary, r)) {
 		return s.primary
 	}
+
 	style := s.flags & (FontBold | FontItalic)
 	if emoji {
 		if f := groupFind(fallbackEmoji, style, int(r), s.px, rs); f != nil {
@@ -210,6 +230,7 @@ func (s *fontSlot) pick(r rune, rs *runScript, emoji bool) *fontFace {
 			return f
 		}
 	}
+
 	if rs != nil {
 		if f := systemFallback(int(r), style, rs, s.px); f != nil {
 			return f
@@ -224,6 +245,7 @@ func walkRune(r rune) (rune, bool) {
 	if r == '\t' {
 		return ' ', true
 	}
+
 	if (r >= 0xFE00 && r <= 0xFE0F) || (r >= 0x200B && r <= 0x200D) {
 		return 0, false
 	}
@@ -241,8 +263,11 @@ func asksEmoji(runes []rune, i int) bool {
 // decode as their scalar (where Go's decoder rejects them).
 func utf8Next(s string) (rune, int) {
 	c := s[0]
-	var cp rune
-	var n int
+
+	var (
+		cp rune
+		n  int
+	)
 
 	switch {
 	case c < 0x80:
@@ -256,6 +281,7 @@ func utf8Next(s string) (rune, int) {
 	default:
 		return 0xFFFD, 1
 	}
+
 	if n > len(s) {
 		return 0xFFFD, len(s)
 	}
@@ -265,6 +291,7 @@ func utf8Next(s string) (rune, int) {
 		if cc&0xC0 != 0x80 {
 			return 0xFFFD, k
 		}
+
 		cp = cp<<6 | rune(cc&0x3F)
 	}
 
@@ -276,6 +303,7 @@ func runRunes(text string) []rune {
 	runes := make([]rune, 0, len(text))
 	for len(text) > 0 {
 		r, n := utf8Next(text)
+
 		runes = append(runes, r)
 		text = text[n:]
 	}
@@ -293,18 +321,25 @@ func measureRun(s *fontSlot, text string) float32 {
 // Measurements walk the same pen as drawing without allocating a glyph layout.
 func layoutRun(s *fontSlot, text string, record bool) ([]runGlyph, float32) {
 	var runes []rune
+
 	if utf8.ValidString(text) {
 		runes = []rune(text)
 	} else {
 		runes = runRunes(text)
 	}
+
 	rs := newRunScript(runes, s.flags)
+
 	var out []runGlyph
+
 	if record {
 		out = make([]runGlyph, 0, len(runes))
 	}
+
 	var pen int64
+
 	prev := rune(-1)
+
 	var prevFace *fontFace
 
 	for i, r := range runes {
@@ -312,19 +347,24 @@ func layoutRun(s *fontSlot, text string, record bool) ([]runGlyph, float32) {
 		if !ok {
 			continue
 		}
+
 		face := s.pick(r, rs, asksEmoji(runes, i))
 		if prev >= 0 && face == prevFace { // Kern only within a face.
 			pen += int64(kernAdvance(face, prev, r))
 		}
+
 		adv := s.advanceFor(face, r) + face.emboldenStep()
 		if TextMode(s.flags)&TextWholeAdvances != 0 {
 			pen = (pen + 32) &^ 63
 			adv = fixed.I(adv.Round())
 		}
+
 		if record {
 			out = append(out, runGlyph{r: r, face: face, pen: pen, adv: adv})
 		}
+
 		pen += int64(adv)
+
 		prev, prevFace = r, face
 	}
 
@@ -339,8 +379,10 @@ func (s *fontSlot) advanceFor(f *fontFace, r rune) fixed.Int26_6 {
 	if uint32(r) < utf8.RuneSelf && f.ascii[r].id != 0 {
 		return f.scaled(f.ascii[r].advance)
 	}
+
 	id, _ := f.sfnt.GlyphIndex(nil, r)
 	units := fixed.Int26_6(f.sfnt.UnitsPerEm())
+
 	if a, err := f.sfnt.GlyphAdvance(nil, id, units, font.HintingNone); err == nil {
 		return f.scaled(a)
 	}
@@ -352,6 +394,7 @@ func (s *fontSlot) advanceFor(f *fontFace, r rune) fixed.Int26_6 {
 func (f *fontFace) scaled(v fixed.Int26_6) fixed.Int26_6 {
 	units := int64(f.sfnt.UnitsPerEm())
 	n := int64(v) * int64(f.ppem)
+
 	if n < 0 {
 		n -= units / 2
 	} else {
@@ -365,9 +408,11 @@ func (f *fontFace) scaled(v fixed.Int26_6) fixed.Int26_6 {
 func (s *fontSlot) notdefBox(dst *image.Gray, x, baseline, adv fixed.Int26_6) {
 	w := adv.Round() - 2
 	h := s.px * 3 / 4
+
 	if w < 2 || h < 2 {
 		return
 	}
+
 	bx := int(x)/64 + 1
 	by := int(baseline)/64 - h
 	rect := image.Rect(bx, by, bx+w, by+h)

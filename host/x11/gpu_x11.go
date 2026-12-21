@@ -37,12 +37,14 @@ func RendererCandidates() []selection.RendererOption {
 	display := os.Getenv("DISPLAY") != ""
 	vkOK, glOK := display && vulkan.Available(), display && gl.Available()
 	vkDetail, glDetail := "", ""
+
 	if !display {
 		vkDetail, glDetail = "DISPLAY is not set", "DISPLAY is not set"
 	} else {
 		if !vkOK {
 			vkDetail = "libvulkan does not load"
 		}
+
 		if !glOK {
 			glDetail = "libEGL/libGLESv2 do not load"
 		}
@@ -81,16 +83,20 @@ func loadXlib() error {
 
 			return
 		}
+
 		p, err := purego.Dlsym(lib, "XOpenDisplay")
 		if err != nil || p == 0 {
 			xlib.err = fmt.Errorf("%w: missing XOpenDisplay", ErrNoXDisplay)
 
 			return
 		}
+
 		purego.RegisterFunc(&xlib.open, p)
+
 		if q, err := purego.Dlsym(lib, "XCloseDisplay"); err == nil && q != 0 {
 			purego.RegisterFunc(&xlib.close, q)
 		}
+
 		// the library stays loaded: a window may attach after another tore down
 	})
 
@@ -102,6 +108,7 @@ func openXDisplay() (uintptr, error) {
 	if err := loadXlib(); err != nil {
 		return 0, err
 	}
+
 	dpy := xlib.open(0)
 	if dpy == 0 {
 		return 0, ErrNoXDisplay
@@ -122,27 +129,36 @@ func closeXDisplay(dpy uintptr) {
 // goroutine's OS thread.
 func (w *Window) syncGPU() error {
 	w.mu.Lock()
+
 	want := w.gpuWanted && !w.closed && w.xid != 0
 	xid := w.xid
 	active := w.glBack != nil || w.vkBack != nil
 	glXid := w.glXid
 	dirty := w.gpuDirty
+
 	w.gpuDirty = false
 	w.mu.Unlock()
+
 	if active && (dirty || !want || glXid != xid) {
 		w.gpuTeardown()
+
 		active = false
 	}
+
 	if !want || active {
 		return nil
 	}
+
 	err := w.gpuSetup()
 	w.mu.Lock()
+
 	attached := w.glBack != nil || w.vkBack != nil
 	if !attached {
 		w.gpuWanted = false // software was selected
 	}
+
 	w.mu.Unlock()
+
 	if err != nil {
 		w.requestFull()
 	}
@@ -154,36 +170,39 @@ func (w *Window) syncGPU() error {
 // An explicit choice is tried alone; auto walks Vulkan, GL, software.
 func (w *Window) gpuSetup() error {
 	w.mu.Lock()
+
 	if w.glBack != nil || w.vkBack != nil {
 		w.mu.Unlock()
 
 		return nil
 	}
+
 	xid, depth, ww, hh := w.xid, w.depth, w.w, w.h
 	api, forced := w.gpuAPI, w.gpuForced
 	visual := uint32(0)
+
 	if w.screen != nil {
 		visual = uint32(w.screen.RootVisual)
 	}
+
 	r := w.raster
 	w.mu.Unlock()
-	if xid == 0 {
-		return fmt.Errorf("%w: no window", ErrNoGLPresenter)
+
+	if err := validateGPUTarget(xid, r); err != nil {
+		return err
 	}
-	if r == nil {
-		return fmt.Errorf("%w: no raster", ErrNoGLPresenter)
-	}
+
 	plan, explicit, err := rendererPlan(api, forced, depth)
 	if err != nil {
 		return err
 	}
+
 	var failures []error
 
 	for _, opt := range plan {
 		if opt.Name == selection.Software {
 			break
 		}
-		var err error
 
 		switch opt.Name {
 		case selection.Vulkan:
@@ -193,9 +212,11 @@ func (w *Window) gpuSetup() error {
 		default:
 			err = fmt.Errorf("%w: %s", ErrNoGLPresenter, opt.Name)
 		}
+
 		if err == nil {
 			break
 		}
+
 		failures = append(failures, fmt.Errorf("%s: %w", opt.Name, err))
 		if explicit {
 			return failures[0]
@@ -209,17 +230,32 @@ func (w *Window) gpuSetup() error {
 	return nil
 }
 
+func validateGPUTarget(xid xproto.Window, r *gpu.Raster) error {
+	if xid == 0 {
+		return fmt.Errorf("%w: no window", ErrNoGLPresenter)
+	}
+
+	if r == nil {
+		return fmt.Errorf("%w: no raster", ErrNoGLPresenter)
+	}
+
+	return nil
+}
+
 func rendererPlan(api string, forced bool, depth int) ([]selection.RendererOption, bool, error) {
 	if !forced {
 		mode, err := requestedRenderer()
 		if err != nil {
 			return nil, false, err
 		}
+
 		api = mode
 	}
+
 	if api == "" {
 		api = selection.Auto
 	}
+
 	if depth == 32 {
 		if api == selection.Auto || api == selection.Software {
 			return nil, false, nil // software is the plan for transparent windows
@@ -237,6 +273,7 @@ func (w *Window) setupGL(xid xproto.Window, ww, hh int, visual uint32, r *gpu.Ra
 	if err != nil {
 		return err
 	}
+
 	back, err := gl.NewWithConfig(gl.Config{
 		Display: dpy, Visual: visual, Width: ww, Height: hh,
 	})
@@ -245,17 +282,21 @@ func (w *Window) setupGL(xid xproto.Window, ww, hh int, visual uint32, r *gpu.Ra
 
 		return err
 	}
+
 	if err := back.AttachWindow(dpy, uint32(xid), ww, hh); err != nil {
 		back.Close()
 		closeXDisplay(dpy)
 
 		return err
 	}
+
 	w.mu.Lock()
+
 	w.glBack, w.glDpy, w.glXid = back, dpy, xid
 	if !back.SetVSync(!w.unpaced) {
 		w.unpaced = false
 	}
+
 	w.gpuActive = selection.GL
 	w.mu.Unlock()
 	r.AttachSink(back.Sink())
@@ -272,6 +313,7 @@ func (w *Window) setupVulkan(xid xproto.Window, ww, hh int, r *gpu.Raster) error
 	if err != nil {
 		return err
 	}
+
 	back, err := vulkan.NewWithConfig(vulkan.Config{
 		Display: dpy, Window: uintptr(uint32(xid)), Width: ww, Height: hh,
 	})
@@ -280,17 +322,21 @@ func (w *Window) setupVulkan(xid xproto.Window, ww, hh int, r *gpu.Raster) error
 
 		return err
 	}
+
 	if !back.SurfaceAttached() {
 		back.Close()
 		closeXDisplay(dpy)
 
 		return fmt.Errorf("%w: no Vulkan surface", ErrNoGLPresenter)
 	}
+
 	w.mu.Lock()
+
 	w.vkBack, w.glDpy, w.glXid = back, dpy, xid
 	if !back.SetVSync(!w.unpaced) {
 		w.unpaced = false
 	}
+
 	w.gpuActive = selection.Vulkan
 	w.mu.Unlock()
 	r.AttachSink(back.Sink())
@@ -304,30 +350,38 @@ func (w *Window) setupVulkan(xid xproto.Window, ww, hh int, r *gpu.Raster) error
 // the display. The software raster takes over on the next frame.
 func (w *Window) gpuTeardown() {
 	w.mu.Lock()
+
 	back, vk, dpy := w.glBack, w.vkBack, w.glDpy
+
 	w.glBack, w.vkBack, w.glDpy, w.glXid = nil, nil, 0, 0
 	w.gpuActive = ""
 	w.mu.Unlock()
+
 	if back == nil && vk == nil && dpy == 0 {
 		return
 	}
+
 	if w.raster != nil {
 		w.raster.DetachSink()
 		w.raster.Invalidate()
 	}
+
 	if back != nil {
 		back.Detach()
 		back.Close()
 	}
+
 	if vk != nil {
 		vk.Close()
 	}
+
 	closeXDisplay(dpy)
 }
 
 // gpuFailed schedules a full software redraw after a failed GPU frame.
 func (w *Window) gpuFailed() {
 	w.mu.Lock()
+
 	w.gpuWanted = false
 	w.mu.Unlock()
 	w.gpuTeardown()
@@ -339,5 +393,6 @@ func debugGPU(format string, args ...any) {
 	if os.Getenv("RASM_X11_DEBUG") == "" && os.Getenv("RASM_HOST_DEBUG") == "" {
 		return
 	}
+
 	fmt.Fprintf(os.Stderr, "rasm x11: "+format+"\n", args...)
 }

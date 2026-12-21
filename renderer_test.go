@@ -38,19 +38,24 @@ func TestRenderer_BeginFrame(t *testing.T) {
 func TestRendererOf(t *testing.T) {
 	root := newTestStack()
 	ctx := NewContext(root)
+
 	defer ctx.Free()
+
 	ctx.Root.layoutScale = 2
 	ctx.RD.ClipReset(100, 100)
 	ctx.RD.ClipPush(1, 1, 80, 80)
 	ctx.RD.ClipPop()
+
 	scaled := RendererOf(root)
 	require.Equal(t, float32(2), scaled.ViewScale)
 
 	frame := newRenderFrame(ctx, gpu.NewRaster(32, 24), 32, 24)
 	rd := frame.renderer
 	ctx.RD.pushFrame(rd)
+
 	defer ctx.RD.popFrame(rd)
 	defer rd.EndFrame()
+
 	rd.ClipPush(4, 4, 8, 8)
 	scaled.ClipPush(1, 1, 5, 5)
 	rd.ClipPop()
@@ -74,10 +79,12 @@ func TestRenderer_PushFrame(t *testing.T) {
 			for range depth {
 				frame.ClipPop()
 			}
+
 			require.Equal(t, [4]int{0, 0, 10, 10}, frame.Clip)
 			frame.EndFrame()
 			owner.popFrame(frame)
 		}
+
 		require.Less(t, cap(owner.stack), 4096)
 	})
 
@@ -142,6 +149,7 @@ func SharedRD() *Renderer {
 
 func TestRenderer_RoundBox(t *testing.T) {
 	r := drawRig(60, 30)
+
 	testRD.RoundBox(10, 5, 40, 20, 8, CnrTL, [4]float32{1, 1, 1, 1})
 	// top-left is rounded away, bottom-left stays square
 	require.Zero(t, pixel(r, 10, 5)&0x00FFFFFF)
@@ -151,6 +159,7 @@ func TestRenderer_RoundBox(t *testing.T) {
 func TestRenderer_TextIn(t *testing.T) {
 	t.Run("WideMultiline", func(t *testing.T) {
 		drawRig(8192, 60)
+
 		line := strings.Repeat("i", 510) + "éXYZ"
 		got := testRD.TextIn(R(0, 0, 8192, 60), line+"\ni", ActiveTheme().Text, AlignLeft, false)
 		require.Equal(t, testRD.TextWidth(line, false), got)
@@ -160,6 +169,7 @@ func TestRenderer_TextIn(t *testing.T) {
 		r := gpu.NewRaster(200, 24)
 		testFrame(r)
 		testRD.ClipReset(200, 24)
+
 		// wide text in a narrow rect: drawn, and narrower than the full text
 		full := "the quick brown fox jumps over the lazy dog"
 		rect := R(0, 0, 80, 24)
@@ -172,6 +182,7 @@ func TestRenderer_TextIn(t *testing.T) {
 		r := gpu.NewRaster(40, 20)
 		testFrame(r)
 		testRD.ClipReset(40, 20)
+
 		w := testRD.TextIn(R(0, 0, 6, 20), "some long text", ActiveTheme().Text, AlignLeft, false)
 		require.Greater(t, w, float32(0)) // at least the ellipsis
 	})
@@ -188,6 +199,7 @@ func TestRenderer_ClipPush(t *testing.T) {
 	for _, p := range r.Pixels() {
 		require.Zero(t, p)
 	}
+
 	testRD.ClipPop() // back to [10..15]
 	testRD.Fill(0, 0, 50, 20, [4]uint8{255, 255, 255, 255})
 	require.NotZero(t, pxAt(r, 12, 12))

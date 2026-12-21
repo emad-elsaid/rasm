@@ -16,12 +16,14 @@ func (w *CodeEditor) refresh() {
 	if w.diagnose != nil {
 		w.diagnostics = slices.Clone(w.diagnose(w.TextValue()))
 	}
+
 	w.style()
 }
 
 func (w *CodeEditor) style() {
 	s := w.TextValue()
 	highlight := w.highlight
+
 	if highlight == nil {
 		highlight = goSpans
 	}
@@ -39,16 +41,21 @@ func (w *CodeEditor) style() {
 		if span.Start >= span.End || !boundary(s, span.Start) || !boundary(s, span.End) {
 			continue
 		}
+
 		if w.end > 0 && span.End > w.start {
 			if span.Start < w.end {
 				continue
 			}
+
 			delta := w.end - w.start - len("…")
+
 			span.Start -= delta
 			span.End -= delta
 		}
+
 		valid = append(valid, span)
 	}
+
 	textarea.SetSpans(&w.Textarea, valid)
 }
 
@@ -58,8 +65,11 @@ func boundary(s string, i int) bool {
 
 func goSpans(s string) []textarea.TextSpan {
 	file := token.NewFileSet().AddFile("", -1, len(s))
+
 	var scan scanner.Scanner
+
 	scan.Init(file, []byte(s), func(token.Position, string) {}, scanner.ScanComments)
+
 	var spans []textarea.TextSpan
 
 	for {
@@ -79,6 +89,7 @@ func goSpans(s string) []textarea.TextSpan {
 		default:
 			continue
 		}
+
 		spans = append(spans, span)
 	}
 }

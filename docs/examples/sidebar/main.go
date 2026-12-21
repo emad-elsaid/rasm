@@ -17,6 +17,7 @@ func main() {
 
 		return
 	}
+
 	// #region sidebar
 	root := sidebar.New(sidebar.Opt{}, []rasm.Widget{
 		panel.New("Transform", panel.Opt{Category: "Item"},

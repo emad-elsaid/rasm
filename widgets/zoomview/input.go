@@ -29,6 +29,7 @@ func (s Selection) Contains(p Point) bool {
 	if len(s) < 3 {
 		return false
 	}
+
 	inside := false
 	a := s[len(s)-1]
 
@@ -36,6 +37,7 @@ func (s Selection) Contains(p Point) bool {
 		if (a.Y > p.Y) != (b.Y > p.Y) && p.X < a.X+(p.Y-a.Y)*(b.X-a.X)/(b.Y-a.Y) {
 			inside = !inside
 		}
+
 		a = b
 	}
 
@@ -50,6 +52,7 @@ func (v *ZoomView) Selection() Selection {
 // Clear removes annotations and guides without moving the camera.
 func (v *ZoomView) Clear() {
 	v.Cancel()
+
 	v.selected = nil
 	v.measurement = nil
 	v.opt.GuidesX = nil
@@ -61,6 +64,7 @@ func (v *ZoomView) Clear() {
 func (v *ZoomView) Press(e *rasm.InputEvent) int {
 	v.before = v.offset
 	v.start = v.World(e.X, e.Y)
+
 	r := v.content()
 
 	switch {
@@ -87,6 +91,7 @@ func (v *ZoomView) Press(e *rasm.InputEvent) int {
 	if v.mode == measure || v.mode == box {
 		v.start = v.snap(v.start)
 	}
+
 	v.end = v.start
 
 	return v.Drag(e)
@@ -97,12 +102,15 @@ func (v *ZoomView) Drag(e *rasm.InputEvent) int {
 	if v.mode == idle {
 		return 0
 	}
+
 	if v.mode == pan {
 		v.SetView(v.before.X+float64(e.Dx), v.before.Y+float64(e.Dy), v.zoom)
 
 		return 1
 	}
+
 	r := v.content()
+
 	v.end = v.World(rasm.ClampI(e.X, r.Xmin, r.Xmax-1), rasm.ClampI(e.Y, r.Ymin, r.Ymax-1))
 
 	switch v.mode {
@@ -113,6 +121,7 @@ func (v *ZoomView) Drag(e *rasm.InputEvent) int {
 			v.path = append(v.path, v.end)
 		}
 	}
+
 	v.Invalidate()
 
 	return 1
@@ -123,8 +132,11 @@ func (v *ZoomView) Release(e *rasm.InputEvent) int {
 	if v.Drag(e) == 0 {
 		return 0
 	}
+
 	mode := v.mode
+
 	v.mode = idle
+
 	a, b := v.start, v.end
 
 	switch mode {
@@ -138,9 +150,11 @@ func (v *ZoomView) Release(e *rasm.InputEvent) int {
 		if mode == box {
 			v.selected = rectangle(a, b)
 		}
+
 		if len(v.selected) < 3 || (mode == box && (a.X == b.X || a.Y == b.Y)) {
 			v.selected = nil
 		}
+
 		if f := v.opt.OnSelect; f != nil {
 			f(v.Selection())
 		}
@@ -162,6 +176,7 @@ func (v *ZoomView) Cancel() {
 	if v.mode == pan {
 		v.SetView(v.before.X, v.before.Y, v.zoom)
 	}
+
 	v.mode = idle
 	v.path = nil
 	v.Invalidate()

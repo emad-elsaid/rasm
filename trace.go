@@ -31,6 +31,7 @@ func (tr *Trace) enter(p Phase) func() {
 	if f == nil {
 		return func() {}
 	}
+
 	f(p, true)
 
 	return func() { f(p, false) }

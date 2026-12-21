@@ -16,11 +16,13 @@ func FuzzParseThemeJSON(f *testing.F) {
 	} {
 		f.Add(s)
 	}
+
 	f.Fuzz(func(t *testing.T, s string) {
 		root, err := orderedjson.Parse([]byte(s))
 		if err != nil {
 			return
 		}
+
 		// a parsed value must be walkable without panicking
 		_ = layoutValid(root.Get("verts"), root.Get("areas"))
 		_ = root.Get("rasm_screen")

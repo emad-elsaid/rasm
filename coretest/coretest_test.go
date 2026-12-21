@@ -34,13 +34,18 @@ func TestBind(t *testing.T) {
 	t.Run("ListViewFacadeDispatch", func(t *testing.T) {
 		root := column.New(column.Opt{})
 		ctx := coretest.Bind(root)
+
 		defer ctx.Free()
+
 		n := list.New([]string{"one", "two"}, 0, list.Opt{})
 		root.Add(n)
+
 		renamed, activated := "", -1
+
 		rasm.On(n, rasm.Handlers{
 			Rename: func(_ rasm.Widget, index int, text string) {
 				renamed = text
+
 				require.Equal(t, 1, index)
 			},
 			Activate: func(_ rasm.Widget, index int) { activated = index },
@@ -53,13 +58,16 @@ func TestBind(t *testing.T) {
 
 	t.Run("SwatchFacadeCallback", func(t *testing.T) {
 		var got rasm.Color
+
 		sw := swatch.New(
 			"rasm.Color",
 			rasm.Color{},
 			swatch.Opt{OnChange: func(c rasm.Color) { got = c }},
 		)
 		ctx := coretest.Bind(column.New(column.Opt{}, sw))
+
 		defer ctx.Free()
+
 		sw.SetValueColor([4]float32{0.1, 0.2, 0.3, 1})
 		require.InDelta(t, 0.1, got[0], 1e-6)
 		require.InDelta(t, 0.2, got[1], 1e-6)
@@ -72,12 +80,14 @@ func TestBind(t *testing.T) {
 		ctx := coretest.Bind(root)
 
 		var gotText string
+
 		tf := text.New("", "", text.Opt{OnChange: func(s string) { gotText = s }})
 		root.Add(tf)
 		tf.SetValueString("abc")
 		require.Equal(t, "abc", gotText)
 
 		var gotArea string
+
 		ta := textarea.New("", textarea.Opt{OnChange: func(s string) { gotArea = s }})
 		root.Add(ta)
 		ctx.Configure(300, 240)
@@ -95,6 +105,7 @@ func TestBind(t *testing.T) {
 			Min: new(0.0), Max: new(100.0), Integer: true,
 			OnChange: func(v float64) {
 				numberEvents++
+
 				lastNumber = v
 			},
 		})
@@ -171,6 +182,7 @@ func TestBind(t *testing.T) {
 		pageA, pageB := column.New(column.Opt{}), column.New(column.Opt{})
 		pageA.Add(label.New("A", label.Opt{}))
 		pageB.Add(label.New("B", label.Opt{}))
+
 		changed := -1
 		tabs := tabsw.New([]tabsw.Tab{{Title: "One", Page: pageA}, {Title: "Two", Page: pageB}},
 			tabsw.Opt{Current: 0, OnChange: func(i int) { changed = i }})
@@ -184,6 +196,7 @@ func TestBind(t *testing.T) {
 		root := column.New(column.Opt{}, tabs)
 		ctx := coretest.Bind(root)
 		ctx.Configure(400, 300)
+
 		x := tabs.X + int(rasm.NewRenderer().TextWidth("One", false)) + 2*rasm.Unit() + 2 + 3
 		ctx.Press(x, tabs.Y+3, 0)
 		ctx.Release(x, tabs.Y+3, 0)
@@ -204,6 +217,7 @@ func TestBind(t *testing.T) {
 			)
 			require.Equal(t, "panel", p.Type())
 			require.Equal(t, "First", p.Text)
+
 			body := p.Body
 
 			require.NotNil(t, body)
@@ -229,6 +243,7 @@ func TestBind(t *testing.T) {
 			orderRoot := column.New(column.Opt{}, p1, p2)
 			ctxOrder := coretest.Bind(orderRoot)
 			ctxOrder.Configure(300, 300)
+
 			gx := p1.X + p1.W - 3
 
 			gy := p1.Y + 5
@@ -303,7 +318,9 @@ func TestBind(t *testing.T) {
 
 	t.Run("VectorFieldOptions", func(t *testing.T) {
 		vec := []float64{1, 2, 3}
+
 		var gotVec []float64
+
 		vf := vectorfield.New("Location", vec, vectorfield.Opt{
 			Desc: "axis", Weight: 2, Fill: true, Disabled: true, Hidden: true,
 			Axes:     "XY",
@@ -313,12 +330,14 @@ func TestBind(t *testing.T) {
 		require.Equal(t, "column", vf.Type())
 		require.Len(t, vf.Kids, 2)
 		require.Equal(t, "Location", rasm.As[*label.Label](vf.Child(0)).Text)
+
 		block := rasm.As[*column.Column](vf.Child(1))
 		require.True(t, block.Align)
 		require.Len(t, block.Kids, 3)
 
 		x := rasm.As[*number.Number](block.Child(0))
 		z := rasm.As[*number.Number](block.Child(2))
+
 		require.Equal(t, "X", x.Label)
 		require.Equal(t, "Y", rasm.As[*number.Number](block.Child(1)).Label)
 		require.Equal(t, "2", z.Label)
@@ -338,7 +357,9 @@ func TestBind(t *testing.T) {
 
 		root := column.New(column.Opt{}, vf)
 		ctx := coretest.Bind(root)
+
 		_ = ctx
+
 		x.SetValue(4)
 		require.Equal(t, []float64{4, 2, 3}, gotVec)
 
@@ -357,6 +378,7 @@ func TestBind(t *testing.T) {
 		ctx.Press(cp.X+cp.W/2, cp.Y+cp.H/2, 0)
 		ctx.Release(cp.X+cp.W/2, cp.Y+cp.H/2, 0)
 		require.Equal(t, 1, ctx.PopupCount())
+
 		picker := rasm.As[*colorpicker.ColorPicker](ctx.Popup(0))
 
 		require.NotNil(t, picker)
@@ -368,6 +390,7 @@ func TestBind(t *testing.T) {
 		ctx := coretest.Bind(root)
 		n := label.New("raw", label.Opt{Events: true, ViewEvents: true})
 		plain := label.New("plain", label.Opt{})
+
 		root.Add(n)
 		root.Add(plain)
 		require.NotZero(t, n.EventsEnabled())
@@ -376,6 +399,7 @@ func TestBind(t *testing.T) {
 
 		keys, wheels, releases, presses, released := 0, 0, 0, 0, 0
 		enters, leaves := 0, 0
+
 		rasm.On(n, rasm.Handlers{
 			Key:        func(_ rasm.Widget, text, keysym string, mods int) { keys++ },
 			Wheel:      func(_ rasm.Widget, delta float64, mods int) { wheels++ },
@@ -411,7 +435,9 @@ func TestBind(t *testing.T) {
 
 func checkSliderAndBooleans(t *testing.T, root *column.Column) {
 	t.Helper()
+
 	var sliderValue float64
+
 	sl := slider.New("Amount", 2, slider.Opt{
 		Min: new(-5.0), Max: new(5.0),
 		OnChange: func(v float64) { sliderValue = v },
@@ -424,6 +450,7 @@ func checkSliderAndBooleans(t *testing.T, root *column.Column) {
 	require.InDelta(t, 3, sliderValue, 1e-9)
 
 	var checked bool
+
 	cb := checkbox.New("Check", true, checkbox.Opt{
 		Default:  new(false),
 		OnChange: func(v bool) { checked = v },
@@ -436,6 +463,7 @@ func checkSliderAndBooleans(t *testing.T, root *column.Column) {
 	require.False(t, checked)
 
 	var toggled bool
+
 	tg := toggle.New(
 		"Toggle",
 		false,

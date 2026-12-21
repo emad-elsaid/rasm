@@ -64,15 +64,19 @@ func attach(n *Base, h *handler) {
 	if n == nil {
 		return
 	}
+
 	if old := handlerOf(n); old != nil && old != h {
 		mergeHandler(old, h)
 
 		return
 	}
+
 	prev := n.On
+
 	n.handler = h
 	n.On = func(e Event) {
 		dispatch(h, e)
+
 		if prev != nil {
 			prev(e)
 		}
@@ -84,33 +88,43 @@ func mergeHandler(dst, src *handler) {
 	if src.Click != nil {
 		dst.Click = src.Click
 	}
+
 	if src.Change != nil {
 		dst.Change = src.Change
 	}
+
 	if src.ChangeArgs != nil {
 		dst.ChangeArgs = src.ChangeArgs
 	}
+
 	if src.Toggle != nil {
 		dst.Toggle = src.Toggle
 	}
+
 	if src.Pin != nil {
 		dst.Pin = src.Pin
 	}
+
 	if src.Move != nil {
 		dst.Move = src.Move
 	}
+
 	if src.TreeToggle != nil {
 		dst.TreeToggle = src.TreeToggle
 	}
+
 	if src.Rename != nil {
 		dst.Rename = src.Rename
 	}
+
 	if src.Activate != nil {
 		dst.Activate = src.Activate
 	}
+
 	if src.Submit != nil {
 		dst.Submit = src.Submit
 	}
+
 	mergeViewHandlers(dst, src)
 }
 
@@ -118,21 +132,27 @@ func mergeViewHandlers(dst, src *handler) {
 	if src.Browse != nil {
 		dst.Browse = src.Browse
 	}
+
 	if src.View != nil {
 		dst.View = src.View
 	}
+
 	if src.Scroll != nil {
 		dst.Scroll = src.Scroll
 	}
+
 	if src.Configure != nil {
 		dst.Configure = src.Configure
 	}
+
 	if src.Area != nil {
 		dst.Area = src.Area
 	}
+
 	if src.Resize != nil {
 		dst.Resize = src.Resize
 	}
+
 	mergeInputHandlers(dst, src)
 }
 
@@ -140,33 +160,43 @@ func mergeInputHandlers(dst, src *handler) {
 	if src.Gesture != nil {
 		dst.Gesture = src.Gesture
 	}
+
 	if src.Key != nil {
 		dst.Key = src.Key
 	}
+
 	if src.Wheel != nil {
 		dst.Wheel = src.Wheel
 	}
+
 	if src.Press != nil {
 		dst.Press = src.Press
 	}
+
 	if src.Release != nil {
 		dst.Release = src.Release
 	}
+
 	if src.Double != nil {
 		dst.Double = src.Double
 	}
+
 	if src.Motion != nil {
 		dst.Motion = src.Motion
 	}
+
 	if src.Enter != nil {
 		dst.Enter = src.Enter
 	}
+
 	if src.Leave != nil {
 		dst.Leave = src.Leave
 	}
+
 	if src.KeyRelease != nil {
 		dst.KeyRelease = src.KeyRelease
 	}
+
 	if src.motionMeta != nil {
 		dst.motionMeta = src.motionMeta
 	}
@@ -187,11 +217,13 @@ func setMotion(n *Base, m *Motion) {
 	if n == nil {
 		return
 	}
+
 	if h := handlerOf(n); h != nil {
 		h.motionMeta = m
 
 		return
 	}
+
 	attach(n, &handler{motionMeta: m})
 }
 
@@ -224,12 +256,15 @@ func BindEvent(ctx *Context, kind EventKind, handle func(Event)) {
 	for {
 		old := ctx.handlers.Load()
 		next := eventHandlers{EvCall: dispatchContext}
+
 		if old != nil {
 			if (*old)[kind] != nil {
 				return
 			}
+
 			maps.Copy(next, *old)
 		}
+
 		next[kind] = handle
 		if ctx.handlers.CompareAndSwap(old, &next) {
 			return
@@ -266,6 +301,7 @@ func dispatch(h *handler, e Event) {
 	if h == nil {
 		return
 	}
+
 	switch ev := e.(type) {
 	case ClickEvent:
 		if h.Click != nil {
@@ -275,17 +311,21 @@ func dispatch(h *handler, e Event) {
 		if h.Change != nil {
 			h.Change(ev.N.owner())
 		}
+
 		if h.ChangeArgs != nil {
 			h.ChangeArgs(ev.N.owner(), ev.A, ev.B)
 		}
+
 		if h.Toggle != nil {
 			h.Toggle(ev.A != 0)
 		}
 	case ToggleEvent:
 		if ev.Column < 0 && h.Pin != nil {
 			h.Pin(ev.On)
+
 			break
 		}
+
 		if h.TreeToggle != nil {
 			h.TreeToggle(ev.N.owner(), ev.Item, ev.Column, ev.On)
 		}
@@ -352,8 +392,10 @@ func (h *handler) dispatchInput(e Event) {
 			if h.Key != nil {
 				h.Key(ev.N.owner(), ev.Text, ev.Keysym, ev.Mods)
 			}
+
 			break
 		}
+
 		if h.KeyRelease != nil {
 			h.KeyRelease(ev.N.owner(), ev.Keysym, ev.Mods)
 		}
@@ -405,11 +447,14 @@ func (n *Base) MoveHandlers(from Widget) {
 	if src == nil || n == src {
 		return
 	}
+
 	if MotionOf(n) != nil {
 		anim.KillTarget(n, -1)
 	}
+
 	n.On, src.On = src.On, nil
 	n.handler, src.handler = src.handler, nil
+
 	if m := MotionOf(n); m != nil {
 		anim.KillTarget(src, -1)
 		mountMotion(n, m)
@@ -422,23 +467,29 @@ func Replace(p, previous, next Widget) Widget {
 	if parent == nil || old == nil || replacement == nil {
 		return nil
 	}
+
 	if old == replacement || old.Parent != parent {
 		return nil
 	}
+
 	index, at := -1, 0
 
 	for _, c := range parent.Kids {
 		if c == replacement {
 			continue
 		}
+
 		if c == old {
 			index = at
 		}
+
 		at++
 	}
+
 	if index < 0 || !parent.AddAt(replacement, index) {
 		return nil
 	}
+
 	parent.Remove(old)
 
 	return replacement.Widget
@@ -450,6 +501,7 @@ func Click(w Widget) {
 	if n == nil || !n.Enabled() {
 		return
 	}
+
 	if h := handlerOf(n); h != nil && h.Click != nil {
 		h.Click()
 	}

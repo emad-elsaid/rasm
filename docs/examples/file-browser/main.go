@@ -32,6 +32,7 @@ func run() error {
 
 		return nil
 	}
+
 	// #region file-browser
 	browser := filebrowser.New(dir, filebrowser.Opt{
 		Mode:     filebrowser.FBModeOpen,
@@ -67,6 +68,7 @@ func makeSample() (dir string, cleanup func(), err error) {
 	if err != nil {
 		return "", func() {}, err
 	}
+
 	dir = filepath.Join(root, "rasm-docs-files")
 	if err := writeSample(dir); err != nil {
 		_ = os.RemoveAll(root)
@@ -82,6 +84,7 @@ func writeSample(dir string) error {
 	if err := os.MkdirAll(projects, 0o755); err != nil {
 		return err
 	}
+
 	// A fixed mtime keeps the docs image stable.
 	now := time.Date(2026, 1, 15, 12, 0, 0, 0, time.Local)
 
@@ -97,6 +100,7 @@ func writeSample(dir string) error {
 		if err := os.WriteFile(p, make([]byte, f.size), 0o644); err != nil {
 			return err
 		}
+
 		if err := os.Chtimes(p, now, now); err != nil {
 			return err
 		}

@@ -14,6 +14,7 @@ func main() {
 
 		return
 	}
+
 	// #region text-area
 	node := textarea.New("Leave the parcel at reception.\nCall when you arrive.", textarea.Opt{Rows: 3})
 	// #endregion text-area

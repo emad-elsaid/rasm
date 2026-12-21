@@ -18,6 +18,7 @@ func FindWidget(w Widget, match func(*Base) bool) *Base {
 		if match(c) {
 			return c
 		}
+
 		if d := FindWidget(c, match); d != nil {
 			return d
 		}

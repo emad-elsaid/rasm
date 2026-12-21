@@ -13,9 +13,11 @@ func TestHighlight(t *testing.T) {
 	_, spans := highlight(".go", src)
 
 	var tokens []string
+
 	for _, s := range spans {
 		tokens = append(tokens, src[s.Start:s.End])
 	}
+
 	require.Equal(t, []string{"var", `"hello // 世界"`, "// note"}, tokens)
 	require.NotEqual(t, spans[0].Fg, spans[1].Fg)
 	require.NotEqual(t, spans[1].Fg, spans[2].Fg)

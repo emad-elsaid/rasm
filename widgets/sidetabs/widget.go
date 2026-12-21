@@ -29,9 +29,11 @@ type SideTab struct {
 // New is the properties editor's icon tab strip on the left.
 func New(pages []SideTab, o Opt) *Sidetabs {
 	w := &Sidetabs{}
+
 	w.Strip = tabstrip.New(func(i int) { sideReveal(w, i) })
 	rasm.InitBase(w, &w.Selection, &w.HoverIndex, &w.ChoiceItems, &w.VerticalScroll, &w.IconItems)
 	o.Apply(w)
+
 	items := make([]string, len(pages))
 	marks := make([]*icons.Icon, len(pages))
 
@@ -39,12 +41,14 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 	for i, p := range pages {
 		items[i] = p.Title
 		marks[i] = p.Icon
+
 		if p.Group {
 			groups[i] = "1"
 		} else {
 			groups[i] = "0"
 		}
 	}
+
 	w.SetItems(items)
 	w.SetIcons(marks)
 	w.SetGroups(groups)
@@ -56,6 +60,7 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 			w.Add(column.New(column.Opt{}))
 		}
 	}
+
 	w.Configure(o.Current, o.OnChange)
 
 	return w
@@ -64,6 +69,7 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 // SetGroups assigns a group label to each page.
 func (s *Sidetabs) SetGroups(groups []string) {
 	s.Stale()
+
 	s.Groups = append([]string(nil), groups...)
 	s.Invalidate()
 	s.Relayout()
@@ -137,6 +143,7 @@ func sideReveal(n *Sidetabs, i int) {
 	if n.H <= 0 || i < 0 || i >= len(n.Kids) {
 		return
 	}
+
 	p := sideTabY(n, i) - n.Y
 	n.SetStrip(
 		&n.Scroll,
@@ -152,13 +159,16 @@ func sideChevron(n *Sidetabs, x, y int) int {
 	if x < n.X || x >= n.X+sideBarW(n) || y < n.Y || y >= n.Y+n.H {
 		return 0
 	}
+
 	if !sideOverflow(n) {
 		return 0
 	}
+
 	off, mx, ch := sideOff(n), max(0, sideTotal(n)-n.H), sideChevronH(n)
 	if off > 0 && y < n.Y+ch {
 		return tabstrip.Prev
 	}
+
 	if off < mx && y >= n.Y+n.H-ch {
 		return tabstrip.Next
 	}
@@ -172,6 +182,7 @@ func (n *Sidetabs) Measure(rd *rasm.Renderer) (int, int) {
 	if page := n.CurrentPage(); page != nil {
 		pw, ph = rasm.Natural(page, rd)
 	}
+
 	rh := ph
 	if len(n.Kids) > 0 {
 		rh = max(ph, sideTabY(n, len(n.Kids)-1)-n.Y+sideTabH(n)+sideGap(n))
@@ -186,6 +197,7 @@ func (n *Sidetabs) Arrange(rd *rasm.Renderer) {
 	if off := tabstrip.Offset(n.Scroll, sideTotal(n), n.H); off != n.Scroll {
 		n.SetStrip(&n.Scroll, off)
 	}
+
 	n.SyncReveal()
 
 	for i, c := range n.Kids {
@@ -218,6 +230,7 @@ func (n *Sidetabs) Hit(x, y int) *rasm.Base {
 	if x < n.X+sideBarW(n) {
 		return &n.Base
 	}
+
 	if page := n.CurrentPage(); page != nil {
 		return rasm.Hit(page, x, y)
 	}
@@ -256,6 +269,7 @@ func (n *Sidetabs) PointerMove(e *rasm.InputEvent) int {
 		} else {
 			n.Desc = ""
 		}
+
 		rasm.Invalidate(n)
 
 		return 1
@@ -271,11 +285,13 @@ func (n *Sidetabs) Wheel(e *rasm.InputEvent) int {
 
 		return 1
 	}
+
 	if e.Mods&rasm.Ctrl != 0 || e.X < n.X+sideBarW(n) {
 		d := -1
 		if e.Delta > 0 {
 			d = 1
 		}
+
 		n.SelectTab(n.Current - d)
 
 		return 1
@@ -289,16 +305,19 @@ func (n *Sidetabs) Draw(rd *rasm.Renderer) {
 	bw, th := sideBarW(n), sideTabH(n)
 	rad := rasm.WidgetRadius(&rd.Theme.Tab)
 	rd.Fill(float32(n.X), float32(n.Y), float32(bw), float32(n.H), rd.Theme.TabsBg)
+
 	tx, tw := n.X+1, bw-1
 	total := sideTotal(n)
 	off := n.PaintOffset(rd, tabstrip.Offset(n.Scroll, total, n.H))
 	ov := total > n.H
+
 	if ov {
 		rd.ClipPush(n.X, n.Y, bw, n.H)
 	}
 
 	top := n.Y - off
 	drawSideBackgrounds(rd, n, top, tx, tw, th, rad)
+
 	if n.Current >= 0 && n.Current < len(n.Kids) {
 		activeY := rd.Tween("active", float32(sideTabY(n, n.Current)-n.Y), rd.Theme.Motion.Selection)
 		rd.RoundBox(
@@ -317,9 +336,12 @@ func (n *Sidetabs) Draw(rd *rasm.Renderer) {
 		if sideGroupStart(n, i) {
 			ty += sideGap(n)
 		}
+
 		rd.Icon(n.ItemIcon(i), float32(tx)+float32(tw)*0.5, float32(ty)+float32(th-1)*0.5, nil, 1, 0)
+
 		ty += th
 	}
+
 	if ov {
 		drawSideChevrons(rd, n, bw)
 		rd.ClipPop()
@@ -332,28 +354,36 @@ func drawSideBackgrounds(rd *rasm.Renderer, n *Sidetabs, top, tx, tw, th int, ra
 		if sideGroupStart(n, i) {
 			ty += sideGap(n)
 		}
+
 		first := i == 0 || sideGroupStart(n, i)
 		last := i == len(n.Kids)-1 || sideGroupStart(n, i+1)
 		corners := 0
+
 		if first {
 			corners |= rasm.CnrTL | rasm.CnrTR
 		}
+
 		if last {
 			corners |= rasm.CnrBL | rasm.CnrBR
 		}
+
 		c := rasm.RGBA(rd.Theme.Tab.Inner)
 		rd.RoundBox(float32(tx), float32(ty), float32(tw), float32(th-1), rad, corners, c)
+
 		if last { // the widget emboss under the group
 			rd.RoundBox(float32(tx), float32(ty+th-1), float32(tw), 1, 0, 0, rasm.RGBA(rd.Theme.Emboss))
 		}
+
 		hover := rd.Tween(i, float32(rasm.Btoi(i == n.Hot && i != n.Current)), rd.Theme.Motion.Hover)
 		if hover > 0 {
 			for k := range 3 {
 				c[k] = min(1, c[k]+15.0/255)
 			}
+
 			c[3] *= hover
 			rd.RoundBox(float32(tx), float32(ty), float32(tw), float32(th-1), rad, rasm.CnrAll, c)
 		}
+
 		ty += th
 	}
 }
@@ -363,6 +393,7 @@ func drawSideChevrons(rd *rasm.Renderer, n *Sidetabs, bw int) {
 	if off > 0 {
 		tabstrip.DrawChevron(rd, n.X+1, n.Y, bw-1, ch, 't', n.Hot == tabstrip.Prev)
 	}
+
 	if off < mx {
 		tabstrip.DrawChevron(rd, n.X+1, n.Y+n.H-ch, bw-1, ch, 'v', n.Hot == tabstrip.Next)
 	}

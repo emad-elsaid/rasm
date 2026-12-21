@@ -23,6 +23,7 @@ func Is[T Widget](w Widget) bool {
 	if n == nil {
 		return false
 	}
+
 	_, ok := n.Widget.(T)
 
 	return ok
@@ -31,6 +32,7 @@ func Is[T Widget](w Widget) bool {
 // As returns the concrete owner of w or the zero value if its type does not match.
 func As[T Widget](w Widget) T {
 	var owner T
+
 	if n := BaseOf(w); n != nil {
 		owner, _ = n.Widget.(T)
 	}
@@ -44,6 +46,7 @@ func Emit(w Widget, kind int, ref any, a, b float64) {
 	if n == nil {
 		return
 	}
+
 	if ctx := n.Ctx(); ctx != nil {
 		ctx.Emit(n, kind, ref, a, b)
 	}
@@ -55,14 +58,19 @@ func Changed(w Widget) {
 	if n == nil {
 		return
 	}
+
 	Invalidate(n)
+
 	if hook, ok := n.Widget.(interface{ beforeChange() }); ok {
 		hook.beforeChange()
 	}
+
 	var value float64
+
 	if s, ok := n.Widget.(interface{ ScalarValue() float64 }); ok {
 		value = s.ScalarValue()
 	}
+
 	Emit(n, EvChange, nil, value, 0)
 }
 
@@ -106,6 +114,7 @@ func AlphaOr(w Widget, on, off float32) float32 {
 	if n == nil {
 		return off
 	}
+
 	if n.Enabled() {
 		return on
 	}
@@ -119,21 +128,26 @@ func StateOf(w Widget) int {
 	if n == nil {
 		return 0
 	}
+
 	st := 0
 	if !n.Enabled() {
 		st |= STDisabled
 	} else if n.Hovered() {
 		st |= STHover
 	}
+
 	if c, ok := n.Widget.(interface{ Embossed() bool }); ok && !c.Embossed() {
 		st |= STNoEmboss
 	}
+
 	if selected, ok := n.Widget.(interface{ IsSelected() bool }); ok && selected.IsSelected() {
 		st = (st &^ STHover) | STSelect // part of a multi-drag, or held
 	}
+
 	if button, ok := n.Widget.(interface{ IsActiveDefault() bool }); ok && button.IsActiveDefault() {
 		st |= STActiveDefault
 	}
+
 	// aligned column: only the bottom button draws the emboss
 	if col := As[stackWidget](
 		n.Parent,
@@ -150,6 +164,7 @@ func (r *NumericRange) FormatNumber(v float64) string {
 	if r.Integer {
 		return strconv.Itoa(int(math.Floor(v + 0.5)))
 	}
+
 	prec := r.Precision
 	if prec <= 6 {
 		prec = core.CalcFloatPrecision(prec, v)
@@ -162,27 +177,36 @@ func (r *NumericRange) FormatNumber(v float64) string {
 func BeginEdit(w Widget, text string, selectAll bool) {
 	n := BaseOf(w)
 	field := nodeEditing(n)
+
 	if field == nil {
 		return
 	}
+
 	ctx := n.Ctx()
 	if ctx != nil && ctx.Focus != nil && ctx.Focus != n {
 		ctx.ImeCommit() // another field takes over: the composition stays in this one
+
 		f := ctx.Focus
+
 		ctx.Focus = nil
+
 		if editor, ok := f.Widget.(Editor); ok {
 			editor.FinishEdit(true)
 		}
 	}
+
 	edit := NewTextEdit(text, selectAll)
 	if style, ok := n.Widget.(interface{ InputStyle() (string, rune) }); ok {
 		_, edit.Mask = style.InputStyle()
 	}
+
 	field.Edit = edit
+
 	if ctx != nil {
 		ctx.Focus = n
 		ctx.Cursor = -1 // re-evaluate (text cursor)
 	}
+
 	Invalidate(n)
 }
 
@@ -192,18 +216,23 @@ func EditKey(w Widget, e *InputEvent) int {
 	if activeEdit(n) == nil {
 		return 0
 	}
+
 	ctx := n.Ctx()
 	res := TeKey(activeEdit(n), ctx, e.Text, e.Keysym, e.Mods)
+
 	if (res == TEConfirm || res == TECancel) && ctx != nil {
 		ctx.EndEdit(res == TEConfirm)
 	} else if (res == TENext || res == TEPrev) && ctx != nil {
 		ctx.EndEdit(true)
+
 		dir := 1
 		if res == TEPrev {
 			dir = -1
 		}
+
 		EditNext(n, dir)
 	}
+
 	Invalidate(n)
 
 	return 1
@@ -218,9 +247,11 @@ func collectEditable(n *Base, out []*Base) []*Base {
 	if !n.Visible() {
 		return out
 	}
+
 	if n.Meta.Flags&ClsCollapsible != 0 && collapsed(n) {
 		return out
 	}
+
 	if isEditable(n) && n.Enabled() {
 		out = append(out, n)
 	}
@@ -237,6 +268,7 @@ func nextEditable(from *Base, dir int) *Base {
 	for top.Parent != nil {
 		top = top.Parent
 	}
+
 	list := collectEditable(top, nil)
 	at := -1
 
@@ -245,6 +277,7 @@ func nextEditable(from *Base, dir int) *Base {
 			at = i
 		}
 	}
+
 	if at < 0 || len(list) < 2 {
 		return nil
 	}

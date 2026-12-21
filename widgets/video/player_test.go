@@ -18,10 +18,13 @@ import (
 func TestOpen(t *testing.T) {
 	t.Run("NilVideo", func(t *testing.T) {
 		require.Nil(t, Open(""))
+
 		var v *Player
+
 		require.Equal(t, Error, v.State())
 		require.Zero(t, v.Time())
 		require.Zero(t, v.Duration())
+
 		w, h, ok := v.Size()
 
 		require.False(t, ok)
@@ -36,6 +39,7 @@ func TestOpen(t *testing.T) {
 
 	t.Run("ZeroValue", func(t *testing.T) {
 		var v Player
+
 		require.Equal(t, 7, v.Texture(7, 100, 100))
 		require.Equal(t, Error, v.State())
 		require.ErrorIs(t, v.Err(), os.ErrNotExist)
@@ -44,6 +48,7 @@ func TestOpen(t *testing.T) {
 	t.Run("VideoMissingFile", func(t *testing.T) {
 		require.Contains(t, Backends(), "H.264")
 		require.True(t, Supported())
+
 		v := Open("movie.mp4")
 		require.NotNil(t, v)
 		require.Equal(t, Loading, v.State())
@@ -55,11 +60,15 @@ func TestOpen(t *testing.T) {
 		require.False(t, v.HasAudio())
 		require.Zero(t, v.Time())
 		require.Zero(t, v.Duration())
+
 		_, _, ok := v.Size()
 		require.False(t, ok)
 
-		var states []int
-		var gotData any
+		var (
+			states  []int
+			gotData any
+		)
+
 		v.SetListener(func(_ *Player, state int, data any) {
 			states = append(states, state)
 			gotData = data
@@ -80,7 +89,9 @@ func TestOpen(t *testing.T) {
 
 	t.Run("VideoPlayback", func(t *testing.T) {
 		v := OpenFS(videoclip.Files, "sample.mp4")
+
 		var states []int
+
 		v.SetListener(func(_ *Player, state int, _ any) {
 			states = append(states, state)
 		}, nil)
@@ -88,18 +99,24 @@ func TestOpen(t *testing.T) {
 		v.Pause()
 		require.NoError(t, v.Err())
 		require.Equal(t, 4*time.Second, v.Duration())
+
 		w, h, ok := v.Size()
 		require.True(t, ok)
 		require.Equal(t, [2]int{192, 96}, [2]int{w, h})
+
 		tex := v.Texture(0, 48, 48)
 		require.Positive(t, tex)
+
 		defer gpu.TextureFree(tex)
 
 		w, h, rgba, gen, ok := gpu.TextureData(tex)
 		require.True(t, ok)
 		require.Equal(t, [2]int{48, 24}, [2]int{w, h})
+
 		first := string(rgba)
+
 		require.Equal(t, tex, v.Texture(tex, 48, 48))
+
 		_, _, _, nextGen, _ := gpu.TextureData(tex)
 		require.Equal(t, gen, nextGen, "paused frame is not uploaded twice")
 
@@ -107,6 +124,7 @@ func TestOpen(t *testing.T) {
 		require.NoError(t, v.Err())
 		require.Equal(t, 1500*time.Millisecond, v.Time())
 		require.Equal(t, tex, v.Texture(tex, 48, 48))
+
 		_, _, rgba, _, _ = gpu.TextureData(tex)
 		require.NotEqual(t, first, string(rgba))
 
@@ -179,6 +197,7 @@ func TestOpenFS(t *testing.T) {
 	v.SetPoster(filepath.Base(path))
 	v.Play()
 	require.ErrorIs(t, v.Err(), os.ErrNotExist)
+
 	w, h, ok := v.Size()
 	require.True(t, ok)
 	require.Equal(t, [2]int{4, 3}, [2]int{w, h})
@@ -195,6 +214,7 @@ func TestPlayer_Time(t *testing.T) {
 		require.LessOrEqual(t, (v.Time() - time.Duration(i)*time.Second/12).Abs(), time.Microsecond)
 		v.advance(v.image.Deadline)
 	}
+
 	require.Equal(t, Ended, v.State())
 }
 
@@ -206,6 +226,7 @@ func TestPlayer_Seek(t *testing.T) {
 	v.SetLoop(true)
 	v.SetRate(2)
 	v.prepare()
+
 	due := v.due
 	v.advance(due - time.Millisecond)
 

@@ -15,6 +15,7 @@ import (
 
 func TestEvaluate(t *testing.T) {
 	rasm.SetScale(1)
+
 	ramp := New()
 	require.NotNil(t, ramp)
 	require.Equal(t, "ramp", ramp.Type())
@@ -25,6 +26,7 @@ func TestEvaluate(t *testing.T) {
 	require.True(t, ok)
 	require.InDelta(t, 0, pos, 0)
 	require.Equal(t, [4]float32{0, 0, 0, 1}, c)
+
 	pos, c, ok = Get(ramp, 1)
 	require.True(t, ok)
 	require.InDelta(t, 1, pos, 0)
@@ -32,32 +34,41 @@ func TestEvaluate(t *testing.T) {
 
 	_, _, ok = Get(ramp, -1)
 	require.False(t, ok)
+
 	_, _, ok = Get(ramp, Count(ramp))
 	require.False(t, ok)
 
 	out := Evaluate(ramp, 0)
 	require.Equal(t, [4]float32{0, 0, 0, 1}, out)
+
 	out = Evaluate(ramp, 0.5)
 	require.InDelta(t, 0.5, out[0], 1e-6)
 	require.InDelta(t, 0.5, out[1], 1e-6)
+
 	out = Evaluate(ramp, 1)
 	require.Equal(t, [4]float32{1, 1, 1, 1}, out)
+
 	// before the first and after the last stop: clamped
 	out = Evaluate(ramp, -2)
 	require.Equal(t, [4]float32{0, 0, 0, 1}, out)
+
 	out = Evaluate(ramp, 3)
 	require.Equal(t, [4]float32{1, 1, 1, 1}, out)
 
 	// ease (smoothstep): x=0.25 -> 0.15625
 	ramp.SetInterpolation(interpEase)
+
 	out = Evaluate(ramp, 0.25)
 	require.InDelta(t, 0.15625, out[0], 1e-6)
 	// constant: the left stop until the right one is reached
 	ramp.SetInterpolation(interpConstant)
+
 	out = Evaluate(ramp, 0.99)
 	require.Equal(t, [4]float32{0, 0, 0, 1}, out)
+
 	out = Evaluate(ramp, 1)
 	require.Equal(t, [4]float32{0, 0, 0, 1}, out)
+
 	out = Evaluate(ramp, 1.01)
 	require.Equal(t, [4]float32{1, 1, 1, 1}, out)
 	require.Equal(t, interpConstant, ramp.Interpolation())
@@ -65,6 +76,7 @@ func TestEvaluate(t *testing.T) {
 
 func TestGet(t *testing.T) {
 	rasm.SetScale(1)
+
 	ramp := New()
 	pos := []float32{0.8, 0, 0.4}
 	cols := [][4]float32{
@@ -73,6 +85,7 @@ func TestGet(t *testing.T) {
 	Set(ramp, pos, cols, 3)
 	require.Equal(t, 3, Count(ramp))
 	require.Equal(t, 0, Active(ramp))
+
 	// stored order is untouched; evaluation sorts
 	p, c, _ := Get(ramp, 0)
 	require.InDelta(t, 0.8, p, 1e-6)
@@ -80,21 +93,25 @@ func TestGet(t *testing.T) {
 
 	out := Evaluate(ramp, 0.2) // black -> white at 0.4, halfway
 	require.InDelta(t, 0.5, out[0], 1e-6)
+
 	out = Evaluate(ramp, 0.6) // white -> red at 0.8, halfway
 	require.InDelta(t, 1, out[0], 1e-6)
 	require.InDelta(t, 0.5, out[1], 1e-6)
 
 	// the active stop's color, clamped nowhere by the API
 	SetActiveColor(ramp, [4]float32{0, 1, 0, 0.5})
+
 	_, c, _ = Get(ramp, 0)
 	require.Equal(t, [4]float32{0, 1, 0, 0.5}, c)
 
 	ramp.SetActive(2)
 	require.Equal(t, 2, Active(ramp))
 	ramp.SetActivePos(0.25)
+
 	p, _, _ = Get(ramp, 2)
 	require.InDelta(t, 0.25, p, 1e-6)
 	ramp.SetActivePos(2)
+
 	p, _, _ = Get(ramp, 2)
 	require.InDelta(t, 1, p, 1e-6)
 	ramp.AddStopAt(0.5)
@@ -128,19 +145,23 @@ func checkRampRemoval(t *testing.T, ramp *Ramp) {
 
 func TestCount(t *testing.T) {
 	rasm.SetScale(1)
+
 	ramp := New()
+
 	ramp.X, ramp.Y, ramp.W, ramp.H = 10, 20, 201, 60
 
 	// rasm.Ctrl+click adds a stop at the pointer and starts dragging it
 	require.Equal(t, 1, ramp.Press(&rasm.InputEvent{X: 110, Mods: rasm.Ctrl}))
 	require.Equal(t, 3, Count(ramp))
 	require.Equal(t, 2, Active(ramp))
+
 	p, c, _ := Get(ramp, 2)
 	require.InDelta(t, 0.5, p, 1e-6)
 	require.InDelta(t, 0.5, c[0], 1e-6)
 
 	// the pointer drags it; rasm.Ctrl snaps to tenths
 	require.Equal(t, 1, ramp.Drag(&rasm.InputEvent{X: 160, Mods: rasm.Ctrl}))
+
 	p, _, _ = Get(ramp, 2)
 	require.InDelta(t, 0.8, p, 1e-6)
 	require.Equal(t, 1, ramp.Release(&rasm.InputEvent{}))
@@ -170,13 +191,18 @@ func TestRamp_Press(t *testing.T) {
 			pos[i] = float32(i) / 31
 			cols[i][0] = pos[i]
 		}
+
 		Set(r, pos, cols, len(pos))
+
 		s := coretest.New(column.New(column.Opt{}, r), 320, 100)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Click(r.X+r.W/2, r.Y+5, rasm.Ctrl)
 		s.Frame()
 		require.Equal(t, 32, r.Active())
+
 		p, color, ok := Get(r, 32)
 		require.True(t, ok)
 		require.InDelta(t, 0.5, p, 0.01)
@@ -189,8 +215,11 @@ func TestRamp_Press(t *testing.T) {
 	t.Run("drag new stop away from endpoint", func(t *testing.T) {
 		ramp := New()
 		s := coretest.New(column.New(column.Opt{}, ramp), 320, 100)
+
 		defer s.Close()
+
 		s.Frame()
+
 		x, y := ramp.X+ramp.W-1, ramp.Y+5
 		s.Click(x, y, rasm.Ctrl)
 		s.Press(x, y, 0)
@@ -198,9 +227,11 @@ func TestRamp_Press(t *testing.T) {
 		s.Motion(x-1, y, 0)
 		s.Release(x-1, y, 0)
 		require.Equal(t, 2, ramp.Active())
+
 		pos, _, _ := Get(ramp, 1)
 
 		require.Equal(t, float32(1), pos)
+
 		moved, _, _ := Get(ramp, 2)
 		require.InDelta(t, 1-1/float64(ramp.W-1), moved, 1e-6)
 	})
@@ -209,14 +240,19 @@ func TestRamp_Press(t *testing.T) {
 		t.Run(edge, func(t *testing.T) {
 			ramp := New()
 			s := coretest.New(column.New(column.Opt{Padding: 16}, ramp), 320, 100)
+
 			defer s.Close()
+
 			s.Frame()
+
 			x, step, stop := ramp.X, 1, 0
 			if edge == "right" {
 				x, step, stop = ramp.X+ramp.W-1, -1, 1
 			}
+
 			y := ramp.Y + 5
 			s.Click(x+step, y, rasm.Ctrl)
+
 			pos, _, _ := Get(ramp, 2)
 			require.InDelta(t, float64(x+step-ramp.X)/float64(ramp.W-1), pos, 1e-6)
 
@@ -231,7 +267,9 @@ func TestRamp_Press(t *testing.T) {
 
 	ramp := New()
 	s := coretest.New(column.New(column.Opt{Padding: 16}, ramp), 320, 100)
+
 	defer s.Close()
+
 	frame := s.Frame()
 
 	y := ramp.Y + bandH(s.Ctx.RD) + 7
@@ -240,14 +278,17 @@ func TestRamp_Press(t *testing.T) {
 	for x >= ramp.X+ramp.W/2 && lum(frame, x, y) < 700 {
 		x--
 	}
+
 	require.Greater(t, x, ramp.X+ramp.W/2, "find the white end marker")
 	s.Click(x, y, 0)
 	require.Equal(t, 1, ramp.Active())
 
 	s.Press(x, y, 0)
+
 	to := ramp.X + ramp.W/4
 	s.Motion(to, y, 0)
 	s.Release(to, y, 0)
+
 	pos, _, _ := Get(ramp, 1)
 	require.InDelta(t, float64(to-ramp.X)/float64(ramp.W-1), pos, 1e-6)
 	require.Greater(t, lum(s.Frame(), to, ramp.Y+5), 700, "active stop follows the pointer")
@@ -255,21 +296,26 @@ func TestRamp_Press(t *testing.T) {
 
 func TestRamp_Draw(t *testing.T) {
 	rasm.SetScale(1)
+
 	r := drawRig(260, 120)
 	ramp := New()
+
 	ramp.X, ramp.Y, ramp.W, ramp.H = 20, 10, 200, 60
 	ramp.Draw(testRD)
 
 	bh := bandH(testRD)
 	require.Greater(t, bh, 0)
+
 	// the band runs black at the left, white at the right
 	left := lum(r, 22, 12+bh/2)
 	right := lum(r, 217, 12+bh/2)
 	mid := lum(r, 120, 12+bh/2)
+
 	require.Less(t, left, 90)
 	require.Greater(t, right, 700)
 	require.Greater(t, mid, left+100)
 	require.Less(t, mid, right-100)
+
 	// the stop markers are drawn below the band
 	marker := 0
 
@@ -280,14 +326,17 @@ func TestRamp_Draw(t *testing.T) {
 			}
 		}
 	}
+
 	require.Greater(t, marker, 5)
 }
 
 func TestRamp_Measure(t *testing.T) {
 	rasm.SetScale(1)
+
 	u := testRD.Unit()
 	ramp := New()
 	require.Equal(t, rasm.RoleGroup, ramp.Meta.A11yRole)
+
 	w, h := rasm.Natural(ramp, testRD)
 	require.Equal(t, 6*u, w)
 	require.Equal(t, int(math.Round(1.6*float64(u))), h)

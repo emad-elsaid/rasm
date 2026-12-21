@@ -34,6 +34,7 @@ func transitionFraction(t Transition, elapsed time.Duration) float32 {
 	if elapsed >= t.Duration || t.Duration <= 0 {
 		return 1
 	}
+
 	x := max(0, float32(elapsed)/float32(t.Duration))
 	if t.Smooth {
 		return x * x * (3 - 2*x)
@@ -48,11 +49,13 @@ func (rd *Renderer) Tween(key any, target float32, timing Transition) float32 {
 	if v == nil {
 		return target
 	}
+
 	if math.IsNaN(float64(target)) || math.IsInf(float64(target), 0) {
 		delete(v.values, key)
 
 		return target
 	}
+
 	t := paintChannel(&v.values, key, target)
 
 	return t.sample(rd, target, timing, lerpPaint)
@@ -87,13 +90,18 @@ func (rd *Renderer) ItemState(key any, target WCol, state int) WCol {
 	if v == nil {
 		return target
 	}
+
 	const pressed = 1 << 30
+
 	if key == nil && rd.painting.Pressed() {
 		state |= pressed
 	}
+
 	t := paintChannel(&v.styles, key, target)
 	change := state ^ t.state
+
 	t.state = state
+
 	m := rd.Theme.Motion
 	timing := m.Color
 
@@ -117,11 +125,13 @@ func (rd *Renderer) tracks() *paintTracks {
 	if n == nil || rd.Ctx == nil {
 		return nil
 	}
+
 	if !motionEnabled() {
 		n.visuals = nil
 
 		return nil
 	}
+
 	if n.visuals == nil {
 		n.visuals = &paintTracks{}
 	}
@@ -139,6 +149,7 @@ func pruneTracks[T comparable](tracks map[any]*paintTrack[T], full bool) {
 		if full && !t.used {
 			delete(tracks, key)
 		}
+
 		t.used = false
 	}
 }
@@ -149,10 +160,13 @@ func paintChannel[T comparable](tracks *map[any]*paintTrack[T], key any, target 
 
 		return t
 	}
+
 	if *tracks == nil {
 		*tracks = make(map[any]*paintTrack[T])
 	}
+
 	t := &paintTrack[T]{from: target, to: target, used: true}
+
 	(*tracks)[key] = t
 
 	return t
@@ -162,6 +176,7 @@ func (t *paintTrack[T]) sample(rd *Renderer, target T, timing Transition, mix fu
 	ctx := rd.Ctx
 	now := ctx.paintTime
 	value := t.to
+
 	if t.from != t.to {
 		f := transitionFraction(t.timing, now-t.start)
 		if f < 1 {
@@ -170,21 +185,26 @@ func (t *paintTrack[T]) sample(rd *Renderer, target T, timing Transition, mix fu
 			t.from = t.to
 		}
 	}
+
 	if timing.Duration <= 0 {
 		t.from, t.to = target, target
 
 		return target
 	}
+
 	if t.to != target {
 		t.from, t.to = value, target
 		t.timing, t.start = timing, now
 	}
+
 	if t.from != t.to {
 		if ctx.painting == nil {
 			ctx.painting = make(map[*Base]Rect)
 		}
+
 		n := rd.painting
 		m := max(damageMargin(n, nodeInPopup(n)), n.Reach)
+
 		ctx.painting[n] = R(n.X-m, n.Y-m, n.W+2*m, n.H+2*m)
 	}
 
@@ -203,6 +223,7 @@ func lerpPalette(a, b WCol, f float32) WCol {
 
 		return x
 	}
+
 	b.Inner = mix(a.Inner, b.Inner)
 	b.InnerSel = mix(a.InnerSel, b.InnerSel)
 	b.Outline = mix(a.Outline, b.Outline)

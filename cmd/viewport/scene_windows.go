@@ -78,10 +78,13 @@ func checkHR(op string, hr uintptr) error {
 
 func compile(entry, profile string) (com, error) {
 	compiler := windows.NewLazySystemDLL("d3dcompiler_47.dll").NewProc("D3DCompile")
+
 	var code, diagnostics com
+
 	hr, _, _ := compiler.Call(uintptr(unsafe.Pointer(unsafe.StringData(hlsl))), uintptr(len(hlsl)), 0, 0, 0,
 		uintptr(unsafe.Pointer(unsafe.StringData(entry))), uintptr(unsafe.Pointer(unsafe.StringData(profile))),
 		0, 0, uintptr(unsafe.Pointer(&code)), uintptr(unsafe.Pointer(&diagnostics)))
+
 	defer diagnostics.release()
 
 	return code, checkHR("compile "+entry[:len(entry)-1], hr)
@@ -93,15 +96,18 @@ func (s *scene) shaders() error {
 		return err
 	}
 	defer vs.release()
+
 	ps, err := compile("shade\x00", "ps_4_0\x00")
 	if err != nil {
 		return err
 	}
 	defer ps.release()
+
 	hr := s.device.call(12, vs.call(3), vs.call(4), 0, uintptr(unsafe.Pointer(&s.vs)))
 	if err := checkHR("vertex shader", hr); err != nil {
 		return err
 	}
+
 	hr = s.device.call(15, ps.call(3), ps.call(4), 0, uintptr(unsafe.Pointer(&s.ps)))
 	if err := checkHR("pixel shader", hr); err != nil {
 		return err
@@ -111,11 +117,14 @@ func (s *scene) shaders() error {
 		name                                     *byte
 		index, format, slot, offset, class, step uint32
 	}
+
 	for i := range elements {
 		e := &elements[i]
+
 		e.name = unsafe.StringData("TEXCOORD\x00")
 		e.index, e.format, e.offset = uint32(i), 37, uint32(i*4)
 	}
+
 	hr = s.device.call(
 		11,
 		uintptr(unsafe.Pointer(&elements)),
@@ -140,15 +149,20 @@ func (s *scene) buffers() error {
 		uintptr(unsafe.Pointer(&data)),
 		uintptr(unsafe.Pointer(&s.vertices)),
 	)
+
 	if err := checkHR("vertices", hr); err != nil {
 		return err
 	}
+
 	desc = [6]uint32{32, 0, 4}
 	hr = s.device.call(3, uintptr(unsafe.Pointer(&desc)), 0, uintptr(unsafe.Pointer(&s.uniforms)))
+
 	if err := checkHR("camera", hr); err != nil {
 		return err
 	}
+
 	raster := [10]uint32{0: 3, 1: 1, 6: 1}
+
 	hr = s.device.call(22, uintptr(unsafe.Pointer(&raster)), uintptr(unsafe.Pointer(&s.rasterizer)))
 
 	return checkHR("rasterizer", hr)
@@ -156,17 +170,24 @@ func (s *scene) buffers() error {
 
 func (s *scene) resize(w, h int) error {
 	desc := [11]uint32{uint32(w), uint32(h), 1, 1, 55, 1, 8: 0x40}
+
 	var texture, depth com
+
 	hr := s.device.call(5, uintptr(unsafe.Pointer(&desc)), 0, uintptr(unsafe.Pointer(&texture)))
+
 	if err := checkHR("depth texture", hr); err != nil {
 		return err
 	}
+
 	defer texture.release()
+
 	hr = s.device.call(10, uintptr(texture), 0, uintptr(unsafe.Pointer(&depth)))
 	if err := checkHR("depth view", hr); err != nil {
 		return err
 	}
+
 	s.depth.release()
+
 	s.depth, s.width, s.height = depth, w, h
 
 	return nil
@@ -175,14 +196,17 @@ func (s *scene) resize(w, h int) error {
 func (s *scene) draw(ctx gpu.Context, cam camera) error {
 	c := ctx.(*d3d11.Context)
 	w, h := ctx.Target().Size()
+
 	if w != s.width || h != s.height {
 		if err := s.resize(w, h); err != nil {
 			return err
 		}
 	}
+
 	d := com(c.DeviceContext())
 	rt := c.RenderTargetView()
 	bg := [4]float32{.095, .115, .15, 1}
+
 	d.call(33, 1, uintptr(unsafe.Pointer(&rt)), uintptr(s.depth))
 	d.call(50, rt, uintptr(unsafe.Pointer(&bg)))
 	s.clearDepth(d, s.depth, 1, 1, 0)
@@ -192,7 +216,9 @@ func (s *scene) draw(ctx gpu.Context, cam camera) error {
 	d.call(7, 0, 1, uintptr(unsafe.Pointer(&s.uniforms)))
 	d.call(11, uintptr(s.vs), 0, 0)
 	d.call(9, uintptr(s.ps), 0, 0)
+
 	step, offset := uint32(stride), uint32(0)
+
 	d.call(17, uintptr(s.layout))
 	d.call(
 		18,

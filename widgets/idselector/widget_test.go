@@ -16,8 +16,11 @@ import (
 )
 
 func TestValue(t *testing.T) {
-	var changed string
-	var created string
+	var (
+		changed string
+		created string
+	)
+
 	unlinked := 0
 	sel := New([]string{"Metal", "Glass"}, "Metal", Opt{
 		Icon:     icons.Material,
@@ -28,6 +31,7 @@ func TestValue(t *testing.T) {
 		Padding:  2,
 	})
 	checkSelectorControls(t, sel)
+
 	browse := rasm.As[*dropdown.Dropdown](sel.Child(0))
 	name := rasm.As[*text.Text](sel.Child(1))
 	dup, unlink := sel.Kids[3], sel.Kids[4]
@@ -84,6 +88,7 @@ func checkSelectorControls(t *testing.T, sel *IDSelector) {
 	browse := rasm.As[*dropdown.Dropdown](sel.Child(0))
 	fake := rasm.As[*toggle.Toggle](sel.Child(2))
 	name, dup, unlink := sel.Kids[1], sel.Kids[3], sel.Kids[4]
+
 	require.Equal(t, "dropdown", browse.Type())
 	require.True(t, browse.IconOnly)
 	require.Zero(t, browse.Weight)
@@ -93,6 +98,7 @@ func checkSelectorControls(t *testing.T, sel *IDSelector) {
 	require.Equal(t, "text", name.Type())
 	require.InDelta(t, 6, name.Weight, 1e-6)
 	require.Equal(t, "Metal", Value(sel))
+
 	empty := New([]string{"Metal", "Glass"}, "", Opt{})
 
 	require.Equal(t, "", Value(empty), "\"\" is upstream's empty selection")
@@ -107,17 +113,21 @@ func checkSelectorControls(t *testing.T, sel *IDSelector) {
 
 func TestItems(t *testing.T) {
 	var changed string
+
 	sel := New([]string{"Metal", "Plastic"}, "Plastic", Opt{
 		Icon: icons.Material, FakeUser: true, OnChange: func(name string) { changed = name },
 	})
 	coretest.Bind(column.New(column.Opt{}, sel))
+
 	browse := sel.browse
 
 	// the value setter selects an item and reports, silent does not
 	SetIDSelectorValue(sel, "Metal")
 	require.Equal(t, "Metal", changed)
 	require.Equal(t, 0, int(browse.Value))
+
 	changed = ""
+
 	SetIDSelectorValueSilent(sel, "Plastic")
 	require.Empty(t, changed)
 	require.Equal(t, 1, int(browse.Value))

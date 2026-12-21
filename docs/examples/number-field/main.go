@@ -14,6 +14,7 @@ func main() {
 
 		return
 	}
+
 	// #region number-field
 	node := number.New("Scale", 1.25, number.Opt{})
 	// #endregion number-field

@@ -140,17 +140,21 @@ func linksGet(editor *NodeEditor) []indexedLink {
 	if editor == nil {
 		return nil
 	}
+
 	labels := editor.Items
 
 	out := make([]indexedLink, 0, len(labels))
 	for _, s := range labels {
 		var l indexedLink
+
 		if n, _ := fmt.Sscanf(s, "%d %d %d %d", &l.From, &l.Out, &l.To, &l.In); n != 4 {
 			continue
 		}
+
 		if min(l.From, l.To) < 0 || max(l.From, l.To) >= len(editor.Kids) {
 			continue
 		}
+
 		out = append(out, l)
 	}
 
@@ -160,6 +164,7 @@ func linksGet(editor *NodeEditor) []indexedLink {
 // SetItems validates encoded links and synchronizes ports without emitting a change event.
 func (editor *NodeEditor) SetItems(values []string) {
 	rasm.Stale(editor)
+
 	editor.Items = values
 	linksSetEx(editor, linksGet(editor), false)
 }
@@ -168,15 +173,18 @@ func linksSetEx(editor *NodeEditor, links []indexedLink, notify bool) {
 	if editor == nil {
 		return
 	}
+
 	links, sources, inputs := validLinks(editor, links)
 
 	out := make([]string, len(links))
 	for i, l := range links {
 		out[i] = fmt.Sprintf("%d %d %d %d", l.From, l.Out, l.To, l.In)
 	}
+
 	editor.Items = out
 	rasm.Invalidate(editor)
 	syncPorts(editor, sources, inputs)
+
 	if notify {
 		rasm.Emit(editor, rasm.EvChange, nil, NodeEventLinks, float64(len(links)))
 	}
@@ -198,6 +206,7 @@ func inputLinked(editor *NodeEditor, node, in int) (indexedLink, bool) {
 
 func drawGrid(rd *rasm.Renderer, editor *NodeEditor) {
 	const gridSubdivisions = 3
+
 	c := rasm.RGBA(rd.Theme.NodeGrid)
 	d := &editor.data
 	zoom := max(1e-4, d.zoom)
@@ -212,25 +221,33 @@ func drawGrid(rd *rasm.Renderer, editor *NodeEditor) {
 		if level < 0 {
 			break
 		}
+
 		levelScale := float32(math.Pow(5, float64(level)))
 		precise := minPointSize * levelScale * zoom
 		drawn := rasm.Ceil(rasm.ClampF(precise, minPointSize, maxPointSize))
 		offset := (drawn/2 - px) * zoom
 		alpha := (precise / drawn) * (precise / drawn)
+
 		const alphaCutoff = 0.01
+
 		if alpha < alphaCutoff {
 			break
 		}
+
 		alphaClamped := rasm.ClampF((1+alphaCutoff)*alpha-alphaCutoff, 0, 1)
 		fade := float32(1)
+
 		if levelOffset == gridSubdivisions {
 			fade = 1 - (viewLevel - rasm.FloorF(viewLevel))
 		}
+
 		dc := [4]float32{c[0], c[1], c[2], alphaClamped * fade}
 		step := nodeDY * levelScale * scaleOf(editor)
+
 		if step < 1 {
 			continue
 		}
+
 		ox := float32(math.Mod(float64(d.panx), float64(step)))
 
 		oy := float32(math.Mod(float64(d.pany), float64(step)))
@@ -246,12 +263,15 @@ func drawGrid(rd *rasm.Renderer, editor *NodeEditor) {
 
 func bezierPoints(x0, y0, x3, y3 float32) [][2]float32 {
 	const n = nodeLinkResol * 2
+
 	distX := rasm.FAbs(x0 - x3)
 	distY := rasm.FAbs(y0 - y3)
 	slope := float32(0)
+
 	if distX != 0 {
 		slope = distY / distX
 	}
+
 	clampFactor := min(1, slope*(4.5-0.25*noodleCurving))
 	dist := noodleCurving * 0.10 * distX * clampFactor
 	x1, x2 := x0+dist, x3-dist
@@ -264,6 +284,7 @@ func bezierPoints(x0, y0, x3, y3 float32) [][2]float32 {
 		b := 3 * it * it * t
 		cc := 3 * it * t * t
 		dd := t * t * t
+
 		pts[i][0] = a*x0 + b*x1 + cc*x2 + dd*x3
 		pts[i][1] = a*y0 + b*y0 + cc*y3 + dd*y3
 	}
@@ -274,12 +295,14 @@ func bezierPoints(x0, y0, x3, y3 float32) [][2]float32 {
 // drawNoodle draws a single link.
 func drawNoodle(rd *rasm.Renderer, x0, y0, x3, y3 float32, color [4]float32, hi bool, zoom float32) {
 	const n = nodeLinkResol * 2
+
 	pts := bezierPoints(x0, y0, x3, y3)
 	linkW := 2.5 * max(rd.Scale()*zoom, 1)
 	th := 2 * linkW * 0.65
 	outlineW := 2 * linkW
 	wire := rasm.RGBA(rd.Theme.NodeWire)
 	inner := color
+
 	if hi { // Links of selected nodes brighten.
 		for k := range 3 {
 			inner[k] += (1 - inner[k]) * 0.5
@@ -298,7 +321,9 @@ func drawNoodle(rd *rasm.Renderer, x0, y0, x3, y3 float32, color [4]float32, hi 
 // drawSocket draws one socket.
 func drawSocket(rd *rasm.Renderer, x, y float32, typ string, s float32) {
 	o := rasm.RGBA(rd.Theme.NodeWire)
+
 	o[3] = 1
+
 	c := socketColor(typ)
 	r := float32(nodeSockSize) * s
 	rd.R.Circle(x, y, r+max(1, rd.Scale()), 0, o)
@@ -309,8 +334,10 @@ func drawSocket(rd *rasm.Renderer, x, y float32, typ string, s float32) {
 func drawInputField(rd *rasm.Renderer, r rasm.Rect, name, value string) {
 	w := rasm.WidgetState(&rd.Theme.Num, 0)
 	rd.WidgetNumbut(&w, &r, 0, rasm.CnrAll)
+
 	lr, vr := r, r
 	vw := rd.TextWidth(value, false)
+
 	lr.Xmax = int(float32(r.Xmax) - vw - float32(rd.Pad()))
 	rd.TextIn(lr, name, w.Text, rasm.AlignLeft, false)
 	rd.TextIn(vr, value, w.Text, rasm.AlignRight, false)
@@ -320,8 +347,10 @@ func nodeChevron(node *graphnode.GraphNode, x, y, scale float32) (cx, cy, size f
 	size = 0.8 * nodeDY * scale
 	cx = x + nodeMarginX/3*scale + size/2
 	cy = y + nodeDY/2.2*scale
+
 	if node.Collapsed {
 		cx += 0.1 * nodeDY * scale
+
 		cy = y + nodeDY/2*scale
 	}
 
@@ -337,29 +366,38 @@ func drawNode(rd *rasm.Renderer, editor *NodeEditor, node *graphnode.GraphNode, 
 	x, y := sx(editor, g.X), sy(editor, g.Y)
 	w, h := g.Width*s, node.GraphHeight()*s
 	hh := float32(nodeDY) * s
+
 	if x > float32(editor.X+editor.W) || y > float32(editor.Y+editor.H) ||
 		x+w < float32(editor.X) || y+h < float32(editor.Y) {
 		return
 	}
+
 	drawNodeFrame(rd, node, x, y, w, h, hh, s)
+
 	prev := rd.TextScale
+
 	rd.TextScale = editor.data.zoom
 	// Draw the collapse arrow before the title.
 	tc := [4]uint8{230, 230, 230, 255}
 	arrowX, arrowY, size := nodeChevron(node, x, y, s)
 	rd.DisclosureArrow(node, !node.Collapsed, arrowX, arrowY, tc, 1, size)
+
 	if s > 0.3 {
 		tr := rasm.R(rasm.IRound(x+nodeMarginX*s), int(y), int(w-nodeMarginX*s)-rd.Pad(), int(hh))
 		rd.TextInPad(tr, node.Label, tc, rasm.AlignLeft, false, 0)
 	}
+
 	drawNodeSockets(rd, editor, node, index, linked, x, w, hh, s)
+
 	rd.TextScale = prev
 	if body := rasm.BaseOf(node.Child(0)); body != nil && body.Visible() {
 		scale := rd.ViewScale
+
 		rd.ViewScale = s
 		rd.ClipPush(body.X, body.Y, body.W, body.H)
 		rasm.DrawTree(body, rd)
 		rd.ClipPop()
+
 		rd.ViewScale = scale
 	}
 }
@@ -367,6 +405,7 @@ func drawNode(rd *rasm.Renderer, editor *NodeEditor, node *graphnode.GraphNode, 
 // linkEnds returns the screen positions of both sockets.
 func linkEnds(editor *NodeEditor, l *indexedLink) (x0, y0, x1, y1 float32) {
 	a, b := editor.node(l.From), editor.node(l.To)
+
 	x0 = sx(editor, a.SocketX(false))
 	y0 = sy(editor, a.SocketY(false, l.Out))
 	x1 = sx(editor, b.SocketX(true))
@@ -380,16 +419,20 @@ func editorDraw(rd *rasm.Renderer, editor *NodeEditor) {
 	rd.FillF(float32(editor.X), float32(editor.Y), float32(editor.W), float32(editor.H), back)
 	rd.ClipPush(editor.X, editor.Y, editor.W, editor.H)
 	drawGrid(rd, editor)
+
 	d := &editor.data
 	links := linksGet(editor)
 	linked := make(linkedInputs, len(links))
 
 	for _, l := range links {
 		linked[[2]int{l.To, l.In}] = true
+
 		so, ok := editor.node(l.From).Socket(false, l.Out)
+
 		if !ok {
 			continue
 		}
+
 		x0, y0, x1, y1 := linkEnds(editor, &l)
 		hi := editor.node(l.From).IsSelected() || editor.node(l.To).IsSelected()
 		drawNoodle(rd, x0, y0, x1, y1, socketColor(so.Type), hi, d.zoom)
@@ -400,19 +443,27 @@ func editorDraw(rd *rasm.Renderer, editor *NodeEditor) {
 			drawNode(rd, editor, kid, i, linked)
 		}
 	}
-	// the link being dragged
+
+	drawDragOverlay(rd, editor)
+	rd.ClipPop()
+}
+
+func drawDragOverlay(rd *rasm.Renderer, editor *NodeEditor) {
+	d := &editor.data
 	if d.mode == modeLink {
 		fixed := editor.node(d.linkNode)
 		so, _ := fixed.Socket(!d.linkFromOutput, d.linkSock)
 		c := socketColor(so.Type)
 		fx := sx(editor, fixed.SocketX(!d.linkFromOutput))
 		fy := sy(editor, fixed.SocketY(!d.linkFromOutput, d.linkSock))
+
 		if d.linkFromOutput {
 			drawNoodle(rd, fx, fy, float32(d.curX), float32(d.curY), c, true, d.zoom)
 		} else {
 			drawNoodle(rd, float32(d.curX), float32(d.curY), fx, fy, c, true, d.zoom)
 		}
 	}
+
 	if d.mode == modeBox {
 		x0 := float32(min(d.pressX, d.curX))
 		y0 := float32(min(d.pressY, d.curY))
@@ -420,16 +471,17 @@ func editorDraw(rd *rasm.Renderer, editor *NodeEditor) {
 		bh := float32(rasm.AbsInt(d.curY - d.pressY))
 		fill := [4]float32{1, 1, 1, 0.05}
 		edge := [4]float32{1, 1, 1, 0.6}
+
 		rd.FillF(x0, y0, bw, bh, fill)
 		rd.R.FrameRect(x0, y0, bw, bh, 1, edge)
 	}
+
 	if d.mode == modeCut {
 		c := [4]float32{1, 1, 1, 0.7}
 		for i := 0; i+1 < len(d.cut); i++ {
 			rd.R.Line(d.cut[i][0], d.cut[i][1], d.cut[i+1][0], d.cut[i+1][1], 1, c)
 		}
 	}
-	rd.ClipPop()
 }
 
 // -- picking ----------------------------------------------------------
@@ -444,6 +496,7 @@ func nodeAt(editor *NodeEditor, x, y int) int {
 		if !v.Visible() {
 			continue
 		}
+
 		g := &v.State
 		if gx >= g.X && gx <= g.X+g.Width && gy >= g.Y && gy <= g.Y+v.GraphHeight() {
 			return i
@@ -469,6 +522,7 @@ func socketAt(editor *NodeEditor, x, y int) (node int, input bool, k int, ok boo
 				dx := sx(editor, nd.SocketX(in)) - float32(x)
 				dy := sy(editor, nd.SocketY(in, kk)) - float32(y)
 				d2 := dx*dx + dy*dy
+
 				if d2 < best {
 					best = d2
 					node, input, k, ok = i, in, kk, true
@@ -486,10 +540,12 @@ func fieldAt(editor *NodeEditor, x, y int) (node, k int, ok bool) {
 	if i < 0 || editor.node(i).Collapsed {
 		return 0, 0, false
 	}
+
 	nd := editor.node(i)
 	s := scaleOf(editor)
 	gx0 := sx(editor, nd.State.X) + float32(nodeDYS)*s
 	gx1 := gx0 + (nd.State.Width-2*float32(nodeDYS))*s
+
 	if float32(x) < gx0 || float32(x) > gx1 {
 		return 0, 0, false
 	}
@@ -498,9 +554,11 @@ func fieldAt(editor *NodeEditor, x, y int) (node, k int, ok bool) {
 	for kk := range count {
 		so, _ := nd.Socket(true, kk)
 		cy := sy(editor, nd.SocketY(true, kk))
+
 		if so.Value == "" || rasm.FAbs(float32(y)-cy) > float32(nodeDY)*s*0.5 {
 			continue
 		}
+
 		if _, linked := inputLinked(editor, i, kk); !linked {
 			return i, kk, true
 		}
@@ -515,6 +573,7 @@ func selectNode(node *graphnode.GraphNode, on bool) {
 	if node.State.Selected == on {
 		return
 	}
+
 	node.State.Selected = on
 	rasm.Emit(node, rasm.EvChange, nil, NodeEventSelect, rasm.Btof(on))
 }
@@ -530,9 +589,11 @@ func raiseNode(editor *NodeEditor, index int) {
 	if index < 0 || index == len(editor.Kids)-1 {
 		return
 	}
+
 	base := editor.Kids[index]
 	kids := editor.Kids
 	copy(kids[index:], kids[index+1:])
+
 	kids[len(kids)-1] = base
 	// remap links: index -> last, the ones after it shift down
 	links := linksGet(editor)
@@ -547,9 +608,11 @@ func raiseNode(editor *NodeEditor, index int) {
 			}
 		}
 	}
+
 	if len(links) > 0 {
 		linksSetEx(editor, links, false) // the same links, renumbered
 	}
+
 	rasm.Emit(editor, rasm.EvChange, nil, NodeEventOrder, float64(index))
 }
 
@@ -562,22 +625,26 @@ func viewAll(editor *NodeEditor) {
 
 		return
 	}
+
 	x0, y0 := float32(1e30), float32(1e30)
 	x1, y1 := float32(-1e30), float32(-1e30)
 
 	for _, kid := range editor.nodes {
 		g := &kid.State
+
 		x0 = min(x0, g.X)
 		y0 = min(y0, g.Y)
 		x1 = max(x1, g.X+g.Width)
 		y1 = max(y1, g.Y+kid.GraphHeight())
 	}
+
 	rd := rasm.RendererOf(editor)
 	margin := 2 * float32(rd.Unit())
 	bw := (x1 - x0) * rd.Scale()
 	bh := (y1 - y0) * rd.Scale()
 	z := min((float32(editor.W)-2*margin)/max(1, bw),
 		(float32(editor.H)-2*margin)/max(1, bh))
+
 	d.zoom = rasm.ClampF(z, 0.09, 1) // Limit the fitted zoom to 1.
 	d.panx = float32(editor.W)*0.5 - (x0+x1)*0.5*scaleOf(editor)
 	d.pany = float32(editor.H)*0.5 - (y0+y1)*0.5*scaleOf(editor)
@@ -587,6 +654,7 @@ func zoomAt(editor *NodeEditor, factor float32, x, y int) {
 	d := &editor.data
 	gx := gxOf(editor, float32(x))
 	gy := gyOf(editor, float32(y))
+
 	d.zoom = rasm.ClampF(d.zoom*factor, 0.09, 2.31)
 	d.panx = float32(x-editor.X) - gx*scaleOf(editor)
 	d.pany = float32(y-editor.Y) - gy*scaleOf(editor)
@@ -619,10 +687,12 @@ func cutLinks(editor *NodeEditor) {
 				cut = segmentsCross(pts[a], pts[a+1], d.cut[b], d.cut[b+1])
 			}
 		}
+
 		if !cut {
 			keep = append(keep, l)
 		}
 	}
+
 	if len(keep) != len(links) {
 		linksSet(editor, keep)
 	}
@@ -633,6 +703,7 @@ func addLink(editor *NodeEditor, from, out, to, in int) {
 	if from == to || !nodegraph.Compatible(linkPorts(editor, indexedLink{from, out, to, in})) {
 		return
 	}
+
 	links := linksGet(editor)
 	w := 0
 
@@ -642,6 +713,7 @@ func addLink(editor *NodeEditor, from, out, to, in int) {
 			w++
 		}
 	}
+
 	linksSet(editor, append(links[:w], indexedLink{from, out, to, in}))
 }
 
@@ -655,6 +727,7 @@ func removeInputLink(editor *NodeEditor, to, in int) {
 			w++
 		}
 	}
+
 	linksSet(editor, links[:w])
 }
 
@@ -664,12 +737,15 @@ func setInputValue(node *graphnode.GraphNode, k int, v float64) {
 	if !ok {
 		return
 	}
+
 	var buf string
+
 	if so.Type == "int" {
 		buf = fmt.Sprintf("i|%s|%s|%d", so.Name, so.Type, int(v))
 	} else {
 		buf = fmt.Sprintf("i|%s|%s|%.3f", so.Name, so.Type, v)
 	}
+
 	node.Items[so.Item] = buf
 	rasm.Invalidate(node.Parent)
 	rasm.Emit(node, rasm.EvChange, nil, NodeEventValue, float64(k))
@@ -678,6 +754,7 @@ func setInputValue(node *graphnode.GraphNode, k int, v float64) {
 // Press starts a view or graph interaction at the pointer.
 func (editor *NodeEditor) Press(e *rasm.InputEvent) int {
 	d := &editor.data
+
 	d.pressX, d.curX = e.X, e.X
 	d.pressY, d.curY = e.Y, e.Y
 	d.startPanx, d.startPany, d.startZoom = d.panx, d.pany, d.zoom
@@ -693,12 +770,14 @@ func (editor *NodeEditor) Press(e *rasm.InputEvent) int {
 
 		return 1
 	}
+
 	if e.Mods&rasm.Button3 != 0 { // Ctrl+right drag cuts links.
 		if rasm.EvCtrl(e) {
 			d.mode = modeCut
 		} else {
 			d.mode = modeNone
 		}
+
 		d.cut = d.cut[:0]
 
 		return 1
@@ -707,6 +786,7 @@ func (editor *NodeEditor) Press(e *rasm.InputEvent) int {
 	ni, input, k, ok := socketAt(editor, e.X, e.Y)
 	if ok {
 		d.mode = modeLink
+
 		grabSocket(editor, ni, k, input)
 		rasm.Invalidate(editor)
 
@@ -715,7 +795,9 @@ func (editor *NodeEditor) Press(e *rasm.InputEvent) int {
 
 	if ni, k, ok := fieldAt(editor, e.X, e.Y); ok { // a node's number field
 		d.hit = editor.node(ni)
+
 		so, _ := d.hit.Socket(true, k)
+
 		d.mode = modeValue
 		d.valueSock = k
 		d.valueStart = cAtof(so.Value)
@@ -726,6 +808,7 @@ func (editor *NodeEditor) Press(e *rasm.InputEvent) int {
 	if i := nodeAt(editor, e.X, e.Y); i >= 0 { // Select before translating.
 		return pressNode(editor, i, e)
 	}
+
 	d.mode = modeBox // tweak on empty space: box select; a click deselects
 
 	return 1
@@ -734,6 +817,7 @@ func (editor *NodeEditor) Press(e *rasm.InputEvent) int {
 // editorLinkGrab records the fixed end of a dragged link.
 func editorLinkGrab(editor *NodeEditor, node, k int, input bool) {
 	d := &editor.data
+
 	d.pickedFrom = -1
 	d.linkNode, d.linkSock = node, k
 	d.linkFromOutput = !input
@@ -747,10 +831,12 @@ func (editor *NodeEditor) Drag(e *rasm.InputEvent) int {
 	switch d.mode {
 	case modePan:
 		rasm.Relayout(editor)
+
 		d.panx = d.startPanx + float32(e.Dx)
 		d.pany = d.startPany + float32(e.Dy)
 	case modeZoom:
 		f := float32(math.Pow(1.005, float64(e.Dx-e.Dy)))
+
 		d.zoom, d.panx, d.pany = d.startZoom, d.startPanx, d.startPany
 		zoomAt(editor, f, d.pressX, d.pressY)
 	case modeMove:
@@ -766,6 +852,7 @@ func (editor *NodeEditor) Drag(e *rasm.InputEvent) int {
 		} else if rasm.EvShift(e) {
 			fac = 0.001
 		}
+
 		v := d.valueStart + float64(e.Dx)*fac
 		if rasm.EvCtrl(e) {
 			if isInt {
@@ -774,10 +861,12 @@ func (editor *NodeEditor) Drag(e *rasm.InputEvent) int {
 				v = math.Round(v*10.0) * 0.1
 			}
 		}
+
 		setInputValue(node, d.valueSock, v)
 	case modeCut:
 		d.cut = append(d.cut, [2]float32{float32(e.X), float32(e.Y)})
 	}
+
 	rasm.Invalidate(editor)
 
 	return 1
@@ -791,10 +880,12 @@ func dragNodes(editor *NodeEditor, e *rasm.InputEvent) {
 		if node.IsSelected() {
 			nx := node.State.DragX0 + float32(e.Dx)/s
 			ny := node.State.DragY0 + float32(e.Dy)/s
+
 			if rasm.EvCtrl(e) { // snapping to the grid
 				nx = float32(math.Round(float64(nx/nodeDY))) * nodeDY
 				ny = float32(math.Round(float64(ny/nodeDY))) * nodeDY
 			}
+
 			node.State.X, node.State.Y = nx, ny
 		}
 	}
@@ -833,6 +924,7 @@ func (editor *NodeEditor) Release(e *rasm.InputEvent) int {
 	case modeCut:
 		cutLinks(editor)
 	}
+
 	rasm.Invalidate(editor)
 
 	return 1
@@ -856,7 +948,9 @@ func (editor *NodeEditor) Cancel() {
 			addLink(editor, d.pickedFrom, d.pickedOut, d.pickedTo, d.pickedIn)
 		}
 	}
+
 	d.mode = modeNone
+
 	rasm.Relayout(editor)
 	rasm.Invalidate(editor)
 }
@@ -882,8 +976,10 @@ func (editor *NodeEditor) Wheel(e *rasm.InputEvent) int {
 		if e.Delta > 0 {
 			f = 1.25
 		}
+
 		zoomAt(editor, f, e.X, e.Y)
 	}
+
 	rasm.Relayout(editor)
 	rasm.Invalidate(editor)
 
@@ -895,6 +991,7 @@ func editorGesture(editor *NodeEditor, e *rasm.InputEvent, kind int, amount floa
 	if kind != gestureMagnify {
 		return 0
 	}
+
 	zoomAt(editor, 1+amount, e.X, e.Y)
 
 	return 1
@@ -904,33 +1001,40 @@ func editorGesture(editor *NodeEditor, e *rasm.InputEvent, kind int, amount floa
 func (editor *NodeEditor) Key(e *rasm.InputEvent) int {
 	k := e.Keysym
 	mode := editor.data.mode
+
 	if rasm.KeysymIs(k, "x") || rasm.KeysymIs(k, "Delete") {
 		if mode == modeLink || mode == modeValue {
 			return 1 // the drag holds node indices a delete would shift
 		}
+
 		rasm.Emit(editor, rasm.EvChange, nil, NodeEventDelete, 0)
 
 		return 1
 	}
+
 	if rasm.KeysymIs(k, "a") { // Select all, or deselect with Alt.
 		for _, kid := range editor.nodes {
 			selectNode(kid, !rasm.EvAlt(e))
 		}
+
 		rasm.Invalidate(editor)
 
 		return 1
 	}
+
 	if rasm.KeysymIs(k, "Home") {
 		editor.ViewAll()
 
 		return 1
 	}
+
 	if rasm.KeysymIs(k, "h") && !rasm.EvCtrl(e) {
 		for _, kid := range editor.nodes {
 			if kid.IsSelected() {
 				toggleCollapse(kid)
 			}
 		}
+
 		rasm.Invalidate(editor)
 
 		return 1
@@ -944,6 +1048,7 @@ func (widget *NodeEditor) Destroy() {
 	for _, in := range widget.data.inputs {
 		nodegraph.Disconnect(in)
 	}
+
 	widget.data = nodeEdit{}
 }
 
@@ -955,15 +1060,19 @@ func (*NodeEditor) Accept(child *rasm.Base) bool {
 // Detach drops links to the departing node and shifts later child indices down.
 func (editor *NodeEditor) Detach(child *rasm.Base) {
 	editor.ForgetTween(child.Widget)
+
 	d := &editor.data
 	if d.mode == modeLink || (d.mode == modeValue && d.hit == child.Widget) {
 		d.mode = modeNone
 	}
+
 	if d.hit == child.Widget {
 		d.hit = nil
 	}
+
 	idx := slices.Index(editor.Kids, child)
 	links := linksGet(editor)
+
 	if idx < 0 || len(links) == 0 {
 		return
 	}
@@ -973,14 +1082,18 @@ func (editor *NodeEditor) Detach(child *rasm.Base) {
 		if l.From == idx || l.To == idx {
 			continue
 		}
+
 		if l.From > idx {
 			l.From--
 		}
+
 		if l.To > idx {
 			l.To--
 		}
+
 		keep = append(keep, l)
 	}
+
 	editor.data.dropped = len(links) != len(keep)
 	editor.data.pendingLinks = keep
 }
@@ -991,8 +1104,11 @@ func (widget *NodeEditor) Detached(*rasm.Base) {
 	if d.pendingLinks == nil {
 		return
 	}
+
 	links, notify := d.pendingLinks, d.dropped
+
 	d.pendingLinks = nil
+
 	linksSetEx(widget, links, notify)
 }
 
@@ -1000,6 +1116,7 @@ func (widget *NodeEditor) Detached(*rasm.Base) {
 func (n *NodeEditor) Measure(rd *rasm.Renderer) (int, int) {
 	u := rd.Unit()
 	h := n.HeightUnits
+
 	if h > 0 {
 		if h > 1000 {
 			h = 1000
@@ -1015,9 +1132,12 @@ func (n *NodeEditor) Measure(rd *rasm.Renderer) (int, int) {
 func (n *NodeEditor) Arrange(rd *rasm.Renderer) {
 	d := &n.data
 	measureBodies(n, rd)
+
 	if d.panx < -1e29 && n.W > 0 {
 		zoom := d.zoom
+
 		viewAll(n)
+
 		if d.zoom != zoom {
 			measureBodies(n, rd)
 		}
@@ -1028,6 +1148,7 @@ func (n *NodeEditor) Arrange(rd *rasm.Renderer) {
 		if kid.H != rasm.IRound(h) {
 			rasm.Invalidate(n)
 		}
+
 		rasm.Arrange(kid, rasm.IRound(x), rasm.IRound(y), rasm.IRound(w), rasm.IRound(h), rd)
 	}
 }
@@ -1035,21 +1156,29 @@ func (n *NodeEditor) Arrange(rd *rasm.Renderer) {
 func measureBodies(editor *NodeEditor, rd *rasm.Renderer) {
 	prev := rd.ViewScale
 	s := scaleOf(editor)
+
 	rd.ViewScale = s
 
 	for _, kid := range editor.nodes {
 		g := &kid.State
+
 		g.BodyHeight = 0
+
 		body := rasm.BaseOf(kid.Child(0))
+
 		if body == nil {
 			continue
 		}
+
 		body.SetLayoutHidden(kid.Collapsed || s <= .3)
+
 		if body.Visible() && !kid.Collapsed {
 			_, h := rasm.Natural(body, rd)
+
 			g.BodyHeight = float32(h) / s
 		}
 	}
+
 	rd.ViewScale = prev
 }
 
@@ -1083,27 +1212,35 @@ func cAtof(s string) float64 {
 		s[i] == '\v' || s[i] == '\f') {
 		i++
 	}
+
 	start := i
 	if i < len(s) && (s[i] == '+' || s[i] == '-') {
 		i++
 	}
+
 	digits := false
 
 	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
 		i++
+
 		digits = true
 	}
+
 	if i < len(s) && s[i] == '.' {
 		i++
 		for i < len(s) && s[i] >= '0' && s[i] <= '9' {
 			i++
+
 			digits = true
 		}
 	}
+
 	if !digits {
 		return 0
 	}
+
 	i = exponentEnd(s, i)
+
 	v, err := strconv.ParseFloat(s[start:i], 64)
 	if err != nil {
 		return 0
@@ -1124,16 +1261,22 @@ func drawNodeFrame(rd *rasm.Renderer, node *graphnode.GraphNode, x, y, w, h, hh,
 	selected := node.IsSelected()
 	shadow := [4]float32{0, 0, 0, 0.25}
 	rd.RoundBox(x-1*s, y+1*s, w+2*s, h+2*s, rad+s, rasm.CnrAll, shadow)
+
 	// The header uses the node class color.
 	body := rasm.RGBA(rd.Theme.NodeBody)
 	head := node.Color
+
 	head[3] = 1
+
 	rd.RoundBox(x, y, w, h, rad, rasm.CnrAll, body)
+
 	corners := rasm.CnrTL | rasm.CnrTR
 	if node.Collapsed {
 		corners = rasm.CnrAll
 	}
+
 	rd.RoundBox(x, y, w, hh, rad, corners, head)
+
 	// The outline reflects selection and active state.
 	var line [4]float32
 
@@ -1145,6 +1288,7 @@ func drawNodeFrame(rd *rasm.Renderer, node *graphnode.GraphNode, x, y, w, h, hh,
 	default:
 		line = rasm.RGBA(rd.Theme.NodeOutline)
 	}
+
 	wb := gpu.WidgetBase{
 		Rect:    [4]float32{x, y, w, h},
 		Rad:     rad,
@@ -1157,6 +1301,7 @@ func drawNodeFrame(rd *rasm.Renderer, node *graphnode.GraphNode, x, y, w, h, hh,
 	} else {
 		wb.Pixelsize = 1
 	}
+
 	rd.R.WidgetBase(&wb)
 }
 
@@ -1176,16 +1321,19 @@ func drawNodeSockets(
 		for k := range count {
 			so, _ := node.Socket(input, k)
 			cy := sy(editor, node.SocketY(input, k))
+
 			if !node.Collapsed && s > 0.3 {
 				m := float32(nodeDYS) * s // content margin
 				row := rasm.R(int(x+m), int(cy-hh*0.5), int(w-2*m), int(hh))
 				field := input && so.Value != "" && !linked[[2]int{index, k}]
 				drawSocketLabel(rd, input, field, so, row)
 			}
+
 			sx0 := x + w
 			if input {
 				sx0 = x
 			}
+
 			drawSocket(rd, sx0, cy, so.Type, s)
 		}
 	}
@@ -1197,9 +1345,11 @@ func drawSocketLabel(rd *rasm.Renderer, input, field bool, so Sock, row rasm.Rec
 	} else {
 		lc := rd.Theme.Text
 		align := rasm.AlignRight
+
 		if input {
 			align = rasm.AlignLeft
 		}
+
 		rd.TextInPad(row, so.Name, lc, align, false, 0)
 	}
 }
@@ -1213,6 +1363,7 @@ func grabSocket(editor *NodeEditor, ni, k int, input bool) {
 			d.linkFromOutput = true
 			d.pickedFrom, d.pickedOut = old.From, old.Out
 			d.pickedTo, d.pickedIn = old.To, old.In
+
 			removeInputLink(editor, ni, k)
 		} else {
 			editorLinkGrab(editor, ni, k, input)
@@ -1227,13 +1378,17 @@ func pressNode(editor *NodeEditor, i int, e *rasm.InputEvent) int {
 	node := editor.node(i)
 	g := &node.State
 	cx, cy, size := nodeChevron(node, sx(editor, g.X), sy(editor, g.Y), scaleOf(editor))
+
 	if rasm.FAbs(float32(e.X)-cx) < size/2 && rasm.FAbs(float32(e.Y)-cy) < size/2 {
 		toggleCollapse(node)
+
 		d.mode = modeNone
+
 		rasm.Invalidate(editor)
 
 		return 1
 	}
+
 	if rasm.EvShift(e) {
 		selectNode(node, !node.IsSelected() || !g.Active)
 	} else if !node.IsSelected() {
@@ -1241,10 +1396,13 @@ func pressNode(editor *NodeEditor, i int, e *rasm.InputEvent) int {
 			selectNode(kid, kid == node)
 		}
 	}
+
 	if node.IsSelected() {
 		setActive(editor, node)
 	}
+
 	raiseNode(editor, i)
+
 	d.hit = node
 	d.mode = modeMove
 
@@ -1252,6 +1410,7 @@ func pressNode(editor *NodeEditor, i int, e *rasm.InputEvent) int {
 		kid.State.DragX0 = kid.State.X
 		kid.State.DragY0 = kid.State.Y
 	}
+
 	rasm.Invalidate(editor)
 
 	return 1
@@ -1266,6 +1425,7 @@ func releaseBox(editor *NodeEditor, e *rasm.InputEvent) {
 
 		return
 	}
+
 	x0 := gxOf(editor, float32(min(d.pressX, e.X)))
 	x1 := gxOf(editor, float32(max(d.pressX, e.X)))
 	y0 := gyOf(editor, float32(min(d.pressY, e.Y)))
@@ -1274,6 +1434,7 @@ func releaseBox(editor *NodeEditor, e *rasm.InputEvent) {
 	for _, kid := range editor.nodes {
 		g := &kid.State
 		in := g.X < x1 && g.X+g.Width > x0 && g.Y < y1 && g.Y+kid.GraphHeight() > y0
+
 		if in {
 			selectNode(kid, true)
 		} else if !d.shift {
@@ -1288,12 +1449,15 @@ func exponentEnd(s string, i int) int {
 		if j < len(s) && (s[j] == '+' || s[j] == '-') {
 			j++
 		}
+
 		exp := false
 
 		for j < len(s) && s[j] >= '0' && s[j] <= '9' {
 			j++
+
 			exp = true
 		}
+
 		if exp {
 			i = j
 		}

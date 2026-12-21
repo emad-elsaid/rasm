@@ -12,6 +12,7 @@ import (
 
 func TestEvaluate(t *testing.T) {
 	rasm.SetScale(1)
+
 	curve := New()
 	require.NotNil(t, curve)
 	require.Equal(t, "curve", curve.Type())
@@ -20,15 +21,18 @@ func TestEvaluate(t *testing.T) {
 	for ch := range 4 {
 		require.Equal(t, 2, Count(curve, ch))
 	}
+
 	xy, ok := Get(curve, -1, 0)
 	require.True(t, ok)
 	require.Equal(t, [2]float32{0, 0}, xy)
+
 	xy, ok = Get(curve, 4, 1)
 	require.True(t, ok)
 	require.Equal(t, [2]float32{1, 1}, xy)
 
 	_, ok = Get(curve, 0, -1)
 	require.False(t, ok)
+
 	_, ok = Get(curve, 0, 2)
 	require.False(t, ok)
 
@@ -48,6 +52,7 @@ func TestEvaluate(t *testing.T) {
 		require.GreaterOrEqual(t, v, float32(0))
 		require.LessOrEqual(t, v, float32(1))
 	}
+
 	// a flat run stays flat (monotone tangents zero on level segments)
 	Set(curve, 0, [][2]float32{{0, 0.5}, {0.5, 0.5}, {1, 0.5}}, 3)
 
@@ -66,6 +71,7 @@ func checkCurveChannels(t *testing.T, curve *Curve) {
 	Set(curve, 2, [][2]float32{{0, 1}, {1, 0}}, 2)
 	require.Equal(t, 2, Count(curve, 2))
 	require.InDelta(t, 0, Evaluate(curve, 2, 1), 1e-6)
+
 	xy, _ := Get(curve, 2, 0)
 	require.Equal(t, [2]float32{0, 1}, xy)
 	// out-of-range channels clamp to 3
@@ -75,13 +81,16 @@ func checkCurveChannels(t *testing.T, curve *Curve) {
 func TestCount(t *testing.T) {
 	t.Run("insert past 64 points", func(t *testing.T) {
 		drawRig(200, 200)
+
 		c := New()
+
 		c.W, c.H = 200, 200
 
 		pts := make([][2]float32, 64)
 		for i := range pts {
 			pts[i][0] = float32(i) / 63
 		}
+
 		Set(c, 0, pts, len(pts))
 		c.Press(&rasm.InputEvent{X: 100, Y: 100, Mods: rasm.Ctrl})
 		require.Equal(t, 64, c.Selected())
@@ -95,7 +104,9 @@ func TestCount(t *testing.T) {
 
 	t.Run("CurveInteractionAndHitTests", func(t *testing.T) {
 		rasm.SetScale(1)
+
 		curve := New()
+
 		curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 200
 
 		// a click on the identity curve adds a point there
@@ -106,6 +117,7 @@ func TestCount(t *testing.T) {
 
 		// dragging moves it; rasm.Ctrl snaps to the 1/8 grid
 		require.Equal(t, 1, curve.Drag(&rasm.InputEvent{X: 70, Y: 170, Mods: rasm.Ctrl}))
+
 		xy, _ := Get(curve, 0, 2)
 		require.InDelta(t, 0.25, xy[0], 1e-6)
 		require.InDelta(t, 0.25, xy[1], 1e-6)
@@ -129,6 +141,7 @@ func TestCount(t *testing.T) {
 		// rasm.Ctrl+click off the curve adds at the pointer
 		require.Equal(t, 1, curve.Press(&rasm.InputEvent{X: 170, Y: 40, Mods: rasm.Ctrl}))
 		require.Equal(t, 3, Count(curve, 0))
+
 		xy, _ = Get(curve, 0, 2)
 		require.InDelta(t, 0.75, xy[0], 1e-6)
 		require.InDelta(t, 0.9, xy[1], 1e-6)
@@ -139,14 +152,18 @@ func TestCount(t *testing.T) {
 
 	t.Run("CurveAddPointKeepsCurveShape", func(t *testing.T) {
 		rasm.SetScale(1)
+
 		addAt := func(t *testing.T, pts [][2]float32, fx float32) (float32, float32) {
 			curve := New()
+
 			curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 200
 			Set(curve, 0, pts, len(pts))
+
 			want := Evaluate(curve, 0, fx)
 			y := 20 + int((1-want)*200+0.5)
 			require.Equal(t, 1, curve.Press(&rasm.InputEvent{X: 20 + int(fx*200), Y: y}))
 			require.Equal(t, len(pts)+1, Count(curve, 0))
+
 			xy, _ := Get(curve, 0, len(pts))
 			require.InDelta(t, fx, xy[0], 1e-6)
 
@@ -166,8 +183,10 @@ func TestCount(t *testing.T) {
 
 func TestCurve_Draw(t *testing.T) {
 	rasm.SetScale(1)
+
 	r := drawRig(260, 220)
 	curve := New()
+
 	curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 160
 	curve.Draw(testRD)
 
@@ -175,11 +194,14 @@ func TestCurve_Draw(t *testing.T) {
 	// above the identity curve is the backdrop, below it the fill
 	above := pixel(r, 40, 40)
 	below := pixel(r, 190, 150)
+
 	require.InDelta(t, float64(back[0])*255, float64((above>>16)&0xff), 3)
 	require.NotEqual(t, above, below)
+
 	// The diagonal curve uses the selected fill color, black here.
 	onCurve := lum(r, 120, 100)
 	require.Less(t, onCurve, lum(r, 40, 40))
+
 	// the grid draws inside the box
 	grid := lum(r, 120, 40)
 	require.NotEqual(t, lum(r, 40, 40), grid)
@@ -197,9 +219,11 @@ func TestSet(t *testing.T) {
 
 func TestCurve_Measure(t *testing.T) {
 	rasm.SetScale(1)
+
 	u := testRD.Unit()
 	curve := New()
 	require.Equal(t, rasm.RoleGroup, curve.Meta.A11yRole)
+
 	w, h := rasm.Natural(curve, testRD)
 	require.Equal(t, 6*u, w)
 	require.Equal(t, 8*u, h)

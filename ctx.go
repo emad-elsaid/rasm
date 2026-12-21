@@ -82,25 +82,33 @@ func (s *contextInput) forget(subtree *Base) {
 	if s.Hover != nil && s.Hover.IsWithin(subtree) {
 		s.Hover = nil
 	}
+
 	if s.Grab != nil {
 		if drag, ok := s.Grab.Widget.(DragForgetter); ok {
 			drag.ForgetDrag(subtree)
 		}
+
 		if s.Grab.IsWithin(subtree) {
 			s.releasePointer()
+
 			s.Grab = nil
 		}
 	}
+
 	if s.Focus != nil && s.Focus.IsWithin(subtree) {
 		clearEdit(s.Focus)
+
 		s.Focus = nil
 	}
+
 	if s.Modal != nil && s.Modal.IsWithin(subtree) {
 		s.Modal = nil
 	}
+
 	if s.LastClickNode != nil && s.LastClickNode.IsWithin(subtree) {
 		s.LastClickNode = nil
 	}
+
 	s.touch.forget(subtree)
 	s.text.forget(subtree)
 }
@@ -116,10 +124,13 @@ func (s *contextPopup) forget(ctx *Context, subtree *Base) {
 	for i, popup := range s.Popups {
 		if parent := popup.Parent; parent != nil && parent.IsWithin(subtree) {
 			var after *Base
+
 			if i > 0 {
 				after = s.Popups[i-1]
 			}
+
 			ctx.ClosePopupsAfter(after)
+
 			break
 		}
 	}
@@ -146,7 +157,9 @@ func (s *contextAnimation) forget(subtree *Base) {
 		if !s.Anim[i].IsWithin(subtree) {
 			continue
 		}
+
 		last := len(s.Anim) - 1
+
 		s.Anim[i] = s.Anim[last]
 		s.AnimStart[i] = s.AnimStart[last]
 		s.AnimFrom[i] = s.AnimFrom[last]
@@ -181,6 +194,7 @@ func (s *contextDamage) add(ctx *Context, r Rect) {
 
 		return
 	}
+
 	s.Dirty = append(s.Dirty, r)
 }
 
@@ -189,6 +203,7 @@ func (s *contextDamage) compact() {
 	if len(s.Dirty) < 2 {
 		return
 	}
+
 	slices.SortFunc(s.Dirty, func(a, b Rect) int {
 		if a.Ymin != b.Ymin {
 			return cmp.Compare(a.Ymin, b.Ymin)
@@ -205,8 +220,10 @@ func (s *contextDamage) compact() {
 
 			continue
 		}
+
 		out = append(out, r)
 	}
+
 	s.Dirty = out
 }
 
@@ -246,6 +263,7 @@ func NewContext(w Widget) *Context {
 	if root != nil && (root.Parent != nil || root.CtxRoot != nil) {
 		root = nil
 	}
+
 	ctx := &Context{
 		Playback:    anim.NewPlayer(),
 		Root:        root,
@@ -259,13 +277,16 @@ func NewContext(w Widget) *Context {
 	ctx.handlers.Store(new(eventHandlers))
 	ctx.Playback.SetClock(ctx.Now)
 	ctx.Playback.SetWake(ctx.Request)
+
 	if root != nil {
 		root.CtxRoot = ctx
 		ctx.mountMotions(root)
 	}
+
 	touchInit(&ctx.touch)
 	themeEnvInit()
 	contextsMu.Lock()
+
 	contexts = append(contexts, ctx)
 	contextsMu.Unlock()
 
@@ -277,7 +298,9 @@ func (ctx *Context) SetHost(host Host) {
 	if host == nil {
 		host = NoHost{}
 	}
+
 	ctx.imageMu.Lock()
+
 	ctx.Host = host
 	ctx.imageMu.Unlock()
 }
@@ -297,22 +320,29 @@ func (ctx *Context) OnFree(cleanup func()) {
 // Free unregisters the context to stop wake requests and releases the tree; repeated calls are safe.
 func (ctx *Context) Free() {
 	ctx.imageMu.Lock()
+
 	ctx.closed = true
 	ctx.pending = nil
 	ctx.imageMu.Unlock()
 
 	ctx.ClosePopups()
+
 	if ctx.Grab != nil {
 		ctx.contextInput.forget(ctx.Grab)
 	}
+
 	if ctx.RD != nil {
 		ctx.RD.closeShaders()
+
 		ctx.RD.lastFrame = nil
 	}
+
 	imageForgetContext(ctx)
+
 	if hooks := a11yHooks.Load(); hooks != nil && hooks.CtxFree != nil {
 		hooks.CtxFree(ctx)
 	}
+
 	cleanup := ctx.cleanup
 
 	ctx.cleanup = nil
@@ -321,27 +351,29 @@ func (ctx *Context) Free() {
 	}
 
 	ctx.Keys = nil
+
 	contextsMu.Lock()
-	for i, c := range contexts {
-		if c == ctx {
-			copy(contexts[i:], contexts[i+1:])
-			contexts[len(contexts)-1] = nil // drop the freed context
-			contexts = contexts[:len(contexts)-1]
-			break
-		}
+
+	if i := slices.Index(contexts, ctx); i >= 0 {
+		contexts = slices.Delete(contexts, i, i+1)
 	}
+
 	contextsMu.Unlock()
+
 	if ctx.Playback != nil {
 		ctx.Playback.SetWake(nil)
 		ctx.Playback.SetClock(nil)
 		ctx.Playback.Reset()
 	}
+
 	if ctx.Root != nil && ctx.Root.CtxRoot == ctx {
 		ctx.Root.CtxRoot = nil
 	}
+
 	if header := ctx.Header(); header != nil && header.CtxRoot == ctx {
 		header.CtxRoot = nil
 	}
+
 	ctx.Root = nil
 	ctx.text = textInteraction{}
 	ctx.viewport.header = nil
@@ -368,21 +400,26 @@ func (ctx *Context) HeaderHeight() int {
 func (ctx *Context) SetHeader(w Widget) {
 	header := constructedBase(w)
 	old := ctx.Header()
+
 	if header == old || (header != nil && (header.Parent != nil || header.CtxRoot != nil)) {
 		return
 	}
+
 	ctx.viewport.header = header
 	if header != nil {
 		header.CtxRoot = ctx
 		ctx.mountMotions(header)
 	}
+
 	if old != nil {
 		ctx.dropLift(old)
 		ctx.forget(old)
 		ctx.damageForget(old, false)
+
 		old.CtxRoot = nil
 		ctx.stopTreeMotions(old)
 	}
+
 	ctx.LayoutDirty = true
 	ctx.FullDirty = true
 	ctx.Request()
@@ -392,31 +429,38 @@ func (ctx *Context) SetHeader(w Widget) {
 func (ctx *Context) Deliver(widget Widget, e Event) bool {
 	n := BaseOf(widget)
 	handlers := ctx.handlers.Load()
+
 	if handlers == nil {
 		return false
 	}
+
 	if tr := ctx.Trace; tr != nil && tr.Event != nil {
 		tr.Event(n, e)
 	}
+
 	if ctx.Tap != nil {
 		ctx.Tap(e)
+
 		handlers = ctx.handlers.Load()
 		if handlers == nil {
 			return false
 		}
 	}
+
 	kind := e.EventKind()
 	if n == nil || kind == EvCall || kind == EvContextClick {
 		handle := (*handlers)[kind]
 		if handle != nil {
 			handle(e)
 		}
+
 		if ctx.On != nil {
 			ctx.On(e)
 		}
 
 		return handle != nil
 	}
+
 	// The screen handles area notices before the area itself.
 	if kind == EvArea {
 		if c, ok := n.Widget.(EventForwarder); ok {
@@ -425,6 +469,7 @@ func (ctx *Context) Deliver(widget Widget, e Event) bool {
 			}
 		}
 	}
+
 	if n.On != nil {
 		n.On(e)
 	}
@@ -448,6 +493,7 @@ func (ctx *Context) Request() {
 	if ctx.callbackDepth != 0 {
 		return // the frame callbacks' damage draws right after
 	}
+
 	ctx.Host.Request()
 }
 
@@ -456,6 +502,7 @@ func (ctx *Context) DirtyRect(r Rect) {
 	if r.Xmax <= r.Xmin || r.Ymax <= r.Ymin {
 		return
 	}
+
 	ctx.Request()
 	ctx.add(ctx, r)
 }
@@ -464,15 +511,20 @@ func (ctx *Context) queueImageDamage(r Rect) {
 	if r.W() <= 0 || r.H() <= 0 {
 		return
 	}
+
 	ctx.imageMu.Lock()
+
 	if ctx.closed {
 		ctx.imageMu.Unlock()
 
 		return
 	}
+
 	ctx.pending = append(ctx.pending, r)
+
 	host := ctx.Host
 	ctx.imageMu.Unlock()
+
 	if host != nil {
 		host.Request()
 	}
@@ -485,6 +537,7 @@ func (ctx *Context) flushImageDamage() {
 	for _, r := range ctx.pending {
 		ctx.add(ctx, r)
 	}
+
 	ctx.pending = ctx.pending[:0]
 }
 
@@ -493,6 +546,7 @@ func (ctx *Context) forget(subtree *Base) {
 	if hooks := a11yHooks.Load(); hooks != nil && hooks.Forget != nil {
 		hooks.Forget(ctx, subtree)
 	}
+
 	ctx.contextInput.forget(subtree)
 	ctx.contextPopup.forget(ctx, subtree)
 	ctx.contextAnimation.forget(subtree)
@@ -504,6 +558,7 @@ func (ctx *Context) damageGrown(r Rect, m int) {
 	if r.Xmax <= r.Xmin || r.Ymax <= r.Ymin {
 		return
 	}
+
 	ctx.DirtyRect(Rect{r.Xmin - m, r.Ymin - m, r.Xmax + m, r.Ymax + m})
 }
 
@@ -518,6 +573,7 @@ type DragOverlay struct {
 func (ctx *Context) dropLift(subtree *Base) {
 	if lift := ctx.Overlay.Node; lift != nil && lift.IsWithin(subtree) {
 		ctx.DirtyRect(ctx.Overlay.Bounds)
+
 		ctx.Overlay = DragOverlay{}
 	}
 }
@@ -567,6 +623,7 @@ func Invalidate(w Widget) {
 	if n == nil {
 		return
 	}
+
 	if ctx := n.Ctx(); ctx != nil {
 		if ctx.Dragging && ctx.Grab != nil && n.IsWithin(ctx.Grab) {
 			n = ctx.Grab
@@ -574,6 +631,7 @@ func Invalidate(w Widget) {
 				ctx.DirtyRect(ctx.Overlay.Bounds)
 			}
 		}
+
 		ctx.damageGrown(NodeRect(n), damageMargin(n, nodeInPopup(n)))
 	}
 }
@@ -590,6 +648,7 @@ func invalidateReach(w Widget) {
 func Relayout(w Widget) {
 	n := BaseOf(w)
 	n.Stale()
+
 	if ctx := n.Ctx(); ctx != nil {
 		ctx.LayoutDirty = true
 		ctx.Request()
@@ -614,6 +673,7 @@ func Hit(widget Widget, x, y int) *Base {
 	if !n.Visible() || !n.Contains(x, y) || n.clipExcludes(x, y) {
 		return nil
 	}
+
 	if c, ok := n.Widget.(HitTester); ok {
 		return c.Hit(x, y)
 	}
@@ -623,6 +683,7 @@ func Hit(widget Widget, x, y int) *Base {
 			return f
 		}
 	}
+
 	if n.Meta.Flags&ClsInteractive != 0 || n.EventsEnabled() {
 		return n
 	}
@@ -659,7 +720,9 @@ func IsPressed(w Widget) bool {
 // ScrollTake returns whole pixels and keeps the fractional remainder in rem for the next event.
 func ScrollTake(rem *float32, px float32) int {
 	*rem += px
+
 	whole := int(*rem) // truncate toward zero
+
 	*rem -= float32(whole)
 
 	return whole

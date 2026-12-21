@@ -38,6 +38,7 @@ func TestRaster_DrawImage(t *testing.T) {
 				require.Equal(t, img.PX[y*4+x]&0xFFFFFF, px(r, 2+x, 2+y))
 			}
 		}
+
 		require.Equal(t, uint32(0), px(r, 6, 6)) // one past
 	})
 
@@ -72,6 +73,7 @@ func TestRaster_DrawImage(t *testing.T) {
 		for i := 8; i < 12; i++ {
 			img.NV12[i] = 128
 		}
+
 		r := NewRaster(16, 16)
 		r.DrawImage(2, 3, 4, 2, img, nil, 1, 0) // 1:1 fast path
 		require.Equal(t, uint32(0x004C4C4C), px(r, 3, 4))
@@ -122,6 +124,7 @@ func TestRaster_DrawImage(t *testing.T) {
 			require.NotPanics(t, func() { r.DrawImage(0, 0, 2, 2, p, nil, 1, 0) })
 			r.DetachSink()
 		}
+
 		require.True(t, pixmapStorageOK(&Pixmap{W: 2, H: 2, Format: PixmapARGB, PX: make([]uint32, 4)}))
 		require.True(t, pixmapStorageOK(&Pixmap{W: 2, H: 2, Format: PixmapNV12BT709, NV12: make([]byte, 6)}))
 	})
@@ -132,6 +135,7 @@ func TestPixmapRead(t *testing.T) {
 		dst := []uint32{42}
 		img := &Pixmap{W: 1, H: 1, PX: []uint32{1}}
 		PixmapRead(img, math.MaxInt, 1, dst)
+
 		img.W, img.H = math.MaxInt, 2
 		PixmapRead(img, 0, 2, dst)
 		require.Equal(t, uint32(42), dst[0])
@@ -147,12 +151,14 @@ func TestPixmapRead(t *testing.T) {
 		for i := 8; i < 12; i++ {
 			img.NV12[i] = 128
 		}
+
 		dst := make([]uint32, 8)
 		PixmapRead(img, 0, 2, dst)
 
 		for i := range dst {
 			require.Equal(t, uint32(0xFF4C4C4C), dst[i])
 		}
+
 		// blue-shifted chroma on the first pair: (76, 54, 189)
 		img.NV12[8], img.NV12[9] = 184, 128
 		PixmapRead(img, 0, 1, dst)

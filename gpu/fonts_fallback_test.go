@@ -77,6 +77,7 @@ func TestFallbackFilesFor(t *testing.T) {
 	for _, g := range []int{fallbackHangul, fallbackKana, fallbackHan, fallbackThai, fallbackIndic} {
 		require.Empty(t, fallbackFilesFor(g, 1), "group %d has no bold list", g)
 	}
+
 	require.Equal(t, "seguisym.ttf", strings.Split(fallbackFilesFor(fallbackSymbols, 1), "|")[0])
 	require.Equal(t, "seguiemj.ttf", strings.Split(fallbackFilesFor(fallbackEmoji, 1), "|")[0])
 	require.Equal(t, "NotoSans-Bold.ttf", strings.Split(fallbackFilesFor(fallbackAny, 1), "|")[0])
@@ -128,6 +129,7 @@ func TestGroupFind(t *testing.T) {
 		noSymbols := t.TempDir()
 		writeFont(t, noSymbols, "DejaVuSans.ttf", data)
 		useFontDirs(t, noSymbols)
+
 		f = groupFind(fallbackSymbols, 0, 0x2013, 16, nil)
 		require.NotNil(t, f)
 		require.Equal(t, filepath.Join(noSymbols, "DejaVuSans.ttf"), f.path)
@@ -157,6 +159,7 @@ func TestGroupFind(t *testing.T) {
 
 		// with a really bold file there is nothing to synthesize
 		boldDir := t.TempDir()
+
 		bold := append([]byte(nil), regular...)
 		patchWeight(t, bold, 700)
 		writeFont(t, boldDir, "NotoSansSymbols2-Regular.ttf", bold)
@@ -170,10 +173,12 @@ func TestGroupFind(t *testing.T) {
 
 		// italic is always synthesized on a fallback face, even an italic file
 		italicDir := t.TempDir()
+
 		italic := append([]byte(nil), regular...)
 		patchItalic(t, italic)
 		writeFont(t, italicDir, "NotoSansSymbols2-Regular.ttf", italic)
 		useFontDirs(t, italicDir)
+
 		f = groupFind(fallbackSymbols, FontItalic, 0x2013, 16, nil)
 		require.NotNil(t, f)
 		require.NotZero(t, f.synth&FontItalic)
@@ -209,6 +214,7 @@ func TestSystemFallback(t *testing.T) {
 		if groupFind(fallbackHan, 0, 0x4e00, 16, nil) == nil {
 			t.Skip("no installed Han font")
 		}
+
 		s := fontGet("", 0, 16)
 		require.NotNil(t, s)
 
@@ -233,8 +239,10 @@ func TestSystemFallback(t *testing.T) {
 		if want == nil {
 			t.Skip("no installed emoji font with U+2764")
 		}
+
 		s := fontGet("", 0, 16)
 		require.NotNil(t, s)
+
 		chosen := s.pick(0x2764, newRunScript([]rune("❤\uFE0F"), 0), true)
 		require.Same(t, want, chosen, "a U+FE0F request takes the emoji face")
 		require.True(t, hasGlyph(chosen, 0x2764))
@@ -258,8 +266,10 @@ func TestNewRunScript(t *testing.T) {
 func TestFindFontFile(t *testing.T) {
 	data, err := DefaultFont()
 	require.NoError(t, err)
+
 	badDir, goodDir := t.TempDir(), t.TempDir()
 	writeFont(t, badDir, "NotoSansKR-Regular.otf", []byte("junk"))
+
 	good := writeFont(t, goodDir, "NotoSansKR-Regular.otf", data)
 	useFontDirs(t, badDir, goodDir)
 	require.Equal(t, good, findFontFile("NotoSansKR-Regular.otf"), "a corrupt file falls through")

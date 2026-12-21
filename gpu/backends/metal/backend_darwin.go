@@ -27,7 +27,9 @@ var factory = sync.OnceValues(func() (func() objc.ID, error) {
 	if err != nil {
 		return nil, fmt.Errorf("metal: load framework: %w", err)
 	}
+
 	var create func() objc.ID
+
 	purego.RegisterLibFunc(&create, lib, "MTLCreateSystemDefaultDevice")
 
 	return create, nil
@@ -49,6 +51,7 @@ func failure(op string, err objc.ID) error {
 	if err == 0 {
 		return fmt.Errorf("metal: %s failed", op)
 	}
+
 	message := objc.Send[string](send(err, "localizedDescription"), objc.RegisterName("UTF8String"))
 
 	return fmt.Errorf("metal: %s: %s", op, message)
@@ -56,6 +59,7 @@ func failure(op string, err objc.ID) error {
 
 func pool() func() {
 	runtime.LockOSThread()
+
 	p := send(class("NSAutoreleasePool"), "new")
 
 	return func() {
@@ -70,7 +74,9 @@ func Available() bool {
 	if err != nil {
 		return false
 	}
+
 	defer pool()()
+
 	device := create()
 	send(device, "release")
 
@@ -113,32 +119,41 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	defer pool()()
+
 	b := &Backend{device: create(), images: frame.NewCache[imageKey, objc.ID](cfg.MaxTextures)}
 	if b.device == 0 {
 		return nil, errors.New("metal: no default device")
 	}
+
 	// Metal feature set tables double the Mac 2D limit starting with Apple10.
 	const apple10 = 1010
+
 	b.maxTexDim = 16384
+
 	if objc.Send[bool](b.device, objc.RegisterName("supportsFamily:"), apple10) {
 		b.maxTexDim = 32768
 	}
+
 	b.atlas = frame.NewGlyphAtlasWithBudget(min(cfg.AtlasSize, b.maxTexDim), cfg.AtlasBytes)
 	b.queue = send(b.device, "newCommandQueue")
 	b.nearest = b.sampler(0)
 	b.linear = b.sampler(1)
 	b.white = b.upload(1, 1, []byte{255, 255, 255, 255})
+
 	if b.queue == 0 || b.nearest == 0 || b.linear == 0 || b.white == 0 {
 		b.Close()
 
 		return nil, errors.New("metal: failed to create rendering resources")
 	}
+
 	if err := b.compile(); err != nil {
 		b.Close()
 
 		return nil, err
 	}
+
 	b.sink = gpu.FuncSink{
 		SampleFunc:     b.sample,
 		BeginFrameFunc: b.begin, ScissorFunc: b.batch.Scissor, ClearRectFunc: b.clear,
@@ -183,7 +198,9 @@ func (b *Backend) Close() {
 	if b.device == 0 {
 		return
 	}
+
 	defer pool()()
+
 	b.targets.Close()
 	b.releaseTextures()
 	b.images.Each(func(_ imageKey, id objc.ID) { send(id, "release") })
@@ -199,6 +216,7 @@ func (b *Backend) Close() {
 	for _, id := range []objc.ID{b.target, b.white, b.nearest, b.linear, b.queue, b.device} {
 		send(id, "release")
 	}
+
 	b.device = 0
 	b.sink = gpu.FuncSink{}
 }
@@ -207,6 +225,7 @@ func (b *Backend) sample(x, y int) (uint32, bool) {
 	if x < 0 || y < 0 || x >= b.batch.Width() || y >= b.batch.Height() {
 		return 0, false
 	}
+
 	pixels, err := b.ReadFrame()
 	if err != nil {
 		return 0, false
@@ -218,6 +237,7 @@ func (b *Backend) sample(x, y int) (uint32, bool) {
 func (b *Backend) sampler(filter int) objc.ID {
 	d := send(class("MTLSamplerDescriptor"), "new")
 	defer send(d, "release")
+
 	send(d, "setMinFilter:", filter)
 	send(d, "setMagFilter:", filter)
 
@@ -226,10 +246,13 @@ func (b *Backend) sampler(filter int) objc.ID {
 
 func (b *Backend) compile() error {
 	var problem objc.ID
+
 	lib := send(b.device, "newLibraryWithSource:options:error:", str(shaders), 0, &problem)
+
 	if lib == 0 {
 		return failure("compile shaders", problem)
 	}
+
 	defer send(lib, "release")
 
 	for _, kind := range []frame.DrawKind{frame.DrawTriangles, frame.DrawClear, frame.DrawLCD} {
@@ -237,6 +260,7 @@ func (b *Backend) compile() error {
 		if err != nil {
 			return err
 		}
+
 		b.pipelines[kind] = p
 	}
 
@@ -248,31 +272,45 @@ func (b *Backend) pipeline(lib objc.ID, kind frame.DrawKind) (objc.ID, error) {
 	if kind == frame.DrawClear {
 		vertex, fragment = "fullscreen", "replaceColor"
 	}
+
 	vs := send(lib, "newFunctionWithName:", str(vertex))
+
 	defer send(vs, "release")
+
 	fs := send(lib, "newFunctionWithName:", str(fragment))
+
 	defer send(fs, "release")
+
 	desc := send(class("MTLRenderPipelineDescriptor"), "new")
+
 	defer send(desc, "release")
+
 	send(desc, "setVertexFunction:", vs)
 	send(desc, "setFragmentFunction:", fs)
 
 	color := send(send(desc, "colorAttachments"), "objectAtIndexedSubscript:", 0)
 	send(color, "setPixelFormat:", bgra8)
+
 	if kind != frame.DrawClear {
 		const one, oneMinusSourceColor, oneMinusSourceAlpha, blendColor = 1, 3, 5, 11
+
 		src, dst := one, oneMinusSourceAlpha
+
 		if kind == frame.DrawLCD {
 			src, dst = blendColor, oneMinusSourceColor
 		}
+
 		send(color, "setBlendingEnabled:", true)
 		send(color, "setSourceRGBBlendFactor:", src)
 		send(color, "setDestinationRGBBlendFactor:", dst)
 		send(color, "setSourceAlphaBlendFactor:", one)
 		send(color, "setDestinationAlphaBlendFactor:", oneMinusSourceAlpha)
 	}
+
 	var problem objc.ID
+
 	p := send(b.device, "newRenderPipelineStateWithDescriptor:error:", desc, &problem)
+
 	if p == 0 {
 		return 0, failure("create pipeline", problem)
 	}

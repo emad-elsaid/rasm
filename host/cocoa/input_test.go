@@ -35,7 +35,9 @@ func TestModifiers(t *testing.T) {
 
 func TestByteOffset(t *testing.T) {
 	require.Equal(t, 1, byteOffset("ab", 1))
+
 	const s = "é🌍文"
+
 	require.Equal(t, 2, byteOffset(s, 1))
 	require.Equal(t, 2, byteOffset(s, 2))
 	require.Equal(t, 6, byteOffset(s, 3))

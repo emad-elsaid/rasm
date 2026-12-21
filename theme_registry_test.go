@@ -12,10 +12,13 @@ func TestThemeRegistry_Apply(t *testing.T) {
 	saveThemeState(t)
 	require.NoError(t, ThemeLoadJSON([]byte(`{"themes":[{"name":"Shared","colors":{"text":"#112233"}}]}`)))
 	require.NoError(t, SetTheme("Shared"))
+
 	active, generation, settings := ActiveTheme(), ThemeGen(), settingsNow()
 	a, b := NewContext(newTestStack()), NewContext(newTestStack())
+
 	defer a.Free()
 	defer b.Free()
+
 	left, right := NewThemeRegistry(), NewThemeRegistry()
 	require.NoError(t, left.LoadJSON([]byte(`{"themes":[
 		{"name":"shared","font.family":"Local","font.size":42,"shadow":false,"colors":{"text":"#123456","custom":2}},
@@ -50,6 +53,7 @@ func TestThemeRegistry_Apply(t *testing.T) {
 	require.Equal(t, "SHARED", left.NameAt(0))
 	require.Equal(t, "Left only", left.NameAt(1))
 	require.Equal(t, [4]uint8{18, 52, 86, 255}, a.ThemeSnapshot().Text)
+
 	left.At(0).Text = [4]uint8{}
 
 	require.True(t, left.Apply(a, "shared"))

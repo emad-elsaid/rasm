@@ -23,6 +23,7 @@ func NewTextUndo() *TextUndo {
 // Push discards redo history and records the new text and cursor.
 func (u *TextUndo) Push(text string, cursor int) {
 	clear(u.states[u.pos:]) // the discarded redo tail keeps no strings
+
 	u.states = append(u.states[:u.pos], textUndoState{cursor: cursor, text: text})
 	u.pos++
 }
@@ -32,17 +33,21 @@ func (u *TextUndo) Undo(direction int) (text string, cursor int, ok bool) {
 	if u.pos == 0 {
 		return "", 0, false
 	}
+
 	if direction < 0 {
 		if u.pos == 1 {
 			return "", 0, false // nothing before the first state
 		}
+
 		u.pos--
 	} else {
 		if u.pos == len(u.states) {
 			return "", 0, false // nothing after the last state
 		}
+
 		u.pos++
 	}
+
 	s := u.states[u.pos-1]
 
 	return s.text, s.cursor, true

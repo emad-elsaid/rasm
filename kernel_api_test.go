@@ -12,17 +12,22 @@ func TestNextEditable(t *testing.T) {
 	root := newTestStack().BaseWidget()
 	for range 513 {
 		n := newTestStack().BaseWidget()
+
 		n.Meta.Caps = CapTabStop
 		root.Add(n)
 	}
+
 	require.Same(t, root.Kids[512], nextEditable(root.Kids[511], 1))
 	require.Same(t, root.Kids[512], nextEditable(root.Kids[0], -1))
 }
 
 func TestMetadata_Has(t *testing.T) {
 	t.Run("CapabilityQueriesAreNilSafe", func(t *testing.T) {
-		var n *Base
-		var c *Metadata
+		var (
+			n *Base
+			c *Metadata
+		)
+
 		require.False(t, n.Has(CapTextInput))
 		require.False(t, c.Has(CapTextInput))
 		require.False(t, n.Has(CapPopupOwner))
@@ -40,6 +45,7 @@ func TestMetadata_Has(t *testing.T) {
 func TestNodeRect(t *testing.T) {
 	ctx, root := rig()
 	n := newTestCaption("").BaseWidget()
+
 	n.X, n.Y, n.W, n.H = 10, 20, 30, 40
 	root.Add(n)
 
@@ -58,8 +64,10 @@ func TestNodeRect(t *testing.T) {
 func rig() (*Context, *Base) {
 	SetScale(1)
 	MeasureReset()
+
 	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
+
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = HostFuncs{RequestFunc: func() {}}
 

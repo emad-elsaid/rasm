@@ -16,6 +16,7 @@ func main() {
 
 		return
 	}
+
 	// #region grid-basic
 	grid := gridview.New([]gridview.GridItem{
 		{Label: "Material", Icon: icons.Material},

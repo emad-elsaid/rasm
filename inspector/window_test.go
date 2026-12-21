@@ -57,6 +57,7 @@ func (w *testWindow) After(_ time.Duration, f func()) rasm.Timer {
 	if w.noTimer {
 		return nil
 	}
+
 	w.next = f
 
 	return w
@@ -79,21 +80,27 @@ func TestWindow_Show(t *testing.T) {
 	b := button.New("Inspect", button.Opt{})
 	root := column.New(column.Opt{}, b)
 	ctx := coretest.Bind(root)
+
 	defer ctx.Free()
+
 	tools := New(ctx)
 	require.ErrorIs(t, tools.Show(), rasm.ErrNoHost)
+
 	parent := &testWindow{open: true, raster: gpu.NewRaster(300, 180)}
 	ctx.SetHost(parent)
+
 	_, drawErr := ctx.Render(parent.raster, 300, 180, true)
 	require.NoError(t, drawErr)
 
 	t.Run("failed open releases trace and panel", func(t *testing.T) {
 		var panel *rasm.Context
+
 		ctx.NewWindow = func(_ string, c *rasm.Context, _, _ int) (rasm.HostWindow, error) {
 			panel = c
 
 			return nil, rasm.ErrNoHost
 		}
+
 		require.ErrorIs(t, tools.Show(), rasm.ErrNoHost)
 		require.Nil(t, ctx.Trace)
 		require.Nil(t, panel.Root)
@@ -101,11 +108,15 @@ func TestWindow_Show(t *testing.T) {
 
 	t.Run("child shortcuts dispatch", func(t *testing.T) {
 		ctx.NewWindow = func(_ string, _ *rasm.Context, _, _ int) (rasm.HostWindow, error) { return &testWindow{}, nil }
+
 		require.NoError(t, tools.Show())
+
 		defer tools.Close()
+
 		p := tools.panel
 		_, drawErr := p.Render(gpu.NewRaster(1040, 720), 1040, 720, true)
 		require.NoError(t, drawErr)
+
 		tree := tools.view.tree
 		p.Motion(tree.X+50, tree.RowY(0)+5, 0)
 		p.Key("", "c", rasm.Ctrl|rasm.Shift)
@@ -118,8 +129,11 @@ func TestWindow_Show(t *testing.T) {
 	})
 	t.Run("failed timer releases trace", func(t *testing.T) {
 		child := &testWindow{noTimer: true}
+
 		ctx.NewWindow = func(_ string, _ *rasm.Context, _, _ int) (rasm.HostWindow, error) { return child, nil }
+
 		defer tools.Close()
+
 		require.ErrorIs(t, tools.Show(), rasm.ErrNoHost)
 		require.False(t, child.open)
 		require.Nil(t, ctx.Trace)
@@ -128,6 +142,7 @@ func TestWindow_Show(t *testing.T) {
 		ctx.NewWindow = func(_ string, _ *rasm.Context, _, _ int) (rasm.HostWindow, error) {
 			return &pollingWindow{&testWindow{}, tools.Close}, nil
 		}
+
 		require.NoError(t, tools.Show())
 		require.NotPanics(t, parent.next)
 		require.Nil(t, ctx.Trace)
@@ -136,6 +151,7 @@ func TestWindow_Show(t *testing.T) {
 
 	t.Run("hotkey observes live changes and reopens after close", func(t *testing.T) {
 		var child *testWindow
+
 		ctx.NewWindow = func(_ string, c *rasm.Context, w, h int) (rasm.HostWindow, error) {
 			child = &testWindow{raster: gpu.NewRaster(w, h)}
 			c.SetHost(child)
@@ -146,12 +162,14 @@ func TestWindow_Show(t *testing.T) {
 		ctx.Key("", "F12", 0)
 		ctx.KeyRelease("F12", 0)
 		require.NotNil(t, child)
+
 		first := child
 
 		require.NoError(t, tools.Show())
 		require.Same(t, first, child)
 		require.True(t, child.open)
 		require.NotSame(t, ctx.Root, tools.panel.Root)
+
 		_, drawErr := tools.panel.Render(child.raster, 1040, 720, true)
 		require.NoError(t, drawErr)
 
@@ -162,6 +180,7 @@ func TestWindow_Show(t *testing.T) {
 		ctx.Motion(b.X+5, b.Y+5, 0)
 		ctx.Press(b.X+5, b.Y+5, 0)
 		ctx.Release(b.X+5, b.Y+5, 0)
+
 		_, drawErr = ctx.Render(parent.raster, 300, 180, false)
 		require.NoError(t, drawErr)
 
@@ -169,6 +188,7 @@ func TestWindow_Show(t *testing.T) {
 		require.Len(t, tools.view.nodes, 3)
 		require.Same(t, &b.Base, tools.view.Selected)
 		require.Positive(t, tools.view.Last.Draws)
+
 		regions, renderErr := tools.panel.Render(child.raster, 1040, 720, false)
 		require.NoError(t, renderErr)
 		require.Positive(t, regions)
@@ -183,6 +203,7 @@ func TestWindow_Show(t *testing.T) {
 		require.NotSame(t, first, child)
 
 		old := child
+
 		parent.open = false
 		ctx.SetHost(&testWindow{open: true, raster: parent.raster})
 		require.NoError(t, tools.Show())

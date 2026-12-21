@@ -58,17 +58,22 @@ func New(fields []Field, o Opt) *PropertyInspector {
 	for i := range fields {
 		f := &fields[i]
 		r := &w.rows[i]
+
 		r.field, r.source = f, -1
 		r.name = label.New(f.Name, label.Opt{Icon: icons.Unlinked})
+
 		var initial float64
+
 		if len(f.Values) > 0 {
 			initial = f.Values[0]
 		}
+
 		r.editor = number.New("", initial, number.Opt{
 			OnScrubStart: func() func() {
 				if !r.editor.Mixed {
 					return nil
 				}
+
 				values := slices.Clone(f.Values)
 
 				return func() {
@@ -80,6 +85,7 @@ func New(fields []Field, o Opt) *PropertyInspector {
 				for j := range f.Values {
 					f.Values[j] = v
 				}
+
 				w.changed(i)
 			},
 		})
@@ -87,11 +93,13 @@ func New(fields []Field, o Opt) *PropertyInspector {
 			Fixed: true, Desc: "Toggle keyframe",
 			OnChange: func(on bool) {
 				f.Keyed = on
+
 				w.changed(i)
 			},
 		})
 		w.Add(row.New(row.Opt{}, r.name, r.editor, r.key))
 	}
+
 	w.Refresh()
 
 	return w
@@ -119,10 +127,12 @@ func (w *PropertyInspector) Link(source, target int) bool {
 	if target < 0 || target >= len(w.rows) || source < -1 || source >= len(w.rows) {
 		return false
 	}
+
 	r := &w.rows[target]
 	if r.source == source {
 		return false
 	}
+
 	if source >= 0 && (len(r.field.Values) == 0 || len(r.field.Values) != len(w.rows[source].field.Values)) {
 		return false
 	}
@@ -132,11 +142,15 @@ func (w *PropertyInspector) Link(source, target int) bool {
 			return false
 		}
 	}
+
 	r.source = source
+
 	icon := icons.Unlinked
+
 	if source >= 0 {
 		icon = icons.Linked
 	}
+
 	r.name.SetIcon(icon)
 	w.changed(target)
 
@@ -148,6 +162,7 @@ func (w *PropertyInspector) Refresh() {
 	for i, r := range w.rows {
 		if r.source >= 0 && (len(r.field.Values) == 0 || len(w.rows[r.source].field.Values) != len(r.field.Values)) {
 			w.rows[i].source = -1
+
 			r.name.SetIcon(icons.Unlinked)
 		}
 	}
@@ -157,26 +172,36 @@ func (w *PropertyInspector) Refresh() {
 		for w.rows[root].source >= 0 {
 			root = w.rows[root].source
 		}
+
 		if root != i {
 			copy(r.field.Values, w.rows[root].field.Values)
 		}
+
 		if r.name.Text != r.field.Name {
 			r.name.SetText(r.field.Name)
 		}
+
 		hasValues := len(r.field.Values) > 0
 		r.editor.SetEnabled(hasValues && r.source < 0)
 		r.key.SetEnabled(hasValues)
 		r.key.SetValueSilent(rasm.OnOff(r.field.Keyed))
+
 		var value float64
+
 		if hasValues {
 			value = r.field.Values[0]
 		}
+
 		r.editor.SetValueSilent(value)
+
 		caption := ""
+
 		r.editor.Mixed = r.field.Mixed()
+
 		if r.editor.Mixed {
 			caption = "Mixed"
 		}
+
 		if r.editor.Label != caption {
 			r.editor.SetLabel(caption)
 		}
@@ -188,6 +213,7 @@ func (w *PropertyInspector) Press(e *rasm.InputEvent) int {
 	for i, r := range w.rows {
 		if len(r.field.Values) > 0 && r.name.Contains(e.X, e.Y) {
 			w.drag = i
+
 			r.name.SetBold(true)
 
 			return 1
@@ -202,9 +228,11 @@ func (w *PropertyInspector) Drag(e *rasm.InputEvent) int {
 	if w.drag < 0 {
 		return 0
 	}
+
 	if w.target >= 0 {
 		w.rows[w.target].name.SetBold(false)
 	}
+
 	w.target = w.rowAt(e)
 	if w.target >= 0 {
 		w.rows[w.target].name.SetBold(true)
@@ -218,11 +246,14 @@ func (w *PropertyInspector) Release(e *rasm.InputEvent) int {
 	if w.drag < 0 {
 		return 0
 	}
+
 	source, target := w.drag, w.rowAt(e)
 	w.Cancel()
+
 	if !e.Dragged && target == source && w.rows[source].name.Contains(e.X, e.Y) {
 		source = -1
 	}
+
 	w.Link(source, target)
 
 	return 1
@@ -233,9 +264,11 @@ func (w *PropertyInspector) Cancel() {
 	if w.drag >= 0 {
 		w.rows[w.drag].name.SetBold(false)
 	}
+
 	if w.target >= 0 {
 		w.rows[w.target].name.SetBold(false)
 	}
+
 	w.drag, w.target = -1, -1
 }
 
@@ -251,6 +284,7 @@ func (w *PropertyInspector) rowAt(e *rasm.InputEvent) int {
 
 func (w *PropertyInspector) changed(i int) {
 	w.Refresh()
+
 	if w.onChange != nil {
 		w.onChange(i)
 	}

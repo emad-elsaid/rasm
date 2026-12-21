@@ -29,16 +29,20 @@ func New(label string, low, high float64, o Opt) *RangeSlider {
 	rasm.InitBase(w, &w.LabelText)
 	o.Apply(w)
 	w.SetLabel(label)
+
 	if span := o.Max - o.Min; span > 0 && !math.IsInf(span, 0) {
 		w.min, w.max = o.Min, o.Max
 	} else {
 		w.max = 1
 	}
+
 	if o.Step > 0 && o.Step <= w.max-w.min {
 		w.step = o.Step
 	}
+
 	w.low, w.high = w.min, w.max
 	w.SetValues(low, high)
+
 	w.initialLow, w.initialHigh = w.Values()
 	if cb := o.OnChange; cb != nil {
 		rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) { cb(w.low, w.high) }})
@@ -68,11 +72,14 @@ func (w *RangeSlider) SetValues(low, high float64) {
 	if math.IsNaN(low) || math.IsNaN(high) {
 		return
 	}
+
 	low, high = max(w.min, min(low, w.max)), max(w.min, min(high, w.max))
 	low, high = min(low, high), max(low, high)
+
 	if low == w.low && high == w.high {
 		return
 	}
+
 	w.low, w.high = low, high
 	rasm.Changed(w)
 }
@@ -92,6 +99,7 @@ func (w *RangeSlider) Bounds() (float64, float64, float64, bool, bool) {
 	if step == 0 {
 		step = (w.max - w.min) / 100
 	}
+
 	if w.upper {
 		return w.low, w.max, step, true, true
 	}
@@ -127,9 +135,11 @@ func (w *RangeSlider) FromText(s string) bool {
 	a, b, ok := strings.Cut(s, ",")
 	lo, lok := rasm.EvalNumber(a)
 	hi, hok := rasm.EvalNumber(b)
+
 	if !ok || !lok || !hok {
 		return false
 	}
+
 	w.SetValues(lo, hi)
 
 	return true
@@ -175,12 +185,14 @@ func (w *RangeSlider) Wheel(e *rasm.InputEvent) int {
 // Press selects the closest handle and preserves the grab offset on its thumb.
 func (w *RangeSlider) Press(e *rasm.InputEvent) int {
 	v := w.at(e.Lx)
+
 	w.upper = v > w.low+(w.high-w.low)/2
 	w.startLow, w.startHigh = w.Values()
 	w.offset = v - w.ScalarValue()
 	w.dragging = true
 	w.tracking = false
 	w.Invalidate()
+
 	pad, span := w.track()
 	if math.Abs(w.offset)*float64(span)/(w.max-w.min) > float64(pad) {
 		w.offset = 0
@@ -188,6 +200,7 @@ func (w *RangeSlider) Press(e *rasm.InputEvent) int {
 
 		return w.move(e)
 	}
+
 	w.joined = w.low == w.high
 
 	return 1
@@ -198,6 +211,7 @@ func (w *RangeSlider) Drag(e *rasm.InputEvent) int {
 	if !w.dragging {
 		return 0
 	}
+
 	w.tracking = true
 
 	return w.move(e)
@@ -208,6 +222,7 @@ func (w *RangeSlider) Release(e *rasm.InputEvent) int {
 	if e.Dragged || e.Dx != 0 {
 		w.Drag(e)
 	}
+
 	w.dragging = false
 
 	return 1
@@ -230,9 +245,12 @@ func (*RangeSlider) Measure(rd *rasm.Renderer) (int, int) {
 func (w *RangeSlider) Draw(rd *rasm.Renderer) {
 	c := rd.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
 	r := rasm.NodeRect(w)
+
 	r.Ymax -= w.H / 2
+
 	value := w.Display()
 	rd.TextIn(r, value, c.Text, rasm.AlignRight, false)
+
 	r.Xmax -= int(rd.TextWidth(value, false)) + 2*rd.Pad()
 	if r.W() > 0 {
 		rd.TextIn(r, w.Label, c.Text, rasm.AlignLeft, false)
@@ -242,18 +260,22 @@ func (w *RangeSlider) Draw(rd *rasm.Renderer) {
 	x, y := float32(w.X+pad), float32(w.Y)+float32(w.H)*.75
 	width := float32(span)
 	timing := rd.Theme.Motion.Color
+
 	if w.tracking {
 		timing = rasm.Transition{}
 		w.tracking = w.dragging
 	}
+
 	a := x + width*rd.Tween("low", float32((w.low-w.min)/(w.max-w.min)), timing)
 	b := x + width*rd.Tween("high", float32((w.high-w.min)/(w.max-w.min)), timing)
 	rad := float32(pad) * .8
 	rd.R.Line(x, y, x+width, y, rad, rasm.RGBA(c.Inner))
 	rd.R.Line(a, y, b, y, rad, rasm.RGBA(c.Item))
+
 	if !w.upper {
 		a, b = b, a
 	}
+
 	rd.R.Circle(a, y, rad, 0, rasm.RGBA(c.Text))
 	rd.R.Circle(b, y, rad+rd.Px(), 0, rasm.RGBA(c.Item))
 	rd.R.Circle(b, y, rad*.65, 0, rasm.RGBA(c.Text))
@@ -265,9 +287,11 @@ func (w *RangeSlider) move(e *rasm.InputEvent) int {
 		w.upper = v > w.startLow
 		w.joined = false
 	}
+
 	if w.step > 0 && v > w.min && v < w.max {
 		v = w.min + math.Round((v-w.min)/w.step)*w.step
 	}
+
 	w.SetValue(v)
 
 	return 1

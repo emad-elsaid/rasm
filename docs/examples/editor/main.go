@@ -32,7 +32,9 @@ func main() {
 	if err := rasm.SetTheme("dark"); err != nil {
 		log.Fatal(err)
 	}
+
 	rasm.SetFont("monospace")
+
 	if err := newEditor().run(); err != nil {
 		log.Fatal(err)
 	}
@@ -45,12 +47,15 @@ func (e *editor) run() error {
 		if i == 1 && e.active.doc.path != "" {
 			areas.SplitArea(e.active.area, areas.AxisV, .51)
 		}
+
 		e.open(e.active, path)
 	}
+
 	win, err := e.app.Open()
 	if err != nil {
 		return err
 	}
+
 	win.SetCallbacks(rasm.WindowCallbacks{OnClose: func(any, rasm.HostWindow) bool {
 		for _, d := range e.docs {
 			if d.dirty() {
@@ -90,6 +95,7 @@ type pane struct {
 func newEditor() *editor {
 	e := &editor{panes: make(map[*area.Area]*pane)}
 	first := area.New("Text Editor", nil, area.Opt{})
+
 	e.screen = areas.New(areas.Opt{OnArea: func(a *area.Area, _, kind int) {
 		if kind == areas.AreaNew {
 			e.addPane(a)
@@ -141,15 +147,18 @@ func tool(icon *icons.Icon, desc string, click func()) *button.Button {
 
 func (e *editor) addPane(a *area.Area) {
 	p := &pane{area: a}
+
 	e.panes[a] = p
 	rasm.On(a, rasm.Handlers{Area: func(_ rasm.Widget, _, kind int) {
 		if kind == areas.AreaClosed {
 			e.detach(p)
 			delete(e.panes, a)
+
 			if e.active == p {
 				for _, other := range e.panes {
 					e.active = other
 					e.app.Ctx.FocusNode(other.doc.input)
+
 					break
 				}
 			}
@@ -157,8 +166,10 @@ func (e *editor) addPane(a *area.Area) {
 	}})
 
 	header := e.paneHeader(p)
+
 	p.status = label.New("", label.Opt{Color: &rasm.Color{.5, .76, 1, 1}, Bold: true})
 	p.info = label.New("", label.Opt{Color: &rasm.Color{.72, .74, .79, 1}})
+
 	footer := areaheader.New(areaheader.Opt{}, p.status, separator.New(separator.Opt{Factor: new(1.0)}), p.info)
 
 	a.Add(header)
@@ -188,6 +199,7 @@ func (e *editor) paneHeader(p *pane) *areaheader.Areaheader {
 		{Text: "Split Top and Bottom", Icon: icons.SplitHorizontal, OnClick: horizontal},
 		{Text: "Join into Neighbor", Icon: icons.AreaJoin, OnClick: join},
 	}, menubutton.Opt{Icon: icons.Text})
+
 	p.title = button.New("", button.Opt{Icon: icons.DownArrowHlt, OnClick: func() { e.showDocuments(p) }})
 
 	return areaheader.New(areaheader.Opt{}, file,
@@ -209,11 +221,14 @@ func (e *editor) showDocuments(p *pane) {
 		if name == "" {
 			name = d.name
 		}
+
 		if d.dirty() {
 			name = "* " + name
 		}
+
 		items = append(items, menu.Item{Text: name, Checked: new(d == p.doc), OnClick: func() { e.show(p, d) }})
 	}
+
 	menu.Show(e.app.Ctx, p.title, items, menu.Opts{Title: "Open documents"})
 }
 
@@ -224,6 +239,7 @@ func (e *editor) blank(p *pane) {
 
 func (e *editor) add(p *pane, d *document) {
 	d.history.Push(d.saved, 0)
+
 	d.input = textarea.New(
 		d.saved,
 		textarea.Opt{Fill: true, Events: true, OnChange: func(value string) {
@@ -246,6 +262,7 @@ func (e *editor) add(p *pane, d *document) {
 			}
 		},
 	})
+
 	e.docs = append(e.docs, d)
 	e.show(p, d)
 }
@@ -262,6 +279,7 @@ func (d *document) undo(direction int) {
 func (e *editor) detach(p *pane) {
 	d := p.doc
 	p.area.Remove(d.input)
+
 	d.pane = nil
 	if d.path == "" && !d.dirty() {
 		e.docs = slices.DeleteFunc(e.docs, func(other *document) bool { return d == other })
@@ -273,10 +291,12 @@ func (e *editor) show(p *pane, d *document) {
 		if p.doc != nil {
 			e.detach(p)
 		}
+
 		p.doc, d.pane = d, p
 		p.area.Add(d.input)
 		d.refresh()
 	}
+
 	e.active = d.pane
 	e.app.Ctx.FocusNode(d.input)
 }
@@ -285,21 +305,29 @@ func (d *document) refresh() {
 	src := textarea.Text(d.input)
 	lang, spans := highlight(filepath.Ext(d.name), src)
 	textarea.SetSpans(d.input, spans)
+
 	name, state := d.name, lang
 	if utf8.RuneCountInString(name) > 24 {
 		r := []rune(name)
+
 		name = string(r[:13]) + "…" + string(r[len(r)-10:])
 	}
+
 	d.pane.title.SetDescription(d.path)
+
 	if d.dirty() {
 		name = "* " + name
+
 		state += "  ·  Modified"
 	}
+
 	d.pane.title.SetText(name)
 	d.pane.status.SetText(state)
+
 	end := "LF"
 	if d.crlf {
 		end = "CRLF"
 	}
+
 	d.pane.info.SetText(fmt.Sprintf("%d lines   UTF-8   %s", strings.Count(src, "\n")+1, end))
 }

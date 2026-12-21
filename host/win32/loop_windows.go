@@ -50,10 +50,13 @@ func (w *Window) CanSchedule() bool {
 func (w *Window) After(delay time.Duration, fn func()) rasm.Timer {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	if !w.IsOpen() || fn == nil {
 		return nil
 	}
+
 	t := &timer{due: time.Now().Add(delay), fn: fn}
+
 	w.timers = append(w.timers, t)
 	w.wake()
 
@@ -84,21 +87,29 @@ func (w *Window) RunFor(d time.Duration) error {
 	if !w.thread.current() || w.running || w.freed {
 		return nil
 	}
+
 	w.running = true
 	w.quit.Store(false)
+
 	var failure error
+
 	prev := w.thread.failLoop
+
 	w.thread.failLoop = func(err error) {
 		if failure == nil {
 			failure = err
+
 			w.Quit()
 		}
 	}
+
 	defer func() {
 		w.thread.failLoop = prev
 		w.running = false
 	}()
+
 	var end time.Time
+
 	if d > 0 {
 		end = time.Now().Add(d)
 	}
@@ -108,14 +119,19 @@ func (w *Window) RunFor(d time.Duration) error {
 		if !w.IsOpen() || w.quit.Load() {
 			break
 		}
+
 		timeout := uintptr(0xffffffff)
+
 		if !next.IsZero() {
 			ms := max(0, time.Until(next).Milliseconds())
+
 			timeout = uintptr(min(ms+1, 0xfffffffe))
+
 			if !time.Now().Before(next) {
 				continue
 			}
 		}
+
 		_, _, _ = wait.Call(0, 0, timeout, 0x4ff, 4)
 	}
 
@@ -138,9 +154,11 @@ func (w *Window) Pump() int {
 	if !w.thread.current() || w.freed {
 		return 0
 	}
+
 	if w.running {
 		return len(w.thread.windows)
 	}
+
 	w.process(time.Now())
 
 	return len(w.thread.windows)
@@ -160,13 +178,17 @@ func (w *Window) process(end time.Time) time.Time {
 		if ok == 0 {
 			break
 		}
+
 		if msg.id == 0x12 {
 			w.Quit()
 
 			break
 		}
+
 		translated, _, _ := translate.Call(uintptr(unsafe.Pointer(&msg)))
+
 		_, _, _ = dispatch.Call(uintptr(unsafe.Pointer(&msg)))
+
 		if translated != 0 && msg.id == 0x100 && w.thread.windows[msg.hwnd] != nil && !dispatchCharacters(msg.hwnd) {
 			w.Quit()
 
@@ -190,34 +212,43 @@ func dispatchCharacters(hwnd uintptr) bool {
 		if ok == 0 {
 			return true
 		}
+
 		if ch.id == 0x12 {
 			return false
 		}
+
 		_, _, _ = dispatch.Call(uintptr(unsafe.Pointer(&ch)))
 	}
 }
 
 func (w *Window) tick(end time.Time) time.Time {
 	now := time.Now()
+
 	var due []*timer
+
 	w.mu.Lock()
+
 	keep := w.timers[:0]
 
 	for _, t := range w.timers {
 		if t.stopped.Load() {
 			continue
 		}
+
 		if !t.due.After(now) {
 			due = append(due, t)
 
 			continue
 		}
+
 		keep = append(keep, t)
 		if end.IsZero() || t.due.Before(end) {
 			end = t.due
 		}
 	}
+
 	clear(w.timers[len(keep):])
+
 	w.timers = keep
 	w.mu.Unlock()
 
@@ -230,6 +261,7 @@ func (w *Window) tick(end time.Time) time.Time {
 	if !w.IsOpen() || w.minimized || !w.pending.Load() {
 		return end
 	}
+
 	if w.paced.Load() && w.syncFrame.Load() && now.Before(w.next) {
 		if end.IsZero() || w.next.Before(end) {
 			return w.next
@@ -252,6 +284,7 @@ func windowProc(hwnd, id, wp, lp uintptr) uintptr {
 			}
 		}
 	}
+
 	result, _, _ := defaultProc.Call(hwnd, id, wp, lp)
 
 	return result
@@ -270,49 +303,46 @@ func (w *Window) message(id, wp, lp uintptr) (uintptr, bool) {
 	switch id {
 	case 0x02: // WM_DESTROY
 		w.destroyed()
+
 	case 0x05: // WM_SIZE
 		w.minimized = wp == 1
 		if !w.minimized {
 			w.syncSize()
+
 			_, _, _ = invalidate.Call(w.hwnd, 0, 0)
 		}
 	case 7, 8:
 		if id == 8 {
 			w.ctx.KeyHeld = ""
 			clear(w.keys)
+
 			w.surrogate = 0
 			w.ctx.Cancel(0)
 		}
+
 		if w.cb.OnFocus != nil {
 			w.cb.OnFocus(w.cb.Data, w, id == 7)
 		}
+
 	case 0x0f: // WM_PAINT
 		accelerated := w.backend != nil
 		w.frameResult(accelerated, w.paint())
+
 	case 0x10: // WM_CLOSE
 		if w.cb.OnClose == nil || w.cb.OnClose(w.cb.Data, w) {
 			w.Close()
 		}
+
 	case 0x20: // WM_SETCURSOR
 		if uint16(lp) != 1 {
 			return 0, false
 		}
+
 		w.applyCursor()
 
 		return 1, true
 	case 0x2e0: // WM_DPICHANGED
-		var r rect
-		_, _, _ = copyMemory.Call(uintptr(unsafe.Pointer(&r)), lp, unsafe.Sizeof(r))
-		w.syncDPI()
-		_, _, _ = setWindowPos.Call(
-			w.hwnd,
-			0,
-			uintptr(r.left),
-			uintptr(r.top),
-			uintptr(r.right-r.left),
-			uintptr(r.bottom-r.top),
-			0x14,
-		)
+		w.dpiChanged(lp)
 	default:
 		return 0, w.input(id, wp, lp)
 	}
@@ -320,11 +350,30 @@ func (w *Window) message(id, wp, lp uintptr) (uintptr, bool) {
 	return 0, true
 }
 
+func (w *Window) dpiChanged(lp uintptr) {
+	var r rect
+
+	_, _, _ = copyMemory.Call(uintptr(unsafe.Pointer(&r)), lp, unsafe.Sizeof(r))
+
+	w.syncDPI()
+
+	_, _, _ = setWindowPos.Call(
+		w.hwnd,
+		0,
+		uintptr(r.left),
+		uintptr(r.top),
+		uintptr(r.right-r.left),
+		uintptr(r.bottom-r.top),
+		0x14,
+	)
+}
+
 func (w *Window) destroyed() {
 	w.open.Store(false)
 	w.detachGPU()
 	delete(w.thread.windows, w.hwnd)
 	w.mu.Lock()
+
 	w.timers = nil
 	w.mu.Unlock()
 }

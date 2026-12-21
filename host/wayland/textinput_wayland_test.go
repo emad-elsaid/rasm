@@ -56,6 +56,7 @@ func TestImeProtocol_PreeditString(t *testing.T) {
 	t.Run("ImeProtocolPreeditUpdates", func(t *testing.T) {
 		p := &imeProtocol{}
 		r := &imeRecorder{}
+
 		p.preeditString("にほ", 6, 6)
 		require.Empty(t, r.calls, "events wait for done")
 		p.apply(r)
@@ -77,6 +78,7 @@ func TestImeProtocol_PreeditString(t *testing.T) {
 	t.Run("ImeProtocolClauseIsTheHighlight", func(t *testing.T) {
 		p := &imeProtocol{}
 		r := &imeRecorder{}
+
 		p.preeditString("かな", 0, 6) // cursor_begin != cursor_end: the clause
 		p.apply(r)
 		require.Equal(t, rasm.ImeEvent{Composite: "かな", CursorPos: 6, SelStart: 0, SelEnd: 6}, r.calls[1].ev)
@@ -87,6 +89,7 @@ func TestImeProtocol_Apply(t *testing.T) {
 	t.Run("ImeProtocolCommitThenNewPreedit", func(t *testing.T) {
 		p := &imeProtocol{}
 		r := &imeRecorder{}
+
 		p.preeditString("a", 1, 1)
 		p.apply(r)
 
@@ -102,6 +105,7 @@ func TestImeProtocol_Apply(t *testing.T) {
 	t.Run("ImeProtocolDeleteBeforeCommit", func(t *testing.T) {
 		p := &imeProtocol{}
 		r := &imeRecorder{}
+
 		p.deleteSurrounding(2, 1)
 		p.commitString("x")
 		p.apply(r)
@@ -115,6 +119,7 @@ func TestImeProtocol_Apply(t *testing.T) {
 func TestImeProtocol_Cancel(t *testing.T) {
 	p := &imeProtocol{}
 	r := &imeRecorder{}
+
 	p.preeditString("a", 1, 1)
 	p.apply(r)
 	p.preeditString("b", 1, 1)
@@ -175,13 +180,17 @@ func (f *fakeImeRequests) SetCursorRectangle(x, y, w, h int32) error {
 
 func imeTestWindow(t *testing.T, content string) (*Window, *text.Text) {
 	t.Helper()
+
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := rasm.NewContext(root)
+
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
 
 	n := text.New("", "", text.Opt{})
+
 	n.Text = content
 	root.Add(n)
+
 	n.X, n.Y, n.W, n.H = 0, 0, 200, 20
 
 	ctx.Configure(200, 100)
@@ -195,6 +204,7 @@ func TestTextInputDriver_Sync(t *testing.T) {
 	req := &fakeImeRequests{}
 	d := &textInputDriver{ti: req, active: true, win: win}
 	win.ctx.FocusNode(n)
+
 	n.Edit.Anchor = -1
 	n.Edit.Caret = n.Edit.Len
 
@@ -205,6 +215,7 @@ func TestTextInputDriver_Sync(t *testing.T) {
 	require.Len(t, req.kind, 4, "an unchanged field sends nothing")
 
 	other := text.New("", "", text.Opt{})
+
 	other.Text = "x"
 	win.ctx.Root.Add(other)
 	win.ctx.Configure(200, 100)
@@ -225,7 +236,9 @@ func TestTextInputDriver_KeyboardFocus(t *testing.T) {
 	req := &fakeImeRequests{}
 	d := &textInputDriver{ti: req, active: true, win: win, enabled: true}
 	win.ctx.FocusNode(n)
+
 	d.proto.composing = true
+
 	win.ctx.ImeEvent(rasm.ImeCompositionStart, nil)
 	win.ctx.ImeEvent(rasm.ImeComposition, &rasm.ImeEvent{Composite: "あ", CursorPos: 3, SelStart: -1, SelEnd: -1})
 
@@ -241,6 +254,7 @@ func TestTextInputDriver_KeyboardFocus(t *testing.T) {
 func TestContextImeApplier_Update(t *testing.T) {
 	win, n := imeTestWindow(t, "ab")
 	win.ctx.FocusNode(n)
+
 	n.Edit.Anchor = -1
 	n.Edit.Caret = n.Edit.Len
 
@@ -299,9 +313,13 @@ func TestTextInputProxy_Dispatch(t *testing.T) {
 	h := &hostState{syncMode: true}
 	win := &Window{ctx: rasm.NewContext(column.New(column.Opt{})), open: true, surface: &wl.Surface{}}
 	win.surface.SetID(5)
+
 	h.windows = []*Window{win}
+
 	d := &textInputDriver{ti: &textInputProxy{h: h}}
+
 	h.textInput = d
+
 	tp := &textInputProxy{h: h}
 
 	require.NotPanics(t, func() { tp.Dispatch(0, -1, u32(999)) })

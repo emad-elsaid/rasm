@@ -12,11 +12,14 @@ import (
 func TestDial_Drag(t *testing.T) {
 	t.Run("release completes the drag", func(t *testing.T) {
 		var changes []float64
+
 		w := New("Pan", -30, Opt{
 			Min: -90, Max: 90, Step: 15, OnChange: func(v float64) { changes = append(changes, v) },
 		})
 		s := coretest.New(w, 160, 180)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Press(80, 20, 0)
 		s.Motion(140, 82, 0)
@@ -28,13 +31,16 @@ func TestDial_Drag(t *testing.T) {
 	})
 	t.Run("snap and cancel", func(t *testing.T) {
 		var changes []float64
+
 		w := New(
 			"Pan",
 			-30,
 			Opt{Min: -90, Max: 90, Step: 15, OnChange: func(v float64) { changes = append(changes, v) }},
 		)
 		s := coretest.New(w, 160, 180)
+
 		defer s.Close()
+
 		before := s.Frame().Pixels()
 		s.Press(80, 20, 0)
 		s.Motion(140, 82, 0)
@@ -46,7 +52,9 @@ func TestDial_Drag(t *testing.T) {
 	t.Run("bottom gap holds the upper stop", func(t *testing.T) {
 		w := New("", 0, Opt{})
 		s := coretest.New(w, 160, 180)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Press(100, 130, 0)
 		s.Motion(70, 130, 0)

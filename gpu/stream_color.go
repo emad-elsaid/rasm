@@ -25,11 +25,13 @@ func (r *Raster) streamGradient(x, y, w, h float32, tl, tr, br, bl [4]float32) {
 	if _, _, _, _, ok := r.clipBox(x, y, x+w, y+h); !ok {
 		return
 	}
+
 	b := r.takeBatch()
 	// Constant opacity makes a one-axis ramp linear even after premultiplication.
 	horizontal := tl == bl && tr == br
 	vertical := tl == tr && bl == br
 	linear := tl[3] == br[3] && (horizontal || vertical)
+
 	if linear && normalizedColor(tl) && normalizedColor(br) {
 		b.tri(vec2{x, y}, vec2{x + w, y}, vec2{x + w, y + h}, tl, tr, br)
 		b.tri(vec2{x, y}, vec2{x + w, y + h}, vec2{x, y + h}, tl, br, bl)
@@ -37,7 +39,9 @@ func (r *Raster) streamGradient(x, y, w, h float32, tl, tr, br, bl [4]float32) {
 
 		return
 	}
+
 	const grid = 8
+
 	at := func(i, j int) vec2 {
 		return vec2{x + w*float32(i)/grid, y + h*float32(j)/grid}
 	}
@@ -56,6 +60,7 @@ func (r *Raster) streamGradient(x, y, w, h float32, tl, tr, br, bl [4]float32) {
 			b.tri(p00, p11, p01, c00, c11, c01)
 		}
 	}
+
 	r.emitBatch(&b)
 }
 
@@ -63,9 +68,11 @@ func (r *Raster) streamHSVCircle(cx, cy, radius, value float32) {
 	if radius <= 0 {
 		return
 	}
+
 	if _, _, _, _, ok := r.clipBox(cx-radius-1, cy-radius-1, cx+radius+1, cy+radius+1); !ok {
 		return
 	}
+
 	n := circleSegs(radius, radius)
 	at := func(px, py float32) [4]float32 {
 		dx, dy := px-cx, py-cy
@@ -75,6 +82,7 @@ func (r *Raster) streamHSVCircle(cx, cy, radius, value float32) {
 	}
 	// Hue stays constant along each radius while saturation varies linearly.
 	const rings = 6
+
 	prev := ellipsePath(cx, cy, 0, 0, n)
 	b := r.takeBatch()
 
@@ -89,7 +97,9 @@ func (r *Raster) streamHSVCircle(cx, cy, radius, value float32) {
 			b.tri(prev[i], prev[j], path[j], c00, c10, c11)
 			b.tri(prev[i], path[j], path[i], c00, c11, c01)
 		}
+
 		prev = path
 	}
+
 	r.emitBatch(&b)
 }

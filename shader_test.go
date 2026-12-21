@@ -13,12 +13,16 @@ func TestRenderer_Shader(t *testing.T) {
 	t.Run("ShaderFallback", func(t *testing.T) {
 		r := gpu.NewRaster(6, 5)
 		r.SetAlpha(true)
+
 		rd := NewRenderer()
 		rd.BeginFrame(r, 6, 5)
+
 		defer rd.EndFrame()
+
 		rect := R(1, 1, 4, 3)
 		require.ErrorIs(t, rd.Shader(rect, "", nil), gpu.ErrShaderUnavailable)
 		rd.ClipPush(2, 1, 2, 2)
+
 		err := rd.Shader(rect, "", nil, func(dst []byte, w, h int) {
 			require.Equal(t, 4, w)
 			require.Equal(t, 3, h)
@@ -32,6 +36,7 @@ func TestRenderer_Shader(t *testing.T) {
 		})
 		require.NoError(t, err)
 		rd.ClipPop()
+
 		px := r.Pixels()
 
 		require.Zero(t, px[6+1])
@@ -45,6 +50,7 @@ func TestRenderer_Shader(t *testing.T) {
 		commands := gpu.NewCommandBuffer()
 		r.AttachSink(commands)
 		r.SetAlpha(true)
+
 		rd := NewRenderer()
 		rd.BeginFrame(r, 2, 1)
 
@@ -53,8 +59,10 @@ func TestRenderer_Shader(t *testing.T) {
 				dst[x], dst[3] = 255, 255
 			}))
 		}
+
 		rd.EndFrame()
 		r.DetachSink()
+
 		replay := gpu.NewRaster(2, 1)
 		require.NoError(t, commands.Replay(gpu.NewSoftwareBackend(replay)))
 		require.Equal(t, []uint32{0xffff0000, 0xff00ff00}, replay.Pixels())

@@ -20,10 +20,13 @@ type testRow struct {
 
 func (r *testRow) Measure(*rasm.Renderer) (int, int) {
 	*r.measures++
+
 	h := r.height
+
 	if h == 0 {
 		h = int(rasm.FontSizePoints())
 	}
+
 	if r.W < 100 {
 		h *= 2
 	}
@@ -47,8 +50,11 @@ func TestVirtualList_Arrange(t *testing.T) {
 			return disclosure.New("Heading", disclosure.Opt{Collapsed: true}, label.New("Details", label.Opt{}))
 		}, Opt{Height: 100})
 		s := coretest.New(v, 200, 100)
+
 		defer s.Close()
+
 		s.Frame()
+
 		first := v.Child(0).(*disclosure.Disclosure)
 		closed := first.H
 		s.Click(first.X+5, first.Y+5, 0)
@@ -61,12 +67,16 @@ func TestVirtualList_Arrange(t *testing.T) {
 
 	t.Run("font size invalidates mounted and offscreen heights", func(t *testing.T) {
 		defer rasm.SetFontSize(rasm.FontSizePoints())
+
 		rasm.SetFontSize(10)
+
 		v := New(100, rows(func(int) int {
 			return 0
 		}, new(int)), Opt{Height: 100})
 		s := coretest.New(v, 200, 100)
+
 		defer s.Close()
+
 		s.Frame()
 		require.Len(t, v.Kids, 10)
 		v.ScrollToItem(50)
@@ -91,14 +101,18 @@ func TestVirtualList_Arrange(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var measured int
+
 			v := New(1_000_000, rows(func(i int) int {
 				return 20 + i%2*10
 			}, &measured), Opt{Height: 100, Estimate: tc.estimate})
 			s := coretest.New(v, 200, 100)
+
 			defer s.Close()
+
 			s.Frame()
 			require.Len(t, v.Kids, 4)
 			require.Equal(t, 4, measured)
+
 			second := v.Kids[1]
 			require.Same(t, second, rasm.Hit(v, v.X+5, v.Y+21))
 			require.Same(t, &v.Base, rasm.Hit(v, v.X+v.W-1, v.Y+5))
@@ -128,7 +142,9 @@ func TestVirtualList_Prepend(t *testing.T) {
 		return 50
 	}, new(int)), Opt{Height: 100, Estimate: 20})
 	s := coretest.New(v, 200, 100)
+
 	defer s.Close()
+
 	v.ScrollToItem(12)
 	s.Frame()
 	s.ScrollPx(v.X+5, v.Y+5, 0, -13, 0)
@@ -150,7 +166,9 @@ func TestVirtualList_Refresh(t *testing.T) {
 			return 150
 		}, new(int)), Opt{Height: 100, Estimate: 25, FollowEnd: true})
 		s := coretest.New(v, 200, 100)
+
 		defer s.Close()
+
 		s.Frame()
 		require.Equal(t, 525, v.ScrollPos())
 		v.Refresh(19)
@@ -170,10 +188,14 @@ func TestVirtualList_Refresh(t *testing.T) {
 		return 25
 	}, new(int)), Opt{Height: 100, Estimate: 25, FollowEnd: true})
 	s := coretest.New(v, 200, 100)
+
 	defer s.Close()
+
 	s.Frame()
 	require.Equal(t, 16, v.Child(0).(*testRow).index)
+
 	last = 150
+
 	v.Refresh(19)
 	s.Frame()
 	require.Len(t, v.Kids, 1)
@@ -181,7 +203,9 @@ func TestVirtualList_Refresh(t *testing.T) {
 
 	s.ScrollPx(v.X+5, v.Y+5, 0, 32, 0)
 	s.Frame()
+
 	last = 190
+
 	v.Refresh(19)
 	v.SetCount(21)
 	s.Frame()
@@ -206,10 +230,14 @@ func TestVirtualList_SetCount(t *testing.T) {
 			return height
 		}, new(int)), Opt{Height: 100})
 		s := coretest.New(v, 200, 100)
+
 		defer s.Close()
+
 		s.Frame()
 		v.SetCount(0)
+
 		height = 50
+
 		v.SetCount(10)
 		s.Frame()
 		require.Len(t, v.Kids, 2)
@@ -220,7 +248,9 @@ func TestVirtualList_SetCount(t *testing.T) {
 			return 150
 		}, new(int)), Opt{Height: 100, Estimate: 25, FollowEnd: true})
 		s := coretest.New(v, 200, 100)
+
 		defer s.Close()
+
 		s.Frame()
 		s.ScrollPx(v.X+5, v.Y+5, 0, 10, 0)
 		v.Refresh(19)

@@ -32,8 +32,10 @@ func (w *Eyedropper) Press(e *rasm.InputEvent) int {
 	if ctx == nil {
 		return 1
 	}
+
 	px, ok := ctx.RD.Sample(e.X, e.Y)
 	ctx.EndModal()
+
 	if ok && w.pick != nil {
 		w.pick([3]float32{float32(px>>16&255) / 255, float32(px>>8&255) / 255, float32(px&255) / 255})
 	}

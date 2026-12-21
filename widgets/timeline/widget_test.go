@@ -17,29 +17,38 @@ import (
 func TestNew(t *testing.T) {
 	t.Run("fractional grid includes the first tick and excludes the end", func(t *testing.T) {
 		var ticks []string
+
 		w := timeline.New(timeline.Opt{Step: 0.01, Format: func(at float64) string {
 			text := fmt.Sprintf("%.2f", at)
+
 			ticks = append(ticks, text)
 
 			return text
 		}})
 		w.SetView(0.07, 0.11)
+
 		ctx := coretest.Bind(w)
+
 		defer ctx.Free()
+
 		_, drawErr := ctx.Render(gpu.NewRaster(401, 80), 401, 80, true)
 		require.NoError(t, drawErr)
 		require.Equal(t, []string{"0.07", "0.08", "0.09", "0.10"}, ticks)
 	})
 	t.Run("scrubbing to a frame keeps the playhead on its ruler line", func(t *testing.T) {
 		var seek float64
+
 		w := timeline.New(timeline.Opt{
 			Step:   1,
 			Format: func(at float64) string { return fmt.Sprintf("%.0f f", at) },
 			OnSeek: func(at float64) { seek = at },
 		})
 		w.SetView(0, 35)
+
 		ctx := coretest.Bind(w)
+
 		defer ctx.Free()
+
 		dst := gpu.NewRaster(401, 80)
 		_, drawErr := ctx.Render(dst, 401, 80, true)
 		require.NoError(t, drawErr)
@@ -50,6 +59,7 @@ func TestNew(t *testing.T) {
 			require.NotEqual(t, row[x-1], line)
 			ctx.Press(x, 5, 0)
 			ctx.Release(x, 5, 0)
+
 			_, drawErr := ctx.Render(dst, 401, 80, false)
 			require.NoError(t, drawErr)
 			require.Equal(t, float64(9*(j+1)), seek)
@@ -60,8 +70,11 @@ func TestNew(t *testing.T) {
 	t.Run("touching decimal endpoints are not overlaps", func(t *testing.T) {
 		w := timeline.New(timeline.Opt{Editable: true, NoOverlap: true, Step: 0.1})
 		w.SetEvents([]timeline.Event{{Duration: 0.2}, {Start: 0.3, Duration: 0.2}})
+
 		ctx := coretest.Bind(w)
+
 		defer ctx.Free()
+
 		_, drawErr := ctx.Render(gpu.NewRaster(401, 80), 401, 80, true)
 		require.NoError(t, drawErr)
 		ctx.Press(40, 50, 0)
@@ -70,6 +83,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 0.1, w.Events()[0].Start)
 		w.SetView(0, 2)
 		w.SetEvents([]timeline.Event{{Start: 1.2, Duration: 0.2}, {Start: 0.3, Duration: 0.2}})
+
 		_, drawErr = ctx.Render(gpu.NewRaster(401, 80), 401, 80, true)
 
 		require.NoError(t, drawErr)
@@ -82,8 +96,11 @@ func TestNew(t *testing.T) {
 		w := timeline.New(timeline.Opt{Editable: true, Step: 1})
 		w.SetView(0, 100)
 		w.SetEvents([]timeline.Event{{Start: 10, Duration: 20}})
+
 		ctx := coretest.Bind(w)
+
 		defer ctx.Free()
+
 		_, drawErr := ctx.Render(gpu.NewRaster(401, 80), 401, 80, true)
 		require.NoError(t, drawErr)
 		ctx.Press(80, 50, 0)
@@ -97,8 +114,11 @@ func TestNew(t *testing.T) {
 		w := timeline.New(timeline.Opt{Editable: true, Step: 1})
 		w.SetView(20, 120)
 		w.SetEvents([]timeline.Event{{Start: 10, Duration: 50}})
+
 		ctx := coretest.Bind(w)
+
 		defer ctx.Free()
+
 		_, drawErr := ctx.Render(gpu.NewRaster(401, 80), 401, 80, true)
 		require.NoError(t, drawErr)
 		ctx.Press(80, 50, 0)
@@ -109,13 +129,17 @@ func TestNew(t *testing.T) {
 	})
 	t.Run("move selected events between tracks and snap as a group", func(t *testing.T) {
 		var saved []timeline.Event
+
 		w := timeline.New(
 			timeline.Opt{Rows: 2, Editable: true, Step: 1, OnEdit: func(es []timeline.Event) { saved = es }},
 		)
 		w.SetView(0, 100)
 		w.SetEvents([]timeline.Event{{Start: 10, Duration: 20}, {Start: 40}})
+
 		ctx := coretest.Bind(w)
+
 		defer ctx.Free()
+
 		_, drawErr := ctx.Render(gpu.NewRaster(401, 120), 401, 120, true)
 		require.NoError(t, drawErr)
 		ctx.Press(80, 45, 0)
@@ -138,10 +162,14 @@ func TestNew(t *testing.T) {
 		)
 		w.SetView(0, 100)
 		w.SetEvents([]timeline.Event{{Start: 10, Duration: 20}, {Start: 40, Duration: 20}})
+
 		ctx := coretest.Bind(w)
+
 		defer ctx.Free()
+
 		_, drawErr := ctx.Render(gpu.NewRaster(401, 80), 401, 80, true)
 		require.NoError(t, drawErr)
+
 		drag := func(x, to int) {
 			ctx.Press(x, 50, 0)
 			ctx.Motion(to, 50, 0)
@@ -155,10 +183,14 @@ func TestNew(t *testing.T) {
 	})
 	t.Run("reverse time range", func(t *testing.T) {
 		var start, end float64
+
 		w := timeline.New(timeline.Opt{Step: 1, OnRange: func(a, b float64) { start, end = a, b }})
 		w.SetView(0, 100)
+
 		ctx := coretest.Bind(w)
+
 		defer ctx.Free()
+
 		_, drawErr := ctx.Render(gpu.NewRaster(401, 80), 401, 80, true)
 		require.NoError(t, drawErr)
 		ctx.Press(320, 5, rasm.Shift)
@@ -173,15 +205,21 @@ func TestNew(t *testing.T) {
 			timeline.Opt{Rows: 2, Tracks: []timeline.Track{{Label: "Video", Height: 2}, {Label: "Audio"}}},
 		)
 		w.SetEvents([]timeline.Event{{Duration: 1, Child: a}, {Duration: 1, Track: 1, Child: b}})
+
 		ctx := coretest.Bind(w)
+
 		defer ctx.Free()
+
 		frame := gpu.NewRaster(401, 140)
 		_, drawErr := ctx.Render(frame, 401, 140, true)
 		require.NoError(t, drawErr)
 		require.Positive(t, a.X)
 		require.Equal(t, 2*(b.H+4), a.H+4)
+
 		width := a.W
+
 		w.SetView(0.25, 0.75)
+
 		_, drawErr = ctx.Render(frame, 401, 140, false)
 
 		require.NoError(t, drawErr)
@@ -191,27 +229,38 @@ func TestNew(t *testing.T) {
 	t.Run("horizontal scroll repaints without a full frame", func(t *testing.T) {
 		w := timeline.New(timeline.Opt{})
 		w.SetEvents([]timeline.Event{{Start: 0.5, Duration: 0.1, Color: [4]uint8{200, 20, 20, 255}}})
+
 		ctx := coretest.Bind(w)
+
 		defer ctx.Free()
+
 		frame := gpu.NewRaster(401, 80)
 		_, drawErr := ctx.Render(frame, 401, 80, true)
 		require.NoError(t, drawErr)
+
 		before := frame.Pixels()[50*401+170]
+
 		ctx.ScrollPx(200, 50, 40, 0, 0)
+
 		_, drawErr = ctx.Render(frame, 401, 80, false)
 		require.NoError(t, drawErr)
 		require.NotEqual(t, before, frame.Pixels()[50*401+170])
 	})
 	t.Run("points over intervals and track scrolling", func(t *testing.T) {
 		var picks []int
+
 		w := timeline.New(timeline.Opt{OnSelect: func(i int) { picks = append(picks, i) }})
 		w.SetView(-5, 5)
 		w.SetEvents([]timeline.Event{{Start: -10, Duration: 12}, {Start: 0}, {Start: 0, Track: 1}})
+
 		ctx := coretest.Bind(w)
+
 		defer ctx.Free()
+
 		frame := gpu.NewRaster(401, 80)
 		_, drawErr := ctx.Render(frame, 401, 80, true)
 		require.NoError(t, drawErr)
+
 		click := func(x int) {
 			ctx.Press(x, 50, 0)
 			ctx.Release(x, 50, 0)
@@ -219,6 +268,7 @@ func TestNew(t *testing.T) {
 		click(80)
 		click(200)
 		ctx.Wheel(200, 50, -1, 0)
+
 		_, drawErr = ctx.Render(frame, 401, 80, true)
 		require.NoError(t, drawErr)
 
@@ -228,10 +278,14 @@ func TestNew(t *testing.T) {
 	})
 	t.Run("snap scrub and pointer anchored zoom", func(t *testing.T) {
 		var seeks []float64
+
 		w := timeline.New(timeline.Opt{Step: 1, OnSeek: func(v float64) { seeks = append(seeks, v) }})
 		w.SetView(0, 100)
+
 		ctx := coretest.Bind(w)
+
 		defer ctx.Free()
+
 		_, drawErr := ctx.Render(gpu.NewRaster(401, 80), 401, 80, true)
 		require.NoError(t, drawErr)
 		ctx.Press(101, 5, 0)
@@ -239,20 +293,24 @@ func TestNew(t *testing.T) {
 		ctx.Release(307, 5, 0)
 		require.Equal(t, []float64{25, 75, 77}, seeks)
 		ctx.Wheel(100, 5, 1, rasm.Ctrl)
+
 		a, b := w.View()
 
 		require.Equal(t, 5.0, a)
 		require.Equal(t, 85.0, b)
 		ctx.Wheel(100, 5, -1, rasm.Ctrl)
+
 		a, b = w.View()
 		require.Equal(t, 0.0, a)
 		require.Equal(t, 100.0, b)
 		ctx.Wheel(100, 5, -1, rasm.Shift)
+
 		a, b = w.View()
 
 		require.Equal(t, 10.0, a)
 		require.Equal(t, 110.0, b)
 		ctx.Scroll(100, 5, -1, 0, 0)
+
 		a, b = w.View()
 		require.Equal(t, 0.0, a)
 		require.Equal(t, 100.0, b)
@@ -262,8 +320,11 @@ func TestNew(t *testing.T) {
 		b := button.New("clip", button.Opt{OnClick: func() { clicks++ }})
 		w := timeline.New(timeline.Opt{})
 		w.SetEvents([]timeline.Event{{Start: 0.25, Duration: 0.5, Child: b}})
+
 		ctx := coretest.Bind(w)
+
 		defer ctx.Free()
+
 		frame := gpu.NewRaster(401, 80)
 		_, drawErr := ctx.Render(frame, 401, 80, true)
 		require.NoError(t, drawErr)
@@ -274,11 +335,13 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 1, clicks)
 
 		w.SetView(1, 2)
+
 		_, drawErr = ctx.Render(frame, 401, 80, true)
 		require.NoError(t, drawErr)
 		require.Zero(t, b.W)
 		require.False(t, b.Visible())
 		w.SetView(0, 1)
+
 		_, drawErr = ctx.Render(frame, 401, 80, true)
 		require.NoError(t, drawErr)
 		require.True(t, b.Visible())
@@ -290,12 +353,16 @@ func TestNew(t *testing.T) {
 		b := button.New("clip", button.Opt{})
 		w := timeline.New(timeline.Opt{})
 		w.SetEvents([]timeline.Event{{Duration: 1}, {Duration: 1, Child: b}})
+
 		ctx := coretest.Bind(w)
+
 		defer ctx.Free()
+
 		frame := gpu.NewRaster(401, 80)
 		_, drawErr := ctx.Render(frame, 401, 80, true)
 		require.NoError(t, drawErr)
 		w.Remove(b)
+
 		_, drawErr = ctx.Render(frame, 401, 80, true)
 		require.NoError(t, drawErr)
 		ctx.Press(200, 50, 0)

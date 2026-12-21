@@ -21,10 +21,12 @@ func benchTree() *rasm.Base {
 			l := label.New("", label.Opt{})
 			l.SetText("Label text")
 			row.Add(l)
+
 			btn := button.New("", button.Opt{})
 			btn.SetText("Button")
 			row.Add(btn)
 		}
+
 		root.Add(row)
 	}
 
@@ -35,12 +37,16 @@ func BenchmarkLayout(b *testing.B) {
 	root := benchTree()
 	ctx := rasm.NewContext(root)
 	b.Cleanup(ctx.Free)
+
 	r := gpu.NewRaster(800, 600)
+
 	_, _ = ctx.Render(r, 800, 600, true) // warm the measure cache
+
 	b.ReportAllocs()
 
 	for b.Loop() {
 		rasm.MeasureReset()
+
 		ctx.LayoutDirty = true
 		_, _ = ctx.Render(r, 800, 600, true)
 	}
@@ -50,8 +56,11 @@ func BenchmarkDrawFull(b *testing.B) {
 	root := benchTree()
 	ctx := rasm.NewContext(root)
 	b.Cleanup(ctx.Free)
+
 	r := gpu.NewRaster(800, 600)
+
 	_, _ = ctx.Render(r, 800, 600, true)
+
 	b.ReportAllocs()
 
 	for b.Loop() {
@@ -61,6 +70,7 @@ func BenchmarkDrawFull(b *testing.B) {
 
 func BenchmarkTextWidth(b *testing.B) {
 	rd := rasm.NewRenderer()
+
 	b.ReportAllocs()
 
 	for b.Loop() {
@@ -72,6 +82,7 @@ func BenchmarkTextWidth(b *testing.B) {
 // context is single-goroutine; the contexts are not.
 func BenchmarkParallelDraw(b *testing.B) {
 	const workers = 4
+
 	type rig struct {
 		ctx *rasm.Context
 		r   *gpu.Raster
@@ -81,10 +92,14 @@ func BenchmarkParallelDraw(b *testing.B) {
 	for range workers {
 		ctx := rasm.NewContext(benchTree())
 		b.Cleanup(ctx.Free)
+
 		r := gpu.NewRaster(800, 600)
+
 		_, _ = ctx.Render(r, 800, 600, true)
+
 		pool <- rig{ctx, r}
 	}
+
 	b.ReportAllocs()
 	b.ResetTimer()
 	b.RunParallel(func(pb *testing.PB) {

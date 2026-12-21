@@ -68,7 +68,9 @@ func (b *Backend) newTexture(nearest bool) uint32 {
 	if nearest {
 		filter = glNearest
 	}
+
 	var t uint32
+
 	b.gl.genTextures(1, &t)
 	b.gl.bindTexture(glTexture2D, t)
 	b.gl.texParameteri(glTexture2D, glTextureMinFilter, filter)
@@ -84,6 +86,7 @@ func (b *Backend) uploadError(what string, up func()) error {
 	if err := b.checkGL("before texture upload"); err != nil {
 		return err
 	}
+
 	up()
 
 	return b.checkGL(what)
@@ -118,11 +121,13 @@ func (b *Backend) newUploaded(nearest bool, data []byte, w, h int) (uint32, erro
 func (b *Backend) addTexture(t uint32) int {
 	if n := len(b.freeSlots); n > 0 {
 		s := b.freeSlots[n-1]
+
 		b.freeSlots = b.freeSlots[:n-1]
 		b.textures[s] = t
 
 		return s
 	}
+
 	b.textures = append(b.textures, t)
 
 	return len(b.textures) - 1
@@ -143,6 +148,7 @@ func (b *Backend) deletePending() {
 	for _, s := range b.freeNext {
 		b.textures[s] = 0
 	}
+
 	b.pending = b.pending[:0]
 }
 
@@ -153,17 +159,21 @@ func (b *Backend) drawImage(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32
 	if b.closed {
 		return
 	}
+
 	if !frame.VisibleImage(img, w, h, alpha) {
 		return
 	}
+
 	uv, ok := frame.ImageSourceUV(img.W, img.H, src)
 	if !ok {
 		return // empty or fully clipped source: the CPU path draws nothing
 	}
+
 	slot := b.imageSlot(img, flags)
 	if slot < 0 {
 		return
 	}
+
 	// straight white: the builder premultiplies once, as software does.
 	c := [4]float32{1, 1, 1, alpha}
 	b.batch.TexturedQuad([4]float32{x, y, w, h}, uv, c, slot)
@@ -173,25 +183,31 @@ func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
 	if !frame.TextureFits(img.W, img.H, b.maxTexDim) {
 		return -1
 	}
+
 	volatile := img.Key == 0
 	nearest := flags&gpu.ImageNearest != 0
 	k := imageKey{w: img.W, h: img.H, format: img.Format, nearest: nearest}
+
 	if volatile {
 		k.ptr = frame.PixmapPtr(img)
 	} else {
 		k.key = img.Key
 	}
+
 	if e, ok := b.images.Get(k); ok {
 		return b.cachedImage(e, img, volatile)
 	}
+
 	data := frame.PixmapRGBA(img)
 	if data == nil {
 		return -1
 	}
+
 	tex, err := b.newUploaded(nearest, data, img.W, img.H)
 	if err != nil {
 		return -1
 	}
+
 	e := &imageEntry{tex: tex, slot: b.addTexture(tex), volatile: volatile}
 	if old, ok := b.images.Put(k, e); ok {
 		b.release(old.tex, old.slot)
@@ -206,6 +222,7 @@ func (b *Backend) cachedImage(e *imageEntry, img *gpu.Pixmap, volatile bool) int
 		if data == nil {
 			return -1
 		}
+
 		if err := b.uploadRGBA(e.tex, data, img.W, img.H); err != nil {
 			return -1
 		}
@@ -220,6 +237,7 @@ func (b *Backend) drawMesh(vtx []gpu.MeshVertex, idx []uint32, tex int, flags in
 	if b.closed || b.frameError() != nil || len(vtx) == 0 || len(idx) < 3 {
 		return
 	}
+
 	slot := frame.BlankTexture
 	if tex != 0 {
 		slot = b.meshSlot(tex, flags)
@@ -227,6 +245,7 @@ func (b *Backend) drawMesh(vtx []gpu.MeshVertex, idx []uint32, tex int, flags in
 			return
 		}
 	}
+
 	b.batch.Mesh(vtx, idx, slot, ox, oy)
 }
 
@@ -237,17 +256,21 @@ func (b *Backend) meshSlot(id, flags int) int {
 
 		return -1
 	}
+
 	nearest := flags&gpu.MeshNearest != 0
 	k := meshKey{id: id, nearest: nearest}
+
 	if e, ok := b.meshes.Get(k); ok && e.gen == gen {
 		return e.slot
 	}
+
 	tex, err := b.newUploaded(nearest, frame.PremultiplyRGBA(data), w, h)
 	if err != nil {
 		b.drawErr = err
 
 		return -1
 	}
+
 	e := &meshEntry{tex: tex, slot: b.addTexture(tex), gen: gen}
 	if old, ok := b.meshes.Put(k, e); ok {
 		b.release(old.tex, old.slot)
@@ -263,12 +286,15 @@ func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]floa
 	if b.closed || text == "" {
 		return
 	}
+
 	if !(rgba[3] > 0) || !(size > 0) || !b.textAvail {
 		return
 	}
+
 	if b.drawGlyphs(x, y, text, size, rgba) {
 		return
 	}
+
 	k := textKey{
 		gen:    gpu.TextGeneration(),
 		family: b.batch.FontFamily(),
@@ -277,12 +303,14 @@ func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]floa
 		text:   text,
 	}
 	e, _ := b.texts.Get(k)
+
 	if e == nil {
 		e = b.makeText(k)
 		if e == nil {
 			return
 		}
 	}
+
 	// snap like the software pen so nearest sampling maps texels 1:1.
 	qx := float32(math.Floor(float64(x)+0.5)) - float32(e.ox)
 	qy := float32(math.Floor(float64(y)+0.5)) - float32(e.oy)
@@ -294,6 +322,7 @@ func (b *Backend) drawGlyphs(x, y float32, text string, size float32, rgba [4]fl
 	if b.atlas == nil {
 		return false
 	}
+
 	if b.atlas.Stale() {
 		b.resetAtlas()
 	}
@@ -305,12 +334,14 @@ func (b *Backend) ensureAtlasPage(i int, p *frame.AtlasPage) int {
 	for len(b.atlasPages) <= i {
 		b.atlasPages = append(b.atlasPages, atlasPage{})
 	}
+
 	e := &b.atlasPages[i]
 	if e.tex == 0 {
 		tex, err := b.newUploaded(true, p.Pix, p.W, p.H)
 		if err != nil {
 			return -1
 		}
+
 		e.tex = tex
 		e.slot = b.addTexture(tex)
 		e.gen = p.Gen
@@ -318,12 +349,14 @@ func (b *Backend) ensureAtlasPage(i int, p *frame.AtlasPage) int {
 
 		return e.slot
 	}
+
 	if e.gen != p.Gen {
 		if x, y, w, h, ok := p.DirtyRect(); ok {
 			if b.uploadSubRGBA(e.tex, x, y, w, h, p.Pix, p.W*4) != nil {
 				return -1
 			}
 		}
+
 		e.gen = p.Gen
 		p.ClearDirty()
 	}
@@ -356,6 +389,7 @@ func (b *Backend) resetAtlas() {
 			b.release(e.tex, e.slot)
 		}
 	}
+
 	b.atlasPages = nil
 	b.atlas.Reset()
 }
@@ -364,13 +398,16 @@ func (b *Backend) resetAtlas() {
 func (b *Backend) makeText(k textKey) *textEntry {
 	run, _ := gpu.PrepareText(k.family, k.flags, k.size, k.text)
 	_, w, h, ox, oy, ok := run.Mask()
+
 	if !ok || !frame.TextureFits(w, h, b.maxTexDim) {
 		return nil
 	}
+
 	tex, err := b.newUploaded(true, frame.TextRGBA(run), w, h)
 	if err != nil {
 		return nil
 	}
+
 	e := &textEntry{tex: tex, slot: b.addTexture(tex), w: w, h: h, ox: ox, oy: oy}
 	if old, ok := b.texts.Put(k, e); ok {
 		b.release(old.tex, old.slot)

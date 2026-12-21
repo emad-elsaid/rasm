@@ -11,9 +11,11 @@ import (
 func taChanged(rd *rasm.Renderer, n *Textarea) {
 	taReindex(rd, n)
 	n.Invalidate()
+
 	if n.OnChange != nil {
 		n.OnChange()
 	}
+
 	t := taSync(rd, n)
 	rasm.Emit(n, rasm.EvChange, nil, float64(t.caret), 0)
 }
@@ -21,6 +23,7 @@ func taChanged(rd *rasm.Renderer, n *Textarea) {
 // taInsertRaw keeps spans attached to their text.
 func taInsertRaw(t *textareaData, off int, s string) {
 	n := len(s)
+
 	off = rasm.ClampI(off, 0, t.len)
 	t.text = t.text[:off] + s + t.text[off:]
 
@@ -29,6 +32,7 @@ func taInsertRaw(t *textareaData, off int, s string) {
 		if t.spans[i].Start >= off {
 			t.spans[i].Start += n
 		}
+
 		if t.spans[i].End > off {
 			t.spans[i].End += n
 		}
@@ -48,6 +52,7 @@ func taDeleteRaw(t *textareaData, a, b int) {
 		} else {
 			s.Start = min(s.Start, a)
 		}
+
 		if s.End >= b {
 			s.End -= b - a
 		} else {
@@ -60,11 +65,14 @@ func taDeleteRaw(t *textareaData, a, b int) {
 func Insert(n *Textarea, off int, text string) {
 	rd := rasm.RendererOf(n)
 	t := taSync(rd, n)
+
 	off = rasm.ClampI(off, 0, t.len)
 	taInsertRaw(t, off, text)
+
 	if t.caret >= off {
 		t.caret += len(text)
 	}
+
 	t.anchor = -1
 
 	taReindex(rd, n)
@@ -75,12 +83,15 @@ func Insert(n *Textarea, off int, text string) {
 func Delete(n *Textarea, a, b int) {
 	rd := rasm.RendererOf(n)
 	t := taSync(rd, n)
+
 	a = rasm.ClampI(a, 0, t.len)
 	b = rasm.ClampI(b, a, t.len) // a reversed range deletes nothing
 	taDeleteRaw(t, a, b)
+
 	if t.caret > a {
 		t.caret = max(a, t.caret-(b-a))
 	}
+
 	t.anchor = -1
 
 	taReindex(rd, n)
@@ -96,12 +107,15 @@ func DeleteSurrounding(n *Textarea, before, after int) bool {
 func (w *Textarea) DeleteSurrounding(before, after int) bool {
 	t := taSync(rasm.RendererOf(w), w)
 	ctx := w.Ctx()
+
 	if ctx == nil {
 		return false
 	}
+
 	a, b := taRuneWindow(t.text, t.caret, before, after)
 	nb := utf8.RuneCountInString(t.text[a:t.caret])
 	na := utf8.RuneCountInString(t.text[t.caret:b])
+
 	t.anchor = -1 // surrounding deletion ignores the selection
 
 	for range nb {
@@ -139,8 +153,10 @@ func Caret(n *Textarea) int {
 // SetCaret moves the caret to a byte offset.
 func SetCaret(n *Textarea, off int) {
 	t := taSync(rasm.RendererOf(n), n)
+
 	t.caret = rasm.ClampI(off, 0, t.len)
 	t.anchor = -1
+
 	n.Invalidate()
 }
 
@@ -178,6 +194,7 @@ func (w *Textarea) selection() (start, end int, ok bool) {
 	if t.anchor < 0 || t.anchor == t.caret {
 		return 0, 0, false
 	}
+
 	start, end = t.anchor, t.caret
 	if start > end {
 		start, end = end, start
@@ -189,15 +206,19 @@ func (w *Textarea) selection() (start, end int, ok bool) {
 // SetSelection selects text between two byte offsets.
 func SetSelection(n *Textarea, a, b int) {
 	t := taSync(rasm.RendererOf(n), n)
+
 	t.anchor = rasm.ClampI(a, 0, t.len)
 	t.caret = rasm.ClampI(b, 0, t.len)
+
 	n.Invalidate()
 }
 
 // SetSpans replaces the styling for byte ranges in the text.
 func SetSpans(n *Textarea, spans []TextSpan) {
 	t := taSync(rasm.RendererOf(n), n)
+
 	t.spans = append([]TextSpan(nil), spans...)
+
 	n.Invalidate()
 }
 
@@ -210,11 +231,13 @@ func (w *Textarea) see(off int) {
 	t := taSync(rasm.RendererOf(w), w)
 	line := taLineOf(t, rasm.ClampI(off, 0, t.len))
 	vis := visibleLines(w)
+
 	if line < t.scroll {
 		t.scroll = line
 	} else if line >= t.scroll+vis {
 		t.scroll = line - vis + 1
 	}
+
 	w.Invalidate()
 }
 
@@ -229,8 +252,10 @@ func (w *Textarea) replaceText(s string) {
 	rd := rasm.RendererOf(w)
 	t := taSync(rd, w)
 	taDeleteRaw(t, 0, t.len)
+
 	t.spans = nil
 	taInsertRaw(t, 0, s)
+
 	t.caret = min(t.caret, t.len)
 	t.anchor = -1
 
@@ -251,6 +276,7 @@ func taMove(t *textareaData, to int, extend bool) {
 	} else {
 		t.anchor = -1
 	}
+
 	t.caret = rasm.ClampI(to, 0, t.len)
 }
 
@@ -259,9 +285,12 @@ func taDeleteSelection(rd *rasm.Renderer, n *Textarea) bool {
 	if !ok {
 		return false
 	}
+
 	rasm.RecordUndo(n, rasm.UndoText)
+
 	t := taSync(rd, n)
 	taDeleteRaw(t, a, b)
+
 	t.caret = a
 	t.anchor = -1
 

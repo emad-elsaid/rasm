@@ -42,6 +42,7 @@ func (area *areaGeometry) geometryWidth() int {
 
 func (screen *Screen) addVertex(x, y int) *scrVert {
 	sv := newScrVert(x, y)
+
 	screen.verts = append(screen.verts, sv)
 
 	return sv
@@ -55,7 +56,9 @@ func sortScrVert(v1, v2 **scrVert) {
 
 func (screen *Screen) addEdge(v1, v2 *scrVert) {
 	sortScrVert(&v1, &v2)
+
 	se := &scrEdge{v1: v1, v2: v2}
+
 	screen.edges = append(screen.edges, se)
 }
 
@@ -107,12 +110,14 @@ func (screen *Screen) verticesScalePass(screenRect *rasm.Rect) bool {
 		hi[0] = max(hi[0], float32(sv.x))
 		hi[1] = max(hi[1], float32(sv.y))
 	}
+
 	screenSizeXPrev := int(hi[0]-lo[0]) + 1
 	screenSizeYPrev := int(hi[1]-lo[1]) + 1
 
 	if screenSizeXPrev == screenSizeX && screenSizeYPrev == screenSizeY {
 		return false
 	}
+
 	facx := float32(screenSizeX-1) / float32(screenSizeXPrev-1)
 	facy := float32(screenSizeY-1) / float32(screenSizeYPrev-1)
 
@@ -141,14 +146,18 @@ func (screen *Screen) enforceAreaHeights(screenRect *rasm.Rect) bool {
 		} else if area.v4.y <= screenRect.Ymin+1 {
 			amin = screenHeadersize(rasm.RendererOf(screen)) + borderWidth + 1
 		}
+
 		if area.geometryHeight() >= amin {
 			continue
 		}
+
 		se := screen.findEdge(area.v4, area.v1)
 		if se == nil || area.v1 == area.v2 {
 			continue
 		}
+
 		yval := area.v2.y - amin
+
 		screen.selectConnectedEdge(se)
 
 		for _, sv := range screen.verts {
@@ -168,6 +177,7 @@ func (screen *Screen) scaleVertices(screenRect *rasm.Rect) {
 	for {
 		needsAnotherPass := screen.verticesScalePass(screenRect)
 		maxPassesLeft--
+
 		if !needsAnotherPass || maxPassesLeft <= 0 {
 			break
 		}
@@ -193,9 +203,11 @@ func (screen *Screen) splitPoint(area *areaGeometry, windowRect *rasm.Rect, dirA
 	if dirAxis == AxisH {
 		y := area.v1.y + rasm.IRound(fac*float32(curAreaHeight))
 		areaMin := areaMinYs
+
 		if area.v1.y > windowRect.Ymin {
 			areaMin += int(rasm.RendererOf(screen).Px())
 		}
+
 		if area.v2.y < windowRect.Ymax-1 {
 			areaMin += int(rasm.RendererOf(screen).Px())
 		}
@@ -205,9 +217,11 @@ func (screen *Screen) splitPoint(area *areaGeometry, windowRect *rasm.Rect, dirA
 
 	x := area.v1.x + rasm.IRound(fac*float32(curAreaWidth))
 	areaMin := areaMinXs
+
 	if area.v1.x > windowRect.Xmin {
 		areaMin += int(rasm.RendererOf(screen).Px())
 	}
+
 	if area.v4.x < windowRect.Xmax-1 {
 		areaMin += int(rasm.RendererOf(screen).Px())
 	}
@@ -219,6 +233,7 @@ func clampSplitPoint(value, start, end, minimum int) int {
 	if value-start < minimum {
 		return start + minimum
 	}
+
 	if end-value < minimum {
 		return end - minimum
 	}
@@ -237,7 +252,9 @@ func (screen *Screen) selectConnectedEdge(edge *scrEdge) {
 	if edge.v1.x == edge.v2.x {
 		dirAxis = AxisV
 	}
+
 	screen.vertsFlagClear()
+
 	edge.v1.flag = true
 	edge.v2.flag = true
 
@@ -250,9 +267,11 @@ func (screen *Screen) selectConnectedEdge(edge *scrEdge) {
 			if se.v1.flag {
 				f1 = 1
 			}
+
 			if se.v2.flag {
 				f2 = 1
 			}
+
 			if f1+f2 == 1 {
 				if (dirAxis == AxisH && se.v1.y == se.v2.y) ||
 					(dirAxis == AxisV && se.v1.x == se.v2.x) {
@@ -268,9 +287,11 @@ func (screen *Screen) selectConnectedEdge(edge *scrEdge) {
 func (screen *Screen) edgeCanExtend(rd *rasm.Renderer, edge *scrEdge) bool {
 	canExtend := false
 	dirAxis := AxisH
+
 	if edge.v1.x == edge.v2.x {
 		dirAxis = AxisV
 	}
+
 	screen.selectConnectedEdge(edge)
 
 	for _, se := range screen.edges {
@@ -278,15 +299,18 @@ func (screen *Screen) edgeCanExtend(rd *rasm.Renderer, edge *scrEdge) bool {
 		if se.v1.flag {
 			f++
 		}
+
 		if se.v2.flag {
 			f++
 		}
+
 		if f != 0 {
 			continue
 		}
 
 		for _, v := range screen.verts {
 			var aligned bool
+
 			if dirAxis == AxisH {
 				aligned = v.x == se.v1.x &&
 					(float32(rasm.AbsInt(v.y-se.v1.y)) < edgeAlignTolerance(rd) || float32(rasm.AbsInt(v.y-se.v2.y)) < edgeAlignTolerance(rd))
@@ -294,14 +318,17 @@ func (screen *Screen) edgeCanExtend(rd *rasm.Renderer, edge *scrEdge) bool {
 				aligned = v.y == se.v1.y &&
 					(float32(rasm.AbsInt(v.x-se.v1.x)) < edgeAlignTolerance(rd) || float32(rasm.AbsInt(v.x-se.v2.x)) < edgeAlignTolerance(rd))
 			}
+
 			if v.flag && aligned {
 				se.v1.flag = true
 				se.v2.flag = true
 				canExtend = true
+
 				break
 			}
 		}
 	}
+
 	screen.vertsFlagClear()
 
 	return canExtend
@@ -312,6 +339,7 @@ func (screen *Screen) selectExtendedEdge(rd *rasm.Renderer, edge *scrEdge) {
 	if edge.v1.x == edge.v2.x {
 		dirAxis = AxisV
 	}
+
 	screen.vertsFlagClear()
 
 	for _, v := range screen.verts {
@@ -328,9 +356,11 @@ func (screen *Screen) vertsReplaceNewv() {
 		if se.v1.newv != nil {
 			se.v1 = se.v1.newv
 		}
+
 		if se.v2.newv != nil {
 			se.v2 = se.v2.newv
 		}
+
 		sortScrVert(&se.v1, &se.v2)
 	}
 
@@ -349,12 +379,14 @@ func (screen *Screen) vertsReplaceNewv() {
 			kept = append(kept, v)
 		}
 	}
+
 	screen.verts = kept
 }
 
 func (screen *Screen) mergeAlignedEdge(edge *scrEdge) {
 	rd := rasm.RendererOf(screen)
 	screen.selectExtendedEdge(rd, edge)
+
 	dirAxis := AxisH
 	if edge.v1.x == edge.v2.x {
 		dirAxis = AxisV
@@ -374,6 +406,7 @@ func (screen *Screen) mergeAlignedEdge(edge *scrEdge) {
 				if v1.id <= v.id {
 					continue
 				}
+
 				if v1.newv == nil && float32(rasm.AbsInt(v1.x-v.x)) < edgeAlignTolerance(rd) &&
 					float32(rasm.AbsInt(v1.y-v.y)) < edgeAlignTolerance(rd) {
 					v1.newv = v
@@ -381,6 +414,7 @@ func (screen *Screen) mergeAlignedEdge(edge *scrEdge) {
 			}
 		}
 	}
+
 	screen.vertsReplaceNewv()
 	screen.vertsFlagClear()
 }
@@ -394,9 +428,12 @@ func (screen *Screen) removeDuplicateEdges() {
 		if seen[k] {
 			continue
 		}
+
 		seen[k] = true
+
 		out = append(out, se)
 	}
+
 	screen.edges = out
 }
 
@@ -421,6 +458,7 @@ func (screen *Screen) removeUnusedEdges() {
 			out = append(out, se)
 		}
 	}
+
 	screen.edges = out
 }
 
@@ -437,6 +475,7 @@ func (screen *Screen) removeUnusedVertices() {
 			out = append(out, sv)
 		}
 	}
+
 	screen.verts = out
 }
 
@@ -451,6 +490,7 @@ func (screen *Screen) areaAt(x, y int) *Area {
 		if !area.Visible() {
 			continue
 		}
+
 		if x >= area.v1.x && x <= area.v4.x && y >= area.v1.y && y <= area.v2.y {
 			return area
 		}

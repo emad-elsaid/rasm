@@ -11,11 +11,14 @@ import (
 
 func TestVectorField_Values(t *testing.T) {
 	var changes [][]float64
+
 	w := New("Position", []float64{1, 2}, Opt{
 		OnChange: func(v []float64) { changes = append(changes, v) },
 	})
 	ctx := rasm.NewContext(w)
+
 	defer ctx.Free()
+
 	rasm.Bind(ctx)
 
 	w.SetValuesSilent([]float64{3})

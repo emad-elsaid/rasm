@@ -68,6 +68,7 @@ func Check(name string, ok bool) {
 	if !ok {
 		log.Fatalf("check failed: %s", name)
 	}
+
 	fmt.Printf("check %-46s ok\n", name)
 }
 
@@ -76,6 +77,7 @@ func DumpPNG(win rasm.HostWindow, path string) {
 	if err := DumpRaster(win.Raster(), path); err != nil {
 		log.Fatal(err)
 	}
+
 	fmt.Printf("wrote %s (%dx%d)\n", path, win.Raster().Width(), win.Raster().Height())
 }
 
@@ -86,10 +88,12 @@ func DumpRaster(r *gpu.Raster, path string) error {
 			return err
 		}
 	}
+
 	f, err := os.Create(path)
 	if err != nil {
 		return err
 	}
+
 	if err := png.Encode(f, r.Image()); err != nil {
 		_ = f.Close()
 
@@ -112,13 +116,16 @@ func CheckTimeout(d time.Duration) error {
 func RunWindow(win rasm.HostWindow, timeout time.Duration) {
 	if timeout > 0 {
 		fmt.Println("window open: capture with 'import -window', timeout", timeout)
+
 		if err := win.RunFor(timeout); err != nil {
 			log.Print(err)
 		}
 
 		return
 	}
+
 	fmt.Println("window open: capture with 'import -window', close the window to exit")
+
 	if err := win.Run(); err != nil {
 		log.Print(err)
 	}

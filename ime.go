@@ -61,9 +61,13 @@ func imeCompSet(c *ImeComp, e *ImeEvent) {
 	if e != nil {
 		s = e.Composite
 	}
+
 	c.Text = s
+
 	n := len(s)
+
 	c.Cursor, c.SelStart, c.SelEnd = -1, -1, -1
+
 	if n != 0 && e != nil {
 		c.Cursor = e.CursorPos
 		c.SelStart = e.SelStart
@@ -85,9 +89,11 @@ func (rd *Renderer) ImeDrawUnderline(c *ImeComp, x, bottom, clipW float32, color
 	if len(c.Text) == 0 {
 		return
 	}
+
 	y := bottom - 6
 	w := min(rd.TextWidth(c.Text, bold), clipW-2)
 	rd.Fill(FloorF(x), y-1, w, 1, color)
+
 	if c.SelStart >= 0 && c.SelEnd > c.SelStart && c.SelEnd <= len(c.Text) {
 		sx := x + rd.TextWidth(c.Text[:c.SelStart], bold)
 		sw := rd.TextWidth(c.Text[c.SelStart:c.SelEnd], bold)
@@ -112,6 +118,7 @@ func imeComp(n *Base) *ImeComp {
 	if n == nil || !n.Enabled() {
 		return nil
 	}
+
 	if activeEdit(n) != nil {
 		// number fields, passwords and hotkey fields take no IME
 		if activeEdit(n).Mask != 0 || n.Has(CapNoIme) {
@@ -120,6 +127,7 @@ func imeComp(n *Base) *ImeComp {
 
 		return &activeEdit(n).Ime
 	}
+
 	if n.Has(CapMultilineInput) {
 		if c, ok := n.Widget.(IMEProvider); ok {
 			return c.Ime()
@@ -137,6 +145,7 @@ func (ctx *Context) ImeEvent(typ int, e *ImeEvent) int {
 func (t *textInteraction) compose(ctx *Context, typ int, e *ImeEvent) int {
 	f := ctx.Focus
 	c := imeComp(f)
+
 	if c == nil {
 		return 0
 	}
@@ -145,6 +154,7 @@ func (t *textInteraction) compose(ctx *Context, typ int, e *ImeEvent) int {
 	case ImeCompositionStart:
 		c.Composing = true
 		imeCompSet(c, &imeNone)
+
 		// the composition replaces the selection
 		if activeEdit(f) != nil {
 			activeEdit(f).DeleteSelection()
@@ -153,11 +163,15 @@ func (t *textInteraction) compose(ctx *Context, typ int, e *ImeEvent) int {
 		}
 	case ImeComposition:
 		imeCompSet(c, e)
+
 		if e != nil && e.Result != "" {
 			// Use the key path so committed text supports undo and live change notifications.
 			was := c.Composing
+
 			c.Composing = false
+
 			ctx.Key(e.Result, "", 0)
+
 			c.Composing = was
 		}
 	case ImeCompositionEnd:
@@ -166,6 +180,7 @@ func (t *textInteraction) compose(ctx *Context, typ int, e *ImeEvent) int {
 	default:
 		return 0
 	}
+
 	Invalidate(f)
 
 	return 1
@@ -179,10 +194,13 @@ func (ctx *Context) ImeCommit() {
 func (t *textInteraction) commit(ctx *Context) {
 	f := ctx.Focus
 	c := imeComp(f)
+
 	if c == nil || !c.Composing || len(c.Text) == 0 {
 		return
 	}
+
 	text := c.Text
+
 	c.Composing = false
 	imeCompSet(c, &imeNone)
 	ctx.Key(text, "", 0)
@@ -210,16 +228,19 @@ func (t *textInteraction) deleteSurrounding(ctx *Context, before, after int) boo
 	if imeComp(f) == nil || (before <= 0 && after <= 0) {
 		return false
 	}
+
 	// Widgets handle deletion directly; edit fields use the key path for undo and live changes.
 	if activeEdit(f) == nil {
 		c, ok := f.Widget.(SurroundingDeleter)
 
 		return ok && c.DeleteSurrounding(before, after)
 	}
+
 	te := activeEdit(f)
 	a, b := imeRuneRange(te.Text, te.Caret, before, after)
 	nb := utf8.RuneCountInString(te.Text[a:te.Caret])
 	na := utf8.RuneCountInString(te.Text[te.Caret:b])
+
 	te.Anchor = -1 // surrounding deletion ignores the selection
 
 	for range nb {
@@ -252,12 +273,17 @@ func imeRuneRange(s string, caret, before, after int) (a, b int) {
 func focusedImeState(ctx *Context) imeCtxState {
 	f := ctx.Focus
 	c := imeComp(f)
+
 	var next imeCtxState
+
 	if c == nil {
 		return next
 	}
+
 	next.node = f
+
 	s := &next.state
+
 	s.Enabled = 1
 	// before the first draw of a field: just below it
 	if c.CandValid {
@@ -273,6 +299,7 @@ func focusedImeState(ctx *Context) imeCtxState {
 		if ctx.RD != nil {
 			h = min(h, int(ctx.RD.LineHeight()))
 		}
+
 		s.CaretX, s.CaretY, s.CaretW, s.CaretH = f.X, f.Y, 1, max(1, h)
 	}
 
@@ -287,6 +314,7 @@ func (ctx *Context) ImeState() (ImeState, bool) {
 func (t *textInteraction) syncIME(next imeCtxState) (ImeState, bool) {
 	changed := next != t.ime
 	restart := next.node != nil && next.node != t.ime.node
+
 	t.ime = next
 
 	// Restart is a one-shot signal, not part of the cached state.

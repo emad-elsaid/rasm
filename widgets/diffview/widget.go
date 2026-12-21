@@ -36,9 +36,11 @@ func New(patch string, o Opt) *DiffView {
 	w := &DiffView{mode: o.Mode, height: o.Rows}
 	rasm.InitBase(w)
 	o.Apply(w)
+
 	if w.height <= 0 {
 		w.height = 10
 	}
+
 	w.SetPatch(patch)
 
 	return w
@@ -52,6 +54,7 @@ func (*DiffView) WidgetInfo() rasm.Metadata {
 // SetPatch replaces the patch, resets scrolling and opens every hunk.
 func (w *DiffView) SetPatch(patch string) {
 	w.Stale()
+
 	w.lines = nil
 	w.hunks = nil
 	w.first = 0
@@ -60,12 +63,15 @@ func (w *DiffView) SetPatch(patch string) {
 		if line == "" {
 			continue
 		}
+
 		line = strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r")
 		w.lines = append(w.lines, line)
+
 		if strings.HasPrefix(line, "@@ ") {
 			w.hunks = append(w.hunks, Hunk{Header: line})
 		}
 	}
+
 	w.rebuild()
 }
 
@@ -86,6 +92,7 @@ func (w *DiffView) Hunk(index int) (Hunk, bool) {
 // SetCollapsed folds or opens one hunk, ignoring invalid indices.
 func (w *DiffView) SetCollapsed(index int, closed bool) {
 	w.Stale()
+
 	if h, ok := w.Hunk(index); ok && h.Collapsed != closed {
 		w.hunks[index].Collapsed = closed
 		w.rebuild()
@@ -95,6 +102,7 @@ func (w *DiffView) SetCollapsed(index int, closed bool) {
 // SetMode switches layouts while retaining folded hunks.
 func (w *DiffView) SetMode(mode Mode) {
 	w.Stale()
+
 	if w.mode != mode {
 		w.mode = mode
 		w.rebuild()
@@ -111,10 +119,12 @@ func (w *DiffView) Wheel(e *rasm.InputEvent) int {
 	if rasm.EvShift(e) {
 		return 0
 	}
+
 	next := rasm.ClampI(w.first-e.Delta, 0, w.limit(rasm.RendererOf(w)))
 	if next == w.first {
 		return 0
 	}
+
 	w.first = next
 	rasm.Invalidate(w)
 
@@ -127,6 +137,7 @@ func (w *DiffView) Press(e *rasm.InputEvent) int {
 	if i < 0 || i >= len(w.rows) || w.rows[i].header == 0 {
 		return 0
 	}
+
 	index := w.rows[i].header - 1
 	w.SetCollapsed(index, !w.hunks[index].Collapsed)
 
@@ -137,19 +148,23 @@ func (w *DiffView) Press(e *rasm.InputEvent) int {
 func (w *DiffView) Draw(rd *rasm.Renderer) {
 	w.first = min(w.first, w.limit(rd))
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
+
 	defer rd.ClipPop()
+
 	y := w.Y
 
 	for _, r := range w.rows[w.first:] {
 		if y >= w.Y+w.H {
 			break
 		}
+
 		if r.split {
 			drawCell(rd, rasm.R(w.X, y, w.W/2, rd.Unit()), r.left, false)
 			drawCell(rd, rasm.R(w.X+w.W/2, y, w.W-w.W/2, rd.Unit()), r.right, false)
 		} else {
 			drawCell(rd, rasm.R(w.X, y, w.W, rd.Unit()), r.left, r.header != 0)
 		}
+
 		y += rd.Unit()
 	}
 }
@@ -160,7 +175,9 @@ func (w *DiffView) limit(rd *rasm.Renderer) int {
 
 func (w *DiffView) rebuild() {
 	clear(w.rows)
+
 	w.rows = w.rows[:0]
+
 	h := 0
 	inside, closed := false, false
 	pair := -1
@@ -170,14 +187,18 @@ func (w *DiffView) rebuild() {
 		case strings.HasPrefix(line, "@@ "):
 			inside, closed = true, w.hunks[h].Collapsed
 			h++
+
 			prefix := "v "
+
 			if closed {
 				prefix = "> "
 			}
+
 			w.rows = append(w.rows, row{left: prefix + line, header: h})
 			pair = -1
 		case strings.HasPrefix(line, "diff "):
 			inside, closed = false, false
+
 			w.rows = append(w.rows, row{left: line})
 		case closed:
 			continue
@@ -187,6 +208,7 @@ func (w *DiffView) rebuild() {
 			w.rows = append(w.rows, row{left: line})
 		}
 	}
+
 	w.first = min(w.first, w.limit(rasm.RendererOf(w)))
 	rasm.Invalidate(w)
 }
@@ -194,9 +216,11 @@ func (w *DiffView) rebuild() {
 func (w *DiffView) addSplit(i, pair int) int {
 	line := w.lines[i]
 	owner := line
+
 	if line == `\ No newline at end of file` && i > 0 {
 		owner = w.lines[i-1]
 	}
+
 	r := row{left: line, right: line, split: true}
 
 	switch {
@@ -204,6 +228,7 @@ func (w *DiffView) addSplit(i, pair int) int {
 		if pair < 0 || w.rows[len(w.rows)-1].right != "" {
 			pair = len(w.rows)
 		}
+
 		r.right = ""
 	case strings.HasPrefix(owner, "+"):
 		if pair >= 0 && pair < len(w.rows) {
@@ -211,11 +236,13 @@ func (w *DiffView) addSplit(i, pair int) int {
 
 			return pair + 1
 		}
+
 		r.left = ""
 		pair = -1
 	default:
 		pair = -1
 	}
+
 	w.rows = append(w.rows, r)
 
 	return pair
@@ -225,6 +252,7 @@ func drawCell(rd *rasm.Renderer, r rasm.Rect, line string, header bool) {
 	if line == "" || r.W() <= 0 {
 		return
 	}
+
 	var tint [4]float32
 
 	switch {
@@ -235,9 +263,11 @@ func drawCell(rd *rasm.Renderer, r rasm.Rect, line string, header bool) {
 	case line[0] == '+':
 		tint = [4]float32{0.2, 0.8, 0.35, 0.22}
 	}
+
 	if tint[3] != 0 {
 		rd.RoundBox(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()), 0, rasm.CnrAll, tint)
 	}
+
 	rd.ClipPush(r.Xmin, r.Ymin, r.W(), r.H())
 	rd.TextInPad(r, line, rd.Theme.Text, rasm.AlignLeft, header, rd.Pad())
 	rd.ClipPop()

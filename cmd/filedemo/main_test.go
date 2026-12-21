@@ -14,6 +14,7 @@ func TestMakeSample(t *testing.T) {
 	t.Run("MakeSampleUsesPrivateDirectories", func(t *testing.T) {
 		a, cleanA, err := makeSample()
 		require.NoError(t, err)
+
 		b, cleanB, err := makeSample()
 		require.NoError(t, err)
 		require.NotEqual(t, a, b)
@@ -31,6 +32,7 @@ func TestMakeSample(t *testing.T) {
 		if err := os.MkdirAll(fixed, 0o755); err != nil {
 			t.Skipf("cannot create %s: %v", fixed, err)
 		}
+
 		f, err := os.CreateTemp(fixed, "sentinel-*.txt")
 		require.NoError(t, err)
 		require.NoError(t, f.Close())

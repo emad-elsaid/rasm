@@ -24,6 +24,7 @@ func main() {
 			frame.SetRGBA(x, y, color.RGBA{r, uint8(x / 2), b, 255})
 		}
 	}
+
 	luma := waveformmonitor.New(frame, waveformmonitor.Opt{})
 	parade := waveformmonitor.New(frame, waveformmonitor.Opt{Parade: true})
 	// #endregion waveformmonitor

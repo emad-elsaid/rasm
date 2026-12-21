@@ -28,11 +28,14 @@ type nodeEmit struct {
 func nodeRig(t *testing.T, w, h int) (*rasm.Context, *NodeEditor) {
 	t.Helper()
 	rasm.MeasureReset()
+
 	editor := New(Opt{})
 	require.NotNil(t, editor)
+
 	ctx := rasm.NewContext(editor)
 	require.True(t, ctx.SetTheme("dark"))
 	ctx.SetScale(1)
+
 	ctx.WinW, ctx.WinH = w, h
 	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
 
@@ -41,9 +44,12 @@ func nodeRig(t *testing.T, w, h int) (*rasm.Context, *NodeEditor) {
 
 func nodeAdd(t *testing.T, editor *NodeEditor, label string, x, y float32, items []string) *graphnode.GraphNode {
 	t.Helper()
+
 	node := graphnode.New("", graphnode.Opt{})
 	require.NotNil(t, node)
+
 	node.Label = label
+
 	node.Items = append([]string(nil), items...)
 	node.SetPos(float64(x), float64(y))
 	node.SetWidth(140)
@@ -111,6 +117,7 @@ func TestNodeEditor_Node(t *testing.T) {
 		root.Add(editor)
 		require.Equal(t, "nodeeditor", editor.Type())
 		require.Len(t, editor.Kids, 2)
+
 		got := NodeLinks(editor)
 
 		require.Len(t, got, 1)
@@ -165,6 +172,7 @@ func TestNodeEditor_Node(t *testing.T) {
 		require.Equal(t, 0, a.SocketCount(true))
 		require.Equal(t, 1, mid.SocketCount(false))
 		require.Equal(t, 2, mid.SocketCount(true))
+
 		so, ok := mid.Socket(true, 0)
 
 		require.True(t, ok)
@@ -172,6 +180,7 @@ func TestNodeEditor_Node(t *testing.T) {
 		require.Equal(t, "float", so.Type)
 		require.Equal(t, "0.500", so.Value)
 		require.Equal(t, 1, so.Item) // outputs then inputs
+
 		so, ok = mid.Socket(true, 1)
 		require.True(t, ok)
 		require.Equal(t, "B", so.Name)
@@ -181,6 +190,7 @@ func TestNodeEditor_Node(t *testing.T) {
 		require.False(t, ok)
 
 		require.Equal(t, float64(140), mid.Width())
+
 		px, py := mid.Pos()
 		require.Equal(t, [2]float64{300, 20}, [2]float64{px, py})
 		require.False(t, mid.IsSelected())
@@ -204,6 +214,7 @@ func TestNodeEditor_DrawTree(t *testing.T) {
 		check.SetEvents(true)
 		n.Add(check)
 		nodeLayout(t, ctx, editor, 40, 30, 1)
+
 		_, drawErr := ctx.Render(gpu.NewRaster(700, 500), 700, 500, true)
 		require.NoError(t, drawErr)
 		ctx.ContextMenu(check.X+5, check.Y+5, 0)
@@ -245,10 +256,12 @@ func TestNodeEditor_DrawTree(t *testing.T) {
 			for x := int(sx0) - 3; x <= int(sx0)+3; x++ {
 				if nodeNear(nodePx(r, x, y), theme.NodeSelected, 12) {
 					foundSel = true
+
 					break
 				}
 			}
 		}
+
 		require.True(t, foundSel, "selected outline is not the select color")
 
 		// active + selected: the active (white) outline.
@@ -260,13 +273,16 @@ func TestNodeEditor_DrawTree(t *testing.T) {
 				p := nodePx(r, x, y)
 				if (p>>16)&255 > 235 && (p>>8)&255 > 235 && p&255 > 235 {
 					foundAct = true
+
 					break
 				}
 			}
 		}
+
 		require.True(t, foundAct, "active outline is not white")
 
 		checkLinkPixels(t, r, editor, a, b)
+
 		// the background outside every node.
 		bg := nodePx(r, 690, 490)
 		require.True(t, nodeNear(bg, theme.NodeBack, 20) || nodeNear(bg, theme.NodeGrid, 20),
@@ -276,6 +292,7 @@ func TestNodeEditor_DrawTree(t *testing.T) {
 
 func clickWidget(t *testing.T, ctx *rasm.Context, w rasm.Widget) {
 	t.Helper()
+
 	child := w.BaseWidget()
 	x, y := child.X+child.W/2, child.Y+child.H/2
 	require.Same(t, child, rasm.Hit(ctx.Root, x, y))
@@ -291,12 +308,14 @@ func TestNodeEditor_Gesture(t *testing.T) {
 		button := button.New("", button.Opt{})
 		check := checkbox.New("", false, checkbox.Opt{})
 		choice := dropdown.New("", []string{"Fast", "Exact"}, "Fast", dropdown.Opt{})
+
 		body.Add(button)
 		body.Add(check)
 		body.Add(choice)
 
 		require.True(t, n.Add(body))
 		nodeLayout(t, ctx, editor, 40, 30, 1)
+
 		r := gpu.NewRaster(700, 500)
 		render := func() {
 			_, err := ctx.Render(r, 700, 500, true)
@@ -306,6 +325,7 @@ func TestNodeEditor_Gesture(t *testing.T) {
 
 		_, out, _ := graphnode.SocketPos(editor, n, false, 0)
 		_, in, _ := graphnode.SocketPos(editor, n, true, 0)
+
 		require.Greater(t, float32(body.Y), out)
 		require.Less(t, float32(body.Y+body.H), in)
 		clickWidget(t, ctx, button)
@@ -323,9 +343,12 @@ func TestNodeEditor_Gesture(t *testing.T) {
 
 	t.Run("NodeEditorMagnifyZooms", func(t *testing.T) {
 		ctx, editor := nodeRig(t, 400, 300)
+
 		ctx.LayoutDirty = true
 		ctx.Layout()
+
 		before := editor.data.zoom
+
 		require.Equal(t, 1, ctx.Magnify(200, 150, 0.5, 0))
 		require.NotEqual(t, before, editor.data.zoom, "the editor gesture zooms")
 	})
@@ -337,9 +360,11 @@ func pxAt(r *gpu.Raster, x, y int) uint32 {
 
 func checkBoxSelection(t *testing.T, ctx *rasm.Context, editor *NodeEditor) {
 	t.Helper()
+
 	// a box over everything selects all; a click on empty space clears.
 	x0, y0 := sx(editor, 20), sy(editor, 20)
 	x1, y1 := sx(editor, 600), sy(editor, 450)
+
 	ctx.Press(int(x0), int(y0), 0)
 	ctx.Motion(int(x1), int(y1), 0)
 	ctx.Release(int(x1), int(y1), 0)
@@ -347,6 +372,7 @@ func checkBoxSelection(t *testing.T, ctx *rasm.Context, editor *NodeEditor) {
 	for _, kid := range editor.nodes {
 		require.True(t, kid.IsSelected())
 	}
+
 	ex, ey := sx(editor, 620), sy(editor, 470)
 	ctx.Press(int(ex), int(ey), 0)
 	ctx.Release(int(ex), int(ey), 0)
@@ -358,11 +384,13 @@ func checkBoxSelection(t *testing.T, ctx *rasm.Context, editor *NodeEditor) {
 
 func checkValueDrags(t *testing.T, ctx *rasm.Context, editor *NodeEditor, n *graphnode.GraphNode) {
 	t.Helper()
+
 	// dragging a float field steps 0.01 per pixel; the last value is written.
 	ax, ay := int(sx(editor, n.State.X+70)), int(sy(editor, n.SocketY(true, 0)))
 	ctx.Press(ax, ay, 0)
 	ctx.Motion(ax+10, ay, 0)
 	ctx.Release(ax+10, ay, 0)
+
 	so, _ := n.Socket(true, 0)
 	require.Equal(t, "0.600", so.Value)
 
@@ -370,6 +398,7 @@ func checkValueDrags(t *testing.T, ctx *rasm.Context, editor *NodeEditor, n *gra
 	ctx.Press(ax, ay, 0)
 	ctx.Motion(ax+17, ay, rasm.Ctrl)
 	ctx.Release(ax+17, ay, rasm.Ctrl)
+
 	so, _ = n.Socket(true, 0)
 	require.Equal(t, "0.800", so.Value) // .6 + .17 = .77, rounded to .8
 
@@ -378,6 +407,7 @@ func checkValueDrags(t *testing.T, ctx *rasm.Context, editor *NodeEditor, n *gra
 	ctx.Press(ix, iy, 0)
 	ctx.Motion(ix+16, iy, 0)
 	ctx.Release(ix+16, iy, 0)
+
 	so, _ = n.Socket(true, 1)
 	require.Equal(t, "4", so.Value)
 	require.Equal(t, "i|Count|int|4", n.Items[so.Item])
@@ -385,11 +415,14 @@ func checkValueDrags(t *testing.T, ctx *rasm.Context, editor *NodeEditor, n *gra
 
 func checkLinkPixels(t *testing.T, r *gpu.Raster, editor *NodeEditor, a, b *graphnode.GraphNode) {
 	t.Helper()
+
 	// the link's inner color (float gray) at its midpoint.
 	lx0, ly0, ok := graphnode.SocketPos(editor, a, false, 0)
 	require.True(t, ok)
+
 	lx1, ly1, ok := graphnode.SocketPos(editor, b, true, 0)
 	require.True(t, ok)
+
 	mx, my := int((lx0+lx1)/2), int((ly0+ly1)/2)
 
 	foundLink := false
@@ -397,11 +430,14 @@ func checkLinkPixels(t *testing.T, r *gpu.Raster, editor *NodeEditor, a, b *grap
 		for x := mx - 2; x <= mx+2; x++ {
 			p := nodePx(r, x, y)
 			rr, gg, bb := int((p>>16)&255), int((p>>8)&255), int(p&255)
+
 			if min(rr, gg, bb) > 120 && max(rr, gg, bb) < 190 {
 				foundLink = true
+
 				break
 			}
 		}
 	}
+
 	require.True(t, foundLink, "link inner color not found at %d,%d", mx, my)
 }

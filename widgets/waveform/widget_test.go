@@ -17,9 +17,12 @@ import (
 func TestNew(t *testing.T) {
 	t.Run("asymmetric peaks survive downsampling and source reuse", func(t *testing.T) {
 		samples := make([]float32, 1000)
+
 		samples[131], samples[138], samples[279] = 2, -0.5, -1
+
 		w := waveform.New(samples, waveform.Opt{Color: [4]uint8{255, 255, 255, 255}})
 		clear(samples)
+
 		rd := rasm.NewRenderer()
 
 		r := gpu.NewRaster(100, 41)
@@ -34,6 +37,7 @@ func TestNew(t *testing.T) {
 		for _, y := range []int{0, 15, 30} {
 			require.Equal(t, uint32(0xffffff), at(13, y))
 		}
+
 		require.NotEqual(t, uint32(0xffffff), at(13, 31))
 		require.Equal(t, uint32(0xffffff), at(27, 40))
 		require.NotEqual(t, uint32(0xffffff), at(27, 19))
@@ -44,14 +48,18 @@ func TestNew(t *testing.T) {
 	})
 	t.Run("scrub zoomed timeline child in clip coordinates", func(t *testing.T) {
 		var seeks []float64
+
 		w := waveform.New([]float32{-1, 1}, waveform.Opt{OnSeek: func(v float64) {
 			seeks = append(seeks, v)
 		}})
 		line := timeline.New(timeline.Opt{})
 		line.SetEvents([]timeline.Event{{Duration: 1, Child: w}})
 		line.SetView(0.25, 0.75)
+
 		ctx := coretest.Bind(line)
+
 		defer ctx.Free()
+
 		r := gpu.NewRaster(401, 100)
 		_, drawErr := ctx.Render(r, 401, 100, true)
 		require.NoError(t, drawErr)

@@ -76,9 +76,11 @@ var (
 func interFont() *registeredFont {
 	cacheMu.Lock()
 	defer cacheMu.Unlock()
+
 	if gInter == nil {
 		// Keep the license in binaries that bundle the face.
 		runtime.KeepAlive(interLicense)
+
 		gInter = newRegistered("", 0, interData)
 	}
 
@@ -99,7 +101,9 @@ func AddFont(family string, flags int, data []byte) error {
 	if r == nil {
 		return fmt.Errorf("%w: %q", ErrBadFont, family)
 	}
+
 	cacheMu.Lock()
+
 	gRegistered = append(gRegistered, r)
 	cacheMu.Unlock()
 	flushFontCaches() // A newly registered face may replace a cached fallback.
@@ -168,16 +172,20 @@ func resolveFonts(family string, flags int) []*fontSource {
 		if r := registeredNamed("", style); r != nil {
 			return []*fontSource{{family: r.family, flags: r.flags, reg: r}}
 		}
+
 		if src := envFont(); src != nil {
 			return []*fontSource{src}
 		}
 	}
+
 	var out []*fontSource
+
 	seen := func(src *fontSource) bool {
 		for _, x := range out {
 			if x.reg != nil && x.reg == src.reg {
 				return true
 			}
+
 			if x.reg == nil && src.reg == nil && x.path == src.path && x.index == src.index {
 				return true
 			}
@@ -241,6 +249,7 @@ func resolveFamily(name string, style int) *fontSource {
 			return src
 		}
 	}
+
 	if familyKeyword(name) {
 		if r := interFont(); r != nil {
 			return &fontSource{family: name, reg: r}
@@ -257,6 +266,7 @@ func installedFamily(name string, style int) *fontSource {
 			return src
 		}
 	}
+
 	if path, index, have, ok := fontNamed(name, style); ok {
 		return &fontSource{family: name, flags: have, path: path, index: index}
 	}
@@ -272,14 +282,17 @@ func needsSystemIndex(family string) bool {
 		if name == "" || isGenericFamily(name) {
 			continue
 		}
+
 		registered := false
 
 		for _, r := range registeredSnapshot() {
 			if strings.EqualFold(r.family, name) {
 				registered = true
+
 				break
 			}
 		}
+
 		if !registered {
 			return true
 		}
@@ -304,6 +317,7 @@ func registeredNamed(name string, style int) *registeredFont {
 			if !strings.EqualFold(r.family, name) {
 				continue
 			}
+
 			if pass == 0 && r.flags&(FontBold|FontItalic) != style {
 				continue
 			}
@@ -320,6 +334,7 @@ func isFontFilePath(name string) bool {
 	if len(name) <= 4 {
 		return false
 	}
+
 	ext := strings.ToLower(name[len(name)-4:])
 
 	return ext == ".ttf" || ext == ".otf" || ext == ".ttc"
@@ -361,25 +376,35 @@ func openSlot(family string, flags int, size float32) *fontSlot {
 	if math.IsNaN(float64(size)) || math.IsInf(float64(size), 0) || size >= 1<<25 {
 		return nil
 	}
+
 	px := int(math.Round(float64(max(size, 1))))
+
 	if family == "TkDefaultFont" {
 		family = ""
 	}
+
 	key := slotKey{family, px, flags}
 	if entry := gSlots.latest(key); entry != nil {
 		return entry.value
 	}
+
 	if s, ok := gSlots.lookup(key); ok {
 		return s
 	}
+
 	generation := gTextGen.Load()
+
 	key.family = strings.Clone(family)
+
 	list := resolveFonts(key.family, flags)
+
 	if len(list) == 0 {
 		return nil
 	}
+
 	style := flags & (FontBold | FontItalic)
 	primary, chosen := primaryFace(list, px, style)
+
 	if primary == nil {
 		return nil
 	}
@@ -397,17 +422,23 @@ func openSlot(family string, flags int, size float32) *fontSlot {
 		embolden: primary.embolden,
 	}
 
+	s.addFallbacks(list, chosen, style)
+
+	s.ascent, s.height = faceVmetrics(primary)
+
+	return gSlots.putCurrent(key, s, 128+s.backingBytes(), generation)
+}
+
+func (s *fontSlot) addFallbacks(list []*fontSource, chosen *fontSource, style int) {
 	for _, src := range list {
 		if src == chosen {
 			continue
 		}
-		if f := sourceFace(src, px, style); f != nil {
+
+		if f := sourceFace(src, s.px, style); f != nil {
 			s.fallbacks = append(s.fallbacks, f)
 		}
 	}
-	s.ascent, s.height = faceVmetrics(primary)
-
-	return gSlots.putCurrent(key, s, 128+s.backingBytes(), generation)
 }
 
 func slotCount() int {
@@ -426,9 +457,11 @@ func sourceFace(src *fontSource, px, style int) *fontFace {
 
 	generation := gTextGen.Load()
 	parsed := sourceFont(src)
+
 	if parsed == nil {
 		return nil
 	}
+
 	face, err := opentype.NewFace(parsed.font, &opentype.FaceOptions{Size: float64(px), DPI: 72})
 	if err != nil {
 		return nil
@@ -495,19 +528,24 @@ func sourceFont(src *fontSource) *parsedFont {
 	if have, ok := gParsedFonts.get(key); ok {
 		return have
 	}
+
 	var data []byte
+
 	if src.reg != nil {
 		data = src.reg.src
 	} else {
 		data = fontPathData(src.path)
 	}
+
 	if data == nil {
 		return nil
 	}
+
 	col, err := opentype.ParseCollection(data)
 	if err != nil {
 		return nil
 	}
+
 	f, err := col.Font(src.index)
 	if err != nil {
 		return nil
@@ -523,13 +561,16 @@ func sourceFont(src *fontSource) *parsedFont {
 func SetTextCacheBudgets(fontBytes, runBytes int64) {
 	cacheMu.Lock()
 	defer cacheMu.Unlock()
+
 	if fontBytes >= 0 {
 		gFontData.setBudgetLocked(fontBytes)
 		gParsedFonts.setBudgetLocked(fontBytes)
 		pruneFontCaches()
 	}
+
 	if runBytes >= 0 {
 		gWidths.reset()
+
 		gWidths.budget = min(gSlots.budget, runBytes/2)
 		gRuns.setBudgetLocked(runBytes - gWidths.budget)
 	}
@@ -549,16 +590,21 @@ func fontPathData(path string) []byte {
 	if d, ok := gFontData.get(path); ok {
 		return d
 	}
+
 	generation := gTextGen.Load()
 	st, err := os.Stat(path)
+
 	if err != nil || !st.Mode().IsRegular() || st.Size() > 256<<20 {
 		return nil
 	}
+
 	f, err := os.Open(path)
 	if err != nil {
 		return nil
 	}
+
 	defer func() { _ = f.Close() }()
+
 	d := make([]byte, int(st.Size()))
 	if _, err := io.ReadFull(f, d); err != nil {
 		return nil
@@ -566,9 +612,11 @@ func fontPathData(path string) []byte {
 
 	cacheMu.Lock()
 	defer cacheMu.Unlock()
+
 	if generation != gTextGen.Load() {
 		return d
 	}
+
 	d, evicted := gFontData.putLocked(path, d, int64(len(path))+int64(cap(d)))
 	if evicted {
 		pruneFontCaches()
@@ -582,6 +630,7 @@ func fontResident(path string, data []byte) bool {
 	if path == "" {
 		return true
 	}
+
 	cached := gFontData.peekLocked(path)
 
 	return len(data) != 0 && len(cached) != 0 && &cached[0] == &data[0]
@@ -641,15 +690,19 @@ func fontGet(family string, flags int, size float32) *fontSlot {
 
 func primaryFace(list []*fontSource, px, style int) (*fontFace, *fontSource) {
 	// Use the first face that loads.
-	var primary *fontFace
-	var chosen *fontSource
+	var (
+		primary *fontFace
+		chosen  *fontSource
+	)
 
 	for _, src := range list {
 		if primary = sourceFace(src, px, style); primary != nil {
 			chosen = src
+
 			break
 		}
 	}
+
 	if primary == nil { // Fall back to the default face if none load.
 		if r := interFont(); r != nil {
 			primary = sourceFace(&fontSource{reg: r}, px, style)

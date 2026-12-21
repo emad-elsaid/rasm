@@ -27,6 +27,7 @@ func (p *preview) PointerMove(e *rasm.InputEvent) int {
 
 func (p *preview) Press(e *rasm.InputEvent) int {
 	p.PointerMove(e)
+
 	p.saved = p.panes.Split
 	p.panes.Ctx().EndModal()
 

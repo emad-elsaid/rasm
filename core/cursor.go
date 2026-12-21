@@ -65,6 +65,7 @@ func cursorClampPos(str string, pos int) int {
 	if pos < 0 {
 		return 0
 	}
+
 	if pos > len(str) {
 		return len(str)
 	}
@@ -77,6 +78,7 @@ func cursorDelimAt(str string, pos int) delimType {
 	if pos < 0 || pos >= len(str) {
 		return delimNone
 	}
+
 	r, _ := utf8.DecodeRuneInString(str[pos:])
 
 	return cursorDelimType(r)
@@ -92,10 +94,13 @@ func StrCursorStepNextUTF8(str string, pos int) (int, bool) {
 	next := pos
 	for {
 		_, size := utf8.DecodeRuneInString(str[next:])
+
 		next += size
+
 		if next >= len(str) {
 			break
 		}
+
 		nextRune, _ := utf8.DecodeRuneInString(str[next:])
 		if nextRune == 0 || wcwidthOrError(nextRune) != 0 {
 			break
@@ -115,10 +120,13 @@ func StrCursorStepPrevUTF8(str string, pos int) (int, bool) {
 	prev := pos
 	for {
 		_, size := utf8.DecodeLastRuneInString(str[:prev])
+
 		prev -= size
+
 		if prev == 0 {
 			break
 		}
+
 		r, _ := utf8.DecodeRuneInString(str[prev:]) // the char we landed on
 		if wcwidthOrError(r) != 0 {
 			break
@@ -146,9 +154,11 @@ func cursorForward(str string, pos int, jump CursorJump, useInitStep bool) int {
 	if useInitStep {
 		pos, _ = StrCursorStepNextUTF8(str, pos)
 	}
+
 	if jump == CursorJumpNone {
 		return pos
 	}
+
 	// jump between special characters: see cursorDelimType
 	delim := delimNone
 	if pos < len(str) {
@@ -160,10 +170,12 @@ func cursorForward(str string, pos int, jump CursorJump, useInitStep bool) int {
 		if !ok {
 			break // unlikely but just in case
 		}
+
 		pos = next
 		if pos == len(str) {
 			break
 		}
+
 		if jump != CursorJumpAll && delim != cursorDelimAt(str, pos) {
 			break
 		}
@@ -178,9 +190,11 @@ func cursorBackward(str string, pos int, jump CursorJump, useInitStep bool) int 
 	if useInitStep {
 		pos, _ = StrCursorStepPrevUTF8(str, pos)
 	}
+
 	if jump == CursorJumpNone {
 		return pos
 	}
+
 	delim := delimNone
 	if pos > 0 {
 		delim = cursorDelimAt(str, pos-1)
@@ -189,15 +203,18 @@ func cursorBackward(str string, pos int, jump CursorJump, useInitStep bool) int 
 	for pos > 0 {
 		posPrev := pos
 		prev, ok := StrCursorStepPrevUTF8(str, pos)
+
 		if !ok {
 			break
 		}
+
 		pos = prev
 		if jump != CursorJumpAll && delim != cursorDelimAt(str, pos) {
 			// left only: compensate for index/change in direction
 			if posOrig-pos >= 1 {
 				pos = posPrev
 			}
+
 			break
 		}
 	}
@@ -208,13 +225,17 @@ func cursorBackward(str string, pos int, jump CursorJump, useInitStep bool) int 
 // StrCursorStepBoundsUTF8 returns word bounds around a clamped byte offset, favoring words over whitespace.
 func StrCursorStepBoundsUTF8(str string, pos int) (start, end int) {
 	pos = cursorClampPos(str, pos)
+
 	prev, next := delimNone, delimNone
+
 	if pos > 0 {
 		prev = cursorDelimAt(str, pos-1)
 	}
+
 	if pos < len(str) {
 		next = cursorDelimAt(str, pos)
 	}
+
 	start, end = pos, pos
 
 	if prev != delimNone {
@@ -223,6 +244,7 @@ func StrCursorStepBoundsUTF8(str string, pos int) (start, end int) {
 			start = StrCursorStepUTF8(str, start, CursorDirPrev, CursorJumpDelim, false)
 		}
 	}
+
 	if next != delimNone {
 		if next <= prev || prev == delimNone {
 			// expand forward if we are between similar content

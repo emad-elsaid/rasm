@@ -40,11 +40,17 @@ func TestRenderer_Tween(t *testing.T) {
 	t.Run("repainting only the right side preserves the left transition", func(t *testing.T) {
 		p := &motionProbe{target: 10}
 		rasm.InitBase(p)
+
 		s := coretest.New(p, 100, 40)
+
 		defer s.Close()
+
 		s.Frame()
+
 		p.target = 40
+
 		s.Frame()
+
 		rd := rasm.RendererOf(p)
 		rd.ClipReset(100, 40)
 		rd.ClipPush(60, 0, 40, 40)
@@ -53,6 +59,7 @@ func TestRenderer_Tween(t *testing.T) {
 		rd.ClipPop()
 		s.Advance(50 * time.Millisecond)
 		s.Frame()
+
 		if anim.Available() {
 			require.Greater(t, p.shown, float32(10))
 			require.Less(t, p.shown, p.target)
@@ -62,21 +69,30 @@ func TestRenderer_Tween(t *testing.T) {
 	t.Run("hover timing independent of color", func(t *testing.T) {
 		p := &motionProbe{}
 		rasm.InitBase(p)
+
 		s := coretest.New(p, 100, 40)
+
 		defer s.Close()
+
 		th := *s.Ctx.ThemeSnapshot()
+
 		th.Motion.Color.Duration = 0
 		s.Ctx.Theme = &th
 		s.Frame()
+
 		start := p.color
+
 		p.hover = rasm.STHover
+
 		s.Frame()
 		s.Advance(50 * time.Millisecond)
 		s.Frame()
 
 		middle := p.color
+
 		s.Advance(50 * time.Millisecond)
 		s.Frame()
+
 		if anim.Available() {
 			require.NotEqual(t, start, middle)
 			require.NotEqual(t, p.color, middle)
@@ -86,11 +102,16 @@ func TestRenderer_Tween(t *testing.T) {
 	t.Run("retarget without layout or idle repaint", func(t *testing.T) {
 		p := &motionProbe{target: 20}
 		rasm.InitBase(p)
+
 		s := coretest.New(p, 100, 40)
+
 		defer s.Close()
+
 		r := s.Frame()
+
 		require.Equal(t, float32(20), p.shown)
 		require.False(t, s.Ctx.Animating())
+
 		layouts := p.layouts
 		render := func() int {
 			regions, err := s.Ctx.Render(r, 100, 40, false)
@@ -98,9 +119,11 @@ func TestRenderer_Tween(t *testing.T) {
 
 			return regions
 		}
+
 		p.target = 100
 		p.Invalidate()
 		require.Positive(t, render())
+
 		if !anim.Available() {
 			require.Equal(t, p.target, p.shown)
 			require.False(t, s.Ctx.Animating())
@@ -108,22 +131,29 @@ func TestRenderer_Tween(t *testing.T) {
 
 			return
 		}
+
 		require.Equal(t, float32(20), p.shown)
 		s.Advance(50 * time.Millisecond)
 		require.Positive(t, render())
 		require.Equal(t, float32(80), p.shown)
 		require.NotEqual(t, r.Pixels()[70], r.Pixels()[90])
+
 		p.target = 40
 		p.Invalidate()
 		render()
 		require.Equal(t, float32(80), p.shown)
 
 		now := time.Hour
+
 		s.Ctx.SetAnimationClock(func() time.Duration { return now })
+
 		now += 50 * time.Millisecond
+
 		render()
 		require.Equal(t, float32(50), p.shown)
+
 		now += 50 * time.Millisecond
+
 		render()
 
 		require.Equal(t, p.target, p.shown)
@@ -136,18 +166,26 @@ func TestRenderer_Tween(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			p := &motionProbe{}
 			rasm.InitBase(p)
+
 			s := coretest.New(p, 100, 40)
+
 			defer s.Close()
+
 			s.Frame()
+
 			p.target = 100
+
 			s.Frame()
+
 			defer anim.SetReducedMotion(anim.ReducedMotion())
 			defer rasm.SetAnimations(rasm.AnimationsEnabled())
+
 			if mode == "disabled" {
 				rasm.SetAnimations(false)
 			} else {
 				anim.SetReducedMotion(true)
 			}
+
 			s.Frame()
 			require.Equal(t, p.target, p.shown)
 			require.False(t, s.Ctx.Animating())

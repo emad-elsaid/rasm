@@ -21,6 +21,7 @@ func TestFontBox(t *testing.T) {
 	up, down := fontBox(10, 3, 20)
 	require.Equal(t, float32(10), up)
 	require.Equal(t, float32(3), down)
+
 	up, down = fontBox(0, 0, 20)
 	require.Equal(t, float32(16), up)
 	require.Equal(t, float32(4), down)

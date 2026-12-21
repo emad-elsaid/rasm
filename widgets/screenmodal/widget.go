@@ -48,7 +48,9 @@ func (w *ScreenModal) Destroy() {
 	if w.host == nil {
 		return
 	}
+
 	host := w.host
+
 	w.host = nil
 	host.Destroy()
 }

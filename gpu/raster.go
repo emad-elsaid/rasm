@@ -61,6 +61,7 @@ func clampf(v, lo, hi float32) float32 {
 	if v < lo {
 		return lo
 	}
+
 	if v > hi {
 		return hi
 	}
@@ -112,6 +113,7 @@ func keepAlpha(keep bool) uint32 {
 func blend(d, s, f uint32, keep bool) uint32 {
 	nf := 256 - f
 	rb := (((s&0xFF00FF)*f + (d&0xFF00FF)*nf + 0x800080) >> 8) & 0xFF00FF
+
 	if !keep {
 		return rb | ((((s&0x00FF00)*f + (d&0x00FF00)*nf + 0x008000) >> 8) & 0x00FF00)
 	}
@@ -124,6 +126,7 @@ func putCov(px *uint32, p paint, cov float32, keep bool) {
 	if cov <= 0 {
 		return
 	}
+
 	f := int(cov*float32(p.a) + 0.5)
 	if f >= 256 {
 		*px = p.rgb
@@ -145,7 +148,9 @@ func (r *Raster) BeginFrame(width, height int) {
 	if width > 0 && height > 0 && (width != r.w || height != r.h) {
 		r.resize(width, height)
 	}
+
 	r.resetClip()
+
 	if r.sink != nil {
 		r.stream.valid = false
 		r.sink.BeginFrame(r.w, r.h)
@@ -176,12 +181,15 @@ func (r *Raster) Sample(x, y int) (uint32, bool) {
 	if r == nil {
 		return 0, false
 	}
+
 	if x < 0 || y < 0 || x >= r.w || y >= r.h {
 		return 0, false
 	}
+
 	if r.sink == nil {
 		return r.Pixels()[y*r.w+x], true
 	}
+
 	s := sinkFunc(r.sink)
 	if s == nil || s.SampleFunc == nil {
 		return 0, false
@@ -197,6 +205,7 @@ func (r *Raster) Image() *image.NRGBA {
 	for y := range r.h {
 		row := r.row(y)
 		dst := img.Pix[y*img.Stride : y*img.Stride+4*r.w]
+
 		if r.alpha == 0 {
 			for x, v := range row {
 				dst[4*x+0] = byte(v >> 16)
@@ -204,21 +213,26 @@ func (r *Raster) Image() *image.NRGBA {
 				dst[4*x+2] = byte(v)
 				dst[4*x+3] = 255
 			}
+
 			continue
 		}
 
 		for x, v := range row {
 			a := int(v >> 24)
+
 			dst[4*x+3] = byte(a)
+
 			if a == 0 {
 				continue // fully transparent: RGB carries nothing
 			}
+
 			pr, pg, pb := int(v>>16)&0xFF, int(v>>8)&0xFF, int(v)&0xFF
 			if a != 255 {
 				pr = min((pr*255+a/2)/a, 255) // clamp: external pixels may exceed a
 				pg = min((pg*255+a/2)/a, 255)
 				pb = min((pb*255+a/2)/a, 255)
 			}
+
 			dst[4*x+0], dst[4*x+1], dst[4*x+2] = byte(pr), byte(pg), byte(pb)
 		}
 	}
@@ -244,10 +258,12 @@ func (r *Raster) SetAlpha(on bool) {
 	} else {
 		r.alpha = 0
 	}
+
 	r.fullDamage = true
 	if s, ok := r.sink.(alphaSink); ok {
 		s.SetAlpha(on)
 	}
+
 	if r.sink != nil && r.fontFlags&int(TextLCD) != 0 {
 		r.sink.Font(r.fontFamily, r.textFlags(r.fontFlags))
 	}
@@ -263,9 +279,11 @@ func (r *Raster) Alpha() bool {
 func (r *Raster) Clear(x, y, w, h int) {
 	x0, y0 := max(x, r.cx0), max(y, r.cy0)
 	x1, y1 := min(addSat(x, w), r.cx1), min(addSat(y, h), r.cy1)
+
 	if x0 >= x1 || y0 >= y1 {
 		return
 	}
+
 	if r.sink != nil {
 		r.sink.ClearRect(x0, y0, x1-x0, y1-y0, [4]float32{})
 
@@ -287,6 +305,7 @@ func (r *Raster) SetClip(x, y, w, h int) {
 		r.cx1 = clampi(addSat(x, w), 0, r.w)
 		r.cy1 = clampi(addSat(y, h), 0, r.h)
 	}
+
 	if r.sink != nil {
 		r.stream.valid = false
 		r.emitClip()
@@ -296,7 +315,9 @@ func (r *Raster) SetClip(x, y, w, h int) {
 // View shares pixels under a narrower clip; serialize drawing and run frames only on the parent.
 func (r *Raster) View(x0, y0, x1, y1 int) Raster {
 	r.software()
+
 	dst := *r
+
 	dst.cx0 = clampi(max(x0, r.cx0), 0, r.w)
 	dst.cy0 = clampi(max(y0, r.cy0), 0, r.h)
 	dst.cx1 = clampi(min(x1, r.cx1), dst.cx0, r.w)
@@ -317,17 +338,22 @@ func (r *Raster) EndFrameRegion(rx, ry, rw, rh int) error {
 	if r.fullDamage || rw <= 0 || rh <= 0 {
 		rx, ry, rw, rh = 0, 0, r.w, r.h
 	}
+
 	x0, y0 := clampi(rx, 0, r.w), clampi(ry, 0, r.h)
 	x1, y1 := clampi(addSat(rx, rw), 0, r.w), clampi(addSat(ry, rh), 0, r.h)
+
 	r.damage = r.damage[:0]
+
 	if r.sink != nil {
 		if x1 > x0 && y1 > y0 {
 			r.damage = append(r.damage, [4]int{x0, y0, x1 - x0, y1 - y0})
 		}
+
 		r.fullDamage = false
 
 		return r.endSinkFrame()
 	}
+
 	if r.w > 0 && r.h > 0 {
 		r.damage = r.software().Damage(r.damage, r.fullDamage, x0, y0, x1, y1)
 		r.fullDamage = false
@@ -343,6 +369,7 @@ func (r *Raster) FillRect(x, y, w, h float32, rgba [4]float32) {
 
 		return
 	}
+
 	r.fillRectKeep(x, y, w, h, rgba, r.alpha != 0)
 }
 
@@ -364,11 +391,13 @@ func (r *Raster) FrameRect(x, y, w, h, t float32, rgba [4]float32) {
 	if t <= 0 || w <= 0 || h <= 0 {
 		return
 	}
+
 	if t*2 >= w || t*2 >= h {
 		r.FillRect(x, y, w, h, rgba)
 
 		return
 	}
+
 	r.FillRect(x, y, w, t, rgba)
 	r.FillRect(x, y+h-t, w, t, rgba)
 	r.FillRect(x, y+t, t, h-2*t, rgba)
@@ -383,6 +412,7 @@ func (r *Raster) RoundRect(x, y, w, h, radius float32, rgba [4]float32) {
 
 		return
 	}
+
 	r.roundRectKeep(x, y, w, h, radius, rgba, r.alpha != 0)
 }
 
@@ -390,20 +420,27 @@ func roundEdges(row []uint32, x0, x1, sa, sb int, cx, bx, qy, rad float32, p pai
 	for px := x0; px < x1; px++ {
 		if px == sa {
 			px = sb - 1 // skip the solid span
+
 			continue
 		}
+
 		qx := absf(float32(px)+0.5-cx) - bx
+
 		var d float32
+
 		if qx <= 0 && qy <= 0 {
 			d = max(qx, qy) - rad
 			if d <= -0.5 {
 				row[px] = p.over(row[px], int(p.a), keep)
+
 				continue
 			}
 		} else {
 			mx, my := max(qx, 0), max(qy, 0)
+
 			d = sqrtf(mx*mx+my*my) + min(max(qx, qy), 0) - rad
 		}
+
 		putCov(&row[px], p, clampf(0.5-d, 0, 1), keep)
 	}
 }
@@ -415,6 +452,7 @@ func (r *Raster) Circle(cx, cy, radius, lineWidth float32, rgba [4]float32) {
 
 		return
 	}
+
 	r.circleKeep(cx, cy, radius, lineWidth, rgba, r.alpha != 0)
 }
 
@@ -427,6 +465,7 @@ func (r *Raster) Line(x1, y1, x2, y2, width float32, rgba [4]float32) {
 
 		return
 	}
+
 	r.lineKeep(x1, y1, x2, y2, width, rgba, r.alpha != 0)
 }
 
@@ -434,6 +473,7 @@ func (r *Raster) Line(x1, y1, x2, y2, width float32, rgba [4]float32) {
 // straight edges need no sqrt, only true corner pixels do.
 func sdWidgetBox(sx, sy, cx, cy, hw, hh, rad float32, corners int) float32 {
 	px, py := sx-cx, sy-cy
+
 	var bit int
 
 	switch {
@@ -446,10 +486,12 @@ func sdWidgetBox(sx, sy, cx, cy, hw, hh, rad float32, corners int) float32 {
 	default:
 		bit = CornerBottomRight
 	}
+
 	rr := float32(0)
 	if corners&bit != 0 {
 		rr = rad
 	}
+
 	qx, qy := absf(px)-(hw-rr), absf(py)-(hh-rr)
 	if qx <= 0 || qy <= 0 {
 		return max(qx, qy) - rr
@@ -470,6 +512,7 @@ func (r *Raster) Widget(x, y, w, h, radius float32, corners int,
 
 		return
 	}
+
 	r.widgetKeep(x, y, w, h, radius, corners,
 		innerTop, innerBottom, outline, outlineWidth, emboss, r.alpha != 0)
 }
@@ -477,9 +520,11 @@ func (r *Raster) Widget(x, y, w, h, radius float32, corners int,
 func widgetSpan(row []uint32, sy, x, y, w, h, safe float32, x0, x1 int, pInner paint, keep bool) (int, int) {
 	rowInside := (sy-y) >= safe && (y+h-sy) >= safe
 	sa, sb := x1, x1 // interior span of this row, filled directly
+
 	if rowInside {
 		sa = clampi(int(ceilf(x+safe-0.5)), x0, x1)
 		sb = clampi(int(floorf(x+w-safe-0.5))+1, x0, x1)
+
 		if sb <= sa {
 			sa, sb = x1, x1
 		} else {
@@ -508,29 +553,37 @@ func (b roundedBox) drawEdges(row []uint32, x0, x1, sa, sb int, sy, ow float32, 
 	for px := x0; px < x1; px++ {
 		if px == sa {
 			px = sb - 1 // skip the interior span
+
 			continue
 		}
+
 		sx := float32(px) + 0.5
 		d := b.distance(sx, sy)
 		cov := clampf(0.5-d, 0, 1)
+
 		if inks.hasEmboss && sy > b.cy {
 			// emboss: the same shape shifted 1px down, visible only outside
 			de := b.distance(sx, sy-1)
 			ecov := clampf(0.5-de, 0, 1) - cov
+
 			if ecov > 0 {
 				putCov(&row[px], inks.emboss, ecov, keep)
 			}
 		}
+
 		if cov <= 0 {
 			continue
 		}
+
 		if inks.hasInner {
 			putCov(&row[px], inks.inner, cov, keep)
 		}
+
 		if ow > 0 {
 			// outline band: inside the edge, ow pixels wide
 			innerCov := clampf(0.5-(d+ow), 0, 1)
 			band := cov - innerCov
+
 			if band > 0 {
 				putCov(&row[px], inks.outline, band, keep)
 			}
@@ -559,6 +612,7 @@ func (r *Raster) WidgetBase(p *WidgetBase) {
 
 		return
 	}
+
 	r.widgetBaseKeep(p, r.alpha != 0)
 }
 
@@ -570,6 +624,7 @@ func (p paint) over(dst uint32, factor int, keep bool) uint32 {
 	if factor <= 0 {
 		return dst
 	}
+
 	if factor >= 256 {
 		return p.rgb
 	}
@@ -583,6 +638,7 @@ func (inks widgetPaint) baseSpan(row []uint32, sy, cy, hh, hhi, px1 float32, kee
 	co := clampf(0.5-(ay-hh), 0, 1)
 	ci := min(co, clampf(0.5-(ay-hhi), 0, 1))
 	ec := float32(0)
+
 	if inks.hasEmboss && sy > cy {
 		ec = clampf(0.5-(absf(sy-px1-cy)-hh), 0, 1) - co
 	}
@@ -594,6 +650,7 @@ func (inks widgetPaint) baseSpan(row []uint32, sy, cy, hh, hhi, px1 float32, kee
 
 	fillInner := inks.hasInner && ci > 0
 	hasEdge := ec > 0 || band > 0
+
 	if !hasEdge {
 		if fillInner {
 			pIn.span(row, 0, len(row), int(ci*float32(pIn.a)+0.5), keep)
@@ -601,15 +658,19 @@ func (inks widgetPaint) baseSpan(row []uint32, sy, cy, hh, hhi, px1 float32, kee
 
 		return
 	}
+
 	fe := int(ec*float32(pEmb.a) + 0.5)
 	fi := 0
+
 	if fillInner {
 		fi = int(ci*float32(pIn.a) + 0.5)
 	}
+
 	fo := int(band*float32(pOut.a) + 0.5)
 
 	for i := range row {
 		d := pEmb.over(row[i], fe, keep)
+
 		d = pIn.over(d, fi, keep)
 		row[i] = pOut.over(d, fo, keep)
 	}
@@ -623,10 +684,13 @@ func (p *WidgetBase) paintInterior(dst *uint32, sx, sy, px1, ci float32, pIn pai
 	}
 
 	pi := pIn
+
 	if gradient && p.ShadeHorizontal {
 		t := clampf((sx-(x+px1))/max(1, w-2*px1), 0, 1)
+
 		pi = p.shade(t, keep)
 	}
+
 	putCov(dst, pi, ci, keep)
 }
 
@@ -642,28 +706,34 @@ func (p *WidgetBase) baseEdges(
 	for px := x0; px < x1; px++ {
 		if px == spanA && spanA < spanB {
 			px = spanB - 1
+
 			continue
 		}
 
 		sx := float32(px) + 0.5
 		d := outer.distance(sx, sy)
 		co := clampf(0.5-d, 0, 1)
+
 		if inks.hasEmboss && sy > outer.cy {
 			de := outer.distance(sx, sy-px1)
 			ec := clampf(0.5-de, 0, 1) - co
+
 			if ec > 0 {
 				putCov(&row[px], inks.emboss, ec, keep)
 			}
 		}
+
 		if co <= 0 {
 			continue
 		}
 
 		di := inner.distance(sx, sy)
 		ci := min(co, clampf(0.5-di, 0, 1))
+
 		if inks.hasInner && ci > 0 {
 			p.paintInterior(&row[px], sx, sy, px1, ci, inks.inner, gradient, keep)
 		}
+
 		if inks.hasOutline && co-ci > 0 {
 			putCov(&row[px], inks.outline, co-ci, keep)
 		}
@@ -678,6 +748,7 @@ func (r *Raster) Ellipse(cx, cy, rx, ry, lineWidth float32, rgba [4]float32) {
 
 		return
 	}
+
 	r.ellipseKeep(cx, cy, rx, ry, lineWidth, rgba, r.alpha != 0)
 }
 
@@ -687,8 +758,10 @@ func erfApprox(x float32) float32 {
 	if x < 0 {
 		s = -1
 	}
+
 	a := absf(x)
 	t := 1 + (0.278393+(0.230389+0.078108*(a*a))*a)*a
+
 	t *= t
 
 	return s - s/(t*t)
@@ -708,6 +781,7 @@ func shadowGauss(px, py, hw, hh, corner, sigma float32) float32 {
 		delta := min(hh-corner-absf(py-y), 0)
 		curved := hw - corner + sqrtf(max(0, corner*corner-delta*delta))
 		along := 0.5 * (erfApprox((px+curved)*k) - erfApprox((px-curved)*k))
+
 		v += along * expf(-(y*y)/(2*sigma*sigma)) * norm
 	}
 
@@ -722,9 +796,11 @@ func (r *Raster) Shadow(x, y, w, h, radius, size, alpha float32) {
 
 		return
 	}
+
 	if size <= 0 || alpha <= 0 {
 		return
 	}
+
 	shape := [4]float32{x, y + size*0.25, w, h}
 	box := [4]float32{x, y, w, h}
 	r.shadowKeep(shape, radius, box, radius, size, false, [4]float32{0, 0, 0, 1}, alpha, r.alpha != 0)
@@ -744,6 +820,7 @@ func (r *Raster) BoxShadow(
 
 		return
 	}
+
 	r.shadowKeep(shape, radius, box, boxRadius, max(sigma, 0), true, rgba, 1, r.alpha != 0)
 }
 
@@ -757,6 +834,7 @@ func (r *Raster) Polygon(pts [][2]float32, rgba [4]float32) {
 
 		return
 	}
+
 	r.polygonKeep(pts, rgba, r.alpha != 0)
 }
 
@@ -769,24 +847,32 @@ func polygonSample(pts [][2]float32, xs, cov []float32, sy, subW float32, x0, x1
 		ay, by := pts[j][1], pts[i][1]
 		if (ay <= sy && by > sy) || (by <= sy && ay > sy) {
 			t := (sy - ay) / (by - ay)
+
 			xs[nx] = pts[j][0] + t*(pts[i][0]-pts[j][0])
 			nx++
 		}
 	}
+
 	if nx < 2 {
 		return false
 	}
+
 	slices.Sort(xs[:nx])
+
 	// even-odd spans with fractional horizontal coverage at the ends
 	for k := 0; k+1 < nx; k += 2 {
 		a, b := max(xs[k], float32(x0)), min(xs[k+1], float32(x1))
 		if b <= a {
 			continue
 		}
+
 		hit = true
+
 		ia, ib := int(floorf(a)), int(floorf(b))
+
 		if ia == ib {
 			cov[ia-x0] += (b - a) * subW
+
 			continue
 		}
 
@@ -794,6 +880,7 @@ func polygonSample(pts [][2]float32, xs, cov []float32, sy, subW float32, x0, x1
 		for x := ia + 1; x < ib; x++ {
 			cov[x-x0] += subW
 		}
+
 		if ib < x1 {
 			cov[ib-x0] += (b - float32(ib)) * subW
 		}
@@ -825,6 +912,7 @@ func (r *Raster) Triangles(co [][2]float32, col [][4]float32) {
 
 		return
 	}
+
 	r.trianglesKeep(co, col, r.alpha != 0)
 }
 
@@ -836,6 +924,7 @@ func (r *Raster) Points(co [][2]float32, col [][4]float32, size float32) {
 
 		return
 	}
+
 	if len(col) < len(co) {
 		co = co[:len(col)]
 	}
@@ -859,6 +948,7 @@ func (r *Raster) HSVCircle(cx, cy, radius, value float32) {
 
 		return
 	}
+
 	r.hsvCircleKeep(cx, cy, radius, value, r.alpha != 0)
 }
 
@@ -869,6 +959,7 @@ func (r *Raster) Gradient(x, y, w, h float32, tl, tr, br, bl [4]float32) {
 
 		return
 	}
+
 	r.gradientKeep(x, y, w, h, tl, tr, br, bl, r.alpha != 0)
 }
 
@@ -881,6 +972,7 @@ func (r *Raster) Sphere(cx, cy, radius float32, light [3]float32, rgba [4]float3
 
 		return
 	}
+
 	r.sphereKeep(cx, cy, radius, light, rgba, r.alpha != 0)
 }
 
@@ -889,6 +981,7 @@ func (r *Raster) clipBox(fx0, fy0, fx1, fy1 float32) (x0, y0, x1, y1 int, ok boo
 	if !(fx1 > fx0) || !(fy1 > fy0) {
 		return 0, 0, 0, 0, false
 	}
+
 	// Guard against NaN / huge values before converting to int.
 	fx0 = clampf(fx0, -1e6, 1e6)
 	fy0 = clampf(fy0, -1e6, 1e6)
@@ -909,11 +1002,13 @@ func (r *Raster) resetClip() {
 func (r *Raster) resize(w, h int) {
 	r.w, r.h = max(1, w), max(1, h)
 	r.fullDamage = true
+
 	if r.sink != nil {
 		r.cpu = nil
 	} else if r.cpu != nil {
 		r.cpu = software.New(r.w, r.h, r.cpu)
 	}
+
 	r.resetClip()
 }
 
@@ -934,6 +1029,7 @@ func (r *Raster) fillRectKeep(x, y, w, h float32, rgba [4]float32, keep bool) {
 	if !ok {
 		return
 	}
+
 	p := paintFrom(keepAlpha(keep), rgba)
 	if p.a <= 0 {
 		return
@@ -945,6 +1041,7 @@ func (r *Raster) fillRectKeep(x, y, w, h float32, rgba [4]float32, keep bool) {
 		if cy <= 0 {
 			continue
 		}
+
 		row := r.row(py)
 		// fully covered interior span
 		ix0 := clampi(int(ceilf(fx0)), x0, x1)
@@ -954,11 +1051,14 @@ func (r *Raster) fillRectKeep(x, y, w, h float32, rgba [4]float32, keep bool) {
 			cx := min(fx1, float32(px)+1) - max(fx0, float32(px))
 			putCov(&row[px], p, cx*cy, keep)
 		}
+
 		factor := 256
 		if !(cy >= 1 && p.a >= 256) {
 			factor = int(cy*float32(p.a) + 0.5)
 		}
+
 		p.span(row, ix0, ix1, factor, keep)
+
 		// trailing partial column(s); when the rect sits inside one pixel
 		// the leading loop already covered it (ix1 < ix0)
 		from := max(ix1, ix0)
@@ -973,21 +1073,26 @@ func (r *Raster) roundRectKeep(x, y, w, h, radius float32, rgba [4]float32, keep
 	if w <= 0 || h <= 0 {
 		return
 	}
+
 	hw, hh := w*0.5, h*0.5
 	rad := min(radius, hw, hh)
+
 	if rad <= 0.25 {
 		r.fillRectKeep(x, y, w, h, rgba, keep)
 
 		return
 	}
+
 	x0, y0, x1, y1, ok := r.clipBox(x, y, x+w, y+h)
 	if !ok {
 		return
 	}
+
 	p := paintFrom(keepAlpha(keep), rgba)
 	if p.a <= 0 {
 		return
 	}
+
 	cx, cy := x+hw, y+hh
 	bx, by := hw-rad, hh-rad
 	rin := rad - 0.5 // coverage is exactly 1 inside this radius
@@ -998,6 +1103,7 @@ func (r *Raster) roundRectKeep(x, y, w, h, radius float32, rgba [4]float32, keep
 		// half-width (from cx) of this row's fully covered span; the SDF
 		// only runs on the anti-aliased rim
 		ih := float32(-1)
+
 		if rin > 0 {
 			if qy <= 0 {
 				ih = bx + rin
@@ -1005,10 +1111,12 @@ func (r *Raster) roundRectKeep(x, y, w, h, radius float32, rgba [4]float32, keep
 				ih = bx + sqrtf(rin*rin-qy*qy)
 			}
 		}
+
 		sa, sb := x1, x0 // solid span [sa, sb)
 		if ih >= 0 {
 			sa = clampi(int(ceilf(cx-ih-0.5)), x0, x1)
 			sb = clampi(int(floorf(cx+ih-0.5))+1, x0, x1)
+
 			if sb > sa {
 				p.span(row, sa, sb, int(p.a), keep)
 			} else {
@@ -1024,15 +1132,19 @@ func (r *Raster) circleKeep(cx, cy, radius, lineWidth float32, rgba [4]float32, 
 	if radius <= 0 {
 		return
 	}
+
 	ext := radius + max(lineWidth, 0) + 1
 	x0, y0, x1, y1, ok := r.clipBox(cx-ext, cy-ext, cx+ext, cy+ext)
+
 	if !ok {
 		return
 	}
+
 	p := paintFrom(keepAlpha(keep), rgba)
 	if p.a <= 0 {
 		return
 	}
+
 	halfLW := lineWidth * 0.5
 
 	for py := y0; py < y1; py++ {
@@ -1042,12 +1154,15 @@ func (r *Raster) circleKeep(cx, cy, radius, lineWidth float32, rgba [4]float32, 
 		for px := x0; px < x1; px++ {
 			dx := float32(px) + 0.5 - cx
 			dist := sqrtf(dx*dx + dy*dy)
+
 			var cov float32
+
 			if lineWidth > 0 {
 				cov = clampf(halfLW-absf(dist-radius)+0.5, 0, 1)
 			} else {
 				cov = clampf(radius-dist+0.5, 0, 1)
 			}
+
 			putCov(&row[px], p, cov, keep)
 		}
 	}
@@ -1057,31 +1172,37 @@ func (r *Raster) lineKeep(x1, y1, x2, y2, width float32, rgba [4]float32, keep b
 	if width <= 0 {
 		width = 1
 	}
+
 	if y1 == y2 {
 		xa, xb := min(x1, x2), max(x1, x2)
 		r.fillRectKeep(xa, y1-(width-1)*0.5, max(xb-xa, 1), width, rgba, keep)
 
 		return
 	}
+
 	if x1 == x2 {
 		ya, yb := min(y1, y2), max(y1, y2)
 		r.fillRectKeep(x1-(width-1)*0.5, ya, width, max(yb-ya, 1), rgba, keep)
 
 		return
 	}
+
 	// diagonal: anti-aliased capsule between pixel centers
 	ax, ay, bx, by := x1+0.5, y1+0.5, x2+0.5, y2+0.5
 	hw := width * 0.5
 	ix0, iy0, ix1, iy1, ok := r.clipBox(
 		min(ax, bx)-hw-1, min(ay, by)-hw-1,
 		max(ax, bx)+hw+1, max(ay, by)+hw+1)
+
 	if !ok {
 		return
 	}
+
 	p := paintFrom(keepAlpha(keep), rgba)
 	if p.a <= 0 {
 		return
 	}
+
 	vx, vy := bx-ax, by-ay
 	len2 := vx*vx + vy*vy
 
@@ -1099,62 +1220,87 @@ func (r *Raster) lineKeep(x1, y1, x2, y2, width float32, rgba [4]float32, keep b
 	}
 }
 
+func widgetInnerColors(top, bottom *[4]float32) (*[4]float32, *[4]float32) {
+	if top == nil {
+		top = bottom
+	}
+
+	if bottom == nil {
+		bottom = top
+	}
+
+	return top, bottom
+}
+
 func (r *Raster) widgetKeep(x, y, w, h, radius float32, corners int,
 	innerTop, innerBottom, outline *[4]float32, outlineWidth float32, emboss *[4]float32, keep bool,
 ) {
 	if w <= 0 || h <= 0 {
 		return
 	}
+
 	hw, hh := w*0.5, h*0.5
 	rad := clampf(radius, 0, min(hw, hh))
 	cx, cy := x+hw, y+hh
 	ow := float32(0)
+
 	if outline != nil {
 		ow = max(outlineWidth, 0)
 	}
+
 	hasEmboss := emboss != nil && emboss[3] > 0
 	emb := float32(1)
+
 	if hasEmboss {
 		emb = 2
 	}
+
 	x0, y0, x1, y1, ok := r.clipBox(x-1, y-1, x+w+1, y+h+emb)
 	if !ok {
 		return
 	}
-	top := innerTop
-	if top == nil {
-		top = innerBottom
-	}
-	bot := innerBottom
-	if bot == nil {
-		bot = innerTop
-	}
+
+	top, bot := widgetInnerColors(innerTop, innerBottom)
 	gradient := top != nil && bot != nil && *top != *bot
 	box := roundedBox{cx, cy, hw, hh, rad, corners}
 	inks := widgetPaint{hasInner: top != nil, hasEmboss: hasEmboss, hasOutline: ow > 0}
+
 	if top != nil {
 		inks.inner = paintFrom(keepAlpha(keep), *top)
 	}
+
 	if outline != nil {
 		inks.outline = paintFrom(keepAlpha(keep), *outline)
 	}
+
 	if hasEmboss {
 		inks.emboss = paintFrom(keepAlpha(keep), *emboss)
 	}
+
 	// fully covered interior margin: no SDF needed farther than this
 	safe := rad + ow + 1
 
 	for py := y0; py < y1; py++ {
 		row := r.row(py)
 		sy := float32(py) + 0.5
+
 		if gradient {
 			t := clampf((sy-y)/h, 0, 1)
 
 			inks.inner = paintFrom(keepAlpha(keep), lerp4(*top, *bot, t))
 		}
+
 		sa, sb := widgetSpan(row, sy, x, y, w, h, safe, x0, x1, inks.inner, keep)
 		box.drawEdges(row, x0, x1, sa, sb, sy, ow, inks, keep)
 	}
+}
+
+func (p *WidgetBase) pixelSize() float32 {
+	if !(p.Pixelsize > 0) { // NaN pixel size defaults to one.
+		return 1
+	}
+
+	return p.Pixelsize
 }
 
 func (r *Raster) widgetBaseKeep(p *WidgetBase, keep bool) {
@@ -1163,11 +1309,7 @@ func (r *Raster) widgetBaseKeep(p *WidgetBase, keep bool) {
 		return
 	}
 
-	px1 := p.Pixelsize
-	if !(px1 > 0) { // NaN pixel size defaults to one.
-		px1 = 1
-	}
-
+	px1 := p.pixelSize()
 	hw, hh, cx, cy := w*0.5, h*0.5, x+w*0.5, y+h*0.5
 	rad := clampf(p.Rad, 0, min(hw, hh))
 	hwi, hhi := hw-px1, hh-px1
@@ -1176,6 +1318,7 @@ func (r *Raster) widgetBaseKeep(p *WidgetBase, keep bool) {
 	hasInner := p.Inner1[3] > 0 || p.Inner2[3] > 0 || p.AlphaChecker
 	hasOutline := p.Outline[3] > 0
 	hasEmboss := p.Emboss[3] > 0
+
 	if !hasInner && !hasOutline && !hasEmboss {
 		return
 	}
@@ -1186,7 +1329,6 @@ func (r *Raster) widgetBaseKeep(p *WidgetBase, keep bool) {
 	}
 
 	gradient := p.Inner1 != p.Inner2
-	perPixelInner := p.AlphaChecker || (gradient && p.ShadeHorizontal)
 	outer := roundedBox{cx, cy, hw, hh, rad, p.Corners}
 	inner := roundedBox{cx, cy, hwi, hhi, radi, p.Corners}
 	inks := widgetPaint{
@@ -1198,23 +1340,24 @@ func (r *Raster) widgetBaseKeep(p *WidgetBase, keep bool) {
 
 	// columns farther than this from the edges never see a corner
 	cornerw := max(rad, radi) + px1 + 1
-	ma := clampi(int(ceilf(x+cornerw-0.5)), x0, x1)
+	spanA := clampi(int(ceilf(x+cornerw-0.5)), x0, x1)
+	spanB := clampi(int(floorf(x+w-cornerw-0.5))+1, spanA, x1)
 
-	mb := clampi(int(floorf(x+w-cornerw-0.5))+1, ma, x1)
+	if p.AlphaChecker || (gradient && p.ShadeHorizontal) {
+		spanA, spanB = x1, x1
+	}
 
 	for py := y0; py < y1; py++ {
 		row := r.row(py)
 		sy := float32(py) + 0.5
+
 		if gradient && !p.ShadeHorizontal {
 			t := clampf((sy-(y+px1))/max(1, h-2*px1), 0, 1)
+
 			inks.inner = p.shade(t, keep)
 		}
 
 		// middle columns: row-constant coverage
-		spanA, spanB := ma, mb
-		if perPixelInner {
-			spanA, spanB = x1, x1 // rare: checker / horizontal shading
-		}
 		if spanA < spanB {
 			inks.baseSpan(row[spanA:spanB], sy, cy, hh, hhi, px1, keep)
 		}
@@ -1229,20 +1372,25 @@ func (r *Raster) ellipseKeep(cx, cy, rx, ry, lineWidth float32, rgba [4]float32,
 	if rx <= 0 || ry <= 0 {
 		return
 	}
+
 	if absf(rx-ry) < 1e-3 {
 		r.circleKeep(cx, cy, rx, lineWidth, rgba, keep)
 
 		return
 	}
+
 	ext := max(lineWidth, 0) + 1
 	x0, y0, x1, y1, ok := r.clipBox(cx-rx-ext, cy-ry-ext, cx+rx+ext, cy+ry+ext)
+
 	if !ok {
 		return
 	}
+
 	p := paintFrom(keepAlpha(keep), rgba)
 	if p.a <= 0 {
 		return
 	}
+
 	halfLW := lineWidth * 0.5
 
 	for py := y0; py < y1; py++ {
@@ -1256,50 +1404,52 @@ func (r *Raster) ellipseKeep(cx, cy, rx, ry, lineWidth float32, rgba [4]float32,
 			gx, gy := dx/rx, dy/ry
 			g := sqrtf(gx*gx + gy*gy)
 			d := -min(rx, ry)
+
 			if g > 0 {
 				d = (k - 1) * k / g
 			}
+
 			var cov float32
+
 			if lineWidth > 0 {
 				cov = clampf(halfLW-absf(d)+0.5, 0, 1)
 			} else {
 				cov = clampf(0.5-d, 0, 1)
 			}
+
 			putCov(&row[px], p, cov, keep)
 		}
 	}
 }
 
-func (r *Raster) shadowKeep(
-	shape [4]float32,
-	rad float32,
-	box [4]float32,
-	brad, size float32,
-	gauss bool,
-	rgba [4]float32,
-	gain float32,
-	keep bool,
+func (r *Raster) shadowKeep(shape [4]float32, rad float32, box [4]float32,
+	brad, size float32, gauss bool, rgba [4]float32, gain float32, keep bool,
 ) {
 	x, y, w, h := shape[0], shape[1], shape[2], shape[3]
 	if w <= 0 || h <= 0 {
 		return
 	}
+
 	if rgba[3] <= 0 || gain <= 0 || (!gauss && size <= 0) {
 		return
 	}
-	reach := size + 1
-	if gauss {
-		reach = 3*size + 1
-	}
+
+	reach := shadowReach(size, gauss)
 	x0, y0, x1, y1, ok := r.clipBox(x-reach, y-reach, x+w+reach, y+h+reach)
+
 	if !ok {
 		return
 	}
+
 	hw, hh, cx, cy := w*0.5, h*0.5, x+w*0.5, y+h*0.5
+
 	rad = clampf(rad, 0, min(hw, hh))
+
 	bhw, bhh := max(box[2], 0)*0.5, max(box[3], 0)*0.5
 	bcx, bcy := box[0]+bhw, box[1]+bhh
+
 	brad = clampf(brad, 0, min(bhw, bhh))
+
 	p := paintFrom(keepAlpha(keep), rgba)
 	hard := gauss && size < 0.25
 
@@ -1314,6 +1464,7 @@ func (r *Raster) shadowKeep(
 			if dbox <= -0.5 {
 				continue
 			}
+
 			var t float32
 
 			switch {
@@ -1326,12 +1477,22 @@ func (r *Raster) shadowKeep(
 				if d >= size {
 					continue
 				}
+
 				t = 1 - clampf(d/size, 0, 1)
 				t = t * t * (3 - 2*t) // smoothstep falloff
 			}
+
 			putCov(&row[px], p, t*gain*clampf(0.5+dbox, 0, 1), keep)
 		}
 	}
+}
+
+func shadowReach(size float32, gauss bool) float32 {
+	if gauss {
+		return 3*size + 1
+	}
+
+	return size + 1
 }
 
 func (r *Raster) polygonKeep(pts [][2]float32, rgba [4]float32, keep bool) {
@@ -1339,39 +1500,36 @@ func (r *Raster) polygonKeep(pts [][2]float32, rgba [4]float32, keep bool) {
 	if n < 3 {
 		return
 	}
-	minx, maxx := pts[0][0], pts[0][0]
 
-	miny, maxy := pts[0][1], pts[0][1]
-	for i := 1; i < n; i++ {
-		minx = min(minx, pts[i][0])
-		maxx = max(maxx, pts[i][0])
-		miny = min(miny, pts[i][1])
-		maxy = max(maxy, pts[i][1])
-	}
-	x0, y0, x1, y1, ok := r.clipBox(minx, miny, maxx, maxy)
+	x0, y0, x1, y1, ok := r.clipBox(polygonBounds(pts))
 	if !ok {
 		return
 	}
+
 	p := paintFrom(keepAlpha(keep), rgba)
 	if p.a <= 0 {
 		return
 	}
+
 	span := x1 - x0
 	if cap(r.polyCov) < span+1 {
 		r.polyCov = make([]float32, span+1)
 	} else {
 		r.polyCov = r.polyCov[:span+1]
 	}
+
 	if cap(r.polyXs) < n {
 		r.polyXs = make([]float32, n)
 	} else {
 		r.polyXs = r.polyXs[:n]
 	}
+
 	cov, xs := r.polyCov, r.polyXs
 	subW := float32(1) / polySubsamples
 
 	for py := y0; py < y1; py++ {
 		clear(cov)
+
 		hit := false
 
 		for s := range polySubsamples {
@@ -1380,6 +1538,7 @@ func (r *Raster) polygonKeep(pts [][2]float32, rgba [4]float32, keep bool) {
 				hit = true
 			}
 		}
+
 		if !hit {
 			continue
 		}
@@ -1389,6 +1548,20 @@ func (r *Raster) polygonKeep(pts [][2]float32, rgba [4]float32, keep bool) {
 			putCov(&row[x0+x], p, min(cov[x], 1), keep)
 		}
 	}
+}
+
+func polygonBounds(pts [][2]float32) (float32, float32, float32, float32) {
+	minx, miny := pts[0][0], pts[0][1]
+	maxx, maxy := minx, miny
+
+	for _, pt := range pts[1:] {
+		minx = min(minx, pt[0])
+		maxx = max(maxx, pt[0])
+		miny = min(miny, pt[1])
+		maxy = max(maxy, pt[1])
+	}
+
+	return minx, miny, maxx, maxy
 }
 
 func (r *Raster) trianglesKeep(co [][2]float32, col [][4]float32, keep bool) {
@@ -1405,17 +1578,20 @@ func (r *Raster) colorTriangle(v [3][2]float32, c [3][4]float32, keep bool) {
 	if area == 0 || area != area { // zero or NaN
 		return
 	}
+
 	if area < 0 {
 		v[1], v[2] = v[2], v[1]
 		c[1], c[2] = c[2], c[1]
 		area = -area
 	}
+
 	x0, y0, x1, y1, ok := r.clipBox(
 		min(v[0][0], v[1][0], v[2][0]), min(v[0][1], v[1][1], v[2][1]),
 		max(v[0][0], v[1][0], v[2][0]), max(v[0][1], v[1][1], v[2][1]))
 	if !ok {
 		return
 	}
+
 	flat := c[0] == c[1] && c[1] == c[2]
 	flatP := paintFrom(keepAlpha(keep), c[0])
 	tl0 := isTopLeft(v[1][0], v[1][1], v[2][0], v[2][1])
@@ -1432,9 +1608,11 @@ func (r *Raster) colorTriangle(v [3][2]float32, c [3][4]float32, keep bool) {
 			w0 := edgeFn(v[1][0], v[1][1], v[2][0], v[2][1], sx, sy)
 			w1 := edgeFn(v[2][0], v[2][1], v[0][0], v[0][1], sx, sy)
 			w2 := edgeFn(v[0][0], v[0][1], v[1][0], v[1][1], sx, sy)
+
 			if outsideEdge(w0, tl0) || outsideEdge(w1, tl1) || outsideEdge(w2, tl2) {
 				continue
 			}
+
 			if flat {
 				putCov(&row[px], flatP, 1, keep)
 			} else {
@@ -1444,6 +1622,7 @@ func (r *Raster) colorTriangle(v [3][2]float32, c [3][4]float32, keep bool) {
 				for k := range 4 {
 					rgba[k] = c[0][k]*b0 + c[1][k]*b1 + c[2][k]*b2
 				}
+
 				putCov(&row[px], paintFrom(keepAlpha(keep), rgba), 1, keep)
 			}
 		}
@@ -1454,6 +1633,7 @@ func (r *Raster) hsvCircleKeep(cx, cy, radius, value float32, keep bool) {
 	if radius <= 0 {
 		return
 	}
+
 	x0, y0, x1, y1, ok := r.clipBox(cx-radius-1, cy-radius-1, cx+radius+1, cy+radius+1)
 	if !ok {
 		return
@@ -1467,9 +1647,11 @@ func (r *Raster) hsvCircleKeep(cx, cy, radius, value float32, keep bool) {
 			dx := float32(px) + 0.5 - cx
 			dist := sqrtf(dx*dx + dy*dy)
 			cov := clampf(radius-dist+0.5, 0, 1)
+
 			if cov <= 0 {
 				continue
 			}
+
 			putCov(&row[px], paintFrom(keepAlpha(keep), wheelColor(dx, dy, dist/radius, value)), cov, keep)
 		}
 	}
@@ -1486,6 +1668,7 @@ func (r *Raster) gradientKeep(x, y, w, h float32, tl, tr, br, bl [4]float32, kee
 		v := clampf((float32(py)+0.5-y)/h, 0, 1)
 
 		var left, right [4]float32
+
 		for k := range 4 {
 			left[k] = tl[k] + (bl[k]-tl[k])*v
 			right[k] = tr[k] + (br[k]-tr[k])*v
@@ -1495,9 +1678,11 @@ func (r *Raster) gradientKeep(x, y, w, h float32, tl, tr, br, bl [4]float32, kee
 			u := clampf((float32(px)+0.5-x)/w, 0, 1)
 
 			var c [4]float32
+
 			for k := range 4 {
 				c[k] = left[k] + (right[k]-left[k])*u
 			}
+
 			putCov(&row[px], paintFrom(keepAlpha(keep), c), 1, keep)
 		}
 	}
@@ -1507,10 +1692,12 @@ func (r *Raster) sphereKeep(cx, cy, radius float32, light [3]float32, rgba [4]fl
 	if radius <= 0 {
 		return
 	}
+
 	x0, y0, x1, y1, ok := r.clipBox(cx-radius-1, cy-radius-1, cx+radius+1, cy+radius+1)
 	if !ok {
 		return
 	}
+
 	lighting := newSphereLighting(light, rgba)
 
 	for py := y0; py < y1; py++ {
@@ -1521,6 +1708,7 @@ func (r *Raster) sphereKeep(cx, cy, radius float32, light [3]float32, rgba [4]fl
 			nx := (float32(px) + 0.5 - cx) / radius
 			d2 := nx*nx + ny*ny
 			cov := clampf((1-sqrtf(d2))*radius+0.5, 0, 1)
+
 			if cov <= 0 {
 				continue
 			}

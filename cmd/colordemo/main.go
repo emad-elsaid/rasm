@@ -12,6 +12,7 @@ func main() {
 	mode := flag.String("mode", "picker", "picker or editors")
 	timeout := flag.Duration("timeout", 4*time.Second, "run time (0: until closed)")
 	dump := flag.String("dump", "", "write the rendered raster to this PNG")
+
 	flag.Parse()
 
 	switch *mode {

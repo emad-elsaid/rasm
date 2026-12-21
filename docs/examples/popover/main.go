@@ -17,6 +17,7 @@ func main() {
 
 		return
 	}
+
 	// #region popover
 	settings := popover.New(
 		"Settings",

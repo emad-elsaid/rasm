@@ -16,6 +16,7 @@ func TestScrollbar_SetVertical(t *testing.T) {
 	require.Greater(t, height, width)
 
 	sb.SetVertical(false)
+
 	w, h := rasm.Natural(sb, rd)
 	require.Equal(t, height, w)
 	require.Equal(t, width, h)
@@ -24,8 +25,10 @@ func TestScrollbar_SetVertical(t *testing.T) {
 func TestScrollbar_Wheel(t *testing.T) {
 	sb := New(Opt{})
 	require.NotNil(t, sb)
+
 	sb.X, sb.Y, sb.W, sb.H = 0, 0, 12, 200
 	sb.Value, sb.Factor = 0.25, 0.5
+
 	track, thumb, length := sb.rects()
 	require.Equal(t, 198, length) // the track is inset 1 px top and bottom
 	require.Greater(t, track.H(), 0)
@@ -40,12 +43,15 @@ func TestScrollbar_Wheel(t *testing.T) {
 
 	// wheel asks the client for a unit step
 	var got rasm.ScrollEvent
+
 	ctx := rasm.NewContext(sb)
+
 	ctx.Tap = func(e rasm.Event) {
 		if event, ok := e.(rasm.ScrollEvent); ok {
 			got = event
 		}
 	}
+
 	sb.Wheel(&rasm.InputEvent{Delta: -3})
 	require.Equal(t, 1, got.Mode)
 	require.Equal(t, 3.0, got.Amount)
@@ -53,15 +59,20 @@ func TestScrollbar_Wheel(t *testing.T) {
 
 func TestScrollbar_MoveTo(t *testing.T) {
 	sb := New(Opt{})
+
 	sb.X, sb.Y, sb.W, sb.H = 0, 0, 12, 100
 	sb.Value, sb.Factor = 0.8, 1.0
+
 	var got float64
+
 	ctx := rasm.NewContext(sb)
+
 	ctx.Tap = func(e rasm.Event) {
 		if event, ok := e.(rasm.ScrollEvent); ok {
 			got = event.Amount
 		}
 	}
+
 	sb.moveTo(0.9) // span 0.2: max first is 0.8
 	require.InDelta(t, 0.8, got, 1e-9)
 }

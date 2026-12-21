@@ -30,17 +30,21 @@ func New(message string, o Opt) *Toast {
 	if o.Duration == 0 {
 		o.Duration = 5 * time.Second
 	}
+
 	if o.Icon == nil {
 		o.Icon = icons.Info
 	}
+
 	w := &Toast{
 		message:  label.New(message, label.Opt{Icon: o.Icon}),
 		duration: o.Duration, onDismiss: o.OnDismiss,
 	}
+
 	w.closeButton = button.New("", button.Opt{
 		Fixed: true, Desc: "Dismiss notification", Disabled: o.Disabled,
 		Icon: icons.X, Flat: true, OnClick: w.Dismiss,
 	})
+
 	content := row.New(row.Opt{}, w.message, w.closeButton)
 
 	return rasm.InitStack(w, rasm.StackOpt{Opt: o.Opt, Padding: rasm.Unit() / 4}, []rasm.Widget{content})
@@ -60,6 +64,7 @@ func (*Toast) WidgetInfo() rasm.Metadata {
 // Show replaces the message and restarts its lifetime on the next frame.
 func (w *Toast) Show(message string) {
 	w.message.SetText(message)
+
 	w.running = false
 	w.SetVisible(true)
 	w.RequestFrame(0)
@@ -70,8 +75,10 @@ func (w *Toast) Dismiss() {
 	if !w.Visible() {
 		return
 	}
+
 	w.running = false
 	w.SetVisible(false)
+
 	if w.onDismiss != nil {
 		w.onDismiss()
 	}
@@ -82,16 +89,19 @@ func (w *Toast) Frame() {
 	if w.duration < 0 || w.Ctx() == nil {
 		return
 	}
+
 	now := w.Ctx().Now()
 	if !w.running {
 		w.started = now
 		w.running = true
 	}
+
 	remaining := w.duration - (now - w.started)
 	if remaining <= 0 {
 		w.Dismiss()
 
 		return
 	}
+
 	w.RequestFrame(remaining)
 }

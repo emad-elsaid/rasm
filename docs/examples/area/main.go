@@ -18,6 +18,7 @@ func main() {
 
 		return
 	}
+
 	// #region area
 	body := column.New(column.Opt{}, label.New("Editor contents", label.Opt{}))
 	area := area.New(

@@ -26,6 +26,7 @@ func AnchorOffset(anchor, extra, loBit, hiBit int) int {
 	if lo && !hi {
 		return 0
 	}
+
 	if hi && !lo {
 		return extra
 	}
@@ -46,17 +47,21 @@ func Place(rd *rasm.Renderer, c *rasm.Base, x0, y0, pw, ph int) {
 	y := g.Rely*float32(ph) + g.Y
 	ww := g.Relwidth*float32(pw) + g.Width
 	hh := g.Relheight*float32(ph) + g.Height
+
 	if !g.HasWidth && g.Width == 0 && g.Relwidth == 0 {
 		ww = float32(rw)
 	}
+
 	if !g.HasHeight && g.Height == 0 && g.Relheight == 0 {
 		hh = float32(rh)
 	}
+
 	// place defaults to nw
 	a := g.Anchor
 	if a == 0 {
 		a = rasm.AnchorN | rasm.AnchorW
 	}
+
 	x -= float32(AnchorOffset(a, int(ww), rasm.AnchorW, rasm.AnchorE))
 	y -= float32(AnchorOffset(a, int(hh), rasm.AnchorN, rasm.AnchorS))
 	rasm.Arrange(c, x0+int(x), y0+int(y), int(ww), int(hh), rd)
@@ -71,13 +76,16 @@ func DrawTree(rd *rasm.Renderer, n *rasm.Base) {
 	if !n.Visible() {
 		return
 	}
+
 	r := rasm.R(n.X-3, n.Y-3, n.W+6, n.H+6)
 	if !rd.ClipVisible(r) {
 		return
 	}
+
 	if c, ok := n.Widget.(rasm.Drawer); ok {
 		c.Draw(rd)
 	}
+
 	rd.ClipPush(n.X, n.Y, n.W, n.H+2) // Clip children to the container.
 	rasm.DrawFilteredKids(n, rd, geomShown)
 	rd.ClipPop()

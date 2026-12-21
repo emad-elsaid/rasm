@@ -18,7 +18,9 @@ func TestThemeLoadJSON(t *testing.T) {
 		ThemeLoadJSON([]byte(`{"themes":[{"name":"RegistryFailure","colors":{"text":"#010203","custom.old":1}}]}`)),
 	)
 	require.NoError(t, SetTheme("RegistryFailure"))
+
 	count, active, generation := ThemeCount(), ActiveTheme(), ThemeGen()
+
 	require.Equal(t, 1, ThemeAdded())
 	require.Equal(t, 1, ThemeIgnored())
 
@@ -34,10 +36,12 @@ func TestThemeLoadJSON(t *testing.T) {
 	require.Same(t, active, ActiveTheme())
 	require.Equal(t, generation, ThemeGen())
 	require.Equal(t, [4]uint8{1, 2, 3, 255}, ThemeAt(count-1).Text)
+
 	value, ok := ThemeNum("custom.old")
 
 	require.True(t, ok)
 	require.Equal(t, float64(1), value)
+
 	_, ok = ThemeNum("custom.new")
 	require.False(t, ok)
 

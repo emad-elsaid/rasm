@@ -22,6 +22,7 @@ type style struct {
 func pathStyles(text string) []style {
 	d := xml.NewDecoder(strings.NewReader(text))
 	stack := []style{{matrix: rasterx.Identity, stroke: "none"}}
+
 	var paths []style
 
 	for {
@@ -29,15 +30,18 @@ func pathStyles(text string) []style {
 		if err == io.EOF {
 			return paths
 		}
+
 		if err != nil {
 			log.Fatal(err)
 		}
+
 		switch el := t.(type) {
 		case xml.StartElement:
 			s := stack[len(stack)-1]
 			for _, attr := range el.Attr {
 				s.apply(attr.Name.Local, attr.Value)
 			}
+
 			stack = append(stack, s)
 
 			switch el.Name.Local {
@@ -82,6 +86,7 @@ func (s *style) apply(key, value string) {
 
 func transform(m rasterx.Matrix2D, value string) rasterx.Matrix2D {
 	op, args, _ := strings.Cut(strings.TrimSuffix(value, ")"), "(")
+
 	p, err := oksvg.ReadFloatList(args)
 	if err != nil {
 		log.Fatal(err)
@@ -105,9 +110,11 @@ func (s style) strokeCode(p oksvg.SvgPath) string {
 	if s.stroke == "none" {
 		return "nil"
 	}
+
 	if s.cap != "round" || len(p.Dash) != 0 || p.LineGap != nil || p.LeadLineCap != nil {
 		log.Fatal("unsupported stroke style")
 	}
+
 	ink := rasterx.ApplyOpacity(p.GetLineColor(), p.LineOpacity)
 
 	return fmt.Sprintf("&stroke{%#v,%d,%d,%d}", ink, int32(p.LineWidth*64), int32(p.MiterLimit*64), p.LineJoin)
@@ -117,8 +124,10 @@ func (s style) gradientCode(icon *oksvg.SvgIcon, p oksvg.SvgPath) string {
 	if !strings.HasPrefix(s.fill, "url(") {
 		return "nil"
 	}
+
 	id := strings.TrimSuffix(strings.TrimPrefix(s.fill, "url(#"), ")")
 	g := icon.Grads[id]
+
 	if g == nil || g.Units != rasterx.UserSpaceOnUse {
 		log.Fatal("unsupported gradient: ", id)
 	}

@@ -16,28 +16,40 @@ import (
 
 func TestWindow_DetachMetal(t *testing.T) {
 	t.Setenv(selection.RendererEnv, selection.Metal)
-	var err, reason error
-	var reported []error
-	var recovered bool
+
+	var (
+		err, reason error
+		reported    []error
+		recovered   bool
+	)
+
 	mainThread(func() {
 		ctx := rasm.NewContext(column.New(column.Opt{}))
 		defer ctx.Free()
+
 		ctx.OnRenderError = func(err error) { reported = append(reported, err) }
+
 		var w *Window
+
 		w, err = NewWindow("Metal recovery", ctx, 180, 120)
 		if err != nil {
 			return
 		}
 		defer w.Free()
+
 		w.Show()
+
 		if err = w.RunFor(150 * time.Millisecond); err != nil {
 			return
 		}
+
 		if w.backend == nil || w.Frames() == 0 {
 			return
 		}
+
 		count := w.Frames()
 		w.backend.Close()
+
 		reason = w.RenderNow()
 		err = w.RunFor(100 * time.Millisecond)
 		recovered = w.RendererName() == selection.Software && !w.raster.SinkAttached() && w.metalLayer == 0 &&

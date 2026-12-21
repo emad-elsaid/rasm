@@ -30,6 +30,7 @@ func TestInk(t *testing.T) {
 	for i := range r.Pixels() {
 		r.Pixels()[i] = bg
 	}
+
 	r.Pixels()[0] = ARGB([4]uint8{1, 2, 3, 255})
 	r.Pixels()[3] = ARGB([4]uint8{4, 5, 6, 255})
 
@@ -50,6 +51,7 @@ func TestDumpRaster(t *testing.T) {
 	r := gpu.NewRaster(4, 4)
 	path := filepath.Join(t.TempDir(), "nested", "out.png")
 	require.NoError(t, DumpRaster(r, path))
+
 	st, err := os.Stat(path)
 	require.NoError(t, err)
 	require.NotZero(t, st.Size())

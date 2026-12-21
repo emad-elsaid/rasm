@@ -32,16 +32,19 @@ func (z *glyphRaster) release() {
 	if int64(cap(z.scratch.Pix))+9*int64(cap(z.mask.Pix))+z.segmentBytes > maxScratchBytes {
 		return
 	}
+
 	if z.peak < cap(z.mask.Pix)/4 {
 		z.mask = image.Alpha{}
 		z.path = vector.Rasterizer{}
 	}
+
 	z.peak = 0
 	if z.resetBuffer {
 		z.buf = sfnt.Buffer{}
 		z.segmentBytes = 0
 		z.resetBuffer = false
 	}
+
 	glyphRasters.Put(z)
 }
 
@@ -50,6 +53,7 @@ func (z *glyphRaster) gray(w, h int) *image.Gray {
 	if cap(pix) < w*h || w*h < cap(pix)/4 {
 		pix = make([]byte, w*h)
 	}
+
 	z.scratch = image.Gray{Pix: pix[:w*h], Stride: w, Rect: image.Rect(0, 0, w, h)}
 
 	return &z.scratch
@@ -62,6 +66,7 @@ func (f *fontFace) hinted(r rune) *PixelFont {
 			f.hinter, _ = NewPixelFont(f.data)
 		}
 	}
+
 	h := f.hinter
 	if h == nil || h.glyph.Load(h.face, f.ppem, h.face.Index(r), font.HintingFull) != nil {
 		return nil
@@ -76,20 +81,24 @@ func (z *glyphRaster) segments(g runGlyph) (sfnt.Segments, error) {
 	if len(f.data) < 4 || string(f.data[:4]) != "\x00\x01\x00\x00" {
 		z.resetBuffer = true
 	}
+
 	id, err := f.sfnt.GlyphIndex(&z.buf, g.r)
 	if err != nil {
 		return nil, err
 	}
+
 	ppem := f.ppem
 	if ppem > 1<<15 {
 		ppem = fixed.Int26_6(f.sfnt.UnitsPerEm())
 	}
+
 	segments, err := f.sfnt.LoadGlyph(&z.buf, id, ppem, nil)
 	if err != nil {
 		z.resetBuffer = true
 
 		return nil, err
 	}
+
 	z.segmentBytes = int64(cap(segments)) * int64(unsafe.Sizeof(sfnt.Segment{}))
 	if ppem == f.ppem {
 		return segments, nil
@@ -104,45 +113,67 @@ func (z *glyphRaster) segments(g runGlyph) (sfnt.Segments, error) {
 	return segments, nil
 }
 
-func (z *glyphRaster) draw(dst *image.Gray, g runGlyph, dot fixed.Point26_6, mode TextMode, scale int) bool {
-	var h *PixelFont
+func (g runGlyph) hintedFont(mode TextMode) *PixelFont {
 	if mode&TextHint != 0 && g.face.ppem <= 1<<15 {
-		h = g.face.hinted(g.r)
+		return g.face.hinted(g.r)
 	}
-	var segments sfnt.Segments
-	var bounds fixed.Rectangle26_6
+
+	return nil
+}
+
+func (z *glyphRaster) draw(dst *image.Gray, g runGlyph, dot fixed.Point26_6, mode TextMode, scale int) bool {
+	h := g.hintedFont(mode)
+
+	var (
+		segments sfnt.Segments
+		bounds   fixed.Rectangle26_6
+	)
+
 	path := &z.path
+
 	if h != nil {
 		path = &h.path
 		bounds = h.glyph.Bounds
 		bounds.Min.Y, bounds.Max.Y = -bounds.Max.Y, -bounds.Min.Y
 	} else {
 		var err error
+
 		segments, err = z.segments(g)
 		if err != nil {
 			return false
 		}
+
 		bounds = segments.Bounds()
 	}
+
 	bounds = bounds.Add(dot)
+
 	dr := image.Rect(bounds.Min.X.Floor(), bounds.Min.Y.Floor(), bounds.Max.X.Ceil(), bounds.Max.Y.Ceil())
+
 	if dr.Empty() {
 		return true
 	}
+
 	if !textAreaFits(dr.Dx(), dr.Dy()) {
 		return false
 	}
+
 	x, y := flt26(dot.X-fixed.I(dr.Min.X)), flt26(dot.Y-fixed.I(dr.Min.Y))
+
 	dr.Min.X *= scale
 	dr.Max.X *= scale
+
 	z.peak = max(z.peak, dr.Dx()*dr.Dy())
 	path.Reset(dr.Dx(), dr.Dy())
+
 	if h != nil {
 		h.outline(x, y, float32(scale))
 	} else {
 		z.outline(segments, x, y, float32(scale))
 	}
+
 	z.rasterize(path, dr.Size())
+
 	if mode == 0 {
 		blitGlyph(dst, &z.mask, dr, dot.Y.Round(), g.face)
 	} else {
@@ -175,6 +206,7 @@ func (z *glyphRaster) rasterize(path *vector.Rasterizer, size image.Point) {
 	if cap(z.mask.Pix) < n {
 		z.mask.Pix = make([]byte, n)
 	}
+
 	z.mask.Pix = z.mask.Pix[:n]
 	z.mask.Stride = size.X
 	z.mask.Rect = image.Rectangle{Max: size}
@@ -198,6 +230,7 @@ func lcdCoverage(dst *image.Gray, mode TextMode) ([]byte, []byte) {
 			for k := range 3 {
 				lcd[4*i+k] = correctedCoverage(byte(lcdSample(row, j+k)), mode)
 			}
+
 			lcd[4*i+3] = mask[i]
 		}
 	}
@@ -209,11 +242,13 @@ func blendLCD(dst uint32, p paint, mask []byte) uint32 {
 	if mask[0]|mask[1]|mask[2] == 0 {
 		return dst
 	}
+
 	out := dst & 0xff000000
 
 	for i := range 3 {
 		a := uint32(mask[i])
 		f := uint32(p.a) * (a + (a >> 7)) >> 8
+
 		out |= blend(dst, p.rgb, f, false) & (0xff0000 >> (8 * i))
 	}
 

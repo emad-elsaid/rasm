@@ -22,6 +22,7 @@ func New(w, h int, old *Frame) *Frame {
 	if old == nil || cap(old.pix) < n || cap(old.pix) > 2*n {
 		return &Frame{w: w, h: h}
 	}
+
 	clear(old.pix[:n])
 
 	return &Frame{w: w, h: h, pix: old.pix, prev: old.prev}
@@ -44,6 +45,7 @@ func (f *Frame) Damage(dst [][4]int, full bool, x0, y0, x1, y1 int) [][4]int {
 		if f.prev == nil {
 			f.prev = make([]uint32, cap(pixels))
 		}
+
 		copy(f.prev, pixels)
 
 		return append(dst, [4]int{0, 0, f.w, f.h})
@@ -59,12 +61,14 @@ func (f *Frame) Damage(dst [][4]int, full bool, x0, y0, x1, y1 int) [][4]int {
 				runX = tx
 			} else if !dirty && runX >= 0 {
 				end := min(tx, f.w)
+
 				dst = merge(dst, runX, ty, end-runX, th)
 
 				for y := ty; y < ty+th; y++ {
 					o := y*f.w + runX
 					copy(f.prev[o:o+end-runX], f.pix[o:o+end-runX])
 				}
+
 				runX = -1
 			}
 		}

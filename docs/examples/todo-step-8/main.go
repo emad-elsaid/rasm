@@ -38,10 +38,12 @@ func (list *taskList) moveTask(item *todoTask, delta int) {
 		if current != item {
 			continue
 		}
+
 		next := i + delta
 		if next < 0 || next >= len(list.items) || !list.tasks.Move(item.view, next) {
 			return
 		}
+
 		list.items[i], list.items[next] = list.items[next], list.items[i]
 
 		return
@@ -52,6 +54,7 @@ func (list *taskList) removeTask(item *todoTask) {
 	for i, current := range list.items {
 		if current == item {
 			list.tasks.Remove(item.view)
+
 			list.items = append(list.items[:i], list.items[i+1:]...)
 
 			return
@@ -61,6 +64,7 @@ func (list *taskList) removeTask(item *todoTask) {
 
 func (list *taskList) addTask(title, description string) {
 	item := &todoTask{title: title, description: description}
+
 	item.view = box.New(box.Opt{}, row.New(
 		row.Opt{},
 		checkbox.New("", item.done, checkbox.Opt{
@@ -107,8 +111,11 @@ func buildApp() *app.App {
 					if title == "" {
 						return
 					}
+
 					list.addTask(title, strings.TrimSpace(draftDescription))
+
 					draftTitle, draftDescription = "", ""
+
 					titleInput.SetTextValue("")
 					descriptionInput.SetTextValue("")
 				},

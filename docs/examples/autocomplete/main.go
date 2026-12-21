@@ -17,6 +17,7 @@ func main() {
 			if trigger != '/' {
 				return nil
 			}
+
 			var matches []string
 
 			for _, command := range []string{"help", "history", "clear"} {

@@ -12,8 +12,10 @@ func BenchmarkBuilder_Sink(b *testing.B) {
 	for _, name := range []string{"Ramp", "Sphere", "Checker", "Alternating"} {
 		b.Run(name, func(b *testing.B) {
 			var builder Builder
+
 			r := gpu.NewRaster(1024, 768)
 			r.AttachSink(builder.Sink())
+
 			left, right := [4]float32{1, 0, 0, 1}, [4]float32{0, 0, 1, 1}
 			light := [3]float32{0.4, -0.6, 0.7}
 			co := make([][2]float32, 30000)
@@ -40,11 +42,15 @@ func BenchmarkBuilder_Sink(b *testing.B) {
 					if large {
 						n = len(co)
 					}
+
 					r.Triangles(co[:n], col[:n])
+
 					large = !large
 				}
+
 				_ = r.EndFrame()
 			}
+
 			if name != "Alternating" {
 				b.ReportMetric(float64(len(builder.Data())/VertexBytes), "vertices/op")
 			}
@@ -59,11 +65,13 @@ func BenchmarkBuilder_Triangles(b *testing.B) {
 
 		for b.Loop() {
 			var builder Builder
+
 			builder.Begin(1024, 768)
 
 			for range 400 {
 				builder.Triangles(co, colors)
 			}
+
 			if len(builder.Data()) != 400*len(co)*VertexBytes {
 				b.Fatal("missing vertices")
 			}
@@ -73,8 +81,11 @@ func BenchmarkBuilder_Triangles(b *testing.B) {
 	for _, mode := range []string{"Cold", "Steady"} {
 		b.Run(mode, func(b *testing.B) {
 			r := gpu.NewRaster(1024, 768)
+
 			var builder Builder
+
 			r.AttachSink(builder.Sink())
+
 			color := [4]float32{1, 0.5, 0, 1}
 
 			for b.Loop() {
@@ -82,12 +93,15 @@ func BenchmarkBuilder_Triangles(b *testing.B) {
 					builder = Builder{}
 					r.AttachSink(builder.Sink())
 				}
+
 				r.BeginFrame(1024, 768)
 
 				for i := range 400 {
 					r.RoundRect(float32(i%20)*50, float32(i/20)*36, 44, 30, 6, color)
 				}
+
 				_ = r.EndFrame()
+
 				if len(builder.Data()) == 0 {
 					b.Fatal("missing vertices")
 				}

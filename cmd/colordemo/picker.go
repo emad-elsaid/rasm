@@ -33,8 +33,10 @@ func picker(timeout time.Duration, dump string) {
 	rasm.SetAnimations(false)
 
 	root.Add(label.New("Color picker: click the swatch to open the HSV wheel popup", label.Opt{}))
+
 	row := roww.New(roww.Opt{})
 	sw := swatch.New("", rasm.Color{}, swatch.Opt{})
+
 	sw.Weight = 0
 	sw.Color = [4]float32{0.9, 0.35, 0.1, 0.65}
 	row.Add(sw)
@@ -44,13 +46,16 @@ func picker(timeout time.Duration, dump string) {
 	if !host.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
+
 	win, err := host.NewWindow("Rasm color picker demo", ctx, 640, 520)
 	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}
 	defer win.Free()
+
 	win.SetCallbacks(rasm.WindowCallbacks{OnClose: func(any, rasm.HostWindow) bool { return true }})
 	win.Show()
+
 	if err := win.RenderNow(); err != nil {
 		log.Print(err)
 	}
@@ -59,26 +64,36 @@ func picker(timeout time.Duration, dump string) {
 	fmt.Printf("window=0x%x raster=%dx%d scale=%.2f unit=%d\n",
 		win.Handle(), W, H, rasm.Scale(), rasm.Unit())
 
-	// a real click on the swatch opens the picker
-	ctx.Press(sw.X+sw.W/2, sw.Y+sw.H/2, 0)
-	ctx.Release(sw.X+sw.W/2, sw.Y+sw.H/2, 0)
-	demoutil.Check("swatch click opens one popup", ctx.PopupCount() == 1)
-	picker := rasm.As[*colorpicker.ColorPicker](ctx.Popup(0))
-	demoutil.Check("popup is the color picker", picker != nil)
+	picker := openPicker(ctx, sw)
+
 	if err := win.RenderNow(); err != nil {
 		log.Print(err)
 	}
 
 	checkPicker(win, picker, sw)
+
 	if dump != "" {
 		demoutil.DumpPNG(win, dump)
 	}
 
 	checkDropper(win, ctx, sw, picker.Dropper)
+
 	if err := win.RunFor(timeout); err != nil {
 		log.Print(err)
 	}
+
 	fmt.Printf("live frames=%d popups=%d\n", win.Frames(), ctx.PopupCount())
+}
+
+func openPicker(ctx *rasm.Context, sw *swatch.Swatch) *colorpicker.ColorPicker {
+	ctx.Press(sw.X+sw.W/2, sw.Y+sw.H/2, 0)
+	ctx.Release(sw.X+sw.W/2, sw.Y+sw.H/2, 0)
+	demoutil.Check("swatch click opens one popup", ctx.PopupCount() == 1)
+
+	picker := rasm.As[*colorpicker.ColorPicker](ctx.Popup(0))
+	demoutil.Check("popup is the color picker", picker != nil)
+
+	return picker
 }
 
 func checkPicker(win rasm.HostWindow, picker *colorpicker.ColorPicker, sw *swatch.Swatch) {
@@ -106,6 +121,7 @@ func checkPicker(win rasm.HostWindow, picker *colorpicker.ColorPicker, sw *swatc
 
 	center, rightPx, top, bot := checkWheel(r, area, strip)
 	al, ar := checkSliders(r, sl0, sl1, alpha)
+
 	checkHex(hex, sw)
 	fmt.Printf("  picker=%d,%d,%d,%d area=%d,%d,%d,%d hex=%q\n",
 		picker.X, picker.Y, picker.W, picker.H, area.X, area.Y, area.W, area.H, hex.Text)
@@ -134,6 +150,7 @@ func checkWheel(
 	// the value strip: bright hue at the top, black at the bottom
 	top := demoutil.Px(r, strip.X+2, strip.Y+2)
 	bot := demoutil.Px(r, strip.X+2, strip.Y+strip.H-4)
+
 	demoutil.Check("value strip top is the bright hue",
 		top>>16&0xff > 200 && top&0xff < 40)
 	demoutil.Check("value strip bottom is black", demoutil.CloseRGB(bot, 0, 8))
@@ -145,6 +162,7 @@ func checkSliders(r *gpu.Raster, sl0, sl1, alpha *slider.Slider) (uint32, uint32
 	hpx := demoutil.Px(r, sl0.X+sl0.W/2, sl0.Y+3)
 	spx := demoutil.Px(r, sl1.X+sl1.W/2, sl1.Y+3)
 	demoutil.Check("saturation slider fills and hue slider does not", hpx != spx)
+
 	ay := alpha.Y + 3
 	al := demoutil.Px(r, alpha.X+alpha.W/2, ay)
 	ar := demoutil.Px(r, alpha.X+alpha.W*3/4, ay)

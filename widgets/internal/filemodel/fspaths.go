@@ -46,6 +46,7 @@ func OSBookmarksPath() string {
 	if xch := os.Getenv("XDG_CONFIG_HOME"); xch != "" {
 		return PathJoin(PathJoin(xch, "rasm"), "bookmarks.txt")
 	}
+
 	if home := os.Getenv("HOME"); home != "" {
 		return home + "/.config/rasm/bookmarks.txt"
 	}
@@ -85,6 +86,7 @@ func PathParent(p string) (string, bool) {
 	for i > 0 && !fbOSIsSep(p[i-1]) {
 		i--
 	}
+
 	if i == 0 {
 		return p, false
 	}
@@ -137,6 +139,7 @@ func fbPathAbsolute(p string) string {
 			p = home + p[1:]
 		}
 	}
+
 	if !fbOSPathIsAbsolute(p) {
 		if cwd, ok := fbOSGetcwd(); ok {
 			p = PathJoin(cwd, p)
@@ -161,11 +164,13 @@ func PathCollapse(p string) string {
 		for j < len(p) && !fbOSIsSep(p[j]) {
 			j++
 		}
+
 		n := j - i
 		if n == 2 && p[i] == '.' && p[i+1] == '.' {
 			for len(out) > root && !fbOSIsSep(out[len(out)-1]) {
 				out = out[:len(out)-1]
 			}
+
 			if len(out) > root+1 {
 				out = out[:len(out)-1]
 			} else {
@@ -174,8 +179,10 @@ func PathCollapse(p string) string {
 		} else if n > 0 && (n != 1 || p[i] != '.') {
 			out += string(fbOSSep()) + p[i:j]
 		}
+
 		i = j
 	}
+
 	if len(out) == root {
 		out += string(fbOSSep())
 	}

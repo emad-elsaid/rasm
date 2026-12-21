@@ -15,12 +15,15 @@ func EasePath(path string) (ease Ease, ok bool) {
 	if len(xy) < 2 { // normalized: x from the first to the last point, y likewise
 		return ease, false
 	}
+
 	x0, x1 := xy[0][0], xy[len(xy)-1][0]
 	y0, y1 := xy[0][1], xy[len(xy)-1][1]
 	sx, sy := float32(1.0), float32(1.0)
+
 	if float32(math.Abs(float64(x1-x0))) > 1e-9 {
 		sx = 1.0 / (x1 - x0)
 	}
+
 	if float32(math.Abs(float64(y1-y0))) > 1e-9 {
 		sy = 1.0 / (y1 - y0)
 	}
@@ -35,8 +38,12 @@ func EasePath(path string) (ease Ease, ok bool) {
 
 func pathPoints(path string) [][2]float32 {
 	const seg = 32
-	var xy [][2]float32
-	var cx, cy float32
+
+	var (
+		xy     [][2]float32
+		cx, cy float32
+	)
+
 	cmd := byte('M')
 
 	s := path
@@ -45,15 +52,19 @@ func pathPoints(path string) [][2]float32 {
 		if len(s) == 0 {
 			break
 		}
+
 		if (s[0] >= 'a' && s[0] <= 'z') || (s[0] >= 'A' && s[0] <= 'Z') {
 			cmd = s[0]
 			s = s[1:]
+
 			continue
 		}
+
 		v, rest, ok := pathCoordinates(s, cmd, cx, cy)
 		if !ok {
 			break
 		}
+
 		s = rest
 
 		if cmd == 'C' || cmd == 'c' { // sample the cubic
@@ -85,6 +96,7 @@ func appendCubic(xy [][2]float32, cx, cy float32, v [6]float32, seg int) [][2]fl
 		b1 := 3 * u * u * t
 		b2 := 3 * u * t * t
 		b3 := t * t * t
+
 		xy = append(xy, [2]float32{
 			b0*cx + b1*v[0] + b2*v[2] + b3*v[4],
 			b0*cy + b1*v[1] + b2*v[3] + b3*v[5],
@@ -99,6 +111,7 @@ func pathCoordinates(s string, cmd byte, cx, cy float32) ([6]float32, string, bo
 	if cmd == 'C' || cmd == 'c' {
 		need = 6
 	}
+
 	var v [6]float32
 
 	got := 0
@@ -106,16 +119,20 @@ func pathCoordinates(s string, cmd byte, cx, cy float32) ([6]float32, string, bo
 		for len(s) > 0 && (s[0] == ' ' || s[0] == ',') {
 			s = s[1:]
 		}
+
 		f, rest, ok := scanFloatPrefix(s)
 		if !ok {
 			break
 		}
+
 		v[got] = float32(f)
 		s = rest
 	}
+
 	if got < need {
 		return v, s, false
 	}
+
 	rel := cmd >= 'a' && cmd <= 'z'
 	if rel {
 		for i := 0; i < need; i += 2 {
@@ -134,6 +151,7 @@ func EaseRegister(name string, e *Ease) bool {
 	if name == "" || e == nil {
 		return false
 	}
+
 	easeMu.Lock()
 	defer easeMu.Unlock()
 
@@ -144,6 +162,7 @@ func EaseRegister(name string, e *Ease) bool {
 			return true
 		}
 	}
+
 	easePool.names = append(easePool.names, easeName{name: name, ease: *e})
 
 	return true
@@ -156,22 +175,29 @@ func readArgs(s string) (v [8]float32, n int, word string) {
 		for i < len(s) && (s[i] == ' ' || s[i] == ',' || s[i] == '(' || s[i] == '{' || s[i] == '}') {
 			i++
 		}
+
 		if i >= len(s) || s[i] == ')' {
 			break
 		}
+
 		f, rest, ok := scanFloatPrefix(s[i:])
 		if ok {
 			fv := finiteOr32(float32(f), 0.0)
 			pct := strings.HasPrefix(rest, "%")
+
 			if pct {
 				fv /= 100.0
+
 				rest = rest[1:]
 			}
+
 			if n < len(v) {
 				v[n] = fv
 				n++
 			}
+
 			i = len(s) - len(rest)
+
 			continue
 		}
 
@@ -179,6 +205,7 @@ func readArgs(s string) (v [8]float32, n int, word string) {
 		for i < len(s) && s[i] != ',' && s[i] != ')' && s[i] != ' ' && s[i] != '}' {
 			i++
 		}
+
 		word = strings.ToLower(s[wordStart:i])
 	}
 
@@ -311,11 +338,13 @@ func ParseEase(name string) (ease Ease, ok bool) {
 	if name == "" {
 		return ease, false
 	}
+
 	name = strings.TrimLeft(name, " ")
 	// registered names first (exact, before the lowercasing)
 	if e, ok := easeNamed(name); ok {
 		return e, true
 	}
+
 	name, args, hasArgs := strings.Cut(name, "(")
 	low := strings.ToLower(strings.ReplaceAll(name, " ", ""))
 	// Read arguments from the .config(...) suffix.
@@ -326,13 +355,16 @@ func ParseEase(name string) (ease Ease, ok bool) {
 	if low == "linear" && hasArgs {
 		return parseLinear(args)
 	}
+
 	v, nargs, word := readArgs(args)
 	if low == "cubic-bezier" && nargs == 4 {
 		return EaseBezier(v[0], v[1], v[2], v[3]), true
 	}
+
 	if low == "steps" {
 		return parseSteps(v[:nargs], word), true
 	}
+
 	if e, ok := wholeEase(low); ok {
 		return e, true
 	}
@@ -362,6 +394,7 @@ func parseSteps(v []float32, word string) Ease {
 	case "jump-both":
 		pos = StepsBoth
 	}
+
 	n := float32(1.0)
 	if len(v) > 0 {
 		n = v[0]
@@ -372,27 +405,33 @@ func parseSteps(v []float32, word string) Ease {
 
 func linearStops(args string) [][2]float32 {
 	var pts [][2]float32
+
 	i := 0
 
 	for i < len(args) && args[i] != ')' {
 		for i < len(args) && (args[i] == ' ' || args[i] == ',') {
 			i++
 		}
+
 		y, rest, ok := scanFloatPrefix(args[i:])
 		if !ok {
 			break
 		}
+
 		i = len(args) - len(rest)
+
 		x := float32(-1.0)
 
 		for i < len(args) && args[i] == ' ' {
 			i++
 		}
+
 		maybe, rest2, ok2 := scanFloatPrefix(args[i:])
 		if ok2 && strings.HasPrefix(rest2, "%") {
 			x = float32(maybe) / 100.0
 			i = len(args) - len(rest2) + 1
 		}
+
 		pts = append(pts, [2]float32{x, float32(y)})
 	}
 
@@ -402,12 +441,15 @@ func linearStops(args string) [][2]float32 {
 func parseLinear(args string) (Ease, bool) {
 	pts := linearStops(args)
 	n := len(pts)
+
 	if n < 2 {
 		return Ease{Kind: EaseKindLinear, Mode: EaseAsIs}, false
 	}
+
 	if pts[0][0] < 0.0 {
 		pts[0][0] = 0.0
 	}
+
 	if pts[n-1][0] < 0.0 {
 		pts[n-1][0] = 1.0
 	}
@@ -426,6 +468,7 @@ func parseLinear(args string) (Ease, bool) {
 		for m := k; m < j; m++ {
 			pts[m][0] = a + (b-a)*float32(m-k+1)/float32(j-k+1)
 		}
+
 		k = j
 	}
 
@@ -437,12 +480,15 @@ func parseBack(low string) (Ease, bool) {
 	if low == "backin" {
 		return EaseBezier(rev[0], rev[1], rev[2], rev[3]), true
 	}
+
 	in := EaseBezier(rev[0], rev[1], rev[2], rev[3])
 	xy := make([][2]float32, 65)
 
 	for i := range 65 {
 		t := float32(i) / 64.0
+
 		xy[i][0] = t
+
 		if t < 0.5 {
 			xy[i][1] = 0.5 * in.Eval(2.0*t)
 		} else {
@@ -455,17 +501,21 @@ func parseBack(low string) (Ease, bool) {
 
 func parsePlugin(low string, v []float32, word string) (Ease, bool) {
 	var ease Ease
+
 	if low == "slow" {
 		a, b, c := float32(0.7), float32(0.7), float32(0.0)
 		if len(v) > 0 {
 			a = v[0]
 		}
+
 		if len(v) > 1 {
 			b = v[1]
 		}
+
 		if len(v) > 2 {
 			c = v[2]
 		}
+
 		ease = Ease{Kind: EaseKindSlow, Mode: EaseAsIs, P: [4]float32{a, b, c, 0}}
 
 		return ease, true
@@ -475,17 +525,21 @@ func parsePlugin(low string, v []float32, word string) (Ease, bool) {
 	if word != "" {
 		inner, _ = ParseEase(word)
 	}
+
 	id, gen := poolAdd(nil, &inner)
 	if id == 0 {
 		return Ease{Kind: EaseKindLinear, Mode: EaseAsIs}, false
 	}
+
 	a, b := float32(1.0), float32(2.0)
 	if len(v) > 0 {
 		a = v[0]
 	}
+
 	if len(v) > 1 {
 		b = v[1]
 	}
+
 	ease = Ease{Kind: EaseKindExpoScale, Mode: EaseAsIs, Table: id, P: [4]float32{a, b, 0, gen}}
 
 	return ease, true
@@ -505,6 +559,7 @@ func parseSampled(low string, v []float32, word string) (Ease, bool) {
 		case "random":
 			typ = 4
 		}
+
 		n := float32(10.0)
 		if len(v) > 0 {
 			n = v[0]
@@ -527,9 +582,11 @@ func parseRough(args string, v []float32, word string) (Ease, bool) {
 	if len(v) > 0 {
 		strength = v[0]
 	}
+
 	if len(v) > 1 {
 		points = v[1]
 	}
+
 	taper := float32(0)
 
 	switch word {
@@ -540,6 +597,7 @@ func parseRough(args string, v []float32, word string) (Ease, bool) {
 	case "both":
 		taper = 3
 	}
+
 	clamp := float32(0)
 	if strings.Contains(args, "clamp: true") || strings.Contains(args, "clamp:true") {
 		clamp = 1
@@ -559,29 +617,36 @@ func parseFamily(low string, v []float32) (Ease, bool) {
 				if _, ok := familyEase(head); ok {
 					base = head
 					tail = m
+
 					break
 				}
 			}
 		}
 	}
+
 	ease, ok := familyEase(base)
 	mode := modeOf(tail, EaseOut)
+
 	if !ok || mode < 0 {
 		return Ease{Kind: EaseKindLinear, Mode: EaseAsIs}, false
 	}
+
 	if ease.Kind == EaseKindLinear {
 		ease.Mode = EaseAsIs
 	} else {
 		ease.Mode = uint8(mode)
 	}
+
 	if ease.Kind == EaseKindBack && len(v) > 0 {
 		ease.P[0] = v[0]
 	}
+
 	if ease.Kind == EaseKindElastic {
 		ease.P[0], ease.P[1] = 1.0, 0.3
 		if mode == EaseInOut {
 			ease.P[1] = 0.45
 		}
+
 		copy(ease.P[:2], v)
 	}
 

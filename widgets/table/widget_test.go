@@ -19,6 +19,7 @@ func TestNew(t *testing.T) {
 		name  string
 		count int
 	}
+
 	cols := []Column[entry]{
 		{Title: "Name", Text: func(e entry) string { return e.name }},
 		{
@@ -27,10 +28,14 @@ func TestNew(t *testing.T) {
 		},
 	}
 	data := []entry{{"z", 10}, {"b", 2}, {"a", 2}}
+
 	var changes []int
+
 	w := New(cols, data, Opt{OnChange: func(index int) { changes = append(changes, index) }})
 	ctx := coretest.Bind(w)
+
 	defer ctx.Free()
+
 	dst := gpu.NewRaster(400, 160)
 	_, drawErr := ctx.Render(dst, 400, 160, true)
 	require.NoError(t, drawErr)
@@ -42,6 +47,7 @@ func TestNew(t *testing.T) {
 		ctx.Press(x, y, 0)
 		ctx.Release(x, y, 0)
 	}
+
 	t.Run("stable numeric sorting and source selection", func(t *testing.T) {
 		click(320, 12)
 		require.Equal(t, "b", w.Row(0).name)
@@ -54,6 +60,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, "z", data[0].name)
 
 		var node rasm.A11yNode
+
 		require.True(t, w.A11yItem(1, &node))
 		require.EqualValues(t, rasm.RoleRow, node.Role)
 		require.NotZero(t, node.Flags&rasm.A11ySelected)
@@ -67,6 +74,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 2, w.Len())
 		require.Equal(t, "a", w.Row(0).name)
 		w.SetData(nil)
+
 		_, drawErr := ctx.Render(dst, 400, 160, false)
 
 		require.NoError(t, drawErr)
@@ -83,6 +91,7 @@ func TestNew(t *testing.T) {
 		ctx.Press(200, 12, 0)
 		ctx.Motion(260, 12, 0)
 		ctx.Release(260, 12, 0)
+
 		_, drawErr := ctx.Render(dst, 400, 160, false)
 		require.NoError(t, drawErr)
 		require.Equal(t, rasm.CursorEW, w.CursorAt(260, 12))
@@ -105,7 +114,9 @@ func TestNew(t *testing.T) {
 	t.Run("single selection only reports source indices", func(t *testing.T) {
 		w.SortBy(0, false)
 		w.Select(-1)
+
 		changes = nil
+
 		w.SetSelMode(2)
 		click(80, w.RowY(0)+5)
 		require.Equal(t, []int{2}, changes)
@@ -118,10 +129,13 @@ func TestNew(t *testing.T) {
 	})
 	t.Run("renamed and hidden headers preserve cells", func(t *testing.T) {
 		w.SetHeaders([]string{"File", "Size"})
+
 		var node rasm.A11yNode
+
 		require.True(t, w.A11yItem(0, &node))
 		require.Contains(t, node.Name, "File: ")
 		w.SetHeaders(nil)
+
 		_, drawErr := ctx.Render(gpu.NewRaster(600, 160), 600, 160, true)
 		require.NoError(t, drawErr)
 		require.Greater(t, w.edges[len(cols)], 590)

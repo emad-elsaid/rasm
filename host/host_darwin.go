@@ -16,9 +16,11 @@ func NewWindow(title string, ctx *rasm.Context, width, height int) (rasm.HostWin
 	if err != nil {
 		return nil, err
 	}
+
 	if info.Name == selection.Headless {
 		return nil, rasm.ErrNoHost
 	}
+
 	w, err := cocoa.NewWindow(title, ctx, width, height)
 	if err != nil {
 		return nil, err

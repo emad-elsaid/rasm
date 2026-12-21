@@ -149,6 +149,7 @@ func (d *demo) dataPage() rasm.Widget {
 
 func (d *demo) listSection() rasm.Widget {
 	var list *listw.List
+
 	list = listw.New([]string{"Cube", "Camera", "Light", "Mesh", "Empty", "Armature"}, 0, listw.Opt{
 		Rows: 6,
 		Icons: []*icons.Icon{
@@ -168,9 +169,11 @@ func (d *demo) listSection() rasm.Widget {
 				items[i] = name
 				listw.SetListViewItems(list, items)
 			}
+
 			d.flash("list renamed %d → %q", i, name)
 		},
 	})
+
 	listPanel := section("List", "Wheel scrolls, arrows select, double-click or F2 renames.",
 		list,
 		fixedRow(
@@ -232,6 +235,7 @@ func (d *demo) browserSection() rasm.Widget {
 		},
 	})
 	browser.SetHeight(10)
+
 	browserPanel := section("File browser", "Reads the real file system; filters are label/tab/pattern entries.",
 		browser,
 	)
@@ -255,9 +259,11 @@ func (d *demo) editorsPage() rasm.Widget {
 	bins := make([]float64, 64)
 	for i := range bins {
 		x := float64(i) / float64(len(bins)-1)
+
 		bins[i] = math.Exp(-((x-0.45)/0.18)*((x-0.45)/0.18)) +
 			0.15*math.Exp(-((x-0.82)/0.09)*((x-0.82)/0.09))
 	}
+
 	hist := histogram.New(bins, histogram.Opt{Height: new(4.0)})
 	ballPanel := section("Normal ball", "Drag the sphere to aim a direction.", ball)
 	histPanel := section("Histogram", "Display only; feed it normalized bins.", hist)
@@ -389,6 +395,7 @@ func (d *demo) motionPage() rasm.Widget {
 			}),
 		}))
 	}
+
 	colorPanel := section("Animated color", "Animating the color property repaints the swatch each tick.",
 		drow(colors...),
 	)
@@ -405,6 +412,7 @@ func (d *demo) motionPage() rasm.Widget {
 			}),
 		}))
 	}
+
 	wavePanel := section("Stagger by delay", "Twelve identical tweens, each delayed 70 ms more than the last.",
 		drow(wave...),
 	)
@@ -429,6 +437,7 @@ func easingBars() rasm.Widget {
 			}),
 		))
 	}
+
 	easePanel := section("Easing", "The same 0→1 tween, one ease per bar. Each loops forever and reverses.",
 		gridw.New(gridw.Opt{Spacing: new(8), Columns: new(2)}, bars...),
 	)
@@ -440,13 +449,16 @@ func (d *demo) motionControls() rasm.Widget {
 	pulse := progressw.New(0, progressw.Opt{Text: "press replay"})
 	replay := func(ease string, spring bool) {
 		vars := anim.DefaultMotionVars()
+
 		vars.Duration = 900 * time.Millisecond
 		vars.Ease, _ = anim.ParseEase(ease)
+
 		if spring {
 			vars.Kind = anim.MotionSpringKind
 			vars.Spring = anim.DefaultSpring()
 			vars.Duration = 800 * time.Millisecond
 		}
+
 		anim.Tween(pulse, []anim.Track{{
 			Prop: rasm.PropFactor, N: 1, NKeys: 2, Values: []float32{0, 1},
 		}}, &vars).Release()
@@ -478,6 +490,7 @@ func (d *demo) motionControls() rasm.Widget {
 				case "2×":
 					scale = 2
 				}
+
 				pulse.AnimationPlayer().SetTimeScale(scale)
 				d.flash("animation time scale → %s", v)
 			},
@@ -487,22 +500,28 @@ func (d *demo) motionControls() rasm.Widget {
 	return controls
 }
 
-func (d *demo) layoutPage() rasm.Widget {
+func layoutGrid() rasm.Widget {
 	cells := make([]rasm.Widget, 0, 6)
 	for i := range 6 {
 		cells = append(cells, box.New(box.Opt{Padding: 8},
 			label.New(fmt.Sprintf("cell %d", i+1), label.Opt{Muted: true})))
 	}
-	grid := section("Grid", "Columns fixes the count; tiles take equal width.",
+
+	return section("Grid", "Columns fixes the count; tiles take equal width.",
 		gridw.New(gridw.Opt{Spacing: new(6), Columns: new(3)}, cells...),
 	)
+}
 
+func (d *demo) layoutPage() rasm.Widget {
+	grid := layoutGrid()
 	left := box.New(box.Opt{Padding: 8}, label.New("left · weight 1", label.Opt{}))
 	mid := box.New(box.Opt{Padding: 8}, label.New("middle · weight 2", label.Opt{}))
 	right := box.New(box.Opt{Padding: 8}, label.New("right · weight 3", label.Opt{}))
+
 	left.SetWeight(1)
 	mid.SetWeight(2)
 	right.SetWeight(3)
+
 	weights := section("Weights", "Weight shares the spare width in a row or height in a column.",
 		row.New(row.Opt{Spacing: new(6)}, left, mid, right),
 	)
@@ -517,6 +536,7 @@ func (d *demo) layoutPage() rasm.Widget {
 	)
 	split := splitw.New(splitLeft, splitRight, splitw.Opt{Factor: new(0.3), Spacing: new(0)})
 	split.SetHeight(4)
+
 	splitPanel := section("Split", "A factor of 0.3 gives the left pane 30% of the width.",
 		split,
 	)
@@ -526,6 +546,7 @@ func (d *demo) layoutPage() rasm.Widget {
 		rows.Add(label.New(fmt.Sprintf("scroll row %02d · this viewport is 120 px tall", i+1),
 			label.Opt{Muted: true}))
 	}
+
 	scroll := scrollw.New(rows, scrollw.Opt{Height: 120})
 	scrollPanel := section("Scroll view", "A fixed viewport over taller content; wheel over it.",
 		scroll,
@@ -562,6 +583,7 @@ func (d *demo) nestedTabs() rasm.Widget {
 		{Title: "Physics", Page: pageC},
 	}, tabs.Opt{})
 	nested.SetHeight(6)
+
 	tabsPanel := section("Nested tabs", "Tabs work anywhere, including inside a page of the outer tabs.",
 		nested,
 	)
@@ -677,6 +699,7 @@ func (d *demo) contextMenu() rasm.Widget {
 		if button != 3 {
 			return
 		}
+
 		at := &[2]int{ctxBox.X + x, ctxBox.Y + y}
 		menu.Show(d.app.Ctx, ctxBox, []menu.Item{
 			{Text: "Cut", Shortcut: "Ctrl X", OnClick: func() { d.flash("context → Cut") }},
@@ -685,6 +708,7 @@ func (d *demo) contextMenu() rasm.Widget {
 		}, menu.Opts{Title: "Context", At: at})
 		d.flash("context menu at %d,%d", at[0], at[1])
 	}})
+
 	context := section("Context menus", "Right-click in the box; the popup is placed at the pointer.", ctxBox)
 
 	return context

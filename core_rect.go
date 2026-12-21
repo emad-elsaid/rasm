@@ -9,6 +9,7 @@ func (r *Rect) Sanitize() {
 	if r.Xmin > r.Xmax {
 		r.Xmin, r.Xmax = r.Xmax, r.Xmin
 	}
+
 	if r.Ymin > r.Ymax {
 		r.Ymin, r.Ymax = r.Ymax, r.Ymin
 	}

@@ -13,23 +13,30 @@ import (
 func stream(host rasm.Host, reply string, paused func() bool, update func(string, bool)) func() {
 	tokens := make(chan string, 32)
 	stop := make(chan struct{})
+
 	go generate(reply, tokens, stop)
 
-	var timer rasm.Timer
-	var drain func()
+	var (
+		timer rasm.Timer
+		drain func()
+	)
+
 	drain = func() {
 		if timer == nil {
 			return
 		}
+
 		if paused != nil && paused() {
 			timer = host.After(time.Second/60, drain)
 
 			return
 		}
+
 		text, done := readBatch(tokens)
 		if !done {
 			timer = host.After(time.Second/60, drain)
 		}
+
 		if text != "" || done {
 			update(text, done)
 		}
@@ -40,8 +47,11 @@ func stream(host rasm.Host, reply string, paused func() bool, update func(string
 		if timer == nil {
 			return
 		}
+
 		timer.Stop()
+
 		timer = nil
+
 		close(stop)
 
 		for range tokens {
@@ -58,6 +68,7 @@ func readBatch(tokens <-chan string) (string, bool) {
 			if !ok {
 				return batch.String(), true
 			}
+
 			batch.WriteString(token)
 		default:
 			return batch.String(), false
@@ -69,7 +80,9 @@ func readBatch(tokens <-chan string) (string, bool) {
 
 func generate(reply string, tokens chan<- string, stop <-chan struct{}) {
 	defer close(tokens)
+
 	tick := time.NewTicker(6 * time.Millisecond)
+
 	defer tick.Stop()
 
 	for token := range strings.SplitAfterSeq(reply, " ") {

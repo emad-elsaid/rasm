@@ -43,12 +43,15 @@ func (n *Strip) SelectTab(i int) {
 	if i < 0 || i >= len(n.Kids) {
 		return
 	}
+
 	changed := i != n.Current
 	if changed {
 		n.Current = i
 		rasm.Relayout(n)
 	}
+
 	n.revealTab(i)
+
 	if changed {
 		rasm.Emit(n, rasm.EvChange, nil, float64(i), 0)
 	}
@@ -71,14 +74,17 @@ func (n *Strip) PageStrip(field *int, arrow, total, view, cw int) {
 	if arrow == Prev {
 		step = -step
 	}
+
 	start := n.DisplayOffset(*field)
 	if n.paging == arrow {
 		start = *field
 	}
+
 	next := Offset(start+step, total, view)
 	if next == *field {
 		return
 	}
+
 	n.shown = n.DisplayOffset(*field)
 	n.goal, *field = next, next
 	n.paging = arrow
@@ -97,11 +103,15 @@ func (n *Strip) DisplayOffset(off int) int {
 // PaintOffset samples chevron motion, snapping wheel, layout and direct changes.
 func (n *Strip) PaintOffset(rd *rasm.Renderer, off int) int {
 	var timing rasm.Transition
+
 	if n.paging != 0 && n.goal == off {
 		timing = rd.Theme.Motion.Selection
 	}
+
 	visual := rd.Tween("scroll", float32(off), timing)
+
 	n.shown = rasm.IRound(visual)
+
 	if visual == float32(off) {
 		n.paging = 0
 	}
@@ -113,12 +123,15 @@ func (n *Strip) PaintOffset(rd *rasm.Renderer, off int) int {
 func (n *Strip) StripReveal(off, total, view, p, w, cw int) int {
 	mx := max(0, total-view)
 	l, r := 0, 0
+
 	if off > 0 {
 		l = cw
 	}
+
 	if off < mx {
 		r = cw
 	}
+
 	if p-off < l {
 		off = p - cw - n.stripPeek()
 	} else if p+w-off > view-r {
@@ -149,8 +162,10 @@ func (n *Strip) SetStrip(field *int, v int) {
 	if *field == v && n.paging == 0 {
 		return
 	}
+
 	n.paging = 0
 	*field = v
+
 	rasm.Invalidate(n)
 }
 
@@ -160,8 +175,10 @@ func DrawChevron(rd *rasm.Renderer, x, y, w, h int, dir byte, hot bool) {
 	if hot {
 		rasm.WidgetActiveColor(&wc)
 	}
+
 	wc = rd.ItemState(dir, wc, rasm.Btoi(hot)*rasm.STHover)
 	rd.RoundBox(float32(x), float32(y), float32(w), float32(h), 0, 0, rasm.RGBA(wc.Inner))
+
 	size := rd.Tween(dir, float32(rasm.Btoi(hot)), rd.Theme.Motion.Hover)
 	rd.Tria(
 		float32(x)+float32(w)*0.5,
@@ -177,6 +194,7 @@ func (n *Strip) Configure(current int, change func(int)) {
 	if current != 0 {
 		n.SetCurrent(current)
 	}
+
 	if cb := change; cb != nil {
 		rasm.On(n.Widget, rasm.Handlers{Change: func(rasm.Widget) { cb(n.Current) }})
 	}
@@ -197,7 +215,9 @@ func (tabs *Strip) Select(i int) {
 	if i == tabs.Current || i < 0 || i >= len(tabs.Kids) {
 		return
 	}
+
 	tabs.SetCurrent(i)
+
 	if h := rasm.Callbacks(tabs.Widget); h.Change != nil {
 		h.Change(tabs.Widget)
 	}

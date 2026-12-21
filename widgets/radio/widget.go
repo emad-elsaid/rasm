@@ -31,18 +31,24 @@ func (b *Radio) Measure(rd *rasm.Renderer) (int, int) {
 func (b *Radio) Draw(rd *rasm.Renderer) {
 	r := rasm.NodeRect(b)
 	st := 0
+
 	if !b.Enabled() {
 		st = rasm.STDisabled
 	} else if b.Hovered() {
 		st = rasm.STHover
 	}
+
 	if b.Value != 0 {
 		st |= rasm.STSelect
 	}
+
 	w := rd.WidgetState(&rd.Theme.Option, st)
+
 	w.Roundness = 0.5 // round option box
+
 	box := r
 	rd.WidgetOptionbut(&w, &box, st&^rasm.STSelect) // no checkmark: a dot instead
+
 	if dotSize := rd.Tween("dot", float32(rasm.OnOff(b.Value != 0)), rd.Theme.Motion.Selection); dotSize > 0 {
 		s := float32(r.H())
 		cx := float32(r.Xmin) + s*0.5 - (s-2*rd.Px())/6
@@ -50,10 +56,12 @@ func (b *Radio) Draw(rd *rasm.Renderer) {
 		dot := rasm.RGBA(w.Item)
 		rd.R.Circle(cx, cy, s*0.14*dotSize, 0, dot)
 	}
+
 	tc := rd.Theme.Option.Text
 	if !b.Enabled() {
 		tc[3] /= 2
 	}
+
 	box.Xmin -= rd.Pad() / 2
 	rd.TextIn(box, b.Label, tc, rasm.AlignLeft, false)
 }

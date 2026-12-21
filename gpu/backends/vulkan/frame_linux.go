@@ -20,22 +20,28 @@ func (b *Backend) beginFrame(w, h int) {
 	if b.closed || w <= 0 || h <= 0 {
 		return
 	}
+
 	b.batch.Begin(w, h)
+
 	b.frameOpen = true
 	if b.slotsDirty {
 		b.compactTextures()
 	}
+
 	if d := b.dmaTarget(); d != nil {
 		if d.w != w || d.h != h {
 			b.err = fmt.Errorf("%w: frame %dx%d, image %dx%d", ErrDmabufSize, w, h, d.w, d.h)
 
 			return
 		}
+
 		b.destroyTarget()
+
 		b.fw, b.fh = w, h
 
 		return
 	}
+
 	if err := b.resize(w, h); err != nil {
 		b.err = err
 
@@ -47,11 +53,15 @@ func (b *Backend) endFrame() error {
 	if !b.frameOpen {
 		return b.Err()
 	}
+
 	b.frameOpen = false
+
 	defer b.targets.End()
+
 	if b.closed || b.err != nil {
 		return b.Err()
 	}
+
 	data, draws := b.batch.Data(), b.batch.Draws()
 	if err := b.uploadVertices(data); err != nil {
 		b.err = err
@@ -64,9 +74,11 @@ func (b *Backend) endFrame() error {
 	}
 
 	b.recordUploads()
+
 	if b.err != nil {
 		return b.Err()
 	}
+
 	if b.atlas != nil { // NoText leaves no atlas to clear
 		for _, p := range b.atlas.Pages {
 			p.ClearDirty()
@@ -75,6 +87,7 @@ func (b *Backend) endFrame() error {
 
 	b.recordPass(len(data) > 0, draws)
 	b.submitFrame()
+
 	b.dma.last = b.dma.sel
 
 	return b.Err()
@@ -83,16 +96,21 @@ func (b *Backend) endFrame() error {
 func (b *Backend) recordPass(hasVertices bool, draws []frame.Draw) {
 	pass, fbuf, dma := b.renderPass, b.fb, b.dmaTarget()
 	load, retained := b.loadPass, &b.retained
+
 	if dma != nil {
 		pass, fbuf = b.dma.pass, dma.fb
 		load, retained = b.dma.loadPass, &dma.retained
 	}
+
 	damage := [4]int{0, 0, b.fw, b.fh}
+
 	if *retained {
 		pass = load
 		damage = drawBounds(draws, damage)
 	}
+
 	*retained = true
+
 	initial := clearValue{Color: clearColorValue{Float32: [4]float32{0, 0, 0, 0}}}
 	rp := renderPassBeginInfo{
 		SType:       stRenderPassBeginInfo,
@@ -107,16 +125,19 @@ func (b *Backend) recordPass(hasVertices bool, draws []frame.Draw) {
 	}
 	b.api.cmdBeginRenderPass(b.cmd, &rp, 0)
 	b.api.cmdBindPipeline(b.cmd, vkPipelineBindPointGraphics, b.pipeline)
+
 	vp := viewport{Width: float32(b.fw), Height: float32(b.fh), MaxDepth: 1}
 	b.api.cmdSetViewport(b.cmd, 0, 1, &vp)
 
 	if hasVertices && len(draws) > 0 {
 		off := uint64(0)
 		b.api.cmdBindVertexBuffers(b.cmd, 0, 1, &b.vbo, &off)
+
 		size := [2]float32{float32(b.fw), float32(b.fh)}
 		b.api.cmdPushConstants(b.cmd, b.layout, vkShaderStageVertex, 0, pushBytes,
 			unsafe.Pointer(&size[0]))
 	}
+
 	b.recordDraws(draws)
 	b.api.cmdEndRenderPass(b.cmd)
 
@@ -138,6 +159,7 @@ func drawBounds(draws []frame.Draw, full [4]int) [4]int {
 	if len(draws) == 0 {
 		return full
 	}
+
 	x, y, right, bottom := full[2], full[3], 0, 0
 
 	for _, d := range draws {
@@ -145,6 +167,7 @@ func drawBounds(draws []frame.Draw, full [4]int) [4]int {
 		if s == full || !containsRect(full, s) {
 			return full
 		}
+
 		x, y = min(x, s[0]), min(y, s[1])
 		right, bottom = max(right, s[0]+s[2]), max(bottom, s[1]+s[3])
 	}
@@ -164,6 +187,7 @@ func (b *Backend) recordDraws(draws []frame.Draw) {
 	flush := func() {
 		if runCount > 0 {
 			b.api.cmdDraw(b.cmd, uint32(runCount), 1, uint32(runFirst), 0)
+
 			runFirst, runCount, runKey = 0, 0, -2
 		}
 	}
@@ -173,44 +197,59 @@ func (b *Backend) recordDraws(draws []frame.Draw) {
 			flush()
 			b.setScissor(d.Scissor)
 			b.recordClear(d)
+
 			curScissor = d.Scissor
 			bindKey = -2
+
 			continue
 		}
+
 		if d.Scissor != curScissor {
 			flush()
 			b.setScissor(d.Scissor)
+
 			curScissor = d.Scissor
 		}
 
-		tex, key := b.blank, -1
-		if d.Texture <= frame.TargetSlot {
-			tex, key = b.targets.Sample(d.Texture).(*surface).tex, d.Texture
-		} else if d.Texture >= 0 && d.Texture < len(b.textures) {
-			if t := b.textures[d.Texture]; t != nil {
-				tex, key = t, d.Texture
-			}
-		}
+		tex, key := b.drawTexture(d.Texture)
 		if key != bindKey {
 			flush()
-			b.api.cmdBindDescriptorSets(b.cmd, vkPipelineBindPointGraphics, b.layout,
-				0, 1, &tex.set, 0, nil)
+			b.api.cmdBindDescriptorSets(b.cmd, vkPipelineBindPointGraphics, b.layout, 0, 1, &tex.set, 0, nil)
+
 			bindKey = key
 		}
 
 		if d.Kind == frame.DrawLCD {
 			flush()
 			b.drawLCD(d)
+
 			continue
 		}
+
 		if runCount > 0 && key == runKey && d.First == runFirst+runCount {
 			runCount += d.Count
+
 			continue
 		}
+
 		flush()
+
 		runFirst, runCount, runKey = d.First, d.Count, key
 	}
+
 	flush()
+}
+
+func (b *Backend) drawTexture(slot int) (*texture, int) {
+	if slot <= frame.TargetSlot {
+		return b.targets.Sample(slot).(*surface).tex, slot
+	}
+
+	if slot >= 0 && slot < len(b.textures) && b.textures[slot] != nil {
+		return b.textures[slot], slot
+	}
+
+	return b.blank, frame.BlankTexture
 }
 
 func (b *Backend) drawLCD(d frame.Draw) {
@@ -226,6 +265,7 @@ func (b *Backend) beginCommands() bool {
 
 		return false
 	}
+
 	begin := commandBufferBeginInfo{SType: stCommandBufferBeginInfo, Flags: vkCommandBufferOneTime}
 	if res := b.api.beginCommandBuffer(b.cmd, &begin); res != 0 {
 		b.err = fmt.Errorf("vulkan: begin command buffer: %d", res)
@@ -249,17 +289,21 @@ func (b *Backend) submitCommands() {
 		CommandBufferCount: 1,
 		PCommandBuffers:    &cmd,
 	}
+
 	if res := b.api.queueSubmit(b.queue, 1, &submit, b.fence); res != 0 {
 		b.err = fmt.Errorf("vulkan: queue submit: %d", res)
 
 		return
 	}
+
 	if res := b.api.waitForFences(b.dev, 1, &b.fence, 1, uint64(fenceTimeout)); res != 0 {
 		b.api.deviceWaitIdle(b.dev)
+
 		b.err = fmt.Errorf("vulkan: wait for fence: %d", res)
 
 		return
 	}
+
 	if res := b.api.resetFences(b.dev, 1, &b.fence); res != 0 {
 		b.err = fmt.Errorf("vulkan: reset fence: %d", res)
 	}
@@ -267,6 +311,7 @@ func (b *Backend) submitCommands() {
 
 func (b *Backend) submitFrame() {
 	b.submitCommands()
+
 	if b.err != nil {
 		return
 	}
@@ -275,9 +320,12 @@ func (b *Backend) submitFrame() {
 		if r.slot >= 0 && r.slot < len(b.textures) && b.textures[r.slot] == r.tex {
 			b.textures[r.slot] = nil
 		}
+
 		b.destroyTexture(r.tex)
 	}
+
 	clear(b.pending)
+
 	b.pending = b.pending[:0]
 }
 
@@ -311,6 +359,7 @@ func (b *Backend) setScissor(s [4]int) {
 			Extent: extent2D{uint32(s[2]), uint32(s[3])},
 		}
 	}
+
 	b.api.cmdSetScissor(b.cmd, 0, 1, &r)
 }
 
@@ -337,27 +386,34 @@ func (b *Backend) resize(w, h int) error {
 	if !frame.TextureFits(w, h, b.maxTexDim) {
 		return fmt.Errorf("vulkan: unsupported target size %dx%d", w, h)
 	}
+
 	if b.image != 0 && b.fw == w && b.fh == h {
 		return nil
 	}
 
 	b.destroyTarget()
+
 	a := b.api
 	img := colorImageInfo(w, h, b.targetFmt, vkImageUsageColorAttachment|vkImageUsageTransferSrc)
+
 	if res := a.createImage(b.dev, &img, nil, &b.image); res != 0 {
 		return fmt.Errorf("vulkan: target image: %d", res)
 	}
 
 	var req memoryRequirements
+
 	a.imageMemoryReqs(b.dev, b.image, &req)
+
 	idx, err := b.memoryType(req.MemoryTypeBits, vkMemoryPropertyDeviceLocal)
 	if err != nil {
 		return err
 	}
+
 	alloc := memoryAllocateInfo{SType: stMemoryAllocateInfo, AllocationSize: req.Size, MemoryTypeIndex: idx}
 	if res := a.allocateMemory(b.dev, &alloc, nil, &b.imageMem); res != 0 {
 		return fmt.Errorf("vulkan: target memory: %d", res)
 	}
+
 	if res := a.bindImageMemory(b.dev, b.image, b.imageMem, 0); res != 0 {
 		return fmt.Errorf("vulkan: bind target memory: %d", res)
 	}
@@ -383,6 +439,7 @@ func (b *Backend) resize(w, h int) error {
 	if err := b.createReadback(w, h); err != nil {
 		return err
 	}
+
 	b.fw, b.fh = w, h
 
 	return nil
@@ -425,23 +482,30 @@ func (b *Backend) createReadback(w, h int) error {
 		Usage:       vkBufferUsageTransferDst,
 		SharingMode: vkSharingModeExclusive,
 	}
+
 	if res := a.createBuffer(b.dev, &buf, nil, &b.readBuf); res != 0 {
 		return fmt.Errorf("vulkan: readback buffer: %d", res)
 	}
+
 	var req memoryRequirements
+
 	a.bufferMemoryReqs(b.dev, b.readBuf, &req)
+
 	idx, err := b.memoryType(req.MemoryTypeBits,
 		vkMemoryPropertyHostVisible|vkMemoryPropertyHostCoherent)
 	if err != nil {
 		return err
 	}
+
 	alloc := memoryAllocateInfo{SType: stMemoryAllocateInfo, AllocationSize: req.Size, MemoryTypeIndex: idx}
 	if res := a.allocateMemory(b.dev, &alloc, nil, &b.readMem); res != 0 {
 		return fmt.Errorf("vulkan: readback memory: %d", res)
 	}
+
 	if res := a.bindBufferMemory(b.dev, b.readBuf, b.readMem, 0); res != 0 {
 		return fmt.Errorf("vulkan: bind readback memory: %d", res)
 	}
+
 	if res := a.mapMemory(b.dev, b.readMem, 0, ^uint64(0), 0, &b.readPtr); res != 0 {
 		return fmt.Errorf("vulkan: map readback memory: %d", res)
 	}
@@ -452,6 +516,7 @@ func (b *Backend) createReadback(w, h int) error {
 func (b *Backend) uploadVertices(data []byte) error {
 	page := os.Getpagesize()
 	need := max(b.batch.VertexDemand(), len(data), b.vboMin)
+
 	if len(data) > b.vboCap {
 		if err := b.growVertexBuffer(len(data)); err != nil {
 			return err
@@ -459,9 +524,11 @@ func (b *Backend) uploadVertices(data []byte) error {
 	} else if b.vboCap > page && need < b.vboCap/4 {
 		b.trimVertexBuffer((need + page - 1) & -page)
 	}
+
 	if len(data) == 0 {
 		return nil
 	}
+
 	copy(unsafe.Slice((*byte)(b.vboPtr), b.vboCap), data)
 
 	return nil
@@ -471,6 +538,7 @@ func (b *Backend) trimVertexBuffer(size int) {
 	if size > 0 && time.Now().Before(b.vboRetry) {
 		return
 	}
+
 	if err := b.createVertexBuffer(size); err != nil {
 		// Keep drawing with the old mapping instead of retrying on every frame.
 		b.vboRetry = time.Now().Add(time.Second)
@@ -480,10 +548,15 @@ func (b *Backend) trimVertexBuffer(size int) {
 func (b *Backend) growVertexBuffer(required int) error {
 	page := os.Getpagesize()
 	size := max(required, b.vboCap+b.vboCap/4)
+
 	size = max(size, (size+page-1)&-page)
+
 	b.freeBuffer(&b.vbo, &b.vboMem, &b.vboPtr)
+
 	b.vboCap = 0
+
 	err := b.createVertexBuffer(size)
+
 	if err != nil && size > required {
 		return b.createVertexBuffer(required)
 	}
@@ -494,44 +567,58 @@ func (b *Backend) growVertexBuffer(required int) error {
 func (b *Backend) createVertexBuffer(size int) error {
 	if size == 0 {
 		b.freeBuffer(&b.vbo, &b.vboMem, &b.vboPtr)
+
 		b.vboCap = 0
 
 		return nil
 	}
+
 	a := b.api
-	var vbo, mem uint64
-	var ptr unsafe.Pointer
+
+	var (
+		vbo, mem uint64
+		ptr      unsafe.Pointer
+	)
+
 	buf := bufferCreateInfo{
 		SType:       stBufferCreateInfo,
 		Size:        uint64(size),
 		Usage:       vkBufferUsageVertex,
 		SharingMode: vkSharingModeExclusive,
 	}
+
 	if res := a.createBuffer(b.dev, &buf, nil, &vbo); res != 0 {
 		return fmt.Errorf("vulkan: vertex buffer: %d", res)
 	}
+
 	defer b.freeBuffer(&vbo, &mem, &ptr)
+
 	var req memoryRequirements
+
 	a.bufferMemoryReqs(b.dev, vbo, &req)
-	idx, err := b.memoryType(req.MemoryTypeBits,
-		vkMemoryPropertyHostVisible|vkMemoryPropertyHostCoherent)
+
+	idx, err := b.memoryType(req.MemoryTypeBits, vkMemoryPropertyHostVisible|vkMemoryPropertyHostCoherent)
 	if err != nil {
 		return err
 	}
+
 	alloc := memoryAllocateInfo{SType: stMemoryAllocateInfo, AllocationSize: req.Size, MemoryTypeIndex: idx}
 	if res := a.allocateMemory(b.dev, &alloc, nil, &mem); res != 0 {
 		mem = 0
 
 		return fmt.Errorf("vulkan: vertex memory: %d", res)
 	}
+
 	if res := a.bindBufferMemory(b.dev, vbo, mem, 0); res != 0 {
 		return fmt.Errorf("vulkan: bind vertex memory: %d", res)
 	}
+
 	if res := a.mapMemory(b.dev, mem, 0, ^uint64(0), 0, &ptr); res != 0 {
 		ptr = nil
 
 		return fmt.Errorf("vulkan: map vertex memory: %d", res)
 	}
+
 	b.vbo, vbo = vbo, b.vbo
 	b.vboMem, mem = mem, b.vboMem
 	b.vboPtr, ptr = ptr, b.vboPtr
@@ -551,18 +638,23 @@ func (b *Backend) ReadFrameRegions(dst []uint32, rects [][4]int) error {
 	if b.fw <= 0 || b.fh <= 0 {
 		return ErrNoFrame
 	}
+
 	if len(dst) < b.fw*b.fh {
 		return ErrShortBuffer
 	}
+
 	if b.err != nil {
 		return b.err
 	}
+
 	if b.readPtr == nil {
 		return ErrDmabufFrame
 	}
+
 	if b.targetFmt != vkFormatBGRA8UNorm && b.targetFmt != vkFormatRGBA8UNorm {
 		return fmt.Errorf("%w: format %d", ErrNoFormat, b.targetFmt)
 	}
+
 	raw := unsafe.Slice((*uint32)(b.readPtr), b.fw*b.fh)
 	if len(rects) == 0 {
 		b.copyPixels(dst, raw)
@@ -574,6 +666,7 @@ func (b *Backend) ReadFrameRegions(dst []uint32, rects [][4]int) error {
 		if !containsRect([4]int{0, 0, b.fw, b.fh}, r) {
 			return fmt.Errorf("vulkan: invalid readback rectangle %v", r)
 		}
+
 		x, y, w, h := r[0], r[1], r[2], r[3]
 
 		for row := y; row < y+h; row++ {
@@ -603,9 +696,11 @@ func (b *Backend) sample(x, y int) (uint32, bool) {
 	if b.closed || b.err != nil {
 		return 0, false
 	}
+
 	if x < 0 || y < 0 || x >= b.fw || y >= b.fh {
 		return 0, false
 	}
+
 	i := y*b.fw + x
 	if b.dma.last > 0 {
 		pixels := make([]uint32, b.fw*b.fh)
@@ -615,9 +710,11 @@ func (b *Backend) sample(x, y int) (uint32, bool) {
 
 		return pixels[i], true
 	}
+
 	if b.readPtr == nil {
 		return 0, false
 	}
+
 	v := unsafe.Slice((*uint32)(b.readPtr), b.fw*b.fh)[i]
 	if b.targetFmt == vkFormatRGBA8UNorm {
 		v = v&0xFF000000 | v&0xFF<<16 | v&0xFF00 | v>>16&0xFF
@@ -629,35 +726,51 @@ func (b *Backend) sample(x, y int) (uint32, bool) {
 // destroyTarget frees the offscreen image, view, framebuffer and readback.
 func (b *Backend) destroyTarget() {
 	b.retained = false
+
 	a := b.api
+
 	if b.fb != 0 {
 		a.destroyFramebuffer(b.dev, b.fb, nil)
+
 		b.fb = 0
 	}
+
 	if b.imageView != 0 {
 		a.destroyImageView(b.dev, b.imageView, nil)
+
 		b.imageView = 0
 	}
+
 	if b.image != 0 {
 		a.destroyImage(b.dev, b.image, nil)
+
 		b.image = 0
 	}
+
 	if b.imageMem != 0 {
 		a.freeMemory(b.dev, b.imageMem, nil)
+
 		b.imageMem = 0
 	}
+
 	if b.readBuf != 0 {
 		a.destroyBuffer(b.dev, b.readBuf, nil)
+
 		b.readBuf = 0
 	}
+
 	if b.readMem != 0 {
 		if b.readPtr != nil {
 			a.unmapMemory(b.dev, b.readMem)
+
 			b.readPtr = nil
 		}
+
 		a.freeMemory(b.dev, b.readMem, nil)
+
 		b.readMem = 0
 	}
+
 	b.fw, b.fh = 0, 0
 }
 
@@ -671,14 +784,19 @@ func (b *Backend) freeBuffer(buf, mem *uint64, ptr *unsafe.Pointer) {
 	a := b.api
 	if *buf != 0 {
 		a.destroyBuffer(b.dev, *buf, nil)
+
 		*buf = 0
 	}
+
 	if *mem != 0 {
 		if *ptr != nil {
 			a.unmapMemory(b.dev, *mem)
+
 			*ptr = nil
 		}
+
 		a.freeMemory(b.dev, *mem, nil)
+
 		*mem = 0
 	}
 }

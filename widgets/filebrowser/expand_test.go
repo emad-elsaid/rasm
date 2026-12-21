@@ -19,11 +19,14 @@ func TestExpandUser(t *testing.T) {
 
 	want := "~root/renders"
 	data, err := os.ReadFile("/etc/passwd")
+
 	if !os.IsNotExist(err) {
 		require.NoError(t, err)
+
 		if match := regexp.MustCompile(`(?m)^root:(?:[^:\n]*:){4}([^:\n]*)`).FindSubmatch(data); match != nil {
 			want = filepath.Join(string(match[1]), "renders")
 		}
 	}
+
 	require.Equal(t, want, expandUser("~root/renders"))
 }

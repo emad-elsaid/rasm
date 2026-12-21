@@ -38,6 +38,7 @@ func injectedCanvas() js.Value {
 		if !v.Truthy() {
 			return
 		}
+
 		if ctor := js.Global().Get("HTMLCanvasElement"); ctor.Truthy() {
 			if !v.InstanceOf(ctor) {
 				return
@@ -45,6 +46,7 @@ func injectedCanvas() js.Value {
 		} else if !v.Get("getContext").Truthy() {
 			return
 		}
+
 		injected = v
 	})
 
@@ -56,6 +58,7 @@ func SetCanvasID(id string) {
 	if id == "" {
 		id = "rasm-canvas"
 	}
+
 	CanvasID = id
 }
 
@@ -143,14 +146,17 @@ func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, err
 	if !Supported() {
 		return nil, rasm.ErrNoHost
 	}
+
 	doc := js.Global().Get("document")
 	page := injectedCanvas()
+
 	canvas, created, err := windowCanvas(doc, page, width, height)
 	if err != nil {
 		return nil, err
 	}
 
 	mode, modeErr := requestedRenderer()
+
 	gpuBack, cause, fatal := chooseRenderer(canvas, mode, modeErr)
 	if fatal != nil {
 		if created {
@@ -159,6 +165,7 @@ func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, err
 
 		return nil, fatal
 	}
+
 	g2d := js.Value{}
 	if gpuBack == nil {
 		canvas, g2d, err = canvasContext(canvas, created)
@@ -199,8 +206,10 @@ func canvasContext(canvas js.Value, created bool) (js.Value, js.Value, error) {
 		if err := canvasReplaceErr(created); err != nil {
 			return canvas, g2d, err
 		}
+
 		canvas, g2d = replaceCanvas(canvas)
 	}
+
 	if !g2d.Truthy() {
 		return canvas, g2d, errors.New("wasm: canvas has no 2d context")
 	}
@@ -211,30 +220,40 @@ func canvasContext(canvas js.Value, created bool) (js.Value, js.Value, error) {
 func windowCanvas(doc, page js.Value, width, height int) (js.Value, bool, error) {
 	canvas := page
 	created := false
+
 	if !canvas.Truthy() {
 		canvas = doc.Call("getElementById", CanvasID)
 	}
+
 	if !canvas.Truthy() {
 		canvas = doc.Call("createElement", "canvas")
 		canvas.Set("id", CanvasID)
+
 		parent := doc.Get("body")
 		if !parent.Truthy() {
 			parent = doc.Get("documentElement")
 		}
+
 		if !parent.Truthy() {
 			return js.Value{}, false, errors.New("wasm: no document body")
 		}
+
 		parent.Call("appendChild", canvas)
+
 		created = true
 	}
+
 	canvas.Set("tabIndex", 0)
+
 	style := canvas.Get("style")
 	style.Set("touchAction", "none")
 	style.Set("outline", "none")
+
 	if created {
 		if width > 0 {
 			style.Set("width", strconv.Itoa(width)+"px")
 		}
+
 		if height > 0 {
 			style.Set("height", strconv.Itoa(height)+"px")
 		}
@@ -286,9 +305,13 @@ func (w *Window) After(delay time.Duration, f func()) rasm.Timer {
 	if f == nil || w.isClosed() {
 		return nil
 	}
+
 	t := &wasmTimer{w: w, f: f}
+
 	const maxDelay = math.MaxInt32 * time.Millisecond
+
 	due := time.Now().Add(delay)
+
 	t.cb = js.FuncOf(func(js.Value, []js.Value) any {
 		if delay > maxDelay {
 			delay = time.Until(due)
@@ -298,15 +321,18 @@ func (w *Window) After(delay time.Duration, f func()) rasm.Timer {
 				return nil
 			}
 		}
+
 		t.fire()
 
 		return nil
 	})
 	t.schedule(min(delay, maxDelay))
 	w.mu.Lock()
+
 	if w.wtimers == nil {
 		w.wtimers = map[*wasmTimer]struct{}{}
 	}
+
 	w.wtimers[t] = struct{}{}
 	w.mu.Unlock()
 
@@ -327,6 +353,7 @@ func (t *wasmTimer) Stop() {
 	if !t.claim() {
 		return
 	}
+
 	js.Global().Call("clearTimeout", t.id)
 	t.cb.Release()
 	t.forget()
@@ -335,13 +362,16 @@ func (t *wasmTimer) Stop() {
 func (t *wasmTimer) schedule(delay time.Duration) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+
 	if t.done {
 		return
 	}
+
 	ms := max(0, delay).Milliseconds()
 	if delay%time.Millisecond > 0 {
 		ms++
 	}
+
 	t.id = js.Global().Call("setTimeout", t.cb, ms)
 }
 
@@ -349,9 +379,11 @@ func (t *wasmTimer) schedule(delay time.Duration) {
 func (t *wasmTimer) claim() bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+
 	if t.done {
 		return false
 	}
+
 	t.done = true
 
 	return true
@@ -361,6 +393,7 @@ func (t *wasmTimer) fire() {
 	if !t.claim() {
 		return
 	}
+
 	t.cb.Release()
 	t.forget()
 	t.w.post(t.f)
@@ -389,6 +422,7 @@ func (w *Window) Resize(width, height int) {
 // SetCallbacks replaces the callbacks for window events.
 func (w *Window) SetCallbacks(cb rasm.WindowCallbacks) {
 	w.mu.Lock()
+
 	w.cb = cb
 	w.mu.Unlock()
 }
@@ -398,9 +432,11 @@ func (w *Window) Show() {
 	if w.isClosed() {
 		return
 	}
+
 	if w.created {
 		w.canvas.Get("style").Set("display", "block")
 	}
+
 	w.measure(0, 0)
 	w.scheduleRender()
 }
@@ -408,26 +444,34 @@ func (w *Window) Show() {
 // Close detaches the canvas; the Go object stays usable.
 func (w *Window) Close() {
 	w.mu.Lock()
+
 	if w.closed {
 		w.mu.Unlock()
 
 		return
 	}
+
 	w.closed = true
 	w.queue = nil
+
 	created := w.created
 	timers := w.wtimers
+
 	w.wtimers = nil
+
 	id, timer := w.rafID, w.rafTimer
+
 	w.rafID, w.frameScheduled = js.Value{}, false
 	w.mu.Unlock()
 
 	for t := range timers {
 		t.Stop()
 	}
+
 	if activeWindow == w {
 		activeWindow = nil
 	}
+
 	if id.Truthy() {
 		if timer {
 			js.Global().Call("clearTimeout", id)
@@ -435,11 +479,14 @@ func (w *Window) Close() {
 			cancel.Invoke(id)
 		}
 	}
+
 	w.detach()
 	w.dropGPU()
+
 	if created {
 		w.canvas.Call("remove")
 	}
+
 	w.wakeLoop()
 }
 
@@ -448,17 +495,22 @@ func (w *Window) Free() {
 	if w == nil {
 		return
 	}
+
 	w.Close()
 	w.dropGPU()
 	w.mu.Lock()
+
 	if w.freed {
 		w.mu.Unlock()
 
 		return
 	}
+
 	w.freed = true
+
 	inFrame := w.inFrame
 	w.mu.Unlock()
+
 	if w.ctx != nil {
 		w.ctx.SetHost(w.prev)
 	}
@@ -466,6 +518,7 @@ func (w *Window) Free() {
 	for _, fn := range w.funcs {
 		fn.Release()
 	}
+
 	w.funcs = nil
 	if !inFrame && !w.onFrameFn.IsUndefined() {
 		w.onFrameFn.Release() // a frame still running owns its own Func
@@ -480,8 +533,10 @@ func (w *Window) IsOpen() bool {
 // SetTitle updates the window title and the browser document title.
 func (w *Window) SetTitle(title string) {
 	w.mu.Lock()
+
 	w.title = title
 	w.mu.Unlock()
+
 	if w.doc.Truthy() {
 		w.doc.Set("title", title)
 	}
@@ -492,6 +547,7 @@ func (w *Window) SetSize(width, height int) {
 	if w.isClosed() {
 		return
 	}
+
 	style := w.canvas.Get("style")
 	style.Set("width", strconv.Itoa(max(1, width))+"px")
 	style.Set("height", strconv.Itoa(max(1, height))+"px")
@@ -502,6 +558,7 @@ func (w *Window) SetSize(width, height int) {
 func (w *Window) GetSize() (int, int) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	if w.closed {
 		return 0, 0
 	}
@@ -537,6 +594,7 @@ func (w *Window) WM(key string, a, b float64) {
 	if w.isClosed() {
 		return
 	}
+
 	style := w.canvas.Get("style")
 
 	switch key {
@@ -553,6 +611,7 @@ func (w *Window) WM(key string, a, b float64) {
 		if w.raster != nil {
 			w.raster.SetAlpha(a != 0)
 		}
+
 		w.requestFull()
 	case "state":
 		switch {
@@ -602,11 +661,13 @@ func (w *Window) SetProgress(state int, value float32) bool {
 // RenderNow renders this frame inline instead of waiting for rAF.
 func (w *Window) RenderNow() error {
 	w.mu.Lock()
+
 	if w.closed {
 		w.mu.Unlock()
 
 		return nil
 	}
+
 	w.renderPending, w.full = false, false
 	w.mu.Unlock()
 	w.opMu.Lock()
@@ -618,6 +679,7 @@ func (w *Window) RenderNow() error {
 // RequestFrame schedules a browser animation frame regardless of the vsync flag.
 func (w *Window) RequestFrame(_ bool) {
 	w.mu.Lock()
+
 	w.renderPending = true
 	w.wantFrame = true
 	w.mu.Unlock()
@@ -630,20 +692,26 @@ func (w *Window) Run() error {
 	if !w.beginRun() {
 		return nil
 	}
+
 	defer w.endRun()
+
 	w.scheduleRender()
+
 	frame := false
 
 	for {
 		if !w.looping() {
 			return nil
 		}
+
 		if err := w.tick(frame); err != nil {
 			return err
 		}
+
 		if !w.looping() {
 			return nil
 		}
+
 		frame = w.wait()
 	}
 }
@@ -653,7 +721,9 @@ func (w *Window) RunFor(d time.Duration) error {
 	if d <= 0 {
 		return w.Run()
 	}
+
 	t := time.AfterFunc(d, w.Quit)
+
 	defer t.Stop()
 
 	return w.Run()
@@ -664,6 +734,7 @@ func (w *Window) Pump() int {
 	if !w.Running() {
 		w.ctx.ReportRenderError(w.tick(true))
 	}
+
 	if w.IsOpen() {
 		return 1
 	}
@@ -682,6 +753,7 @@ func (w *Window) Running() bool {
 // Quit asks this window's event loop to stop.
 func (w *Window) Quit() {
 	w.mu.Lock()
+
 	w.quitting = true
 	w.mu.Unlock()
 	w.wakeLoop()
@@ -690,8 +762,10 @@ func (w *Window) Quit() {
 // Timer schedules a one-shot event after delay and returns its positive ID.
 func (w *Window) Timer(delay time.Duration) int {
 	w.mu.Lock()
+
 	id := w.nextTimer
 	w.nextTimer++
+
 	w.timers[id] = &windowTimer{id: id, due: time.Now().Add(max(0, delay))}
 	w.mu.Unlock()
 	w.wakeLoop()
@@ -708,15 +782,19 @@ func (w *Window) CancelTimer(id int) {
 
 func (w *Window) start(width, height int) {
 	w.measure(width, height)
+
 	w.raster = gpu.NewRaster(w.w, w.h)
 	if w.gpuBack != nil {
 		w.raster.AttachSink(w.gpuBack.Sink())
 	}
+
 	w.installHost()
 	w.attach()
+
 	if activeWindow == nil {
 		activeWindow = w
 	}
+
 	w.SetTitle(w.title)
 	w.SetCursor(rasm.CursorDefault)
 	w.scheduleRender()
@@ -732,9 +810,11 @@ func (w *Window) installHost() {
 func (w *Window) beginRun() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	if w.running || w.closed {
 		return false
 	}
+
 	w.running = true
 	w.quitting = false
 
@@ -743,6 +823,7 @@ func (w *Window) beginRun() bool {
 
 func (w *Window) endRun() {
 	w.mu.Lock()
+
 	w.running = false
 	w.mu.Unlock()
 }
@@ -764,29 +845,37 @@ func (w *Window) isClosed() bool {
 // tick runs one loop step; a frame renders only when rAF delivered it.
 func (w *Window) tick(frame bool) error {
 	w.opMu.Lock()
+
 	if w.isClosed() {
 		w.opMu.Unlock()
 
 		return nil
 	}
+
 	w.checkScale()
 	w.runPosts()
 	w.dispatchEvents()
 	w.runTimers()
 	w.mu.Lock()
+
 	lost := w.lost
+
 	w.lost = false
 	w.mu.Unlock()
 
 	var err error
+
 	autoGPU := w.gpuBack != nil && w.gpuAPI != selection.WebGL
+
 	if lost && w.gpuBack != nil {
 		err = w.fallbackSoftware(errors.New("webgl: context lost"))
 	} else if frame {
 		err = w.renderFrame()
 	}
+
 	recovered := autoGPU && w.g2d.Truthy()
 	w.opMu.Unlock()
+
 	if recovered {
 		w.ctx.ReportRenderError(err)
 
@@ -798,12 +887,16 @@ func (w *Window) tick(frame bool) error {
 
 // wait blocks until a callback, a frame or a timer needs the loop.
 func (w *Window) wait() bool {
-	var timer *time.Timer
-	var timeout <-chan time.Time
+	var (
+		timer   *time.Timer
+		timeout <-chan time.Time
+	)
+
 	if d := w.timerWait(); d >= 0 {
 		timer = time.NewTimer(d)
 		timeout = timer.C
 	}
+
 	frame := false
 	select {
 	case <-w.wake:
@@ -811,6 +904,7 @@ func (w *Window) wait() bool {
 		frame = true
 	case <-timeout:
 	}
+
 	if timer != nil {
 		timer.Stop()
 	}
@@ -821,8 +915,10 @@ func (w *Window) wait() bool {
 // checkScale follows a device pixel ratio change on the next loop step.
 func (w *Window) checkScale() {
 	w.mu.Lock()
+
 	scale := w.scale
 	w.mu.Unlock()
+
 	if dpr() != scale {
 		w.measure(0, 0)
 	}
@@ -833,13 +929,17 @@ func (w *Window) post(f func()) {
 	if f == nil {
 		return
 	}
+
 	w.mu.Lock()
+
 	running := w.running
 	closed := w.closed
 	w.mu.Unlock()
+
 	if closed {
 		return
 	}
+
 	if !running {
 		w.opMu.Lock()
 		f()
@@ -848,7 +948,9 @@ func (w *Window) post(f func()) {
 
 		return
 	}
+
 	w.mu.Lock()
+
 	w.posts = append(w.posts, f)
 	w.mu.Unlock()
 	w.wakeLoop()
@@ -856,12 +958,15 @@ func (w *Window) post(f func()) {
 
 func (w *Window) runPosts() {
 	w.mu.Lock()
+
 	due := w.posts
+
 	w.posts = nil
 	w.mu.Unlock()
 
 	for _, f := range due {
 		f()
+
 		if w.isClosed() {
 			return
 		}
@@ -870,14 +975,18 @@ func (w *Window) runPosts() {
 
 func (w *Window) runTimers() {
 	now := time.Now()
+
 	var due []int
+
 	w.mu.Lock()
+
 	for id, t := range w.timers {
 		if !t.due.After(now) {
 			due = append(due, id)
 			delete(w.timers, id)
 		}
 	}
+
 	cb := w.cb
 	w.mu.Unlock()
 	slices.Sort(due)
@@ -886,6 +995,7 @@ func (w *Window) runTimers() {
 		if cb.OnTimer != nil {
 			cb.OnTimer(cb.Data, w, id)
 		}
+
 		if w.isClosed() {
 			return
 		}
@@ -895,6 +1005,7 @@ func (w *Window) runTimers() {
 func (w *Window) timerWait() time.Duration {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	wait := time.Duration(-1)
 
 	now := time.Now()
@@ -910,11 +1021,14 @@ func (w *Window) timerWait() time.Duration {
 
 func (w *Window) renderFrame() error {
 	w.mu.Lock()
+
 	pending, full := w.renderPending, w.full
 	if pending {
 		w.renderPending, w.full = false, false
 	}
+
 	w.mu.Unlock()
+
 	if pending {
 		return w.render(full)
 	}
@@ -925,46 +1039,60 @@ func (w *Window) renderFrame() error {
 // render runs the frame callback, draws the frame and presents damaged regions.
 func (w *Window) render(full bool) error {
 	w.mu.Lock()
-	want := w.wantFrame
-	hasCB := w.cb.OnFrame != nil
+
 	cb := w.cb
-	if want && hasCB {
+	want := w.wantFrame && cb.OnFrame != nil
+
+	if want {
 		w.wantFrame = false
 	}
+
 	w.mu.Unlock()
-	if want && cb.OnFrame != nil {
+
+	if want {
 		cb.OnFrame(cb.Data, w)
 	}
+
 	w.mu.Lock()
+
 	if w.closed {
 		w.mu.Unlock()
 
 		return nil
 	}
+
 	ww, hh := w.w, w.h
 	w.mu.Unlock()
+
 	ww, hh = max(1, ww), max(1, hh)
 	if w.raster.Width() != ww || w.raster.Height() != hh {
 		full = true
 	}
+
 	regions, err := w.ctx.Render(w.raster, ww, hh, full)
 	if err != nil {
 		return w.fallbackSoftware(err)
 	}
+
 	if regions != 0 || full {
 		if err := w.Present(nil, w.raster); err != nil {
 			return err
 		}
 	}
+
 	w.mu.Lock()
+
 	if regions != 0 || full {
 		w.frames++
 	}
+
 	if w.wantFrame || w.ctx.Animating() {
 		w.renderPending = true
 	}
+
 	pending := w.renderPending
 	w.mu.Unlock()
+
 	if pending {
 		w.ensureFrame()
 	}
@@ -975,6 +1103,7 @@ func (w *Window) render(full bool) error {
 // scheduleRender is Host.Request: mark a frame and ask rAF for it.
 func (w *Window) scheduleRender() {
 	w.mu.Lock()
+
 	w.renderPending = true
 	w.mu.Unlock()
 	w.ensureFrame()
@@ -983,6 +1112,7 @@ func (w *Window) scheduleRender() {
 
 func (w *Window) requestFull() {
 	w.mu.Lock()
+
 	w.renderPending = true
 	w.full = true
 	w.mu.Unlock()
@@ -993,15 +1123,19 @@ func (w *Window) requestFull() {
 // ensureFrame schedules one requestAnimationFrame while a frame is pending.
 func (w *Window) ensureFrame() {
 	w.mu.Lock()
+
 	if w.closed || w.frameScheduled || !w.renderPending {
 		w.mu.Unlock()
 
 		return
 	}
+
 	w.frameScheduled = true
 	w.mu.Unlock()
+
 	id, timer := requestAnim(w.onFrameFn)
 	w.mu.Lock()
+
 	w.rafID, w.rafTimer = id, timer
 	w.mu.Unlock()
 }
@@ -1010,6 +1144,7 @@ func (w *Window) ensureFrame() {
 func requestAnim(fn js.Func) (js.Value, bool) {
 	raf := js.Global().Get("requestAnimationFrame")
 	cancel := js.Global().Get("cancelAnimationFrame")
+
 	if raf.Truthy() && cancel.Truthy() {
 		return raf.Invoke(fn), false
 	}
@@ -1028,9 +1163,11 @@ func (w *Window) wakeLoop() {
 func dpr() float32 {
 	v := js.Global().Get("devicePixelRatio")
 	f := 1.0
+
 	if v.Type() == js.TypeNumber {
 		f = v.Float()
 	}
+
 	if f < 1 {
 		f = 1
 	}

@@ -24,8 +24,10 @@ func TestPopover_Press(t *testing.T) {
 	t.Run("PopoverPressOpensAndClosesPanel", func(t *testing.T) {
 		ctx, root := menutest.PickerRig(t)
 		p := New("", Opt{})
+
 		p.Text = "Options"
 		require.Len(t, p.Kids, 1, "init adds the body column")
+
 		body := p.Kids[0]
 		root.Add(p)
 		ctx.Layout()
@@ -36,6 +38,7 @@ func TestPopover_Press(t *testing.T) {
 
 		require.Equal(t, 1, p.Press(&rasm.InputEvent{}))
 		require.Equal(t, 1, ctx.PopupCount())
+
 		pop := ctx.Popup(0)
 		require.Equal(t, "popover_panel", pop.Meta.Name)
 		require.True(t, pop.Meta.Has(rasm.CapBorrowedBody))
@@ -58,8 +61,10 @@ func TestPopover_Press(t *testing.T) {
 
 		// the popover draws its text over a menubut backdrop
 		r := menutest.DrawRig(testRD, 160, 40)
+
 		p.X, p.Y, p.W, p.H = 10, 5, 90, rasm.Unit()
 		p.DrawTree(testRD)
+
 		ink := 0
 
 		for y := p.Y; y < p.Y+p.H; y++ {
@@ -69,15 +74,19 @@ func TestPopover_Press(t *testing.T) {
 				}
 			}
 		}
+
 		require.Greater(t, ink, 0)
 	})
 
 	t.Run("PopoverPanelDrawsMenuBack", func(t *testing.T) {
 		r := menutest.DrawRig(testRD, 200, 120)
 		ctx, root := menutest.PickerRig(t)
+
 		ctx.WinW, ctx.WinH = 200, 120
 		_ = root
+
 		pop := New("", Opt{})
+
 		pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24
 
 		body := column.New(column.Opt{}).BaseWidget()
@@ -87,10 +96,13 @@ func TestPopover_Press(t *testing.T) {
 		ctx.Layout()
 		require.Equal(t, 1, pop.Press(&rasm.InputEvent{Inside: true}))
 		require.Equal(t, 1, ctx.PopupCount())
+
 		// The panel paints the popup background.
 		pp := ctx.Popups[0]
+
 		pp.X, pp.Y, pp.W, pp.H = 10, 10, 100, 40
 		pp.Widget.(rasm.Drawer).Draw(testRD)
+
 		bg := rasm.RGBA(rasm.ActiveTheme().MenuBack.Inner)
 		px := menutest.Pixel(r, pp.X+pp.W/2, pp.Y+pp.H/2)
 		require.InDelta(t, bg[2], float64(px&0xFF)/255, 0.03)
@@ -101,7 +113,9 @@ func TestBody(t *testing.T) {
 	t.Run("PopoverBodySurvivesClose", func(t *testing.T) {
 		ctx, root := menutest.PickerRig(t)
 		pop := New("", Opt{})
+
 		pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24
+
 		body := column.New(column.Opt{}).BaseWidget()
 		keep := label.New("survives", label.Opt{}).BaseWidget()
 		body.Add(keep)
@@ -124,6 +138,7 @@ func TestBody(t *testing.T) {
 		require.Equal(t, "popover", pop.Type())
 		require.Equal(t, "Open", pop.Text)
 		require.Equal(t, icons.File, pop.Icon)
+
 		body := Body(pop)
 
 		require.NotNil(t, body)

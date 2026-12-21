@@ -14,6 +14,7 @@ import (
 func TestViewport_PointerMove(t *testing.T) {
 	t.Run("touch drag reaches renderer", func(t *testing.T) {
 		var dragX int
+
 		v := New(Opt{OnMove: func(e *rasm.InputEvent) int {
 			if e.Mods&rasm.Button1 != 0 {
 				dragX = int(e.Lx)
@@ -22,7 +23,9 @@ func TestViewport_PointerMove(t *testing.T) {
 			return 1
 		}})
 		ctx := rasm.NewContext(v)
+
 		defer ctx.Free()
+
 		_, drawErr := ctx.Render(gpu.NewRaster(240, 160), 240, 160, true)
 		require.NoError(t, drawErr)
 		ctx.Touch(1, rasm.TouchDown, 40, 40, time.Millisecond, 0)
@@ -39,6 +42,7 @@ func TestViewport_Draw(t *testing.T) {
 		rd := rasm.NewRenderer()
 		rd.BeginFrame(r, 16, 16)
 		rd.ClipReset(16, 16)
+
 		v := New(Opt{
 			Render: func(gpu.Context) error {
 				t.Fatal("software invoked native renderer")
@@ -51,6 +55,7 @@ func TestViewport_Draw(t *testing.T) {
 				rd.Fill(0, 0, 16, 16, [4]uint8{255, 0, 0, 255})
 			},
 		})
+
 		v.X, v.Y, v.W, v.H = 4, 4, 8, 8
 		v.Draw(rd)
 		rd.EndFrame()

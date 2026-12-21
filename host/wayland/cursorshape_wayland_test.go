@@ -30,6 +30,7 @@ func TestCursorShapeFor(t *testing.T) {
 		for c, want := range cases {
 			require.Equal(t, uint32(want), cursorShapeFor(c), "cursor %d", c)
 		}
+
 		_, ok := cursorShapes[rasm.CursorNone]
 		require.False(t, ok, "CursorNone must use wl_pointer.set_cursor(nil)")
 	})
@@ -39,6 +40,7 @@ func TestCursorShapeFor(t *testing.T) {
 			if i == rasm.CursorNone {
 				continue
 			}
+
 			_, ok := cursorShapes[i]
 			require.True(t, ok, "cursor %d", i)
 		}

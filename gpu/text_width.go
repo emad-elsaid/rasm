@@ -43,6 +43,7 @@ func (c *widthCache) measure(key runKey) float32 {
 			return hit.width
 		}
 	}
+
 	hash := maphash.String(*key.slot.identity, key.text)
 	if t != nil {
 		a, b := t.indices(hash)
@@ -51,18 +52,22 @@ func (c *widthCache) measure(key runKey) float32 {
 
 			return hit.width
 		}
+
 		if hit := t.slots[b].Load(); hit.matches(key) {
 			t.promote(b)
 
 			return hit.width
 		}
 	}
+
 	var width float32
+
 	if run, found := gRuns.get(key); found {
 		width = run.advance
 	} else {
 		width = measureRun(key.slot, key.text)
 	}
+
 	c.store(key, hash, width)
 
 	return width
@@ -85,37 +90,50 @@ func (t *widthTable) indices(hash uint64) (int, int) {
 func (c *widthCache) store(key runKey, hash uint64, width float32) {
 	cacheMu.Lock()
 	defer cacheMu.Unlock()
+
 	s := key.slot
-	const entryBytes = int64(unsafe.Sizeof(measuredWidth{}))
-	const slotBytes = int64(unsafe.Sizeof(atomic.Pointer[measuredWidth]{}))
+
+	const (
+		entryBytes = int64(unsafe.Sizeof(measuredWidth{}))
+		slotBytes  = int64(unsafe.Sizeof(atomic.Pointer[measuredWidth]{}))
+	)
+
 	n := c.budget / (slotBytes + 2*entryBytes)
 	cost := entryBytes + int64(len(key.text))
+
 	if n == 0 || cost > c.budget-n*slotBytes || gSlots.peekLocked(slotKey{s.family, s.px, s.flags}) != s {
 		return
 	}
+
 	t := c.table.Load()
 	if t == nil {
 		t = &widthTable{slots: make([]atomic.Pointer[measuredWidth], n), used: n * slotBytes}
 		c.table.Store(t)
 	}
+
 	a, b := t.indices(hash)
 	first, second := t.slots[a].Load(), t.slots[b].Load()
+
 	if first.matches(key) || second.matches(key) {
 		return
 	}
+
 	if first != nil && second == nil {
 		a = b
 	}
+
 	t.remove(a)
 
 	for t.used+cost > c.budget {
 		t.remove(t.next)
+
 		t.next = (t.next + 1) % len(t.slots)
 	}
 
 	entry := &measuredWidth{s.identity, strings.Clone(key.text), width}
 	t.slots[a].Store(entry)
 	t.hot.Store(uint32(a))
+
 	t.used += cost
 }
 

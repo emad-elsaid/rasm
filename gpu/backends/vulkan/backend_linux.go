@@ -151,6 +151,7 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	b := &Backend{
 		api: a, lib: lib,
 		images:    frame.NewCache[imageKey, *entry](cfg.MaxTextures),
@@ -160,7 +161,9 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 		targetFmt: vkFormatBGRA8UNorm, vboMin: cfg.VertexBytes,
 	}
 	b.onClose(func() { _ = purego.Dlclose(lib) })
+
 	ok := false
+
 	defer func() {
 		if !ok {
 			b.dispose()
@@ -174,20 +177,25 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 	if err := b.openDevice(); err != nil {
 		return nil, err
 	}
+
 	if err := b.init(); err != nil {
 		return nil, err
 	}
+
 	if cfg.Width > 0 && cfg.Height > 0 {
 		if err := b.resize(cfg.Width, cfg.Height); err != nil {
 			return nil, err
 		}
 	}
+
 	if cfg.Width > 0 && cfg.Height > 0 && b.surface != 0 {
 		if err := b.ensureSwapchain(cfg.Width, cfg.Height); err != nil {
 			return nil, err
 		}
 	}
+
 	b.initSink()
+
 	ok = true
 
 	return b, nil
@@ -220,16 +228,21 @@ func (b *Backend) onClose(f func()) {
 
 func (b *Backend) openInstance(cfg Config) error {
 	a := b.api
+
 	ir, err := newInstance(a, cfg.Display != 0, cfg.Validation)
 	if err != nil {
 		return err
 	}
+
 	inst := ir.inst
+
 	b.inst = inst
 	b.instanceExts = ir.extensions
 	b.onClose(func() { a.destroyInstance(inst, nil) })
+
 	b.info.HeadlessSurface = ir.headless
 	b.info.Validation = ir.validated
+
 	if ir.debug {
 		if err := b.startDebugMessenger(); err != nil {
 			return err
@@ -241,12 +254,14 @@ func (b *Backend) openInstance(cfg Config) error {
 		if err != nil {
 			return err
 		}
+
 		b.surface = surface
 		b.onClose(func() {
 			if a.destroySurface != nil {
 				a.destroySurface(inst, surface, nil)
 			}
 		})
+
 		b.info.Surface = true
 	}
 
@@ -258,11 +273,14 @@ func (b *Backend) openDevice() error {
 	if err != nil {
 		return err
 	}
+
 	b.phys, b.qfam, b.pfam = phys, qfam, pfam
+
 	if props.APIVersion < vkVersion(1, 3) {
 		return fmt.Errorf("%w: device reports %d.%d", ErrNoVersion,
 			props.APIVersion>>22, props.APIVersion>>12&0x3FF)
 	}
+
 	b.info.DeviceName = bytesToString(props.DeviceName[:])
 	b.info.APIVersion = props.APIVersion
 	b.info.DriverVersion = props.DriverVersion
@@ -274,12 +292,14 @@ func (b *Backend) openDevice() error {
 	if err := b.createDevice(); err != nil {
 		return err
 	}
+
 	if b.surface != 0 {
 		// render into the surface's format so the present copy is a byte copy
 		f, err := b.chooseFormat()
 		if err != nil {
 			return err
 		}
+
 		b.targetFmt, b.swapColor = f.Format, f.ColorSpace
 	}
 
@@ -304,12 +324,16 @@ func (b *Backend) initSink() {
 		SampleFunc:      b.sample,
 	}
 	b.targets.Bind(b.sink, &b.batch, &Device{b}, b.maxTexDim, false, b.newSurface)
+
 	if b.textAvail {
 		b.sink.TextFunc = b.drawText
+
 		size := b.atlasSize
+
 		if size <= 0 {
 			size = frame.DefaultAtlasSize
 		}
+
 		b.atlas = frame.NewGlyphAtlasWithBudget(min(size, b.maxTexDim), b.atlasBytes)
 	}
 }
@@ -319,18 +343,22 @@ func (b *Backend) dispose() {
 	if b.closed {
 		return
 	}
+
 	b.closed = true
 	if b.api == nil {
 		return
 	}
+
 	if b.dev != 0 && b.api.deviceReady {
 		b.api.deviceWaitIdle(b.dev)
 	}
+
 	b.targets.Close()
 
 	for _, v := range slices.Backward(b.cleanup) {
 		v()
 	}
+
 	b.cleanup = nil
 	b.dev, b.inst, b.surface, b.lib = 0, 0, 0, 0
 	b.textures = nil

@@ -42,6 +42,7 @@ func (r Recording) Replay(root rasm.Widget) (*Session, error) {
 	if len(r) == 0 || r[0].Kind != "resize" || !validSize(r[0].Width, r[0].Height) {
 		return nil, fmt.Errorf("coretest: expected a valid initial resize")
 	}
+
 	s := New(root, r[0].Width, r[0].Height)
 
 	for i, step := range r[1:] {
@@ -65,11 +66,13 @@ func (a Step) play(s *Session) error {
 		if !validSize(a.Width, a.Height) {
 			return fmt.Errorf("invalid size %dx%d", a.Width, a.Height)
 		}
+
 		s.Resize(a.Width, a.Height)
 	case "advance":
 		if a.Duration < 0 || a.Duration > math.MaxInt64-s.now {
 			return fmt.Errorf("invalid time advance %s", a.Duration)
 		}
+
 		s.Advance(a.Duration)
 	case "frame":
 		s.Frame()
@@ -102,6 +105,7 @@ func (a Step) gesture(s *Session) error {
 		if a.Phase < rasm.TouchDown || a.Phase > rasm.TouchCancel {
 			return fmt.Errorf("invalid touch phase %d", a.Phase)
 		}
+
 		s.Touch(a.ID, a.Phase, a.TouchX, a.TouchY, a.Mods)
 	case "cancelTouches":
 		s.CancelTouches()

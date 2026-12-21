@@ -10,6 +10,7 @@ import (
 
 func TestRaster_StreamBoxShadow(t *testing.T) {
 	const W, H = 120, 100
+
 	shadow := func(r *Raster) {
 		r.BeginFrame(W, H)
 		r.FillRect(0, 0, W, H, [4]float32{0.16, 0.16, 0.17, 1})
@@ -30,6 +31,7 @@ func TestRaster_StreamBoxShadow(t *testing.T) {
 
 	bad, gross, maxd := diffFrames(cpu.Pixels(), dst.Pixels())
 	t.Logf("hard box shadow: %d bad, %d gross, max %d", bad, gross, maxd)
+
 	// the ring interior is a solid alpha; double application would double it
 	i := 15*W + 15
 	require.Equal(t, cpu.Pixels()[i], dst.Pixels()[i])

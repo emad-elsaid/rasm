@@ -32,6 +32,7 @@ func TestColumn_Arrange(t *testing.T) {
 		// the widest label plus padding, stacked with the button space
 		wa, ha := rasm.Natural(a, rd)
 		_, hb := rasm.Natural(b, rd)
+
 		require.GreaterOrEqual(t, w, wa)
 		require.GreaterOrEqual(t, h, ha+hb+2)
 
@@ -57,15 +58,19 @@ func TestColumn_Arrange(t *testing.T) {
 		col := New(Opt{})
 		filler := New(Opt{})
 		filler.SetFill(true)
+
 		plain := label.New("plain", label.Opt{})
+
 		col.Add(filler)
 		col.Add(plain)
 
 		_, nh := rasm.Natural(plain, rd)
 		_, fh := rasm.Natural(filler, rd) // an empty column is one unit tall
+
 		col.X, col.Y = 0, 0
 		col.W, col.H = 100, fh+nh+100 // 100 spare over both naturals
 		col.Arrange(rd)
+
 		spare := 100 - 2                          // minus the one inter-child gap
 		require.InDelta(t, fh+spare, filler.H, 2) // the filler takes the spare
 		require.Equal(t, nh, plain.H)
@@ -79,13 +84,16 @@ func TestColumn_Arrange(t *testing.T) {
 
 		root := New(Opt{})
 		root.SetPadding(8)
+
 		t1 := label.New("Hello rasm", label.Opt{})
 		t2 := label.New("from pure Go", label.Opt{})
+
 		root.Add(t1)
 		root.Add(t2)
 
 		w, h := rasm.Natural(root, rd)
 		rasm.Arrange(root, 0, 0, w, h, rd)
+
 		root.Shown = rasm.R(0, 0, w, h)
 		rasm.DrawTree(root, rd)
 
@@ -96,6 +104,7 @@ func TestColumn_Arrange(t *testing.T) {
 				lit++
 			}
 		}
+
 		require.Greater(t, lit, 30)
 	})
 
@@ -104,14 +113,19 @@ func TestColumn_Arrange(t *testing.T) {
 		r := gpu.NewRaster(200, 100)
 		root := New(Opt{})
 		root.SetPadding(4)
+
 		lbl := label.New("hi", label.Opt{})
 		root.Add(lbl)
 
 		ctx := rasm.NewContext(root)
+
 		ctx.WinW, ctx.WinH = 200, 100
+
 		rd.BeginFrame(r, 200, 100)
 		ctx.Layout()
+
 		placed := lbl.X
+
 		require.NoError(t, rasm.SetTheme("light"))
 		ctx.Layout() // re-arranges at the new epoch even when rects match
 		require.Equal(t, placed, lbl.X)
@@ -135,6 +149,7 @@ func TestParseVector(t *testing.T) {
 			require.Equal(t, tc.want, parseVector(tc.in, len(tc.want)))
 		})
 	}
+
 	require.True(t, math.IsInf(parseVector("[-inf]", 1)[0], -1))
 }
 
@@ -158,12 +173,17 @@ func TestColumn_Key(t *testing.T) {
 		for range 16 {
 			root.Add(newComponent())
 		}
+
 		ctx := rasm.NewContext(root)
+
 		defer ctx.Free()
+
 		ctx.ClipboardSet("[" + strings.Repeat("1,", 16) + "42]")
+
 		paste := &rasm.InputEvent{Keysym: "v", Mods: rasm.Ctrl | rasm.Alt}
 		root.Key(paste)
 		require.Zero(t, root.Child(0).(*component).Value)
+
 		last := newComponent()
 		root.Add(last)
 		root.Key(paste)
@@ -171,9 +191,12 @@ func TestColumn_Key(t *testing.T) {
 	})
 
 	root := New(Opt{})
+
 	root.Vector = true
+
 	ctx := rasm.NewContext(root)
 	a, b := newComponent(), newComponent()
+
 	a.Value, b.Value = 1, 2
 	root.Add(a)
 	root.Add(b)
@@ -221,8 +244,10 @@ func TestNew(t *testing.T) {
 
 		row := roww.New(roww.Opt{}, a)
 		require.Equal(t, "row", row.Type())
+
 		box := boxw.New(boxw.Opt{})
 		require.Equal(t, "box", box.Type())
+
 		grid := gridw.New(gridw.Opt{Columns: new(3)})
 		require.Equal(t, "grid", grid.Type())
 		require.Equal(t, 3, grid.Columns)

@@ -15,13 +15,17 @@ import (
 func TestTrace_Enter(t *testing.T) {
 	ctx := coretest.Bind(button.New("Go", button.Opt{}))
 	defer ctx.Free()
+
 	r := gpu.NewRaster(180, 60)
+
 	var phases []rasm.Phase
+
 	ctx.Trace = &rasm.Trace{Phase: func(p rasm.Phase, begin bool) {
 		if begin {
 			phases = append(phases, p)
 		}
 	}}
+
 	_, drawErr := ctx.Render(r, 180, 60, true)
 	require.NoError(t, drawErr)
 	require.Equal(
@@ -36,15 +40,20 @@ func TestTrace_Enter(t *testing.T) {
 		},
 		phases,
 	)
+
 	phases = nil
+
 	regions, renderErr := ctx.Render(r, 180, 60, false)
 
 	require.NoError(t, renderErr)
 	require.Zero(t, regions)
 	require.Equal(t, []rasm.Phase{rasm.PhaseFrame}, phases)
+
 	areas := 0
+
 	ctx.Trace.Region = func(r rasm.Rect) { areas += r.W() * r.H() }
 	ctx.DirtyRect(rasm.R(12, 12, 8, 8))
+
 	regions, renderErr = ctx.Render(r, 180, 60, false)
 
 	require.NoError(t, renderErr)

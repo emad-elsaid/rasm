@@ -18,7 +18,9 @@ func newSphereLighting(light [3]float32, rgba [4]float32) sphereLighting {
 	}
 
 	half := [3]float32{light[0], light[1], light[2] + 1}
+
 	length = sqrtf(half[0]*half[0] + half[1]*half[1] + half[2]*half[2])
+
 	if length > 0 {
 		half[0] /= length
 		half[1] /= length
@@ -32,8 +34,10 @@ func (s *sphereLighting) shade(nx, ny, d2 float32) [4]float32 {
 	nz := sqrtf(max(0, 1-d2))
 	diff := max(0, nx*s.light[0]+ny*s.light[1]+nz*s.light[2])
 	spec := max(0, nx*s.half[0]+ny*s.half[1]+nz*s.half[2])
+
 	spec *= spec
 	spec *= spec
+
 	spec = spec * spec * spec * spec // ^16
 
 	c := s.rgba

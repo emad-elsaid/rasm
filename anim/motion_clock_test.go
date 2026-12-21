@@ -12,12 +12,14 @@ import (
 
 func TestKillTarget(t *testing.T) {
 	resetAnimEngine()
+
 	ox := &testTarget{}
 	oy := &testTarget{}
 	v1 := linearVars(time.Second)
 	m1 := Tween(ox, []Track{scalarTrack(PropX, 10)}, &v1)
 	v2 := linearVars(time.Second)
 	m2 := Tween(oy, []Track{scalarTrack(PropX, 10)}, &v2)
+
 	require.NotNil(t, m1)
 	require.NotNil(t, m2)
 
@@ -60,17 +62,20 @@ func TestSetTimeScale(t *testing.T) {
 	t.Run("FractionalTicks", func(t *testing.T) {
 		resetAnimEngine()
 		SetTimeScale(0.1)
+
 		v := linearVars(time.Second)
 		m := Tween(&testTarget{}, []Track{scalarTrack(PropX, 10)}, &v)
 
 		for i := range 11 {
 			Tick(time.Duration(i) * time.Nanosecond)
 		}
+
 		require.Equal(t, time.Nanosecond, m.TotalTime())
 	})
 
 	resetAnimEngine()
 	SetTimeScale(0.5)
+
 	o := &testTarget{}
 	v := linearVars(time.Second)
 	require.NotNil(t, Tween(o, []Track{scalarTrack(PropX, 10)}, &v))
@@ -80,6 +85,7 @@ func TestSetTimeScale(t *testing.T) {
 
 	resetAnimEngine()
 	SetLagSmoothing(100*time.Millisecond, 50*time.Millisecond)
+
 	o = &testTarget{}
 	v = linearVars(time.Second)
 	require.NotNil(t, Tween(o, []Track{scalarTrack(PropX, 10)}, &v))
@@ -90,7 +96,9 @@ func TestSetTimeScale(t *testing.T) {
 
 func TestHostClock(t *testing.T) {
 	resetAnimEngine()
+
 	calls := 0
+
 	SetClock(func() time.Duration {
 		calls++
 
@@ -98,28 +106,36 @@ func TestHostClock(t *testing.T) {
 	})
 	SetHostClock(true)
 	require.True(t, HostClock())
+
 	o := &testTarget{}
 	v := linearVars(time.Second)
+
 	v.Paused = true
+
 	m := Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
 
 	require.NotNil(t, m)
 	require.Zero(t, calls, "a host clock means the engine does not read Rasm's")
 
 	resetAnimEngine()
+
 	calls = 0
+
 	SetClock(func() time.Duration {
 		calls++
 
 		return 10 * time.Second
 	})
+
 	woke := 0
+
 	SetWake(func() { woke++ })
 
 	o = &testTarget{}
 	v = linearVars(time.Second)
 	v.Paused = true
 	m = Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+
 	require.Equal(t, 1, calls, "a motion started while frames stopped catches up")
 	require.Zero(t, woke, "a paused motion does not wake the host")
 
@@ -129,6 +145,7 @@ func TestHostClock(t *testing.T) {
 
 func TestExit(t *testing.T) {
 	resetAnimEngine()
+
 	o := &testTarget{}
 	v := linearVars(time.Second)
 	m := Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
@@ -153,10 +170,13 @@ func (o *hiddenTarget) AnimationVisible() bool {
 func TestTick(t *testing.T) {
 	t.Run("MixedTimeline", func(t *testing.T) {
 		resetAnimEngine()
+
 		defer Exit()
+
 		hidden, visible := &hiddenTarget{hidden: true}, &testTarget{}
 		v := linearVars(time.Second)
 		tl := Timeline(nil)
+
 		defer tl.Release()
 
 		for _, target := range []Target{hidden, visible} {
@@ -164,14 +184,19 @@ func TestTick(t *testing.T) {
 			tl.Add(m, "0")
 			m.Release()
 		}
+
 		Tick(0)
 		Tick(200 * time.Millisecond)
 		require.Zero(t, hidden.V[0])
 		require.InDelta(t, 2, visible.V[0], 1e-6)
+
 		hidden.hidden = false
+
 		Tick(300 * time.Millisecond)
 		require.InDelta(t, 3, hidden.V[0], 1e-6)
+
 		hidden.hidden = true
+
 		Tick(time.Second)
 
 		require.False(t, Active())
@@ -180,17 +205,23 @@ func TestTick(t *testing.T) {
 
 	t.Run("HiddenTweenCreatedDuringTick", func(t *testing.T) {
 		resetAnimEngine()
+
 		defer Exit()
+
 		o := &hiddenTarget{hidden: true}
 		tl := Timeline(nil)
+
 		defer tl.Release()
+
 		tl.Call(func(*Motion, int) {
 			v := linearVars(time.Second)
 			Tween(o, []Track{scalarTrack(PropX, 10)}, &v).Release()
 		}, nil, "0.1")
 		Tick(0)
 		Tick(200 * time.Millisecond)
+
 		o.hidden = false
+
 		Tick(300 * time.Millisecond)
 		Tick(400 * time.Millisecond)
 		require.InDelta(t, 1, o.V[0], 1e-6)
@@ -198,12 +229,15 @@ func TestTick(t *testing.T) {
 
 	t.Run("AnimTickReentrantUpdateCallback", func(t *testing.T) {
 		resetAnimEngine()
+
 		o := &testTarget{}
 		v := linearVars(time.Second)
 		calls := 0
+
 		v.Events = EvMotionUpdate
 		v.On = func(m *Motion, ev int) {
 			calls++
+
 			Tick(500 * time.Millisecond)
 		}
 		require.NotNil(t, Tween(o, []Track{scalarTrack(PropX, 10)}, &v))
@@ -218,6 +252,7 @@ func TestTick(t *testing.T) {
 
 	t.Run("AnimTickReentrantTargetSet", func(t *testing.T) {
 		resetAnimEngine()
+
 		o := &reentrantTarget{}
 		v := linearVars(time.Second)
 		require.NotNil(t, Tween(o, []Track{scalarTrack(PropX, 10)}, &v))

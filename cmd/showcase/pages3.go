@@ -28,25 +28,30 @@ func (d *demo) mediaPage() rasm.Widget {
 
 		return page("Media assets could not be generated: " + reason)
 	}
+
 	fits := []string{"fill", "contain", "cover", "none", "scale-down"}
 
 	cells := make([]rasm.Widget, 0, len(fits))
 	for _, fit := range fits {
 		img := image.New(d.assets.gradient, image.Opt{FS: d.assets.fs, Fit: fit})
 		img.SetHeight(5)
+
 		cells = append(cells, column.New(column.Opt{Spacing: new(4)},
 			label.New(fit, label.Opt{Fixed: true, Muted: true}),
 			img,
 		))
 	}
+
 	fitPanel := section("Object fit", "One gradient source, five Fit modes: fill, contain, cover, none and scale-down.",
 		grid.New(grid.Opt{Spacing: new(8), Columns: new(2)}, cells...),
 	)
 
 	still := image.New(d.assets.checker, image.Opt{FS: d.assets.fs, Fit: "contain"})
 	still.SetHeight(5)
+
 	anim := image.New(d.assets.anim, image.Opt{FS: d.assets.fs, Fit: "contain"})
 	anim.SetHeight(7)
+
 	images := section("Still and animated", "Rasm decodes at the drawn size and keeps GIF frames moving.",
 		drow(still, anim),
 	)
@@ -64,6 +69,7 @@ func (d *demo) videoSection() rasm.Widget {
 		Fit:      "cover",
 	})
 	video.SetGeometry(rasm.Geom{Reqh: 7 * rasm.Unit()})
+
 	videoPanel := section("Video", "Use the buttons below the video to play, pause or seek.",
 		video,
 		fixedRow(
@@ -100,6 +106,7 @@ type bounceState struct {
 func newBounceState() *bounceState {
 	s := &bounceState{}
 	rasm.InitBase(s)
+
 	s.Meta = rasm.Metadata{Name: "bounce", Flags: rasm.ClsInteractive, Caps: rasm.CapPreciseWheel}
 
 	colors := [][4]float32{
@@ -127,6 +134,7 @@ func (state *bounceState) Frame() {
 	if state.W > 0 && state.H > 0 {
 		state.step(float32(state.W), float32(state.H))
 	}
+
 	state.Invalidate() // immediate-mode frame: damage the whole node
 	state.RequestFrame(16 * time.Millisecond)
 }
@@ -136,7 +144,9 @@ func (state *bounceState) Draw(rd *rasm.Renderer) {
 	if r == nil {
 		return
 	}
+
 	rd.ClipPush(state.X, state.Y, state.W, state.H)
+
 	defer rd.ClipPop()
 
 	x, y := float32(state.X), float32(state.Y)
@@ -151,14 +161,17 @@ func (state *bounceState) Draw(rd *rasm.Renderer) {
 
 func (state *bounceState) Press(e *rasm.InputEvent) int {
 	x, y := float32(e.Lx), float32(e.Ly)
+
 	state.balls = append(state.balls, ball{
 		x: x, y: y, vx: float32(60 + len(state.balls)*11),
 		vy: float32(-40 - len(state.balls)*7), r: 12,
 		c: [4]float32{0.35, 0.85, 0.55, 1},
 	})
+
 	if len(state.balls) > 60 {
 		state.balls = state.balls[len(state.balls)-60:]
 	}
+
 	state.Invalidate()
 	state.demo.flash("custom ball spawned at %.0f,%.0f", x, y)
 
@@ -174,6 +187,7 @@ func (state *bounceState) Wheel(e *rasm.InputEvent) int {
 func (s *bounceState) step(w, h float32) {
 	now := time.Now()
 	dt := float32(0.016)
+
 	if !s.last.IsZero() {
 		dt = float32(now.Sub(s.last).Seconds())
 		if dt > 0.05 {
@@ -184,17 +198,22 @@ func (s *bounceState) step(w, h float32) {
 	s.last = now
 	for i := range s.balls {
 		b := &s.balls[i]
+
 		b.x += b.vx * dt
 		b.y += b.vy * dt
+
 		if b.x < b.r {
 			b.x, b.vx = b.r, -b.vx
 		}
+
 		if b.x > w-b.r {
 			b.x, b.vx = w-b.r, -b.vx
 		}
+
 		if b.y < b.r {
 			b.y, b.vy = b.r, -b.vy
 		}
+
 		if b.y > h-b.r {
 			b.y, b.vy = h-b.r, -b.vy
 		}
@@ -203,8 +222,10 @@ func (s *bounceState) step(w, h float32) {
 
 func (d *demo) customPage() rasm.Widget {
 	bounce := newBounceState()
+
 	bounce.demo = d
 	bounce.SetHeight(8)
+
 	custom := section(
 		"Custom node",
 		"A custom widget: Frame asks for the next 16 ms, Draw paints into the raster, Press and Wheel handle input.",
@@ -226,6 +247,7 @@ func (d *demo) customPage() rasm.Widget {
 			Muted: true,
 		}))
 	}
+
 	iconPanel := section("Icons", "Built-in icons in labels and buttons.",
 		grid.New(grid.Opt{Spacing: new(6), Columns: new(4)}, chips...),
 	)
@@ -251,8 +273,10 @@ func (d *demo) customPage() rasm.Widget {
 func canvasSection() rasm.Widget {
 	canvas := canvasw.New(canvasw.Opt{})
 	canvas.SetHeight(10)
+
 	blue := [4]float32{0.28, 0.45, 0.70, 1}
 	text := [4]float32{0.94, 0.94, 0.97, 1}
+
 	canvas.AddItem(&canvasw.Item{
 		ID: 1, Type: canvasw.ItemRoundrect, Coords: []float32{16, 8, 520, 82},
 		Radius: 10, Fill: blue, Outline: [4]float32{1, 1, 1, 0.25}, Width: 1,
@@ -269,6 +293,7 @@ func canvasSection() rasm.Widget {
 		ID: 4, Type: canvasw.ItemPolygon, Coords: []float32{560, 20, 620, 20, 590, 78},
 		Fill: [4]float32{0.85, 0.75, 0.15, 1}, Outline: [4]float32{1, 1, 1, 0.5}, Width: 1,
 	})
+
 	drawPanel := section("Canvas", "The display list is a retained list of shapes, text and images drawn in one go.",
 		canvas,
 	)

@@ -26,11 +26,15 @@ func mountMotion(n *Base, m *Motion) {
 	if n == nil || m == nil || !anim.Available() {
 		return
 	}
+
 	if len(m.Initial) == 0 && len(m.Animate) == 0 {
 		return
 	}
+
 	vars := anim.DefaultMotionVars()
+
 	var tracks []anim.Track
+
 	// Initial-only tracks hold their value from the first tick.
 	for prop, v := range m.Initial {
 		if _, animating := m.Animate[prop]; !animating {
@@ -47,18 +51,22 @@ func mountMotion(n *Base, m *Motion) {
 		if !ok || !AnimNodeHas(n, prop, tr.N) {
 			continue
 		}
+
 		tracks = append(tracks, tr)
 		if tr.N == 1 {
 			keys := tr.NKeys
 			if _, initial := motionScalar(m.Initial[prop]); initial {
 				keys--
 			}
+
 			nkeys = max(nkeys, keys)
 		}
 	}
+
 	if len(tracks) == 0 {
 		return
 	}
+
 	applyTimes(tracks, m.Transition)
 	applyTransition(&vars, m.Transition, nkeys)
 	anim.Tween(n, tracks, &vars).Release()
@@ -70,11 +78,15 @@ func motionTrack(prop int, from, to any) (anim.Track, bool) {
 	if prop <= 0 {
 		return tr, false
 	}
+
 	if color, ok := motionColor(to); ok {
 		tr.N, tr.Unit = 4, anim.UnitColor
+
 		start, haveFrom := motionColor(from)
+
 		if haveFrom {
 			tr.NKeys = 2
+
 			tr.Values = append(start[:], color[:]...)
 		} else {
 			tr.NKeys = 1
@@ -83,10 +95,12 @@ func motionTrack(prop int, from, to any) (anim.Track, bool) {
 
 		return tr, true
 	}
+
 	keys, ok := motionScalars(to)
 	if !ok {
 		return tr, false
 	}
+
 	if f, ok := motionScalar(from); ok {
 		keys = append([]scalar{f}, keys...)
 	}
@@ -109,6 +123,7 @@ func scalarTrack(prop int, keys []scalar) (anim.Track, bool) {
 	}
 
 	unit, relative := anim.UnitNone, false
+
 	tr.Values = make([]float32, len(keys))
 
 	rel := make([]int8, len(keys))
@@ -117,12 +132,15 @@ func scalarTrack(prop int, keys []scalar) (anim.Track, bool) {
 			if unit != anim.UnitNone && unit != k.Unit {
 				return tr, false
 			}
+
 			unit = k.Unit
 		}
+
 		tr.Values[i] = k.V
 		rel[i] = int8(k.Rel)
 		relative = relative || k.Rel != 0
 	}
+
 	tr.NKeys, tr.Unit = len(keys), unit
 	if relative {
 		tr.Rel = rel
@@ -137,6 +155,7 @@ func applyTimes(tracks []anim.Track, t map[string]any) {
 	if t == nil {
 		return
 	}
+
 	if times, ok := motionFloats(t["times"]); ok {
 		for i := range tracks {
 			if tracks[i].NKeys == len(times) {
@@ -144,6 +163,7 @@ func applyTimes(tracks []anim.Track, t map[string]any) {
 			}
 		}
 	}
+
 	if eases, ok := motionEaseList(t["ease"]); ok {
 		for i := range tracks {
 			if tracks[i].NKeys-1 == len(eases) {
@@ -156,6 +176,7 @@ func applyTimes(tracks []anim.Track, t map[string]any) {
 // motionFloats reads a []float64 or []any of numbers.
 func motionFloats(v any) ([]float32, bool) {
 	var list []any
+
 	switch x := v.(type) {
 	case []float64:
 		out := make([]float32, len(x))
@@ -185,6 +206,7 @@ func motionFloats(v any) ([]float32, bool) {
 		if !ok {
 			return nil, false
 		}
+
 		out[i] = f
 	}
 
@@ -200,6 +222,7 @@ func motionScalar(v any) (scalar, bool) {
 
 		return scalar{}, false
 	}
+
 	f, ok := motionNumber(v)
 
 	return scalar{V: f}, ok
@@ -208,6 +231,7 @@ func motionScalar(v any) (scalar, bool) {
 // motionScalars reads one value or a keyframe list (two or more) of scalars.
 func motionScalars(v any) ([]scalar, bool) {
 	var list []any
+
 	switch x := v.(type) {
 	case []any:
 		list = x
@@ -232,6 +256,7 @@ func motionScalars(v any) ([]scalar, bool) {
 
 		return []scalar{sc}, ok
 	}
+
 	if len(list) < 2 {
 		return nil, false
 	}
@@ -242,6 +267,7 @@ func motionScalars(v any) ([]scalar, bool) {
 		if !ok {
 			return nil, false
 		}
+
 		out[i] = sc
 	}
 
@@ -295,31 +321,41 @@ func motionColor(v any) ([4]float32, bool) {
 func applyTransition(v *anim.MotionVars, t map[string]any, nkeys int) {
 	dur, hasDur := t["duration"].(time.Duration)
 	kind, hasType := t["type"].(string)
+
 	v.Duration, v.Ease = anim.MotionDefaults(nkeys, hasType || hasDur)
+
 	if hasDur {
 		v.Duration = dur
 	}
+
 	if f, ok := t["delay"].(time.Duration); ok {
 		v.Delay = f
 	}
+
 	if f, ok := t["repeat_delay"].(time.Duration); ok {
 		v.RepeatDelay = f
 	}
+
 	if f, ok := motionNumber(t["repeat"]); ok {
 		v.Repeat = anim.ClampRepeat(float64(f))
 	}
+
 	if b, ok := t["yoyo"].(bool); ok {
 		v.Yoyo = b
 	}
+
 	if e, ok := motionEase(t["ease"]); ok {
 		v.Ease = e
 	}
+
 	if b, ok := t["paused"].(bool); ok {
 		v.Paused = b
 	}
+
 	if b, ok := t["reversed"].(bool); ok {
 		v.Reversed = b
 	}
+
 	if f, ok := motionNumber(t["time_scale"]); ok && f != 0 {
 		v.TimeScale = float64(f)
 	}
@@ -334,10 +370,13 @@ func applySpring(v *anim.MotionVars, t map[string]any, kind string, dur time.Dur
 	velocity, _ := motionNumber(t["velocity"])
 	mass, hasMass := motionNumber(t["mass"])
 	bounce, hasBounce := motionNumber(t["bounce"])
+
 	if !hasBounce {
 		bounce = 0.25
 	}
+
 	vd, hasVD := t["visual_duration"].(time.Duration)
+
 	if kind == "spring" {
 		switch {
 		case hasVD:
@@ -347,6 +386,7 @@ func applySpring(v *anim.MotionVars, t map[string]any, kind string, dur time.Dur
 			if hasMass {
 				m = mass
 			}
+
 			v.Spring = anim.SpringDuration(dur, bounce, velocity, m)
 		default:
 			v.Spring = anim.DefaultSpring()
@@ -356,17 +396,22 @@ func applySpring(v *anim.MotionVars, t map[string]any, kind string, dur time.Dur
 				v.Spring.RestSpeed = 10
 			}
 		}
+
 		v.Kind = anim.MotionSpringKind
 	}
+
 	if hasStiffness {
 		v.Spring.Stiffness = stiffness
 	}
+
 	if hasDamping {
 		v.Spring.Damping = damping
 	}
+
 	if hasMass {
 		v.Spring.Mass = mass
 	}
+
 	if f, ok := motionNumber(t["rest_speed"]); ok {
 		v.Spring.RestSpeed = f
 	}
@@ -377,29 +422,37 @@ func applyInertia(v *anim.MotionVars, t map[string]any, kind string) {
 	case "inertia", "decay":
 		v.Kind = anim.MotionInertiaKind
 	}
+
 	if f, ok := motionNumber(t["rest_delta"]); ok {
 		v.Spring.RestDelta = f
 		v.Inertia.RestDelta = f
 	}
+
 	if f, ok := motionNumber(t["bounce_stiffness"]); ok {
 		v.Inertia.BounceStiffness = f
 	}
+
 	if f, ok := motionNumber(t["bounce_damping"]); ok {
 		v.Inertia.BounceDamping = f
 	}
+
 	if f, ok := motionNumber(t["min"]); ok {
 		v.Inertia.Min = f
 	}
+
 	if f, ok := motionNumber(t["max"]); ok {
 		v.Inertia.Max = f
 	}
+
 	if f, ok := motionNumber(t["velocity"]); ok {
 		v.Spring.Velocity = f
 		v.Inertia.Velocity = f
 	}
+
 	if f, ok := motionNumber(t["power"]); ok {
 		v.Inertia.Power = f
 	}
+
 	if f, ok := t["time_constant"].(time.Duration); ok {
 		v.Inertia.TimeConstant = f
 	}
@@ -408,6 +461,7 @@ func applyInertia(v *anim.MotionVars, t map[string]any, kind string) {
 // motionEaseList reads a per-segment ease list of names/Eases/beziers.
 func motionEaseList(v any) ([]anim.Ease, bool) {
 	var raw []any
+
 	switch x := v.(type) {
 	case []string:
 		for _, s := range x {
@@ -418,6 +472,7 @@ func motionEaseList(v any) ([]anim.Ease, bool) {
 	default:
 		return nil, false
 	}
+
 	if len(raw) == 0 {
 		return nil, false
 	}
@@ -428,6 +483,7 @@ func motionEaseList(v any) ([]anim.Ease, bool) {
 		if !ok {
 			return nil, false
 		}
+
 		out[i] = e
 	}
 
@@ -444,6 +500,7 @@ func motionEase(v any) (anim.Ease, bool) {
 			return e, true
 		}
 	}
+
 	if f, ok := motionFloats(v); ok && len(f) == 4 {
 		return anim.EaseBezier(f[0], f[1], f[2], f[3]), true
 	}

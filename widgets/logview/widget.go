@@ -25,6 +25,7 @@ func New(o Opt) *LogView {
 	w := &LogView{height: o.Rows, filter: strings.ToLower(o.Filter), follow: true, limit: o.Limit}
 	rasm.InitBase(w)
 	o.Apply(w)
+
 	if w.height <= 0 {
 		w.height = 10
 	}
@@ -47,6 +48,7 @@ func (w *LogView) Append(records ...string) {
 			w.index(len(w.lines) - 1)
 		}
 	}
+
 	if drop := len(w.lines) - w.limit; w.limit > 0 && drop > 0 {
 		clear(w.lines[:drop])
 
@@ -60,12 +62,14 @@ func (w *LogView) Append(records ...string) {
 			w.matches[j] -= drop
 		}
 	}
+
 	rasm.Invalidate(w)
 }
 
 // Clear releases every record and resumes following with the same filter.
 func (w *LogView) Clear() {
 	w.Stale()
+
 	w.lines = nil
 	w.matches = nil
 	w.first = 0
@@ -76,12 +80,14 @@ func (w *LogView) Clear() {
 // SetFilter matches plain text case-insensitively and follows the newest match.
 func (w *LogView) SetFilter(text string) {
 	w.Stale()
+
 	w.filter = strings.ToLower(text)
 	w.matches = w.matches[:0]
 
 	for i := range w.lines {
 		w.index(i)
 	}
+
 	w.follow = true
 	rasm.Invalidate(w)
 }
@@ -110,11 +116,14 @@ func (w *LogView) Wheel(e *rasm.InputEvent) int {
 	if rasm.EvShift(e) {
 		return 0
 	}
+
 	end := w.position(rasm.RendererOf(w))
 	next := rasm.ClampI(w.first-e.Delta, 0, end)
+
 	if next == w.first {
 		return 0
 	}
+
 	w.first = next
 	w.follow = next == end
 	rasm.Invalidate(w)
@@ -126,14 +135,18 @@ func (w *LogView) Wheel(e *rasm.InputEvent) int {
 func (w *LogView) Draw(rd *rasm.Renderer) {
 	w.position(rd)
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
+
 	defer rd.ClipPop()
+
 	y := w.Y
 
 	for _, i := range w.matches[w.first:] {
 		if y >= w.Y+w.H {
 			break
 		}
+
 		w.lines[i].draw(rd, rasm.R(w.X+rd.Pad(), y, w.W-rd.Pad(), rd.Unit()))
+
 		y += rd.Unit()
 	}
 }

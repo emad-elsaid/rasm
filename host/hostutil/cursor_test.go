@@ -15,6 +15,7 @@ func TestCursorFor(t *testing.T) {
 		require.NotEmpty(t, s.CSS, "cursor %d", c)
 		require.NotZero(t, s.X11Glyph, "cursor %d", c)
 	}
+
 	require.Equal(t, Cursors[rasm.CursorDefault], CursorFor(-1))
 	require.Equal(t, Cursors[rasm.CursorDefault], CursorFor(rasm.CursorProgress+1))
 }

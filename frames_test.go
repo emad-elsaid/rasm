@@ -41,6 +41,7 @@ func (n *frameProbe) Frame() {
 
 func (n *frameProbe) Draw(*rasm.Renderer) {
 	n.draws++
+
 	n.drawN = [4]int{n.X, n.Y, n.W, n.H}
 }
 
@@ -50,6 +51,7 @@ func (n *frameProbe) Destroy() {
 
 func frameRig(t *testing.T) (*rasm.Context, *frameProbe, *gpu.Raster) {
 	t.Helper()
+
 	n := newFrameProbe()
 	ctx := rasm.NewContext(column.New(column.Opt{}, n))
 	t.Cleanup(ctx.Free)
@@ -73,6 +75,7 @@ func TestContext_UpdateFrames(t *testing.T) {
 
 	n.RequestFrame(0)
 	require.True(t, ctx.Animating())
+
 	_, drawErr = ctx.Render(r, 300, 200, false)
 	require.NoError(t, drawErr)
 	require.Equal(t, 2, n.frames)
@@ -83,8 +86,11 @@ func TestContext_UpdateFrames(t *testing.T) {
 }
 
 func TestBase_RequestFrame(t *testing.T) {
-	var fire []func()
-	var requested int
+	var (
+		fire      []func()
+		requested int
+	)
+
 	ctx, n, r := frameRig(t)
 	ctx.SetHost(rasm.HostFuncs{
 		RequestFunc:  func() { requested++ },
@@ -98,6 +104,7 @@ func TestBase_RequestFrame(t *testing.T) {
 
 	_, drawErr := ctx.Render(r, 300, 200, true) // the first render ran its frame
 	require.NoError(t, drawErr)
+
 	before := n.frames
 	n.RequestFrame(math.MaxInt64)
 	n.RequestFrame(time.Millisecond)
@@ -108,12 +115,14 @@ func TestBase_RequestFrame(t *testing.T) {
 
 	require.True(t, ctx.Animating())
 	require.Greater(t, requested, 0)
+
 	_, drawErr = ctx.Render(r, 300, 200, false)
 	require.NoError(t, drawErr)
 	require.Equal(t, before+1, n.frames)
 
 	// a demand frame requests the host right away
 	requested = 0
+
 	n.RequestFrame(0)
 	require.Equal(t, 1, requested)
 }
@@ -123,7 +132,9 @@ func TestContext_FrameNodes(t *testing.T) {
 		ctx, n, r := frameRig(t)
 		other := newFrameProbe()
 		ctx.Root.Add(other)
+
 		n.onFrame = other.Free
+
 		_, drawErr := ctx.Render(r, 300, 200, true)
 		require.NoError(t, drawErr)
 		require.Zero(t, other.frames)
@@ -139,23 +150,30 @@ func TestContext_FrameNodes(t *testing.T) {
 				r := gpu.NewRaster(120, 80)
 				root := column.New(column.Opt{}).BaseWidget()
 				ctx := rasm.NewContext(root)
+
 				root.X, root.Y, root.W, root.H = 0, 0, 120, 80
+
 				defer ctx.Free()
 
 				for range 40 {
 					n := newFrameProbe()
+
 					n.onFrame = func() {
 						frames[g]++
 					}
 					root.Add(n)
+
 					n.X, n.Y, n.W, n.H = 0, 0, 20, 20
+
 					ctx.Configure(120, 80)
+
 					_, drawErr := ctx.Render(r, 120, 80, true)
 					require.NoError(t, drawErr)
 					n.Free()
 				}
 			})
 		}
+
 		wg.Wait()
 		require.Positive(t, frames[0])
 		require.Positive(t, frames[1])
@@ -164,6 +182,7 @@ func TestContext_FrameNodes(t *testing.T) {
 	t.Run("PopupChildFreeRuns", func(t *testing.T) {
 		ctx := rasm.NewContext(column.New(column.Opt{}))
 		t.Cleanup(ctx.Free)
+
 		pop := column.New(column.Opt{})
 		child := newFrameProbe()
 		pop.Add(child)

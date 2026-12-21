@@ -20,6 +20,7 @@ func New(label string, items []string, value string, opt Opt) *Dropdown {
 	n := &Dropdown{}
 	rasm.InitBase(n, &n.LabelText, &n.ChoiceItems, &n.ItemIndex, &n.IconItems)
 	picker.Configure(&n.Choice, label, items, value, opt.ChoiceOpts)
+
 	if opt.IconOnly {
 		n.SetIconOnly(true)
 	}
@@ -41,6 +42,7 @@ func (*Dropdown) WidgetInfo() rasm.Metadata {
 func (n *Dropdown) Activate() {
 	labels := n.Items
 	ctx := n.Ctx()
+
 	if ctx == nil || len(labels) == 0 {
 		return
 	}
@@ -53,11 +55,14 @@ func (n *Dropdown) Activate() {
 		items[i].Enabled = 1
 		items[i].Data = i // picked index, the menu's fallback sets it
 	}
+
 	title := n.Label
 	current := n.ItemText(int(n.Value))
+
 	if n.HTML {
 		title, current = "", ""
 	}
+
 	menu.OpenMenu(ctx, n, items, title, current, 0, 0)
 }
 
@@ -83,6 +88,7 @@ func (n *Dropdown) Measure(rd *rasm.Renderer) (int, int) {
 	for i, label := range n.Items {
 		widest = max(widest, rd.ContentWidth(label, n.ItemIcon(i), false))
 	}
+
 	lw := float32(0)
 	if n.Label != "" {
 		lw = rd.TextWidth(n.Label, false) + rd.TextWidth(": ", false)
@@ -95,11 +101,14 @@ func (n *Dropdown) Measure(rd *rasm.Renderer) (int, int) {
 func (n *Dropdown) Draw(rd *rasm.Renderer) {
 	r := rasm.R(n.X, n.Y, n.W, n.H)
 	st := rasm.StateOf(n)
+
 	if picker.OwnsPopup(&n.Base) {
 		st |= rasm.STSelect
 	}
+
 	w := rd.WidgetState(&rd.Theme.Menu, st)
 	rd.WidgetMenubut(&w, &r, st, n.Corners)
+
 	i := int(n.Value)
 	if n.IconOnly {
 		rd.Icon(
@@ -113,10 +122,12 @@ func (n *Dropdown) Draw(rd *rasm.Renderer) {
 
 		return
 	}
+
 	s := n.ItemText(i)
 	if n.Label != "" {
 		s = n.Label + ": " + s
 	}
+
 	rd.TextIcon(r, s, n.ItemIcon(i), w.Text, rasm.AlignLeft, n.Enabled())
 }
 

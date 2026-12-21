@@ -66,11 +66,15 @@ type Builder struct {
 // Begin starts a frame of w x h pixels and resets the clip.
 func (b *Builder) Begin(w, h int) {
 	b.w, b.h = max(w, 0), max(h, 0)
+
 	need := b.VertexDemand()
+
 	b.previous = [2]int{len(b.data), b.previous[0]}
+
 	if need < cap(b.data)/4 {
 		b.data = make([]byte, 0, need+need/4)
 	}
+
 	b.data = b.data[:0]
 	b.draws = b.draws[:0]
 	b.scissor, b.clipped = [4]int{}, false
@@ -131,6 +135,7 @@ func (b *Builder) Scissor(x, y, w, h int) {
 
 		return
 	}
+
 	b.scissor, b.clipped = [4]int{x, y, w, h}, true
 }
 
@@ -139,6 +144,7 @@ func (b *Builder) Clear(x, y, w, h int, rgba [4]float32) {
 	if w <= 0 || h <= 0 {
 		return
 	}
+
 	r := [4]int{x, y, w, h}
 	if b.clipped {
 		r = intersect(r, b.scissor)
@@ -146,6 +152,7 @@ func (b *Builder) Clear(x, y, w, h int, rgba [4]float32) {
 			return
 		}
 	}
+
 	b.draws = append(b.draws, Draw{
 		Kind: DrawClear, Texture: BlankTexture, Scissor: r, Color: premul(rgba),
 	})
@@ -154,7 +161,9 @@ func (b *Builder) Clear(x, y, w, h int, rgba [4]float32) {
 // Triangles appends one triangle list with per-vertex colors.
 func (b *Builder) Triangles(co [][2]float32, colors [][4]float32) {
 	n := min(len(co), len(colors))
+
 	n -= n % 3
+
 	if n < 3 {
 		return
 	}
@@ -165,6 +174,7 @@ func (b *Builder) Triangles(co [][2]float32, colors [][4]float32) {
 	for i := range n {
 		b.vertex(co[i][0], co[i][1], 0, 0, colors[i])
 	}
+
 	d.Count += n
 }
 
@@ -177,6 +187,7 @@ func (b *Builder) Mesh(vtx []gpu.MeshVertex, idx []uint32, tex int, ox, oy float
 	if len(vtx) == 0 || n < 3 {
 		return
 	}
+
 	d := b.draw(tex)
 	added := 0
 
@@ -184,6 +195,7 @@ func (b *Builder) Mesh(vtx []gpu.MeshVertex, idx []uint32, tex int, ox, oy float
 		a, aok := meshIndex(idx[i], len(vtx))
 		c, cok := meshIndex(idx[i+1], len(vtx))
 		e, eok := meshIndex(idx[i+2], len(vtx))
+
 		if !aok || !cok || !eok {
 			continue
 		}
@@ -191,15 +203,18 @@ func (b *Builder) Mesh(vtx []gpu.MeshVertex, idx []uint32, tex int, ox, oy float
 		for _, k := range [3]int{a, c, e} {
 			v := vtx[k]
 			b.vertex(v.X+ox, v.Y+oy, v.U, v.V, colUnpack(v.Col))
+
 			added++
 		}
 	}
+
 	if added == 0 && d.Count == 0 {
 		// the range only exists for this call: drop it again
 		b.draws = b.draws[:len(b.draws)-1]
 
 		return
 	}
+
 	d.Count += added
 }
 
@@ -240,7 +255,9 @@ func pointSegs(rad float32) int {
 	if !(rad > 0) {
 		return 12
 	}
+
 	const budget = (1 << 20) / (3 * VertexBytes)
+
 	r := float64(rad)
 	n := min(r*6, 4*math.Pi*math.Sqrt(r), budget)
 
@@ -254,6 +271,7 @@ func (b *Builder) Points(co [][2]float32, colors [][4]float32, size float32) {
 	if n == 0 {
 		return
 	}
+
 	rad := max(size*0.5, 0.5)
 	segs := pointSegs(rad)
 	d := b.draw(BlankTexture)
@@ -264,11 +282,13 @@ func (b *Builder) Points(co [][2]float32, colors [][4]float32, size float32) {
 		for s := range segs {
 			a := 2 * math.Pi * float64(s) / float64(segs)
 			e := 2 * math.Pi * float64(s+1) / float64(segs)
+
 			b.vertex(cx, cy, 0, 0, colors[i])
 			b.vertex(cx+rad*float32(math.Cos(a)), cy+rad*float32(math.Sin(a)), 0, 0, colors[i])
 			b.vertex(cx+rad*float32(math.Cos(e)), cy+rad*float32(math.Sin(e)), 0, 0, colors[i])
 		}
 	}
+
 	d.Count += segs * 3 * n
 }
 
@@ -305,10 +325,12 @@ func (b *Builder) quad(box [4]float32, uv [4]float32, color [4]float32, tex int,
 	if box[2] == 0 || box[3] == 0 {
 		return
 	}
+
 	x, y, w, h := box[0], box[1], box[2], box[3]
 	u0, v0, u1, v1 := uv[0], uv[1], uv[2], uv[3]
 
 	var d *Draw
+
 	if lcd {
 		b.draws = append(
 			b.draws,
@@ -319,6 +341,7 @@ func (b *Builder) quad(box [4]float32, uv [4]float32, color [4]float32, tex int,
 	} else {
 		d = b.draw(tex)
 	}
+
 	b.vertex(x, y, u0, v0, color)
 	b.vertex(x+w, y, u1, v0, color)
 	b.vertex(x+w, y+h, u1, v1, color)
@@ -326,15 +349,18 @@ func (b *Builder) quad(box [4]float32, uv [4]float32, color [4]float32, tex int,
 	b.vertex(x, y, u0, v0, color)
 	b.vertex(x+w, y+h, u1, v1, color)
 	b.vertex(x, y+h, u0, v1, color)
+
 	d.Count += 6
 }
 
 func (b *Builder) line(p, q [2]float32, c [4]float32) {
 	dx, dy := float64(q[0]-p[0]), float64(q[1]-p[1])
 	l := math.Hypot(dx, dy)
+
 	if !(l > 0) {
 		return
 	}
+
 	nx := float32(-dy / l * lineHalf)
 	ny := float32(dx / l * lineHalf)
 	d := b.draw(BlankTexture)
@@ -346,6 +372,7 @@ func (b *Builder) line(p, q [2]float32, c [4]float32) {
 	for _, v := range [6][2]float32{a, bv, cv, a, cv, dv} {
 		b.vertex(v[0], v[1], 0, 0, c)
 	}
+
 	d.Count += 6
 }
 
@@ -359,6 +386,7 @@ func (b *Builder) draw(tex int) *Draw {
 			return d
 		}
 	}
+
 	b.draws = append(b.draws, Draw{
 		Kind: DrawTriangles, First: len(b.data) / VertexBytes,
 		Texture: tex, Scissor: b.scissor,
@@ -371,13 +399,16 @@ func (b *Builder) reserve(vertices int) {
 	if vertices <= (cap(b.data)-len(b.data))/VertexBytes || vertices > (math.MaxInt-len(b.data))/VertexBytes {
 		return
 	}
+
 	need := len(b.data) + vertices*VertexBytes
 	// Double small batches, then taper toward 25% headroom on large frames.
 	const growthBytes = 1 << 20
+
 	current := cap(b.data)
 	size := max(need, current+min(current, max(growthBytes, current/4)))
 	data := make([]byte, len(b.data), size)
 	copy(data, b.data)
+
 	b.data = data
 }
 
@@ -386,9 +417,11 @@ func (b *Builder) vertex(x, y, u, v float32, c [4]float32) {
 	vals := [vertexFloats]float32{x, y, p[0], p[1], p[2], p[3], u, v}
 
 	var raw [VertexBytes]byte
+
 	for i := range vals {
 		binary.LittleEndian.PutUint32(raw[i*4:], math.Float32bits(vals[i]))
 	}
+
 	b.data = append(b.data, raw[:]...)
 }
 
@@ -410,6 +443,7 @@ func PremultiplyRGBA(src []byte) []byte {
 	out := make([]byte, len(src)/4*4)
 	for i := 0; i+3 < len(src); i += 4 {
 		a := uint32(src[i+3])
+
 		out[i+0] = byte((uint32(src[i+0])*a + 127) / 255)
 		out[i+1] = byte((uint32(src[i+1])*a + 127) / 255)
 		out[i+2] = byte((uint32(src[i+2])*a + 127) / 255)
@@ -452,10 +486,12 @@ func ImageSourceUV(w, h int, src *[4]float32) (uv [4]float32, ok bool) {
 	if src == nil || w <= 0 || h <= 0 {
 		return whole, true
 	}
+
 	sx := min(max(src[0], 0), float32(w))
 	sy := min(max(src[1], 0), float32(h))
 	sw := min(max(src[2], 0), float32(w)-sx)
 	sh := min(max(src[3], 0), float32(h)-sy)
+
 	if !(sw > 0) || !(sh > 0) {
 		return [4]float32{}, false
 	}
@@ -484,12 +520,15 @@ func PixmapRGBA(img *gpu.Pixmap) []byte {
 	if img == nil || gpu.TextureBytes(img.W, img.H) == 0 {
 		return nil
 	}
+
 	n := img.W * img.H
 	words := img.PX
+
 	if img.Format != gpu.PixmapARGB {
 		if (img.W|img.H)&1 != 0 || len(img.NV12) < n*3/2 {
 			return nil
 		}
+
 		words = make([]uint32, n)
 		gpu.PixmapRead(img, 0, img.H, words)
 	} else if len(words) < n {

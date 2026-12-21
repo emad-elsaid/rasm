@@ -14,6 +14,7 @@ func valueCopy(n *Base) {
 		if !ok {
 			return
 		}
+
 		if ctx := n.Ctx(); ctx != nil {
 			ctx.ClipboardSet(s)
 		}
@@ -23,9 +24,11 @@ func valueCopy(n *Base) {
 func valuePaste(n *Base) {
 	ctx := n.Ctx()
 	parser, ok := n.Widget.(TextParser)
+
 	if ctx == nil || !ok {
 		return
 	}
+
 	s := strings.Trim(ctx.ClipboardGet(), " \t\n\v\f\r") // Trim ASCII whitespace only.
 	parser.FromText(s)
 }
@@ -61,19 +64,23 @@ func ValueContextItems(widget Widget) []MenuItem {
 func ValueKey(widget Widget, e *InputEvent) bool {
 	n := BaseOf(widget)
 	c := n.Widget
+
 	if e.Mods&Ctrl != 0 && e.Mods&Alt != 0 {
 		return false // Ctrl+Alt+C/V: the whole vector, handled by the parent
 	}
+
 	if e.Mods&Ctrl != 0 && KeysymIs(e.Keysym, "c") {
 		valueCopy(n)
 
 		return true
 	}
+
 	if e.Mods&Ctrl != 0 && KeysymIs(e.Keysym, "v") {
 		valuePaste(n)
 
 		return true
 	}
+
 	if KeysymIs(e.Keysym, "BackSpace") {
 		if resetter, ok := c.(Resetter); ok {
 			resetter.Reset()
@@ -81,6 +88,7 @@ func ValueKey(widget Widget, e *InputEvent) bool {
 
 		return true
 	}
+
 	if KeysymIs(e.Keysym, "minus") || KeysymIs(e.Keysym, "KP_Subtract") {
 		if negater, ok := c.(Negater); ok {
 			negater.Negate()
@@ -90,6 +98,7 @@ func ValueKey(widget Widget, e *InputEvent) bool {
 
 		return false
 	}
+
 	if KeysymIs(e.Keysym, "Return") || KeysymIs(e.Keysym, "KP_Enter") {
 		if activator, ok := c.(Activator); ok {
 			activator.Activate()
@@ -119,6 +128,7 @@ func ValueWheel(widget Widget, e *InputEvent) int {
 		if e.Delta > 0 {
 			dir = 1
 		}
+
 		stepper.StepBy(dir)
 
 		return 1

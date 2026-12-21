@@ -29,7 +29,9 @@ import (
 
 func TestWindow_InstallHost(t *testing.T) {
 	ctx := rasm.NewContext(column.New(column.Opt{}))
+
 	ctx.Host = rasm.HostFuncs{DataFunc: func() any { return "before" }}
+
 	w := &Window{ctx: ctx}
 	w.installHost()
 	require.Equal(t, "before", w.prevHost.Data(), "Free restores this host")
@@ -82,7 +84,9 @@ func TestWindow_KeysymFor(t *testing.T) {
 			keysymsPer: 8,
 			keymap:     []xproto.Keysym{'a', 'A', 0xe1, 0xc1, 'b', 'B', 0xdf, 0x1e9e},
 		}
+
 		const group1 = 1 << 13
+
 		require.Equal(t, xproto.Keysym('a'), groups.keysymFor(8, 0))
 		require.Equal(t, xproto.Keysym('A'), groups.keysymFor(8, xproto.KeyButMaskShift))
 		require.Equal(t, xproto.Keysym(0xe1), groups.keysymFor(8, xproto.KeyButMaskMod5))
@@ -135,7 +139,9 @@ func TestWindow_KeysymFor(t *testing.T) {
 		w := &Window{minKeycode: 8, keysymsPer: 10, keymap: []xproto.Keysym{
 			'a', 'A', 'b', 'B', 'c', 'C', 'd', 'D', 'e', 'E',
 		}}
+
 		const group = 1 << 13
+
 		require.Equal(t, xproto.Keysym('a'), w.keysymFor(8, 0))
 		require.Equal(t, xproto.Keysym('A'), w.keysymFor(8, xproto.KeyButMaskShift))
 		require.Equal(t, xproto.Keysym('b'), w.keysymFor(8, group))
@@ -145,8 +151,11 @@ func TestWindow_KeysymFor(t *testing.T) {
 	t.Run("KeysymForGroupOutOfRange", func(t *testing.T) {
 		// per=8 with group 3 inferred stride 4 reaches per: must not panic
 		w := &Window{minKeycode: 248, keysymsPer: 8, keymap: make([]xproto.Keysym, 8*8)}
+
 		w.keymap[0] = 'a'
+
 		const group3 = 3 << 13
+
 		require.NotPanics(t, func() { _ = w.keysymFor(255, group3) })
 	})
 
@@ -158,7 +167,9 @@ func TestWindow_KeysymFor(t *testing.T) {
 		require.Equal(t, xproto.Keysym('q'), w.keysymFor(8, xproto.KeyButMaskMod5))
 		require.Equal(t, xproto.Keysym('Q'),
 			w.keysymFor(8, xproto.KeyButMaskShift|xproto.KeyButMaskMod5))
+
 		const group1 = 1 << 13
+
 		require.Equal(t, xproto.Keysym('w'), w.keysymFor(8, group1|xproto.KeyButMaskMod5))
 	})
 }
@@ -166,10 +177,12 @@ func TestWindow_KeysymFor(t *testing.T) {
 func TestWindow_PeekEvent(t *testing.T) {
 	w := &Window{events: make(chan xgb.Event, 1)}
 	release := xproto.KeyReleaseEvent{Detail: 38, Time: 100}
+
 	w.events <- xproto.KeyPressEvent{Detail: 38, Time: 100}
 
 	next, ok := w.peekEvent()
 	require.True(t, ok)
+
 	kp, ok := next.(xproto.KeyPressEvent)
 	require.True(t, ok)
 	require.Equal(t, release.Time, kp.Time)
@@ -179,6 +192,7 @@ func TestWindow_PeekEvent(t *testing.T) {
 	// the release is handled when the next event differs
 	w.queued = nil // a consumed peek
 	w.events <- xproto.KeyPressEvent{Detail: 39, Time: 100}
+
 	next, _ = w.peekEvent()
 	require.NotEqual(t, release.Detail, next.(xproto.KeyPressEvent).Detail)
 }
@@ -215,6 +229,7 @@ func TestSupported(t *testing.T) {
 		if os.Getenv("DISPLAY") == "" {
 			t.Fatal("no DISPLAY")
 		}
+
 		require.True(t, Supported())
 	})
 }
@@ -225,12 +240,15 @@ func TestNewWindow(t *testing.T) {
 			if os.Getenv("DISPLAY") == "" || !Supported() {
 				t.Fatal("no X11 display")
 			}
+
 			t.Setenv("RASM_UI_SCALE", "1")
+
 			root := column.New(column.Opt{}).BaseWidget()
 			ctx := rasm.NewContext(root)
 			win, err := NewWindow("Rasm test", ctx, 64, 64)
 			require.NoError(t, err)
 			require.NotNil(t, win)
+
 			defer win.Free()
 
 			require.NoError(t, win.RenderNow())
@@ -245,6 +263,7 @@ func TestNewWindow(t *testing.T) {
 			require.NotZero(t, win.Handle())
 
 			win.SetSize(80, 70)
+
 			w, h = win.GetSize()
 			require.Equal(t, 80, w)
 			require.Equal(t, 70, h)
@@ -262,6 +281,7 @@ func TestNewWindow(t *testing.T) {
 			win.Close()
 			require.False(t, win.IsOpen())
 			win.SetSize(10, 10)
+
 			w, h = win.GetSize()
 			require.Zero(t, w)
 			require.Zero(t, h)
@@ -271,12 +291,16 @@ func TestNewWindow(t *testing.T) {
 			if os.Getenv("DISPLAY") == "" || !Supported() {
 				t.Fatal("no X11 display")
 			}
+
 			t.Setenv("RASM_UI_SCALE", "1")
+
 			mk := func(title string) *Window {
 				root := column.New(column.Opt{}).BaseWidget()
 				b := button.New("", button.Opt{})
+
 				b.Text = title
 				root.Add(b)
+
 				w, err := NewWindow(title, rasm.NewContext(root), 48, 48)
 				require.NoError(t, err)
 				require.NotNil(t, w)
@@ -285,15 +309,19 @@ func TestNewWindow(t *testing.T) {
 				return w
 			}
 			a, b := mk("race a"), mk("race b")
+
 			defer a.Free()
 			defer b.Free()
+
 			done := make(chan error, 2)
+
 			go func() {
 				done <- a.RunFor(50 * time.Millisecond)
 			}()
 			go func() {
 				done <- b.RunFor(50 * time.Millisecond)
 			}()
+
 			first, second := <-done, <-done
 			require.NoError(t, first)
 			require.NoError(t, second)
@@ -302,6 +330,7 @@ func TestNewWindow(t *testing.T) {
 
 	t.Run("NewWindowReturnsConnectError", func(t *testing.T) {
 		t.Setenv("DISPLAY", "")
+
 		_, err := NewWindow("no display", rasm.NewContext(column.New(column.Opt{})), 32, 32)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "x11:")
@@ -327,6 +356,7 @@ func TestParseXftDPI(t *testing.T) {
 	for _, c := range cases {
 		v, ok := parseXftDPI(c.rms)
 		require.Equal(t, c.ok, ok, "%q", c.rms)
+
 		if c.ok {
 			require.InDelta(t, c.want, v, 1e-9, "%q", c.rms)
 		}
@@ -364,15 +394,19 @@ func TestFindARGBVisual(t *testing.T) {
 
 func TestKeepAlive(t *testing.T) {
 	saveHost(t)
+
 	calls := 0
+
 	require.True(t, WakeInit(func() { calls++ }))
 	SetKeepAlive(true)
 	require.True(t, KeepAlive())
+
 	stop := func() bool { return true }
 	SetStopCheck(stop)
 	require.NotNil(t, StopCheck())
 
 	w := &Window{}
+
 	Wake()
 	Wake() // coalesced
 	w.drainWake()
@@ -388,6 +422,7 @@ func TestKeepAlive(t *testing.T) {
 
 func TestWindow_Run(t *testing.T) {
 	saveHost(t)
+
 	fired := 0
 	w := &Window{
 		xid:    1,
@@ -398,19 +433,25 @@ func TestWindow_Run(t *testing.T) {
 		},
 		cb: rasm.WindowCallbacks{OnTimer: func(any, rasm.HostWindow, int) { fired++ }},
 	}
+
 	SetKeepAlive(true)
 	SetStopCheck(func() bool { return true })
+
 	done := make(chan error, 1)
+
 	go func() {
 		done <- w.Run()
 	}()
+
 	Wake() // a turn, then the stop check
+
 	select {
 	case err := <-done:
 		require.NoError(t, err)
 	case <-time.After(2 * time.Second):
 		t.Fatal("keep-alive Run did not stop")
 	}
+
 	require.Equal(t, 1, fired)
 	SetKeepAlive(false)
 	SetStopCheck(nil)
@@ -420,11 +461,13 @@ func TestWindow_Run(t *testing.T) {
 func saveHost(t testing.TB) {
 	t.Helper()
 	hostMu.Lock()
+
 	kw, ks, kc, kq := hostKeepAlive, hostStop, hostWakeCB, hostQuit
 	sw, sh, sc := hostScreenW, hostScreenH, hostScale
 	hostMu.Unlock()
 	t.Cleanup(func() {
 		hostMu.Lock()
+
 		hostKeepAlive, hostStop, hostWakeCB, hostQuit = kw, ks, kc, kq
 		hostScreenW, hostScreenH, hostScale = sw, sh, sc
 		hostMu.Unlock()
@@ -441,11 +484,13 @@ func drainHostWakeForTest() {
 
 func getPropertyU32(t *testing.T, conn *xgb.Conn, xid xproto.Window, prop xproto.Atom) []uint32 {
 	t.Helper()
+
 	reply, err := xproto.GetProperty(conn, false, xid, prop, xproto.AtomAny, 0, 64).Reply()
 	require.NoError(t, err)
 	require.NotNil(t, reply)
 
 	var out []uint32
+
 	for i := 0; (i+1)*4 <= len(reply.Value); i++ {
 		out = append(out, binary.LittleEndian.Uint32(reply.Value[i*4:]))
 	}
@@ -458,6 +503,7 @@ func hasWindowManager(conn *xgb.Conn, root xproto.Window) bool {
 	if err != nil {
 		return false
 	}
+
 	reply, err := xproto.GetProperty(conn, false, root, atom, xproto.AtomWindow, 0, 1).Reply()
 
 	return err == nil && reply != nil && len(reply.Value) >= 4
@@ -467,6 +513,7 @@ func hasWindowManager(conn *xgb.Conn, root xproto.Window) bool {
 // assuming a fixed sleep is enough on a loaded machine.
 func waitViewable(t *testing.T, w *Window) {
 	t.Helper()
+
 	deadline := time.Now().Add(2 * time.Second)
 
 	for {
@@ -474,9 +521,11 @@ func waitViewable(t *testing.T, w *Window) {
 		if err == nil && attrs != nil && attrs.MapState == xproto.MapStateViewable {
 			return
 		}
+
 		if time.Now().After(deadline) {
 			t.Fatalf("window did not become viewable: %v", err)
 		}
+
 		time.Sleep(5 * time.Millisecond)
 	}
 }
@@ -487,6 +536,7 @@ func TestWindow_RenderIfPending(t *testing.T) {
 	require.True(t, w.renderPending, "a frame before its due time stays pending")
 
 	w.mu.Lock()
+
 	w.frameDue = time.Now().Add(-time.Millisecond)
 	w.mu.Unlock()
 	require.NoError(t, w.renderIfPending())
@@ -496,7 +546,9 @@ func TestWindow_RenderIfPending(t *testing.T) {
 func TestWindow_SetVSync(t *testing.T) {
 	w := &Window{ctx: rasm.NewContext(column.New(column.Opt{}))}
 	defer w.ctx.Free()
+
 	start := time.Now()
+
 	require.True(t, w.VSync())
 	w.finishFrame(start, true, true, true)
 	require.True(t, w.frameDue.After(start))
@@ -505,6 +557,7 @@ func TestWindow_SetVSync(t *testing.T) {
 	require.Zero(t, w.frameDue)
 
 	w.RequestFrame(true)
+
 	w.renderPending = false
 	w.finishFrame(start, true, true, true)
 	require.Zero(t, w.frameDue)
@@ -537,11 +590,15 @@ func TestWindow_Render(t *testing.T) {
 		t.Run(mode+" submission failure", func(t *testing.T) {
 			ctx := rasm.NewContext(column.New(column.Opt{}))
 			defer ctx.Free()
+
 			var reported []error
+
 			ctx.OnRenderError = func(err error) { reported = append(reported, err) }
+
 			failure := errors.New("submission failed")
 			r := gpu.NewRaster(16, 16)
 			r.AttachSink(&gpu.FuncSink{EndFrameFunc: func() error { return failure }})
+
 			win := &Window{
 				ctx: ctx, xid: 1, w: 16, h: 16, raster: r, renderPending: true,
 				gpuWanted: true, glXid: 1, vkBack: &vulkan.Backend{},
@@ -554,6 +611,7 @@ func TestWindow_Render(t *testing.T) {
 				require.Len(t, reported, 1)
 				require.ErrorIs(t, reported[0], failure)
 			}
+
 			require.False(t, win.GPU())
 			require.False(t, r.SinkAttached())
 			require.True(t, win.renderPending)
@@ -584,7 +642,9 @@ func TestWindow_Touch(t *testing.T) {
 	root := column.New(column.Opt{}).BaseWidget()
 	n := rasm.InitBase(widget)
 	root.Add(n)
+
 	ctx := rasm.NewContext(root)
+
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 	n.X, n.Y, n.W, n.H = 0, 0, 300, 200
@@ -598,8 +658,10 @@ func TestWindow_Touch(t *testing.T) {
 
 func TestWindow_IsOpen(t *testing.T) {
 	var win rasm.HostWindow = &Window{}
+
 	require.NotNil(t, win)
 	require.False(t, win.IsOpen())
+
 	w, h := win.GetSize()
 	require.Zero(t, w)
 	require.Zero(t, h)
@@ -607,6 +669,7 @@ func TestWindow_IsOpen(t *testing.T) {
 
 func TestWindow_SetProgress(t *testing.T) {
 	win := &Window{}
+
 	require.False(t, shell.WindowSetProgress(nil, shell.ProgressNormal, 0.5))
 	require.False(t, shell.WindowSetProgress(win, shell.ProgressNone-1, 0.5))
 	require.False(t, shell.WindowSetProgress(win, shell.ProgressError+1, 0.5))
@@ -617,14 +680,17 @@ func TestWindow_SetProgress(t *testing.T) {
 
 func TestMain(m *testing.M) {
 	_ = os.Setenv("RASM_GPU", "software")
+
 	release := livelock.Acquire()
 	code := m.Run()
+
 	release()
 	os.Exit(code)
 }
 
 func TestWindow_Dispatch(t *testing.T) {
 	w := &Window{ownsClip: true}
+
 	w.atoms.clipboard = 7
 	w.dispatch(xproto.SelectionClearEvent{Selection: 8})
 	require.True(t, w.ownsClip)
@@ -636,6 +702,7 @@ func TestWindow_GPU(t *testing.T) {
 	t.Run("GPUAutoUsesSoftwareWithoutDisplay", func(t *testing.T) {
 		t.Setenv("DISPLAY", "")
 		t.Setenv(gpuEnv, "")
+
 		r := gpu.NewRaster(16, 16)
 		w := &Window{xid: 1, depth: 24, w: 16, h: 16, raster: r, gpuWanted: true}
 		require.NoError(t, w.syncGPU())
@@ -650,6 +717,7 @@ func TestWindow_GPU(t *testing.T) {
 	t.Run("GPUUnavailableFallsBackToSoftware", func(t *testing.T) {
 		t.Setenv("DISPLAY", "")
 		t.Setenv(gpuEnv, "gl")
+
 		r := gpu.NewRaster(16, 16)
 		w := &Window{xid: 1, depth: 24, w: 16, h: 16, raster: r, gpuWanted: true}
 		require.ErrorIs(t, w.gpuSetup(), selection.ErrRendererUnavailable)
@@ -668,6 +736,7 @@ func TestWindow_GPU(t *testing.T) {
 
 func TestWindow_SetRenderer(t *testing.T) {
 	t.Setenv("DISPLAY", "")
+
 	w := &Window{}
 	require.ErrorIs(t, w.SetRenderer("webgl"), selection.ErrRendererUnsupported)
 	require.ErrorIs(t, w.SetRenderer("vulkan"), selection.ErrRendererUnavailable)
@@ -680,6 +749,7 @@ func TestWindow_SetRenderer(t *testing.T) {
 func TestWindow_SetGPU(t *testing.T) {
 	t.Setenv("DISPLAY", "")
 	t.Setenv(gpuEnv, "")
+
 	w := &Window{gpuWanted: true, gpuAPI: selection.Auto}
 	require.NoError(t, w.SetGPU(false))
 	require.False(t, w.gpuWanted)

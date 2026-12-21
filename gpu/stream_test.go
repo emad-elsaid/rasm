@@ -12,6 +12,7 @@ import (
 // streamScene exercises every primitive the parity brief lists.
 func streamScene(r *Raster) {
 	r.BeginFrame(480, 400)
+
 	bg := [4]float32{0.16, 0.16, 0.17, 1}
 	r.FillRect(0, 0, 480, 400, bg)
 
@@ -31,11 +32,13 @@ func streamScene(r *Raster) {
 	r.Line(10, 60, 120, 95, 1, white)
 	r.Line(10, 100, 120, 100, 2, green)
 	r.Line(130, 60, 140, 110, 3, red)
+
 	// raw triangle lists keep the CPU's pixel-center rule; the sink's
 	// geometric AA fills edge pixels the CPU leaves out, so they are not
 	// part of the pixel-parity scene (see TestStreamGeometryInventory).
 	star := [][2]float32{{270, 55}, {290, 110}, {240, 75}, {300, 75}, {250, 110}}
 	r.Polygon(star, blue)
+
 	concave := [][2]float32{{330, 60}, {380, 60}, {380, 110}, {355, 85}, {330, 110}}
 	r.Polygon(concave, green)
 
@@ -53,6 +56,7 @@ func streamScene(r *Raster) {
 	r.RoundRect(360, 240, 100, 80, 12, [4]float32{0.9, 0.5, 0.1, 0.45})
 	// raw triangle lists: a tiled quad keeps the shared edge exact
 	streamSceneMeshes(r)
+
 	_ = r.EndFrame()
 }
 
@@ -65,6 +69,7 @@ func streamSceneWidgets(r *Raster) {
 	r.Widget(320, 90, 120, 24, 5, CornerTopLeft|CornerBottomRight, &in1, nil, &out, 2, nil)
 
 	var wb WidgetBase
+
 	wb.Rect = [4]float32{10, 130, 140, 22}
 	wb.Rad, wb.Radi, wb.Corners = 4, 3, CornerAll
 	wb.Inner1, wb.Inner2 = in1, in2
@@ -95,8 +100,11 @@ func streamSceneWidgets(r *Raster) {
 }
 
 func streamSceneMeshes(r *Raster) {
-	var triCo [][2]float32
-	var triCol [][4]float32
+	var (
+		triCo  [][2]float32
+		triCol [][4]float32
+	)
+
 	tl, tr, br, bl := vec2{20, 365}, vec2{100, 365}, vec2{100, 395}, vec2{20, 395}
 	tc := [4]float32{0.2, 0.7, 0.3, 1}
 
@@ -104,7 +112,9 @@ func streamSceneMeshes(r *Raster) {
 	for range 6 {
 		triCol = append(triCol, tc)
 	}
+
 	r.Triangles(triCo, triCol)
+
 	// Mesh quad with the same tiling.
 	mv := []MeshVertex{
 		{20, 0, 0, 0, 0xFF3070C0},
@@ -114,6 +124,7 @@ func streamSceneMeshes(r *Raster) {
 	}
 	mi := []uint16{0, 1, 2, 0, 2, 3}
 	r.Mesh(mv, mi, 0, 0, nil, 110, 365)
+
 	// image (the SoftwareBackend Image extension draws the pixels)
 	img := make([]uint32, 16*12)
 	for i := range img {
@@ -123,6 +134,7 @@ func streamSceneMeshes(r *Raster) {
 			img[i] = 0x80202080
 		}
 	}
+
 	pm := &Pixmap{PX: img, W: 16, H: 12}
 	r.DrawImage(200, 365, 64, 48, pm, nil, 0.9, 0)
 	r.DrawImage(280, 365, 32, 24, pm, nil, 1, ImageNearest)
@@ -137,16 +149,20 @@ func diffFrames(a, b []uint32) (bad, gross, maxd int) {
 			if da < 0 {
 				da = -da
 			}
+
 			if da > d {
 				d = da
 			}
 		}
+
 		if d > maxd {
 			maxd = d
 		}
+
 		if d > 3 {
 			bad++
 		}
+
 		if d > 64 {
 			gross++
 		}
@@ -166,16 +182,20 @@ func diffRect(a, b []uint32, width, x0, y0, x1, y1 int) (bad, gross, maxd int) {
 				if da < 0 {
 					da = -da
 				}
+
 				if da > d {
 					d = da
 				}
 			}
+
 			if d > maxd {
 				maxd = d
 			}
+
 			if d > 3 {
 				bad++
 			}
+
 			if d > 64 {
 				gross++
 			}
@@ -198,6 +218,7 @@ func TestRaster_AttachSink(t *testing.T) {
 		r.AttachSink(&FuncSink{BorrowTriangles: true, TrianglesFunc: func(_ [][2]float32, _ [][4]float32) {
 			r.DetachSink()
 		}})
+
 		red := [4]float32{1, 0, 0, 1}
 		r.Widget(0, 0, 32, 16, 4, CornerAll, &red, nil, &red, 1, &red)
 		require.False(t, r.SinkAttached())
@@ -205,13 +226,18 @@ func TestRaster_AttachSink(t *testing.T) {
 
 	t.Run("RetainedTriangles", func(t *testing.T) {
 		r := NewRaster(64, 64)
-		var first [][2]float32
-		var colors [][4]float32
+
+		var (
+			first  [][2]float32
+			colors [][4]float32
+		)
+
 		r.AttachSink(&FuncSink{TrianglesFunc: func(co [][2]float32, col [][4]float32) {
 			if first == nil {
 				first, colors = co, col
 			}
 		}})
+
 		red := [4]float32{1, 0, 0, 1}
 		r.FillRect(1, 2, 8, 8, red)
 		r.FillRect(9, 10, 8, 8, [4]float32{0, 0, 1, 1})
@@ -223,6 +249,7 @@ func TestRaster_AttachSink(t *testing.T) {
 		r := NewRaster(64, 64)
 		calls := 0
 		red := [4]float32{1, 0, 0, 1}
+
 		r.AttachSink(&FuncSink{BorrowTriangles: true, TrianglesFunc: func(co [][2]float32, col [][4]float32) {
 			calls++
 			if calls == 2 {
@@ -238,6 +265,7 @@ func TestRaster_AttachSink(t *testing.T) {
 
 	t.Run("StreamParity", func(t *testing.T) {
 		const W, H = 480, 400
+
 		cpu := NewRaster(W, H)
 		streamScene(cpu)
 
@@ -262,6 +290,7 @@ func TestRaster_AttachSink(t *testing.T) {
 
 	t.Run("StreamParityAlpha", func(t *testing.T) {
 		const W, H = 200, 160
+
 		draw := func(r *Raster) {
 			r.SetAlpha(true)
 			r.BeginFrame(W, H)
@@ -278,6 +307,7 @@ func TestRaster_AttachSink(t *testing.T) {
 		src := NewRaster(W, H)
 		dst := NewRaster(W, H)
 		dst.SetAlpha(true)
+
 		ss := NewSoftwareBackend(dst)
 		src.AttachSink(ss.Sink())
 		draw(src)
@@ -293,6 +323,7 @@ func TestRaster_AttachSink(t *testing.T) {
 
 	t.Run("StreamParityApprox", func(t *testing.T) {
 		const W, H = 480, 440
+
 		cpu := NewRaster(W, H)
 		approxScene(cpu)
 
@@ -319,6 +350,7 @@ func TestRaster_AttachSink(t *testing.T) {
 			b, g, m := diffRect(cpu.Pixels(), dst.Pixels(), W, rg.x0, rg.y0, rg.x1, rg.y1)
 			t.Logf("  %-12s bad=%d gross=%d max=%d", rg.name, b, g, m)
 		}
+
 		require.LessOrEqual(
 			t,
 			bad,
@@ -334,6 +366,7 @@ func TestRaster_AttachSink(t *testing.T) {
 
 	t.Run("StreamCallbackOrder", func(t *testing.T) {
 		var events []string
+
 		r := NewRaster(64, 64)
 		r.AttachSink(&FuncSink{
 			BeginFrameFunc: func(w, h int) { events = append(events, fmt.Sprintf("begin:%dx%d", w, h)) },
@@ -392,6 +425,7 @@ func TestRaster_AttachSink(t *testing.T) {
 
 	t.Run("StreamGeometryInventory", func(t *testing.T) {
 		var tris, lines, points, texts, scissor int
+
 		r := NewRaster(128, 128)
 		r.AttachSink(&FuncSink{
 			ScissorFunc: func(x, y, w, h int) { scissor++ },
@@ -423,7 +457,9 @@ func TestRaster_AttachSink(t *testing.T) {
 		r.DrawText(1, 20, "x", 10, [4]float32{1, 1, 1, 1})
 
 		r.SetClip(2, 2, 20, 20)
+
 		var pm Pixmap
+
 		pm.W, pm.H, pm.PX = 2, 2, []uint32{0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF}
 		r.DrawImage(10, 10, 20, 20, &pm, nil, 1, 0)
 		r.Mesh([]MeshVertex{{0, 0, 0, 0, 0xFFFFFFFF}, {8, 0, 0, 0, 0xFFFFFFFF}, {0, 8, 0, 0, 0xFFFFFFFF}},
@@ -442,11 +478,14 @@ func TestRaster_AttachSink(t *testing.T) {
 		for i := range pm.PX {
 			pm.PX[i] = 0xFF000000 | uint32(i)*0x010101
 		}
-		var gotFont string
-		var gotFlags int
-		var gotImage *Pixmap
-		var gotAlpha float32
-		var gotFlagsImg int
+
+		var (
+			gotFont     string
+			gotFlags    int
+			gotImage    *Pixmap
+			gotAlpha    float32
+			gotFlagsImg int
+		)
 
 		r := NewRaster(64, 64)
 		r.AttachSink(&FuncSink{
@@ -471,6 +510,7 @@ func TestRaster_AttachSink(t *testing.T) {
 
 	t.Run("StreamEmptyClipBlocksEmission", func(t *testing.T) {
 		var tris, lines, points, texts, images, scissor int
+
 		r := NewRaster(64, 64)
 		r.AttachSink(&FuncSink{
 			ScissorFunc:   func(x, y, w, h int) { scissor++ },
@@ -485,6 +525,7 @@ func TestRaster_AttachSink(t *testing.T) {
 
 		r.BeginFrame(64, 64)
 		r.SetClip(100, 10, 10, 10) // entirely right of the frame: empty clip
+
 		white := [4]float32{1, 1, 1, 1}
 
 		r.FillRect(0, 0, 10, 10, white)
@@ -514,13 +555,17 @@ func TestRaster_AttachSink(t *testing.T) {
 // approxScene covers primitives approximated by sampling or tessellation.
 func approxScene(r *Raster) {
 	const W, H = 480, 440
+
 	r.BeginFrame(W, H)
+
 	bg := [4]float32{0.16, 0.16, 0.17, 1}
 	r.FillRect(0, 0, W, H, bg)
+
 	// a single raw triangle: area AA vs the CPU's pixel-center rule
 	tri := [][2]float32{{10, 10}, {80, 100}, {10, 100}}
 	tc := [][4]float32{{1, 0, 0, 1}, {0, 1, 0, 1}, {0, 0, 1, 1}}
 	r.Triangles(tri, tc)
+
 	panel := [4]float32{0.3, 0.3, 0.32, 1}
 	// legacy shadow, with its panel drawn over the interior
 	r.Shadow(120, 20, 100, 50, 8, 10, 0.5)
@@ -533,6 +578,7 @@ func approxScene(r *Raster) {
 	r.BoxShadow([4]float32{390, 20, 80, 60}, 12, 0, [4]float32{0.9, 0.2, 0.2, 0.8},
 		[4]float32{396, 26, 68, 48}, 6)
 	r.Sphere(80, 220, 30, [3]float32{-0.5, 0.6, 0.8}, [4]float32{0.6, 0.4, 0.2, 1})
+
 	_ = r.EndFrame()
 }
 

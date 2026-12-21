@@ -24,6 +24,7 @@ func taPadY(n *Textarea) int {
 // taIns returns the text inset for the top, right, bottom or left side, numbered from zero.
 func taIns(n *Textarea, side int) int {
 	t := &n.textareaData
+
 	var base int
 
 	switch side {
@@ -34,6 +35,7 @@ func taIns(n *Textarea, side int) int {
 	default:
 		base = taPadY(n) / 2
 	}
+
 	if t.grow {
 		base += rasm.IRound(hpx(rasm.RendererOf(n), t.pad[side]))
 	}
@@ -59,11 +61,14 @@ func taWrapEnd(rd *rasm.Renderer, t *textareaData, start, b, wrapPx int) int {
 		if i > start && rd.TextWidth(t.text[start:min(nx, t.len)], false) > float32(wrapPx) {
 			break
 		}
+
 		if i < t.len && t.text[i] == ' ' {
 			afterSpace = nx
 		}
+
 		i = nx
 	}
+
 	if i < b && afterSpace > start {
 		return afterSpace
 	}
@@ -73,8 +78,11 @@ func taWrapEnd(rd *rasm.Renderer, t *textareaData, start, b, wrapPx int) int {
 
 // taSplit counts visual lines and optionally records their starts and soft wraps.
 func taSplit(rd *rasm.Renderer, t *textareaData, wrapPx int, store bool) int {
-	var lines []int
-	var soft []bool
+	var (
+		lines []int
+		soft  []bool
+	)
+
 	count := 0
 
 	a := 0
@@ -83,6 +91,7 @@ func taSplit(rd *rasm.Renderer, t *textareaData, wrapPx int, store bool) int {
 		for b < t.len && t.text[b] != '\n' {
 			b++
 		}
+
 		start := a
 
 		for {
@@ -91,17 +100,23 @@ func taSplit(rd *rasm.Renderer, t *textareaData, wrapPx int, store bool) int {
 				lines = append(lines, start)
 				soft = append(soft, start != a)
 			}
+
 			count++
+
 			if end >= b {
 				break
 			}
+
 			start = end
 		}
+
 		if b >= t.len {
 			break
 		}
+
 		a = b + 1
 	}
+
 	if store {
 		t.lines = lines
 		t.soft = soft
@@ -134,10 +149,12 @@ func taBarPad(n *Textarea) int {
 func taReindex(rd *rasm.Renderer, n *Textarea) {
 	t := &n.textareaData
 	wrap := taWrapPx(n, n.W)
+
 	t.wrappedPx = wrap
 	t.wrappedH = n.H
 	t.wrappedMode = rasm.TextMode()
 	t.nlines = taSplit(rd, t, wrap, true)
+
 	if wrap > 0 && n.H > 0 && t.nlines > visibleLines(n) {
 		// the scroller takes its width from the text
 		t.nlines = taSplit(rd, t, max(1, wrap-taBarW(n)-taBarPad(n)), true)
@@ -148,6 +165,7 @@ func taReindex(rd *rasm.Renderer, n *Textarea) {
 func taSync(rd *rasm.Renderer, n *Textarea) *textareaData {
 	t := &n.textareaData
 	wrap := taWrapPx(n, n.W)
+
 	if wrap != t.wrappedPx || (wrap > 0 && (t.wrappedH != n.H || t.wrappedMode != rasm.TextMode())) {
 		taReindex(rd, n)
 	}
@@ -218,9 +236,11 @@ func taColAt(rd *rasm.Renderer, t *textareaData, line int, px float32) int {
 	for i < b {
 		nx := core.StrCursorStepUTF8(t.text, i, core.CursorDirNext, core.CursorJumpNone, true)
 		w := rd.TextWidth(t.text[a:min(nx, t.len)], false)
+
 		if px < (prev+w)*0.5 {
 			return i
 		}
+
 		prev = w
 		i = nx
 	}

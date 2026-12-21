@@ -23,6 +23,7 @@ func matchingTestFunctions(fn *ast.FuncDecl) string {
 		return string(unicode.ToUpper(first)) + name[size:]
 	}
 	name := title(fn.Name.Name)
+
 	if fn.Recv != nil {
 		for node := range ast.Preorder(fn.Recv.List[0].Type) {
 			if id, ok := node.(*ast.Ident); ok {
@@ -53,6 +54,7 @@ func checkDeclarations(files *token.FileSet, file *ast.File, report func(string,
 		fn, ok := decl.(*ast.FuncDecl)
 		if !ok {
 			lastEnd = 0
+
 			continue
 		}
 
@@ -60,6 +62,7 @@ func checkDeclarations(files *token.FileSet, file *ast.File, report func(string,
 		if fn.Doc != nil {
 			start = fn.Doc.Pos()
 		}
+
 		if files.Position(start).Line == lastEnd+1 {
 			report("%s: add a blank line before %s", files.Position(start), fn.Name)
 		}
@@ -98,9 +101,11 @@ func checkStatements(files *token.FileSet, statements []ast.Stmt, report func(st
 		if start.Line == lastEnd {
 			report("%s: put each statement on its own line", start)
 		}
+
 		if start.Line > lastEnd+1 {
 			run = 0
 		}
+
 		lastEnd = files.Position(stmt.End()).Line
 
 		switch stmt.(type) {
@@ -109,6 +114,7 @@ func checkStatements(files *token.FileSet, statements []ast.Stmt, report func(st
 		default:
 			run = 0
 		}
+
 		if run == 10 {
 			report("%s: separate unrelated statements with a blank line", start)
 		}

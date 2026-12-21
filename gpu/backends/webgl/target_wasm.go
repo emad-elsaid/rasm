@@ -81,16 +81,21 @@ func (c *Context) Texture() js.Value {
 func (b *Backend) newSurface(w, h int) (frame.Surface, error) {
 	gl := b.gl
 	s := &surface{b: b, tex: b.newTexture(false), fb: gl.Call("createFramebuffer")}
+
 	if !s.fb.Truthy() || !s.tex.Truthy() {
 		s.Release()
 
 		return nil, gpu.ErrTarget
 	}
+
 	gl.Call("texImage2D", glTexture2D, 0, glRGBA, w, h, 0, glRGBA, glUnsignedByte, js.Null())
 	gl.Call("bindTexture", glTexture2D, js.Null())
 	gl.Call("bindFramebuffer", glFramebuffer, s.fb)
+
 	defer gl.Call("bindFramebuffer", glFramebuffer, js.Null())
+
 	gl.Call("framebufferTexture2D", glFramebuffer, 0x8ce0, glTexture2D, s.tex, 0)
+
 	if status := gl.Call("checkFramebufferStatus", glFramebuffer).Int(); status != 0x8cd5 {
 		s.Release()
 
@@ -103,7 +108,9 @@ func (b *Backend) newSurface(w, h int) (frame.Surface, error) {
 func (s *surface) Render(t gpu.Target, fn gpu.RenderFunc) error {
 	gl := s.b.gl
 	defer s.b.restoreUI()
+
 	w, h := t.Size()
+
 	gl.Call("bindFramebuffer", glFramebuffer, s.fb)
 	gl.Call("viewport", 0, 0, w, h)
 	gl.Call("disable", glScissorTest)
@@ -131,12 +138,14 @@ func (b *Backend) restoreUI() {
 	gl.Call("disable", 0x80a0)
 	gl.Call("disable", 0x809e)
 	gl.Call("disable", glScissorTest)
+
 	b.scissorOn = false
 
 	gl.Call("pixelStorei", glUnpackFlipY, false)
 	gl.Call("pixelStorei", glUnpackPremultiply, false)
 	gl.Call("pixelStorei", 0x0cf5, 4)
 	b.restoreAttributes()
+
 	if b.webgl2 {
 		gl.Call("bindSampler", 0, js.Null())
 		gl.Call("disable", 0x8c89)
@@ -147,6 +156,7 @@ func (b *Backend) restoreUI() {
 			gl.Call("pixelStorei", key, 0)
 		}
 	}
+
 	b.bindProgram()
 	gl.Call("viewport", 0, 0, b.fbW, b.fbH)
 	gl.Call("uniform2f", b.viewLoc, b.fbW, b.fbH)
@@ -155,12 +165,14 @@ func (b *Backend) restoreUI() {
 func (b *Backend) restoreAttributes() {
 	gl := b.gl
 	api, method := gl, "vertexAttribDivisor"
+
 	if b.webgl2 {
 		gl.Call("bindVertexArray", js.Null())
 	} else {
 		if vao := gl.Call("getExtension", "OES_vertex_array_object"); vao.Truthy() {
 			vao.Call("bindVertexArrayOES", js.Null())
 		}
+
 		api, method = gl.Call("getExtension", "ANGLE_instanced_arrays"), "vertexAttribDivisorANGLE"
 		if !api.Truthy() {
 			return

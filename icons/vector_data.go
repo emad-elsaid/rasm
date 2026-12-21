@@ -21,6 +21,7 @@ func (icon *Icon) DrawVector(r *gpu.Raster, x, y, size float32, c [4]float32) {
 	if icon == nil {
 		return
 	}
+
 	lw := max(1, size*0.085)
 	px := func(v float32) float32 { return x + v*size }
 	py := func(v float32) float32 { return y + v*size }

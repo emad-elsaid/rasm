@@ -29,12 +29,14 @@ func (i *Inspector) pick(on bool) {
 	i.trace.Pick = nil
 	if on {
 		i.tabs.Select(elementsTab)
+
 		i.trace.Pick = func(n *rasm.Base) {
 			i.picked = n
 			i.trace.Pick = nil
 			i.dirty = true
 		}
 	}
+
 	i.dirty = true
 	i.syncHighlight()
 }
@@ -44,6 +46,7 @@ func (i *Inspector) syncHighlight() {
 	if i.hideSelection {
 		n = nil
 	}
+
 	if i.trace.Pick != nil {
 		n = i.ctx.InspectAt(i.ctx.PointerX, i.ctx.PointerY)
 	} else if i.tabs.Current == elementsTab && i.tree.Hovered() {
@@ -51,7 +54,9 @@ func (i *Inspector) syncHighlight() {
 			n, _ = item.Data.(*rasm.Base)
 		}
 	}
+
 	i.picker.SetValueSilent(rasm.OnOff(i.trace.Pick != nil))
+
 	box := i.visibleBounds(n)
 	if n != i.highlight || box != i.lastBox {
 		i.highlight, i.lastBox = n, box
@@ -68,6 +73,7 @@ func (i *Inspector) clearFlashes(now time.Time) {
 	if i.flashUntil.IsZero() || now.Before(i.flashUntil) {
 		return
 	}
+
 	i.flashUntil = time.Time{}
 	i.clearing = true
 	i.repaint()
@@ -83,11 +89,14 @@ func (i *Inspector) visibleBounds(n *rasm.Base) rasm.Rect {
 		b, _ = b.Isect(rasm.NodeRect(a))
 		if g := a.Geom; g != nil && g.HasClip {
 			c := g.Clip
+
 			b, _ = b.Isect(rasm.R(c[0], c[1], c[2], c[3]))
 		}
+
 		if a == i.ctx.Root {
 			b.Ymin = max(b.Ymin, i.ctx.HeaderHeight())
 		}
+
 		if i.ctx.PopupIndex(a) >= 0 {
 			break
 		}
@@ -104,25 +113,33 @@ func (i *Inspector) drawOverlay(rd *rasm.Renderer) {
 			}
 		}
 	}
+
 	if i.damage && !i.clearing && len(i.Last.Regions) > 0 {
 		if i.flashUntil.IsZero() {
 			i.flashUntil = time.Now().Add(250 * time.Millisecond)
 		}
+
 		frame(rd, i.Last.Regions[len(i.Last.Regions)-1], 2, [4]float32{0.1, 1, 0.4, 1})
 	}
+
 	n := i.highlight
 	b := i.visibleBounds(n)
+
 	if b.IsEmpty() {
 		return
 	}
+
 	tint(rd, b, [4]float32{0.15, 0.55, 1, 0.32})
+
 	if s := stackOf(n); s != nil && s.Padding > 0 {
 		content := rasm.R(n.X+s.Padding, n.Y+s.Padding, n.W-2*s.Padding, n.H-2*s.Padding)
 		inside, _ := content.Isect(b)
+
 		if !inside.IsEmpty() {
 			frame(rd, inside, 2, [4]float32{0.42, 1, 0.53, 1})
 		}
 	}
+
 	frame(rd, b, 2, [4]float32{0.18, 0.7, 1, 1})
 	i.drawTag(rd, n, b)
 }
@@ -133,9 +150,11 @@ func (i *Inspector) drawTag(rd *rasm.Renderer, n *rasm.Base, b rasm.Rect) {
 	w := int(rd.TextWidth(s, true)) + 20
 	x := max(0, min(b.Xmin, i.ctx.WinW-w))
 	y := b.Ymin - h - 3
+
 	if y < 0 {
 		y = max(0, min(b.Ymax+3, i.ctx.WinH-h))
 	}
+
 	tag := rasm.R(x, y, w, h)
 	tint(rd, tag, [4]float32{0.06, 0.1, 0.16, 0.98})
 	rd.TextIn(tag, s, [4]uint8{228, 243, 255, 255}, rasm.AlignCenter, true)
@@ -200,6 +219,7 @@ func (i *Inspector) updateRendering() {
 		len(i.Last.Regions), i.Last.Pixels, i.Last.Layouts, i.Last.Draws))
 
 	var rows []string
+
 	for j, r := range i.Last.Regions {
 		rows = append(
 			rows,
@@ -214,5 +234,6 @@ func (i *Inspector) updateRendering() {
 			),
 		)
 	}
+
 	setRows(i.regions, rows)
 }

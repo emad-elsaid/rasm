@@ -24,31 +24,39 @@ func openContextMenu(event rasm.Event) {
 
 		return
 	}
+
 	e, ok := event.(rasm.PointerEvent)
 	if !ok || e.N == nil {
 		return
 	}
+
 	ctx := e.N.Ctx()
 	if ctx == nil {
 		return
 	}
+
 	inPopup := ctx.PopupCount() != 0
 
 	for n := range e.N.Lineage() {
 		if !n.Enabled() || ctx.PopupIndex(n) >= 0 {
 			continue
 		}
+
 		items := contextItems(n, e.X, e.Y)
 		if len(items) == 0 {
 			continue
 		}
+
 		if inPopup && ctx.Focus != n {
 			ctx.ClosePopups()
 		}
+
 		var title string
+
 		if c, ok := n.Widget.(interface{ LabelValue() string }); ok {
 			title = c.LabelValue()
 		}
+
 		OpenMenu(ctx, n, items, title, "", e.X, e.Y)
 
 		return
@@ -59,9 +67,11 @@ func contextItems(n *rasm.Base, x, y int) []rasm.MenuItem {
 	if provider, ok := n.Widget.(rasm.ContextMenuProvider); ok {
 		return provider.ContextItems()
 	}
+
 	if items := n.Ctx().TextContextItems(n, x, y); len(items) > 0 {
 		return items
 	}
+
 	if n.Meta.Flags&rasm.ClsValue != 0 {
 		return rasm.ValueContextItems(n)
 	}

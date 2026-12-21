@@ -42,10 +42,12 @@ func New(points []CurvePoint, o Opt) *CurveMapping {
 	if points == nil {
 		points = fallbackCurvePoints()
 	}
+
 	channels := o.Channels
 	if len(channels) == 0 {
 		channels = []string{"C"}
 	}
+
 	if len(channels) > MaxCurveChannels {
 		channels = channels[:MaxCurveChannels]
 	}
@@ -54,6 +56,7 @@ func New(points []CurvePoint, o Opt) *CurveMapping {
 	if o.Height != nil {
 		graph.SetHeight(float32(*o.Height))
 	}
+
 	curve.SetChannelCount(graph, len(channels))
 
 	for ch := range channels {
@@ -61,7 +64,9 @@ func New(points []CurvePoint, o Opt) *CurveMapping {
 	}
 
 	root := &CurveMapping{graph: graph, channels: append([]string(nil), channels...), onChange: o.OnChange}
+
 	var first rasm.Widget
+
 	if len(channels) > 1 {
 		root.selector = enum.New("", channels, channels[0], enum.Opt{
 			Weight: 4,
@@ -70,6 +75,7 @@ func New(points []CurvePoint, o Opt) *CurveMapping {
 	} else {
 		first = separator.New(separator.Opt{Factor: new(1.0), Weight: 4})
 	}
+
 	reset := button.New("", button.Opt{
 		Icon: icons.LoopBack, Fixed: true, Desc: "Reset the curve",
 	})
@@ -81,6 +87,7 @@ func New(points []CurvePoint, o Opt) *CurveMapping {
 			curve.SetChannel(graph, int(enum.Value))
 		}})
 	}
+
 	rasm.On(reset, rasm.Handlers{Click: func() { CurveReset(root) }})
 	rasm.On(graph, rasm.Handlers{Change: func(rasm.Widget) { root.notify() }})
 
@@ -101,6 +108,7 @@ func CurveChannel(n *CurveMapping) string {
 	if n == nil || len(n.channels) == 0 {
 		return "C"
 	}
+
 	i := curve.Channel(n.graph)
 
 	return n.channels[max(0, min(i, len(n.channels)-1))]
@@ -111,11 +119,14 @@ func SetCurveChannel(n *CurveMapping, name string) {
 	if n == nil {
 		return
 	}
+
 	i := slices.Index(n.channels, name)
 	if i < 0 {
 		return
 	}
+
 	curve.SetChannel(n.graph, i)
+
 	if n.selector != nil {
 		n.selector.SetValueInitial(float64(i))
 	}
@@ -126,6 +137,7 @@ func CurvePoints(n *CurveMapping) []CurvePoint {
 	if n == nil || n.graph == nil {
 		return nil
 	}
+
 	g := n.graph
 
 	return curvePointsAt(g, curve.Channel(g))
@@ -136,6 +148,7 @@ func CurvePointsFor(n *CurveMapping, channel string) []CurvePoint {
 	if n == nil || n.graph == nil {
 		return nil
 	}
+
 	if i := slices.Index(n.channels, channel); i >= 0 {
 		return curvePointsAt(n.graph, i)
 	}
@@ -150,6 +163,7 @@ func curvePointsAt(g *curve.Curve, ch int) []CurvePoint {
 	out := make([]CurvePoint, count)
 	for i := range out {
 		xy, _ := curve.Get(g, ch, i)
+
 		out[i] = CurvePoint{X: float64(xy[0]), Y: float64(xy[1])}
 	}
 
@@ -166,6 +180,7 @@ func writeCurveChannel(g *curve.Curve, ch int, points []CurvePoint) {
 	for i, p := range points {
 		xy[i] = [2]float32{float32(p.X), float32(p.Y)}
 	}
+
 	curve.Set(g, ch, xy, len(xy))
 }
 
@@ -174,6 +189,7 @@ func SetCurvePoints(n *CurveMapping, points []CurvePoint) {
 	if n == nil || n.graph == nil {
 		return
 	}
+
 	g := n.graph
 	writeCurveChannel(g, curve.Channel(g), points)
 	n.notify()
@@ -184,6 +200,7 @@ func SetCurvePointsFor(n *CurveMapping, channel string, points []CurvePoint) {
 	if n == nil {
 		return
 	}
+
 	if i := slices.Index(n.channels, channel); i >= 0 {
 		writeCurveChannel(n.graph, i, points)
 	}
@@ -194,6 +211,7 @@ func CurveEvaluate(n *CurveMapping, x float64) float64 {
 	if n == nil || n.graph == nil {
 		return 0
 	}
+
 	g := n.graph
 
 	return float64(curve.Evaluate(g, curve.Channel(g), float32(x)))
@@ -204,6 +222,7 @@ func CurveEvaluateChannel(n *CurveMapping, channel string, x float64) float64 {
 	if n == nil || n.graph == nil {
 		return 0
 	}
+
 	if i := slices.Index(n.channels, channel); i >= 0 {
 		return float64(curve.Evaluate(n.graph, i, float32(x)))
 	}
@@ -222,6 +241,7 @@ func CurveReset(n *CurveMapping) {
 	if n == nil || n.graph == nil {
 		return
 	}
+
 	g := n.graph
 	writeCurveChannel(g, curve.Channel(g), fallbackCurvePoints())
 	n.notify()

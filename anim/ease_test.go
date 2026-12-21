@@ -96,6 +96,7 @@ func TestEase_Eval(t *testing.T) {
 			t.Run(p[0], func(t *testing.T) {
 				a, ok := ParseEase(p[0])
 				require.True(t, ok)
+
 				b, ok := ParseEase(p[1])
 				require.True(t, ok)
 
@@ -115,6 +116,7 @@ func TestEase_Eval(t *testing.T) {
 
 	t.Run("EaseConcurrentRegisterAndEval", func(t *testing.T) {
 		var wg sync.WaitGroup
+
 		for g := range 4 {
 			wg.Go(func() {
 				for i := range 200 {
@@ -131,6 +133,7 @@ func TestEase_Eval(t *testing.T) {
 				}
 			})
 		}
+
 		wg.Wait()
 	})
 }
@@ -138,7 +141,9 @@ func TestEase_Eval(t *testing.T) {
 func TestBezier(t *testing.T) {
 	parsed, ok := ParseEase("cubic-bezier(0.25, 0.1, 0.35, 1)")
 	require.True(t, ok)
+
 	direct := EaseBezier(0.25, 0.1, 0.35, 1)
+
 	require.Equal(t, uint8(EaseKindBezier), parsed.Kind)
 
 	for _, x := range []float32{0.1, 0.25, 0.5, 0.75, 0.9} {
@@ -170,8 +175,10 @@ func TestEasePoints(t *testing.T) {
 
 	_, ok = EasePoints(nil)
 	require.False(t, ok)
+
 	_, ok = EasePoints([][2]float32{{0, 0}})
 	require.False(t, ok)
+
 	_, ok = EasePoints([][2]float32{{0, 0}, {float32(math.NaN()), 1}})
 	require.False(t, ok)
 }
@@ -188,9 +195,12 @@ func TestPoolAdd(t *testing.T) {
 	t.Run("WideIDs", func(t *testing.T) {
 		Exit()
 		defer Exit()
+
 		easePool.tables = make([]easeTable, math.MaxUint16)
+
 		a, ok := EasePoints([][2]float32{{0, 0}, {1, 2}})
 		require.True(t, ok)
+
 		b, ok := EasePoints([][2]float32{{0, 0}, {1, 3}})
 		require.True(t, ok)
 		require.NotEqual(t, a.Table, b.Table)
@@ -198,7 +208,9 @@ func TestPoolAdd(t *testing.T) {
 		require.Equal(t, float32(1.5), b.Eval(0.5))
 
 		Exit()
+
 		easePool.tables = make([]easeTable, math.MaxUint16)
+
 		c, ok := EasePoints([][2]float32{{0, 0}, {1, 4}})
 		require.True(t, ok)
 		require.Equal(t, a.Table, c.Table)

@@ -8,6 +8,7 @@ func ResetValue(w Widget) {
 	if n == nil {
 		return
 	}
+
 	if resetter, ok := n.Widget.(Resetter); ok {
 		resetter.Reset()
 	}

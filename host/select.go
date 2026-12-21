@@ -12,9 +12,11 @@ func SetHost(name string) error {
 	if err != nil {
 		return err
 	}
+
 	if n == selection.Auto {
 		return selection.SetHost(name)
 	}
+
 	if _, _, err := selection.PlanHosts(n, hostCandidates()); err != nil {
 		return err
 	}
@@ -43,9 +45,11 @@ func SetRenderer(name string) error {
 	if err != nil {
 		return err
 	}
+
 	if n == selection.Auto {
 		return selection.SetRenderer(name)
 	}
+
 	host := Name()
 	if _, _, err := selection.PlanRenderers(n, host, platformRenderers(host)); err != nil {
 		return err
@@ -57,6 +61,7 @@ func SetRenderer(name string) error {
 // RendererName is the resolved renderer for the selected host.
 func RendererName() string {
 	host := Name()
+
 	info, err := selection.ResolveRenderer(host, platformRenderers(host))
 	if err != nil {
 		return selection.Software
@@ -76,6 +81,7 @@ func Selected() (selection.Selection, error) {
 	if err != nil {
 		return selection.Selection{}, err
 	}
+
 	ri, err := selection.ResolveRenderer(hi.Name, platformRenderers(hi.Name))
 	if err != nil {
 		return selection.Selection{}, err

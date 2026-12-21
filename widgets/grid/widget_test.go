@@ -14,11 +14,13 @@ func TestGrid_Arrange(t *testing.T) {
 	rd := rasm.NewRenderer()
 	g := New(Opt{}) // init sets columns 2
 	require.Equal(t, 2, g.Columns)
+
 	a, b, c := label.New("a", label.Opt{}), label.New("b", label.Opt{}), label.New("c", label.Opt{})
 	g.Add(a)
 	g.Add(b)
 
 	g.Add(c)
+
 	g.X, g.Y = 0, 0
 	g.W, g.H = 100, 90
 	g.Arrange(rd)

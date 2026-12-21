@@ -18,9 +18,11 @@ func (ctx *Context) HasImageClipboard() bool {
 	if ctx == nil {
 		return false
 	}
+
 	if h, ok := ctx.Host.(interface{ hasImageClipboard() bool }); ok {
 		return h.hasImageClipboard()
 	}
+
 	_, ok := ctx.Host.(ImageClipboard)
 
 	return ok
@@ -52,6 +54,7 @@ func (ctx *Context) DropFiles(x, y int, paths []string) bool {
 		if !n.Enabled() {
 			return false
 		}
+
 		if handler, ok := n.Widget.(FileDropHandler); ok && handler.DropFiles(paths) {
 			return true
 		}

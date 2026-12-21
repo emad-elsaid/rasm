@@ -107,8 +107,10 @@ func TestReplace(t *testing.T) {
 	t.Run("RejectedReplacement", func(t *testing.T) {
 		parent := &acceptFixture{accept: func(child *Base) bool { return Is[*rowFixture](child) }}
 		InitBase(parent)
+
 		old, next := newTestRow(), newTestCaption("not a row")
 		other := newTestStack(next)
+
 		require.True(t, parent.Add(old))
 		require.Nil(t, Replace(parent, old, next))
 		require.Same(t, old, parent.Child(0))
@@ -129,6 +131,7 @@ func TestReplace(t *testing.T) {
 		parent := newTestStack()
 		a, b, c := newTestCaption("a"), newTestCaption("b"), newTestCaption("c")
 		d := newTestCaption("d")
+
 		parent.Add(a)
 		parent.Add(b)
 		parent.Add(c)
@@ -156,6 +159,7 @@ func TestOn(t *testing.T) {
 				_, ok := handlerEvents[field.Name()]
 				require.True(t, ok, "Handlers.%s needs an entry in handlerEvents", field.Name())
 			}
+
 			require.Len(t, handlerEvents, ht.NumFields())
 		})
 
@@ -163,8 +167,10 @@ func TestOn(t *testing.T) {
 			for i := range ht.NumFields() {
 				field := ht.Field(i).Name()
 				other := ht.Field((i + 1) % ht.NumFields()).Name()
+
 				t.Run(field, func(t *testing.T) {
 					var calls, otherCalls int
+
 					n := newTestCaption("").BaseWidget()
 					On(n, handlerRecorders(&calls)[field])
 					require.NotNil(t, callbackFields(Callbacks(n))[field], "On to Callbacks")
@@ -173,11 +179,13 @@ func TestOn(t *testing.T) {
 					require.Equal(t, 1, calls, "dispatch")
 
 					On(n, handlerRecorders(&otherCalls)[other]) // merge keeps both
+
 					cb := callbackFields(Callbacks(n))
 					require.NotNil(t, cb[field], "merge keeps the first")
 					require.NotNil(t, cb[other], "merge adds the second")
 
 					var replaced int
+
 					On(n, handlerRecorders(&replaced)[field]) // same kind replaces
 					n.On(handlerEvents[field](n))
 					require.Equal(t, 1, calls)
@@ -191,11 +199,14 @@ func TestOn(t *testing.T) {
 		root := newTestStack().BaseWidget()
 		ctx := NewContext(root)
 		Bind(ctx)
+
 		n := newTestCaption("").BaseWidget()
 		root.Add(n)
 
 		n.Retained = true
+
 		var raw, clicks int
+
 		n.On = func(e Event) {
 			if e.EventKind() == EvClick {
 				raw++

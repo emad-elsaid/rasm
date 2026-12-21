@@ -17,8 +17,10 @@ func main() {
 
 		return
 	}
+
 	// #region context-menu
 	var app *application.App
+
 	target := label.New("Right-click here", label.Opt{})
 	rasm.On(target, rasm.Handlers{
 		Press: func(source rasm.Widget, _ int, button, x, y int) {
@@ -38,6 +40,7 @@ func main() {
 			}
 		},
 	})
+
 	app = application.NewAppWith(
 		"Context menu",
 		[2]int{520, 220},
@@ -51,6 +54,7 @@ func main() {
 func alternate() {
 	// #region context-menu-alternate
 	var app *application.App
+
 	target := label.New("Right-click canvas", label.Opt{})
 	rasm.On(target, rasm.Handlers{
 		Press: func(source rasm.Widget, _ int, button, x, y int) {
@@ -73,6 +77,7 @@ func alternate() {
 			}
 		},
 	})
+
 	app = application.NewAppWith(
 		"Canvas context menu",
 		[2]int{520, 220},

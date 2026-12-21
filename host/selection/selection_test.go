@@ -44,6 +44,7 @@ func TestNormalizeHost(t *testing.T) {
 		require.NoError(t, err, input)
 		require.Equal(t, want, got, input)
 	}
+
 	_, err := NormalizeHost("qnx")
 	require.ErrorIs(t, err, ErrUnknownHost)
 }
@@ -71,6 +72,7 @@ func TestNormalizeRenderer(t *testing.T) {
 		require.NoError(t, err, input)
 		require.Equal(t, want, got, input)
 	}
+
 	_, err := NormalizeRenderer("unknown")
 	require.ErrorIs(t, err, ErrUnknownRenderer)
 }
@@ -239,6 +241,7 @@ func TestResolveHost(t *testing.T) {
 		reset(t)
 		t.Setenv(HostEnv, "x11")
 		t.Setenv(RendererEnv, "software")
+
 		hi, err := ResolveHost(hosts(HostOption{Name: X11, Available: true}))
 		require.NoError(t, err)
 		require.Equal(t, X11, hi.Name)
@@ -276,16 +279,20 @@ func TestResolveHost(t *testing.T) {
 	t.Run("ResolveInvalidEnvironment", func(t *testing.T) {
 		reset(t)
 		t.Setenv(HostEnv, "qnx")
+
 		_, err := ResolveHost(hosts(HostOption{Name: Headless, Available: true}))
 		require.ErrorIs(t, err, ErrUnknownHost)
 
 		t.Setenv(HostEnv, "")
 		t.Setenv(RendererEnv, "metal")
+
 		_, err = ResolveRenderer(X11, renderers(RendererOption{Name: Software, Available: true}))
 		require.ErrorIs(t, err, ErrRendererUnsupported)
+
 		_, err = ResolveRenderer(Cocoa, renderers(RendererOption{Name: Metal, Available: false}))
 		require.ErrorIs(t, err, ErrRendererUnavailable)
 		t.Setenv(RendererEnv, "unknown")
+
 		_, err = ResolveRenderer(Cocoa, nil)
 		require.ErrorIs(t, err, ErrUnknownRenderer)
 	})
@@ -293,9 +300,11 @@ func TestResolveHost(t *testing.T) {
 	t.Run("CandidatesAreCopied", func(t *testing.T) {
 		reset(t)
 		t.Setenv(HostEnv, "")
+
 		cands := hosts(HostOption{Name: Headless, Available: true})
 		hi, err := ResolveHost(cands)
 		require.NoError(t, err)
+
 		cands[0].Name = "changed"
 		require.Equal(t, Headless, hi.Candidates[0].Name)
 	})

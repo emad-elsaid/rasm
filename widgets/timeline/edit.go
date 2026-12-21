@@ -46,6 +46,7 @@ func (w *Timeline) Cancel() {
 		w.edit = nil
 		w.refresh()
 	}
+
 	w.scrubbing, w.ranging = false, false
 }
 
@@ -69,6 +70,7 @@ func (w *Timeline) pick(i int, r rasm.Rect, e *rasm.InputEvent) {
 	case toggle && pos >= 0:
 		w.selection = slices.Delete(w.selection, pos, pos+1)
 		w.selected = -1
+
 		if len(w.selection) > 0 {
 			w.selected = w.selection[len(w.selection)-1]
 		}
@@ -79,12 +81,15 @@ func (w *Timeline) pick(i int, r rasm.Rect, e *rasm.InputEvent) {
 		if pos < 0 || !w.opt.Editable {
 			w.selection = []int{i}
 		}
+
 		w.selected = i
 		if w.opt.Editable {
 			w.beginEdit(i, r, e.X)
 		}
 	}
+
 	w.Invalidate()
+
 	if w.opt.OnSelect != nil {
 		w.opt.OnSelect(w.selected)
 	}
@@ -93,6 +98,7 @@ func (w *Timeline) pick(i int, r rasm.Rect, e *rasm.InputEvent) {
 func (w *Timeline) beginEdit(i int, r rasm.Rect, x int) {
 	d := &edit{before: w.Events(), indices: w.Selection(), anchor: w.timeAt(x)}
 	grip := min(rasm.RendererOf(w).Unit()/4, r.W()/3)
+
 	if w.events[i].Duration > 0 {
 		switch {
 		case x-r.Xmin < grip:
@@ -101,9 +107,11 @@ func (w *Timeline) beginEdit(i int, r rasm.Rect, x int) {
 			d.edge = 1
 		}
 	}
+
 	if d.edge != 0 {
 		d.indices = []int{i}
 	}
+
 	w.edit = d
 }
 
@@ -111,9 +119,11 @@ func (w *Timeline) preview(e *rasm.InputEvent) {
 	d := w.edit
 	base := d.before[w.selected]
 	at := base.Start
+
 	if d.edge > 0 {
 		at += base.Duration
 	}
+
 	target := w.round(at + (w.timeAt(e.X) - d.anchor))
 	shift := w.trackAt(e.Y) - base.Track
 
@@ -124,6 +134,7 @@ func (w *Timeline) preview(e *rasm.InputEvent) {
 	next := d.preview
 	for _, i := range d.indices {
 		item := &next[i]
+
 		*item = d.before[i]
 
 		switch d.edge {
@@ -134,18 +145,23 @@ func (w *Timeline) preview(e *rasm.InputEvent) {
 			item.Duration = target - base.Start
 		default:
 			item.Start = target + (item.Start - base.Start)
+
 			item.Track += shift
 		}
+
 		if d.edge != 0 && item.Duration <= 0 {
 			return
 		}
+
 		if item.Track < 0 || item.Track >= w.tracks {
 			return
 		}
 	}
+
 	if w.opt.NoOverlap && d.overlaps(next) {
 		return
 	}
+
 	w.events, d.preview = next, w.events
 	w.refresh()
 }
@@ -157,6 +173,7 @@ func (d *edit) overlaps(events []Event) bool {
 			if i == j || a.Track != b.Track || a.Duration <= 0 || b.Duration <= 0 {
 				continue
 			}
+
 			end := min(a.Start+a.Duration, b.Start+b.Duration)
 			if max(a.Start, b.Start) < math.Nextafter(end, math.Inf(-1)) {
 				return true
@@ -193,7 +210,9 @@ func (w *Timeline) rowBounds(rd *rasm.Renderer, row int) (int, int) {
 	before, total := row, w.opt.Rows
 	for i := 0; i < w.opt.Rows && w.first+i < len(w.opt.Tracks); i++ {
 		extra := w.weight(w.first+i) - 1
+
 		total += extra
+
 		if i < row {
 			before += extra
 		}
@@ -217,7 +236,9 @@ func (w *Timeline) drawHeaders(rd *rasm.Renderer) {
 	if w.header == 0 {
 		return
 	}
+
 	rd.ClipPush(w.X, w.Y, w.header, w.H)
+
 	defer rd.ClipPop()
 
 	for row := range w.opt.Rows {
@@ -225,6 +246,7 @@ func (w *Timeline) drawHeaders(rd *rasm.Renderer) {
 		if i >= len(w.opt.Tracks) {
 			break
 		}
+
 		y, bottom := w.rowBounds(rd, row)
 		rd.TextIn(rasm.R(w.X, y, w.header, bottom-y), w.opt.Tracks[i].Label, rd.Theme.Text, rasm.AlignLeft, false)
 	}

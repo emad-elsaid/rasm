@@ -28,24 +28,31 @@ type Table[T any] struct {
 // New copies columns and borrows data until SetData; each column needs a Text function.
 func New[T any](columns []Column[T], data []T, o Opt) *Table[T] {
 	w := &Table[T]{columns: slices.Clone(columns), sortBy: -1, selected: -1, edges: make([]int, len(columns)+1)}
+
 	w.State = rowview.New(model[T]{w})
 	rasm.InitBase(w, &w.HoverIndex, &w.RowCount, &w.VerticalScroll, &w.IconItems)
 	o.Apply(w)
+
 	w.NoRename = true
+
 	if o.Rows <= 0 {
 		o.Rows = 8
 	}
+
 	w.SetRows(o.Rows)
 
 	for j, c := range columns {
 		if c.Weight <= 0 {
 			w.columns[j].Weight = 1
 		}
+
 		w.Headers = append(w.Headers, c.Title)
 	}
+
 	if o.OnChange != nil {
 		rasm.On(w, rasm.Handlers{ChangeArgs: func(_ rasm.Widget, a, _ float64) { o.OnChange(int(a)) }})
 	}
+
 	w.SetData(data)
 
 	return w
@@ -59,6 +66,7 @@ func (*Table[T]) WidgetInfo() rasm.Metadata {
 // SetData replaces the borrowed rows and clears selection, keeping the filter and sort.
 func (w *Table[T]) SetData(data []T) {
 	w.Stale()
+
 	w.data = data
 	w.selected = -1
 	w.refresh()
@@ -67,6 +75,7 @@ func (w *Table[T]) SetData(data []T) {
 // SetFilter keeps matching rows; nil restores all rows.
 func (w *Table[T]) SetFilter(keep func(T) bool) {
 	w.Stale()
+
 	w.filter = keep
 	w.Scroll = 0
 	w.refresh()
@@ -77,7 +86,9 @@ func (w *Table[T]) SortBy(column int, descending bool) {
 	if column < -1 || column >= len(w.columns) {
 		return
 	}
+
 	w.Stale()
+
 	w.sortBy, w.descending = column, descending
 	w.Scroll = 0
 	w.refresh()
@@ -115,8 +126,10 @@ func (w *Table[T]) SetHeaders(titles []string) {
 		if j < len(titles) {
 			w.columns[j].Title = titles[j]
 		}
+
 		headers[j] = w.columns[j].Title
 	}
+
 	w.State.SetHeaders(headers)
 }
 
@@ -129,10 +142,12 @@ func (w *Table[T]) Draw(rd *rasm.Renderer) {
 // Select silently selects a source index, clearing selection for hidden or missing rows.
 func (w *Table[T]) Select(index int) {
 	w.Stale()
+
 	row := -1
 	if index >= 0 {
 		row = slices.Index(w.order, index)
 	}
+
 	if w.selected != row {
 		w.selected = row
 		w.Invalidate()
@@ -145,6 +160,7 @@ func (w *Table[T]) Press(e *rasm.InputEvent) int {
 	if w.HeaderHeight() == 0 || e.Y >= w.Y+w.Top() {
 		return w.State.Press(e)
 	}
+
 	col, d := w.headerAt(e.X)
 	if d > 0 {
 		w.divider = d
@@ -154,6 +170,7 @@ func (w *Table[T]) Press(e *rasm.InputEvent) int {
 		if col == w.sortBy {
 			desc = !w.descending
 		}
+
 		w.SortBy(col, desc)
 	}
 
@@ -171,10 +188,12 @@ func (w *Table[T]) Drag(e *rasm.InputEvent) int {
 	if d == 0 {
 		return 0
 	}
+
 	span := max(1, w.edges[d+1]-w.edges[d-1])
 	total := w.startLeft + w.startRight
 	minimum := min(0.5, float64(2*rasm.RendererOf(w).Unit())/float64(span))
 	f := max(minimum, min(1-minimum, w.startLeft/total+float64(e.Dx)/float64(span)))
+
 	w.columns[d-1].Weight, w.columns[d].Weight = f*total, (1-f)*total
 	w.Invalidate()
 
@@ -202,11 +221,13 @@ func (w *Table[T]) CursorAt(x, y int) int {
 	if w.divider > 0 {
 		return rasm.CursorEW
 	}
+
 	if w.HeaderHeight() != 0 && y < w.Y+w.Top() {
 		col, d := w.headerAt(x)
 		if d > 0 {
 			return rasm.CursorEW
 		}
+
 		if col >= 0 {
 			return rasm.CursorHand
 		}
@@ -224,12 +245,14 @@ func (w *Table[T]) refresh() {
 			w.order = append(w.order, j)
 		}
 	}
+
 	if w.sortBy >= 0 {
 		col := w.columns[w.sortBy]
 		slices.SortStableFunc(w.order, func(a, b int) int {
 			if w.descending {
 				a, b = b, a
 			}
+
 			if col.Compare != nil {
 				return col.Compare(w.data[a], w.data[b])
 			}
@@ -237,7 +260,9 @@ func (w *Table[T]) refresh() {
 			return strings.Compare(col.Text(w.data[a]), col.Text(w.data[b]))
 		})
 	}
+
 	w.Select(selected)
+
 	w.Scroll = rasm.ClampI(w.Scroll, 0, max(0, w.Len()-w.VisibleRows()))
 	w.Invalidate()
 }
@@ -266,6 +291,7 @@ func (w *Table[T]) layout() {
 	x, width := w.X+pad, w.W-2*pad-w.BarWidth()
 
 	var total, used float64
+
 	for _, c := range w.columns {
 		total += c.Weight
 	}
@@ -273,6 +299,7 @@ func (w *Table[T]) layout() {
 	w.edges[0] = x
 	for j, c := range w.columns {
 		used += c.Weight
+
 		w.edges[j+1] = x + int(float64(max(0, width))*used/total+0.5)
 	}
 }

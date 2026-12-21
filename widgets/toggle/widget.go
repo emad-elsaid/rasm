@@ -24,15 +24,19 @@ func New(label string, value bool, o Opt) *Toggle {
 	n := &Toggle{Switch: o.Switch}
 	rasm.InitBase(n, &n.Scalar, &n.LabelText, &n.LeadingIcon, &n.Relief)
 	control.Configure(&n.Boolean, value, control.CheckOpts(o))
+
 	if label != "" {
 		n.SetLabel(label)
 	}
+
 	if o.Icon != nil {
 		n.SetIcon(o.Icon)
 	}
+
 	if o.IconOn != nil {
 		n.SetIconOn(o.IconOn)
 	}
+
 	if o.Flat {
 		n.SetEmboss(false)
 	}
@@ -45,22 +49,27 @@ func (b *Toggle) Draw(rd *rasm.Renderer) {
 	r := rasm.NodeRect(b)
 	st := rasm.StateOf(b)
 	on := b.Value != 0
+
 	if on {
 		st |= rasm.STSelect
 	}
+
 	w := rd.WidgetState(&rd.Theme.Toggle, st)
 	if b.Switch {
 		b.drawSwitch(rd, r, w, on)
 
 		return
 	}
+
 	if b.Emboss {
 		rd.WidgetBut(&w, r, st, b.Corners)
 	}
+
 	icon := b.Icon
 	if on && b.IconOn != nil {
 		icon = b.IconOn
 	}
+
 	rd.ChoiceTextIcon(r, b.Label, icon, w.Text, rasm.AlignCenter, st)
 }
 
@@ -96,6 +105,7 @@ func (b *Toggle) drawSwitch(rd *rasm.Renderer, r rasm.Rect, w rasm.WCol, on bool
 	f := rd.Tween("thumb", float32(rasm.Btoi(on)), rd.Theme.Motion.Switch)
 	rd.RoundBox(x, y-rad, 1.6*u, 2*rad, rad, rasm.CnrAll, rasm.RGBA(w.Inner))
 	rd.R.Circle(x+rad+f*(1.6*u-2*rad), y, rad*.75, 0, rasm.RGBA(w.Text))
+
 	r.Xmin += rasm.IRound(1.6 * u)
 	rd.TextIn(r, b.Label, w.Text, rasm.AlignLeft, false)
 }

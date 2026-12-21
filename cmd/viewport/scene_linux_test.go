@@ -19,17 +19,22 @@ func drivers() []string {
 
 func openBackend(t testing.TB, driver string) (gpu.Sink, func(int) ([]uint32, error)) {
 	t.Helper()
-	var b interface {
-		Sink() gpu.Sink
-		Close()
-		ReadFrame([]uint32) error
-	}
-	var err error
+
+	var (
+		b interface {
+			Sink() gpu.Sink
+			Close()
+			ReadFrame([]uint32) error
+		}
+		err error
+	)
+
 	if driver == "gl" {
 		b, err = gl.New()
 	} else {
 		b, err = vulkan.NewWithConfig(vulkan.Config{Validation: true})
 	}
+
 	require.NoError(t, err)
 	t.Cleanup(b.Close)
 

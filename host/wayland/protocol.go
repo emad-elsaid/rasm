@@ -27,10 +27,12 @@ func encode(id, opcode uint32, args ...any) []byte {
 		case string:
 			strLen := len(v) + 1
 			u32(uint32(strLen))
+
 			buf = append(buf, v...)
 			buf = append(buf, make([]byte, (strLen+3)&^3-len(v))...)
 		}
 	}
+
 	wl.PutUint32(buf[0:], id)
 	wl.PutUint32(buf[4:], uint32(len(buf)<<16)|(opcode&0xffff))
 
@@ -45,6 +47,7 @@ func encodeString(id, opcode uint32, s string) []byte {
 // writeString sends the encoded request (and an optional fd, < 0 for none).
 func writeString(obj wl.Proxy, opcode uint32, s string, fd int) error {
 	var oob []byte
+
 	if fd >= 0 {
 		oob = unix.UnixRights(fd)
 	}

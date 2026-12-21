@@ -98,6 +98,7 @@ type stackFixture struct {
 
 func newTestStack(children ...Widget) *stackFixture {
 	w := &stackFixture{}
+
 	w.Meta = Metadata{Name: "column", Caps: CapColumn}
 
 	return InitStack(w, StackOpt{}, children)
@@ -108,6 +109,7 @@ type rowFixture struct{ Base }
 func newTestRow() *rowFixture {
 	w := &rowFixture{}
 	InitBase(w)
+
 	w.Meta.Name = "row"
 
 	return w
@@ -204,13 +206,17 @@ func TestInitBase(t *testing.T) {
 	})
 
 	t.Run("DetachHooks", func(t *testing.T) {
-		var detached *Base
-		var hooked *detachFixture
+		var (
+			detached *Base
+			hooked   *detachFixture
+		)
+
 		hooked = &detachFixture{
 			Meta:     Metadata{Name: "hooked"},
 			detach:   func(c *Base) { require.Equal(t, hooked.BaseWidget(), c.Parent) },
 			detached: func(c *Base) { detached = c },
 		}
+
 		root := InitBase(hooked)
 		child := newTestStack().BaseWidget()
 		root.Add(child)
@@ -224,6 +230,7 @@ func TestBase_Ctx(t *testing.T) {
 	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	require.Equal(t, ctx, root.Ctx())
+
 	child := newTestStack().BaseWidget()
 	root.Add(child)
 	require.Equal(t, ctx, child.Ctx())
@@ -246,8 +253,11 @@ func TestMeasureReset(t *testing.T) {
 func TestBase_Relayout(t *testing.T) {
 	w := newTestCaption("")
 	w.SetText("hello")
+
 	ctx := NewContext(w)
+
 	ctx.LayoutDirty = false
+
 	w.SetText("hello")
 	require.Equal(t, "hello", w.Text)
 	require.Empty(t, ctx.Dirty)
@@ -268,8 +278,10 @@ func TestBase_Free(t *testing.T) {
 
 		// host-owned children are detached, not freed
 		freed = 0
+
 		parent2 := newTestStack().BaseWidget()
 		child2 := InitBase(newFreeFixture())
+
 		child2.Retained = true
 		parent2.Add(child2)
 		parent2.Free()
@@ -314,6 +326,7 @@ func TestBase_Remove(t *testing.T) {
 	root.Add(a)
 	root.Add(b)
 	root.Add(c)
+
 	backing := root.Kids[:3:3]
 	root.Remove(a)
 	require.Equal(t, []*Base{b, c}, root.Kids)
@@ -325,8 +338,10 @@ func TestBase_AddAt(t *testing.T) {
 		target, other, child := newTestStack(), newTestStack(), newTestStack()
 		from := &detachFixture{detached: func(*Base) {}}
 		InitBase(from)
+
 		from.detach = func(n *Base) {
 			from.detach = func(*Base) {}
+
 			require.True(t, other.Add(n))
 		}
 		from.Add(child)
@@ -361,6 +376,7 @@ type baseOfTestWidget struct{ Base }
 func TestBaseOf(t *testing.T) {
 	t.Run("BaseOfNilWidget", func(t *testing.T) {
 		var widget *baseOfTestWidget
+
 		require.Nil(t, BaseOf(widget))
 		require.Nil(t, constructedBase(widget))
 		require.Nil(t, As[*baseOfTestWidget](widget))

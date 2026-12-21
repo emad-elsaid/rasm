@@ -19,6 +19,7 @@ func New(label string, value bool, o Opt) *Checkbox {
 	n := &Checkbox{}
 	rasm.InitBase(n, &n.Scalar, &n.LabelText)
 	control.Configure(&n.Boolean, value, control.CheckOpts(o))
+
 	if label != "" {
 		n.SetLabel(label)
 	}
@@ -40,9 +41,11 @@ func (b *Checkbox) Measure(rd *rasm.Renderer) (int, int) {
 func (b *Checkbox) Draw(rd *rasm.Renderer) {
 	r := rasm.NodeRect(b)
 	st := rasm.StateOf(b)
+
 	if b.Value != 0 {
 		st |= rasm.STSelect
 	}
+
 	w := rd.WidgetState(&rd.Theme.Option, st)
 	check := rd.Tween("check", float32(rasm.OnOff(b.Value != 0)), rd.Theme.Motion.Selection)
 	rd.WidgetCheck(&w, &r, st, check)

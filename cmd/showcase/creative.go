@@ -52,15 +52,18 @@ func (d *demo) animationPage() rasm.Widget {
 		{Time: 48, Value: 1, In: grapheditor.Point{Time: -12}, Out: grapheditor.Point{Time: 20}},
 		{Time: 108, Value: 0.25, In: grapheditor.Point{Time: -16}},
 	})
+
 	track := d.clipTrack()
 	view := func(low, high float64) {
 		if low >= high {
 			return
 		}
+
 		track.SetView(low, high)
 		graph.SetView(grapheditor.Point{Time: low, Value: -0.2}, grapheditor.Point{Time: high, Value: 1.2})
 	}
 	view(0, 120)
+
 	span := rangeslider.New("Visible frames", 0, 120, rangeslider.Opt{Max: 120, Step: 1, OnChange: view})
 
 	return page("Adjust the visible frame range for both editors.",
@@ -73,17 +76,21 @@ func (d *demo) clipTrack() *timeline.Timeline {
 	samples := make([]float32, 8000)
 	for i := range samples {
 		t := float64(i) / 1000
+
 		samples[i] = float32(math.Sin(110*math.Pi*t) * math.Exp(-4*math.Mod(t, 1)))
 	}
 
 	var track *timeline.Timeline
+
 	clip := timeline.Event{Track: 2, Start: 8, Duration: 100}
 	cursor := 48.0
 	audio := waveform.New(samples, waveform.Opt{OnSeek: func(f float64) {
 		cursor = clip.Start + clip.Duration*f
 		track.SetCursor(cursor)
 	}})
+
 	clip.Child = audio
+
 	syncAudio := func() {
 		audio.SetCursor((cursor - clip.Start) / clip.Duration)
 	}
@@ -96,11 +103,13 @@ func (d *demo) clipTrack() *timeline.Timeline {
 		OnRange: func(a, b float64) { d.flash("Selection · %.0f to %.0f", a, b) },
 		OnEdit: func(events []timeline.Event) {
 			clip = events[0]
+
 			syncAudio()
 			d.flash("Edited %d events", len(track.Selection()))
 		},
 		OnSeek: func(at float64) {
 			cursor = at
+
 			syncAudio()
 			d.flash("Frame %.0f", at)
 		},
@@ -126,8 +135,12 @@ func (d *demo) transformsPage() rasm.Widget {
 			d.flash("Position %.1f · Rotation %.2f · Scale %.2f", v.Translation, v.Rotation, v.Scale)
 		}},
 	)
-	var pad *xypad.XYPad
-	var angle *dial.Dial
+
+	var (
+		pad   *xypad.XYPad
+		angle *dial.Dial
+	)
+
 	syncView := func(v orientationcube.View) {
 		view = v
 		g.SetAxes(v.Axes())
@@ -144,10 +157,12 @@ func (d *demo) transformsPage() rasm.Widget {
 		button.New("Reset", button.Opt{OnClick: func() { g.SetTransform(gizmo.Transform{}) }}))
 
 	axis := xypad.Axis{Min: -1, Max: 1}
+
 	pad = xypad.New("Orbit", 0.25, 1.0/3, xypad.Opt{X: axis, Y: axis, OnChange: func(x, y float64) {
 		if x == view.Yaw/math.Pi && y == 2*view.Pitch/math.Pi {
 			return
 		}
+
 		cube.SetView(orientationcube.View{Yaw: x * math.Pi, Pitch: y * math.Pi / 2})
 		syncView(cube.View())
 	}})
@@ -181,6 +196,7 @@ func (d *demo) propertiesPage() rasm.Widget {
 	}
 	props := propertyinspector.New(fields, propertyinspector.Opt{OnChange: update})
 	update(0)
+
 	tags := taginput.New([]string{"Lighting", "Outdoor"}, taginput.Opt{
 		Placeholder: "Add a project tag",
 		OnChange:    func(tags []string) { d.flash("Tags · %s", strings.Join(tags, ", ")) },
@@ -203,8 +219,12 @@ func (d *demo) propertiesPage() rasm.Widget {
 
 func modifierStack() rasm.Widget {
 	result := label.New("", label.Opt{})
-	var stack *reorderable.Reorderable
-	var scale, offset *number.Number
+
+	var (
+		stack         *reorderable.Reorderable
+		scale, offset *number.Number
+	)
+
 	update := func() {
 		v := 10.0
 
@@ -215,12 +235,15 @@ func modifierStack() rasm.Widget {
 				v += offset.Value
 			}
 		}
+
 		result.SetText(fmt.Sprintf("Input: 10     Output: %.2f", v))
 	}
 	opt := number.Opt{OnChange: func(float64) { update() }}
+
 	scale = number.New("Scale", 2, opt)
 	offset = number.New("Offset", 3, opt)
 	stack = reorderable.New(reorderable.Opt{OnMove: func(int, int) { update() }}, scale, offset)
+
 	update()
 
 	return drow(stack, result)
@@ -233,12 +256,15 @@ func (d *demo) scopesPage() rasm.Widget {
 	}, OnSelect: func(s zoomview.Selection) { d.flash("Selection · %d vertices", len(s)) }})
 	scope := vectorscope.New(nil, vectorscope.Opt{SkinToneLine: true})
 	monitor := waveformmonitor.New(nil, waveformmonitor.Opt{Parade: true})
+
 	var trail *breadcrumb.Breadcrumb
+
 	open := func(name string) {
 		frame := gradientImage(480, 160)
 		if name == "Checker" {
 			frame = checkerImage(480, 160)
 		}
+
 		preview.SetImage(frame.Pix, frame.Rect.Dx(), frame.Rect.Dy())
 		view.SetView(0, 0, 1)
 		view.Clear()
@@ -246,15 +272,19 @@ func (d *demo) scopesPage() rasm.Widget {
 		monitor.SetImage(frame)
 		trail.SetPath([]string{"Showcase", "Images", name})
 	}
+
 	trail = breadcrumb.New(nil, breadcrumb.Opt{OnNavigate: func(i int) {
 		if i == 0 {
 			d.goTab(0)
 
 			return
 		}
+
 		open("Gradient")
 	}})
+
 	open("Gradient")
+
 	tools := drow(trail, button.New("Gradient", button.Opt{OnClick: func() { open("Gradient") }}),
 		button.New("Checker", button.Opt{OnClick: func() { open("Checker") }}))
 

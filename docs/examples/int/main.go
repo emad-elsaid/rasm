@@ -14,6 +14,7 @@ func main() {
 
 		return
 	}
+
 	// #region int
 	node := number.New("Copies", 3, number.Opt{Integer: true})
 	// #endregion int

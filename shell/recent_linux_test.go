@@ -18,13 +18,16 @@ func TestAddRecent(t *testing.T) {
 	require.Equal(t, 1, AddRecent("/tmp/a b.txt"))
 	require.Equal(t, 1, AddRecent("/tmp/a b.txt"))
 	require.Equal(t, 1, AddRecent("/tmp/c.txt"))
+
 	doc := etree.NewDocument()
 	require.NoError(t, doc.ReadFromFile(recentPath()))
+
 	items := doc.Root().SelectElements("bookmark")
 
 	require.Len(t, items, 2)
 	require.Equal(t, "file:///tmp/a%20b.txt", items[0].SelectAttrValue("href", ""))
 	require.Equal(t, "text/plain", items[0].FindElement(".//mime:mime-type").SelectAttrValue("type", ""))
+
 	app := items[0].FindElement(".//bookmark:application")
 	require.NotNil(t, app)
 	require.Equal(t, "2", app.SelectAttrValue("count", ""))

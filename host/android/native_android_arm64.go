@@ -105,6 +105,7 @@ func trace(name string) {
 	if traceFile == "" {
 		return
 	}
+
 	f, err := os.OpenFile(FilesDir()+"/"+traceFile, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
 	if err == nil {
 		_, _ = f.WriteString(name + "\n")
@@ -124,6 +125,7 @@ func signal(fd int32, data []byte) error {
 		if err == unix.EAGAIN {
 			return nil
 		}
+
 		if err != unix.EINTR {
 			return err
 		}

@@ -15,6 +15,7 @@ func main() {
 
 		return
 	}
+
 	// #region color-swatch
 	node := swatch.New("Tint", rasm.Color3(0.2, 0.6, 0.9), swatch.Opt{})
 	// #endregion color-swatch

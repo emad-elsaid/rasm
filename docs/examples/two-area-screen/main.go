@@ -17,6 +17,7 @@ func main() {
 
 		return
 	}
+
 	// #region two-area-screen
 	first := area.New(
 		"Timeline",

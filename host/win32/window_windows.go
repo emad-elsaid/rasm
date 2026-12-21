@@ -90,35 +90,46 @@ func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, err
 	if ctx == nil {
 		return nil, errors.New("win32: missing context")
 	}
+
 	renderer, err := selection.ResolveRenderer(selection.Win32, RendererCandidates())
 	if err != nil {
 		return nil, err
 	}
+
 	class, err := register()
 	if err != nil {
 		return nil, err
 	}
+
 	name, err := windows.UTF16PtrFromString(title)
 	if err != nil {
 		return nil, err
 	}
+
 	thread := lockThread()
+
 	const defaultPos = 0x80000000
+
 	hwnd, _, err := createWindow.Call(0, uintptr(unsafe.Pointer(class.name)), uintptr(unsafe.Pointer(name)),
 		style, defaultPos, defaultPos, 1, 1, 0, 0, class.instance, 0)
+
 	if hwnd == 0 {
 		thread.release()
 
 		return nil, fmt.Errorf("win32: create window: %w", err)
 	}
+
 	w := &Window{hwnd: hwnd, thread: thread, ctx: ctx, prev: ctx.Host, keys: make(map[uintptr]string)}
 	w.open.Store(true)
 	w.paced.Store(true)
+
 	thread.windows[hwnd] = w
 	_, _, _ = shell.NewProc("DragAcceptFiles").Call(hwnd, 1)
+
 	ctx.SetHost(w)
 	w.syncDPI()
 	w.SetSize(width, height)
+
 	w.raster = gpu.NewRaster(w.width, w.height)
 	if renderer.Name == selection.D3D11 {
 		w.backend, err = d3d11.New(hwnd)
@@ -157,16 +168,20 @@ func (w *Window) Free() {
 	if !w.thread.current() || w.freed {
 		return
 	}
+
 	w.freed = true
 	w.Close()
+
 	if w.IsOpen() {
 		w.freed = false
 
 		return
 	}
+
 	if w.ctx.Host == w {
 		w.ctx.SetHost(w.prev)
 	}
+
 	w.thread.release()
 }
 
@@ -208,7 +223,9 @@ func (w *Window) SetSize(width, height int) {
 	if !w.active() {
 		return
 	}
+
 	r := rect{right: int32(max(width, 1)), bottom: int32(max(height, 1))}
+
 	_, _, _ = adjustRect.Call(uintptr(unsafe.Pointer(&r)), style, 0, 0, w.dpi)
 	_, _, _ = setWindowPos.Call(w.hwnd, 0, 0, 0, uintptr(r.right-r.left), uintptr(r.bottom-r.top), 0x16)
 	w.syncSize()
@@ -242,6 +259,7 @@ func (w *Window) WM(key string, a, _ float64) {
 	switch key {
 	case "focus", "lift":
 		w.Show()
+
 		_, _, _ = user.NewProc("SetForegroundWindow").Call(w.hwnd)
 	case "lower":
 		_, _, _ = setWindowPos.Call(w.hwnd, 1, 0, 0, 0, 0, 0x13)
@@ -280,6 +298,7 @@ func (w *Window) SetProgress(state int, value float32) bool {
 	if !w.active() || state < desktop.None || state > desktop.Error || taskbarCreated() == 0 {
 		return false
 	}
+
 	w.progressState, w.progressValue = state, rasm.ClampF(value, 0, 1)
 
 	return !w.taskbarReady || w.applyProgress()
@@ -306,15 +325,19 @@ func (w *Window) applyProgress() bool {
 
 	clsid, _ := windows.GUIDFromString("{56FDF344-FD6D-11D0-958A-006097C9A090}")
 	iid, _ := windows.GUIDFromString("{EA1AFB91-9E28-4B86-90E9-9E9F8A5EEFAF}")
+
 	var taskbar *struct{ table *[11]uintptr }
+
 	hr, _, _ := createCOM.Call(uintptr(unsafe.Pointer(&clsid)), 0, 1, uintptr(unsafe.Pointer(&iid)),
 		uintptr(unsafe.Pointer(&taskbar)))
+
 	if int32(hr) < 0 || taskbar == nil {
 		return false
 	}
 
 	this := uintptr(unsafe.Pointer(taskbar))
 	defer func() { _, _, _ = syscall.SyscallN(taskbar.table[2], this) }()
+
 	hr, _, _ = syscall.SyscallN(taskbar.table[3], this)
 	if int32(hr) < 0 {
 		return false
@@ -341,6 +364,7 @@ func (w *Window) active() bool {
 
 func (w *Window) syncSize() {
 	var r rect
+
 	_, _, _ = getClientRect.Call(w.hwnd, uintptr(unsafe.Pointer(&r)))
 	w.width, w.height = max(1, int(r.right)), max(1, int(r.bottom))
 	w.Request()
@@ -351,6 +375,7 @@ func (w *Window) syncDPI() {
 	if w.dpi == 0 {
 		w.dpi = 96
 	}
+
 	w.ctx.SetScale(float32(w.dpi) / 96)
 }
 
@@ -364,6 +389,7 @@ type uiThread struct {
 
 func lockThread() *uiThread {
 	runtime.LockOSThread()
+
 	id := windows.GetCurrentThreadId()
 	if value, ok := threads.Load(id); ok {
 		thread := value.(*uiThread)
@@ -371,6 +397,7 @@ func lockThread() *uiThread {
 
 		return thread
 	}
+
 	old, _, _ := threadDPI.Call(^uintptr(3)) // Per-monitor v2
 	thread := &uiThread{id: id, oldDPI: old, refs: 1, windows: make(map[uintptr]*Window)}
 	threads.Store(id, thread)
@@ -386,10 +413,12 @@ func (t *uiThread) release() {
 	t.refs--
 	if t.refs == 0 {
 		threads.Delete(t.id)
+
 		if t.oldDPI != 0 {
 			_, _, _ = threadDPI.Call(t.oldDPI)
 		}
 	}
+
 	runtime.UnlockOSThread()
 }
 
@@ -397,13 +426,17 @@ func registerClass() (*windowClass, error) {
 	if !Available() {
 		return nil, errors.New("win32: per-monitor DPI APIs unavailable")
 	}
+
 	var instance windows.Handle
+
 	if err := windows.GetModuleHandleEx(2, nil, &instance); err != nil {
 		return nil, err
 	}
+
 	name, _ := windows.UTF16PtrFromString("Rasm.win32")
 	c := &windowClass{instance: uintptr(instance), name: name, proc: windows.NewCallback(windowProc)}
 	atom, _, err := user.NewProc("RegisterClassW").Call(uintptr(unsafe.Pointer(c)))
+
 	if atom == 0 {
 		return nil, fmt.Errorf("win32: register class: %w", err)
 	}

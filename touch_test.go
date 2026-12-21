@@ -76,13 +76,17 @@ func (c *touchTestClass) Gesture(_ *InputEvent, kind int, amount float32) int {
 
 func newTouchRig(t *testing.T, flags int) (*Context, *touchLog) {
 	t.Helper()
+
 	r := gpu.NewRaster(300, 200)
 	testFrame(r)
 	testRD.ClipReset(300, 200)
+
 	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
+
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
+
 	log := &touchLog{}
 
 	cls := &touchTestClass{
@@ -90,6 +94,7 @@ func newTouchRig(t *testing.T, flags int) (*Context, *touchLog) {
 		log:  log,
 	}
 	n := InitBase(cls)
+
 	n.X, n.Y, n.W, n.H = 0, 0, 300, 200
 	root.Add(n)
 	t.Cleanup(n.Free)
@@ -128,11 +133,15 @@ func TestContext_Touch(t *testing.T) {
 
 	t.Run("TouchLongPressContextMenu", func(t *testing.T) {
 		ctx, log := newTouchRig(t, ClsInteractive)
+
 		log.items = []MenuItem{{Text: "Item"}}
+
 		var click PointerEvent
+
 		BindEvent(ctx, EvContextClick, func(e Event) { click = e.(PointerEvent) })
 
 		ctx.Touch(1, TouchDown, 30, 30, 1000*time.Millisecond, 0)
+
 		ctx.touch.LongPressAt = Now() - 10*time.Millisecond
 		ctx.touchTick()
 		require.NotNil(t, click.N)
@@ -152,6 +161,7 @@ func TestContext_Touch(t *testing.T) {
 
 		ctx.Touch(1, TouchMove, 100, 112, 1010*time.Millisecond, 0)
 		require.Equal(t, TouchScroll, ctx.touch.State)
+
 		w := lastWheel(log)
 		require.NotNil(t, w)
 		require.Equal(t, ScrollDrag, w.Phase)
@@ -167,6 +177,7 @@ func TestContext_Touch(t *testing.T) {
 		ctx.touch.FlingDoneX, ctx.touch.FlingDoneY = 0, 0
 		ctx.touch.FlingT0 = Now() - 100*time.Millisecond
 		ctx.touchFrame()
+
 		w = lastWheel(log)
 		require.NotNil(t, w)
 		require.Equal(t, ScrollFling, w.Phase)
@@ -195,16 +206,19 @@ func TestContext_Touch(t *testing.T) {
 			kind   int
 			amount float32
 		}
+
 		for i := range log.gestures {
 			if log.gestures[i].kind == GestureRotate {
 				rot = &log.gestures[i]
 			}
 		}
+
 		require.NotNil(t, rot)
 		require.InDelta(t, -90, rot.amount, 1)
 
 		// pan: both fingers move right, the content follows the centre
 		before := len(log.wheels)
+
 		ctx.Touch(1, TouchMove, 130, 40, 1050*time.Millisecond, 0)
 		ctx.Touch(2, TouchMove, 130, 160, 1060*time.Millisecond, 0)
 		require.Greater(t, len(log.wheels), before)
@@ -261,6 +275,7 @@ func TestContext_Touch(t *testing.T) {
 		for id := range 23 {
 			ctx.Touch(id, TouchUp, float32(id+10), 10, 2*time.Second, 0)
 		}
+
 		require.Equal(t, TouchSpent, ctx.touch.State)
 		ctx.Touch(23, TouchUp, 33, 10, 2*time.Second, 0)
 		require.Equal(t, TouchIdle, ctx.touch.State)

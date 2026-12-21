@@ -219,6 +219,7 @@ func fbActHidden(f *Browser, mods int) {
 		f.BHidden.Value = rasm.Btof(!ShowHidden(f))
 		rasm.Invalidate(f.BHidden)
 	}
+
 	FilterSort(f)
 }
 
@@ -227,6 +228,7 @@ func fbActUp(f *Browser, mods int) {
 	if f.Active >= 0 {
 		to = f.Active - 1
 	}
+
 	Walk(f, to, mods)
 }
 
@@ -235,6 +237,7 @@ func fbActDown(f *Browser, mods int) {
 	if f.Active >= 0 {
 		to = f.Active + 1
 	}
+
 	Walk(f, to, mods)
 }
 
@@ -250,6 +253,7 @@ func fbPageRows(f *Browser) int {
 	if f.List == nil {
 		return 1
 	}
+
 	_, rows, _ := f.List.View(0)
 
 	return max(1, rows-1)
@@ -269,9 +273,11 @@ func fbActPageDown(f *Browser, mods int) {
 func SelectAll(f *Browser, on bool) {
 	for i := 0; f.Multiple && i < f.Nvis; i++ {
 		v := VisEntry(f, i)
+
 		v.Sel = on && v.Kind != FBKindParent &&
 			(f.Mode == FBModeDirectory || v.Kind == FBKindFile)
 	}
+
 	UpdateExec(f)
 	rasm.Invalidate(f.List)
 }
@@ -319,6 +325,7 @@ func Keymap(f *Browser, e *rasm.InputEvent) int {
 	mods := e.Mods & (rasm.Ctrl | rasm.Alt)
 	if f.Confirm != "" && (!rasm.KeysymIs(e.Keysym, "Delete") || fbFieldText(f) != f.armedName) {
 		fbConfirmCancel(f)
+
 		if rasm.KeysymIs(e.Keysym, "Escape") {
 			return 1
 		}
@@ -343,18 +350,22 @@ func ApplyFile(f *Browser, v string) {
 	for i > 0 && !fbOSIsSep(v[i-1]) {
 		i--
 	}
+
 	name := v[i:]
 	if i > 0 {
 		dir := v[:i-1]
 		if dir == "" {
 			dir = string(fbOSSep())
 		}
+
 		Navigate(f, dir, false)
 	}
+
 	if f.Fname != nil {
 		f.Fname.Text = name
 		rasm.Invalidate(f.Fname)
 	}
+
 	UpdateExec(f)
 }
 
@@ -364,6 +375,7 @@ func fbHistoryPush(stack []string, dir string, limit int) []string {
 	if limit > 0 && len(stack) >= limit {
 		drop := len(stack) - limit + 1
 		clear(stack[:drop])
+
 		stack = stack[drop:]
 	}
 
@@ -381,10 +393,14 @@ func fbHistoryStep(f *Browser, from, to *[]string) {
 	if len(*from) == 0 {
 		return
 	}
+
 	*to = fbHistoryPush(*to, f.Dir, f.HistoryLimit)
+
 	d := (*from)[len(*from)-1]
+
 	(*from)[len(*from)-1] = ""
 	*from = (*from)[:len(*from)-1]
+
 	Navigate(f, d, false)
 }
 
@@ -403,6 +419,7 @@ func fbUpdateParts(f *Browser) {
 		f.Path.Text = f.Dir
 		rasm.Invalidate(f.Path)
 	}
+
 	f.BPrev.SetEnabled(len(f.Back) > 0)
 	f.BNext.SetEnabled(len(f.Fwd) > 0)
 	f.BParent.SetEnabled(!fbOSPathIsRoot(f.Dir))
@@ -416,9 +433,11 @@ func Navigate(f *Browser, dirIn string, history bool) {
 	if dir == "" {
 		dir = "."
 	}
+
 	dir = PathNormalize(dir)
 	f.Confirm = ""
 	dir = PathSlashEnsure(dir)
+
 	if !PathIsDir(dir) { // keep the current folder
 		if f.Path != nil {
 			f.Path.Text = f.Dir
@@ -427,18 +446,23 @@ func Navigate(f *Browser, dirIn string, history bool) {
 
 		return
 	}
+
 	if history && f.Dir != "" && dir != f.Dir {
 		f.Back = fbHistoryPush(f.Back, f.Dir, f.HistoryLimit)
 		f.Fwd = nil
 	}
+
 	f.Dir = dir
 	ReadDir(f)
+
 	f.Active = -1
 	f.Anchor = -1
 	FilterSort(f)
+
 	if f.List != nil {
 		f.List.ResetView()
 	}
+
 	fbUpdateParts(f)
 	rasm.Emit(f.Self, rasm.EvChange, nil, 0, 0)
 }
@@ -479,12 +503,14 @@ func CreateFolder(f *Browser) {
 		name = fmt.Sprintf("untitled.%03d", i)
 		p = PathJoin(f.Dir, name)
 	}
+
 	if !fbOSMkdir(p) {
 		f.Err = "Could not create new folder"
 		rasm.Invalidate(f.List)
 
 		return
 	}
+
 	Reload(f)
 	fbSelectByName(f, name)
 	fbRenameBegin(f, f.Active)
@@ -496,15 +522,18 @@ func Rename(f *Browser, i int, name string) bool {
 	if e == nil || name == e.Name {
 		return false
 	}
+
 	from := PathJoin(f.Dir, e.Name)
 	to := PathJoin(f.Dir, name)
 	invalid := name == "." || !filepath.IsLocal(name) || filepath.Base(name) != name
+
 	if invalid || RenameTo(from, to) != nil {
 		f.Err = fmt.Sprintf("Could not rename \"%s\"", e.Name)
 		rasm.Invalidate(f.List)
 
 		return false
 	}
+
 	Reload(f)
 	fbSelectByName(f, name)
 
@@ -526,11 +555,14 @@ func fbCaseOnlyRename(from, to string) bool {
 		!strings.EqualFold(filepath.Base(from), filepath.Base(to)) {
 		return false
 	}
+
 	sa, errA := os.Lstat(from)
 	sb, errB := os.Lstat(to)
+
 	if errA != nil || errB != nil || !os.SameFile(sa, sb) {
 		return false
 	}
+
 	// two listed names are hard links, not one case-insensitive entry
 	ents, err := os.ReadDir(filepath.Dir(from))
 	if err != nil {
@@ -538,6 +570,7 @@ func fbCaseOnlyRename(from, to string) bool {
 	}
 
 	var hasFrom, hasTo bool
+
 	for _, e := range ents {
 		hasFrom = hasFrom || e.Name() == filepath.Base(from)
 		hasTo = hasTo || e.Name() == filepath.Base(to)
@@ -561,6 +594,7 @@ func Delete(f *Browser, i int) bool {
 	if e == nil || e.Kind == FBKindParent {
 		return false
 	}
+
 	p := PathJoin(f.Dir, e.Name)
 	if f.Confirm != p {
 		f.Confirm = p
@@ -570,6 +604,7 @@ func Delete(f *Browser, i int) bool {
 
 		return false
 	}
+
 	f.Confirm = ""
 	if err := os.Remove(p); err != nil {
 		f.Err = fmt.Sprintf("Could not delete \"%s\": %s", e.Name, fbErrReason(err))
@@ -577,6 +612,7 @@ func Delete(f *Browser, i int) bool {
 
 		return false
 	}
+
 	Reload(f)
 
 	return true
@@ -613,21 +649,26 @@ func ConfirmText(f *Browser) string {
 func UpdateExec(f *Browser) {
 	labels := [...]string{"Open", "Save", "Accept"}
 	typed := ""
+
 	if f.Fname != nil {
 		typed = f.Fname.Text
 	}
+
 	p := PathResolve(f.Dir, typed)
 	overwrite := f.Mode == FBModeSave && typed != "" && PathExists(p) && !PathIsDir(p)
 	label := labels[f.Mode]
+
 	if overwrite {
 		label = "Overwrite"
 	} else if f.ExecLabel != "" {
 		label = f.ExecLabel
 	}
+
 	if f.BExec != nil && f.BExec.Text != label {
 		f.BExec.Text = label
 		rasm.Relayout(f.BExec)
 	}
+
 	rasm.Invalidate(f.BExec)
 }
 
@@ -638,6 +679,7 @@ func Finish(f *Browser, state FBState) {
 		AddRecent(f, f.Dir)
 		SaveBookmarks(f)
 	}
+
 	rasm.Emit(f.Self, rasm.EvSubmit, nil, float64(state), 0)
 }
 
@@ -652,6 +694,7 @@ func fbSubmitDirectory(f *Browser) {
 	if count, last := CountSelected(f, false); count == 1 {
 		p = PathJoin(f.Dir, VisEntry(f, last).Name)
 	}
+
 	fbChoose(f, []string{PathStripSlash(p)})
 }
 
@@ -661,6 +704,7 @@ func fbSubmitSelection(f *Browser) bool {
 	if f.Mode != FBModeOpen || !f.Multiple || n < 2 {
 		return false
 	}
+
 	v := make([]string, 0, n)
 
 	for i := range f.Nvis {
@@ -669,6 +713,7 @@ func fbSubmitSelection(f *Browser) bool {
 			v = append(v, PathJoin(f.Dir, e.Name))
 		}
 	}
+
 	fbChoose(f, v)
 
 	return true
@@ -682,10 +727,12 @@ func Submit(f *Browser) {
 
 		return
 	}
+
 	typed := ""
 	if f.Fname != nil {
 		typed = f.Fname.Text
 	}
+
 	p := PathResolve(f.Dir, typed)
 	if typed != "" && PathIsDir(p) { // a typed folder: go there
 		f.Fname.Text = ""
@@ -693,9 +740,11 @@ func Submit(f *Browser) {
 
 		return
 	}
+
 	if fbSubmitSelection(f) {
 		return
 	}
+
 	if typed == "" { // no name: a selected folder opens
 		a := VisEntry(f, f.Active)
 		if a != nil && a.Sel && a.Kind != FBKindFile {
@@ -704,12 +753,14 @@ func Submit(f *Browser) {
 
 		return
 	}
+
 	if f.Mode == FBModeOpen && !PathExists(p) {
 		f.Err = fmt.Sprintf("File not found: %s", typed)
 		rasm.Invalidate(f.List)
 
 		return
 	}
+
 	fbChoose(f, []string{p})
 }
 
@@ -721,6 +772,7 @@ func OpenEntry(f *Browser, i int) {
 
 		return
 	}
+
 	p := f.Dir
 	if e.Kind == FBKindParent {
 		if parent, ok := PathParent(p); ok {
@@ -729,6 +781,7 @@ func OpenEntry(f *Browser, i int) {
 	} else {
 		p = PathJoin(f.Dir, e.Name)
 	}
+
 	Navigate(f, p, true)
 }
 

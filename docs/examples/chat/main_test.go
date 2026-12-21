@@ -16,12 +16,14 @@ func TestNewChat(t *testing.T) {
 	t.Run("reverse over table padding after a long reply", func(t *testing.T) {
 		c := newChat()
 		defer c.app.Close()
+
 		_, drawErr := c.app.Render(640, 480, true)
 		require.NoError(t, drawErr)
 
 		for _, prompt := range []string{"/table", "/long"} {
 			c.blocks = append(c.blocks, block{text: prompt, user: true}, block{text: "### Assistant\n"})
 			c.appendBatch(reply(prompt))
+
 			_, drawErr := c.app.Render(640, 480, false)
 			require.NoError(t, drawErr)
 		}
@@ -29,29 +31,37 @@ func TestNewChat(t *testing.T) {
 		v := c.history
 		for steps := 0; len(v.Kids[0].Kids) < 3; steps++ {
 			require.Less(t, steps, 100)
+
 			row := v.Kids[0]
 			bottom := row.Y + row.H
 			c.app.Ctx.ScrollPx(v.X+10, v.Y+20, 0, 24, 0)
+
 			_, drawErr := c.app.Render(640, 480, false)
 			require.NoError(t, drawErr)
 			require.Equal(t, bottom+24, row.Y+row.H)
 		}
+
 		table := c.history.Kids[0]
 		require.Greater(t, len(table.Kids), 2)
+
 		cell := table.Kids[len(table.Kids)-1]
 		x, y := cell.X+5, v.Y+20
 		c.app.Ctx.ScrollPx(x, y, 0, float32(y+2-cell.Y), 0)
+
 		_, drawErr = c.app.Render(640, 480, false)
 		require.NoError(t, drawErr)
 		require.Equal(t, y+2, cell.Y)
+
 		before := c.history.ScrollPos()
 
 		require.Positive(t, before)
 		c.app.Ctx.ScrollPx(x, y, 0, -5, 0)
+
 		_, drawErr = c.app.Render(640, 480, false)
 		require.NoError(t, drawErr)
 		require.Equal(t, before+5, c.history.ScrollPos())
 		c.app.Ctx.ScrollPx(x, y, 0, 5, 0)
+
 		_, drawErr = c.app.Render(640, 480, false)
 		require.NoError(t, drawErr)
 		require.Equal(t, before, c.history.ScrollPos())
@@ -60,13 +70,17 @@ func TestNewChat(t *testing.T) {
 	t.Run("horizontal drift cannot reverse vertical scroll", func(t *testing.T) {
 		c := newChat()
 		defer c.app.Close()
+
 		c.appendBatch(reply("/long"))
+
 		_, drawErr := c.app.Render(640, 480, true)
 		require.NoError(t, drawErr)
+
 		v := c.history
 		before := v.ScrollPos()
 		require.Positive(t, before)
 		c.app.Ctx.ScrollPx(v.X+10, v.Y+10, 6, 3, 0)
+
 		_, drawErr = c.app.Render(640, 480, false)
 
 		require.NoError(t, drawErr)
@@ -76,15 +90,21 @@ func TestNewChat(t *testing.T) {
 	t.Run("copy while the active response grows", func(t *testing.T) {
 		clock := coretest.New(column.New(column.Opt{}), 640, 480)
 		defer clock.Close()
+
 		c := newChat()
+
 		defer c.app.Close()
 		defer c.stop()
+
 		c.app.Ctx.SetHost(clock.Ctx.Host)
+
 		_, drawErr := c.app.Render(640, 480, true)
 		require.NoError(t, drawErr)
 		c.send("/long")
+
 		_, drawErr = c.app.Render(640, 480, true)
 		require.NoError(t, drawErr)
+
 		rows := c.history.Kids
 		heading := rows[len(rows)-1].Kids[0]
 
@@ -95,6 +115,7 @@ func TestNewChat(t *testing.T) {
 		require.Same(t, heading, c.app.Ctx.Focus)
 		time.Sleep(40 * time.Millisecond)
 		clock.Advance(time.Second)
+
 		_, drawErr = c.app.Render(640, 480, false)
 		require.NoError(t, drawErr)
 
@@ -108,10 +129,14 @@ func TestNewChat(t *testing.T) {
 	t.Run("prepend history while streaming", func(t *testing.T) {
 		clock := coretest.New(column.New(column.Opt{}), 640, 480)
 		defer clock.Close()
+
 		c := newChat()
+
 		defer c.app.Close()
 		defer c.stop()
+
 		c.app.Ctx.SetHost(clock.Ctx.Host)
+
 		_, drawErr := c.app.Render(640, 480, true)
 		require.NoError(t, drawErr)
 		c.app.Key("/ta", "", 0, 0)
@@ -131,6 +156,7 @@ func TestNewChat(t *testing.T) {
 		c.app.Key("older", "", 0, 0)
 		c.app.Key("", "Return", 0, 0)
 		require.Len(t, c.blocks, 10003)
+
 		_, drawErr = c.app.Render(640, 480, true)
 		require.NoError(t, drawErr)
 		require.Less(t, len(c.history.Kids), 100)
@@ -139,14 +165,17 @@ func TestNewChat(t *testing.T) {
 		for c.cancel != nil && time.Now().Before(deadline) {
 			time.Sleep(time.Second / 60)
 			clock.Advance(time.Second / 60)
+
 			_, drawErr := c.app.Render(640, 480, false)
 			require.NoError(t, drawErr)
 		}
+
 		require.Nil(t, c.cancel)
 		require.Equal(t, "### Assistant\n"+reply("/table"), c.blocks[10002].text)
 
 		c.appendBatch("\n")
 		c.appendBatch("\nFirst paragraph\n\nSecond paragraph")
+
 		_, drawErr = c.app.Render(640, 480, false)
 		require.NoError(t, drawErr)
 		require.Len(t, c.blocks, 10005)

@@ -54,8 +54,11 @@ func TestPrimaryOffer_Dispatch(t *testing.T) {
 	h := &hostState{syncMode: true}
 	o := &primaryOffer{h: h}
 	h.primaryAttachOffer(o)
+
 	buf := make([]byte, 16)
+
 	const mime = "text/plain"
+
 	wl.PutUint32(buf[0:], uint32(len(mime)+1))
 	copy(buf[4:], mime+"\x00")
 	o.Dispatch(0, -1, buf)
@@ -71,16 +74,21 @@ func TestHostState_PrimarySet(t *testing.T) {
 func TestHostState_PrimaryPaste(t *testing.T) {
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := rasm.NewContext(root)
+
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
 
 	n := text.New("", "", text.Opt{})
+
 	n.Text = "ab"
 	root.Add(n)
+
 	n.X, n.Y, n.W, n.H = 0, 0, 200, 20
+
 	ctx.Configure(200, 100)
 
 	win := &Window{ctx: ctx, open: true, rscale: 1, w: 200, h: 100}
 	ctx.FocusNode(n)
+
 	n.Edit.Anchor = -1
 	n.Edit.Caret = n.Edit.Len
 
@@ -96,7 +104,9 @@ func TestHostState_PrimaryPaste(t *testing.T) {
 // stalledPipe returns a write end whose reader never drains it.
 func stalledPipe(t *testing.T) int {
 	t.Helper()
+
 	var fds [2]int
+
 	require.NoError(t, unix.Pipe(fds[:]))
 	t.Cleanup(func() { _ = unix.Close(fds[0]) })
 
@@ -105,11 +115,14 @@ func stalledPipe(t *testing.T) int {
 
 func returnsPromptly(t *testing.T, fn func()) {
 	t.Helper()
+
 	done := make(chan struct{})
+
 	go func() {
 		fn()
 		close(done)
 	}()
+
 	select {
 	case <-done:
 	case <-time.After(500 * time.Millisecond):
@@ -119,6 +132,7 @@ func returnsPromptly(t *testing.T, fn func()) {
 
 func TestHostState_PrimarySendHandler(t *testing.T) {
 	big := strings.Repeat("x", 1<<20)
+
 	t.Run("primary", func(t *testing.T) {
 		h := &hostState{primaryText: big}
 		fd := stalledPipe(t)

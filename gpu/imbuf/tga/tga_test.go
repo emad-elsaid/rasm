@@ -14,13 +14,16 @@ import (
 // tgaBuild is a minimal TGA: type, depth and descriptor, then the body.
 func tgaBuild(w, h, typ, depth, desc int, cmapLen, cmapBits int, body []byte) []byte {
 	d := make([]byte, 18)
+
 	d[1] = byte(bmap(cmapLen > 0))
 	d[2] = byte(typ)
 	binary.LittleEndian.PutUint16(d[5:7], uint16(cmapLen))
+
 	d[7] = byte(cmapBits)
 
 	binary.LittleEndian.PutUint16(d[12:14], uint16(w))
 	binary.LittleEndian.PutUint16(d[14:16], uint16(h))
+
 	d[16] = byte(depth)
 	d[17] = byte(desc)
 
@@ -79,6 +82,7 @@ func TestDecodeTGA(t *testing.T) {
 
 		// The fourth byte supplies alpha even with zero attribute bits.
 		opaque := tgaBuild(1, 1, 2, 32, 0x20, 0, 0, []byte{255, 0, 0, 0})
+
 		ib, err = imbuf.Decode(opaque, 0, 0)
 		require.NoError(t, err)
 		require.NotNil(t, ib)
@@ -178,6 +182,7 @@ func TestDecodeTGA(t *testing.T) {
 		// An 8-bit truecolor header passes detection but fails decoding.
 		data := tgaBuild(2, 2, 2, 8, 0, 0, 0, make([]byte, 4))
 		require.Equal(t, imbuf.ImageTGA, imbuf.DetectFormat(data))
+
 		_, ok := imbuf.Probe(data)
 		require.False(t, ok)
 		require.Nil(t, decodeTGA(data))

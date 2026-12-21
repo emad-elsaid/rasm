@@ -27,6 +27,7 @@ func TestParse(t *testing.T) {
 		require.Nil(t, v.Get("y").Get("x"))
 
 		var nilValue *Value
+
 		require.Nil(t, nilValue.Get("x"))
 	})
 
@@ -34,6 +35,7 @@ func TestParse(t *testing.T) {
 		for _, brackets := range [][2]string{{"[", "]"}, {"{\"x\":", "}"}} {
 			_, err := Parse([]byte(strings.Repeat(brackets[0], 32) + "0" + strings.Repeat(brackets[1], 32)))
 			require.NoError(t, err)
+
 			_, err = Parse([]byte(strings.Repeat(brackets[0], 33) + "0" + strings.Repeat(brackets[1], 33)))
 			require.ErrorContains(t, err, "nested too deeply")
 		}
@@ -72,6 +74,7 @@ func TestParse(t *testing.T) {
 				v, err := Parse([]byte(tc.text))
 				require.NoError(t, err)
 				require.Equal(t, tc.want, v.Num)
+
 				if strings.HasPrefix(tc.text, "-") {
 					require.True(t, math.Signbit(v.Num), "sign of %s", tc.text)
 				}
@@ -86,28 +89,35 @@ func TestParse(t *testing.T) {
 		}
 		_, err := Parse(zeros(maxValues - 1)) // 199,999 zeros plus the array
 		require.NoError(t, err)
+
 		_, err = Parse(zeros(maxValues)) // 200,000 zeros plus the array
 		require.ErrorContains(t, err, "too many values")
+
 		_, err = Parse(zeros(maxValues + 1))
 		require.ErrorContains(t, err, "too many values")
 
 		// object member values count the same way
 		obj := func(n int) []byte {
 			var b strings.Builder
+
 			b.WriteString("{")
 
 			for i := range n {
 				if i > 0 {
 					b.WriteString(",")
 				}
+
 				b.WriteString(`"k":0`)
 			}
+
 			b.WriteString("}")
 
 			return []byte(b.String())
 		}
+
 		_, err = Parse(obj(maxValues - 1))
 		require.NoError(t, err)
+
 		_, err = Parse(obj(maxValues))
 		require.ErrorContains(t, err, "too many values")
 	})
@@ -115,6 +125,7 @@ func TestParse(t *testing.T) {
 	t.Run("ParseInputLimit", func(t *testing.T) {
 		_, err := Parse(make([]byte, maxInput+1))
 		require.ErrorContains(t, err, "larger than")
+
 		// exactly at the limit is not rejected by the size check
 		padded := append([]byte("1"), bytes.Repeat([]byte(" "), maxInput-1)...)
 		v, err := Parse(padded)
@@ -139,6 +150,7 @@ func FuzzParse(f *testing.F) {
 	} {
 		f.Add(s)
 	}
+
 	f.Fuzz(func(t *testing.T, s string) {
 		v, err := Parse([]byte(s))
 		if err != nil {
@@ -146,10 +158,14 @@ func FuzzParse(f *testing.F) {
 
 			return
 		}
+
 		depth, count := 0, 0
+
 		var walk func(v *Value, d int)
+
 		walk = func(v *Value, d int) {
 			count++
+
 			if d > depth {
 				depth = d
 			}

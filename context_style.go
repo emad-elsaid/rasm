@@ -16,11 +16,14 @@ func (ctx *Context) InheritResources(parent *Context) {
 	if parent == nil || parent == ctx {
 		return
 	}
+
 	if ctx.images == nil {
 		ctx.SetImageCache(parent.images)
 	}
+
 	if ctx.Theme == nil && parent.Theme != nil {
 		t := *parent.Theme
+
 		ctx.Theme = &t
 		ctx.style.palette = &t
 		ctx.style.text = parent.themeText()
@@ -85,9 +88,11 @@ func (ctx *Context) ThemeSnapshot() *Theme {
 	if ctx == nil {
 		return ActiveTheme()
 	}
+
 	if ctx.Theme != nil {
 		return ctx.Theme
 	}
+
 	if ctx.RD != nil {
 		if frame := ctx.RD.currentFrame(); frame != nil {
 			return frame.Theme

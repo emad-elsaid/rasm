@@ -21,11 +21,14 @@ func loadAssets() (mediaAssets, error) {
 		"pulse.gif":    func(b *bytes.Buffer) error { return encodeGIF(b) },
 	} {
 		var b bytes.Buffer
+
 		if err := enc(&b); err != nil {
 			return mediaAssets{}, err
 		}
+
 		files[name] = &fstest.MapFile{Data: b.Bytes()}
 	}
+
 	clip, err := videoclip.Files.ReadFile("sample.mp4")
 	if err != nil {
 		return mediaAssets{}, err

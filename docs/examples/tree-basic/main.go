@@ -15,6 +15,7 @@ func main() {
 
 		return
 	}
+
 	// #region tree-basic
 	root := tree.Item(
 		"Scene", tree.NodeOpts{Icon: icons.SceneData},

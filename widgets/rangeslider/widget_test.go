@@ -15,35 +15,47 @@ func TestRangeSlider_Drag(t *testing.T) {
 	t.Run("track click eases but a drag takes over immediately", func(t *testing.T) {
 		w := New("", .1, .9, Opt{})
 		s := coretest.New(w, 210, 40)
+
 		defer s.Close()
+
 		s.Motion(80, 30, 0)
+
 		start := s.Frame()
 		s.Press(80, 30, 0)
 		require.Greater(t, w.ScalarValue(), .3)
+
 		first := s.Frame()
 		s.Advance(60 * time.Millisecond)
+
 		middle := s.Frame()
+
 		const sample = 30*210 + 45
+
 		if anim.Available() {
 			require.Equal(t, start.Pixels()[sample], first.Pixels()[sample])
 			require.NotEqual(t, first.Pixels()[sample], middle.Pixels()[sample])
 		} else {
 			require.NotEqual(t, start.Pixels()[sample], first.Pixels()[sample])
 		}
+
 		s.Motion(20, 30, 0)
 		s.Release(20, 30, 0)
 		require.Less(t, w.ScalarValue(), .1)
+
 		end := s.Frame()
 		require.Equal(t, start.Pixels()[sample], end.Pixels()[sample])
 		require.False(t, s.Ctx.Animating())
 	})
 	t.Run("release completes the drag", func(t *testing.T) {
 		var changes [][2]float64
+
 		w := New("", .5, .5, Opt{
 			Step: .25, OnChange: func(a, b float64) { changes = append(changes, [2]float64{a, b}) },
 		})
 		s := coretest.New(w, 210, 40)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Press(105, 30, 0)
 		s.Motion(159, 30, 0)
@@ -55,6 +67,7 @@ func TestRangeSlider_Drag(t *testing.T) {
 	})
 	t.Run("clamp against peer and cancel", func(t *testing.T) {
 		var changes [][2]float64
+
 		w := New(
 			"Frames",
 			8,
@@ -62,7 +75,9 @@ func TestRangeSlider_Drag(t *testing.T) {
 			Opt{Max: 10, Step: 1, OnChange: func(a, b float64) { changes = append(changes, [2]float64{a, b}) }},
 		)
 		s := coretest.New(w, 210, 40)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Press(46, 30, 0)
 		s.Motion(107, 30, 0)
@@ -74,7 +89,9 @@ func TestRangeSlider_Drag(t *testing.T) {
 	t.Run("separate overlapping handles then switch by keyboard", func(t *testing.T) {
 		w := New("", .5, .5, Opt{Step: .25})
 		s := coretest.New(w, 210, 40)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Press(105, 30, 0)
 		s.Motion(159, 30, 0)
@@ -82,6 +99,7 @@ func TestRangeSlider_Drag(t *testing.T) {
 		require.Equal(t, .75, w.ScalarValue())
 		s.Key("", "space", 0)
 		s.Key("", "Left", 0)
+
 		lo, hi := w.Values()
 
 		require.Equal(t, .25, lo)

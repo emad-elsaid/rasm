@@ -36,6 +36,7 @@ type events struct {
 
 func (i *Inspector) eventsPage() rasm.Widget {
 	e := &i.events
+
 	e.changed = true
 	e.rows = list.New(nil, 0, list.Opt{Rows: 5, Fill: true, Events: true, OnChange: func(index int) {
 		if c := i.Panel.Ctx(); c != nil && c.Grab == nil && index >= 0 && index < len(e.shown) {
@@ -49,14 +50,18 @@ func (i *Inspector) eventsPage() rasm.Widget {
 		if button != 1 || !e.rows.Contains(e.rows.X+x, e.rows.Y+y) {
 			return
 		}
+
 		if index >= 0 && index < len(e.shown) && index == int(e.rows.Value) &&
 			index == e.rows.RowAt(e.rows.Ctx().PressY) {
 			i.reveal(e.shown[index].node.Value())
 		}
 	}})
+
 	e.info = label.New("", label.Opt{Muted: true})
+
 	filter := text.New("", "", text.Opt{Placeholder: "Filter events or targets", Live: true, OnChange: func(s string) {
 		e.filter = strings.ToLower(s)
+
 		i.updateEvents()
 	}})
 
@@ -66,6 +71,7 @@ func (i *Inspector) eventsPage() rasm.Widget {
 			toggle.New("Pause", false, toggle.Opt{Fixed: true, OnChange: func(on bool) { e.paused = on }}),
 			action("Clear", func() {
 				e.records = nil
+
 				i.updateEvents()
 			}),
 			filter,
@@ -74,6 +80,7 @@ func (i *Inspector) eventsPage() rasm.Widget {
 				false,
 				checkbox.Opt{Fixed: true, OnChange: func(on bool) {
 					e.selectedOnly = on
+
 					i.updateEvents()
 				}},
 			),
@@ -89,21 +96,27 @@ func (i *Inspector) updateEvents() {
 
 		return
 	}
+
 	e.changed = false
 	clear(e.shown)
+
 	e.shown = e.shown[:0]
+
 	var lines []string
 
 	for _, r := range slices.Backward(e.records) {
 		if e.selectedOnly && (i.Selected == nil || r.node.Value() != i.Selected) {
 			continue
 		}
+
 		if e.filter != "" && !strings.Contains(strings.ToLower(r.kind+" "+r.target), e.filter) {
 			continue
 		}
+
 		lines = append(lines, fmt.Sprintf("+%8.3f s       %s      →      %s", r.at.Seconds(), r.kind, r.target))
 		e.shown = append(e.shown, r)
 	}
+
 	setSelection(e.rows, lines, -1)
 	setLabel(
 		e.info,
@@ -126,6 +139,7 @@ func setSelection(l *list.List, rows []string, index int) {
 	if !slices.Equal(l.Items, rows) {
 		l.SetItems(rows)
 	}
+
 	if index < 0 {
 		l.ClearSelection()
 	} else {

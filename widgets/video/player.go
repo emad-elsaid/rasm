@@ -115,14 +115,17 @@ func (v *Player) Play() {
 	if v == nil {
 		return
 	}
+
 	if v.state == Ended {
 		v.seeking = true
 		v.seekT = 0
 		v.finished = false
 	}
+
 	if v.paused {
 		v.due = 0
 	}
+
 	v.paused = false
 	v.changed()
 }
@@ -132,6 +135,7 @@ func (v *Player) Pause() {
 	if v == nil {
 		return
 	}
+
 	v.paused = true
 	v.changed()
 }
@@ -141,9 +145,11 @@ func (v *Player) Seek(t time.Duration) {
 	if v == nil {
 		return
 	}
+
 	if v.duration > 0 {
 		t = min(t, v.duration)
 	}
+
 	v.seekT = max(0, t)
 	v.seeking = true
 	v.finished = false
@@ -155,6 +161,7 @@ func (v *Player) SetRate(rate float64) {
 	if v == nil || !(rate > 0) || math.IsInf(rate, 0) {
 		return
 	}
+
 	v.rate = rasm.ClampD(rate, 1.0/16.0, 16.0)
 }
 
@@ -163,12 +170,14 @@ func (v *Player) SetLoop(loop bool) {
 	if v == nil {
 		return
 	}
+
 	v.loop = loop
 	if loop && v.finished {
 		v.Seek(0)
 
 		return
 	}
+
 	v.changed()
 }
 
@@ -193,6 +202,7 @@ func (v *Player) Time() time.Duration {
 	if v == nil {
 		return 0
 	}
+
 	if v.seeking {
 		return v.seekT
 	}
@@ -223,6 +233,7 @@ func (v *Player) SetMuted(muted bool) {
 	if v == nil {
 		return
 	}
+
 	v.muted = muted
 	v.changed()
 }
@@ -249,6 +260,7 @@ func (v *Player) SetVolume(volume float64) {
 	if v == nil || math.IsNaN(volume) || math.IsInf(volume, 0) {
 		return
 	}
+
 	v.volume = float64(rasm.ClampF(float32(volume), 0, 1))
 }
 
@@ -279,36 +291,49 @@ func (v *Player) Texture(tex, maxW, maxH int) int {
 	if v == nil {
 		return 0
 	}
+
 	v.advance(rasm.Now())
 	v.prepare()
+
 	ib := v.image.Frame
 	if ib == nil {
 		return tex
 	}
+
 	w, h := ib.X, ib.Y
+
 	var plan imbuf.ImagePlan
+
 	if maxW > 0 && w > maxW || maxH > 0 && h > maxH {
 		var ok bool
+
 		plan, ok = imbuf.ImagePlanFor(imbuf.FitWithin(maxW, maxH), w, h, 1, false)
+
 		if !ok {
 			return tex
 		}
+
 		w, h = plan.FW, plan.FH
 	}
+
 	if tex != 0 && tex == v.texture && v.texKey == ib.Key {
 		if tw, th, ok := gpu.TextureSize(tex); ok && tw == w && th == h {
 			return tex
 		}
 	}
+
 	if w != ib.X || h != ib.Y {
 		ib = imbuf.Finish(ib, &plan)
 	}
+
 	if !ib.TextureUpdate(0, tex) {
 		if tex > 0 {
 			gpu.TextureFree(tex)
 		}
+
 		tex = ib.Texture(0)
 	}
+
 	v.texture, v.texKey = tex, v.image.Frame.Key
 
 	return tex
@@ -318,14 +343,17 @@ func (v *Player) changed() {
 	if v == nil || v.failed {
 		return
 	}
+
 	if !v.loaded || v.seeking {
 		v.step(true)
 	} else {
 		v.updateState()
 	}
+
 	if v.state != Playing || v.due == 0 {
 		v.image.Deadline = 0
 	}
+
 	v.image.Invalidate()
 }
 
@@ -333,6 +361,7 @@ func (v *Player) setState(state int) {
 	if v == nil || v.state == state {
 		return
 	}
+
 	v.state = state
 	if v.listener != nil {
 		v.listener(v, state, v.data)

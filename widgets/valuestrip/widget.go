@@ -14,6 +14,7 @@ type ValueStrip struct{ pickerpart.Part }
 // New connects the value strip to a picker.
 func New(picker pickerpart.Picker) *ValueStrip {
 	w := &ValueStrip{}
+
 	w.Picker = picker
 	rasm.InitBase(w)
 
@@ -36,6 +37,7 @@ func (n *ValueStrip) Drag(e *rasm.InputEvent) int {
 	if p == nil {
 		return 0
 	}
+
 	hsv := p.HSV()
 	v := 1 - float32(e.Y-n.Y)/float32(max(1, n.H))
 	p.SetHSV(hsv[0], hsv[1], v)
@@ -49,6 +51,7 @@ func (n *ValueStrip) Draw(rd *rasm.Renderer) {
 	if p == nil {
 		return
 	}
+
 	hsv := p.HSV()
 	top := pickerpart.HSVRGBA(hsv[0], hsv[1])
 	black := [4]float32{0, 0, 0, 1}

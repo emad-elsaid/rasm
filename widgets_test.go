@@ -17,6 +17,7 @@ import (
 
 func renderRig(t *testing.T) (*rasm.Context, *gpu.Raster, *rasm.Base) {
 	t.Helper()
+
 	r := gpu.NewRaster(200, 100)
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := rasm.NewContext(root)
@@ -34,6 +35,7 @@ func TestContext_Configure(t *testing.T) {
 	require.True(t, ctx.Configure(240, 120))
 	require.Equal(t, 240, ctx.WinW)
 	require.True(t, root.W >= 240 || ctx.LayoutDirty)
+
 	_ = r
 }
 
@@ -54,5 +56,6 @@ func TestIsHorizontalStack(t *testing.T) {
 			require.Equal(t, tc.want, rasm.IsHorizontalStack(tc.widget))
 		})
 	}
+
 	require.False(t, rasm.IsHorizontalStack(nil))
 }

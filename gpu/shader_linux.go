@@ -117,6 +117,7 @@ func openShaderDriver() (shaderDriver, error) {
 		stopped:  make(chan struct{}),
 	}
 	go d.run()
+
 	if err := <-d.results; err != nil {
 		return nil, err
 	}
@@ -127,9 +128,11 @@ func openShaderDriver() (shaderDriver, error) {
 func (d *shaderDriverLinux) draw(dst []byte, w, h int, source string, uniforms Uniforms) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+
 	if d.closed {
 		return errors.New("shader driver is closed")
 	}
+
 	d.requests <- shaderRequest{dst: dst, width: w, height: h, source: source, uniforms: uniforms}
 
 	return <-d.results
@@ -138,9 +141,11 @@ func (d *shaderDriverLinux) draw(dst []byte, w, h int, source string, uniforms U
 func (d *shaderDriverLinux) close() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+
 	if d.closed {
 		return
 	}
+
 	d.closed = true
 	close(d.requests)
 	<-d.stopped
@@ -148,35 +153,47 @@ func (d *shaderDriverLinux) close() {
 
 func (d *shaderDriverLinux) run() {
 	defer close(d.stopped)
+
 	runtime.LockOSThread()
+
 	defer runtime.UnlockOSThread()
 
 	ctx, err := newShaderGL()
 	d.results <- err
+
 	if err != nil {
 		return
 	}
+
 	defer ctx.cleanup()
 
 	for req := range d.requests {
 		if req.width <= 0 || req.height <= 0 || len(req.dst) != req.width*req.height*4 {
 			d.results <- fmt.Errorf("invalid shader output dimensions")
+
 			continue
 		}
+
 		p := ctx.programs[req.source]
 		if p == nil {
 			p = makeShaderProgram(&ctx.gl, req.source)
 			ctx.programs[req.source] = p
 		}
+
 		if p.err != nil {
 			d.results <- p.err
+
 			continue
 		}
+
 		if err := ctx.resize(req.width, req.height); err != nil {
 			d.results <- err
+
 			continue
 		}
+
 		ctx.draw(req, p)
+
 		d.results <- nil
 	}
 }
@@ -185,6 +202,7 @@ func (c *shaderContext) draw(req shaderRequest, p *shaderProgram) {
 	gl := &c.gl
 	gl.viewport(0, 0, int32(req.width), int32(req.height))
 	gl.useProgram(p.id)
+
 	resolution := uniformLocation(gl, p, "uResolution")
 	if resolution >= 0 {
 		gl.uniform2f(resolution, float32(req.width), float32(req.height))
@@ -204,10 +222,13 @@ func (c *shaderContext) draw(req shaderRequest, p *shaderProgram) {
 			}
 		}
 	}
+
 	gl.drawArrays(shaderGLTriangles, 0, 3)
+
 	if len(c.bottomUp) != len(req.dst) {
 		c.bottomUp = make([]byte, len(req.dst))
 	}
+
 	gl.readPixels(0, 0, int32(req.width), int32(req.height), shaderGLRGBA, shaderGLUnsignedByte, c.bottomUp)
 
 	rowBytes := req.width * 4
@@ -220,7 +241,9 @@ func uniformLocation(gl *shaderGL, p *shaderProgram, name string) int32 {
 	if loc, ok := p.uniforms[name]; ok {
 		return loc
 	}
+
 	loc := gl.getUniform(p.id, name)
+
 	p.uniforms[name] = loc
 
 	return loc
@@ -229,29 +252,37 @@ func uniformLocation(gl *shaderGL, p *shaderProgram, name string) int32 {
 func makeShaderProgram(gl *shaderGL, fragmentSource string) *shaderProgram {
 	p := &shaderProgram{uniforms: make(map[string]int32)}
 	vertex, log := compileShader(gl, shaderGLVertex, shaderVertex)
+
 	if vertex == 0 {
 		p.err = fmt.Errorf("compile vertex shader: %s", log)
 
 		return p
 	}
+
 	fragment, log := compileShader(gl, shaderGLFragment, fragmentSource)
 	if fragment == 0 {
 		p.err = fmt.Errorf("compile fragment shader: %s", log)
+
 		gl.deleteShader(vertex)
 
 		return p
 	}
+
 	p.id = gl.createProgram()
 	gl.attachShader(p.id, vertex)
 	gl.attachShader(p.id, fragment)
 	gl.linkProgram(p.id)
 	gl.deleteShader(vertex)
 	gl.deleteShader(fragment)
+
 	var linked int32
+
 	gl.getProgramiv(p.id, shaderGLLinkStatus, &linked)
+
 	if linked == 0 {
 		p.err = fmt.Errorf("link shader program: %s", shaderProgramLog(gl, p.id))
 		gl.deleteProgram(p.id)
+
 		p.id = 0
 	}
 
@@ -260,12 +291,16 @@ func makeShaderProgram(gl *shaderGL, fragmentSource string) *shaderProgram {
 
 func compileShader(gl *shaderGL, kind uint32, source string) (uint32, string) {
 	shader := gl.createShader(kind)
+
 	text := append([]byte(source), 0)
 	gl.shaderSource(shader, 1, []uintptr{uintptr(unsafe.Pointer(&text[0]))}, 0)
 	gl.compileShader(shader)
+
 	var compiled int32
+
 	gl.getShaderiv(shader, shaderGLCompileStatus, &compiled)
 	runtime.KeepAlive(text)
+
 	if compiled == 0 {
 		log := shaderShaderLog(gl, shader)
 		gl.deleteShader(shader)
@@ -278,10 +313,13 @@ func compileShader(gl *shaderGL, kind uint32, source string) (uint32, string) {
 
 func shaderShaderLog(gl *shaderGL, shader uint32) string {
 	var length int32
+
 	gl.getShaderiv(shader, shaderGLInfoLogLength, &length)
+
 	if length < 1 {
 		return "no compiler diagnostic"
 	}
+
 	log := make([]byte, length)
 	gl.getShaderLog(shader, length, nil, log)
 
@@ -290,10 +328,13 @@ func shaderShaderLog(gl *shaderGL, shader uint32) string {
 
 func shaderProgramLog(gl *shaderGL, program uint32) string {
 	var length int32
+
 	gl.getProgramiv(program, shaderGLInfoLogLength, &length)
+
 	if length < 1 {
 		return "no linker diagnostic"
 	}
+
 	log := make([]byte, length)
 	gl.getProgramLog(program, length, nil, log)
 
@@ -319,6 +360,7 @@ func newShaderGL() (*shaderContext, error) {
 
 		return nil, err
 	}
+
 	c.programs = make(map[string]*shaderProgram)
 	c.width, c.height = 1, 1
 	c.bottomUp = make([]byte, 4)
@@ -330,6 +372,7 @@ func (c *shaderContext) resize(w, h int) error {
 	if w == c.width && h == c.height {
 		return nil
 	}
+
 	next := c.e.createPbuf(
 		c.display,
 		c.config,
@@ -342,6 +385,7 @@ func (c *shaderContext) resize(w, h int) error {
 
 		return fmt.Errorf("%w: resize GLES3 pbuffer to %dx%d", ErrShaderUnavailable, w, h)
 	}
+
 	_ = c.e.destroySurf(c.display, c.surface)
 	c.surface = next
 	c.width, c.height = w, h
@@ -351,6 +395,7 @@ func (c *shaderContext) resize(w, h int) error {
 
 func (c *shaderContext) init() error {
 	var err error
+
 	c.eglLib, err = purego.Dlopen("libEGL.so.1", purego.RTLD_NOW)
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrShaderUnavailable, err)
@@ -362,12 +407,16 @@ func (c *shaderContext) init() error {
 
 	if ptr := c.e.getProc("eglGetPlatformDisplayEXT"); ptr != 0 {
 		var getPlatform func(uint32, uintptr, uintptr) uintptr
+
 		purego.RegisterFunc(&getPlatform, ptr)
+
 		c.display = getPlatform(shaderEGLSurfaceless, 0, 0)
 	}
+
 	if c.display == 0 {
 		c.display = c.e.getDisplay(0)
 	}
+
 	if c.display == 0 {
 		return fmt.Errorf("%w: initialize surfaceless EGL", ErrShaderUnavailable)
 	}
@@ -375,6 +424,7 @@ func (c *shaderContext) init() error {
 	if err = shaderAcquireDisplay(c.e, c.display); err != nil {
 		return fmt.Errorf("%w: %v", ErrShaderUnavailable, err)
 	}
+
 	c.acquired = true
 	if c.e.bindAPI(shaderEGLOpenGLESAPI) == 0 {
 		return fmt.Errorf("%w: bind GLES API", ErrShaderUnavailable)
@@ -392,6 +442,7 @@ func (c *shaderContext) init() error {
 	if err = c.gl.bind(c.glLib, c.e); err != nil {
 		return err
 	}
+
 	c.gl.genVertexArrays(1, &c.vao)
 	c.gl.bindVertexArray(c.vao)
 	c.gl.pixelStorei(shaderGLPackAlignment, 1)
@@ -401,17 +452,22 @@ func (c *shaderContext) init() error {
 
 func (c *shaderContext) createSurface() error {
 	configs := make([]uintptr, 1)
+
 	var count int32
+
 	attrs := []int32{
 		shaderEGLSurfaceType, shaderEGLPbuffer, shaderEGLRenderableType, shaderEGLOpenGLES | shaderEGLES3,
 		shaderEGLRedSize, 8, shaderEGLGreenSize, 8, shaderEGLBlueSize, 8, shaderEGLAlphaSize, 8, shaderEGLEmpty,
 	}
+
 	if c.e.choose(c.display, attrs, configs, 1, &count) == 0 || count == 0 {
 		return fmt.Errorf("%w: choose GLES3 EGL config", ErrShaderUnavailable)
 	}
+
 	c.config = configs[0]
 	c.context = c.e.createCtx(c.display, c.config, 0, []int32{shaderEGLContextVersion, 3, shaderEGLEmpty})
 	c.surface = c.e.createPbuf(c.display, c.config, []int32{shaderEGLWidth, 1, shaderEGLHeight, 1, shaderEGLEmpty})
+
 	if c.context == 0 || c.surface == 0 || c.e.makeCurrent(c.display, c.surface, c.surface, c.context) == 0 {
 		return fmt.Errorf("%w: create GLES3 EGL context", ErrShaderUnavailable)
 	}
@@ -426,24 +482,31 @@ func (c *shaderContext) cleanup() {
 				c.gl.deleteProgram(p.id)
 			}
 		}
+
 		c.gl.deleteVAO(1, &c.vao)
 	}
+
 	if c.display != 0 {
 		if c.context != 0 {
 			_ = c.e.makeCurrent(c.display, 0, 0, 0)
 			_ = c.e.destroyCtx(c.display, c.context)
 		}
+
 		if c.surface != 0 {
 			_ = c.e.destroySurf(c.display, c.surface)
 		}
+
 		if c.acquired {
 			shaderReleaseDisplay(c.e, c.display)
 		}
+
 		_ = c.e.release()
 	}
+
 	if c.glLib != 0 {
 		_ = purego.Dlclose(c.glLib)
 	}
+
 	if c.eglLib != 0 {
 		_ = purego.Dlclose(c.eglLib)
 	}
@@ -455,6 +518,7 @@ func (e *shaderEGL) bind(eglLib uintptr) error {
 		if bindErr != nil {
 			return bindErr
 		}
+
 		purego.RegisterFunc(dst, ptr)
 
 		return nil
@@ -490,9 +554,11 @@ func (gl *shaderGL) bind(glLib uintptr, e shaderEGL) error {
 		if lookupErr != nil {
 			ptr = e.getProc(name)
 		}
+
 		if ptr == 0 {
 			return fmt.Errorf("missing %s", name)
 		}
+
 		purego.RegisterFunc(dst, ptr)
 
 		return nil
@@ -536,12 +602,15 @@ func (gl *shaderGL) bind(glLib uintptr, e shaderEGL) error {
 func shaderAcquireDisplay(e shaderEGL, display uintptr) error {
 	shaderDisplays.Lock()
 	defer shaderDisplays.Unlock()
+
 	if shaderDisplays.refs[display] == 0 {
 		var major, minor int32
+
 		if e.initialize(display, &major, &minor) == 0 {
 			return errors.New("eglInitialize failed")
 		}
 	}
+
 	shaderDisplays.refs[display]++
 
 	return nil
@@ -550,11 +619,14 @@ func shaderAcquireDisplay(e shaderEGL, display uintptr) error {
 func shaderReleaseDisplay(e shaderEGL, display uintptr) {
 	shaderDisplays.Lock()
 	defer shaderDisplays.Unlock()
+
 	if shaderDisplays.refs[display] <= 1 {
 		delete(shaderDisplays.refs, display)
+
 		_ = e.terminate(display)
 
 		return
 	}
+
 	shaderDisplays.refs[display]--
 }

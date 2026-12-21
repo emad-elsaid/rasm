@@ -17,6 +17,7 @@ type HSVCircle struct{ pickerpart.Part }
 // New connects the wheel to a picker.
 func New(picker pickerpart.Picker) *HSVCircle {
 	w := &HSVCircle{}
+
 	w.Picker = picker
 	rasm.InitBase(w)
 
@@ -39,6 +40,7 @@ func (n *HSVCircle) Drag(e *rasm.InputEvent) int {
 	if p == nil {
 		return 0
 	}
+
 	hsv := p.HSV()
 	// Hue starts at the bottom; screen Y runs downward.
 	cx, cy, r := circleGeom(n)
@@ -57,10 +59,12 @@ func (n *HSVCircle) Draw(rd *rasm.Renderer) {
 	if p == nil {
 		return
 	}
+
 	hsv := p.HSV()
 	cx, cy, r := circleGeom(n)
 	rd.R.HSVCircle(cx, cy, r, hsv[2])
 	rd.R.Ellipse(cx, cy, r, r, 1, rasm.RGBA(rd.Theme.Regular.Outline))
+
 	dx, dy := colorfield.Offset(hsv[0], rasm.ClampF(hsv[1], 0, 1)*r)
 	n.DrawCursor(rd, cx+dx, cy+dy)
 }

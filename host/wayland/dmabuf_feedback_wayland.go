@@ -49,6 +49,7 @@ func eventArray(data []byte) []byte {
 	if len(data) < 4 {
 		return nil
 	}
+
 	n := int(wl.Uint32(data))
 	if n > len(data)-4 {
 		return nil
@@ -74,14 +75,18 @@ func readDmabufTable(fd int, size uint32) []dmabufTableEntry {
 	if size == 0 || size%16 != 0 || size > dmabufMaxTable {
 		return nil
 	}
+
 	var st unix.Stat_t
+
 	if unix.Fstat(fd, &st) != nil || st.Size < int64(size) {
 		return nil
 	}
+
 	m, err := unix.Mmap(fd, 0, int(size), unix.PROT_READ, unix.MAP_PRIVATE)
 	if err != nil {
 		return nil
 	}
+
 	defer func() { _ = unix.Munmap(m) }()
 
 	t := make([]dmabufTableEntry, size/16)
@@ -104,6 +109,7 @@ func (f *dmabufFeedback) Dispatch(opcode uint32, fd int, data []byte) {
 			}
 		}()
 	}
+
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
@@ -115,6 +121,7 @@ func (f *dmabufFeedback) Dispatch(opcode uint32, fd int, data []byte) {
 		if fd >= 0 && len(data) >= 4 {
 			f.table = readDmabufTable(fd, wl.Uint32(data))
 		}
+
 	case 2: // main_device(array)
 		f.pMain = devT(eventArray(data))
 	case 3: // tranche_done
@@ -127,9 +134,11 @@ func (f *dmabufFeedback) Dispatch(opcode uint32, fd int, data []byte) {
 		for i := 0; i+2 <= len(a); i += 2 {
 			if idx := int(binary.NativeEndian.Uint16(a[i:])); idx < len(f.table) {
 				e := f.table[idx]
+
 				f.pending.Formats = addDmabufFormat(f.pending.Formats, e.Fourcc, e.Modifier)
 			}
 		}
+
 	case 6: // tranche_flags(flags)
 		if len(data) >= 4 {
 			f.pending.Flags = wl.Uint32(data)
@@ -142,9 +151,11 @@ func (f *dmabufFeedback) takeFD(fd int) int {
 	if f.h == nil {
 		return fd
 	}
+
 	if fd < 0 {
 		fd = f.h.pendingFD
 	}
+
 	f.h.pendingFD = -1
 
 	return fd
@@ -154,6 +165,7 @@ func (f *dmabufFeedback) takeFD(fd int) int {
 func (f *dmabufFeedback) formats() ([]dmabufFormat, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+
 	var out []dmabufFormat
 
 	for _, t := range f.tranches {

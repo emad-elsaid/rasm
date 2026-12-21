@@ -47,6 +47,7 @@ func (c *textCache[K, V]) get(key K) (V, bool) {
 func (c *textCache[K, V]) lookup(key K) (V, bool) {
 	cacheMu.RLock()
 	defer cacheMu.RUnlock()
+
 	if el := c.items[key]; el != nil {
 		entry := el.Value.(*textEntry[K, V])
 		entry.mark()
@@ -54,6 +55,7 @@ func (c *textCache[K, V]) lookup(key K) (V, bool) {
 
 		return entry.value, true
 	}
+
 	var zero V
 
 	return zero, false
@@ -69,6 +71,7 @@ func (c *textCache[K, V]) peekLocked(key K) V {
 	if el := c.items[key]; el != nil {
 		return el.Value.(*textEntry[K, V]).value
 	}
+
 	var zero V
 
 	return zero
@@ -78,19 +81,23 @@ func (c *textCache[K, V]) peekLocked(key K) V {
 func chargeText[K, V comparable](c *textCache[K, V], key K, value V, bytes int64) {
 	cacheMu.Lock()
 	defer cacheMu.Unlock()
+
 	el := c.items[key]
 	if el == nil {
 		return
 	}
+
 	entry := el.Value.(*textEntry[K, V])
 	if entry.value != value {
 		return
 	}
+
 	if bytes > c.budget-entry.cost {
 		c.remove(el)
 
 		return
 	}
+
 	entry.cost += bytes
 	c.used += bytes
 	c.trim()
@@ -109,6 +116,7 @@ func (c *textCache[K, V]) put(key K, value V, cost int64) V {
 func (c *textCache[K, V]) putCurrent(key K, value V, cost int64, generation uint64) V {
 	cacheMu.Lock()
 	defer cacheMu.Unlock()
+
 	if generation != gTextGen.Load() {
 		return value
 	}
@@ -125,12 +133,16 @@ func (c *textCache[K, V]) putLocked(key K, value V, cost int64) (result V, evict
 
 		return entry.value, false
 	}
+
 	cost += 128
 	if cost <= c.budget && cacheableText(value) {
 		entry := &textEntry[K, V]{key: key, value: value, cost: cost}
+
 		c.items[key] = c.order.PushFront(entry)
 		c.front.Store(entry)
+
 		c.used += cost
+
 		evicted = c.used > c.budget
 		c.trim()
 	}
@@ -151,6 +163,7 @@ func (c *textCache[K, V]) remove(el *list.Element) {
 	if c.front.Load() == entry {
 		c.front.Store(nil)
 	}
+
 	c.used -= entry.cost
 	delete(c.items, entry.key)
 }
@@ -171,17 +184,21 @@ func (c *textCache[K, V]) trim() {
 		el := c.order.Back()
 		if scans > 0 && el.Value.(*textEntry[K, V]).recent.Swap(false) {
 			c.order.MoveToFront(el)
+
 			scans--
 
 			continue
 		}
+
 		c.remove(el)
 	}
 }
 
 func (c *textCache[K, V]) reset() {
 	c.front.Store(nil)
+
 	c.items = make(map[K]*list.Element)
 	c.order.Init()
+
 	c.used = 0
 }

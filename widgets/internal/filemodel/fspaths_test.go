@@ -18,6 +18,7 @@ func nativePath(path string) string {
 func TestPathJoin(t *testing.T) {
 	root, a, ab := nativePath("/"), nativePath("/a"), nativePath("/a/b")
 	aDir := nativePath("/a/")
+
 	t.Run("join", func(t *testing.T) {
 		require.Equal(t, ab, filemodel.PathJoin(a, "b"))
 		require.Equal(t, ab, filemodel.PathJoin(aDir, "b"))
@@ -39,6 +40,7 @@ func TestPathJoin(t *testing.T) {
 			require.True(t, ok, c[0])
 			require.Equal(t, c[1], got, c[0])
 		}
+
 		_, ok := filemodel.PathParent(root)
 		require.False(t, ok)
 	})

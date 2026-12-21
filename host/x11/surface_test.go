@@ -34,6 +34,7 @@ func TestWindow_Present(t *testing.T) {
 		if os.Getenv("DISPLAY") == "" || !Supported() {
 			t.Fatal("no X11 display")
 		}
+
 		t.Setenv("RASM_UI_SCALE", "1")
 		t.Setenv(gpuEnv, "gl")
 		rasm.SetAnimations(false)
@@ -41,7 +42,9 @@ func TestWindow_Present(t *testing.T) {
 		win, err := NewWindow("Rasm GL present", rasm.NewContext(liveScene()), 96, 96)
 		require.NoError(t, err)
 		require.NotNil(t, win)
+
 		defer win.Free()
+
 		win.Show()
 		waitViewable(t, win)
 
@@ -50,6 +53,7 @@ func TestWindow_Present(t *testing.T) {
 		require.True(t, win.GPU())
 		require.True(t, win.raster.SinkAttached())
 		win.mu.Lock()
+
 		back := win.glBack
 		win.mu.Unlock()
 		require.True(t, back.SurfaceAttached())
@@ -75,6 +79,7 @@ func TestWindow_Present(t *testing.T) {
 		require.False(t, win.raster.SinkAttached())
 
 		require.NoError(t, win.RenderNow())
+
 		ww, hh := win.GetSize()
 
 		captured := captureWindow(t, win, ww, hh)
@@ -92,6 +97,7 @@ func TestWindow_Present(t *testing.T) {
 		if os.Getenv("DISPLAY") == "" || !Supported() {
 			t.Fatal("no X11 display")
 		}
+
 		t.Setenv("RASM_UI_SCALE", "1")
 		t.Setenv(gpuEnv, "vulkan")
 		rasm.SetAnimations(false)
@@ -99,7 +105,9 @@ func TestWindow_Present(t *testing.T) {
 		win, err := NewWindow("Rasm Vulkan present", rasm.NewContext(liveScene()), 96, 96)
 		require.NoError(t, err)
 		require.NotNil(t, win)
+
 		defer win.Free()
+
 		win.Show()
 		waitViewable(t, win)
 
@@ -108,12 +116,14 @@ func TestWindow_Present(t *testing.T) {
 		require.True(t, win.GPU())
 		require.True(t, win.raster.SinkAttached())
 		win.mu.Lock()
+
 		back := win.vkBack
 		win.mu.Unlock()
 		require.NotNil(t, back)
 		require.True(t, back.SurfaceAttached())
 
 		compareVK(t, win, back, "first frame")
+
 		accepted := win.SetVSync(false)
 		require.Equal(t, !accepted, win.VSync())
 		require.NoError(t, win.RenderNow())
@@ -133,6 +143,7 @@ func TestWindow_Present(t *testing.T) {
 		require.False(t, win.raster.SinkAttached())
 
 		require.NoError(t, win.RenderNow())
+
 		ww, hh := win.GetSize()
 
 		captured := captureWindow(t, win, ww, hh)
@@ -149,17 +160,21 @@ func TestWindow_Present(t *testing.T) {
 // serveTestSelection owns CLIPBOARD on its own connection and answers requests.
 func serveTestSelection(t *testing.T, text string, none bool) (*xgb.Conn, xproto.Window) {
 	t.Helper()
+
 	conn, err := xgb.NewConn()
 	require.NoError(t, err)
 	t.Cleanup(func() { conn.Close() })
+
 	screen := xproto.Setup(conn).DefaultScreen(conn)
 	xid, err := xproto.NewWindowId(conn)
 	require.NoError(t, err)
 	xproto.CreateWindow(conn, 0, xid, screen.Root, 0, 0, 1, 1, 0,
 		xproto.WindowClassInputOutput, 0, 0, nil)
+
 	clipboard, err := internAtom(conn, "CLIPBOARD")
 
 	require.NoError(t, err)
+
 	utf8, err := internAtom(conn, "UTF8_STRING")
 	require.NoError(t, err)
 	xproto.SetSelectionOwner(conn, xid, clipboard, xproto.TimeCurrentTime)
@@ -171,10 +186,12 @@ func serveTestSelection(t *testing.T, text string, none bool) (*xgb.Conn, xproto
 			if ev == nil || err != nil {
 				return
 			}
+
 			rq, ok := ev.(xproto.SelectionRequestEvent)
 			if !ok {
 				continue
 			}
+
 			notify := xproto.SelectionNotifyEvent{
 				Time: rq.Time, Requestor: rq.Requestor, Selection: rq.Selection,
 				Target: rq.Target, Property: rq.Property,
@@ -189,6 +206,7 @@ func serveTestSelection(t *testing.T, text string, none bool) (*xgb.Conn, xproto
 			} else {
 				notify.Property = xproto.AtomNone
 			}
+
 			xproto.SendEvent(conn, false, rq.Requestor, 0, string(notify.Bytes()))
 			conn.Sync()
 		}
@@ -202,13 +220,16 @@ func TestWindow_ClipGet(t *testing.T) {
 		owner := newCursorWindow(t)
 		defer owner.ctx.Free()
 		defer owner.Free()
+
 		reader := newCursorWindow(t)
+
 		defer reader.ctx.Free()
 		defer reader.Free()
 
 		want := strings.Repeat("界", 400000)
 		owner.ClipSet(want)
 		owner.sync()
+
 		got, ok := reader.ClipGet()
 		require.True(t, ok)
 		require.Equal(t, len(want), len(got))
@@ -219,17 +240,22 @@ func TestWindow_ClipGet(t *testing.T) {
 		if os.Getenv("DISPLAY") == "" || !Supported() {
 			t.Fatal("no X11 display")
 		}
+
 		t.Setenv("RASM_UI_SCALE", "1")
+
 		ctx := rasm.NewContext(column.New(column.Opt{}))
 		ctx.ClipboardSet("") // another test's fallback must not satisfy the read
+
 		win, err := NewWindow("clip test", ctx, 64, 64)
 		require.NoError(t, err)
 		require.NotNil(t, win)
+
 		defer win.Free()
 
 		hconn, hxid := serveTestSelection(t, "from outside", false)
 		// Reclaim the selection and retry if another client takes it during the 300 ms wait.
 		var got string
+
 		deadline := time.Now().Add(2 * time.Second)
 
 		for {
@@ -237,18 +263,24 @@ func TestWindow_ClipGet(t *testing.T) {
 				xproto.SetSelectionOwner(hconn, hxid, win.atoms.clipboard, xproto.TimeCurrentTime)
 				hconn.Sync()
 			}
+
 			if got = ctx.ClipboardGet(); got == "from outside" {
 				break
 			}
+
 			if time.Now().After(deadline) {
 				break
 			}
+
 			time.Sleep(10 * time.Millisecond)
 		}
+
 		require.Equal(t, "from outside", got)
 
 		defer hostutil.SetClipboardBudget(hostutil.ClipboardBudget())
+
 		hostutil.SetClipboardBudget(3)
+
 		text, ok := win.ClipGet()
 		require.False(t, ok)
 		require.Empty(t, text)
@@ -261,14 +293,18 @@ func TestWindow_ClipGet(t *testing.T) {
 		if os.Getenv("DISPLAY") == "" || !Supported() {
 			t.Fatal("no X11 display")
 		}
+
 		t.Setenv("RASM_UI_SCALE", "1")
+
 		ctx := rasm.NewContext(column.New(column.Opt{}))
 		win, err := NewWindow("clip none test", ctx, 64, 64)
 		require.NoError(t, err)
 		require.NotNil(t, win)
+
 		defer win.Free()
 
 		serveTestSelection(t, "", true)
+
 		start := time.Now()
 		text, ok := win.readClipboard()
 		require.False(t, ok)
@@ -282,9 +318,12 @@ func TestWindow_PutImage(t *testing.T) {
 	w := newCursorWindow(t)
 	defer w.ctx.Free()
 	defer w.Free()
+
 	w.Show()
 	waitViewable(t, w)
+
 	setup := *w.setup
+
 	setup.MaximumRequestLength = 6 + 7
 	w.setup = &setup
 	require.Equal(t, 28, w.requestBytes())
@@ -293,7 +332,9 @@ func TestWindow_PutImage(t *testing.T) {
 	for i := range pixels {
 		pixels[i] = uint32(i + 1)
 	}
+
 	w.putImage(pixels, 16, 8, w.xid, w.gc, 24, [4]int{2, 1, 13, 6})
+
 	reply, err := xproto.GetImage(w.conn, xproto.ImageFormatZPixmap, xproto.Drawable(w.xid),
 		2, 1, 13, 6, 0xffffff).Reply()
 	require.NoError(t, err)
@@ -308,12 +349,16 @@ func TestWindow_Data(t *testing.T) {
 	if os.Getenv("DISPLAY") == "" || !Supported() {
 		t.Fatal("no X11 display")
 	}
+
 	t.Setenv("RASM_UI_SCALE", "1")
+
 	ctx := rasm.NewContext(column.New(column.Opt{}))
 	win, err := NewWindow("host data", ctx, 32, 32)
 	require.NoError(t, err)
 	require.NotNil(t, win)
+
 	defer win.Free()
+
 	require.Same(t, win, ctx.HostData().(*Window), "BK_window_new installs the window as host data")
 }
 
@@ -321,7 +366,9 @@ func TestWindow_Pump(t *testing.T) {
 	if os.Getenv("DISPLAY") == "" || !Supported() {
 		t.Fatal("no X11 display")
 	}
+
 	t.Setenv("RASM_UI_SCALE", "1")
+
 	a, err := NewWindow("pump a", rasm.NewContext(column.New(column.Opt{})), 32, 32)
 	require.NoError(t, err)
 
@@ -329,6 +376,7 @@ func TestWindow_Pump(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, a)
 	require.NotNil(t, b)
+
 	defer a.Free()
 	defer b.Free()
 
@@ -341,16 +389,21 @@ func TestWindow_RenderNow(t *testing.T) {
 	if os.Getenv("DISPLAY") == "" || !Supported() {
 		t.Fatal("no X11 display")
 	}
+
 	t.Setenv("RASM_UI_SCALE", "1")
+
 	root := column.New(column.Opt{}).BaseWidget()
 	child := button.New("", button.Opt{})
+
 	child.Text = "A"
 	root.Add(child)
+
 	ctx := rasm.NewContext(root)
 
 	win, err := NewWindow("present test", ctx, 64, 64)
 	require.NoError(t, err)
 	require.NotNil(t, win)
+
 	defer win.Free()
 
 	win.Show()
@@ -378,6 +431,7 @@ func TestWindow_RenderNow(t *testing.T) {
 
 func captureWindow(t *testing.T, win *Window, width, height int) []uint32 {
 	t.Helper()
+
 	reply, err := xproto.GetImage(win.conn, xproto.ImageFormatZPixmap, xproto.Drawable(win.xid),
 		0, 0, uint16(width), uint16(height), ^uint32(0)).Reply()
 	require.NoError(t, err)
@@ -395,13 +449,17 @@ func captureWindow(t *testing.T, win *Window, width, height int) []uint32 {
 func TestWindow_WatchOutputs(t *testing.T) {
 	events, failures := len(xgb.NewEventFuncs), len(xgb.NewErrorFuncs)
 	w := newCursorWindow(t)
+
 	defer w.ctx.Free()
 	defer w.Free()
+
 	require.Len(t, xgb.NewEventFuncs, events)
 	require.Len(t, xgb.NewErrorFuncs, failures)
+
 	if !w.nextOutputCheck.IsZero() {
 		_, err := randr.GetCrtcInfo(w.conn, 0, 0).Reply()
 		require.Error(t, err, "a disappearing CRTC still completes its request")
+
 		w.nextOutputCheck = time.Now().Add(-time.Second)
 		require.NoError(t, w.RenderNow())
 		require.True(t, w.nextOutputCheck.After(time.Now()))
@@ -412,18 +470,24 @@ func TestWindow_SendSelection(t *testing.T) {
 	owner := newCursorWindow(t)
 	defer owner.ctx.Free()
 	defer owner.Free()
+
 	reader := newCursorWindow(t)
+
 	defer reader.ctx.Free()
 	defer reader.Free()
+
 	rq := &xproto.SelectionRequestEvent{
 		Requestor: reader.xid, Property: reader.atoms.rasmSel, Target: reader.atoms.utf8,
 	}
+
 	owner.ClipSet(strings.Repeat("a", owner.requestBytes()+1))
 	require.True(t, owner.sendSelection(rq))
 	owner.ClipSet("replacement")
 	require.False(t, owner.sendSelection(rq))
+
 	rq.Target = reader.atoms.targets
 	require.False(t, owner.sendSelection(rq))
+
 	rq.Property = reader.atoms.targets
 	require.True(t, owner.sendSelection(rq))
 }
@@ -432,18 +496,22 @@ func TestWindow_SendSelection(t *testing.T) {
 func liveScene() *rasm.Base {
 	root := column.New(column.Opt{}).BaseWidget()
 	panel := panel.New("", panel.Opt{})
+
 	panel.Text = "GL live"
+
 	body := panel.Body
 
 	for range 3 {
 		row := roww.New(roww.Opt{}).BaseWidget()
 		m := progress.New(0, progress.Opt{})
+
 		m.Factor = 0.7
 		m.Text = "70%"
 		m.Weight = 0
 		row.Add(m)
 		body.Add(row)
 	}
+
 	root.Add(panel)
 
 	return root
@@ -458,6 +526,7 @@ func compareNonEdge(got, want []uint32, w int) (count, worst int) {
 			if edgePixel(got, x, y, w, h) || edgePixel(want, x, y, w, h) {
 				continue
 			}
+
 			i := y*w + x
 			count++
 
@@ -466,6 +535,7 @@ func compareNonEdge(got, want []uint32, w int) (count, worst int) {
 					if d < 0 {
 						d = -d
 					}
+
 					worst = d
 				}
 			}
@@ -482,6 +552,7 @@ func frameDiff(got, want []uint32) (mean float64, bad int) {
 	if n == 0 {
 		return 0, 0
 	}
+
 	var sum int64
 
 	for i := range n {
@@ -492,9 +563,12 @@ func frameDiff(got, want []uint32) (mean float64, bad int) {
 			if d < 0 {
 				d = -d
 			}
+
 			sum += int64(d)
+
 			worst = max(worst, d)
 		}
+
 		if worst > 24 {
 			bad++
 		}
@@ -539,28 +613,36 @@ func edgePixel(px []uint32, x, y, w, h int) bool {
 
 func compareGL(t *testing.T, win *Window, back *gl.Backend, what string) {
 	t.Helper()
+
 	ww, hh := win.GetSize()
 	ref := gpu.NewRaster(ww, hh)
 	_, err := rasm.NewContext(liveScene()).Render(ref, ww, hh, true)
 	require.NoError(t, err)
 
 	// the surface follows the resize asynchronously: poll briefly
-	var got []uint32
-	var count, worst int
+	var (
+		got          []uint32
+		count, worst int
+	)
+
 	deadline := time.Now().Add(2 * time.Second)
 
 	for {
 		got = make([]uint32, ww*hh)
 		require.NoError(t, back.ReadSurfacePixels(got))
+
 		fw, fh := back.FrameSize()
 		require.Equal(t, ww, fw, "%s frame width", what)
 		require.Equal(t, hh, fh, "%s frame height", what)
+
 		count, worst = compareNonEdge(got, ref.Pixels(), ww)
 		if count > ww*hh*6/10 || time.Now().After(deadline) {
 			break
 		}
+
 		time.Sleep(20 * time.Millisecond)
 	}
+
 	t.Logf("%s window %dx%d: edge-free pixels=%d worst channel diff=%d",
 		what, ww, hh, count, worst)
 	require.Greater(t, count, ww*hh*6/10, "%s: too few edge-free pixels", what)
@@ -576,6 +658,7 @@ func compareGL(t *testing.T, win *Window, back *gl.Backend, what string) {
 
 func compareVK(t *testing.T, win *Window, back *vulkan.Backend, what string) {
 	t.Helper()
+
 	ww, hh := win.GetSize()
 	fw, fh := back.FrameSize()
 	require.Equal(t, ww, fw, "%s frame width", what)
@@ -584,19 +667,25 @@ func compareVK(t *testing.T, win *Window, back *vulkan.Backend, what string) {
 	ref := gpu.NewRaster(ww, hh)
 	_, err := rasm.NewContext(liveScene()).Render(ref, ww, hh, true)
 	require.NoError(t, err)
+
 	want := ref.Pixels()
 
 	// the WSI copy reaches the window asynchronously: poll briefly.
-	var got []uint32
-	var mean float64
+	var (
+		got  []uint32
+		mean float64
+	)
+
 	deadline := time.Now().Add(2 * time.Second)
 
 	for {
 		got = captureWindow(t, win, ww, hh)
 		mean, _ = frameDiff(got, want)
+
 		if mean < 2.2 || time.Now().After(deadline) {
 			break
 		}
+
 		time.Sleep(20 * time.Millisecond)
 	}
 
@@ -617,6 +706,7 @@ func compareVK(t *testing.T, win *Window, back *vulkan.Backend, what string) {
 	// byte order (BGRA on X11), so it must match the same raster too.
 	frame := make([]uint32, ww*hh)
 	require.NoError(t, back.ReadFrame(frame))
+
 	fmean, fbad := frameDiff(frame, want)
 	t.Logf("%s offscreen frame mean channel diff %.4f, %d/%d pixels over tolerance",
 		what, fmean, fbad, ww*hh)

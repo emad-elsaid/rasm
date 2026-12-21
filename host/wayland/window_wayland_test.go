@@ -34,6 +34,7 @@ func TestSupported(t *testing.T) {
 func TestNewWindow(t *testing.T) {
 	t.Run("NewWindowNoDisplay", func(t *testing.T) {
 		t.Setenv("WAYLAND_DISPLAY", "")
+
 		_, err := NewWindow("no display", rasm.NewContext(column.New(column.Opt{})), 32, 32)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "wayland:")
@@ -46,11 +47,13 @@ func TestNewWindow(t *testing.T) {
 	t.Run("WaylandWindowLive", func(t *testing.T) {
 		liveHost(t)
 		t.Setenv("RASM_UI_SCALE", "1")
+
 		root := column.New(column.Opt{}).BaseWidget()
 		ctx := rasm.NewContext(root)
 		win, err := NewWindow("Rasm wayland test", ctx, 64, 64)
 		require.NoError(t, err)
 		require.NotNil(t, win)
+
 		defer win.Free()
 
 		w, h := win.GetSize()
@@ -64,6 +67,7 @@ func TestNewWindow(t *testing.T) {
 		require.Equal(t, 1, win.Frames())
 
 		win.SetSize(80, 70)
+
 		w, h = win.GetSize()
 		require.Equal(t, 80, w)
 		require.Equal(t, 70, h)
@@ -89,6 +93,7 @@ func TestNewWindow(t *testing.T) {
 
 		win.Close()
 		require.False(t, win.IsOpen())
+
 		w, h = win.GetSize()
 		require.Zero(t, w)
 		require.Zero(t, h)
@@ -97,8 +102,10 @@ func TestNewWindow(t *testing.T) {
 
 func TestWindow_IsOpen(t *testing.T) {
 	var win rasm.HostWindow = &Window{}
+
 	require.NotNil(t, win)
 	require.False(t, win.IsOpen())
+
 	w, h := win.GetSize()
 	require.Zero(t, w)
 	require.Zero(t, h)
@@ -188,23 +195,29 @@ func TestWindow_ApplyViewport(t *testing.T) {
 	t.Run("WaylandResizeViewportLive", func(t *testing.T) {
 		liveHost(t)
 		t.Setenv("RASM_UI_SCALE", "1")
+
 		ctx := rasm.NewContext(column.New(column.Opt{}))
 		win, err := NewWindow("viewport resize", ctx, 64, 64)
 		require.NoError(t, err)
+
 		defer win.Free()
+
 		win.Show()
 		require.NoError(t, win.RenderNow())
 
 		win.SetSize(120, 90)
 		win.mu.Lock()
+
 		lw, lh, frac, vpw, vph := win.lw, win.lh, win.fracUsed, win.vpW, win.vpH
 		win.mu.Unlock()
 		require.Equal(t, 120, lw)
 		require.Equal(t, 90, lh)
+
 		if frac {
 			require.Equal(t, 120, vpw, "SetSize re-applies the viewport destination")
 			require.Equal(t, 90, vph)
 		}
+
 		require.NoError(t, win.RenderNow())
 		waitFrames(t, win, 2)
 	})
@@ -213,6 +226,7 @@ func TestWindow_ApplyViewport(t *testing.T) {
 func TestWindow_ApplyScale(t *testing.T) {
 	t.Run("ApplyScale", func(t *testing.T) {
 		t.Setenv("RASM_UI_SCALE", "1.5")
+
 		win := &Window{lw: 10, lh: 10, open: true}
 		win.applyScale(2)
 		require.Equal(t, 2, win.bscale)
@@ -230,6 +244,7 @@ func TestWindow_ApplyScale(t *testing.T) {
 	t.Run("ApplyScaleDesignSize", func(t *testing.T) {
 		t.Run("integer", func(t *testing.T) {
 			t.Setenv("RASM_UI_SCALE", "")
+
 			win := &Window{designW: 64, designH: 48, lw: 64, lh: 48, open: true}
 			win.applyScale(2)
 			require.Equal(t, 64, win.lw, "a 64 design-px window is 64 logical units at scale 2")
@@ -238,6 +253,7 @@ func TestWindow_ApplyScale(t *testing.T) {
 		})
 		t.Run("fractional with UI scale", func(t *testing.T) {
 			t.Setenv("RASM_UI_SCALE", "1")
+
 			win := &Window{designW: 64, designH: 64, lw: 64, lh: 64, open: true}
 			win.applyFractional(1.25)
 			require.Equal(t, 51, win.lw, "64 design px at UI scale 1 over 1.25 = 51.2")
@@ -250,9 +266,11 @@ func TestWindow_ApplyScale(t *testing.T) {
 // liveHost requires a working Wayland compositor.
 func liveHost(t testing.TB) {
 	t.Helper()
+
 	if os.Getenv("WAYLAND_DISPLAY") == "" {
 		t.Fatal("no Wayland display")
 	}
+
 	require.True(t, Supported(), "the compositor must accept a toplevel")
 }
 
@@ -267,6 +285,7 @@ func waitFrames(t *testing.T, win *Window, n int) {
 		if time.Now().After(deadline) {
 			t.Fatalf("frame %d never presented (frames=%d)", n, win.Frames())
 		}
+
 		win.Pump()
 		time.Sleep(2 * time.Millisecond)
 	}
@@ -298,17 +317,23 @@ func TestSafeDispatch(t *testing.T) {
 
 func TestWindow_Close(t *testing.T) {
 	var fds [2]int
+
 	require.NoError(t, unix.Pipe2(fds[:], unix.O_CLOEXEC))
+
 	defer func() { _ = unix.Close(fds[0]) }()
+
 	h := &hostState{syncMode: true}
 	safeDispatch(&keyboardProxy{h: h}, 0, fds[1], nil)
+
 	_, err := unix.FcntlInt(uintptr(fds[1]), unix.F_GETFD, 0)
 	require.Equal(t, unix.EBADF, err)
 }
 
 func TestHostState_ProcessQueue(t *testing.T) {
 	h := &hostState{queue: make(chan queuedEvent, 2)}
+
 	var order []int
+
 	h.post(func() {
 		h.post(func() { order = append(order, 2) })
 		h.post(func() { order = append(order, 3) })
@@ -323,15 +348,19 @@ func TestHostState_BindOutput(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "wl-outputs")
 	listener, err := net.Listen("unix", path)
 	require.NoError(t, err)
+
 	defer func() { _ = listener.Close() }()
+
 	display, err := wl.Connect(path)
 	require.NoError(t, err)
+
 	defer func() { _ = display.Context().Close() }()
 
 	h := &hostState{display: display, syncMode: true}
 	for i := range uint32(12) {
 		h.bindOutput(i+1, i+1, func(wl.Proxy, string, uint32) {})
 	}
+
 	require.Len(t, h.outputs, 12)
 
 	for i, out := range h.outputs {
@@ -342,6 +371,7 @@ func TestHostState_BindOutput(t *testing.T) {
 	for _, name := range []uint32{1, 12} {
 		h.removeOutput(name)
 	}
+
 	require.Len(t, h.outputs, 10)
 	require.Equal(t, uint32(2), h.outputs[0].name)
 	require.Equal(t, uint32(11), h.outputs[9].name)
@@ -350,47 +380,62 @@ func TestHostState_BindOutput(t *testing.T) {
 func TestHostState_WaitConfigure(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("XDG_RUNTIME_DIR", dir)
+
 	ln, err := net.Listen("unix", filepath.Join(dir, "wl-silent"))
 	require.NoError(t, err)
+
 	defer func() { _ = ln.Close() }()
+
 	go func() {
 		c, err := ln.Accept()
 		if err == nil {
 			defer func() { _ = c.Close() }()
+
 			_, _ = io.Copy(io.Discard, c)
 		}
 	}()
+
 	display, err := wl.Connect(filepath.Join(dir, "wl-silent"))
 	require.NoError(t, err)
+
 	old := configureTimeout
+
 	configureTimeout = 100 * time.Millisecond
+
 	defer func() { configureTimeout = old }()
+
 	h := &hostState{display: display, pendingFD: -1}
 	win := &Window{host: h}
 	done := make(chan struct{})
+
 	go func() {
 		h.waitConfigure(win)
 		close(done)
 	}()
+
 	select {
 	case <-done:
 	case <-time.After(3 * time.Second):
 		t.Fatal("waitConfigure never returned")
 	}
+
 	require.ErrorIs(t, h.err(), errConfigureTimeout)
 }
 
 // TestMain forces the software renderer so tests never touch a GPU.
 func TestMain(m *testing.M) {
 	_ = os.Setenv("RASM_GPU", "software")
+
 	release := livelock.Acquire()
 	code := m.Run()
+
 	release()
 	os.Exit(code)
 }
 
 func TestWindow_SetGPU(t *testing.T) {
 	w := &Window{host: &hostState{}}
+
 	t.Setenv(gpuEnv, "gl")
 	require.ErrorIs(t, w.SetGPU(true), selection.ErrRendererUnsupported)
 	require.False(t, w.gpu)
@@ -400,12 +445,16 @@ func TestWindow_SetGPU(t *testing.T) {
 func TestWindow_Run(t *testing.T) {
 	h := &hostState{openCount: 1}
 	ctx := rasm.NewContext(column.New(column.Opt{}))
+
 	var reported []error
+
 	ctx.OnRenderError = func(err error) { reported = append(reported, err) }
+
 	w := &Window{
 		host: h, ctx: ctx, open: true, configured: true, raster: gpu.NewRaster(4, 4),
 		gpu: true, gpuForced: true, gpuAPI: "gl", renderPending: true,
 	}
+
 	h.windows = []*Window{w}
 	require.ErrorIs(t, w.Run(), selection.ErrRendererUnsupported)
 	require.Empty(t, reported)
@@ -413,6 +462,7 @@ func TestWindow_Run(t *testing.T) {
 
 	w.gpu = true
 	w.holdUntil = time.Time{}
+
 	require.NoError(t, h.turn(true))
 	require.Len(t, reported, 1)
 	require.ErrorIs(t, reported[0], selection.ErrRendererUnsupported)

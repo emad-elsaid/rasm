@@ -42,6 +42,7 @@ func (a editAction) shortcut() string {
 	if a == editDelete {
 		return "Del"
 	}
+
 	if runtime.GOOS == "darwin" {
 		if a == editRedo {
 			return "Cmd Shift Z"
@@ -57,6 +58,7 @@ func (t *textInteraction) run(ctx *Context, n *Base, a editAction) {
 	if n != ctx.Focus || !textMenuTarget(n) {
 		return
 	}
+
 	if a == editPaste {
 		if text := t.clipboardGet(ctx.Host); text != "" && n == ctx.Focus {
 			ctx.Key(text, "Paste", 0)
@@ -64,10 +66,12 @@ func (t *textInteraction) run(ctx *Context, n *Base, a editAction) {
 
 		return
 	}
+
 	mods := Ctrl
 	if a == editDelete {
 		mods = 0
 	}
+
 	ctx.Key("", a.key(), mods)
 }
 
@@ -87,6 +91,7 @@ func (t *textInteraction) trackMenu(ctx *Context, target *Base) {
 	if target != ctx.Focus || !textMenuTarget(target) {
 		return
 	}
+
 	if top := ctx.Popup(ctx.PopupCount() - 1); top != nil && top.Parent == target {
 		t.menu = top
 	}
@@ -105,25 +110,32 @@ func (t *textInteraction) items(ctx *Context, n *Base, x, y int) []MenuItem {
 	if !textMenuTarget(n) || n.Ctx() != ctx {
 		return nil
 	}
+
 	if ctx.Focus != n {
 		if p, ok := n.Widget.(Presser); ok {
 			e := ctx.makeEvent(n, x, y, Button3)
+
 			e.Button = 3
 			p.Press(&e)
 		}
 	}
+
 	if ctx.Focus != n {
 		return nil
 	}
+
 	t.commit(ctx)
+
 	undo, redo := ctx.UndoDepth()
 	selected := false
+
 	if te := activeEdit(n); te != nil {
 		_, _, selected = te.selection()
 		undo, redo = te.Undo.pos-1, len(te.Undo.states)-te.Undo.pos
 	} else if editor, ok := n.Widget.(interface{ HasSelection() bool }); ok {
 		selected = editor.HasSelection()
 	}
+
 	item := func(a editAction, enabled bool) MenuItem {
 		return MenuItem{
 			Text: string(a), Shortcut: a.shortcut(), Checked: -1, Enabled: Btoi(enabled),

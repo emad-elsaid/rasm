@@ -71,22 +71,27 @@ func rampEval(d *rampData, order []int, t float32) [4]float32 {
 	if len(order) == 0 {
 		return [4]float32{0, 0, 0, 1}
 	}
+
 	i := sort.Search(len(order), func(i int) bool {
 		return t <= d.pos[order[i]]
 	})
 	if i == 0 {
 		return d.col[order[0]]
 	}
+
 	if i == len(order) || d.interp == interpConstant {
 		return d.col[order[i-1]]
 	}
+
 	a, b := order[i-1], order[i]
 	f := (t - d.pos[a]) / max(1e-9, d.pos[b]-d.pos[a])
+
 	if d.interp != interpLinear {
 		f = f * f * (3 - 2*f)
 	}
 
 	var out [4]float32
+
 	for k := range 4 {
 		out[k] = d.col[a][k] + (d.col[b][k]-d.col[a][k])*f
 	}
@@ -113,12 +118,15 @@ func rampChanged(n *Ramp) {
 func rampAdd(n *Ramp, pos float32, drag bool) {
 	d := &n.data
 	c := Evaluate(n, pos)
+
 	d.active = len(d.pos)
 	d.pos = append(d.pos, pos)
 	d.col = append(d.col, c)
+
 	if drag {
 		d.drag = d.active
 	}
+
 	rampChanged(n)
 }
 
@@ -127,7 +135,9 @@ func rampRemove(n *Ramp) {
 	if len(d.pos) <= 1 {
 		return
 	}
+
 	a := d.active
+
 	d.pos = slices.Delete(d.pos, a, a+1)
 	d.col = slices.Delete(d.col, a, a+1)
 	d.drag = -1
@@ -138,6 +148,7 @@ func rampRemove(n *Ramp) {
 			d.active = i
 		}
 	}
+
 	rampChanged(n)
 }
 
@@ -153,6 +164,7 @@ func rampPosAt(n *Ramp, x int) float32 {
 func (n *Ramp) Press(e *rasm.InputEvent) int {
 	d := &n.data
 	pos := rampPosAt(n, e.X)
+
 	if rasm.EvCtrl(e) || len(d.pos) == 0 {
 		rampAdd(n, pos, true)
 
@@ -165,8 +177,10 @@ func (n *Ramp) Press(e *rasm.InputEvent) int {
 			best = i
 		}
 	}
+
 	d.active = best
 	d.drag = best
+
 	rampChanged(n)
 
 	return 1
@@ -178,11 +192,14 @@ func (n *Ramp) Drag(e *rasm.InputEvent) int {
 	if d.drag < 0 || d.drag >= len(d.pos) {
 		return 0
 	}
+
 	pos := rampPosAt(n, e.X)
 	if rasm.EvCtrl(e) {
 		pos = rasm.FloorF(pos*10+0.5) / 10
 	}
+
 	d.pos[d.drag] = pos
+
 	rampChanged(n)
 
 	return 1
@@ -216,6 +233,7 @@ func (n *Ramp) Draw(rd *rasm.Renderer) {
 	d := &n.data
 	bh := bandH(rd)
 	rd.Checker(float32(n.X), float32(n.Y), float32(n.W), float32(bh))
+
 	// draw the band in thin vertical slices: exact for every interpolation
 	const slice = 2
 
@@ -223,15 +241,20 @@ func (n *Ramp) Draw(rd *rasm.Renderer) {
 	for x := 0; x < n.W; x += slice {
 		c0 := rampEval(d, order, (float32(x)+0.5)/float32(n.W))
 		c1 := rampEval(d, order, min(float32(n.W), float32(x)+slice+0.5)/float32(n.W))
+
 		if d.interp == interpConstant {
 			c1 = c0
 		}
+
 		rd.R.Gradient(float32(n.X+x), float32(n.Y), float32(min(slice, n.W-x)),
 			float32(bh), c0, c1, c1, c0)
 	}
+
 	colorplot.Outline(rd, rasm.R(n.X, n.Y, n.W, bh), rd.Theme.Regular.Outline)
+
 	ts := handleRadius * float32(rd.Unit())
 	rd.ClipPush(n.X, n.Y, n.W, n.H)
+
 	defer rd.ClipPop()
 
 	for _, i := range order {
@@ -239,6 +262,7 @@ func (n *Ramp) Draw(rd *rasm.Renderer) {
 			drawStop(n, rd, i, bh, ts)
 		}
 	}
+
 	if len(order) > 0 {
 		drawStop(n, rd, d.active, bh, ts)
 	}
@@ -251,21 +275,29 @@ func drawStop(n *Ramp, rd *rasm.Renderer, i, bh int, ts float32) {
 	dark := [4]float32{0, 0, 0, 0.6}
 	white := [4]float32{1, 1, 1, 1}
 	black := [4]float32{0, 0, 0, 0.8}
+
 	rd.FillF(sx-1, float32(n.Y), 3, float32(bh), dark)
+
 	if active {
 		rd.FillF(sx, float32(n.Y), 1, float32(bh), white)
 	} else {
 		rd.FillF(sx, float32(n.Y), 1, float32(bh), black)
 	}
+
 	ty := float32(n.Y+bh) + 1
+
 	sx += 0.5
+
 	frame := [4]float32{0.1, 0.1, 0.1, 1}
+
 	if active {
 		frame = [4]float32{1, 1, 1, 1}
 	}
+
 	rd.R.Polygon([][2]float32{
 		{sx - ts, ty + ts*1.6}, {sx + ts, ty + ts*1.6}, {sx, ty},
 	}, frame)
+
 	innerCol := [4]float32{d.col[i][0], d.col[i][1], d.col[i][2], 1}
 	rd.R.Polygon([][2]float32{
 		{sx - ts*0.55, ty + ts*1.35}, {sx + ts*0.55, ty + ts*1.35}, {sx, ty + ts*0.5},
@@ -275,6 +307,7 @@ func drawStop(n *Ramp, rd *rasm.Renderer, i, bh int, ts float32) {
 // SetInterpolation clamps the interpolation mode to the supported range.
 func (n *Ramp) SetInterpolation(mode int) {
 	n.Stale()
+
 	n.data.interp = max(interpLinear, min(mode, interpConstant))
 	n.Invalidate()
 }
@@ -287,6 +320,7 @@ func (n *Ramp) Interpolation() int {
 // SetActive selects a stop by storage index, clamping to the available stops.
 func (n *Ramp) SetActive(i int) {
 	n.Stale()
+
 	n.data.active = max(0, min(i, n.Count()-1))
 	n.Invalidate()
 }
@@ -304,11 +338,14 @@ func (n *Ramp) Count() int {
 // SetActivePos moves the active stop within [0, 1] if the ramp has stops.
 func (n *Ramp) SetActivePos(pos float64) {
 	n.Stale()
+
 	d := &n.data
 	if len(d.pos) == 0 {
 		return
 	}
+
 	d.pos[d.active] = rasm.ClampF(float32(pos), 0, 1)
+
 	n.Invalidate()
 }
 
@@ -329,7 +366,9 @@ func rampColorSet(n *Ramp, c [4]float32) bool {
 	if len(d.pos) == 0 {
 		return false
 	}
+
 	d.col[d.active] = c
+
 	n.Invalidate()
 
 	return true
@@ -353,6 +392,7 @@ func Get(n *Ramp, i int) (float32, [4]float32, bool) {
 // Set replaces the gradient stops with the supplied positions and colors.
 func Set(n *Ramp, pos []float32, rgba [][4]float32, count int) {
 	d := &n.data
+
 	count = max(0, min(count, len(pos), len(rgba)))
 	d.pos = make([]float32, count)
 	d.col = slices.Clone(rgba[:count])
@@ -360,8 +400,10 @@ func Set(n *Ramp, pos []float32, rgba [][4]float32, count int) {
 	for i := range d.pos {
 		d.pos[i] = rasm.ClampF(pos[i], 0, 1)
 	}
+
 	d.active = 0
 	d.drag = -1
+
 	n.Invalidate()
 }
 

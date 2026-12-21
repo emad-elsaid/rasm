@@ -23,6 +23,7 @@ func (m model[T]) SelectRow(row int) {
 	if row < 0 || row >= w.Len() || w.selected == row {
 		return
 	}
+
 	w.selected = row
 	w.Invalidate()
 	rasm.Emit(w, rasm.EvChange, nil, float64(w.Selected()), 0)
@@ -30,12 +31,14 @@ func (m model[T]) SelectRow(row int) {
 
 func (m model[T]) Text(row int) string {
 	w := m.table
+
 	var text strings.Builder
 
 	for j, c := range w.columns {
 		if j > 0 {
 			text.WriteString(", ")
 		}
+
 		text.WriteString(c.Title + ": " + c.Text(w.Row(row)))
 	}
 
@@ -52,7 +55,9 @@ func (m model[T]) DrawHeader(rd *rasm.Renderer, r rasm.Rect) {
 		if j > 0 {
 			rd.FillF(float32(cell.Xmin), float32(cell.Ymin+2), 1, float32(cell.H()-4), line)
 		}
+
 		title := c.Title
+
 		if j == w.sortBy {
 			if w.descending {
 				title += " ↓"
@@ -60,6 +65,7 @@ func (m model[T]) DrawHeader(rd *rasm.Renderer, r rasm.Rect) {
 				title += " ↑"
 			}
 		}
+
 		rd.TextInPad(cell, title, rd.Theme.Text, c.Align, j == w.sortBy, rd.Pad())
 	}
 }

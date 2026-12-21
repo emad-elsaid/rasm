@@ -15,6 +15,7 @@ type PanelBody struct {
 func New(children ...rasm.Widget) *PanelBody {
 	body := &PanelBody{}
 	rasm.InitBase(body, &body.StackLayout)
+
 	body.Padding = rasm.IRound(0.4 * float32(rasm.Unit()))
 
 	for _, child := range children {
@@ -39,6 +40,7 @@ func (n *PanelBody) layout(rd *rasm.Renderer, place bool) (int, int) {
 	if n.Spacing < 0 && !n.Align {
 		gap = rasm.IRound(5 * rd.Scale())
 	}
+
 	y, w := 0, 0
 	inContent := false
 
@@ -46,17 +48,23 @@ func (n *PanelBody) layout(rd *rasm.Renderer, place bool) (int, int) {
 		if !c.Visible() {
 			continue
 		}
+
 		cw, ch := rasm.Natural(c, rd)
 		if c.Meta.DragGroup == rasm.DragGroupPanel {
 			if inContent {
 				y += p // the content's bottom margin
+
 				inContent = false
 			}
+
 			if place {
 				rasm.Arrange(c, n.X, n.Y+y, n.W, ch, rd)
 			}
+
 			w = max(w, cw)
+
 			y += ch
+
 			continue
 		}
 
@@ -65,13 +73,18 @@ func (n *PanelBody) layout(rd *rasm.Renderer, place bool) (int, int) {
 		} else {
 			y += p // the top margin
 		}
+
 		inContent = true
+
 		if place {
 			rasm.Arrange(c, n.X+p, n.Y+y, n.W-2*p, ch, rd)
 		}
+
 		w = max(w, cw+2*p)
+
 		y += ch
 	}
+
 	if inContent {
 		y += p
 	}

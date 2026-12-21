@@ -32,6 +32,7 @@ const W, H = 760, 560
 func main() {
 	timeout := flag.Duration("timeout", 8*time.Second, "run time (0: until closed)")
 	dump := flag.String("dump", "", "write the rendered raster to this PNG")
+
 	flag.Parse()
 	os.Exit(run(*timeout, *dump))
 }
@@ -40,6 +41,7 @@ func run(timeout time.Duration, dump string) int {
 	rasm.SetAnimations(false)
 
 	ctx, tree, list, grid := buildViews()
+
 	if !host.Supported() {
 		log.Print("no X11 display (set DISPLAY)")
 
@@ -53,7 +55,9 @@ func run(timeout time.Duration, dump string) int {
 		return 1
 	}
 	defer win.Free()
+
 	win.Show()
+
 	if err := win.RenderNow(); err != nil {
 		log.Print(err)
 	}
@@ -61,15 +65,15 @@ func run(timeout time.Duration, dump string) int {
 	// hover the fifth list row, then draw again
 	top := viewTop()
 	hoverRow := 4
-	hoverX := list.X + 120
-	hoverY := list.Y + top + hoverRow*20 + 10
-	ctx.Motion(hoverX, hoverY, 0)
+	ctx.Motion(list.X+120, list.Y+top+hoverRow*20+10, 0)
+
 	if err := win.RenderNow(); err != nil {
 		log.Print(err)
 	}
 
 	r := win.Raster()
 	printViews(win, tree, list, grid)
+
 	listOK := checkList(r, list, top)
 	triOK, triY, ind := checkChevron(r, tree, top)
 	gridOK := checkGrid(r, grid)
@@ -81,16 +85,16 @@ func run(timeout time.Duration, dump string) int {
 
 			return 1
 		}
+
 		fmt.Println("wrote", dump)
 	}
+
 	if !listOK || !triOK || !gridOK || !textOK {
 		return 2
 	}
+
 	if timeout > 0 {
-		fmt.Println("window open: capture with 'import -window', timeout", timeout)
-		if err := win.RunFor(timeout); err != nil {
-			log.Print(err)
-		}
+		demoutil.RunWindow(win, timeout)
 	}
 
 	return 0
@@ -108,15 +112,20 @@ func printViews(win rasm.HostWindow, tree *treew.Tree, list *listw.List, grid *g
 
 func buildViews() (*rasm.Context, *treew.Tree, *listw.List, *gridview.Gridview) {
 	root := column.New(column.Opt{})
+
 	root.Padding = 12
+
 	ctx := rasm.NewContext(root)
 	menu.Bind(ctx)
 	root.Add(label.New("Data views: tree, list, grid view", label.Opt{}))
 
 	views := roww.New(roww.Opt{})
 	tree := treew.New(nil, treew.Opt{})
+
 	tree.Weight = 1
+
 	list := listw.New(nil, 0, listw.Opt{})
+
 	list.Weight = 1
 
 	views.Add(tree)
@@ -134,9 +143,11 @@ func buildViews() (*rasm.Context, *treew.Tree, *listw.List, *gridview.Gridview) 
 		icons.MeshCube, icons.Collapsemenu, icons.Text,
 		icons.Driver, icons.Checkmark, icons.DownArrowHlt, icons.Color, icons.CurveData,
 	})
+
 	list.Value = 2
 
 	grid := gridview.New(nil, 0, gridview.Opt{})
+
 	grid.Items = []string{
 		"Cube", "Sphere", "Cone", "Torus", "Plane",
 		"Circle", "Cylinder", "Icosphere",
@@ -145,9 +156,11 @@ func buildViews() (*rasm.Context, *treew.Tree, *listw.List, *gridview.Gridview) 
 		icons.MeshCube, icons.MeshUvsphere, icons.MeshCone,
 		icons.MeshTorus, icons.MeshPlane, icons.MeshCircle, icons.MeshCylinder, icons.MeshIcosphere,
 	})
+
 	grid.Value = 3
 
 	colors := make([][4]float32, len(grid.Items))
+
 	colors[0] = [4]float32{0.85, 0.25, 0.20, 1}
 	colors[1] = [4]float32{0.25, 0.65, 0.35, 1}
 	gridview.SetColors(grid, colors)
@@ -254,6 +267,7 @@ func checkTreeText(r *gpu.Raster, tree *treew.Tree, triY, ind int) bool {
 			}
 		}
 	}
+
 	textPass := bright > 10
 	fmt.Printf("check %-18s bright=%d pass=%v\n", "tree text ink", bright, textPass)
 

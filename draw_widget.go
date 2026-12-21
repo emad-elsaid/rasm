@@ -81,8 +81,10 @@ func (rd *Renderer) DrawWidget(spec *WidgetSpec) (Rect, bool) {
 		x0 := int(FloorF(spec.Clip[0]))
 		y0 := int(FloorF(spec.Clip[1]))
 		rd.ClipPush(x0, y0, int(math.Ceil(float64(spec.Clip[2])))-x0, int(math.Ceil(float64(spec.Clip[3])))-y0)
+
 		defer rd.ClipPop()
 	}
+
 	if rd.Clip[2] <= rd.Clip[0] || rd.Clip[3] <= rd.Clip[1] {
 		return Rect{}, false
 	}
@@ -98,18 +100,23 @@ func wsState(ws int) int {
 	} else if ws&WsHover != 0 {
 		st |= STHover
 	}
+
 	if ws&(WsPressed|WsSelected) != 0 {
 		st = (st &^ STHover) | STSelect
 	}
+
 	if ws&WsHoverLeft != 0 {
 		st |= STHoverLeft
 	}
+
 	if ws&WsHoverRight != 0 {
 		st |= STHoverRight
 	}
+
 	if ws&WsMixed != 0 {
 		st |= STIndeterminate
 	}
+
 	if ws&WsFlat != 0 {
 		st |= STNoEmboss
 	}
@@ -130,11 +137,14 @@ func (rd *Renderer) wdTextIn(r Rect, s string, color [4]uint8, align int) {
 	if s == "" {
 		return
 	}
+
 	tw := rd.TextWidth(s, false)
 	pad := rd.Pad()
+
 	if tw+2*float32(pad) > float32(r.W()) {
 		pad = max(0, int(FloorF((float32(r.W())-tw)*0.5)))
 	}
+
 	rd.TextInPad(r, s, color, align, false, pad)
 }
 
@@ -143,15 +153,18 @@ func (rd *Renderer) wdNumberTexts(r Rect, label, val string, color [4]uint8) {
 	if label != "" && val != "" {
 		vw := rd.TextWidth(val, false)
 		lr := r
+
 		lr.Xmax = int(float32(r.Xmax) - vw - float32(rd.Pad()))
 		rd.TextIn(lr, label, color, AlignLeft, false)
 		rd.TextIn(r, val, color, AlignRight, false)
 
 		return
 	}
+
 	if val == "" {
 		val = label
 	}
+
 	rd.TextIn(r, val, color, AlignCenter, false)
 }
 
@@ -160,15 +173,18 @@ func (rd *Renderer) wdTextAt(w *WidgetSpec, fallback Rect, s string, color [4]ui
 	if s == "" {
 		return
 	}
+
 	if w.TextRect[2] <= 0 {
 		a := align
 		if a < 0 {
 			a = AlignLeft
 		}
+
 		rd.TextIn(fallback, s, color, a, false)
 
 		return
 	}
+
 	tr := wdRect(w.TextRect)
 	tw := rd.TextWidth(s, false)
 	x := w.TextRect[0]
@@ -179,6 +195,7 @@ func (rd *Renderer) wdTextAt(w *WidgetSpec, fallback Rect, s string, color [4]ui
 	case AlignRight:
 		x += w.TextRect[2] - tw
 	}
+
 	rd.TextOut(x, rd.TextBaseline(tr), s, color, false)
 }
 
@@ -254,6 +271,7 @@ func (rd *Renderer) wdButton(w *WidgetSpec, r Rect, st int) {
 	if w.Kind == WidgetKindToggle {
 		theme = &rd.Theme.Toggle
 	}
+
 	wc := WidgetState(theme, st)
 	rd.WidgetBut(&wc, r, st, w.Corners) // flat: nothing unless hovered
 
@@ -261,6 +279,7 @@ func (rd *Renderer) wdButton(w *WidgetSpec, r Rect, st int) {
 	if st&STNoEmboss != 0 {
 		tc = rd.Theme.Text
 	}
+
 	if w.Kind != WidgetKindArrow {
 		rd.wdTextIn(r, w.Text, tc, w.textAlign(AlignCenter))
 
@@ -269,9 +288,11 @@ func (rd *Renderer) wdButton(w *WidgetSpec, r Rect, st int) {
 
 	dir := int(w.Value) // 0 right, 1 down, 2 left, 3 up
 	d := byte('h')
+
 	if dir >= 1 && dir <= 3 {
 		d = "hvlt"[dir]
 	}
+
 	size := 0.2*min(float32(r.W()), float32(r.H())) + 0.5
 	rd.Tria(float32(r.Xmin)+float32(r.W())*0.5, float32(r.Ymin)+float32(r.H())*0.5,
 		d, RGBA(tc), size)
@@ -286,12 +307,14 @@ func (rd *Renderer) wdOption(w *WidgetSpec, r Rect, st int) Rect {
 		wtb := rd.newWidgetBase()
 		roundBoxEdges(rd, &wtb, CnrAll, rt, 0.5*float32(rt.H()))
 		rd.widgetbaseDraw(&wtb, &wc)
+
 		if st&STSelect != 0 {
 			rd.R.Circle(
 				float32(rt.Xmin)+float32(rt.W())*0.5,
 				float32(rt.Ymin)+float32(rt.H())*0.5,
 				float32(rt.H())*0.2, 0, RGBA(wc.Item))
 		}
+
 		r.Xmin = textX
 	}
 
@@ -305,6 +328,7 @@ func (rd *Renderer) wdField(w *WidgetSpec, r Rect, st int) Rect {
 		if w.State&WsEditing != 0 {
 			st = STSelect | STTextInput
 		}
+
 		wc := WidgetState(&rd.Theme.Textfield, st)
 		rd.WidgetTextbut(&wc, r, st, w.Corners)
 		rd.TextIn(r, w.Text, wc.Text, AlignLeft, false)
@@ -320,6 +344,7 @@ func (rd *Renderer) wdField(w *WidgetSpec, r Rect, st int) Rect {
 	}
 
 	var wc WCol
+
 	if w.Kind == WidgetKindNumber {
 		wc = WidgetState(&rd.Theme.Num, st)
 		rd.WidgetNumbut(&wc, &r, st, w.Corners)
@@ -327,6 +352,7 @@ func (rd *Renderer) wdField(w *WidgetSpec, r Rect, st int) Rect {
 		wc = WidgetState(&rd.Theme.Numslider, st)
 		rd.WidgetNumslider(&wc, &r, st, w.Corners, w.Value)
 	}
+
 	rd.wdNumberTexts(r, w.Text, w.Text2, wc.Text)
 
 	return r
@@ -343,9 +369,11 @@ func (rd *Renderer) wdMenu(w *WidgetSpec, r Rect, st int) Rect {
 
 	wc := WidgetState(&rd.Theme.Pulldown, st&^STSelect)
 	pst := st
+
 	if st&STSelect != 0 {
 		pst = STHover
 	}
+
 	rd.WidgetPulldownbut(&wc, r, pst, w.Corners)
 	rd.wdTextAt(w, r, w.Text, wc.Text, w.textAlign(AlignCenter))
 
@@ -357,9 +385,11 @@ func (rd *Renderer) wdMenuItem(w *WidgetSpec, r Rect) Rect {
 	if w.State&WsDisabled != 0 {
 		mst = STDisabled
 	}
+
 	if w.State&WsHover != 0 {
 		mst |= STHover
 	}
+
 	if w.State&(WsSelected|WsPressed) != 0 {
 		mst |= STActiveDefault
 	}
@@ -375,16 +405,20 @@ func (rd *Renderer) wdMenuItem(w *WidgetSpec, r Rect) Rect {
 		s := IRound(0.6 * float32(rd.Unit()))
 		cr := R(int(w.Aux[0]-float32(s)*0.5), int(w.Aux[1]-float32(s)*0.5), s, s)
 		cst := 0
+
 		if check == 2 {
 			cst = STSelect
 		}
+
 		oc := WidgetState(&rd.Theme.Option, cst)
 		rd.WidgetOptionbut(&oc, &cr, cst)
 	}
 
 	rd.wdMenuText(w, r, wc.Text)
+
 	if check == 3 {
 		ac := wc.Text
+
 		ac[3] = uint8(float32(ac[3]) * 0.8)
 		rd.Icon(icons.RightArrow, float32(r.Xmax)-0.5*float32(rd.Unit()),
 			float32(r.Ymin)+float32(r.H())*0.5, &ac, 1.0, 0.6*float32(rd.Unit()))
@@ -396,18 +430,24 @@ func (rd *Renderer) wdMenuItem(w *WidgetSpec, r Rect) Rect {
 func (rd *Renderer) wdMenuText(w *WidgetSpec, r Rect, tc [4]uint8) {
 	rd.ClipPush(r.Xmin, r.Ymin, r.W(), r.H())
 	defer rd.ClipPop()
+
 	rd.wdTextAt(w, r, w.Text, tc, AlignLeft)
+
 	if w.Text2 == "" {
 		return
 	}
 
 	sc := tc
+
 	sc[3] = uint8(float32(sc[3]) * 0.75)
+
 	sw := rd.TextWidth(w.Text2, false)
 	right := float32(r.Xmax - rd.Pad())
+
 	if w.TextRect[2] > 0 {
 		right = w.TextRect[0] + w.TextRect[2]
 	}
+
 	rd.TextOut(right-sw, rd.TextBaseline(r), w.Text2, sc, false)
 }
 
@@ -420,13 +460,16 @@ func (rd *Renderer) wdListItem(w *WidgetSpec, r Rect, st int) Rect {
 
 	tc := rd.Theme.ListItem.Text
 	align := w.Align
+
 	if disclosure {
 		tc = rd.Theme.Text
 		align = AlignLeft
 	}
+
 	if st&STSelect != 0 {
 		tc = rd.Theme.ListItem.TextSel
 	}
+
 	tc = w.textColor(tc)
 
 	if disclosure && w.Aux[0] > 0 {
@@ -434,8 +477,10 @@ func (rd *Renderer) wdListItem(w *WidgetSpec, r Rect, st int) Rect {
 		if w.State&WsOpen != 0 {
 			name = icons.DisclosureTriDown
 		}
+
 		rd.Icon(name, w.Aux[0], float32(r.Ymin)+float32(r.H())*0.5, &tc, 0.8, 0)
 	}
+
 	rd.wdTextAt(w, r, w.Text, tc, align)
 
 	return wdOwnTextRect(w, r)
@@ -444,8 +489,10 @@ func (rd *Renderer) wdListItem(w *WidgetSpec, r Rect, st int) Rect {
 func (rd *Renderer) wdSwatch(w *WidgetSpec, r Rect, st int) {
 	wc := WidgetState(&rd.Theme.Regular, st)
 	opaque := w.Color
+
 	opaque[3] = 1
 	rd.WidgetSwatch(&wc, r, st, w.Corners, opaque)
+
 	if w.Color[3] < 1 {
 		rd.ClipPush(r.Xmin+r.W()/2, r.Ymin-2, r.W(), r.H()+4)
 		rd.WidgetSwatch(&wc, r, st, w.Corners, w.Color)
@@ -456,6 +503,7 @@ func (rd *Renderer) wdSwatch(w *WidgetSpec, r Rect, st int) {
 func (rd *Renderer) wdTab(w *WidgetSpec, r Rect) Rect {
 	active := w.State&WsSelected != 0
 	tw := rd.Theme.Tab
+
 	if !active && w.State&WsHover != 0 {
 		WidgetActiveColor(&tw)
 	}
@@ -464,6 +512,7 @@ func (rd *Renderer) wdTab(w *WidgetSpec, r Rect) Rect {
 	if active {
 		bg, tc = tw.InnerSel, tw.TextSel
 	}
+
 	rd.RoundBox(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()),
 		rd.WidgetRadius(&rd.Theme.Tab), w.Corners, RGBA(bg))
 
@@ -474,6 +523,7 @@ func (rd *Renderer) wdTab(w *WidgetSpec, r Rect) Rect {
 
 		return tr
 	}
+
 	rd.TextIn(r, w.Text, tc, AlignCenter, false)
 
 	return r
@@ -484,12 +534,16 @@ func (rd *Renderer) wdPanelHeader(w *WidgetSpec, r Rect, st int) Rect {
 	uu := float32(rd.Unit())
 	rad := rd.Theme.PanelRoundness * 0.5 * uu
 	hc := rd.Theme.Regular
+
 	hc.Inner = rd.Theme.PanelHeader
+
 	if st&STHover != 0 {
 		WidgetActiveColor(&hc)
 	}
+
 	rd.RoundBox(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(hh), rad, w.Corners,
 		RGBA(hc.Inner))
+
 	if w.State&WsFlat == 0 {
 		rd.wdPanelArrow(w, r)
 	}
@@ -498,9 +552,12 @@ func (rd *Renderer) wdPanelHeader(w *WidgetSpec, r Rect, st int) Rect {
 	if w.TextRect[2] > 0 {
 		tr.Xmax = IRound(w.TextRect[0] + w.TextRect[2])
 	}
+
 	style := rd.Shadow
+
 	rd.Shadow = 3 // Change the shadow style without enabling shadows.
 	rd.TextIn(tr, w.Text, w.textColor(rd.Theme.Text), AlignLeft, false)
+
 	rd.Shadow = style
 
 	c := RGBA(rd.Theme.PanelOutline)
@@ -523,6 +580,7 @@ func (rd *Renderer) wdPanelArrow(w *WidgetSpec, r Rect) {
 	isz := float32(rd.IconSize())
 	name := icons.RightArrow
 	offset := float32(0.17)
+
 	if w.State&WsOpen != 0 {
 		name = icons.DownArrowHlt
 		offset = 0.14
@@ -532,6 +590,7 @@ func (rd *Renderer) wdPanelArrow(w *WidgetSpec, r Rect) {
 	if w.State&WsDisabled != 0 {
 		alpha = 0.4
 	}
+
 	icy := float32(r.Ymin) + hh - hh*offset - isz*0.5
 	rd.Icon(name, float32(r.Xmin)+hh*0.2+isz*0.5, icy, &rd.Theme.Text, alpha, 0)
 }
@@ -541,6 +600,7 @@ func (rd *Renderer) wdSeparator(r Rect, st int) {
 	if st&STDisabled != 0 {
 		f = 0.5
 	}
+
 	c := RGBAAlpha(rd.Theme.Text, 0.15*f)
 	if r.H() > r.W() {
 		rd.FillF(float32(r.Xmin+r.W()/2), float32(r.Ymin), 1, float32(r.H()), c)
@@ -556,6 +616,7 @@ func (rd *Renderer) wdLabel(w *WidgetSpec, r Rect) Rect {
 			tc[k] = uint8(ClampF(w.Color[k]*255+0.5, 0, 255))
 		}
 	}
+
 	rd.wdTextAt(w, r, w.Text, tc, w.Align)
 
 	return wdOwnTextRect(w, r)

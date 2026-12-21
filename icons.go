@@ -17,9 +17,11 @@ func IconImage(icon *icons.Icon, size int, color [4]float32) *gpu.Pixmap {
 func (rd *Renderer) svgIconDraw(icon *icons.Icon, cx, cy float32, c [4]float32, s float32, border uint8) {
 	size := max(int(s+0.5), 1)
 	ib := icon.SVGBitmapWithBorder(size, c, border)
+
 	if ib == nil {
 		return
 	}
+
 	x := FloorF(cx - float32(ib.W)*0.5 + 0.5)
 	y := FloorF(cy - float32(ib.H)*0.5 + 0.5)
 	rd.R.DrawImage(x, y, float32(ib.W), float32(ib.H), ib, nil, c[3], 0)
@@ -30,13 +32,18 @@ func (rd *Renderer) Icon(icon *icons.Icon, cx, cy float32, color *[4]uint8, alph
 	if icon == nil {
 		return
 	}
+
 	svg := icon.IsSVG()
 	s := size
+
 	if s <= 0 {
 		s = float32(rd.IconSize())
 	}
-	var c [4]float32
-	var border uint8
+
+	var (
+		c      [4]float32
+		border uint8
+	)
 
 	switch tint := icon.Tint(); {
 	case color != nil:
@@ -50,6 +57,7 @@ func (rd *Renderer) Icon(icon *icons.Icon, cx, cy float32, color *[4]uint8, alph
 			c[3] *= 0.9
 		}
 	}
+
 	c[3] *= alpha
 	if svg {
 		if c[3] > 0 {
@@ -58,6 +66,7 @@ func (rd *Renderer) Icon(icon *icons.Icon, cx, cy float32, color *[4]uint8, alph
 
 		return
 	}
+
 	icon.DrawVector(rd.R, FloorF(cx-s*0.5+0.5), FloorF(cy-s*0.5+0.5), s, c)
 }
 
@@ -69,13 +78,16 @@ func (rd *Renderer) DisclosureArrow(key any, open bool, cx, cy float32, color [4
 		if f == 1 {
 			name = icons.DownArrowHlt
 		}
+
 		rd.Icon(name, cx, cy, &color, alpha, size)
 
 		return
 	}
+
 	if size <= 0 {
 		size = float32(rd.IconSize())
 	}
+
 	s, c := math.Sincos(float64(f) * math.Pi / 2)
 	x, y := float32(c)*size/8, float32(s)*size/8
 
@@ -90,6 +102,7 @@ func (rd *Renderer) TurningTriangle(f, cx, cy float32, color [4]float32, size fl
 	if size <= 0 {
 		size = float32(rd.IconSize())
 	}
+
 	s, c := math.Sincos(float64(f) * math.Pi / 2)
 	x, y := float32(c)*size*.25, float32(s)*size*.25
 	rd.R.Polygon([][2]float32{
@@ -105,6 +118,7 @@ func (rd *Renderer) Tria(cx, cy float32, dir byte, c [4]float32, size float32) {
 	if s <= 0 {
 		s = 0.18 * float32(rd.Unit())
 	}
+
 	a, b := s*0.5, s*0.7
 	p := [3][2]float32{}
 
@@ -126,6 +140,7 @@ func (rd *Renderer) Tria(cx, cy float32, dir byte, c [4]float32, size float32) {
 		p[1] = [2]float32{cx - a, cy + s}
 		p[2] = [2]float32{cx + b, cy}
 	}
+
 	rd.R.Polygon(p[:], c)
 }
 
@@ -134,6 +149,7 @@ func ColorOver(c, back [4]uint8) (out [4]uint8) {
 	for k := range 3 {
 		out[k] = uint8(float32(back[k]) + float32(int(c[k])-int(back[k]))*float32(c[3])/255 + 0.5)
 	}
+
 	out[3] = 255
 
 	return out
@@ -144,6 +160,7 @@ func ColorShade(c [4]uint8, shade int) (out [4]uint8) {
 	for k := range 3 {
 		out[k] = uint8(ClampI(int(c[k])+shade, 0, 255))
 	}
+
 	out[3] = c[3]
 
 	return out
@@ -168,6 +185,7 @@ func (rd *Renderer) TextIcon(r Rect, s string, icon *icons.Icon, color [4]uint8,
 	if !enabled {
 		alpha = 0.5
 	}
+
 	rd.textIconAlpha(r, s, icon, color, align, alpha)
 }
 
@@ -177,12 +195,14 @@ func (rd *Renderer) ChoiceTextIcon(r Rect, s string, icon *icons.Icon, color [4]
 	if state&STDisabled != 0 {
 		alpha = 0.5
 	}
+
 	if state&(STSelect|STHover) == 0 {
 		alpha *= 0.75
 		if icon.Tint() != nil {
 			alpha *= 0.8
 		}
 	}
+
 	rd.textIconAlpha(r, s, icon, color, align, alpha)
 }
 
@@ -192,17 +212,22 @@ func (rd *Renderer) textIconAlpha(r Rect, s string, icon *icons.Icon, color [4]u
 
 		return
 	}
+
 	var tint *[4]uint8
+
 	if icon.Tint() == nil {
 		tint = &[4]uint8{color[0], color[1], color[2], 255}
 	}
+
 	if s == "" {
 		rd.Icon(icon, TextIconCX(r, s), float32(r.Ymin)+float32(r.H())*0.5, tint, alpha, 0)
 
 		return
 	}
+
 	// Reserve space on the left before aligning the label.
 	rd.Icon(icon, textIconLeftCX(rd, r), float32(r.Ymin)+float32(r.H())*0.5, tint, alpha, 0)
+
 	r.Xmin += rd.IconSize() + IRound(2*rd.Scale())
 	rd.TextIn(r, s, color, align, false)
 }

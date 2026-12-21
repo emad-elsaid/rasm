@@ -20,6 +20,7 @@ func New(o Opt, nodes ...*graphnode.GraphNode) *NodeEditor {
 	n := &NodeEditor{data: nodeEdit{zoom: 1, panx: -1e30, pany: -1e30}}
 	rasm.InitBase(n)
 	o.Apply(n)
+
 	if o.Height != nil {
 		n.SetHeight(float32(*o.Height))
 	}
@@ -29,8 +30,11 @@ func New(o Opt, nodes ...*graphnode.GraphNode) *NodeEditor {
 			n.Add(node)
 		}
 	}
+
 	SetNodeEditorLinks(n, o.Links)
+
 	onLinks, onDelete := o.OnLinks, o.OnDelete
+
 	rasm.On(n, rasm.Handlers{
 		ChangeArgs: func(_ rasm.Widget, a, b float64) {
 			switch int(a) {

@@ -11,6 +11,7 @@ import (
 func TestMaterial_SetFactor(t *testing.T) {
 	m := New()
 	m.SetFactor(func(float64, float64) float64 { return 0 })
+
 	i := (m.sphere.H/2)*m.sphere.W + m.sphere.W/2
 	before := m.sphere.PX[i]
 	m.SetFactor(func(float64, float64) float64 { return 1 })

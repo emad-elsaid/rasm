@@ -43,18 +43,24 @@ func (g *Gizmo) radius() float64 {
 
 func (g *Gizmo) pick(p complex128) handle {
 	var best handle
+
 	distance := 7 * float64(rasm.RendererOf(g).Scale())
+
 	if (g.mode == Translate || g.mode == Bounds) && cmplx.Abs(p-g.center()) <= distance {
 		return handle{axis: 4}
 	}
+
 	g.geometry(func(h handle, a, b complex128) {
 		if h.axis == 0 {
 			return
 		}
+
 		if a != b {
 			t := min(1, max(0, real((p-a)/(b-a))))
+
 			a += complex(t, 0) * (b - a)
 		}
+
 		if d := cmplx.Abs(p - a); d <= distance {
 			best, distance = h, d
 		}
@@ -79,14 +85,17 @@ func (g *Gizmo) geometry(visit func(handle, complex128, complex128)) {
 			if math.Abs(imag(u*cmplx.Conj(v)))*r*r < 1 {
 				continue
 			}
+
 			previous := c + complex(r, 0)*u
 
 			for j := 1; j <= 96; j++ {
 				sn, cs := math.Sincos(float64(j) * math.Pi / 48)
 				p := c + complex(r*cs, 0)*u + complex(r*sn, 0)*v
 				visit(h, previous, p)
+
 				previous = p
 			}
+
 			sn, cs := math.Sincos(g.value.Rotation[i])
 			mark := complex(r*cs, 0)*u + complex(r*sn, 0)*v
 			visit(h, c+.91*mark, c+1.06*mark)
@@ -95,6 +104,7 @@ func (g *Gizmo) geometry(visit func(handle, complex128, complex128)) {
 			if g.mode == Scale {
 				length *= min(1.18, max(.22, g.value.Scale[i]))
 			}
+
 			visit(h, c, c+a*complex(length, 0))
 		}
 	}
@@ -111,6 +121,7 @@ func (g *Gizmo) box(c complex128, visit func(handle, complex128, complex128)) {
 	}
 
 	var half [3]complex128
+
 	for i := range n {
 		half[i] = g.axes[i] * complex(g.size[i]*g.value.Scale[i]/2, 0)
 	}
@@ -121,6 +132,7 @@ func (g *Gizmo) box(c complex128, visit func(handle, complex128, complex128)) {
 
 		for i := range n {
 			h.side[i] = float64(2*((mask>>i)&1) - 1)
+
 			p += complex(h.side[i], 0) * half[i]
 		}
 
@@ -142,7 +154,9 @@ func (g *Gizmo) box(c complex128, visit func(handle, complex128, complex128)) {
 
 		for _, s := range []float64{-1, 1} {
 			h := handle{axis: i + 1}
+
 			h.side[i] = s
+
 			p := c + complex(s, 0)*half[i]
 			visit(h, p, p)
 		}
@@ -153,6 +167,7 @@ func (g *Gizmo) box(c complex128, visit func(handle, complex128, complex128)) {
 func (g *Gizmo) Draw(rd *rasm.Renderer) {
 	rd.ClipPush(g.X, g.Y, g.W, g.H)
 	defer rd.ClipPop()
+
 	scale := rd.Scale()
 	ink := [4]float32{.06, .07, .1, .86}
 	colors := [...][4]float32{
@@ -164,14 +179,17 @@ func (g *Gizmo) Draw(rd *rasm.Renderer) {
 		{.84, .91, 1, 1},
 	}
 	hot := g.hot
+
 	if g.active.axis != 0 {
 		hot = g.active
 	}
+
 	g.geometry(func(h handle, a, b complex128) {
 		color := colors[h.axis]
 		if h.axis != 0 && h == hot {
 			color = [4]float32{1, .78, .15, 1}
 		}
+
 		x, y := float32(real(b)), float32(imag(b))
 		if a != b {
 			rd.R.Line(float32(real(a)), float32(imag(a)), x, y, 4*scale, ink)

@@ -67,10 +67,12 @@ func addRecentFile(path string) bool {
 	if err != nil {
 		return false
 	}
+
 	name, err := windows.UTF16PtrFromString(absolute)
 	if err != nil {
 		return false
 	}
+
 	_, _, _ = shell32.NewProc("SHAddToRecentDocs").Call(3, uintptr(unsafe.Pointer(name)))
 
 	return true
@@ -80,10 +82,12 @@ func notifyDesktop(title, body, icon string) int {
 	if body == "" {
 		body, title = title, ""
 	}
+
 	data := &notifyIconData{flags: nifInfo, infoFlags: 1}
 	if !copyWide(data.title[:], title) || !copyWide(data.info[:], body) {
 		return 0
 	}
+
 	if _, err := startTray(nil, icon, data); err != nil {
 		return 0
 	}
@@ -96,6 +100,7 @@ func openTray(t *Tray) (trayDriver, error) {
 	if !copyWide(data.tip[:], t.tooltip) {
 		return nil, errors.New("shell: invalid tooltip")
 	}
+
 	d, err := startTray(t, t.icon, data)
 	if err != nil {
 		return nil, err
@@ -109,10 +114,12 @@ func copyWide(dst []uint16, text string) bool {
 	if err != nil {
 		return false
 	}
+
 	n := copy(dst[:len(dst)-1], words)
 	if n > 0 && words[n-1] >= 0xd800 && words[n-1] <= 0xdbff {
 		n--
 	}
+
 	dst[n] = 0
 
 	return true
@@ -120,6 +127,7 @@ func copyWide(dst []uint16, text string) bool {
 
 func (data *notifyIconData) send(op uintptr) bool {
 	data.size = uint32(unsafe.Sizeof(*data))
+
 	ok, _, _ := shellIcon.Call(op, uintptr(unsafe.Pointer(data)))
 
 	return ok != 0
@@ -131,12 +139,14 @@ func (data *notifyIconData) sendIcon(op uintptr, icon string) bool {
 		if err != nil {
 			return false
 		}
+
 		data.icon, _, _ = user32.NewProc("LoadImageW").Call(0, uintptr(unsafe.Pointer(path)), 1, 0, 0, 0x50)
 	}
 
 	switch {
 	case data.icon != 0:
 		defer func() { _, _, _ = user32.NewProc("DestroyIcon").Call(data.icon) }()
+
 		if data.flags&nifInfo != 0 {
 			data.infoFlags, data.balloonIcon = 4, data.icon
 		}
@@ -145,6 +155,7 @@ func (data *notifyIconData) sendIcon(op uintptr, icon string) bool {
 	default:
 		data.icon, _, _ = user32.NewProc("LoadIconW").Call(0, 32512)
 	}
+
 	data.flags |= nifIcon
 
 	return data.icon != 0 && data.send(op)
@@ -170,6 +181,7 @@ func (d *windowsTray) close() {
 	if ok, _, _ := postMessage.Call(d.hwnd, trayStop, 0, 0); ok == 0 {
 		_, _, _ = user32.NewProc("SendMessageW").Call(d.hwnd, trayStop, 0, 0)
 	}
+
 	<-d.done
 }
 
@@ -183,9 +195,11 @@ type windowClass struct {
 
 func registerTrayClass() (*windowClass, error) {
 	var instance windows.Handle
+
 	if err := windows.GetModuleHandleEx(2, nil, &instance); err != nil {
 		return nil, err
 	}
+
 	name, _ := windows.UTF16PtrFromString("Rasm.shell")
 	taskbar, _ := windows.UTF16PtrFromString("TaskbarCreated")
 	restart, _, _ := user32.NewProc("RegisterWindowMessageW").Call(uintptr(unsafe.Pointer(taskbar)))
@@ -209,6 +223,7 @@ func registerTrayClass() (*windowClass, error) {
 		return 0
 	})
 	class := &windowClass{instance: uintptr(instance), name: name, proc: proc}
+
 	if atom, _, err := user32.NewProc("RegisterClassW").Call(uintptr(unsafe.Pointer(class))); atom == 0 {
 		return nil, err
 	}
@@ -221,9 +236,12 @@ func startTray(t *Tray, icon string, data *notifyIconData) (*windowsTray, error)
 	if err != nil {
 		return nil, err
 	}
+
 	d := &windowsTray{tray: t, done: make(chan struct{})}
 	ready := make(chan error)
+
 	go d.run(class, icon, data, ready)
+
 	if err := <-ready; err != nil {
 		<-d.done
 
@@ -235,8 +253,11 @@ func startTray(t *Tray, icon string, data *notifyIconData) (*windowsTray, error)
 
 func (d *windowsTray) run(class *windowClass, icon string, data *notifyIconData, ready chan<- error) {
 	defer close(d.done)
+
 	runtime.LockOSThread()
+
 	defer runtime.UnlockOSThread()
+
 	hwnd, _, err := user32.NewProc("CreateWindowExW").Call(0, uintptr(unsafe.Pointer(class.name)), 0,
 		0x80000000, 0, 0, 0, 0, 0, 0, class.instance, 0)
 	if hwnd == 0 {
@@ -244,15 +265,21 @@ func (d *windowsTray) run(class *windowClass, icon string, data *notifyIconData,
 
 		return
 	}
+
 	defer func() { _, _, _ = user32.NewProc("DestroyWindow").Call(hwnd) }()
+
 	d.hwnd, data.hwnd = hwnd, hwnd
+
 	data.flags |= nifMessage
+
 	data.callback = trayCallback
+
 	if !data.sendIcon(nimAdd, icon) {
 		ready <- errors.New("shell: could not add notification icon")
 
 		return
 	}
+
 	defer (&notifyIconData{hwnd: hwnd}).send(nimDelete)
 
 	if d.tray == nil {
@@ -262,7 +289,9 @@ func (d *windowsTray) run(class *windowClass, icon string, data *notifyIconData,
 			return
 		}
 	}
+
 	ready <- nil
+
 	d.pump()
 }
 
@@ -273,6 +302,7 @@ func (d *windowsTray) pump() {
 		wp, lp              uintptr
 		time, x, y, private uint32
 	}
+
 	get := user32.NewProc("GetMessageW")
 	dispatch := user32.NewProc("DispatchMessageW")
 
@@ -303,6 +333,7 @@ func (d *windowsTray) restore() {
 	t := d.tray
 	t.mu.Lock()
 	defer t.mu.Unlock()
+
 	data := notifyIconData{hwnd: d.hwnd, flags: nifMessage | nifTip, callback: trayCallback}
 	copyWide(data.tip[:], t.tooltip)
 	data.sendIcon(nimAdd, t.icon)
@@ -310,8 +341,11 @@ func (d *windowsTray) restore() {
 
 func (d *windowsTray) activate(event uintptr) {
 	t := d.tray
+
 	var point struct{ x, y int32 }
+
 	_, _, _ = user32.NewProc("GetCursorPos").Call(uintptr(unsafe.Pointer(&point)))
+
 	x, y := point.x, point.y
 
 	switch event {
@@ -319,8 +353,10 @@ func (d *windowsTray) activate(event uintptr) {
 		t.enqueue(func() { shellEmit(t, rasm.EvActivate, nil, float64(x), float64(y)) })
 	case 0x205, 0x7b:
 		t.mu.Lock()
+
 		items := rasm.MenuSpecCopy(t.menu)
 		t.mu.Unlock()
+
 		if len(items) != 0 {
 			d.popup(items, x, y)
 		}
@@ -329,14 +365,21 @@ func (d *windowsTray) activate(event uintptr) {
 
 func (d *windowsTray) popup(items []rasm.MenuItem, x, y int32) {
 	var commands []rasm.MenuItem
+
 	menu := popupMenu(items, &commands)
+
 	if menu == 0 {
 		return
 	}
+
 	defer func() { _, _, _ = user32.NewProc("DestroyMenu").Call(menu) }()
+
 	_, _, _ = user32.NewProc("SetForegroundWindow").Call(d.hwnd)
+
 	id, _, _ := user32.NewProc("TrackPopupMenu").Call(menu, 0x182, uintptr(x), uintptr(y), 0, d.hwnd, 0)
+
 	_, _, _ = postMessage.Call(d.hwnd, 0, 0, 0)
+
 	if id > 0 && id <= uintptr(len(commands)) {
 		d.tray.selectItem(commands[id-1])
 	}
@@ -366,24 +409,32 @@ func appendCommand(menu uintptr, item rasm.MenuItem, commands *[]rasm.MenuItem) 
 
 		return ok != 0
 	}
+
 	label := item.Text
 	if item.Shortcut != "" {
 		label += "\t" + item.Shortcut
 	}
+
 	text, err := windows.UTF16PtrFromString(strings.ReplaceAll(label, "&", "&&"))
 	if err != nil {
 		return false
 	}
+
 	var flags, id uintptr
+
 	if item.Enabled == 0 {
 		flags |= 1
 	}
+
 	if item.Checked > 0 {
 		flags |= 8
 	}
+
 	if len(item.Sub) != 0 {
 		flags |= 16
+
 		id = popupMenu(item.Sub, commands)
+
 		if id == 0 {
 			return false
 		}
@@ -391,6 +442,7 @@ func appendCommand(menu uintptr, item rasm.MenuItem, commands *[]rasm.MenuItem) 
 		*commands = append(*commands, item)
 		id = uintptr(len(*commands))
 	}
+
 	ok, _, _ := appendMenu.Call(menu, flags, id, uintptr(unsafe.Pointer(text)))
 	if ok == 0 && len(item.Sub) != 0 {
 		_, _, _ = user32.NewProc("DestroyMenu").Call(id)

@@ -21,18 +21,22 @@ func AddAreas[T rasm.Widget](s *Screen, axis int, factor float32, areas []T) {
 	if axis != AxisH {
 		axis = AxisV
 	}
+
 	if factor <= 0 || factor >= 1 {
 		factor = 0.5
 	}
+
 	// rasm factors run from the left, and from the bottom for AxisH
 	splitFactor := factor
 	if axis == AxisH {
 		splitFactor = 1 - factor
 	}
+
 	newIsFirst := splitFactor <= 0.5
 	if axis == AxisH {
 		newIsFirst = splitFactor > 0.5
 	}
+
 	var current *Area
 
 	for _, child := range areas {
@@ -40,21 +44,27 @@ func AddAreas[T rasm.Widget](s *Screen, axis int, factor float32, areas []T) {
 		if tpl == nil {
 			continue
 		}
+
 		if current == nil {
 			s.Add(tpl)
+
 			current = tpl
+
 			continue
 		}
+
 		next := current.split(axis, splitFactor)
 		if next == nil {
 			break
 		}
+
 		if newIsFirst {
 			// Move the current area before installing the next template.
 			moveArea(current, next)
 			moveArea(tpl, current)
 		} else {
 			moveArea(tpl, next)
+
 			current = next
 		}
 	}
@@ -70,6 +80,7 @@ func CreateArea(s *Screen, editor string, axis int, factor float32) *Area {
 	if s == nil {
 		return nil
 	}
+
 	if len(s.Kids) == 0 {
 		a := s.newArea(editor)
 		a.SetFill(true)
@@ -77,6 +88,7 @@ func CreateArea(s *Screen, editor string, axis int, factor float32) *Area {
 
 		return a
 	}
+
 	a := s.area(len(s.Kids)-1).split(axis, factor)
 	if a != nil {
 		a.SetEditor(editor)
@@ -104,30 +116,39 @@ func ApplyRegion(child rasm.Widget, o RegionOpts) rasm.Widget {
 	if node == nil {
 		return nil
 	}
+
 	if o.Region != "" {
 		RegionSetName(node, o.Region)
 	}
+
 	if o.Side != "" {
 		RegionSetSide(node, o.Side)
 	}
+
 	if o.Size != nil {
 		RegionSetSize(node, *o.Size)
 	}
+
 	if o.Hidden {
 		RegionSetHidden(node, true)
 	}
+
 	if o.Overlap != nil {
 		RegionSetOverlap(node, *o.Overlap)
 	}
+
 	if o.Hotkey != "" {
 		RegionSetHotkey(node, o.Hotkey)
 	}
+
 	if o.Resizable != nil {
 		RegionSetResizable(node, *o.Resizable)
 	}
+
 	if o.MaxSize != nil {
 		RegionSetMaxSize(node, *o.MaxSize)
 	}
+
 	setResize(node, o.OnResize)
 
 	return node.Widget
@@ -138,6 +159,7 @@ func moveArea(tpl, dst *Area) {
 	if tpl == nil || dst == nil || tpl == dst {
 		return
 	}
+
 	dst.editor = tpl.Editor()
 	dst.Desc = tpl.Desc
 	dst.Weight = tpl.Weight
@@ -147,6 +169,7 @@ func moveArea(tpl, dst *Area) {
 	dst.SetEnabled(tpl.Enabled())
 	dst.SetEvents(tpl.EventsEnabled())
 	dst.SetViewEvents(tpl.ViewEventsEnabled())
+
 	dst.Retained, tpl.Retained = tpl.Retained, false
 	dst.MoveHandlers(tpl)
 
@@ -166,6 +189,7 @@ func AreaRegionOf(a *Area, region string) rasm.Widget {
 	if a == nil || typ < 0 {
 		return nil
 	}
+
 	if child := a.region(typ); child != nil {
 		return child.Widget
 	}
@@ -191,6 +215,7 @@ func setResize(n *rasm.Base, cb func(size int, hidden bool)) {
 	if n == nil || cb == nil {
 		return
 	}
+
 	fn := func(_ rasm.Widget, size int, hidden bool) { cb(size, hidden) }
 	rasm.On(n, rasm.Handlers{Resize: fn})
 }

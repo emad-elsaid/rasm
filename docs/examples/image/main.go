@@ -20,6 +20,7 @@ func main() {
 
 		return
 	}
+
 	// #region image
 	image := image.New(
 		"sample.png",

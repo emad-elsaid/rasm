@@ -60,10 +60,12 @@ func (s *Targets) NewTarget(w, h int) (gpu.Target, error) {
 	if s.closed || s.rendering || s.allocate == nil {
 		return nil, gpu.ErrNoDevice
 	}
+
 	t := &target{owner: s}
 	if _, err := t.Resize(w, h); err != nil {
 		return nil, err
 	}
+
 	s.live[t] = struct{}{}
 
 	return t, nil
@@ -74,11 +76,13 @@ func (s *Targets) Retire(release func()) {
 	if release == nil {
 		return
 	}
+
 	if s.rendering || len(s.sampled) != 0 {
 		s.retired = append(s.retired, release)
 
 		return
 	}
+
 	release()
 }
 
@@ -87,10 +91,12 @@ func (s *Targets) OnClose(release func()) func() {
 	if release == nil || s.closed || s.device == nil {
 		return func() {}
 	}
+
 	e := s.cleanup.PushBack(release)
 
 	return func() {
 		s.cleanup.Remove(e)
+
 		e.Value = nil
 	}
 }
@@ -107,9 +113,12 @@ func (s *Targets) End() {
 		for t := range s.live {
 			t.queued = false
 		}
+
 		clear(s.sampled)
+
 		s.sampled = s.sampled[:0]
 	}
+
 	s.drain()
 }
 
@@ -121,7 +130,9 @@ func (s *Targets) Close() {
 	for s.cleanup.Len() != 0 {
 		e := s.cleanup.Back()
 		release := s.cleanup.Remove(e).(func())
+
 		e.Value = nil
+
 		release()
 	}
 
@@ -132,6 +143,7 @@ func (s *Targets) Close() {
 
 func (s *Targets) drain() {
 	releases := s.retired
+
 	s.retired = nil
 
 	for _, release := range releases {
@@ -144,12 +156,16 @@ func (s *Targets) draw(box [4]float32, value gpu.Target, alpha float32) error {
 	if !ok || t.owner != s || !t.ready || s.rendering {
 		return gpu.ErrTarget
 	}
+
 	uv := [4]float32{0, 0, 1, 1}
 	if s.flip {
 		uv[1], uv[3] = 1, 0
 	}
+
 	t.queued = true
+
 	slot := TargetSlot - len(s.sampled)
+
 	s.sampled = append(s.sampled, t.surface)
 	s.batch.TexturedQuad(box, uv, [4]float32{1, 1, 1, alpha}, slot)
 
@@ -169,19 +185,24 @@ func (t *target) Resize(w, h int) (bool, error) {
 	if s.closed || s.rendering || t.surface == nil && t.width != 0 {
 		return false, gpu.ErrTarget
 	}
+
 	if !TextureFits(w, h, s.limit) {
 		return false, fmt.Errorf("%w: unsupported size %dx%d", gpu.ErrTarget, w, h)
 	}
+
 	if t.width == w && t.height == h {
 		return false, nil
 	}
+
 	fresh, err := s.allocate(w, h)
 	if err != nil {
 		return false, err
 	}
+
 	if old := t.surface; old != nil {
 		s.Retire(old.Release)
 	}
+
 	t.surface, t.width, t.height = fresh, w, h
 	t.ready, t.queued = false, false
 
@@ -193,18 +214,23 @@ func (t *target) Render(fn gpu.RenderFunc) error {
 	if s.closed || s.rendering {
 		return gpu.ErrTarget
 	}
+
 	if fn == nil || t.surface == nil || t.queued {
 		return gpu.ErrTarget
 	}
+
 	s.rendering = true
 	t.ready = false
+
 	defer func() {
 		s.rendering = false
 		if len(s.sampled) == 0 {
 			s.drain()
 		}
 	}()
+
 	err := t.surface.Render(t, fn)
+
 	t.ready = err == nil && t.surface != nil
 
 	return err
@@ -214,7 +240,9 @@ func (t *target) Close() {
 	if t.surface == nil {
 		return
 	}
+
 	delete(t.owner.live, t)
 	t.owner.Retire(t.surface.Release)
+
 	t.surface, t.ready = nil, false
 }

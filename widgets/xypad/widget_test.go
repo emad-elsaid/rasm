@@ -12,12 +12,15 @@ import (
 func TestXYPad_Drag(t *testing.T) {
 	t.Run("release completes the drag", func(t *testing.T) {
 		var changes [][2]float64
+
 		w := New("", 0, 0, Opt{
 			X: Axis{Step: .5}, Y: Axis{Step: .5},
 			OnChange: func(x, y float64) { changes = append(changes, [2]float64{x, y}) },
 		})
 		s := coretest.New(w, 200, 220)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Press(100, 100, 0)
 		s.Motion(-20, -30, 0)
@@ -30,21 +33,27 @@ func TestXYPad_Drag(t *testing.T) {
 	t.Run("caption is outside the plot", func(t *testing.T) {
 		w := New("Position", .5, .5, Opt{})
 		s := coretest.New(w, 200, 220)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Click(20, 218, 0)
+
 		x, y := w.Values()
 		require.Equal(t, .5, x)
 		require.Equal(t, .5, y)
 	})
 	t.Run("signed axes snap independently and cancel atomically", func(t *testing.T) {
 		var changes [][2]float64
+
 		w := New("Offset", 0, 0, Opt{
 			X: Axis{Min: -2, Max: 2, Step: 1}, Y: Axis{Max: 10, Step: 2},
 			OnChange: func(x, y float64) { changes = append(changes, [2]float64{x, y}) },
 		})
 		s := coretest.New(w, 200, 220)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Press(149, 46, 0)
 		s.Motion(-20, -30, 0)
@@ -54,11 +63,14 @@ func TestXYPad_Drag(t *testing.T) {
 	t.Run("keyboard selects accessible axis", func(t *testing.T) {
 		w := New("", 0, 0, Opt{Y: Axis{Max: 10, Step: 2}})
 		s := coretest.New(w, 200, 220)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Click(1, 195, 0)
 		s.Key("", "Up", 0)
 		require.Equal(t, 2., w.ScalarValue())
+
 		_, hi, step, _, _ := w.Bounds()
 		require.Equal(t, 10., hi)
 		require.Equal(t, 2., step)

@@ -14,6 +14,7 @@ import (
 
 func TestRendererCandidates(t *testing.T) {
 	t.Setenv("DISPLAY", "")
+
 	cands := RendererCandidates()
 	require.Len(t, cands, 3)
 
@@ -30,12 +31,14 @@ func TestWindow_GpuSetup(t *testing.T) {
 	t.Run("GPUSkipsTransparentWindows", func(t *testing.T) {
 		t.Setenv("DISPLAY", "")
 		t.Setenv(gpuEnv, "")
+
 		r := gpu.NewRaster(8, 8)
 		auto := &Window{xid: 1, depth: 32, w: 8, h: 8, raster: r, gpuWanted: true}
 		require.NoError(t, auto.gpuSetup(), "auto keeps transparent windows on software")
 		require.False(t, r.SinkAttached())
 
 		t.Setenv(gpuEnv, "gl")
+
 		explicit := &Window{xid: 1, depth: 32, w: 8, h: 8, raster: r, gpuWanted: true}
 		require.ErrorIs(t, explicit.gpuSetup(), ErrNoGLPresenter)
 		require.False(t, r.SinkAttached())
@@ -44,6 +47,7 @@ func TestWindow_GpuSetup(t *testing.T) {
 	t.Run("VulkanUnavailableFallsBackToSoftware", func(t *testing.T) {
 		t.Setenv("DISPLAY", "")
 		t.Setenv(gpuEnv, "vulkan")
+
 		r := gpu.NewRaster(16, 16)
 		w := &Window{xid: 1, depth: 24, w: 16, h: 16, raster: r, gpuWanted: true}
 		require.ErrorIs(t, w.gpuSetup(), selection.ErrRendererUnavailable)

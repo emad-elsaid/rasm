@@ -26,7 +26,9 @@ func fontDirs() []string {
 	if testFontDirs != nil {
 		return testFontDirs
 	}
+
 	var dirs []string
+
 	add := func(dir string) {
 		if dir != "" {
 			dirs = append(dirs, dir)
@@ -40,7 +42,9 @@ func fontDirs() []string {
 		if win == "" {
 			win = "C:/Windows"
 		}
+
 		add(win + "/Fonts")
+
 		if local := os.Getenv("LOCALAPPDATA"); local != "" {
 			add(local + "/Microsoft/Windows/Fonts")
 		}
@@ -48,6 +52,7 @@ func fontDirs() []string {
 		add("/System/Library/Fonts")
 		add("/System/Library/Fonts/Supplemental")
 		add("/Library/Fonts")
+
 		if home := os.Getenv("HOME"); home != "" {
 			add(home + "/Library/Fonts")
 		}
@@ -67,6 +72,7 @@ func fontDirs() []string {
 		} {
 			add(dir)
 		}
+
 		if home := os.Getenv("HOME"); home != "" {
 			add(home + "/.local/share/fonts")
 			add(home + "/.fonts")
@@ -110,16 +116,22 @@ var (
 // warmFontIndex starts a background scan once per index generation.
 func warmFontIndex() {
 	fontIndexMu.Lock()
+
 	if fontIndexVal != nil || fontIndexWait != nil {
 		fontIndexMu.Unlock()
 
 		return
 	}
+
 	wait := make(chan struct{})
+
 	fontIndexWait = wait
+
 	gen := fontIndexGen
 	fontIndexMu.Unlock()
+
 	dirs := fontDirs() // read on this thread: the goroutine owns no globals
+
 	go fontIndexBuildAndPublish(gen, wait, dirs)
 }
 
@@ -127,19 +139,25 @@ func warmFontIndex() {
 func indexReady() *fontIndex {
 	for {
 		fontIndexMu.Lock()
+
 		if fontIndexVal != nil {
 			idx := fontIndexVal
 			fontIndexMu.Unlock()
 
 			return idx
 		}
+
 		if wait := fontIndexWait; wait != nil {
 			fontIndexMu.Unlock()
 			<-wait
+
 			continue
 		}
+
 		wait := make(chan struct{})
+
 		fontIndexWait = wait
+
 		gen := fontIndexGen
 		fontIndexMu.Unlock()
 		fontIndexBuildAndPublish(gen, wait, fontDirs())
@@ -148,13 +166,17 @@ func indexReady() *fontIndex {
 
 func fontIndexBuildAndPublish(gen uint, wait chan struct{}, dirs []string) {
 	idx := buildFontIndex(dirs)
+
 	fontIndexMu.Lock()
+
 	if gen == fontIndexGen { // a reset since: don't publish a stale read
 		fontIndexVal = idx
 	}
+
 	if fontIndexWait == wait {
 		fontIndexWait = nil
 	}
+
 	fontIndexMu.Unlock()
 	close(wait)
 }
@@ -169,7 +191,9 @@ func FontIndexReady() bool {
 
 func resetFontIndex() {
 	fontIndexMu.Lock()
+
 	fontIndexGen++
+
 	fontIndexVal = nil
 	fontIndexWait = nil
 	fontIndexMu.Unlock()
@@ -198,7 +222,9 @@ func fontIndexDir(idx *fontIndex, dir string, seen map[string]bool) {
 	if err != nil || seen[key] {
 		return
 	}
+
 	seen[key] = true
+
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return
@@ -209,15 +235,20 @@ func fontIndexDir(idx *fontIndex, dir string, seen map[string]bool) {
 		if name == "" || name[0] == '.' {
 			continue
 		}
+
 		path := filepath.Join(dir, name)
+
 		st, err := os.Stat(path)
 		if err != nil {
 			continue
 		}
+
 		if st.IsDir() {
 			fontIndexDir(idx, path, seen)
+
 			continue
 		}
+
 		if st.Mode().IsRegular() && fontFileName(name) {
 			fontIndexFile(idx, path)
 		}
@@ -229,6 +260,7 @@ func fontFileName(name string) bool {
 	if n < 5 || name[n-4] != '.' {
 		return false
 	}
+
 	ext := name[n-3:]
 
 	return sameName(ext, "ttf") || sameName(ext, "otf") || sameName(ext, "ttc")
@@ -241,17 +273,22 @@ func fontIndexFile(idx *fontIndex, path string) {
 	if err != nil || !st.Mode().IsRegular() {
 		return
 	}
+
 	f, err := os.Open(path)
 	if err != nil {
 		return
 	}
+
 	defer func() { _ = f.Close() }()
+
 	// Read tables directly after validation to avoid a separate read for each name.
 	offsets := fontFaceOffsets(f)
 	if len(offsets) == 0 {
 		return
 	}
+
 	file := len(idx.paths)
+
 	idx.paths = append(idx.paths, path)
 
 	for i, off := range offsets {
@@ -269,10 +306,12 @@ func fontFaceOffsets(r io.ReaderAt) []uint32 {
 	if err != nil {
 		return nil
 	}
+
 	hdr := readAt(r, 0, 12)
 	if hdr == nil || string(hdr[:4]) != "ttcf" {
 		return []uint32{0}
 	}
+
 	n := col.NumFonts()
 	buf := readAt(r, 12, n*4)
 
@@ -287,6 +326,7 @@ func fontFaceOffsets(r io.ReaderAt) []uint32 {
 func fontDataOS2Style(data []byte, index int) int {
 	r := bytes.NewReader(data)
 	offsets := fontFaceOffsets(r)
+
 	if index < 0 || index >= len(offsets) {
 		return 0
 	}
@@ -298,6 +338,7 @@ func readAt(r io.ReaderAt, off int64, n int) []byte {
 	if n <= 0 || off < 0 {
 		return nil
 	}
+
 	buf := make([]byte, n)
 	if _, err := r.ReadAt(buf, off); err != nil {
 		return nil
@@ -314,6 +355,7 @@ func (idx *fontIndex) addNamed(family string, file, index, style int) {
 			return
 		}
 	}
+
 	idx.named = append(idx.named, namedFace{family: family, file: file, index: index, style: style})
 }
 
@@ -323,10 +365,12 @@ func fontOS2Style(f io.ReaderAt, off int64) int {
 	if hdr == nil {
 		return 0
 	}
+
 	nt := int(be16(hdr[4:]))
 	if nt == 0 {
 		return 0
 	}
+
 	dir := readAt(f, off+12, nt*16)
 	if dir == nil {
 		return 0
@@ -337,18 +381,22 @@ func fontOS2Style(f io.ReaderAt, off int64) int {
 		if string(t[:4]) != "OS/2" {
 			continue
 		}
+
 		n := min(int(be32(t[12:])), 64)
 		if n < 6 {
 			return 0
 		}
+
 		buf := readAt(f, int64(be32(t[8:])), n)
 		if buf == nil {
 			return 0
 		}
+
 		style := 0
 		if be16(buf[4:]) >= 600 {
 			style |= FontBold
 		}
+
 		if n >= 64 && be16(buf[62:])&1 != 0 {
 			style |= FontItalic
 		}
@@ -365,14 +413,17 @@ func fontIndexNames(f io.ReaderAt, off int64, add func(string)) {
 	if hdr == nil {
 		return
 	}
+
 	nt := int(be16(hdr[4:]))
 	if nt == 0 {
 		return
 	}
+
 	dir := readAt(f, off+12, nt*16)
 	if dir == nil {
 		return
 	}
+
 	var nameOff, nameLen uint32
 
 	for k := range nt {
@@ -381,14 +432,17 @@ func fontIndexNames(f io.ReaderAt, off int64, add func(string)) {
 			nameOff, nameLen = be32(t[8:]), be32(t[12:])
 		}
 	}
+
 	if nameOff == 0 || nameLen < 6 {
 		return
 	}
+
 	// Storage offset, record offset and record length are all uint16.
 	nm := readAt(f, int64(nameOff), int(min(nameLen, 3*65535)))
 	if nm == nil {
 		return
 	}
+
 	count := int(be16(nm[2:]))
 
 	strings := int(be16(nm[4:]))
@@ -401,9 +455,11 @@ func fontIndexNames(f io.ReaderAt, off int64, add func(string)) {
 		// "Yu Gothic Medium" (1) and "Yu Gothic" (16)
 		familyName := id == 1 || id == 16
 		supported := plat == 0 || plat == 1 || plat == 3
+
 		if !familyName || !supported || strings+soff+length > len(nm) {
 			continue
 		}
+
 		family := nameUTF8(nm[strings+soff:strings+soff+length], plat != 1)
 		if family != "" {
 			add(family)
@@ -414,7 +470,9 @@ func fontIndexNames(f io.ReaderAt, off int64, add func(string)) {
 // nameUTF8 decodes UTF-16BE names or the ASCII subset of single-byte Mac names.
 func nameUTF8(s []byte, utf16be bool) string {
 	var out strings.Builder
+
 	out.Grow(len(s))
+
 	if !utf16be {
 		for _, c := range s {
 			if c < 0x80 {
@@ -427,17 +485,22 @@ func nameUTF8(s []byte, utf16be bool) string {
 
 	for len(s) >= 2 {
 		c := rune(be16(s))
+
 		s = s[2:]
+
 		if utf16.IsSurrogate(c) {
 			if len(s) < 2 {
 				break
 			}
+
 			c = utf16.DecodeRune(c, rune(be16(s)))
 			if c == '\uFFFD' {
 				continue
 			}
+
 			s = s[2:]
 		}
+
 		out.WriteRune(c)
 	}
 
@@ -463,9 +526,11 @@ func sameName(a, b string) bool {
 		if ca >= 'A' && ca <= 'Z' {
 			ca += 32
 		}
+
 		if cb >= 'A' && cb <= 'Z' {
 			cb += 32
 		}
+
 		if ca != cb {
 			return false
 		}
@@ -484,21 +549,27 @@ func fontNamed(family string, style int) (path string, index, have int, ok bool)
 		if !sameName(e.family, family) {
 			continue
 		}
+
 		diff := e.style ^ style
 		cost := 0
+
 		if diff&FontBold != 0 {
 			cost += 2
 		}
+
 		if diff&FontItalic != 0 {
 			cost++
 		}
+
 		if cost < bestCost {
 			best, bestCost = i, cost
 		}
 	}
+
 	if best < 0 {
 		return "", 0, 0, false
 	}
+
 	e := &idx.named[best]
 
 	return idx.paths[e.file], e.index, e.style, true

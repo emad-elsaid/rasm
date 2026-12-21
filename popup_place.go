@@ -48,17 +48,22 @@ func PopupPlaceOf(widget Widget) *PopupPlacement {
 func PopupPlace(widget Widget, winW, winH int) {
 	p := BaseOf(widget)
 	rd := CtxRenderer(p.Ctx())
+
 	if IsFullWindowPopup(p) {
 		Arrange(p, 0, 0, winW, winH, rd)
 
 		return
 	}
+
 	pl := PopupPlaceOf(p)
 	if pl == nil {
 		return
 	}
+
 	w, h := Natural(p, rd)
+
 	var x, y int
+
 	o := p.Parent
 
 	switch {
@@ -68,30 +73,39 @@ func PopupPlace(widget Widget, winW, winH int) {
 		} else {
 			x = max(0, pl.SideXL-w)
 		}
+
 		y = max(0, min(pl.SideY, winH-h))
 	case pl.AtX != PlaceNone: // at a point (context menus)
 		x = max(0, min(pl.AtX, winW-w))
 		y = pl.AtY
+
 		if y+h > winH {
 			y = max(0, y-h)
 		}
+
 	default: // below the owner; flipped above when there is no room
 		if o != nil {
 			w = max(w, o.W)
 		}
+
 		var ox, oy, oh int
+
 		if o != nil {
 			ox, oy, oh = o.X, o.Y, o.H
 		}
+
 		y = oy + oh
 		if y+h > winH && oy-h >= 0 {
 			y = oy - h
 		}
+
 		x = max(0, min(ox, winW-w))
 	}
+
 	if pl.FitWindow {
 		w, h = min(w, max(0, winW)), min(h, max(0, winH))
 		x, y = max(0, min(x, winW-w)), max(0, min(y, winH-h))
 	}
+
 	Arrange(p, x, y, w, h, rd)
 }

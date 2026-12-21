@@ -94,9 +94,11 @@ var easeMu sync.RWMutex
 func easeExit() {
 	easeMu.Lock()
 	defer easeMu.Unlock()
+
 	easePool.tables = nil
 	easePool.names = nil
 	easePool.gen++
+
 	easeLuts = nil
 }
 
@@ -104,11 +106,14 @@ func easeExit() {
 func poolAdd(xy []float32, inner *Ease) (int, float32) {
 	easeMu.Lock()
 	defer easeMu.Unlock()
+
 	gen := float32(easePool.gen)
 	if inner == nil && len(xy) < 4 {
 		return 0, gen
 	}
+
 	var innerEase Ease
+
 	if inner != nil {
 		innerEase = *inner
 	}
@@ -119,6 +124,7 @@ func poolAdd(xy []float32, inner *Ease) (int, float32) {
 			return i + 1, gen
 		}
 	}
+
 	easePool.tables = append(easePool.tables, easeTable{xy: xy, inner: innerEase})
 
 	return len(easePool.tables), gen
@@ -128,6 +134,7 @@ func poolAdd(xy []float32, inner *Ease) (int, float32) {
 func poolGet(e *Ease) *easeTable {
 	easeMu.RLock()
 	defer easeMu.RUnlock()
+
 	if e.Table > 0 && e.Table <= len(easePool.tables) && e.P[poolGen] == float32(easePool.gen) {
 		return &easePool.tables[e.Table-1]
 	}
@@ -138,12 +145,15 @@ func poolGet(e *Ease) *easeTable {
 func tableEval(tb *easeTable, x float32) float32 {
 	p := tb.xy
 	n := len(p)/2 - 1
+
 	if n < 1 {
 		return x
 	}
+
 	if x <= p[0] {
 		return p[1]
 	}
+
 	if x >= p[2*n] {
 		return p[2*n+1]
 	}
@@ -157,8 +167,10 @@ func tableEval(tb *easeTable, x float32) float32 {
 			hi = mid
 		}
 	}
+
 	x0, x1 := p[2*lo], p[2*hi]
 	y0, y1 := p[2*lo+1], p[2*hi+1]
+
 	if x1 > x0 {
 		return y0 + (y1-y0)*(x-x0)/(x1-x0)
 	}
@@ -176,6 +188,7 @@ func cosQuarter(t float32) float32 {
 // fastExp2 is 2^x without a library call (expo eases, every frame).
 func fastExp2(x float32) float32 {
 	x = clampF(x, -126.0, 126.0)
+
 	fi := float32(int(x+126.0) - 126)
 	f := x - fi
 	p := 1.0 + f*(0.6931472+f*(0.2402265+f*(0.0555041+f*(0.0096181+f*0.0013334))))
@@ -189,6 +202,7 @@ func clampedInt(x float32, lo, hi int) int {
 	if !(x >= float32(lo)) {
 		return lo
 	}
+
 	if x >= float32(hi) {
 		return hi
 	}
@@ -200,19 +214,23 @@ func clampedInt(x float32, lo, hi int) int {
 
 func bounceOut(t float32) float32 {
 	const n1, d1 = float32(7.5625), float32(2.75)
+
 	if t < 1.0/d1 {
 		return n1 * t * t
 	}
+
 	if t < 2.0/d1 {
 		t -= 1.5 / d1
 
 		return n1*t*t + 0.75
 	}
+
 	if t < 2.5/d1 {
 		t -= 2.25 / d1
 
 		return n1*t*t + 0.9375
 	}
+
 	t -= 2.625 / d1
 
 	return n1*t*t + 0.984375
@@ -231,14 +249,18 @@ func bezier(p [4]float32, x float32) float32 {
 	for range 8 {
 		fx := ((ax*s+bx)*s+cx)*s - x
 		d := (3.0*ax*s+2.0*bx)*s + cx
+
 		if float32(math.Abs(float64(fx))) < 1e-6 {
 			return ((ay*s+by)*s + cy) * s
 		}
+
 		if float32(math.Abs(float64(d))) < 1e-6 {
 			break
 		}
+
 		s -= fx / d
 	}
+
 	lo, hi := float32(0.0), float32(1.0)
 
 	s = x
@@ -247,11 +269,13 @@ func bezier(p [4]float32, x float32) float32 {
 		if float32(math.Abs(float64(fx-x))) < 1e-6 {
 			break
 		}
+
 		if fx < x {
 			lo = s
 		} else {
 			hi = s
 		}
+
 		s = 0.5 * (lo + hi)
 	}
 
@@ -261,16 +285,20 @@ func bezier(p [4]float32, x float32) float32 {
 func stepsEase(p [4]float32, t float32) float32 {
 	n := clampedInt(p[0], 1, math.MaxInt-1)
 	pos := clampedInt(p[1], 0, StepsBoth)
+
 	if t >= 1.0 {
 		return 1.0
 	}
+
 	if !(t >= 0.0) { // before it, and NaN
 		return 0.0
 	}
+
 	step := int(math.Floor(float64(t * float32(n))))
 	if pos == StepsStart || pos == StepsBoth {
 		step++
 	}
+
 	jumps := n
 
 	switch pos {
@@ -279,6 +307,7 @@ func stepsEase(p [4]float32, t float32) float32 {
 	case StepsBoth:
 		jumps = n + 1
 	}
+
 	if jumps > 0 {
 		return clampF(float32(step)/float32(jumps), 0.0, 1.0)
 	}
@@ -294,6 +323,7 @@ func slowEase(p [4]float32, t float32) float32 {
 	p3 := p1 + ratio
 	yoyo := p[2] != 0.0
 	r := t + (0.5-t)*power
+
 	if t < p1 {
 		u := 1.0 - t/p1
 		if yoyo {
@@ -302,6 +332,7 @@ func slowEase(p [4]float32, t float32) float32 {
 
 		return r - u*u*u*u*r
 	}
+
 	if t > p3 {
 		u := (t - p3) / p1
 		if yoyo {
@@ -314,6 +345,7 @@ func slowEase(p [4]float32, t float32) float32 {
 
 		return r + (t-r)*u*u*u*u
 	}
+
 	if yoyo {
 		return 1.0
 	}
@@ -366,7 +398,9 @@ func baseIn(e *Ease, t float32) float32 {
 		period := max(e.P[1]/min(1.0, max(e.P[0], 1e-3)), 1e-3)
 		s := period / (2.0 * piF) * float32(math.Asin(float64(1.0/a)))
 		u := 1.0 - t
+
 		var out float32
+
 		if u >= 1.0 {
 			out = 1.0
 		} else {
@@ -390,6 +424,7 @@ func (e *Ease) Eval(t float32) float32 {
 		if !(t > 0.0 && t < 1.0) { // the ends, and NaN
 			return t
 		}
+
 		if y := lutGet(e); y != nil {
 			return lutEval(y, t)
 		}
@@ -418,6 +453,7 @@ func (e *Ease) Eval(t float32) float32 {
 
 		return 0.5 * (2.0 - float32(math.Pow(2.0, float64(-10.0*(u-1.0)))))
 	}
+
 	if t <= 0.0 || t >= 1.0 {
 		if t <= 0.0 {
 			return 0.0
@@ -445,8 +481,10 @@ func (e *Ease) expoScale(t float32) float32 {
 	if !(a > 0.0 && b > 0.0) || float32(math.Abs(float64(b-a))) < 1e-9 {
 		return t
 	}
+
 	tb := poolGet(e)
 	inner := t
+
 	if tb != nil {
 		inner = tb.inner.Eval(t)
 	}
@@ -458,6 +496,7 @@ func (e *Ease) expoScale(t float32) float32 {
 func lutGet(e *Ease) []float32 {
 	easeMu.RLock()
 	defer easeMu.RUnlock()
+
 	if e.Table > 0 && e.Table <= len(easeLuts) && easeLuts[e.Table-1].p == e.P {
 		return easeLuts[e.Table-1].y
 	}
@@ -487,6 +526,7 @@ func bezierLut(p [4]float32) int {
 			y[i] = bezier(p, x)
 		}
 	}
+
 	easeLuts = append(easeLuts, easeLut{p: p, y: y})
 
 	return len(easeLuts)
@@ -511,6 +551,7 @@ func EaseBezier(x1, y1, x2, y2 float32) Ease {
 			finiteOr32(y2, 0.0),
 		},
 	}
+
 	e.Table = bezierLut(e.P)
 
 	return e
@@ -542,10 +583,12 @@ func EasePoints(xy [][2]float32) (ease Ease, ok bool) {
 			flat[2*i] = flat[2*i-2]
 		}
 	}
+
 	id, gen := poolAdd(flat, nil)
 	if id == 0 {
 		return ease, false
 	}
+
 	ease = Ease{Kind: EaseKindTable, Mode: EaseAsIs, Table: id, P: [4]float32{0, 0, 0, gen}}
 
 	return ease, true
@@ -556,6 +599,7 @@ func sampled(fn func(p []float32, t float32) float32, p []float32, n int) (ease 
 	xy := make([][2]float32, n)
 	for i := range n {
 		x := float32(i) / float32(n-1)
+
 		xy[i][0] = x
 		xy[i][1] = fn(p, x)
 	}
@@ -566,9 +610,13 @@ func sampled(fn func(p []float32, t float32) float32, p []float32, n int) (ease 
 // hash01 is a deterministic random (rough, wiggle "random"): the same curve every run.
 func hash01(i uint32) float32 {
 	i ^= i >> 16
+
 	i *= 0x7feb352d
+
 	i ^= i >> 15
+
 	i *= 0x846ca68b
+
 	i ^= i >> 16
 
 	return float32(i&0xffffff) / float32(0x1000000)
@@ -612,23 +660,29 @@ func customBounceFn(p []float32, t float32) float32 {
 	total, h := float32(1.0), float32(1.0)
 	for i := 0; i < 12 && h > 1e-3; i++ {
 		h *= k
+
 		total += 2.0 * float32(math.Sqrt(float64(h)))
 	}
+
 	x := t * total
 	if x < 1.0 {
 		return x * x
 	}
+
 	x -= 1.0
 
 	h = 1.0
 	for i := 0; i < 12 && h > 1e-3; i++ {
 		h *= k
+
 		w := 2.0 * float32(math.Sqrt(float64(h)))
+
 		if x < w {
 			u := x/w*2.0 - 1.0
 
 			return 1.0 - h*(1.0-u*u)
 		}
+
 		x -= w
 	}
 
@@ -640,20 +694,25 @@ func roughEase(p [4]float32, t float32) float32 {
 	if !(t > 0 && t < 1) {
 		return clampF(t, 0, 1)
 	}
+
 	segments := clampedInt(p[1], 2, math.MaxInt-1) + 1
 	point := func(i int) float32 {
 		x := float32(i) / float32(segments)
 		if i == 0 || i == segments {
 			return x
 		}
+
 		taper := float32(1.0)
 		tp := clampedInt(p[2], 0, 3)
+
 		if tp == 1 || tp == 3 {
 			taper *= x
 		}
+
 		if tp == 2 || tp == 3 {
 			taper *= 1.0 - x
 		}
+
 		y := x + (hash01(uint32(i)*2654435761)-0.5)*p[0]*0.4*taper
 		if p[3] != 0.0 {
 			return clampF(y, 0.0, 1.0)

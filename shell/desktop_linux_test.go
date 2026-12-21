@@ -18,6 +18,7 @@ import (
 
 func privateBus(t *testing.T) *dbus.Conn {
 	t.Helper()
+
 	cmd := exec.CommandContext(t.Context(), "dbus-daemon", "--session", "--nofork", "--print-address=1")
 	out, err := cmd.StdoutPipe()
 	require.NoError(t, err)
@@ -26,6 +27,7 @@ func privateBus(t *testing.T) *dbus.Conn {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
 	})
+
 	scanner := bufio.NewScanner(out)
 	require.True(t, scanner.Scan())
 	t.Setenv("DBUS_SESSION_BUS_ADDRESS", scanner.Text())
@@ -48,6 +50,7 @@ func TestDesktopFeatures(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, dbus.RequestNameReplyPrimaryOwner, result)
 	}
+
 	require.Equal(t, ShellFeatureRecent|ShellFeatureTray|ShellFeatureNotify|ShellFeatureProgress, Features())
 
 	t.Run("notification", func(t *testing.T) {
@@ -68,12 +71,17 @@ func TestDesktopFeatures(t *testing.T) {
 	})
 
 	t.Run("job", func(t *testing.T) {
-		const server = "org.kde.JobViewServer"
-		const path = dbus.ObjectPath("/JobViewServer/1")
+		const (
+			server = "org.kde.JobViewServer"
+			path   = dbus.ObjectPath("/JobViewServer/1")
+		)
+
 		request := func(string, string, int32) (dbus.ObjectPath, *dbus.Error) { return path, nil }
 		require.NoError(t, bus.ExportMethodTable(map[string]any{"requestView": request}, "/JobViewServer", server))
+
 		percent := make(chan uint32, 1)
 		end := make(chan string, 1)
+
 		require.NoError(t, bus.ExportMethodTable(map[string]any{
 			"setSuspended": func(bool) *dbus.Error { return nil },
 			"setPercent": func(n uint32) *dbus.Error {
@@ -87,6 +95,7 @@ func TestDesktopFeatures(t *testing.T) {
 				return nil
 			},
 		}, path, "org.kde.JobViewV2"))
+
 		var job desktop.Job
 
 		require.True(t, job.Set(ProgressNormal, 0.37))
@@ -94,9 +103,11 @@ func TestDesktopFeatures(t *testing.T) {
 		require.Equal(t, uint32(37), receive(t, percent))
 		require.Empty(t, receive(t, end))
 		require.True(t, job.Set(ProgressIndeterminate, 0))
+
 		_, err := bus.ReleaseName(server)
 		require.NoError(t, err)
 		require.False(t, job.Set(ProgressNormal, 0.5))
+
 		_, err = bus.RequestName(server, dbus.NameFlagDoNotQueue)
 
 		require.NoError(t, err)
@@ -115,6 +126,7 @@ func TestDesktopFeatures(t *testing.T) {
 		}
 		require.NoError(t, bus.ExportMethodTable(map[string]any{"RegisterStatusNotifierItem": register},
 			"/StatusNotifierWatcher", watcher))
+
 		queue := make(chan func(), 4)
 		host := rasm.HostFuncs{CanSchedule_: true, AfterFunc: func(_ time.Duration, fn func()) rasm.Timer {
 			queue <- fn
@@ -123,33 +135,47 @@ func TestDesktopFeatures(t *testing.T) {
 		}}
 		tray, err := NewTray(host, "folder", "Test")
 		require.NoError(t, err)
+
 		defer tray.Close()
+
 		name := receive(t, names)
+
 		_, err = bus.ReleaseName(watcher)
 		require.NoError(t, err)
+
 		_, err = bus.RequestName(watcher, dbus.NameFlagDoNotQueue)
 		require.NoError(t, err)
 		require.Equal(t, name, receive(t, names))
+
 		item := bus.Object(name, itemPath)
+
 		require.True(t, TraySetTooltip(tray, "changed"))
 		require.True(t, TraySetIcon(tray, "edit"))
 
 		icon, err := item.GetProperty(itemInterface + ".IconName")
 		require.NoError(t, err)
 		require.Equal(t, "edit", icon.Value())
+
 		var clicks int
+
 		items := []rasm.MenuItem{{Text: "Open", Enabled: 1, Fn: func(any) { clicks++ }}}
 		require.True(t, TraySetMenu(tray, items))
+
 		items[0].Text = "mutated"
 
 		menu := bus.Object(name, menuPath)
-		var rev uint32
-		var tree menuLayout
+
+		var (
+			rev  uint32
+			tree menuLayout
+		)
+
 		require.NoError(
 			t,
 			desktop.Call(menu, menuInterface+".GetLayout", int32(0), int32(-1), []string{}).Store(&rev, &tree),
 		)
 		require.Len(t, tree.Children, 1)
+
 		var leaf menuLayout
 
 		require.NoError(t, tree.Children[0].Store(&leaf))
@@ -174,7 +200,9 @@ func TestDesktopFeatures(t *testing.T) {
 				Emit: func(any, *Tray, int, any, float64, float64) { t.Error("closed tray delivered event") },
 			},
 		)
+
 		defer SetCallbacks(nil)
+
 		tray.Close()
 		receive(t, queue)()
 		require.False(t, TraySetIcon(tray, "closed"))
@@ -183,12 +211,14 @@ func TestDesktopFeatures(t *testing.T) {
 
 func receive[T any](t *testing.T, ch <-chan T) T {
 	t.Helper()
+
 	select {
 	case v := <-ch:
 		return v
 	case <-time.After(3 * time.Second):
 		t.Fatal("desktop event timed out")
 	}
+
 	var zero T
 
 	return zero

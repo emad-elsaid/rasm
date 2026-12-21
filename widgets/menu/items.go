@@ -62,9 +62,11 @@ func Spec(items []Item) []rasm.MenuItem {
 		if it.Text == "" {
 			out[i].Text = "-"
 		}
+
 		if it.Description != "" {
 			out[i].Data = describedItem{it.Description, it.Data}
 		}
+
 		if it.Checked != nil {
 			if *it.Checked {
 				out[i].Checked = 1
@@ -72,11 +74,14 @@ func Spec(items []Item) []rasm.MenuItem {
 				out[i].Checked = 0
 			}
 		}
+
 		if it.Disabled {
 			out[i].Enabled = 0
 		}
+
 		if it.OnClick != nil {
 			cb := it.OnClick
+
 			out[i].Fn = func(any) { cb() }
 		}
 	}
@@ -89,8 +94,10 @@ func OpenPalette(ctx *rasm.Context, items []Item) {
 	if ctx == nil {
 		return
 	}
+
 	commands := menuFilterWalk(nil, Spec(items), "", true)
 	m := New(commands, Opt{Title: "Type a command…"})
+
 	m.palette = true
 	m.place.CaptureKeys = true
 	m.place.AtX = max(0, (ctx.WinW-24*rasm.CtxRenderer(ctx).Unit())/2)
@@ -104,8 +111,10 @@ func Show(ctx *rasm.Context, w rasm.Widget, items []Item, o Opts) {
 	if ctx == nil {
 		return
 	}
+
 	spec := menuSpecPick(items, o.OnPick)
 	x, y := rasm.PlaceNone, rasm.PlaceNone
+
 	if o.At != nil {
 		x, y = o.At[0], o.At[1]
 	}
@@ -119,14 +128,18 @@ func menuSpecPick(items []Item, onPick func(text string)) []rasm.MenuItem {
 	if onPick == nil {
 		return spec
 	}
+
 	var walk func(us []Item, ks []rasm.MenuItem)
+
 	walk = func(us []Item, ks []rasm.MenuItem) {
 		for i := range us {
 			text := us[i].Text
 			unbound := ks[i].Fn == nil && ks[i].Ref == nil && us[i].Data == nil
+
 			if unbound && text != "-" && text != "" {
 				ks[i].Fn = func(any) { onPick(text) }
 			}
+
 			if len(us[i].Sub) > 0 && i < len(ks) {
 				walk(us[i].Sub, ks[i].Sub)
 			}

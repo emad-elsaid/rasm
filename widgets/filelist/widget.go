@@ -27,6 +27,7 @@ type Filelist struct {
 func New() *Filelist {
 	w := &Filelist{RenameRow: -1}
 	rasm.InitBase(w, &w.HoverIndex, &w.VerticalScroll)
+
 	w.binding = filemodel.ListLink(w)
 
 	return w
@@ -72,7 +73,9 @@ type fbLayout struct {
 
 func fbListLayout(rd *rasm.Renderer, n *Filelist) fbLayout {
 	var l fbLayout
+
 	u := rd.Unit()
+
 	l.borderX = int(0.4 * float32(u))
 	l.borderY = int(0.05 * float32(u))
 	l.padTop = 2 * l.borderY
@@ -143,9 +146,11 @@ func (n *Filelist) RowRect(i int) rasm.Rect {
 func fbRowAt(n *Filelist, l *fbLayout, y int) int {
 	rel := y - (n.Y + l.headerH + l.padTop) + n.Scroll
 	i := -1
+
 	if y >= n.Y+l.headerH && rel >= 0 {
 		i = rel / l.itemH
 	}
+
 	if i < filemodel.Of(n.binding).Nvis {
 		return i
 	}
@@ -161,6 +166,7 @@ func fbScrollerRects(n *Filelist, l *fbLayout) (track, thumb rasm.Rect) {
 	wide := filemodel.Of(n.binding).ScrollerHot || n.DragMode == 1
 	area := fbViewRect(n, l)
 	alpha := 0
+
 	if wide {
 		alpha = 255
 	}
@@ -173,6 +179,7 @@ func fbScrollerRects(n *Filelist, l *fbLayout) (track, thumb rasm.Rect) {
 // fbDrawName clips long names in the middle.
 func fbDrawName(rd *rasm.Renderer, rect rasm.Rect, s string, col [4]uint8) {
 	const ell = "…"
+
 	length := len(s)
 
 	buf := s
@@ -187,33 +194,44 @@ func fbDrawName(rd *rasm.Renderer, rect rasm.Rect, s string, col [4]uint8) {
 		for rs < length && (s[rs]&0xC0) == 0x80 {
 			rs++
 		}
+
 		buf = s[:l] + ell + s[rs:]
 	}
+
 	rd.TextInPad(rect, buf, col, rasm.AlignLeft, false, 0)
 }
 
 func fbDrawTileBackground(rd *rasm.Renderer, r rasm.Rect, i int, selected, highlighted bool) [4]uint8 {
 	w := rd.Theme.ListItem
 	state := 0
+
 	if selected {
 		w.Inner, w.Outline, w.Text = w.InnerSel, w.OutlineSel, w.TextSel
+
 		state |= rasm.STSelect
 	}
+
 	if highlighted { // hover: at least 10%
 		state |= rasm.STHover
+
 		w.Inner[3] = min(229, w.Inner[3]) + 26
 	}
+
 	w = rd.ItemState(i, w, state)
+
 	bgF, outlineF := rasm.RGBA(w.Inner), rasm.RGBA(w.Outline)
 	rad := w.Roundness * float32(rd.Unit())
+
 	if outlineF[3] > 0 {
 		rd.RoundBox(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()), rad, rasm.CnrAll, outlineF)
 	}
+
 	if bgF[3] > 0 {
 		in := 0
 		if outlineF[3] > 0 {
 			in = 1
 		}
+
 		rd.RoundBox(float32(r.Xmin+in), float32(r.Ymin+in), float32(r.W()-2*in), float32(r.H()-2*in),
 			max(0, rad-float32(in)), rasm.CnrAll, bgF)
 	}
@@ -236,35 +254,51 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 	f := filemodel.Of(n.binding)
 	e := filemodel.VisEntry(f, i)
 	t := fbTileRect(n, l, i)
+
 	filemodel.EntryDetails(f, e)
+
 	editing := n.Edit != nil && i == n.RenameRow
 	padx := int(0.1 * float32(rd.Unit()))
+
 	var col [4]uint8
+
 	if !editing {
 		col = fbDrawTileBackground(rd, t, i, e.Sel, n.Hovered() && i == n.Hot)
 	}
+
 	alpha := float32(1)
 	if e.Hidden {
 		alpha = 0.5 // Hidden files use half opacity.
 	}
+
 	rd.Icon(e.Icon, float32(t.Xmin+padx)+float32(l.prvW)*0.5,
 		float32(t.Ymin)+float32(t.H())*0.5, nil, alpha, 0)
+
 	tr := t
+
 	tr.Xmin += l.prvW + 2*padx + 1
+
 	tr.Xmax = t.Xmin + l.colW[fbColName] - l.borderX
+
 	if editing {
 		const state = rasm.STSelect | rasm.STTextInput
+
 		field := rasm.WidgetState(&rd.Theme.Textfield, state)
 		rd.WidgetTextbut(&field, tr, state, rasm.CnrAll)
 		rd.TeDraw(n.Edit, &tr, field.Text)
 	} else {
 		fbDrawName(rd, tr, e.Name, col)
 	}
-	var details [fbColNum]string
-	var shown [fbColNum]bool
+
+	var (
+		details [fbColNum]string
+		shown   [fbColNum]bool
+	)
+
 	if e.Kind != filemodel.FBKindParent {
 		details[fbColDate], shown[fbColDate] = e.Date, true
 	}
+
 	if e.Kind == filemodel.FBKindFile {
 		details[fbColSize], shown[fbColSize] = e.SizeStr, true
 	}
@@ -287,21 +321,26 @@ func fbDrawHint(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 
 		return
 	}
+
 	onlyParent := f.Nvis == 1 && filemodel.VisEntry(f, 0).Kind == filemodel.FBKindParent
 	if f.Nvis > 0 && (!onlyParent || f.Err == "") {
 		return
 	}
+
 	t := fbTileRect(n, l, f.Nvis)
 	c := rd.Theme.FileText
+
 	if f.Search == "" {
 		c[3] /= 2
 	}
+
 	msg := "No items"
 	if f.Err != "" {
 		msg = f.Err
 	} else if f.Search != "" {
 		msg = "No results match the search filter"
 	}
+
 	rd.TextOut(float32(t.Xmin+rd.Unit()), float32(t.Ymin)+0.7*float32(rd.Unit()), msg, c, false)
 }
 
@@ -321,16 +360,20 @@ func fbDrawColumnHeader(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 			if f.Invert {
 				dir = 't'
 			}
+
 			rd.Tria(float32(sx+l.colW[c])-0.3*float32(rd.Unit())-float32(l.colPad)/2.0,
 				float32(n.Y)+float32(l.headerH)*0.5, dir, tc, 0)
 		}
+
 		hr := rasm.R(sx+l.colPad, n.Y+l.borderY, l.colW[c]-2*l.colPad, l.headerH-l.borderY)
 		rd.TextInPad(hr, fbColumns[c].name, rd.Theme.FileText, rasm.AlignLeft, false, 0)
+
 		if c != fbColName {
 			rd.R.Line(float32(sx-1), float32(n.Y)+dividerPad, float32(sx-1),
 				float32(n.Y+l.headerH)-dividerPad, 1, divc)
 		}
 	}
+
 	rd.R.Line(float32(n.X), float32(n.Y)+0.5, float32(n.X+n.W), float32(n.Y)+0.5, 1, divc)
 	rd.R.Line(float32(n.X), float32(n.Y+l.headerH)-0.5, float32(n.X+n.W),
 		float32(n.Y+l.headerH)-0.5, 1, divc)
@@ -339,7 +382,9 @@ func fbDrawColumnHeader(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 // Draw clamps scrolling and paints visible entries beneath a fixed header.
 func (w *Filelist) Draw(rd *rasm.Renderer) {
 	l := fbListLayout(rd, w)
+
 	w.Scroll = rasm.ClampI(w.Scroll, 0, fbMaxScroll(w, &l))
+
 	first := max(0, (w.Scroll-l.padTop)/l.itemH)
 	rows := fbViewH(w, &l)/l.itemH + 2
 	v := fbViewRect(w, &l)
@@ -349,15 +394,19 @@ func (w *Filelist) Draw(rd *rasm.Renderer) {
 	for i := first; i < filemodel.Of(w.binding).Nvis && i < first+rows; i++ {
 		fbDrawRow(rd, w, &l, i)
 	}
+
 	fbDrawHint(rd, w, &l)
 	rd.ClipPop()
 	fbDrawColumnHeader(rd, w, &l)
+
 	if fbHasScroller(w, &l) {
 		track, thumb := fbScrollerRects(w, &l)
 		alpha := 0
+
 		if filemodel.Of(w.binding).ScrollerHot || w.DragMode == 1 {
 			alpha = 255
 		}
+
 		alpha = rasm.IRound(rd.Tween("scroll", float32(alpha), rd.Theme.Motion.Hover))
 		rd.ScrollerDraw(track, thumb, alpha, w.DragMode == 1)
 	}
@@ -368,11 +417,13 @@ func (n *Filelist) Reveal(i int) {
 	l := fbListLayout(rasm.RendererOf(n), n)
 	y := l.padTop + i*l.itemH
 	vh := fbViewH(n, &l)
+
 	if y < n.Scroll {
 		n.Scroll = y
 	} else if y+l.itemH > n.Scroll+vh {
 		n.Scroll = y + l.itemH - vh
 	}
+
 	n.Scroll = rasm.ClampI(n.Scroll, 0, fbMaxScroll(n, &l))
 	rasm.Invalidate(n)
 }
@@ -389,6 +440,7 @@ func fbEndRename(n *Filelist) {
 func fbPressHeader(n *Filelist, l *fbLayout, e *rasm.InputEvent) int {
 	f := filemodel.Of(n.binding)
 	c := fbColumnAt(n, l, e.X)
+
 	if c >= 0 {
 		f.Invert = f.Sort == fbColumns[c].sort && !f.Invert
 		f.Sort = fbColumns[c].sort
@@ -403,20 +455,25 @@ func (w *Filelist) Press(e *rasm.InputEvent) int {
 	f := filemodel.Of(w.binding)
 	l := fbListLayout(rasm.RendererOf(w), w)
 	fbEndRename(w)
+
 	w.DragMode = 0
 	if f.ScrollerHot && fbHasScroller(w, &l) && e.Y >= w.Y+l.headerH {
 		return w.pressScroller(&l, e)
 	}
+
 	if e.Y < w.Y+l.headerH {
 		return fbPressHeader(w, &l, e)
 	}
+
 	i := fbRowAt(w, &l, e.Y)
 	if i >= 0 {
 		filemodel.ClickSelect(f, i, e.Mods)
 
 		return 1
 	}
+
 	filemodel.SelectNone(f) // empty space deselects
+
 	f.Active = -1
 	filemodel.UpdateExec(f)
 	rasm.Invalidate(w)
@@ -429,6 +486,7 @@ func (w *Filelist) Dbl(e *rasm.InputEvent) int {
 	f := filemodel.Of(w.binding)
 	l := fbListLayout(rasm.RendererOf(w), w)
 	i := fbRowAt(w, &l, e.Y)
+
 	if e.Y < w.Y+l.headerH || w.DragMode == 1 || i < 0 {
 		if e.Y < w.Y+l.headerH { // a header click toggles again
 			return w.Press(e)
@@ -436,9 +494,11 @@ func (w *Filelist) Dbl(e *rasm.InputEvent) int {
 
 		return 1
 	}
+
 	if !filemodel.VisEntry(f, i).Sel {
 		filemodel.ClickSelect(f, i, 0)
 	}
+
 	filemodel.OpenEntry(f, i)
 
 	return 1
@@ -448,9 +508,11 @@ func (w *Filelist) Dbl(e *rasm.InputEvent) int {
 func (w *Filelist) Drag(e *rasm.InputEvent) int {
 	l := fbListLayout(rasm.RendererOf(w), w)
 	vh := max(1, fbViewH(w, &l))
+
 	if w.DragMode != 1 {
 		return 0
 	}
+
 	w.Scroll = rasm.ClampI(int(float64(w.dragOrig)+float64(e.Dy)*float64(fbContentH(w, &l))/float64(vh)), 0,
 		fbMaxScroll(w, &l))
 	rasm.Invalidate(w)
@@ -477,6 +539,7 @@ func fbDirtyRow(n *Filelist, l *fbLayout, i int) {
 	ctx := n.Ctx()
 	v := fbViewRect(n, l)
 	y := fbTileRect(n, l, i).Ymin - l.borderY
+
 	if ctx != nil && i >= 0 {
 		ctx.DirtyRect(rasm.Rect{Xmin: n.X, Ymin: max(y, v.Ymin), Xmax: n.X + n.W, Ymax: min(y+l.itemH, v.Ymax)})
 	}
@@ -485,6 +548,7 @@ func fbDirtyRow(n *Filelist, l *fbLayout, i int) {
 func fbDirtyScroller(n *Filelist, l *fbLayout) {
 	ctx := n.Ctx()
 	v := fbViewRect(n, l)
+
 	if ctx != nil {
 		ctx.DirtyRect(rasm.Rect{Xmin: fbScrollerEdge(n), Ymin: v.Ymin, Xmax: v.Xmax, Ymax: v.Ymax})
 	}
@@ -496,10 +560,13 @@ func fbSetHover(n *Filelist, l *fbLayout, hot int, onScroller bool) {
 	if hot != n.Hot {
 		fbDirtyRow(n, l, n.Hot)
 		fbDirtyRow(n, l, hot)
+
 		n.Hot = hot
 	}
+
 	if onScroller != f.ScrollerHot {
 		fbDirtyScroller(n, l)
+
 		f.ScrollerHot = onScroller
 	}
 }
@@ -508,9 +575,11 @@ func fbListMove(n *Filelist, e *rasm.InputEvent) int {
 	l := fbListLayout(rasm.RendererOf(n), n)
 	onScroller := fbHasScroller(n, &l) && e.Y >= n.Y+l.headerH && e.X >= fbScrollerEdge(n)
 	hot := -1
+
 	if !onScroller {
 		hot = fbRowAt(n, &l, e.Y)
 	}
+
 	fbSetHover(n, &l, hot, onScroller)
 
 	return 0
@@ -529,11 +598,14 @@ func (w *Filelist) Wheel(e *rasm.InputEvent) int {
 	if rasm.EvShift(e) {
 		return 0
 	}
+
 	l := fbListLayout(rasm.RendererOf(w), w)
 	ns := rasm.ClampI(w.Scroll-e.Delta*l.itemH*fbWheelRows, 0, fbMaxScroll(w, &l))
+
 	if ns == w.Scroll {
 		return 0
 	}
+
 	w.Scroll = ns
 	rasm.Invalidate(w) // first, so the hover rows below merge into it
 	fbListMove(w, e)
@@ -559,10 +631,13 @@ func (w *Filelist) Key(e *rasm.InputEvent) int {
 func (w *Filelist) FinishEdit(confirm bool) {
 	f := filemodel.Of(w.binding)
 	i := w.RenameRow
+
 	w.RenameRow = -1
+
 	if confirm && w.Edit != nil && w.Edit.Text != "" {
 		filemodel.Rename(f, i, w.Edit.Text)
 	}
+
 	rasm.Invalidate(w)
 }
 
@@ -612,13 +687,18 @@ func (w *Filelist) WidgetInfo() rasm.Metadata {
 
 func (w *Filelist) pressScroller(l *fbLayout, e *rasm.InputEvent) int {
 	f := filemodel.Of(w.binding)
+
 	f.ScrollerHot = true
+
 	track, thumb := fbScrollerRects(w, l)
 	vh := max(1, fbViewH(w, l))
+
 	if e.Y < thumb.Ymin || e.Y >= thumb.Ymax {
 		t := float32(e.Y-track.Ymin) / float32(vh) * float32(fbContentH(w, l))
+
 		w.Scroll = rasm.ClampI(int(t-float32(vh)*0.5), 0, fbMaxScroll(w, l))
 	}
+
 	w.DragMode = 1
 	w.dragOrig = w.Scroll
 	rasm.Invalidate(w)

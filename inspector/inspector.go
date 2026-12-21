@@ -74,7 +74,9 @@ func Attach(ctx *rasm.Context) *Inspector {
 	if ctx.Trace != nil {
 		panic("inspector: trace already installed")
 	}
+
 	i := &Inspector{ctx: ctx, start: time.Now(), clips: make(map[*rasm.Base][4]int)}
+
 	i.trace = rasm.Trace{Phase: i.phase, Region: i.region, Draw: i.draw, Event: i.event, Overlay: i.drawOverlay}
 	i.picker = toggle.New("Pick widget", false, toggle.Opt{
 		Fixed:    true,
@@ -110,6 +112,7 @@ func Attach(ctx *rasm.Context) *Inspector {
 
 	i.Panel.SetEvents(true)
 	rasm.On(i.Panel, rasm.Handlers{Key: i.panelKey})
+
 	ctx.Trace = &i.trace
 	i.Refresh()
 
@@ -121,6 +124,7 @@ func (i *Inspector) Close() {
 	if i.ctx.Trace == &i.trace {
 		i.ctx.Trace = nil
 	}
+
 	if i.highlight != nil || i.outlines || i.damage {
 		i.repaint()
 	}
@@ -131,16 +135,22 @@ func (i *Inspector) Refresh() {
 	i.dirty = false
 	i.clearFlashes(time.Now())
 	i.syncTree()
+
 	if i.picked != nil {
 		i.reveal(i.picked)
+
 		i.picked = nil
 	}
+
 	i.syncHighlight()
+
 	c := i.ctx
 	renderer := "headless"
+
 	if w, ok := c.Host.(rasm.HostWindow); ok {
 		renderer = w.RendererName()
 	}
+
 	setLabel(i.target, fmt.Sprintf("%s    %d × %d    %.0f%%", renderer, c.WinW, c.WinH, c.Scale()*100))
 	setLabel(i.selection, i.selectionText())
 	setLabel(i.status, fmt.Sprintf(
@@ -183,19 +193,24 @@ func (i *Inspector) phase(p rasm.Phase, begin bool) {
 		if i.Strict && len(i.stack) > 0 && (p == rasm.PhaseFrame || i.stack[len(i.stack)-1].phase == rasm.PhasePaint) {
 			panic("inspector: reentrant " + string(p))
 		}
+
 		if p == rasm.PhaseFrame && len(i.stack) == 0 {
 			i.Last = Stats{Regions: i.Last.Regions[:0]}
 			clear(i.clips)
 		}
+
 		if p == rasm.PhaseLayout {
 			i.Last.Layouts++
 		}
+
 		i.stack = append(i.stack, span{p, time.Now()})
 
 		return
 	}
+
 	last := len(i.stack) - 1
 	elapsed := time.Since(i.stack[last].start)
+
 	i.stack = i.stack[:last]
 	i.dirty = true
 
@@ -205,6 +220,7 @@ func (i *Inspector) phase(p rasm.Phase, begin bool) {
 		if last == 0 && !i.paused && !i.clearing && len(i.Last.Regions) > 0 {
 			i.recordFrame()
 		}
+
 		i.clearing = false
 	case rasm.PhaseLayout:
 		i.Last.Layout += elapsed
@@ -217,11 +233,13 @@ func (i *Inspector) phase(p rasm.Phase, begin bool) {
 
 func (i *Inspector) region(r rasm.Rect) {
 	i.Last.Regions = append(i.Last.Regions, r)
+
 	i.Last.Pixels += r.W() * r.H()
 }
 
 func (i *Inspector) draw(n *rasm.Base, clip [4]int) {
 	i.Last.Draws++
+
 	i.clips[n] = clip
 }
 
@@ -230,6 +248,7 @@ func (i *Inspector) event(n *rasm.Base, e rasm.Event) {
 	if i.events.paused {
 		return
 	}
+
 	kind := strings.TrimPrefix(fmt.Sprintf("%T", e), "rasm.")
 	switch e.(type) {
 	case rasm.PointerEvent, rasm.RawEvent:
@@ -255,11 +274,14 @@ func (i *Inspector) event(n *rasm.Base, e rasm.Event) {
 			kind = names[k]
 		}
 	}
+
 	target := name(n)
 	if n != nil {
 		target = caption(n)
 	}
+
 	entry := eventRecord{time.Since(i.start), kind, target, weak.Make(n)}
+
 	i.events.records = appendBounded(i.events.records, entry, 500)
 	i.events.changed = true
 }
@@ -267,6 +289,7 @@ func (i *Inspector) event(n *rasm.Base, e rasm.Event) {
 func appendBounded[T any](items []T, item T, limit int) []T {
 	if len(items) == limit {
 		copy(items, items[1:])
+
 		items = items[:limit-1]
 	}
 
@@ -277,6 +300,7 @@ func name(n *rasm.Base) string {
 	if n == nil {
 		return "—"
 	}
+
 	if n.Meta.Name == "" {
 		return fmt.Sprintf("%T", n.Widget)
 	}

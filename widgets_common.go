@@ -10,6 +10,7 @@ func (n *ChoiceItems) ItemText(i int) string {
 	if n == nil {
 		return ""
 	}
+
 	items := n.Items
 	if i >= 0 && i < len(items) {
 		return items[i]

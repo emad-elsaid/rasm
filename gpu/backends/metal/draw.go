@@ -12,15 +12,20 @@ func clip(draw frame.Draw, width, height int) (scissor, bool) {
 	if w <= 0 || h <= 0 {
 		return scissor{Width: width, Height: height}, width > 0 && height > 0
 	}
+
 	if x >= width || y >= height || x <= -w || y <= -h {
 		return scissor{}, false
 	}
+
 	if x < 0 {
 		w += x
+
 		x = 0
 	}
+
 	if y < 0 {
 		h += y
+
 		y = 0
 	}
 

@@ -53,18 +53,23 @@ func (w *Reorderable) Arrange(rd *rasm.Renderer) {
 func (w *Reorderable) DrawTree(rd *rasm.Renderer) {
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
 	defer rd.ClipPop()
+
 	var front *rasm.Base
 
 	for _, c := range w.Kids {
 		if !c.Visible() {
 			continue
 		}
+
 		if c == w.source || w.source == nil && rd.Ctx != nil && rd.Ctx.Overlay.Node.IsWithin(c) {
 			front = c
+
 			continue
 		}
+
 		w.drawChild(rd, c)
 	}
+
 	if front != nil {
 		w.drawChild(rd, front)
 	}
@@ -75,15 +80,18 @@ func (w *Reorderable) Move(from, to int) {
 	if from == to || min(from, to) < 0 || max(from, to) >= len(w.Kids) {
 		return
 	}
+
 	c := w.Kids[from]
 	if from < to {
 		copy(w.Kids[from:to], w.Kids[from+1:to+1])
 	} else {
 		copy(w.Kids[to+1:from+1], w.Kids[to:from])
 	}
+
 	w.Kids[to] = c
 	w.Relayout()
 	rasm.Invalidate(w)
+
 	if w.onMove != nil {
 		w.onMove(from, to)
 	}
@@ -95,6 +103,7 @@ func (w *Reorderable) Press(e *rasm.InputEvent) int {
 	if c == nil || e.X >= c.X || e.X < w.X+w.Padding {
 		return 0
 	}
+
 	w.source, w.target = c, c
 	w.grabY, w.dragY = e.Y-c.Y, c.Y
 	rasm.Invalidate(w)
@@ -107,6 +116,7 @@ func (w *Reorderable) Drag(e *rasm.InputEvent) int {
 	if w.source == nil {
 		return 0
 	}
+
 	w.target = w.childAt(e)
 	w.dragY = e.Y - w.grabY
 	rasm.Invalidate(w)
@@ -119,6 +129,7 @@ func (w *Reorderable) Release(e *rasm.InputEvent) int {
 	if w.source == nil {
 		return 0
 	}
+
 	from, to := slices.Index(w.Kids, w.source), slices.Index(w.Kids, w.childAt(e))
 	w.Cancel()
 	w.Move(from, to)
@@ -136,6 +147,7 @@ func (w *Reorderable) Cancel() {
 func (w *Reorderable) Detach(child *rasm.Base) {
 	w.ForgetTween(child)
 	w.ForgetTween(gripAlpha(child))
+
 	if child == w.source || child == w.target {
 		w.Cancel()
 	}
@@ -155,11 +167,13 @@ func (w *Reorderable) drawChild(rd *rasm.Renderer, c *rasm.Base) {
 			y += step
 		}
 	}
+
 	dy := w.Y + rasm.IRound(rd.Tween(c, float32(y-w.Y), timing)) - c.Y
 	if dy != 0 {
 		c.ShiftTree(0, dy)
 		defer c.ShiftTree(0, -dy)
 	}
+
 	alpha = rd.Tween(gripAlpha(c), alpha, rd.Theme.Motion.Press)
 	rd.Icon(icons.Grip, float32(c.X-rd.Unit()/2), float32(c.Y+c.H/2), nil, alpha, 0)
 	rasm.DrawTree(c, rd)

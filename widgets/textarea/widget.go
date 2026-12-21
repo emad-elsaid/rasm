@@ -78,12 +78,16 @@ func (n *Textarea) Init(value string, o Opt) {
 	n.anchor = -1
 	taReindex(rasm.RendererOf(n), n)
 	o.Apply(n)
+
 	if o.Rows > 0 {
 		n.SetRows(o.Rows)
 	}
+
 	n.SetTextValue(value)
+
 	if o.OnChange != nil {
 		cb := o.OnChange
+
 		rasm.On(n, rasm.Handlers{Change: func(rasm.Widget) {
 			cb(n.TextValue())
 		}})
@@ -95,6 +99,7 @@ func (w *Textarea) DropFiles(paths []string) bool {
 	if w.onDropFiles == nil || len(paths) == 0 || !w.Enabled() {
 		return false
 	}
+
 	w.onDropFiles(paths)
 
 	return true
@@ -172,6 +177,7 @@ func (w *Textarea) SetMeasureWidth(px int) {
 // SetWrap controls soft wrapping in browser mode.
 func (w *Textarea) SetWrap(wrap bool) {
 	rasm.Stale(w)
+
 	if w.nowrap == !wrap {
 		return
 	}
@@ -184,6 +190,7 @@ func (w *Textarea) SetWrap(wrap bool) {
 // SetGrow enables content sizing and wrapping at the widget width.
 func (w *Textarea) SetGrow(grow bool) {
 	rasm.Stale(w)
+
 	if w.grow == grow {
 		return
 	}
@@ -196,9 +203,11 @@ func (w *Textarea) SetGrow(grow bool) {
 // SetHTML switches the text area to HTML-style rendering.
 func (w *Textarea) SetHTML(on bool) {
 	w.Stale()
+
 	if w.HTML == on {
 		return
 	}
+
 	w.HTML = on
 	w.Relayout()
 	w.Invalidate()

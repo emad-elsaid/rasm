@@ -29,6 +29,7 @@ func MenuSpecCopy(items []MenuItem) []MenuItem {
 		if out[i].Text == "" {
 			out[i].Text = "-"
 		}
+
 		if len(items[i].Sub) > 0 {
 			out[i].Sub = MenuSpecCopy(items[i].Sub)
 		}

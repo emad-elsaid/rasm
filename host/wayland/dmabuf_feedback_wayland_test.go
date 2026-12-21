@@ -20,6 +20,7 @@ func TestNewDmabufFeedback(t *testing.T) {
 	f.Dispatch(1, fd, dmaU32(size))
 	require.True(t, dmaFdClosed(fd))
 	f.Dispatch(2, -1, dmaDev(0xe280))
+
 	_, ready := f.formats()
 	require.False(t, ready)
 
@@ -36,12 +37,14 @@ func TestNewDmabufFeedback(t *testing.T) {
 	m, ok := f.mainDevice()
 	require.True(t, ok)
 	require.Equal(t, uint64(0xe280), m)
+
 	tr := f.trancheList()
 	require.Len(t, tr, 2)
 	require.Equal(t, dmabufTranche{Device: 0xe280, Flags: 1, Formats: []dmabufFormat{
 		{drmFormatARGB8888, []uint64{0, 0x0100000000000001}},
 	}}, tr[0])
 	require.Equal(t, uint64(0xe281), tr[1].Device)
+
 	got, _ := f.formats()
 	require.Equal(t, []dmabufFormat{
 		{drmFormatARGB8888, []uint64{0, 0x0100000000000001}},
@@ -54,8 +57,10 @@ func TestNewDmabufFeedback(t *testing.T) {
 	f.Dispatch(5, -1, dmaIdx(0))
 	f.Dispatch(3, -1, nil)
 	f.Dispatch(0, -1, nil)
+
 	m, _ = f.mainDevice()
 	require.Equal(t, uint64(7), m)
+
 	got, _ = f.formats()
 	require.Equal(t, []dmabufFormat{{drmFormatXRGB8888, []uint64{0}}}, got)
 }
@@ -63,7 +68,9 @@ func TestNewDmabufFeedback(t *testing.T) {
 func TestReadDmabufTable(t *testing.T) {
 	ent := []dmabufTableEntry{{1, 1}, {2, 2}}
 	fd, _ := dmaTableFD(t, ent, -1)
+
 	defer func() { _ = unix.Close(fd) }()
+
 	require.Nil(t, readDmabufTable(fd, 0))
 	require.Nil(t, readDmabufTable(fd, 17))
 	require.Nil(t, readDmabufTable(fd, 48), "size past the file would fault")

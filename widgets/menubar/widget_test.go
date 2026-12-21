@@ -29,7 +29,9 @@ func TestNew(t *testing.T) {
 		ctx, root := menutest.PickerRig(t)
 		bar := New(Opt{})
 		root.Add(bar)
+
 		a, b := menubutton.New("", nil, menubutton.Opt{}), menubutton.New("", nil, menubutton.Opt{})
+
 		a.Text, b.Text = "File", "Edit"
 		bar.Add(a)
 
@@ -55,6 +57,7 @@ func TestNew(t *testing.T) {
 
 	t.Run("MenuItemsAndBar", func(t *testing.T) {
 		type token struct{ name string }
+
 		ref1, ref2 := &token{"one"}, &token{"two"}
 		data1 := map[string]int{"id": 1}
 		subClicks, topClicks := 0, 0
@@ -111,11 +114,15 @@ func TestMenubar_Arrange(t *testing.T) {
 	ctx, root := menutest.PickerRig(t)
 	bar := New(Opt{})
 	root.Add(bar)
+
 	file, edit := menubutton.New("", nil, menubutton.Opt{}), menubutton.New("", nil, menubutton.Opt{})
+
 	file.Text, edit.Text = "File", "Edit"
 
 	right := button.New("", button.Opt{})
+
 	right.Text = "Go"
+
 	bar.Add(file)
 	bar.Add(edit)
 	bar.Add(right)
@@ -137,6 +144,7 @@ func TestMenubar_Arrange(t *testing.T) {
 
 	r := menutest.DrawRig(testRD, 300, 30)
 	bar.Draw(testRD)
+
 	px := menutest.Pixel(r, bar.W/2, bar.H/2)
 	require.Equal(
 		t,

@@ -16,6 +16,7 @@ func main() {
 	strip := valuestrip.New(color)
 	strip.SetGeometry(rasm.Geom{Reqw: 40, Reqh: 180})
 	strip.SetWeight(0)
+
 	values := color.Readout(strip)
 	content := row.New(row.Opt{}, strip, values)
 	// #endregion value-strip

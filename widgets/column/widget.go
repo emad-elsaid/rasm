@@ -58,32 +58,42 @@ func (n *Column) Key(e *rasm.InputEvent) int {
 		if !ok {
 			return 0
 		}
+
 		components[i] = component
 	}
+
 	ctx := n.Ctx()
+
 	if rasm.KeysymIs(e.Keysym, "c") {
 		var b strings.Builder
+
 		b.WriteByte('[')
 
 		for i, k := range components {
 			if i > 0 {
 				b.WriteString(", ")
 			}
+
 			b.WriteString(k.FormatNumber(k.ScalarValue()))
 		}
+
 		b.WriteByte(']')
+
 		if ctx != nil {
 			ctx.ClipboardSet(b.String())
 		}
 
 		return 1
 	}
+
 	if rasm.KeysymIs(e.Keysym, "v") {
 		if ctx == nil {
 			return 1
 		}
+
 		s := ctx.ClipboardGet()
 		vals := parseVector(s, len(components))
+
 		if len(vals) == len(components) {
 			for i, k := range components {
 				k.SetValue(vals[i])
@@ -104,17 +114,22 @@ func parseVector(s string, count int) []float64 {
 		for i < len(s) && (s[i] == '[' || s[i] == '(' || s[i] == ' ' || s[i] == ',') {
 			i++
 		}
+
 		if i >= len(s) || s[i] == ']' || s[i] == ')' {
 			break
 		}
+
 		if len(out) == count {
 			return nil
 		}
+
 		v, n, ok := floatPrefix(s[i:])
 		if !ok {
 			return nil
 		}
+
 		out = append(out, v)
+
 		i += n
 	}
 
@@ -143,21 +158,29 @@ func floatPrefix(s string) (float64, int, bool) {
 
 		return v, i + len("nan"), true
 	}
+
 	hex := strings.HasPrefix(rest, "0x")
 	markers := "eE"
+
 	if hex {
 		i += 2
+
 		markers = "pP"
 	}
+
 	end, ok := scanMantissa(s, i, hex)
 	if !ok {
 		return 0, 0, false
 	}
+
 	i = scanExponent(s, end, markers)
+
 	number := s[:i]
+
 	if hex && i == end {
 		number += "p0" // ParseFloat requires an exponent for hexadecimal values.
 	}
+
 	v, err := strconv.ParseFloat(number, 64)
 	if err != nil {
 		return 0, 0, false
@@ -188,6 +211,7 @@ func scanExponent(s string, i int, markers string) int {
 	if i == len(s) || strings.IndexByte(markers, s[i]) < 0 {
 		return i
 	}
+
 	j := i + 1
 	if j < len(s) && (s[j] == '+' || s[j] == '-') {
 		j++
@@ -197,6 +221,7 @@ func scanExponent(s string, i int, markers string) int {
 	for j < len(s) && s[j] >= '0' && s[j] <= '9' {
 		j++
 	}
+
 	if j == start {
 		return i
 	}

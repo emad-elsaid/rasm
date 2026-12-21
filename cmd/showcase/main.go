@@ -54,15 +54,20 @@ func (d *demo) refreshRender() {
 	if d.render == nil || d.app == nil {
 		return
 	}
+
 	plan := planRenderer()
 	actual, detail := plan, ""
+
 	if w := d.app.Window; w != nil {
 		d.syncVSync()
+
 		actual = w.RendererName()
+
 		if d.renderErr != nil {
 			detail = d.renderErr.Error()
 		}
 	}
+
 	if detail == "" {
 		var missing []string
 
@@ -71,12 +76,15 @@ func (d *demo) refreshRender() {
 				missing = append(missing, c.Name+": "+c.Detail)
 			}
 		}
+
 		detail = strings.Join(missing, "; ")
 	}
+
 	text := rendererText(plan, actual, host.Name())
 	if text == d.shownText && detail == d.shownTitle {
 		return
 	}
+
 	d.shownText, d.shownTitle = text, detail
 	d.render.SetText(text)
 	d.render.SetDescription(detail)
@@ -87,27 +95,35 @@ func (d *demo) watchRender(w rasm.HostWindow) {
 	last, frames := time.Now(), w.Frames()
 	renderer := w.RendererName()
 	changed := false
+
 	var tick func()
+
 	tick = func() {
 		if !w.IsOpen() {
 			return
 		}
+
 		now, total := time.Now(), w.Frames()
 		delta := total - frames
 		text := "FPS: Idle"
+
 		if delta > 0 {
 			text = fmt.Sprintf("%.0f FPS", float64(delta)/now.Sub(last).Seconds())
 		}
+
 		last, frames = now, total
 		// At low rates, wait for a sample free of the label's own redraw.
 		changed = text != d.fps.Text && (!changed || delta > 2)
 		if changed {
 			d.fps.SetText(text)
 		}
+
 		if name := w.RendererName(); name != renderer {
 			renderer = name
+
 			d.refreshRender()
 		}
+
 		w.After(time.Second, tick)
 	}
 	w.After(time.Second, tick)
@@ -150,6 +166,7 @@ func (d *demo) flash(format string, args ...any) {
 	if d.tools != nil {
 		d.tools.Log(message)
 	}
+
 	if d.status != nil {
 		d.status.SetText(message)
 	}
@@ -159,6 +176,7 @@ func (d *demo) goTab(i int) {
 	if d.tabs == nil || i < 0 || i >= len(d.pages) {
 		return
 	}
+
 	d.tabs.Select(i)
 	d.flash("tab %d · %s", i+1, d.pages[i])
 }
@@ -166,11 +184,13 @@ func (d *demo) goTab(i int) {
 func (d *demo) syncVSync() {
 	window, ok := d.app.Window.(rasm.VSyncWindow)
 	d.vsync.SetEnabled(ok)
+
 	if !ok || window.VSync() {
 		d.vsync.SetValueSilent(1)
 
 		return
 	}
+
 	d.vsync.SetValueSilent(0)
 }
 
@@ -182,11 +202,13 @@ func (d *demo) setVSync(on bool) {
 
 		return
 	}
+
 	if on {
 		d.flash("VSync on · frame pacing enabled")
 
 		return
 	}
+
 	d.flash("VSync off · the compositor may still limit presentation")
 }
 
@@ -213,9 +235,11 @@ func (d *demo) buildHeader() rasm.Widget {
 		Muted: true,
 	})
 	initial := "Dark"
+
 	if rasm.ThemeIsLight() {
 		initial = "Light"
 	}
+
 	theme := enum.New("", []string{"Dark", "Light"}, initial, enum.Opt{
 		Weight: 1, Desc: "Switch this context's theme",
 		OnChange: func(v string) {
@@ -226,7 +250,9 @@ func (d *demo) buildHeader() rasm.Widget {
 			}
 		},
 	})
+
 	d.app.Bind("f12", func() { theme.SetValue(1 - theme.Value) })
+
 	motion := checkbox.New("Transitions", rasm.AnimationsEnabled(), checkbox.Opt{
 		Weight: 1, Desc: "Enable new layout transitions; running loops and color animations continue",
 		OnChange: func(on bool) {
@@ -259,8 +285,10 @@ func (d *demo) buildHeader() rasm.Widget {
 func (d *demo) buildFooter() rasm.Widget {
 	d.status = label.New("Ready · hover for tooltips · Ctrl+1..0 jumps tabs · F12 flips the theme",
 		label.Opt{Weight: 1, Muted: true})
+
 	keys := label.New("drag splits · wheel scrolls · drag curves and ramp stops",
 		label.Opt{Fixed: true, Muted: true})
+
 	d.render = label.New("", label.Opt{Fixed: true, Muted: true})
 
 	return row.New(row.Opt{Spacing: new(10)}, d.status, d.render, keys)
@@ -278,36 +306,47 @@ func run() error {
 	dump := flag.String("dump", "", "write the current tab as a PNG")
 	dumpTabs := flag.String("dump-tabs", "", "render every tab to PNGs in this directory")
 	startTab := flag.Int("tab", 0, "tab index to show first")
+
 	flag.Parse()
+
 	if *bench && (*dump != "" || *dumpTabs != "") {
 		return errors.New("-bench cannot be combined with PNG dumps")
 	}
 
 	d := &demo{}
+
 	d.assets, d.assetErr = loadAssets()
+
 	if d.assetErr != nil {
 		log.Printf("showcase: media assets unavailable: %v", d.assetErr)
 	}
+
 	d.app = app.NewAppWith("Rasm · Kitchen Sink", [2]int{1180, 840}, app.Opts{})
+
 	defer d.app.Close()
 
 	d.setupTabs(*startTab)
+
 	if *bench {
 		return d.benchmark(*startTab, *timeout)
 	}
+
 	if *dumpTabs != "" || *dump != "" {
 		// the dump rasterizes on the CPU, whatever the host would pick
 		d.render.SetText(rendererText(selection.Software, selection.Software, selection.Headless))
 		d.render.SetDescription("headless raster dump")
 	}
+
 	if *dumpTabs != "" {
 		return dumpAll(d, *dumpTabs)
 	}
+
 	if *dump != "" {
 		r := d.app.RenderRaster(0, 0, true)
 		if err := writePNG(*dump, r.Image()); err != nil {
 			return err
 		}
+
 		fmt.Println("wrote", *dump)
 	}
 
@@ -318,14 +357,17 @@ func (d *demo) runWindow(timeout time.Duration) error {
 	if !host.Supported() {
 		return errors.New("no X11 display (set DISPLAY) or use -dump-tabs DIR")
 	}
+
 	d.app.Ctx.OnRenderError = func(err error) {
 		d.renderErr = err
 		d.refreshRender()
 	}
+
 	w, err := d.app.Open()
 	if err != nil {
 		return err
 	}
+
 	d.refreshRender()
 	d.watchRender(w)
 
@@ -337,11 +379,14 @@ func (d *demo) setupTabs(startTab int) {
 		d.tools = inspector.New(d.app.Ctx)
 		d.app.Bind("ctrl+shift+i", d.showInspector)
 	}
+
 	pages, tabs := d.buildPages()
+
 	d.tabs = tabs
 	d.app.Root.Add(d.buildHeader())
 	d.app.Root.Add(tabs)
 	d.app.Root.Add(d.buildFooter())
+
 	if startTab > 0 && startTab < len(d.pages) {
 		tabs.Select(startTab)
 	}
@@ -361,11 +406,14 @@ func dumpAll(d *demo, dir string) error {
 	for i, name := range d.pages {
 		d.tabs.Select(i)
 		d.app.RenderRaster(0, 0, true) // images request on the first frame
+
 		r := d.app.RenderRaster(0, 0, false)
 		path := filepath.Join(dir, fmt.Sprintf("%02d-%s.png", i, slug(name)))
+
 		if err := writePNG(path, r.Image()); err != nil {
 			return err
 		}
+
 		fmt.Println("wrote", path)
 	}
 
@@ -377,8 +425,10 @@ func writePNG(path string, img image.Image) error {
 	if err != nil {
 		return err
 	}
+
 	encodeErr := png.Encode(f, img)
 	closeErr := f.Close()
+
 	if encodeErr != nil {
 		return encodeErr
 	}
@@ -390,6 +440,7 @@ func slug(s string) string {
 	s = strings.ToLower(s)
 
 	var b strings.Builder
+
 	for _, r := range s {
 		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
 			b.WriteRune(r)

@@ -62,27 +62,40 @@ func (s *vkScene) upload() error {
 	if addr == 0 {
 		return errors.New("viewport: missing vkGetPhysicalDeviceMemoryProperties")
 	}
+
 	var properties func(uint64, *physicalDeviceMemoryProperties)
+
 	purego.RegisterFunc(&properties, addr)
 	properties(s.device.PhysicalDevice(), &s.props)
+
 	info := bufferCreateInfo{SType: 12, Size: uint64(len(mesh)), Usage: 0x80}
+
 	var buffer uint64
+
 	if err := vkCheck("vertex buffer", s.createBuffer(s.dev, &info, nil, &buffer)); err != nil {
 		return err
 	}
+
 	s.buffer = buffer
+
 	var req memoryRequirements
+
 	s.bufferMemoryReqs(s.dev, s.buffer, &req)
+
 	if err := s.allocate(req, 6, &s.vertices); err != nil {
 		return err
 	}
+
 	if err := vkCheck("bind vertices", s.bindBufferMemory(s.dev, s.buffer, s.vertices, 0)); err != nil {
 		return err
 	}
+
 	var ptr unsafe.Pointer
+
 	if err := vkCheck("map vertices", s.mapMemory(s.dev, s.vertices, 0, info.Size, 0, &ptr)); err != nil {
 		return err
 	}
+
 	copy(unsafe.Slice((*byte)(ptr), len(mesh)), mesh)
 	s.unmapMemory(s.dev, s.vertices)
 
@@ -94,12 +107,15 @@ func (s *vkScene) allocate(req memoryRequirements, flags uint32, dst *uint64) er
 		if req.MemoryTypeBits&(1<<i) == 0 || s.props.MemoryTypes[i].PropertyFlags&flags != flags {
 			continue
 		}
+
 		info := memoryAllocateInfo{SType: 5, AllocationSize: req.Size, MemoryTypeIndex: i}
 
 		var memory uint64
+
 		if err := vkCheck("allocate", s.allocateMemory(s.dev, &info, nil, &memory)); err != nil {
 			return err
 		}
+
 		*dst = memory
 
 		return nil
@@ -124,11 +140,15 @@ func (s *vkScene) createPass() error {
 		SubpassCount:    1,
 		PSubpasses:      &sub,
 	}
+
 	var pass uint64
+
 	if err := vkCheck("render pass", s.createRenderPass(s.dev, &info, nil, &pass)); err != nil {
 		return err
 	}
+
 	s.pass = pass
+
 	layout := pipelineLayoutCreateInfo{
 		SType:                  30,
 		PushConstantRangeCount: 1,
@@ -136,9 +156,11 @@ func (s *vkScene) createPass() error {
 	}
 
 	var handle uint64
+
 	if err := vkCheck("pipeline layout", s.createPipelineLayout(s.dev, &layout, nil, &handle)); err != nil {
 		return err
 	}
+
 	s.layout = handle
 
 	return nil
@@ -153,23 +175,17 @@ func (s *vkScene) createPipeline() error {
 			CodeSize: uintptr(len(code)),
 			PCode:    (*uint32)(unsafe.Pointer(&code[0])),
 		}
+
 		stages[i].SType = 18
 		stages[i].PName = unsafe.StringData("main\x00")
+
 		if err := vkCheck("shader", s.createShaderModule(s.dev, &info, nil, &stages[i].Module)); err != nil {
 			return err
 		}
+
 		defer s.destroyShaderModule(s.dev, stages[i].Module, nil)
 	}
-	attrs := [3]vertexInputAttributeDescription{
-		{Location: 0, Format: 78}, {Location: 1, Format: 78, Offset: 4}, {Location: 2, Format: 78, Offset: 8},
-	}
-	input := pipelineVertexInputStateCreateInfo{
-		SType:                           19,
-		VertexBindingDescriptionCount:   1,
-		PVertexBindingDescriptions:      &vertexInputBindingDescription{Stride: stride},
-		VertexAttributeDescriptionCount: 3,
-		PVertexAttributeDescriptions:    &attrs[0],
-	}
+
 	dynamic := [2]uint32{0, 1}
 	info := graphicsPipelineCreateInfo{
 		SType:               28,
@@ -177,7 +193,7 @@ func (s *vkScene) createPipeline() error {
 		PStages:             &stages[0],
 		Layout:              s.layout,
 		RenderPass:          s.pass,
-		PVertexInputState:   &input,
+		PVertexInputState:   vertexInputState(),
 		PInputAssemblyState: &pipelineInputAssemblyStateCreateInfo{SType: 20, Topology: 3},
 		PViewportState:      &pipelineViewportStateCreateInfo{SType: 22, ViewportCount: 1, ScissorCount: 1},
 		PRasterizationState: &pipelineRasterizationStateCreateInfo{SType: 23, LineWidth: 1},
@@ -196,51 +212,37 @@ func (s *vkScene) createPipeline() error {
 	}
 
 	var pipeline uint64
+
 	if err := vkCheck("pipeline", s.createGraphicsPipeline(s.dev, 0, 1, &info, nil, &pipeline)); err != nil {
 		return err
 	}
+
 	s.pipeline = pipeline
 
 	return nil
 }
 
+func vertexInputState() *pipelineVertexInputStateCreateInfo {
+	attrs := [3]vertexInputAttributeDescription{
+		{Location: 0, Format: 78}, {Location: 1, Format: 78, Offset: 4}, {Location: 2, Format: 78, Offset: 8},
+	}
+
+	return &pipelineVertexInputStateCreateInfo{
+		SType:                           19,
+		VertexBindingDescriptionCount:   1,
+		PVertexBindingDescriptions:      &vertexInputBindingDescription{Stride: stride},
+		VertexAttributeDescriptionCount: 3,
+		PVertexAttributeDescriptions:    &attrs[0],
+	}
+}
+
 func (s *vkScene) resize(view uint64, w, h uint32) error {
 	s.releaseDepth()
-	image := imageCreateInfo{
-		SType:       14,
-		ImageType:   1,
-		Format:      depthFormat,
-		Extent:      extent3D{w, h, 1},
-		MipLevels:   1,
-		ArrayLayers: 1,
-		Samples:     1,
-		Usage:       0x20,
-	}
-	var depth uint64
-	if err := vkCheck("depth image", s.createImage(s.dev, &image, nil, &depth)); err != nil {
+
+	if err := s.createDepth(w, h); err != nil {
 		return err
 	}
-	s.depth = depth
-	var req memoryRequirements
-	s.imageMemoryReqs(s.dev, s.depth, &req)
-	if err := s.allocate(req, 1, &s.storage); err != nil {
-		return err
-	}
-	if err := vkCheck("bind depth", s.bindImageMemory(s.dev, s.depth, s.storage, 0)); err != nil {
-		return err
-	}
-	info := imageViewCreateInfo{
-		SType:            15,
-		Image:            s.depth,
-		ViewType:         1,
-		Format:           depthFormat,
-		SubresourceRange: imageSubresourceRange{AspectMask: 2, LevelCount: 1, LayerCount: 1},
-	}
-	var attachment uint64
-	if err := vkCheck("depth view", s.createImageView(s.dev, &info, nil, &attachment)); err != nil {
-		return err
-	}
-	s.attachment = attachment
+
 	views := [2]uint64{view, s.attachment}
 	fb := framebufferCreateInfo{
 		SType:           37,
@@ -251,11 +253,65 @@ func (s *vkScene) resize(view uint64, w, h uint32) error {
 		Height:          h,
 		Layers:          1,
 	}
+
 	var framebuffer uint64
+
 	if err := vkCheck("framebuffer", s.createFramebuffer(s.dev, &fb, nil, &framebuffer)); err != nil {
 		return err
 	}
+
 	s.fb, s.view = framebuffer, view
+
+	return nil
+}
+
+func (s *vkScene) createDepth(w, h uint32) error {
+	image := imageCreateInfo{
+		SType:       14,
+		ImageType:   1,
+		Format:      depthFormat,
+		Extent:      extent3D{w, h, 1},
+		MipLevels:   1,
+		ArrayLayers: 1,
+		Samples:     1,
+		Usage:       0x20,
+	}
+
+	var depth uint64
+
+	if err := vkCheck("depth image", s.createImage(s.dev, &image, nil, &depth)); err != nil {
+		return err
+	}
+
+	s.depth = depth
+
+	var req memoryRequirements
+
+	s.imageMemoryReqs(s.dev, s.depth, &req)
+
+	if err := s.allocate(req, 1, &s.storage); err != nil {
+		return err
+	}
+
+	if err := vkCheck("bind depth", s.bindImageMemory(s.dev, s.depth, s.storage, 0)); err != nil {
+		return err
+	}
+
+	info := imageViewCreateInfo{
+		SType:            15,
+		Image:            s.depth,
+		ViewType:         1,
+		Format:           depthFormat,
+		SubresourceRange: imageSubresourceRange{AspectMask: 2, LevelCount: 1, LayerCount: 1},
+	}
+
+	var attachment uint64
+
+	if err := vkCheck("depth view", s.createImageView(s.dev, &info, nil, &attachment)); err != nil {
+		return err
+	}
+
+	s.attachment = attachment
 
 	return nil
 }
@@ -263,16 +319,21 @@ func (s *vkScene) resize(view uint64, w, h uint32) error {
 func (s *vkScene) draw(ctx gpu.Context, cam camera) error {
 	c := ctx.(*vulkan.Context)
 	w, h := ctx.Target().Size()
+
 	if s.view != c.ImageView() {
 		if err := s.resize(c.ImageView(), uint32(w), uint32(h)); err != nil {
 			return err
 		}
 	}
+
 	cmd := c.CommandBuffer()
 	area := rect2D{Extent: extent2D{uint32(w), uint32(h)}}
+
 	var clears [2]clearValue
+
 	clears[0].Color.Float32 = [4]float32{.095, .115, .15, 1}
 	clears[1].Color.Float32[0] = 1
+
 	begin := renderPassBeginInfo{
 		SType:           43,
 		RenderPass:      s.pass,
@@ -300,6 +361,7 @@ func (s *vkScene) releaseDepth() {
 	s.destroyImageView(s.dev, s.attachment, nil)
 	s.destroyImage(s.dev, s.depth, nil)
 	s.freeMemory(s.dev, s.storage, nil)
+
 	s.fb, s.attachment, s.depth, s.storage, s.view = 0, 0, 0, 0, 0
 }
 
@@ -307,6 +369,7 @@ func (s *vkScene) close() {
 	if s.device.Handle() == 0 {
 		return
 	}
+
 	s.releaseDepth()
 	s.destroyPipeline(s.dev, s.pipeline, nil)
 	s.destroyPipelineLayout(s.dev, s.layout, nil)

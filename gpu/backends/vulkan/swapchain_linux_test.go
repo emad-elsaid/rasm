@@ -26,12 +26,14 @@ func TestPickSurfaceFormat(t *testing.T) {
 
 	_, err = pickSurfaceFormat([]surfaceFormat{other})
 	require.ErrorIs(t, err, ErrNoPresent)
+
 	_, err = pickSurfaceFormat(nil)
 	require.ErrorIs(t, err, ErrNoPresent)
 }
 
 func TestBackend_PresentImage(t *testing.T) {
 	var got uint64
+
 	b := &Backend{
 		api: &api{queuePresent: func(q uint64, _ *presentInfo) int32 {
 			got = q

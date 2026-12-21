@@ -32,9 +32,11 @@ func decodeRaster(data []byte, plan ImagePlan) (*ImBuf, error) {
 	if err != nil {
 		return nil, ErrDecode
 	}
+
 	if name == "gif" && img.Bounds() != image.Rect(0, 0, plan.IW, plan.IH) {
 		canvas := image.NewNRGBA(image.Rect(0, 0, plan.IW, plan.IH))
 		draw.Draw(canvas, img.Bounds(), img, img.Bounds().Min, draw.Src)
+
 		img = canvas
 	}
 
@@ -50,12 +52,15 @@ func copyRaster(img image.Image, precise bool) *ImBuf {
 	if img == nil {
 		return nil
 	}
+
 	b := img.Bounds()
 	w, h := b.Dx(), b.Dy()
 	ib := NewImBuf(w, h, 1)
+
 	if ib == nil {
 		return nil
 	}
+
 	nrgba, ok := img.(*image.NRGBA)
 	if !ok {
 		nrgba = image.NewNRGBA(image.Rect(0, 0, w, h))
@@ -66,6 +71,7 @@ func copyRaster(img image.Image, precise bool) *ImBuf {
 		row := nrgba.Pix[y*nrgba.Stride:]
 		if !precise {
 			Premultiply(ib.Rect[y*w:(y+1)*w], row, w)
+
 			continue
 		}
 
@@ -82,6 +88,7 @@ func Premul16(r, g, b, a uint8) uint32 {
 	if a == 0 {
 		return 0
 	}
+
 	a16 := uint32(a) * 0x10201
 	m := func(c uint8) uint32 { return ((uint32(c) * a16) / 0xFFFF) >> 8 }
 

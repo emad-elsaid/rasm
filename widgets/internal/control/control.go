@@ -30,11 +30,14 @@ type CheckOpts struct {
 func Configure(n *Boolean, value bool, o CheckOpts) {
 	o.Apply(n)
 	n.SetValueInitial(rasm.OnOff(value))
+
 	if o.Default != nil {
 		n.SetDefault(rasm.OnOff(*o.Default))
 	}
+
 	if o.OnChange != nil {
 		cb := o.OnChange
+
 		rasm.On(n, rasm.Handlers{Change: func(rasm.Widget) { cb(n.Value != 0) }})
 	}
 }
@@ -55,6 +58,7 @@ func (b *Boolean) FromText(s string) bool {
 
 		return true
 	}
+
 	if rasm.KeysymIs(s, "0") || rasm.KeysymIs(s, "false") || rasm.KeysymIs(s, "no") || rasm.KeysymIs(s, "off") {
 		b.SetValue(0)
 
@@ -84,6 +88,7 @@ func (b *Boolean) SetHTML(on bool) {
 	if b.HTML == on {
 		return
 	}
+
 	b.HTML = on
 	b.Stale()
 	b.Relayout()
@@ -97,7 +102,9 @@ func (b *Boolean) Press(e *rasm.InputEvent) int {
 
 		return 1
 	}
+
 	b.Activate()
+
 	if ctx := b.Ctx(); ctx != nil {
 		ctx.StartDragToggle(rasm.DragGroupToggle, rasm.Btoi(b.Value != 0))
 	}
@@ -110,6 +117,7 @@ func (b *Boolean) Release(e *rasm.InputEvent) int {
 	if b.HTML && e.Inside && b.Enabled() {
 		b.Activate()
 	}
+
 	b.Invalidate()
 
 	return 1

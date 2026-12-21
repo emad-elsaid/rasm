@@ -33,19 +33,24 @@ type demo struct {
 
 func main() {
 	a, v := newDemo()
+
 	w, err := a.Open()
 	if err != nil {
 		a.Close()
 		log.Fatal(err)
 	}
+
 	v.stop = w.Quit
 	if v.err == nil {
 		err = w.Run()
 	}
+
 	a.Close()
+
 	if err != nil {
 		log.Fatal(err)
 	}
+
 	if v.err != nil {
 		log.Fatal(v.err)
 	}
@@ -53,6 +58,7 @@ func main() {
 
 func newDemo() (*app.App, *demo) {
 	v := &demo{zoom: 1, yaw: -0.35, pitch: 0.12, spinning: true}
+
 	v.view = viewport.New(viewport.Opt{
 		Fill:   true,
 		Render: v.render, Close: v.close, Fallback: v.fail,
@@ -62,13 +68,16 @@ func newDemo() (*app.App, *demo) {
 	v.play = button.New("Pause", button.Opt{OnClick: func() {
 		v.spin(!v.spinning)
 	}})
+
 	reset := button.New("Front", button.Opt{OnClick: func() {
 		v.spin(false)
+
 		v.yaw, v.pitch, v.zoom = 0, 0, 1
 		v.view.Redraw()
 	}})
 	hint := label.New("Suzanne   /   Drag to orbit", label.Opt{})
 	hint.SetWeight(5)
+
 	bar := row.New(row.Opt{}, hint, v.play, reset)
 
 	a := app.NewAppWith("Suzanne — 3D viewport", [2]int{800, 600}, app.Opts{}, bar, v.view)
@@ -82,10 +91,12 @@ func (v *demo) frame() {
 	if !v.spinning {
 		return
 	}
+
 	now := time.Now()
 	if !v.last.IsZero() {
 		v.yaw += float32(min(now.Sub(v.last).Seconds(), 0.1)) * 0.48
 	}
+
 	v.last = now
 	v.view.Redraw()
 	v.view.RequestFrame(time.Second / 60)
@@ -93,6 +104,7 @@ func (v *demo) frame() {
 
 func (v *demo) press(e *rasm.InputEvent) int {
 	v.spin(false)
+
 	v.x, v.y = float32(e.Lx), float32(e.Ly)
 
 	return 1
@@ -102,8 +114,11 @@ func (v *demo) move(e *rasm.InputEvent) int {
 	if v.view.Ctx().Grab != &v.view.Base {
 		return 0
 	}
+
 	x, y := float32(e.Lx), float32(e.Ly)
+
 	v.yaw += (x - v.x) * 0.01
+
 	v.pitch = min(1.55, max(-1.55, v.pitch+(y-v.y)*0.01))
 	v.x, v.y = x, y
 	v.view.Redraw()
@@ -128,6 +143,7 @@ func (v *demo) fail(_ *rasm.Renderer, _ rasm.Rect, err error) {
 func (v *demo) close(d gpu.Device) {
 	if v.scene != nil {
 		d.Retire(v.scene.close)
+
 		v.scene = nil
 	}
 }
@@ -136,8 +152,10 @@ func (v *demo) spin(on bool) {
 	if v.spinning == on {
 		return
 	}
+
 	v.spinning = on
 	v.last = time.Time{}
+
 	if on {
 		v.play.SetText("Pause")
 		v.view.RequestFrame(0)
@@ -152,6 +170,7 @@ func (v *demo) render(ctx gpu.Context) error {
 		if err != nil {
 			return err
 		}
+
 		v.scene = s
 	}
 

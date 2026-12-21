@@ -14,6 +14,7 @@ func main() {
 
 		return
 	}
+
 	// #region checkbox
 	node := checkbox.New("Enable shadows", true, checkbox.Opt{})
 	// #endregion checkbox

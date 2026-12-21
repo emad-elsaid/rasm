@@ -150,7 +150,9 @@ func SetHost(name string) error {
 	if err != nil {
 		return err
 	}
+
 	mu.Lock()
+
 	hostSet = n != Auto
 	hostOverride = n
 	mu.Unlock()
@@ -164,7 +166,9 @@ func SetRenderer(name string) error {
 	if err != nil {
 		return err
 	}
+
 	mu.Lock()
+
 	rendererSet = n != Auto
 	rendererOverride = n
 	mu.Unlock()
@@ -175,8 +179,10 @@ func SetRenderer(name string) error {
 // HostRequest is the override, else RASM_HOST, else auto.
 func HostRequest() (string, error) {
 	mu.Lock()
+
 	set, value := hostSet, hostOverride
 	mu.Unlock()
+
 	if set {
 		return value, nil
 	}
@@ -187,8 +193,10 @@ func HostRequest() (string, error) {
 // RendererRequest is the override, else RASM_GPU, else auto.
 func RendererRequest() (string, error) {
 	mu.Lock()
+
 	set, value := rendererSet, rendererOverride
 	mu.Unlock()
+
 	if set {
 		return value, nil
 	}
@@ -202,6 +210,7 @@ func PlanHosts(mode string, candidates []HostOption) ([]HostOption, bool, error)
 	if err != nil {
 		return nil, false, err
 	}
+
 	if m == Auto {
 		plan := make([]HostOption, 0, len(candidates))
 		for _, c := range candidates {
@@ -209,6 +218,7 @@ func PlanHosts(mode string, candidates []HostOption) ([]HostOption, bool, error)
 				plan = append(plan, c)
 			}
 		}
+
 		if len(plan) == 0 {
 			plan = append(plan, HostOption{Name: Headless, Available: true, Detail: "fallback"})
 		}
@@ -220,6 +230,7 @@ func PlanHosts(mode string, candidates []HostOption) ([]HostOption, bool, error)
 		if c.Name != m {
 			continue
 		}
+
 		if !c.Available {
 			return nil, true, fmt.Errorf("%w: %s %s", ErrHostUnavailable, m, c.Detail)
 		}
@@ -236,24 +247,30 @@ func PlanRenderers(mode, host string, candidates []RendererOption) ([]RendererOp
 	if err != nil {
 		return nil, false, err
 	}
+
 	supported := SupportedRenderers(host)
+
 	if m == Auto {
 		plan := make([]RendererOption, 0, len(candidates))
 		for _, c := range candidates {
 			if !supported[c.Name] || !c.Available {
 				continue
 			}
+
 			plan = append(plan, c)
 		}
+
 		if len(plan) == 0 && supported[Software] {
 			plan = append(plan, RendererOption{Name: Software, Available: true, Detail: "fallback"})
 		}
 
 		return plan, false, nil
 	}
+
 	if !supported[m] {
 		return nil, true, fmt.Errorf("%w: %s on %s", ErrRendererUnsupported, m, host)
 	}
+
 	if m == Software {
 		return []RendererOption{{Name: Software, Available: true}}, true, nil
 	}
@@ -262,6 +279,7 @@ func PlanRenderers(mode, host string, candidates []RendererOption) ([]RendererOp
 		if c.Name != m {
 			continue
 		}
+
 		if !c.Available {
 			return nil, true, fmt.Errorf("%w: %s %s", ErrRendererUnavailable, m, c.Detail)
 		}
@@ -296,6 +314,7 @@ func ResolveHost(candidates []HostOption) (HostInfo, error) {
 	if err != nil {
 		return HostInfo{}, err
 	}
+
 	plan, _, err := PlanHosts(mode, candidates)
 	if err != nil {
 		return HostInfo{}, err
@@ -314,6 +333,7 @@ func ResolveRenderer(host string, candidates []RendererOption) (RendererInfo, er
 	if err != nil {
 		return RendererInfo{}, err
 	}
+
 	plan, _, err := PlanRenderers(mode, host, candidates)
 	if err != nil {
 		return RendererInfo{}, err

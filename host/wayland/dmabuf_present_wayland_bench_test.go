@@ -29,6 +29,7 @@ func BenchmarkWaylandPresent(b *testing.B) {
 		if tc.partial {
 			name += "/button"
 		}
+
 		b.Run(name, func(b *testing.B) {
 			s := newMeasuredScene(b, tc.width, tc.height, tc.mode)
 			s.frames(b, 10)
@@ -36,6 +37,7 @@ func BenchmarkWaylandPresent(b *testing.B) {
 			require.Equal(b, tc.height, s.win.raster.Height())
 
 			b.ResetTimer()
+
 			wall, cpu, render := s.measureFrames(b, b.N, tc.partial)
 			b.StopTimer()
 			require.Equal(b, tc.mode == "zero-copy", s.win.GPUZeroCopy())
@@ -48,9 +50,11 @@ func BenchmarkWaylandPresent(b *testing.B) {
 
 func newMeasuredScene(t testing.TB, width, height int, mode string) *zcScene {
 	t.Helper()
+
 	if mode == "readback" {
 		t.Setenv(dmabufEnv, "0")
 	}
+
 	s := newZCScene(t, width, height)
 	if mode == "zero-copy" {
 		s.waitZeroCopy(t)
@@ -63,6 +67,7 @@ func newMeasuredScene(t testing.TB, width, height int, mode string) *zcScene {
 
 func (s *zcScene) measureFrames(t testing.TB, frames int, partial bool) (wall, cpu, render time.Duration) {
 	t.Helper()
+
 	cpu0, start := cpuTime(), time.Now()
 
 	deadline := start.Add(20 * liveWait)
@@ -74,25 +79,33 @@ func (s *zcScene) measureFrames(t testing.TB, frames int, partial bool) (wall, c
 		} else {
 			s.change()
 		}
+
 		before := s.win.Frames()
 		t0 := time.Now()
+
 		var err error
+
 		if partial {
 			_, err = s.win.host.renderWindow(s.win)
 		} else {
 			err = s.win.RenderNow()
 		}
+
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if s.win.Frames() > before {
 			now := time.Now()
+
 			render += now.Sub(t0)
+
 			deadline = now.Add(20 * liveWait)
 			done++
 		} else if time.Now().After(deadline) {
 			t.Fatalf("frames stalled at %d/%d", done, frames)
 		}
+
 		s.win.Pump()
 	}
 
@@ -101,6 +114,7 @@ func (s *zcScene) measureFrames(t testing.TB, frames int, partial bool) (wall, c
 
 func cpuTime() time.Duration {
 	var ru syscall.Rusage
+
 	_ = syscall.Getrusage(syscall.RUSAGE_SELF, &ru)
 
 	return time.Duration(ru.Utime.Nano() + ru.Stime.Nano())

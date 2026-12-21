@@ -28,8 +28,10 @@ func New(label string, x, y float64, o Opt) *XYPad {
 	rasm.InitBase(w, &w.LabelText)
 	o.Apply(w)
 	w.SetLabel(label)
+
 	w.x, w.y = w.horizontal.Min, w.vertical.Min
 	w.SetValues(x, y)
+
 	w.initialX, w.initialY = w.Values()
 	if cb := o.OnChange; cb != nil {
 		rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) { cb(w.x, w.y) }})
@@ -59,11 +61,14 @@ func (w *XYPad) SetValues(x, y float64) {
 	if math.IsNaN(x) || math.IsNaN(y) {
 		return
 	}
+
 	x = max(w.horizontal.Min, min(x, w.horizontal.Max))
 	y = max(w.vertical.Min, min(y, w.vertical.Max))
+
 	if x == w.x && y == w.y {
 		return
 	}
+
 	w.x, w.y = x, y
 	rasm.Changed(w)
 }
@@ -92,6 +97,7 @@ func (w *XYPad) Bounds() (float64, float64, float64, bool, bool) {
 	if w.yActive {
 		a = w.vertical
 	}
+
 	if a.Step == 0 {
 		a.Step = (a.Max - a.Min) / 100
 	}
@@ -118,9 +124,11 @@ func (w *XYPad) FromText(s string) bool {
 	a, b, ok := strings.Cut(s, ",")
 	x, xok := rasm.EvalNumber(a)
 	y, yok := rasm.EvalNumber(b)
+
 	if !ok || !xok || !yok {
 		return false
 	}
+
 	w.SetValues(x, y)
 
 	return true
@@ -151,6 +159,7 @@ func (w *XYPad) Key(e *rasm.InputEvent) int {
 	default:
 		return rasm.Btoi(rasm.ValueKey(w, e))
 	}
+
 	w.Invalidate()
 
 	return 1
@@ -161,6 +170,7 @@ func (w *XYPad) Press(e *rasm.InputEvent) int {
 	if e.Ly >= w.H-min(w.H/3, rasm.RendererOf(w).Unit()) {
 		return 0
 	}
+
 	w.startX, w.startY = w.Values()
 	w.dragging = true
 
@@ -172,6 +182,7 @@ func (w *XYPad) Drag(e *rasm.InputEvent) int {
 	if !w.dragging {
 		return 0
 	}
+
 	r := w.plot(rasm.RendererOf(w))
 	x := float64(e.X-r.Xmin) / float64(max(1, r.W()))
 	y := float64(r.Ymax-e.Y) / float64(max(1, r.H()))
@@ -185,6 +196,7 @@ func (w *XYPad) Release(e *rasm.InputEvent) int {
 	if e.Dragged || e.Dx != 0 || e.Dy != 0 {
 		w.Drag(e)
 	}
+
 	w.dragging = false
 
 	return 1
@@ -226,9 +238,12 @@ func (w *XYPad) Draw(rd *rasm.Renderer) {
 	rd.R.Circle(x, y, 3*rd.Scale(), 0, rasm.RGBA(c.Text))
 
 	caption := rasm.NodeRect(w)
+
 	caption.Ymin = caption.Ymax - min(w.H/3, rd.Unit())
+
 	value := w.Display()
 	rd.TextIn(caption, value, c.Text, rasm.AlignRight, false)
+
 	caption.Xmax -= int(rd.TextWidth(value, false)) + 2*rd.Pad()
 	if caption.W() > 0 {
 		rd.TextIn(caption, w.Label, c.Text, rasm.AlignLeft, false)
@@ -237,8 +252,11 @@ func (w *XYPad) Draw(rd *rasm.Renderer) {
 
 func (w *XYPad) plot(rd *rasm.Renderer) rasm.Rect {
 	r := rasm.NodeRect(w)
+
 	r.Ymax -= min(w.H/3, rd.Unit())
+
 	pad := min(r.W()/4, r.H()/4, rd.Unit()/3)
+
 	r.Xmin, r.Xmax = r.Xmin+pad, r.Xmax-pad
 	r.Ymin, r.Ymax = r.Ymin+pad, r.Ymax-pad
 

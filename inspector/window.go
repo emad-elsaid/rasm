@@ -27,6 +27,7 @@ func New(target *rasm.Context) *Window {
 	if target != nil {
 		target.OnFree(func() {
 			w.Close()
+
 			w.target = nil
 		})
 	}
@@ -42,32 +43,32 @@ func (w *Window) Show() error {
 
 		return nil
 	}
+
 	w.Close()
+
 	ctx := w.target
 	if ctx == nil || ctx.NewWindow == nil || runtime.GOOS == "js" || runtime.GOOS == "android" {
 		return rasm.ErrNoHost
 	}
+
 	parent, ok := ctx.Host.(rasm.HostWindow)
 	if !ok || !parent.IsOpen() {
 		return rasm.ErrNoHost
 	}
+
 	if ctx.Trace != nil {
 		return errors.New("inspector: target already has a trace")
 	}
+
 	view := Attach(ctx)
-	panel := rasm.NewContext(view.Panel)
-	menu.Bind(panel)
-	panel.Bind("ctrl+shift+c", func() { view.pick(view.trace.Pick == nil) })
-	panel.Bind("escape", func() { view.pick(false) })
-	panel.Bind("ctrl+f", func() {
-		view.tabs.Select(elementsTab)
-		view.search.Activate()
-	})
+	panel := view.newPanelContext()
+
 	child, err := ctx.NewWindow("Developer Tools", panel, 1040, 720)
 	if err != nil || child == nil {
 		view.Close()
 		rasm.Unbind(panel)
 		panel.Free()
+
 		if err == nil {
 			return rasm.ErrNoHost
 		}
@@ -84,11 +85,13 @@ func (w *Window) Show() error {
 		return false
 	}})
 	child.Show()
+
 	if !w.schedule() {
 		w.Close()
 
 		return rasm.ErrNoHost
 	}
+
 	ctx.FullDirty = true
 	ctx.Request()
 
@@ -100,15 +103,31 @@ func (w *Window) Close() {
 	if w.child == nil {
 		return
 	}
+
 	if w.timer != nil {
 		w.timer.Stop()
 	}
+
 	w.traffic.current.Store(nil)
 	w.view.Close()
 	w.child.Free()
 	rasm.Unbind(w.panel)
 	w.panel.Free()
+
 	*w = Window{target: w.target, traffic: w.traffic}
+}
+
+func (view *Inspector) newPanelContext() *rasm.Context {
+	panel := rasm.NewContext(view.Panel)
+	menu.Bind(panel)
+	panel.Bind("ctrl+shift+c", func() { view.pick(view.trace.Pick == nil) })
+	panel.Bind("escape", func() { view.pick(false) })
+	panel.Bind("ctrl+f", func() {
+		view.tabs.Select(elementsTab)
+		view.search.Activate()
+	})
+
+	return panel
 }
 
 func (w *Window) schedule() bool {
@@ -116,10 +135,13 @@ func (w *Window) schedule() bool {
 	if _, ok := w.child.(interface{ PollPending() }); ok {
 		clock = w.parent
 	}
+
 	view := w.view
+
 	if !clock.CanSchedule() {
 		return false
 	}
+
 	w.timer = clock.After(time.Second/60, func() {
 		if w.view == view {
 			w.tick()
@@ -133,20 +155,25 @@ func (w *Window) tick() {
 	i := w.view
 	if poller, ok := w.child.(interface{ PollPending() }); ok {
 		poller.PollPending()
+
 		if i != w.view {
 			return
 		}
 	}
+
 	if w.closing || !w.parent.IsOpen() || !w.child.IsOpen() || w.target.Host != w.parent {
 		w.Close()
 
 		return
 	}
+
 	i.syncHighlight()
 	i.drainRequests()
+
 	if i.dirty || i.memoryDue() || (!i.flashUntil.IsZero() && time.Now().After(i.flashUntil)) {
 		i.Refresh()
 	}
+
 	if i == w.view && !w.schedule() {
 		w.Close()
 	}

@@ -17,6 +17,7 @@ func globals(tree fs.FS) (map[string]bool, error) {
 		if err != nil {
 			return err
 		}
+
 		if d.IsDir() {
 			skip := strings.HasPrefix(d.Name(), ".") || d.Name() == "vendor" || d.Name() == "node_modules" ||
 				d.Name() == "testdata"
@@ -26,17 +27,21 @@ func globals(tree fs.FS) (map[string]bool, error) {
 
 			return nil
 		}
+
 		if !strings.HasSuffix(file, ".go") {
 			return nil
 		}
+
 		src, err := fs.ReadFile(tree, file)
 		if err != nil {
 			return err
 		}
+
 		f, err := parser.ParseFile(files, file, src, parser.ParseComments|parser.SkipObjectResolution)
 		if err != nil {
 			return err
 		}
+
 		collectGlobals(names, file, f)
 
 		return nil

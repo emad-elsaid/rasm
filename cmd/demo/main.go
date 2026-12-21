@@ -12,6 +12,7 @@ func main() {
 	mode := flag.String("mode", "raster", "raster, rasm or ui")
 	timeout := flag.Duration("timeout", 8*time.Second, "ui mode run time (0: until closed)")
 	dump := flag.String("dump", "/tmp/opencode/ui-demo.png", "ui mode PNG path")
+
 	flag.Parse()
 
 	switch *mode {

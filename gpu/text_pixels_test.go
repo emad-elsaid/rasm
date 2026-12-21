@@ -14,8 +14,10 @@ import (
 func TestPixelFont_Paragraph(t *testing.T) {
 	data, err := DefaultFont()
 	require.NoError(t, err)
+
 	inter, err := NewPixelFont(data)
 	require.NoError(t, err)
+
 	regular, err := NewPixelFont(goregular.TTF)
 	require.NoError(t, err)
 
@@ -23,11 +25,14 @@ func TestPixelFont_Paragraph(t *testing.T) {
 		pm, err := inter.Paragraph("A", 640, 1024, 0xffffff, 0, 0)
 		require.NoError(t, err)
 		require.Contains(t, pm.PX, uint32(0xffffffff))
+
 		pm, err = inter.Paragraph("A", 12, 40000, 0xffffff, 0, TextLCD)
 		require.NoError(t, err)
 		require.Equal(t, 40000, pm.W)
+
 		_, err = inter.Paragraph("A", int(^uint(0)>>1), 2, 0, 0, 0)
 		require.Error(t, err)
+
 		_, err = inter.Paragraph("A\nB", 1024, 8192, 0, 0, 0)
 
 		require.Error(t, err)
@@ -57,6 +62,7 @@ func TestPixelFont_Paragraph(t *testing.T) {
 					t.Fatalf("invalid coverage at pixel %d", i)
 				}
 			}
+
 			require.False(t, slices.Equal(render(regular, 0), render(regular, TextHint)))
 			require.True(t, slices.Equal(gray, render(inter, 0)))
 		})

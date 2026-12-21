@@ -21,15 +21,19 @@ func main() {
 
 		return
 	}
+
 	// #region scrollbar
 	const total, visible = 20, 5
+
 	var lines [visible]*label.Label
+
 	items := column.New(column.Opt{})
 
 	for i := range lines {
 		lines[i] = label.New("", label.Opt{})
 		items.Add(lines[i])
 	}
+
 	bar := scrollbar.New(scrollbar.Opt{Fixed: true})
 	first := 0
 	show := func(start int) {
@@ -48,8 +52,10 @@ func main() {
 
 			return
 		}
+
 		show(first + int(amount))
 	}})
+
 	node := row.New(row.Opt{}, items, bar)
 	// #endregion scrollbar
 	example.Show("scrollbar", 440, 200, node)
@@ -66,6 +72,7 @@ func alternate() {
 		if mode != 0 {
 			amount = node.Value + amount*0.05
 		}
+
 		first := rasm.ClampD(amount, 0, 0.55)
 		node.SetFirst(first)
 		node.SetLast(first + 0.45)

@@ -17,10 +17,13 @@ import (
 
 func kernelTypes(t *testing.T) *types.Package {
 	t.Helper()
+
 	out, err := exec.Command("go", "list", "-export", "-f", "{{.ImportPath}} {{.Export}}", ".").Output()
 	require.NoError(t, err)
+
 	path, archive, ok := strings.Cut(strings.TrimSpace(string(out)), " ")
 	require.True(t, ok)
+
 	imp := importer.ForCompiler(token.NewFileSet(), "gc", func(string) (io.ReadCloser, error) {
 		return os.Open(archive)
 	})
@@ -89,6 +92,7 @@ func TestChoiceItems_SetItems(t *testing.T) {
 	t.Run("SetItemsStalesAncestors", func(t *testing.T) {
 		n := newPropFixture()
 		root := newTestStack(n)
+
 		n.NatGen, root.NatGen = 7, 7
 		n.arrange = false
 		root.arrange = false
@@ -104,7 +108,9 @@ func TestChoiceItems_SetItems(t *testing.T) {
 		w := newPropFixture()
 		items := []string{"Open", "Save"}
 		w.SetItems(items)
+
 		items[0] = ""
+
 		require.Equal(t, []string{"Open", "Save"}, w.Items)
 
 		w.SetValueSilent(1)
@@ -118,7 +124,9 @@ func TestIconItems_SetIcons(t *testing.T) {
 	w := newPropFixture()
 	input := []*icons.Icon{icons.Add, nil, icons.Remove}
 	w.SetIcons(input)
+
 	input[0] = nil
+
 	require.Same(t, icons.Add, w.ItemIconAt(0))
 	require.Same(t, icons.Remove, w.ItemIconAt(2))
 
@@ -173,7 +181,9 @@ func TestBase_SetFill(t *testing.T) {
 
 func TestTextInput_TextValue(t *testing.T) {
 	w := newPropFixture()
+
 	var changes []string
+
 	w.OnChange = func() { changes = append(changes, w.TextValue()) }
 	w.SetPlaceholder("hint")
 	w.SetTextValue("first")
@@ -187,9 +197,12 @@ func TestTextInput_TextValue(t *testing.T) {
 
 func TestColorField_ColorValue(t *testing.T) {
 	w := newPropFixture()
+
 	var changes []Color
+
 	w.OnChange = func() { changes = append(changes, w.ColorValue()) }
 	w.SetColor([4]float32{1.5, -0.5, 0.25, 2})
+
 	bg := [4]float32{2, 0, 0, 1}
 	w.SetBG(bg)
 	require.Equal(t, Color{1, 0, 0.25, 1}, w.ColorValue())
@@ -210,22 +223,28 @@ func TestBase_SetViewEvents(t *testing.T) {
 	root.Add(n)
 
 	var configure int
+
 	ctx.Tap = func(e Event) {
 		node, kind, ref, a, b := rawOf(e)
+
 		_ = node
 		_ = kind
 		_ = ref
 		_ = a
 		_ = b
+
 		if kind == EvView {
 			configure++
 		}
 	}
+
 	n.SetViewEvents(true)
 
 	// A scroll change emits exactly one EvView.
 	Arrange(n, 0, 0, 100, 20, testRD)
+
 	n.configured = true
+
 	ctx.viewsCheck()
 	require.Equal(t, 1, configure)
 	ViewScroll(n, 0, 5)

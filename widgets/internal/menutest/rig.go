@@ -16,8 +16,10 @@ func MenuRig(t *testing.T) (*rasm.Context, *rasm.Base) {
 	t.Helper()
 	rasm.SetScale(1)
 	rasm.MeasureReset()
+
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := rasm.NewContext(root)
+
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
 
@@ -36,8 +38,10 @@ func DrawRig(testRD *rasm.Renderer, w, h int) *gpu.Raster {
 // PickerRig creates a context sized for choice controls.
 func PickerRig(t *testing.T) (*rasm.Context, *rasm.Base) {
 	t.Helper()
+
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := rasm.NewContext(root)
+
 	ctx.WinW, ctx.WinH = 320, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 320, 200
 
@@ -58,6 +62,7 @@ func A11yByName(t *testing.T, nodes []rasm.A11yNode, name string) rasm.A11yNode 
 			return n
 		}
 	}
+
 	t.Fatalf("no accessibility node named %q", name)
 
 	return rasm.A11yNode{}

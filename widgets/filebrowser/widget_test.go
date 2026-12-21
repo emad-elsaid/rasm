@@ -19,9 +19,11 @@ func TestNew(t *testing.T) {
 	t.Run("LightInlineRename", func(t *testing.T) {
 		dir := t.TempDir()
 		require.NoError(t, os.WriteFile(filepath.Join(dir, "example.txt"), nil, 0o600))
+
 		fb := New(dir, Opt{})
 		ctx := coretest.Bind(fb)
 		t.Cleanup(ctx.Free)
+
 		r := gpu.NewRaster(1000, 620)
 		_, drawErr := ctx.Render(r, 1000, 620, true)
 		require.NoError(t, drawErr)
@@ -36,6 +38,7 @@ func TestNew(t *testing.T) {
 		ctx.Release(x, y, 0)
 		ctx.Key("", "F2", 0)
 		require.Equal(t, 1, fb.List().RenameRow)
+
 		_, drawErr = ctx.Render(r, 1000, 620, false)
 		require.NoError(t, drawErr)
 		require.Less(t, r.Pixels()[y*r.Width()+x+50]&255, uint32(65), "rename needs the text field background")
@@ -46,7 +49,9 @@ func TestNew(t *testing.T) {
 		root := column.New(column.Opt{})
 		ctx := coretest.Bind(root)
 		changedDir := ""
+
 		var submitted []string
+
 		submittedSet := false
 		fb := New(dir, Opt{
 			Mode:     FBModeSave,

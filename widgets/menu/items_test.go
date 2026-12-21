@@ -17,6 +17,7 @@ func TestMenuSpecPick(t *testing.T) {
 	ctx := rasm.NewContext(root)
 	Bind(ctx)
 	ctx.Configure(200, 200)
+
 	// menuSpecPick assigns Fn only to plain items without their own callback
 	spec := menuSpecPick([]Item{
 		{Text: "Pick me"},
@@ -31,11 +32,15 @@ func TestMenuSpecPick(t *testing.T) {
 func TestOpenPalette(t *testing.T) {
 	field := textarea.New("draft", textarea.Opt{})
 	ctx := rasm.NewContext(column.New(column.Opt{}, field))
+
 	defer ctx.Free()
+
 	Bind(ctx)
 	ctx.Configure(640, 480)
 	ctx.FocusNode(field)
+
 	picked := false
+
 	OpenPalette(ctx, []Item{
 		{Text: "Disabled", Disabled: true},
 		Separator(),
@@ -44,8 +49,10 @@ func TestOpenPalette(t *testing.T) {
 			{Text: "Open", OnClick: func() { picked = true }},
 		}},
 	})
+
 	m := rasm.As[*Menu](ctx.Popup(0))
 	require.NotNil(t, m)
+
 	_, drawErr := ctx.Render(gpu.NewRaster(640, 480), 640, 480, true)
 
 	require.NoError(t, drawErr)
@@ -67,12 +74,15 @@ func TestShow(t *testing.T) {
 	ctx := rasm.NewContext(root)
 	Bind(ctx)
 	ctx.Configure(320, 240)
+
 	var picked string
+
 	Show(ctx, root, []Item{
 		{Text: "New"},
 		Separator(),
 		{Text: "Quit", OnClick: func() { picked = "quit" }},
 	}, Opts{At: &[2]int{10, 10}, OnPick: func(text string) { picked = text }})
+
 	menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
 
 	require.NotNil(t, menu)
@@ -84,6 +94,7 @@ func TestShow(t *testing.T) {
 	// lay the popup out before clicking its first row
 	_, err := ctx.Render(gpu.NewRaster(320, 240), 320, 240, true)
 	require.NoError(t, err)
+
 	row := RowRect(menu, 0)
 	ctx.Press(row.Xmin+4, row.Ymin+row.H()/2, 0)
 	ctx.Release(row.Xmin+4, row.Ymin+row.H()/2, 0)

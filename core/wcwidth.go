@@ -172,9 +172,11 @@ func mkWcwidth(ucs rune) int {
 	if ucs == 0 {
 		return 0
 	}
+
 	if ucs < 32 || (ucs >= 0x7f && ucs < 0xa0) {
 		return -1
 	}
+
 	if bisearch(ucs, combining) {
 		return 0
 	}

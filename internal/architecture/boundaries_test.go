@@ -25,20 +25,28 @@ func moduleImports(t *testing.T, env ...string) map[string][]string {
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("go not available")
 	}
+
 	cmd := exec.Command("go", "list", "-json=ImportPath,Imports,Deps", "./...")
+
 	cmd.Dir = "../.."
+
 	var stderr bytes.Buffer
+
 	cmd.Stderr = &stderr
+
 	cmd.Env = append(os.Environ(), "GOFLAGS=")
 	cmd.Env = append(cmd.Env, env...)
+
 	out, err := cmd.Output()
 	require.NoError(t, err, "%s", stderr.String())
+
 	dec := json.NewDecoder(strings.NewReader(string(out)))
 
 	graph := map[string][]string{}
 
 	for dec.More() {
 		var p pkg
+
 		require.NoError(t, dec.Decode(&p))
 
 		rel := strings.TrimPrefix(strings.TrimPrefix(p.ImportPath, module), "/")
@@ -46,6 +54,7 @@ func moduleImports(t *testing.T, env ...string) map[string][]string {
 			for _, dep := range p.Deps {
 				if !lightweight(rel, dep) {
 					t.Errorf("%s pulls in %s; keep optional capabilities behind explicit imports", p.ImportPath, dep)
+
 					break
 				}
 			}
@@ -56,6 +65,7 @@ func moduleImports(t *testing.T, env ...string) map[string][]string {
 				graph[rel] = append(graph[rel], strings.TrimPrefix(strings.TrimPrefix(imp, module), "/"))
 			}
 		}
+
 		if _, ok := graph[rel]; !ok {
 			graph[rel] = nil
 		}
@@ -66,6 +76,7 @@ func moduleImports(t *testing.T, env ...string) map[string][]string {
 
 func checkImports(t testing.TB, root string, imports []string) {
 	t.Helper()
+
 	allowed := boundaries(root)
 	require.NotNil(t, allowed, "unclassified package: %s", root)
 
@@ -78,10 +89,14 @@ func TestBoundaries(t *testing.T) {
 	t.Run("unused icon artwork", func(t *testing.T) {
 		out := filepath.Join(t.TempDir(), "hello.wasm")
 		cmd := exec.Command("go", "build", "-ldflags=-s -w", "-o", out, "./docs/examples/hello")
+
 		cmd.Dir = "../.."
+
 		cmd.Env = append(os.Environ(), "GOFLAGS=", "GOOS=js", "GOARCH=wasm")
+
 		log, err := cmd.CombinedOutput()
 		require.NoError(t, err, "%s", log)
+
 		data, err := os.ReadFile(out)
 
 		require.NoError(t, err)
@@ -107,16 +122,21 @@ func TestBoundaries(t *testing.T) {
 			for root, imports := range graph {
 				checkImports(t, root, imports)
 				require.False(t, root == "ui" || strings.HasPrefix(root, "ui/"), "parallel widget API: %s", root)
+
 				if !strings.HasPrefix(root, "widgets/") && root != "" {
 					continue
 				}
+
 				t.Run(root, func(t *testing.T) {
 					seen := map[string]bool{}
+
 					var visit func(string, []string)
+
 					visit = func(p string, chain []string) {
 						if seen[p] {
 							return
 						}
+
 						seen[p] = true
 						chain = append(chain, p)
 						require.Contains(t, graph, p, "missing dependency: %s", strings.Join(chain, " -> "))

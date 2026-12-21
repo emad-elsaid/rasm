@@ -18,8 +18,10 @@ import (
 
 func mount(t *testing.T, v *ZoomView) (*rasm.Context, *gpu.Raster) {
 	t.Helper()
+
 	ctx := coretest.Bind(v)
 	t.Cleanup(ctx.Free)
+
 	r := gpu.NewRaster(400, 300)
 	_, drawErr := ctx.Render(r, 400, 300, true)
 	require.NoError(t, drawErr)
@@ -35,7 +37,9 @@ func TestZoomView_Wheel(t *testing.T) {
 	x, y := child.X+10, child.Y+10
 	before := v.World(x, y)
 	width := child.W
+
 	ctx.Wheel(x, y, 1, 0)
+
 	_, drawErr := ctx.Render(r, 400, 300, false)
 
 	require.NoError(t, drawErr)
@@ -48,6 +52,7 @@ func TestZoomView_Wheel(t *testing.T) {
 	ctx.Button(x, y, 2, false, 0)
 	ctx.Motion(x+65, y+27, rasm.Button2)
 	ctx.Button(x+65, y+27, 2, true, 0)
+
 	_, drawErr = ctx.Render(r, 400, 300, false)
 	require.NoError(t, drawErr)
 	require.Equal(t, before, v.World(x+65, y+27))
@@ -69,6 +74,7 @@ func TestZoomView_Gesture(t *testing.T) {
 			v := New(nil, Opt{Rulers: true})
 			ctx, r := mount(t, v)
 			anchor := v.World(120, 100)
+
 			ctx.Touch(1, rasm.TouchDown, 100, 100, time.Second, 0)
 			ctx.Touch(2, rasm.TouchDown, 140, 100, time.Second, 0)
 			ctx.Touch(1, rasm.TouchMove, 112-tc.spread, 124, 1010*time.Millisecond, 0)
@@ -79,6 +85,7 @@ func TestZoomView_Gesture(t *testing.T) {
 			_, drawErr := ctx.Render(r, 400, 300, false)
 			require.NoError(t, drawErr)
 			require.InDelta(t, tc.wantZoom, v.Zoom(), 1e-6)
+
 			got := v.World(132, 124)
 			require.InDelta(t, anchor.X, got.X, 1e-5)
 			require.InDelta(t, anchor.Y, got.Y, 1e-5)
@@ -90,19 +97,23 @@ func TestZoomView_Arrange(t *testing.T) {
 	t.Run("SVG raster stays bounded while layout grows", func(t *testing.T) {
 		const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="80" viewBox="0 0 160 80">` +
 			`<path fill="#ff0000" d="M0 0H80V80H0Z"/><path fill="#0000ff" d="M80 0H160V80H80Z"/></svg>`
+
 		files := fstest.MapFS{"scene.svg": {Data: []byte(svg)}}
 		scene := image.New("scene.svg", image.Opt{FS: files})
 		v := New(scene, Opt{Zoom: 14})
 		ctx := coretest.Bind(v)
 		t.Cleanup(ctx.Free)
+
 		cache := rasm.NewImageCache()
 		ctx.SetImageCache(cache)
+
 		r := gpu.NewRaster(400, 300)
 
 		_, drawErr := ctx.Render(r, 400, 300, true)
 		require.NoError(t, drawErr)
 		require.Less(t, cache.Stats().Bytes, int64(9<<20))
 		v.SetView(-1080, -490, 16)
+
 		_, drawErr = ctx.Render(r, 400, 300, true)
 
 		require.NoError(t, drawErr)
@@ -124,12 +135,16 @@ func TestZoomView_Arrange(t *testing.T) {
 			pixels[4*i+2] = 255
 		}
 	}
+
 	child.SetImage(pixels, 32, 16)
+
 	v := New(child, Opt{Zoom: 8, Rulers: true})
 	ctx, r := mount(t, v)
 	v.SetView(-64, -32, 8)
+
 	_, drawErr := ctx.Render(r, 400, 300, false)
 	require.NoError(t, drawErr)
+
 	x, y := v.Window(Point{16, 8})
 
 	require.Equal(t, uint32(0xff0000), r.Pixels()[y*400+x-20])
@@ -139,10 +154,12 @@ func TestZoomView_Arrange(t *testing.T) {
 
 	ctx.Press(x, y, 0)
 	ctx.Motion(x+30, y+40, 0)
+
 	_, drawErr = ctx.Render(r, 400, 300, false)
 	require.NoError(t, drawErr)
 	require.NotEqual(t, Point{16, 8}, v.World(x, y))
 	ctx.Cancel(0)
+
 	_, drawErr = ctx.Render(r, 400, 300, false)
 
 	require.NoError(t, drawErr)
@@ -155,6 +172,7 @@ func TestZoomView_DrawTree(t *testing.T) {
 	v := New(child, Opt{Rulers: true})
 	ctx, r := mount(t, v)
 	v.SetView(-80, -40, 8)
+
 	_, drawErr := ctx.Render(r, 400, 300, true)
 	require.NoError(t, drawErr)
 
@@ -163,6 +181,7 @@ func TestZoomView_DrawTree(t *testing.T) {
 	ctx.RD.BeginFrame(r, 400, 300)
 	rasm.DrawTree(v, ctx.RD)
 	ctx.RD.EndFrame()
+
 	rect := v.content()
 	pixel := func(x, y int) uint32 { return r.Pixels()[y*400+x] }
 
@@ -182,6 +201,7 @@ func TestZoomView_DrawTree(t *testing.T) {
 func TestZoomView_Press(t *testing.T) {
 	t.Run("Ruler guides snap in screen pixels", func(t *testing.T) {
 		var length float64
+
 		v := New(nil, Opt{Zoom: 2, Rulers: true, OnMeasure: func(_, _ Point, d float64) { length = d }})
 		ctx, r := mount(t, v)
 		x, y := v.Window(Point{40, 50})
@@ -194,6 +214,7 @@ func TestZoomView_Press(t *testing.T) {
 		ctx.Release(x, y, 0)
 		ctx.Press(x-60, y-80, rasm.Alt)
 		ctx.Motion(x+5, y-4, rasm.Alt)
+
 		_, drawErr := ctx.Render(r, 400, 300, false)
 		require.NoError(t, drawErr)
 		require.Zero(t, length)
@@ -207,6 +228,7 @@ func TestZoomView_Press(t *testing.T) {
 
 	t.Run("Concave lasso and reversed box", func(t *testing.T) {
 		var selections []Selection
+
 		v := New(nil, Opt{OnSelect: func(s Selection) { selections = append(selections, s) }})
 		ctx, r := mount(t, v)
 		v.SetView(10, 20, 2)
@@ -218,6 +240,7 @@ func TestZoomView_Press(t *testing.T) {
 		ctx.Motion(210, 100, rasm.Ctrl)
 		ctx.Motion(90, 100, rasm.Ctrl)
 		ctx.Motion(90, 220, rasm.Ctrl)
+
 		_, drawErr := ctx.Render(r, 400, 300, false)
 		require.NoError(t, drawErr)
 		ctx.Release(30, 220, rasm.Ctrl)

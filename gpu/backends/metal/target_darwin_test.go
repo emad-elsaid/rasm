@@ -14,12 +14,17 @@ import (
 func TestDevice_NewTarget(t *testing.T) {
 	b, err := New()
 	require.NoError(t, err)
+
 	defer b.Close()
+
 	r := gpu.NewRaster(8, 8)
 	r.AttachSink(b.Sink())
+
 	target, err := r.Device().NewTarget(4, 4)
 	require.NoError(t, err)
+
 	defer target.Close()
+
 	r.BeginFrame(8, 8)
 	require.NoError(t, target.Render(func(c gpu.Context) error {
 		ctx := c.(*Context)
@@ -29,6 +34,7 @@ func TestDevice_NewTarget(t *testing.T) {
 		send(color, "setClearColor:", clearColor{Green: 1, Alpha: 1})
 		send(color, "setLoadAction:", 2)
 		send(color, "setStoreAction:", 1)
+
 		encoder := send(ctx.CommandBuffer(), "renderCommandEncoderWithDescriptor:", pass)
 		send(encoder, "endEncoding")
 
@@ -37,6 +43,7 @@ func TestDevice_NewTarget(t *testing.T) {
 	require.NoError(t, r.DrawTarget(2, 2, 4, 4, target, 1))
 	target.Close()
 	require.NoError(t, r.EndFrame())
+
 	pixels, err := b.ReadFrame()
 	require.NoError(t, err)
 	require.Zero(t, pixels[0])

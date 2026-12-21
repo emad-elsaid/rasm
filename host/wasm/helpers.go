@@ -31,9 +31,11 @@ func modsFor(shift, ctrl, alt, meta bool) int {
 	if shift {
 		m |= rasm.Shift
 	}
+
 	if ctrl || meta {
 		m |= rasm.Ctrl
 	}
+
 	if alt {
 		m |= rasm.Alt
 	}
@@ -100,24 +102,30 @@ func keysymName(code, key string, shift bool) string {
 	if code == "Tab" && shift {
 		return "ISO_Left_Tab"
 	}
+
 	if name, ok := codeKeysyms[code]; ok {
 		return name
 	}
+
 	if len(code) == 7 && strings.HasPrefix(code, "Numpad") {
 		if c := code[6]; c >= '0' && c <= '9' {
 			return "KP_" + string(c)
 		}
 	}
+
 	if isFunctionKey(code) {
 		return code
 	}
+
 	r, ok := soleRune(key)
 	if !ok {
 		return ""
 	}
+
 	if name, ok := asciiKeysyms[r]; ok {
 		return name
 	}
+
 	if r >= 0x20 && r != 0x7f {
 		return key
 	}
@@ -130,12 +138,14 @@ func isFunctionKey(code string) bool {
 	if len(code) < 2 || code[0] != 'F' {
 		return false
 	}
+
 	n := 0
 
 	for i := 1; i < len(code); i++ {
 		if code[i] < '0' || code[i] > '9' {
 			return false
 		}
+
 		n = n*10 + int(code[i]-'0')
 	}
 
@@ -147,6 +157,7 @@ func keyText(key string, mods int) string {
 	if mods&rasm.Ctrl != 0 && mods&rasm.Alt == 0 {
 		return "" // AltGr arrives as Ctrl+Alt: it types
 	}
+
 	if r, ok := soleRune(key); ok && r >= 0x20 && r != 0x7f {
 		return key
 	}
@@ -197,6 +208,7 @@ func canvasXY(clientX, clientY, left, top, rectW, rectH float64, bw, bh int) (in
 	if rectW > 0 {
 		sx = float64(bw) / rectW
 	}
+
 	if rectH > 0 {
 		sy = float64(bh) / rectH
 	}
@@ -221,20 +233,27 @@ func rgbaRect(pix []uint32, stride, x, y, w, h int, dst []byte, alpha bool) {
 				d[4*i+1] = byte(v >> 8)
 				d[4*i+2] = byte(v)
 				d[4*i+3] = 0xff
+
 				continue
 			}
+
 			a := int(v >> 24)
+
 			d[4*i+3] = byte(a)
+
 			if a == 0 {
 				d[4*i+0], d[4*i+1], d[4*i+2] = 0, 0, 0
+
 				continue
 			}
+
 			r, g, b := int(v>>16)&0xff, int(v>>8)&0xff, int(v)&0xff
 			if a != 0xff {
 				r = min((r*255+a/2)/a, 255)
 				g = min((g*255+a/2)/a, 255)
 				b = min((b*255+a/2)/a, 255)
 			}
+
 			d[4*i+0], d[4*i+1], d[4*i+2] = byte(r), byte(g), byte(b)
 		}
 	}

@@ -9,6 +9,7 @@ func (rd *Renderer) Scale() float32 {
 	if rd != nil && rd.ViewScale > 0 {
 		return rd.ViewScale
 	}
+
 	if rd != nil && rd.Ctx != nil {
 		return rd.Ctx.Scale()
 	}
@@ -63,6 +64,7 @@ func (rd *Renderer) ThemeSnapshot() *Theme {
 	if rd != nil && rd.Ctx != nil {
 		return rd.Ctx.ThemeSnapshot()
 	}
+
 	if rd != nil && rd.Theme != nil {
 		return rd.Theme
 	}

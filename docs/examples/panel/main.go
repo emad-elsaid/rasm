@@ -16,6 +16,7 @@ func main() {
 
 		return
 	}
+
 	// #region panel
 	root := panel.New(
 		"Appearance",

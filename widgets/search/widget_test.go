@@ -30,15 +30,18 @@ func TestNew(t *testing.T) {
 
 	t.Run("SearchDrawsMagnifier", func(t *testing.T) {
 		ctx, root, s := fieldtest.Layout(t, New("", Opt{}))
+
 		ctx.LayoutDirty = true
 		ctx.Layout()
 
 		fieldtest.Draw(root)
+
 		icon := fieldtest.CountAbove(fieldtest.Renderer.R, s.X, s.Y, s.X+fieldtest.Renderer.IconSize()+4, s.Y+s.H, 90)
 		require.Greater(t, icon, 0, "the magnifier paints over the field")
 
 		_, root2, tf := fieldtest.Layout(t, text.New("", "", text.Opt{}))
 		fieldtest.Draw(root2)
+
 		plain := fieldtest.CountAbove(
 			fieldtest.Renderer.R,
 			tf.X,

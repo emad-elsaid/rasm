@@ -13,6 +13,7 @@ func TestIsPressed(t *testing.T) {
 	ctx := &Context{}
 	node := InitBase(&Base{})
 	node.SetEnabled(true)
+
 	node.CtxRoot = ctx
 
 	ctx.Hover = node
@@ -21,14 +22,17 @@ func TestIsPressed(t *testing.T) {
 	if !IsHovered(node.Widget) {
 		t.Fatal("widget should report hovered")
 	}
+
 	if !IsPressed(node.Widget) {
 		t.Fatal("widget should report pressed")
 	}
+
 	if !node.Hovered() || !node.Pressed() {
 		t.Fatal("node methods should preserve their widget behavior")
 	}
 
 	ctx.Grab = nil
+
 	if IsPressed(node.Widget) {
 		t.Fatal("widget without grab should not report pressed")
 	}
@@ -36,9 +40,11 @@ func TestIsPressed(t *testing.T) {
 
 func TestRelayout(t *testing.T) {
 	node := InitBase(&Base{})
+
 	node.NatGen = 1
 
 	Relayout(node.Widget)
+
 	if node.NatGen != 0 || !node.arrange {
 		t.Fatal("relayout should stale and arrange the widget")
 	}
@@ -59,6 +65,7 @@ func TestNewContext(t *testing.T) {
 	if ctx.PointerX != 12 || ctx.PointerY != 34 {
 		t.Fatal("zero-value context should expose promoted input state")
 	}
+
 	if len(ctx.Popups) != 1 || len(ctx.Anim) != 1 || len(ctx.Dirty) != 1 || !ctx.InUndo {
 		t.Fatal("zero-value context should support its lifecycle state")
 	}
@@ -69,6 +76,7 @@ func TestContextInput_Forget(t *testing.T) {
 	parent := &Base{}
 	field := newPropFixture()
 	node := field.BaseWidget()
+
 	node.Parent = parent
 	field.Edit = &TextEdit{}
 	ctx.Hover, ctx.Grab, ctx.Focus, ctx.Modal = node, node, node, node
@@ -79,6 +87,7 @@ func TestContextInput_Forget(t *testing.T) {
 	if ctx.Hover != nil || ctx.Grab != nil || ctx.Focus != nil || ctx.Modal != nil {
 		t.Fatal("interaction targets in a forgotten subtree should be cleared")
 	}
+
 	if field.Edit != nil || ctx.LastClickNode != nil {
 		t.Fatal("edit and click state should be cleared")
 	}
@@ -86,9 +95,11 @@ func TestContextInput_Forget(t *testing.T) {
 
 func TestContextAnimation_Forget(t *testing.T) {
 	var ctx Context
+
 	parent := &Base{}
 	removed := &Base{Parent: parent}
 	kept := &Base{}
+
 	ctx.Anim = []*Base{removed, kept}
 	ctx.AnimStart = []time.Duration{time.Second, 2 * time.Second}
 	ctx.AnimFrom = []float32{3, 4}
@@ -98,11 +109,13 @@ func TestContextAnimation_Forget(t *testing.T) {
 	if len(ctx.Anim) != 1 || ctx.Anim[0] != kept {
 		t.Fatal("animation for the forgotten subtree should be removed")
 	}
+
 	if len(ctx.AnimStart) != 1 || ctx.AnimStart[0] != 2*time.Second || len(ctx.AnimFrom) != 1 || ctx.AnimFrom[0] != 4 {
 		t.Fatal("parallel animation state should remain aligned")
 	}
 
 	ctx.clear()
+
 	if ctx.Anim != nil || ctx.AnimStart != nil || ctx.AnimFrom != nil || ctx.AnimT != 0 {
 		t.Fatal("clearing animation state should release its entries")
 	}
@@ -120,6 +133,7 @@ func TestContextDamage_Add(t *testing.T) {
 
 	ctx.FullDirty = true
 	ctx.DirtyRect(Rect{Xmin: 10, Ymin: 10, Xmax: 11, Ymax: 11})
+
 	if len(ctx.Dirty) != 1 {
 		t.Fatal("full damage should suppress additional damage rectangles")
 	}
@@ -127,7 +141,9 @@ func TestContextDamage_Add(t *testing.T) {
 
 func TestContextPopup_Forget(t *testing.T) {
 	var ctx Context
+
 	parent := &Base{}
+
 	ctx.tip.node = &Base{Parent: parent}
 	ctx.tip.shown = true
 
@@ -140,11 +156,15 @@ func TestContextPopup_Forget(t *testing.T) {
 
 func TestHit(t *testing.T) {
 	type hotWidget struct{ Base }
+
 	interactive := &hotWidget{Meta: Metadata{Name: "hot", Flags: ClsInteractive}}
 
 	root := newTestStack().BaseWidget()
+
 	root.X, root.Y, root.W, root.H = 0, 0, 100, 100
+
 	btn := InitBase(interactive)
+
 	btn.X, btn.Y, btn.W, btn.H = 10, 10, 20, 10
 	root.Add(btn)
 
@@ -159,6 +179,7 @@ func TestHit(t *testing.T) {
 
 func TestScrollTake(t *testing.T) {
 	var rem float32
+
 	require.Equal(t, 0, ScrollTake(&rem, 0.4)) // below a pixel carries
 	require.Equal(t, 1, ScrollTake(&rem, 0.7)) // 1.1 -> 1, rem .1
 	require.InDelta(t, 0.1, rem, 0.01)
@@ -173,8 +194,10 @@ func TestContext_Forget(t *testing.T) {
 		ctx := NewContext(root)
 		child := newTestStack().BaseWidget()
 		root.Add(child)
+
 		ctx.Hover = child
 		ctx.Grab = child
+
 		root.SetVisible(false)
 		require.Nil(t, ctx.Hover)
 		require.Nil(t, ctx.Grab)
@@ -187,6 +210,7 @@ func TestContext_Forget(t *testing.T) {
 		root.Add(a)
 		root.Add(b)
 		root.Add(c)
+
 		ctx.Anim = []*Base{a, b, c}
 		ctx.AnimStart = []time.Duration{time.Second, 2 * time.Second, 3 * time.Second}
 		ctx.AnimFrom = []float32{1, 2, 3}
@@ -210,6 +234,7 @@ func TestContext_Forget(t *testing.T) {
 		ctx := NewContext(root)
 		owner := newTestStack().BaseWidget()
 		root.Add(owner)
+
 		pop := newTestStack().BaseWidget()
 		ctx.OpenPopup(pop, owner, nil)
 		require.Equal(t, 1, ctx.PopupCount())
@@ -228,6 +253,7 @@ func TestContext_Forget(t *testing.T) {
 
 func TestNodeInPopup(t *testing.T) {
 	type popupWidget struct{ Base }
+
 	menu := InitBase(&popupWidget{Meta: Metadata{Name: "test_popup", Flags: ClsPopup}})
 	item := newTestStack().BaseWidget()
 	menu.Add(item)
@@ -239,9 +265,12 @@ func TestNodeInPopup(t *testing.T) {
 func TestContext_HitAt(t *testing.T) {
 	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
+
 	ctx.WinW, ctx.WinH = 200, 100
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
+
 	b := InitBase(&pressFixture{Meta: Metadata{Name: "hit-probe", Flags: ClsInteractive}})
+
 	b.X, b.Y, b.W, b.H = 10, 10, 50, 20
 	root.Add(b)
 	require.Equal(t, b, ctx.HitAt(20, 15))
@@ -250,7 +279,9 @@ func TestContext_HitAt(t *testing.T) {
 func TestContext_Emit(t *testing.T) {
 	t.Run("NodeOnReceivesTypedChange", func(t *testing.T) {
 		ctx, n := eventRig()
+
 		var got ChangeEvent
+
 		n.On = func(e Event) {
 			if c, ok := e.(ChangeEvent); ok {
 				got = c
@@ -265,7 +296,9 @@ func TestContext_Emit(t *testing.T) {
 	t.Run("ToggleCarriesColumnAndItem", func(t *testing.T) {
 		ctx, n := eventRig()
 		item := struct{ id int }{7}
+
 		var got ToggleEvent
+
 		n.On = func(e Event) {
 			if te, ok := e.(ToggleEvent); ok {
 				got = te
@@ -280,6 +313,7 @@ func TestContext_Emit(t *testing.T) {
 	t.Run("ContextOnReceivesCallables", func(t *testing.T) {
 		ctx, n := eventRig()
 		called := 0
+
 		ctx.On = func(e Event) {
 			if c, ok := e.(CallEvent); ok {
 				if fn, ok := c.Fn.(func()); ok {
@@ -296,7 +330,9 @@ func TestContext_Emit(t *testing.T) {
 
 	t.Run("TapSeesEveryEvent", func(t *testing.T) {
 		ctx, n := eventRig()
+
 		var kinds []EventKind
+
 		ctx.Tap = func(e Event) { kinds = append(kinds, e.EventKind()) }
 		n.On = func(Event) {}
 		ctx.On = func(Event) {}
@@ -308,6 +344,7 @@ func TestContext_Emit(t *testing.T) {
 	t.Run("EventsOffStopsDelivery", func(t *testing.T) {
 		ctx, n := eventRig()
 		calls := 0
+
 		n.On = func(Event) { calls++ }
 		ctx.Emit(n, EvClick, nil, 0, 0)
 		require.Equal(t, 1, calls)
@@ -324,6 +361,7 @@ func TestContext_Free(t *testing.T) {
 		require.NotNil(t, src)
 		imageNoteWaiter(ctx, "nowhere.png", R(0, 0, 4, 4))
 		require.NotEmpty(t, src.waiters)
+
 		player := &TimedImage{}
 		imageNoteTimed(ctx, player, R(0, 0, 4, 4))
 		ctx.Free()
@@ -337,6 +375,7 @@ func TestContext_Free(t *testing.T) {
 		ctx := NewContext(root)
 		ref := new(int)
 		ctx.Bind("ctrl+k", ref)
+
 		pop := newTestStack().BaseWidget()
 		ctx.OpenPopup(pop, root, nil)
 		require.Equal(t, 1, ctx.PopupCount())
@@ -351,6 +390,7 @@ func TestContext_Free(t *testing.T) {
 
 	t.Run("ContextFreeClearsVacatedSlot", func(t *testing.T) {
 		contextsMu.Lock()
+
 		before := len(contexts)
 		contextsMu.Unlock()
 
@@ -359,6 +399,7 @@ func TestContext_Free(t *testing.T) {
 
 		contextsMu.Lock()
 		defer contextsMu.Unlock()
+
 		require.Equal(t, before, len(contexts))
 		require.Nil(t, contexts[:cap(contexts)][before], "the freed context must not stay reachable")
 	})
@@ -366,9 +407,12 @@ func TestContext_Free(t *testing.T) {
 
 func TestContext_QueueImageDamage(t *testing.T) {
 	ctx := NewContext(nil)
+
 	ctx.FullDirty = false
 	ctx.LayoutDirty = false
+
 	done := make(chan struct{})
+
 	go func() {
 		defer close(done)
 
@@ -380,6 +424,7 @@ func TestContext_QueueImageDamage(t *testing.T) {
 	for range 100 {
 		ctx.flushImageDamage()
 	}
+
 	<-done
 	require.True(t, ctx.NeedsRender())
 	ctx.flushImageDamage()
@@ -389,6 +434,7 @@ func TestContext_QueueImageDamage(t *testing.T) {
 	for _, r := range ctx.Dirty {
 		all = rectUnion(all, r)
 	}
+
 	require.Equal(t, R(0, 0, 1000, 1), all)
 	ctx.Free()
 	ctx.queueImageDamage(R(0, 0, 1, 1))
@@ -397,6 +443,7 @@ func TestContext_QueueImageDamage(t *testing.T) {
 
 func TestContext_DirtyRect(t *testing.T) {
 	ctx := NewContext(nil)
+
 	ctx.FullDirty = false
 	ctx.Dirty = nil
 	ctx.DirtyRect(R(0, 0, 10, 10))
@@ -409,8 +456,10 @@ func TestContext_DirtyRect(t *testing.T) {
 		ctx.DirtyRect(R(i*20, 0, 5, 5))
 		ctx.queueImageDamage(R(i*20, 20, 5, 5))
 	}
+
 	ctx.flushImageDamage()
 	require.Len(t, ctx.Dirty, 128)
+
 	ctx.Dirty = append(ctx.Dirty, ctx.Dirty[0], R(5, 0, 3, 5))
 	ctx.compact()
 	require.Len(t, ctx.Dirty, 128)
@@ -419,6 +468,7 @@ func TestContext_DirtyRect(t *testing.T) {
 
 func TestDamageMargin(t *testing.T) {
 	type popupWidget struct{ Base }
+
 	n := InitBase(&popupWidget{Meta: Metadata{Name: "popup-test", Flags: ClsPopup}})
 	require.GreaterOrEqual(t, damageMargin(n, true),
 		int(float32(ActiveTheme().MenuShadowWidth)*settingsNow().scale)+6)
@@ -429,6 +479,7 @@ func TestContext_EndEdit(t *testing.T) {
 	ctx := NewContext(root)
 	n := newPropFixture()
 	root.Add(n)
+
 	ctx.Focus = &n.Base
 	n.Edit = &TextEdit{}
 

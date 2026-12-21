@@ -86,12 +86,14 @@ func (p *imeProtocol) preeditEvent(text string) rasm.ImeEvent {
 	if p.cursorBegin < 0 || int(p.cursorBegin) > len(text) {
 		return e
 	}
+
 	e.CursorPos = int(p.cursorBegin)
 	if p.cursorEnd >= 0 && p.cursorEnd != p.cursorBegin && int(p.cursorEnd) <= len(text) {
 		e.SelStart, e.SelEnd = int(p.cursorBegin), int(p.cursorEnd)
 		if e.SelStart > e.SelEnd {
 			e.SelStart, e.SelEnd = e.SelEnd, e.SelStart
 		}
+
 		e.CursorPos = e.SelEnd
 	}
 
@@ -106,24 +108,32 @@ func (p *imeProtocol) apply(a imeApplier) {
 	editing := p.commitText != "" || p.delBefore > 0 || p.delAfter > 0
 	if p.composing && (text == "" || editing) {
 		a.End()
+
 		p.composing = false
 	}
+
 	if p.delBefore > 0 {
 		a.DeleteBefore(int(p.delBefore))
 	}
+
 	if p.delAfter > 0 {
 		a.DeleteAfter(int(p.delAfter))
 	}
+
 	if p.commitText != "" {
 		a.Update(rasm.ImeEvent{Result: p.commitText, CursorPos: -1, SelStart: -1, SelEnd: -1})
 	}
+
 	if text != "" {
 		if !p.composing {
 			a.Start()
+
 			p.composing = true
 		}
+
 		a.Update(p.preeditEvent(text))
 	}
+
 	p.clearPending()
 }
 
@@ -132,6 +142,7 @@ func (p *imeProtocol) cancel(a imeApplier) {
 	if p.composing {
 		a.End()
 	}
+
 	p.composing = false
 	p.clearPending()
 }
@@ -163,8 +174,10 @@ func (h *hostState) setupTextInput() {
 	if h.textInputManager == nil || h.seat == nil || h.textInput != nil {
 		return
 	}
+
 	ti := &textInputProxy{h: h}
 	h.display.Context().Register(ti)
+
 	// get_text_input(new_id, seat) is opcode 1 (0 is destroy)
 	if err := writeIDs(h.textInputManager, 1, ti.ID(), h.seat.ID()); err != nil {
 		debugLog("text input: %v", err)
@@ -172,6 +185,7 @@ func (h *hostState) setupTextInput() {
 
 		return
 	}
+
 	h.textInput = &textInputDriver{ti: ti}
 }
 
@@ -193,29 +207,40 @@ func (t *textInputProxy) Dispatch(opcode uint32, fd int, data []byte) {
 	case 0: // enter(surface)
 		s := t.h.surfaceByID(wl.Uint32(data[0:]))
 		win := t.h.findWindow(s)
+
 		if win == nil {
 			return // a focus event for a surface already gone
 		}
+
 		t.h.post(func() { d.enter(win) })
+
 	case 1: // leave(surface)
 		s := t.h.surfaceByID(wl.Uint32(data[0:]))
 		if s == nil {
 			return // a stale leave for a surface already gone
 		}
+
 		t.h.post(func() { d.leave(t.h.findWindow(s)) })
+
 	case 2: // preedit_string(text, cursor_begin, cursor_end)
 		textLen := wl.PaddedLen(int(wl.Uint32(data[0:])))
 		text := wl.String(data[4 : 4+textLen])
 		begin := int32(wl.Uint32(data[4+textLen:]))
 		end := int32(wl.Uint32(data[8+textLen:]))
+
 		t.h.post(func() { d.proto.preeditString(text, begin, end) })
+
 	case 3: // commit_string(text)
 		textLen := wl.PaddedLen(int(wl.Uint32(data[0:])))
 		text := wl.String(data[4 : 4+textLen])
+
 		t.h.post(func() { d.proto.commitString(text) })
+
 	case 4: // delete_surrounding_text(before_length, after_length)
 		before, after := wl.Uint32(data[0:]), wl.Uint32(data[4:])
+
 		t.h.post(func() { d.proto.deleteSurrounding(before, after) })
+
 	case 5: // done(serial)
 		t.h.post(func() { d.done() })
 	}
@@ -258,9 +283,11 @@ func (d *textInputDriver) leave(win *Window) {
 	if win != nil && d.win != nil && d.win != win {
 		return
 	}
+
 	if d.win != nil {
 		d.proto.cancel(contextImeApplier{ctx: d.win.ctx})
 	}
+
 	d.active, d.enabled, d.haveRect, d.win = false, false, false, nil
 }
 
@@ -271,15 +298,19 @@ func (d *textInputDriver) keyboardFocus(win *Window, active bool) {
 		if d.enabled {
 			_ = d.ti.Disable()
 			d.commit()
+
 			d.enabled = false
 		}
+
 		if d.win != nil {
 			d.proto.cancel(contextImeApplier{ctx: d.win.ctx})
 		}
+
 		d.haveRect = false
 
 		return
 	}
+
 	if d.active && d.win == win {
 		d.sync(win)
 	}
@@ -291,9 +322,11 @@ func (d *textInputDriver) close(win *Window) {
 	if win != nil && d.win != nil && d.win != win {
 		return
 	}
+
 	if d.win != nil {
 		d.proto.cancel(contextImeApplier{ctx: d.win.ctx})
 	}
+
 	d.active, d.enabled, d.haveRect, d.win = false, false, false, nil
 }
 
@@ -304,6 +337,7 @@ func (d *textInputDriver) done() {
 
 		return
 	}
+
 	d.proto.apply(contextImeApplier{ctx: d.win.ctx})
 	d.sync(d.win)
 }
@@ -314,33 +348,42 @@ func (d *textInputDriver) sync(win *Window) {
 	if d.ti == nil || !d.active || d.win != win {
 		return
 	}
+
 	if win == nil || !win.IsOpen() {
 		return
 	}
+
 	st, _ := win.ctx.ImeState()
 	if st.Enabled == 0 {
 		if d.enabled {
 			_ = d.ti.Disable()
 			d.commit()
+
 			d.enabled, d.haveRect = false, false
 		}
 
 		return
 	}
+
 	rect := d.cursorRect(win, st)
 	if !d.enabled {
 		_ = d.ti.Enable()
 		d.contentType(win)
+
 		_ = d.ti.SetCursorRectangle(rect[0], rect[1], rect[2], rect[3])
 		d.commit()
+
 		d.enabled, d.haveRect, d.lastRect = true, true, rect
 
 		return
 	}
+
 	if st.Restart != 0 || !d.haveRect || rect != d.lastRect {
 		d.contentType(win)
+
 		_ = d.ti.SetCursorRectangle(rect[0], rect[1], rect[2], rect[3])
 		d.commit()
+
 		d.haveRect, d.lastRect = true, rect
 	}
 }
@@ -351,6 +394,7 @@ func (d *textInputDriver) contentType(win *Window) {
 	if f := win.ctx.Focus; f != nil && f.Meta.Has(rasm.CapMultilineInput) {
 		hint |= textinput.TextInputContentHintMultiline
 	}
+
 	_ = d.ti.SetContentType(uint32(hint), uint32(textinput.TextInputContentPurposeNormal))
 }
 
@@ -363,11 +407,14 @@ func (d *textInputDriver) commit() {
 // caret rect is in raster pixels, over the buffer scale.
 func (d *textInputDriver) cursorRect(win *Window, st rasm.ImeState) [4]int32 {
 	win.mu.Lock()
+
 	scale := float64(win.rscale)
 	win.mu.Unlock()
+
 	if scale <= 0 {
 		scale = 1
 	}
+
 	x := int32(math.Round(float64(st.CaretX) / scale))
 	y := int32(math.Round(float64(st.CaretY) / scale))
 	w := max(1, int32(math.Round(float64(st.CaretW)/scale)))

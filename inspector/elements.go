@@ -78,6 +78,7 @@ func (i *Inspector) elementsPage() rasm.Widget {
 		text.Opt{Live: true, Placeholder: "Find by type, label or description    Ctrl+F", OnChange: i.filter},
 	)
 	i.count = label.New("", label.Opt{Muted: true, Align: rasm.AlignRight})
+
 	left := column.New(
 		column.Opt{Padding: 6, Spacing: new(7)},
 		row.New(row.Opt{}, label.New("Widget tree", label.Opt{Bold: true, Icon: icons.Outliner}), i.count),
@@ -164,6 +165,7 @@ func (i *Inspector) propertyPane() rasm.Widget {
 		panel.New("Live properties", panel.Opt{Icon: icons.Preferences},
 			row.New(row.Opt{}, i.enabled, i.fill), row.New(row.Opt{}, i.weight, i.height), i.stackFields),
 		row.New(row.Opt{}, i.undoButton, action("Copy details", func() { i.copyText(i.details()) })))
+
 	content := column.New(column.Opt{Spacing: new(0)}, i.empty, i.detailsPane)
 
 	return column.New(column.Opt{Padding: 6, Spacing: new(7)},
@@ -188,6 +190,7 @@ func shortcut(title, key string) rasm.Widget {
 
 func (i *Inspector) field(title string, integer bool, apply func(*rasm.Base, float64)) *number.Number {
 	var units map[string]float64
+
 	if integer {
 		units = map[string]float64{"px": 1}
 	}
@@ -207,17 +210,23 @@ func change[T comparable](i *Inspector, n, field *rasm.Base, before, after T, se
 	if before == after {
 		return
 	}
+
 	var gesture uint
+
 	if c := i.Panel.Ctx(); c != nil && c.Grab != nil {
 		gesture = c.PressInteraction
 	}
+
 	if i.pending.gesture != gesture || i.pending.target != n {
 		i.commitEdit()
+
 		i.pending = propertyEdit{target: n, gesture: gesture}
 	}
+
 	changes := i.pending.changes
 	j := slices.IndexFunc(changes, func(c propertyChange) bool { return c.field == field })
 	redo := func() { set(after) }
+
 	if j >= 0 {
 		if changes[j].before == any(after) {
 			i.pending.changes = slices.Delete(changes, j, j+1)
@@ -227,10 +236,13 @@ func change[T comparable](i *Inspector, n, field *rasm.Base, before, after T, se
 	} else {
 		i.pending.changes = append(i.pending.changes, propertyChange{field, before, func() { set(before) }, redo})
 	}
+
 	if gesture == 0 {
 		i.commitEdit()
 	}
+
 	set(after)
+
 	i.dirty = true
 	i.repaint()
 }
@@ -240,6 +252,7 @@ func (i *Inspector) commitEdit() {
 		i.undo = appendBounded(i.undo, i.pending, 50)
 		i.redo = nil
 	}
+
 	i.pending = propertyEdit{}
 }
 
@@ -249,6 +262,7 @@ func (i *Inspector) undoEdit() {
 
 func (i *Inspector) replay(redo bool) {
 	i.commitEdit()
+
 	from, to := &i.undo, &i.redo
 	if redo {
 		from, to = to, from
@@ -257,7 +271,9 @@ func (i *Inspector) replay(redo bool) {
 	for len(*from) > 0 {
 		j := len(*from) - 1
 		edit := (*from)[j]
+
 		*from = slices.Delete(*from, j, j+1)
+
 		if edit.target.Ctx() != i.ctx {
 			continue
 		}
@@ -269,10 +285,14 @@ func (i *Inspector) replay(redo bool) {
 				change.undo()
 			}
 		}
+
 		*to = append(*to, edit)
+
 		i.updateProperties()
+
 		i.dirty = true
 		i.repaint()
+
 		break
 	}
 }
@@ -285,9 +305,11 @@ func (i *Inspector) panelKey(_ rasm.Widget, _ string, key string, mods int) {
 
 		return
 	}
+
 	if c.Focus != nil || i.tabs.Current != elementsTab || c.Grab != nil {
 		return
 	}
+
 	redo := rasm.ComboMatches("ctrl+y", mods, key) || rasm.ComboMatches("ctrl+shift+z", mods, key)
 	if redo || rasm.ComboMatches("ctrl+z", mods, key) {
 		c.KeyTaken()
@@ -319,23 +341,30 @@ func (i *Inspector) expand(open bool) {
 	for _, item := range i.items {
 		item.SetExpanded(open)
 	}
+
 	i.tree.Invalidate()
 }
 
 func (i *Inspector) syncTree() {
 	roots := []*rasm.Base{i.ctx.Header(), i.ctx.Root}
+
 	roots = append(roots, i.ctx.Popups...)
+
 	count := 0
+
 	var scan func(*rasm.Base)
 
 	scan = func(n *rasm.Base) {
 		if n == nil {
 			return
 		}
+
 		if count >= len(i.nodes) || i.nodes[count] != n {
 			i.rebuild = true
 		}
+
 		count++
+
 		if !i.rebuild {
 			i.syncItem(n)
 		}
@@ -347,6 +376,7 @@ func (i *Inspector) syncTree() {
 	for _, n := range roots {
 		scan(n)
 	}
+
 	if i.items == nil || count != len(i.nodes) || i.rebuild {
 		i.buildTree(roots)
 	}
@@ -357,49 +387,75 @@ func (i *Inspector) syncItem(n *rasm.Base) {
 	prev := i.snapshots[n]
 	label := nodeLabel(n)
 	filterChanged := i.query != "" && (prev.desc != n.Desc || prev.label != label)
+
 	if item == nil || prev.parent != n.Parent || filterChanged {
 		i.rebuild = true
 
 		return
 	}
+
 	if icon := nodeIcon(n); item.Icon != icon {
 		item.Icon = icon
+
 		i.tree.Invalidate()
 	}
+
 	if prev.label == label && prev.name == name(n) {
 		return
 	}
+
 	prev.label, prev.name = label, name(n)
 	i.snapshots[n] = prev
+
 	if title := caption(n); title != item.Label() {
 		item.SetLabel(title)
 		i.tree.Invalidate()
+
 		i.rebuild = i.query != ""
 	}
 }
 
 func (i *Inspector) buildTree(roots []*rasm.Base) {
 	old, prev := i.items, i.snapshots
+
 	i.items = make(map[*rasm.Base]*tree.Node, len(i.nodes))
 	i.snapshots = make(map[*rasm.Base]treeSnapshot, len(i.nodes))
 	clear(i.nodes)
+
 	i.nodes = i.nodes[:0]
 
-	matches := 0
+	rows, matches := i.buildTreeRows(roots, old, prev)
+	tree.SetTreeViewRoots(i.tree, rows)
+	setLabel(i.count, fmt.Sprintf("%d of %d widgets", matches, len(i.nodes)))
+	i.reconcileSelection()
+
+	i.rebuild = false
+	i.filtered = i.query != ""
+}
+
+func (i *Inspector) buildTreeRows(
+	roots []*rasm.Base, old map[*rasm.Base]*tree.Node, prev map[*rasm.Base]treeSnapshot,
+) (rows []*tree.Node, matches int) {
 	var build func(*rasm.Base) *tree.Node
+
 	build = func(n *rasm.Base) *tree.Node {
 		if n == nil {
 			return nil
 		}
+
 		i.nodes = append(i.nodes, n)
+
 		collapsed := prev[n].collapsed
+
 		if old[n] != nil && !i.filtered {
 			collapsed = !old[n].Expanded
 		}
+
 		open := i.query != "" || !collapsed
 		item := tree.Item(caption(n), tree.NodeOpts{Expanded: &open, Data: n, Icon: nodeIcon(n)})
 
 		i.items[n] = item
+
 		snapshot := treeSnapshot{
 			parent:    n.Parent,
 			desc:      n.Desc,
@@ -413,6 +469,7 @@ func (i *Inspector) buildTree(roots []*rasm.Base) {
 				item.Add(k)
 			}
 		}
+
 		if i.query == "" || strings.Contains(strings.ToLower(name(n)+" "+snapshot.label+" "+n.Desc), i.query) {
 			matches++
 		} else if item.ChildCount() == 0 {
@@ -421,23 +478,19 @@ func (i *Inspector) buildTree(roots []*rasm.Base) {
 
 			return nil
 		}
+
 		i.snapshots[n] = snapshot
 
 		return item
 	}
-
-	var rows []*tree.Node
 
 	for _, n := range roots {
 		if item := build(n); item != nil {
 			rows = append(rows, item)
 		}
 	}
-	tree.SetTreeViewRoots(i.tree, rows)
-	setLabel(i.count, fmt.Sprintf("%d of %d widgets", matches, len(i.nodes)))
-	i.reconcileSelection()
-	i.rebuild = false
-	i.filtered = i.query != ""
+
+	return rows, matches
 }
 
 func (i *Inspector) reconcileSelection() {
@@ -445,11 +498,14 @@ func (i *Inspector) reconcileSelection() {
 	if detached(i.pending) {
 		i.pending = propertyEdit{}
 	}
+
 	i.undo = slices.DeleteFunc(i.undo, detached)
 	i.redo = slices.DeleteFunc(i.redo, detached)
+
 	if i.items[i.Selected] == nil || i.snapshots[i.Selected].hidden {
 		i.Selected = nil
 	}
+
 	tree.Select(i.tree, i.items[i.Selected])
 }
 
@@ -457,20 +513,26 @@ func (i *Inspector) selectNode(n *rasm.Base) {
 	if n != nil && n.Ctx() != i.ctx {
 		n = nil
 	}
+
 	if n != nil && i.items[n] == nil {
 		i.syncTree()
 	}
+
 	i.Selected = n
+
 	item := i.items[n]
+
 	if item != nil {
 		for a := item.Parent(); a != nil; a = a.Parent() {
 			a.SetExpanded(true)
 		}
 	}
+
 	tree.Select(i.tree, item)
 	i.tree.ScrollIntoView()
 	i.updateProperties()
 	i.syncHighlight()
+
 	i.dirty = true
 }
 
@@ -478,6 +540,7 @@ func (i *Inspector) reveal(n *rasm.Base) {
 	if n == nil || n.Ctx() != i.ctx {
 		return
 	}
+
 	i.search.SetTextValue("")
 	i.filter("")
 	i.tabs.Select(elementsTab)
@@ -488,6 +551,7 @@ func (i *Inspector) selectionText() string {
 	if i.trace.Pick != nil {
 		return "Click in the app to select   ·   Esc cancels"
 	}
+
 	if n := i.current(); n != nil {
 		return fmt.Sprintf("%s    %d × %d", caption(n), n.W, n.H)
 	}
@@ -520,37 +584,45 @@ func (i *Inspector) updateProperties() {
 	for _, b := range []*rasm.Base{&i.enabled.Base, &i.fill.Base, &i.weight.Base, &i.height.Base} {
 		b.SetEnabled(n != nil)
 	}
+
 	s := stackOf(n)
 	i.stackFields.SetVisible(s != nil)
 	i.padding.SetEnabled(s != nil)
 	i.spacing.SetEnabled(s != nil)
+
 	if n == nil {
 		i.setPath(nil)
 
 		for _, l := range []*label.Label{i.info, i.geometry, i.natural, i.state, i.value, i.clip, i.description} {
 			setLabel(l, "")
 		}
+
 		setLabel(i.info, "Select a widget to inspect its properties")
 		i.updateFields(&rasm.Base{}, nil)
 
 		return
 	}
+
 	i.setPath(n)
 	setLabel(i.info, fmt.Sprintf("%T", n.Widget))
 	setLabel(i.description, n.Desc)
 	setLabel(i.geometry, fmt.Sprintf("Position    %d, %d px     Size    %d × %d px", n.X, n.Y, n.W, n.H))
 	setLabel(i.natural, fmt.Sprintf("Natural    %d × %d px     Children    %d", n.NatW, n.NatH, len(n.Kids)))
 	setLabel(i.state, i.widgetState(n))
+
 	value := caption(n)
 	if v, ok := n.Widget.(interface{ ScalarValue() float64 }); ok {
 		value = fmt.Sprintf("Value    %g", v.ScalarValue())
 	}
+
 	setLabel(i.value, value)
+
 	if clip, ok := i.clips[n]; ok {
 		setLabel(i.clip, fmt.Sprintf("Draw clip    %v", clip))
 	} else {
 		setLabel(i.clip, "Not drawn in the last frame")
 	}
+
 	i.updateFields(n, s)
 }
 
@@ -559,15 +631,19 @@ func (i *Inspector) widgetState(n *rasm.Base) string {
 	if i.visibleBounds(n).IsEmpty() {
 		states[0] = "Hidden or clipped"
 	}
+
 	if !n.Enabled() {
 		states = append(states, "Disabled")
 	}
+
 	if n == i.ctx.Focus {
 		states = append(states, "Focused")
 	}
+
 	if n == i.ctx.Hover {
 		states = append(states, "Hovered")
 	}
+
 	if n == i.ctx.Grab {
 		states = append(states, "Grabbed")
 	}
@@ -580,9 +656,11 @@ func (i *Inspector) updateFields(n *rasm.Base, s *rasm.StackLayout) {
 	i.fill.SetValueSilent(float64(n.Fill))
 	i.weight.SetValueSilent(float64(n.Weight))
 	i.height.SetValueSilent(float64(n.HeightUnits))
+
 	if s == nil {
 		s = &rasm.StackLayout{}
 	}
+
 	i.padding.SetValueSilent(float64(s.Padding))
 	i.spacing.SetValueSilent(float64(s.Spacing))
 }
@@ -618,6 +696,7 @@ func nodeLabel(n *rasm.Base) string {
 	if l, ok := n.Widget.(interface{ LabelValue() string }); ok {
 		title = l.LabelValue()
 	}
+
 	if title == "" && (n.Meta.A11yRole == rasm.RoleLabel || n.Meta.A11yRole == rasm.RoleButton) {
 		if c, ok := n.Widget.(interface{ DisplayText() string }); ok {
 			title = c.DisplayText()
@@ -645,6 +724,7 @@ func (i *Inspector) navigate(index int) {
 	for depth := len(i.path) - 1; depth > index && n != nil; depth-- {
 		n = n.Parent
 	}
+
 	i.reveal(n)
 }
 
@@ -655,13 +735,17 @@ func (i *Inspector) setPath(n *rasm.Base) {
 		part := name(a)
 		if c := a.Ctx(); c != nil && c.PopupIndex(a) >= 0 {
 			parts = append(parts, fmt.Sprintf("Popup[%d] %s", c.PopupIndex(a), part))
+
 			break
 		}
+
 		if a.Parent != nil {
 			part += fmt.Sprintf("[%d]", slices.Index(a.Parent.Kids, a))
 		}
+
 		parts = append(parts, part)
 	}
+
 	slices.Reverse(parts)
 
 	if !slices.Equal(parts, i.path) {

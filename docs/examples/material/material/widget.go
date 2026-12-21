@@ -58,6 +58,7 @@ func (*Material) Measure(rd *rasm.Renderer) (int, int) {
 func (m *Material) Draw(rd *rasm.Renderer) {
 	x, y, w, h := float32(m.X), float32(m.Y), float32(m.W), float32(m.H)
 	rd.RoundBox(x, y, w, h, 7*rd.Scale(), rasm.CnrAll, rasm.Color{.105, .11, .12, 1})
+
 	d := min(w, h) * .93
 	rd.R.DrawImage(x+(w-d)/2, y+(h-d)/2, d, d, &m.sphere, nil, 1, 0)
 }

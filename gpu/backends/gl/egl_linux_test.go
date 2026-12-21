@@ -12,14 +12,19 @@ import (
 )
 
 func TestEglState_GbmDisplay(t *testing.T) {
-	var gotPlatform uint32
-	var gotNative uintptr
+	var (
+		gotPlatform uint32
+		gotNative   uintptr
+	)
+
 	e := &eglState{}
+
 	e.api.getPlatformDisplayEXT = func(platform uint32, native, _ uintptr) uintptr {
 		gotPlatform, gotNative = platform, native
 
 		return 0xD15
 	}
+
 	d, ok := e.gbmDisplay(0xDEF1CE)
 	require.True(t, ok)
 	require.Equal(t, uintptr(0xD15), d)

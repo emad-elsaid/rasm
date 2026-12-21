@@ -12,7 +12,9 @@ func (w *Richtext) siblings(includeInactive bool) ([]*Richtext, int) {
 	if w.Parent == nil {
 		return []*Richtext{w}, 0
 	}
+
 	var blocks []*Richtext
+
 	index := -1
 
 	for _, kid := range w.Parent.Kids {
@@ -21,14 +23,19 @@ func (w *Richtext) siblings(includeInactive bool) ([]*Richtext, int) {
 			if index >= 0 {
 				break
 			}
+
 			blocks = blocks[:0]
+
 			continue
 		}
+
 		if b == w {
 			index = len(blocks)
 		}
+
 		blocks = append(blocks, b)
 	}
+
 	if index < 0 {
 		return []*Richtext{w}, 0
 	}
@@ -43,6 +50,7 @@ func nearest(blocks []*Richtext, x, y int) int {
 		dx := x - rasm.ClampI(x, b.X, b.X+b.W)
 		dy := y - rasm.ClampI(y, b.Y, b.Y+b.H)
 		d := dx*dx + dy*dy
+
 		if i == 0 || d < distance {
 			best, distance = i, d
 		}
@@ -60,6 +68,7 @@ func (w *Richtext) clearSelection(keepAnchor bool) {
 		if !keepAnchor {
 			b.anchor = -1
 		}
+
 		if b.start >= 0 {
 			b.start, b.end = -1, -1
 			b.Invalidate()
@@ -79,9 +88,11 @@ func (w *Richtext) hasSelectionFocus() bool {
 	if ctx == nil {
 		return true
 	}
+
 	if ctx.Focus == nil || ctx.Focus.Parent != w.Parent {
 		return false
 	}
+
 	_, ok := ctx.Focus.Widget.(*Richtext)
 
 	return ok
@@ -91,6 +102,7 @@ func setAnchor(blocks []*Richtext, index, pos int) {
 	for _, b := range blocks {
 		b.anchor = -1
 	}
+
 	blocks[index].anchor = pos
 }
 
@@ -102,6 +114,7 @@ func extend(blocks []*Richtext, index, pos int) {
 			return
 		}
 	}
+
 	blocks[index].anchor = 0
 	selectRange(blocks, index, 0, index, pos)
 }
@@ -119,10 +132,12 @@ func selectRange(blocks []*Richtext, first, start, last, end int) {
 			if i == first {
 				a = start
 			}
+
 			if i == last {
 				z = end
 			}
 		}
+
 		if b.start != a || b.end != z {
 			b.start, b.end = a, z
 			b.Invalidate()

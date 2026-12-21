@@ -74,17 +74,21 @@ func dmabufNegotiate(o dmabufOffer, vk []vulkan.DmabufFormat, vkDevs []uint64) (
 			vkMods = f.Modifiers
 		}
 	}
+
 	if len(vkMods) == 0 {
 		return nil, "", errNoVkDmabuf
 	}
+
 	known := len(vkDevs) > 0
 	match := "unknown"
+
 	if known && o.HasMain {
 		match = "tranche"
 		if slices.Contains(vkDevs, o.Main) {
 			match = "main"
 		}
 	}
+
 	mods, sawARGB := o.commonModifiers(vkMods, vkDevs)
 
 	switch {
@@ -95,13 +99,16 @@ func dmabufNegotiate(o dmabufOffer, vk []vulkan.DmabufFormat, vkDevs []uint64) (
 	case len(mods) == 0:
 		return nil, "", errNoCommonMod
 	}
+
 	if i := slices.Index(mods, drmModLinear); i >= 0 {
 		mods = append(slices.Delete(mods, i, i+1), drmModLinear)
 	}
+
 	if dmabufLinearOnly {
 		if !slices.Contains(mods, drmModLinear) {
 			return nil, "", errNoCommonMod
 		}
+
 		mods = []uint64{drmModLinear}
 	}
 
@@ -110,6 +117,7 @@ func dmabufNegotiate(o dmabufOffer, vk []vulkan.DmabufFormat, vkDevs []uint64) (
 
 func (o dmabufOffer) commonModifiers(vkMods, vkDevs []uint64) ([]uint64, bool) {
 	sawARGB := false
+
 	var mods []uint64
 
 	for _, t := range o.Tranches {
@@ -118,6 +126,7 @@ func (o dmabufOffer) commonModifiers(vkMods, vkDevs []uint64) ([]uint64, bool) {
 			if f.Fourcc != drmFormatARGB8888 {
 				continue
 			}
+
 			sawARGB = true
 
 			for _, m := range f.Modifiers {
@@ -188,23 +197,30 @@ func (h *hostState) dmaEnsure(win *Window, w, hgt int) *dmabufSet {
 
 		return nil
 	}
+
 	if err := h.err(); err != nil {
 		h.dmaDemote(win, err)
 
 		return nil
 	}
+
 	s := win.dma
 	if s != nil && (s.w != w || s.h != hgt) {
 		h.dmaFree(win, src)
+
 		s = nil
 	}
+
 	if s == nil {
 		h.dmaStart(win, src, w, hgt)
+
 		s = win.dma
 	}
+
 	if s != nil && !s.ready && win.Frames() == 0 {
 		h.waitFirstDmabuf(win, s)
 	}
+
 	if s == nil || !s.ready {
 		return nil
 	}
@@ -227,6 +243,7 @@ func (h *hostState) waitFirstDmabuf(win *Window, s *dmabufSet) {
 					continue
 				}
 			}
+
 			h.deferred = append(h.deferred, event.run)
 		case <-timer.C:
 			debugLog("first dmabuf pending; using readback until the compositor replies")
@@ -243,13 +260,16 @@ func (h *hostState) dmaStart(win *Window, src dmabufSource, w, hgt int) {
 	if p, r, ok := src.DrmDevices(); ok {
 		vkDevs = slices.DeleteFunc([]uint64{p, r}, func(d uint64) bool { return d == 0 })
 	}
+
 	mods, match, err := dmabufNegotiate(h.dmabufOffer(), src.DmabufFormats(), vkDevs)
 	if err != nil {
 		h.dmaOffFor(win, src, err)
 
 		return
 	}
+
 	s := &dmabufSet{w: w, h: hgt, cands: mods, match: match, last: -1}
+
 	win.dma = s
 	h.dmaTry(win, src, s)
 }
@@ -258,11 +278,14 @@ func (h *hostState) dmaStart(win *Window, src dmabufSource, w, hgt int) {
 func (h *hostState) dmaTry(win *Window, src dmabufSource, s *dmabufSet) {
 	for len(s.cands) > 0 {
 		mod := s.cands[0]
+
 		s.cands = s.cands[1:]
+
 		if h.dmaCreate(win, src, s, mod) {
 			return
 		}
 	}
+
 	h.dmaOffFor(win, src, errProbeFailed)
 }
 
@@ -274,6 +297,7 @@ func (h *hostState) dmaCreate(win *Window, src dmabufSource, s *dmabufSet, mod u
 
 		return false
 	}
+
 	defer func() {
 		for _, img := range imgs {
 			for _, p := range img.Planes {
@@ -281,11 +305,13 @@ func (h *hostState) dmaCreate(win *Window, src dmabufSource, s *dmabufSet, mod u
 			}
 		}
 	}()
+
 	if len(imgs) == 0 || imgs[0].Modifier != mod {
 		src.FreeDmabufImages()
 
 		return false
 	}
+
 	s.mod, s.failed = mod, false
 	s.bufs = make([]*wl.Buffer, len(imgs))
 	s.busy = make([]bool, len(imgs))
@@ -295,6 +321,7 @@ func (h *hostState) dmaCreate(win *Window, src dmabufSource, s *dmabufSet, mod u
 		done := func(b *wl.Buffer, ok bool) { h.dmaCreated(win, src, s, i, b, ok) }
 		if dmabufProbeFail != nil && dmabufProbeFail(mod) {
 			done(nil, false)
+
 			continue
 		}
 
@@ -302,11 +329,13 @@ func (h *hostState) dmaCreate(win *Window, src dmabufSource, s *dmabufSet, mod u
 		for j, p := range img.Planes {
 			planes[j] = dmabufPlane{FD: p.FD, Offset: p.Offset, Stride: p.Stride}
 		}
+
 		if err := h.dmabufCreateAsync(s, drmFormatARGB8888, mod, planes, done); err != nil {
 			debugLog("dmabuf create: %v", err)
 			done(nil, false)
 		}
 	}
+
 	s.creating = false
 	if s.pending == 0 {
 		h.dmaFinish(win, src, s)
@@ -321,12 +350,14 @@ func (h *hostState) dmaCreated(win *Window, src dmabufSource, s *dmabufSet, i in
 
 		return
 	}
+
 	if ok {
 		s.bufs[i] = b
 		b.SetReleaseHandler(func(wl.BufferReleaseEvent) { h.bufferRelease(win, b) })
 	} else {
 		s.failed = true
 	}
+
 	s.pending--
 	if s.pending == 0 && !s.creating {
 		h.dmaFinish(win, src, s)
@@ -340,7 +371,9 @@ func (h *hostState) dmaFinish(win *Window, src dmabufSource, s *dmabufSet) {
 		for _, b := range s.bufs {
 			h.dmabufBufDestroy(b)
 		}
+
 		s.bufs = nil
+
 		src.FreeDmabufImages()
 		h.dmaTry(win, src, s)
 
@@ -355,12 +388,16 @@ func (h *hostState) dmaFinish(win *Window, src dmabufSource, s *dmabufSet) {
 	for i := range win.bufs {
 		win.bufs[i].destroy()
 	}
+
 	info := fmt.Sprintf("zero-copy dmabuf ARGB8888 modifier %#x device match %s", s.mod, s.match)
+
 	win.mu.Lock()
+
 	win.zeroCopy, win.dmaInfo = true, info
 	if win.frames > 0 {
 		win.full, win.renderPending = true, true
 	}
+
 	win.mu.Unlock()
 	debugLog("%s", info)
 	h.signal()
@@ -375,13 +412,17 @@ func (h *hostState) dmaFree(win *Window, back gpuFrameSource) {
 			h.dmabufBufDestroy(b)
 		}
 	}
+
 	if src, ok := back.(dmabufSource); ok {
 		src.FreeDmabufImages()
 	}
+
 	win.mu.Lock()
+
 	if win.zeroCopy {
 		win.full = true
 	}
+
 	win.zeroCopy = false
 	win.mu.Unlock()
 }
@@ -389,8 +430,11 @@ func (h *hostState) dmaFree(win *Window, back gpuFrameSource) {
 // dmaOffFor ends zero-copy for this presenter without it being an error.
 func (h *hostState) dmaOffFor(win *Window, src dmabufSource, reason error) {
 	h.dmaFree(win, src)
+
 	info := "readback (" + reason.Error() + ")"
+
 	win.mu.Lock()
+
 	win.dmaOff, win.dmaInfo = true, info
 	win.mu.Unlock()
 	debugLog("%s", info)
@@ -400,6 +444,7 @@ func (h *hostState) dmaOffFor(win *Window, src dmabufSource, reason error) {
 func (h *hostState) dmaDemote(win *Window, err error) {
 	h.dmaFree(win, win.vulkan())
 	win.mu.Lock()
+
 	win.dmaOff = true
 	win.dmaInfo = "readback (zero-copy failed: " + err.Error() + ")"
 	win.full, win.renderPending = true, true
@@ -411,18 +456,23 @@ func (h *hostState) dmaDemote(win *Window, err error) {
 func (h *hostState) presentDmabuf(win *Window, s *dmabufSet, i int) error {
 	win.renderMu.Lock()
 	defer win.renderMu.Unlock()
+
 	src, _ := win.vulkan().(dmabufSource)
 	win.mu.Lock()
+
 	surface := win.surface
 	win.mu.Unlock()
+
 	if src == nil || surface == nil {
 		return nil
 	}
+
 	if err := src.Err(); err != nil {
 		h.dmaDemote(win, err)
 
 		return err
 	}
+
 	changed := s.changed
 	if err := surface.DamageBuffer(
 		int32(changed.Xmin),
@@ -434,6 +484,7 @@ func (h *hostState) presentDmabuf(win *Window, s *dmabufSet, i int) error {
 
 		return err
 	}
+
 	if err := h.commit(win, s.bufs[i]); err != nil {
 		h.setErr(err)
 
@@ -443,9 +494,11 @@ func (h *hostState) presentDmabuf(win *Window, s *dmabufSet, i int) error {
 	for i := range win.bufs { // shm buffers are stale after a dmabuf frame
 		win.bufs[i].resetMiss(true)
 	}
+
 	s.busy[i], s.last = true, i
 	s.recordDamage(i, changed)
 	win.mu.Lock()
+
 	win.lastBuf = i
 	win.mu.Unlock()
 
@@ -460,6 +513,7 @@ func (s *dmabufSet) prepareDamage(ctx *rasm.Context) {
 
 		return
 	}
+
 	changed := ctx.Dirty[0]
 
 	for _, d := range ctx.Dirty[1:] {
@@ -497,6 +551,7 @@ func (w *Window) GPUZeroCopy() bool {
 func (w *Window) GPUInfo() string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	if w.vkBack == nil {
 		return "software"
 	}

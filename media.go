@@ -59,10 +59,12 @@ func (s *Sound) Play() {
 	if s == nil {
 		return
 	}
+
 	if s.ended {
 		s.at = 0
 		s.ended = false
 	}
+
 	s.playing = true
 }
 
@@ -71,6 +73,7 @@ func (s *Sound) Pause() {
 	if s == nil || !s.playing {
 		return
 	}
+
 	s.at = s.Time()
 	s.playing = false
 }
@@ -80,9 +83,11 @@ func (s *Sound) Seek(t time.Duration) {
 	if s == nil {
 		return
 	}
+
 	if s.duration > 0 {
 		t = min(t, s.duration)
 	}
+
 	s.at = max(0, t)
 	s.ended = false
 }
@@ -100,6 +105,7 @@ func (s *Sound) SetVolume(volume float64) {
 	case g > 1:
 		g = 1
 	}
+
 	s.volume = float64(g)
 }
 
@@ -117,9 +123,11 @@ func (s *Sound) State() int {
 	if s == nil || s.failed {
 		return SoundError
 	}
+
 	if s.ended {
 		return SoundEnded
 	}
+
 	if !s.playing {
 		return SoundPaused
 	}
@@ -132,6 +140,7 @@ func (s *Sound) Time() time.Duration {
 	if s == nil {
 		return 0
 	}
+
 	if s.ended {
 		if s.duration > 0 {
 			return s.duration

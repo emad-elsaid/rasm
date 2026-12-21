@@ -34,10 +34,12 @@ func textPage() rasm.Widget {
 	if err != nil {
 		return labelw.New(err.Error(), labelw.Opt{})
 	}
+
 	inter, err := gpu.NewPixelFont(data)
 	if err != nil {
 		return labelw.New(err.Error(), labelw.Opt{})
 	}
+
 	hinted, err := gpu.NewPixelFont(goregular.TTF)
 	if err != nil {
 		return labelw.New(err.Error(), labelw.Opt{})
@@ -51,15 +53,19 @@ func textPage() rasm.Widget {
 		if row.on&gpu.TextHint != 0 {
 			row.face = hinted
 		}
+
 		row.px = 14
 		rasm.InitBase(row)
+
 		row.Meta.Name = "textComparison"
 		nodes[i] = row
 	}
+
 	refresh := func(px int) {
 		for i, row := range rows {
 			row.px = px
 			row.samples = [2]*gpu.Pixmap{}
+
 			nodes[i].BaseWidget().Invalidate()
 		}
 	}
@@ -67,6 +73,7 @@ func textPage() rasm.Widget {
 		enum.New("", []string{"12 px", "14 px", "16 px", "18 px"}, "14 px", enum.Opt{
 			Weight: 1, OnChange: func(s string) {
 				var px int
+
 				_, _ = fmt.Sscanf(s, "%d", &px)
 				refresh(px)
 			},
@@ -106,7 +113,9 @@ func textSwitches(sample *rasm.Base) rasm.Widget {
 			if on != inverted {
 				mode |= flag
 			}
+
 			rasm.SetTextMode(mode)
+
 			if ctx := sample.Ctx(); ctx != nil {
 				rasm.Relayout(ctx.Root)
 				ctx.Root.Invalidate()
@@ -135,6 +144,7 @@ func measureParagraphs(c *textComparison, width int) error {
 		if err != nil {
 			return err
 		}
+
 		c.samples[side] = sample
 	}
 
@@ -143,7 +153,9 @@ func measureParagraphs(c *textComparison, width int) error {
 			side := (i + j) % 2
 			start := time.Now()
 			_, err := c.face.Paragraph(specimen, c.px, width, 0xeeeeee, 0x202020, modes[side])
+
 			timings[side][i] = time.Since(start)
+
 			if err != nil {
 				return err
 			}
@@ -152,6 +164,7 @@ func measureParagraphs(c *textComparison, width int) error {
 
 	for i := range timings {
 		slices.Sort(timings[i][:])
+
 		c.times[i] = timings[i][len(timings[i])/2]
 	}
 
@@ -163,24 +176,31 @@ func (c *textComparison) Draw(rd *rasm.Renderer) {
 	if r == nil {
 		return
 	}
+
 	rd.ClipPush(c.X, c.Y, c.W, c.H)
+
 	defer rd.ClipPop()
 
 	x, y := float32(c.X), float32(c.Y)
 	width := min(420, (c.W-250)/2)
+
 	if width < 170 {
 		r.DrawText(x+8, y+35, "Widen the window to compare text.", 14, [4]float32{0.8, 0.8, 0.8, 1})
 
 		return
 	}
+
 	if c.samples[0] == nil || c.samples[0].W != width {
 		c.err = measureParagraphs(c, width)
 	}
+
 	ink := [4]float32{0.95, 0.95, 0.95, 1}
 	muted := [4]float32{0.68, 0.73, 0.79, 1}
+
 	r.FillRect(x, y, float32(c.W), float32(c.H), [4]float32{0.09, 0.1, 0.12, 1})
 	r.DrawText(x+12, y+35, c.title, 14, ink)
 	r.DrawText(x+12, y+57, c.detail, 12, muted)
+
 	if c.err != nil {
 		r.DrawText(x+230, y+42, c.err.Error(), 13, ink)
 
@@ -190,10 +210,12 @@ func (c *textComparison) Draw(rd *rasm.Renderer) {
 	for i, pm := range c.samples {
 		left := x + 232 + float32(i*(width+8))
 		label := fmt.Sprintf("OFF   %.1f µs", float64(c.times[i])/1000)
+
 		if i == 1 {
 			label = fmt.Sprintf("ON   %.1f µs   ·   %+.1f%%", float64(c.times[i])/1000,
 				100*(float64(c.times[i])/float64(max(1, c.times[0]))-1))
 		}
+
 		r.DrawText(left+5, y+19, label, 13, muted)
 		r.DrawImage(left, y+27, float32(width), float32(pm.H), pm, nil, 1, gpu.ImageNearest)
 	}

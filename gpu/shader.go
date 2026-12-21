@@ -26,15 +26,19 @@ func (c *ShaderCache) Render(dst []byte, w, h int, source string, uniforms Unifo
 	if w <= 0 || h <= 0 || w > len(dst)/4/h {
 		return errors.New("gpu: invalid shader target")
 	}
+
 	if _, reserved := uniforms["uResolution"]; reserved {
 		return errors.New("gpu: uResolution is set by the renderer")
 	}
+
 	if source == "" {
 		return ErrShaderUnavailable
 	}
+
 	if c.driver == nil && c.err == nil {
 		c.driver, c.err = openShaderDriver()
 	}
+
 	if c.err != nil {
 		return c.err
 	}
@@ -47,5 +51,6 @@ func (c *ShaderCache) Close() {
 	if c.driver != nil {
 		c.driver.close()
 	}
+
 	*c = ShaderCache{}
 }

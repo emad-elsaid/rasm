@@ -93,6 +93,7 @@ func TestSpring_Settle(t *testing.T) {
 
 		// a custom threshold settles no later than the default
 		loose := s
+
 		loose.RestDelta = 5
 		loose.RestSpeed = 20
 		require.LessOrEqual(t, loose.Settle(from, to), at)

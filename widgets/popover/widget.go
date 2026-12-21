@@ -21,11 +21,14 @@ type Popover struct {
 func New(text string, opt Opt, children ...rasm.Widget) *Popover {
 	n := &Popover{}
 	rasm.InitBase(n, &n.Caption, &n.LeadingIcon)
+
 	body := column.New(column.Opt{})
+
 	body.Spacing = rasm.IRound(0.2 * float32(rasm.RendererOf(n).Unit()))
 	n.Add(body)
 	opt.Apply(n)
 	n.SetText(text)
+
 	if opt.Icon != nil {
 		n.SetIcon(opt.Icon)
 	}
@@ -71,6 +74,7 @@ func (n *Popover) Press(e *rasm.InputEvent) int {
 	if ctx == nil {
 		return 0
 	}
+
 	if picker.OwnsPopup(&n.Base) {
 		ctx.ClosePopups()
 	} else if len(n.Kids) > 0 {
@@ -91,10 +95,12 @@ func (n *Popover) DrawTree(rd *rasm.Renderer) {
 	if !n.Visible() || !rd.ClipVisible(r) {
 		return
 	}
+
 	st := rasm.StateOf(n)
 	if picker.OwnsPopup(&n.Base) {
 		st |= rasm.STSelect
 	}
+
 	w := rd.WidgetState(&rd.Theme.Menu, st)
 	rd.WidgetMenubut(&w, &r, st, n.Corners)
 	rd.TextIcon(r, n.Text, n.Icon, w.Text, rasm.AlignLeft, n.Enabled())

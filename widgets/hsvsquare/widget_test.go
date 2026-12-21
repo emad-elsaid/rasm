@@ -17,6 +17,7 @@ func TestHSVSquare_Drag(t *testing.T) {
 	testRD := rasm.NewRenderer()
 	w, h := rasm.Natural(sp, testRD)
 	rasm.Arrange(sp, 0, 0, w, h, testRD)
+
 	a := sp.Square
 	a.Drag(&rasm.InputEvent{X: a.X + 1, Y: a.Y + 1})
 	require.InDelta(t, 0, sp.HSV()[1], 0.02)

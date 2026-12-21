@@ -26,6 +26,7 @@ func main() {
 			frame.SetRGBA(x, y, color.RGBA{channel(0), channel(2 * math.Pi / 3), channel(-2 * math.Pi / 3), 255})
 		}
 	}
+
 	scope := vectorscope.New(frame, vectorscope.Opt{SkinToneLine: true})
 	// #endregion vectorscope
 	example.Show("vectorscope", 360, 340, scope)

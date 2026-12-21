@@ -18,6 +18,7 @@ func main() {
 
 		return
 	}
+
 	// #region pie-menu-show
 	app := app.NewAppWith(
 		"Pie menu",

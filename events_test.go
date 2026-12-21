@@ -13,10 +13,13 @@ import (
 
 func eventRig() (*Context, *Base) {
 	SetScale(1)
+
 	root := newTestStack().BaseWidget()
 	n := newTestCaption("").BaseWidget()
 	root.Add(n)
+
 	ctx := NewContext(root)
+
 	ctx.WinW, ctx.WinH = 200, 100
 
 	return ctx, n
@@ -24,7 +27,9 @@ func eventRig() (*Context, *Base) {
 
 func TestNewEvent(t *testing.T) {
 	ctx, n := eventRig()
+
 	var got WheelEvent
+
 	n.On = func(e Event) {
 		if w, ok := e.(WheelEvent); ok {
 			got = w

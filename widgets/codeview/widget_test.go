@@ -13,14 +13,20 @@ import (
 
 func TestCodeview_SetSource(t *testing.T) {
 	const source = "=begin pod\nunfinished\n"
+
 	w := New("say 1;", Opt{Language: "raku"})
 	s := coretest.New(w, 260, 120)
+
 	defer s.Close()
+
 	s.Frame()
 	w.SetSource(source)
+
 	frame := s.Frame()
 	plain := coretest.New(New(source, Opt{}), 260, 120)
+
 	defer plain.Close()
+
 	start := 260 * (w.Y + rasm.RendererOf(w).Unit())
 	require.Equal(t, plain.Frame().Pixels()[start:], frame.Pixels()[start:])
 	w.Copy()
@@ -29,9 +35,12 @@ func TestCodeview_SetSource(t *testing.T) {
 
 func TestCodeview_Draw(t *testing.T) {
 	const source = "package main\nvar msg = \"hello\""
+
 	plain := New(source, Opt{Language: "unknown"})
 	s := coretest.New(plain, 260, 120)
+
 	defer s.Close()
+
 	frame := s.Frame()
 	start := 260 * (plain.Y + rasm.RendererOf(plain).Unit())
 
@@ -45,7 +54,9 @@ func TestCodeview_Draw(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			w := New(source, tc.opt)
 			view := coretest.New(w, 260, 120)
+
 			defer view.Close()
+
 			require.NotEqual(t, frame.Pixels()[start:], view.Frame().Pixels()[start:])
 		})
 	}
@@ -55,8 +66,11 @@ func TestCodeview_Wheel(t *testing.T) {
 	source := strings.Repeat(strings.Repeat("long", 30)+"\n", 30)
 	w := New(source, Opt{MaxLines: 3, LineNumbers: true})
 	s := coretest.New(w, 220, 120)
+
 	defer s.Close()
+
 	s.Frame()
+
 	x, y := w.X+20, w.Y+40
 	require.Equal(t, 1, s.Wheel(x, y, -1, 0))
 	require.Positive(t, w.Scroll)
@@ -69,6 +83,7 @@ func TestCodeview_Wheel(t *testing.T) {
 	s.Frame()
 	require.Zero(t, w.Scroll)
 	require.Zero(t, w.ScrollX)
+
 	copyButton := w.Kids[0]
 	s.Click(copyButton.X+copyButton.W/2, copyButton.Y+copyButton.H/2, 0)
 	require.Equal(t, "\tnew\r\n", s.Clipboard())

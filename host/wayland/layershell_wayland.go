@@ -57,6 +57,7 @@ func (s *layerShell) getLayerSurface(
 ) (*layerSurface, error) {
 	ls := &layerSurface{h: s.h, win: win}
 	s.Context().Register(ls)
+
 	buf := encodeLayerSurface(s.ID(), surface.ID(), ls.ID(), layer, namespace)
 	if err := s.Context().WriteMsg(buf, nil); err != nil {
 		s.Context().Unregister(ls)
@@ -73,7 +74,9 @@ func (ls *layerSurface) Dispatch(opcode uint32, fd int, data []byte) {
 		serial := wl.Uint32(data[0:])
 		width := wl.Uint32(data[4:])
 		height := wl.Uint32(data[8:])
+
 		ls.h.post(func() { ls.h.layerConfigure(ls, serial, width, height) })
+
 	case 1: // closed
 		ls.h.post(func() { ls.h.layerClosed(ls) })
 	}
@@ -129,6 +132,7 @@ func (ls *layerSurface) destroy() {
 	if ls.Context() == nil {
 		return
 	}
+
 	_ = writeIDs(ls, 7)
 	ls.Context().Unregister(ls)
 }
@@ -137,14 +141,19 @@ func (ls *layerSurface) destroy() {
 func (h *hostState) layerConfigure(ls *layerSurface, serial, width, height uint32) {
 	win := ls.win
 	win.mu.Lock()
+
 	current := win.open && win.layerSurf == ls
 	win.mu.Unlock()
+
 	if !current {
 		return
 	}
+
 	_ = ls.ackConfigure(serial)
+
 	win.configureSize(int32(width), int32(height))
 	win.mu.Lock()
+
 	win.configured = true
 	win.renderPending = true
 	win.mu.Unlock()
@@ -153,8 +162,10 @@ func (h *hostState) layerConfigure(ls *layerSurface, serial, width, height uint3
 func (h *hostState) layerClosed(ls *layerSurface) {
 	win := ls.win
 	win.mu.Lock()
+
 	current := win.open && win.layerSurf == ls
 	win.mu.Unlock()
+
 	if current {
 		h.closeRequested(win)
 	}
@@ -163,13 +174,17 @@ func (h *hostState) layerClosed(ls *layerSurface) {
 // layerPlace applies the surface size, anchors and exclusive zone.
 func (w *Window) layerPlace() {
 	w.mu.Lock()
+
 	ls := w.layerSurf
 	a, lw, lh, exclusive := w.anchor, w.lw, w.lh, w.exclusive
 	w.mu.Unlock()
+
 	if ls == nil {
 		return
 	}
+
 	ww, hh := layerSize(a, lw, lh)
+
 	_ = ls.setSize(ww, hh)
 	_ = ls.setAnchor(uint32(a) & 15)
 	_ = ls.setExclusiveZone(int32(exclusive))
@@ -180,9 +195,11 @@ func layerSize(a, lw, lh int) (uint32, uint32) {
 	fillX := a&layerAnchorLeft != 0 && a&layerAnchorRight != 0
 	fillY := a&layerAnchorTop != 0 && a&layerAnchorBottom != 0
 	ww, hh := uint32(lw), uint32(lh)
+
 	if fillX {
 		ww = 0
 	}
+
 	if fillY {
 		hh = 0
 	}

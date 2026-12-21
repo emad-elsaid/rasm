@@ -51,6 +51,7 @@ func parityScene(s gpu.Sink) {
 	s.Text(25, 61, "li", 13, [4]float32{0.85, 0.4, 1, 0.75})
 	s.Font("", 0)
 	s.Text(40, 60, "a", 9, [4]float32{1, 1, 1, 1})
+
 	_ = s.EndFrame()
 }
 
@@ -59,17 +60,22 @@ func TestBackend_Sink(t *testing.T) {
 	t.Run("HeadlessParity", func(t *testing.T) {
 		back := headlessBackend(t, Config{Width: parityW, Height: parityH})
 		defer back.Close()
+
 		info := back.Info()
 		t.Logf("headless GL: %s", info)
 
 		parityScene(back.Sink())
+
 		got := make([]uint32, parityW*parityH)
 		require.NoError(t, back.ReadFrame(got))
+
 		fw, fh := back.FrameSize()
 		require.Equal(t, parityW, fw)
 		require.Equal(t, parityH, fh)
+
 		r := gpu.NewRaster(fw, fh)
 		r.AttachSink(back.Sink())
+
 		px, ok := r.Sample(12, 10)
 
 		require.True(t, ok)
@@ -77,6 +83,7 @@ func TestBackend_Sink(t *testing.T) {
 
 		ref := gpu.NewRaster(parityW, parityH)
 		parityScene(gpu.NewSoftwareBackend(ref).Sink())
+
 		want := ref.Pixels()
 
 		for y := 51; y < 64; y++ {
@@ -123,6 +130,7 @@ func TestBackend_Sink(t *testing.T) {
 	t.Run("NoTextLeavesCallbackUnset", func(t *testing.T) {
 		back := headlessBackend(t, Config{NoText: true})
 		defer back.Close()
+
 		require.Nil(t, back.Sink().(*gpu.FuncSink).TextFunc, "no text callback when text is off")
 		require.NotNil(t, back.Sink().(*gpu.FuncSink).BeginFrameFunc)
 	})
@@ -132,15 +140,19 @@ func TestBackend_Sink(t *testing.T) {
 	t.Run("MeshTextureParity", func(t *testing.T) {
 		back := headlessBackend(t, Config{Width: parityW, Height: parityH})
 		defer back.Close()
+
 		tex := meshTestTexture()
+
 		defer gpu.TextureFree(tex)
 
 		meshTextureScene(back.Sink(), tex)
+
 		got := make([]uint32, parityW*parityH)
 		require.NoError(t, back.ReadFrame(got))
 
 		ref := gpu.NewRaster(parityW, parityH)
 		meshTextureScene(gpu.NewSoftwareBackend(ref).Sink(), tex)
+
 		want := ref.Pixels()
 
 		mean, bad := frameDiff(got, want)
@@ -162,6 +174,7 @@ func TestBackend_Sink(t *testing.T) {
 	t.Run("GlyphAtlasOverlapFallback", func(t *testing.T) {
 		back := headlessBackend(t, Config{Width: parityW, Height: parityH})
 		defer back.Close()
+
 		scene := func(s gpu.Sink) {
 			s.BeginFrame(parityW, parityH)
 			s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.05, 0.05, 1})
@@ -173,11 +186,13 @@ func TestBackend_Sink(t *testing.T) {
 		scene(back.Sink())
 		require.Zero(t, back.atlas.Len(), "overlapping ink takes the whole-run fallback")
 		require.Empty(t, back.atlasPages)
+
 		got := make([]uint32, parityW*parityH)
 		require.NoError(t, back.ReadFrame(got))
 
 		ref := gpu.NewRaster(parityW, parityH)
 		scene(gpu.NewSoftwareBackend(ref).Sink())
+
 		want := ref.Pixels()
 
 		maxDiff, diff := rgbDiff(got, want)
@@ -186,6 +201,7 @@ func TestBackend_Sink(t *testing.T) {
 		// blend rounding at ink edges separates it from the software blit (the
 		// atlas path differed by up to 24 on these overlapping glyphs).
 		require.LessOrEqual(t, maxDiff, 1, "the whole-run mask matches the raster")
+
 		strict, strictMax := compareNonEdge(got, want)
 		t.Logf("overlap run: strict pixels=%d max channel diff=%d", strict, strictMax)
 		require.Greater(t, strict, len(got)/2)
@@ -198,6 +214,7 @@ func TestBackend_Sink(t *testing.T) {
 	t.Run("GlyphAtlasDisjointInkKeepsAtlas", func(t *testing.T) {
 		back := headlessBackend(t, Config{Width: parityW, Height: parityH})
 		defer back.Close()
+
 		scene := func(s gpu.Sink) {
 			s.BeginFrame(parityW, parityH)
 			s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.05, 0.05, 1})
@@ -208,11 +225,13 @@ func TestBackend_Sink(t *testing.T) {
 		}
 		scene(back.Sink())
 		require.Positive(t, back.atlas.Len(), "box overlap without shared ink keeps the atlas")
+
 		got := make([]uint32, parityW*parityH)
 		require.NoError(t, back.ReadFrame(got))
 
 		ref := gpu.NewRaster(parityW, parityH)
 		scene(gpu.NewSoftwareBackend(ref).Sink())
+
 		want := ref.Pixels()
 
 		strict, strictMax := compareNonEdge(got, want)
@@ -230,11 +249,13 @@ func TestBackend_Sink(t *testing.T) {
 		textAtlasScene(back.Sink())
 		require.Greater(t, back.atlas.Len(), 0, "the atlas path cached glyphs")
 		require.NotEmpty(t, back.atlasPages)
+
 		got := make([]uint32, parityW*parityH)
 		require.NoError(t, back.ReadFrame(got))
 
 		ref := gpu.NewRaster(parityW, parityH)
 		textAtlasScene(gpu.NewSoftwareBackend(ref).Sink())
+
 		want := ref.Pixels()
 
 		mean, bad := frameDiff(got, want)
@@ -256,9 +277,13 @@ func TestBackend_Sink(t *testing.T) {
 
 	t.Run("TwoBackendsRebindContext", func(t *testing.T) {
 		const w, h = 8, 8
+
 		a := headlessBackend(t, Config{Width: w, Height: h})
+
 		defer a.Close()
+
 		b := headlessBackend(t, Config{Width: w, Height: h})
+
 		defer b.Close()
 
 		clearTo := func(s gpu.Sink, c [4]float32) { s.ClearRect(0, 0, w, h, c) }
@@ -268,6 +293,7 @@ func TestBackend_Sink(t *testing.T) {
 		a.Sink().BeginFrame(w, h)
 		clearTo(a.Sink(), red)
 		require.NoError(t, a.Sink().EndFrame())
+
 		aPix := make([]uint32, w*h)
 		require.NoError(t, a.ReadFrame(aPix))
 		require.Equal(t, uint32(0x00FF0000), aPix[0], "a keeps its own red frame")
@@ -275,6 +301,7 @@ func TestBackend_Sink(t *testing.T) {
 		b.Sink().BeginFrame(w, h)
 		clearTo(b.Sink(), green)
 		require.NoError(t, b.Sink().EndFrame())
+
 		bPix := make([]uint32, w*h)
 		require.NoError(t, b.ReadFrame(bPix))
 		require.Equal(t, uint32(0x0000FF00), bPix[0], "b keeps its own green frame")
@@ -324,6 +351,7 @@ func compareNonEdge(a, b []uint32) (count, worst int) {
 			if parityEdge(a, x, y, h) || parityEdge(b, x, y, h) {
 				continue
 			}
+
 			i := y*w + x
 			count++
 
@@ -362,6 +390,7 @@ func parityEdge(px []uint32, x, y, h int) bool {
 // lineCentroid returns the green band's vertical center of mass in a box.
 func lineCentroid(px []uint32, w, y0, y1, x0, x1 int) (float64, int) {
 	var sum float64
+
 	n := 0
 
 	for y := y0; y < y1; y++ {
@@ -370,12 +399,14 @@ func lineCentroid(px []uint32, w, y0, y1, x0, x1 int) (float64, int) {
 			g := int(v >> 8 & 0xFF)
 			r := int(v >> 16 & 0xFF)
 			b := int(v & 0xFF)
+
 			if g > 128 && r < 32 && b < 32 {
 				sum += float64(y) + 0.5
 				n++
 			}
 		}
 	}
+
 	if n == 0 {
 		return 0, 0
 	}
@@ -386,17 +417,21 @@ func lineCentroid(px []uint32, w, y0, y1, x0, x1 int) (float64, int) {
 // frameDiff returns mean RGB diff and the count over 24 per channel.
 func frameDiff(a, b []uint32) (mean float64, bad int) {
 	n := min(len(a), len(b))
+
 	var sum int64
 
 	for i := range n {
 		ar, ag, ab := int(a[i]>>16&0xFF), int(a[i]>>8&0xFF), int(a[i]&0xFF)
 		br, bg, bb := int(b[i]>>16&0xFF), int(b[i]>>8&0xFF), int(b[i]&0xFF)
 		dr, dg, db := abs(ar-br), abs(ag-bg), abs(ab-bb)
+
 		sum += int64(dr + dg + db)
+
 		if max(dr, max(dg, db)) > 24 {
 			bad++
 		}
 	}
+
 	if n == 0 {
 		return 0, 0
 	}
@@ -425,6 +460,7 @@ func countNear(px []uint32, rgb uint32, tol int) int {
 		dr := abs(int(v>>16&0xFF) - int(rgb>>16&0xFF))
 		dg := abs(int(v>>8&0xFF) - int(rgb>>8&0xFF))
 		db := abs(int(v&0xFF) - int(rgb&0xFF))
+
 		if max(dr, max(dg, db)) <= tol {
 			n++
 		}
@@ -462,6 +498,7 @@ func meshTextureScene(s gpu.Sink, tex int) {
 	s.Scissor(4, 34, 8, 20)
 	s.Mesh(v, idx, tex, gpu.MeshNearest, 4, 34)
 	s.Scissor(0, 0, 0, 0)
+
 	_ = s.EndFrame()
 }
 
@@ -481,6 +518,7 @@ func textAtlasScene(s gpu.Sink) {
 	s.ClearRect(0, 0, parityW, parityH, [4]float32{0.05, 0.05, 0.05, 1})
 
 	white := [4]float32{1, 1, 1, 1}
+
 	s.Font("", 0)
 	s.Text(3.4, 14.3, "Agy", 13, white)
 	s.Font("", gpu.FontBold)
@@ -489,6 +527,7 @@ func textAtlasScene(s gpu.Sink) {
 	s.Text(18.5, 54.2, "fi 2", 11, [4]float32{0.4, 0.9, 1, 1})
 
 	s.Font("", 0)
+
 	_ = s.EndFrame()
 }
 
@@ -498,6 +537,7 @@ func TestNewWithConfig(t *testing.T) {
 	t.Run("TargetBeyondDevice", func(t *testing.T) {
 		back := headlessBackend(t, Config{})
 		defer back.Close()
+
 		back.Sink().BeginFrame(back.maxTexDim+1, 1)
 		require.ErrorContains(t, back.Err(), "unsupported target size")
 	})
@@ -507,9 +547,11 @@ func TestNewWithConfig(t *testing.T) {
 	t.Run("GlyphAtlasFallback", func(t *testing.T) {
 		back := headlessBackend(t, Config{Width: parityW, Height: parityH})
 		defer back.Close()
+
 		back.atlas = frame.NewGlyphAtlas(1) // no glyph fits
 
 		textAtlasScene(back.Sink())
+
 		got := make([]uint32, parityW*parityH)
 		require.NoError(t, back.ReadFrame(got))
 		require.Zero(t, back.atlas.Len(), "fallback caches no glyphs")
@@ -522,6 +564,7 @@ func TestNewWithConfig(t *testing.T) {
 	t.Run("GlyphAtlasChurn", func(t *testing.T) {
 		back := headlessBackend(t, Config{Width: 96, Height: 64, AtlasSize: 24})
 		defer back.Close()
+
 		white := [4]float32{1, 1, 1, 1}
 
 		for frame := range 8 {
@@ -533,11 +576,14 @@ func TestNewWithConfig(t *testing.T) {
 				txt := string(rune('A'+i)) + string(rune('a'+frame))
 				s.Text(float32(2+i*11)+float32(frame%3)*0.3, 30, txt, 13, white)
 			}
+
 			require.NoError(t, s.EndFrame())
+
 			px := make([]uint32, 96*64)
 			require.NoError(t, back.ReadFrame(px))
 			require.Greater(t, countBright(px), 0, "frame %d text", frame)
 		}
+
 		require.Greater(t, back.atlas.Len(), 0)
 		require.Greater(t, len(back.atlas.Pages), 1, "small pages roll over")
 		require.LessOrEqual(t, len(back.atlas.Pages), back.atlas.MaxPages)
@@ -548,12 +594,16 @@ func TestNewWithConfig(t *testing.T) {
 	t.Run("MeshTextureUpdate", func(t *testing.T) {
 		back := headlessBackend(t, Config{MaxTextures: 3})
 		defer back.Close()
+
 		tex := gpu.TextureCreate(1, 1, []byte{255, 0, 0, 255}, 0)
+
 		defer gpu.TextureFree(tex)
+
 		draw := func() uint32 {
 			s := back.Sink()
 			s.BeginFrame(16, 16)
 			s.ClearRect(0, 0, 16, 16, [4]float32{0, 0, 0, 1})
+
 			v := []gpu.MeshVertex{
 				{X: 0, Y: 0, U: 0, V: 0, Col: 0xFFFFFFFF},
 				{X: 16, Y: 0, U: 1, V: 0, Col: 0xFFFFFFFF},
@@ -566,8 +616,10 @@ func TestNewWithConfig(t *testing.T) {
 				s.Mesh(v, []uint32{0, 1, 2}, other, 0, 0, 0)
 				gpu.TextureFree(other)
 			}
+
 			s.Mesh(v, []uint32{0, 1, 2, 0, 2, 3}, tex, gpu.MeshNearest, 0, 0)
 			require.NoError(t, s.EndFrame())
+
 			px := make([]uint32, 16*16)
 			require.NoError(t, back.ReadFrame(px))
 
@@ -581,6 +633,7 @@ func TestNewWithConfig(t *testing.T) {
 	t.Run("ImageCacheKeysFilter", func(t *testing.T) {
 		back := headlessBackend(t, Config{})
 		defer back.Close()
+
 		img := &gpu.Pixmap{W: 1, H: 1, Key: 7, PX: []uint32{0xFFFFFFFF}}
 		s := back.Sink()
 		s.BeginFrame(8, 8)
@@ -610,7 +663,9 @@ func TestBackend_ReadFrame(t *testing.T) {
 		t.Skipf("no native GL context: %v", err)
 	}
 	defer b.Close()
+
 	const w, h = 64, 32
+
 	white := [4]float32{1, 1, 1, 1}
 	r := gpu.NewRaster(w, h)
 	r.AttachSink(b.Sink())
@@ -627,6 +682,7 @@ func TestBackend_ReadFrame(t *testing.T) {
 	cpu := gpu.NewRaster(w, h)
 	cpu.SetFont("", gpu.FontUnderline)
 	cpu.DrawText(2, 20, "   ", 16, white)
+
 	want := 0
 
 	for _, v := range cpu.Pixels() {
@@ -634,7 +690,9 @@ func TestBackend_ReadFrame(t *testing.T) {
 			want++
 		}
 	}
+
 	require.NotZero(t, want, "the software raster underlines spaces")
+
 	have := 0
 
 	for _, v := range got {
@@ -642,18 +700,23 @@ func TestBackend_ReadFrame(t *testing.T) {
 			have++
 		}
 	}
+
 	require.NotZero(t, have, "GL must keep the underline flag, as software does")
 
 	t.Run("PendingDrawError", func(t *testing.T) {
 		back := headlessBackend(t, Config{Width: w, Height: h})
 		defer back.Close()
+
 		parityScene(back.Sink())
+
 		getError := back.gl.getError
+
 		back.gl.getError = func() uint32 {
 			back.gl.getError = getError
 
 			return 0x0502
 		}
+
 		px := make([]uint32, parityW*parityH)
 		err := back.ReadFrame(px)
 		require.ErrorContains(t, err, "0x0502")
@@ -673,9 +736,11 @@ func TestBackend_SurfaceAttached(t *testing.T) {
 		t.Skipf("no native GL context: %v", err)
 	}
 	defer back.Close()
+
 	require.False(t, back.SurfaceAttached())
 
 	got := make([]uint32, 16*16)
+
 	require.ErrorIs(t, back.Present(), ErrNoWindowSurface)
 	require.ErrorIs(t, back.ReadSurfacePixels(got), ErrNoWindowSurface)
 	require.Error(t, back.AttachWindow(0, 0, 16, 16), "no window on a headless display")
@@ -693,12 +758,14 @@ func TestBackend_AttachWindow(t *testing.T) {
 		t.Skipf("no native GL context: %v", err)
 	}
 	defer back.Close()
+
 	require.ErrorIs(t, back.AttachWindow(0, 1, 16, 16), ErrNoWindowSurface)
 	require.False(t, back.SurfaceAttached())
 }
 
 func headlessBackend(t *testing.T, cfg Config) *Backend {
 	t.Helper()
+
 	b, err := NewWithConfig(cfg)
 	if err != nil {
 		t.Skipf("no native GL context: %v", err)
@@ -711,7 +778,9 @@ func rgbDiff(got, want []uint32) (worst, count int) {
 	for i := range got {
 		for shift := 0; shift < 24; shift += 8 {
 			d := abs(int(got[i]>>shift&255) - int(want[i]>>shift&255))
+
 			worst = max(worst, d)
+
 			if d != 0 {
 				count++
 			}

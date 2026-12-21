@@ -14,6 +14,7 @@ type HSVSquare struct{ pickerpart.Part }
 // New connects the square to a picker.
 func New(picker pickerpart.Picker) *HSVSquare {
 	w := &HSVSquare{}
+
 	w.Picker = picker
 	rasm.InitBase(w)
 
@@ -36,6 +37,7 @@ func (n *HSVSquare) Drag(e *rasm.InputEvent) int {
 	if p == nil {
 		return 0
 	}
+
 	s := float32(e.X-n.X) / float32(max(1, n.W))
 	v := 1 - float32(e.Y-n.Y)/float32(max(1, n.H))
 	p.SetHSV(p.HSV()[0], s, v)
@@ -49,6 +51,7 @@ func (n *HSVSquare) Draw(rd *rasm.Renderer) {
 	if p == nil {
 		return
 	}
+
 	hsv := p.HSV()
 	hue := pickerpart.HSVRGBA(hsv[0], 1)
 	white := [4]float32{1, 1, 1, 1}

@@ -27,6 +27,7 @@ func TestDecodeHDR(t *testing.T) {
 		scan := []byte{255, 0, 0, 136, 0, 255, 0, 136}
 		data := hdrBuild("-Y 1 +X 2", scan)
 		require.Equal(t, imbuf.ImageHDR, imbuf.DetectFormat(data))
+
 		info, ok := imbuf.Probe(data)
 		require.True(t, ok)
 		require.Equal(t, imbuf.ImageHDR, info.Format)
@@ -86,6 +87,7 @@ func TestDecodeHDR(t *testing.T) {
 		// The signature matches, but the header rejects XYZE.
 		data := []byte("#?RADIANCE\nFORMAT=32-bit_rle_xyze\n\n-Y 1 +X 1\n")
 		require.Equal(t, imbuf.ImageHDR, imbuf.DetectFormat(data))
+
 		_, ok := imbuf.Probe(data)
 		require.False(t, ok)
 		require.Nil(t, decodeHDR(data))
@@ -93,6 +95,7 @@ func TestDecodeHDR(t *testing.T) {
 		// only "-Y h +X w" is understood
 		data = []byte("#?RGBE\n\n+Y 1 +X 1\n")
 		require.Equal(t, imbuf.ImageHDR, imbuf.DetectFormat(data))
+
 		_, ok = imbuf.Probe(data)
 		require.False(t, ok)
 	})

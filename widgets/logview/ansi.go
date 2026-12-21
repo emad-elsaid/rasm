@@ -24,27 +24,36 @@ func parseLine(s string) line {
 	if !strings.Contains(s, "\x1b[") {
 		return line{text: s}
 	}
-	var plain strings.Builder
-	var spans []span
+
+	var (
+		plain strings.Builder
+		spans []span
+	)
+
 	style := span{}
 
 	for {
 		before, rest, found := strings.Cut(s, "\x1b[")
 		plain.WriteString(before)
+
 		if !found {
 			break
 		}
+
 		end := strings.IndexFunc(rest, func(r rune) bool { return r >= 0x40 && r <= 0x7e })
 		if end < 0 {
 			plain.WriteString(rest)
 
 			break
 		}
+
 		if rest[end] == 'm' {
 			style.apply(rest[:end])
+
 			style.start = plain.Len()
 			spans = append(spans, style)
 		}
+
 		s = rest[end+1:]
 	}
 
@@ -78,7 +87,9 @@ func (s *span) apply(params string) {
 			if code >= 90 {
 				index = code - 90 + 8
 			}
+
 			rgb := palette[index]
+
 			s.color = [4]uint8{uint8(rgb >> 16), uint8(rgb >> 8), uint8(rgb), 255}
 		}
 	}
@@ -92,14 +103,18 @@ func (l line) draw(rd *rasm.Renderer, r rasm.Rect) {
 		if i < len(l.spans) {
 			end = l.spans[i].start
 		}
+
 		color := style.color
 		if color[3] == 0 {
 			color = rd.Theme.Text
 		}
+
 		text := l.text[style.start:end]
 		rd.TextInPad(r, text, color, rasm.AlignLeft, style.bold, 0)
+
 		if i < len(l.spans) {
 			r.Xmin += rasm.IRound(rd.TextWidth(text, style.bold))
+
 			style = l.spans[i]
 		}
 	}

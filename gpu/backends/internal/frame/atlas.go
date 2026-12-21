@@ -69,9 +69,11 @@ func (p *AtlasPage) markDirty(x, y, w, h int) {
 
 		return
 	}
+
 	x0, y0 := min(p.dirty[0], x), min(p.dirty[1], y)
 	x1 := max(p.dirty[0]+p.dirty[2], x+w)
 	y1 := max(p.dirty[1]+p.dirty[3], y+h)
+
 	p.dirty = [4]int{x0, y0, x1 - x0, y1 - y0}
 }
 
@@ -94,12 +96,14 @@ func NewGlyphAtlasWithBudget(size, budget int) *GlyphAtlas {
 	if budget <= 0 {
 		budget = atlasBytes
 	}
+
 	n := gpu.TextureBytes(size, size)
 	if n == 0 {
 		size = DefaultAtlasSize
 		for size > 1 && gpu.TextureBytes(size, size) == 0 {
 			size /= 2
 		}
+
 		n = gpu.TextureBytes(size, size)
 	}
 
@@ -129,10 +133,12 @@ func (a *GlyphAtlas) Add(k GlyphKey, mask []byte, w, h int) (AtlasEntry, bool) {
 	if e, ok := a.entries[k]; ok {
 		return e, true
 	}
+
 	size := a.Size
 	if gpu.TextureBytes(size, size) == 0 || !TextureFits(w, h, size) {
 		return AtlasEntry{}, false
 	}
+
 	if len(mask) < w*h {
 		return AtlasEntry{}, false
 	}
@@ -145,13 +151,16 @@ func (a *GlyphAtlas) Add(k GlyphKey, mask []byte, w, h int) (AtlasEntry, bool) {
 				return e, true
 			}
 		}
+
 		if len(a.Pages) >= a.MaxPages {
 			return AtlasEntry{}, false
 		}
+
 		p, ok := newAtlasPage(size)
 		if !ok {
 			return AtlasEntry{}, false
 		}
+
 		a.Pages = append(a.Pages, p)
 	}
 }
@@ -173,6 +182,7 @@ func placeGlyph(p *AtlasPage, index int, mask []byte, w, h int) (AtlasEntry, boo
 	if p.x+w > p.W {
 		p.x, p.y, p.shelf = 0, p.y+p.shelf+1, 0
 	}
+
 	if p.y+h > p.H {
 		return AtlasEntry{}, false
 	}
@@ -186,9 +196,12 @@ func placeGlyph(p *AtlasPage, index int, mask []byte, w, h int) (AtlasEntry, boo
 			dst[4*x+0], dst[4*x+1], dst[4*x+2], dst[4*x+3] = cov, cov, cov, cov
 		}
 	}
+
 	p.x += w + 1
+
 	p.shelf = max(p.shelf, h)
 	p.markDirty(e.X, e.Y, e.W, e.H)
+
 	p.Gen++
 
 	return e, true
@@ -199,6 +212,7 @@ func (a *GlyphAtlas) UV(e AtlasEntry) [4]float32 {
 	if e.Page < 0 || e.Page >= len(a.Pages) {
 		return [4]float32{0, 0, 1, 1}
 	}
+
 	p := a.Pages[e.Page]
 	if p.W <= 0 || p.H <= 0 {
 		return [4]float32{0, 0, 1, 1}
@@ -213,6 +227,7 @@ func (a *GlyphAtlas) UV(e AtlasEntry) [4]float32 {
 // Reset drops every cached glyph and page, for a font generation change.
 func (a *GlyphAtlas) Reset() {
 	clear(a.Pages)
+
 	a.Pages = a.Pages[:0]
 	clear(a.entries)
 }
@@ -223,6 +238,7 @@ func (a *GlyphAtlas) Stale() bool {
 	if gen == a.gen {
 		return false
 	}
+
 	a.gen = gen
 
 	return true
@@ -237,10 +253,12 @@ func (a *GlyphAtlas) DrawGlyphs(b *Builder, x, y float32, text string, size floa
 	if flags&int(gpu.TextModeMask) != 0 {
 		return false
 	}
+
 	run, _ := gpu.PrepareText(family, flags, size, text)
 	if run == nil {
 		return false
 	}
+
 	glyphs := run.Glyphs()
 	if len(glyphs) == 0 {
 		return false
@@ -250,11 +268,13 @@ func (a *GlyphAtlas) DrawGlyphs(b *Builder, x, y float32, text string, size floa
 	for i, g := range glyphs {
 		k := GlyphKey{Family: family, Flags: flags, Size: size, R: g.R, Phase: g.Phase}
 		e, ok := a.Lookup(k)
+
 		if !ok {
 			if e, ok = a.Add(k, g.Mask, g.W, g.H); !ok {
 				return false
 			}
 		}
+
 		entries[i] = e
 	}
 
@@ -264,6 +284,7 @@ func (a *GlyphAtlas) DrawGlyphs(b *Builder, x, y float32, text string, size floa
 			return false
 		}
 	}
+
 	ox, oy := run.Origin()
 	qx := float32(math.Floor(float64(x)+0.5)) - float32(ox)
 

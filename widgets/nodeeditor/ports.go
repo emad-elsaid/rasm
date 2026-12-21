@@ -35,20 +35,24 @@ func linkPorts(editor *NodeEditor, l indexedLink) (out, in *Port) {
 func validLinks(editor *NodeEditor, links []indexedLink) ([]indexedLink, map[*Port]*Port, []*Port) {
 	valid := make([]indexedLink, 0, len(links))
 	sources := make(map[*Port]*Port)
+
 	var inputs []*Port
 
 	for _, l := range links {
 		if min(l.From, l.To) < 0 || max(l.From, l.To) >= len(editor.Kids) {
 			continue
 		}
+
 		out, in := linkPorts(editor, l)
 		if !nodegraph.Compatible(out, in) || sources[in] != nil {
 			continue
 		}
+
 		if in != nil {
 			sources[in] = out
 			inputs = append(inputs, in)
 		}
+
 		valid = append(valid, l)
 	}
 
@@ -64,6 +68,7 @@ func BindPorts(n *graphnode.GraphNode, inputs, outputs []*Port) {
 
 func syncPorts(editor *NodeEditor, next map[*Port]*Port, inputs []*Port) {
 	prev := editor.data.inputs
+
 	editor.data.inputs = inputs
 	nodegraph.SyncPorts(prev, next, inputs)
 }

@@ -19,9 +19,11 @@ func TestPickerEnumSegment(t *testing.T) {
 	t.Run("EnumSegmentsSelectAndHover", func(t *testing.T) {
 		ctx, root := menutest.PickerRig(t)
 		e := New("", nil, "", Opt{})
+
 		e.Items = []string{"Low", "Mid", "High"}
 		root.Add(e)
 		ctx.Layout()
+
 		e.X, e.Y, e.W, e.H = 10, 10, 90, rasm.Unit()
 
 		w, h := e.Measure(testRD)
@@ -30,6 +32,7 @@ func TestPickerEnumSegment(t *testing.T) {
 		for i := range e.Items {
 			expected += pickerEnumSegW(testRD, e, i)
 		}
+
 		require.Equal(t, expected, w)
 		require.Equal(t, rasm.Unit(), h)
 
@@ -69,8 +72,10 @@ func TestPickerEnumSegment(t *testing.T) {
 		// vertical layout stacks under the label
 		ev := New("", nil, "", Opt{})
 		ev.SetVertical(true)
+
 		ev.Label = "Mode"
 		ev.Items = []string{"A", "B"}
+
 		vw, vh := rasm.Natural(ev, testRD)
 		require.GreaterOrEqual(t, vw, int(testRD.TextWidth("Mode", false)))
 		require.Equal(t, 2*rasm.Unit()+rasm.Unit(), vh)
@@ -78,23 +83,29 @@ func TestPickerEnumSegment(t *testing.T) {
 
 	t.Run("A11yEnumSegmentsAndSelection", func(t *testing.T) {
 		a11y.Install()
+
 		ctx, root := a11yRig()
 		enum := New("", nil, "", Opt{})
+
 		enum.Items = []string{"Low", "Mid", "High"}
 		enum.Value = 1
 		enum.X, enum.Y, enum.W, enum.H = 5, 6, 150, 20
 		root.Add(enum)
 
 		nodes, _ := a11y.Tree(ctx, "")
+
 		var group rasm.A11yNode
+
 		found := false
 
 		for _, n := range nodes {
 			if n.Role == uint16(rasm.RoleRadioGroup) {
 				group, found = n, true
+
 				break
 			}
 		}
+
 		require.True(t, found)
 		require.Equal(t, uint16(rasm.RoleRadioGroup), group.Role)
 
@@ -107,6 +118,7 @@ func TestPickerEnumSegment(t *testing.T) {
 			require.Equal(t, float32(s.W()), item.W)
 			require.Equal(t, float32(s.H()), item.H)
 			require.NotZero(t, item.Flags&rasm.A11yCheckable)
+
 			if i == int(enum.Value) {
 				require.NotZero(t, item.Flags&rasm.A11yChecked)
 			}
@@ -120,11 +132,15 @@ func TestPickerEnumSegment(t *testing.T) {
 
 func TestEnum_Press(t *testing.T) {
 	en := New("", nil, "", Opt{})
+
 	en.Items = []string{"One", "Two", "Three"}
 	en.SetVertical(true)
+
 	en.Value = 2
+
 	w, h := rasm.Natural(en, testRD)
 	require.Equal(t, 3*rasm.Unit(), h)
+
 	// a vertical press picks by y
 	en.X, en.Y, en.W, en.H = 0, 0, w, h
 	require.Equal(t, 1, en.Press(&rasm.InputEvent{Y: rasm.Unit() + 2}))
@@ -134,8 +150,10 @@ func TestEnum_Press(t *testing.T) {
 func a11yRig() (*rasm.Context, *rasm.Base) {
 	rasm.SetScale(1)
 	rasm.MeasureReset()
+
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := rasm.NewContext(root)
+
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
 

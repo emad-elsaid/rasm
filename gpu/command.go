@@ -58,12 +58,16 @@ func (c DrawingCommand) Clone() DrawingCommand {
 	c.Colors = slices.Clone(c.Colors)
 	c.Vertices = slices.Clone(c.Vertices)
 	c.Indices = slices.Clone(c.Indices)
+
 	if c.Source != nil {
 		source := *c.Source
+
 		c.Source = &source
 	}
+
 	if c.Pixmap != nil {
 		pixmap := *c.Pixmap
+
 		pixmap.PX = slices.Clone(c.Pixmap.PX)
 		pixmap.NV12 = slices.Clone(c.Pixmap.NV12)
 		c.Pixmap = &pixmap
@@ -233,6 +237,7 @@ func (s *SoftwareBackend) ExecuteCommand(c DrawingCommand) error {
 	if s == nil {
 		return nil
 	}
+
 	s.Sink()
 
 	return s.sink.ExecuteCommand(c)

@@ -15,6 +15,7 @@ func (t *textInteraction) forget(subtree *Base) {
 	if t.menu == subtree {
 		t.menu = nil
 	}
+
 	if n := t.selection.owner; n != nil && n.IsWithin(subtree) {
 		t.selection = selectionOverlay{}
 	}
@@ -24,14 +25,19 @@ func (t *textInteraction) finish(ctx *Context, confirm bool) {
 	if confirm {
 		t.commit(ctx)
 	}
+
 	f := ctx.Focus
+
 	ctx.Focus = nil
+
 	if f == nil {
 		return
 	}
+
 	if editor, ok := f.Widget.(Editor); ok {
 		editor.FinishEdit(confirm)
 	}
+
 	clearEdit(f)
 	Invalidate(f)
 }
@@ -41,8 +47,10 @@ func (t *textInteraction) key(ctx *Context, text, key string, mods int) (int, bo
 		if mods&Ctrl == 0 && !KeysymIs(key, "Delete") {
 			return ctx.popupKey(&InputEvent{Text: text, Keysym: key, Mods: mods}), true
 		}
+
 		ctx.ClosePopupsAfter(ctx.Popup(ctx.PopupIndex(t.menu) - 1))
 	}
+
 	if ctx.ImeComposing() && (text != "" || KeysymIs(key, "Escape")) {
 		return 1, true
 	}
@@ -87,6 +95,7 @@ func (ctx *Context) ClipboardSet(s string) {
 
 		return
 	}
+
 	ctx.text.clipboardSet(ctx.Host, s)
 }
 
@@ -97,6 +106,7 @@ func (t *textInteraction) clipboardSet(host Host, s string) {
 
 func setLocalClipboard(s string) {
 	globalClipboardMu.Lock()
+
 	globalClipboard = s
 	globalClipboardMu.Unlock()
 }

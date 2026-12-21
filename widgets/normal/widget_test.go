@@ -16,11 +16,14 @@ import (
 func TestNormalGeom(t *testing.T) {
 	t.Run("NormalMappingRoundTrip", func(t *testing.T) {
 		rasm.SetScale(1)
+
 		n := New("", [3]float64{0, 0, 1}, Opt{})
 		require.NotNil(t, n)
 		require.Equal(t, "normal", n.Type())
 		require.InDelta(t, 4, n.HeightUnits, 0)
+
 		n.X, n.Y, n.W, n.H = 20, 20, 100, 100
+
 		cx, cy, r := normalGeom(n)
 
 		// center points at the viewer
@@ -47,7 +50,9 @@ func TestNormalGeom(t *testing.T) {
 
 		// a direction round-trips through the draw-space mapping
 		const nx, ny = 0.25, 0.5
+
 		n.Press(&rasm.InputEvent{X: int(cx + nx*r), Y: int(cy - ny*r)})
+
 		first := n.Color
 		require.InDelta(t, nx, first[0], 1e-6)
 		require.InDelta(t, ny, first[1], 1e-6)
@@ -70,14 +75,17 @@ func TestNormalGeom(t *testing.T) {
 
 func TestNormal_Draw(t *testing.T) {
 	rasm.SetScale(1)
+
 	r := drawRig(160, 160)
 	n := New("", [3]float64{0, 0, 1}, Opt{})
+
 	n.X, n.Y, n.W, n.H = 20, 20, 100, 100
 	n.Draw(testRD)
 
 	cx, cy, rad := normalGeom(n)
 	center := lum(r, int(cx), int(cy))
 	require.Greater(t, center, 500)
+
 	rim := lum(r, int(cx), int(cy-rad-1))
 	require.Less(t, rim, 150)
 	require.Greater(t, center, rim)
@@ -85,6 +93,7 @@ func TestNormal_Draw(t *testing.T) {
 
 func TestBallValue(t *testing.T) {
 	var got [3]float64
+
 	ball := New("Direction", [3]float64{0, -2, 0}, Opt{
 		Size:     new(5.0),
 		OnChange: func(v [3]float64) { got = v },
@@ -93,6 +102,7 @@ func TestBallValue(t *testing.T) {
 	require.Equal(t, "Direction", ball.Label)
 	require.InDelta(t, 5, BallSize(ball), 1e-6)
 	require.InDelta(t, 5, ball.HeightUnits, 1e-6)
+
 	v := BallValue(ball)
 
 	require.InDelta(t, 0, v[0], 1e-6)
@@ -102,6 +112,7 @@ func TestBallValue(t *testing.T) {
 
 	root := column.New(column.Opt{}, ball)
 	ctx := coretest.Bind(root)
+
 	SetNormalBallValue(ball, [3]float64{1, 2, 2})
 	require.InDelta(t, 1.0/3, got[0], 1e-6)
 	require.InDelta(t, 2.0/3, got[1], 1e-6)
@@ -117,9 +128,11 @@ func TestBallValue(t *testing.T) {
 
 func TestNormal_Measure(t *testing.T) {
 	rasm.SetScale(1)
+
 	u := testRD.Unit()
 	normal := New("", [3]float64{0, 0, 1}, Opt{})
 	require.Equal(t, rasm.RoleGroup, normal.Meta.A11yRole)
+
 	w, h := rasm.Natural(normal, testRD)
 	require.Equal(t, 4*u, w)
 	require.Equal(t, 4*u, h)

@@ -57,8 +57,10 @@ func (w *Markdown) SetSource(source string) {
 	for len(w.Kids) > 0 {
 		w.Kids[len(w.Kids)-1].Free()
 	}
+
 	w.source = source
 	w.rows = nil
+
 	data := []byte(source)
 	parser := goldmark.New(goldmark.WithExtensions(extension.Table, extension.Linkify, extension.TaskList)).Parser()
 	root := parser.Parse(text.NewReader(data))
@@ -88,12 +90,15 @@ func (w *Markdown) Draw(rd *rasm.Renderer) {
 		if !r.table {
 			continue
 		}
+
 		first := rasm.BaseOf(r.cells[0])
 		x, y := float32(first.X-rd.Pad()), float32(first.Y-rd.Pad())
 		width, height := float32(w.X+w.W)-x, float32(first.H+2*rd.Pad())
+
 		if r.header {
 			rd.FillF(x, y, width, height, rasm.RGBAAlpha(rd.Theme.Text, 0.08))
 		}
+
 		rd.FillF(x, y+height-1, width, 1, rasm.RGBAAlpha(rd.Theme.Text, 0.2))
 	}
 }
@@ -105,11 +110,14 @@ func (w *Markdown) layout(rd *rasm.Renderer, width int, place bool) (int, int) {
 		if i > 0 && (!r.table || r.header) {
 			height += rd.Pad()
 		}
+
 		left := r.indent * rd.Unit()
 		pad := 0
+
 		if r.table {
 			pad = rd.Pad()
 		}
+
 		col := max(1, (width-left)/len(r.cells)-2*pad)
 		cw, ch := 0, 0
 
@@ -118,16 +126,20 @@ func (w *Markdown) layout(rd *rasm.Renderer, width int, place bool) (int, int) {
 			if p, ok := cell.(*richtext.Richtext); ok && width > 0 {
 				y = p.HeightForWidth(rd, col)
 			}
+
 			cw, ch = max(cw, x), max(ch, y)
 		}
+
 		natural = max(natural, left+(cw+2*pad)*len(r.cells))
 		if place {
 			x := w.X + left + pad
 			for _, cell := range r.cells {
 				rasm.Arrange(cell, x, w.Y+height+pad, col, ch, rd)
+
 				x += col + 2*pad
 			}
 		}
+
 		height += ch + 2*pad
 	}
 
@@ -156,6 +168,7 @@ func (w *Markdown) blocks(parent ast.Node, data []byte, indent int, prefix strin
 					marker = strconv.Itoa(start) + string(b.Marker) + " "
 					start++
 				}
+
 				w.blocks(item, data, indent+1, marker)
 			}
 		case *ast.Blockquote:
@@ -166,12 +179,14 @@ func (w *Markdown) blocks(parent ast.Node, data []byte, indent int, prefix strin
 			cell := w.block(n, data, prefix)
 			w.appendRow(row{cells: []rasm.Widget{cell}, indent: indent})
 		}
+
 		prefix = ""
 	}
 }
 
 func (w *Markdown) block(n ast.Node, data []byte, prefix string) rasm.Widget {
 	style := richtext.Run{}
+
 	switch b := n.(type) {
 	case *ast.Heading:
 		style.Bold = true
@@ -205,15 +220,18 @@ func (w *Markdown) table(t *ext.Table, data []byte, indent int) {
 		for cell := n.FirstChild(); cell != nil; cell = cell.NextSibling() {
 			r.cells = append(r.cells, w.paragraph(cell, data, "", richtext.Run{Bold: header}))
 		}
+
 		w.appendRow(r)
 	}
 }
 
 func (w *Markdown) paragraph(n ast.Node, data []byte, prefix string, style richtext.Run) *richtext.Richtext {
 	var runs []richtext.Run
+
 	if prefix != "" {
 		runs = append(runs, richtext.Run{Text: prefix})
 	}
+
 	runs = inline(runs, n, data, style)
 
 	return richtext.New(runs, richtext.Opt{OnLink: w.opt.OnLink})
@@ -222,12 +240,15 @@ func (w *Markdown) paragraph(n ast.Node, data []byte, prefix string, style richt
 func inline(runs []richtext.Run, parent ast.Node, data []byte, style richtext.Run) []richtext.Run {
 	for n := parent.FirstChild(); n != nil; n = n.NextSibling() {
 		run := style
+
 		switch v := n.(type) {
 		case *ast.Text:
 			if run.Code {
 				run.Text = strings.ReplaceAll(string(v.Value(data)), "\n", " ")
+
 				break
 			}
+
 			run.Text = decode(v.Value(data))
 			if v.HardLineBreak() {
 				run.Text += "\n"
@@ -256,6 +277,7 @@ func inline(runs []richtext.Run, parent ast.Node, data []byte, style richtext.Ru
 				run.Text = "☑ "
 			}
 		}
+
 		if run.Text != "" {
 			runs = append(runs, run)
 		} else if n.HasChildren() {

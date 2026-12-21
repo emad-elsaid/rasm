@@ -19,9 +19,12 @@ func main() {
 
 		return
 	}
+
 	// #region custom-widget
 	lamp := lamp.New()
+
 	lamp.On = true
+
 	root := split.New(
 		lamp,
 		lampInspector(lamp),
@@ -42,6 +45,7 @@ func lampInspector(lamp *lamp.Lamp) *column.Column {
 			Default:   new(float64(*field)),
 			OnChange: func(v float64) {
 				*field = float32(v)
+
 				lamp.Invalidate()
 			},
 		}
@@ -70,8 +74,10 @@ func alternate() {
 	// #region custom-widget-alternate
 	root := row.New(row.Opt{})
 	root.SetFill(true)
+
 	first := lamp.New()
 	second := lamp.New()
+
 	first.On = true
 	root.Add(first)
 	root.Add(second)

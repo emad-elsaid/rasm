@@ -52,10 +52,13 @@ func newScreenRig(t *testing.T, w int) *screenRig {
 	rasm.MeasureReset()
 
 	scr := testScreen()
+
 	const h = 400
+
 	require.True(t, scr.Add(testArea("editor")))
 
 	rig := &screenRig{scr: scr, r: gpu.NewRaster(w, h)}
+
 	rig.ctx = rasm.NewContext(scr)
 	rig.ctx.Tap = func(e rasm.Event) {
 		n, kind, ref, a, b := rawOf(e)
@@ -75,6 +78,7 @@ func (r *screenRig) layout() {
 
 func (r *screenRig) take() []screenEvent {
 	e := r.events
+
 	r.events = nil
 
 	return e
@@ -83,14 +87,17 @@ func (r *screenRig) take() []screenEvent {
 func (r *screenRig) render(w, h int) {
 	testFrame(r.r)
 	testRD.ClipReset(w, h)
+
 	_, _ = r.ctx.Render(r.r, w, h, true)
 }
 
 // headerOf adds an area header and a main label to an area.
 func headerOf(t *testing.T, area *Area) (*rasm.Base, *rasm.Base) {
 	t.Helper()
+
 	hdr := areaheader.New(areaheader.Opt{}).BaseWidget()
 	require.True(t, area.Add(hdr))
+
 	main := label.New("main", label.Opt{}).BaseWidget()
 	require.True(t, area.Add(main))
 
@@ -117,6 +124,7 @@ func TestScreen_Arrange(t *testing.T) {
 	require.Equal(t, rasm.NewRect(0, 0, 600, 400), rasm.NodeRect(a))
 
 	hdr, main := headerOf(t, a)
+
 	r.layout()
 	require.Equal(t, "areaheader", hdr.Type())
 	require.Equal(t, rasm.NewRect(0, 0, 600, 26), rasm.NodeRect(hdr)) // header height at scale 1
@@ -178,12 +186,16 @@ func TestAreaJoin(t *testing.T) {
 		bottom := r.scr.area(0)
 		top := SplitArea(bottom, AxisH, 0.5)
 		require.NotNil(t, top)
+
 		left := SplitArea(top, AxisV, 0.5)
 		require.NotNil(t, left)
+
 		mid := SplitArea(top, AxisV, 0.5)
 		require.NotNil(t, mid)
+
 		// top row: left | mid | top; squeeze the right-hand area under the join tolerance
 		narrow := top.v3.x - 10
+
 		mid.v3.x, mid.v4.x = narrow, narrow
 		require.Less(t, top.v3.x-top.v1.x, int(areaJointolenceX(rasm.RendererOf(r.scr))))
 		require.Greater(
@@ -195,12 +207,14 @@ func TestAreaJoin(t *testing.T) {
 		before, nverts, nedges := screenShapes(r)
 
 		require.False(t, r.scr.joinAreasEx(bottom, mid, false))
+
 		after, v, e := screenShapes(r)
 		require.Equal(t, before, after)
 		require.Equal(t, nverts, v)
 		require.Equal(t, nedges, e)
 
 		require.False(t, AreaJoin(bottom, mid))
+
 		after, v, e = screenShapes(r)
 		require.Equal(t, before, after)
 		require.Equal(t, nverts, v)
@@ -245,6 +259,7 @@ func TestScreen_Area(t *testing.T) {
 		scr := testScreen()
 		require.NotNil(t, scr)
 		require.Equal(t, "screen", scr.Type())
+
 		a := testArea("")
 		require.NotNil(t, a)
 		require.Equal(t, "area", a.Type())
@@ -305,11 +320,15 @@ func TestArea_Arrange(t *testing.T) {
 	t.Run("LoneArea", func(t *testing.T) {
 		rasm.SetScale(1)
 		rasm.MeasureReset()
+
 		a := testArea("editor")
 		ctx := rasm.NewContext(a)
+
 		_ = ctx
+
 		hdr := areaheader.New(areaheader.Opt{}).BaseWidget()
 		require.True(t, a.Add(hdr))
+
 		main := label.New("", label.Opt{}).BaseWidget()
 		require.True(t, a.Add(main))
 
@@ -328,7 +347,9 @@ func TestArea_Arrange(t *testing.T) {
 	t.Run("RegionSizeClampsToArea", func(t *testing.T) {
 		r := newScreenRig(t, 600)
 		a := r.scr.area(0)
+
 		_, _ = headerOf(t, a)
+
 		ch := label.New("", label.Opt{}).BaseWidget()
 		require.True(t, RegionSetName(ch, "channels"))
 		require.True(t, a.Add(ch))
@@ -353,8 +374,10 @@ func TestScreen_Layout(t *testing.T) {
 	fresh := testScreen()
 	fa := testArea("other")
 	require.True(t, fresh.Add(fa))
+
 	fh := areaheader.New(areaheader.Opt{}).BaseWidget()
 	require.True(t, fa.Add(fh))
+
 	ctx := rasm.NewContext(fresh)
 	ctx.Configure(600, 400)
 	ctx.Layout()
@@ -370,6 +393,7 @@ func TestScreen_Layout(t *testing.T) {
 	require.Len(t, fresh.area(1).pendingRegions, 1)
 	require.Equal(t, RgnUI, fresh.area(1).pendingRegions[0].typ)
 	require.Equal(t, 210, fresh.area(1).pendingRegions[0].size)
+
 	// when the host creates that region, the record applies at the next layout
 	sb2 := sidebar.New(sidebar.Opt{}).BaseWidget()
 	require.True(t, fresh.area(1).Add(sb2))
@@ -393,11 +417,15 @@ func TestScreen_Layout(t *testing.T) {
 func TestArea_ForwardEvent(t *testing.T) {
 	t.Run("AreaEventReachesScreenThenArea", func(t *testing.T) {
 		rasm.SetScale(1)
+
 		screen := testScreen().BaseWidget()
 		area := testArea("Viewport").BaseWidget()
 		screen.Add(area)
+
 		ctx := rasm.NewContext(screen)
+
 		var order []string
+
 		screen.On = func(rasm.Event) { order = append(order, "screen") }
 		area.On = func(rasm.Event) { order = append(order, "area") }
 		ctx.Deliver(area, rasm.AreaEvent{N: area, A: 0, B: AreaWindow})
@@ -409,8 +437,10 @@ func TestArea_ForwardEvent(t *testing.T) {
 		r := newScreenRig(t, 600)
 		a := r.scr.area(0)
 		r.take()
+
 		left := SplitArea(a, AxisV, 0.5)
 		require.NotNil(t, left)
+
 		ev := r.take()
 		e := findEvent(ev, r.scr, rasm.EvArea)
 
@@ -422,6 +452,7 @@ func TestArea_ForwardEvent(t *testing.T) {
 		// The close event carries the area's index.
 		r.take()
 		require.True(t, AreaClose(left))
+
 		ev = r.take()
 		e = findEvent(ev, left, rasm.EvArea)
 		require.NotNil(t, e)
@@ -439,6 +470,7 @@ func TestArea_ForwardEvent(t *testing.T) {
 		require.True(t, a.rmd.active)
 		r.ctx.Motion(sb.X-20, 200, 0)
 		r.ctx.Release(sb.X-20, 200, 0)
+
 		ev = r.take()
 		e = findEvent(ev, sb, rasm.EvResize)
 
@@ -471,6 +503,7 @@ func TestArea_Screen(t *testing.T) {
 	a := r.scr.area(0)
 	require.NotNil(t, SplitArea(a, AxisV, 0.5))
 	r.layout()
+
 	tot := a.totrct
 	corner := spaceToWindow(rasm.NodeRect(r.scr), &rasm.Rect{
 		Xmin: tot.Xmin, Xmax: tot.Xmin,
@@ -482,6 +515,7 @@ func TestArea_Screen(t *testing.T) {
 	require.Equal(t, opWindow, r.scr.op)
 	r.ctx.Motion(corner.Xmin+40, corner.Ymin+5, rasm.Shift)
 	r.ctx.Release(corner.Xmin+40, corner.Ymin+5, rasm.Shift)
+
 	e := findEvent(r.take(), a, rasm.EvArea)
 	require.NotNil(t, e)
 	require.Equal(t, float64(AreaWindow), e.b)
@@ -524,6 +558,7 @@ func TestScreen_Detach(t *testing.T) {
 	// the last area leaves the screen: it starts over with the next one
 	r.scr.Remove(r.scr.area(0))
 	require.Empty(t, r.scr.Kids)
+
 	na := testArea("new")
 	require.True(t, r.scr.Add(na))
 	r.layout()
@@ -535,13 +570,17 @@ func TestArea_DisplayText(t *testing.T) {
 	area := testArea("Viewport")
 	scr := testScreen()
 	scr.Add(area)
+
 	ctx := rasm.NewContext(scr)
+
 	defer ctx.Free()
+
 	ctx.Configure(600, 400)
 	ctx.Layout()
 
 	checkName := func(name string) {
 		t.Helper()
+
 		nodes, _ := a11y.Tree(ctx, "Workspace")
 		i := slices.IndexFunc(nodes, func(n rasm.A11yNode) bool { return n.Role == rasm.RolePane })
 		require.GreaterOrEqual(t, i, 0)
@@ -557,6 +596,7 @@ func TestScreen_ResizeOnly(t *testing.T) {
 	a := r.scr.area(0)
 	require.NotNil(t, SplitArea(a, AxisV, 0.5))
 	r.layout()
+
 	screen := r.scr
 	screen.SetResizeOnly(true)
 	require.True(t, screen.ResizeOnly())
@@ -565,6 +605,7 @@ func TestScreen_ResizeOnly(t *testing.T) {
 	rasm.Relayout(r.scr.area(0))
 	r.layout()
 	require.Empty(t, a.azones)
+
 	tot := a.totrct
 	corner := spaceToWindow(rasm.NodeRect(r.scr), &rasm.Rect{
 		Xmin: tot.Xmax, Xmax: tot.Xmax,
@@ -582,7 +623,9 @@ func TestScreen_ResizeOnly(t *testing.T) {
 func TestEdgeAlignTolerance(t *testing.T) {
 	old := rasm.Scale()
 	defer rasm.SetScale(old)
+
 	rasm.SetScale(1.25)
+
 	rd := rasm.NewRenderer()
 	require.InDelta(t, 8.75, edgeAlignTolerance(rd), 1e-6, "7 * scale, not truncated")
 	require.InDelta(t, areaMinX*1.25, areaJointolenceX(rd), 1e-6)
@@ -597,6 +640,7 @@ func screenShapes(r *screenRig) ([]areaShape, int, int) {
 	for _, a := range r.scr.areas {
 		out = append(out, areaShape{a.v1.x, a.v1.y, a.v3.x, a.v3.y})
 	}
+
 	sd := r.scr
 
 	return out, len(sd.verts), len(sd.edges)
@@ -643,10 +687,12 @@ func checkHeaderProps(t *testing.T, r *screenRig, hdr *rasm.Base) {
 
 func savedScreenLayout(t *testing.T) string {
 	t.Helper()
+
 	r := newScreenRig(t, 600)
 	a := r.scr.area(0)
 	hdr, _ := headerOf(t, a)
 	require.NotNil(t, SplitArea(a, AxisV, 0.5))
+
 	sb := sidebar.New(sidebar.Opt{}).BaseWidget()
 	require.True(t, r.scr.area(1).Add(sb))
 	r.layout()

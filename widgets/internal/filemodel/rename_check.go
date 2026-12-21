@@ -13,12 +13,15 @@ func RenameCheck(from, to string) error {
 	if err != nil {
 		return &os.LinkError{Op: "rename", Old: from, New: to, Err: err}
 	}
+
 	if st.IsDir() {
 		return &os.LinkError{Op: "rename", Old: from, New: to, Err: syscall.ENOTSUP}
 	}
+
 	if err := os.Link(from, to); err != nil {
 		return &os.LinkError{Op: "rename", Old: from, New: to, Err: unwrapErr(err)}
 	}
+
 	if err := os.Remove(from); err != nil {
 		_ = os.Remove(to)
 

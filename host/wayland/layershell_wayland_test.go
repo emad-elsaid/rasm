@@ -19,6 +19,7 @@ func TestEncodeLayerSurface(t *testing.T) {
 	for _, ns := range cases {
 		buf := encodeLayerSurface(11, 22, 33, layerTop, ns)
 		require.Equal(t, uint32(11), binary.LittleEndian.Uint32(buf[0:]))
+
 		size := binary.LittleEndian.Uint32(buf[4:]) >> 16
 		require.Equal(t, uint32(len(buf)), size, "message size")
 		require.Equal(t, uint32(0), binary.LittleEndian.Uint32(buf[4:])&0xffff, "get_layer_surface opcode")
@@ -58,6 +59,7 @@ func TestLayerSize(t *testing.T) {
 func TestHostState_LayerConfigure(t *testing.T) {
 	win := &Window{host: &hostState{syncMode: true}, open: true, bscale: 1, rscale: 1, lw: 1, lh: 1, w: 1, h: 1}
 	ls := &layerSurface{h: win.host, win: win}
+
 	win.layerSurf = ls
 	win.host.layerConfigure(ls, 7, 100, 50)
 	require.True(t, win.configured)
@@ -67,6 +69,7 @@ func TestHostState_LayerConfigure(t *testing.T) {
 
 	t.Run("QueuedAfterRoleChange", func(t *testing.T) {
 		win.roleDestroy()
+
 		win.renderPending = false
 		win.layerSurf = &layerSurface{h: win.host, win: win}
 		win.host.layerConfigure(ls, 8, 200, 80)
@@ -92,13 +95,17 @@ func TestLayerShell_GetLayerSurface(t *testing.T) {
 
 	t.Run("WaylandLayerShellLive", func(t *testing.T) {
 		liveHost(t)
+
 		if g.layerShell == nil {
 			t.Fatal("compositor has no zwlr_layer_shell_v1")
 		}
+
 		t.Setenv("RASM_UI_SCALE", "1")
+
 		ctx := rasm.NewContext(column.New(column.Opt{}))
 		win, err := NewWindow("layer test", ctx, 120, 40)
 		require.NoError(t, err)
+
 		defer win.Free()
 
 		has, layer, ok := win.WMGet("layer")
@@ -114,6 +121,7 @@ func TestLayerShell_GetLayerSurface(t *testing.T) {
 
 		_, layer, _ = win.WMGet("layer")
 		require.Equal(t, float64(2), layer)
+
 		w, _ := win.GetSize()
 		require.Greater(t, w, 120, "a top panel spans the output")
 		win.Close()

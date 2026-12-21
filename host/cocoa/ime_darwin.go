@@ -15,6 +15,7 @@ func (w *Window) editor() *rasm.TextEdit {
 	if !w.ctx.ImeTextFocus() {
 		return nil
 	}
+
 	if e, ok := w.ctx.Focus.Widget.(interface{ ActiveEdit() *rasm.TextEdit }); ok {
 		return e.ActiveEdit()
 	}
@@ -51,8 +52,10 @@ func insertText(view objc.ID, _ objc.SEL, s objc.ID, replacement textRange) {
 		if !w.ctx.ImeComposing() || replacement != w.marked {
 			selectReplacement(w.editor(), replacement)
 		}
+
 		w.ctx.ImeEvent(rasm.ImeComposition, &rasm.ImeEvent{Result: text(plainString(s))})
 		w.ctx.ImeEvent(rasm.ImeCompositionEnd, nil)
+
 		w.marked, w.selected = textRange{}, textRange{}
 	}
 }
@@ -62,22 +65,29 @@ func setMarked(view objc.ID, _ objc.SEL, value objc.ID, sel, replacement textRan
 	if w == nil {
 		return
 	}
+
 	s := plainString(value)
 	composite := text(s)
+
 	if composite == "" {
 		w.ctx.ImeEvent(rasm.ImeCompositionEnd, nil)
+
 		w.marked, w.selected = textRange{}, textRange{}
 
 		return
 	}
+
 	if !w.ctx.ImeComposing() {
 		edit := w.editor()
 		selectReplacement(edit, replacement)
+
 		w.marked.Location = editSelection(edit).Location
 		w.ctx.ImeEvent(rasm.ImeCompositionStart, nil)
 	}
+
 	w.marked.Length = get[int](s, "length")
 	w.selected = textRange{w.marked.Location + sel.Location, sel.Length}
+
 	start := byteOffset(composite, sel.Location)
 	end := byteOffset(composite, sel.Location+sel.Length)
 	w.ctx.ImeEvent(
@@ -89,6 +99,7 @@ func setMarked(view objc.ID, _ objc.SEL, value objc.ID, sel, replacement textRan
 func unmark(view objc.ID, _ objc.SEL) {
 	if w := app.windows[view]; w != nil {
 		w.ctx.ImeCommit()
+
 		w.marked, w.selected = textRange{}, textRange{}
 	}
 }
@@ -111,6 +122,7 @@ func selectedRange(view objc.ID, sel objc.SEL) textRange {
 	if hasMarked(view, sel) {
 		return app.windows[view].selected
 	}
+
 	if w := app.windows[view]; w != nil {
 		return editSelection(w.editor())
 	}
@@ -123,9 +135,11 @@ func caretRect(view objc.ID, _ objc.SEL, requested textRange, actual *textRange)
 	if w == nil {
 		return rect{}
 	}
+
 	if actual != nil {
 		*actual = requested
 	}
+
 	s, _ := w.ctx.ImeState()
 	r := rect{
 		X: float64(s.CaretX) / w.scale, Y: float64(w.height-s.CaretY-s.CaretH) / w.scale,

@@ -26,9 +26,11 @@ func TestCache_Put(t *testing.T) {
 
 	t.Run("CachePutEvictionClearsTheVacatedSlot", func(t *testing.T) {
 		c := NewCache[string, int](2)
+
 		c.order = make([]string, 0, 8) // room to append in place, keeping one backing array
 		c.Put("a", 1)
 		c.Put("b", 2)
+
 		back := c.order[:cap(c.order)]
 		require.Equal(t, "a", back[0])
 		c.Put("c", 3)
@@ -43,8 +45,10 @@ func TestCache_Delete(t *testing.T) {
 		c.Put(1, "a")
 		c.Put(2, "b")
 		c.Delete(1)
+
 		_, ok := c.Put(3, "c")
 		require.False(t, ok)
+
 		ev, ok := c.Put(4, "d")
 		require.True(t, ok)
 		require.Equal(t, "b", ev)
@@ -61,6 +65,7 @@ func TestCache_Delete(t *testing.T) {
 
 		_, ok := c.Put(3, 3)
 		require.True(t, ok)
+
 		_, live := c.Get(2)
 		require.True(t, live)
 	})
@@ -77,6 +82,7 @@ func TestCache_Delete(t *testing.T) {
 
 		c.Delete("b")
 		require.Equal(t, 1, c.Len())
+
 		_, ok = c.Get("b")
 		require.False(t, ok)
 

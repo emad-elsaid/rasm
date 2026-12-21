@@ -14,6 +14,7 @@ type renderFrame struct {
 
 func newRenderFrame(ctx *Context, raster *gpu.Raster, width, height int) renderFrame {
 	rd := NewRenderer()
+
 	rd.Ctx = ctx
 	rd.Theme = ctx.ThemeSnapshot()
 	rd.BeginFrame(raster, width, height)

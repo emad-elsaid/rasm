@@ -24,19 +24,23 @@ func TestEventQueue_Post(t *testing.T) {
 				require.Equal(t, i, ev.id)
 			}
 		}
+
 		require.Less(t, cap(q.evs), 65536)
 	})
 
 	t.Run("ClosedWindow", func(t *testing.T) {
 		var q *eventQueue
+
 		q, posted := q.post(true, inputEvent{kind: evPress})
 		require.False(t, posted)
 		require.Nil(t, q)
 	})
 
 	t.Run("DiscreteEventsStayOrdered", func(t *testing.T) {
-		var q *eventQueue
-		var want []inputEvent
+		var (
+			q    *eventQueue
+			want []inputEvent
+		)
 
 		for i := range 1024 {
 			for _, ev := range []inputEvent{
@@ -51,10 +55,12 @@ func TestEventQueue_Post(t *testing.T) {
 				q, _ = q.post(false, ev)
 				want = append(want, ev)
 			}
+
 			if i%4 == 0 {
 				got, ok := q.Pop()
 				require.True(t, ok)
 				require.Equal(t, want[0], got)
+
 				want = want[1:]
 			}
 		}
@@ -64,6 +70,7 @@ func TestEventQueue_Post(t *testing.T) {
 			require.True(t, ok)
 			require.Equal(t, ev, got)
 		}
+
 		_, ok := q.Pop()
 		require.False(t, ok)
 	})
@@ -74,8 +81,10 @@ func TestEventQueue_Post(t *testing.T) {
 		q.post(false, inputEvent{kind: evMotion, x: 2})
 		q.post(false, inputEvent{kind: evPress})
 		q.post(false, inputEvent{kind: evMotion, x: 3})
+
 		ev, _ := q.Pop()
 		require.Equal(t, 2, ev.x)
+
 		ev, _ = q.Pop()
 		require.Equal(t, evPress, ev.kind)
 

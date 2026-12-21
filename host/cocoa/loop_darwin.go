@@ -32,12 +32,15 @@ func (w *Window) CanSchedule() bool {
 // After queues a one-shot callback on the main thread.
 func (w *Window) After(delay time.Duration, fn func()) rasm.Timer {
 	w.mu.Lock()
+
 	if !w.IsOpen() || fn == nil {
 		w.mu.Unlock()
 
 		return nil
 	}
+
 	t := &timer{due: time.Now().Add(delay), fn: fn}
+
 	w.timers = append(w.timers, t)
 	w.mu.Unlock()
 	wake()
@@ -59,6 +62,7 @@ func (w *Window) SetVSync(on bool) bool {
 		w.link.stop()
 		wake()
 	}
+
 	if w.metalLayer != 0 {
 		send(w.metalLayer, "setDisplaySyncEnabled:", on)
 	}
@@ -76,6 +80,7 @@ func (w *Window) RequestFrame(vsync bool) {
 	if !w.IsOpen() {
 		return
 	}
+
 	w.vsync.Store(vsync)
 	w.frame.Store(true)
 	w.pending.Store(true)
@@ -92,16 +97,22 @@ func (w *Window) RunFor(d time.Duration) error {
 	if w.running {
 		return nil
 	}
+
 	w.running = true
 	w.quit.Store(false)
+
 	var failure error
+
 	prev := app.failLoop
+
 	app.failLoop = func(err error) {
 		if failure == nil {
 			failure = err
+
 			w.Quit()
 		}
 	}
+
 	defer func() {
 		app.failLoop = prev
 		w.running = false
@@ -110,7 +121,9 @@ func (w *Window) RunFor(d time.Duration) error {
 			win.link.stop()
 		}
 	}()
+
 	var end time.Time
+
 	if d > 0 {
 		end = time.Now().Add(d)
 	}
@@ -119,6 +132,7 @@ func (w *Window) RunFor(d time.Duration) error {
 		if d > 0 && !time.Now().Before(end) {
 			break
 		}
+
 		w.processEvents(end)
 	}
 
@@ -151,12 +165,14 @@ func (w *Window) processEvents(deadline time.Time) {
 	for _, win := range app.windows {
 		win.tick(time.Now())
 	}
+
 	send(app.id, "updateWindows")
 	send(class("CATransaction"), "flush")
 
 	// Arm before checking work so concurrent requests cannot miss the wait.
 	app.waiting.Store(true)
 	defer app.waiting.Store(false)
+
 	if !w.IsOpen() || w.quit.Load() {
 		return
 	}
@@ -164,6 +180,7 @@ func (w *Window) processEvents(deadline time.Time) {
 	for _, win := range app.windows {
 		deadline = win.deadline(deadline)
 	}
+
 	until := send(class("NSDate"), "distantFuture")
 	if !deadline.IsZero() {
 		until = send(class("NSDate"), "dateWithTimeIntervalSinceNow:", max(0, time.Until(deadline).Seconds()))
@@ -172,17 +189,21 @@ func (w *Window) processEvents(deadline time.Time) {
 	for range 128 {
 		event := send(app.id, "nextEventMatchingMask:untilDate:inMode:dequeue:", ^uint64(0), until, app.mode, true)
 		app.waiting.Store(false)
+
 		if event == 0 || event == app.wakeEvent {
 			break
 		}
+
 		if get[int](event, "type") == 11 && get[uint64](event, "modifierFlags")&(1<<20) != 0 {
 			send(send(send(event, "window"), "firstResponder"), "keyUp:", event)
 		} else {
 			send(app.id, "sendEvent:", event)
 		}
+
 		if !w.IsOpen() || w.quit.Load() {
 			break
 		}
+
 		until = 0
 	}
 }
@@ -193,10 +214,12 @@ func (w *Window) deadline(end time.Time) time.Time {
 		if w.frameReady(now) {
 			return now
 		}
+
 		if next := w.link.next; !next.IsZero() && (end.IsZero() || next.Before(end)) {
 			end = next
 		}
 	}
+
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
@@ -204,6 +227,7 @@ func (w *Window) deadline(end time.Time) time.Time {
 		if t.stopped.Load() {
 			return time.Now()
 		}
+
 		if end.IsZero() || t.due.Before(end) {
 			end = t.due
 		}
@@ -215,20 +239,25 @@ func (w *Window) deadline(end time.Time) time.Time {
 func (w *Window) ready(now time.Time) []*timer {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	var due []*timer
+
 	keep := w.timers[:0]
 
 	for _, t := range w.timers {
 		if t.stopped.Load() {
 			continue
 		}
+
 		if t.due.After(now) {
 			keep = append(keep, t)
 		} else {
 			due = append(due, t)
 		}
 	}
+
 	clear(w.timers[len(keep):])
+
 	w.timers = keep
 
 	return due
@@ -244,6 +273,7 @@ func (w *Window) tick(now time.Time) {
 	if !w.IsOpen() || !w.pending.Load() || !w.frameReady(now) {
 		return
 	}
+
 	if w.link.pulse != nil {
 		w.link.pulse.Store(false)
 	}
@@ -255,6 +285,7 @@ func (w *Window) tick(now time.Time) {
 
 			return
 		}
+
 		w.ctx.ReportRenderError(err)
 	}
 }

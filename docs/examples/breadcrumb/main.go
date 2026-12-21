@@ -11,7 +11,9 @@ import (
 func main() {
 	// #region breadcrumb
 	path := []string{"Projects", "Short film", "Scenes", "Opening"}
+
 	var node *breadcrumb.Breadcrumb
+
 	node = breadcrumb.New(path, breadcrumb.Opt{
 		OnNavigate: func(index int) {
 			node.SetPath(path[:index+1])

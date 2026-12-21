@@ -40,26 +40,35 @@ func newZCScene(t testing.TB, w, h int) *zcScene {
 	liveHost(t)
 	t.Setenv(gpuEnv, "vulkan")
 	t.Setenv("RASM_UI_SCALE", "1")
+
 	root := column.New(column.Opt{}).BaseWidget()
 	s := &zcScene{root: root}
 
 	for range 3 {
 		b := button.New("", button.Opt{})
 		root.Add(b)
+
 		s.btns = append(s.btns, b)
 	}
+
 	s.change()
+
 	win, err := NewWindow("zero-copy test", rasm.NewContext(root), w, h)
 	require.NoError(t, err)
 	t.Cleanup(win.Free)
+
 	s.win = win
 	win.ctx.OnRenderError = func(err error) { t.Error(err) }
 	win.Show()
+
 	start := time.Now()
+
 	if err := win.RenderNow(); err != nil {
 		t.Fatalf("no Vulkan presenter: %v", err)
 	}
+
 	require.Equal(t, 1, win.Frames())
+
 	if !win.GPUZeroCopy() && !s.dmaOff() {
 		require.GreaterOrEqual(t, time.Since(start), dmabufNegotiationTimeout)
 		require.NotNil(t, win.dma)
@@ -72,6 +81,7 @@ func newZCScene(t testing.TB, w, h int) *zcScene {
 // pumpUntil pumps the loop until cond, failing on a display error or timeout.
 func (s *zcScene) pumpUntil(t testing.TB, what string, cond func() bool) {
 	t.Helper()
+
 	deadline := time.Now().Add(liveWait)
 
 	for !cond() {
@@ -85,6 +95,7 @@ func (s *zcScene) pumpUntil(t testing.TB, what string, cond func() bool) {
 func (s *zcScene) waitZeroCopy(t testing.TB) {
 	t.Helper()
 	s.pumpUntil(t, "zero-copy ready", func() bool { return s.win.GPUZeroCopy() || s.dmaOff() })
+
 	if !s.win.GPUZeroCopy() {
 		t.Fatalf("zero-copy refused: %s", s.win.GPUInfo())
 	}
@@ -100,6 +111,7 @@ func (s *zcScene) dmaOff() bool {
 // frames renders until n more frames were presented.
 func (s *zcScene) frames(t testing.TB, n int) {
 	t.Helper()
+
 	target := s.win.Frames() + n
 	deadline := time.Now().Add(4 * liveWait)
 
@@ -116,10 +128,13 @@ func (s *zcScene) frames(t testing.TB, n int) {
 // software renders the scene on the CPU raster for comparison.
 func (s *zcScene) software(t testing.TB, w, h int, alpha bool) []uint32 {
 	t.Helper()
+
 	r := gpu.NewRaster(w, h)
 	r.SetAlpha(alpha)
+
 	_, err := s.win.ctx.Render(r, w, h, true)
 	require.NoError(t, err)
+
 	px := append([]uint32(nil), r.Pixels()...)
 	if !alpha {
 		for i := range px {
@@ -139,6 +154,7 @@ func overBy(a, b []uint32, tol int) int {
 			d := int(a[i]>>sh&0xFF) - int(b[i]>>sh&0xFF)
 			if d > tol || d < -tol {
 				bad++
+
 				break
 			}
 		}
@@ -150,13 +166,16 @@ func overBy(a, b []uint32, tol int) int {
 // checkDmabufContent reads the last presented dmabuf image and compares it with the software raster.
 func (s *zcScene) checkDmabufContent(t *testing.T, alpha bool) {
 	t.Helper()
+
 	win := s.win
 	win.mu.Lock()
+
 	idx := win.lastBuf
 	win.mu.Unlock()
 
 	be, ok := win.vulkan().(*vulkan.Backend)
 	require.True(t, ok)
+
 	w, h := win.raster.Width(), win.raster.Height()
 	got := make([]uint32, w*h)
 	require.NoError(t, be.ReadDmabufImage(idx, got))
@@ -171,16 +190,22 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 	for _, mode := range []string{"zero-copy", "readback"} {
 		t.Run("RotatingPartialFrames/"+mode, func(t *testing.T) {
 			const w, h = 320, 240
+
 			s := newMeasuredScene(t, w, h, mode)
 			win := s.win
+
 			var colors [3]float32
+
 			win.ctx.Trace = &rasm.Trace{Overlay: func(rd *rasm.Renderer) {
 				for j, red := range colors {
 					rd.R.FillRect(float32(40*j), 140, 20, 20, [4]float32{red, 0, 0, 1})
 				}
 			}}
+
 			s.frames(t, 4)
+
 			got := make([]uint32, w*h)
+
 			var seen [dmabufBuffers]bool
 
 			for i := range 9 {
@@ -191,9 +216,12 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 
 					return !win.bufs[0].busy || !win.bufs[1].busy
 				})
+
 				j := i % len(colors)
+
 				colors[j] = 1 - colors[j]
 				win.ctx.Dirty = append(win.ctx.Dirty, rasm.R(40*j, 140, 20, 20))
+
 				before := win.Frames()
 				_, err := win.host.renderWindow(win)
 
@@ -201,9 +229,11 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 				require.Equal(t, before+1, win.Frames())
 				require.Equal(t, mode == "zero-copy", win.GPUZeroCopy())
 				require.Len(t, win.raster.Damage(), 1)
+
 				if seen[win.lastBuf] {
 					require.Less(t, win.raster.Damage()[0][3], h)
 				}
+
 				seen[win.lastBuf] = true
 				if win.GPUZeroCopy() {
 					back := win.vulkan().(*vulkan.Backend)
@@ -223,14 +253,19 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 		for _, mode := range []string{"tiled", "linear"} {
 			t.Run(mode, func(t *testing.T) {
 				linear := mode == "linear"
+
 				dmabufLinearOnly = linear
+
 				t.Cleanup(func() { dmabufLinearOnly = false })
+
 				s := newZCScene(t, 160, 120)
 				s.waitZeroCopy(t)
+
 				win := s.win
 				if linear {
 					require.Contains(t, win.GPUInfo(), "modifier 0x0 ")
 				}
+
 				t.Log(win.GPUInfo())
 				s.frames(t, 70)
 				require.True(t, win.GPUZeroCopy())
@@ -238,6 +273,7 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 				for i := range win.bufs {
 					require.Nil(t, win.bufs[i].data, "zero-copy should release startup shared memory")
 				}
+
 				require.NoError(t, win.host.err())
 				s.pumpUntil(t, "a buffer is released", func() bool { return win.dma.acquire() >= 0 })
 				s.frames(t, 1)
@@ -265,6 +301,7 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 
 			win := s.win
 			win.mu.Lock()
+
 			idx := win.lastBuf
 			win.mu.Unlock()
 			require.True(t, win.bufs[idx].valid)
@@ -275,26 +312,35 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 		}
 		t.Run("probe fails for every modifier", func(t *testing.T) {
 			dmabufProbeFail = func(uint64) bool { return true }
+
 			t.Cleanup(func() { dmabufProbeFail = nil })
+
 			s := newZCScene(t, 96, 64)
 			readback(t, s)
 			require.NoError(t, s.win.host.err())
 			require.Contains(t, s.win.GPUInfo(), errProbeFailed.Error())
 		})
 		t.Run("first modifier fails then the next is used", func(t *testing.T) {
-			var first uint64
-			var once sync.Once
+			var (
+				first uint64
+				once  sync.Once
+			)
+
 			dmabufProbeFail = func(m uint64) bool {
 				once.Do(func() { first = m })
 
 				return m == first
 			}
+
 			t.Cleanup(func() { dmabufProbeFail = nil })
+
 			s := newZCScene(t, 96, 64)
 			s.pumpUntil(t, "decision", func() bool { return s.win.GPUZeroCopy() || s.dmaOff() })
+
 			if !s.win.GPUZeroCopy() {
 				t.Fatalf("only one modifier here: %s", s.win.GPUInfo())
 			}
+
 			require.NotContains(t, s.win.GPUInfo(), fmt.Sprintf("modifier %#x ", first))
 			s.frames(t, 5)
 		})
@@ -305,8 +351,10 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 		t.Run("software unaffected", func(t *testing.T) {
 			liveHost(t)
 			t.Setenv(gpuEnv, "software")
+
 			win, err := NewWindow("sw", rasm.NewContext(column.New(column.Opt{})), 64, 64)
 			require.NoError(t, err)
+
 			defer win.Free()
 
 			win.Show()
@@ -315,6 +363,7 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 			require.False(t, win.GPUZeroCopy())
 			require.Equal(t, "software", win.GPUInfo())
 		})
+
 		demote := func(t *testing.T, wrap func(dmabufSource) dmabufSource) {
 			s := newZCScene(t, 96, 64)
 			s.waitZeroCopy(t)
@@ -323,6 +372,7 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 			win := s.win
 			s.pumpUntil(t, "available dmabuf", func() bool { return win.dma.acquire() >= 0 })
 			win.mu.Lock()
+
 			win.vkBack = wrap(win.vkBack.(dmabufSource))
 			win.mu.Unlock()
 
@@ -343,6 +393,7 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 	t.Run("WaylandZeroCopyResizeLoopLive", func(t *testing.T) {
 		s := newZCScene(t, 120, 90)
 		s.waitZeroCopy(t)
+
 		win := s.win
 		step := func(i int) {
 			win.SetSize(120+(i%7)*8, 90+(i%5)*6)
@@ -354,11 +405,13 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 			s.frames(t, 2)
 		}
 		step(1)
+
 		warm := fdCount(t)
 
 		for i := 2; i < 32; i++ {
 			step(i)
 		}
+
 		require.NoError(t, win.host.err())
 		require.Equal(t, warm, fdCount(t), "fds are stable across 30 resizes")
 		s.checkDmabufContent(t, false)
@@ -367,6 +420,7 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 	t.Run("WaylandZeroCopyScaleChangeLive", func(t *testing.T) {
 		s := newZCScene(t, 100, 80)
 		s.waitZeroCopy(t)
+
 		win := s.win
 		warm := 0
 
@@ -378,10 +432,12 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 				return win.GPUZeroCopy() && win.dma != nil && win.dma.ready && win.dma.w == win.raster.Width()
 			})
 			s.frames(t, 2)
+
 			if i == 1 {
 				warm = fdCount(t)
 			}
 		}
+
 		require.NoError(t, win.host.err())
 		require.Equal(t, warm, fdCount(t))
 	})
@@ -401,6 +457,7 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 		for range 3 {
 			require.Equal(t, base, cycle(), "fds are stable across open/close")
 		}
+
 		require.NoError(t, g.err())
 	})
 }
@@ -423,6 +480,7 @@ func (failErr) Err() error {
 
 func fdCount(t *testing.T) int {
 	t.Helper()
+
 	ents, err := os.ReadDir("/proc/self/fd")
 	require.NoError(t, err)
 

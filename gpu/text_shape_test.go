@@ -19,11 +19,14 @@ func TestRunGet(t *testing.T) {
 	})
 
 	old, widthBudget := gRuns, gWidths.budget
+
 	gRuns = newTextCache[runKey, *TextRun](1024)
+
 	t.Cleanup(func() {
 		gRuns = old
 		gWidths.budget = widthBudget
 	})
+
 	s := openSlot("", 0, 64)
 	gen := TextGeneration()
 	first := runGet(s, "a")
@@ -33,6 +36,7 @@ func TestRunGet(t *testing.T) {
 
 	require.Same(t, first, runGet(s, "a"))
 	require.NotSame(t, second, runGet(s, "b"))
+
 	large := mustPrepare(t, "a", 64)
 	require.NotSame(t, large, runGet(s, "a"))
 	SetTextCacheBudgets(-1, 0)
@@ -96,21 +100,27 @@ func TestKernAdvance(t *testing.T) {
 		} {
 			if _, err := os.Stat(p); err == nil {
 				path = p
+
 				break
 			}
 		}
+
 		if path == "" {
 			t.Skip("no legacy-kern font installed")
 		}
+
 		src := &fontSource{path: path}
 		require.NotNil(t, sourceFont(src))
+
 		f := sourceFace(src, 13, 0)
 		require.NotNil(t, f)
 		require.True(t, f.kern)
+
 		raw := f.face.Kern('T', 'o') // font units (upem passed as ppem)
 		if raw == 0 {
 			t.Skip("no kern pair")
 		}
+
 		upem := float64(f.sfnt.UnitsPerEm())
 		want := fixed.Int26_6(math.Round(float64(raw) * float64(f.ppem) / upem))
 		got := kernAdvance(f, 'T', 'o')

@@ -49,11 +49,13 @@ func highlight(ext, src string) (string, []textarea.TextSpan) {
 	if tokens == nil {
 		return lang, nil
 	}
+
 	var spans []textarea.TextSpan
 
 	for _, loc := range tokens.FindAllStringIndex(src, -1) {
 		start, end := loc[0], loc[1]
 		word := src[start:end]
+
 		var fg [4]float32
 
 		switch word {
@@ -88,6 +90,7 @@ func highlight(ext, src string) (string, []textarea.TextSpan) {
 				continue
 			}
 		}
+
 		spans = append(spans, textarea.TextSpan{Start: start, End: end, Fg: fg, HasFg: true})
 	}
 

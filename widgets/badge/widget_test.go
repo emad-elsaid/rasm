@@ -43,6 +43,7 @@ func TestBadge_Draw(t *testing.T) {
 
 		root := column.New(column.Opt{}, b)
 		ctx := rasm.NewContext(root)
+
 		defer ctx.Free()
 
 		r := gpu.NewRaster(160, 60)
@@ -63,9 +64,11 @@ func TestBadge_Draw(t *testing.T) {
 		for _, n := range nodes {
 			if n.Name == "ready" {
 				require.Equal(t, uint16(rasm.RoleStatus), n.Role)
+
 				found = true
 			}
 		}
+
 		require.True(t, found, "the badge is in the accessibility tree")
 	})
 
@@ -74,10 +77,13 @@ func TestBadge_Draw(t *testing.T) {
 		render := func(o rasm.Opt) (uint32, uint32) {
 			b := badge.New("ready", badge.Opt{Opt: o, Color: &accent})
 			ctx := rasm.NewContext(column.New(column.Opt{}, b))
+
 			defer ctx.Free()
+
 			r := gpu.NewRaster(160, 60)
 			_, drawErr := ctx.Render(r, 160, 60, true)
 			require.NoError(t, drawErr)
+
 			px := func(x, y int) uint32 { return r.Pixels()[y*r.Width()+x] }
 
 			return px(b.X+b.H/4, b.Y+b.H/2), px(159, 59)

@@ -52,9 +52,13 @@ func (w *Vectorscope) Draw(rd *rasm.Renderer) {
 	if d <= 0 {
 		return
 	}
+
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
+
 	defer rd.ClipPop()
+
 	rd.Fill(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), [4]uint8{13, 20, 28, 255})
+
 	left, top := w.X+(w.W-d)/2, w.Y+(w.H-d)/2
 	r := float32(d) / 2
 	x, y := float32(left)+r, float32(top)+r
@@ -63,11 +67,14 @@ func (w *Vectorscope) Draw(rd *rasm.Renderer) {
 	for i := 1; i <= 4; i++ {
 		rd.R.Circle(x, y, r*0.24*float32(i), 1, grid)
 	}
+
 	rd.R.Line(x-r, y, x+r, y, 1, grid)
 	rd.R.Line(x, y-r, x, y+r, 1, grid)
+
 	if w.skin {
 		rd.R.Line(x, y, x-0.47*r, y-0.84*r, 1, [4]float32{1, 0.72, 0.49, 0.7})
 	}
+
 	w.targets(rd, x, y, r)
 	w.trace.Draw(rd, rasm.R(left, top, d, d), [3]uint8{133, 255, 211})
 }
@@ -82,6 +89,7 @@ func (*Vectorscope) targets(rd *rasm.Renderer, x, y, r float32) {
 		cx, cy := chroma(float64(a), float64(b), float64(c))
 		dx, dy := float32(2*cx-1)*r, float32(2*cy-1)*r
 		rd.R.Circle(x+0.75*dx, y+0.75*dy, max(2, r*0.035), 1, rasm.RGBA(col))
+
 		if r >= float32(4*u) {
 			rect := rasm.R(int(x+dx)-u, int(y+dy)-u/2, 2*u, u)
 			rd.TextIn(rect, name, col, rasm.AlignCenter, false)

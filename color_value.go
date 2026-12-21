@@ -18,6 +18,7 @@ func Color3(r, g, b float32) Color {
 // RGBA implements color.Color (alpha-premultiplied, 0..0xffff).
 func (c Color) RGBA() (r, g, b, a uint32) {
 	af := ClampF(c[3], 0, 1)
+
 	a = uint32(af*0xffff + 0.5)
 	r = uint32(ClampF(c[0], 0, 1)*af*0xffff + 0.5)
 	g = uint32(ClampF(c[1], 0, 1)*af*0xffff + 0.5)
@@ -38,6 +39,7 @@ func ColorOf(c color.Color) Color {
 	if c == nil {
 		return Color{}
 	}
+
 	n := color.NRGBAModel.Convert(c).(color.NRGBA)
 
 	return Color{float32(n.R) / 255, float32(n.G) / 255, float32(n.B) / 255, float32(n.A) / 255}

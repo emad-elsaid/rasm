@@ -19,9 +19,12 @@ import (
 
 func newTestBrowser(t *testing.T, dir string) (*filebrowser.Filebrowser, *filemodel.Browser) {
 	t.Helper()
+
 	n := filebrowser.New("", filebrowser.Opt{})
 	require.NotNil(t, n)
+
 	f := filemodel.Of(n.List().FileLink())
+
 	f.BookmarksPath = filepath.Join(t.TempDir(), "bookmarks.txt")
 	filemodel.Navigate(f, dir, false)
 
@@ -34,7 +37,9 @@ func press(f *filemodel.Browser, key string) {
 
 func requireDeleteError(t *testing.T, dir, message string) {
 	t.Helper()
+
 	var err *os.PathError
+
 	require.ErrorAs(t, os.Remove(dir), &err)
 	require.Equal(t, `Could not delete "`+filepath.Base(dir)+`": `+err.Err.Error(), message)
 }
@@ -45,6 +50,7 @@ func TestCreateFolder(t *testing.T) {
 		_, f := newTestBrowser(t, dir)
 		filemodel.CreateFolder(f)
 		require.True(t, filemodel.PathIsDir(filepath.Join(dir, "untitled")))
+
 		e := filemodel.VisEntry(f, f.Active)
 		require.NotNil(t, e)
 		require.Equal(t, "untitled", e.Name)
@@ -52,8 +58,10 @@ func TestCreateFolder(t *testing.T) {
 
 		f.List.(*filelist.Filelist).Edit = nil
 		f.List.(*filelist.Filelist).RenameRow = -1
+
 		probe := t.TempDir()
 		require.NoError(t, os.Mkdir(filepath.Join(probe, "a"), 0o755))
+
 		err := filemodel.RenameTo(filepath.Join(probe, "a"), filepath.Join(probe, "b"))
 		if err != nil {
 			require.ErrorIs(t, err, syscall.ENOTSUP)
@@ -64,6 +72,7 @@ func TestCreateFolder(t *testing.T) {
 
 			return
 		}
+
 		require.True(t, filemodel.Rename(f, f.Active, "renamed"))
 		require.False(t, filemodel.PathExists(filepath.Join(dir, "untitled")))
 		require.True(t, filemodel.PathIsDir(filepath.Join(dir, "renamed")))
@@ -74,6 +83,7 @@ func TestCreateFolder(t *testing.T) {
 		dir := t.TempDir()
 		require.NoError(t, os.Mkdir(filepath.Join(dir, "untitled"), 0o755))
 		require.NoError(t, os.Mkdir(filepath.Join(dir, "untitled.001"), 0o755))
+
 		_, f := newTestBrowser(t, dir)
 		filemodel.CreateFolder(f)
 		require.True(t, filemodel.PathIsDir(filepath.Join(dir, "untitled.002")))
@@ -83,6 +93,7 @@ func TestCreateFolder(t *testing.T) {
 		dir := t.TempDir()
 		writeFile(t, filepath.Join(dir, "a"), 1, time.Now())
 		writeFile(t, filepath.Join(dir, "b"), 1, time.Now())
+
 		_, f := newTestBrowser(t, dir)
 		ia := visIndex(f, "a")
 		require.True(t, ia >= 0)
@@ -98,8 +109,10 @@ func TestCreateFolder(t *testing.T) {
 	t.Run("delete", func(t *testing.T) {
 		dir := t.TempDir()
 		writeFile(t, filepath.Join(dir, "kill.txt"), 1, time.Now())
+
 		_, f := newTestBrowser(t, dir)
 		require.False(t, filemodel.Delete(f, 0)) // ".."
+
 		i := visIndex(f, "kill.txt")
 
 		require.True(t, i >= 0)
@@ -114,6 +127,7 @@ func TestCreateFolder(t *testing.T) {
 		dir := t.TempDir()
 		sub := filepath.Join(dir, "sub")
 		require.NoError(t, os.Mkdir(sub, 0o755))
+
 		_, f := newTestBrowser(t, dir)
 		filemodel.Navigate(f, sub, true)
 		require.Equal(t, sub+string(os.PathSeparator), f.Dir)
@@ -132,6 +146,7 @@ func TestCreateFolder(t *testing.T) {
 		dir := t.TempDir()
 		writeFile(t, filepath.Join(dir, "a.txt"), 1, time.Now())
 		writeFile(t, filepath.Join(dir, "b.txt"), 1, time.Now())
+
 		n, f := newTestBrowser(t, dir)
 		w := n
 		w.SetMultiple(true)
@@ -147,6 +162,7 @@ func TestCreateFolder(t *testing.T) {
 	t.Run("execute missing file", func(t *testing.T) {
 		dir := t.TempDir()
 		_, f := newTestBrowser(t, dir)
+
 		f.Fname.Text = "nope.txt"
 		filemodel.Submit(f)
 		require.Equal(t, filemodel.FBStateBrowsing, f.State)
@@ -170,6 +186,7 @@ func TestKeymap(t *testing.T) {
 			a := filepath.Join(dir, "a")
 			writeFile(t, a, 1, time.Now())
 			writeFile(t, filepath.Join(dir, "b"), 1, time.Now())
+
 			_, f := newTestBrowser(t, dir)
 
 			filemodel.ClickSelect(f, visIndex(f, "a"), 0)
@@ -192,6 +209,7 @@ func TestKeymap(t *testing.T) {
 		dir := t.TempDir()
 		a := filepath.Join(dir, "a")
 		writeFile(t, a, 1, time.Now())
+
 		_, f := newTestBrowser(t, dir)
 		filemodel.ClickSelect(f, visIndex(f, "a"), 0)
 		press(f, "Delete")
@@ -207,6 +225,7 @@ func TestKeymap(t *testing.T) {
 		dir := t.TempDir()
 		a := filepath.Join(dir, "a")
 		writeFile(t, a, 1, time.Now())
+
 		_, f := newTestBrowser(t, dir)
 		filemodel.ClickSelect(f, visIndex(f, "a"), 0)
 		press(f, "Delete")
@@ -220,6 +239,7 @@ func TestKeymap(t *testing.T) {
 		target := filepath.Join(dir, "target")
 		writeFile(t, target, 1, time.Now())
 		require.NoError(t, os.Symlink(target, filepath.Join(dir, "link")))
+
 		_, f := newTestBrowser(t, dir)
 		i := visIndex(f, "link")
 		require.False(t, filemodel.Delete(f, i))
@@ -235,6 +255,7 @@ func TestKeymap(t *testing.T) {
 		sub := filepath.Join(dir, "d")
 		require.NoError(t, os.Mkdir(sub, 0o755))
 		writeFile(t, filepath.Join(sub, "f"), 1, time.Now())
+
 		_, f := newTestBrowser(t, dir)
 		i := visIndex(f, "d")
 		filemodel.Delete(f, i)
@@ -252,6 +273,7 @@ func TestRenameTo(t *testing.T) {
 		require.NoError(t, os.WriteFile(a, []byte("A"), 0o644))
 		require.NoError(t, os.WriteFile(b, []byte("B"), 0o644))
 		require.Error(t, filemodel.RenameTo(a, b))
+
 		got, err := os.ReadFile(b)
 
 		require.NoError(t, err)
@@ -275,6 +297,7 @@ func TestRenameTo(t *testing.T) {
 			require.NoError(t, os.Symlink(filepath.Join(dir, "gone"), l))
 			require.Error(t, filemodel.RenameTo(a, l))
 			require.FileExists(t, a)
+
 			_, err := os.Readlink(l)
 			require.NoError(t, err)
 			require.NoFileExists(t, filepath.Join(dir, "gone"))
@@ -284,10 +307,12 @@ func TestRenameTo(t *testing.T) {
 			dir := t.TempDir()
 			tg := filepath.Join(dir, "t")
 			require.NoError(t, os.WriteFile(tg, []byte("T"), 0o644))
+
 			l1, l2 := filepath.Join(dir, "l1"), filepath.Join(dir, "l2")
 			require.NoError(t, os.Symlink(tg, l1))
 			require.NoError(t, os.Symlink(tg, l2))
 			require.Error(t, filemodel.RenameTo(l1, l2))
+
 			_, err := os.Lstat(l1)
 			require.NoError(t, err)
 		})
@@ -306,6 +331,7 @@ func TestRenameTo(t *testing.T) {
 			dir := t.TempDir()
 			a, b := filepath.Join(dir, "a"), filepath.Join(dir, "A")
 			require.NoError(t, os.WriteFile(a, []byte("A"), 0o644))
+
 			_, err := os.Lstat(b)
 			if err == nil {
 				other := filepath.Join(dir, "other")
@@ -316,6 +342,7 @@ func TestRenameTo(t *testing.T) {
 
 				return
 			}
+
 			require.ErrorIs(t, err, os.ErrNotExist)
 			require.NoError(t, os.Link(a, b))
 			require.FileExists(t, b)
@@ -330,6 +357,7 @@ func TestRenameTo(t *testing.T) {
 			require.NoError(t, os.WriteFile(a, []byte("A"), 0o644))
 			require.NoError(t, filemodel.RenameTo(a, b))
 			require.Equal(t, "A", read(b))
+
 			ents, err := os.ReadDir(dir)
 			require.NoError(t, err)
 			require.Len(t, ents, 1)
@@ -361,8 +389,10 @@ func TestUpdateExec(t *testing.T) {
 	other := t.TempDir()
 	existing := filepath.Join(other, "x.txt")
 	writeFile(t, existing, 1, time.Now())
+
 	n, f := newTestBrowser(t, dir)
 	n.SetMode(filebrowser.FBModeSave)
+
 	f.Fname.Text = existing
 	filemodel.UpdateExec(f)
 	require.Equal(t, "Overwrite", f.BExec.Text)
@@ -372,6 +402,7 @@ func TestRename(t *testing.T) {
 	t.Run("FBRenameRefusesBadNames", func(t *testing.T) {
 		dir := t.TempDir()
 		writeFile(t, filepath.Join(dir, "a"), 1, time.Now())
+
 		_, f := newTestBrowser(t, dir)
 		ia := visIndex(f, "a")
 		require.GreaterOrEqual(t, ia, 0)
@@ -379,14 +410,17 @@ func TestRename(t *testing.T) {
 		for _, name := range []string{".", "..", "sub/../b", "../" + filepath.Base(dir) + "/b", strings.Repeat("x", 1022) + "é"} {
 			require.False(t, filemodel.Rename(f, ia, name), name)
 		}
+
 		require.True(t, filemodel.PathExists(filepath.Join(dir, "a")))
 	})
 
 	t.Run("FBRenameCaseOnly", func(t *testing.T) {
 		dir := t.TempDir()
 		writeFile(t, filepath.Join(dir, "a"), 1, time.Now())
+
 		_, f := newTestBrowser(t, dir)
 		require.True(t, filemodel.Rename(f, visIndex(f, "a"), "A"))
+
 		_, err := os.Stat(filepath.Join(dir, "A"))
 		require.NoError(t, err)
 	})
@@ -397,6 +431,7 @@ func TestDelete(t *testing.T) {
 	sub := filepath.Join(dir, "full")
 	require.NoError(t, os.Mkdir(sub, 0o755))
 	writeFile(t, filepath.Join(sub, "f"), 1, time.Now())
+
 	_, f := newTestBrowser(t, dir)
 	i := visIndex(f, "full")
 	require.False(t, filemodel.Delete(f, i))

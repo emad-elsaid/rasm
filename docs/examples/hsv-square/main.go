@@ -16,6 +16,7 @@ func main() {
 	square := hsvsquare.New(color)
 	square.SetGeometry(rasm.Geom{Reqw: 180, Reqh: 180})
 	square.SetWeight(0)
+
 	values := color.Readout(square)
 	content := row.New(row.Opt{}, square, values)
 	// #endregion hsv-square

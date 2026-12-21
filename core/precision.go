@@ -22,15 +22,19 @@ func CalcFloatPrecision(prec int, value float64) int {
 		valueI := int(math.Round(value * maxPow))
 		if valueI != 0 {
 			const precSpan = 3 // show: 0.01001, 5 would allow 0.0100001
+
 			precMin := -1
+
 			var decFlag uint
 
 			i := uiPrecisionFloatMax
 			for i != 0 && valueI != 0 {
 				if valueI%10 != 0 {
 					decFlag |= 1 << i
+
 					precMin = i
 				}
+
 				valueI /= 10
 				i--
 			}

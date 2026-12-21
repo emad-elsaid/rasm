@@ -99,6 +99,7 @@ func TestRenderer_TeDraw(t *testing.T) {
 	te := NewTextEdit("", false)
 	rect := R(0, 0, 80, 24)
 	testRD.TeDraw(te, &rect, ActiveTheme().Text)
+
 	cur := RGBA(ActiveTheme().Cursor)
 	x := rect.Xmin + Pad()
 	px := pixel(r, x, rect.Ymin+rect.H()/2)

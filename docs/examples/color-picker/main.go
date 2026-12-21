@@ -16,11 +16,13 @@ func main() {
 
 		return
 	}
+
 	// #region color-picker
 	node := swatch.New(
 		"Color", rasm.Color3(0.9, 0.3, 0.1),
 		swatch.Opt{},
 	)
+
 	node.ColorPickerOpener = func(*rasm.Base) *rasm.Base {
 		return colorpicker.New(node).BaseWidget()
 	}

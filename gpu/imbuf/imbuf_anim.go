@@ -7,11 +7,14 @@ func extractFrame(ib *ImBuf, frame int) *ImBuf {
 	if src == nil {
 		return nil
 	}
+
 	out := NewImBuf(ib.X, ib.Y, 1)
 	if out == nil {
 		return nil
 	}
+
 	copy(out.Rect, src)
+
 	out.FType = ib.FType
 	out.SrcFlags = ib.SrcFlags
 	out.Crop = ib.Crop

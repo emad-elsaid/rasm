@@ -79,12 +79,14 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 
 func newBackend(cfg Config, debug bool) (*Backend, error) {
 	runtime.LockOSThread()
+
 	egl, err := newEGLState(cfg.Display, cfg.Visual, debug)
 	if err != nil {
 		runtime.UnlockOSThread()
 
 		return nil, err
 	}
+
 	gl, err := loadGL(egl.api.getProcAddress)
 	if err != nil {
 		egl.destroy()
@@ -92,6 +94,7 @@ func newBackend(cfg Config, debug bool) (*Backend, error) {
 
 		return nil, err
 	}
+
 	b := &Backend{
 		egl:       egl,
 		gl:        gl,
@@ -107,8 +110,10 @@ func newBackend(cfg Config, debug bool) (*Backend, error) {
 
 		return nil, err
 	}
+
 	if cfg.Width > 0 && cfg.Height > 0 {
 		b.resize(cfg.Width, cfg.Height)
+
 		if b.err != nil {
 			err := b.err
 			b.dispose()
@@ -117,7 +122,9 @@ func newBackend(cfg Config, debug bool) (*Backend, error) {
 			return nil, err
 		}
 	}
+
 	b.initSink()
+
 	b.locked = true
 
 	return b, nil
@@ -152,12 +159,15 @@ func (b *Backend) Detach() {
 	if b.egl == nil {
 		return
 	}
+
 	if err := b.egl.bindCurrent(); err != nil {
 		b.err = err
 
 		return
 	}
+
 	b.egl.detachWindow()
+
 	if b.gl != nil && b.fb != 0 {
 		b.gl.bindFramebuffer(glFramebuffer, b.fb)
 	}
@@ -174,21 +184,27 @@ func (b *Backend) Present() error {
 	if b.closed || b.egl == nil || b.egl.winSurface == 0 {
 		return ErrNoWindowSurface
 	}
+
 	if b.fw <= 0 || b.fh <= 0 || b.fbTex == 0 {
 		return ErrNoFrame
 	}
+
 	if err := b.frameError(); err != nil {
 		return err
 	}
+
 	if err := b.egl.bindCurrent(); err != nil {
 		b.err = err
 
 		return err
 	}
+
 	b.blitSurface()
+
 	if err := b.checkGL("draw before swap"); err != nil {
 		return err
 	}
+
 	err := b.egl.swapPresents()
 	if errors.Is(err, ErrContextLost) {
 		b.err = err
@@ -203,31 +219,40 @@ func (b *Backend) ReadSurfacePixels(dst []uint32) error {
 	if b.closed || b.egl == nil || b.egl.winSurface == 0 {
 		return ErrNoWindowSurface
 	}
+
 	if err := b.frameError(); err != nil {
 		return err
 	}
+
 	sw, sh := b.egl.surfaceSize()
 	if sw <= 0 || sh <= 0 || b.fw <= 0 || b.fh <= 0 {
 		return ErrNoFrame
 	}
+
 	if len(dst) < sw*sh {
 		return ErrShortBuffer
 	}
+
 	if err := b.egl.bindCurrent(); err != nil {
 		return err
 	}
+
 	b.blitSurface()
+
 	n := sw * sh * 4
 	if len(b.surfaceBuf) < n {
 		b.surfaceBuf = make([]byte, n)
 	}
+
 	raw := b.surfaceBuf[:n]
 	b.gl.bindFramebuffer(glFramebuffer, 0)
 
 	if err := b.checkGL("before window readback"); err != nil {
 		return err
 	}
+
 	b.gl.readPixels(0, 0, int32(sw), int32(sh), glRGBA, glUnsignedByte, raw)
+
 	if err := b.checkGL("read window pixels"); err != nil {
 		return err
 	}
@@ -264,13 +289,16 @@ func (b *Backend) ReadPixels(dst []byte) error {
 	if b.fw <= 0 || b.fh <= 0 {
 		return ErrNoFrame
 	}
+
 	n := b.fw * b.fh * 4
 	if len(dst) < n {
 		return ErrShortBuffer
 	}
+
 	if err := b.frameError(); err != nil {
 		return err
 	}
+
 	raw, err := b.readRGBA()
 	if err != nil {
 		return err
@@ -291,20 +319,25 @@ func (b *Backend) ReadFrame(dst []uint32) error {
 	if b.fw <= 0 || b.fh <= 0 {
 		return ErrNoFrame
 	}
+
 	if len(dst) < b.fw*b.fh {
 		return ErrShortBuffer
 	}
+
 	if err := b.frameError(); err != nil {
 		return err
 	}
+
 	raw, err := b.readRGBA()
 	if err != nil {
 		return err
 	}
+
 	n := b.fw * b.fh * 4
 	if len(b.frameBuf) < n {
 		b.frameBuf = make([]byte, n)
 	}
+
 	flipped := b.frameBuf[:n]
 
 	row := b.fw * 4
@@ -329,7 +362,9 @@ func (b *Backend) SetVSync(on bool) bool {
 	if !b.SurfaceAttached() || b.egl.api.swapInterval == nil || b.egl.bindCurrent() != nil {
 		return false
 	}
+
 	var interval int32
+
 	if on {
 		interval = 1
 	}
@@ -342,9 +377,11 @@ func (b *Backend) Err() error {
 	if err := b.frameError(); err != nil {
 		return err
 	}
+
 	if b.closed || b.egl == nil {
 		return ErrNoFrame
 	}
+
 	if err := b.egl.bindCurrent(); err != nil {
 		return err
 	}
@@ -356,8 +393,10 @@ func (b *Backend) Err() error {
 // creating OS thread; call it from the goroutine that created the backend. The Sink callbacks become no-ops.
 func (b *Backend) Close() {
 	b.dispose()
+
 	if b.locked {
 		runtime.UnlockOSThread()
+
 		b.locked = false
 	}
 }
@@ -382,28 +421,35 @@ func (b *Backend) checkGL(what string) error {
 // init builds the program, buffer and blank texture, then the fixed state.
 func (b *Backend) init() error {
 	gl := b.gl
+
 	prog, err := gl.buildProgram()
 	if err != nil {
 		return err
 	}
+
 	b.prog = prog
 	gl.useProgram(prog)
 	gl.uniform1i(gl.getUniformLocation(prog, "u_tex"), 0)
+
 	b.viewLoc = gl.getUniformLocation(prog, "u_view")
 	gl.activeTexture(glTexture0)
 
 	gl.genBuffers(1, &b.vbo)
 	gl.bindBuffer(glArrayBuffer, b.vbo)
+
 	loc := func(name string) int32 { return gl.getAttribLocation(prog, name) }
 	pos, col, uv := loc("a_pos"), loc("a_col"), loc("a_uv")
+
 	if pos >= 0 {
 		gl.enableVertexAttribArray(uint32(pos))
 		gl.vertexAttribPointer(uint32(pos), 2, glFloat, 0, frame.VertexBytes, frame.PosOffset)
 	}
+
 	if col >= 0 {
 		gl.enableVertexAttribArray(uint32(col))
 		gl.vertexAttribPointer(uint32(col), 4, glFloat, 0, frame.VertexBytes, frame.ColOffset)
 	}
+
 	if uv >= 0 {
 		gl.enableVertexAttribArray(uint32(uv))
 		gl.vertexAttribPointer(uint32(uv), 2, glFloat, 0, frame.VertexBytes, frame.UVOffset)
@@ -416,7 +462,9 @@ func (b *Backend) init() error {
 	gl.blendEquation(glBlendFuncAdd)
 
 	var maxTex int32
+
 	gl.getIntegerv(glMaxTextureSize, &maxTex)
+
 	b.maxTexDim = int(maxTex)
 
 	b.blank = b.newTexture(true)
@@ -442,12 +490,16 @@ func (b *Backend) initSink() {
 		SampleFunc:      b.sample,
 	}
 	b.targets.Bind(b.sink, &b.batch, &Device{b}, b.maxTexDim, true, b.newSurface)
+
 	if b.textAvail {
 		b.sink.TextFunc = b.drawText
+
 		size := b.atlasSize
+
 		if size <= 0 {
 			size = frame.DefaultAtlasSize
 		}
+
 		b.atlas = frame.NewGlyphAtlasWithBudget(min(size, b.maxTexDim), b.atlasBytes)
 	}
 }
@@ -459,13 +511,17 @@ func (b *Backend) blitSurface() {
 	if sw <= 0 || sh <= 0 {
 		sw, sh = b.fw, b.fh
 	}
+
 	gl := b.gl
 	gl.bindFramebuffer(glFramebuffer, 0)
 	gl.viewport(0, 0, int32(sw), int32(sh))
+
 	if b.scissorOn {
 		gl.disable(glScissorTest)
+
 		b.scissorOn = false
 	}
+
 	gl.clearColor(0, 0, 0, 1)
 	gl.clear(glColorBufferBit)
 	gl.useProgram(b.prog)
@@ -489,6 +545,7 @@ func (b *Backend) uploadPresentQuad(w, h float32) {
 		0, h, 1, 1, 1, 1, 0, 0,
 	}
 	raw := unsafe.Slice((*byte)(unsafe.Pointer(&v[0])), len(v)*4)
+
 	b.gl.bindBuffer(glArrayBuffer, b.vbo)
 	b.gl.bufferData(glArrayBuffer, uintptr(len(raw)), raw, glDynamicDraw)
 }
@@ -498,21 +555,26 @@ func (b *Backend) beginFrame(w, h int) {
 	if b.closed || w <= 0 || h <= 0 {
 		return
 	}
+
 	if err := b.egl.bindCurrent(); err != nil {
 		b.err = err
 
 		return
 	}
+
 	b.drawErr = nil
 	b.batch.Begin(w, h)
 	b.resize(w, h)
+
 	if b.err != nil {
 		return
 	}
+
 	b.gl.bindFramebuffer(glFramebuffer, b.fb)
 	b.gl.viewport(0, 0, int32(w), int32(h))
 	b.gl.uniform2f(b.viewLoc, float32(w), float32(h))
 	b.gl.disable(glScissorTest)
+
 	b.scissorOn = false
 	b.freeSlots = append(b.freeSlots, b.freeNext...)
 	b.freeNext = b.freeNext[:0]
@@ -521,20 +583,25 @@ func (b *Backend) beginFrame(w, h int) {
 // endFrame uploads the vertex buffer once and replays the draw ranges.
 func (b *Backend) endFrame() error {
 	defer b.targets.End()
+
 	if b.closed || b.err != nil {
 		return b.Err()
 	}
+
 	if err := b.egl.bindCurrent(); err != nil {
 		b.err = err
 
 		return b.Err()
 	}
+
 	data := b.batch.Data()
 	draws := b.batch.Draws()
+
 	if len(data) > 0 && len(draws) > 0 {
 		b.gl.bindBuffer(glArrayBuffer, b.vbo)
 		b.gl.bufferData(glArrayBuffer, uintptr(len(data)), data, glDynamicDraw)
 	}
+
 	b.gl.bindFramebuffer(glFramebuffer, b.fb)
 
 	for _, d := range draws {
@@ -549,19 +616,23 @@ func (b *Backend) endFrame() error {
 				b.gl.blendColor(d.Color[0], d.Color[1], d.Color[2], 1)
 				b.gl.blendFuncSeparate(glConstantColor, glOneMinusSrcColor, glOne, glOneMinusSrcAlpha)
 			}
+
 			tex := b.blank
 			if d.Texture <= frame.TargetSlot {
 				tex = b.targets.Sample(d.Texture).(*surface).tex
 			} else if d.Texture >= 0 && d.Texture < len(b.textures) {
 				tex = b.textures[d.Texture]
 			}
+
 			b.gl.bindTexture(glTexture2D, tex)
 			b.gl.drawArrays(glTriangles, int32(d.First), int32(d.Count))
+
 			if d.Kind == frame.DrawLCD {
 				b.gl.blendFunc(glOne, glOneMinusSrcAlpha)
 			}
 		}
 	}
+
 	b.gl.flush()
 	b.deletePending()
 
@@ -573,18 +644,23 @@ func (b *Backend) setScissor(s [4]int) {
 	if s[2] <= 0 || s[3] <= 0 {
 		if b.scissorOn {
 			b.gl.disable(glScissorTest)
+
 			b.scissorOn = false
 		}
 
 		return
 	}
+
 	if b.scissorOn && b.curScissor == s {
 		return
 	}
+
 	if !b.scissorOn {
 		b.gl.enable(glScissorTest)
+
 		b.scissorOn = true
 	}
+
 	b.curScissor = s
 	b.gl.scissor(int32(s[0]), int32(b.fh-s[1]-s[3]), int32(s[2]), int32(s[3]))
 }
@@ -596,18 +672,24 @@ func (b *Backend) resize(w, h int) {
 
 		return
 	}
+
 	if b.fb != 0 && b.fw == w && b.fh == h {
 		return
 	}
+
 	gl := b.gl
 	if b.fb != 0 {
 		gl.deleteFramebuffers(1, &b.fb)
+
 		b.fb = 0
 	}
+
 	if b.fbTex != 0 {
 		gl.deleteTextures(1, &b.fbTex)
+
 		b.fbTex = 0
 	}
+
 	b.fw, b.fh = w, h
 	gl.genTextures(1, &b.fbTex)
 	gl.bindTexture(glTexture2D, b.fbTex)
@@ -621,6 +703,7 @@ func (b *Backend) resize(w, h int) {
 	gl.genFramebuffers(1, &b.fb)
 	gl.bindFramebuffer(glFramebuffer, b.fb)
 	gl.framebufferTexture2D(glFramebuffer, glColorAttachment0, glTexture2D, b.fbTex, 0)
+
 	if status := gl.checkFramebufferStatus(glFramebuffer); status != glFramebufferDone {
 		b.err = fmt.Errorf("%w: status 0x%04X at %dx%d", ErrNoFramebuffer, status, w, h)
 	}
@@ -630,13 +713,17 @@ func (b *Backend) sample(x, y int) (uint32, bool) {
 	if b.closed || b.frameError() != nil {
 		return 0, false
 	}
+
 	if x < 0 || y < 0 || x >= b.fw || y >= b.fh {
 		return 0, false
 	}
+
 	if b.egl.bindCurrent() != nil {
 		return 0, false
 	}
+
 	var px [4]byte
+
 	b.gl.bindFramebuffer(glFramebuffer, b.fb)
 	b.gl.readPixels(int32(x), int32(b.fh-1-y), 1, 1, glRGBA, glUnsignedByte, px[:])
 
@@ -648,17 +735,21 @@ func (b *Backend) readRGBA() ([]byte, error) {
 	if err := b.egl.bindCurrent(); err != nil {
 		return nil, err
 	}
+
 	n := b.fw * b.fh * 4
 	if len(b.readBuf) < n {
 		b.readBuf = make([]byte, n)
 	}
+
 	raw := b.readBuf[:n]
 	b.gl.bindFramebuffer(glFramebuffer, b.fb)
 
 	if err := b.checkGL("before frame readback"); err != nil {
 		return nil, err
 	}
+
 	b.gl.readPixels(0, 0, int32(b.fw), int32(b.fh), glRGBA, glUnsignedByte, raw)
+
 	if err := b.checkGL("read pixels"); err != nil {
 		return nil, err
 	}
@@ -671,24 +762,31 @@ func (b *Backend) dispose() {
 	if b.closed {
 		return
 	}
+
 	b.closed = true
 	if b.egl != nil {
 		_ = b.egl.bindCurrent() // delete this backend's names, not another's
 	}
+
 	if b.gl != nil {
 		b.closingWidget = b.widgetContext != 0 && b.bindWidget() == nil
 		b.targets.Close()
+
 		b.closingWidget = false
 		if b.widgetContext != 0 {
 			_ = b.egl.bindCurrent()
 			b.egl.api.destroyContext(b.egl.display, b.widgetContext)
+
 			b.widgetContext = 0
 		}
+
 		b.deleteResources()
 	}
+
 	if b.egl != nil {
 		b.egl.destroy()
 	}
+
 	b.textures = nil
 	b.pending = nil
 	b.images = nil
@@ -701,20 +799,26 @@ func (b *Backend) deleteResources() {
 	for _, t := range b.textures {
 		b.gl.deleteTextures(1, &t)
 	}
+
 	if b.blank != 0 {
 		b.gl.deleteTextures(1, &b.blank)
 	}
+
 	if b.fb != 0 {
 		b.gl.deleteFramebuffers(1, &b.fb)
 	}
+
 	if b.fbTex != 0 {
 		b.gl.deleteTextures(1, &b.fbTex)
 	}
+
 	if b.vbo != 0 {
 		b.gl.deleteBuffers(1, &b.vbo)
 	}
+
 	if b.prog != 0 {
 		b.gl.deleteProgram(b.prog)
 	}
+
 	b.gl.close()
 }

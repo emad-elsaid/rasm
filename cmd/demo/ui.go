@@ -39,25 +39,30 @@ import (
 
 func uiDemo(timeout time.Duration, dump string) error {
 	const W, H = 480, 360
+
 	rasm.SetAnimations(false)
 
 	scene := buildUI()
 	ctx := rasm.NewContext(scene.Root)
 	menu.Bind(ctx)
+
 	defer rasm.Unbind(ctx)
 
 	if !host.Supported() {
 		return errors.New("no X11 display (set DISPLAY)")
 	}
+
 	win, err := host.NewWindow("Rasm ui demo", ctx, W, H)
 	if err != nil {
 		return errors.New("cannot open an X11 window")
 	}
 	defer win.Free()
+
 	win.SetCallbacks(rasm.WindowCallbacks{
 		OnClose: func(any, rasm.HostWindow) bool { return true },
 	})
 	win.Show()
+
 	if err := win.RenderNow(); err != nil {
 		log.Print(err)
 	}
@@ -67,16 +72,20 @@ func uiDemo(timeout time.Duration, dump string) error {
 		if err != nil {
 			return err
 		}
+
 		defer func() { _ = f.Close() }()
+
 		if err := png.Encode(f, win.Raster().Image()); err != nil {
 			return err
 		}
 	}
 
 	printLayout(scene)
+
 	if err := checkUI(win, scene, H); err != nil {
 		return err
 	}
+
 	if dump != "" {
 		fmt.Printf("wrote %s\n", dump)
 	}
@@ -84,6 +93,7 @@ func uiDemo(timeout time.Duration, dump string) error {
 	if err := win.RunFor(timeout); err != nil {
 		log.Print(err)
 	}
+
 	fmt.Printf("closed frames=%d\n", win.Frames())
 
 	return nil
@@ -209,6 +219,7 @@ func checkUI(win rasm.HostWindow, scene demoscene.Scene, height int) error {
 		gr, gg, gb := demoutil.RGB(got)
 		fmt.Printf("check %-18s at %d,%d: %d,%d,%d want %d,%d,%d %v\n",
 			name, x, y, gr, gg, gb, want[0], want[1], want[2], ok)
+
 		if !ok {
 			failed++
 		}
@@ -243,6 +254,7 @@ func checkUI(win rasm.HostWindow, scene demoscene.Scene, height int) error {
 
 	fmt.Printf("raster=%dx%d checks=%d failed=%d\n",
 		win.Raster().Width(), win.Raster().Height(), 7, failed)
+
 	if failed > 0 {
 		return fmt.Errorf("%d pixel checks failed", failed)
 	}

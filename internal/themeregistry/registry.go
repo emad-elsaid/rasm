@@ -27,9 +27,11 @@ func (r *Registry[T]) Register(d T) {
 
 		return
 	}
+
 	if r.index == nil {
 		r.index = make(map[string]int)
 	}
+
 	r.index[key] = len(r.values)
 	r.values = append(r.values, d)
 }
@@ -39,6 +41,7 @@ func (r Registry[T]) Lookup(name string) T {
 	if i, ok := r.index[Fold(name)]; ok {
 		return r.values[i]
 	}
+
 	var zero T
 
 	return zero

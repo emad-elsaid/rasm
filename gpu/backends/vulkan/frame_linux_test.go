@@ -19,15 +19,19 @@ func TestBackend_UploadVertices(t *testing.T) {
 	t.Run("FailedTrimKeepsMappingUntilIdle", func(t *testing.T) {
 		b := headlessBackend(t, Config{})
 		defer b.Close()
+
 		require.NoError(t, b.uploadVertices(make([]byte, 1<<20)))
+
 		original := b.vboPtr
 		attempts := 0
 		create := b.api.createBuffer
+
 		b.api.createBuffer = func(uint64, *bufferCreateInfo, unsafe.Pointer, *uint64) int32 {
 			attempts++
 
 			return -2
 		}
+
 		defer func() { b.api.createBuffer = create }()
 
 		for range 2 {
@@ -35,6 +39,7 @@ func TestBackend_UploadVertices(t *testing.T) {
 			require.Equal(t, original, b.vboPtr)
 			require.Equal(t, byte(42), *(*byte)(b.vboPtr))
 		}
+
 		require.Equal(t, 1, attempts)
 		require.NoError(t, b.uploadVertices(nil))
 		require.Zero(t, b.vboCap)
@@ -43,8 +48,11 @@ func TestBackend_UploadVertices(t *testing.T) {
 
 	t.Run("ReclaimBurst", func(t *testing.T) {
 		const floor = 8192
+
 		b := headlessBackend(t, Config{VertexBytes: floor})
+
 		defer b.Close()
+
 		co := make([][2]float32, 30000)
 		col := make([][4]float32, len(co))
 
@@ -55,6 +63,7 @@ func TestBackend_UploadVertices(t *testing.T) {
 			require.NoError(t, s.EndFrame())
 			require.NoError(t, b.Err())
 			require.GreaterOrEqual(t, b.vboCap, floor)
+
 			if i < 6 {
 				require.GreaterOrEqual(t, b.vboCap, len(co)*frame.VertexBytes)
 			} else {
@@ -68,6 +77,7 @@ func TestBackend_UploadVertices(t *testing.T) {
 		t.Skipf("no headless Vulkan device: %v", err)
 	}
 	defer back.Close()
+
 	s := back.Sink()
 	s.BeginFrame(16, 16)
 	s.ClearRect(0, 0, 16, 16, [4]float32{1, 0, 0, 1})
@@ -78,11 +88,14 @@ func TestBackend_UploadVertices(t *testing.T) {
 	for _, count := range []int{3, 6, 3000} {
 		s.BeginFrame(16, 16)
 		s.Triangles(make([][2]float32, count), make([][4]float32, count))
+
 		previous := back.vboPtr
+
 		require.NoError(t, s.EndFrame())
 		require.NoError(t, back.Err())
 		require.NotNil(t, back.vboPtr)
 		require.GreaterOrEqual(t, back.vboCap, len(back.batch.Data()))
+
 		if count == 6 {
 			require.Equal(t, previous, back.vboPtr)
 		}
@@ -117,5 +130,6 @@ func TestBackend_Resize(t *testing.T) {
 		require.Equal(t, uint32(0x0000FF), px[(h-1)*w+w-1]&0xFFFFFF, "blue background at %dx%d", w, h)
 		require.Equal(t, uint32(0xFF0000), px[(h/4)*w+w/4]&0xFFFFFF, "red triangle at %dx%d", w, h)
 	}
+
 	require.ErrorContains(t, back.resize(back.maxTexDim+1, 1), "unsupported target size")
 }

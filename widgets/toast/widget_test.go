@@ -14,7 +14,9 @@ func TestNew(t *testing.T) {
 	t.Run("default lifetime starts on display", func(t *testing.T) {
 		w := New("Saved", Opt{})
 		s := coretest.New(w, 360, 100)
+
 		defer s.Close()
+
 		s.Advance(time.Minute)
 		s.Frame()
 		s.Advance(4 * time.Second)
@@ -29,7 +31,9 @@ func TestNew(t *testing.T) {
 		count := 0
 		w := New("Saved", Opt{Duration: time.Second, OnDismiss: func() { count++ }})
 		s := coretest.New(w, 360, 100)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Advance(600 * time.Millisecond)
 		w.Show("Uploaded")
@@ -51,11 +55,14 @@ func TestNew(t *testing.T) {
 		count := 0
 		w := New("Offline", Opt{Duration: -1, OnDismiss: func() { count++ }})
 		s := coretest.New(w, 360, 100)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Advance(time.Minute)
 		s.Frame()
 		require.True(t, w.Visible())
+
 		closeButton := w.Kids[0].Kids[1]
 		s.Click(closeButton.X+5, closeButton.Y+5, 0)
 		s.Frame()

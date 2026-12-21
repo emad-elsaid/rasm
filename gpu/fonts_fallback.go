@@ -105,6 +105,7 @@ func fallbackFilesFor(group, bold int) string {
 	if group < 0 || group >= fallbackGroups {
 		return ""
 	}
+
 	if bold != 0 {
 		return fallbackBoldFiles[group]
 	}
@@ -124,29 +125,38 @@ func findFontFile(name string) string {
 	if ok {
 		return path
 	}
+
 	generation := gTextGen.Load()
+
 	path = ""
 
 	for _, dir := range fontDirs() {
 		p := dir + "/" + name
 		st, err := os.Stat(p)
+
 		if err != nil || !st.Mode().IsRegular() {
 			continue
 		}
+
 		data := fontPathData(p)
 		if data == nil {
 			continue
 		}
+
 		if _, err := opentype.ParseCollection(data); err != nil {
 			continue // corrupt here, a later folder may have a good one
 		}
+
 		path = p
+
 		break
 	}
+
 	if path == "" && name != "" {
 		for _, candidate := range indexReady().paths {
 			if sameName(filepath.Base(candidate), name) {
 				path = candidate
+
 				break
 			}
 		}
@@ -186,12 +196,14 @@ func genericSource(name string, style int) *fontSource {
 		if !familyListed(g.names, name) {
 			continue
 		}
+
 		want := style & (FontBold | FontItalic)
 		if want != 0 {
 			if path := firstFile(g.files[want]); path != "" {
 				return &fontSource{family: name, flags: want, path: path}
 			}
 		}
+
 		if path := firstFile(g.files[0]); path != "" {
 			return &fontSource{family: name, flags: 0, path: path}
 		}
@@ -208,6 +220,7 @@ func firstFile(list string) string {
 		if name == "" {
 			continue
 		}
+
 		if path := findFontFile(name); path != "" {
 			return path
 		}
@@ -233,6 +246,7 @@ func groupSource(path string) *fontSource {
 	flags, ok := groupStyles.get(path)
 	if !ok {
 		generation := gTextGen.Load()
+
 		flags = fontDataOS2Style(fontPathData(path), 0) & FontBold
 		groupStyles.putCurrent(path, flags, int64(len(path)), generation)
 	}
@@ -245,10 +259,12 @@ func groupFace(g, bold, style, k, px int) *fontFace {
 	if k < 0 || g < 0 || g >= fallbackGroups {
 		return nil
 	}
+
 	names := strings.Split(fallbackFilesFor(g, bold), "|")
 	if k >= len(names) {
 		return nil
 	}
+
 	path := findFontFile(names[k])
 	if path == "" {
 		return nil
@@ -270,6 +286,7 @@ func groupFind(g, style, cp, px int, rs *runScript) *fontFace {
 			if path == "" {
 				continue
 			}
+
 			if f := rs.coveringFace(path, style, cp, px); f != nil {
 				return f
 			}
@@ -301,19 +318,24 @@ func newRunScript(text []rune, flags int) *runScript {
 // Reuse a fallback within one layout even when its file exceeds the cache budget.
 func (rs *runScript) coveringFace(path string, style, cp, px int) *fontFace {
 	var f *fontFace
+
 	if rs != nil {
 		f = rs.faces[path]
 	}
+
 	if f == nil {
 		f = sourceFace(groupSource(path), px, style)
 	}
+
 	if !hasGlyph(f, rune(cp)) {
 		return nil
 	}
+
 	if rs != nil {
 		if rs.faces == nil {
 			rs.faces = make(map[string]*fontFace)
 		}
+
 		rs.faces[path] = f
 	}
 
@@ -329,6 +351,7 @@ func runHanGroup(rs *runScript) int {
 			rs.han = -1
 		}
 	}
+
 	if rs.han < 0 {
 		rs.han = fallbackHan
 	}
@@ -347,6 +370,7 @@ func systemFallback(cp, style int, rs *runScript, px int) *fontFace {
 			}
 		}
 	}
+
 	f := groupFind(group, style, cp, px, rs)
 	if f != nil || group == fallbackAny {
 		return f

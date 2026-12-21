@@ -30,6 +30,7 @@ func Owned(bus *dbus.Conn, name string) bool {
 func JobServer(bus *dbus.Conn) string {
 	for _, name := range []string{"org.kde.JobViewServer", "org.kde.kuiserver"} {
 		var owner string
+
 		if Call(bus.BusObject(), "org.freedesktop.DBus.GetNameOwner", name).Store(&owner) == nil {
 			return owner
 		}
@@ -49,31 +50,39 @@ func (j *Job) Set(state int, value float32) bool {
 	if state < None || state > Error {
 		return false
 	}
+
 	bus, err := dbus.SessionBus()
 	if err != nil {
 		j.view = nil
 
 		return false
 	}
+
 	name := JobServer(bus)
 	if j.view != nil && j.view.Destination() != name {
 		j.view = nil
 	}
+
 	if name == "" {
 		return false
 	}
+
 	if state == None {
 		return j.finish("")
 	}
+
 	if j.view != nil && state == Indeterminate && !j.busy {
 		j.finish("")
 	}
+
 	if j.view == nil && !j.start(bus, name) {
 		return false
 	}
+
 	if state == Error {
 		return j.finish("Operation failed")
 	}
+
 	j.busy = state == Indeterminate
 	if !j.send("setSuspended", state == Paused) {
 		return false
@@ -89,11 +98,15 @@ func (j *Job) Close() {
 
 func (j *Job) start(bus *dbus.Conn, name string) bool {
 	app := filepath.Base(os.Args[0])
+
 	var path dbus.ObjectPath
+
 	server := bus.Object(name, "/JobViewServer")
+
 	if Call(server, "org.kde.JobViewServer.requestView", app, app, int32(0)).Store(&path) != nil || !path.IsValid() {
 		return false
 	}
+
 	j.view = bus.Object(name, path)
 
 	return true
@@ -107,7 +120,9 @@ func (j *Job) finish(message string) bool {
 	if j.view == nil {
 		return false
 	}
+
 	ok := j.send("terminate", message)
+
 	j.view = nil
 
 	return ok

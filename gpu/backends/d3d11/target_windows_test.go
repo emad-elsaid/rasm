@@ -16,6 +16,7 @@ func scene(s gpu.Sink, w, h, id int) {
 	s.ClearRect(0, 0, w, h, [4]float32{0, 0, 1, 1})
 	s.ClearRect(3, 3, 20, 20, [4]float32{1, 0, 0, 1})
 	s.ClearRect(3, 3, 1, 1, [4]float32{1, 0, 0, 0.5})
+
 	c := [4]float32{0, 1, 0, 0.5}
 	s.Triangles([][2]float32{{5, 5}, {21, 5}, {5, 21}}, [][4]float32{c, c, c})
 
@@ -28,23 +29,30 @@ func scene(s gpu.Sink, w, h, id int) {
 	s.Text(3, 42, "Ag", 14, [4]float32{1, 1, 1, 1})
 	s.Font("", int(gpu.TextSnap|gpu.TextLCD))
 	s.Text(32, 42, "li", 14, [4]float32{1, 0.5, 0.25, 0.8})
+
 	_ = s.EndFrame()
 }
 
 func TestBackend_ReadFrame(t *testing.T) {
 	b, err := New(0)
 	require.NoError(t, err)
+
 	defer b.Close()
+
 	id := gpu.TextureCreate(1, 1, []byte{255, 255, 0, 255}, 4)
 	require.NotZero(t, id)
+
 	defer gpu.TextureFree(id)
+
 	s := b.Sink()
 
 	for _, w := range []int{65, 93} {
 		const h = 52
+
 		s.BeginFrame(w, h)
 		s.ClearRect(1, 1, 1, 1, [4]float32{1, 1, 1, 1})
 		require.NoError(t, s.EndFrame())
+
 		blank, err := b.ReadFrame()
 		require.NoError(t, err)
 		require.Zero(t, blank[0])
@@ -66,6 +74,7 @@ func TestBackend_ReadFrame(t *testing.T) {
 		s.Scissor(1, 1, 2, 2)
 		s.ClearRect(0, 0, w, h, [4]float32{0, 1, 0, 1})
 		require.NoError(t, s.EndFrame())
+
 		updated, err := b.ReadFrame()
 
 		require.NoError(t, err)
@@ -77,12 +86,14 @@ func TestBackend_ReadFrame(t *testing.T) {
 
 func compareInk(t *testing.T, got, want []uint32, w int) {
 	t.Helper()
+
 	var ink int
 
 	for i, pixel := range want {
 		if i < 24*w && i != 7*w+7 {
 			continue
 		}
+
 		if got[i]&0xffffff != 0xff {
 			ink++
 		}
@@ -91,5 +102,6 @@ func compareInk(t *testing.T, got, want []uint32, w int) {
 			require.InDelta(t, (pixel>>shift)&255, (got[i]>>shift)&255, 3, "pixel %d,%d", i%w, i/w)
 		}
 	}
+
 	require.Greater(t, ink, 15)
 }

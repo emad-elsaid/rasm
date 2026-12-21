@@ -26,9 +26,12 @@ func (w *Window) After(delay time.Duration, f func()) rasm.Timer {
 	if f == nil {
 		return nil
 	}
+
 	w.mu.Lock()
+
 	key := w.nextHostTimer
 	w.nextHostTimer--
+
 	w.timers[key] = &windowTimer{key: key, due: time.Now().Add(max(0, delay)), fn: f}
 	w.mu.Unlock()
 	w.wakeLoop()
@@ -44,8 +47,10 @@ type timerHandle struct {
 // Timer schedules a one-shot event after delay and returns its positive ID.
 func (w *Window) Timer(delay time.Duration) int {
 	w.mu.Lock()
+
 	id := w.nextTimer
 	w.nextTimer++
+
 	w.timers[int64(id)] = &windowTimer{
 		id:   id,
 		due:  time.Now().Add(max(0, delay)),
@@ -62,6 +67,7 @@ func (w *Window) CancelTimer(id int) {
 	if id <= 0 {
 		return
 	}
+
 	w.mu.Lock()
 	delete(w.timers, int64(id))
 	w.mu.Unlock()
@@ -70,9 +76,11 @@ func (w *Window) CancelTimer(id int) {
 func (w *Window) waitDuration() time.Duration {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+
 	if w.xid == 0 {
 		return -1 // Closed windows have no timer deadline.
 	}
+
 	wait := time.Duration(-1)
 	if w.renderPending {
 		wait = 0
@@ -94,8 +102,11 @@ func (w *Window) waitDuration() time.Duration {
 
 func (w *Window) runDueTimers() {
 	now := time.Now()
+
 	var due []windowTimer
+
 	w.mu.Lock()
+
 	if w.xid == 0 {
 		w.mu.Unlock()
 
@@ -105,9 +116,11 @@ func (w *Window) runDueTimers() {
 	for key, t := range w.timers {
 		if !t.due.After(now) {
 			due = append(due, *t)
+
 			delete(w.timers, key)
 		}
 	}
+
 	cb := w.cb
 	w.mu.Unlock()
 	slices.SortFunc(due, func(a, b windowTimer) int { return cmp.Compare(a.id, b.id) })
@@ -120,9 +133,12 @@ func (w *Window) runDueTimers() {
 		} else if t.fn != nil {
 			t.fn()
 		}
+
 		w.mu.Lock()
+
 		closed := w.xid == 0
 		w.mu.Unlock()
+
 		if closed {
 			return
 		}

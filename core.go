@@ -196,11 +196,13 @@ func (n *Base) SetLayoutHidden(hidden bool) {
 	if n.layoutHidden == hidden {
 		return
 	}
+
 	n.layoutHidden = hidden
 	if ctx := n.Ctx(); hidden && ctx != nil {
 		if ctx.Focus != nil && ctx.Focus.IsWithin(n) {
 			ctx.EndEdit(true)
 		}
+
 		ctx.contextInput.forget(n)
 		ctx.contextPopup.forget(ctx, n)
 	}
@@ -244,13 +246,16 @@ func InitBase(w Widget, parts ...Component) *Base {
 	if n == nil || n.Widget != nil {
 		return n
 	}
+
 	n.Widget = w
 	if _, ok := w.(Framer); ok {
 		n.frame = &frameState{}
 	}
+
 	if info, ok := w.(WidgetInfoProvider); ok {
 		n.Meta = info.WidgetInfo()
 	}
+
 	n.A11yID = NewA11yID()
 	n.visible, n.enabled, n.arrange = true, true, true
 
@@ -269,6 +274,7 @@ func BaseOf(w Widget) *Base {
 	if n, ok := w.(*Base); ok {
 		return n
 	}
+
 	if w == nil {
 		return nil
 	}
@@ -327,39 +333,50 @@ func (parent *Base) AddAt(w Widget, index int) bool {
 	if parent == nil || parent.Widget == nil {
 		return false
 	}
+
 	child := constructedBase(w)
 	if child == nil || child == parent || child.CtxRoot != nil {
 		return false
 	}
+
 	if parent.Parent.IsWithin(child) {
 		return false // under itself: the tree would be a cycle
 	}
+
 	if c, ok := parent.Widget.(ChildAcceptor); ok && child.Parent != parent && !c.Accept(child) {
 		return false
 	}
+
 	if child.Parent == parent {
 		// a reorder inside one parent never detaches
 		parent.Move(child, index)
 
 		return true
 	}
+
 	if child.Parent != nil {
 		// keep alive across the move
 		nodeDetach(child, parent.Ctx())
+
 		if child.Parent != nil || child.CtxRoot != nil || parent.IsWithin(child) {
 			return false
 		}
 	}
+
 	if index < 0 || index > len(parent.Kids) {
 		index = len(parent.Kids)
 	}
+
 	parent.Kids = append(parent.Kids, nil)
 	copy(parent.Kids[index+1:], parent.Kids[index:])
+
 	parent.Kids[index] = child
 	child.Parent = parent
+
 	if ctx := parent.Ctx(); ctx != nil {
 		ctx.mountMotions(child)
 	}
+
 	Relayout(parent)
 
 	return true
@@ -370,10 +387,12 @@ func (parent *Base) Remove(w Widget) {
 	if parent == nil || w == nil {
 		return
 	}
+
 	child := BaseOf(w)
 	if child == nil || child.Parent != parent {
 		return
 	}
+
 	// A change handler called by the detach hook may free the child.
 	nodeDetach(child, nil)
 }
@@ -383,6 +402,7 @@ func (parent *Base) Move(w Widget, index int) bool {
 	if w == nil {
 		return false
 	}
+
 	child := BaseOf(w)
 	if parent == nil || child == nil || child.Parent != parent {
 		return false
@@ -392,21 +412,26 @@ func (parent *Base) Move(w Widget, index int) bool {
 	for from < len(parent.Kids) && parent.Kids[from] != child {
 		from++
 	}
+
 	if from == len(parent.Kids) {
 		return false
 	}
+
 	if index < 0 || index >= len(parent.Kids) {
 		index = len(parent.Kids) - 1
 	}
+
 	if from == index {
 		return true
 	}
+
 	// shift the ones between, in place
 	if from < index {
 		copy(parent.Kids[from:index], parent.Kids[from+1:index+1])
 	} else {
 		copy(parent.Kids[index+1:from+1], parent.Kids[index:from])
 	}
+
 	parent.Kids[index] = child
 	// the order is the stacking: overlap pixels change without a rect move
 	invalidateReach(child)
@@ -455,12 +480,15 @@ func nodeDetach(child *Base, next *Context) {
 	if p == nil {
 		return
 	}
+
 	if c, ok := p.Widget.(ChildDetacher); ok {
 		c.Detach(child)
 	}
+
 	if child.Parent != p {
 		return
 	}
+
 	ctx := child.Ctx()
 	if ctx != nil {
 		ctx.dropLift(child) // the dragging panel itself left
@@ -468,17 +496,22 @@ func nodeDetach(child *Base, next *Context) {
 		ctx.damageForget(child, nodeInPopup(p)) // what it showed goes
 		Relayout(p)
 	}
+
 	if child.Parent != p {
 		return
 	}
+
 	if i := slices.Index(p.Kids, child); i >= 0 {
 		p.Kids = slices.Delete(p.Kids, i, i+1)
 	}
+
 	child.Parent = nil
 	child.layoutHidden = false
+
 	if ctx != nil && ctx != next {
 		ctx.stopTreeMotions(child)
 	}
+
 	if c, ok := p.Widget.(DetachObserver); ok {
 		c.Detached(child)
 	}
@@ -507,47 +540,61 @@ func (n *Base) Free() {
 	if n == nil {
 		return
 	}
+
 	ctx := n.Ctx()
 	if hooks := a11yHooks.Load(); hooks != nil && hooks.NodeFree != nil {
 		hooks.NodeFree(n)
 	}
+
 	if n.Parent != nil {
 		nodeDetach(n, nil)
 	} else if ctx != nil {
 		ctx.forget(n) // parentless: nodeDetach's forget would be skipped
 	}
+
 	if ctx != nil {
 		dirty := false
+
 		if ctx.Root == n {
 			ctx.Root = nil
 			dirty = true
 		}
+
 		if ctx.Header() == n {
 			ctx.viewport.header = nil
 			dirty = true
 		}
+
 		ctx.dropLift(n) // a root freed without a detach still drops its float
+
 		if dirty {
 			ctx.LayoutDirty = true // its band no longer exists
 			ctx.Request()
 		}
+
 		n.CtxRoot = nil
 		ctx.stopTreeMotions(n)
 	}
+
 	if n.detached != nil {
 		n.detached.Reset()
+
 		n.detached = nil
 	}
+
 	kids := append([]*Base(nil), n.Kids...)
+
 	n.Kids = nil
 
 	for _, c := range kids {
 		c.Parent = nil // Clear the parent first to skip detach hooks.
 		if !c.Retained {
 			c.Free()
+
 			continue
 		}
 	}
+
 	n.frame = nil
 	if c, ok := n.Widget.(Finalizer); ok {
 		c.Destroy()
@@ -570,6 +617,7 @@ func ClampD(v, lo, hi float64) float64 {
 	if v < lo {
 		return lo
 	}
+
 	if v > hi {
 		return hi
 	}
@@ -584,9 +632,11 @@ func rgbaBytes(c [4]float32) [4]uint8 {
 		if f < 0 {
 			f = 0
 		}
+
 		if f > 1 {
 			f = 1
 		}
+
 		out[i] = uint8(f*255 + 0.5)
 	}
 
@@ -598,11 +648,14 @@ func (v *TextInput) followEdit() {
 	if editor == nil {
 		return
 	}
+
 	old := editor.Edit
 	if old == nil || old.Text == v.Text {
 		return
 	}
+
 	fresh := NewTextEdit(v.Text, false)
+
 	fresh.Mask = old.Mask
 	fresh.Caret = min(old.Caret, fresh.Len)
 	fresh.Anchor = -1
@@ -634,6 +687,7 @@ func NewTextEdit(text string, selectAll bool) *TextEdit {
 	} else {
 		te.Caret = len(text)
 	}
+
 	te.Undo = NewTextUndo()
 	te.Undo.Push(te.Text, te.Caret)
 

@@ -32,8 +32,10 @@ func TestTextUndo_Undo(t *testing.T) {
 		_, _, ok = u.Undo(-1)
 		require.True(t, ok)
 		u.Push("hello!", 6)
+
 		_, _, ok = u.Undo(1)
 		require.False(t, ok) // redo was pruned
+
 		text, _, ok = u.Undo(-1)
 		require.True(t, ok)
 		require.Equal(t, "hello", text)
@@ -41,10 +43,12 @@ func TestTextUndo_Undo(t *testing.T) {
 
 	t.Run("TextUndoZeroValue", func(t *testing.T) {
 		var u TextUndo
+
 		_, _, ok := u.Undo(-1)
 		require.False(t, ok)
 		require.NotPanics(t, func() { u.Push("a", 0) })
 		u.Push("ab", 1)
+
 		text, _, ok := u.Undo(-1)
 		require.True(t, ok)
 		require.Equal(t, "a", text)
@@ -56,6 +60,7 @@ func TestTextUndo_Push(t *testing.T) {
 	u.Push("a", 0)
 	u.Push("ab", 0)
 	u.Push("abc", 0)
+
 	backing := u.states[:3:3]
 	u.Undo(-1)
 	u.Undo(-1)

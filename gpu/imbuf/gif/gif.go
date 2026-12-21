@@ -38,11 +38,14 @@ func gifInfo(d []byte) (w, h, frames int, pixels int64, ok bool) {
 	if len(d) < 13 || !isGIF(d) {
 		return 0, 0, 0, 0, false
 	}
+
 	w = int(binary.LittleEndian.Uint16(d[6:8]))
 	h = int(binary.LittleEndian.Uint16(d[8:10]))
+
 	if w <= 0 || h <= 0 {
 		return 0, 0, 0, 0, false
 	}
+
 	p := 13
 	if d[10]&0x80 != 0 {
 		p += 3 * (1 << ((d[10] & 7) + 1))
@@ -56,19 +59,23 @@ func gifInfo(d []byte) (w, h, frames int, pixels int64, ok bool) {
 			if p+1 >= len(d) {
 				return 0, 0, 0, 0, false
 			}
+
 			p += 2
 		case 0x2C:
 			next, area := gifDescriptor(d, p)
 			if next < 0 {
 				return 0, 0, 0, 0, false
 			}
+
 			p = next
 			frames++
+
 			pixels += area
 
 		default:
 			return 0, 0, 0, 0, false
 		}
+
 		p = gifSkipBlocks(d, p)
 		if p < 0 {
 			return 0, 0, 0, 0, false
@@ -82,17 +89,22 @@ func gifDescriptor(d []byte, p int) (int, int64) {
 	if p+10 > len(d) {
 		return -1, 0
 	}
+
 	fw := int(binary.LittleEndian.Uint16(d[p+5 : p+7]))
 	fh := int(binary.LittleEndian.Uint16(d[p+7 : p+9]))
+
 	if fw <= 0 || fh <= 0 {
 		return -1, 0
 	}
 
 	packed := d[p+9]
+
 	p += 10
+
 	if packed&0x80 != 0 {
 		p += 3 * (1 << ((packed & 7) + 1))
 	}
+
 	if p >= len(d) {
 		return -1, 0
 	}
@@ -106,9 +118,11 @@ func gifSkipBlocks(d []byte, p int) int {
 	for p < len(d) {
 		n := int(d[p])
 		p++
+
 		if n == 0 {
 			break
 		}
+
 		p += n
 		if p > len(d) {
 			return -1
@@ -123,29 +137,21 @@ func decodeGIF(data []byte, _ imbuf.ImagePlan) (*imbuf.ImBuf, error) {
 	if !ok || !codec.BudgetOK(frames, pixels, w, h) {
 		return nil, imbuf.ErrDecodeBudget
 	}
+
 	g, err := gif.DecodeAll(bytes.NewReader(data))
 	if err != nil || len(g.Image) == 0 || len(g.Image) > codec.MaxFrames(w, h) {
 		return nil, imbuf.ErrDecode
 	}
 
-	loops := g.LoopCount
-	switch {
-	case loops == 0: // the Netscape count 0: forever
-	case loops < 0: // no Netscape extension
-		if len(g.Image) > 1 {
-			loops = 1
-		} else {
-			loops = 0
-		}
-	default: // A positive Netscape repeat count excludes the initial play.
-		loops++
-	}
-	ib, canvas := codec.NewAnimation(w, h, len(g.Image), loops)
+	ib, canvas := codec.NewAnimation(w, h, len(g.Image), gifLoops(g))
 	if ib == nil {
 		return nil, imbuf.ErrDecode
 	}
+
 	var saved []uint32
+
 	prevDisposal := byte(0)
+
 	var prev image.Rectangle
 
 	for i, frame := range g.Image {
@@ -157,6 +163,7 @@ func decodeGIF(data []byte, _ imbuf.ImagePlan) (*imbuf.ImBuf, error) {
 				copy(canvas, saved)
 			}
 		}
+
 		if i < len(g.Disposal) && g.Disposal[i] == gif.DisposalPrevious {
 			saved = append(saved[:0], canvas...)
 		}
@@ -164,17 +171,31 @@ func decodeGIF(data []byte, _ imbuf.ImagePlan) (*imbuf.ImBuf, error) {
 		b := frame.Bounds()
 		drawGIFFrame(canvas, w, frame, b)
 		copy(ib.Pixels(i), canvas)
+
 		if ib.Delays != nil && i < len(g.Delay) {
 			ib.Delays[i] = codec.Delay(time.Duration(g.Delay[i]) * 10 * time.Millisecond)
 		}
+
 		prevDisposal = gif.DisposalNone
 		if i < len(g.Disposal) {
 			prevDisposal = g.Disposal[i]
 		}
+
 		prev = b
 	}
 
 	return ib, nil
+}
+
+func gifLoops(g *gif.GIF) int {
+	switch {
+	case g.LoopCount > 0: // Netscape repeats exclude the initial play.
+		return g.LoopCount + 1
+	case g.LoopCount < 0 && len(g.Image) > 1:
+		return 1
+	default:
+		return 0
+	}
 }
 
 func drawGIFFrame(canvas []uint32, w int, frame *image.Paletted, b image.Rectangle) {
@@ -184,8 +205,10 @@ func drawGIFFrame(canvas []uint32, w int, frame *image.Paletted, b image.Rectang
 			if c.A == 0 {
 				continue
 			}
+
 			src := premulPixel(c.R, c.G, c.B, c.A)
 			dst := &canvas[y*w+x]
+
 			*dst = codec.Over(*dst, src)
 		}
 	}
@@ -195,12 +218,15 @@ func premulPixel(r, g, b, a uint8) uint32 {
 	if a == 255 {
 		return 0xFF000000 | uint32(r)<<16 | uint32(g)<<8 | uint32(b)
 	}
+
 	if a == 0 {
 		return 0
 	}
+
 	pr := uint32(r)*uint32(a) + 128
 	pg := uint32(g)*uint32(a) + 128
 	pb := uint32(b)*uint32(a) + 128
+
 	pr = (pr + (pr >> 8)) >> 8
 	pg = (pg + (pg >> 8)) >> 8
 	pb = (pb + (pb >> 8)) >> 8

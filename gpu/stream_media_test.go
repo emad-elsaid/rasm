@@ -11,13 +11,16 @@ import (
 
 func TestRaster_StreamText(t *testing.T) {
 	const W, H = 80, 40
+
 	src := NewRaster(W, H)
 	dst := NewRaster(W, H)
 	ss := NewSoftwareBackend(dst)
+
 	ss.NoText = true
 	src.AttachSink(ss.Sink())
 
 	src.BeginFrame(W, H)
+
 	ok := src.DrawText(4, 20, "sink", 14, [4]float32{1, 1, 1, 1})
 	require.NoError(t, src.EndFrame())
 	src.DetachSink()
@@ -32,6 +35,7 @@ func TestRaster_StreamText(t *testing.T) {
 
 func TestRaster_StreamMesh(t *testing.T) {
 	var events []string
+
 	cur := [4]int{}
 	r := NewRaster(64, 64)
 	r.AttachSink(&FuncSink{
@@ -72,6 +76,7 @@ func TestRaster_StreamMesh(t *testing.T) {
 
 func TestRaster_StreamImage(t *testing.T) {
 	var tris int
+
 	r := NewRaster(32, 32)
 	r.AttachSink(&FuncSink{TrianglesFunc: func(co [][2]float32, col [][4]float32) { tris++ }})
 	r.BeginFrame(32, 32)

@@ -15,10 +15,15 @@ import (
 func TestInspector_PerformancePage(t *testing.T) {
 	ctx := coretest.Bind(column.New(column.Opt{}))
 	defer ctx.Free()
+
 	i := Attach(ctx)
+
 	defer i.Close()
+
 	panel := coretest.Bind(i.Panel)
+
 	defer panel.Free()
+
 	i.tabs.Select(3)
 
 	for _, s := range []Stats{
@@ -29,10 +34,13 @@ func TestInspector_PerformancePage(t *testing.T) {
 		i.Last = s
 		i.recordFrame()
 	}
+
 	i.Refresh()
+
 	dst := gpu.NewRaster(1040, 720)
 	_, drawErr := panel.Render(dst, 1040, 720, true)
 	require.NoError(t, drawErr)
+
 	p := &i.performance
 	rows := p.rows
 	first := func() string { return rows.Row(0).cell(0) }
@@ -44,6 +52,7 @@ func TestInspector_PerformancePage(t *testing.T) {
 			panel.Press(rows.X+40, rows.RowY(0)+6, 0)
 			panel.Release(rows.X+40, rows.RowY(0)+6, 0)
 		}
+
 		require.Nil(t, rows.Edit)
 
 		require.Equal(t, 2, rows.Selected())
@@ -70,6 +79,7 @@ func TestInspector_PerformancePage(t *testing.T) {
 		p.metric.SetValue(5)
 		require.Equal(t, 1, rows.Len())
 		require.Equal(t, "#2", first())
+
 		i.Last = Stats{Elapsed: time.Millisecond, Draws: 6}
 		i.recordFrame()
 		i.Refresh()

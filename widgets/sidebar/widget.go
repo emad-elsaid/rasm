@@ -27,11 +27,14 @@ func New(o Opt, children ...rasm.Widget) *Sidebar {
 	for _, p := range children {
 		w.Add(p)
 	}
+
 	if o.Current != 0 {
 		w.SetCurrent(o.Current)
 	}
+
 	if o.OnChange != nil {
 		cb := o.OnChange
+
 		rasm.On(w, rasm.Handlers{Change: func(source rasm.Widget) { cb(rasm.As[*Sidebar](source).Current) }})
 	}
 
@@ -72,9 +75,12 @@ func rotHash(s, family string, size float32, c [4]uint8) rotKey {
 	for i := range len(family) {
 		h = (h ^ uint64(family[i])) * 1099511628211
 	}
+
 	h = (h ^ uint64(size*64)) * 1099511628211
 	h = (h ^ uint64(rasm.TextMode())) * 1099511628211
+
 	rgb := uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
+
 	h = (h ^ uint64(rgb)) * 1099511628211
 
 	return rotKey{s, size, uint32(h&0xffffffff) ^ uint32(h>>32)}
@@ -84,9 +90,11 @@ func rotHash(s, family string, size float32, c [4]uint8) rotKey {
 func rotCachePut(key rotKey, e *rotEntry) {
 	rotCacheMu.Lock()
 	defer rotCacheMu.Unlock()
+
 	if len(rotCache) >= 64 {
 		rotCache = map[rotKey]*rotEntry{}
 	}
+
 	rotCache[key] = e
 }
 
@@ -95,15 +103,20 @@ func textRotated(rd *rasm.Renderer, bx, by float32, s string, color [4]uint8) {
 	size := rd.FontSize()
 	key := rotHash(s, rd.FontFamily(), size, color)
 	gen := gpu.TextGeneration()
+
 	rotCacheMu.Lock()
+
 	e := rotCache[key]
 	rotCacheMu.Unlock()
+
 	if e == nil || e.gen != gen {
 		run, _ := gpu.PrepareText(rd.FontFamily(), int(rasm.TextMode()&^gpu.TextLCD), size, s)
 		mask, mw, mh, ox, ascent, ok := run.Mask()
+
 		if !ok {
 			return
 		}
+
 		img := &gpu.Pixmap{
 			W: mh, H: mw, Format: gpu.PixmapARGB,
 			PX: make([]uint32, mh*mw),
@@ -113,13 +126,16 @@ func textRotated(rd *rasm.Renderer, bx, by float32, s string, color [4]uint8) {
 		for my := range mh {
 			for mx := range mw {
 				m := uint32(mask[my*mw+mx])
+
 				img.PX[mx*mh+(mh-1-my)] = m<<24 | ((rgb>>16)*m/255)<<16 |
 					(((rgb >> 8) & 0xFF) * m / 255 << 8) | ((rgb & 0xFF) * m / 255)
 			}
 		}
+
 		e = &rotEntry{gen: gen, img: img, ox: ox, ascent: ascent}
 		rotCachePut(key, e)
 	}
+
 	w, h := float32(e.img.W), float32(e.img.H)
 	x0 := rasm.FloorF(bx+0.5) + float32(e.ascent) - w
 	y0 := rasm.FloorF(by+0.5) - float32(e.ox)
@@ -131,6 +147,7 @@ func textRotated(rd *rasm.Renderer, bx, by float32, s string, color [4]uint8) {
 // sidebarCategories collects child categories in order.
 func sidebarCategories(n *Sidebar) []string {
 	var out []string
+
 	seen := make(map[string]bool)
 
 	for _, c := range n.Kids {
@@ -183,7 +200,9 @@ func (n *Sidebar) Measure(rd *rasm.Renderer) (int, int) {
 	for _, c := range n.Kids {
 		if inSidebarActive(c, active) {
 			cw, ch := rasm.Natural(c, rd)
+
 			w = max(w, cw)
+
 			h += ch + my
 		}
 	}
@@ -203,11 +222,14 @@ func (n *Sidebar) Arrange(rd *rasm.Renderer) {
 	for _, c := range n.Kids {
 		shown := inSidebarActive(c, active)
 		c.SetLayoutVisible(shown)
+
 		if !shown {
 			continue
 		}
+
 		_, ch := rasm.Natural(c, rd)
 		rasm.Arrange(c, x0, y, w, ch, rd)
+
 		y += ch + my
 	}
 }
@@ -218,6 +240,7 @@ func sidebarTabRects(rd *rasm.Renderer, n *Sidebar) ([]rasm.Rect, []string) {
 	if len(cats) < 2 {
 		return nil, nil
 	}
+
 	s := rd.Scale()
 	px := max(1, int(s+0.5))
 	padText := int(rasm.FloorF(6*s+0.5)) + 2*px
@@ -228,12 +251,14 @@ func sidebarTabRects(rd *rasm.Renderer, n *Sidebar) ([]rasm.Rect, []string) {
 	rects := make([]rasm.Rect, len(cats))
 	for i, cat := range cats {
 		tw := int(rasm.FloorF(rd.TextWidth(cat, false) + 0.5))
+
 		rects[i] = rasm.Rect{
 			Xmin: xmax - sidebarTabsW(rd, n),
 			Xmax: xmax - 3,
 			Ymin: y,
 			Ymax: y + tw + 2*padText,
 		}
+
 		y += tw + pad + 2*padText
 	}
 
@@ -275,6 +300,7 @@ func (n *Sidebar) Press(e *rasm.InputEvent) int {
 		rasm.Invalidate(n)
 		rasm.Emit(n, rasm.EvChange, nil, float64(i), 0)
 	}
+
 	if i >= 0 {
 		return 1
 	}
@@ -286,13 +312,16 @@ func (n *Sidebar) Press(e *rasm.InputEvent) int {
 func (n *Sidebar) Wheel(e *rasm.InputEvent) int {
 	cats := sidebarCategories(n)
 	count := len(cats)
+
 	if e.Mods&rasm.Ctrl == 0 || count < 2 {
 		return 0
 	}
+
 	d := 1
 	if e.Delta > 0 {
 		d = count - 1
 	}
+
 	n.Current = (n.Current + d) % count
 	rasm.Relayout(n)
 	rasm.Invalidate(n)
@@ -306,22 +335,28 @@ func (n *Sidebar) Draw(rd *rasm.Renderer) {
 	if !regionOverlaps(&n.Base) { // region overlap: no background over the main region
 		rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Theme.RegionBg)
 	}
+
 	rects, cats := sidebarTabRects(rd, n)
 	if len(rects) == 0 {
 		return
 	}
+
 	tw := sidebarTabsW(rd, n)
 	rd.Fill(float32(n.X+n.W-tw), float32(n.Y), float32(tw), float32(n.H), rd.Theme.TabsBg)
+
 	rad := rd.Theme.Tab.Roundness * float32(rd.Unit())
 	px := max(1, int(rd.Scale()+0.5))
 
 	for i, r := range rects {
 		active := i == rasm.ClampI(n.Current, 0, len(rects)-1)
 		style := rd.Theme.Tab
+
 		if active {
 			style.Inner, style.Outline, style.Text = style.InnerSel, style.OutlineSel, style.TextSel
 		}
+
 		style = rd.ItemState(i, style, rasm.Btoi(active)*rasm.STSelect)
+
 		fill, line := rasm.RGBA(style.Inner), rasm.RGBA(style.Outline)
 		x, y, w, h := r.Xmin, r.Ymin, r.W(), r.H()
 		rd.R.WidgetBase(&gpu.WidgetBase{
@@ -336,6 +371,7 @@ func (n *Sidebar) Draw(rd *rasm.Renderer) {
 		})
 		// disguise the outline on the panel side to join the tab to the panel
 		rd.FillF(float32(x), float32(y+px), float32(px), float32(h-2*px), fill)
+
 		vOfs := int(rasm.FloorF(float32(r.Xmax-r.Xmin)*0.5 + 0.5))
 		sizeOfs := int(rasm.FloorF(rd.FontSize()*0.35 + 0.5))
 		padText := int(rasm.FloorF(6*rd.Scale()+0.5)) + 2*px
@@ -359,6 +395,7 @@ func regionOverlaps(n *rasm.Base) bool {
 	if n.Parent == nil {
 		return false
 	}
+
 	a, ok := n.Parent.Widget.(interface{ RegionOverlaps(*rasm.Base) bool })
 
 	return ok && a.RegionOverlaps(n)

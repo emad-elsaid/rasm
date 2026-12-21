@@ -29,6 +29,7 @@ type primaryOffer struct {
 func (o *primaryOffer) Dispatch(opcode uint32, fd int, data []byte) {
 	if opcode == 0 { // offer(mime_type)
 		mime := wl.String(data[4:]) // the string is padded, the client trims
+
 		o.h.post(func() { o.h.primaryAcceptMime(o, mime) })
 	}
 }
@@ -65,17 +66,23 @@ func (d *primaryDevice) Dispatch(opcode uint32, fd int, data []byte) {
 		o := &primaryOffer{h: d.h}
 		o.SetContext(d.Context())
 		o.SetID(id)
+
 		if d.h.primaryOffers == nil {
 			d.h.primaryOffers = map[uint32]*primaryOffer{}
 		}
+
 		d.h.primaryOffers[id] = o
 		d.h.post(func() { d.h.primaryAttachOffer(o) })
+
 	case 1: // selection(offer)
 		id := wl.Uint32(data[0:])
+
 		var o *primaryOffer
+
 		if id != 0 {
 			o = d.h.primaryOffers[id]
 		}
+
 		d.h.post(func() { d.h.primarySelectOffer(o) })
 	}
 }
@@ -85,14 +92,17 @@ func (h *hostState) setupPrimary() {
 	if h.primaryManager == nil || h.seat == nil || h.primaryDevice != nil {
 		return
 	}
+
 	d := &primaryDevice{h: h}
 	d.SetContext(h.display.Context())
 	h.display.Context().Register(d)
+
 	if err := writeIDs(h.primaryManager, 1, d.ID(), h.seat.ID()); err != nil { // get_device
 		debugLog("primary selection: %v", err)
 
 		return
 	}
+
 	h.primaryDevice = d
 	if h.primaryOffers == nil {
 		h.primaryOffers = map[uint32]*primaryOffer{}
@@ -104,6 +114,7 @@ func (h *hostState) primaryAttachOffer(o *primaryOffer) {
 	if h.primaryPending != nil && h.primaryPending != o {
 		h.primaryPending.discard()
 	}
+
 	h.primaryPending = o
 	h.primaryMime = ""
 }
@@ -125,6 +136,7 @@ func (h *hostState) primarySelectOffer(o *primaryOffer) {
 	if h.primaryOffer != nil && h.primaryOffer != o {
 		h.primaryOffer.discard()
 	}
+
 	h.primaryOffer = o
 	if o == nil {
 		h.primaryPending = nil
@@ -135,9 +147,11 @@ func (h *hostState) primarySelectOffer(o *primaryOffer) {
 // primaryGet reads the current primary selection, or our own copy.
 func (h *hostState) primaryGet() (string, bool) {
 	h.clipMu.Lock()
+
 	own := h.primarySource != nil
 	text := h.primaryText
 	h.clipMu.Unlock()
+
 	if own {
 		return text, true
 	}
@@ -151,35 +165,44 @@ func (h *hostState) primarySet(text string) {
 	if h.primaryManager == nil || h.primaryDevice == nil {
 		return
 	}
+
 	h.clipMu.Lock()
+
 	h.primaryText = text
 	h.clipMu.Unlock()
+
 	src, err := h.primaryManager.CreateSource()
 	if err != nil {
 		return
 	}
+
 	src.SetSendHandler(h.primarySendHandler)
 	src.SetCancelledHandler(func(primary.PrimarySelectionSourceCancelledEvent) {
 		h.post(func() {
 			if h.primarySource == src {
 				h.primarySource = nil
 			}
+
 			_ = src.Destroy()
 		})
 	})
+
 	_ = writeArgs(src, "text/plain;charset=utf-8") // offer
 	_ = writeArgs(src, "UTF8_STRING")              // offer
 	_ = writeArgs(src, "text/plain")               // offer
 	_ = h.primaryDevice.SetSelection(src, h.lastSerial())
+
 	if h.primarySource != nil {
 		_ = h.primarySource.Destroy()
 	}
+
 	h.primarySource = src
 }
 
 // primarySendHandler answers a primary-selection send without blocking dispatch.
 func (h *hostState) primarySendHandler(e primary.PrimarySelectionSourceSendEvent) {
 	h.clipMu.Lock()
+
 	data := h.primaryText
 	h.clipMu.Unlock()
 	sendAsync(e.Fd, data)
@@ -192,14 +215,18 @@ func (h *hostState) primaryPaste(win *Window, x, y int) {
 	if win == nil {
 		return
 	}
+
 	ctx := win.ctx
 	f := ctx.Focus
+
 	if f == nil || !ctx.ImeTextFocus() {
 		return
 	}
+
 	if under := ctx.HitAt(x, y); under == nil || (under != f && !under.IsWithin(f)) {
 		return
 	}
+
 	if text, ok := h.primaryGet(); ok && text != "" {
 		ctx.Key(text, "", h.modsNow()&^rasm.Button1)
 	}

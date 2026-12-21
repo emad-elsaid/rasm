@@ -44,9 +44,11 @@ type performance struct {
 
 func (i *Inspector) performancePage() rasm.Widget {
 	p := &i.performance
+
 	p.changed = true
 	p.chart = &timeline{p: p}
 	rasm.InitBase(p.chart)
+
 	p.chart.Meta.Name = "frame timeline"
 	p.chart.Meta.Flags = rasm.ClsInteractive
 	p.chart.Meta.Cursor = rasm.CursorHand
@@ -66,6 +68,7 @@ func (i *Inspector) performancePage() rasm.Widget {
 			toggle.New("Pause recording", false, toggle.Opt{Fixed: true, OnChange: func(on bool) { p.paused = on }}),
 			action("Clear", func() {
 				p.recording = nil
+
 				i.updatePerformance()
 			}),
 			action("Copy CSV", i.copyFrames), p.summary),
@@ -94,6 +97,7 @@ func frameColumns() []table.Column[*frameSample] {
 			Compare: func(a, b *frameSample) int { return cmp.Compare(a.values()[j], b.values()[j]) },
 		}
 	}
+
 	columns[0].Align = rasm.AlignLeft
 
 	return columns
@@ -102,6 +106,7 @@ func frameColumns() []table.Column[*frameSample] {
 func (i *Inspector) frameFilters() rasm.Widget {
 	p := &i.performance
 	metrics := p.rows.Headers[1:]
+
 	p.metric = dropdown.New("Filter", metrics, metrics[0], dropdown.Opt{
 		OnChange: func(string) { i.updatePerformance() },
 	})
@@ -110,8 +115,10 @@ func (i *Inspector) frameFilters() rasm.Widget {
 		0,
 		number.Opt{Min: new(0.0), Precision: new(3), OnChange: func(float64) { i.updatePerformance() }},
 	)
+
 	slow := checkbox.New("Over budget only", false, checkbox.Opt{Fixed: true, OnChange: func(on bool) {
 		p.slowOnly = on
+
 		i.updatePerformance()
 	}})
 
@@ -119,16 +126,21 @@ func (i *Inspector) frameFilters() rasm.Widget {
 		p.metric.SetValueSilent(0)
 		p.minimum.SetValueSilent(0)
 		slow.SetValueSilent(0)
+
 		p.slowOnly = false
+
 		i.updatePerformance()
 	}))
 }
 
 func (i *Inspector) recordFrame() {
 	i.changed = true
+
 	s := i.Last
+
 	s.Regions = nil
 	i.sequence++
+
 	i.recording = appendBounded(i.recording, &frameSample{Stats: s, id: i.sequence}, 180)
 }
 
@@ -154,6 +166,7 @@ func (s *frameSample) cell(col int) string {
 
 		return title
 	}
+
 	v := s.values()[col]
 	if col <= 4 {
 		return strconv.FormatFloat(float64(v)/float64(time.Millisecond), 'f', 3, 64)
@@ -164,33 +177,47 @@ func (s *frameSample) cell(col int) string {
 
 func (i *Inspector) updatePerformance() {
 	p := &i.performance
+
 	p.changed = false
 	clear(p.samples)
+
 	p.samples = append(p.samples[:0], p.recording...)
 	p.chart.Invalidate()
+
 	col := int(p.metric.Value) + 1
 	minimum := p.minimum.Value
+
 	if col <= 4 {
 		minimum *= float64(time.Millisecond)
 	}
-	var total, peak time.Duration
-	var slow int
+
+	var (
+		total, peak time.Duration
+		slow        int
+	)
 
 	for _, s := range p.samples {
 		total += s.Elapsed
+
 		peak = max(peak, s.Elapsed)
+
 		if s.Elapsed > time.Second/60 {
 			slow++
 		}
+
 		s.visible = (!p.slowOnly || s.Elapsed > time.Second/60) && float64(s.values()[col]) >= minimum
 	}
+
 	p.rows.SetData(p.samples)
+
 	if p.selected != nil {
 		p.rows.Select(slices.Index(p.samples, p.selected))
+
 		if p.rows.Selected() < 0 {
 			p.selected = nil
 		}
 	}
+
 	avg := total / time.Duration(max(1, len(p.samples)))
 	setLabel(p.summary, fmt.Sprintf("%d/%d shown    All frames: avg %s    max %s    %d over budget",
 		p.rows.Len(), len(p.samples), avg.Round(time.Microsecond), peak.Round(time.Microsecond), slow))
@@ -198,6 +225,7 @@ func (i *Inspector) updatePerformance() {
 
 func (i *Inspector) copyFrames() {
 	var csv strings.Builder
+
 	csv.WriteString("frame,elapsed_ns,layout_ns,paint_ns,submit_ns,layouts,draws,pixels\n")
 
 	for j := range i.performance.rows.Len() {
@@ -215,6 +243,7 @@ func (i *Inspector) copyFrames() {
 			s.Pixels,
 		)
 	}
+
 	i.copyText(csv.String())
 }
 
@@ -230,6 +259,7 @@ func (t *timeline) Measure(rd *rasm.Renderer) (int, int) {
 func (t *timeline) Press(e *rasm.InputEvent) int {
 	p := t.p
 	j := e.Lx * max(40, len(p.samples)) / max(1, t.W)
+
 	if j >= 0 && j < len(p.samples) && p.samples[j].visible {
 		p.selected = p.samples[j]
 		p.rows.Select(j)
@@ -243,12 +273,14 @@ func (t *timeline) Press(e *rasm.InputEvent) int {
 func (t *timeline) Draw(rd *rasm.Renderer) {
 	rd.ClipPush(t.X, t.Y, t.W, t.H)
 	defer rd.ClipPop()
+
 	tint(rd, rasm.NodeRect(t), [4]float32{0.055, 0.075, 0.105, 1})
 
 	peak := time.Second / 50
 	for _, s := range t.p.samples {
 		peak = max(peak, s.Elapsed)
 	}
+
 	scale := float32(t.H) / float32(peak)
 
 	width := float32(t.W) / float32(max(40, len(t.p.samples)))
@@ -259,15 +291,20 @@ func (t *timeline) Draw(rd *rasm.Renderer) {
 		if selected == s {
 			rd.FillF(x, float32(t.Y), width, float32(t.H), [4]float32{1, 1, 1, 0.32})
 		}
+
 		bar := func(d time.Duration, c [4]float32) {
 			if d <= 0 {
 				return
 			}
+
 			h := float32(d) * scale
+
 			y -= h
+
 			if !s.visible {
 				c[3] = 0.22
 			}
+
 			rd.FillF(x, y, max(1, width-1), h, c)
 		}
 		bar(s.Layout, [4]float32{0.3, 0.7, 1, 1})
@@ -275,5 +312,6 @@ func (t *timeline) Draw(rd *rasm.Renderer) {
 		bar(s.Submit, [4]float32{1, 0.66, 0.25, 1})
 		bar(s.Elapsed-s.Layout-s.Paint-s.Submit, [4]float32{0.58, 0.65, 0.7, 1})
 	}
+
 	rd.FillF(float32(t.X), float32(t.Y+t.H)-float32(time.Second/60)*scale, float32(t.W), 1, [4]float32{1, 0.35, 0.3, 1})
 }

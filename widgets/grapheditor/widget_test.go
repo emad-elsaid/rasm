@@ -19,14 +19,17 @@ func point(x, y float64) grapheditor.Point {
 
 func mount(t *testing.T, opt grapheditor.Opt) (*grapheditor.GraphEditor, *rasm.Context) {
 	t.Helper()
+
 	w := grapheditor.New(opt)
 	w.SetView(point(0, -5), point(20, 5))
 	w.SetKeys([]grapheditor.Keyframe{
 		{Point: point(4, -2), Out: point(3, 1)},
 		{Point: point(16, 2), In: point(-3, -1)},
 	})
+
 	ctx := coretest.Bind(w)
 	t.Cleanup(ctx.Free)
+
 	_, drawErr := ctx.Render(gpu.NewRaster(600, 300), 600, 300, true)
 	require.NoError(t, drawErr)
 
@@ -52,13 +55,16 @@ func TestGraphEditor_Drag(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var changes []grapheditor.Keyframe
+
 			w, ctx := mount(t, grapheditor.Opt{Snap: point(1, 0.5), OnChange: func(i int, k grapheditor.Keyframe) {
 				require.Equal(t, tc.index, i)
+
 				changes = append(changes, k)
 			}})
 			before := w.Keys()
 			x, y := pixels(w, tc.from)
 			tx, ty := pixels(w, tc.to)
+
 			ctx.Press(x, y, 0)
 			ctx.Motion(tx, ty, 0)
 			ctx.Release(tx, ty, 0)
@@ -77,8 +83,10 @@ func TestGraphEditor_Drag(t *testing.T) {
 	t.Run("pull out a collapsed tangent", func(t *testing.T) {
 		w, ctx := mount(t, grapheditor.Opt{Snap: point(1, 1)})
 		w.SetKeys([]grapheditor.Keyframe{{Point: point(4, -2)}, {Point: point(16, 2)}})
+
 		x, y := pixels(w, point(4, -2))
 		tx, ty := pixels(w, point(7, 1))
+
 		ctx.Press(x, y, rasm.Ctrl)
 		ctx.Motion((x+tx)/2, (y+ty)/2, rasm.Ctrl)
 		ctx.Release(tx, ty, rasm.Ctrl)
@@ -96,9 +104,11 @@ func TestGraphEditor_Drag(t *testing.T) {
 			w, ctx := mount(t, grapheditor.Opt{Snap: point(0.1, 0)})
 			w.SetView(point(-1, -1), point(1, 1))
 			w.SetKeys([]grapheditor.Keyframe{{}, {Time: tc.sign * 0.6}})
+
 			drag := func(from, to float64) {
 				x, y := pixels(w, point(tc.sign*from, 0))
 				tx, ty := pixels(w, point(tc.sign*to, 0))
+
 				ctx.Press(x, y, 0)
 				ctx.Motion(tx, ty, 0)
 				ctx.Release(tx, ty, 0)
@@ -106,6 +116,7 @@ func TestGraphEditor_Drag(t *testing.T) {
 			drag(0.6, 0.3)
 			require.Equal(t, tc.sign*0.30000000000000004, w.Keys()[w.Selected()].Time)
 			drag(0, 0.3)
+
 			keys := w.Keys()
 
 			require.Less(t, keys[0].Time, keys[1].Time)
@@ -118,13 +129,16 @@ func TestGraphEditor_Drag(t *testing.T) {
 		if path {
 			name = "path crosses in time"
 		}
+
 		t.Run(name, func(t *testing.T) {
 			w, ctx := mount(t, grapheditor.Opt{Path: path, Snap: point(1, 1)})
 			x, y := pixels(w, point(4, -2))
 			tx, ty := pixels(w, point(18, -2))
+
 			ctx.Press(x, y, 0)
 			ctx.Motion(tx, ty, 0)
 			ctx.Release(tx, ty, 0)
+
 			s := w.Segment(0)
 			if path {
 				require.Equal(t, point(18, -2), s[0])
@@ -132,6 +146,7 @@ func TestGraphEditor_Drag(t *testing.T) {
 
 				return
 			}
+
 			require.Equal(t, 15.0, s[0].Time)
 			require.Less(t, s[0].Time, s[3].Time)
 			require.Equal(t, s[3].Time, s[1].Time)
@@ -144,7 +159,9 @@ func TestGraphEditor_Wheel(t *testing.T) {
 	w, ctx := mount(t, grapheditor.Opt{})
 	before := w.Keys()
 	p := w.At(180, 75)
+
 	ctx.Wheel(180, 75, 1, 0)
+
 	lo, hi := w.View()
 	require.InDelta(t, 16, hi.Time-lo.Time, 1e-8)
 	require.InDelta(t, 8, hi.Value-lo.Value, 1e-8)

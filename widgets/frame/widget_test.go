@@ -13,6 +13,7 @@ import (
 
 func geomNode(t *testing.T, manager, side, reqw, reqh int) *label.Label {
 	t.Helper()
+
 	n := label.New("", label.Opt{})
 	n.SetGeometry(rasm.Geom{Manager: manager, Side: max(0, side), Reqw: reqw, Reqh: reqh})
 
@@ -24,6 +25,7 @@ func TestFrame_Arrange(t *testing.T) {
 		rd := rasm.NewRenderer()
 		a := geomNode(t, rasm.GeomGrid, 0, 10, 10)
 		b := geomNode(t, rasm.GeomGrid, 0, 10, 10)
+
 		a.Geom.Column, a.Geom.Row = 63, 63
 		b.Geom.Column, b.Geom.Row = math.MaxInt, 64
 		b.Geom.Sticky = rasm.AnchorW | rasm.AnchorE | rasm.AnchorN | rasm.AnchorS
@@ -32,9 +34,11 @@ func TestFrame_Arrange(t *testing.T) {
 		f.SetGridWeight(1, 64, 0, 5)
 		f.SetGridWeight(1, math.MaxInt, 1, 20)
 		f.SetGridWeight(0, 64, 1, 15)
+
 		w, h := f.Measure(rd)
 		require.Equal(t, 35, w)
 		require.Equal(t, 25, h)
+
 		f.W, f.H = 100, 60
 		f.Arrange(rd)
 
@@ -42,18 +46,23 @@ func TestFrame_Arrange(t *testing.T) {
 
 		a.Geom.Columnspan = math.MaxInt
 		a.Geom.Sticky = rasm.AnchorW | rasm.AnchorE
+
 		f.Arrange(rd)
 		require.Equal(t, 100, a.W)
 	})
 
 	t.Run("FramePackMeasureAndArrange", func(t *testing.T) {
 		rd := rasm.NewRenderer()
+
 		rasm.SetScale(1)
 		rasm.MeasureReset()
+
 		a := geomNode(t, rasm.GeomPack, 0, 40, 10)
 		b := geomNode(t, rasm.GeomPack, 0, 100, 30)
+
 		a.Geom.Anchor = rasm.AnchorW
 		b.Geom.Anchor = rasm.AnchorW
+
 		f := New(a, b)
 
 		w, h := rasm.Natural(f, rd)
@@ -68,12 +77,15 @@ func TestFrame_Arrange(t *testing.T) {
 
 	t.Run("FramePlace", func(t *testing.T) {
 		rd := rasm.NewRenderer()
+
 		rasm.SetScale(1)
 		rasm.MeasureReset()
+
 		f := New()
 		c := label.New("", label.Opt{})
 		c.SetGeometry(rasm.Geom{Manager: rasm.GeomPlace, Relx: 0.5, Rely: 0.5, Anchor: rasm.AnchorN | rasm.AnchorW})
 		f.Add(c)
+
 		f.X, f.Y, f.W, f.H = 0, 0, 200, 100
 		f.Arrange(rd)
 
@@ -84,11 +96,15 @@ func TestFrame_Arrange(t *testing.T) {
 
 func TestFrameHeaderH(t *testing.T) {
 	rd := rasm.NewRenderer()
+
 	rasm.SetScale(1)
 	rasm.MeasureReset()
+
 	f := New()
+
 	f.Text = "F"
 	f.Padding = 5
+
 	c := label.New("", label.Opt{})
 	c.SetGeometry(rasm.Geom{Manager: rasm.GeomGrid, Reqw: 20, Reqh: 10})
 	f.Add(c)
@@ -109,16 +125,20 @@ func TestFrameHeaderH(t *testing.T) {
 
 func TestFrame_SetGridWeight(t *testing.T) {
 	rd := rasm.NewRenderer()
+
 	rasm.SetScale(1)
 	rasm.MeasureReset()
+
 	f := New()
 	a := geomNode(t, rasm.GeomGrid, -1, 10, 10)
 
 	b := geomNode(t, rasm.GeomGrid, -1, 10, 10)
+
 	a.Geom.Column = 0
 	b.Geom.Column = 1
 	a.Geom.Sticky = rasm.AnchorW | rasm.AnchorE
 	b.Geom.Sticky = rasm.AnchorW | rasm.AnchorE
+
 	f.Add(a)
 	f.Add(b)
 	f.SetGridWeight(1, 0, 1, 0)
@@ -129,6 +149,7 @@ func TestFrame_SetGridWeight(t *testing.T) {
 
 		return w
 	}())
+
 	f.X, f.Y, f.W, f.H = 0, 0, 200, 20
 	f.Arrange(rd)
 	require.Equal(t, rasm.R(0, 0, 100, 10), rasm.R(a.X, a.Y, a.W, a.H))
@@ -137,7 +158,9 @@ func TestFrame_SetGridWeight(t *testing.T) {
 
 func TestFrame_Hit(t *testing.T) {
 	f := New()
+
 	f.W, f.H = 100, 100
+
 	back := geomNode(t, rasm.GeomPlace, 0, 30, 30)
 
 	front := geomNode(t, rasm.GeomPlace, 0, 30, 30)
@@ -145,6 +168,7 @@ func TestFrame_Hit(t *testing.T) {
 		child.SetEvents(true)
 		f.Add(child)
 	}
+
 	f.Arrange(rasm.NewRenderer())
 	require.Same(t, front.BaseWidget(), f.Hit(5, 5))
 	front.SetGeometry(rasm.Geom{})
@@ -155,7 +179,9 @@ func TestFrame_Hit(t *testing.T) {
 
 func TestDistribute(t *testing.T) {
 	var w [6]float32
+
 	w[0], w[1], w[5] = 1, 1, 6 // column 5 doesn't exist
+
 	sizes := []int{0, 0}
 	distribute(sizes, w[:], 10)
 	require.Equal(t, []int{5, 5}, sizes)

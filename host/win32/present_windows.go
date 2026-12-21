@@ -88,13 +88,16 @@ func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) error {
 	if !w.active() || r == nil || w.minimized {
 		return nil
 	}
+
 	if w.backend != nil && r == w.raster {
 		return w.presentGPU()
 	}
+
 	dc, _, _ := getDC.Call(w.hwnd)
 	if dc == 0 {
 		return errors.New("win32: cannot acquire window device context")
 	}
+
 	defer func() { _, _, _ = releaseDC.Call(w.hwnd, dc) }()
 
 	return w.blit(dc, r)
@@ -109,27 +112,35 @@ func (w *Window) frameResult(accelerated bool, err error) {
 	if err == nil {
 		return
 	}
+
 	if w.thread.failLoop != nil && (!accelerated || w.backend != nil) {
 		w.thread.failLoop(err)
 
 		return
 	}
+
 	w.ctx.ReportRenderError(err)
 }
 
 func (w *Window) paint() error {
 	var ps paintStruct
+
 	dc, _, _ := beginPaint.Call(w.hwnd, uintptr(unsafe.Pointer(&ps)))
+
 	defer func() { _, _, _ = endPaint.Call(w.hwnd, uintptr(unsafe.Pointer(&ps))) }()
+
 	if dc == 0 {
 		return errors.New("win32: cannot begin paint")
 	}
+
 	if w.raster == nil || w.drawing || w.minimized {
 		return nil
 	}
+
 	if w.frames == 0 || w.raster.Width() != w.width || w.raster.Height() != w.height {
 		return w.RenderNow()
 	}
+
 	if w.backend == nil {
 		return w.blit(dc, w.raster)
 	}
@@ -143,6 +154,7 @@ func (w *Window) presentGPU() error {
 
 		return err
 	}
+
 	w.frames++
 
 	return nil
@@ -150,6 +162,7 @@ func (w *Window) presentGPU() error {
 
 func (w *Window) fallback() {
 	w.detachGPU()
+
 	w.ctx.FullDirty = true
 	w.Request()
 }
@@ -158,8 +171,10 @@ func (w *Window) detachGPU() {
 	if w.backend == nil {
 		return
 	}
+
 	w.raster.DetachSink()
 	w.backend.Close()
+
 	w.backend = nil
 }
 
@@ -168,6 +183,7 @@ func (w *Window) blit(dc uintptr, r *gpu.Raster) error {
 	if len(pixels) == 0 {
 		return nil
 	}
+
 	header := bitmapHeader{size: 40, width: int32(r.Width()), height: -int32(r.Height()), planes: 1, bits: 32}
 	lines, _, _ := stretch.Call(
 		dc,
@@ -184,9 +200,11 @@ func (w *Window) blit(dc uintptr, r *gpu.Raster) error {
 		0,
 		0xcc0020,
 	)
+
 	if int32(lines) < 0 {
 		return errors.New("win32: cannot copy frame to window")
 	}
+
 	if lines > 0 {
 		w.frames++
 	}
@@ -198,17 +216,24 @@ func (w *Window) render(full bool) error {
 	if !w.active() || w.drawing {
 		return nil
 	}
+
 	w.drawing = true
+
 	defer func() { w.drawing = false }()
+
 	w.pending.Store(false)
+
 	w.next = time.Now().Add(time.Second / 60)
 	if w.frame.Swap(false) && w.cb.OnFrame != nil {
 		w.cb.OnFrame(w.cb.Data, w)
 	}
+
 	if !w.IsOpen() {
 		return nil
 	}
+
 	full = full || w.raster.Width() != w.width || w.raster.Height() != w.height
+
 	n, err := w.ctx.Render(w.raster, w.width, w.height, full)
 	if err != nil {
 		if w.backend != nil {
@@ -217,6 +242,7 @@ func (w *Window) render(full bool) error {
 	} else if n != 0 || full {
 		err = w.Present(nil, w.raster)
 	}
+
 	if w.ctx.Animating() && !w.frame.Load() {
 		w.syncFrame.Store(true)
 		w.Request()

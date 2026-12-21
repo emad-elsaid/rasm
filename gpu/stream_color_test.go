@@ -36,8 +36,10 @@ func TestRaster_StreamGradient(t *testing.T) {
 				r.Gradient(3, 0, 2, 24, tc.tl, tc.tr, tc.br, tc.bl)
 				require.NoError(t, r.EndFrame())
 			}
+
 			if tc.linear {
 				require.EqualValues(t, 2, ss.Stats().Triangles)
+
 				_, _, worst := diffFrames(ref.Pixels(), dst.Pixels())
 				require.LessOrEqual(t, worst, 1)
 			} else {

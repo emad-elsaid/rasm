@@ -14,8 +14,10 @@ import (
 
 func render(t *testing.T, w *Richtext, width int) (*rasm.Context, *gpu.Raster) {
 	t.Helper()
+
 	ctx := rasm.NewContext(w)
 	t.Cleanup(ctx.Free)
+
 	r := gpu.NewRaster(width, 160)
 	_, drawErr := ctx.Render(r, width, 160, true)
 	require.NoError(t, drawErr)
@@ -67,6 +69,7 @@ func TestRichtext_Drag(t *testing.T) {
 		c := New([]Run{{Text: "End"}}, Opt{})
 		ctx := rasm.NewContext(column.New(column.Opt{}, a, b, c))
 		t.Cleanup(ctx.Free)
+
 		r := gpu.NewRaster(100, 120)
 		_, drawErr := ctx.Render(r, 100, 120, true)
 		require.NoError(t, drawErr)
@@ -86,6 +89,7 @@ func TestRichtext_Drag(t *testing.T) {
 		if reverse {
 			name = "Reverse"
 		}
+
 		t.Run(name, func(t *testing.T) {
 			w := New(
 				[]Run{
@@ -97,16 +101,20 @@ func TestRichtext_Drag(t *testing.T) {
 			)
 			ctx, r := render(t, w, 48)
 			require.Greater(t, w.HeightForWidth(ctx.RD, 48), w.HeightForWidth(ctx.RD, 240))
+
 			before := slices.Clone(r.Pixels())
 			a, b := 0, 150
+
 			if reverse {
 				a, b = b, a
 			}
+
 			ctx.Press(0, a, 0)
 			ctx.Motion(0, b, 0)
 			ctx.Release(0, b, 0)
 			ctx.Key("", "c", rasm.Ctrl)
 			require.Equal(t, "Title\n\none two three café", ctx.ClipboardGet())
+
 			_, drawErr := ctx.Render(r, 48, 160, false)
 			require.NoError(t, drawErr)
 			require.False(t, slices.Equal(before, r.Pixels()))
@@ -120,6 +128,7 @@ func TestRichtext_Press(t *testing.T) {
 	c := New([]Run{{Text: "third"}}, Opt{})
 	ctx := rasm.NewContext(column.New(column.Opt{}, a, b, c))
 	t.Cleanup(ctx.Free)
+
 	_, drawErr := ctx.Render(gpu.NewRaster(100, 120), 100, 120, true)
 	require.NoError(t, drawErr)
 
@@ -150,21 +159,25 @@ func TestRichtext_SelectedText(t *testing.T) {
 			c := New([]Run{{Text: "third"}}, Opt{})
 			ctx := rasm.NewContext(column.New(column.Opt{}, a, b, c))
 			t.Cleanup(ctx.Free)
+
 			r := gpu.NewRaster(100, 120)
 			_, drawErr := ctx.Render(r, 100, 120, true)
 			require.NoError(t, drawErr)
 
 			before := slices.Clone(r.Pixels())
+
 			ctx.Press(a.X, a.Y+3, 0)
 			ctx.Motion(c.X+60, c.Y+3, 0)
 			ctx.Release(c.X+60, c.Y+3, 0)
 			require.Equal(t, "first\nsecond\nthird", a.SelectedText())
+
 			_, drawErr = ctx.Render(r, 100, 120, false)
 			require.NoError(t, drawErr)
 
 			block := []*Richtext{a, b, c}[tc.index]
 			tc.toggle(&block.Base, false)
 			tc.toggle(&block.Base, true)
+
 			_, drawErr = ctx.Render(r, 100, 120, false)
 			require.NoError(t, drawErr)
 			require.Empty(t, c.SelectedText())
@@ -180,20 +193,24 @@ func TestRichtext_SelectedText(t *testing.T) {
 	b := New([]Run{{Text: "second"}}, Opt{})
 	ctx := rasm.NewContext(column.New(column.Opt{}, a, b))
 	t.Cleanup(ctx.Free)
+
 	r := gpu.NewRaster(100, 120)
 	_, drawErr := ctx.Render(r, 100, 120, true)
 	require.NoError(t, drawErr)
 
 	before := slices.Clone(r.Pixels())
+
 	ctx.Press(a.X, a.Y+3, 0)
 	ctx.Release(a.X, a.Y+3, 0)
 	ctx.Key("", "a", rasm.Ctrl)
+
 	_, drawErr = ctx.Render(r, 100, 120, false)
 	require.NoError(t, drawErr)
 	require.NotEmpty(t, b.SelectedText())
 
 	ctx.Press(90, 110, 0)
 	ctx.Release(90, 110, 0)
+
 	_, drawErr = ctx.Render(r, 100, 120, false)
 	require.NoError(t, drawErr)
 	require.Empty(t, b.SelectedText())
@@ -211,6 +228,7 @@ func TestRichtext_Release(t *testing.T) {
 	})
 	t.Run("Escape", func(t *testing.T) {
 		var opened bool
+
 		w := New([]Run{{Text: "link", Link: "/go"}}, Opt{OnLink: func(string) { opened = true }})
 		ctx, _ := render(t, w, 100)
 		ctx.Press(2, 5, 0)
@@ -220,6 +238,7 @@ func TestRichtext_Release(t *testing.T) {
 	})
 	t.Run("RepeatedTarget", func(t *testing.T) {
 		var opened bool
+
 		w := New(
 			[]Run{{Text: "one", Link: "/go"}, {Text: " "}, {Text: "two", Link: "/go"}},
 			Opt{OnLink: func(string) { opened = true }},
@@ -231,11 +250,14 @@ func TestRichtext_Release(t *testing.T) {
 		require.True(t, opened)
 
 		opened = false
+
 		ctx.Press(2, 5, 0)
 		ctx.Release(x, 5, 0)
 		require.False(t, opened)
 	})
+
 	var targets []string
+
 	w := New(
 		[]Run{{Text: "link", Link: "/go"}, {Text: " end"}},
 		Opt{OnLink: func(s string) { targets = append(targets, s) }},
@@ -262,8 +284,10 @@ func TestRichtext_SetRuns(t *testing.T) {
 	ctx.Release(2, 5, 0)
 	ctx.Key("", "a", rasm.Ctrl)
 	require.Equal(t, "one two three four", w.SelectedText())
+
 	runs := []Run{{Text: "New", Scale: 2, Bold: true}}
 	w.SetRuns(runs)
+
 	runs[0].Text = "changed"
 
 	_, drawErr := ctx.Render(r, 100, 160, true)
@@ -288,8 +312,10 @@ func TestRichtext_Draw(t *testing.T) {
 			w := New([]Run{{Text: "Plain "}, {Text: "sample"}}, Opt{})
 			ctx, r := render(t, w, 120)
 			before := slices.Clone(r.Pixels())
+
 			tc.style.Text = "sample"
 			w.SetRuns([]Run{{Text: "Plain "}, tc.style})
+
 			_, drawErr := ctx.Render(r, 120, 160, false)
 			require.NoError(t, drawErr)
 			require.False(t, slices.Equal(before, r.Pixels()))

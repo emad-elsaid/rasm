@@ -68,8 +68,11 @@ func buildApp() *app.App {
 					if title == "" {
 						return
 					}
+
 					addTask(title, strings.TrimSpace(draftDescription))
+
 					draftTitle, draftDescription = "", ""
+
 					titleInput.SetTextValue("")
 					descriptionInput.SetTextValue("")
 				},

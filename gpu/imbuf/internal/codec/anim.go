@@ -51,10 +51,12 @@ func BudgetOK(frames int, pixels int64, w, h int) bool {
 	if frames <= 0 || !imbuf.ValidDimensions(w, h) {
 		return false
 	}
+
 	canvas := int64(w) * int64(h)
 	if canvas <= 0 || pixels <= 0 || pixels > imbuf.ImBufMaxPixels {
 		return false
 	}
+
 	if frames > MaxFrames(w, h) {
 		return false
 	}
@@ -68,6 +70,7 @@ func NewAnimation(w, h, frames, loops int) (*imbuf.ImBuf, []uint32) {
 	if ib == nil {
 		return nil, nil
 	}
+
 	ib.Loops = loops
 
 	return ib, make([]uint32, w*h)
@@ -79,23 +82,29 @@ func Over(dst, src uint32) uint32 {
 	if sa == 255 {
 		return src
 	}
+
 	if src == 0 {
 		return dst
 	}
+
 	ia := 255 - sa
 	r := (src>>16)&0xFF + (((dst>>16)&0xFF)*ia+127)/255
 	g := (src>>8)&0xFF + (((dst>>8)&0xFF)*ia+127)/255
 	b := src&0xFF + ((dst&0xFF)*ia+127)/255
 	a := sa + (dst>>24)*ia/255
+
 	if r > 255 {
 		r = 255
 	}
+
 	if g > 255 {
 		g = 255
 	}
+
 	if b > 255 {
 		b = 255
 	}
+
 	if a > 255 {
 		a = 255
 	}

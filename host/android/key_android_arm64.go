@@ -9,9 +9,11 @@ func (w *Window) key(action, meta uint64) {
 	if meta&1 != 0 {
 		mods |= rasm.Shift
 	}
+
 	if meta&2 != 0 {
 		mods |= rasm.Alt
 	}
+
 	if meta&4096 != 0 {
 		mods |= rasm.Ctrl
 	}
@@ -29,6 +31,7 @@ func (w *Window) key(action, meta uint64) {
 		if (mods&rasm.Shift != 0) != (meta&0x100000 != 0) {
 			ch -= 'a' - 'A'
 		}
+
 		text, key = string(ch), string(ch)
 	case code >= 7 && code <= 16:
 		text = string("0123456789"[code-7])
@@ -45,5 +48,6 @@ func (w *Window) key(action, meta uint64) {
 	case 1:
 		w.ctx.KeyRelease(key, mods)
 	}
+
 	w.Request()
 }

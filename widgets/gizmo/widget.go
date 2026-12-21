@@ -32,6 +32,7 @@ type handle struct {
 func New(value Transform, o Opt) *Gizmo {
 	g := &Gizmo{mode: o.Mode, size: o.Size, snap: o.Snap}
 	rasm.InitBase(g)
+
 	g.HeightUnits = 10
 	o.Apply(g)
 	g.SetAxes(o.Axes)
@@ -96,6 +97,7 @@ func (g *Gizmo) SetAxes(axes [3]complex128) {
 	if axes == [3]complex128{} {
 		axes = [3]complex128{1, -1i}
 	}
+
 	g.axes = axes
 	g.active, g.hot = handle{}, handle{}
 	g.Invalidate()
@@ -130,13 +132,16 @@ func (g *Gizmo) Leave() int {
 func (g *Gizmo) Press(e *rasm.InputEvent) int {
 	g.start = point(e.X, e.Y)
 	g.active = g.pick(g.start)
+
 	if g.active.axis == 0 {
 		return 0
 	}
+
 	g.initial, g.pivot = g.value, g.center()
 	if g.mode == Rotate {
 		g.last, g.angle = g.phase(g.start-g.pivot), 0
 	}
+
 	g.Invalidate()
 
 	return 1
@@ -147,13 +152,16 @@ func (g *Gizmo) Drag(e *rasm.InputEvent) int {
 	if g.active.axis == 0 {
 		return 0
 	}
+
 	p := point(e.X, e.Y)
 	d := p - g.start
 	v := g.initial
 	step := g.snap
+
 	if rasm.EvShift(e) {
 		step = 0
 	}
+
 	i := g.active.axis - 1
 
 	switch g.mode {
@@ -163,12 +171,17 @@ func (g *Gizmo) Drag(e *rasm.InputEvent) int {
 		if cmplx.Abs(p-g.pivot) < 1 {
 			return 1
 		}
+
 		a := g.phase(p - g.pivot)
+
 		g.angle += math.Remainder(a-g.last, 2*math.Pi)
+
 		g.last = a
+
 		v.Rotation[i] += snapped(g.angle, step)
 	case Scale:
 		change := real(d/g.axes[i]) / g.radius()
+
 		v.Scale[i] = max(.001, v.Scale[i]+snapped(change, step))
 	case Bounds:
 		if i == 3 {
@@ -177,6 +190,7 @@ func (g *Gizmo) Drag(e *rasm.InputEvent) int {
 			g.resize(&v, d, step)
 		}
 	}
+
 	g.update(v)
 
 	return 1
@@ -187,6 +201,7 @@ func (g *Gizmo) Release(e *rasm.InputEvent) int {
 	if e.Dragged || e.Dx != 0 || e.Dy != 0 {
 		g.Drag(e)
 	}
+
 	g.active = handle{}
 
 	return g.PointerMove(e)
@@ -220,6 +235,7 @@ func snapped(v, step float64) float64 {
 func (g *Gizmo) move(v *Transform, d complex128, step float64) {
 	if g.active.axis <= 3 {
 		i := g.active.axis - 1
+
 		v.Translation[i] += snapped(real(d/g.axes[i]), step)
 
 		return
@@ -227,15 +243,18 @@ func (g *Gizmo) move(v *Transform, d complex128, step float64) {
 
 	// Minimum-length displacement Aᵀ(AAᵀ)⁻¹d stays in the view plane.
 	var xx, xy, yy float64
+
 	for _, a := range g.axes {
 		xx += real(a) * real(a)
 		xy += real(a) * imag(a)
 		yy += imag(a) * imag(a)
 	}
+
 	det := xx*yy - xy*xy
 	if det <= 1e-12*xx*yy {
 		return
 	}
+
 	x, y := (yy*real(d)-xy*imag(d))/det, (xx*imag(d)-xy*real(d))/det
 
 	for i, a := range g.axes {
@@ -249,7 +268,9 @@ func (g *Gizmo) resize(v *Transform, d complex128, step float64) {
 		if s == 0 {
 			continue
 		}
+
 		length := g.size[i] * v.Scale[i]
+
 		var delta float64
 
 		switch {
@@ -262,6 +283,7 @@ func (g *Gizmo) resize(v *Transform, d complex128, step float64) {
 		}
 
 		delta = max(.001*g.size[i]-length, snapped(delta, step))
+
 		v.Scale[i] += delta / g.size[i]
 		v.Translation[i] += s * delta / 2
 	}

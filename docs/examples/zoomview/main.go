@@ -29,6 +29,7 @@ func main() {
 
 		return
 	}
+
 	// #region zoomview
 	scene := image.New("summit.svg", image.Opt{FS: assets})
 	status := label.New("Alt: measure   Shift: box   Ctrl: lasso", label.Opt{})
@@ -61,9 +62,11 @@ func alternate() {
 			view.Clear()
 			view.SetView(0, 0, 3)
 		}
+
 		rasm.On(thumb, rasm.Handlers{Press: func(rasm.Widget, int, int, int, int) { open() }})
 		shelf.Add(column.New(column.Opt{}, thumb, button.New(name, button.Opt{OnClick: open})))
 	}
+
 	root := split.New(shelf, view, split.Opt{Factor: new(0.24)})
 	// #endregion zoomview-alternate
 	example.Show("zoomview", 660, 376, root)

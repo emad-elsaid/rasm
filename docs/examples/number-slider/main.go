@@ -14,6 +14,7 @@ func main() {
 
 		return
 	}
+
 	// #region number-slider
 	node := slider.New("Opacity", 0.72, slider.Opt{})
 	// #endregion number-slider

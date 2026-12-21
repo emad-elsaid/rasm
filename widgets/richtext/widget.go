@@ -55,6 +55,7 @@ func (w *Richtext) SetRuns(runs []Run) {
 	}
 
 	var text strings.Builder
+
 	for _, run := range runs {
 		text.WriteString(run.Text)
 	}
@@ -82,10 +83,12 @@ func (w *Richtext) DisplayText() string {
 // SelectedText joins selected adjacent rich text blocks with newlines.
 func (w *Richtext) SelectedText() string {
 	blocks, _ := w.blocks()
+
 	var parts []string
 
 	for _, b := range blocks {
 		b.discardBlurred()
+
 		if b.start >= 0 {
 			parts = append(parts, b.text[b.start:b.end])
 		}
@@ -105,6 +108,7 @@ func (w *Richtext) Measure(rd *rasm.Renderer) (int, int) {
 	if ctx := w.Ctx(); w.measured <= 0 && ctx != nil {
 		w.measured = ctx.WinW
 	}
+
 	p := w.wrap(rd, w.measured)
 
 	return p.width, p.height

@@ -17,6 +17,7 @@ func main() {
 
 		return
 	}
+
 	// #region node-editor
 	in := 0.5
 	value := graphnode.New("Value", graphnode.Opt{

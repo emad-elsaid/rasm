@@ -82,18 +82,21 @@ func (w *State) Measure(rd *rasm.Renderer) (int, int) {
 // Columns computes column boundaries, giving the first column extra width.
 func Columns(n, x0, w int) [17]int {
 	var xs [17]int
+
 	if n <= 1 {
 		xs[0] = x0
 		xs[1] = x0 + w
 
 		return xs
 	}
+
 	first := 0
 	if n == 2 {
 		first = w / 2
 	} else {
 		first = int(float32(w) * 0.4)
 	}
+
 	xs[0] = x0
 
 	xs[1] = x0 + first
@@ -129,6 +132,7 @@ func (w *State) Press(e *rasm.InputEvent) int {
 	if w.Edit != nil {
 		return 1
 	}
+
 	if w.HeaderHeight() != 0 && e.Y < w.Y+w.Top() { // Handle column headings separately.
 		ncols := min(16, len(w.Headers))
 		xs := Columns(ncols, w.X+Pad(w), w.W-2*Pad(w)-w.BarWidth())
@@ -136,14 +140,17 @@ func (w *State) Press(e *rasm.InputEvent) int {
 		for k := range ncols {
 			if e.X >= xs[k] && e.X < xs[k+1] {
 				rasm.Emit(w, rasm.EvClick, nil, float64(k), 0)
+
 				break
 			}
 		}
 
 		return 1
 	}
+
 	ops := w.model
 	i := w.RowAt(e.Y)
+
 	if i >= 0 && !ops.PressRow(i, e) {
 		w.clickSelect(i, e)
 	}
@@ -155,9 +162,11 @@ func (w *State) Press(e *rasm.InputEvent) int {
 func (w *State) Dbl(e *rasm.InputEvent) int {
 	ops := w.model
 	i := w.RowAt(e.Y)
+
 	if i < 0 || ops.PressRow(i, e) {
 		return 1
 	}
+
 	ops.SelectRow(i)
 	w.BeginRename(i)
 
@@ -168,16 +177,20 @@ func (w *State) Dbl(e *rasm.InputEvent) int {
 func (w *State) StepBy(dir int) {
 	ops := w.model
 	count := ops.Count()
+
 	if count == 0 {
 		return
 	}
+
 	i := ops.Selected()
 	ops.SelectRow(rasm.ClampI(i-dir, 0, count-1))
+
 	if w.SelectionMode() >= 2 { // extended / single: the keyboard moves the selection
 		ops.ResetMarks()
 		ops.Mark(ops.Selected(), true)
 		rasm.Emit(w, rasm.EvChange, nil, float64(ops.Selected()), 0)
 	}
+
 	w.ScrollIntoView()
 }
 
@@ -186,15 +199,18 @@ func (w *State) Wheel(e *rasm.InputEvent) int {
 	if rasm.EvShift(e) {
 		return 0
 	}
+
 	if rasm.EvCtrl(e) {
 		dir := -1
 		if e.Delta > 0 {
 			dir = 1
 		}
+
 		w.StepBy(dir)
 
 		return 1
 	}
+
 	ns := rasm.ClampI(w.Scroll-e.Delta, 0, w.maxScroll())
 	if ns != w.Scroll {
 		w.Scroll = ns
@@ -211,31 +227,38 @@ func (w *State) Key(e *rasm.InputEvent) int {
 	if w.Edit != nil {
 		return rasm.EditKey(w, e)
 	}
+
 	ops := w.model
+
 	if rasm.KeysymIs(e.Keysym, "Up") || rasm.KeysymIs(e.Keysym, "Down") {
 		dir := -1
 		if rasm.KeysymIs(e.Keysym, "Up") {
 			dir = 1
 		}
+
 		w.StepBy(dir)
 
 		return 1
 	}
+
 	if (rasm.KeysymIs(e.Keysym, "Home") || rasm.KeysymIs(e.Keysym, "End")) && ops.Count() != 0 {
 		row := ops.Count() - 1
 		if rasm.KeysymIs(e.Keysym, "Home") {
 			row = 0
 		}
+
 		ops.SelectRow(row)
 		w.ScrollIntoView()
 
 		return 1
 	}
+
 	if rasm.KeysymIs(e.Keysym, "F2") && ops.Selected() >= 0 {
 		w.BeginRename(ops.Selected())
 
 		return 1
 	}
+
 	if rasm.ValueKey(w, e) {
 		return 1
 	}
@@ -247,10 +270,13 @@ func (w *State) Key(e *rasm.InputEvent) int {
 func (w *State) FinishEdit(confirm bool) {
 	ops := w.model
 	renamed := false
+
 	if confirm && w.Edit != nil && w.Edit.Text != "" {
 		renamed = ops.Rename(w.RenameRow, w.Edit.Text)
 	}
+
 	ops.RenameEnd() // release the retained target before the event
+
 	if renamed {
 		rasm.Emit(w, rasm.EvRename, nil, float64(w.RenameRow), 0)
 	}
@@ -261,19 +287,27 @@ func (w *State) Draw(rd *rasm.Renderer) {
 	ops := w.model
 	r := rasm.NodeRect(w)
 	box := rd.Theme.Box
+
 	if w.Meta.A11yRole == rasm.RoleTree || w.Meta.A11yRole == rasm.RoleTable {
 		box.Inner = rd.Theme.FileBack
 	}
+
 	if !w.Enabled() {
 		box.Inner[3] /= 2
 	}
+
 	br := r
 	rd.WidgetBox(&box, br, w.Corners, nil)
+
 	p, rh, sb, count := Pad(w), w.RowHeight(), w.BarWidth(), ops.Count()
+
 	w.Scroll = rasm.ClampI(w.Scroll, 0, w.maxScroll())
+
 	sel := ops.Selected()
+
 	rd.ClipPush(w.X+1, w.Y+1, w.W-2, w.H-2)
 	w.drawHeaders(rd, w.X+p, w.W-2*p-sb)
+
 	if w.Meta.A11yRole == rasm.RoleTree || w.Meta.A11yRole == rasm.RoleTable {
 		w.drawTreeStripes(rd, rh)
 	}
@@ -283,25 +317,19 @@ func (w *State) Draw(rd *rasm.Renderer) {
 		if y >= w.Y+w.H {
 			break
 		}
+
 		row := rasm.R(w.X+p, y, w.W-2*p-sb, rh)
-		st := 0
-		if w.selectedRow(i, sel) {
-			st |= rasm.STSelect
-		}
-		if i == w.Hot && w.Hovered() {
-			st |= rasm.STHover
-		}
-		if !w.Enabled() {
-			st |= rasm.STDisabled
-		}
-		tc := rd.ListItem(i, row, st)
+
+		tc := rd.ListItem(i, row, w.rowState(i, sel))
 		if w.Edit != nil && i == w.RenameRow {
 			rd.TeDraw(w.Edit, &row, rd.Theme.ListItem.Text)
 		} else {
 			ops.DrawRow(rd, i, row, tc)
 		}
 	}
+
 	rd.ClipPop()
+
 	if sb != 0 { // thin scrollbar
 		top := w.Top()
 		trackH := w.H - p - top
@@ -325,9 +353,11 @@ func (w *State) CursorAt(x, y int) int {
 // SetNoScrollbar hides the scrollbar and reclaims its layout space.
 func (w *State) SetNoScrollbar(on bool) {
 	w.Stale()
+
 	if w.NoScrollbar == on {
 		return
 	}
+
 	w.NoScrollbar = on
 	w.Relayout()
 	w.Invalidate()
@@ -336,6 +366,7 @@ func (w *State) SetNoScrollbar(on bool) {
 // SetHeaders replaces the column headings and reserves a header row when nonempty.
 func (w *State) SetHeaders(headers []string) {
 	w.Stale()
+
 	w.Headers = append([]string(nil), headers...)
 	w.Relayout()
 	w.Invalidate()
@@ -353,6 +384,7 @@ func (w *State) SelectionMode() int {
 // SetSelMode updates the row selection policy without changing marks.
 func (w *State) SetSelMode(mode int) {
 	w.Stale()
+
 	w.SelMode = mode
 	w.Invalidate()
 }
@@ -361,6 +393,7 @@ func (w *State) SetSelMode(mode int) {
 func (w *State) A11yItem(i int, r *rasm.A11yNode) bool {
 	ops := w.model
 	row := w.Scroll + i
+
 	if i < 0 || i >= w.VisibleRows() || row < 0 || row >= ops.Count() {
 		return false
 	}
@@ -373,11 +406,14 @@ func (w *State) A11yItem(i int, r *rasm.A11yNode) bool {
 	default:
 		r.Role = rasm.RoleListBoxOption
 	}
+
 	r.Name = ops.Text(row)
 	r.Flags = rasm.A11ySelectable | rasm.A11yClickable
+
 	if w.selectedRow(row, ops.Selected()) {
 		r.Flags |= rasm.A11ySelected
 	}
+
 	r.X = float32(w.X)
 	r.Y = float32(w.RowY(row))
 	r.W = float32(w.W - w.BarWidth())
@@ -391,10 +427,12 @@ func (w *State) A11yDo(item, action int) int {
 	if item < 0 || item >= w.VisibleRows() || action != rasm.A11yClick {
 		return 0
 	}
+
 	row := w.Scroll + item
 	if row < 0 || row >= w.model.Count() {
 		return 0
 	}
+
 	w.clickSelect(row, &rasm.InputEvent{})
 
 	return 1
@@ -434,6 +472,7 @@ func (w *State) RowAt(y int) int {
 	if y < w.Y+w.Top() {
 		return -1
 	}
+
 	i := (y-w.Y-w.Top())/w.RowHeight() + w.Scroll
 	if i >= 0 && i < w.model.Count() {
 		return i
@@ -452,6 +491,7 @@ func (w *State) BarWidth() int {
 	if w.NoScrollbar {
 		return 0
 	}
+
 	if w.model.Count() > w.VisibleRows() {
 		return rasm.IRound(0.3 * float32(rasm.RendererOf(w).Unit()))
 	}
@@ -465,11 +505,13 @@ func (w *State) ScrollIntoView() {
 	if i < 0 {
 		return
 	}
+
 	if i < w.Scroll {
 		w.Scroll = i
 	} else if i >= w.Scroll+vis {
 		w.Scroll = i - vis + 1
 	}
+
 	w.Invalidate()
 }
 
@@ -478,7 +520,9 @@ func (w *State) BeginRename(row int) {
 	if w.NoRename {
 		return
 	}
+
 	ops := w.model
+
 	w.RenameRow = row
 	ops.RenameBegin(row)
 	rasm.BeginEdit(w, ops.Text(row), true)
@@ -493,6 +537,7 @@ func (w *State) drawHeaders(rd *rasm.Renderer, x0, width int) {
 	if hh == 0 {
 		return
 	}
+
 	if h, ok := w.model.(interface {
 		DrawHeader(*rasm.Renderer, rasm.Rect)
 	}); ok {
@@ -500,21 +545,42 @@ func (w *State) drawHeaders(rd *rasm.Renderer, x0, width int) {
 
 		return
 	}
+
 	ncols := min(16, len(w.Headers))
 	xs := Columns(ncols, x0, width)
 	line := rasm.RGBAAlpha(rd.Theme.Text, 0.12)
 	y := w.Y + Pad(w)
 	rd.FillF(float32(x0), float32(y+hh-1), float32(width), 1, line)
+
 	tc := rd.Theme.Text
+
 	tc[3] = 170
 
 	for k := range ncols {
 		r := rasm.R(xs[k], y, xs[k+1]-xs[k], hh)
 		rd.TextIn(r, w.Headers[k], tc, rasm.AlignLeft, false)
+
 		if k != 0 {
 			rd.FillF(float32(xs[k]), float32(y+3), 1, float32(hh-6), line)
 		}
 	}
+}
+
+func (w *State) rowState(row, sel int) int {
+	st := 0
+	if w.selectedRow(row, sel) {
+		st |= rasm.STSelect
+	}
+
+	if row == w.Hot && w.Hovered() {
+		st |= rasm.STHover
+	}
+
+	if !w.Enabled() {
+		st |= rasm.STDisabled
+	}
+
+	return st
 }
 
 func (w *State) selectedRow(row, sel int) bool {
@@ -529,6 +595,7 @@ func (w *State) selectedRow(row, sel int) bool {
 func (w *State) clickSelect(row int, e *rasm.InputEvent) {
 	ops := w.model
 	selMode := w.SelectionMode()
+
 	if selMode == 0 {
 		ops.SelectRow(row)
 
@@ -552,9 +619,11 @@ func (w *State) clickSelect(row int, e *rasm.InputEvent) {
 		ops.ResetMarks()
 		ops.Mark(row, true)
 	}
+
 	if !rasm.EvShift(e) {
 		ops.SelectRow(row) // the active row (Shift keeps the anchor)
 	}
+
 	w.Invalidate()
 	rasm.Emit(w, rasm.EvChange, nil, float64(row), 0)
 }

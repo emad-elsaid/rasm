@@ -18,6 +18,7 @@ func New(owner *rasm.Base, body *rasm.Base) *PopoverPanel {
 	p := &PopoverPanel{owner: owner, body: body}
 	rasm.InitBase(p)
 	p.place.Reset()
+
 	p.Kids = []*rasm.Base{body}
 	body.Parent = &p.Base
 
@@ -49,6 +50,7 @@ func (n *PopoverPanel) Measure(rd *rasm.Renderer) (int, int) {
 	if len(n.Kids) > 0 {
 		bw, bh = rasm.Natural(n.Kids[0], rd)
 	}
+
 	p := padding(n)
 
 	return max(bw, 10*rasm.RendererOf(n).Unit()) + 2*p, bh + 2*p

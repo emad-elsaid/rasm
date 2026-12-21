@@ -11,6 +11,7 @@ import (
 
 func TestCurveSegs(t *testing.T) {
 	const r = 8192
+
 	for _, tc := range []struct {
 		name  string
 		sweep float64
@@ -25,5 +26,6 @@ func TestCurveSegs(t *testing.T) {
 			require.LessOrEqual(t, r*(1-math.Cos(tc.sweep/(2*float64(tc.n)))), 1.0/1024)
 		})
 	}
+
 	require.LessOrEqual(t, circleSegs(math.MaxFloat32, 1)*3*24, 1<<20)
 }

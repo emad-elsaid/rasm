@@ -38,6 +38,7 @@ func TestNew(t *testing.T) {
 		root := column.New(column.Opt{Padding: 4}, id, path)
 		ctx := coretest.Bind(root)
 		ctx.Configure(420, 120)
+
 		raster := gpu.NewRaster(420, 120)
 		_, drawErr := ctx.Render(raster, 420, 120, true)
 		require.NoError(t, drawErr)
@@ -62,6 +63,7 @@ func TestNew(t *testing.T) {
 		root := column.New(column.Opt{Padding: 4}, ramp, curve, ball, hist)
 		ctx := coretest.Bind(root)
 		ctx.Configure(420, 760)
+
 		raster := gpu.NewRaster(420, 760)
 		_, drawErr := ctx.Render(raster, 420, 760, true)
 
@@ -99,6 +101,7 @@ func TestNew(t *testing.T) {
 		for _, slider := range picker.Sliders {
 			require.NotNil(t, slider)
 		}
+
 		require.NotNil(t, picker.AlphaSlider)
 		require.NotNil(t, picker.Hex)
 		require.NotNil(t, picker.Dropper)

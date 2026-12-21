@@ -29,6 +29,7 @@ func decodeVertices(t *testing.T, data []byte) []testVertex {
 
 			return math.Float32frombits(binary.LittleEndian.Uint32(data[off:]))
 		}
+
 		out[i] = testVertex{at(0), at(1), at(2), at(3), at(4), at(5), at(6), at(7)}
 	}
 
@@ -89,8 +90,10 @@ func TestBuilder_Sink(t *testing.T) {
 func TestBuilder_Begin(t *testing.T) {
 	t.Run("AlternatingThenSmall", func(t *testing.T) {
 		var b Builder
+
 		co := make([][2]float32, 3000)
 		col := make([][4]float32, len(co))
+
 		b.Begin(40, 20)
 		b.Triangles(co, col)
 
@@ -98,16 +101,19 @@ func TestBuilder_Begin(t *testing.T) {
 		for _, n := range []int{3, len(co), 0, 0, len(co), 3, 3, 3} {
 			b.Begin(40, 20)
 			b.Triangles(co[:n], col[:n])
+
 			if n != 0 {
 				require.Same(t, first, &b.Data()[0])
 			}
 		}
+
 		b.Begin(40, 20)
 		require.Less(t, cap(b.Data()), len(co)*VertexBytes)
 	})
 
 	b := &Builder{}
 	b.Begin(40, 20)
+
 	co, col := tri()
 	b.Triangles(co, col)
 	require.Len(t, b.Draws(), 1)
@@ -123,6 +129,7 @@ func TestBuilder_Triangles(t *testing.T) {
 	t.Run("TrianglesBatchAndPremultiply", func(t *testing.T) {
 		b := &Builder{}
 		b.Begin(32, 32)
+
 		co, col := tri()
 		b.Triangles(co, col)
 		b.Triangles(co, col)
@@ -140,8 +147,10 @@ func TestBuilder_Triangles(t *testing.T) {
 
 		// straight RGBA 0.5 alpha becomes premultiplied.
 		c := [4]float32{0.4, 0.2, 1, 0.5}
+
 		b.Begin(32, 32)
 		b.Triangles(co, [][4]float32{c, c, c})
+
 		v = decodeVertices(t, b.Data())
 		require.InDelta(t, 0.2, v[0].r, 1e-6)
 		require.InDelta(t, 0.1, v[0].g, 1e-6)
@@ -165,6 +174,7 @@ func TestBuilder_Scissor(t *testing.T) {
 	t.Run("ScissorSplitsDraws", func(t *testing.T) {
 		b := &Builder{}
 		b.Begin(100, 100)
+
 		co, col := tri()
 		b.Triangles(co, col)
 		b.Scissor(5, 6, 20, 10)
@@ -253,6 +263,7 @@ func TestTextureFits(t *testing.T) {
 func TestBuilder_Points(t *testing.T) {
 	t.Run("LargeDiscChordError", func(t *testing.T) {
 		const radius = 4096
+
 		n := pointSegs(radius)
 		require.LessOrEqual(t, radius*(1-math.Cos(math.Pi/float64(n))), 1.0/32)
 		require.LessOrEqual(t, pointSegs(math.MaxFloat32)*3*VertexBytes, 1<<20)
@@ -264,6 +275,7 @@ func TestBuilder_Points(t *testing.T) {
 
 		draws := b.Draws()
 		require.Len(t, draws, 1)
+
 		segs := pointSegs(2) // radius max(size/2, 0.5)
 		require.Equal(t, 12, segs)
 		require.Equal(t, segs*3, draws[0].Count)
@@ -282,12 +294,14 @@ func TestBuilder_Points(t *testing.T) {
 		b := &Builder{}
 		b.Begin(10, 10)
 		b.Points([][2]float32{{5, 5}}, [][4]float32{{1, 1, 1, 1}}, 0)
+
 		v := decodeVertices(t, b.Data())
 
 		maxR := 0.0
 		for _, p := range v {
 			maxR = math.Max(maxR, math.Hypot(float64(p.x-5), float64(p.y-5)))
 		}
+
 		require.InDelta(t, 0.5, maxR, 1e-6)
 	})
 }
@@ -295,6 +309,7 @@ func TestBuilder_Points(t *testing.T) {
 func TestBuilder_Clear(t *testing.T) {
 	b := &Builder{}
 	b.Begin(32, 32)
+
 	co, col := tri()
 
 	b.Clear(0, 0, 32, 32, [4]float32{})
@@ -314,6 +329,7 @@ func TestBuilder_TexturedQuad(t *testing.T) {
 	b.Begin(64, 64)
 	b.TexturedQuad([4]float32{4, 8, 20, 10}, [4]float32{0.5, 0.25, 1, 0.75},
 		[4]float32{1, 1, 1, 1}, 7)
+
 	draws := b.Draws()
 	require.Len(t, draws, 1)
 	require.Equal(t, 7, draws[0].Texture)
@@ -329,6 +345,7 @@ func TestBuilder_TexturedQuad(t *testing.T) {
 func TestBuilder_Draw(t *testing.T) {
 	b := &Builder{}
 	b.Begin(16, 16)
+
 	q := [4]float32{0, 0, 1, 1}
 
 	b.TexturedQuad(q, [4]float32{0, 0, 1, 1}, [4]float32{1, 1, 1, 1}, 0)
@@ -343,10 +360,13 @@ func TestBuilder_Draw(t *testing.T) {
 
 func TestImageUV(t *testing.T) {
 	require.Equal(t, [4]float32{0, 0, 1, 1}, ImageUV(100, 50, nil))
+
 	src := [4]float32{10, 5, 20, 10}
 	require.Equal(t, [4]float32{0.1, 0.1, 0.3, 0.3}, ImageUV(100, 50, &src))
+
 	over := [4]float32{90, 40, 30, 30}
 	require.Equal(t, [4]float32{0.9, 0.8, 1, 1}, ImageUV(100, 50, &over))
+
 	empty := [4]float32{10, 10, 0, 10}
 	require.Equal(t, [4]float32{0, 0, 1, 1}, ImageUV(100, 50, &empty))
 }
@@ -394,6 +414,7 @@ func TestBuilder_Mesh(t *testing.T) {
 	t.Run("BuilderMesh", func(t *testing.T) {
 		b := &Builder{}
 		b.Begin(32, 32)
+
 		v := []gpu.MeshVertex{
 			{X: 1, Y: 2, U: 0, V: 0, Col: 0xFF0000FF}, // red, AABBGGRR
 			{X: 9, Y: 2, U: 1, V: 0, Col: 0x8000FF00}, // green, half alpha
@@ -401,6 +422,7 @@ func TestBuilder_Mesh(t *testing.T) {
 			{X: 1, Y: 10, U: 0, V: 1, Col: 0xFFFFFFFF},
 		}
 		b.Mesh(v, []uint32{0, 1, 2, 0, 2, 3}, 0, 3, 4)
+
 		draws := b.Draws()
 		require.Len(t, draws, 1)
 		require.Equal(t, DrawTriangles, draws[0].Kind)
@@ -424,8 +446,11 @@ func TestBuilder_Mesh(t *testing.T) {
 
 	t.Run("MeshSkipsInvalidTriangles", func(t *testing.T) {
 		var b Builder
+
 		b.Begin(8, 8)
+
 		vtx := []gpu.MeshVertex{{X: 0, Y: 0}, {X: 4, Y: 0}, {X: 0, Y: 4}}
+
 		require.NotPanics(t, func() {
 			b.Mesh(vtx, []uint32{0, 1, math.MaxUint32, 0x80000000, 1, 2}, BlankTexture, 0, 0)
 		})
@@ -454,10 +479,12 @@ func TestImageSourceUV(t *testing.T) {
 		_, ok := ImageSourceUV(10, 10, &src)
 		require.False(t, ok, "%v draws nothing on the CPU", src)
 	}
+
 	// a negative origin clamps to the edge and keeps its size, as the CPU does
 	uv, ok = ImageSourceUV(10, 10, &[4]float32{-9, -9, 4, 4})
 	require.True(t, ok)
 	require.Equal(t, [4]float32{0, 0, 0.4, 0.4}, uv)
+
 	uv, ok = ImageSourceUV(10, 10, &[4]float32{5, 0, 5, 10})
 	require.True(t, ok)
 	require.Equal(t, [4]float32{0.5, 0, 1, 1}, uv)
@@ -468,6 +495,7 @@ func TestMeshIndex(t *testing.T) {
 		_, ok := meshIndex(v, 3)
 		require.False(t, ok, "%#x", v)
 	}
+
 	i, ok := meshIndex(2, 3)
 	require.True(t, ok)
 	require.Equal(t, 2, i)
@@ -475,6 +503,7 @@ func TestMeshIndex(t *testing.T) {
 
 func TestBuilder_SetFont(t *testing.T) {
 	var b Builder
+
 	all := gpu.FontBold | gpu.FontItalic | gpu.FontUnderline | gpu.FontHanJA
 	b.SetFont("Test", all)
 	require.Equal(t, all, b.FontFlags())

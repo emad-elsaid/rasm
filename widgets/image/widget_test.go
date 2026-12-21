@@ -25,6 +25,7 @@ var testRD = rasm.NewRenderer()
 func TestImage_Measure(t *testing.T) {
 	n := New("", Opt{})
 	n.SetImBuf(imbuf.FromRGBA(make([]byte, 4*3*4), 4, 3, 0))
+
 	w, h := n.Measure(testRD)
 	require.Equal(t, 4, w)
 	require.Equal(t, 3, h)
@@ -33,17 +34,21 @@ func TestImage_Measure(t *testing.T) {
 func TestImage_Draw(t *testing.T) {
 	rasm.ImageExit()
 	defer rasm.ImageExit()
+
 	rasm.SetImageBudget(1 << 20)
+
 	path := writeTestPNG(t, color.RGBA{B: 64, A: 255})
 	n := New("", Opt{})
 	require.NotNil(t, n)
 	n.SetImageSource(path, rasm.FitFill)
+
 	n.X, n.Y, n.W, n.H = 0, 0, 2, 2
 
 	r := gpu.NewRaster(2, 2)
 	testRD.BeginFrame(r, 2, 2)
 	testRD.ClipReset(2, 2)
 	n.Draw(testRD)
+
 	// the synchronous fallback decoded during the draw
 	px := r.Pixels()[0]
 	require.Equal(t, uint32(0xFF000040), px&0x00FFFFFF|0xFF000000)
@@ -52,6 +57,7 @@ func TestImage_Draw(t *testing.T) {
 
 func writeTestPNG(t *testing.T, c color.RGBA) string {
 	t.Helper()
+
 	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
 
 	for y := range 2 {
@@ -59,6 +65,7 @@ func writeTestPNG(t *testing.T, c color.RGBA) string {
 			img.SetRGBA(x, y, c)
 		}
 	}
+
 	path := filepath.Join(t.TempDir(), "pixel.png")
 	f, err := os.Create(path)
 	require.NoError(t, err)
@@ -79,6 +86,7 @@ func TestImage_SetHeldFrame(t *testing.T) {
 	require.Equal(t, rasm.FitFill, img.ImageFit)
 	require.Equal(t, 2, img.ImageFrame)
 	require.Equal(t, new(1), img.HeldFrame())
+
 	w, h, ok := img.ImageSize()
 
 	require.True(t, ok)
@@ -88,6 +96,7 @@ func TestImage_SetHeldFrame(t *testing.T) {
 	raster := gpu.NewRaster(160, 80)
 	_, drawErr := ctx.Render(raster, 160, 80, true)
 	require.NoError(t, drawErr)
+
 	px := raster.Pixels()[(img.Y+img.H/2)*raster.Width()+(img.X+img.W/2)]
 	require.Equal(t, uint32(0xff0000), px&0xffffff, "the image draws its decoded pixels")
 
@@ -121,6 +130,7 @@ func TestImage_SetSource(t *testing.T) {
 		blue := New("pixel.png", Opt{FS: files(color.RGBA{B: 255, A: 255})})
 		blue.SetSource("")
 		blue.SetSource("pixel.png")
+
 		root := column.New(column.Opt{})
 		ctx := coretest.Bind(root)
 		root.Add(red)
@@ -129,6 +139,7 @@ func TestImage_SetSource(t *testing.T) {
 		raster := gpu.NewRaster(160, 80)
 		_, drawErr := ctx.Render(raster, 160, 80, true)
 		require.NoError(t, drawErr)
+
 		pixel := func(n *Image) uint32 {
 			return raster.Pixels()[(n.Y+n.H/2)*raster.Width()+n.X+n.W/2] & 0xffffff
 		}
@@ -138,6 +149,7 @@ func TestImage_SetSource(t *testing.T) {
 
 	t.Run("NilImage", func(t *testing.T) {
 		var img *Image
+
 		img.SetSource("missing.png")
 		img.SetHeldFrame(new(1))
 		require.Nil(t, img.HeldFrame())

@@ -10,10 +10,13 @@ func taTextF(rd *rasm.Renderer, x, baseline float32, s string, c [4]float32) {
 	if s == "" || c[3] <= 0 {
 		return
 	}
+
 	rd.R.SetFont(rd.FontFamily(), int(rasm.TextMode()))
+
 	px := rasm.FloorF(x + 0.5)
 	py := rasm.FloorF(baseline + 0.5)
 	shadow := 0
+
 	if rd.TextShadow() {
 		shadow = rd.Shadow
 	}
@@ -32,6 +35,7 @@ func taTextF(rd *rasm.Renderer, x, baseline float32, s string, c [4]float32) {
 			}
 		}
 	}
+
 	rd.R.DrawText(px, py, s, rd.FontSize(), c)
 }
 
@@ -44,16 +48,19 @@ func taDrawLineSpans(rd *rasm.Renderer, t *textareaData, a, b int, x float32, li
 		s := &t.spans[i]
 		s0 := rasm.ClampI(max(s.Start, a), 0, t.len)
 		s1 := rasm.ClampI(min(s.End, b), 0, t.len)
+
 		if s.HasBg && s1 > s0 {
 			sx := x + rd.TextWidth(t.text[a:s0], false)
 			rd.FillF(sx, float32(line.Ymin), rd.TextWidth(t.text[s0:s1], false), float32(line.H()), s.Bg)
 		}
 	}
+
 	base := rd.TextBaseline(*line)
 
 	pos := a
 	for pos < b {
 		next := b
+
 		var col *[4]float32
 
 		for i := range t.spans {
@@ -62,20 +69,24 @@ func taDrawLineSpans(rd *rasm.Renderer, t *textareaData, a, b int, x float32, li
 				if s.HasFg {
 					col = &s.Fg
 				}
+
 				next = min(next, s.End)
 			} else if s.Start > pos {
 				next = min(next, s.Start)
 			}
 		}
+
 		if next <= pos { // a malformed span would stall the walk
 			next = b
 		}
+
 		sx := x + rd.TextWidth(t.text[a:pos], false)
 		if col != nil {
 			taTextF(rd, sx, base, t.text[pos:min(next, b)], *col)
 		} else {
 			rd.TextOut(sx, base, t.text[pos:min(next, b)], def, false)
 		}
+
 		pos = next
 	}
 }
@@ -99,6 +110,7 @@ func taDrawState(n *Textarea, focused bool) int {
 	} else if n.Hovered() {
 		st = rasm.STHover
 	}
+
 	if focused {
 		st = rasm.STSelect
 	}
@@ -108,8 +120,10 @@ func taDrawState(n *Textarea, focused bool) int {
 
 func (w *Textarea) selectionGeometry(rd *rasm.Renderer, selected bool) {
 	t := &w.textareaData
+
 	t.ime.CaretValid = false
 	t.ime.SetAnchor(rasm.Rect{})
+
 	if selected {
 		lh := taLineH(w)
 		y := w.Y + taIns(w, 0) + (taLineOf(t, t.anchor)-t.scroll)*lh
@@ -143,11 +157,14 @@ func (w *Textarea) Draw(rd *rasm.Renderer) {
 	top := w.Y + taIns(w, 0)
 	lh := taLineH(w)
 	rd.ClipPush(w.X+2, w.Y+2, w.W-4, w.H-4)
+
 	t.scroll = rasm.ClampI(t.scroll, 0, max(0, t.nlines-1))
+
 	a, b, sel := w.selection()
 
 	x0 := float32(w.X + taIns(w, 3))
 	w.selectionGeometry(rd, focused && sel)
+
 	caretLine := taLineOf(t, t.caret)
 
 	for line := t.scroll; line < t.nlines; line++ {
@@ -155,23 +172,28 @@ func (w *Textarea) Draw(rd *rasm.Renderer) {
 		if y > w.Y+w.H {
 			break
 		}
+
 		la, lb := t.lines[line], taLineEnd(t, line)
 		if sel && a < lb+1 && b > la { // selection on this line
 			s0 := max(a, la)
 			s1 := min(b, lb)
 			sx := x0 + rd.TextWidth(t.text[la:s0], false)
 			sw := rd.TextWidth(t.text[s0:s1], false)
+
 			if b > lb && taLineHardEnd(t, line) {
 				sw += rd.FontSize() * 0.4 // the newline
 			}
+
 			rd.Fill(sx, float32(y), sw, float32(lh), rd.Theme.Selection)
 		}
+
 		lr := rasm.R(w.X, y, w.W, lh)
 		if focused && len(t.ime.Text) > 0 && line == caretLine {
 			taDrawCaretLine(rd, w, la, lb, x0, &lr, colors.Text)
 		} else {
 			taDrawLineSpans(rd, t, la, lb, x0, &lr, colors.Text)
 		}
+
 		if focused && line == caretLine {
 			c := w.CaretRect()
 			rd.Fill(float32(c.Xmin), float32(y)+1, float32(c.W()),
@@ -180,5 +202,6 @@ func (w *Textarea) Draw(rd *rasm.Renderer) {
 			rasm.ImeSetCaret(&t.ime, c.Xmin, c.Ymin, c.W(), c.H())
 		}
 	}
+
 	rd.ClipPop()
 }

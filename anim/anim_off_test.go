@@ -21,6 +21,7 @@ func TestAvailable(t *testing.T) {
 
 	e, ok = EasePoints([][2]float32{{0, 0}, {1, 1}})
 	require.False(t, ok)
+
 	e, ok = EasePath("M0,0 C1,1 1,1 1,1")
 	require.False(t, ok)
 	require.False(t, EaseRegister("name", &e))
@@ -29,6 +30,7 @@ func TestAvailable(t *testing.T) {
 	require.Equal(t, Spring{}, s)
 	require.Equal(t, Spring{}, SpringBounce(1, time.Second))
 	require.Equal(t, Spring{}, SpringDuration(time.Second, 0, 0, 1))
+
 	pos, vel := s.Eval(1, 9, 500*time.Millisecond)
 	require.Equal(t, float32(9), pos)
 	require.Zero(t, vel)
@@ -37,6 +39,7 @@ func TestAvailable(t *testing.T) {
 
 	require.Zero(t, Prop("x"))
 	require.Empty(t, PropName(PropX))
+
 	_, unit, rel, ok := ParseValue("10px")
 	require.False(t, ok)
 	require.Equal(t, UnitNone, unit)
@@ -45,6 +48,7 @@ func TestAvailable(t *testing.T) {
 	require.Equal(t, MotionVars{}, DefaultMotionVars())
 	require.Zero(t, ClampRepeat(-1))
 	require.True(t, (&MotionVars{}).Normalize())
+
 	dur, ease := MotionDefaults(3, false)
 	require.Zero(t, dur)
 	require.Equal(t, Ease{}, ease)
@@ -55,6 +59,7 @@ func TestMotion_Call(t *testing.T) {
 	vars := &MotionVars{Cleanup: func() { freed = true }}
 	require.Nil(t, Tween(nil, nil, vars))
 	require.True(t, freed)
+
 	freed = false
 	vars = &MotionVars{Cleanup: func() { freed = true }}
 	require.Nil(t, Timeline(vars))
@@ -62,7 +67,9 @@ func TestMotion_Call(t *testing.T) {
 
 	require.Zero(t, (*Motion)(nil).Add(nil, ""))
 	require.Zero(t, (*Motion)(nil).Label("a", ""))
+
 	freed = false
+
 	require.Zero(t, (*Motion)(nil).Call(func(*Motion, int) {}, func() { freed = true }, ""))
 	require.True(t, freed)
 	require.Equal(t, time.Duration(-1), (*Motion)(nil).LabelTime("a"))
@@ -73,6 +80,7 @@ func TestMotion_Call(t *testing.T) {
 
 func TestMotion_Play(t *testing.T) {
 	var m Motion
+
 	m.Play()
 	m.Pause()
 	m.Resume()

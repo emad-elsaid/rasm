@@ -76,7 +76,9 @@ func SetAppID(id string) {
 	if id == "" {
 		return
 	}
+
 	shellMu.Lock()
+
 	shellState.appID = id
 	shellMu.Unlock()
 }
@@ -93,18 +95,22 @@ func AppID() string {
 func SetCallbacks(cb *Callbacks) {
 	shellMu.Lock()
 	defer shellMu.Unlock()
+
 	if cb == nil {
 		shellState.cb = Callbacks{}
 
 		return
 	}
+
 	shellState.cb = *cb
 }
 
 func shellEmit(tray *Tray, kind int, ref any, a, b float64) {
 	shellMu.Lock()
+
 	cb := shellState.cb
 	shellMu.Unlock()
+
 	if cb.Emit != nil {
 		cb.Emit(cb.Data, tray, kind, ref, a, b)
 	}
@@ -115,11 +121,14 @@ func NewTray(owner rasm.Host, icon, tooltip string) (*Tray, error) {
 	if owner == nil || !owner.CanSchedule() {
 		return nil, errors.New("tray requires a scheduling host")
 	}
+
 	t := &Tray{owner: owner, icon: icon, tooltip: tooltip}
+
 	driver, err := openTray(t)
 	if err != nil {
 		return nil, err
 	}
+
 	t.driver = driver
 
 	return t, nil
@@ -130,10 +139,14 @@ func (t *Tray) Close() {
 	if t == nil {
 		return
 	}
+
 	t.mu.Lock()
+
 	driver := t.driver
+
 	t.driver, t.menu, t.closed = nil, nil, true
 	t.mu.Unlock()
+
 	if driver != nil {
 		driver.close()
 	}
@@ -142,9 +155,11 @@ func (t *Tray) Close() {
 func (t *Tray) enqueue(fn func()) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+
 	if t.closed {
 		return
 	}
+
 	t.owner.After(0, func() {
 		if !t.isClosed() {
 			fn()
@@ -163,10 +178,12 @@ func (t *Tray) selectItem(item rasm.MenuItem) {
 	if item.Enabled == 0 || item.Text == "-" || len(item.Sub) != 0 {
 		return
 	}
+
 	t.enqueue(func() {
 		if item.Fn != nil {
 			item.Fn(item.Data)
 		}
+
 		if !t.isClosed() {
 			shellEmit(t, rasm.EvClick, item.Ref, 0, 0)
 		}
@@ -178,11 +195,14 @@ func TraySetIcon(t *Tray, icon string) bool {
 	if t == nil {
 		return false
 	}
+
 	t.mu.Lock()
 	defer t.mu.Unlock()
+
 	if t.driver == nil || !t.driver.updateIcon(icon) {
 		return false
 	}
+
 	t.icon = icon
 
 	return true
@@ -193,11 +213,14 @@ func TraySetTooltip(t *Tray, tooltip string) bool {
 	if t == nil {
 		return false
 	}
+
 	t.mu.Lock()
 	defer t.mu.Unlock()
+
 	if t.driver == nil || !t.driver.updateTooltip(tooltip) {
 		return false
 	}
+
 	t.tooltip = tooltip
 
 	return true
@@ -208,12 +231,15 @@ func TraySetMenu(t *Tray, items []rasm.MenuItem) bool {
 	if t == nil {
 		return false
 	}
+
 	t.mu.Lock()
 	defer t.mu.Unlock()
+
 	menu := rasm.MenuSpecCopy(items)
 	if t.driver == nil || !t.driver.updateMenu(menu) {
 		return false
 	}
+
 	t.menu = menu
 
 	return true
@@ -233,9 +259,11 @@ func WindowSetProgress(win rasm.HostWindow, state int, value float32) bool {
 	if win == nil || state < ProgressNone || state > ProgressError {
 		return false
 	}
+
 	if value != value { // Treat NaN as zero.
 		value = 0
 	}
+
 	value = rasm.ClampF(value, 0, 1)
 
 	return win.SetProgress(state, value)
@@ -244,10 +272,12 @@ func WindowSetProgress(win rasm.HostWindow, state int, value float32) bool {
 // SetRecentLimit sets the number of paths to retain; nonpositive values keep all paths.
 func SetRecentLimit(limit int) {
 	shellMu.Lock()
+
 	shellState.recentLimit = limit
 	if limit > 0 && len(shellState.recent) > limit {
 		shellState.recent = slices.Delete(shellState.recent, limit, len(shellState.recent))
 	}
+
 	shellMu.Unlock()
 }
 
@@ -256,7 +286,9 @@ func AddRecent(path string) int {
 	if path == "" {
 		return 0
 	}
+
 	remember(path)
+
 	if addRecentFile(path) {
 		return 1
 	}
@@ -271,9 +303,11 @@ func remember(path string) {
 	for i, p := range shellState.recent {
 		if p == path {
 			shellState.recent = append(shellState.recent[:i], shellState.recent[i+1:]...)
+
 			break
 		}
 	}
+
 	shellState.recent = slices.Insert(shellState.recent, 0, path)
 	if limit := shellState.recentLimit; limit > 0 && len(shellState.recent) > limit {
 		shellState.recent = slices.Delete(shellState.recent, limit, len(shellState.recent))
@@ -291,6 +325,7 @@ func RecentFiles() []string {
 // ClearRecentFiles empties the in-memory recent list.
 func ClearRecentFiles() {
 	shellMu.Lock()
+
 	shellState.recent = nil
 	shellMu.Unlock()
 }

@@ -19,11 +19,14 @@ type Histogram struct {
 func New(bins []float64, o Opt) *Histogram {
 	n := &Histogram{}
 	rasm.InitBase(n)
+
 	n.HeightUnits = 5
 	o.Apply(n)
+
 	if o.Height != nil {
 		n.SetHeight(float32(*o.Height))
 	}
+
 	SetHistogramBins(n, bins, o.Channels)
 
 	return n
@@ -48,12 +51,17 @@ func (n *Histogram) Destroy() {
 // Set replaces the sample bins for the given channel count.
 func Set(n *Histogram, bins []float32, count, channels int) {
 	h := &n.data
+
 	channels = max(1, min(channels, 3))
+
 	size := max(1, count*channels)
+
 	h.bins = make([]float32, size)
 	copy(h.bins, bins)
+
 	h.n = count
 	h.channels = channels
+
 	n.Invalidate()
 }
 
@@ -78,10 +86,12 @@ func (n *Histogram) Draw(rd *rasm.Renderer) {
 			rasm.FloorF(float32(n.Y)+float32(n.H)*float32(k)/4+0.5),
 			float32(n.W), 1, g)
 	}
+
 	if h.n >= 2 {
 		pts := make([][2]float32, h.n+2)
 		for ch := range h.channels {
 			var col [4]float32
+
 			if h.channels == 3 {
 				col = colorplot.Channels[ch+1]
 			} else {
@@ -91,12 +101,16 @@ func (n *Histogram) Draw(rd *rasm.Renderer) {
 			pts[0] = [2]float32{float32(n.X), float32(n.Y + n.H)}
 			for i := range h.n {
 				v := rasm.ClampF(h.bins[i*h.channels+ch], 0, 1)
+
 				pts[i+1][0] = float32(n.X) + float32(n.W)*float32(i)/float32(h.n-1)
 				pts[i+1][1] = float32(n.Y) + float32(n.H)*(1-v)
 			}
+
 			pts[h.n+1] = [2]float32{float32(n.X + n.W), float32(n.Y + n.H)}
+
 			fill := [4]float32{col[0], col[1], col[2], 0.35}
 			line := [4]float32{col[0], col[1], col[2], 0.9}
+
 			rd.R.Polygon(pts, fill)
 
 			for i := 1; i < h.n; i++ {
@@ -104,6 +118,7 @@ func (n *Histogram) Draw(rd *rasm.Renderer) {
 			}
 		}
 	}
+
 	rd.ClipPop()
 	rd.OutlineRect(&n.Base)
 }
@@ -113,11 +128,13 @@ func SetHistogramBins(n *Histogram, bins []float64, channels int) {
 	if n == nil {
 		return
 	}
+
 	channels = rasm.ClampI(channels, 1, 3)
 
 	f := make([]float32, len(bins))
 	for i, b := range bins {
 		f[i] = float32(b)
 	}
+
 	Set(n, f, len(f)/channels, channels)
 }

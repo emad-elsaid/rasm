@@ -25,8 +25,10 @@ func TestContext_Magnify(t *testing.T) {
 	r := drawRig(200, 150)
 	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
+
 	ctx.WinW, ctx.WinH = 200, 150
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 150
+
 	got := float32(0)
 	cls := &gestureTestClass{
 		Meta:   Metadata{Name: "gesture-node", Flags: ClsInteractive},
@@ -34,8 +36,10 @@ func TestContext_Magnify(t *testing.T) {
 	}
 
 	n := InitBase(cls)
+
 	n.X, n.Y, n.W, n.H = 10, 10, 100, 100
 	root.Add(n)
+
 	_ = r
 
 	require.Equal(t, 1, ctx.Magnify(20, 20, 0.25, Shift|Ctrl))
@@ -43,6 +47,7 @@ func TestContext_Magnify(t *testing.T) {
 
 	// a zero amount does nothing
 	got = 0
+
 	require.Zero(t, ctx.Rotate(20, 20, 0, 0))
 	require.Zero(t, got)
 }

@@ -93,8 +93,11 @@ func (v *Viewport) Draw(rd *rasm.Renderer) {
 	if v.W <= 0 || v.H <= 0 || !rd.ClipVisible(rect) {
 		return
 	}
+
 	rd.ClipPush(v.X, v.Y, v.W, v.H)
+
 	defer rd.ClipPop()
+
 	if err := v.composite(rd, rect); err != nil && v.opt.Fallback != nil {
 		v.opt.Fallback(rd, rect, err)
 	}
@@ -105,12 +108,15 @@ func (v *Viewport) Destroy() {
 	if v.target == nil {
 		return
 	}
+
 	target := v.target
 	v.unregister()
+
 	v.target, v.unregister = nil, nil
 	if v.opt.Close != nil {
 		v.opt.Close(target.Device())
 	}
+
 	target.Close()
 }
 
@@ -119,21 +125,26 @@ func (v *Viewport) composite(rd *rasm.Renderer, rect rasm.Rect) error {
 	if v.target != nil && v.target.Device() != d {
 		v.Destroy()
 	}
+
 	if d == nil || v.opt.Render == nil {
 		return gpu.ErrNoDevice
 	}
+
 	if v.target == nil {
 		target, err := d.NewTarget(v.W, v.H)
 		if err != nil {
 			return err
 		}
+
 		v.target, v.dirty = target, true
 		v.unregister = d.OnClose(v.Destroy)
 	}
+
 	resized, err := v.target.Resize(v.W, v.H)
 	if err != nil {
 		return err
 	}
+
 	if resized || v.dirty {
 		v.dirty = false
 		if err := v.target.Render(v.opt.Render); err != nil {

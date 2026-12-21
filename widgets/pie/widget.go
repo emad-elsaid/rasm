@@ -55,23 +55,28 @@ func New(ctx *rasm.Context, items []rasm.MenuItem, opt Opt) *Pie {
 		// The last slot opens the remaining entries under More.
 		level := make([]rasm.MenuItem, pieMaxItems)
 		copy(level, items[:pieMaxItems-1])
+
 		level[pieMaxItems-1] = rasm.MenuItem{
 			Text: "More", Icon: icons.Plus, Checked: -1, Enabled: 1,
 			Sub: items[pieMaxItems-1:],
 		}
 		items = level
 	}
+
 	w := &Pie{}
 	rasm.InitBase(w, &w.HoverIndex)
 	w.place.Reset()
+
 	w.items = rasm.MenuSpecCopy(items)
 	w.title = opt.Title
 	pieSetKeyaccels(w)
+
 	if opt.At != nil {
 		w.atX, w.atY = opt.At[0], opt.At[1]
 	} else {
 		w.atX, w.atY = ctx.PointerX, ctx.PointerY
 	}
+
 	w.initX, w.initY = ctx.PointerX, ctx.PointerY
 	// If a key opened the menu, releasing it picks the item.
 	w.key = ctx.KeyHeld
@@ -89,6 +94,7 @@ func OpenPie(ctx *rasm.Context, items []rasm.MenuItem, title string, atX, atY in
 	if atX > rasm.PlaceNone && atY > rasm.PlaceNone {
 		opt.At = &[2]int{atX, atY}
 	}
+
 	w := New(ctx, items, opt)
 	ctx.OpenPopup(w, ctx.Root, nil)
 	ctx.AnimBegin(w)
@@ -160,22 +166,28 @@ func pieItemRect(rd *rasm.Renderer, n *Pie, i int) rasm.Rect {
 	if i < 0 || i >= len(n.items) {
 		return rasm.Rect{}
 	}
+
 	it := &n.items[i]
 	uu := float32(rasm.RendererOf(n).Unit())
 	w := rd.TextWidth(it.Text, false) + 2*float32(rasm.RendererOf(n).Pad())
+
 	if it.Icon != nil {
 		w += float32(rasm.RendererOf(n).IconSize()) + 0.3*uu
 	}
+
 	w = max(w, 3*uu) + 1.5*uu
+
 	h := 1.5 * uu
 
 	vec := pieRdirVec(gPieRdir[i])
 	fx := float32(-0.5)
+
 	if vec[0] > 0.01 {
 		fx = 0
 	} else if vec[0] < -0.01 {
 		fx = -1
 	}
+
 	fy := float32(-0.5)
 	if vec[1] > 0.99 {
 		fy = 0
@@ -196,35 +208,47 @@ func pieIsectSeg(pd *Pie, i, mask int) bool {
 	if !pd.dirValid {
 		return false
 	}
-	const angle4thCos = float32(0.70710678)
-	const angle8thCos = float32(0.9238795)
-	const eps = float32(1e-4)
+
+	const (
+		angle4thCos = float32(0.70710678)
+		angle8thCos = float32(0.9238795)
+		eps         = float32(1e-4)
+	)
+
 	rd := gPieRdir[i]
 	bd := pieRdirVec(rd)
 	c := bd[0]*pd.dir[0] + bd[1]*pd.dir[1]
+
 	if c < angle4thCos-eps {
 		return false
 	}
+
 	if c > angle8thCos+eps {
 		return true
 	}
+
 	// A negative signed angle selects counterclockwise neighbors.
 	perp := bd[1]*pd.dir[0] - bd[0]*pd.dir[1]
 	prev := float32(math.Atan2(float64(perp), float64(c))) < 0
 	adj8 := (rd + 1) % 8
+
 	if prev {
 		adj8 = (rd + 7) % 8
 	}
+
 	adj4 := (adj8 + 1) % 8
 	if prev {
 		adj4 = (adj8 + 7) % 8
 	}
+
 	adj := adj4
 	if mask&(1<<uint(adj8)) != 0 {
 		adj = adj8
 	}
+
 	ad := pieRdirVec(adj)
 	ca := ad[0]*pd.dir[0] + ad[1]*pd.dir[1]
+
 	if c == ca {
 		return rd > adj
 	}
@@ -238,7 +262,9 @@ func pieDirHot(n *Pie, x, y int) int {
 	dx := float32(x) - n.cx
 	dy := n.cy - float32(y) // y-up
 	length := float32(math.Hypot(float64(dx), float64(dy)))
+
 	n.dirValid = length >= pieThreshold(n)
+
 	if length > 0 {
 		n.dir[0] = dx / length
 		n.dir[1] = dy / length
@@ -264,13 +290,16 @@ func (n *Pie) Arrange(rd *rasm.Renderer) {
 	uu := float32(rasm.RendererOf(n).Unit())
 	mx, my := r+6*uu, r+2.5*uu
 	ax := float32(n.W) * 0.5
+
 	if n.atX > rasm.PlaceNone {
 		ax = float32(n.atX)
 	}
+
 	ay := float32(n.H) * 0.5
 	if n.atY > rasm.PlaceNone {
 		ay = float32(n.atY)
 	}
+
 	n.cx = max(mx, min(float32(n.W)-mx, ax))
 	n.cy = max(my, min(float32(n.H)-my, ay))
 }
@@ -285,24 +314,29 @@ func piePick(n *Pie, i int) {
 	if ctx == nil {
 		return
 	}
+
 	if i < 0 || i >= len(n.items) || n.items[i].Enabled == 0 {
 		ctx.ClosePopups()
 
 		return
 	}
+
 	if len(n.items[i].Sub) > 0 {
 		// the sub-pie opens at the pointer, titled by its item
 		sub := rasm.MenuSpecCopy(n.items[i].Sub)
 		title := n.items[i].Text
+
 		ctx.ClosePopups()
 		OpenPie(ctx, sub, title, rasm.PlaceNone, rasm.PlaceNone)
 		rasm.MenuSpecFree(sub)
 
 		return
 	}
+
 	fn := n.items[i].Fn
 	data, _ := menu.ItemPayload(n.items[i])
 	ref := n.items[i].Ref
+
 	ctx.ClosePopups()
 
 	switch {
@@ -317,9 +351,11 @@ func piePick(n *Pie, i int) {
 func (n *Pie) PointerMove(e *rasm.InputEvent) int {
 	ix := float32(e.X - n.initX)
 	iy := float32(e.Y - n.initY)
+
 	if !n.clickStyle && ix*ix+iy*iy > pieClickThresholdSq {
 		n.dragStyle = true
 	}
+
 	wasValid := n.dirValid
 	hot := pieDirHot(n, e.X, e.Y)
 	// the center sector tracks the pointer direction
@@ -341,9 +377,11 @@ func pieDrawDisk(rd *rasm.Renderer, cx, cy, start, angle, rIn, rOut float32, c [
 	for i := 0; i <= subd; i++ {
 		a := float64(start + angle*float32(i)/subd)
 		ca, sa := float32(math.Cos(a)), float32(math.Sin(a))
+
 		pts[i] = [2]float32{cx + rOut*ca, cy - rOut*sa}
 		pts[2*subd+1-i] = [2]float32{cx + rIn*ca, cy - rIn*sa}
 	}
+
 	rd.R.Polygon(pts, c)
 }
 
@@ -359,6 +397,7 @@ func (n *Pie) Key(e *rasm.InputEvent) int {
 	if !n.clickStyle && rasm.KeysymIs(e.Keysym, n.key) {
 		return 1 // auto-repeat of the held pie key
 	}
+
 	// Number keys follow the numeric keypad's directions.
 	numRdir := [10]int{-1, 5, 4, 3, 6, -1, 2, 7, 0, 1}
 	if len(e.Text) == 1 && e.Text[0] >= '1' && e.Text[0] <= '9' {
@@ -373,6 +412,7 @@ func (n *Pie) Key(e *rasm.InputEvent) int {
 
 		return 1
 	}
+
 	// Letters activate matching items with no modifier other than optional Alt.
 	if e.Mods&(rasm.Shift|rasm.Ctrl) == 0 {
 		ch, size := utf8.DecodeRuneInString(e.Text)
@@ -389,6 +429,7 @@ func (n *Pie) Key(e *rasm.InputEvent) int {
 			return 1
 		}
 	}
+
 	if rasm.KeysymIs(e.Keysym, "Return") || rasm.KeysymIs(e.Keysym, "KP_Enter") {
 		piePick(n, n.Hot)
 
@@ -403,11 +444,13 @@ func (n *Pie) KeyUp(e *rasm.InputEvent) int {
 	if n.clickStyle || !rasm.KeysymIs(e.Keysym, n.key) {
 		return 0
 	}
+
 	if n.Ctx().Now()-n.opened < pieTapTimeout && !n.dragStyle {
 		n.clickStyle = true
 
 		return 1
 	}
+
 	piePick(n, pieDirHot(n, e.X, e.Y))
 
 	return 1
@@ -436,10 +479,13 @@ func pieUnusedLetter(text string, used map[rune]struct{}, initialsOnly bool) run
 	inWord := false
 	for _, c := range text {
 		initial := !inWord
+
 		inWord = unicode.IsLetter(c)
+
 		if !inWord || (initialsOnly && !initial) {
 			continue
 		}
+
 		c = unicode.ToLower(c)
 		if _, exists := used[c]; !exists {
 			return c
@@ -474,28 +520,37 @@ func (n *Pie) Draw(rd *rasm.Renderer) {
 
 func pieDrawCenter(rd *rasm.Renderer, n *Pie, uu float32) {
 	var c [4]float32
+
 	// Highlight the pointer's sector inside the ring.
 	rIn, rOut := pieThreshold(n), (12+7)*rasm.RendererOf(n).Scale()
+
 	c = rasm.RGBA(rd.Theme.PieMenu.Inner)
 	pieDrawDisk(rd, n.cx, n.cy, 0, 2*float32(math.Pi), rIn, rOut, c)
+
 	if n.dirValid {
 		mask := 0
 		for i := range n.items {
 			mask |= 1 << uint(gPieRdir[i])
 		}
+
 		hasAligned := mask&0x55 != 0
 		hasDiagonal := mask&0xAA != 0
 		rng := float32(math.Pi) / 2
+
 		if hasAligned && hasDiagonal {
 			rng = float32(math.Pi) / 4
 		}
+
 		angle := float32(math.Atan2(float64(n.dir[1]), float64(n.dir[0])))
+
 		c = rasm.RGBA(rd.Theme.PieMenu.InnerSel)
 		pieDrawDisk(rd, n.cx, n.cy, angle-rng/2, rng, rIn, rOut, c)
 	}
+
 	c = rasm.RGBA(rd.Theme.PieMenu.Outline)
 	rd.R.Ellipse(n.cx, n.cy, rIn, rIn, 1, c)
 	rd.R.Ellipse(n.cx, n.cy, rOut, rOut, 1, c)
+
 	if n.title != "" {
 		// Leave nine scaled pixels between the title and the selection threshold.
 		tw := rd.TextWidth(n.title, false) + 2*float32(rasm.RendererOf(n).Pad())
@@ -510,17 +565,21 @@ func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 		r := pieItemRect(rd, n, i)
 		it := &n.items[i]
 		st := 0
+
 		if i == n.Hot {
 			st |= rasm.STHover
 		}
+
 		if it.Enabled == 0 {
 			st |= rasm.STDisabled
 		}
+
 		w := rd.Theme.PieMenu
 		if st&rasm.STHover != 0 {
 			copy(w.Text[:3], w.TextSel[:3])
 			copy(w.Inner[:], w.Item[:])
 		}
+
 		if n.Anim < 1 { // Fade items during animation.
 			w.Inner[3] = uint8(float32(w.Inner[3]) * n.Anim)
 			w.InnerSel[3] = uint8(float32(w.InnerSel[3]) * n.Anim)
@@ -531,24 +590,32 @@ func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 		} else {
 			rd.ShadowRect(r, rasm.WidgetRadius(&w))
 		}
+
 		wr := r
 		rd.WidgetBut(&w, wr, 0, rasm.CnrAll)
+
 		start, end := pieAccelRange(it.Text, n.accel[i])
 		rd.TextUnderlineRange(start, end)
+
 		if it.Icon != nil && it.Text != "" {
 			is := float32(rasm.RendererOf(n).IconSize())
 			x0 := float32(r.Xmin) + 0.3*uu
 			alpha := float32(1)
+
 			if it.Enabled == 0 {
 				alpha = 0.5
 			}
+
 			rd.Icon(it.Icon, x0+4*rasm.RendererOf(n).Scale()+is*0.5, float32(r.Ymin)+float32(r.H())*0.5, nil, alpha, 0)
+
 			tr := r
+
 			tr.Xmin = int(x0 + is + 2*rasm.RendererOf(n).Scale())
 			rd.TextIn(tr, it.Text, w.Text, rasm.AlignCenter, false)
 		} else {
 			rd.TextIcon(r, it.Text, it.Icon, w.Text, rasm.AlignCenter, it.Enabled != 0)
 		}
+
 		rd.TextUnderline(-1)
 	}
 }

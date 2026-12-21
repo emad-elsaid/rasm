@@ -28,10 +28,12 @@ func graphNodeColor(o Opt) [4]float32 {
 	if o.Color != nil {
 		return [4]float32(*o.Color)
 	}
+
 	hex, ok := nodeClassColors[o.Kind]
 	if !ok {
 		hex = "#4f4f4f"
 	}
+
 	c, ok := rasm.ParseHex(hex, 1)
 	if !ok {
 		return [4]float32{0.31, 0.31, 0.31, 1}
@@ -49,6 +51,7 @@ func graphNodeItems(o Opt) []string {
 
 	for _, s := range o.Inputs {
 		value := ""
+
 		if s.Value != nil {
 			if s.Type == "int" {
 				value = strconv.Itoa(int(*s.Value))
@@ -56,6 +59,7 @@ func graphNodeItems(o Opt) []string {
 				value = fmt.Sprintf("%.3f", *s.Value)
 			}
 		}
+
 		items = append(items, "i|"+s.Name+"|"+s.Type+"|"+value)
 	}
 
@@ -76,10 +80,12 @@ func encodedSocketCount(n *GraphNode, input bool) int {
 	if n == nil {
 		return 0
 	}
+
 	prefix := "o|"
 	if input {
 		prefix = "i|"
 	}
+
 	count := 0
 
 	for _, s := range n.Items {
@@ -96,6 +102,7 @@ func InputValue(n *GraphNode, index int) any {
 	if n == nil {
 		return nil
 	}
+
 	k := 0
 
 	for _, s := range n.Items {
@@ -103,19 +110,23 @@ func InputValue(n *GraphNode, index int) any {
 		if len(p) == 0 || p[0] != "i" {
 			continue
 		}
+
 		if k == index {
 			if len(p) < 4 || p[3] == "" {
 				return nil
 			}
+
 			if p[2] == "int" {
 				v, _ := strconv.Atoi(p[3])
 
 				return v
 			}
+
 			v, _ := strconv.ParseFloat(p[3], 64)
 
 			return v
 		}
+
 		k++
 	}
 

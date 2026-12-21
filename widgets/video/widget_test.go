@@ -48,8 +48,11 @@ func writeCachePNG(t *testing.T, w, h int) string {
 			img.SetNRGBA(x, y, color.NRGBA{R: uint8(16 * x), G: uint8(16 * y), B: 64, A: 255})
 		}
 	}
+
 	var buf bytes.Buffer
+
 	require.NoError(t, png.Encode(&buf, img))
+
 	path := filepath.Join(t.TempDir(), "cache.png")
 	require.NoError(t, os.WriteFile(path, buf.Bytes(), 0o644))
 
@@ -76,6 +79,7 @@ func TestVideo_Measure(t *testing.T) {
 func TestVideo_Poster(t *testing.T) {
 	player := Open("missing.mp4")
 	player.SetPoster(writeCachePNG(t, 8, 6))
+
 	widget := New(nil, Opt{})
 	widget.SetVideo(player, rasm.FitFill)
 
@@ -84,6 +88,7 @@ func TestVideo_Poster(t *testing.T) {
 	require.Equal(t, 6, height)
 
 	raster := drawRig(20, 16)
+
 	widget.W, widget.H = 20, 16
 	widget.Draw(testRD)
 	require.Equal(t, Error, player.State())
@@ -99,6 +104,7 @@ func TestVideo_SetVideo(t *testing.T) {
 
 			return weak.Make(p)
 		}()
+
 		view.SetImage([]byte{255, 0, 0, 255}, 1, 1)
 		require.Eventually(t, func() bool {
 			runtime.GC()
@@ -112,21 +118,27 @@ func TestVideo_SetVideo(t *testing.T) {
 	mount := func() *rasm.Context {
 		view := New(nil, Opt{})
 		view.SetVideo(player, rasm.FitContain)
+
 		ctx := rasm.NewContext(view)
 		t.Cleanup(ctx.Free)
 		ctx.SetImageCache(rasm.NewImageCache())
+
 		_, err := ctx.Render(gpu.NewRaster(192, 96), 192, 96, true)
 		require.NoError(t, err)
 
 		return ctx
 	}
 	a, b := mount(), mount()
+
 	require.Equal(t, Playing, player.State())
 	require.Positive(t, player.image.Deadline)
 
 	defer rasm.SetAnimations(rasm.AnimationsEnabled())
+
 	rasm.SetAnimations(false)
+
 	player.image.Deadline = time.Second
+
 	require.False(t, a.ImageCache().Tick())
 	require.Zero(t, player.Time())
 
@@ -142,9 +154,12 @@ func TestNew(t *testing.T) {
 	t.Run("seek in borrowed source without a control overlay", func(t *testing.T) {
 		clip, err := videoclip.Files.ReadFile("sample.mp4")
 		require.NoError(t, err)
+
 		src := bytes.NewReader(clip)
+
 		_, err = src.Seek(10, io.SeekStart)
 		require.NoError(t, err)
+
 		widget := New(src, Opt{Autoplay: new(false), Fit: "fill"})
 		player := widget.Video()
 		require.NoError(t, player.Err())
@@ -152,9 +167,11 @@ func TestNew(t *testing.T) {
 
 		ctx := rasm.NewContext(widget)
 		t.Cleanup(ctx.Free)
+
 		r := gpu.NewRaster(240, 120)
 		_, drawErr := ctx.Render(r, 240, 120, true)
 		require.NoError(t, drawErr)
+
 		first := pixel(r, 100, 30)
 		pos, err := src.Seek(0, io.SeekCurrent)
 		require.NoError(t, err)
@@ -162,17 +179,21 @@ func TestNew(t *testing.T) {
 
 		player.Seek(player.Duration() / 2)
 		require.True(t, ctx.NeedsRender())
+
 		_, drawErr = ctx.Render(r, 240, 120, false)
 		require.NoError(t, drawErr)
 		require.NotEqual(t, first, pixel(r, 100, 30))
+
 		later, err := src.Seek(0, io.SeekCurrent)
 		require.NoError(t, err)
 		require.Greater(t, later, pos)
 
 		player.Seek(0)
+
 		_, drawErr = ctx.Render(r, 240, 120, false)
 		require.NoError(t, drawErr)
 		require.Equal(t, first, pixel(r, 100, 30))
+
 		rewound, err := src.Seek(0, io.SeekCurrent)
 		require.NoError(t, err)
 		require.Less(t, rewound, later)
@@ -182,6 +203,7 @@ func TestNew(t *testing.T) {
 		file, err := os.Open("../../internal/videoclip/sample.mp4")
 		require.NoError(t, err)
 		t.Cleanup(func() { require.NoError(t, file.Close()) })
+
 		player := New(file, Opt{}).Video()
 		require.NoError(t, player.Err())
 		require.Equal(t, Playing, player.State())
@@ -192,6 +214,7 @@ func TestNew(t *testing.T) {
 		file, err := os.Open("../../internal/videoclip/sample.mp4")
 		require.NoError(t, err)
 		require.NoError(t, file.Close())
+
 		player := New(file, Opt{}).Video()
 		require.Equal(t, Error, player.State())
 		require.ErrorIs(t, player.Err(), os.ErrClosed)
@@ -200,6 +223,7 @@ func TestNew(t *testing.T) {
 	t.Run("lost source during seek is not a normal ending", func(t *testing.T) {
 		file, err := os.Open("../../internal/videoclip/sample.mp4")
 		require.NoError(t, err)
+
 		ended := false
 		view := New(file, Opt{OnEnded: func() { ended = true }})
 		player := view.Video()
@@ -263,6 +287,7 @@ func TestNew(t *testing.T) {
 
 	t.Run("NilVideo", func(t *testing.T) {
 		var video *Video
+
 		require.Equal(t, "contain", video.Fit())
 	})
 

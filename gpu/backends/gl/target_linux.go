@@ -56,6 +56,7 @@ func (d *Device) Retire(fn func()) {
 	if fn == nil || d.b.widgetContext == 0 {
 		return
 	}
+
 	d.b.targets.Retire(func() { d.b.releaseWidget(fn) })
 }
 
@@ -89,6 +90,7 @@ func (b *Backend) releaseWidget(fn func()) {
 		fn()
 	} else if !b.closed && b.bindWidget() == nil {
 		defer func() { _ = b.egl.bindCurrent() }()
+
 		fn()
 	}
 }
@@ -98,14 +100,19 @@ func (b *Backend) bindWidget() error {
 	if err := e.bindCurrent(); err != nil {
 		return err
 	}
+
 	if b.widgetContext == 0 {
 		attrs := []int32{eglContextClientVer, 2, eglNone}
+
 		b.widgetContext = e.api.createContext(e.display, e.config, e.context, attrs)
+
 		if b.widgetContext == 0 {
 			return fmt.Errorf("gl: create widget context: %#x", e.api.getError())
 		}
 	}
+
 	b.gl.finish()
+
 	if e.api.makeCurrent(e.display, e.surface, e.surface, b.widgetContext) == 0 {
 		return fmt.Errorf("gl: bind widget context: %#x", e.api.getError())
 	}
@@ -117,14 +124,18 @@ func (b *Backend) newSurface(w, h int) (frame.Surface, error) {
 	if err := b.bindWidget(); err != nil {
 		return nil, err
 	}
+
 	defer func() { _ = b.egl.bindCurrent() }()
+
 	gl := b.gl
 	s := &surface{b: b, tex: b.newTexture(false)}
+
 	gl.texImage2D(glTexture2D, 0, glRGBA, int32(w), int32(h), 0, glRGBA, glUnsignedByte, nil)
 	gl.bindTexture(glTexture2D, 0)
 	gl.genFramebuffers(1, &s.fb)
 	gl.bindFramebuffer(glFramebuffer, s.fb)
 	gl.framebufferTexture2D(glFramebuffer, glColorAttachment0, glTexture2D, s.tex, 0)
+
 	if status := gl.checkFramebufferStatus(glFramebuffer); status != glFramebufferDone || s.fb == 0 {
 		s.destroy()
 
@@ -139,13 +150,17 @@ func (s *surface) Render(t gpu.Target, fn gpu.RenderFunc) error {
 	if err := b.bindWidget(); err != nil {
 		return err
 	}
+
 	defer func() {
 		b.gl.finish()
+
 		if err := b.egl.bindCurrent(); err != nil {
 			b.err = err
 		}
 	}()
+
 	w, h := t.Size()
+
 	b.gl.bindFramebuffer(glFramebuffer, s.fb)
 	b.gl.viewport(0, 0, int32(w), int32(h))
 	b.gl.disable(glScissorTest)

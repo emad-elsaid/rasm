@@ -31,15 +31,19 @@ func StrcasecmpNatural(s1, s2 string) int {
 		if isASCIIDigit(c1) && isASCIIDigit(c2) {
 			a, width1 := digitRun(lower1)
 			b, width2 := digitRun(lower2)
+
 			if c := cmp.Compare(len(a), len(b)); c != 0 {
 				return c
 			}
+
 			if c := strings.Compare(a, b); c != 0 {
 				return c
 			}
+
 			// Equal numbers differ in width only by leading zeros.
 			tiebreaker = cmp.Or(tiebreaker, cmp.Compare(width1, width2))
 			lower1, lower2 = lower1[width1:], lower2[width2:]
+
 			continue
 		}
 
@@ -58,6 +62,7 @@ func StrcasecmpNatural(s1, s2 string) int {
 	if tiebreaker != 0 {
 		return tiebreaker
 	}
+
 	// still unequal only by case
 	return strings.Compare(s1, s2)
 }
@@ -66,10 +71,12 @@ func StrcasecmpNatural(s1, s2 string) int {
 func StrFormatByteUnit(bytes int64, base10 bool) string {
 	units := []string{"B", "KiB", "MiB", "GiB", "TiB", "PiB"}
 	base := 1024.0
+
 	if base10 {
 		units = []string{"B", "KB", "MB", "GB", "TB", "PB"}
 		base = 1000
 	}
+
 	converted := float64(bytes)
 
 	order := 0
@@ -77,8 +84,10 @@ func StrFormatByteUnit(bytes int64, base10 bool) string {
 		converted /= base
 		order++
 	}
+
 	decimals := max(order-1, 0)
 	s := strconv.FormatFloat(converted, 'f', decimals, 64)
+
 	if dot := strings.IndexByte(s, '.'); dot >= 0 {
 		s = strings.TrimRight(s, "0")
 		if len(s) == dot+1 {

@@ -61,6 +61,7 @@ func (c *inputRecorderWidget) Wheel(*rasm.InputEvent) int {
 
 func (c *inputRecorderWidget) Key(e *rasm.InputEvent) int {
 	c.rec.key++
+
 	c.rec.text, c.rec.keysym = e.Text, e.Keysym
 
 	return 1
@@ -68,6 +69,7 @@ func (c *inputRecorderWidget) Key(e *rasm.InputEvent) int {
 
 func newInputWindow(t *testing.T) (*Window, *inputRecorder) {
 	t.Helper()
+
 	rec := &inputRecorder{}
 	widget := &inputRecorderWidget{rec: rec}
 	root := column.New(column.Opt{}).BaseWidget()
@@ -75,6 +77,7 @@ func newInputWindow(t *testing.T) (*Window, *inputRecorder) {
 	root.Add(n)
 
 	ctx := rasm.NewContext(root)
+
 	ctx.WinW, ctx.WinH = 64, 64
 	root.X, root.Y, root.W, root.H = 0, 0, 64, 64
 	n.X, n.Y, n.W, n.H = 0, 0, 64, 64
@@ -84,6 +87,7 @@ func newInputWindow(t *testing.T) (*Window, *inputRecorder) {
 	t.Cleanup(win.Free)
 	win.Show()
 	require.NoError(t, win.RenderNow())
+
 	// the frame's layout is the one the pointer hits
 	n.X, n.Y, n.W, n.H = 0, 0, 64, 64
 	ctx.Focus = n
@@ -95,10 +99,14 @@ func TestHostState_PointerMotion(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "wl")
 	listener, err := net.Listen("unix", path)
 	require.NoError(t, err)
+
 	defer func() { _ = listener.Close() }()
+
 	display, err := wl.Connect(path)
 	require.NoError(t, err)
+
 	defer func() { _ = display.Context().Close() }()
+
 	h := &hostState{display: display, syncMode: true, px: 40, py: 20}
 
 	h.pointer = h.newPointer()
@@ -107,16 +115,23 @@ func TestHostState_PointerMotion(t *testing.T) {
 	}
 
 	n := rasm.InitBase(&inputRecorderWidget{rec: &inputRecorder{}})
+
 	n.Meta.DragCursor = rasm.CursorNone
+
 	ctx := rasm.NewContext(n)
+
 	defer ctx.Free()
+
 	ctx.WinW, ctx.WinH, n.W, n.H = 100, 60, 100, 60
+
 	win := &Window{host: h, ctx: ctx, surface: wl.NewSurface(display.Context()), rscale: 2}
+
 	h.pointerWin = win
 	ctx.SetHost(win)
 	h.pointerButton(wl.PointerButtonEvent{Button: evdevBtnLeft, State: uint32(wl.PointerButtonStatePressed)})
 	h.pointerMotion(wl.PointerMotionEvent{SurfaceX: 26, SurfaceY: 10})
 	require.NotNil(t, win.pointerLock)
+
 	lockID := win.pointerLock.ID()
 	h.dispatchMsg(lockID, 0, -1, nil)
 
@@ -127,6 +142,7 @@ func TestHostState_PointerMotion(t *testing.T) {
 	for range 2 {
 		win.relativeMotion(50.25, -5)
 	}
+
 	require.Equal(t, 253.0, h.px)
 	require.Zero(t, ctx.OffX)
 	require.Equal(t, 40, ctx.PointerX)
@@ -142,6 +158,7 @@ func TestHostState_KeyboardKey(t *testing.T) {
 		t.Run("WaylandKeyboardLive", func(t *testing.T) {
 			liveHost(t)
 			t.Setenv("RASM_UI_SCALE", "1")
+
 			win, rec := newInputWindow(t)
 			h := win.host
 
@@ -150,6 +167,7 @@ func TestHostState_KeyboardKey(t *testing.T) {
 				win.Pump()
 				time.Sleep(2 * time.Millisecond)
 			}
+
 			require.NotNil(t, h.xkbState, "the compositor sends the XKB keymap")
 
 			h.keyboardEnter(wl.KeyboardEnterEvent{Serial: 1, Surface: win.surface})
@@ -159,9 +177,11 @@ func TestHostState_KeyboardKey(t *testing.T) {
 			require.Equal(t, 1, rec.key)
 			require.Equal(t, "a", rec.text)
 			require.Equal(t, "a", rec.keysym)
+
 			if h.repeatRate > 0 {
 				require.Equal(t, uint32(30), h.repeatKey, "a repeating key is held")
 			}
+
 			h.keyboardKey(wl.KeyboardKeyEvent{Serial: 3, Key: 30, State: uint32(wl.KeyboardKeyStateReleased)})
 			require.Zero(t, h.repeatKey, "the release stops repeat")
 
@@ -192,6 +212,7 @@ func TestHostState_KeyboardKey(t *testing.T) {
 		for ks, want := range cases {
 			require.Equal(t, want, xkb.KeysymGetName(ks), "%#x", ks)
 		}
+
 		require.Equal(t, rune(0), xkb.KeysymToUTF32(0xff0d), "control keys are not text")
 	})
 }
@@ -200,6 +221,7 @@ func TestHostState_ContactsCancel(t *testing.T) {
 	h := &hostState{}
 	a := &Window{ctx: rasm.NewContext(column.New(column.Opt{})), open: true}
 	b := &Window{ctx: rasm.NewContext(column.New(column.Opt{})), open: true}
+
 	h.contacts = []Contact{{win: a, id: 1}, {win: b, id: 2}}
 	h.contactsCancel(a)
 	require.Nil(t, h.contacts[0].win)
@@ -212,12 +234,14 @@ func TestHostState_AttachOffer(t *testing.T) {
 	h := &hostState{offers: map[uint32]*wl.DataOffer{}, offerMimes: map[uint32][]string{}}
 	old := &wl.DataOffer{}
 	old.SetID(8)
+
 	h.offers[8] = old
 	h.offerMimes[8] = []string{"text/plain"}
 	h.pendingOffer = old
 
 	cur := &wl.DataOffer{}
 	cur.SetID(9)
+
 	h.offers[9] = cur
 	h.attachOffer(cur)
 
@@ -230,6 +254,7 @@ func TestHostState_AttachOffer(t *testing.T) {
 func TestHostState_AcceptMime(t *testing.T) {
 	h := &hostState{}
 	offer := &wl.DataOffer{}
+
 	h.pendingOffer = offer
 	h.acceptMime(offer, "image/png")
 	require.Empty(t, h.offerMime)

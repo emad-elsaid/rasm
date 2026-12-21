@@ -73,12 +73,15 @@ func Parse(data []byte) (*Value, error) {
 	if len(data) > maxInput {
 		return nil, fmt.Errorf("input larger than %d bytes", maxInput)
 	}
+
 	p := &parser{dec: json.NewDecoder(bytes.NewReader(data))}
 	p.dec.UseNumber()
+
 	v, err := p.parseValue(0)
 	if err != nil {
 		return nil, err
 	}
+
 	if _, err := p.dec.Token(); err != io.EOF {
 		if err == nil {
 			err = errors.New("unexpected text after the value")
@@ -95,10 +98,12 @@ func (p *parser) parseValue(depth int) (*Value, error) {
 	if p.nodes > maxValues {
 		return nil, errors.New("too many values")
 	}
+
 	tok, err := p.dec.Token()
 	if err != nil {
 		return nil, err
 	}
+
 	switch t := tok.(type) {
 	case json.Delim:
 		switch t {
@@ -116,6 +121,7 @@ func (p *parser) parseValue(depth int) (*Value, error) {
 		if err != nil && !errors.Is(err, strconv.ErrRange) {
 			return nil, err
 		}
+
 		// Underflow to zero is finite and allowed.
 		if math.IsInf(f, 0) || math.IsNaN(f) {
 			return nil, fmt.Errorf("bad number: %s", t)
@@ -135,6 +141,7 @@ func (p *parser) parseObject(depth int) (*Value, error) {
 	if depth >= maxDepth {
 		return nil, errors.New("nested too deeply")
 	}
+
 	v := &Value{Kind: Object}
 
 	for p.dec.More() {
@@ -142,13 +149,17 @@ func (p *parser) parseObject(depth int) (*Value, error) {
 		if err != nil {
 			return nil, err
 		}
+
 		key, _ := kt.(string)
+
 		val, err := p.parseValue(depth + 1)
 		if err != nil {
 			return nil, err
 		}
+
 		v.Obj = append(v.Obj, Member{Key: key, Val: *val})
 	}
+
 	if _, err := p.dec.Token(); err != nil {
 		return nil, err
 	}
@@ -160,6 +171,7 @@ func (p *parser) parseArray(depth int) (*Value, error) {
 	if depth >= maxDepth {
 		return nil, errors.New("nested too deeply")
 	}
+
 	v := &Value{Kind: Array}
 
 	for p.dec.More() {
@@ -167,8 +179,10 @@ func (p *parser) parseArray(depth int) (*Value, error) {
 		if err != nil {
 			return nil, err
 		}
+
 		v.Arr = append(v.Arr, *val)
 	}
+
 	if _, err := p.dec.Token(); err != nil {
 		return nil, err
 	}

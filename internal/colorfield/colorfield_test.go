@@ -21,6 +21,7 @@ func TestHue(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			h := Hue(tc.x, -tc.y)
 			require.InDelta(t, tc.hue, h, 1e-6)
+
 			x, y := Offset(h, 5)
 			require.InDelta(t, tc.x, x, 1e-5)
 			require.InDelta(t, tc.y, y, 1e-5)

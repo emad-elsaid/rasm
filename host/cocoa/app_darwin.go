@@ -75,31 +75,41 @@ func start() error {
 	); err != nil {
 		return fmt.Errorf("cocoa: load AppKit: %w", err)
 	}
+
 	if !get[bool](class("NSThread"), "isMainThread") {
 		return errors.New("cocoa: open windows from main on the initial OS thread")
 	}
+
 	if app.id != 0 {
 		return nil
 	}
+
 	defer pool()()
+
 	if err := app.cg.load(); err != nil {
 		return err
 	}
+
 	if err := app.video.load(); err != nil {
 		return err
 	}
+
 	protocols := []*objc.Protocol{objc.GetProtocol("NSTextInputClient")}
+
 	view, err := objc.RegisterClass("RasmContentView", objc.GetClass("NSView"), protocols, nil, methods())
 	if err != nil {
 		return fmt.Errorf("cocoa: register view: %w", err)
 	}
+
 	app.viewClass = objc.ID(view)
 	app.windows = make(map[objc.ID]*Window)
 	app.mode = send(str("kCFRunLoopDefaultMode"), "retain")
 	app.id = send(class("NSApplication"), "sharedApplication")
+
 	event := send(class("NSEvent"),
 		"otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:",
 		15, point{}, 0, 0.0, 0, 0, int16(0), 0, 0)
+
 	app.wakeEvent = send(event, "retain")
 	send(app.id, "setActivationPolicy:", 0)
 	send(app.id, "finishLaunching")
@@ -111,9 +121,12 @@ func wake() {
 	if !app.waiting.Swap(false) {
 		return
 	}
+
 	runtime.LockOSThread()
+
 	defer runtime.UnlockOSThread()
 	defer pool()()
+
 	send(app.id, "postEvent:atStart:", app.wakeEvent, true)
 }
 
@@ -162,12 +175,14 @@ func focus(view objc.ID, sel objc.SEL, _ objc.ID) {
 	if w == nil {
 		return
 	}
+
 	active := sel == objc.RegisterName("windowDidBecomeKey:")
 	if !active {
 		w.ctx.KeyHeld = ""
 		w.controlClick = false
 		w.ctx.Cancel(0)
 	}
+
 	if w.cb.OnFocus != nil {
 		w.cb.OnFocus(w.cb.Data, w, active)
 	}
@@ -178,7 +193,9 @@ func resize(view objc.ID, sel objc.SEL, _ objc.ID) {
 		if sel == objc.RegisterName("windowDidChangeScreen:") {
 			w.link.stop()
 		}
+
 		w.syncSize()
+
 		if get[bool](view, "inLiveResize") && !w.drawing {
 			w.tick(time.Now())
 		}

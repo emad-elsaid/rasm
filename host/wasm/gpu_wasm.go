@@ -20,6 +20,7 @@ import (
 func RendererCandidates() []selection.RendererOption {
 	ok := webgl.Available()
 	detail := ""
+
 	if !ok {
 		detail = "no WebGL context"
 	}
@@ -46,16 +47,20 @@ func chooseRenderer(canvas js.Value, mode string, modeErr error) (back *webgl.Ba
 	if modeErr != nil {
 		return nil, nil, modeErr
 	}
+
 	if mode == "" {
 		mode = selection.Auto
 	}
+
 	plan, explicit, err := selection.PlanRenderers(mode, selection.Browser, RendererCandidates())
 	if err != nil {
 		return nil, nil, err
 	}
+
 	if len(plan) == 0 || plan[0].Name != selection.WebGL {
 		return nil, nil, nil
 	}
+
 	back, err = webgl.NewFromElementWithConfig(
 		canvas,
 		webgl.Config{PreserveDrawingBuffer: true},
@@ -76,32 +81,41 @@ func replaceCanvas(old js.Value) (js.Value, js.Value) {
 	if !doc.Truthy() {
 		return old, js.Value{}
 	}
+
 	canvas := doc.Call("createElement", "canvas")
 	if !canvas.Truthy() {
 		return old, js.Value{}
 	}
+
 	g2d := canvas.Call("getContext", "2d")
 	if !g2d.Truthy() {
 		return old, js.Value{}
 	}
+
 	if id := old.Get("id"); id.Truthy() {
 		canvas.Set("id", id)
 	}
+
 	if class := old.Get("className"); class.Truthy() {
 		canvas.Set("className", class)
 	}
+
 	if w := old.Get("width"); w.Truthy() {
 		canvas.Set("width", w)
 	}
+
 	if h := old.Get("height"); h.Truthy() {
 		canvas.Set("height", h)
 	}
+
 	if tab := old.Get("tabIndex"); tab.Truthy() {
 		canvas.Set("tabIndex", tab)
 	}
+
 	if css := old.Get("style").Get("cssText"); css.Truthy() {
 		canvas.Get("style").Set("cssText", css)
 	}
+
 	parent := old.Get("parentNode")
 	if parent.Truthy() {
 		parent.Call("replaceChild", canvas, old)
@@ -120,11 +134,13 @@ func (w *Window) dropGPU() {
 	if back == nil {
 		return
 	}
+
 	w.gpuBack = nil
 	if w.raster != nil {
 		w.raster.DetachSink()
 		w.raster.Invalidate()
 	}
+
 	back.Close()
 }
 
@@ -151,6 +167,7 @@ func (w *Window) contextLost() bool {
 	if back == nil {
 		return false
 	}
+
 	lost := back.GL().Call("isContextLost")
 
 	return lost.Type() == js.TypeBoolean && lost.Bool()
@@ -161,13 +178,18 @@ func (w *Window) fallbackSoftware(cause error) error {
 	if w.isClosed() || w.gpuBack == nil {
 		return cause
 	}
+
 	w.dropGPU()
+
 	old := w.canvas
 	canvas, g2d := replaceCanvas(old)
+
 	if !g2d.Truthy() || canvas.Equal(old) {
 		return errors.Join(cause, errors.New("wasm: cannot replace WebGL canvas with a 2d canvas"))
 	}
+
 	w.unbindCanvas()
+
 	w.canvas, w.g2d = canvas, g2d
 	w.dropImage()
 	w.bindCanvas()

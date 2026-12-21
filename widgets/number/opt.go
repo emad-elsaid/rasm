@@ -25,47 +25,59 @@ type Opt struct {
 // Configure applies the initial value and options to an initialized field or slider.
 func (o Opt) Configure(n *Number, label string, value float64) {
 	o.Apply(n.Widget)
+
 	n.units = maps.Clone(o.Units)
 	n.onScrubStart = o.OnScrubStart
+
 	if o.Integer {
 		n.SetInteger(true)
 	}
+
 	if o.Min != nil {
 		n.SetMin(*o.Min)
 	}
+
 	if o.Max != nil {
 		n.SetMax(*o.Max)
 	}
-	step := 0.1
+
+	step, precision := 0.1, 3
 	if o.Integer {
-		step = 1
+		step, precision = 1, 0
 	}
+
 	if o.Step != nil {
 		step = *o.Step
 	}
+
 	n.SetStep(step)
-	precision := 3
-	if o.Integer {
-		precision = 0
-	}
+
 	if o.Precision != nil {
 		precision = *o.Precision
 	}
+
 	n.SetPrecision(precision)
+
 	if o.Suffix != "" {
 		n.SetSuffix(o.Suffix)
 	}
+
 	if label != "" {
 		n.SetLabel(label)
 	}
+
 	n.SetValueInitial(value)
+
 	def := value
 	if o.Default != nil {
 		def = *o.Default
 	}
+
 	n.SetDefault(def)
+
 	if o.OnChange != nil {
 		cb := o.OnChange
+
 		rasm.On(n.Widget, rasm.Handlers{Change: func(rasm.Widget) { cb(n.Value) }})
 	}
 }

@@ -38,17 +38,21 @@ func TestMatchingTestFunctions(t *testing.T) {
 	files := token.NewFileSet()
 	names := map[string]map[string]bool{}
 	seen := map[string]token.Position{}
+
 	var tests []*ast.FuncDecl
 
 	t.Chdir("../..")
 	walkGoFiles(t, func(path string) {
 		file, err := parser.ParseFile(files, path, nil, parser.SkipObjectResolution)
 		require.NoError(t, err)
+
 		dir := filepath.Dir(path)
 		testFile := strings.HasSuffix(path, "_test.go")
+
 		if testFile {
 			checkSubtests(t, files, file)
 		}
+
 		if names[dir] == nil {
 			names[dir] = map[string]bool{}
 		}
@@ -58,6 +62,7 @@ func TestMatchingTestFunctions(t *testing.T) {
 			if !ok {
 				continue
 			}
+
 			if !testFile {
 				names[dir][matchingTestFunctions(fn)] = true
 			} else if checkTestPlacement(t, path, fn) {
@@ -70,9 +75,11 @@ func TestMatchingTestFunctions(t *testing.T) {
 		pos := files.PositionFor(fn.Name.Pos(), false)
 		name := fn.Name.Name
 		key := filepath.Join(filepath.Dir(pos.Filename), name)
+
 		if prev, ok := seen[key]; ok {
 			t.Errorf("%s: duplicate %s; add a t.Run case to %s", pos, name, prev)
 		}
+
 		seen[key] = pos
 
 		if !names[filepath.Dir(pos.Filename)][name] {
@@ -90,6 +97,7 @@ func checkSubtests(t *testing.T, files *token.FileSet, file *ast.File) {
 		if strings.Trim(imp.Path.Value, "\"`") != "testing" {
 			continue
 		}
+
 		prefix := "testing."
 		if imp.Name != nil {
 			prefix = strings.TrimLeft(imp.Name.Name+".", ".")
@@ -121,9 +129,11 @@ func testHandles(decl ast.Decl, testType string) map[string]bool {
 func checkTestRuns(t *testing.T, files *token.FileSet, decl ast.Decl, testType string) {
 	fn, ok := decl.(*ast.FuncDecl)
 	test := ok && isTest(fn)
+
 	if ok && !test && testSignature(fn.Type, testType) {
 		t.Errorf("%s: %s has a test signature; inline it in its Test function", files.Position(fn.Pos()), fn.Name)
 	}
+
 	handles := testHandles(decl, testType)
 	inline := map[ast.Expr]bool{}
 	isRun := func(expr ast.Expr) bool {
@@ -142,6 +152,7 @@ func checkTestRuns(t *testing.T, files *token.FileSet, decl ast.Decl, testType s
 			if !test || len(n.Args) != 2 || !isRun(n.Fun) {
 				continue
 			}
+
 			if body, ok := n.Args[1].(*ast.FuncLit); ok {
 				inline[n.Fun], inline[body] = true, true
 			}
@@ -154,6 +165,7 @@ func checkTestRuns(t *testing.T, files *token.FileSet, decl ast.Decl, testType s
 			}
 		}
 	}
+
 	if test && len(inline) == 0 {
 		checkTestLength(t, files, fn)
 	}
@@ -171,10 +183,12 @@ func testSignature(fn *ast.FuncType, testType string) bool {
 
 func checkTestPlacement(t *testing.T, path string, fn *ast.FuncDecl) bool {
 	t.Helper()
+
 	benchFile := strings.HasSuffix(path, "_bench_test.go")
 	if fn.Recv == nil && hasEntryPrefix(fn.Name.Name, "Benchmark") && !benchFile {
 		t.Errorf("%s: %s belongs in a _bench_test.go file", path, fn.Name)
 	}
+
 	test := isTest(fn)
 	if test && benchFile {
 		t.Errorf("%s: %s belongs in a regular test file", path, fn.Name)
@@ -194,6 +208,7 @@ func isTest(fn *ast.FuncDecl) bool {
 	if fn.Recv != nil || !hasEntryPrefix(fn.Name.Name, "Test") {
 		return false
 	}
+
 	if fn.Name.Name == "TestMain" && fn.Type.Params.NumFields() == 1 {
 		if ptr, ok := fn.Type.Params.List[0].Type.(*ast.StarExpr); ok {
 			typ := types.ExprString(ptr.X)
@@ -207,10 +222,12 @@ func isTest(fn *ast.FuncDecl) bool {
 
 func walkGoFiles(t *testing.T, visit func(string)) {
 	t.Helper()
+
 	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
+
 		name := entry.Name()
 		if entry.IsDir() {
 			if path != "." && (strings.HasPrefix(name, ".") || name == "vendor" || name == "testdata") {
@@ -219,6 +236,7 @@ func walkGoFiles(t *testing.T, visit func(string)) {
 
 			return nil
 		}
+
 		if strings.HasSuffix(name, ".go") {
 			visit(path)
 		}
@@ -266,6 +284,7 @@ func checkWidgetInterfaces(t *testing.T, files *token.FileSet, file *ast.File, p
 			if len(field.Names) == 0 {
 				continue
 			}
+
 			params := field.Type.(*ast.FuncType).Params
 			if field.Names[0].Name == "Draw" && !rendererOnly(params) {
 				t.Errorf(
@@ -293,13 +312,16 @@ func rendererOnly(params *ast.FieldList) bool {
 	if params.NumFields() != 1 {
 		return false
 	}
+
 	ptr, ok := params.List[0].Type.(*ast.StarExpr)
 	if !ok {
 		return false
 	}
+
 	if sel, ok := ptr.X.(*ast.SelectorExpr); ok {
 		return sel.Sel.Name == "Renderer"
 	}
+
 	id, ok := ptr.X.(*ast.Ident)
 
 	return ok && id.Name == "Renderer"

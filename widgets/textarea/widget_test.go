@@ -13,9 +13,12 @@ import (
 
 func textareaRig(t *testing.T, w, h int) *Textarea {
 	t.Helper()
+
 	ta := New("", Opt{})
 	require.NotNil(t, ta)
+
 	ctx := rasm.NewContext(ta)
+
 	ctx.WinW, ctx.WinH = w, h
 	ctx.Layout()
 
@@ -29,6 +32,7 @@ func TestTextarea_SetRows(t *testing.T) {
 	require.Equal(t, 111, h, "eight default lines")
 
 	ta.SetRows(4)
+
 	_, h = rasm.Natural(ta, fieldtest.Renderer)
 	require.Equal(t, 59, h, "Blender 5.3.1 four-line textbox at 1×")
 	require.Equal(t, 4, ta.Rows)
@@ -38,7 +42,9 @@ func TestTextarea_TextValue(t *testing.T) {
 	t.Run("ContinuousEditing", func(t *testing.T) {
 		ta := textareaRig(t, 240, 120)
 		ctx := ta.Ctx()
+
 		defer ctx.Free()
+
 		ctx.UndoLimit = 64
 
 		ctx.Focus = &ta.Base
@@ -46,8 +52,10 @@ func TestTextarea_TextValue(t *testing.T) {
 			ctx.Key("é", "e", 0)
 			ctx.Key("", "BackSpace", 0)
 		}
+
 		ctx.Key("x", "x", 0)
 		require.Equal(t, "x", ta.TextValue())
+
 		undo, redo := ctx.UndoDepth()
 		require.Equal(t, ctx.UndoLimit, undo)
 		require.Zero(t, redo)
@@ -69,6 +77,7 @@ func TestTextarea_TextValue(t *testing.T) {
 
 func TestTextarea_SetValueString(t *testing.T) {
 	var changes []string
+
 	ta := New("", Opt{OnChange: func(value string) {
 		changes = append(changes, value)
 	}})
@@ -78,10 +87,14 @@ func TestTextarea_SetValueString(t *testing.T) {
 	require.Empty(t, changes)
 
 	ctx.InInput++
+
 	ta.SetValueString("two\nlines")
+
 	ctx.InInput--
+
 	require.Equal(t, "two\nlines", Text(ta))
 	require.Equal(t, []string{"two\nlines"}, changes)
+
 	undo, _ := ctx.UndoDepth()
 	require.Equal(t, 1, undo)
 	require.True(t, ctx.UndoOnce())
@@ -92,6 +105,7 @@ func TestTextarea_SetGrow(t *testing.T) {
 	ta := textareaRig(t, 100, 100)
 	ta.SetGrow(true)
 	SetText(ta, strings.Repeat("word ", 30))
+
 	ctx := ta.Ctx()
 	ctx.Layout()
 
@@ -101,15 +115,18 @@ func TestTextarea_SetGrow(t *testing.T) {
 	for i := 1; i < len(ta.lines); i++ {
 		require.Greater(t, ta.lines[i], ta.lines[i-1])
 	}
+
 	_, _, total := ta.View(0)
 	require.Equal(t, ta.nlines, total)
 
 	ta.SetGrow(false)
 	ta.SetHTML(true)
 	require.True(t, ta.HTMLMode())
+
 	_, _, wrapped := ta.View(0)
 	require.Equal(t, total, wrapped)
 	ta.SetHTML(false)
+
 	_, _, unwrapped := ta.View(0)
 	require.Equal(t, 1, unwrapped)
 }
@@ -120,9 +137,11 @@ func blendBytes(d, s [4]uint8) [4]uint8 {
 	nf := 256 - f
 
 	var o [4]uint8
+
 	for i := range 3 {
 		o[i] = uint8((int(s[i])*f + int(d[i])*nf + 128) >> 8)
 	}
+
 	o[3] = 255
 
 	return o

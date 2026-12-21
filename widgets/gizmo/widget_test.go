@@ -16,9 +16,12 @@ import (
 func TestGizmo_Drag(t *testing.T) {
 	t.Run("release completes the drag", func(t *testing.T) {
 		var changes [][3]float64
+
 		g := New(Transform{}, Opt{OnChange: func(v Transform) { changes = append(changes, v.Translation) }})
 		s := coretest.New(g, 200, 200)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Press(100, 100, 0)
 		s.Motion(120, 90, 0)
@@ -32,15 +35,20 @@ func TestGizmo_Drag(t *testing.T) {
 	t.Run("scene receives misses and center moves both axes", func(t *testing.T) {
 		clicks := 0
 		scene := button.New("Scene", button.Opt{OnClick: func() { clicks++ }})
+
 		var changes [][3]float64
+
 		g := New(Transform{}, Opt{Snap: 10, OnChange: func(v Transform) {
 			changes = append(changes, v.Translation)
 		}})
 		fill := rasm.Geom{Manager: rasm.GeomPlace, Relwidth: 1, Relheight: 1}
 		g.SetGeometry(fill)
 		scene.SetGeometry(fill)
+
 		s := coretest.New(frame.New(scene, g), 200, 200)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Click(20, 20, 0)
 		s.Press(102, 100, 0)
@@ -54,7 +62,9 @@ func TestGizmo_Drag(t *testing.T) {
 	t.Run("projected Z rejects perpendicular drift", func(t *testing.T) {
 		g := New(Transform{}, Opt{Axes: [3]complex128{1, -1i, -.5 + .5i}})
 		s := coretest.New(g, 200, 200)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Press(70, 130, 0)
 		s.Motion(65, 145, 0)
@@ -65,7 +75,9 @@ func TestGizmo_Drag(t *testing.T) {
 	t.Run("rotation crosses the branch cut", func(t *testing.T) {
 		g := New(Transform{}, Opt{Mode: Rotate, Snap: math.Pi / 4})
 		s := coretest.New(g, 200, 200)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Press(100, 24, 0)
 		s.Motion(24, 100, 0)
@@ -78,7 +90,9 @@ func TestGizmo_Drag(t *testing.T) {
 	t.Run("projected ellipse measures model angle", func(t *testing.T) {
 		g := New(Transform{}, Opt{Mode: Rotate, Axes: [3]complex128{1, -.5i, .866i}, Snap: math.Pi / 12})
 		s := coretest.New(g, 200, 200)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Press(154, 73, 0)
 		s.Motion(46, 73, 0)
@@ -89,7 +103,9 @@ func TestGizmo_Drag(t *testing.T) {
 	t.Run("projected depth face anchors its opposite", func(t *testing.T) {
 		g := New(Transform{}, Opt{Mode: Bounds, Axes: [3]complex128{1, -1i, -.5 + .5i}})
 		s := coretest.New(g, 200, 200)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Press(80, 120, 0)
 		s.Motion(70, 130, 0)
@@ -101,7 +117,9 @@ func TestGizmo_Drag(t *testing.T) {
 	t.Run("axis scale", func(t *testing.T) {
 		g := New(Transform{}, Opt{Mode: Scale, Snap: .25})
 		s := coretest.New(g, 200, 200)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Press(176, 100, 0)
 		s.Motion(140, 120, 0)
@@ -112,7 +130,9 @@ func TestGizmo_Drag(t *testing.T) {
 	t.Run("opposite corner stays fixed", func(t *testing.T) {
 		g := New(Transform{}, Opt{Mode: Bounds})
 		s := coretest.New(g, 200, 200)
+
 		defer s.Close()
+
 		s.Frame()
 		s.Press(140, 60, 0)
 		s.Motion(160, 80, 0)

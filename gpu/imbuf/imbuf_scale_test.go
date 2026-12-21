@@ -36,8 +36,10 @@ func TestNewBoxTaps(t *testing.T) {
 
 			for _, w := range taps.w[wi : wi+taps.count[i]] {
 				require.LessOrEqual(t, w, uint32(65536), "%v tap %d", c, i)
+
 				total += uint64(w)
 			}
+
 			wi += taps.count[i]
 			require.Equal(t, uint64(65536), total, "%v tap %d", c, i)
 		}
@@ -51,9 +53,12 @@ func TestImbScale(t *testing.T) {
 	for i := range ib.Rect {
 		ib.Rect[i] = 0xFF000000
 	}
+
 	ib.Rect[len(ib.Rect)-1] = 0xFFFFFFFF
+
 	out := imbScale(ib, 1, 1)
 	require.NotNil(t, out)
+
 	px := out.Rect[0]
 	require.Equal(t, uint32(0xFF), px>>24)
 	require.LessOrEqual(t, px&0xFF, uint32(1), "one white pixel in 10000 stays near black")

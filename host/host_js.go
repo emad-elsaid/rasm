@@ -20,6 +20,7 @@ func NewWindow(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, erro
 	if err != nil {
 		return nil, fmt.Errorf("rasm: %w", err)
 	}
+
 	if info.Name != selection.Browser {
 		return nil, rasm.ErrNoHost
 	}
@@ -30,6 +31,7 @@ func NewWindow(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, erro
 func hostCandidates() []selection.HostOption {
 	ok := wasm.Supported()
 	detail := ""
+
 	if !ok {
 		detail = "no document"
 	}

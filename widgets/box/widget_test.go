@@ -15,9 +15,12 @@ func TestBox_Draw(t *testing.T) {
 		rd := rasm.NewRenderer()
 		r := gpu.NewRaster(100, 60)
 		rd.BeginFrame(r, 100, 60)
+
 		box := New(Opt{})
+
 		box.X, box.Y, box.W, box.H = 5, 5, 80, 40
 		rasm.DrawTree(box, rd)
+
 		lit := 0
 
 		for _, p := range r.Pixels() {
@@ -25,12 +28,14 @@ func TestBox_Draw(t *testing.T) {
 				lit++
 			}
 		}
+
 		require.Greater(t, lit, 100) // the box's inner fill
 	})
 
 	t.Run("BoxDrawUsesWidgetBox", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		theme := *rasm.ActiveTheme()
+
 		theme.Box = rasm.WCol{
 			Inner:       [4]uint8{10, 20, 30, 255},
 			Outline:     [4]uint8{200, 0, 0, 255},
@@ -38,13 +43,16 @@ func TestBox_Draw(t *testing.T) {
 			BorderExtra: 1,
 			NoEmboss:    1,
 		}
+
 		n := New(Opt{})
+
 		n.X, n.Y, n.W, n.H = 0, 0, 40, 30
 		n.Corners = rasm.CnrAll
 
 		// BorderExtra 1 widens the outline to two pixels
 		r := gpu.NewRaster(40, 30)
 		rd.BeginFrame(r, 40, 30)
+
 		rd.Theme = &theme
 		n.Draw(rd)
 		require.Equal(t, uint32(0x00C80000), pixel(r, 1, 15)&0x00FFFFFF)
@@ -53,6 +61,7 @@ func TestBox_Draw(t *testing.T) {
 		theme.Box.BorderExtra = -1
 		r = gpu.NewRaster(40, 30)
 		rd.BeginFrame(r, 40, 30)
+
 		rd.Theme = &theme
 		n.Draw(rd)
 		require.Equal(t, uint32(0x000A141E), pixel(r, 1, 15)&0x00FFFFFF)

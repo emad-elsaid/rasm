@@ -28,11 +28,13 @@ func (r *Raster) AttachSink(s Sink) {
 		r.stream = nil
 		r.Invalidate()
 	}
+
 	r.sink = s
 	if s != nil {
 		if state, ok := s.(alphaSink); ok {
 			state.SetAlpha(r.alpha != 0)
 		}
+
 		s.Font(r.fontFamily, r.textFlags(r.fontFlags))
 	}
 }
@@ -59,6 +61,7 @@ func (r *Raster) endSinkFrame() error {
 	if s.peak < cap(s.spare.col)/4 {
 		s.spare = streamBatch{}
 	}
+
 	s.peak = 0
 
 	return r.sink.EndFrame()
@@ -69,10 +72,12 @@ func (r *Raster) emitClip() bool {
 	if r.sink == nil {
 		return false
 	}
+
 	c := [4]int{r.cx0, r.cy0, r.cx1 - r.cx0, r.cy1 - r.cy0}
 	if c[0] == 0 && c[1] == 0 && c[2] == r.w && c[3] == r.h {
 		c = [4]int{}
 	}
+
 	if r.stream.valid && r.stream.rect == c {
 		return true
 	}
@@ -82,6 +87,7 @@ func (r *Raster) emitClip() bool {
 
 func (r *Raster) setSinkScissor(c [4]int) bool {
 	state := r.stream
+
 	state.rect, state.valid = c, true
 	r.sink.Scissor(c[0], c[1], c[2], c[3])
 
@@ -108,7 +114,9 @@ func (r *Raster) takeBatch() streamBatch {
 	if r.stream == nil {
 		return streamBatch{}
 	}
+
 	b := r.stream.spare
+
 	r.stream.spare = streamBatch{}
 
 	return b
@@ -118,6 +126,7 @@ func (r *Raster) emitBatch(b *streamBatch) {
 	if len(b.co) < 3 || r.clipEmpty() || !r.emitClip() {
 		return
 	}
+
 	r.emitRawBatch(b)
 }
 
@@ -125,10 +134,13 @@ func (r *Raster) emitRawBatch(b *streamBatch) {
 	if len(b.co) < 3 || r.sink == nil {
 		return
 	}
+
 	state := r.stream
 	f := sinkFunc(r.sink)
 	borrow := f != nil && f.BorrowTriangles
+
 	r.sink.Triangles(b.co, b.col)
+
 	if borrow && int64(cap(b.co))*8+int64(cap(b.col))*16 <= maxScratchBytes {
 		state.peak = max(state.peak, len(b.col))
 		state.spare = streamBatch{co: b.co[:0], col: b.col[:0]}
@@ -137,6 +149,7 @@ func (r *Raster) emitRawBatch(b *streamBatch) {
 
 func lerp4(a, b [4]float32, t float32) [4]float32 {
 	var c [4]float32
+
 	for k := range 4 {
 		c[k] = a[k] + (b[k]-a[k])*t
 	}

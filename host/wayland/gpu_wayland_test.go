@@ -51,6 +51,7 @@ func (f *fakeSource) ReadFrame(dst []uint32) error {
 	if f.err != nil {
 		return f.err
 	}
+
 	copy(dst, f.px)
 
 	return nil
@@ -71,16 +72,19 @@ func TestRendererCandidates(t *testing.T) {
 func TestWindow_PresentationSink(t *testing.T) {
 	ctx := rasm.NewContext(nil)
 	defer ctx.Free()
+
 	s := &dmabufSet{w: 16, h: 8, ready: true, repair: rasm.R(0, 0, 2, 2)}
 	win := &Window{ctx: ctx, dma: s}
 	r := gpu.NewRaster(s.w, s.h)
 	target := gpu.NewRaster(s.w, s.h)
 	r.AttachSink(win.presentationSink(gpu.NewSoftwareBackend(target).Sink()))
+
 	_, err := ctx.Render(r, s.w, s.h, true)
 	require.NoError(t, err)
 	require.Equal(t, rasm.R(0, 0, s.w, s.h), s.changed)
 
 	bg := target.Pixels()[0]
+
 	target.Pixels()[0] = ^bg
 
 	n, err := ctx.Render(r, s.w, s.h, false)
@@ -90,6 +94,7 @@ func TestWindow_PresentationSink(t *testing.T) {
 
 	dirty := rasm.R(12, 4, 2, 2)
 	ctx.DirtyRect(dirty)
+
 	n, err = ctx.Render(r, s.w, s.h, false)
 	require.NoError(t, err)
 	require.Equal(t, 2, n)
@@ -99,7 +104,9 @@ func TestWindow_PresentationSink(t *testing.T) {
 
 func TestWindow_SyncVulkanPlan(t *testing.T) {
 	w := &Window{host: &hostState{}, open: true, gpu: true, gpuForced: true, gpuAPI: selection.Vulkan}
+
 	w.raster = gpu.NewRaster(4, 4)
+
 	src := &fakeSource{fw: 4, fh: 4}
 	newSource := func(int, int) (gpuFrameSource, error) { return src, nil }
 	cands := []selection.RendererOption{{Name: selection.Vulkan, Available: true}}
@@ -109,6 +116,7 @@ func TestWindow_SyncVulkanPlan(t *testing.T) {
 	require.Same(t, src, w.vulkan())
 
 	w.raster.SetAlpha(true)
+
 	_, err = w.syncVulkanPlan(cands, newSource)
 	require.NoError(t, err)
 	require.Same(t, src, w.vulkan(), "an alpha raster keeps the Vulkan presenter")
@@ -137,12 +145,17 @@ func TestHostState_DrawFrame(t *testing.T) {
 			if mode == "resize" {
 				boom = vulkan.ErrDmabufSize
 			}
+
 			src := &dmaFake{}
+
 			src.sink = &gpu.FuncSink{EndFrameFunc: func() error { return boom }}
+
 			h := &hostState{}
 			win := &Window{host: h, ctx: rasm.NewContext(column.New(column.Opt{})), raster: gpu.NewRaster(4, 4)}
+
 			win.gpu, win.vkBack = true, src
 			win.raster.AttachSink(src.Sink())
+
 			if mode != "readback" {
 				win.dma, win.zeroCopy = &dmabufSet{ready: true}, true
 			}
@@ -169,7 +182,9 @@ func TestBuf_ReadFrame(t *testing.T) {
 		require.NoError(t, buf.readFrame(src, nil, true))
 		require.Equal(t, src.px, pixels(buf.data))
 		require.Equal(t, 1, src.reads)
+
 		src.px[0] = 9
+
 		require.Zero(t, testing.AllocsPerRun(10, func() { _ = buf.readFrame(src, nil, true) }))
 		require.Equal(t, uint32(9), pixels(buf.data)[0])
 	})
@@ -178,6 +193,7 @@ func TestBuf_ReadFrame(t *testing.T) {
 		buf := &Buf{w: 3, h: 4, data: make([]byte, 48)}
 		src := &fakeSource{fw: 4, fh: 4}
 		require.ErrorIs(t, buf.readFrame(src, nil, true), ErrNoVulkanPresenter)
+
 		buf.w = 4
 		require.ErrorIs(t, buf.readFrame(src, nil, true), ErrNoVulkanPresenter)
 		require.Zero(t, src.reads)
@@ -196,6 +212,7 @@ func TestWindow_Vulkan(t *testing.T) {
 		r := gpu.NewRaster(4, 3)
 		src := &fakeSource{fw: 4, fh: 3}
 		r.AttachSink(src.Sink())
+
 		win := &Window{raster: r, vkBack: src, gpu: true}
 
 		win.detachVulkanLocked()
@@ -219,35 +236,45 @@ func TestWindow_Vulkan(t *testing.T) {
 			root := column.New(column.Opt{}).BaseWidget()
 			child := button.New("VK", button.Opt{})
 			root.Add(child)
+
 			ctx := rasm.NewContext(root)
 
 			win, err := NewWindow("vulkan readback", ctx, 48, 40)
 			require.NoError(t, err)
+
 			defer win.Free()
+
 			win.Show()
+
 			if err := win.RenderNow(); err != nil {
 				t.Fatalf("no Vulkan presenter on this machine: %v", err)
 			}
+
 			require.True(t, win.GPU(), "the Vulkan sink is attached")
 			require.Equal(t, 1, win.Frames())
 
 			back := win.vulkan()
 			require.NotNil(t, back)
+
 			fw, fh := back.FrameSize()
 			require.Equal(t, 48, fw)
 			require.Equal(t, 40, fh)
 
 			win.mu.Lock()
+
 			idx := win.lastBuf
 			win.mu.Unlock()
+
 			frame := make([]uint32, fw*fh)
 			require.NoError(t, back.ReadFrame(frame))
+
 			got := pixels(win.bufs[idx].data)
 			require.Equal(t, frame, got, "the shm buffer holds the Vulkan readback")
 
 			// a resize re-renders full and lands in the target's new size
 			win.SetSize(56, 44)
 			require.NoError(t, win.RenderNow())
+
 			fw, fh = back.FrameSize()
 			require.Equal(t, 56, fw)
 			require.Equal(t, 44, fh)
@@ -260,6 +287,7 @@ func TestWindow_Vulkan(t *testing.T) {
 	t.Run("VulkanFrameMatchesSoftwareShape", func(t *testing.T) {
 		// the readback is top-down 0xAARRGGBB: the same words blitDamage copies
 		const w, h = 2, 2
+
 		frame := []uint32{0x00112233, 0x00445566, 0x00778899, 0x00AABBCC}
 		b := &Buf{data: make([]byte, w*h*4), w: w, h: h}
 		require.True(t, blitDamage(b, frame, w, h, [][4]int{{0, 0, w, h}}, true))

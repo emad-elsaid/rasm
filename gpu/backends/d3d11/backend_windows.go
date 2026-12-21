@@ -106,23 +106,27 @@ func New(hwnd uintptr) (*Backend, error) {
 	if !Available() {
 		return nil, errors.New("d3d11: runtime or shader compiler unavailable")
 	}
+
 	b := &Backend{atlas: frame.NewGlyphAtlas(0), images: frame.NewCache[imageKey, *object](0)}
 	if err := b.open(hwnd); err != nil {
 		b.Close()
 
 		return nil, err
 	}
+
 	if err := b.pipeline(); err != nil {
 		b.Close()
 
 		return nil, err
 	}
+
 	b.white = b.upload(1, 1, []byte{255, 255, 255, 255})
 	if err := b.err; err != nil {
 		b.Close()
 
 		return nil, err
 	}
+
 	b.sink = gpu.FuncSink{
 		BeginFrameFunc: b.begin, EndFrameFunc: b.end, SampleFunc: b.sample,
 		ScissorFunc: b.batch.Scissor, ClearRectFunc: b.batch.Clear, BorrowTriangles: true,
@@ -148,9 +152,11 @@ func (b *Backend) Err() error {
 func (b *Backend) Close() {
 	b.targets.Close()
 	b.deferred.release()
+
 	if b.context != nil {
 		b.context.call(clearState)
 	}
+
 	b.releaseTextures()
 	b.releasePages()
 	b.images.Each(func(_ imageKey, v *object) { v.release() })
@@ -161,18 +167,26 @@ func (b *Backend) Close() {
 	} {
 		o.release()
 	}
+
 	*b = Backend{err: errors.New("d3d11: backend closed")}
 }
 
 func (b *Backend) open(hwnd uintptr) error {
 	const hardware, bgraSupport, sdkVersion = 1, 0x20, 7
+
 	desc := swapChainDesc{format: bgra8, samples: 1, usage: 0x20, buffers: 2, hwnd: hwnd, windowed: 1}
-	var chain *swapChainDesc
-	var out **object
+
+	var (
+		chain *swapChainDesc
+		out   **object
+	)
+
 	if hwnd != 0 {
 		chain, out = &desc, &b.swap
 	}
+
 	var level uint32
+
 	levels := [...]uint32{0xb000, 0xa100, 0xa000}
 	hr, _, _ := createDevice.Call(
 		0,
@@ -188,7 +202,9 @@ func (b *Backend) open(hwnd uintptr) error {
 		uintptr(unsafe.Pointer(&level)),
 		uintptr(unsafe.Pointer(&b.context)),
 	)
+
 	b.limit = 8192
+
 	if level >= 0xb000 {
 		b.limit = 16384
 	}
@@ -202,17 +218,22 @@ func (b *Backend) open(hwnd uintptr) error {
 
 func (b *Backend) disableFullscreen(hwnd uintptr) error {
 	const getParent, makeWindowAssociation, noAltEnter = 6, 8, 2
+
 	iid := windows.GUID{
 		Data1: 0x7b7166ec,
 		Data2: 0x21c7,
 		Data3: 0x44ae,
 		Data4: [8]byte{0xb2, 0x1a, 0xc9, 0xae, 0x32, 0x1a, 0xe3, 0x69},
 	}
+
 	var factory *object
+
 	hr := b.swap.call(getParent, uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&factory)))
+
 	if err := check("get DXGI factory", hr); err != nil {
 		return err
 	}
+
 	defer factory.release()
 
 	return check("disable DXGI Alt+Enter", factory.call(makeWindowAssociation, hwnd, noAltEnter))

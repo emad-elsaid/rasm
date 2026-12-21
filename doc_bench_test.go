@@ -119,13 +119,17 @@ func BenchmarkWidget(b *testing.B) {
 			ctx := coretest.Bind(sampleRoot(widget))
 			defer ctx.Free()
 			defer ctx.Root.Free()
+
 			frame := gpu.NewRaster(widgetWidth, widgetHeight)
+
 			_, _ = ctx.Render(frame, widgetWidth, widgetHeight, true)
+
 			b.Run("paint", func(b *testing.B) {
 				b.ReportAllocs()
 
 				for b.Loop() {
 					exerciseModal(widget)
+
 					_, _ = ctx.Render(frame, widgetWidth, widgetHeight, true)
 				}
 			})
@@ -168,8 +172,10 @@ func checkModal(t *testing.T, w rasm.Widget, frame *gpu.Raster) {
 	switch w.(type) {
 	case *eyedropper.Eyedropper:
 		var picked [3]float32
+
 		ctx.BeginModal(eyedropper.New(func(rgb [3]float32) { picked = rgb }))
 		ctx.Press(10, 10, 0)
+
 		px := frame.Pixels()[10*widgetWidth+10]
 		require.Equal(t, [3]float32{float32(px>>16&255) / 255, float32(px>>8&255) / 255, float32(px&255) / 255}, picked)
 		require.Nil(t, ctx.Modal)

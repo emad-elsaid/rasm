@@ -35,6 +35,7 @@ func Offset(hue, radius float32) (float32, float32) {
 // RGB converts HSV to RGB without wrapping the hue.
 func RGB(h, s, v float32) (float32, float32, float32) {
 	h *= 6
+
 	r := float32(math.Abs(float64(h-3))) - 1
 	g := 2 - float32(math.Abs(float64(h-2)))
 	b := 2 - float32(math.Abs(float64(h-4)))

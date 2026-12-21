@@ -20,14 +20,18 @@ func (b *Backend) init() error {
 	if err != nil {
 		return err
 	}
+
 	b.renderPass = rp
+
 	b.loadPass, err = b.createRenderPass(vkImageLayoutTransferSrc, true)
 	if err != nil {
 		return err
 	}
+
 	if err := b.createPipeline(); err != nil {
 		return err
 	}
+
 	if err := b.initSamplers(); err != nil {
 		return err
 	}
@@ -35,6 +39,7 @@ func (b *Backend) init() error {
 	if err := b.initCommands(); err != nil {
 		return err
 	}
+
 	b.onClose(b.destroySwapchain)
 	b.onClose(b.destroyTarget)
 	b.onClose(b.destroyBuffers)
@@ -44,6 +49,7 @@ func (b *Backend) init() error {
 	if err != nil {
 		return err
 	}
+
 	b.blank = blank
 	b.markDirty(blank, []byte{255, 255, 255, 255})
 
@@ -68,6 +74,7 @@ func (b *Backend) createRenderPass(final uint32, load bool) (uint64, error) {
 		att.LoadOp = vkAttachmentLoadLoad
 		att.InitialLayout = final
 	}
+
 	ref := attachmentReference{Attachment: 0, Layout: vkImageLayoutColorAttachment}
 	sub := subpassDescription{
 		PipelineBindPoint:    vkPipelineBindPointGraphics,
@@ -101,10 +108,13 @@ func (b *Backend) createRenderPass(final uint32, load bool) (uint64, error) {
 		DependencyCount: 2,
 		PDependencies:   &deps[0],
 	}
+
 	var pass uint64
+
 	if res := b.api.createRenderPass(b.dev, &ci, nil, &pass); res != 0 {
 		return 0, fmt.Errorf("vulkan: render pass: %d", res)
 	}
+
 	b.onClose(func() { b.api.destroyRenderPass(b.dev, pass, nil) })
 
 	return pass, nil
@@ -187,10 +197,13 @@ func (b *Backend) createPipelineLayout() error {
 	dl := descriptorSetLayoutCreateInfo{
 		SType: stDescriptorSetLayoutCreateInfo, BindingCount: 1, PBindings: &binding0,
 	}
+
 	if res := a.createDescSetLayout(b.dev, &dl, nil, &b.descLayout); res != 0 {
 		return fmt.Errorf("vulkan: descriptor set layout: %d", res)
 	}
+
 	b.onClose(func() { a.destroyDescSetLayout(b.dev, b.descLayout, nil) })
+
 	pr := pushConstantRange{
 		StageFlags: vkShaderStageVertex, Offset: 0, Size: pushBytes,
 	}
@@ -198,9 +211,11 @@ func (b *Backend) createPipelineLayout() error {
 		SType: stPipelineLayoutCreateInfo, SetLayoutCount: 1, PSetLayouts: &b.descLayout,
 		PushConstantRangeCount: 1, PPushConstantRanges: &pr,
 	}
+
 	if res := a.createPipelineLayout(b.dev, &pl, nil, &b.layout); res != 0 {
 		return fmt.Errorf("vulkan: pipeline layout: %d", res)
 	}
+
 	b.onClose(func() { a.destroyPipelineLayout(b.dev, b.layout, nil) })
 
 	return nil
@@ -209,6 +224,7 @@ func (b *Backend) createPipelineLayout() error {
 func (b *Backend) createPipeline() error {
 	a := b.api
 	gi := pipelineState()
+
 	if err := b.createPipelineLayout(); err != nil {
 		return err
 	}
@@ -218,23 +234,28 @@ func (b *Backend) createPipeline() error {
 		return err
 	}
 	defer a.destroyShaderModule(b.dev, vert, nil)
+
 	frag, err := b.shaderModule(fragSPV)
 	if err != nil {
 		return err
 	}
 	defer a.destroyShaderModule(b.dev, frag, nil)
+
 	main, _ := syscall.BytePtrFromString("main")
 	stages := [2]pipelineShaderStageCreateInfo{
 		{SType: stPipelineShaderStageCreateInfo, Stage: vkShaderStageVertex, Module: vert, PName: main},
 		{SType: stPipelineShaderStageCreateInfo, Stage: vkShaderStageFragment, Module: frag, PName: main},
 	}
+
 	gi.StageCount = 2
 	gi.PStages = &stages[0]
 	gi.Layout = b.layout
 	gi.RenderPass = b.renderPass
+
 	if res := a.createGraphicsPipeline(b.dev, 0, 1, &gi, nil, &b.pipeline); res != 0 {
 		return fmt.Errorf("vulkan: graphics pipeline: %d", res)
 	}
+
 	b.onClose(func() { a.destroyPipeline(b.dev, b.pipeline, nil) })
 
 	return b.createLCDPipeline(&gi)
@@ -242,13 +263,18 @@ func (b *Backend) createPipeline() error {
 
 func (b *Backend) createLCDPipeline(gi *graphicsPipelineCreateInfo) error {
 	a := b.api
+
 	gi.PDynamicState.DynamicStateCount = 3
+
 	blend := gi.PColorBlendState.PAttachments
+
 	blend.SrcColorBlendFactor = vkBlendFactorConstantColor
 	blend.DstColorBlendFactor = vkBlendFactorOneMinusSrcColor
+
 	if res := a.createGraphicsPipeline(b.dev, 0, 1, gi, nil, &b.lcdPipeline); res != 0 {
 		return fmt.Errorf("vulkan: LCD pipeline: %d", res)
 	}
+
 	b.onClose(func() { a.destroyPipeline(b.dev, b.lcdPipeline, nil) })
 
 	return nil
@@ -261,7 +287,9 @@ func (b *Backend) shaderModule(code []byte) (uint64, error) {
 		CodeSize: uintptr(len(code)),
 		PCode:    (*uint32)(unsafe.Pointer(unsafe.SliceData(code))),
 	}
+
 	var mod uint64
+
 	if res := b.api.createShaderModule(b.dev, &ci, nil, &mod); res != 0 {
 		return 0, fmt.Errorf("vulkan: shader module: %d", res)
 	}
@@ -277,6 +305,7 @@ type descriptorPool struct {
 // texturePool grows independently of cache size because retired draws retain their sets.
 func (b *Backend) texturePool() (*descriptorPool, error) {
 	const poolSets = 256
+
 	for _, p := range b.descPools {
 		if p.live < poolSets {
 			return p, nil
@@ -294,9 +323,11 @@ func (b *Backend) texturePool() (*descriptorPool, error) {
 		PPoolSizes:    &poolSize,
 	}
 	p := new(descriptorPool)
+
 	if res := b.api.createDescPool(b.dev, &pool, nil, &p.handle); res != 0 {
 		return nil, fmt.Errorf("vulkan: descriptor pool: %d", res)
 	}
+
 	b.descPools = append(b.descPools, p)
 
 	return p, nil
@@ -319,9 +350,11 @@ func (b *Backend) initSamplers() error {
 		if !nearest {
 			s.MagFilter, s.MinFilter = vkFilterLinear, vkFilterLinear
 		}
+
 		if res := a.createSampler(b.dev, &s, nil, &b.samplers[i]); res != 0 {
 			return fmt.Errorf("vulkan: sampler: %d", res)
 		}
+
 		sampler := b.samplers[i]
 		b.onClose(func() { a.destroySampler(b.dev, sampler, nil) })
 	}
@@ -332,27 +365,37 @@ func (b *Backend) initSamplers() error {
 func (b *Backend) initCommands() error {
 	a := b.api
 	cp := commandPoolCreateInfo{SType: stCommandPoolCreateInfo, Flags: vkCommandPoolReset, QueueFamilyIndex: b.qfam}
+
 	if res := a.createCommandPool(b.dev, &cp, nil, &b.cmdPool); res != 0 {
 		return fmt.Errorf("vulkan: command pool: %d", res)
 	}
+
 	b.onClose(func() { a.destroyCommandPool(b.dev, b.cmdPool, nil) })
+
 	alloc := commandBufferAllocateInfo{
 		SType: stCommandBufferAllocateInfo, CommandPool: b.cmdPool,
 		Level: vkCommandBufferPrimary, CommandBufferCount: 2,
 	}
 	cmds := [2]uint64{}
+
 	if res := a.allocateCommandBufs(b.dev, &alloc, &cmds[0]); res != 0 {
 		return fmt.Errorf("vulkan: command buffer: %d", res)
 	}
+
 	b.cmd, b.pcmd = cmds[0], cmds[1]
+
 	fence := fenceCreateInfo{SType: stFenceCreateInfo}
+
 	if res := a.createFence(b.dev, &fence, nil, &b.fence); res != 0 {
 		return fmt.Errorf("vulkan: fence: %d", res)
 	}
+
 	b.onClose(func() { a.destroyFence(b.dev, b.fence, nil) })
+
 	if res := a.createFence(b.dev, &fence, nil, &b.pfence); res != 0 {
 		return fmt.Errorf("vulkan: present fence: %d", res)
 	}
+
 	b.onClose(func() { a.destroyFence(b.dev, b.pfence, nil) })
 
 	return nil

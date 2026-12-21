@@ -14,6 +14,7 @@ func main() {
 	// #region frame
 	name := label.New("Name", label.Opt{})
 	name.SetGeometry(rasm.Geom{Manager: rasm.GeomGrid, Sticky: rasm.AnchorW})
+
 	form := frame.New(name)
 	form.SetGridWeight(1, 0, 1, 120)
 	// #endregion frame

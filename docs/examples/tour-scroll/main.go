@@ -19,6 +19,7 @@ func main() {
 	} {
 		rows.Add(label.New(text, label.Opt{}))
 	}
+
 	scroll := scroll.New(rows, scroll.Opt{Rows: new(4.0)})
 	// #endregion tour-scroll
 	example.Show("tour-scroll", 420, 240, scroll)

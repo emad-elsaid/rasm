@@ -9,8 +9,11 @@ func curveSegs(radius float32, sweep, density float64, minimum int) int {
 	if !(radius > 0) {
 		return minimum
 	}
+
 	const tolerance = 1.0 / 1024
+
 	const fanBudget = (1 << 20) / (3 * 24) // 1 MiB of position and color triples
+
 	r := float64(radius)
 	n := min(r*density, sweep*math.Sqrt(r/(8*tolerance)))
 
@@ -27,20 +30,27 @@ func roundedPath(x, y, w, h, rad float32, corners, segs int) []vec2 {
 	if w <= 0 || h <= 0 {
 		return nil
 	}
+
 	rad = clampf(rad, 0, min(w, h)*0.5)
+
 	var rr [4]float32
+
 	if corners&CornerTopLeft != 0 {
 		rr[0] = rad
 	}
+
 	if corners&CornerTopRight != 0 {
 		rr[1] = rad
 	}
+
 	if corners&CornerBottomRight != 0 {
 		rr[2] = rad
 	}
+
 	if corners&CornerBottomLeft != 0 {
 		rr[3] = rad
 	}
+
 	centers := [4]vec2{
 		{x + rr[0], y + rr[0]},
 		{x + w - rr[1], y + rr[1]},
@@ -57,12 +67,14 @@ func roundedPath(x, y, w, h, rad float32, corners, segs int) []vec2 {
 			for i := 0; i <= segs; i++ {
 				p = append(p, vec2{cx, cy})
 			}
+
 			continue
 		}
 
 		a := starts[c]
 		for i := 0; i <= segs; i++ {
 			ang := a + step*float32(i)
+
 			p = append(p, vec2{
 				cx + rr2*float32(math.Cos(float64(ang))),
 				cy + rr2*float32(math.Sin(float64(ang))),
@@ -82,6 +94,7 @@ func ellipsePath(cx, cy, rx, ry float32, n int) []vec2 {
 	p := make([]vec2, n)
 	for i := range n {
 		a := 2 * float32(math.Pi) * float32(i) / float32(n)
+
 		p[i] = vec2{
 			cx + rx*float32(math.Cos(float64(a))),
 			cy + ry*float32(math.Sin(float64(a))),
@@ -103,6 +116,7 @@ func (b *streamBatch) fan(path []vec2, center vec2, cc [4]float32, cols [][4]flo
 		if cols != nil {
 			c1, c2 = cols[i], cols[(i+1)%n]
 		}
+
 		b.tri(center, path[i], path[(i+1)%n], cc, c1, c2)
 	}
 }
@@ -132,9 +146,11 @@ func (b *streamBatch) fringe(path []vec2, cy, dy float32, col [4]float32) {
 	for i := range n {
 		j := (i + 1) % n
 		a, c := path[i], path[j]
+
 		if a[1] < cy && c[1] < cy {
 			continue
 		}
+
 		b.quad(a, c, vec2{c[0], c[1] + dy}, vec2{a[0], a[1] + dy}, col)
 	}
 }
@@ -143,9 +159,11 @@ func (r *Raster) streamFillRect(x, y, w, h float32, rgba [4]float32) {
 	if _, _, _, _, ok := r.clipBox(x, y, x+w, y+h); !ok {
 		return
 	}
+
 	if !(rgba[3] > 0) {
 		return
 	}
+
 	b := r.takeBatch()
 	b.quad(vec2{x, y}, vec2{x + w, y}, vec2{x + w, y + h}, vec2{x, y + h}, rgba)
 	r.emitBatch(&b)
@@ -155,18 +173,22 @@ func (r *Raster) streamRoundRect(x, y, w, h, radius float32, rgba [4]float32) {
 	if w <= 0 || h <= 0 {
 		return
 	}
+
 	rad := min(radius, min(w, h)*0.5)
 	if rad <= 0.25 {
 		r.streamFillRect(x, y, w, h, rgba)
 
 		return
 	}
+
 	if _, _, _, _, ok := r.clipBox(x, y, x+w, y+h); !ok {
 		return
 	}
+
 	if !(rgba[3] > 0) {
 		return
 	}
+
 	path := roundedPath(x, y, w, h, rad, CornerAll, arcSegs(rad))
 	b := r.takeBatch()
 	b.fan(path, vec2{x + w*0.5, y + h*0.5}, rgba, nil)
@@ -177,15 +199,19 @@ func (r *Raster) streamCircle(cx, cy, radius, lineWidth float32, rgba [4]float32
 	if radius <= 0 {
 		return
 	}
+
 	ext := radius + max(lineWidth, 0) + 1
 	if _, _, _, _, ok := r.clipBox(cx-ext, cy-ext, cx+ext, cy+ext); !ok {
 		return
 	}
+
 	if !(rgba[3] > 0) {
 		return
 	}
+
 	segs := circleSegs(radius, radius)
 	b := r.takeBatch()
+
 	if lineWidth > 0 {
 		half := lineWidth * 0.5
 		ro, ri := radius+half, max(radius-half, 0)
@@ -196,6 +222,7 @@ func (r *Raster) streamCircle(cx, cy, radius, lineWidth float32, rgba [4]float32
 	} else {
 		b.fan(ellipsePath(cx, cy, radius, radius, segs), vec2{cx, cy}, rgba, nil)
 	}
+
 	r.emitBatch(&b)
 }
 
@@ -204,19 +231,24 @@ func (r *Raster) streamEllipse(cx, cy, rx, ry, lineWidth float32, rgba [4]float3
 	if rx <= 0 || ry <= 0 {
 		return
 	}
+
 	if absf(rx-ry) < 1e-3 {
 		r.streamCircle(cx, cy, rx, lineWidth, rgba)
 
 		return
 	}
+
 	ext := max(lineWidth, 0) + 1
 	if _, _, _, _, ok := r.clipBox(cx-rx-ext, cy-ry-ext, cx+rx+ext, cy+ry+ext); !ok {
 		return
 	}
+
 	if !(rgba[3] > 0) {
 		return
 	}
+
 	b := r.takeBatch()
+
 	if lineWidth > 0 {
 		half := lineWidth * 0.5
 		no := circleSegs(rx, ry)
@@ -225,6 +257,7 @@ func (r *Raster) streamEllipse(cx, cy, rx, ry, lineWidth float32, rgba [4]float3
 	} else {
 		b.fan(ellipsePath(cx, cy, rx, ry, circleSegs(rx, ry)), vec2{cx, cy}, rgba, nil)
 	}
+
 	r.emitBatch(&b)
 }
 
@@ -240,9 +273,11 @@ func ellipseRing(cx, cy, rx, ry, half float32, n int) (outer, inner []vec2) {
 		px, py := cx+rx*ca, cy+ry*sa
 		nx, ny := ca/rx, sa/ry
 		l := sqrtf(nx*nx + ny*ny)
+
 		if l == 0 {
 			l = 1
 		}
+
 		nx, ny = nx/l, ny/l
 		outer[i] = vec2{px + nx*half, py + ny*half}
 		inner[i] = vec2{px - nx*half, py - ny*half}
@@ -256,41 +291,56 @@ func (r *Raster) streamLine(x1, y1, x2, y2, width float32, rgba [4]float32) {
 	if width <= 0 {
 		width = 1
 	}
+
 	if y1 == y2 {
 		xa, xb := min(x1, x2), max(x1, x2)
 		r.streamFillRect(xa, y1-(width-1)*0.5, max(xb-xa, 1), width, rgba)
 
 		return
 	}
+
 	if x1 == x2 {
 		ya, yb := min(y1, y2), max(y1, y2)
 		r.streamFillRect(x1-(width-1)*0.5, ya, width, max(yb-ya, 1), rgba)
 
 		return
 	}
+
 	ax, ay, bx, by := x1+0.5, y1+0.5, x2+0.5, y2+0.5
 	hw := width * 0.5
+
 	if _, _, _, _, ok := r.clipBox(
 		min(ax, bx)-hw-1, min(ay, by)-hw-1,
 		max(ax, bx)+hw+1, max(ay, by)+hw+1); !ok {
 		return
 	}
+
 	if !(rgba[3] > 0) {
 		return
 	}
+
 	if width <= 1 {
 		if !r.emitClip() {
 			return
 		}
+
 		r.sink.Lines([][2]float32{{ax, ay}, {bx, by}},
 			[][4]float32{rgba, rgba})
 
 		return
 	}
+
 	segs := curveSegs(hw, 2*math.Pi, 24, 16)
 	nx, ny := lineNormal(ax, ay, bx, by)
 	b := r.takeBatch()
+	b.lineCap(ax, ay, hw, segs, rgba)
+	b.lineCap(bx, by, hw, segs, rgba)
+	b.quad(vec2{ax + nx*hw, ay + ny*hw}, vec2{bx + nx*hw, by + ny*hw},
+		vec2{bx - nx*hw, by - ny*hw}, vec2{ax - nx*hw, ay - ny*hw}, rgba)
+	r.emitBatch(&b)
+}
 
+func (b *streamBatch) lineCap(ax, ay, hw float32, segs int, rgba [4]float32) {
 	for i := range segs {
 		a := 2 * float32(math.Pi) * float32(i) / float32(segs)
 		n := 2 * float32(math.Pi) * float32(i+1) / float32(segs)
@@ -298,23 +348,13 @@ func (r *Raster) streamLine(x1, y1, x2, y2, width float32, rgba [4]float32) {
 		q := vec2{ax + hw*float32(math.Cos(float64(n))), ay + hw*float32(math.Sin(float64(n)))}
 		b.tri(vec2{ax, ay}, p, q, rgba, rgba, rgba)
 	}
-
-	for i := range segs {
-		a := 2 * float32(math.Pi) * float32(i) / float32(segs)
-		n := 2 * float32(math.Pi) * float32(i+1) / float32(segs)
-		p := vec2{bx + hw*float32(math.Cos(float64(a))), by + hw*float32(math.Sin(float64(a)))}
-		q := vec2{bx + hw*float32(math.Cos(float64(n))), by + hw*float32(math.Sin(float64(n)))}
-		b.tri(vec2{bx, by}, p, q, rgba, rgba, rgba)
-	}
-	b.quad(vec2{ax + nx*hw, ay + ny*hw}, vec2{bx + nx*hw, by + ny*hw},
-		vec2{bx - nx*hw, by - ny*hw}, vec2{ax - nx*hw, ay - ny*hw}, rgba)
-	r.emitBatch(&b)
 }
 
 // lineNormal is the unit normal of a segment.
 func lineNormal(ax, ay, bx, by float32) (float32, float32) {
 	vx, vy := bx-ax, by-ay
 	l := sqrtf(vx*vx + vy*vy)
+
 	if l == 0 {
 		return 0, 1
 	}

@@ -26,16 +26,19 @@ type accessibility struct {
 
 func (i *Inspector) accessibilityPage() rasm.Widget {
 	a := &i.accessibility
+
 	a.summary = label.New("", label.Opt{Bold: true})
 	a.detail = label.New("Select a row to inspect its accessible state", label.Opt{})
 	a.rows = list.New(nil, -1, list.Opt{Rows: 5, Fill: true, OnChange: i.describeAccessible})
 	a.rows.NoRename = true
 	a.rows.NoUndo = true
+
 	filter := text.New(
 		"",
 		"",
 		text.Opt{Live: true, Placeholder: "Filter by role or accessible name", OnChange: func(s string) {
 			a.filter = strings.ToLower(s)
+
 			i.updateAccessibility()
 		}},
 	)
@@ -49,6 +52,7 @@ func (i *Inspector) accessibilityPage() rasm.Widget {
 				false,
 				checkbox.Opt{Fixed: true, OnChange: func(on bool) {
 					a.issues = on
+
 					i.updateAccessibility()
 				}},
 			),
@@ -61,54 +65,75 @@ func (i *Inspector) updateAccessibility() {
 	a := &i.accessibility
 	nodes, focus := a11y.Tree(i.ctx, "Application")
 	depth := make([]int, len(nodes))
-	var lines []string
-	var selected uint64
+
+	var (
+		lines    []string
+		selected uint64
+	)
+
 	if j := int(a.rows.Value); j >= 0 && j < len(a.entries) {
 		selected = a.entries[j].ID
 	}
+
 	index := -1
+
 	clear(a.entries)
+
 	a.entries = a.entries[:0]
+
 	missing := 0
 
 	for j, n := range nodes {
 		if n.Parent >= 0 && int(n.Parent) < j {
 			depth[j] = depth[n.Parent] + 1
 		}
+
 		desc := role(n.Role) + "    " + n.Name
 		if n.Name == "" && n.Flags&(rasm.A11yFocusable|rasm.A11yClickable|rasm.A11yEditable) != 0 {
 			missing++
+
 			desc += "    ⚠ Missing name"
 		} else if a.issues {
 			continue
 		}
+
 		if a.filter != "" && !strings.Contains(strings.ToLower(desc), a.filter) {
 			continue
 		}
+
 		if n.ID == focus && focus != 0 {
 			desc += "    [focused]"
 		}
+
 		if n.Flags&rasm.A11yDisabled != 0 {
 			desc += "    [disabled]"
 		}
+
 		lines = append(lines, strings.Repeat("   ", min(depth[j], 32))+desc)
+
 		if n.ID == selected {
 			index = len(a.entries)
 		}
+
 		n.Widget = nil
 		a.entries = append(a.entries, n)
 	}
+
+	a.updateSummary(len(lines), len(nodes), missing)
+	setSelection(a.rows, lines, index)
+	i.describeAccessible(int(a.rows.Value))
+}
+
+func (a *accessibility) updateSummary(shown, total, missing int) {
 	setLabel(
 		a.summary,
 		fmt.Sprintf(
 			"Accessibility tree    %d of %d nodes    ·    %d interactive nodes without a name",
-			len(lines),
-			len(nodes),
+			shown,
+			total,
 			missing,
 		),
 	)
-	setSelection(a.rows, lines, index)
-	i.describeAccessible(int(a.rows.Value))
 }
 
 func (i *Inspector) describeAccessible(index int) {
@@ -118,6 +143,7 @@ func (i *Inspector) describeAccessible(index int) {
 
 		return
 	}
+
 	n := a.entries[index]
 	setLabel(
 		a.detail,

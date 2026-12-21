@@ -14,15 +14,23 @@ import (
 func TestTextPage(t *testing.T) {
 	page := textPage()
 	app := app.NewAppWith("Text", [2]int{1180, 760}, app.Opts{}, page)
+
 	defer app.Close()
+
 	frame := app.RenderRaster(1180, 760, true)
-	var rows int
-	var check func(*rasm.Base)
+
+	var (
+		rows  int
+		check func(*rasm.Base)
+	)
+
 	check = func(n *rasm.Base) {
 		if c, ok := n.Widget.(*textComparison); ok {
 			rows++
+
 			require.NoError(t, c.err)
 			require.NotNil(t, c.samples[1], c.title)
+
 			a, b := c.samples[0], c.samples[1]
 			require.False(t, slices.Equal(a.PX, b.PX), c.title)
 			require.GreaterOrEqual(t, n.H, 27+b.H)

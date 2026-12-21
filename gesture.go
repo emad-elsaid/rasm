@@ -17,6 +17,7 @@ func (ctx *Context) gestureTarget(x, y int) *Base {
 	if t != nil {
 		return t
 	}
+
 	if ctx.Modal != nil {
 		return nil
 	}
@@ -28,18 +29,23 @@ func (ctx *Context) inGesture(target *Base, x, y, kind int, amount float32, mods
 	if ctx.Modal != nil || amount == 0 {
 		return 0
 	}
+
 	ctx.HideTooltip()
+
 	r := 0
 
 	for n := range target.Lineage() {
 		if !n.Enabled() {
 			continue
 		}
+
 		if n == target && n.EventsEnabled() {
 			ref := strconv.Itoa(mods) + " " + strconv.Itoa(kind) + " " + strconv.Itoa(x-n.X) + " " + strconv.Itoa(y-n.Y)
 			Emit(n, EvGesture, ref, float64(amount), 0)
+
 			r = 1
 		}
+
 		e := ctx.makeEvent(n, x, y, mods)
 		if c, ok := n.Widget.(GestureHandler); ok {
 			if c.Gesture(&e, kind, amount) != 0 {
@@ -54,6 +60,7 @@ func (ctx *Context) inGesture(target *Base, x, y, kind int, amount float32, mods
 // Magnify sends a pinch centered at (x, y) to the target and its ancestors.
 func (ctx *Context) Magnify(x, y int, delta float32, mods int) int {
 	mods &= Shift | Ctrl | Alt
+
 	t := ctx.gestureTarget(x, y)
 
 	return ctx.inputEntry(func() int {
@@ -64,6 +71,7 @@ func (ctx *Context) Magnify(x, y int, delta float32, mods int) int {
 // Rotate sends a trackpad rotation in degrees around (x, y).
 func (ctx *Context) Rotate(x, y int, degrees float32, mods int) int {
 	mods &= Shift | Ctrl | Alt
+
 	t := ctx.gestureTarget(x, y)
 
 	return ctx.inputEntry(func() int {

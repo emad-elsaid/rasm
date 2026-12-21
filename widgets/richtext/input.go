@@ -15,16 +15,21 @@ func (w *Richtext) Press(e *rasm.InputEvent) int {
 	for _, b := range blocks {
 		b.discardBlurred()
 	}
+
 	if ctx := w.Ctx(); ctx != nil {
 		ctx.Focus = &w.Base
 	}
+
 	pos, run := w.hit(e)
+
 	w.pressed = run
+
 	if rasm.EvShift(e) {
 		w.pressed = -1
 	} else {
 		setAnchor(blocks, i, pos)
 	}
+
 	extend(blocks, i, pos)
 
 	return 1
@@ -35,11 +40,15 @@ func (w *Richtext) Drag(e *rasm.InputEvent) int {
 	if ctx := w.Ctx(); ctx != nil && ctx.Focus != &w.Base {
 		return 0
 	}
+
 	w.pressed = -1
+
 	blocks, _ := w.blocks()
 	j := nearest(blocks, e.X, e.Y)
 	local := *e
+
 	local.Lx, local.Ly = e.X-blocks[j].X, e.Y-blocks[j].Y
+
 	pos, _ := blocks[j].hit(&local)
 	extend(blocks, j, pos)
 
@@ -51,8 +60,11 @@ func (w *Richtext) Release(e *rasm.InputEvent) int {
 	if e.Dragged {
 		return w.Drag(e)
 	}
+
 	pressed := w.pressed
+
 	w.pressed = -1
+
 	if pressed >= 0 && e.Inside && w.onLink != nil {
 		if _, run := w.hit(e); run == pressed {
 			w.onLink(w.runs[run].Link)
@@ -71,9 +83,11 @@ func (w *Richtext) FinishEdit(bool) {
 	for _, b := range blocks {
 		if b != w && ctx != nil && b.Contains(ctx.PressX, ctx.PressY) {
 			transfer = true
+
 			break
 		}
 	}
+
 	w.clearSelection(transfer)
 }
 
@@ -105,16 +119,20 @@ func (w *Richtext) Key(e *rasm.InputEvent) int {
 func (w *Richtext) hit(e *rasm.InputEvent) (int, int) {
 	rd := rasm.RendererOf(w)
 	p := &w.page
+
 	if p.limit != w.W || len(p.lines) == 0 {
 		p = w.wrap(rd, w.W)
 	}
+
 	if e.Ly < 0 {
 		return 0, -1
 	}
+
 	i := p.lineAt(e.Ly)
 	if i == len(p.lines) {
 		return len(w.text), -1
 	}
+
 	row := p.lines[i]
 	if e.Lx < 0 {
 		return row.start, -1
@@ -125,6 +143,7 @@ func (w *Richtext) hit(e *rasm.InputEvent) (int, int) {
 		if x >= f.width {
 			continue
 		}
+
 		pos := f.fit(rd, w.text, x)
 		if pos < f.end {
 			next, _ := core.StrCursorStepNextUTF8(w.text[:f.end], pos)

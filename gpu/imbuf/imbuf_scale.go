@@ -28,13 +28,17 @@ func newBoxTaps(src, dst int) *boxTaps {
 		cum := 0.0
 		for k := i0; k < i1; k, n = k+1, n+1 {
 			cum += math.Min(b, float64(k)+1) - math.Max(a, float64(k))
+
 			target := uint32(math.Min(cum/scale, 1)*65536 + 0.5)
+
 			if k == i1-1 {
 				target = 65536 // the taps always total exactly 1.0
 			}
+
 			w[n] = target - prev // cumulative rounding keeps every tap non-negative
 			prev = target
 		}
+
 		t.first[i] = i0
 		t.count[i] = n
 		w = w[n:]
@@ -49,6 +53,7 @@ func boxSum(p []uint32, step int, w []uint32, n int) uint32 {
 	for k := range n {
 		c := p[k*step]
 		wk := w[k]
+
 		a += (c >> 24) * wk
 		r += ((c >> 16) & 0xFF) * wk
 		g += ((c >> 8) & 0xFF) * wk
@@ -60,6 +65,7 @@ func boxSum(p []uint32, step int, w []uint32, n int) uint32 {
 
 func boxFrame(src []uint32, sw, sh int, dst []uint32, dw, dh int, tmp []uint32, tx, ty *boxTaps) {
 	rows := src
+
 	if tx != nil {
 		for y := range sh {
 			s := src[y*sw:]
@@ -68,12 +74,16 @@ func boxFrame(src []uint32, sw, sh int, dst []uint32, dw, dh int, tmp []uint32, 
 
 			for x := range dw {
 				n := tx.count[x]
+
 				d[x] = boxSum(s[tx.first[x]:], 1, tx.w[wi:wi+n], n)
+
 				wi += n
 			}
 		}
+
 		rows = tmp
 	}
+
 	if ty != nil {
 		wi := 0
 
@@ -86,6 +96,7 @@ func boxFrame(src []uint32, sw, sh int, dst []uint32, dw, dh int, tmp []uint32, 
 			for x := range dw {
 				d[x] = boxSum(s[x:], dw, w, n)
 			}
+
 			wi += n
 		}
 	} else {
@@ -97,24 +108,34 @@ func imbScale(ib *ImBuf, w, h int) *ImBuf {
 	if ib == nil || w <= 0 || h <= 0 {
 		return ib
 	}
+
 	if w >= ib.X && h >= ib.Y {
 		return ib
 	}
+
 	w = min(w, ib.X)
 	h = min(h, ib.Y)
+
 	out := allocLike(ib, w, h)
+
 	if out == nil {
 		return ib
 	}
+
 	sx, sy := w != ib.X, h != ib.Y
+
 	var tx, ty *boxTaps
+
 	if sx {
 		tx = newBoxTaps(ib.X, w)
 	}
+
 	if sy {
 		ty = newBoxTaps(ib.Y, h)
 	}
+
 	var tmp []uint32
+
 	if sx && sy {
 		tmp = make([]uint32, w*ib.Y)
 	}
@@ -124,6 +145,7 @@ func imbScale(ib *ImBuf, w, h int) *ImBuf {
 		if sx && sy {
 			pass = tmp
 		}
+
 		boxFrame(ib.frameSlice(f), ib.X, ib.Y, out.frameSlice(f), w, h, pass, tx, ty)
 	}
 
@@ -135,9 +157,11 @@ func imbCrop(ib *ImBuf, x, y, w, h int) *ImBuf {
 	y = clampi(y, 0, ib.Y-1)
 	w = clampi(w, 1, ib.X-x)
 	h = clampi(h, 1, ib.Y-y)
+
 	if w == ib.X && h == ib.Y {
 		return ib
 	}
+
 	out := allocLike(ib, w, h)
 	if out == nil {
 		return ib
@@ -159,9 +183,11 @@ func imbOrient(ib *ImBuf, o int) *ImBuf {
 	if o < 2 || o > 8 {
 		return ib
 	}
+
 	w, h := ib.X, ib.Y
 	swap := o >= 5
 	out := allocLike(ib, w, h)
+
 	if swap {
 		out.X, out.Y = h, w
 		out.Rect = make([]uint32, out.X*out.Y*out.Frames)
@@ -169,6 +195,7 @@ func imbOrient(ib *ImBuf, o int) *ImBuf {
 		out.Crop[2], out.Crop[3] = float32(out.X), float32(out.Y)
 		out.SrcX, out.SrcY = ib.SrcY, ib.SrcX
 	}
+
 	ow, oh := out.X, out.Y
 
 	for f := range ib.Frames {
@@ -195,6 +222,7 @@ func imbOrient(ib *ImBuf, o int) *ImBuf {
 				default:
 					sx, sy = w-1-dy, dx
 				}
+
 				d[dy*ow+dx] = s[sy*w+sx]
 			}
 		}
@@ -209,6 +237,7 @@ func ImageFitApply(f ImageFit, iw, ih int) (dst, src [4]float32) {
 	if f.BoxW > 0 {
 		bw = float32(f.BoxW)
 	}
+
 	bh := float32(ih)
 	if f.BoxH > 0 {
 		bh = float32(f.BoxH)
@@ -216,6 +245,7 @@ func ImageFitApply(f ImageFit, iw, ih int) (dst, src [4]float32) {
 
 	kx := bw / float32(iw)
 	ky := bh / float32(ih)
+
 	var sx, sy float32
 
 	switch f.Fit {
@@ -240,6 +270,7 @@ func ImageFitApply(f ImageFit, iw, ih int) (dst, src [4]float32) {
 
 	x0, y0 := max(0, x), max(0, y)
 	x1, y1 := min(bw, x+w), min(bh, y+h)
+
 	dst = [4]float32{x0, y0, max(0, x1-x0), max(0, y1-y0)}
 	src = [4]float32{(x0 - x) / sx, (y0 - y) / sy, dst[2] / sx, dst[3] / sy}
 
@@ -253,6 +284,7 @@ func FitWithin(maxW, maxH int) ImageFit {
 		if maxW <= 0 {
 			f.BoxW = ImBufMaxSide
 		}
+
 		if maxH <= 0 {
 			f.BoxH = ImBufMaxSide
 		}
@@ -265,6 +297,7 @@ func FitWithin(maxW, maxH int) ImageFit {
 func ImagePlanFor(t ImageFit, iw, ih, orient int, vector bool) (ImagePlan, bool) {
 	dst, src := ImageFitApply(t, iw, ih)
 	p := ImagePlan{Src: src}
+
 	if dst[2] < 0.5 || dst[3] < 0.5 {
 		return p, false
 	}
@@ -273,6 +306,7 @@ func ImagePlanFor(t ImageFit, iw, ih, orient int, vector bool) (ImagePlan, bool)
 	if !vector {
 		capW = max(1, int(math.Ceil(float64(p.Src[2]))))
 	}
+
 	capH := ImBufMaxSide
 	if !vector {
 		capH = max(1, int(math.Ceil(float64(p.Src[3]))))
@@ -302,9 +336,11 @@ func WholeFit(info ImageInfo, want ImageFit) (ImageFit, bool) {
 	if dst[2] < 0.5 || dst[3] < 0.5 {
 		return ImageFit{}, false
 	}
+
 	step := func(s float64) float64 {
 		return math.Exp2(math.Ceil(math.Log2(s)*4-1e-6) / 4)
 	}
+
 	if info.Flags&ImageInfoVector != 0 {
 		sx := float64(dst[2]) / float64(src[2])
 		sy := float64(dst[3]) / float64(src[3])
@@ -315,6 +351,7 @@ func WholeFit(info ImageInfo, want ImageFit) (ImageFit, bool) {
 			PosX: 0.5, PosY: 0.5, Frame: want.Frame,
 		}, true
 	}
+
 	scale := math.Max(float64(dst[2])/float64(src[2]), float64(dst[3])/float64(src[3]))
 	scaleLimit := math.Min(1, step(scale))
 
@@ -333,7 +370,9 @@ func Finish(ib *ImBuf, p *ImagePlan) *ImBuf {
 	} else {
 		ib = imbScale(ib, p.FW, p.FH)
 	}
+
 	ib = imbOrient(ib, p.Orient)
+
 	kx := float64(ib.X) / float64(p.IW)
 	ky := float64(ib.Y) / float64(p.IH)
 	cx, cy := float64(p.Src[0])*kx, float64(p.Src[1])*ky
@@ -343,6 +382,7 @@ func Finish(ib *ImBuf, p *ImagePlan) *ImBuf {
 	py := int(math.Floor(cy + 1e-6))
 	pw := max(1, min(ib.X, int(math.Ceil(cx+cw-1e-6)))-px)
 	ph := max(1, min(ib.Y, int(math.Ceil(cy+ch-1e-6)))-py)
+
 	ib = imbCrop(ib, px, py, pw, ph)
 
 	ib.SrcX, ib.SrcY = p.IW, p.IH

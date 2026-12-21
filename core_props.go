@@ -24,32 +24,42 @@ func Stale(w Widget) {
 // UpdateStyle sets a style flag and invalidates drawing or layout on change.
 func (n *Base) UpdateStyle(field *bool, on, layout bool) {
 	n.Stale()
+
 	if *field == on {
 		return
 	}
+
 	*field = on
+
 	if layout {
 		n.Relayout()
 	}
+
 	n.Invalidate()
 }
 
 func (n *Base) setInteractive(field *bool, on, layout bool) {
 	n.Stale()
+
 	if *field == on {
 		return
 	}
+
 	*field = on
+
 	if layout {
 		n.Relayout()
 	}
+
 	if !on {
 		if w, ok := n.Widget.(interface{ CancelInteraction() }); ok {
 			w.CancelInteraction()
 		}
+
 		if ctx := n.Ctx(); ctx != nil {
 			ctx.forget(n)
 		}
 	}
+
 	n.Invalidate()
 }

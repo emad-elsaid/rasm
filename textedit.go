@@ -23,6 +23,7 @@ func (te *TextEdit) selection() (a, b int, ok bool) {
 	if te.Anchor < 0 || te.Anchor == te.Caret {
 		return 0, 0, false
 	}
+
 	a, b = te.Anchor, te.Caret
 	if a > b {
 		a, b = b, a
@@ -44,6 +45,7 @@ func (te *TextEdit) DeleteSelection() bool {
 	if !ok {
 		return false
 	}
+
 	te.deleteRange(a, b)
 
 	return true
@@ -51,11 +53,14 @@ func (te *TextEdit) DeleteSelection() bool {
 
 func (te *TextEdit) insert(s string) {
 	te.DeleteSelection()
+
 	// no line breaks in single-line fields
 	s = strings.NewReplacer("\n", " ", "\r", " ").Replace(s)
 	te.Text = te.Text[:te.Caret] + s + te.Text[te.Caret:]
 	te.Len = len(te.Text)
+
 	te.Caret += len(s)
+
 	te.Anchor = -1
 }
 
@@ -67,6 +72,7 @@ func (te *TextEdit) moveTo(to int, extend bool) {
 	} else {
 		te.Anchor = -1
 	}
+
 	te.Caret = ClampI(to, 0, te.Len)
 }
 
@@ -75,6 +81,7 @@ func teStep(te *TextEdit, pos int, next, word bool) int {
 	if next {
 		dir = core.CursorDirNext
 	}
+
 	jump := core.CursorJumpNone
 	if word {
 		jump = core.CursorJumpDelim
@@ -88,9 +95,11 @@ func TeKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 	if mods&Ctrl != 0 && mods&Alt == 0 && (KeysymIs(ks, "z") || KeysymIs(ks, "y")) {
 		redo := mods&Shift != 0 || KeysymIs(ks, "y")
 		dir := -1
+
 		if redo {
 			dir = 1
 		}
+
 		if s, pos, ok := te.Undo.Undo(dir); ok {
 			te.Text = s
 			te.Len = len(s)
@@ -100,8 +109,10 @@ func TeKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 
 		return TEChanged
 	}
+
 	before := te.Text
 	res := applyTextKey(te, ctx, text, ks, mods)
+
 	if res == TEChanged && before != te.Text {
 		te.Undo.Push(te.Text, te.Caret)
 	}
@@ -111,9 +122,11 @@ func TeKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 
 func applyTextKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 	ctrl, shift := mods&Ctrl != 0, mods&Shift != 0
+
 	if KeysymIs(ks, "ISO_Left_Tab") { // X11's Shift+Tab
 		return TEPrev
 	}
+
 	if KeysymIs(ks, "Tab") {
 		if shift {
 			return TEPrev
@@ -121,9 +134,11 @@ func applyTextKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 
 		return TENext // Tab advances to the next field.
 	}
+
 	if KeysymIs(ks, "Return") || KeysymIs(ks, "KP_Enter") {
 		return TEConfirm
 	}
+
 	if KeysymIs(ks, "Escape") {
 		return TECancel
 	}
@@ -177,9 +192,11 @@ func (te *TextEdit) selectionShortcut(ctx *Context, ks string) bool {
 		if !selected {
 			return true
 		}
+
 		if ctx != nil {
 			ctx.ClipboardSet(te.Text[a:b])
 		}
+
 		if KeysymIs(ks, "x") {
 			te.DeleteSelection()
 		}
@@ -197,15 +214,18 @@ func (te *TextEdit) selectionShortcut(ctx *Context, ks string) bool {
 // TeIndexAt returns the byte index nearest the given pixel position.
 func (rd *Renderer) TeIndexAt(te *TextEdit, px float32) int {
 	px += te.Scroll
+
 	prev := float32(0)
 
 	i := 0
 	for i < te.Len {
 		nx := teStep(te, i, true, false)
 		w := rd.maskedWidth(te.Text, nx, te.maskString())
+
 		if px < (prev+w)*0.5 {
 			return i
 		}
+
 		prev = w
 		i = nx
 	}
@@ -223,6 +243,7 @@ func (rd *Renderer) TeDrag(te *TextEdit, px float32) {
 	if te.Anchor < 0 {
 		te.Anchor = te.Caret
 	}
+
 	te.Caret = rd.TeIndexAt(te, px)
 }
 
@@ -271,6 +292,7 @@ func MaskText(s string, n int, mask string) string {
 	if n < 0 || n > len(s) {
 		n = len(s)
 	}
+
 	var b strings.Builder
 
 	for i := range n {
@@ -301,23 +323,29 @@ func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 	if len(ime.Text) > 0 {
 		compW = rd.TextWidth(ime.Text, false)
 	}
+
 	textPx := rd.maskedWidth(te.Text, te.Caret, mask)
 	caretPx := textPx + rd.ImeCaretOffset(ime, false)
+
 	if caretPx-te.Scroll > inner {
 		te.Scroll = caretPx - inner
 	} else if caretPx-te.Scroll < 0 {
 		te.Scroll = caretPx
 	}
+
 	tx := float32(rect.Xmin+p) - te.Scroll
 	h := float32(rect.H())
 	rd.ClipPush(rect.Xmin+1, rect.Ymin, rect.W()-2, rect.H())
 	ime.SetAnchor(Rect{})
+
 	if _, _, ok := te.selection(); ok {
 		ax := rd.maskedWidth(te.Text, te.Anchor, mask)
 		ime.SetAnchor(R(IRound(tx+ax), rect.Ymin, 1, rect.H()))
+
 		m := 0.15 * h
 		rd.Fill(tx+min(ax, textPx), float32(rect.Ymin)+m, max(ax, textPx)-min(ax, textPx), h-2*m, rd.Theme.Selection)
 	}
+
 	caret := ClampI(te.Caret, 0, len(te.Text))
 
 	switch {
@@ -332,6 +360,7 @@ func (rd *Renderer) TeDraw(te *TextEdit, rect *Rect, color [4]uint8) {
 	default:
 		rd.TextOut(tx, rd.TextBaseline(*rect), te.Text[:ClampI(te.Len, 0, len(te.Text))], color, false)
 	}
+
 	m := 0.2 * h
 	rd.Fill(FloorF(tx+caretPx), float32(rect.Ymin)+m, max(1, FloorF(0.1*float32(rd.Unit())+0.5)),
 		h-2*m, rd.Theme.Cursor)

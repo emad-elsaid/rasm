@@ -76,13 +76,16 @@ func newGL(d *gl.Device) (*scene, error) {
 		if addr == 0 {
 			return nil, fmt.Errorf("missing %s", name)
 		}
+
 		purego.RegisterFunc(fn, addr)
 	}
+
 	if err := s.link(); err != nil {
 		s.close()
 
 		return nil, err
 	}
+
 	s.genBuffers(1, &s.buffer)
 	s.bindBuffer(arrayBuffer, s.buffer)
 	s.bufferData(arrayBuffer, uintptr(len(mesh)), []byte(mesh), 0x88e4)
@@ -93,30 +96,37 @@ func newGL(d *gl.Device) (*scene, error) {
 
 func (s *scene) link() error {
 	s.program = s.createProgram()
+
 	var ok int32
 
 	for kind, source := range map[uint32]string{0x8b31: vertex, 0x8b30: fragment} {
 		shader := s.createShader(kind)
+
 		code := append([]byte(source), 0)
 		ptr := &code[0]
 		s.shaderSource(shader, 1, &ptr, 0)
 		s.compileShader(shader)
 		s.getShaderiv(shader, 0x8b81, &ok)
+
 		if ok == 0 {
 			s.deleteShader(shader)
 
 			return fmt.Errorf("viewport: shader %#x failed to compile", kind)
 		}
+
 		s.attachShader(s.program, shader)
 		s.deleteShader(shader)
 	}
+
 	s.bindAttribLocation(s.program, 0, "position")
 	s.bindAttribLocation(s.program, 1, "normal")
 	s.linkProgram(s.program)
 	s.getProgramiv(s.program, 0x8b82, &ok)
+
 	if ok == 0 {
 		return errors.New("viewport: shader link failed")
 	}
+
 	s.rotation = s.getUniformLocation(s.program, "rotation")
 	s.scale = s.getUniformLocation(s.program, "scale")
 
@@ -135,15 +145,19 @@ func (s *scene) draw(ctx gpu.Context, cam camera) error {
 		s.bindRenderbuffer(renderbuffer, s.depth)
 		s.renderbufferStorage(renderbuffer, 0x81a5, int32(w), int32(h))
 		s.framebufferRenderbuffer(framebuffer, 0x8d00, renderbuffer, s.depth)
+
 		if s.checkFramebufferStatus(framebuffer) != 0x8cd5 {
 			return errors.New("viewport: incomplete depth attachment")
 		}
+
 		s.width, s.height = w, h
 	}
+
 	s.enable(0x0b71)
 	s.clearColor(.095, .115, .15, 1)
 	s.clear(0x4100)
 	s.useProgram(s.program)
+
 	rot, scale := cam.rotation, cam.scale
 	s.uniform4f(s.rotation, rot[0], rot[1], rot[2], rot[3])
 	s.uniform2f(s.scale, scale[0], scale[1])
@@ -154,6 +168,7 @@ func (s *scene) draw(ctx gpu.Context, cam camera) error {
 		s.enableVertexAttribArray(i)
 		s.vertexAttribPointer(i, 3, 0x1402, 1, stride, uintptr(i)*6)
 	}
+
 	s.drawArrays(4, 0, int32(len(mesh)/stride))
 
 	return nil

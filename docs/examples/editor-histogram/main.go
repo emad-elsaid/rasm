@@ -14,13 +14,16 @@ func main() {
 
 		return
 	}
+
 	// #region editor-histogram
 	bins := make([]float64, 0, 64)
 
 	for i := range 64 {
 		v := 0.15 + 0.75*float64((i*7)%23)/23
+
 		bins = append(bins, v)
 	}
+
 	hist := histogram.New(bins, histogram.Opt{})
 	// #endregion editor-histogram
 	example.Show("editor-histogram", 440, 240, hist)
@@ -32,8 +35,10 @@ func alternate() {
 
 	for i := range 64 {
 		v := 0.15 + 0.75*float64((i*7)%23)/23
+
 		bins = append(bins, v*0.4, v*0.7, v)
 	}
+
 	hist := histogram.New(bins, histogram.Opt{
 		Height:   new(5.0),
 		Channels: 3,

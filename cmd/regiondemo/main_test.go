@@ -16,15 +16,19 @@ func TestBuildScene(t *testing.T) {
 	t.Setenv("RASM_GPU", "software") // the test samples raster pixels
 	require.True(t, host.Supported(), "live desktop required")
 	rasm.SetAnimations(false)
+
 	s := buildScene()
 	ctx := rasm.NewContext(s.root)
 	win, err := host.NewWindow("Rasm regions test", ctx, 760, 520)
 	require.NoError(t, err)
 	require.NotNil(t, win)
+
 	defer win.Free()
+
 	win.Show()
 	require.NoError(t, win.RenderNow())
 	require.GreaterOrEqual(t, win.Frames(), 1)
+
 	hh := int(26*rasm.Scale() + 0.5)
 	require.Equal(t, rasm.R(0, 0, 760, hh), rasm.R(s.header.X, s.header.Y, s.header.W, s.header.H))
 	require.Greater(t, s.sidebar.W, 0)

@@ -26,7 +26,9 @@ func TestNodes(t *testing.T) {
 	)
 	a.SetSelected(true)
 	c.SetSelected(true)
+
 	var deleted []*graphnode.GraphNode
+
 	editor := New(Opt{
 		OnDelete: func(nodes []*graphnode.GraphNode) { deleted = nodes },
 	}, a, b, c)
@@ -46,10 +48,12 @@ func TestNodeLinks(t *testing.T) {
 		Links: []NodeLink{{From: a, Out: 0, To: b, In: 0}},
 	}, a, b)
 	root.Add(editor)
+
 	c := graphnode.New("N", graphnode.Opt{})
 	Insert(editor, 1, c)
 	require.Equal(t, []*graphnode.GraphNode{a, c, b}, Nodes(editor))
 	require.Len(t, NodeLinks(editor), 1, "the link survives the insert")
+
 	d := graphnode.New("N", graphnode.Opt{})
 
 	require.True(t, Replace(editor, c, d))
@@ -57,6 +61,7 @@ func TestNodeLinks(t *testing.T) {
 	require.Len(t, NodeLinks(editor), 1)
 	require.True(t, Replace(editor, a, c))
 	require.True(t, Replace(editor, b, a))
+
 	links := NodeLinks(editor)
 	require.Len(t, links, 1)
 	require.Same(t, c, links[0].From)
@@ -65,6 +70,7 @@ func TestNodeLinks(t *testing.T) {
 	Clear(editor)
 	require.Empty(t, Nodes(editor))
 	require.Empty(t, NodeLinks(editor))
+
 	_ = ctx
 }
 
@@ -96,8 +102,11 @@ func TestReplace(t *testing.T) {
 func TestClear(t *testing.T) {
 	out := Output[int]("N")
 	out.Set(1)
+
 	src := graphnode.New("Source", graphnode.Opt{Outputs: []Socket{out.Socket}})
+
 	var editor *NodeEditor
+
 	dest := graphnode.New(
 		"Sink",
 		graphnode.Opt{Location: [2]float64{250, 0}, Inputs: []Socket{Input("N", func(v int) {
@@ -106,16 +115,21 @@ func TestClear(t *testing.T) {
 			}
 		})}},
 	)
+
 	editor = New(Opt{Links: []NodeLink{{To: dest}}}, src, dest)
+
 	ctx := rasm.NewContext(editor)
 	t.Cleanup(ctx.Free)
+
 	r := gpu.NewRaster(600, 400)
 
 	_, drawErr := ctx.Render(r, 600, 400, true)
 	require.NoError(t, drawErr)
+
 	x, y, _ := graphnode.SocketPos(editor, dest, true, 0)
 	ctx.Press(int(x), int(y), 0)
 	require.Empty(t, editor.Kids)
+
 	_, drawErr = ctx.Render(r, 600, 400, true)
 	require.NoError(t, drawErr)
 	ctx.Release(10, 10, 0)
@@ -126,9 +140,11 @@ func TestNodeEditor_ReplaceLinks(t *testing.T) {
 	a := nodeAdd(t, editor, "A", 20, 20, []string{"o|Out|float"})
 	b := nodeAdd(t, editor, "B", 300, 20, []string{"i|In|float"})
 	c := nodeAdd(t, editor, "C", 300, 200, []string{"i|In|float"})
+
 	_ = c
 
 	var events []nodeEmit
+
 	ctx.Tap = func(e rasm.Event) {
 		if c, ok := e.(rasm.ChangeEvent); ok {
 			events = append(events, nodeEmit{c.N, int(c.A), c.A, c.B})
@@ -136,6 +152,7 @@ func TestNodeEditor_ReplaceLinks(t *testing.T) {
 	}
 
 	editor.ReplaceLinks([]NodeLink{{From: a, To: b}})
+
 	links := linksGet(editor)
 	require.Len(t, links, 1)
 	require.Equal(t, indexedLink{0, 0, 1, 0}, links[0])
@@ -150,11 +167,13 @@ func TestNodeEditor_ReplaceLinks(t *testing.T) {
 	// an input takes one link: the old one is replaced.
 	require.NotNil(t, a)
 	addLink(editor, 2, 0, 1, 0)
+
 	links = linksGet(editor)
 	require.Equal(t, []indexedLink{{2, 0, 1, 0}}, links)
 
 	// Ignore links to missing nodes.
 	count := len(events)
+
 	editor.SetItems([]string{"2 0 1 0", "9 0 1 0", "0 0 8 0", "bad"})
 	require.Len(t, events, count)
 	require.Equal(t, []string{"2 0 1 0"}, editor.Items)
@@ -171,9 +190,11 @@ func TestRemoveNode(t *testing.T) {
 		_, editor := nodeRig(t, 700, 500)
 
 		var nodes []*graphnode.GraphNode
+
 		for i, l := range []string{"A", "B", "C", "D"} {
 			nodes = append(nodes, nodeAdd(t, editor, l, float32(20+i*10), 20, []string{"o|Out|float", "i|In|float"}))
 		}
+
 		// B->C, C->D, A->D
 		linksSet(editor, []indexedLink{{1, 0, 2, 1}, {2, 0, 3, 1}, {0, 0, 3, 1}})
 
@@ -202,9 +223,11 @@ func TestRemoveNode(t *testing.T) {
 			}
 		})
 	}
+
 	t.Run("surviving links keep their nodes", func(t *testing.T) {
 		editor, nodes := build(t)
 		RemoveNode(editor, nodes[0])
+
 		l := linksGet(editor)[0]
 		require.Same(t, nodes[1], editor.node(l.From))
 		require.Same(t, nodes[2], editor.node(l.To))

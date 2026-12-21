@@ -24,6 +24,7 @@ func Ports(sockets []Socket) []*Port {
 			if ports == nil {
 				ports = make([]*Port, len(sockets))
 			}
+
 			ports[i] = socket.port
 		}
 	}

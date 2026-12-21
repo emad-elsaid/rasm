@@ -17,13 +17,16 @@ type Search struct{ text.Text }
 func New(value string, o Opt) *Search {
 	w := &Search{}
 	rasm.InitBase(w, &w.LabelText, &w.LeadingIcon, &w.TextInput, &w.FieldStyle)
+
 	w.Icon = icons.Search
 	w.Live = true
 	textfield.Configure(&w.Field, "", value, textfield.Options(o))
 	w.SetPlaceholder(o.Placeholder)
+
 	if o.Icon != nil {
 		w.SetIcon(o.Icon)
 	}
+
 	if o.Live {
 		w.SetLive(true)
 	}

@@ -56,6 +56,7 @@ func animation() {
 		OnSeek: func(f float64) { frame.SetText(fmt.Sprintf("Frame %.0f", f)) },
 	})
 	track.SetView(0, 120)
+
 	gold := [4]uint8{255, 185, 63, 255}
 	track.SetEvents([]timeline.Event{
 		{Start: 8, Color: gold},

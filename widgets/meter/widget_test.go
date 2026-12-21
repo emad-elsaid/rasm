@@ -54,6 +54,7 @@ func TestMeter_High(t *testing.T) {
 func TestMeterRegion(t *testing.T) {
 	m := New(0, Opt{})
 	other := New(0, Opt{})
+
 	m.SetLow(0.2)
 	require.InDelta(t, 0.0, other.Low(), 0)
 	m.SetHigh(0.8)
@@ -62,26 +63,34 @@ func TestMeterRegion(t *testing.T) {
 
 	// middle is optimal: in [low, high] is 0, outside 1
 	m.SetOptimum(0.5)
+
 	m.Value = 0.5
 	require.Equal(t, 0, meterRegion(m))
+
 	m.Value = 0.1
 	require.Equal(t, 1, meterRegion(m))
 
 	// low region optimal: <= low 0, <= high 1, else 2
 	m.SetOptimum(0.1)
+
 	m.Value = 0.1
 	require.Equal(t, 0, meterRegion(m))
+
 	m.Value = 0.5
 	require.Equal(t, 1, meterRegion(m))
+
 	m.Value = 0.9
 	require.Equal(t, 2, meterRegion(m))
 
 	// high region optimal: >= high 0, >= low 1, else 2
 	m.SetOptimum(0.9)
+
 	m.Value = 0.8
 	require.Equal(t, 0, meterRegion(m))
+
 	m.Value = 0.2
 	require.Equal(t, 1, meterRegion(m))
+
 	m.Value = 0.1
 	require.Equal(t, 2, meterRegion(m))
 }
@@ -89,11 +98,14 @@ func TestMeterRegion(t *testing.T) {
 func TestMeter_Draw(t *testing.T) {
 	r := drawRig(120, 20)
 	m := New(0, Opt{})
+
 	m.X, m.Y, m.W, m.H = 0, 0, 100, 20
 	m.Value = 0.5
 	m.Draw(testRD)
+
 	fill := rasm.RGBA(testRD.ThemeSnapshot().Progress.Item)
 	require.InDelta(t, fill[2], float64(pixelAtRow10(r, 10)&0xFF)/255, 0.02)
+
 	track := rasm.RGBA(testRD.ThemeSnapshot().Progress.Inner)
 	require.InDelta(t, track[2], float64(pixelAtRow10(r, 90)&0xFF)/255, 0.02)
 }

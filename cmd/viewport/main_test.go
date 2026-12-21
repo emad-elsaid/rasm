@@ -16,11 +16,13 @@ import (
 
 func openDemo(t *testing.T, driver string) (*app.App, *demo, func(int, int) []uint32) {
 	t.Helper()
+
 	a, v := newDemo()
 	t.Cleanup(a.Close)
 	t.Cleanup(func() {
 		require.Nil(t, v.scene)
 	})
+
 	sink, read := openBackend(t, driver)
 	r := gpu.NewRaster(800, 600)
 	r.AttachSink(sink)
@@ -29,6 +31,7 @@ func openDemo(t *testing.T, driver string) (*app.App, *demo, func(int, int) []ui
 		_, drawErr := a.Ctx.Render(r, w, h, true)
 		require.NoError(t, drawErr)
 		require.NoError(t, v.err)
+
 		pixels, err := read(w * h)
 		require.NoError(t, err)
 
@@ -41,12 +44,14 @@ func TestNewDemo(t *testing.T) {
 		t.Run(driver, func(t *testing.T) {
 			a, v, render := openDemo(t, driver)
 			first := render(800, 600)
+
 			require.NotNil(t, v.scene)
 			require.Greater(t, v.view.H, 480)
 			require.Greater(t, first[300*800+400]>>16&255, uint32(60))
 			a.Ctx.Press(400, 300, 0)
 			a.Ctx.Motion(490, 330, 0)
 			a.Ctx.Release(490, 330, 0)
+
 			turned := render(800, 600)
 
 			require.False(t, v.spinning)
@@ -54,6 +59,7 @@ func TestNewDemo(t *testing.T) {
 			require.Equal(t, turned, render(800, 600))
 			a.Ctx.Wheel(400, 300, 1, 0)
 			require.Greater(t, v.zoom, float32(1))
+
 			resized := render(640, 480)
 			require.Greater(t, resized[240*640+320]>>16&255, uint32(60))
 
@@ -78,13 +84,18 @@ func TestNewDemo(t *testing.T) {
 			sink, read := openBackend(t, driver)
 			r := gpu.NewRaster(64, 64)
 			r.AttachSink(sink)
+
 			v := &demo{zoom: 1}
+
 			var sizes [][2]int
+
 			failures, closed := 0, 0
 			view := viewport.New(viewport.Opt{
 				Render: func(c gpu.Context) error {
 					w, h := c.Target().Size()
+
 					sizes = append(sizes, [2]int{w, h})
+
 					if len(sizes) == 1 {
 						return gpu.ErrTarget
 					}
@@ -93,18 +104,23 @@ func TestNewDemo(t *testing.T) {
 				},
 				Fallback: func(_ *rasm.Renderer, _ rasm.Rect, err error) {
 					require.ErrorIs(t, err, gpu.ErrTarget)
+
 					failures++
 				},
 				Close: func(d gpu.Device) {
 					closed++
+
 					v.close(d)
 				},
 			})
 			ctx := rasm.NewContext(view)
+
 			defer ctx.Free()
+
 			draw := func(w int) {
 				_, drawErr := ctx.Render(r, w, 64, true)
 				require.NoError(t, drawErr)
+
 				_, err := read(w * 64)
 				require.NoError(t, err)
 			}
@@ -115,6 +131,7 @@ func TestNewDemo(t *testing.T) {
 			draw(64)
 			draw(48)
 			require.Equal(t, 1, failures)
+
 			h := view.H
 
 			require.Equal(t, [][2]int{{64, h}, {64, h}, {64, h}, {48, h}}, sizes)

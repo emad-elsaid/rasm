@@ -59,21 +59,28 @@ func TestNewGlyphAtlas(t *testing.T) {
 	// TestAtlasRollsPages forces shelves and pages to fill, then falls back.
 	t.Run("AtlasRollsPages", func(t *testing.T) {
 		a := NewGlyphAtlas(8)
+
 		a.MaxPages = 2
+
 		added := 0
 
 		for i := range 64 {
 			k := GlyphKey{Family: "Inter", Size: 10, R: rune('a' + i%26), Phase: i}
 			e, ok := a.Add(k, maskOf(3, 3, byte(i)), 3, 3)
+
 			if !ok {
 				continue
 			}
+
 			require.Less(t, e.Page, 2)
 			require.LessOrEqual(t, e.X+e.W, a.Size)
 			require.LessOrEqual(t, e.Y+e.H, a.Size)
+
 			added++
 		}
+
 		require.Equal(t, 8, added, "two glyphs per shelf, two shelves per page")
+
 		_, ok := a.Add(GlyphKey{Family: "Inter", Size: 10, R: 'z', Phase: 99}, maskOf(3, 3, 1), 3, 3)
 		require.False(t, ok, "a full atlas falls back instead of growing without bound")
 
@@ -88,12 +95,16 @@ func TestNewGlyphAtlas(t *testing.T) {
 		require.NotPanics(t, func() {
 			_, ok := a.Add(GlyphKey{}, nil, math.MaxInt, math.MaxInt)
 			require.False(t, ok)
+
 			_, ok = a.Add(GlyphKey{R: 1}, make([]byte, 4), 2, 2)
 			require.True(t, ok)
 		})
+
 		a.Size = math.MaxInt // a corrupted atlas still fails closed
+
 		_, ok := a.Add(GlyphKey{R: 2}, make([]byte, 4), 2, 2)
 		require.False(t, ok)
+
 		_, ok = newAtlasPage(math.MaxInt)
 		require.False(t, ok)
 	})
@@ -107,6 +118,7 @@ func TestNewGlyphAtlas(t *testing.T) {
 			require.True(t, ok)
 			require.Equal(t, i, e.Page)
 		}
+
 		require.Equal(t, 2, NewGlyphAtlas(1024).MaxPages)
 		require.Equal(t, 1, NewGlyphAtlas(2048).MaxPages)
 	})
@@ -114,6 +126,7 @@ func TestNewGlyphAtlas(t *testing.T) {
 
 func mustLookup(t *testing.T, a *GlyphAtlas, k GlyphKey) AtlasEntry {
 	t.Helper()
+
 	e, ok := a.Lookup(k)
 	require.True(t, ok)
 

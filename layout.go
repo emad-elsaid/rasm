@@ -14,30 +14,39 @@ func NaturalW(widget Widget, rd *Renderer) int {
 func Natural(widget Widget, rd *Renderer) (w, h int) {
 	n := BaseOf(widget)
 	scale := rd.ViewScale
+
 	if n.NatGen == int(gEpoch.Load()) && n.natScale == scale {
 		return n.NatW, n.NatH
 	}
+
 	w, h = 4*rd.Unit(), rd.Unit()
 	if c, ok := n.Widget.(Measurer); ok {
 		ts := rd.TextScale
+
 		rd.TextScale = 1
+
 		if n.FontScale > 0 {
 			rd.TextScale = n.FontScale
 		}
+
 		w, h = c.Measure(rd)
 		rd.TextScale = ts
+
 		if n.FontScale > 1 { // taller text needs a taller widget
 			h = max(h, int(float32(h)*n.FontScale+0.5))
 		}
 	}
+
 	if n.Geom != nil { // Tk width=/height=, Qt fixed size
 		if n.Geom.Reqw > 0 {
 			w = n.Geom.Reqw
 		}
+
 		if n.Geom.Reqh > 0 {
 			h = n.Geom.Reqh
 		}
 	}
+
 	n.NatW, n.NatH = w, h
 	n.natScale = scale
 	n.NatGen = int(gEpoch.Load())
@@ -51,14 +60,17 @@ func Arrange(widget Widget, x, y, w, h int, rd *Renderer) {
 	ctx := n.Ctx()
 	all := ctx != nil && ctx.arrangeAll
 	changed := n.X != x || n.Y != y || n.W != w || n.H != h
+
 	if !all && !n.arrange && !changed && n.layoutScale == rd.ViewScale {
 		return // nothing it places from changed
 	}
+
 	n.arrange = false
 	n.layoutScale = rd.ViewScale
 
 	if n.EventsEnabled() && changed {
 		n.configured = true // reported after layout (Tk's <Configure>)
+
 		if ctx != nil {
 			ctx.configurePending = true
 		}
@@ -87,18 +99,25 @@ func (ctx *Context) damageMoved(n *Base, shown bool, inPopup bool) int {
 	if ctx.Overlay.Node == n && !shown {
 		ctx.dropLift(n)
 	}
+
 	popup := n.Meta.Flags&ClsPopup != 0
+
 	inPopup = inPopup || popup
+
 	now := Rect{}
+
 	if shown {
 		now = NodeRect(n)
 	}
+
 	if now != n.Shown {
 		m := damageMargin(n, inPopup)
 		ctx.damageGrown(n.Shown, m)
 		ctx.damageGrown(now, m)
+
 		n.Shown = now
 	}
+
 	reach := damageMargin(n, popup)
 
 	_, drawsTree := n.Widget.(TreeDrawer)
@@ -109,6 +128,7 @@ func (ctx *Context) damageMoved(n *Base, shown bool, inPopup bool) int {
 				max(n.Y-(k.Y-r), (k.Y+k.H+r)-(n.Y+n.H))))
 		}
 	}
+
 	n.Reach = reach
 
 	return reach
@@ -119,6 +139,7 @@ func (ctx *Context) adoptTheme() {
 	if ctx.RD != nil && ctx.RD.currentFrame() != nil {
 		return
 	}
+
 	if gen := ThemeGen(); ctx.Theme == nil && ctx.themeSeen != int32(gen) {
 		ctx.themeSeen = int32(gen)
 		ctx.LayoutDirty = true
@@ -129,24 +150,32 @@ func (ctx *Context) adoptTheme() {
 // Layout updates dirty geometry and tracks damage from moved nodes.
 func (ctx *Context) Layout() {
 	ctx.adoptTheme()
+
 	rd := ctx.RD
 	if rd != nil {
 		if frame := rd.currentFrame(); frame != nil {
 			rd = frame
 		}
+
 		rd.Ctx = ctx
 		rd.Theme = ctx.ThemeSnapshot()
 	}
+
 	if !ctx.LayoutDirty {
 		return
 	}
+
 	w, h := ctx.WinW, ctx.WinH
 	track := ctx.viewport.track(w, h)
+
 	if ctx.Trace != nil {
 		defer ctx.Trace.enter(PhaseLayout)()
 	}
+
 	thumbMoved := ctx.layoutViewport(w, h, rd)
+
 	ctx.LayoutDirty = false
+
 	if thumbMoved {
 		ctx.damageGrown(track, 0)
 		ctx.damageGrown(ctx.viewport.track(ctx.WinW, ctx.WinH), 0)
@@ -177,6 +206,7 @@ func (ctx *Context) layoutViewport(w, h int, rd *Renderer) bool {
 	for _, p := range ctx.Popups {
 		PopupPlace(p, w, h)
 	}
+
 	ctx.arrangeAll = false
 
 	return thumbMoved
@@ -207,13 +237,16 @@ type StackOpt struct {
 func InitStack[T stackWidget](w T, o StackOpt, children []Widget) T {
 	n := InitBase(w, w.StackState())
 	o.Apply(n)
+
 	layout := w.StackState()
 	if o.Align {
 		layout.SetAlign(true)
 	}
+
 	if o.Spacing != nil {
 		layout.SetSpacing(*o.Spacing)
 	}
+
 	if o.Padding != 0 {
 		layout.SetPadding(o.Padding)
 	}
@@ -230,9 +263,11 @@ func (s *StackLayout) Gap(row bool) int {
 	if s.Align {
 		return 0
 	}
+
 	if s.Spacing >= 0 {
 		return s.Spacing
 	}
+
 	rd := RendererOf(s.owner)
 	if row || s.owner.Has(CapSplit) {
 		return rd.SpaceX()
@@ -254,10 +289,12 @@ func (s *StackLayout) JoinCorners(i, count, first, last int) int {
 	if !s.Align || count == 1 {
 		return s.owner.Corners
 	}
+
 	c := 0
 	if i == 0 {
 		c |= first
 	}
+
 	if i == count-1 {
 		c |= last
 	}

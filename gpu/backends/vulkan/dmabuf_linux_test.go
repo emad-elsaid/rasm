@@ -22,11 +22,14 @@ const modLinear = 0
 
 func dmabufBackend(t testing.TB) *Backend {
 	t.Helper()
+
 	b, err := New()
 	if err != nil {
 		t.Fatalf("no Vulkan device: %v", err)
 	}
+
 	t.Cleanup(b.Close)
+
 	if b.DmabufFormats() == nil {
 		t.Fatal("device lacks dmabuf export")
 	}
@@ -42,6 +45,7 @@ func readbackScene(t *testing.T, b *Backend, scene func(gpu.Sink)) []uint32 {
 	t.Helper()
 	require.NoError(t, b.UseDmabufImage(-1))
 	scene(b.Sink())
+
 	w, h := b.FrameSize()
 	px := make([]uint32, w*h)
 	require.NoError(t, b.ReadFrame(px))
@@ -52,12 +56,16 @@ func readbackScene(t *testing.T, b *Backend, scene func(gpu.Sink)) []uint32 {
 // importRead imports plane fds into a second image and reads it back.
 func importRead(t *testing.T, b *Backend, img DmabufImage) []uint32 {
 	t.Helper()
+
 	a := b.api
 
 	image := importImage(t, b, img)
 	defer a.destroyImage(b.dev, image, nil)
+
 	mem := importMemory(t, b, img, image)
+
 	defer a.freeMemory(b.dev, mem, nil)
+
 	require.Zero(t, a.bindImageMemory(b.dev, image, mem, 0))
 
 	n := img.Width * img.Height * 4
@@ -67,19 +75,31 @@ func importRead(t *testing.T, b *Backend, img DmabufImage) []uint32 {
 		Usage:       vkBufferUsageTransferDst,
 		SharingMode: vkSharingModeExclusive,
 	}
+
 	var buf, bmem uint64
+
 	require.Zero(t, a.createBuffer(b.dev, &bi, nil, &buf))
+
 	defer a.destroyBuffer(b.dev, buf, nil)
+
 	var breq memoryRequirements
+
 	a.bufferMemoryReqs(b.dev, buf, &breq)
+
 	bidx, err := b.memoryType(breq.MemoryTypeBits, vkMemoryPropertyHostVisible|vkMemoryPropertyHostCoherent)
 	require.NoError(t, err)
+
 	balloc := memoryAllocateInfo{SType: stMemoryAllocateInfo, AllocationSize: breq.Size, MemoryTypeIndex: bidx}
 	require.Zero(t, a.allocateMemory(b.dev, &balloc, nil, &bmem))
+
 	defer a.freeMemory(b.dev, bmem, nil)
+
 	require.Zero(t, a.bindBufferMemory(b.dev, buf, bmem, 0))
+
 	var ptr unsafe.Pointer
+
 	require.Zero(t, a.mapMemory(b.dev, bmem, 0, ^uint64(0), 0, &ptr))
+
 	defer a.unmapMemory(b.dev, bmem)
 
 	copyImportedImage(t, b, img, image, buf)
@@ -92,12 +112,15 @@ func importRead(t *testing.T, b *Backend, img DmabufImage) []uint32 {
 
 func mmapRead(t *testing.T, img DmabufImage) []uint32 {
 	t.Helper()
+
 	p := img.Planes[0]
 	size := int(p.Offset) + int(p.Stride)*img.Height
+
 	data, err := syscall.Mmap(p.FD, 0, size, syscall.PROT_READ, syscall.MAP_SHARED)
 	if err != nil {
 		t.Fatalf("dmabuf mmap: %v", err)
 	}
+
 	defer func() { _ = syscall.Munmap(data) }()
 
 	out := make([]uint32, img.Width*img.Height)
@@ -125,6 +148,7 @@ func TestBackend_DmabufFormats(t *testing.T) {
 		got[f.Fourcc] = len(f.Modifiers)
 		t.Logf("fourcc %#x modifiers %#x", f.Fourcc, f.Modifiers)
 	}
+
 	require.Positive(t, got[DRMFormatARGB8888])
 	require.Positive(t, got[DRMFormatXRGB8888])
 }
@@ -133,6 +157,7 @@ func TestBackend_ReadDmabufImage(t *testing.T) {
 	b := dmabufBackend(t)
 	f := b.DmabufFormats()[0]
 	lists := map[string][]uint64{"driver": f.Modifiers}
+
 	if hasMod(f, modLinear) {
 		lists["linear"] = []uint64{modLinear}
 	}
@@ -141,8 +166,10 @@ func TestBackend_ReadDmabufImage(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			imgs, err := b.NewDmabufImages(parityW, parityH, 2, DRMFormatARGB8888, mods)
 			require.NoError(t, err)
+
 			defer freePlanes(imgs)
 			defer b.FreeDmabufImages()
+
 			want := readbackScene(t, b, parityScene)
 
 			for round := range 4 {
@@ -151,6 +178,7 @@ func TestBackend_ReadDmabufImage(t *testing.T) {
 				parityScene(b.Sink())
 				require.ErrorIs(t, b.ReadFrame(want), ErrDmabufFrame)
 				require.NoError(t, b.UseDmabufImage(-1))
+
 				px, ok := b.sample(12, 10)
 				require.True(t, ok)
 				require.Equal(t, want[10*parityW+12], px)
@@ -163,15 +191,19 @@ func TestBackend_ReadDmabufImage(t *testing.T) {
 					len(img.Planes),
 					img.Planes[0].Stride,
 				)
+
 				// no extra waits: the frame is complete when EndFrame returns
 				got := importRead(t, b, img)
 				require.Equal(t, want, got, "imported dmabuf content")
+
 				own := make([]uint32, len(want))
 				require.NoError(t, b.ReadDmabufImage(i, own))
 				require.Equal(t, want, own, "ReadDmabufImage content")
+
 				if img.Modifier == modLinear {
 					require.Equal(t, want, mmapRead(t, img), "mmap content")
 				}
+
 				// a following readback frame still works
 				require.Equal(t, want, readbackScene(t, b, parityScene))
 			}
@@ -186,6 +218,7 @@ func TestBackend_NewDmabufImages(t *testing.T) {
 	require.NoError(t, err)
 
 	want := readbackScene(t, b, parityScene)
+
 	freePlanes(imgs)
 	require.NoError(t, b.UseDmabufImage(0))
 	parityScene(b.Sink())
@@ -197,13 +230,16 @@ func TestBackend_NewDmabufImages(t *testing.T) {
 
 	_, err = b.NewDmabufImages(parityW, parityH, 1, 0x1234, f.Modifiers)
 	require.Error(t, err)
+
 	_, err = b.NewDmabufImages(parityW, parityH, 1, DRMFormatARGB8888, []uint64{0xdeadbeef})
 	require.Error(t, err)
 	require.Equal(t, want, readbackScene(t, b, parityScene))
 
 	imgs, err = b.NewDmabufImages(32, 32, 1, DRMFormatARGB8888, f.Modifiers)
 	require.NoError(t, err)
+
 	defer freePlanes(imgs)
+
 	require.NoError(t, b.UseDmabufImage(0))
 	parityScene(b.Sink())
 	require.ErrorIs(t, b.ReadFrame(want), ErrDmabufSize, "size mismatch surfaces as a frame error")
@@ -219,7 +255,9 @@ func TestBackend_UseDmabufImage(t *testing.T) {
 	b := dmabufBackend(t)
 	imgs, err := b.NewDmabufImages(parityW, parityH, 2, DRMFormatARGB8888, b.DmabufFormats()[0].Modifiers)
 	require.NoError(t, err)
+
 	defer freePlanes(imgs)
+
 	want := readbackScene(t, b, parityScene)
 	require.Error(t, b.UseDmabufImage(-2))
 	require.Error(t, b.UseDmabufImage(len(imgs)))
@@ -236,9 +274,11 @@ func TestBackend_UseDmabufImage(t *testing.T) {
 func TestBackend_DrmDevices(t *testing.T) {
 	b := dmabufBackend(t)
 	primary, render, ok := b.DrmDevices()
+
 	if !ok {
 		t.Fatal("driver lacks VK_EXT_physical_device_drm")
 	}
+
 	t.Logf("primary %#x render %#x", primary, render)
 	require.True(t, primary != 0 || render != 0)
 
@@ -246,18 +286,21 @@ func TestBackend_DrmDevices(t *testing.T) {
 		if dev == 0 {
 			continue
 		}
+
 		require.NotZero(t, unix.Major(dev))
 	}
 }
 
 func importImage(t *testing.T, b *Backend, img DmabufImage) uint64 {
 	t.Helper()
+
 	a := b.api
 
 	layouts := make([]subresourceLayout, len(img.Planes))
 	for i, p := range img.Planes {
 		layouts[i] = subresourceLayout{Offset: uint64(p.Offset), RowPitch: uint64(p.Stride)}
 	}
+
 	explicit := imageDrmModifierExplicitCreateInfo{
 		SType: stImageDrmModifierExplicitCreate, Modifier: img.Modifier,
 		PlaneCount: uint32(len(layouts)), PlaneLayout: &layouts[0],
@@ -271,7 +314,9 @@ func importImage(t *testing.T, b *Backend, img DmabufImage) uint64 {
 		ArrayLayers: 1, Samples: vkSampleCount1, Tiling: vkImageTilingDrmModifier,
 		Usage: vkImageUsageTransferSrc, SharingMode: vkSharingModeExclusive,
 	}
+
 	var image uint64
+
 	if res := a.createImage(b.dev, &ci, nil, &image); res != 0 {
 		t.Fatalf("import image unsupported for modifier %#x: %d", img.Modifier, res)
 	}
@@ -281,14 +326,19 @@ func importImage(t *testing.T, b *Backend, img DmabufImage) uint64 {
 
 func importMemory(t *testing.T, b *Backend, img DmabufImage, image uint64) uint64 {
 	t.Helper()
+
 	a := b.api
+
 	var req memoryRequirements
+
 	a.imageMemoryReqs(b.dev, image, &req)
+
 	idx, err := b.memoryType(req.MemoryTypeBits, 0)
 	require.NoError(t, err)
 
 	fd, err := syscall.Dup(img.Planes[0].FD)
 	require.NoError(t, err)
+
 	imp := importMemoryFdInfoKHR{SType: stImportMemoryFdInfoKHR, HandleType: vkHandleTypeDmabuf, Fd: int32(fd)}
 	ded := memoryDedicatedAllocateInfo{SType: stMemoryDedicatedAllocateInfo, PNext: unsafe.Pointer(&imp), Image: image}
 	alloc := memoryAllocateInfo{
@@ -297,9 +347,12 @@ func importMemory(t *testing.T, b *Backend, img DmabufImage, image uint64) uint6
 		AllocationSize:  req.Size,
 		MemoryTypeIndex: idx,
 	}
+
 	var mem uint64
+
 	if res := a.allocateMemory(b.dev, &alloc, nil, &mem); res != 0 {
 		_ = syscall.Close(fd)
+
 		t.Fatalf("import memory: %d", res)
 	}
 
@@ -308,12 +361,15 @@ func importMemory(t *testing.T, b *Backend, img DmabufImage, image uint64) uint6
 
 func copyImportedImage(t *testing.T, b *Backend, img DmabufImage, image, buf uint64) {
 	t.Helper()
+
 	a := b.api
 	require.Zero(t, a.resetCommandBuffer(b.cmd, 0))
+
 	begin := commandBufferBeginInfo{SType: stCommandBufferBeginInfo, Flags: vkCommandBufferOneTime}
 	require.Zero(t, a.beginCommandBuffer(b.cmd, &begin))
 
 	bar := b.imageBarrier(image, vkImageLayoutGeneral, vkImageLayoutTransferSrc)
+
 	bar.SrcQueueFamilyIndex, bar.DstQueueFamilyIndex = 0xFFFFFFFF, 0xFFFFFFFF
 	a.cmdPipelineBarrier(b.cmd, vkPipelineStageAllCommands, vkPipelineStageAllCommands, 0, 0, nil, 0, nil, 1, &bar)
 

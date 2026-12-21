@@ -25,6 +25,7 @@ func buildLog() *column.Column {
 		"Packaging assets",
 		"\x1b[32mBuild complete\x1b[0m",
 	)
+
 	filter := search.New("", search.Opt{
 		Placeholder: "Filter build log…",
 		Live:        true,

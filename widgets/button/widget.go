@@ -25,15 +25,19 @@ func New(text string, o Opt) *Button {
 	n := &Button{}
 	rasm.InitBase(n, &n.ImageData, &n.LabelText, &n.Caption, &n.LeadingIcon, &n.Relief)
 	o.Apply(n)
+
 	if text != "" || o.Icon == nil {
 		n.SetText(text)
 	}
+
 	if o.Icon != nil {
 		n.SetIcon(o.Icon)
 	}
+
 	if o.Flat {
 		n.SetEmboss(false)
 	}
+
 	if o.OnClick != nil {
 		rasm.On(n, rasm.Handlers{Click: o.OnClick})
 	}
@@ -46,6 +50,7 @@ func (b *Button) SetActiveDefault(on bool) {
 	if b.activeDefault == on {
 		return
 	}
+
 	b.activeDefault = on
 	b.Invalidate()
 }
@@ -86,18 +91,22 @@ func (b *Button) Key(e *rasm.InputEvent) int {
 func (b *Button) Draw(rd *rasm.Renderer) {
 	r := rasm.NodeRect(b)
 	st := rasm.StateOf(b)
+
 	if b.Pressed() {
 		st = (st &^ rasm.STHover) | rasm.STSelect
 	}
+
 	w := rd.WidgetState(&rd.Theme.Regular, st)
 	if b.Emboss {
 		rd.WidgetBut(&w, r, st, b.Corners)
 	}
+
 	if rasm.NodeHasImage(b) { // Use the image even before its size is known.
 		rd.DrawNodeImage(&b.Base, r, rasm.AlphaOr(b, 1, 0.5))
 
 		return
 	}
+
 	rd.TextIcon(r, b.Text, b.Icon, w.Text, rasm.AlignCenter, b.Enabled())
 }
 
@@ -120,6 +129,7 @@ func (b *Button) click() {
 		if b.OnClick != nil {
 			b.OnClick()
 		}
+
 		rasm.Emit(&b.Base, rasm.EvClick, nil, 0, 0)
 	}
 }

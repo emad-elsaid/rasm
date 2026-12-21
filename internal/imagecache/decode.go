@@ -13,24 +13,32 @@ import (
 
 // ReadFile bounds disk and virtual reads by the decoder's input budget.
 func ReadFile(fsys fs.FS, path string) ([]byte, error) {
-	var f fs.File
-	var err error
+	var (
+		f   fs.File
+		err error
+	)
+
 	if fsys == nil {
 		f, err = os.Open(path)
 	} else {
 		f, err = fsys.Open(path)
 	}
+
 	if err != nil {
 		return nil, err
 	}
+
 	defer func() { _ = f.Close() }()
+
 	st, err := f.Stat()
 	if err != nil {
 		return nil, err
 	}
+
 	if st.Size() > imbuf.ImBufMaxFileBytes {
 		return nil, fmt.Errorf("image %s is too large", path)
 	}
+
 	data, err := io.ReadAll(io.LimitReader(f, imbuf.ImBufMaxFileBytes+1))
 	if len(data) > imbuf.ImBufMaxFileBytes {
 		return nil, fmt.Errorf("image %s is too large", path)
@@ -55,16 +63,22 @@ func decodeBytes(data []byte, target imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageF
 
 		return ib, target
 	}
+
 	want := target
+
 	want.Fit -= imbuf.FitWhole
+
 	info, ok := imbuf.Probe(data)
+
 	if !ok {
 		return nil, target
 	}
+
 	whole, ok := imbuf.WholeFit(info, want)
 	if !ok {
 		return nil, target
 	}
+
 	ib, _ := imbuf.DecodeFit(data, whole)
 
 	return ib, whole

@@ -31,26 +31,33 @@ func hdrHeader(d []byte) (w, h, data int, ok bool) {
 		if nl < 0 {
 			return 0, 0, 0, false
 		}
+
 		line := d[p : p+nl]
 		// The 15-byte comparison at offset 7 needs 22 bytes.
 		if len(line) >= 7 && bytes.Equal(line[:7], []byte("FORMAT=")) &&
 			(len(line) < 22 || !bytes.Equal(line[7:22], []byte("32-bit_rle_rgbe"))) {
 			return 0, 0, 0, false // XYZE: not supported
 		}
+
 		p += nl + 1
+
 		if len(line) == 0 {
 			break
 		}
 	}
+
 	nl := bytes.IndexByte(d[p:], '\n')
 	if nl < 0 {
 		return 0, 0, 0, false
 	}
+
 	line := d[p : p+nl]
 	if len(line) > 63 {
 		line = line[:63]
 	}
+
 	var hh, ww int
+
 	if n, err := fmt.Sscanf(
 		string(line),
 		"-Y %d +X %d",
@@ -73,13 +80,16 @@ func hdrReadScanline(d []byte, scan []byte, w int) int {
 		if len(d) < n {
 			return 0
 		}
+
 		copy(scan, d[:n])
 
 		return n
 	}
+
 	if int(d[2])<<8|int(d[3]) != w {
 		return 0
 	}
+
 	p := 4
 	// new RLE: the four components one after the other
 	for c := range 4 {
@@ -98,13 +108,16 @@ func hdrChannel(d, scan []byte, w, c, p int) int {
 		if p >= len(d) {
 			return 0
 		}
+
 		code := int(d[p])
 		p++
+
 		if code > 128 { // run
 			code &= 127
 			if p >= len(d) || x+code > w {
 				return 0
 			}
+
 			v := d[p]
 			p++
 
@@ -120,6 +133,7 @@ func hdrChannel(d, scan []byte, w, c, p int) int {
 			for range code {
 				scan[4*x+c] = d[p]
 				p++
+
 				x++
 			}
 		}
@@ -133,14 +147,18 @@ const imbSRGBSteps = 4096
 // imbSRGBTable maps clipped linear intensity to 8-bit sRGB.
 func imbSRGBTable() [imbSRGBSteps + 1]byte {
 	var lut [imbSRGBSteps + 1]byte
+
 	for i := 0; i <= imbSRGBSteps; i++ {
 		v := float32(i) / float32(imbSRGBSteps)
+
 		var s float32
+
 		if v <= 0.0031308 {
 			s = v * 12.92
 		} else {
 			s = 1.055*float32(math.Pow(float64(v), 1.0/2.4)) - 0.055
 		}
+
 		lut[i] = byte(s*255 + 0.5)
 	}
 
@@ -164,10 +182,12 @@ func decodeHDR(d []byte) *imbuf.ImBuf {
 	if !ok {
 		return nil
 	}
+
 	ib := imbuf.NewImBuf(w, h, 1)
 	if ib == nil {
 		return nil
 	}
+
 	scan := make([]byte, w*4)
 	lut := imbSRGBTable()
 
@@ -177,6 +197,7 @@ func decodeHDR(d []byte) *imbuf.ImBuf {
 			// truncated: the rest transparent (imbuf.NewImBuf's words are zero)
 			break
 		}
+
 		p += n
 
 		dst := ib.Rect[y*w:]
@@ -184,9 +205,12 @@ func decodeHDR(d []byte) *imbuf.ImBuf {
 			c := scan[4*x:]
 			if c[3] == 0 {
 				dst[x] = 0xFF000000
+
 				continue
 			}
+
 			f := float32(math.Ldexp(1, int(c[3])-(128+8))) // RGBE2FLOAT
+
 			dst[x] = 0xFF000000 |
 				imbSRGB(&lut, (float32(c[0])+0.5)*f)<<16 |
 				imbSRGB(&lut, (float32(c[1])+0.5)*f)<<8 |

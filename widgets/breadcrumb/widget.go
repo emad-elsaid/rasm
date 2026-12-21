@@ -41,11 +41,13 @@ func (w *Breadcrumb) SetPath(path []string) {
 		if i > 0 {
 			w.Add(label.New("", label.Opt{Icon: icons.RightArrow, Muted: true}))
 		}
+
 		if i == len(path)-1 {
 			w.Add(label.New(name, label.Opt{Bold: true}))
 
 			break
 		}
+
 		w.Add(button.New(name, button.Opt{
 			Desc: "Go to " + name, Disabled: !w.Enabled(), Flat: true,
 			OnClick: func() {
@@ -72,7 +74,9 @@ func (w *Breadcrumb) Measure(rd *rasm.Renderer) (int, int) {
 
 	for _, child := range w.Kids {
 		cw, ch := rasm.Natural(child, rd)
+
 		width += cw
+
 		height = max(height, ch)
 	}
 
@@ -85,6 +89,7 @@ func (w *Breadcrumb) Arrange(rd *rasm.Renderer) {
 	if start < 0 {
 		return
 	}
+
 	width := rasm.NaturalW(w.Kids[start], rd)
 
 	for start >= 2 {
@@ -92,16 +97,20 @@ func (w *Breadcrumb) Arrange(rd *rasm.Renderer) {
 		if width+pair > w.W {
 			break
 		}
+
 		width += pair
+
 		start -= 2
 	}
 
 	x := w.X
 	for i, child := range w.Kids {
 		child.SetLayoutHidden(i < start)
+
 		if i >= start {
 			size := min(w.W, rasm.NaturalW(child, rd))
 			rasm.Arrange(child, x, w.Y, size, w.H, rd)
+
 			x += size
 		}
 	}

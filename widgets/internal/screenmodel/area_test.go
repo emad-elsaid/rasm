@@ -18,8 +18,10 @@ func TestArea_ActionZoneAt(t *testing.T) {
 		for i := range 25 {
 			az := a.azoneAdd(azoneRegion)
 			require.NotNil(t, az)
+
 			az.Rect = rasm.NewRct(i, i, 0, 1)
 		}
+
 		require.NotNil(t, a.actionZoneAt(24, 0))
 	})
 
@@ -30,9 +32,11 @@ func TestArea_ActionZoneAt(t *testing.T) {
 	for _, az := range a.azones {
 		require.Equal(t, azoneArea, az.Type)
 	}
+
 	// the bottom-left corner zone (screen space, y up)
 	tot := a.totrct
 	require.NotNil(t, a.actionZoneAt(tot.Xmin, tot.Ymin))
+
 	// the window point of that corner hits the screen (favoring action zones)
 	corner := spaceToWindow(rasm.NodeRect(r.scr), &rasm.Rect{
 		Xmin: tot.Xmin, Xmax: tot.Xmin,
@@ -46,6 +50,7 @@ func TestArea_Region(t *testing.T) {
 	r := newScreenRig(t, 600)
 	a := r.scr.area(0)
 	hdr, _ := headerOf(t, a)
+
 	r.layout()
 
 	require.Equal(t, "header", RegionName(hdr))

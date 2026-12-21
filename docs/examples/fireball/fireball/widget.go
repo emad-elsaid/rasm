@@ -65,7 +65,9 @@ func (f *Fireball) Draw(rd *rasm.Renderer) {
 	if f.W <= 0 || f.H <= 0 {
 		return
 	}
+
 	rect := rasm.NodeRect(f)
+
 	err := rd.Shader(rect, fireShader, gpu.Uniforms{
 		"uTime":       f.elapsed.Seconds(),
 		"uHeight":     f.heightScale - 1,
@@ -77,16 +79,19 @@ func (f *Fireball) Draw(rd *rasm.Renderer) {
 
 		return
 	}
+
 	if f.speed == 0 {
 		f.last = 0
 
 		return
 	}
+
 	ctx := f.Ctx()
 	if ctx != nil && f.timer == nil && ctx.Host.CanSchedule() {
 		if f.last == 0 {
 			f.last = rasm.Now()
 		}
+
 		f.timer = ctx.Host.After(16*time.Millisecond, f.tick)
 	}
 }
@@ -99,6 +104,7 @@ func (f *Fireball) Draw(rd *rasm.Renderer) {
 func (f *Fireball) Destroy() {
 	if f.timer != nil {
 		f.timer.Stop()
+
 		f.timer = nil
 	}
 }
@@ -117,6 +123,7 @@ func (f *Fireball) Controls() *column.Column {
 			Precision: new(2),
 			OnChange: func(v float64) {
 				*value = v
+
 				f.Invalidate()
 			},
 		})
@@ -157,12 +164,16 @@ func (f *Fireball) tick() {
 	if f.timer == nil {
 		return
 	}
+
 	f.timer = nil
 	if f.speed == 0 {
 		return
 	}
+
 	now := rasm.Now()
+
 	f.elapsed += time.Duration(float64(now-f.last) * f.speed)
+
 	f.last = now
 	f.Invalidate()
 }

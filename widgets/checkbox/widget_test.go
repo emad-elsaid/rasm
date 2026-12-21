@@ -14,8 +14,10 @@ func TestNew(t *testing.T) {
 	t.Run("CheckboxToggleAndValueText", func(t *testing.T) {
 		rasm.SetAnimations(false)
 		defer rasm.SetAnimations(true)
+
 		cb := New("Option", false, Opt{})
 		ctx := rasm.NewContext(cb)
+
 		defer ctx.Free()
 
 		require.Equal(t, 1, cb.Press(&rasm.InputEvent{}))
@@ -31,10 +33,12 @@ func TestNew(t *testing.T) {
 
 		// checked and unchecked boxes draw different colors
 		cb.SetValue(1)
+
 		r := gpu.NewRaster(240, 24)
 		whites := func() int {
 			_, drawErr := ctx.Render(r, 240, 24, true)
 			require.NoError(t, drawErr)
+
 			n := 0
 
 			for y := cb.Y; y < cb.Y+cb.H; y++ {
@@ -48,7 +52,9 @@ func TestNew(t *testing.T) {
 			return n
 		}
 		checked := whites() // the white checkmark
+
 		cb.SetValue(0)
+
 		unchecked := whites()
 		require.Greater(t, checked, unchecked)
 	})
@@ -56,8 +62,11 @@ func TestNew(t *testing.T) {
 	t.Run("HTMLCheckboxTogglesOnlyOnReleaseInside", func(t *testing.T) {
 		cb := New("Option", false, Opt{})
 		cb.SetHTML(true)
+
 		ctx := rasm.NewContext(cb)
+
 		defer ctx.Free()
+
 		cb.Press(&rasm.InputEvent{})
 		require.Zero(t, ctx.DtActive)
 		cb.Release(&rasm.InputEvent{})

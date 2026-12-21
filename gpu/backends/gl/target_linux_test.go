@@ -13,12 +13,16 @@ import (
 func TestDevice_NewTarget(t *testing.T) {
 	b := headlessBackend(t, Config{})
 	defer b.Close()
+
 	r := gpu.NewRaster(8, 8)
 	r.AttachSink(b.Sink())
+
 	d := r.Device().(*Device)
 	target, err := d.NewTarget(8, 8)
 	require.NoError(t, err)
+
 	defer target.Close()
+
 	r.BeginFrame(8, 8)
 	r.FillRect(0, 0, 8, 8, [4]float32{0, 0, 1, 1})
 	require.NoError(t, target.Render(func(c gpu.Context) error {
@@ -35,16 +39,19 @@ func TestDevice_NewTarget(t *testing.T) {
 		return nil
 	}))
 	require.NoError(t, r.DrawTarget(0, 0, 8, 8, target, 0.5))
+
 	changed, err := target.Resize(4, 4)
 	require.NoError(t, err)
 	require.True(t, changed)
 	require.ErrorIs(t, r.DrawTarget(0, 0, 8, 8, target, 1), gpu.ErrTarget)
 
 	retired := false
+
 	d.Retire(func() { retired = true })
 	require.False(t, retired)
 	require.NoError(t, r.EndFrame())
 	require.True(t, retired)
+
 	pixels := make([]uint32, 64)
 
 	require.NoError(t, b.ReadFrame(pixels))
@@ -57,15 +64,20 @@ func TestDevice_NewTarget(t *testing.T) {
 func TestDevice_OnClose(t *testing.T) {
 	b := headlessBackend(t, Config{})
 	defer b.Close()
+
 	r := gpu.NewRaster(8, 8)
 	r.AttachSink(b.Sink())
+
 	d := r.Device().(*Device)
 	target, err := d.NewTarget(8, 8)
 	require.NoError(t, err)
+
 	var fb uint32
+
 	r.BeginFrame(8, 8)
 	require.NoError(t, target.Render(func(c gpu.Context) error {
 		fb = c.(*Context).Framebuffer()
+
 		b.gl.clear(glColorBufferBit)
 
 		return nil
@@ -73,9 +85,12 @@ func TestDevice_OnClose(t *testing.T) {
 	require.NoError(t, r.EndFrame())
 
 	called := false
+
 	d.OnClose(func() {
 		require.NotZero(t, d.Handle())
+
 		var isFramebuffer func(uint32) uint8
+
 		purego.RegisterFunc(&isFramebuffer, d.ProcAddr("glIsFramebuffer"))
 		require.NotZero(t, isFramebuffer(fb))
 		d.Retire(func() { called = true })

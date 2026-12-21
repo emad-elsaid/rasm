@@ -19,14 +19,17 @@ func TestNewEditor(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			e := newEditor()
 			defer e.app.Close()
+
 			first := e.active
 			e.app.Key("α", "a", 0, 0)
 
 			second := screen.SplitArea(first.area, axis, .5)
 			require.NotNil(t, second)
+
 			_, drawErr := e.app.Render(0, 0, true)
 			require.NoError(t, drawErr)
 			require.Len(t, e.panes, 2)
+
 			d := e.active.doc
 			require.Greater(t, d.input.H, 250)
 			require.Greater(t, d.input.W, 450)
@@ -66,15 +69,19 @@ func (closedDialog) Free() {}
 func TestMain(t *testing.T) {
 	e := newEditor()
 	defer e.app.Close()
+
 	path := filepath.Join(t.TempDir(), "hello.go")
 	require.NoError(t, os.WriteFile(path, []byte("package main\r\n"), 0o640))
 	t.Setenv("RASM_BOOKMARKS", filepath.Join(t.TempDir(), "bookmarks"))
+
 	e.app.Ctx.NewWindow = func(_ string, ctx *rasm.Context, _, _ int) (rasm.HostWindow, error) {
 		fb := rasm.As[*filebrowser.Filebrowser](ctx.Root)
 		target := path
+
 		if fb.Mode() == filebrowser.FBModeSave {
 			target += ".txt"
 		}
+
 		fb.SetFile(target)
 		fb.Execute()
 
@@ -84,6 +91,7 @@ func TestMain(t *testing.T) {
 	_, drawErr := e.app.Render(0, 0, true)
 	require.NoError(t, drawErr)
 	e.app.Key("", "o", 0, rasm.Ctrl)
+
 	d := e.active.doc
 	require.Equal(t, "package main\n", textarea.Text(d.input))
 
@@ -91,6 +99,7 @@ func TestMain(t *testing.T) {
 	require.True(t, d.dirty())
 	e.app.Key("", "s", 0, rasm.Ctrl)
 	require.False(t, d.dirty())
+
 	data, err := os.ReadFile(path)
 	require.NoError(t, err)
 	require.Equal(t, "x\r\npackage main\r\n", string(data))

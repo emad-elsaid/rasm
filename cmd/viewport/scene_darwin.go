@@ -54,12 +54,17 @@ func newScene(ctx gpu.Context) (renderer, error) {
 	if err := s.compile(); err != nil {
 		return nil, err
 	}
+
 	desc := send(class("MTLDepthStencilDescriptor"), "new")
+
 	defer send(desc, "release")
+
 	send(desc, "setDepthCompareFunction:", 1)
 	send(desc, "setDepthWriteEnabled:", true)
+
 	s.depthState = send(s.device, "newDepthStencilStateWithDescriptor:", desc)
 	s.vertices = send(s.device, "newBufferWithBytes:length:options:", unsafe.StringData(mesh), len(mesh), 0)
+
 	if s.vertices == 0 || s.depthState == 0 {
 		s.close()
 
@@ -73,6 +78,7 @@ func metalError(problem objc.ID) error {
 	if problem == 0 {
 		return errors.New("viewport: Metal pipeline creation failed")
 	}
+
 	reason := objc.Send[string](send(problem, "localizedDescription"), objc.RegisterName("UTF8String"))
 
 	return fmt.Errorf("viewport: Metal: %s", reason)
@@ -80,23 +86,33 @@ func metalError(problem objc.ID) error {
 
 func (s *scene) compile() error {
 	var problem objc.ID
+
 	lib := send(s.device, "newLibraryWithSource:options:error:", str(msl), 0, &problem)
+
 	if lib == 0 {
 		return metalError(problem)
 	}
+
 	defer send(lib, "release")
+
 	vs := send(lib, "newFunctionWithName:", str("geometry"))
+
 	defer send(vs, "release")
+
 	fs := send(lib, "newFunctionWithName:", str("shade"))
+
 	defer send(fs, "release")
 
 	desc := send(class("MTLRenderPipelineDescriptor"), "new")
 	defer send(desc, "release")
+
 	send(desc, "setVertexFunction:", vs)
 	send(desc, "setFragmentFunction:", fs)
 	send(desc, "setDepthAttachmentPixelFormat:", depth32)
+
 	color := send(send(desc, "colorAttachments"), "objectAtIndexedSubscript:", 0)
 	send(color, "setPixelFormat:", 80)
+
 	s.pipeline = send(s.device, "newRenderPipelineStateWithDescriptor:error:", desc, &problem)
 	if s.pipeline == 0 {
 		return metalError(problem)
@@ -116,11 +132,14 @@ func (s *scene) resize(w, h int) error {
 	)
 	send(desc, "setStorageMode:", 2)
 	send(desc, "setUsage:", 4)
+
 	depth := send(s.device, "newTextureWithDescriptor:", desc)
 	if depth == 0 {
 		return errors.New("viewport: Metal depth allocation failed")
 	}
+
 	send(s.depth, "release")
+
 	s.depth, s.width, s.height = depth, w, h
 
 	return nil
@@ -129,11 +148,13 @@ func (s *scene) resize(w, h int) error {
 func (s *scene) draw(ctx gpu.Context, cam camera) error {
 	c := ctx.(*metal.Context)
 	w, h := ctx.Target().Size()
+
 	if s.width != w || s.height != h {
 		if err := s.resize(w, h); err != nil {
 			return err
 		}
 	}
+
 	pass := send(class("MTLRenderPassDescriptor"), "renderPassDescriptor")
 	color := send(send(pass, "colorAttachments"), "objectAtIndexedSubscript:", 0)
 	send(color, "setTexture:", c.Texture())
@@ -145,10 +166,12 @@ func (s *scene) draw(ctx gpu.Context, cam camera) error {
 	send(depth, "setTexture:", s.depth)
 	send(depth, "setLoadAction:", 2)
 	send(depth, "setStoreAction:", 0)
+
 	enc := send(c.CommandBuffer(), "renderCommandEncoderWithDescriptor:", pass)
 	if enc == 0 {
 		return errors.New("viewport: Metal encoder unavailable")
 	}
+
 	send(enc, "setRenderPipelineState:", s.pipeline)
 	send(enc, "setDepthStencilState:", s.depthState)
 	send(enc, "setVertexBuffer:offset:atIndex:", s.vertices, 0, 0)

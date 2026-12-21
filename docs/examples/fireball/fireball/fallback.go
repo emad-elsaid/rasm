@@ -17,9 +17,11 @@ var (
 
 func (f *Fireball) shade(dst []byte, width, height int) {
 	seconds := f.elapsed.Seconds()
+
 	if width <= 0 || height <= 0 || len(dst) < width*height*4 {
 		return
 	}
+
 	fireNoiseOnce.Do(initFireNoise)
 
 	minDim := float64(min(width, height))
@@ -38,18 +40,23 @@ func (f *Fireball) shade(dst []byte, width, height int) {
 			px := float64(x) + 0.5
 			dx := (px - cx) / radius
 			dy := (py - cy) / radius
+
 			if math.Abs(dx) > 1.55 || dy < -2.75 || dy > 1.45 {
 				i := (y*width + x) * 4
+
 				dst[i], dst[i+1], dst[i+2], dst[i+3] = 0, 0, 0, 255
+
 				continue
 			}
 
 			red, green, blue := fireColor(px, py, dx, dy, radius, seconds, flowTime, fineTime)
 
 			i := (y*width + x) * 4
+
 			if f.hue != 30 {
 				red, green, blue = shiftFireballColor(red, green, blue, (f.hue-30)/360)
 			}
+
 			dst[i] = byte(clamp255(red * f.brightness))
 			dst[i+1] = byte(clamp255(green * f.brightness))
 			dst[i+2] = byte(clamp255(blue * f.brightness))
@@ -95,6 +102,7 @@ func fireColor(px, py, dx, dy, radius, seconds, flowTime, fineTime float64) (flo
 
 	// Broken white-yellow patches sit inside the hotter turbulent folds.
 	white := clamp01((hotNoise-0.82)*8) * clamp01((sphereHeat*0.8+flame*0.75)-0.3)
+
 	red += 34 * white
 	green += 68 * white
 	blue += 33 * white
@@ -102,6 +110,7 @@ func fireColor(px, py, dx, dy, radius, seconds, flowTime, fineTime float64) (flo
 	// Sparse sparks rise above the flame envelope.
 	emberNoise := noiseAt(px*0.12+seconds*0.7, py*0.13+seconds*1.1)
 	ember := clamp01((emberNoise-0.985)*70) * clamp01((1.28-v)*3) * clamp01((1.5-math.Abs(dx))*2)
+
 	red += 220 * ember
 	green += 132 * ember
 	blue += 38 * ember
@@ -111,6 +120,7 @@ func fireColor(px, py, dx, dy, radius, seconds, flowTime, fineTime float64) (flo
 
 func flameEnvelope(v, dx, py, seconds, flowTime, turbulence float64) float64 {
 	flame := 0.0
+
 	if v >= -0.7 && v <= 1.08 {
 		taper := 1 - clamp01(v)
 		widthAtY := 0.92*taper + 0.14
@@ -118,15 +128,19 @@ func flameEnvelope(v, dx, py, seconds, flowTime, turbulence float64) float64 {
 		side := math.Abs(dx) / widthAtY
 		edgeNoise := noiseAt(dx*8+seconds*0.09, py*0.015+flowTime)
 		envelope := clamp01((1.08 - side + (edgeNoise-0.5)*0.42) * 4.2)
+
 		envelope *= clamp01((tongueHeight-v)*5 + 0.45)
 
 		threshold := 0.31 + v*0.17
 		body := clamp01((turbulence - threshold) * 3.8)
 		lowerFade := clamp01((v + 0.7) / 0.7)
+
 		lowerFade *= lowerFade * (3 - 2*lowerFade)
+
 		flame = envelope * body * clamp01((1.05-v)*3) * lowerFade
 		// Keep the lower tongues rooted in the incandescent sphere.
 		rooted := envelope * clamp01((0.16-v)*5) * lowerFade * 0.52
+
 		flame = math.Max(flame, rooted)
 	}
 
@@ -138,9 +152,11 @@ func shiftFireballColor(r, g, b, shift float64) (float64, float64, float64) {
 	minimum := math.Min(r, math.Min(g, b))
 	delta := maximum - minimum
 	hue, saturation := 0.0, 0.0
+
 	if maximum != 0 {
 		saturation = delta / maximum
 	}
+
 	if delta != 0 {
 		switch maximum {
 		case r:
@@ -150,11 +166,13 @@ func shiftFireballColor(r, g, b, shift float64) (float64, float64, float64) {
 		default:
 			hue = (r-g)/delta + 4
 		}
+
 		hue = math.Mod(hue/6+shift, 1)
 		if hue < 0 {
 			hue++
 		}
 	}
+
 	chroma := maximum * saturation
 	section := hue * 6
 	x := chroma * (1 - math.Abs(math.Mod(section, 2)-1))
@@ -182,6 +200,7 @@ func initFireNoise() {
 		state ^= state << 13
 		state ^= state >> 17
 		state ^= state << 5
+
 		fireNoise[i] = float32(state>>8) / float32(1<<24)
 	}
 }
@@ -194,6 +213,7 @@ func noiseAt(x, y float64) float64 {
 
 	x0 &= fireNoiseSize - 1
 	y0 &= fireNoiseSize - 1
+
 	x1 := (x0 + 1) & (fireNoiseSize - 1)
 	y1 := (y0 + 1) & (fireNoiseSize - 1)
 
@@ -204,6 +224,7 @@ func noiseAt(x, y float64) float64 {
 
 	fx = fx * fx * (3 - 2*fx)
 	fy = fy * fy * (3 - 2*fy)
+
 	top := a + (b-a)*fx
 	bottom := c + (d-c)*fx
 

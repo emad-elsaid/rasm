@@ -30,6 +30,7 @@ func TestWindow_RenderNow(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := rasm.NewContext(nil)
 			defer ctx.Free()
+
 			cause := errors.New("submission failed")
 			w := &Window{
 				ctx: ctx, raster: gpu.NewRaster(8, 8), w: 8, h: 8, scale: dpr(),
@@ -38,37 +39,53 @@ func TestWindow_RenderNow(t *testing.T) {
 				canvas: js.ValueOf(map[string]any{"style": map[string]any{}}),
 			}
 			w.raster.AttachSink(&gpu.FuncSink{EndFrameFunc: func() error { return cause }})
+
 			old := js.Global().Get("document")
+
 			defer js.Global().Set("document", old)
+
 			js.Global().Set("document", js.Undefined())
+
 			if !tc.fail {
 				stub := js.FuncOf(func(js.Value, []js.Value) any { return true })
 				defer stub.Release()
+
 				create := js.FuncOf(func(js.Value, []js.Value) any {
 					return map[string]any{"getContext": stub, "addEventListener": stub}
 				})
+
 				defer create.Release()
+
 				js.Global().
 					Set("document", map[string]any{"createElement": create, "body": map[string]any{"appendChild": stub}})
 			}
+
 			var reported []error
+
 			ctx.OnRenderError = func(err error) {
 				reported = append(reported, err)
+
 				w.Quit()
 			}
+
 			var err error
+
 			if tc.loop {
 				w.frame <- struct{}{}
+
 				err = w.RunFor(time.Second)
 			} else {
 				err = w.RenderNow()
 			}
+
 			require.False(t, w.GPU())
 			require.False(t, w.raster.SinkAttached())
 			require.Zero(t, w.Frames())
+
 			if !tc.fail {
 				require.True(t, w.full && w.renderPending)
 			}
+
 			if tc.loop && !tc.fail && tc.mode == selection.Auto {
 				require.NoError(t, err)
 				require.Len(t, reported, 1)
@@ -76,8 +93,10 @@ func TestWindow_RenderNow(t *testing.T) {
 
 				return
 			}
+
 			require.Empty(t, reported)
 			require.ErrorIs(t, err, cause)
+
 			if tc.fail {
 				require.ErrorContains(t, err, "cannot replace")
 			}

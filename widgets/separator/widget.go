@@ -19,11 +19,14 @@ type Separator struct {
 func New(o Opt) *Separator {
 	n := &Separator{}
 	rasm.InitBase(n, &n.FactorValue)
+
 	n.Factor = 0.5
 	o.Apply(n)
+
 	if o.Factor != nil {
 		n.SetFactor(*o.Factor)
 	}
+
 	if o.Line {
 		n.SetLine(true)
 	}
@@ -52,8 +55,10 @@ func (w *Separator) Draw(rd *rasm.Renderer) {
 	if !w.Line {
 		return
 	}
+
 	rect := rasm.NodeRect(n)
 	color := rasm.RGBAAlpha(rd.ThemeSnapshot().Text, 0.15)
+
 	if w.Vertical {
 		rd.FillF(float32(rect.Xmin)+float32(rect.W()/2), float32(rect.Ymin), 1, float32(rect.H()), color)
 	} else {

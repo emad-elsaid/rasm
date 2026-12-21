@@ -24,6 +24,7 @@ func TestWebpFrames(t *testing.T) {
 		put24(payload[6:9], 9)  // w - 1 -> 10
 		put24(payload[9:12], 9) // h - 1 -> 10
 		put24(payload[12:15], 50)
+
 		payload[15] = 0x03 // dispose | no-blend
 
 		d := append([]byte("RIFF\x00\x00\x00\x00WEBP"), appendWebPChunk(nil, "ANMF", payload)...)

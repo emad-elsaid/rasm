@@ -40,6 +40,7 @@ type Timeline struct {
 func New(o Opt) *Timeline {
 	o.Rows = max(1, o.Rows)
 	o.Tracks = slices.Clone(o.Tracks)
+
 	w := &Timeline{opt: o, end: 1, selected: -1, tracks: max(o.Rows, len(o.Tracks))}
 	rasm.InitBase(w)
 	o.Apply(w)
@@ -55,6 +56,7 @@ func (*Timeline) WidgetInfo() rasm.Metadata {
 // SetEvents copies events in paint order, detaches removed children and clears selection.
 func (w *Timeline) SetEvents(events []Event) {
 	children := make(map[*rasm.Base]bool)
+
 	w.events = slices.Clone(events)
 	w.tracks = max(w.opt.Rows, len(w.opt.Tracks))
 	w.edit = nil
@@ -65,11 +67,14 @@ func (w *Timeline) SetEvents(events []Event) {
 		if e.Child == nil {
 			continue
 		}
+
 		b := rasm.BaseOf(e.Child)
 		if children[b] || !w.Add(e.Child) {
 			w.events[i].Child = nil
+
 			continue
 		}
+
 		children[b] = true
 	}
 
@@ -78,6 +83,7 @@ func (w *Timeline) SetEvents(events []Event) {
 			w.Remove(c)
 		}
 	}
+
 	w.first = min(w.first, max(0, w.tracks-w.opt.Rows))
 	w.selected = -1
 	w.refresh()
@@ -88,6 +94,7 @@ func (w *Timeline) SetView(start, end float64) {
 	if !(start < end) || math.IsInf(end-start, 0) {
 		return
 	}
+
 	w.start, w.end = start, end
 	w.refresh()
 }
@@ -113,14 +120,19 @@ func (w *Timeline) Select(index int) {
 	if w.edit != nil {
 		w.Cancel()
 	}
+
 	w.selection = nil
 	w.selected = -1
+
 	if index >= 0 && index < len(w.events) {
 		w.selected = index
 		w.selection = []int{index}
+
 		track := w.events[index].Track
+
 		w.first = max(0, track-w.opt.Rows+1, min(track, w.first))
 	}
+
 	w.refresh()
 }
 
@@ -129,6 +141,7 @@ func (w *Timeline) Measure(rd *rasm.Renderer) (int, int) {
 	units, peak := w.opt.Rows, w.opt.Rows
 	for i := range w.opt.Tracks {
 		units += w.weight(i) - w.weight(i-w.opt.Rows)
+
 		peak = max(peak, units)
 	}
 
@@ -148,10 +161,12 @@ func (w *Timeline) Arrange(rd *rasm.Renderer) {
 		if e.Child == nil || rasm.BaseOf(e.Child).Parent != &w.Base {
 			continue
 		}
+
 		r := w.bounds(rd, e)
 		if w.opt.Editable && r.H() > 0 {
 			r.Ymin += min(rd.Unit()/3, r.H()/2)
 		}
+
 		rasm.BaseOf(e.Child).SetLayoutHidden(r.W() <= 0 || r.H() <= 0)
 		rasm.Arrange(e.Child, r.Xmin, r.Ymin, r.W(), r.H(), rd)
 	}
@@ -161,14 +176,19 @@ func (w *Timeline) Arrange(rd *rasm.Renderer) {
 func (w *Timeline) DrawTree(rd *rasm.Renderer) {
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
 	defer rd.ClipPop()
+
 	rd.Fill(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), rd.Theme.FileBack)
 	w.drawHeaders(rd)
 	rd.ClipPush(w.X+w.header, w.Y, w.W-w.header, w.H)
+
 	defer rd.ClipPop()
+
 	w.ruler(rd)
+
 	if w.rangeAnchor != w.rangeEnd {
 		a, b := w.Range()
 		x := w.x(max(w.start, a))
+
 		if width := w.x(min(w.end, b)) - x; width > 0 {
 			rd.FillF(float32(x), float32(w.Y), float32(width), float32(w.H), rasm.RGBAAlpha(rd.Theme.Text, 0.16))
 		}
@@ -179,17 +199,22 @@ func (w *Timeline) DrawTree(rd *rasm.Renderer) {
 		if r.W() <= 0 || r.H() <= 0 {
 			continue
 		}
+
 		if slices.Contains(w.selection, i) {
 			rd.Fill(float32(r.Xmin-1), float32(r.Ymin-1), float32(r.W()+2), float32(r.H()+2), rd.Theme.Text)
 		}
+
 		if e.Child != nil && !w.opt.Editable {
 			continue
 		}
+
 		color := e.Color
 		if color == [4]uint8{} {
 			color = rd.Theme.Selection
 		}
+
 		rd.Fill(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()), color)
+
 		if e.Child == nil && e.Label != "" && r.W() > rd.Unit() {
 			rd.ClipPush(r.Xmin, r.Ymin, r.W(), r.H())
 			rd.TextIn(r, e.Label, rd.Theme.ListItem.TextSel, rasm.AlignLeft, false)
@@ -229,9 +254,11 @@ func (w *Timeline) Press(e *rasm.InputEvent) int {
 	w.scrubbing = false
 	w.ranging = false
 	w.edit = nil
+
 	if e.X < w.X+w.header {
 		return 0
 	}
+
 	if rasm.EvShift(e) {
 		w.ranging = true
 		w.rangeAnchor = w.snap(w.timeAt(e.X))
@@ -247,6 +274,7 @@ func (w *Timeline) Press(e *rasm.InputEvent) int {
 			return 1
 		}
 	}
+
 	w.scrubbing = true
 
 	return w.Drag(e)
@@ -260,19 +288,24 @@ func (w *Timeline) Drag(e *rasm.InputEvent) int {
 
 		return 1
 	}
+
 	if w.ranging {
 		w.rangeEnd = w.snap(w.timeAt(e.X))
 		w.Invalidate()
+
 		if w.opt.OnRange != nil {
 			w.opt.OnRange(w.Range())
 		}
 
 		return 1
 	}
+
 	if !w.scrubbing {
 		return 0
 	}
+
 	w.SetCursor(w.snap(w.timeAt(e.X)))
+
 	if w.opt.OnSeek != nil {
 		w.opt.OnSeek(w.cursor)
 	}
@@ -285,9 +318,12 @@ func (w *Timeline) Release(e *rasm.InputEvent) int {
 	if e.X != w.lastX || e.Y != w.lastY {
 		w.Drag(e)
 	}
+
 	d := w.edit
+
 	w.edit = nil
 	w.scrubbing, w.ranging = false, false
+
 	if d != nil && w.opt.OnEdit != nil && d.changed(w.events) {
 		w.opt.OnEdit(w.Events())
 	}
@@ -314,6 +350,7 @@ func (w *Timeline) Wheel(e *rasm.InputEvent) int {
 		if first == w.first {
 			return 0
 		}
+
 		w.first = first
 		w.refresh()
 	}
@@ -325,6 +362,7 @@ func (w *Timeline) refresh() {
 	if len(w.Kids) > 0 {
 		w.Relayout()
 	}
+
 	w.Invalidate()
 }
 
@@ -343,22 +381,28 @@ func (w *Timeline) bounds(rd *rasm.Renderer, e Event) rasm.Rect {
 	if e.Child != nil && rasm.BaseOf(e.Child).Parent != &w.Base {
 		return rasm.Rect{}
 	}
+
 	row := e.Track - w.first
 	end := e.Start + max(0, e.Duration)
+
 	if row < 0 || row >= w.opt.Rows || !(e.Start <= w.end && end >= w.start) {
 		return rasm.Rect{}
 	}
+
 	u := rd.Unit()
 	y, bottom := w.rowBounds(rd, row)
 	x := w.x(e.Start)
 	width := max(3, w.x(end)-x)
+
 	if e.Duration <= 0 {
 		width = max(3, u/3)
 		if e.Child != nil {
 			width, _ = rasm.Natural(e.Child, rd)
 		}
+
 		x -= width / 2
 	}
+
 	if e.Child == nil && width <= max(3, u/3) {
 		x = max(w.X+w.header, min(x, w.X+w.W-width))
 	}
@@ -372,13 +416,16 @@ func (w *Timeline) ruler(rd *rasm.Renderer) {
 	count := max(1, width/max(1, 5*u))
 	ticks := count
 	step := w.opt.Step
+
 	var first, stride float64
+
 	if step > 0 && !math.IsInf(step, 0) {
 		stride = max(step, w.round((w.end-w.start)/float64(count)))
 		// Allow one rounding unit when a decimal endpoint lies on the grid.
 		ceil := func(at float64) float64 {
 			return math.Ceil(math.Nextafter(at/stride, math.Inf(-1)))
 		}
+
 		first = ceil(w.start)
 		ticks = int(ceil(w.end) - first)
 	}
@@ -386,14 +433,17 @@ func (w *Timeline) ruler(rd *rasm.Renderer) {
 	for i := range ticks {
 		x := w.X + w.header + i*width/count
 		at := w.timeAt(x)
+
 		if stride > 0 {
 			at = w.round((first + float64(i)) * stride)
 			x = w.x(at)
 		}
+
 		s := strconv.FormatFloat(at, 'g', 5, 64)
 		if w.opt.Format != nil {
 			s = w.opt.Format(at)
 		}
+
 		rd.FillF(float32(x), float32(w.Y), 1, float32(w.H), rasm.RGBAAlpha(rd.Theme.Text, 0.16))
 		rd.TextIn(rasm.R(x, w.Y, width/count, u), s, rd.Theme.Text, rasm.AlignLeft, false)
 	}

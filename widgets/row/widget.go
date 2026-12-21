@@ -32,11 +32,15 @@ func (n *Row) Measure(rd *rasm.Renderer) (int, int) {
 		if !c.Visible() {
 			continue
 		}
+
 		cw, ch := rasm.Natural(c, rd)
+
 		w += cw
+
 		if count > 0 {
 			w += gap
 		}
+
 		h = max(h, ch)
 		count++
 	}
@@ -54,21 +58,28 @@ func (n *Row) Arrange(rd *rasm.Renderer) {
 		if !c.Visible() {
 			continue
 		}
+
 		count++
+
 		if c.Weight <= 0 { // weight 0: natural width (icon buttons)
 			cw, _ := rasm.Natural(c, rd)
+
 			fixed += cw
 		} else {
 			total += c.Weight
 		}
 	}
+
 	if count == 0 {
 		return
 	}
+
 	avail := float32(max(0, n.W-2*p-gap*(count-1)-fixed))
+
 	if total <= 0 {
 		total = 1
 	}
+
 	x := float32(n.X + p)
 	k := 0
 
@@ -76,16 +87,22 @@ func (n *Row) Arrange(rd *rasm.Renderer) {
 		if !c.Visible() {
 			continue
 		}
+
 		c.Corners = n.JoinCorners(k, count, rasm.CnrTL|rasm.CnrBL, rasm.CnrTR|rasm.CnrBR)
+
 		var cw float32
+
 		if c.Weight <= 0 {
 			nw, _ := rasm.Natural(c, rd)
+
 			cw = float32(nw)
 		} else {
 			cw = avail * c.Weight / total
 		}
+
 		x0, x1 := rasm.IRound(x), rasm.IRound(x+cw)
 		rasm.Arrange(c, x0, n.Y+p, x1-x0, n.H-2*p, rd)
+
 		x += cw + float32(gap)
 		k++
 	}

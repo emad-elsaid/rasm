@@ -33,6 +33,7 @@ func Areas(s *Screen) []*area.Area {
 
 	for _, child := range s.Kids {
 		a := rasm.As[*area.Area](child)
+
 		areas = append(areas, a)
 	}
 

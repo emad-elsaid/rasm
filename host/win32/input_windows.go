@@ -37,6 +37,7 @@ func (w *Window) SetCursor(cursor int) {
 	if !w.active() {
 		return
 	}
+
 	id := uintptr(32512)
 
 	switch cursor {
@@ -55,6 +56,7 @@ func (w *Window) SetCursor(cursor int) {
 	case rasm.CursorHand:
 		id = 32649
 	}
+
 	w.cursor, _, _ = loadCursor.Call(0, id)
 	w.applyCursor()
 }
@@ -64,8 +66,10 @@ func (w *Window) Warp(x, y int) {
 	if !w.active() {
 		return
 	}
+
 	p := point{int32(x), int32(y)}
 	ok, _, _ := user.NewProc("ClientToScreen").Call(w.hwnd, uintptr(unsafe.Pointer(&p)))
+
 	if ok != 0 {
 		_, _, _ = user.NewProc("SetCursorPos").Call(uintptr(p.x), uintptr(p.y))
 	}
@@ -75,6 +79,7 @@ func (w *Window) applyCursor() {
 	if w.cursor == 0 {
 		w.cursor, _, _ = loadCursor.Call(0, 32512)
 	}
+
 	_, _, _ = setCursor.Call(w.cursor)
 }
 
@@ -88,11 +93,13 @@ func (w *Window) input(id, wp, lp uintptr) bool {
 		w.character(rune(wp), lp)
 	case 0x200, 0x201, 0x202, 0x204, 0x205, 0x207, 0x208, 0x20a, 0x20e:
 		w.mouse(id, wp, lp)
+
 	case 0x2a3: // WM_MOUSELEAVE
 		w.tracking = false
 		if !w.captured {
 			w.ctx.Motion(-100000, -100000, modifiers())
 		}
+
 	case 0x215: // WM_CAPTURECHANGED
 		if w.captured {
 			w.captured = false
@@ -107,13 +114,18 @@ func (w *Window) input(id, wp, lp uintptr) bool {
 
 func (w *Window) dropFiles(handle uintptr) {
 	defer func() { _, _, _ = shell.NewProc("DragFinish").Call(handle) }()
+
 	var p point
+
 	inside, _, _ := shell.NewProc("DragQueryPoint").Call(handle, uintptr(unsafe.Pointer(&p)))
+
 	if inside == 0 {
 		return
 	}
+
 	query := shell.NewProc("DragQueryFileW")
 	count, _, _ := query.Call(handle, 0xffffffff, 0, 0)
+
 	var paths []string
 
 	for i := range count {
@@ -121,35 +133,45 @@ func (w *Window) dropFiles(handle uintptr) {
 		if n == 0 || n > 32767 {
 			continue
 		}
+
 		buf := make([]uint16, n+1)
 		read, _, _ := query.Call(handle, i, uintptr(unsafe.Pointer(&buf[0])), n+1)
+
 		if read == n {
 			paths = append(paths, windows.UTF16ToString(buf))
 		}
 	}
+
 	w.ctx.DropFiles(int(p.x), int(p.y), paths)
 }
 
 func (w *Window) mouse(id, wp, lp uintptr) {
 	x, y := int(int16(lp)), int(int16(lp>>16))
 	mods := modifiers()
+
 	if id == 0x20a || id == 0x20e {
 		p := point{int32(x), int32(y)}
+
 		_, _, _ = screenToClient.Call(w.hwnd, uintptr(unsafe.Pointer(&p)))
+
 		delta := float32(int16(wp>>16)) / 120
 		dx, dy := float32(0), delta
+
 		if id == 0x20e {
 			dx, dy = delta, 0
 		}
+
 		w.ctx.Scroll(int(p.x), int(p.y), dx, dy, mods)
 
 		return
 	}
+
 	if id == 0x200 {
 		w.motion(x, y, wp, mods)
 
 		return
 	}
+
 	if id == 0x201 || id == 0x204 || id == 0x207 {
 		_, _, _ = setCapture.Call(w.hwnd)
 		w.captured = true
@@ -175,46 +197,60 @@ func (w *Window) mouse(id, wp, lp uintptr) {
 func (w *Window) motion(x, y int, flags uintptr, mods int) {
 	if !w.tracking {
 		t := mouseTrack{flags: 2, hwnd: w.hwnd}
+
 		t.size = uint32(unsafe.Sizeof(t))
+
 		ok, _, _ := trackMouse.Call(uintptr(unsafe.Pointer(&t)))
+
 		w.tracking = ok != 0
 	}
+
 	if flags&1 != 0 {
 		mods |= rasm.Button1
 	}
+
 	if flags&2 != 0 {
 		mods |= rasm.Button3
 	}
+
 	if flags&16 != 0 {
 		mods |= rasm.Button2
 	}
+
 	w.ctx.Motion(x, y, mods)
 }
 
 func (w *Window) key(id, vk, lp uintptr) bool {
 	mods := modifiers()
 	name := keyName(vk, lp)
+
 	if id == 0x101 || id == 0x105 {
 		scan := lp >> 16 & 0x1ff
 		if typed, ok := w.keys[scan]; ok {
 			name = typed
+
 			delete(w.keys, scan)
 		}
+
 		w.ctx.KeyRelease(name, mods)
 
 		return id == 0x101
 	}
+
 	if id == 0x104 && vk == 0x73 {
 		return false
 	}
+
 	alphanumeric := vk >= '0' && vk <= '9' || vk >= 'A' && vk <= 'Z'
 	keypad := vk >= 0x60 && vk <= 0x6f
 	punctuation := vk >= 0xba && vk <= 0xe2
+
 	if vk == 0x20 || alphanumeric || keypad || punctuation {
 		if mods&(rasm.Ctrl|rasm.Alt) == 0 || pressed(0xa5) {
 			return true
 		}
 	}
+
 	if name != "" {
 		delete(w.keys, lp>>16&0x1ff)
 
@@ -230,21 +266,28 @@ func (w *Window) character(ch rune, lp uintptr) {
 
 		return
 	}
+
 	if w.surrogate != 0 && utf16.IsSurrogate(ch) {
 		ch = utf16.DecodeRune(w.surrogate, ch)
 	}
+
 	w.surrogate = 0
+
 	mods := modifiers()
+
 	if pressed(0xa5) {
 		mods &^= rasm.Ctrl | rasm.Alt
 	}
+
 	if ch < 32 || ch == 127 || mods&rasm.Ctrl != 0 {
 		return
 	}
+
 	name := strings.ToLower(string(ch))
 	if ch == ' ' {
 		name = "space"
 	}
+
 	w.keys[lp>>16&0x1ff] = name
 	w.ctx.Key(string(ch), name, mods)
 }
@@ -257,12 +300,15 @@ func pressed(vk uintptr) bool {
 
 func modifiers() int {
 	var mods int
+
 	if pressed(0x10) {
 		mods |= rasm.Shift
 	}
+
 	if pressed(0x11) {
 		mods |= rasm.Ctrl
 	}
+
 	if pressed(0x12) {
 		mods |= rasm.Alt
 	}
@@ -274,12 +320,15 @@ func keyName(vk, lp uintptr) string {
 	if vk == 13 && lp&(1<<24) != 0 {
 		return "KP_Enter"
 	}
+
 	if vk >= 0x70 && vk <= 0x87 {
 		return "F" + strconv.Itoa(int(vk)-0x6f)
 	}
+
 	if vk >= '0' && vk <= '9' || vk >= 'A' && vk <= 'Z' {
 		return strings.ToLower(string(rune(vk)))
 	}
+
 	names := [...]string{
 		8: "BackSpace", 9: "Tab", 13: "Return", 16: "Shift_L", 17: "Control_L", 18: "Alt_L", 27: "Escape",
 		32: "space", 33: "Prior", 34: "Next", 35: "End", 36: "Home", 37: "Left", 38: "Up", 39: "Right", 40: "Down",

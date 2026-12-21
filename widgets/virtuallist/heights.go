@@ -22,15 +22,19 @@ func (h *heights) set(index, height int) {
 	if prev == height {
 		return
 	}
+
 	if prev == 0 {
 		prev = h.estimate
 	}
+
 	if height == 0 {
 		delete(h.rows, index)
+
 		height = h.estimate
 	} else {
 		h.rows[index] = height
 	}
+
 	if height == prev {
 		return
 	}

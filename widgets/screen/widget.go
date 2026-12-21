@@ -25,27 +25,35 @@ func New(o Opt, areas ...*area.Area) *Screen {
 		return &a.Area
 	})
 	o.Apply(s)
+
 	if !o.Fixed { // Fill the available space by default.
 		s.SetFill(true)
 	}
+
 	if o.ResizeOnly {
 		s.SetResizeOnly(true)
 	}
+
 	if o.Transparent {
 		s.SetTransparent(true)
 	}
+
 	screenmodel.AddAreas(&s.Screen, o.Axis, o.Factor, areas)
+
 	if o.Saved != "" {
 		s.SetLayout(o.Saved)
 	}
+
 	if o.OnArea != nil || o.OnChange != nil || o.OnWindow != nil {
 		cb, ch, win := o.OnArea, o.OnChange, o.OnWindow
+
 		rasm.On(s, rasm.Handlers{
 			Area: func(source rasm.Widget, index, kind int) {
 				area := eventArea(source, index)
 				if kind == AreaWindow && win != nil {
 					win(area)
 				}
+
 				if cb != nil {
 					cb(area, index, kind)
 				}

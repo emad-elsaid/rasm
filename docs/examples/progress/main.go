@@ -14,6 +14,7 @@ func main() {
 
 		return
 	}
+
 	// #region progress
 	node := progress.New(0.68, progress.Opt{})
 	// #endregion progress

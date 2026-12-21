@@ -52,6 +52,7 @@ func countCodePoints(str string) int {
 		if c == 0 {
 			break
 		}
+
 		step := 1
 
 		switch {
@@ -66,10 +67,13 @@ func countCodePoints(str string) int {
 		case c&0xFE == 0xFC:
 			step = 6
 		}
+
 		if i+step > len(str) {
 			break
 		}
+
 		n++
+
 		i += step
 	}
 
@@ -90,9 +94,11 @@ func runeDistance(source, target []rune, limit int) int {
 	for len(source) > 0 && len(target) > 0 && source[len(source)-1] == target[len(target)-1] {
 		source, target = source[:len(source)-1], target[:len(target)-1]
 	}
+
 	if len(source) == 0 || len(target) == 0 {
 		return len(source) + len(target)
 	}
+
 	if len(target) > len(source) {
 		source, target = target, source
 	}
@@ -118,8 +124,10 @@ func unmatchedRunes(source, target []rune) int {
 	for _, r := range source {
 		if counts[r] == 0 {
 			unmatched++
+
 			continue
 		}
+
 		counts[r]--
 	}
 
@@ -140,7 +148,9 @@ func bandDistance(source, target []rune, limit int) int {
 	for row, srcRune := range source {
 		start := max(0, row-limit)
 		end := min(len(target), row+limit+1)
+
 		current[start] = min(row+1, limit+1)
+
 		if end < len(target) {
 			current[end+1] = limit + 1
 		}
@@ -149,6 +159,7 @@ func bandDistance(source, target []rune, limit int) int {
 		for col := start; col < end; col++ {
 			dstRune := target[col]
 			substitute := previous[col]
+
 			if srcRune != dstRune {
 				substitute++
 			}
@@ -156,12 +167,15 @@ func bandDistance(source, target []rune, limit int) int {
 			remove := previous[col+1] + 1
 			insert := current[col] + 1
 			cost := min(remove, insert, substitute)
+
 			if row > 0 && col > 0 && srcRune == target[col-1] && source[row-1] == dstRune {
 				cost = min(cost, twoRowsBack[col-1]+1)
 			}
+
 			current[col+1] = cost
 			lowest = min(lowest, cost)
 		}
+
 		if lowest > limit {
 			return limit + 1
 		}
@@ -198,6 +212,7 @@ func GetFuzzyMatchErrors(query, full string) int {
 	fullRunes := []rune(full)
 	queryFirst := queryRunes[0]
 	querySecond := rune(0)
+
 	if len(queryRunes) > 1 {
 		querySecond = queryRunes[1]
 	}
@@ -218,12 +233,14 @@ func GetFuzzyMatchErrors(query, full string) int {
 				return distance
 			}
 		}
+
 		if windowEnd == fullSize {
 			return -1
 		}
 
 		// Moving one rune can close at most two edits of the gap to acceptance.
 		windowOffset := min(max((distance-maxAcceptable+1)/2, 1), fullSize-windowEnd)
+
 		windowBegin += windowOffset
 		windowEnd += windowOffset
 	}
@@ -242,6 +259,7 @@ func ExtractNormalizedWords(str string) (words []string, wordGroupIDs []int) {
 			words = append(words, word)
 			wordGroupIDs = append(wordGroupIDs, groupID)
 		}
+
 		groupID++
 	}
 
@@ -270,27 +288,35 @@ func (m *initialsMatch) countMainGroupMatches[T any](item *searchItem[T]) int {
 // "select boundary loop". Word order matters, words can be skipped.
 func matchWordInitials[T any](query string, item *searchItem[T], wordMatchMap []int, start int) *initialsMatch {
 	var best, candidate initialsMatch
+
 	bestScore := -1
 
 	for start < len(item.words) {
 		candidate.matchedWordIndices = candidate.matchedWordIndices[:0]
+
 		ok := candidate.match(query, item.words, wordMatchMap, start)
+
 		if len(candidate.matchedWordIndices) == 0 {
 			break
 		}
+
 		start = candidate.matchedWordIndices[0] + 1
+
 		if !ok {
 			continue
 		}
+
 		score := candidate.countMainGroupMatches(item)
 		if score == len(candidate.matchedWordIndices) {
 			return &candidate
 		}
+
 		if score > bestScore {
 			bestScore = score
 			best, candidate = candidate, best
 		}
 	}
+
 	if bestScore < 0 {
 		return nil
 	}
@@ -310,18 +336,22 @@ func (m *initialsMatch) match(query string, words []string, wordMatchMap []int, 
 			// skip words the caller does not want us to use
 			if wordMatchMap[wordIndex] != unusedWord {
 				wordIndex++
+
 				continue
 			}
 
 			charUnicode, size := utf8.DecodeRuneInString(words[wordIndex][byteOffset:])
 			if size != 0 && queryUnicode == charUnicode {
 				byteOffset += size
+
 				m.matchedWordIndices = append(m.matchedWordIndices, wordIndex)
+
 				break
 			}
 
 			// no match in this word: go to the beginning of the next
 			wordIndex++
+
 			byteOffset = 0
 		}
 	}
@@ -350,15 +380,19 @@ func getBestWordIndexThatStartsWith[T any](
 		if wordMatchMap[i] != unusedWord || !strings.HasPrefix(word, query) {
 			continue
 		}
+
 		if useShortestMatch {
 			if bestWordIndex < 0 || len(word) < len(item.words[bestWordIndex]) {
 				bestWordIndex = i
 			}
+
 			continue
 		}
+
 		if item.wordGroupIDs[i] == item.mainGroupID {
 			return i
 		}
+
 		bestWordIndex = i
 	}
 
@@ -370,6 +404,7 @@ func getWordIndexThatFuzzyMatches(query string, words []string, wordMatchMap []i
 		if wordMatchMap[i] != unusedWord {
 			continue
 		}
+
 		if errors := GetFuzzyMatchErrors(query, word); errors >= 0 {
 			return i, errors
 		}
@@ -405,9 +440,12 @@ func scoreQueryAgainstWords[T any](queryWords []string, item *searchItem[T]) (sc
 			} else {
 				total += 9
 			}
+
 			wordMatchMap[wordIndex] = queryWordIndex
+
 			continue
 		}
+
 		// word initials
 		if match := matchWordInitials(queryWord, item, wordMatchMap, 0); match != nil {
 			allMainGroup := match.countMainGroupMatches(item) == len(match.matchedWordIndices)
@@ -420,12 +458,16 @@ func scoreQueryAgainstWords[T any](queryWords []string, item *searchItem[T]) (sc
 			for _, i := range match.matchedWordIndices {
 				wordMatchMap[i] = queryWordIndex
 			}
+
 			continue
 		}
+
 		// fuzzy match against words
 		if wordIndex, errors := getWordIndexThatFuzzyMatches(queryWord, item.words, wordMatchMap); wordIndex >= 0 {
 			total += float32(3 - errors)
+
 			wordMatchMap[wordIndex] = queryWordIndex
+
 			continue
 		}
 
@@ -433,19 +475,26 @@ func scoreQueryAgainstWords[T any](queryWords []string, item *searchItem[T]) (sc
 		return 0, false
 	}
 
-	// penalty when the query words are not in the item's word order
+	return total - wordOrderPenalty(wordMatchMap), true
+}
+
+func wordOrderPenalty(wordMatchMap []int) float32 {
+	var penalty float32
+
 	prev := unusedWord
 	for _, index := range wordMatchMap {
 		if index == unusedWord {
 			continue
 		}
+
 		if prev > index {
-			total--
+			penalty++
 		}
+
 		prev = index
 	}
 
-	return total, true
+	return penalty
 }
 
 // StringSearch filters and sorts search items by a query string; each
@@ -466,14 +515,19 @@ func NewStringSearch[T any](recentCache *RecentCache, heuristic MainWordsHeurist
 func (s *StringSearch[T]) Add(str string, userData T, weight float32) {
 	words, wordGroupIDs := ExtractNormalizedWords(str)
 	recentTime := -1
+
 	if s.recentCache != nil {
 		s.recentCache.Mu.Lock()
+
 		if t, ok := s.recentCache.LogicalTimeByStr[str]; ok {
 			recentTime = t
 		}
+
 		s.recentCache.Mu.Unlock()
 	}
+
 	mainGroupID := 0
+
 	if len(wordGroupIDs) > 0 {
 		switch s.mainWordsHeuristic {
 		case HeuristicLastGroup:
@@ -522,6 +576,7 @@ func (s *StringSearch[T]) Query(query string) []T {
 			matches++
 		}
 	}
+
 	foundScores := slices.SortedFunc(maps.Keys(resultIndicesByScore), func(a, b float32) int {
 		return cmp.Compare(b, a)
 	})
@@ -530,6 +585,7 @@ func (s *StringSearch[T]) Query(query string) []T {
 
 	for scoreIndex, score := range foundScores {
 		indices := resultIndicesByScore[score]
+
 		if scoreIndex == 0 {
 			if len(queryWords) > 0 || len(query) > 0 {
 				// shorter items are more likely the ones looked for;
@@ -545,6 +601,7 @@ func (s *StringSearch[T]) Query(query string) []T {
 					return cmp.Compare(s.items[b].weight, s.items[a].weight)
 				})
 			}
+
 			// a longer query means recents are less likely wanted
 			if len(query) <= 1 {
 				slices.SortStableFunc(indices, func(a, b int) int {

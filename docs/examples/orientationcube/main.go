@@ -18,6 +18,7 @@ func main() {
 
 		return
 	}
+
 	// #region orientationcube
 	cube := orientationcube.New(orientationcube.View{Yaw: .7, Pitch: .55}, orientationcube.Opt{})
 	// #endregion orientationcube

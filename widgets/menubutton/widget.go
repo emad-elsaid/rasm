@@ -24,9 +24,11 @@ func New(text string, items []menu.Item, opt Opt) *Menubutton {
 	rasm.InitBase(button, &button.Caption, &button.LeadingIcon)
 	opt.Apply(button)
 	button.SetText(text)
+
 	if opt.Icon != nil {
 		button.SetIcon(opt.Icon)
 	}
+
 	button.SetMenuItems(items)
 
 	return button
@@ -60,6 +62,7 @@ func (n *Menubutton) PointerMove(e *rasm.InputEvent) int {
 	if ctx == nil || len(ctx.Popups) == 0 || picker.OwnsPopup(&n.Base) {
 		return 0
 	}
+
 	owner := ctx.Popups[0].Parent
 	if owner != nil && rasm.Is[*Menubutton](owner) && owner.Parent == n.Parent {
 		n.open()
@@ -94,31 +97,37 @@ func (n *Menubutton) Draw(rd *rasm.Renderer) {
 	r := rasm.R(n.X, n.Y, n.W, n.H)
 	open := picker.OwnsPopup(&n.Base)
 	st := 0
+
 	if open || n.Hovered() {
 		st = rasm.STHover
 	}
+
 	w := rd.Theme.Pulldown
 	if st != 0 {
 		w.Inner, w.Text = w.InnerSel, w.TextSel
 	} else {
 		w.Inner[3], w.Outline[3] = 0, 0
 	}
+
 	w = rd.ItemState(nil, w, st)
 	if w.Inner[3] != 0 || w.Outline[3] != 0 {
 		rd.WidgetBut(&w, r, st, rasm.CnrAll)
 	}
+
 	rd.TextIcon(r, n.Text, n.Icon, w.Text, rasm.AlignCenter, n.Enabled())
 }
 
 // SetMenuItems replaces the owned menu specification with a copy.
 func (w *Menubutton) SetMenuItems(items []menu.Item) {
 	rasm.MenuSpecFree(w.items)
+
 	w.items = menu.Spec(items)
 }
 
 // Destroy releases the copied menu items.
 func (w *Menubutton) Destroy() {
 	rasm.MenuSpecFree(w.items)
+
 	w.items = nil
 }
 

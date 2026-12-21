@@ -17,9 +17,12 @@ import (
 
 func TestContext_SetTheme(t *testing.T) {
 	defer func() { _ = SetTheme("dark") }()
+
 	_ = SetTheme("dark")
+
 	a := NewContext(newTestStack())
 	b := NewContext(newTestStack())
+
 	require.Equal(t, theme.DarkTheme, *a.ThemeSnapshot())
 	require.Equal(t, theme.DarkTheme, *b.ThemeSnapshot())
 
@@ -33,6 +36,7 @@ func TestContext_SetTheme(t *testing.T) {
 
 	// a later process-wide change reaches b but not the pinned a
 	_ = SetTheme("dark")
+
 	require.Equal(t, theme.DarkTheme, *b.ThemeSnapshot())
 	require.Equal(t, theme.LightTheme, *a.Theme, "a pinned context keeps its theme")
 
@@ -65,11 +69,14 @@ func TestSetTheme(t *testing.T) {
 			ThemeLoadJSON([]byte(`{"themes":[{"name":"ContextReplacement","colors":{"text":"#010203"}}]}`)),
 		)
 		require.NoError(t, SetTheme("ContextReplacement"))
+
 		following := NewContext(newTestStack())
 		t.Cleanup(following.Free)
+
 		pinned := NewContext(newTestStack())
 		t.Cleanup(pinned.Free)
 		require.True(t, pinned.SetTheme("light"))
+
 		pinnedTheme := pinned.Theme
 
 		require.NoError(
@@ -77,6 +84,7 @@ func TestSetTheme(t *testing.T) {
 			ThemeLoadJSON([]byte(`{"themes":[{"name":"contextreplacement","colors":{"text":"#040506"}}]}`)),
 		)
 		require.Nil(t, following.Theme)
+
 		following.LayoutDirty, following.FullDirty = false, false
 		following.adoptTheme()
 		pinned.adoptTheme()
@@ -92,23 +100,29 @@ func TestSetTheme(t *testing.T) {
 	t.Run("ThemeRegistryConcurrent", func(t *testing.T) {
 		saveThemeState(t)
 		contextsMu.Lock() // contexts leaked by other tests have unsynchronized hosts
+
 		saved := contexts
+
 		contexts = nil
 		contextsMu.Unlock()
 		t.Cleanup(func() {
 			contextsMu.Lock()
+
 			contexts = saved
 			contextsMu.Unlock()
 		})
 
 		var wg sync.WaitGroup
+
 		for w := range 4 {
 			wg.Add(1)
+
 			go func(w int) {
 				defer wg.Done()
 
 				for range 50 {
 					name := fmt.Sprintf("Race%d", w)
+
 					_ = ThemeLoadJSON(
 						[]byte(
 							`{"themes":[{"name":"` + name + `","colors":{"button.background":"#102030","bogus.key":1}}]}`,
@@ -116,6 +130,7 @@ func TestSetTheme(t *testing.T) {
 					)
 					_ = SetTheme(name)
 					_ = SetTheme("dark")
+
 					ThemeCount()
 					ThemeAt(0)
 
@@ -128,6 +143,7 @@ func TestSetTheme(t *testing.T) {
 				}
 			}(w)
 		}
+
 		wg.Wait()
 	})
 }
@@ -163,12 +179,16 @@ func TestUpdateSettings(t *testing.T) {
 	saveThemeState(t)
 	SetScale(1)
 	SetFontSize(11)
+
 	first := true
+
 	updateSettings(func(s *runtimeSettings) {
 		if first {
 			first = false
+
 			SetScale(2) // a concurrent writer lands mid-update
 		}
+
 		s.fontPoints = 20
 	})
 	require.Equal(t, float32(2), settingsNow().scale)
@@ -178,16 +198,22 @@ func TestUpdateSettings(t *testing.T) {
 func TestUpdateActiveTheme(t *testing.T) {
 	saveThemeState(t)
 	require.NoError(t, SetTheme("dark"))
+
 	first := true
+
 	updateActiveTheme(func(th *Theme) {
 		if first {
 			first = false
+
 			require.True(t, ThemeSetNum("button.roundness", 0.25))
 		}
+
 		themeKeySetNum(th, findThemeKey("slider.roundness"), 0.75)
 	})
+
 	b, _ := ThemeNum("button.roundness")
 	s, _ := ThemeNum("slider.roundness")
+
 	require.InDelta(t, 0.25, b, 1e-6)
 	require.InDelta(t, 0.75, s, 1e-6)
 }
@@ -197,22 +223,30 @@ func TestSetTextShadow(t *testing.T) {
 		SetTextShadow(true)
 		SetTextShadowStyle(1)
 	}()
+
 	col := [4]uint8{255, 255, 255, 255}
 
 	// the window is opaque: the shadow blends over its background
 	white := [4]float32{1, 1, 1, 1}
+
 	SetTextShadow(false)
+
 	r0 := drawRig(80, 24)
+
 	testRD.FillF(0, 0, 80, 24, white)
 	testRD.TextOut(10, 18, "o", col, false)
 
 	SetTextShadow(true)
 	t.Cleanup(func() { testRD.Shadow = 1 })
+
 	testRD.Shadow = 1
+
 	r1 := drawRig(80, 24)
+
 	testRD.FillF(0, 0, 80, 24, white)
 	testRD.TextOut(10, 18, "o", col, false)
 	require.NotEqual(t, r0.Pixels(), r1.Pixels(), "style 1 darkens the shadowed pixels")
+
 	// the drop shadow sits 1 px down: some pixels are darker than without it
 	darker := 0
 
@@ -221,10 +255,13 @@ func TestSetTextShadow(t *testing.T) {
 			darker++
 		}
 	}
+
 	require.Greater(t, darker, 0, "the drop shadow darkens the row under the glyph")
 
 	testRD.Shadow = 3
+
 	r3 := drawRig(80, 24)
+
 	testRD.FillF(0, 0, 80, 24, white)
 	testRD.TextOut(10, 18, "o", col, false)
 	require.NotEqual(t, r0.Pixels(), r3.Pixels(), "style 3 draws a shadow")
@@ -233,7 +270,9 @@ func TestSetTextShadow(t *testing.T) {
 
 func TestThemeName(t *testing.T) {
 	require.Equal(t, "dark", ThemeName())
+
 	dark := ActiveTheme().Text
+
 	require.NoError(t, SetTheme("Blender Light"))
 	require.Equal(t, "light", ThemeName())
 	require.NotEqual(t, dark, ActiveTheme().Text)
@@ -247,20 +286,25 @@ func TestThemeName(t *testing.T) {
 func TestThemeEnvInit(t *testing.T) {
 	oldTheme, oldName, oldLight := ActiveTheme(), ThemeName(), ThemeIsLight()
 	oldMarked, oldDef := themeMarked.Load(), activeDef
+
 	defer func() {
 		setActiveTheme(*oldTheme)
 		setThemeName(oldName)
 		themeLight.Store(oldLight)
 		themeMarked.Store(oldMarked)
+
 		activeDef = oldDef
 	}()
+
 	reset := func(env string) {
 		t.Setenv("RASM_THEME", env)
 		themeMarked.Store(false)
 		setActiveTheme(theme.DarkTheme)
 		setThemeName("dark")
 		themeLight.Store(false)
+
 		activeDef = nil
+
 		ctx := NewContext(newTestStack())
 		t.Cleanup(ctx.Free)
 	}
@@ -288,8 +332,11 @@ func TestThemeEnvInit(t *testing.T) {
 	setActiveTheme(theme.DarkTheme)
 	setThemeName("dark")
 	themeLight.Store(false)
+
 	activeDef = nil
+
 	require.NoError(t, SetTheme("dark"))
+
 	ctx := NewContext(newTestStack())
 	t.Cleanup(ctx.Free)
 
@@ -316,10 +363,13 @@ func TestSetScale(t *testing.T) {
 
 func TestTextMode(t *testing.T) {
 	original := TextMode()
+
 	t.Cleanup(func() { SetTextMode(original) })
 	require.Equal(t, gpu.TextSnap, original)
+
 	render := func(mode gpu.TextMode) []uint32 {
 		SetTextMode(mode)
+
 		r := gpu.NewRaster(200, 40)
 		rd := NewRenderer()
 		rd.BeginFrame(r, 200, 40)
@@ -343,6 +393,7 @@ func TestTextMode(t *testing.T) {
 func TestSetTextShadowStyle(t *testing.T) {
 	old := TextShadowStyle()
 	defer SetTextShadowStyle(old)
+
 	SetTextShadowStyle(3)
 	require.Equal(t, 3, NewRenderer().Shadow)
 }

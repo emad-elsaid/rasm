@@ -26,6 +26,7 @@ func NodeLinks(n *NodeEditor) []NodeLink {
 	if n == nil {
 		return nil
 	}
+
 	ks := linksGet(n)
 
 	out := make([]NodeLink, 0, len(ks))
@@ -60,11 +61,14 @@ func (n *NodeEditor) applyLinks(links []NodeLink, notify bool) {
 		if l.From != nil {
 			f = slices.Index(n.Kids, &l.From.Base)
 		}
+
 		if l.To != nil {
 			t = slices.Index(n.Kids, &l.To.Base)
 		}
+
 		indexed = append(indexed, indexedLink{f, l.Out, t, l.In})
 	}
+
 	rasm.Stale(n)
 	linksSetEx(n, indexed, notify)
 }
@@ -93,6 +97,7 @@ func Insert(n *NodeEditor, index int, node *graphnode.GraphNode) *graphnode.Grap
 	if n == nil || node == nil {
 		return nil
 	}
+
 	links := NodeLinks(n)
 	n.AddAt(node, index)
 	SetNodeEditorLinks(n, links)
@@ -105,6 +110,7 @@ func Replace(n *NodeEditor, old, replacement *graphnode.GraphNode) bool {
 	if n == nil || old == nil || replacement == nil || old.Parent != &n.Base {
 		return false
 	}
+
 	links := NodeLinks(n)
 	// Exclude the replacement when counting slots.
 	index, at := -1, 0
@@ -113,14 +119,18 @@ func Replace(n *NodeEditor, old, replacement *graphnode.GraphNode) bool {
 		if k == replacement {
 			continue
 		}
+
 		if k == old {
 			index = at
 		}
+
 		at++
 	}
+
 	if index < 0 {
 		return false
 	}
+
 	n.Remove(old)
 	n.AddAt(replacement, index)
 
@@ -128,10 +138,12 @@ func Replace(n *NodeEditor, old, replacement *graphnode.GraphNode) bool {
 		if links[i].From == old {
 			links[i].From = replacement
 		}
+
 		if links[i].To == old {
 			links[i].To = replacement
 		}
 	}
+
 	SetNodeEditorLinks(n, links)
 
 	return true
@@ -146,6 +158,7 @@ func Clear(n *NodeEditor) {
 	for _, k := range Nodes(n) {
 		n.Remove(k)
 	}
+
 	SetNodeEditorLinks(n, nil)
 }
 
@@ -154,6 +167,7 @@ func RemoveNode(n *NodeEditor, node *graphnode.GraphNode) {
 	if n == nil || node == nil || node.Parent != &n.Base {
 		return
 	}
+
 	n.Remove(node)
 }
 

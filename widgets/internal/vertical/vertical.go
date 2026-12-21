@@ -14,12 +14,17 @@ func Measure(rd *rasm.Renderer, n *rasm.Base, layout *rasm.StackLayout) (int, in
 		if !c.Visible() {
 			continue
 		}
+
 		cw, ch := rasm.Natural(c, rd)
+
 		w = max(w, cw)
+
 		h += ch
+
 		if count > 0 {
 			h += gap
 		}
+
 		count++
 	}
 
@@ -36,16 +41,20 @@ func Arrange(rd *rasm.Renderer, n *rasm.Base, layout *rasm.StackLayout) {
 		if c.Visible() {
 			_, ch := rasm.Natural(c, rd)
 			count++
+
 			used += ch
+
 			if c.Fill != 0 {
 				fills++
 			}
 		}
 	}
+
 	spare := 0
 	if fills > 0 {
 		spare = max(0, n.H-2*p-used-gap*max(0, count-1))
 	}
+
 	y := n.Y + p
 	k := 0
 
@@ -53,15 +62,22 @@ func Arrange(rd *rasm.Renderer, n *rasm.Base, layout *rasm.StackLayout) {
 		if !c.Visible() {
 			continue
 		}
+
 		c.Corners = layout.JoinCorners(k, count, rasm.CnrTL|rasm.CnrTR, rasm.CnrBL|rasm.CnrBR)
+
 		_, ch := rasm.Natural(c, rd)
+
 		if c.Fill != 0 && fills > 0 {
 			extra := spare / fills
+
 			ch += extra
+
 			spare -= extra
 			fills--
 		}
+
 		rasm.Arrange(c, n.X+p, y, n.W-2*p, ch, rd)
+
 		y += ch + gap
 		k++
 	}

@@ -124,24 +124,30 @@ func lightweight(root, dep string) bool {
 		"golang.org/x/text/encoding/htmlindex", "golang.org/x/image/bmp", "golang.org/x/image/tiff", "golang.org/x/image/webp":
 		return false
 	}
+
 	if strings.HasPrefix(dep, module+"/gpu/imbuf/") {
 		return false
 	}
+
 	if allows([]string{"github.com/liqmix/govid", "github.com/liqmix/govid/", "github.com/Eyevinn/mp4ff/"}, dep) {
 		return root == "widgets/video"
 	}
+
 	if allows([]string{"github.com/alecthomas/chroma/", "github.com/dlclark/regexp2/"}, dep) {
 		return root == "widgets/codeview" || root == "widgets/markdown"
 	}
+
 	if allows([]string{"github.com/yuin/goldmark", "github.com/yuin/goldmark/"}, dep) {
 		return root == "widgets/markdown"
 	}
+
 	if allows([]string{
 		"github.com/godbus/dbus/v5", "github.com/jezek/xgb", "github.com/jezek/xgb/",
 		"github.com/rajveermalviya/go-wayland/wayland/", "github.com/unxed/xkb-go",
 	}, dep) {
 		return root == "app" || root == "docs/examples/hello"
 	}
+
 	first, _, _ := strings.Cut(dep, "/")
 
 	return !strings.Contains(first, ".") || allows([]string{
@@ -161,7 +167,9 @@ func componentDependency(p string) bool {
 
 func sharedWidget(p, imp string) bool {
 	const prefix = "widgets/"
+
 	name, shared := strings.CutPrefix(p, prefix+"internal/")
+
 	if !shared || !strings.HasPrefix(imp, prefix) || strings.HasPrefix(imp, prefix+"internal/") {
 		return true
 	}

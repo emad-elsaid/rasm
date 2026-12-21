@@ -27,9 +27,11 @@ func TestPaintFrom(t *testing.T) {
 	p := paintFrom(0, [4]float32{1, 0, 0, 1})
 	require.Equal(t, uint32(0x00FF0000), p.rgb)
 	require.Equal(t, 256, p.a)
+
 	p = paintFrom(0, [4]float32{0, 0.5, 0, 0.5})
 	require.Equal(t, uint32(0x00008000), p.rgb)
 	require.Equal(t, 128, p.a)
+
 	p = paintFrom(0xFF000000, [4]float32{1, 0, 0, 1})
 	require.Equal(t, uint32(0xFFFF0000), p.rgb)
 }
@@ -84,6 +86,7 @@ func TestNewRaster(t *testing.T) {
 				require.NoError(t, r.EndFrameRegion(0, 0, 20, 20))
 				require.Nil(t, r.cpu)
 			}
+
 			r.DetachSink()
 		}
 	})
@@ -143,6 +146,7 @@ func TestNewRaster(t *testing.T) {
 		shadow := NewRaster(64, 48)
 		shadow.FillRect(0, 0, 64, 48, [4]float32{0.4, 0.4, 0.4, 1})
 		shadow.Shadow(12, 8, 40, 24, 5, 9, 0.6)
+
 		shape := [4]float32{8, 28, 36, 12}
 		shadow.BoxShadow(shape, 4, 5, [4]float32{1, 1, 1, 0.5}, shape, 4)
 		check("shadow", shadow)
@@ -233,9 +237,11 @@ func TestRaster_WidgetBase(t *testing.T) {
 			src, dst := NewRaster(40, 24), NewRaster(40, 24)
 			src.AttachSink(NewSoftwareBackend(dst).Sink())
 			src.BeginFrame(40, 24)
+
 			if clip {
 				src.SetClip(5, 5, 22, 12)
 			}
+
 			src.WidgetBase(&WidgetBase{Rect: [4]float32{0.75, 0.75, 36, 20}, AlphaChecker: true})
 			require.NoError(t, src.EndFrame())
 
@@ -282,12 +288,14 @@ func TestRaster_WidgetBase(t *testing.T) {
 
 	t.Run("StreamWidgetBaseChecker", func(t *testing.T) {
 		const W, H = 200, 60
+
 		out := [4]float32{0.1, 0.1, 0.1, 1}
 		draw := func(r *Raster) {
 			r.BeginFrame(W, H)
 			r.FillRect(0, 0, W, H, [4]float32{0.16, 0.16, 0.17, 1})
 
 			var wb WidgetBase
+
 			wb.Rect = [4]float32{20, 10, 140, 20}
 			wb.Rad, wb.Radi, wb.Corners = 4, 3, CornerAll
 			wb.Inner1 = [4]float32{0.2, 0.4, 0.9, 0.5}
@@ -344,6 +352,7 @@ func TestRaster_Damage(t *testing.T) {
 	t.Run("DamageTileGranularityAndMerge", func(t *testing.T) {
 		r := NewRaster(100, 80)
 		red := [4]float32{1, 0, 0, 1}
+
 		require.NoError(t, r.EndFrame())
 		r.FillRect(10, 10, 5, 5, red)
 		require.NoError(t, r.EndFrame())
@@ -357,6 +366,7 @@ func TestRaster_Damage(t *testing.T) {
 func TestRaster_SetClip(t *testing.T) {
 	r := NewRaster(20, 20)
 	red := [4]float32{1, 0, 0, 1}
+
 	r.SetClip(5, 5, 10, 10)
 	r.FillRect(0, 0, 20, 20, red)
 	r.BeginFrame(20, 20) // resets the clip
@@ -383,8 +393,10 @@ func TestRaster_View(t *testing.T) {
 		dst := NewRaster(80, 60)
 		r.AttachSink(NewSoftwareBackend(dst).Sink())
 		r.BeginFrame(80, 60)
+
 		red := [4]float32{1, 0, 0, 1}
 		r.FillRect(0, 0, 10, 10, red)
+
 		v := r.View(0, 0, 20, 20)
 		v.FillRect(0, 0, 80, 60, red)
 		r.FillRect(40, 40, 10, 10, red)
@@ -397,7 +409,9 @@ func TestRaster_View(t *testing.T) {
 	t.Run("StreamSharesLazyPixels", func(t *testing.T) {
 		r := NewRaster(80, 60)
 		r.AttachSink(&FuncSink{})
+
 		v := r.View(0, 0, 40, 30)
+
 		v.Pixels()[0] = 1
 		require.Equal(t, uint32(1), r.Pixels()[0])
 	})
@@ -420,6 +434,7 @@ func TestRaster_View(t *testing.T) {
 func TestRaster_Alpha(t *testing.T) {
 	r := NewRaster(10, 10)
 	r.SetAlpha(true)
+
 	red := [4]float32{1, 0, 0, 1}
 	r.FillRect(0, 0, 10, 10, red)
 	require.True(t, r.Alpha())
@@ -437,6 +452,7 @@ func TestRaster_Image(t *testing.T) {
 		r := NewRaster(4, 4)
 		r.SetAlpha(true)
 		r.FillRect(0, 0, 2, 4, [4]float32{1, 0, 0, 0.5})
+
 		img := r.Image()
 		require.Equal(t, color.NRGBA{R: 255, A: 128}, img.NRGBAAt(1, 3))
 		require.Equal(t, color.NRGBA{}, img.NRGBAAt(3, 1))
@@ -445,6 +461,7 @@ func TestRaster_Image(t *testing.T) {
 	t.Run("ImageClampsInvalidPremultipliedPixels", func(t *testing.T) {
 		r := NewRaster(1, 1)
 		r.SetAlpha(true)
+
 		r.Pixels()[0] = 0x01FF0000 // external write: channel 255 > alpha 1
 		require.Equal(t, color.NRGBA{R: 255, A: 1}, r.Image().NRGBAAt(0, 0))
 	})
@@ -495,6 +512,7 @@ func TestRaster_BoxShadow(t *testing.T) {
 	r := NewRaster(64, 48)
 	bg := [4]float32{0x10 / 255.0, 0x10 / 255.0, 0x10 / 255.0, 1}
 	r.FillRect(0, 0, 64, 48, bg)
+
 	shape := [4]float32{10, 10, 40, 20}
 	white := [4]float32{1, 1, 1, 1}
 	r.BoxShadow(shape, 4, 6, white, shape, 4)
@@ -621,6 +639,7 @@ func TestRaster_EndFrameRegion(t *testing.T) {
 
 	r := NewRaster(300, 300)
 	red := [4]float32{1, 0, 0, 1}
+
 	require.NoError(t, r.EndFrame())
 	r.FillRect(10, 10, 2, 2, red)
 	require.NoError(t, r.EndFrameRegion(8, 8, 8, 8))

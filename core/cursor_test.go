@@ -13,15 +13,18 @@ func TestStrCursorStepNextUTF8(t *testing.T) {
 		pos, ok := StrCursorStepNextUTF8(s, 0)
 		require.True(t, ok)
 		require.Equal(t, 1, pos)
+
 		pos, ok = StrCursorStepNextUTF8(s, pos)
 		require.True(t, ok)
 		require.Equal(t, 3, pos)
+
 		_, ok = StrCursorStepNextUTF8(s, len(s))
 		require.False(t, ok)
 
 		pos, ok = StrCursorStepPrevUTF8(s, 3)
 		require.True(t, ok)
 		require.Equal(t, 1, pos)
+
 		_, ok = StrCursorStepPrevUTF8(s, 0)
 		require.False(t, ok)
 	})
@@ -30,6 +33,7 @@ func TestStrCursorStepNextUTF8(t *testing.T) {
 		s := "e\u0301x" // e + combining acute + x
 		pos, _ := StrCursorStepNextUTF8(s, 0)
 		require.Equal(t, 3, pos) // the combining mark is stepped over
+
 		pos, _ = StrCursorStepPrevUTF8(s, 3)
 		require.Equal(t, 0, pos) // and back over it
 	})
@@ -40,6 +44,7 @@ func TestStrCursorStepNextUTF8(t *testing.T) {
 		p, ok := StrCursorStepNextUTF8(s, 2) // the é continuation byte
 		require.True(t, ok)
 		require.Equal(t, 3, p)
+
 		p, ok = StrCursorStepPrevUTF8(s, 2)
 		require.True(t, ok)
 		require.Equal(t, 1, p)
@@ -54,6 +59,7 @@ func TestStrCursorStepNextUTF8(t *testing.T) {
 				require.True(t, ok, "next %q at %d", s, pos)
 				require.Greater(t, next, pos, "next %q at %d", s, pos)
 				require.LessOrEqual(t, next, len(s))
+
 				pos = next
 			}
 
@@ -62,15 +68,19 @@ func TestStrCursorStepNextUTF8(t *testing.T) {
 				require.True(t, ok, "prev %q at %d", s, pos)
 				require.Less(t, next, pos, "prev %q at %d", s, pos)
 				require.GreaterOrEqual(t, next, 0)
+
 				pos = next
 			}
+
 			start, end := StrCursorStepBoundsUTF8(s, len(s)/2)
 			require.GreaterOrEqual(t, start, 0)
 			require.LessOrEqual(t, end, len(s))
 			require.LessOrEqual(t, start, end)
 		}
+
 		p, _ := StrCursorStepNextUTF8("\xff\xfea", 0)
 		require.Equal(t, 1, p)
+
 		p, _ = StrCursorStepPrevUTF8("\xff\xfea", 3)
 		require.Equal(t, 2, p)
 	})
@@ -92,9 +102,11 @@ func TestStrCursorStepBoundsUTF8(t *testing.T) {
 		start, end := StrCursorStepBoundsUTF8("foo bar baz", 4) // inside "bar"
 		require.Equal(t, 4, start)
 		require.Equal(t, 7, end)
+
 		start, end = StrCursorStepBoundsUTF8("foo bar", 2) // inside "foo"
 		require.Equal(t, 0, start)
 		require.Equal(t, 3, end)
+
 		// at a space: the adjacent word wins, the white-space run never does
 		start, end = StrCursorStepBoundsUTF8("foo bar", 3)
 		require.Equal(t, 0, start)
@@ -109,6 +121,7 @@ func TestStrCursorStepBoundsUTF8(t *testing.T) {
 			p, ok := StrCursorStepNextUTF8(s, pos)
 			require.GreaterOrEqual(t, p, 0, "next(%d)", pos)
 			require.LessOrEqual(t, p, len(s), "next(%d)", pos)
+
 			if pos < 0 {
 				require.True(t, ok, "next(%d)", pos)
 				require.Equal(t, 1, p, "next(%d)", pos)
@@ -120,6 +133,7 @@ func TestStrCursorStepBoundsUTF8(t *testing.T) {
 			p, ok = StrCursorStepPrevUTF8(s, pos)
 			require.GreaterOrEqual(t, p, 0, "prev(%d)", pos)
 			require.LessOrEqual(t, p, len(s), "prev(%d)", pos)
+
 			if pos < 0 {
 				require.False(t, ok, "prev(%d)", pos)
 				require.Equal(t, 0, p, "prev(%d)", pos)
@@ -139,12 +153,14 @@ func TestStrCursorStepBoundsUTF8(t *testing.T) {
 				}
 			}
 		}
+
 		require.Equal(t, len(s), StrCursorStepUTF8(s, len(s)+3, CursorDirNext, CursorJumpDelim, true))
 		require.Equal(t, 0, StrCursorStepUTF8(s, -3, CursorDirPrev, CursorJumpDelim, true))
 
 		start, end := StrCursorStepBoundsUTF8("foo bar baz", -5)
 		require.Equal(t, 0, start)
 		require.Equal(t, 3, end)
+
 		start, end = StrCursorStepBoundsUTF8("foo bar baz", 99)
 		require.Equal(t, 8, start)
 		require.Equal(t, 11, end)
@@ -153,9 +169,11 @@ func TestStrCursorStepBoundsUTF8(t *testing.T) {
 		p, ok := StrCursorStepNextUTF8("", -1)
 		require.False(t, ok)
 		require.Equal(t, 0, p)
+
 		p, ok = StrCursorStepPrevUTF8("", 1)
 		require.False(t, ok)
 		require.Equal(t, 0, p)
+
 		start, end = StrCursorStepBoundsUTF8("", 3)
 		require.Equal(t, 0, start)
 		require.Equal(t, 0, end)

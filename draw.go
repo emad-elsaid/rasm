@@ -47,6 +47,7 @@ func colorBlendV3V3(cp, cpstate *[3]uint8, fac float32) {
 
 func colorBlendV4V4V4(c1, c2 [4]uint8, fac float32) [4]uint8 {
 	var r [4]uint8
+
 	faci := int(ClampF(fac*255+0.5, 0, 255))
 
 	facm := 255 - faci
@@ -65,10 +66,13 @@ func srgbToGrayscaleByte(c [3]uint8) int {
 func RGBToHSL(r, g, b float32) (h, s, l float32) {
 	cmax := max(r, g, b)
 	cmin := min(r, g, b)
+
 	l = min(1, (cmax+cmin)/2)
+
 	if cmax == cmin {
 		return 0, 0, l
 	}
+
 	d := cmax - cmin
 	if l > 0.5 {
 		s = d / (2 - cmax - cmin)
@@ -96,6 +100,7 @@ func HSLToRGB(h, s, l float32) (r, g, b float32) {
 	nr := FAbs(h*6-3) - 1
 	ng := 2 - FAbs(h*6-2)
 	nb := 2 - FAbs(h*6-4)
+
 	nr = ClampF(nr, 0, 1)
 	nb = ClampF(nb, 0, 1)
 	ng = ClampF(ng, 0, 1)
@@ -107,11 +112,13 @@ func HSLToRGB(h, s, l float32) (r, g, b float32) {
 
 func colorMulHSL(ch *[3]uint8, hFactor, sFactor, lFactor float32) {
 	h, s, l := RGBToHSL(float32(ch[0])/255, float32(ch[1])/255, float32(ch[2])/255)
+
 	h *= hFactor
 	s *= sFactor
 	l *= lFactor
 
 	r, g, b := HSLToRGB(h, s, l)
+
 	ch[0] = uint8(ClampF(r*255+0.5, 0, 255))
 	ch[1] = uint8(ClampF(g*255+0.5, 0, 255))
 	ch[2] = uint8(ClampF(b*255+0.5, 0, 255))
@@ -122,6 +129,7 @@ func shadeColors4(color [4]uint8, shadetop, shadedown int16) (top, down [4]uint8
 		top[k] = uint8(ClampI(int(color[k])+int(shadetop), 0, 255))
 		down[k] = uint8(ClampI(int(color[k])+int(shadedown), 0, 255))
 	}
+
 	top[3], down[3] = color[3], color[3]
 
 	return top, down
@@ -131,10 +139,13 @@ func shadeColors4(color [4]uint8, shadetop, shadedown int16) (top, down [4]uint8
 func WidgetActiveColor(w *WCol) {
 	dark := srgbToGrayscaleByte(*(*[3]uint8)(w.Text[:3])) > srgbToGrayscaleByte(*(*[3]uint8)(w.Inner[:3]))
 	lf := float32(1.1)
+
 	if dark {
 		lf = 1.2
 	}
+
 	colorMulHSL((*[3]uint8)(w.Inner[:3]), 1, 1.15, lf)
+
 	w.Outline = colorBlendV4V4V4(w.Outline, w.OutlineSel, 0.5)
 	colorMulHSL((*[3]uint8)(w.OutlineSel[:3]), 1, 1.15, 1.15)
 
@@ -142,11 +153,13 @@ func WidgetActiveColor(w *WCol) {
 	if dark {
 		tf = 1.25
 	}
+
 	colorMulHSL((*[3]uint8)(w.Text[:3]), 1, 1.15, tf)
 }
 
 func widgetColorDisabled(w *WCol) {
 	const f = 0.5
+
 	w.Outline[3] = uint8(float32(w.Outline[3]) * f)
 	w.OutlineSel[3] = uint8(float32(w.OutlineSel[3]) * f)
 	w.Inner[3] = uint8(float32(w.Inner[3]) * f)
@@ -162,6 +175,7 @@ func WidgetState(theme *WCol, state int) WCol {
 	if state&STDisabled != 0 {
 		widgetColorDisabled(&w)
 	}
+
 	if state&STSelect != 0 {
 		w.Inner = w.InnerSel
 		w.Outline = w.OutlineSel
@@ -176,6 +190,7 @@ func WidgetState(theme *WCol, state int) WCol {
 		w.Outline = w.OutlineSel
 		w.Text = w.TextSel
 	}
+
 	if state&STHover != 0 {
 		WidgetActiveColor(&w)
 	}
@@ -192,6 +207,7 @@ func WidgetStateMenuItem(theme *WCol, state int) WCol {
 		w.Text[3] = 128
 		if state&STHover != 0 {
 			colorBlendV3V3((*[3]uint8)(w.Inner[:3]), (*[3]uint8)(w.Text[:3]), 0.5)
+
 			w.Inner[3] = 64
 		}
 	case state&(STActiveDefault|STSelect) != 0:
@@ -201,6 +217,7 @@ func WidgetStateMenuItem(theme *WCol, state int) WCol {
 	case state&STHover != 0:
 		colorBlendV3V3((*[3]uint8)(w.Inner[:3]), (*[3]uint8)(w.Text[:3]), 0.2)
 		colorBlendV3V3((*[3]uint8)(w.Outline[:3]), (*[3]uint8)(w.OutlineSel[:3]), 0.5)
+
 		w.Text[0], w.Text[1], w.Text[2] = w.TextSel[0], w.TextSel[1], w.TextSel[2]
 		w.Inner[3] = 255
 		w.Text[3] = 255
@@ -254,17 +271,21 @@ func roundBoxEdges(rd *Renderer, w *widgetBase, roundboxalign int, rect Rect, ra
 	px := rd.Px()
 	radi := rad - px
 	hnum := 2
+
 	if roundboxalign&(CnrTL|CnrTR) == (CnrTL|CnrTR) || roundboxalign&(CnrBR|CnrBL) == (CnrBR|CnrBL) {
 		hnum = 1
 	}
+
 	vnum := 2
 	if roundboxalign&(CnrTL|CnrBL) == (CnrTL|CnrBL) || roundboxalign&(CnrTR|CnrBR) == (CnrTR|CnrBR) {
 		vnum = 1
 	}
+
 	minsize := min(rect.W()*hnum, rect.H()*vnum)
 	if 2*rad > float32(minsize) {
 		rad = 0.5 * float32(minsize)
 	}
+
 	if 2*(radi+1) > float32(minsize) {
 		radi = 0.5*float32(minsize) - px
 	}
@@ -279,6 +300,7 @@ func numberArrow(rect Rect, side byte) widgetTrias {
 	h := float32(rect.H())
 	cx := float32(rect.Xmin) + 0.4*h
 	size := -0.3 * h
+
 	if side == 'r' {
 		cx = float32(rect.Xmax) - 0.4*h
 		size = -size
@@ -295,6 +317,7 @@ func menuChevron(rect Rect) widgetTrias {
 
 	centx := float32(rect.Xmin) + 0.52*height
 	centy := float32(rect.Ymax) - 0.52*height
+
 	if width > height*1.1 {
 		centx = float32(rect.Xmax) - 0.32*height // wider buttons: align tighter right
 	}
@@ -312,9 +335,11 @@ func widgetChevron(kind int, cx, cy, size float32) widgetTrias {
 		for i, p := range uv {
 			x := -0.6 + (0.6/0.85)*(p[0]+p[1])
 			y := sign * (0.6 / 0.85) * (p[1] - p[0])
+
 			if kind == triaMenu {
 				x, y = y-0.05, x
 			}
+
 			t.v[k][i] = [2]float32{cx + x*size, cy + y*size}
 		}
 	}
@@ -334,6 +359,7 @@ func checkmarkTrias(rect Rect) widgetTrias {
 		uvcX, uvcY := -shiftX[k], float32(-0.65)
 		cut := uvcX - uvcY
 		uv := [4][2]float32{{0, 0}, {cut, 0}, {cut + 0.14, 0.14}, {0, 0.14}}
+
 		t.nv[k] = 4
 
 		for a := range 4 {
@@ -341,11 +367,14 @@ func checkmarkTrias(rect Rect) widgetTrias {
 			dv := uv[a][1] - uvcY
 			px := -0.6 + 0.70588*(du+dv)
 			py := 0.70588 * (dv - du)
+
 			if k == 1 {
 				py = -py // mirrored
 			}
+
 			rx := px*0.0872 + py*0.996 - 0.1
 			ry := px*-0.996 + py*0.0872 + 0.2
+
 			t.v[k][a][0] = centx + rx*size
 			t.v[k][a][1] = centy - ry*size // y-up to y-down
 		}
@@ -362,6 +391,7 @@ func dashTrias(rect Rect) widgetTrias {
 	hw, hh := 0.5*s, 0.1*s
 
 	t := widgetTrias{typ: triaDash, npoly: 1}
+
 	t.nv[0] = 4
 	t.v[0] = [16][2]float32{
 		{cx - hw, cy - hh}, {cx + hw, cy - hh}, {cx + hw, cy + hh}, {cx - hw, cy + hh},
@@ -382,6 +412,7 @@ func (rd *Renderer) drawTrias(t *widgetTrias, color [4]float32) {
 
 func (rd *Renderer) widgetbaseDrawEx(wtb *widgetBase, w *WCol, colorOverride *[4]float32, alphaChecker bool) {
 	p := &wtb.p
+
 	p.Inner1 = [4]float32{}
 	p.Inner2 = [4]float32{}
 	p.Outline = [4]float32{}
@@ -396,13 +427,16 @@ func (rd *Renderer) widgetbaseDrawEx(wtb *widgetBase, w *WCol, colorOverride *[4
 			p.Inner2 = RGBA(w.Inner)
 		} else {
 			top, down := shadeColors4(w.Inner, w.Shadetop, w.Shadedown)
+
 			p.Inner1 = RGBA(top)
 			p.Inner2 = RGBA(down)
 		}
 	}
+
 	if wtb.drawOutline && w.BorderExtra > -1 {
 		p.Outline = RGBA(w.Outline)
 	}
+
 	// Emboss only if the outline is not fully transparent (it looks like a gap).
 	if wtb.drawEmboss && w.Outline[3] != 0 && w.NoEmboss == 0 {
 		p.Emboss = RGBA(rd.Theme.Emboss)
@@ -417,11 +451,13 @@ func (rd *Renderer) widgetbaseDrawEx(wtb *widgetBase, w *WCol, colorOverride *[4
 		} else {
 			p.Pixelsize = 0.01
 		}
+
 		p.Radi = max(0, p.Rad-p.Pixelsize)
 	}
 
 	p.AlphaChecker = alphaChecker
 	rd.R.WidgetBase(p)
+
 	if wtb.tria1.typ != triaNone || wtb.tria2.npoly != 0 {
 		tc := RGBA(w.Item)
 		rd.drawTrias(&wtb.tria1, tc)
@@ -443,6 +479,7 @@ func swapShade(w *WCol) {
 func (rd *Renderer) WidgetBut(w *WCol, rect Rect, state, corners int) {
 	wtb := rd.newWidgetBase()
 	roundBoxEdges(rd, &wtb, corners, rect, rd.WidgetRadius(w))
+
 	wtb.drawEmboss = state&STAlignDown == 0
 	if state&STNoEmboss != 0 {
 		wtb.drawOutline, wtb.drawEmboss = false, false
@@ -450,6 +487,7 @@ func (rd *Renderer) WidgetBut(w *WCol, rect Rect, state, corners int) {
 			wtb.drawInner = false
 		}
 	}
+
 	rd.widgetbaseDraw(&wtb, w)
 }
 
@@ -465,14 +503,18 @@ func (rd *Renderer) WidgetNumbut(w *WCol, rect *Rect, state, corners int) {
 
 	if state&STHover != 0 && state&STTextInput == 0 {
 		rd.numberZones(*w, *rect, state, corners, rad)
+
 		wtb.drawInner = false
 	}
+
 	wtb.drawEmboss = state&STAlignDown == 0
 	rd.widgetbaseDraw(&wtb, w)
 
 	if state&STTextInput == 0 {
 		textPadding := int(numButPaddingFactor * float32(rect.H()))
+
 		rect.Xmin += textPadding
+
 		rect.Xmax -= textPadding
 	}
 }
@@ -480,32 +522,41 @@ func (rd *Renderer) WidgetNumbut(w *WCol, rect *Rect, state, corners int) {
 func (rd *Renderer) numberZones(w WCol, rect Rect, state, corners int, rad float32) {
 	px := int(rd.Px())
 	width := min(rect.W()/3, int(float32(rect.H())*0.7))
+
 	copy(w.Item[:3], w.Text[:3])
 
 	draw := func(r Rect, mask int, radius float32, side byte, hover bool) {
 		zone := rd.newWidgetBase()
+
 		zone.drawOutline, zone.drawEmboss = false, false
+
 		color := w
+
 		if hover {
 			WidgetActiveColor(&color)
 		}
 
 		roundBoxEdges(rd, &zone, mask, r, radius)
+
 		if side != 0 {
 			zone.tria1 = numberArrow(r, side)
 		}
+
 		rd.widgetbaseDraw(&zone, &color)
 	}
 
 	left := rect
+
 	left.Xmax = rect.Xmin + width + px
 	draw(left, corners&^(CnrTR|CnrBR), rad, 'l', state&STHoverLeft != 0)
 
 	right := rect
+
 	right.Xmin = rect.Xmax - width - px
 	draw(right, corners&^(CnrTL|CnrBL), rad, 'r', state&STHoverRight != 0)
 
 	rect.Xmin += width - px
+
 	rect.Xmax -= width - px
 	draw(rect, 0, 0, 0, state&(STHoverLeft|STHoverRight) == 0)
 }
@@ -515,17 +566,21 @@ func (rd *Renderer) WidgetNumslider(w *WCol, rect *Rect, state, corners int, fac
 	wtb := rd.newWidgetBase()
 	rad := rd.WidgetRadius(w)
 	roundBoxEdges(rd, &wtb, corners, *rect, rad)
+
 	wtb.drawOutline = false
 	wtb.drawEmboss = state&STAlignDown == 0
 	rd.widgetbaseDraw(&wtb, w)
 
 	if state&STTextInput == 0 {
 		copy(w.Inner[:3], w.Item[:3])
+
 		fill := *w
 		copy(fill.Outline[:3], w.Item[:3])
+
 		if state&STSelect == 0 {
 			swapShade(&fill)
 		}
+
 		rd.sliderFill(&fill, *rect, corners, factor, rad)
 	}
 
@@ -537,14 +592,18 @@ func (rd *Renderer) WidgetNumslider(w *WCol, rect *Rect, state, corners int, fac
 
 	if state&STTextInput == 0 {
 		textPadding := int(numButPaddingFactor * float32(rect.H()))
+
 		rect.Xmax -= textPadding
+
 		rect.Xmin += textPadding
 	}
 }
 
 func (rd *Renderer) sliderFill(w *WCol, rect Rect, corners int, factor, rad float32) {
 	factorDiscard := float32(1)
+
 	factor = ClampF(factor, 0, 1)
+
 	width := float32(rect.W())
 	factorUI := factor * width
 	minWidth := 2 * rad
@@ -554,15 +613,18 @@ func (rd *Renderer) sliderFill(w *WCol, rect Rect, corners int, factor, rad floa
 		factorDiscard = factor // left + middle + right
 	case factorUI > minWidth:
 		corners &^= CnrTR | CnrBR // left + middle
+
 		rect.Xmax = rect.Xmin + int(factorUI)
 	default:
 		corners &^= CnrTR | CnrBR // left part
+
 		rect.Xmax = rect.Xmin + int(minWidth)
 		factorDiscard = factorUI / minWidth
 	}
 
 	wtb := rd.newWidgetBase()
 	roundBoxEdges(rd, &wtb, corners, rect, rad)
+
 	wtb.drawOutline, wtb.drawEmboss = false, false
 
 	// Keep only the left fraction of the rounded fill.
@@ -576,8 +638,10 @@ func (rd *Renderer) WidgetTextbut(w *WCol, rect Rect, state, corners int) {
 	if state&STSelect != 0 {
 		swapShade(w)
 	}
+
 	wtb := rd.newWidgetBase()
 	roundBoxEdges(rd, &wtb, corners, rect, rd.WidgetRadius(w))
+
 	wtb.drawEmboss = state&STAlignDown == 0
 	rd.widgetbaseDraw(&wtb, w)
 }
@@ -586,20 +650,26 @@ func (rd *Renderer) WidgetTextbut(w *WCol, rect Rect, state, corners int) {
 func (rd *Renderer) WidgetMenubut(w *WCol, rect *Rect, state, corners int) {
 	wtb := rd.newWidgetBase()
 	roundBoxEdges(rd, &wtb, corners, *rect, rd.WidgetRadius(w))
+
 	wtb.tria1 = menuChevron(*rect)
 	if state&STNoEmboss != 0 {
 		wtb.drawInner, wtb.drawOutline, wtb.drawEmboss = false, false, false
 	}
+
 	wtb.drawEmboss = wtb.drawEmboss && state&STAlignDown == 0
 	rd.widgetbaseDraw(&wtb, w)
+
 	// text space, arrows are about 0.6 height of button
 	rect.Xmax -= (6 * rect.H()) / 10
 }
 
 func (rd *Renderer) optionRect(rect Rect) (Rect, int) {
 	delta := int((float32(rect.H()) - 2*rd.Px()) / 6)
+
 	rect.Xmax = rect.Xmin + rect.H() - 2*delta
+
 	rect.Ymin += delta
+
 	rect.Ymax -= delta
 
 	return rect, rect.Xmax + int(float32(delta)*0.9)
@@ -614,11 +684,14 @@ func (rd *Renderer) WidgetOptionbut(w *WCol, rect *Rect, state int) {
 func (rd *Renderer) WidgetCheck(w *WCol, rect *Rect, state int, check float32) {
 	rt, textX := rd.optionRect(*rect)
 	wtb := rd.newWidgetBase()
+
 	if state&STIndeterminate != 0 {
 		w.Inner = colorBlendV4V4V4(w.Inner, w.InnerSel, 0.75)
 	}
+
 	rad := w.Roundness * float32(rt.H())
 	roundBoxEdges(rd, &wtb, CnrAll, rt, rad)
+
 	if state&STIndeterminate != 0 {
 		wtb.tria1 = dashTrias(rt)
 	} else if check > 0 {
@@ -630,12 +703,15 @@ func (rd *Renderer) WidgetCheck(w *WCol, rect *Rect, state int, check float32) {
 			for i := range mark.npoly {
 				for j := range mark.nv[i] {
 					p := &mark.v[i][j]
+
 					p[0], p[1] = lerpPaint(cx, p[0], check), lerpPaint(cy, p[1], check)
 				}
 			}
 		}
 	}
+
 	rd.widgetbaseDraw(&wtb, w)
+
 	rect.Xmin = textX
 }
 
@@ -655,7 +731,9 @@ func (rd *Renderer) WidgetPulldownbut(w *WCol, rect Rect, state, corners int) {
 func (rd *Renderer) WidgetMenuItemBut(w *WCol, rect *Rect) {
 	wtb := rd.newWidgetBase()
 	padding := int(0.125 * float32(rd.Unit()))
+
 	rect.Xmin += padding
+
 	rect.Xmax -= padding
 	roundBoxEdges(rd, &wtb, CnrAll, *rect, rd.WidgetRadius(w))
 	rd.widgetbaseDraw(&wtb, w)
@@ -673,12 +751,15 @@ func (rd *Renderer) WidgetListItemBut(w *WCol, rect Rect, state int) {
 func (rd *Renderer) ListItem(key any, rect Rect, state int) [4]uint8 {
 	w := WidgetState(&rd.Theme.ListItem, state&STSelect)
 	listHover(&w, state)
+
 	if state&STSelect != 0 {
 		w.Text = w.TextSel
 	}
+
 	if state&STDisabled != 0 {
 		w.Text[3] /= 2
 	}
+
 	w = rd.ItemState(key, w, state)
 	rd.WidgetListItemBut(&w, rect, 0)
 
@@ -688,6 +769,7 @@ func (rd *Renderer) ListItem(key any, rect Rect, state int) [4]uint8 {
 func listHover(w *WCol, state int) {
 	if state&STHover != 0 {
 		colorBlendV3V3((*[3]uint8)(w.Inner[:3]), (*[3]uint8)(w.Text[:3]), 0.2)
+
 		if state&STSelect != 0 {
 			w.Inner[3] = 255
 		} else {
@@ -700,9 +782,11 @@ func listHover(w *WCol, state int) {
 func (rd *Renderer) WidgetBox(w *WCol, rect Rect, corners int, color *[4]uint8) {
 	wtb := rd.newWidgetBase()
 	wc := *w
+
 	if color != nil && color[3] != 0 {
 		wc.Inner = *color
 	}
+
 	roundBoxEdges(rd, &wtb, corners, rect, rd.WidgetRadius(&wc))
 	rd.widgetbaseDraw(&wtb, &wc)
 }
@@ -713,6 +797,7 @@ func (rd *Renderer) WidgetProgress(w *WCol, rect Rect, corners int, factor float
 	width := ClampF(factor, 0, 1) * float32(rect.W())
 
 	barRect := rect
+
 	barRect.Xmax = rect.Xmin + int(max(width, rad))
 
 	track := rd.newWidgetBase()
@@ -721,6 +806,7 @@ func (rd *Renderer) WidgetProgress(w *WCol, rect Rect, corners int, factor float
 
 	bar := rd.newWidgetBase()
 	roundBoxEdges(rd, &bar, corners, barRect, rad)
+
 	color := *w
 	copy(color.Inner[:3], color.Item[:3])
 	rd.widgetbaseDraw(&bar, &color)
@@ -730,11 +816,14 @@ func (rd *Renderer) WidgetProgress(w *WCol, rect Rect, corners int, factor float
 func (rd *Renderer) WidgetSwatch(w *WCol, rect Rect, state, corners int, colIn [4]float32) {
 	wtb := rd.newWidgetBase()
 	roundBoxEdges(rd, &wtb, corners, rect, rd.WidgetRadius(w))
+
 	col := colIn
 	showAlphaCheckers := col[3] < 1
+
 	if state&STDisabled != 0 {
 		col[3] *= 0.5
 	}
+
 	wtb.drawEmboss = state&STAlignDown == 0
 	rd.widgetbaseDrawEx(&wtb, w, &col, showAlphaCheckers)
 }
@@ -744,26 +833,32 @@ func (rd *Renderer) WidgetScroll(w *WCol, rect, slider Rect, pressed bool) {
 	wtb := rd.newWidgetBase()
 	horizontal := rect.W() > rect.H()
 	rad := w.Roundness * float32(rect.H())
+
 	if !horizontal {
 		rad = w.Roundness * float32(rect.W())
 	}
+
 	wtb.p.ShadeHorizontal = !horizontal
 	if horizontal {
 		swapShade(w)
 	}
+
 	roundBoxEdges(rd, &wtb, CnrAll, rect, rad)
 	rd.widgetbaseDraw(&wtb, w)
 
 	if slider.W() < 2 || slider.H() < 2 {
 		return
 	}
+
 	swapShade(w)
+
 	w.Inner = w.Item
 	if w.Shadetop > w.Shadedown {
 		w.Shadetop += 20
 	} else {
 		w.Shadedown += 20
 	}
+
 	if pressed {
 		for k := range 3 {
 			if w.Inner[k] >= 250 {
@@ -773,6 +868,7 @@ func (rd *Renderer) WidgetScroll(w *WCol, rect, slider Rect, pressed bool) {
 			}
 		}
 	}
+
 	wtb.drawEmboss = false
 	roundBoxEdges(rd, &wtb, CnrAll, slider, rad)
 	rd.widgetbaseDraw(&wtb, w)
@@ -790,6 +886,7 @@ func (rd *Renderer) drawMenuBackground(w *WCol, rect Rect, corners int) {
 	radius := rd.WidgetRadius(w)
 	rd.ShadowRect(rect, radius)
 	roundBoxEdges(rd, &wtb, corners, rect, radius)
+
 	wtb.drawEmboss = false
 	rd.widgetbaseDraw(&wtb, w)
 }
@@ -798,11 +895,14 @@ func (rd *Renderer) popupProgress(timing Transition) float32 {
 	if rd.painting == nil || rd.Ctx == nil || rd.Ctx.PopupIndex(rd.painting) < 0 {
 		return 1
 	}
+
 	tracks := rd.tracks()
 	if tracks == nil {
 		return 1
 	}
+
 	type popupEntrance struct{}
+
 	t := paintChannel(&tracks.values, popupEntrance{}, float32(0))
 
 	return t.sample(rd, 1, timing, lerpPaint)
@@ -813,8 +913,11 @@ func (rd *Renderer) WidgetMenuBack(rect Rect, corners int) {
 	w := rd.Theme.MenuBack
 	f := rd.popupProgress(rd.Theme.Motion.Color)
 	inset := min(rect.H()/4, IRound((1-f)*rd.Scale()*3))
+
 	rect.Ymin += inset
+
 	rect.Ymax -= inset
+
 	w.Inner[3] = uint8(float32(w.Inner[3]) * (.75 + .25*f))
 	rd.drawMenuBackground(&w, rect, corners)
 }
@@ -842,7 +945,9 @@ func (rd *Renderer) RevealMenu(rect Rect, pl *PopupPlacement) Rect {
 			rect.Ymax -= dy
 		}
 	}
+
 	w := rd.Theme.MenuBack
+
 	w.Inner[3] = uint8(float32(w.Inner[3]) * (.75 + .25*f))
 	rd.drawMenuBackground(&w, rect, CnrAll)
 
@@ -901,12 +1006,15 @@ func (rd *Renderer) Checker(x, y, w, h float32) {
 	if x < 0 {
 		x = float32(math.Mod(float64(x), 2*float64(cell)))
 	}
+
 	if y < 0 {
 		y = float32(math.Mod(float64(y), 2*float64(cell)))
 	}
+
 	if !(right > x && bottom > y) {
 		return
 	}
+
 	rows := int(math.Ceil(float64(bottom-y) / float64(cell)))
 	cols := int(math.Ceil(float64(right-x) / float64(cell)))
 

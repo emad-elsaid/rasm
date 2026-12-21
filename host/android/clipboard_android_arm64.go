@@ -29,6 +29,7 @@ func (w *Window) ClipSet(text string) {
 	if len(text) > 3*len(clipText) {
 		return
 	}
+
 	w.clip(2, utf16.Encode([]rune(text)))
 }
 
@@ -36,7 +37,9 @@ func (w *Window) clip(command uint32, text []uint16) bool {
 	if !w.active || clipCommand.Load() != 0 || len(text) > len(clipText) {
 		return false
 	}
+
 	clipLength = int32(copy(clipText[:], text))
+
 	clipCommand.Store(command)
 	notify(wake, []byte{1, 0, 0, 0, 0, 0, 0, 0})
 
@@ -45,6 +48,7 @@ func (w *Window) clip(command uint32, text []uint16) bool {
 		if time.Now().After(deadline) {
 			return false
 		}
+
 		time.Sleep(time.Millisecond)
 	}
 

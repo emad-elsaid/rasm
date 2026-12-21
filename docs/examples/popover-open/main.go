@@ -25,6 +25,7 @@ func main() {
 		Spacing: new(10),
 	}, pop)
 	app.RenderRaster(520, 260, true)
+
 	x, y := pop.X+pop.W/2, pop.Y+pop.H/2
 	app.Ctx.Press(x, y, 0)
 	app.Ctx.Release(x, y, 0)

@@ -10,39 +10,41 @@ func (r *Raster) streamWidget(x, y, w, h, radius float32, corners int,
 	if w <= 0 || h <= 0 {
 		return
 	}
+
 	hw, hh := w*0.5, h*0.5
 	rad := clampf(radius, 0, min(hw, hh))
 	ow := float32(0)
+
 	if outline != nil {
 		ow = max(outlineWidth, 0)
 	}
+
 	hasEmboss := emboss != nil && emboss[3] > 0
 	emb := float32(1)
+
 	if hasEmboss {
 		emb = 2
 	}
+
 	if _, _, _, _, ok := r.clipBox(x-1, y-1, x+w+1, y+h+emb); !ok {
 		return
 	}
-	top := innerTop
-	if top == nil {
-		top = innerBottom
-	}
-	bot := innerBottom
-	if bot == nil {
-		bot = innerTop
-	}
+
+	top, bot := widgetInnerColors(innerTop, innerBottom)
 	segs := arcSegs(rad)
 	outer := roundedPath(x, y, w, h, rad, corners, segs)
 	center := vec2{x + hw, y + hh}
+
 	if hasEmboss {
 		b := r.takeBatch()
 		b.fringe(outer, y+hh, 1, *emboss)
 		r.emitBatch(&b)
 	}
+
 	if top != nil {
 		r.streamWidgetFill(outer, center, top, bot, y, h)
 	}
+
 	if outline != nil && outline[3] > 0 && ow > 0 {
 		if w-2*ow > 0 && h-2*ow > 0 {
 			inner := roundedPath(x+ow, y+ow, w-2*ow, h-2*ow, rad-ow, corners, segs)
@@ -65,15 +67,18 @@ func (r *Raster) streamWidgetFill(outer []vec2, center vec2, top, bot *[4]float3
 	for i, p := range outer {
 		if gradient {
 			t := clampf((p[1]-y)/h, 0, 1)
+
 			cols[i] = lerp4(*top, *bot, t)
 		} else {
 			cols[i] = *top
 		}
 	}
+
 	cc := cols[0]
 	if gradient {
 		cc = lerp4(*top, *bot, clampf((center[1]-y)/h, 0, 1))
 	}
+
 	b := r.takeBatch()
 	b.fan(outer, center, cc, cols)
 	r.emitBatch(&b)
@@ -85,11 +90,7 @@ func (r *Raster) streamWidgetBase(p *WidgetBase) {
 		return
 	}
 
-	px1 := p.Pixelsize
-	if !(px1 > 0) {
-		px1 = 1
-	}
-
+	px1 := p.pixelSize()
 	hw, hh := w*0.5, h*0.5
 	rad := clampf(p.Rad, 0, min(hw, hh))
 	hwi, hhi := hw-px1, hh-px1
@@ -98,6 +99,7 @@ func (r *Raster) streamWidgetBase(p *WidgetBase) {
 	hasInner := p.Inner1[3] > 0 || p.Inner2[3] > 0 || p.AlphaChecker
 	hasOutline := p.Outline[3] > 0
 	hasEmboss := p.Emboss[3] > 0
+
 	if !hasInner && !hasOutline && !hasEmboss {
 		return
 	}
@@ -109,6 +111,7 @@ func (r *Raster) streamWidgetBase(p *WidgetBase) {
 	segs := arcSegs(max(rad, radi))
 	outer := roundedPath(x, y, w, h, rad, p.Corners, segs)
 	inner := roundedPath(x+px1, y+px1, w-2*px1, h-2*px1, radi, p.Corners, segs)
+
 	if hasInner && (w-2*px1 <= 0 || h-2*px1 <= 0) {
 		hasInner = false
 	}
@@ -128,6 +131,7 @@ func (r *Raster) streamWidgetBase(p *WidgetBase) {
 
 		r.streamBaseFill(p, inner, px1)
 	}
+
 	if hasOutline && px1 > 0 {
 		if w-2*px1 > 0 && h-2*px1 > 0 {
 			b := r.takeBatch()
@@ -153,9 +157,11 @@ func (r *Raster) streamChecker(p *WidgetBase, inner []vec2, px1, radi float32) {
 	iw, ih := w-2*px1, h-2*px1
 	ix, iy := x+px1, y+px1
 	cx0, cy0, cx1, cy1, ok := r.clipBox(ix, iy, ix+iw, iy+ih)
+
 	if !ok {
 		return
 	}
+
 	x0 := ix + max(0, floorf(float32(cx0)-ix))
 	y0 := iy + max(0, floorf(float32(cy0)-iy))
 	x1, y1 := ix+ceilf(float32(cx1)-ix), iy+ceilf(float32(cy1)-iy)
@@ -167,10 +173,13 @@ func (r *Raster) streamChecker(p *WidgetBase, inner []vec2, px1, radi float32) {
 		for sx := x0; sx < x1; {
 			col, right := checkerSpan(sx, x, x1)
 			cells.checkerCell(box, sx, sy, right, bottom, colorfield.Checker((row+col)&1 != 0))
+
 			sx = right
 		}
+
 		sy = bottom
 	}
+
 	r.emitBatch(&cells)
 }
 
@@ -204,6 +213,7 @@ func (b *streamBatch) checkerCell(box roundedBox, x, y, right, bottom float32, c
 		for hi > lo && box.distance(hi-0.5, sy+0.5) > 0 {
 			hi--
 		}
+
 		if lo < hi {
 			b.quad(vec2{lo, sy}, vec2{hi, sy}, vec2{hi, sy + 1}, vec2{lo, sy + 1}, color)
 		}
@@ -215,9 +225,11 @@ func (r *Raster) streamBaseFill(p *WidgetBase, inner []vec2, px1 float32) {
 	cc := p.Inner1
 	ctr := vec2{x + w*0.5, y + h*0.5}
 	cols := make([][4]float32, len(inner))
+
 	if p.Inner1 != p.Inner2 {
 		shade := func(q vec2) [4]float32 {
 			var t float32
+
 			if p.ShadeHorizontal {
 				t = clampf((q[0]-(x+px1))/max(1, w-2*px1), 0, 1)
 			} else {
@@ -236,6 +248,7 @@ func (r *Raster) streamBaseFill(p *WidgetBase, inner []vec2, px1 float32) {
 			cols[i] = p.Inner1
 		}
 	}
+
 	if cc[3] > 0 {
 		b := r.takeBatch()
 		b.fan(inner, ctr, cc, cols)

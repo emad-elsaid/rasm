@@ -20,9 +20,11 @@ func New(label string, items []string, value string, opt Opt) *Enum {
 	n := &Enum{}
 	rasm.InitBase(n, &n.LabelText, &n.ChoiceItems, &n.ItemIndex, &n.IconItems, &n.HoverIndex)
 	picker.Configure(&n.Choice, label, items, value, opt.ChoiceOpts)
+
 	if opt.Vertical {
 		n.SetVertical(true)
 	}
+
 	if opt.IconOnly {
 		n.SetIconOnly(true)
 	}
@@ -33,9 +35,11 @@ func New(label string, items []string, value string, opt Opt) *Enum {
 // SetVertical stacks the enum choices vertically.
 func (w *Enum) SetVertical(on bool) {
 	w.Stale()
+
 	if w.Vertical == on {
 		return
 	}
+
 	w.Vertical = on
 	w.Relayout()
 	rasm.Invalidate(w)
@@ -113,21 +117,13 @@ func (n *Enum) Leave() int {
 func (n *Enum) Draw(rd *rasm.Renderer) {
 	labels := n.Items
 	if n.Label != "" {
-		var lr rasm.Rect
-		if n.Vertical {
-			lr = rasm.R(n.X, n.Y, n.W, rasm.RendererOf(n).Unit())
-		} else {
-			lr = rasm.R(n.X, n.Y, pickerEnumLabelW(rd, n), n.H)
-		}
-		c := rd.Theme.Text
-		if !n.Enabled() {
-			c[3] /= 2
-		}
-		rd.TextIn(lr, n.Label, c, rasm.AlignLeft, false)
+		pickerEnumDrawLabel(rd, n)
 	}
+
 	vertical := n.Vertical
 	firstC := n.Corners & (rasm.CnrTL | rasm.CnrBL)
 	lastC := n.Corners & (rasm.CnrTR | rasm.CnrBR)
+
 	if vertical {
 		firstC = rasm.CnrTL | rasm.CnrTR
 		lastC = rasm.CnrBL | rasm.CnrBR
@@ -137,36 +133,62 @@ func (n *Enum) Draw(rd *rasm.Renderer) {
 	for i := range labels {
 		s := pickerEnumSegment(rd, n, i)
 		corners := 0
+
 		if i == 0 {
 			corners |= firstC
 		}
+
 		if i == last {
 			corners |= lastC
 		}
+
 		st := 0
 		if !n.Enabled() {
 			st |= rasm.STDisabled
 		}
+
 		if int(n.Value) == i {
 			st |= rasm.STSelect
 		} else if n.Hovered() && i == n.Hot {
 			st |= rasm.STHover
 		}
+
 		if vertical && i != last {
 			st |= rasm.STAlignDown
 		}
+
 		w := rd.ItemState(i, rasm.WidgetState(&rd.Theme.Radio, st), st)
 		rd.WidgetBut(&w, s, st, corners)
+
 		label := labels[i]
 		if n.IconOnly {
 			label = ""
 		}
+
 		align := rasm.AlignCenter
 		if vertical {
 			align = rasm.AlignLeft
 		}
+
 		rd.ChoiceTextIcon(s, label, n.ItemIcon(i), w.Text, align, st)
 	}
+}
+
+func pickerEnumDrawLabel(rd *rasm.Renderer, n *Enum) {
+	var lr rasm.Rect
+
+	if n.Vertical {
+		lr = rasm.R(n.X, n.Y, n.W, rasm.RendererOf(n).Unit())
+	} else {
+		lr = rasm.R(n.X, n.Y, pickerEnumLabelW(rd, n), n.H)
+	}
+
+	c := rd.Theme.Text
+	if !n.Enabled() {
+		c[3] /= 2
+	}
+
+	rd.TextIn(lr, n.Label, c, rasm.AlignLeft, false)
 }
 
 // A11yItem exposes a segment as a radio button with its screen bounds.
@@ -175,13 +197,17 @@ func (n *Enum) A11yItem(i int, r *rasm.A11yNode) bool {
 	if i >= len(labels) {
 		return false
 	}
+
 	s := pickerEnumSegment(rasm.RendererOf(n), n, i)
+
 	r.Role = rasm.RoleRadio
 	r.Name = labels[i]
 	r.Flags = rasm.A11yCheckable | rasm.A11yClickable
+
 	if int(n.Value) == i {
 		r.Flags |= rasm.A11yChecked
 	}
+
 	r.X, r.Y, r.W, r.H = float32(s.Xmin), float32(s.Ymin), float32(s.W()), float32(s.H())
 
 	return true
@@ -192,6 +218,7 @@ func (n *Enum) A11yDo(item, action int) int {
 	if item < 0 || action != rasm.A11yClick {
 		return 0
 	}
+
 	n.SetValue(float64(item))
 
 	return 1
@@ -225,6 +252,7 @@ func pickerEnumSegment(rd *rasm.Renderer, n *Enum, i int) rasm.Rect {
 	if n.Vertical {
 		return rasm.R(n.X, n.Y+pickerEnumLabelH(n)+i*rasm.RendererOf(n).Unit(), n.W, rasm.RendererOf(n).Unit())
 	}
+
 	x0 := n.X + pickerEnumLabelW(rd, n)
 	sw := float32(n.X+n.W-x0) / float32(max(1, len(n.Items)))
 	a := rasm.IRound(float32(x0) + float32(i)*sw)

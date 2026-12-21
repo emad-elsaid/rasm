@@ -59,9 +59,11 @@ func (n *Choice) PopupPick(data any) {
 // SetIconOnly hides choice labels when enabled.
 func (n *Choice) SetIconOnly(on bool) {
 	n.Stale()
+
 	if n.IconOnly == on {
 		return
 	}
+
 	n.IconOnly = on
 	n.Relayout()
 	n.Invalidate()
@@ -86,26 +88,34 @@ func OwnsPopup(n *rasm.Base) bool {
 // Configure initializes the labels, selection and change callback.
 func Configure(n *Choice, label string, items []string, value string, o menu.ChoiceOpts) {
 	o.Apply(n.Widget)
+
 	if label != "" {
 		n.SetLabel(label)
 	}
+
 	n.SetItems(items)
+
 	if len(o.Icons) > 0 {
 		n.SetIcons(o.Icons)
 	}
+
 	if value == "" {
 		n.SetValueInitial(-1)
 	} else {
 		for i, it := range items {
 			if it == value {
 				n.SetValueInitial(float64(i))
+
 				break
 			}
 		}
 	}
+
 	n.SetDefault(n.Value)
+
 	if o.OnChange != nil {
 		cb := o.OnChange
+
 		rasm.On(n.Widget, rasm.Handlers{Change: func(rasm.Widget) { cb(n.ItemText(int(n.Value))) }})
 	}
 }

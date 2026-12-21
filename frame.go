@@ -22,14 +22,17 @@ const (
 func (n *Base) SetGeometry(g Geom) {
 	g.Rowspan = max(1, g.Rowspan)
 	g.Columnspan = max(1, g.Columnspan)
+
 	if n.Geom != nil {
 		if g.Region == nil {
 			g.Region = n.Geom.Region
 		}
+
 		if *n.Geom == g {
 			return
 		}
 	}
+
 	n.Geom = &g
 	n.Relayout()
 }

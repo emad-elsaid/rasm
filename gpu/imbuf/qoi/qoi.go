@@ -29,6 +29,7 @@ func qoiHeaderOf(d []byte) (qoiHeader, bool) {
 	if !isQOI(d) {
 		return qoiHeader{}, false
 	}
+
 	h := qoiHeader{
 		w:        int(binary.BigEndian.Uint32(d[4:8])),
 		h:        int(binary.BigEndian.Uint32(d[8:12])),
@@ -52,17 +53,22 @@ func decodeQOI(d []byte) *imbuf.ImBuf {
 	if !ok {
 		return nil
 	}
+
 	if !imbuf.ValidDimensions(h.w, h.h) {
 		return nil
 	}
+
 	if h.w*h.h > 64*len(d) { // QOI packs at most 62 px per byte
 		return nil
 	}
+
 	ib := imbuf.NewImBuf(h.w, h.h, 1)
 	if ib == nil {
 		return nil
 	}
+
 	var index [64][4]byte
+
 	c := [4]byte{0, 0, 0, 255}
 	p := 14
 	n := h.w * h.h
@@ -77,10 +83,12 @@ func decodeQOI(d []byte) *imbuf.ImBuf {
 				return nil
 			}
 		}
+
 		a := c[3]
 		if h.channels == 3 {
 			a = 255 // the header's channels: no alpha in a 3-channel file
 		}
+
 		ib.Rect[i] = imbuf.Premul16(c[0], c[1], c[2], a)
 	}
 
@@ -93,11 +101,14 @@ func decodeQOI(d []byte) *imbuf.ImBuf {
 
 func qoiChunk(d []byte, p int, c [4]byte, index *[64][4]byte) ([4]byte, int, int, bool) {
 	run := 0
+
 	if p >= len(d) {
 		return c, 0, 0, false
 	}
+
 	b1 := d[p]
 	p++
+
 	cache := true
 
 	switch b1 {
@@ -105,13 +116,17 @@ func qoiChunk(d []byte, p int, c [4]byte, index *[64][4]byte) ([4]byte, int, int
 		if p+3 > len(d) {
 			return c, 0, 0, false
 		}
+
 		c[0], c[1], c[2] = d[p], d[p+1], d[p+2]
+
 		p += 3
 	case 0xFF: // RGBA
 		if p+4 > len(d) {
 			return c, 0, 0, false
 		}
+
 		c[0], c[1], c[2], c[3] = d[p], d[p+1], d[p+2], d[p+3]
+
 		p += 4
 	default:
 		switch b1 & 0xC0 {
@@ -125,9 +140,12 @@ func qoiChunk(d []byte, p int, c [4]byte, index *[64][4]byte) ([4]byte, int, int
 			if p >= len(d) {
 				return c, 0, 0, false
 			}
+
 			b2 := d[p]
 			p++
+
 			vg := int(b1&0x3F) - 32
+
 			c[0] = byte(int(c[0]) + vg - 8 + int(b2>>4))
 			c[1] = byte(int(c[1]) + vg)
 			c[2] = byte(int(c[2]) + vg - 8 + int(b2&0x0F))
@@ -136,6 +154,7 @@ func qoiChunk(d []byte, p int, c [4]byte, index *[64][4]byte) ([4]byte, int, int
 			cache = false // A run repeats the previous pixel without updating the index.
 		}
 	}
+
 	if cache {
 		index[qoiHash(c)] = c
 	}

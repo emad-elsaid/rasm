@@ -23,10 +23,14 @@ func (w *Window) After(delay time.Duration, f func()) rasm.Timer {
 	if f == nil {
 		return nil
 	}
+
 	w.mu.Lock()
+
 	idx := w.freeTimer()
 	w.nextHostTimer--
+
 	key := w.nextHostTimer
+
 	w.timers[idx] = windowTimer{id: key, due: time.Now().Add(max(0, delay)), fn: f}
 	w.mu.Unlock()
 	w.host.signal()
@@ -41,11 +45,13 @@ type timerHandle struct {
 
 func (t timerHandle) Stop() {
 	t.w.mu.Lock()
+
 	for i := range t.w.timers {
 		if t.w.timers[i].id == t.key {
 			t.w.timers[i] = windowTimer{}
 		}
 	}
+
 	t.w.mu.Unlock()
 }
 
@@ -65,9 +71,11 @@ func (w *Window) freeTimer() int {
 // Timer schedules a one-shot event after delay and returns its positive ID.
 func (w *Window) Timer(delay time.Duration) int {
 	w.mu.Lock()
+
 	idx := w.freeTimer()
 	id := w.nextTimer
 	w.nextTimer++
+
 	w.timers[idx] = windowTimer{id: id, due: time.Now().Add(max(0, delay))}
 	w.mu.Unlock()
 	w.host.signal()
@@ -78,26 +86,33 @@ func (w *Window) Timer(delay time.Duration) int {
 // CancelTimer cancels a pending timer by ID and ignores unknown IDs.
 func (w *Window) CancelTimer(id int) {
 	w.mu.Lock()
+
 	for i := range w.timers {
 		if w.timers[i].id == id {
 			w.timers[i] = windowTimer{}
 		}
 	}
+
 	w.mu.Unlock()
 }
 
 func (h *hostState) runDueTimers() {
 	now := time.Now()
+
 	h.initMu.Lock()
+
 	windows := append([]*Window(nil), h.windows...)
 	h.initMu.Unlock()
 
 	for _, win := range windows {
 		win.mu.Lock()
+
 		if !win.open {
 			win.mu.Unlock()
+
 			continue
 		}
+
 		var due []windowTimer
 
 		for i := range win.timers {
@@ -107,20 +122,26 @@ func (h *hostState) runDueTimers() {
 				*t = windowTimer{}
 			}
 		}
+
 		cb := win.cb
 		win.mu.Unlock()
 
 		for _, t := range due {
 			win.mu.Lock()
+
 			open := win.open
 			win.mu.Unlock()
+
 			if !open {
 				break
 			}
+
 			if t.fn != nil {
 				t.fn()
+
 				continue
 			}
+
 			if cb.OnTimer != nil {
 				cb.OnTimer(cb.Data, win, t.id)
 			}
@@ -132,16 +153,21 @@ func (h *hostState) runDueTimers() {
 func (h *hostState) nextWait() time.Duration {
 	wait := time.Duration(-1)
 	now := time.Now()
+
 	h.initMu.Lock()
+
 	windows := append([]*Window(nil), h.windows...)
 	h.initMu.Unlock()
 
 	for _, win := range windows {
 		win.mu.Lock()
+
 		if !win.open {
 			win.mu.Unlock()
+
 			continue
 		}
+
 		if win.frameReady() {
 			hold := win.holdUntil.Sub(now)
 			if hold <= 0 {
@@ -149,6 +175,7 @@ func (h *hostState) nextWait() time.Duration {
 
 				return 0
 			}
+
 			wait = sooner(wait, hold)
 		}
 
@@ -156,10 +183,13 @@ func (h *hostState) nextWait() time.Duration {
 			if win.timers[i].id == 0 {
 				continue
 			}
+
 			wait = sooner(wait, max(0, win.timers[i].due.Sub(now)))
 		}
+
 		win.mu.Unlock()
 	}
+
 	if h.repeatKey != 0 {
 		wait = sooner(wait, max(0, h.repeatDue.Sub(now)))
 	}
@@ -184,6 +214,7 @@ func (h *hostState) runRepeat() {
 	t := time.Now()
 	for h.repeatKey != 0 && !t.Before(h.repeatDue) {
 		h.sendKey(h.keyboardWin, h.repeatKey, true)
+
 		h.repeatDue = h.repeatDue.Add(time.Second / time.Duration(h.repeatRate))
 	}
 }

@@ -23,6 +23,7 @@ func main() {
 		OnSeek:  func(f float64) { state.SetText(fmt.Sprintf("Frame %.0f", f)) },
 	})
 	sheet.SetView(0, 120)
+
 	var keys []timeline.Event
 
 	for channel, frames := range [][]float64{{5, 30, 70, 105}, {5, 45, 70}, {30, 45, 105}} {
@@ -30,6 +31,7 @@ func main() {
 			keys = append(keys, timeline.Event{Start: f, Track: channel, Color: [4]uint8{238, 171, 58, 255}})
 		}
 	}
+
 	sheet.SetEvents(keys)
 	sheet.SetCursor(45)
 	// #endregion dope-sheet

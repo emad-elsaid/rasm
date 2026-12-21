@@ -23,7 +23,9 @@ func listRig(t *testing.T, n *List, items []string, w, h int) (*rasm.Context, *L
 	rasm.MeasureReset()
 	require.NotNil(t, n)
 	n.SetItems(items)
+
 	ctx := rasm.NewContext(n)
+
 	ctx.WinW, ctx.WinH = w, h
 	ctx.Layout()
 
@@ -47,17 +49,21 @@ func TestNew(t *testing.T) {
 	t.Run("ListMeasureRowsAndHeaders", func(t *testing.T) {
 		rasm.SetScale(1)
 		rasm.MeasureReset()
+
 		l := New(nil, 0, Opt{})
 		require.NotNil(t, l)
+
 		w, h := rasm.Natural(l, testRD)
 		require.Equal(t, 8*rasm.Unit(), w)
 		require.Equal(t, 5*l.RowHeight()+2*rowview.Pad(), h)
 
 		l.SetRows(3)
+
 		_, h = rasm.Natural(l, testRD)
 		require.Equal(t, 3*l.RowHeight()+2*rowview.Pad(), h)
 
 		l.SetHeaders([]string{"Name", "Kind"})
+
 		_, h = rasm.Natural(l, testRD)
 		require.Equal(t, 3*l.RowHeight()+2*rowview.Pad()+rasm.Unit(), h)
 		require.Equal(t, rasm.Unit(), l.HeaderHeight())
@@ -71,6 +77,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 10, len(l.Items))
 
 		var changes []float64
+
 		l.On = func(e rasm.Event) {
 			if c, ok := e.(rasm.ChangeEvent); ok {
 				changes = append(changes, c.A)
@@ -108,6 +115,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 0, l.Scroll)
 		ctx.ScrollPx(100, 60, -1, -5, 0)
 		require.Equal(t, 1, l.Scroll)
+
 		l.Scroll = 0
 
 		require.Equal(t, 1, ctx.Wheel(100, 60, 1, rasm.Ctrl))
@@ -142,6 +150,7 @@ func TestNew(t *testing.T) {
 	t.Run("A11yScrolledListBounds", func(t *testing.T) {
 		ctx, root := a11yRig()
 		list := New(nil, 0, Opt{})
+
 		list.X, list.Y, list.W = 0, 0, 100
 		list.H = 2*rowview.Pad() + 2*list.RowHeight()
 		list.Scroll = 1
@@ -177,9 +186,11 @@ func TestScroll(t *testing.T) {
 
 		rasm.ViewMoveTo(l, 0, 0.5)
 		require.Equal(t, 6, l.Scroll)
+
 		first, last := rasm.ViewFractions(l, 0)
 		require.InDelta(t, 0.5, first, 0.01)
 		require.InDelta(t, 1.0, last, 0.01)
+
 		_, visible, total := rasm.ViewUnits(l, 0)
 		require.Equal(t, 12, total)
 		require.Equal(t, vis, visible)
@@ -227,6 +238,7 @@ func TestList_ClearMarks(t *testing.T) {
 	l.SetSelMode(1)
 
 	ctx.Motion(100, 20, 0)
+
 	row1 := rasm.R(l.X+rowview.Pad(), l.RowY(1), l.W-2*rowview.Pad(), l.RowHeight())
 	row3 := rasm.R(l.X+rowview.Pad(), l.RowY(3), l.W-2*rowview.Pad(), l.RowHeight())
 	click := func(r rasm.Rect) {
@@ -251,12 +263,15 @@ func TestList_ClearMarks(t *testing.T) {
 
 func TestModel_Text(t *testing.T) {
 	ctx, l := listRig(t, New(nil, 0, Opt{}), []string{"Alpha", "Beta"}, 200, 100)
+
 	var renamed []float64
+
 	l.On = func(e rasm.Event) {
 		if r, ok := e.(rasm.RenameEvent); ok {
 			renamed = append(renamed, float64(r.Row))
 		}
 	}
+
 	ctx.Motion(100, 20, 0)
 	require.Equal(t, 1, ctx.Key("", "F2", 0))
 	require.NotNil(t, l.Edit)
@@ -269,6 +284,7 @@ func TestModel_Text(t *testing.T) {
 	require.Equal(t, []float64{0}, renamed)
 
 	require.Zero(t, l.Value)
+
 	text, ok := l.ToText()
 	require.True(t, ok)
 	require.Equal(t, "Renamed", text)
@@ -276,7 +292,9 @@ func TestModel_Text(t *testing.T) {
 
 func TestList_SetMark(t *testing.T) {
 	_, l := listRig(t, New(nil, 0, Opt{}), []string{"one"}, 220, 180)
+
 	const last = math.MaxInt
+
 	l.SetMark(0, true)
 	l.SetMark(last, true)
 	l.SetMark(1<<20, true)
@@ -301,15 +319,19 @@ func TestList_SetMark(t *testing.T) {
 func TestViewItems(t *testing.T) {
 	t.Run("ListViewHeaderClickAndRowIcons", func(t *testing.T) {
 		ctx, l := listRig(t, New(nil, 0, Opt{}), []string{"Alpha", "Beta"}, 220, 140)
+
 		l.ItemIcons = []*icons.Icon{icons.ObjectData, nil}
 		l.SetHeaders([]string{"Name", "Size"})
 		ctx.Layout()
+
 		var clicks []float64
+
 		ctx.Tap = func(e rasm.Event) {
 			if c, ok := e.(rasm.ClickEvent); ok {
 				clicks = append(clicks, c.Index)
 			}
 		}
+
 		xs := rowview.Columns(2, l.X+rowview.Pad(), l.W-2*rowview.Pad()-l.BarWidth())
 		y := l.Y + rowview.Pad() + rasm.Unit()/2
 		ctx.Press(xs[1]+10, y, 0)
@@ -324,6 +346,7 @@ func TestViewItems(t *testing.T) {
 		ctx, root := a11yRig()
 
 		list := New(nil, 0, Opt{})
+
 		list.X, list.Y, list.W = 20, 30, 120
 		list.H = 2*rowview.Pad() + 2*list.RowHeight() // exactly two rows in view
 		list.Items = []string{"Alpha", "Beta", "Gamma"}
@@ -341,6 +364,7 @@ func TestViewItems(t *testing.T) {
 				rows = append(rows, n)
 			}
 		}
+
 		require.Len(t, rows, 2)
 
 		for i, name := range []string{"Alpha", "Beta"} {
@@ -351,10 +375,12 @@ func TestViewItems(t *testing.T) {
 			require.Equal(t, float32(list.W-list.BarWidth()), item.W)
 			require.Equal(t, float32(list.RowHeight()), item.H)
 			require.NotZero(t, item.Flags&rasm.A11ySelectable)
+
 			if i == 1 {
 				require.NotZero(t, item.Flags&rasm.A11ySelected)
 			}
 		}
+
 		require.Equal(t, -1, a11yIndexOfName(nodes, "Gamma")) // out of view
 
 		alpha := a11yByName(t, nodes, "Alpha")
@@ -369,10 +395,13 @@ func TestModel_DrawRow(t *testing.T) {
 		rasm.SetScale(1)
 		rasm.MeasureReset()
 		drawRig(240, 140)
+
 		l := New(nil, 0, Opt{})
+
 		l.Items = []string{"Alpha", "Beta", "Gamma"}
 
 		ctx := rasm.NewContext(l)
+
 		ctx.WinW, ctx.WinH = 240, 140
 		ctx.Layout()
 		rasm.DrawTree(l, testRD)
@@ -383,9 +412,11 @@ func TestModel_DrawRow(t *testing.T) {
 
 		row1 := rasm.R(l.X+rowview.Pad(), l.RowY(1), l.W-2*rowview.Pad(), l.RowHeight())
 		plain := pixel(testRD.R, row1.Xmax-12, row1.Ymin+row1.H()/2)
+
 		ctx.Hover = &l.Base
 		l.Hot = 1
 		rasm.DrawTree(l, testRD)
+
 		hot := pixel(testRD.R, row1.Xmax-12, row1.Ymin+row1.H()/2)
 		require.NotEqual(t, plain, hot, "the hovered row tints")
 
@@ -400,13 +431,17 @@ func TestModel_DrawRow(t *testing.T) {
 		rasm.SetScale(1)
 		rasm.MeasureReset()
 		drawRig(240, 120)
+
 		l := New(nil, 0, Opt{})
+
 		l.Items = []string{"MMMM"}
 
 		ctx := rasm.NewContext(l)
+
 		ctx.WinW, ctx.WinH = 240, 120
 		ctx.Layout()
 		rasm.DrawTree(l, testRD)
+
 		y0 := l.RowY(0)
 		bright := 0
 
@@ -417,6 +452,7 @@ func TestModel_DrawRow(t *testing.T) {
 				}
 			}
 		}
+
 		require.Greater(t, bright, 5, "the list draws its item labels")
 	})
 }
@@ -428,8 +464,10 @@ func init() {
 func a11yRig() (*rasm.Context, *column.Column) {
 	rasm.SetScale(1)
 	rasm.MeasureReset()
+
 	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
+
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
 
@@ -444,6 +482,7 @@ func a11yByName(t *testing.T, nodes []rasm.A11yNode, name string) rasm.A11yNode 
 			return n
 		}
 	}
+
 	t.Fatalf("no accessibility node named %q", name)
 
 	return rasm.A11yNode{}
@@ -467,6 +506,7 @@ func a11yByRole(t *testing.T, nodes []rasm.A11yNode, role uint16) rasm.A11yNode 
 			return n
 		}
 	}
+
 	t.Fatalf("no accessibility node with role %d", role)
 
 	return rasm.A11yNode{}

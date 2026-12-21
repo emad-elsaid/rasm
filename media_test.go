@@ -12,7 +12,9 @@ import (
 func TestNewSound(t *testing.T) {
 	t.Run("NilSound", func(t *testing.T) {
 		require.Nil(t, NewSound(""))
+
 		var s *Sound
+
 		require.Equal(t, SoundError, s.State())
 		require.Zero(t, s.Volume())
 		require.Zero(t, s.Time())
@@ -21,6 +23,7 @@ func TestNewSound(t *testing.T) {
 
 	t.Run("SoundNoOutput", func(t *testing.T) {
 		require.False(t, SoundSupported())
+
 		s := NewSound("track.mp3")
 		require.NotNil(t, s)
 		require.Equal(t, SoundError, s.State())
@@ -74,8 +77,10 @@ func TestSound_State(t *testing.T) {
 			require.Equal(t, tc.want, tc.s.State())
 		})
 	}
+
 	ended := &Sound{ended: true, duration: 3 * time.Second}
 	require.Equal(t, 3*time.Second, ended.Time())
+
 	ended.duration = 0
 	ended.at = 2 * time.Second
 	require.Equal(t, 2*time.Second, ended.Time())

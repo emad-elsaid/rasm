@@ -14,6 +14,7 @@ func fbRenameNoReplace(from, to string) error {
 	if errors.Is(err, unix.ENOSYS) || errors.Is(err, unix.EINVAL) {
 		return RenameCheck(from, to)
 	}
+
 	if err != nil {
 		return &os.LinkError{Op: "rename", Old: from, New: to, Err: err}
 	}

@@ -17,6 +17,7 @@ func TestMenuSpecCopy(t *testing.T) {
 	cp := MenuSpecCopy(items)
 	require.Equal(t, items[0].Text, cp[0].Text)
 	require.Len(t, cp[0].Sub, 1)
+
 	cp[0].Sub[0].Text = "changed"
 	require.Equal(t, "B", items[0].Sub[0].Text) // a deep copy
 }

@@ -27,6 +27,7 @@ type memory struct {
 
 func (i *Inspector) memoryPage() rasm.Widget {
 	m := &i.memory
+
 	m.heap = label.New("", label.Opt{})
 	m.cache = label.New("", label.Opt{})
 	m.decode = label.New("", label.Opt{})
@@ -53,6 +54,7 @@ func (i *Inspector) memoryPage() rasm.Widget {
 			}),
 			action("Reset", func() {
 				m.baseline = nil
+
 				i.sampleMemory()
 			}),
 			action("Copy counts", func() { i.copyText(strings.Join(m.census.Items, "\n")) })),
@@ -81,7 +83,9 @@ func (i *Inspector) counts() map[string]int {
 
 func (i *Inspector) sampleMemory() {
 	m := &i.memory
+
 	m.next = time.Now().Add(time.Second)
+
 	s := []metrics.Sample{
 		{Name: "/memory/classes/heap/objects:bytes"},
 		{Name: "/gc/heap/objects:objects"},
@@ -89,9 +93,12 @@ func (i *Inspector) sampleMemory() {
 		{Name: "/sched/goroutines:goroutines"},
 	}
 	metrics.Read(s)
+
 	const mb = 1024 * 1024
+
 	setLabel(m.heap, fmt.Sprintf("Heap %.2f MiB     %d objects     %d collections     %d goroutines",
 		float64(s[0].Value.Uint64())/mb, s[1].Value.Uint64(), s[2].Value.Uint64(), s[3].Value.Uint64()))
+
 	c := i.ctx.ImageCache().Stats()
 	setLabel(m.cache, fmt.Sprintf("%.2f MiB used     %.2f MiB budget     %d entries     %d pending",
 		float64(c.Bytes)/mb, float64(c.Budget)/mb, c.Entries, c.Pending))
@@ -102,6 +109,7 @@ func (i *Inspector) sampleMemory() {
 	for key := range m.baseline {
 		counts[key] += 0
 	}
+
 	var lines []string
 
 	for k, v := range counts {
@@ -109,8 +117,10 @@ func (i *Inspector) sampleMemory() {
 		if m.baseline != nil {
 			line += fmt.Sprintf("      (%+d)", v-m.baseline[k])
 		}
+
 		lines = append(lines, line)
 	}
+
 	slices.Sort(lines)
 	setRows(m.census, lines)
 }

@@ -47,15 +47,18 @@ func RendererOf(widget Widget) *Renderer {
 	if ctx := n.Ctx(); ctx != nil && ctx.RD != nil {
 		ctx.RD.Ctx = ctx
 		ctx.RD.Theme = ctx.ThemeSnapshot()
+
 		if current := ctx.RD.currentFrame(); current != nil {
 			current.Ctx = ctx
 			current.Theme = ctx.ThemeSnapshot()
 
 			return current
 		}
+
 		if n.layoutScale > 0 && ctx.RD.ViewScale == 0 {
 			// Pointer and keyboard handlers need the same metrics as the last layout.
 			local := *ctx.RD
+
 			local.stack = slices.Clone(ctx.RD.stack)
 			local.frameStack = nil
 			local.ViewScale = n.layoutScale
@@ -82,9 +85,11 @@ func (rd *Renderer) Sample(x, y int) (uint32, bool) {
 func (rd *Renderer) BeginFrame(r *gpu.Raster, w, h int) {
 	rd.clipPeak = 0
 	rd.R = r
+
 	if r != nil {
 		r.SetFont(rd.FontFamily(), textFlags(false))
 	}
+
 	rd.measureText = r.MeasureTextFunc()
 	rd.stack = rd.stack[:0]
 	rd.Clip = [4]int{0, 0, w, h}
@@ -94,8 +99,10 @@ func (rd *Renderer) BeginFrame(r *gpu.Raster, w, h int) {
 // EndFrame drops the frame's raster: the renderer measures only.
 func (rd *Renderer) EndFrame() {
 	rd.closeShaders()
+
 	rd.R = nil
 	rd.stack = rd.stack[:0]
+
 	if rd.clipPeak != 0 && rd.clipPeak < cap(rd.stack)/4 {
 		rd.stack = nil
 	}
@@ -112,14 +119,18 @@ func (rd *Renderer) ClipReset(w, h int) {
 func (rd *Renderer) ClipPush(x, y, w, h int) {
 	rd.stack = append(rd.stack, rd.Clip)
 	rd.clipPeak = max(rd.clipPeak, len(rd.stack))
+
 	c := &rd.Clip
+
 	c[0] = max(c[0], x)
 	c[1] = max(c[1], y)
 	c[2] = min(c[2], x+w)
 	c[3] = min(c[3], y+h)
+
 	if c[2] <= c[0] || c[3] <= c[1] {
 		c[0], c[1], c[2], c[3] = -10, -10, -9, -9
 	}
+
 	rd.clipApply()
 }
 
@@ -129,6 +140,7 @@ func (rd *Renderer) ClipPop() {
 		rd.Clip = rd.stack[n-1]
 		rd.stack = rd.stack[:n-1]
 	}
+
 	rd.clipApply()
 }
 
@@ -203,8 +215,11 @@ func (rd *Renderer) TextBaseline(r Rect) float32 {
 // TextWidth returns the width in pixels, using an estimate if measurement fails.
 func (rd *Renderer) TextWidth(s string, bold bool) float32 {
 	family, flags, size := rd.FontFamily(), textFlags(bold), rd.FontSize()
-	var w float32
-	var ok bool
+
+	var (
+		w  float32
+		ok bool
+	)
 
 	switch {
 	case rd.measureText != nil:
@@ -214,6 +229,7 @@ func (rd *Renderer) TextWidth(s string, bold bool) float32 {
 	default:
 		w, ok = gpu.MeasureText(family, flags, size, s)
 	}
+
 	if !ok {
 		return float32(len(s)) * rd.FontSize() * 0.55
 	}
@@ -231,19 +247,25 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 	if s == "" {
 		return 0
 	}
+
 	if pad < 0 {
 		pad = rd.Pad()
 	}
+
 	if strings.Contains(s, "\n") {
 		return rd.textLines(r, s, color, align, bold, pad)
 	}
+
 	avail := float32(r.W() - 2*pad)
 	drawn, ell := rd.fitWithEllipsis(s, avail, bold)
 	prefix := drawn
+
 	if ell {
 		prefix = drawn[:len(drawn)-len("…")]
 	}
+
 	tw := rd.TextWidth(drawn, bold)
+
 	var x float32
 
 	switch align {
@@ -254,9 +276,11 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 	default:
 		x = float32(r.Xmin) + (float32(r.W())-tw)*0.5
 	}
+
 	base := rd.TextBaseline(r)
 	rd.ClipPush(r.Xmin, r.Ymin, r.W(), r.H())
 	rd.TextOut(x, base, drawn, color, bold)
+
 	if rd.Underline >= 0 && rd.Underline < rd.UnderlineEnd && rd.UnderlineEnd <= len(prefix) {
 		// Center the underscore under its character.
 		gx := rd.TextWidth(prefix[:rd.Underline], bold)
@@ -264,6 +288,7 @@ func (rd *Renderer) TextInPad(r Rect, s string, color [4]uint8, align int, bold 
 		uw := rd.TextWidth("_", bold)
 		rd.TextOut(x+gx+(gw-uw)*0.5, base+rd.Px(), "_", color, bold)
 	}
+
 	rd.ClipPop()
 
 	return tw
@@ -278,9 +303,11 @@ func (rd *Renderer) TextOut(x, baseline float32, s string, color [4]uint8, bold 
 	// Both shadow styles use filtering.
 	if rd.TextShadow() && (rd.Shadow == 1 || rd.Shadow == 3) {
 		rd.R.SetFont(family, flags|gpu.FontShadow)
+
 		sc := [4]float32{0, 0, 0, 0.5 * c[3]}
 		rd.R.DrawText(px, py+1, s, rd.FontSize(), sc)
 	}
+
 	rd.R.SetFont(family, flags)
 	rd.R.DrawText(px, py, s, rd.FontSize(), c)
 }
@@ -291,6 +318,7 @@ func (rd *Renderer) ContentWidth(s string, icon *icons.Icon, bold bool) float32 
 	if s != "" {
 		w = rd.TextWidth(s, bold)
 	}
+
 	if icon != nil {
 		w += float32(rd.IconSize())
 		if s != "" {
@@ -303,6 +331,7 @@ func (rd *Renderer) ContentWidth(s string, icon *icons.Icon, bold bool) float32 
 
 func (rd *Renderer) pushFrame(frame *Renderer) {
 	frame.takeIdleClips(rd)
+
 	rd.frameStack = append(rd.frameStack, frame)
 }
 
@@ -311,6 +340,7 @@ func (rd *Renderer) popFrame(frame *Renderer) {
 	if n == 0 || rd.frameStack[n-1] != frame {
 		panic("rasm: render frame stack corrupted")
 	}
+
 	rd.frameStack[n-1] = nil
 	rd.frameStack = rd.frameStack[:n-1]
 	rd.takeIdleClips(frame)
@@ -351,6 +381,7 @@ func (rd *Renderer) textLines(r Rect, s string, color [4]uint8, align int, bold 
 		if w := rd.TextInPad(lr, line, color, align, bold, pad); w > widest {
 			widest = w
 		}
+
 		y += lh
 	}
 
@@ -362,7 +393,9 @@ func (rd *Renderer) fitWithEllipsis(s string, avail float32, bold bool) (string,
 	if rd.TextWidth(s, bold) <= avail {
 		return s, false
 	}
+
 	const ellipsis = "…"
+
 	avail -= rd.TextWidth(ellipsis, bold)
 
 	lo, hi := 0, len(s)
@@ -371,15 +404,18 @@ func (rd *Renderer) fitWithEllipsis(s string, avail float32, bold bool) (string,
 		for mid < hi && s[mid]&0xc0 == 0x80 {
 			mid++
 		}
+
 		if mid == hi {
 			mid--
 			for mid > lo && s[mid]&0xc0 == 0x80 {
 				mid--
 			}
+
 			if mid == lo {
 				break
 			}
 		}
+
 		if rd.TextWidth(s[:mid], bold) <= avail {
 			lo = mid
 		} else {

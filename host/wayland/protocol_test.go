@@ -16,11 +16,13 @@ func TestEncodeString(t *testing.T) {
 	for _, s := range []string{"wl_compositor", "wl_shm", "text/plain;charset=utf-8", ""} {
 		buf := encodeString(7, 3, s)
 		require.Equal(t, uint32(7), binary.LittleEndian.Uint32(buf[0:]))
+
 		size := binary.LittleEndian.Uint32(buf[4:]) >> 16
 		require.Equal(t, uint32(len(buf)), size, "message size")
 		require.Equal(t, uint32(3), binary.LittleEndian.Uint32(buf[4:])&0xffff, "opcode")
 		require.Equal(t, uint32(len(s)+1), binary.LittleEndian.Uint32(buf[8:]), "string length includes the NUL")
 		require.Equal(t, uint32(0), uint32(len(buf))%4, "messages are 32-bit aligned")
+
 		if s != "" {
 			require.Equal(t, s, string(buf[12:12+len(s)]))
 		}

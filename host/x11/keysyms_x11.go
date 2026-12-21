@@ -339,31 +339,40 @@ func keysymName(ks xproto.Keysym) string {
 	if name, ok := keysymNames[ks]; ok {
 		return name
 	}
+
 	if key, ok := legacyKeysyms[ks]; ok {
 		return key.name
 	}
+
 	if ks >= 0xffbe && ks <= 0xffe0 {
 		return "F" + strconv.Itoa(int(ks-0xffbe)+1)
 	}
+
 	if name, ok := asciiKeysymNames[ks]; ok {
 		return name
 	}
+
 	if ks>>8 == 5 { // XKB names match X11 for the Arabic block.
 		return xkb.KeysymGetName(xkb.Keysym(ks))
 	}
+
 	if name, ok := xKeysymNames[ks]; ok { // XKeysymToString's database
 		return name
 	}
+
 	letter := ks >= 'a' && ks <= 'z' || ks >= 'A' && ks <= 'Z'
 	if (ks >= '0' && ks <= '9') || letter {
 		return string(rune(ks))
 	}
+
 	if ks >= 0x20 && ks <= 0x7e {
 		return string(rune(ks))
 	}
+
 	if ks >= 0xa0 && ks <= 0xff {
 		return string(rune(ks))
 	}
+
 	if ks&0xff000000 == 0x01000000 { // X's unnamed Unicode keysyms
 		return fmt.Sprintf("U%04X", ks&0x00ffffff)
 	}
@@ -375,6 +384,7 @@ func keysymRune(ks xproto.Keysym) rune {
 	if key, ok := legacyKeysyms[ks]; ok && key.r != 0 {
 		return key.r
 	}
+
 	if r, ok := keysymUnicode[ks]; ok {
 		return r
 	}
@@ -421,6 +431,7 @@ func keysymText(ks xproto.Keysym, mods int) string {
 	if mods&rasm.Ctrl != 0 {
 		return ""
 	}
+
 	r := keysymRune(ks)
 	if r < 0x20 || r == 0x7f {
 		return ""

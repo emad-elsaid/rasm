@@ -14,6 +14,7 @@ func main() {
 
 		return
 	}
+
 	// #region enum-row
 	node := enum.New("Axis", []string{"X", "Y", "Z"}, "X", enum.Opt{})
 	// #endregion enum-row

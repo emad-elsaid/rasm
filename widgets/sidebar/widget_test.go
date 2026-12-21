@@ -26,9 +26,11 @@ func TestSidebarCategories(t *testing.T) {
 		s := New(Opt{})
 		for i := range 33 {
 			p := panel.New("", panel.Opt{})
+
 			p.Category = fmt.Sprintf("Tab %d", i)
 			s.Add(p)
 		}
+
 		s.Current = 32
 		require.Equal(t, "Tab 32", sidebarActive(s, sidebarCategories(s)))
 	})
@@ -42,10 +44,12 @@ func TestSidebarCategories(t *testing.T) {
 		{"Item", false}, {"Tool", false}, {"Item", false}, {"View", true},
 	} {
 		p := panel.New("", panel.Opt{})
+
 		p.Category = spec.cat
 		p.Pinned = spec.pinned
 		s.Add(p)
 	}
+
 	cats := sidebarCategories(s)
 	require.Equal(t, []string{"Item", "Tool", "View"}, cats)
 	require.Equal(t, rasm.RendererOf(s).Unit(), sidebarTabsW(rasm.RendererOf(s), s))
@@ -53,6 +57,7 @@ func TestSidebarCategories(t *testing.T) {
 
 	s.Current = 99
 	require.Equal(t, "View", sidebarActive(s, cats))
+
 	s.Current = -5
 	require.Equal(t, "Item", sidebarActive(s, cats))
 
@@ -64,9 +69,11 @@ func TestSidebarCategories(t *testing.T) {
 
 func TestSidebarTabsW(t *testing.T) {
 	regionSetup()
+
 	s := New(Opt{})
 	s.Add(panel.New("", panel.Opt{}))
 	s.Add(panel.New("", panel.Opt{}))
+
 	rasm.As[*panel.Panel](s.Child(1)).Category = ""
 
 	require.Len(t, sidebarCategories(s), 1)
@@ -89,10 +96,13 @@ func TestSidebarTabRects(t *testing.T) {
 
 	for _, c := range []string{"Item", "Tool", "View"} {
 		p := panel.New("", panel.Opt{})
+
 		p.Category = c
 		s.Add(p)
 	}
+
 	s.X, s.Y, s.W, s.H = 100, 50, 200, 300
+
 	rects, cats := sidebarTabRects(testRD, s)
 	require.Equal(t, []string{"Item", "Tool", "View"}, cats)
 	require.Len(t, rects, 3)
@@ -104,14 +114,17 @@ func TestSidebarTabRects(t *testing.T) {
 	for i, r := range rects {
 		require.Equal(t, xmax-sidebarTabsW(rasm.RendererOf(s), s), r.Xmin)
 		require.Equal(t, xmax-3, r.Xmax)
+
 		tw := int(rasm.FloorF(testRD.TextWidth(cats[i], false) + 0.5))
 		require.Equal(t, tw+2*padText, r.H())
+
 		if i == 0 {
 			require.Equal(t, s.Y+pad, r.Ymin)
 		} else {
 			require.Equal(t, rects[i-1].Ymax+pad, r.Ymin)
 		}
 	}
+
 	// the hit test is the same rects
 	r := rects[1]
 	require.Equal(t, 1, sidebarTabAt(testRD, s, r.Xmin+1, r.Ymin+1))
@@ -125,19 +138,26 @@ func TestSidebar_Wheel(t *testing.T) {
 
 	for _, c := range []string{"Item", "Tool", "View"} {
 		p := panel.New("", panel.Opt{})
+
 		p.Category = c
 		s.Add(p)
 	}
+
 	root := column.New(column.Opt{}).BaseWidget()
 	root.Add(s)
+
 	ctx := rasm.NewContext(root)
+
 	s.X, s.Y, s.W, s.H = 0, 0, 200, 300
+
 	var events []float64
+
 	ctx.Tap = func(e rasm.Event) {
 		if change, ok := e.(rasm.ChangeEvent); ok {
 			events = append(events, change.A)
 		}
 	}
+
 	rects, _ := sidebarTabRects(testRD, s)
 
 	require.Equal(t, 1, s.Press(&rasm.InputEvent{X: rects[1].Xmin + 1, Y: rects[1].Ymin + 1}))
@@ -155,9 +175,11 @@ func TestSidebar_Wheel(t *testing.T) {
 
 func TestSidebar_Draw(t *testing.T) {
 	regionSetup()
+
 	r := drawRig(120, 200)
 	// a bare draw of the rotated text helper: some white ink lands
 	textRotated(testRD, 20, 10, "Item", [4]uint8{255, 255, 255, 255})
+
 	var lit int
 
 	for _, px := range r.Pixels() {
@@ -165,6 +187,7 @@ func TestSidebar_Draw(t *testing.T) {
 			lit++
 		}
 	}
+
 	require.Greater(t, lit, 0)
 }
 
@@ -172,6 +195,7 @@ func TestTextRotated(t *testing.T) {
 	regionSetup()
 
 	var wg sync.WaitGroup
+
 	for g := range 8 {
 		wg.Go(func() {
 			r := gpu.NewRaster(120, 200)
@@ -184,9 +208,11 @@ func TestTextRotated(t *testing.T) {
 			}
 		})
 	}
+
 	wg.Wait()
 	rotCacheMu.Lock()
 	defer rotCacheMu.Unlock()
+
 	require.LessOrEqual(t, len(rotCache), 64)
 }
 

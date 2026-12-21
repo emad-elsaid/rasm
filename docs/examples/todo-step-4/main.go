@@ -37,8 +37,11 @@ func main() {
 					if title == "" {
 						return
 					}
+
 					tasks.Add(box.New(box.Opt{}, label.New(title, label.Opt{})))
+
 					draft = ""
+
 					entry.SetTextValue("")
 				},
 			}),

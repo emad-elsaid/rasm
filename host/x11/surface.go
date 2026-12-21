@@ -26,6 +26,7 @@ func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) error {
 	if r != nil && r != w.raster {
 		return nil
 	}
+
 	err := w.presentFrame(false)
 	if err != nil {
 		w.gpuFailed()

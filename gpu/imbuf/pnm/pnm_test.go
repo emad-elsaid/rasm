@@ -22,6 +22,7 @@ func TestDecodePNM(t *testing.T) {
 	t.Run("PNMBinaryGray", func(t *testing.T) {
 		data := pnmBuild("P5\n2 2\n255\n", 0, 128, 255, 77)
 		require.Equal(t, imbuf.ImagePNM, imbuf.DetectFormat(data))
+
 		info, ok := imbuf.Probe(data)
 		require.True(t, ok)
 		require.Equal(t, imbuf.ImagePNM, info.Format)
@@ -32,6 +33,7 @@ func TestDecodePNM(t *testing.T) {
 		ib, err := imbuf.Decode(data, 0, 0)
 		require.NoError(t, err)
 		require.NotNil(t, ib)
+
 		px := ib.Pixels(0)
 		require.Equal(t, uint32(0xFF000000), px[0])
 		require.Equal(t, uint32(0xFF808080), px[1])
@@ -77,6 +79,7 @@ func TestDecodePNM(t *testing.T) {
 		for i := range body {
 			body[i] = byte(16 * i)
 		}
+
 		data := pnmBuild("P5\n4 4\n255\n", body...)
 		ib, err := imbuf.Decode(data, 2, 2)
 		require.NoError(t, err)

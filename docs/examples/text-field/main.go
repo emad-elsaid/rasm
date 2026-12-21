@@ -15,6 +15,7 @@ func main() {
 
 		return
 	}
+
 	// #region text-field
 	node := text.New(
 		"Name", "Cube",

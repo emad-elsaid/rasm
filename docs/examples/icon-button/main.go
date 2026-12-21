@@ -15,6 +15,7 @@ func main() {
 
 		return
 	}
+
 	// #region icon-button
 	node := button.New("", button.Opt{Icon: icons.Trash})
 	// #endregion icon-button

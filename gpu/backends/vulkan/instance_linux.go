@@ -28,10 +28,12 @@ func newInstance(a *api, wantSurface, validation bool) (instanceResult, error) {
 	if err != nil {
 		return instanceResult{}, err
 	}
+
 	hasHeadless := has["VK_EXT_headless_surface"] && has["VK_KHR_surface"]
 	if wantSurface && (!has["VK_KHR_surface"] || !has["VK_KHR_xlib_surface"]) {
 		return instanceResult{}, fmt.Errorf("%w: VK_KHR_surface/VK_KHR_xlib_surface", ErrNoSurface)
 	}
+
 	// The validation layer is optional: no layer, no noise.
 	useValidation := validation && hasLayer(a, "VK_LAYER_KHRONOS_validation")
 	useDebug := useValidation && has["VK_EXT_debug_utils"]
@@ -40,12 +42,17 @@ func newInstance(a *api, wantSurface, validation bool) (instanceResult, error) {
 	ci := instanceCreateInfo{SType: stInstanceCreateInfo, PApplicationInfo: &app}
 
 	var inst uint64
+
 	extNames := enabledExtensions(wantSurface, hasHeadless, useDebug)
 
-	var layerPtr []*byte
-	var layerNames []unsafe.Pointer
+	var (
+		layerPtr   []*byte
+		layerNames []unsafe.Pointer
+	)
+
 	if useValidation {
 		cs, _ := syscall.BytePtrFromString("VK_LAYER_KHRONOS_validation")
+
 		layerPtr = append(layerPtr, cs)
 		layerNames = append(layerNames, unsafe.Pointer(cs))
 		ci.EnabledLayerCount = 1
@@ -59,8 +66,10 @@ func newInstance(a *api, wantSurface, validation bool) (instanceResult, error) {
 		res = a.createWithExtensions(&ci, &inst, extNames)
 		hasHeadless = false
 	}
+
 	runtime.KeepAlive(layerPtr)
 	runtime.KeepAlive(layerNames)
+
 	if res != 0 {
 		return instanceResult{}, fmt.Errorf("%w: vkCreateInstance %d", ErrNoInstance, res)
 	}
@@ -72,10 +81,8 @@ func newInstance(a *api, wantSurface, validation bool) (instanceResult, error) {
 	}
 
 	r := instanceResult{inst: inst, validated: useValidation, debug: useDebug, extensions: extNames}
-	if wantSurface {
-		return r, nil
-	}
-	r.headless = hasHeadless && a.checkHeadless(inst)
+
+	r.headless = !wantSurface && hasHeadless && a.checkHeadless(inst)
 
 	return r, nil
 }
@@ -108,10 +115,13 @@ func hasLayer(a *api, name string) bool {
 	if a.enumInstLayers == nil {
 		return false
 	}
+
 	var count uint32
+
 	if res := a.enumInstLayers(&count, nil); res != 0 || count == 0 {
 		return false
 	}
+
 	layers := make([]layerProperties, count)
 	if res := a.enumInstLayers(&count, &layers[0]); res != 0 {
 		return false
@@ -132,18 +142,22 @@ func (b *Backend) startDebugMessenger() error {
 	if a.createDebugMessenger == nil {
 		return nil
 	}
+
 	b.debugCb = purego.NewCallback(debugCallback)
+
 	ci := debugUtilsMessengerCreateInfoEXT{
 		SType:           stDebugUtilsMessengerCreateInfoEXT,
 		MessageSeverity: debugSeverityError | debugSeverityWarning,
 		MessageType:     debugTypeGeneral | debugTypeValidation | debugTypePerformance,
 		PfnCallback:     b.debugCb,
 	}
+
 	if res := a.createDebugMessenger(b.inst, &ci, nil, &b.debugMsg); res != 0 {
 		b.debugCb = 0
 
 		return fmt.Errorf("vulkan: debug messenger: %d", res)
 	}
+
 	b.onClose(func() {
 		if a.destroyDebugMessenger != nil {
 			a.destroyDebugMessenger(b.inst, b.debugMsg, nil)
@@ -158,17 +172,21 @@ func debugCallback(severity, types uint32, data, _ unsafe.Pointer) uint32 {
 	if data == nil {
 		return 0
 	}
+
 	cd := (*debugCallbackData)(data)
 	level := "warning"
+
 	if severity&debugSeverityError != 0 {
 		level = "error"
 	}
+
 	kind := "validation"
 	if types&debugTypePerformance != 0 {
 		kind = "performance"
 	} else if types&debugTypeGeneral != 0 {
 		kind = "general"
 	}
+
 	fmt.Fprintf(os.Stderr, "vulkan %s %s: %s\n", level, kind, frame.CString(unsafe.Pointer(cd.PMessage)))
 
 	return 0
@@ -179,10 +197,13 @@ func createXlibSurface(a *api, inst uint64, dpy, window uintptr) (uint64, error)
 	if a.createXlibSurface == nil {
 		return 0, fmt.Errorf("%w: VK_KHR_xlib_surface", ErrNoSurface)
 	}
+
 	ci := xlibSurfaceCreateInfoKHR{
 		SType: stXlibSurfaceCreateInfoKHR, Dpy: dpy, Window: window,
 	}
+
 	var surface uint64
+
 	if res := a.createXlibSurface(inst, &ci, nil, &surface); res != 0 || surface == 0 {
 		return 0, fmt.Errorf("%w: vkCreateXlibSurfaceKHR %d", ErrNoSurface, res)
 	}
@@ -199,16 +220,20 @@ func vkVersion(major, minor uint32) uint32 {
 // when a surface is attached, a queue family that can present to it.
 func pickDevice(a *api, inst, surface uint64) (uint64, uint32, uint32, physicalDeviceProperties, error) {
 	var count uint32
+
 	if res := a.enumeratePhysicalDevices(inst, &count, nil); res != 0 {
 		return 0, 0, 0, physicalDeviceProperties{}, fmt.Errorf("%w: enumerate devices: %d", ErrNoDevice, res)
 	}
+
 	if count == 0 {
 		return 0, 0, 0, physicalDeviceProperties{}, ErrNoDevice
 	}
+
 	devices := make([]uint64, count)
 	if res := a.enumeratePhysicalDevices(inst, &count, &devices[0]); res != 0 {
 		return 0, 0, 0, physicalDeviceProperties{}, fmt.Errorf("%w: enumerate devices: %d", ErrNoDevice, res)
 	}
+
 	sawGraphics := false
 
 	for _, phys := range devices[:count] {
@@ -217,17 +242,23 @@ func pickDevice(a *api, inst, surface uint64) (uint64, uint32, uint32, physicalD
 			if f.QueueFlags&vkQueueGraphics == 0 || f.QueueCount == 0 {
 				continue
 			}
+
 			sawGraphics = true
+
 			pfam, ok := presentFamily(a, phys, surface, families)
+
 			if !ok {
 				continue
 			}
+
 			var props physicalDeviceProperties
+
 			a.physicalDeviceProperties(phys, &props)
 
 			return phys, uint32(i), pfam, props, nil
 		}
 	}
+
 	if sawGraphics && surface != 0 {
 		return 0, 0, 0, physicalDeviceProperties{}, ErrNoPresent
 	}
@@ -241,12 +272,14 @@ func presentFamily(a *api, phys, surface uint64, families []queueFamilyPropertie
 	if surface == 0 {
 		return 0, true
 	}
+
 	if a.surfaceSupport == nil {
 		return 0, false
 	}
 
 	for i := range families {
 		var supported uint32
+
 		if res := a.surfaceSupport(phys, uint32(i), surface, &supported); res == 0 && supported != 0 {
 			return uint32(i), true
 		}
@@ -258,10 +291,13 @@ func presentFamily(a *api, phys, surface uint64, families []queueFamilyPropertie
 // queueFamilies returns a device's queue family properties.
 func queueFamilies(a *api, phys uint64) []queueFamilyProperties {
 	var count uint32
+
 	a.queueFamilyProperties(phys, &count, nil)
+
 	if count == 0 {
 		return nil
 	}
+
 	families := make([]queueFamilyProperties, count)
 	a.queueFamilyProperties(phys, &count, &families[0])
 
@@ -273,6 +309,7 @@ func queueFamilies(a *api, phys uint64) []queueFamilyProperties {
 func (b *Backend) createDevice() error {
 	prio := float32(1)
 	families := []uint32{b.qfam}
+
 	if b.pfam != b.qfam {
 		families = append(families, b.pfam)
 	}
@@ -286,37 +323,40 @@ func (b *Backend) createDevice() error {
 			PQueuePriorities: &prio,
 		}
 	}
+
 	ci := deviceCreateInfo{
 		SType:                stDeviceCreateInfo,
 		QueueCreateInfoCount: uint32(len(qcis)),
 		PQueueCreateInfos:    &qcis[0],
 	}
-	var extPtr []*byte
-	var extNames []unsafe.Pointer
 
 	names := b.deviceExtensions()
-	for _, name := range names {
-		cs, _ := syscall.BytePtrFromString(name)
-		extPtr = append(extPtr, cs)
-		extNames = append(extNames, unsafe.Pointer(cs))
-	}
+	extPtr, extNames := extensionPointers(names)
+
 	if len(extNames) > 0 {
 		ci.EnabledExtensionCount = uint32(len(extNames))
 		ci.PPEnabledExtensionNames = &extNames[0]
 	}
+
 	if res := b.api.createDevice(b.phys, &ci, nil, &b.dev); res != 0 {
 		return fmt.Errorf("vulkan: vkCreateDevice: %d", res)
 	}
+
 	b.onClose(func() { b.api.destroyDevice(b.dev, nil) })
+
 	b.deviceExts = names
+
 	runtime.KeepAlive(extPtr)
 	runtime.KeepAlive(extNames)
+
 	if err := b.api.bindDevice(b.dev); err != nil {
 		return err
 	}
+
 	if b.surface != 0 && b.api.createSwapchain == nil {
 		return fmt.Errorf("%w: VK_KHR_swapchain", ErrNoPresent)
 	}
+
 	b.dmabufExts = slices.Contains(names, dmabufExtensions[0]) && b.api.getMemoryFd != nil &&
 		b.api.getImageModifierProps != nil
 	b.fetchQueues()
@@ -330,11 +370,13 @@ func (b *Backend) createDevice() error {
 // queue of a different family is invalid in Vulkan.
 func (b *Backend) fetchQueues() {
 	b.api.getDeviceQueue(b.dev, b.qfam, 0, &b.queue)
+
 	if b.pfam == b.qfam {
 		b.pqueue = b.queue
 
 		return
 	}
+
 	b.api.getDeviceQueue(b.dev, b.pfam, 0, &b.pqueue)
 }
 
@@ -361,9 +403,11 @@ func (b *Backend) memoryType(bits, props uint32) (uint32, error) {
 
 func instanceExtensions(a *api) (map[string]bool, error) {
 	var count uint32
+
 	if res := a.enumInstExt(nil, &count, nil); res != 0 {
 		return nil, fmt.Errorf("%w: enumerate instance extensions: %d", ErrNoVulkan, res)
 	}
+
 	exts := make([]extensionProperties, count)
 	if count > 0 {
 		if res := a.enumInstExt(nil, &count, &exts[0]); res != 0 {
@@ -379,7 +423,7 @@ func instanceExtensions(a *api) (map[string]bool, error) {
 	return has, nil
 }
 
-func (a *api) createWithExtensions(ci *instanceCreateInfo, inst *uint64, list []string) int32 {
+func extensionPointers(list []string) ([]*byte, []unsafe.Pointer) {
 	ptrs := make([]*byte, len(list))
 
 	raw := make([]unsafe.Pointer, len(list))
@@ -387,11 +431,21 @@ func (a *api) createWithExtensions(ci *instanceCreateInfo, inst *uint64, list []
 		ptrs[i], _ = syscall.BytePtrFromString(n)
 		raw[i] = unsafe.Pointer(ptrs[i])
 	}
+
+	return ptrs, raw
+}
+
+func (a *api) createWithExtensions(ci *instanceCreateInfo, inst *uint64, list []string) int32 {
+	ptrs, raw := extensionPointers(list)
+
 	ci.EnabledExtensionCount, ci.PPEnabledExtensionNames = uint32(len(raw)), nil
+
 	if len(raw) > 0 {
 		ci.PPEnabledExtensionNames = &raw[0]
 	}
+
 	res := a.createInstance(ci, nil, inst)
+
 	runtime.KeepAlive(ptrs)
 	runtime.KeepAlive(raw)
 
@@ -402,11 +456,15 @@ func (a *api) checkHeadless(inst uint64) bool {
 	if a.createHeadlessSurface == nil {
 		return false
 	}
+
 	hs := headlessSurfaceCreateInfoEXT{SType: stHeadlessSurfaceCreateInfoEXT}
+
 	var surface uint64
+
 	if res := a.createHeadlessSurface(inst, &hs, nil, &surface); res != 0 || surface == 0 {
 		return false
 	}
+
 	a.destroySurface(inst, surface, nil)
 
 	return true
@@ -414,11 +472,13 @@ func (a *api) checkHeadless(inst uint64) bool {
 
 func enabledExtensions(wantSurface, hasHeadless, useDebug bool) []string {
 	var extNames []string
+
 	if wantSurface {
 		extNames = append(extNames, "VK_KHR_surface", "VK_KHR_xlib_surface")
 	} else if hasHeadless {
 		extNames = append(extNames, "VK_KHR_surface", "VK_EXT_headless_surface")
 	}
+
 	if useDebug {
 		extNames = append(extNames, "VK_EXT_debug_utils")
 	}

@@ -35,6 +35,7 @@ func NewWindow(ctx *rasm.Context) (*Window, error) {
 	if ctx == nil || !Supported() || !claimed.CompareAndSwap(false, true) {
 		return nil, rasm.ErrNoHost
 	}
+
 	w := &Window{ctx: ctx, prev: ctx.Host}
 	ctx.SetHost(w)
 
@@ -59,6 +60,7 @@ func (w *Window) Close() {
 		w.cancelTouches()
 		w.stopKeyboard()
 		w.ctx.SetHost(w.prev)
+
 		w.timers = nil
 	}
 }
@@ -66,9 +68,11 @@ func (w *Window) Close() {
 // Free releases the logical window and its software frame.
 func (w *Window) Free() {
 	w.Close()
+
 	if w.ctx != nil {
 		w.ctx = nil
 		w.raster = nil
+
 		claimed.Store(false)
 	}
 }
@@ -176,10 +180,12 @@ func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) error {
 	if !w.IsOpen() || r == nil || w.view.Empty() || ready.Load() != 0 {
 		return nil
 	}
+
 	width, height := w.screen.Dx(), w.screen.Dy()
 	if r.Width() != w.view.Dx() || r.Height() != w.view.Dy() {
 		return nil
 	}
+
 	n := width * height * 4
 	if len(pixels) != n {
 		pixels = make([]byte, n)
@@ -196,7 +202,9 @@ func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) error {
 			dst[4*x], dst[4*x+1], dst[4*x+2], dst[4*x+3] = byte(p>>16), byte(p>>8), byte(p), 255
 		}
 	}
+
 	ready.Store(uint64(height)<<32 | uint64(width))
+
 	if err := signal(wake, []byte{1, 0, 0, 0, 0, 0, 0, 0}); err != nil {
 		ready.Store(0)
 
@@ -210,15 +218,19 @@ func (w *Window) draw() error {
 	if !w.IsOpen() || !w.active || w.view.Empty() {
 		return nil
 	}
+
 	if w.retrying || ready.Load() != 0 {
 		return nil
 	}
+
 	if !w.requested.Swap(false) && !w.full {
 		return nil
 	}
+
 	if w.frame.Swap(false) && w.cb.OnFrame != nil {
 		w.cb.OnFrame(w.cb.Data, w)
 	}
+
 	if !w.IsOpen() || w.quit.Load() {
 		return nil
 	}
@@ -228,15 +240,21 @@ func (w *Window) draw() error {
 		w.raster = gpu.NewRaster(width, height)
 		w.full = true
 	}
+
 	full := w.full
+
 	w.full = false
+
 	regions, err := w.ctx.Render(w.raster, width, height, full)
+
 	if err == nil && (regions != 0 || full) {
 		err = w.Present(nil, w.raster)
 	}
+
 	if err != nil {
 		w.full = true
 	}
+
 	w.syncKeyboard()
 
 	return err

@@ -14,6 +14,7 @@ func main() {
 
 		return
 	}
+
 	// #region editor-path-field
 	path := pathfield.New(
 		"File", "/home/me/scene.blend",

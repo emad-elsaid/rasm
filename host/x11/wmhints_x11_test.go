@@ -94,6 +94,7 @@ func TestOpacityValue(t *testing.T) {
 
 	_, ok = opacityValue(1)
 	require.False(t, ok)
+
 	_, ok = opacityValue(3)
 	require.False(t, ok)
 }
@@ -103,6 +104,7 @@ func TestMotifHintBytes(t *testing.T) {
 	require.Len(t, shown, 16)
 	require.Equal(t, uint32(1<<1), binary.LittleEndian.Uint32(shown[0:]))
 	require.Equal(t, uint32(1), binary.LittleEndian.Uint32(shown[8:]))
+
 	hidden := motifHintBytes(false)
 	require.Zero(t, binary.LittleEndian.Uint32(hidden[8:]))
 }
@@ -111,10 +113,12 @@ func TestWindow_WMGet(t *testing.T) {
 	t.Run("X11WMGetNoWindow", func(t *testing.T) {
 		saveHost(t)
 		hostMu.Lock()
+
 		hostScreenW, hostScreenH, hostScale = 1920, 1080, 1.25
 		hostMu.Unlock()
 
 		var nilWin *Window
+
 		w, h, ok := nilWin.WMGet("screen")
 		require.True(t, ok)
 		require.Equal(t, float64(1920), w)
@@ -123,6 +127,7 @@ func TestWindow_WMGet(t *testing.T) {
 		s, _, ok := nilWin.WMGet("scale")
 		require.True(t, ok)
 		require.Equal(t, 1.25, s)
+
 		_, _, ok = nilWin.WMGet("pointer")
 		require.False(t, ok)
 	})
@@ -135,17 +140,22 @@ func TestWindow_WMGet(t *testing.T) {
 		if os.Getenv("DISPLAY") == "" || !Supported() {
 			t.Fatal("no X11 display")
 		}
+
 		t.Setenv("RASM_UI_SCALE", "1")
+
 		ctx := rasm.NewContext(column.New(column.Opt{}))
 		win, err := NewWindow("wm test", ctx, 64, 64)
 		require.NoError(t, err)
 		require.NotNil(t, win)
+
 		defer win.Free()
 
 		t.Run("pos", func(t *testing.T) {
 			win.WM("pos", 40, 30)
+
 			geo, err := xproto.GetGeometry(win.conn, xproto.Drawable(win.Handle())).Reply()
 			require.NoError(t, err)
+
 			// A running manager may own placement; outside one the move must stick.
 			if geo.X != 40 || geo.Y != 30 {
 				require.True(t, hasWindowManager(win.conn, win.screen.Root),
@@ -155,6 +165,7 @@ func TestWindow_WMGet(t *testing.T) {
 
 		t.Run("size hints", func(t *testing.T) {
 			win.WM("minsize", 120, 90)
+
 			h := getPropertyU32(t, win.conn, xproto.Window(win.Handle()), xproto.AtomWmNormalHints)
 			require.Len(t, h, 18)
 			require.NotZero(t, h[0]&sizeHintPMinSize)
@@ -162,12 +173,14 @@ func TestWindow_WMGet(t *testing.T) {
 			require.Equal(t, uint32(90), h[6])
 
 			win.WM("maxsize", 200, 150)
+
 			h = getPropertyU32(t, win.conn, xproto.Window(win.Handle()), xproto.AtomWmNormalHints)
 			require.NotZero(t, h[0]&sizeHintPMaxSize)
 			require.Equal(t, uint32(200), h[7])
 			require.Equal(t, uint32(150), h[8])
 
 			win.WM("resizable", 0, 1)
+
 			h = getPropertyU32(t, win.conn, xproto.Window(win.Handle()), xproto.AtomWmNormalHints)
 			require.Equal(t, uint32(64), h[5])
 			require.Equal(t, uint32(64), h[7])
@@ -177,21 +190,25 @@ func TestWindow_WMGet(t *testing.T) {
 
 		t.Run("override", func(t *testing.T) {
 			win.WM("override", 1, 0)
+
 			m := getPropertyU32(t, win.conn, xproto.Window(win.Handle()), win.atoms.motifHints)
 			require.Len(t, m, 4)
 			require.Equal(t, uint32(1<<1), m[0])
 			require.Zero(t, m[2])
 			win.WM("override", 0, 0)
+
 			m = getPropertyU32(t, win.conn, xproto.Window(win.Handle()), win.atoms.motifHints)
 			require.Equal(t, uint32(1), m[2])
 		})
 
 		t.Run("alpha", func(t *testing.T) {
 			win.WM("alpha", 0.5, 0)
+
 			o := getPropertyU32(t, win.conn, xproto.Window(win.Handle()), win.atoms.netWmOpacity)
 			require.Len(t, o, 1)
 			require.Equal(t, uint32(0x80000000), o[0])
 			win.WM("alpha", 1, 0)
+
 			reply, err := xproto.GetProperty(win.conn, false, xproto.Window(win.Handle()),
 				win.atoms.netWmOpacity, xproto.AtomAny, 0, 4).Reply()
 			require.NoError(t, err)
@@ -200,6 +217,7 @@ func TestWindow_WMGet(t *testing.T) {
 
 		t.Run("topmost pre-map", func(t *testing.T) {
 			win.WM("topmost", 1, 0)
+
 			states := getPropertyU32(t, win.conn, xproto.Window(win.Handle()), win.atoms.netWmState)
 			require.Contains(t, states, uint32(win.atoms.stateAbove))
 		})
@@ -210,6 +228,7 @@ func TestWindow_WMGet(t *testing.T) {
 			binary.LittleEndian.PutUint32(data[4:], uint32(win.atoms.stateMaxVert))
 			xproto.ChangeProperty(win.conn, xproto.PropModeReplace, xproto.Window(win.Handle()),
 				win.atoms.netWmState, xproto.AtomAtom, 32, 2, data)
+
 			state, _, ok := win.WMGet("state")
 			require.True(t, ok)
 			require.Equal(t, float64(3), state)
@@ -227,8 +246,10 @@ func TestWindow_WMGet(t *testing.T) {
 
 			_, _, ok = win.WMGet("pointer")
 			require.True(t, ok)
+
 			_, _, ok = win.WMGet("pos")
 			require.True(t, ok)
+
 			_, _, ok = win.WMGet("nonsense")
 			require.False(t, ok)
 
@@ -242,14 +263,17 @@ func TestWindow_WMGet(t *testing.T) {
 			if _, ok := findARGBVisual(win.screen); !ok {
 				t.Fatal("no 32-bit ARGB visual")
 			}
+
 			win.Show()
 			waitViewable(t, win)
+
 			before := win.Handle()
 			win.WM("transparent", 1, 0)
 			require.NotEqual(t, before, win.Handle())
 			waitViewable(t, win)
 
 			win.mu.Lock()
+
 			depth := win.depth
 			win.mu.Unlock()
 			require.Equal(t, 32, depth)
@@ -262,6 +286,7 @@ func TestWindow_WMGet(t *testing.T) {
 
 			win.WM("transparent", 0, 0)
 			win.mu.Lock()
+
 			depth = win.depth
 			win.mu.Unlock()
 			require.Equal(t, 24, depth)
@@ -273,16 +298,22 @@ func TestWindow_WMGet(t *testing.T) {
 		if os.Getenv("DISPLAY") == "" || !Supported() {
 			t.Fatal("no X11 display")
 		}
+
 		hostMu.Lock()
+
 		oldW, oldH, oldS := hostScreenW, hostScreenH, hostScale
+
 		hostScreenW, hostScreenH = 0, 0
 		hostDisplayOnce = sync.Once{}
 		hostMu.Unlock()
+
 		defer func() {
 			hostMu.Lock()
+
 			hostScreenW, hostScreenH, hostScale = oldW, oldH, oldS
 			hostMu.Unlock()
 		}()
+
 		w, h, ok := (*Window)(nil).WMGet("screen")
 		require.True(t, ok)
 		require.Greater(t, w, float64(0))

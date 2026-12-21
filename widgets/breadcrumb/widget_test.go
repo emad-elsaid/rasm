@@ -11,14 +11,21 @@ import (
 
 func TestNew(t *testing.T) {
 	path := []string{"Home", "Work", "Reports"}
-	var visits []int
-	var w *Breadcrumb
+
+	var (
+		visits []int
+		w      *Breadcrumb
+	)
+
 	w = New(path, Opt{OnNavigate: func(i int) {
 		visits = append(visits, i)
 		w.SetPath(path[:i+1])
 	}})
+
 	s := coretest.New(w, 480, 90)
+
 	defer s.Close()
+
 	s.Frame()
 
 	current := w.Kids[4]
@@ -32,6 +39,7 @@ func TestNew(t *testing.T) {
 
 	s.Resize(480, 90)
 	s.Frame()
+
 	parent := w.Kids[2]
 	s.Click(parent.X+2, parent.Y+2, 0)
 	s.Frame()

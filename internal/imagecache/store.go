@@ -70,6 +70,7 @@ func (c *Store) SetBudget(bytes int64) {
 // Stats returns the current usage and cumulative decode counters.
 func (c *Store) Stats() Stats {
 	st := c.stats
+
 	st.Budget = c.limit()
 	st.Entries = len(c.entries)
 
@@ -81,9 +82,11 @@ func (c *Store) Lookup(src string, target imbuf.ImageFit) (*imbuf.ImBuf, *Reques
 	if src == "" {
 		return nil, nil
 	}
+
 	if c.entries == nil {
 		c.entries = map[key]*entry{}
 	}
+
 	key := keyOf(src, target)
 	if e, ok := c.entries[key]; ok {
 		e.used = c.gen
@@ -91,10 +94,14 @@ func (c *Store) Lookup(src string, target imbuf.ImageFit) (*imbuf.ImBuf, *Reques
 
 		return e.ib, nil
 	}
+
 	e := &entry{source: src, target: target, used: c.gen}
+
 	c.entries[key] = e
 	c.front(e)
+
 	req := &Request{entry: e, target: target}
+
 	e.req = req
 	c.stats.Pending++
 
@@ -107,7 +114,9 @@ func (c *Store) Complete(req *Request) bool {
 	if c.entries[keyOf(e.source, e.target)] != e || e.req != req {
 		return false
 	}
+
 	c.stats.DecodeTime += req.duration
+
 	c.done = append(c.done, req)
 
 	return true
@@ -116,21 +125,28 @@ func (c *Store) Complete(req *Request) bool {
 // Poll publishes decoded pixels and reports successful headers to the source registry.
 func (c *Store) Poll(record func(string, imbuf.ImageInfo)) int {
 	done := c.done
+
 	c.done = nil
 
 	for _, req := range done {
 		e := req.entry
+
 		e.req = nil
 		c.stats.Pending--
+
 		if req.ib != nil {
 			if e.target.Fit >= imbuf.FitWhole && req.target.Fit < imbuf.FitWhole {
 				c.rekey(e, req.target)
 			}
+
 			e.ib = req.ib
 			e.bytes = int64(req.ib.Size)
+
 			c.stats.Bytes += e.bytes
+
 			e.used = c.gen
 			c.stats.Decoded++
+
 			record(e.source, imbuf.ImageInfo{
 				Format: req.ib.FType, Width: req.ib.SrcX, Height: req.ib.SrcY,
 				Frames: req.ib.Frames, Flags: req.ib.SrcFlags,
@@ -150,15 +166,19 @@ func (c *Store) FrameBegin() {
 	e := c.lruTail
 
 	const entryBytes = int64(unsafe.Sizeof(entry{}) + unsafe.Sizeof(key{}))
+
 	for e != nil && c.stats.Bytes+int64(len(c.entries))*entryBytes > c.limit() {
 		prev := e.prev
 		if c.gen-e.used <= 1 {
 			break // LRU order: everything before it is newer
 		}
+
 		if e.req == nil {
 			c.free(e)
+
 			c.stats.Evicted++
 		}
+
 		e = prev
 	}
 }
@@ -170,6 +190,7 @@ func (c *Store) Clear() {
 		if e.req == nil {
 			c.free(e)
 		}
+
 		e = prev
 	}
 }
@@ -197,22 +218,26 @@ func (c *Store) unlink(e *entry) {
 	} else {
 		c.lruHead = e.next
 	}
+
 	if e.next != nil {
 		e.next.prev = e.prev
 	} else {
 		c.lruTail = e.prev
 	}
+
 	e.prev, e.next = nil, nil
 }
 
 func (c *Store) front(e *entry) {
 	e.prev = nil
 	e.next = c.lruHead
+
 	if c.lruHead != nil {
 		c.lruHead.prev = e
 	} else {
 		c.lruTail = e
 	}
+
 	c.lruHead = e
 }
 
@@ -226,6 +251,7 @@ func (c *Store) touch(e *entry) {
 func (c *Store) free(e *entry) {
 	delete(c.entries, keyOf(e.source, e.target))
 	c.unlink(e)
+
 	c.stats.Bytes -= e.bytes
 }
 
@@ -233,7 +259,9 @@ func (c *Store) rekey(e *entry, target imbuf.ImageFit) {
 	if _, ok := c.entries[keyOf(e.source, target)]; ok {
 		return
 	}
+
 	delete(c.entries, keyOf(e.source, e.target))
+
 	e.target = target
 	c.entries[keyOf(e.source, e.target)] = e
 }
@@ -241,10 +269,12 @@ func (c *Store) rekey(e *entry, target imbuf.ImageFit) {
 // Decode reads the source outside the lock and prepares the result for Complete.
 func (req *Request) Decode(data []byte, decode func(string, imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit)) {
 	start := time.Now()
+
 	if data != nil {
 		req.ib, req.target = decodeBytes(data, req.target)
 	} else {
 		req.ib, req.target = decode(req.entry.source, req.target)
 	}
+
 	req.duration = time.Since(start).Truncate(time.Microsecond)
 }

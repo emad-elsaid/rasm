@@ -30,6 +30,7 @@ func New(title string, value []float64, o Opt) *VectorField {
 	w := &VectorField{fields: make([]*number.Number, len(value)), onChange: o.OnChange}
 	rasm.InitBase(w, &w.StackLayout)
 	w.SetSpacing(max(int(math.RoundToEven(float64(rasm.Unit())*0.1)), 1))
+
 	if title != "" {
 		w.Add(label.New(title, label.Opt{}))
 	}
@@ -41,14 +42,17 @@ func New(title string, value []float64, o Opt) *VectorField {
 		if i < len(axes) {
 			name = string(axes[i])
 		}
+
 		field := number.New(name, v, number.Opt{
 			Opt: o.Opt, Min: o.Min, Max: o.Max, Step: o.Step,
 			Precision: o.Precision, Integer: o.Integer, Default: o.Default,
 			Suffix: o.Suffix,
 		})
+
 		w.fields[i] = field
 		block.Add(field)
 	}
+
 	number.LinkFields(w.fields)
 
 	for _, field := range w.fields {
@@ -56,6 +60,7 @@ func New(title string, value []float64, o Opt) *VectorField {
 			rasm.On(field, rasm.Handlers{Change: func(rasm.Widget) { w.notify() }})
 		}
 	}
+
 	w.Add(block)
 
 	return w

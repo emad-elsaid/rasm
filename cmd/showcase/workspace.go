@@ -35,9 +35,12 @@ func (d *demo) workspacePage() rasm.Widget {
 
 func (d *demo) reviewPage() rasm.Widget {
 	const source = "package main\n\nfunc main() {\n    println(42)\n}"
+
 	preview := codeview.New(source, codeview.Opt{Language: "go", LineNumbers: true, MaxLines: 8})
 	editor := codeeditor.New(source, codeeditor.Opt{Rows: 8, OnChange: preview.SetSource})
+
 	const patch = "--- a/main.go\n+++ b/main.go\n@@ -4 +4 @@\n-    println(41)\n+    println(42)\n"
+
 	diff := diffview.New(patch, diffview.Opt{Mode: diffview.SideBySide, Rows: 4})
 	status := richtext.New([]richtext.Run{
 		{Text: "Review draft  ", Bold: true}, {Text: "Restore original source", Link: "reset"},
@@ -52,6 +55,7 @@ func (d *demo) reviewPage() rasm.Widget {
 			if trigger != '@' {
 				return nil
 			}
+
 			var matches []string
 
 			for _, name := range []string{"design", "graphics", "reviewers"} {
@@ -73,6 +77,7 @@ func (d *demo) reviewPage() rasm.Widget {
 func activityPage() rasm.Widget {
 	logs := logview.New(logview.Opt{Rows: 4})
 	logs.Append("Select a task to inspect its result.")
+
 	tasks := [][2]string{{"Compile", "Passed"}, {"Render", "Passed"}, {"Publish", "Pending"}}
 	results := table.New([]table.Column[[2]string]{
 		{Title: "Task", Text: func(task [2]string) string { return task[0] }},
@@ -96,11 +101,13 @@ func previewPage() rasm.Widget {
 	blue.SetLabel("Blue")
 	amber.SetLabel("Amber")
 	blue.SetValueSilent(1)
+
 	scene := viewport.New(viewport.Opt{Fallback: func(rd *rasm.Renderer, r rasm.Rect, _ error) {
 		tint := [4]uint8{46, 102, 171, 255}
 		if amber.Value != 0 {
 			tint = [4]uint8{188, 115, 32, 255}
 		}
+
 		rd.Fill(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()), tint)
 		rd.TextIn(r, "Software preview", [4]uint8{255, 255, 255, 255}, rasm.AlignCenter, false)
 	}})
@@ -112,8 +119,10 @@ func previewPage() rasm.Widget {
 			scene.Redraw()
 		}})
 	}
+
 	options := fixedRow(blue, amber)
 	options.BaseWidget().SetGeometry(rasm.Geom{Manager: rasm.GeomGrid, Sticky: rasm.AnchorW})
+
 	form := frame.New(options)
 	form.SetText("Background")
 

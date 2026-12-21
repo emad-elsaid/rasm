@@ -22,6 +22,7 @@ import (
 func newBareBrowser(dir string) *filemodel.Browser {
 	list := filelist.New()
 	f := filemodel.Of(list.FileLink())
+
 	f.Dir = dir
 	f.Fname = text.New("", "", text.Opt{})
 	f.BExec = button.New("", button.Opt{})
@@ -60,6 +61,7 @@ func visibleNames(f *filemodel.Browser) []string {
 
 func requireSelection(t *testing.T, f *filemodel.Browser, count, last int) {
 	t.Helper()
+
 	gotCount, gotLast := filemodel.CountSelected(f, false)
 	require.Equal(t, count, gotCount)
 	require.Equal(t, last, gotLast)
@@ -120,12 +122,14 @@ func TestReadDir(t *testing.T) {
 	require.NoError(t, os.Mkdir(filepath.Join(dir, "d"), 0o755))
 	require.NoError(t, os.Symlink(filepath.Join(dir, "d"), filepath.Join(dir, "lnk")))
 	require.NoError(t, os.Symlink(filepath.Join(dir, "nope"), filepath.Join(dir, "dead")))
+
 	f := newBareBrowser(dir)
 
 	byName := map[string]filemodel.FBEntry{}
 	for _, e := range f.All {
 		byName[e.Name] = e
 	}
+
 	require.Equal(t, filemodel.FBKindDir, byName["lnk"].Kind)
 	require.True(t, byName["lnk"].Link)
 	require.Equal(t, filemodel.FBKindFile, byName["dead"].Kind)
@@ -153,6 +157,7 @@ func TestFilterSort(t *testing.T) {
 			filemodel.FilterSort(f)
 			require.Equal(t, []string{"..", "Zdir", ".hidden", "a2.txt", "a10.txt", "b.txt"},
 				visibleNames(f))
+
 			f.BHidden = nil
 			filemodel.FilterSort(f)
 		})
@@ -161,6 +166,7 @@ func TestFilterSort(t *testing.T) {
 			f.Sort = filemodel.FBSortTime
 			filemodel.FilterSort(f)
 			require.Equal(t, []string{"..", "Zdir", "a10.txt", "a2.txt", "b.txt"}, visibleNames(f))
+
 			f.Sort = filemodel.FBSortAlpha
 		})
 
@@ -168,6 +174,7 @@ func TestFilterSort(t *testing.T) {
 			f.Sort = filemodel.FBSortSize
 			filemodel.FilterSort(f)
 			require.Equal(t, []string{"..", "Zdir", "a10.txt", "a2.txt", "b.txt"}, visibleNames(f))
+
 			f.Sort = filemodel.FBSortAlpha
 		})
 
@@ -175,6 +182,7 @@ func TestFilterSort(t *testing.T) {
 			f.Invert = true
 			filemodel.FilterSort(f)
 			require.Equal(t, []string{"..", "Zdir", "b.txt", "a10.txt", "a2.txt"}, visibleNames(f))
+
 			f.Invert = false
 			filemodel.FilterSort(f)
 		})
@@ -183,6 +191,7 @@ func TestFilterSort(t *testing.T) {
 			f.Search = "a"
 			filemodel.FilterSort(f)
 			require.Equal(t, []string{"..", "a2.txt", "a10.txt"}, visibleNames(f))
+
 			f.Search = ""
 			filemodel.FilterSort(f)
 		})
@@ -191,6 +200,7 @@ func TestFilterSort(t *testing.T) {
 			f.Mode = filemodel.FBModeDirectory
 			filemodel.FilterSort(f)
 			require.Equal(t, []string{"..", "Zdir"}, visibleNames(f))
+
 			f.Mode = filemodel.FBModeOpen
 			filemodel.FilterSort(f)
 		})
@@ -201,7 +211,9 @@ func TestFilterSort(t *testing.T) {
 			writeFile(t, filepath.Join(d, "alpha"), 1, sec.Add(300*time.Millisecond))
 			writeFile(t, filepath.Join(d, "beta"), 1, sec.Add(100*time.Millisecond))
 			writeFile(t, filepath.Join(d, "gamma"), 1, sec.Add(200*time.Millisecond))
+
 			g := newBareBrowser(d)
+
 			g.Sort = filemodel.FBSortTime
 			filemodel.FilterSort(g)
 			// Modification times have whole-second precision; names break ties.
@@ -215,8 +227,10 @@ func TestFilterSort(t *testing.T) {
 			for _, n := range []string{"a", "b", "c"} {
 				writeFile(t, filepath.Join(dir, n), 1, time.Now())
 			}
+
 			_, f := newTestBrowser(t, dir)
 			filemodel.ClickSelect(f, visIndex(f, "a"), 0)
+
 			f.Invert = true
 			filemodel.FilterSort(f)
 			require.Equal(t, "a", filemodel.VisEntry(f, f.Active).Name)
@@ -306,7 +320,9 @@ func TestGlobMatch(t *testing.T) {
 		writeFile(t, filepath.Join(dir, "a.txt"), 1, time.Now())
 		writeFile(t, filepath.Join(dir, "b.py"), 1, time.Now())
 		writeFile(t, filepath.Join(dir, "c.bin"), 1, time.Now())
+
 		f := newBareBrowser(dir)
+
 		f.FilterDD = dropdown.New("", nil, "", dropdown.Opt{})
 		filemodel.FiltersSet(f, []string{"Scripts\t.py", "Text\t.txt .md"})
 		require.Equal(t, []string{"Scripts", "Text"}, f.FilterDD.Items)
@@ -326,7 +342,9 @@ func TestClickSelect(t *testing.T) {
 	for _, name := range []string{"a", "b", "c", "d"} {
 		writeFile(t, filepath.Join(dir, name), 1, time.Now())
 	}
+
 	f := newBareBrowser(dir)
+
 	f.Multiple = true
 	// index 0 is "..", then a, b, c, d
 	require.Equal(t, []string{"..", "a", "b", "c", "d"}, visibleNames(f))
@@ -397,8 +415,11 @@ func TestClickSelect(t *testing.T) {
 		for _, name := range []string{"b1", "b2", "b3", "c"} {
 			writeFile(t, filepath.Join(sdir, name), 1, time.Now())
 		}
+
 		g := newBareBrowser(sdir)
+
 		g.Multiple = true
+
 		last := visIndex(g, "c")
 		filemodel.ClickSelect(g, last, 0) // the anchor points at the last entry
 		require.Equal(t, last, g.Anchor)

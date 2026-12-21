@@ -27,6 +27,7 @@ func TestNew(t *testing.T) {
 
 		require.Equal(t, "graphnode", a.Type())
 		require.Equal(t, "Value", a.Label)
+
 		posX, _ := a.Pos()
 		require.Equal(t, -200.0, posX)
 		require.Equal(t, []string{"o|Value|float"}, a.Items)
@@ -48,8 +49,11 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("GraphNodeChange", func(t *testing.T) {
-		var what string
-		var value any
+		var (
+			what  string
+			value any
+		)
+
 		v := 0.5
 		b := New("Math", Opt{
 			Inputs: []Socket{{Name: "Value", Type: "float", Value: &v}},

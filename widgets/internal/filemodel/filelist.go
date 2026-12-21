@@ -78,10 +78,12 @@ func FileIcon(name string) *icons.Icon {
 	if dot < 0 {
 		return icons.FileBlank
 	}
+
 	suffix := name[dot:]
 	if asciiIEq(suffix, ".blend") {
 		return icons.FileBlend
 	}
+
 	if len(suffix) >= 7 && suffix[:6] == ".blend" && suffix[6] >= '0' && suffix[6] <= '9' {
 		return icons.FileBackup // Numbered backups start with .blend1.
 	}
@@ -107,9 +109,11 @@ func fbSameDay(a, b time.Time) bool {
 func fbFormatDatetime(f *Browser, t time.Time) string {
 	lt := t.In(time.Local)
 	hm := lt.Format("15:04")
+
 	if fbSameDay(lt, f.Today) {
 		return "Today " + hm
 	}
+
 	if fbSameDay(lt, f.Yesterday) {
 		return "Yesterday " + hm
 	}
@@ -126,9 +130,11 @@ func fbEntryAdd(f *Browser, name string) *FBEntry {
 // EntryDetails caches the icon and detail columns on first draw.
 func EntryDetails(f *Browser, e *FBEntry) {
 	kindIcons := [...]*icons.Icon{nil, icons.FileFolder, icons.FileParent}
+
 	if e.HasDetails {
 		return
 	}
+
 	var icon *icons.Icon
 
 	switch {
@@ -139,13 +145,16 @@ func EntryDetails(f *Browser, e *FBEntry) {
 	default:
 		icon = kindIcons[e.Kind]
 	}
+
 	e.Icon = icon
 	if e.Kind != FBKindParent {
 		e.Date = fbFormatDatetime(f, e.Mtime)
 	}
+
 	if e.Kind == FBKindFile {
 		e.SizeStr = core.StrFormatByteUnit(e.Size, true)
 	}
+
 	e.HasDetails = true
 }
 
@@ -159,13 +168,18 @@ func EntriesFree(f *Browser) {
 // ReadDir loads entries from the current directory.
 func ReadDir(f *Browser) {
 	EntriesFree(f)
+
 	f.Err = ""
+
 	now := time.Now()
+
 	f.Today = now
 	f.Yesterday = now.Add(-24 * time.Hour)
+
 	if !fbOSPathIsRoot(f.Dir) {
 		fbEntryAdd(f, "..").Kind = FBKindParent
 	}
+
 	if !fbOSReadDir(f) {
 		f.Err = "Cannot open directory"
 	}
@@ -203,7 +217,9 @@ func CountSelected(f *Browser, filesOnly bool) (count, last int) {
 		if !e.Sel || e.Kind == FBKindParent || (filesOnly && e.Kind != FBKindFile) {
 			continue
 		}
+
 		count++
+
 		last = i
 	}
 
@@ -222,6 +238,7 @@ func fbCmpEntries(f *Browser, ia, ib int) int {
 	if a.Kind != b.Kind { // "..", then folders, then files
 		return cmp.Compare(b.Kind, a.Kind)
 	}
+
 	var r int
 
 	switch {
@@ -232,6 +249,7 @@ func fbCmpEntries(f *Browser, ia, ib int) int {
 	default:
 		r = core.StrcasecmpNatural(a.Name, b.Name)
 	}
+
 	if f.Invert {
 		return -r
 	}
@@ -259,6 +277,7 @@ func fbSpecialMatch(p string, c int) int {
 	if len(p) == 0 {
 		return 2
 	}
+
 	if p[0] == '\\' {
 		if len(p) > 1 {
 			m := 0
@@ -271,11 +290,14 @@ func fbSpecialMatch(p string, c int) int {
 
 		return 2
 	}
+
 	negate := len(p) > 1 && (p[1] == '!' || p[1] == '^')
 	q := 1
+
 	if negate {
 		q = 2
 	}
+
 	first := q
 	m := false
 
@@ -283,12 +305,15 @@ func fbSpecialMatch(p string, c int) int {
 		if p[q] == '\\' && q+1 < len(p) {
 			q++
 		}
+
 		hi := fbRangeEnd(p, q)
 		if fbFold(p[q]) <= c && c <= fbFold(p[hi]) {
 			m = true
 		}
+
 		q = hi + 1
 	}
+
 	if q < len(p) && p[q] == ']' {
 		rc := 0
 		if m != negate {
@@ -297,6 +322,7 @@ func fbSpecialMatch(p string, c int) int {
 
 		return (q+1)*2 + rc
 	}
+
 	if c == int('[') {
 		return 3
 	}
@@ -315,6 +341,7 @@ func GlobMatch(p, s string) bool {
 		if pi < len(p) {
 			cp = fbFold(p[pi])
 		}
+
 		k, special := 0, false
 		if !plain && pi < len(p) && (p[pi] == '[' || p[pi] == '\\') {
 			k = fbSpecialMatch(p[pi:], cs)
@@ -325,9 +352,11 @@ func GlobMatch(p, s string) bool {
 		case pi < len(p) && p[pi] == '*':
 			star = pi
 			pi++
+
 			retry = si
 		case pi < len(p) && (p[pi] == '?' || cp == cs) && (plain || (p[pi] != '[' && p[pi] != '\\')):
 			pi++
+
 			si++
 		case special:
 			pi += k >> 1
@@ -335,6 +364,7 @@ func GlobMatch(p, s string) bool {
 		case star >= 0:
 			pi = star + 1
 			retry++
+
 			si = retry
 		default:
 			return false
@@ -353,6 +383,7 @@ func fbMatchesFilter(f *Browser, e *FBEntry) bool {
 	if e.Kind != FBKindFile || len(f.Filters) == 0 || fi < 0 || fi >= len(f.Filters) {
 		return true
 	}
+
 	flt := &f.Filters[fi]
 
 	matched := len(flt.Pats) == 0
@@ -413,18 +444,23 @@ func fbFilterSortKeep(f *Browser, active, anchor string) {
 	if f.Search != "" {
 		pat = SearchPattern(f.Search)
 	}
+
 	f.vis = make([]int, 0, len(f.All))
 
 	f.Nvis = 0
 	for i := range f.All {
 		shown := fbEntryVisible(f, &f.All[i], pat)
+
 		f.All[i].Sel = f.All[i].Sel && shown
+
 		if shown {
 			f.vis = append(f.vis, i)
 		}
 	}
+
 	f.Nvis = len(f.vis)
 	fbSortVisible(f)
+
 	f.Active = fbRowOf(f, active)
 	f.Anchor = fbRowOf(f, anchor)
 	rasm.Invalidate(f.List)
@@ -437,21 +473,27 @@ func ParseFilter(s string) FBFilter {
 		label = before
 		rest = after
 	}
+
 	flt := FBFilter{Label: label}
 
 	for rest != "" {
 		rest = strings.TrimLeft(rest, " ;,")
+
 		n := strings.IndexAny(rest, " ;,")
+
 		if n < 0 {
 			n = len(rest)
 		}
+
 		if n > 0 {
 			pat := rest[:n]
 			if pat[0] == '.' {
 				pat = "*" + pat
 			}
+
 			flt.Pats = append(flt.Pats, pat)
 		}
+
 		rest = rest[n:]
 	}
 
@@ -466,6 +508,7 @@ func FiltersFree(f *Browser) {
 // FiltersSet replaces the browser's filters with parsed filter strings.
 func FiltersSet(f *Browser, v []string) {
 	FiltersFree(f)
+
 	f.Filters = make([]FBFilter, len(v))
 
 	labels := make([]string, len(v))
@@ -473,8 +516,10 @@ func FiltersSet(f *Browser, v []string) {
 		f.Filters[i] = ParseFilter(s)
 		labels[i] = f.Filters[i].Label
 	}
+
 	if f.FilterDD != nil {
 		f.FilterDD.SetItems(labels)
+
 		f.FilterDD.Value = 0
 	}
 }
@@ -483,20 +528,25 @@ func FiltersSet(f *Browser, v []string) {
 func fbSyncFilename(f *Browser) {
 	e := VisEntry(f, f.Active)
 	selectedFile := e != nil && e.Sel && e.Kind == FBKindFile
+
 	if f.Fname != nil && selectedFile && f.Mode != FBModeDirectory {
 		f.Fname.Text = e.Name
 		rasm.Invalidate(f.Fname)
 	}
+
 	UpdateExec(f)
 }
 
 // ClickSelect selects a row, toggles it with Ctrl or extends from the anchor with Shift.
 func ClickSelect(f *Browser, i, mods int) {
 	f.Confirm = ""
+
 	e := VisEntry(f, i)
+
 	if e == nil {
 		return
 	}
+
 	multi := f.Multiple && e.Kind != FBKindParent
 
 	switch {
@@ -511,9 +561,11 @@ func ClickSelect(f *Browser, i, mods int) {
 		f.Anchor = i
 	default:
 		SelectNone(f)
+
 		e.Sel = true
 		f.Anchor = i
 	}
+
 	f.Active = i
 	fbSyncFilename(f)
 	rasm.Invalidate(f.List)
@@ -524,15 +576,20 @@ func Walk(f *Browser, to, mods int) {
 	if f.Nvis == 0 {
 		return
 	}
+
 	to = rasm.ClampI(to, 0, f.Nvis-1)
+
 	extend := f.Multiple && mods&rasm.Shift != 0
+
 	if extend && f.Anchor < 0 {
 		f.Anchor = max(f.Active, 0)
 	}
+
 	m := 0
 	if extend {
 		m = rasm.Shift
 	}
+
 	ClickSelect(f, to, m) // Shift keeps the anchor
 	f.reveal(to)
 }
@@ -542,6 +599,7 @@ func fbRenameBegin(f *Browser, i int) {
 	if e == nil || e.Kind == FBKindParent || f.List == nil {
 		return
 	}
+
 	f.List.BeginRename(i, e.Name)
 }
 
@@ -563,6 +621,7 @@ func fbSelectRange(f *Browser, i int) {
 		if v == nil {
 			continue
 		}
+
 		v.Sel = v.Sel || v.Kind != FBKindParent
 	}
 }

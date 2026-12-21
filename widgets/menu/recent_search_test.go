@@ -16,10 +16,13 @@ import (
 func TestAddRecentSearch(t *testing.T) {
 	RecentSearchesEnable(true)
 	defer RecentSearchesEnable(true)
+
 	RecentSearchesClear()
+
 	defer RecentSearchesClear()
 
 	AddRecentSearch("Add Cube")
+
 	s := core.NewStringSearch[int](RecentSearchesCache(), core.HeuristicFirstGroup)
 	s.Add("Add Cube", 0, 0)
 	s.Add("Add Cylinder", 1, 0)
@@ -28,9 +31,11 @@ func TestAddRecentSearch(t *testing.T) {
 
 	// Build the search after recording choices so results include their timestamps.
 	AddRecentSearch("Add Cylinder")
+
 	s = core.NewStringSearch[int](RecentSearchesCache(), core.HeuristicFirstGroup)
 	s.Add("Add Cube", 0, 0)
 	s.Add("Add Cylinder", 1, 0)
+
 	results := s.Query("")
 	require.Equal(t, 1, results[0])
 	require.Equal(t, 0, results[1])
@@ -40,11 +45,14 @@ func TestRecentSearchesSave(t *testing.T) {
 	t.Run("RecentSearchesSaveLoad", func(t *testing.T) {
 		RecentSearchesEnable(true)
 		defer RecentSearchesEnable(true)
+
 		RecentSearchesClear()
+
 		defer RecentSearchesClear()
 
 		AddRecentSearch("first")
 		AddRecentSearch("second")
+
 		path := filepath.Join(t.TempDir(), "recent-searches.txt")
 		require.NoError(t, RecentSearchesSave(path))
 
@@ -56,6 +64,7 @@ func TestRecentSearchesSave(t *testing.T) {
 		require.NoError(t, RecentSearchesLoad(path))
 		require.Equal(t, 0, RecentSearchesCache().LogicalTimeByStr["first"])
 		require.Equal(t, 1, RecentSearchesCache().LogicalTimeByStr["second"])
+
 		// The trailing newline adds no entry, so the next add gets time 2.
 		_, ok := RecentSearchesCache().LogicalTimeByStr[""]
 		require.False(t, ok)
@@ -64,6 +73,7 @@ func TestRecentSearchesSave(t *testing.T) {
 
 		// save -> load -> save is byte-identical
 		require.NoError(t, RecentSearchesSave(path))
+
 		data2, err := os.ReadFile(path)
 		require.NoError(t, err)
 		require.Equal(t, "first\nsecond\nthird\n", string(data2))
@@ -73,6 +83,7 @@ func TestRecentSearchesSave(t *testing.T) {
 		RecentSearchesEnable(true)
 		RecentSearchesClear()
 		t.Cleanup(RecentSearchesClear)
+
 		dir := filepath.Join(t.TempDir(), "recent")
 		require.NoError(t, os.Mkdir(dir, 0o755))
 		require.Error(t, RecentSearchesLoad(dir))
@@ -84,6 +95,7 @@ func TestRecentSearchesSave(t *testing.T) {
 		RecentSearchesEnable(true)
 		RecentSearchesClear()
 		t.Cleanup(RecentSearchesClear)
+
 		path := filepath.Join(t.TempDir(), "recent")
 		require.NoError(t, os.WriteFile(path, []byte("keep\n"), 0o600))
 		require.NoError(t, RecentSearchesLoad(filepath.Join(t.TempDir(), "missing")))
@@ -95,7 +107,9 @@ func TestRecentSearchesSave(t *testing.T) {
 func TestRecentSearchesClear(t *testing.T) {
 	t.Run("RecentSearchesClearInPlace", func(t *testing.T) {
 		RecentSearchesClear()
+
 		c := RecentSearchesCache()
+
 		AddRecentSearch("x")
 		require.Contains(t, c.LogicalTimeByStr, "x")
 		RecentSearchesClear()
@@ -113,6 +127,7 @@ func TestRecentSearchesClear(t *testing.T) {
 		for i, str := range []string{"cube a", "cube b", "cube c", "cube d"} {
 			s.Add(str, i, 0)
 		}
+
 		require.Equal(t, []int{1, 2, 0, 3}, s.Query("c"))
 	})
 
@@ -120,7 +135,9 @@ func TestRecentSearchesClear(t *testing.T) {
 		RecentSearchesEnable(true)
 		RecentSearchesClear()
 		t.Cleanup(RecentSearchesClear)
+
 		path := filepath.Join(t.TempDir(), "recent")
+
 		AddRecentSearch("a")
 		require.NoError(t, RecentSearchesSave(path))
 		require.FileExists(t, path)
@@ -153,6 +170,7 @@ func TestRecentSearchesLoad(t *testing.T) {
 	t.Run("RecentSearchesLoadOversized", func(t *testing.T) {
 		RecentSearchesClear()
 		t.Cleanup(RecentSearchesClear)
+
 		load := func(t *testing.T, content string) map[string]int {
 			path := filepath.Join(t.TempDir(), "recent")
 			require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
@@ -175,6 +193,7 @@ func TestRecentSearchesLoad(t *testing.T) {
 			for k := range got {
 				require.NotContains(t, k, "gone")
 			}
+
 			require.Contains(t, got, "keep")
 		})
 		t.Run("single oversized line", func(t *testing.T) {
@@ -188,6 +207,7 @@ func TestRecentSearchesLoad(t *testing.T) {
 
 func numberedLines(n int) string {
 	var b strings.Builder
+
 	for i := range n {
 		b.WriteString(strconv.Itoa(i) + "\n")
 	}

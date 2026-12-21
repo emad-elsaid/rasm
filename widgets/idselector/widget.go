@@ -30,6 +30,7 @@ type IDSelector struct {
 // New combines browsing, renaming, fake-user, duplicate and unlink controls.
 func New(items []string, value string, o Opt) *IDSelector {
 	items = append([]string(nil), items...)
+
 	icon := o.Icon
 
 	marks := make([]*icons.Icon, len(items))
@@ -58,6 +59,7 @@ func New(items []string, value string, o Opt) *IDSelector {
 		browse: browse, name: name, fake: fake,
 		icon: icon, onNew: o.OnNew, onUnlink: o.OnUnlink,
 	}
+
 	o.Align = true
 	rasm.InitStack(root, o.StackOpt, []rasm.Widget{browse, name, fake, dup, unlink})
 
@@ -128,10 +130,12 @@ func Duplicate(n *IDSelector) {
 	if n == nil {
 		return
 	}
+
 	base := Value(n)
 	if base == "" {
 		base = "Data"
 	}
+
 	items := Items(n)
 
 	name := ""
@@ -141,8 +145,10 @@ func Duplicate(n *IDSelector) {
 			break
 		}
 	}
+
 	setIDItems(n, append(items, name))
 	SetIDSelectorValue(n, name)
+
 	if n.onNew != nil {
 		n.onNew(name)
 	}
@@ -153,9 +159,11 @@ func Unlink(n *IDSelector) {
 	if n == nil {
 		return
 	}
+
 	if t := n.name; t != nil {
 		t.SetTextValue("")
 	}
+
 	if n.onUnlink != nil {
 		n.onUnlink()
 	}
@@ -166,6 +174,7 @@ func idBrowseValue(b *dropdown.Dropdown) string {
 	if b == nil {
 		return ""
 	}
+
 	i := int(b.Value)
 	if i >= 0 && i < len(b.Items) {
 		return b.Items[i]
@@ -184,6 +193,7 @@ func setIDItems(n *IDSelector, items []string) {
 	for i := range marks {
 		marks[i] = n.icon
 	}
+
 	n.browse.SetItems(items)
 	n.browse.SetIcons(marks)
 }
@@ -193,14 +203,17 @@ func updateIDSelection(n *IDSelector, name string, notify bool) {
 	if n == nil {
 		return
 	}
+
 	if t := n.name; t != nil {
 		t.SetTextValue(name)
 	}
+
 	if b := n.browse; b != nil {
 		if i := slices.Index(b.Items, name); i >= 0 {
 			b.SetValueInitial(float64(i))
 		}
 	}
+
 	if notify {
 		if h := rasm.Callbacks(n); h.Change != nil {
 			h.Change(n)
@@ -213,11 +226,13 @@ func idSelectorRenamed(n *IDSelector, name string) {
 	items := Items(n)
 	old := idBrowseValue(n.browse)
 	oldIndex := slices.Index(items, old)
+
 	if oldIndex >= 0 && name != "" && slices.Index(items, name) < 0 {
 		items[oldIndex] = name
 		setIDItems(n, items)
 		updateIDSelection(n, name, false)
 	}
+
 	if h := rasm.Callbacks(n); h.Change != nil {
 		h.Change(n)
 	}

@@ -42,19 +42,24 @@ func (icon *Icon) draw(d *rasterx.Dasher, target rasterx.Matrix2D) {
 
 	for _, l := range icon.layers {
 		path = decodePath(path[:0], []byte(l.data))
+
 		m := target.Mult(l.matrix)
+
 		if l.fill.A != 0 || l.gradient != nil {
 			d.Clear()
 			d.SetWinding(l.winding)
 			path.AddTo(&rasterx.MatrixAdder{M: m, Adder: &d.Filler})
+
 			if l.gradient != nil {
 				d.SetColor(l.gradient())
 			} else {
 				d.SetColor(l.fill)
 			}
+
 			d.Draw()
 			d.SetWinding(true)
 		}
+
 		if l.stroke != nil {
 			l.stroke.draw(d, path, m)
 		}
@@ -66,6 +71,7 @@ func decodePath(path rasterx.Path, data []byte) rasterx.Path {
 
 	for len(data) != 0 {
 		cmd := data[0]
+
 		path = append(path, fixed.Int26_6(cmd))
 		data = data[1:]
 
@@ -75,8 +81,11 @@ func decodePath(path rasterx.Path, data []byte) rasterx.Path {
 			if n <= 0 {
 				panic("icons: invalid generated path")
 			}
+
 			data = data[n:]
+
 			last[i%2] += fixed.Int26_6(delta)
+
 			path = append(path, last[i%2])
 		}
 	}
@@ -87,17 +96,22 @@ func decodePath(path rasterx.Path, data []byte) rasterx.Path {
 func (s *stroke) draw(d *rasterx.Dasher, path rasterx.Path, m rasterx.Matrix2D) {
 	d.Clear()
 	d.SetStroke(s.width, s.limit, rasterx.RoundCap, rasterx.RoundCap, nil, s.join, nil, 0)
+
 	x, y := m.A*m.A+m.B*m.B, m.C*m.C+m.D*m.D
 	eps := 1e-9 * max(x, y)
+
 	if math.Abs(x-y) > eps || math.Abs(m.A*m.C+m.B*m.D) > eps {
 		// Nonuniform scales transform the outline, not the centerline.
 		scanner := d.Scanner
+
 		d.Scanner = outlineScanner{scanner, m}
 		path.AddTo(d)
+
 		d.Scanner = scanner
 	} else {
 		path.AddTo(&rasterx.MatrixAdder{M: m, Adder: d})
 	}
+
 	d.SetColor(s.ink)
 	d.Draw()
 }

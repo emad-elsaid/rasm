@@ -13,16 +13,24 @@ func TestNew(t *testing.T) {
 	for _, action := range []string{"cancel scrub", "confirm first value", "leave blank", "commit then cancel"} {
 		t.Run(action, func(t *testing.T) {
 			fields := []Field{{Name: "Width", Values: []float64{4, 8}}, {Name: "Height", Values: []float64{1, 2}}}
+
 			var changes [][2]float64
+
 			w := New(fields, Opt{OnChange: func(i int) {
 				require.Equal(t, fields[0].Values, fields[1].Values)
+
 				changes = append(changes, [2]float64(fields[i].Values))
 			}})
 			s := coretest.New(w, 400, 180)
+
 			defer s.Close()
+
 			require.True(t, w.Link(0, 1))
+
 			changes = nil
+
 			s.Frame()
+
 			n := w.rows[0].editor
 			x, y := n.X+n.W/2, n.Y+n.H/2
 
@@ -33,7 +41,9 @@ func TestNew(t *testing.T) {
 				s.Motion(x+60, y, 0)
 				require.False(t, fields[0].Mixed())
 				require.NotEqual(t, 4.0, fields[0].Values[0])
+
 				before := len(changes)
+
 				s.Cancel(0)
 
 				require.Equal(t, []float64{4, 8}, fields[0].Values)
@@ -43,6 +53,7 @@ func TestNew(t *testing.T) {
 				s.Press(x, y, 0)
 				s.Motion(x+40, y, 0)
 				s.Release(x+40, y, 0)
+
 				committed := fields[0].Values[0]
 				require.NotEqual(t, 4.0, committed)
 				s.Press(x, y, 0)
@@ -64,6 +75,7 @@ func TestNew(t *testing.T) {
 				require.Empty(t, w.rows[1].editor.Label)
 				require.Equal(t, [][2]float64{{4, 4}}, changes)
 			}
+
 			require.Equal(t, fields[0].Values, fields[1].Values)
 		})
 	}
@@ -73,15 +85,21 @@ func TestPropertyInspector_Refresh(t *testing.T) {
 	fields := []Field{{Values: []float64{1}}, {Values: []float64{2}}, {Values: []float64{3}}}
 	w := New(fields, Opt{})
 	s := coretest.New(w, 400, 180)
+
 	defer s.Close()
+
 	require.True(t, w.Link(1, 0))
 	require.True(t, w.Link(2, 1))
 	require.False(t, w.Link(0, 2))
+
 	fields[2].Values[0] = 9
+
 	w.Refresh()
 	s.Frame()
 	require.Equal(t, 9.0, fields[0].Values[0])
+
 	fields[1].Values = nil
+
 	w.Refresh()
 
 	require.Equal(t, -1, w.Source(0))
@@ -96,20 +114,28 @@ func TestPropertyInspector_Release(t *testing.T) {
 		if cancel {
 			name = "cancel"
 		}
+
 		t.Run(name, func(t *testing.T) {
 			fields := []Field{{Name: "Width", Values: []float64{1, 2}}, {Name: "Height", Values: []float64{3, 3}}}
+
 			var changes []int
+
 			w := New(fields, Opt{OnChange: func(i int) { changes = append(changes, i) }})
 			s := coretest.New(w, 400, 180)
+
 			defer s.Close()
+
 			s.Frame()
+
 			a, b := w.rows[0], w.rows[1]
 			require.Equal(t, "Mixed", a.editor.Label)
+
 			x, y := b.editor.X+10, b.editor.Y+b.editor.H/2
 			s.Press(a.name.X+5, a.name.Y+a.name.H/2, 0)
 			s.Motion(x, y, 0)
 			s.Frame()
 			require.Empty(t, changes)
+
 			if cancel {
 				s.Cancel(0)
 				require.Equal(t, -1, w.Source(1))
@@ -117,6 +143,7 @@ func TestPropertyInspector_Release(t *testing.T) {
 
 				return
 			}
+
 			s.Release(x, y, 0)
 			s.Frame()
 			require.Equal(t, 0, w.Source(1))

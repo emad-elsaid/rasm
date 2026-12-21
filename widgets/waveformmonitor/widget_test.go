@@ -42,16 +42,20 @@ func TestWaveformMonitor_SetImage(t *testing.T) {
 			rd := rasm.NewRenderer()
 			u := rd.Unit()
 			width := 257
+
 			if tc.parade {
 				width *= 3
 			}
+
 			width += 2 * u
+
 			height := 257 + 2*(u/2)
 			r := gpu.NewRaster(width, height)
 			rd.BeginFrame(r, width, height)
 			rd.ClipReset(width, height)
 			rasm.Arrange(w, 0, 0, width, height, rd)
 			w.Draw(rd)
+
 			grid := slices.Clone(r.Pixels())
 
 			frame := image.NewNRGBA(image.Rect(4, 3, 6, 5))
@@ -64,6 +68,7 @@ func TestWaveformMonitor_SetImage(t *testing.T) {
 				i := (p[1]+u/2)*width + 2*u + p[0]
 				require.NotEqual(t, grid[i], r.Pixels()[i], "%v", p)
 			}
+
 			w.SetImage(nil)
 			w.Draw(rd)
 			require.True(t, slices.Equal(grid, r.Pixels()))

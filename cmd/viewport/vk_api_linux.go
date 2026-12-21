@@ -86,6 +86,7 @@ func (a *vkAPI) load(d *vulkan.Device) error {
 		if addr == 0 {
 			return fmt.Errorf("vulkan: missing %s", name)
 		}
+
 		purego.RegisterFunc(fn, addr)
 	}
 

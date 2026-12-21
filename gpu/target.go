@@ -55,12 +55,15 @@ func (r *Raster) DrawTarget(x, y, w, h float32, t Target, alpha float32) error {
 	if r.Device() == nil {
 		return ErrNoDevice
 	}
+
 	if w <= 0 || h <= 0 || !(alpha > 0) {
 		return nil
 	}
+
 	if _, _, _, _, ok := r.clipBox(x, y, x+w, y+h); !ok || !r.emitClip() {
 		return nil
 	}
+
 	s := sinkFunc(r.sink)
 	if s == nil || s.DrawTargetFunc == nil {
 		return ErrNoDevice

@@ -14,6 +14,7 @@ func main() {
 
 		return
 	}
+
 	// #region editor-curve
 	curve := curvemapping.New([]curvemapping.CurvePoint{
 		{X: 0, Y: 0},

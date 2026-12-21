@@ -16,6 +16,7 @@ func main() {
 
 		return
 	}
+
 	// #region tabs
 	root := tabs.New([]tabs.Tab{
 		{

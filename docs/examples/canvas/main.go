@@ -15,6 +15,7 @@ func main() {
 
 		return
 	}
+
 	// #region canvas
 	drawing := canvas.New(canvas.Opt{})
 	drawing.SetHeight(8)
@@ -29,6 +30,7 @@ func main() {
 		Fill:   [4]float32{1, 1, 1, 1},
 		Anchor: rasm.AnchorN | rasm.AnchorW,
 	})
+
 	root := drawing
 	// #endregion canvas
 	example.Show("canvas", 520, 180, root)
@@ -49,6 +51,7 @@ func alternate() {
 		Fill:   [4]float32{1, 0.92, 0.65, 1},
 		Anchor: rasm.AnchorN | rasm.AnchorW,
 	})
+
 	root := drawing
 	// #endregion canvas-alternate
 	example.Show("canvas", 520, 180, root)

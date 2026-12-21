@@ -35,6 +35,7 @@ func gauss(x, mu, sigma float64) float32 {
 func editors(timeout time.Duration, dump string) {
 	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
+
 	rasm.SetAnimations(false)
 
 	ramp, curve, normal, hist := addEditors(root)
@@ -42,18 +43,22 @@ func editors(timeout time.Duration, dump string) {
 	if !host.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
+
 	win, err := host.NewWindow("Rasm color editors demo", ctx, 720, 620)
 	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}
 	defer win.Free()
+
 	win.SetCallbacks(rasm.WindowCallbacks{OnClose: func(any, rasm.HostWindow) bool { return true }})
 	win.Show()
+
 	if err := win.RenderNow(); err != nil {
 		log.Print(err)
 	}
 
 	checkEditors(win, ramp, curve, normal, hist, dump)
+
 	if err := win.RenderNow(); err != nil {
 		log.Print(err)
 	}
@@ -61,6 +66,7 @@ func editors(timeout time.Duration, dump string) {
 	if err := win.RunFor(timeout); err != nil {
 		log.Print(err)
 	}
+
 	fmt.Printf("live frames=%d\n", win.Frames())
 }
 
@@ -71,6 +77,7 @@ func addEditors(
 
 	row := roww.New(roww.Opt{})
 	ramp := rampw.New()
+
 	ramp.Weight = 2
 	rampw.Set(ramp, []float32{0, 0.4, 1}, [][4]float32{
 		{0, 0, 0, 1}, {0.9, 0.35, 0.1, 1}, {1, 1, 1, 1},
@@ -78,6 +85,7 @@ func addEditors(
 	rampw.SetInterpolation(ramp, 1) // ease
 
 	curve := curvew.New()
+
 	curve.Weight = 2
 	curvew.Set(curve, 0, [][2]float32{{0.02, 0.05}, {0.35, 0.15}, {0.65, 0.85}, {0.98, 0.95}}, 4)
 
@@ -87,18 +95,24 @@ func addEditors(
 
 	row2 := roww.New(roww.Opt{})
 	normal := normalw.New("", [3]float64{}, normalw.Opt{})
+
 	normal.Weight = 1
+
 	hist := histogram.New(nil, histogram.Opt{})
+
 	hist.Weight = 2
+
 	const nb = 48
 
 	bins := make([]float32, nb*3)
 	for i := range nb {
 		x := float64(i) / (nb - 1)
+
 		bins[i*3+0] = gauss(x, 0.25, 0.12)
 		bins[i*3+1] = gauss(x, 0.50, 0.10)
 		bins[i*3+2] = gauss(x, 0.75, 0.14)
 	}
+
 	histogram.Set(hist, bins, nb, 3)
 	row2.Add(normal)
 	row2.Add(hist)

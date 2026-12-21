@@ -45,17 +45,21 @@ func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, err
 	if ctx == nil {
 		return nil, errors.New("cocoa: missing context")
 	}
+
 	if err := start(); err != nil {
 		return nil, err
 	}
+
 	renderer, err := selection.ResolveRenderer(selection.Cocoa, RendererCandidates())
 	if err != nil {
 		return nil, err
 	}
+
 	w, err := openWindow(title, ctx, width, height)
 	if err != nil {
 		return nil, err
 	}
+
 	if renderer.Name == selection.Metal {
 		err = w.attachMetal()
 		if err != nil && renderer.Mode == selection.Metal {
@@ -63,6 +67,7 @@ func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, err
 
 			return nil, err
 		}
+
 		ctx.ReportRenderError(err)
 	}
 
@@ -71,11 +76,14 @@ func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, err
 
 func openWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
 	defer pool()()
+
 	frame := rect{W: float64(max(1, width)), H: float64(max(1, height))}
 	id := send(send(class("NSWindow"), "alloc"), "initWithContentRect:styleMask:backing:defer:", frame, 15, 2, false)
+
 	if id == 0 {
 		return nil, errors.New("cocoa: cannot allocate window")
 	}
+
 	send(id, "setReleasedWhenClosed:", false)
 	send(id, "setAcceptsMouseMovedEvents:", true)
 	send(id, "center")
@@ -91,11 +99,13 @@ func openWindow(title string, ctx *rasm.Context, width, height int) (*Window, er
 	send(view, "release")
 
 	w := &Window{id: id, view: view, layer: layer, ctx: ctx, prev: ctx.Host}
+
 	app.windows[view] = w
 	w.open.Store(true)
 	ctx.SetHost(w)
 	w.SetTitle(title)
 	w.syncSize()
+
 	w.raster = gpu.NewRaster(w.width, w.height)
 
 	return w, nil
@@ -106,7 +116,9 @@ func (w *Window) Show() {
 	if !w.IsOpen() {
 		return
 	}
+
 	defer pool()()
+
 	send(app.id, "activateIgnoringOtherApps:", true)
 	send(w.id, "makeKeyAndOrderFront:", 0)
 	w.Request()
@@ -116,6 +128,7 @@ func (w *Window) Show() {
 func (w *Window) Close() {
 	if w.IsOpen() {
 		defer pool()()
+
 		send(w.id, "close")
 		w.closed()
 	}
@@ -126,13 +139,16 @@ func (w *Window) Free() {
 	if w.id == 0 {
 		return
 	}
+
 	defer pool()()
+
 	w.Close()
 	w.detachMetal()
 	send(w.id, "setDelegate:", 0)
 	send(w.id, "makeFirstResponder:", 0)
 	send(w.id, "setContentView:", 0)
 	send(w.id, "release")
+
 	w.id, w.view, w.layer = 0, 0, 0
 
 	if w.ctx.Host == w {
@@ -162,6 +178,7 @@ func (w *Window) Handle() uint32 {
 // SetTitle replaces the title bar text.
 func (w *Window) SetTitle(title string) {
 	defer pool()()
+
 	send(w.id, "setTitle:", str(title))
 }
 
@@ -170,7 +187,9 @@ func (w *Window) SetSize(width, height int) {
 	if !w.IsOpen() {
 		return
 	}
+
 	defer pool()()
+
 	send(w.id, "setContentSize:", point{float64(max(1, width)), float64(max(1, height))})
 	w.syncSize()
 }
@@ -228,13 +247,16 @@ func (w *Window) SetProgress(state int, value float32) bool {
 	if !w.IsOpen() || !get[bool](class("NSThread"), "isMainThread") {
 		return false
 	}
+
 	defer pool()()
+
 	tile := send(app.id, "dockTile")
 	if tile == 0 {
 		return false
 	}
 
 	percent := strconv.Itoa(int(rasm.ClampF(value, 0, 1)*100+0.5)) + "%"
+
 	var badge objc.ID
 
 	switch state {
@@ -250,7 +272,9 @@ func (w *Window) SetProgress(state int, value float32) bool {
 	default:
 		return false
 	}
+
 	send(tile, "setBadgeLabel:", badge)
+
 	app.badgeOwner = w
 	if state == desktop.None {
 		app.badgeOwner = nil
@@ -264,6 +288,7 @@ func (w *Window) WM(key string, a, b float64) {
 	if !w.IsOpen() {
 		return
 	}
+
 	defer pool()()
 
 	switch key {
@@ -285,6 +310,7 @@ func (w *Window) WM(key string, a, b float64) {
 			send(w.id, "orderOut:", 0)
 		default:
 			w.Show()
+
 			if get[bool](w.id, "isZoomed") != (a == 3) {
 				send(w.id, "zoom:", 0)
 			}
@@ -316,13 +342,18 @@ func (w *Window) closed() {
 	if !w.open.Swap(false) {
 		return
 	}
+
 	delete(app.windows, w.view)
+
 	if app.badgeOwner == w {
 		send(send(app.id, "dockTile"), "setBadgeLabel:", objc.ID(0))
+
 		app.badgeOwner = nil
 	}
+
 	w.link.stop()
 	w.mu.Lock()
+
 	w.timers = nil
 	w.mu.Unlock()
 	wake()
@@ -337,13 +368,16 @@ func (w *Window) syncSize() {
 func (w *Window) updateBacking(bounds rect, scale float64) {
 	w.width = max(1, int(bounds.W*scale))
 	w.height = max(1, int(bounds.H*scale))
+
 	if w.metalLayer != 0 {
 		w.resizeMetal(bounds, scale)
 	}
+
 	if scale != w.scale {
 		w.scale = scale
 		send(w.layer, "setContentsScale:", scale)
 		w.ctx.SetScale(float32(scale))
 	}
+
 	w.Request()
 }

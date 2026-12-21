@@ -18,6 +18,7 @@ func main() {
 
 		return
 	}
+
 	// #region region
 	sidebar := column.New(
 		column.Opt{},

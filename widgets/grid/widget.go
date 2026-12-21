@@ -33,7 +33,9 @@ func (*Grid) WidgetInfo() rasm.Metadata {
 func (v *Grid) SetColumns(c int) {
 	n := &v.Base
 	n.Stale()
+
 	v.Columns = c
+
 	rasm.Relayout(n)
 }
 
@@ -55,16 +57,21 @@ func (n *Grid) Measure(rd *rasm.Renderer) (int, int) {
 		if !c.Visible() {
 			continue
 		}
+
 		w, hh := rasm.Natural(c, rd)
+
 		cw = max(cw, w)
 		rowh = max(rowh, hh)
 		k++
+
 		if k%cols == 0 {
 			h += rowh
+
 			rowh = 0
 			rows++
 		}
 	}
+
 	if k%cols != 0 {
 		h += rowh
 		rows++
@@ -85,16 +92,20 @@ func (n *Grid) Arrange(rd *rasm.Renderer) {
 		if !c.Visible() {
 			continue
 		}
+
 		_, h := rasm.Natural(c, rd)
 		col := k % cols
 		x0 := rasm.IRound(float32(n.X) + float32(col)*(cw+float32(gap)))
 		x1 := rasm.IRound(float32(n.X) + float32(col)*(cw+float32(gap)) + cw)
 		rasm.Arrange(c, x0, y, x1-x0, h, rd)
+
 		rowh = max(rowh, h)
 		if col == cols-1 {
 			y += rowh + rowGap
+
 			rowh = 0
 		}
+
 		k++
 	}
 }

@@ -10,6 +10,7 @@ import (
 func TestScalar_SetValue(t *testing.T) {
 	t.Run("NoChangeSetValueIsSilent", func(t *testing.T) {
 		w := newPropFixture()
+
 		w.OnChange = func() { t.Error("unexpected change notification") }
 		w.SetValueInitial(1)
 		w.SetValue(1)
@@ -20,18 +21,23 @@ func TestScalar_SetValue(t *testing.T) {
 	t.Run("ChangedPayloadCarriesValue", func(t *testing.T) {
 		root := newTestStack().BaseWidget()
 		ctx := NewContext(root)
+
 		var got float64
+
 		ctx.Tap = func(e Event) {
 			n, kind, ref, a, b := rawOf(e)
+
 			_ = n
 			_ = kind
 			_ = ref
 			_ = a
 			_ = b
+
 			if kind == EvChange {
 				got = a
 			}
 		}
+
 		w := newPropFixture()
 		root.Add(w)
 		w.SetValue(3.5)
@@ -46,7 +52,9 @@ func TestScalar_SetValue(t *testing.T) {
 		n.SetMin(0)
 		n.SetMax(10)
 		n.SetValueSilent(10)
+
 		changes := 0
+
 		n.OnChange = func() { changes++ }
 
 		inputBegin(ctx)
@@ -67,6 +75,7 @@ func TestScalar_SetValue(t *testing.T) {
 		inputBegin(ctx)
 		n.SetValue(10.4)
 		inputEnd(ctx)
+
 		_, redo := ctx.UndoDepth()
 		require.Equal(t, 1, redo)
 

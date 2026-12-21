@@ -17,6 +17,7 @@ func main() {
 
 		return
 	}
+
 	// #region side-tabs
 	root := sidetabs.New([]sidetabs.SideTab{
 		{

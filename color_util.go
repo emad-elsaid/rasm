@@ -17,7 +17,9 @@ func ParseHex(s string, alpha float32) ([4]float32, bool) {
 	if len(s) != 6 && len(s) != 8 {
 		return [4]float32{}, false
 	}
+
 	var v [4]uint32
+
 	v[3] = uint32(IRound(alpha * 255))
 
 	for i := range len(s) / 2 {
@@ -25,10 +27,12 @@ func ParseHex(s string, alpha float32) ([4]float32, bool) {
 		if err != nil {
 			return [4]float32{}, false
 		}
+
 		v[i] = uint32(u)
 	}
 
 	var out [4]float32
+
 	for k := range 4 {
 		out[k] = float32(v[k]) / 255
 	}

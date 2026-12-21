@@ -17,6 +17,7 @@ func TestTextureCreate(t *testing.T) {
 		SetTextureBudget(32)
 		t.Cleanup(func() { SetTextureBudget(0) })
 		require.Zero(t, TextureCreate(3, 3, nil, 0))
+
 		id := TextureCreate(8, 1, nil, 0)
 		require.Positive(t, id)
 		TextureFree(id)
@@ -30,14 +31,17 @@ func TestTextureCreate(t *testing.T) {
 		for i := 0; i < len(white); i += 4 {
 			white[i], white[i+3] = 255, 255
 		}
+
 		id := TextureCreate(4, 4, white, 0)
 		require.NotZero(t, id)
+
 		w, h, ok := TextureSize(id)
 		require.True(t, ok)
 		require.Equal(t, 4, w)
 		require.Equal(t, 4, h)
 
 		TextureFree(id)
+
 		_, _, ok = TextureSize(id)
 		require.False(t, ok)
 
@@ -52,13 +56,16 @@ func TestTextureCreate(t *testing.T) {
 			w, h := size[0], size[1]
 			id := TextureCreate(w, h, nil, 0)
 			require.Positive(t, id)
+
 			pixel := []byte{1, 2, 3, 4}
 			require.True(t, TextureUpdate(id, w-1, h-1, 1, 1, pixel, 0))
+
 			_, _, data, _, ok := TextureData(id)
 			require.True(t, ok)
 			require.Equal(t, pixel, data[len(data)-4:])
 			TextureFree(id)
 		}
+
 		require.Zero(t, TextureCreate(math.MaxInt, math.MaxInt, nil, 0))
 		require.Zero(t, TextureCreate(16385, 16384, nil, 0))
 		require.Equal(t, 1<<30, TextureBytes(32768, 8192))
@@ -67,16 +74,20 @@ func TestTextureCreate(t *testing.T) {
 	t.Run("TextureExtremeGeometryNoPanic", func(t *testing.T) {
 		resetRegistry()
 		defer resetRegistry()
+
 		// the old product overflowed int; the source is too short, not a panic
 		require.NotPanics(t, func() {
 			TextureCreate(2, 2, make([]byte, 4), math.MaxInt)
 		})
+
 		id := TextureCreate(2, 2, nil, 0)
+
 		require.NotPanics(t, func() {
 			TextureUpdate(id, 0, 0, 1, 2, make([]byte, 8), math.MaxInt)
 		})
 		// one visible column of a huge block: the source is too short
 		require.True(t, TextureUpdate(id, -1000, -1000, 1001, 1001, make([]byte, 4), 4))
+
 		// a single row does not read pitch at all
 		one := TextureCreate(1, 1, []byte{1, 2, 3, 4}, 100)
 		require.Equal(t, []byte{1, 2, 3, 4}, texGet(one).rgba)
@@ -95,14 +106,17 @@ func TestTextureCreate(t *testing.T) {
 			id := TextureCreate(1, 1, nil, 0)
 			require.Positive(t, id)
 			require.False(t, ids[id])
+
 			ids[id] = true
 		}
+
 		TextureFree(first)
 
 		for id := range ids {
 			_, _, ok := TextureSize(id)
 			require.True(t, ok)
 		}
+
 		lastTextureID = math.MaxInt - 1
 		require.Equal(t, math.MaxInt, TextureCreate(1, 1, nil, 0))
 		require.Zero(t, TextureCreate(1, 1, nil, 0))
@@ -114,6 +128,7 @@ func TestTextureUpdate(t *testing.T) {
 	t.Run("TextureUpdateClips", func(t *testing.T) {
 		resetRegistry()
 		defer resetRegistry()
+
 		id := TextureCreate(4, 4, nil, 0) // transparent
 		tex := texGet(id)
 		require.NotNil(t, tex)
@@ -133,9 +148,11 @@ func TestTextureUpdate(t *testing.T) {
 	t.Run("TextureUpdateGeneration", func(t *testing.T) {
 		resetRegistry()
 		defer resetRegistry()
+
 		id := TextureCreate(4, 4, nil, 0)
 		tex := texGet(id)
 		gen := tex.gen
+
 		require.True(t, TextureUpdate(id, 0, 0, 1, 1, []byte{9, 9, 9, 9}, 4))
 		require.Equal(t, gen+1, tex.gen)
 		require.Equal(t, []byte{9, 9, 9, 9}, tex.rgba[:4])
@@ -151,16 +168,20 @@ func TestTextureUpdate(t *testing.T) {
 	t.Run("TextureUpdateSurvivesHugeGeometry", func(t *testing.T) {
 		resetRegistry()
 		defer resetRegistry()
+
 		id := TextureCreate(2, 2, nil, 0)
 		px := make([]byte, 16)
+
 		require.NotPanics(t, func() {
 			require.True(t, TextureUpdate(id, math.MaxInt, 0, 1, 1, px, 0))
 			require.True(t, TextureUpdate(id, 0, 0, math.MaxInt, math.MaxInt, px, 0))
 			require.True(t, TextureUpdate(id, math.MinInt, math.MinInt, math.MaxInt, math.MaxInt, px, 4))
 		})
+
 		_, _, _, gen, _ := TextureData(id)
 		require.Equal(t, uint32(1), gen, "a rejected copy does not advance the generation")
 		require.True(t, TextureUpdate(id, 1, 1, 1, 1, px, 0))
+
 		_, _, _, gen, _ = TextureData(id)
 		require.Equal(t, uint32(2), gen)
 	})
@@ -169,6 +190,7 @@ func TestTextureUpdate(t *testing.T) {
 func TestTexSample(t *testing.T) {
 	resetRegistry()
 	defer resetRegistry()
+
 	// R, G, B, W
 	rgba := []byte{
 		255, 0, 0, 255, 0, 255, 0, 255,
@@ -179,8 +201,10 @@ func TestTexSample(t *testing.T) {
 
 	out := texSample(tex, 0.5, 0.5, false) // the exact middle averages all four
 	require.InDeltaSlice(t, []float32{0.5, 0.5, 0.5, 1}, out[:], 1e-6)
+
 	out = texSample(tex, 0.5, 0.5, true) // nearest at the middle: texel (1,1)
 	require.Equal(t, [4]float32{1, 1, 1, 1}, out)
+
 	out = texSample(tex, 0.1, 0.1, true) // texel (0,0): red
 	require.Equal(t, [4]float32{1, 0, 0, 1}, out)
 	TextureFree(id)
@@ -226,12 +250,15 @@ func TestRaster_Mesh(t *testing.T) {
 	t.Run("MeshGouraudTexture", func(t *testing.T) {
 		resetRegistry()
 		defer resetRegistry()
+
 		rgba := []byte{ // R, G, B, W
 			255, 0, 0, 255, 0, 255, 0, 255,
 			0, 0, 255, 255, 255, 255, 255, 255,
 		}
 		tex := TextureCreate(2, 2, rgba, 0)
+
 		defer TextureFree(tex)
+
 		white := uint32(0xFFFFFFFF)
 		v := meshQuad(
 			MeshVertex{X: 10, Y: 10, U: 0, V: 0, Col: white},
@@ -256,6 +283,7 @@ func TestRaster_Mesh(t *testing.T) {
 	t.Run("MeshSinkTextureParity", func(t *testing.T) {
 		resetRegistry()
 		defer resetRegistry()
+
 		rgba := []byte{
 			255, 0, 0, 255, 0, 255, 0, 200, 0, 0, 255, 128, 255, 255, 0, 64,
 			0, 255, 255, 255, 255, 0, 255, 160, 80, 160, 255, 96, 255, 128, 0, 32,
@@ -294,6 +322,7 @@ func TestRaster_Mesh(t *testing.T) {
 	t.Run("MeshSinkScissor", func(t *testing.T) {
 		resetRegistry()
 		defer resetRegistry()
+
 		tex := TextureCreate(1, 1, []byte{255, 255, 255, 255}, 0)
 		direct := NewRaster(40, 40)
 		viaSink := NewRaster(40, 40)
@@ -301,6 +330,7 @@ func TestRaster_Mesh(t *testing.T) {
 
 		draw := func(r *Raster) {
 			r.BeginFrame(40, 40)
+
 			v := meshQuad(
 				MeshVertex{X: 4, Y: 4, U: 0, V: 0, Col: 0xFFFFFFFF},
 				MeshVertex{X: 34, Y: 4, U: 1, V: 0, Col: 0xFFFFFFFF},
@@ -311,6 +341,7 @@ func TestRaster_Mesh(t *testing.T) {
 		}
 
 		draw(direct)
+
 		src := NewRaster(40, 40)
 		src.AttachSink(NewSoftwareBackend(viaSink).Sink())
 		draw(src)
@@ -344,6 +375,7 @@ func TestRaster_Mesh32(t *testing.T) {
 		r := NewRaster(8, 8)
 		vtx := []MeshVertex{{X: 0, Y: 0, Col: 0xFFFFFFFF}, {X: 4, Y: 0, Col: 0xFFFFFFFF}, {X: 0, Y: 4, Col: 0xFFFFFFFF}}
 		clip := [4]float32{0, 0, 8, 8}
+
 		require.NotPanics(t, func() {
 			r.Mesh32(vtx, []uint32{0, 1, 0xFFFFFFFF, 0x80000000, 1, 2}, 0, 0, &clip, 0, 0)
 		})
@@ -357,12 +389,14 @@ func TestRaster_Mesh32(t *testing.T) {
 func TestTextureData(t *testing.T) {
 	resetRegistry()
 	defer resetRegistry()
+
 	src := []byte{
 		255, 0, 0, 128, 0, 255, 0, 255,
 		0, 0, 255, 64, 255, 255, 255, 0,
 	}
 	id := TextureCreate(2, 2, src, 0)
 	require.NotZero(t, id)
+
 	w, h, data, gen, ok := TextureData(id)
 	require.True(t, ok)
 	require.Equal(t, 2, w)
@@ -371,6 +405,7 @@ func TestTextureData(t *testing.T) {
 
 	up := []byte{9, 8, 7, 6}
 	require.True(t, TextureUpdate(id, 1, 1, 1, 1, up, 0))
+
 	_, _, data, gen2, ok := TextureData(id)
 	require.True(t, ok)
 	require.Greater(t, gen2, gen)
@@ -378,6 +413,7 @@ func TestTextureData(t *testing.T) {
 
 	_, _, _, _, ok = TextureData(0)
 	require.False(t, ok)
+
 	_, _, _, _, ok = TextureData(id + 0x10000)
 	require.False(t, ok)
 }
@@ -387,6 +423,7 @@ func TestTextureData(t *testing.T) {
 func meshSinkScene(r *Raster, tex int) {
 	r.BeginFrame(64, 64)
 	r.FillRect(0, 0, 64, 64, [4]float32{0.05, 0.1, 0.15, 1})
+
 	white := uint32(0xFFFFFFFF)
 	half := uint32(0x80FFFFFF)
 	v := meshQuad(

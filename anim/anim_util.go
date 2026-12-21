@@ -32,41 +32,54 @@ func scanFloatPrefix(s string) (float64, string, bool) {
 	for i < len(s) && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r' || s[i] == '\f' || s[i] == '\v') {
 		i++
 	}
+
 	start := i
 	sign := 1.0
+
 	if i < len(s) && (s[i] == '+' || s[i] == '-') {
 		if s[i] == '-' {
 			sign = -1
 		}
+
 		i++
 	}
+
 	low := strings.ToLower(s[i:])
 	if strings.HasPrefix(low, "infinity") {
 		return sign * math.Inf(1), s[i+8:], true
 	}
+
 	if strings.HasPrefix(low, "inf") {
 		return sign * math.Inf(1), s[i+3:], true
 	}
+
 	if strings.HasPrefix(low, "nan") {
 		return math.NaN(), s[i+3:], true
 	}
+
 	digits := 0
 
 	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
 		i++
+
 		digits++
 	}
+
 	if i < len(s) && s[i] == '.' {
 		i++
 		for i < len(s) && s[i] >= '0' && s[i] <= '9' {
 			i++
+
 			digits++
 		}
 	}
+
 	if digits == 0 {
 		return 0, s, false
 	}
+
 	i = exponentEnd(s, i)
+
 	v, _ := strconv.ParseFloat(s[start:i], 32)
 
 	return v, s[i:], true
@@ -78,6 +91,7 @@ func exponentEnd(s string, i int) int {
 		if j < len(s) && (s[j] == '+' || s[j] == '-') {
 			j++
 		}
+
 		if j < len(s) && s[j] >= '0' && s[j] <= '9' {
 			i = j
 			for i < len(s) && s[i] >= '0' && s[i] <= '9' {
@@ -93,6 +107,7 @@ func clampF(v, lo, hi float32) float32 {
 	if v < lo {
 		return lo
 	}
+
 	if v > hi {
 		return hi
 	}
@@ -104,6 +119,7 @@ func clampD(v, lo, hi float64) float64 {
 	if v < lo {
 		return lo
 	}
+
 	if v > hi {
 		return hi
 	}

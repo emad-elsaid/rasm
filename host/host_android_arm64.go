@@ -14,6 +14,7 @@ func NewWindow(_ string, ctx *rasm.Context, _, _ int) (rasm.HostWindow, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	if info.Host.Name != selection.Android {
 		return nil, rasm.ErrNoHost
 	}

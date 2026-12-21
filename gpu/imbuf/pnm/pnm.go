@@ -29,12 +29,14 @@ func pnmNumber(d []byte, p *int) (uint32, bool) {
 			*p++
 		}
 	}
+
 	var v uint64
 
 	digits := 0
 	for *p < len(d) && d[*p] >= '0' && d[*p] <= '9' && digits < 9 {
 		v = v*10 + uint64(d[*p]-'0')
 		*p++
+
 		digits++
 	}
 
@@ -44,15 +46,19 @@ func pnmNumber(d []byte, p *int) (uint32, bool) {
 // pnmHeader locates the samples after the image kind, dimensions and maximum value.
 func pnmHeader(d []byte) (kind, w, h, maxval, data int, ok bool) {
 	p := 2
+
 	if !isPNM(d) {
 		return 0, 0, 0, 0, 0, false
 	}
+
 	wv, okw := pnmNumber(d, &p)
 	hv, okh := pnmNumber(d, &p)
 	mv, okm := pnmNumber(d, &p)
+
 	if !okw || !okh || !okm || p >= len(d) {
 		return 0, 0, 0, 0, 0, false
 	}
+
 	if mv == 0 || mv > 65535 || !imbuf.ValidDimensions(int(wv), int(hv)) {
 		return 0, 0, 0, 0, 0, false
 	}
@@ -65,27 +71,34 @@ func decodePNM(d []byte) *imbuf.ImBuf {
 	if !ok {
 		return nil
 	}
+
 	color := kind == '3' || kind == '6'
 	ascii := kind == '2' || kind == '3'
 	channels := 1
+
 	if color {
 		channels = 3
 	}
+
 	bytes := 1
 	if maxval > 255 {
 		bytes = 2
 	}
+
 	n := w * h * channels
 	if !ascii && len(d)-p < n*bytes {
 		return nil // truncated
 	}
+
 	if ascii && n > (len(d)+1)/2 { // each ASCII sample takes at least 2 bytes
 		return nil
 	}
+
 	ib := imbuf.NewImBuf(w, h, 1)
 	if ib == nil {
 		return nil
 	}
+
 	var s [3]uint32
 
 	for i := range w * h {
@@ -93,9 +106,11 @@ func decodePNM(d []byte) *imbuf.ImBuf {
 			s[c] = min(pnmSample(d, &p, ascii, bytes), uint32(maxval))
 			s[c] = (s[c]*255 + uint32(maxval)/2) / uint32(maxval)
 		}
+
 		if !color {
 			s[1], s[2] = s[0], s[0]
 		}
+
 		ib.Rect[i] = 0xFF000000 | s[0]<<16 | s[1]<<8 | s[2]
 	}
 
@@ -111,8 +126,11 @@ func pnmSample(d []byte, p *int, ascii bool, size int) uint32 {
 
 		return v
 	}
+
 	i := *p
+
 	*p += size
+
 	if size == 2 {
 		return uint32(d[i])<<8 | uint32(d[i+1])
 	}

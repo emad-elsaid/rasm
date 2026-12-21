@@ -26,9 +26,11 @@ func RegisterDecoder(format int, decoder Decoder) {
 	if format <= ImageNone || format >= ImageRaster || decoders[format].Detect != nil {
 		panic("imbuf: invalid or duplicate decoder")
 	}
+
 	if decoder.Detect == nil || decoder.Probe == nil || decoder.Decode == nil {
 		panic("imbuf: incomplete decoder")
 	}
+
 	decoders[format] = decoder
 }
 
@@ -45,6 +47,7 @@ func detect(data []byte) (int, image.Config) {
 			return format, image.Config{}
 		}
 	}
+
 	config, name, err := image.DecodeConfig(bytes.NewReader(data))
 	if name != "" {
 		if err != nil {
@@ -53,6 +56,7 @@ func detect(data []byte) (int, image.Config) {
 
 		return rasterFormat(name), config
 	}
+
 	if d := decoders[ImageTGA]; d.Detect != nil && d.Detect(data) {
 		return ImageTGA, image.Config{}
 	}
@@ -66,19 +70,26 @@ func Probe(data []byte) (ImageInfo, bool) {
 	if format == ImageNone {
 		return ImageInfo{}, false
 	}
+
 	info := ImageInfo{Width: config.Width, Height: config.Height}
+
 	if probe := decoders[format].Probe; probe != nil {
 		var ok bool
+
 		info, ok = probe(data)
+
 		if !ok {
 			return ImageInfo{}, false
 		}
 	}
+
 	if !ValidDimensions(info.Width, info.Height) {
 		return ImageInfo{}, false
 	}
+
 	info.Format = format
 	info.Frames = max(1, info.Frames)
+
 	if orientation(format, data) >= 5 {
 		info.Width, info.Height = info.Height, info.Width
 	}
@@ -142,15 +153,18 @@ func ProbeFile(path string) (ImageInfo, bool) {
 	if path == "" {
 		return ImageInfo{}, false
 	}
+
 	data, err := readFileMax(path, 64*1024)
 	if err == nil {
 		if info, ok := Probe(data); ok {
 			return info, true
 		}
+
 		if len(data) < 64*1024 {
 			return ImageInfo{}, false
 		}
 	}
+
 	data, err = readFileMax(path, ImBufMaxProbeBytes) // EXIF past 64 KiB, but never the whole file
 	if err != nil {
 		return ImageInfo{}, false
@@ -164,7 +178,9 @@ func readFileMax(path string, limit int) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	defer func() { _ = f.Close() }()
+
 	if limit <= 0 {
 		return io.ReadAll(f)
 	}
@@ -193,11 +209,14 @@ func TIFFOrientation(tiff []byte) int {
 	if len(tiff) < 8 || string(tiff[:2]) != "II" && string(tiff[:2]) != "MM" {
 		return 1
 	}
+
 	le := tiff[0] == 'I'
 	off := rd32(tiff[4:], le)
+
 	if uint64(off) > uint64(len(tiff)-2) { // compare unsigned: int(off) wraps on 32-bit
 		return 1
 	}
+
 	ifd := int(off)
 
 	count := rd16(tiff[ifd:], le)
@@ -206,6 +225,7 @@ func TIFFOrientation(tiff []byte) int {
 		if e+12 > len(tiff) {
 			break
 		}
+
 		if rd16(tiff[e:], le) == 0x0112 {
 			v := rd16(tiff[e+8:], le)
 			if v >= 1 && v <= 8 {
@@ -226,18 +246,23 @@ func JPEGOrientation(mem []byte) int {
 		marker := mem[p+1]
 		if marker == 0xD8 || (marker >= 0xD0 && marker <= 0xD7) || marker == 0x01 {
 			p += 2
+
 			continue
 		}
+
 		if marker == 0xDA || marker == 0xD9 {
 			break
 		}
+
 		ln := int(mem[p+2])<<8 | int(mem[p+3])
 		if ln < 2 || p+2+ln > len(mem) {
 			break
 		}
+
 		if marker == 0xE1 && ln >= 8 && bytes.Equal(mem[p+4:p+10], []byte("Exif\x00\x00")) {
 			return TIFFOrientation(mem[p+10 : p+2+ln])
 		}
+
 		p += 2 + ln
 	}
 

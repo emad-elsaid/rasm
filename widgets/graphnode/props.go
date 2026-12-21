@@ -9,6 +9,7 @@ import (
 // SetItems replaces the encoded sockets in display order.
 func (n *GraphNode) SetItems(items []string) {
 	rasm.Stale(n)
+
 	n.Items = append([]string(nil), items...)
 	rasm.Relayout(n)
 	rasm.Invalidate(n)
@@ -28,6 +29,7 @@ func (n *GraphNode) SetPos(x, y float64) {
 	if n == nil {
 		return
 	}
+
 	n.State.X, n.State.Y = float32(x), float32(y)
 	n.geometryChanged()
 }
@@ -42,6 +44,7 @@ func (n *GraphNode) SetWidth(width float64) {
 	if n == nil {
 		return
 	}
+
 	n.State.Width = max(40, float32(width))
 	n.geometryChanged()
 }
@@ -63,7 +66,9 @@ func (n *GraphNode) SetSelected(on bool) {
 	if n == nil {
 		return
 	}
+
 	rasm.Stale(n)
+
 	n.State.Selected = on
 	rasm.Invalidate(n.Parent)
 }
@@ -78,13 +83,16 @@ func (n *GraphNode) SetActive(on bool) {
 	if n == nil {
 		return
 	}
+
 	rasm.Stale(n)
+
 	n.State.Active = on
 	rasm.Invalidate(n.Parent)
 }
 
 func (n *GraphNode) geometryChanged() {
 	rasm.Stale(n)
+
 	if n.Parent != nil {
 		rasm.Invalidate(n.Parent)
 		rasm.Relayout(n.Parent)

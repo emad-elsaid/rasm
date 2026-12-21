@@ -14,15 +14,21 @@ import (
 func TestTextarea_CaretRect(t *testing.T) {
 	w := New("one\ntwo\n三", Opt{Rows: 2})
 	s := coretest.New(w, 160, 40)
+
 	defer s.Close()
+
 	s.Ctx.FocusNode(w)
 	s.Frame()
+
 	first := w.CaretRect()
+
 	s.Key("", "End", rasm.Ctrl)
+
 	last := w.CaretRect()
 	require.Positive(t, w.scroll)
 	require.Greater(t, last.Xmin, first.Xmin)
 	require.Less(t, last.Ymin, first.Ymin+2*first.H())
+
 	w.ime.Text, w.ime.Cursor = "ab", 1
 
 	composing := w.CaretRect()
@@ -35,13 +41,16 @@ func TestTextarea_Draw(t *testing.T) {
 	require.NoError(t, rasm.SetTheme("dark"))
 	rasm.SetScale(1)
 	fieldtest.Frame(240, 140)
+
 	ta := textareaRig(t, 240, 140)
 	ctx := ta.Ctx()
 	ctx.FocusNode(ta)
 	ctx.Layout()
+
 	ta.scroll = 0
 
 	rasm.DrawTree(ta, fieldtest.Renderer)
+
 	bg := fieldtest.Pixel(fieldtest.Renderer.R, 200, 100)
 	require.Equal(t, uint32(0x181818), bg, "focused text field background (inner_sel)")
 
@@ -55,6 +64,7 @@ func TestTextarea_Draw(t *testing.T) {
 	SetSelection(ta, 0, 4)
 	ctx.Layout()
 	rasm.DrawTree(ta, fieldtest.Renderer)
+
 	sx := ta.X + fieldtest.Renderer.Pad() + int(fieldtest.Renderer.TextWidth("  ", false))
 	sy := ta.Y + fieldtest.Renderer.Pad()/2 + taLineH(ta)/2
 	sel := fieldtest.Pixel(fieldtest.Renderer.R, sx, sy)
@@ -69,6 +79,7 @@ func TestTextarea_Draw(t *testing.T) {
 	SetText(ta, "MMMM")
 	ctx.Layout()
 	rasm.DrawTree(ta, fieldtest.Renderer)
+
 	bright := 0
 
 	for y := ta.Y + fieldtest.Renderer.Pad()/2; y < ta.Y+fieldtest.Renderer.Pad()/2+taLineH(ta); y++ {
@@ -78,5 +89,6 @@ func TestTextarea_Draw(t *testing.T) {
 			}
 		}
 	}
+
 	require.Greater(t, bright, 0, "the text draws bright pixels")
 }

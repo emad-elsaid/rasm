@@ -15,6 +15,7 @@ func main() {
 
 		return
 	}
+
 	// #region editor-normal-ball
 	ball := normal.New(
 		"Direction", [3]float64{-0.35, 0.45, 0.82},

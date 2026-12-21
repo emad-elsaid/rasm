@@ -13,9 +13,12 @@ func TestContext_DamageMoved(t *testing.T) {
 	r := gpu.NewRaster(400, 300)
 	root := newTestStack()
 	ctx := NewContext(root)
+
 	testFrame(r)
 	testRD.ClipReset(400, 300)
+
 	root.X, root.Y, root.W, root.H = 0, 0, 400, 300
+
 	reach := ctx.damageMoved(&root.Base, true, false)
 	require.GreaterOrEqual(t, reach, 0)
 	require.Equal(t, R(0, 0, 400, 300), root.Shown)
@@ -60,6 +63,7 @@ func TestContext_Layout(t *testing.T) {
 			probe := newLayoutRendererProbe()
 			ctx := NewContext(probe)
 			t.Cleanup(ctx.Free)
+
 			ctx.WinW, ctx.WinH = 100, 50
 
 			if render {

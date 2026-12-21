@@ -20,6 +20,7 @@ type List struct {
 // New builds a scrollable, renameable list with value selected.
 func New(items []string, value int, o Opt) *List {
 	widget := &List{}
+
 	widget.State = rowview.New(model{widget})
 	rasm.InitBase(
 		widget,
@@ -32,18 +33,24 @@ func New(items []string, value int, o Opt) *List {
 	)
 
 	o.Apply(widget)
+
 	rows := o.Rows
 	if rows <= 0 {
 		rows = 5
 	}
+
 	widget.SetRows(rows)
 	widget.SetItems(items)
+
 	if len(o.Icons) > 0 {
 		widget.SetIcons(o.Icons)
 	}
+
 	widget.SetValueInitial(float64(value))
+
 	if o.OnChange != nil || o.OnRename != nil {
 		cb, ren := o.OnChange, o.OnRename
+
 		rasm.On(widget, rasm.Handlers{
 			Change: func(rasm.Widget) {
 				if cb != nil {
@@ -64,6 +71,7 @@ func New(items []string, value int, o Opt) *List {
 // ClearSelection silently removes the active row without changing multiple-selection marks.
 func (w *List) ClearSelection() {
 	w.Stale()
+
 	if w.Value != -1 {
 		w.Value = -1
 		w.Invalidate()
@@ -160,6 +168,7 @@ func (m model) Rename(row int, text string) bool {
 	if row < 0 || row >= len(w.Items) {
 		return false
 	}
+
 	w.Items[row] = text
 
 	return true
@@ -183,9 +192,11 @@ func (m model) RowMarked(row int) bool {
 
 func (m model) Mark(row int, on bool) {
 	w := m.List
+
 	if row < 0 {
 		return
 	}
+
 	if row >= len(w.Marks) && row < len(w.Items) {
 		w.Marks = append(w.Marks, make([]byte, len(w.Items)-len(w.Marks))...)
 		for i := range w.sparseMarks {
@@ -203,10 +214,12 @@ func (m model) Mark(row int, on bool) {
 		if w.sparseMarks == nil {
 			w.sparseMarks = make(map[int]bool)
 		}
+
 		w.sparseMarks[row] = true
 	default:
 		delete(w.sparseMarks, row)
 	}
+
 	w.Invalidate()
 }
 

@@ -22,6 +22,7 @@ func NewWindow(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, erro
 	if err != nil {
 		return nil, fmt.Errorf("rasm: %w", err)
 	}
+
 	debugSelection(info)
 
 	switch info.Name {
@@ -62,6 +63,7 @@ func availability(ok bool, env string) string {
 	if ok {
 		return ""
 	}
+
 	if os.Getenv(env) == "" {
 		return env + " is not set"
 	}
@@ -74,5 +76,6 @@ func debugSelection(info selection.HostInfo) {
 		os.Getenv("RASM_WAYLAND_DEBUG") == "" {
 		return
 	}
+
 	fmt.Fprintf(os.Stderr, "rasm host: %s (%s)\n", info.Name, info.Mode)
 }

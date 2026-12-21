@@ -60,17 +60,23 @@ type bufferDesc struct{ bytes, usage, bind, cpu, misc, stride uint32 }
 
 func compile(entry, profile string) (*object, error) {
 	var code, diagnostics *object
+
 	hr, _, _ := compileShader.Call(uintptr(unsafe.Pointer(unsafe.StringData(shader))), uintptr(len(shader)), 0, 0, 0,
 		uintptr(unsafe.Pointer(unsafe.StringData(entry))), uintptr(unsafe.Pointer(unsafe.StringData(profile))),
 		0, 0, uintptr(unsafe.Pointer(&code)), uintptr(unsafe.Pointer(&diagnostics)))
+
 	defer diagnostics.release()
+
 	if err := check("compile "+entry[:len(entry)-1], hr); err != nil {
 		code.release()
+
 		if diagnostics == nil {
 			return nil, err
 		}
+
 		buf := make([]byte, min(diagnostics.call(4), 4096))
 		move := windows.NewLazySystemDLL("kernel32.dll").NewProc("RtlMoveMemory")
+
 		_, _, _ = move.Call(uintptr(unsafe.Pointer(unsafe.SliceData(buf))), diagnostics.call(3), uintptr(len(buf)))
 
 		return nil, fmt.Errorf("%w: %s", err, strings.TrimRight(string(buf), "\x00\r\n"))
@@ -83,29 +89,40 @@ func (b *Backend) pipeline() error {
 	if err := b.shaders(); err != nil {
 		return err
 	}
+
 	r := rasterizerDesc{fill: 3, cull: 1, clip: 1, scissor: 1}
 	hr := b.device.call(22, uintptr(unsafe.Pointer(&r)), uintptr(unsafe.Pointer(&b.rasterizer)))
+
 	if err := check("create rasterizer", hr); err != nil {
 		return err
 	}
+
 	if err := b.sampler(&b.nearest, 0); err != nil {
 		return err
 	}
+
 	if err := b.sampler(&b.linear, 0x15); err != nil {
 		return err
 	}
+
 	const one, inverseColor, inverseAlpha, blendFactor = 2, 4, 6, 14
+
 	if err := b.blending(&b.blend, one, inverseAlpha); err != nil {
 		return err
 	}
+
 	if err := b.blending(&b.lcd, blendFactor, inverseColor); err != nil {
 		return err
 	}
+
 	constants := bufferDesc{bytes: 16, bind: 4}
+
 	hr = b.device.call(3, uintptr(unsafe.Pointer(&constants)), 0, uintptr(unsafe.Pointer(&b.constants)))
+
 	if err := check("create viewport buffer", hr); err != nil {
 		return err
 	}
+
 	b.context.call(iaSetInputLayout, uintptr(unsafe.Pointer(b.layout)))
 	b.context.call(iaSetPrimitiveTopology, 4) // Triangle list
 	b.context.call(vsSetShader, uintptr(unsafe.Pointer(b.vs)), 0, 0)
@@ -122,25 +139,31 @@ func (b *Backend) shaders() error {
 		return err
 	}
 	defer vs.release()
+
 	ps, err := compile("shade\x00", "ps_4_0\x00")
 	if err != nil {
 		return err
 	}
 	defer ps.release()
+
 	hr := b.device.call(12, vs.call(3), vs.call(4), 0, uintptr(unsafe.Pointer(&b.vs)))
 	if err := check("create vertex shader", hr); err != nil {
 		return err
 	}
+
 	hr = b.device.call(15, ps.call(3), ps.call(4), 0, uintptr(unsafe.Pointer(&b.ps)))
 	if err := check("create pixel shader", hr); err != nil {
 		return err
 	}
+
 	const float2, float4 = 16, 2
+
 	layout := [...]inputElement{
 		{name: unsafe.StringData("POSITION\x00"), format: float2, offset: frame.PosOffset},
 		{name: unsafe.StringData("COLOR\x00"), format: float4, offset: frame.ColOffset},
 		{name: unsafe.StringData("TEXCOORD\x00"), format: float2, offset: frame.UVOffset},
 	}
+
 	hr = b.device.call(
 		11,
 		uintptr(unsafe.Pointer(&layout[0])),
@@ -162,7 +185,9 @@ func (b *Backend) sampler(dst **object, filter uint32) error {
 
 func (b *Backend) blending(dst **object, srcFactor, dstFactor uint32) error {
 	var d blendDesc
+
 	t := &d.targets[0]
+
 	t.enabled, t.src, t.dst, t.op = 1, srcFactor, dstFactor, 1
 	t.srcAlpha, t.dstAlpha, t.opAlpha, t.mask = 2, 6, 1, 15
 

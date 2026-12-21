@@ -15,6 +15,7 @@ func main() {
 
 		return
 	}
+
 	// #region menu-separator
 	items := []menu.Item{
 		{Text: "New", OnClick: func() { println("New file") }},

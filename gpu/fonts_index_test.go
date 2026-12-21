@@ -17,15 +17,20 @@ import (
 // list both), and restores the real folders afterwards.
 func useFontDirs(t *testing.T, dirs ...string) {
 	t.Helper()
+
 	old := testFontDirs
+
 	testFontDirs = dirs
+
 	if len(dirs) > 0 {
 		t.Setenv("RASM_FONT_DIR", dirs[0])
 	}
+
 	resetFontIndex()
 	flushFontCaches()
 	t.Cleanup(func() {
 		testFontDirs = old
+
 		resetFontIndex()
 		flushFontCaches()
 	})
@@ -33,6 +38,7 @@ func useFontDirs(t *testing.T, dirs ...string) {
 
 func writeFont(t *testing.T, dir, name string, data []byte) string {
 	t.Helper()
+
 	path := filepath.Join(dir, name)
 	require.NoError(t, os.WriteFile(path, data, 0o644))
 
@@ -50,6 +56,7 @@ func fontTableOffset(t *testing.T, data []byte, tag string) int {
 			return int(be32(rec[8:]))
 		}
 	}
+
 	t.Fatalf("no %s table", tag)
 
 	return 0
@@ -62,6 +69,7 @@ func patchWeight(t *testing.T, data []byte, weight uint16) {
 
 func patchItalic(t *testing.T, data []byte) {
 	t.Helper()
+
 	off := fontTableOffset(t, data, "OS/2")
 	binary.BigEndian.PutUint16(data[off+62:], binary.BigEndian.Uint16(data[off+62:])|1)
 }
@@ -70,7 +78,9 @@ func patchItalic(t *testing.T, data []byte) {
 // rewritten in place; `to` must be no longer than Inter.
 func renamedFont(t *testing.T, to string) []byte {
 	t.Helper()
+
 	const from = "Inter"
+
 	data := append([]byte(nil), mustFontBytes(t)...)
 	off := fontTableOffset(t, data, "name")
 	name := data[off:]
@@ -84,17 +94,21 @@ func renamedFont(t *testing.T, to string) []byte {
 		id := be16(rec[6:])
 		length := int(be16(rec[8:]))
 		soff := int(be16(rec[10:]))
+
 		if (id != 1 && id != 16) || strings+soff+length > len(name) {
 			continue
 		}
+
 		s := name[strings+soff : strings+soff+length]
 
 		switch plat {
 		case 1: // single-byte
 			if string(s) == from && len(to) == len(s) {
 				copy(s, to)
+
 				patched++
 			}
+
 		case 0, 3: // UTF-16BE
 			if len(s) != 2*len(to) {
 				continue
@@ -104,6 +118,7 @@ func renamedFont(t *testing.T, to string) []byte {
 			for i := 0; i+1 < len(s); i += 2 {
 				cur = append(cur, byte(be16(s[i:])))
 			}
+
 			if string(cur) != from {
 				continue
 			}
@@ -112,9 +127,11 @@ func renamedFont(t *testing.T, to string) []byte {
 				s[2*i] = 0
 				s[2*i+1] = to[i]
 			}
+
 			patched++
 		}
 	}
+
 	require.Greater(t, patched, 0, "family %q patched", from)
 
 	return data
@@ -122,13 +139,16 @@ func renamedFont(t *testing.T, to string) []byte {
 
 func TestTextFontDir(t *testing.T) {
 	old := testFontDirs
+
 	testFontDirs = nil
+
 	t.Cleanup(func() { testFontDirs = old })
 	t.Setenv("RASM_FONT_DIR", "/tmp/rasm-fonts")
 	t.Setenv("HOME", "/home/someone")
 
 	dirs := fontDirs()
 	require.Equal(t, "/tmp/rasm-fonts", dirs[0], "RASM_FONT_DIR comes first")
+
 	last, ok := TextFontDir(len(dirs) - 1)
 	require.True(t, ok)
 	require.Equal(t, dirs[len(dirs)-1], last)
@@ -136,8 +156,10 @@ func TestTextFontDir(t *testing.T) {
 	dir, ok := TextFontDir(0)
 	require.True(t, ok)
 	require.Equal(t, "/tmp/rasm-fonts", dir)
+
 	_, ok = TextFontDir(-1)
 	require.False(t, ok)
+
 	_, ok = TextFontDir(len(dirs))
 	require.False(t, ok)
 
@@ -201,6 +223,7 @@ func TestFontIndexReady(t *testing.T) {
 	useFontDirs(t, dir)
 
 	require.False(t, FontIndexReady())
+
 	path, index, have, ok := fontNamed("Inter", 0)
 	require.True(t, ok, "the scan indexes the family name from the name table")
 	require.True(t, FontIndexReady())
@@ -219,6 +242,7 @@ func TestFontIndexReady(t *testing.T) {
 			n++
 		}
 	}
+
 	require.Equal(t, 2, n)
 
 	_, _, _, ok = fontNamed("No Such Family", 0)
@@ -231,9 +255,13 @@ func TestFontNamed(t *testing.T) {
 		deep := filepath.Join(root, "one", "two", "three", "four", "five")
 		require.NoError(t, os.MkdirAll(deep, 0o755))
 		useFontDirs(t, root)
+
 		name := strings.Repeat("A", 300)
-		const face = 160
-		const table = face + 12 + 65*16
+
+		const (
+			face  = 160
+			table = face + 12 + 65*16
+		)
 
 		data := make([]byte, table+18+2*len(name))
 		copy(data, "ttcf")
@@ -253,6 +281,7 @@ func TestFontNamed(t *testing.T) {
 		for i := range len(name) {
 			record[19+i*2] = 'A'
 		}
+
 		path := writeFont(t, deep, "deep.ttc", data)
 		got, index, _, ok := fontNamed(name, 0)
 		require.True(t, ok)
@@ -264,6 +293,7 @@ func TestFontNamed(t *testing.T) {
 	regular := mustFontBytes(t)
 	bold := append([]byte(nil), regular...)
 	patchWeight(t, bold, 700)
+
 	italic := append([]byte(nil), regular...)
 	patchItalic(t, italic)
 
@@ -296,6 +326,7 @@ func TestFontNamed(t *testing.T) {
 
 func fontNamedPathIs(t *testing.T, family, want string) bool {
 	t.Helper()
+
 	path, _, _, ok := fontNamed(family, 0)
 
 	return ok && path == want
@@ -304,11 +335,13 @@ func fontNamedPathIs(t *testing.T, family, want string) bool {
 func TestRescanFonts(t *testing.T) {
 	dir := t.TempDir()
 	useFontDirs(t, dir)
+
 	_, _, _, ok := fontNamed("Latte", 0)
 	require.False(t, ok)
 
 	writeFont(t, dir, "latte.ttf", renamedFont(t, "Latte"))
 	RescanFonts()
+
 	path, _, _, ok := fontNamed("Latte", 0)
 	require.True(t, ok, "RescanFonts reads the folders again")
 	require.Equal(t, filepath.Join(dir, "latte.ttf"), path)

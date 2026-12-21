@@ -131,22 +131,27 @@ func TestDrawTree(t *testing.T) {
 			ctx := coretest.Bind(sampleRoot(w))
 			defer ctx.Free()
 			defer ctx.Root.Free()
+
 			frame := gpu.NewRaster(widgetWidth, widgetHeight)
 			_, drawErr := ctx.Render(frame, widgetWidth, widgetHeight, true)
 			require.NoError(t, drawErr)
 			checkModal(t, w, frame)
+
 			got := fmt.Sprintf("%x", sha256.Sum256(frame.Image().Pix))
 			require.Equal(t, golden[name], got)
 		})
 		delete(golden, name)
 	}
+
 	require.Empty(t, golden)
 }
 
 func TestBase_BaseWidget(t *testing.T) {
 	const root = "widgets"
+
 	demos, err := filepath.Glob("docs/examples/*/*/widget.go")
 	require.NoError(t, err)
+
 	load := widgetImporter(t, demos)
 	absent := map[string][]string{
 		"label":    {"SetRows", "SetValue", "SetIconOn", "SetEmboss", "SetLive"},
@@ -166,6 +171,7 @@ func TestBase_BaseWidget(t *testing.T) {
 
 	entries, err := os.ReadDir(root)
 	require.NoError(t, err)
+
 	var dirs []string
 
 	for _, entry := range entries {
@@ -173,6 +179,7 @@ func TestBase_BaseWidget(t *testing.T) {
 			dirs = append(dirs, filepath.Join(root, entry.Name()))
 		}
 	}
+
 	require.NotEmpty(t, dirs)
 	t.Run("BenchmarkCoverage", func(t *testing.T) {
 		samples := map[string]bool{}
@@ -180,7 +187,9 @@ func TestBase_BaseWidget(t *testing.T) {
 		for _, w := range widgetSamples(t) {
 			name := widgetName(w)
 			require.False(t, samples[name], "duplicate benchmark for %s", name)
+
 			samples[name] = true
+
 			rasm.BaseOf(w).Free()
 		}
 
@@ -192,6 +201,7 @@ func TestBase_BaseWidget(t *testing.T) {
 				dir,
 			)
 		}
+
 		require.Len(t, samples, len(dirs))
 	})
 
@@ -204,15 +214,19 @@ func TestBase_BaseWidget(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			pkg := load(t, dir)
 			require.Equal(t, name, pkg.Name())
+
 			scope := pkg.Scope()
 			constructor, ok := scope.Lookup("New").(*types.Func)
 			require.True(t, ok, "missing constructor New")
+
 			sig := constructor.Signature()
 			require.Equal(t, 1, sig.Results().Len())
+
 			ptr, ok := sig.Results().At(0).Type().(*types.Pointer)
 
 			require.True(t, ok, "New must return a concrete pointer")
 			require.True(t, types.Implements(ptr, widget), "%s is not a widget", ptr)
+
 			typ, ok := ptr.Elem().(*types.Named)
 			require.True(t, ok && typ.Obj().Pkg() == pkg, "return the package's own widget")
 			require.Equal(t, name, strings.ToLower(typ.Obj().Name()))
@@ -222,6 +236,7 @@ func TestBase_BaseWidget(t *testing.T) {
 				obj, _, _ := types.LookupFieldOrMethod(ptr, false, nil, method)
 				require.Nil(t, obj, "%s promotes %s", name, method)
 			}
+
 			checkWidgetFiles(t, dir, typ, scope.Lookup("Opt") != nil)
 			checkWidgetTypes(t, scope, widget, typ.Obj().Name())
 			checkWidgetParameters(t, scope, sig, widget)
@@ -231,6 +246,7 @@ func TestBase_BaseWidget(t *testing.T) {
 
 func checkWidgetOwnership(t *testing.T, kernel *types.Scope, ptr *types.Pointer) {
 	t.Helper()
+
 	base := types.NewPointer(kernel.Lookup("Base").Type())
 	want, _, _ := types.LookupFieldOrMethod(base, false, nil, "BaseWidget")
 	got, _, _ := types.LookupFieldOrMethod(ptr, false, nil, "BaseWidget")
@@ -244,20 +260,25 @@ func widgetImporter(t *testing.T, demos []string) func(*testing.T, string) *type
 	for _, demo := range demos {
 		cmd.Args = append(cmd.Args, "./"+filepath.ToSlash(filepath.Dir(demo)))
 	}
+
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, "%s", out)
+
 	archives := map[string]string{}
 
 	for line := range strings.Lines(string(out)) {
 		path, archive, _ := strings.Cut(strings.TrimSpace(line), " ")
+
 		archives[path] = archive
 	}
+
 	imp := importer.ForCompiler(token.NewFileSet(), "gc", func(path string) (io.ReadCloser, error) {
 		return os.Open(archives[path])
 	})
 
 	return func(t *testing.T, dir string) *types.Package {
 		t.Helper()
+
 		pkg, err := imp.Import(path.Join(module, filepath.ToSlash(dir)))
 		require.NoError(t, err, "loading %s", dir)
 
@@ -273,15 +294,18 @@ func checkWidgetTypes(t *testing.T, scope *types.Scope, widget *types.Interface,
 		if fn, ok := obj.(*types.Func); ok && want != "Base" && fn.Exported() {
 			checkConstructor(t, fn, scope.Lookup(want).Type())
 		}
+
 		typ, ok := obj.(*types.TypeName)
 		if !ok {
 			continue
 		}
+
 		if _, ok := typ.Type().Underlying().(*types.Struct); ok &&
 			types.Implements(types.NewPointer(typ.Type()), widget) {
 			found = append(found, name)
 		}
 	}
+
 	require.Equal(t, []string{want}, found)
 }
 
@@ -290,6 +314,7 @@ func checkConstructor(t *testing.T, fn *types.Func, widget types.Type) {
 	if name == "New" {
 		return
 	}
+
 	require.False(t, strings.HasPrefix(name, "New"), "%s: use options for variants", name)
 
 	for result := range fn.Signature().Results().Variables() {
@@ -300,15 +325,19 @@ func checkConstructor(t *testing.T, fn *types.Func, widget types.Type) {
 func checkWidgetParameters(t *testing.T, scope *types.Scope, sig *types.Signature, widget *types.Interface) {
 	params := sig.Params()
 	end := params.Len()
+
 	if sig.Variadic() {
 		end--
+
 		child := params.At(end).Type().(*types.Slice).Elem()
 		require.True(t, types.Implements(child, widget), "expected variadic children, got %s", child)
 	}
+
 	opt := scope.Lookup("Opt")
 	if opt == nil {
 		return
 	}
+
 	fields, ok := opt.Type().Underlying().(*types.Struct)
 	require.True(t, ok, "Opt must be a struct")
 	require.Positive(t, fields.NumFields(), "omit empty Opt")
@@ -320,6 +349,7 @@ func checkWidgetParameters(t *testing.T, scope *types.Scope, sig *types.Signatur
 		if ptr, ok := param.(*types.Pointer); ok {
 			param = ptr.Elem()
 		}
+
 		require.False(t, types.Identical(param, opt.Type()), "duplicate Opt")
 	}
 }
@@ -335,6 +365,7 @@ func checkWidgetFiles(t *testing.T, dir string, typ *types.Named, options bool) 
 	}
 	w := read("widget.go")
 	require.True(t, definesType(w, name), "define %s in widget.go", name)
+
 	if options {
 		require.True(t, definesType(read("opt.go"), "Opt"), "define Opt in opt.go")
 	} else {
@@ -350,6 +381,7 @@ func checkWidgetFiles(t *testing.T, dir string, typ *types.Named, options bool) 
 			return
 		}
 	}
+
 	t.Fatal("define New in widget.go")
 }
 
@@ -369,10 +401,12 @@ func checkWidgetTests(t *testing.T, file *ast.File) {
 		if !ok || fn.Recv != nil || !strings.HasPrefix(fn.Name.Name, "Test") {
 			continue
 		}
+
 		if fn.Type.Params.NumFields() == 1 && fn.Body != nil && len(fn.Body.List) > 0 {
 			return
 		}
 	}
+
 	t.Fatal("missing widget tests")
 }
 
@@ -384,13 +418,17 @@ func checkComponents(t *testing.T, typ *types.Named, file *ast.File) {
 		if !ok || len(call.Args) < 2 {
 			continue
 		}
+
 		if types.ExprString(call.Fun) == "rasm.InitStack" {
 			attached["StackLayout"] = true
+
 			continue
 		}
+
 		if !strings.HasSuffix(types.ExprString(call.Fun), ".InitBase") {
 			continue
 		}
+
 		owner := types.ExprString(call.Args[0])
 
 		for _, arg := range call.Args[1:] {
@@ -404,10 +442,12 @@ func checkComponents(t *testing.T, typ *types.Named, file *ast.File) {
 		if !field.Embedded() {
 			continue
 		}
+
 		part, ok := field.Type().(*types.Named)
 		if !ok || part.Obj().Pkg() == nil || part.Obj().Pkg().Path() != module {
 			continue
 		}
+
 		if method, _, _ := types.LookupFieldOrMethod(part, true, part.Obj().Pkg(), "attachTo"); method != nil {
 			require.True(t, attached[field.Name()], "pass &%s to InitBase", field.Name())
 		}

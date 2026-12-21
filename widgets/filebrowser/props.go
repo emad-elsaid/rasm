@@ -16,6 +16,7 @@ func (w *Filebrowser) SetDir(path string) {
 	if strings.TrimSuffix(path, "/") == strings.TrimSuffix(w.Dir(), "/") {
 		return
 	}
+
 	rasm.Stale(w)
 	filemodel.Navigate(w.state, path, false)
 	w.Relayout()
@@ -47,6 +48,7 @@ func (w *Filebrowser) File() string {
 // SetButton changes the execute button label.
 func (w *Filebrowser) SetButton(text string) {
 	rasm.Stale(w)
+
 	w.state.ExecLabel = text
 	filemodel.UpdateExec(w.state)
 	w.Relayout()
@@ -56,11 +58,13 @@ func (w *Filebrowser) SetButton(text string) {
 // SetSearch updates the search field and filters the listing.
 func (w *Filebrowser) SetSearch(query string) {
 	rasm.Stale(w)
+
 	if field := w.state.SearchF; field != nil {
 		field.SetTextValue(query)
 		filemodel.SearchSet(w.state, query)
 		rasm.Invalidate(field)
 	}
+
 	w.Relayout()
 	w.Invalidate()
 }
@@ -73,6 +77,7 @@ func (w *Filebrowser) Search() string {
 // SetBookmarksFile reads bookmarks from path.
 func (w *Filebrowser) SetBookmarksFile(path string) {
 	rasm.Stale(w)
+
 	w.state.BookmarksPath = path
 	_ = filemodel.ReadBookmarks(w.state)
 	w.Relayout()
@@ -96,11 +101,13 @@ func (w *Filebrowser) SetFilters(filters []string) {
 // SetFilter selects the nearest available filter index.
 func (w *Filebrowser) SetFilter(index int) {
 	rasm.Stale(w)
+
 	f := w.state
 	if f.FilterDD != nil {
 		f.FilterDD.Value = float64(rasm.ClampI(index, 0, max(0, len(f.Filters)-1)))
 		rasm.Invalidate(f.FilterDD)
 	}
+
 	filemodel.FilterSort(f)
 }
 
@@ -112,10 +119,12 @@ func (w *Filebrowser) Filter() int {
 // SetShowHidden controls whether hidden entries appear in the listing.
 func (w *Filebrowser) SetShowHidden(show bool) {
 	rasm.Stale(w)
+
 	if button := w.state.BHidden; button != nil {
 		button.Value = rasm.Btof(show)
 		rasm.Invalidate(button)
 	}
+
 	filemodel.FilterSort(w.state)
 }
 
@@ -127,6 +136,7 @@ func (w *Filebrowser) ShowHidden() bool {
 // SetSort orders entries by name, modification time or size.
 func (w *Filebrowser) SetSort(order FBSort) {
 	rasm.Stale(w)
+
 	w.state.Sort = min(max(order, FBSortAlpha), FBSortSize)
 	filemodel.FilterSort(w.state)
 }
@@ -139,6 +149,7 @@ func (w *Filebrowser) Sort() FBSort {
 // SetInvert switches between normal and reversed sorting.
 func (w *Filebrowser) SetInvert(on bool) {
 	rasm.Stale(w)
+
 	w.state.Invert = on
 	filemodel.FilterSort(w.state)
 }
@@ -151,7 +162,9 @@ func (w *Filebrowser) Invert() bool {
 // SetMode updates the listing and action button for the requested dialog mode.
 func (w *Filebrowser) SetMode(mode FBMode) {
 	rasm.Stale(w)
+
 	f := w.state
+
 	f.Mode = min(max(mode, FBModeOpen), FBModeDirectory)
 	filemodel.UpdateExec(f)
 	w.Relayout()
@@ -166,6 +179,7 @@ func (w *Filebrowser) Mode() FBMode {
 // SetMultiple controls whether multiple files can be selected.
 func (w *Filebrowser) SetMultiple(on bool) {
 	rasm.Stale(w)
+
 	w.state.Multiple = on
 }
 
@@ -177,6 +191,7 @@ func (w *Filebrowser) Multiple() bool {
 // SetState updates the dialog state without submitting or cancelling it.
 func (w *Filebrowser) SetState(state FBState) {
 	rasm.Stale(w)
+
 	w.state.State = min(max(state, FBStateCancelled), FBStateChosen)
 }
 

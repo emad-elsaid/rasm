@@ -57,6 +57,7 @@ func fbPlacesRowAt(n *Fsmenu, y int) int {
 	rd := rasm.RendererOf(n)
 	pad := fbPlacesPadPx(rd)
 	i := (y - n.Y - pad) / rd.Unit()
+
 	if y >= n.Y+pad && i < len(f.Places[cat]) {
 		return i
 	}
@@ -68,6 +69,7 @@ func fbPlacesRowAt(n *Fsmenu, y int) int {
 func fbPlacesHot(n *Fsmenu) int {
 	f, cat := filemodel.Places(n.binding)
 	places := f.Places[cat]
+
 	if n.Hot < 0 || n.Hot >= len(places) || places[n.Hot].Path != n.Desc {
 		return -1
 	}
@@ -89,12 +91,15 @@ func (w *Fsmenu) Draw(rd *rasm.Renderer) {
 		row := rasm.R(w.X+pad, w.Y+pad+i*u, w.W-2*pad, u)
 		active := pl.Path == f.Dir // the current folder
 		st := 0
+
 		if active {
 			st |= rasm.STSelect
 		}
+
 		if i == fbPlacesHot(w) && w.Hovered() {
 			st |= rasm.STHover
 		}
+
 		col := rd.ListItem(i, row, st)
 		rd.TextIcon(row, pl.Label, pl.Icon, col, rasm.AlignLeft, true)
 	}
@@ -107,10 +112,12 @@ func (w *Fsmenu) PointerMove(e *rasm.InputEvent) int {
 		w.Hot = i
 		if i >= 0 {
 			f, cat := filemodel.Places(w.binding)
+
 			w.Desc = f.Places[cat][i].Path
 		} else {
 			w.Desc = ""
 		}
+
 		rasm.Invalidate(w)
 	}
 
@@ -129,9 +136,11 @@ func (w *Fsmenu) Leave() int {
 func (w *Fsmenu) Press(e *rasm.InputEvent) int {
 	f, cat := filemodel.Places(w.binding)
 	i := fbPlacesRowAt(w, e.Y)
+
 	if i < 0 {
 		return 0
 	}
+
 	filemodel.Navigate(f, f.Places[cat][i].Path, true)
 
 	return 1
@@ -142,12 +151,16 @@ func (w *Fsmenu) Key(e *rasm.InputEvent) int {
 	f, cat := filemodel.Places(w.binding)
 	removable := cat == filemodel.FBCatBookmarks || cat == filemodel.FBCatRecent
 	hot := fbPlacesHot(w)
+
 	if !removable || hot < 0 ||
 		!rasm.KeysymIs(e.Keysym, "Delete") && !rasm.KeysymIs(e.Keysym, "x") {
 		return 0 // bubbles up to the browser's keymap
 	}
+
 	filemodel.PlaceRemove(f, cat, hot)
+
 	w.Hot = -1
+
 	filemodel.SaveBookmarks(f)
 	rasm.Relayout(w)
 	rasm.Invalidate(w)

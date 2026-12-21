@@ -20,6 +20,7 @@ func New(left, right rasm.Widget, o Opt) *Split {
 	if o.Factor != nil {
 		f = *o.Factor
 	}
+
 	w := rasm.InitStack(&Split{}, o.StackOpt, []rasm.Widget{left, right})
 	w.setWeights(float32(f), rasm.BaseOf(left), rasm.BaseOf(right))
 
@@ -38,12 +39,15 @@ func (w *Split) SetSplit(f float32) {
 
 func (w *Split) setWeights(f float32, left, right *rasm.Base) {
 	rasm.Stale(w)
+
 	w.Split = f
 	if left != nil {
 		left.SetWeight(f)
 	}
+
 	if right != nil {
 		right.SetWeight(1 - f)
 	}
+
 	rasm.Relayout(w)
 }

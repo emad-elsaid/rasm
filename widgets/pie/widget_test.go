@@ -15,8 +15,11 @@ import (
 
 func TestOpenPie(t *testing.T) {
 	ctx, _ := menutest.MenuRig(t)
+
 	ctx.PointerX, ctx.PointerY = 200, 150
+
 	var picked []string
+
 	items := []rasm.MenuItem{
 		{Text: "West", Enabled: 1, Fn: func(any) { picked = append(picked, "West") }},
 		{Text: "East", Enabled: 1, Fn: func(any) { picked = append(picked, "East") }},
@@ -24,8 +27,11 @@ func TestOpenPie(t *testing.T) {
 		{Text: "North", Enabled: 1, Fn: func(any) { picked = append(picked, "North") }},
 	}
 	OpenPie(ctx, items, "", rasm.PlaceNone, rasm.PlaceNone)
+
 	pie := rasm.As[*Pie](ctx.Popup(ctx.PopupCount() - 1))
+
 	pie.Anim = 1 // no animation: the items are on the radius
+
 	ctx.Layout()
 
 	require.InDelta(t, float32(220), pie.cx, 0.01) // 100 * scale + 6 units
@@ -61,19 +67,26 @@ func TestOpenPie(t *testing.T) {
 
 func TestPie_Key(t *testing.T) {
 	ctx, _ := menutest.MenuRig(t)
+
 	ctx.PointerX, ctx.PointerY = 200, 150
+
 	var items []rasm.MenuItem
 
 	for i := 1; i <= 10; i++ {
 		name := "I" + strconv.Itoa(i)
+
 		items = append(items, rasm.MenuItem{
 			Text: name, Enabled: 1,
 			Fn: func(any) {},
 		})
 	}
+
 	OpenPie(ctx, items, "", rasm.PlaceNone, rasm.PlaceNone)
+
 	pie := rasm.As[*Pie](ctx.Popup(ctx.PopupCount() - 1))
+
 	pie.Anim = 1
+
 	ctx.Layout()
 	require.Equal(t, pieMaxItems, menu.RowCount(pie))
 	require.Equal(t, "More", menu.RowText(pie, pieMaxItems-1))
@@ -85,8 +98,10 @@ func TestPie_Key(t *testing.T) {
 
 	// the first item's accelerator is its first letter
 	OpenPie(ctx, items, "", rasm.PlaceNone, rasm.PlaceNone)
+
 	pie = rasm.As[*Pie](ctx.Popup(ctx.PopupCount() - 1))
 	pie.Anim = 1
+
 	ctx.Layout()
 	require.Equal(t, rune('i'), pie.accel[0])
 	ctx.Key("i", "i", 0)
@@ -95,8 +110,10 @@ func TestPie_Key(t *testing.T) {
 	// opened with a held key: a quick release turns it into a click pie
 	ctx.KeyHeld = "q"
 	OpenPie(ctx, items, "Title", rasm.PlaceNone, rasm.PlaceNone)
+
 	pie = rasm.As[*Pie](ctx.Popup(ctx.PopupCount() - 1))
 	pie.Anim = 1
+
 	ctx.Layout()
 	require.False(t, pie.clickStyle)
 	require.Equal(t, "q", pie.key)
@@ -111,6 +128,7 @@ func TestPieAccelRange(t *testing.T) {
 	start, end := pieAccelRange("界面", '界')
 	require.Equal(t, 0, start)
 	require.Equal(t, len("界"), end)
+
 	start, end = pieAccelRange("éclair", 'É')
 	require.Equal(t, 0, start)
 	require.Equal(t, len("é"), end)
@@ -122,6 +140,7 @@ func TestShow(t *testing.T) {
 	menu.Bind(ctx)
 	ctx.Configure(320, 240)
 	Show(ctx, []menu.Item{{Text: "North"}, {Text: "South"}}, "Mode", 50, 40)
+
 	pie := rasm.As[*Pie](ctx.Popup(ctx.PopupCount() - 1))
 	require.NotNil(t, pie)
 	require.Equal(t, 1, ctx.PopupCount())

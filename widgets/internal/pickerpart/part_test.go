@@ -26,11 +26,13 @@ func TestHSVRGBA(t *testing.T) {
 		require.InDelta(t, c.r, r, 1e-6, "hsv %v rgb", c.h)
 		require.InDelta(t, c.g, g, 1e-6)
 		require.InDelta(t, c.b, b, 1e-6)
+
 		h, s, v := RGBToHSV(r, g, b)
 		require.InDelta(t, c.hOut, h, 1e-5)
 		require.InDelta(t, c.sOut, s, 1e-5)
 		require.InDelta(t, c.vOut, v, 1e-5)
 	}
+
 	// a wrap: hue 1 renders as red
 	require.Equal(t, HSVRGBA(0, 1), HSVRGBA(1, 1))
 }

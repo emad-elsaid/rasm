@@ -43,7 +43,9 @@ func TestNewWindow(t *testing.T) {
 	clearOverrides(t)
 	t.Setenv("WAYLAND_DISPLAY", "")
 	t.Setenv("DISPLAY", "")
+
 	ctx := rasm.NewContext(column.New(column.Opt{}))
+
 	defer ctx.Free()
 
 	for _, tc := range []struct {
@@ -56,6 +58,7 @@ func TestNewWindow(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("RASM_HOST", tc.name)
+
 			window, err := NewWindow("test", ctx, 10, 10)
 			require.Nil(t, window)
 			require.ErrorIs(t, err, tc.want)
@@ -98,6 +101,7 @@ func TestRendererCandidates(t *testing.T) {
 	t.Setenv("RASM_HOST", "")
 	t.Setenv("WAYLAND_DISPLAY", "")
 	t.Setenv("DISPLAY", "")
+
 	cands := RendererCandidates()
 	require.Len(t, cands, 1)
 	require.Equal(t, selection.Software, cands[0].Name)

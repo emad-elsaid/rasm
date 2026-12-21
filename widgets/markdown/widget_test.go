@@ -15,8 +15,11 @@ func TestMarkdown_SetSource(t *testing.T) {
 	t.Run("HTML closure", func(t *testing.T) {
 		w := New("", Opt{})
 		s := coretest.New(w, 340, 180)
+
 		defer s.Close()
+
 		const source = "<script>\nlet x = 1;\n</script>\n"
+
 		w.SetSource(source)
 		s.Frame()
 		require.Len(t, w.Kids, 1)
@@ -24,10 +27,14 @@ func TestMarkdown_SetSource(t *testing.T) {
 	})
 
 	var target string
+
 	w := New("[**go**](https://example.org)", Opt{OnLink: func(s string) { target = s }})
 	s := coretest.New(w, 340, 420)
+
 	defer s.Close()
+
 	s.Frame()
+
 	link := w.Kids[0]
 	s.Click(link.X+4, link.Y+link.H/2, 0)
 	require.Equal(t, "https://example.org", target)
@@ -41,6 +48,7 @@ func TestMarkdown_SetSource(t *testing.T) {
 	for i, want := range []string{"Title", "3. one & &amp;", "4. two"} {
 		require.Equal(t, want, w.Kids[i].Widget.(*richtext.Richtext).DisplayText())
 	}
+
 	code := w.Kids[3].Widget.(*codeview.Codeview)
 	code.Copy()
 	require.Equal(t, "var a = 1\n", s.Clipboard())
@@ -52,10 +60,14 @@ func TestMarkdown_SetSource(t *testing.T) {
 func TestMarkdown_Arrange(t *testing.T) {
 	w := New("|name|description|\n|---|---|\n|A|some words to wrap over more than one line|\n|B|short|", Opt{})
 	s := coretest.New(w, 540, 420)
+
 	defer s.Close()
+
 	s.Frame()
 	require.Len(t, w.Kids, 6)
+
 	before := w.Kids[3].H
+
 	s.Resize(200, 420)
 	s.Frame()
 	require.Greater(t, w.Kids[3].H, before)

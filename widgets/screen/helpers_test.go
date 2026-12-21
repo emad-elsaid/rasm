@@ -23,15 +23,20 @@ func TestAreaByEditor(t *testing.T) {
 			t.Run(c.name, func(t *testing.T) {
 				first := area.New("Viewport", areaBody("view"), area.Opt{})
 				second := area.New("Properties", areaBody("props"), area.Opt{})
+
 				var firstClicks, secondClicks int
+
 				rasm.On(first, rasm.Handlers{Click: func() { firstClicks++ }})
 				rasm.On(second, rasm.Handlers{Click: func() { secondClicks++ }})
+
 				second.Retained = true
+
 				s := New(Opt{Axis: AxisV, Factor: c.factor}, first, second)
 				ctx := coretest.Bind(s)
 				viewport := AreaByEditor(s, "Viewport")
 
 				props := AreaByEditor(s, "Properties")
+
 				require.NotNil(t, viewport)
 				require.NotNil(t, props)
 				require.True(t, props.Retained)
@@ -53,8 +58,10 @@ func TestAreaByEditor(t *testing.T) {
 	t.Run("AreaAndScreenFillByDefault", func(t *testing.T) {
 		a := area.New("Viewport", areaBody("view"), area.Opt{})
 		require.InDelta(t, 1, float64(a.Fill), 1e-6)
+
 		s := New(Opt{Axis: AxisV}, a, area.New("Properties", areaBody("props"), area.Opt{}))
 		require.InDelta(t, 1, float64(s.Fill), 1e-6)
+
 		// Fixed keeps the natural size, as an explicit opt-out
 		f := area.New("Viewport", areaBody("view"), area.Opt{Fixed: true})
 		require.Zero(t, float64(f.Fill))
@@ -68,6 +75,7 @@ func TestAreaScreen(t *testing.T) {
 		s := New(Opt{Axis: AxisV, Factor: 0.6}, first, second)
 		require.Equal(t, "screen", s.Type())
 		require.Len(t, Areas(s), 2)
+
 		areas := Areas(s)
 
 		require.Equal(t, "Viewport", areas[0].Editor())
@@ -89,6 +97,7 @@ func TestAreaScreen(t *testing.T) {
 			require.NotZero(t, a.W)
 			require.NotZero(t, a.H)
 		}
+
 		require.NotZero(t, s.W)
 		require.NotZero(t, s.H)
 
@@ -106,6 +115,7 @@ func TestAreaScreen(t *testing.T) {
 
 		// swap and close
 		require.True(t, SwapArea(Areas(s)[0], Areas(s)[1]))
+
 		closed := Areas(s)[1]
 		require.True(t, CloseArea(closed))
 		require.Len(t, Areas(s), 1)
@@ -120,8 +130,10 @@ func TestAreaScreen(t *testing.T) {
 		s := New(Opt{Axis: AxisV, Factor: 0.5}, first, second)
 		ctx := coretest.Bind(s)
 		ctx.Configure(800, 400)
+
 		_, drawErr := ctx.Render(gpu.NewRaster(800, 400), 800, 400, true)
 		require.NoError(t, drawErr)
+
 		a, b := AreaByEditor(s, "Viewport"), AreaByEditor(s, "Properties")
 
 		require.NotNil(t, a)
@@ -134,8 +146,10 @@ func TestAreaScreen(t *testing.T) {
 		s2 := New(Opt{Axis: AxisH, Factor: 0.5}, first2, second2)
 		ctx2 := coretest.Bind(s2)
 		ctx2.Configure(800, 400)
+
 		_, drawErr = ctx2.Render(gpu.NewRaster(800, 400), 800, 400, true)
 		require.NoError(t, drawErr)
+
 		a2, b2 := AreaByEditor(s2, "Viewport"), AreaByEditor(s2, "Properties")
 
 		require.NotNil(t, a2)
@@ -148,8 +162,10 @@ func TestAreaScreen(t *testing.T) {
 		s3 := New(Opt{Axis: AxisV, Factor: 0.25}, first3, second3)
 		ctx3 := coretest.Bind(s3)
 		ctx3.Configure(800, 400)
+
 		_, drawErr = ctx3.Render(gpu.NewRaster(800, 400), 800, 400, true)
 		require.NoError(t, drawErr)
+
 		a3, b3 := AreaByEditor(s3, "Viewport"), AreaByEditor(s3, "Properties")
 
 		require.Less(t, a3.X, b3.X)
@@ -182,7 +198,9 @@ func TestAreaFull(t *testing.T) {
 func TestAreas(t *testing.T) {
 	first := area.New("Viewport", areaBody("view"), area.Opt{})
 	second := area.New("Properties", areaBody("props"), area.Opt{})
+
 	var got *area.Area
+
 	s := New(Opt{
 		Axis: AxisV,
 		OnWindow: func(area *area.Area) {
@@ -191,8 +209,10 @@ func TestAreas(t *testing.T) {
 	}, first, second)
 	ctx := coretest.Bind(s)
 	ctx.Configure(800, 400)
+
 	_, drawErr := ctx.Render(gpu.NewRaster(800, 400), 800, 400, true)
 	require.NoError(t, drawErr)
+
 	a := AreaByEditor(s, "Viewport")
 
 	index := 0
@@ -202,6 +222,7 @@ func TestAreas(t *testing.T) {
 			index = i
 		}
 	}
+
 	ctx.Deliver(s.BaseWidget(), rasm.NewEvent(s.BaseWidget(), rasm.EvArea, nil, float64(index), float64(AreaWindow)))
 	require.Same(t, a, got, "upstream's on_window")
 }
@@ -209,9 +230,11 @@ func TestAreas(t *testing.T) {
 func TestCreateArea(t *testing.T) {
 	empty := New(Opt{}, nil)
 	require.Len(t, Areas(empty), 0)
+
 	a := CreateArea(empty, "Outliner", AxisV, 0.5)
 	require.NotNil(t, a)
 	require.Equal(t, "Outliner", a.Editor())
+
 	b := CreateArea(empty, "Properties", AxisV, 0.5)
 	require.NotNil(t, b)
 	require.Len(t, Areas(empty), 2)

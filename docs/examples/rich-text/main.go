@@ -16,6 +16,7 @@ func main() {
 		{Text: "Build passed. ", Bold: true},
 		{Text: "View log", Link: "/build/42"},
 	}, richtext.Opt{OnLink: func(target string) { fmt.Println(target) }})
+
 	// #endregion rich-text
 	example.Show("rich-text", 480, 300, status)
 }

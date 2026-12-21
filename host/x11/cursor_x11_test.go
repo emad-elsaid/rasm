@@ -16,9 +16,11 @@ import (
 
 func newCursorWindow(t *testing.T) *Window {
 	t.Helper()
+
 	if os.Getenv("DISPLAY") == "" || !Supported() {
 		t.Fatal("no X11 display")
 	}
+
 	win, err := NewWindow("cursor test", rasm.NewContext(column.New(column.Opt{})), 32, 32)
 	require.NoError(t, err)
 
@@ -31,6 +33,7 @@ func TestWindow_SetCursor(t *testing.T) {
 		win.Free()
 		require.NotPanics(t, func() {
 			win.mu.Lock()
+
 			win.xid = 1 // a SetCursor that passed the open check before Free ran
 			win.mu.Unlock()
 			win.applyCursor(rasm.CursorProgress)
@@ -43,6 +46,7 @@ func TestWindow_SetCursor(t *testing.T) {
 		win := newCursorWindow(t)
 
 		var wg sync.WaitGroup
+
 		for range 4 {
 			wg.Go(func() {
 				for i := range 50 {
@@ -50,6 +54,7 @@ func TestWindow_SetCursor(t *testing.T) {
 				}
 			})
 		}
+
 		win.Free()
 		wg.Wait()
 	})

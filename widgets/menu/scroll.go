@@ -19,19 +19,24 @@ func (n *Menu) Arrange(_ *rasm.Renderer) {
 func (n *Menu) Wheel(e *rasm.InputEvent) int {
 	limit := n.scrollLimit()
 	step := e.Delta * menuRowH(n) * 2
+
 	if e.WheelY != 0 {
 		step = rasm.ScrollTake(&n.wheelRem, e.WheelY)
 	}
+
 	next := rasm.ClampI(n.scroll-step, 0, limit)
 	if rasm.ScrollAtEnd(next, limit, e.WheelY) {
 		n.wheelRem = 0
 	}
+
 	if next != n.scroll {
 		n.scroll = next
 		n.Hot = menuRowAt(n, e.Y)
+
 		if menuChildRow(n) >= 0 {
 			n.Ctx().ClosePopupsAfter(n)
 		}
+
 		rasm.Invalidate(n)
 	}
 
@@ -42,6 +47,7 @@ func (n *Menu) rowOffsets() []int {
 	if len(n.offsets) == 0 {
 		row, sep := menuRowH(n), menuSepH(n)
 		items := menuItems(n)
+
 		if cap(n.offsets) < len(items)+1 || len(items)+1 < cap(n.offsets)/4 {
 			n.offsets = make([]int, len(items)+1)
 		} else {
@@ -53,6 +59,7 @@ func (n *Menu) rowOffsets() []int {
 			if menuSpecIsSep(&items[i]) {
 				h = sep
 			}
+
 			n.offsets[i+1] = n.offsets[i] + h
 		}
 	}
@@ -63,6 +70,7 @@ func (n *Menu) rowOffsets() []int {
 func (n *Menu) viewport() rasm.Rect {
 	p := min(menuPad(n), n.H/4, n.W/4)
 	title := menuTitleH(n)
+
 	if n.H-2*p < title+menuRowH(n) {
 		title = 0
 	}
@@ -80,7 +88,9 @@ func (n *Menu) reveal(row int) {
 	if row < 0 || row >= n.RowCount() {
 		return
 	}
+
 	offsets := n.rowOffsets()
+
 	n.scroll = min(offsets[row], max(n.scroll, offsets[row+1]-n.viewport().H()))
 }
 
@@ -105,8 +115,10 @@ func menuRowAt(n *Menu, y int) int {
 	if y < v.Ymin || y >= v.Ymax {
 		return -1
 	}
+
 	items := menuItems(n)
 	i := n.rowIndex(y)
+
 	if i >= len(items) || menuSpecIsSep(&items[i]) || items[i].Enabled == 0 {
 		return -1
 	}

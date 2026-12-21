@@ -16,8 +16,12 @@ import (
 func main() {
 	// #region reorderable
 	result := label.New("", label.Opt{})
-	var stack *reorderable.Reorderable
-	var scale, offset *number.Number
+
+	var (
+		stack         *reorderable.Reorderable
+		scale, offset *number.Number
+	)
+
 	update := func() {
 		x := 10.0
 
@@ -29,16 +33,20 @@ func main() {
 				x += offset.Value
 			}
 		}
+
 		result.SetText(fmt.Sprintf("Input: 10     Output: %.2f", x))
 	}
 
 	opts := number.Opt{OnChange: func(float64) { update() }}
+
 	scale = number.New("Scale", 2, opts)
 	offset = number.New("Offset", 3, opts)
 	stack = reorderable.New(reorderable.Opt{
 		OnMove: func(int, int) { update() },
 	}, scale, offset)
+
 	update()
+
 	root := column.New(column.Opt{}, stack, result)
 	// #endregion reorderable
 	example.Show("reorderable", 400, 180, root)

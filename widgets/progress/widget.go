@@ -20,6 +20,7 @@ func New(value float64, o Opt) *Progress {
 	rasm.InitBase(n, &n.Caption, &n.FactorValue)
 	o.Apply(n)
 	n.SetFactor(value)
+
 	if o.Text != "" {
 		n.SetText(o.Text)
 	}
@@ -46,11 +47,14 @@ func (*Progress) Measure(rd *rasm.Renderer) (int, int) {
 func (w *Progress) Draw(rd *rasm.Renderer) {
 	r := rasm.NodeRect(w)
 	st := 0
+
 	if !w.Enabled() {
 		st = rasm.STDisabled
 	}
+
 	col := rd.WidgetState(&rd.Theme.Progress, st)
 	rd.WidgetProgress(&col, r, w.Corners, float32(w.Factor))
+
 	if w.Text != "" {
 		rd.TextIn(r, w.Text, col.Text, rasm.AlignCenter, false)
 	}

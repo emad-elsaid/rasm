@@ -15,6 +15,7 @@ func main() {
 
 		return
 	}
+
 	// #region list-basic
 	list := list.New(
 		[]string{"Cube", "Camera", "Light", "Mesh", "Empty"},

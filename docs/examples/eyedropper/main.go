@@ -18,6 +18,7 @@ func main() {
 	// #region eyedropper
 	palette := canvas.New(canvas.Opt{})
 	palette.SetGeometry(rasm.Geom{Reqh: 92})
+
 	colors := [][4]float32{
 		{0.9, 0.2, 0.3, 1},
 		{1, 0.65, 0.1, 1},
@@ -33,6 +34,7 @@ func main() {
 			Coords: []float32{x, 4, x + 56, 88}, Fill: color,
 		})
 	}
+
 	result := label.New("No pixel selected", label.Opt{})
 	pick := button.New("Pick a pixel", button.Opt{OnClick: func() {
 		palette.Ctx().BeginModal(eyedropper.New(func(rgb [3]float32) {

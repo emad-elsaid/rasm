@@ -68,6 +68,7 @@ func (r *ThemeRegistry) At(i int) *Theme {
 	if d == nil {
 		return nil
 	}
+
 	t := d.theme
 
 	return &t

@@ -29,6 +29,7 @@ func (c *Cache[K, E]) Get(k K) (E, bool) {
 
 		return zero, false
 	}
+
 	e, ok := c.items[k]
 
 	return e, ok
@@ -41,13 +42,18 @@ func (c *Cache[K, E]) Put(k K, e E) (evicted E, ok bool) {
 
 		return old, true
 	}
+
 	c.order = append(c.order, k)
 	c.items[k] = e
+
 	if len(c.order) > c.max {
 		old := c.order[0]
+
 		var zero K
+
 		c.order[0] = zero // drop the key so eviction does not retain it
 		c.order = c.order[1:]
+
 		v := c.items[old]
 		delete(c.items, old)
 
@@ -62,10 +68,13 @@ func (c *Cache[K, E]) Delete(k K) {
 	if c == nil {
 		return
 	}
+
 	if _, ok := c.items[k]; !ok {
 		return
 	}
+
 	delete(c.items, k)
+
 	if i := slices.Index(c.order, k); i >= 0 {
 		c.order = slices.Delete(c.order, i, i+1)
 	}

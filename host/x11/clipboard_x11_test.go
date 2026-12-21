@@ -16,6 +16,7 @@ import (
 
 func TestClipReply(t *testing.T) {
 	const incr xproto.Atom = 99
+
 	big := strings.Repeat("x", 5)
 
 	tests := []struct {
@@ -44,6 +45,7 @@ func TestClipReply(t *testing.T) {
 
 func TestServable(t *testing.T) {
 	defer hostutil.SetClipboardBudget(hostutil.ClipboardBudget())
+
 	hostutil.SetClipboardBudget(2)
 	require.True(t, servable("hi", true))
 	require.False(t, servable("hi", false))
@@ -53,6 +55,7 @@ func TestServable(t *testing.T) {
 func TestClipBudget(t *testing.T) {
 	require.Zero(t, clipBudget(-1))
 	require.Equal(t, 5, clipBudget(5))
+
 	limit := clipBudget(math.MaxInt)
 	require.Positive(t, limit)
 	require.Equal(t, min(int64(math.MaxInt), int64(math.MaxUint32))-35, int64(limit))
@@ -60,12 +63,15 @@ func TestClipBudget(t *testing.T) {
 
 func TestClipRequest_Accept(t *testing.T) {
 	const incr = 99
+
 	header := &xproto.GetPropertyReply{Type: incr, Format: 32, Value: []byte{3, 0, 0, 0}}
+
 	t.Run("binary image", func(t *testing.T) {
 		chunk := &xproto.GetPropertyReply{Type: 7, Format: 8, Value: []byte{0xff, 0, 0x89}}
 		req := &clipRequest{target: 7, image: true, budget: 3}
 		require.False(t, req.accept(chunk, incr))
 		require.Equal(t, chunk.Value, []byte(req.text))
+
 		req = &clipRequest{target: 7, image: true, budget: 3}
 		require.True(t, req.accept(header, incr))
 		require.True(t, req.accept(chunk, incr))
@@ -85,6 +91,7 @@ func TestClipRequest_Accept(t *testing.T) {
 		for _, b := range []byte("界") {
 			require.True(t, req.accept(&xproto.GetPropertyReply{Format: 8, Value: []byte{b}}, incr))
 		}
+
 		require.False(t, req.ok)
 		require.False(t, req.accept(&xproto.GetPropertyReply{Format: 8}, incr))
 		require.True(t, req.ok)

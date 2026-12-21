@@ -52,6 +52,7 @@ func makeSample() (dir string, cleanup func(), err error) {
 	if err != nil {
 		return "", func() {}, err
 	}
+
 	if err := writeSample(root); err != nil {
 		_ = os.RemoveAll(root)
 
@@ -66,6 +67,7 @@ func writeSample(root string) error {
 	if err := os.MkdirAll(filepath.Join(root, "Projects"), 0o755); err != nil {
 		return err
 	}
+
 	now := time.Now()
 
 	files := []struct {
@@ -88,6 +90,7 @@ func writeSample(root string) error {
 		if err := os.WriteFile(p, make([]byte, f.size), 0o644); err != nil {
 			return err
 		}
+
 		mt := now.Add(-f.ago)
 		if err := os.Chtimes(p, mt, mt); err != nil {
 			return err
@@ -101,6 +104,7 @@ func main() {
 	timeout := flag.Duration("timeout", 8*time.Second, "run time (0: until closed)")
 	dump := flag.String("dump", "", "write the rendered raster to this PNG")
 	dirFlag := flag.String("dir", "", "folder to browse (default: a per-run temporary sample)")
+
 	flag.Parse()
 
 	if code := run(*timeout, *dump, *dirFlag); code != 0 {
@@ -120,9 +124,13 @@ func run(timeout time.Duration, dump, dirFlag string) int {
 
 	dir := dirFlag
 	sample := dir == ""
+
 	if sample {
-		var cleanup func()
-		var err error
+		var (
+			cleanup func()
+			err     error
+		)
+
 		dir, cleanup, err = makeSample()
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "filedemo:", err)
@@ -137,15 +145,21 @@ func run(timeout time.Duration, dump, dirFlag string) int {
 
 const W, H = 1000, 620
 
-func showBrowser(timeout time.Duration, dump, dir string, sample bool) int {
+func newBrowser(dir string) *filebrowser.Filebrowser {
 	fb := filebrowser.New("", filebrowser.Opt{})
 	fb.SetMode(filebrowser.FBModeOpen)
 	fb.SetMultiple(true)
 	fb.SetFilters([]string{"All files\t*", "Text\t.txt .md", "Images\t.png .jpg"})
 	fb.SetDir(dir)
 
+	return fb
+}
+
+func showBrowser(timeout time.Duration, dump, dir string, sample bool) int {
+	fb := newBrowser(dir)
 	ctx := rasm.NewContext(fb)
 	menu.Bind(ctx)
+
 	win, err := host.NewWindow("Rasm file browser", ctx, W, H)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "filedemo: cannot open a window:", err)
@@ -153,7 +167,9 @@ func showBrowser(timeout time.Duration, dump, dir string, sample bool) int {
 		return 1
 	}
 	defer win.Free()
+
 	win.Show()
+
 	if err := win.RenderNow(); err != nil {
 		log.Print(err)
 	}
@@ -164,30 +180,38 @@ func showBrowser(timeout time.Duration, dump, dir string, sample bool) int {
 
 		return 1
 	}
+
 	if sample {
 		selectSample(ctx, list)
+
 		if err := win.RenderNow(); err != nil {
 			log.Print(err)
 		}
 	}
+
 	r := win.Raster()
 	status := checkBrowser(win, fb, list, dir, sample)
+
 	if status == 1 {
 		return 1
 	}
+
 	if dump != "" {
 		if err := demoutil.DumpRaster(r, dump); err != nil {
 			fmt.Fprintln(os.Stderr, "filedemo:", err)
 
 			return 1
 		}
+
 		fmt.Println("wrote", dump)
 	}
+
 	if status == 2 {
 		fmt.Println("pixel checks failed")
 
 		return 2
 	}
+
 	demoutil.RunWindow(win, timeout)
 
 	return 0
@@ -197,9 +221,11 @@ func selectSample(ctx *rasm.Context, list *filelist.Filelist) {
 	for _, row := range []int{2, 4} {
 		r := list.RowRect(row)
 		mods := 0
+
 		if row == 4 {
 			mods = rasm.Ctrl
 		}
+
 		x, y := list.X+100, r.Ymin+r.H()/2
 		ctx.Press(x, y, mods)
 		ctx.Release(x, y, mods)
@@ -229,17 +255,21 @@ func checkBrowser(
 	fmt.Printf("listing: count=%d selected=%d item_h=%d header_h=%d\n", count, selected, itemH, headerH)
 
 	ok := checkColors(r, list, sample)
+
 	inkOK, err := checkInk(r, fb, list, tileH, sample)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 
 		return 1
 	}
+
 	if sample {
 		selectedPass := selected == 2
+
 		ok = ok && selectedPass
 		fmt.Printf("check %-18s got=%d want=2 pass=%v\n", "selected index", selected, selectedPass)
 	}
+
 	if !ok || !inkOK {
 		return 2
 	}
@@ -266,11 +296,13 @@ func checkColors(r *gpu.Raster, list *filelist.Filelist, sample bool) bool {
 		want [4]uint8
 		tol  int
 	}
+
 	checks := []check{
 		{"header bar", W - 3, margin + bh/2, headerWant, 1},
 		{"execute bar", W - 3, H - barH + margin + bh/2, headerWant, 1},
 		{"side region", 2, H - 2, theme.RegionBg, 0},
 	}
+
 	if sample {
 		checks = append(checks,
 			check{"selected row", selX, bgY, theme.ListItem.InnerSel, 1},
@@ -285,6 +317,7 @@ func checkColors(r *gpu.Raster, list *filelist.Filelist, sample bool) bool {
 	for _, c := range checks {
 		px := demoutil.Px(r, c.x, c.y)
 		pass := demoutil.Near(px, c.want, c.tol)
+
 		ok = ok && pass
 		fmt.Printf("check %-18s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",
 			c.name, c.x, c.y, px&0xFFFFFF,
@@ -309,14 +342,17 @@ func checkInk(
 			pathNode = k
 		}
 	}
+
 	if pathNode == nil {
 		return false, fmt.Errorf("filedemo: path field not found")
 	}
+
 	th := rasm.ActiveTheme()
 	inkChecks := []inkCheck{
 		{"path ink", rasm.R(pathNode.X, pathNode.Y, pathNode.W, pathNode.H), th.Textfield.Text, 20},
 		{"side ink", rasm.R(fb.X, fb.Y, int(10*float32(u)), fb.H), th.Text, 40},
 	}
+
 	if sample {
 		borderX := int(0.4 * float32(u))
 		tileW := list.W - 2*borderX
@@ -328,6 +364,7 @@ func checkInk(
 		dateX := list.X + nameW
 		sizeX := list.X + nameW + dateW
 		y, h := list.RowRect(2).Ymin+2, tileH-4
+
 		inkChecks = append(inkChecks,
 			inkCheck{"date ink", rasm.R(dateX+colPad, y, dateW-2*colPad, h), th.FileText, 20},
 			inkCheck{"size ink", rasm.R(sizeX+colPad, y, sizeW-2*colPad, h), th.FileText, 8},
@@ -340,6 +377,7 @@ func checkInk(
 	for _, c := range inkChecks {
 		got := inkCount(r, c.rect, c.ink)
 		pass := got >= c.need
+
 		ok = ok && pass
 		fmt.Printf("check %-18s count=%d need>=%d pass=%v\n", c.name, got, c.need, pass)
 	}

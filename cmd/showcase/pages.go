@@ -52,6 +52,7 @@ func section(title, blurb string, content ...rasm.Widget) rasm.Widget {
 	if blurb != "" {
 		body = append(body, label.New(blurb, label.Opt{Muted: true}))
 	}
+
 	body = append(body, content...)
 
 	return panel.New(title, panel.Opt{}, body...)
@@ -77,6 +78,7 @@ func (d *demo) buildPages() ([]string, *tabsw.Tabs) {
 		"Editors", "Motion", "Layout", "Menus", "Screen", "Media", "Custom",
 		"Text", "Creative", "Workspace",
 	}
+
 	tabs := tabsw.New([]tabsw.Tab{
 		{Title: d.pages[0], Page: d.overviewPage()},
 		{Title: d.pages[1], Page: d.buttonsPage()},
@@ -104,9 +106,10 @@ func (d *demo) buildPages() ([]string, *tabsw.Tabs) {
 	return d.pages, tabs
 }
 
-func (d *demo) overviewPage() rasm.Widget {
+func (d *demo) overviewHeader() rasm.Widget {
 	d.themeName = label.New("theme "+rasm.ThemeName(), label.Opt{Fixed: true, Muted: true})
-	hero := box.New(
+
+	return box.New(
 		box.Opt{Spacing: new(6), Padding: 12},
 		label.New("A working tour of Rasm", label.Opt{Bold: true}),
 		label.New(
@@ -124,15 +127,22 @@ func (d *demo) overviewPage() rasm.Widget {
 			),
 		),
 	)
+}
+
+func (d *demo) overviewPage() rasm.Widget {
+	hero := d.overviewHeader()
 
 	nav := make([]rasm.Widget, 0, len(d.pages)-1)
+
 	for i := 1; i < len(d.pages); i++ {
 		index := i
+
 		nav = append(nav, buttonw.New(d.pages[i], buttonw.Opt{
 			Desc:    "Open the " + d.pages[i] + " tab",
 			OnClick: func() { d.goTab(index) },
 		}))
 	}
+
 	quick := section(
 		"Jump in",
 		"Each tab is a family: variants side by side, every callback wired to the footer status.",
@@ -183,6 +193,7 @@ func featureChips() rasm.Widget {
 			Muted: true,
 		}))
 	}
+
 	chips := section("What the demo exercises", "Twenty of the capabilities that show up across the tabs.",
 		grid.New(grid.Opt{Spacing: new(4), Columns: new(4)}, cells...))
 
@@ -243,12 +254,14 @@ func (d *demo) clickCounter() rasm.Widget {
 		drow(
 			buttonw.New("+1", buttonw.Opt{Fixed: true, OnClick: func() {
 				cur := 0
+
 				_, _ = fmt.Sscanf(counter.Text, "%d", &cur)
 				counter.SetText(fmt.Sprintf("%d clicks", cur+1))
 				add(1)()
 			}}),
 			buttonw.New("+10", buttonw.Opt{Fixed: true, OnClick: func() {
 				cur := 0
+
 				_, _ = fmt.Sscanf(counter.Text, "%d", &cur)
 				counter.SetText(fmt.Sprintf("%d clicks", cur+10))
 				add(10)()
@@ -384,6 +397,7 @@ func (d *demo) typedEvents() rasm.Widget {
 			d.flash("raw wheel · %.2f · mods %d", delta, mods)
 		},
 	})
+
 	raw := section("Typed events", "Opt.Events turns on raw delivery; the handler receives typed Rasm events.", events)
 
 	return raw

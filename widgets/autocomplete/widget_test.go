@@ -22,6 +22,7 @@ func TestAutocomplete_Key(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var submitted, changed string
+
 			editor := textarea.Opt{
 				OnSubmit: func(s string) { submitted = s },
 				OnChange: func(s string) { changed = s },
@@ -32,6 +33,7 @@ func TestAutocomplete_Key(t *testing.T) {
 					if trigger == '@' && query == "é" {
 						return []string{"Éric", "Élodie"}
 					}
+
 					if trigger == '/' && query == "h" {
 						return []string{"help"}
 					}
@@ -40,11 +42,14 @@ func TestAutocomplete_Key(t *testing.T) {
 				},
 			})
 			s := coretest.New(w, 420, 180)
+
 			defer s.Close()
+
 			s.Frame()
 			s.Ctx.FocusNode(w)
 			s.Key(tc.prefix+tc.token, "", 0)
 			s.Frame()
+
 			if tc.key != "" {
 				require.Equal(t, 1, s.Ctx.PopupCount())
 			}
@@ -58,8 +63,10 @@ func TestAutocomplete_Key(t *testing.T) {
 				if tc.key == "Return" {
 					s.Key("", "Down", 0)
 				}
+
 				s.Key("", tc.key, 0)
 			}
+
 			require.Equal(t, tc.want, w.TextValue())
 			require.Equal(t, tc.want, changed)
 			require.Empty(t, submitted)

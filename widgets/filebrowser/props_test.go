@@ -14,8 +14,10 @@ import (
 func TestFilebrowser_SetMode(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0o644))
+
 	n := New("", Opt{})
 	f := n.state
+
 	f.BookmarksPath = filepath.Join(t.TempDir(), "bookmarks.txt")
 	filemodel.Navigate(f, dir, false)
 
@@ -36,6 +38,7 @@ func TestFilebrowser_SetMode(t *testing.T) {
 	require.True(t, f.Invert)
 
 	require.Equal(t, f.Nvis, w.Count())
+
 	width, height := w.DialogSize()
 	require.Equal(t, fbDialogW*rasm.RendererOf(n).Unit(), width)
 	require.Equal(t, fbDialogH*rasm.RendererOf(n).Unit(), height)
@@ -50,6 +53,7 @@ func TestFilebrowser_SetMode(t *testing.T) {
 
 	t.Run("file path property", func(t *testing.T) {
 		w.SetDir(dir)
+
 		p := filepath.Join(dir, "sub", "name.txt")
 		require.NoError(t, os.Mkdir(filepath.Join(dir, "sub"), 0o755))
 		w.SetFile(p)

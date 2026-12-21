@@ -37,6 +37,7 @@ type GraphEditor struct {
 func New(opt Opt) *GraphEditor {
 	w := &GraphEditor{opt: opt, selected: -1, hi: Point{Time: 1, Value: 1}}
 	rasm.InitBase(w)
+
 	w.HeightUnits = 10
 
 	return w
@@ -58,6 +59,7 @@ func (w *GraphEditor) SetKeys(keys []Keyframe) {
 	if !w.opt.Path {
 		slices.SortStableFunc(w.keys, func(a, b Keyframe) int { return cmp.Compare(a.Time, b.Time) })
 	}
+
 	w.selected = -1
 	w.dragging = false
 	w.Invalidate()
@@ -77,6 +79,7 @@ func (w *GraphEditor) Selected() int {
 func (w *GraphEditor) Segment(i int) [4]Point {
 	a, b := w.keys[i], w.keys[i+1]
 	c, d := a.add(a.Out), b.add(b.In)
+
 	if !w.opt.Path {
 		c.Time = min(b.Time, max(a.Time, c.Time))
 		d.Time = min(b.Time, max(a.Time, d.Time))
@@ -91,6 +94,7 @@ func (w *GraphEditor) SetView(lo, hi Point) {
 	if !(span.Time > 0 && span.Value > 0) || math.IsInf(span.Time, 0) || math.IsInf(span.Value, 0) {
 		return
 	}
+
 	w.lo, w.hi = lo, hi
 	w.Invalidate()
 }
@@ -125,6 +129,7 @@ func (w *GraphEditor) Press(e *rasm.InputEvent) int {
 	w.lastX, w.lastY = e.X, e.Y
 	w.dragging = true
 	w.selected, w.target, w.start = w.hit(e.X, e.Y)
+
 	if w.selected >= 0 && w.target == anchor {
 		switch {
 		case rasm.EvShift(e) && w.selected > 0:
@@ -133,6 +138,7 @@ func (w *GraphEditor) Press(e *rasm.InputEvent) int {
 			w.target = outgoing
 		}
 	}
+
 	w.Invalidate()
 
 	return 1
@@ -143,18 +149,24 @@ func (w *GraphEditor) Drag(e *rasm.InputEvent) int {
 	if !w.dragging {
 		return 0
 	}
+
 	w.lastX, w.lastY = e.X, e.Y
+
 	delta := w.At(e.X, e.Y).sub(w.At(w.pressX, w.pressY))
 	i := w.selected
+
 	if i < 0 {
 		lo := w.start.sub(delta)
 		w.SetView(lo, lo.add(w.hi.sub(w.lo)))
 
 		return 1
 	}
+
 	p := w.start.add(delta)
+
 	p.Time = snap(p.Time, w.opt.Snap.Time)
 	p.Value = snap(p.Value, w.opt.Snap.Value)
+
 	key := w.keys[i]
 
 	if !w.opt.Path {
@@ -173,6 +185,7 @@ func (w *GraphEditor) Drag(e *rasm.InputEvent) int {
 	if key != w.keys[i] {
 		w.keys[i] = key
 		w.Invalidate()
+
 		if w.opt.OnChange != nil {
 			w.opt.OnChange(i, key)
 		}
@@ -186,6 +199,7 @@ func (w *GraphEditor) Release(e *rasm.InputEvent) int {
 	if e.X != w.lastX || e.Y != w.lastY {
 		w.Drag(e)
 	}
+
 	w.dragging = false
 
 	return 1
@@ -196,6 +210,7 @@ func (w *GraphEditor) Wheel(e *rasm.InputEvent) int {
 	if e.Delta == 0 || w.dragging {
 		return 0
 	}
+
 	at := w.At(e.X, e.Y)
 	factor := math.Pow(0.8, float64(e.Delta))
 	zoom := func(p Point) Point {
@@ -221,6 +236,7 @@ func (w *GraphEditor) hit(x, y int) (int, part, Point) {
 	check := func(i int, kind part, p Point) {
 		px, py := w.Position(p)
 		dist := math.Hypot(float64(px)-float64(x), float64(py)-float64(y))
+
 		if dist < best {
 			best, index, target, start = dist, i, kind, p
 		}
@@ -244,6 +260,7 @@ func (w *GraphEditor) boundTime(i int, t float64) float64 {
 	if i > 0 {
 		lo = w.keys[i-1].Time
 	}
+
 	if i+1 < len(w.keys) {
 		hi = w.keys[i+1].Time
 	}
@@ -258,17 +275,21 @@ func (w *GraphEditor) boundTime(i int, t float64) float64 {
 			if t <= lo {
 				t = snapAfter(lo, step)
 			}
+
 			if t >= hi {
 				t = -snapAfter(-hi, step)
 			}
+
 			if t <= lo || t >= hi {
 				return w.keys[i].Time
 			}
 
 			return t
 		}
+
 		lo = math.Nextafter(lo, math.Inf(1))
 		hi = math.Nextafter(hi, math.Inf(-1))
+
 		if lo > hi {
 			return w.keys[i].Time
 		}

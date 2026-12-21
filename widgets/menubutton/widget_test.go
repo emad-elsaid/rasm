@@ -17,16 +17,20 @@ var testRD = rasm.NewRenderer()
 func TestMenubutton_Draw(t *testing.T) {
 	ctx, root := menutest.PickerRig(t)
 	mb := New("", nil, Opt{})
+
 	mb.Text = "File"
 	root.Add(mb)
 	ctx.Layout()
+
 	src := []menu.Item{{Text: "Open"}, {Text: "Save"}}
 	mb.SetMenuItems(src)
+
 	src[0].Text = "Changed"
 	require.Equal(t, "Open", mb.items[0].Text, "items are copied")
 
 	require.Equal(t, 1, mb.Press(&rasm.InputEvent{}))
 	require.Equal(t, 1, ctx.PopupCount())
+
 	popup := ctx.Popup(0)
 	require.Same(t, mb.BaseWidget(), ctx.PopupOwner(0))
 	require.Equal(t, 2, menu.RowCount(popup))
@@ -39,8 +43,10 @@ func TestMenubutton_Draw(t *testing.T) {
 
 	// the plain draw shows the centered label
 	r := menutest.DrawRig(testRD, 120, 40)
+
 	mb.X, mb.Y, mb.W, mb.H = 10, 5, 80, rasm.Unit()
 	mb.Draw(testRD)
+
 	ink := 0
 
 	for y := mb.Y; y < mb.Y+mb.H; y++ {
@@ -50,7 +56,9 @@ func TestMenubutton_Draw(t *testing.T) {
 			}
 		}
 	}
+
 	require.Greater(t, ink, 0)
+
 	plain := menutest.Pixel(r, mb.X+4, mb.Y+mb.H/2)
 	require.Zero(t, plain, "no pulldown backdrop without hover")
 
@@ -58,6 +66,7 @@ func TestMenubutton_Draw(t *testing.T) {
 	ctx.Hover = &mb.Base
 	r = menutest.DrawRig(testRD, 120, 40)
 	mb.Draw(testRD)
+
 	hover := menutest.Pixel(r, mb.X+4, mb.Y+mb.H/2)
 	require.NotZero(t, hover, "hover draws the pulldown backdrop")
 }
@@ -65,6 +74,7 @@ func TestMenubutton_Draw(t *testing.T) {
 func TestMenubutton_Key(t *testing.T) {
 	ctx, root := menutest.PickerRig(t)
 	mb := New("", nil, Opt{})
+
 	mb.Text = "File"
 	root.Add(mb)
 	ctx.Layout()
@@ -80,22 +90,28 @@ func TestMenubutton_SetMenuItems(t *testing.T) {
 	ctx, root := menutest.MenuRig(t)
 	t.Cleanup(ctx.Free)
 	menu.Bind(ctx)
+
 	button := New("File", []menu.Item{{Text: "New", Description: "Create a file"}}, Opt{})
 	root.Add(button)
 	ctx.Layout()
 	button.Press(&rasm.InputEvent{})
+
 	popup := rasm.As[*menu.Menu](ctx.Popup(0))
 	require.NotNil(t, popup)
 
 	var row rasm.A11yNode
+
 	require.True(t, popup.A11yItem(0, &row))
 	require.Equal(t, "Create a file", row.Description)
 	ctx.ClosePopups()
 
 	items := []menu.Item{{Text: "Open", Shortcut: "Ctrl+O", Description: "Open a file"}}
 	button.SetMenuItems(items)
+
 	items[0].Description = "changed"
+
 	button.Press(&rasm.InputEvent{})
+
 	popup = rasm.As[*menu.Menu](ctx.Popup(0))
 	require.NotNil(t, popup)
 	require.True(t, popup.A11yItem(0, &row))

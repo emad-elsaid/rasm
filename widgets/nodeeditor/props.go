@@ -20,6 +20,7 @@ func (e *NodeEditor) SetZoom(z float64) {
 	if e == nil {
 		return
 	}
+
 	e.data.zoom = rasm.ClampF(float32(z), 0.09, 2.31)
 	rasm.Relayout(e)
 	rasm.Invalidate(e)
@@ -39,6 +40,7 @@ func (e *NodeEditor) SetPan(x, y float64) {
 	if e == nil {
 		return
 	}
+
 	e.data.panx, e.data.pany = float32(x), float32(y)
 	rasm.Relayout(e)
 	rasm.Invalidate(e)
@@ -49,6 +51,7 @@ func (e *NodeEditor) ViewAll() {
 	if e == nil {
 		return
 	}
+
 	viewAll(e)
 	rasm.Relayout(e)
 	rasm.Invalidate(e)

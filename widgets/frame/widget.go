@@ -60,14 +60,18 @@ func (n *Frame) SetGridWeight(columnAxis, index int, weight float64, minsize int
 	if n == nil || index < 0 {
 		return
 	}
+
 	tracks := &n.rows
 	if columnAxis != 0 {
 		tracks = &n.columns
 	}
+
 	if *tracks == nil {
 		*tracks = make(map[uint]track)
 	}
+
 	(*tracks)[uint(index)] = track{float32(weight), minsize}
+
 	rasm.Relayout(n)
 }
 
@@ -97,13 +101,17 @@ func packRequest(rd *rasm.Renderer, n *Frame) (int, int) {
 		if !geometry.Managed(c, rasm.GeomPack) {
 			continue
 		}
+
 		cw, ch := geometry.ChildSize(rd, c)
 		g := c.Geom
+
 		if g.Side <= 1 { // top / bottom
 			maxw = max(maxw, cw+padSum(g.Padx)+width)
+
 			height += ch + padSum(g.Pady)
 		} else {
 			maxh = max(maxh, ch+padSum(g.Pady)+height)
+
 			width += cw + padSum(g.Padx)
 		}
 	}
@@ -118,19 +126,23 @@ func xExpansion(rd *rasm.Renderer, n *Frame, from, cavityW int) int {
 		if !geometry.Managed(c, rasm.GeomPack) {
 			continue
 		}
+
 		cw, _ := geometry.ChildSize(rd, c)
 		childW := cw + padSum(c.Geom.Padx)
+
 		if c.Geom.Side <= 1 {
 			if num != 0 {
 				minExp = min(minExp, (cavityW-childW)/num)
 			}
 		} else {
 			cavityW -= childW
+
 			if c.Geom.Expand != 0 {
 				num++
 			}
 		}
 	}
+
 	if num != 0 {
 		minExp = min(minExp, cavityW/num)
 	}
@@ -145,19 +157,23 @@ func yExpansion(rd *rasm.Renderer, n *Frame, from, cavityH int) int {
 		if !geometry.Managed(c, rasm.GeomPack) {
 			continue
 		}
+
 		_, ch := geometry.ChildSize(rd, c)
 		childH := ch + padSum(c.Geom.Pady)
+
 		if c.Geom.Side >= 2 {
 			if num != 0 {
 				minExp = min(minExp, (cavityH-childH)/num)
 			}
 		} else {
 			cavityH -= childH
+
 			if c.Geom.Expand != 0 {
 				num++
 			}
 		}
 	}
+
 	if num != 0 {
 		minExp = min(minExp, cavityH/num)
 	}
@@ -182,35 +198,46 @@ func doPack(rd *rasm.Renderer, n *Frame, x0, y0, w, h int) {
 		if !geometry.Managed(c, rasm.GeomPack) {
 			continue
 		}
+
 		g := c.Geom
 		rw, rh := geometry.ChildSize(rd, c)
+
 		var fx, fy, fw, fh int
+
 		if g.Side <= 1 {
 			fw = cw
 			fh = rh + padSum(g.Pady)
+
 			if g.Expand != 0 {
 				fh += yExpansion(rd, n, i, ch)
 			}
+
 			fx = cx
 			fy, fh, cy = packAxis(cy, ch, fh, g.Side == 0)
+
 			ch -= fh
 		} else {
 			fw = rw + padSum(g.Padx)
 			fh = ch
+
 			if g.Expand != 0 {
 				fw += xExpansion(rd, n, i, cw)
 			}
+
 			fy = cy
 			fx, fw, cx = packAxis(cx, cw, fw, g.Side == 2)
+
 			cw -= fw
 		}
 
 		aw := max(0, fw-padSum(g.Padx))
 		ah := max(0, fh-padSum(g.Pady))
 		ww := rw
+
 		if g.Fill&1 != 0 || rw > aw {
 			ww = aw
 		}
+
 		hh := rh
 		if g.Fill&2 != 0 || rh > ah {
 			hh = ah
@@ -230,6 +257,7 @@ func growGridSpan(sizes []int, need, pass int) {
 
 		return
 	}
+
 	if len(sizes) == 1 {
 		return
 	}
@@ -238,6 +266,7 @@ func growGridSpan(sizes []int, need, pass int) {
 	for _, size := range sizes {
 		sum += size
 	}
+
 	if sum < need {
 		sizes[len(sizes)-1] += need - sum
 	}
@@ -252,6 +281,7 @@ func gridEnds(index, span int) (uint, uint) {
 
 func (a *gridAxis) collect(index, span int) {
 	first, last := gridEnds(index, span)
+
 	a.indices = append(a.indices, first, last)
 }
 
@@ -266,7 +296,9 @@ func (a *gridAxis) prepare(config map[uint]track) {
 			a.indices = append(a.indices, i)
 		}
 	}
+
 	slices.Sort(a.indices)
+
 	a.indices = slices.Compact(a.indices)
 	a.sizes = make([]int, len(a.indices))
 	a.weights = make([]float32, len(a.indices))
@@ -283,14 +315,17 @@ func (a *gridAxis) span(index, length int) (int, int) {
 func (a *gridAxis) measure(config map[uint]track) {
 	for k, i := range a.indices {
 		t := config[i]
+
 		a.sizes[k] = max(a.sizes[k], t.minimum)
 		a.weights[k] = t.weight
+
 		a.total += a.sizes[k]
 	}
 }
 
 func (a *gridAxis) positions(origin, available int) []int {
 	distribute(a.sizes, a.weights, available-a.total)
+
 	pos := make([]int, len(a.sizes)+1)
 
 	pos[0] = origin
@@ -309,6 +344,7 @@ func gridSizes(rd *rasm.Renderer, n *Frame) (cols, rows gridAxis) {
 			rows.collect(g.Row, g.Rowspan)
 		}
 	}
+
 	cols.prepare(n.columns)
 	rows.prepare(n.rows)
 
@@ -318,6 +354,7 @@ func gridSizes(rd *rasm.Renderer, n *Frame) (cols, rows gridAxis) {
 			if !geometry.Managed(c, rasm.GeomGrid) {
 				continue
 			}
+
 			g := c.Geom
 			c0, c1 := cols.span(g.Column, g.Columnspan)
 			r0, r1 := rows.span(g.Row, g.Rowspan)
@@ -344,19 +381,24 @@ func distribute(sizes []int, weights []float32, extra int) {
 	for _, w := range weights[:len(sizes)] { // only the used columns weigh
 		total += w
 	}
+
 	if extra <= 0 || total <= 0 {
 		return
 	}
+
 	given, last := 0, -1
 
 	for k := range sizes {
 		if weights[k] > 0 {
 			add := int(float32(extra) * weights[k] / total)
+
 			sizes[k] += add
 			given += add
+
 			last = k
 		}
 	}
+
 	if last >= 0 {
 		sizes[last] += extra - given // rounding remainder
 	}
@@ -375,6 +417,7 @@ func doGrid(rd *rasm.Renderer, n *Frame, x0, y0, w, h int) {
 		if !geometry.Managed(c, rasm.GeomGrid) {
 			continue
 		}
+
 		g := c.Geom
 		c0, c1 := cols.span(g.Column, g.Columnspan)
 		r0, r1 := rows.span(g.Row, g.Rowspan)
@@ -384,13 +427,16 @@ func doGrid(rd *rasm.Renderer, n *Frame, x0, y0, w, h int) {
 		rw, rh := geometry.ChildSize(rd, c)
 		st := g.Sticky
 		ww := min(rw, cw)
+
 		if st&rasm.AnchorW != 0 && st&rasm.AnchorE != 0 {
 			ww = cw
 		}
+
 		hh := min(rh, ch)
 		if st&rasm.AnchorN != 0 && st&rasm.AnchorS != 0 {
 			hh = ch
 		}
+
 		rasm.Arrange(c, cx+geometry.AnchorOffset(st, cw-ww, rasm.AnchorW, rasm.AnchorE),
 			cy+geometry.AnchorOffset(st, ch-hh, rasm.AnchorN, rasm.AnchorS), ww, hh, rd)
 	}
@@ -400,10 +446,12 @@ func doGrid(rd *rasm.Renderer, n *Frame, x0, y0, w, h int) {
 func (n *Frame) Measure(rd *rasm.Renderer) (int, int) {
 	l, t, r, b := frameInsets(n)
 	pw, ph, gw, gh := 0, 0, 0, 0
+
 	if !n.NoPropagate {
 		pw, ph = packRequest(rd, n)
 		gw, gh = gridRequest(rd, n)
 	}
+
 	width, height := max(pw, gw), max(ph, gh)
 	if frameHeaderH(n) != 0 {
 		width = max(width, int(rd.TextWidth(n.Text, false))+2*rd.Unit())
@@ -439,6 +487,7 @@ func (n *Frame) Draw(rd *rasm.Renderer) {
 			rasm.RGBA(rd.Theme.PanelBack))
 		rd.RoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(hh), rad, rasm.CnrTL|rasm.CnrTR,
 			rasm.RGBA(rd.Theme.PanelHeader))
+
 		tr := rasm.R(n.X+int(0.4*float32(rd.Unit())), n.Y, n.W, hh)
 		rd.TextIn(tr, n.Text, rd.Theme.Text, rasm.AlignLeft, false)
 	} else if n.HasBG {
@@ -452,6 +501,7 @@ func (w *Frame) Hit(x, y int) *rasm.Base {
 	if child := geometry.Hit(n, x, y); child != nil {
 		return child
 	}
+
 	if n.EventsEnabled() {
 		return n
 	}
@@ -467,6 +517,7 @@ func (w *Frame) DrawTree(rd *rasm.Renderer) {
 // SetPadding sets the inset between the frame and its children in pixels.
 func (n *Frame) SetPadding(px int) {
 	n.Stale()
+
 	n.Padding = px
 	n.Relayout()
 }

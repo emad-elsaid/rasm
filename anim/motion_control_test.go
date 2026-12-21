@@ -13,6 +13,7 @@ import (
 
 func TestMotion_Progress(t *testing.T) {
 	resetAnimEngine()
+
 	o := &testTarget{}
 	v := linearVars(time.Second)
 	m := Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
@@ -35,6 +36,7 @@ func TestMotion_Progress(t *testing.T) {
 
 func TestMotion_Reverse(t *testing.T) {
 	resetAnimEngine()
+
 	o := &testTarget{}
 	v := linearVars(time.Second)
 	m := Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
@@ -53,44 +55,65 @@ func TestMotion_Reverse(t *testing.T) {
 func TestMotion_Seek(t *testing.T) {
 	t.Run("EndlessCycleOverflow", func(t *testing.T) {
 		resetAnimEngine()
+
 		defer Exit()
+
 		v := linearVars(MaxMotionTime)
+
 		v.Repeat = -1
 		v.RepeatDelay = time.Nanosecond
+
 		m := Tween(&testTarget{}, []Track{scalarTrack(PropX, 10)}, &v)
+
 		defer m.Release()
+
 		require.True(t, m.Seek(MaxMotionTime))
 		require.Equal(t, 1.0, m.Progress())
 
 		v.Duration -= time.Nanosecond
+
 		exact := Tween(&testTarget{}, []Track{scalarTrack(PropX, 10)}, &v)
+
 		defer exact.Release()
+
 		require.True(t, exact.Seek(MaxMotionTime))
 		require.Zero(t, exact.Progress())
 	})
 
 	t.Run("PausedHiddenDescendant", func(t *testing.T) {
 		resetAnimEngine()
+
 		defer Exit()
+
 		o := &hiddenTarget{hidden: true}
 		v := linearVars(time.Second)
 		child := Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+
 		defer child.Release()
+
 		inner := Timeline(nil)
+
 		defer inner.Release()
+
 		inner.Add(child, "0")
+
 		tl := Timeline(nil)
+
 		defer tl.Release()
+
 		tl.Add(inner, "0")
 		tl.Pause()
 		require.True(t, tl.Seek(250*time.Millisecond))
+
 		o.hidden = false
+
 		Tick(0)
 		require.True(t, tl.Paused())
 		require.InDelta(t, 2.5, o.V[0], 1e-6)
 	})
 
 	resetAnimEngine()
+
 	o := &testTarget{}
 	v := linearVars(time.Second)
 	m := Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
@@ -110,9 +133,11 @@ func TestMotion_Seek(t *testing.T) {
 
 func TestMotion_Pause(t *testing.T) {
 	resetAnimEngine()
+
 	o := &testTarget{}
 	v := linearVars(time.Second)
 	m := Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+
 	Tick(0)
 	Tick(250 * time.Millisecond)
 	require.InDelta(t, 2.5, o.V[0], 1e-6)
@@ -129,9 +154,11 @@ func TestMotion_Pause(t *testing.T) {
 
 func TestMotion_Restart(t *testing.T) {
 	resetAnimEngine()
+
 	o := &testTarget{}
 	v := linearVars(time.Second)
 	m := Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+
 	Tick(0)
 	Tick(500 * time.Millisecond)
 	require.InDelta(t, 5, o.V[0], 1e-6)
@@ -144,9 +171,11 @@ func TestMotion_Restart(t *testing.T) {
 
 func TestMotion_TimeScale(t *testing.T) {
 	resetAnimEngine()
+
 	o := &testTarget{}
 	v := linearVars(time.Second)
 	m := Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+
 	Tick(0)
 	Tick(500 * time.Millisecond)
 	require.InDelta(t, 5, o.V[0], 1e-6)
@@ -158,6 +187,7 @@ func TestMotion_TimeScale(t *testing.T) {
 	require.InDelta(t, 7.5, o.V[0], 1e-6)
 
 	resetAnimEngine()
+
 	o = &testTarget{}
 	v = linearVars(time.Second)
 	m = Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
@@ -173,9 +203,11 @@ func TestMotion_TimeScale(t *testing.T) {
 
 func TestMotion_Velocity(t *testing.T) {
 	resetAnimEngine()
+
 	o := &testTarget{}
 	v := linearVars(time.Second)
 	m := Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+
 	Tick(0)
 	Tick(500 * time.Millisecond)
 	require.InDelta(t, 10, m.Velocity(PropX), 0.1)
@@ -184,6 +216,7 @@ func TestMotion_Velocity(t *testing.T) {
 
 func TestMotion_Complete(t *testing.T) {
 	resetAnimEngine()
+
 	o := &testTarget{}
 	v := linearVars(time.Second)
 	m := Tween(o, []Track{scalarTrack(PropX, 10)}, &v)

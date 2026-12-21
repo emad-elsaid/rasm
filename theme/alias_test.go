@@ -156,21 +156,28 @@ func TestFindAlias(t *testing.T) {
 		{name: "scrollbar.background", targets: []string{"scrollbar.background"}},
 		{name: "scrollbar.thumb.background", targets: []string{"scrollbar.fill"}},
 	}
+
 	require.Len(t, themeAliases, 19)
 	require.Len(t, expected, 19)
+
 	seen := make(map[string]bool)
 
 	for _, tt := range expected {
 		t.Run(tt.name, func(t *testing.T) {
 			require.False(t, seen[tt.name])
+
 			seen[tt.name] = true
+
 			got := FindAlias(tt.name)
 			require.Equal(t, tt.targets, got)
 			require.Nil(t, FindAlias(strings.ToUpper(tt.name)))
+
 			got[0] = "modified"
+
 			require.Equal(t, tt.targets, FindAlias(tt.name))
 		})
 	}
+
 	require.Nil(t, FindAlias(""))
 	require.Nil(t, FindAlias("unknown"))
 	require.Nil(t, FindAlias(" background"))

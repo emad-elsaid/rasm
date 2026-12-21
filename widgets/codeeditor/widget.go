@@ -31,6 +31,7 @@ func New(source string, o Opt) *CodeEditor {
 	w := &CodeEditor{highlight: o.Highlight, diagnose: o.Diagnose, complete: o.Complete}
 	rasm.InitBase(w)
 	w.Init(source, textarea.Opt{Opt: o.Opt, Rows: o.Rows, OnChange: o.OnChange})
+
 	w.OnChange = w.refresh
 	w.refresh()
 
@@ -40,6 +41,7 @@ func New(source string, o Opt) *CodeEditor {
 // WidgetInfo exposes the multiline editing capabilities under the codeeditor name.
 func (w *CodeEditor) WidgetInfo() rasm.Metadata {
 	info := w.Textarea.WidgetInfo()
+
 	info.Name = "codeeditor"
 
 	return info
@@ -65,6 +67,7 @@ func (w *CodeEditor) SetValueString(s string) {
 	if w.TextValue() == s {
 		return
 	}
+
 	rasm.RecordUndo(w, rasm.UndoText)
 	w.Unfold()
 	w.replace(s)
@@ -80,21 +83,25 @@ func (w *CodeEditor) Diagnostics() []Diagnostic {
 func (w *CodeEditor) Fold(first, last int) bool {
 	s := w.TextValue()
 	lines := strings.Split(s, "\n")
+
 	if first < 0 || last <= first || last >= len(lines) {
 		return false
 	}
+
 	w.Unfold()
 
 	w.source = s
 	for _, line := range lines[:first+1] {
 		w.start += len(line) + 1
 	}
+
 	w.start--
 
 	w.end = w.start
 	for _, line := range lines[first+1 : last+1] {
 		w.end += len(line) + 1
 	}
+
 	w.choices = nil
 	w.Textarea.SetTextValue(s[:w.start] + "…" + s[w.end:])
 	textarea.SetCaret(&w.Textarea, w.start)
@@ -108,6 +115,7 @@ func (w *CodeEditor) Unfold() {
 	if w.end == 0 {
 		return
 	}
+
 	restore := func(i int) int {
 		if i <= w.start {
 			return i
@@ -117,12 +125,16 @@ func (w *CodeEditor) Unfold() {
 	}
 	a, b, selected := textarea.Selection(&w.Textarea)
 	caret := restore(textarea.Caret(&w.Textarea))
+
 	a, b = restore(a), restore(b)
+
 	w.SetTextValue(w.source)
+
 	if selected {
 		if caret == a {
 			a, b = b, a
 		}
+
 		textarea.SetSelection(&w.Textarea, a, b)
 	} else {
 		textarea.SetCaret(&w.Textarea, caret)
@@ -132,6 +144,7 @@ func (w *CodeEditor) Unfold() {
 // DeleteSelection expands a fold before deleting the selected source.
 func (w *CodeEditor) DeleteSelection() bool {
 	w.Unfold()
+
 	ok := w.Textarea.DeleteSelection()
 	if ok {
 		w.refresh()
@@ -152,10 +165,13 @@ func (w *CodeEditor) Key(e *rasm.InputEvent) int {
 	if w.Ctx() == nil || w.Ctx().Focus != &w.Base || !w.Enabled() {
 		return 0
 	}
+
 	if rasm.EvCtrl(e) && rasm.EvShift(e) && rasm.KeysymIs(e.Keysym, "f") {
 		return rasm.Btoi(w.toggleFold())
 	}
+
 	w.Unfold()
+
 	if rasm.EvCtrl(e) && rasm.KeysymIs(e.Keysym, "space") && w.complete != nil {
 		w.choices = slices.Clone(w.complete(w.TextValue(), textarea.Caret(&w.Textarea)))
 		w.choice = 0
@@ -163,6 +179,7 @@ func (w *CodeEditor) Key(e *rasm.InputEvent) int {
 
 		return 1
 	}
+
 	if len(w.choices) > 0 && w.completionKey(e.Keysym) {
 		return 1
 	}
@@ -180,13 +197,16 @@ func (w *CodeEditor) Press(e *rasm.InputEvent) int {
 // Draw overlays the selected completion or the diagnostic under the caret.
 func (w *CodeEditor) Draw(rd *rasm.Renderer) {
 	w.Textarea.Draw(rd)
+
 	if w.Ctx() == nil || w.Ctx().Focus != &w.Base || w.end > 0 {
 		return
 	}
+
 	msg := w.message()
 	if msg == "" {
 		return
 	}
+
 	h := rd.Unit()
 	line := rasm.R(w.X, w.Y+w.H-h, w.W, h)
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
@@ -203,6 +223,7 @@ func (w *CodeEditor) replace(s string) {
 	for caret > 0 && !boundary(s, caret) {
 		caret--
 	}
+
 	textarea.SetCaret(&w.Textarea, caret)
 }
 
@@ -212,10 +233,12 @@ func (w *CodeEditor) toggleFold() bool {
 
 		return true
 	}
+
 	a, b, selected := textarea.Selection(&w.Textarea)
 	if !selected {
 		return false
 	}
+
 	s := w.TextValue()
 	first := strings.Count(s[:a], "\n")
 
@@ -239,6 +262,7 @@ func (w *CodeEditor) message() string {
 
 func (w *CodeEditor) completionKey(key string) bool {
 	w.Invalidate()
+
 	n := len(w.choices)
 
 	switch key {
@@ -250,6 +274,7 @@ func (w *CodeEditor) completionKey(key string) bool {
 		w.choices = nil
 	case "Tab", "Return", "KP_Enter":
 		text := w.choices[w.choice]
+
 		w.choices = nil
 		w.accept(text)
 	default:
@@ -272,9 +297,12 @@ func (w *CodeEditor) accept(text string) {
 			if r != '_' && !unicode.IsLetter(r) && !unicode.IsDigit(r) {
 				break
 			}
+
 			start -= size
 		}
+
 		textarea.SetSelection(&w.Textarea, start, end)
 	}
+
 	w.Textarea.Key(&rasm.InputEvent{Keysym: "Paste", Text: text})
 }

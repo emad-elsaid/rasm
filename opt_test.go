@@ -102,10 +102,12 @@ func TestOpt_Apply(t *testing.T) {
 		require.Equal(t, 0.1, number.New("x", 2, number.Opt{}).Step)
 
 		var got float64
+
 		n = number.New("n", 5, number.Opt{OnChange: func(v float64) { got = v }})
 		n.Value = 7
 		rasm.Callbacks(n).Change(n.BaseWidget())
 		require.Equal(t, 7.0, got)
+
 		clicked := false
 		b := button.New("ok", button.Opt{OnClick: func() { clicked = true }})
 		rasm.Callbacks(b).Click()
@@ -149,6 +151,7 @@ func TestOpt_Apply(t *testing.T) {
 		ta := textarea.New("one\ntwo", textarea.Opt{Rows: 4})
 		require.Equal(t, "textarea", ta.Type())
 		require.Equal(t, 4, ta.Rows)
+
 		value := ta.TextValue()
 		require.Equal(t, "one\ntwo", value)
 
@@ -159,6 +162,7 @@ func TestOpt_Apply(t *testing.T) {
 
 	t.Run("SwatchAndMeter", func(t *testing.T) {
 		var got rasm.Color
+
 		sw := swatch.New("Color", rasm.Color{2, -1, 0.5, 2}, swatch.Opt{
 			Picker: "square", NoAlpha: true,
 			OnChange: func(c rasm.Color) { got = c },
@@ -175,7 +179,9 @@ func TestOpt_Apply(t *testing.T) {
 
 		root := column.New(column.Opt{}).BaseWidget()
 		root.Add(sw)
+
 		_ = coretest.Bind(root)
+
 		sw.SetValueColor([4]float32{0.1, 0.2, 0.3, 1})
 		require.InDelta(t, 0.1, got[0], 1e-6)
 		require.InDelta(t, 0.2, got[1], 1e-6)
@@ -245,6 +251,7 @@ func TestOpt_Apply(t *testing.T) {
 		require.True(t, panel.Collapsed)
 		require.True(t, panel.Pinned)
 		require.Equal(t, "Object", panel.Category)
+
 		body := panel.Body
 
 		require.NotNil(t, body)
@@ -258,7 +265,9 @@ func TestOpt_Apply(t *testing.T) {
 
 	t.Run("TabsMapping", func(t *testing.T) {
 		pageA, pageB := column.New(column.Opt{}), column.New(column.Opt{})
+
 		var changed int
+
 		tabs := tabs.New([]tabs.Tab{{Title: "A", Page: pageA}, {Title: "B", Page: pageB}},
 			tabs.Opt{Current: 1, OnChange: func(i int) { changed = i }})
 		require.Equal(t, []string{"A", "B"}, tabs.Titles())
@@ -317,12 +326,14 @@ func TestBind(t *testing.T) {
 	t.Run("BindingCleanup", func(t *testing.T) {
 		ref := func() weak.Pointer[rasm.Context] {
 			ctx := rasm.NewContext(column.New(column.Opt{}))
+
 			ctx.On = func(rasm.Event) { ctx.Request() }
 			menu.Bind(ctx)
 			ctx.Free()
 
 			return weak.Make(ctx)
 		}()
+
 		require.Eventually(t, func() bool {
 			runtime.GC()
 
@@ -337,6 +348,7 @@ func TestBind(t *testing.T) {
 		root.Add(n)
 
 		var clicks, changes int
+
 		rasm.On(n, rasm.Handlers{
 			Click:  func() { clicks++ },
 			Change: func(rasm.Widget) { changes++ },
@@ -351,6 +363,7 @@ func TestBind(t *testing.T) {
 		require.Equal(t, 2, clicks)
 
 		hotkey := 0
+
 		ctx.Deliver(nil, rasm.CallEvent{Fn: func() { hotkey++ }})
 		require.Equal(t, 1, hotkey, "Bind installs the context dispatcher")
 
@@ -362,10 +375,14 @@ func TestBind(t *testing.T) {
 	t.Run("BindConfiguresContextMenu", func(t *testing.T) {
 		ctx := rasm.NewContext(column.New(column.Opt{}))
 		defer ctx.Free()
+
 		menu.Bind(ctx)
+
 		ctx.WinW, ctx.WinH = 100, 100
 		ctx.Root.X, ctx.Root.Y, ctx.Root.W, ctx.Root.H = 0, 0, 100, 100
+
 		node := rasm.InitBase(&contextMenuTestWidget{})
+
 		node.X, node.Y, node.W, node.H = 0, 0, 100, 100
 		ctx.Root.Add(node)
 		ctx.ContextMenu(10, 10, 0)
@@ -376,25 +393,33 @@ func TestBind(t *testing.T) {
 	t.Run("BindComposesWithExistingContextHandler", func(t *testing.T) {
 		ctx := rasm.NewContext(column.New(column.Opt{}))
 		defer ctx.Free()
+
 		var order []string
+
 		ctx.On = func(e rasm.Event) { order = append(order, "caller") }
 		menu.Bind(ctx)
 		ctx.Deliver(nil, rasm.CallEvent{Fn: func() { order = append(order, "call") }})
 		require.Equal(t, []string{"call", "caller"}, order, "dispatcher first, caller after")
 
 		menu.Bind(ctx)
+
 		order = nil
+
 		ctx.Deliver(nil, rasm.CallEvent{Fn: func() { order = append(order, "call") }})
 		require.Equal(t, []string{"call", "caller"}, order)
 
 		rasm.Unbind(ctx)
 		require.False(t, ctx.EventsEnabled())
+
 		order = nil
+
 		ctx.On(rasm.CallEvent{Fn: func() { order = append(order, "call") }})
 		require.Equal(t, []string{"caller"}, order, "Unbind leaves the caller's handler intact")
 
 		rasm.Unbind(ctx) // repeat is harmless
+
 		order = nil
+
 		ctx.On(rasm.CallEvent{})
 		require.Equal(t, []string{"caller"}, order)
 	})
@@ -403,7 +428,9 @@ func TestBind(t *testing.T) {
 func TestClick(t *testing.T) {
 	n := button.New("", button.Opt{}).BaseWidget()
 	n.SetEnabled(false)
+
 	clicks := 0
+
 	rasm.On(n, rasm.Handlers{Click: func() { clicks++ }})
 	rasm.Click(n)
 	require.Zero(t, clicks)
@@ -418,11 +445,13 @@ func TestMotionOf(t *testing.T) {
 			Animate:    map[int]any{rasm.PropWeight: 1.0},
 			Transition: map[string]any{"duration": time.Second},
 		}.Apply(n)
+
 		m := rasm.MotionOf(n)
 		require.NotNil(t, m)
 		require.Equal(t, 1.0, m.Animate[rasm.PropWeight])
 		require.Nil(t, rasm.MotionOf(label.New("", label.Opt{}).BaseWidget()))
 	})
+
 	if anim.Available() {
 		t.Run("MotionPropsMount", func(t *testing.T) {
 			n := slider.New("V", 0.8, slider.Opt{
@@ -433,6 +462,7 @@ func TestMotionOf(t *testing.T) {
 			require.NotNil(t, rasm.MotionOf(n), "the metadata is kept")
 			n.AnimationPlayer().Tick(0)
 			n.AnimationPlayer().Tick(250 * time.Millisecond)
+
 			mid := n.Value
 			require.Greater(t, mid, 0.1)
 			require.Less(t, mid, 0.9)
@@ -440,6 +470,7 @@ func TestMotionOf(t *testing.T) {
 			for tick := 300 * time.Millisecond; tick <= 3*time.Second; tick += 100 * time.Millisecond { // lag smoothing clamps a big jump
 				n.AnimationPlayer().Tick(tick)
 			}
+
 			require.InDelta(t, 1.0, n.Value, 1e-3)
 		})
 
@@ -496,12 +527,14 @@ func TestDispatch(t *testing.T) {
 	t.Run("DispatchEveryKind", func(t *testing.T) {
 		t.Run("change", func(t *testing.T) {
 			n, send := dispatchTarget()
+
 			var g struct {
 				click           int
 				change, changeA int
 				changeB         float64
 				toggle          bool
 			}
+
 			rasm.On(n, rasm.Handlers{
 				Click:  func() { g.click++ },
 				Change: func(rasm.Widget) { g.change++ },
@@ -524,6 +557,7 @@ func TestDispatch(t *testing.T) {
 
 		t.Run("items", func(t *testing.T) {
 			n, send := dispatchTarget()
+
 			var g struct {
 				pin              bool
 				moveFrom, moveTo int
@@ -535,6 +569,7 @@ func TestDispatch(t *testing.T) {
 				activate         int
 				submitA, submitB float64
 			}
+
 			rasm.On(n, rasm.Handlers{
 				Pin:  func(v bool) { g.pin = v },
 				Move: func(from, to int) { g.moveFrom, g.moveTo = from, to },
@@ -576,6 +611,7 @@ func TestDispatch(t *testing.T) {
 
 		t.Run("view", func(t *testing.T) {
 			n, send := dispatchTarget()
+
 			var g struct {
 				browse, view        int
 				scrollOp            int
@@ -585,6 +621,7 @@ func TestDispatch(t *testing.T) {
 				resizeSize          int
 				resizeHidden        bool
 			}
+
 			rasm.On(n, rasm.Handlers{
 				Browse:    func(rasm.Widget) { g.browse++ },
 				View:      func(rasm.Widget) { g.view++ },
@@ -616,6 +653,7 @@ func TestDispatch(t *testing.T) {
 
 		t.Run("input", func(t *testing.T) {
 			n, send := dispatchTarget()
+
 			var g struct {
 				gestureKind     int
 				gestureAmount   float64
@@ -626,6 +664,7 @@ func TestDispatch(t *testing.T) {
 				keyReleaseSym   string
 				keyReleaseMods  int
 			}
+
 			rasm.On(n, rasm.Handlers{
 				Gesture: func(_ rasm.Widget, kind int, amount float64) { g.gestureKind, g.gestureAmount = kind, amount },
 				Key: func(_ rasm.Widget, text, keysym string, mods int) {
@@ -662,6 +701,7 @@ func TestDispatch(t *testing.T) {
 
 		t.Run("pointer", func(t *testing.T) {
 			n, send := dispatchTarget()
+
 			var g struct {
 				press            [4]int
 				release          [4]int
@@ -670,6 +710,7 @@ func TestDispatch(t *testing.T) {
 				motionX, motionY int
 				enter, leave     int
 			}
+
 			rasm.On(n, rasm.Handlers{
 				Press: func(_ rasm.Widget, mods, button, x, y int) {
 					g.press = [4]int{mods, button, x, y}
@@ -710,7 +751,9 @@ func TestDispatch(t *testing.T) {
 		ctx := coretest.Bind(root)
 		n := label.New("", label.Opt{}).BaseWidget()
 		root.Add(n)
+
 		got := false
+
 		rasm.On(n, rasm.Handlers{Toggle: func(v bool) { got = v }})
 		ctx.Deliver(n, rasm.ChangeEvent{N: n, A: 0})
 		require.False(t, got)
@@ -725,7 +768,9 @@ func TestDispatch(t *testing.T) {
 		n := label.New("", label.Opt{}).BaseWidget()
 		root.Add(n)
 		rasm.On(n, rasm.Handlers{Click: func() {}})
+
 		calls := 0
+
 		ctx.Bind("ctrl+s", func() { calls++ })
 		ctx.Deliver(nil, rasm.CallEvent{Fn: func() { calls++ }})
 		require.Equal(t, 1, calls)
@@ -741,7 +786,9 @@ func TestUnbind(t *testing.T) {
 	t.Run("UnbindDuringTapStopsCallable", func(t *testing.T) {
 		ctx := rasm.NewContext(column.New(column.Opt{}))
 		defer ctx.Free()
+
 		rasm.Bind(ctx)
+
 		ctx.Tap = func(rasm.Event) { rasm.Unbind(ctx) }
 		ctx.Deliver(nil, rasm.CallEvent{Fn: func() { t.Fatal("callable ran after Unbind") }})
 	})
@@ -750,7 +797,9 @@ func TestUnbind(t *testing.T) {
 		t.Run("UnbindDisablesSavedDispatcher", func(t *testing.T) {
 			ctx := rasm.NewContext(column.New(column.Opt{}))
 			defer ctx.Free()
+
 			rasm.Bind(ctx)
+
 			deliver := ctx.Deliver
 			rasm.Unbind(ctx)
 			deliver(nil, rasm.CallEvent{Fn: func() { t.Fatal("unbound dispatcher invoked a callable") }})
@@ -760,7 +809,9 @@ func TestUnbind(t *testing.T) {
 		t.Run("UnbindKeepsCallerReplacedOn", func(t *testing.T) {
 			ctx := rasm.NewContext(column.New(column.Opt{}))
 			rasm.Bind(ctx)
+
 			called := false
+
 			ctx.On = func(rasm.Event) { called = true }
 			rasm.Unbind(ctx)
 			ctx.On(rasm.CallEvent{})
@@ -771,9 +822,13 @@ func TestUnbind(t *testing.T) {
 			for range 50 {
 				ctx := rasm.NewContext(column.New(column.Opt{}))
 				rasm.Bind(ctx)
+
 				deliver := ctx.Deliver
+
 				var wg sync.WaitGroup
+
 				wg.Add(2)
+
 				go func() {
 					defer wg.Done()
 
@@ -783,8 +838,10 @@ func TestUnbind(t *testing.T) {
 				}()
 				go func() {
 					defer wg.Done()
+
 					rasm.Unbind(ctx)
 				}()
+
 				wg.Wait()
 			}
 		})
@@ -794,6 +851,7 @@ func TestUnbind(t *testing.T) {
 		root := column.New(column.Opt{}).BaseWidget()
 		ctx := coretest.Bind(root)
 		calls := 0
+
 		rasm.On(root, rasm.Handlers{Click: func() { calls++ }})
 		ctx.Deliver(root, rasm.ClickEvent{N: root})
 		require.Equal(t, 1, calls)
@@ -809,8 +867,11 @@ func TestUnbind(t *testing.T) {
 	t.Run("UnbindKeepsHandlerSetAfterBind", func(t *testing.T) {
 		ctx := rasm.NewContext(column.New(column.Opt{}))
 		defer ctx.Free()
+
 		menu.Bind(ctx)
+
 		later := 0
+
 		ctx.On = func(rasm.Event) { later++ }
 		rasm.Unbind(ctx)
 		ctx.On(rasm.CallEvent{})
@@ -824,6 +885,7 @@ func TestUnbind(t *testing.T) {
 	t.Run("UnbindWithoutHandlerRestoresNil", func(t *testing.T) {
 		ctx := rasm.NewContext(column.New(column.Opt{}))
 		defer ctx.Free()
+
 		was := ctx.On
 		menu.Bind(ctx)
 		rasm.Unbind(ctx)
@@ -834,6 +896,7 @@ func TestUnbind(t *testing.T) {
 func TestAttach(t *testing.T) {
 	n := label.New("", label.Opt{}).BaseWidget()
 	raw, clicks, changes := 0, 0, 0
+
 	n.On = func(e rasm.Event) { raw++ }
 	rasm.On(n, rasm.Handlers{Click: func() { clicks++ }})
 

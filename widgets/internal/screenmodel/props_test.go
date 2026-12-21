@@ -37,6 +37,7 @@ func TestRegionSetHotkey(t *testing.T) {
 	r := newScreenRig(t, 600)
 	a := r.scr.area(0)
 	hdr, _ := headerOf(t, a)
+
 	r.layout()
 	require.True(t, RegionSetHotkey(hdr, "n"))
 	r.take()
@@ -44,6 +45,7 @@ func TestRegionSetHotkey(t *testing.T) {
 	require.Equal(t, 1, a.Key(&rasm.InputEvent{Keysym: "n"}))
 	r.layout()
 	require.Equal(t, 0, hdr.H)
+
 	ev := r.take()
 	e := findEvent(ev, hdr, rasm.EvResize)
 	require.NotNil(t, e)

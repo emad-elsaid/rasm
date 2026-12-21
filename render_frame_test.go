@@ -21,6 +21,7 @@ import (
 
 func writeTestGIF(t *testing.T) string {
 	t.Helper()
+
 	pal := color.Palette{color.RGBA{255, 0, 0, 255}, color.RGBA{0, 0, 255, 255}}
 	frame := func(idx uint8) *image.Paletted {
 		img := image.NewPaletted(image.Rect(0, 0, 4, 4), pal)
@@ -44,14 +45,18 @@ func TestNewRenderFrame(t *testing.T) {
 	path := writeTestGIF(t)
 
 	var wg sync.WaitGroup
+
 	for range 4 {
 		wg.Go(func() {
 			root := column.New(column.Opt{}).BaseWidget()
 			img := widgetimage.New("", widgetimage.Opt{})
 			img.SetImageSource(path, 0)
+
 			img.W, img.H = 32, 32
 			root.Add(img)
+
 			ctx := rasm.NewContext(root)
+
 			defer ctx.Free()
 
 			r := gpu.NewRaster(64, 64)
@@ -60,10 +65,12 @@ func TestNewRenderFrame(t *testing.T) {
 				require.NoError(t, drawErr)
 				rasm.ImageTick()
 			}
+
 			if r.Pixels()[32*64+32] == 0 {
 				t.Error("the image drew nothing")
 			}
 		})
 	}
+
 	wg.Wait()
 }

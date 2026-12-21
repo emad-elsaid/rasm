@@ -33,12 +33,15 @@ type ZoomView struct {
 func New(child rasm.Widget, o Opt) *ZoomView {
 	o.GuidesX = slices.Clone(o.GuidesX)
 	o.GuidesY = slices.Clone(o.GuidesY)
+
 	v := &ZoomView{opt: o, zoom: 1}
 	rasm.InitBase(v)
 	o.Apply(v)
+
 	if o.Zoom > 0 {
 		v.zoom = min(16, max(0.1, o.Zoom))
 	}
+
 	if child != nil {
 		v.Add(child)
 	}
@@ -67,17 +70,21 @@ func (v *ZoomView) Arrange(rd *rasm.Renderer) {
 	if v.opt.Rulers {
 		v.left, v.top = min(v.W, 2*rd.Unit()), min(v.H, rd.Unit())
 	}
+
 	if len(v.Kids) == 0 {
 		return
 	}
+
 	child := v.Kids[0]
 	w, h := rasm.Natural(child, rd)
 	x, y := v.Window(Point{})
 	right, bottom := v.Window(Point{float64(w), float64(h)})
 
 	prev := rd.ViewScale
+
 	rd.ViewScale = rd.Scale() * float32(v.zoom)
 	rasm.Arrange(child, x, y, max(1, right-x), max(1, bottom-y), rd)
+
 	rd.ViewScale = prev
 }
 
@@ -86,6 +93,7 @@ func (v *ZoomView) Hit(x, y int) *rasm.Base {
 	if !v.Contains(x, y) {
 		return nil
 	}
+
 	if v.content().Inside(x, y) && len(v.Kids) > 0 {
 		if hit := rasm.Hit(v.Kids[0], x, y); hit != nil {
 			return hit
@@ -115,6 +123,7 @@ func (v *ZoomView) SetView(dx, dy, zoom float64) {
 	if math.IsNaN(dx+dy+zoom) || math.IsInf(dx+dy+zoom, 0) {
 		return
 	}
+
 	v.offset = Point{dx, dy}
 	v.zoom = min(16, max(0.1, zoom))
 	v.Relayout()
@@ -131,10 +140,12 @@ func (v *ZoomView) Wheel(e *rasm.InputEvent) int {
 
 		return 1
 	}
+
 	steps := float64(e.WheelY)
 	if steps == 0 {
 		steps = float64(e.Delta)
 	}
+
 	if steps == 0 {
 		return 0
 	}
@@ -155,6 +166,7 @@ func (v *ZoomView) zoomAt(e *rasm.InputEvent, factor float64) int {
 	if v.mode != idle {
 		return 1
 	}
+
 	p := v.World(e.X, e.Y)
 	z := min(16, max(0.1, v.zoom*factor))
 	v.SetView(v.offset.X+p.X*(v.zoom-z), v.offset.Y+p.Y*(v.zoom-z), z)

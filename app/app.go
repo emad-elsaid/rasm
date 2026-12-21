@@ -53,29 +53,38 @@ func NewAppWith(title string, size [2]int, o Opts, children ...rasm.Widget) *App
 	if size[0] <= 0 {
 		size[0] = 420
 	}
+
 	if size[1] <= 0 {
 		size[1] = 640
 	}
+
 	u := rasm.Unit()
 	pad := int(math.RoundToEven(0.4 * float64(u)))
 	gap := int(math.RoundToEven(0.3 * float64(u)))
+
 	if o.Padding != nil {
 		pad = *o.Padding
 	}
+
 	if o.Spacing != nil {
 		gap = *o.Spacing
 	}
+
 	app := &App{Title: title, Size: size, Opts: o}
+
 	a11y.Install()
+
 	app.Root = column.New(column.Opt{
 		Padding: pad, Spacing: &gap,
 	}, children...)
 	app.Ctx = rasm.NewContext(app.Root)
 	app.Ctx.SetImageCache(o.Images)
+
 	app.Ctx.Theme = o.Theme
 	app.Ctx.NewWindow = app.newWindow
 	app.Ctx.A11y = o.A11y
 	menu.Bind(app.Ctx)
+
 	if o.Header != nil {
 		app.Ctx.SetHeader(o.Header)
 	}
@@ -88,21 +97,27 @@ func (a *App) Add(children ...rasm.Widget) rasm.Widget {
 	if a == nil || a.Root == nil {
 		return nil
 	}
+
 	var first rasm.Widget
+
 	added := 0
 
 	for _, c := range children {
 		if !a.Root.Add(c) {
 			continue
 		}
+
 		if first == nil {
 			first = c
 		}
+
 		added++
 	}
+
 	if added == 0 {
 		return a.Root // Add with no children returns the root
 	}
+
 	if added == 1 {
 		return first
 	}
@@ -115,6 +130,7 @@ func (a *App) Bind(combo string, fn func()) {
 	if a == nil || a.Ctx == nil || fn == nil {
 		return
 	}
+
 	a.Ctx.Bind(combo, fn)
 }
 
@@ -132,11 +148,13 @@ func (a *App) Render(w, h int, full bool) (int, error) {
 	if a == nil || a.Ctx == nil {
 		return 0, nil
 	}
+
 	if a.Window != nil && a.Window.IsOpen() {
 		r := a.Window.Raster()
 
 		return a.Ctx.Render(r, r.Width(), r.Height(), full)
 	}
+
 	_, regions, err := a.renderFrame(w, h, full)
 
 	return regions, err
@@ -147,6 +165,7 @@ func (a *App) RenderRaster(w, h int, full bool) *gpu.Raster {
 	if a == nil || a.Ctx == nil {
 		return nil
 	}
+
 	r, _, _ := a.renderFrame(w, h, full)
 
 	return r
@@ -191,6 +210,7 @@ func (a *App) ContextMenu(x, y, mods int) int {
 // Key sends a key press using char, keysym and mods; keycode is ignored.
 func (a *App) Key(char, keysym string, keycode, mods int) int {
 	_ = keycode
+
 	if a == nil || a.Ctx == nil {
 		return 0
 	}
@@ -242,24 +262,31 @@ func (a *App) Open() (rasm.HostWindow, error) {
 	if a == nil || a.Ctx == nil || a.closed {
 		return nil, ErrAppClosed
 	}
+
 	if a.Window != nil {
 		if a.Window.IsOpen() {
 			return a.Window, nil
 		}
+
 		a.Window.Free()
+
 		a.Window = nil
 	}
+
 	w, err := a.newWindow(a.Title, a.Ctx, a.Size[0], a.Size[1])
 	if err != nil {
 		return nil, err
 	}
+
 	if a.closed {
 		w.Free()
 
 		return nil, ErrAppClosed
 	}
+
 	a.Window = w
 	w.Show()
+
 	if a.closed {
 		return nil, ErrAppClosed
 	}
@@ -273,7 +300,9 @@ func (a *App) Run() error {
 	if err != nil {
 		return err
 	}
+
 	err = w.Run()
+
 	a.finalizeClose()
 
 	return err
@@ -286,7 +315,9 @@ func (a *App) RunFor(d time.Duration) error {
 	if err != nil {
 		return err
 	}
+
 	err = w.RunFor(d)
+
 	a.finalizeClose()
 
 	return err
@@ -297,16 +328,19 @@ func (a *App) Close() {
 	if a == nil || (a.closed && !a.pendingClose) {
 		return
 	}
+
 	a.closed = true
 	if a.Window != nil && a.Window.Running() {
 		if a.pendingClose {
 			return
 		}
+
 		a.pendingClose = true // free after the loop unwinds
 		a.Window.Quit()
 
 		return
 	}
+
 	a.finalizeClose()
 }
 
@@ -314,9 +348,11 @@ func (a *App) renderFrame(w, h int, full bool) (*gpu.Raster, int, error) {
 	if w <= 0 {
 		w = a.Size[0]
 	}
+
 	if h <= 0 {
 		h = a.Size[1]
 	}
+
 	if a.Raster == nil || a.Raster.Width() != w || a.Raster.Height() != h {
 		a.Raster = gpu.NewRaster(w, h)
 		full = true
@@ -331,14 +367,17 @@ func (a *App) newWindow(title string, ctx *rasm.Context, w, h int) (rasm.HostWin
 	if ctx != nil {
 		ctx.InheritResources(a.Ctx)
 	}
+
 	newWindow := a.Opts.NewWindow
 	if newWindow == nil {
 		newWindow = host.NewWindow
 	}
+
 	window, err := newWindow(title, ctx, w, h)
 	if err == nil && window == nil {
 		return nil, rasm.ErrNoHost
 	}
+
 	if err == nil && a.Opts.DisableVSync {
 		if v, ok := window.(rasm.VSyncWindow); ok {
 			v.SetVSync(false)
@@ -353,14 +392,18 @@ func (a *App) finalizeClose() {
 	if a == nil || !a.closed {
 		return
 	}
+
 	a.pendingClose = false
 	if a.Window != nil {
 		a.Window.Free()
+
 		a.Window = nil
 	}
+
 	if a.Ctx != nil {
 		rasm.Unbind(a.Ctx)
 		a.Ctx.Free()
+
 		a.Ctx = nil
 	}
 }

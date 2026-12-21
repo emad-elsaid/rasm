@@ -45,12 +45,15 @@ var keyLabelNames = []struct{ ks, name string }{
 // keyLabel formats a shortcut such as "Ctrl Shift A".
 func keyLabel(e *rasm.InputEvent) string {
 	var b strings.Builder
+
 	if rasm.EvCtrl(e) {
 		b.WriteString("Ctrl ")
 	}
+
 	if rasm.EvAlt(e) {
 		b.WriteString("Alt ")
 	}
+
 	if rasm.EvShift(e) {
 		b.WriteString("Shift ")
 	}
@@ -60,10 +63,12 @@ func keyLabel(e *rasm.InputEvent) string {
 			return b.String() + kn.name
 		}
 	}
+
 	k := e.Keysym
 	if len(k) == 1 && k[0] >= 'a' && k[0] <= 'z' {
 		k = string(k[0] - 'a' + 'A')
 	}
+
 	k = strings.ReplaceAll(k, "_", " ")
 
 	return b.String() + k
@@ -86,15 +91,19 @@ func isModifier(ks string) bool {
 // Activate takes focus and starts listening for a shortcut.
 func (w *Hotkey) Activate() {
 	ctx := w.Ctx()
+
 	w.capturing = true
+
 	if ctx != nil {
 		if ctx.Focus != nil && ctx.Focus != &w.Base {
 			if editor, ok := ctx.Focus.Widget.(rasm.Editor); ok {
 				editor.FinishEdit(true)
 			}
 		}
+
 		ctx.Focus = &w.Base
 	}
+
 	w.Invalidate()
 }
 
@@ -122,17 +131,21 @@ func (w *Hotkey) Key(e *rasm.InputEvent) int {
 
 		return 0
 	}
+
 	ctx := w.Ctx()
 	if rasm.KeysymIs(e.Keysym, "Escape") {
 		if ctx != nil {
 			ctx.Focus = nil
 		}
+
 		w.FinishEdit(false)
 	} else if !isModifier(e.Keysym) {
 		buf := keyLabel(e)
+
 		if ctx != nil {
 			ctx.Focus = nil
 		}
+
 		w.FinishEdit(false)
 		w.FromText(buf)
 	}
@@ -150,20 +163,25 @@ func (w *Hotkey) Draw(rd *rasm.Renderer) {
 	r := rasm.NodeRect(w)
 	capturing := w.capturing
 	st := rasm.StateOf(w)
+
 	if capturing {
 		st |= rasm.STSelect
 	}
+
 	colors := rd.WidgetState(&rd.Theme.Regular, st)
 	rd.WidgetBut(&colors, r, st, w.Corners)
+
 	v := "None"
 	if capturing {
 		v = "Press a key"
 	} else if w.Text != "" {
 		v = w.Text
 	}
+
 	if w.Label != "" {
 		v = w.Label + ": " + v
 	}
+
 	rd.TextIn(r, v, colors.Text, rasm.AlignCenter, false)
 }
 

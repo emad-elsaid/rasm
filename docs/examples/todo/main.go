@@ -51,6 +51,7 @@ func (list *taskList) updateStatus() {
 			done++
 		}
 	}
+
 	list.status.SetText(fmt.Sprintf("%d complete · %d tasks", done, len(list.items)))
 }
 
@@ -59,10 +60,12 @@ func (list *taskList) moveTask(item *todoTask, delta int) {
 		if current != item {
 			continue
 		}
+
 		next := i + delta
 		if next < 0 || next >= len(list.items) || !list.tasks.Move(item.view, next) {
 			return
 		}
+
 		list.items[i], list.items[next] = list.items[next], list.items[i]
 
 		return
@@ -74,7 +77,9 @@ func (list *taskList) removeTask(item *todoTask) {
 		if current != item {
 			continue
 		}
+
 		list.tasks.Remove(item.view)
+
 		list.items = append(list.items[:i], list.items[i+1:]...)
 		list.updateStatus()
 
@@ -87,6 +92,7 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 	if item.done {
 		titleColor = &muted
 	}
+
 	title := label.New(item.title, label.Opt{Color: titleColor, Bold: true})
 	padding, spacing := 8, 6
 
@@ -103,6 +109,7 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 				} else {
 					title.SetTextColorF(accent)
 				}
+
 				list.updateStatus()
 			},
 		}),
@@ -130,6 +137,7 @@ func (list *taskList) makeTaskView(item *todoTask) *box.Box {
 
 func (list *taskList) addTask(title, description string, done bool) {
 	item := &todoTask{title: title, description: description, done: done}
+
 	item.view = list.makeTaskView(item)
 	list.items = append(list.items, item)
 	list.tasks.Add(item.view)
@@ -157,8 +165,11 @@ func (list *taskList) addPanel() *panel.Panel {
 				if title == "" {
 					return
 				}
+
 				list.addTask(title, strings.TrimSpace(draftDescription), false)
+
 				draftTitle, draftDescription = "", ""
+
 				titleInput.SetTextValue("")
 				descriptionInput.SetTextValue("")
 			},

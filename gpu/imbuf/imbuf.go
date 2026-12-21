@@ -127,9 +127,11 @@ func NewImBuf(x, y, frames int) *ImBuf {
 	if frames <= 0 || !ValidDimensions(x, y) {
 		return nil
 	}
+
 	if frames > ImBufMaxPixels/(x*y) {
 		return nil
 	}
+
 	pixels := x * y * frames
 	ib := &ImBuf{
 		X: x, Y: y, Frames: frames,
@@ -138,9 +140,11 @@ func NewImBuf(x, y, frames int) *ImBuf {
 		PixmapFormat: gpu.PixmapARGB,
 		Rect:         make([]uint32, pixels),
 	}
+
 	ib.Size = imbAllocationSize(frames, x, y)
 	ib.Crop[2] = float32(x)
 	ib.Crop[3] = float32(y)
+
 	if frames > 1 {
 		ib.Delays = make([]time.Duration, frames)
 	}
@@ -154,6 +158,7 @@ func imbAllocationSize(frames, x, y int) int {
 	if frames > 1 {
 		head += 4 * frames
 	}
+
 	head = (head + 15) &^ 15
 
 	return head + 4*x*y*frames
@@ -164,10 +169,12 @@ func allocLike(ib *ImBuf, w, h int) *ImBuf {
 	if out == nil {
 		return nil
 	}
+
 	out.FType = ib.FType
 	out.SrcX, out.SrcY = ib.SrcX, ib.SrcY
 	out.SrcFlags = ib.SrcFlags
 	out.Loops = ib.Loops // Scaling, orientation and cropping preserve this value.
+
 	if ib.Delays != nil && out.Delays != nil {
 		copy(out.Delays, ib.Delays)
 	}
@@ -233,6 +240,7 @@ func (ib *ImBuf) RGBA(frame int, dst []byte) bool {
 	if px == nil || len(dst) < len(px)*4 {
 		return false
 	}
+
 	unpremultiply(dst, px, len(px))
 
 	return true
@@ -244,6 +252,7 @@ func (ib *ImBuf) Pixmap(frame int) *gpu.Pixmap {
 	if px == nil {
 		return nil
 	}
+
 	key := uint64(0) // keep the volatile contract for a zero key
 	if ib.Key != 0 {
 		key = ib.Key + uint64(frame)
@@ -257,12 +266,14 @@ func Premultiply(dst []uint32, rgba []byte, n int) {
 	for i := range n {
 		p := rgba[i*4:]
 		a := uint32(p[3])
+
 		if a == 255 {
 			dst[i] = 0xFF000000 | uint32(p[0])<<16 | uint32(p[1])<<8 | uint32(p[2])
 		} else {
 			r := uint32(p[0])*a + 128
 			g := uint32(p[1])*a + 128
 			b := uint32(p[2])*a + 128
+
 			r = (r + (r >> 8)) >> 8
 			g = (g + (g >> 8)) >> 8
 			b = (b + (b >> 8)) >> 8
@@ -279,12 +290,15 @@ func unpremultiply(rgba []byte, src []uint32, n int) {
 		r := (c >> 16) & 0xFF
 		g := (c >> 8) & 0xFF
 		b := c & 0xFF
+
 		if a != 0 && a < 255 {
 			r = uint32(math.Min(255, float64((r*255+a/2)/a)))
 			g = uint32(math.Min(255, float64((g*255+a/2)/a)))
 			b = uint32(math.Min(255, float64((b*255+a/2)/a)))
 		}
+
 		p := rgba[i*4:]
+
 		p[0] = uint8(r)
 		p[1] = uint8(g)
 		p[2] = uint8(b)
@@ -297,13 +311,16 @@ func FromRGBA(rgba []byte, w, h, stride int) *ImBuf {
 	if rgba == nil || w <= 0 || h <= 0 {
 		return nil
 	}
+
 	if stride <= 0 {
 		stride = w * 4
 	}
+
 	if int64(stride) < int64(w)*4 ||
 		int64(len(rgba)) < int64(h-1)*int64(stride)+int64(w)*4 {
 		return nil
 	}
+
 	ib := NewImBuf(w, h, 1)
 	if ib == nil {
 		return nil
@@ -321,10 +338,12 @@ func FromARGB(argb []uint32, w, h int) *ImBuf {
 	if argb == nil || w <= 0 || h <= 0 || int64(len(argb)) < int64(w)*int64(h) {
 		return nil
 	}
+
 	ib := NewImBuf(w, h, 1)
 	if ib == nil {
 		return nil
 	}
+
 	copy(ib.Rect, argb[:w*h])
 
 	return ib
@@ -336,33 +355,41 @@ func DecodeFit(data []byte, target ImageFit) (*ImBuf, error) {
 	if !ok {
 		return nil, ErrUnsupportedFormat
 	}
+
 	decoder := decoders[info.Format]
 	animated := decoder.Animated != nil && decoder.Animated(data)
 	vector := info.Flags&ImageInfoVector != 0 && target.Fit == FitFill
 	plan, ok := ImagePlanFor(target, info.Width, info.Height, orientation(info.Format, data), vector)
+
 	if !ok && !animated {
 		return nil, ErrBadDimensions
 	}
+
 	decode := decoder.Decode
 	if decode == nil {
 		decode = decodeRaster
 	}
+
 	ib, err := decode(data, plan)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s", err, ImageFormatName(info.Format))
 	}
+
 	if ib == nil {
 		return nil, fmt.Errorf("%w: %s", ErrDecode, ImageFormatName(info.Format))
 	}
+
 	if animated && target.Frame > 0 {
 		ib = extractFrame(ib, target.Frame-1)
 		if ib == nil {
 			return nil, ErrNoFrame
 		}
 	}
+
 	if !ok {
 		return nil, ErrBadDimensions
 	}
+
 	ib.FType = info.Format
 	ib = Finish(ib, &plan)
 	ib.SrcFlags = info.Flags
@@ -380,7 +407,9 @@ func DecodeFrame(data []byte, frame, maxW, maxH int) (*ImBuf, error) {
 	if frame < 0 {
 		return nil, ErrNoFrame
 	}
+
 	f := FitWithin(maxW, maxH)
+
 	f.Frame = frame + 1
 
 	return DecodeFit(data, f)
@@ -392,6 +421,7 @@ func (ib *ImBuf) Texture(frame int) int {
 	if px == nil {
 		return 0
 	}
+
 	rgba := make([]byte, len(px)*4)
 	unpremultiply(rgba, px, len(px))
 
@@ -403,14 +433,17 @@ func (ib *ImBuf) TextureUpdate(frame, tex int) bool {
 	if tex <= 0 {
 		return false
 	}
+
 	tw, th, ok := gpu.TextureSize(tex)
 	if !ok || tw != ib.X || th != ib.Y {
 		return false
 	}
+
 	px := ib.Pixels(frame)
 	if px == nil {
 		return false
 	}
+
 	rgba := make([]byte, len(px)*4)
 	unpremultiply(rgba, px, len(px))
 
@@ -421,6 +454,7 @@ func (ib *ImBuf) frameSlice(frame int) []uint32 {
 	if ib == nil || frame < 0 || frame >= ib.Frames {
 		return nil
 	}
+
 	n := ib.X * ib.Y
 
 	return ib.Rect[frame*n : (frame+1)*n]
@@ -439,13 +473,17 @@ func OpenAnim(data []byte, maxW, maxH int) (*Anim, error) {
 	if len(data) == 0 {
 		return nil, ErrDecode
 	}
+
 	cp := bytes.Clone(data)
 	info, ok := Probe(cp)
 	animated := decoders[info.Format].Animated
+
 	if !ok || animated == nil || !animated(cp) {
 		return nil, ErrNotAnimation
 	}
+
 	f := FitWithin(maxW, maxH)
+
 	ib, err := DecodeFit(cp, f)
 	if err != nil {
 		return nil, err
@@ -459,9 +497,11 @@ func (a *Anim) Next() (*ImBuf, time.Duration) {
 	if a == nil || a.ib == nil || a.ib.Frames == 0 {
 		return nil, 0
 	}
+
 	if a.index >= a.ib.Frames {
 		a.index = 0
 	}
+
 	frame := extractFrame(a.ib, a.index)
 	delay := a.ib.Delay(a.index)
 	a.index++
@@ -474,6 +514,7 @@ func (a *Anim) Info() (w, h, loops, frames int) {
 	if a == nil || a.ib == nil {
 		return 0, 0, 0, 0
 	}
+
 	frames = a.frames
 	if frames < 1 {
 		frames = a.ib.Frames
@@ -540,15 +581,19 @@ func readFileBounded(path string, maxBytes int) ([]byte, error) {
 	if maxBytes <= 0 {
 		maxBytes = ImBufMaxFileBytes
 	}
+
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
+
 	defer func() { _ = f.Close() }()
+
 	data, err := io.ReadAll(io.LimitReader(f, int64(maxBytes)+1))
 	if err != nil {
 		return nil, err
 	}
+
 	if len(data) > maxBytes {
 		return nil, ErrFileTooLarge
 	}

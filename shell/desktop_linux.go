@@ -32,16 +32,20 @@ func desktopFeatures() int {
 	if recentPath() != "" {
 		flags |= ShellFeatureRecent
 	}
+
 	bus, err := dbus.SessionBus()
 	if err != nil {
 		return flags
 	}
+
 	if desktop.Owned(bus, watcher) {
 		flags |= ShellFeatureTray
 	}
+
 	if desktop.Owned(bus, notifications) {
 		flags |= ShellFeatureNotify
 	}
+
 	if desktop.JobServer(bus) != "" {
 		flags |= ShellFeatureProgress
 	}
@@ -54,14 +58,19 @@ func notifyDesktop(title, body, icon string) int {
 	if err != nil || !desktop.Owned(bus, notifications) {
 		return 0
 	}
+
 	hints := map[string]dbus.Variant{}
 	if app := AppID(); app != "" {
 		hints["desktop-entry"] = dbus.MakeVariant(strings.TrimSuffix(app, ".desktop"))
 	}
+
 	service := bus.Object(notifications, "/org/freedesktop/Notifications")
+
 	var id uint32
+
 	call := desktop.Call(service, notifications+".Notify", appName(), uint32(0), icon,
 		title, html.EscapeString(body), []string{}, hints, int32(-1))
+
 	if call.Store(&id) != nil {
 		return 0
 	}

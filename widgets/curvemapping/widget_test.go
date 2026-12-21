@@ -25,8 +25,12 @@ func requirePoints(t *testing.T, want, got []CurvePoint) {
 
 func TestFallbackCurvePoints(t *testing.T) {
 	peak := []CurvePoint{{X: 0, Y: 0}, {X: 0.5, Y: 1}, {X: 1, Y: 0}}
-	var gotChannel string
-	var gotPoints []CurvePoint
+
+	var (
+		gotChannel string
+		gotPoints  []CurvePoint
+	)
+
 	calls := 0
 	curve := New(peak, Opt{
 		Channels: []string{"C", "R", "G"},
@@ -42,8 +46,10 @@ func TestFallbackCurvePoints(t *testing.T) {
 	enum := rasm.As[*enum.Enum](curve.Kids[0].Child(0))
 	require.Equal(t, "enum", enum.Type())
 	require.Equal(t, []string{"C", "R", "G"}, enum.Items)
+
 	root := column.New(column.Opt{}, curve)
 	ctx := coretest.Bind(root)
+
 	enum.SetValue(1)
 	require.Equal(t, "R", CurveChannel(curve))
 	require.Equal(t, 0, calls, "switching channels does not report")
@@ -67,8 +73,10 @@ func TestFallbackCurvePoints(t *testing.T) {
 
 	// a press on the graph adds a point and reports through the toolkit event
 	ctx.Configure(300, 400)
+
 	graph := curve.graph
 	before := calls
+
 	ctx.Press(graph.X+graph.W/2, graph.Y+graph.H/2, 0)
 	require.Greater(t, calls, before)
 	require.Equal(t, "G", gotChannel)
@@ -87,6 +95,7 @@ func TestCurveChannel(t *testing.T) {
 		for i := range points {
 			points[i] = CurvePoint{X: float64(64-i) / 64, Y: float64(i) / 64}
 		}
+
 		SetCurvePointsFor(c, "B", points)
 		SetCurveChannel(c, "B")
 		require.Equal(t, 1.0, CurveEvaluate(c, 0))
@@ -100,6 +109,7 @@ func TestCurveChannel(t *testing.T) {
 			want := names[:min(n, maxChannels)]
 			curve := New(nil, Opt{Channels: names})
 			require.Equal(t, want, CurveChannels(curve))
+
 			if n > 1 {
 				require.Equal(t, want, rasm.As[*enum.Enum](curve.Kids[0].Child(0)).Items)
 			}
@@ -111,6 +121,7 @@ func TestCurveChannel(t *testing.T) {
 				require.Equal(t, ch, CurveChannel(curve))
 				requirePoints(t, pts, CurvePoints(curve))
 			}
+
 			if n > maxChannels {
 				SetCurveChannel(curve, names[n-1])
 				require.Equal(t, want[len(want)-1], CurveChannel(curve))
@@ -124,6 +135,7 @@ func checkCurveChannels(t *testing.T, curve *CurveMapping, peak []CurvePoint) {
 	t.Helper()
 	require.Equal(t, "column", curve.Type())
 	require.Len(t, curve.Kids, 2)
+
 	graph := curve.graph
 	require.NotNil(t, graph)
 	require.Equal(t, "curve", graph.Type())
@@ -136,5 +148,6 @@ func checkCurveChannels(t *testing.T, curve *CurveMapping, peak []CurvePoint) {
 	for _, ch := range []string{"C", "R", "G"} {
 		requirePoints(t, peak, CurvePointsFor(curve, ch))
 	}
+
 	require.InDelta(t, 1, CurveEvaluate(curve, 0.5), 1e-6)
 }

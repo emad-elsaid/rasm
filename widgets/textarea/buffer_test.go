@@ -26,7 +26,9 @@ func TestDeleteSurrounding(t *testing.T) {
 		ctx, n, _ := imeRig(t, "abcdef")
 		ctx.FocusNode(n)
 		SetCaret(n, 3)
+
 		n.anchor = 1 // selects "bc"
+
 		require.True(t, ctx.ImeDeleteSurrounding(2, 1))
 		require.Equal(t, "aef", Text(n))
 		require.Equal(t, 1, Caret(n))
@@ -39,14 +41,17 @@ func TestSetCaret(t *testing.T) {
 	ctx := ta.Ctx()
 
 	var b strings.Builder
+
 	for i := range 40 {
 		fmt.Fprintf(&b, "line %d\n", i)
 	}
+
 	b.WriteString("last")
 	SetText(ta, b.String())
 	ta.SetRows(4)
 
 	ctx.Layout()
+
 	vis := visibleLines(ta)
 	require.Less(t, vis, 8)
 	SetCaret(ta, 0)
@@ -70,10 +75,12 @@ func TestSetCaret(t *testing.T) {
 
 func TestSetSpans(t *testing.T) {
 	fieldtest.Frame(200, 100)
+
 	ta := textareaRig(t, 200, 100)
 	SetText(ta, "abc")
 	SetSpans(ta, []TextSpan{{Start: 1, End: 2}})
 	Insert(ta, 0, "X")
+
 	sp := ta.spans
 	require.Equal(t, 2, sp[0].Start, "a span follows text inserted before it")
 	require.Equal(t, 3, sp[0].End)
@@ -87,10 +94,12 @@ func TestSetSpans(t *testing.T) {
 	SetSpans(ta, []TextSpan{{
 		Start: 0, End: 3, Bg: [4]float32{1, 0, 0, 1}, HasBg: true,
 	}})
+
 	ctx := ta.Ctx()
 	ctx.FocusNode(ta)
 	ctx.Layout()
 	rasm.DrawTree(ta, fieldtest.Renderer)
+
 	sx := ta.X + fieldtest.Renderer.Pad() + 2
 	sy := ta.Y + fieldtest.Renderer.Pad()/2 + taLineH(ta)/2
 	require.Equal(t, uint32(0xFF0000), fieldtest.Pixel(fieldtest.Renderer.R, sx, sy)&0xFFFFFF)

@@ -78,17 +78,21 @@ func (h *hostState) ensureCursorShape() bool {
 	if h.cursorShapeDev != nil {
 		return true
 	}
+
 	if h.cursorShapeManager == nil || h.pointer == nil || h.display == nil {
 		return false
 	}
+
 	dev := &cursorShapeDevice{}
 	h.display.Context().Register(dev)
+
 	// get_pointer(new_id, pointer)
 	if err := writeIDs(h.cursorShapeManager, 1, dev.ID(), h.pointer.ID()); err != nil {
 		debugLog("cursor shape device: %v", err)
 
 		return false
 	}
+
 	h.cursorShapeDev = dev
 
 	return true

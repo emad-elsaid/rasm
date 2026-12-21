@@ -41,8 +41,11 @@ func (w *wrapProbe) WidgetInfo() rasm.Metadata {
 // newWrapProbe builds content taller than it looks once squeezed under fullW.
 func newWrapProbe(t *testing.T, h, fullW, fitH, wrapH int) (*Scroll, *rasm.Base) {
 	t.Helper()
+
 	sc := New(nil, Opt{})
+
 	sc.HeightUnits = float32(h) / float32(rasm.Unit())
+
 	kid := rasm.InitBase(&wrapProbe{
 		fullW: fullW,
 		fitH:  fitH,
@@ -56,6 +59,7 @@ func newWrapProbe(t *testing.T, h, fullW, fitH, wrapH int) (*Scroll, *rasm.Base)
 
 func settleScroll(sc *Scroll, w, h int) {
 	rasm.MeasureReset()
+
 	sc.X, sc.Y, sc.W, sc.H = 0, 0, w, h
 	sc.Arrange(testRD)
 }
@@ -75,6 +79,7 @@ func drawnPixels(r *gpu.Raster) int {
 func TestScrollLaneW(t *testing.T) {
 	t.Run("ScrollViewLane", func(t *testing.T) {
 		const w, h = 300, 200
+
 		bar := BarWidth(testRD)
 
 		tests := []struct {
@@ -109,6 +114,7 @@ func TestScrollLaneW(t *testing.T) {
 				rd := testFrame(r)
 				sc.DrawTree(rd)
 				rd.EndFrame()
+
 				if tt.wantLane == 0 {
 					require.Zero(t, drawnPixels(r), "a fitting scroll view draws no bar")
 				} else {
@@ -125,12 +131,14 @@ func TestScrollLaneW(t *testing.T) {
 
 	t.Run("ScrollViewLaneStableWhenSqueezed", func(t *testing.T) {
 		const w, h = 300, 200
+
 		bar := BarWidth(testRD)
 		sc, kid := newWrapProbe(t, h, w, h-20, h+80)
 
 		// previously squeezed under the lane: text wrapped and overflowed
 		rasm.Arrange(kid, 0, 0, w-bar, h+80, testRD)
 		rasm.MeasureReset()
+
 		_, squeezedH := rasm.Natural(kid, testRD)
 		require.Equal(t, h+80, squeezedH, "the squeezed child only overflows because of the lane")
 
@@ -149,6 +157,7 @@ func TestScrollLaneW(t *testing.T) {
 
 	t.Run("ScrollViewLaneShrinksIntoScroll", func(t *testing.T) {
 		const w, h = 400, 200
+
 		bar := BarWidth(testRD)
 		sc, kid := newWrapProbe(t, h, 300, h-20, h+80)
 
@@ -158,6 +167,7 @@ func TestScrollLaneW(t *testing.T) {
 
 		// narrowing past the comfortable width wraps the text and takes the lane
 		const narrow = 280
+
 		settleScroll(sc, narrow, h)
 		require.Equal(t, narrow-bar, kid.W)
 		require.Equal(t, bar, scrollLaneW(testRD, sc))
@@ -176,6 +186,7 @@ func TestScrollMax(t *testing.T) {
 	// The scroll range must include the extra height caused by wrapping beside the scrollbar.
 	t.Run("ScrollViewSqueezedBottomReachable", func(t *testing.T) {
 		const row = 10
+
 		bar := BarWidth(testRD)
 
 		tests := []struct {
@@ -197,12 +208,14 @@ func TestScrollMax(t *testing.T) {
 				if tt.w-bar < tt.fullW {
 					squeezedH = tt.wrapH
 				}
+
 				require.Equal(t, squeezedH, kid.H, "the child height follows the squeezed measurement")
 				require.Equal(t, squeezedH-tt.h, scrollMax(testRD, sc))
 
 				sc.Scroll = scrollMax(testRD, sc)
 				sc.Arrange(testRD)
 				require.Equal(t, sc.Y+sc.H, kid.Y+kid.H)
+
 				last := sc.Y - sc.Scroll + squeezedH - row
 				require.GreaterOrEqual(t, last, sc.Y, "the last row starts inside the view")
 				require.LessOrEqual(t, last+row, sc.Y+sc.H, "the last row ends inside the view")
@@ -213,12 +226,17 @@ func TestScrollMax(t *testing.T) {
 	t.Run("ScrollView", func(t *testing.T) {
 		sc := New(nil, Opt{})
 		require.NotNil(t, sc)
+
 		content := New(nil, Opt{}) // a tall page: a nested scroll measures 15 units
+
 		content.Rows = 15
 		sc.Add(content)
+
 		sc.Rows = 5
+
 		_, h := rasm.Natural(sc, testRD)
 		require.Equal(t, 5*rasm.Unit(), h)
+
 		sc.X, sc.Y, sc.W, sc.H = 0, 0, 100, 100
 
 		sc.Scroll = 50
@@ -230,6 +248,7 @@ func TestScrollMax(t *testing.T) {
 		// wheel scrolls down by 2 units per notch; clamps at the end
 		sc.Wheel(&rasm.InputEvent{Delta: -1})
 		require.Equal(t, 50+2*rasm.Unit(), sc.Scroll)
+
 		sc.Scroll = scrollMax(testRD, sc)
 		sc.WheelRem = -5 // a carried sub-pixel remainder is dropped at the end
 		sc.Wheel(&rasm.InputEvent{Delta: -1, WheelY: -1})

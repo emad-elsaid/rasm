@@ -139,6 +139,7 @@ func loadVulkan() (*api, uintptr, error) {
 	if err != nil {
 		return nil, 0, fmt.Errorf("%w: %v", ErrNoVulkan, err)
 	}
+
 	a := &api{}
 
 	bind := func(name string, dst any, required bool) error {
@@ -150,6 +151,7 @@ func loadVulkan() (*api, uintptr, error) {
 
 			return nil
 		}
+
 		purego.RegisterFunc(dst, p)
 
 		return nil
@@ -215,10 +217,13 @@ func (a *api) bindInstance(inst uint64) error {
 			if f.req {
 				return fmt.Errorf("%w: missing %s", ErrNoVulkan, f.name)
 			}
+
 			continue
 		}
+
 		purego.RegisterFunc(f.dst, p)
 	}
+
 	a.instanceReady = true
 
 	return nil
@@ -241,6 +246,7 @@ func (a *api) bindDevice(dev uint64) error {
 			if p == 0 {
 				return fmt.Errorf("%w: missing %s", ErrNoVulkan, f.name)
 			}
+
 			purego.RegisterFunc(f.dst, p)
 		}
 	}
@@ -260,6 +266,7 @@ func (a *api) bindDevice(dev uint64) error {
 			purego.RegisterFunc(f.dst, p)
 		}
 	}
+
 	a.deviceReady = true
 
 	return nil

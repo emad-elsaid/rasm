@@ -33,11 +33,15 @@ func TestNew(t *testing.T) {
 	t.Run("AltDragUpdatesBothFills", func(t *testing.T) {
 		a, b := New("", 0, Opt{}), New("", 0, Opt{})
 		number.LinkFields([]*number.Number{&a.Number, &b.Number})
+
 		s := coretest.New(column.New(column.Opt{}, a, b), 240, 96)
+
 		defer s.Close()
+
 		r := s.Frame()
 		x, y := b.X+24, b.Y+b.H/2
 		before := pixel(r, x, y)
+
 		s.Press(a.X+5, a.Y+a.H/2, rasm.Alt)
 		s.Motion(a.X+50, a.Y+a.H/2, rasm.Alt)
 		s.Motion(a.X+190, a.Y+a.H/2, rasm.Alt)
@@ -55,6 +59,7 @@ func TestNew(t *testing.T) {
 	t.Run("SliderText", func(t *testing.T) {
 		disp := number.New("", 1.25, number.Opt{})
 		require.Equal(t, "1.250", disp.Display())
+
 		slider := New("", 2.5, Opt{Max: new(3.0), Suffix: " m"})
 		require.Equal(t, "2.5 m", slider.Display())
 		require.Equal(t, "1.250", disp.Display(), "number fields display their text")
@@ -64,6 +69,7 @@ func TestNew(t *testing.T) {
 		slider := New("", 0, Opt{})
 		require.InDelta(t, 0.4, slider.Snap(0.374, rasm.Ctrl), 1e-12)
 		require.InDelta(t, 0.37, slider.Snap(0.374, rasm.Ctrl|rasm.Shift), 1e-12)
+
 		slider.Vmin, slider.Vmax = 0, 100
 		require.InDelta(t, 40.0, slider.Snap(37.44, rasm.Ctrl), 1e-12)
 		require.InDelta(t, 37.0, slider.Snap(37.44, rasm.Ctrl|rasm.Shift), 1e-12)
@@ -72,12 +78,16 @@ func TestNew(t *testing.T) {
 	t.Run("SliderVerticalStartOnlyEditsSlider", func(t *testing.T) {
 		ctx, angle := numberRig(t)
 		defer ctx.Free()
+
 		slider := New("", 0, Opt{})
 		ctx.Root.Add(slider)
+
 		ctx.WinH, ctx.Root.H = 120, 120
 		ctx.Layout()
+
 		angle.Vmin, angle.Vmax, angle.Value = 0, 360, 45
 		slider.Vmin, slider.Vmax, slider.Value = -1, 1, 0
+
 		x, y := slider.X+slider.W/2, slider.Y+slider.H/2
 		above := angle.Y + angle.H/2
 
@@ -99,12 +109,16 @@ func TestNew(t *testing.T) {
 	t.Run("NumberScrubsAfterVerticalStart", func(t *testing.T) {
 		ctx, angle := numberRig(t)
 		defer ctx.Free()
+
 		slider := New("", 0, Opt{})
 		ctx.Root.Add(slider)
+
 		ctx.WinH, ctx.Root.H = 120, 120
 		ctx.Layout()
+
 		angle.Vmin, angle.Vmax, angle.Value, angle.Step = 0, 360, 45, 5
 		slider.Vmin, slider.Vmax, slider.Value = -1, 1, 0
+
 		x, y := angle.X+angle.W/2, angle.Y+angle.H/2
 
 		ctx.Press(x, y, 0)
@@ -124,6 +138,7 @@ func TestNew(t *testing.T) {
 		r := drawRig(140, 40)
 
 		sl := New("", 0, Opt{})
+
 		sl.Value = 0.5
 		sl.X, sl.Y, sl.W, sl.H = 10, 10, 100, 20
 		sl.Draw(testRD)
@@ -134,6 +149,7 @@ func TestNew(t *testing.T) {
 		sl.Value = 2
 		sl.Draw(testRD)
 		require.Equal(t, uint32(0x004772B3), pixel(r, sl.X+90, sl.Y+3))
+
 		sl.Value = -1
 		sl.Draw(testRD)
 		require.Equal(t, uint32(0x00545454), pixel(r, sl.X+10, sl.Y+3))
@@ -143,10 +159,13 @@ func TestNew(t *testing.T) {
 func numberRig(t *testing.T) (*rasm.Context, *number.Number) {
 	t.Helper()
 	drawRig(160, 40)
+
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := rasm.NewContext(root)
+
 	ctx.WinW, ctx.WinH = 160, 40
 	root.X, root.Y, root.W, root.H = 0, 0, 160, 40
+
 	n := number.New("", 0, number.Opt{})
 	root.Add(n)
 	ctx.Layout()

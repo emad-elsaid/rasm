@@ -26,6 +26,7 @@ func placedPopup(pl rasm.PopupPlacement) (*rasm.Base, int, int) {
 	p := rasm.InitBase(popup, &popup.StackLayout)
 	p.Add(label.New("some popup text", label.Opt{}))
 	owner.Add(p)
+
 	w, h := rasm.Natural(p, rasm.NewRenderer())
 
 	return p, w, h
@@ -34,6 +35,7 @@ func placedPopup(pl rasm.PopupPlacement) (*rasm.Base, int, int) {
 func TestPopupPlace(t *testing.T) {
 	t.Run("PopupPlaceAtPoint", func(t *testing.T) {
 		var base rasm.PopupPlacement
+
 		base.Reset()
 
 		_, w, h := placedPopup(base)
@@ -52,7 +54,9 @@ func TestPopupPlace(t *testing.T) {
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				pl := base
+
 				pl.AtX, pl.AtY = tc.x, tc.y
+
 				p, _, _ := placedPopup(pl)
 				rasm.PopupPlace(p, tc.winW, tc.winH)
 				require.Equal(t, tc.wantX, p.X)
@@ -63,11 +67,15 @@ func TestPopupPlace(t *testing.T) {
 
 	t.Run("PopupPlaceSideAndBelow", func(t *testing.T) {
 		var base rasm.PopupPlacement
+
 		base.Reset()
+
 		_, w, h := placedPopup(base)
 
 		pl := base
+
 		pl.SideX, pl.SideY, pl.SideXL = 900, -10, 880
+
 		p, _, _ := placedPopup(pl)
 		rasm.PopupPlace(p, 910, h-1) // no room right, taller than the window
 		require.Equal(t, max(0, 880-w), p.X)

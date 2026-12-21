@@ -18,6 +18,7 @@ func TestLabel_Measure(t *testing.T) {
 	// Use the setter to invalidate the field.
 	n.SetText("a much longer label text here")
 	require.Zero(t, n.NatGen)
+
 	w2, _ := rasm.Natural(n, rd)
 	require.Greater(t, w2, w1)
 }
@@ -30,10 +31,13 @@ func TestLabel_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 	r := gpu.NewRaster(80, 24)
 	rd.BeginFrame(r, 80, 24)
+
 	n := New("", Opt{})
+
 	n.Icon = icons.Checkmark
 	n.X, n.Y, n.W, n.H = 0, 0, 40, 20
 	n.Draw(rd)
+
 	ink := 0
 
 	for y := range 20 {
@@ -43,5 +47,6 @@ func TestLabel_Draw(t *testing.T) {
 			}
 		}
 	}
+
 	require.Greater(t, ink, 0, "an icon-only label draws the icon")
 }

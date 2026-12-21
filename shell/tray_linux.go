@@ -40,6 +40,7 @@ func openTray(t *Tray) (trayDriver, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	item := &statusItem{bus: bus, menu: busMenu{tray: t}}
 	if err := item.register(t); err != nil {
 		item.close()
@@ -57,12 +58,15 @@ func (s *statusItem) register(t *Tray) error {
 		return nil
 	}
 	methods := map[string]any{"Activate": activate, "SecondaryActivate": activate}
+
 	if err := s.bus.ExportMethodTable(methods, itemPath, itemInterface); err != nil {
 		return err
 	}
+
 	if err := s.bus.Export(&s.menu, menuPath, menuInterface); err != nil {
 		return err
 	}
+
 	_, err := prop.Export(s.bus, menuPath, prop.Map{menuInterface: {
 		"Version": {Value: uint32(3)}, "TextDirection": {Value: "ltr"}, "Status": {Value: "normal"},
 		"IconThemePath": {Value: []string{}},
@@ -70,6 +74,7 @@ func (s *statusItem) register(t *Tray) error {
 	if err != nil {
 		return err
 	}
+
 	s.props, err = prop.Export(s.bus, itemPath, prop.Map{itemInterface: {
 		"Category": {Value: "ApplicationStatus"}, "Id": {Value: appName()}, "Title": {Value: appName()},
 		"Status": {Value: "Active"}, "WindowId": {Value: int32(0)}, "ItemIsMenu": {Value: false},
@@ -79,17 +84,21 @@ func (s *statusItem) register(t *Tray) error {
 	if err != nil {
 		return err
 	}
+
 	signals := make(chan *dbus.Signal, 8)
 	s.bus.Signal(signals)
+
 	err = s.bus.AddMatchSignal(dbus.WithMatchSender("org.freedesktop.DBus"),
 		dbus.WithMatchInterface("org.freedesktop.DBus"), dbus.WithMatchMember("NameOwnerChanged"),
 		dbus.WithMatchArg(0, watcher))
 	if err != nil {
 		return err
 	}
+
 	if err := s.announce(); err != nil {
 		return err
 	}
+
 	go s.watch(signals)
 
 	return nil
@@ -106,6 +115,7 @@ func (s *statusItem) watch(signals <-chan *dbus.Signal) {
 		if signal.Sender != "org.freedesktop.DBus" || signal.Name != "org.freedesktop.DBus.NameOwnerChanged" {
 			continue
 		}
+
 		if len(signal.Body) == 3 && signal.Body[0] == watcher && signal.Body[2] != "" {
 			_ = s.announce()
 		}

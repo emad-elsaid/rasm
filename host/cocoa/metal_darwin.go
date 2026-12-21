@@ -22,16 +22,19 @@ func RendererCandidates() []selection.RendererOption {
 
 func (w *Window) attachMetal() error {
 	defer pool()()
+
 	backend, err := metal.New()
 	if err != nil {
 		return err
 	}
+
 	layer := send(class("CAMetalLayer"), "layer")
 	if layer == 0 {
 		backend.Close()
 
 		return errors.New("cocoa: CAMetalLayer unavailable")
 	}
+
 	w.metalLayer = layer
 	w.backend = backend
 	backend.AttachLayer(layer)
@@ -56,9 +59,12 @@ func (w *Window) detachMetal() {
 	if w.backend == nil {
 		return
 	}
+
 	w.raster.DetachSink()
 	send(w.metalLayer, "removeFromSuperlayer")
+
 	w.metalLayer = objc.ID(0)
 	w.backend.Close()
+
 	w.backend = nil
 }

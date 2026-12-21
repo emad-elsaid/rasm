@@ -24,6 +24,7 @@ func (w *Field) ToText() (string, bool) {
 func (w *Field) FromText(s string) bool {
 	if w.Text != s {
 		rasm.RecordUndo(w, rasm.UndoText)
+
 		w.Text = s
 		rasm.Changed(w)
 	}
@@ -48,12 +49,16 @@ type Options struct {
 // Configure applies common options after the outer widget has been initialized.
 func Configure(n *Field, label, value string, o Options) {
 	o.Apply(n.Widget)
+
 	if label != "" {
 		n.SetLabel(label)
 	}
+
 	n.SetTextValue(value)
+
 	if o.OnChange != nil {
 		cb := o.OnChange
+
 		rasm.On(n.Widget, rasm.Handlers{Change: func(rasm.Widget) { cb(n.Text) }})
 	}
 }

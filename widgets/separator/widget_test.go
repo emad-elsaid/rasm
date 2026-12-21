@@ -14,7 +14,9 @@ func TestSeparator_SetLine(t *testing.T) {
 	rd := rasm.NewRenderer()
 	r := gpu.NewRaster(40, 20)
 	rd.BeginFrame(r, 40, 20)
+
 	sep := New(Opt{})
+
 	sep.X, sep.Y, sep.W, sep.H = 0, 0, 40, 8
 	rasm.DrawTree(sep, rd)
 	require.Zero(t, pxAt(r, 20, 4))

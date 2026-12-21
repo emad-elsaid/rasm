@@ -17,6 +17,7 @@ func main() {
 
 		return
 	}
+
 	// #region editor-id-selector
 	ids := idselector.New(
 		[]string{"Metal", "Glass", "Plastic"},

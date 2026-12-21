@@ -14,6 +14,7 @@ func TestPrograms(t *testing.T) {
 	t.Run("ProgramsIncludeShowcaseAndEveryExample", func(t *testing.T) {
 		root, err := moduleRoot()
 		require.NoError(t, err)
+
 		all, err := programs(root, "")
 		require.NoError(t, err)
 
@@ -21,6 +22,7 @@ func TestPrograms(t *testing.T) {
 		for _, p := range all {
 			byName[p.name] = p.pkg
 		}
+
 		require.Equal(t, "./cmd/showcase", byName["showcase"])
 		require.Equal(t, "./cmd/viewport", byName["viewport"])
 		require.Equal(t, "./docs/examples/hello", byName["hello"])

@@ -12,6 +12,7 @@ import (
 
 func TestRecorder_Sink(t *testing.T) {
 	const W, H = 64, 48
+
 	col := [4]float32{1, 0.5, 0.25, 1}
 
 	r := gpu.NewRaster(W, H)
@@ -71,12 +72,14 @@ func TestRecorder_Ops(t *testing.T) {
 		co := [][2]float32{{1, 2}, {3, 4}, {5, 6}}
 		colors := [][4]float32{{1, 0, 0, 1}, {0, 1, 0, 1}, {0, 0, 1, 1}}
 		s.Triangles(co, colors)
+
 		co[0] = [2]float32{99, 99}
 		colors[0] = [4]float32{}
 
 		src := [4]float32{1, 2, 3, 4}
 		pm := &gpu.Pixmap{W: 1, H: 1, Format: gpu.PixmapARGB, PX: []uint32{0xFFFFFFFF}}
 		s.Image(0, 0, 8, 8, pm, &src, 1, 0)
+
 		src[0], src[1] = 90, 91
 		pm.W = 9
 		pm.PX[0] = 0
@@ -100,6 +103,7 @@ func TestRecorder_Ops(t *testing.T) {
 
 	t.Run("AttachDetach", func(t *testing.T) {
 		const W, H = 32, 32
+
 		red := [4]float32{1, 0, 0, 1}
 
 		r := gpu.NewRaster(W, H)
@@ -110,6 +114,7 @@ func TestRecorder_Ops(t *testing.T) {
 		r.FillRect(4, 4, 8, 8, red)
 		require.NoError(t, r.EndFrame())
 		require.Equal(t, uint32(0), r.Pixels()[6*W+6], "a sink frame must not touch pixels")
+
 		attached := len(rec.Ops())
 		require.NotZero(t, attached)
 
@@ -119,6 +124,7 @@ func TestRecorder_Ops(t *testing.T) {
 		r.FillRect(4, 4, 8, 8, red)
 		require.NoError(t, r.EndFrame())
 		require.Len(t, rec.Ops(), attached, "a detached raster must not reach the recorder")
+
 		cpu := r.Pixels()
 		require.Equal(t, uint32(0x00FF0000), cpu[6*W+6], "CPU rendering resumes")
 
@@ -136,6 +142,7 @@ func TestRecorder_Ops(t *testing.T) {
 		rec := recording.New()
 		vtx := []gpu.MeshVertex{{X: 0, Y: 0, U: 0, V: 0}, {X: 4, Y: 0, U: 1, V: 0}, {X: 0, Y: 4, U: 0, V: 1}}
 		rec.Sink().Mesh(vtx, []uint32{0, 1, 2}, 7, gpu.MeshNearest, 2, 3)
+
 		vtx[1].U = 0.5 // later mutation must not rewrite the trace
 		rec.Sink().Mesh([]gpu.MeshVertex{{U: 0.25}, {U: 0.5}, {U: 0.75}}, []uint32{0, 1, 2}, 8, 0, 0, 0)
 
@@ -165,6 +172,7 @@ func checkFrameOrder(t testing.TB, ops []recording.Op) {
 	for i, op := range ops {
 		kinds[i] = op.Kind
 	}
+
 	require.Equal(t, []recording.Kind{
 		recording.Font, // AttachSink forwards the raster's current font
 		recording.BeginFrame,
@@ -183,6 +191,7 @@ func checkFrameOrder(t testing.TB, ops []recording.Op) {
 
 func checkPrimitives(t *testing.T, ops []recording.Op, col [4]float32) {
 	t.Helper()
+
 	fill := [][2]float32{{6, 7}, {16, 7}, {16, 27}, {6, 7}, {16, 27}, {6, 27}}
 	require.Equal(t, fill, ops[4].Coords)
 	require.Equal(t, [][4]float32{col, col, col, col, col, col}, ops[4].Colors)

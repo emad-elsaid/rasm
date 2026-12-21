@@ -21,6 +21,7 @@ func New(o Opt, children ...rasm.Widget) *Areaheader {
 
 	for _, w := range children {
 		n.Add(w)
+
 		c := rasm.BaseOf(w)
 		if c != nil && !isHeaderSpacer(c) {
 			c.SetWeight(float32(0))
@@ -56,6 +57,7 @@ func (n *Areaheader) Measure(rd *rasm.Renderer) (int, int) {
 	for _, c := range n.Kids {
 		if c.Visible() && !isHeaderSpacer(c) {
 			cw := rasm.NaturalW(c, rd)
+
 			w += cw + gap
 		}
 	}
@@ -72,13 +74,18 @@ func (n *Areaheader) Arrange(rd *rasm.Renderer) {
 		if !c.Visible() {
 			continue
 		}
+
 		if isHeaderSpacer(c) {
 			spacers++
+
 			continue
 		}
+
 		cw := rasm.NaturalW(c, rd)
+
 		used += cw + gap
 	}
+
 	spare := max(0, n.W-2*ofs-used)
 	y := n.Y + (n.H-rd.Unit())/2
 
@@ -87,17 +94,23 @@ func (n *Areaheader) Arrange(rd *rasm.Renderer) {
 		if !c.Visible() {
 			continue
 		}
+
 		if isHeaderSpacer(c) {
 			sw := 0
 			if spacers > 0 {
 				sw = spare / spacers
 			}
+
 			rasm.Arrange(c, x, y, sw, rd.Unit(), rd)
+
 			x += sw
+
 			continue
 		}
+
 		cw := rasm.NaturalW(c, rd)
 		rasm.Arrange(c, x, y, cw, rd.Unit(), rd)
+
 		x += cw + gap
 	}
 }

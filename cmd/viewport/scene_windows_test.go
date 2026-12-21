@@ -18,6 +18,7 @@ func drivers() []string {
 
 func openBackend(t testing.TB, driver string) (gpu.Sink, func(int) ([]uint32, error)) {
 	t.Helper()
+
 	b, err := d3d11.New(0)
 	require.NoError(t, err)
 	t.Cleanup(b.Close)

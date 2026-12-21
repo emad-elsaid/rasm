@@ -24,6 +24,7 @@ func (*contextProvider) ContextItems() []rasm.MenuItem {
 	for i := range items {
 		items[i] = rasm.MenuItem{Text: "Action", Enabled: 1}
 	}
+
 	items[16].Text = "Last"
 
 	return items
@@ -33,9 +34,13 @@ func TestBind(t *testing.T) {
 	t.Run("paste takes one clipboard snapshot including leading line breaks", func(t *testing.T) {
 		area := textarea.New("replace", textarea.Opt{Rows: 3})
 		s := coretest.New(column.New(column.Opt{}, area), 480, 360)
+
 		defer s.Close()
+
 		menu.Bind(s.Ctx)
+
 		reads := 0
+
 		s.Ctx.SetHost(rasm.HostFuncs{ClipGetFunc: func() (string, bool) {
 			reads++
 			if reads == 1 {
@@ -59,21 +64,26 @@ func TestBind(t *testing.T) {
 		field := text.New("", "draft", text.Opt{})
 		panel := popover.New("Edit", popover.Opt{}, field)
 		s := coretest.New(column.New(column.Opt{}, panel), 480, 360)
+
 		defer s.Close()
+
 		menu.Bind(s.Ctx)
 		s.Frame()
 		s.Click(10, 10, 0)
 		s.Frame()
 		require.Equal(t, 1, s.Ctx.PopupCount())
+
 		x, y := field.X+5, field.Y+field.H/2
 		s.Click(x, y, 0)
 		s.Key("", "a", rasm.Ctrl)
+
 		edit := field.Edit
 
 		require.NotNil(t, edit)
 		s.Ctx.ContextMenu(x, y, 0)
 		s.Frame()
 		require.Equal(t, 2, s.Ctx.PopupCount())
+
 		m := s.Ctx.Popup(1).Widget.(*menu.Menu)
 		r := m.RowRect(4)
 		require.Equal(t, "Copy", m.RowText(4))
@@ -90,7 +100,9 @@ func TestBind(t *testing.T) {
 	t.Run("shortcuts and menu navigation share the search edit", func(t *testing.T) {
 		field := search.New("café", search.Opt{})
 		s := coretest.New(column.New(column.Opt{}, field), 480, 360)
+
 		defer s.Close()
+
 		menu.Bind(s.Ctx)
 		s.Frame()
 		s.Ctx.ContextMenu(80, 10, 0)
@@ -116,14 +128,18 @@ func TestBind(t *testing.T) {
 	t.Run("right click preserves the selection and edit history", func(t *testing.T) {
 		field := text.New("", "one two", text.Opt{Live: true})
 		s := coretest.New(column.New(column.Opt{}, field), 480, 360)
+
 		defer s.Close()
+
 		menu.Bind(s.Ctx)
 		s.Frame()
+
 		x, y := field.X+s.Ctx.RD.Pad(), field.Y+field.H/2
 		s.Press(x, y, 0)
 		s.Motion(x+rasm.IRound(s.Ctx.RD.TextWidth("one", false)), y, rasm.Button1)
 		s.Release(x+rasm.IRound(s.Ctx.RD.TextWidth("one", false)), y, 0)
 		require.NotNil(t, field.Edit)
+
 		edit := field.Edit
 		require.Equal(t, 3, edit.Caret)
 
@@ -149,7 +165,9 @@ func TestBind(t *testing.T) {
 	t.Run("multiline menu dismisses without clearing focus", func(t *testing.T) {
 		area := textarea.New("one\ntwo", textarea.Opt{Rows: 4})
 		s := coretest.New(column.New(column.Opt{}, area), 480, 360)
+
 		defer s.Close()
+
 		menu.Bind(s.Ctx)
 		s.Frame()
 		s.Ctx.ContextMenu(10, 10, 0)
@@ -173,8 +191,11 @@ func TestBind(t *testing.T) {
 	t.Run("AllProviderActions", func(t *testing.T) {
 		root := &contextProvider{}
 		rasm.InitBase(root)
+
 		ctx := rasm.NewContext(root)
+
 		defer ctx.Free()
+
 		ctx.WinW, ctx.WinH = 400, 600
 		menu.Bind(ctx)
 		ctx.Deliver(root, rasm.PointerEvent{N: &root.Base, Kind: rasm.EvContextClick})
@@ -185,10 +206,13 @@ func TestBind(t *testing.T) {
 	t.Run("StandaloneValueMenu", func(t *testing.T) {
 		value := slider.New("Value", 0.5, slider.Opt{})
 		ctx := rasm.NewContext(column.New(column.Opt{}, value))
+
 		defer ctx.Free()
+
 		ctx.WinW, ctx.WinH = 400, 300
 		ctx.Root.W, ctx.Root.H = ctx.WinW, ctx.WinH
 		value.W, value.H = 120, 30
+
 		rasm.Bind(ctx)
 		menu.Bind(ctx)
 		ctx.ContextMenu(10, 15, 0)
@@ -205,7 +229,9 @@ func TestBind(t *testing.T) {
 	t.Run("BindPreservesCustomContextClick", func(t *testing.T) {
 		ctx := rasm.NewContext(column.New(column.Opt{}))
 		defer ctx.Free()
+
 		calls := 0
+
 		rasm.BindEvent(ctx, rasm.EvContextClick, func(rasm.Event) { calls++ })
 		menu.Bind(ctx)
 		menu.Bind(ctx)
@@ -215,8 +241,11 @@ func TestBind(t *testing.T) {
 	t.Run("BindOnUnbind", func(t *testing.T) {
 		root := column.New(column.Opt{})
 		ctx := rasm.NewContext(root)
+
 		defer ctx.Free()
+
 		calls := 0
+
 		rasm.On(root, rasm.Handlers{Click: func() { calls++ }})
 		menu.Bind(ctx)
 		ctx.Deliver(root, rasm.ClickEvent{N: root.BaseWidget()})
@@ -246,5 +275,6 @@ func clickAction(t *testing.T, s *coretest.Session, action string) {
 			return
 		}
 	}
+
 	t.Fatalf("missing action %q", action)
 }

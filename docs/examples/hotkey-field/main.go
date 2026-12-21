@@ -14,6 +14,7 @@ func main() {
 
 		return
 	}
+
 	// #region hotkey-field
 	node := hotkey.New("Search", "Ctrl+F", hotkey.Opt{})
 	// #endregion hotkey-field

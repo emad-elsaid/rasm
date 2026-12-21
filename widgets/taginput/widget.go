@@ -27,13 +27,16 @@ func New(tags []string, o Opt) *TagInput {
 	if o.Placeholder == "" {
 		o.Placeholder = "Add tag"
 	}
+
 	w := &TagInput{}
 	rasm.InitBase(w)
 	o.Apply(w)
+
 	w.field = text.New("", "", text.Opt{
 		Events: true, Disabled: o.Disabled, Placeholder: o.Placeholder,
 	})
 	rasm.On(w.field, rasm.Handlers{Key: w.key})
+
 	add := button.New("", button.Opt{
 		Fixed: true, Desc: "Add tag", Disabled: o.Disabled,
 		Icon: icons.Add, OnClick: w.submit,
@@ -43,6 +46,7 @@ func New(tags []string, o Opt) *TagInput {
 	for _, tag := range tags {
 		w.AddTag(tag)
 	}
+
 	w.onChange = o.OnChange
 
 	return w
@@ -77,6 +81,7 @@ func (w *TagInput) AddTag(tag string) bool {
 	if tag == "" || slices.Contains(w.tags, tag) {
 		return false
 	}
+
 	chip := button.New(tag, button.Opt{
 		Desc: "Remove " + tag, Disabled: !w.Enabled(),
 		Icon: icons.X, OnClick: func() {
@@ -86,6 +91,7 @@ func (w *TagInput) AddTag(tag string) bool {
 		},
 	})
 	w.AddAt(chip, len(w.tags))
+
 	w.tags = append(w.tags, tag)
 	w.changed()
 
@@ -98,7 +104,9 @@ func (w *TagInput) RemoveTag(tag string) bool {
 	if i < 0 {
 		return false
 	}
+
 	w.Kids[i].Free()
+
 	w.tags = slices.Delete(w.tags, i, i+1)
 	w.changed()
 
@@ -134,16 +142,20 @@ func (w *TagInput) layout(rd *rasm.Renderer, width int, place bool) (int, int) {
 		size := rasm.NaturalW(child, rd)
 		if x > 0 && width > 0 && x+size > width {
 			x = 0
+
 			y += rd.Unit() + rd.SpaceY()
 		}
+
 		natural = max(natural, x+size)
 		if place {
 			size = min(width, size)
 			if i == len(w.tags) {
 				size = width - x
 			}
+
 			rasm.Arrange(child, w.X+x, w.Y+y, size, rd.Unit(), rd)
 		}
+
 		x += size + rd.SpaceX()
 	}
 
@@ -170,10 +182,12 @@ func (w *TagInput) submit() {
 	if !w.Enabled() {
 		return
 	}
+
 	tag := w.field.Text
 	if w.field.Edit != nil {
 		tag = w.field.Edit.Text
 	}
+
 	w.field.SetTextValue("")
 	w.Ctx().FocusNode(w.field)
 	w.AddTag(tag)

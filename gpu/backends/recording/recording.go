@@ -97,6 +97,7 @@ type Recorder struct {
 // New returns an empty Recorder.
 func New() *Recorder {
 	r := &Recorder{}
+
 	r.sink = &gpu.FuncSink{
 		BeginFrameFunc: func(w, h int) {
 			r.ops = append(r.ops, Op{Kind: BeginFrame, W: w, H: h})
@@ -172,8 +173,10 @@ func (r *Recorder) Ops() []Op {
 		ops[i].Pixmap.NV12 = slices.Clone(ops[i].Pixmap.NV12)
 		ops[i].MeshVerts = slices.Clone(ops[i].MeshVerts)
 		ops[i].MeshIndices = slices.Clone(ops[i].MeshIndices)
+
 		if ops[i].Src != nil {
 			src := *ops[i].Src
+
 			ops[i].Src = &src
 		}
 	}
@@ -184,6 +187,7 @@ func (r *Recorder) Ops() []Op {
 // Reset drops the trace, keeping the Sink callbacks valid.
 func (r *Recorder) Reset() {
 	clear(r.ops)
+
 	r.ops = r.ops[:0]
 }
 
@@ -192,10 +196,13 @@ func (r *Recorder) recordImage(x, y, w, h float32, img *gpu.Pixmap, src *[4]floa
 		Kind: Image, Box: [4]float32{x, y, w, h}, Alpha: alpha,
 		Flags: flags, Pixmap: snapshotPixmap(img),
 	}
+
 	if src != nil {
 		s := *src
+
 		op.Src = &s
 	}
+
 	r.ops = append(r.ops, op)
 }
 
@@ -204,7 +211,9 @@ func snapshotPixmap(p *gpu.Pixmap) gpu.Pixmap {
 	if p == nil {
 		return gpu.Pixmap{}
 	}
+
 	s := *p
+
 	s.PX = slices.Clone(p.PX)
 	s.NV12 = slices.Clone(p.NV12)
 

@@ -31,10 +31,12 @@ func editSelection(edit *rasm.TextEdit) textRange {
 	if edit == nil {
 		return textRange{}
 	}
+
 	a, b := edit.Anchor, edit.Caret
 	if a < 0 {
 		a = b
 	}
+
 	if a > b {
 		a, b = b, a
 	}
@@ -46,11 +48,14 @@ func selectReplacement(edit *rasm.TextEdit, r textRange) {
 	if edit == nil || r.Location < 0 || r.Location == math.MaxInt || r.Length < 0 {
 		return
 	}
+
 	if r.Location > len(edit.Text) || r.Length > len(edit.Text)-r.Location {
 		return
 	}
+
 	edit.Anchor = byteOffset(edit.Text, r.Location)
 	edit.Caret = byteOffset(edit.Text, r.Location+r.Length)
+
 	if edit.Anchor == edit.Caret {
 		edit.Anchor = -1
 	}
@@ -69,12 +74,15 @@ func byteOffset(s string, units int) int {
 
 func modifiers(flags uint64) int {
 	var mods int
+
 	if flags&(1<<17) != 0 {
 		mods |= rasm.Shift
 	}
+
 	if flags&(1<<18|1<<20) != 0 {
 		mods |= rasm.Ctrl
 	}
+
 	if flags&(1<<19) != 0 {
 		mods |= rasm.Alt
 	}

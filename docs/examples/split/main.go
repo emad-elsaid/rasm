@@ -16,6 +16,7 @@ func main() {
 
 		return
 	}
+
 	// #region split
 	left := column.New(
 		column.Opt{},

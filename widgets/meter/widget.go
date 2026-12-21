@@ -19,24 +19,31 @@ type Meter struct {
 func New(value float64, o Opt) *Meter {
 	n := &Meter{}
 	rasm.InitBase(n, &n.ValueRange)
+
 	n.Vmin, n.Vmax = 0, 1
 	n.HasMin, n.HasMax = true, true
 	o.Apply(n)
+
 	if o.Min != nil {
 		n.SetMin(*o.Min)
 	}
+
 	if o.Max != nil {
 		n.SetMax(*o.Max)
 	}
+
 	if o.Low != nil {
 		n.SetLow(*o.Low)
 	}
+
 	if o.High != nil {
 		n.SetHigh(*o.High)
 	}
+
 	if o.Optimum != nil {
 		n.SetOptimum(*o.Optimum)
 	}
+
 	n.SetValueInitial(value)
 
 	return n
@@ -52,6 +59,7 @@ func (w *Meter) SetBounds(low, high, optimum float64) {
 // SetLow sets the boundary of the low region.
 func (w *Meter) SetLow(v float64) {
 	rasm.Stale(w)
+
 	w.low, w.hasLow = v, true
 	rasm.Invalidate(w)
 }
@@ -68,6 +76,7 @@ func (w *Meter) Low() float64 {
 // SetHigh sets the boundary of the high region.
 func (w *Meter) SetHigh(v float64) {
 	rasm.Stale(w)
+
 	w.high, w.hasHigh = v, true
 	rasm.Invalidate(w)
 }
@@ -85,6 +94,7 @@ func (w *Meter) High() float64 {
 // SetOptimum sets the preferred value used to rank regions.
 func (w *Meter) SetOptimum(v float64) {
 	rasm.Stale(w)
+
 	w.optimum, w.hasOptimum = v, true
 	rasm.Invalidate(w)
 }
@@ -103,26 +113,31 @@ func (w *Meter) Optimum() float64 {
 func meterRegion(w *Meter) int {
 	low, high, opt := w.Low(), w.High(), w.Optimum()
 	v := rasm.ClampD(w.Value, w.Vmin, fmaxFloat(w.Vmin, w.Vmax))
+
 	if opt < low { // the low region is optimal
 		if v <= low {
 			return 0
 		}
+
 		if v <= high {
 			return 1
 		}
 
 		return 2
 	}
+
 	if opt > high { // the high region is optimal
 		if v >= high {
 			return 0
 		}
+
 		if v >= low {
 			return 1
 		}
 
 		return 2
 	}
+
 	if v >= low && v <= high { // the middle is optimal
 		return 0
 	}
@@ -134,15 +149,19 @@ func meterRegion(w *Meter) int {
 func (w *Meter) Draw(rd *rasm.Renderer) {
 	r := rasm.NodeRect(w)
 	st := 0
+
 	if !w.Enabled() {
 		st = rasm.STDisabled
 	}
+
 	col := rd.WidgetState(&rd.Theme.Progress, st)
 	span := w.Vmax - w.Vmin
 	f := float32(0)
+
 	if span > 0 {
 		f = float32(rasm.ClampD((w.Value-w.Vmin)/span, 0, 1))
 	}
+
 	rd.WidgetProgress(&col, r, w.Corners, f)
 }
 

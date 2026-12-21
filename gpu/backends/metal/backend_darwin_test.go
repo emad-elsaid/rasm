@@ -14,22 +14,28 @@ import (
 func TestBackend_Close(t *testing.T) {
 	back, err := New()
 	require.NoError(t, err)
+
 	defer back.Close()
 	defer pool()()
+
 	weak := send(class("NSPointerArray"), "weakObjectsPointerArray")
 	drain := pool()
 
 	for _, width := range []int{128, 256, 512, 1024} {
 		scene(back.Sink(), width, 128, 0)
+
 		if back.Err() != nil {
 			drain()
 			t.Fatal(back.Err())
 		}
+
 		send(weak, "addPointer:", back.target)
 	}
+
 	if len(back.pages) > 0 {
 		send(weak, "addPointer:", back.pages[0])
 	}
+
 	send(weak, "addPointer:", back.white)
 	back.Close()
 	back.Close()
@@ -38,6 +44,7 @@ func TestBackend_Close(t *testing.T) {
 
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
+
 	end := time.Now().Add(2 * time.Second)
 
 	for now := range ticker.C {
@@ -49,7 +56,9 @@ func TestBackend_Close(t *testing.T) {
 				remaining++
 			}
 		}
+
 		release()
+
 		if remaining == 0 || now.After(end) {
 			break
 		}

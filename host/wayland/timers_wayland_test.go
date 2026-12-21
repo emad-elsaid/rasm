@@ -18,11 +18,15 @@ func TestHostState_NextWait(t *testing.T) {
 		if dma {
 			name = "dmabuf"
 		}
+
 		t.Run(name, func(t *testing.T) {
 			h := &hostState{syncMode: true}
 			win := &Window{host: h, open: true, configured: true, renderPending: true, w: 16, h: 16}
+
 			h.windows = []*Window{win}
+
 			b := &wl.Buffer{}
+
 			if dma {
 				win.gpu = true
 				win.dma = &dmabufSet{ready: true, w: 16, h: 16, busy: []bool{true}, bufs: []*wl.Buffer{b}}
@@ -30,13 +34,18 @@ func TestHostState_NextWait(t *testing.T) {
 				for i := range win.bufs {
 					win.bufs[i] = Buf{buffer: &wl.Buffer{}, busy: true, w: 16, h: 16}
 				}
+
 				win.bufs[0].buffer = b
 			}
+
 			require.Negative(t, h.nextWait())
 			win.SetVSync(false)
 			require.Negative(t, h.nextWait())
+
 			win.w++
+
 			require.Zero(t, h.nextWait())
+
 			win.w--
 			h.bufferRelease(win, b)
 			require.Zero(t, h.nextWait())
@@ -46,16 +55,23 @@ func TestHostState_NextWait(t *testing.T) {
 
 func TestWindow_After(t *testing.T) {
 	win := &Window{open: true, host: &hostState{wake: make(chan struct{}, 1)}, nextTimer: 1}
+
 	win.host.windows = []*Window{win}
-	var ids []int
-	var fired int
+
+	var (
+		ids   []int
+		fired int
+	)
 
 	for range 128 {
 		id := win.Timer(0)
 		require.Greater(t, id, 0)
+
 		ids = append(ids, id)
+
 		require.NotNil(t, win.After(0, func() { fired++ }))
 	}
+
 	win.CancelTimer(ids[0])
 	win.After(0, func() { t.Fatal("stopped timer fired") }).Stop()
 	win.host.runDueTimers()
@@ -66,11 +82,16 @@ func TestWindow_After(t *testing.T) {
 func TestHostState_RunDueTimers(t *testing.T) {
 	win := &Window{open: true, host: &hostState{wake: make(chan struct{}, 1)}}
 	h := win.host
+
 	h.windows = []*Window{win}
+
 	var ran []int
+
 	win.After(0, func() {
 		ran = append(ran, 1)
+
 		win.mu.Lock()
+
 		win.open = false
 		win.mu.Unlock()
 	})

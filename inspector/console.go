@@ -31,10 +31,13 @@ func (i *Inspector) consolePage() rasm.Widget {
 	rasm.On(i.prompt, rasm.Handlers{Submit: func(rasm.Widget, float64, float64) {
 		if edit := i.prompt.Edit; edit != nil {
 			line := edit.Text
+
 			edit.Text = ""
+
 			i.command(line)
 		}
 	}})
+
 	filter := text.New("", "", text.Opt{Placeholder: "Filter output", Live: true, OnChange: i.log.SetFilter})
 	i.command("help")
 
@@ -55,8 +58,10 @@ func (i *Inspector) copyLog() {
 
 	for j := range i.log.Len() {
 		line, _ := i.log.Line(j)
+
 		lines = append(lines, line)
 	}
+
 	i.copyText(strings.Join(lines, "\n"))
 }
 
@@ -65,6 +70,7 @@ func (i *Inspector) command(line string) {
 	if line == "" {
 		return
 	}
+
 	i.write("› " + line)
 
 	cmd, arg, _ := strings.Cut(line, " ")

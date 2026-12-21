@@ -11,10 +11,12 @@ import (
 
 func TestVtVelocity(t *testing.T) {
 	var vt velocityTracker
+
 	vtClear(&vt)
 	vtAdd(&vt, 0, 0, 0)
 	vtAdd(&vt, 10*time.Millisecond, 10, 20)
 	vtAdd(&vt, 20*time.Millisecond, 20, 40)
+
 	vx, vy, ok := vtVelocity(&vt, 20*time.Millisecond)
 	require.True(t, ok)
 	require.InDelta(t, 1000, vx, 1)
@@ -46,11 +48,14 @@ func TestFlingStart(t *testing.T) {
 	for _, ms := range []time.Duration{0, 10, 50, 100, 200} {
 		d, done := flingAt(&f, ms*time.Millisecond)
 		require.GreaterOrEqual(t, d, prev)
+
 		prev = d
+
 		if done {
 			break
 		}
 	}
+
 	d, done := flingAt(&f, f.Duration)
 	require.True(t, done)
 	require.Equal(t, f.DistancePx, d)

@@ -19,9 +19,11 @@ func TestRow_Arrange(t *testing.T) {
 	row.Add(a)
 
 	row.Add(b)
+
 	row.X, row.Y = 0, 0
 	row.W, row.H = 400, 20
 	row.Arrange(rd)
+
 	// 3:1 over the width minus the gap, to integer rounding
 	avail := 400 - 8
 	require.InDelta(t, avail*3/4, a.W, 1)

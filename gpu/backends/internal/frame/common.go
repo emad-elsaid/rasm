@@ -46,6 +46,7 @@ func MeshTexture(id, limit int) (int, int, []byte, uint32, error) {
 	if !ok {
 		return 0, 0, nil, 0, fmt.Errorf("invalid mesh texture %d", id)
 	}
+
 	if !TextureFits(w, h, limit) {
 		return 0, 0, nil, 0, fmt.Errorf("mesh texture %d is %dx%d; device limit is %d per side", id, w, h, limit)
 	}
@@ -58,6 +59,7 @@ func PixmapPtr(img *gpu.Pixmap) uintptr {
 	if len(img.PX) > 0 {
 		return uintptr(unsafe.Pointer(unsafe.SliceData(img.PX)))
 	}
+
 	if len(img.NV12) > 0 {
 		return uintptr(unsafe.Pointer(unsafe.SliceData(img.NV12)))
 	}
@@ -80,6 +82,7 @@ func TextRGBA(run *gpu.TextRun) []byte {
 	if lcd := run.LCDMask(); lcd != nil {
 		return lcd
 	}
+
 	mask, _, _, _, _, _ := run.Mask()
 
 	return MaskRGBA(mask)

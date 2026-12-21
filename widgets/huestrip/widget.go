@@ -14,6 +14,7 @@ type HueStrip struct{ pickerpart.Part }
 // New connects the hue strip to a picker.
 func New(picker pickerpart.Picker) *HueStrip {
 	w := &HueStrip{}
+
 	w.Picker = picker
 	rasm.InitBase(w)
 
@@ -36,6 +37,7 @@ func (n *HueStrip) Drag(e *rasm.InputEvent) int {
 	if p == nil {
 		return 0
 	}
+
 	hsv := p.HSV()
 	h := rasm.ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 0.9999)
 	p.SetHSV(h, hsv[1], hsv[2])
@@ -49,6 +51,7 @@ func (n *HueStrip) Draw(rd *rasm.Renderer) {
 	if p == nil {
 		return
 	}
+
 	hsv := p.HSV()
 	seg := float32(n.W) / 6
 
@@ -59,6 +62,7 @@ func (n *HueStrip) Draw(rd *rasm.Renderer) {
 		x1 := rasm.IRound(float32(n.X) + float32(i+1)*seg)
 		rd.R.Gradient(float32(x0), float32(n.Y), float32(x1-x0), float32(n.H), a, b, b, a)
 	}
+
 	rd.OutlineRect(&n.Base)
 	n.DrawCursor(rd, float32(n.X)+hsv[0]*float32(n.W),
 		float32(n.Y)+float32(n.H)*0.5)

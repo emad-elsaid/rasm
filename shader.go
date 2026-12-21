@@ -18,6 +18,7 @@ type shaderState struct {
 func (rd *Renderer) closeShaders() {
 	if rd.shaders != nil {
 		rd.shaders.cache.Close()
+
 		rd.shaders = nil
 	}
 }
@@ -27,34 +28,43 @@ func (rd *Renderer) Shader(rect Rect, source string, uniforms gpu.Uniforms, fall
 	if rd.R == nil || !rd.ClipVisible(rect) || rect.Xmax <= rect.Xmin || rect.Ymax <= rect.Ymin {
 		return nil
 	}
+
 	w, h := rect.W(), rect.H()
 	if w <= 0 || h <= 0 || w > (1<<26)/h {
 		return errors.New("rasm: shader target exceeds 64 megapixels")
 	}
+
 	if len(fallback) > 1 {
 		return errors.New("rasm: expected at most one shader fallback")
 	}
+
 	owner := rd
 	if rd.Ctx != nil && rd.Ctx.RD != nil {
 		owner = rd.Ctx.RD
 	}
+
 	if owner.shaders == nil {
 		owner.shaders = &shaderState{}
 	}
+
 	s := owner.shaders
 	n := w * h
+
 	if cap(s.rgba) < n*4 {
 		s.rgba = make([]byte, n*4)
 		s.image.PX = make([]uint32, n)
 	}
+
 	rgba := s.rgba[:n*4]
 	if err := s.cache.Render(rgba, w, h, source, uniforms); err != nil {
 		if len(fallback) == 0 || fallback[0] == nil || !errors.Is(err, gpu.ErrShaderUnavailable) {
 			return err
 		}
+
 		clear(rgba)
 		fallback[0](rgba, w, h)
 	}
+
 	s.image.W, s.image.H = w, h
 	s.image.PX = s.image.PX[:n]
 	imbuf.Premultiply(s.image.PX, rgba, n)

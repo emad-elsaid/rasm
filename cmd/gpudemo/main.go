@@ -29,6 +29,7 @@ const (
 
 func buildScene() demoscene.Scene {
 	root := column.New(column.Opt{})
+
 	rasm.SetAnimations(false)
 
 	return demoscene.Build(root)
@@ -46,10 +47,12 @@ func renderStream(root *column.Column, src, dst *gpu.Raster) *software.Backend {
 	dst.SetFont(rasm.FontFamily(), 0)
 	dst.SetAlpha(src.Alpha())
 	src.AttachSink(ss.Sink())
+
 	ctx := rasm.NewContext(root)
 	if _, err := ctx.Render(src, W, H, true); err != nil {
 		log.Fatal(err)
 	}
+
 	src.DetachSink()
 
 	return ss
@@ -65,16 +68,20 @@ func diff(a, b []uint32) (bad, gross, maxd int) {
 			if da < 0 {
 				da = -da
 			}
+
 			if da > d {
 				d = da
 			}
 		}
+
 		if d > maxd {
 			maxd = d
 		}
+
 		if d > 3 {
 			bad++
 		}
+
 		if d > 64 {
 			gross++
 		}
@@ -88,10 +95,13 @@ func writePNG(path string, r *gpu.Raster) {
 	if err != nil {
 		log.Fatal(err)
 	}
+
 	if err := png.Encode(f, r.Image()); err != nil {
 		_ = f.Close()
+
 		log.Fatal(err)
 	}
+
 	if err := f.Close(); err != nil {
 		log.Fatal(err)
 	}
@@ -106,6 +116,7 @@ func sidecar(path, suffix string) string {
 func main() {
 	timeout := flag.Duration("timeout", 3*time.Second, "run time (0: until closed)")
 	dump := flag.String("dump", "/tmp/opencode/gpu-demo.png", "write the stream frame here")
+
 	flag.Parse()
 
 	cpu := gpu.NewRaster(W, H)
@@ -120,9 +131,11 @@ func main() {
 	total := W * H
 	fmt.Printf("parity: %d of %d pixels differ by more than 3, %d by more than 64 (max %d)\n",
 		bad, total, gross, maxd)
+
 	if os.Getenv("GPU_DEMO_DEBUG") != "" {
 		debugPixels(cpu, dst)
 	}
+
 	st := ss.Stats()
 	fmt.Printf("stream: frames=%d tris=%d lines=%d points=%d text=%d scissors=%d\n",
 		st.Frames, st.Triangles, st.Lines, st.Points, st.Texts, st.Scissors)
@@ -154,6 +167,7 @@ func main() {
 		fmt.Println("numeric checks FAILED")
 		os.Exit(1)
 	}
+
 	fmt.Println("numeric checks passed")
 
 	showFrame(dst, *timeout)
@@ -161,6 +175,7 @@ func main() {
 
 func debugPixels(cpu, dst *gpu.Raster) {
 	type dp struct{ x, y, d int }
+
 	var ds []dp
 
 	for i := range cpu.Pixels() {
@@ -202,16 +217,21 @@ func checkSamples(scene demoscene.Scene, cpu, dst *gpu.Raster) bool {
 		i := n.y*W + n.x
 		if i < 0 || i >= W*H {
 			fmt.Printf("sample %-13s outside the frame\n", n.name)
+
 			continue
 		}
+
 		c, s := cpu.Pixels()[i], dst.Pixels()[i]
 		d := channelDiff(c, s)
+
 		if d <= 2 {
 			matched++
 		}
+
 		fmt.Printf("sample %-13s cpu=%06x stream=%06x d=%d %s\n", n.name, c&0xFFFFFF, s&0xFFFFFF, d,
 			map[bool]string{true: "match", false: "DIFF"}[d <= 2])
 	}
+
 	fmt.Printf("samples: %d of %d match\n", matched, len(nodes))
 
 	return matched >= len(nodes)-1
@@ -225,6 +245,7 @@ func channelDiff(c, s uint32) int {
 		if da < 0 {
 			da = -da
 		}
+
 		if da > d {
 			d = da
 		}
@@ -239,11 +260,14 @@ func showFrame(dst *gpu.Raster, timeout time.Duration) {
 
 		return
 	}
+
 	// The window's own context is an opaque empty column, so its frame loop
 	// never repaints over the stream pixels copied in.
 	empty := column.New(column.Opt{})
 	windowCtx := rasm.NewContext(empty)
+
 	windowCtx.Opaque = true
+
 	win, err := host.NewWindow("Rasm GPU stream demo", windowCtx, W, H)
 	if err != nil {
 		fmt.Println("cannot open an X11 window: dumped only")
@@ -251,15 +275,20 @@ func showFrame(dst *gpu.Raster, timeout time.Duration) {
 		return
 	}
 	defer win.Free()
+
 	win.Show()
 	copy(win.Raster().Pixels(), dst.Pixels())
+
 	if err := win.RenderNow(); err != nil {
 		log.Print(err)
 	}
+
 	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), W, H, win.Frames())
+
 	if err := win.RunFor(timeout); err != nil {
 		log.Print(err)
 	}
+
 	same := 0
 
 	for i, v := range win.Raster().Pixels() {
@@ -267,6 +296,7 @@ func showFrame(dst *gpu.Raster, timeout time.Duration) {
 			same++
 		}
 	}
+
 	fmt.Printf("window pixels: %d of %d match the sink frame\n", same, W*H)
 	fmt.Printf("closed frames=%d\n", win.Frames())
 }

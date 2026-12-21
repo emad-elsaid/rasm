@@ -80,19 +80,25 @@ func (b *Backend) newSurface(w, h int) (frame.Surface, error) {
 			return nil, err
 		}
 	}
+
 	s := &surface{b: b}
 	desc := surfaceDesc(w, h, bgra8)
+
 	desc.bind = 0x20 | 8
+
 	hr := b.device.call(5, uintptr(unsafe.Pointer(&desc)), 0, uintptr(unsafe.Pointer(&s.tex)))
+
 	if err := check("create widget texture", hr); err != nil {
 		return nil, err
 	}
+
 	hr = b.device.call(9, uintptr(unsafe.Pointer(s.tex)), 0, uintptr(unsafe.Pointer(&s.view)))
 	if err := check("create widget color view", hr); err != nil {
 		s.Release()
 
 		return nil, err
 	}
+
 	hr = b.device.call(7, uintptr(unsafe.Pointer(s.tex)), 0, uintptr(unsafe.Pointer(&s.sample)))
 	if err := check("create widget sampling view", hr); err != nil {
 		s.Release()
@@ -105,23 +111,30 @@ func (b *Backend) newSurface(w, h int) (frame.Surface, error) {
 
 func (s *surface) Render(t gpu.Target, fn gpu.RenderFunc) (err error) {
 	const finishCommandList, executeCommandList = 114, 58
+
 	d := s.b.deferred
 	w, h := t.Size()
 	viewport := [6]float32{0, 0, float32(w), float32(h), 0, 1}
 	d.call(rsSetViewports, 1, uintptr(unsafe.Pointer(&viewport)))
 	d.call(omSetRenderTargets, 1, uintptr(unsafe.Pointer(&s.view)), 0)
+
 	var commands *object
+
 	complete := false
+
 	defer func() {
 		hr := d.call(finishCommandList, 0, uintptr(unsafe.Pointer(&commands)))
 		defer commands.release()
+
 		if !complete {
 			return
 		}
+
 		if err = check("finish widget commands", hr); err == nil {
 			s.b.context.call(executeCommandList, uintptr(unsafe.Pointer(commands)), 1)
 		}
 	}()
+
 	err = fn(&Context{t, s})
 	complete = err == nil
 

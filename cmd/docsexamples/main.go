@@ -20,6 +20,7 @@ import (
 
 func main() {
 	only := flag.String("only", "", "build one example by name")
+
 	flag.Parse()
 
 	root, err := moduleRoot()
@@ -27,11 +28,13 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+
 	progs, err := programs(root, *only)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+
 	if err := buildWasm(root, progs, *only == ""); err != nil {
 		fmt.Fprintln(os.Stderr, "docsexamples:", err)
 		os.Exit(1)
@@ -53,9 +56,11 @@ func programs(root, only string) ([]program, error) {
 	}
 
 	var out []program
+
 	for _, name := range names {
 		out = append(out, program{name: name, pkg: "./docs/examples/" + name})
 	}
+
 	out = append(out,
 		program{name: "showcase", pkg: "./cmd/showcase"},
 		program{name: "viewport", pkg: "./cmd/viewport"},
@@ -76,10 +81,12 @@ func programs(root, only string) ([]program, error) {
 // exampleNames lists docs/examples/<name> dirs, minus the shared helper.
 func exampleNames(root, only string) ([]string, error) {
 	dir := filepath.Join(root, "docs", "examples")
+
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
 	}
+
 	var names []string
 
 	for _, e := range entries {
@@ -87,12 +94,16 @@ func exampleNames(root, only string) ([]string, error) {
 		if !e.IsDir() || name == "example" {
 			continue
 		}
+
 		if only != "" && name != only {
 			continue
 		}
+
 		names = append(names, name)
 	}
+
 	sort.Strings(names)
+
 	if len(names) == 0 {
 		return nil, fmt.Errorf("no examples matched in %s", dir)
 	}
@@ -106,24 +117,31 @@ func buildWasm(root string, progs []program, full bool) error {
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		return err
 	}
+
 	cache := filepath.Join(root, "docs", ".vitepress", "cache")
 	if err := os.MkdirAll(cache, 0o755); err != nil {
 		return err
 	}
+
 	stage, err := os.MkdirTemp(cache, "build-")
 	if err != nil {
 		return err
 	}
+
 	defer func() { _ = os.RemoveAll(stage) }()
 
 	args := []string{"build", "-ldflags=-s -w", "-o", stage}
 	for _, p := range progs {
 		args = append(args, p.pkg)
 	}
+
 	cmd := exec.Command("go", args...)
+
 	cmd.Dir = root
+
 	cmd.Env = append(os.Environ(), "GOOS=js", "GOARCH=wasm")
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("wasm build failed: %w", err)
 	}
@@ -132,6 +150,7 @@ func buildWasm(root string, progs []program, full bool) error {
 	if err != nil {
 		return err
 	}
+
 	if err := copyFile(runtime, filepath.Join(outDir, "wasm_exec.js")); err != nil {
 		return fmt.Errorf("copy wasm_exec.js: %w", err)
 	}
@@ -142,7 +161,9 @@ func buildWasm(root string, progs []program, full bool) error {
 			return err
 		}
 	}
+
 	fmt.Printf("built %d WebAssembly examples\n", len(progs))
+
 	if full {
 		return pruneWasm(outDir, progs)
 	}
@@ -155,6 +176,7 @@ func pruneWasm(dir string, progs []program) error {
 	for _, p := range progs {
 		keep[p.name+".wasm"] = true
 	}
+
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return err
@@ -164,6 +186,7 @@ func pruneWasm(dir string, progs []program) error {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".wasm") || keep[e.Name()] {
 			continue
 		}
+
 		if err := os.Remove(filepath.Join(dir, e.Name())); err != nil {
 			return err
 		}
@@ -212,10 +235,12 @@ func moduleRoot() (string, error) {
 		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
 			return dir, nil
 		}
+
 		parent := filepath.Dir(dir)
 		if parent == dir || strings.HasSuffix(dir, string(filepath.Separator)) {
 			return "", fmt.Errorf("docsexamples: cannot find go.mod")
 		}
+
 		dir = parent
 	}
 }

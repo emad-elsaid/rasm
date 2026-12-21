@@ -25,6 +25,7 @@ package icons
 
 func main() {
 	var artwork, tests bytes.Buffer
+
 	artwork.WriteString(header + `
 
 import ("image/color"; "github.com/srwiley/rasterx")
@@ -36,12 +37,15 @@ var (
 
 	for _, src := range svgIcons {
 		text := sanitizeSVG(src.svg)
+
 		icon, err := oksvg.ReadIconStream(strings.NewReader(text), oksvg.IgnoreErrorMode)
 		if err != nil {
 			log.Fatalf("%s: %v", src.name, err)
 		}
+
 		box := icon.ViewBox
 		styles := pathStyles(text)
+
 		if box.X != 0 || box.Y != 0 || len(styles) != len(icon.SVGPaths) {
 			log.Fatalf(
 				"%s: unsupported viewBox or path count: %d styles for %d paths",
@@ -50,6 +54,7 @@ var (
 				len(icon.SVGPaths),
 			)
 		}
+
 		name := identifier(src.name)
 		fmt.Fprintf(&tests, "%s,\n", name)
 		fmt.Fprintf(
@@ -65,6 +70,7 @@ var (
 		writeLayers(&artwork, icon, styles)
 		artwork.WriteString("}}\n")
 	}
+
 	artwork.WriteString(")\n")
 
 	tests.WriteString("}\n")
@@ -76,9 +82,11 @@ func writeLayers(artwork *bytes.Buffer, icon *oksvg.SvgIcon, styles []style) {
 	for i, path := range icon.SVGPaths {
 		s := styles[i]
 		fill := rasterx.ApplyOpacity(path.GetFillColor(), path.FillOpacity)
+
 		if s.fill == "none" {
 			fill.A = 0
 		}
+
 		fmt.Fprintf(
 			artwork,
 			"{%q,%#v,%#v,%t,%s,%s},\n",
@@ -109,6 +117,7 @@ func write(path string, source []byte) {
 	if err != nil {
 		log.Fatal(err)
 	}
+
 	if err := os.WriteFile(path, code, 0o644); err != nil {
 		log.Fatal(err)
 	}
@@ -119,6 +128,7 @@ func appendPath(dst []byte, path rasterx.Path) []byte {
 
 	for len(path) > 0 {
 		cmd := path[0]
+
 		dst = append(dst, byte(cmd))
 		path = path[1:]
 

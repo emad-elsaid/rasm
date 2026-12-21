@@ -16,6 +16,7 @@ const svgRectRed = `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="1
 
 func TestProbeSVG(t *testing.T) {
 	require.Equal(t, imbuf.ImageSVG, imbuf.DetectFormat([]byte(svgRectRed)))
+
 	info, ok := imbuf.Probe([]byte(svgRectRed))
 	require.True(t, ok)
 	require.Equal(t, imbuf.ImageSVG, info.Format)
@@ -47,6 +48,7 @@ func TestDecodeSVG(t *testing.T) {
 
 		// a vector in a fill box rasterizes above its own size
 		f := imbuf.ImageFit{Fit: imbuf.FitFill, BoxW: 20, BoxH: 20, PosX: 0.5, PosY: 0.5}
+
 		ib, err = imbuf.DecodeFit([]byte(svgRectRed), f)
 		require.NoError(t, err)
 		require.NotNil(t, ib)
@@ -71,6 +73,7 @@ func TestDecodeSVG(t *testing.T) {
 
 		// no width/height: the viewBox's size, no ratio
 		only := `<svg viewBox="0 0 4 2"><rect width="4" height="2" fill="#00ff00"/></svg>`
+
 		info, ok = imbuf.Probe([]byte(only))
 		require.True(t, ok)
 		require.Equal(t, 4, info.Width)
@@ -94,6 +97,7 @@ func TestDecodeSVG(t *testing.T) {
 		ib, err := imbuf.Decode([]byte(half), 0, 0)
 		require.NoError(t, err)
 		require.NotNil(t, ib)
+
 		px := ib.Pixels(0)[5]
 		require.InDelta(t, 128, int(px>>24), 2, "alpha 0.5")
 		require.InDelta(t, 128, int(px>>16&0xFF), 2, "red premultiplied, not 255")
@@ -104,6 +108,7 @@ func TestDecodeSVG(t *testing.T) {
 		// "<svg" alone is not enough: the document must parse
 		bad := []byte("<svg><g></svg>")
 		require.NotEqual(t, imbuf.ImageSVG, imbuf.DetectFormat(bad))
+
 		_, err := imbuf.Decode(bad, 0, 0)
 		require.Error(t, err)
 

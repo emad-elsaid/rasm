@@ -25,24 +25,33 @@ func New(title string, o Opt) *GraphNode {
 	rasm.InitBase(n, &n.LabelText, &n.ColorField, &n.Disclosure)
 	n.SetLabel(title)
 	n.SetColor(graphNodeColor(o))
+
 	loc := o.Location
 	n.SetPos(loc[0], loc[1])
+
 	width := o.Width
 	if width <= 0 {
 		width = 140
 	}
+
 	n.SetWidth(width)
+
 	if o.Collapsed {
 		n.SetCollapsed(true)
 	}
+
 	n.SetItems(graphNodeItems(o))
+
 	n.State.Inputs = nodegraph.Ports(o.Inputs)
 	n.State.Outputs = nodegraph.Ports(o.Outputs)
+
 	if o.Body != nil {
 		n.Add(o.Body)
 	}
+
 	if o.OnChange != nil {
 		cb := o.OnChange
+
 		rasm.On(n, rasm.Handlers{ChangeArgs: func(_ rasm.Widget, a, b float64) {
 			switch int(a) {
 			case nodegraph.NodeEventMove:
@@ -86,18 +95,24 @@ func (widget *GraphNode) Accept(*rasm.Base) bool {
 func (n *GraphNode) Arrange(rd *rasm.Renderer) {
 	editor := rasm.As[view](n.Parent)
 	body := rasm.BaseOf(n.Child(0))
+
 	if body == nil || !body.Visible() || n.Collapsed || editor == nil {
 		return
 	}
+
 	s := scaleOf(editor)
 	margin := rasm.IRound(nodeDYS * s)
 	top := nodeDY + .75*nodeDYS + float32(n.SocketCount(false))*(nodeDY+nodeItemSpacingY)
+
 	if inlineOutput(n) {
 		top = nodeDY + nodeDYS/2
 	}
+
 	h := rasm.IRound(n.State.BodyHeight * s)
 	prev := rd.ViewScale
+
 	rd.ViewScale = s
 	rasm.Arrange(body, n.X+margin, n.Y+rasm.IRound(top*s), max(0, n.W-2*margin), h, rd)
+
 	rd.ViewScale = prev
 }

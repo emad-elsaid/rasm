@@ -133,6 +133,7 @@ func loadGL(proc func(string) uintptr) (*glAPI, error) {
 		if p, err := purego.Dlsym(lib, name); err == nil && p != 0 {
 			return p
 		}
+
 		if proc != nil {
 			if p := proc(name); p != 0 {
 				return p
@@ -143,7 +144,9 @@ func loadGL(proc func(string) uintptr) (*glAPI, error) {
 	}
 
 	g := &glAPI{lib: lib}
+
 	var missing []string
+
 	bind := func(name string, dst any) {
 		p := sym(name)
 		if p == 0 {
@@ -151,6 +154,7 @@ func loadGL(proc func(string) uintptr) (*glAPI, error) {
 
 			return
 		}
+
 		purego.RegisterFunc(dst, p)
 	}
 
@@ -258,13 +262,17 @@ func (g *glAPI) close() {
 // compileStage compiles one stage and reports the driver log on failure.
 func (g *glAPI) compileStage(kind uint32, src string) (uint32, error) {
 	sh := g.createShader(kind)
+
 	csrc := append([]byte(src), 0)
 	ptrs := []uintptr{uintptr(unsafe.Pointer(&csrc[0]))}
 	g.shaderSource(sh, 1, ptrs, 0)
 	runtime.KeepAlive(csrc)
 	g.compileShader(sh)
+
 	var ok int32
+
 	g.getShaderiv(sh, glCompileStatus, &ok)
+
 	if ok == 0 {
 		log := g.infoLog(func(buf []byte, n *int32) {
 			g.getShaderInfoLog(sh, int32(len(buf)), n, buf)
@@ -283,20 +291,25 @@ func (g *glAPI) buildProgram() (uint32, error) {
 	if err != nil {
 		return 0, err
 	}
+
 	fs, err := g.compileStage(glFragmentShader, frame.FragmentShaderES)
 	if err != nil {
 		g.deleteShader(vs)
 
 		return 0, err
 	}
+
 	prog := g.createProgram()
 	g.attachShader(prog, vs)
 	g.attachShader(prog, fs)
 	g.linkProgram(prog)
 	g.deleteShader(vs)
 	g.deleteShader(fs)
+
 	var ok int32
+
 	g.getProgramiv(prog, glLinkStatus, &ok)
+
 	if ok == 0 {
 		log := g.infoLog(func(buf []byte, n *int32) {
 			g.getProgramInfoLog(prog, int32(len(buf)), n, buf)
@@ -312,11 +325,15 @@ func (g *glAPI) buildProgram() (uint32, error) {
 // infoLog reads a shader or program log into a NUL-trimmed string.
 func (g *glAPI) infoLog(read func(buf []byte, n *int32)) string {
 	buf := make([]byte, glShaderInfoLogLimit)
+
 	var n int32
+
 	read(buf, &n)
+
 	if n <= 0 {
 		return ""
 	}
+
 	if int(n) > len(buf) {
 		n = int32(len(buf))
 	}

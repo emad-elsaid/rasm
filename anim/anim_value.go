@@ -90,19 +90,25 @@ func normalizeProp(s string) string {
 // camelProp converts hyphenated and underscored property names to camel case.
 func camelProp(s string) string {
 	var b strings.Builder
+
 	b.Grow(len(s))
+
 	up := false
 
 	for i := range len(s) {
 		if s[i] == '-' || s[i] == '_' {
 			up = b.Len() > 0
+
 			continue
 		}
+
 		c := s[i]
 		if up && c >= 'a' && c <= 'z' {
 			c -= 'a' - 'A'
 		}
+
 		b.WriteByte(c)
+
 		up = false
 	}
 
@@ -133,6 +139,7 @@ func Prop(name string) int {
 			return PropFixed + i
 		}
 	}
+
 	valueState.names = append(valueState.names, camelProp(name))
 	valueState.keys = append(valueState.keys, key)
 
@@ -144,6 +151,7 @@ func PropName(prop int) string {
 	if prop > 0 && prop < PropFixed {
 		return fixedProps[prop]
 	}
+
 	i := prop - PropFixed
 	if i >= 0 && i < len(valueState.names) {
 		return valueState.names[i]
@@ -318,9 +326,11 @@ func hexval(c byte) int {
 	if c >= '0' && c <= '9' {
 		return int(c - '0')
 	}
+
 	if c >= 'A' && c <= 'Z' {
 		c += 'a' - 'A'
 	}
+
 	if c >= 'a' && c <= 'f' {
 		return int(c-'a') + 10
 	}
@@ -335,12 +345,14 @@ func parseHex(s string) (rgba [4]float32, ok bool) {
 	}
 
 	var d [8]int
+
 	for i := range n {
 		d[i] = hexval(s[i])
 		if d[i] < 0 {
 			return rgba, false
 		}
 	}
+
 	short := n <= 4
 
 	for c := range 4 {
@@ -348,16 +360,21 @@ func parseHex(s string) (rgba [4]float32, ok bool) {
 		if short {
 			idx = c
 		}
+
 		if idx >= n {
 			rgba[c] = 1.0
+
 			continue
 		}
+
 		var v int
+
 		if short {
 			v = d[c] * 17
 		} else {
 			v = d[2*c]*16 + d[2*c+1]
 		}
+
 		rgba[c] = float32(v) / 255.0
 	}
 
@@ -370,12 +387,15 @@ func hueRGB(p, q, t float32) float32 {
 	} else if t > 1.0 {
 		t -= 1.0
 	}
+
 	if t < 1.0/6 {
 		return p + (q-p)*6.0*t
 	}
+
 	if t < 0.5 {
 		return q
 	}
+
 	if t < 2.0/3 {
 		return p + (q-p)*(2.0/3-t)*6.0
 	}
@@ -391,15 +411,19 @@ func colorChannels(s string) (v [4]float64, pct [4]bool, n int) {
 		for p < len(s) && (s[p] == ' ' || s[p] == ',' || s[p] == '/') {
 			p++
 		}
+
 		f, rest, ok := scanFloatPrefix(s[p:])
 		if !ok || !isFinite64(f) {
 			break
 		}
+
 		p = len(s) - len(rest)
 		pct[n] = strings.HasPrefix(rest, "%")
+
 		if pct[n] {
 			p++
 		}
+
 		v[n] = f
 		n++
 
@@ -417,10 +441,12 @@ func parseFunc(s string) (rgba [4]float32, ok bool) {
 	if !hsl && !strings.HasPrefix(s, "rgb") {
 		return rgba, false
 	}
+
 	_, after, ok := strings.Cut(s, "(")
 	if !ok {
 		return rgba, false
 	}
+
 	v, pct, n := colorChannels(after)
 	if n < 3 {
 		return rgba, false
@@ -436,10 +462,13 @@ func parseFunc(s string) (rgba [4]float32, ok bool) {
 		sat := float32(v[1] / 100.0)
 		l := float32(v[2] / 100.0)
 		q := l * (1.0 + sat)
+
 		if l >= 0.5 {
 			q = l + sat - l*sat
 		}
+
 		pp := 2.0*l - q
+
 		rgba[0] = hueRGB(pp, q, h+1.0/3)
 		rgba[1] = hueRGB(pp, q, h)
 		rgba[2] = hueRGB(pp, q, h-1.0/3)
@@ -449,6 +478,7 @@ func parseFunc(s string) (rgba [4]float32, ok bool) {
 			if pct[c] {
 				scale = 100
 			}
+
 			rgba[c] = float32(v[c] / scale)
 		}
 	}
@@ -464,10 +494,12 @@ func parseColor(s string) (rgba [4]float32, ok bool) {
 	if len(s) > 0 && s[0] == '#' {
 		return parseHex(s[1:])
 	}
+
 	low := strings.ToLower(s)
 	if rgba, ok := parseFunc(low); ok {
 		return rgba, true
 	}
+
 	if low == "transparent" {
 		return rgba, true
 	}
@@ -506,18 +538,22 @@ var valueUnits = []struct {
 func ParseValue(text string) (value [4]float32, unit, relative int, ok bool) {
 	unit = UnitNone
 	text = strings.TrimLeft(text, " ")
+
 	if len(text) >= 2 && (text[0] == '+' || text[0] == '-') && text[1] == '=' {
 		if text[0] == '+' {
 			relative = 1
 		} else {
 			relative = -1
 		}
+
 		text = text[2:]
 	}
+
 	f, rest, ok := scanFloatPrefix(text)
 	if ok && !isFinite64(f) {
 		return value, unit, relative, false // "nan", "inf", "1e999": not a value
 	}
+
 	if !ok {
 		if relative == 0 {
 			if color, ok := parseColor(text); ok {
@@ -532,12 +568,15 @@ func ParseValue(text string) (value [4]float32, unit, relative int, ok bool) {
 	for i := range valueUnits {
 		if strings.EqualFold(rest, valueUnits[i].suffix) {
 			unit = valueUnits[i].unit
+
 			break
 		}
 	}
+
 	if rest != "" && unit == UnitNone {
 		return value, unit, relative, false // "12abc"
 	}
+
 	value[0] = float32(f)
 
 	return value, unit, relative, true

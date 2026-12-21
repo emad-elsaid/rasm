@@ -30,11 +30,14 @@ func regionWrite(b *strings.Builder, nth int, rec *regionRecord) {
 	} else {
 		b.WriteString("{\"region\": ")
 	}
+
 	writeJSONString(b, regionTypeInfo(rec.typ).Name)
+
 	if rec.side != "" {
 		b.WriteString(", \"side\": ")
 		writeJSONString(b, rec.side)
 	}
+
 	fmt.Fprintf(b, ", \"size\": %d, \"hidden\": %d}", rec.size, rec.hidden)
 }
 
@@ -53,13 +56,16 @@ func writeJSONString(b *strings.Builder, s string) {
 			b.WriteByte(c)
 		}
 	}
+
 	b.WriteByte('"')
 }
 
 func (screen *Screen) serializeLayout() string {
 	var b strings.Builder
+
 	fmt.Fprintf(&b, "{\"rasm_screen\": 1, \"size\": [%d, %d], \"verts\": [",
 		screen.W, screen.H)
+
 	count := 0
 
 	for _, v := range screen.verts {
@@ -69,26 +75,32 @@ func (screen *Screen) serializeLayout() string {
 		} else {
 			fmt.Fprintf(&b, "[%d, %d]", v.x, v.y)
 		}
+
 		count++
 	}
+
 	b.WriteString("], \"areas\": [")
 
 	for areaIdx, area := range screen.areas {
 		if areaIdx != 0 {
 			b.WriteString(", ")
 		}
+
 		vs := [4]*scrVert{area.v1, area.v2, area.v3, area.v4}
 
 		var idx [4]int
+
 		for k := range 4 {
 			idx[k] = -1
 			for i, v := range screen.verts {
 				if v == vs[k] {
 					idx[k] = i
+
 					break
 				}
 			}
 		}
+
 		fmt.Fprintf(&b, "{\"v\": [%d, %d, ", idx[0], idx[1])
 		fmt.Fprintf(&b, "%d, %d], ", idx[2], idx[3])
 		fmt.Fprintf(&b, "\"id\": %d, \"editor\": ", area.id)
@@ -98,7 +110,9 @@ func (screen *Screen) serializeLayout() string {
 
 		b.WriteString("]}")
 	}
+
 	b.WriteString("]}")
+
 	screen.layout = b.String()
 
 	return screen.layout
@@ -138,6 +152,7 @@ func jsonAt(arr *orderedjson.Value, i int) *orderedjson.Value {
 	if arr == nil || arr.Kind != orderedjson.Array {
 		return nil
 	}
+
 	if i < 0 || i >= len(arr.Arr) {
 		return nil
 	}
@@ -170,9 +185,11 @@ func layoutValid(verts, areas *orderedjson.Value) bool {
 	for i := range nareas {
 		a := jsonAt(areas, i)
 		vs := a.Get("v")
+
 		if jsonLen(vs) != 4 {
 			return false
 		}
+
 		var x, y [4]int
 
 		for k := range 4 {
@@ -180,12 +197,15 @@ func layoutValid(verts, areas *orderedjson.Value) bool {
 			if idx < 0 || idx >= nverts {
 				return false
 			}
+
 			x[k] = jsonInt(jsonAt(jsonAt(verts, idx), 0), 0)
 			y[k] = jsonInt(jsonAt(jsonAt(verts, idx), 1), 0)
 		}
+
 		// v1 bottom-left, v2 top-left, v3 top-right, v4 bottom-right
 		vertical := x[0] == x[1] && x[2] == x[3]
 		horizontal := y[0] == y[3] && y[1] == y[2]
+
 		if !vertical || !horizontal || x[0] >= x[3] || y[0] >= y[1] {
 			return false
 		}
@@ -198,6 +218,7 @@ func regionRecordApply(node *rasm.Base, rec *regionRecord) {
 	if rec.side != "" {
 		RegionSetSide(node, rec.side)
 	}
+
 	RegionSetSize(node, rec.size)
 	RegionSetHidden(node, rec.hidden != 0)
 }
@@ -205,6 +226,7 @@ func regionRecordApply(node *rasm.Base, rec *regionRecord) {
 // regionRecordApplyIn also applies the saved visibility to fullscreen state in focus mode.
 func (area *Area) regionRecordApplyIn(node *rasm.Base, rec *regionRecord) {
 	regionRecordApply(node, rec)
+
 	if area.full == ScreenFull {
 		rgnOf(node).FlagFullscreen = rgnOf(node).Flag
 		if regionHiddenInFocus(rgnOf(node).Type) {
@@ -223,12 +245,14 @@ func (area *Area) restoreRegions() {
 	for i := range area.pendingRegions {
 		rec := &area.pendingRegions[i]
 		node := area.region(rec.typ)
+
 		if node != nil && rgnOf(node) != nil {
 			area.regionRecordApplyIn(node, rec)
 		} else {
 			kept = append(kept, *rec)
 		}
 	}
+
 	area.pendingRegions = kept
 }
 
@@ -237,10 +261,12 @@ func (area *Area) regionFromJSON(r *orderedjson.Value) {
 	if typ == nil || typ.Kind != orderedjson.String {
 		return
 	}
+
 	t := regionTypeFromName(typ.Str)
 	if t < 0 {
 		return
 	}
+
 	rec := regionRecord{
 		typ:    t,
 		size:   jsonInt(r.Get("size"), 0),
@@ -249,12 +275,14 @@ func (area *Area) regionFromJSON(r *orderedjson.Value) {
 	if side := r.Get("side"); side != nil && side.Kind == orderedjson.String {
 		rec.side = side.Str
 	}
+
 	node := area.region(t)
 	if node != nil && rgnOf(node) != nil {
 		area.regionRecordApplyIn(node, &rec)
 
 		return
 	}
+
 	// The host hasn't given this area that region yet: keep the record.
 	found := false
 
@@ -262,9 +290,11 @@ func (area *Area) regionFromJSON(r *orderedjson.Value) {
 		if area.pendingRegions[i].typ == t {
 			area.pendingRegions[i] = rec
 			found = true
+
 			break
 		}
 	}
+
 	if !found {
 		area.pendingRegions = append(area.pendingRegions, rec)
 	}
@@ -276,11 +306,14 @@ func (screen *Screen) restoreLayout(text string) bool {
 	if err != nil {
 		return false
 	}
+
 	verts := root.Get("verts")
 	areas := root.Get("areas")
+
 	if jsonInt(root.Get("rasm_screen"), 0) != 1 || !layoutValid(verts, areas) {
 		return false
 	}
+
 	nareas := jsonLen(areas)
 	nverts := jsonLen(verts)
 
@@ -288,6 +321,7 @@ func (screen *Screen) restoreLayout(text string) bool {
 	for _, other := range screen.areas {
 		if other.full != 0 {
 			screen.stateApply(other, other.full)
+
 			break
 		}
 	}
@@ -296,27 +330,33 @@ func (screen *Screen) restoreLayout(text string) bool {
 	for i := len(screen.Kids) - 1; i >= nareas; i-- {
 		screen.freeArea(screen.area(i))
 	}
+
 	screen.freeGeometry()
 
 	vs := make([]*scrVert, nverts)
 	for i := range nverts {
 		v := jsonAt(verts, i)
+
 		vs[i] = screen.addVertex(jsonInt(jsonAt(v, 0), 0), jsonInt(jsonAt(v, 1), 0))
 	}
 
 	for i := range nareas {
 		screen.restoreLayoutArea(jsonAt(areas, i), vs, i)
 	}
+
 	screen.removeDuplicateEdges()
+
 	screen.state = ScreenNormal
 
 	for i := 0; i < nareas && i < len(screen.Kids); i++ {
 		full := jsonInt(jsonAt(areas, i).Get("full"), 0)
 		if full == ScreenMaximized || full == ScreenFull {
 			screen.stateApply(screen.area(i), full)
+
 			break
 		}
 	}
+
 	// the saved size scales to the current one at the next layout
 	screen.changed()
 
@@ -325,22 +365,28 @@ func (screen *Screen) restoreLayout(text string) bool {
 
 func (screen *Screen) restoreLayoutArea(a *orderedjson.Value, vs []*scrVert, i int) {
 	av := a.Get("v")
+
 	var area *Area
+
 	made := false
+
 	if i < len(screen.Kids) {
 		area = screen.area(i)
 	} else {
 		area = screen.newArea("")
 		made = true
 	}
+
 	if editor := a.Get("editor"); editor != nil && editor.Kind == orderedjson.String {
 		area.editor = editor.Str
 	}
 
 	var c [4]*scrVert
+
 	for k := range 4 {
 		c[k] = vs[jsonInt(jsonAt(av, k), 0)]
 	}
+
 	area.full = 0
 	area.freePendingRegions() // an older layout's records no longer apply
 	screen.attachArea(area, c[0], c[1], c[2], c[3])
@@ -349,6 +395,7 @@ func (screen *Screen) restoreLayoutArea(a *orderedjson.Value, vs []*scrVert, i i
 	for k := range 4 {
 		screen.addEdge(loop[k], loop[k+1])
 	}
+
 	if made {
 		area.newPending = true // the host fills it, told once the layout is done
 	}
@@ -367,17 +414,22 @@ func (area *Area) writeRegions(b *strings.Builder) {
 		if r == nil {
 			continue
 		}
+
 		if rec := area.regionRecordFind(r.Type); rec != nil {
 			// restored but not applied yet: the record is its state
 			regionWrite(b, nr, rec)
+
 			nr++
+
 			continue
 		}
+
 		// Focus mode hides panels temporarily: save the state to come back to.
 		flag := r.Flag
 		if area.full == ScreenFull {
 			flag = r.FlagFullscreen
 		}
+
 		cur := regionRecord{
 			typ:    r.Type,
 			hidden: 0,
@@ -387,18 +439,23 @@ func (area *Area) writeRegions(b *strings.Builder) {
 		} else {
 			cur.size = r.SizeX
 		}
+
 		if flag&RgnFlagHidden != 0 {
 			cur.hidden = 1
 		}
+
 		cur.side = sideName(r.Alignment)
 		regionWrite(b, nr, &cur)
+
 		nr++
 	}
+
 	// Records for regions the host hasn't made yet.
 	for i := range area.pendingRegions {
 		rec := &area.pendingRegions[i]
 		if area.region(rec.typ) == nil {
 			regionWrite(b, nr, rec)
+
 			nr++
 		}
 	}

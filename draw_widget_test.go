@@ -51,6 +51,7 @@ func TestRenderer_DrawWidget(t *testing.T) {
 			t.Run(kindName(kind), func(t *testing.T) {
 				r := drawRig(160, 90)
 				w := widgetSpec(kind, 100)
+
 				w.Value = 0.5
 				w.Aux[0] = 50
 				w.Text2 = "Ctrl"
@@ -75,6 +76,7 @@ func TestRenderer_DrawWidget(t *testing.T) {
 			Kind: WidgetKindButton, Corners: CnrAll,
 			Rect: [4]float32{20, 20, 60, 40}, State: WsDisabled,
 		})
+
 		require.NotEqual(t, plain, hover)
 		require.NotEqual(t, plain, disabled)
 		require.Equal(t, packed(ActiveTheme().Regular.InnerSel), selected)
@@ -82,13 +84,16 @@ func TestRenderer_DrawWidget(t *testing.T) {
 
 	t.Run("DrawWidgetCheckboxChecked", func(t *testing.T) {
 		SetScale(1)
+
 		plain := drawRig(140, 80)
 		testFrame(plain).DrawWidget(widgetSpec(WidgetKindCheckbox, 100))
+
 		checked := drawRig(140, 80)
 		testFrame(checked).DrawWidget(&WidgetSpec{
 			Kind: WidgetKindCheckbox, State: WsSelected, Corners: CnrAll,
 			Rect: [4]float32{20, 20, 100, 40}, Text: "Ag",
 		})
+
 		diff := 0
 
 		for y := 20; y < 60; y++ {
@@ -98,11 +103,13 @@ func TestRenderer_DrawWidget(t *testing.T) {
 				}
 			}
 		}
+
 		require.Positive(t, diff, "the checked option paints its checkmark")
 	})
 
 	t.Run("DrawWidgetProgressFill", func(t *testing.T) {
 		SetScale(1)
+
 		r := drawRig(160, 80)
 		testFrame(r).DrawWidget(&WidgetSpec{
 			Kind: WidgetKindProgress, Corners: CnrAll,
@@ -114,6 +121,7 @@ func TestRenderer_DrawWidget(t *testing.T) {
 
 	t.Run("DrawWidgetTabCorners", func(t *testing.T) {
 		SetScale(1)
+
 		inner := packed(ActiveTheme().Tab.Inner)
 		r := drawRig(160, 90)
 		testFrame(r).DrawWidget(&WidgetSpec{
@@ -127,13 +135,16 @@ func TestRenderer_DrawWidget(t *testing.T) {
 
 	t.Run("DrawWidgetDisclosureTriangle", func(t *testing.T) {
 		SetScale(1)
+
 		rect := [4]float32{20, 20, 100, 32}
 		noTri := drawRig(140, 80)
 		testFrame(noTri).DrawWidget(&WidgetSpec{Kind: WidgetKindDisclosure, Corners: CnrAll, Rect: rect})
+
 		tri := drawRig(140, 80)
 		testFrame(tri).DrawWidget(&WidgetSpec{
 			Kind: WidgetKindDisclosure, Corners: CnrAll, Rect: rect, Aux: [4]float32{50},
 		})
+
 		open := drawRig(140, 80)
 		testFrame(open).DrawWidget(&WidgetSpec{
 			Kind: WidgetKindDisclosure, State: WsOpen, Corners: CnrAll,
@@ -148,6 +159,7 @@ func TestRenderer_DrawWidget(t *testing.T) {
 				openDiff++
 			}
 		}
+
 		require.Positive(t, openDiff, "open draws a different triangle")
 
 		found := hasInk(tri, 44, 28, 56, 44)
@@ -156,6 +168,7 @@ func TestRenderer_DrawWidget(t *testing.T) {
 
 	t.Run("DrawWidgetSeparatorLine", func(t *testing.T) {
 		SetScale(1)
+
 		h := drawRig(140, 80)
 		testFrame(h).DrawWidget(&WidgetSpec{
 			Kind: WidgetKindSeparator, Rect: [4]float32{20, 20, 100, 5},
@@ -173,6 +186,7 @@ func TestRenderer_DrawWidget(t *testing.T) {
 
 	t.Run("DrawWidgetTextRect", func(t *testing.T) {
 		SetScale(1)
+
 		rect := [4]float32{20, 20, 100, 40}
 
 		tests := []struct {
@@ -207,10 +221,13 @@ func TestRenderer_DrawWidget(t *testing.T) {
 
 	t.Run("DrawWidgetClip", func(t *testing.T) {
 		SetScale(1)
+
 		spec := widgetSpec(WidgetKindButton, 60)
 
 		out := drawRig(120, 80)
+
 		spec.Clip = [4]float32{0, 0, 5, 5}
+
 		rd := testFrame(out)
 		clip := rd.Clip
 		_, ok := rd.DrawWidget(spec)
@@ -227,6 +244,7 @@ func TestRenderer_DrawWidget(t *testing.T) {
 		require.Equal(t, Rect{}, got)
 
 		spec.Clip = [4]float32{0, 0, 0, 0} // x1 <= x0: no extra clip
+
 		in := drawRig(120, 80)
 		testFrame(in).DrawWidget(spec)
 		require.Positive(t, countInk(in))
@@ -234,6 +252,7 @@ func TestRenderer_DrawWidget(t *testing.T) {
 
 	t.Run("DrawWidgetRestoresActive", func(t *testing.T) {
 		SetScale(1)
+
 		cur := drawRig(40, 40)
 		other := gpu.NewRaster(120, 80)
 		rd := testFrame(other)
@@ -270,7 +289,9 @@ func kindName(k WidgetKind) string {
 
 func buttonCenter(w *WidgetSpec) uint32 {
 	SetScale(1)
+
 	r := drawRig(120, 80)
+
 	w.Text = ""
 	testFrame(r).DrawWidget(w)
 

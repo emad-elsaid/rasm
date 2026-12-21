@@ -39,7 +39,9 @@ func TestText_Measure(t *testing.T) {
 
 func TestNew(t *testing.T) {
 	n := New("", "", Opt{})
+
 	n.Text = "old"
+
 	s, ok := n.ToText()
 	require.True(t, ok)
 	require.Equal(t, "old", s)
@@ -52,12 +54,15 @@ func TestNew(t *testing.T) {
 func TestText_Key(t *testing.T) {
 	t.Run("TextClickFocusTypeConfirm", func(t *testing.T) {
 		ctx, _, n := fieldtest.Layout(t, New("", "", Opt{}))
+
 		n.Text = "abc"
 		ctx.LayoutDirty = true
 		ctx.Layout()
 
 		submits := 0
+
 		n.SetEvents(true)
+
 		ctx.Tap = func(e rasm.Event) {
 			if e.EventKind() == rasm.EventKind(rasm.EvSubmit) {
 				submits++
@@ -88,6 +93,7 @@ func TestText_Key(t *testing.T) {
 
 	t.Run("TextEscapeCancels", func(t *testing.T) {
 		ctx, _, n := fieldtest.Layout(t, New("", "", Opt{}))
+
 		n.Text = "keep"
 		ctx.LayoutDirty = true
 		ctx.Layout()
@@ -103,6 +109,7 @@ func TestText_Key(t *testing.T) {
 
 	t.Run("TextCtrlACV", func(t *testing.T) {
 		ctx, _, n := fieldtest.Layout(t, New("", "", Opt{}))
+
 		n.Text = "abc"
 		ctx.LayoutDirty = true
 		ctx.Layout()
@@ -123,10 +130,14 @@ func TestText_Key(t *testing.T) {
 
 	t.Run("TextTabWalksFields", func(t *testing.T) {
 		ctx, root, a := fieldtest.Layout(t, New("", "", Opt{}))
+
 		a.Text = "one"
+
 		b := New("", "", Opt{})
+
 		b.Text = "two"
 		root.Add(b)
+
 		ctx.LayoutDirty = true
 		ctx.Layout()
 
@@ -148,8 +159,10 @@ func TestText_Key(t *testing.T) {
 		root.Add(b)
 
 		ctx := rasm.NewContext(root)
+
 		ctx.WinW, ctx.WinH = 200, 100
 		root.X, root.Y, root.W, root.H = 0, 0, 200, 100
+
 		ctx.Layout()
 		rasm.BeginEdit(a, "a", false)
 		rasm.EditNext(a, 1)
@@ -167,8 +180,11 @@ func TestText_Drag(t *testing.T) {
 	t.Run("drag both handles below the field", func(t *testing.T) {
 		field := New("", "one two three", Opt{Live: true})
 		s := coretest.New(column.New(column.Opt{Padding: 48}, field), 360, 200)
+
 		defer s.Close()
+
 		s.Frame()
+
 		x := func(prefix string) float32 {
 			return float32(field.X+s.Ctx.RD.Pad()) + s.Ctx.RD.TextWidth(prefix, false)
 		}
@@ -188,6 +204,7 @@ func TestText_Drag(t *testing.T) {
 			s.Frame()
 			require.Same(t, &field.Base, s.Ctx.Focus)
 		}
+
 		s.Ctx.ImeEvent(rasm.ImeComposition, &rasm.ImeEvent{Result: "X"})
 		s.Frame()
 		require.Equal(t, "oXree", field.Text)
@@ -196,8 +213,11 @@ func TestText_Drag(t *testing.T) {
 	t.Run("hold selects a word and typing replaces it", func(t *testing.T) {
 		field := New("", "one two", Opt{Live: true})
 		s := coretest.New(column.New(column.Opt{}, field), 320, 100)
+
 		defer s.Close()
+
 		s.Frame()
+
 		x := float32(field.X+s.Ctx.RD.Pad()) + s.Ctx.RD.TextWidth("o", false)
 		y := float32(field.Y + field.H/2)
 
@@ -218,8 +238,11 @@ func TestText_Drag(t *testing.T) {
 	t.Run("drag cancels the hold and keeps the selected range", func(t *testing.T) {
 		field := New("", "one two", Opt{})
 		s := coretest.New(column.New(column.Opt{}, field), 320, 100)
+
 		defer s.Close()
+
 		s.Frame()
+
 		x := float32(field.X + s.Ctx.RD.Pad())
 		y := float32(field.Y + field.H/2)
 		end := x + s.Ctx.RD.TextWidth("one tw", false)
@@ -235,6 +258,7 @@ func TestText_Drag(t *testing.T) {
 	})
 
 	_, _, n := fieldtest.Layout(t, New("", "", Opt{}))
+
 	n.Edit = rasm.NewTextEdit("one two", false)
 
 	// a double-click selects the word under the pointer
@@ -251,6 +275,7 @@ func TestText_Drag(t *testing.T) {
 func TestText_Draw(t *testing.T) {
 	t.Run("TextFieldDrawsInnerAndCaret", func(t *testing.T) {
 		ctx, root, n := fieldtest.Layout(t, New("", "", Opt{}))
+
 		n.Text = "Hi"
 		ctx.LayoutDirty = true
 		ctx.Layout()
@@ -277,6 +302,7 @@ func TestText_Draw(t *testing.T) {
 		te := rasm.NewTextEdit("abc", false)
 		rasm.TeKey(te, nil, "", "a", rasm.Ctrl)
 		fieldtest.Renderer.TeDraw(te, &rect, color)
+
 		p := fieldtest.Pixel(r, 20, 14)
 		require.Greater(t, int(p&0xFF), int((p>>16)&0xFF)+20, "the selection is blue")
 
@@ -284,7 +310,9 @@ func TestText_Draw(t *testing.T) {
 		te = rasm.NewTextEdit("abc", false)
 		te.Mask = '*'
 		fieldtest.Renderer.TeDraw(te, &rect, color)
+
 		masked := append([]uint32(nil), r.Pixels()...)
+
 		r = fieldtest.Frame(120, 40)
 		te = rasm.NewTextEdit("abc", false)
 		fieldtest.Renderer.TeDraw(te, &rect, color)
@@ -293,6 +321,7 @@ func TestText_Draw(t *testing.T) {
 
 	t.Run("TeDrawScrollsLongText", func(t *testing.T) {
 		fieldtest.Frame(120, 40)
+
 		rect := rasm.R(10, 10, 60, 20)
 		te := rasm.NewTextEdit(strings.Repeat("x", 100), false)
 		fieldtest.Renderer.TeDraw(te, &rect, [4]uint8{230, 230, 230, 255})
@@ -302,9 +331,11 @@ func TestText_Draw(t *testing.T) {
 	t.Run("TextFieldPlaceholderAndMaskDraw", func(t *testing.T) {
 		r := fieldtest.Frame(120, 24)
 		n := New("", "", Opt{})
+
 		n.Placeholder = "Search"
 		n.X, n.Y, n.W, n.H = 0, 0, 100, 20
 		n.Draw(fieldtest.Renderer)
+
 		ph := 0
 
 		for y := range 20 {
@@ -314,14 +345,19 @@ func TestText_Draw(t *testing.T) {
 				}
 			}
 		}
+
 		require.Greater(t, ph, 0, "the placeholder draws")
 
 		m := New("", "", Opt{})
+
 		m.Edit = rasm.NewTextEdit("secret", false)
 		m.Mask = '*'
 		m.X, m.Y, m.W, m.H = 0, 0, 100, 20
+
 		rm := fieldtest.Frame(120, 24)
+
 		m.Draw(fieldtest.Renderer)
+
 		stars := 0
 
 		for x := range 100 {
@@ -329,6 +365,7 @@ func TestText_Draw(t *testing.T) {
 				stars++
 			}
 		}
+
 		require.Greater(t, stars, 0, "the mask draws")
 	})
 }

@@ -21,9 +21,11 @@ func New(text string, o Opt) *Badge {
 	rasm.InitBase(w, &w.Background, &w.Caption, &w.TextTint)
 	o.Apply(w)
 	w.SetText(text)
+
 	if o.Color != nil {
 		w.SetBG([4]float32(*o.Color))
 	}
+
 	if o.TextColor != nil {
 		w.SetTextColorF(*o.TextColor)
 	}
@@ -50,17 +52,21 @@ func (n *Badge) Draw(rd *rasm.Renderer) {
 	if n.W <= 0 || n.H <= 0 {
 		return
 	}
+
 	r := rasm.R(n.X, n.Y, n.W, n.H)
 	if !rd.ClipVisible(r) {
 		return
 	}
+
 	bg := rasm.RGBA(rd.Theme.Progress.Item)
 	if n.HasBG {
 		bg = n.BG
 	}
+
 	if !n.Enabled() {
 		bg[3] *= 0.5
 	}
+
 	rad := float32(n.H) * 0.5
 	rd.RoundBox(float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H()), rad, rasm.CnrAll, bg)
 
@@ -68,8 +74,10 @@ func (n *Badge) Draw(rd *rasm.Renderer) {
 	if n.HasColorText {
 		tc = n.ColorText
 	}
+
 	if !n.Enabled() {
 		tc[3] /= 2
 	}
+
 	rd.TextIn(r, n.Text, tc, rasm.AlignCenter, false)
 }

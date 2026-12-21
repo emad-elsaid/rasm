@@ -17,7 +17,9 @@ func TestStream(t *testing.T) {
 	t.Run("cancel before the first UI tick", func(t *testing.T) {
 		status := label.New("", label.Opt{})
 		s := coretest.New(status, 320, 80)
+
 		defer s.Close()
+
 		stop := stream(s.Ctx.Host, strings.Repeat("word ", 1000), nil, func(string, bool) {
 			t.Fatal("cancelled update reached the UI")
 		})
@@ -28,7 +30,9 @@ func TestStream(t *testing.T) {
 	t.Run("cancel a callback already queued by the host", func(t *testing.T) {
 		s := coretest.New(label.New("", label.Opt{}), 320, 80)
 		defer s.Close()
+
 		var queued func()
+
 		host := rasm.HostFuncs{AfterFunc: func(_ time.Duration, f func()) rasm.Timer {
 			queued = f
 

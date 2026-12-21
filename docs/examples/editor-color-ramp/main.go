@@ -15,6 +15,7 @@ func main() {
 
 		return
 	}
+
 	// #region editor-color-ramp
 	ramp := colorramp.New([]colorramp.ColorStop{
 		{Pos: 0, Color: rasm.Color{0.05, 0.05, 0.05, 1}},

@@ -13,9 +13,11 @@ import (
 func TestWindow_WMGet(t *testing.T) {
 	t.Run("WMGetLayer", func(t *testing.T) {
 		saved := g.layerShell
+
 		t.Cleanup(func() { g.layerShell = saved })
 
 		g.layerShell = nil
+
 		win := &Window{}
 		has, layer, ok := win.WMGet("layer")
 		require.True(t, ok)
@@ -38,10 +40,12 @@ func TestWindow_WMGet(t *testing.T) {
 	t.Run("WMGetValues", func(t *testing.T) {
 		savedOut := g.outputs
 		savedPointer, savedX, savedY := g.pointerWin, g.px, g.py
+
 		t.Cleanup(func() {
 			g.outputs = savedOut
 			g.pointerWin, g.px, g.py = savedPointer, savedX, savedY
 		})
+
 		g.outputs = []*Output{{w: 1920, h: 1080}}
 
 		win := &Window{uiScale: 1.25, maximized: true, open: true}
@@ -64,6 +68,7 @@ func TestWindow_WMGet(t *testing.T) {
 
 		g.pointerWin = win
 		g.px, g.py = 12, 34
+
 		px, py, ok := win.WMGet("pointer")
 		require.True(t, ok)
 		require.Equal(t, float64(12), px)
@@ -73,8 +78,10 @@ func TestWindow_WMGet(t *testing.T) {
 		g.pointerWin = nil
 		_, _, ok = win.WMGet("screen")
 		require.False(t, ok)
+
 		_, _, ok = win.WMGet("pointer")
 		require.False(t, ok)
+
 		_, _, ok = win.WMGet("pos")
 		require.False(t, ok)
 	})

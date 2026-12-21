@@ -14,12 +14,16 @@ import (
 func TestBuildLog(t *testing.T) {
 	view := buildLog()
 	s := coretest.New(view, 480, 300)
+
 	defer s.Close()
+
 	s.Frame()
+
 	field := view.Kids[0]
 	logs := view.Child(1).(*logview.LogView)
 	total := logs.Len()
 	require.Greater(t, total, 2)
+
 	last, ok := logs.Line(total - 1)
 	require.True(t, ok)
 	require.Equal(t, "Build complete", last)

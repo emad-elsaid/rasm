@@ -21,25 +21,31 @@ import (
 func TestHostState_Present(t *testing.T) {
 	liveHost(t)
 	t.Setenv("RASM_UI_SCALE", "1")
+
 	root := column.New(column.Opt{}).BaseWidget()
 	child := button.New("A", button.Opt{})
 	root.Add(child)
+
 	ctx := rasm.NewContext(root)
 
 	win, err := NewWindow("present test", ctx, 64, 64)
 	require.NoError(t, err)
 	require.NotNil(t, win)
+
 	defer win.Free()
 
 	win.Show()
+
 	render := func(text string, frame int, buf int) {
 		waitBufFree(t, win, buf)
+
 		child.Text = text
 		child.Invalidate()
 		require.NoError(t, win.RenderNow())
 		waitFrames(t, win, frame)
 
 		win.mu.Lock()
+
 		last := win.lastBuf
 		win.mu.Unlock()
 		require.Equal(t, buf, last, "the two buffers alternate")
@@ -54,22 +60,28 @@ func TestHostState_Present(t *testing.T) {
 
 func TestHostState_EnsureCursorShape(t *testing.T) {
 	liveHost(t)
+
 	if g.cursorShapeManager == nil {
 		t.Fatal("no wp_cursor_shape_manager_v1")
 	}
+
 	if g.pointer == nil {
 		t.Fatal("no pointer")
 	}
+
 	ctx := rasm.NewContext(column.New(column.Opt{}))
 	win, err := NewWindow("cursor shape", ctx, 32, 32)
 	require.NoError(t, err)
+
 	defer win.Free()
+
 	require.True(t, g.ensureCursorShape(), "the cursor shape device is bound to the pointer")
 }
 
 func TestHostState_PointerButton(t *testing.T) {
 	liveHost(t)
 	t.Setenv("RASM_UI_SCALE", "1")
+
 	win, rec := newInputWindow(t)
 
 	h := win.host
@@ -102,12 +114,14 @@ func TestHostState_PointerButton(t *testing.T) {
 func TestHostState_TouchDown(t *testing.T) {
 	liveHost(t)
 	t.Setenv("RASM_UI_SCALE", "1")
+
 	win, _ := newInputWindow(t)
 	h := win.host
 
 	h.touchDown(wl.TouchDownEvent{Serial: 1, Time: 100, Surface: win.surface, Id: 0, X: 10, Y: 12})
 	require.NotNil(t, h.contactFind(0))
 	h.touchMotion(wl.TouchMotionEvent{Time: 110, Id: 0, X: 20, Y: 24})
+
 	c := h.contactFind(0)
 	require.NotNil(t, c)
 	require.Equal(t, float64(20), c.x)
@@ -123,6 +137,7 @@ func TestHostState_TouchDown(t *testing.T) {
 	for id := range int32(24) {
 		h.touchDown(wl.TouchDownEvent{Surface: win.surface, Id: id, X: 5, Y: 5})
 	}
+
 	require.NotNil(t, h.contactFind(23))
 	h.contactsCancel(win)
 	require.Nil(t, h.contactFind(23))
@@ -131,15 +146,20 @@ func TestHostState_TouchDown(t *testing.T) {
 func TestHostState_SetupTextInput(t *testing.T) {
 	liveHost(t)
 	t.Setenv("RASM_UI_SCALE", "1")
+
 	ctx := rasm.NewContext(column.New(column.Opt{}))
 	win, err := NewWindow("Rasm ime test", ctx, 64, 64)
 	require.NoError(t, err)
+
 	defer win.Free()
+
 	h := win.host
 	if h.textInputManager == nil {
 		t.Fatal("the compositor has no zwp_text_input_manager_v3")
 	}
+
 	require.NotNil(t, h.textInput, "a text input object for the seat")
+
 	if h.primaryManager != nil {
 		require.NotNil(t, h.primaryDevice, "a primary selection device for the seat")
 	}
@@ -147,9 +167,12 @@ func TestHostState_SetupTextInput(t *testing.T) {
 
 func TestWindow_SetVSync(t *testing.T) {
 	liveHost(t)
+
 	win, err := NewWindow("frame pacing", rasm.NewContext(column.New(column.Opt{})), 64, 64)
 	require.NoError(t, err)
+
 	defer win.Free()
+
 	require.True(t, win.VSync())
 	require.True(t, win.SetVSync(false))
 	win.Show()
@@ -175,13 +198,16 @@ func TestWindow_SetVSync(t *testing.T) {
 func TestWindow_RenderNow(t *testing.T) {
 	liveHost(t)
 	t.Setenv("RASM_UI_SCALE", "1")
+
 	root := column.New(column.Opt{}).BaseWidget()
 	child := button.New("A", button.Opt{})
 	root.Add(child)
 
 	win, err := NewWindow("stall test", rasm.NewContext(root), 64, 64)
 	require.NoError(t, err)
+
 	defer win.Free()
+
 	win.Show()
 	// Submit both buffers before dispatching any release events.
 	require.NoError(t, win.RenderNow())
@@ -189,6 +215,7 @@ func TestWindow_RenderNow(t *testing.T) {
 	require.True(t, win.bufs[0].busy && win.bufs[1].busy)
 
 	before := win.Frames()
+
 	child.Text = "B"
 	child.Invalidate()
 	require.NoError(t, win.RenderNow())
@@ -209,6 +236,7 @@ func waitBufFree(t *testing.T, win *Window, i int) {
 		if time.Now().After(deadline) {
 			t.Fatalf("buffer %d never released", i)
 		}
+
 		// Pump would let a configure redraw reclaim the buffer before the test sees its release.
 		win.host.turnMu.Lock()
 		win.host.processQueue()
@@ -220,6 +248,7 @@ func waitBufFree(t *testing.T, win *Window, i int) {
 func checkPresented(t *testing.T, win *Window) {
 	t.Helper()
 	win.mu.Lock()
+
 	idx := win.lastBuf
 	win.mu.Unlock()
 	require.True(t, bytes.Equal(win.bufs[idx].data, rasterBytes(win.raster)),

@@ -18,6 +18,7 @@ type divider struct {
 func panes(left, right rasm.Widget) *row.Row {
 	d := &divider{left: rasm.BaseOf(left), right: rasm.BaseOf(right)}
 	rasm.InitBase(d)
+
 	d.Meta.Name = "Pane divider"
 	d.Meta.Flags = rasm.ClsInteractive
 	d.Meta.Cursor = rasm.CursorEW
@@ -36,10 +37,12 @@ func (d *divider) Measure(rd *rasm.Renderer) (int, int) {
 func (d *divider) Draw(rd *rasm.Renderer) {
 	x, y := d.X+d.W/2, d.Y+d.H/2
 	color := rasm.RGBAAlpha(rd.Theme.Text, 0.22)
+
 	if d.Hovered() || d.Pressed() {
 		color = rasm.RGBA(rd.Theme.Progress.Item)
 		tint(rd, rasm.NodeRect(d), rasm.RGBAAlpha(rd.Theme.Progress.Item, 0.18))
 	}
+
 	tint(rd, rasm.R(x, d.Y, 1, d.H), color)
 	tint(rd, rasm.R(x-1, y-rd.Unit(), 3, rd.Unit()*2), color)
 }

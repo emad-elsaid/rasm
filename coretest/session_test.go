@@ -14,14 +14,20 @@ import (
 func TestSession_Advance(t *testing.T) {
 	s := coretest.New(column.New(column.Opt{}), 100, 80)
 	defer s.Close()
+
 	start := s.Now()
 	host := s.Ctx.Host
+
 	var calls []string
+
 	host.After(3*time.Second, func() { calls = append(calls, "last") })
+
 	cancelled := host.After(time.Second, func() { t.Fatal("cancelled timer fired") })
 	host.After(time.Second, func() {
 		require.Equal(t, start+time.Second, s.Ctx.Now())
+
 		calls = append(calls, "first")
+
 		host.After(time.Second, func() { calls = append(calls, "nested") })
 	})
 	host.After(time.Second, func() { calls = append(calls, "second") })

@@ -23,7 +23,9 @@ func TestScreen_Layout(t *testing.T) {
 		area        *area.Area
 		index, kind int
 	}
+
 	var got []areaEvent
+
 	changes := 0
 	layout := ""
 	first := area.New("One", areaBody("one"), area.Opt{})
@@ -34,6 +36,7 @@ func TestScreen_Layout(t *testing.T) {
 		},
 		OnChange: func(text string) {
 			changes++
+
 			layout = text
 		},
 	}, first, second)
@@ -59,6 +62,7 @@ func TestScreen_Layout(t *testing.T) {
 
 	// a real split emits both EvArea and EvChange through the context
 	got, changes = nil, 0
+
 	require.NotNil(t, SplitArea(areas[0], AxisV, 0.5))
 	require.NotEmpty(t, got)
 	require.Equal(t, AreaNew, got[0].kind)

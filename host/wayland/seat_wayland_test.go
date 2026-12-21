@@ -20,14 +20,18 @@ func TestPointerProxy_Dispatch(t *testing.T) {
 		return label.New("row", label.Opt{})
 	}, virtuallist.Opt{Height: 100})
 	s := coretest.New(v, 200, 100)
+
 	defer s.Close()
+
 	s.Frame()
+
 	h := &hostState{syncMode: true, pointerWin: &Window{ctx: s.Ctx, rscale: 2}, px: 10, py: 10}
 	p := &pointerProxy{h: h, framed: true}
 	axis := func(fixed int32) {
 		p.Dispatch(4, -1, encode(1, 4, uint32(0), uint32(wl.PointerAxisVerticalScroll), fixed)[8:])
 	}
 	finger := encode(1, 6, uint32(wl.PointerAxisSourceFinger))[8:]
+
 	axis(1 * 256)
 	p.Dispatch(6, -1, finger)
 	axis(2 * 256)
@@ -46,7 +50,9 @@ func TestPointerProxy_Dispatch(t *testing.T) {
 	p.Dispatch(5, -1, nil)
 	s.Frame()
 	require.Equal(t, 2+2*s.Ctx.RD.Unit(), v.ScrollPos())
+
 	p.framed = false
+
 	axis(-10 * 256)
 	require.Equal(t, 2, v.ScrollPos())
 }

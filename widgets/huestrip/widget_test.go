@@ -17,6 +17,7 @@ func TestHueStrip_Drag(t *testing.T) {
 	testRD := rasm.NewRenderer()
 	w, h := rasm.Natural(sp, testRD)
 	rasm.Arrange(sp, 0, 0, w, h, testRD)
+
 	// hue strip: x is the hue, clamped just below 1 at the right edge
 	hue := sp.HueStrip
 	hue.Drag(&rasm.InputEvent{X: hue.X + hue.W/2, Y: hue.Y + 2})

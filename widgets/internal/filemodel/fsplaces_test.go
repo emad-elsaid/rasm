@@ -30,8 +30,10 @@ func TestMountUnescape(t *testing.T) {
 func TestXdgUserDirs(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", dir)
+
 	cfg := "# c\nXDG_MUSIC_DIR=\"$HOME/Tunes\"\nXDG_VIDEOS_DIR=\"/abs/v\"\nbad=oops\n"
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "user-dirs.dirs"), []byte(cfg), 0o644))
+
 	got := filemodel.XdgUserDirs("/home/u")
 	require.Equal(t, map[string]string{
 		"XDG_MUSIC_DIR":  "/home/u/Tunes",
@@ -43,6 +45,7 @@ func TestPlaceAdd(t *testing.T) {
 	dir := t.TempDir()
 	alpha := filepath.Join(dir, "alpha")
 	beta := filepath.Join(dir, "beta")
+
 	require.NoError(t, os.Mkdir(alpha, 0o755))
 	require.NoError(t, os.Mkdir(beta, 0o755))
 
@@ -83,6 +86,7 @@ func TestPlaceAdd(t *testing.T) {
 
 		data, err := os.ReadFile(g.BookmarksPath)
 		require.NoError(t, err)
+
 		text := string(data)
 		require.True(t, strings.HasPrefix(text, "[Bookmarks]\n"))
 		require.Contains(t, text, alpha)
@@ -98,6 +102,7 @@ func TestPlaceAdd(t *testing.T) {
 		path := filepath.Join(dir, "bookmarks.txt")
 		content := "[Bookmarks]\n!#!My label\n" + filepath.Join(dir, "gone") + "\n" + alpha + "\n"
 		require.NoError(t, os.WriteFile(path, []byte(content), 0o644))
+
 		g := &filemodel.Browser{BookmarksPath: path}
 		require.NoError(t, filemodel.ReadBookmarks(g))
 		require.Len(t, g.Places[filemodel.FBCatBookmarks], 1)
@@ -117,6 +122,7 @@ func TestWriteBookmarks(t *testing.T) {
 		dir := t.TempDir()
 		alpha := filepath.Join(dir, "alpha")
 		beta := filepath.Join(dir, "beta")
+
 		require.NoError(t, os.Mkdir(alpha, 0o755))
 		require.NoError(t, os.Mkdir(beta, 0o755))
 
@@ -125,6 +131,7 @@ func TestWriteBookmarks(t *testing.T) {
 		filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, beta, "", icons.Bookmarks, false)
 		filemodel.AddRecent(g, beta)
 		require.NoError(t, filemodel.WriteBookmarks(g))
+
 		_, err := os.Stat(g.BookmarksPath + ".tmp")
 		require.True(t, os.IsNotExist(err))
 
@@ -139,8 +146,10 @@ func TestWriteBookmarks(t *testing.T) {
 	t.Run("BookmarksWriteSkipsNewlinePaths", func(t *testing.T) {
 		dir := t.TempDir()
 		g := &filemodel.Browser{BookmarksPath: filepath.Join(dir, "b.txt")}
+
 		g.Places[filemodel.FBCatBookmarks] = []filemodel.FBPlace{{Path: "/a\n/b", Label: "x"}}
 		require.NoError(t, filemodel.WriteBookmarks(g))
+
 		data, err := os.ReadFile(g.BookmarksPath)
 		require.NoError(t, err)
 		require.Equal(t, "[Bookmarks]\n[Recent]\n", string(data))
@@ -150,8 +159,10 @@ func TestWriteBookmarks(t *testing.T) {
 		dir := t.TempDir()
 		blocker := filepath.Join(dir, "file")
 		require.NoError(t, os.WriteFile(blocker, nil, 0o644))
+
 		g := &filemodel.Browser{BookmarksPath: filepath.Join(blocker, "sub", "b.txt")}
 		require.Error(t, filemodel.WriteBookmarks(g))
+
 		g.List = filelist.New()
 		filemodel.SaveBookmarks(g)
 		require.Equal(t, "Could not save bookmarks", g.Err)
@@ -161,9 +172,13 @@ func TestWriteBookmarks(t *testing.T) {
 		dir := t.TempDir()
 		alpha := filepath.Join(dir, "alpha")
 		require.NoError(t, os.Mkdir(alpha, 0o755))
+
 		path := filepath.Join(dir, "cfg", "bookmarks.txt")
+
 		var wg sync.WaitGroup
+
 		const writers, saves = 16, 20
+
 		errs := make(chan error, writers*saves)
 
 		for range writers {
@@ -178,15 +193,18 @@ func TestWriteBookmarks(t *testing.T) {
 				}
 			})
 		}
+
 		wg.Wait()
 		close(errs)
 
 		for err := range errs {
 			require.NoError(t, err)
 		}
+
 		ents, err := os.ReadDir(filepath.Dir(path))
 		require.NoError(t, err)
 		require.Len(t, ents, 1)
+
 		h := &filemodel.Browser{BookmarksPath: path}
 		require.NoError(t, filemodel.ReadBookmarks(h))
 		require.Len(t, h.Places[filemodel.FBCatBookmarks], 1)
@@ -197,10 +215,12 @@ func TestWriteBookmarks(t *testing.T) {
 		path := filepath.Join(dir, "b.txt")
 		orig := "[Bookmarks]\n" + strings.Repeat("x", 2<<20) + "\n" + dir + "\n"
 		require.NoError(t, os.WriteFile(path, []byte(orig), 0o644))
+
 		g := &filemodel.Browser{BookmarksPath: path}
 		require.Error(t, filemodel.ReadBookmarks(g))
 		require.Equal(t, "Could not read bookmarks", g.Err)
 		require.Error(t, filemodel.WriteBookmarks(g))
+
 		got, err := os.ReadFile(path)
 
 		require.NoError(t, err)

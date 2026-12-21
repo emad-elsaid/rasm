@@ -64,7 +64,9 @@ func webpInfo(d []byte) (w, h, frames, loops int, animated, ok bool) {
 	for p <= len(d)-8 {
 		id := string(d[p : p+4])
 		n := int(binary.LittleEndian.Uint32(d[p+4 : p+8]))
+
 		p += 8
+
 		if n < 0 || n > len(d)-p {
 			n = len(d) - p
 		}
@@ -74,7 +76,9 @@ func webpInfo(d []byte) (w, h, frames, loops int, animated, ok bool) {
 			if n < 10 {
 				return 0, 0, 0, 0, false, false
 			}
+
 			flags := d[p]
+
 			animated = flags&0x02 != 0
 			w = 1 + u24(d[p+4:p+7])
 			h = 1 + u24(d[p+7:p+10])
@@ -87,11 +91,13 @@ func webpInfo(d []byte) (w, h, frames, loops int, animated, ok bool) {
 				frames++
 			}
 		}
+
 		p += n
 		if n&1 != 0 && p < len(d) {
 			p++
 		}
 	}
+
 	if frames == 0 {
 		c, err := webp.DecodeConfig(bytes.NewReader(d))
 		if err != nil {
@@ -100,6 +106,7 @@ func webpInfo(d []byte) (w, h, frames, loops int, animated, ok bool) {
 
 		return c.Width, c.Height, 1, 0, false, true
 	}
+
 	if w <= 0 || h <= 0 {
 		return 0, 0, 0, 0, false, false
 	}
@@ -111,25 +118,31 @@ func webpFrames(d []byte) []webpFrame {
 	if !isWebP(d) {
 		return nil
 	}
+
 	var out []webpFrame
 
 	p := 12
 	for p <= len(d)-8 {
 		id := string(d[p : p+4])
 		n := int(binary.LittleEndian.Uint32(d[p+4 : p+8]))
+
 		p += 8
+
 		if n < 0 || n > len(d)-p {
 			return nil
 		}
+
 		if id == "ANMF" && n >= 16 {
 			fr := webpFrame{
 				x: 2 * u24(d[p:p+3]), y: 2 * u24(d[p+3:p+6]), // ANMF stores 2-pixel units
 				w: 1 + u24(d[p+6:p+9]), h: 1 + u24(d[p+9:p+12]),
 				duration: time.Duration(u24(d[p+12:p+15])) * time.Millisecond, flags: d[p+15],
 			}
+
 			fr.data = bytes.Clone(d[p+16 : p+n])
 			out = append(out, fr)
 		}
+
 		p += n
 		if n&1 != 0 && p < len(d) {
 			p++
@@ -144,13 +157,17 @@ func webpHasAlphaChunk(d []byte) bool {
 	for p <= len(d)-8 {
 		id := string(d[p : p+4])
 		n := int(binary.LittleEndian.Uint32(d[p+4 : p+8]))
+
 		p += 8
+
 		if n < 0 || n > len(d)-p {
 			return false
 		}
+
 		if id == "ALPH" {
 			return true
 		}
+
 		p += n
 		if n&1 != 0 && p < len(d) {
 			p++
@@ -162,10 +179,14 @@ func webpHasAlphaChunk(d []byte) bool {
 
 func appendWebPChunk(body []byte, id string, payload []byte) []byte {
 	body = append(body, id...)
+
 	var sz [4]byte
+
 	binary.LittleEndian.PutUint32(sz[:], uint32(len(payload)))
+
 	body = append(body, sz[:]...)
 	body = append(body, payload...)
+
 	if len(payload)&1 != 0 {
 		body = append(body, 0)
 	}
@@ -177,18 +198,27 @@ func appendWebPChunk(body []byte, id string, payload []byte) []byte {
 // x/image decoder can read it as a still (the only pure-Go VP8 path).
 func webpFrameStill(fr webpFrame) []byte {
 	body := []byte("WEBP")
+
 	if webpHasAlphaChunk(fr.data) {
 		vp8x := make([]byte, 10)
+
 		vp8x[0] = 0x10 // alpha
 		put24(vp8x[4:7], fr.w-1)
 		put24(vp8x[7:10], fr.h-1)
+
 		body = appendWebPChunk(body, "VP8X", vp8x)
 	}
+
 	body = append(body, fr.data...)
+
 	out := make([]byte, 0, 8+len(body))
+
 	out = append(out, "RIFF"...)
+
 	var sz [4]byte
+
 	binary.LittleEndian.PutUint32(sz[:], uint32(len(body)))
+
 	out = append(out, sz[:]...)
 	out = append(out, body...)
 
@@ -200,6 +230,7 @@ func decodeWebP(data []byte, _ imbuf.ImagePlan) (*imbuf.ImBuf, error) {
 	if !ok {
 		return nil, imbuf.ErrDecode
 	}
+
 	if !animated {
 		img, err := webp.Decode(bytes.NewReader(data))
 		if err != nil {
@@ -208,36 +239,46 @@ func decodeWebP(data []byte, _ imbuf.ImagePlan) (*imbuf.ImBuf, error) {
 
 		return imbuf.FromImage(img), nil
 	}
+
 	frames := webpFrames(data)
 	if len(frames) == 0 {
 		return nil, imbuf.ErrDecode
 	}
 
 	var pixels int64
+
 	for _, fr := range frames {
 		pixels += int64(fr.w) * int64(fr.h)
 	}
+
 	if !codec.BudgetOK(len(frames), pixels, w, h) {
 		return nil, imbuf.ErrDecodeBudget
 	}
+
 	ib, canvas := codec.NewAnimation(w, h, len(frames), loops)
 	if ib == nil {
 		return nil, imbuf.ErrDecode
 	}
+
 	prevDispose := false
+
 	var prev webpFrame
 
 	for i, fr := range frames {
 		if i > 0 && prevDispose {
 			codec.ClearRect(canvas, w, prev.x, prev.y, prev.w, prev.h)
 		}
+
 		if !fr.draw(canvas, w, h) {
 			return nil, imbuf.ErrDecode
 		}
+
 		copy(ib.Pixels(i), canvas)
+
 		if ib.Delays != nil {
 			ib.Delays[i] = codec.Delay(fr.duration)
 		}
+
 		prevDispose = fr.flags&0x01 != 0 // bit0: dispose to background
 		prev = fr
 	}
@@ -250,13 +291,16 @@ func (fr webpFrame) draw(canvas []uint32, w, h int) bool {
 	if err != nil {
 		return false
 	}
+
 	fimg := imbuf.FromImage(img)
 	if fimg == nil {
 		return false
 	}
+
 	if fr.w <= 0 || fr.h <= 0 || fr.x < 0 || fr.y < 0 {
 		return false
 	}
+
 	if fr.x+fr.w > w || fr.y+fr.h > h || fimg.X < fr.w || fimg.Y < fr.h {
 		return false // the frame must fit its canvas and its bitmap
 	}
@@ -273,6 +317,7 @@ func (fr webpFrame) draw(canvas []uint32, w, h int) bool {
 			if cx < 0 || cx >= w {
 				continue
 			}
+
 			src := fimg.Rect[yy*fimg.X+xx]
 			if blend {
 				canvas[cy*w+cx] = codec.Over(canvas[cy*w+cx], src)

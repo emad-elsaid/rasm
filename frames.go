@@ -24,32 +24,42 @@ func (n *Base) RequestFrame(delay time.Duration) {
 	if c == nil {
 		return
 	}
+
 	ctx := n.Ctx()
+
 	if delay <= 0 {
 		c.wantFrame = true
+
 		if ctx != nil {
 			ctx.Request()
 		}
 
 		return
 	}
+
 	now := ctx.Now()
 	at := now + min(delay, math.MaxInt64-now)
+
 	if c.wakeAt == 0 || at < c.wakeAt {
 		c.wakeAt = at
 	}
+
 	if ctx != nil {
 		ctx.armTimer()
 	}
 }
 
 func (ctx *Context) frameNodes() []*Base {
-	var nodes []*Base
-	var walk func(*Base)
+	var (
+		nodes []*Base
+		walk  func(*Base)
+	)
+
 	walk = func(n *Base) {
 		if n == nil {
 			return
 		}
+
 		if n.frame != nil {
 			nodes = append(nodes, n)
 		}
@@ -116,16 +126,20 @@ func (ctx *Context) updateFrames() {
 		if c == nil {
 			continue // freed by an earlier Frame callback
 		}
+
 		if !frameLive(n, ctx) {
 			continue
 		}
+
 		if c.wakeAt > 0 && c.wakeAt <= now {
 			c.wakeAt = 0
 			c.wantFrame = true
 		}
+
 		if !c.wantFrame && c.lastW == n.W && c.lastH == n.H {
 			continue
 		}
+
 		c.wantFrame = false
 		c.lastW, c.lastH = n.W, n.H
 		n.Widget.(Framer).Frame()

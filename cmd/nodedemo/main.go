@@ -24,9 +24,11 @@ import (
 
 func colorBytes(c [4]float32) [4]uint8 {
 	var o [4]uint8
+
 	for i := range 3 {
 		o[i] = uint8(c[i]*255 + 0.5)
 	}
+
 	o[3] = 255
 
 	return o
@@ -36,11 +38,14 @@ func hexColor(s string) [4]float32 {
 	if len(s) > 0 && s[0] == '#' {
 		s = s[1:]
 	}
+
 	var c [4]float32
+
 	c[3] = 1
 
 	for i := range 3 {
 		var v int
+
 		_, _ = fmt.Sscanf(s[i*2:i*2+2], "%02x", &v)
 		c[i] = float32(v) / 255
 	}
@@ -50,8 +55,10 @@ func hexColor(s string) [4]float32 {
 
 func graphNode(title string, color string, x, y float32, items []string) *graphnode.GraphNode {
 	n := graphnode.New("", graphnode.Opt{})
+
 	n.Label = title
 	n.Color = hexColor(color)
+
 	n.Items = append([]string(nil), items...)
 	n.SetPos(float64(x), float64(y))
 	n.SetWidth(150)
@@ -76,11 +83,14 @@ func edgeHas(r *gpu.Raster, x, y, h float32, test func(uint32) bool) bool {
 func main() {
 	timeout := flag.Duration("timeout", 4*time.Second, "run time (0: until closed)")
 	dump := flag.String("dump", "", "write the rendered raster to this PNG")
+
 	flag.Parse()
 
 	const winW, winH = 900, 620
+
 	editor := nodeeditor.New(nodeeditor.Opt{})
 	ctx := rasm.NewContext(editor)
+
 	rasm.SetAnimations(false)
 
 	value, math, rgb := buildGraph(editor)
@@ -88,15 +98,18 @@ func main() {
 	if !host.Supported() {
 		log.Fatal("no X11 display (set DISPLAY)")
 	}
+
 	win, err := host.NewWindow("Rasm node editor", ctx, winW, winH)
 	if err != nil {
 		log.Fatal("cannot open an X11 window")
 	}
 	defer win.Free()
+
 	win.SetCallbacks(rasm.WindowCallbacks{
 		OnClose: func(any, rasm.HostWindow) bool { return true },
 	})
 	win.Show()
+
 	if err := win.RenderNow(); err != nil {
 		log.Print(err)
 	}
@@ -106,6 +119,7 @@ func main() {
 		win.Handle(), W, H, rasm.Scale(), rasm.Unit())
 
 	r := win.Raster()
+
 	checkGraph(editor)
 	checkNodes(editor, value, math, rgb, r)
 	checkLink(editor, value, math, r)
@@ -115,24 +129,32 @@ func main() {
 		demoutil.DumpPNG(win, *dump)
 	}
 
-	// a wheel zoom over the canvas exercises the live input path.
-	before := editor.Zoom()
-	ctx.Wheel(W/2, H/2, 1, 0)
-	if err := win.RenderNow(); err != nil {
-		log.Print(err)
-	}
-	after := editor.Zoom()
-	demoutil.Check("wheel zooms the live canvas", after > before)
-	editor.SetZoom(before) // back to the captured view
-	if err := win.RenderNow(); err != nil {
-		log.Print(err)
-	}
+	checkZoom(win, ctx, editor, W, H)
 
 	if err := win.RunFor(*timeout); err != nil {
 		log.Print(err)
 	}
+
 	fmt.Printf("live frames=%d links=%d zoom=%.3f\n",
 		win.Frames(), len(nodeeditor.NodeLinks(editor)), editor.Zoom())
+}
+
+func checkZoom(win rasm.HostWindow, ctx *rasm.Context, editor *nodeeditor.NodeEditor, width, height int) {
+	before := editor.Zoom()
+
+	ctx.Wheel(width/2, height/2, 1, 0)
+
+	if err := win.RenderNow(); err != nil {
+		log.Print(err)
+	}
+
+	after := editor.Zoom()
+	demoutil.Check("wheel zooms the live canvas", after > before)
+	editor.SetZoom(before) // back to the captured view
+
+	if err := win.RenderNow(); err != nil {
+		log.Print(err)
+	}
 }
 
 func buildGraph(editor *nodeeditor.NodeEditor) (*graphnode.GraphNode, *graphnode.GraphNode, *graphnode.GraphNode) {
@@ -140,6 +162,7 @@ func buildGraph(editor *nodeeditor.NodeEditor) (*graphnode.GraphNode, *graphnode
 		"o||float",
 	})
 	value.Add(number.New("", 0, number.Opt{Precision: new(3)}))
+
 	math := graphNode("Add", "#246283", 230, 20, []string{
 		"o|Value|float",
 		"i|Value|float|0.500",
@@ -149,10 +172,12 @@ func buildGraph(editor *nodeeditor.NodeEditor) (*graphnode.GraphNode, *graphnode
 		OnChange: math.SetLabel,
 	})
 	math.Add(column.New(column.Opt{}, op, checkbox.New("Clamp", true, checkbox.Opt{})))
+
 	rgb := graphNode("Color", "#83314a", 40, 200, []string{
 		"o||color",
 	})
 	rgb.Add(swatch.New("", rasm.Color{.735, .735, .735, 1}, swatch.Opt{}))
+
 	shader := graphNode("Principled", "#2b652b", 470, 160, []string{
 		"o|BSDF|shader",
 		"i|Base Color|color|",
@@ -163,6 +188,7 @@ func buildGraph(editor *nodeeditor.NodeEditor) (*graphnode.GraphNode, *graphnode
 	for _, n := range []*graphnode.GraphNode{value, math, rgb, shader} {
 		editor.Add(n)
 	}
+
 	nodeeditor.SetNodeEditorLinks(editor, []nodeeditor.NodeLink{
 		{From: value, Out: 0, To: math, In: 0},
 		{From: math, Out: 0, To: shader, In: 1},
@@ -192,10 +218,12 @@ func checkGraph(editor *nodeeditor.NodeEditor) {
 		if n.IsSelected() {
 			selected++
 		}
+
 		if n.Active() {
 			active++
 		}
 	}
+
 	demoutil.Check("one selected and one active", selected == 2 && active == 1)
 }
 
@@ -207,14 +235,18 @@ func checkNodes(editor *nodeeditor.NodeEditor, value, math, rgb *graphnode.Graph
 	for _, n := range nodeeditor.Nodes(editor) {
 		if n == nil {
 			headers = false
+
 			break
 		}
+
 		hx, hy, hw, _ := graphnode.ScreenRect(editor, n)
 		got := demoutil.Px(r, int(hx+hw-10), int(hy+8))
+
 		if !demoutil.Near(got, colorBytes(n.Color), 3) {
 			headers = false
 		}
 	}
+
 	demoutil.Check("node headers use their class colors", headers)
 
 	// Sample the margin beside the Value field.
@@ -246,8 +278,10 @@ func checkNodes(editor *nodeeditor.NodeEditor, value, math, rgb *graphnode.Graph
 func checkLink(editor *nodeeditor.NodeEditor, value, math *graphnode.GraphNode, r *gpu.Raster) {
 	lx0, ly0, ok := graphnode.SocketPos(editor, value, false, 0)
 	demoutil.Check("value output socket exists", ok)
+
 	lx1, ly1, ok := graphnode.SocketPos(editor, math, true, 0)
 	demoutil.Check("math input socket exists", ok)
+
 	linkX, linkY := int((lx0+lx1)/2), int((ly0+ly1)/2)
 
 	linkOK := false
@@ -255,12 +289,15 @@ func checkLink(editor *nodeeditor.NodeEditor, value, math *graphnode.GraphNode, 
 		for x := linkX - 3; x <= linkX+3; x++ {
 			p := demoutil.Px(r, x, y)
 			rr, gg, bb := int((p>>16)&255), int((p>>8)&255), int(p&255)
+
 			if rr > 175 && rr < 235 && rasm.AbsInt(rr-gg) <= 4 && rasm.AbsInt(rr-bb) <= 4 {
 				linkOK = true
+
 				break
 			}
 		}
 	}
+
 	demoutil.Check("link draws its brightened float color", linkOK)
 	fmt.Printf("  link midpoint=%d,%d pixel=%06x\n", linkX, linkY, demoutil.Px(r, linkX, linkY))
 }
@@ -277,6 +314,7 @@ func checkCanvas(editor *nodeeditor.NodeEditor, value *graphnode.GraphNode, r *g
 			}
 		}
 	}
+
 	demoutil.Check("editor background and grid draw", bgOK >= 9)
 
 	vx, vy, vw, _ := graphnode.ScreenRect(editor, value)
@@ -293,5 +331,6 @@ func checkCanvas(editor *nodeeditor.NodeEditor, value *graphnode.GraphNode, r *g
 			}
 		}
 	}
+
 	demoutil.Check("node title draws in the header", ink > 20)
 }

@@ -12,6 +12,7 @@ func attachOutcome(explicit bool, attachErr error) (fallback, fatal error) {
 	if attachErr == nil {
 		return nil, nil
 	}
+
 	if explicit {
 		return nil, attachErr
 	}

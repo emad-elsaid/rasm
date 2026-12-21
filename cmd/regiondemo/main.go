@@ -39,8 +39,10 @@ type scene struct {
 
 func panel(name, category string, pinned bool) *panelw.Panel {
 	p := panelw.New("", panelw.Opt{})
+
 	p.Text = name
 	p.Category = category
+
 	if pinned {
 		p.Pinned = true
 	}
@@ -50,14 +52,21 @@ func panel(name, category string, pinned bool) *panelw.Panel {
 
 func buildScene() *scene {
 	s := &scene{}
+
 	s.root = column.New(column.Opt{})
 
 	s.header = areaheader.New(areaheader.Opt{})
+
 	view := button.New("View", button.Opt{})
+
 	view.Weight = 0
+
 	sep := separator.New(separator.Opt{})
+
 	sep.Weight = 1 // a header spacer shares the spare width
+
 	opts := button.New("Options", button.Opt{})
+
 	opts.Weight = 0
 
 	s.header.Add(view)
@@ -66,6 +75,7 @@ func buildScene() *scene {
 	s.root.Add(s.header)
 
 	body := row.New(row.Opt{})
+
 	body.Fill = 1 // take the height the header leaves
 	s.root.Add(body)
 
@@ -81,6 +91,7 @@ func (s *scene) addSidebar(body *row.Row) {
 	s.sidebar = sidebarw.New(sidebarw.Opt{})
 	s.sidebar.Weight = 0
 	s.sidebar.SetGeometry(rasm.Geom{Reqw: 210})
+
 	s.sidebar.Current = 0
 
 	item := panel("Transform", "Item", false)
@@ -91,6 +102,7 @@ func (s *scene) addSidebar(body *row.Row) {
 	tool := panel("Snap", "Tool", false)
 	tool.Body.Add(label.New("Increment", label.Opt{}))
 	tool.Body.Add(label.New("Absolute Grid", label.Opt{}))
+
 	pinned := panel("Pinned", "View", true)
 	pinned.Body.Add(label.New("Always visible", label.Opt{}))
 
@@ -111,14 +123,19 @@ func (s *scene) addFrame(body *row.Row) {
 
 	for i, name := range []string{"Object", "Mesh", "Curve"} {
 		r := radio.New()
+
 		r.Label = name
 		r.Weight = 0
+
 		if i == 0 {
 			r.Value = 1
 		}
+
 		radioRow.Add(r)
+
 		s.radios = append(s.radios, r)
 	}
+
 	radioRow.SetGeometry(rasm.Geom{Manager: rasm.GeomPack, Anchor: rasm.AnchorW, Pady: [2]int{0, 4}})
 	s.frame.Add(radioRow)
 
@@ -132,6 +149,7 @@ func (s *scene) addFrame(body *row.Row) {
 func (s *scene) addShapes() {
 	blue := [4]float32{0.28, 0.45, 0.70, 1}
 	text := [4]float32{0.94, 0.94, 0.97, 1}
+
 	s.canvas.SetItem(&canvasw.Item{
 		ID: 1, Type: canvasw.ItemRoundrect, Coords: []float32{20, 20, 500, 115},
 		Radius: 8, Fill: blue,
@@ -170,12 +188,14 @@ func (s *scene) addImage() {
 	for y := range ih {
 		for x := range iw {
 			i := (y*iw + x) * 4
+
 			rgba[i] = byte(x * 255 / (iw - 1))
 			rgba[i+1] = byte(y * 255 / (ih - 1))
 			rgba[i+2] = 96
 			rgba[i+3] = 255
 		}
 	}
+
 	s.canvas.SetItem(&canvasw.Item{
 		ID: 7, Type: canvasw.ItemImage, Coords: []float32{40, 255, 200, 335},
 		RGBA: rgba, IW: iw, IH: ih,
@@ -192,12 +212,14 @@ const W, H = 760, 520
 func main() {
 	timeout := flag.Duration("timeout", 6*time.Second, "run time (0: until closed)")
 	dump := flag.String("dump", "", "write the rendered raster to this PNG")
+
 	flag.Parse()
 	os.Exit(run(*timeout, *dump))
 }
 
 func run(timeout time.Duration, dump string) int {
 	rasm.SetAnimations(false)
+
 	s := buildScene()
 	ctx := rasm.NewContext(s.root)
 
@@ -206,6 +228,7 @@ func run(timeout time.Duration, dump string) int {
 
 		return 1
 	}
+
 	win, err := host.NewWindow("Rasm regions demo", ctx, W, H)
 	if err != nil {
 		log.Print("cannot open an X11 window")
@@ -213,7 +236,9 @@ func run(timeout time.Duration, dump string) int {
 		return 1
 	}
 	defer win.Free()
+
 	win.Show()
+
 	if err := win.RenderNow(); err != nil {
 		log.Print(err)
 	}
@@ -225,14 +250,18 @@ func run(timeout time.Duration, dump string) int {
 
 			return 1
 		}
+
 		fmt.Println("wrote", dump)
 	}
+
 	if !ok {
 		return 2
 	}
+
 	if timeout > 0 {
 		// keep the window up so `import` can capture it too
 		fmt.Println("window open: capture with 'import -window', timeout", timeout)
+
 		if err := win.RunFor(timeout); err != nil {
 			log.Print(err)
 		}
@@ -264,6 +293,7 @@ func (s *scene) checkPixels(win rasm.HostWindow) bool {
 		},
 	}
 	ok := true
+
 	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), W, H, win.Frames())
 	fmt.Printf("sidebar=%d,%d,%d,%d frame=%d,%d,%d,%d canvas=%d,%d,%d,%d\n",
 		s.sidebar.X, s.sidebar.Y, s.sidebar.W, s.sidebar.H,
@@ -273,6 +303,7 @@ func (s *scene) checkPixels(win rasm.HostWindow) bool {
 	for _, c := range checks {
 		px := demoutil.Px(r, c.x, c.y)
 		pass := demoutil.Near(px, c.want, c.tol)
+
 		ok = ok && pass
 		fmt.Printf("check %-18s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",
 			c.name, c.x, c.y, px&0xFFFFFF, c.want[0], c.want[1], c.want[2], pass)

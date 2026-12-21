@@ -43,7 +43,9 @@ func TestRenderer_Icon(t *testing.T) {
 		render := func(border uint8) []uint32 {
 			frame := gpu.NewRaster(24, 24)
 			rd.BeginFrame(frame, 24, 24)
+
 			palette := *rd.Theme
+
 			palette.IconBorder = border
 			rd.Theme = &palette
 			rd.Fill(0, 0, 24, 24, [4]uint8{153, 153, 153, 255})
@@ -59,7 +61,9 @@ func TestRenderer_Icon(t *testing.T) {
 	})
 
 	r := drawRig(24, 24)
+
 	testRD.Icon(icons.Checkmark, 12, 12, nil, 1, 0)
+
 	painted := 0
 
 	for _, p := range r.Pixels() {
@@ -67,6 +71,7 @@ func TestRenderer_Icon(t *testing.T) {
 			painted++
 		}
 	}
+
 	require.Greater(t, painted, 0, "the checkmark paints coverage")
 
 	ib := IconImage(icons.Checkmark, 16, [4]float32{1, 1, 1, 1})
@@ -74,10 +79,12 @@ func TestRenderer_Icon(t *testing.T) {
 	require.Equal(t, 12, ib.W)
 	require.Equal(t, 9, ib.H)
 	require.Len(t, ib.PX, 12*9)
+
 	ib20 := IconImage(icons.CheckboxHlt, 20, [4]float32{1, 1, 1, 1})
 	require.NotNil(t, ib20)
 	require.Equal(t, 15, ib20.W)
 	require.Equal(t, 15, ib20.H)
+
 	// A 1600×1600 icon scaled to 55 pixels stays exactly 55 pixels wide in float32.
 	ib55 := IconImage(icons.SceneData, 55, [4]float32{1, 1, 1, 1})
 	require.NotNil(t, ib55)
@@ -88,6 +95,7 @@ func TestRenderer_Icon(t *testing.T) {
 	// MINUS has only a vector definition.
 	viewID := icons.Minus
 	testRD.Icon(viewID, 12, 12, nil, 1, 16)
+
 	painted = 0
 
 	for _, p := range r2.Pixels() {
@@ -95,6 +103,7 @@ func TestRenderer_Icon(t *testing.T) {
 			painted++
 		}
 	}
+
 	require.Greater(t, painted, 0, "the vector icon path paints")
 }
 
@@ -104,18 +113,21 @@ func TestRenderer_TextIcon(t *testing.T) {
 	require.InDelta(t, float64(TextIconCX(rect, "")), float64(rect.Xmin)+60, 1e-6)
 	require.Less(t, TextIconCX(rect, "label"), TextIconCX(rect, ""))
 	testRD.TextIcon(rect, "label", icons.Checkmark, [4]uint8{255, 255, 255, 255}, AlignCenter, true)
+
 	var icon, label int
 
 	for i, p := range r.Pixels() {
 		if p&0x00FFFFFF == 0 {
 			continue
 		}
+
 		if i%120 < 20 {
 			icon++
 		} else {
 			label++
 		}
 	}
+
 	require.Positive(t, icon, "centered labels keep their icon at the left edge")
 	require.Positive(t, label)
 }
@@ -146,13 +158,18 @@ func painted(r *gpu.Raster) int {
 
 func TestRenderer_TextUnderline(t *testing.T) {
 	defer testRD.TextUnderline(-1)
+
 	col := [4]uint8{255, 255, 255, 255}
 	r := drawRig(80, 24)
+
 	testRD.TextIn(Rect{0, 0, 80, 24}, "File", col, AlignLeft, false)
+
 	plain := painted(r)
 
 	testRD.TextUnderline(0)
+
 	ru := drawRig(80, 24)
+
 	testRD.TextIn(Rect{0, 0, 80, 24}, "File", col, AlignLeft, false)
 	require.Greater(t, painted(ru), plain, "the menu key underline paints")
 }

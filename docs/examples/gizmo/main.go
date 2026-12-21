@@ -19,6 +19,7 @@ func main() {
 
 		return
 	}
+
 	// #region gizmo
 	g := gizmo.New(gizmo.Transform{}, gizmo.Opt{
 		Mode: gizmo.Bounds, Size: [3]float64{152, 96}, Snap: 8,

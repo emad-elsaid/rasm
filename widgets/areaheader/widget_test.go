@@ -19,15 +19,21 @@ func regionSetup() {
 
 func TestScaledHeaderHeight(t *testing.T) {
 	regionSetup()
+
 	testRD := rasm.NewRenderer()
 	h := New(Opt{})
 	b1 := button.New("", button.Opt{})
+
 	b1.Text = "View"
+
 	b2 := button.New("", button.Opt{})
+
 	b2.Text = "Options"
 
 	sp := separator.New(separator.Opt{}).BaseWidget()
+
 	sp.Weight = 1
+
 	h.Add(b1)
 	h.Add(sp)
 	h.Add(b2)
@@ -44,6 +50,7 @@ func TestScaledHeaderHeight(t *testing.T) {
 
 	h.X, h.Y, h.W, h.H = 10, 5, 400, hh
 	h.Arrange(testRD)
+
 	ofs := rasm.IRound(8 * testRD.Scale())
 	y := h.Y + (h.H-testRD.Unit())/2
 

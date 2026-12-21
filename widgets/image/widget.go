@@ -37,6 +37,7 @@ func (n *Image) HeldFrame() *int {
 	if n == nil || n.ImageFrame == 0 {
 		return nil
 	}
+
 	f := n.ImageFrame - 1
 
 	return &f
@@ -47,10 +48,12 @@ func (n *Image) SetHeldFrame(frame *int) {
 	if n == nil {
 		return
 	}
+
 	index := 0
 	if frame != nil && *frame >= 0 {
 		index = *frame + 1
 	}
+
 	n.SetImageFrame(index)
 }
 

@@ -22,6 +22,7 @@ func (w *Window) wmMessage(typ string, l0, l1, l2, l3, l4 int64) {
 	if err != nil {
 		return
 	}
+
 	ev := xproto.ClientMessageEvent{
 		Format: 32,
 		Window: w.xid,
@@ -44,35 +45,44 @@ func (w *Window) netWmState(add bool, prop1, prop2 string) {
 
 		return
 	}
+
 	mode := int64(0) // _NET_WM_STATE_REMOVE
 	if add {
 		mode = 1 // _NET_WM_STATE_ADD
 	}
+
 	first, _ := internAtom(w.conn, prop1)
 	second := int64(0)
+
 	if prop2 != "" {
 		if atom, err := internAtom(w.conn, prop2); err == nil {
 			second = int64(atom)
 		}
 	}
+
 	w.wmMessage("_NET_WM_STATE", mode, int64(first), second, 0, 0)
 }
 
 func (w *Window) appendState(prop1, prop2 string) {
 	atoms := make([]byte, 4)
+
 	first, err := internAtom(w.conn, prop1)
 	if err != nil {
 		return
 	}
+
 	binary.LittleEndian.PutUint32(atoms[0:], uint32(first))
+
 	if prop2 != "" {
 		second, err := internAtom(w.conn, prop2)
 		if err != nil {
 			return
 		}
+
 		atoms = append(atoms, 0, 0, 0, 0)
 		binary.LittleEndian.PutUint32(atoms[4:], uint32(second))
 	}
+
 	xproto.ChangeProperty(w.conn, xproto.PropModeAppend, w.xid, w.atoms.netWmState,
 		xproto.AtomAtom, 32, uint32(len(atoms)/4), atoms)
 }
@@ -82,6 +92,7 @@ func (w *Window) motifFrame(show bool) {
 	if w.xid == 0 {
 		return
 	}
+
 	data := motifHintBytes(show)
 	xproto.ChangeProperty(w.conn, xproto.PropModeReplace, w.xid, w.atoms.motifHints,
 		w.atoms.motifHints, 32, 4, data)
@@ -93,6 +104,7 @@ func motifHintBytes(show bool) []byte {
 	if show {
 		decorations = 1
 	}
+
 	data := make([]byte, 16)
 	binary.LittleEndian.PutUint32(data[0:], 1<<1) // MWM_HINTS_DECORATIONS
 	binary.LittleEndian.PutUint32(data[8:], uint32(decorations))
@@ -106,6 +118,7 @@ func wmState(a float64) int {
 	if state < 0 {
 		return 0
 	}
+
 	if state > 3 {
 		return 3
 	}
@@ -118,6 +131,7 @@ func opacityValue(a float64) (uint32, bool) {
 	if a < 0 {
 		a = 0
 	}
+
 	if a >= 1 {
 		return 0, false
 	}
@@ -130,6 +144,7 @@ func sizeHints(conn *xgb.Conn, xid xproto.Window) []int32 {
 	hints := make([]int32, 18)
 	reply, err := xproto.GetProperty(conn, false, xid, xproto.AtomWmNormalHints,
 		xproto.AtomWmSizeHints, 0, 18).Reply()
+
 	if err != nil || reply == nil || reply.Format != 32 {
 		return hints
 	}
@@ -146,29 +161,38 @@ func applySizeHints(key string, a, b float64, scale float32, curW, curH int, hin
 	switch key {
 	case "minsize":
 		hints[0] |= sizeHintPMinSize
+
 		hints[5] = int32(int(a * float64(scale)))
 		hints[6] = int32(int(b * float64(scale)))
 	case "maxsize":
 		hints[0] |= sizeHintPMaxSize
+
 		hints[7] = int32(int(a * float64(scale)))
 		hints[8] = int32(int(b * float64(scale)))
 	case "resizable":
 		if a != 0 && b != 0 {
 			return
 		}
+
 		hints[0] |= sizeHintPMinSize | sizeHintPMaxSize
+
 		minW, minH := int32(1), int32(1)
+
 		if a == 0 {
 			minW = int32(curW)
 		}
+
 		if b == 0 {
 			minH = int32(curH)
 		}
+
 		hints[5], hints[7] = minW, minW
 		hints[6], hints[8] = minH, minH
+
 		if a != 0 {
 			hints[7] = 1 << 15
 		}
+
 		if b != 0 {
 			hints[8] = 1 << 15
 		}
@@ -180,9 +204,12 @@ func (w *Window) WM(key string, a, b float64) {
 	if w == nil {
 		return
 	}
+
 	w.mu.Lock()
+
 	xid := w.xid
 	w.mu.Unlock()
+
 	if xid == 0 {
 		return
 	}
@@ -193,7 +220,9 @@ func (w *Window) WM(key string, a, b float64) {
 			[]uint32{uint32(int32(a)), uint32(int32(b))})
 	case "override":
 		frameless := a != 0 // no frame (not override_redirect: that gets no keys)
+
 		w.mu.Lock()
+
 		w.frameless = frameless
 		w.mu.Unlock()
 		w.motifFrame(!frameless)
@@ -203,7 +232,9 @@ func (w *Window) WM(key string, a, b float64) {
 		}
 	case "topmost":
 		above := a != 0
+
 		w.mu.Lock()
+
 		w.above = above
 		w.mu.Unlock()
 		w.netWmState(above, "_NET_WM_STATE_ABOVE", "")
@@ -223,6 +254,7 @@ func (w *Window) WM(key string, a, b float64) {
 	case "state":
 		w.setState(xid, a)
 	}
+
 	w.sync()
 }
 
@@ -231,6 +263,7 @@ func (w *Window) stackWindow(xid xproto.Window, lift bool) {
 	if lift {
 		mode = xproto.StackModeAbove
 	}
+
 	xproto.ConfigureWindow(w.conn, xid, xproto.ConfigWindowStackMode, []uint32{mode})
 }
 
@@ -249,8 +282,10 @@ func (w *Window) setState(xid xproto.Window, a float64) {
 	switch state := wmState(a); state {
 	case 1: // XIconifyWindow
 		w.wmMessage("WM_CHANGE_STATE", 3, 0, 0, 0, 0) // IconicState
+
 	case 2: // XWithdrawWindow: unmap, then tell the root
 		xproto.UnmapWindow(w.conn, xid)
+
 		ev := xproto.UnmapNotifyEvent{Event: w.screen.Root, Window: xid}
 		xproto.SendEvent(w.conn, false, w.screen.Root,
 			xproto.EventMaskSubstructureRedirect|xproto.EventMaskSubstructureNotify,
@@ -264,6 +299,7 @@ func (w *Window) setState(xid xproto.Window, a float64) {
 func (w *Window) setSizeHints(xid xproto.Window, key string, a, b float64) {
 	hints := sizeHints(w.conn, xid)
 	w.mu.Lock()
+
 	curW, curH := w.w, w.h
 	w.mu.Unlock()
 	applySizeHints(key, a, b, w.scale, curW, curH, hints)
@@ -272,6 +308,7 @@ func (w *Window) setSizeHints(xid xproto.Window, key string, a, b float64) {
 	for i, v := range hints {
 		binary.LittleEndian.PutUint32(data[i*4:], uint32(v))
 	}
+
 	xproto.ChangeProperty(w.conn, xproto.PropModeReplace, xid, xproto.AtomWmNormalHints,
 		xproto.AtomWmSizeHints, 32, 18, data)
 }
@@ -282,15 +319,20 @@ func (w *Window) setTransparent(xid xproto.Window, want bool) bool {
 		if attrs, err := xproto.GetWindowAttributes(w.conn, xid).Reply(); err == nil && attrs != nil {
 			wasViewable = attrs.MapState == xproto.MapStateViewable
 		}
+
 		w.destroyXID()
+
 		if !w.createXID(want) {
 			return false // no window: closed
 		}
+
 		if wasViewable {
 			xproto.MapWindow(w.conn, w.xid)
 			w.sync()
 		}
+
 		w.mu.Lock()
+
 		w.full = true
 		w.renderPending = true
 		w.mu.Unlock()
@@ -305,11 +347,15 @@ func (w *Window) beginMove(xid xproto.Window) bool {
 	if err != nil || reply == nil {
 		return false
 	}
+
 	xproto.UngrabPointer(w.conn, xproto.TimeCurrentTime) // the manager takes the press's grab
+
 	if w.ctx != nil {
 		rasm.CancelPress(w.ctx, 0) // and its release clicks nothing
 	}
+
 	w.mu.Lock()
+
 	w.moving = true
 	w.mu.Unlock()
 	w.wmMessage("_NET_WM_MOVERESIZE", int64(reply.RootX), int64(reply.RootY),
@@ -323,28 +369,36 @@ var hostDisplayOnce sync.Once
 
 func ensureHostDisplay() {
 	hostMu.Lock()
+
 	need := hostScreenW == 0
 	hostMu.Unlock()
+
 	if !need {
 		return
 	}
+
 	hostDisplayOnce.Do(func() {
 		conn, err := xgb.NewConn()
 		if err != nil {
 			return
 		}
+
 		setup := xproto.Setup(conn)
 		screen := setup.DefaultScreen(conn)
 		scale := float32(1)
+
 		if v := os.Getenv("RASM_UI_SCALE"); v != "" {
 			if f, err := strconv.ParseFloat(v, 32); err == nil && f > 0 {
 				scale = float32(f)
 			}
 		}
+
 		hostMu.Lock()
+
 		if hostScreenW == 0 {
 			hostScreenW, hostScreenH, hostScale = int(screen.WidthInPixels), int(screen.HeightInPixels), scale
 		}
+
 		hostMu.Unlock()
 		conn.Close()
 	})
@@ -361,14 +415,18 @@ func (w *Window) WMGet(key string) (float64, float64, bool) {
 		return float64(w.screen.WidthInPixels), float64(w.screen.HeightInPixels), true
 	case "scale":
 		w.mu.Lock()
+
 		scale := w.scale
 		w.mu.Unlock()
 
 		return float64(scale), float64(scale), true
 	}
+
 	w.mu.Lock()
+
 	xid := w.xid
 	w.mu.Unlock()
+
 	if xid == 0 {
 		return 0, 0, false
 	}
@@ -379,6 +437,7 @@ func (w *Window) WMGet(key string) (float64, float64, bool) {
 		if err != nil || reply == nil {
 			return 0, 0, false
 		}
+
 		if key == "pointer" {
 			return float64(reply.RootX), float64(reply.RootY), true
 		}
@@ -395,17 +454,20 @@ func (w *Window) windowState(xid xproto.Window) float64 {
 	found := 0
 	reply, err := xproto.GetProperty(w.conn, false, xid, w.atoms.netWmState,
 		xproto.AtomAtom, 0, 64).Reply()
+
 	if err == nil && reply != nil && reply.Format == 32 {
 		for i := 0; (i+1)*4 <= len(reply.Value); i++ {
 			atom := xproto.Atom(binary.LittleEndian.Uint32(reply.Value[i*4:]))
 			if atom == w.atoms.stateMaxHorz {
 				found |= 1
 			}
+
 			if atom == w.atoms.stateMaxVert {
 				found |= 2
 			}
 		}
 	}
+
 	if found == 3 {
 		return 3
 	}
@@ -416,6 +478,7 @@ func (w *Window) windowState(xid xproto.Window) float64 {
 func displayInfo(key string) (float64, float64, bool) {
 	ensureHostDisplay()
 	hostMu.Lock()
+
 	sw, sh, scale := hostScreenW, hostScreenH, hostScale
 	hostMu.Unlock()
 

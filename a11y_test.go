@@ -14,9 +14,14 @@ import (
 func TestSetA11yHooks(t *testing.T) {
 	t.Run("A11yHooksConcurrentPublication", func(t *testing.T) {
 		old := a11yHooks.Swap(nil)
+
 		t.Cleanup(func() { a11yHooks.Store(old) })
-		var calls atomic.Int32
-		var incomplete atomic.Bool
+
+		var (
+			calls      atomic.Int32
+			incomplete atomic.Bool
+		)
+
 		hooks := A11yHooks{
 			NodeFree: func(*Base) { calls.Add(1) },
 			CtxFree:  func(*Context) { calls.Add(1) },
@@ -24,10 +29,14 @@ func TestSetA11yHooks(t *testing.T) {
 			Publish:  func(*Context, string) { calls.Add(1) },
 		}
 		start := make(chan struct{})
+
 		var wg sync.WaitGroup
+
 		wg.Add(2)
+
 		go func() {
 			defer wg.Done()
+
 			<-start
 
 			for range 1000 {
@@ -36,6 +45,7 @@ func TestSetA11yHooks(t *testing.T) {
 		}()
 		go func() {
 			defer wg.Done()
+
 			<-start
 
 			for range 1000 {
@@ -48,15 +58,19 @@ func TestSetA11yHooks(t *testing.T) {
 				}
 
 				ctx := NewContext(newTestStack())
+
 				ctx.A11y = func([]A11yNode, uint64) {}
+
 				_, drawErr := ctx.Render(gpu.NewRaster(8, 8), 8, 8, true)
 				require.NoError(t, drawErr)
 				ctx.Free()
 			}
 		}()
+
 		close(start)
 		wg.Wait()
 		require.False(t, incomplete.Load())
+
 		got := a11yHooks.Load()
 		require.NotNil(t, got)
 		require.NotNil(t, got.NodeFree)
@@ -72,6 +86,7 @@ func TestSetA11yHooks(t *testing.T) {
 
 	t.Run("DefaultA11yHooksDoNotReplaceConfiguredHooks", func(t *testing.T) {
 		old := a11yHooks.Swap(nil)
+
 		t.Cleanup(func() { a11yHooks.Store(old) })
 		require.False(t, SetA11yHooks(A11yHooks{}))
 
@@ -89,23 +104,32 @@ func TestSetA11yHooks(t *testing.T) {
 		} {
 			require.False(t, SetA11yHooks(incomplete))
 		}
+
 		require.True(t, SetA11yHooks(first))
+
 		configured := a11yHooks.Load()
+
 		require.False(t, SetA11yHooks(first))
 		require.Same(t, configured, a11yHooks.Load())
 	})
 
 	t.Run("CompetingA11yHookInstallers", func(t *testing.T) {
 		old := a11yHooks.Swap(nil)
+
 		t.Cleanup(func() { a11yHooks.Store(old) })
-		var called [2][4]atomic.Int32
-		var won [2]bool
-		var wg sync.WaitGroup
+
+		var (
+			called [2][4]atomic.Int32
+			won    [2]bool
+			wg     sync.WaitGroup
+		)
+
 		start := make(chan struct{})
 
 		for i := range won {
 			wg.Go(func() {
 				<-start
+
 				won[i] = SetA11yHooks(A11yHooks{
 					NodeFree: func(*Base) { called[i][0].Add(1) },
 					CtxFree:  func(*Context) { called[i][1].Add(1) },
@@ -114,9 +138,11 @@ func TestSetA11yHooks(t *testing.T) {
 				})
 			})
 		}
+
 		close(start)
 		wg.Wait()
 		require.NotEqual(t, won[0], won[1])
+
 		hooks := a11yHooks.Load()
 		require.NotNil(t, hooks)
 		hooks.NodeFree(nil)

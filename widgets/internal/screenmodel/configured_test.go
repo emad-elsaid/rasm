@@ -63,6 +63,7 @@ func TestSplitArea(t *testing.T) {
 		require.Same(t, &r.scr.Base, r.ctx.HitAt(corner.Xmin, corner.Ymin))
 		r.ctx.Press(corner.Xmin, corner.Ymin, 0)
 		require.Equal(t, opJoin, r.scr.op)
+
 		// drag right into the area: past the threshold, the split follows
 		innerX, innerY := 500, 300
 		r.ctx.Motion(innerX, innerY, 0)
@@ -70,6 +71,7 @@ func TestSplitArea(t *testing.T) {
 		r.ctx.Release(innerX, innerY, 0)
 		r.layout()
 		require.Len(t, r.scr.Kids, 3)
+
 		ev := r.take()
 		require.NotNil(t, findEvent(ev, r.scr, rasm.EvArea))
 		require.NotNil(t, findEvent(ev, r.scr, rasm.EvChange))

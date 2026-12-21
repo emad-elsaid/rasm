@@ -33,6 +33,7 @@ func TestSetCallbacks(t *testing.T) {
 		a, b float64
 		data any
 	}
+
 	SetCallbacks(&Callbacks{
 		Data: "ctx",
 		Emit: func(data any, tray *Tray, kind int, ref any, a, b float64) {
@@ -72,11 +73,13 @@ func TestTraySetIcon(t *testing.T) {
 
 func TestTray_Close(t *testing.T) {
 	var next func()
+
 	tray := &Tray{owner: rasm.HostFuncs{AfterFunc: func(_ time.Duration, f func()) rasm.Timer {
 		next = f
 
 		return nil
 	}}}
+
 	SetCallbacks(
 		&Callbacks{Emit: func(any, *Tray, int, any, float64, float64) { t.Error("notification after close") }},
 	)
@@ -84,7 +87,9 @@ func TestTray_Close(t *testing.T) {
 	tray.selectItem(rasm.MenuItem{Enabled: 1, Text: "Quit", Fn: func(any) { tray.Close() }})
 	require.NotNil(t, next)
 	next()
+
 	next = nil
+
 	tray.enqueue(func() { t.Error("scheduled after close") })
 
 	require.Nil(t, next)
@@ -106,6 +111,7 @@ func TestRecentFiles(t *testing.T) {
 	// A duplicate moves to the front instead of appearing twice.
 	remember("/tmp/a")
 	require.Equal(t, []string{"/tmp/a", "/tmp/b"}, RecentFiles())
+
 	count := 0
 
 	for _, p := range RecentFiles() {
@@ -113,17 +119,20 @@ func TestRecentFiles(t *testing.T) {
 			count++
 		}
 	}
+
 	require.Equal(t, 1, count)
 
 	for i := range MaxRecentFiles + 3 {
 		remember(fmt.Sprintf("/tmp/%d", i))
 	}
+
 	got := RecentFiles()
 	require.Len(t, got, MaxRecentFiles)
 	require.Equal(t, fmt.Sprintf("/tmp/%d", MaxRecentFiles+2), got[0])
 	require.NotContains(t, got, "/tmp/0")
 
 	got[0] = "mutated"
+
 	require.Equal(t, fmt.Sprintf("/tmp/%d", MaxRecentFiles+2), RecentFiles()[0], "a copy is returned")
 
 	SetRecentLimit(0)

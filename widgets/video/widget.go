@@ -34,23 +34,29 @@ func New(src io.ReadSeeker, o Opt) *Video {
 	widget := &Video{}
 	rasm.InitBase(widget, &widget.ImageData)
 	o.Apply(widget)
+
 	volume := 1.0
 	if o.Volume != nil {
 		volume = *o.Volume
 	}
+
 	autoplay := true
 	if o.Autoplay != nil {
 		autoplay = *o.Autoplay
 	}
+
 	meta := videoMeta{
 		autoplay: autoplay, loop: o.Loop, muted: o.Muted, volume: volume,
 		audioEffects: o.AudioEffects, poster: o.Poster,
 	}
 	player := OpenReader(src)
+
 	if player != nil {
 		meta.configure(player, o)
 	}
+
 	widget.SetVideo(player, objectfit.Index(o.Fit))
+
 	widget.meta = meta
 
 	return widget
@@ -62,20 +68,24 @@ func (meta *videoMeta) configure(player *Player, o Opt) {
 			if o.OnState != nil {
 				o.OnState(state)
 			}
+
 			if state == Ended && o.OnEnded != nil {
 				o.OnEnded()
 			}
 		}, nil)
 	}
+
 	if meta.autoplay {
 		player.Play()
 	} else {
 		player.Pause()
 	}
+
 	player.SetLoop(meta.loop)
 	player.SetMuted(meta.muted)
 	player.SetVolume(meta.volume)
 	player.SetAudioEffects(meta.audioEffects)
+
 	if meta.poster != "" {
 		player.SetPoster(meta.poster)
 	}
@@ -86,13 +96,17 @@ func (v *Video) SetVideo(player *Player, fit int) {
 	if v == nil {
 		return
 	}
+
 	v.player = weak.Make(player)
+
 	var src *rasm.TimedImage
+
 	if player != nil {
 		src = &player.image
 		src.Prepare = player.prepare
 		src.Advance = player.advance
 	}
+
 	v.SetTimedImage(src, fit)
 }
 
@@ -101,6 +115,7 @@ func (v *Video) Video() *Player {
 	if v == nil {
 		return nil
 	}
+
 	player := v.player.Value()
 	if player == nil || v.TimedImage() != &player.image {
 		return nil

@@ -16,9 +16,12 @@ func TestCodeEditor_SetValueString(t *testing.T) {
 	t.Run("caret inside replacement rune", func(t *testing.T) {
 		w := New("a", Opt{})
 		ctx := rasm.NewContext(w)
+
 		defer ctx.Free()
+
 		_, drawErr := ctx.Render(gpu.NewRaster(240, 100), 240, 100, true)
 		require.NoError(t, drawErr)
+
 		ctx.Focus = &w.Base
 		textarea.SetCaret(&w.Textarea, 1)
 		w.SetValueString("é")
@@ -30,11 +33,16 @@ func TestCodeEditor_SetValueString(t *testing.T) {
 			return []Diagnostic{{Start: 0, End: len(s), Message: s}}
 		}})
 		ctx := rasm.NewContext(w)
+
 		defer ctx.Free()
+
 		_, drawErr := ctx.Render(gpu.NewRaster(240, 100), 240, 100, true)
 		require.NoError(t, drawErr)
+
 		ctx.Focus = &w.Base
+
 		var messages []string
+
 		rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
 			messages = append(messages, w.Diagnostics()[0].Message)
 		}})
@@ -48,15 +56,23 @@ func TestCodeEditor_Key(t *testing.T) {
 	t.Run("pasting the same keyword preserves highlighting", func(t *testing.T) {
 		w := New("func", Opt{})
 		ctx := rasm.NewContext(w)
+
 		defer ctx.Free()
+
 		ctx.FocusNode(w)
+
 		r := gpu.NewRaster(240, 100)
+
 		textarea.SetCaret(&w.Textarea, 4)
+
 		_, drawErr := ctx.Render(r, 240, 100, true)
 		require.NoError(t, drawErr)
+
 		before := slices.Clone(r.Pixels())
+
 		ctx.Key("", "a", rasm.Ctrl)
 		ctx.Key("func", "Paste", 0)
+
 		_, drawErr = ctx.Render(r, 240, 100, true)
 
 		require.NoError(t, drawErr)
@@ -65,6 +81,7 @@ func TestCodeEditor_Key(t *testing.T) {
 	})
 
 	var changes []string
+
 	w := New("", Opt{OnChange: func(s string) { changes = append(changes, s) }, Diagnose: func(s string) []Diagnostic {
 		if s == "pr" {
 			return []Diagnostic{{Start: 0, End: 2, Message: "unknown name"}}
@@ -73,10 +90,13 @@ func TestCodeEditor_Key(t *testing.T) {
 		return nil
 	}, Complete: func(s string, i int) []string { return []string{s[:i] + "int", "println"} }})
 	ctx := rasm.NewContext(w)
+
 	defer ctx.Free()
+
 	r := gpu.NewRaster(300, 120)
 	_, drawErr := ctx.Render(r, 300, 120, true)
 	require.NoError(t, drawErr)
+
 	ctx.Focus = &w.Base
 	w.SetValueString("pr")
 	textarea.SetCaret(&w.Textarea, 2)
@@ -84,6 +104,7 @@ func TestCodeEditor_Key(t *testing.T) {
 
 	ctx.Key("", "space", rasm.Ctrl)
 	ctx.Key("", "Down", 0)
+
 	_, drawErr = ctx.Render(r, 300, 120, true)
 	require.NoError(t, drawErr)
 	ctx.Key("", "Return", 0)
@@ -98,15 +119,20 @@ func TestCodeEditor_Key(t *testing.T) {
 
 func TestCodeEditor_Fold(t *testing.T) {
 	const source = "func f() {\n  work()\n}\nend"
+
 	w := New(source, Opt{})
 	ctx := rasm.NewContext(w)
+
 	defer ctx.Free()
+
 	ctx.Focus = &w.Base
 	require.False(t, w.Fold(0, 99))
 	require.True(t, w.Fold(0, 2))
+
 	_, drawErr := ctx.Render(gpu.NewRaster(300, 120), 300, 120, true)
 	require.NoError(t, drawErr)
 	require.Equal(t, source, w.TextValue())
+
 	visible := w.Textarea.TextValue()
 	require.Equal(t, "func f() {…\nend", visible)
 
@@ -124,7 +150,9 @@ func TestCodeEditor_Draw(t *testing.T) {
 	render := func(o Opt) []uint32 {
 		w := New("func f() {}", o)
 		ctx := rasm.NewContext(w)
+
 		defer ctx.Free()
+
 		r := gpu.NewRaster(240, 100)
 		_, drawErr := ctx.Render(r, 240, 100, true)
 		require.NoError(t, drawErr)
@@ -136,6 +164,7 @@ func TestCodeEditor_Draw(t *testing.T) {
 	marked := render(Opt{Diagnose: func(string) []Diagnostic {
 		return []Diagnostic{{Start: 5, End: 6, Message: "unused"}}
 	}})
+
 	require.NotEqual(t, plain, syntax)
 	require.NotEqual(t, syntax, marked)
 }

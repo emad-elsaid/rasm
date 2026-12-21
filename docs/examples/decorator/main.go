@@ -14,6 +14,7 @@ func main() {
 
 		return
 	}
+
 	// #region decorator
 	node := decorator.New(false, decorator.Opt{})
 	// #endregion decorator

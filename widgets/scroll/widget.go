@@ -23,6 +23,7 @@ func New(child rasm.Widget, o Opt) *Scroll {
 	n := &Scroll{}
 	rasm.InitBase(n, &n.RowCount, &n.VerticalScroll)
 	o.Apply(n)
+
 	if o.Height > 0 {
 		n.SetHeight(float32(o.Height) / float32(rasm.Unit()))
 	} else {
@@ -30,8 +31,10 @@ func New(child rasm.Widget, o Opt) *Scroll {
 		if o.Rows != nil {
 			rows = *o.Rows
 		}
+
 		n.SetRows(int(rows))
 	}
+
 	if child != nil {
 		n.Add(child)
 	}
@@ -53,9 +56,11 @@ func scrollContentH(rd *rasm.Renderer, n *Scroll) int {
 	if n.extent > 0 {
 		return n.extent
 	}
+
 	if len(n.Kids) == 0 {
 		return 0
 	}
+
 	_, h := rasm.Natural(n.Kids[0], rd)
 
 	return h
@@ -88,10 +93,12 @@ func (n *Scroll) Measure(rd *rasm.Renderer) (int, int) {
 	if len(n.Kids) > 0 {
 		cw, ch = rasm.Natural(n.Kids[0], rd)
 	}
+
 	h := n.Rows * rd.Unit()
 	if n.HeightUnits > 0 {
 		h = int(n.HeightUnits * float32(rd.Unit()))
 	}
+
 	lane := 0
 	if ch > h {
 		lane = BarWidth(rd)
@@ -107,23 +114,30 @@ func (n *Scroll) Arrange(rd *rasm.Renderer) {
 
 		return
 	}
+
 	kid := n.Kids[0]
 	if kid.W != n.W {
 		// Measure at full width so wrapping in the scrollbar lane cannot change whether the lane appears.
 		rasm.Arrange(kid, n.X, n.Y-n.Scroll, n.W, max(n.H, scrollContentH(rd, n)), rd)
+
 		kid.NatGen = 0
 	}
+
 	ch := scrollContentH(rd, n)
 	lane := 0
+
 	if ch > n.H {
 		lane = BarWidth(rd)
 	}
+
 	if lane > 0 {
 		// Measure again at the narrower width so the scroll range includes wrapped lines.
 		rasm.Arrange(kid, n.X, n.Y-n.Scroll, n.W-lane, max(n.H, ch), rd)
+
 		kid.NatGen = 0
 		ch = scrollContentH(rd, n)
 	}
+
 	n.Scroll = rasm.ClampI(n.Scroll, 0, max(0, ch-n.H))
 	rasm.Arrange(kid, n.X, n.Y-n.Scroll, n.W-lane, max(n.H, ch), rd)
 }
@@ -147,8 +161,11 @@ func (n *Scroll) Hit(x, y int) *rasm.Base {
 func scrollThumb(rd *rasm.Renderer, n *Scroll) (ty, th float32) {
 	ch := max(1, scrollContentH(rd, n))
 	ms := scrollMax(rd, n)
+
 	th = max(float32(rd.Unit()), float32(n.H)*min(1, float32(n.H)/float32(ch)))
+
 	frac := float32(0)
+
 	if ms != 0 {
 		frac = float32(n.Scroll) / float32(ms)
 	}
@@ -167,10 +184,12 @@ func scrollSet(rd *rasm.Renderer, n *Scroll, v int) {
 func (n *Scroll) Press(e *rasm.InputEvent) int {
 	rd := rasm.RendererOf(n)
 	ty, th := scrollThumb(rd, n)
+
 	if !(float32(e.Y) >= ty && float32(e.Y) < ty+th) { // click the track: jump
 		frac := (float32(e.Y) - float32(n.Y) - th*0.5) / max(1, float32(n.H)-th)
 		scrollSet(rd, n, int(rasm.ClampF(frac, 0, 1)*float32(scrollMax(rd, n))))
 	}
+
 	n.DragStart = float64(n.Scroll)
 
 	return 1
@@ -191,14 +210,18 @@ func (n *Scroll) Wheel(e *rasm.InputEvent) int {
 	if e.Mods&(rasm.Ctrl|rasm.Shift) != 0 {
 		return 0
 	}
+
 	rd := rasm.RendererOf(n)
 	old := n.Scroll
 	px := e.WheelY // exact pixel distance if available, otherwise a step
 	step := e.Delta * rd.Unit() * 2
+
 	if px != 0 {
 		step = rasm.ScrollTake(&n.WheelRem, px)
 	}
+
 	scrollSet(rd, n, n.Scroll-step)
+
 	atEnd := rasm.ScrollAtEnd(n.Scroll, scrollMax(rd, n), px)
 	if atEnd {
 		n.WheelRem = 0 // at the end it scrolls toward: the leftover is not carried
@@ -213,12 +236,15 @@ func (n *Scroll) DrawTree(rd *rasm.Renderer) {
 	if !rd.ClipVisible(r) {
 		return
 	}
+
 	rd.ClipPush(n.X, n.Y, n.W, n.H)
 
 	for _, kid := range n.Kids {
 		rasm.DrawTree(kid, rd)
 	}
+
 	rd.ClipPop()
+
 	if scrollLaneW(rd, n) > 0 {
 		ty, th := scrollThumb(rd, n)
 		bw := BarWidth(rd)

@@ -17,6 +17,7 @@ func main() {
 
 		return
 	}
+
 	// #region screen
 	left := area.New(
 		"Viewport",

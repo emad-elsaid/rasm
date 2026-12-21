@@ -13,7 +13,9 @@ func TestNewSoftwareBackend(t *testing.T) {
 	for i := range pm.PX {
 		pm.PX[i] = 0xFFFFFFFF
 	}
+
 	pm.PX[5] = 0x80204080
+
 	draw := func(r *Raster) {
 		r.BeginFrame(80, 80)
 		r.DrawImage(3.5, 4.25, 40.5, 33.75, pm, nil, 0.8, 0)
@@ -64,8 +66,11 @@ func TestSoftwareBackend_Sink(t *testing.T) {
 
 	t.Run("SinkDamageHonorsFullFrame", func(t *testing.T) {
 		dst := NewRaster(40, 30)
+
 		var regions int
+
 		ss := NewSoftwareBackend(dst)
+
 		ss.Sink().(*FuncSink).EndFrameFunc = func() error {
 			regions++
 

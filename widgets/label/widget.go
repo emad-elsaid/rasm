@@ -25,6 +25,7 @@ func New(text string, o Opt) *Label {
 	rasm.InitBase(n, &n.ImageData, &n.Caption, &n.LeadingIcon, &n.TextTint)
 	o.Apply(n)
 	n.SetText(text)
+
 	if o.Icon != nil {
 		n.SetIcon(o.Icon)
 	}
@@ -40,6 +41,7 @@ func New(text string, o Opt) *Label {
 		c := [4]float32(*o.Color)
 		n.SetTextColorF(c)
 	}
+
 	if o.Bold {
 		n.SetBold(true)
 	}
@@ -65,21 +67,27 @@ func (w *Label) Measure(rd *rasm.Renderer) (int, int) {
 		for i := range len(line) {
 			if line[i] == '\n' {
 				end = i
+
 				break
 			}
 		}
+
 		part := line
 		if end >= 0 {
 			part = line[:end]
 		}
+
 		if width := int(rd.ContentWidth(part, w.Icon, w.Bold)); width > widest {
 			widest = width
 		}
+
 		if end < 0 {
 			break
 		}
+
 		line = line[end+1:]
 	}
+
 	height := rd.Unit()
 	if lines > 1 {
 		height = max(rd.Unit(), int(float32(lines)*rd.LineHeight())+rd.Pad())
@@ -92,21 +100,26 @@ func (w *Label) Measure(rd *rasm.Renderer) (int, int) {
 func (w *Label) Draw(rd *rasm.Renderer) {
 	n := w.BaseWidget()
 	color := rd.ThemeSnapshot().Text
+
 	if w.HasColorText {
 		color = w.ColorText
 	} else if w.Muted {
 		color[3] = uint8(float32(color[3]) * 0.75)
 	}
+
 	if !n.Enabled() {
 		color[3] /= 2
 	}
+
 	rect := rasm.NodeRect(n)
 	if rasm.NodeHasImage(n) {
 		rd.DrawNodeImage(n, rect, rasm.AlphaOr(n, 1, 0.5))
+
 		if w.Text == "" {
 			return
 		}
 	}
+
 	if w.Icon != nil {
 		rd.TextIcon(rect, w.Text, w.Icon, color, w.Align, n.Enabled())
 	} else {
@@ -118,7 +131,9 @@ func (w *Label) Draw(rd *rasm.Renderer) {
 func (v *Label) SetTextAlign(a int) {
 	n := &v.Base
 	n.Stale()
+
 	v.Align = a
+
 	rasm.Invalidate(n)
 }
 

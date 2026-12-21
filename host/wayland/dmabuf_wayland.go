@@ -61,20 +61,28 @@ func (d *dmabufGlobal) Dispatch(opcode uint32, fd int, data []byte) {
 		if len(data) < 4 {
 			return
 		}
+
 		f := wl.Uint32(data[0:])
+
 		d.mu.Lock()
+
 		if d.version >= 3 {
 			d.formats = addDmabufFormat(d.formats, f)
 		} else {
 			d.formats = addDmabufFormat(d.formats, f, drmModInvalid)
 		}
+
 		d.mu.Unlock()
+
 	case 1: // modifier(format, modifier_hi, modifier_lo)
 		if len(data) < 12 {
 			return
 		}
+
 		mod := uint64(wl.Uint32(data[4:]))<<32 | uint64(wl.Uint32(data[8:]))
+
 		d.mu.Lock()
+
 		d.formats = addDmabufFormat(d.formats, wl.Uint32(data[0:]), mod)
 		d.mu.Unlock()
 	}
@@ -88,8 +96,11 @@ func (p *dmabufParams) Dispatch(opcode uint32, fd int, data []byte) {
 
 		return
 	}
+
 	done := p.done
+
 	p.done = nil
+
 	var buf *wl.Buffer
 
 	switch opcode {
@@ -97,12 +108,15 @@ func (p *dmabufParams) Dispatch(opcode uint32, fd int, data []byte) {
 		if len(data) < 4 {
 			return
 		}
+
 		buf = &wl.Buffer{}
 		buf.SetContext(p.Context())
 		buf.SetID(wl.Uint32(data))
+
 		if p.h.srvBufs == nil {
 			p.h.srvBufs = map[uint32]*wl.Buffer{}
 		}
+
 		p.h.srvBufs[buf.ID()] = buf
 	case 1: // failed
 	default:
@@ -110,10 +124,12 @@ func (p *dmabufParams) Dispatch(opcode uint32, fd int, data []byte) {
 
 		return
 	}
+
 	if ctx := p.Context(); ctx != nil {
 		_ = writeIDs(p, 0) // destroy
 		ctx.Unregister(p)
 	}
+
 	done(buf, buf != nil)
 }
 
@@ -123,6 +139,7 @@ func addDmabufFormat(list []dmabufFormat, fourcc uint32, mods ...uint64) []dmabu
 	for i < len(list) && list[i].Fourcc != fourcc {
 		i++
 	}
+
 	if i == len(list) {
 		list = append(list, dmabufFormat{Fourcc: fourcc})
 	}
@@ -132,6 +149,7 @@ func addDmabufFormat(list []dmabufFormat, fourcc uint32, mods ...uint64) []dmabu
 		for _, x := range list[i].Modifiers {
 			have = have || x == m
 		}
+
 		if !have {
 			list[i].Modifiers = append(list[i].Modifiers, m)
 		}
@@ -158,19 +176,23 @@ func (h *hostState) setupDmabuf(bind func(wl.Proxy, string, uint32), version uin
 	if version < 2 {
 		return
 	}
+
 	d := &dmabufGlobal{h: h, version: min(version, 4)}
 	h.display.Context().Register(d)
 	bind(d, "zwp_linux_dmabuf_v1", d.version)
+
 	h.dmabuf = d
 	if d.version >= 4 {
 		fb := newDmabufFeedback(h)
 		h.display.Context().Register(fb)
+
 		if err := writeIDs(d, 2, fb.ID()); err != nil { // get_default_feedback
 			debugLog("dmabuf feedback: %v", err)
 			h.display.Context().Unregister(fb)
 
 			return
 		}
+
 		d.feedback = fb
 	}
 }
@@ -181,11 +203,13 @@ func (h *hostState) dmabufFormats() []dmabufFormat {
 	if d == nil {
 		return nil
 	}
+
 	if d.feedback != nil {
 		if f, ok := d.feedback.formats(); ok {
 			return renderableDmabuf(f)
 		}
 	}
+
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
@@ -228,13 +252,16 @@ func (h *hostState) dmabufCreate(w, hgt int, fourcc uint32, modifier uint64, pla
 	case len(planes) == 0 || len(planes) > dmabufMaxPlanes:
 		return nil, fmt.Errorf("wayland: bad dmabuf plane count %d", len(planes))
 	}
+
 	ctx := d.Context()
 	p := &dmabufParams{h: h}
 	ctx.Register(p)
+
 	defer func() {
 		_ = writeIDs(p, 0) // destroy
 		ctx.Unregister(p)
 	}()
+
 	if err := ctx.WriteMsg(encodeDmabufCreateParams(d.ID(), p.ID()), nil); err != nil {
 		return nil, err
 	}
@@ -244,6 +271,7 @@ func (h *hostState) dmabufCreate(w, hgt int, fourcc uint32, modifier uint64, pla
 			return nil, err
 		}
 	}
+
 	buf := wl.NewBuffer(ctx)
 	if err := ctx.WriteMsg(encodeDmabufCreateImmed(p.ID(), buf.ID(), w, hgt, fourcc, 0), nil); err != nil {
 		ctx.Unregister(buf)
@@ -273,12 +301,15 @@ func (h *hostState) dmabufCreateAsync(
 	case len(planes) == 0 || len(planes) > dmabufMaxPlanes:
 		return fmt.Errorf("wayland: bad dmabuf plane count %d", len(planes))
 	}
+
 	if h.srvBufs == nil {
 		h.srvBufs = map[uint32]*wl.Buffer{}
 	}
+
 	ctx := d.Context()
 	p := &dmabufParams{h: h, probe: probe, done: done}
 	ctx.Register(p)
+
 	fail := func(err error) error {
 		_ = writeIDs(p, 0)
 		ctx.Unregister(p)
@@ -296,6 +327,7 @@ func (h *hostState) dmabufCreateAsync(
 			return fail(err)
 		}
 	}
+
 	if err := ctx.WriteMsg(encodeDmabufCreate(p.ID(), w, hgt, fourcc, 0), nil); err != nil {
 		return fail(err)
 	}
@@ -308,7 +340,9 @@ func (h *hostState) dmabufBufDestroy(b *wl.Buffer) {
 	if b == nil {
 		return
 	}
+
 	delete(h.srvBufs, b.ID())
+
 	if b.Context() != nil {
 		_ = b.Destroy()
 	}

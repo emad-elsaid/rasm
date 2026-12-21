@@ -29,6 +29,7 @@ func New(label, value string, o Opt) *PathField {
 		Icon: icons.FileFolder, Fixed: true, Desc: "Open the file browser",
 	})
 	root := &PathField{field: field, directory: o.Directory, onBrowse: o.OnBrowse}
+
 	o.Align = true
 	rasm.InitStack(root, o.StackOpt, []rasm.Widget{field, button})
 	rasm.On(button, rasm.Handlers{Click: func() { Browse(root) }})
@@ -69,12 +70,14 @@ func Browse(n *PathField) {
 	if n == nil {
 		return
 	}
+
 	path := ""
 	if n.onBrowse != nil {
 		path = n.onBrowse()
 	} else {
 		path = n.pickPath()
 	}
+
 	if path != "" {
 		SetPathFieldValue(n, path)
 	}
@@ -85,10 +88,12 @@ func (n *PathField) pickPath() string {
 	if n.directory {
 		mode = filebrowser.FBModeDirectory
 	}
+
 	ctx := n.Ctx()
 	if ctx == nil {
 		return ""
 	}
+
 	paths, count, err := filebrowser.FileDialog(ctx.NewWindow, "", mode, "", "", nil, false)
 	if err == nil && count > 0 && len(paths) > 0 {
 		return paths[0]

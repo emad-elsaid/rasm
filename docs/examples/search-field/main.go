@@ -18,6 +18,7 @@ func main() {
 
 		return
 	}
+
 	// #region search-field
 	node := search.New("", search.Opt{Placeholder: "Search"})
 	// #endregion search-field
@@ -35,14 +36,17 @@ func alternate() {
 				matches = append(matches, name)
 			}
 		}
+
 		if len(matches) == 0 {
 			results.SetText("No matches")
 
 			return
 		}
+
 		results.SetText(strings.Join(matches, " · "))
 	}
 	filter("c")
+
 	field := search.New("c", search.Opt{
 		Placeholder: "Filter objects…",
 		Live:        true,

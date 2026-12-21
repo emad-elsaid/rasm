@@ -18,6 +18,7 @@ func TestWindow_Timer(t *testing.T) {
 	for i := range 128 {
 		require.Equal(t, i+1, w.Timer(0))
 	}
+
 	w.CancelTimer(128)
 	require.Len(t, w.timers, 127)
 }
@@ -29,6 +30,7 @@ func TestWindow_After(t *testing.T) {
 	for range 128 {
 		require.NotNil(t, w.After(0, func() { calls++ }))
 	}
+
 	w.CancelTimer(-1)
 	w.After(0, func() { t.Fatal("stopped timer fired") }).Stop()
 	w.runDueTimers()
@@ -37,6 +39,7 @@ func TestWindow_After(t *testing.T) {
 
 func TestWindow_RunDueTimers(t *testing.T) {
 	var got rasm.HostWindow
+
 	w := &Window{
 		xid:    1,
 		events: make(chan xgb.Event),
@@ -46,6 +49,7 @@ func TestWindow_RunDueTimers(t *testing.T) {
 		},
 		cb: rasm.WindowCallbacks{OnTimer: func(_ any, win rasm.HostWindow, id int) {
 			require.Equal(t, 1, id)
+
 			got = win
 		}},
 	}

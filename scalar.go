@@ -29,6 +29,7 @@ func (r *ValueRange) clamp(v float64) float64 {
 	if r.HasMin && v < r.Vmin {
 		v = r.Vmin
 	}
+
 	if r.HasMax && v > r.Vmax {
 		v = r.Vmax
 	}
@@ -48,11 +49,15 @@ func (r *NumericRange) clamp(v float64) float64 {
 // SetValueSilent clamps and stores the value, requesting layout and redraw without notification.
 func (s *Scalar) SetValueSilent(v float64) {
 	n := s.owner
+
 	v = s.ClampValue(v)
+
 	if v == s.Value {
 		return
 	}
+
 	s.Value = v
+
 	Relayout(n)
 	Invalidate(n)
 }
@@ -60,14 +65,19 @@ func (s *Scalar) SetValueSilent(v float64) {
 // SetValue clamps the value and requests layout and notification only on change.
 func (s *Scalar) SetValue(v float64) {
 	n := s.owner
+
 	v = s.ClampValue(v)
+
 	if v == s.Value {
 		return
 	}
+
 	if !s.NoUndo {
 		recordUndoImpl(n, UndoNumber)
 	}
+
 	s.Value = v
+
 	Relayout(n)
 	Changed(n)
 }

@@ -44,6 +44,7 @@ func vtAdd(vt *velocityTracker, at time.Duration, x, y float32) {
 
 			return
 		}
+
 		if at < vt.T[last] {
 			vtClear(vt)
 		}
@@ -53,11 +54,13 @@ func vtAdd(vt *velocityTracker, at time.Duration, x, y float32) {
 	for first < len(vt.T) && at-vt.T[first] > vtHorizon {
 		first++
 	}
+
 	if first > 0 {
 		vt.T = vt.T[:copy(vt.T, vt.T[first:])]
 		vt.X = vt.X[:copy(vt.X, vt.X[first:])]
 		vt.Y = vt.Y[:copy(vt.Y, vt.Y[first:])]
 	}
+
 	vt.T = append(vt.T, at)
 	vt.X = append(vt.X, x)
 	vt.Y = append(vt.Y, y)
@@ -69,7 +72,9 @@ func vtSlope(vt *velocityTracker, pos []float32) (float32, bool) {
 	if n < 2 {
 		return 0, false
 	}
+
 	newest := vt.T[n-1]
+
 	var sxi, sxi2, sxiyi, syi, sxi3, sxi2yi, sxi4 float32
 
 	for i := range vt.T {
@@ -89,6 +94,7 @@ func vtSlope(vt *velocityTracker, pos []float32) (float32, bool) {
 	count := float32(n)
 	sxx := sxi2 - sxi*sxi/count
 	sxy := sxiyi - sxi*syi/count
+
 	if n == 2 { // degree = size - 1
 		if sxx == 0 {
 			return 0, false
@@ -101,6 +107,7 @@ func vtSlope(vt *velocityTracker, pos []float32) (float32, bool) {
 	sx2y := sxi2yi - sxi2*syi/count
 	sx2x2 := sxi4 - sxi2*sxi2/count
 	denominator := sxx*sx2x2 - sxx2*sxx2
+
 	if denominator == 0 {
 		return 0, false
 	}
@@ -115,10 +122,13 @@ func vtVelocity(vt *velocityTracker, now time.Duration) (vx, vy float32, ok bool
 	}
 
 	var okX bool
+
 	vx, okX = vtSlope(vt, vt.X)
+
 	if !okX {
 		return 0, 0, false
 	}
+
 	vy, okY := vtSlope(vt, vt.Y)
 
 	return vx, vy, okY
@@ -145,21 +155,27 @@ func splineInit() {
 		xMax := float32(1)
 
 		var x, coef float32
+
 		for {
 			x = xMin + (xMax-xMin)/2
 			coef = 3 * x * (1 - x)
+
 			tx := coef*((1-x)*flingP1+x*flingP2) + x*x*x
+
 			if FAbs(tx-alpha) < 1e-5 {
 				break
 			}
+
 			if tx > alpha {
 				xMax = x
 			} else {
 				xMin = x
 			}
 		}
+
 		splinePosition[i] = coef*((1-x)*flingStartTension+x) + x*x*x
 	}
+
 	splinePosition[flingSamples] = 1
 }
 
@@ -167,9 +183,11 @@ func splineInit() {
 func flingStart(velocity, density float32) (fling, bool) {
 	minv, maxv := minimumFlingDP*density, maximumFlingDP*density
 	v := FAbs(velocity)
+
 	if v < minv {
 		return fling{}, false
 	}
+
 	v = min(v, maxv)
 
 	// mPhysicalCoeff: g * inches per metre * ppi * 0.84
@@ -180,8 +198,10 @@ func flingStart(velocity, density float32) (fling, bool) {
 	decelMinusOne := decelerationRate - 1.0
 
 	var f fling
+
 	f.DistancePx = float32(float64(scrollFriction) * coeff * math.Exp(decelerationRate/decelMinusOne*l))
 	f.Duration = time.Duration(float64(time.Second) * math.Exp(l/decelMinusOne))
+
 	if velocity < 0 {
 		f.DistancePx = -f.DistancePx
 	}
@@ -192,14 +212,18 @@ func flingStart(velocity, density float32) (fling, bool) {
 // flingAt returns the distance traveled since the start.
 func flingAt(f *fling, elapsed time.Duration) (float32, bool) {
 	splineOnce.Do(splineInit)
+
 	t := float32(float64(elapsed) / float64(f.Duration))
 	done := t >= 1
+
 	if t <= 0 {
 		return 0, done
 	}
+
 	if done {
 		return f.DistancePx, true
 	}
+
 	index := int(flingSamples * t)
 	tInf := float32(index) / flingSamples
 	tSup := float32(index+1) / flingSamples

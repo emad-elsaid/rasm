@@ -24,20 +24,27 @@ type Swatch struct {
 func New(label string, value rasm.Color, o Opt) *Swatch {
 	n := &Swatch{Alpha: true}
 	rasm.InitBase(n, &n.LabelText, &n.ColorField)
+
 	n.Color = rasm.Color{1, 1, 1, 1}
 	o.Apply(n)
+
 	if label != "" {
 		n.SetLabel(label)
 	}
+
 	if o.Picker == "square" {
 		n.SetSquare(true)
 	}
+
 	if o.NoAlpha {
 		n.SetAlpha(false)
 	}
+
 	n.SetColor([4]float32(value))
+
 	if o.OnChange != nil {
 		cb := o.OnChange
+
 		rasm.On(n, rasm.Handlers{Change: func(rasm.Widget) {
 			cb(n.ColorValue())
 		}})
@@ -82,6 +89,7 @@ func (w *Swatch) FromText(s string) bool {
 	if !ok {
 		return false
 	}
+
 	w.SetValueColor(c)
 
 	return true
@@ -98,13 +106,17 @@ func (w *Swatch) Activate() {
 	if ctx == nil {
 		return
 	}
+
 	owner := w.BaseWidget()
+
 	var picker *rasm.Base
+
 	if w.ColorPickerOpener == nil {
 		picker = colorpicker.New(w).BaseWidget()
 	} else {
 		picker = w.ColorPickerOpener(owner)
 	}
+
 	if picker != nil {
 		ctx.OpenPopup(picker, owner, nil)
 	}
@@ -138,12 +150,14 @@ func (w *Swatch) Draw(rd *rasm.Renderer) {
 		lw = int(rd.TextWidth(w.Label, false)) + 2*rd.Pad()
 		rd.TextIn(rasm.R(w.X, w.Y, lw, w.H), w.Label, rd.Theme.Text, rasm.AlignLeft, false)
 	}
+
 	r := rasm.R(w.X+lw, w.Y, w.W-lw, w.H)
 	st := rasm.StateOf(w)
 	col := rd.WidgetState(&rd.Theme.Regular, st)
 	// Show opaque color on the left and apply alpha on the right.
 	opaque := [4]float32{w.Color[0], w.Color[1], w.Color[2], 1}
 	rd.WidgetSwatch(&col, r, st, w.Corners, opaque)
+
 	if w.Color[3] < 1 {
 		rd.ClipPush(r.Xmin+r.W()/2, r.Ymin-2, r.W(), r.H()+4)
 		rd.WidgetSwatch(&col, r, st, w.Corners, w.Color)
@@ -154,6 +168,7 @@ func (w *Swatch) Draw(rd *rasm.Renderer) {
 // SetSquare selects a square picker instead of the color wheel.
 func (w *Swatch) SetSquare(on bool) {
 	w.Stale()
+
 	if w.Square != on {
 		w.Square = on
 		w.Invalidate()
@@ -163,6 +178,7 @@ func (w *Swatch) SetSquare(on bool) {
 // SetAlpha enables the alpha channel in the picker.
 func (w *Swatch) SetAlpha(on bool) {
 	w.Stale()
+
 	if w.Alpha != on {
 		w.Alpha = on
 		w.Invalidate()

@@ -48,6 +48,7 @@ func (n *Menubar) Measure(rd *rasm.Renderer) (int, int) {
 
 	for _, c := range n.Kids {
 		cw, _ := rasm.Natural(c, rd)
+
 		w += cw
 	}
 
@@ -64,8 +65,10 @@ func (n *Menubar) Arrange(rd *rasm.Renderer) {
 		if !rasm.Is[*menubutton.Menubutton](c) {
 			continue
 		}
+
 		cw, _ := rasm.Natural(c, rd)
 		rasm.Arrange(c, xl, n.Y+p, cw, rasm.RendererOf(n).Unit(), rd)
+
 		xl += cw
 	}
 
@@ -73,9 +76,12 @@ func (n *Menubar) Arrange(rd *rasm.Renderer) {
 		if rasm.Is[*menubutton.Menubutton](c) {
 			continue
 		}
+
 		cw, _ := rasm.Natural(c, rd)
+
 		xr -= cw
 		rasm.Arrange(c, xr, n.Y+p, cw, rasm.RendererOf(n).Unit(), rd)
+
 		xr -= rasm.IRound(0.2 * float32(rasm.RendererOf(n).Unit()))
 	}
 }

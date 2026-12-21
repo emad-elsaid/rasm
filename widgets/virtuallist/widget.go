@@ -50,7 +50,9 @@ func (v *VirtualList) SetCount(total int) {
 	if total == v.count {
 		return
 	}
+
 	v.anchor()
+
 	if total < v.count {
 		for i := range v.heights.rows {
 			if i >= total {
@@ -59,10 +61,12 @@ func (v *VirtualList) SetCount(total int) {
 			}
 		}
 	}
+
 	if total == 0 {
 		v.first, v.inset = 0, 0
 		v.pinned = v.follow
 	}
+
 	v.count = total
 	v.Relayout()
 }
@@ -72,17 +76,22 @@ func (v *VirtualList) Prepend(added int) {
 	if added <= 0 {
 		return
 	}
+
 	v.anchor()
+
 	if v.count > 0 {
 		v.first += added
 	}
+
 	v.count += added
+
 	rows := v.heights.rows
 	v.heights.reset(v.heights.estimate)
 
 	for i, height := range rows {
 		v.heights.set(i+added, height)
 	}
+
 	clear(v.mounted)
 	v.Relayout()
 }
@@ -92,6 +101,7 @@ func (v *VirtualList) Refresh(index int) {
 	if index < 0 || index >= v.count {
 		return
 	}
+
 	v.pending[index] = true
 	v.Relayout()
 }
@@ -101,6 +111,7 @@ func (v *VirtualList) ScrollToItem(index int) {
 	if index < 0 || index >= v.count {
 		return
 	}
+
 	v.first, v.inset = index, 0
 	v.position = v.ScrollPos()
 	v.pinned = false
@@ -128,15 +139,20 @@ func (v *VirtualList) Measure(rd *rasm.Renderer) (int, int) {
 func (v *VirtualList) Arrange(rd *rasm.Renderer) {
 	v.anchor()
 	rasm.Natural(v, rd)
+
 	width := max(1, v.W-scroll.BarWidth(rd))
 	if width != v.width || v.scale != rd.ViewScale || v.epoch != v.NatGen {
 		v.width, v.scale, v.epoch = width, rd.ViewScale, v.NatGen
+
 		estimate := v.estimate
+
 		if estimate <= 0 {
 			estimate = max(1, rd.Unit())
 		}
+
 		v.heights.reset(estimate)
 	}
+
 	if v.H <= 0 || v.W <= 0 {
 		v.trim(0, 0)
 
@@ -145,26 +161,33 @@ func (v *VirtualList) Arrange(rd *rasm.Renderer) {
 
 	last := v.fill(rd)
 	v.trim(v.first, last)
+
 	v.start = v.first
+
 	y := v.Y - v.inset
 
 	for i := v.first; i < last; i++ {
 		row := v.mounted[i]
 		slot := i - v.first
+
 		if slot >= len(v.Kids) || v.Kids[slot] != row {
 			v.AddAt(row, slot)
 		}
+
 		h := v.heights.rows[i]
 		rasm.Arrange(row, v.X, y, width, h, rd)
+
 		y += h
 	}
 
 	total := v.heights.top(v.count)
 	v.SetExtent(total)
+
 	v.position = v.heights.top(v.first) + v.inset
 	if v.ScrollPos() != v.position {
 		v.Invalidate()
 	}
+
 	v.VerticalScroll.Scroll = v.position
 	v.pinned = v.follow && v.position+v.H >= total
 }
@@ -177,6 +200,7 @@ func (v *VirtualList) anchor() {
 		delete(v.mounted, i)
 		v.heights.set(i, 0)
 	}
+
 	clear(v.pending)
 }
 
@@ -185,14 +209,18 @@ func (v *VirtualList) applyScroll() {
 	if pos == v.position {
 		return
 	}
+
 	delta := pos - v.position
+
 	v.position = pos
 	v.pinned = pos > 0 && pos+v.H >= v.heights.top(v.count)
+
 	if pos > 0 && delta < 0 && delta >= -v.H {
 		v.inset += delta
 
 		return
 	}
+
 	v.first = v.heights.at(max(0, pos), v.count)
 	v.inset = max(0, pos-v.heights.top(v.first))
 }
@@ -204,8 +232,10 @@ func (v *VirtualList) fill(rd *rasm.Renderer) int {
 
 	for v.inset < 0 && v.first > 0 {
 		v.first--
+
 		v.inset += v.rowHeight(rd, v.first)
 	}
+
 	v.inset = max(0, v.inset)
 	if v.first < v.count {
 		v.inset = min(v.inset, v.rowHeight(rd, v.first)-1)
@@ -216,12 +246,15 @@ func (v *VirtualList) fill(rd *rasm.Renderer) int {
 		bottom += v.rowHeight(rd, last)
 		last++
 	}
+
 	if bottom < v.H {
 		bottom += v.inset
 		for bottom < v.H && v.first > 0 {
 			v.first--
+
 			bottom += v.rowHeight(rd, v.first)
 		}
+
 		v.inset = max(0, bottom-v.H)
 	}
 
@@ -234,13 +267,17 @@ func (v *VirtualList) rowHeight(rd *rasm.Renderer, index int) int {
 		row = rasm.BaseOf(v.build(index))
 		v.mounted[index] = row
 	}
+
 	if h := v.heights.rows[index]; h == 0 {
 		rasm.Arrange(row, v.X, v.Y, v.width, v.heights.estimate, rd)
+
 		row.NatGen = 0
 	} else if row.Parent == nil {
 		return h
 	}
+
 	_, height := rasm.Natural(row, rd)
+
 	height = max(1, height)
 	v.heights.set(index, height)
 

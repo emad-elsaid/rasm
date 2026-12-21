@@ -37,11 +37,13 @@ func (v *coreVideo) load() error {
 	if err != nil {
 		return fmt.Errorf("cocoa: load CoreVideo: %w", err)
 	}
+
 	purego.RegisterLibFunc(&v.create, lib, "CVDisplayLinkCreateWithCGDisplay")
 	purego.RegisterLibFunc(&v.output, lib, "CVDisplayLinkSetOutputCallback")
 	purego.RegisterLibFunc(&v.start, lib, "CVDisplayLinkStart")
 	purego.RegisterLibFunc(&v.stop, lib, "CVDisplayLinkStop")
 	purego.RegisterLibFunc(&v.release, lib, "CVDisplayLinkRelease")
+
 	v.callback = purego.NewCallback(displayPulse)
 
 	return nil
@@ -61,9 +63,11 @@ func (w *Window) pace(start time.Time) {
 
 		return
 	}
+
 	if w.link.id == 0 && w.link.interval == 0 {
 		w.startDisplayLink()
 	}
+
 	if w.link.interval > 0 {
 		w.link.next = start.Add(w.link.interval)
 	}
@@ -74,18 +78,24 @@ func (w *Window) startDisplayLink() {
 	if screen == 0 {
 		screen = send(class("NSScreen"), "mainScreen")
 	}
+
 	number := send(send(screen, "deviceDescription"), "objectForKey:", str("NSScreenNumber"))
 	w.link.start(get[uint32](number, "unsignedIntValue"))
+
 	if w.link.id != 0 {
 		return
 	}
+
 	var hz int
+
 	if get[bool](screen, "respondsToSelector:", objc.RegisterName("maximumFramesPerSecond")) {
 		hz = get[int](screen, "maximumFramesPerSecond")
 	}
+
 	if hz <= 0 {
 		hz = 30
 	}
+
 	w.link.interval = time.Second / time.Duration(hz)
 }
 
@@ -101,6 +111,7 @@ func (w *Window) paced() bool {
 	if w.unpaced {
 		return false
 	}
+
 	if w.frame.Load() {
 		return w.vsync.Load()
 	}
@@ -110,20 +121,26 @@ func (w *Window) paced() bool {
 
 func (l *displayLink) start(screen uint32) {
 	v := &app.video
+
 	var id uintptr
+
 	if v.create(screen, &id) != 0 {
 		return
 	}
+
 	// Native callbacks carry only a unique token, never a Go pointer or a reusable link address.
 	v.next++
+
 	pulse := new(atomic.Bool)
 	v.pulses.Store(v.next, pulse)
+
 	if v.output(id, v.callback, v.next) != 0 || v.start(id) != 0 {
 		v.pulses.Delete(v.next)
 		v.release(id)
 
 		return
 	}
+
 	*l = displayLink{id: id, token: v.next, pulse: pulse}
 }
 
@@ -134,5 +151,6 @@ func (l *displayLink) stop() {
 		v.stop(l.id)
 		v.release(l.id)
 	}
+
 	*l = displayLink{}
 }

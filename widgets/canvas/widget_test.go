@@ -12,13 +12,17 @@ import (
 
 func TestCitemBBoxEx(t *testing.T) {
 	rd := rasm.NewRenderer()
+
 	var ci cItem
+
 	citemAssign(&ci, &Item{
 		ID: 1, Type: ItemLine, Coords: []float32{10, 10, 50, 10},
 		Width: 2, Fill: [4]float32{0, 0, 0, 1},
 	})
+
 	tight, ok := citemBBoxEx(rd, &ci, true)
 	require.True(t, ok)
+
 	loose, ok := citemBBoxEx(rd, &ci, false)
 	require.True(t, ok)
 	require.Equal(t, [4]float32{7, 7, 53, 13}, tight) // max(width/2, 3)
@@ -27,11 +31,15 @@ func TestCitemBBoxEx(t *testing.T) {
 
 func TestCItem_ImageBox(t *testing.T) {
 	pm := &gpu.Pixmap{W: 20, H: 10, Format: gpu.PixmapARGB, PX: make([]uint32, 200)}
+
 	var ci cItem
+
 	citemAssign(&ci, &Item{ID: 2, Type: ItemImage, Coords: []float32{100, 100}, Pixmap: pm})
+
 	b, ok := ci.imageBox()
 	require.True(t, ok)
 	require.Equal(t, [4]float32{90, 95, 20, 10}, b) // centered on the point
+
 	ci.it.Anchor = rasm.AnchorN | rasm.AnchorW
 	b, ok = ci.imageBox()
 
@@ -43,6 +51,7 @@ func TestCItem_ImageBox(t *testing.T) {
 	b, ok = ci.imageBox()
 	require.True(t, ok)
 	require.Equal(t, [4]float32{10, 20, 40, 20}, b)
+
 	ci.it.Coords = []float32{50, 40, 10, 20}
 	b, ok = ci.imageBox()
 	require.True(t, ok)
@@ -55,7 +64,9 @@ func TestCitemSame(t *testing.T) {
 		ID: 1, Type: ItemImage, Coords: []float32{0, 0, 8, 8},
 		Pixmap: pm, Fit: 1, Frame: 2, Fade: 0.5,
 	}
+
 	var ci cItem
+
 	require.False(t, citemSame(&ci, it)) // an empty slot is never the same
 	citemAssign(&ci, it)
 	require.True(t, citemSame(&ci, it))
@@ -90,9 +101,12 @@ func TestCitemSame(t *testing.T) {
 
 func TestCanvasFind(t *testing.T) {
 	rd := rasm.NewRenderer()
+
 	rasm.SetScale(1)
 	rasm.MeasureReset()
+
 	c := New(Opt{})
+
 	require.Equal(t, 10*rasm.Unit(), func() int {
 		w, _ := rasm.Natural(c, rd)
 
@@ -106,6 +120,7 @@ func TestCanvasFind(t *testing.T) {
 	// replace by id, not a third item
 	c.SetItem(&Item{ID: 1, Type: ItemRect, Coords: []float32{0, 0, 12, 12}})
 	require.Equal(t, 2, c.Count())
+
 	d := &c.data
 	require.Equal(t, 0, canvasFind(d, 1))
 
@@ -130,8 +145,10 @@ func TestCanvasFind(t *testing.T) {
 func TestCanvas_Hit(t *testing.T) {
 	rasm.SetScale(1)
 	rasm.MeasureReset()
+
 	c := New(Opt{})
 	c.SetEvents(true)
+
 	c.X, c.Y, c.W, c.H = 0, 0, 100, 100
 	c.SetHitItems(true)
 	c.SetItem(&Item{
@@ -166,9 +183,11 @@ func TestPixmapFromRGBA(t *testing.T) {
 func TestCanvas_Delete(t *testing.T) {
 	rasm.SetScale(1)
 	rasm.MeasureReset()
+
 	c := New(Opt{})
 	c.SetItem(&Item{ID: 1, Type: ItemRect, Coords: []float32{0, 0, 10, 10}})
 	c.SetItem(&Item{ID: 2, Type: ItemRect, Coords: []float32{0, 0, 10, 10}})
+
 	d := &c.data
 	backing := d.items[:2:2]
 	require.NotNil(t, backing[0].coords)

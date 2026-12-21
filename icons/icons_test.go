@@ -18,6 +18,7 @@ func TestIcon_Name(t *testing.T) {
 		name := icon.Name()
 		require.NotEmpty(t, name)
 		require.False(t, seen[name], "duplicate icon %s", name)
+
 		seen[name] = true
 	}
 }
@@ -43,6 +44,7 @@ func TestIcon_SVGBitmapWithBorder(t *testing.T) {
 				require.NoError(t, binary.Write(h, binary.LittleEndian, [2]uint32{uint32(p.W), uint32(p.H)}))
 				require.NoError(t, binary.Write(h, binary.LittleEndian, p.PX))
 			}
+
 			require.Equal(t, tc.want, fmt.Sprintf("%x", h.Sum(nil)))
 		})
 	}

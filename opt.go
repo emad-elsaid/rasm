@@ -28,26 +28,33 @@ func (o Opt) Apply(w Widget) {
 	if o.Desc != "" {
 		n.SetDescription(o.Desc)
 	}
+
 	if o.Fixed {
 		n.SetWeight(float32(0))
 	} else if o.Weight != 0 {
 		n.SetWeight(float32(o.Weight))
 	}
+
 	if o.Fill {
 		n.SetFill(true)
 	}
+
 	if o.Disabled {
 		n.SetEnabled(false)
 	}
+
 	if o.Hidden {
 		n.SetVisible(false)
 	}
+
 	if o.Events {
 		n.SetEvents(true)
 	}
+
 	if o.ViewEvents {
 		n.SetViewEvents(true)
 	}
+
 	if o.Initial != nil || o.Animate != nil || o.Transition != nil {
 		m := &Motion{Initial: o.Initial, Animate: o.Animate, Transition: o.Transition}
 		setMotion(n, m)

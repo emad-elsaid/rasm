@@ -21,15 +21,19 @@ type Scrollbar struct {
 func New(o Opt) *Scrollbar {
 	n := &Scrollbar{}
 	rasm.InitBase(n, &n.Scalar, &n.FactorValue)
+
 	n.Vertical = true
 	n.Factor = 1
 	o.Apply(n)
+
 	if o.Horizontal {
 		n.SetVertical(false)
 	}
+
 	if o.First != 0 {
 		n.SetFirst(o.First)
 	}
+
 	if o.Last != 0 {
 		n.SetLast(o.Last)
 	}
@@ -57,20 +61,26 @@ func (n *Scrollbar) Press(e *rasm.InputEvent) int {
 	track, thumb, ln := n.rects()
 	v := n.Vertical
 	pos := e.X
+
 	if v {
 		pos = e.Y
 	}
+
 	t0, t1 := thumb.Xmin, thumb.Xmax
 	if v {
 		t0, t1 = thumb.Ymin, thumb.Ymax
 	}
+
 	n.DragStart = n.Value
+
 	if pos < t0 || pos >= t1 {
 		base := track.Xmin
 		if v {
 			base = track.Ymin
 		}
+
 		span := n.Factor - n.Value
+
 		n.DragStart = rasm.ClampD(float64(pos-base)/float64(ln)-span*0.5, 0, 1-span)
 		n.moveTo(n.DragStart)
 	}
@@ -82,9 +92,11 @@ func (n *Scrollbar) Press(e *rasm.InputEvent) int {
 func (n *Scrollbar) Drag(e *rasm.InputEvent) int {
 	_, _, length := n.rects()
 	d := e.Dx
+
 	if n.Vertical {
 		d = e.Dy
 	}
+
 	n.moveTo(n.DragStart + float64(d)/float64(length))
 
 	return 1
@@ -103,6 +115,7 @@ func (n *Scrollbar) Draw(rd *rasm.Renderer) {
 	color := rd.WidgetState(&rd.Theme.Scroll, rasm.StateOf(n))
 	full := n.Value <= 0 && n.Factor >= 1
 	none := rasm.Rect{}
+
 	if full {
 		rd.WidgetScroll(&color, track, none, n.Pressed())
 	} else {
@@ -113,6 +126,7 @@ func (n *Scrollbar) Draw(rd *rasm.Renderer) {
 // SetFirst sets the first visible fraction, clamped to [0, 1].
 func (w *Scrollbar) SetFirst(first float64) {
 	w.Stale()
+
 	first = rasm.ClampD(first, 0, 1)
 	if w.Value != first {
 		w.Value = first
@@ -123,6 +137,7 @@ func (w *Scrollbar) SetFirst(first float64) {
 // SetLast sets the last visible fraction, clamped to [0, 1].
 func (w *Scrollbar) SetLast(last float64) {
 	w.Stale()
+
 	last = rasm.ClampD(last, 0, 1)
 	if w.Factor != last {
 		w.Factor = last
@@ -139,27 +154,34 @@ func (w *Scrollbar) SetVertical(on bool) {
 func (n *Scrollbar) rects() (track, thumb rasm.Rect, length int) {
 	v := n.Vertical
 	thick := n.H
+
 	if v {
 		thick = n.W
 	}
+
 	inset := max(1, thick/5)
 	if v {
 		track = rasm.R(n.X+inset, n.Y+1, n.W-2*inset, n.H-2)
 	} else {
 		track = rasm.R(n.X+1, n.Y+inset, n.W-2, n.H-2*inset)
 	}
+
 	length = track.W()
 	if v {
 		length = track.H()
 	}
+
 	minThumb := min(length, rasm.IRound(0.6*float32(rasm.RendererOf(n).Unit())))
 	a := int(n.Value * float64(length))
 	b := int(n.Factor * float64(length))
+
 	if b-a < minThumb { // keep a grabbable thumb, centered on the view
 		mid := (a + b) / 2
+
 		a = rasm.ClampI(mid-minThumb/2, 0, length-minThumb)
 		b = a + minThumb
 	}
+
 	if v {
 		thumb = rasm.R(track.Xmin, track.Ymin+a, track.W(), b-a)
 	} else {

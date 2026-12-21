@@ -19,6 +19,7 @@ func main() {
 	editor := newEditor()
 	app := app.NewAppWith("Material", [2]int{620, 484}, app.Opts{Padding: new(0)}, editor)
 	app.Ctx.SetTheme("dark")
+
 	app.Ctx.Theme.NodeBack = [4]uint8{16, 17, 19, 255}
 	app.Ctx.Theme.NodeGrid = [4]uint8{50, 51, 56, 255}
 	app.Ctx.Theme.NodeBody = [4]uint8{48, 49, 54, 255}
@@ -28,13 +29,16 @@ func main() {
 func noiseNode() *graphnode.GraphNode {
 	t := material.Texture{Scale: 5, Detail: 3, Roughness: .5}
 	factor := nodeeditor.Output[func(float64, float64) float64]("Factor")
+
 	factor.Type = "float"
 	factor.Set(t.Marble)
+
 	control := func(label string, value *float64, high float64, digits int) *slider.Slider {
 		return slider.New(label, *value, slider.Opt{
 			Min: new(0.0), Max: &high, Precision: &digits,
 			OnChange: func(v float64) {
 				*value = v
+
 				factor.Set(t.Marble)
 			},
 		})
@@ -51,15 +55,21 @@ func noiseNode() *graphnode.GraphNode {
 
 func rampNode() *graphnode.GraphNode {
 	color := nodeeditor.Output[*material.Palette]("Color")
+
 	color.Type = "color"
+
 	var ramp *colorramp.ColorRamp
+
 	publish := func([]colorramp.ColorStop) {
 		var colors material.Palette
+
 		for i := range colors {
 			colors[i] = colorramp.Evaluate(ramp, float64(i)/511)
 		}
+
 		color.Set(&colors)
 	}
+
 	ramp = colorramp.New([]colorramp.ColorStop{
 		{Pos: 0, Color: rasm.Color{.13, .075, .2, 1}},
 		{Pos: .265, Color: rasm.Color{.34, .16, .37, 1}},
@@ -78,8 +88,11 @@ func rampNode() *graphnode.GraphNode {
 func previewNode() *graphnode.GraphNode {
 	m := material.New()
 	color := nodeeditor.Input("Base Color", m.SetPalette)
+
 	color.Type = "color"
+
 	factor := nodeeditor.Input("Factor", m.SetFactor)
+
 	factor.Type = "float"
 
 	return graphnode.New("Material Preview", graphnode.Opt{
@@ -96,6 +109,7 @@ func newEditor() *nodeeditor.NodeEditor {
 		Links: []nodeeditor.NodeLink{{From: noise, To: preview}, {From: ramp, To: preview, In: 1}},
 	}, noise, ramp, preview)
 	compact := false
+
 	rasm.On(editor, rasm.Handlers{Configure: func(_ rasm.Widget, w, h int) {
 		narrow := h > w
 		if narrow != compact {
@@ -108,6 +122,7 @@ func newEditor() *nodeeditor.NodeEditor {
 				preview.SetPos(306, 42)
 			}
 		}
+
 		editor.ViewAll()
 	}})
 

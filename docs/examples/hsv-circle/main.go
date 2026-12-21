@@ -16,6 +16,7 @@ func main() {
 	wheel := hsvcircle.New(color)
 	wheel.SetGeometry(rasm.Geom{Reqw: 180, Reqh: 180})
 	wheel.SetWeight(0)
+
 	values := color.Readout(wheel)
 	content := row.New(row.Opt{}, wheel, values)
 	// #endregion hsv-circle

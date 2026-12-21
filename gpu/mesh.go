@@ -43,55 +43,73 @@ func texCopy(t *texture, x, y, w, h int, src []byte, pitch int) bool {
 	if t == nil || t.rgba == nil {
 		return false
 	}
+
 	if pitch <= 0 || w <= 0 || h <= 0 {
 		return false
 	}
+
 	sx, sy := 0, 0
 	if x < 0 {
 		sx, w, x = -x, w+x, 0
 	}
+
 	if y < 0 {
 		sy, h, y = -y, h+y, 0
 	}
+
 	if sx < 0 || sy < 0 { // negating the minimum int wraps
 		return false
 	}
+
 	if w > t.w-x {
 		w = t.w - x
 	}
+
 	if h > t.h-y {
 		h = t.h - y
 	}
+
 	if w <= 0 || h <= 0 {
 		return false
 	}
-	// Bound each product by the remaining source before multiplying: the
-	// factors come from caller geometry and can overflow int64.
-	avail := len(src)
-	if sx > avail/4 {
+
+	if !texSourceFits(len(src), pitch, sx, sy, w, h) {
 		return false
-	}
-	avail -= sx * 4
-	if w > avail/4 {
-		return false
-	}
-	avail -= w * 4
-	if sy > 0 {
-		if pitch > avail || sy > avail/pitch {
-			return false
-		}
-		avail -= sy * pitch
-	}
-	if h > 1 {
-		if pitch > avail || h-1 > avail/pitch {
-			return false
-		}
 	}
 
 	for row := range h {
 		off := (sy+row)*pitch + sx*4
 		dst := t.rgba[((y+row)*t.w+x)*4 : ((y+row)*t.w+x+w)*4]
 		copy(dst, src[off:off+w*4])
+	}
+
+	return true
+}
+
+// Bound each product before multiplying to avoid integer overflow.
+func texSourceFits(avail, pitch, sx, sy, w, h int) bool {
+	if sx > avail/4 {
+		return false
+	}
+
+	avail -= sx * 4
+	if w > avail/4 {
+		return false
+	}
+
+	avail -= w * 4
+	if sy > 0 {
+		if pitch > avail || sy > avail/pitch {
+			return false
+		}
+
+		avail -= sy * pitch
+	}
+
+	if h > 1 {
+		if pitch > avail || h-1 > avail/pitch {
+			return false
+		}
 	}
 
 	return true
@@ -108,6 +126,7 @@ func addSat(a, b int) int {
 	if b > 0 && s < a {
 		return maxInt
 	}
+
 	if b < 0 && s > a {
 		return minInt
 	}
@@ -129,6 +148,7 @@ func TextureBytes(w, h int) int {
 	if budget <= 0 {
 		budget = 1 << 30
 	}
+
 	if w <= 0 || h <= 0 || w > budget/4/h {
 		return 0
 	}
@@ -142,15 +162,18 @@ func TextureCreate(w, h int, rgba []byte, pitch int) int {
 	if n == 0 || lastTextureID == maxInt {
 		return 0
 	}
+
 	t := &texture{w: w, h: h, gen: 1, rgba: make([]byte, n)}
 	if rgba != nil {
 		if pitch <= 0 {
 			pitch = w * 4
 		}
+
 		texCopy(t, 0, 0, w, h, rgba, pitch)
 	}
 
 	lastTextureID++
+
 	textures[lastTextureID] = t
 
 	return lastTextureID
@@ -163,20 +186,26 @@ func TextureUpdate(tex, x, y, w, h int, rgba []byte, pitch int) bool {
 	if t == nil || t.rgba == nil || rgba == nil {
 		return false // a render target has no CPU copy
 	}
+
 	x1, y1 := addSat(x, w), addSat(y, h)
 	outside := x >= t.w || y >= t.h || x1 <= 0 || y1 <= 0
+
 	if w <= 0 || h <= 0 || outside {
 		return true
 	}
+
 	if pitch <= 0 {
 		if w > maxInt/4 {
 			return true // no buffer can hold that row
 		}
+
 		pitch = w * 4
 	}
+
 	if !texCopy(t, x, y, w, h, rgba, pitch) {
 		return true // nothing was copied: no new generation
 	}
+
 	t.gen++
 
 	return true
@@ -224,6 +253,7 @@ func texSample(t *texture, u, v float32, nearest bool) (out [4]float32) {
 
 		return out
 	}
+
 	fx, fy := u*float32(t.w)-0.5, v*float32(t.h)-0.5
 	flx, fly := floorf(fx), floorf(fy)
 	ax, ay := fx-flx, fy-fly
@@ -252,6 +282,7 @@ func putStraight(keep bool, px *uint32, c *[4]float32) {
 	if !(a > 0) {
 		return
 	}
+
 	p := paintFrom(keepAlpha(keep), *c)
 	if p.a >= 256 {
 		*px = p.rgb
@@ -286,9 +317,11 @@ func (r *Raster) meshTriangle(va, vb, vc *MeshVertex, ox, oy float32,
 	Y := [3]int64{meshFx(va.Y + oy), meshFx(vb.Y + oy), meshFx(vc.Y + oy)}
 	v := [3]*MeshVertex{va, vb, vc}
 	area := (X[1]-X[0])*(Y[2]-Y[0]) - (Y[1]-Y[0])*(X[2]-X[0])
+
 	if area == 0 {
 		return
 	}
+
 	if area < 0 { // make it clockwise on screen (positive area, y down)
 		X[1], X[2] = X[2], X[1]
 		Y[1], Y[2] = Y[2], Y[1]
@@ -298,21 +331,22 @@ func (r *Raster) meshTriangle(va, vb, vc *MeshVertex, ox, oy float32,
 
 	x0, x1 := meshBounds(X, cx0, cx1)
 	y0, y1 := meshBounds(Y, cy0, cy1)
+
 	if x0 >= x1 || y0 >= y1 {
 		return
 	}
+
 	A, B, E0, bias := meshEdges(X, Y, x0, y0)
 
-	var col [3][4]float32
-	for i := range 3 {
-		col[i] = colUnpack(v[i].Col)
-	}
+	col := [3][4]float32{colUnpack(v[0].Col), colUnpack(v[1].Col), colUnpack(v[2].Col)}
+
 	flatCol := v[0].Col == v[1].Col && v[1].Col == v[2].Col
 	flatUV := t == nil || (v[0].U == v[1].U && v[1].U == v[2].U &&
 		v[0].V == v[1].V && v[1].V == v[2].V)
 	inv := 1 / float64(area)
 	tflat, flat := meshFlatColor(v[0], t, flatUV, nearest, col[0])
 	flatAll := flatCol && flatUV
+
 	if flatAll && !(flat[3] > 0) {
 		return
 	}
@@ -327,10 +361,13 @@ func (r *Raster) meshTriangle(va, vb, vc *MeshVertex, ox, oy float32,
 			if e0+bias[0] < 0 || e1+bias[1] < 0 || e2+bias[2] < 0 {
 				continue
 			}
+
 			if flatAll {
 				putStraight(keep, &row[px], &flat)
+
 				continue
 			}
+
 			// barycentric weights of vertices 0, 1, 2
 			c := meshColor(v, col, t, tflat, nearest, flatCol, flatUV, e0, e1, inv)
 			putStraight(keep, &row[px], &c)
@@ -345,6 +382,7 @@ func meshFlatColor(vertex *MeshVertex, t *texture, flatUV, nearest bool, color [
 	}
 
 	var flat [4]float32
+
 	for k := range 4 {
 		flat[k] = color[k] * tflat[k]
 	}
@@ -362,17 +400,23 @@ func meshEdges(xs, ys [3]int64, x0, y0 int) ([3]int64, [3]int64, [3]int64, [3]in
 	// edge k runs from vertex k+1 to k+2 (opposite vertex k): E > 0 inside.
 	// Top-left rule: an edge owns its pixels when it is a top edge
 	// (horizontal, running right) or a left edge (running up).
-	var A, B, E0 [3]int64
-	var bias [3]int64
+	var (
+		A, B, E0 [3]int64
+		bias     [3]int64
+	)
+
 	px0, py0 := int64(x0)*256+128, int64(y0)*256+128
 
 	for k := range 3 {
 		a, b := (k+1)%3, (k+2)%3
 		dx, dy := xs[b]-xs[a], ys[b]-ys[a]
+
 		A[k] = -dy * 256 // per pixel step in x
 		B[k] = dx * 256  // per pixel step in y
 		E0[k] = dx*(py0-ys[a]) - dy*(px0-xs[a])
+
 		topLeft := (dy == 0 && dx > 0) || dy < 0
+
 		if topLeft {
 			bias[k] = 0
 		} else {
@@ -395,7 +439,9 @@ func meshColor(
 	l0 := float32(float64(e0) * inv)
 	l1 := float32(float64(e1) * inv)
 	l2 := 1 - l0 - l1
+
 	var c [4]float32
+
 	if flatCol {
 		c = col[0]
 	} else {
@@ -403,6 +449,7 @@ func meshColor(
 			c[k] = col[0][k]*l0 + col[1][k]*l1 + col[2][k]*l2
 		}
 	}
+
 	if flatUV {
 		for k := range 4 {
 			c[k] *= tflat[k]
@@ -430,6 +477,7 @@ func (r *Raster) Mesh(vtx []MeshVertex, idx []uint16, tex int, flags int, clip *
 
 		return
 	}
+
 	meshIndexed(r, vtx, idx, tex, flags, clip, ox, oy)
 }
 
@@ -440,6 +488,7 @@ func (r *Raster) Mesh32(vtx []MeshVertex, idx []uint32, tex int, flags int, clip
 
 		return
 	}
+
 	meshIndexed(r, vtx, idx, tex, flags, clip, ox, oy)
 }
 
@@ -455,10 +504,12 @@ func meshIndexed[I uint16 | uint32](
 	if len(vtx) == 0 || len(idx) < 3 {
 		return
 	}
+
 	cx0, cy0, cx1, cy1 := r.meshClip(clip, ox, oy)
 	if cx0 >= cx1 || cy0 >= cy1 {
 		return
 	}
+
 	t := meshTex(tex)
 	nearest := flags&MeshNearest != 0
 
@@ -467,6 +518,7 @@ func meshIndexed[I uint16 | uint32](
 		if a >= len(vtx) || b >= len(vtx) || c >= len(vtx) {
 			continue
 		}
+
 		r.meshTriangle(&vtx[a], &vtx[b], &vtx[c], ox, oy, t, nearest, cx0, cy0, cx1, cy1, r.alpha != 0)
 	}
 }
@@ -479,11 +531,13 @@ func clampIndex(v uint64) int {
 
 func (r *Raster) meshClip(clip *[4]float32, ox, oy float32) (cx0, cy0, cx1, cy1 int) {
 	cx0, cy0, cx1, cy1 = r.cx0, r.cy0, r.cx1, r.cy1
+
 	if clip != nil { // Truncate scissor bounds to whole pixels.
 		fx0 := clampf(clip[0]+ox, -1e6, 1e6)
 		fy0 := clampf(clip[1]+oy, -1e6, 1e6)
 		fx1 := clampf(clip[2]+ox, -1e6, 1e6)
 		fy1 := clampf(clip[3]+oy, -1e6, 1e6)
+
 		cx0 = max(int(fx0), cx0)
 		cy0 = max(int(fy0), cy0)
 		cx1 = min(int(fx1), cx1)
@@ -497,6 +551,7 @@ func meshTex(tex int) *texture {
 	if tex == 0 {
 		return nil
 	}
+
 	t := texGet(tex)
 	if t != nil && t.rgba == nil {
 		return nil // a render target: nothing to sample on the CPU

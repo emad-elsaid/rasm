@@ -14,6 +14,7 @@ func main() {
 	color := example.NewHSV(0.35, 1, 1)
 	strip := huestrip.New(color)
 	strip.SetGeometry(rasm.Geom{Reqh: 40})
+
 	values := color.Readout(strip)
 	// #endregion hue-strip
 	example.Show("hue-strip", 480, 140, strip, values)

@@ -107,18 +107,22 @@ func newEGLState(nativeDisplay uintptr, visual uint32, debug bool) (*eglState, e
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrNoEGL, err)
 	}
+
 	e := &eglState{lib: lib, nativeDisplay: nativeDisplay, winVisual: visual}
 	if err := e.bind(); err != nil {
 		_ = purego.Dlclose(lib)
 
 		return nil, err
 	}
+
 	if err := e.openDisplay(); err != nil {
 		e.destroy()
 
 		return nil, err
 	}
+
 	retainDisplay(e.display)
+
 	if err := e.makeCurrent(debug); err != nil {
 		e.destroy()
 
@@ -138,15 +142,18 @@ func (e *eglState) bind() error {
 
 			return nil
 		}
+
 		purego.RegisterFunc(dst, p)
 
 		return nil
 	}
 
-	required := []struct {
+	type symbol struct {
 		name string
 		dst  any
-	}{
+	}
+
+	required := []symbol{
 		{"eglGetProcAddress", &e.api.getProcAddress},
 		{"eglInitialize", &e.api.initialize},
 		{"eglBindAPI", &e.api.bindAPI},
@@ -162,10 +169,7 @@ func (e *eglState) bind() error {
 		}
 	}
 
-	optional := []struct {
-		name string
-		dst  any
-	}{
+	optional := []symbol{
 		{"eglGetDisplay", &e.api.getDisplay},
 		{"eglGetPlatformDisplay", &e.api.getPlatformDisplay},
 		{"eglTerminate", &e.api.terminate},
@@ -183,6 +187,7 @@ func (e *eglState) bind() error {
 			return err
 		}
 	}
+
 	if p := e.api.getProcAddress("eglGetPlatformDisplayEXT"); p != 0 {
 		purego.RegisterFunc(&e.api.getPlatformDisplayEXT, p)
 	}
@@ -194,6 +199,7 @@ func (e *eglState) bind() error {
 // GBM and default, recording each failure.
 func (e *eglState) openDisplay() error {
 	var reasons []string
+
 	try := func(name string, d uintptr) bool {
 		if e.initializeDisplay(d) == nil {
 			e.display = d
@@ -201,6 +207,7 @@ func (e *eglState) openDisplay() error {
 
 			return true
 		}
+
 		reasons = append(reasons, name+": "+e.lastError())
 		if e.api.terminate != nil {
 			e.api.terminate(d)
@@ -218,12 +225,15 @@ func (e *eglState) openDisplay() error {
 
 		return try(name, d)
 	}
+
 	if e.nativeDisplay != 0 && platform("x11", eglPlatformX11KHR, e.nativeDisplay) {
 		return nil
 	}
+
 	if platform("surfaceless", eglPlatformSurflMesa, 0) {
 		return nil
 	}
+
 	if d, reason := e.gbmPlatformDisplay(); d != 0 {
 		if try("gbm", d) {
 			return nil
@@ -231,6 +241,7 @@ func (e *eglState) openDisplay() error {
 	} else {
 		reasons = append(reasons, "gbm: "+reason)
 	}
+
 	if e.api.getDisplay != nil {
 		if d := e.api.getDisplay(0); d != 0 && try("default", d) {
 			return nil
@@ -248,6 +259,7 @@ func (e *eglState) platformDisplay(platform uint32, native uintptr) (uintptr, bo
 
 		return 0, false
 	}
+
 	if e.api.getPlatformDisplay != nil {
 		if d := e.api.getPlatformDisplay(platform, native, 0); d != 0 {
 			return d, true
@@ -268,23 +280,32 @@ func (e *eglState) gbmPlatformDisplay() (uintptr, string) {
 	if e.api.getPlatformDisplayEXT == nil && e.api.getPlatformDisplay == nil {
 		return 0, "no platform display entry point"
 	}
+
 	paths, _ := filepath.Glob("/dev/dri/renderD*")
 	if len(paths) == 0 {
 		return 0, "no /dev/dri/renderD* node"
 	}
+
 	lib, err := purego.Dlopen("libgbm.so.1", purego.RTLD_NOW)
 	if err != nil {
 		return 0, "cannot load libgbm"
 	}
-	var create func(int32) uintptr
-	var destroy func(uintptr)
+
+	var (
+		create  func(int32) uintptr
+		destroy func(uintptr)
+	)
+
 	p, err := purego.Dlsym(lib, "gbm_create_device")
+
 	if err != nil || p == 0 {
 		_ = purego.Dlclose(lib)
 
 		return 0, "missing gbm_create_device"
 	}
+
 	purego.RegisterFunc(&create, p)
+
 	if q, err := purego.Dlsym(lib, "gbm_device_destroy"); err == nil && q != 0 {
 		purego.RegisterFunc(&destroy, q)
 	}
@@ -294,19 +315,25 @@ func (e *eglState) gbmPlatformDisplay() (uintptr, string) {
 		if err != nil {
 			continue
 		}
+
 		dev := create(int32(f.Fd()))
 		if dev == 0 {
 			_ = f.Close()
+
 			continue
 		}
+
 		e.gbmLib, e.gbmDevice, e.gbmFile, e.gbmClose = lib, dev, f, destroy
+
 		d, _ := e.gbmDisplay(dev)
+
 		if d == 0 {
 			return 0, "eglGetPlatformDisplay(GBM) returned no display"
 		}
 
 		return d, ""
 	}
+
 	_ = purego.Dlclose(lib)
 
 	return 0, "cannot open a render node"
@@ -314,9 +341,11 @@ func (e *eglState) gbmPlatformDisplay() (uintptr, string) {
 
 func (e *eglState) initializeDisplay(d uintptr) error {
 	var major, minor int32
+
 	if e.api.initialize(d, &major, &minor) == 0 {
 		return fmt.Errorf("%w: eglInitialize %s", ErrNoDisplay, eglError(e.api.getError()))
 	}
+
 	e.major, e.minor = major, minor
 	e.vendor = e.queryString(d, eglVendor)
 	e.version = e.queryString(d, eglVersion)
@@ -335,7 +364,9 @@ func retainDisplay(d uintptr) {
 	if d == 0 {
 		return
 	}
+
 	eglDisplaysMu.Lock()
+
 	eglDisplays[d]++
 	eglDisplaysMu.Unlock()
 }
@@ -343,11 +374,13 @@ func retainDisplay(d uintptr) {
 func releaseDisplay(d uintptr) bool {
 	eglDisplaysMu.Lock()
 	defer eglDisplaysMu.Unlock()
+
 	if eglDisplays[d] > 1 {
 		eglDisplays[d]--
 
 		return false
 	}
+
 	delete(eglDisplays, d)
 
 	return true
@@ -359,10 +392,12 @@ func (e *eglState) bindCurrent() error {
 	if e.api.makeCurrent == nil || e.display == 0 || e.context == 0 {
 		return ErrContextLost
 	}
+
 	surf := e.surface
 	if e.winSurface != 0 {
 		surf = e.winSurface
 	}
+
 	if surf == 0 { // surfaceless context: no draw surface to rebind
 		if e.api.makeCurrent(e.display, 0, 0, e.context) != 0 {
 			return nil
@@ -370,6 +405,7 @@ func (e *eglState) bindCurrent() error {
 
 		return fmt.Errorf("%w: eglMakeCurrent", ErrContextLost)
 	}
+
 	if e.api.makeCurrent(e.display, surf, surf, e.context) == 0 {
 		return fmt.Errorf("%w: eglMakeCurrent", ErrContextLost)
 	}
@@ -382,23 +418,30 @@ func (e *eglState) makeCurrent(debug bool) error {
 	if e.api.bindAPI(eglOpenGLESAPI) == 0 {
 		return fmt.Errorf("%w: eglBindAPI %s", ErrNoSurface, eglError(e.api.getError()))
 	}
+
 	e.config = e.chooseConfig()
 	if e.config == 0 {
 		return fmt.Errorf("%w: eglChooseConfig %s", ErrNoConfig, eglError(e.api.getError()))
 	}
+
 	attrs := []int32{eglContextClientVer, 2, eglNone}
+
 	if debug {
 		const contextFlagsKHR, debugBitKHR = 0x30FC, 1
+
 		attrs = []int32{eglContextClientVer, 2, contextFlagsKHR, debugBitKHR, eglNone}
 	}
+
 	ctx := e.api.createContext(e.display, e.config, 0, attrs)
 	if ctx == 0 {
 		return fmt.Errorf("%w: eglCreateContext %s", ErrNoContext, eglError(e.api.getError()))
 	}
+
 	e.context = ctx
 	if e.api.makeCurrent(e.display, 0, 0, ctx) != 0 {
 		return nil
 	}
+
 	if e.api.createPbufferSurface != nil {
 		surf := e.api.createPbufferSurface(e.display, e.config,
 			[]int32{eglWidth, 1, eglHeight, 1, eglNone})
@@ -423,7 +466,9 @@ func (e *eglState) chooseConfig() uintptr {
 	withSurface := append([]int32{eglSurfaceType, eglPbufferBit}, base...)
 	for _, attrs := range [][]int32{withSurface, base} {
 		var n int32
+
 		configs := make([]uintptr, 1)
+
 		if e.api.chooseConfig(e.display, attrs, configs, 1, &n) != 0 && n > 0 {
 			return configs[0]
 		}
@@ -442,14 +487,18 @@ func (e *eglState) chooseWindowConfig(visual uint32) uintptr {
 		eglNone,
 	}
 	tries := [][]int32{base}
+
 	if visual != 0 {
 		match := append([]int32{eglNativeVisualID, int32(visual)}, base...)
+
 		tries = append([][]int32{match}, base)
 	}
 
 	for _, attrs := range tries {
 		var n int32
+
 		configs := make([]uintptr, 1)
+
 		if e.api.chooseConfig(e.display, attrs, configs, 1, &n) != 0 && n > 0 {
 			return configs[0]
 		}
@@ -464,30 +513,38 @@ func (e *eglState) attachWindow(display uintptr, window uint32, w, h int) error 
 	if e.display == 0 || e.nativeDisplay == 0 || (display != 0 && display != e.nativeDisplay) {
 		return fmt.Errorf("%w: backend is not on the window's X11 display", ErrNoWindowSurface)
 	}
+
 	if e.api.createWindowSurface == nil || e.api.swapBuffers == nil {
 		return fmt.Errorf("%w: missing eglCreateWindowSurface/eglSwapBuffers", ErrNoEGL)
 	}
+
 	if window == 0 {
 		return fmt.Errorf("%w: no X11 window", ErrNoWindowSurface)
 	}
+
 	e.detachWindow()
+
 	cfg := e.chooseWindowConfig(e.winVisual)
 	if cfg == 0 {
 		return fmt.Errorf("%w: eglChooseConfig window %s", ErrNoConfig, e.lastError())
 	}
+
 	surf := e.api.createWindowSurface(e.display, cfg, uintptr(window), []int32{eglNone})
 	if surf == 0 {
 		return fmt.Errorf("%w: eglCreateWindowSurface %s", ErrNoWindowSurface, e.lastError())
 	}
+
 	if e.api.makeCurrent(e.display, surf, surf, e.context) == 0 {
 		err := e.lastError()
 		e.api.destroySurface(e.display, surf)
 
 		return fmt.Errorf("%w: eglMakeCurrent window %s", ErrNoSurface, err)
 	}
+
 	if e.api.swapInterval != nil {
 		e.api.swapInterval(e.display, 0) // the host paces frames itself
 	}
+
 	e.winConfig, e.winSurface, e.winW, e.winH = cfg, surf, w, h
 
 	return nil
@@ -499,12 +556,15 @@ func (e *eglState) detachWindow() {
 	if e.winSurface == 0 {
 		return
 	}
+
 	if e.api.makeCurrent != nil && e.display != 0 && e.context != 0 {
 		e.api.makeCurrent(e.display, e.surface, e.surface, e.context)
 	}
+
 	if e.api.destroySurface != nil {
 		e.api.destroySurface(e.display, e.winSurface)
 	}
+
 	e.winConfig, e.winSurface, e.winW, e.winH = 0, 0, 0, 0
 }
 
@@ -513,6 +573,7 @@ func (e *eglState) swapPresents() error {
 	if e.winSurface == 0 {
 		return ErrNoWindowSurface
 	}
+
 	if e.api.swapBuffers == nil || e.api.swapBuffers(e.display, e.winSurface) == 0 {
 		code := e.api.getError()
 		if code == eglContextLost {
@@ -531,9 +592,11 @@ func (e *eglState) surfaceSize() (int, int) {
 	sw, sh := e.winW, e.winH
 	if e.winSurface != 0 && e.api.querySurface != nil {
 		var v int32
+
 		if e.api.querySurface(e.display, e.winSurface, eglWidth, &v) != 0 && v > 0 {
 			sw = int(v)
 		}
+
 		if e.api.querySurface(e.display, e.winSurface, eglHeight, &v) != 0 && v > 0 {
 			sh = int(v)
 		}
@@ -556,30 +619,39 @@ func (e *eglState) lastError() string {
 
 func (e *eglState) destroy() {
 	e.detachWindow()
+
 	if e.api.makeCurrent != nil && e.display != 0 {
 		e.api.makeCurrent(e.display, 0, 0, 0)
 	}
+
 	if e.surface != 0 && e.api.destroySurface != nil {
 		e.api.destroySurface(e.display, e.surface)
 	}
+
 	if e.context != 0 && e.api.destroyContext != nil {
 		e.api.destroyContext(e.display, e.context)
 	}
+
 	if e.display != 0 && releaseDisplay(e.display) && e.api.terminate != nil {
 		e.api.terminate(e.display)
 	}
+
 	if e.api.releaseThread != nil {
 		e.api.releaseThread()
 	}
+
 	if e.gbmDevice != 0 && e.gbmClose != nil {
 		e.gbmClose(e.gbmDevice)
 	}
+
 	if e.gbmFile != nil {
 		_ = e.gbmFile.Close()
 	}
+
 	if e.gbmLib != 0 {
 		_ = purego.Dlclose(e.gbmLib)
 	}
+
 	if e.lib != 0 {
 		_ = purego.Dlclose(e.lib)
 	}
@@ -621,6 +693,7 @@ func eglError(code int32) string {
 	case eglContextLost:
 		name = "EGL_CONTEXT_LOST"
 	}
+
 	if code == eglSuccess {
 		return name
 	}

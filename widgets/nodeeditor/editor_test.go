@@ -18,8 +18,10 @@ func TestNodeEditor_Press(t *testing.T) {
 	t.Run("NodeHeaderChevronHit", func(t *testing.T) {
 		ctx, editor := nodeRig(t, 400, 250)
 		t.Cleanup(ctx.Free)
+
 		n := nodeAdd(t, editor, "Value", 20, 20, nil)
 		nodeLayout(t, ctx, editor, 12, 16, 1.5)
+
 		click := func(offset float32) {
 			x, y, _, _ := graphnode.ScreenRect(editor, n)
 			px, py := int(x+offset*1.5), int(y+15)
@@ -38,16 +40,20 @@ func TestNodeEditor_Press(t *testing.T) {
 	t.Run("NodeDragUsesPressOrigin", func(t *testing.T) {
 		ctx, editor := nodeRig(t, 700, 500)
 		defer ctx.Free()
+
 		n := nodeAdd(t, editor, "A", 100, 100, []string{"o|Out|float"})
 		nodeLayout(t, ctx, editor, 0, 0, 1)
+
 		x, y := nodeCenter(editor, n)
 		ctx.Press(x, y, 0)
 		ctx.Motion(x+20, y+10, 0)
 		ctx.Motion(x+40, y+30, 0)
+
 		px, py := n.Pos()
 		require.Equal(t, [2]float64{140, 130}, [2]float64{px, py})
 
 		ctx.Cancel(0)
+
 		px, py = n.Pos()
 		require.Equal(t, [2]float64{100, 100}, [2]float64{px, py})
 	})
@@ -93,6 +99,7 @@ func TestNodeEditor_Press(t *testing.T) {
 		for _, kid := range editor.nodes {
 			require.True(t, kid.IsSelected())
 		}
+
 		ctx.Key("", "a", rasm.Alt)
 
 		for _, kid := range editor.nodes {
@@ -110,6 +117,7 @@ func TestNodeEditor_Press(t *testing.T) {
 		body.Add(check)
 		n.Add(body)
 		nodeLayout(t, ctx, editor, 40, 30, 1)
+
 		r := gpu.NewRaster(700, 500)
 
 		render := func() {
@@ -117,7 +125,9 @@ func TestNodeEditor_Press(t *testing.T) {
 			require.NoError(t, err)
 		}
 		render()
+
 		old := rasm.NodeRect(body)
+
 		ctx.Press(120, 60, 0)
 		ctx.Motion(190, 90, 0)
 		ctx.Release(190, 90, 0)
@@ -146,6 +156,7 @@ func TestEditorLinkGrab(t *testing.T) {
 
 	ax, ay, ok := graphnode.SocketPos(editor, editor.node(0), false, 0)
 	require.True(t, ok)
+
 	bx, by, ok := graphnode.SocketPos(editor, editor.node(1), true, 0)
 	require.True(t, ok)
 	ctx.Press(int(ax), int(ay), 0)
@@ -156,6 +167,7 @@ func TestEditorLinkGrab(t *testing.T) {
 	// dragging off a linked input picks the link up; Escape puts it back.
 	cx, cy, ok := graphnode.SocketPos(editor, editor.node(2), true, 0)
 	require.True(t, ok)
+
 	bx, by, _ = graphnode.SocketPos(editor, editor.node(1), true, 0)
 	ctx.Press(int(bx), int(by), 0)
 	require.Empty(t, linksGet(editor)) // picked up at once
@@ -174,6 +186,7 @@ func TestAddLink(t *testing.T) {
 	ctx, editor := nodeRig(t, 700, 500)
 	t.Cleanup(ctx.Free)
 	nodeAdd(t, editor, "A", 20, 20, []string{"o|Out|float"})
+
 	sockets := make([]string, 1026)
 	links := make([]string, 1025)
 
@@ -184,6 +197,7 @@ func TestAddLink(t *testing.T) {
 	for i := range links {
 		links[i] = fmt.Sprintf("0 0 1 %d", i)
 	}
+
 	nodeAdd(t, editor, "B", 300, 20, sockets)
 	editor.SetItems(links)
 	require.Len(t, linksGet(editor), 1025)
@@ -202,8 +216,10 @@ func TestCutLinks(t *testing.T) {
 
 	x0, y0, ok := graphnode.SocketPos(editor, editor.node(0), false, 0)
 	require.True(t, ok)
+
 	x1, y1, ok := graphnode.SocketPos(editor, editor.node(1), true, 0)
 	require.True(t, ok)
+
 	midX, midY := int((x0+x1)/2), int((y0+y1)/2)
 
 	// Ctrl+right drag cuts through the link.
@@ -212,6 +228,7 @@ func TestCutLinks(t *testing.T) {
 	for i := range 260 {
 		ctx.Motion(midX+i%2, midY-25, rasm.Ctrl)
 	}
+
 	ctx.Motion(midX, midY-10, rasm.Ctrl)
 	ctx.Motion(midX, midY+20, rasm.Ctrl)
 	ctx.Button(midX, midY+20, 3, true, rasm.Ctrl)
@@ -233,6 +250,7 @@ func TestZoomAt(t *testing.T) {
 
 	gx := gxOf(editor, 230)
 	require.InDelta(t, 230, sx(editor, gx), 1e-4)
+
 	gy := gyOf(editor, 210)
 	require.InDelta(t, 210, sy(editor, gy), 1e-4)
 	require.InDelta(t, float64(editor.X)+30+100*0.5, float64(sx(editor, 100)), 1e-4)
@@ -247,6 +265,7 @@ func TestZoomAt(t *testing.T) {
 
 	// the wheel zooms about the pointer through the input path.
 	beforeX, beforeY = gxOf(editor, 260), gyOf(editor, 180)
+
 	ctx.Wheel(260, 180, 1, 0)
 	require.InDelta(t, 0.9375, editor.Zoom(), 1e-4)
 	require.InDelta(t, beforeX, gxOf(editor, 260), 1e-4)
@@ -276,6 +295,7 @@ func TestSocketAt(t *testing.T) {
 
 	nx, ny, ok := graphnode.SocketPos(editor, a, false, 0)
 	require.True(t, ok)
+
 	ni, input, k, found := socketAt(editor, int(nx), int(ny))
 	require.True(t, found)
 	require.Equal(t, 0, ni)
@@ -284,6 +304,7 @@ func TestSocketAt(t *testing.T) {
 
 	ix, iy, ok := graphnode.SocketPos(editor, a, true, 0)
 	require.True(t, ok)
+
 	ni, input, k, found = socketAt(editor, int(ix), int(iy))
 	require.True(t, found)
 	require.Equal(t, 0, ni)
@@ -314,6 +335,7 @@ func TestNodeEditor_Drag(t *testing.T) {
 		n := nodeAdd(t, editor, "Math", 20, 20, []string{"i|A|float|0.500"})
 		other := nodeAdd(t, editor, "Other", 300, 20, []string{"i|A|float|0.900"})
 		nodeLayout(t, ctx, editor, 40, 30, 1)
+
 		x, y := int(sx(editor, n.State.X+70)), int(sy(editor, n.SocketY(true, 0)))
 		ctx.Press(x, y, 0)
 		ctx.Motion(x+10, y, 0)
@@ -322,6 +344,7 @@ func TestNodeEditor_Drag(t *testing.T) {
 		editor.Remove(n)
 		ctx.Motion(x+20, y, 0)
 		ctx.Cancel(0)
+
 		so, _ := other.Socket(true, 0)
 		require.Equal(t, "0.900", so.Value)
 	})
@@ -339,9 +362,11 @@ func TestBezierPoints(t *testing.T) {
 	require.Len(t, pts, nodeLinkResol*2+1)
 	require.InDelta(t, 100, pts[0][0], 1e-5)
 	require.InDelta(t, 100, pts[0][1], 1e-5)
+
 	last := pts[len(pts)-1]
 	require.InDelta(t, 300, last[0], 1e-5)
 	require.InDelta(t, 200, last[1], 1e-5)
+
 	// symmetric handles: the midpoint is the straight midpoint.
 	mid := pts[nodeLinkResol]
 	require.InDelta(t, 200, mid[0], 1e-4)
@@ -352,6 +377,7 @@ func TestBezierPoints(t *testing.T) {
 	for _, p := range pts {
 		require.InDelta(t, 120, p[0], 1e-4)
 	}
+
 	require.InDelta(t, 50, pts[0][1], 1e-5)
 	require.InDelta(t, 250, pts[len(pts)-1][1], 1e-5)
 }

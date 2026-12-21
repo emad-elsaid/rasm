@@ -17,10 +17,13 @@ import (
 func TestVectorscope_SetImage(t *testing.T) {
 	w := vectorscope.New(nil, vectorscope.Opt{})
 	ctx := coretest.Bind(w)
+
 	defer ctx.Free()
+
 	r := gpu.NewRaster(257, 257)
 	_, drawErr := ctx.Render(r, 257, 257, true)
 	require.NoError(t, drawErr)
+
 	grid := slices.Clone(r.Pixels())
 	require.NotEqual(t, grid[0], grid[128*257+128])
 
@@ -38,12 +41,15 @@ func TestVectorscope_SetImage(t *testing.T) {
 			frame.SetRGBA(9, 5, tc.c)
 			w.SetImage(frame)
 			clear(frame.Pix)
+
 			_, drawErr := ctx.Render(r, 257, 257, true)
 			require.NoError(t, drawErr)
+
 			i := tc.y*257 + tc.x
 			require.NotEqual(t, grid[i], r.Pixels()[i])
 
 			w.SetImage(frame)
+
 			_, drawErr = ctx.Render(r, 257, 257, true)
 			require.NoError(t, drawErr)
 			require.True(t, slices.Equal(grid, r.Pixels()))

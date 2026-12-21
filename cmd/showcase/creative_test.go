@@ -18,6 +18,7 @@ func TestDemo_CreativePage(t *testing.T) {
 	d := &demo{app: app.NewAppWith("Creative", [2]int{1180, 840}, app.Opts{})}
 	t.Cleanup(d.app.Close)
 	d.setupTabs(14)
+
 	creative := d.tabs.Kids[d.tabs.Current].Widget.(*tabs.Tabs)
 	find := func(name string) *rasm.Base {
 		n := rasm.FindWidget(creative, func(n *rasm.Base) bool { return n.Type() == name })
@@ -40,6 +41,7 @@ func TestDemo_CreativePage(t *testing.T) {
 		for _, name := range names {
 			find(name)
 		}
+
 		if i == 2 {
 			show := rasm.FindWidget(creative, func(n *rasm.Base) bool {
 				b, ok := n.Widget.(*button.Button)
@@ -56,10 +58,12 @@ func TestDemo_CreativePage(t *testing.T) {
 
 	creative.Select(0)
 	d.app.RenderRaster(0, 0, true)
+
 	s := find("rangeslider")
 	x, y := s.X+s.W/4, s.Y+s.H*3/4
 	d.app.Ctx.Press(x, y, 0)
 	d.app.Ctx.Release(x, y, 0)
+
 	start, end := find("timeline").Widget.(*timeline.Timeline).View()
 	lo, hi := find("grapheditor").Widget.(*grapheditor.GraphEditor).View()
 

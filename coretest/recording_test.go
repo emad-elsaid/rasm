@@ -69,6 +69,7 @@ func (n *recorder) Wheel(e *rasm.InputEvent) int {
 func recordingTree(log *eventLog) rasm.Widget {
 	n := &recorder{log: log}
 	rasm.InitBase(n)
+
 	n.Meta = rasm.Metadata{Flags: rasm.ClsInteractive | rasm.ClsButtons, Caps: rasm.CapPreciseWheel}
 
 	return column.New(column.Opt{}, n)
@@ -78,7 +79,9 @@ func TestRecording_Replay(t *testing.T) {
 	t.Run("Edit and capture", func(t *testing.T) {
 		field := text.New("", "", text.Opt{})
 		s := coretest.New(column.New(column.Opt{}, field), 180, 70)
+
 		defer s.Close()
+
 		first := s.Frame()
 		before := slices.Clone(first.Pixels())
 		x, y := field.X+field.W/2, field.Y+field.H/2
@@ -100,7 +103,9 @@ func TestRecording_Replay(t *testing.T) {
 
 		data, err := json.Marshal(s.Recording())
 		require.NoError(t, err)
+
 		var trace coretest.Recording
+
 		require.NoError(t, json.Unmarshal(data, &trace))
 		s.SetClipboard("changed after snapshot")
 
@@ -108,7 +113,9 @@ func TestRecording_Replay(t *testing.T) {
 			fresh := text.New("", "", text.Opt{})
 			got, err := trace.Replay(column.New(column.Opt{}, fresh))
 			require.NoError(t, err)
+
 			defer got.Close()
+
 			require.Same(t, fresh.BaseWidget(), got.Focus())
 			require.Equal(t, "hé!", fresh.Edit.Text)
 			require.Equal(t, "hé", got.Clipboard())
@@ -125,8 +132,11 @@ func TestRecording_Replay(t *testing.T) {
 
 	t.Run("Raw contacts and gestures", func(t *testing.T) {
 		var original, replayed eventLog
+
 		s := coretest.New(recordingTree(&original), 160, 120)
+
 		defer s.Close()
+
 		s.Touch(9, rasm.TouchDown, 30.25, 31.5, rasm.Alt)
 		s.Advance(15 * time.Millisecond)
 		s.Touch(9, rasm.TouchMove, 37, 36, 0)
@@ -152,19 +162,27 @@ func TestRecording_Replay(t *testing.T) {
 
 		data, err := json.Marshal(s.Recording())
 		require.NoError(t, err)
+
 		var trace coretest.Recording
+
 		require.NoError(t, json.Unmarshal(data, &trace))
+
 		got, err := trace.Replay(recordingTree(&replayed))
 		require.NoError(t, err)
+
 		defer got.Close()
+
 		require.Equal(t, original, replayed)
 		require.Equal(t, trace, got.Recording())
 	})
 
 	t.Run("Click intervals", func(t *testing.T) {
 		var original, replayed eventLog
+
 		s := coretest.New(recordingTree(&original), 160, 120)
+
 		defer s.Close()
+
 		s.Click(30, 30, 0)
 		s.Advance(time.Second)
 		s.Click(30, 30, 0)
@@ -173,9 +191,12 @@ func TestRecording_Replay(t *testing.T) {
 		s.Frame()
 
 		require.Equal(t, []int{1, 1, 2}, original.clicks)
+
 		got, err := s.Recording().Replay(recordingTree(&replayed))
 		require.NoError(t, err)
+
 		defer got.Close()
+
 		require.Equal(t, original, replayed)
 	})
 

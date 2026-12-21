@@ -25,11 +25,13 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
+
 	defer func() {
 		if err := f.Close(); err != nil {
 			panic(err)
 		}
 	}()
+
 	log := func(format string, args ...any) {
 		if _, err := fmt.Fprintf(f, format+"\n", args...); err != nil {
 			panic(err)
@@ -49,8 +51,10 @@ func run(log func(string, ...any)) {
 		log("tap %d", total)
 	}})
 	add.SetActiveDefault(true)
+
 	reset := button.New("Reset", button.Opt{OnClick: func() {
 		total = 0
+
 		value.SetText("Taps: 0")
 		log("reset")
 	}})
@@ -73,32 +77,34 @@ func run(log func(string, ...any)) {
 		level,
 		field,
 	)
+
 	defer a.Close()
+
 	var logged bool
+
 	a.Ctx.Trace = &rasm.Trace{Region: func(rasm.Rect) {
 		if logged {
 			return
 		}
+
 		logged = true
-		logSelection(a, field, log)
-		o := a.Window.(*android.Window).ContentRect().Min
 
 		controls := map[string]*rasm.Base{
 			"button": &add.Base, "resetButton": &reset.Base, "slider": &level.Base, "field": &field.Base,
 		}
-		for name, node := range controls {
-			log("%s %d %d", name, o.X+node.X+node.W/2, o.Y+node.Y+node.H/2)
-		}
+		logPositions(a, field, controls, log)
 	}}
+
 	if err := a.Run(); err != nil {
 		panic(err)
 	}
 }
 
-func logSelection(a *app.App, field *text.Text, log func(string, ...any)) {
+func logPositions(a *app.App, field *text.Text, controls map[string]*rasm.Base, log func(string, ...any)) {
 	o := a.Window.(*android.Window).ContentRect().Min
 	rd := rasm.RendererOf(field)
 	log("word %d %d", o.X+field.X+rd.Pad()+int(rd.TextWidth("b", false)), o.Y+field.Y+field.H/2)
+
 	radius := rasm.IRound(9 * a.Ctx.Scale())
 	right := field.X + rd.Pad() + rasm.IRound(rd.TextWidth("rasm", false))
 	log("handle %d %d", o.X+right+radius, o.Y+field.Y+field.H+radius)
@@ -115,4 +121,8 @@ func logSelection(a *app.App, field *text.Text, log func(string, ...any)) {
 		o.X+cut+copyWidth+paste/2,
 		o.X+paste/2,
 	)
+
+	for name, node := range controls {
+		log("%s %d %d", name, o.X+node.X+node.W/2, o.Y+node.Y+node.H/2)
+	}
 }

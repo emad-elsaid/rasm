@@ -12,6 +12,7 @@ import (
 func TestFireball_Shade(t *testing.T) {
 	t.Run("ShadeFireball", func(t *testing.T) {
 		const width, height = 16, 16
+
 		dst := make([]byte, width*height*4)
 
 		shadeFireball(dst, width, height, 500*time.Millisecond)
@@ -22,15 +23,18 @@ func TestFireball_Shade(t *testing.T) {
 			if dst[i] != 0 || dst[i+1] != 0 || dst[i+2] != 0 {
 				changed = true
 			}
+
 			if dst[i+3] != 255 {
 				t.Fatalf("pixel %d alpha = %d, want 255", i/4, dst[i+3])
 			}
 		}
+
 		require.True(t, changed, "shading left every pixel black")
 	})
 
 	t.Run("ShadeFireballShapeAndMotion", func(t *testing.T) {
 		const width, height = 160, 180
+
 		first := make([]byte, width*height*4)
 		second := make([]byte, width*height*4)
 
@@ -44,13 +48,16 @@ func TestFireball_Shade(t *testing.T) {
 			if first[i] != second[i] || first[i+1] != second[i+1] || first[i+2] != second[i+2] {
 				different = true
 			}
+
 			if first[i] > 180 && first[i+1] > 130 {
 				brightPixels++
 			}
+
 			if first[i+3] != 255 {
 				t.Fatalf("pixel %d alpha = %d, want 255", i/4, first[i+3])
 			}
 		}
+
 		require.True(t, different, "fireball did not change between frames")
 		require.Positive(t, brightPixels, "fireball has no hot regions")
 		require.Equal(t, []byte{0, 0, 0}, first[:3], "background corner")

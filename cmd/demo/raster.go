@@ -34,12 +34,14 @@ func drawButton(r *gpu.Raster, x, y, w, h float32, top [4]float32) {
 
 func rasterDemo() {
 	const W, H = 440, 400
+
 	r := gpu.NewRaster(W, H)
 	r.FillRect(0, 0, W, H, themeBg)
 
 	drawPanel(r)
 	drawChoices(r)
 	drawCard(r)
+
 	// an image (procedural pixmap) and a mesh-drawn gradient quad
 	pm := &gpu.Pixmap{W: 24, H: 24, Format: gpu.PixmapARGB, PX: make([]uint32, 24*24)}
 
@@ -47,9 +49,11 @@ func rasterDemo() {
 		for x := range 24 {
 			rr := int(float32(x) / 23 * 255)
 			bb := int(float32(y) / 23 * 255)
+
 			pm.PX[y*24+x] = 0xFF000000 | uint32(rr)<<16 | 0x3000 | uint32(bb)
 		}
 	}
+
 	r.DrawImage(292, 322, 50, 50, pm, nil, 1, 0)
 
 	whiteTex := gpu.TextureCreate(2, 2,
@@ -64,20 +68,25 @@ func rasterDemo() {
 	gpu.TextureFree(whiteTex)
 
 	out := "/tmp/opencode/rasm-demo.png"
+
 	f, err := os.Create(out)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+
 	if err := png.Encode(f, r.Image()); err != nil {
 		_ = f.Close()
+
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+
 	if err := f.Close(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+
 	fmt.Println("wrote", out)
 }
 
@@ -119,6 +128,7 @@ func drawChoices(r *gpu.Raster) {
 			Inner1: themeFieldIn, Inner2: themeFieldIn,
 			Outline: themeOutline, Emboss: themeEmboss,
 		})
+
 		if on {
 			r.Circle(x+9, 191, 4.5, 0, white)
 		}
@@ -128,6 +138,7 @@ func drawChoices(r *gpu.Raster) {
 	for i, on := range []bool{true, false} {
 		cx := float32(180 + i*32)
 		r.Circle(cx, 191, 8, 1.5, [4]float32{0x11 / 255.0, 0x11 / 255.0, 0x13 / 255.0, 1})
+
 		if on {
 			r.Circle(cx, 191, 4, 0, white)
 		}
@@ -143,6 +154,7 @@ func drawChoices(r *gpu.Raster) {
 		a := float64(i) * math.Pi / 3
 		r.Circle(355+22*float32(math.Cos(a)), 204+22*float32(math.Sin(a)), 5, 0, themeAccent)
 	}
+
 	r.Circle(355, 204, 5, 1.5, [4]float32{0.9, 0.9, 0.9, 1})
 
 	// progress bar

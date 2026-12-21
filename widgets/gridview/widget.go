@@ -42,19 +42,24 @@ func New(items []GridItem, value int, o Opt) *Gridview {
 	)
 
 	o.Apply(widget)
+
 	tile, rows := o.Tile, o.Rows
 	if tile <= 0 {
 		tile = 4
 	}
+
 	if rows <= 0 {
 		rows = 2
 	}
+
 	widget.SetTile(float32(tile))
 	widget.SetHeight(float32(rows))
 	SetGridViewItems(widget, items)
 	widget.SetValueInitial(float64(value))
+
 	if o.OnChange != nil || o.OnActivate != nil {
 		cb, act := o.OnChange, o.OnActivate
+
 		rasm.On(widget, rasm.Handlers{
 			Change: func(rasm.Widget) {
 				if cb != nil {
@@ -95,6 +100,7 @@ func Items(n *Gridview) []GridItem {
 	if n == nil {
 		return nil
 	}
+
 	labels := n.Items
 
 	marks := n.ItemIcons
@@ -106,8 +112,10 @@ func Items(n *Gridview) []GridItem {
 		if i < len(marks) {
 			out[i].Icon = marks[i]
 		}
+
 		if i < len(colors) && colors[i] != [4]float32{} {
 			c := rasm.Color(colors[i])
+
 			out[i].Color = &c
 		}
 	}
@@ -120,6 +128,7 @@ func SetGridViewItems(n *Gridview, items []GridItem) {
 	if n == nil {
 		return
 	}
+
 	labels := make([]string, len(items))
 	marks := make([]*icons.Icon, len(items))
 
@@ -127,10 +136,12 @@ func SetGridViewItems(n *Gridview, items []GridItem) {
 	for i, it := range items {
 		labels[i] = it.Label
 		marks[i] = it.Icon
+
 		if it.Color != nil {
 			colors[i] = [4]float32(*it.Color)
 		}
 	}
+
 	n.SetItems(labels)
 	n.SetIcons(marks)
 	SetColors(n, colors)
@@ -139,6 +150,7 @@ func SetGridViewItems(n *Gridview, items []GridItem) {
 // SetTile sets the tile size in renderer units and requests layout.
 func (w *Gridview) SetTile(tile float32) {
 	w.Stale()
+
 	w.Tile = tile
 	w.Relayout()
 	w.Invalidate()
@@ -201,6 +213,7 @@ func Colors(n *Gridview) [][4]float32 {
 	if n == nil {
 		return nil
 	}
+
 	out := make([][4]float32, len(n.colors))
 	copy(out, n.colors)
 
@@ -259,15 +272,18 @@ func (w *Gridview) Wheel(e *rasm.InputEvent) int {
 	if rasm.EvShift(e) {
 		return 0
 	}
+
 	if rasm.EvCtrl(e) {
 		dir := -1
 		if e.Delta > 0 {
 			dir = 1
 		}
+
 		w.SetValue(float64(rasm.ClampI(int(w.Value)-dir, 0, len(w.Items)-1)))
 
 		return 1
 	}
+
 	ns := rasm.ClampI(w.Scroll-e.Delta, 0, max(0, gridContentRows(w)-gridVisibleRows(w)))
 	if ns != w.Scroll {
 		w.Scroll = ns
@@ -293,14 +309,18 @@ func (w *Gridview) Key(e *rasm.InputEvent) int {
 	case rasm.KeysymIs(e.Keysym, "Down"):
 		move = gridCols(w)
 	}
+
 	if move != 0 && len(w.Items) != 0 {
 		w.SetValue(float64(rasm.ClampI(int(w.Value)+move, 0, len(w.Items)-1)))
+
 		r := int(w.Value) / gridCols(w)
 		vis := gridVisibleRows(w)
+
 		w.Scroll = min(max(w.Scroll, r-vis+1), r)
 
 		return 1
 	}
+
 	if rasm.ValueKey(w, e) {
 		return 1
 	}
@@ -314,6 +334,7 @@ func (grid *Gridview) Draw(rd *rasm.Renderer) {
 	box := rd.Theme.Box
 	rd.WidgetBox(&box, r, grid.Corners, nil)
 	rd.ClipPush(grid.X+1, grid.Y+1, grid.W-2, grid.H-2)
+
 	uu := float32(rd.Unit())
 
 	for i := range len(grid.Items) {
@@ -321,26 +342,34 @@ func (grid *Gridview) Draw(rd *rasm.Renderer) {
 		if t.Ymax < grid.Y || t.Ymin > grid.Y+grid.H {
 			continue
 		}
+
 		sel := i == int(grid.Value)
 		hot := i == grid.Hot && grid.Hovered()
 		st := 0
+
 		if sel {
 			st = rasm.STSelect
 		}
+
 		w := rasm.WidgetState(&rd.Theme.ListItem, st)
 		if !sel {
 			w.Inner[0], w.Inner[1], w.Inner[2] = rd.Theme.Text[0], rd.Theme.Text[1], rd.Theme.Text[2]
+
 			if hot {
 				st |= rasm.STHover
+
 				w.Inner[3] = 28
 			} else {
 				w.Inner[3] = 11
 			}
 		}
+
 		w = rd.ItemState(i, w, st)
 		rd.WidgetListItemBut(&w, t, 0)
+
 		pad := 0.35 * uu
 		pw, ph := float32(t.W())-2*pad, float32(t.H())-2*pad-uu
+
 		if i < len(grid.colors) && grid.colors[i][3] > 0 {
 			rd.RoundBox(float32(t.Xmin)+pad, float32(t.Ymin)+pad, pw, ph, 0.2*uu, rasm.CnrAll, grid.colors[i])
 		} else {
@@ -348,13 +377,17 @@ func (grid *Gridview) Draw(rd *rasm.Renderer) {
 			rd.Icon(icon, float32(t.Xmin)+float32(t.W())*0.5,
 				float32(t.Ymin)+pad+ph*0.5, nil, 1, min(pw, ph)*0.6)
 		}
+
 		lr := rasm.R(t.Xmin, t.Ymax-int(1.15*uu), t.W(), int(uu))
 		col := rd.Theme.ListItem.Text
+
 		if sel {
 			col = rd.Theme.ListItem.TextSel
 		}
+
 		rd.TextIn(lr, grid.Items[i], col, rasm.AlignCenter, false)
 	}
+
 	rd.ClipPop()
 }
 

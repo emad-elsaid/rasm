@@ -23,6 +23,7 @@ func TestNodeEditor_ViewAll(t *testing.T) {
 		nodeLayout(t, ctx, editor, 0, 0, 1)
 
 		editor.ViewAll()
+
 		z := editor.Zoom()
 		require.GreaterOrEqual(t, z, 0.09)
 		require.LessOrEqual(t, z, 1.0)
@@ -40,6 +41,7 @@ func TestNodeEditor_ViewAll(t *testing.T) {
 		nodeLayout(t, ctx2, editor2, 0, 0, 1)
 		editor2.ViewAll()
 		require.Equal(t, float64(1), editor2.Zoom())
+
 		x, y := editor2.Pan()
 		require.Equal(t, 200.0, x)
 		require.Equal(t, 150.0, y)
@@ -47,10 +49,13 @@ func TestNodeEditor_ViewAll(t *testing.T) {
 
 	t.Run("NodeEditorViewAllInvalidates", func(t *testing.T) {
 		ctx, editor := nodeRig(t, 400, 300)
+
 		ctx.LayoutDirty = true
 		ctx.Layout() // the editor needs its rect before damage can land
+
 		ctx.FullDirty = false
 		ctx.Dirty = ctx.Dirty[:0]
+
 		editor.ViewAll()
 		require.NotEmpty(t, ctx.Dirty, "view_all repaints the editor")
 	})
@@ -62,6 +67,7 @@ func TestNodeEditor_Pan(t *testing.T) {
 	check := checkbox.New("", false, checkbox.Opt{})
 	require.True(t, n.Add(check))
 	nodeLayout(t, ctx, editor, 40, 30, 1)
+
 	r := gpu.NewRaster(700, 500)
 	_, drawErr := ctx.Render(r, 700, 500, true)
 	require.NoError(t, drawErr)
@@ -70,6 +76,7 @@ func TestNodeEditor_Pan(t *testing.T) {
 	require.Equal(t, 1, ctx.Button(x, y, 2, false, 0))
 	ctx.Motion(x+40, y+25, rasm.Button2)
 	ctx.Button(x+40, y+25, 2, true, 0)
+
 	_, drawErr = ctx.Render(r, 700, 500, false)
 	require.NoError(t, drawErr)
 	require.Equal(t, x+40, check.X+10)
@@ -83,6 +90,7 @@ func TestNodeEditor_Zoom(t *testing.T) {
 	body := column.New(column.Opt{})
 	body.Add(button.New("", button.Opt{}))
 	body.Add(checkbox.New("", false, checkbox.Opt{}))
+
 	field := text.New("", "", text.Opt{})
 	body.Add(field)
 	n.Add(body)
@@ -103,6 +111,7 @@ func TestNodeEditor_SetZoom(t *testing.T) {
 			field := text.New("", "", text.Opt{})
 			n.Add(field)
 			nodeLayout(t, ctx, editor, 30, 30, 1)
+
 			r := gpu.NewRaster(700, 500)
 			_, drawErr := ctx.Render(r, 700, 500, true)
 			require.NoError(t, drawErr)
@@ -110,11 +119,13 @@ func TestNodeEditor_SetZoom(t *testing.T) {
 
 			require.Same(t, field.BaseWidget(), ctx.Focus)
 			ctx.Key("x", "x", 0)
+
 			if hide == "zoom" {
 				editor.SetZoom(.25)
 			} else {
 				n.SetCollapsed(true)
 			}
+
 			_, drawErr = ctx.Render(r, 700, 500, false)
 			require.NoError(t, drawErr)
 			require.Nil(t, ctx.Focus)
@@ -122,6 +133,7 @@ func TestNodeEditor_SetZoom(t *testing.T) {
 			require.False(t, field.Visible())
 			n.SetCollapsed(false)
 			editor.SetZoom(1)
+
 			_, drawErr = ctx.Render(r, 700, 500, false)
 			require.NoError(t, drawErr)
 

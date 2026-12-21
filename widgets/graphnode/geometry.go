@@ -48,11 +48,15 @@ type Sock struct {
 // sockParse parses "i|Name|type|value" or "o|Name|type".
 func sockParse(s string) (Sock, bool) {
 	var r Sock
+
 	if len(s) < 2 || (s[0] != 'i' && s[0] != 'o') || s[1] != '|' {
 		return r, false
 	}
+
 	r.Input = s[0] == 'i'
+
 	var rest string
+
 	r.Name, rest, _ = strings.Cut(s[2:], "|")
 	r.Type, rest, _ = strings.Cut(rest, "|")
 	r.Value, _, _ = strings.Cut(rest, "|")
@@ -72,6 +76,7 @@ func (node *GraphNode) Socket(input bool, k int) (Sock, bool) {
 
 				return so, true
 			}
+
 			count++
 		}
 	}
@@ -97,6 +102,7 @@ func inlineOutput(node *GraphNode) bool {
 	if node.State.BodyHeight == 0 || node.SocketCount(false) != 1 {
 		return false
 	}
+
 	out, _ := node.Socket(false, 0)
 
 	return out.Name == ""
@@ -107,6 +113,7 @@ func heightBeforeInputs(node *GraphNode) float32 {
 	if inlineOutput(node) {
 		return max(nodeDY, h)
 	}
+
 	if h > 0 {
 		h += nodeDYS / 2
 	}
@@ -130,7 +137,9 @@ func (node *GraphNode) SocketY(input bool, k int) float32 {
 	if node.Collapsed {
 		return g.Y + nodeDY*0.5
 	}
+
 	var extra float32
+
 	if input {
 		extra = heightBeforeInputs(node)
 	}
@@ -153,6 +162,7 @@ func SocketPos(editor view, node *GraphNode, input bool, k int) (x, y float32, o
 	if node == nil || node.Parent == nil || node.Parent != rasm.BaseOf(editor) {
 		return 0, 0, false
 	}
+
 	if _, ok := node.Socket(input, k); !ok {
 		return 0, 0, false
 	}
@@ -165,6 +175,7 @@ func ScreenRect(editor view, node *GraphNode) (x, y, w, h float32) {
 	if node == nil || node.Parent == nil || node.Parent != rasm.BaseOf(editor) {
 		return 0, 0, 0, 0
 	}
+
 	g := &node.State
 	s := scaleOf(editor)
 

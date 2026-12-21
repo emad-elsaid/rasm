@@ -17,6 +17,7 @@ func RegionName(w rasm.Widget) string {
 	if r := regionProps(n); r != nil {
 		return regionTypeInfo(r.Type).Name
 	}
+
 	if n != nil && rgnOf(n) != nil {
 		return RegionWindow
 	}
@@ -28,10 +29,13 @@ func RegionName(w rasm.Widget) string {
 func RegionSetSide(w rasm.Widget, side string) bool {
 	n, r := regionForUpdate(w)
 	alignment := sideFromName(side)
+
 	if r == nil || alignment < 0 || regionTypeInfo(r.Type).AlignMask&(1<<alignment) == 0 {
 		return false
 	}
+
 	r.Alignment = alignment
+
 	regionPropsChanged(n)
 
 	return true
@@ -52,10 +56,13 @@ func RegionSetHotkey(w rasm.Widget, hotkey string) bool {
 	if r == nil {
 		return false
 	}
+
 	if _, keysym := rasm.ComboParse(hotkey); hotkey != "" && keysym == "" {
 		return false
 	}
+
 	r.Key = hotkey[:min(len(hotkey), 23)]
+
 	regionPropsChanged(n)
 
 	return true
@@ -76,11 +83,13 @@ func RegionSetSize(w rasm.Widget, px int) bool {
 	if r == nil || px < 0 || px > 10000 || r.Alignment == RgnAlignFloat {
 		return false
 	}
+
 	if regionAxisX(r) {
 		r.SizeX = px
 	} else if !regionTypeInfo(r.Type).FixedHeight {
 		r.SizeY = px
 	}
+
 	regionPropsChanged(n)
 
 	return true
@@ -92,6 +101,7 @@ func RegionSize(w rasm.Widget) int {
 	if r == nil {
 		return 0
 	}
+
 	if regionAxisX(r) {
 		return r.SizeX
 	}
@@ -105,7 +115,9 @@ func RegionSetMaxSize(w rasm.Widget, px int) bool {
 	if r == nil || px < 0 || px > 10000 {
 		return false
 	}
+
 	r.MaxSize = px
+
 	regionPropsChanged(n)
 
 	return true
@@ -126,11 +138,13 @@ func RegionSetHidden(w rasm.Widget, hidden bool) bool {
 	if r == nil {
 		return false
 	}
+
 	if hidden {
 		r.Flag |= RgnFlagHidden
 	} else {
 		r.Flag &^= RgnFlagHidden
 	}
+
 	regionPropsChanged(n)
 
 	return true
@@ -149,7 +163,9 @@ func RegionSetOverlap(w rasm.Widget, on bool) bool {
 	if r == nil || on && !regionTypeInfo(r.Type).Overlap {
 		return false
 	}
+
 	r.OverlapOff = !on
+
 	regionPropsChanged(n)
 
 	return true
@@ -168,11 +184,13 @@ func RegionSetResizable(w rasm.Widget, on bool) bool {
 	if r == nil {
 		return false
 	}
+
 	if on {
 		r.Flag &^= RgnFlagNoUserResize
 	} else {
 		r.Flag |= RgnFlagNoUserResize
 	}
+
 	regionPropsChanged(n)
 
 	return true

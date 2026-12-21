@@ -24,6 +24,7 @@ type Tab struct {
 // New is a tab strip over pages; the current page shows below it.
 func New(pages []Tab, o Opt) *Tabs {
 	w := &Tabs{}
+
 	w.Strip = tabstrip.New(func(i int) { tabsReveal(rasm.RendererOf(w), w, i) })
 	rasm.InitBase(w, &w.Selection, &w.HoverIndex, &w.ChoiceItems, &w.HorizontalScroll)
 	o.Apply(w)
@@ -32,6 +33,7 @@ func New(pages []Tab, o Opt) *Tabs {
 	for i, p := range pages {
 		titles[i] = p.Title
 	}
+
 	w.SetItems(titles)
 
 	for _, p := range pages {
@@ -41,6 +43,7 @@ func New(pages []Tab, o Opt) *Tabs {
 			w.Add(column.New(column.Opt{})) // keep title/page indices aligned
 		}
 	}
+
 	w.Configure(o.Current, o.OnChange)
 
 	return w
@@ -66,6 +69,7 @@ func tabsTotal(rd *rasm.Renderer, n *Tabs) int {
 		if k > 0 {
 			total += 2
 		}
+
 		total += int(rd.TextWidth(s, false)) + 2*rasm.RendererOf(n).Unit()
 	}
 
@@ -84,6 +88,7 @@ func tabsReveal(rd *rasm.Renderer, n *Tabs, i int) {
 	if n.W <= 0 || i < 0 || i >= len(n.Items) {
 		return
 	}
+
 	total := tabsTotal(rd, n)
 	x, w := tabGeom(rd, n, i)
 	p := x + tabsOff(rd, n) - n.X
@@ -99,10 +104,12 @@ func tabsChevron(rd *rasm.Renderer, n *Tabs, x, y int) int {
 	if y < n.Y || y >= n.Y+tabH(n) || !tabsOverflow(rd, n) {
 		return 0
 	}
+
 	off, mx, cw := tabsOff(rd, n), max(0, tabsTotal(rd, n)-n.W), tabChevronW(n)
 	if off > 0 && x >= n.X && x < n.X+cw {
 		return tabstrip.Prev
 	}
+
 	if off < mx && x >= n.X+n.W-cw && x < n.X+n.W {
 		return tabstrip.Next
 	}
@@ -119,6 +126,7 @@ func tabGeom(rd *rasm.Renderer, n *Tabs, i int) (x, w int) {
 		if k == i {
 			return xx, tw
 		}
+
 		xx += tw + 2
 	}
 
@@ -131,6 +139,7 @@ func (n *Tabs) Measure(rd *rasm.Renderer) (int, int) {
 
 	for _, c := range n.Kids { // the largest page: switching keeps the size
 		w, h := rasm.Natural(c, rd)
+
 		pw = max(pw, w)
 		ph = max(ph, h)
 	}
@@ -153,6 +162,7 @@ func (n *Tabs) Arrange(rd *rasm.Renderer) {
 	if off := tabstrip.Offset(n.ScrollX, tabsTotal(rd, n), n.W); off != n.ScrollX {
 		n.SetStrip(&n.ScrollX, off)
 	}
+
 	n.SyncReveal()
 
 	for i, c := range n.Kids {
@@ -185,6 +195,7 @@ func (n *Tabs) Hit(x, y int) *rasm.Base {
 	if y < n.Y+tabH(n) {
 		return &n.Base
 	}
+
 	if page := n.CurrentPage(); page != nil {
 		return rasm.Hit(page, x, y)
 	}
@@ -233,10 +244,12 @@ func (n *Tabs) Wheel(e *rasm.InputEvent) int {
 		if e.Delta > 0 {
 			d = 1
 		}
+
 		n.SelectTab(n.Current - d)
 
 		return 1
 	}
+
 	rd := rasm.RendererOf(n)
 	if e.Y < n.Y+tabH(n) && tabsOverflow(rd, n) {
 		tabsScrollBy(rd, n, -n.StripWheelStep(e))
@@ -254,27 +267,33 @@ func (n *Tabs) Draw(rd *rasm.Renderer) {
 	total := tabsTotal(rd, n)
 	off := n.PaintOffset(rd, tabstrip.Offset(n.ScrollX, total, n.W))
 	ov := total > n.W
+
 	if ov {
 		rd.ClipPush(n.X, n.Y, n.W, th)
 	}
 
 	drawTabs(rd, n, off, th, rad)
+
 	if ov {
 		mx, cw := total-n.W, tabChevronW(n)
 		if off > 0 {
 			tabstrip.DrawChevron(rd, n.X, n.Y+2, cw, th-2, 'l', n.Hot == tabstrip.Prev)
 		}
+
 		if off < mx {
 			tabstrip.DrawChevron(rd, n.X+n.W-cw, n.Y+2, cw, th-2, 'h', n.Hot == tabstrip.Next)
 		}
+
 		rd.ClipPop()
 	}
+
 	c := rasm.RGBA(rd.Theme.PanelBack)
 	rd.RoundBox(float32(n.X), float32(n.Y+th), float32(n.W), float32(n.H-th), rad, rasm.CnrAll&^rasm.CnrTL, c)
 }
 
 func drawTabs(rd *rasm.Renderer, n *Tabs, off, th int, rad float32) {
 	const corners = rasm.CnrTL | rasm.CnrTR
+
 	left := n.X - off
 	tx, tw := tabGeom(rd, n, n.Current)
 	x := rd.Tween("active", float32(tx-left), rd.Theme.Motion.Selection)
@@ -288,14 +307,18 @@ func drawTabs(rd *rasm.Renderer, n *Tabs, off, th int, rad float32) {
 		if i != n.Current || float32(pos-left) != x || float32(w) != width {
 			style := rd.Theme.Tab
 			hot := i == n.Hot && i != n.Current
+
 			if hot {
 				rasm.WidgetActiveColor(&style)
 			}
+
 			style = rd.ItemState(i, style, rasm.Btoi(hot)*rasm.STHover)
 			rd.RoundBox(float32(pos), y, float32(w), float32(th-2), rad, corners, rasm.RGBA(style.Inner))
 		}
+
 		pos += w + 2
 	}
+
 	if width > 0 {
 		rd.RoundBox(float32(left)+x, y, width, float32(th), rad, corners, rasm.RGBA(rd.Theme.PanelBack))
 	}
@@ -305,11 +328,14 @@ func drawTabs(rd *rasm.Renderer, n *Tabs, off, th int, rad float32) {
 	for i, s := range n.Items {
 		w := int(rd.TextWidth(s, false)) + pad
 		style := rd.Theme.Tab
+
 		if i == n.Current {
 			style.Text = style.TextSel
 		}
+
 		style = rd.ItemState(-1-i, style, rasm.Btoi(i == n.Current)*rasm.STSelect)
 		rd.TextIn(rasm.R(pos, n.Y+2, w, th-2), s, style.Text, rasm.AlignCenter, false)
+
 		pos += w + 2
 	}
 }
@@ -319,17 +345,21 @@ func (n *Tabs) DrawTree(rd *rasm.Renderer) {
 	if !n.Visible() {
 		return
 	}
+
 	r := rasm.R(n.X-3, n.Y-3, n.W+6, n.H+6)
 	if !rd.ClipVisible(r) {
 		return
 	}
+
 	n.Draw(rd)
+
 	th := tabH(n)
 	rd.ClipPush(n.X, n.Y+th, n.W, max(0, n.H-th))
 
 	for _, c := range n.Kids {
 		rasm.DrawTree(c, rd)
 	}
+
 	rd.ClipPop()
 }
 
@@ -338,13 +368,17 @@ func (n *Tabs) A11yItem(i int, r *rasm.A11yNode) bool {
 	if i >= len(n.Items) {
 		return false
 	}
+
 	tx, tw := tabGeom(rasm.RendererOf(n), n, i)
+
 	r.Role = rasm.RoleTab
 	r.Name = n.Items[i]
 	r.Flags = rasm.A11ySelectable | rasm.A11yClickable
+
 	if i == n.Current {
 		r.Flags |= rasm.A11ySelected
 	}
+
 	r.X, r.Y, r.W, r.H = float32(tx), float32(n.Y), float32(tw), float32(tabH(n))
 
 	return true
@@ -355,6 +389,7 @@ func (n *Tabs) A11yDo(item, action int) int {
 	if item < 0 || action != rasm.A11yClick {
 		return 0
 	}
+
 	n.SelectTab(item)
 
 	return 1

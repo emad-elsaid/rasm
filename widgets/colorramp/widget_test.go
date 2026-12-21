@@ -33,7 +33,9 @@ func TestStops(t *testing.T) {
 		for i := range stops {
 			stops[i] = ColorStop{Pos: float64(i) / 32, Color: rasm.Color{float32(i) / 32, 0, 0, 1}}
 		}
+
 		var got []ColorStop
+
 		editor := New(nil, Opt{OnChange: func(s []ColorStop) { got = s }})
 		SetColorRampStops(editor, stops)
 		requireStops(t, stops, got)
@@ -49,7 +51,9 @@ func TestStops(t *testing.T) {
 	defaults := New(nil, Opt{})
 	requireStops(t, fallbackColorStops(), Stops(defaults))
 	require.InDelta(t, 0.5, Evaluate(defaults, 0.5)[0], 1e-6)
+
 	var got []ColorStop
+
 	editor := New([]ColorStop{
 		{Pos: 0.8, Color: red}, {Pos: 0, Color: black}, {Pos: 0.4, Color: white},
 	}, Opt{
@@ -98,8 +102,10 @@ func TestAddStop(t *testing.T) {
 	t.Run("ColorRampAddStopAt", func(t *testing.T) {
 		n := New(nil, Opt{})
 		AddStop(n, 0.25)
+
 		stops := Stops(n)
 		require.Len(t, stops, 3)
+
 		found := false
 
 		for _, st := range stops {
@@ -107,11 +113,13 @@ func TestAddStop(t *testing.T) {
 				found = true
 			}
 		}
+
 		require.True(t, found, "upstream's add_stop(pos)")
 	})
 
 	t.Run("OnKeepsEditorState", func(t *testing.T) {
 		var got []ColorStop
+
 		r := New(nil, Opt{OnChange: func(s []ColorStop) { got = s }})
 		rasm.On(r, rasm.Handlers{Click: func() {}})
 		AddStop(r)
@@ -127,6 +135,7 @@ func TestInterpolation(t *testing.T) {
 
 func checkRampInterpolation(t *testing.T, editor *ColorRamp) {
 	t.Helper()
+
 	// alternative interpolation evaluates as Rasm's ease curve
 	out := Evaluate(editor, 0.2)
 	require.InDelta(t, 0.5, out[0], 1e-6)
@@ -143,6 +152,7 @@ func checkRampControls(t *testing.T, editor *ColorRamp, red, black, white rasm.C
 	t.Helper()
 	require.Equal(t, "column", editor.Type())
 	require.Len(t, editor.Kids, 3)
+
 	band := editor.band
 	require.NotNil(t, band)
 	require.Equal(t, "ramp", band.Type())
@@ -156,6 +166,7 @@ func checkRampControls(t *testing.T, editor *ColorRamp, red, black, white rasm.C
 	// the active stop is mirrored into the Pos field and the swatch
 	pos := editor.position
 	sw := editor.swatch
+
 	require.NotNil(t, pos)
 	require.NotNil(t, sw)
 	require.InDelta(t, 0.8, pos.Value, 1e-6)
@@ -167,6 +178,7 @@ func checkRampControls(t *testing.T, editor *ColorRamp, red, black, white rasm.C
 
 func TestActive(t *testing.T) {
 	var got []ColorStop
+
 	editor := New(nil, Opt{OnChange: func(stops []ColorStop) { got = stops }})
 	band, pos, sw := editor.band, editor.position, editor.swatch
 

@@ -115,6 +115,7 @@ func TestBase_Add(t *testing.T) {
 
 		t.Run("TypedNilChild", func(t *testing.T) {
 			var child *counterButton
+
 			parent := column.New(column.Opt{}, child)
 			require.Zero(t, parent.ChildCount())
 			parent.Remove(child)
@@ -126,6 +127,7 @@ func TestBase_Add(t *testing.T) {
 		root := column.New(column.Opt{})
 		first := newCounterButton()
 		second := newCounterButton()
+
 		require.Equal(t, "counter", first.Type())
 		require.Nil(t, first.Parent)
 		require.Same(t, first, first.Widget)
@@ -137,7 +139,9 @@ func TestBase_Add(t *testing.T) {
 
 		ctx := rasm.NewContext(root)
 		defer ctx.Free()
+
 		first.Weight = 2
+
 		require.False(t, root.Add(&counterButton{}))
 		require.True(t, root.Add(first))
 		require.True(t, root.Add(second))
@@ -166,17 +170,21 @@ func TestContext_SetHeader(t *testing.T) {
 	t.Run("ReplaceDuringPress", func(t *testing.T) {
 		ctx := rasm.NewContext(newDot())
 		defer ctx.Free()
+
 		r := gpu.NewRaster(300, 200)
 		old := newCounterButton()
 		ctx.SetHeader(old)
+
 		_, drawErr := ctx.Render(r, 300, 200, true)
 		require.NoError(t, drawErr)
+
 		x, y := old.X+old.W/2, old.Y+old.H/2
 		ctx.Press(x, y, 0)
 		ctx.SetHeader(old)
 		require.Same(t, &old.Base, ctx.Grab)
 
 		ctx.SetHeader(newCounterButton())
+
 		_, drawErr = ctx.Render(r, 300, 200, false)
 		require.NoError(t, drawErr)
 		ctx.Release(x, y, 0)
@@ -187,8 +195,10 @@ func TestContext_SetHeader(t *testing.T) {
 	t.Run("RemoveFocusedHeader", func(t *testing.T) {
 		ctx := rasm.NewContext(newDot())
 		defer ctx.Free()
+
 		field := textarea.New("draft", textarea.Opt{})
 		ctx.SetHeader(field)
+
 		_, drawErr := ctx.Render(gpu.NewRaster(300, 200), 300, 200, true)
 		require.NoError(t, drawErr)
 		ctx.FocusNode(field)
@@ -201,9 +211,13 @@ func TestContext_SetHeader(t *testing.T) {
 		child := newDot()
 		root := column.New(column.Opt{}, child)
 		a := rasm.NewContext(root)
+
 		defer a.Free()
+
 		b := rasm.NewContext(column.New(column.Opt{}))
+
 		defer b.Free()
+
 		header := newDot()
 		a.SetHeader(header)
 		b.SetHeader(child)
@@ -217,6 +231,7 @@ func TestContext_SetHeader(t *testing.T) {
 			other.Free()
 			require.Same(t, a, mounted.BaseWidget().Ctx())
 		}
+
 		require.False(t, b.Root.Add(root))
 		require.False(t, b.Root.Add(header))
 		b.OpenPopup(header, b.Root, nil)
@@ -247,6 +262,7 @@ func TestContext_SetHeader(t *testing.T) {
 		root := column.New(column.Opt{})
 		header := column.New(column.Opt{})
 		ctx := rasm.NewContext(root)
+
 		defer ctx.Free()
 
 		ctx.SetHeader(header)
@@ -262,13 +278,18 @@ func TestBase_Invalidate(t *testing.T) {
 		root := column.New(column.Opt{})
 		button := newCounterButton()
 		require.True(t, root.Add(button))
+
 		ctx := rasm.NewContext(root)
+
 		defer ctx.Free()
+
 		ctx.Configure(200, 100)
 		ctx.Layout()
 
 		rasm.Invalidate(button)
+
 		ctx.LayoutDirty = false
+
 		rasm.Relayout(button)
 		require.True(t, ctx.LayoutDirty)
 
@@ -281,7 +302,9 @@ func TestBase_Invalidate(t *testing.T) {
 	t.Run("InvalidateNilWidgetIsSafe", func(t *testing.T) {
 		require.NotPanics(t, func() {
 			rasm.Invalidate(nil)
+
 			var button *counterButton
+
 			rasm.Invalidate(button)
 		})
 	})
@@ -290,8 +313,10 @@ func TestBase_Invalidate(t *testing.T) {
 func rig() (*rasm.Context, *rasm.Base) {
 	rasm.SetScale(1)
 	rasm.MeasureReset()
+
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := rasm.NewContext(root)
+
 	ctx.WinW, ctx.WinH = 400, 300
 	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
 
@@ -350,6 +375,7 @@ func TestContext_FocusNode(t *testing.T) {
 	ctx, root := rig()
 
 	txt := text.New("", "", text.Opt{})
+
 	txt.Text = "abc"
 	root.Add(txt)
 	ctx.FocusNode(txt)
@@ -375,10 +401,13 @@ func TestContext_FocusNode(t *testing.T) {
 
 	txt.Edit = rasm.NewTextEdit(txt.Text, false)
 	require.NotNil(t, rasm.ImeCompOf(txt.BaseWidget()))
+
 	num.Edit = rasm.NewTextEdit("1", false)
 	require.Nil(t, rasm.ImeCompOf(num.BaseWidget()))
+
 	sl.Edit = rasm.NewTextEdit("0", false)
 	require.Nil(t, rasm.ImeCompOf(sl.BaseWidget()))
+
 	hot := hotkey.New("", "", hotkey.Opt{})
 	require.Nil(t, rasm.ImeCompOf(hot.BaseWidget()))
 	require.NotNil(t, rasm.ImeCompOf(ta)) // the textarea's own composition
@@ -387,9 +416,12 @@ func TestContext_FocusNode(t *testing.T) {
 func TestBeginEdit(t *testing.T) {
 	ctx, root := rig()
 	a := text.New("", "", text.Opt{})
+
 	a.Text = "one"
 	root.Add(a)
+
 	b := text.New("", "", text.Opt{})
+
 	b.Text = "two"
 	root.Add(b)
 

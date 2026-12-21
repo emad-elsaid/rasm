@@ -16,6 +16,7 @@ func main() {
 
 		return
 	}
+
 	// #region menu-show
 	app := app.NewAppWith(
 		"MenuShow",

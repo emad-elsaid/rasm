@@ -17,9 +17,12 @@ import (
 
 func TestProbe(t *testing.T) {
 	img := image.NewRGBA(image.Rect(0, 0, 3, 2))
+
 	var bitmap, tagged bytes.Buffer
+
 	require.NoError(t, bmp.Encode(&bitmap, img))
 	require.NoError(t, tiff.Encode(&tagged, img, nil))
+
 	const webp = "RIFF\x1c\x00\x00\x00WEBPVP8L\x0f\x00\x00\x00/\x00\x00\x00\x00\x07\x10\xfd\x8f\xfe\x07\"\xa2\xff\x01\x00"
 
 	cases := []struct {
@@ -58,12 +61,14 @@ func TestProbe(t *testing.T) {
 			require.Equal(t, tc.frames, info.Frames)
 			require.Equal(t, tc.name, imbuf.ImageFormatName(tc.format))
 			require.Equal(t, tc.format, imbuf.DetectFormat(tc.data))
+
 			ib := decodeOK(t, tc.data)
 
 			require.Equal(t, tc.format, ib.Format())
 			require.Equal(t, tc.frames, ib.Frames)
 		})
 	}
+
 	_, ok := imbuf.Probe([]byte("not an image"))
 	require.False(t, ok)
 }
@@ -72,11 +77,13 @@ func TestProbeFile(t *testing.T) {
 	t.Run("ProbeFile", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "a.png")
 		require.NoError(t, os.WriteFile(path, testPNG(t, 5, 3), 0o644))
+
 		info, ok := imbuf.ProbeFile(path)
 		require.True(t, ok)
 		require.Equal(t, imbuf.ImagePNG, info.Format)
 		require.Equal(t, 5, info.Width)
 		require.Equal(t, 3, info.Height)
+
 		_, ok = imbuf.ProbeFile(filepath.Join(t.TempDir(), "missing.png"))
 		require.False(t, ok)
 	})
@@ -87,8 +94,10 @@ func TestProbeFile(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, f.Truncate(imbuf.ImBufMaxProbeBytes*4)) // a sparse file: no real allocation
 		require.NoError(t, f.Close())
+
 		_, ok := imbuf.ProbeFile(path)
 		require.False(t, ok)
+
 		_, err = imbuf.LoadFileLimit(path, 0, 0, 1024)
 		require.ErrorIs(t, err, imbuf.ErrFileTooLarge)
 	})

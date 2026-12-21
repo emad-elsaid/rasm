@@ -37,6 +37,7 @@ func ActiveTheme() *Theme {
 	if t := activeTheme.Load(); t != nil {
 		return t
 	}
+
 	activeTheme.CompareAndSwap(nil, &initialTheme)
 
 	return activeTheme.Load()
@@ -53,6 +54,7 @@ func updateActiveTheme(fn func(*Theme)) {
 		old := ActiveTheme()
 		t := *old
 		fn(&t)
+
 		if activeTheme.CompareAndSwap(old, &t) {
 			return
 		}
@@ -71,6 +73,7 @@ func ThemeGen() int {
 // ThemeName returns the active theme name, defaulting to dark.
 func ThemeName() string {
 	themeEnvInit()
+
 	if p := themeName.Load(); p != nil {
 		return *p
 	}
@@ -84,16 +87,20 @@ var ErrUnknownTheme = errors.New("unknown theme") // shared: callers can disting
 // SetTheme selects a registered theme or preset, leaving the theme unchanged on ErrUnknownTheme.
 func SetTheme(name string) error {
 	themeMarked.Store(true) // Even an invalid choice suppresses RASM_THEME.
+
 	if name == "" {
 		return fmt.Errorf("%w: empty name", ErrUnknownTheme)
 	}
+
 	if setRegisteredTheme(name) {
 		return nil
 	}
+
 	t := themeFromName(name)
 	if t < 0 {
 		return fmt.Errorf("%w: %q", ErrUnknownTheme, name)
 	}
+
 	themeFrom(t)
 
 	return nil
@@ -122,14 +129,18 @@ var themeEnvMu sync.Mutex
 func themeEnvInit() {
 	themeEnvMu.Lock()
 	defer themeEnvMu.Unlock()
+
 	if themeMarked.Load() {
 		return
 	}
+
 	themeMarked.Store(true)
+
 	env := os.Getenv("RASM_THEME")
 	if env == "" {
 		return
 	}
+
 	if t := themeFromName(env); t > 0 { // Dark is already the default.
 		themeFrom(t)
 	}
@@ -137,6 +148,7 @@ func themeEnvInit() {
 
 func themeFrom(light int) {
 	themeLight.Store(light != 0)
+
 	if themeLight.Load() {
 		setActiveTheme(theme.LightTheme)
 		setThemeName("light")
@@ -144,6 +156,7 @@ func themeFrom(light int) {
 		setActiveTheme(theme.DarkTheme)
 		setThemeName("dark")
 	}
+
 	setActiveThemeDef(nil)
 	resetAppliedText() // leaving a custom theme that set the text
 	themeChanged()
@@ -159,8 +172,11 @@ func (r *ThemeRegistry) Apply(ctx *Context, name string) bool {
 	if ctx == nil {
 		return false
 	}
-	var t Theme
-	var text *themeDef
+
+	var (
+		t    Theme
+		text *themeDef
+	)
 
 	switch {
 	case strings.EqualFold(name, "dark"):
@@ -172,14 +188,18 @@ func (r *ThemeRegistry) Apply(ctx *Context, name string) bool {
 		if found == nil {
 			return false
 		}
+
 		t = materializeTheme(found)
 		text = found
 	}
+
 	ctx.Theme = &t
 	ctx.style.palette = &t
 	ctx.style.text = text
 	ctx.themeSeen = int32(ThemeGen())
+
 	MeasureReset()
+
 	ctx.LayoutDirty = true
 	ctx.FullDirty = true
 	ctx.Request()
@@ -215,6 +235,7 @@ func settingsNow() *runtimeSettings {
 	if s := currentSettings.Load(); s != nil {
 		return s
 	}
+
 	s := &runtimeSettings{scale: 1, fontPoints: 11, shadow: true, textMode: DefaultTextMode}
 	currentSettings.CompareAndSwap(nil, s)
 
@@ -226,6 +247,7 @@ func updateSettings(fn func(*runtimeSettings)) {
 		old := settingsNow()
 		s := *old
 		fn(&s)
+
 		if currentSettings.CompareAndSwap(old, &s) {
 			return
 		}
@@ -237,6 +259,7 @@ func ClampF(v, lo, hi float32) float32 {
 	if v < lo {
 		return lo
 	}
+
 	if v > hi {
 		return hi
 	}
@@ -260,9 +283,12 @@ func (ctx *Context) SetScale(scale float32) {
 	if ctx == nil {
 		return
 	}
+
 	ctx.style.scale = ClampF(scale, 0.5, 4)
 	ctx.style.scaleSet = true
+
 	MeasureReset()
+
 	ctx.LayoutDirty = true
 	ctx.FullDirty = true
 	ctx.Request()
@@ -383,6 +409,7 @@ func RGBA(c [4]uint8) [4]float32 {
 // RGBAAlpha converts a byte color to floats and multiplies its opacity by alpha.
 func RGBAAlpha(c [4]uint8, alpha float32) [4]float32 {
 	out := RGBA(c)
+
 	out[3] *= alpha
 
 	return out

@@ -76,9 +76,11 @@ func TestCanvasXY(t *testing.T) {
 	x, y := canvasXY(110, 60, 10, 20, 500, 300, 1000, 600)
 	require.Equal(t, 200, x)
 	require.Equal(t, 80, y)
+
 	x, y = canvasXY(0, 0, 0, 0, 0, 0, 800, 600)
 	require.Equal(t, 0, x)
 	require.Equal(t, 0, y)
+
 	x, y = canvasXY(-5.4, -5.6, 0, 0, 100, 100, 200, 200)
 	require.Equal(t, -11, x)
 	require.Equal(t, -11, y)
@@ -123,6 +125,7 @@ func TestRgbaRect(t *testing.T) {
 func TestImageRowOffsets(t *testing.T) {
 	// a 2x2 rect at (1,1) in a 4x3 stride: rows are 4 pixels apart
 	require.Equal(t, []int{20, 36}, imageRowOffsets(1, 1, 2, 4))
+
 	// the rect's rows land where the full frame has them, not contiguously
 	stride, x, y, w, h := 6, 1, 1, 3, 2
 
@@ -130,6 +133,7 @@ func TestImageRowOffsets(t *testing.T) {
 	for i := range full {
 		full[i] = byte(i % 251)
 	}
+
 	dst := append([]byte(nil), full...)
 
 	src := make([]byte, w*h*4)
@@ -140,6 +144,7 @@ func TestImageRowOffsets(t *testing.T) {
 	for row, off := range imageRowOffsets(x, y, h, stride) {
 		copy(dst[off:off+w*4], src[row*w*4:(row+1)*w*4])
 	}
+
 	require.Equal(t, full, dst, "the rect copies row by row at its stride offset")
 }
 
@@ -150,8 +155,10 @@ func TestCanvasCursor(t *testing.T) {
 		name := canvasCursor(k)
 		require.NotEmpty(t, name)
 		require.False(t, seen[name], "cursor %d repeats %q", k, name)
+
 		seen[name] = true
 	}
+
 	require.Equal(t, "default", canvasCursor(-1))
 	require.Equal(t, "default", canvasCursor(rasm.CursorProgress+1))
 }

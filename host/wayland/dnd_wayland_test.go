@@ -46,18 +46,24 @@ func motionBytes(x, y float32) []byte {
 // dndFixture is a loop-synchronous host with one window and one drag offer.
 func dndFixture(t *testing.T) (*hostState, *dataDevice, *[]DragEvent) {
 	t.Helper()
+
 	h := &hostState{syncMode: true, offers: map[uint32]*wl.DataOffer{}, offerMimes: map[uint32][]string{}}
 	win := &Window{host: h, ctx: rasm.NewContext(column.New(column.Opt{})), open: true, surface: &wl.Surface{}}
 	win.surface.SetID(5)
+
 	h.windows = []*Window{win}
 
 	offer := &wl.DataOffer{}
 	offer.SetID(9)
+
 	h.offers[9] = offer
+
 	d := &dataDevice{h: h}
+
 	h.dataDevice = d
 
 	var events []DragEvent
+
 	win.SetDragHandler(func(e DragEvent) { events = append(events, e) })
 
 	return h, d, &events
@@ -66,6 +72,7 @@ func dndFixture(t *testing.T) (*hostState, *dataDevice, *[]DragEvent) {
 func TestHostState_DragEnter(t *testing.T) {
 	t.Run("DragEnterMotionDropURIList", func(t *testing.T) {
 		h, d, events := dndFixture(t)
+
 		h.offerMimes[9] = []string{"text/plain;charset=utf-8", "text/uri-list"}
 		// a drag from this process: the payload is local, no pipe round-trip
 		h.dragSource = &wl.DataSource{}
@@ -74,6 +81,7 @@ func TestHostState_DragEnter(t *testing.T) {
 
 		d.Dispatch(1, -1, enterBytes(42, 5, 12.5, 7.25, 9))
 		require.Len(t, *events, 1)
+
 		enter := (*events)[0]
 		require.Equal(t, DragEnter, enter.Phase)
 		require.Equal(t, 12.5, enter.X)
@@ -87,6 +95,7 @@ func TestHostState_DragEnter(t *testing.T) {
 
 		d.Dispatch(4, -1, nil)
 		require.Len(t, *events, 3)
+
 		drop := (*events)[2]
 		require.Equal(t, DragDrop, drop.Phase)
 		require.Equal(t, "text/uri-list", drop.Mime)
@@ -97,7 +106,9 @@ func TestHostState_DragEnter(t *testing.T) {
 
 	t.Run("DragEnterWithoutATextMimeIsIgnored", func(t *testing.T) {
 		h, d, events := dndFixture(t)
+
 		h.offerMimes[9] = []string{"image/png"}
+
 		d.Dispatch(1, -1, enterBytes(1, 5, 0, 0, 9))
 		require.Empty(t, *events)
 		require.Nil(t, h.drag)
@@ -105,7 +116,9 @@ func TestHostState_DragEnter(t *testing.T) {
 
 	t.Run("DragEnterUnknownSurfaceIsIgnored", func(t *testing.T) {
 		h, d, events := dndFixture(t)
+
 		h.offerMimes[9] = []string{"text/plain"}
+
 		d.Dispatch(1, -1, enterBytes(1, 77, 0, 0, 9))
 		require.Empty(t, *events)
 		require.Nil(t, h.drag)
@@ -116,17 +129,22 @@ func TestHostState_DragEnter(t *testing.T) {
 	// later drop would deliver the old payload.
 	t.Run("DragEnterUnacceptableOfferDropsStaleDrag", func(t *testing.T) {
 		h, d, events := dndFixture(t)
+
 		h.offerMimes[9] = []string{"text/plain"}
+
 		d.Dispatch(1, -1, enterBytes(1, 5, 0, 0, 9))
 		require.NotNil(t, h.drag)
 
 		other := &wl.DataOffer{}
 		other.SetID(10)
+
 		h.offers[10] = other
 		h.offerMimes[10] = []string{"image/png"}
+
 		d.Dispatch(1, -1, enterBytes(2, 5, 0, 0, 10))
 		require.Nil(t, h.drag, "the stale drag is gone")
 		require.Len(t, *events, 1, "only the first enter reached the handler")
+
 		_, kept := h.offers[9]
 		require.False(t, kept, "the stale offer is forgotten")
 
@@ -137,7 +155,9 @@ func TestHostState_DragEnter(t *testing.T) {
 
 func TestHostState_DragLeave(t *testing.T) {
 	h, d, events := dndFixture(t)
+
 	h.offerMimes[9] = []string{"text/plain;charset=utf-8"}
+
 	d.Dispatch(1, -1, enterBytes(1, 5, 1, 2, 9))
 	require.NotNil(t, h.drag)
 	d.Dispatch(2, -1, nil)
@@ -149,13 +169,18 @@ func TestHostState_DragLeave(t *testing.T) {
 func TestHostState_DragDrop(t *testing.T) {
 	t.Run("local paths routed to the editor in device pixels", func(t *testing.T) {
 		var paths []string
+
 		field := textarea.New("", textarea.Opt{OnDropFiles: func(files []string) { paths = files }})
 		s := coretest.New(column.New(column.Opt{Padding: 20}, field), 400, 300)
+
 		defer s.Close()
+
 		s.Frame()
+
 		h, dev, _ := dndFixture(t)
 		win := h.windows[0]
 		win.SetDragHandler(nil)
+
 		win.ctx, win.rscale = s.Ctx, 2
 		h.offerMimes[9] = []string{"text/uri-list"}
 
@@ -164,6 +189,7 @@ func TestHostState_DragDrop(t *testing.T) {
 			"file:///tmp/a%20b", "file://localhost/tmp/c", "file:relative",
 			"file://remote/share", "https://example.org/file", "file:///tmp/%00",
 		}
+
 		dev.Dispatch(1, -1, enterBytes(42, 5, float32(field.X+4)/2, float32(field.Y+4)/2, 9))
 		dev.Dispatch(4, -1, nil)
 		require.Equal(t, []string{"/tmp/a b", "/tmp/c"}, paths)
@@ -212,9 +238,11 @@ func TestWindow_DragStart(t *testing.T) {
 
 	t.Run("WaylandDragLive", func(t *testing.T) {
 		liveHost(t)
+
 		if g.dataDevice == nil {
 			t.Fatal("no wl_data_device")
 		}
+
 		if socket := os.Getenv("RASM_SWAY_TEST_SOCKET"); socket != "" {
 			win, _ := newInputWindow(t)
 			cursor := func(action string) {
@@ -235,7 +263,9 @@ func TestWindow_DragStart(t *testing.T) {
 			cursor("set 512 384")
 			wait("pointer focus", func() bool { return g.pointerWin == win })
 			cursor("press button1")
+
 			defer cursor("release button1")
+
 			wait("press", func() bool { return g.buttons == rasm.Button1 })
 			require.True(t, win.DragStart("hello", []string{"file:///tmp/a"}))
 			cursor("move 1 0")
@@ -243,13 +273,17 @@ func TestWindow_DragStart(t *testing.T) {
 
 			return
 		}
+
 		ctx := rasm.NewContext(column.New(column.Opt{}))
 		win, err := NewWindow("drag test", ctx, 32, 32)
 		require.NoError(t, err)
+
 		defer win.Free()
+
 		if g.lastSerial() == 0 {
 			t.Fatal("no input serial: start_drag needs a real press, so a synthetic drag cannot run without a human")
 		}
+
 		require.True(t, win.DragStart("hello", []string{"file:///tmp/a"}))
 	})
 }
@@ -259,6 +293,7 @@ func TestHostState_DragPayload(t *testing.T) {
 		h := &hostState{dragText: "hello", dragURIs: []string{"file:///a", "file:///b"}}
 		require.Equal(t, "hello", h.dragPayload("text/plain"))
 		require.Equal(t, "file:///a\r\nfile:///b\r\n", h.dragPayload("text/uri-list"))
+
 		h.dragURIs = nil
 		require.Empty(t, h.dragPayload("text/uri-list"), "no URIs is an empty list")
 	})
@@ -268,8 +303,11 @@ func TestHostState_DragPayload(t *testing.T) {
 		h := &hostState{dragText: "x"}
 		src := &wl.DataSource{}
 		win := &Window{}
+
 		var wg sync.WaitGroup
+
 		wg.Add(2)
+
 		go func() {
 			defer wg.Done()
 
@@ -288,6 +326,7 @@ func TestHostState_DragPayload(t *testing.T) {
 				h.clearDragSource(src)
 			}
 		}()
+
 		wg.Wait()
 	})
 }

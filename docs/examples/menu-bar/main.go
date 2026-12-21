@@ -18,6 +18,7 @@ func main() {
 
 		return
 	}
+
 	// #region menu-bar
 	file := menubutton.New(
 		"File",

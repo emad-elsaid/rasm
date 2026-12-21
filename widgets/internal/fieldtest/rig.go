@@ -32,9 +32,12 @@ func Pixel(r *gpu.Raster, x, y int) uint32 {
 func Layout[W rasm.Widget](t *testing.T, n W) (*rasm.Context, *rasm.Base, W) {
 	t.Helper()
 	Frame(240, 120)
+
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := rasm.NewContext(root)
+
 	ctx.WinW, ctx.WinH = 240, 120
+
 	root.Add(n)
 	ctx.Layout()
 
@@ -60,6 +63,7 @@ func CountAbove(r *gpu.Raster, x0, y0, x1, y1, threshold int) int {
 // Draw paints a laid-out tree onto a fresh frame.
 func Draw(root *rasm.Base) *gpu.Raster {
 	r := Frame(240, 120)
+
 	rasm.DrawTree(root, Renderer)
 
 	return r

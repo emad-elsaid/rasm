@@ -78,6 +78,7 @@ func (n *Base) AnimationValue(prop int) ([4]float32, int, bool) {
 		if !ok {
 			return [4]float32{}, anim.UnitNone, false
 		}
+
 		v = float32(r.FactorAmount())
 	case PropWeight:
 		v = n.Weight
@@ -93,6 +94,7 @@ func (n *Base) SetAnimationValue(prop int, value []float32, _ int) {
 	if n == nil || len(value) == 0 {
 		return
 	}
+
 	if len(value) == 4 {
 		switch prop {
 		case anim.PropColor, anim.PropValue:
@@ -131,6 +133,7 @@ func AnimNodeHas(widget Widget, prop, n int) bool {
 	if BaseOf(widget) == nil || n <= 0 {
 		return false
 	}
+
 	w := BaseOf(widget).Widget
 	if n == 4 {
 		_, bg := w.(animatedFill)

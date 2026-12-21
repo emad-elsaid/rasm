@@ -33,6 +33,7 @@ func New(value string, o Opt) *Autocomplete {
 // WidgetInfo preserves multiline input and accessibility behavior.
 func (w *Autocomplete) WidgetInfo() rasm.Metadata {
 	m := w.Textarea.WidgetInfo()
+
 	m.Name = "autocomplete"
 
 	return m
@@ -44,17 +45,22 @@ func (w *Autocomplete) Key(e *rasm.InputEvent) int {
 	if ctx == nil || ctx.Focus != &w.Base || !w.Enabled() {
 		return 0
 	}
+
 	if w.popup != nil && ctx.PopupIndex(w.popup) >= 0 && !ctx.ImeComposing() {
 		if e.Mods == 0 && w.popupKey(e) {
 			return 1
 		}
 	}
+
 	w.dismiss(ctx)
+
 	text, caret := w.TextValue(), textarea.Caret(&w.Textarea)
 	handled := w.Textarea.Key(e)
+
 	if handled == 0 || w.Ctx() != ctx || ctx.Focus != &w.Base {
 		return handled
 	}
+
 	if text != w.TextValue() || caret != textarea.Caret(&w.Textarea) {
 		w.Suggest()
 	}
@@ -68,31 +74,41 @@ func (w *Autocomplete) Suggest() {
 	if ctx == nil || ctx.Focus != &w.Base || w.suggest == nil {
 		return
 	}
+
 	w.dismiss(ctx)
+
 	if ctx.ImeComposing() || w.HasSelection() || ctx.PopupCount() != 0 {
 		return
 	}
+
 	end := textarea.Caret(&w.Textarea)
 	text := w.TextValue()
 	start := 0
+
 	if i := strings.LastIndexFunc(text[:end], unicode.IsSpace); i >= 0 {
 		_, size := utf8.DecodeRuneInString(text[i:end])
+
 		start = i + size
 	}
+
 	if start == end || (text[start] != '@' && text[start] != '/') {
 		return
 	}
+
 	trigger := rune(text[start])
 	names := w.suggest(trigger, text[start+1:end])
+
 	if w.Ctx() != ctx || ctx.Focus != &w.Base || ctx.PopupCount() != 0 {
 		return
 	}
+
 	items := make([]rasm.MenuItem, 0, len(names))
 
 	for _, name := range names {
 		if name == "" {
 			continue
 		}
+
 		items = append(items, rasm.MenuItem{
 			Text: string(trigger) + name, Enabled: 1, Checked: -1,
 			Fn: func(any) {
@@ -100,23 +116,34 @@ func (w *Autocomplete) Suggest() {
 					textarea.Caret(&w.Textarea) != end {
 					return
 				}
+
 				ctx.FocusNode(w)
 				textarea.SetSelection(&w.Textarea, start, end)
 				w.Textarea.Key(&rasm.InputEvent{Keysym: "Paste", Text: string(trigger) + name + " "})
+
 				if w.onPick != nil {
 					w.onPick(trigger, name)
 				}
 			},
 		})
 	}
+
+	w.openSuggestions(ctx, items)
+}
+
+func (w *Autocomplete) openSuggestions(ctx *rasm.Context, items []rasm.MenuItem) {
 	if len(items) == 0 {
 		return
 	}
+
 	w.popup = menu.New(items, menu.Opt{})
 	w.popup.Hot = 0
+
 	r := w.CaretRect()
 	p := w.popup.Placement()
+
 	p.AtX, p.AtY = r.Xmin, r.Ymax
+
 	ctx.OpenPopup(w.popup, w, nil)
 }
 
@@ -124,9 +151,11 @@ func (w *Autocomplete) dismiss(ctx *rasm.Context) {
 	if w.popup == nil {
 		return
 	}
+
 	if i := ctx.PopupIndex(w.popup); i >= 0 {
 		ctx.ClosePopupsAfter(ctx.Popup(i - 1))
 	}
+
 	w.popup = nil
 }
 

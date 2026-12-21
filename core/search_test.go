@@ -107,6 +107,7 @@ func TestStringSearch_Query(t *testing.T) {
 		s := NewStringSearch[string](nil, HeuristicFirstGroup)
 		s.Add("old thing (deprecated)", "dep", 0)
 		s.Add("new thing", "new", 0)
+
 		results := s.Query("thing")
 		require.Len(t, results, 2)
 		require.Equal(t, "new", results[0]) // deprecated sorts to the bottom
@@ -122,6 +123,7 @@ func TestStringSearch_Query(t *testing.T) {
 		for i, str := range []string{"cube a", "cube", "cubes long", "cube x", "cube y"} {
 			s.Add(str, i, 0)
 		}
+
 		require.Equal(t, []int{1, 0, 3, 4, 2}, s.Query("cube"))
 
 		w := NewStringSearch[int](nil, HeuristicFirstGroup)

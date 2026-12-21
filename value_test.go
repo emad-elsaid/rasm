@@ -109,11 +109,14 @@ func TestValueContextItems(t *testing.T) {
 // pasteInto runs the value paste path and returns the parsed text.
 func pasteInto(n *Base) string {
 	var got string
+
 	ctx := n.Ctx()
 	clipboard := ctx.ClipboardGet()
 	pasteNode := InitBase(&pasteTestClass{Meta: Metadata{Name: "paste-test"}, got: &got})
 	pasteCtx := NewContext(pasteNode)
+
 	defer pasteCtx.Free()
+
 	pasteCtx.ClipboardSet(clipboard)
 	valuePaste(pasteNode)
 

@@ -25,8 +25,11 @@ func rctfFromRcti(src *rasm.Rect) core.Rctf {
 
 func rctfPad(r *core.Rctf, x, y float32) {
 	r.Xmin -= x
+
 	r.Xmax += x
+
 	r.Ymin -= y
+
 	r.Ymax += y
 }
 
@@ -46,18 +49,23 @@ func roundbox(rd *rasm.Renderer, space rasm.Rect, r *core.Rctf, inner, outline *
 	if w <= 0 || h <= 0 {
 		return
 	}
+
 	wb := gpu.WidgetBase{}
+
 	wb.Rect = [4]float32{wx(space, r.Xmin), wy(space, r.Ymax), w, h}
 	wb.Rad = min(rad, 0.5*min(w, h))
 	wb.Radi = max(0, wb.Rad-outlineWidth)
 	wb.Corners = corners
+
 	if inner != nil {
 		wb.Inner1 = *inner
 		wb.Inner2 = *inner
 	}
+
 	if outline != nil {
 		wb.Outline = *outline
 	}
+
 	wb.Pixelsize = outlineWidth
 	rd.R.WidgetBase(&wb)
 }
@@ -68,16 +76,23 @@ func screenFill(rd *rasm.Renderer, space rasm.Rect, xmin, xmax, ymin, ymax float
 	}
 }
 
-// roundedCorners fills the space outside the rounded corners.
-func roundedCorners(rd *rasm.Renderer, space rasm.Rect, rect *core.Rctf, color [4]float32, corners int) {
-	rad := editorRadius(rd)
-
+func cornerOffsets(rad float32) [4][2]float32 {
 	vec := [4][2]float32{{0.195, 0.02}, {0.55, 0.169}, {0.831, 0.45}, {0.98, 0.805}}
 	for a := range 4 {
 		vec[a][0] *= rad
 		vec[a][1] *= rad
 	}
+
+	return vec
+}
+
+// roundedCorners fills the space outside the rounded corners.
+func roundedCorners(rd *rasm.Renderer, space rasm.Rect, rect *core.Rctf, color [4]float32, corners int) {
+	rad := editorRadius(rd)
+	vec := cornerOffsets(rad)
+
 	var pts [7][2]float32
+
 	pt := func(i int, x, y float32) {
 		pts[i][0] = wx(space, x)
 		pts[i][1] = wy(space, y)
@@ -85,6 +100,7 @@ func roundedCorners(rd *rasm.Renderer, space rasm.Rect, rect *core.Rctf, color [
 	poly := func() {
 		rd.R.Polygon(append([][2]float32(nil), pts[:]...), color)
 	}
+
 	if corners&rasm.CnrTL != 0 {
 		pt(0, rect.Xmin-1, rect.Ymax)
 		pt(1, rect.Xmin, rect.Ymax-rad)
@@ -92,9 +108,11 @@ func roundedCorners(rd *rasm.Renderer, space rasm.Rect, rect *core.Rctf, color [
 		for a := range 4 {
 			pt(2+a, rect.Xmin+vec[a][1], rect.Ymax-rad+vec[a][0])
 		}
+
 		pt(6, rect.Xmin+rad, rect.Ymax)
 		poly()
 	}
+
 	if corners&rasm.CnrTR != 0 {
 		pt(0, rect.Xmax+1, rect.Ymax)
 		pt(1, rect.Xmax-rad, rect.Ymax)
@@ -102,9 +120,11 @@ func roundedCorners(rd *rasm.Renderer, space rasm.Rect, rect *core.Rctf, color [
 		for a := range 4 {
 			pt(2+a, rect.Xmax-rad+vec[a][0], rect.Ymax-vec[a][1])
 		}
+
 		pt(6, rect.Xmax, rect.Ymax-rad)
 		poly()
 	}
+
 	if corners&rasm.CnrBR != 0 {
 		pt(0, rect.Xmax+1, rect.Ymin)
 		pt(1, rect.Xmax, rect.Ymin+rad)
@@ -112,9 +132,11 @@ func roundedCorners(rd *rasm.Renderer, space rasm.Rect, rect *core.Rctf, color [
 		for a := range 4 {
 			pt(2+a, rect.Xmax-vec[a][1], rect.Ymin+rad-vec[a][0])
 		}
+
 		pt(6, rect.Xmax-rad, rect.Ymin)
 		poly()
 	}
+
 	if corners&rasm.CnrBL != 0 {
 		pt(0, rect.Xmin-1, rect.Ymin)
 		pt(1, rect.Xmin+rad, rect.Ymin)
@@ -122,6 +144,7 @@ func roundedCorners(rd *rasm.Renderer, space rasm.Rect, rect *core.Rctf, color [
 		for a := range 4 {
 			pt(2+a, rect.Xmin+rad-vec[a][0], rect.Ymin+vec[a][1])
 		}
+
 		pt(6, rect.Xmin, rect.Ymin+rad)
 		poly()
 	}
@@ -129,6 +152,7 @@ func roundedCorners(rd *rasm.Renderer, space rasm.Rect, rect *core.Rctf, color [
 
 func themeColor(c [4]uint8, alphaFac float32) [4]float32 {
 	out := rasm.RGBA(c)
+
 	out[3] *= alphaFac
 
 	return out
@@ -139,6 +163,7 @@ func (screen *Screen) drawEdges(rd *rasm.Renderer) {
 	if screen.state != ScreenNormal || len(screen.Kids) < 2 {
 		return // no edges on a screen with only one editor
 	}
+
 	border := rasm.RGBA(rd.Theme.EditorBorder)
 	outline1 := rasm.RGBA(rd.Theme.EditorOutline)
 	outline2 := rasm.RGBA(rd.Theme.EditorOutlineActive)
@@ -155,14 +180,17 @@ func (screen *Screen) drawEdges(rd *rasm.Renderer) {
 		screenFill(rd, space, in.Xmax, out.Xmax, in.Ymin, in.Ymax, border)
 		roundedCorners(rd, space, &in, border, rasm.CnrAll)
 	}
+
 	// Outset by 1/2 pixel, regardless of UI scale or pixel size.
 	for _, area := range screen.areas {
 		bounds := rctfFromRcti(&area.totrct)
 		rctfPad(&bounds, 0.5, 0.5)
+
 		line := outline1
 		if area == screen.active {
 			line = outline2
 		}
+
 		roundbox(rd, space, &bounds, nil, &line, rd.Px(), editorRadius(rd), rasm.CnrAll)
 	}
 }
@@ -174,6 +202,7 @@ func (screen *Screen) drawMoveHighlight(rd *rasm.Renderer, dirAxis int, animFact
 	for _, edge := range screen.edges {
 		if edge.v1.editflag && edge.v2.editflag {
 			found = true
+
 			if dirAxis == AxisH {
 				rect.Xmin = min(rect.Xmin, min(float32(edge.v1.x), float32(edge.v2.x)))
 				rect.Xmax = max(rect.Xmax, max(float32(edge.v1.x), float32(edge.v2.x)))
@@ -187,16 +216,20 @@ func (screen *Screen) drawMoveHighlight(rd *rasm.Renderer, dirAxis int, animFact
 			}
 		}
 	}
+
 	if !found {
 		return
 	}
+
 	offset := float32(uBorderWidth) * rd.Scale()
 	width := min(2*offset, 5*rd.Scale())
+
 	if dirAxis == AxisH {
 		rctfPad(&rect, -offset, width)
 	} else {
 		rctfPad(&rect, width, -offset)
 	}
+
 	// the edge is the pixel at vert x/y: center the bar on it
 	if dirAxis == AxisV {
 		rect.Xmin += 0.5
@@ -205,6 +238,7 @@ func (screen *Screen) drawMoveHighlight(rd *rasm.Renderer, dirAxis int, animFact
 		rect.Ymin += 0.5
 		rect.Ymax += 0.5
 	}
+
 	inner := [4]float32{1, 1, 1, 0.4 * animFactor}
 	outline := themeColor(rd.Theme.EditorBorder, animFactor)
 	roundbox(rd, rasm.NodeRect(screen), &rect, &inner, &outline, width-rd.Px(), 2.5*rd.Scale(), rasm.CnrAll)
@@ -218,26 +252,35 @@ func screenDrawRegionScaleHighlight(rd *rasm.Renderer, space rasm.Rect, region *
 	case RgnAlignRight:
 		rect.Xmax = rect.Xmin - px
 		rect.Xmin = rect.Xmax - 4*px
+
 		rect.Ymax -= editorRadius(rd)
+
 		rect.Ymin += editorRadius(rd)
 	case RgnAlignLeft:
 		rect.Xmin = rect.Xmax + px
 		rect.Xmax = rect.Xmin + 4*px
+
 		rect.Ymax -= editorRadius(rd)
+
 		rect.Ymin += editorRadius(rd)
 	case RgnAlignTop:
 		rect.Ymax = rect.Ymin - px
 		rect.Ymin = rect.Ymax - 4*px
+
 		rect.Xmax -= editorRadius(rd)
+
 		rect.Xmin += editorRadius(rd)
 	case RgnAlignBottom:
 		rect.Ymin = rect.Ymax + px
 		rect.Ymax = rect.Ymin + 4*px
+
 		rect.Xmax -= editorRadius(rd)
+
 		rect.Xmin += editorRadius(rd)
 	default:
 		return
 	}
+
 	inner := [4]float32{1, 1, 1, 0.4}
 	outline := [4]float32{0, 0, 0, 0.3}
 	roundbox(rd, space, &rect, &inner, &outline, 1*px, 2.5*rd.Scale(), rasm.CnrAll)
@@ -257,8 +300,10 @@ func (screen *Screen) drawAreaDragTip(rd *rasm.Renderer, x, y int, hint string, 
 	top := max(y+int(7*rd.Scale()), screen.Y)
 	back := rasm.R(left, top, int(width), int(height))
 	rd.WidgetTooltipBack(back)
+
 	line1 := rasm.R(left+int(margin), top+int(margin), int(width-2*margin), int(lheight))
 	line2 := rasm.R(left+int(margin), top+int(margin+lheight+lineGap), int(width-2*margin), int(lheight))
+
 	rd.TextInPad(line1, hint, rd.Theme.Tooltip.Text, rasm.AlignLeft, false, 0)
 	rd.TextInPad(line2, areaName, rd.Theme.Tooltip.Text, rasm.AlignLeft, false, 0)
 }
@@ -273,17 +318,21 @@ func screenDrawAreaClosed(rd *rasm.Renderer, space rasm.Rect, xmin, xmax, ymin, 
 func (screen *Screen) drawJoinHighlight(rd *rasm.Renderer, sa1, sa2 *Area, dir int) {
 	space := rasm.NodeRect(screen)
 	r1 := rctfFromRcti(&sa1.totrct)
+
 	if dir == dirNone || sa2 == nil {
 		// Darken source if docking.
 		screenDrawAreaClosed(rd, space, r1.Xmin, r1.Xmax, r1.Ymin, r1.Ymax)
 
 		return
 	}
+
 	r2 := rctfFromRcti(&sa2.totrct)
 	animFactor := float32(1)
 	// Rect of the combined areas.
 	vertical := dirIsVertical(dir)
+
 	var combined core.Rctf
+
 	if vertical {
 		combined.Xmin = max(r1.Xmin, r2.Xmin)
 		combined.Xmax = min(r1.Xmax, r2.Xmax)
@@ -305,6 +354,7 @@ func (screen *Screen) drawJoinHighlight(rd *rasm.Renderer, sa1, sa2 *Area, dir i
 			screen.drawJoinTrim(rd, r, &combined, vertical)
 		}
 	}
+
 	// Outline the combined area.
 	outline := [4]float32{1, 1, 1, 0.4 * animFactor}
 	inner := [4]float32{1, 1, 1, 0.10 * animFactor}
@@ -317,15 +367,46 @@ func (screen *Screen) drawDockPreview(rd *rasm.Renderer, source, target *Area,
 	factor float32,
 ) {
 	space := rasm.NodeRect(screen)
+
 	if dockTarget == dockNone {
 		return
 	}
+
 	animFactor := float32(1)
 	outline := [4]float32{1, 1, 1, 0.4 * animFactor}
 	inner := [4]float32{1, 1, 1, 0.1 * animFactor}
 	border := themeColor(rd.Theme.EditorBorder, animFactor)
 	halfLineWidth := float32(uBorderWidth) * rd.Scale()
 
+	dest, split, corners := dockPreviewRect(rd, target, dockTarget, factor, halfLineWidth)
+	roundedCorners(rd, space, &dest, border, corners)
+	roundbox(rd, space, &dest, &inner, nil, rd.Px(), editorRadius(rd), rasm.CnrAll)
+	roundbox(rd, space, &dest, nil, &outline, rd.Px(), editorRadius(rd), rasm.CnrAll)
+
+	if dockTarget != DockCenter {
+		// Darken the split position itself.
+		if dockTarget == DockRight || dockTarget == DockLeft {
+			dest.Xmin = split - halfLineWidth
+			dest.Xmax = split + halfLineWidth
+		} else {
+			dest.Ymin = split - halfLineWidth
+			dest.Ymax = split + halfLineWidth
+		}
+
+		screenFill(rd, space, dest.Xmin, dest.Xmax, dest.Ymin, dest.Ymax, border)
+	}
+
+	hint := "Move area here"
+	if dockTarget == DockCenter {
+		hint = "Replace this area"
+	}
+
+	screen.drawAreaDragTip(rd, screen.jd.currentX, screen.jd.currentY, hint, source)
+}
+
+func dockPreviewRect(
+	rd *rasm.Renderer, target *Area, dockTarget int, factor, halfLineWidth float32,
+) (core.Rctf, float32, int) {
 	dest := rctfFromRcti(&target.totrct)
 	split := float32(0)
 	corners := 0
@@ -352,26 +433,8 @@ func (screen *Screen) drawDockPreview(rd *rasm.Renderer, source, target *Area,
 		dest.Ymax = split - halfLineWidth
 		corners = rasm.CnrTR | rasm.CnrTL
 	}
-	roundedCorners(rd, space, &dest, border, corners)
-	roundbox(rd, space, &dest, &inner, nil, rd.Px(), editorRadius(rd), rasm.CnrAll)
-	roundbox(rd, space, &dest, nil, &outline, rd.Px(), editorRadius(rd), rasm.CnrAll)
 
-	if dockTarget != DockCenter {
-		// Darken the split position itself.
-		if dockTarget == DockRight || dockTarget == DockLeft {
-			dest.Xmin = split - halfLineWidth
-			dest.Xmax = split + halfLineWidth
-		} else {
-			dest.Ymin = split - halfLineWidth
-			dest.Ymax = split + halfLineWidth
-		}
-		screenFill(rd, space, dest.Xmin, dest.Xmax, dest.Ymin, dest.Ymax, border)
-	}
-	hint := "Move area here"
-	if dockTarget == DockCenter {
-		hint = "Replace this area"
-	}
-	screen.drawAreaDragTip(rd, screen.jd.currentX, screen.jd.currentY, hint, source)
+	return dest, split, corners
 }
 
 func (screen *Screen) drawSplitPreview(rd *rasm.Renderer, area *Area, dirAxis int, factor float32) {
@@ -380,16 +443,20 @@ func (screen *Screen) drawSplitPreview(rd *rasm.Renderer, area *Area, dirAxis in
 	inner := [4]float32{1, 1, 1, 0.10}
 	border := rasm.RGBA(rd.Theme.EditorBorder)
 	rect := rctfFromRcti(&area.totrct)
+
 	if factor < 0.0001 || factor > 0.9999 {
 		roundbox(rd, space, &rect, &inner, &outline, rd.Px(), editorRadius(rd), rasm.CnrAll)
 
 		return
 	}
+
 	whole := rect
 	x := (1-factor)*rect.Xmin + factor*rect.Xmax
 	y := (1-factor)*rect.Ymin + factor*rect.Ymax
+
 	x = rasm.ClampF(x, rect.Xmin, rect.Xmax)
 	y = rasm.ClampF(y, rect.Ymin, rect.Ymax)
+
 	halfLineWidth := float32(uBorderWidth) * rd.Scale()
 
 	// Outlined rectangle to left/below the split position.
@@ -400,6 +467,7 @@ func (screen *Screen) drawSplitPreview(rd *rasm.Renderer, area *Area, dirAxis in
 		rect.Ymax = y - halfLineWidth
 		roundedCorners(rd, space, &rect, border, rasm.CnrTR|rasm.CnrTL)
 	}
+
 	roundbox(rd, space, &rect, &inner, &outline, rd.Px(), editorRadius(rd), rasm.CnrAll)
 
 	// Outlined rectangle to right/above the split position.
@@ -411,6 +479,7 @@ func (screen *Screen) drawSplitPreview(rd *rasm.Renderer, area *Area, dirAxis in
 		rect.Xmin = x + halfLineWidth
 		roundedCorners(rd, space, &rect, border, rasm.CnrBL|rasm.CnrTL)
 	}
+
 	roundbox(rd, space, &rect, &inner, &outline, rd.Px(), editorRadius(rd), rasm.CnrAll)
 
 	// Darken the split position itself.
@@ -422,6 +491,7 @@ func (screen *Screen) drawSplitPreview(rd *rasm.Renderer, area *Area, dirAxis in
 		rect.Xmin = x - halfLineWidth
 		rect.Xmax = x + halfLineWidth
 	}
+
 	screenFill(rd, space, rect.Xmin, rect.Xmax, rect.Ymin, rect.Ymax, border)
 }
 
@@ -441,6 +511,7 @@ func drawAzoneArrow(rd *rasm.Renderer, space rasm.Rect, r *rasm.Rect, edge int) 
 		{-l, hl},
 	}
 	center := [2]float32{float32(r.Xmin+r.Xmax) / 2, float32(r.Ymin+r.Ymax) / 2}
+
 	var axis, sign int
 
 	switch edge {
@@ -453,10 +524,12 @@ func drawAzoneArrow(rd *rasm.Renderer, space rasm.Rect, r *rasm.Rect, edge int) 
 	default:
 		axis, sign = 1, -1
 	}
+
 	var pts [6][2]float32
 
 	for i := range 6 {
 		var px, py float32
+
 		if axis == 0 {
 			px = center[0] + points[i][0]*size
 			py = center[1] + points[i][1]*float32(sign)*size
@@ -464,9 +537,11 @@ func drawAzoneArrow(rd *rasm.Renderer, space rasm.Rect, r *rasm.Rect, edge int) 
 			px = center[0] + points[i][1]*float32(sign)*size
 			py = center[1] + points[i][0]*size
 		}
+
 		pts[i][0] = wx(space, px)
 		pts[i][1] = wy(space, py)
 	}
+
 	color := [4]float32{0.8, 0.8, 0.8, 0.4}
 	out := make([][2]float32, 6)
 	copy(out, pts[:])
@@ -482,6 +557,7 @@ func (area *Area) drawActionZones(rd *rasm.Renderer, space rasm.Rect) {
 			if region.Flag&(RgnFlagHidden|RgnFlagTooSmall) == 0 {
 				continue
 			}
+
 			corners := rasm.CnrTR | rasm.CnrBR
 
 			switch az.Edge {
@@ -492,6 +568,7 @@ func (area *Area) drawActionZones(rd *rasm.Renderer, space rasm.Rect) {
 			case aeLeftToTopRight:
 				corners = rasm.CnrTL | rasm.CnrBL
 			}
+
 			color := [4]float32{0.05, 0.05, 0.05, 0.4}
 			// Hit size is a bit larger than visible background.
 			px := rd.Px()
@@ -523,34 +600,42 @@ func (area *Area) drawRegionBackgrounds(rd *rasm.Renderer) {
 		if c.W <= 0 || c.H <= 0 || rasm.Is[*areaheader.Areaheader](c) || rasm.Is[*sidebar.Sidebar](c) {
 			continue // hidden, or a region class that draws its own background
 		}
+
 		if region != nil && region.Overlap {
 			continue // drawn over the main region, without a background
 		}
+
 		header := region != nil && (region.Type == RgnHeader ||
 			region.Type == RgnToolHeader || region.Type == RgnFooter)
 		col := rd.Theme.RegionBg
+
 		if header {
 			col = rd.Theme.AreaHeader
 		}
+
 		rd.Fill(float32(c.X), float32(c.Y), float32(c.W), float32(c.H), col)
 	}
 }
 
 func (screen *Screen) drawJoinTrim(rd *rasm.Renderer, r, combined *core.Rctf, vertical bool) {
 	space := rasm.NodeRect(screen)
+
 	if vertical {
 		if r.Xmin < combined.Xmin {
 			screenDrawAreaClosed(rd, space, r.Xmin, combined.Xmin, r.Ymin, r.Ymax)
 		}
+
 		if r.Xmax > combined.Xmax {
 			screenDrawAreaClosed(rd, space, combined.Xmax, r.Xmax, r.Ymin, r.Ymax)
 		}
 
 		return
 	}
+
 	if r.Ymin < combined.Ymin {
 		screenDrawAreaClosed(rd, space, r.Xmin, r.Xmax, r.Ymin, combined.Ymin)
 	}
+
 	if r.Ymax > combined.Ymax {
 		screenDrawAreaClosed(rd, space, r.Xmin, r.Xmax, combined.Ymax, r.Ymax)
 	}

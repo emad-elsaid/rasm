@@ -24,11 +24,14 @@ func (p *Player) Tick(now time.Duration) bool {
 	if (p.ticked && now == p.lastNow) || p.inTick {
 		return p.Active() // the same time or a callback of this very tick
 	}
+
 	p.advanceClock(now)
+
 	r := p.root
 	if r == nil {
 		return false // nothing was ever started: nothing to keep
 	}
+
 	r.t = p.rootTime
 	r.itTime = p.rootTime
 
@@ -40,20 +43,26 @@ func (p *Player) Tick(now time.Duration) bool {
 
 			continue
 		}
+
 		c.Retain()
 		renderMotion(c, localAt(c, p.rootTime), false)
+
 		// Release completed motions from the root timeline.
 		if !c.paused && c.parent == r && c.atEnd(localAt(c, p.rootTime)) {
 			detach(c) // the last one takes its place: look at index i again
 		}
+
 		if i < len(p.run) && p.run[i] == c {
 			i++
 		}
+
 		c.Release()
 	}
+
 	p.inTick = false
 	if len(p.run) == 0 && p.root == r { // all done
 		p.root = nil
+
 		r.Release()
 
 		return false
@@ -101,6 +110,7 @@ func (m *Motion) suspendHidden(now time.Duration) bool {
 	if hidden || m.suspended {
 		m.anchorParent = addTime(m.anchorParent, now-m.lastTick)
 	}
+
 	m.lastTick = now
 	m.suspended = hidden
 
@@ -171,6 +181,7 @@ func (p *Player) SetLagSmoothing(threshold, adjusted time.Duration) {
 	} else {
 		p.lagThreshold = never
 	}
+
 	p.lagAdjusted = max(0, adjusted)
 }
 
@@ -203,16 +214,20 @@ func killTween(c *Motion, obj Target, prop int) {
 	if c.obj != obj {
 		return
 	}
+
 	remaining := false
 
 	for i := range c.tracks {
 		t := &c.tracks[i]
 		if !t.killed && (prop < 0 || t.prop == prop) {
 			driverDrop(c, i)
+
 			t.killed = true
 		}
+
 		remaining = remaining || !t.killed
 	}
+
 	if !remaining {
 		c.Kill()
 	}
@@ -224,13 +239,16 @@ func KillTarget(obj Target, prop int) {
 	if obj == nil {
 		return
 	}
+
 	targetPlayer(obj).KillTarget(obj, prop)
 }
 
 // KillTarget stops this player's tracks even after the target has moved to another owner.
 func (p *Player) KillTarget(obj Target, prop int) {
 	obj = targetOwner(obj)
+
 	e := p.objs[obj]
+
 	if e == nil {
 		return
 	}
@@ -240,6 +258,7 @@ func (p *Player) KillTarget(obj Target, prop int) {
 
 	for c := e.head; c != nil; c = c.onext {
 		c.Retain()
+
 		pending = append(pending, c)
 	}
 
@@ -275,6 +294,7 @@ func (p *Player) Adopt(src *Player) {
 	clear(src.objs)
 	clear(src.drivers)
 	src.root.Release()
+
 	src.root = nil
 }
 
@@ -285,12 +305,16 @@ func (p *Player) Reset() {
 			m := p.run[len(p.run)-1]
 			m.Retain()
 			m.Kill()
+
 			if m.parent == p.root {
 				detach(m)
 			}
+
 			m.Release()
 		}
+
 		p.root.Release()
+
 		p.root = nil
 	}
 
@@ -300,9 +324,11 @@ func (p *Player) Reset() {
 		m.oprev, m.onext = nil, nil
 		m.olinked = false
 	}
+
 	clear(p.live)
 	clear(p.drivers)
 	clear(p.objs)
+
 	p.rootTime, p.lastNow = 0, 0
 	p.fraction = 0
 	p.ticked = false
@@ -318,6 +344,7 @@ func Exit() {
 
 func (p *Player) advanceClock(now time.Duration) {
 	var dt time.Duration
+
 	if p.ticked {
 		dt = now - p.lastNow
 		if now <= p.lastNow {
@@ -326,11 +353,14 @@ func (p *Player) advanceClock(now time.Duration) {
 			dt = never
 		}
 	}
+
 	if dt > p.lagThreshold {
 		dt = p.lagAdjusted // Smooth stalls to avoid a jump in playback.
 	}
+
 	p.lastNow = now
 	p.ticked = true
+
 	if dt > 0 && p.timeScale != 1 {
 		ns := float64(dt)*p.timeScale + p.fraction
 		if ns >= float64(never) {
@@ -338,10 +368,13 @@ func (p *Player) advanceClock(now time.Duration) {
 
 			return
 		}
+
 		whole := math.Round(ns)
+
 		p.fraction = ns - whole
 		dt = time.Duration(whole)
 	}
+
 	p.rootTime = addTime(p.rootTime, dt)
 }
 
@@ -353,6 +386,7 @@ func (p *Player) activeFor(accept func(Target) bool) bool {
 
 			continue
 		}
+
 		if !m.paused && (accept == nil || m.visible(accept)) {
 			return true
 		}

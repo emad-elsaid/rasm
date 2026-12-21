@@ -32,9 +32,11 @@ func Output[T any](name string) *Outlet[T] {
 // Input receives the current value on connection and the optional default on disconnection.
 func Input[T any](name string, receive func(T), fallback ...T) Socket {
 	var v T
+
 	if len(fallback) > 1 {
 		panic("rasm: at most one socket fallback")
 	}
+
 	if len(fallback) == 1 {
 		v = fallback[0]
 	}
@@ -44,6 +46,7 @@ func Input[T any](name string, receive func(T), fallback ...T) Socket {
 
 func socketType[T any]() string {
 	var zero T
+
 	switch any(zero).(type) {
 	case float32, float64:
 		return "float"

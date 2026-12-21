@@ -15,6 +15,7 @@ func main() {
 
 		return
 	}
+
 	// #region toggle
 	node := toggle.New("Snap", false, toggle.Opt{
 		Icon: icons.SnapOn,

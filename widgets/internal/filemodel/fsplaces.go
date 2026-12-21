@@ -24,7 +24,9 @@ func fbOSReadDir(f *Browser) bool {
 	if err != nil {
 		return false
 	}
+
 	defer func() { _ = d.Close() }()
+
 	names, err := d.Readdirnames(-1)
 	if err != nil && err != io.EOF {
 		f.Err = "Error reading directory" // the listing keeps what was read
@@ -34,27 +36,35 @@ func fbOSReadDir(f *Browser) bool {
 		if name == "." || name == ".." {
 			continue
 		}
+
 		full := PathJoin(f.Dir, name)
 		lst, lstErr := os.Lstat(full)
 		lok := lstErr == nil
 		st, ok := lst, lok
+
 		if lok && lst.Mode()&os.ModeSymlink != 0 {
 			var stErr error
+
 			st, stErr = os.Stat(full)
 			ok = stErr == nil
 		}
+
 		use := st
 		if !ok {
 			use = lst
 		}
+
 		e := fbEntryAdd(f, name)
+
 		e.Hidden = name[0] == '.'
 		e.Link = lok && lst.Mode()&os.ModeSymlink != 0
+
 		if ok && st.IsDir() {
 			e.Kind = FBKindDir
 		} else {
 			e.Kind = FBKindFile
 		}
+
 		e.Mtime = time.Unix(0, 0) // Missing entries use the Unix epoch.
 		if ok || lok {
 			e.Size = use.Size()
@@ -94,11 +104,14 @@ func XdgUserDirs(home string) map[string]string {
 	if xch := os.Getenv("XDG_CONFIG_HOME"); xch != "" {
 		cfg = PathJoin(xch, "user-dirs.dirs")
 	}
+
 	fp, err := os.Open(cfg)
 	if err != nil {
 		return nil
 	}
+
 	defer func() { _ = fp.Close() }()
+
 	dirs := map[string]string{}
 
 	sc := bufio.NewScanner(fp)
@@ -107,10 +120,12 @@ func XdgUserDirs(home string) map[string]string {
 		if !ok || len(v) < 2 || v[0] != '"' || v[len(v)-1] != '"' {
 			continue
 		}
+
 		v = v[1 : len(v)-1]
 		if strings.HasPrefix(v, "$HOME/") {
 			v = home + "/" + v[6:]
 		}
+
 		if _, dup := dirs[key]; !dup {
 			dirs[key] = v
 		}
@@ -128,6 +143,7 @@ func readUserDirs(f *Browser, home string) {
 		if !ok || d.xdgKey == "" {
 			p = PathJoin(home, d.name)
 		}
+
 		if PathIsDir(p) {
 			PlaceAdd(f, FBCatSystem, p, d.name, d.icon, false)
 		}
@@ -154,14 +170,18 @@ func MountUnescape(s string) string {
 	if !strings.Contains(s, `\`) {
 		return s
 	}
+
 	var b strings.Builder
 
 	for i := 0; i < len(s); i++ {
 		if s[i] == '\\' && i+3 < len(s) && mountOctal(s[i+1:i+4]) {
 			b.WriteByte((s[i+1]-'0')<<6 | (s[i+2]-'0')<<3 | (s[i+3] - '0'))
+
 			i += 3
+
 			continue
 		}
+
 		b.WriteByte(s[i])
 	}
 
@@ -184,12 +204,15 @@ func readVolumes(f *Browser) bool {
 			if len(fields) < 2 {
 				continue
 			}
+
 			fsname, dir := fields[0], MountUnescape(fields[1])
 			if dirPrefix(dir, "/boot") || dirPrefix(dir, "/efi") ||
 				!dirPrefix(fsname, "/dev") || strings.HasPrefix(fsname, "/dev/loop") {
 				continue
 			}
+
 			PlaceAdd(f, FBCatVolumes, dir, "", icons.DiskDrive, true)
+
 			found = true
 		}
 	case "darwin":
@@ -202,7 +225,9 @@ func readVolumes(f *Browser) bool {
 				if name == "" || name[0] == '.' {
 					continue
 				}
+
 				PlaceAdd(f, FBCatVolumes, PathJoin("/Volumes", name), name, icons.DiskDrive, true)
+
 				found = true
 			}
 		}
@@ -215,6 +240,7 @@ func fbOSReadSystem(f *Browser) {
 	if home := os.Getenv("HOME"); home != "" {
 		readUserDirs(f, home)
 	}
+
 	if !readVolumes(f) {
 		PlaceAdd(f, FBCatVolumes, "/", "", icons.DiskDrive, true)
 	}
@@ -237,6 +263,7 @@ func fbPlaceInsert(f *Browser, cat FBCategory, at int, path, label string, icon 
 	if label == "" {
 		pl.Label = fbPlaceDefaultLabel(path)
 	}
+
 	f.Places[cat] = slices.Insert(f.Places[cat], at, pl)
 }
 
@@ -245,6 +272,7 @@ func PlaceRemove(f *Browser, cat FBCategory, i int) {
 	if i < 0 || i >= len(f.Places[cat]) {
 		return
 	}
+
 	f.Places[cat] = slices.Delete(f.Places[cat], i, i+1)
 }
 
@@ -259,6 +287,7 @@ func PlaceAdd(f *Browser, cat FBCategory, path, label string, icon *icons.Icon, 
 	for sorted && at > 0 && core.StrcasecmpNatural(f.Places[cat][at-1].Path, p) > 0 {
 		at--
 	}
+
 	fbPlaceInsert(f, cat, at, p, label, icon)
 }
 
@@ -273,16 +302,21 @@ func ReadBookmarks(f *Browser) error {
 	f.bookmarksBad = false
 	f.Places[FBCatBookmarks] = nil
 	f.Places[FBCatRecent] = nil
+
 	if f.BookmarksPath == "" {
 		return nil
 	}
+
 	fp, err := os.Open(f.BookmarksPath)
 	if err != nil {
 		return nil
 	}
+
 	defer func() { _ = fp.Close() }()
+
 	sc := bufio.NewScanner(fp)
 	sc.Buffer(make([]byte, 4096), 1<<20)
+
 	cat := -1
 	label := ""
 
@@ -299,9 +333,11 @@ func ReadBookmarks(f *Browser) error {
 			if PathIsDir(line) { // paths that are gone are skipped
 				PlaceAdd(f, FBCategory(cat), line, label, fbSectionIcons[cat], false)
 			}
+
 			label = ""
 		}
 	}
+
 	if err := sc.Err(); err != nil {
 		f.bookmarksBad = true // a save would drop the unread rest
 		f.Err = "Could not read bookmarks"
@@ -317,14 +353,17 @@ func WriteBookmarks(f *Browser) error {
 	if f.BookmarksPath == "" {
 		return nil
 	}
+
 	if f.bookmarksBad {
 		return errors.New("bookmarks file was not fully read")
 	}
+
 	if err := os.MkdirAll(filepath.Dir(f.BookmarksPath), 0o755); err != nil {
 		return err
 	}
 
 	var b strings.Builder
+
 	for c := FBCatBookmarks; c <= FBCatRecent; c++ {
 		b.WriteString(fbSections[c] + "\n")
 
@@ -332,27 +371,35 @@ func WriteBookmarks(f *Browser) error {
 			if strings.ContainsAny(p.Path, "\r\n") {
 				continue
 			}
+
 			if p.Label != fbPlaceDefaultLabel(p.Path) && !strings.ContainsAny(p.Label, "\r\n") {
 				b.WriteString("!#!" + p.Label + "\n")
 			}
+
 			b.WriteString(p.Path + "\n")
 		}
 	}
+
 	fp, err := os.CreateTemp(filepath.Dir(f.BookmarksPath), filepath.Base(f.BookmarksPath)+".tmp*")
 	if err != nil {
 		return err
 	}
+
 	tmp := fp.Name()
+
 	_, err = fp.WriteString(b.String())
 	if err == nil {
 		err = fp.Chmod(0o644)
 	}
+
 	if cerr := fp.Close(); err == nil {
 		err = cerr
 	}
+
 	if err == nil {
 		err = os.Rename(tmp, f.BookmarksPath)
 	}
+
 	if err != nil {
 		_ = os.Remove(tmp)
 	}
@@ -382,6 +429,7 @@ func AddRecent(f *Browser, dir string) {
 	if old := fbPlaceFind(f, FBCatRecent, dir); old >= 0 {
 		PlaceRemove(f, FBCatRecent, old)
 	}
+
 	fbPlaceInsert(f, FBCatRecent, 0, dir, "", fbSectionIcons[FBCatRecent])
 
 	for f.RecentLimit > 0 && len(f.Places[FBCatRecent]) > f.RecentLimit {
@@ -406,6 +454,7 @@ func PlacesFree(f *Browser) {
 // PlacesRead loads system locations and saved bookmarks.
 func PlacesRead(f *Browser) {
 	fbOSReadSystem(f)
+
 	f.BookmarksPath = DefaultBookmarksPath()
 	_ = ReadBookmarks(f)
 }

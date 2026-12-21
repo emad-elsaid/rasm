@@ -14,9 +14,12 @@ import (
 
 func qoiBuild(w, h, channels int, chunks []byte) []byte {
 	d := []byte("qoif")
+
 	var hdr [8]byte
+
 	binary.BigEndian.PutUint32(hdr[0:], uint32(w))
 	binary.BigEndian.PutUint32(hdr[4:], uint32(h))
+
 	d = append(d, hdr[:]...)
 	d = append(d, byte(channels), 0)
 	d = append(d, chunks...)
@@ -33,6 +36,7 @@ func TestDecodeQOI(t *testing.T) {
 		}
 		data := qoiBuild(2, 2, 4, chunks)
 		require.Equal(t, imbuf.ImageQOI, imbuf.DetectFormat(data))
+
 		info, ok := imbuf.Probe(data)
 		require.True(t, ok)
 		require.Equal(t, imbuf.ImageQOI, info.Format)
@@ -75,6 +79,7 @@ func TestDecodeQOI(t *testing.T) {
 		ib, err := imbuf.Decode(data, 0, 0)
 		require.NoError(t, err)
 		require.NotNil(t, ib)
+
 		px := ib.Pixels(0)
 		require.Equal(t, uint32(0x80050A0F), px[0])
 		require.Equal(t, uint8(px[1]>>24), uint8(128), "the RGB op keeps the previous alpha")
@@ -87,6 +92,7 @@ func TestDecodeQOI(t *testing.T) {
 		info, ok := imbuf.Probe(data)
 		require.True(t, ok)
 		require.Equal(t, 1, info.Width)
+
 		ib, err := imbuf.Decode(data, 0, 0)
 		require.NoError(t, err)
 		require.NotNil(t, ib)
@@ -100,6 +106,7 @@ func TestDecodeQOI(t *testing.T) {
 
 		badChannels := qoiBuild(1, 1, 2, []byte{0xFF, 255, 0, 0, 255})
 		require.Equal(t, imbuf.ImageQOI, imbuf.DetectFormat(badChannels))
+
 		_, ok := imbuf.Probe(badChannels)
 		require.False(t, ok)
 
@@ -127,6 +134,7 @@ func TestDecodeQOI(t *testing.T) {
 	t.Run("DecodeHugeHeaderShortBody", func(t *testing.T) {
 		q := append([]byte("qoif"), 0, 0, 0x40, 0, 0, 0, 0x40, 0, 4, 0)
 		require.Nil(t, decodeQOI(append(q, 0, 0, 0, 0)))
+
 		allocs := testing.AllocsPerRun(3, func() { decodeQOI(q) })
 		require.Less(t, allocs, 10.0)
 	})

@@ -128,15 +128,20 @@ func (s *surface) Render(t gpu.Target, fn gpu.RenderFunc) error {
 	if b.err != nil || !b.beginCommands() {
 		return b.err
 	}
+
 	s.transition(s.tex.layout, vkImageLayoutGeneral)
+
 	if err := fn(&Context{t, s}); err != nil {
 		return err
 	}
+
 	s.transition(vkImageLayoutGeneral, vkImageLayoutShaderReadOnly)
 	b.submitCommands()
+
 	if b.err != nil {
 		return b.err
 	}
+
 	s.tex.layout = vkImageLayoutShaderReadOnly
 
 	return nil

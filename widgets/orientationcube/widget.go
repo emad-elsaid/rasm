@@ -37,9 +37,11 @@ type OrientationCube struct {
 func New(v View, o Opt) *OrientationCube {
 	w := &OrientationCube{snap: o.Snap}
 	rasm.InitBase(w)
+
 	w.HeightUnits = 7
 	o.Apply(w)
 	w.SetView(v)
+
 	if o.OnChange != nil {
 		rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) { o.OnChange(w.view) }})
 	}
@@ -108,6 +110,7 @@ func (w *OrientationCube) Press(e *rasm.InputEvent) int {
 	if w.pressed == 0 {
 		return 0
 	}
+
 	w.initial, w.dragging = w.view, false
 	w.start = complex(float64(e.X), float64(e.Y))
 	w.hot = w.pressed
@@ -121,17 +124,22 @@ func (w *OrientationCube) Drag(e *rasm.InputEvent) int {
 	if w.pressed == 0 {
 		return 0
 	}
+
 	d := complex(float64(e.X), float64(e.Y)) - w.start
 	if !w.dragging && cmplx.Abs(d) < 4*float64(rasm.RendererOf(w).Scale()) {
 		return 1
 	}
+
 	w.dragging, w.hot = true, 0
+
 	step := math.Pi / float64(max(1, min(w.W, w.H)))
 	yaw, pitch := -real(d)*step, imag(d)*step
+
 	if w.snap > 0 && !rasm.EvShift(e) {
 		yaw = math.Round(yaw/w.snap) * w.snap
 		pitch = math.Round(pitch/w.snap) * w.snap
 	}
+
 	w.update(View{w.initial.Yaw + yaw, w.initial.Pitch + pitch})
 
 	return 1
@@ -140,8 +148,11 @@ func (w *OrientationCube) Drag(e *rasm.InputEvent) int {
 // Release completes the orbit or aligns a clicked face.
 func (w *OrientationCube) Release(e *rasm.InputEvent) int {
 	w.Drag(e)
+
 	f := w.pressed
+
 	w.pressed = 0
+
 	if f != 0 && !w.dragging && f == w.faceAt(e.X, e.Y) {
 		views := [...]View{
 			{},
@@ -154,6 +165,7 @@ func (w *OrientationCube) Release(e *rasm.InputEvent) int {
 		}
 		w.update(views[f])
 	}
+
 	w.dragging = false
 
 	return w.PointerMove(e)
@@ -171,8 +183,10 @@ func (w *OrientationCube) Cancel() {
 func (w *OrientationCube) Draw(rd *rasm.Renderer) {
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
 	defer rd.ClipPop()
+
 	colors := [...][4]float32{{.77, .27, .3, 1}, {.19, .56, .3, 1}, {.19, .4, .76, 1}}
 	labels := [...]string{"", "+X", "+Y", "+Z", "-X", "-Y", "-Z"}
+
 	w.faces(func(f int, c, u, v complex128) {
 		color := colors[(f-1)%3]
 		if f == w.hot {
@@ -180,9 +194,11 @@ func (w *OrientationCube) Draw(rd *rasm.Renderer) {
 		}
 
 		var corners [4][2]float32
+
 		for i, p := range [...]complex128{c - u - v, c + u - v, c + u + v, c - u + v} {
 			corners[i] = [2]float32{float32(real(p)), float32(imag(p))}
 		}
+
 		rd.R.Polygon(corners[:], color)
 
 		for i, a := range corners {
@@ -201,6 +217,7 @@ func (w *OrientationCube) Draw(rd *rasm.Renderer) {
 func (w *OrientationCube) update(v View) {
 	old := w.view
 	w.SetView(v)
+
 	if old != w.view {
 		rasm.Emit(w, rasm.EvChange, nil, 0, 0)
 	}
@@ -208,9 +225,11 @@ func (w *OrientationCube) update(v View) {
 
 func (w *OrientationCube) faceAt(x, y int) int {
 	var face int
+
 	w.faces(func(f int, c, u, v complex128) {
 		p := complex(float64(x), float64(y)) - c
 		area := math.Abs(imag(u*cmplx.Conj(v))) + 1e-7
+
 		if math.Abs(imag(p*cmplx.Conj(v))) <= area && math.Abs(imag(p*cmplx.Conj(u))) <= area {
 			face = f
 		}
@@ -227,14 +246,18 @@ func (w *OrientationCube) faces(visit func(int, complex128, complex128, complex1
 	for i, a := range axes {
 		u, v := axes[(i+1)%3], axes[(i+2)%3]
 		depth := imag(u * cmplx.Conj(v))
+
 		if math.Abs(depth) < 1e-7 {
 			continue
 		}
+
 		f := i + 1
 		if depth < 0 {
 			f += 3
+
 			a = -a
 		}
+
 		visit(f, c+r*a, r*u, r*v)
 	}
 }

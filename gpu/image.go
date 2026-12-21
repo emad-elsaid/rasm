@@ -39,8 +39,10 @@ var kYuv = [2][5]int{
 // yuvArgb converts one NV12 sample to premultiplied opaque ARGB.
 func yuvArgb(k *[5]int, y, u, v int) uint32 {
 	c := (y-16)*k[0] + 32768
+
 	u -= 128
 	v -= 128
+
 	r := clampi((c+k[1]*v)>>16, 0, 255)
 	g := clampi((c-k[2]*u-k[3]*v)>>16, 0, 255)
 	b := clampi((c+k[4]*u)>>16, 0, 255)
@@ -55,18 +57,22 @@ func PixmapRead(img *Pixmap, y0, rows int, dst []uint32) {
 	if !pixmapStorageOK(img) {
 		return
 	}
+
 	if y0 < 0 || rows < 0 || y0 > img.H-rows || rows > len(dst)/img.W {
 		return
 	}
+
 	if img.Format == PixmapARGB {
 		copy(dst[:img.W*rows], img.PX[y0*img.W:y0*img.W+img.W*rows])
 
 		return
 	}
+
 	k := &kYuv[0]
 	if img.Format == PixmapNV12BT709 {
 		k = &kYuv[1]
 	}
+
 	yp := img.NV12[:img.W*img.H]
 	uv := img.W * img.H
 	di := 0
@@ -86,14 +92,19 @@ func PixmapRead(img *Pixmap, y0, rows int, dst []uint32) {
 func premulOver(d, s uint32, keep bool) uint32 {
 	ia := 255 - (s >> 24)
 	rb := (d&0xFF00FF)*ia + 0x800080
+
 	rb = ((rb + ((rb >> 8) & 0xFF00FF)) >> 8) & 0xFF00FF // /255, rounded
+
 	if !keep {
 		g := (d&0x00FF00)*ia + 0x008000
+
 		g = ((g + ((g >> 8) & 0x00FF00)) >> 8) & 0x00FF00
 
 		return (s & 0xFFFFFF) + rb + g
 	}
+
 	ag := ((d>>8)&0xFF00FF)*ia + 0x800080
+
 	ag = (ag + ((ag >> 8) & 0xFF00FF)) & 0xFF00FF00
 
 	return s + rb + ag
@@ -112,6 +123,7 @@ func putImagePx(d *uint32, c, ga uint32, keep bool) {
 	if ga < 256 {
 		c = premulScale(c, ga)
 	}
+
 	if c >= 0xFF000000 {
 		*d = c & (0xFFFFFF | keepAlpha(keep))
 	} else if c != 0 {
@@ -148,6 +160,7 @@ func (r *Raster) DrawImage(x, y, w, h float32, img *Pixmap, src *[4]float32, alp
 
 		return
 	}
+
 	r.imageKeep(x, y, w, h, img, src, alpha, flags, r.alpha != 0)
 }
 
@@ -160,9 +173,11 @@ func pixmapStorageOK(img *Pixmap) bool {
 	if img == nil || img.W <= 0 || img.H <= 0 {
 		return false
 	}
+
 	if img.Format == PixmapARGB {
 		return img.H <= len(img.PX)/img.W
 	}
+
 	rows := len(img.NV12) / img.W
 
 	return (img.W|img.H)&1 == 0 && rows-img.H >= img.H/2
@@ -183,34 +198,43 @@ func (r *Raster) imageKeep(x, y, w, h float32, img *Pixmap, src *[4]float32, alp
 	if !pixmapStorageOK(img) || !(alpha > 0) {
 		return
 	}
+
 	x0, y0, x1, y1, ok := r.clipBox(x, y, x+w, y+h)
 	if !ok {
 		return
 	}
+
 	// the source rectangle, inside the image
 	sx, sy := float32(0), float32(0)
 	sw, sh := float32(img.W), float32(img.H)
+
 	if src != nil {
 		sx = clampf(src[0], 0, float32(img.W))
 		sy = clampf(src[1], 0, float32(img.H))
 		sw = clampf(src[2], 0, float32(img.W)-sx)
 		sh = clampf(src[3], 0, float32(img.H)-sy)
+
 		if !(sw > 0) || !(sh > 0) {
 			return
 		}
 	}
+
 	alpha = clampf(alpha, 0, 1)
+
 	ga := uint32(alpha*256 + 0.5)
 	nearest := flags&ImageNearest != 0
 	m := imageMapping{x, y, w, h, sx, sy, sw, sh, x0, y0, x1, y1}
+
 	if img.Format != PixmapARGB {
 		if (img.W|img.H)&1 != 0 {
 			return // NV12 is even-sized
 		}
+
 		r.rasterNV12(img, m, ga, nearest, keep)
 
 		return
 	}
+
 	// 1:1 on whole pixels: a copy with blending
 	if m.aligned() {
 		for py := y0; py < y1; py++ {
@@ -224,6 +248,7 @@ func (r *Raster) imageKeep(x, y, w, h float32, img *Pixmap, src *[4]float32, alp
 
 		return
 	}
+
 	r.scaleARGB(img, m, ga, nearest, keep)
 }
 
@@ -249,11 +274,14 @@ func (r *Raster) scaleARGB(img *Pixmap, m imageMapping, ga uint32, nearest, keep
 		if !nearest {
 			v -= 0.5
 		}
+
 		ty := int(floorf(v))
 		fy := uint32(0)
+
 		if !nearest {
 			fy = uint32((v - float32(ty)) * 256)
 		}
+
 		ta, tb := clampi(ty, iy0, iy1), clampi(ty+1, iy0, iy1)
 		ra := img.PX[ta*img.W : ta*img.W+img.W]
 		rb := img.PX[tb*img.W : tb*img.W+img.W]
@@ -263,15 +291,20 @@ func (r *Raster) scaleARGB(img *Pixmap, m imageMapping, ga uint32, nearest, keep
 			if !nearest {
 				u -= 0.5
 			}
+
 			tx := int(floorf(u))
+
 			var c uint32
+
 			if nearest {
 				c = ra[clampi(tx, ix0, ix1)]
 			} else {
 				fx := uint32((u - float32(tx)) * 256)
 				xa, xb := clampi(tx, ix0, ix1), clampi(tx+1, ix0, ix1)
+
 				c = bilerp(ra[xa], ra[xb], rb[xa], rb[xb], fx, fy)
 			}
+
 			putImagePx(&row[px], c, ga, keep)
 		}
 	}
@@ -284,8 +317,10 @@ func (r *Raster) rasterNV12(img *Pixmap, m imageMapping, ga uint32, nearest, kee
 	if img.Format == PixmapNV12BT709 {
 		k = &kYuv[1]
 	}
+
 	iw := img.W
 	uv := iw * img.H
+
 	if m.aligned() {
 		// 1:1: one luma sample and its chroma pair per pixel
 		ox, oy := int(m.sx)-int(m.x), int(m.sy)-int(m.y)
@@ -295,8 +330,10 @@ func (r *Raster) rasterNV12(img *Pixmap, m imageMapping, ga uint32, nearest, kee
 			ty := py + oy
 			yOff := ty * iw
 			uvOff := uv + (ty>>1)*iw
+
 			if ga >= 256 {
 				opaqueNV12(row, img, k, m.x0, m.x1, ox, yOff, uvOff, keep)
+
 				continue
 			}
 
@@ -310,6 +347,7 @@ func (r *Raster) rasterNV12(img *Pixmap, m imageMapping, ga uint32, nearest, kee
 
 		return
 	}
+
 	r.scaleNV12(img, k, m, ga, nearest, keep)
 }
 
@@ -325,12 +363,14 @@ func opaqueNV12(row []uint32, img *Pixmap, k *[5]int, x0, x1, ox, yOff, uvOff in
 		gu := 32768 - k[2]*u - k[3]*v
 		bu := k[4]*u + 32768
 		n := 1
+
 		if tx&1 == 0 {
 			n = min(2, x1-px)
 		}
 
 		for ; n > 0; n-- {
 			l := (int(img.NV12[yOff+px+ox]) - 16) * k[0]
+
 			row[px] = uint32(clampi((l+rv)>>16, 0, 255))<<16 |
 				uint32(clampi((l+gu)>>16, 0, 255))<<8 |
 				uint32(clampi((l+bu)>>16, 0, 255)) | keepAlpha(keep)
@@ -349,12 +389,16 @@ type nv12Scanline struct {
 func (s *nv12Scanline) blend(row []uint32, k *[5]int, u, du, ub int64, ga uint32, keep bool) {
 	for px := range row {
 		uy, uc := u-ub, (u>>1)-32768
+
 		u += du
+
 		tx, tcx := int(uy>>16), int(uc>>16)
 		fx := 0
+
 		if ub != 0 {
 			fx = int((uy >> 8) & 255)
 		}
+
 		fcx := int((uc >> 8) & 255)
 		xa, xb := clampi(tx, s.ix0, s.ix1), clampi(tx+1, s.ix0, s.ix1)
 		ca0 := clampi(tcx, s.ix0>>1, s.ix1>>1) * 2
@@ -378,6 +422,7 @@ func (r *Raster) scaleNV12(img *Pixmap, k *[5]int, m imageMapping, ga uint32, ne
 	if !nearest {
 		bias = 0.5
 	}
+
 	du := int64(kx * 65536)
 	ub := int64(bias * 65536)
 
@@ -387,9 +432,11 @@ func (r *Raster) scaleNV12(img *Pixmap, k *[5]int, m imageMapping, ga uint32, ne
 		vy, vc := v-bias, v*0.5-0.5
 		ty, tc := int(floorf(vy)), int(floorf(vc))
 		fy := 0
+
 		if !nearest {
 			fy = int((vy - float32(ty)) * 256)
 		}
+
 		fcy := int((vc - float32(tc)) * 256)
 		ya := img.NV12[clampi(ty, iy0, iy1)*iw : clampi(ty, iy0, iy1)*iw+iw]
 		yb := img.NV12[clampi(ty+1, iy0, iy1)*iw : clampi(ty+1, iy0, iy1)*iw+iw]
