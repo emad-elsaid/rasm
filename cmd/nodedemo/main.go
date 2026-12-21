@@ -91,7 +91,7 @@ func main() {
 	editor := nodeeditor.New(nodeeditor.Opt{})
 	ctx := rasm.NewContext(editor)
 
-	rasm.SetAnimations(false)
+	ctx.SetAnimations(false)
 
 	value, math, rgb := buildGraph(editor)
 

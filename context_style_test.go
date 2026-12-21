@@ -175,14 +175,12 @@ func TestContext_Render(t *testing.T) {
 		rasm.SetFontSize(11)
 		rasm.SetTextShadow(true)
 		rasm.SetTextShadowStyle(1)
-		rasm.SetAnimations(true)
 		t.Cleanup(func() {
 			rasm.SetScale(1)
 			rasm.SetFont("")
 			rasm.SetFontSize(11)
 			rasm.SetTextShadow(true)
 			rasm.SetTextShadowStyle(1)
-			rasm.SetAnimations(true)
 		})
 
 		const workers = 3
@@ -217,7 +215,6 @@ func TestContext_Render(t *testing.T) {
 			rasm.SetFontSize(float32(9 + i%6))
 			rasm.SetTextShadow(i%3 != 0)
 			rasm.SetTextShadowStyle(i % 3)
-			rasm.SetAnimations(i%2 == 0)
 		}
 
 		close(stop)

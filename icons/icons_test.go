@@ -23,6 +23,16 @@ func TestIcon_Name(t *testing.T) {
 	}
 }
 
+func TestCache_Bitmap(t *testing.T) {
+	var a, b Cache
+
+	white := [4]float32{1, 1, 1, 1}
+	p := a.Bitmap(Checkmark, 16, white, 0)
+	require.NotNil(t, p)
+	require.Same(t, p, a.Bitmap(Checkmark, 16, white, 0))
+	require.NotSame(t, p, b.Bitmap(Checkmark, 16, white, 0))
+}
+
 func TestIcon_SVGBitmapWithBorder(t *testing.T) {
 	require.Len(t, allSVGs, 781)
 

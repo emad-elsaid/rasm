@@ -32,14 +32,14 @@ func TestImage_Measure(t *testing.T) {
 }
 
 func TestImage_Draw(t *testing.T) {
-	rasm.ImageExit()
-	defer rasm.ImageExit()
-
-	rasm.SetImageBudget(1 << 20)
-
 	path := writeTestPNG(t, color.RGBA{B: 64, A: 255})
 	n := New("", Opt{})
 	require.NotNil(t, n)
+
+	ctx := coretest.Bind(n)
+	defer ctx.Free()
+
+	ctx.ImageCache().SetBudget(1 << 20)
 	n.SetImageSource(path, rasm.FitFill)
 
 	n.X, n.Y, n.W, n.H = 0, 0, 2, 2
@@ -52,7 +52,7 @@ func TestImage_Draw(t *testing.T) {
 	// the synchronous fallback decoded during the draw
 	px := r.Pixels()[0]
 	require.Equal(t, uint32(0xFF000040), px&0x00FFFFFF|0xFF000000)
-	require.Equal(t, 1, rasm.ImageStats().Decoded)
+	require.Equal(t, 1, ctx.ImageCache().Stats().Decoded)
 }
 
 func writeTestPNG(t *testing.T, c color.RGBA) string {

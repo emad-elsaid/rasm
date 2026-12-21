@@ -60,7 +60,7 @@ func (t *textInteraction) run(ctx *Context, n *Base, a editAction) {
 	}
 
 	if a == editPaste {
-		if text := t.clipboardGet(ctx.Host); text != "" && n == ctx.Focus {
+		if text := ctx.ClipboardGet(); text != "" && n == ctx.Focus {
 			ctx.Key(text, "Paste", 0)
 		}
 

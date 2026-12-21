@@ -365,6 +365,7 @@ func TestArea_Arrange(t *testing.T) {
 
 func TestScreen_Layout(t *testing.T) {
 	layout := savedScreenLayout(t)
+	require.Equal(t, layout, savedScreenLayout(t), "other screens must not affect serialized IDs")
 
 	require.Contains(t, layout, "\"rasm_screen\": 1")
 	require.Contains(t, layout, "\"areas\": [")

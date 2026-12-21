@@ -36,7 +36,7 @@ func editors(timeout time.Duration, dump string) {
 	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
 
-	rasm.SetAnimations(false)
+	ctx.SetAnimations(false)
 
 	ramp, curve, normal, hist := addEditors(root)
 

@@ -374,7 +374,7 @@ func (parent *Base) AddAt(w Widget, index int) bool {
 	child.Parent = parent
 
 	if ctx := parent.Ctx(); ctx != nil {
-		ctx.mountMotions(child)
+		ctx.mountTree(child)
 	}
 
 	Relayout(parent)

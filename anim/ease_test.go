@@ -5,8 +5,6 @@ package anim
 
 import (
 	"math"
-	"strconv"
-	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -114,27 +112,13 @@ func TestEase_Eval(t *testing.T) {
 		require.InDelta(t, 0.125, e.Eval(0.375), 1e-6)
 	})
 
-	t.Run("EaseConcurrentRegisterAndEval", func(t *testing.T) {
-		var wg sync.WaitGroup
+	t.Run("ChangedBezierParameters", func(t *testing.T) {
+		original := EaseBezier(0.25, 0.1, 0.25, 1)
+		changed := original
 
-		for g := range 4 {
-			wg.Go(func() {
-				for i := range 200 {
-					e := EaseBezier(float32(i%10)/10, 0.2, 0.7, float32(g))
-					EasePoints([][2]float32{{0, 0}, {float32(i%7+1) / 8, 0.5}, {1, 1}})
-					EaseRegister("race"+strconv.Itoa(g), &e)
-					ParseEase("race" + strconv.Itoa(g))
-				}
-			})
-			wg.Go(func() {
-				e := EaseBezier(0.25, 0.1, 0.25, 1)
-				for i := range 2000 {
-					e.Eval(float32(i%100) / 100)
-				}
-			})
-		}
-
-		wg.Wait()
+		changed.P = [4]float32{0, 0, 1, 1}
+		require.InDelta(t, 0.5, changed.Eval(0.5), 1e-6)
+		require.Greater(t, original.Eval(0.5), float32(0.8))
 	})
 }
 
@@ -164,6 +148,9 @@ func TestEasePoints(t *testing.T) {
 	e, ok := EasePoints(pts)
 	require.True(t, ok)
 	require.Equal(t, uint8(EaseKindTable), e.Kind)
+
+	pts[1][1] = 1
+
 	require.InDelta(t, 0.125, e.Eval(0.25), 1e-6)
 	require.InDelta(t, 0.625, e.Eval(0.75), 1e-6)
 
@@ -181,43 +168,4 @@ func TestEasePoints(t *testing.T) {
 
 	_, ok = EasePoints([][2]float32{{0, 0}, {float32(math.NaN()), 1}})
 	require.False(t, ok)
-}
-
-func TestEaseExit(t *testing.T) {
-	e, ok := EasePoints([][2]float32{{0, 0}, {1, 1}})
-	require.True(t, ok)
-	require.InDelta(t, 0.5, e.Eval(0.5), 1e-6)
-	Exit()
-	require.Equal(t, float32(0.5), e.Eval(0.5), "a table from before Exit reads as none")
-}
-
-func TestPoolAdd(t *testing.T) {
-	t.Run("WideIDs", func(t *testing.T) {
-		Exit()
-		defer Exit()
-
-		easePool.tables = make([]easeTable, math.MaxUint16)
-
-		a, ok := EasePoints([][2]float32{{0, 0}, {1, 2}})
-		require.True(t, ok)
-
-		b, ok := EasePoints([][2]float32{{0, 0}, {1, 3}})
-		require.True(t, ok)
-		require.NotEqual(t, a.Table, b.Table)
-		require.Equal(t, float32(1), a.Eval(0.5))
-		require.Equal(t, float32(1.5), b.Eval(0.5))
-
-		Exit()
-
-		easePool.tables = make([]easeTable, math.MaxUint16)
-
-		c, ok := EasePoints([][2]float32{{0, 0}, {1, 4}})
-		require.True(t, ok)
-		require.Equal(t, a.Table, c.Table)
-		require.Equal(t, float32(0.5), a.Eval(0.5))
-		require.Equal(t, float32(2), c.Eval(0.5))
-	})
-
-	id, _ := poolAdd([]float32{0, 0}, nil)
-	require.Zero(t, id)
 }

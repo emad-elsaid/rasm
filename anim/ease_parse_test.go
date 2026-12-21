@@ -26,37 +26,41 @@ func TestEasePath(t *testing.T) {
 	mid := e.Eval(0.5)
 	require.Greater(t, mid, float32(0))
 	require.Less(t, mid, float32(1))
-
-	again, ok := EasePath("M0,0 C0.2,0.8 0.4,1 1,1")
-	require.True(t, ok)
-	require.Equal(t, e.Table, again.Table, "the same points share one table")
 }
 
-func TestEaseRegister(t *testing.T) {
-	t.Run("EaseRegister", func(t *testing.T) {
-		custom := EaseBezier(0.1, 0.7, 0.9, 0.3)
-		require.True(t, EaseRegister("MyCurve", &custom))
+func TestEaseParser_Register(t *testing.T) {
+	var parser EaseParser
 
-		got, ok := ParseEase("mycurve")
-		require.True(t, ok)
-		require.Equal(t, custom.P, got.P)
+	custom := EaseBezier(0.1, 0.7, 0.9, 0.3)
+	require.False(t, parser.Register("", custom))
+	require.True(t, parser.Register("Éase", custom))
 
-		other := EaseBezier(0.2, 0.2, 0.8, 0.8)
-		require.True(t, EaseRegister("mycurve", &other))
+	got, ok := parser.Parse("éASE")
+	require.True(t, ok)
+	require.Equal(t, custom, got)
 
-		got, ok = ParseEase("MYCURVE")
-		require.True(t, ok)
-		require.Equal(t, other.P, got.P)
-	})
+	require.True(t, parser.Register("éase", Ease{}))
 
-	t.Run("EaseRegisterUnicodeName", func(t *testing.T) {
-		custom := EaseBezier(0.3, 0.4, 0.6, 0.7)
-		require.True(t, EaseRegister("Éase", &custom))
+	got, ok = parser.Parse("ÉASE")
+	require.True(t, ok)
+	require.Equal(t, Ease{}, got)
+}
 
-		got, ok := ParseEase("éASE")
-		require.True(t, ok)
-		require.Equal(t, custom.P, got.P)
-	})
+func TestEaseParser_Parse(t *testing.T) {
+	var parser, other EaseParser
+
+	curve, ok := parser.Parse("linear(0, 0.25 50%, 1)")
+	require.True(t, ok)
+	require.True(t, parser.Register("linear", curve))
+
+	independent, ok := other.Parse("linear")
+	require.True(t, ok)
+	require.Equal(t, float32(0.5), independent.Eval(0.5))
+
+	scaled, ok := parser.Parse("expoScale(1, 16, LINEAR)")
+	require.True(t, ok)
+	require.True(t, parser.Register("linear", Ease{}))
+	require.InDelta(t, 1.0/15, scaled.Eval(0.5), 1e-6)
 }
 
 func TestParseEase(t *testing.T) {

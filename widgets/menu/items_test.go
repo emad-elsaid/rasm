@@ -41,6 +41,8 @@ func TestOpenPalette(t *testing.T) {
 
 	picked := false
 
+	var history RecentSearches
+
 	OpenPalette(ctx, []Item{
 		{Text: "Disabled", Disabled: true},
 		Separator(),
@@ -48,7 +50,7 @@ func TestOpenPalette(t *testing.T) {
 			{Text: "Save"},
 			{Text: "Open", OnClick: func() { picked = true }},
 		}},
-	})
+	}, &history)
 
 	m := rasm.As[*Menu](ctx.Popup(0))
 	require.NotNil(t, m)
@@ -67,6 +69,22 @@ func TestOpenPalette(t *testing.T) {
 	require.Zero(t, ctx.PopupCount())
 	require.Same(t, &field.Base, ctx.Focus)
 	require.Equal(t, "draft", field.TextValue())
+
+	choices := []Item{{Text: "cube a"}, {Text: "cube b"}}
+	OpenPalette(ctx, choices, &history)
+	ctx.Key("cube b", "", 0)
+	ctx.Key("", "Return", 0)
+	require.Zero(t, ctx.PopupCount())
+
+	for _, tc := range []struct {
+		history *RecentSearches
+		first   string
+	}{{&history, "cube b"}, {nil, "cube a"}, {&RecentSearches{}, "cube a"}} {
+		OpenPalette(ctx, choices, tc.history)
+		ctx.Key("c", "", 0)
+		require.Equal(t, tc.first, RowText(ctx.Popup(0), 0))
+		ctx.ClosePopups()
+	}
 }
 
 func TestShow(t *testing.T) {

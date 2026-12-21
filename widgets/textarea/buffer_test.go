@@ -74,7 +74,9 @@ func TestSetCaret(t *testing.T) {
 }
 
 func TestSetSpans(t *testing.T) {
-	fieldtest.Frame(200, 100)
+	rd := rasm.NewRenderer()
+
+	fieldtest.Frame(rd, 200, 100)
 
 	ta := textareaRig(t, 200, 100)
 	SetText(ta, "abc")
@@ -98,11 +100,11 @@ func TestSetSpans(t *testing.T) {
 	ctx := ta.Ctx()
 	ctx.FocusNode(ta)
 	ctx.Layout()
-	rasm.DrawTree(ta, fieldtest.Renderer)
+	rasm.DrawTree(ta, rd)
 
-	sx := ta.X + fieldtest.Renderer.Pad() + 2
-	sy := ta.Y + fieldtest.Renderer.Pad()/2 + taLineH(ta)/2
-	require.Equal(t, uint32(0xFF0000), fieldtest.Pixel(fieldtest.Renderer.R, sx, sy)&0xFFFFFF)
+	sx := ta.X + rd.Pad() + 2
+	sy := ta.Y + rd.Pad()/2 + taLineH(ta)/2
+	require.Equal(t, uint32(0xFF0000), fieldtest.Pixel(rd.R, sx, sy)&0xFFFFFF)
 }
 
 func TestCaret(t *testing.T) {

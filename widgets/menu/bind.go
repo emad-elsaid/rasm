@@ -6,7 +6,11 @@ import "github.com/emad-elsaid/rasm"
 
 // Bind enables context events and opens menus for context clicks.
 func Bind(ctx *rasm.Context) {
-	rasm.BindEvent(ctx, rasm.EvContextClick, openContextMenu)
+	var history RecentSearches
+
+	rasm.BindEvent(ctx, rasm.EvContextClick, func(event rasm.Event) {
+		openContextMenu(event, &history)
+	})
 }
 
 // Request carries explicit menu items for a widget-initiated context click.
@@ -16,10 +20,10 @@ type Request struct {
 	Items []rasm.MenuItem
 }
 
-func openContextMenu(event rasm.Event) {
+func openContextMenu(event rasm.Event, history *RecentSearches) {
 	if r, ok := event.(Request); ok {
 		if ctx := r.N.Ctx(); ctx != nil {
-			OpenMenu(ctx, r.N, r.Items, r.Title, "", r.X, r.Y)
+			OpenMenu(ctx, r.N, r.Items, Opt{Title: r.Title, History: history}, r.X, r.Y)
 		}
 
 		return
@@ -57,7 +61,7 @@ func openContextMenu(event rasm.Event) {
 			title = c.LabelValue()
 		}
 
-		OpenMenu(ctx, n, items, title, "", e.X, e.Y)
+		OpenMenu(ctx, n, items, Opt{Title: title, History: history}, e.X, e.Y)
 
 		return
 	}

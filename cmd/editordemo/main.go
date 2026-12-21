@@ -43,8 +43,6 @@ func histogramBins() []float64 {
 func main() {
 	const W, H = 900, 820
 
-	rasm.SetAnimations(false)
-
 	root := column.New(column.Opt{Padding: 8, Spacing: new(8)},
 		section("Color Ramp", colorramp.New(nil, colorramp.Opt{
 			OnChange: func(stops []colorramp.ColorStop) { fmt.Println("ramp stops", len(stops)) },
@@ -65,6 +63,7 @@ func main() {
 	)
 
 	ctx := rasm.NewContext(root)
+	ctx.SetAnimations(false)
 	menu.Bind(ctx)
 
 	r := gpu.NewRaster(W, H)

@@ -16,7 +16,7 @@ func IconImage(icon *icons.Icon, size int, color [4]float32) *gpu.Pixmap {
 
 func (rd *Renderer) svgIconDraw(icon *icons.Icon, cx, cy float32, c [4]float32, s float32, border uint8) {
 	size := max(int(s+0.5), 1)
-	ib := icon.SVGBitmapWithBorder(size, c, border)
+	ib := rd.icons.Bitmap(icon, size, c, border)
 
 	if ib == nil {
 		return

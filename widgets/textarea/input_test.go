@@ -10,7 +10,6 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/stretchr/testify/require"
 )
 
@@ -18,8 +17,6 @@ func imeRig(t *testing.T, text string) (*rasm.Context, *Textarea, *gpu.Raster) {
 	t.Helper()
 
 	r := gpu.NewRaster(300, 200)
-	fieldtest.Renderer.BeginFrame(r, 300, 200)
-	fieldtest.Renderer.ClipReset(300, 200)
 
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := rasm.NewContext(root)
@@ -90,7 +87,7 @@ func TestTextarea_Press(t *testing.T) {
 
 	// a click on the second line starts editing there
 	lineH := taLineH(ta)
-	ctx.Press(fieldtest.Renderer.Pad(), fieldtest.Renderer.Pad()/2+lineH+lineH/2, 0)
+	ctx.Press(ctx.Pad(), ctx.Pad()/2+lineH+lineH/2, 0)
 	require.Same(t, ta.BaseWidget(), ctx.Focus)
 	require.Equal(t, 4, Caret(ta), "the offset at the start of line 2")
 

@@ -157,11 +157,11 @@ func main() {
 }
 
 func run(timeout time.Duration, dump string) int {
-	rasm.SetAnimations(false)
 	rasm.SetScale(1)
 
 	s := buildScene()
 	ctx := rasm.NewContext(s.screen)
+	ctx.SetAnimations(false)
 	menu.Bind(ctx)
 
 	if !host.Supported() {

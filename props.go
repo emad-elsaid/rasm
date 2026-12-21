@@ -311,7 +311,9 @@ func (n *Base) SetViewEvents(on bool) {
 	}
 
 	if on {
-		viewWatchers++
+		if ctx := n.Ctx(); ctx != nil {
+			ctx.hasViewListeners = true
+		}
 
 		n.viewSeen = new([4]float32)
 	} else {

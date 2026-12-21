@@ -23,15 +23,6 @@ type scrEdge struct {
 	flag   bool
 }
 
-// shared: vertex IDs give edge endpoints a stable order across geometry edits.
-var scrVertNext int
-
-func newScrVert(x, y int) *scrVert {
-	scrVertNext++
-
-	return &scrVert{id: scrVertNext, x: x, y: y}
-}
-
 func (area *areaGeometry) geometryHeight() int {
 	return area.v2.y - area.v1.y + 1
 }
@@ -41,7 +32,9 @@ func (area *areaGeometry) geometryWidth() int {
 }
 
 func (screen *Screen) addVertex(x, y int) *scrVert {
-	sv := newScrVert(x, y)
+	screen.nextVertex++
+
+	sv := &scrVert{id: screen.nextVertex, x: x, y: y}
 
 	screen.verts = append(screen.verts, sv)
 

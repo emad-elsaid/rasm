@@ -11,7 +11,7 @@ type contextStyle struct {
 	scaleSet bool
 }
 
-// InheritResources uses the parent window's cache and theme where the child has no override.
+// InheritResources uses the parent's explicit cache and theme where the child has no override.
 func (ctx *Context) InheritResources(parent *Context) {
 	if parent == nil || parent == ctx {
 		return

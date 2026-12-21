@@ -37,9 +37,10 @@ func TestWindow_Present(t *testing.T) {
 
 		t.Setenv("RASM_UI_SCALE", "1")
 		t.Setenv(gpuEnv, "gl")
-		rasm.SetAnimations(false)
 
-		win, err := NewWindow("Rasm GL present", rasm.NewContext(liveScene()), 96, 96)
+		ctx := rasm.NewContext(liveScene())
+		ctx.SetAnimations(false)
+		win, err := NewWindow("Rasm GL present", ctx, 96, 96)
 		require.NoError(t, err)
 		require.NotNil(t, win)
 
@@ -100,9 +101,10 @@ func TestWindow_Present(t *testing.T) {
 
 		t.Setenv("RASM_UI_SCALE", "1")
 		t.Setenv(gpuEnv, "vulkan")
-		rasm.SetAnimations(false)
 
-		win, err := NewWindow("Rasm Vulkan present", rasm.NewContext(liveScene()), 96, 96)
+		ctx := rasm.NewContext(liveScene())
+		ctx.SetAnimations(false)
+		win, err := NewWindow("Rasm Vulkan present", ctx, 96, 96)
 		require.NoError(t, err)
 		require.NotNil(t, win)
 

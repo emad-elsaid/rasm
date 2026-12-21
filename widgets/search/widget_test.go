@@ -12,6 +12,8 @@ import (
 )
 
 func TestNew(t *testing.T) {
+	rd := rasm.NewRenderer()
+
 	t.Run("SearchInitAndLiveEdit", func(t *testing.T) {
 		s := New("", Opt{Placeholder: "Search"})
 		require.Equal(t, rasm.ClsInteractive|rasm.ClsValue|rasm.ClsDrags, s.Meta.Flags)
@@ -34,19 +36,19 @@ func TestNew(t *testing.T) {
 		ctx.LayoutDirty = true
 		ctx.Layout()
 
-		fieldtest.Draw(root)
+		fieldtest.Draw(rd, root)
 
-		icon := fieldtest.CountAbove(fieldtest.Renderer.R, s.X, s.Y, s.X+fieldtest.Renderer.IconSize()+4, s.Y+s.H, 90)
+		icon := fieldtest.CountAbove(rd.R, s.X, s.Y, s.X+rd.IconSize()+4, s.Y+s.H, 90)
 		require.Greater(t, icon, 0, "the magnifier paints over the field")
 
 		_, root2, tf := fieldtest.Layout(t, text.New("", "", text.Opt{}))
-		fieldtest.Draw(root2)
+		fieldtest.Draw(rd, root2)
 
 		plain := fieldtest.CountAbove(
-			fieldtest.Renderer.R,
+			rd.R,
 			tf.X,
 			tf.Y,
-			tf.X+fieldtest.Renderer.IconSize()+4,
+			tf.X+rd.IconSize()+4,
 			tf.Y+tf.H,
 			90,
 		)

@@ -31,10 +31,12 @@ func TestText_WidgetInfo(t *testing.T) {
 }
 
 func TestText_Measure(t *testing.T) {
+	rd := rasm.NewRenderer()
+
 	n := New("", "", Opt{})
-	w, h := n.Measure(fieldtest.Renderer)
-	require.Equal(t, 7*fieldtest.Renderer.Unit(), w)
-	require.Equal(t, fieldtest.Renderer.Unit(), h)
+	w, h := n.Measure(rd)
+	require.Equal(t, 7*rd.Unit(), w)
+	require.Equal(t, rd.Unit(), h)
 }
 
 func TestNew(t *testing.T) {
@@ -177,6 +179,8 @@ func TestText_Key(t *testing.T) {
 }
 
 func TestText_Drag(t *testing.T) {
+	rd := rasm.NewRenderer()
+
 	t.Run("drag both handles below the field", func(t *testing.T) {
 		field := New("", "one two three", Opt{Live: true})
 		s := coretest.New(column.New(column.Opt{Padding: 48}, field), 360, 200)
@@ -262,79 +266,81 @@ func TestText_Drag(t *testing.T) {
 	n.Edit = rasm.NewTextEdit("one two", false)
 
 	// a double-click selects the word under the pointer
-	require.Equal(t, 1, n.Dbl(&rasm.InputEvent{Lx: fieldtest.Renderer.Pad() + 2}))
+	require.Equal(t, 1, n.Dbl(&rasm.InputEvent{Lx: rd.Pad() + 2}))
 	require.Equal(t, 0, n.Edit.Anchor)
 	require.Equal(t, 3, n.Edit.Caret)
 
 	// the drag extends the selection
-	px := int(fieldtest.Renderer.TextWidth("one t", false))
-	require.Equal(t, 1, n.Drag(&rasm.InputEvent{Lx: fieldtest.Renderer.Pad() + px}))
+	px := int(rd.TextWidth("one t", false))
+	require.Equal(t, 1, n.Drag(&rasm.InputEvent{Lx: rd.Pad() + px}))
 	require.Greater(t, n.Edit.Caret, 3)
 }
 
 func TestText_Draw(t *testing.T) {
+	rd := rasm.NewRenderer()
+
 	t.Run("TextFieldDrawsInnerAndCaret", func(t *testing.T) {
 		ctx, root, n := fieldtest.Layout(t, New("", "", Opt{}))
 
 		n.Text = "Hi"
 		ctx.LayoutDirty = true
 		ctx.Layout()
-		rasm.DrawTree(root, fieldtest.Renderer)
-		require.Equal(t, uint32(0x001D1D1D), fieldtest.Pixel(fieldtest.Renderer.R, n.X+n.W-5, n.Y+n.H/2))
+		fieldtest.Draw(rd, root)
+		require.Equal(t, uint32(0x001D1D1D), fieldtest.Pixel(rd.R, n.X+n.W-5, n.Y+n.H/2))
 
 		// an empty focused field puts the solid caret at the left text edge
 		n.Text = ""
 		ctx.LayoutDirty = true
 		ctx.Layout()
 		ctx.Press(n.X+n.W/2, n.Y+n.H/2, 0)
-		fieldtest.Draw(root)
+		fieldtest.Draw(rd, root)
 		require.Equal(
 			t,
 			uint32(0x0071A8FF),
-			fieldtest.Pixel(fieldtest.Renderer.R, n.X+fieldtest.Renderer.Pad(), n.Y+n.H/2),
+			fieldtest.Pixel(rd.R, n.X+rd.Pad(), n.Y+n.H/2),
 		)
 	})
 
 	t.Run("TeDrawSelectionAndMask", func(t *testing.T) {
 		color := [4]uint8{230, 230, 230, 255}
 		rect := rasm.R(10, 10, 100, 20)
-		r := fieldtest.Frame(120, 40)
+		r := fieldtest.Frame(rd, 120, 40)
 		te := rasm.NewTextEdit("abc", false)
 		rasm.TeKey(te, nil, "", "a", rasm.Ctrl)
-		fieldtest.Renderer.TeDraw(te, &rect, color)
+		rd.TeDraw(te, &rect, color)
 
 		p := fieldtest.Pixel(r, 20, 14)
 		require.Greater(t, int(p&0xFF), int((p>>16)&0xFF)+20, "the selection is blue")
 
-		r = fieldtest.Frame(120, 40)
+		r = fieldtest.Frame(rd, 120, 40)
 		te = rasm.NewTextEdit("abc", false)
 		te.Mask = '*'
-		fieldtest.Renderer.TeDraw(te, &rect, color)
+		rd.TeDraw(te, &rect, color)
 
 		masked := append([]uint32(nil), r.Pixels()...)
 
-		r = fieldtest.Frame(120, 40)
+		r = fieldtest.Frame(rd, 120, 40)
 		te = rasm.NewTextEdit("abc", false)
-		fieldtest.Renderer.TeDraw(te, &rect, color)
+		rd.TeDraw(te, &rect, color)
 		require.NotEqual(t, masked, r.Pixels(), "masked glyphs differ from plain text")
 	})
 
 	t.Run("TeDrawScrollsLongText", func(t *testing.T) {
-		fieldtest.Frame(120, 40)
+		fieldtest.Frame(rd, 120, 40)
 
 		rect := rasm.R(10, 10, 60, 20)
 		te := rasm.NewTextEdit(strings.Repeat("x", 100), false)
-		fieldtest.Renderer.TeDraw(te, &rect, [4]uint8{230, 230, 230, 255})
+		rd.TeDraw(te, &rect, [4]uint8{230, 230, 230, 255})
 		require.Greater(t, te.Scroll, float32(0))
 	})
 
 	t.Run("TextFieldPlaceholderAndMaskDraw", func(t *testing.T) {
-		r := fieldtest.Frame(120, 24)
+		r := fieldtest.Frame(rd, 120, 24)
 		n := New("", "", Opt{})
 
 		n.Placeholder = "Search"
 		n.X, n.Y, n.W, n.H = 0, 0, 100, 20
-		n.Draw(fieldtest.Renderer)
+		n.Draw(rd)
 
 		ph := 0
 
@@ -354,9 +360,9 @@ func TestText_Draw(t *testing.T) {
 		m.Mask = '*'
 		m.X, m.Y, m.W, m.H = 0, 0, 100, 20
 
-		rm := fieldtest.Frame(120, 24)
+		rm := fieldtest.Frame(rd, 120, 24)
 
-		m.Draw(fieldtest.Renderer)
+		m.Draw(rd)
 
 		stars := 0
 

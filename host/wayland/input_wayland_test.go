@@ -173,6 +173,9 @@ func TestHostState_KeyboardKey(t *testing.T) {
 			h.keyboardEnter(wl.KeyboardEnterEvent{Serial: 1, Surface: win.surface})
 			require.Same(t, win, h.keyboardWin)
 
+			h.keyboardModifiers(
+				wl.KeyboardModifiersEvent{},
+			) // Start in the first layout regardless of desktop state.
 			h.keyboardKey(wl.KeyboardKeyEvent{Serial: 2, Key: 30, State: uint32(wl.KeyboardKeyStatePressed)}) // KEY_A
 			require.Equal(t, 1, rec.key)
 			require.Equal(t, "a", rec.text)

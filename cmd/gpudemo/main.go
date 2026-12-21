@@ -28,15 +28,13 @@ const (
 )
 
 func buildScene() demoscene.Scene {
-	root := column.New(column.Opt{})
-
-	rasm.SetAnimations(false)
-
-	return demoscene.Build(root)
+	return demoscene.Build(column.New(column.Opt{}))
 }
 
 func renderCPU(r *gpu.Raster, root *column.Column) {
 	ctx := rasm.NewContext(root)
+	ctx.SetAnimations(false)
+
 	if _, err := ctx.Render(r, W, H, true); err != nil {
 		log.Fatal(err)
 	}
@@ -49,6 +47,8 @@ func renderStream(root *column.Column, src, dst *gpu.Raster) *software.Backend {
 	src.AttachSink(ss.Sink())
 
 	ctx := rasm.NewContext(root)
+	ctx.SetAnimations(false)
+
 	if _, err := ctx.Render(src, W, H, true); err != nil {
 		log.Fatal(err)
 	}
@@ -265,6 +265,7 @@ func showFrame(dst *gpu.Raster, timeout time.Duration) {
 	// never repaints over the stream pixels copied in.
 	empty := column.New(column.Opt{})
 	windowCtx := rasm.NewContext(empty)
+	windowCtx.SetAnimations(false)
 
 	windowCtx.Opaque = true
 

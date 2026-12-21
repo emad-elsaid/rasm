@@ -5,7 +5,6 @@ package icons
 import (
 	"image"
 	"math"
-	"sync"
 
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/srwiley/rasterx"
@@ -57,11 +56,10 @@ type cacheKey struct {
 
 const svgCacheMax = 1024
 
-// shared: windows reuse rasterized icons under one cache limit.
-var (
-	svgCache = make(map[cacheKey]*gpu.Pixmap)
-	svgMu    sync.Mutex
-)
+// Cache reuses rasterized artwork within one renderer.
+type Cache struct {
+	entries map[cacheKey]*gpu.Pixmap
+}
 
 func rasterizeSVG(icon *Icon, size int) *image.RGBA {
 	vbW, vbH := float32(icon.width), float32(icon.height)
@@ -92,6 +90,11 @@ func rasterizeSVG(icon *Icon, size int) *image.RGBA {
 
 // SVGBitmapWithBorder adds a one-pixel black outline behind tinted artwork.
 func (icon *Icon) SVGBitmapWithBorder(size int, c [4]float32, border uint8) *gpu.Pixmap {
+	return (*Cache)(nil).Bitmap(icon, size, c, border)
+}
+
+// Bitmap rasterizes an icon at the requested size, tint and border opacity.
+func (cache *Cache) Bitmap(icon *Icon, size int, c [4]float32, border uint8) *gpu.Pixmap {
 	if !icon.IsSVG() {
 		return nil
 	}
@@ -108,15 +111,11 @@ func (icon *Icon) SVGBitmapWithBorder(size int, c [4]float32, border uint8) *gpu
 
 	key := cacheKey{icon, size, rgb | uint32(border)<<24}
 
-	svgMu.Lock()
-
-	if p, ok := svgCache[key]; ok {
-		svgMu.Unlock()
-
-		return p
+	if cache != nil {
+		if p := cache.entries[key]; p != nil {
+			return p
+		}
 	}
-
-	svgMu.Unlock()
 
 	img := rasterizeSVG(icon, size)
 	if img == nil {
@@ -147,7 +146,21 @@ func (icon *Icon) SVGBitmapWithBorder(size int, c [4]float32, border uint8) *gpu
 		h += 2
 	}
 
-	return cacheSVG(key, &gpu.Pixmap{PX: pix, W: w, H: h, Format: gpu.PixmapARGB})
+	p := &gpu.Pixmap{PX: pix, W: w, H: h, Format: gpu.PixmapARGB}
+
+	if cache != nil {
+		cache.put(key, p)
+	}
+
+	return p
+}
+
+func (cache *Cache) put(key cacheKey, p *gpu.Pixmap) {
+	if cache.entries == nil || len(cache.entries) >= svgCacheMax*3/4 {
+		cache.entries = make(map[cacheKey]*gpu.Pixmap)
+	}
+
+	cache.entries[key] = p
 }
 
 func tintCoverage(r, g, b, a uint8) uint32 {
@@ -186,23 +199,4 @@ func outlineSVG(src []uint32, w, h int, opacity uint8) []uint32 {
 	}
 
 	return dst
-}
-
-func cacheSVG(key cacheKey, p *gpu.Pixmap) *gpu.Pixmap {
-	svgMu.Lock()
-
-	if old, ok := svgCache[key]; ok {
-		svgMu.Unlock()
-
-		return old
-	}
-
-	if len(svgCache) >= svgCacheMax*3/4 {
-		svgCache = make(map[cacheKey]*gpu.Pixmap)
-	}
-
-	svgCache[key] = p
-	svgMu.Unlock()
-
-	return p
 }

@@ -416,7 +416,7 @@ func (ctx *Context) BeginModal(w Widget) {
 	}
 
 	tool.Parent = ctx.Root
-	ctx.mountMotions(tool)
+	ctx.mountTree(tool)
 
 	ctx.Modal = tool
 	ctx.UpdateCursor()

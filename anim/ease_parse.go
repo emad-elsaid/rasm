@@ -144,26 +144,31 @@ func pathCoordinates(s string, cmd byte, cx, cy float32) ([6]float32, string, bo
 	return v, s, true
 }
 
-// Names.
+// EaseParser resolves local curve names before built-in easing expressions.
+type EaseParser struct {
+	names []easeName
+}
 
-// EaseRegister adds or replaces a case-insensitive name for ParseEase.
-func EaseRegister(name string, e *Ease) bool {
-	if name == "" || e == nil {
+type easeName struct {
+	name string
+	ease Ease
+}
+
+// Register adds or replaces a case-insensitive name before concurrent parsing begins.
+func (p *EaseParser) Register(name string, e Ease) bool {
+	if name == "" {
 		return false
 	}
 
-	easeMu.Lock()
-	defer easeMu.Unlock()
-
-	for i := range easePool.names {
-		if strings.EqualFold(easePool.names[i].name, name) {
-			easePool.names[i].ease = *e
+	for i := range p.names {
+		if strings.EqualFold(p.names[i].name, name) {
+			p.names[i].ease = e
 
 			return true
 		}
 	}
 
-	easePool.names = append(easePool.names, easeName{name: name, ease: *e})
+	p.names = append(p.names, easeName{name: name, ease: e})
 
 	return true
 }
@@ -230,73 +235,57 @@ func modeOf(suffix string, fallback int) int {
 	return -1
 }
 
-// shared: all easing modes resolve family names through the same vocabulary.
-var easeFamilies = []struct {
-	name string
-	kind uint8
-	p0   float32
-}{
-	{"power0", EaseKindLinear, 0},
-	{"linear", EaseKindLinear, 0},
-	{"none", EaseKindLinear, 0},
-	{"power1", EaseKindPower, 2},
-	{"quad", EaseKindPower, 2},
-	{"power2", EaseKindPower, 3},
-	{"cubic", EaseKindPower, 3},
-	{"power3", EaseKindPower, 4},
-	{"quart", EaseKindPower, 4},
-	{"power4", EaseKindPower, 5},
-	{"quint", EaseKindPower, 5},
-	{"strong", EaseKindPower, 5},
-	{"sine", EaseKindSine, 0},
-	{"expo", EaseKindExpo, 0},
-	{"circ", EaseKindCirc, 0},
-	{"back", EaseKindBack, 1.70158},
-	{"elastic", EaseKindElastic, 1},
-	{"bounce", EaseKindBounce, 0},
-}
-
 // familyEase looks up a Penner curve family by name.
 func familyEase(base string) (Ease, bool) {
-	for i := range easeFamilies {
-		if base == easeFamilies[i].name {
-			return Ease{Kind: easeFamilies[i].kind, Mode: EaseOut, P: [4]float32{easeFamilies[i].p0, 0.3, 0, 0}}, true
-		}
+	e := Ease{Mode: EaseOut, P: [4]float32{0, 0.3}}
+
+	switch base {
+	case "power0", "linear", "none":
+		e.Kind = EaseKindLinear
+	case "power1", "quad":
+		e.Kind, e.P[0] = EaseKindPower, 2
+	case "power2", "cubic":
+		e.Kind, e.P[0] = EaseKindPower, 3
+	case "power3", "quart":
+		e.Kind, e.P[0] = EaseKindPower, 4
+	case "power4", "quint", "strong":
+		e.Kind, e.P[0] = EaseKindPower, 5
+	case "sine":
+		e.Kind = EaseKindSine
+	case "expo":
+		e.Kind = EaseKindExpo
+	case "circ":
+		e.Kind = EaseKindCirc
+	case "back":
+		e.Kind, e.P[0] = EaseKindBack, 1.70158
+	case "elastic":
+		e.Kind, e.P[0] = EaseKindElastic, 1
+	case "bounce":
+		e.Kind = EaseKindBounce
+	default:
+		return Ease{}, false
 	}
 
-	return Ease{}, false
-}
-
-// shared: named curves have fixed control points independent of the player.
-var wholeBeziers = []struct {
-	name string
-	p    [4]float32
-}{
-	{"ease", [4]float32{0.25, 0.1, 0.25, 1.0}},
-	{"ease-in", [4]float32{0.42, 0, 1, 1}},
-	{"ease-out", [4]float32{0, 0, 0.58, 1}},
-	{"ease-in-out", [4]float32{0.42, 0, 0.58, 1}},
-	{"easein", [4]float32{0.42, 0, 1, 1}},
-	{"easeout", [4]float32{0, 0, 0.58, 1}},
-	{"easeinout", [4]float32{0.42, 0, 0.58, 1}},
-	{"bezier", [4]float32{1.0 / 3, 0, 2.0 / 3, 1}},
-	{"backout", [4]float32{0.33, 1.53, 0.69, 0.99}},
+	return e, true
 }
 
 // wholeEase resolves names that specify a complete curve.
 func wholeEase(n string) (Ease, bool) {
-	for i := range wholeBeziers {
-		if n == wholeBeziers[i].name {
-			return EaseBezier(
-				wholeBeziers[i].p[0],
-				wholeBeziers[i].p[1],
-				wholeBeziers[i].p[2],
-				wholeBeziers[i].p[3],
-			), true
-		}
-	}
-
 	switch n {
+	case "ease":
+		return EaseBezier(0.25, 0.1, 0.25, 1), true
+	case "ease-in", "easein":
+		return EaseBezier(0.42, 0, 1, 1), true
+	case "ease-out", "easeout":
+		return EaseBezier(0, 0, 0.58, 1), true
+	case "ease-in-out", "easeinout":
+		return EaseBezier(0.42, 0, 0.58, 1), true
+	case "bezier":
+		return EaseBezier(1.0/3, 0, 2.0/3, 1), true
+	case "backout":
+		p := motionBackOut()
+
+		return EaseBezier(p[0], p[1], p[2], p[3]), true
 	case "step-start", "constant":
 		pos := StepsStart
 		if n[0] == 'c' {
@@ -319,30 +308,25 @@ func wholeEase(n string) (Ease, bool) {
 	return Ease{}, false
 }
 
-func easeNamed(name string) (Ease, bool) {
-	easeMu.RLock()
-	defer easeMu.RUnlock()
+// ParseEase parses a built-in easing expression.
+func ParseEase(name string) (Ease, bool) {
+	var parser EaseParser
 
-	for i := range easePool.names {
-		if strings.EqualFold(easePool.names[i].name, name) {
-			return easePool.names[i].ease, true
-		}
-	}
-
-	return Ease{}, false
+	return parser.Parse(name)
 }
 
-// ParseEase resolves a registered name or parses an easing expression.
-func ParseEase(name string) (ease Ease, ok bool) {
+// Parse resolves a local name or parses an easing expression.
+func (p *EaseParser) Parse(name string) (ease Ease, ok bool) {
 	ease = Ease{Kind: EaseKindLinear, Mode: EaseAsIs}
 	if name == "" {
 		return ease, false
 	}
 
 	name = strings.TrimLeft(name, " ")
-	// registered names first (exact, before the lowercasing)
-	if e, ok := easeNamed(name); ok {
-		return e, true
+	for _, named := range p.names {
+		if strings.EqualFold(named.name, name) {
+			return named.ease, true
+		}
 	}
 
 	name, args, hasArgs := strings.Cut(name, "(")
@@ -373,7 +357,7 @@ func ParseEase(name string) (ease Ease, ok bool) {
 	case "backin", "backinout":
 		return parseBack(low)
 	case "slow", "exposcale":
-		return parsePlugin(low, v[:nargs], word)
+		return p.parsePlugin(low, v[:nargs], word)
 	case "wiggle", "custombounce":
 		return parseSampled(low, v[:nargs], word)
 	case "rough":
@@ -476,7 +460,9 @@ func parseLinear(args string) (Ease, bool) {
 }
 
 func parseBack(low string) (Ease, bool) {
-	rev := [4]float32{1.0 - motionBackOut[2], 1.0 - motionBackOut[3], 1.0 - motionBackOut[0], 1.0 - motionBackOut[1]}
+	out := motionBackOut()
+	rev := [4]float32{1 - out[2], 1 - out[3], 1 - out[0], 1 - out[1]}
+
 	if low == "backin" {
 		return EaseBezier(rev[0], rev[1], rev[2], rev[3]), true
 	}
@@ -499,7 +485,7 @@ func parseBack(low string) (Ease, bool) {
 	return EasePoints(xy)
 }
 
-func parsePlugin(low string, v []float32, word string) (Ease, bool) {
+func (p *EaseParser) parsePlugin(low string, v []float32, word string) (Ease, bool) {
 	var ease Ease
 
 	if low == "slow" {
@@ -523,12 +509,7 @@ func parsePlugin(low string, v []float32, word string) (Ease, bool) {
 
 	inner := Ease{Kind: EaseKindLinear, Mode: EaseAsIs}
 	if word != "" {
-		inner, _ = ParseEase(word)
-	}
-
-	id, gen := poolAdd(nil, &inner)
-	if id == 0 {
-		return Ease{Kind: EaseKindLinear, Mode: EaseAsIs}, false
+		inner, _ = p.Parse(word)
 	}
 
 	a, b := float32(1.0), float32(2.0)
@@ -540,7 +521,7 @@ func parsePlugin(low string, v []float32, word string) (Ease, bool) {
 		b = v[1]
 	}
 
-	ease = Ease{Kind: EaseKindExpoScale, Mode: EaseAsIs, Table: id, P: [4]float32{a, b, 0, gen}}
+	ease = Ease{Kind: EaseKindExpoScale, Mode: EaseAsIs, inner: &inner, P: [4]float32{a, b}}
 
 	return ease, true
 }

@@ -16,6 +16,7 @@ import (
 type Context struct {
 	Playback      *anim.Player // animation timelines owned by this context
 	images        *ImageCache
+	privateImages *ImageCache
 	Trace         *Trace      // optional synchronous diagnostics on the UI thread
 	OnRenderError func(error) // recovered renderer failures on the UI thread
 	Opaque        bool        // the root paints every pixel of its frame
@@ -232,6 +233,7 @@ type contextFrame struct {
 	timerDue         time.Duration
 	arrangeAll       bool
 	configurePending bool
+	hasViewListeners bool
 }
 
 type contextUndo struct {
@@ -280,7 +282,7 @@ func NewContext(w Widget) *Context {
 
 	if root != nil {
 		root.CtxRoot = ctx
-		ctx.mountMotions(root)
+		ctx.mountTree(root)
 	}
 
 	touchInit(&ctx.touch)
@@ -337,7 +339,7 @@ func (ctx *Context) Free() {
 		ctx.RD.lastFrame = nil
 	}
 
-	imageForgetContext(ctx)
+	ctx.releaseImages()
 
 	if hooks := a11yHooks.Load(); hooks != nil && hooks.CtxFree != nil {
 		hooks.CtxFree(ctx)
@@ -408,7 +410,7 @@ func (ctx *Context) SetHeader(w Widget) {
 	ctx.viewport.header = header
 	if header != nil {
 		header.CtxRoot = ctx
-		ctx.mountMotions(header)
+		ctx.mountTree(header)
 	}
 
 	if old != nil {
@@ -505,6 +507,23 @@ func (ctx *Context) DirtyRect(r Rect) {
 
 	ctx.Request()
 	ctx.add(ctx, r)
+}
+
+func (ctx *Context) mountTree(n *Base) {
+	if n.ViewEventsEnabled() {
+		ctx.hasViewListeners = true
+	}
+
+	n.visuals = nil
+	if n.detached != nil && ctx.Playback != nil {
+		ctx.Playback.Adopt(n.detached)
+
+		n.detached = nil
+	}
+
+	for _, child := range n.Kids {
+		ctx.mountTree(child)
+	}
 }
 
 func (ctx *Context) queueImageDamage(r Rect) {

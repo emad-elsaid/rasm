@@ -397,13 +397,15 @@ func TestContext_Animating(t *testing.T) {
 	require.False(t, ctx.Animating())
 }
 
-func TestSetAnimations(t *testing.T) {
-	defer SetAnimations(true)
+func TestContext_SetAnimations(t *testing.T) {
+	a, b := NewContext(nil), NewContext(nil)
+	defer a.Free()
+	defer b.Free()
 
-	anim.SetReducedMotion(false)
-	SetAnimations(false)
-	require.True(t, anim.ReducedMotion())
-	require.False(t, ImageTick())
+	a.SetAnimations(false)
+	require.True(t, a.Playback.ReducedMotion())
+	require.False(t, a.AnimationsEnabled())
+	require.True(t, b.AnimationsEnabled())
 }
 
 func TestMotionEase(t *testing.T) {

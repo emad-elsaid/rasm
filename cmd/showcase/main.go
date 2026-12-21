@@ -253,10 +253,10 @@ func (d *demo) buildHeader() rasm.Widget {
 
 	d.app.Bind("f12", func() { theme.SetValue(1 - theme.Value) })
 
-	motion := checkbox.New("Transitions", rasm.AnimationsEnabled(), checkbox.Opt{
+	motion := checkbox.New("Transitions", d.app.Ctx.AnimationsEnabled(), checkbox.Opt{
 		Weight: 1, Desc: "Enable new layout transitions; running loops and color animations continue",
 		OnChange: func(on bool) {
-			rasm.SetAnimations(on)
+			d.app.Ctx.SetAnimations(on)
 			d.flash("transitions → %v", on)
 		},
 	})

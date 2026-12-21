@@ -15,7 +15,8 @@ type Menubutton struct {
 	rasm.Caption
 	rasm.LeadingIcon
 
-	items []rasm.MenuItem
+	items   []rasm.MenuItem
+	history menu.RecentSearches
 }
 
 // New is a header pulldown (File, Edit, ...).
@@ -133,6 +134,6 @@ func (w *Menubutton) Destroy() {
 
 func (n *Menubutton) open() {
 	if ctx := n.Ctx(); ctx != nil {
-		menu.OpenMenu(ctx, n, n.items, "", "", 0, 0)
+		menu.OpenMenu(ctx, n, n.items, menu.Opt{History: &n.history}, 0, 0)
 	}
 }

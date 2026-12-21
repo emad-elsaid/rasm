@@ -2,10 +2,9 @@
 
 package rasm
 
-import "sync"
-
 // textInteraction coordinates the focused editor, its overlays and platform services.
 type textInteraction struct {
+	clipboard string
 	selection selectionOverlay
 	menu      *Base
 	ime       imeCtxState
@@ -58,55 +57,25 @@ func (t *textInteraction) key(ctx *Context, text, key string, mods int) (int, bo
 	return 0, false
 }
 
-// shared: contexts without a system clipboard exchange the last local copy.
-var (
-	globalClipboardMu sync.Mutex
-	globalClipboard   string
-)
-
-// ClipboardGet reads the host clipboard, falling back to the last local copy.
+// ClipboardGet reads the host clipboard, falling back to this context's last copy.
 func (ctx *Context) ClipboardGet() string {
 	if ctx == nil {
-		return localClipboard()
+		return ""
 	}
 
-	return ctx.text.clipboardGet(ctx.Host)
-}
-
-func (t *textInteraction) clipboardGet(host Host) string {
-	if s, ok := host.ClipGet(); ok {
+	if s, ok := ctx.Host.ClipGet(); ok {
 		return s
 	}
 
-	return localClipboard()
-}
-
-func localClipboard() string {
-	globalClipboardMu.Lock()
-	defer globalClipboardMu.Unlock()
-
-	return globalClipboard
+	return ctx.text.clipboard
 }
 
 // ClipboardSet saves a local copy and updates the host clipboard when available.
 func (ctx *Context) ClipboardSet(s string) {
 	if ctx == nil {
-		setLocalClipboard(s)
-
 		return
 	}
 
-	ctx.text.clipboardSet(ctx.Host, s)
-}
-
-func (t *textInteraction) clipboardSet(host Host, s string) {
-	setLocalClipboard(s)
-	host.ClipSet(s)
-}
-
-func setLocalClipboard(s string) {
-	globalClipboardMu.Lock()
-
-	globalClipboard = s
-	globalClipboardMu.Unlock()
+	ctx.text.clipboard = s
+	ctx.Host.ClipSet(s)
 }

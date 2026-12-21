@@ -120,8 +120,6 @@ func run(timeout time.Duration, dump, dirFlag string) int {
 		return 1
 	}
 
-	rasm.SetAnimations(false)
-
 	dir := dirFlag
 	sample := dir == ""
 
@@ -158,6 +156,7 @@ func newBrowser(dir string) *filebrowser.Filebrowser {
 func showBrowser(timeout time.Duration, dump, dir string, sample bool) int {
 	fb := newBrowser(dir)
 	ctx := rasm.NewContext(fb)
+	ctx.SetAnimations(false)
 	menu.Bind(ctx)
 
 	win, err := host.NewWindow("Rasm file browser", ctx, W, H)

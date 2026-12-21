@@ -40,10 +40,9 @@ import (
 func uiDemo(timeout time.Duration, dump string) error {
 	const W, H = 480, 360
 
-	rasm.SetAnimations(false)
-
 	scene := buildUI()
 	ctx := rasm.NewContext(scene.Root)
+	ctx.SetAnimations(false)
 	menu.Bind(ctx)
 
 	defer rasm.Unbind(ctx)

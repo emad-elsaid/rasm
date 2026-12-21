@@ -178,7 +178,7 @@ func TestSidebar_Draw(t *testing.T) {
 
 	r := drawRig(120, 200)
 	// a bare draw of the rotated text helper: some white ink lands
-	textRotated(testRD, 20, 10, "Item", [4]uint8{255, 255, 255, 255})
+	New(Opt{}).textRotated(testRD, 20, 10, "Item", [4]uint8{255, 255, 255, 255})
 
 	var lit int
 
@@ -191,12 +191,17 @@ func TestSidebar_Draw(t *testing.T) {
 	require.Greater(t, lit, 0)
 }
 
-func TestTextRotated(t *testing.T) {
+func TestSidebar_TextRotated(t *testing.T) {
 	regionSetup()
 
-	var wg sync.WaitGroup
+	var (
+		wg   sync.WaitGroup
+		bars [8]*Sidebar
+	)
 
-	for g := range 8 {
+	for g := range bars {
+		bars[g] = New(Opt{})
+
 		wg.Go(func() {
 			r := gpu.NewRaster(120, 200)
 			rd := rasm.NewRenderer()
@@ -204,16 +209,21 @@ func TestTextRotated(t *testing.T) {
 			rd.ClipReset(120, 200)
 
 			for i := range 150 {
-				textRotated(rd, 20, 10, fmt.Sprintf("tab %d-%d", g, i%90), [4]uint8{255, 255, 255, 255})
+				bars[g].textRotated(rd, 20, 10, fmt.Sprintf("tab %d-%d", g, i%90), [4]uint8{255, 255, 255, 255})
 			}
 		})
 	}
 
 	wg.Wait()
-	rotCacheMu.Lock()
-	defer rotCacheMu.Unlock()
 
-	require.LessOrEqual(t, len(rotCache), 64)
+	for g, bar := range bars {
+		require.NotEmpty(t, bar.rotCache)
+		require.LessOrEqual(t, len(bar.rotCache), 64)
+
+		for key := range bar.rotCache {
+			require.Contains(t, key.text, fmt.Sprintf("tab %d-", g))
+		}
+	}
 }
 
 // shared: frame setup and drawing assertions use the same renderer in serial tests.

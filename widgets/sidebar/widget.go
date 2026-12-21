@@ -5,7 +5,6 @@ package sidebar
 
 import (
 	"slices"
-	"sync"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
@@ -16,6 +15,7 @@ import (
 type Sidebar struct {
 	rasm.Base
 	rasm.Selection
+	rotCache map[rotKey]*rotEntry
 }
 
 // New groups panels by category and selects the initial tab.
@@ -59,12 +59,6 @@ type rotEntry struct {
 	ascent int
 }
 
-// shared: sidebars reuse rotated label rasters for matching text and style.
-var (
-	rotCache   = map[rotKey]*rotEntry{}
-	rotCacheMu sync.Mutex
-)
-
 // rotHash combines the text, size and color into a cache key.
 func rotHash(s, family string, size float32, c [4]uint8) rotKey {
 	h := uint64(1469598103934665603)
@@ -84,62 +78,6 @@ func rotHash(s, family string, size float32, c [4]uint8) rotKey {
 	h = (h ^ uint64(rgb)) * 1099511628211
 
 	return rotKey{s, size, uint32(h&0xffffffff) ^ uint32(h>>32)}
-}
-
-// rotCachePut stores an entry, dropping the whole cache first when it is full.
-func rotCachePut(key rotKey, e *rotEntry) {
-	rotCacheMu.Lock()
-	defer rotCacheMu.Unlock()
-
-	if len(rotCache) >= 64 {
-		rotCache = map[rotKey]*rotEntry{}
-	}
-
-	rotCache[key] = e
-}
-
-// textRotated draws text a quarter turn clockwise.
-func textRotated(rd *rasm.Renderer, bx, by float32, s string, color [4]uint8) {
-	size := rd.FontSize()
-	key := rotHash(s, rd.FontFamily(), size, color)
-	gen := gpu.TextGeneration()
-
-	rotCacheMu.Lock()
-
-	e := rotCache[key]
-	rotCacheMu.Unlock()
-
-	if e == nil || e.gen != gen {
-		run, _ := gpu.PrepareText(rd.FontFamily(), int(rasm.TextMode()&^gpu.TextLCD), size, s)
-		mask, mw, mh, ox, ascent, ok := run.Mask()
-
-		if !ok {
-			return
-		}
-
-		img := &gpu.Pixmap{
-			W: mh, H: mw, Format: gpu.PixmapARGB,
-			PX: make([]uint32, mh*mw),
-		}
-		rgb := uint32(color[0])<<16 | uint32(color[1])<<8 | uint32(color[2])
-
-		for my := range mh {
-			for mx := range mw {
-				m := uint32(mask[my*mw+mx])
-
-				img.PX[mx*mh+(mh-1-my)] = m<<24 | ((rgb>>16)*m/255)<<16 |
-					(((rgb >> 8) & 0xFF) * m / 255 << 8) | ((rgb & 0xFF) * m / 255)
-			}
-		}
-
-		e = &rotEntry{gen: gen, img: img, ox: ox, ascent: ascent}
-		rotCachePut(key, e)
-	}
-
-	w, h := float32(e.img.W), float32(e.img.H)
-	x0 := rasm.FloorF(bx+0.5) + float32(e.ascent) - w
-	y0 := rasm.FloorF(by+0.5) - float32(e.ox)
-	rd.R.DrawImage(x0, y0, w, h, e.img, nil, float32(color[3])/255, 0)
 }
 
 // -- sidebar region ---------------------------------------------------
@@ -378,8 +316,8 @@ func (n *Sidebar) Draw(rd *rasm.Renderer) {
 		black := [4]uint8{0, 0, 0, 128}
 		bx := float32(x + vOfs - sizeOfs)
 		by := float32(y + padText)
-		textRotated(rd, bx-1, by, cats[i], black)
-		textRotated(rd, bx, by, cats[i], style.Text)
+		n.textRotated(rd, bx-1, by, cats[i], black)
+		n.textRotated(rd, bx, by, cats[i], style.Text)
 	}
 }
 
@@ -399,4 +337,49 @@ func regionOverlaps(n *rasm.Base) bool {
 	a, ok := n.Parent.Widget.(interface{ RegionOverlaps(*rasm.Base) bool })
 
 	return ok && a.RegionOverlaps(n)
+}
+
+// textRotated draws text a quarter turn clockwise.
+func (n *Sidebar) textRotated(rd *rasm.Renderer, bx, by float32, s string, color [4]uint8) {
+	size := rd.FontSize()
+	key := rotHash(s, rd.FontFamily(), size, color)
+	gen := gpu.TextGeneration()
+
+	e := n.rotCache[key]
+	if e == nil || e.gen != gen {
+		run, _ := gpu.PrepareText(rd.FontFamily(), int(rasm.TextMode()&^gpu.TextLCD), size, s)
+		mask, mw, mh, ox, ascent, ok := run.Mask()
+
+		if !ok {
+			return
+		}
+
+		img := &gpu.Pixmap{
+			W: mh, H: mw, Format: gpu.PixmapARGB,
+			PX: make([]uint32, mh*mw),
+		}
+		rgb := uint32(color[0])<<16 | uint32(color[1])<<8 | uint32(color[2])
+
+		for my := range mh {
+			for mx := range mw {
+				m := uint32(mask[my*mw+mx])
+
+				img.PX[mx*mh+(mh-1-my)] = m<<24 | ((rgb>>16)*m/255)<<16 |
+					(((rgb >> 8) & 0xFF) * m / 255 << 8) | ((rgb & 0xFF) * m / 255)
+			}
+		}
+
+		e = &rotEntry{gen: gen, img: img, ox: ox, ascent: ascent}
+
+		if n.rotCache == nil || len(n.rotCache) >= 64 {
+			n.rotCache = make(map[rotKey]*rotEntry)
+		}
+
+		n.rotCache[key] = e
+	}
+
+	w, h := float32(e.img.W), float32(e.img.H)
+	x0 := rasm.FloorF(bx+0.5) + float32(e.ascent) - w
+	y0 := rasm.FloorF(by+0.5) - float32(e.ox)
+	rd.R.DrawImage(x0, y0, w, h, e.img, nil, float32(color[3])/255, 0)
 }

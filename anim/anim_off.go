@@ -4,7 +4,10 @@
 
 package anim
 
-import "time"
+import (
+	"sync/atomic"
+	"time"
+)
 
 // Ease kinds.
 const (
@@ -43,10 +46,9 @@ const (
 
 // Ease describes a curve that maps progress to an interpolated fraction.
 type Ease struct {
-	Kind  uint8
-	Mode  uint8
-	Table int
-	P     [4]float32
+	Kind uint8
+	Mode uint8
+	P    [4]float32
 }
 
 // Spring describes a damped spring and its settling thresholds.
@@ -220,9 +222,17 @@ func EasePath(path string) (ease Ease, ok bool) {
 	return ease, false
 }
 
-// EaseRegister returns false because curve registration is disabled.
-func EaseRegister(name string, e *Ease) bool {
+// EaseParser disables curve parsing when animations are disabled.
+type EaseParser struct{}
+
+// Register returns false because curve registration is disabled.
+func (p *EaseParser) Register(name string, e Ease) bool {
 	return false
+}
+
+// Parse reports that named curves are unavailable.
+func (p *EaseParser) Parse(name string) (Ease, bool) {
+	return Ease{}, false
 }
 
 // DefaultSpring returns a zero spring that settles immediately.
@@ -255,13 +265,16 @@ func DefaultInertia(velocity float32) Inertia {
 	return Inertia{Velocity: velocity}
 }
 
+// Properties disables property lookup in noanim builds.
+type Properties struct{}
+
 // Prop returns zero because property lookup is disabled.
-func Prop(name string) int {
+func (p *Properties) Prop(name string) int {
 	return 0
 }
 
 // PropName returns an empty string for every property.
-func PropName(prop int) string {
+func (p *Properties) PropName(prop int) string {
 	return ""
 }
 
@@ -290,24 +303,6 @@ func (v *MotionVars) Normalize() bool {
 // MotionDefaults returns zero duration and linear easing.
 func MotionDefaults(nkeys int, custom bool) (duration time.Duration, ease Ease) {
 	return 0, Ease{}
-}
-
-// Tween runs cleanup immediately and returns nil.
-func Tween(obj Target, tracks []Track, vars *MotionVars) *Motion {
-	if vars != nil && vars.Cleanup != nil {
-		vars.Cleanup()
-	}
-
-	return nil
-}
-
-// Timeline runs cleanup immediately and returns nil.
-func Timeline(vars *MotionVars) *Motion {
-	if vars != nil && vars.Cleanup != nil {
-		vars.Cleanup()
-	}
-
-	return nil
 }
 
 // Add returns zero without scheduling a child.
@@ -441,11 +436,20 @@ func (m *Motion) Retain() {}
 func (m *Motion) Release() {}
 
 // Player is inert in noanim builds.
-type Player struct{}
+type Player struct{ reduced atomic.Bool }
 
 // NewPlayer returns an inert player.
 func NewPlayer() *Player {
 	return &Player{}
+}
+
+// Timeline runs cleanup immediately and returns nil.
+func (*Player) Timeline(vars *MotionVars) *Motion {
+	if vars != nil && vars.Cleanup != nil {
+		vars.Cleanup()
+	}
+
+	return nil
 }
 
 // Tick reports no playback.
@@ -458,9 +462,9 @@ func (*Player) Active() bool {
 	return false
 }
 
-// Timeline runs cleanup immediately.
-func (*Player) Timeline(vars *MotionVars) *Motion {
-	return Timeline(vars)
+// ActiveFor returns false in noanim builds.
+func (*Player) ActiveFor(func(Target) bool) bool {
+	return false
 }
 
 // SetTimeScale ignores playback speed.
@@ -489,54 +493,8 @@ func (*Player) Reset() {}
 // Adopt has no effect without playback.
 func (*Player) Adopt(*Player) {}
 
-// KillTarget has no effect without playback.
-func (*Player) KillTarget(Target, int) {}
-
-// Tick returns false in noanim builds.
-func Tick(now time.Duration) bool {
-	return false
+func (p *Player) startTween(_ Target, _ []Track, vars *MotionVars) *Motion {
+	return p.Timeline(vars)
 }
 
-// Active returns false in noanim builds.
-func Active() bool {
-	return false
-}
-
-// ActiveFor returns false in noanim builds.
-func ActiveFor(func(Target) bool) bool {
-	return false
-}
-
-// SetReducedMotion has no effect in noanim builds.
-func SetReducedMotion(on bool) {}
-
-// ReducedMotion returns false in noanim builds.
-func ReducedMotion() bool {
-	return false
-}
-
-// SetTimeScale has no effect in noanim builds.
-func SetTimeScale(scale float64) {}
-
-// SetLagSmoothing has no effect in noanim builds.
-func SetLagSmoothing(threshold, adjusted time.Duration) {}
-
-// KillTarget has no effect in noanim builds.
-func KillTarget(obj Target, prop int) {}
-
-// SetHostClock has no effect in noanim builds.
-func SetHostClock(on bool) {}
-
-// SetClock has no effect in noanim builds.
-func SetClock(now func() time.Duration) {}
-
-// HostClock returns false in noanim builds.
-func HostClock() bool {
-	return false
-}
-
-// SetWake has no effect in noanim builds.
-func SetWake(wake func()) {}
-
-// Exit has no effect in noanim builds.
-func Exit() {}
+func (*Player) stopTracks(Target, int) {}

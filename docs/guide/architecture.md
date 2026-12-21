@@ -41,9 +41,13 @@ The deferred call releases the window and context once dispatch has stopped.
 
 ### Resources
 
-Use an image cache per app or share one explicitly. Install a cache
-before rendering. `SetImageCache` detaches previous subscriptions. A caller
-that supplied a cache owns `Exit` after its last window closes.
+Each context owns a private image cache by default. Use `ctx.ImageCache()`
+to access it. The context releases it when it closes or switches caches.
+
+To share images across windows, create a cache with `rasm.NewImageCache()`
+and pass it through `app.Opts.Images` or `ctx.SetImageCache`.
+Call `Exit` after the last window closes.
+`ctx.SetImageCache(nil)` detaches the context and restores private caching.
 
 ```go
 images := rasm.NewImageCache()
@@ -61,9 +65,8 @@ themes.Apply(window.Ctx, "Studio")
 
 `Apply` pins a snapshot, including font selection, size, and shadow overrides.
 Replacing a named definition takes effect on the next `Apply`. Child windows
-inherit the parent’s resources unless configured separately. The GPU package
-shares font bytes and glyph caches. Package-level theme and image
-operations use the shared defaults.
+inherit the parent’s theme and any explicit image cache unless configured
+separately. The GPU package shares font bytes and glyph caches.
 
 ### Inspect a frame
 

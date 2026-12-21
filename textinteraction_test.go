@@ -10,7 +10,15 @@ import (
 )
 
 func TestContext_ClipboardGet(t *testing.T) {
-	defer setLocalClipboard(localClipboard())
+	a, b := NewContext(nil), NewContext(nil)
+	defer a.Free()
+	defer b.Free()
+
+	a.ClipboardSet("private")
+	require.Empty(t, b.ClipboardGet())
+	b.ClipboardSet("other")
+	require.Equal(t, "private", a.ClipboardGet())
+	require.Empty(t, (*Context)(nil).ClipboardGet())
 
 	var wg sync.WaitGroup
 
@@ -22,13 +30,14 @@ func TestContext_ClipboardGet(t *testing.T) {
 			for range 100 {
 				ctx.ClipboardSet("shared")
 
-				_ = ctx.ClipboardGet()
+				if ctx.ClipboardGet() != "shared" {
+					t.Error("lost local copy")
+				}
 			}
 		})
 	}
 
 	wg.Wait()
-	require.Equal(t, "shared", (*Context)(nil).ClipboardGet())
 }
 
 func TestContext_ClipboardSet(t *testing.T) {

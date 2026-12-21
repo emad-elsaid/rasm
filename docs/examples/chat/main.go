@@ -28,6 +28,7 @@ type block struct {
 type chat struct {
 	app     *app.App
 	history *virtuallist.VirtualList
+	recent  menu.RecentSearches
 	prompt  *autocomplete.Autocomplete
 	action  *button.Button
 	latest  *markdown.Markdown
@@ -118,7 +119,7 @@ func (c *chat) commands() {
 			c.history.SetCount(1)
 			c.history.Refresh(0)
 		}},
-	})
+	}, &c.recent)
 }
 
 func (c *chat) prepend() {

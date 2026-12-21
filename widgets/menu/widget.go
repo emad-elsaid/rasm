@@ -26,6 +26,7 @@ type Menu struct {
 	title    string
 	current  string
 	query    string
+	history  *RecentSearches
 	palette  bool
 	fromRow  int // the parent menu's row that opened this submenu
 	offsets  []int
@@ -35,7 +36,11 @@ type Menu struct {
 
 // New copies the menu items and retains their references.
 func New(items []rasm.MenuItem, opt Opt) *Menu {
-	w := &Menu{}
+	w := &Menu{history: opt.History}
+	if w.history == nil {
+		w.history = &RecentSearches{}
+	}
+
 	rasm.InitBase(w, &w.HoverIndex)
 
 	w.all = rasm.MenuSpecCopy(items)
@@ -190,7 +195,7 @@ func menuOpenSub(n *Menu, row int) {
 		return
 	}
 
-	sub := New(items[row].Sub, Opt{})
+	sub := New(items[row].Sub, Opt{History: n.history})
 	n.reveal(row)
 
 	ry, _ := menuRowGeom(n, row)
@@ -238,8 +243,7 @@ func menuPick(n *Menu, row int) {
 	owner := root.Parent
 
 	if root.query != "" {
-		// a menu-search result: remembered as a recent search
-		AddRecentSearch(items[row].Text)
+		root.history.Add(items[row].Text)
 	}
 
 	if i := ctx.PopupIndex(root); i > 0 && owner == ctx.Focus {
@@ -298,7 +302,7 @@ func menuFilter(n *Menu) {
 		// Index every leaf by its full path, such as "Menu > Sub > Item".
 		all := menuFilterWalk(nil, n.all, "", true)
 
-		search := core.NewStringSearch[int](RecentSearchesCache(), core.HeuristicLastGroup)
+		search := core.NewStringSearch[int](n.history.Cache(), core.HeuristicLastGroup)
 		for i := range all {
 			search.Add(all[i].Text, i+1, 0)
 		}
@@ -799,8 +803,8 @@ func (n *Menu) A11yDo(item, action int) int {
 }
 
 // OpenMenu highlights the current item and places the menu at a supplied nonzero point.
-func OpenMenu(ctx *rasm.Context, owner rasm.Widget, items []rasm.MenuItem, title, current string, atX, atY int) {
-	menu := New(items, Opt{Title: title, Current: current})
+func OpenMenu(ctx *rasm.Context, owner rasm.Widget, items []rasm.MenuItem, opt Opt, atX, atY int) {
+	menu := New(items, opt)
 	if atX > rasm.PlaceNone && atY > rasm.PlaceNone && (atX != 0 || atY != 0) {
 		pl := menu.Placement()
 

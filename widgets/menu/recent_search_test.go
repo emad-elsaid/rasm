@@ -13,26 +13,21 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAddRecentSearch(t *testing.T) {
-	RecentSearchesEnable(true)
-	defer RecentSearchesEnable(true)
+func TestRecentSearches_Add(t *testing.T) {
+	var h RecentSearches
 
-	RecentSearchesClear()
+	h.Add("Add Cube")
 
-	defer RecentSearchesClear()
-
-	AddRecentSearch("Add Cube")
-
-	s := core.NewStringSearch[int](RecentSearchesCache(), core.HeuristicFirstGroup)
+	s := core.NewStringSearch[int](h.Cache(), core.HeuristicFirstGroup)
 	s.Add("Add Cube", 0, 0)
 	s.Add("Add Cylinder", 1, 0)
 	// a short query prefers recently used items
 	require.Equal(t, 0, s.Query("a")[0])
 
 	// Build the search after recording choices so results include their timestamps.
-	AddRecentSearch("Add Cylinder")
+	h.Add("Add Cylinder")
 
-	s = core.NewStringSearch[int](RecentSearchesCache(), core.HeuristicFirstGroup)
+	s = core.NewStringSearch[int](h.Cache(), core.HeuristicFirstGroup)
 	s.Add("Add Cube", 0, 0)
 	s.Add("Add Cylinder", 1, 0)
 
@@ -41,38 +36,33 @@ func TestAddRecentSearch(t *testing.T) {
 	require.Equal(t, 0, results[1])
 }
 
-func TestRecentSearchesSave(t *testing.T) {
+func TestRecentSearches_Save(t *testing.T) {
 	t.Run("RecentSearchesSaveLoad", func(t *testing.T) {
-		RecentSearchesEnable(true)
-		defer RecentSearchesEnable(true)
+		var h RecentSearches
 
-		RecentSearchesClear()
-
-		defer RecentSearchesClear()
-
-		AddRecentSearch("first")
-		AddRecentSearch("second")
+		h.Add("first")
+		h.Add("second")
 
 		path := filepath.Join(t.TempDir(), "recent-searches.txt")
-		require.NoError(t, RecentSearchesSave(path))
+		require.NoError(t, h.Save(path))
 
 		data, err := os.ReadFile(path)
 		require.NoError(t, err)
 		require.Equal(t, "first\nsecond\n", string(data)) // oldest first
 
-		RecentSearchesClear()
-		require.NoError(t, RecentSearchesLoad(path))
-		require.Equal(t, 0, RecentSearchesCache().LogicalTimeByStr["first"])
-		require.Equal(t, 1, RecentSearchesCache().LogicalTimeByStr["second"])
+		h.Clear()
+		require.NoError(t, h.Load(path))
+		require.Equal(t, 0, h.Cache().LogicalTimeByStr["first"])
+		require.Equal(t, 1, h.Cache().LogicalTimeByStr["second"])
 
 		// The trailing newline adds no entry, so the next add gets time 2.
-		_, ok := RecentSearchesCache().LogicalTimeByStr[""]
+		_, ok := h.Cache().LogicalTimeByStr[""]
 		require.False(t, ok)
-		AddRecentSearch("third")
-		require.Equal(t, 2, RecentSearchesCache().LogicalTimeByStr["third"])
+		h.Add("third")
+		require.Equal(t, 2, h.Cache().LogicalTimeByStr["third"])
 
 		// save -> load -> save is byte-identical
-		require.NoError(t, RecentSearchesSave(path))
+		require.NoError(t, h.Save(path))
 
 		data2, err := os.ReadFile(path)
 		require.NoError(t, err)
@@ -80,50 +70,46 @@ func TestRecentSearchesSave(t *testing.T) {
 	})
 
 	t.Run("RecentSearchesSaveAfterFailedLoadKeepsFile", func(t *testing.T) {
-		RecentSearchesEnable(true)
-		RecentSearchesClear()
-		t.Cleanup(RecentSearchesClear)
+		var h RecentSearches
 
 		dir := filepath.Join(t.TempDir(), "recent")
 		require.NoError(t, os.Mkdir(dir, 0o755))
-		require.Error(t, RecentSearchesLoad(dir))
-		require.NoError(t, RecentSearchesSave(dir))
+		require.Error(t, h.Load(dir))
+		require.NoError(t, h.Save(dir))
 		require.DirExists(t, dir)
 	})
 
 	t.Run("RecentSearchesSaveWithoutClearKeepsFile", func(t *testing.T) {
-		RecentSearchesEnable(true)
-		RecentSearchesClear()
-		t.Cleanup(RecentSearchesClear)
+		var h RecentSearches
 
 		path := filepath.Join(t.TempDir(), "recent")
 		require.NoError(t, os.WriteFile(path, []byte("keep\n"), 0o600))
-		require.NoError(t, RecentSearchesLoad(filepath.Join(t.TempDir(), "missing")))
-		require.NoError(t, RecentSearchesSave(path))
+		require.NoError(t, h.Load(filepath.Join(t.TempDir(), "missing")))
+		require.NoError(t, h.Save(path))
 		require.FileExists(t, path)
 	})
 }
 
-func TestRecentSearchesClear(t *testing.T) {
+func TestRecentSearches_Clear(t *testing.T) {
 	t.Run("RecentSearchesClearInPlace", func(t *testing.T) {
-		RecentSearchesClear()
+		var h RecentSearches
 
-		c := RecentSearchesCache()
+		c := h.Cache()
 
-		AddRecentSearch("x")
+		h.Add("x")
 		require.Contains(t, c.LogicalTimeByStr, "x")
-		RecentSearchesClear()
+		h.Clear()
 		require.Empty(t, c.LogicalTimeByStr, "a held pointer sees the clear")
-		require.Same(t, c, RecentSearchesCache())
+		require.Same(t, c, h.Cache())
 	})
 
 	t.Run("QueryRecentOrdering", func(t *testing.T) {
-		RecentSearchesClear()
-		t.Cleanup(RecentSearchesClear)
-		AddRecentSearch("cube c")
-		AddRecentSearch("cube b")
+		var h RecentSearches
 
-		s := core.NewStringSearch[int](RecentSearchesCache(), core.HeuristicFirstGroup)
+		h.Add("cube c")
+		h.Add("cube b")
+
+		s := core.NewStringSearch[int](h.Cache(), core.HeuristicFirstGroup)
 		for i, str := range []string{"cube a", "cube b", "cube c", "cube d"} {
 			s.Add(str, i, 0)
 		}
@@ -132,51 +118,48 @@ func TestRecentSearchesClear(t *testing.T) {
 	})
 
 	t.Run("RecentSearchesClearPersists", func(t *testing.T) {
-		RecentSearchesEnable(true)
-		RecentSearchesClear()
-		t.Cleanup(RecentSearchesClear)
+		var h RecentSearches
 
 		path := filepath.Join(t.TempDir(), "recent")
 
-		AddRecentSearch("a")
-		require.NoError(t, RecentSearchesSave(path))
+		h.Add("a")
+		require.NoError(t, h.Save(path))
 		require.FileExists(t, path)
 
-		RecentSearchesClear()
-		require.NoError(t, RecentSearchesSave(path))
+		h.Clear()
+		require.NoError(t, h.Save(path))
 		require.NoFileExists(t, path)
-		require.NoError(t, RecentSearchesSave(path)) // already gone
-		require.NoError(t, RecentSearchesLoad(path))
-		require.Empty(t, RecentSearchesCache().LogicalTimeByStr)
+		require.NoError(t, h.Save(path)) // already gone
+		require.NoError(t, h.Load(path))
+		require.Empty(t, h.Cache().LogicalTimeByStr)
 	})
 }
 
-func TestRecentSearchesLoad(t *testing.T) {
+func TestRecentSearches_Load(t *testing.T) {
 	t.Run("RecentSearchesLoadLimits", func(t *testing.T) {
-		RecentSearchesClear()
-		t.Cleanup(RecentSearchesClear)
-		require.NoError(t, RecentSearchesLoad(t.TempDir()+"/missing"))
+		var h RecentSearches
+
+		require.NoError(t, h.Load(t.TempDir()+"/missing"))
 
 		path := filepath.Join(t.TempDir(), "recent")
 		require.NoError(t, os.WriteFile(path, []byte(numberedLines(10050)), 0o600))
-		require.NoError(t, RecentSearchesLoad(path))
-		require.Len(t, RecentSearchesCache().LogicalTimeByStr, 10050)
+		require.NoError(t, h.Load(path))
+		require.Len(t, h.Cache().LogicalTimeByStr, 10050)
 		require.NoError(t, os.WriteFile(path, []byte("first\nlast\n"), 0o600))
-		require.NoError(t, RecentSearchesLoadLimit(path, 5))
-		require.Len(t, RecentSearchesCache().LogicalTimeByStr, 1)
-		require.Contains(t, RecentSearchesCache().LogicalTimeByStr, "last")
+		require.NoError(t, h.LoadLimit(path, 5))
+		require.Len(t, h.Cache().LogicalTimeByStr, 1)
+		require.Contains(t, h.Cache().LogicalTimeByStr, "last")
 	})
 
 	t.Run("RecentSearchesLoadOversized", func(t *testing.T) {
-		RecentSearchesClear()
-		t.Cleanup(RecentSearchesClear)
+		var h RecentSearches
 
 		load := func(t *testing.T, content string) map[string]int {
 			path := filepath.Join(t.TempDir(), "recent")
 			require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
-			require.NoError(t, RecentSearchesLoad(path))
+			require.NoError(t, h.Load(path))
 
-			return RecentSearchesCache().LogicalTimeByStr
+			return h.Cache().LogicalTimeByStr
 		}
 		t.Run("partial first line is dropped", func(t *testing.T) {
 			got := load(t, strings.Repeat("x", maxRecentBytes)+"\nkeep1\nkeep2\n")

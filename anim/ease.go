@@ -7,7 +7,6 @@ package anim
 import (
 	"math"
 	"slices"
-	"sync"
 )
 
 const piF = float32(3.14159265358979)
@@ -47,129 +46,44 @@ const (
 	StepsBoth
 )
 
-// Ease describes a curve that maps progress to an interpolated fraction.
+// Ease maps progress to an interpolated fraction. Copies retain their curve data.
 type Ease struct {
-	Kind  uint8 // Ease*
-	Mode  uint8 // EaseIn .. EaseAsIs
-	Table int
-	P     [4]float32
+	Kind   uint8
+	Mode   uint8
+	P      [4]float32
+	points *[][2]float32
+	inner  *Ease
+	lut    *easeLut
 }
 
-// The pool: point tables and inner eases (kept for the program's life).
-
-type easeTable struct {
-	xy    []float32 // 2n (x, y) points, x ascending
-	inner Ease      // expoScale: the ease it scales
-}
-
-type easeName struct {
-	name string
-	ease Ease
-}
-
-// poolGen indexes the generation in the curve parameters.
-const poolGen = 3
-
-// shared: Ease values carry table indices that must resolve across players.
-var easePool struct {
-	tables []easeTable
-	names  []easeName
-	gen    uint32
-}
-
-// easeLut is a sampled cubic bezier, made once per distinct curve.
 const easeLutN = 256
 
 type easeLut struct {
 	p [4]float32
-	y []float32
+	y [easeLutN + 1]float32
 }
 
-// shared: identical curves reuse their sampled values across animations.
-var easeLuts []easeLut
-
-// shared: pool resets must invalidate names and lookup tables together.
-var easeMu sync.RWMutex
-
-func easeExit() {
-	easeMu.Lock()
-	defer easeMu.Unlock()
-
-	easePool.tables = nil
-	easePool.names = nil
-	easePool.gen++
-
-	easeLuts = nil
-}
-
-// poolAdd returns the table ID and generation, using ID zero for invalid input.
-func poolAdd(xy []float32, inner *Ease) (int, float32) {
-	easeMu.Lock()
-	defer easeMu.Unlock()
-
-	gen := float32(easePool.gen)
-	if inner == nil && len(xy) < 4 {
-		return 0, gen
+func tableEval(p [][2]float32, x float32) float32 {
+	lo, hi := 0, len(p)-1
+	if x <= p[lo][0] {
+		return p[lo][1]
 	}
 
-	var innerEase Ease
-
-	if inner != nil {
-		innerEase = *inner
+	if x >= p[hi][0] {
+		return p[hi][1]
 	}
 
-	for i := range easePool.tables {
-		tb := &easePool.tables[i]
-		if tb.inner == innerEase && slices.Equal(tb.xy, xy) {
-			return i + 1, gen
-		}
-	}
-
-	easePool.tables = append(easePool.tables, easeTable{xy: xy, inner: innerEase})
-
-	return len(easePool.tables), gen
-}
-
-// poolGet returns nil for an absent table or a handle from before Exit.
-func poolGet(e *Ease) *easeTable {
-	easeMu.RLock()
-	defer easeMu.RUnlock()
-
-	if e.Table > 0 && e.Table <= len(easePool.tables) && e.P[poolGen] == float32(easePool.gen) {
-		return &easePool.tables[e.Table-1]
-	}
-
-	return nil
-}
-
-func tableEval(tb *easeTable, x float32) float32 {
-	p := tb.xy
-	n := len(p)/2 - 1
-
-	if n < 1 {
-		return x
-	}
-
-	if x <= p[0] {
-		return p[1]
-	}
-
-	if x >= p[2*n] {
-		return p[2*n+1]
-	}
-
-	lo, hi := 0, n
 	for hi-lo > 1 {
-		mid := (lo + hi) / 2
-		if p[2*mid] <= x {
+		mid := lo + (hi-lo)/2
+		if p[mid][0] <= x {
 			lo = mid
 		} else {
 			hi = mid
 		}
 	}
 
-	x0, x1 := p[2*lo], p[2*hi]
-	y0, y1 := p[2*lo+1], p[2*hi+1]
+	x0, x1 := p[lo][0], p[hi][0]
+	y0, y1 := p[lo][1], p[hi][1]
 
 	if x1 > x0 {
 		return y0 + (y1-y0)*(x-x0)/(x1-x0)
@@ -353,11 +267,12 @@ func slowEase(p [4]float32, t float32) float32 {
 	return r
 }
 
-// shared: parsing and evaluation reverse the same back-out curve.
-var motionBackOut = [4]float32{0.33, 1.53, 0.69, 0.99}
+func motionBackOut() [4]float32 {
+	return [4]float32{0.33, 1.53, 0.69, 0.99}
+}
 
 func motionBackIn(t float32) float32 {
-	return 1.0 - bezier(motionBackOut, 1.0-t)
+	return 1.0 - bezier(motionBackOut(), 1.0-t)
 }
 
 // baseIn is the base ("in") curve of the parametric families.
@@ -425,8 +340,8 @@ func (e *Ease) Eval(t float32) float32 {
 			return t
 		}
 
-		if y := lutGet(e); y != nil {
-			return lutEval(y, t)
+		if e.lut != nil && e.lut.p == e.P {
+			return lutEval(e.lut.y[:], t)
 		}
 
 		return bezier(e.P, t)
@@ -435,9 +350,8 @@ func (e *Ease) Eval(t float32) float32 {
 	case EaseKindRough:
 		return roughEase(e.P, t)
 	case EaseKindTable:
-		tb := poolGet(e)
-		if tb != nil {
-			return tableEval(tb, t)
+		if e.points != nil {
+			return tableEval(*e.points, t)
 		}
 
 		return t
@@ -482,54 +396,12 @@ func (e *Ease) expoScale(t float32) float32 {
 		return t
 	}
 
-	tb := poolGet(e)
 	inner := t
-
-	if tb != nil {
-		inner = tb.inner.Eval(t)
+	if e.inner != nil {
+		inner = e.inner.Eval(t)
 	}
 
 	return (a*float32(math.Pow(float64(b/a), float64(inner))) - a) / (b - a)
-}
-
-// lutGet is the sampled table of a bezier ease, or nil; the p compare guards stale handles.
-func lutGet(e *Ease) []float32 {
-	easeMu.RLock()
-	defer easeMu.RUnlock()
-
-	if e.Table > 0 && e.Table <= len(easeLuts) && easeLuts[e.Table-1].p == e.P {
-		return easeLuts[e.Table-1].y
-	}
-
-	return nil
-}
-
-func bezierLut(p [4]float32) int {
-	easeMu.Lock()
-	defer easeMu.Unlock()
-
-	for i := range easeLuts {
-		if easeLuts[i].p == p {
-			return i + 1
-		}
-	}
-
-	y := make([]float32, easeLutN+1)
-	for i := 0; i <= easeLutN; i++ {
-		x := float32(i) / easeLutN
-		switch i {
-		case 0:
-			y[i] = 0.0
-		case easeLutN:
-			y[i] = 1.0
-		default:
-			y[i] = bezier(p, x)
-		}
-	}
-
-	easeLuts = append(easeLuts, easeLut{p: p, y: y})
-
-	return len(easeLuts)
 }
 
 func lutEval(y []float32, t float32) float32 {
@@ -539,59 +411,66 @@ func lutEval(y []float32, t float32) float32 {
 	return y[i] + (y[i+1]-y[i])*(f-float32(i))
 }
 
+// shared: built-in curve samples are immutable and independent of playback.
+var builtinCurves = [...]Ease{
+	sampleBezier([4]float32{0.25, 0.1, 0.35, 1}),
+	sampleBezier([4]float32{0.25, 0.1, 0.25, 1}),
+	sampleBezier([4]float32{0.42, 0, 1, 1}),
+	sampleBezier([4]float32{0, 0, 0.58, 1}),
+	sampleBezier([4]float32{0.42, 0, 0.58, 1}),
+	sampleBezier([4]float32{1.0 / 3, 0, 2.0 / 3, 1}),
+	sampleBezier(motionBackOut()),
+}
+
 // EaseBezier builds a CSS cubic Bézier easing curve from two control points.
 func EaseBezier(x1, y1, x2, y2 float32) Ease {
-	e := Ease{
-		Kind: EaseKindBezier,
-		Mode: EaseAsIs,
-		P: [4]float32{
-			clampF(finiteOr32(x1, 0.0), 0.0, 1.0),
-			finiteOr32(y1, 0.0),
-			clampF(finiteOr32(x2, 0.0), 0.0, 1.0),
-			finiteOr32(y2, 0.0),
-		},
+	p := [4]float32{
+		clampF(finiteOr32(x1, 0), 0, 1),
+		finiteOr32(y1, 0),
+		clampF(finiteOr32(x2, 0), 0, 1),
+		finiteOr32(y2, 0),
+	}
+	for _, curve := range builtinCurves {
+		if curve.P == p {
+			return curve
+		}
 	}
 
-	e.Table = bezierLut(e.P)
+	return sampleBezier(p)
+}
+
+func sampleBezier(p [4]float32) Ease {
+	e := Ease{Kind: EaseKindBezier, Mode: EaseAsIs, P: p, lut: &easeLut{p: p}}
+
+	e.lut.y[easeLutN] = 1
+
+	for i := 1; i < easeLutN; i++ {
+		e.lut.y[i] = bezier(e.P, float32(i)/easeLutN)
+	}
 
 	return e
 }
 
 // Tables: points, paths and generated curves.
 
-// EasePoints builds an easing curve from points in ascending x order.
-func EasePoints(xy [][2]float32) (ease Ease, ok bool) {
-	ease = Ease{Kind: EaseKindLinear, Mode: EaseAsIs}
-	if len(xy) < 2 || len(xy) > math.MaxInt/2 {
-		return ease, false
+// EasePoints copies the points and clamps each x to at least the preceding x.
+func EasePoints(xy [][2]float32) (Ease, bool) {
+	if len(xy) < 2 {
+		return Ease{Mode: EaseAsIs}, false
 	}
 
-	flat := make([]float32, 2*len(xy))
-	for i := range xy {
-		flat[2*i] = xy[i][0]
-		flat[2*i+1] = xy[i][1]
-	}
+	points := slices.Clone(xy)
+	for i, p := range points {
+		if !isFinite32(p[0]) || !isFinite32(p[1]) {
+			return Ease{Mode: EaseAsIs}, false
+		}
 
-	for _, v := range flat {
-		if !isFinite32(v) {
-			return ease, false
+		if i > 0 && p[0] < points[i-1][0] {
+			points[i][0] = points[i-1][0]
 		}
 	}
 
-	for i := 1; i < len(xy); i++ {
-		if flat[2*i] < flat[2*i-2] {
-			flat[2*i] = flat[2*i-2]
-		}
-	}
-
-	id, gen := poolAdd(flat, nil)
-	if id == 0 {
-		return ease, false
-	}
-
-	ease = Ease{Kind: EaseKindTable, Mode: EaseAsIs, Table: id, P: [4]float32{0, 0, 0, gen}}
-
-	return ease, true
+	return Ease{Kind: EaseKindTable, Mode: EaseAsIs, points: &points}, true
 }
 
 // sampled is a curve sampled from a function at n x's (generated eases).

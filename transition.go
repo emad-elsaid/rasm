@@ -26,8 +26,8 @@ type paintTrack[T comparable] struct {
 	used     bool
 }
 
-func motionEnabled() bool {
-	return anim.Available() && AnimationsEnabled() && !anim.ReducedMotion()
+func (ctx *Context) motionEnabled() bool {
+	return anim.Available() && ctx.AnimationsEnabled()
 }
 
 func transitionFraction(t Transition, elapsed time.Duration) float32 {
@@ -126,7 +126,7 @@ func (rd *Renderer) tracks() *paintTracks {
 		return nil
 	}
 
-	if !motionEnabled() {
+	if !rd.Ctx.motionEnabled() {
 		n.visuals = nil
 
 		return nil

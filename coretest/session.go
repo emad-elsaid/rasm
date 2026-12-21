@@ -19,7 +19,6 @@ type Session struct {
 	steps     Recording
 	now       time.Duration
 	clipboard string
-	images    *rasm.ImageCache
 	timers    []*timer
 }
 
@@ -31,8 +30,6 @@ func New(root rasm.Widget, width, height int) *Session {
 
 	s := &Session{Ctx: Bind(root), now: time.Second}
 
-	s.images = rasm.NewImageCache()
-	s.Ctx.SetImageCache(s.images)
 	s.Ctx.SetHost(sessionHost{s, rasm.HostFuncs{
 		ClipGetFunc:  func() (string, bool) { return s.clipboard, true },
 		ClipSetFunc:  func(text string) { s.clipboard = text },
@@ -47,7 +44,6 @@ func New(root rasm.Widget, width, height int) *Session {
 // Close releases the context and discards pending timers.
 func (s *Session) Close() {
 	s.Ctx.Free()
-	s.images.Exit()
 
 	s.timers = nil
 }

@@ -73,8 +73,8 @@ var propAliases = []struct {
 	{"textcolor", PropColor},
 }
 
-// shared: interned custom property IDs must agree across targets.
-var valueState struct {
+// Properties assigns stable custom IDs to names for a group of animation targets.
+type Properties struct {
 	names []string // interned, by id - PropFixed
 	keys  []string // their normalized spellings
 }
@@ -116,7 +116,7 @@ func camelProp(s string) string {
 }
 
 // Prop returns the property ID, registering unknown names and returning zero for an empty name.
-func Prop(name string) int {
+func (p *Properties) Prop(name string) int {
 	if name == "" {
 		return 0
 	}
@@ -134,35 +134,30 @@ func Prop(name string) int {
 		}
 	}
 
-	for i := range valueState.names {
-		if key == valueState.keys[i] {
+	for i := range p.names {
+		if key == p.keys[i] {
 			return PropFixed + i
 		}
 	}
 
-	valueState.names = append(valueState.names, camelProp(name))
-	valueState.keys = append(valueState.keys, key)
+	p.names = append(p.names, camelProp(name))
+	p.keys = append(p.keys, key)
 
-	return PropFixed + len(valueState.names) - 1
+	return PropFixed + len(p.names) - 1
 }
 
 // PropName returns the canonical property name or an empty string for an unknown ID.
-func PropName(prop int) string {
+func (p *Properties) PropName(prop int) string {
 	if prop > 0 && prop < PropFixed {
 		return fixedProps[prop]
 	}
 
 	i := prop - PropFixed
-	if i >= 0 && i < len(valueState.names) {
-		return valueState.names[i]
+	if i >= 0 && i < len(p.names) {
+		return p.names[i]
 	}
 
 	return ""
-}
-
-func valueExit() {
-	valueState.names = nil
-	valueState.keys = nil
 }
 
 // Colors (CSS: hex, rgb(), hsl(), names).

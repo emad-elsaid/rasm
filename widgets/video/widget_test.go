@@ -133,16 +133,14 @@ func TestVideo_SetVideo(t *testing.T) {
 	require.Equal(t, Playing, player.State())
 	require.Positive(t, player.image.Deadline)
 
-	defer rasm.SetAnimations(rasm.AnimationsEnabled())
-
-	rasm.SetAnimations(false)
+	a.SetAnimations(false)
 
 	player.image.Deadline = time.Second
 
 	require.False(t, a.ImageCache().Tick())
 	require.Zero(t, player.Time())
 
-	rasm.SetAnimations(true)
+	a.SetAnimations(true)
 	require.True(t, a.ImageCache().Tick())
 	require.LessOrEqual(t, (player.Time() - time.Second/12).Abs(), time.Microsecond)
 	require.False(t, b.ImageCache().Tick(), "wait for the frame to be drawn")

@@ -50,9 +50,6 @@ func TestPanel_Measure(t *testing.T) {
 }
 
 func TestPanel_Toggle(t *testing.T) {
-	rasm.SetAnimations(false)
-	defer rasm.SetAnimations(true)
-
 	p := New("P", Opt{})
 	p.Body.Add(labelNode("content"))
 
@@ -60,9 +57,9 @@ func TestPanel_Toggle(t *testing.T) {
 	root.Add(p)
 
 	ctx := rasm.NewContext(root)
+	ctx.SetAnimations(false)
 
 	ctx.WinW, ctx.WinH = 200, 200
-	_ = ctx
 
 	rasm.Arrange(p, 0, 0, 200, 200, testRD)
 	panelSetOpen(p, false)
@@ -258,9 +255,6 @@ func TestPanel_Drag(t *testing.T) {
 	})
 
 	t.Run("PanelDragAncestorDetachDropsLift", func(t *testing.T) {
-		rasm.SetAnimations(false)
-		t.Cleanup(func() { rasm.SetAnimations(true) })
-
 		outer, inner := column.New(column.Opt{}).BaseWidget(), column.New(column.Opt{}).BaseWidget()
 		a := New("A", Opt{})
 		a.Body.Add(labelNode("content"))
@@ -268,6 +262,7 @@ func TestPanel_Drag(t *testing.T) {
 		outer.Add(inner)
 
 		ctx := rasm.NewContext(outer)
+		ctx.SetAnimations(false)
 		t.Cleanup(ctx.Free)
 
 		ctx.WinW, ctx.WinH = 240, 400
@@ -355,9 +350,6 @@ func TestPanelHeaderH(t *testing.T) {
 	})
 
 	t.Run("PanelSubGripAndBodyDoNotDrag", func(t *testing.T) {
-		rasm.SetAnimations(false)
-		t.Cleanup(func() { rasm.SetAnimations(true) })
-
 		root := column.New(column.Opt{}).BaseWidget()
 		parent := New("Parent", Opt{})
 		sub := New("Sub", Opt{})
@@ -366,6 +358,7 @@ func TestPanelHeaderH(t *testing.T) {
 		root.Add(parent)
 
 		ctx := rasm.NewContext(root)
+		ctx.SetAnimations(false)
 		t.Cleanup(ctx.Free)
 
 		ctx.WinW, ctx.WinH = 240, 320
@@ -483,8 +476,6 @@ func newDragRig(t *testing.T) *dragRig {
 
 func newDragRigIn(t *testing.T, parent string) *dragRig {
 	t.Helper()
-	rasm.SetAnimations(false)
-	t.Cleanup(func() { rasm.SetAnimations(true) })
 
 	root := newParent(parent)
 	a, b := New("A", Opt{}), New("B", Opt{})
@@ -498,6 +489,7 @@ func newDragRigIn(t *testing.T, parent string) *dragRig {
 	root.Add(b)
 
 	ctx := rasm.NewContext(root)
+	ctx.SetAnimations(false)
 	t.Cleanup(ctx.Free)
 
 	ctx.WinW, ctx.WinH = 240, 400
@@ -740,9 +732,6 @@ func TestPanelDragState(t *testing.T) {
 	})
 
 	t.Run("PanelDragAncestorHideDamagesFloat", func(t *testing.T) {
-		rasm.SetAnimations(false)
-		t.Cleanup(func() { rasm.SetAnimations(true) })
-
 		outer := column.New(column.Opt{}).BaseWidget()
 		inner := column.New(column.Opt{}).BaseWidget()
 		a, b := New("A", Opt{}), New("B", Opt{})
@@ -757,6 +746,7 @@ func TestPanelDragState(t *testing.T) {
 		outer.Add(inner)
 
 		ctx := rasm.NewContext(outer)
+		ctx.SetAnimations(false)
 		t.Cleanup(ctx.Free)
 
 		ctx.WinW, ctx.WinH = 240, 400
@@ -793,9 +783,6 @@ func TestPanelDragState(t *testing.T) {
 	})
 
 	t.Run("PanelDragRaisesAboveFrameSiblings", func(t *testing.T) {
-		rasm.SetAnimations(false)
-		t.Cleanup(func() { rasm.SetAnimations(true) })
-
 		parentFrame := frame.New().BaseWidget()
 		top := column.New(column.Opt{}).BaseWidget()
 		cover := frame.New().BaseWidget()
@@ -812,6 +799,7 @@ func TestPanelDragState(t *testing.T) {
 		}
 
 		ctx := rasm.NewContext(parentFrame)
+		ctx.SetAnimations(false)
 		t.Cleanup(ctx.Free)
 
 		ctx.WinW, ctx.WinH = 240, 400
@@ -1020,9 +1008,6 @@ func TestPanelDragDamage(t *testing.T) {
 	})
 
 	t.Run("PanelDragDamageOutsideParent", func(t *testing.T) {
-		rasm.SetAnimations(false)
-		t.Cleanup(func() { rasm.SetAnimations(true) })
-
 		root := column.New(column.Opt{}).BaseWidget()
 		inner := column.New(column.Opt{}).BaseWidget()
 		a, b := New("A", Opt{}), New("B", Opt{})
@@ -1037,6 +1022,7 @@ func TestPanelDragDamage(t *testing.T) {
 		root.Add(inner)
 
 		ctx := rasm.NewContext(root)
+		ctx.SetAnimations(false)
 		t.Cleanup(ctx.Free)
 
 		ctx.WinW, ctx.WinH = 240, 400

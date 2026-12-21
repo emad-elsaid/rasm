@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/stretchr/testify/require"
 )
 
@@ -26,14 +25,16 @@ func textareaRig(t *testing.T, w, h int) *Textarea {
 }
 
 func TestTextarea_SetRows(t *testing.T) {
+	rd := rasm.NewRenderer()
+
 	ta := textareaRig(t, 240, 200)
-	w, h := rasm.Natural(ta, fieldtest.Renderer)
-	require.Equal(t, 12*fieldtest.Renderer.Unit(), w)
+	w, h := rasm.Natural(ta, rd)
+	require.Equal(t, 12*rd.Unit(), w)
 	require.Equal(t, 111, h, "eight default lines")
 
 	ta.SetRows(4)
 
-	_, h = rasm.Natural(ta, fieldtest.Renderer)
+	_, h = rasm.Natural(ta, rd)
 	require.Equal(t, 59, h, "Blender 5.3.1 four-line textbox at 1×")
 	require.Equal(t, 4, ta.Rows)
 }

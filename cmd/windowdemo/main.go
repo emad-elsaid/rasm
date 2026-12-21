@@ -31,7 +31,7 @@ func run(timeout time.Duration, dump string) int {
 	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
 	menu.Bind(ctx)
-	rasm.SetAnimations(false)
+	ctx.SetAnimations(false)
 
 	scene := demoscene.Build(root)
 

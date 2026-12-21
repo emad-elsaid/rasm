@@ -90,13 +90,13 @@ func Spec(items []Item) []rasm.MenuItem {
 }
 
 // OpenPalette opens a searchable list of leaf commands near the top of the window.
-func OpenPalette(ctx *rasm.Context, items []Item) {
+func OpenPalette(ctx *rasm.Context, items []Item, history *RecentSearches) {
 	if ctx == nil {
 		return
 	}
 
 	commands := menuFilterWalk(nil, Spec(items), "", true)
-	m := New(commands, Opt{Title: "Type a command…"})
+	m := New(commands, Opt{Title: "Type a command…", History: history})
 
 	m.palette = true
 	m.place.CaptureKeys = true
@@ -119,7 +119,7 @@ func Show(ctx *rasm.Context, w rasm.Widget, items []Item, o Opts) {
 		x, y = o.At[0], o.At[1]
 	}
 
-	OpenMenu(ctx, w, spec, o.Title, "", x, y)
+	OpenMenu(ctx, w, spec, Opt{Title: o.Title, History: o.History}, x, y)
 }
 
 // menuSpecPick calls onPick with the text only for items without a callback, reference or popup payload.

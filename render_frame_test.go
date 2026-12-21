@@ -63,7 +63,7 @@ func TestNewRenderFrame(t *testing.T) {
 			for f := range 10 {
 				_, drawErr := ctx.Render(r, 64, 64, f == 0)
 				require.NoError(t, drawErr)
-				rasm.ImageTick()
+				ctx.ImageCache().Tick()
 			}
 
 			if r.Pixels()[32*64+32] == 0 {

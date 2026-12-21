@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -91,7 +92,7 @@ type Stagger struct {
 
 type track struct {
 	prop, n, nkeys, unit int
-	instant, killed      bool
+	killed               bool
 	hasLast              bool
 	last                 [4]float32
 	values               []float32
@@ -157,6 +158,7 @@ type objEntry struct {
 
 // Player advances one owner’s timelines on its UI goroutine.
 type Player struct {
+	reduced      atomic.Bool
 	root         *Motion
 	rootTime     time.Duration
 	lastNow      time.Duration
@@ -206,15 +208,58 @@ func (p *Player) Timeline(vars *MotionVars) *Motion {
 	return m
 }
 
-// shared: standalone targets use the package clock.
-var standalone = NewPlayer()
+func (p *Player) startTween(obj Target, tracks []Track, vars *MotionVars) *Motion {
+	sane := DefaultMotionVars()
 
-func targetPlayer(obj Target) *Player {
-	if t, ok := obj.(interface{ AnimationPlayer() *Player }); ok {
-		return t.AnimationPlayer()
+	if vars != nil {
+		sane = *vars
 	}
 
-	return standalone
+	v := &sane
+	physicsSane(&sane)
+
+	for i := range tracks {
+		if !trackValid(&tracks[i]) {
+			if v.Cleanup != nil {
+				v.Cleanup()
+			}
+
+			return nil
+		}
+	}
+
+	m := p.newMotion(v)
+
+	m.obj = obj
+
+	if obj != nil {
+		objLink(m)
+	}
+
+	if target, ok := obj.(TargetLifecycle); ok {
+		target.RetainAnimation()
+	}
+
+	m.initTracks(v, tracks)
+
+	if v.Kind == MotionTweenKind {
+		m.dur = saneTime(v.Duration)
+	} else {
+		m.dur = 0
+	}
+
+	if v.Kind != MotionTweenKind {
+		resolve(m) // physics: the duration comes from the distance
+	}
+
+	delay := v.Delay
+	startNow(m, delay) // A negative delay starts playback partway through.
+
+	if v.Immediate || (m.dur == 0 && delay <= 0) {
+		renderMotion(m, localAt(m, m.player.rootTime), true)
+	}
+
+	return m
 }
 
 func (p *Player) driverFind(obj Target, prop int) *driver {
@@ -602,7 +647,7 @@ func (t *track) resolveValues(obj Target) {
 }
 
 func (t *track) eval(m *Motion, it time.Duration, p float64) (out [4]float32) {
-	if t.instant {
+	if isLayoutProp(t.prop) && m.player.ReducedMotion() {
 		p = 1.0
 		it = m.dur
 	}
@@ -1516,63 +1561,6 @@ func physicsSane(v *MotionVars) {
 	in.RestDelta = finiteOr32(in.RestDelta, di.RestDelta)
 }
 
-// Tween animates properties of a comparable target, typically a pointer.
-func Tween(obj Target, tracks []Track, vars *MotionVars) *Motion {
-	obj = targetOwner(obj)
-
-	sane := DefaultMotionVars()
-
-	if vars != nil {
-		sane = *vars
-	}
-
-	v := &sane
-	physicsSane(&sane)
-
-	for i := range tracks {
-		if !trackValid(&tracks[i]) {
-			if v.Cleanup != nil {
-				v.Cleanup()
-			}
-
-			return nil
-		}
-	}
-
-	m := targetPlayer(obj).newMotion(v)
-
-	m.obj = obj
-
-	if obj != nil {
-		objLink(m)
-	}
-
-	if target, ok := obj.(TargetLifecycle); ok {
-		target.RetainAnimation()
-	}
-
-	m.initTracks(v, tracks)
-
-	if v.Kind == MotionTweenKind {
-		m.dur = saneTime(v.Duration)
-	} else {
-		m.dur = 0
-	}
-
-	if v.Kind != MotionTweenKind {
-		resolve(m) // physics: the duration comes from the distance
-	}
-
-	delay := v.Delay
-	startNow(m, delay) // A negative delay starts playback partway through.
-
-	if v.Immediate || (m.dur == 0 && delay <= 0) {
-		renderMotion(m, localAt(m, m.player.rootTime), true)
-	}
-
-	return m
-}
-
 func (m *Motion) initTracks(v *MotionVars, tracks []Track) {
 	m.ease = v.Ease
 	m.kind = v.Kind
@@ -1623,16 +1611,10 @@ func (m *Motion) initTracks(v *MotionVars, tracks []Track) {
 			t.eases = slices.Clone(in.Eases[:nk-1])
 		}
 
-		t.instant = ReducedMotion() && isLayoutProp(t.prop)
 		if v.Kind != MotionTweenKind {
 			t.ph = &physics{}
 		}
 	}
-}
-
-// Timeline creates a motion that schedules child motions and callbacks.
-func Timeline(vars *MotionVars) *Motion {
-	return standalone.Timeline(vars)
 }
 
 // StaggerOffsets returns each target's start delay.

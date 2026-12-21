@@ -38,9 +38,11 @@ func TestTextarea_CaretRect(t *testing.T) {
 }
 
 func TestTextarea_Draw(t *testing.T) {
+	rd := rasm.NewRenderer()
+
 	require.NoError(t, rasm.SetTheme("dark"))
 	rasm.SetScale(1)
-	fieldtest.Frame(240, 140)
+	fieldtest.Frame(rd, 240, 140)
 
 	ta := textareaRig(t, 240, 140)
 	ctx := ta.Ctx()
@@ -49,26 +51,26 @@ func TestTextarea_Draw(t *testing.T) {
 
 	ta.scroll = 0
 
-	rasm.DrawTree(ta, fieldtest.Renderer)
+	rasm.DrawTree(ta, rd)
 
-	bg := fieldtest.Pixel(fieldtest.Renderer.R, 200, 100)
+	bg := fieldtest.Pixel(rd.R, 200, 100)
 	require.Equal(t, uint32(0x181818), bg, "focused text field background (inner_sel)")
 
-	cx := ta.X + fieldtest.Renderer.Pad()
-	cy := ta.Y + fieldtest.Renderer.Pad()/2 + 1
-	caret := fieldtest.Pixel(fieldtest.Renderer.R, cx, cy)
+	cx := ta.X + rd.Pad()
+	cy := ta.Y + rd.Pad()/2 + 1
+	caret := fieldtest.Pixel(rd.R, cx, cy)
 	require.Equal(t, uint32(0x71A8FF), caret, "the caret paints the cursor color")
 
 	// a selection behind spaces: no glyph ink over it
 	SetText(ta, "    \nzz")
 	SetSelection(ta, 0, 4)
 	ctx.Layout()
-	rasm.DrawTree(ta, fieldtest.Renderer)
+	rasm.DrawTree(ta, rd)
 
-	sx := ta.X + fieldtest.Renderer.Pad() + int(fieldtest.Renderer.TextWidth("  ", false))
-	sy := ta.Y + fieldtest.Renderer.Pad()/2 + taLineH(ta)/2
-	sel := fieldtest.Pixel(fieldtest.Renderer.R, sx, sy)
-	want := blendBytes([4]uint8{24, 24, 24}, fieldtest.Renderer.ThemeSnapshot().Selection)
+	sx := ta.X + rd.Pad() + int(rd.TextWidth("  ", false))
+	sy := ta.Y + rd.Pad()/2 + taLineH(ta)/2
+	sel := fieldtest.Pixel(rd.R, sx, sy)
+	want := blendBytes([4]uint8{24, 24, 24}, rd.ThemeSnapshot().Selection)
 
 	require.InDelta(t, int(want[0]), int(byte(sel>>16)), 1)
 	require.InDelta(t, int(want[1]), int(byte(sel>>8)), 1)
@@ -78,13 +80,13 @@ func TestTextarea_Draw(t *testing.T) {
 	SetSelection(ta, 0, 0)
 	SetText(ta, "MMMM")
 	ctx.Layout()
-	rasm.DrawTree(ta, fieldtest.Renderer)
+	rasm.DrawTree(ta, rd)
 
 	bright := 0
 
-	for y := ta.Y + fieldtest.Renderer.Pad()/2; y < ta.Y+fieldtest.Renderer.Pad()/2+taLineH(ta); y++ {
-		for x := ta.X + fieldtest.Renderer.Pad(); x < ta.X+fieldtest.Renderer.Pad()+int(fieldtest.Renderer.TextWidth("MMMM", false)); x++ {
-			if fieldtest.Pixel(fieldtest.Renderer.R, x, y)&0xFF > 200 {
+	for y := ta.Y + rd.Pad()/2; y < ta.Y+rd.Pad()/2+taLineH(ta); y++ {
+		for x := ta.X + rd.Pad(); x < ta.X+rd.Pad()+int(rd.TextWidth("MMMM", false)); x++ {
+			if fieldtest.Pixel(rd.R, x, y)&0xFF > 200 {
 				bright++
 			}
 		}

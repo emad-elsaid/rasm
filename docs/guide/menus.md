@@ -27,17 +27,22 @@ call `menu.Show` at the pointer position.
 with fuzzy search, use the arrow keys to move, and press Enter to run the
 highlighted action. Setting `Disabled` on a parent menu blocks all its descendants.
 The palette receives keystrokes while open without moving the editor's focus.
+Reuse a `menu.RecentSearches` value to rank recent choices first for short
+queries. Pass the same pointer to `menu.Opt.History` or `menu.Opts.History`
+to share choices with other menus. Pass `nil` for a private history.
+
 Use a root key handler when the shortcut should also work during text entry:
 
 ```go
 a.Root.SetEvents(true)
+var recent menu.RecentSearches
 openPalette := func(_ rasm.Widget, _, key string, mods int) {
     if rasm.ComboMatches("ctrl+shift+p", mods, key) {
         a.Ctx.KeyTaken()
         menu.OpenPalette(a.Ctx, []menu.Item{
             {Text: "New document", OnClick: newDocument},
             {Text: "Save document", OnClick: saveDocument},
-        })
+        }, &recent)
     }
 }
 rasm.On(a.Root, rasm.Handlers{Key: openPalette})

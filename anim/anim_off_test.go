@@ -24,7 +24,13 @@ func TestAvailable(t *testing.T) {
 
 	e, ok = EasePath("M0,0 C1,1 1,1 1,1")
 	require.False(t, ok)
-	require.False(t, EaseRegister("name", &e))
+
+	var parser EaseParser
+
+	require.False(t, parser.Register("name", e))
+
+	_, ok = parser.Parse("name")
+	require.False(t, ok)
 
 	s := DefaultSpring()
 	require.Equal(t, Spring{}, s)
@@ -37,8 +43,10 @@ func TestAvailable(t *testing.T) {
 	require.Zero(t, s.Settle(0, 1))
 	require.Equal(t, Inertia{Velocity: 3}, DefaultInertia(3))
 
-	require.Zero(t, Prop("x"))
-	require.Empty(t, PropName(PropX))
+	var props Properties
+
+	require.Zero(t, props.Prop("x"))
+	require.Empty(t, props.PropName(PropX))
 
 	_, unit, rel, ok := ParseValue("10px")
 	require.False(t, ok)
@@ -55,14 +63,15 @@ func TestAvailable(t *testing.T) {
 }
 
 func TestMotion_Call(t *testing.T) {
+	player := NewPlayer()
 	freed := false
 	vars := &MotionVars{Cleanup: func() { freed = true }}
-	require.Nil(t, Tween(nil, nil, vars))
+	require.Nil(t, player.Tween(nil, nil, vars))
 	require.True(t, freed)
 
 	freed = false
 	vars = &MotionVars{Cleanup: func() { freed = true }}
-	require.Nil(t, Timeline(vars))
+	require.Nil(t, player.Timeline(vars))
 	require.True(t, freed)
 
 	require.Zero(t, (*Motion)(nil).Add(nil, ""))
@@ -110,18 +119,19 @@ func TestMotion_Play(t *testing.T) {
 	m.Release()
 }
 
-func TestSetHostClock(t *testing.T) {
-	require.False(t, Tick(time.Second))
-	require.False(t, Active())
-	require.False(t, ReducedMotion())
-	require.False(t, HostClock())
+func TestPlayer_SetHostClock(t *testing.T) {
+	player := NewPlayer()
+	require.False(t, player.Tick(time.Second))
+	require.False(t, player.Active())
+	require.False(t, player.ReducedMotion())
+	require.False(t, player.HostClock())
 
-	SetReducedMotion(true)
-	SetTimeScale(2)
-	SetLagSmoothing(time.Second, time.Second)
-	KillTarget(nil, -1)
-	SetHostClock(true)
-	SetClock(nil)
-	SetWake(nil)
-	Exit()
+	player.SetReducedMotion(true)
+	player.SetTimeScale(2)
+	player.SetLagSmoothing(time.Second, time.Second)
+	player.KillTarget(nil, -1)
+	player.SetHostClock(true)
+	player.SetClock(nil)
+	player.SetWake(nil)
+	player.Reset()
 }

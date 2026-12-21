@@ -39,7 +39,7 @@ func main() {
 	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
 
-	rasm.SetAnimations(false)
+	ctx.SetAnimations(false)
 
 	file := buildMenuBar(root)
 

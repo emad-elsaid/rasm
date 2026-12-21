@@ -57,7 +57,11 @@ func (screen *Screen) areaIndex(area *Area) int {
 }
 
 func (screen *Screen) attachArea(area *Area, v1, v2, v3, v4 *scrVert) {
+	screen.nextArea++
+
+	area.id = screen.nextArea
 	area.v1, area.v2, area.v3, area.v4 = v1, v2, v3, v4
+
 	if area.Parent != &screen.Base {
 		screen.Add(area)
 	}

@@ -30,7 +30,7 @@ func picker(timeout time.Duration, dump string) {
 	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
 	menu.Bind(ctx)
-	rasm.SetAnimations(false)
+	ctx.SetAnimations(false)
 
 	root.Add(label.New("Color picker: click the swatch to open the HSV wheel popup", label.Opt{}))
 

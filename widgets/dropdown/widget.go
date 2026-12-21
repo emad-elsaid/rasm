@@ -12,7 +12,8 @@ import (
 // Dropdown shows the current choice and opens a menu of alternatives.
 type Dropdown struct {
 	picker.Choice
-	HTML bool
+	HTML    bool
+	history menu.RecentSearches
 }
 
 // New creates an enum menu button; value is the selected item text.
@@ -63,7 +64,7 @@ func (n *Dropdown) Activate() {
 		title, current = "", ""
 	}
 
-	menu.OpenMenu(ctx, n, items, title, current, 0, 0)
+	menu.OpenMenu(ctx, n, items, menu.Opt{Title: title, Current: current, History: &n.history}, 0, 0)
 }
 
 // Press toggles the choice menu.

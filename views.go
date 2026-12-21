@@ -267,7 +267,7 @@ type notify struct {
 
 // viewsCheck notifies the host of geometry and scroll changes after walking the tree.
 func (ctx *Context) viewsCheck() {
-	if (!ctx.viewWatchers() && !ctx.configurePending) || ctx.Root == nil {
+	if (!ctx.hasViewListeners && !ctx.configurePending) || ctx.Root == nil {
 		return
 	}
 
@@ -282,13 +282,6 @@ func (ctx *Context) viewsCheck() {
 			Emit(c.node, EvView, nil, 0, 0)
 		}
 	}
-}
-
-// shared: views can subscribe before mounting, so only a global zero rules out listeners.
-var viewWatchers int
-
-func (ctx *Context) viewWatchers() bool {
-	return viewWatchers > 0
 }
 
 func appendNotifications(out []notify, n *Base) []notify {
@@ -348,7 +341,7 @@ func (ctx *Context) OpenPopup(w, anchor, parent Widget) {
 		popup.Parent = ctx.Root
 	}
 
-	ctx.mountMotions(popup)
+	ctx.mountTree(popup)
 
 	ctx.Popups = append(ctx.Popups, popup)
 	ctx.openPopupTooltip()

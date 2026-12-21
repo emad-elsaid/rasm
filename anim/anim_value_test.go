@@ -9,21 +9,29 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestProp(t *testing.T) {
-	require.Equal(t, PropScaleX, Prop("scaleX"))
-	require.Equal(t, PropScaleX, Prop("scale-x"))
-	require.Equal(t, PropScaleX, Prop("scale_x"))
-	require.Equal(t, PropRotate, Prop("rotation"))
-	require.Equal(t, PropBackgroundColor, Prop("bg"))
-	require.Equal(t, PropOpacity, Prop("autoAlpha"))
-	require.Zero(t, Prop(""))
-	require.Zero(t, PropName(0))
+func TestProperties_Prop(t *testing.T) {
+	var props Properties
 
-	interned := Prop("myProp")
+	require.Equal(t, PropScaleX, props.Prop("scaleX"))
+	require.Equal(t, PropScaleX, props.Prop("scale-x"))
+	require.Equal(t, PropScaleX, props.Prop("scale_x"))
+	require.Equal(t, PropRotate, props.Prop("rotation"))
+	require.Equal(t, PropBackgroundColor, props.Prop("bg"))
+	require.Equal(t, PropOpacity, props.Prop("autoAlpha"))
+	require.Zero(t, props.Prop(""))
+	require.Zero(t, props.PropName(0))
+
+	interned := props.Prop("myProp")
 	require.GreaterOrEqual(t, interned, PropFixed)
-	require.Equal(t, interned, Prop("my-prop"))
-	require.Equal(t, interned, Prop("MY_PROP"))
-	require.Equal(t, "myProp", PropName(interned))
+	require.Equal(t, interned, props.Prop("my-prop"))
+	require.Equal(t, interned, props.Prop("MY_PROP"))
+
+	var other Properties
+
+	require.Empty(t, other.PropName(interned))
+	require.Equal(t, interned, other.Prop("brush-radius"))
+	require.Equal(t, "brushRadius", other.PropName(interned))
+	require.Equal(t, "myProp", props.PropName(interned))
 }
 
 func TestParseValue(t *testing.T) {
@@ -94,12 +102,4 @@ func TestParseValue(t *testing.T) {
 			})
 		}
 	})
-}
-
-func TestValueExit(t *testing.T) {
-	id := Prop("ephemeralProp")
-	require.Equal(t, "ephemeralProp", PropName(id))
-	Exit()
-	require.Empty(t, PropName(id))
-	require.Equal(t, PropScaleX, Prop("scaleX"), "fixed ids survive")
 }

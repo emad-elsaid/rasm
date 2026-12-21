@@ -361,9 +361,7 @@ tolerance for antialiased edges.
 ## Keep tests deterministic
 
 ```go
-enabled := rasm.AnimationsEnabled()
-t.Cleanup(func() { rasm.SetAnimations(enabled) })
-rasm.SetAnimations(false)
+app.Ctx.SetAnimations(false)
 require.True(t, app.Ctx.SetTheme("dark"))
 app.Ctx.SetScale(1)
 ```

@@ -1060,7 +1060,7 @@ func (screen *Screen) areaTouchMenu(area *Area, wx, wy int) {
 		Title: "Area Options", Items: items,
 	}
 	if !ctx.Deliver(area, request) {
-		menu.OpenMenu(ctx, area, items, request.Title, "", wx, wy)
+		menu.OpenMenu(ctx, area, items, menu.Opt{Title: request.Title}, wx, wy)
 	}
 }
 

@@ -5,19 +5,9 @@
 package anim
 
 import (
-	"maps"
 	"math"
-	"sync/atomic"
 	"time"
 )
-
-// shared: reduced motion is a process-wide accessibility preference.
-var reduced atomic.Bool
-
-// Tick advances motions to now and reports whether playback remains active.
-func Tick(now time.Duration) bool {
-	return standalone.Tick(now)
-}
 
 // Tick advances only this player's motions and reports whether another frame is needed.
 func (p *Player) Tick(now time.Duration) bool {
@@ -71,19 +61,27 @@ func (p *Player) Tick(now time.Duration) bool {
 	return p.Active()
 }
 
-// Active reports whether the standalone timeline needs another frame.
-func Active() bool {
-	return standalone.Active()
-}
-
 // Active reports whether this player needs another frame.
 func (p *Player) Active() bool {
-	return p.activeFor(nil)
+	return p.ActiveFor(nil)
 }
 
-// ActiveFor reports whether any visible playback targets match accept; nil accepts all targets.
-func ActiveFor(accept func(Target) bool) bool {
-	return standalone.activeFor(accept)
+// ActiveFor reports whether a visible target matches accept; nil accepts all targets.
+func (p *Player) ActiveFor(accept func(Target) bool) bool {
+	for _, m := range p.run {
+		if !m.visible(nil) {
+			// Layout may hide the last target after Tick, just before the host sleeps.
+			m.suspended = true
+
+			continue
+		}
+
+		if !m.paused && (accept == nil || m.visible(accept)) {
+			return true
+		}
+	}
+
+	return false
 }
 
 func (m *Motion) visible(accept func(Target) bool) bool {
@@ -118,18 +116,8 @@ func (m *Motion) suspendHidden(now time.Duration) bool {
 }
 
 // SetClock installs a function that returns the current time.
-func SetClock(now func() time.Duration) {
-	standalone.SetClock(now)
-}
-
-// SetClock installs a function that returns the current time.
 func (p *Player) SetClock(now func() time.Duration) {
 	p.clock = now
-}
-
-// SetHostClock selects whether the host drives animation ticks.
-func SetHostClock(on bool) {
-	standalone.SetHostClock(on)
 }
 
 // SetHostClock selects whether the host drives animation ticks.
@@ -138,28 +126,8 @@ func (p *Player) SetHostClock(on bool) {
 }
 
 // HostClock reports whether the host drives animation ticks.
-func HostClock() bool {
-	return standalone.HostClock()
-}
-
-// HostClock reports whether the host drives animation ticks.
 func (p *Player) HostClock() bool {
 	return p.hostClock
-}
-
-// SetReducedMotion sets the global preference for reduced motion.
-func SetReducedMotion(on bool) {
-	reduced.Store(on)
-}
-
-// ReducedMotion reports whether reduced motion is requested.
-func ReducedMotion() bool {
-	return reduced.Load()
-}
-
-// SetTimeScale sets the standalone playback multiplier, ignoring nonpositive values.
-func SetTimeScale(scale float64) {
-	standalone.SetTimeScale(scale)
 }
 
 // SetTimeScale sets the player playback multiplier, ignoring nonpositive values.
@@ -167,11 +135,6 @@ func (p *Player) SetTimeScale(scale float64) {
 	if scale > 0.0 {
 		p.timeScale = scale
 	}
-}
-
-// SetLagSmoothing substitutes adjusted for gaps above threshold; nonpositive thresholds disable it.
-func SetLagSmoothing(threshold, adjusted time.Duration) {
-	standalone.SetLagSmoothing(threshold, adjusted)
 }
 
 // SetLagSmoothing substitutes adjusted for gaps above threshold; nonpositive thresholds disable it.
@@ -186,11 +149,6 @@ func (p *Player) SetLagSmoothing(threshold, adjusted time.Duration) {
 }
 
 // SetWake installs the callback that requests a frame when playback starts or resumes.
-func SetWake(wake func()) {
-	standalone.SetWake(wake)
-}
-
-// SetWake installs the callback that requests a frame when playback starts or resumes.
 func (p *Player) SetWake(wake func()) {
 	p.wake = wake
 }
@@ -199,14 +157,6 @@ func wake(m *Motion) {
 	if m.player.wake != nil && !m.paused {
 		m.player.wake()
 	}
-}
-
-func targetOwner(obj Target) Target {
-	if proxy, ok := obj.(interface{ AnimationTarget() Target }); ok {
-		return proxy.AnimationTarget()
-	}
-
-	return obj
 }
 
 // killTween stops tween c's tracks of obj (prop < 0: all); a tween left with none stops.
@@ -233,41 +183,6 @@ func killTween(c *Motion, obj Target, prop int) {
 	}
 }
 
-// KillTarget stops tracks for prop on obj, or all its tracks if prop is negative.
-func KillTarget(obj Target, prop int) {
-	obj = targetOwner(obj)
-	if obj == nil {
-		return
-	}
-
-	targetPlayer(obj).KillTarget(obj, prop)
-}
-
-// KillTarget stops this player's tracks even after the target has moved to another owner.
-func (p *Player) KillTarget(obj Target, prop int) {
-	obj = targetOwner(obj)
-
-	e := p.objs[obj]
-
-	if e == nil {
-		return
-	}
-
-	// Cleanup callbacks may unlink other motions on this target.
-	var pending []*Motion
-
-	for c := e.head; c != nil; c = c.onext {
-		c.Retain()
-
-		pending = append(pending, c)
-	}
-
-	for _, c := range pending {
-		killTween(c, obj, prop)
-		c.Release()
-	}
-}
-
 // Adopt moves a detached player's timelines to this clock, preserving elapsed time.
 func (p *Player) Adopt(src *Player) {
 	if src == nil || p == src {
@@ -286,8 +201,32 @@ func (p *Player) Adopt(src *Player) {
 		p.live[m] = struct{}{}
 	}
 
-	maps.Copy(p.objs, src.objs)
-	maps.Copy(p.drivers, src.drivers)
+	for obj, incoming := range src.objs {
+		if existing := p.objs[obj]; existing != nil {
+			tail := incoming.head
+			for tail.onext != nil {
+				tail = tail.onext
+			}
+
+			tail.onext = existing.head
+			existing.head.oprev = tail
+		}
+
+		p.objs[obj] = incoming
+	}
+
+	var interrupted []*Motion
+
+	for key, next := range src.drivers {
+		if old := p.drivers[key]; old != nil {
+			old.m.tracks[old.track].killed = true
+			old.m.Retain()
+
+			interrupted = append(interrupted, old.m)
+		}
+
+		p.drivers[key] = next
+	}
 
 	src.run = nil
 	clear(src.live)
@@ -296,6 +235,14 @@ func (p *Player) Adopt(src *Player) {
 	src.root.Release()
 
 	src.root = nil
+
+	for _, m := range interrupted {
+		if !m.killed {
+			motionEmit(m, EvMotionInterrupt)
+		}
+
+		m.Release()
+	}
 }
 
 // Reset stops playback and invalidates retained handles, including completed timelines.
@@ -335,11 +282,26 @@ func (p *Player) Reset() {
 	p.inTick = false
 }
 
-// Exit stops playback and clears the animation pools.
-func Exit() {
-	standalone.Reset()
-	easeExit()
-	valueExit()
+func (p *Player) stopTracks(obj Target, prop int) {
+	e := p.objs[obj]
+
+	if e == nil {
+		return
+	}
+
+	// Cleanup callbacks may unlink other motions on this target.
+	var pending []*Motion
+
+	for c := e.head; c != nil; c = c.onext {
+		c.Retain()
+
+		pending = append(pending, c)
+	}
+
+	for _, c := range pending {
+		killTween(c, obj, prop)
+		c.Release()
+	}
 }
 
 func (p *Player) advanceClock(now time.Duration) {
@@ -376,21 +338,4 @@ func (p *Player) advanceClock(now time.Duration) {
 	}
 
 	p.rootTime = addTime(p.rootTime, dt)
-}
-
-func (p *Player) activeFor(accept func(Target) bool) bool {
-	for _, m := range p.run {
-		if !m.visible(nil) {
-			// Layout may hide the last target after Tick, just before the host sleeps.
-			m.suspended = true
-
-			continue
-		}
-
-		if !m.paused && (accept == nil || m.visible(accept)) {
-			return true
-		}
-	}
-
-	return false
 }

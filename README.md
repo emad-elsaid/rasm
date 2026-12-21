@@ -39,7 +39,7 @@ Native windows run on [Windows](docs/guide/hosts.md#windows) with Win32, on Linu
 [render headlessly](docs/guide/testing.md) or [target the browser](docs/guide/hosts.md).
 
 For animation, import [`anim`](anim) directly. Nodes implement
-`anim.Target`, so you can pass them to `anim.Tween` without an adapter.
+`anim.PlaybackTarget`, so you can pass them to `anim.Tween` without an adapter.
 See [Animations](docs/guide/theming.md#animations) for a working example.
 
 Run `go run ./docs/examples/chat` for a [streaming chat demo](docs/guide/chat.md)

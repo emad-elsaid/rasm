@@ -177,13 +177,10 @@ func TestRenderer_Tween(t *testing.T) {
 
 			s.Frame()
 
-			defer anim.SetReducedMotion(anim.ReducedMotion())
-			defer rasm.SetAnimations(rasm.AnimationsEnabled())
-
 			if mode == "disabled" {
-				rasm.SetAnimations(false)
+				s.Ctx.SetAnimations(false)
 			} else {
-				anim.SetReducedMotion(true)
+				s.Ctx.Playback.SetReducedMotion(true)
 			}
 
 			s.Frame()

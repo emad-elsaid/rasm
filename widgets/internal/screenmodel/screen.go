@@ -135,9 +135,6 @@ type regionRecord struct {
 	side   string
 }
 
-// shared: new areas need distinct IDs before joining a screen.
-var areaNextID uint32
-
 // uiHeaderOffset reserves eight scaled pixels.
 func uiHeaderOffset(rd *rasm.Renderer) float32 {
 	return 8 * rd.Scale()
@@ -163,8 +160,10 @@ type Screen struct {
 	rasm.Base
 	rasm.AnimationProgress
 
-	verts []*scrVert
-	edges []*scrEdge
+	verts      []*scrVert
+	edges      []*scrEdge
+	nextVertex int
+	nextArea   uint32
 
 	state       int
 	resizeOnly  bool
@@ -518,7 +517,7 @@ type Area struct {
 	areaGeometry
 
 	editor     string
-	id         uint32 // stable for the area's life, never reused: saved as "id"
+	id         uint32 // stable within this screen
 	totrct     rasm.Rect
 	winX, winY int
 	azones     []aZone
@@ -532,11 +531,8 @@ type Area struct {
 	closing        bool
 }
 
-// InitArea assigns a stable identity and the initial editor.
+// InitArea sets the initial editor.
 func InitArea(a *Area, editor string) {
-	areaNextID++
-
-	a.id = areaNextID
 	a.editor = editor
 }
 
@@ -894,18 +890,13 @@ func (area *Area) split(axis int, factor float32) *Area {
 		return nil
 	}
 
-	// The creation handler may close the area, so look it up by its permanent ID.
-	id := newa.id
-
 	screen.finishEdit()
 
-	for _, c := range screen.areas {
-		if c.id == id {
-			return c
-		}
+	if screen.areaIndex(newa) < 0 {
+		return nil
 	}
 
-	return nil
+	return newa
 }
 
 // AreaJoin merges gone into keep along their shared edge.

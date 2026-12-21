@@ -16,6 +16,7 @@ type Renderer struct {
 	Ctx      *Context // the context drawing, for image waiters
 	Theme    *Theme   // this context's theme
 	painting *Base
+	icons    icons.Cache
 
 	Clip [4]int // current clip (x0, y0, x1, y1)
 

@@ -5,7 +5,6 @@ package rasm
 import (
 	"math"
 	"slices"
-	"sync/atomic"
 	"time"
 
 	"github.com/emad-elsaid/rasm/anim"
@@ -13,22 +12,22 @@ import (
 	"github.com/emad-elsaid/rasm/core"
 )
 
-// shared: SetAnimations controls motion across all contexts.
-var animationsOn atomic.Bool
+// SetAnimations toggles transitions and animated images for this context.
+func (ctx *Context) SetAnimations(on bool) {
+	if ctx.AnimationsEnabled() == on {
+		return
+	}
 
-func init() {
-	animationsOn.Store(true)
+	ctx.Playback.SetReducedMotion(!on)
+
+	ctx.FullDirty = true
+	ctx.armTimer()
+	ctx.Request()
 }
 
-// SetAnimations toggles widget transitions and requests reduced motion when disabled.
-func SetAnimations(on bool) {
-	animationsOn.Store(on)
-	anim.SetReducedMotion(!on)
-}
-
-// AnimationsEnabled reports whether widget transitions are enabled.
-func AnimationsEnabled() bool {
-	return animationsOn.Load()
+// AnimationsEnabled reports whether this context allows motion.
+func (ctx *Context) AnimationsEnabled() bool {
+	return ctx.Playback == nil || !ctx.Playback.ReducedMotion()
 }
 
 type virtualHost interface{ UIClock() time.Duration }
@@ -122,7 +121,7 @@ func (ctx *Context) AnimBegin(widget Widget) {
 	}
 
 	progress := a.progress()
-	if ctx == nil || !motionEnabled() {
+	if ctx == nil || !ctx.motionEnabled() {
 		*progress = animTarget(n)
 
 		return
@@ -173,7 +172,7 @@ func (ctx *Context) animStep() {
 			fac = ClampF(float32(now-ctx.AnimStart[i])/float32(duration), 0, 1)
 		}
 
-		if fac >= 1 || !motionEnabled() {
+		if fac >= 1 || !ctx.motionEnabled() {
 			*progress = target
 		} else {
 			*progress = ctx.AnimFrom[i] + (target-ctx.AnimFrom[i])*fac
@@ -222,19 +221,6 @@ func (n *Base) AnimationPlayer() *anim.Player {
 	}
 
 	return n.detached
-}
-
-func (ctx *Context) mountMotions(n *Base) {
-	n.visuals = nil
-	if n.detached != nil && ctx.Playback != nil {
-		ctx.Playback.Adopt(n.detached)
-
-		n.detached = nil
-	}
-
-	for _, child := range n.Kids {
-		ctx.mountMotions(child)
-	}
 }
 
 func (ctx *Context) stopTreeMotions(n *Base) {

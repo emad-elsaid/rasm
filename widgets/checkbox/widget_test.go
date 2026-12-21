@@ -12,11 +12,9 @@ import (
 
 func TestNew(t *testing.T) {
 	t.Run("CheckboxToggleAndValueText", func(t *testing.T) {
-		rasm.SetAnimations(false)
-		defer rasm.SetAnimations(true)
-
 		cb := New("Option", false, Opt{})
 		ctx := rasm.NewContext(cb)
+		ctx.SetAnimations(false)
 
 		defer ctx.Free()
 

@@ -143,18 +143,19 @@ a 160 ms ease-in-out transition. Set a duration to zero to snap that role.
 `theme.DefaultMotion()` returns a fresh set of these defaults.
 
 Paint transitions start on the first draw after a change and request frames
-only while visible and in progress. `anim.SetReducedMotion(true)` and the
+only while visible and in progress. `ctx.Playback.SetReducedMotion(true)` and the
 `noanim` build tag snap built-in transitions to their targets.
 See [plugin paint helpers](plugins.md#shared-options-and-motion).
 
 ```go
-rasm.SetAnimations(false)
-rasm.SetAnimations(true)
+ctx.SetAnimations(false)
+ctx.SetAnimations(true)
 ```
 
-`rasm.SetAnimations(false)` disables built-in node animations and enables
-reduced motion for tweens. To sample a tween at a specific time, drive its
-clock explicitly.
+`ctx.SetAnimations(false)` disables built-in node animations and enables
+reduced motion for tweens in that context. A shared `rasm.TimedImage` has one
+playback position. Use separate players for independent video playback.
+To sample a tween at a specific time, drive its clock explicitly.
 
 Node animations use a context-local clock, defaulting to Rasm time. Override it
 with `ctx.SetAnimationClock(func() time.Duration { return elapsed })`.
@@ -171,13 +172,16 @@ its old tweens. Create grouped animations with `ctx.Playback.Timeline(vars)`
 after mounting the widgets. `Add` returns -1 for a child on another player.
 
 For manual timing, set `ctx.Playback.SetHostClock(true)` and call
-`ctx.Playback.Tick(elapsed)` on the UI goroutine. The package functions
-`anim.Tick`, `anim.Timeline` and `anim.SetClock` operate on the standalone
-player for targets without `AnimationPlayer()`. Drive that player on one
-goroutine. Rendering a window advances only its own player.
+`ctx.Playback.Tick(elapsed)` on the UI goroutine. For standalone targets,
+create `player := anim.NewPlayer()` and use `player.Tween`, `player.Timeline`
+and `player.Tick` on one goroutine. Rendering a window advances only its own player.
+
+Use `var props anim.Properties` to assign custom property IDs with `props.Prop(name)`.
+Use the same registry for targets that exchange IDs. `props.PropName(id)` returns
+the registered name. Resetting playback preserves these names.
 
 For lower-level control, import `github.com/emad-elsaid/rasm/anim`.
-Nodes implement `anim.Target`, so a tween takes the node directly. This
+Nodes implement `anim.PlaybackTarget`, so a tween takes the node directly. This
 example animates a slider from zero to one. Add `node` to your app's tree:
 
 ```go

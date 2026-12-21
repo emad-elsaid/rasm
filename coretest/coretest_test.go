@@ -176,9 +176,6 @@ func TestBind(t *testing.T) {
 	})
 
 	t.Run("TabsPanelAndSidebar", func(t *testing.T) {
-		rasm.SetAnimations(false)
-		t.Cleanup(func() { rasm.SetAnimations(true) })
-
 		pageA, pageB := column.New(column.Opt{}), column.New(column.Opt{})
 		pageA.Add(label.New("A", label.Opt{}))
 		pageB.Add(label.New("B", label.Opt{}))
@@ -195,6 +192,7 @@ func TestBind(t *testing.T) {
 
 		root := column.New(column.Opt{}, tabs)
 		ctx := coretest.Bind(root)
+		ctx.SetAnimations(false)
 		ctx.Configure(400, 300)
 
 		x := tabs.X + int(rasm.NewRenderer().TextWidth("One", false)) + 2*rasm.Unit() + 2 + 3
@@ -228,6 +226,7 @@ func TestBind(t *testing.T) {
 
 			root2 := column.New(column.Opt{}, p)
 			ctx2 := coretest.Bind(root2)
+			ctx2.SetAnimations(false)
 			ctx2.Configure(400, 300)
 			ctx2.Press(p.X+5, p.Y+5, 0)
 			ctx2.Release(p.X+5, p.Y+5, 0)
@@ -242,6 +241,7 @@ func TestBind(t *testing.T) {
 			p2 := panel.New("Two", panel.Opt{}, label.New("b", label.Opt{}))
 			orderRoot := column.New(column.Opt{}, p1, p2)
 			ctxOrder := coretest.Bind(orderRoot)
+			ctxOrder.SetAnimations(false)
 			ctxOrder.Configure(300, 300)
 
 			gx := p1.X + p1.W - 3
@@ -269,6 +269,7 @@ func TestBind(t *testing.T) {
 			other := panel.New("Other", panel.Opt{Category: "Two"}, label.New("other", label.Opt{}))
 			pinSide := sidebar.New(sidebar.Opt{}, pinPanel, other)
 			ctxPin := coretest.Bind(pinSide)
+			ctxPin.SetAnimations(false)
 			ctxPin.Configure(240, 300)
 			ctxPin.Press(pinPanel.X+5, pinPanel.Y+5, rasm.Shift)
 			ctxPin.Release(pinPanel.X+5, pinPanel.Y+5, rasm.Shift)
@@ -297,6 +298,7 @@ func TestBind(t *testing.T) {
 			sb.SetCurrent(1) // restore for the tab click below
 
 			ctxSide := coretest.Bind(sb)
+			ctxSide.SetAnimations(false)
 			ctxSide.Configure(240, 300)
 			ctxSide.Press(sb.X+sb.W-10, sb.Y+10, 0)
 			ctxSide.Release(sb.X+sb.W-10, sb.Y+10, 0)

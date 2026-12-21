@@ -103,10 +103,8 @@ func TestContext_AnimBegin(t *testing.T) {
 	n := newPropFixture()
 	root.Add(n)
 
-	defer SetAnimations(true)
-
 	// animations off: the target applies at once
-	SetAnimations(false)
+	ctx.SetAnimations(false)
 
 	n.Collapsed = true
 	ctx.AnimBegin(n)
@@ -114,7 +112,7 @@ func TestContext_AnimBegin(t *testing.T) {
 	require.False(t, ctx.Animating())
 
 	// an open animation from 0 to the target after its time
-	SetAnimations(true)
+	ctx.SetAnimations(true)
 
 	n.Collapsed = false
 	n.Anim = 0

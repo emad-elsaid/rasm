@@ -357,7 +357,10 @@ func TestContext_Emit(t *testing.T) {
 func TestContext_Free(t *testing.T) {
 	t.Run("ContextFreeForgetsImageWaiters", func(t *testing.T) {
 		ctx := NewContext(newTestStack())
-		src := imageSourceGet("nowhere.png")
+		cache := NewImageCache()
+		ctx.SetImageCache(cache)
+
+		src := cache.source("nowhere.png")
 		require.NotNil(t, src)
 		imageNoteWaiter(ctx, "nowhere.png", R(0, 0, 4, 4))
 		require.NotEmpty(t, src.waiters)
@@ -367,7 +370,8 @@ func TestContext_Free(t *testing.T) {
 		ctx.Free()
 
 		require.Empty(t, src.waiters)
-		require.NotContains(t, imageCache.timed, player)
+		require.NotContains(t, cache.timed, player)
+		require.Same(t, src, cache.source("nowhere.png"))
 	})
 
 	t.Run("ContextFreeReleasesKeysAndPopups", func(t *testing.T) {

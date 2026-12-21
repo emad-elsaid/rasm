@@ -46,34 +46,35 @@ type ImageCache struct {
 	notifyArg any
 }
 
-// shared: package functions and contexts without an explicit cache use the same images.
-var imageCache = NewImageCache()
-
 // NewImageCache returns an isolated cache with a 256 MiB budget.
 func NewImageCache() *ImageCache {
 	return &ImageCache{}
 }
 
-// ImageCache returns the context's cache or the shared default for nil or unconfigured contexts.
+// ImageCache returns the context's cache, or a temporary cache for a detached widget.
 func (ctx *Context) ImageCache() *ImageCache {
-	if ctx != nil && ctx.images != nil {
+	if ctx == nil {
+		return NewImageCache()
+	}
+
+	if ctx.images != nil {
 		return ctx.images
 	}
 
-	return imageCache
-}
-
-// SetImageCache detaches old subscriptions and selects a new cache, or the shared default for nil.
-func (ctx *Context) SetImageCache(cache *ImageCache) {
-	if cache == imageCache {
-		cache = nil
+	if ctx.privateImages == nil {
+		ctx.privateImages = NewImageCache()
 	}
 
-	if ctx.images == cache {
+	return ctx.privateImages
+}
+
+// SetImageCache shares a caller-owned NewImageCache result or restores private caching for nil.
+func (ctx *Context) SetImageCache(cache *ImageCache) {
+	if ctx.images == cache || (cache != nil && ctx.privateImages == cache) {
 		return
 	}
 
-	imageForgetContext(ctx)
+	ctx.releaseImages()
 
 	ctx.images = cache
 	ctx.LayoutDirty = true
@@ -84,75 +85,9 @@ func (ctx *Context) SetImageCache(cache *ImageCache) {
 	}
 }
 
-// SetImageBudget sets the cache budget in bytes, treating negative values as zero.
-func SetImageBudget(bytes int64) {
-	imageCache.SetBudget(bytes)
-}
-
-// SetImageNotify registers a callback that may call ImagePoll when results are ready.
-func SetImageNotify(fn func(any), data any) {
-	imageCache.SetNotify(fn, data)
-}
-
-// ImageStats returns a snapshot of shared image cache usage and activity.
-func ImageStats() ImageCacheStats {
-	return imageCache.Stats()
-}
-
 // ImageProbeFile reads image metadata from a file without decoding its pixels.
 func ImageProbeFile(path string) (imbuf.ImageInfo, bool) {
 	return imbuf.ProbeFile(path)
-}
-
-// ImageInfo returns cached header information, probing the source on first use.
-func ImageInfo(src string) (imbuf.ImageInfo, bool) {
-	return imageCache.Info(src)
-}
-
-// ImagePoll applies completed requests to the cache and returns the number processed.
-func ImagePoll() int {
-	return imageCache.Poll()
-}
-
-// ImageFrameBegin advances the cache generation for a new frame.
-func ImageFrameBegin() {
-	imageCache.FrameBegin()
-}
-
-// ImageCacheWhole computes a whole-image target, deferring sizing if the header is unknown.
-func ImageCacheWhole(src string, want imbuf.ImageFit) (imbuf.ImageFit, bool) {
-	return imageCache.Whole(src, want)
-}
-
-// ImageCacheGet returns a cached image or starts a synchronous decode and returns nil until ImagePoll.
-func ImageCacheGet(src string, target imbuf.ImageFit) *imbuf.ImBuf {
-	return imageCache.Get(src, target)
-}
-
-// ImageCacheScaled requests a whole-image fit and may return nil, true while the result is pending.
-func ImageCacheScaled(src string, want imbuf.ImageFit) (*imbuf.ImBuf, bool) {
-	return imageCache.Scaled(src, want)
-}
-
-// ImageCachePrefetch requests a decode for target, preferring a reusable whole image.
-func ImageCachePrefetch(src string, target imbuf.ImageFit) {
-	imageCache.Prefetch(src, target)
-}
-
-// ClearImageCache drops entries without pending requests.
-func ClearImageCache() {
-	imageCache.Clear()
-}
-
-// ImageExit discards pending requests and resets the image cache.
-func ImageExit() {
-	imageCache.Exit()
-}
-
-// ImagePrefetch requests a centered image for a box of w by h pixels.
-func ImagePrefetch(src string, w, h, fit int) {
-	t := imbuf.ImageFit{Fit: fit, BoxW: w, BoxH: h, PosX: 0.5, PosY: 0.5}
-	ImageCachePrefetch(src, t)
 }
 
 // SetBudget sets the eviction threshold in bytes, treating negative values as zero.
@@ -312,10 +247,6 @@ func (c *ImageCache) run(req *imagecache.Request, data []byte) {
 	}
 }
 
-func imageSourceGet(src string) *imageSource {
-	return imageCache.source(src)
-}
-
 func (c *ImageCache) source(src string) *imageSource {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -463,7 +394,7 @@ func (c *ImageCache) sourceAnim(s *imageSource, data []byte) *imbuf.Anim {
 	return a
 }
 
-// animFrame reads the current animation frame under the lock shared with ImageTick.
+// animFrame reads the current animation frame under the lock shared with Tick.
 func (c *ImageCache) animFrame(src string, data []byte) *imbuf.ImBuf {
 	s := c.source(src)
 	if s == nil || c.sourceAnim(s, data) == nil {
@@ -484,13 +415,22 @@ func animDelay(delay time.Duration) time.Duration {
 	return delay
 }
 
-// imageForgetContext removes waiters so a freed context cannot receive redraw requests.
-func imageForgetContext(ctx *Context) {
-	c := ctx.ImageCache()
-	c.mu.Lock()
-	defer c.mu.Unlock()
+func (ctx *Context) releaseImages() {
+	if ctx.privateImages != nil {
+		ctx.privateImages.Exit()
 
-	c.dropViews(ctx, Rect{}, true)
+		ctx.privateImages = nil
+
+		return
+	}
+
+	if c := ctx.images; c != nil {
+		c.mu.Lock()
+		c.dropViews(ctx, Rect{}, true)
+		c.mu.Unlock()
+
+		ctx.images = nil
+	}
 }
 
 // TimedImage shares a changing frame and its redraw subscriptions across widgets on one UI goroutine.
@@ -511,9 +451,9 @@ func (v *TimedImage) SetFallbackFS(fsys fs.FS, path string) {
 	v.Invalidate()
 }
 
-// Size returns the current frame or fallback dimensions using the shared cache.
+// Size returns the current frame or fallback dimensions.
 func (v *TimedImage) Size() (int, int, bool) {
-	return v.frameSize(imageCache)
+	return v.frameSize(nil)
 }
 
 func imageNoteTimed(ctx *Context, v *TimedImage, rect Rect) {
@@ -590,7 +530,7 @@ func (v *TimedImage) Invalidate() {
 
 func imageVisibleIn(views []imageDamage, ctx *Context) bool {
 	if ctx == nil {
-		return len(views) > 0
+		return slices.ContainsFunc(views, func(view imageDamage) bool { return view.ctx.AnimationsEnabled() })
 	}
 
 	return slices.ContainsFunc(views, func(view imageDamage) bool { return view.ctx == ctx })
@@ -599,7 +539,7 @@ func imageVisibleIn(views []imageDamage, ctx *Context) bool {
 func imageNextDue(ctx *Context) time.Duration {
 	c := ctx.ImageCache()
 
-	if !AnimationsEnabled() {
+	if !ctx.AnimationsEnabled() {
 		return 0
 	}
 
@@ -665,11 +605,6 @@ func queueImageViews(views []imageDamage) {
 	}
 }
 
-// ImageTick advances visible animations, damages their rectangles and reports whether any frame changed.
-func ImageTick() bool {
-	return imageCache.Tick()
-}
-
 func tickImages(ctx *Context) bool {
 	return ctx.ImageCache().tickVisible(ctx)
 }
@@ -679,7 +614,7 @@ func (v *TimedImage) due(now time.Duration) bool {
 }
 
 func (c *ImageCache) tickVisible(ctx *Context) bool {
-	if !AnimationsEnabled() { // reduced motion: animations hold their frame
+	if ctx != nil && !ctx.AnimationsEnabled() { // reduced motion: animations hold their frame
 		return false
 	}
 
@@ -721,7 +656,11 @@ func (c *ImageCache) tickVisible(ctx *Context) bool {
 		c.mu.Unlock()
 	}
 
-	queueImageViews(damage)
+	for _, view := range damage {
+		if view.ctx.AnimationsEnabled() {
+			view.ctx.queueImageDamage(view.rect)
+		}
+	}
 
 	return changed
 }
@@ -760,12 +699,13 @@ func (c *ImageCache) visibleFramesDue(ctx *Context, now time.Duration) ([]*Timed
 	return timed, due
 }
 
-func (v *TimedImage) frameSize(c *ImageCache) (int, int, bool) {
+func (v *TimedImage) frameSize(ctx *Context) (int, int, bool) {
 	if v.Frame != nil {
 		return v.Frame.X, v.Frame.Y, true
 	}
 
 	if v.fallback.path != "" {
+		c := ctx.ImageCache()
 		if info, ok := c.probe(v.fallback.resolve(c)); ok {
 			return info.Width, info.Height, true
 		}
@@ -1033,7 +973,6 @@ func (n *ImageData) ImageSize() (w, h int, ok bool) {
 		return 0, 0, false
 	}
 
-	c := n.owner.Ctx().ImageCache()
 	r := n.ref
 
 	switch r.kind {
@@ -1046,13 +985,12 @@ func (n *ImageData) ImageSize() (w, h int, ok bool) {
 			return r.borrowed.X, r.borrowed.Y, true
 		}
 	case imageRefSource:
+		c := n.owner.Ctx().ImageCache()
 		if info, ok := c.probe(r.source.resolve(c)); ok {
 			return info.Width, info.Height, true
 		}
 	case imageRefTimed:
-		if w, h, ok := r.timed.frameSize(c); ok {
-			return w, h, true
-		}
+		return r.timed.frameSize(n.owner.Ctx())
 	}
 
 	return 0, 0, false
@@ -1100,7 +1038,7 @@ func (r *imageRef) drawFrame(
 	c := ctx.ImageCache()
 	source, data := file.resolve(c)
 
-	if r.kind == imageRefSource && animate {
+	if r.kind == imageRefSource && animate && (ctx == nil || ctx.AnimationsEnabled()) {
 		if frame := c.animFrame(source, data); frame != nil {
 			return frame, source, false
 		}

@@ -55,7 +55,7 @@ func TestOpenMenu(t *testing.T) {
 		var now time.Duration
 
 		ctx.SetAnimationClock(func() time.Duration { return now })
-		OpenMenu(ctx, root, []rasm.MenuItem{{Text: "One", Enabled: 1}}, "", "", 40, 40)
+		OpenMenu(ctx, root, []rasm.MenuItem{{Text: "One", Enabled: 1}}, Opt{}, 40, 40)
 
 		m := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
 		r := gpu.NewRaster(400, 300)
@@ -92,7 +92,7 @@ func TestOpenMenu(t *testing.T) {
 			{Text: "Gamma", Enabled: 1, Fn: func(any) { picked = append(picked, "Gamma") }},
 			{Text: "Delta", Enabled: 1, Fn: func(any) { picked = append(picked, "Delta") }},
 		}
-		OpenMenu(ctx, root, items, "", "", 20, 20)
+		OpenMenu(ctx, root, items, Opt{}, 20, 20)
 
 		menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
 		ctx.Layout()
@@ -115,7 +115,7 @@ func TestOpenMenu(t *testing.T) {
 		require.Zero(t, ctx.PopupCount())
 
 		// Escape closes the menu (the input handler's popup walk).
-		OpenMenu(ctx, root, items, "", "", 20, 20)
+		OpenMenu(ctx, root, items, Opt{}, 20, 20)
 
 		menu = rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
 		ctx.Layout()
@@ -135,7 +135,7 @@ func TestOpenMenu(t *testing.T) {
 			{Text: "Alpha", Enabled: 1},
 			{Text: "Beta", Enabled: 1, Fn: func(any) { picked = append(picked, "Beta") }},
 		}
-		OpenMenu(ctx, root, items, "", "", 30, 30)
+		OpenMenu(ctx, root, items, Opt{}, 30, 30)
 
 		menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
 		ctx.Layout()
@@ -163,7 +163,7 @@ func TestOpenMenu(t *testing.T) {
 				gotNode, gotRef = c.N, c.Fn
 			}
 		}
-		OpenMenu(ctx, root, []rasm.MenuItem{{Text: "Call", Enabled: 1, Ref: ref}}, "", "", 20, 20)
+		OpenMenu(ctx, root, []rasm.MenuItem{{Text: "Call", Enabled: 1, Ref: ref}}, Opt{}, 20, 20)
 
 		menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
 		ctx.Layout()
@@ -184,7 +184,7 @@ func TestOpenMenu(t *testing.T) {
 		OpenMenu(ctx, root, []rasm.MenuItem{
 			{Text: "One", Enabled: 1},
 			{Text: "Two", Enabled: 1},
-		}, "", "", 40, 40)
+		}, Opt{}, 40, 40)
 
 		menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
 		ctx.Layout()
@@ -231,7 +231,7 @@ func TestOpenMenu(t *testing.T) {
 			{Text: "On", Enabled: 1, Sub: []rasm.MenuItem{{Text: "Gizmo", Enabled: 1, Fn: pick("Gizmo")}}},
 		}
 		for _, q := range []string{"gear", "gadget"} {
-			OpenMenu(ctx, root, items, "", "", 20, 20)
+			OpenMenu(ctx, root, items, Opt{}, 20, 20)
 
 			menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
 			ctx.Layout()
@@ -247,7 +247,7 @@ func TestOpenMenu(t *testing.T) {
 			ctx.ClosePopups()
 		}
 
-		OpenMenu(ctx, root, items, "", "", 20, 20)
+		OpenMenu(ctx, root, items, Opt{}, 20, 20)
 
 		menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
 		ctx.Layout()
@@ -272,7 +272,7 @@ func TestMenuChildRow(t *testing.T) {
 		Text: "Sub", Enabled: 1,
 		Sub: []rasm.MenuItem{{Text: "Child", Enabled: 1, Fn: func(any) { picked = "child" }}},
 	}}
-	OpenMenu(ctx, root, items, "", "", 20, 20)
+	OpenMenu(ctx, root, items, Opt{}, 20, 20)
 
 	menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
 	ctx.Layout()
@@ -309,7 +309,7 @@ func TestRowCount(t *testing.T) {
 			{Text: "Cylinder", Enabled: 1, Fn: func(any) { picked = "Cylinder" }},
 		}},
 	}
-	OpenMenu(ctx, root, items, "", "", 20, 20)
+	OpenMenu(ctx, root, items, Opt{}, 20, 20)
 
 	menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
 	ctx.Layout()
@@ -323,7 +323,7 @@ func TestRowCount(t *testing.T) {
 	ctx.Key("", "Return", 0)
 	require.Equal(t, "Sphere", picked)
 	// submenu leaves are searchable by their full path
-	OpenMenu(ctx, root, items, "", "", 20, 20)
+	OpenMenu(ctx, root, items, Opt{}, 20, 20)
 
 	menu = rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
 	ctx.Layout()
@@ -338,7 +338,7 @@ func TestRowCount(t *testing.T) {
 	require.Equal(t, "Cylinder", picked)
 
 	// Escape clears the query before closing
-	OpenMenu(ctx, root, items, "", "", 20, 20)
+	OpenMenu(ctx, root, items, Opt{}, 20, 20)
 
 	menu = rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
 	ctx.Layout()
@@ -369,7 +369,7 @@ func TestMenu_Wheel(t *testing.T) {
 	picked := false
 
 	items[39] = rasm.MenuItem{Text: "Last", Enabled: 1, Fn: func(any) { picked = true }}
-	OpenMenu(ctx, root, items, "Title", "", 395, 295)
+	OpenMenu(ctx, root, items, Opt{Title: "Title"}, 395, 295)
 
 	m := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
 	ctx.Layout()
@@ -408,8 +408,7 @@ func TestMenu_Placement(t *testing.T) {
 			ctx,
 			root,
 			[]rasm.MenuItem{{Text: parent, Enabled: 1, Sub: []rasm.MenuItem{leaf}}},
-			"",
-			"",
+			Opt{},
 			10,
 			10,
 		)
@@ -431,7 +430,7 @@ func TestMenu_Placement(t *testing.T) {
 		items = append(items, rasm.MenuItem{Text: "Item", Enabled: 1})
 	}
 
-	OpenMenu(ctx, root, items, "", "", 395, 295)
+	OpenMenu(ctx, root, items, Opt{}, 395, 295)
 
 	menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
 	ctx.Layout()
@@ -451,7 +450,7 @@ func TestMenu_Placement(t *testing.T) {
 	owner.Weight = 0
 	root.Add(owner)
 	ctx.Layout()
-	OpenMenu(ctx, owner, items, "", "", 0, 0)
+	OpenMenu(ctx, owner, items, Opt{}, 0, 0)
 
 	menu2 := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
 	ctx.Layout()
@@ -496,7 +495,7 @@ func TestMenuFilterWalk(t *testing.T) {
 func TestMenuSearchKey(t *testing.T) {
 	ctx, root := menutest.MenuRig(t)
 	label := strings.Repeat("a", 126) + "é"
-	OpenMenu(ctx, root, []rasm.MenuItem{{Text: label, Enabled: 1}}, "", "", 20, 20)
+	OpenMenu(ctx, root, []rasm.MenuItem{{Text: label, Enabled: 1}}, Opt{}, 20, 20)
 
 	m := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
 	ctx.Layout()
@@ -518,7 +517,7 @@ func TestMenuItems(t *testing.T) {
 		{Text: "Beta", Checked: 1, Enabled: 1},
 		{Text: "Gamma", Enabled: 0},
 	}
-	OpenMenu(ctx, root, items, "", "", 20, 20)
+	OpenMenu(ctx, root, items, Opt{}, 20, 20)
 
 	menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
 	w, h := rasm.Natural(menu, testRD)

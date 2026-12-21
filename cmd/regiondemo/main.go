@@ -218,10 +218,9 @@ func main() {
 }
 
 func run(timeout time.Duration, dump string) int {
-	rasm.SetAnimations(false)
-
 	s := buildScene()
 	ctx := rasm.NewContext(s.root)
+	ctx.SetAnimations(false)
 
 	if !host.Supported() {
 		log.Print("no X11 display (set DISPLAY)")

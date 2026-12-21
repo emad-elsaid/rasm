@@ -37,11 +37,11 @@ func (o *managedTarget) ReleaseAnimation() {
 	o.events = append(o.events, "release")
 }
 
-func TestTween(t *testing.T) {
+func TestPlayer_Tween(t *testing.T) {
 	t.Run("LargeTrack", func(t *testing.T) {
-		resetAnimEngine()
+		player := testPlayer()
 
-		defer Exit()
+		defer player.Reset()
 
 		o := &testTarget{}
 		keys := make([]float32, 65537)
@@ -49,7 +49,7 @@ func TestTween(t *testing.T) {
 		keys[len(keys)-1] = 9
 
 		tr := Track{Prop: PropX, N: 1, NKeys: len(keys), Values: keys}
-		m := Tween(o, []Track{tr}, nil)
+		m := player.Tween(o, []Track{tr}, nil)
 		require.NotNil(t, m)
 
 		defer m.Release()
@@ -58,20 +58,20 @@ func TestTween(t *testing.T) {
 		require.Equal(t, float32(9), o.V[0])
 
 		tr.NKeys, tr.N, tr.From = math.MaxInt/2+1, 2, true
-		require.Nil(t, Tween(o, []Track{tr}, nil))
+		require.Nil(t, player.Tween(o, []Track{tr}, nil))
 	})
 
 	t.Run("MinimumDelay", func(t *testing.T) {
-		resetAnimEngine()
+		player := testPlayer()
 
-		defer Exit()
+		defer player.Reset()
 
 		v := linearVars(MaxMotionTime)
 
 		v.Delay = math.MinInt64
 		v.Immediate = true
 
-		m := Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v)
+		m := player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v)
 
 		defer m.Release()
 
@@ -79,28 +79,28 @@ func TestTween(t *testing.T) {
 	})
 
 	t.Run("TimelineOwnsReleasedTween", func(t *testing.T) {
-		resetAnimEngine()
-		t.Cleanup(resetAnimEngine)
+		player := testPlayer()
+		t.Cleanup(player.Reset)
 
 		o := &managedTarget{}
 		v := linearVars(time.Second)
 
 		v.Cleanup = func() { o.events = append(o.events, "cleanup") }
-		Tween(o, []Track{scalarTrack(PropX, 10)}, &v).Release()
+		player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v).Release()
 
-		Tick(0)
-		Tick(500 * time.Millisecond)
+		player.Tick(0)
+		player.Tick(500 * time.Millisecond)
 		require.Equal(t, []string{"retain"}, o.events)
 		require.Equal(t, float32(5), o.V[0])
 
-		Tick(time.Second)
-		KillTarget(o, -1)
+		player.Tick(time.Second)
+		player.KillTarget(o, -1)
 		require.Equal(t, float32(10), o.V[0])
 		require.Equal(t, []string{"retain", "release", "cleanup"}, o.events)
 	})
 
 	t.Run("MotionInvalidTrack", func(t *testing.T) {
-		resetAnimEngine()
+		player := testPlayer()
 
 		o := &testTarget{}
 		v := linearVars(time.Second)
@@ -108,55 +108,55 @@ func TestTween(t *testing.T) {
 
 		v.Cleanup = func() { freed = true }
 
-		m := Tween(o, []Track{{Prop: PropX, N: 5, NKeys: 1, Values: []float32{1, 2, 3, 4, 5}}}, &v)
+		m := player.Tween(o, []Track{{Prop: PropX, N: 5, NKeys: 1, Values: []float32{1, 2, 3, 4, 5}}}, &v)
 		require.Nil(t, m)
 		require.True(t, freed)
 
 		v = linearVars(time.Second)
-		m = Tween(o, []Track{{Prop: PropX, N: 1, NKeys: 1, Values: []float32{float32(math.NaN())}}}, &v)
+		m = player.Tween(o, []Track{{Prop: PropX, N: 1, NKeys: 1, Values: []float32{float32(math.NaN())}}}, &v)
 		require.Nil(t, m)
 	})
 
 	t.Run("TrackCurrentRelativeAndFrom", func(t *testing.T) {
 		// Start at the current value.
-		resetAnimEngine()
+		player := testPlayer()
 
 		o := &testTarget{V: [4]float32{5}}
 		v := linearVars(time.Second)
 		tr := Track{Prop: PropX, N: 1, NKeys: 1, Values: []float32{10}}
-		m := Tween(o, []Track{tr}, &v)
+		m := player.Tween(o, []Track{tr}, &v)
 		require.NotNil(t, m)
-		Tick(0)
-		Tick(500 * time.Millisecond)
+		player.Tick(0)
+		player.Tick(500 * time.Millisecond)
 		require.InDelta(t, 7.5, o.V[0], 1e-6)
 
 		// relative +=5
-		resetAnimEngine()
+		player = testPlayer()
 
 		o = &testTarget{V: [4]float32{5}}
 		v = linearVars(time.Second)
 		tr = Track{Prop: PropX, N: 1, NKeys: 1, Values: []float32{5}, Rel: []int8{1}}
-		m = Tween(o, []Track{tr}, &v)
+		m = player.Tween(o, []Track{tr}, &v)
 		require.NotNil(t, m)
-		Tick(0)
-		Tick(500 * time.Millisecond)
+		player.Tick(0)
+		player.Tick(500 * time.Millisecond)
 		require.InDelta(t, 7.5, o.V[0], 1e-6)
 
 		// Start at the given value and end at the current one.
-		resetAnimEngine()
+		player = testPlayer()
 
 		o = &testTarget{V: [4]float32{10}}
 		v = linearVars(time.Second)
 		tr = Track{Prop: PropX, N: 1, NKeys: 1, Values: []float32{0}, From: true}
-		m = Tween(o, []Track{tr}, &v)
+		m = player.Tween(o, []Track{tr}, &v)
 		require.NotNil(t, m)
-		Tick(0)
-		Tick(500 * time.Millisecond)
+		player.Tick(0)
+		player.Tick(500 * time.Millisecond)
 		require.InDelta(t, 5, o.V[0], 1e-6)
 	})
 
 	t.Run("TrackColor", func(t *testing.T) {
-		resetAnimEngine()
+		player := testPlayer()
 
 		o := &testTarget{}
 		v := linearVars(time.Second)
@@ -164,10 +164,10 @@ func TestTween(t *testing.T) {
 			Prop: PropColor, N: 4, NKeys: 2,
 			Values: []float32{1, 0, 0, 1, 0, 0, 1, 1},
 		}
-		m := Tween(o, []Track{tr}, &v)
+		m := player.Tween(o, []Track{tr}, &v)
 		require.NotNil(t, m)
-		Tick(0)
-		Tick(500 * time.Millisecond)
+		player.Tick(0)
+		player.Tick(500 * time.Millisecond)
 
 		require.InDelta(t, 0.5, o.V[0], 1e-6)
 		require.InDelta(t, 0, o.V[1], 1e-6)
@@ -176,7 +176,7 @@ func TestTween(t *testing.T) {
 	})
 
 	t.Run("MotionOverwrite", func(t *testing.T) {
-		resetAnimEngine()
+		player := testPlayer()
 
 		o := &testTarget{}
 		interrupted := false
@@ -190,31 +190,28 @@ func TestTween(t *testing.T) {
 			}
 		}
 
-		m1 := Tween(o, []Track{scalarTrack(PropX, 10)}, &v1)
+		m1 := player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v1)
 		require.NotNil(t, m1)
 
 		v2 := linearVars(time.Second)
 
 		v2.Overwrite = OverwriteAuto
 
-		m2 := Tween(o, []Track{scalarTrack(PropX, 20)}, &v2)
+		m2 := player.Tween(o, []Track{scalarTrack(PropX, 20)}, &v2)
 		require.NotNil(t, m2)
 
-		Tick(0)
-		Tick(500 * time.Millisecond)
+		player.Tick(0)
+		player.Tick(500 * time.Millisecond)
 		require.True(t, interrupted, "the new motion interrupts the old one")
 		require.InDelta(t, 10, o.V[0], 1e-6, "the newer motion drives the property")
 	})
 }
 
-func resetAnimEngine() {
-	Exit()
-	SetTimeScale(1)
-	SetLagSmoothing(0, 0) // off: tests tick explicitly
-	SetReducedMotion(false)
-	SetHostClock(false)
-	SetClock(nil)
-	SetWake(nil)
+func testPlayer() *Player {
+	p := NewPlayer()
+	p.SetLagSmoothing(0, 0)
+
+	return p
 }
 
 func linearVars(duration time.Duration) MotionVars {
@@ -253,15 +250,15 @@ func TestMotionVars_Normalize(t *testing.T) {
 
 func TestMotion_TotalDuration(t *testing.T) {
 	t.Run("LongEndlessYoyo", func(t *testing.T) {
-		resetAnimEngine()
+		player := testPlayer()
 
-		defer Exit()
+		defer player.Reset()
 
 		v := linearVars(2 * time.Nanosecond)
 
 		v.Repeat, v.Yoyo = -1, true
 
-		m := Tween(&testTarget{}, []Track{scalarTrack(PropX, 10)}, &v)
+		m := player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 10)}, &v)
 
 		defer m.Release()
 
@@ -274,15 +271,15 @@ func TestMotion_TotalDuration(t *testing.T) {
 	})
 
 	t.Run("LargeFiniteRepeat", func(t *testing.T) {
-		resetAnimEngine()
+		player := testPlayer()
 
-		defer Exit()
+		defer player.Reset()
 
 		v := linearVars(time.Nanosecond)
 
 		v.Repeat = math.MaxInt - 2
 
-		m := Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v)
+		m := player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v)
 
 		defer m.Release()
 
@@ -290,7 +287,7 @@ func TestMotion_TotalDuration(t *testing.T) {
 	})
 
 	t.Run("EndlessAtClockLimit", func(t *testing.T) {
-		resetAnimEngine()
+		player := testPlayer()
 
 		v := linearVars(time.Second)
 
@@ -299,29 +296,29 @@ func TestMotion_TotalDuration(t *testing.T) {
 		v.Events = EvMotionComplete
 		v.On = func(*Motion, int) { t.Error("endless motion completed") }
 
-		m := Tween(&testTarget{}, []Track{scalarTrack(PropX, 10)}, &v)
+		m := player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 10)}, &v)
 
-		Tick(0)
+		player.Tick(0)
 
-		require.True(t, Tick(time.Second))
+		require.True(t, player.Tick(time.Second))
 		require.True(t, m.Active())
 	})
 
 	t.Run("RepeatOverflow", func(t *testing.T) {
-		resetAnimEngine()
+		player := testPlayer()
 
 		v := linearVars(3 * time.Hour)
 
 		v.Repeat = MaxMotionRepeat
 
-		m := Tween(&testTarget{}, []Track{scalarTrack(PropX, 10)}, &v)
+		m := player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 10)}, &v)
 		require.Equal(t, time.Duration(math.MaxInt64), m.TotalDuration())
 		m.SetTotalProgress(1)
 		require.Equal(t, m.TotalDuration(), m.TotalTime())
 		require.Equal(t, 1.0, m.Progress())
 	})
 
-	resetAnimEngine()
+	player := testPlayer()
 
 	o := &testTarget{}
 	v := linearVars(500 * time.Millisecond)
@@ -329,7 +326,7 @@ func TestMotion_TotalDuration(t *testing.T) {
 	v.Repeat = 1
 	v.RepeatDelay = 250 * time.Millisecond
 
-	m := Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+	m := player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
 	require.NotNil(t, m)
 	require.Equal(t, 1250*time.Millisecond, m.TotalDuration())
 
@@ -348,44 +345,44 @@ func TestMotion_TotalDuration(t *testing.T) {
 		{1250 * time.Millisecond, 10},
 	}
 	for _, s := range steps {
-		Tick(s.now)
+		player.Tick(s.now)
 		require.InDelta(t, s.want, o.V[0], 1e-6, "t=%v", s.now)
 	}
 
 	// yoyo: every other iteration runs backwards
-	resetAnimEngine()
+	player = testPlayer()
 
 	o = &testTarget{}
 	v = linearVars(500 * time.Millisecond)
 	v.Repeat = 1
 	v.Yoyo = true
-	m = Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+	m = player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
 	require.NotNil(t, m)
 
-	Tick(0)
-	Tick(750 * time.Millisecond)
+	player.Tick(0)
+	player.Tick(750 * time.Millisecond)
 	require.InDelta(t, 5, o.V[0], 1e-6)
 
-	Tick(875 * time.Millisecond)
+	player.Tick(875 * time.Millisecond)
 	require.InDelta(t, 2.5, o.V[0], 1e-6)
-	Tick(time.Second)
+	player.Tick(time.Second)
 	require.InDelta(t, 0, o.V[0], 1e-6)
 }
 
 func TestTrack_Segment(t *testing.T) {
-	resetAnimEngine()
+	player := testPlayer()
 
 	o := &testTarget{}
 	v := linearVars(time.Second)
 	tr := Track{Prop: PropX, N: 1, NKeys: 3, Values: []float32{0, 10, 0}, Times: []float32{0, 0.25, 1}}
-	m := Tween(o, []Track{tr}, &v)
+	m := player.Tween(o, []Track{tr}, &v)
 	require.NotNil(t, m)
-	Tick(0)
-	Tick(500 * time.Millisecond)
+	player.Tick(0)
+	player.Tick(500 * time.Millisecond)
 	require.InDelta(t, 20.0/3.0, o.V[0], 1e-5)
 
 	// per-segment eases
-	resetAnimEngine()
+	player = testPlayer()
 
 	o = &testTarget{}
 	v = linearVars(time.Second)
@@ -393,24 +390,24 @@ func TestTrack_Segment(t *testing.T) {
 	lin, _ := ParseEase("linear")
 
 	tr = Track{Prop: PropX, N: 1, NKeys: 3, Values: []float32{0, 10, 0}, Eases: []Ease{lin, lin}}
-	m = Tween(o, []Track{tr}, &v)
+	m = player.Tween(o, []Track{tr}, &v)
 	require.NotNil(t, m)
 
-	Tick(0)
-	Tick(500 * time.Millisecond)
+	player.Tick(0)
+	player.Tick(500 * time.Millisecond)
 	require.InDelta(t, 10, o.V[0], 1e-6)
 
-	Tick(750 * time.Millisecond)
+	player.Tick(750 * time.Millisecond)
 	require.InDelta(t, 5, o.V[0], 1e-6)
 }
 
-func TestTimeline(t *testing.T) {
+func TestPlayer_Timeline(t *testing.T) {
 	t.Run("LongPositions", func(t *testing.T) {
-		resetAnimEngine()
+		player := testPlayer()
 
-		defer Exit()
+		defer player.Reset()
 
-		tl := Timeline(nil)
+		tl := player.Timeline(nil)
 
 		defer tl.Release()
 
@@ -423,9 +420,9 @@ func TestTimeline(t *testing.T) {
 	})
 
 	t.Run("ScaledChildCompletes", func(t *testing.T) {
-		resetAnimEngine()
+		player := testPlayer()
 
-		tl := Timeline(nil)
+		tl := player.Timeline(nil)
 		v := linearVars(time.Second)
 
 		v.TimeScale = 3
@@ -434,7 +431,7 @@ func TestTimeline(t *testing.T) {
 
 		v.Events = EvMotionComplete
 		v.On = func(*Motion, int) { completed = true }
-		tl.Add(Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v), "")
+		tl.Add(player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v), "")
 		tl.Seek(tl.Duration())
 
 		require.True(t, completed)
@@ -442,27 +439,27 @@ func TestTimeline(t *testing.T) {
 	})
 
 	t.Run("LongScaledChild", func(t *testing.T) {
-		resetAnimEngine()
+		player := testPlayer()
 
-		tl := Timeline(nil)
+		tl := player.Timeline(nil)
 		v := linearVars((1<<53 + 1) * time.Nanosecond)
 
 		v.TimeScale = 2
 
-		child := Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v)
+		child := player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v)
 		tl.Add(child, "")
 		tl.Seek(tl.Duration())
 		require.Equal(t, v.Duration, child.TotalTime())
 	})
 
 	t.Run("TimelinePlacement", func(t *testing.T) {
-		resetAnimEngine()
+		player := testPlayer()
 
 		tv := DefaultMotionVars()
 
 		tv.Paused = true
 
-		tl := Timeline(&tv)
+		tl := player.Timeline(&tv)
 		require.NotNil(t, tl)
 
 		mk := func(d time.Duration) *Motion {
@@ -470,7 +467,7 @@ func TestTimeline(t *testing.T) {
 
 			v.Paused = true
 
-			return Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v)
+			return player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v)
 		}
 		c1 := mk(time.Second)
 		require.Equal(t, time.Duration(0), tl.Add(c1, ""))
@@ -499,13 +496,13 @@ func TestTimeline(t *testing.T) {
 	})
 
 	t.Run("TimelineLabelsAndCall", func(t *testing.T) {
-		resetAnimEngine()
+		player := testPlayer()
 
 		tv := DefaultMotionVars()
 
 		tv.Paused = true
 
-		tl := Timeline(&tv)
+		tl := player.Timeline(&tv)
 		require.Equal(t, time.Second, tl.Label("mid", "1"))
 		require.Equal(t, time.Second, tl.LabelTime("mid"))
 		require.Equal(t, time.Duration(-1), tl.LabelTime("none"))
@@ -514,12 +511,12 @@ func TestTimeline(t *testing.T) {
 
 		v.Paused = true
 
-		c := Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v)
+		c := player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v)
 		require.Equal(t, time.Second, tl.Add(c, "mid"))
 
 		v = linearVars(500 * time.Millisecond)
 		v.Paused = true
-		c = Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v)
+		c = player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v)
 		require.Equal(t, 1500*time.Millisecond, tl.Add(c, "mid+=0.5"))
 
 		// a fresh label is made at the end when the whole position is valid
@@ -527,30 +524,30 @@ func TestTimeline(t *testing.T) {
 
 		v = linearVars(500 * time.Millisecond)
 		v.Paused = true
-		c = Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v)
+		c = player.Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v)
 		require.Equal(t, before, tl.Add(c, "later"))
 		require.Equal(t, before, tl.LabelTime("later"))
 
 		// timelines tick their children and fire calls when the playhead crosses them
-		resetAnimEngine()
+		player = testPlayer()
 
 		tv = DefaultMotionVars()
-		tl = Timeline(&tv)
+		tl = player.Timeline(&tv)
 		v = linearVars(time.Second)
 		v.Paused = true
-		c = Tween(&testTarget{V: [4]float32{0}}, []Track{scalarTrack(PropX, 10)}, &v)
+		c = player.Tween(&testTarget{V: [4]float32{0}}, []Track{scalarTrack(PropX, 10)}, &v)
 		require.Equal(t, time.Duration(0), tl.Add(c, "0"))
 
 		fired := 0
 
 		tl.Call(func(m *Motion, event int) { fired++ }, nil, "0.5")
 
-		Tick(0)
-		Tick(400 * time.Millisecond)
+		player.Tick(0)
+		player.Tick(400 * time.Millisecond)
 		require.Zero(t, fired)
-		Tick(600 * time.Millisecond)
+		player.Tick(600 * time.Millisecond)
 		require.Equal(t, 1, fired)
-		Tick(700 * time.Millisecond)
+		player.Tick(700 * time.Millisecond)
 		require.Equal(t, 1, fired)
 	})
 }
@@ -633,7 +630,7 @@ func TestStaggerOffsets(t *testing.T) {
 }
 
 func TestMotion_Duration(t *testing.T) {
-	resetAnimEngine()
+	player := testPlayer()
 
 	o := &testTarget{}
 	v := linearVars(0)
@@ -643,18 +640,18 @@ func TestMotion_Duration(t *testing.T) {
 	v.Overwrite = OverwriteNone
 
 	tr := Track{Prop: PropX, N: 1, NKeys: 2, Values: []float32{0, 10}}
-	m := Tween(o, []Track{tr}, &v)
+	m := player.Tween(o, []Track{tr}, &v)
 	require.NotNil(t, m)
 	require.Equal(t, v.Spring.Settle(0, 10), m.Duration())
 
 	at := m.Duration()
 
-	Tick(0)
-	Tick(at / 2)
+	player.Tick(0)
+	player.Tick(at / 2)
 	require.Greater(t, o.V[0], float32(0))
-	Tick(at)
+	player.Tick(at)
 	require.InDelta(t, 10, o.V[0], 0.5)
-	require.False(t, Active())
+	require.False(t, player.Active())
 }
 
 func runWithTimeout(t *testing.T, f func()) {
@@ -674,9 +671,12 @@ func runWithTimeout(t *testing.T, f func()) {
 	}
 }
 
-type reentrantTarget struct{ testTarget }
+type reentrantTarget struct {
+	testTarget
+	player *Player
+}
 
 func (o *reentrantTarget) SetAnimationValue(prop int, value []float32, unit int) {
 	o.testTarget.SetAnimationValue(prop, value, unit)
-	Tick(500 * time.Millisecond)
+	o.player.Tick(500 * time.Millisecond)
 }

@@ -338,9 +338,6 @@ func TestNumber_Drag(t *testing.T) {
 	})
 
 	t.Run("NumberMultiDragCollectsAndEdits", func(t *testing.T) {
-		rasm.SetAnimations(false)
-		defer rasm.SetAnimations(true)
-
 		a := New("", 0, Opt{})
 
 		b := New("", 0, Opt{})
@@ -359,6 +356,7 @@ func TestNumber_Drag(t *testing.T) {
 		root.Add(b)
 
 		ctx := rasm.NewContext(root)
+		ctx.SetAnimations(false)
 
 		ctx.WinW, ctx.WinH = 200, 200
 		root.X, root.Y, root.W, root.H = 0, 0, 200, 200

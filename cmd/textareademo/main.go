@@ -48,9 +48,8 @@ func main() {
 }
 
 func run(timeout time.Duration, dump string) int {
-	rasm.SetAnimations(false)
-
 	ctx, ta1, ta2 := buildTextAreas()
+	ctx.SetAnimations(false)
 
 	if !host.Supported() {
 		log.Print("no X11 display (set DISPLAY)")
