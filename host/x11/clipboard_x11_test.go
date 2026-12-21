@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emad-elsaid/rasm/host/hostutil"
 	"github.com/jezek/xgb/xproto"
 	"github.com/stretchr/testify/require"
 )
@@ -43,13 +42,20 @@ func TestClipReply(t *testing.T) {
 	}
 }
 
-func TestServable(t *testing.T) {
-	defer hostutil.SetClipboardBudget(hostutil.ClipboardBudget())
+func TestWindow_Servable(t *testing.T) {
+	w := &Window{clipText: "hi", ownsClip: true}
+	other := &Window{clipText: "hey", ownsClip: true}
 
-	hostutil.SetClipboardBudget(2)
-	require.True(t, servable("hi", true))
-	require.False(t, servable("hi", false))
-	require.False(t, servable("hey", true))
+	w.SetClipboardBudget(2)
+	require.True(t, w.servable())
+
+	w.ownsClip = false
+	require.False(t, w.servable())
+
+	w.ownsClip = true
+	w.clipText = "hey"
+	require.False(t, w.servable())
+	require.True(t, other.servable())
 }
 
 func TestClipBudget(t *testing.T) {

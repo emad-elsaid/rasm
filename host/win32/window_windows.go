@@ -16,6 +16,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/d3d11"
+	"github.com/emad-elsaid/rasm/host/hostutil"
 	"github.com/emad-elsaid/rasm/host/selection"
 	"github.com/emad-elsaid/rasm/internal/desktop"
 	"golang.org/x/sys/windows"
@@ -58,6 +59,8 @@ var (
 
 // Window owns one HWND, its presentation resources and its pending callbacks.
 type Window struct {
+	hostutil.ClipboardPolicy
+
 	taskbarReady  bool
 	progressState int
 	progressValue float32
@@ -87,11 +90,16 @@ func Available() bool {
 
 // NewWindow pins the caller to its UI thread until Free, initially hiding the window.
 func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
+	return NewWindowWithRenderer(title, ctx, width, height, "")
+}
+
+// NewWindowWithRenderer selects a renderer for this window instead of the environment default.
+func NewWindowWithRenderer(title string, ctx *rasm.Context, width, height int, mode string) (*Window, error) {
 	if ctx == nil {
 		return nil, errors.New("win32: missing context")
 	}
 
-	renderer, err := selection.ResolveRenderer(selection.Win32, RendererCandidates())
+	renderer, err := selection.ResolveRenderer(mode, selection.Win32, RendererCandidates())
 	if err != nil {
 		return nil, err
 	}

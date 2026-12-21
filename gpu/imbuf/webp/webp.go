@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package webp enables WebP decoding in imbuf.
+// Package webp provides WebP decoding in imbuf.
 package webp
 
 import (
@@ -13,8 +13,10 @@ import (
 	"golang.org/x/image/webp"
 )
 
-func init() {
-	imbuf.RegisterDecoder(imbuf.ImageWebP, imbuf.Decoder{
+// Decoder returns the WebP codec.
+func Decoder() imbuf.Decoder {
+	return imbuf.Decoder{
+		Format: imbuf.ImageWebP,
 		Detect: isWebP,
 		Probe: func(data []byte) (imbuf.ImageInfo, bool) {
 			w, h, frames, _, animated, ok := webpInfo(data)
@@ -30,7 +32,7 @@ func init() {
 			return animated
 		},
 		Decode: decodeWebP,
-	})
+	}
 }
 
 func isWebP(d []byte) bool {

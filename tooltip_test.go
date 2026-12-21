@@ -53,12 +53,13 @@ func TestTooltipRect(t *testing.T) {
 		ctx.tip.node = node
 		ctx.tip.x, ctx.tip.y = node.X+5, node.Y+5
 
-		w, h := testRD.tooltipText(ctx, nil)
-		require.Greater(t, h, testRD.LineHeight())
+		rd := CtxRenderer(ctx)
+		w, h := rd.tooltipText(ctx, nil)
+		require.Greater(t, h, rd.LineHeight())
 
 		wrap := max(
-			testRD.LineHeight(),
-			min(tipMaxWidth*ctx.Scale(), float32(ctx.WinW)-testRD.LineHeight()*tipPaddingX),
+			rd.LineHeight(),
+			min(tipMaxWidth*ctx.Scale(), float32(ctx.WinW)-rd.LineHeight()*tipPaddingX),
 		)
 		require.LessOrEqual(t, w, wrap+1)
 
@@ -77,8 +78,8 @@ func TestTooltipRect(t *testing.T) {
 
 		// a newline adds the 0.3 line spacer after the first paragraph
 		node.Desc = "one\ntwo"
-		_, h = testRD.tooltipText(ctx, nil)
-		require.InDelta(t, 2*testRD.LineHeight()+testRD.LineHeight()*tipSpacer, h, 0.01)
+		_, h = rd.tooltipText(ctx, nil)
+		require.InDelta(t, 2*rd.LineHeight()+rd.LineHeight()*tipSpacer, h, 0.01)
 	})
 
 	t.Run("TooltipAvoidsPointerNearBottom", func(t *testing.T) {

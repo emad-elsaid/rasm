@@ -16,8 +16,6 @@ func imeRig[T rasm.Widget](t *testing.T, n T) (*rasm.Context, T, *gpu.Raster) {
 	t.Helper()
 
 	r := gpu.NewRaster(300, 200)
-	rasm.SharedFrame(r)
-	rasm.SharedRD().ClipReset(300, 200)
 
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := rasm.NewContext(root)

@@ -17,23 +17,21 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
 func TestMenu_Measure(t *testing.T) {
+	rd := rasm.NewRenderer()
 	menu := New([]rasm.MenuItem{
 		{Text: "Alpha", Icon: icons.Checkmark, Checked: -1, Shortcut: "Ctrl+A", Enabled: 1},
 		{Text: "-"},
 		{Text: "Beta", Checked: 1, Enabled: 1},
 		{Text: "Gamma", Enabled: 0},
 	}, Opt{Title: "Title", Current: "Beta"})
-	w, h := rasm.Natural(menu, testRD)
+	w, h := rasm.Natural(menu, rd)
 	u, pad := rasm.Unit(), menuPad(menu)
 	require.Equal(t, u+3*u+rasm.IRound(0.5*float32(u))+2*pad, h)
 	require.GreaterOrEqual(t, w, 9*u+2*pad)
 	require.Equal(t, 2, menu.Hot) // the current item
 
-	rasm.Arrange(menu, 10, 20, w, h, testRD)
+	rasm.Arrange(menu, 10, 20, w, h, rd)
 
 	r0 := RowRect(menu, 0)
 	require.Equal(t, rasm.R(10+pad, 20+pad+u, w-2*pad, u), r0)
@@ -435,7 +433,7 @@ func TestMenu_Placement(t *testing.T) {
 	menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
 	ctx.Layout()
 
-	w, h := rasm.Natural(menu, testRD)
+	w, h := rasm.Natural(menu, ctx.RD)
 
 	require.Equal(t, 400-w, menu.X)
 	require.Equal(t, max(0, 295-h), menu.Y)
@@ -465,18 +463,19 @@ func TestMenu_Placement(t *testing.T) {
 
 	ctx.OpenPopup(sub, root, nil)
 
-	sw, _ := rasm.Natural(sub, testRD)
+	sw, _ := rasm.Natural(sub, ctx.RD)
 	require.Equal(t, max(0, 300-sw), sub.X)
 	require.Equal(t, max(0, min(100, 300-sub.H)), sub.Y)
 }
 
 func TestMenuFitPath(t *testing.T) {
+	rd := rasm.NewRenderer()
 	path := strings.Repeat("é", 80) + " ▸ Target"
 	short := "… ▸ Target"
 
-	require.Equal(t, path, menuFitPath(testRD, path, 2000))
-	require.Equal(t, short, menuFitPath(testRD, path, 150))
-	require.Equal(t, "Target", menuFitPath(testRD, path, 10))
+	require.Equal(t, path, menuFitPath(rd, path, 2000))
+	require.Equal(t, short, menuFitPath(rd, path, 150))
+	require.Equal(t, "Target", menuFitPath(rd, path, 10))
 }
 
 func TestMenuFilterWalk(t *testing.T) {
@@ -505,6 +504,7 @@ func TestMenuSearchKey(t *testing.T) {
 }
 
 func TestMenuItems(t *testing.T) {
+	rd := rasm.NewRenderer()
 	ctx, root := menutest.MenuRig(t)
 	a11y.Install(ctx)
 
@@ -518,8 +518,8 @@ func TestMenuItems(t *testing.T) {
 	OpenMenu(ctx, root, items, Opt{}, 20, 20)
 
 	menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
-	w, h := rasm.Natural(menu, testRD)
-	rasm.Arrange(menu, menu.X, menu.Y, w, h, testRD)
+	w, h := rasm.Natural(menu, rd)
+	rasm.Arrange(menu, menu.X, menu.Y, w, h, rd)
 
 	nodes, _ := a11y.Tree(ctx, "")
 	require.GreaterOrEqual(t, a11yRoleCount(nodes, uint16(rasm.RoleMenu)), 1)

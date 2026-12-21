@@ -38,6 +38,7 @@ type imageSource struct {
 type ImageCache struct {
 	mu        sync.Mutex
 	store     imagecache.Store
+	decoders  imbuf.Decoders
 	epoch     *byte // Unique refresh token without retaining the cache in a widget.
 	decode    func(string, imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit)
 	sources   map[string]*imageSource
@@ -46,9 +47,9 @@ type ImageCache struct {
 	notifyArg any
 }
 
-// NewImageCache returns an isolated cache with a 256 MiB budget.
-func NewImageCache() *ImageCache {
-	return &ImageCache{}
+// NewImageCache selects specialized codecs for an isolated cache with a 256 MiB budget.
+func NewImageCache(codecs ...imbuf.Decoder) *ImageCache {
+	return &ImageCache{decoders: imbuf.NewDecoders(codecs...)}
 }
 
 // ImageCache returns the context's cache, or a temporary cache for a detached widget.
@@ -83,11 +84,6 @@ func (ctx *Context) SetImageCache(cache *ImageCache) {
 	if ctx.Host != nil {
 		ctx.Request()
 	}
-}
-
-// ImageProbeFile reads image metadata from a file without decoding its pixels.
-func ImageProbeFile(path string) (imbuf.ImageInfo, bool) {
-	return imbuf.ProbeFile(path)
 }
 
 // SetBudget sets the eviction threshold in bytes, treating negative values as zero.
@@ -230,12 +226,7 @@ func (c *ImageCache) run(req *imagecache.Request, data []byte) {
 		return
 	}
 
-	decode := c.decode
-	if decode == nil {
-		decode = imagecache.DecodeFile
-	}
-
-	req.Decode(data, decode)
+	req.Decode(&c.decoders, data, c.decode)
 	c.mu.Lock()
 
 	ready := c.store.Complete(req)
@@ -291,9 +282,9 @@ func (c *ImageCache) sourceInfo(s *imageSource, data []byte) (imbuf.ImageInfo, b
 	)
 
 	if data != nil {
-		i, ok = imbuf.Probe(data)
+		i, ok = c.decoders.Probe(data)
 	} else {
-		i, ok = imbuf.ProbeFile(s.path)
+		i, ok = c.decoders.ProbeFile(s.path)
 	}
 
 	c.mu.Lock()
@@ -370,7 +361,7 @@ func (c *ImageCache) sourceAnim(s *imageSource, data []byte) *imbuf.Anim {
 	}
 
 	if data != nil {
-		if an, err := imbuf.OpenAnim(data, w, h); err == nil {
+		if an, err := c.decoders.OpenAnim(data, w, h); err == nil {
 			a = an
 			first, delay = a.Next()
 		}

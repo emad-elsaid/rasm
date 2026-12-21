@@ -22,13 +22,10 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// shared: Wayland fixtures encode the same little-endian wire format.
-var dmaLE = binary.LittleEndian
-
 func dmaWords(b []byte) []uint32 {
 	out := make([]uint32, len(b)/4)
 	for i := range out {
-		out[i] = dmaLE.Uint32(b[i*4:])
+		out[i] = binary.LittleEndian.Uint32(b[i*4:])
 	}
 
 	return out
@@ -47,7 +44,7 @@ func TestEncodeDmabufCreateParams(t *testing.T) {
 
 func dmaArr(b []byte) []byte {
 	out := make([]byte, 4, 4+len(b)+3)
-	dmaLE.PutUint32(out, uint32(len(b)))
+	binary.LittleEndian.PutUint32(out, uint32(len(b)))
 
 	out = append(out, b...)
 	for len(out)%4 != 0 {
@@ -87,7 +84,7 @@ func dmaFdClosed(fd int) bool {
 }
 
 func dmaU32(v uint32) []byte {
-	return dmaLE.AppendUint32(nil, v)
+	return binary.LittleEndian.AppendUint32(nil, v)
 }
 
 func dmaIdx(i ...uint16) []byte {
@@ -192,7 +189,7 @@ func TestDmabufGlobal_Dispatch(t *testing.T) {
 		rng.Read(data)
 
 		if len(data) >= 4 && rng.Intn(2) == 0 {
-			dmaLE.PutUint32(data, uint32(rng.Intn(24)))
+			binary.LittleEndian.PutUint32(data, uint32(rng.Intn(24)))
 		}
 
 		fd, err := unix.MemfdCreate("fuzz", unix.MFD_CLOEXEC)
@@ -525,11 +522,8 @@ func TestDmabufNegotiate(t *testing.T) {
 		})
 	}
 
-	t.Run("linear-only hook", func(t *testing.T) {
-		dmabufLinearOnly = true
-		defer func() { dmabufLinearOnly = false }()
-
-		o := feedback(igpu, dmabufTranche{Device: igpu, Formats: dmaFmts(modXTiled, drmModLinear)})
+	t.Run("linear-only offer", func(t *testing.T) {
+		o := feedback(igpu, dmabufTranche{Device: igpu, Formats: dmaFmts(drmModLinear)})
 		mods, _, err := dmabufNegotiate(o, vkFmts(modXTiled, drmModLinear), []uint64{igpu})
 		require.NoError(t, err)
 		require.Equal(t, []uint64{drmModLinear}, mods)

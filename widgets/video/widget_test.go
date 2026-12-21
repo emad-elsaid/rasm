@@ -21,19 +21,8 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
 	"github.com/emad-elsaid/rasm/internal/videoclip"
+	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 )
-
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
-// drawRig points the shared test renderer at a fresh raster.
-func drawRig(w, h int) *gpu.Raster {
-	r := gpu.NewRaster(w, h)
-	testRD.BeginFrame(r, w, h)
-	testRD.ClipReset(w, h)
-
-	return r
-}
 
 func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
@@ -60,6 +49,7 @@ func writeCachePNG(t *testing.T, w, h int) string {
 }
 
 func TestVideo_Measure(t *testing.T) {
+	rd := rasm.NewRenderer()
 	widget := New(nil, Opt{})
 	player := Open("movie.mp4")
 	widget.SetVideo(player, rasm.FitContain)
@@ -68,29 +58,30 @@ func TestVideo_Measure(t *testing.T) {
 	require.Same(t, player, widget.Video())
 	require.Equal(t, rasm.FitContain, widget.ImageFit)
 
-	width, height := widget.Measure(testRD)
-	require.Equal(t, rasm.IRound(300*testRD.Px()), width)
-	require.Equal(t, rasm.IRound(150*testRD.Px()), height)
+	width, height := widget.Measure(rd)
+	require.Equal(t, rasm.IRound(300*rd.Px()), width)
+	require.Equal(t, rasm.IRound(150*rd.Px()), height)
 
 	widget.SetVideo(nil, 0)
 	require.Nil(t, widget.Video())
 }
 
 func TestVideo_Poster(t *testing.T) {
+	rd := rasm.NewRenderer()
 	player := Open("missing.mp4")
 	player.SetPoster(writeCachePNG(t, 8, 6))
 
 	widget := New(nil, Opt{})
 	widget.SetVideo(player, rasm.FitFill)
 
-	width, height := widget.Measure(testRD)
+	width, height := widget.Measure(rd)
 	require.Equal(t, 8, width)
 	require.Equal(t, 6, height)
 
-	raster := drawRig(20, 16)
+	raster := fieldtest.Frame(rd, 20, 16)
 
 	widget.W, widget.H = 20, 16
-	widget.Draw(testRD)
+	widget.Draw(rd)
 	require.Equal(t, Error, player.State())
 	require.NotZero(t, pixel(raster, 10, 8)&0xffffff)
 }

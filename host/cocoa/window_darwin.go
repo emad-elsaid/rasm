@@ -42,6 +42,11 @@ type Window struct {
 
 // NewWindow creates a hidden window with its initial content size in points.
 func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
+	return NewWindowWithRenderer(title, ctx, width, height, "")
+}
+
+// NewWindowWithRenderer selects a renderer for this window instead of the environment default.
+func NewWindowWithRenderer(title string, ctx *rasm.Context, width, height int, name string) (*Window, error) {
 	if ctx == nil {
 		return nil, errors.New("cocoa: missing context")
 	}
@@ -50,7 +55,7 @@ func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, err
 		return nil, err
 	}
 
-	renderer, err := selection.ResolveRenderer(selection.Cocoa, RendererCandidates())
+	renderer, err := selection.ResolveRenderer(name, selection.Cocoa, RendererCandidates())
 	if err != nil {
 		return nil, err
 	}

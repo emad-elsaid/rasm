@@ -20,11 +20,11 @@ func TestSupported(t *testing.T) {
 		t.Fatal("no Wayland display")
 	}
 
-	clearOverrides(t)
 	t.Setenv("RASM_HOST", "")
 	require.True(t, Supported())
 
-	win, err := NewWindow("bundle test", rasm.NewContext(column.New(column.Opt{})), 32, 32)
+	open := Options{}.WindowFactory()
+	win, err := open("bundle test", rasm.NewContext(column.New(column.Opt{})), 32, 32)
 	require.NoError(t, err)
 	require.NotNil(t, win)
 
@@ -33,19 +33,30 @@ func TestSupported(t *testing.T) {
 	_, ok := win.(*wayland.Window)
 	require.True(t, ok, "a Wayland session uses the native host")
 
-	t.Setenv("RASM_HOST", "x11")
-
 	if os.Getenv("DISPLAY") == "" || !x11.Supported() {
 		t.Fatal("no X11 display for the override")
 	}
 
-	require.True(t, Supported())
-
-	win2, err := NewWindow("bundle x11", rasm.NewContext(column.New(column.Opt{})), 32, 32)
+	opts := Options{Host: "x11", Renderer: "software"}
+	t.Setenv("RASM_GPU", "invalid")
+	win2, err := opts.NewWindow("bundle x11", rasm.NewContext(column.New(column.Opt{})), 32, 32)
 	require.NoError(t, err)
 
 	defer win2.Free()
 
-	_, ok = win2.(*x11.Window)
-	require.True(t, ok, "RASM_HOST=x11 overrides")
+	xw, ok := win2.(*x11.Window)
+	require.True(t, ok)
+	require.NoError(t, xw.SetGPU(false))
+	require.NoError(t, xw.SetGPU(true))
+	require.Equal(t, "software", xw.RendererName())
+	require.Equal(t, "wayland", Name())
+
+	t.Setenv("RASM_HOST", "headless")
+	t.Setenv("RASM_GPU", "software")
+	child, err := open("child", rasm.NewContext(column.New(column.Opt{})), 32, 32)
+	require.NoError(t, err)
+
+	defer child.Free()
+
+	require.IsType(t, win, child)
 }

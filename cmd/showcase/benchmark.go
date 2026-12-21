@@ -20,7 +20,7 @@ type offscreen interface {
 }
 
 func benchmarkRenderer() (string, offscreen, error) {
-	mode, err := selection.RendererRequest()
+	mode, err := selection.RendererRequest("")
 	if err != nil {
 		return "", nil, err
 	}

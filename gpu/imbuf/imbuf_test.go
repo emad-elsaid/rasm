@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
-	_ "github.com/emad-elsaid/rasm/gpu/imbuf/all"
+	"github.com/emad-elsaid/rasm/gpu/imbuf/all"
 	"github.com/stretchr/testify/require"
 )
 
@@ -81,7 +81,9 @@ func testGIF(t *testing.T) []byte {
 	return buf.Bytes()
 }
 
-func TestDecode(t *testing.T) {
+func TestDecoders_Decode(t *testing.T) {
+	set := imbuf.NewDecoders(all.Decoders()...)
+
 	t.Run("Go registry validates dimensions before decoding", func(t *testing.T) {
 		const magic = "rasm-test-raster"
 
@@ -101,17 +103,17 @@ func TestDecode(t *testing.T) {
 			return image.Config{Width: width, Height: 1}, nil
 		})
 
-		ib, err := imbuf.Decode([]byte(magic+"\x00"), 0, 0)
+		ib, err := set.Decode([]byte(magic+"\x00"), 0, 0)
 		require.NoError(t, err)
 		require.Equal(t, imbuf.ImageRaster, ib.Format())
 
-		_, err = imbuf.Decode([]byte(magic+"\x01"), 0, 0)
+		_, err = set.Decode([]byte(magic+"\x01"), 0, 0)
 		require.ErrorIs(t, err, imbuf.ErrUnsupportedFormat)
 	})
 
 	t.Run("DecodePNGAndFit", func(t *testing.T) {
 		data := testPNG(t, 8, 6)
-		ib, err := imbuf.Decode(data, 0, 0)
+		ib, err := set.Decode(data, 0, 0)
 		require.NoError(t, err)
 		require.NotNil(t, ib)
 		require.Equal(t, 8, ib.X)
@@ -121,20 +123,20 @@ func TestDecode(t *testing.T) {
 		require.Equal(t, uint32(0xFFFF0000), ib.Pixels(0)[0])
 
 		// contain inside 4x4: never upscaled, aspect kept
-		small, err := imbuf.Decode(data, 4, 4)
+		small, err := set.Decode(data, 4, 4)
 		require.NoError(t, err)
 		require.NotNil(t, small)
 		require.Equal(t, 4, small.X)
 		require.Equal(t, 3, small.Y)
 
 		// a larger box does not upscale
-		big, err := imbuf.Decode(data, 40, 40)
+		big, err := set.Decode(data, 40, 40)
 		require.NoError(t, err)
 		require.Equal(t, 8, big.X)
 	})
 
 	t.Run("DecodeJPEG", func(t *testing.T) {
-		ib, err := imbuf.Decode(testJPEG(t), 0, 0)
+		ib, err := set.Decode(testJPEG(t), 0, 0)
 		require.NoError(t, err)
 		require.NotNil(t, ib)
 		require.Equal(t, imbuf.ImageJPEG, ib.Format())
@@ -146,18 +148,18 @@ func TestDecode(t *testing.T) {
 	})
 
 	t.Run("DecodeErrors", func(t *testing.T) {
-		_, err := imbuf.Decode([]byte("not an image"), 0, 0)
+		_, err := set.Decode([]byte("not an image"), 0, 0)
 		require.ErrorIs(t, err, imbuf.ErrUnsupportedFormat)
 
 		data := testGIF(t)
 
-		_, err = imbuf.DecodeFrame(data, 99, 0, 0)
+		_, err = set.DecodeFrame(data, 99, 0, 0)
 		require.ErrorIs(t, err, imbuf.ErrNoFrame)
 
-		_, err = imbuf.OpenAnim([]byte("still"), 0, 0)
+		_, err = set.OpenAnim([]byte("still"), 0, 0)
 		require.ErrorIs(t, err, imbuf.ErrNotAnimation)
 
-		_, err = imbuf.LoadFile("no/such/file.png", 0, 0)
+		_, err = set.LoadFile("no/such/file.png", 0, 0)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "no/such/file.png")
 	})
@@ -167,7 +169,7 @@ func TestDecode(t *testing.T) {
 		binary.LittleEndian.PutUint16(data[6:8], 8192)
 		binary.LittleEndian.PutUint16(data[8:10], 4097) // maxFrames is 1
 
-		_, err := imbuf.Decode(data, 0, 0)
+		_, err := set.Decode(data, 0, 0)
 		require.ErrorIs(t, err, imbuf.ErrDecodeBudget)
 	})
 
@@ -178,19 +180,19 @@ func TestDecode(t *testing.T) {
 		binary.LittleEndian.PutUint16(data[p+5:p+7], 16384)
 		binary.LittleEndian.PutUint16(data[p+7:p+9], 16384)
 
-		_, err := imbuf.Decode(data, 0, 0) // rejected before gif.DecodeAll
+		_, err := set.Decode(data, 0, 0) // rejected before gif.DecodeAll
 		require.ErrorIs(t, err, imbuf.ErrDecodeBudget)
 	})
 
 	t.Run("WebPRejectsOverBudgetFrames", func(t *testing.T) {
 		d := testWebPAnimBytes(8192, 4097, 2, 2, 2)
-		_, err := imbuf.OpenAnim(d, 0, 0)
+		_, err := set.OpenAnim(d, 0, 0)
 		require.ErrorIs(t, err, imbuf.ErrDecodeBudget)
 	})
 
 	t.Run("WebPRejectsOverBudgetPixels", func(t *testing.T) {
 		d := testWebPAnimBytes(100, 100, 16000, 17000, 1)
-		_, err := imbuf.OpenAnim(d, 0, 0)
+		_, err := set.OpenAnim(d, 0, 0)
 		require.ErrorIs(t, err, imbuf.ErrDecodeBudget)
 	})
 
@@ -206,7 +208,7 @@ func TestDecode(t *testing.T) {
 
 		require.NoError(t, gif.EncodeAll(&buf, &gif.GIF{Image: []*image.Paletted{p}, Delay: []int{5}}))
 
-		ib, err := imbuf.Decode(buf.Bytes(), 0, 0)
+		ib, err := set.Decode(buf.Bytes(), 0, 0)
 		require.NoError(t, err)
 		require.NotNil(t, ib, "a static GIF decodes")
 	})
@@ -290,7 +292,9 @@ func TestNewImBuf(t *testing.T) {
 }
 
 func TestImBuf_Delay(t *testing.T) {
-	ib, err := imbuf.Decode(testGIF(t), 0, 0)
+	set := imbuf.NewDecoders(all.Decoders()...)
+
+	ib, err := set.Decode(testGIF(t), 0, 0)
 	require.NoError(t, err)
 	require.NotNil(t, ib)
 	require.Equal(t, 2, ib.Frames)
@@ -306,6 +310,8 @@ func TestImBuf_Delay(t *testing.T) {
 }
 
 func TestImBuf_LoopsCount(t *testing.T) {
+	set := imbuf.NewDecoders(all.Decoders()...)
+
 	t.Run("GIFLoopCounts", func(t *testing.T) {
 		mk := func(loop int) []byte {
 			pal := color.Palette{color.RGBA{}, color.RGBA{R: 255, A: 255}}
@@ -353,16 +359,18 @@ func TestImBuf_LoopsCount(t *testing.T) {
 
 			return buf.Bytes()
 		}
-		ib, err := imbuf.Decode(mk(3), 2, 2) // a scaled decode
+		ib, err := set.Decode(mk(3), 2, 2) // a scaled decode
 		require.NoError(t, err)
 		require.NotNil(t, ib)
 		require.Equal(t, 4, ib.LoopsCount(), "imb_scale keeps the loop count")
 	})
 }
 
-func TestOpenAnim(t *testing.T) {
+func TestDecoders_OpenAnim(t *testing.T) {
+	set := imbuf.NewDecoders(all.Decoders()...)
+
 	data := testGIF(t)
-	a, err := imbuf.OpenAnim(data, 0, 0)
+	a, err := set.OpenAnim(data, 0, 0)
 	require.NoError(t, err)
 	require.NotNil(t, a)
 
@@ -391,12 +399,14 @@ func TestOpenAnim(t *testing.T) {
 	require.Nil(t, f)
 }
 
-func TestDecodeFrame(t *testing.T) {
+func TestDecoders_DecodeFrame(t *testing.T) {
+	set := imbuf.NewDecoders(all.Decoders()...)
+
 	data := testGIF(t)
-	f0, err := imbuf.DecodeFrame(data, 0, 0, 0)
+	f0, err := set.DecodeFrame(data, 0, 0, 0)
 	require.NoError(t, err)
 
-	f1, err := imbuf.DecodeFrame(data, 1, 0, 0)
+	f1, err := set.DecodeFrame(data, 1, 0, 0)
 	require.NoError(t, err)
 
 	require.NotNil(t, f0)
@@ -405,11 +415,11 @@ func TestDecodeFrame(t *testing.T) {
 	require.Equal(t, uint32(0xFFFF0000), f0.Pixels(0)[0])
 	require.Equal(t, uint32(0xFF0000FF), f1.Pixels(0)[0])
 
-	frame, err := imbuf.DecodeFrame(data, 2, 0, 0)
+	frame, err := set.DecodeFrame(data, 2, 0, 0)
 	require.ErrorIs(t, err, imbuf.ErrNoFrame)
 	require.Nil(t, frame)
 
-	frame, err = imbuf.DecodeFrame(data, -1, 0, 0)
+	frame, err = set.DecodeFrame(data, -1, 0, 0)
 	require.ErrorIs(t, err, imbuf.ErrNoFrame)
 	require.Nil(t, frame)
 }
@@ -515,6 +525,8 @@ func testWebPAnimBytes(canvasW, canvasH, frameW, frameH, frames int) []byte {
 }
 
 func FuzzDecode(f *testing.F) {
+	set := imbuf.NewDecoders(all.Decoders()...)
+
 	// tiny valid files per format, plus noise
 	f.Add([]byte{0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a})
 	f.Add([]byte("qoif\x00\x00\x00\x01\x00\x00\x00\x01\x04\x00\x00\x00\x00\x00\x00\x00\x00\x01"))
@@ -524,16 +536,18 @@ func FuzzDecode(f *testing.F) {
 	f.Add([]byte("GIF89a"))
 	f.Add(make([]byte, 0))
 	f.Fuzz(func(t *testing.T, data []byte) {
-		_, _ = imbuf.Decode(data, 64, 64)
-		_, _ = imbuf.DecodeFrame(data, 0, 64, 64)
-		_, _ = imbuf.Probe(data)
+		_, _ = set.Decode(data, 64, 64)
+		_, _ = set.DecodeFrame(data, 0, 64, 64)
+		_, _ = set.Probe(data)
 	})
 }
 
 func decodeOK(t *testing.T, data []byte) *imbuf.ImBuf {
+	set := imbuf.NewDecoders(all.Decoders()...)
+
 	t.Helper()
 
-	ib, err := imbuf.Decode(data, 0, 0)
+	ib, err := set.Decode(data, 0, 0)
 	require.NoError(t, err)
 
 	return ib

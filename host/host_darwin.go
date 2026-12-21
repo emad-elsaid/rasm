@@ -11,8 +11,8 @@ import (
 )
 
 // NewWindow opens a Cocoa window on the main goroutine.
-func NewWindow(title string, ctx *rasm.Context, width, height int) (rasm.HostWindow, error) {
-	info, err := selection.ResolveHost(hostCandidates())
+func (o Options) NewWindow(title string, ctx *rasm.Context, width, height int) (rasm.HostWindow, error) {
+	info, err := selection.ResolveHost(o.Host, hostCandidates())
 	if err != nil {
 		return nil, err
 	}
@@ -21,7 +21,7 @@ func NewWindow(title string, ctx *rasm.Context, width, height int) (rasm.HostWin
 		return nil, rasm.ErrNoHost
 	}
 
-	w, err := cocoa.NewWindow(title, ctx, width, height)
+	w, err := cocoa.NewWindowWithRenderer(title, ctx, width, height, o.Renderer)
 	if err != nil {
 		return nil, err
 	}

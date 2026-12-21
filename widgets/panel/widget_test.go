@@ -18,6 +18,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/frame"
+	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/row"
@@ -26,13 +27,14 @@ import (
 )
 
 func TestPanel_Measure(t *testing.T) {
+	rd := rasm.NewRenderer()
 	p := New("", Opt{})
 	require.NotNil(t, p)
 
 	body := p.Body
 	require.NotNil(t, body)
 	require.Same(t, &p.Base, body.Parent)
-	require.Equal(t, rasm.IRound(0.4*float32(testRD.Unit())), body.Padding)
+	require.Equal(t, rasm.IRound(0.4*float32(rd.Unit())), body.Padding)
 
 	p.Text = "Header"
 
@@ -40,9 +42,9 @@ func TestPanel_Measure(t *testing.T) {
 	body.Add(first)
 	body.Add(second)
 
-	w, h := rasm.Natural(p, testRD)
+	w, h := rasm.Natural(p, rd)
 	require.Greater(t, w, 0)
-	rasm.Arrange(p, 0, 0, w, h, testRD)
+	rasm.Arrange(p, 0, 0, w, h, rd)
 
 	require.Equal(t, 5, second.Y-first.Y-first.H)
 	require.Equal(t, h, second.Y+second.H+body.Padding)
@@ -50,6 +52,7 @@ func TestPanel_Measure(t *testing.T) {
 }
 
 func TestPanel_Toggle(t *testing.T) {
+	rd := rasm.NewRenderer()
 	p := New("P", Opt{})
 	p.Body.Add(labelNode("content"))
 
@@ -61,18 +64,18 @@ func TestPanel_Toggle(t *testing.T) {
 
 	ctx.WinW, ctx.WinH = 200, 200
 
-	rasm.Arrange(p, 0, 0, 200, 200, testRD)
+	rasm.Arrange(p, 0, 0, 200, 200, rd)
 	panelSetOpen(p, false)
 	require.True(t, p.Collapsed)
-	rasm.Arrange(p, 0, 0, 200, 200, testRD)
+	rasm.Arrange(p, 0, 0, 200, 200, rd)
 	require.Zero(t, p.Body.Visible())
 
 	panelSetOpen(p, true)
-	rasm.Arrange(p, 0, 0, 200, 200, testRD)
+	rasm.Arrange(p, 0, 0, 200, 200, rd)
 	require.NotZero(t, p.Body.Visible())
 	require.False(t, p.Collapsed)
 
-	_, h := rasm.Natural(p, testRD)
+	_, h := rasm.Natural(p, rd)
 	require.Greater(t, h, panelHeaderH(p))
 }
 
@@ -115,7 +118,8 @@ func TestPanel_Draw(t *testing.T) {
 	})
 
 	t.Run("PanelDrawsBackdrop", func(t *testing.T) {
-		r := drawRig(200, 120)
+		rd := rasm.NewRenderer()
+		r := fieldtest.Frame(rd, 200, 120)
 		p := New("Panel", Opt{})
 		p.Body.Add(labelNode("body content"))
 
@@ -130,16 +134,16 @@ func TestPanel_Draw(t *testing.T) {
 		ctx.Layout()
 
 		require.Greater(t, p.H, 0)
-		rasm.DrawTree(root, testRD)
+		rasm.DrawTree(root, rd)
 
 		// the header is the theme's panel header color
 		hp := pixel(r, p.X+p.W-20, p.Y+4)
-		hc := rasm.RGBA(testRD.ThemeSnapshot().PanelHeader)
+		hc := rasm.RGBA(rd.ThemeSnapshot().PanelHeader)
 		require.InDelta(t, hc[0], float64((hp>>16)&0xFF)/255, 0.02, "header red")
 
 		// the open body is the panel back color
 		bp := pixel(r, p.X+10, p.Y+panelHeaderH(p)+10)
-		bc := rasm.RGBA(testRD.ThemeSnapshot().PanelBack)
+		bc := rasm.RGBA(rd.ThemeSnapshot().PanelBack)
 		require.InDelta(t, bc[0], float64((bp>>16)&0xFF)/255, 0.02, "body red")
 	})
 
@@ -386,19 +390,8 @@ func TestPanelHeaderH(t *testing.T) {
 	})
 }
 
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
 func labelNode(text string) *rasm.Base {
 	return label.New(text, label.Opt{}).BaseWidget()
-}
-
-func drawRig(w, h int) *gpu.Raster {
-	r := gpu.NewRaster(w, h)
-	testRD.BeginFrame(r, w, h)
-	testRD.ClipReset(w, h)
-
-	return r
 }
 
 func pixel(r *gpu.Raster, x, y int) uint32 {

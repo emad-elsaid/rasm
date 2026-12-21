@@ -22,7 +22,6 @@ func (c *gestureTestClass) Gesture(_ *InputEvent, kind int, amount float32) int 
 }
 
 func TestContext_Magnify(t *testing.T) {
-	r := drawRig(200, 150)
 	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 
@@ -39,8 +38,6 @@ func TestContext_Magnify(t *testing.T) {
 
 	n.X, n.Y, n.W, n.H = 10, 10, 100, 100
 	root.Add(n)
-
-	_ = r
 
 	require.Equal(t, 1, ctx.Magnify(20, 20, 0.25, Shift|Ctrl))
 	require.InDelta(t, 0.25, got, 1e-6)

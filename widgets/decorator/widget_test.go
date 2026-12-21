@@ -9,12 +9,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
 func TestDecorator_Measure(t *testing.T) {
+	rd := rasm.NewRenderer()
 	d := New(false, Opt{})
-	w, h := rasm.Natural(d, testRD)
-	require.Equal(t, testRD.Unit(), w)
-	require.Equal(t, testRD.Unit(), h)
+	w, h := rasm.Natural(d, rd)
+	require.Equal(t, rd.Unit(), w)
+	require.Equal(t, rd.Unit(), h)
 }

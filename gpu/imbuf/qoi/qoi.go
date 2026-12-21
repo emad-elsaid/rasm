@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package qoi enables QOI decoding in imbuf.
+// Package qoi provides QOI decoding in imbuf.
 package qoi
 
 import (
@@ -162,8 +162,9 @@ func qoiChunk(d []byte, p int, c [4]byte, index *[64][4]byte) ([4]byte, int, int
 	return c, p, run, true
 }
 
-func init() {
-	codec.RegisterStill(imbuf.ImageQOI, isQOI, probe, decodeQOI)
+// Decoder returns the QOI codec.
+func Decoder() imbuf.Decoder {
+	return codec.Still(imbuf.ImageQOI, isQOI, probe, decodeQOI)
 }
 
 func probe(data []byte) (int, int, bool) {

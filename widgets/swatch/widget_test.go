@@ -9,16 +9,9 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/stretchr/testify/require"
 )
-
-func drawRig(w, h int) *gpu.Raster {
-	r := gpu.NewRaster(w, h)
-	testRD.BeginFrame(r, w, h)
-	testRD.ClipReset(w, h)
-
-	return r
-}
 
 func swatchRig(t *testing.T) (*rasm.Context, *column.Column) {
 	t.Helper()
@@ -33,17 +26,18 @@ func swatchRig(t *testing.T) (*rasm.Context, *column.Column) {
 }
 
 func TestSwatch_Measure(t *testing.T) {
+	rd := rasm.NewRenderer()
 	sw := New("", rasm.Color{1, 1, 1, 1}, Opt{})
 	require.Equal(t, [4]float32{1, 1, 1, 1}, sw.Color)
 	require.True(t, sw.Alpha)
 
-	w, h := rasm.Natural(sw, testRD)
+	w, h := rasm.Natural(sw, rd)
 	require.Equal(t, 3*rasm.Unit(), w)
 	require.Equal(t, rasm.Unit(), h)
 
 	sw.Label = "Color"
-	w, _ = sw.Measure(testRD)
-	require.Equal(t, int(testRD.TextWidth("Color", false))+2*rasm.Pad()+3*rasm.Unit(), w)
+	w, _ = sw.Measure(rd)
+	require.Equal(t, int(rd.TextWidth("Color", false))+2*rasm.Pad()+3*rasm.Unit(), w)
 
 	s, ok := sw.ToText()
 	require.True(t, ok)
@@ -73,22 +67,23 @@ func TestSwatch_Measure(t *testing.T) {
 }
 
 func TestSwatch_Draw(t *testing.T) {
+	rd := rasm.NewRenderer()
 	sw := New("", rasm.Color{1, 1, 1, 1}, Opt{})
-	r := drawRig(96, 20)
+	r := fieldtest.Frame(rd, 96, 20)
 
 	sw.Color = [4]float32{1, 0, 0, 1}
 	sw.Label = ""
 	sw.X, sw.Y, sw.W, sw.H = 0, 0, 96, 20
-	sw.Draw(testRD)
+	sw.Draw(rd)
 
 	px := pixel(r, 48, 10)
 	require.Greater(t, (px>>16)&0xFF, uint32(240), "red channel")
 	require.Less(t, (px>>8)&0xFF, uint32(20), "green channel")
 
 	// half alpha: the right half shows the checker through the color
-	r = drawRig(96, 20)
+	r = fieldtest.Frame(rd, 96, 20)
 	sw.Color = [4]float32{1, 0, 0, 0.5}
-	sw.Draw(testRD)
+	sw.Draw(rd)
 
 	dark := pixel(r, 52, 4)
 	light := pixel(r, 60, 4)
@@ -149,9 +144,6 @@ func TestSwatch_Press(t *testing.T) {
 		require.Same(t, sw.BaseWidget(), ctx.PopupOwner(0))
 	})
 }
-
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
 
 func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]

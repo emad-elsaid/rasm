@@ -49,9 +49,8 @@ func clipReply(r *xproto.GetPropertyReply, incr xproto.Atom, budget int) (string
 	return hostutil.ClipSanitize(string(r.Value)), true
 }
 
-// servable applies the shared transfer budget to both direct and INCR replies.
-func servable(text string, owns bool) bool {
-	return owns && len(text) <= clipBudget(hostutil.ClipboardBudget())
+func (w *Window) servable() bool {
+	return w.ownsClip && len(w.clipText) <= clipBudget(w.ClipboardBudget())
 }
 
 // ClipImage requests PNG data via the X11 selection, including incremental transfers.
@@ -141,8 +140,8 @@ func (w *Window) clipRequest(target xproto.Atom) (*clipRequest, bool) {
 		image:     target == w.atoms.png,
 		requestor: id,
 		done:      make(chan struct{}),
-		deadline:  time.Now().Add(hostutil.ClipboardTimeout()),
-		budget:    clipBudget(hostutil.ClipboardBudget()),
+		deadline:  time.Now().Add(w.ClipboardTimeout()),
+		budget:    clipBudget(w.ClipboardBudget()),
 	}
 
 	return w.clipReq, true
@@ -334,11 +333,11 @@ func (w *Window) sendSelection(rq *xproto.SelectionRequestEvent) bool {
 		return false
 	}
 
-	text := w.clipText
-	if !servable(text, w.ownsClip) || w.requestBytes() < 4 {
+	if !w.servable() || w.requestBytes() < 4 {
 		return false
 	}
 
+	text := w.clipText
 	if len(text) <= w.requestBytes() {
 		xproto.ChangeProperty(w.conn, xproto.PropModeReplace, key.window, key.atom,
 			rq.Target, 8, uint32(len(text)), []byte(text))

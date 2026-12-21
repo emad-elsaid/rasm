@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/stretchr/testify/require"
 )
 
@@ -76,10 +75,6 @@ func (c *touchTestClass) Gesture(_ *InputEvent, kind int, amount float32) int {
 
 func newTouchRig(t *testing.T, flags int) (*Context, *touchLog) {
 	t.Helper()
-
-	r := gpu.NewRaster(300, 200)
-	testFrame(r)
-	testRD.ClipReset(300, 200)
 
 	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)

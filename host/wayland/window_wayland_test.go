@@ -31,6 +31,114 @@ func TestSupported(t *testing.T) {
 	require.False(t, Supported())
 }
 
+func TestRuntime_NewWindowWithRenderer(t *testing.T) {
+	var r Runtime
+
+	calls := 0
+
+	r.SetKeepAlive(true)
+	r.SetStopCheck(func() bool { return true })
+	require.True(t, r.WakeInit(func() { calls++ }))
+
+	t.Run("failed connection can be retried", func(t *testing.T) {
+		t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+		t.Setenv("WAYLAND_DISPLAY", "missing")
+
+		_, err := r.NewWindowWithRenderer("missing", rasm.NewContext(column.New(column.Opt{})), 32, 32, "")
+		require.Error(t, err)
+		require.Nil(t, r.host)
+		require.True(t, r.KeepAlive())
+		require.NotNil(t, r.StopCheck())
+		require.True(t, r.StopCheck()())
+	})
+
+	if !coretest.Live {
+		return
+	}
+
+	t.Run("WaylandRuntimeLive", func(t *testing.T) {
+		liveHost(t)
+
+		open := func(runtime *Runtime) *Window {
+			ctx := rasm.NewContext(column.New(column.Opt{}))
+			t.Cleanup(ctx.Free)
+
+			win, err := runtime.NewWindowWithRenderer("shared", ctx, 32, 32, selection.Software)
+			require.NoError(t, err)
+			t.Cleanup(win.Free)
+
+			return win
+		}
+
+		a, b := open(&r), open(&r)
+		other := open(new(Runtime))
+
+		require.Same(t, a.host, b.host)
+		require.NotSame(t, a.host, other.host)
+		require.Equal(t, 2, a.Pump())
+		require.Equal(t, 1, other.Pump())
+		a.Free()
+		require.Equal(t, 1, b.Pump())
+		b.Free()
+		require.Nil(t, r.host)
+
+		select {
+		case <-b.host.readerDone:
+		default:
+			t.Fatal("reader still running after Free")
+		}
+
+		next := open(&r)
+		require.NotSame(t, a.host, next.host)
+		require.True(t, r.KeepAlive())
+		require.NotNil(t, r.StopCheck())
+		require.Zero(t, calls)
+		r.Wake()
+		require.Equal(t, 1, next.Pump())
+		require.Equal(t, 1, calls)
+		require.Equal(t, 1, other.Pump())
+	})
+}
+
+func TestRuntime_Wake(t *testing.T) {
+	var r Runtime
+
+	h := r.state()
+	win := &Window{host: h}
+	calls := 0
+
+	r.SetKeepAlive(true)
+	r.SetStopCheck(func() bool { return calls == 2 })
+	require.True(t, r.WakeInit(func() {
+		calls++
+		if calls == 1 {
+			r.Wake()
+		}
+	}))
+
+	h.signal()
+	require.NoError(t, h.turn(true))
+	require.Zero(t, calls)
+
+	done := make(chan struct{})
+
+	go func() {
+		r.Wake()
+		r.Wake()
+		close(done)
+	}()
+
+	<-done
+
+	require.Zero(t, calls)
+	require.NoError(t, h.turn(true))
+	require.Equal(t, 1, calls)
+	require.NoError(t, win.RunFor(time.Second))
+	require.Equal(t, 2, calls)
+	require.NoError(t, h.turn(true))
+	require.Equal(t, 2, calls)
+}
+
 func TestNewWindow(t *testing.T) {
 	t.Run("NewWindowNoDisplay", func(t *testing.T) {
 		t.Setenv("WAYLAND_DISPLAY", "")
@@ -357,6 +465,51 @@ func TestHostState_ProcessQueue(t *testing.T) {
 	require.Equal(t, []int{1, 2, 3, 4}, order)
 }
 
+func TestHostState_Disconnect(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "wl")
+	listener, err := net.Listen("unix", path)
+	require.NoError(t, err)
+
+	defer func() { _ = listener.Close() }()
+
+	display, err := wl.Connect(path)
+	require.NoError(t, err)
+
+	peer, err := listener.Accept()
+	require.NoError(t, err)
+
+	defer func() { _ = peer.Close() }()
+
+	h := &hostState{display: display, queue: make(chan queuedEvent, 1), pendingFD: -1}
+
+	var fds [3]int
+
+	for i := range fds {
+		fds[i], err = unix.MemfdCreate("wayland-test", unix.MFD_CLOEXEC)
+		require.NoError(t, err)
+	}
+
+	h.setPendingFD(fds[0])
+
+	for _, fd := range fds[1:] {
+		h.postFD(fd, func() { t.Fatal("dispatched during shutdown") })
+	}
+
+	h.startReader()
+
+	header := append(dmaU32(1), dmaU32(8<<16)...)
+
+	_, err = peer.Write(append(header, header...))
+	require.NoError(t, err)
+	require.Eventually(t, func() bool { return len(h.queue) == 1 }, time.Second, time.Millisecond)
+	h.disconnect()
+	require.NoError(t, h.err())
+
+	for _, fd := range fds {
+		require.ErrorIs(t, unix.Fstat(fd, &unix.Stat_t{}), unix.EBADF)
+	}
+}
+
 func TestHostState_BindOutput(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "wl-outputs")
 	listener, err := net.Listen("unix", path)
@@ -411,18 +564,12 @@ func TestHostState_WaitConfigure(t *testing.T) {
 	display, err := wl.Connect(filepath.Join(dir, "wl-silent"))
 	require.NoError(t, err)
 
-	old := configureTimeout
-
-	configureTimeout = 100 * time.Millisecond
-
-	defer func() { configureTimeout = old }()
-
 	h := &hostState{display: display, pendingFD: -1}
 	win := &Window{host: h}
 	done := make(chan struct{})
 
 	go func() {
-		h.waitConfigure(win)
+		h.waitConfigure(win, 100*time.Millisecond)
 		close(done)
 	}()
 
@@ -456,7 +603,10 @@ func TestWindow_SetGPU(t *testing.T) {
 }
 
 func TestWindow_Run(t *testing.T) {
-	h := &hostState{openCount: 1}
+	h := new(Runtime).state()
+
+	h.openCount = 1
+
 	ctx := rasm.NewContext(column.New(column.Opt{}))
 
 	var reported []error

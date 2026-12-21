@@ -6,22 +6,10 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/stretchr/testify/require"
 )
-
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
-// drawRig points the shared test renderer at a fresh raster.
-func drawRig(w, h int) *gpu.Raster {
-	r := gpu.NewRaster(w, h)
-	testRD.BeginFrame(r, w, h)
-	testRD.ClipReset(w, h)
-
-	return r
-}
 
 func TestButton_Click(t *testing.T) {
 	b := New("Run", Opt{})
@@ -55,6 +43,7 @@ func TestButton_Click(t *testing.T) {
 }
 
 func TestButton_SetActiveDefault(t *testing.T) {
+	rd := rasm.NewRenderer()
 	b := New("Save", Opt{})
 	require.Zero(t, rasm.StateOf(b)&(rasm.STNoEmboss|rasm.STActiveDefault))
 	b.SetActiveDefault(true)
@@ -66,24 +55,26 @@ func TestButton_SetActiveDefault(t *testing.T) {
 	require.NotZero(t, rasm.StateOf(icon)&rasm.STNoEmboss)
 	require.NotZero(t, icon.Icon)
 
-	w, h := rasm.Natural(icon, testRD)
-	require.Equal(t, testRD.Unit(), w)
+	w, h := rasm.Natural(icon, rd)
+	require.Equal(t, rd.Unit(), w)
 	require.Equal(t, w, h)
 }
 
 func TestButton_Measure(t *testing.T) {
+	rd := rasm.NewRenderer()
 	b := New("Hi", Opt{})
-	w, h := rasm.Natural(b, testRD)
-	require.Equal(t, testRD.Unit(), h)
-	require.GreaterOrEqual(t, w, 3*testRD.Unit())
+	w, h := rasm.Natural(b, rd)
+	require.Equal(t, rd.Unit(), h)
+	require.GreaterOrEqual(t, w, 3*rd.Unit())
 
 	empty := New("", Opt{})
 
-	w, _ = rasm.Natural(empty, testRD)
-	require.Equal(t, testRD.Unit(), w)
+	w, _ = rasm.Natural(empty, rd)
+	require.Equal(t, rd.Unit(), w)
 }
 
 func TestButton_Draw(t *testing.T) {
+	rd := rasm.NewRenderer()
 	// a source that never decodes: the ref exists, the size does not
 	paint := func(text string) []uint32 {
 		n := New(text, Opt{})
@@ -91,9 +82,9 @@ func TestButton_Draw(t *testing.T) {
 		n.X, n.Y, n.W, n.H = 0, 0, 80, 24
 		n.SetImageSource("/nonexistent/button.png", rasm.FitContain)
 
-		r := drawRig(80, 24)
+		r := fieldtest.Frame(rd, 80, 24)
 
-		n.Draw(testRD)
+		n.Draw(rd)
 
 		return append([]uint32(nil), r.Pixels()...)
 	}

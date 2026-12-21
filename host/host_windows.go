@@ -9,8 +9,8 @@ import (
 )
 
 // NewWindow opens a Win32 window on the calling goroutine until Free.
-func NewWindow(title string, ctx *rasm.Context, width, height int) (rasm.HostWindow, error) {
-	info, err := selection.ResolveHost(hostCandidates())
+func (o Options) NewWindow(title string, ctx *rasm.Context, width, height int) (rasm.HostWindow, error) {
+	info, err := selection.ResolveHost(o.Host, hostCandidates())
 	if err != nil {
 		return nil, err
 	}
@@ -19,7 +19,7 @@ func NewWindow(title string, ctx *rasm.Context, width, height int) (rasm.HostWin
 		return nil, rasm.ErrNoHost
 	}
 
-	w, err := win32.NewWindow(title, ctx, width, height)
+	w, err := win32.NewWindowWithRenderer(title, ctx, width, height, o.Renderer)
 	if err != nil {
 		return nil, err
 	}

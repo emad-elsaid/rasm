@@ -6,7 +6,6 @@ package rasm
 
 import (
 	"math"
-	"sync"
 	"time"
 )
 
@@ -141,13 +140,9 @@ type fling struct {
 }
 
 // shared: every fling samples the same normalized spline.
-var (
-	splinePosition [flingSamples + 1]float32
-	splineOnce     sync.Once
-)
+var splinePosition = func() [flingSamples + 1]float32 {
+	var positions [flingSamples + 1]float32
 
-// splineInit computes the spline position table by bisection.
-func splineInit() {
 	xMin := float32(0)
 
 	for i := range flingSamples {
@@ -173,11 +168,13 @@ func splineInit() {
 			}
 		}
 
-		splinePosition[i] = coef*((1-x)*flingStartTension+x) + x*x*x
+		positions[i] = coef*((1-x)*flingStartTension+x) + x*x*x
 	}
 
-	splinePosition[flingSamples] = 1
-}
+	positions[flingSamples] = 1
+
+	return positions
+}()
 
 // flingStart reports whether the initial velocity is sufficient for a fling.
 func flingStart(velocity, density float32) (fling, bool) {
@@ -211,8 +208,6 @@ func flingStart(velocity, density float32) (fling, bool) {
 
 // flingAt returns the distance traveled since the start.
 func flingAt(f *fling, elapsed time.Duration) (float32, bool) {
-	splineOnce.Do(splineInit)
-
 	t := float32(float64(elapsed) / float64(f.Duration))
 	done := t >= 1
 

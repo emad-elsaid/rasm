@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/stretchr/testify/require"
 )
@@ -82,7 +83,7 @@ func TestSidebarTabsW(t *testing.T) {
 }
 
 func mustTabRects(n *Sidebar) []rasm.Rect {
-	r, _ := sidebarTabRects(testRD, n)
+	r, _ := sidebarTabRects(rasm.NewRenderer(), n)
 
 	return r
 }
@@ -90,6 +91,7 @@ func mustTabRects(n *Sidebar) []rasm.Rect {
 func TestSidebarTabRects(t *testing.T) {
 	regionSetup()
 
+	rd := rasm.NewRenderer()
 	s := New(Opt{})
 
 	for _, c := range []string{"Item", "Tool", "View"} {
@@ -101,19 +103,19 @@ func TestSidebarTabRects(t *testing.T) {
 
 	s.X, s.Y, s.W, s.H = 100, 50, 200, 300
 
-	rects, cats := sidebarTabRects(testRD, s)
+	rects, cats := sidebarTabRects(rd, s)
 	require.Equal(t, []string{"Item", "Tool", "View"}, cats)
 	require.Len(t, rects, 3)
 
-	pad := int(rasm.FloorF(4*testRD.Scale() + 0.5))
-	padText := int(rasm.FloorF(6*testRD.Scale()+0.5)) + 2*max(1, int(testRD.Scale()+0.5))
+	pad := int(rasm.FloorF(4*rd.Scale() + 0.5))
+	padText := int(rasm.FloorF(6*rd.Scale()+0.5)) + 2*max(1, int(rd.Scale()+0.5))
 
 	xmax := s.X + s.W
 	for i, r := range rects {
 		require.Equal(t, xmax-sidebarTabsW(rasm.RendererOf(s), s), r.Xmin)
 		require.Equal(t, xmax-3, r.Xmax)
 
-		tw := int(rasm.FloorF(testRD.TextWidth(cats[i], false) + 0.5))
+		tw := int(rasm.FloorF(rd.TextWidth(cats[i], false) + 0.5))
 		require.Equal(t, tw+2*padText, r.H())
 
 		if i == 0 {
@@ -125,8 +127,8 @@ func TestSidebarTabRects(t *testing.T) {
 
 	// the hit test is the same rects
 	r := rects[1]
-	require.Equal(t, 1, sidebarTabAt(testRD, s, r.Xmin+1, r.Ymin+1))
-	require.Equal(t, -1, sidebarTabAt(testRD, s, s.X+10, s.Y+10))
+	require.Equal(t, 1, sidebarTabAt(rd, s, r.Xmin+1, r.Ymin+1))
+	require.Equal(t, -1, sidebarTabAt(rd, s, s.X+10, s.Y+10))
 }
 
 func TestSidebar_Wheel(t *testing.T) {
@@ -156,7 +158,7 @@ func TestSidebar_Wheel(t *testing.T) {
 		}
 	}
 
-	rects, _ := sidebarTabRects(testRD, s)
+	rects, _ := sidebarTabRects(ctx.RD, s)
 
 	require.Equal(t, 1, s.Press(&rasm.InputEvent{X: rects[1].Xmin + 1, Y: rects[1].Ymin + 1}))
 	require.Equal(t, 1, s.Current)
@@ -174,9 +176,10 @@ func TestSidebar_Wheel(t *testing.T) {
 func TestSidebar_Draw(t *testing.T) {
 	regionSetup()
 
-	r := drawRig(120, 200)
+	rd := rasm.NewRenderer()
+	r := fieldtest.Frame(rd, 120, 200)
 	// a bare draw of the rotated text helper: some white ink lands
-	New(Opt{}).textRotated(testRD, 20, 10, "Item", [4]uint8{255, 255, 255, 255})
+	New(Opt{}).textRotated(rd, 20, 10, "Item", [4]uint8{255, 255, 255, 255})
 
 	var lit int
 
@@ -222,19 +225,4 @@ func TestSidebar_TextRotated(t *testing.T) {
 			require.Contains(t, key.text, fmt.Sprintf("tab %d-", g))
 		}
 	}
-}
-
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
-func testFrame(r *gpu.Raster) {
-	testRD.BeginFrame(r, r.Width(), r.Height())
-}
-
-func drawRig(w, h int) *gpu.Raster {
-	r := gpu.NewRaster(w, h)
-	testFrame(r)
-	testRD.ClipReset(w, h)
-
-	return r
 }

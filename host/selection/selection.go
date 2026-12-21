@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"sync"
 )
 
 // Canonical host names.
@@ -83,20 +82,11 @@ type RendererInfo struct {
 	Candidates []RendererOption
 }
 
-// Selection is the resolved host and renderer for the current process.
+// Selection is the resolved host and renderer for one window.
 type Selection struct {
 	Host     HostInfo
 	Renderer RendererInfo
 }
-
-// shared: every window must see the same process overrides before consulting the environment.
-var (
-	mu               sync.Mutex
-	hostOverride     string
-	hostSet          bool
-	rendererOverride string
-	rendererSet      bool
-)
 
 // NormalizeHost maps aliases to a canonical name; empty means auto.
 func NormalizeHost(name string) (string, error) {
@@ -144,64 +134,13 @@ func NormalizeRenderer(name string) (string, error) {
 	return "", fmt.Errorf("%w: %q", ErrUnknownRenderer, name)
 }
 
-// SetHost stores a host override; auto clears it.
-func SetHost(name string) error {
-	n, err := NormalizeHost(name)
-	if err != nil {
-		return err
+// RendererRequest uses RASM_GPU when the window has no preference.
+func RendererRequest(name string) (string, error) {
+	if name == "" {
+		name = os.Getenv(RendererEnv)
 	}
 
-	mu.Lock()
-
-	hostSet = n != Auto
-	hostOverride = n
-	mu.Unlock()
-
-	return nil
-}
-
-// SetRenderer stores a renderer override; auto clears it.
-func SetRenderer(name string) error {
-	n, err := NormalizeRenderer(name)
-	if err != nil {
-		return err
-	}
-
-	mu.Lock()
-
-	rendererSet = n != Auto
-	rendererOverride = n
-	mu.Unlock()
-
-	return nil
-}
-
-// HostRequest is the override, else RASM_HOST, else auto.
-func HostRequest() (string, error) {
-	mu.Lock()
-
-	set, value := hostSet, hostOverride
-	mu.Unlock()
-
-	if set {
-		return value, nil
-	}
-
-	return NormalizeHost(os.Getenv(HostEnv))
-}
-
-// RendererRequest is the override, else RASM_GPU, else auto.
-func RendererRequest() (string, error) {
-	mu.Lock()
-
-	set, value := rendererSet, rendererOverride
-	mu.Unlock()
-
-	if set {
-		return value, nil
-	}
-
-	return NormalizeRenderer(os.Getenv(RendererEnv))
+	return NormalizeRenderer(name)
 }
 
 // PlanHosts orders the hosts to try; explicit is true for a forced host.
@@ -308,9 +247,13 @@ func SupportedRenderers(host string) map[string]bool {
 	}
 }
 
-// ResolveHost reads the request and resolves it against real availability.
-func ResolveHost(candidates []HostOption) (HostInfo, error) {
-	mode, err := HostRequest()
+// ResolveHost checks availability, using RASM_HOST when name is empty.
+func ResolveHost(name string, candidates []HostOption) (HostInfo, error) {
+	if name == "" {
+		name = os.Getenv(HostEnv)
+	}
+
+	mode, err := NormalizeHost(name)
 	if err != nil {
 		return HostInfo{}, err
 	}
@@ -328,8 +271,8 @@ func ResolveHost(candidates []HostOption) (HostInfo, error) {
 }
 
 // ResolveRenderer reads the request and resolves it for the host.
-func ResolveRenderer(host string, candidates []RendererOption) (RendererInfo, error) {
-	mode, err := RendererRequest()
+func ResolveRenderer(name, host string, candidates []RendererOption) (RendererInfo, error) {
+	mode, err := RendererRequest(name)
 	if err != nil {
 		return RendererInfo{}, err
 	}

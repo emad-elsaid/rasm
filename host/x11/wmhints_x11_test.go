@@ -7,7 +7,6 @@ package x11
 import (
 	"encoding/binary"
 	"os"
-	"sync"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -111,22 +110,12 @@ func TestMotifHintBytes(t *testing.T) {
 
 func TestWindow_WMGet(t *testing.T) {
 	t.Run("X11WMGetNoWindow", func(t *testing.T) {
-		saveHost(t)
-		hostMu.Lock()
-
-		hostScreenW, hostScreenH, hostScale = 1920, 1080, 1.25
-		hostMu.Unlock()
+		t.Setenv("DISPLAY", "")
 
 		var nilWin *Window
 
-		w, h, ok := nilWin.WMGet("screen")
-		require.True(t, ok)
-		require.Equal(t, float64(1920), w)
-		require.Equal(t, float64(1080), h)
-
-		s, _, ok := nilWin.WMGet("scale")
-		require.True(t, ok)
-		require.Equal(t, 1.25, s)
+		_, _, ok := nilWin.WMGet("screen")
+		require.False(t, ok)
 
 		_, _, ok = nilWin.WMGet("pointer")
 		require.False(t, ok)
@@ -299,20 +288,11 @@ func TestWindow_WMGet(t *testing.T) {
 			t.Fatal("no X11 display")
 		}
 
-		hostMu.Lock()
+		t.Setenv("RASM_UI_SCALE", "1.25")
 
-		oldW, oldH, oldS := hostScreenW, hostScreenH, hostScale
-
-		hostScreenW, hostScreenH = 0, 0
-		hostDisplayOnce = sync.Once{}
-		hostMu.Unlock()
-
-		defer func() {
-			hostMu.Lock()
-
-			hostScreenW, hostScreenH, hostScale = oldW, oldH, oldS
-			hostMu.Unlock()
-		}()
+		s, _, ok := (*Window)(nil).WMGet("scale")
+		require.True(t, ok)
+		require.Equal(t, 1.25, s)
 
 		w, h, ok := (*Window)(nil).WMGet("screen")
 		require.True(t, ok)

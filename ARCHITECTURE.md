@@ -7,6 +7,7 @@ The [original port record](docs/history/port.md) is historical; no external chec
 ## Start here
 
 - Applications: `app` owns the window lifecycle. Compose concrete `widgets/*` values.
+- Linux windows: `host.Options.WindowFactory()` shares a Wayland display or X11 loop among related windows. Each app creates its own factory by default.
 - Style: each context owns its palette, text settings, scale and layout epoch. `ThemeRegistry.Apply` takes a snapshot. Reloading a definition never wakes a window.
 - Extensions: embed `rasm.Base`, bind components with `rasm.InitBase`, and implement the capabilities you need.
 - Ownership: roots and headers must be detached before mounting. Each context drives its own `anim.Player` and wakes only its host. Standalone targets use an explicit player. Callers own custom property IDs through `anim.Properties`. External loop drivers defer `App.Close` until after the loop returns.
@@ -36,7 +37,7 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `internal/colorfield` | Transparency palette, HSV conversion and wheel coordinates shared by rasterizers and controls. | no module package |
 | `gpu` | Raster drawing, text engine and the Sink primitive stream. Attaching a sink releases the CPU frame. | gpu/internal/software, internal/colorfield |
 | `gpu/internal/software` | Lazy CPU pixel storage and previous-frame damage tiles, shared by direct and streamed software rendering. | none |
-| `gpu/imbuf` | Pixel buffers, scaling and still-image decoding through Go's `image` registry. | gpu only |
+| `gpu/imbuf` | Pixel buffers, scaling and caller-owned `Decoders` with Go's `image` registry as the still-image fallback. Each `ImageCache` owns its selection. | gpu only |
 | `gpu/imbuf/<format>` | Application-selected animation, vector and specialized raster decoders; `all` also imports standard raster formats. | gpu/imbuf and shared codec helpers |
 | `gpu/backends/internal/dl` | Run-time shared-library loading for the GPU backends, without cgo. | no module package |
 | `gpu/backends/internal/frame` | Shared frame builder, texture atlas, caches and native target lifetime through UI submission. | gpu only |
@@ -57,7 +58,7 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `host/win32` | Thread-owned Win32 windows with one message loop per UI thread, Direct3D 11 and GDI fallback. | gpu, gpu/backends/d3d11, rasm, internal/desktop and host helpers; never app |
 | `host/cocoa` | Main-thread AppKit host with a Metal layer and Core Graphics fallback. | gpu, gpu/backends/metal, rasm, internal/desktop and host helpers; never app |
 | `host/hostutil` | Policy shared by the window hosts: clipboard and cursor shape mapping. | rasm only |
-| `host/selection` | Host and renderer names, overrides, availability and selection plans. | no module package |
+| `host/selection` | Host and renderer names, per-window requests, environment defaults, availability and selection plans. | no module package |
 | `host/wasm` | Browser window host over syscall/js and a canvas. | gpu, gpu/backends/webgl, rasm and host/hostutil |
 | `host/x11` | Pure-Go X11 window host over xgb. | gpu, gpu/backends, rasm, internal/desktop and host helpers; never app |
 | `host/wayland` | Pure-Go native Wayland window host. | gpu, gpu/backends, rasm, internal/desktop and host helpers; never app |

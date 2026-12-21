@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package hdr enables HDR decoding in imbuf.
+// Package hdr provides HDR decoding in imbuf.
 package hdr
 
 import (
@@ -221,8 +221,9 @@ func decodeHDR(d []byte) *imbuf.ImBuf {
 	return ib
 }
 
-func init() {
-	codec.RegisterStill(imbuf.ImageHDR, isHDR, probe, decodeHDR)
+// Decoder returns the HDR codec.
+func Decoder() imbuf.Decoder {
+	return codec.Still(imbuf.ImageHDR, isHDR, probe, decodeHDR)
 }
 
 func probe(data []byte) (int, int, bool) {

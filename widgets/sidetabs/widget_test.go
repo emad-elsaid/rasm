@@ -11,30 +11,20 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/stretchr/testify/require"
 )
 
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
 func labelNode(text string) *rasm.Base {
 	return label.New(text, label.Opt{}).BaseWidget()
-}
-
-func drawRig(w, h int) *gpu.Raster {
-	r := gpu.NewRaster(w, h)
-	testRD.BeginFrame(r, w, h)
-	testRD.ClipReset(w, h)
-
-	return r
 }
 
 func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
-func overflowSide(h int) *Sidetabs {
+func overflowSide(rd *rasm.Renderer, h int) *Sidetabs {
 	n := New(nil, Opt{})
 
 	n.Items = make([]string, 12)
@@ -43,7 +33,7 @@ func overflowSide(h int) *Sidetabs {
 	}
 
 	n.X, n.Y, n.W, n.H = 5, 10, 200, h
-	n.Arrange(testRD)
+	n.Arrange(rd)
 
 	return n
 }
@@ -68,7 +58,8 @@ func requireSideVisible(t *testing.T, n *Sidetabs, i int) {
 }
 
 func TestSidetabs_Wheel(t *testing.T) {
-	n := overflowSide(100)
+	rd := rasm.NewRenderer()
+	n := overflowSide(rd, 100)
 	require.Greater(t, sideExtent(n), n.H)
 
 	bar := &rasm.InputEvent{X: n.X + 2, Y: n.Y + 30}
@@ -83,14 +74,15 @@ func TestSidetabs_Wheel(t *testing.T) {
 
 	require.Equal(t, 1, n.Current)
 
-	tall := overflowSide(2000)
+	tall := overflowSide(rd, 2000)
 	tall.Wheel(bar)
 	require.Zero(t, tall.Scroll)
 	require.Equal(t, 1, tall.Current) // today's behaviour: the bar cycles tabs
 }
 
 func TestSidetabs_Press(t *testing.T) {
-	n := overflowSide(140)
+	rd := rasm.NewRenderer()
+	n := overflowSide(rd, 140)
 	s := coretest.New(n, 200, 140)
 
 	defer s.Close()
@@ -128,7 +120,8 @@ func TestSidetabs_Press(t *testing.T) {
 }
 
 func TestSideBarW(t *testing.T) {
-	n := overflowSide(100)
+	rd := rasm.NewRenderer()
+	n := overflowSide(rd, 100)
 	total := sideExtent(n)
 	n.SelectTab(11)
 	require.Equal(t, total-n.H, n.Scroll)
@@ -146,11 +139,11 @@ func TestSideBarW(t *testing.T) {
 	require.Less(t, n.Scroll, mid)
 
 	n.Scroll = 100000
-	n.Arrange(testRD)
+	n.Arrange(rd)
 	require.Equal(t, total-n.H, n.Scroll)
 
 	n.H = 2000
-	n.Arrange(testRD)
+	n.Arrange(rd)
 	require.Zero(t, n.Scroll)
 }
 
@@ -159,14 +152,15 @@ func fillSentinel(r *gpu.Raster, w, h int) {
 }
 
 func TestSidetabs_Draw(t *testing.T) {
-	r := drawRig(300, 300)
+	rd := rasm.NewRenderer()
+	r := fieldtest.Frame(rd, 300, 300)
 	fillSentinel(r, 300, 300)
 
 	sentinel := pixel(r, 0, 0)
-	n := overflowSide(100)
+	n := overflowSide(rd, 100)
 
 	n.X, n.Y = 20, 20
-	n.Draw(testRD)
+	n.Draw(rd)
 
 	for y := n.Y + n.H; y < 300; y++ {
 		for x := n.X; x < n.X+sideBarW(n); x++ {

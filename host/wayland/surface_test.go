@@ -61,21 +61,21 @@ func TestHostState_Present(t *testing.T) {
 func TestHostState_EnsureCursorShape(t *testing.T) {
 	liveHost(t)
 
-	if g.cursorShapeManager == nil {
-		t.Fatal("no wp_cursor_shape_manager_v1")
-	}
-
-	if g.pointer == nil {
-		t.Fatal("no pointer")
-	}
-
 	ctx := rasm.NewContext(column.New(column.Opt{}))
 	win, err := NewWindow("cursor shape", ctx, 32, 32)
 	require.NoError(t, err)
 
 	defer win.Free()
 
-	require.True(t, g.ensureCursorShape(), "the cursor shape device is bound to the pointer")
+	if win.host.cursorShapeManager == nil {
+		t.Fatal("no wp_cursor_shape_manager_v1")
+	}
+
+	if win.host.pointer == nil {
+		t.Fatal("no pointer")
+	}
+
+	require.True(t, win.host.ensureCursorShape(), "the cursor shape device is bound to the pointer")
 }
 
 func TestHostState_PointerButton(t *testing.T) {

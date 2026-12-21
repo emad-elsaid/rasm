@@ -8,7 +8,8 @@ in this repository, using `AGENTS.md` for project conventions.
 - Build apps with `app` and widgets. Build extensions with `rasm.Base` and capabilities.
 - Review exported changes in the pull request API comparison. Prefer one canonical operation per behavior.
 - Keep new state on its owner. Document any necessary new package variable with `// shared: reason`.
-- In `anim` and `widgets`, limit production package variables to nonempty lookup tables and exported error sentinels.
+- Keep renderer fixtures, callbacks and runtime constructors out of package variables, including in tests.
+- In `anim` and `widgets`, limit package variables to nonempty lookup tables and exported error sentinels.
 - Run `go vet ./...`, `golangci-lint run ./...` and the headless tests.
 
 ## Writing documentation

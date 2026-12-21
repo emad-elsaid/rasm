@@ -267,13 +267,20 @@ func (c *Store) rekey(e *entry, target imbuf.ImageFit) {
 }
 
 // Decode reads the source outside the lock and prepares the result for Complete.
-func (req *Request) Decode(data []byte, decode func(string, imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit)) {
+func (req *Request) Decode(
+	set *imbuf.Decoders, data []byte, decode func(string, imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit),
+) {
 	start := time.Now()
 
-	if data != nil {
-		req.ib, req.target = decodeBytes(data, req.target)
-	} else {
+	switch {
+	case data != nil:
+		req.ib, req.target = decodeBytes(set, data, req.target)
+	case decode != nil:
 		req.ib, req.target = decode(req.entry.source, req.target)
+	default:
+		if encoded, err := ReadFile(nil, req.entry.source); err == nil {
+			req.ib, req.target = decodeBytes(set, encoded, req.target)
+		}
 	}
 
 	req.duration = time.Since(start).Truncate(time.Microsecond)

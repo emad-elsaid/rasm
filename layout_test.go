@@ -10,12 +10,8 @@ import (
 )
 
 func TestContext_DamageMoved(t *testing.T) {
-	r := gpu.NewRaster(400, 300)
 	root := newTestStack()
 	ctx := NewContext(root)
-
-	testFrame(r)
-	testRD.ClipReset(400, 300)
 
 	root.X, root.Y, root.W, root.H = 0, 0, 400, 300
 

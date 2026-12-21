@@ -43,18 +43,25 @@ On Linux the bundle resolves a host in this order:
 3. **Headless**, when neither connects. `host.NewWindow` returns
    `rasm.ErrNoHost`.
 
-`RASM_HOST` or `host.SetHost` replaces the automatic plan:
+Use `host.Options` to choose a host and renderer for one app and its child windows.
+On Linux, windows from the same factory share an event loop. Create a separate
+factory for each independent window group. The first successful open selects
+the host for the group.
 
-- `RASM_HOST=wayland` or `host.SetHost("wayland")` forces Wayland.
-- `RASM_HOST=cocoa` or `host.SetHost("cocoa")` forces AppKit on macOS.
-- `RASM_HOST=win32` or `host.SetHost("windows")` forces Win32 on Windows.
-- `RASM_HOST=x11`/`xlib` or `host.SetHost("x11")` forces X11.
-- `host.SetHost("auto")` clears the override and restores the automatic order.
-  Use `RASM_HOST=auto` if your Go code doesn't override the host.
-- `headless` forces the no-window choice.
+```go
+opts := host.Options{Host: "x11", Renderer: "software"}
+a := app.NewAppWith("Demo", [2]int{640, 480}, app.Opts{
+	NewWindow: opts.WindowFactory(),
+})
+```
+
+An empty `Host` uses `RASM_HOST`. An empty `Renderer` uses `RASM_GPU`.
+Set either field to `"auto"` to use the automatic order regardless of the environment.
+Host names include `wayland`, `cocoa`, `win32` or `windows`, `x11` or `xlib`,
+and `headless` for no window.
 
 Without a compositor, `RASM_HOST=wayland` makes `NewWindow` fail without
-fallback. `host.SetHost` validates the forced host up front. It returns
+fallback. Call `opts.Selected()` to check the host before opening a window. It returns
 `selection.ErrHostUnavailable` for an unavailable host or `selection.ErrUnknownHost`
 for an unknown name instead of choosing another host. The automatic path checks
 `wayland.Supported()` first, so it falls back to X11, then headless.
@@ -287,8 +294,10 @@ If a swap fails, the host detaches the sink, marks the raster dirty, and continu
 Transparent windows stay on software and use 32-bit pixels with alpha,
 red, green, and blue channels in that order.
 
-`host/x11` also exposes `SetKeepAlive` and `SetStopCheck` for hosts that
-drive `Pump` themselves.
+For direct control of the loop, open windows with `NewWindowWithRenderer` on
+one `x11.Runtime` or `wayland.Runtime`. The runtime owns `SetKeepAlive`,
+`SetStopCheck`, and `WakeInit`. Call `Wake` from another goroutine to signal
+the loop.
 
 Live tests open real toplevels: `TestNewWindow/X11WindowLive`, `TestWindow_RenderNow`,
 `TestWindow_ClipGet/X11ClipboardExternalLive`, and `TestWindow_WMGet/X11WMLive`. The GPU paths are
@@ -434,12 +443,10 @@ through its private Sway socket. These synthetic routing tests pass headless:
 `host/wasm` runs WebAssembly in the browser through `syscall/js`. It implements the same
 `rasm.HostWindow` contract as the native hosts.
 
-- **Canvas**: the host looks for the element whose ID matches `wasm.CanvasID`.
-  The default is `rasm-canvas`. If the element doesn't exist and the document
-  has a body, the host creates the canvas. `SetCanvasID` renames it.
+- **Canvas**: the host looks for `rasm-canvas` and creates it if needed.
+  Use `wasm.NewWindowOnCanvas` to select a different DOM ID for each window.
 - **Injected canvas**: when the embedder sets `globalThis.__rasm_canvas` to an
-  `HTMLCanvasElement`, the host captures it once per instance and uses it
-  instead of looking up the id.
+  `HTMLCanvasElement`, each new window uses it unless you specify a canvas ID.
 - **Frames**: the host uses `webgl.NewFromElement` to draw the sink stream
   directly to the canvas with WebGL. If WebGL is unavailable or you set
   `RASM_GPU=software`, the host copies damaged raster rectangles into canvas
@@ -466,9 +473,7 @@ The browser host tries WebGL first, then software `ImageData`. `RASM_GPU=webgl`
 forces WebGL and `RASM_GPU=software` keeps the deterministic Canvas2D path.
 Both paths use the same canvas sizing, device pixel ratio, cursor, and clipboard behavior.
 WebGL text uses the Canvas2D fallback, so glyph shapes can differ from the
-software raster. Use `RASM_GPU=software` for pixel comparisons. The shared docs
-example runner, `docs/examples/example.Run`, calls `host.SetRenderer("software")`
-so every example canvas stays on the deterministic `ImageData` path. See
+software raster. Use `RASM_GPU=software` for pixel comparisons. See
 [WebGL](/guide/renderers#webgl).
 
 ### Documentation player
@@ -597,10 +602,13 @@ callbacks without changing the window's presentation mode.
 - Browsers control pacing and don't implement `rasm.VSyncWindow`. The input
   queue preserves discrete events and coalesces adjacent pointer positions.
 
-For X11 and Wayland, `hostutil.SetClipboardBudget(bytes)` and
-`hostutil.SetClipboardTimeout(duration)` configure native clipboard transfers.
-Nonpositive values restore 16 MiB and 300 ms. X11 uses incremental transfers
-when the selection exceeds the connection's request size.
+On X11 and Wayland, call `win.SetClipboardBudget(bytes)` and
+`win.SetClipboardTimeout(duration)` on each window to limit native transfers
+and the wait for a clipboard owner. Nonpositive values restore the defaults
+of 16 MiB and 300 ms. X11 uses incremental transfers when the selection
+exceeds the connection's request size. Wayland also applies the receiving
+window's limits to primary selection and drag-and-drop reads. On Windows,
+`win.SetClipboardBudget(bytes)` limits clipboard reads in `image/png` format.
 
 ### Using a custom host
 

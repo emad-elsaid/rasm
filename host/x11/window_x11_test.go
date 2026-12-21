@@ -392,50 +392,46 @@ func TestFindARGBVisual(t *testing.T) {
 	require.False(t, ok)
 }
 
-func TestKeepAlive(t *testing.T) {
-	saveHost(t)
+func TestRuntime_KeepAlive(t *testing.T) {
+	var r, other Runtime
 
 	calls := 0
 
-	require.True(t, WakeInit(func() { calls++ }))
-	SetKeepAlive(true)
-	require.True(t, KeepAlive())
+	require.True(t, r.WakeInit(func() { calls++ }))
+	r.SetKeepAlive(true)
+	require.True(t, r.KeepAlive())
+	require.False(t, other.KeepAlive())
+	r.SetStopCheck(func() bool { return true })
+	require.NotNil(t, r.StopCheck())
+	require.Nil(t, other.StopCheck())
 
-	stop := func() bool { return true }
-	SetStopCheck(stop)
-	require.NotNil(t, StopCheck())
-
-	w := &Window{}
-
-	Wake()
-	Wake() // coalesced
-	w.drainWake()
+	r.Wake()
+	r.Wake()
+	other.drainWake()
+	require.Zero(t, calls)
+	r.drainWake()
 	require.Equal(t, 1, calls)
-	w.drainWake()
+	r.drainWake()
 	require.Equal(t, 1, calls)
-
-	WakeInit(nil)
-	SetKeepAlive(false)
-	SetStopCheck(nil)
-	drainHostWakeForTest()
 }
 
 func TestWindow_Run(t *testing.T) {
-	saveHost(t)
+	var r Runtime
 
 	fired := 0
 	w := &Window{
-		xid:    1,
-		events: make(chan xgb.Event),
-		wake:   make(chan struct{}, 1),
+		runtime: &r,
+		xid:     1,
+		events:  make(chan xgb.Event),
+		wake:    make(chan struct{}, 1),
 		timers: map[int64]*windowTimer{
 			1: {id: 1, due: time.Now().Add(-time.Second), user: true},
 		},
 		cb: rasm.WindowCallbacks{OnTimer: func(any, rasm.HostWindow, int) { fired++ }},
 	}
 
-	SetKeepAlive(true)
-	SetStopCheck(func() bool { return true })
+	r.SetKeepAlive(true)
+	r.SetStopCheck(func() bool { return true })
 
 	done := make(chan error, 1)
 
@@ -443,7 +439,7 @@ func TestWindow_Run(t *testing.T) {
 		done <- w.Run()
 	}()
 
-	Wake() // a turn, then the stop check
+	r.Wake() // a turn, then the stop check
 
 	select {
 	case err := <-done:
@@ -453,33 +449,6 @@ func TestWindow_Run(t *testing.T) {
 	}
 
 	require.Equal(t, 1, fired)
-	SetKeepAlive(false)
-	SetStopCheck(nil)
-	drainHostWakeForTest()
-}
-
-func saveHost(t testing.TB) {
-	t.Helper()
-	hostMu.Lock()
-
-	kw, ks, kc, kq := hostKeepAlive, hostStop, hostWakeCB, hostQuit
-	sw, sh, sc := hostScreenW, hostScreenH, hostScale
-	hostMu.Unlock()
-	t.Cleanup(func() {
-		hostMu.Lock()
-
-		hostKeepAlive, hostStop, hostWakeCB, hostQuit = kw, ks, kc, kq
-		hostScreenW, hostScreenH, hostScale = sw, sh, sc
-		hostMu.Unlock()
-		drainHostWakeForTest()
-	})
-}
-
-func drainHostWakeForTest() {
-	select {
-	case <-hostWake:
-	default:
-	}
 }
 
 func getPropertyU32(t *testing.T, conn *xgb.Conn, xid xproto.Window, prop xproto.Atom) []uint32 {

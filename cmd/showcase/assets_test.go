@@ -17,13 +17,7 @@ func TestMakeAssets(t *testing.T) {
 		other := filepath.Join(dir, "unrelated.txt")
 		require.NoError(t, os.WriteFile(other, []byte("mine"), 0o644))
 
-		old := gifWriter
-
-		gifWriter = func(string) error { return errors.New("boom") }
-
-		t.Cleanup(func() { gifWriter = old })
-
-		a, err := makeAssets(dir)
+		a, err := generateAssets(dir, func(string) error { return errors.New("boom") })
 		require.Error(t, err)
 		require.Equal(t, mediaAssets{}, a)
 		require.FileExists(t, other)

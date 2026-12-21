@@ -300,12 +300,15 @@ func (h *hostState) dragDrop() {
 
 	h.drag = nil
 
-	text, ok := "", true
+	var (
+		text string
+		ok   bool
+	)
 
 	if src, _ := h.dragOrigin(); src != nil {
-		text = h.dragPayload(d.mime) // a drag from this process: no pipe
+		text, ok = d.win.localOfferText(h.dragPayload(d.mime))
 	} else {
-		text, ok = readOfferText(d.offer, 1, d.mime) // data_offer.receive
+		text, ok = d.win.readOfferText(d.offer, 1, d.mime) // data_offer.receive
 	}
 
 	e := DragEvent{Phase: DragDrop, X: d.x, Y: d.y, Mime: d.mime, Text: text}

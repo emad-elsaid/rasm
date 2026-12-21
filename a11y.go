@@ -164,11 +164,11 @@ type A11yRequest struct {
 type A11yPublisher func(nodes []A11yNode, focus uint64)
 
 // shared: nodes need distinct accessibility IDs even before mounting.
-var a11ySeq uint64
+var a11ySeq atomic.Uint64
 
 // NewA11yID allocates a node creation id for the a11y tree.
 func NewA11yID() uint64 {
-	return atomic.AddUint64(&a11ySeq, 1)
+	return a11ySeq.Add(1)
 }
 
 // A11yHooks define the accessibility lifecycle callbacks.

@@ -12,11 +12,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
 func TestPickerEnumSegment(t *testing.T) {
 	t.Run("EnumSegmentsSelectAndHover", func(t *testing.T) {
+		rd := rasm.NewRenderer()
 		ctx, root := menutest.PickerRig(t)
 		e := New("", nil, "", Opt{})
 
@@ -26,11 +24,11 @@ func TestPickerEnumSegment(t *testing.T) {
 
 		e.X, e.Y, e.W, e.H = 10, 10, 90, rasm.Unit()
 
-		w, h := e.Measure(testRD)
+		w, h := e.Measure(rd)
 
 		expected := 0
 		for i := range e.Items {
-			expected += pickerEnumSegW(testRD, e, i)
+			expected += pickerEnumSegW(rd, e, i)
 		}
 
 		require.Equal(t, expected, w)
@@ -38,15 +36,15 @@ func TestPickerEnumSegment(t *testing.T) {
 
 		// horizontal segments split the width evenly
 		s0, s1, s2 := pickerEnumSegment(
-			testRD,
+			rd,
 			e,
 			0,
 		), pickerEnumSegment(
-			testRD,
+			rd,
 			e,
 			1,
 		), pickerEnumSegment(
-			testRD,
+			rd,
 			e,
 			2,
 		)
@@ -76,12 +74,13 @@ func TestPickerEnumSegment(t *testing.T) {
 		ev.Label = "Mode"
 		ev.Items = []string{"A", "B"}
 
-		vw, vh := rasm.Natural(ev, testRD)
-		require.GreaterOrEqual(t, vw, int(testRD.TextWidth("Mode", false)))
+		vw, vh := rasm.Natural(ev, rd)
+		require.GreaterOrEqual(t, vw, int(rd.TextWidth("Mode", false)))
 		require.Equal(t, 2*rasm.Unit()+rasm.Unit(), vh)
 	})
 
 	t.Run("A11yEnumSegmentsAndSelection", func(t *testing.T) {
+		rd := rasm.NewRenderer()
 		ctx, root := a11yRig()
 		a11y.Install(ctx)
 
@@ -110,7 +109,7 @@ func TestPickerEnumSegment(t *testing.T) {
 		require.Equal(t, uint16(rasm.RoleRadioGroup), group.Role)
 
 		for i, name := range enum.Items {
-			s := pickerEnumSegment(testRD, enum, i)
+			s := pickerEnumSegment(rd, enum, i)
 			item := menutest.A11yByName(t, nodes, name)
 			require.Equal(t, uint16(rasm.RoleRadio), item.Role)
 			require.Equal(t, float32(s.Xmin), item.X)
@@ -131,6 +130,7 @@ func TestPickerEnumSegment(t *testing.T) {
 }
 
 func TestEnum_Press(t *testing.T) {
+	rd := rasm.NewRenderer()
 	en := New("", nil, "", Opt{})
 
 	en.Items = []string{"One", "Two", "Three"}
@@ -138,7 +138,7 @@ func TestEnum_Press(t *testing.T) {
 
 	en.Value = 2
 
-	w, h := rasm.Natural(en, testRD)
+	w, h := rasm.Natural(en, rd)
 	require.Equal(t, 3*rasm.Unit(), h)
 
 	// a vertical press picks by y

@@ -11,6 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/stretchr/testify/require"
 )
 
@@ -27,31 +28,23 @@ func listRig(t *testing.T, n *Gridview, items []string, w, h int) (*rasm.Context
 	return ctx, n
 }
 
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
 func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
-func drawRig(w, h int) {
-	r := gpu.NewRaster(w, h)
-	testRD.BeginFrame(r, w, h)
-	testRD.ClipReset(w, h)
-}
-
 func TestGridview_Measure(t *testing.T) {
+	rd := rasm.NewRenderer()
 	g := New(nil, 0, Opt{})
 	require.NotNil(t, g)
 	require.Equal(t, float32(4), g.Tile)
 	require.Equal(t, float32(2), g.HeightUnits)
 
-	_, h := rasm.Natural(g, testRD)
+	_, h := rasm.Natural(g, rd)
 	require.Equal(t, 2*(tilePx(g)+rasm.Pad())+rasm.Pad(), h)
 
 	g.SetTile(2)
 
-	_, h = rasm.Natural(g, testRD)
+	_, h = rasm.Natural(g, rd)
 	require.Equal(t, 2*(40+rasm.Pad())+rasm.Pad(), h)
 
 	ctx := rasm.NewContext(g)
@@ -146,7 +139,8 @@ func TestGridview_Wheel(t *testing.T) {
 }
 
 func TestGridview_Draw(t *testing.T) {
-	drawRig(220, 200)
+	rd := rasm.NewRenderer()
+	r := fieldtest.Frame(rd, 220, 200)
 
 	g := New(nil, 0, Opt{})
 
@@ -156,21 +150,21 @@ func TestGridview_Draw(t *testing.T) {
 
 	ctx.WinW, ctx.WinH = 220, 200
 	ctx.Layout()
-	rasm.DrawTree(g, testRD)
+	rasm.DrawTree(g, rd)
 
 	t0 := gridTile(g, 0)
-	sel := pixel(testRD.R, t0.Xmin+t0.W()/2, t0.Ymin+3)
+	sel := pixel(r, t0.Xmin+t0.W()/2, t0.Ymin+3)
 	require.Equal(t, uint32(0x4772B3), sel, "the selected tile fills with inner_sel")
 
 	t1 := gridTile(g, 1)
-	plain := pixel(testRD.R, t1.Xmin+t1.W()/2, t1.Ymin+3)
+	plain := pixel(r, t1.Xmin+t1.W()/2, t1.Ymin+3)
 	require.NotEqual(t, sel, plain, "unselected tiles keep the preview tint")
 
 	// a preview color replaces the icon rectangle
 	SetColors(g, [][4]float32{{1, 0, 0, 1}})
-	rasm.DrawTree(g, testRD)
+	rasm.DrawTree(g, rd)
 
-	preview := pixel(testRD.R, t0.Xmin+t0.W()/2, t0.Ymin+30)
+	preview := pixel(r, t0.Xmin+t0.W()/2, t0.Ymin+30)
 	require.Equal(t, uint32(0xFF0000), preview)
 }
 

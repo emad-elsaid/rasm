@@ -40,12 +40,6 @@ var (
 	errProbeFailed    = errors.New("compositor rejected every modifier")
 )
 
-// shared: tests force linear modifiers or probe failures across the display's negotiation paths.
-var (
-	dmabufLinearOnly bool
-	dmabufProbeFail  func(mod uint64) bool
-)
-
 // dmabufSource is a presenter that can render into exported dmabuf images.
 type dmabufSource interface {
 	gpuFrameSource
@@ -102,14 +96,6 @@ func dmabufNegotiate(o dmabufOffer, vk []vulkan.DmabufFormat, vkDevs []uint64) (
 
 	if i := slices.Index(mods, drmModLinear); i >= 0 {
 		mods = append(slices.Delete(mods, i, i+1), drmModLinear)
-	}
-
-	if dmabufLinearOnly {
-		if !slices.Contains(mods, drmModLinear) {
-			return nil, "", errNoCommonMod
-		}
-
-		mods = []uint64{drmModLinear}
 	}
 
 	return mods, match, nil
@@ -244,7 +230,7 @@ func (h *hostState) waitFirstDmabuf(win *Window, s *dmabufSet) {
 				}
 			}
 
-			h.deferred = append(h.deferred, event.run)
+			h.deferred = append(h.deferred, event)
 		case <-timer.C:
 			debugLog("first dmabuf pending; using readback until the compositor replies")
 
@@ -319,7 +305,7 @@ func (h *hostState) dmaCreate(win *Window, src dmabufSource, s *dmabufSet, mod u
 	s.pending, s.creating = len(imgs), true
 	for i, img := range imgs {
 		done := func(b *wl.Buffer, ok bool) { h.dmaCreated(win, src, s, i, b, ok) }
-		if dmabufProbeFail != nil && dmabufProbeFail(mod) {
+		if win.rejectModifier != nil && win.rejectModifier(mod) {
 			done(nil, false)
 
 			continue

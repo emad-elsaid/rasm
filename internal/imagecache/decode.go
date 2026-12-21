@@ -47,19 +47,9 @@ func ReadFile(fsys fs.FS, path string) ([]byte, error) {
 	return data, err
 }
 
-// DecodeFile decodes a file and resolves deferred whole-image sizing.
-func DecodeFile(source string, target imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit) {
-	data, err := ReadFile(nil, source)
-	if err != nil {
-		return nil, target
-	}
-
-	return decodeBytes(data, target)
-}
-
-func decodeBytes(data []byte, target imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit) {
+func decodeBytes(set *imbuf.Decoders, data []byte, target imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit) {
 	if target.Fit < imbuf.FitWhole {
-		ib, _ := imbuf.DecodeFit(data, target)
+		ib, _ := set.DecodeFit(data, target)
 
 		return ib, target
 	}
@@ -68,7 +58,7 @@ func decodeBytes(data []byte, target imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageF
 
 	want.Fit -= imbuf.FitWhole
 
-	info, ok := imbuf.Probe(data)
+	info, ok := set.Probe(data)
 
 	if !ok {
 		return nil, target
@@ -79,7 +69,7 @@ func decodeBytes(data []byte, target imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageF
 		return nil, target
 	}
 
-	ib, _ := imbuf.DecodeFit(data, whole)
+	ib, _ := set.DecodeFit(data, whole)
 
 	return ib, whole
 }

@@ -155,15 +155,13 @@ func (w *Window) changeLayer(a, b float64) {
 
 // WMGet queries screen size, scale, surface-relative pointer position, layer or state.
 func (w *Window) WMGet(key string) (float64, float64, bool) {
-	h := &g
-
 	switch key {
 	case "screen":
-		if len(h.outputs) == 0 {
+		if w == nil || w.host == nil || len(w.host.outputs) == 0 {
 			return 0, 0, false
 		}
 
-		return float64(h.outputs[0].w), float64(h.outputs[0].h), true
+		return float64(w.host.outputs[0].w), float64(w.host.outputs[0].h), true
 	case "scale":
 		if w == nil {
 			return 1, 1, true
@@ -176,11 +174,11 @@ func (w *Window) WMGet(key string) (float64, float64, bool) {
 
 		return float64(scale), float64(scale), true
 	case "pointer": // Wayland gives no global position: the window's own
-		if h.pointerWin == nil {
+		if w == nil || w.host == nil || w.host.pointerWin == nil {
 			return 0, 0, false
 		}
 
-		return h.px, h.py, true
+		return w.host.px, w.host.py, true
 	case "layer": // the compositor has layer-shell; the window's layer
 		layer := -1
 
@@ -195,7 +193,7 @@ func (w *Window) WMGet(key string) (float64, float64, bool) {
 		}
 
 		has := 0.0
-		if h.layerShell != nil {
+		if w != nil && w.host != nil && w.host.layerShell != nil {
 			has = 1
 		}
 

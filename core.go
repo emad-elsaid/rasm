@@ -11,17 +11,19 @@ import (
 	"github.com/emad-elsaid/rasm/anim"
 )
 
-// Version is the library version in major.minor.patch form.
-const Version = "0.6.0"
+// Version is the library version in major.minor form.
+const Version = "0.1"
 
 // VersionParts returns the major, minor and patch numbers.
 func VersionParts() (major, minor, patch int) {
-	return 0, 6, 0
+	return 0, 1, 0
 }
 
 // VersionInt encodes the version as major*10000 + minor*100 + patch.
 func VersionInt() int {
-	return 600
+	major, minor, patch := VersionParts()
+
+	return major*10000 + minor*100 + patch
 }
 
 // VersionAtLeast reports whether the library meets the requested minimum version.

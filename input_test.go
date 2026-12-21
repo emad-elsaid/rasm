@@ -22,9 +22,6 @@ type eventLog struct {
 	dbl                         int
 }
 
-// shared: synthetic hit targets need distinct names across test fixtures.
-var hotSerial int
-
 type eventClass struct {
 	Base
 	log *eventLog
@@ -115,23 +112,17 @@ func (c *pressCountTestClass) Press(*InputEvent) int {
 	return 1
 }
 
-func newEventClass(log *eventLog, cursor int) *eventClass {
-	hotSerial++
-
-	return &eventClass{
-		Meta: Metadata{Name: "hot-" + strconv.Itoa(hotSerial), Flags: ClsInteractive, Cursor: cursor},
-		log:  log,
-	}
-}
-
 type hotWidget struct {
 	*Base
 	*eventLog
 }
 
-func newHotChild(log *eventLog, x, y, w, h int) *hotWidget {
-	cls := newEventClass(log, CursorDefault)
-	n := InitBase(cls)
+func newHotChild(name string, x, y, w, h int) *hotWidget {
+	log := &eventLog{}
+	n := InitBase(&eventClass{
+		Meta: Metadata{Name: name, Flags: ClsInteractive, Cursor: CursorDefault},
+		log:  log,
+	})
 
 	n.X, n.Y, n.W, n.H = x, y, w, h
 
@@ -143,19 +134,13 @@ func newHotChild(log *eventLog, x, y, w, h int) *hotWidget {
 func inputRig(t *testing.T) (*Context, *Base, *hotWidget) {
 	t.Helper()
 
-	r := gpu.NewRaster(300, 200)
-	testFrame(r)
-	testRD.ClipReset(300, 200)
-
 	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 
-	log := &eventLog{}
-
-	w := newHotChild(log, 10, 10, 50, 30)
+	w := newHotChild("hot", 10, 10, 50, 30)
 	root.Add(w.Base)
 
 	return ctx, root, w
@@ -272,10 +257,6 @@ func TestContext_Motion(t *testing.T) {
 	})
 
 	t.Run("CursorFollowsHoverAndDrag", func(t *testing.T) {
-		r := gpu.NewRaster(300, 200)
-		testFrame(r)
-		testRD.ClipReset(300, 200)
-
 		root := newTestStack().BaseWidget()
 		ctx := NewContext(root)
 
@@ -305,10 +286,6 @@ func TestContext_Motion(t *testing.T) {
 	})
 
 	t.Run("TooltipTimer", func(t *testing.T) {
-		r := gpu.NewRaster(300, 200)
-		testFrame(r)
-		testRD.ClipReset(300, 200)
-
 		root := newTestStack().BaseWidget()
 
 		ctx := NewContext(root)
@@ -418,7 +395,7 @@ func TestContext_Key(t *testing.T) {
 		require.Equal(t, 1, w.key)
 
 		// focus takes precedence
-		other := newHotChild(&eventLog{}, 100, 100, 20, 20)
+		other := newHotChild("other", 100, 100, 20, 20)
 		ctx.Root.Add(other.Base)
 
 		ctx.Focus = other.Base
@@ -548,10 +525,6 @@ func TestContext_Wheel(t *testing.T) {
 	})
 
 	t.Run("WheelReachesWidgetThenAncestors", func(t *testing.T) {
-		r := gpu.NewRaster(300, 200)
-		testFrame(r)
-		testRD.ClipReset(300, 200)
-
 		parentWheel := 0
 		root := InitBase(&wheelTestClass{Meta: Metadata{Name: "wheel-parent"}, handle: func(*InputEvent) int {
 			parentWheel++
@@ -670,10 +643,6 @@ func TestContext_Wheel(t *testing.T) {
 
 func TestContext_ContextMenu(t *testing.T) {
 	t.Run("ContextClickTargetsHitWidget", func(t *testing.T) {
-		r := gpu.NewRaster(300, 200)
-		testFrame(r)
-		testRD.ClipReset(300, 200)
-
 		root := newTestStack().BaseWidget()
 		ctx := NewContext(root)
 

@@ -38,8 +38,8 @@ func RendererCandidates() []selection.RendererOption {
 }
 
 // requestedRenderer reads the override or RASM_GPU; errors stay visible.
-func requestedRenderer() (string, error) {
-	mode, err := selection.RendererRequest()
+func requestedRenderer(name string) (string, error) {
+	mode, err := selection.RendererRequest(name)
 	if err != nil {
 		return selection.Software, err
 	}
@@ -138,7 +138,7 @@ func rendererPlan(
 	candidates []selection.RendererOption,
 ) ([]selection.RendererOption, bool, error) {
 	if !forced {
-		mode, err := selection.RendererRequest()
+		mode, err := selection.RendererRequest("")
 		if err != nil {
 			return nil, false, err
 		}

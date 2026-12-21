@@ -179,16 +179,11 @@ func NewFromElementWithConfig(el any, cfg Config) (*Backend, error) {
 
 // Available reports whether a detached canvas can create a WebGL context.
 func Available() bool {
-	availableOnce.Do(func() { availableResult = probeWebGL() })
-
-	return availableResult
+	return available()
 }
 
 // shared: probing each window would allocate extra browser WebGL contexts.
-var (
-	availableOnce   sync.Once
-	availableResult bool
-)
+var available = sync.OnceValue(probeWebGL)
 
 func probeWebGL() bool {
 	var canvas js.Value

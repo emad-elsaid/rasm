@@ -17,22 +17,53 @@ import (
 )
 
 // NewWindow opens a window using the selected platform host.
-func NewWindow(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
-	info, err := selection.ResolveHost(hostCandidates())
-	if err != nil {
-		return nil, fmt.Errorf("rasm: %w", err)
+func (o Options) NewWindow(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
+	return o.WindowFactory()(title, ctx, w, h)
+}
+
+// WindowFactory gives related windows a common event loop and display lifetime.
+func (o Options) WindowFactory() func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
+	var (
+		wl       wayland.Runtime
+		x        x11.Runtime
+		selected string
+	)
+
+	return func(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
+		name := selected
+		if name == "" {
+			info, err := selection.ResolveHost(o.Host, hostCandidates())
+			if err != nil {
+				return nil, fmt.Errorf("rasm: %w", err)
+			}
+
+			debugSelection(info)
+
+			name = info.Name
+		}
+
+		var (
+			win rasm.HostWindow
+			err error
+		)
+
+		switch name {
+		case selection.Wayland:
+			win, err = wl.NewWindowWithRenderer(title, ctx, w, h, o.Renderer)
+		case selection.X11:
+			win, err = x.NewWindowWithRenderer(title, ctx, w, h, o.Renderer)
+		default:
+			return nil, rasm.ErrNoHost
+		}
+
+		if err != nil {
+			return nil, err
+		}
+
+		selected = name
+
+		return win, nil
 	}
-
-	debugSelection(info)
-
-	switch info.Name {
-	case selection.Wayland:
-		return wayland.NewWindow(title, ctx, w, h)
-	case selection.X11:
-		return x11.NewWindow(title, ctx, w, h)
-	}
-
-	return nil, rasm.ErrNoHost
 }
 
 // hostCandidates is the Linux priority: Wayland, X11, headless.

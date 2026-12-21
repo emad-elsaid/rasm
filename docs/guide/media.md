@@ -22,11 +22,20 @@ and video posters. A normal import also registers the decoder, so if you
 already use `png.Encode`, you need no extra import. For `.bmp` or `.tiff` files, import
 `golang.org/x/image/bmp` or `golang.org/x/image/tiff`.
 
-For animated `.gif` or `.webp` files, import `github.com/emad-elsaid/rasm/gpu/imbuf/gif`
-or `github.com/emad-elsaid/rasm/gpu/imbuf/webp`. The standard `image/gif`
-decoder alone returns the first frame. The same Rasm package prefix provides
-`hdr`, `pnm`, `qoi`, `svg` and `tga`. An image viewer can import
-`github.com/emad-elsaid/rasm/gpu/imbuf/all` to enable every decoder.
+Choose specialized decoders for each image cache. For example, to play
+animated `.gif` and `.webp` files, import `github.com/emad-elsaid/rasm/gpu/imbuf/gif`
+and `github.com/emad-elsaid/rasm/gpu/imbuf/webp`:
+
+```go
+images := rasm.NewImageCache(gif.Decoder(), webp.Decoder())
+opts := app.Opts{Images: images}
+```
+
+For an existing context, call `ctx.SetImageCache(images)`. Other caches
+can still read the first frame through Go's `image/gif` package.
+The same Rasm package prefix provides `hdr`, `pnm`, `qoi`, `svg` and `tga`.
+For every format, import `github.com/emad-elsaid/rasm/gpu/imbuf/all`
+and call `rasm.NewImageCache(all.Decoders()...)`.
 Built-in icons and raw pixels need no decoder. Use `svg` for SVG files
 supplied at runtime.
 

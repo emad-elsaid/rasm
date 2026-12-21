@@ -10,16 +10,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
-func testFrame(r *gpu.Raster) *rasm.Renderer {
-	testRD.Theme = rasm.DefaultTheme()
-	testRD.BeginFrame(r, r.Width(), r.Height())
-
-	return testRD
-}
-
 type wrapProbe struct {
 	rasm.Base
 	fullW, fitH, wrapH int
@@ -57,9 +47,9 @@ func newWrapProbe(t *testing.T, h, fullW, fitH, wrapH int) (*Scroll, *rasm.Base)
 	return sc, kid
 }
 
-func settleScroll(sc *Scroll, w, h int) {
+func settleScroll(rd *rasm.Renderer, sc *Scroll, w, h int) {
 	sc.X, sc.Y, sc.W, sc.H = 0, 0, w, h
-	sc.Arrange(testRD)
+	sc.Arrange(rd)
 }
 
 func drawnPixels(r *gpu.Raster) int {
@@ -78,7 +68,8 @@ func TestScrollLaneW(t *testing.T) {
 	t.Run("ScrollViewLane", func(t *testing.T) {
 		const w, h = 300, 200
 
-		bar := BarWidth(testRD)
+		rd := rasm.NewRenderer()
+		bar := BarWidth(rd)
 
 		tests := []struct {
 			name           string
@@ -93,11 +84,11 @@ func TestScrollLaneW(t *testing.T) {
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
 				sc, kid := newWrapProbe(t, h, w, tt.fitH, tt.wrapH)
-				settleScroll(sc, w, h)
+				settleScroll(rd, sc, w, h)
 				require.Equal(t, tt.wantW, kid.W, "the child gets the lane-free width when no bar is due")
-				require.Equal(t, tt.wantLane, scrollLaneW(testRD, sc))
+				require.Equal(t, tt.wantLane, scrollLaneW(rd, sc))
 				require.Equal(t, tt.wantH, kid.H, "the child height is the post-squeeze measurement")
-				require.Equal(t, tt.wantMax, scrollMax(testRD, sc))
+				require.Equal(t, tt.wantMax, scrollMax(rd, sc))
 
 				// the right edge belongs to the bar only in scrolling mode
 				if tt.wantLane == 0 {
@@ -109,7 +100,7 @@ func TestScrollLaneW(t *testing.T) {
 
 				// only the scrolling mode draws the bar
 				r := gpu.NewRaster(w, h)
-				rd := testFrame(r)
+				rd.BeginFrame(r, w, h)
 				sc.DrawTree(rd)
 				rd.EndFrame()
 
@@ -120,9 +111,9 @@ func TestScrollLaneW(t *testing.T) {
 				}
 
 				// a second pass keeps the same mode and geometry
-				settleScroll(sc, w, h)
+				settleScroll(rd, sc, w, h)
 				require.Equal(t, tt.wantW, kid.W)
-				require.Equal(t, tt.wantLane, scrollLaneW(testRD, sc))
+				require.Equal(t, tt.wantLane, scrollLaneW(rd, sc))
 			})
 		}
 	})
@@ -130,52 +121,54 @@ func TestScrollLaneW(t *testing.T) {
 	t.Run("ScrollViewLaneStableWhenSqueezed", func(t *testing.T) {
 		const w, h = 300, 200
 
-		bar := BarWidth(testRD)
+		rd := rasm.NewRenderer()
+		bar := BarWidth(rd)
 		sc, kid := newWrapProbe(t, h, w, h-20, h+80)
 
 		// previously squeezed under the lane: text wrapped and overflowed
-		rasm.Arrange(kid, 0, 0, w-bar, h+80, testRD)
+		rasm.Arrange(kid, 0, 0, w-bar, h+80, rd)
 
-		_, squeezedH := rasm.Natural(kid, testRD)
+		_, squeezedH := rasm.Natural(kid, rd)
 		require.Equal(t, h+80, squeezedH, "the squeezed child only overflows because of the lane")
 
 		// widening measures at the full width first, so the lane is dropped
-		settleScroll(sc, w, h)
+		settleScroll(rd, sc, w, h)
 		require.Equal(t, w, kid.W)
-		require.Zero(t, scrollLaneW(testRD, sc))
-		require.Zero(t, scrollMax(testRD, sc))
+		require.Zero(t, scrollLaneW(rd, sc))
+		require.Zero(t, scrollMax(rd, sc))
 
 		// and the decision is a fixed point
-		settleScroll(sc, w, h)
+		settleScroll(rd, sc, w, h)
 		require.Equal(t, w, kid.W)
-		require.Zero(t, scrollLaneW(testRD, sc))
-		require.Zero(t, scrollMax(testRD, sc))
+		require.Zero(t, scrollLaneW(rd, sc))
+		require.Zero(t, scrollMax(rd, sc))
 	})
 
 	t.Run("ScrollViewLaneShrinksIntoScroll", func(t *testing.T) {
 		const w, h = 400, 200
 
-		bar := BarWidth(testRD)
+		rd := rasm.NewRenderer()
+		bar := BarWidth(rd)
 		sc, kid := newWrapProbe(t, h, 300, h-20, h+80)
 
-		settleScroll(sc, w, h)
+		settleScroll(rd, sc, w, h)
 		require.Equal(t, w, kid.W)
-		require.Zero(t, scrollLaneW(testRD, sc))
+		require.Zero(t, scrollLaneW(rd, sc))
 
 		// narrowing past the comfortable width wraps the text and takes the lane
 		const narrow = 280
 
-		settleScroll(sc, narrow, h)
+		settleScroll(rd, sc, narrow, h)
 		require.Equal(t, narrow-bar, kid.W)
-		require.Equal(t, bar, scrollLaneW(testRD, sc))
+		require.Equal(t, bar, scrollLaneW(rd, sc))
 		require.Equal(t, h+80, kid.H, "the squeezed child wraps to its taller height")
-		require.Equal(t, h+80-h, scrollMax(testRD, sc))
+		require.Equal(t, h+80-h, scrollMax(rd, sc))
 
-		settleScroll(sc, narrow, h)
+		settleScroll(rd, sc, narrow, h)
 		require.Equal(t, narrow-bar, kid.W)
-		require.Equal(t, bar, scrollLaneW(testRD, sc))
+		require.Equal(t, bar, scrollLaneW(rd, sc))
 		require.Equal(t, h+80, kid.H)
-		require.Equal(t, h+80-h, scrollMax(testRD, sc))
+		require.Equal(t, h+80-h, scrollMax(rd, sc))
 	})
 }
 
@@ -184,7 +177,8 @@ func TestScrollMax(t *testing.T) {
 	t.Run("ScrollViewSqueezedBottomReachable", func(t *testing.T) {
 		const row = 10
 
-		bar := BarWidth(testRD)
+		rd := rasm.NewRenderer()
+		bar := BarWidth(rd)
 
 		tests := []struct {
 			name        string
@@ -198,8 +192,8 @@ func TestScrollMax(t *testing.T) {
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
 				sc, kid := newWrapProbe(t, tt.h, tt.fullW, tt.fitH, tt.wrapH)
-				settleScroll(sc, tt.w, tt.h)
-				require.Equal(t, bar, scrollLaneW(testRD, sc))
+				settleScroll(rd, sc, tt.w, tt.h)
+				require.Equal(t, bar, scrollLaneW(rd, sc))
 
 				squeezedH := tt.fitH
 				if tt.w-bar < tt.fullW {
@@ -207,10 +201,10 @@ func TestScrollMax(t *testing.T) {
 				}
 
 				require.Equal(t, squeezedH, kid.H, "the child height follows the squeezed measurement")
-				require.Equal(t, squeezedH-tt.h, scrollMax(testRD, sc))
+				require.Equal(t, squeezedH-tt.h, scrollMax(rd, sc))
 
-				sc.Scroll = scrollMax(testRD, sc)
-				sc.Arrange(testRD)
+				sc.Scroll = scrollMax(rd, sc)
+				sc.Arrange(rd)
 				require.Equal(t, sc.Y+sc.H, kid.Y+kid.H)
 
 				last := sc.Y - sc.Scroll + squeezedH - row
@@ -221,6 +215,7 @@ func TestScrollMax(t *testing.T) {
 	})
 
 	t.Run("ScrollView", func(t *testing.T) {
+		rd := rasm.NewRenderer()
 		sc := New(nil, Opt{})
 		require.NotNil(t, sc)
 
@@ -231,13 +226,13 @@ func TestScrollMax(t *testing.T) {
 
 		sc.Rows = 5
 
-		_, h := rasm.Natural(sc, testRD)
+		_, h := rasm.Natural(sc, rd)
 		require.Equal(t, 5*rasm.Unit(), h)
 
 		sc.X, sc.Y, sc.W, sc.H = 0, 0, 100, 100
 
 		sc.Scroll = 50
-		sc.Arrange(testRD)
+		sc.Arrange(rd)
 		require.Equal(t, 50, sc.Scroll)
 		require.Equal(t, -50, content.Y)
 		require.Equal(t, 300, content.H) // at least the content, not the view
@@ -246,10 +241,10 @@ func TestScrollMax(t *testing.T) {
 		sc.Wheel(&rasm.InputEvent{Delta: -1})
 		require.Equal(t, 50+2*rasm.Unit(), sc.Scroll)
 
-		sc.Scroll = scrollMax(testRD, sc)
+		sc.Scroll = scrollMax(rd, sc)
 		sc.WheelRem = -5 // a carried sub-pixel remainder is dropped at the end
 		sc.Wheel(&rasm.InputEvent{Delta: -1, WheelY: -1})
-		require.Equal(t, scrollMax(testRD, sc), sc.Scroll)
+		require.Equal(t, scrollMax(rd, sc), sc.Scroll)
 		require.Zero(t, sc.WheelRem)
 	})
 }

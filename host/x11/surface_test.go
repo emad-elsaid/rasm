@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/host/hostutil"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/panel"
@@ -40,6 +39,7 @@ func TestWindow_Present(t *testing.T) {
 
 		ctx := rasm.NewContext(liveScene())
 		ctx.SetAnimations(false)
+
 		win, err := NewWindow("Rasm GL present", ctx, 96, 96)
 		require.NoError(t, err)
 		require.NotNil(t, win)
@@ -104,6 +104,7 @@ func TestWindow_Present(t *testing.T) {
 
 		ctx := rasm.NewContext(liveScene())
 		ctx.SetAnimations(false)
+
 		win, err := NewWindow("Rasm Vulkan present", ctx, 96, 96)
 		require.NoError(t, err)
 		require.NotNil(t, win)
@@ -279,14 +280,12 @@ func TestWindow_ClipGet(t *testing.T) {
 
 		require.Equal(t, "from outside", got)
 
-		defer hostutil.SetClipboardBudget(hostutil.ClipboardBudget())
-
-		hostutil.SetClipboardBudget(3)
+		win.SetClipboardBudget(3)
 
 		text, ok := win.ClipGet()
 		require.False(t, ok)
 		require.Empty(t, text)
-		hostutil.SetClipboardBudget(0)
+		win.SetClipboardBudget(0)
 		ctx.ClipboardSet("owned text")
 		require.Equal(t, "owned text", ctx.ClipboardGet())
 	})
@@ -312,7 +311,7 @@ func TestWindow_ClipGet(t *testing.T) {
 		require.False(t, ok)
 		require.Empty(t, text)
 		// A None answer wakes the wait; it does not sit out the 300 ms fallback.
-		require.Less(t, time.Since(start), hostutil.ClipboardTimeout())
+		require.Less(t, time.Since(start), win.ClipboardTimeout())
 	})
 }
 
@@ -371,20 +370,33 @@ func TestWindow_Pump(t *testing.T) {
 
 	t.Setenv("RASM_UI_SCALE", "1")
 
-	a, err := NewWindow("pump a", rasm.NewContext(column.New(column.Opt{})), 32, 32)
-	require.NoError(t, err)
+	var r Runtime
 
-	b, err := NewWindow("pump b", rasm.NewContext(column.New(column.Opt{})), 32, 32)
+	a, err := r.NewWindowWithRenderer("pump a", rasm.NewContext(column.New(column.Opt{})), 32, 32, "")
 	require.NoError(t, err)
-	require.NotNil(t, a)
-	require.NotNil(t, b)
 
 	defer a.Free()
+
+	b, err := r.NewWindowWithRenderer("pump b", rasm.NewContext(column.New(column.Opt{})), 32, 32, "")
+	require.NoError(t, err)
+
 	defer b.Free()
+
+	standalone, err := NewWindow("standalone", rasm.NewContext(column.New(column.Opt{})), 32, 32)
+	require.NoError(t, err)
+
+	defer standalone.Free()
 
 	a.Show()
 	b.Show()
-	require.Equal(t, 2, a.Pump(), "the process open-window count")
+	standalone.Show()
+	require.Equal(t, 2, a.Pump())
+	require.Equal(t, 1, standalone.Pump())
+
+	r.Quit()
+	require.True(t, a.isQuitting())
+	require.True(t, b.isQuitting())
+	require.False(t, standalone.isQuitting())
 }
 
 func TestWindow_RenderNow(t *testing.T) {

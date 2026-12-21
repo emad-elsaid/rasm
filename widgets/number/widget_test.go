@@ -8,20 +8,9 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/stretchr/testify/require"
 )
-
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
-// drawRig points the shared test renderer at a fresh raster.
-func drawRig(w, h int) *gpu.Raster {
-	r := gpu.NewRaster(w, h)
-	testRD.BeginFrame(r, w, h)
-	testRD.ClipReset(w, h)
-
-	return r
-}
 
 func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
@@ -49,7 +38,6 @@ func TestNumber_SetStep(t *testing.T) {
 
 func numberRig(t *testing.T) (*rasm.Context, *Number) {
 	t.Helper()
-	drawRig(160, 40)
 
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := rasm.NewContext(root)
@@ -462,13 +450,14 @@ func TestNumber_MultiDrag(t *testing.T) {
 }
 
 func TestNumber_Draw(t *testing.T) {
-	r := drawRig(140, 40)
+	rd := rasm.NewRenderer()
+	r := fieldtest.Frame(rd, 140, 40)
 
 	num := New("", 0, Opt{})
 
 	num.Value = 3.5
 	num.X, num.Y, num.W, num.H = 10, 10, 100, 20
-	num.Draw(testRD)
+	num.Draw(rd)
 	require.Equal(t, uint32(0x00545454), pixel(r, num.X+num.W/2, num.Y+3),
 		"the number field's inner color")
 }

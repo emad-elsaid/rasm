@@ -11,6 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/emad-elsaid/rasm/widgets/internal/rowview"
 	"github.com/stretchr/testify/require"
 )
@@ -27,20 +28,12 @@ func listRig(t *testing.T, n *Tree, w, h int) (*rasm.Context, *Tree) {
 	return ctx, n
 }
 
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
 func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
-func drawRig(w, h int) {
-	r := gpu.NewRaster(w, h)
-	testRD.BeginFrame(r, w, h)
-	testRD.ClipReset(w, h)
-}
-
 func TestTreeIndent(t *testing.T) {
+	rd := rasm.NewRenderer()
 	tr := New(nil, Opt{})
 	require.NotNil(t, tr)
 	require.Equal(t, 8, tr.Rows)
@@ -48,13 +41,13 @@ func TestTreeIndent(t *testing.T) {
 	require.Equal(t, rasm.Unit(), tr.RowHeight())
 	require.Equal(t, rasm.IRound(0.7*float32(rasm.Unit())), treeIndent(tr))
 
-	_, h := rasm.Natural(tr, testRD)
+	_, h := rasm.Natural(tr, rd)
 	require.Equal(t, 8*tr.RowHeight()+2*rowview.Pad(), h)
 
 	tr.SetRowHeight(24)
 	require.Equal(t, 24, tr.RowHeight())
 
-	_, h = rasm.Natural(tr, testRD)
+	_, h = rasm.Natural(tr, rd)
 	require.Equal(t, 8*24+2*rowview.Pad(), h)
 
 	tr.SetIndent(22)
@@ -410,7 +403,8 @@ func TestNode_Toggle(t *testing.T) {
 }
 
 func TestSetRowIcon(t *testing.T) {
-	drawRig(240, 160)
+	rd := rasm.NewRenderer()
+	fieldtest.Frame(rd, 240, 160)
 
 	tr := New(nil, Opt{})
 	itemIcon := icons.ObjectData
@@ -431,7 +425,7 @@ func TestSetRowIcon(t *testing.T) {
 	SetRowIcon(tr, func(user any, m *RowIcon) {
 		marks = append(marks, *m)
 	}, nil)
-	rasm.DrawTree(tr, testRD)
+	rasm.DrawTree(tr, rd)
 	require.Len(t, marks, 2)
 	require.Equal(t, RowIconDisclosure, marks[0].Part)
 	require.Equal(t, icons.DownArrowHlt, marks[0].Icon)
@@ -448,7 +442,7 @@ func TestSetRowIcon(t *testing.T) {
 
 	marks = nil
 
-	rasm.DrawTree(tr, testRD)
+	rasm.DrawTree(tr, rd)
 	require.Len(t, marks, 2)
 	require.Equal(t, icons.RightArrow, marks[0].Icon)
 
@@ -456,13 +450,14 @@ func TestSetRowIcon(t *testing.T) {
 
 	marks = nil
 
-	rasm.DrawTree(tr, testRD)
+	rasm.DrawTree(tr, rd)
 	require.Empty(t, marks)
 }
 
 func TestTree_Guides(t *testing.T) {
 	t.Run("TreeDrawTriangleAndGuides", func(t *testing.T) {
-		drawRig(220, 160)
+		rd := rasm.NewRenderer()
+		r := fieldtest.Frame(rd, 220, 160)
 
 		tr := New(nil, Opt{})
 		root := Item("", NodeOpts{})
@@ -474,21 +469,21 @@ func TestTree_Guides(t *testing.T) {
 
 		ctx.WinW, ctx.WinH = 220, 160
 		ctx.Layout()
-		rasm.DrawTree(tr, testRD)
+		rasm.DrawTree(tr, rd)
 
 		ind := treeIndent(tr)
 		bandX := tr.X + rowview.Pad()
 		parentY := tr.RowY(0)
 		childY := tr.RowY(1)
-		tri := brightPixels(bandX, ind, parentY, parentY+tr.RowHeight())
+		tri := brightPixels(r, bandX, ind, parentY, parentY+tr.RowHeight())
 		require.Greater(t, tri, 3, "the disclosure triangle paints in the parent row")
-		require.Zero(t, brightPixels(bandX, ind, childY+2, childY+tr.RowHeight()-2), "the leaf row has no triangle")
+		require.Zero(t, brightPixels(r, bandX, ind, childY+2, childY+tr.RowHeight()-2), "the leaf row has no triangle")
 
 		// the hierarchy guide runs under the parent's indent in the child row
 		guide := 0
 
 		for y := childY + 2; y < childY+tr.RowHeight()-2; y++ {
-			if pixel(testRD.R, bandX+ind/2, y)&0xFF > 30 {
+			if pixel(r, bandX+ind/2, y)&0xFF > 30 {
 				guide++
 			}
 		}
@@ -497,7 +492,8 @@ func TestTree_Guides(t *testing.T) {
 	})
 
 	t.Run("TreeCollapseHidesGuides", func(t *testing.T) {
-		drawRig(220, 120)
+		rd := rasm.NewRenderer()
+		r := fieldtest.Frame(rd, 220, 120)
 
 		tr := New(nil, Opt{})
 		root := Item("", NodeOpts{})
@@ -512,13 +508,13 @@ func TestTree_Guides(t *testing.T) {
 
 		ctx.WinW, ctx.WinH = 220, 120
 		ctx.Layout()
-		rasm.DrawTree(tr, testRD)
+		rasm.DrawTree(tr, rd)
 		require.Equal(t, 1, RowCount(tr))
 
 		// the collapsed row still draws its right-pointing triangle
 		ind := treeIndent(tr)
 		y := tr.RowY(0)
-		bright := brightPixels(tr.X+rowview.Pad(), ind, y, y+tr.RowHeight())
+		bright := brightPixels(r, tr.X+rowview.Pad(), ind, y, y+tr.RowHeight())
 		require.Greater(t, bright, 3)
 	})
 }
@@ -811,12 +807,12 @@ func TestItem(t *testing.T) {
 	require.Equal(t, cam, Selected(tree))
 }
 
-func brightPixels(bandX, ind, y0, y1 int) int {
+func brightPixels(r *gpu.Raster, bandX, ind, y0, y1 int) int {
 	n := 0
 
 	for y := y0; y < y1; y++ {
 		for x := bandX; x < bandX+ind; x++ {
-			px := pixel(testRD.R, x, y)
+			px := pixel(r, x, y)
 			if px&0xFF > 120 {
 				n++
 			}

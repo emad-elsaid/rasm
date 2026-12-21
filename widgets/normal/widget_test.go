@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/stretchr/testify/require"
 )
 
@@ -72,11 +73,12 @@ func TestNormalGeom(t *testing.T) {
 }
 
 func TestNormal_Draw(t *testing.T) {
-	r := drawRig(160, 160)
+	rd := rasm.NewRenderer()
+	r := fieldtest.Frame(rd, 160, 160)
 	n := New("", [3]float64{0, 0, 1}, Opt{})
 
 	n.X, n.Y, n.W, n.H = 20, 20, 100, 100
-	n.Draw(testRD)
+	n.Draw(rd)
 
 	cx, cy, rad := normalGeom(n)
 	center := lum(r, int(cx), int(cy))
@@ -123,11 +125,12 @@ func TestBallValue(t *testing.T) {
 }
 
 func TestNormal_Measure(t *testing.T) {
-	u := testRD.Unit()
+	rd := rasm.NewRenderer()
+	u := rd.Unit()
 	normal := New("", [3]float64{0, 0, 1}, Opt{})
 	require.Equal(t, rasm.RoleGroup, normal.Meta.A11yRole)
 
-	w, h := rasm.Natural(normal, testRD)
+	w, h := rasm.Natural(normal, rd)
 	require.Equal(t, 4*u, w)
 	require.Equal(t, 4*u, h)
 }
@@ -136,17 +139,6 @@ func lum(r *gpu.Raster, x, y int) int {
 	p := pixel(r, x, y)
 
 	return int((p>>16)&0xff) + int((p>>8)&0xff) + int(p&0xff)
-}
-
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
-func drawRig(w, h int) *gpu.Raster {
-	r := gpu.NewRaster(w, h)
-	testRD.BeginFrame(r, w, h)
-	testRD.ClipReset(w, h)
-
-	return r
 }
 
 func pixel(r *gpu.Raster, x, y int) uint32 {

@@ -9,21 +9,10 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/stretchr/testify/require"
 )
-
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
-// drawRig points the shared test renderer at a fresh raster.
-func drawRig(w, h int) *gpu.Raster {
-	r := gpu.NewRaster(w, h)
-	testRD.BeginFrame(r, w, h)
-	testRD.ClipReset(w, h)
-
-	return r
-}
 
 func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
@@ -135,30 +124,30 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("SliderDraw", func(t *testing.T) {
-		r := drawRig(140, 40)
+		rd := rasm.NewRenderer()
+		r := fieldtest.Frame(rd, 140, 40)
 
 		sl := New("", 0, Opt{})
 
 		sl.Value = 0.5
 		sl.X, sl.Y, sl.W, sl.H = 10, 10, 100, 20
-		sl.Draw(testRD)
+		sl.Draw(rd)
 		require.Equal(t, uint32(0x004772B3), pixel(r, sl.X+10, sl.Y+3), "the filled half")
 		require.Equal(t, uint32(0x00545454), pixel(r, sl.X+90, sl.Y+3), "the empty half")
 
 		// the widget clamps the factor: past the range draws a full bar
 		sl.Value = 2
-		sl.Draw(testRD)
+		sl.Draw(rd)
 		require.Equal(t, uint32(0x004772B3), pixel(r, sl.X+90, sl.Y+3))
 
 		sl.Value = -1
-		sl.Draw(testRD)
+		sl.Draw(rd)
 		require.Equal(t, uint32(0x00545454), pixel(r, sl.X+10, sl.Y+3))
 	})
 }
 
 func numberRig(t *testing.T) (*rasm.Context, *number.Number) {
 	t.Helper()
-	drawRig(160, 40)
 
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := rasm.NewContext(root)

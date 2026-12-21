@@ -9,8 +9,8 @@ import (
 )
 
 // NewWindow binds the active NativeActivity to one widget tree.
-func NewWindow(_ string, ctx *rasm.Context, _, _ int) (rasm.HostWindow, error) {
-	info, err := Selected()
+func (o Options) NewWindow(_ string, ctx *rasm.Context, _, _ int) (rasm.HostWindow, error) {
+	info, err := o.Selected()
 	if err != nil {
 		return nil, err
 	}

@@ -146,31 +146,22 @@ func TestRenderer_TextWidth(t *testing.T) {
 	require.Equal(t, 1, calls)
 }
 
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = NewRenderer()
-
-// testFrame points the shared test renderer at r and returns it.
 func testFrame(r *gpu.Raster) *Renderer {
-	testRD.Theme = DefaultTheme()
-	testRD.BeginFrame(r, r.Width(), r.Height())
+	rd := NewRenderer()
+	rd.BeginFrame(r, r.Width(), r.Height())
 
-	return testRD
+	return rd
 }
 
-// shared: external tests inspect the internal IME state.
-var ImeCompOf = imeComp
-
-// shared: external tests use the package frame fixture.
-var SharedFrame = testFrame
-
-func SharedRD() *Renderer {
-	return testRD
+// ImeCompOf exposes the widget's composition state to external tests.
+func ImeCompOf(n *Base) *ImeComp {
+	return imeComp(n)
 }
 
 func TestRenderer_RoundBox(t *testing.T) {
-	r := drawRig(60, 30)
+	r := gpu.NewRaster(60, 30)
 
-	testRD.RoundBox(10, 5, 40, 20, 8, CnrTL, [4]float32{1, 1, 1, 1})
+	testFrame(r).RoundBox(10, 5, 40, 20, 8, CnrTL, [4]float32{1, 1, 1, 1})
 	// top-left is rounded away, bottom-left stays square
 	require.Zero(t, pixel(r, 10, 5)&0x00FFFFFF)
 	require.NotZero(t, pixel(r, 10, 24)&0x00FFFFFF)
@@ -178,50 +169,47 @@ func TestRenderer_RoundBox(t *testing.T) {
 
 func TestRenderer_TextIn(t *testing.T) {
 	t.Run("WideMultiline", func(t *testing.T) {
-		drawRig(8192, 60)
+		rd := testFrame(gpu.NewRaster(8192, 60))
 
 		line := strings.Repeat("i", 510) + "éXYZ"
-		got := testRD.TextIn(R(0, 0, 8192, 60), line+"\ni", DefaultTheme().Text, AlignLeft, false)
-		require.Equal(t, testRD.TextWidth(line, false), got)
+		got := rd.TextIn(R(0, 0, 8192, 60), line+"\ni", DefaultTheme().Text, AlignLeft, false)
+		require.Equal(t, rd.TextWidth(line, false), got)
 	})
 
 	t.Run("TextInEllipsizes", func(t *testing.T) {
 		r := gpu.NewRaster(200, 24)
-		testFrame(r)
-		testRD.ClipReset(200, 24)
+		rd := testFrame(r)
 
 		// wide text in a narrow rect: drawn, and narrower than the full text
 		full := "the quick brown fox jumps over the lazy dog"
 		rect := R(0, 0, 80, 24)
-		drawn := testRD.TextIn(rect, full, DefaultTheme().Text, AlignLeft, false)
-		require.Less(t, drawn, testRD.TextWidth(full, false))
+		drawn := rd.TextIn(rect, full, DefaultTheme().Text, AlignLeft, false)
+		require.Less(t, drawn, rd.TextWidth(full, false))
 		require.Greater(t, drawn, float32(10))
 	})
 
 	t.Run("EllipsisAlwaysDraws", func(t *testing.T) {
 		r := gpu.NewRaster(40, 20)
-		testFrame(r)
-		testRD.ClipReset(40, 20)
+		rd := testFrame(r)
 
-		w := testRD.TextIn(R(0, 0, 6, 20), "some long text", DefaultTheme().Text, AlignLeft, false)
+		w := rd.TextIn(R(0, 0, 6, 20), "some long text", DefaultTheme().Text, AlignLeft, false)
 		require.Greater(t, w, float32(0)) // at least the ellipsis
 	})
 }
 
 func TestRenderer_ClipPush(t *testing.T) {
 	r := gpu.NewRaster(50, 20)
-	testFrame(r)
-	testRD.ClipReset(50, 20)
-	testRD.ClipPush(10, 10, 5, 5) // intersects [10..15]
-	testRD.ClipPush(20, 20, 5, 5) // empty: everything is clipped now
-	testRD.Fill(0, 0, 50, 20, [4]uint8{255, 255, 255, 255})
+	rd := testFrame(r)
+	rd.ClipPush(10, 10, 5, 5) // intersects [10..15]
+	rd.ClipPush(20, 20, 5, 5) // empty: everything is clipped now
+	rd.Fill(0, 0, 50, 20, [4]uint8{255, 255, 255, 255})
 
 	for _, p := range r.Pixels() {
 		require.Zero(t, p)
 	}
 
-	testRD.ClipPop() // back to [10..15]
-	testRD.Fill(0, 0, 50, 20, [4]uint8{255, 255, 255, 255})
+	rd.ClipPop() // back to [10..15]
+	rd.Fill(0, 0, 50, 20, [4]uint8{255, 255, 255, 255})
 	require.NotZero(t, pxAt(r, 12, 12))
 	require.Zero(t, pxAt(r, 0, 0))
 }

@@ -17,6 +17,38 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestInjectedCanvas(t *testing.T) {
+	global := js.Global()
+	defer global.Set("__rasm_canvas", global.Get("__rasm_canvas"))
+
+	get := js.FuncOf(func(js.Value, []js.Value) any { return nil })
+	defer get.Release()
+
+	for range 2 {
+		canvas := js.ValueOf(map[string]any{"getContext": get})
+		if doc := global.Get("document"); doc.Truthy() {
+			canvas = doc.Call("createElement", "canvas")
+		}
+
+		global.Set("__rasm_canvas", canvas)
+		require.True(t, injectedCanvas().Equal(canvas))
+	}
+
+	global.Set("__rasm_canvas", js.Undefined())
+	require.True(t, injectedCanvas().IsUndefined())
+}
+
+func TestWindowCanvas(t *testing.T) {
+	get := js.FuncOf(func(js.Value, []js.Value) any {
+		return map[string]any{"style": map[string]any{}}
+	})
+	defer get.Release()
+
+	doc := js.ValueOf(map[string]any{"getElementById": get})
+	_, _, err := windowCanvas(doc, js.Undefined(), "not-a-canvas", 32, 32)
+	require.ErrorContains(t, err, "not a canvas")
+}
+
 func TestWindow_RenderNow(t *testing.T) {
 	for _, tc := range []struct {
 		name, mode string

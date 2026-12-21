@@ -58,8 +58,8 @@ func RendererCandidates() []selection.RendererOption {
 }
 
 // requestedRenderer reads the override or RASM_GPU; errors stay visible.
-func requestedRenderer() (string, error) {
-	mode, err := selection.RendererRequest()
+func requestedRenderer(name string) (string, error) {
+	mode, err := selection.RendererRequest(name)
 	if err != nil {
 		return selection.Software, err
 	}
@@ -244,7 +244,7 @@ func validateGPUTarget(xid xproto.Window, r *gpu.Raster) error {
 
 func rendererPlan(api string, forced bool, depth int) ([]selection.RendererOption, bool, error) {
 	if !forced {
-		mode, err := requestedRenderer()
+		mode, err := requestedRenderer("")
 		if err != nil {
 			return nil, false, err
 		}

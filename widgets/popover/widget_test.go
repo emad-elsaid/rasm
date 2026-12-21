@@ -13,15 +13,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
 func popoverPad() int {
 	return 2 * rasm.IRound(0.2*float32(rasm.Unit()))
 }
 
 func TestPopover_Press(t *testing.T) {
 	t.Run("PopoverPressOpensAndClosesPanel", func(t *testing.T) {
+		rd := rasm.NewRenderer()
 		ctx, root := menutest.PickerRig(t)
 		p := New("", Opt{})
 
@@ -32,7 +30,7 @@ func TestPopover_Press(t *testing.T) {
 		root.Add(p)
 		ctx.Layout()
 
-		w, h := rasm.Natural(p, testRD)
+		w, h := rasm.Natural(p, rd)
 		require.Equal(t, rasm.Unit(), h)
 		require.GreaterOrEqual(t, w, 2*rasm.Unit())
 
@@ -47,11 +45,11 @@ func TestPopover_Press(t *testing.T) {
 		require.Zero(t, pop.Meta.Flags&rasm.ClsPopup^rasm.ClsPopup)
 
 		// the panel measures around the body with its padding
-		pw, _ := rasm.Natural(pop, testRD)
+		pw, _ := rasm.Natural(pop, rd)
 		require.GreaterOrEqual(t, pw, 10*rasm.Unit()+2*popoverPad())
 
 		// the panel's hit test finds the body, else itself
-		rasm.Arrange(pop, 0, 0, pw, rasm.Unit()+2*popoverPad(), testRD)
+		rasm.Arrange(pop, 0, 0, pw, rasm.Unit()+2*popoverPad(), rd)
 		require.NotNil(t, pop.Widget.(rasm.HitTester).Hit(2, 2))
 
 		// a second press closes it and returns the body to its owner
@@ -60,10 +58,10 @@ func TestPopover_Press(t *testing.T) {
 		require.Same(t, p.BaseWidget(), body.Parent)
 
 		// the popover draws its text over a menubut backdrop
-		r := menutest.DrawRig(testRD, 160, 40)
+		r := menutest.DrawRig(rd, 160, 40)
 
 		p.X, p.Y, p.W, p.H = 10, 5, 90, rasm.Unit()
-		p.DrawTree(testRD)
+		p.DrawTree(rd)
 
 		ink := 0
 
@@ -79,7 +77,8 @@ func TestPopover_Press(t *testing.T) {
 	})
 
 	t.Run("PopoverPanelDrawsMenuBack", func(t *testing.T) {
-		r := menutest.DrawRig(testRD, 200, 120)
+		rd := rasm.NewRenderer()
+		r := menutest.DrawRig(rd, 200, 120)
 		ctx, root := menutest.PickerRig(t)
 
 		ctx.WinW, ctx.WinH = 200, 120
@@ -101,7 +100,7 @@ func TestPopover_Press(t *testing.T) {
 		pp := ctx.Popups[0]
 
 		pp.X, pp.Y, pp.W, pp.H = 10, 10, 100, 40
-		pp.Widget.(rasm.Drawer).Draw(testRD)
+		pp.Widget.(rasm.Drawer).Draw(rd)
 
 		bg := rasm.RGBA(rasm.DefaultTheme().MenuBack.Inner)
 		px := menutest.Pixel(r, pp.X+pp.W/2, pp.Y+pp.H/2)

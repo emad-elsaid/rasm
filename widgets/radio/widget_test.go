@@ -9,17 +9,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
 func TestRadio_Press(t *testing.T) {
+	rd := rasm.NewRenderer()
 	r := New()
 
 	r.Label = "Pick"
 
-	w, h := rasm.Natural(r, testRD)
-	require.Equal(t, testRD.Unit()+int(testRD.TextWidth(r.Label, false))+testRD.Pad(), w)
-	require.Equal(t, testRD.Unit(), h)
+	w, h := rasm.Natural(r, rd)
+	require.Equal(t, rd.Unit()+int(rd.TextWidth(r.Label, false))+rd.Pad(), w)
+	require.Equal(t, rd.Unit(), h)
 	require.Zero(t, r.Value)
 
 	require.Equal(t, 1, r.Press(&rasm.InputEvent{}))

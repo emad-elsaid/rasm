@@ -36,7 +36,7 @@ func boundaries(p string) []string {
 	case "gpu/imbuf", "icons":
 		return []string{"gpu"}
 	case "gpu/imbuf/all":
-		return []string{"gpu/imbuf/"}
+		return []string{"gpu/imbuf", "gpu/imbuf/"}
 	case "coretest":
 		return []string{"", "gpu"}
 	case "anim":

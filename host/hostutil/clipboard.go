@@ -16,20 +16,20 @@ const (
 	ClipTimeout = 300 * time.Millisecond
 )
 
-// shared: native hosts use the same process-wide clipboard policy.
-var clipboardPolicy struct {
+// ClipboardPolicy holds one window's transfer limits; the zero value uses the defaults.
+type ClipboardPolicy struct {
 	bytes   atomic.Int64
 	timeout atomic.Int64
 }
 
 // SetClipboardBudget sets the native transfer byte budget; nonpositive restores the default.
-func SetClipboardBudget(bytes int) {
-	clipboardPolicy.bytes.Store(int64(bytes))
+func (p *ClipboardPolicy) SetClipboardBudget(bytes int) {
+	p.bytes.Store(int64(bytes))
 }
 
 // ClipboardBudget returns the native transfer byte budget.
-func ClipboardBudget() int {
-	if n := clipboardPolicy.bytes.Load(); n > 0 {
+func (p *ClipboardPolicy) ClipboardBudget() int {
+	if n := p.bytes.Load(); n > 0 {
 		return int(n)
 	}
 
@@ -37,13 +37,13 @@ func ClipboardBudget() int {
 }
 
 // SetClipboardTimeout sets the native read timeout; nonpositive restores the default.
-func SetClipboardTimeout(timeout time.Duration) {
-	clipboardPolicy.timeout.Store(int64(timeout))
+func (p *ClipboardPolicy) SetClipboardTimeout(timeout time.Duration) {
+	p.timeout.Store(int64(timeout))
 }
 
 // ClipboardTimeout returns how long to wait for a clipboard owner.
-func ClipboardTimeout() time.Duration {
-	if d := clipboardPolicy.timeout.Load(); d > 0 {
+func (p *ClipboardPolicy) ClipboardTimeout() time.Duration {
+	if d := p.timeout.Load(); d > 0 {
 		return time.Duration(d)
 	}
 

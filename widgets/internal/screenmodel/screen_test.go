@@ -83,9 +83,6 @@ func (r *screenRig) take() []screenEvent {
 }
 
 func (r *screenRig) render(w, h int) {
-	testFrame(r.r)
-	testRD.ClipReset(w, h)
-
 	_, _ = r.ctx.Render(r.r, w, h, true)
 }
 
@@ -327,7 +324,7 @@ func TestArea_Arrange(t *testing.T) {
 		main := label.New("", label.Opt{}).BaseWidget()
 		require.True(t, a.Add(main))
 
-		rasm.Arrange(a, 10, 20, 300, 200, testRD)
+		rasm.Arrange(a, 10, 20, 300, 200, ctx.RD)
 		require.Equal(t, rasm.NewRect(10, 20, 310, 220), rasm.NodeRect(a))
 		require.Equal(t, rasm.NewRect(10, 20, 310, 46), rasm.NodeRect(hdr))
 		require.Equal(t, rasm.NewRect(10, 46, 310, 220), rasm.NodeRect(main))
@@ -693,13 +690,6 @@ func savedScreenLayout(t *testing.T) string {
 	r.layout()
 
 	return r.scr.Layout()
-}
-
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
-func testFrame(r *gpu.Raster) {
-	testRD.BeginFrame(r, r.Width(), r.Height())
 }
 
 func pixel(r *gpu.Raster, x, y int) uint32 {

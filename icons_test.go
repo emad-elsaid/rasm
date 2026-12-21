@@ -60,9 +60,9 @@ func TestRenderer_Icon(t *testing.T) {
 		require.Equal(t, plain, render(0))
 	})
 
-	r := drawRig(24, 24)
+	r := gpu.NewRaster(24, 24)
 
-	testRD.Icon(icons.Checkmark, 12, 12, nil, 1, 0)
+	testFrame(r).Icon(icons.Checkmark, 12, 12, nil, 1, 0)
 
 	painted := 0
 
@@ -91,10 +91,10 @@ func TestRenderer_Icon(t *testing.T) {
 	require.Equal(t, 55, ib55.W)
 	require.Equal(t, 55, ib55.H)
 
-	r2 := drawRig(24, 24)
+	r2 := gpu.NewRaster(24, 24)
 	// MINUS has only a vector definition.
 	viewID := icons.Minus
-	testRD.Icon(viewID, 12, 12, nil, 1, 16)
+	testFrame(r2).Icon(viewID, 12, 12, nil, 1, 16)
 
 	painted = 0
 
@@ -108,11 +108,11 @@ func TestRenderer_Icon(t *testing.T) {
 }
 
 func TestRenderer_TextIcon(t *testing.T) {
-	r := drawRig(120, 20)
+	r := gpu.NewRaster(120, 20)
 	rect := Rect{0, 0, 120, 20}
 	require.InDelta(t, float64(TextIconCX(rect, "")), float64(rect.Xmin)+60, 1e-6)
 	require.Less(t, TextIconCX(rect, "label"), TextIconCX(rect, ""))
-	testRD.TextIcon(rect, "label", icons.Checkmark, [4]uint8{255, 255, 255, 255}, AlignCenter, true)
+	testFrame(r).TextIcon(rect, "label", icons.Checkmark, [4]uint8{255, 255, 255, 255}, AlignCenter, true)
 
 	var icon, label int
 
@@ -157,19 +157,19 @@ func painted(r *gpu.Raster) int {
 }
 
 func TestRenderer_TextUnderline(t *testing.T) {
-	defer testRD.TextUnderline(-1)
-
 	col := [4]uint8{255, 255, 255, 255}
-	r := drawRig(80, 24)
+	r := gpu.NewRaster(80, 24)
+	rd := testFrame(r)
 
-	testRD.TextIn(Rect{0, 0, 80, 24}, "File", col, AlignLeft, false)
+	rd.TextIn(Rect{0, 0, 80, 24}, "File", col, AlignLeft, false)
 
 	plain := painted(r)
 
-	testRD.TextUnderline(0)
+	rd.TextUnderline(0)
 
-	ru := drawRig(80, 24)
+	ru := gpu.NewRaster(80, 24)
+	rd.BeginFrame(ru, ru.Width(), ru.Height())
 
-	testRD.TextIn(Rect{0, 0, 80, 24}, "File", col, AlignLeft, false)
+	rd.TextIn(Rect{0, 0, 80, 24}, "File", col, AlignLeft, false)
 	require.Greater(t, painted(ru), plain, "the menu key underline paints")
 }

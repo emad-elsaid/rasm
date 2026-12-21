@@ -12,68 +12,54 @@ import (
 
 // Decoder handles one encoded format; Animated is optional for still formats.
 type Decoder struct {
+	Format   int
 	Detect   func([]byte) bool
 	Probe    func([]byte) (ImageInfo, bool)
 	Decode   func([]byte, ImagePlan) (*ImBuf, error)
 	Animated func([]byte) bool
 }
 
-// shared: format packages register once during initialization.
-var decoders [ImageRaster + 1]Decoder
+// Decoders selects specialized formats; the zero value uses Go's image registry.
+type Decoders struct {
+	byFormat [ImageRaster + 1]Decoder
+}
 
-// RegisterDecoder installs a format during package initialization, before any image reads.
-func RegisterDecoder(format int, decoder Decoder) {
-	if format <= ImageNone || format >= ImageRaster || decoders[format].Detect != nil {
-		panic("imbuf: invalid or duplicate decoder")
+// NewDecoders copies the selected codecs, panicking on invalid or duplicate formats.
+func NewDecoders(codecs ...Decoder) Decoders {
+	var set Decoders
+
+	for _, d := range codecs {
+		if d.Format <= ImageNone || d.Format >= ImageRaster || set.byFormat[d.Format].Detect != nil {
+			panic("imbuf: invalid or duplicate decoder")
+		}
+
+		if d.Detect == nil || d.Probe == nil || d.Decode == nil {
+			panic("imbuf: incomplete decoder")
+		}
+
+		set.byFormat[d.Format] = d
 	}
 
-	if decoder.Detect == nil || decoder.Probe == nil || decoder.Decode == nil {
-		panic("imbuf: incomplete decoder")
-	}
-
-	decoders[format] = decoder
+	return set
 }
 
 // DetectFormat checks enabled signatures before the less specific TGA header.
-func DetectFormat(data []byte) int {
-	format, _ := detect(data)
+func (set *Decoders) DetectFormat(data []byte) int {
+	format, _ := set.detect(data)
 
 	return format
 }
 
-func detect(data []byte) (int, image.Config) {
-	for format, d := range decoders {
-		if format != ImageTGA && d.Detect != nil && d.Detect(data) {
-			return format, image.Config{}
-		}
-	}
-
-	config, name, err := image.DecodeConfig(bytes.NewReader(data))
-	if name != "" {
-		if err != nil {
-			config = image.Config{}
-		}
-
-		return rasterFormat(name), config
-	}
-
-	if d := decoders[ImageTGA]; d.Detect != nil && d.Detect(data) {
-		return ImageTGA, image.Config{}
-	}
-
-	return ImageNone, image.Config{}
-}
-
 // Probe reads dimensions and frame count using the enabled decoders.
-func Probe(data []byte) (ImageInfo, bool) {
-	format, config := detect(data)
+func (set *Decoders) Probe(data []byte) (ImageInfo, bool) {
+	format, config := set.detect(data)
 	if format == ImageNone {
 		return ImageInfo{}, false
 	}
 
 	info := ImageInfo{Width: config.Width, Height: config.Height}
 
-	if probe := decoders[format].Probe; probe != nil {
+	if probe := set.byFormat[format].Probe; probe != nil {
 		var ok bool
 
 		info, ok = probe(data)
@@ -149,14 +135,14 @@ func ImageFormatName(format int) string {
 }
 
 // ProbeFile reads the image header, retrying beyond 64 KiB when metadata requires it.
-func ProbeFile(path string) (ImageInfo, bool) {
+func (set *Decoders) ProbeFile(path string) (ImageInfo, bool) {
 	if path == "" {
 		return ImageInfo{}, false
 	}
 
 	data, err := readFileMax(path, 64*1024)
 	if err == nil {
-		if info, ok := Probe(data); ok {
+		if info, ok := set.Probe(data); ok {
 			return info, true
 		}
 
@@ -170,7 +156,30 @@ func ProbeFile(path string) (ImageInfo, bool) {
 		return ImageInfo{}, false
 	}
 
-	return Probe(data)
+	return set.Probe(data)
+}
+
+func (set *Decoders) detect(data []byte) (int, image.Config) {
+	for format, d := range &set.byFormat {
+		if format != ImageTGA && d.Detect != nil && d.Detect(data) {
+			return format, image.Config{}
+		}
+	}
+
+	config, name, err := image.DecodeConfig(bytes.NewReader(data))
+	if name != "" {
+		if err != nil {
+			config = image.Config{}
+		}
+
+		return rasterFormat(name), config
+	}
+
+	if d := set.byFormat[ImageTGA]; d.Detect != nil && d.Detect(data) {
+		return ImageTGA, image.Config{}
+	}
+
+	return ImageNone, image.Config{}
 }
 
 func readFileMax(path string, limit int) ([]byte, error) {

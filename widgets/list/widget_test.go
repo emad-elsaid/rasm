@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/emad-elsaid/rasm/widgets/internal/rowview"
 	"github.com/stretchr/testify/require"
 )
@@ -29,36 +30,28 @@ func listRig(t *testing.T, n *List, items []string, w, h int) (*rasm.Context, *L
 	return ctx, n
 }
 
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
 func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
-func drawRig(w, h int) {
-	r := gpu.NewRaster(w, h)
-	testRD.BeginFrame(r, w, h)
-	testRD.ClipReset(w, h)
-}
-
 func TestNew(t *testing.T) {
 	t.Run("ListMeasureRowsAndHeaders", func(t *testing.T) {
+		rd := rasm.NewRenderer()
 		l := New(nil, 0, Opt{})
 		require.NotNil(t, l)
 
-		w, h := rasm.Natural(l, testRD)
+		w, h := rasm.Natural(l, rd)
 		require.Equal(t, 8*rasm.Unit(), w)
 		require.Equal(t, 5*l.RowHeight()+2*rowview.Pad(), h)
 
 		l.SetRows(3)
 
-		_, h = rasm.Natural(l, testRD)
+		_, h = rasm.Natural(l, rd)
 		require.Equal(t, 3*l.RowHeight()+2*rowview.Pad(), h)
 
 		l.SetHeaders([]string{"Name", "Kind"})
 
-		_, h = rasm.Natural(l, testRD)
+		_, h = rasm.Natural(l, rd)
 		require.Equal(t, 3*l.RowHeight()+2*rowview.Pad()+rasm.Unit(), h)
 		require.Equal(t, rasm.Unit(), l.HeaderHeight())
 	})
@@ -385,7 +378,8 @@ func TestViewItems(t *testing.T) {
 
 func TestModel_DrawRow(t *testing.T) {
 	t.Run("ListDrawSelectedAndHoverPixels", func(t *testing.T) {
-		drawRig(240, 140)
+		rd := rasm.NewRenderer()
+		r := fieldtest.Frame(rd, 240, 140)
 
 		l := New(nil, 0, Opt{})
 
@@ -395,30 +389,31 @@ func TestModel_DrawRow(t *testing.T) {
 
 		ctx.WinW, ctx.WinH = 240, 140
 		ctx.Layout()
-		rasm.DrawTree(l, testRD)
+		rasm.DrawTree(l, rd)
 
 		row := rasm.R(l.X+rowview.Pad(), l.RowY(0), l.W-2*rowview.Pad(), l.RowHeight())
-		sel := pixel(testRD.R, row.Xmax-12, row.Ymin+row.H()/2)
+		sel := pixel(r, row.Xmax-12, row.Ymin+row.H()/2)
 		require.Equal(t, uint32(0x4772B3), sel, "the selected row fills with inner_sel")
 
 		row1 := rasm.R(l.X+rowview.Pad(), l.RowY(1), l.W-2*rowview.Pad(), l.RowHeight())
-		plain := pixel(testRD.R, row1.Xmax-12, row1.Ymin+row1.H()/2)
+		plain := pixel(r, row1.Xmax-12, row1.Ymin+row1.H()/2)
 
 		ctx.Hover = &l.Base
 		l.Hot = 1
-		rasm.DrawTree(l, testRD)
+		rasm.DrawTree(l, rd)
 
-		hot := pixel(testRD.R, row1.Xmax-12, row1.Ymin+row1.H()/2)
+		hot := pixel(r, row1.Xmax-12, row1.Ymin+row1.H()/2)
 		require.NotEqual(t, plain, hot, "the hovered row tints")
 
 		// a disabled list halves the text alpha only: the selected fill stays
 		l.SetEnabled(false)
-		rasm.DrawTree(l, testRD)
-		require.Equal(t, uint32(0x4772B3), pixel(testRD.R, row.Xmax-12, row.Ymin+row.H()/2))
+		rasm.DrawTree(l, rd)
+		require.Equal(t, uint32(0x4772B3), pixel(r, row.Xmax-12, row.Ymin+row.H()/2))
 	})
 
 	t.Run("ListDrawTextInk", func(t *testing.T) {
-		drawRig(240, 120)
+		rd := rasm.NewRenderer()
+		r := fieldtest.Frame(rd, 240, 120)
 
 		l := New(nil, 0, Opt{})
 
@@ -428,14 +423,14 @@ func TestModel_DrawRow(t *testing.T) {
 
 		ctx.WinW, ctx.WinH = 240, 120
 		ctx.Layout()
-		rasm.DrawTree(l, testRD)
+		rasm.DrawTree(l, rd)
 
 		y0 := l.RowY(0)
 		bright := 0
 
 		for y := y0; y < y0+l.RowHeight(); y++ {
-			for x := l.X + rowview.Pad(); x < l.X+rowview.Pad()+int(testRD.TextWidth("MMMM", false)); x++ {
-				if pixel(testRD.R, x, y)&0xFF > 170 {
+			for x := l.X + rowview.Pad(); x < l.X+rowview.Pad()+int(rd.TextWidth("MMMM", false)); x++ {
+				if pixel(r, x, y)&0xFF > 170 {
 					bright++
 				}
 			}

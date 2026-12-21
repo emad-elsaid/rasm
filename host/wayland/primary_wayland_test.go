@@ -93,6 +93,12 @@ func TestHostState_PrimaryPaste(t *testing.T) {
 	n.Edit.Caret = n.Edit.Len
 
 	h := &hostState{primarySource: &primary.PrimarySelectionSource{}, primaryText: "日本"}
+
+	win.SetClipboardBudget(5)
+	h.primaryPaste(win, 5, 5)
+	require.Equal(t, "ab", n.Edit.Text)
+
+	win.SetClipboardBudget(6)
 	h.primaryPaste(win, 5, 5)
 	require.Equal(t, "ab日本", n.Edit.Text)
 

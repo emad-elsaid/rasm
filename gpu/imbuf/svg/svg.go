@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package svg enables SVG decoding in imbuf.
+// Package svg provides SVG decoding in imbuf.
 package svg
 
 import (
@@ -16,14 +16,16 @@ import (
 	"github.com/srwiley/rasterx"
 )
 
-func init() {
-	imbuf.RegisterDecoder(imbuf.ImageSVG, imbuf.Decoder{
+// Decoder returns the SVG codec.
+func Decoder() imbuf.Decoder {
+	return imbuf.Decoder{
+		Format: imbuf.ImageSVG,
 		Detect: svgDetect,
 		Probe:  probeSVG,
 		Decode: func(data []byte, plan imbuf.ImagePlan) (*imbuf.ImBuf, error) {
 			return decodeSVG(data, plan.FW, plan.FH), nil
 		},
-	})
+	}
 }
 
 // isSVG looks for an opening svg element in the first kilobyte of XML after an optional BOM.

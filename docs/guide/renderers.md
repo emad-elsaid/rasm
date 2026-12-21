@@ -358,12 +358,14 @@ renderer, Rasm tries only that renderer and reports an error if it's unavailable
 Native hosts attach the automatic plan on their own. `SetGPU(false)` forces one
 window to software. `SetGPU(true)` restores the automatic plan unless you
 forced a renderer. The X11 and Wayland windows expose `SetRenderer`,
-`RendererName`, and `GPU`. The `host` package exposes `SetRenderer`,
-`RendererName`, `RendererCandidates`, and `Selected`. `host.SetRenderer`
-validates against the current host up front and returns
+`RendererName`, and `GPU`.
+
+To select a renderer for one window, set
+`opts := host.Options{Renderer: "software"}` and call `opts.NewWindow`.
+Call `opts.Selected()` first to check support. It returns
 `selection.ErrRendererUnavailable`, `selection.ErrRendererUnsupported` or
 `selection.ErrUnknownRenderer` instead of choosing another renderer.
-`host.SetRenderer("auto")` clears the override and restores the plan.
+An empty `Renderer` uses `RASM_GPU`. Set it to `"auto"` to ignore `RASM_GPU`.
 
 ### Detecting the choice
 
@@ -664,7 +666,7 @@ swapchain and the software fallback.
 
 Host selection runs first: `auto` uses only the renderers
 `selection.SupportedRenderers(host)` allows, then filters them by the
-`Available` probe. `RASM_GPU` or `host.SetRenderer` replaces that priority with
+`Available` probe. `RASM_GPU` or `host.Options.Renderer` replaces that priority with
 one renderer. If the host can't use that renderer, Rasm returns an error
 instead of trying a fallback. Parity tests evaluate GPU presenters against
 the software raster rather than a driver's output.

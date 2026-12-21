@@ -15,9 +15,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
 type popupFixture struct{ rasm.Base }
 
 func (*popupFixture) WidgetInfo() rasm.Metadata {
@@ -111,6 +108,7 @@ func TestNew(t *testing.T) {
 }
 
 func TestMenubar_Arrange(t *testing.T) {
+	rd := rasm.NewRenderer()
 	ctx, root := menutest.PickerRig(t)
 	bar := New(Opt{})
 	root.Add(bar)
@@ -128,22 +126,22 @@ func TestMenubar_Arrange(t *testing.T) {
 	bar.Add(right)
 	ctx.Layout()
 
-	w, h := rasm.Natural(bar, testRD)
+	w, h := rasm.Natural(bar, rd)
 	p := rasm.IRound(0.2 * float32(rasm.Unit()))
-	fw, _ := rasm.Natural(file, testRD)
-	ew, _ := rasm.Natural(edit, testRD)
-	rw, _ := rasm.Natural(right, testRD)
+	fw, _ := rasm.Natural(file, rd)
+	ew, _ := rasm.Natural(edit, rd)
+	rw, _ := rasm.Natural(right, rd)
 	require.Equal(t, fw+ew+rw+2*p, w)
 	require.Equal(t, rasm.Unit()+2*p, h)
 
-	rasm.Arrange(bar, 0, 0, 300, rasm.Unit()+2*p, testRD)
+	rasm.Arrange(bar, 0, 0, 300, rasm.Unit()+2*p, rd)
 	require.Equal(t, p, file.X)
 	require.Equal(t, p+fw, edit.X)
 	require.Equal(t, 300-p-rw, right.X)
 	require.Equal(t, p, file.Y)
 
-	r := menutest.DrawRig(testRD, 300, 30)
-	bar.Draw(testRD)
+	r := menutest.DrawRig(rd, 300, 30)
+	bar.Draw(rd)
 
 	px := menutest.Pixel(r, bar.W/2, bar.H/2)
 	require.Equal(

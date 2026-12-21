@@ -154,7 +154,7 @@ func (k *keyboardProxy) Dispatch(opcode uint32, fd int, data []byte) {
 			return
 		}
 
-		k.h.post(func() { k.h.installKeymap(fd, int(size), format) })
+		k.h.postFD(fd, func() { k.h.installKeymap(fd, int(size), format) })
 
 	case 1: // enter(serial, surface, keys)
 		serial := wl.Uint32(data[0:])

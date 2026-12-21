@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package gif enables GIF decoding in imbuf.
+// Package gif provides GIF decoding in imbuf.
 package gif
 
 import (
@@ -15,8 +15,10 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/imbuf/internal/codec"
 )
 
-func init() {
-	imbuf.RegisterDecoder(imbuf.ImageGIF, imbuf.Decoder{
+// Decoder returns the GIF codec.
+func Decoder() imbuf.Decoder {
+	return imbuf.Decoder{
+		Format: imbuf.ImageGIF,
 		Detect: isGIF,
 		Probe: func(data []byte) (imbuf.ImageInfo, bool) {
 			w, h, frames, _, ok := gifInfo(data)
@@ -25,7 +27,7 @@ func init() {
 		},
 		Animated: func([]byte) bool { return true },
 		Decode:   decodeGIF,
-	})
+	}
 }
 
 func isGIF(d []byte) bool {

@@ -12,7 +12,7 @@ import (
 type EventKind int
 
 // shared: custom event kinds must be unique across widget packages.
-var customEventKind atomic.Int32
+var customEventKind atomic.Uint64
 
 // NewEventKind reserves a kind for a plugin event.
 func NewEventKind() EventKind {

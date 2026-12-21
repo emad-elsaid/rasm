@@ -7,9 +7,6 @@ package x11
 
 import (
 	"encoding/binary"
-	"os"
-	"strconv"
-	"sync"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/jezek/xgb"
@@ -364,46 +361,6 @@ func (w *Window) beginMove(xid xproto.Window) bool {
 	return true
 }
 
-// shared: screen queries before the first window need only one display probe.
-var hostDisplayOnce sync.Once
-
-func ensureHostDisplay() {
-	hostMu.Lock()
-
-	need := hostScreenW == 0
-	hostMu.Unlock()
-
-	if !need {
-		return
-	}
-
-	hostDisplayOnce.Do(func() {
-		conn, err := xgb.NewConn()
-		if err != nil {
-			return
-		}
-
-		setup := xproto.Setup(conn)
-		screen := setup.DefaultScreen(conn)
-		scale := float32(1)
-
-		if v := os.Getenv("RASM_UI_SCALE"); v != "" {
-			if f, err := strconv.ParseFloat(v, 32); err == nil && f > 0 {
-				scale = float32(f)
-			}
-		}
-
-		hostMu.Lock()
-
-		if hostScreenW == 0 {
-			hostScreenW, hostScreenH, hostScale = int(screen.WidthInPixels), int(screen.HeightInPixels), scale
-		}
-
-		hostMu.Unlock()
-		conn.Close()
-	})
-}
-
 // WMGet queries position, state, screen size, pointer coordinates or scale.
 func (w *Window) WMGet(key string) (float64, float64, bool) {
 	if w == nil {
@@ -476,28 +433,24 @@ func (w *Window) windowState(xid xproto.Window) float64 {
 }
 
 func displayInfo(key string) (float64, float64, bool) {
-	ensureHostDisplay()
-	hostMu.Lock()
-
-	sw, sh, scale := hostScreenW, hostScreenH, hostScale
-	hostMu.Unlock()
-
-	switch key {
-	case "screen":
-		if sw == 0 {
-			return 0, 0, false
-		}
-
-		return float64(sw), float64(sh), true
-	case "scale":
-		if sw == 0 {
-			return 0, 0, false
-		}
-
-		return float64(scale), float64(scale), true
+	if key != "screen" && key != "scale" {
+		return 0, 0, false
 	}
 
-	return 0, 0, false
+	conn, err := xgb.NewConn()
+	if err != nil {
+		return 0, 0, false
+	}
+	defer conn.Close()
+
+	screen := xproto.Setup(conn).DefaultScreen(conn)
+	if key == "screen" {
+		return float64(screen.WidthInPixels), float64(screen.HeightInPixels), true
+	}
+
+	scale := float64(displayScale(conn, screen))
+
+	return scale, scale, true
 }
 
 // WM size hint flags (ICCCM WM_NORMAL_HINTS).

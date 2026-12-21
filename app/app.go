@@ -38,9 +38,10 @@ type App struct {
 	Ctx    *rasm.Context
 	Window rasm.HostWindow
 
-	Raster       *gpu.Raster // RenderRaster's kept frame buffer
-	closed       bool
-	pendingClose bool
+	Raster        *gpu.Raster // RenderRaster's kept frame buffer
+	defaultWindow func(string, *rasm.Context, int, int) (rasm.HostWindow, error)
+	closed        bool
+	pendingClose  bool
 }
 
 // NewApp builds an app with the default size and options.
@@ -383,7 +384,11 @@ func (a *App) newWindow(title string, ctx *rasm.Context, w, h int) (rasm.HostWin
 
 	newWindow := a.Opts.NewWindow
 	if newWindow == nil {
-		newWindow = host.NewWindow
+		if a.defaultWindow == nil {
+			a.defaultWindow = host.Options{}.WindowFactory()
+		}
+
+		newWindow = a.defaultWindow
 	}
 
 	window, err := newWindow(title, ctx, w, h)

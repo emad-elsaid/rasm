@@ -37,6 +37,12 @@ func (s *zcScene) change() {
 
 func newZCScene(t testing.TB, w, h int) *zcScene {
 	t.Helper()
+
+	return newZCSceneWithProbe(t, w, h, nil)
+}
+
+func newZCSceneWithProbe(t testing.TB, w, h int, reject func(uint64) bool) *zcScene {
+	t.Helper()
 	liveHost(t)
 	t.Setenv(gpuEnv, "vulkan")
 	t.Setenv("RASM_UI_SCALE", "1")
@@ -58,6 +64,7 @@ func newZCScene(t testing.TB, w, h int) *zcScene {
 	t.Cleanup(win.Free)
 
 	s.win = win
+	win.rejectModifier = reject
 	win.ctx.OnRenderError = func(err error) { t.Error(err) }
 	win.Show()
 
@@ -186,79 +193,85 @@ func (s *zcScene) checkDmabufContent(t *testing.T, alpha bool) {
 	require.Less(t, bad*100, len(got)*3, "presented dmabuf differs from the software raster")
 }
 
-func TestWindow_GPUZeroCopy(t *testing.T) {
-	for _, mode := range []string{"zero-copy", "readback"} {
-		t.Run("RotatingPartialFrames/"+mode, func(t *testing.T) {
-			const w, h = 320, 240
+func checkRotatingFrames(t testing.TB, mode string) {
+	t.Helper()
 
-			s := newMeasuredScene(t, w, h, mode)
-			win := s.win
+	const w, h = 320, 240
 
-			var colors [3]float32
+	s := newMeasuredScene(t, w, h, mode)
+	win := s.win
 
-			win.ctx.Trace = &rasm.Trace{Overlay: func(rd *rasm.Renderer) {
-				for j, red := range colors {
-					rd.R.FillRect(float32(40*j), 140, 20, 20, [4]float32{red, 0, 0, 1})
-				}
-			}}
+	var colors [3]float32
 
-			s.frames(t, 4)
+	win.ctx.Trace = &rasm.Trace{Overlay: func(rd *rasm.Renderer) {
+		for j, red := range colors {
+			rd.R.FillRect(float32(40*j), 140, 20, 20, [4]float32{red, 0, 0, 1})
+		}
+	}}
 
-			got := make([]uint32, w*h)
+	s.frames(t, 4)
 
-			var seen [dmabufBuffers]bool
+	got := make([]uint32, w*h)
 
-			for i := range 9 {
-				s.pumpUntil(t, "released image", func() bool {
-					if win.dma != nil {
-						return win.dma.acquire() >= 0
-					}
+	var seen [dmabufBuffers]bool
 
-					return !win.bufs[0].busy || !win.bufs[1].busy
-				})
-
-				j := i % len(colors)
-
-				colors[j] = 1 - colors[j]
-				win.ctx.Dirty = append(win.ctx.Dirty, rasm.R(40*j, 140, 20, 20))
-
-				before := win.Frames()
-				_, err := win.host.renderWindow(win)
-
-				require.NoError(t, err)
-				require.Equal(t, before+1, win.Frames())
-				require.Equal(t, mode == "zero-copy", win.GPUZeroCopy())
-				require.Len(t, win.raster.Damage(), 1)
-
-				if seen[win.lastBuf] {
-					require.Less(t, win.raster.Damage()[0][3], h)
-				}
-
-				seen[win.lastBuf] = true
-				if win.GPUZeroCopy() {
-					back := win.vulkan().(*vulkan.Backend)
-					require.NoError(t, back.ReadDmabufImage(win.lastBuf, got))
-				} else {
-					copy(got, pixels(win.bufs[win.lastBuf].data))
-				}
-
-				for k, red := range colors {
-					require.Equal(t, 0xff000000|uint32(red)*0xff0000, got[150*w+40*k+10], "frame %d region %d", i, k)
-				}
+	for i := range 9 {
+		s.pumpUntil(t, "released image", func() bool {
+			if win.dma != nil {
+				return win.dma.acquire() >= 0
 			}
+
+			return !win.bufs[0].busy || !win.bufs[1].busy
 		})
+
+		j := i % len(colors)
+
+		colors[j] = 1 - colors[j]
+		win.ctx.Dirty = append(win.ctx.Dirty, rasm.R(40*j, 140, 20, 20))
+
+		before := win.Frames()
+		_, err := win.host.renderWindow(win)
+
+		require.NoError(t, err)
+		require.Equal(t, before+1, win.Frames())
+		require.Equal(t, mode == "zero-copy", win.GPUZeroCopy())
+		require.Len(t, win.raster.Damage(), 1)
+
+		if seen[win.lastBuf] {
+			require.Less(t, win.raster.Damage()[0][3], h)
+		}
+
+		seen[win.lastBuf] = true
+		if win.GPUZeroCopy() {
+			back := win.vulkan().(*vulkan.Backend)
+			require.NoError(t, back.ReadDmabufImage(win.lastBuf, got))
+		} else {
+			copy(got, pixels(win.bufs[win.lastBuf].data))
+		}
+
+		for k, red := range colors {
+			require.Equal(t, 0xff000000|uint32(red)*0xff0000, got[150*w+40*k+10], "frame %d region %d", i, k)
+		}
 	}
+}
+
+func TestWindow_GPUZeroCopy(t *testing.T) {
+	t.Run("RotatingPartialFrames/readback", func(t *testing.T) {
+		checkRotatingFrames(t, "readback")
+	})
 
 	t.Run("WaylandZeroCopyLive", func(t *testing.T) {
+		t.Run("RotatingPartialFrames", func(t *testing.T) {
+			checkRotatingFrames(t, "zero-copy")
+		})
+
 		for _, mode := range []string{"tiled", "linear"} {
 			t.Run(mode, func(t *testing.T) {
 				linear := mode == "linear"
 
-				dmabufLinearOnly = linear
-
-				t.Cleanup(func() { dmabufLinearOnly = false })
-
-				s := newZCScene(t, 160, 120)
+				s := newZCSceneWithProbe(t, 160, 120, func(mod uint64) bool {
+					return linear && mod != drmModLinear
+				})
 				s.waitZeroCopy(t)
 
 				win := s.win
@@ -311,11 +324,7 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 			require.Less(t, bad*100, w*h*3)
 		}
 		t.Run("probe fails for every modifier", func(t *testing.T) {
-			dmabufProbeFail = func(uint64) bool { return true }
-
-			t.Cleanup(func() { dmabufProbeFail = nil })
-
-			s := newZCScene(t, 96, 64)
+			s := newZCSceneWithProbe(t, 96, 64, func(uint64) bool { return true })
 			readback(t, s)
 			require.NoError(t, s.win.host.err())
 			require.Contains(t, s.win.GPUInfo(), errProbeFailed.Error())
@@ -326,21 +335,14 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 				once  sync.Once
 			)
 
-			dmabufProbeFail = func(m uint64) bool {
+			s := newZCSceneWithProbe(t, 96, 64, func(m uint64) bool {
 				once.Do(func() { first = m })
 
 				return m == first
-			}
-
-			t.Cleanup(func() { dmabufProbeFail = nil })
-
-			s := newZCScene(t, 96, 64)
+			})
 			s.pumpUntil(t, "decision", func() bool { return s.win.GPUZeroCopy() || s.dmaOff() })
 
-			if !s.win.GPUZeroCopy() {
-				t.Fatalf("only one modifier here: %s", s.win.GPUInfo())
-			}
-
+			require.Truef(t, s.win.GPUZeroCopy(), "only one modifier here: %s", s.win.GPUInfo())
 			require.NotContains(t, s.win.GPUInfo(), fmt.Sprintf("modifier %#x ", first))
 			s.frames(t, 5)
 		})
@@ -448,6 +450,7 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 			s.waitZeroCopy(t)
 			s.frames(t, 4)
 			s.win.Free()
+			require.NoError(t, s.win.host.err())
 
 			return fdCount(t)
 		}
@@ -457,8 +460,6 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 		for range 3 {
 			require.Equal(t, base, cycle(), "fds are stable across open/close")
 		}
-
-		require.NoError(t, g.err())
 	})
 }
 

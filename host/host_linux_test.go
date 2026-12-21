@@ -13,18 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func clearOverrides(t testing.TB) {
-	t.Helper()
-	require.NoError(t, SetHost(selection.Auto))
-	require.NoError(t, SetRenderer(selection.Auto))
-	t.Cleanup(func() {
-		_ = SetHost(selection.Auto)
-		_ = SetRenderer(selection.Auto)
-	})
-}
-
 func TestHostCandidates(t *testing.T) {
-	clearOverrides(t)
 	t.Setenv("RASM_HOST", "")
 	t.Setenv("WAYLAND_DISPLAY", "")
 	t.Setenv("DISPLAY", "")
@@ -40,7 +29,6 @@ func TestHostCandidates(t *testing.T) {
 }
 
 func TestNewWindow(t *testing.T) {
-	clearOverrides(t)
 	t.Setenv("WAYLAND_DISPLAY", "")
 	t.Setenv("DISPLAY", "")
 
@@ -62,17 +50,19 @@ func TestNewWindow(t *testing.T) {
 			window, err := NewWindow("test", ctx, 10, 10)
 			require.Nil(t, window)
 			require.ErrorIs(t, err, tc.want)
+
+			window, err = Options{Host: "headless"}.NewWindow("test", ctx, 10, 10)
+			require.Nil(t, window)
+			require.ErrorIs(t, err, rasm.ErrNoHost)
 		})
 	}
 }
 
 func TestName(t *testing.T) {
-	clearOverrides(t)
 	t.Setenv("RASM_HOST", "")
 	t.Setenv(selection.RendererEnv, "")
 	t.Setenv("WAYLAND_DISPLAY", "")
 	t.Setenv("DISPLAY", "")
-	require.Equal(t, selection.Headless, Name())
 	require.Equal(t, selection.Headless, Name())
 
 	sel, err := Selected()
@@ -82,22 +72,25 @@ func TestName(t *testing.T) {
 	require.Equal(t, selection.Software, RendererName())
 }
 
-func TestSetHost(t *testing.T) {
-	t.Run("SetHostForcesHeadless", func(t *testing.T) {
-		clearOverrides(t)
-		require.NoError(t, SetHost("headless"))
-		require.Equal(t, selection.Headless, Name())
-		require.Equal(t, selection.Headless, Name())
-	})
+func TestOptions_Selected(t *testing.T) {
+	t.Setenv(selection.HostEnv, "qnx")
+	t.Setenv(selection.RendererEnv, "vulkan")
 
-	t.Run("SetHostUnknownFails", func(t *testing.T) {
-		clearOverrides(t)
-		require.ErrorIs(t, SetHost("qnx"), selection.ErrUnknownHost)
-	})
+	opts := Options{Host: "none", Renderer: "auto"}
+	sel, err := opts.Selected()
+	require.NoError(t, err)
+	require.Equal(t, selection.Headless, sel.Host.Name)
+	require.Equal(t, selection.Software, sel.Renderer.Name)
+	require.Equal(t, selection.Auto, sel.Renderer.Mode)
+
+	_, err = Options{Host: "headless"}.Selected()
+	require.ErrorIs(t, err, selection.ErrRendererUnsupported)
+
+	_, err = Selected()
+	require.ErrorIs(t, err, selection.ErrUnknownHost)
 }
 
 func TestRendererCandidates(t *testing.T) {
-	clearOverrides(t)
 	t.Setenv("RASM_HOST", "")
 	t.Setenv("WAYLAND_DISPLAY", "")
 	t.Setenv("DISPLAY", "")
@@ -107,12 +100,4 @@ func TestRendererCandidates(t *testing.T) {
 	require.Equal(t, selection.Software, cands[0].Name)
 	require.True(t, cands[0].Available)
 	require.Equal(t, selection.Software, RendererName())
-}
-
-func TestSetRenderer(t *testing.T) {
-	clearOverrides(t)
-	require.NoError(t, SetHost("headless"))
-	require.NoError(t, SetRenderer("software"))
-	require.Equal(t, selection.Software, RendererName())
-	require.ErrorIs(t, SetRenderer("vulkan"), selection.ErrRendererUnsupported)
 }

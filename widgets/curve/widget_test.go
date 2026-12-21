@@ -7,6 +7,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/stretchr/testify/require"
 )
 
@@ -78,7 +79,8 @@ func checkCurveChannels(t *testing.T, curve *Curve) {
 
 func TestCount(t *testing.T) {
 	t.Run("insert past 64 points", func(t *testing.T) {
-		drawRig(200, 200)
+		rd := rasm.NewRenderer()
+		fieldtest.Frame(rd, 200, 200)
 
 		c := New()
 
@@ -93,7 +95,7 @@ func TestCount(t *testing.T) {
 		c.Press(&rasm.InputEvent{X: 100, Y: 100, Mods: rasm.Ctrl})
 		require.Equal(t, 64, c.Selected())
 		c.Drag(&rasm.InputEvent{X: 100, Y: 50})
-		c.Draw(testRD)
+		c.Draw(rd)
 		require.Equal(t, float32(0.75), Evaluate(c, 0, 0.5))
 		c.RemoveSelected()
 		require.Equal(t, 64, Count(c, 0))
@@ -176,13 +178,14 @@ func TestCount(t *testing.T) {
 }
 
 func TestCurve_Draw(t *testing.T) {
-	r := drawRig(260, 220)
+	rd := rasm.NewRenderer()
+	r := fieldtest.Frame(rd, 260, 220)
 	curve := New()
 
 	curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 160
-	curve.Draw(testRD)
+	curve.Draw(rd)
 
-	back := rasm.RGBA(testRD.ThemeSnapshot().Curve.Inner)
+	back := rasm.RGBA(rd.ThemeSnapshot().Curve.Inner)
 	// above the identity curve is the backdrop, below it the fill
 	above := pixel(r, 40, 40)
 	below := pixel(r, 190, 150)
@@ -210,11 +213,12 @@ func TestSet(t *testing.T) {
 }
 
 func TestCurve_Measure(t *testing.T) {
-	u := testRD.Unit()
+	rd := rasm.NewRenderer()
+	u := rd.Unit()
 	curve := New()
 	require.Equal(t, rasm.RoleGroup, curve.Meta.A11yRole)
 
-	w, h := rasm.Natural(curve, testRD)
+	w, h := rasm.Natural(curve, rd)
 	require.Equal(t, 6*u, w)
 	require.Equal(t, 8*u, h)
 }
@@ -223,17 +227,6 @@ func lum(r *gpu.Raster, x, y int) int {
 	p := pixel(r, x, y)
 
 	return int((p>>16)&0xff) + int((p>>8)&0xff) + int(p&0xff)
-}
-
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
-func drawRig(w, h int) *gpu.Raster {
-	r := gpu.NewRaster(w, h)
-	testRD.BeginFrame(r, w, h)
-	testRD.ClipReset(w, h)
-
-	return r
 }
 
 func pixel(r *gpu.Raster, x, y int) uint32 {

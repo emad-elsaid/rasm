@@ -7,7 +7,6 @@ import (
 	"unsafe"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/host/hostutil"
 	"golang.org/x/sys/windows"
 )
 
@@ -80,7 +79,7 @@ func (w *Window) ClipImage() (rasm.ClipboardImage, bool) {
 	h, _, _ := user.NewProc("GetClipboardData").Call(format)
 	size, _, _ := kernel.NewProc("GlobalSize").Call(h)
 
-	if size == 0 || size > uintptr(hostutil.ClipboardBudget()) {
+	if size == 0 || size > uintptr(w.ClipboardBudget()) {
 		return rasm.ClipboardImage{}, false
 	}
 

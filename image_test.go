@@ -17,6 +17,7 @@ import (
 
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
+	gifcodec "github.com/emad-elsaid/rasm/gpu/imbuf/gif"
 	"github.com/stretchr/testify/require"
 )
 
@@ -50,6 +51,22 @@ func newTestImageWidget() *testImageWidget {
 	InitBase(w, &w.ImageData)
 
 	return w
+}
+
+func TestNewImageCache(t *testing.T) {
+	path := writeGIF(t)
+	animated := NewImageCache(gifcodec.Decoder())
+	still := NewImageCache()
+
+	info, ok := animated.Info(path)
+	require.True(t, ok)
+	require.Greater(t, info.Frames, 1)
+	require.NotNil(t, animated.animFrame(path, nil))
+
+	info, ok = still.Info(path)
+	require.True(t, ok)
+	require.Equal(t, 1, info.Frames)
+	require.Nil(t, still.animFrame(path, nil))
 }
 
 func TestContext_ImageCache(t *testing.T) {
@@ -132,6 +149,8 @@ func TestContext_ImageCache(t *testing.T) {
 		defer b.Free()
 
 		for _, ctx := range []*Context{a, b} {
+			ctx.SetImageCache(NewImageCache(gifcodec.Decoder()))
+
 			ctx.FullDirty = false
 
 			_, ok := ctx.ImageCache().Info(path)
@@ -183,7 +202,7 @@ func TestContext_SetImageCache(t *testing.T) {
 	private.Get(path, imgFit())
 	require.Positive(t, private.Stats().Pending)
 
-	c := NewImageCache()
+	c := NewImageCache(gifcodec.Decoder())
 	ctx.SetImageCache(c)
 	require.Zero(t, private.Stats().Pending)
 
@@ -216,7 +235,7 @@ func TestContext_SetImageCache(t *testing.T) {
 }
 
 func TestImageCache_Clear(t *testing.T) {
-	c := NewImageCache()
+	c := NewImageCache(gifcodec.Decoder())
 	ctx := NewContext(nil)
 
 	defer ctx.Free()
@@ -269,7 +288,7 @@ func TestImagePassBegin(t *testing.T) {
 		require.NotContains(t, c.timed, v)
 	})
 
-	c := NewImageCache()
+	c := NewImageCache(gifcodec.Decoder())
 	a, b := NewContext(nil), NewContext(nil)
 
 	defer a.Free()
@@ -397,6 +416,7 @@ func TestImageData_SetImageSourceFS(t *testing.T) {
 		ctx := NewContext(n)
 		defer ctx.Free()
 
+		ctx.SetImageCache(NewImageCache(gifcodec.Decoder()))
 		n.SetImageSourceFS(os.DirFS(filepath.Dir(path)), "anim.gif", FitContain)
 
 		w, h, ok := n.ImageSize()
@@ -767,7 +787,7 @@ func TestImageCache_Tick(t *testing.T) {
 		defer a.Free()
 		defer b.Free()
 
-		cache := NewImageCache()
+		cache := NewImageCache(gifcodec.Decoder())
 		a.SetImageCache(cache)
 		b.SetImageCache(cache)
 		b.SetAnimations(false)
@@ -841,7 +861,9 @@ func TestImageCache_Tick(t *testing.T) {
 		ctx := NewContext(nil)
 		defer ctx.Free()
 
-		cache := ctx.ImageCache()
+		cache := NewImageCache(gifcodec.Decoder())
+		ctx.SetImageCache(cache)
+
 		src := cache.source(path)
 		_, ok := cache.sourceInfo(src, nil)
 		require.True(t, ok)
@@ -878,7 +900,9 @@ func TestImageCache_Source(t *testing.T) {
 	ctx := NewContext(nil)
 	defer ctx.Free()
 
-	cache := ctx.ImageCache()
+	cache := NewImageCache(gifcodec.Decoder())
+	ctx.SetImageCache(cache)
+
 	src := cache.source(path)
 	_, ok := cache.sourceInfo(src, nil)
 	require.True(t, ok)

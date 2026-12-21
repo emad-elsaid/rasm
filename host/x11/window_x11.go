@@ -19,6 +19,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/gl"
 	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
+	"github.com/emad-elsaid/rasm/host/hostutil"
 	"github.com/emad-elsaid/rasm/host/selection"
 	"github.com/emad-elsaid/rasm/internal/desktop"
 	"github.com/jezek/xgb"
@@ -38,31 +39,35 @@ type windowAtoms struct {
 
 // Window manages an X11 top-level window and its frame loop.
 type Window struct {
-	job    desktop.Job
-	conn   *xgb.Conn
-	setup  *xproto.SetupInfo
-	screen *xproto.ScreenInfo
-	atoms  windowAtoms
-	ctx    *rasm.Context
+	hostutil.ClipboardPolicy
 
-	mu        sync.Mutex
-	xid       xproto.Window
-	gc        xproto.Gcontext
-	depth     int
-	cmap      xproto.Colormap
-	title     string
-	w, h      int
-	scale     float32
-	raster    *gpu.Raster
-	cb        rasm.WindowCallbacks
-	prevHost  rasm.Host
-	gpuWanted bool
-	gpuAPI    string
-	gpuForced bool
-	gpuActive string
-	gpuDirty  bool
-	frames    int
-	closed    bool
+	runtime *Runtime
+	job     desktop.Job
+	conn    *xgb.Conn
+	setup   *xproto.SetupInfo
+	screen  *xproto.ScreenInfo
+	atoms   windowAtoms
+	ctx     *rasm.Context
+
+	mu         sync.Mutex
+	xid        xproto.Window
+	gc         xproto.Gcontext
+	depth      int
+	cmap       xproto.Colormap
+	title      string
+	w, h       int
+	scale      float32
+	raster     *gpu.Raster
+	cb         rasm.WindowCallbacks
+	prevHost   rasm.Host
+	gpuWanted  bool
+	gpuAPI     string
+	gpuDefault string
+	gpuForced  bool
+	gpuActive  string
+	gpuDirty   bool
+	frames     int
+	closed     bool
 
 	glBack *gl.Backend
 	vkBack *vulkan.Backend
@@ -126,19 +131,15 @@ func Supported() bool {
 	return true
 }
 
-// shared: X11 windows coordinate wakeups, shutdown and screen metrics through one host loop.
-var (
-	hostMu        sync.Mutex
-	hostWindows   = map[*Window]struct{}{}
-	hostKeepAlive bool
-	hostStop      func() bool
-	hostWakeCB    func()
-	hostQuit      bool
-	hostWake      = make(chan struct{}, 1)
-	hostScreenW   int
-	hostScreenH   int
-	hostScale     = float32(1)
-)
+// Runtime coordinates X11 windows and loop callbacks. Its zero value is ready to use.
+type Runtime struct {
+	mu        sync.Mutex
+	windows   map[*Window]struct{}
+	keepAlive bool
+	stop      func() bool
+	wakeCB    func()
+	wake      chan struct{}
+}
 
 // displayScale uses RASM_UI_SCALE or falls back to Xft.dpi divided by 96.
 func displayScale(conn *xgb.Conn, screen *xproto.ScreenInfo) float32 {
@@ -262,6 +263,21 @@ func internAtoms(conn *xgb.Conn) (windowAtoms, error) {
 
 // NewWindow creates an X11 top-level window and installs it as the context host.
 func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
+	return NewWindowWithRenderer(title, ctx, width, height, "")
+}
+
+// NewWindowWithRenderer creates a standalone window with the requested renderer.
+func NewWindowWithRenderer(title string, ctx *rasm.Context, width, height int, name string) (*Window, error) {
+	return new(Runtime).NewWindowWithRenderer(title, ctx, width, height, name)
+}
+
+// NewWindowWithRenderer creates a window that shares this runtime's pump and loop controls.
+func (r *Runtime) NewWindowWithRenderer(
+	title string,
+	ctx *rasm.Context,
+	width, height int,
+	name string,
+) (*Window, error) {
 	conn, err := xgb.NewConn()
 	if err != nil {
 		return nil, fmt.Errorf("x11: connect: %w", err)
@@ -288,7 +304,7 @@ func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, err
 		return nil, fmt.Errorf("x11: atoms: %w", err)
 	}
 
-	mode, err := requestedRenderer()
+	mode, err := requestedRenderer(name)
 	if err != nil {
 		conn.Close()
 
@@ -297,7 +313,11 @@ func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, err
 
 	win := initWindow(conn, setup, screen, atoms, ctx, title, width, height)
 
+	win.runtime = r
+
 	win.gpuAPI = mode
+	win.gpuDefault = name
+	win.gpuForced = name != ""
 	win.gpuWanted = win.gpuAPI != selection.Software
 
 	if !win.createXID(false) {
@@ -551,9 +571,9 @@ func (w *Window) Free() {
 		w.ctx.SetHost(w.prevHost)
 	}
 
-	hostMu.Lock()
-	delete(hostWindows, w)
-	hostMu.Unlock()
+	w.runtime.mu.Lock()
+	delete(w.runtime.windows, w)
+	w.runtime.mu.Unlock()
 	w.readerStopOnce.Do(func() { close(w.readerStop) })
 
 	if w.conn != nil {
@@ -653,7 +673,8 @@ func (w *Window) SetGPU(on bool) error {
 
 	if on {
 		if !w.gpuForced {
-			w.gpuAPI, err = requestedRenderer()
+			w.gpuAPI, err = requestedRenderer(w.gpuDefault)
+			w.gpuForced = w.gpuDefault != ""
 		}
 
 		w.gpuWanted = err == nil && w.gpuAPI != selection.Software
@@ -818,10 +839,6 @@ func (w *Window) Run() error {
 	w.running = true
 	w.quitting = false
 	w.mu.Unlock()
-	hostMu.Lock()
-
-	hostQuit = false
-	hostMu.Unlock()
 
 	defer func() {
 		w.mu.Lock()
@@ -831,7 +848,7 @@ func (w *Window) Run() error {
 	}()
 
 	for {
-		if !w.IsOpen() && !KeepAlive() {
+		if !w.IsOpen() && !w.runtime.KeepAlive() {
 			return nil
 		}
 
@@ -847,7 +864,7 @@ func (w *Window) Run() error {
 			return nil
 		}
 
-		if stop := StopCheck(); stop != nil && stop() {
+		if stop := w.runtime.StopCheck(); stop != nil && stop() {
 			return nil
 		}
 	}
@@ -875,29 +892,31 @@ func (w *Window) PollPending() {
 	w.ctx.ReportRenderError(w.dispatchPending())
 }
 
-// Pump services windows without active loops and returns the number of open windows.
+// Pump services idle windows in this runtime and returns its open window count.
 func (w *Window) Pump() int {
-	if w != nil && !w.isRunning() {
+	if w == nil {
+		return 0
+	}
+
+	if !w.isRunning() {
 		w.pumpOne()
 	}
 
-	// Each window has its own X11 connection.
-	hostMu.Lock()
-
-	all := make([]*Window, 0, len(hostWindows))
-	for win := range hostWindows {
-		all = append(all, win)
-	}
-
-	hostMu.Unlock()
-
-	for _, win := range all {
+	for _, win := range w.runtime.snapshot() {
 		if win != w && !win.isRunning() {
 			win.pumpOne()
 		}
 	}
 
-	return openWindowCount()
+	n := 0
+
+	for _, win := range w.runtime.snapshot() {
+		if win.IsOpen() {
+			n++
+		}
+	}
+
+	return n
 }
 
 // Running reports whether the window's loop is active.
@@ -906,27 +925,6 @@ func (w *Window) Running() bool {
 	defer w.mu.Unlock()
 
 	return w.running
-}
-
-func openWindowCount() int {
-	hostMu.Lock()
-
-	windows := make([]*Window, 0, len(hostWindows))
-	for win := range hostWindows {
-		windows = append(windows, win)
-	}
-
-	hostMu.Unlock()
-
-	n := 0
-
-	for _, win := range windows {
-		if win.IsOpen() {
-			n++
-		}
-	}
-
-	return n
 }
 
 // Quit asks this window's event loop to stop.
@@ -938,77 +936,86 @@ func (w *Window) Quit() {
 	w.wakeLoop()
 }
 
-// Quit asks all X11 window loops to stop.
-func Quit() {
-	hostMu.Lock()
-
-	hostQuit = true
-
-	windows := make([]*Window, 0, len(hostWindows))
-	for win := range hostWindows {
-		windows = append(windows, win)
+// Quit asks all window loops in this runtime to stop.
+func (r *Runtime) Quit() {
+	for _, win := range r.snapshot() {
+		win.Quit()
 	}
 
-	hostMu.Unlock()
-
-	select {
-	case hostWake <- struct{}{}:
-	default:
-	}
-
-	for _, win := range windows {
-		win.wakeLoop()
-	}
+	r.Wake()
 }
 
 // KeepAlive reports whether the loop continues without an open window.
-func KeepAlive() bool {
-	hostMu.Lock()
-	defer hostMu.Unlock()
+func (r *Runtime) KeepAlive() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 
-	return hostKeepAlive
+	return r.keepAlive
 }
 
 // SetKeepAlive controls whether the loop continues without an open window.
-func SetKeepAlive(on bool) {
-	hostMu.Lock()
+func (r *Runtime) SetKeepAlive(on bool) {
+	r.mu.Lock()
 
-	hostKeepAlive = on
-	hostMu.Unlock()
+	r.keepAlive = on
+	r.mu.Unlock()
 }
 
 // StopCheck returns the current loop stop predicate, or nil if unset.
-func StopCheck() func() bool {
-	hostMu.Lock()
-	defer hostMu.Unlock()
+func (r *Runtime) StopCheck() func() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 
-	return hostStop
+	return r.stop
 }
 
 // SetStopCheck sets the loop stop predicate or clears it with nil.
-func SetStopCheck(stop func() bool) {
-	hostMu.Lock()
+func (r *Runtime) SetStopCheck(stop func() bool) {
+	r.mu.Lock()
 
-	hostStop = stop
-	hostMu.Unlock()
+	r.stop = stop
+	r.mu.Unlock()
 }
 
 // WakeInit registers the loop callback for coalesced wake requests and always returns true.
-func WakeInit(cb func()) bool {
-	hostMu.Lock()
+func (r *Runtime) WakeInit(cb func()) bool {
+	r.mu.Lock()
 
-	hostWakeCB = cb
-	hostMu.Unlock()
+	r.wakeCB = cb
+	r.mu.Unlock()
 
 	return true
 }
 
 // Wake signals the event loop from any goroutine.
-func Wake() {
+func (r *Runtime) Wake() {
 	select {
-	case hostWake <- struct{}{}:
+	case r.wakeChan() <- struct{}{}:
 	default:
 	}
+}
+
+func (r *Runtime) snapshot() []*Window {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	windows := make([]*Window, 0, len(r.windows))
+	for win := range r.windows {
+		windows = append(windows, win)
+	}
+
+	return windows
+}
+
+func (r *Runtime) wakeChan() chan struct{} {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if r.wake == nil {
+		r.wake = make(chan struct{}, 1)
+	}
+
+	return r.wake
 }
 
 // Touch forwards an external touch contact in window pixels because xgb drops XInput 2 event bodies.
@@ -1032,13 +1039,15 @@ func (win *Window) start() {
 	win.installHost()
 	win.sync()
 
-	hostMu.Lock()
+	r := win.runtime
+	r.mu.Lock()
 
-	hostWindows[win] = struct{}{}
-	hostScreenW = int(win.screen.WidthInPixels)
-	hostScreenH = int(win.screen.HeightInPixels)
-	hostScale = win.scale
-	hostMu.Unlock()
+	if r.windows == nil {
+		r.windows = make(map[*Window]struct{})
+	}
+
+	r.windows[win] = struct{}{}
+	r.mu.Unlock()
 
 	go win.readEvents()
 }
@@ -1193,8 +1202,8 @@ func (w *Window) waitEvent() bool {
 
 	select {
 	case <-w.wake:
-	case <-hostWake:
-		w.callWake()
+	case <-w.runtime.wakeChan():
+		w.runtime.callWake()
 	case ev, ok := <-w.events:
 		if !ok {
 			if timer != nil {
@@ -1232,15 +1241,15 @@ func (w *Window) dispatchPending() error {
 
 // pumpOne processes pending work for one window.
 func (w *Window) pumpOne() {
-	w.drainWake()
+	w.runtime.drainWake()
 
 	// Handle incoming events while waiting for a pending frame.
 	if d := w.frameWait(); d > 0 {
 		timer := time.NewTimer(d)
 		select {
 		case <-w.wake:
-		case <-hostWake:
-			w.callWake()
+		case <-w.runtime.wakeChan():
+			w.runtime.callWake()
 		case ev, ok := <-w.events:
 			if !ok {
 				timer.Stop()
@@ -1276,35 +1285,26 @@ func (w *Window) frameWait() time.Duration {
 	return d
 }
 
-func (w *Window) callWake() {
-	hostMu.Lock()
+func (r *Runtime) callWake() {
+	r.mu.Lock()
 
-	cb := hostWakeCB
-	hostMu.Unlock()
+	cb := r.wakeCB
+	r.mu.Unlock()
 
 	if cb != nil {
 		cb()
 	}
 }
 
-func (w *Window) drainWake() {
+func (r *Runtime) drainWake() {
 	select {
-	case <-hostWake:
-		w.callWake()
+	case <-r.wakeChan():
+		r.callWake()
 	default:
 	}
 }
 
 func (w *Window) isQuitting() bool {
-	hostMu.Lock()
-
-	stop := hostQuit
-	hostMu.Unlock()
-
-	if stop {
-		return true
-	}
-
 	w.mu.Lock()
 	defer w.mu.Unlock()
 

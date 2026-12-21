@@ -10,7 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
-	_ "github.com/emad-elsaid/rasm/gpu/imbuf/svg"
+	svgcodec "github.com/emad-elsaid/rasm/gpu/imbuf/svg"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/stretchr/testify/require"
@@ -104,7 +104,7 @@ func TestZoomView_Arrange(t *testing.T) {
 		ctx := coretest.Bind(v)
 		t.Cleanup(ctx.Free)
 
-		cache := rasm.NewImageCache()
+		cache := rasm.NewImageCache(svgcodec.Decoder())
 		ctx.SetImageCache(cache)
 
 		r := gpu.NewRaster(400, 300)

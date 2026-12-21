@@ -20,6 +20,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/gpu/imbuf/gif"
 	"github.com/emad-elsaid/rasm/host"
 	"github.com/emad-elsaid/rasm/host/selection"
 	"github.com/emad-elsaid/rasm/inspector"
@@ -131,7 +132,7 @@ func (d *demo) watchRender(w rasm.HostWindow) {
 
 // planRenderer is the forced renderer, else the auto preference.
 func planRenderer() string {
-	if mode, err := selection.RendererRequest(); err == nil && mode != selection.Auto {
+	if mode, err := selection.RendererRequest(""); err == nil && mode != selection.Auto {
 		return mode
 	}
 
@@ -321,8 +322,11 @@ func run() error {
 		log.Printf("showcase: media assets unavailable: %v", d.assetErr)
 	}
 
-	d.app = app.NewAppWith("Rasm · Kitchen Sink", [2]int{1180, 840}, app.Opts{})
+	d.app = app.NewAppWith("Rasm · Kitchen Sink", [2]int{1180, 840}, app.Opts{
+		Images: rasm.NewImageCache(gif.Decoder()),
+	})
 
+	defer d.app.Opts.Images.Exit()
 	defer d.app.Close()
 
 	d.setupTabs(*startTab)

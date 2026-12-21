@@ -12,20 +12,13 @@ import (
 
 func TestWindow_WMGet(t *testing.T) {
 	t.Run("WMGetLayer", func(t *testing.T) {
-		saved := g.layerShell
-
-		t.Cleanup(func() { g.layerShell = saved })
-
-		g.layerShell = nil
-
 		win := &Window{}
 		has, layer, ok := win.WMGet("layer")
 		require.True(t, ok)
 		require.Zero(t, has)
 		require.Equal(t, float64(-1), layer)
 
-		g.layerShell = &layerShell{}
-		win = &Window{layer: 2, layerOn: true}
+		win = &Window{host: &hostState{layerShell: &layerShell{}}, layer: 2, layerOn: true}
 		has, layer, ok = win.WMGet("layer")
 		require.True(t, ok)
 		require.Equal(t, float64(1), has)
@@ -38,17 +31,8 @@ func TestWindow_WMGet(t *testing.T) {
 	})
 
 	t.Run("WMGetValues", func(t *testing.T) {
-		savedOut := g.outputs
-		savedPointer, savedX, savedY := g.pointerWin, g.px, g.py
-
-		t.Cleanup(func() {
-			g.outputs = savedOut
-			g.pointerWin, g.px, g.py = savedPointer, savedX, savedY
-		})
-
-		g.outputs = []*Output{{w: 1920, h: 1080}}
-
-		win := &Window{uiScale: 1.25, maximized: true, open: true}
+		host := &hostState{outputs: []*Output{{w: 1920, h: 1080}}}
+		win := &Window{host: host, uiScale: 1.25, maximized: true, open: true}
 		w, h, ok := win.WMGet("screen")
 		require.True(t, ok)
 		require.Equal(t, float64(1920), w)
@@ -66,16 +50,16 @@ func TestWindow_WMGet(t *testing.T) {
 		require.True(t, ok)
 		require.Equal(t, float64(-1), layer)
 
-		g.pointerWin = win
-		g.px, g.py = 12, 34
+		host.pointerWin = win
+		host.px, host.py = 12, 34
 
 		px, py, ok := win.WMGet("pointer")
 		require.True(t, ok)
 		require.Equal(t, float64(12), px)
 		require.Equal(t, float64(34), py)
 
-		g.outputs = nil
-		g.pointerWin = nil
+		host.outputs = nil
+		host.pointerWin = nil
 		_, _, ok = win.WMGet("screen")
 		require.False(t, ok)
 

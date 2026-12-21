@@ -18,10 +18,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
 func TestDropdown_Draw(t *testing.T) {
+	rd := rasm.NewRenderer()
 	dd := New("", nil, "", Opt{})
 
 	dd.Items = []string{"Alpha", "Beta"}
@@ -29,9 +27,9 @@ func TestDropdown_Draw(t *testing.T) {
 
 	dd.Label = "Mode"
 
-	w, h := rasm.Natural(dd, testRD)
-	widest := testRD.ContentWidth("Beta", dd.ItemIconAt(1), false)
-	expected := int(widest + testRD.TextWidth("Mode", false) + testRD.TextWidth(": ", false) + 2.5*float32(rasm.Unit()))
+	w, h := rasm.Natural(dd, rd)
+	widest := rd.ContentWidth("Beta", dd.ItemIconAt(1), false)
+	expected := int(widest + rd.TextWidth("Mode", false) + rd.TextWidth(": ", false) + 2.5*float32(rasm.Unit()))
 	require.InDelta(t, expected, w, 1)
 	require.Equal(t, rasm.Unit(), h)
 
@@ -39,15 +37,15 @@ func TestDropdown_Draw(t *testing.T) {
 	iconOnly.SetIconOnly(true)
 
 	iconOnly.Items = []string{"A"}
-	w, h = rasm.Natural(iconOnly, testRD)
+	w, h = rasm.Natural(iconOnly, rd)
 	require.Equal(t, int(1.6*float32(rasm.Unit())), w)
 	require.Equal(t, rasm.Unit(), h)
 
-	r := menutest.DrawRig(testRD, 160, 40)
+	r := menutest.DrawRig(rd, 160, 40)
 
 	dd.X, dd.Y, dd.W, dd.H = 10, 5, 120, rasm.Unit()
 	dd.Value = 1
-	dd.Draw(testRD)
+	dd.Draw(rd)
 
 	ink := 0
 

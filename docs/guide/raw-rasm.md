@@ -199,19 +199,21 @@ r.DrawText(32, 40, "hello", 12, [4]float32{1, 1, 1, 1})
 `cmd/demo` shows the primitive set: rectangles, circles,
 polygons, gradients, images, text, meshes, and the widget base shapes.
 
-Load an image from a path with `imbuf.LoadFile` or decode bytes with
-`imbuf.Decode`. Then draw the frame's pixmap:
+Import `image/png` to load `.png` files. Use `LoadFile` for a path or
+`Decode` for bytes. Then draw the frame's pixmap:
 
 ```go
-ib, err := imbuf.LoadFile("scene.png", 800, 600)
+var images imbuf.Decoders
+ib, err := images.LoadFile("scene.png", 800, 600)
 if err != nil {
     return // unsupported, corrupt, or unreadable
 }
 r.DrawImage(0, 0, float32(ib.X), float32(ib.Y), ib.Pixmap(0), nil, 1, 0)
 ```
 
-`imbuf.DecodeFrame` reads one frame of an animation. `imbuf.Probe` reads a header
-without decoding pixels.
+`images.Probe` reads a header without decoding pixels. To read one frame
+of an animation, select a [decoder](media.md) with
+`images := imbuf.NewDecoders(gif.Decoder())` and call `images.DecodeFrame`.
 
 ## Use a renderer directly
 
@@ -270,7 +272,7 @@ RASM_GPU=vulkan go run ./cmd/demo -mode ui
 RASM_GPU=software go run ./cmd/demo -mode ui
 ```
 
-Use `host.SetRenderer` before opening a window to force a renderer.
+Use `host.Options{Renderer: "software"}.NewWindow` to force software for one window.
 `win.RendererName()` reports the attached renderer. The concrete X11 and
 Wayland windows also expose `SetGPU` and `SetRenderer`. A window that already presents through a host must not have
 a second sink attached. `webgl.New(canvasID)` is the browser equivalent and needs

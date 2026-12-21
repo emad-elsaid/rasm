@@ -5,14 +5,15 @@ package codec
 
 import "github.com/emad-elsaid/rasm/gpu/imbuf"
 
-// RegisterStill adapts a single-frame decoder with an intrinsic pixel size.
-func RegisterStill(
+// Still adapts a single-frame decoder with an intrinsic pixel size.
+func Still(
 	format int,
 	detect func([]byte) bool,
 	probe func([]byte) (int, int, bool),
 	decode func([]byte) *imbuf.ImBuf,
-) {
-	imbuf.RegisterDecoder(format, imbuf.Decoder{
+) imbuf.Decoder {
+	return imbuf.Decoder{
+		Format: format,
 		Detect: detect,
 		Probe: func(data []byte) (imbuf.ImageInfo, bool) {
 			w, h, ok := probe(data)
@@ -22,5 +23,5 @@ func RegisterStill(
 		Decode: func(data []byte, _ imbuf.ImagePlan) (*imbuf.ImBuf, error) {
 			return decode(data), nil
 		},
-	})
+	}
 }

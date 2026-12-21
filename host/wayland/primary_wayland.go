@@ -145,7 +145,7 @@ func (h *hostState) primarySelectOffer(o *primaryOffer) {
 }
 
 // primaryGet reads the current primary selection, or our own copy.
-func (h *hostState) primaryGet() (string, bool) {
+func (h *hostState) primaryGet(win *Window) (string, bool) {
 	h.clipMu.Lock()
 
 	own := h.primarySource != nil
@@ -153,10 +153,10 @@ func (h *hostState) primaryGet() (string, bool) {
 	h.clipMu.Unlock()
 
 	if own {
-		return text, true
+		return win.localOfferText(text)
 	}
 
-	return readOfferText(h.primaryOffer, 0, h.primaryMime)
+	return win.readOfferText(h.primaryOffer, 0, h.primaryMime)
 }
 
 // primarySet offers text as the primary selection; copying also sets it, as
@@ -227,7 +227,7 @@ func (h *hostState) primaryPaste(win *Window, x, y int) {
 		return
 	}
 
-	if text, ok := h.primaryGet(); ok && text != "" {
+	if text, ok := h.primaryGet(win); ok && text != "" {
 		ctx.Key(text, "", h.modsNow()&^rasm.Button1)
 	}
 }

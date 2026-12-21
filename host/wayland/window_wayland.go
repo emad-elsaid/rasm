@@ -18,6 +18,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
+	"github.com/emad-elsaid/rasm/host/hostutil"
 	"github.com/emad-elsaid/rasm/host/selection"
 	"github.com/emad-elsaid/rasm/internal/desktop"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
@@ -53,6 +54,8 @@ type Contact struct {
 
 // Window manages a Wayland surface and its frame state.
 type Window struct {
+	hostutil.ClipboardPolicy
+
 	job   desktop.Job
 	host  *hostState
 	ctx   *rasm.Context
@@ -92,25 +95,27 @@ type Window struct {
 	designH  int
 	vpW, vpH int
 
-	full          bool
-	renderPending bool
-	wantFrame     bool
-	frameVsync    bool
-	unpaced       bool
-	holdUntil     time.Time
-	frameStart    time.Time
-	frames        int
-	cursor        int
-	gpu           bool
-	gpuAPI        string
-	gpuForced     bool
-	vkBack        gpuFrameSource
-	lastBuf       int
-	dma           *dmabufSet
-	dmaOff        bool
-	zeroCopy      bool
-	dmaInfo       string
-	vkInfo        string
+	full           bool
+	renderPending  bool
+	wantFrame      bool
+	frameVsync     bool
+	unpaced        bool
+	holdUntil      time.Time
+	frameStart     time.Time
+	frames         int
+	cursor         int
+	gpu            bool
+	gpuAPI         string
+	gpuDefault     string
+	gpuForced      bool
+	vkBack         gpuFrameSource
+	lastBuf        int
+	dma            *dmabufSet
+	rejectModifier func(uint64) bool
+	dmaOff         bool
+	zeroCopy       bool
+	dmaInfo        string
+	vkInfo         string
 
 	timers        []windowTimer
 	nextTimer     int
@@ -127,11 +132,23 @@ type Window struct {
 
 type queuedEvent struct {
 	sender uint32
+	fd     int
 	run    func()
+}
+
+// Runtime shares a display and event loop between windows created on one UI goroutine.
+type Runtime struct {
+	mu          sync.Mutex
+	host        *hostState
+	keepAlive   bool
+	stop        func() bool
+	wakeCB      func()
+	wakePending bool
 }
 
 // hostState shares the display and event loop across Wayland windows.
 type hostState struct {
+	runtime           *Runtime
 	display           *wl.Display
 	registry          *wl.Registry
 	compositor        *wl.Compositor
@@ -214,33 +231,26 @@ type hostState struct {
 
 	windows []*Window
 
-	initMu        sync.Mutex
-	turnMu        sync.Mutex
-	loopMu        sync.Mutex
-	errMu         sync.Mutex
-	opened        bool
-	openErr       error
-	readerStarted bool
-	syncMode      bool
-	readerDone    chan struct{}
-	queue         chan queuedEvent
-	deferred      []func()
-	wake          chan struct{}
-	running       bool
-	waitRunning   func() error
-	quit          bool
-	keepAlive     bool
-	stop          func() bool
-	wakeCB        func()
+	initMu      sync.Mutex
+	turnMu      sync.Mutex
+	loopMu      sync.Mutex
+	errMu       sync.Mutex
+	openErr     error
+	syncMode    bool
+	readerStop  chan struct{}
+	readerDone  chan struct{}
+	queue       chan queuedEvent
+	deferred    []queuedEvent
+	wake        chan struct{}
+	running     bool
+	waitRunning func() error
+	quit        bool
 
 	clipMu   sync.Mutex
 	clipText string
 
 	openCount int
 }
-
-// shared: Wayland windows dispatch events through one display connection.
-var g hostState
 
 // setErr records the first protocol/transport error.
 func (h *hostState) setErr(err error) {
@@ -278,14 +288,11 @@ func Supported() bool {
 		return false
 	}
 
-	g.initMu.Lock()
-	defer g.initMu.Unlock()
+	var h hostState
 
-	if g.opened {
-		return g.err() == nil
-	}
+	defer h.disconnect()
 
-	return g.openDisplay()
+	return h.openDisplay()
 }
 
 // Back off only when no submission or compositor event can advance a pending frame.
@@ -315,21 +322,26 @@ func (h *hostState) findWindow(s *wl.Surface) *Window {
 
 // post runs a protocol callback on the loop, or inline while setting up.
 func (h *hostState) post(f func()) {
+	h.postFD(-1, f)
+}
+
+func (h *hostState) postFD(fd int, f func()) {
 	if h.syncMode {
 		f()
 
 		return
 	}
 
+	event := queuedEvent{fd: fd, run: f}
 	select {
-	case h.queue <- queuedEvent{run: f}:
+	case h.queue <- event:
 	default:
 		// The loop cannot block on its own queue; preserve the queued prefix.
 		for range len(h.queue) {
-			h.deferred = append(h.deferred, (<-h.queue).run)
+			h.deferred = append(h.deferred, <-h.queue)
 		}
 
-		h.deferred = append(h.deferred, f)
+		h.deferred = append(h.deferred, event)
 	}
 
 	h.signal()
@@ -553,41 +565,47 @@ func (h *hostState) renderWindow(win *Window) (bool, error) {
 
 // NewWindow installs the window as the context host and waits for its first configure event.
 func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
+	return NewWindowWithRenderer(title, ctx, width, height, "")
+}
+
+// NewWindowWithRenderer opens a window on a private runtime.
+func NewWindowWithRenderer(title string, ctx *rasm.Context, width, height int, name string) (*Window, error) {
+	return new(Runtime).NewWindowWithRenderer(title, ctx, width, height, name)
+}
+
+// NewWindowWithRenderer opens the display on first use and shares it until the last window is freed.
+func (r *Runtime) NewWindowWithRenderer(
+	title string,
+	ctx *rasm.Context,
+	width, height int,
+	name string,
+) (*Window, error) {
 	if os.Getenv("WAYLAND_DISPLAY") == "" {
 		return nil, errors.New("wayland: WAYLAND_DISPLAY is not set")
 	}
 
-	win, err := g.createWindow(title, ctx, width, height)
+	h := r.state()
+
+	win, err := h.createWindow(title, ctx, width, height, name)
 	if err != nil {
+		h.releaseIfIdle()
+
 		return nil, err
 	}
 
-	h := &g
-	h.waitConfigure(win)
+	h.waitConfigure(win, configureTimeout)
 	win.mu.Lock()
 
 	configured := win.configured
 	win.mu.Unlock()
 
 	if !configured {
-		err := h.openErr
+		err := h.err()
 		if err == nil {
 			err = errors.New("wayland: the surface was not configured")
 		}
 
-		h.closeWindow(win)
-		h.initMu.Lock()
-
-		for i, v := range h.windows {
-			if v == win {
-				h.windows = slices.Delete(h.windows, i, i+1)
-
-				break
-			}
-		}
-
-		h.initMu.Unlock()
-		ctx.SetHost(win.prev)
+		win.Free()
 
 		return nil, err
 	}
@@ -613,16 +631,6 @@ func (w *Window) Request() {
 
 // Warp does nothing because ordinary Wayland clients cannot warp the pointer.
 func (w *Window) Warp(int, int) {}
-
-// ClipGet reads text from the Wayland clipboard.
-func (w *Window) ClipGet() (string, bool) {
-	return w.host.clipboardGet()
-}
-
-// ClipSet offers text on the Wayland clipboard.
-func (w *Window) ClipSet(text string) {
-	w.host.clipboardSet(text)
-}
 
 // Data returns the window itself.
 func (w *Window) Data() any {
@@ -927,7 +935,7 @@ func (h *hostState) setHidden(win *Window, hidden bool) {
 
 	_ = surface.Commit()
 
-	h.waitConfigure(win)
+	h.waitConfigure(win, configureTimeout)
 	win.mu.Lock()
 
 	win.full = true
@@ -935,9 +943,9 @@ func (h *hostState) setHidden(win *Window, hidden bool) {
 }
 
 // waitConfigure dispatches events until the role's first configure or a timeout.
-func (h *hostState) waitConfigure(win *Window) {
-	if !h.readerStarted {
-		deadline := time.Now().Add(configureTimeout)
+func (h *hostState) waitConfigure(win *Window, timeout time.Duration) {
+	if h.readerDone == nil {
+		deadline := time.Now().Add(timeout)
 
 		for {
 			win.mu.Lock()
@@ -957,7 +965,7 @@ func (h *hostState) waitConfigure(win *Window) {
 		}
 	}
 
-	deadline := time.NewTimer(configureTimeout)
+	deadline := time.NewTimer(timeout)
 
 	defer deadline.Stop()
 
@@ -986,7 +994,7 @@ func (h *hostState) waitConfigure(win *Window) {
 // -- windows --
 
 func (h *hostState) ensureDisplay() error {
-	if h.opened {
+	if h.display != nil {
 		return h.err()
 	}
 
@@ -1001,7 +1009,7 @@ func (h *hostState) ensureDisplay() error {
 	return errors.New("wayland: cannot open the display")
 }
 
-func (h *hostState) createWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
+func (h *hostState) createWindow(title string, ctx *rasm.Context, width, height int, name string) (*Window, error) {
 	h.initMu.Lock()
 	defer h.initMu.Unlock()
 
@@ -1009,22 +1017,24 @@ func (h *hostState) createWindow(title string, ctx *rasm.Context, width, height 
 		return nil, err
 	}
 
-	api, err := requestedRenderer()
+	api, err := requestedRenderer(name)
 	if err != nil {
 		return nil, err
 	}
 
 	win := &Window{
-		host:      h,
-		ctx:       ctx,
-		prev:      ctx.Host,
-		raster:    gpu.NewRaster(1, 1),
-		title:     title,
-		nextTimer: 1,
-		open:      true,
-		gpu:       api != selection.Software,
-		gpuAPI:    api,
-		layer:     -1,
+		host:       h,
+		ctx:        ctx,
+		prev:       ctx.Host,
+		raster:     gpu.NewRaster(1, 1),
+		title:      title,
+		nextTimer:  1,
+		open:       true,
+		gpu:        api != selection.Software,
+		gpuAPI:     api,
+		gpuDefault: name,
+		gpuForced:  name != "",
+		layer:      -1,
 	}
 	if !h.surfaceCreate(win) {
 		return nil, errors.New("wayland: cannot create the surface")
@@ -1055,43 +1065,93 @@ func (h *hostState) createWindow(title string, ctx *rasm.Context, width, height 
 func (h *hostState) startReader() {
 	h.initMu.Lock()
 
-	if h.readerStarted {
+	if h.readerDone != nil {
 		h.initMu.Unlock()
 
 		return
 	}
 
-	h.readerStarted = true
 	h.syncMode = false
+	h.readerStop = make(chan struct{})
 	h.readerDone = make(chan struct{})
 
-	done := h.readerDone
 	h.initMu.Unlock()
 
-	go h.readLoop(done)
+	go h.readLoop()
 }
 
 // readLoop reads messages; only the loop touches the client context.
-func (h *hostState) readLoop(done chan struct{}) {
+func (h *hostState) readLoop() {
+	defer close(h.readerDone)
+
 	ctx := h.display.Context()
 	for {
 		sender, opcode, fd, data, err := ctx.ReadMsg()
 		if err != nil {
-			h.setErr(fmt.Errorf("wayland: %w", err))
-			close(done)
-			h.signal()
+			closeFD(fd)
+
+			select {
+			case <-h.readerStop:
+			default:
+				h.setErr(fmt.Errorf("wayland: %w", err))
+				h.signal()
+			}
 
 			return
 		}
 
-		h.queue <- queuedEvent{sender: sender, run: func() { h.dispatchMsg(sender, opcode, fd, data) }}
+		event := queuedEvent{sender: sender, fd: fd, run: func() { h.dispatchMsg(sender, opcode, fd, data) }}
+		select {
+		case h.queue <- event:
+			h.signal()
+		case <-h.readerStop:
+			closeFD(fd)
 
-		h.signal()
+			return
+		}
 	}
 }
 
-// shared: both first-configure wait paths use the same test-adjustable deadline.
-var configureTimeout = 5 * time.Second
+func closeFD(fd int) {
+	if fd >= 0 {
+		_ = unix.Close(fd)
+	}
+}
+
+func (h *hostState) disconnect() {
+	if h.display == nil {
+		return
+	}
+
+	if h.cursorTheme != nil {
+		_ = h.cursorTheme.Destroy()
+	}
+
+	if h.readerStop != nil {
+		close(h.readerStop)
+	}
+
+	_ = h.display.Context().Close()
+
+	if h.readerDone != nil {
+		<-h.readerDone
+	}
+
+	for range len(h.queue) {
+		closeFD((<-h.queue).fd)
+	}
+
+	for _, event := range h.deferred {
+		closeFD(event.fd)
+	}
+
+	h.deferred = nil
+	h.setPendingFD(-1)
+
+	h.display = nil
+}
+
+const configureTimeout = 5 * time.Second
 
 // shared: errors.Is distinguishes a missed configure deadline from transport failures.
 var errConfigureTimeout = errors.New("timed out waiting for the surface configure")
@@ -1124,6 +1184,8 @@ func (h *hostState) dispatchOneBefore(deadline time.Time) error {
 	select {
 	case m := <-ch:
 		if m.err != nil {
+			closeFD(m.fd)
+
 			return m.err
 		}
 
@@ -1133,7 +1195,7 @@ func (h *hostState) dispatchOneBefore(deadline time.Time) error {
 	case <-t.C:
 		_ = ctx.Close()
 
-		<-ch
+		closeFD((<-ch).fd)
 
 		return errConfigureTimeout
 	}
@@ -1145,6 +1207,8 @@ func (h *hostState) dispatchOne() error {
 
 	sender, opcode, fd, data, err := ctx.ReadMsg()
 	if err != nil {
+		closeFD(fd)
+
 		return err
 	}
 
@@ -1271,7 +1335,7 @@ func (w *Window) Free() {
 	w.Close()
 
 	h := w.host
-	if w.ctx != nil {
+	if w.ctx != nil && w.ctx.Host == w {
 		w.ctx.SetHost(w.prev)
 	}
 
@@ -1286,6 +1350,7 @@ func (w *Window) Free() {
 	}
 
 	h.initMu.Unlock()
+	h.releaseIfIdle()
 }
 
 // IsOpen reports whether the window is open, including when hidden.
@@ -1386,7 +1451,7 @@ func (w *Window) SetGPU(on bool) error {
 	w.mu.Lock()
 
 	if on && !w.gpuForced {
-		api, err := requestedRenderer()
+		api, err := requestedRenderer(w.gpuDefault)
 		if err != nil {
 			w.mu.Unlock()
 
@@ -1394,6 +1459,7 @@ func (w *Window) SetGPU(on bool) error {
 		}
 
 		w.gpuAPI = api
+		w.gpuForced = w.gpuDefault != ""
 	}
 
 	if !on {
@@ -1530,11 +1596,11 @@ func (w *Window) SetProgress(state int, value float32) bool {
 
 func (h *hostState) runDeferred() {
 	for len(h.deferred) > 0 {
-		f := h.deferred[0]
+		event := h.deferred[0]
 
 		h.deferred = h.deferred[1:]
 
-		f()
+		event.run()
 	}
 
 	h.deferred = nil
@@ -1559,6 +1625,7 @@ func (h *hostState) turn(pump bool) error {
 	h.turnMu.Lock()
 	defer h.turnMu.Unlock()
 
+	h.dispatchWake()
 	h.processQueue()
 
 	if err := h.err(); err != nil {
@@ -1594,7 +1661,7 @@ func (h *hostState) turn(pump bool) error {
 	return h.err()
 }
 
-// Run processes all Wayland windows until Quit or the last window closes without keep-alive.
+// Run processes the runtime's windows until Quit or the last window closes without keep-alive.
 func (w *Window) Run() (err error) {
 	h := w.host
 	h.loopMu.Lock()
@@ -1632,10 +1699,10 @@ func (w *Window) Run() (err error) {
 		open := h.openWindows()
 		h.loopMu.Lock()
 
-		keepAlive, quit := h.keepAlive, h.quit
+		quit := h.quit
 		h.loopMu.Unlock()
 
-		if open == 0 && !keepAlive || quit || h.err() != nil {
+		if quit || open == 0 && !h.runtime.KeepAlive() || h.err() != nil {
 			return h.err()
 		}
 
@@ -1645,12 +1712,7 @@ func (w *Window) Run() (err error) {
 			return err
 		}
 
-		h.loopMu.Lock()
-
-		stop := h.stop
-		h.loopMu.Unlock()
-
-		if stop != nil && stop() {
+		if stop := h.runtime.StopCheck(); stop != nil && stop() {
 			return nil
 		}
 	}
@@ -1685,7 +1747,7 @@ func (w *Window) RunFor(d time.Duration) error {
 
 // Pump processes pending work without blocking and returns the number of open windows.
 func (w *Window) Pump() int {
-	h := &g
+	h := w.host
 	if h.display == nil {
 		return 0
 	}
@@ -1709,12 +1771,7 @@ func (w *Window) Running() bool {
 
 // Quit asks the shared Wayland event loop to stop.
 func (w *Window) Quit() {
-	h := w.host
-	h.loopMu.Lock()
-
-	h.quit = true
-	h.loopMu.Unlock()
-	h.signal()
+	w.host.quitLoop()
 }
 
 func (w *Window) frameReady() bool {
@@ -1967,60 +2024,132 @@ func (w *Window) isRunning() bool {
 	return h.running
 }
 
-// Quit stops the process loop.
-func Quit() {
-	g.loopMu.Lock()
+// Quit stops the current event loop.
+func (r *Runtime) Quit() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 
-	g.quit = true
-	g.loopMu.Unlock()
-	g.signal()
+	if r.host != nil {
+		r.host.quitLoop()
+	}
 }
 
 // KeepAlive reports whether the loop continues without an open window.
-func KeepAlive() bool {
-	g.loopMu.Lock()
-	defer g.loopMu.Unlock()
+func (r *Runtime) KeepAlive() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 
-	return g.keepAlive
+	return r.keepAlive
 }
 
 // SetKeepAlive controls whether the loop continues without an open window.
-func SetKeepAlive(on bool) {
-	g.loopMu.Lock()
+func (r *Runtime) SetKeepAlive(on bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 
-	g.keepAlive = on
-	g.loopMu.Unlock()
+	r.keepAlive = on
+	if r.host != nil {
+		r.host.signal()
+	}
 }
 
 // StopCheck returns the current loop stop predicate, or nil if unset.
-func StopCheck() func() bool {
-	g.loopMu.Lock()
-	defer g.loopMu.Unlock()
+func (r *Runtime) StopCheck() func() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 
-	return g.stop
+	return r.stop
 }
 
 // SetStopCheck sets the loop stop predicate or clears it with nil.
-func SetStopCheck(stop func() bool) {
-	g.loopMu.Lock()
+func (r *Runtime) SetStopCheck(stop func() bool) {
+	r.mu.Lock()
 
-	g.stop = stop
-	g.loopMu.Unlock()
+	r.stop = stop
+	r.mu.Unlock()
 }
 
-// WakeInit stores the wake callback and always returns true.
-func WakeInit(cb func()) bool {
-	g.loopMu.Lock()
+// WakeInit registers the UI loop callback for coalesced Wake requests.
+func (r *Runtime) WakeInit(cb func()) bool {
+	r.mu.Lock()
 
-	g.wakeCB = cb
-	g.loopMu.Unlock()
+	r.wakeCB = cb
+	r.mu.Unlock()
 
 	return true
 }
 
 // Wake signals the event loop from any goroutine.
-func Wake() {
-	g.signal()
+func (r *Runtime) Wake() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.wakePending = true
+	if r.host != nil {
+		r.host.signal()
+	}
+}
+
+func (r *Runtime) state() *hostState {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if r.host == nil {
+		r.host = &hostState{runtime: r, wake: make(chan struct{}, 1)}
+		if r.wakePending {
+			r.host.signal()
+		}
+	}
+
+	return r.host
+}
+
+func (h *hostState) dispatchWake() {
+	r := h.runtime
+	r.mu.Lock()
+
+	if !r.wakePending || r.host != h {
+		r.mu.Unlock()
+
+		return
+	}
+
+	r.wakePending = false
+
+	cb := r.wakeCB
+	r.mu.Unlock()
+
+	if cb != nil {
+		cb()
+	}
+}
+
+func (h *hostState) quitLoop() {
+	h.loopMu.Lock()
+
+	h.quit = true
+	h.loopMu.Unlock()
+	h.signal()
+}
+
+func (h *hostState) releaseIfIdle() {
+	h.initMu.Lock()
+	defer h.initMu.Unlock()
+
+	if len(h.windows) != 0 || h.runtime == nil {
+		return
+	}
+
+	r := h.runtime
+	r.mu.Lock()
+
+	if r.host == h {
+		r.host = nil
+	}
+
+	r.mu.Unlock()
+	h.quitLoop()
+	h.disconnect()
 }
 
 // -- display and registry --
@@ -2039,7 +2168,6 @@ func (h *hostState) openDisplay() bool {
 	h.display = display
 	h.pendingFD = -1
 	h.queue = make(chan queuedEvent, 256)
-	h.wake = make(chan struct{}, 1)
 
 	display.SetErrorHandler(func(e wl.DisplayErrorEvent) {
 		debugLog("display error on object %d: %s", e.ObjectId, e.Message)
@@ -2085,8 +2213,6 @@ func (h *hostState) openDisplay() bool {
 
 	h.openErr = nil
 	h.errMu.Unlock()
-
-	h.opened = true
 
 	return true
 }

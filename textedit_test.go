@@ -5,6 +5,7 @@ package rasm
 import (
 	"testing"
 
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/stretchr/testify/require"
 )
 
@@ -95,10 +96,10 @@ func TestMaskText(t *testing.T) {
 }
 
 func TestRenderer_TeDraw(t *testing.T) {
-	r := drawRig(80, 24)
+	r := gpu.NewRaster(80, 24)
 	te := NewTextEdit("", false)
 	rect := R(0, 0, 80, 24)
-	testRD.TeDraw(te, &rect, DefaultTheme().Text)
+	testFrame(r).TeDraw(te, &rect, DefaultTheme().Text)
 
 	cur := RGBA(DefaultTheme().Cursor)
 	x := rect.Xmin + Pad()

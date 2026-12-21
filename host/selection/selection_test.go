@@ -15,14 +15,6 @@ func renderers(list ...RendererOption) []RendererOption {
 	return list
 }
 
-func reset(t testing.TB) {
-	t.Helper()
-	t.Cleanup(func() {
-		_ = SetHost(Auto)
-		_ = SetRenderer(Auto)
-	})
-}
-
 func TestNormalizeHost(t *testing.T) {
 	cases := map[string]string{
 		"":         Auto,
@@ -238,16 +230,15 @@ func TestPlanRenderers(t *testing.T) {
 
 func TestResolveHost(t *testing.T) {
 	t.Run("ResolveUsesEnvironment", func(t *testing.T) {
-		reset(t)
 		t.Setenv(HostEnv, "x11")
 		t.Setenv(RendererEnv, "software")
 
-		hi, err := ResolveHost(hosts(HostOption{Name: X11, Available: true}))
+		hi, err := ResolveHost("", hosts(HostOption{Name: X11, Available: true}))
 		require.NoError(t, err)
 		require.Equal(t, X11, hi.Name)
 		require.Equal(t, "x11", hi.Mode)
 
-		ri, err := ResolveRenderer(X11, renderers(RendererOption{Name: Software, Available: true}))
+		ri, err := ResolveRenderer("", X11, renderers(RendererOption{Name: Software, Available: true}))
 		require.NoError(t, err)
 		require.Equal(t, Software, ri.Name)
 		require.Equal(t, Software, ri.Mode)
@@ -255,20 +246,17 @@ func TestResolveHost(t *testing.T) {
 	})
 
 	t.Run("ResolveOverrideBeatsEnvironment", func(t *testing.T) {
-		reset(t)
 		t.Setenv(HostEnv, "x11")
 		t.Setenv(RendererEnv, "gl")
-		require.NoError(t, SetHost("wayland"))
-		require.NoError(t, SetRenderer("vulkan"))
 
-		hi, err := ResolveHost(hosts(
+		hi, err := ResolveHost("wayland", hosts(
 			HostOption{Name: Wayland, Available: true},
 			HostOption{Name: X11, Available: true},
 		))
 		require.NoError(t, err)
 		require.Equal(t, Wayland, hi.Name)
 
-		ri, err := ResolveRenderer(Wayland, renderers(
+		ri, err := ResolveRenderer("vk", Wayland, renderers(
 			RendererOption{Name: Vulkan, Available: true},
 			RendererOption{Name: Software, Available: true},
 		))
@@ -277,32 +265,30 @@ func TestResolveHost(t *testing.T) {
 	})
 
 	t.Run("ResolveInvalidEnvironment", func(t *testing.T) {
-		reset(t)
 		t.Setenv(HostEnv, "qnx")
 
-		_, err := ResolveHost(hosts(HostOption{Name: Headless, Available: true}))
+		_, err := ResolveHost("", hosts(HostOption{Name: Headless, Available: true}))
 		require.ErrorIs(t, err, ErrUnknownHost)
 
 		t.Setenv(HostEnv, "")
 		t.Setenv(RendererEnv, "metal")
 
-		_, err = ResolveRenderer(X11, renderers(RendererOption{Name: Software, Available: true}))
+		_, err = ResolveRenderer("", X11, renderers(RendererOption{Name: Software, Available: true}))
 		require.ErrorIs(t, err, ErrRendererUnsupported)
 
-		_, err = ResolveRenderer(Cocoa, renderers(RendererOption{Name: Metal, Available: false}))
+		_, err = ResolveRenderer("", Cocoa, renderers(RendererOption{Name: Metal, Available: false}))
 		require.ErrorIs(t, err, ErrRendererUnavailable)
 		t.Setenv(RendererEnv, "unknown")
 
-		_, err = ResolveRenderer(Cocoa, nil)
+		_, err = ResolveRenderer("", Cocoa, nil)
 		require.ErrorIs(t, err, ErrUnknownRenderer)
 	})
 
 	t.Run("CandidatesAreCopied", func(t *testing.T) {
-		reset(t)
 		t.Setenv(HostEnv, "")
 
 		cands := hosts(HostOption{Name: Headless, Available: true})
-		hi, err := ResolveHost(cands)
+		hi, err := ResolveHost("", cands)
 		require.NoError(t, err)
 
 		cands[0].Name = "changed"

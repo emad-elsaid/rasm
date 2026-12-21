@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package tga enables TGA decoding in imbuf.
+// Package tga provides TGA decoding in imbuf.
 package tga
 
 import (
@@ -322,8 +322,9 @@ func tgaPackets(d []byte, t tgaHeader, pal []uint32, p int, put func(int, uint32
 	return true
 }
 
-func init() {
-	codec.RegisterStill(imbuf.ImageTGA, isTGA, probe, decodeTGA)
+// Decoder returns the TGA codec.
+func Decoder() imbuf.Decoder {
+	return codec.Still(imbuf.ImageTGA, isTGA, probe, decodeTGA)
 }
 
 func probe(data []byte) (int, int, bool) {

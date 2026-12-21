@@ -138,12 +138,13 @@ func TestColorPicker_SetRGB(t *testing.T) {
 }
 
 func TestColorPicker_Arrange(t *testing.T) {
+	rd := rasm.NewRenderer()
 	sw := swatch.New("", rasm.Color{1, 1, 1, 1}, swatch.Opt{})
 	p := colorpicker.New(sw)
 	require.True(t, sw.Alpha)
 
-	w, h := rasm.Natural(p, testRD)
-	rasm.Arrange(p, 0, 0, w, h, testRD)
+	w, h := rasm.Natural(p, rd)
+	rasm.Arrange(p, 0, 0, w, h, rd)
 	require.True(t, p.AlphaSlider.Visible())
 	require.Greater(t, p.AlphaSlider.W, 0)
 
@@ -154,8 +155,8 @@ func TestColorPicker_Arrange(t *testing.T) {
 	noAlpha.SetAlpha(false)
 
 	plain := colorpicker.New(noAlpha)
-	w2, h2 := rasm.Natural(plain, testRD)
-	rasm.Arrange(plain, 0, 0, w2, h2, testRD)
+	w2, h2 := rasm.Natural(plain, rd)
+	rasm.Arrange(plain, 0, 0, w2, h2, rd)
 	require.False(t, plain.AlphaSlider.Visible())
 	require.Equal(t, rasm.Unit(), alphaH-h2)
 
@@ -467,9 +468,6 @@ func pixNear(p uint32, c [4]uint8, d int) bool {
 
 	return rasm.AbsInt(r-int(c[0])) <= d && rasm.AbsInt(g-int(c[1])) <= d && rasm.AbsInt(b-int(c[2])) <= d
 }
-
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
 
 func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]

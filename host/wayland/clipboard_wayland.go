@@ -39,9 +39,17 @@ func (h *hostState) selectOffer(offer *wl.DataOffer) {
 	}
 }
 
+func (w *Window) localOfferText(text string) (string, bool) {
+	if len(text) > w.ClipboardBudget() {
+		return "", false
+	}
+
+	return text, true
+}
+
 // readOfferText receives one mime type from an offer into a pipe.
-func readOfferText(offer wl.Proxy, opcode uint32, mime string) (string, bool) {
-	data, ok := readOffer(offer, opcode, mime)
+func (w *Window) readOfferText(offer wl.Proxy, opcode uint32, mime string) (string, bool) {
+	data, ok := w.readOffer(offer, opcode, mime)
 
 	return hostutil.ClipSanitize(string(data)), ok
 }
@@ -55,7 +63,7 @@ func (w *Window) ClipImage() (rasm.ClipboardImage, bool) {
 
 	for _, mime := range []string{"image/png", "image/jpeg", "image/webp", "image/gif"} {
 		if slices.Contains(h.offerMimes[h.offer.ID()], mime) {
-			data, ok := readOffer(h.offer, 1, mime)
+			data, ok := w.readOffer(h.offer, 1, mime)
 			if ok && len(data) > 0 {
 				return rasm.ClipboardImage{MIME: mime, Data: data}, true
 			}
@@ -67,7 +75,7 @@ func (w *Window) ClipImage() (rasm.ClipboardImage, bool) {
 	return rasm.ClipboardImage{}, false
 }
 
-func readOffer(offer wl.Proxy, opcode uint32, mime string) ([]byte, bool) {
+func (w *Window) readOffer(offer wl.Proxy, opcode uint32, mime string) ([]byte, bool) {
 	if offer == nil || mime == "" {
 		return nil, false
 	}
@@ -88,17 +96,17 @@ func readOffer(offer wl.Proxy, opcode uint32, mime string) ([]byte, bool) {
 		return nil, false
 	}
 
-	return readOfferPipe(fds[0])
+	return w.readOfferPipe(fds[0])
 }
 
-func readOfferPipe(fd int) ([]byte, bool) {
+func (w *Window) readOfferPipe(fd int) ([]byte, bool) {
 	var out []byte
 
 	buf := make([]byte, 4096)
 
-	limit := hostutil.ClipboardBudget()
+	limit := w.ClipboardBudget()
 
-	deadline := time.Now().Add(hostutil.ClipboardTimeout())
+	deadline := time.Now().Add(w.ClipboardTimeout())
 	for {
 		left := time.Until(deadline)
 		if left <= 0 {
@@ -175,7 +183,9 @@ func writeAll(fd int, data string) {
 	}
 }
 
-func (h *hostState) clipboardGet() (string, bool) {
+// ClipGet reads text from the Wayland clipboard.
+func (w *Window) ClipGet() (string, bool) {
+	h := w.host
 	h.clipMu.Lock()
 
 	own := h.source != nil
@@ -183,14 +193,16 @@ func (h *hostState) clipboardGet() (string, bool) {
 	h.clipMu.Unlock()
 
 	if own {
-		return text, true // ours
+		return w.localOfferText(text)
 	}
 
-	return readOfferText(h.offer, 1, h.offerMime)
+	return w.readOfferText(h.offer, 1, h.offerMime)
 }
 
-func (h *hostState) clipboardSet(text string) {
-	if h.dataManager == nil || h.dataDevice == nil || len(text) > hostutil.ClipboardBudget() {
+// ClipSet offers text on the Wayland clipboard.
+func (w *Window) ClipSet(text string) {
+	h := w.host
+	if h.dataManager == nil || h.dataDevice == nil || len(text) > w.ClipboardBudget() {
 		return
 	}
 

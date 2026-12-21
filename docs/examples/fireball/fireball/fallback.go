@@ -4,16 +4,9 @@ package fireball
 
 import (
 	"math"
-	"sync"
 )
 
 const fireNoiseSize = 256
-
-// shared: all software frames sample the same noise texture.
-var (
-	fireNoiseOnce sync.Once
-	fireNoise     [fireNoiseSize * fireNoiseSize]float32
-)
 
 func (f *Fireball) shade(dst []byte, width, height int) {
 	seconds := f.elapsed.Seconds()
@@ -21,8 +14,6 @@ func (f *Fireball) shade(dst []byte, width, height int) {
 	if width <= 0 || height <= 0 || len(dst) < width*height*4 {
 		return
 	}
-
-	fireNoiseOnce.Do(initFireNoise)
 
 	minDim := float64(min(width, height))
 	radius := minDim * 0.22
@@ -194,16 +185,21 @@ func shiftFireballColor(r, g, b, shift float64) (float64, float64, float64) {
 	}
 }
 
-func initFireNoise() {
+// shared: all software frames sample the same noise texture.
+var fireNoise = func() [fireNoiseSize * fireNoiseSize]float32 {
+	var noise [fireNoiseSize * fireNoiseSize]float32
+
 	state := uint32(0x6d2b79f5)
-	for i := range fireNoise {
+	for i := range noise {
 		state ^= state << 13
 		state ^= state >> 17
 		state ^= state << 5
 
-		fireNoise[i] = float32(state>>8) / float32(1<<24)
+		noise[i] = float32(state>>8) / float32(1<<24)
 	}
-}
+
+	return noise
+}()
 
 func noiseAt(x, y float64) float64 {
 	x0 := int(math.Floor(x))

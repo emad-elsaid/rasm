@@ -11,10 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
 func TestMenubutton_Draw(t *testing.T) {
+	rd := rasm.NewRenderer()
 	ctx, root := menutest.PickerRig(t)
 	mb := New("", nil, Opt{})
 
@@ -37,15 +35,15 @@ func TestMenubutton_Draw(t *testing.T) {
 	require.Equal(t, "Open", menu.RowText(popup, 0))
 	ctx.ClosePopups() // the draw checks the plain, unopened look
 
-	w, h := rasm.Natural(mb, testRD)
+	w, h := rasm.Natural(mb, rd)
 	require.Equal(t, rasm.Unit(), h)
 	require.Greater(t, w, 2*rasm.Pad())
 
 	// the plain draw shows the centered label
-	r := menutest.DrawRig(testRD, 120, 40)
+	r := menutest.DrawRig(rd, 120, 40)
 
 	mb.X, mb.Y, mb.W, mb.H = 10, 5, 80, rasm.Unit()
-	mb.Draw(testRD)
+	mb.Draw(rd)
 
 	ink := 0
 
@@ -64,8 +62,8 @@ func TestMenubutton_Draw(t *testing.T) {
 
 	// hover paints the pulldown's selected inner color
 	ctx.Hover = &mb.Base
-	r = menutest.DrawRig(testRD, 120, 40)
-	mb.Draw(testRD)
+	r = menutest.DrawRig(rd, 120, 40)
+	mb.Draw(rd)
 
 	hover := menutest.Pixel(r, mb.X+4, mb.Y+mb.H/2)
 	require.NotZero(t, hover, "hover draws the pulldown backdrop")

@@ -19,19 +19,18 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
 func TestImage_Measure(t *testing.T) {
+	rd := rasm.NewRenderer()
 	n := New("", Opt{})
 	n.SetImBuf(imbuf.FromRGBA(make([]byte, 4*3*4), 4, 3, 0))
 
-	w, h := n.Measure(testRD)
+	w, h := n.Measure(rd)
 	require.Equal(t, 4, w)
 	require.Equal(t, 3, h)
 }
 
 func TestImage_Draw(t *testing.T) {
+	rd := rasm.NewRenderer()
 	path := writeTestPNG(t, color.RGBA{B: 64, A: 255})
 	n := New("", Opt{})
 	require.NotNil(t, n)
@@ -45,9 +44,9 @@ func TestImage_Draw(t *testing.T) {
 	n.X, n.Y, n.W, n.H = 0, 0, 2, 2
 
 	r := gpu.NewRaster(2, 2)
-	testRD.BeginFrame(r, 2, 2)
-	testRD.ClipReset(2, 2)
-	n.Draw(testRD)
+	rd.BeginFrame(r, 2, 2)
+	rd.ClipReset(2, 2)
+	n.Draw(rd)
 
 	// the synchronous fallback decoded during the draw
 	px := r.Pixels()[0]

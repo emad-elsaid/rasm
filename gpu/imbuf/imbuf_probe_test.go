@@ -10,12 +10,15 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
+	"github.com/emad-elsaid/rasm/gpu/imbuf/all"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/image/bmp"
 	"golang.org/x/image/tiff"
 )
 
-func TestProbe(t *testing.T) {
+func TestDecoders_Probe(t *testing.T) {
+	set := imbuf.NewDecoders(all.Decoders()...)
+
 	img := image.NewRGBA(image.Rect(0, 0, 3, 2))
 
 	var bitmap, tagged bytes.Buffer
@@ -53,14 +56,14 @@ func TestProbe(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			info, ok := imbuf.Probe(tc.data)
+			info, ok := set.Probe(tc.data)
 			require.True(t, ok)
 			require.Equal(t, tc.format, info.Format)
 			require.Equal(t, tc.w, info.Width)
 			require.Equal(t, tc.h, info.Height)
 			require.Equal(t, tc.frames, info.Frames)
 			require.Equal(t, tc.name, imbuf.ImageFormatName(tc.format))
-			require.Equal(t, tc.format, imbuf.DetectFormat(tc.data))
+			require.Equal(t, tc.format, set.DetectFormat(tc.data))
 
 			ib := decodeOK(t, tc.data)
 
@@ -69,22 +72,24 @@ func TestProbe(t *testing.T) {
 		})
 	}
 
-	_, ok := imbuf.Probe([]byte("not an image"))
+	_, ok := set.Probe([]byte("not an image"))
 	require.False(t, ok)
 }
 
-func TestProbeFile(t *testing.T) {
+func TestDecoders_ProbeFile(t *testing.T) {
+	set := imbuf.NewDecoders(all.Decoders()...)
+
 	t.Run("ProbeFile", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "a.png")
 		require.NoError(t, os.WriteFile(path, testPNG(t, 5, 3), 0o644))
 
-		info, ok := imbuf.ProbeFile(path)
+		info, ok := set.ProbeFile(path)
 		require.True(t, ok)
 		require.Equal(t, imbuf.ImagePNG, info.Format)
 		require.Equal(t, 5, info.Width)
 		require.Equal(t, 3, info.Height)
 
-		_, ok = imbuf.ProbeFile(filepath.Join(t.TempDir(), "missing.png"))
+		_, ok = set.ProbeFile(filepath.Join(t.TempDir(), "missing.png"))
 		require.False(t, ok)
 	})
 
@@ -95,10 +100,10 @@ func TestProbeFile(t *testing.T) {
 		require.NoError(t, f.Truncate(imbuf.ImBufMaxProbeBytes*4)) // a sparse file: no real allocation
 		require.NoError(t, f.Close())
 
-		_, ok := imbuf.ProbeFile(path)
+		_, ok := set.ProbeFile(path)
 		require.False(t, ok)
 
-		_, err = imbuf.LoadFileLimit(path, 0, 0, 1024)
+		_, err = set.LoadFileLimit(path, 0, 0, 1024)
 		require.ErrorIs(t, err, imbuf.ErrFileTooLarge)
 	})
 }

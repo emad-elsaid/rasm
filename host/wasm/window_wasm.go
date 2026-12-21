@@ -21,45 +21,21 @@ import (
 	"github.com/emad-elsaid/rasm/host/selection"
 )
 
-// CanvasID is the canvas element the host presents into.
-var CanvasID = "rasm-canvas" // shared: embedders select the default canvas before opening a window.
-
-// shared: each WASM instance captures the embedder's canvas once for all window opens.
-var (
-	injectedOnce sync.Once
-	injected     js.Value
-)
-
-// injectedCanvas is the page's canvas when the embedder handed one over:
-// globalThis.__rasm_canvas, an HTMLCanvasElement, captured only once.
 func injectedCanvas() js.Value {
-	injectedOnce.Do(func() {
-		v := js.Global().Get("__rasm_canvas")
-		if !v.Truthy() {
-			return
-		}
-
-		if ctor := js.Global().Get("HTMLCanvasElement"); ctor.Truthy() {
-			if !v.InstanceOf(ctor) {
-				return
-			}
-		} else if !v.Get("getContext").Truthy() {
-			return
-		}
-
-		injected = v
-	})
-
-	return injected
-}
-
-// SetCanvasID names the canvas; an empty id restores the default.
-func SetCanvasID(id string) {
-	if id == "" {
-		id = "rasm-canvas"
+	v := js.Global().Get("__rasm_canvas")
+	if v.Type() != js.TypeObject {
+		return js.Undefined()
 	}
 
-	CanvasID = id
+	if ctor := js.Global().Get("HTMLCanvasElement"); ctor.Truthy() {
+		if !v.InstanceOf(ctor) {
+			return js.Undefined()
+		}
+	} else if v.Get("getContext").Type() != js.TypeFunction {
+		return js.Undefined()
+	}
+
+	return v
 }
 
 // Supported reports whether there is a document to draw into.
@@ -143,19 +119,29 @@ type listener struct {
 
 // NewWindow finds or creates a canvas and installs it as the context host.
 func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
-	if !Supported() {
+	return NewWindowOnCanvas(title, ctx, width, height, "", "")
+}
+
+// NewWindowOnCanvas targets a DOM ID; an empty ID uses the injected canvas or rasm-canvas.
+func NewWindowOnCanvas(title string, ctx *rasm.Context, width, height int, canvasID, renderer string) (*Window, error) {
+	doc := js.Global().Get("document")
+	if !doc.Truthy() {
 		return nil, rasm.ErrNoHost
 	}
 
-	doc := js.Global().Get("document")
-	page := injectedCanvas()
+	var page js.Value
 
-	canvas, created, err := windowCanvas(doc, page, width, height)
+	if canvasID == "" {
+		page = injectedCanvas()
+		canvasID = "rasm-canvas"
+	}
+
+	canvas, created, err := windowCanvas(doc, page, canvasID, width, height)
 	if err != nil {
 		return nil, err
 	}
 
-	mode, modeErr := requestedRenderer()
+	mode, modeErr := requestedRenderer(renderer)
 
 	gpuBack, cause, fatal := chooseRenderer(canvas, mode, modeErr)
 	if fatal != nil {
@@ -217,17 +203,20 @@ func canvasContext(canvas js.Value, created bool) (js.Value, js.Value, error) {
 	return canvas, g2d, nil
 }
 
-func windowCanvas(doc, page js.Value, width, height int) (js.Value, bool, error) {
+func windowCanvas(doc, page js.Value, id string, width, height int) (js.Value, bool, error) {
 	canvas := page
 	created := false
 
 	if !canvas.Truthy() {
-		canvas = doc.Call("getElementById", CanvasID)
+		canvas = doc.Call("getElementById", id)
+		if canvas.Truthy() && canvas.Get("getContext").Type() != js.TypeFunction {
+			return js.Value{}, false, errors.New("wasm: element is not a canvas")
+		}
 	}
 
 	if !canvas.Truthy() {
 		canvas = doc.Call("createElement", "canvas")
-		canvas.Set("id", CanvasID)
+		canvas.Set("id", id)
 
 		parent := doc.Get("body")
 		if !parent.Truthy() {

@@ -15,8 +15,8 @@ import (
 )
 
 // NewWindow opens a browser canvas window.
-func NewWindow(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
-	info, err := selection.ResolveHost(hostCandidates())
+func (o Options) NewWindow(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
+	info, err := selection.ResolveHost(o.Host, hostCandidates())
 	if err != nil {
 		return nil, fmt.Errorf("rasm: %w", err)
 	}
@@ -25,7 +25,7 @@ func NewWindow(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, erro
 		return nil, rasm.ErrNoHost
 	}
 
-	return wasm.NewWindow(title, ctx, w, h)
+	return wasm.NewWindowOnCanvas(title, ctx, w, h, "", o.Renderer)
 }
 
 func hostCandidates() []selection.HostOption {

@@ -96,10 +96,6 @@ func TestLayerShell_GetLayerSurface(t *testing.T) {
 	t.Run("WaylandLayerShellLive", func(t *testing.T) {
 		liveHost(t)
 
-		if g.layerShell == nil {
-			t.Fatal("compositor has no zwlr_layer_shell_v1")
-		}
-
 		t.Setenv("RASM_UI_SCALE", "1")
 
 		ctx := rasm.NewContext(column.New(column.Opt{}))
@@ -107,6 +103,10 @@ func TestLayerShell_GetLayerSurface(t *testing.T) {
 		require.NoError(t, err)
 
 		defer win.Free()
+
+		if win.host.layerShell == nil {
+			t.Fatal("compositor has no zwlr_layer_shell_v1")
+		}
 
 		has, layer, ok := win.WMGet("layer")
 		require.True(t, ok)

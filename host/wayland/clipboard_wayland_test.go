@@ -17,6 +17,21 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+func TestWindow_ClipGet(t *testing.T) {
+	h := &hostState{source: &wl.DataSource{}, clipText: "日本"}
+	a, b := &Window{host: h}, &Window{host: h}
+	a.SetClipboardBudget(5)
+	b.SetClipboardBudget(6)
+
+	text, ok := a.ClipGet()
+	require.False(t, ok)
+	require.Empty(t, text)
+
+	text, ok = b.ClipGet()
+	require.True(t, ok)
+	require.Equal(t, h.clipText, text)
+}
+
 func TestWindow_ClipImage(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "display")
 	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
@@ -69,6 +84,31 @@ func TestWindow_ClipImage(t *testing.T) {
 	data := "\x89PNG\r\n\x1a\n\xff\x00"
 	writeAll(fds[0], data)
 	require.Equal(t, []byte(data), <-got)
+}
+
+func TestWindow_ReadOfferPipe(t *testing.T) {
+	h := &hostState{}
+	a, b := &Window{host: h}, &Window{host: h}
+	a.SetClipboardBudget(2)
+
+	read := func(w *Window) ([]byte, bool) {
+		var p [2]int
+
+		require.NoError(t, unix.Pipe(p[:]))
+
+		defer func() { _ = unix.Close(p[0]) }()
+
+		writeAll(p[1], "abc")
+
+		return w.readOfferPipe(p[0])
+	}
+
+	_, ok := read(a)
+	require.False(t, ok)
+
+	data, ok := read(b)
+	require.True(t, ok)
+	require.Equal(t, "abc", string(data))
 }
 
 func TestSendAsync(t *testing.T) {

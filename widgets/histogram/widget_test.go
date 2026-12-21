@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/stretchr/testify/require"
 )
 
@@ -39,12 +40,13 @@ func TestSet(t *testing.T) {
 
 func TestHistogram_Draw(t *testing.T) {
 	t.Run("HistogramDraw", func(t *testing.T) {
-		r := drawRig(240, 140)
+		rd := rasm.NewRenderer()
+		r := fieldtest.Frame(rd, 240, 140)
 		h := New(nil, Opt{})
 
 		h.X, h.Y, h.W, h.H = 10, 10, 200, 100
 		Set(h, []float32{0, 1, 0.5}, 3, 1)
-		h.Draw(testRD)
+		h.Draw(rd)
 
 		// The middle bin peaks above the left segment.
 		peak := lum(r, 110, 13)
@@ -55,7 +57,7 @@ func TestHistogram_Draw(t *testing.T) {
 		require.Greater(t, peak, backTop+50)
 
 		// three channels tint the left/middle/right peaks
-		r3 := drawRig(240, 140)
+		r3 := fieldtest.Frame(rd, 240, 140)
 		h3 := New(nil, Opt{})
 
 		h3.X, h3.Y, h3.W, h3.H = 10, 10, 200, 100
@@ -64,7 +66,7 @@ func TestHistogram_Draw(t *testing.T) {
 			0, 1, 0,
 			0, 0, 1,
 		}, 3, 3)
-		h3.Draw(testRD)
+		h3.Draw(rd)
 
 		leftPeak := pixel(r3, 14, 16)
 		rightPeak := pixel(r3, 205, 20)
@@ -127,11 +129,12 @@ func pixelLum(p uint32) int {
 }
 
 func TestHistogram_Measure(t *testing.T) {
-	u := testRD.Unit()
+	rd := rasm.NewRenderer()
+	u := rd.Unit()
 	hist := New(nil, Opt{})
 	require.Equal(t, rasm.RoleImage, hist.Meta.A11yRole)
 
-	w, h := rasm.Natural(hist, testRD)
+	w, h := rasm.Natural(hist, rd)
 	require.Equal(t, 6*u, w)
 	require.Equal(t, 5*u, h)
 }
@@ -140,17 +143,6 @@ func lum(r *gpu.Raster, x, y int) int {
 	p := pixel(r, x, y)
 
 	return int((p>>16)&0xff) + int((p>>8)&0xff) + int(p&0xff)
-}
-
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
-func drawRig(w, h int) *gpu.Raster {
-	r := gpu.NewRaster(w, h)
-	testRD.BeginFrame(r, w, h)
-	testRD.ClipReset(w, h)
-
-	return r
 }
 
 func pixel(r *gpu.Raster, x, y int) uint32 {

@@ -7,20 +7,9 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/stretchr/testify/require"
 )
-
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
-// drawRig points the shared test renderer at a fresh raster.
-func drawRig(w, h int) *gpu.Raster {
-	r := gpu.NewRaster(w, h)
-	testRD.BeginFrame(r, w, h)
-	testRD.ClipReset(w, h)
-
-	return r
-}
 
 func pixelAtRow10(r *gpu.Raster, x int) uint32 {
 	return r.Pixels()[10*r.Width()+x]
@@ -96,16 +85,17 @@ func TestMeterRegion(t *testing.T) {
 }
 
 func TestMeter_Draw(t *testing.T) {
-	r := drawRig(120, 20)
+	rd := rasm.NewRenderer()
+	r := fieldtest.Frame(rd, 120, 20)
 	m := New(0, Opt{})
 
 	m.X, m.Y, m.W, m.H = 0, 0, 100, 20
 	m.Value = 0.5
-	m.Draw(testRD)
+	m.Draw(rd)
 
-	fill := rasm.RGBA(testRD.ThemeSnapshot().Progress.Item)
+	fill := rasm.RGBA(rd.ThemeSnapshot().Progress.Item)
 	require.InDelta(t, fill[2], float64(pixelAtRow10(r, 10)&0xFF)/255, 0.02)
 
-	track := rasm.RGBA(testRD.ThemeSnapshot().Progress.Inner)
+	track := rasm.RGBA(rd.ThemeSnapshot().Progress.Inner)
 	require.InDelta(t, track[2], float64(pixelAtRow10(r, 90)&0xFF)/255, 0.02)
 }

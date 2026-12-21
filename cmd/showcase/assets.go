@@ -14,7 +14,6 @@ import (
 	"os"
 	"path/filepath"
 
-	_ "github.com/emad-elsaid/rasm/gpu/imbuf/gif"
 	"github.com/emad-elsaid/rasm/internal/videoclip"
 )
 
@@ -31,13 +30,11 @@ func (a mediaAssets) ready() bool {
 	return a.gradient != "" && a.checker != "" && a.anim != "" && len(a.video) > 0
 }
 
-// shared: asset cleanup tests inject a failure after the PNGs are written.
-var gifWriter = writeGIF
-
-// makeAssets writes the demo media into a private subdirectory of dir. On
-// failure it removes only that subdirectory and returns the zero value, so a
-// partial set is never handed out.
 func makeAssets(dir string) (mediaAssets, error) {
+	return generateAssets(dir, writeGIF)
+}
+
+func generateAssets(dir string, gifWriter func(string) error) (mediaAssets, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return mediaAssets{}, err
 	}

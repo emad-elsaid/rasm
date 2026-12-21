@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package pnm enables PNM decoding in imbuf.
+// Package pnm provides PNM decoding in imbuf.
 package pnm
 
 import (
@@ -138,8 +138,9 @@ func pnmSample(d []byte, p *int, ascii bool, size int) uint32 {
 	return uint32(d[i])
 }
 
-func init() {
-	codec.RegisterStill(imbuf.ImagePNM, isPNM, probe, decodePNM)
+// Decoder returns the PNM codec.
+func Decoder() imbuf.Decoder {
+	return codec.Still(imbuf.ImagePNM, isPNM, probe, decodePNM)
 }
 
 func probe(data []byte) (int, int, bool) {

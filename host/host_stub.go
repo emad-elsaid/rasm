@@ -14,8 +14,8 @@ import (
 )
 
 // NewWindow reports that no window host is available.
-func NewWindow(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
-	if _, err := selection.ResolveHost(hostCandidates()); err != nil {
+func (o Options) NewWindow(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
+	if _, err := selection.ResolveHost(o.Host, hostCandidates()); err != nil {
 		return nil, fmt.Errorf("rasm: %w", err)
 	}
 

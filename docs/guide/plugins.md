@@ -209,7 +209,8 @@ function to receive the tree and focused node ID after each rendered frame.
 `ctx.SetA11yHooks(hooks)` before using the accessibility APIs. Each context
 keeps its first complete set of hooks.
 
-`rasm.NewEventKind` allocates a kind for a plugin event.
+`rasm.NewEventKind` reserves a process-wide kind so independently loaded
+plugins can exchange events without coordinating their IDs.
 
 ## Current limits
 

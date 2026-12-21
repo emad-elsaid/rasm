@@ -13,7 +13,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
-	_ "github.com/emad-elsaid/rasm/gpu/imbuf/gif"
+	gifcodec "github.com/emad-elsaid/rasm/gpu/imbuf/gif"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	widgetimage "github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/stretchr/testify/require"
@@ -56,6 +56,7 @@ func TestNewRenderFrame(t *testing.T) {
 			root.Add(img)
 
 			ctx := rasm.NewContext(root)
+			ctx.SetImageCache(rasm.NewImageCache(gifcodec.Decoder()))
 
 			defer ctx.Free()
 

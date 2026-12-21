@@ -167,6 +167,23 @@ func TestHostState_DragLeave(t *testing.T) {
 }
 
 func TestHostState_DragDrop(t *testing.T) {
+	t.Run("local offer exceeds receiving window budget", func(t *testing.T) {
+		h, dev, events := dndFixture(t)
+		h.windows[0].SetClipboardBudget(3)
+
+		h.offerMimes[9] = []string{"text/uri-list"}
+		h.dragSource = &wl.DataSource{}
+		h.dragURIs = []string{"file:///tmp/a"}
+
+		dev.Dispatch(1, -1, enterBytes(42, 5, 1, 1, 9))
+		dev.Dispatch(4, -1, nil)
+		require.Len(t, *events, 2)
+		require.Equal(t, DragDrop, (*events)[1].Phase)
+		require.Empty(t, (*events)[1].Text)
+		require.Empty(t, (*events)[1].URIs)
+		require.Nil(t, h.drag)
+	})
+
 	t.Run("local paths routed to the editor in device pixels", func(t *testing.T) {
 		var paths []string
 
@@ -239,51 +256,48 @@ func TestWindow_DragStart(t *testing.T) {
 	t.Run("WaylandDragLive", func(t *testing.T) {
 		liveHost(t)
 
-		if g.dataDevice == nil {
+		win, _ := newInputWindow(t)
+		h := win.host
+
+		if h.dataDevice == nil {
 			t.Fatal("no wl_data_device")
 		}
 
+		wait := func(event string, condition func() bool) {
+			deadline := time.Now().Add(liveWait)
+
+			for !condition() {
+				require.NoError(t, h.err())
+				require.True(t, time.Now().Before(deadline), "timed out waiting for %s", event)
+				win.Pump()
+				time.Sleep(time.Millisecond)
+			}
+		}
+
 		if socket := os.Getenv("RASM_SWAY_TEST_SOCKET"); socket != "" {
-			win, _ := newInputWindow(t)
 			cursor := func(action string) {
 				out, err := exec.Command("swaymsg", "-s", socket, "seat seat0 cursor "+action).CombinedOutput()
 				require.NoError(t, err, "%s", out)
 			}
-			wait := func(event string, condition func() bool) {
-				deadline := time.Now().Add(liveWait)
 
-				for !condition() {
-					require.NoError(t, g.err())
-					require.True(t, time.Now().Before(deadline), "timed out waiting for %s", event)
-					win.Pump()
-					time.Sleep(time.Millisecond)
-				}
-			}
 			wait("frame", func() bool { return win.frameCB == nil })
 			cursor("set 512 384")
-			wait("pointer focus", func() bool { return g.pointerWin == win })
+			wait("pointer focus", func() bool { return h.pointerWin == win })
 			cursor("press button1")
 
 			defer cursor("release button1")
 
-			wait("press", func() bool { return g.buttons == rasm.Button1 })
+			wait("press", func() bool { return h.buttons == rasm.Button1 })
 			require.True(t, win.DragStart("hello", []string{"file:///tmp/a"}))
 			cursor("move 1 0")
-			wait("drag entry", func() bool { return g.drag != nil && g.drag.win == win })
+			wait("drag entry", func() bool { return h.drag != nil && h.drag.win == win })
 
 			return
 		}
 
-		ctx := rasm.NewContext(column.New(column.Opt{}))
-		win, err := NewWindow("drag test", ctx, 32, 32)
-		require.NoError(t, err)
-
-		defer win.Free()
-
-		if g.lastSerial() == 0 {
-			t.Fatal("no input serial: start_drag needs a real press, so a synthetic drag cannot run without a human")
-		}
-
+		wait("input focus and serial", func() bool {
+			return (h.keyboardWin == win || h.pointerWin == win) && h.lastSerial() != 0
+		})
 		require.True(t, win.DragStart("hello", []string{"file:///tmp/a"}))
 	})
 }

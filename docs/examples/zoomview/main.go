@@ -8,8 +8,9 @@ import (
 	"fmt"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
-	_ "github.com/emad-elsaid/rasm/gpu/imbuf/svg"
+	"github.com/emad-elsaid/rasm/gpu/imbuf/svg"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/grid"
@@ -46,7 +47,7 @@ func main() {
 	reset := button.New("Reset view", button.Opt{OnClick: func() { view.SetView(0, 0, 4) }})
 	root := column.New(column.Opt{}, row.New(row.Opt{}, status, reset), view)
 	// #endregion zoomview
-	example.Show("zoomview", 620, 410, root)
+	show(620, 410, root)
 }
 
 func alternate() {
@@ -69,5 +70,14 @@ func alternate() {
 
 	root := split.New(shelf, view, split.Opt{Factor: new(0.24)})
 	// #endregion zoomview-alternate
-	example.Show("zoomview", 660, 376, root)
+	show(660, 376, root)
+}
+
+func show(w, h int, root rasm.Widget) {
+	images := rasm.NewImageCache(svg.Decoder())
+	defer images.Exit()
+
+	example.Run(app.NewAppWith("zoomview", [2]int{w, h}, app.Opts{
+		Padding: new(16), Spacing: new(10), Images: images,
+	}, root))
 }

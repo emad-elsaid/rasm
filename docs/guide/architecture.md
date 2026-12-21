@@ -331,8 +331,8 @@ debug variable to print the resolved host and mode. See [Hosts](/guide/hosts).
   `wasm`/`browser`, `headless`/`none`.
 - **Renderer names**: `auto`, `vulkan`/`vk`, `gl`/`gles`/`egl`,
   `metal`, `d3d11`/`direct3d11`, `webgl`/`webgl2`, `software`/`cpu`/`raster`.
-- **Requests**: a Go override from `SetHost`/`SetRenderer` beats `RASM_HOST`/
-  `RASM_GPU`, which beats `auto`.
+- **Requests**: `host.Options` selects the host and renderer for each window.
+  Empty fields use `RASM_HOST` and `RASM_GPU`, which default to `auto`.
 - **Plans**: `HostOption` and `RendererOption` carry `Name`, `Available` and
   a `Detail` for a miss. `PlanHosts` and `PlanRenderers` walk only available
   candidates for `auto`. An explicit request tries only the named candidate and fails with
@@ -345,8 +345,9 @@ debug variable to print the resolved host and mode. See [Hosts](/guide/hosts).
   real probes. `Selection` holds both `HostInfo` and `RendererInfo`, each with
   the chosen name, request mode, and ordered candidate list.
 
-The `host` bundle exposes the reads as `host.Name`, `RendererName`, `RendererCandidates` and `Selected`, and the
-writes as `SetHost` and `SetRenderer`. Platform hosts import `selection` for
+Use `host.Name`, `RendererName`, `RendererCandidates` and `Selected` to inspect
+the defaults. Use `opts.Selected()` to check a specific `host.Options` value.
+Platform hosts import `selection` for
 their `RendererCandidates` and plans. The `rasm` package doesn't import `selection`.
 
 ## Renderer seam

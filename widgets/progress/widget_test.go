@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/canvas"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/scrollbar"
@@ -16,34 +17,23 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// shared: frame setup and drawing assertions use the same renderer in serial tests.
-var testRD = rasm.NewRenderer()
-
-// drawRig points the shared test renderer at a fresh raster.
-func drawRig(w, h int) *gpu.Raster {
-	r := gpu.NewRaster(w, h)
-	testRD.BeginFrame(r, w, h)
-	testRD.ClipReset(w, h)
-
-	return r
-}
-
 func pixelAtRow10(r *gpu.Raster, x int) uint32 {
 	return r.Pixels()[10*r.Width()+x]
 }
 
 func TestProgress_Draw(t *testing.T) {
-	r := drawRig(120, 20)
+	rd := rasm.NewRenderer()
+	r := fieldtest.Frame(rd, 120, 20)
 	p := New(0.5, Opt{})
 
 	p.X, p.Y, p.W, p.H = 0, 0, 100, 20
-	p.Draw(testRD)
+	p.Draw(rd)
 
-	fill := rasm.RGBA(testRD.ThemeSnapshot().Progress.Item)
+	fill := rasm.RGBA(rd.ThemeSnapshot().Progress.Item)
 	px := pixelAtRow10(r, 10)
 	require.InDelta(t, fill[2], float64(px&0xFF)/255, 0.02, "the left half is the bar color")
 
-	track := rasm.RGBA(testRD.ThemeSnapshot().Progress.Inner)
+	track := rasm.RGBA(rd.ThemeSnapshot().Progress.Inner)
 
 	px = pixelAtRow10(r, 90)
 

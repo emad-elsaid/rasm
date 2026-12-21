@@ -4,29 +4,25 @@
 
 package host
 
-import "github.com/emad-elsaid/rasm/host/selection"
+import (
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/host/selection"
+)
 
-// SetHost forces a host; auto clears the override.
-func SetHost(name string) error {
-	n, err := selection.NormalizeHost(name)
-	if err != nil {
-		return err
-	}
+// Options selects a window's backends; empty fields use RASM_HOST and RASM_GPU.
+type Options struct {
+	Host     string
+	Renderer string
+}
 
-	if n == selection.Auto {
-		return selection.SetHost(name)
-	}
-
-	if _, _, err := selection.PlanHosts(n, hostCandidates()); err != nil {
-		return err
-	}
-
-	return selection.SetHost(n)
+// NewWindow opens a window using the environment defaults.
+func NewWindow(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
+	return Options{}.NewWindow(title, ctx, w, h)
 }
 
 // Name returns the resolved platform host or headless.
 func Name() string {
-	info, err := selection.ResolveHost(hostCandidates())
+	info, err := selection.ResolveHost("", hostCandidates())
 	if err != nil {
 		return selection.Headless
 	}
@@ -39,30 +35,11 @@ func Supported() bool {
 	return Name() != selection.Headless
 }
 
-// SetRenderer forces a renderer; auto clears the override.
-func SetRenderer(name string) error {
-	n, err := selection.NormalizeRenderer(name)
-	if err != nil {
-		return err
-	}
-
-	if n == selection.Auto {
-		return selection.SetRenderer(name)
-	}
-
-	host := Name()
-	if _, _, err := selection.PlanRenderers(n, host, platformRenderers(host)); err != nil {
-		return err
-	}
-
-	return selection.SetRenderer(n)
-}
-
 // RendererName is the resolved renderer for the selected host.
 func RendererName() string {
 	host := Name()
 
-	info, err := selection.ResolveRenderer(host, platformRenderers(host))
+	info, err := selection.ResolveRenderer("", host, platformRenderers(host))
 	if err != nil {
 		return selection.Software
 	}
@@ -75,14 +52,19 @@ func RendererCandidates() []selection.RendererOption {
 	return platformRenderers(Name())
 }
 
-// Selected reports the host and renderer chosen for this process.
+// Selected reports the host and renderer chosen by default.
 func Selected() (selection.Selection, error) {
-	hi, err := selection.ResolveHost(hostCandidates())
+	return Options{}.Selected()
+}
+
+// Selected checks the requested host and renderer before opening a window.
+func (o Options) Selected() (selection.Selection, error) {
+	hi, err := selection.ResolveHost(o.Host, hostCandidates())
 	if err != nil {
 		return selection.Selection{}, err
 	}
 
-	ri, err := selection.ResolveRenderer(hi.Name, platformRenderers(hi.Name))
+	ri, err := selection.ResolveRenderer(o.Renderer, hi.Name, platformRenderers(hi.Name))
 	if err != nil {
 		return selection.Selection{}, err
 	}
