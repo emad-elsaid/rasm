@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/core"
 )
 
+// shared: menus rank results using one search history and logical clock.
 var (
 	recentSearchesDisabled bool
 	recentSearchesClock    int

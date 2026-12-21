@@ -71,19 +71,21 @@ func BenchmarkFrame(b *testing.B) {
 		root := column.New(column.Opt{}, button.New("Move", button.Opt{}))
 		benchFrames(b, root, func(_ *rasm.Context, j int) { root.SetPadding(j%2 + 1) })
 	})
-	b.Run("Dashboard", func(b *testing.B) {
-		root := column.New(column.Opt{})
+	b.Run("Dashboard", benchDashboard)
+}
 
-		var meters [12]*meter.Meter
-		for j := range meters {
-			meters[j] = meter.New(0, meter.Opt{})
-			root.Add(meters[j])
+func benchDashboard(b *testing.B) {
+	root := column.New(column.Opt{})
+
+	var meters [12]*meter.Meter
+	for j := range meters {
+		meters[j] = meter.New(0, meter.Opt{})
+		root.Add(meters[j])
+	}
+	benchFrames(b, root, func(_ *rasm.Context, j int) {
+		for k, m := range meters {
+			m.SetValue(float64((j+k)%100) / 100)
 		}
-		benchFrames(b, root, func(_ *rasm.Context, j int) {
-			for k, m := range meters {
-				m.SetValue(float64((j+k)%100) / 100)
-			}
-		})
 	})
 }
 
@@ -122,6 +124,7 @@ func benchFrames(b *testing.B, root rasm.Widget, step func(*rasm.Context, int)) 
 	b.ReportMetric(float64(draws)/float64(j), "draws/op")
 	b.ReportMetric(float64(pixels)/float64(j), "px/op")
 	ctx.Trace = nil
+
 	commands := gpu.NewCommandBuffer()
 	r.AttachSink(commands)
 	commands.Reset()

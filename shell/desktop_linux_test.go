@@ -29,6 +29,7 @@ func privateBus(t *testing.T) *dbus.Conn {
 	scanner := bufio.NewScanner(out)
 	require.True(t, scanner.Scan())
 	t.Setenv("DBUS_SESSION_BUS_ADDRESS", scanner.Text())
+
 	bus, err := dbus.ConnectSessionBus()
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = bus.Close() })
@@ -39,15 +40,15 @@ func privateBus(t *testing.T) *dbus.Conn {
 func TestDesktopFeatures(t *testing.T) {
 	bus := privateBus(t)
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
-	require.Equal(t, ShellFeatureRecent, ShellFeatures())
-	require.Zero(t, ShellNotify("missing", "", ""))
+	require.Equal(t, ShellFeatureRecent, Features())
+	require.Zero(t, Notify("missing", "", ""))
 
 	for _, name := range []string{watcher, notifications, "org.kde.JobViewServer"} {
 		result, err := bus.RequestName(name, dbus.NameFlagDoNotQueue)
 		require.NoError(t, err)
 		require.Equal(t, dbus.RequestNameReplyPrimaryOwner, result)
 	}
-	require.Equal(t, ShellFeatureRecent|ShellFeatureTray|ShellFeatureNotify|ShellFeatureProgress, ShellFeatures())
+	require.Equal(t, ShellFeatureRecent|ShellFeatureTray|ShellFeatureNotify|ShellFeatureProgress, Features())
 
 	t.Run("notification", func(t *testing.T) {
 		received := make(chan string, 1)
@@ -62,7 +63,7 @@ func TestDesktopFeatures(t *testing.T) {
 			t,
 			bus.ExportMethodTable(map[string]any{"Notify": send}, "/org/freedesktop/Notifications", notifications),
 		)
-		require.Equal(t, 42, ShellNotify("Ready", "A < B", "info"))
+		require.Equal(t, 42, Notify("Ready", "A < B", "info"))
 		require.Equal(t, "info Ready A &lt; B", <-received)
 	})
 
@@ -87,6 +88,7 @@ func TestDesktopFeatures(t *testing.T) {
 			},
 		}, path, "org.kde.JobViewV2"))
 		var job desktop.Job
+
 		require.True(t, job.Set(ProgressNormal, 0.37))
 		require.True(t, job.Set(ProgressNone, 0))
 		require.Equal(t, uint32(37), receive(t, percent))
@@ -96,6 +98,7 @@ func TestDesktopFeatures(t *testing.T) {
 		require.NoError(t, err)
 		require.False(t, job.Set(ProgressNormal, 0.5))
 		_, err = bus.RequestName(server, dbus.NameFlagDoNotQueue)
+
 		require.NoError(t, err)
 		require.True(t, job.Set(ProgressNormal, 0.75))
 		require.Equal(t, uint32(75), receive(t, percent))
@@ -130,6 +133,7 @@ func TestDesktopFeatures(t *testing.T) {
 		item := bus.Object(name, itemPath)
 		require.True(t, TraySetTooltip(tray, "changed"))
 		require.True(t, TraySetIcon(tray, "edit"))
+
 		icon, err := item.GetProperty(itemInterface + ".IconName")
 		require.NoError(t, err)
 		require.Equal(t, "edit", icon.Value())
@@ -137,6 +141,7 @@ func TestDesktopFeatures(t *testing.T) {
 		items := []rasm.MenuItem{{Text: "Open", Enabled: 1, Fn: func(any) { clicks++ }}}
 		require.True(t, TraySetMenu(tray, items))
 		items[0].Text = "mutated"
+
 		menu := bus.Object(name, menuPath)
 		var rev uint32
 		var tree menuLayout
@@ -146,6 +151,7 @@ func TestDesktopFeatures(t *testing.T) {
 		)
 		require.Len(t, tree.Children, 1)
 		var leaf menuLayout
+
 		require.NoError(t, tree.Children[0].Store(&leaf))
 		require.Equal(t, "Open", leaf.Props["label"].Value())
 		require.NoError(
@@ -154,6 +160,7 @@ func TestDesktopFeatures(t *testing.T) {
 		)
 		require.Zero(t, clicks)
 		receive(t, queue)()
+
 		require.Equal(t, 1, clicks)
 		require.True(t, TraySetMenu(tray, nil))
 		require.NoError(
@@ -162,12 +169,12 @@ func TestDesktopFeatures(t *testing.T) {
 		)
 		require.Empty(t, queue)
 		require.NoError(t, desktop.Call(item, itemInterface+".Activate", int32(1), int32(2)).Err)
-		ShellSetCallbacks(
-			&ShellCallbacks{
+		SetCallbacks(
+			&Callbacks{
 				Emit: func(any, *Tray, int, any, float64, float64) { t.Error("closed tray delivered event") },
 			},
 		)
-		defer ShellSetCallbacks(nil)
+		defer SetCallbacks(nil)
 		tray.Close()
 		receive(t, queue)()
 		require.False(t, TraySetIcon(tray, "closed"))

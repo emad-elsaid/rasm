@@ -59,6 +59,7 @@ func TestProbe(t *testing.T) {
 			require.Equal(t, tc.name, imbuf.ImageFormatName(tc.format))
 			require.Equal(t, tc.format, imbuf.DetectFormat(tc.data))
 			ib := decodeOK(t, tc.data)
+
 			require.Equal(t, tc.format, ib.Format())
 			require.Equal(t, tc.frames, ib.Frames)
 		})

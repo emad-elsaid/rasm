@@ -5,13 +5,9 @@ Click a column heading to sort by name, modification date, or size.
 
 ## Choosing a constructor
 
-```go
-list := filelist.New()
-browser := filebrowser.New(".", filebrowser.Opt{})
-```
-
-The standalone list starts empty and takes no directory argument. Use the
-browser to load a directory and manage navigation, filtering, and selection.
+The standalone list starts empty and takes no directory argument.
+Use `filebrowser.New(".", filebrowser.Opt{})` to load the current directory.
+Call `browser.List()` to access its rows.
 
 ## Working with rows
 
@@ -22,9 +18,15 @@ browser to load a directory and manage navigation, filtering, and selection.
 | `BeginRename(i, name)` | Reveal the row and open its inline editor. |
 | `ResetView()` | Clear the scroll offset and hover state after navigation. |
 
-## Live example
+## Live examples
 
-Click the Name, Date Modified, or Size header in the directory listing.
+Click a column heading to move the sort arrow. Click it again to reverse
+the sort direction, even when the list has no rows.
+
+::: example file-list
+:::
+
+Try the same controls on a directory of sample files.
 
 ::: example file-browser
 :::

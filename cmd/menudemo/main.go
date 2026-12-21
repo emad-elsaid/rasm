@@ -84,7 +84,7 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 	file.Text = "File"
 	file.Weight = 0
 	file.Desc = "Open the File menu\nCtrl+O"
-	file.SetMenuItems([]menuw.MenuItem{
+	file.SetMenuItems([]menuw.Item{
 		{Text: "New", Shortcut: "Ctrl+N"},
 		{Text: "Open...", Shortcut: "Ctrl+O"},
 	})
@@ -92,7 +92,7 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 	edit := menubutton.New("", nil, menubutton.Opt{})
 	edit.Text = "Edit"
 	edit.Weight = 0
-	edit.SetMenuItems([]menuw.MenuItem{{Text: "Undo", Shortcut: "Ctrl+Z"}})
+	edit.SetMenuItems([]menuw.Item{{Text: "Undo", Shortcut: "Ctrl+Z"}})
 	bar.Add(file)
 	bar.Add(edit)
 	root.Add(bar)
@@ -114,7 +114,7 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 }
 
 func showMenu(ctx *rasm.Context, file *rasm.Base, win rasm.HostWindow) (*menuw.Menu, rasm.Rect, uint32) {
-	menu := menuw.OpenMenu(ctx, file, []rasm.MenuItem{
+	menu := menuw.New([]rasm.MenuItem{
 		{Text: "New", Icon: icons.Plus, Shortcut: "Ctrl+N", Checked: -1, Enabled: 1},
 		{Text: "Open...", Icon: icons.FileFolder, Shortcut: "Ctrl+O", Checked: -1, Enabled: 1},
 		{Text: "-"},
@@ -126,7 +126,9 @@ func showMenu(ctx *rasm.Context, file *rasm.Base, win rasm.HostWindow) (*menuw.M
 			{Text: "OBJ", Checked: -1, Enabled: 1},
 		}},
 		{Text: "Quit", Shortcut: "Ctrl+Q", Checked: -1, Enabled: 1},
-	}, "File", "Auto Save", 300, 90)
+	}, menuw.Opt{Title: "File", Current: "Auto Save"})
+	menu.Placement().AtX, menu.Placement().AtY = 300, 90
+	ctx.OpenPopup(menu, file, nil)
 	menu.Hot = 1 // Open... hovered; Auto Save stays the current item
 
 	ctx.Hover = file
@@ -160,14 +162,14 @@ func checkMenu(win rasm.HostWindow, menu *menuw.Menu, tip rasm.Rect, beforeTip u
 		demoutil.Ink(r, menu.X+2, menu.Y+2, menu.X+menu.W-2, menu.Y+menu.H-2, menuBg) > 200,
 	)
 
-	cur := menuw.MenuRowRect(menu, 3)
+	cur := menuw.RowRect(menu, 3)
 	curPx := demoutil.Px(r, cur.Xmin+6, cur.Ymin+cur.H()/2)
-	hov := menuw.MenuRowRect(menu, 1)
+	hov := menuw.RowRect(menu, 1)
 	hovPx := demoutil.Px(r, hov.Xmin+6, hov.Ymin+hov.H()/2)
 	demoutil.Check("current item is highlighted", curPx != gotBg && blueish(curPx))
 	demoutil.Check("hovered item differs from the menu back", hovPx != gotBg)
 	fmt.Printf("  menu=%d,%d,%d,%d rows=%d current=%08x hover=%08x\n",
-		menu.X, menu.Y, menu.W, menu.H, menuw.MenuRowCount(menu), curPx, hovPx)
+		menu.X, menu.Y, menu.W, menu.H, menuw.RowCount(menu), curPx, hovPx)
 
 	demoutil.Check("tooltip rect is inside the window",
 		tip.Xmin >= 0 && tip.Ymin >= 0 && tip.Xmax <= W && tip.Ymax <= H && tip.W() > 0)
@@ -186,7 +188,8 @@ func checkPie(win rasm.HostWindow, ctx *rasm.Context) {
 	ctx.HideTooltip()
 	ctx.Hover = nil
 	ctx.PointerX, ctx.PointerY = W/2, H/2
-	pie := rasm.As[*piew.Pie](piew.OpenPie(ctx, []rasm.MenuItem{
+
+	pie := piew.New(ctx, []rasm.MenuItem{
 		{Text: "Delete", Checked: -1, Enabled: 1},
 		{Text: "Duplicate", Checked: -1, Enabled: 1},
 		{Text: "Extrude", Checked: -1, Enabled: 1},
@@ -195,7 +198,9 @@ func checkPie(win rasm.HostWindow, ctx *rasm.Context) {
 		{Text: "Scale", Checked: -1, Enabled: 1},
 		{Text: "Snap", Checked: -1, Enabled: 1},
 		{Text: "Select", Checked: -1, Enabled: 1},
-	}, "Mesh", rasm.PlaceNone, rasm.PlaceNone))
+	}, piew.Opt{Title: "Mesh"})
+	ctx.OpenPopup(pie, ctx.Root, nil)
+	ctx.AnimBegin(pie)
 	ctx.Motion(W/2+60, H/2, 0) // the East sector and item
 	if err := win.RenderNow(); err != nil {
 		log.Print(err)
@@ -208,11 +213,11 @@ func checkPie(win rasm.HostWindow, ctx *rasm.Context) {
 	west := demoutil.Px(r, cx-ring, cy)
 
 	demoutil.Check("pie rows grow outward",
-		menuw.MenuRowRect(pie, 1).Xmin > menuw.MenuRowRect(pie, 0).Xmax &&
-			menuw.MenuRowRect(pie, 3).Ymin < menuw.MenuRowRect(pie, 2).Ymin)
+		menuw.RowRect(pie, 1).Xmin > menuw.RowRect(pie, 0).Xmax &&
+			menuw.RowRect(pie, 3).Ymin < menuw.RowRect(pie, 2).Ymin)
 	demoutil.Check("pie pointer direction selects East", pie.Hot == 1)
 	demoutil.Check("pie sector is highlighted", east != west && blueish(east))
 	demoutil.Check("pie draws its ring and items", demoutil.Ink(r, 0, 0, W, H, demoutil.ARGB(theme.RegionBg)) > 600)
 	fmt.Printf("  pie center=%d,%d east=%08x west=%08x hot=%d rows=%d\n",
-		cx, cy, east, west, pie.Hot, menuw.MenuRowCount(pie))
+		cx, cy, east, west, pie.Hot, menuw.RowCount(pie))
 }

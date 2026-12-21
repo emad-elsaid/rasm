@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// shared: frame setup and drawing assertions use the same renderer in serial tests.
 var testRD = rasm.NewRenderer()
 
 func TestDropdown_Draw(t *testing.T) {
@@ -139,9 +140,9 @@ func TestDropdown_Press(t *testing.T) {
 		require.Equal(t, 1, ctx.PopupCount())
 		popup := ctx.Popup(0)
 		require.Same(t, dd.BaseWidget(), ctx.PopupOwner(0))
-		require.Equal(t, 2, menu.MenuRowCount(popup))
-		require.Equal(t, "One", menu.MenuRowText(popup, 0))
-		require.Equal(t, "Two", menu.MenuRowText(popup, 1))
+		require.Equal(t, 2, menu.RowCount(popup))
+		require.Equal(t, "One", menu.RowText(popup, 0))
+		require.Equal(t, "Two", menu.RowText(popup, 1))
 		require.Equal(t, 1, rasm.As[*menu.Menu](popup).Hot) // the selected row is highlighted by the popup
 
 		// value behavior: wheel step, text round trip, reset
@@ -154,6 +155,7 @@ func TestDropdown_Press(t *testing.T) {
 		s, ok := dd.ToText()
 		require.True(t, ok)
 		require.Equal(t, "Two", s)
+
 		dd.Defval = 1
 		dd.Value = 0
 		dd.Reset()
@@ -182,12 +184,14 @@ func TestDropdown_Key(t *testing.T) {
 	t.Cleanup(ctx.Free)
 	owner := New("", []string{"One", "Two"}, "One", Opt{})
 	root.Add(owner)
-	popup := menu.MenuShow(ctx, owner, []menu.MenuItem{
-		{Text: "Numbers", Sub: []menu.MenuItem{{Text: "Two", Data: 1, Description: "Second number"}}},
-	}, menu.MenuOpts{})
+	menu.Show(ctx, owner, []menu.Item{
+		{Text: "Numbers", Sub: []menu.Item{{Text: "Two", Data: 1, Description: "Second number"}}},
+	}, menu.Opts{})
+	popup := rasm.As[*menu.Menu](ctx.Popup(ctx.PopupCount() - 1))
 	ctx.Layout()
 	ctx.Key("t", "t", 0)
 	var row rasm.A11yNode
+
 	require.True(t, popup.A11yItem(0, &row))
 	require.Equal(t, "Second number", row.Description)
 	ctx.Key("", "Return", 0)

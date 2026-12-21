@@ -39,12 +39,14 @@ func TestDevice_NewTarget(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, changed)
 	require.ErrorIs(t, r.DrawTarget(0, 0, 8, 8, target, 1), gpu.ErrTarget)
+
 	retired := false
 	d.Retire(func() { retired = true })
 	require.False(t, retired)
 	require.NoError(t, r.EndFrame())
 	require.True(t, retired)
 	pixels := make([]uint32, 64)
+
 	require.NoError(t, b.ReadFrame(pixels))
 	require.InDelta(t, 128, pixels[0]>>16&255, 1)
 	require.InDelta(t, 128, pixels[0]&255, 1)
@@ -69,6 +71,7 @@ func TestDevice_OnClose(t *testing.T) {
 		return nil
 	}))
 	require.NoError(t, r.EndFrame())
+
 	called := false
 	d.OnClose(func() {
 		require.NotZero(t, d.Handle())

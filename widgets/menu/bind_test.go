@@ -50,6 +50,7 @@ func TestBind(t *testing.T) {
 		s.Ctx.ContextMenu(10, 10, 0)
 		s.Frame()
 		clickAction(t, s, "Paste")
+
 		require.Equal(t, 1, reads)
 		require.Equal(t, "\nαβ", area.TextValue())
 	})
@@ -68,6 +69,7 @@ func TestBind(t *testing.T) {
 		s.Click(x, y, 0)
 		s.Key("", "a", rasm.Ctrl)
 		edit := field.Edit
+
 		require.NotNil(t, edit)
 		s.Ctx.ContextMenu(x, y, 0)
 		s.Frame()
@@ -77,6 +79,7 @@ func TestBind(t *testing.T) {
 		require.Equal(t, "Copy", m.RowText(4))
 		s.Ctx.ContextMenu(r.Xmin+5, r.Ymin+5, 0)
 		require.Same(t, edit, field.Edit)
+
 		s.Click(r.Xmin+5, r.Ymin+5, 0)
 		s.Frame()
 		require.Equal(t, "draft", s.Clipboard())
@@ -96,6 +99,7 @@ func TestBind(t *testing.T) {
 		s.Key("", "Return", 0)
 		require.Zero(t, s.Ctx.PopupCount())
 		s.Key("", "x", rasm.Ctrl)
+
 		require.Equal(t, "café", s.Clipboard())
 		require.Empty(t, field.Edit.Text)
 		s.Key("", "v", rasm.Ctrl)
@@ -105,6 +109,7 @@ func TestBind(t *testing.T) {
 		s.Key("", "c", rasm.Ctrl)
 		require.Zero(t, s.Ctx.PopupCount())
 		require.Equal(t, "café", s.Clipboard())
+
 		s.Frame()
 	})
 
@@ -154,6 +159,7 @@ func TestBind(t *testing.T) {
 		s.Key("", "Escape", 0)
 		require.Zero(t, s.Ctx.PopupCount())
 		require.Same(t, &area.Base, s.Ctx.Focus)
+
 		s.Key("", "c", rasm.Ctrl)
 		require.Equal(t, "one\ntwo", s.Clipboard())
 		s.Ctx.ContextMenu(10, 10, 0)
@@ -189,6 +195,7 @@ func TestBind(t *testing.T) {
 		require.Equal(t, 1, ctx.PopupCount())
 		require.Same(t, value.BaseWidget(), ctx.Popup(0).Parent)
 		require.Equal(t, "Copy Value", ctx.Popup(0).Widget.(*menu.Menu).RowText(0))
+
 		ctx.ClosePopups()
 		ctx.ContextMenu(10, 15, rasm.FromTouch)
 		require.Equal(t, 1, ctx.PopupCount())
@@ -217,6 +224,7 @@ func TestBind(t *testing.T) {
 		rasm.Unbind(ctx)
 		ctx.Deliver(root, rasm.ClickEvent{N: root.BaseWidget()})
 		require.Equal(t, 1, calls)
+
 		menu.Bind(ctx)
 		ctx.Deliver(root, rasm.ClickEvent{N: root.BaseWidget()})
 		require.Equal(t, 2, calls)

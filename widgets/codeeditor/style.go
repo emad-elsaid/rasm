@@ -49,7 +49,7 @@ func (w *CodeEditor) style() {
 		}
 		valid = append(valid, span)
 	}
-	textarea.TextareaSetSpans(&w.Textarea, valid)
+	textarea.SetSpans(&w.Textarea, valid)
 }
 
 func boundary(s string, i int) bool {

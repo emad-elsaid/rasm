@@ -27,7 +27,7 @@ func requireStops(t *testing.T, want, got []ColorStop) {
 	}
 }
 
-func TestColorRampStops(t *testing.T) {
+func TestStops(t *testing.T) {
 	t.Run("replace and extend large gradient", func(t *testing.T) {
 		stops := make([]ColorStop, 33)
 		for i := range stops {
@@ -37,18 +37,18 @@ func TestColorRampStops(t *testing.T) {
 		editor := New(nil, Opt{OnChange: func(s []ColorStop) { got = s }})
 		SetColorRampStops(editor, stops)
 		requireStops(t, stops, got)
-		require.Equal(t, stops[32].Color, ColorRampEvaluate(editor, 1))
-		ColorRampAddStop(editor, 63.0/64)
+		require.Equal(t, stops[32].Color, Evaluate(editor, 1))
+		AddStop(editor, 63.0/64)
 		require.Len(t, got, 34)
-		require.Equal(t, float32(63.0/64), ColorRampActive(editor).Color[0])
+		require.Equal(t, float32(63.0/64), Active(editor).Color[0])
 	})
 
 	red := rasm.Color{1, 0, 0, 1}
 	black := rasm.Color{0, 0, 0, 1}
 	white := rasm.Color{1, 1, 1, 1}
 	defaults := New(nil, Opt{})
-	requireStops(t, fallbackColorStops(), ColorRampStops(defaults))
-	require.InDelta(t, 0.5, ColorRampEvaluate(defaults, 0.5)[0], 1e-6)
+	requireStops(t, fallbackColorStops(), Stops(defaults))
+	require.InDelta(t, 0.5, Evaluate(defaults, 0.5)[0], 1e-6)
 	var got []ColorStop
 	editor := New([]ColorStop{
 		{Pos: 0.8, Color: red}, {Pos: 0, Color: black}, {Pos: 0.4, Color: white},
@@ -62,42 +62,43 @@ func TestColorRampStops(t *testing.T) {
 
 	// active selection, position and color
 	SetColorRampActive(editor, 1)
-	require.InDelta(t, 0, ColorRampActive(editor).Pos, 1e-6)
+	require.InDelta(t, 0, Active(editor).Pos, 1e-6)
 	require.InDelta(t, 0, pos.Value, 1e-6)
 	require.InDelta(t, 0, sw.Color[0], 1e-6)
 	SetColorRampActivePos(editor, 0.1)
-	require.InDelta(t, 0.1, ColorRampActive(editor).Pos, 1e-6)
+	require.InDelta(t, 0.1, Active(editor).Pos, 1e-6)
 	require.InDelta(t, 0.1, pos.Value, 1e-6)
 	require.NotEmpty(t, got)
 	require.InDelta(t, 0.1, got[0].Pos, 1e-6)
+
 	green := rasm.Color{0, 1, 0, 1}
 	SetColorRampActiveColor(editor, green)
-	require.InDelta(t, 1, ColorRampActive(editor).Color[1], 1e-6)
+	require.InDelta(t, 1, Active(editor).Color[1], 1e-6)
 	require.InDelta(t, 1, sw.Color[1], 1e-6)
 
 	// add halfway to the next stop; remove makes the first stop active
-	ColorRampAddStop(editor)
-	require.Equal(t, 4, ramp.RampCount(band))
-	require.InDelta(t, 0.25, ColorRampStops(editor)[3].Pos, 1e-6)
-	require.InDelta(t, 0.25, ColorRampActive(editor).Pos, 1e-6)
+	AddStop(editor)
+	require.Equal(t, 4, ramp.Count(band))
+	require.InDelta(t, 0.25, Stops(editor)[3].Pos, 1e-6)
+	require.InDelta(t, 0.25, Active(editor).Pos, 1e-6)
 	require.Len(t, got, 4)
-	ColorRampRemoveStop(editor)
-	require.Equal(t, 3, ramp.RampCount(band))
-	require.InDelta(t, 0.1, ColorRampActive(editor).Pos, 1e-6)
+	RemoveStop(editor)
+	require.Equal(t, 3, ramp.Count(band))
+	require.InDelta(t, 0.1, Active(editor).Pos, 1e-6)
 	require.Len(t, got, 3)
 
 	// Replacing stops notifies the listener.
 	SetColorRampStops(editor, []ColorStop{{0, black}, {1, white}})
-	requireStops(t, []ColorStop{{0, black}, {1, white}}, ColorRampStops(editor))
-	require.InDelta(t, 0.5, ColorRampEvaluate(editor, 0.5)[0], 1e-6)
+	requireStops(t, []ColorStop{{0, black}, {1, white}}, Stops(editor))
+	require.InDelta(t, 0.5, Evaluate(editor, 0.5)[0], 1e-6)
 	require.Len(t, got, 2)
 }
 
-func TestColorRampAddStop(t *testing.T) {
+func TestAddStop(t *testing.T) {
 	t.Run("ColorRampAddStopAt", func(t *testing.T) {
 		n := New(nil, Opt{})
-		ColorRampAddStop(n, 0.25)
-		stops := ColorRampStops(n)
+		AddStop(n, 0.25)
+		stops := Stops(n)
 		require.Len(t, stops, 3)
 		found := false
 
@@ -113,26 +114,26 @@ func TestColorRampAddStop(t *testing.T) {
 		var got []ColorStop
 		r := New(nil, Opt{OnChange: func(s []ColorStop) { got = s }})
 		rasm.On(r, rasm.Handlers{Click: func() {}})
-		ColorRampAddStop(r)
+		AddStop(r)
 		require.Len(t, got, 3, "the ramp still reports after On")
 	})
 }
 
-func TestColorRampInterpolation(t *testing.T) {
+func TestInterpolation(t *testing.T) {
 	r := New(nil, Opt{Interpolation: "Ease"})
 	SetColorRampInterpolation(r, "Ease2")
-	require.Equal(t, "Ease", ColorRampInterpolation(r))
+	require.Equal(t, "Ease", Interpolation(r))
 }
 
 func checkRampInterpolation(t *testing.T, editor *ColorRamp) {
 	t.Helper()
 	// alternative interpolation evaluates as Rasm's ease curve
-	out := ColorRampEvaluate(editor, 0.2)
+	out := Evaluate(editor, 0.2)
 	require.InDelta(t, 0.5, out[0], 1e-6)
 	SetColorRampInterpolation(editor, "Constant")
-	require.Equal(t, "Constant", ColorRampInterpolation(editor))
-	require.InDelta(t, 0, ColorRampEvaluate(editor, 0.2)[0], 1e-6)
-	require.InDelta(t, 1, ColorRampEvaluate(editor, 0.5)[0], 1e-6)
+	require.Equal(t, "Constant", Interpolation(editor))
+	require.InDelta(t, 0, Evaluate(editor, 0.2)[0], 1e-6)
+	require.InDelta(t, 1, Evaluate(editor, 0.5)[0], 1e-6)
 	SetColorRampInterpolation(editor, "Linear")
 }
 
@@ -145,11 +146,12 @@ func checkRampControls(t *testing.T, editor *ColorRamp, red, black, white rasm.C
 	band := editor.band
 	require.NotNil(t, band)
 	require.Equal(t, "ramp", band.Type())
-	require.Equal(t, 3, ramp.RampCount(band))
-	require.Equal(t, 0, ramp.RampActive(band))
-	require.Equal(t, "Ease", ColorRampInterpolation(editor))
-	requireStops(t, []ColorStop{{0.8, red}, {0, black}, {0.4, white}}, ColorRampStops(editor))
-	requireStops(t, []ColorStop{{0, black}, {0.4, white}, {0.8, red}}, ColorRampSortedStops(editor))
+	require.Equal(t, 3, ramp.Count(band))
+	require.Equal(t, 0, ramp.Active(band))
+	require.Equal(t, "Ease", Interpolation(editor))
+
+	requireStops(t, []ColorStop{{0.8, red}, {0, black}, {0.4, white}}, Stops(editor))
+	requireStops(t, []ColorStop{{0, black}, {0.4, white}, {0.8, red}}, SortedStops(editor))
 
 	// the active stop is mirrored into the Pos field and the swatch
 	pos := editor.position
@@ -163,7 +165,7 @@ func checkRampControls(t *testing.T, editor *ColorRamp, red, black, white rasm.C
 	return band, pos, sw
 }
 
-func TestColorRampActive(t *testing.T) {
+func TestActive(t *testing.T) {
 	var got []ColorStop
 	editor := New(nil, Opt{OnChange: func(stops []ColorStop) { got = stops }})
 	band, pos, sw := editor.band, editor.position, editor.swatch
@@ -171,19 +173,19 @@ func TestColorRampActive(t *testing.T) {
 	// the band's own change reports and re-syncs the controls
 	root := column.New(column.Opt{}, editor)
 	coretest.Bind(root)
-	ramp.RampAddStopAt(band, 0.75)
-	require.Equal(t, 3, ramp.RampCount(band))
+	ramp.AddStopAt(band, 0.75)
+	require.Equal(t, 3, ramp.Count(band))
 	require.InDelta(t, 0.75, editor.position.Value, 1e-6)
 	require.Len(t, got, 3)
 	require.InDelta(t, 0.75, got[1].Pos, 1e-6)
 
 	// the Pos field moves and reports the active stop
 	pos.SetValue(0.3)
-	require.InDelta(t, 0.3, ColorRampActive(editor).Pos, 1e-6)
+	require.InDelta(t, 0.3, Active(editor).Pos, 1e-6)
 	require.InDelta(t, 0.3, got[1].Pos, 1e-6)
 
 	// the swatch recolors and reports the active stop
 	sw.SetValueColor([4]float32{0, 1, 0, 1})
-	require.InDelta(t, 1, ColorRampActive(editor).Color[1], 1e-6)
+	require.InDelta(t, 1, Active(editor).Color[1], 1e-6)
 	require.InDelta(t, 1, got[1].Color[1], 1e-6)
 }

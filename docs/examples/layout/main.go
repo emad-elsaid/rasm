@@ -23,7 +23,7 @@ func main() {
 			button.New("Cancel", button.Opt{OnClick: func() {}}),
 		),
 	)
-	app := app.NewAppWith("Layout", [2]int{480, 250}, app.AppOpts{
+	app := app.NewAppWith("Layout", [2]int{480, 250}, app.Opts{
 		Padding: new(16),
 		Spacing: new(10),
 	},

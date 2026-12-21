@@ -39,6 +39,7 @@ func TestNew(t *testing.T) {
 		s.Frame()
 		require.True(t, w.Visible())
 		require.Zero(t, count)
+
 		s.Advance(600 * time.Millisecond)
 		s.Frame()
 		require.False(t, w.Visible())
@@ -60,6 +61,7 @@ func TestNew(t *testing.T) {
 		s.Frame()
 		require.False(t, w.Visible())
 		require.Equal(t, 1, count)
+
 		w.Show("Online")
 		s.Frame()
 		require.True(t, w.Visible())

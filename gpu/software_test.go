@@ -43,6 +43,7 @@ func TestSoftwareBackend_Sink(t *testing.T) {
 		s.ClearRect(3, 5, 24, 19, [4]float32{1, 0, 0, 1})
 		s.Scissor(4, 6, 2, 2)
 		s.ClearRect(0, 0, 9, 9, [4]float32{0, 1, 0, 1})
+
 		require.NoError(t, s.EndFrame())
 		require.Equal(t, uint32(0xff), px(r, 27, 5))
 		require.Equal(t, uint32(0xff0000), px(r, 26, 5))

@@ -36,16 +36,7 @@ func newInstance(a *api, wantSurface, validation bool) (instanceResult, error) {
 	useValidation := validation && hasLayer(a, "VK_LAYER_KHRONOS_validation")
 	useDebug := useValidation && has["VK_EXT_debug_utils"]
 
-	appName, _ := syscall.BytePtrFromString("Rasm")
-	engineName, _ := syscall.BytePtrFromString("Rasm vulkan")
-	app := applicationInfo{
-		SType:              stApplicationInfo,
-		PApplicationName:   appName,
-		ApplicationVersion: 1,
-		PEngineName:        engineName,
-		EngineVersion:      1,
-		APIVersion:         vkVersion(1, 3),
-	}
+	app := instanceApplicationInfo()
 	ci := instanceCreateInfo{SType: stInstanceCreateInfo, PApplicationInfo: &app}
 
 	var inst uint64
@@ -87,6 +78,20 @@ func newInstance(a *api, wantSurface, validation bool) (instanceResult, error) {
 	r.headless = hasHeadless && a.checkHeadless(inst)
 
 	return r, nil
+}
+
+func instanceApplicationInfo() applicationInfo {
+	appName, _ := syscall.BytePtrFromString("Rasm")
+	engineName, _ := syscall.BytePtrFromString("Rasm vulkan")
+
+	return applicationInfo{
+		SType:              stApplicationInfo,
+		PApplicationName:   appName,
+		ApplicationVersion: 1,
+		PEngineName:        engineName,
+		EngineVersion:      1,
+		APIVersion:         vkVersion(1, 3),
+	}
 }
 
 // instanceResult is what newInstance reports about the created instance.

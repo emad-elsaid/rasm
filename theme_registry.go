@@ -9,7 +9,6 @@ import (
 	"github.com/emad-elsaid/rasm/internal/themeregistry"
 )
 
-// shared: package-level theme APIs use one process-wide registry.
 // shared: package-level theme operations follow the process-wide active preset.
 var defaultThemes = &ThemeRegistry{onRegister: func(d *themeDef) {
 	if active := activeThemeDef(); active != nil && strings.EqualFold(active.name, d.name) {

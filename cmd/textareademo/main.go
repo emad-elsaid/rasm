@@ -108,7 +108,7 @@ func main() {
 }`
 	ta1 := textarea.New(code, textarea.Opt{Rows: 10})
 	root.Add(ta1)
-	textarea.TextareaSetSpans(ta1, []textarea.TextSpan{{
+	textarea.SetSpans(ta1, []textarea.TextSpan{{
 		Start: 13, End: 17,
 		Fg: [4]float32{0.95, 0.60, 0.25, 1}, HasFg: true,
 	}})
@@ -119,7 +119,7 @@ func main() {
 	ta2 := textarea.New(second, textarea.Opt{Rows: 4})
 	root.Add(ta2)
 	// the four spaces of line 2 are the selection; the caret sits at its end
-	textarea.TextareaSetSelection(ta2, 11, 15)
+	textarea.SetSelection(ta2, 11, 15)
 	ctx.FocusNode(ta2)
 
 	return ctx, ta1, ta2

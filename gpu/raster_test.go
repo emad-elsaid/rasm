@@ -388,6 +388,7 @@ func TestRaster_View(t *testing.T) {
 		v := r.View(0, 0, 20, 20)
 		v.FillRect(0, 0, 80, 60, red)
 		r.FillRect(40, 40, 10, 10, red)
+
 		require.NoError(t, r.EndFrame())
 		require.Zero(t, px(dst, 30, 30))
 		require.Equal(t, uint32(0xff0000), px(dst, 45, 45))

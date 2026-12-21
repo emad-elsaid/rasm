@@ -36,10 +36,10 @@ func New(o Opt, nodes ...*graphnode.GraphNode) *NodeEditor {
 			switch int(a) {
 			case NodeEventLinks:
 				if onLinks != nil {
-					onLinks(NodeEditorNodeLinks(n))
+					onLinks(NodeLinks(n))
 				}
 			case NodeEventDelete:
-				sel := NodeEditorSelected(n)
+				sel := Selected(n)
 				if onDelete != nil {
 					onDelete(sel)
 
@@ -47,7 +47,7 @@ func New(o Opt, nodes ...*graphnode.GraphNode) *NodeEditor {
 				}
 
 				for _, node := range sel {
-					NodeEditorRemoveNode(n, node)
+					RemoveNode(n, node)
 				}
 			}
 		},

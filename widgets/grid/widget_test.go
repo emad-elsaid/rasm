@@ -17,6 +17,7 @@ func TestGrid_Arrange(t *testing.T) {
 	a, b, c := label.New("a", label.Opt{}), label.New("b", label.Opt{}), label.New("c", label.Opt{})
 	g.Add(a)
 	g.Add(b)
+
 	g.Add(c)
 	g.X, g.Y = 0, 0
 	g.W, g.H = 100, 90

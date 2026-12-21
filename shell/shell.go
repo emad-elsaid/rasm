@@ -31,8 +31,8 @@ const (
 // MaxRecentFiles is the default number of paths retained in memory.
 const MaxRecentFiles = 10
 
-// ShellCallbacks receives tray activation and menu clicks on the owning host.
-type ShellCallbacks struct {
+// Callbacks receives tray activation and menu clicks on the owning host.
+type Callbacks struct {
 	Data any
 	Emit func(data any, tray *Tray, kind int, ref any, a, b float64)
 }
@@ -61,18 +61,18 @@ var shellMu sync.Mutex
 // shared: applications have one desktop identity and recent-file list.
 var shellState = struct {
 	appID       string
-	cb          ShellCallbacks
+	cb          Callbacks
 	recent      []string
 	recentLimit int
 }{recentLimit: MaxRecentFiles}
 
-// ShellFeatures reports available desktop transports, independently of in-memory history.
-func ShellFeatures() int {
+// Features reports available desktop transports, independently of in-memory history.
+func Features() int {
 	return desktopFeatures()
 }
 
-// ShellSetAppID sets the application ID, ignoring empty strings.
-func ShellSetAppID(id string) {
+// SetAppID sets the application ID, ignoring empty strings.
+func SetAppID(id string) {
 	if id == "" {
 		return
 	}
@@ -81,20 +81,20 @@ func ShellSetAppID(id string) {
 	shellMu.Unlock()
 }
 
-// ShellAppID returns the application ID or an empty string if unset.
-func ShellAppID() string {
+// AppID returns the application ID or an empty string if unset.
+func AppID() string {
 	shellMu.Lock()
 	defer shellMu.Unlock()
 
 	return shellState.appID
 }
 
-// ShellSetCallbacks copies the callbacks or clears them if cb is nil.
-func ShellSetCallbacks(cb *ShellCallbacks) {
+// SetCallbacks copies the callbacks or clears them if cb is nil.
+func SetCallbacks(cb *Callbacks) {
 	shellMu.Lock()
 	defer shellMu.Unlock()
 	if cb == nil {
-		shellState.cb = ShellCallbacks{}
+		shellState.cb = Callbacks{}
 
 		return
 	}
@@ -219,13 +219,13 @@ func TraySetMenu(t *Tray, items []rasm.MenuItem) bool {
 	return true
 }
 
-// ShellNotify returns zero when desktop notifications are unavailable.
-func ShellNotify(title, body, icon string) int {
+// Notify returns zero when desktop notifications are unavailable.
+func Notify(title, body, icon string) int {
 	if title == "" && body == "" {
 		return 0
 	}
 
-	return notify(title, body, icon)
+	return notifyDesktop(title, body, icon)
 }
 
 // WindowSetProgress clamps progress to [0, 1] and reports whether the host accepted it.
@@ -251,13 +251,13 @@ func SetRecentLimit(limit int) {
 	shellMu.Unlock()
 }
 
-// ShellAddRecent records the path in memory and returns one on successful desktop registration.
-func ShellAddRecent(path string) int {
+// AddRecent records the path in memory and returns one on successful desktop registration.
+func AddRecent(path string) int {
 	if path == "" {
 		return 0
 	}
 	remember(path)
-	if addRecent(path) {
+	if addRecentFile(path) {
 		return 1
 	}
 

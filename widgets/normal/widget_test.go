@@ -53,6 +53,7 @@ func TestNormalGeom(t *testing.T) {
 		require.InDelta(t, ny, first[1], 1e-6)
 		require.InDelta(t, math.Sqrt(1-nx*nx-ny*ny), first[2], 1e-6)
 		n.Press(&rasm.InputEvent{X: int(cx + first[0]*r), Y: int(cy - first[1]*r)})
+
 		require.InDelta(t, first[0], n.Color[0], 1e-6)
 		require.InDelta(t, first[1], n.Color[1], 1e-6)
 		require.InDelta(t, first[2], n.Color[2], 1e-6)
@@ -82,7 +83,7 @@ func TestNormal_Draw(t *testing.T) {
 	require.Greater(t, center, rim)
 }
 
-func TestNormalBallValue(t *testing.T) {
+func TestBallValue(t *testing.T) {
 	var got [3]float64
 	ball := New("Direction", [3]float64{0, -2, 0}, Opt{
 		Size:     new(5.0),
@@ -90,9 +91,10 @@ func TestNormalBallValue(t *testing.T) {
 	})
 	require.Equal(t, "normal", ball.Type())
 	require.Equal(t, "Direction", ball.Label)
-	require.InDelta(t, 5, NormalBallSize(ball), 1e-6)
+	require.InDelta(t, 5, BallSize(ball), 1e-6)
 	require.InDelta(t, 5, ball.HeightUnits, 1e-6)
-	v := NormalBallValue(ball)
+	v := BallValue(ball)
+
 	require.InDelta(t, 0, v[0], 1e-6)
 	require.InDelta(t, -1, v[1], 1e-6)
 	require.InDelta(t, 0, v[2], 1e-6)
@@ -129,6 +131,7 @@ func lum(r *gpu.Raster, x, y int) int {
 	return int((p>>16)&0xff) + int((p>>8)&0xff) + int(p&0xff)
 }
 
+// shared: frame setup and drawing assertions use the same renderer in serial tests.
 var testRD = rasm.NewRenderer()
 
 func drawRig(w, h int) *gpu.Raster {

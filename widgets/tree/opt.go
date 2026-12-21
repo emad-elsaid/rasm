@@ -11,7 +11,7 @@ type Opt struct {
 	rasm.Opt
 	Rows     int      // visible rows; 0 uses 8
 	Columns  []string // outliner toggle columns: hide, select, render, lock
-	OnChange func(item *TreeItem)
-	OnToggle func(item *TreeItem, column string, value bool)
-	OnRename func(item *TreeItem, name string)
+	OnChange func(item *Node)
+	OnToggle func(item *Node, column string, value bool)
+	OnRename func(item *Node, name string)
 }

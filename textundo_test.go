@@ -61,6 +61,7 @@ func TestTextUndo_Push(t *testing.T) {
 	u.Undo(-1)
 	u.Push("x", 1)
 	require.Equal(t, "", backing[2].text, "the discarded state keeps no string")
+
 	text, _, ok := u.Undo(-1)
 	require.True(t, ok)
 	require.Equal(t, "a", text)

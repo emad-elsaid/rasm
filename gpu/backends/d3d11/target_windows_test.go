@@ -18,6 +18,7 @@ func scene(s gpu.Sink, w, h, id int) {
 	s.ClearRect(3, 3, 1, 1, [4]float32{1, 0, 0, 0.5})
 	c := [4]float32{0, 1, 0, 0.5}
 	s.Triangles([][2]float32{{5, 5}, {21, 5}, {5, 21}}, [][4]float32{c, c, c})
+
 	img := &gpu.Pixmap{W: 2, H: 1, Key: 1, PX: []uint32{0xff00ff00, 0xffff0000}}
 	s.Image(24, 4, 16, 16, img, nil, 1, gpu.ImageNearest)
 	s.Mesh([]gpu.MeshVertex{
@@ -49,6 +50,7 @@ func TestBackend_ReadFrame(t *testing.T) {
 		require.Zero(t, blank[0])
 		require.Equal(t, uint32(0xffffffff), blank[w+1])
 		scene(s, w, h, id)
+
 		got, err := b.ReadFrame()
 		require.NoError(t, err)
 		require.Equal(t, uint32(0xff0000ff), got[0])
@@ -56,6 +58,7 @@ func TestBackend_ReadFrame(t *testing.T) {
 		require.Equal(t, uint32(0xff00ff00), got[6*w+25])
 		require.Equal(t, uint32(0xffff0000), got[6*w+38])
 		require.Equal(t, uint32(0xffffff00), got[6*w+45])
+
 		ref := gpu.NewRaster(w, h)
 		scene(gpu.NewSoftwareBackend(ref).Sink(), w, h, id)
 		compareInk(t, got, ref.Pixels(), w)
@@ -64,6 +67,7 @@ func TestBackend_ReadFrame(t *testing.T) {
 		s.ClearRect(0, 0, w, h, [4]float32{0, 1, 0, 1})
 		require.NoError(t, s.EndFrame())
 		updated, err := b.ReadFrame()
+
 		require.NoError(t, err)
 		require.Equal(t, uint32(0xff00ff00), updated[w+1])
 		require.Equal(t, got[0], updated[0])

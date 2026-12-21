@@ -11,6 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 )
 
+// shared: the raster samples use one fixed palette for matching controls.
 var (
 	themeBg      = [4]float32{0x1d / 255.0, 0x1d / 255.0, 0x1d / 255.0, 1}
 	themePanelIn = [4]float32{0x30 / 255.0, 0x30 / 255.0, 0x32 / 255.0, 1}

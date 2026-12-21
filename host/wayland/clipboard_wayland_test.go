@@ -49,6 +49,7 @@ func TestWindow_ClipImage(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, rights, 1)
 	fds, err := unix.ParseUnixRights(&rights[0])
+
 	require.NoError(t, err)
 	require.Len(t, fds, 1)
 	data := "\x89PNG\r\n\x1a\n\xff\x00"

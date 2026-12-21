@@ -63,6 +63,7 @@ func TestCodeview_Wheel(t *testing.T) {
 	require.Zero(t, w.ScrollX)
 	require.Equal(t, 1, s.Wheel(x, y, -1, rasm.Shift))
 	require.Positive(t, w.ScrollX)
+
 	s.Frame()
 	w.SetSource("\tnew\r\n")
 	s.Frame()

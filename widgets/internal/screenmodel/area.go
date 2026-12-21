@@ -116,6 +116,7 @@ const (
 	sidesLR = (1 << RgnAlignLeft) | (1 << RgnAlignRight)
 )
 
+// shared: all areas resolve region names and IDs through the same definitions.
 var gRegionTypes = [RgnNum]regionTypeDef{
 	RgnHeader: {
 		Name: "header", Alignment: RgnAlignTop, AlignMask: sidesTB, PrefSizeY: headerYUnscaled,

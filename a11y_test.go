@@ -63,6 +63,7 @@ func TestSetA11yHooks(t *testing.T) {
 		require.NotNil(t, got.CtxFree)
 		require.NotNil(t, got.Forget)
 		require.NotNil(t, got.Publish)
+
 		before := calls.Load()
 		ctx := NewContext(newTestStack())
 		ctx.Free()

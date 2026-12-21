@@ -31,6 +31,7 @@ func (a mediaAssets) ready() bool {
 	return a.gradient != "" && a.checker != "" && a.anim != "" && len(a.video) > 0
 }
 
+// shared: asset cleanup tests inject a failure after the PNGs are written.
 var gifWriter = writeGIF
 
 // makeAssets writes the demo media into a private subdirectory of dir. On

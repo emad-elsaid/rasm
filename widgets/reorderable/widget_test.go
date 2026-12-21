@@ -90,6 +90,7 @@ func TestReorderable_Release(t *testing.T) {
 			x, y := first.X/2, last.Y+last.H/2
 			s.Press(x, first.Y+first.H/2, 0)
 			s.Motion(x, y, 0)
+
 			r := s.Frame()
 			s.Advance(time.Second)
 			s.Frame()
@@ -101,6 +102,7 @@ func TestReorderable_Release(t *testing.T) {
 				}
 			}}
 			_, err := s.Ctx.Render(r, 320, 180, false)
+
 			require.NoError(t, err)
 			require.True(t, painted)
 			require.Same(t, &first.Base, w.Kids[0])

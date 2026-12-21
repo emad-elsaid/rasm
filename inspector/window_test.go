@@ -112,6 +112,7 @@ func TestWindow_Show(t *testing.T) {
 		require.NotNil(t, ctx.Trace.Pick)
 		p.Key("", "Escape", 0)
 		require.Nil(t, ctx.Trace.Pick)
+
 		p.Key("", "f", rasm.Ctrl)
 		require.Same(t, &tools.view.search.Base, p.Focus)
 	})
@@ -146,12 +147,14 @@ func TestWindow_Show(t *testing.T) {
 		ctx.KeyRelease("F12", 0)
 		require.NotNil(t, child)
 		first := child
+
 		require.NoError(t, tools.Show())
 		require.Same(t, first, child)
 		require.True(t, child.open)
 		require.NotSame(t, ctx.Root, tools.panel.Root)
 		_, drawErr := tools.panel.Render(child.raster, 1040, 720, true)
 		require.NoError(t, drawErr)
+
 		f := tools.view.picker
 		tools.panel.Press(f.X+5, f.Y+5, 0)
 		tools.panel.Release(f.X+5, f.Y+5, 0)
@@ -161,6 +164,7 @@ func TestWindow_Show(t *testing.T) {
 		ctx.Release(b.X+5, b.Y+5, 0)
 		_, drawErr = ctx.Render(parent.raster, 300, 180, false)
 		require.NoError(t, drawErr)
+
 		child.next()
 		require.Len(t, tools.view.nodes, 3)
 		require.Same(t, &b.Base, tools.view.Selected)
@@ -177,6 +181,7 @@ func TestWindow_Show(t *testing.T) {
 		require.True(t, parent.open)
 		require.NoError(t, tools.Show())
 		require.NotSame(t, first, child)
+
 		old := child
 		parent.open = false
 		ctx.SetHost(&testWindow{open: true, raster: parent.raster})

@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/core"
 )
 
+// shared: SetAnimations controls motion across all contexts.
 var animationsOn atomic.Bool
 
 func init() {

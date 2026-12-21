@@ -61,7 +61,7 @@ func nodeLayout(t *testing.T, ctx *rasm.Context, editor *NodeEditor, panx, pany,
 }
 
 func nodeCenter(editor *NodeEditor, n *graphnode.GraphNode) (int, int) {
-	x, y, w, _ := graphnode.GraphNodeScreenRect(editor, n)
+	x, y, w, _ := graphnode.ScreenRect(editor, n)
 
 	return int(x + w/2), int(y + 45)
 }
@@ -111,7 +111,8 @@ func TestNodeEditor_Node(t *testing.T) {
 		root.Add(editor)
 		require.Equal(t, "nodeeditor", editor.Type())
 		require.Len(t, editor.Kids, 2)
-		got := NodeEditorNodeLinks(editor)
+		got := NodeLinks(editor)
+
 		require.Len(t, got, 1)
 		require.Same(t, a, got[0].From)
 		require.Same(t, b, got[0].To)
@@ -122,7 +123,7 @@ func TestNodeEditor_Node(t *testing.T) {
 			editor,
 			[]NodeLink{{From: (*graphnode.GraphNode)(nil), To: (*graphnode.GraphNode)(nil), ToIndex: 1}},
 		)
-		require.Equal(t, got, NodeEditorNodeLinks(editor))
+		require.Equal(t, got, NodeLinks(editor))
 
 		require.False(t, linked)
 		editor.ReplaceLinks(links)
@@ -130,18 +131,19 @@ func TestNodeEditor_Node(t *testing.T) {
 
 		a.SetSelected(true)
 		ctx.Deliver(editor.BaseWidget(), rasm.NewEvent(editor.BaseWidget(), rasm.EvChange, nil, NodeEventDelete, 0))
-		require.Equal(t, []*graphnode.GraphNode{b}, NodeEditorNodes(editor))
-		require.Empty(t, NodeEditorNodeLinks(editor), "a deleted node takes its links with it")
+		require.Equal(t, []*graphnode.GraphNode{b}, Nodes(editor))
+		require.Empty(t, NodeLinks(editor), "a deleted node takes its links with it")
 
 		SetNodeEditorLinks(editor, nil)
-		require.Empty(t, NodeEditorNodeLinks(editor))
-		require.Len(t, NodeEditorNodes(editor), 1)
-		NodeEditorAddNode(editor, a)
-		require.Len(t, NodeEditorNodes(editor), 2)
-		NodeEditorRemoveNode(editor, b)
-		require.Equal(t, []*graphnode.GraphNode{a}, NodeEditorNodes(editor))
-		NodeEditorRemoveNode(editor, nil)
+		require.Empty(t, NodeLinks(editor))
+		require.Len(t, Nodes(editor), 1)
+		AddNode(editor, a)
+		require.Len(t, Nodes(editor), 2)
+		RemoveNode(editor, b)
+		require.Equal(t, []*graphnode.GraphNode{a}, Nodes(editor))
+		RemoveNode(editor, nil)
 		require.Equal(t, 1.0, editor.Zoom())
+
 		editor.SetZoom(2)
 		require.InDelta(t, 2, editor.Zoom(), 1e-6)
 		editor.ViewAll()
@@ -164,6 +166,7 @@ func TestNodeEditor_Node(t *testing.T) {
 		require.Equal(t, 1, mid.SocketCount(false))
 		require.Equal(t, 2, mid.SocketCount(true))
 		so, ok := mid.Socket(true, 0)
+
 		require.True(t, ok)
 		require.Equal(t, "A", so.Name)
 		require.Equal(t, "float", so.Type)
@@ -173,6 +176,7 @@ func TestNodeEditor_Node(t *testing.T) {
 		require.True(t, ok)
 		require.Equal(t, "B", so.Name)
 		require.Equal(t, "int", so.Type)
+
 		_, ok = mid.Socket(true, 2)
 		require.False(t, ok)
 
@@ -203,6 +207,7 @@ func TestNodeEditor_DrawTree(t *testing.T) {
 		_, drawErr := ctx.Render(gpu.NewRaster(700, 500), 700, 500, true)
 		require.NoError(t, drawErr)
 		ctx.ContextMenu(check.X+5, check.Y+5, 0)
+
 		require.Nil(t, ctx.Grab)
 		ctx.ContextMenu(check.X+5, check.Y+5, rasm.Ctrl)
 		require.Same(t, &editor.Base, ctx.Grab)
@@ -213,6 +218,7 @@ func TestNodeEditor_DrawTree(t *testing.T) {
 		a := nodeAdd(t, editor, "A", 20, 20, []string{"o|Out|float"})
 		b := nodeAdd(t, editor, "B", 300, 20, []string{"i|In|float"})
 		sel := nodeAdd(t, editor, "Selected", 20, 220, []string{"o|Out|float"})
+
 		act := nodeAdd(t, editor, "Active", 300, 220, []string{"o|Out|float"})
 		nodeLayout(t, ctx, editor, 40, 30, 1)
 		linksSet(editor, []indexedLink{{0, 0, 1, 0}})
@@ -226,13 +232,13 @@ func TestNodeEditor_DrawTree(t *testing.T) {
 
 		theme := ctx.ThemeSnapshot()
 		// node body: a blank spot below A's socket row.
-		ax, ay, aw, ah := graphnode.GraphNodeScreenRect(editor, a)
+		ax, ay, aw, ah := graphnode.ScreenRect(editor, a)
 		body := nodePx(r, int(ax+aw/2), int(ay+ah-5))
 		require.True(t, nodeNear(body, theme.NodeBody, 1), "body %06x", body)
 		require.NotEqual(t, nodeRGBA(theme.NodeBack), body)
 
 		// selected border: orange on the straight left edge.
-		sx0, sy0, _, sh := graphnode.GraphNodeScreenRect(editor, sel)
+		sx0, sy0, _, sh := graphnode.ScreenRect(editor, sel)
 
 		foundSel := false
 		for y := int(sy0) + 10; y < int(sy0+sh)-10 && !foundSel; y++ {
@@ -246,7 +252,7 @@ func TestNodeEditor_DrawTree(t *testing.T) {
 		require.True(t, foundSel, "selected outline is not the select color")
 
 		// active + selected: the active (white) outline.
-		kx, ky, _, kh := graphnode.GraphNodeScreenRect(editor, act)
+		kx, ky, _, kh := graphnode.ScreenRect(editor, act)
 
 		foundAct := false
 		for y := int(ky) + 10; y < int(ky+kh)-10 && !foundAct; y++ {
@@ -288,6 +294,7 @@ func TestNodeEditor_Gesture(t *testing.T) {
 		body.Add(button)
 		body.Add(check)
 		body.Add(choice)
+
 		require.True(t, n.Add(body))
 		nodeLayout(t, ctx, editor, 40, 30, 1)
 		r := gpu.NewRaster(700, 500)
@@ -297,8 +304,8 @@ func TestNodeEditor_Gesture(t *testing.T) {
 		}
 		render()
 
-		_, out, _ := graphnode.GraphNodeSocketPos(editor, n, false, 0)
-		_, in, _ := graphnode.GraphNodeSocketPos(editor, n, true, 0)
+		_, out, _ := graphnode.SocketPos(editor, n, false, 0)
+		_, in, _ := graphnode.SocketPos(editor, n, true, 0)
 		require.Greater(t, float32(body.Y), out)
 		require.Less(t, float32(body.Y+body.H), in)
 		clickWidget(t, ctx, button)
@@ -306,7 +313,8 @@ func TestNodeEditor_Gesture(t *testing.T) {
 		require.Equal(t, 1.0, check.Value)
 		clickWidget(t, ctx, choice)
 		require.Equal(t, 1, ctx.PopupCount())
-		mr := menu.MenuRowRect(ctx.Popup(0), 1)
+
+		mr := menu.RowRect(ctx.Popup(0), 1)
 		x, y := (mr.Xmin+mr.Xmax)/2, (mr.Ymin+mr.Ymax)/2
 		ctx.Press(x, y, 0)
 		ctx.Release(x, y, 0)
@@ -378,9 +386,9 @@ func checkValueDrags(t *testing.T, ctx *rasm.Context, editor *NodeEditor, n *gra
 func checkLinkPixels(t *testing.T, r *gpu.Raster, editor *NodeEditor, a, b *graphnode.GraphNode) {
 	t.Helper()
 	// the link's inner color (float gray) at its midpoint.
-	lx0, ly0, ok := graphnode.GraphNodeSocketPos(editor, a, false, 0)
+	lx0, ly0, ok := graphnode.SocketPos(editor, a, false, 0)
 	require.True(t, ok)
-	lx1, ly1, ok := graphnode.GraphNodeSocketPos(editor, b, true, 0)
+	lx1, ly1, ok := graphnode.SocketPos(editor, b, true, 0)
 	require.True(t, ok)
 	mx, my := int((lx0+lx1)/2), int((ly0+ly1)/2)
 

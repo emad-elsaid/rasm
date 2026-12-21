@@ -45,7 +45,7 @@ const (
 )
 
 // ErrBadFont is returned when AddFont cannot parse the bytes.
-var ErrBadFont = errors.New("bad font")
+var ErrBadFont = errors.New("bad font") // shared: callers can match parse failures across font registrations.
 
 // registeredFont is one font added with AddFont (or the default).
 type registeredFont struct {
@@ -63,10 +63,10 @@ type fontSource struct {
 	index  int // face in a collection
 }
 
-// cacheMu guards the font and run caches: contexts may measure and draw
-// on their own goroutines.
+// shared: contexts may measure and draw from the same font and run caches concurrently.
 var cacheMu sync.RWMutex
 
+// shared: registering a font changes family resolution and invalidates text across contexts.
 var (
 	gRegistered []*registeredFont
 	gInter      *registeredFont
@@ -481,6 +481,7 @@ type parsedFont struct {
 	path  string
 }
 
+// shared: contexts reuse font bytes, parsed tables and sized faces under common memory limits.
 var (
 	gFaces       = newTextCache[faceKey, *fontFace](2 << 20)
 	gParsedFonts = newTextCache[fontKey, *parsedFont](128 << 20)

@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestIDSelectorValue(t *testing.T) {
+func TestValue(t *testing.T) {
 	var changed string
 	var created string
 	unlinked := 0
@@ -39,38 +39,38 @@ func TestIDSelectorValue(t *testing.T) {
 	browse.SetValue(1)
 	require.Equal(t, "Glass", changed)
 	require.Equal(t, "Glass", name.Text)
-	require.Equal(t, "Glass", IDSelectorValue(sel))
+	require.Equal(t, "Glass", Value(sel))
 
 	// renaming the selected item renames it in place
 	name.SetValueString("Plastic")
 	require.Equal(t, "Plastic", changed)
-	require.Equal(t, []string{"Metal", "Plastic"}, IDSelectorItems(sel))
+	require.Equal(t, []string{"Metal", "Plastic"}, Items(sel))
 	require.Equal(t, 1, int(browse.Value))
 	require.Equal(t, []*icons.Icon{icons.Material, icons.Material}, browse.ItemIcons)
 
 	// a duplicate gets the next free .NNN name and reports OnNew
 	rasm.Click(dup)
-	require.Equal(t, []string{"Metal", "Plastic", "Plastic.001"}, IDSelectorItems(sel))
-	require.Equal(t, "Plastic.001", IDSelectorValue(sel))
+	require.Equal(t, []string{"Metal", "Plastic", "Plastic.001"}, Items(sel))
+	require.Equal(t, "Plastic.001", Value(sel))
 	require.Equal(t, "Plastic.001", created)
 	require.Equal(t, "Plastic.001", changed)
 	rasm.Click(dup)
-	require.Equal(t, "Plastic.001.001", IDSelectorValue(sel))
+	require.Equal(t, "Plastic.001.001", Value(sel))
 
 	// unlink clears the name but keeps the items
 	rasm.Click(unlink)
-	require.Empty(t, IDSelectorValue(sel))
+	require.Empty(t, Value(sel))
 	require.Equal(t, 1, unlinked)
-	require.Len(t, IDSelectorItems(sel), 4)
+	require.Len(t, Items(sel), 4)
 
 	// An empty selection uses "Data" as the base name.
 	rasm.Click(dup)
-	require.Equal(t, "Data.001", IDSelectorValue(sel))
-	require.Contains(t, IDSelectorItems(sel), "Data.001")
+	require.Equal(t, "Data.001", Value(sel))
+	require.Contains(t, Items(sel), "Data.001")
 	require.Equal(t, "Data.001", created)
 	SetIDSelectorValueSilent(sel, "")
 	rasm.Click(dup)
-	require.Equal(t, "Data.002", IDSelectorValue(sel))
+	require.Equal(t, "Data.002", Value(sel))
 	require.Equal(t, "Data.002", created)
 }
 
@@ -87,23 +87,25 @@ func checkSelectorControls(t *testing.T, sel *IDSelector) {
 	require.Equal(t, "dropdown", browse.Type())
 	require.True(t, browse.IconOnly)
 	require.Zero(t, browse.Weight)
-	require.Equal(t, []string{"Metal", "Glass"}, IDSelectorItems(sel))
+
+	require.Equal(t, []string{"Metal", "Glass"}, Items(sel))
 	require.Equal(t, []*icons.Icon{icons.Material, icons.Material}, browse.ItemIcons, "one icon per item")
 	require.Equal(t, "text", name.Type())
 	require.InDelta(t, 6, name.Weight, 1e-6)
-	require.Equal(t, "Metal", IDSelectorValue(sel))
+	require.Equal(t, "Metal", Value(sel))
 	empty := New([]string{"Metal", "Glass"}, "", Opt{})
-	require.Equal(t, "", IDSelectorValue(empty), "\"\" is upstream's empty selection")
+
+	require.Equal(t, "", Value(empty), "\"\" is upstream's empty selection")
 	require.Equal(t, "toggle", fake.Type())
 	require.True(t, fake.Emboss)
 	require.Equal(t, icons.FakeUserOff, fake.Icon)
 	require.Equal(t, icons.FakeUserOn, fake.IconOn)
-	require.True(t, IDSelectorFakeUser(sel))
+	require.True(t, FakeUser(sel))
 	require.Zero(t, dup.Weight)
 	require.Zero(t, unlink.Weight)
 }
 
-func TestIDSelectorItems(t *testing.T) {
+func TestItems(t *testing.T) {
 	var changed string
 	sel := New([]string{"Metal", "Plastic"}, "Plastic", Opt{
 		Icon: icons.Material, FakeUser: true, OnChange: func(name string) { changed = name },
@@ -122,9 +124,9 @@ func TestIDSelectorItems(t *testing.T) {
 
 	// external item replacement keeps an icon per item
 	SetIDSelectorItems(sel, []string{"Wood", "Stone", "Air"})
-	require.Equal(t, []string{"Wood", "Stone", "Air"}, IDSelectorItems(sel))
+	require.Equal(t, []string{"Wood", "Stone", "Air"}, Items(sel))
 	require.Equal(t, []*icons.Icon{icons.Material, icons.Material, icons.Material}, browse.ItemIcons)
 
 	SetIDSelectorFakeUser(sel, false)
-	require.False(t, IDSelectorFakeUser(sel))
+	require.False(t, FakeUser(sel))
 }

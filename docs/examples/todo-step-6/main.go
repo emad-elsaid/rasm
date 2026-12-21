@@ -57,7 +57,7 @@ func buildApp() *app.App {
 		tasks.Add(item.card())
 	}
 
-	return app.NewAppWith("To-do", [2]int{520, 430}, app.AppOpts{},
+	return app.NewAppWith("To-do", [2]int{520, 430}, app.Opts{},
 		label.New("My tasks", label.Opt{}),
 		row.New(
 			row.Opt{}, titleInput,

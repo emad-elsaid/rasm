@@ -11,7 +11,7 @@ import (
 
 func main() {
 	// #region todo-step-1
-	app := app.NewAppWith("To-do", [2]int{420, 220}, app.AppOpts{},
+	app := app.NewAppWith("To-do", [2]int{420, 220}, app.Opts{},
 		label.New("My tasks", label.Opt{}),
 	)
 	// #endregion todo-step-1

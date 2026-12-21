@@ -76,6 +76,7 @@ func TestVirtualList_Arrange(t *testing.T) {
 		s.Frame()
 		require.Len(t, v.Kids, 4)
 		require.Equal(t, 25, v.Kids[0].H)
+
 		v.ScrollToItem(0)
 		s.Frame()
 		require.Len(t, v.Kids, 4)
@@ -104,6 +105,7 @@ func TestVirtualList_Arrange(t *testing.T) {
 			require.Equal(t, 1, s.ScrollPx(v.X+5, v.Y+21, 0, -20, 0))
 			s.Frame()
 			require.Same(t, second, v.Kids[0])
+
 			v.ScrollToItem(900_000)
 			s.Frame()
 			require.Nil(t, second.Parent)
@@ -112,6 +114,7 @@ func TestVirtualList_Arrange(t *testing.T) {
 			v.ScrollToItem(0)
 			s.Frame()
 			require.Equal(t, 9, measured)
+
 			s.Resize(90, 100)
 			s.Frame()
 			require.Len(t, v.Kids, 2)
@@ -134,6 +137,7 @@ func TestVirtualList_Prepend(t *testing.T) {
 	s.Frame()
 	require.Equal(t, 19, v.Child(0).(*testRow).index)
 	require.Equal(t, v.Y-13, v.Kids[0].Y)
+
 	s.ScrollPx(v.X+5, v.Y+5, 0, 23, 0)
 	s.Frame()
 	require.Equal(t, 18, v.Child(0).(*testRow).index)
@@ -174,6 +178,7 @@ func TestVirtualList_Refresh(t *testing.T) {
 	s.Frame()
 	require.Len(t, v.Kids, 1)
 	require.Equal(t, v.Y-50, v.Kids[0].Y)
+
 	s.ScrollPx(v.X+5, v.Y+5, 0, 32, 0)
 	s.Frame()
 	last = 190
@@ -183,6 +188,7 @@ func TestVirtualList_Refresh(t *testing.T) {
 	require.Equal(t, v.Y-18, v.Kids[0].Y)
 	v.ScrollToEnd()
 	s.Frame()
+
 	require.Equal(t, 20, v.Child(1).(*testRow).index)
 	v.SetCount(22)
 	s.Frame()

@@ -20,18 +20,18 @@ func main() {
 	app := app.NewAppWith(
 		"MenuShow",
 		[2]int{520, 260},
-		app.AppOpts{Padding: new(16)},
+		app.Opts{Padding: new(16)},
 		label.New("Menu is open", label.Opt{}),
 	)
-	menu.MenuShow(
+	menu.Show(
 		app.Ctx,
 		nil,
-		[]menu.MenuItem{
+		[]menu.Item{
 			{Text: "First"},
-			menu.MenuSeparator(),
+			menu.Separator(),
 			{Text: "Second"},
 		},
-		menu.MenuOpts{
+		menu.Opts{
 			Title: "Actions",
 			At:    &[2]int{20, 48},
 			OnPick: func(text string) {
@@ -49,20 +49,20 @@ func alternate() {
 	app := app.NewAppWith(
 		"Anchored menu",
 		[2]int{520, 260},
-		app.AppOpts{Padding: new(16)},
+		app.Opts{Padding: new(16)},
 		owner,
 	)
-	menu.MenuShow(
+	menu.Show(
 		app.Ctx,
 		owner,
-		[]menu.MenuItem{{
+		[]menu.Item{{
 			Text: "Share",
-			Sub: []menu.MenuItem{
+			Sub: []menu.Item{
 				{Text: "Copy link"},
 				{Text: "Send by email"},
 			},
 		}},
-		menu.MenuOpts{
+		menu.Opts{
 			Title: "Document",
 			OnPick: func(text string) {
 				println("Selected:", text)

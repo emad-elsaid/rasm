@@ -19,6 +19,7 @@ func TestNew(t *testing.T) {
 	sp.SetSplit(0.8)
 	require.InDelta(t, 0.8, left.Weight, 1e-6)
 	require.InDelta(t, 0.2, right.Weight, 1e-6)
+
 	left2, right2 := label.New("l", label.Opt{}), label.New("r", label.Opt{})
 	New(left2, right2, Opt{})
 	require.InDelta(t, 0.4, left2.Weight, 1e-6)

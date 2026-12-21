@@ -253,19 +253,19 @@ func canvasSection() rasm.Widget {
 	canvas.SetHeight(10)
 	blue := [4]float32{0.28, 0.45, 0.70, 1}
 	text := [4]float32{0.94, 0.94, 0.97, 1}
-	canvas.AddItem(&canvasw.CanvasItem{
+	canvas.AddItem(&canvasw.Item{
 		ID: 1, Type: canvasw.ItemRoundrect, Coords: []float32{16, 8, 520, 82},
 		Radius: 10, Fill: blue, Outline: [4]float32{1, 1, 1, 0.25}, Width: 1,
 	})
-	canvas.AddItem(&canvasw.CanvasItem{
+	canvas.AddItem(&canvasw.Item{
 		ID: 2, Type: canvasw.ItemText, Coords: []float32{34, 30},
 		Text: "display-list canvas", Size: 18, Fill: text, Anchor: rasm.AnchorN | rasm.AnchorW,
 	})
-	canvas.AddItem(&canvasw.CanvasItem{
+	canvas.AddItem(&canvasw.Item{
 		ID: 3, Type: canvasw.ItemOval, Coords: []float32{34, 52, 100, 80},
 		Fill: [4]float32{0.10, 0.60, 0.40, 1}, Outline: [4]float32{0.85, 0.95, 0.90, 1}, Width: 2,
 	})
-	canvas.AddItem(&canvasw.CanvasItem{
+	canvas.AddItem(&canvasw.Item{
 		ID: 4, Type: canvasw.ItemPolygon, Coords: []float32{560, 20, 620, 20, 590, 78},
 		Fill: [4]float32{0.85, 0.75, 0.15, 1}, Outline: [4]float32{1, 1, 1, 0.5}, Width: 1,
 	})

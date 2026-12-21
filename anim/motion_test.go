@@ -147,6 +147,7 @@ func TestTween(t *testing.T) {
 		require.NotNil(t, m)
 		Tick(0)
 		Tick(500 * time.Millisecond)
+
 		require.InDelta(t, 0.5, o.V[0], 1e-6)
 		require.InDelta(t, 0, o.V[1], 1e-6)
 		require.InDelta(t, 0.5, o.V[2], 1e-6)
@@ -255,6 +256,7 @@ func TestMotion_TotalDuration(t *testing.T) {
 		v.On = func(*Motion, int) { t.Error("endless motion completed") }
 		m := Tween(&testTarget{}, []Track{scalarTrack(PropX, 10)}, &v)
 		Tick(0)
+
 		require.True(t, Tick(time.Second))
 		require.True(t, m.Active())
 	})
@@ -367,6 +369,7 @@ func TestTimeline(t *testing.T) {
 		v.On = func(*Motion, int) { completed = true }
 		tl.Add(Tween(&testTarget{}, []Track{scalarTrack(PropX, 1)}, &v), "")
 		tl.Seek(tl.Duration())
+
 		require.True(t, completed)
 		require.Equal(t, tl.Duration(), tl.Label("end", ">"))
 	})

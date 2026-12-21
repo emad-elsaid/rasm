@@ -72,21 +72,18 @@ type fbUserDir struct {
 	icon         *icons.Icon
 }
 
-var gUserDirs = []fbUserDir{
-	{"XDG_DESKTOP_DIR", "Desktop", icons.Desktop},
-	{"XDG_DOCUMENTS_DIR", "Documents", icons.Documents},
-	{"XDG_DOWNLOAD_DIR", "Downloads", icons.Import},
-	{"XDG_VIDEOS_DIR", "Videos", icons.FileMovie},
-	{"XDG_PICTURES_DIR", "Pictures", icons.FileImage},
-	{"XDG_MUSIC_DIR", "Music", icons.FileSound},
-}
-
 func fbUserDirsForOS() []fbUserDir {
-	if runtime.GOOS != "darwin" {
-		return gUserDirs
+	dirs := []fbUserDir{
+		{"XDG_DESKTOP_DIR", "Desktop", icons.Desktop},
+		{"XDG_DOCUMENTS_DIR", "Documents", icons.Documents},
+		{"XDG_DOWNLOAD_DIR", "Downloads", icons.Import},
+		{"XDG_VIDEOS_DIR", "Videos", icons.FileMovie},
+		{"XDG_PICTURES_DIR", "Pictures", icons.FileImage},
+		{"XDG_MUSIC_DIR", "Music", icons.FileSound},
 	}
-	dirs := slices.Clone(gUserDirs)
-	dirs[3] = fbUserDir{"", "Movies", icons.FileMovie}
+	if runtime.GOOS == "darwin" {
+		dirs[3] = fbUserDir{"", "Movies", icons.FileMovie}
+	}
 
 	return dirs
 }
@@ -265,8 +262,7 @@ func PlaceAdd(f *Browser, cat FBCategory, path, label string, icon *icons.Icon, 
 	fbPlaceInsert(f, cat, at, p, label, icon)
 }
 
-// -- bookmarks.txt -----------------------------------------------------
-
+// shared: saved and newly added places use the same section labels and icons.
 var (
 	fbSections     = [FBCatNum]string{"", "", "[Bookmarks]", "[Recent]"}
 	fbSectionIcons = [FBCatNum]*icons.Icon{nil, nil, icons.Bookmarks, icons.FileFolder}

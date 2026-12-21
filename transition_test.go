@@ -48,6 +48,7 @@ func TestRenderer_Tween(t *testing.T) {
 		rd := rasm.RendererOf(p)
 		rd.ClipReset(100, 40)
 		rd.ClipPush(60, 0, 40, 40)
+
 		rasm.DrawTree(p, rd)
 		rd.ClipPop()
 		s.Advance(50 * time.Millisecond)
@@ -72,6 +73,7 @@ func TestRenderer_Tween(t *testing.T) {
 		s.Frame()
 		s.Advance(50 * time.Millisecond)
 		s.Frame()
+
 		middle := p.color
 		s.Advance(50 * time.Millisecond)
 		s.Frame()
@@ -115,6 +117,7 @@ func TestRenderer_Tween(t *testing.T) {
 		p.Invalidate()
 		render()
 		require.Equal(t, float32(80), p.shown)
+
 		now := time.Hour
 		s.Ctx.SetAnimationClock(func() time.Duration { return now })
 		now += 50 * time.Millisecond
@@ -122,6 +125,7 @@ func TestRenderer_Tween(t *testing.T) {
 		require.Equal(t, float32(50), p.shown)
 		now += 50 * time.Millisecond
 		render()
+
 		require.Equal(t, p.target, p.shown)
 		require.Equal(t, layouts, p.layouts)
 		require.False(t, s.Ctx.Animating())

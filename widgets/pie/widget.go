@@ -14,7 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
-// Direction order: W, E, S, N, NW, NE, SW, SE; angles in degrees, y up.
+// shared: layout and hit testing use W, E, S, N, NW, NE, SW, SE order (degrees, y up).
 var (
 	gPieRdir  = [8]int{6, 2, 4, 0, 7, 1, 5, 3}
 	gPieAngle = [8]float32{90, 45, 0, 315, 270, 225, 180, 135}
@@ -84,7 +84,7 @@ func New(ctx *rasm.Context, items []rasm.MenuItem, opt Opt) *Pie {
 }
 
 // OpenPie opens a pie at the given coordinates or at the pointer for rasm.PlaceNone.
-func OpenPie(ctx *rasm.Context, items []rasm.MenuItem, title string, atX, atY int) *Pie {
+func OpenPie(ctx *rasm.Context, items []rasm.MenuItem, title string, atX, atY int) {
 	opt := Opt{Title: title}
 	if atX > rasm.PlaceNone && atY > rasm.PlaceNone {
 		opt.At = &[2]int{atX, atY}
@@ -92,17 +92,15 @@ func OpenPie(ctx *rasm.Context, items []rasm.MenuItem, title string, atX, atY in
 	w := New(ctx, items, opt)
 	ctx.OpenPopup(w, ctx.Root, nil)
 	ctx.AnimBegin(w)
-
-	return w
 }
 
-// PieMenuShow opens a radial menu at (atX, atY) or at the pointer for rasm.PlaceNone.
-func PieMenuShow(ctx *rasm.Context, items []menu.MenuItem, title string, atX, atY int) *Pie {
+// Show opens a radial menu at (atX, atY) or at the pointer for rasm.PlaceNone.
+func Show(ctx *rasm.Context, items []menu.Item, title string, atX, atY int) {
 	if ctx == nil {
-		return nil
+		return
 	}
 
-	return OpenPie(ctx, menu.Spec(items), title, atX, atY)
+	OpenPie(ctx, menu.Spec(items), title, atX, atY)
 }
 
 // RowCount returns the number of visible wedges, including More.

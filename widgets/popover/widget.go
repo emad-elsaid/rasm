@@ -39,8 +39,8 @@ func New(text string, opt Opt, children ...rasm.Widget) *Popover {
 	return n
 }
 
-// PopoverBody is the node that holds a popover's children.
-func PopoverBody(popover *Popover) *column.Column {
+// Body is the node that holds a popover's children.
+func Body(popover *Popover) *column.Column {
 	if popover == nil || len(popover.Kids) == 0 {
 		return nil
 	}

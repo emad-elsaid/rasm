@@ -18,7 +18,7 @@ const (
 )
 
 // ErrSoundUnsupported indicates that this build lacks audio output.
-var ErrSoundUnsupported = errors.New("rasm: no audio output in this build")
+var ErrSoundUnsupported = errors.New("rasm: no audio output in this build") // shared: audio capability sentinel.
 
 // Sound represents one audio track on the default output.
 type Sound struct {

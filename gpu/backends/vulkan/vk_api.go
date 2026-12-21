@@ -234,10 +234,44 @@ func (a *api) bindDevice(dev uint64) error {
 
 		return a.getDeviceProc(dev, cs)
 	}
-	for _, f := range []struct {
-		name string
-		dst  any
-	}{
+
+	for _, group := range [][]deviceEntry{a.resourceEntries(), a.commandEntries()} {
+		for _, f := range group {
+			p := resolve(f.name)
+			if p == 0 {
+				return fmt.Errorf("%w: missing %s", ErrNoVulkan, f.name)
+			}
+			purego.RegisterFunc(f.dst, p)
+		}
+	}
+
+	for _, f := range []deviceEntry{
+		{"vkCreateSwapchainKHR", &a.createSwapchain},
+		{"vkDestroySwapchainKHR", &a.destroySwapchain},
+		{"vkGetSwapchainImagesKHR", &a.getSwapchainImages},
+		{"vkAcquireNextImageKHR", &a.acquireNextImage},
+		{"vkQueuePresentKHR", &a.queuePresent},
+
+		{"vkGetMemoryFdKHR", &a.getMemoryFd},
+		{"vkGetImageDrmFormatModifierPropertiesEXT", &a.getImageModifierProps},
+		{"vkGetImageSubresourceLayout", &a.getImageSubresourceLayout},
+	} {
+		if p := resolve(f.name); p != 0 {
+			purego.RegisterFunc(f.dst, p)
+		}
+	}
+	a.deviceReady = true
+
+	return nil
+}
+
+type deviceEntry struct {
+	name string
+	dst  any
+}
+
+func (a *api) resourceEntries() []deviceEntry {
+	return []deviceEntry{
 		{"vkDestroyDevice", &a.destroyDevice},
 		{"vkDeviceWaitIdle", &a.deviceWaitIdle},
 		{"vkGetDeviceQueue", &a.getDeviceQueue},
@@ -267,7 +301,11 @@ func (a *api) bindDevice(dev uint64) error {
 		{"vkFreeMemory", &a.freeMemory},
 		{"vkMapMemory", &a.mapMemory},
 		{"vkUnmapMemory", &a.unmapMemory},
+	}
+}
 
+func (a *api) commandEntries() []deviceEntry {
+	return []deviceEntry{
 		{"vkCreateCommandPool", &a.createCommandPool},
 		{"vkDestroyCommandPool", &a.destroyCommandPool},
 		{"vkAllocateCommandBuffers", &a.allocateCommandBufs},
@@ -310,43 +348,5 @@ func (a *api) bindDevice(dev uint64) error {
 		{"vkAllocateDescriptorSets", &a.allocateDescSets},
 		{"vkUpdateDescriptorSets", &a.updateDescSets},
 		{"vkFreeDescriptorSets", &a.freeDescSets},
-	} {
-		p := resolve(f.name)
-		if p == 0 {
-			return fmt.Errorf("%w: missing %s", ErrNoVulkan, f.name)
-		}
-		purego.RegisterFunc(f.dst, p)
 	}
-
-	// swapchain entries exist only when VK_KHR_swapchain is enabled.
-	for _, f := range []struct {
-		name string
-		dst  any
-	}{
-		{"vkCreateSwapchainKHR", &a.createSwapchain},
-		{"vkDestroySwapchainKHR", &a.destroySwapchain},
-		{"vkGetSwapchainImagesKHR", &a.getSwapchainImages},
-		{"vkAcquireNextImageKHR", &a.acquireNextImage},
-		{"vkQueuePresentKHR", &a.queuePresent},
-	} {
-		if p := resolve(f.name); p != 0 {
-			purego.RegisterFunc(f.dst, p)
-		}
-	}
-
-	for _, f := range []struct {
-		name string
-		dst  any
-	}{
-		{"vkGetMemoryFdKHR", &a.getMemoryFd},
-		{"vkGetImageDrmFormatModifierPropertiesEXT", &a.getImageModifierProps},
-		{"vkGetImageSubresourceLayout", &a.getImageSubresourceLayout},
-	} {
-		if p := resolve(f.name); p != 0 {
-			purego.RegisterFunc(f.dst, p)
-		}
-	}
-	a.deviceReady = true
-
-	return nil
 }

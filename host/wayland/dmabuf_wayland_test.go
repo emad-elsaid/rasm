@@ -22,6 +22,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+// shared: Wayland fixtures encode the same little-endian wire format.
 var dmaLE = binary.LittleEndian
 
 func dmaWords(b []byte) []uint32 {
@@ -557,6 +558,7 @@ func TestHostState_DmaEnsure(t *testing.T) {
 		h.post(func() { order = append(order, 1) })
 		h.post(func() { order = append(order, 2) })
 		start := time.Now()
+
 		require.Nil(t, h.dmaEnsure(win, 8, 8))
 		require.GreaterOrEqual(t, time.Since(start), 3*time.Second)
 		require.Empty(t, order)
@@ -566,6 +568,7 @@ func TestHostState_DmaEnsure(t *testing.T) {
 		h.dmaCreated(win, src, probe, 0, &wl.Buffer{}, true)
 		require.True(t, win.GPUZeroCopy())
 		require.True(t, win.renderPending)
+
 		h.post(func() { order = append(order, 3) })
 		h.processQueue()
 		require.Equal(t, []int{1, 2, 3}, order)

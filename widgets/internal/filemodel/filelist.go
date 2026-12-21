@@ -13,58 +13,39 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 )
 
-var (
-	gExtScript = []string{".py"}
-	gExtText   = []string{
-		".txt", ".glsl", ".osl", ".data", ".pov", ".ini", ".mcr", ".inc", ".fountain", ".toml",
-		".md", ".json", ".c", ".h", ".cc", ".hh", ".cpp", ".rs", ".js", ".ts",
-		".css", ".html", ".xml", ".yaml", ".yml", ".csv", ".log", ".cfg",
-	}
-)
-
-var (
-	gExtFont    = []string{".ttf", ".pfb", ".otf", ".woff", ".woff2"}
-	gExtBtx     = []string{".btx"}
-	gExtVolume  = []string{".vdb"}
-	gExtArchive = []string{".zip", ".tar", ".gz", ".xz", ".bz2", ".7z", ".zst"}
-	gExt3D      = []string{
-		".abc", ".usd", ".usda", ".usdc", ".usdz", ".obj", ".mtl",
-		".3ds", ".fbx", ".glb", ".gltf", ".svg", ".pdf", ".ply", ".stl",
-	}
-)
-
-var gExtImage = []string{
-	".png", ".tga", ".bmp", ".jpg", ".jpeg", ".sgi", ".rgb", ".rgba", ".tif", ".tiff", ".tx",
-	".jp2", ".j2c", ".hdr", ".dds", ".dpx", ".cin", ".exr", ".psd", ".pdd", ".psb", ".webp",
-	".avif", ".gif",
-}
-
-var gExtMovie = []string{
-	".avi", ".flc", ".mov", ".movie", ".mp4", ".m4v", ".m2v", ".m2t", ".m2ts", ".mts",
-	".ts", ".mv", ".avs", ".wmv", ".ogv", ".ogg", ".r3d", ".dv", ".mpeg", ".mpg",
-	".mpg2", ".vob", ".mkv", ".flv", ".divx", ".xvid", ".mxf", ".webm",
-}
-
-var gExtAudio = []string{
-	".wav", ".mp2", ".mp3", ".ac3", ".aac", ".flac", ".wma",
-	".eac3", ".aif", ".aiff", ".m4a", ".mka", ".opus",
-}
-
-// The first matching file extension wins.
+// shared: all file lists use the same icon precedence for overlapping extensions.
 var gFileTypes = []struct {
 	exts []string
 	icon *icons.Icon
 }{
-	{gExtScript, icons.FileScript},
-	{gExtText, icons.FileText},
-	{gExtFont, icons.FileFont},
-	{gExtBtx, icons.FileBlank},
-	{gExtVolume, icons.FileVolume},
-	{gExtArchive, icons.FileArchive},
-	{gExt3D, icons.File3d},
-	{gExtImage, icons.FileImage},
-	{gExtMovie, icons.FileMovie},
-	{gExtAudio, icons.FileSound},
+	{[]string{".py"}, icons.FileScript},
+	{[]string{
+		".txt", ".glsl", ".osl", ".data", ".pov", ".ini", ".mcr", ".inc", ".fountain", ".toml",
+		".md", ".json", ".c", ".h", ".cc", ".hh", ".cpp", ".rs", ".js", ".ts",
+		".css", ".html", ".xml", ".yaml", ".yml", ".csv", ".log", ".cfg",
+	}, icons.FileText},
+	{[]string{".ttf", ".pfb", ".otf", ".woff", ".woff2"}, icons.FileFont},
+	{[]string{".btx"}, icons.FileBlank},
+	{[]string{".vdb"}, icons.FileVolume},
+	{[]string{".zip", ".tar", ".gz", ".xz", ".bz2", ".7z", ".zst"}, icons.FileArchive},
+	{[]string{
+		".abc", ".usd", ".usda", ".usdc", ".usdz", ".obj", ".mtl",
+		".3ds", ".fbx", ".glb", ".gltf", ".svg", ".pdf", ".ply", ".stl",
+	}, icons.File3d},
+	{[]string{
+		".png", ".tga", ".bmp", ".jpg", ".jpeg", ".sgi", ".rgb", ".rgba", ".tif", ".tiff", ".tx",
+		".jp2", ".j2c", ".hdr", ".dds", ".dpx", ".cin", ".exr", ".psd", ".pdd", ".psb", ".webp",
+		".avif", ".gif",
+	}, icons.FileImage},
+	{[]string{
+		".avi", ".flc", ".mov", ".movie", ".mp4", ".m4v", ".m2v", ".m2t", ".m2ts", ".mts",
+		".ts", ".mv", ".avs", ".wmv", ".ogv", ".ogg", ".r3d", ".dv", ".mpeg", ".mpg",
+		".mpg2", ".vob", ".mkv", ".flv", ".divx", ".xvid", ".mxf", ".webm",
+	}, icons.FileMovie},
+	{[]string{
+		".wav", ".mp2", ".mp3", ".ac3", ".aac", ".flac", ".wma",
+		".eac3", ".aif", ".aiff", ".m4a", ".mka", ".opus",
+	}, icons.FileSound},
 }
 
 func asciiIEq(a, b string) bool {

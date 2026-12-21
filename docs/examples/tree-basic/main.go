@@ -17,22 +17,22 @@ func main() {
 	}
 	// #region tree-basic
 	root := tree.Item(
-		"Scene", tree.TreeItemOpts{Icon: icons.SceneData},
-		tree.Item("Cube", tree.TreeItemOpts{
+		"Scene", tree.NodeOpts{Icon: icons.SceneData},
+		tree.Item("Cube", tree.NodeOpts{
 			Icon:    icons.MeshCube,
 			Toggles: map[string]bool{"hide": true},
 		}),
 		tree.Item(
-			"Camera", tree.TreeItemOpts{Icon: icons.CameraData},
+			"Camera", tree.NodeOpts{Icon: icons.CameraData},
 		),
 		tree.Item(
 			"Collection",
-			tree.TreeItemOpts{Icon: icons.OutlinerCollection},
-			tree.Item("Light", tree.TreeItemOpts{Icon: icons.Light}),
+			tree.NodeOpts{Icon: icons.OutlinerCollection},
+			tree.Item("Light", tree.NodeOpts{Icon: icons.Light}),
 		),
 	)
 	tree := tree.New(
-		[]*tree.TreeItem{root}, tree.Opt{
+		[]*tree.Node{root}, tree.Opt{
 			Rows:    6,
 			Columns: []string{"hide", "render"},
 		})
@@ -43,17 +43,17 @@ func main() {
 func alternate() {
 	// #region tree-basic-alternate
 	root := tree.Item(
-		"Workspace", tree.TreeItemOpts{Icon: icons.Workspace},
-		tree.Item("Modeling", tree.TreeItemOpts{
+		"Workspace", tree.NodeOpts{Icon: icons.Workspace},
+		tree.Item("Modeling", tree.NodeOpts{
 			Icon:    icons.SculptmodeHlt,
 			Toggles: map[string]bool{"select": true},
 		}),
-		tree.Item("Animation", tree.TreeItemOpts{
+		tree.Item("Animation", tree.NodeOpts{
 			Icon: icons.Action,
 		}),
 	)
 	tree := tree.New(
-		[]*tree.TreeItem{root},
+		[]*tree.Node{root},
 		tree.Opt{
 			Rows:    5,
 			Columns: []string{"select", "lock"},

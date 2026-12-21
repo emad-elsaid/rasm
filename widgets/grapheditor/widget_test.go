@@ -63,6 +63,7 @@ func TestGraphEditor_Drag(t *testing.T) {
 			ctx.Motion(tx, ty, 0)
 			ctx.Release(tx, ty, 0)
 			ctx.Motion(x, y, 0)
+
 			_, drawErr := ctx.Render(gpu.NewRaster(600, 300), 600, 300, true)
 			require.NoError(t, drawErr)
 			require.Equal(t, tc.index, w.Selected())
@@ -106,6 +107,7 @@ func TestGraphEditor_Drag(t *testing.T) {
 			require.Equal(t, tc.sign*0.30000000000000004, w.Keys()[w.Selected()].Time)
 			drag(0, 0.3)
 			keys := w.Keys()
+
 			require.Less(t, keys[0].Time, keys[1].Time)
 			require.Equal(t, tc.sign*0.2, keys[w.Selected()].Time)
 		})
@@ -148,6 +150,7 @@ func TestGraphEditor_Wheel(t *testing.T) {
 	require.InDelta(t, 8, hi.Value-lo.Value, 1e-8)
 	require.InDelta(t, p.Time, w.At(180, 75).Time, 1e-8)
 	require.InDelta(t, p.Value, w.At(180, 75).Value, 1e-8)
+
 	ctx.Press(180, 75, 0)
 	ctx.Motion(200, 85, 0)
 	ctx.Motion(240, 100, 0)

@@ -39,6 +39,7 @@ func TestBackend_DrawMesh(t *testing.T) {
 		s.Mesh(v, idx, id, 0, 8, 0)
 		require.NoError(t, s.EndFrame())
 		px := make([]uint32, 16*8)
+
 		require.NoError(t, b.ReadFrame(px))
 		require.Equal(t, uint32(0xff0000), px[17]&0xffffff)
 		require.Equal(t, uint32(0x0000ff), px[25]&0xffffff)

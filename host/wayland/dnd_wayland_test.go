@@ -158,6 +158,7 @@ func TestHostState_DragDrop(t *testing.T) {
 		win.SetDragHandler(nil)
 		win.ctx, win.rscale = s.Ctx, 2
 		h.offerMimes[9] = []string{"text/uri-list"}
+
 		h.dragSource = &wl.DataSource{}
 		h.dragURIs = []string{
 			"file:///tmp/a%20b", "file://localhost/tmp/c", "file:relative",

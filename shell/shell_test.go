@@ -11,19 +11,19 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestShellAppID(t *testing.T) {
+func TestAppID(t *testing.T) {
 	t.Cleanup(func() { shellState.appID = "" })
-	require.Empty(t, ShellAppID())
+	require.Empty(t, AppID())
 
-	ShellSetAppID("")
-	require.Empty(t, ShellAppID(), "an empty id is ignored")
+	SetAppID("")
+	require.Empty(t, AppID(), "an empty id is ignored")
 
-	ShellSetAppID("org.example.App")
-	require.Equal(t, "org.example.App", ShellAppID())
+	SetAppID("org.example.App")
+	require.Equal(t, "org.example.App", AppID())
 }
 
-func TestShellSetCallbacks(t *testing.T) {
-	t.Cleanup(func() { ShellSetCallbacks(nil) })
+func TestSetCallbacks(t *testing.T) {
+	t.Cleanup(func() { SetCallbacks(nil) })
 	require.Nil(t, shellState.cb.Emit)
 
 	var got struct {
@@ -33,7 +33,7 @@ func TestShellSetCallbacks(t *testing.T) {
 		a, b float64
 		data any
 	}
-	ShellSetCallbacks(&ShellCallbacks{
+	SetCallbacks(&Callbacks{
 		Data: "ctx",
 		Emit: func(data any, tray *Tray, kind int, ref any, a, b float64) {
 			got.data, got.tray, got.kind, got.ref, got.a, got.b = data, tray, kind, ref, a, b
@@ -41,6 +41,7 @@ func TestShellSetCallbacks(t *testing.T) {
 	})
 	require.NotNil(t, shellState.cb.Emit)
 	shellEmit(nil, rasm.EvActivate, "item", 3, 0.5)
+
 	require.Nil(t, got.tray)
 	require.Equal(t, rasm.EvActivate, got.kind)
 	require.Equal(t, "item", got.ref)
@@ -48,7 +49,7 @@ func TestShellSetCallbacks(t *testing.T) {
 	require.Equal(t, 0.5, got.b)
 	require.Equal(t, "ctx", got.data)
 
-	ShellSetCallbacks(nil)
+	SetCallbacks(nil)
 	require.Nil(t, shellState.cb.Emit)
 	shellEmit(nil, rasm.EvClick, nil, 1, 0) // nil listener: no panic
 }
@@ -66,7 +67,7 @@ func TestTraySetIcon(t *testing.T) {
 	require.False(t, TraySetTooltip(tray, "tooltip"))
 	require.False(t, TraySetMenu(tray, []rasm.MenuItem{{Text: "Open"}, {Text: "-"}}))
 
-	require.Zero(t, ShellNotify("", "", ""))
+	require.Zero(t, Notify("", "", ""))
 }
 
 func TestTray_Close(t *testing.T) {
@@ -76,15 +77,16 @@ func TestTray_Close(t *testing.T) {
 
 		return nil
 	}}}
-	ShellSetCallbacks(
-		&ShellCallbacks{Emit: func(any, *Tray, int, any, float64, float64) { t.Error("notification after close") }},
+	SetCallbacks(
+		&Callbacks{Emit: func(any, *Tray, int, any, float64, float64) { t.Error("notification after close") }},
 	)
-	t.Cleanup(func() { ShellSetCallbacks(nil) })
+	t.Cleanup(func() { SetCallbacks(nil) })
 	tray.selectItem(rasm.MenuItem{Enabled: 1, Text: "Quit", Fn: func(any) { tray.Close() }})
 	require.NotNil(t, next)
 	next()
 	next = nil
 	tray.enqueue(func() { t.Error("scheduled after close") })
+
 	require.Nil(t, next)
 }
 
@@ -92,7 +94,7 @@ func TestRecentFiles(t *testing.T) {
 	ClearRecentFiles()
 	t.Cleanup(ClearRecentFiles)
 
-	require.Zero(t, ShellAddRecent(""))
+	require.Zero(t, AddRecent(""))
 	require.Empty(t, RecentFiles())
 
 	remember("/tmp/a")

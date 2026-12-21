@@ -37,6 +37,7 @@ func TestNewSound(t *testing.T) {
 		require.Equal(t, 1.0, s.Volume())
 		s.SetVolume(-2)
 		require.Zero(t, s.Volume())
+
 		s.SetVolume(0.5)
 		s.SetVolume(math.NaN())
 		require.Zero(t, s.Volume(), "NaN is silence")

@@ -131,19 +131,7 @@ func New() *Recorder {
 		FontFunc: func(family string, flags int) {
 			r.ops = append(r.ops, Op{Kind: Font, Family: family, Flags: flags})
 		},
-		ImageFunc: func(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32,
-			alpha float32, flags int,
-		) {
-			op := Op{
-				Kind: Image, Box: [4]float32{x, y, w, h}, Alpha: alpha,
-				Flags: flags, Pixmap: snapshotPixmap(img),
-			}
-			if src != nil {
-				s := *src
-				op.Src = &s
-			}
-			r.ops = append(r.ops, op)
-		},
+		ImageFunc: r.recordImage,
 		TextFunc: func(x, y float32, text string, size float32, rgba [4]float32) {
 			r.ops = append(r.ops, Op{
 				Kind: Text,
@@ -197,6 +185,18 @@ func (r *Recorder) Ops() []Op {
 func (r *Recorder) Reset() {
 	clear(r.ops)
 	r.ops = r.ops[:0]
+}
+
+func (r *Recorder) recordImage(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32, alpha float32, flags int) {
+	op := Op{
+		Kind: Image, Box: [4]float32{x, y, w, h}, Alpha: alpha,
+		Flags: flags, Pixmap: snapshotPixmap(img),
+	}
+	if src != nil {
+		s := *src
+		op.Src = &s
+	}
+	r.ops = append(r.ops, op)
 }
 
 // snapshotPixmap copies a pixmap so the trace does not alias caller pixels.

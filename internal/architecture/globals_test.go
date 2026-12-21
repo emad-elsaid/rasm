@@ -18,20 +18,16 @@ func TestGlobals(t *testing.T) {
 			},
 		)
 		require.NoError(t, err)
-		require.Equal(t, map[string]bool{"pkg.a": false, "pkg.b": false, "pkg.c": true}, names)
+		require.Equal(t, map[string]bool{"pkg/a.go:a": false, "pkg/a.go:b": false, "pkg/a.go:c": true}, names)
 	})
-	if dir := os.Getenv("RASM_BASE_DIR"); dir != "" {
-		t.Run("pull request", func(t *testing.T) {
-			base, err := globals(os.DirFS(dir))
-			require.NoError(t, err)
-			current, err := globals(os.DirFS("../.."))
-			require.NoError(t, err)
+	t.Run("repository", func(t *testing.T) {
+		current, err := globals(os.DirFS("../.."))
+		require.NoError(t, err)
 
-			for name, justified := range current {
-				if _, exists := base[name]; !exists && !justified {
-					t.Errorf("%s: use instance state or explain with // shared: reason", name)
-				}
+		for name, justified := range current {
+			if !justified {
+				t.Errorf("%s: use instance state or explain with // shared: reason", name)
 			}
-		})
-	}
+		}
+	})
 }

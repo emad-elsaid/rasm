@@ -29,6 +29,7 @@ const (
 	shapeAllScroll  cursorShape = 32
 )
 
+// shared: the cursor-shape protocol assigns fixed IDs across compositors.
 var cursorShapes = map[int]cursorShape{
 	rasm.CursorDefault:    shapeDefault,
 	rasm.CursorEW:         shapeEWResize,

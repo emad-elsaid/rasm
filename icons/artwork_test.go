@@ -3,6 +3,7 @@
 
 package icons
 
+// shared: catalog tests use one icon list.
 var allSVGs = [...]*Icon{
 	None,
 	CharNotdef,

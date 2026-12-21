@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNodeEditorNodes(t *testing.T) {
+func TestNodes(t *testing.T) {
 	a, b, c := graphnode.New(
 		"",
 		graphnode.Opt{},
@@ -33,10 +33,10 @@ func TestNodeEditorNodes(t *testing.T) {
 	ctx := coretest.Bind(editor)
 	ctx.Deliver(&editor.Base, rasm.NewEvent(&editor.Base, rasm.EvChange, nil, NodeEventDelete, 0))
 	require.Equal(t, []*graphnode.GraphNode{a, c}, deleted)
-	require.Equal(t, []*graphnode.GraphNode{a, b, c}, NodeEditorNodes(editor))
+	require.Equal(t, []*graphnode.GraphNode{a, b, c}, Nodes(editor))
 }
 
-func TestNodeEditorNodeLinks(t *testing.T) {
+func TestNodeLinks(t *testing.T) {
 	root := column.New(column.Opt{})
 	ctx := coretest.Bind(root)
 
@@ -47,35 +47,37 @@ func TestNodeEditorNodeLinks(t *testing.T) {
 	}, a, b)
 	root.Add(editor)
 	c := graphnode.New("N", graphnode.Opt{})
-	NodeEditorInsert(editor, 1, c)
-	require.Equal(t, []*graphnode.GraphNode{a, c, b}, NodeEditorNodes(editor))
-	require.Len(t, NodeEditorNodeLinks(editor), 1, "the link survives the insert")
+	Insert(editor, 1, c)
+	require.Equal(t, []*graphnode.GraphNode{a, c, b}, Nodes(editor))
+	require.Len(t, NodeLinks(editor), 1, "the link survives the insert")
 	d := graphnode.New("N", graphnode.Opt{})
-	require.True(t, NodeEditorReplace(editor, c, d))
-	require.Equal(t, []*graphnode.GraphNode{a, d, b}, NodeEditorNodes(editor))
-	require.Len(t, NodeEditorNodeLinks(editor), 1)
-	require.True(t, NodeEditorReplace(editor, a, c))
-	require.True(t, NodeEditorReplace(editor, b, a))
-	links := NodeEditorNodeLinks(editor)
+
+	require.True(t, Replace(editor, c, d))
+	require.Equal(t, []*graphnode.GraphNode{a, d, b}, Nodes(editor))
+	require.Len(t, NodeLinks(editor), 1)
+	require.True(t, Replace(editor, a, c))
+	require.True(t, Replace(editor, b, a))
+	links := NodeLinks(editor)
 	require.Len(t, links, 1)
 	require.Same(t, c, links[0].From)
 	require.Same(t, a, links[0].To)
-	NodeEditorClear(editor)
-	require.Empty(t, NodeEditorNodes(editor))
-	require.Empty(t, NodeEditorNodeLinks(editor))
+
+	Clear(editor)
+	require.Empty(t, Nodes(editor))
+	require.Empty(t, NodeLinks(editor))
 	_ = ctx
 }
 
-func TestNodeEditorReplace(t *testing.T) {
+func TestReplace(t *testing.T) {
 	t.Run("NodeEditorReplaceWithNewBeforeOld", func(t *testing.T) {
 		a := graphnode.New("A", graphnode.Opt{})
 		b := graphnode.New("B", graphnode.Opt{})
 		c := graphnode.New("C", graphnode.Opt{})
 		editor := New(Opt{}, a)
-		NodeEditorAddNode(editor, b)
-		NodeEditorAddNode(editor, c) // [a b c]
-		require.True(t, NodeEditorReplace(editor, c, b))
-		require.Equal(t, []*graphnode.GraphNode{a, b}, NodeEditorNodes(editor),
+		AddNode(editor, b)
+		AddNode(editor, c) // [a b c]
+		require.True(t, Replace(editor, c, b))
+		require.Equal(t, []*graphnode.GraphNode{a, b}, Nodes(editor),
 			"replacing with an earlier child keeps its slot")
 	})
 
@@ -85,13 +87,13 @@ func TestNodeEditorReplace(t *testing.T) {
 		c := graphnode.New("C", graphnode.Opt{})
 		d := graphnode.New("D", graphnode.Opt{})
 		editor := New(Opt{}, a, b, c, d)
-		require.True(t, NodeEditorReplace(editor, b, a))
-		require.Equal(t, []*graphnode.GraphNode{a, c, d}, NodeEditorNodes(editor),
+		require.True(t, Replace(editor, b, a))
+		require.Equal(t, []*graphnode.GraphNode{a, c, d}, Nodes(editor),
 			"new leaves its old place before the slot is counted")
 	})
 }
 
-func TestNodeEditorClear(t *testing.T) {
+func TestClear(t *testing.T) {
 	out := Output[int]("N")
 	out.Set(1)
 	src := graphnode.New("Source", graphnode.Opt{Outputs: []Socket{out.Socket}})
@@ -100,7 +102,7 @@ func TestNodeEditorClear(t *testing.T) {
 		"Sink",
 		graphnode.Opt{Location: [2]float64{250, 0}, Inputs: []Socket{Input("N", func(v int) {
 			if v == 0 {
-				NodeEditorClear(editor)
+				Clear(editor)
 			}
 		})}},
 	)
@@ -108,9 +110,10 @@ func TestNodeEditorClear(t *testing.T) {
 	ctx := rasm.NewContext(editor)
 	t.Cleanup(ctx.Free)
 	r := gpu.NewRaster(600, 400)
+
 	_, drawErr := ctx.Render(r, 600, 400, true)
 	require.NoError(t, drawErr)
-	x, y, _ := graphnode.GraphNodeSocketPos(editor, dest, true, 0)
+	x, y, _ := graphnode.SocketPos(editor, dest, true, 0)
 	ctx.Press(int(x), int(y), 0)
 	require.Empty(t, editor.Kids)
 	_, drawErr = ctx.Render(r, 600, 400, true)
@@ -163,7 +166,7 @@ func TestNodeEditor_ReplaceLinks(t *testing.T) {
 	require.Equal(t, float64(0), events[len(events)-1].b)
 }
 
-func TestNodeEditorRemoveNode(t *testing.T) {
+func TestRemoveNode(t *testing.T) {
 	build := func(t *testing.T) (*NodeEditor, []*graphnode.GraphNode) {
 		_, editor := nodeRig(t, 700, 500)
 
@@ -189,7 +192,7 @@ func TestNodeEditorRemoveNode(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			editor, nodes := build(t)
-			NodeEditorRemoveNode(editor, nodes[tt.remove])
+			RemoveNode(editor, nodes[tt.remove])
 			require.Len(t, editor.Kids, 3)
 			require.Equal(t, tt.want, linksGet(editor))
 
@@ -201,7 +204,7 @@ func TestNodeEditorRemoveNode(t *testing.T) {
 	}
 	t.Run("surviving links keep their nodes", func(t *testing.T) {
 		editor, nodes := build(t)
-		NodeEditorRemoveNode(editor, nodes[0])
+		RemoveNode(editor, nodes[0])
 		l := linksGet(editor)[0]
 		require.Same(t, nodes[1], editor.node(l.From))
 		require.Same(t, nodes[2], editor.node(l.To))

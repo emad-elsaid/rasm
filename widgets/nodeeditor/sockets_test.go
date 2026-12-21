@@ -24,15 +24,17 @@ func TestOutput(t *testing.T) {
 		dest := graphnode.New("Destination", graphnode.Opt{Inputs: []Socket{input}})
 		link := NodeLink{From: source, To: dest}
 		editor := New(Opt{Links: []NodeLink{link}}, source, dest)
+
 		require.Equal(t, []int{2}, values)
 		a.Set(3)
-		NodeEditorInsert(editor, 0, graphnode.New("Other", graphnode.Opt{}))
+		Insert(editor, 0, graphnode.New("Other", graphnode.Opt{}))
 		link.Out = 1
 		SetNodeEditorLinks(editor, []NodeLink{link})
 		a.Set(4)
 		b.Set(8)
 		require.Equal(t, []int{2, 3, 7, 8}, values)
-		NodeEditorRemoveNode(editor, source)
+
+		RemoveNode(editor, source)
 		b.Set(9)
 		require.Equal(t, []int{2, 3, 7, 8, -1}, values)
 	})
@@ -50,13 +52,15 @@ func TestOutput(t *testing.T) {
 		ctx := rasm.NewContext(editor)
 		t.Cleanup(ctx.Free)
 		_, drawErr := ctx.Render(gpu.NewRaster(600, 400), 600, 400, true)
+
 		require.NoError(t, drawErr)
-		x, y, _ := graphnode.GraphNodeSocketPos(editor, source, false, 0)
-		u, v, _ := graphnode.GraphNodeSocketPos(editor, dest, true, 0)
+		x, y, _ := graphnode.SocketPos(editor, source, false, 0)
+		u, v, _ := graphnode.SocketPos(editor, dest, true, 0)
 		ctx.Press(int(x), int(y), 0)
 		ctx.Motion(int(u), int(v), 0)
 		ctx.Release(int(u), int(v), 0)
 		require.Equal(t, []float64{.75}, values)
+
 		ctx.Press(int(u), int(v), 0)
 		ctx.Motion(10, 10, 0)
 		ctx.Release(10, 10, 0)
@@ -69,6 +73,7 @@ func TestOutput(t *testing.T) {
 		a.Set(1)
 		b.Set(2)
 		src := graphnode.New("Source", graphnode.Opt{Outputs: []Socket{a.Socket}})
+
 		other := graphnode.New("Other", graphnode.Opt{Outputs: []Socket{b.Socket}})
 		var editor *NodeEditor
 		var dest *graphnode.GraphNode
@@ -80,10 +85,11 @@ func TestOutput(t *testing.T) {
 			}
 		})}})
 		editor = New(Opt{Links: []NodeLink{{From: src, To: dest}}}, src, other, dest)
-		NodeEditorRemoveNode(editor, src)
+		RemoveNode(editor, src)
+
 		require.Equal(t, []int{1, 0, 2}, values)
-		require.Len(t, NodeEditorNodeLinks(editor), 1)
-		require.Same(t, other, NodeEditorNodeLinks(editor)[0].From)
+		require.Len(t, NodeLinks(editor), 1)
+		require.Same(t, other, NodeLinks(editor)[0].From)
 	})
 
 	t.Run("UnnamedOutputSharesBodyRow", func(t *testing.T) {
@@ -95,7 +101,8 @@ func TestOutput(t *testing.T) {
 		nodeLayout(t, ctx, editor, 30, 30, 1.16)
 		_, drawErr := ctx.Render(gpu.NewRaster(400, 250), 400, 250, true)
 		require.NoError(t, drawErr)
-		_, y, ok := graphnode.GraphNodeSocketPos(editor, n, false, 0)
+		_, y, ok := graphnode.SocketPos(editor, n, false, 0)
+
 		require.True(t, ok)
 		require.InDelta(t, y, float64(field.Y)+float64(field.H)/2, 1)
 		require.Equal(t, 23, field.H)
@@ -123,7 +130,7 @@ func TestSocketType(t *testing.T) {
 		}})
 		editor := New(Opt{Links: []NodeLink{{To: dst}, {To: dst, In: 1}}}, src, dst)
 		defer editor.Free()
-		require.Len(t, NodeEditorNodeLinks(editor), 1)
+		require.Len(t, NodeLinks(editor), 1)
 		out.Set(0.5)
 		require.Equal(t, gain(0.5), got)
 	})
@@ -143,7 +150,8 @@ func TestSocketType(t *testing.T) {
 	editor := New(Opt{
 		Links: []NodeLink{{To: dest}, {To: dest, In: 1}, {To: dest, In: 2}},
 	}, source, dest)
-	require.Len(t, NodeEditorNodeLinks(editor), 2)
+	require.Len(t, NodeLinks(editor), 2)
+
 	out.Set([]int{8})
 	editor.Free()
 	out.Set([]int{12})
@@ -168,7 +176,8 @@ func TestInput(t *testing.T) {
 		out.Set(1)
 		SetNodeEditorLinks(editor, []NodeLink{{To: dest}, {To: dest, In: 1}})
 		out.Set(2)
-		require.Empty(t, NodeEditorNodeLinks(editor))
+
+		require.Empty(t, NodeLinks(editor))
 		require.NotContains(t, received, 2)
 	})
 

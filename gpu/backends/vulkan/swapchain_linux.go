@@ -323,6 +323,21 @@ func (b *Backend) copyToSwapchain(idx int) error {
 	a.cmdPipelineBarrier(b.pcmd, vkPipelineStageAllCommands, vkPipelineStageAllCommands,
 		0, 0, nil, 0, nil, 1, &barrier)
 
+	b.recordSwapTransfer(img)
+
+	barrier = b.swapBarrier(img, vkImageLayoutTransferDst, vkImageLayoutPresentSrc)
+	a.cmdPipelineBarrier(b.pcmd, vkPipelineStageAllCommands, vkPipelineStageAllCommands,
+		0, 0, nil, 0, nil, 1, &barrier)
+	if res := a.endCommandBuffer(b.pcmd); res != 0 {
+		return fmt.Errorf("vulkan: end present buffer: %d", res)
+	}
+	b.swapLayout[idx] = vkImageLayoutPresentSrc
+
+	return b.submitPresent(idx)
+}
+
+func (b *Backend) recordSwapTransfer(img uint64) {
+	a := b.api
 	sub := imageSubresourceLayers{AspectMask: vkImageAspectColor, LayerCount: 1}
 	srcW, srcH := b.fw, b.fh
 	dstW, dstH := b.swapW, b.swapH
@@ -360,15 +375,10 @@ func (b *Backend) copyToSwapchain(idx int) error {
 		}
 		a.cmdBlitImage2(b.pcmd, &ci)
 	}
+}
 
-	barrier = b.swapBarrier(img, vkImageLayoutTransferDst, vkImageLayoutPresentSrc)
-	a.cmdPipelineBarrier(b.pcmd, vkPipelineStageAllCommands, vkPipelineStageAllCommands,
-		0, 0, nil, 0, nil, 1, &barrier)
-	if res := a.endCommandBuffer(b.pcmd); res != 0 {
-		return fmt.Errorf("vulkan: end present buffer: %d", res)
-	}
-	b.swapLayout[idx] = vkImageLayoutPresentSrc
-
+func (b *Backend) submitPresent(idx int) error {
+	a := b.api
 	wait := b.acquireSem
 	stage := uint32(vkPipelineStageTransfer)
 	cmd := b.pcmd

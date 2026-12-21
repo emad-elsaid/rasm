@@ -241,6 +241,7 @@ type builtinOp struct {
 	fn    exprFunc
 }
 
+// shared: expressions start with the same predefined numeric constants.
 var builtinConsts = []struct {
 	name  string
 	value float64
@@ -252,6 +253,7 @@ var builtinConsts = []struct {
 	{"False", 0},
 }
 
+// shared: compiled expressions reuse built-in functions and their arities.
 var builtinOps = []builtinOp{
 	{name: "radians", arity: 1, fn: wrap1(opRadians)},
 	{name: "degrees", arity: 1, fn: wrap1(opDegrees)},
@@ -281,6 +283,7 @@ var builtinOps = []builtinOp{
 	{name: "smoothstep", arity: 3, fn: wrap3(opSmoothstep)},
 }
 
+// shared: reuse operator wrappers instead of allocating them for every parse.
 var (
 	negateDef   = builtinOp{arity: 1, fn: wrap1(opNegate)}
 	notDef      = builtinOp{arity: 1, fn: wrap1(opNot)}
@@ -293,6 +296,7 @@ var (
 	subDef      = builtinOp{arity: 2, fn: wrap2(opSub)}
 )
 
+// shared: comparison chains reuse the same binary predicates.
 var (
 	cmpEqF = wrap2(opEq)
 	cmpNeF = wrap2(opNe)
@@ -348,7 +352,7 @@ type exprOp struct {
 }
 
 // ErrInvalidExpression is returned by ParseExpr for text it cannot parse.
-var ErrInvalidExpression = errors.New("invalid expression")
+var ErrInvalidExpression = errors.New("invalid expression") // shared: sentinel for all parse failures.
 
 // ParseError is a parse failure with the byte offset where it stopped.
 type ParseError struct {
@@ -583,6 +587,7 @@ const (
 	tokenCharacters   = "~`!@#$%^&*+-=/\\?:;<>(){}[]|.,\"'"
 )
 
+// shared: the lexer reserves the same words in every expression.
 var exprKeywords = []struct {
 	name  string
 	token exprToken

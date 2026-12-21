@@ -54,6 +54,7 @@ func TestRichtext_Drag(t *testing.T) {
 			ctx.Motion(width-1, y, 0)
 			ctx.Release(width-1, y, 0)
 			require.Equal(t, space, w.SelectedText())
+
 			_, drawErr := ctx.Render(r, width, 160, false)
 			require.NoError(t, drawErr)
 			require.NotEqual(t, before[y*width], r.Pixels()[y*width])
@@ -69,6 +70,7 @@ func TestRichtext_Drag(t *testing.T) {
 		r := gpu.NewRaster(100, 120)
 		_, drawErr := ctx.Render(r, 100, 120, true)
 		require.NoError(t, drawErr)
+
 		ctx.Press(c.X+60, c.Y+3, 0)
 		ctx.Motion(a.X, a.Y+3, 0)
 		ctx.Release(a.X, a.Y+3, 0)
@@ -120,6 +122,7 @@ func TestRichtext_Press(t *testing.T) {
 	t.Cleanup(ctx.Free)
 	_, drawErr := ctx.Render(gpu.NewRaster(100, 120), 100, 120, true)
 	require.NoError(t, drawErr)
+
 	ctx.Press(b.X, b.Y+3, 0)
 	ctx.Release(b.X, b.Y+3, 0)
 	ctx.Press(c.X+60, c.Y+3, rasm.Shift)
@@ -150,6 +153,7 @@ func TestRichtext_SelectedText(t *testing.T) {
 			r := gpu.NewRaster(100, 120)
 			_, drawErr := ctx.Render(r, 100, 120, true)
 			require.NoError(t, drawErr)
+
 			before := slices.Clone(r.Pixels())
 			ctx.Press(a.X, a.Y+3, 0)
 			ctx.Motion(c.X+60, c.Y+3, 0)
@@ -179,6 +183,7 @@ func TestRichtext_SelectedText(t *testing.T) {
 	r := gpu.NewRaster(100, 120)
 	_, drawErr := ctx.Render(r, 100, 120, true)
 	require.NoError(t, drawErr)
+
 	before := slices.Clone(r.Pixels())
 	ctx.Press(a.X, a.Y+3, 0)
 	ctx.Release(a.X, a.Y+3, 0)
@@ -186,6 +191,7 @@ func TestRichtext_SelectedText(t *testing.T) {
 	_, drawErr = ctx.Render(r, 100, 120, false)
 	require.NoError(t, drawErr)
 	require.NotEmpty(t, b.SelectedText())
+
 	ctx.Press(90, 110, 0)
 	ctx.Release(90, 110, 0)
 	_, drawErr = ctx.Render(r, 100, 120, false)
@@ -223,6 +229,7 @@ func TestRichtext_Release(t *testing.T) {
 		ctx.Press(x, 5, 0)
 		ctx.Release(x, 5, 0)
 		require.True(t, opened)
+
 		opened = false
 		ctx.Press(2, 5, 0)
 		ctx.Release(x, 5, 0)
@@ -237,6 +244,7 @@ func TestRichtext_Release(t *testing.T) {
 	ctx.Press(2, 5, 0)
 	ctx.Release(2, 5, 0)
 	require.Equal(t, []string{"/go"}, targets)
+
 	ctx.Press(0, 5, 0)
 	ctx.Motion(12, 5, 0)
 	ctx.Release(12, 5, 0)
@@ -257,6 +265,7 @@ func TestRichtext_SetRuns(t *testing.T) {
 	runs := []Run{{Text: "New", Scale: 2, Bold: true}}
 	w.SetRuns(runs)
 	runs[0].Text = "changed"
+
 	_, drawErr := ctx.Render(r, 100, 160, true)
 	require.NoError(t, drawErr)
 	require.Empty(t, w.SelectedText())

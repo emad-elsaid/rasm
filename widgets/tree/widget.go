@@ -18,12 +18,12 @@ import (
 // Tree presents expandable items as a flattened sequence of visible rows.
 type Tree struct {
 	rowview.State
-	toggling *TreeItem
+	toggling *Node
 	data     treeData
 }
 
-// TreeItem represents one row and its children.
-type TreeItem struct {
+// Node represents one row and its children.
+type Node struct {
 	Values      []string // extra columns
 	label       string
 	Icon        *icons.Icon
@@ -34,8 +34,8 @@ type TreeItem struct {
 	toggleNames []string
 	unnamed     map[int]bool // indexed values awaiting a column name
 
-	parent *TreeItem
-	kids   []*TreeItem
+	parent *Node
+	kids   []*Node
 	ref    any
 	tree   *Tree
 
@@ -45,9 +45,9 @@ type TreeItem struct {
 
 type treeData struct {
 	names      []string
-	roots      []*TreeItem
-	selected   *TreeItem
-	renameItem *TreeItem // stable target while an edit is open
+	roots      []*Node
+	selected   *Node
+	renameItem *Node // stable target while an edit is open
 	ncolumns   int
 	rowIcon    RowIconFn // the host's pen for a row's two marks
 	rowIconUsr any
@@ -55,7 +55,7 @@ type treeData struct {
 	indent     int  // 0 uses 0.7 widget units
 	guides     bool // the hierarchy lines under expanded parents
 
-	rows        []*TreeItem // flattened rows, rebuilt on demand
+	rows        []*Node // flattened rows, rebuilt on demand
 	depth       []int
 	flat        bool // no item has children: rows line up with the headers
 	toggleCol   int
@@ -63,7 +63,7 @@ type treeData struct {
 }
 
 // New builds an outliner with expandable rows and optional toggle columns.
-func New(roots []*TreeItem, o Opt) *Tree {
+func New(roots []*Node, o Opt) *Tree {
 	widget := &Tree{data: treeData{guides: true}}
 	widget.State = rowview.New(model{widget})
 	rasm.InitBase(widget, &widget.HoverIndex, &widget.RowCount, &widget.VerticalScroll, &widget.IconItems)
@@ -93,8 +93,8 @@ func New(roots []*TreeItem, o Opt) *Tree {
 	return widget
 }
 
-// TreeItemOpts configures a tree row.
-type TreeItemOpts struct {
+// NodeOpts configures a tree row.
+type NodeOpts struct {
 	Icon     *icons.Icon
 	Expanded *bool // nil defaults to expanded
 	Data     any
@@ -102,8 +102,8 @@ type TreeItemOpts struct {
 }
 
 // Item builds a tree row and its children.
-func Item(label string, o TreeItemOpts, children ...*TreeItem) *TreeItem {
-	it := &TreeItem{label: label, Icon: o.Icon, Expanded: true}
+func Item(label string, o NodeOpts, children ...*Node) *Node {
+	it := &Node{label: label, Icon: o.Icon, Expanded: true}
 	it.Data = o.Data
 	it.Toggles = map[string]bool{}
 	it.SetRef(it)
@@ -117,11 +117,11 @@ func Item(label string, o TreeItemOpts, children ...*TreeItem) *TreeItem {
 }
 
 // Add appends children without creating cycles and returns the sole non-nil argument or the receiver otherwise.
-func (t *TreeItem) Add(children ...*TreeItem) *TreeItem {
+func (t *Node) Add(children ...*Node) *Node {
 	if t == nil {
 		return nil
 	}
-	var added *TreeItem
+	var added *Node
 	count := 0
 
 	for _, c := range children {
@@ -142,18 +142,18 @@ func (t *TreeItem) Add(children ...*TreeItem) *TreeItem {
 }
 
 // SetExpanded folds or opens the row.
-func (t *TreeItem) SetExpanded(v bool) {
+func (t *Node) SetExpanded(v bool) {
 	if t != nil {
 		t.Expanded = v
 	}
 }
 
 // IsExpanded reports whether the item's children are expanded.
-func (t *TreeItem) IsExpanded() bool {
+func (t *Node) IsExpanded() bool {
 	return t != nil && t.Expanded
 }
 
-// Toggle columns and their off and on icons.
+// shared: each toggle column uses the same off/on icon pair across trees.
 var treeToggleIcons = map[string][2]*icons.Icon{
 	"hide":   {icons.HideOff, icons.HideOn},
 	"select": {icons.RestrictSelectOff, icons.RestrictSelectOn},
@@ -162,7 +162,7 @@ var treeToggleIcons = map[string][2]*icons.Icon{
 }
 
 // SetTreeViewRoots replaces the root items, skipping nil entries.
-func SetTreeViewRoots(n *Tree, roots []*TreeItem) {
+func SetTreeViewRoots(n *Tree, roots []*Node) {
 	if n == nil {
 		return
 	}
@@ -170,19 +170,19 @@ func SetTreeViewRoots(n *Tree, roots []*TreeItem) {
 		n.data.names = []string{}
 	}
 
-	items := make([]*TreeItem, 0, len(roots))
+	items := make([]*Node, 0, len(roots))
 	for _, r := range roots {
 		if r == nil {
 			continue
 		}
 		items = append(items, r)
 	}
-	TreeSetRoots(n, items)
+	SetRoots(n, items)
 }
 
-// TreeViewRoots returns the tree's top-level items.
-func TreeViewRoots(w *Tree) []*TreeItem {
-	return TreeRoots(w)
+// ViewRoots returns the tree's top-level items.
+func ViewRoots(w *Tree) []*Node {
+	return Roots(w)
 }
 
 func bindTree(widget *Tree, o Opt) {
@@ -197,7 +197,7 @@ func bindTree(widget *Tree, o Opt) {
 			// Column -1 reports expansion, not a toggle.
 			it := widget.toggling
 			if it == nil {
-				it, _ = ref.(*TreeItem)
+				it, _ = ref.(*Node)
 			}
 			if it != nil && col >= 0 {
 				it.SetToggle(col, value)
@@ -208,14 +208,14 @@ func bindTree(widget *Tree, o Opt) {
 		},
 		Rename: func(_ rasm.Widget, row int, text string) {
 			if ren != nil {
-				ren(itemOf(widget, TreeRow(widget, row)), text)
+				ren(itemOf(widget, Row(widget, row)), text)
 			}
 		},
 	})
 }
 
 // itemOf prefers the event's item, then the row's.
-func itemOf(n *Tree, it *TreeItem) *TreeItem {
+func itemOf(n *Tree, it *Node) *Node {
 	if it != nil {
 		return it
 	}
@@ -235,35 +235,35 @@ func colName(columns []string, i int) string {
 }
 
 // SelectedTreeItem is the selected row, or nil.
-func SelectedTreeItem(w *Tree) *TreeItem {
-	return TreeSelected(w)
+func SelectedTreeItem(w *Tree) *Node {
+	return Selected(w)
 }
 
 // SelectTreeItem selects an item and returns the row index, or -1.
-func SelectTreeItem(n *Tree, item *TreeItem) int {
+func SelectTreeItem(n *Tree, item *Node) int {
 	if n == nil {
 		return -1
 	}
-	TreeSelect(n, item)
+	Select(n, item)
 
 	return model{n}.Selected()
 }
 
-// TreeRowAt is the visible row's item, or nil.
-func TreeRowAt(w *Tree, row int) *TreeItem {
-	return TreeRow(w, row)
+// RowAt is the visible row's item, or nil.
+func RowAt(w *Tree, row int) *Node {
+	return Row(w, row)
 }
 
-// TreeRoots is the tree's root items.
-func TreeRoots(n *Tree) []*TreeItem {
+// Roots is the tree's root items.
+func Roots(n *Tree) []*Node {
 	if n == nil {
 		return nil
 	}
 
-	return append([]*TreeItem(nil), n.data.roots...)
+	return append([]*Node(nil), n.data.roots...)
 }
 
-func treeOwner(it *TreeItem) *Tree {
+func treeOwner(it *Node) *Tree {
 	for it.parent != nil {
 		it = it.parent
 	}
@@ -272,7 +272,7 @@ func treeOwner(it *TreeItem) *Tree {
 }
 
 // treeClearItems drops cached tree references throughout a subtree.
-func treeClearItems(it *TreeItem, tree *Tree) {
+func treeClearItems(it *Node, tree *Tree) {
 	tree.ForgetTween(it)
 	if it.tree == tree {
 		it.tree = nil
@@ -283,8 +283,8 @@ func treeClearItems(it *TreeItem, tree *Tree) {
 	}
 }
 
-// TreeItemDestroy detaches children and recursively destroys those without external references.
-func TreeItemDestroy(it *TreeItem) {
+// DestroyNode detaches children and recursively destroys those without external references.
+func DestroyNode(it *Node) {
 	if it == nil {
 		return
 	}
@@ -296,7 +296,7 @@ func TreeItemDestroy(it *TreeItem) {
 		}
 		kid.parent = nil
 		if kid.ref == nil {
-			TreeItemDestroy(kid)
+			DestroyNode(kid)
 		}
 	}
 	it.kids = nil
@@ -305,27 +305,27 @@ func TreeItemDestroy(it *TreeItem) {
 }
 
 // SetValues replaces the item's column values.
-func (it *TreeItem) SetValues(values []string) {
+func (it *Node) SetValues(values []string) {
 	it.Values = append([]string(nil), values...)
 }
 
 // SetRef associates application data with the item.
-func (it *TreeItem) SetRef(ref any) {
+func (it *Node) SetRef(ref any) {
 	it.ref = ref
 }
 
 // Ref returns the application data associated with the item.
-func (it *TreeItem) Ref() any {
+func (it *Node) Ref() any {
 	return it.ref
 }
 
 // Parent returns the parent item or nil for a root.
-func (it *TreeItem) Parent() *TreeItem {
+func (it *Node) Parent() *Node {
 	return it.parent
 }
 
 // treeItemUnlink takes an item out of its parent's kids or its tree's roots.
-func treeItemUnlink(it *TreeItem) {
+func treeItemUnlink(it *Node) {
 	if p := it.parent; p != nil {
 		owner := treeOwner(it)
 		if i := slices.Index(p.kids, it); i >= 0 {
@@ -340,7 +340,7 @@ func treeItemUnlink(it *TreeItem) {
 	}
 	if tree := it.tree; tree != nil {
 		t := &tree.data
-		t.roots = slices.DeleteFunc(t.roots, func(r *TreeItem) bool { return r == it })
+		t.roots = slices.DeleteFunc(t.roots, func(r *Node) bool { return r == it })
 		if t.selected == it {
 			tree.data.selected = nil
 		}
@@ -350,7 +350,7 @@ func treeItemUnlink(it *TreeItem) {
 	}
 }
 
-func treeItemDetach(kid *TreeItem) {
+func treeItemDetach(kid *Node) {
 	tree := treeOwner(kid)
 	if tree != nil {
 		treeClearItems(kid, tree)
@@ -358,7 +358,7 @@ func treeItemDetach(kid *TreeItem) {
 	kid.parent = nil
 }
 
-func treeItemCompact(parent *TreeItem) {
+func treeItemCompact(parent *Node) {
 	kept := 0
 
 	for _, kid := range parent.kids {
@@ -374,7 +374,7 @@ func treeItemCompact(parent *TreeItem) {
 }
 
 // Clear detaches all children from the item.
-func (it *TreeItem) Clear() {
+func (it *Node) Clear() {
 	for _, kid := range it.kids {
 		treeItemDetach(kid)
 	}
@@ -382,7 +382,7 @@ func (it *TreeItem) Clear() {
 }
 
 // SetToggle changes a column without emitting an event, even before the item has a tree.
-func (it *TreeItem) SetToggle(column int, on bool) {
+func (it *Node) SetToggle(column int, on bool) {
 	if column < 0 {
 		return
 	}
@@ -401,7 +401,7 @@ func (it *TreeItem) SetToggle(column int, on bool) {
 }
 
 // Toggle reports the live state of a zero-based toggle column.
-func (it *TreeItem) Toggle(column int) bool {
+func (it *Node) Toggle(column int) bool {
 	if column < 0 || column >= len(it.toggleNames) {
 		return it.unnamed[column]
 	}
@@ -410,22 +410,22 @@ func (it *TreeItem) Toggle(column int) bool {
 }
 
 // SetLabel replaces the row's display text.
-func (it *TreeItem) SetLabel(label string) {
+func (it *Node) SetLabel(label string) {
 	it.label = label
 }
 
 // Label returns the row's display text.
-func (it *TreeItem) Label() string {
+func (it *Node) Label() string {
 	return it.label
 }
 
 // ChildCount returns the number of direct children.
-func (it *TreeItem) ChildCount() int {
+func (it *Node) ChildCount() int {
 	return len(it.kids)
 }
 
 // Child returns the child at index i or nil if out of range.
-func (it *TreeItem) Child(i int) *TreeItem {
+func (it *Node) Child(i int) *Node {
 	if i >= 0 && i < len(it.kids) {
 		return it.kids[i]
 	}
@@ -434,7 +434,7 @@ func (it *TreeItem) Child(i int) *TreeItem {
 }
 
 // addChild moves a child here unless it would create a cycle.
-func (it *TreeItem) addChild(child *TreeItem) {
+func (it *Node) addChild(child *Node) {
 	if child == nil {
 		return
 	}
@@ -446,7 +446,7 @@ func (it *TreeItem) addChild(child *TreeItem) {
 	}
 	treeItemUnlink(child)
 	if it.kids == nil {
-		it.kids = make([]*TreeItem, 0, 4)
+		it.kids = make([]*Node, 0, 4)
 	}
 	it.kids = append(it.kids, child)
 	child.parent = it
@@ -455,7 +455,7 @@ func (it *TreeItem) addChild(child *TreeItem) {
 	}
 }
 
-func (it *TreeItem) bindColumns(names []string) {
+func (it *Node) bindColumns(names []string) {
 	it.toggleNames = names
 	if it.ref == nil {
 		it.ref = it
@@ -477,7 +477,7 @@ func (it *TreeItem) bindColumns(names []string) {
 	}
 }
 
-func treeAddRows(tree *Tree, it *TreeItem, depth int) {
+func treeAddRows(tree *Tree, it *Node, depth int) {
 	t := &tree.data
 	it.tree = tree
 	t.rows = append(t.rows, it)
@@ -511,7 +511,7 @@ func (w *Tree) Destroy() {
 	for _, root := range t.roots {
 		treeClearItems(root, w)
 		if root.ref == nil {
-			TreeItemDestroy(root)
+			DestroyNode(root)
 		}
 	}
 	t.roots = nil
@@ -519,8 +519,8 @@ func (w *Tree) Destroy() {
 	t.depth = nil
 }
 
-// TreeSetRoots replaces the tree's top-level items.
-func TreeSetRoots(n *Tree, roots []*TreeItem) {
+// SetRoots replaces the tree's top-level items.
+func SetRoots(n *Tree, roots []*Node) {
 	t := &n.data
 
 	for _, root := range roots {
@@ -531,7 +531,7 @@ func TreeSetRoots(n *Tree, roots []*TreeItem) {
 		}
 		root.promoting = true
 	}
-	var parents []*TreeItem
+	var parents []*Node
 
 	for _, root := range roots {
 		p := root.parent
@@ -553,7 +553,7 @@ func TreeSetRoots(n *Tree, roots []*TreeItem) {
 		}
 	}
 	n.data.selected = nil
-	t.roots = make([]*TreeItem, len(roots))
+	t.roots = make([]*Node, len(roots))
 	copy(t.roots, roots)
 
 	for _, root := range roots {
@@ -583,7 +583,7 @@ func treeColX(n *Tree, k int) int {
 	return right - (t.ncolumns-k)*rasm.RendererOf(n).Unit()
 }
 
-func treeSetExpanded(it *TreeItem, expanded, recursive bool) {
+func treeSetExpanded(it *Node, expanded, recursive bool) {
 	it.Expanded = expanded
 	if recursive {
 		for _, kid := range it.kids {
@@ -592,7 +592,7 @@ func treeSetExpanded(it *TreeItem, expanded, recursive bool) {
 	}
 }
 
-func treeSetToggle(n *Tree, it *TreeItem, col, value int) {
+func treeSetToggle(n *Tree, it *Node, col, value int) {
 	if it.Toggle(col) != (value != 0) {
 		it.SetToggle(col, value != 0)
 		n.Invalidate()
@@ -601,7 +601,7 @@ func treeSetToggle(n *Tree, it *TreeItem, col, value int) {
 }
 
 // treeOpen handles user expansion and collapse.
-func treeOpen(n *Tree, it *TreeItem, expanded, recursive bool) {
+func treeOpen(n *Tree, it *Node, expanded, recursive bool) {
 	was := it.Expanded
 	treeSetExpanded(it, expanded, recursive)
 	if was != expanded {
@@ -621,7 +621,7 @@ const (
 
 // RowIcon describes a row mark for the host to draw.
 type RowIcon struct {
-	Item     *TreeItem
+	Item     *Node
 	Raster   *gpu.Raster
 	Part     int
 	Icon     *icons.Icon
@@ -638,7 +638,7 @@ type RowIconFn func(user any, mark *RowIcon)
 func treeRowMark(
 	rd *rasm.Renderer,
 	n *Tree,
-	it *TreeItem,
+	it *Node,
 	part int, icon *icons.Icon,
 	cx, cy float32,
 	color [4]uint8,
@@ -669,7 +669,7 @@ func treeRowMark(
 	t.rowIcon(t.rowIconUsr, &mark)
 }
 
-func treeUnmark(it *TreeItem) {
+func treeUnmark(it *Node) {
 	it.Marked = false
 	for _, kid := range it.kids {
 		treeUnmark(kid)
@@ -712,7 +712,7 @@ func (w *Tree) Key(e *rasm.InputEvent) int {
 	return w.State.Key(e)
 }
 
-func treeBranchKey(n *Tree, it *TreeItem, e *rasm.InputEvent) {
+func treeBranchKey(n *Tree, it *Node, e *rasm.InputEvent) {
 	if rasm.KeysymIs(e.Keysym, "Right") && len(it.kids) != 0 {
 		treeOpen(n, it, true, rasm.EvShift(e))
 	} else if rasm.KeysymIs(e.Keysym, "Left") {
@@ -836,8 +836,8 @@ func (w *Tree) ToText() (string, bool) {
 // Reset leaves the tree and its selection intact.
 func (*Tree) Reset() {}
 
-// TreeSelected returns the selected item or nil if none is selected.
-func TreeSelected(n *Tree) *TreeItem {
+// Selected returns the selected item or nil if none is selected.
+func Selected(n *Tree) *Node {
 	if n == nil {
 		return nil
 	}
@@ -845,14 +845,14 @@ func TreeSelected(n *Tree) *TreeItem {
 	return n.data.selected
 }
 
-// TreeSelect sets the selected item.
-func TreeSelect(n *Tree, it *TreeItem) {
+// Select sets the selected item.
+func Select(n *Tree, it *Node) {
 	n.data.selected = it
 	n.Invalidate()
 }
 
-// TreeRowCount returns the number of rows after expanding open branches.
-func TreeRowCount(n *Tree) int {
+// RowCount returns the number of rows after expanding open branches.
+func RowCount(n *Tree) int {
 	if n == nil {
 		return 0
 	}
@@ -860,8 +860,8 @@ func TreeRowCount(n *Tree) int {
 	return model{n}.Count()
 }
 
-// TreeRow returns the item at a flattened row index.
-func TreeRow(n *Tree, row int) *TreeItem {
+// Row returns the item at a flattened row index.
+func Row(n *Tree, row int) *Node {
 	if n == nil {
 		return nil
 	}
@@ -876,15 +876,15 @@ func TreeRow(n *Tree, row int) *TreeItem {
 
 // RowText returns a visible row label or an empty string for an invalid index.
 func (w *Tree) RowText(row int) string {
-	if it := TreeRow(w, row); it != nil {
+	if it := Row(w, row); it != nil {
 		return it.Label()
 	}
 
 	return ""
 }
 
-// TreeRowRect returns the bounds of a flattened row.
-func TreeRowRect(n *Tree, row int) rasm.Rect {
+// RowRect returns the bounds of a flattened row.
+func RowRect(n *Tree, row int) rasm.Rect {
 	if n == nil {
 		return rasm.Rect{}
 	}
@@ -892,8 +892,8 @@ func TreeRowRect(n *Tree, row int) rasm.Rect {
 	return rasm.R(n.X+rowview.Pad(n), n.RowY(row), n.W-2*rowview.Pad(n)-n.BarWidth(), n.RowHeight())
 }
 
-// TreeSetRowIcon installs a custom row mark drawing callback.
-func TreeSetRowIcon(n *Tree, draw RowIconFn, user any) {
+// SetRowIcon installs a custom row mark drawing callback.
+func SetRowIcon(n *Tree, draw RowIconFn, user any) {
 	t := &n.data
 	t.rowIcon = draw
 	t.rowIconUsr = user
@@ -971,7 +971,7 @@ func (m model) RenameBegin(row int) {
 	w := m.Tree
 	t := &w.data
 	treeFlatten(w)
-	var it *TreeItem
+	var it *Node
 	if row >= 0 && row < len(t.rows) {
 		it = t.rows[row]
 	}
@@ -1133,7 +1133,7 @@ func (m model) ResetMarks() {
 	w.Invalidate()
 }
 
-func (t *Tree) emitToggle(item *TreeItem, column int, value float64) {
+func (t *Tree) emitToggle(item *Node, column int, value float64) {
 	previous := t.toggling
 	t.toggling = item
 	defer func() { t.toggling = previous }()

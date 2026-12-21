@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 results=$(mktemp)
 trap 'rm -f "$results"' EXIT
-go test . -run '^TestWidgetStructure/BenchmarkCoverage$' -bench '^BenchmarkWidget$' -benchmem "$@" | tee "$results"
+go test . -run '^TestBase_BaseWidget/BenchmarkCoverage$' -bench '^BenchmarkWidget$' -benchmem "$@" | tee "$results"
 for file in widgets/*/widget.go; do
   name=${file%/*}
   for phase in layout paint; do

@@ -35,6 +35,7 @@ func TestDevice_NewTarget(t *testing.T) {
 				gl.Call("disable", glBlend)
 				gl.Call("activeTexture", glTexture0+1)
 				gl.Call("colorMask", false, false, false, false)
+
 				gl.Call("enable", 0x0B44)
 				gl.Call("cullFace", 0x0408)
 				gl.Call("enable", 0x80a0)
@@ -55,6 +56,7 @@ func TestDevice_NewTarget(t *testing.T) {
 			require.True(t, ok)
 			require.Equal(t, uint32(0x00ff00), pixel)
 			require.False(t, closed)
+
 			b.Close()
 			require.True(t, closed)
 		})

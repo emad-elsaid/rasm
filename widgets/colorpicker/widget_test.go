@@ -24,6 +24,7 @@ func colorRig(t *testing.T) (*rasm.Context, *swatch.Swatch) {
 	ctx.WinW, ctx.WinH = 400, 460
 	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
 	row := row.New(row.Opt{})
+
 	sw := swatch.New("", rasm.Color{1, 1, 1, 1}, swatch.Opt{})
 	sw.Weight = 0
 	sw.Color = [4]float32{1, 0, 0, 1}
@@ -72,6 +73,7 @@ func TestNew(t *testing.T) {
 		require.Nil(t, p.Square)
 		require.Nil(t, p.HueStrip)
 		require.Equal(t, []string{"RGB", "HSV", "HSL"}, p.Tabs.Items)
+
 		require.InDelta(t, 1, p.Tabs.Value, 0) // HSV
 		require.Equal(t, "Hex", p.Hex.Label)
 		require.NotZero(t, p.Dropper.Icon)
@@ -431,6 +433,7 @@ func pixNear(p uint32, c [4]uint8, d int) bool {
 	return rasm.AbsInt(r-int(c[0])) <= d && rasm.AbsInt(g-int(c[1])) <= d && rasm.AbsInt(b-int(c[2])) <= d
 }
 
+// shared: frame setup and drawing assertions use the same renderer in serial tests.
 var testRD = rasm.NewRenderer()
 
 func pixel(r *gpu.Raster, x, y int) uint32 {

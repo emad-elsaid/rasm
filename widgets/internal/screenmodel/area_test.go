@@ -81,6 +81,7 @@ func TestArea_Region(t *testing.T) {
 	require.True(t, RegionSetName(other, "toolbar"))
 	require.Equal(t, 3, other.Geom.Rowspan)
 	other.SetGeometry(rasm.Geom{Rowspan: 3, Columnspan: 2})
+
 	require.Equal(t, "toolbar", RegionName(other))
 	require.True(t, a.Add(other))
 	require.False(t, RegionSetName(other, "header"))

@@ -196,6 +196,7 @@ func TestWindow_GPUZeroCopy(t *testing.T) {
 				win.ctx.Dirty = append(win.ctx.Dirty, rasm.R(40*j, 140, 20, 20))
 				before := win.Frames()
 				_, err := win.host.renderWindow(win)
+
 				require.NoError(t, err)
 				require.Equal(t, before+1, win.Frames())
 				require.Equal(t, mode == "zero-copy", win.GPUZeroCopy())

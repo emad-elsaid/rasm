@@ -42,6 +42,7 @@ func TestVectorscope_SetImage(t *testing.T) {
 			require.NoError(t, drawErr)
 			i := tc.y*257 + tc.x
 			require.NotEqual(t, grid[i], r.Pixels()[i])
+
 			w.SetImage(frame)
 			_, drawErr = ctx.Render(r, 257, 257, true)
 			require.NoError(t, drawErr)

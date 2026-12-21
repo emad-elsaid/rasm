@@ -52,6 +52,7 @@ func (c *ImeComp) SetAnchor(r Rect) {
 	c.anchor = r
 }
 
+// shared: all composition resets use -1 for absent cursor and selection offsets.
 var imeNone = ImeEvent{CursorPos: -1, SelStart: -1, SelEnd: -1}
 
 // imeCompSet stores the composition text, cursor and target clause.

@@ -21,8 +21,8 @@ const (
 	NodeEventOrder    = nodegraph.NodeEventOrder
 )
 
-// NodeEditorNodeLinks returns the links between nodes in the editor.
-func NodeEditorNodeLinks(n *NodeEditor) []NodeLink {
+// NodeLinks returns the links between nodes in the editor.
+func NodeLinks(n *NodeEditor) []NodeLink {
 	if n == nil {
 		return nil
 	}
@@ -69,8 +69,8 @@ func (n *NodeEditor) applyLinks(links []NodeLink, notify bool) {
 	linksSetEx(n, indexed, notify)
 }
 
-// NodeEditorNodes returns a copy of the editor's node list.
-func NodeEditorNodes(n *NodeEditor) []*graphnode.GraphNode {
+// Nodes returns a copy of the editor's node list.
+func Nodes(n *NodeEditor) []*graphnode.GraphNode {
 	if n == nil || len(n.Kids) == 0 {
 		return nil
 	}
@@ -83,29 +83,29 @@ func NodeEditorNodes(n *NodeEditor) []*graphnode.GraphNode {
 	return nodes
 }
 
-// NodeEditorAddNode appends a node and preserves existing links.
-func NodeEditorAddNode(n *NodeEditor, node *graphnode.GraphNode) *graphnode.GraphNode {
-	return NodeEditorInsert(n, -1, node)
+// AddNode appends a node and preserves existing links.
+func AddNode(n *NodeEditor, node *graphnode.GraphNode) *graphnode.GraphNode {
+	return Insert(n, -1, node)
 }
 
-// NodeEditorInsert inserts a node at index and preserves existing links.
-func NodeEditorInsert(n *NodeEditor, index int, node *graphnode.GraphNode) *graphnode.GraphNode {
+// Insert inserts a node at index and preserves existing links.
+func Insert(n *NodeEditor, index int, node *graphnode.GraphNode) *graphnode.GraphNode {
 	if n == nil || node == nil {
 		return nil
 	}
-	links := NodeEditorNodeLinks(n)
+	links := NodeLinks(n)
 	n.AddAt(node, index)
 	SetNodeEditorLinks(n, links)
 
 	return node
 }
 
-// NodeEditorReplace substitutes a node while keeping the editor links.
-func NodeEditorReplace(n *NodeEditor, old, replacement *graphnode.GraphNode) bool {
+// Replace substitutes a node while keeping the editor links.
+func Replace(n *NodeEditor, old, replacement *graphnode.GraphNode) bool {
 	if n == nil || old == nil || replacement == nil || old.Parent != &n.Base {
 		return false
 	}
-	links := NodeEditorNodeLinks(n)
+	links := NodeLinks(n)
 	// Exclude the replacement when counting slots.
 	index, at := -1, 0
 
@@ -137,28 +137,28 @@ func NodeEditorReplace(n *NodeEditor, old, replacement *graphnode.GraphNode) boo
 	return true
 }
 
-// NodeEditorClear removes every node and link.
-func NodeEditorClear(n *NodeEditor) {
+// Clear removes every node and link.
+func Clear(n *NodeEditor) {
 	if n == nil {
 		return
 	}
 
-	for _, k := range NodeEditorNodes(n) {
+	for _, k := range Nodes(n) {
 		n.Remove(k)
 	}
 	SetNodeEditorLinks(n, nil)
 }
 
-// NodeEditorRemoveNode removes a node, its links with it.
-func NodeEditorRemoveNode(n *NodeEditor, node *graphnode.GraphNode) {
+// RemoveNode removes a node, its links with it.
+func RemoveNode(n *NodeEditor, node *graphnode.GraphNode) {
 	if n == nil || node == nil || node.Parent != &n.Base {
 		return
 	}
 	n.Remove(node)
 }
 
-// NodeEditorSelected returns the currently selected nodes.
-func NodeEditorSelected(n *NodeEditor) []*graphnode.GraphNode {
+// Selected returns the currently selected nodes.
+func Selected(n *NodeEditor) []*graphnode.GraphNode {
 	if n == nil {
 		return nil
 	}

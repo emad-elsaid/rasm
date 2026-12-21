@@ -4,10 +4,10 @@ package rasm_test
 
 import (
 	"bytes"
+	"fmt"
 	stdimage "image"
 	"image/color"
-	"path"
-	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -197,18 +197,24 @@ func (p *splitPreview) Press(*rasm.InputEvent) int {
 func (*splitPreview) Destroy() {}
 
 func widgetName(w rasm.Widget) string {
-	return path.Base(reflect.TypeOf(w).Elem().PkgPath())
+	pkg, _, _ := strings.Cut(fmt.Sprintf("%T", w), ".")
+
+	return strings.TrimPrefix(pkg, "*")
 }
 
 func widgetSamples(tb testing.TB) []rasm.Widget {
+	w := append(sampleInputs(tb), samplePanels()...)
+
+	return append(w, sampleViews()...)
+}
+
+func sampleInputs(tb testing.TB) []rasm.Widget {
 	items := []string{"One", "Two", "Three"}
-	actions := []rasm.MenuItem{{Text: "Open", Enabled: 1}, {Text: "Save", Enabled: 1}}
 	content := func() *label.Label { return label.New("Scene", label.Opt{}) }
 	color := rasm.Color{0.2, 0.5, 0.8, 1}
 	picker := func() *colorpicker.ColorPicker { return colorpicker.New(swatch.New("Color", color, swatch.Opt{})) }
 	region := func() *area.Area { return area.New("Scene", content(), area.Opt{}) }
 	node := func() *graphnode.GraphNode { return graphnode.New("Source", graphnode.Opt{Body: content()}) }
-	entry := func() *menubutton.Menubutton { return menubutton.New("File", nil, menubutton.Opt{}) }
 
 	return []rasm.Widget{
 		region(),
@@ -254,6 +260,16 @@ func widgetSamples(tb testing.TB) []rasm.Widget {
 		list.New(items, 1, list.Opt{}),
 		sampleLog(),
 		markdown.New("**Scene** and `Cube`", markdown.Opt{}),
+	}
+}
+
+func samplePanels() []rasm.Widget {
+	actions := []rasm.MenuItem{{Text: "Open", Enabled: 1}, {Text: "Save", Enabled: 1}}
+	content := func() *label.Label { return label.New("Scene", label.Opt{}) }
+	node := func() *graphnode.GraphNode { return graphnode.New("Source", graphnode.Opt{Body: content()}) }
+	entry := func() *menubutton.Menubutton { return menubutton.New("File", nil, menubutton.Opt{}) }
+
+	return []rasm.Widget{
 		menu.New(actions, menu.Opt{}),
 		menubar.New(menubar.Opt{}, entry()),
 		entry(),
@@ -282,6 +298,17 @@ func widgetSamples(tb testing.TB) []rasm.Widget {
 		reorderable.New(reorderable.Opt{}, content(), content()),
 		richtext.New([]richtext.Run{{Text: "Bold", Bold: true}, {Text: " and plain"}}, richtext.Opt{}),
 		row.New(row.Opt{}, content(), content()),
+	}
+}
+
+func sampleViews() []rasm.Widget {
+	items := []string{"One", "Two", "Three"}
+	content := func() *label.Label { return label.New("Scene", label.Opt{}) }
+	color := rasm.Color{0.2, 0.5, 0.8, 1}
+	picker := func() *colorpicker.ColorPicker { return colorpicker.New(swatch.New("Color", color, swatch.Opt{})) }
+	region := func() *area.Area { return area.New("Scene", content(), area.Opt{}) }
+
+	return []rasm.Widget{
 		screen.New(screen.Opt{}, region()),
 		screenmodal.New(&splitPreview{}),
 		scroll.New(content(), scroll.Opt{}),
@@ -305,7 +332,7 @@ func widgetSamples(tb testing.TB) []rasm.Widget {
 		sampleTimeline(),
 		toast.New("Saved", toast.Opt{Duration: -1}),
 		toggle.New("Enabled", true, toggle.Opt{}),
-		tree.New([]*tree.TreeItem{tree.Item("Scene", tree.TreeItemOpts{})}, tree.Opt{}),
+		tree.New([]*tree.Node{tree.Item("Scene", tree.NodeOpts{})}, tree.Opt{}),
 		valuestrip.New(picker()),
 		vectorfield.New("XYZ", []float64{1, 2, 3}, vectorfield.Opt{}),
 		vectorscope.New(sampleFrame(), vectorscope.Opt{}),
@@ -372,7 +399,7 @@ func sampleVideo() rasm.Widget {
 func sampleCanvas() rasm.Widget {
 	w := canvas.New(canvas.Opt{})
 	w.AddItem(
-		&canvas.CanvasItem{
+		&canvas.Item{
 			ID:     1,
 			Type:   canvas.ItemRect,
 			Coords: []float32{10, 10, 80, 80},

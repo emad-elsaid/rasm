@@ -43,21 +43,7 @@ func textPage() rasm.Widget {
 		return labelw.New(err.Error(), labelw.Opt{})
 	}
 
-	rows := []*textComparison{
-		{title: "Subpixel positioning", detail: "Keeps fractional letter spacing.", off: gpu.TextWholeAdvances},
-		{title: "Gamma correction", detail: "Lifts edge coverage (1.43).", off: gpu.TextLinearCoverage},
-		{title: "Pixel alignment", detail: "Snaps origins, preserving width.", on: gpu.TextSnap},
-		{
-			title: "TrueType hinting · Go Regular", detail: "Fits outlines to the pixel grid.",
-			off: gpu.TextSnap, on: gpu.TextSnap | gpu.TextHint,
-		},
-		{title: "LCD · horizontal RGB", detail: "Filters three samples per pixel.", on: gpu.TextLCD},
-		{
-			title: "All five · Go Regular", detail: "Anti-aliasing stays on for both.",
-			off: gpu.TextWholeAdvances | gpu.TextLinearCoverage,
-			on:  gpu.TextSnap | gpu.TextHint | gpu.TextLCD,
-		},
-	}
+	rows := textComparisons()
 
 	nodes := make([]rasm.Widget, len(rows))
 	for i, row := range rows {
@@ -91,6 +77,24 @@ func textPage() rasm.Widget {
 	return page(
 		"Inter unless noted · Median render time per paragraph (11 runs, lower is faster). Cached display and GPU upload excluded.",
 		append([]rasm.Widget{textSwitches(nodes[0].BaseWidget()), controls}, nodes...)...)
+}
+
+func textComparisons() []*textComparison {
+	return []*textComparison{
+		{title: "Subpixel positioning", detail: "Keeps fractional letter spacing.", off: gpu.TextWholeAdvances},
+		{title: "Gamma correction", detail: "Lifts edge coverage (1.43).", off: gpu.TextLinearCoverage},
+		{title: "Pixel alignment", detail: "Snaps origins, preserving width.", on: gpu.TextSnap},
+		{
+			title: "TrueType hinting · Go Regular", detail: "Fits outlines to the pixel grid.",
+			off: gpu.TextSnap, on: gpu.TextSnap | gpu.TextHint,
+		},
+		{title: "LCD · horizontal RGB", detail: "Filters three samples per pixel.", on: gpu.TextLCD},
+		{
+			title: "All five · Go Regular", detail: "Anti-aliasing stays on for both.",
+			off: gpu.TextWholeAdvances | gpu.TextLinearCoverage,
+			on:  gpu.TextSnap | gpu.TextHint | gpu.TextLCD,
+		},
+	}
 }
 
 func textSwitches(sample *rasm.Base) rasm.Widget {

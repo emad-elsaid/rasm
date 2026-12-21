@@ -29,9 +29,10 @@ func main() {
 
 import ("image/color"; "github.com/srwiley/rasterx")
 
+// shared: widgets reuse immutable icon paths across frames and windows.
 var (
 `)
-	tests.WriteString(header + "\nvar allSVGs = [...]*Icon{\n")
+	tests.WriteString(header + "\n// shared: catalog tests use one icon list.\nvar allSVGs = [...]*Icon{\n")
 
 	for _, src := range svgIcons {
 		text := sanitizeSVG(src.svg)
@@ -61,23 +62,7 @@ var (
 			box.H,
 		)
 
-		for i, path := range icon.SVGPaths {
-			s := styles[i]
-			fill := rasterx.ApplyOpacity(path.GetFillColor(), path.FillOpacity)
-			if s.fill == "none" {
-				fill.A = 0
-			}
-			fmt.Fprintf(
-				&artwork,
-				"{%q,%#v,%#v,%t,%s,%s},\n",
-				appendPath(nil, path.Path),
-				s.matrix,
-				fill,
-				path.UseNonZeroWinding,
-				s.strokeCode(path),
-				s.gradientCode(icon, path),
-			)
-		}
+		writeLayers(&artwork, icon, styles)
 		artwork.WriteString("}}\n")
 	}
 	artwork.WriteString(")\n")
@@ -85,6 +70,26 @@ var (
 	tests.WriteString("}\n")
 	write("artwork.go", artwork.Bytes())
 	write("artwork_test.go", tests.Bytes())
+}
+
+func writeLayers(artwork *bytes.Buffer, icon *oksvg.SvgIcon, styles []style) {
+	for i, path := range icon.SVGPaths {
+		s := styles[i]
+		fill := rasterx.ApplyOpacity(path.GetFillColor(), path.FillOpacity)
+		if s.fill == "none" {
+			fill.A = 0
+		}
+		fmt.Fprintf(
+			artwork,
+			"{%q,%#v,%#v,%t,%s,%s},\n",
+			appendPath(nil, path.Path),
+			s.matrix,
+			fill,
+			path.UseNonZeroWinding,
+			s.strokeCode(path),
+			s.gradientCode(icon, path),
+		)
+	}
 }
 
 func identifier(name string) string {

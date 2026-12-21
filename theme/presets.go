@@ -297,7 +297,7 @@ var DarkTheme = Theme{
 	EditorBorder:        [4]uint8{22, 22, 22, 255},
 	EditorOutline:       [4]uint8{255, 255, 255, 21},
 	EditorOutlineActive: [4]uint8{255, 255, 255, 42},
-}
+} // shared: dark theme variants start from this preset.
 
 // LightTheme is Blender's "light" preset.
 var LightTheme = Theme{
@@ -594,4 +594,4 @@ var LightTheme = Theme{
 	EditorBorder:        [4]uint8{153, 153, 153, 255},
 	EditorOutline:       [4]uint8{179, 179, 179, 255},
 	EditorOutlineActive: [4]uint8{204, 204, 204, 255},
-}
+} // shared: light theme variants start from this preset.

@@ -148,8 +148,8 @@ func (node *GraphNode) SocketX(input bool) float32 {
 	return node.State.X + node.State.Width
 }
 
-// GraphNodeSocketPos is the screen position of a node's k-th socket.
-func GraphNodeSocketPos(editor view, node *GraphNode, input bool, k int) (x, y float32, ok bool) {
+// SocketPos is the screen position of a node's k-th socket.
+func SocketPos(editor view, node *GraphNode, input bool, k int) (x, y float32, ok bool) {
 	if node == nil || node.Parent == nil || node.Parent != rasm.BaseOf(editor) {
 		return 0, 0, false
 	}
@@ -160,8 +160,8 @@ func GraphNodeSocketPos(editor view, node *GraphNode, input bool, k int) (x, y f
 	return sx(editor, node.SocketX(input)), sy(editor, node.SocketY(input, k)), true
 }
 
-// GraphNodeScreenRect is where the editor draws a node's body, in screen pixels.
-func GraphNodeScreenRect(editor view, node *GraphNode) (x, y, w, h float32) {
+// ScreenRect is where the editor draws a node's body, in screen pixels.
+func ScreenRect(editor view, node *GraphNode) (x, y, w, h float32) {
 	if node == nil || node.Parent == nil || node.Parent != rasm.BaseOf(editor) {
 		return 0, 0, 0, 0
 	}

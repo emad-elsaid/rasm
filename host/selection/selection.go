@@ -40,6 +40,7 @@ const (
 	RendererEnv = "RASM_GPU"
 )
 
+// shared: errors.Is distinguishes invalid overrides from unavailable hosts and renderers.
 var (
 	// ErrUnknownHost means a host name is not one this package knows.
 	ErrUnknownHost = errors.New("selection: unknown host")
@@ -88,6 +89,7 @@ type Selection struct {
 	Renderer RendererInfo
 }
 
+// shared: every window must see the same process overrides before consulting the environment.
 var (
 	mu               sync.Mutex
 	hostOverride     string

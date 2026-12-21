@@ -64,6 +64,7 @@ func TestDevice_OnClose(t *testing.T) {
 	target, err := d.NewTarget(8, 8)
 	require.NoError(t, err)
 	var events []string
+
 	cancel := d.OnClose(func() { events = append(events, "cancelled") })
 	cancel()
 	cancel()
@@ -79,6 +80,7 @@ func TestDevice_OnClose(t *testing.T) {
 		events = append(events, "resources")
 	})
 	r.BeginFrame(8, 8)
+
 	require.NoError(t, target.Render(func(gpu.Context) error {
 		d.Retire(func() { events = append(events, "retired") })
 

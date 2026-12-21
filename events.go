@@ -11,7 +11,7 @@ import (
 // EventKind identifies the payload delivered to an event handler.
 type EventKind int
 
-// customEventKind allocates ids after the built-in kinds.
+// shared: custom event kinds must be unique across widget packages.
 var customEventKind atomic.Int32
 
 // NewEventKind reserves a kind for a plugin event.

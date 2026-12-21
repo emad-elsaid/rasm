@@ -13,92 +13,93 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestRampEvaluate(t *testing.T) {
+func TestEvaluate(t *testing.T) {
 	rasm.SetScale(1)
 	ramp := New()
 	require.NotNil(t, ramp)
 	require.Equal(t, "ramp", ramp.Type())
-	require.Equal(t, 2, RampCount(ramp))
-	require.Equal(t, 0, RampActive(ramp))
+	require.Equal(t, 2, Count(ramp))
+	require.Equal(t, 0, Active(ramp))
 
-	pos, c, ok := RampGet(ramp, 0)
+	pos, c, ok := Get(ramp, 0)
 	require.True(t, ok)
 	require.InDelta(t, 0, pos, 0)
 	require.Equal(t, [4]float32{0, 0, 0, 1}, c)
-	pos, c, ok = RampGet(ramp, 1)
+	pos, c, ok = Get(ramp, 1)
 	require.True(t, ok)
 	require.InDelta(t, 1, pos, 0)
 	require.Equal(t, [4]float32{1, 1, 1, 1}, c)
 
-	_, _, ok = RampGet(ramp, -1)
+	_, _, ok = Get(ramp, -1)
 	require.False(t, ok)
-	_, _, ok = RampGet(ramp, RampCount(ramp))
+	_, _, ok = Get(ramp, Count(ramp))
 	require.False(t, ok)
 
-	out := RampEvaluate(ramp, 0)
+	out := Evaluate(ramp, 0)
 	require.Equal(t, [4]float32{0, 0, 0, 1}, out)
-	out = RampEvaluate(ramp, 0.5)
+	out = Evaluate(ramp, 0.5)
 	require.InDelta(t, 0.5, out[0], 1e-6)
 	require.InDelta(t, 0.5, out[1], 1e-6)
-	out = RampEvaluate(ramp, 1)
+	out = Evaluate(ramp, 1)
 	require.Equal(t, [4]float32{1, 1, 1, 1}, out)
 	// before the first and after the last stop: clamped
-	out = RampEvaluate(ramp, -2)
+	out = Evaluate(ramp, -2)
 	require.Equal(t, [4]float32{0, 0, 0, 1}, out)
-	out = RampEvaluate(ramp, 3)
+	out = Evaluate(ramp, 3)
 	require.Equal(t, [4]float32{1, 1, 1, 1}, out)
 
 	// ease (smoothstep): x=0.25 -> 0.15625
 	ramp.SetInterpolation(interpEase)
-	out = RampEvaluate(ramp, 0.25)
+	out = Evaluate(ramp, 0.25)
 	require.InDelta(t, 0.15625, out[0], 1e-6)
 	// constant: the left stop until the right one is reached
 	ramp.SetInterpolation(interpConstant)
-	out = RampEvaluate(ramp, 0.99)
+	out = Evaluate(ramp, 0.99)
 	require.Equal(t, [4]float32{0, 0, 0, 1}, out)
-	out = RampEvaluate(ramp, 1)
+	out = Evaluate(ramp, 1)
 	require.Equal(t, [4]float32{0, 0, 0, 1}, out)
-	out = RampEvaluate(ramp, 1.01)
+	out = Evaluate(ramp, 1.01)
 	require.Equal(t, [4]float32{1, 1, 1, 1}, out)
 	require.Equal(t, interpConstant, ramp.Interpolation())
 }
 
-func TestRampGet(t *testing.T) {
+func TestGet(t *testing.T) {
 	rasm.SetScale(1)
 	ramp := New()
 	pos := []float32{0.8, 0, 0.4}
 	cols := [][4]float32{
 		{1, 0, 0, 1}, {0, 0, 0, 1}, {1, 1, 1, 1},
 	}
-	RampSet(ramp, pos, cols, 3)
-	require.Equal(t, 3, RampCount(ramp))
-	require.Equal(t, 0, RampActive(ramp))
+	Set(ramp, pos, cols, 3)
+	require.Equal(t, 3, Count(ramp))
+	require.Equal(t, 0, Active(ramp))
 	// stored order is untouched; evaluation sorts
-	p, c, _ := RampGet(ramp, 0)
+	p, c, _ := Get(ramp, 0)
 	require.InDelta(t, 0.8, p, 1e-6)
 	require.Equal(t, [4]float32{1, 0, 0, 1}, c)
 
-	out := RampEvaluate(ramp, 0.2) // black -> white at 0.4, halfway
+	out := Evaluate(ramp, 0.2) // black -> white at 0.4, halfway
 	require.InDelta(t, 0.5, out[0], 1e-6)
-	out = RampEvaluate(ramp, 0.6) // white -> red at 0.8, halfway
+	out = Evaluate(ramp, 0.6) // white -> red at 0.8, halfway
 	require.InDelta(t, 1, out[0], 1e-6)
 	require.InDelta(t, 0.5, out[1], 1e-6)
 
 	// the active stop's color, clamped nowhere by the API
-	RampSetActiveColor(ramp, [4]float32{0, 1, 0, 0.5})
-	_, c, _ = RampGet(ramp, 0)
+	SetActiveColor(ramp, [4]float32{0, 1, 0, 0.5})
+	_, c, _ = Get(ramp, 0)
 	require.Equal(t, [4]float32{0, 1, 0, 0.5}, c)
 
 	ramp.SetActive(2)
-	require.Equal(t, 2, RampActive(ramp))
+	require.Equal(t, 2, Active(ramp))
 	ramp.SetActivePos(0.25)
-	p, _, _ = RampGet(ramp, 2)
+	p, _, _ = Get(ramp, 2)
 	require.InDelta(t, 0.25, p, 1e-6)
 	ramp.SetActivePos(2)
-	p, _, _ = RampGet(ramp, 2)
+	p, _, _ = Get(ramp, 2)
 	require.InDelta(t, 1, p, 1e-6)
 	ramp.AddStopAt(0.5)
-	require.Equal(t, 4, RampCount(ramp))
+
+	require.Equal(t, 4, Count(ramp))
 	require.Equal(t, 3, ramp.Active())
 	require.Equal(t, 4, ramp.Count())
 
@@ -108,54 +109,54 @@ func TestRampGet(t *testing.T) {
 func checkRampRemoval(t *testing.T, ramp *Ramp) {
 	t.Helper()
 	ramp.RemoveActive()
-	require.Equal(t, 3, RampCount(ramp))
-	require.Equal(t, 1, RampActive(ramp)) // first after sorting (pos 0)
+	require.Equal(t, 3, Count(ramp))
+	require.Equal(t, 1, Active(ramp)) // first after sorting (pos 0)
 
 	// down to one stop; further removes are no-ops
 	ramp.RemoveActive()
 	ramp.RemoveActive()
-	require.Equal(t, 1, RampCount(ramp))
+	require.Equal(t, 1, Count(ramp))
 	ramp.RemoveActive()
-	require.Equal(t, 1, RampCount(ramp))
+	require.Equal(t, 1, Count(ramp))
 
 	// interpolation and active clamp
 	ramp.SetInterpolation(99)
 	require.Equal(t, interpConstant, ramp.Interpolation())
 	ramp.SetActive(99)
-	require.Equal(t, 0, RampActive(ramp))
+	require.Equal(t, 0, Active(ramp))
 }
 
-func TestRampCount(t *testing.T) {
+func TestCount(t *testing.T) {
 	rasm.SetScale(1)
 	ramp := New()
 	ramp.X, ramp.Y, ramp.W, ramp.H = 10, 20, 201, 60
 
 	// rasm.Ctrl+click adds a stop at the pointer and starts dragging it
 	require.Equal(t, 1, ramp.Press(&rasm.InputEvent{X: 110, Mods: rasm.Ctrl}))
-	require.Equal(t, 3, RampCount(ramp))
-	require.Equal(t, 2, RampActive(ramp))
-	p, c, _ := RampGet(ramp, 2)
+	require.Equal(t, 3, Count(ramp))
+	require.Equal(t, 2, Active(ramp))
+	p, c, _ := Get(ramp, 2)
 	require.InDelta(t, 0.5, p, 1e-6)
 	require.InDelta(t, 0.5, c[0], 1e-6)
 
 	// the pointer drags it; rasm.Ctrl snaps to tenths
 	require.Equal(t, 1, ramp.Drag(&rasm.InputEvent{X: 160, Mods: rasm.Ctrl}))
-	p, _, _ = RampGet(ramp, 2)
+	p, _, _ = Get(ramp, 2)
 	require.InDelta(t, 0.8, p, 1e-6)
 	require.Equal(t, 1, ramp.Release(&rasm.InputEvent{}))
 	require.Equal(t, -1, ramp.data.drag)
 
 	// plain press selects the nearest stop and starts a drag
 	require.Equal(t, 1, ramp.Press(&rasm.InputEvent{X: 12}))
-	require.Equal(t, 0, RampActive(ramp))
+	require.Equal(t, 0, Active(ramp))
 	require.Equal(t, 0, ramp.data.drag)
 
 	// Delete removes the active stop
 	require.Equal(t, 1, ramp.Key(&rasm.InputEvent{Keysym: "Delete"}))
-	require.Equal(t, 2, RampCount(ramp))
+	require.Equal(t, 2, Count(ramp))
 	// rasm.Ctrl+Delete is not a removal
 	require.Zero(t, ramp.Key(&rasm.InputEvent{Keysym: "Delete", Mods: rasm.Ctrl}))
-	require.Equal(t, 2, RampCount(ramp))
+	require.Equal(t, 2, Count(ramp))
 }
 
 func TestRamp_Press(t *testing.T) {
@@ -169,18 +170,19 @@ func TestRamp_Press(t *testing.T) {
 			pos[i] = float32(i) / 31
 			cols[i][0] = pos[i]
 		}
-		RampSet(r, pos, cols, len(pos))
+		Set(r, pos, cols, len(pos))
 		s := coretest.New(column.New(column.Opt{}, r), 320, 100)
 		defer s.Close()
 		s.Frame()
 		s.Click(r.X+r.W/2, r.Y+5, rasm.Ctrl)
 		s.Frame()
 		require.Equal(t, 32, r.Active())
-		p, color, ok := RampGet(r, 32)
+		p, color, ok := Get(r, 32)
 		require.True(t, ok)
 		require.InDelta(t, 0.5, p, 0.01)
 		require.InDelta(t, p, color[0], 1e-6)
 		r.RemoveActive()
+
 		require.Equal(t, 32, r.Count())
 	})
 
@@ -196,9 +198,10 @@ func TestRamp_Press(t *testing.T) {
 		s.Motion(x-1, y, 0)
 		s.Release(x-1, y, 0)
 		require.Equal(t, 2, ramp.Active())
-		pos, _, _ := RampGet(ramp, 1)
+		pos, _, _ := Get(ramp, 1)
+
 		require.Equal(t, float32(1), pos)
-		moved, _, _ := RampGet(ramp, 2)
+		moved, _, _ := Get(ramp, 2)
 		require.InDelta(t, 1-1/float64(ramp.W-1), moved, 1e-6)
 	})
 
@@ -214,7 +217,7 @@ func TestRamp_Press(t *testing.T) {
 			}
 			y := ramp.Y + 5
 			s.Click(x+step, y, rasm.Ctrl)
-			pos, _, _ := RampGet(ramp, 2)
+			pos, _, _ := Get(ramp, 2)
 			require.InDelta(t, float64(x+step-ramp.X)/float64(ramp.W-1), pos, 1e-6)
 
 			s.Click(x, y, 0)
@@ -245,7 +248,7 @@ func TestRamp_Press(t *testing.T) {
 	to := ramp.X + ramp.W/4
 	s.Motion(to, y, 0)
 	s.Release(to, y, 0)
-	pos, _, _ := RampGet(ramp, 1)
+	pos, _, _ := Get(ramp, 1)
 	require.InDelta(t, float64(to-ramp.X)/float64(ramp.W-1), pos, 1e-6)
 	require.Greater(t, lum(s.Frame(), to, ramp.Y+5), 700, "active stop follows the pointer")
 }
@@ -296,6 +299,7 @@ func lum(r *gpu.Raster, x, y int) int {
 	return int((p>>16)&0xff) + int((p>>8)&0xff) + int(p&0xff)
 }
 
+// shared: frame setup and drawing assertions use the same renderer in serial tests.
 var testRD = rasm.NewRenderer()
 
 func drawRig(w, h int) *gpu.Raster {

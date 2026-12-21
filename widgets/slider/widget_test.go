@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// shared: frame setup and drawing assertions use the same renderer in serial tests.
 var testRD = rasm.NewRenderer()
 
 // drawRig points the shared test renderer at a fresh raster.
@@ -88,6 +89,7 @@ func TestNew(t *testing.T) {
 		require.Greater(t, slider.Value, 0.0)
 		require.Equal(t, 45.0, angle.Value)
 		require.False(t, angle.Selected)
+
 		ctx.Motion(x-20, above, 0)
 		ctx.Release(x-20, above, 0)
 		require.Less(t, slider.Value, 0.0)
@@ -113,6 +115,7 @@ func TestNew(t *testing.T) {
 		require.False(t, angle.Selected)
 		ctx.Motion(x-6, slider.Y+slider.H/2, 0)
 		ctx.Release(x-6, slider.Y+slider.H/2, 0)
+
 		require.Less(t, angle.Value, 45.0)
 		require.Zero(t, slider.Value)
 	})

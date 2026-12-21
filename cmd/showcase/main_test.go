@@ -2,8 +2,8 @@
 package main
 
 import (
+	"fmt"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -26,14 +26,14 @@ func TestDemo_BuildPages(t *testing.T) {
 	require.NotEmpty(t, files)
 	assets, err := makeAssets(t.TempDir())
 	require.NoError(t, err)
-	d := &demo{app: app.NewAppWith("Coverage", [2]int{1440, 1800}, app.AppOpts{}), assets: assets}
+	d := &demo{app: app.NewAppWith("Coverage", [2]int{1440, 1800}, app.Opts{}), assets: assets}
 	t.Cleanup(d.app.Close)
 	d.setupTabs(0)
 
 	shown := map[string]bool{}
 	record := func(n *rasm.Base) {
-		pkg := reflect.TypeOf(n.Widget).Elem().PkgPath()
-		shown[strings.TrimPrefix(pkg, "github.com/emad-elsaid/rasm/widgets/")] = true
+		pkg, _, _ := strings.Cut(fmt.Sprintf("%T", n.Widget), ".")
+		shown[strings.TrimPrefix(pkg, "*")] = true
 	}
 	d.app.Ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, clip [4]int) {
 		if max(n.X, clip[0]) >= min(n.X+n.W, clip[2]) || max(n.Y, clip[1]) >= min(n.Y+n.H, clip[3]) {
@@ -153,11 +153,11 @@ func (d *demo) previewSplit(root *rasm.Base) {
 	}
 
 	p := ctx.Popup(0)
-	for j := range menu.MenuRowCount(p) {
-		if menu.MenuRowText(p, j) != "Vertical Split" {
+	for j := range menu.RowCount(p) {
+		if menu.RowText(p, j) != "Vertical Split" {
 			continue
 		}
-		r := menu.MenuRowRect(p, j)
+		r := menu.RowRect(p, j)
 		x, y = r.Xmin+r.W()/2, r.Ymin+r.H()/2
 		ctx.Motion(x, y, 0)
 		ctx.Press(x, y, 0)
@@ -170,7 +170,7 @@ func (d *demo) previewSplit(root *rasm.Base) {
 }
 
 func TestDemo_SetupTabs(t *testing.T) {
-	d := &demo{app: app.NewAppWith("Themes", [2]int{1180, 840}, app.AppOpts{})}
+	d := &demo{app: app.NewAppWith("Themes", [2]int{1180, 840}, app.Opts{})}
 	t.Cleanup(d.app.Close)
 	d.setupTabs(5)
 	d.app.RenderRaster(0, 0, true)

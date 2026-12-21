@@ -58,6 +58,7 @@ func TestInspector_PerformancePage(t *testing.T) {
 		panel.Release(x, y, 0)
 		require.Equal(t, "#2", first())
 		require.Equal(t, 20*time.Millisecond, p.samples[0].Elapsed)
+
 		panel.Press(p.chart.X+5, p.chart.Y+5, 0)
 		panel.Release(p.chart.X+5, p.chart.Y+5, 0)
 		require.Same(t, rows.Row(2), p.selected)
@@ -72,6 +73,7 @@ func TestInspector_PerformancePage(t *testing.T) {
 		i.Last = Stats{Elapsed: time.Millisecond, Draws: 6}
 		i.recordFrame()
 		i.Refresh()
+
 		require.Equal(t, 2, rows.Len())
 		require.Equal(t, "#4", first())
 	})

@@ -59,6 +59,7 @@ func TestContext_UndoOnce(t *testing.T) {
 		a.SetValue(1)
 		b.SetValue(2)
 		inputEnd(ctx)
+
 		require.True(t, ctx.UndoOnce())
 		require.InDelta(t, 0.0, a.Value, 0)
 		require.InDelta(t, 0.0, b.Value, 0)
@@ -73,6 +74,7 @@ func TestContext_UndoOnce(t *testing.T) {
 		inputBegin(ctx)
 		b.SetValue(20)
 		inputEnd(ctx)
+
 		require.True(t, ctx.UndoOnce())
 		require.InDelta(t, 2.0, b.Value, 0)
 		require.True(t, ctx.UndoOnce())
@@ -109,6 +111,7 @@ func TestContext_UndoOnce(t *testing.T) {
 		n.SetValue(2)
 		inputEnd(ctx)
 		require.True(t, ctx.UndoOnce())
+
 		inputBegin(ctx)
 		n.SetValue(3) // a new edit drops the redo
 		inputEnd(ctx)
@@ -166,6 +169,7 @@ func TestContext_UndoForget(t *testing.T) {
 	inputEnd(ctx)
 	root.Remove(child)
 	undo, _ := ctx.UndoDepth()
+
 	require.Zero(t, undo)
 }
 
@@ -241,6 +245,7 @@ func TestViewFractions(t *testing.T) {
 		root.Add(n)
 		var a, b float64
 		var kinds int
+
 		ctx.Tap = func(e Event) {
 			node, kind, ref, aa, bb := rawOf(e)
 			_ = node

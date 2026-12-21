@@ -73,7 +73,7 @@ func (d *demo) refreshRender() {
 		}
 		detail = strings.Join(missing, "; ")
 	}
-	text := rendererText(plan, actual, host.HostName())
+	text := rendererText(plan, actual, host.Name())
 	if text == d.shownText && detail == d.shownTitle {
 		return
 	}
@@ -288,7 +288,7 @@ func run() error {
 	if d.assetErr != nil {
 		log.Printf("showcase: media assets unavailable: %v", d.assetErr)
 	}
-	d.app = app.NewAppWith("Rasm · Kitchen Sink", [2]int{1180, 840}, app.AppOpts{})
+	d.app = app.NewAppWith("Rasm · Kitchen Sink", [2]int{1180, 840}, app.Opts{})
 	defer d.app.Close()
 
 	d.setupTabs(*startTab)

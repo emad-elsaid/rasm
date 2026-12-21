@@ -34,6 +34,7 @@ func moduleImports(t *testing.T, env ...string) map[string][]string {
 	out, err := cmd.Output()
 	require.NoError(t, err, "%s", stderr.String())
 	dec := json.NewDecoder(strings.NewReader(string(out)))
+
 	graph := map[string][]string{}
 
 	for dec.More() {
@@ -82,6 +83,7 @@ func TestBoundaries(t *testing.T) {
 		log, err := cmd.CombinedOutput()
 		require.NoError(t, err, "%s", log)
 		data, err := os.ReadFile(out)
+
 		require.NoError(t, err)
 		require.True(t, bytes.Contains(data, []byte("RIGHTARROW")))
 		require.False(t, bytes.Contains(data, []byte("OUTLINER_COLLECTION")))

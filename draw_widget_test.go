@@ -140,6 +140,7 @@ func TestRenderer_DrawWidget(t *testing.T) {
 			Rect: rect, Aux: [4]float32{50},
 		})
 		require.NotEqual(t, countInk(noTri), countInk(tri))
+
 		openDiff := 0
 
 		for i := range tri.Pixels() {
@@ -238,6 +239,7 @@ func TestRenderer_DrawWidget(t *testing.T) {
 		rd := testFrame(other)
 		clip, r := rd.Clip, rd.R
 		rd.DrawWidget(widgetSpec(WidgetKindButton, 60))
+
 		require.Same(t, r, rd.R, "DrawWidget leaves the raster alone")
 		require.Equal(t, clip, rd.Clip, "DrawWidget balances its clip")
 		require.Positive(t, countInk(other))

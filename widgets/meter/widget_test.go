@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// shared: frame setup and drawing assertions use the same renderer in serial tests.
 var testRD = rasm.NewRenderer()
 
 // drawRig points the shared test renderer at a fresh raster.
@@ -46,6 +47,7 @@ func TestMeter_High(t *testing.T) {
 	require.InDelta(t, 2, m.High(), 0)
 	require.InDelta(t, 3, m.Optimum(), 0)
 	m.SetLow(0)
+
 	require.InDelta(t, 0.5, m.High(), 0)
 }
 

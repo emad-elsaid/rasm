@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 )
 
+// shared: nodes of the same kind use a consistent default color across graphs.
 var nodeClassColors = map[string]string{
 	"input": "#83314a", "output": "#3e232a", "shader": "#2b652b", "texture": "#79461d",
 	"color": "#6e6e23", "vector": "#3c3c83", "converter": "#246283", "geometry": "#1d725e",
@@ -61,13 +62,13 @@ func graphNodeItems(o Opt) []string {
 	return items
 }
 
-// GraphNodeInputs counts the input sockets encoded in the node items.
-func GraphNodeInputs(n *GraphNode) int {
+// Inputs counts the input sockets encoded in the node items.
+func Inputs(n *GraphNode) int {
 	return encodedSocketCount(n, true)
 }
 
-// GraphNodeOutputs counts the output sockets encoded in the node items.
-func GraphNodeOutputs(n *GraphNode) int {
+// Outputs counts the output sockets encoded in the node items.
+func Outputs(n *GraphNode) int {
 	return encodedSocketCount(n, false)
 }
 
@@ -90,8 +91,8 @@ func encodedSocketCount(n *GraphNode, input bool) int {
 	return count
 }
 
-// GraphNodeInputValue returns an int, a float or nil if the input has no field.
-func GraphNodeInputValue(n *GraphNode, index int) any {
+// InputValue returns an int, a float or nil if the input has no field.
+func InputValue(n *GraphNode, index int) any {
 	if n == nil {
 		return nil
 	}

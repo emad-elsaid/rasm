@@ -110,17 +110,20 @@ func TestBackend_Sink(t *testing.T) {
 		r.SetClip(3, 2, 5, 4)
 		r.FillRect(0, 0, 13, 9, [4]float32{0, 1, 0, 1})
 		require.NoError(t, r.EndFrameRegion(3, 2, 5, 4))
+
 		r.BeginFrame(13, 9)
 		r.SetClip(0, 0, 1, 1)
 		r.FillRect(0, 0, 1, 1, [4]float32{0, 0, 1, 0.5})
 		require.NoError(t, r.EndFrameRegion(0, 0, 1, 1))
 		got := make([]uint32, 13*9)
+
 		require.NoError(t, back.ReadFrameRegions(got, [][4]int{{3, 2, 5, 4}, {12, 8, 1, 1}}))
 		require.Zero(t, got[0])
 		require.Equal(t, uint32(0xff00ff00), got[2*13+3])
 		require.Equal(t, uint32(0xff00ff00), got[5*13+7])
 		require.Zero(t, got[5*13+8])
 		require.Equal(t, uint32(0xffff0000), got[8*13+12])
+
 		require.Error(t, back.ReadFrameRegions(got, [][4]int{{12, 8, 2, 1}}))
 		require.NoError(t, back.ReadFrame(got))
 		require.Equal(t, uint32(255), got[0]>>24)
@@ -154,6 +157,7 @@ func TestBackend_Sink(t *testing.T) {
 		r := gpu.NewRaster(fw, fh)
 		r.AttachSink(back.Sink())
 		px, ok := r.Sample(12, 10)
+
 		require.True(t, ok)
 		require.Equal(t, got[10*fw+12], px)
 

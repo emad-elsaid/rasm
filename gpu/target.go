@@ -4,11 +4,13 @@ package gpu
 
 import "errors"
 
-// ErrNoDevice means the current renderer cannot composite native GPU targets.
-var ErrNoDevice = errors.New("gpu: no native device")
-
-// ErrTarget means a target is closed, unrendered, in use or owned by a different device.
-var ErrTarget = errors.New("gpu: invalid render target")
+// shared: callers distinguish unavailable devices from invalid targets across backends.
+var (
+	// ErrNoDevice means the current renderer cannot composite native GPU targets.
+	ErrNoDevice = errors.New("gpu: no native device")
+	// ErrTarget means a target is closed, unrendered, in use or owned by a different device.
+	ErrTarget = errors.New("gpu: invalid render target")
+)
 
 // Device is borrowed from a presenter and used only on its owning goroutine.
 type Device interface {

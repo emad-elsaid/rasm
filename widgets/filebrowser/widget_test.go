@@ -26,6 +26,7 @@ func TestNew(t *testing.T) {
 		_, drawErr := ctx.Render(r, 1000, 620, true)
 		require.NoError(t, drawErr)
 		require.True(t, ctx.SetTheme("light"))
+
 		_, drawErr = ctx.Render(r, 1000, 620, false)
 		require.NoError(t, drawErr)
 
@@ -56,6 +57,7 @@ func TestNew(t *testing.T) {
 			OnSubmit: func(paths []string) { submitted, submittedSet = paths, true },
 		})
 		root.Add(fb)
+
 		require.Equal(t, "filebrowser", fb.Type())
 		require.Equal(t, dir+string(os.PathSeparator), fb.Dir())
 		require.Equal(t, "out.png", fb.File())
@@ -79,6 +81,7 @@ func TestNew(t *testing.T) {
 		require.True(t, fb.ShowHidden())
 		fb.Refresh()
 		fb.CancelDialog()
+
 		require.Equal(t, FBStateCancelled, fb.State())
 		require.Empty(t, fb.Result())
 

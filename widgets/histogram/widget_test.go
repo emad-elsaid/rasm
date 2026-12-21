@@ -12,27 +12,27 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestHistogramSet(t *testing.T) {
+func TestSet(t *testing.T) {
 	rasm.SetScale(1)
 	h := New(nil, Opt{})
 	require.NotNil(t, h)
 	require.Equal(t, "histogram", h.Type())
 	require.InDelta(t, 5, h.HeightUnits, 0)
 
-	HistogramSet(h, []float32{0, 1, 0.5}, 3, 1)
+	Set(h, []float32{0, 1, 0.5}, 3, 1)
 	d := h.data
 	require.Equal(t, 3, d.n)
 	require.Equal(t, 1, d.channels)
 	require.Equal(t, []float32{0, 1, 0.5}, d.bins)
 
 	// channels clamp to 1..3
-	HistogramSet(h, []float32{0, 1, 0.5}, 3, 0)
+	Set(h, []float32{0, 1, 0.5}, 3, 0)
 	require.Equal(t, 1, h.data.channels)
-	HistogramSet(h, []float32{0, 1, 0.5}, 3, 5)
+	Set(h, []float32{0, 1, 0.5}, 3, 5)
 	require.Equal(t, 3, h.data.channels)
 
 	// a single bin still allocates one slot
-	HistogramSet(h, []float32{0.25}, 1, 1)
+	Set(h, []float32{0.25}, 1, 1)
 	require.Equal(t, 1, h.data.n)
 	require.Len(t, h.data.bins, 1)
 }
@@ -43,7 +43,7 @@ func TestHistogram_Draw(t *testing.T) {
 		r := drawRig(240, 140)
 		h := New(nil, Opt{})
 		h.X, h.Y, h.W, h.H = 10, 10, 200, 100
-		HistogramSet(h, []float32{0, 1, 0.5}, 3, 1)
+		Set(h, []float32{0, 1, 0.5}, 3, 1)
 		h.Draw(testRD)
 
 		// The middle bin peaks above the left segment.
@@ -57,7 +57,7 @@ func TestHistogram_Draw(t *testing.T) {
 		r3 := drawRig(240, 140)
 		h3 := New(nil, Opt{})
 		h3.X, h3.Y, h3.W, h3.H = 10, 10, 200, 100
-		HistogramSet(h3, []float32{
+		Set(h3, []float32{
 			1, 0, 0,
 			0, 1, 0,
 			0, 0, 1,
@@ -83,6 +83,7 @@ func TestHistogram_Draw(t *testing.T) {
 		require.NotZero(t, h.W)
 		require.NotZero(t, h.H)
 		idx := func(x, y int) uint32 { return raster.Pixels()[y*raster.Width()+x] }
+
 		peak := pixelLum(idx(h.X+h.W/2, h.Y+2))
 		back := pixelLum(idx(h.X+2, h.Y+2))
 		require.Greater(t, peak, back+30, "the middle bin is the histogram peak")
@@ -101,6 +102,7 @@ func TestHistogram_Draw(t *testing.T) {
 		require.NoError(t, drawErr)
 		idx2 := func(x, y int) uint32 { return raster2.Pixels()[y*raster2.Width()+x] }
 		red := idx2(rgb.X+3, rgb.Y+8)
+
 		blue := idx2(rgb.X+rgb.W-4, rgb.Y+8)
 		require.Greater(t, int((red>>16)&0xff), int(red&0xff)+20)
 		require.Greater(t, int(blue&0xff), int((blue>>16)&0xff)+20)
@@ -130,6 +132,7 @@ func lum(r *gpu.Raster, x, y int) int {
 	return int((p>>16)&0xff) + int((p>>8)&0xff) + int(p&0xff)
 }
 
+// shared: frame setup and drawing assertions use the same renderer in serial tests.
 var testRD = rasm.NewRenderer()
 
 func drawRig(w, h int) *gpu.Raster {

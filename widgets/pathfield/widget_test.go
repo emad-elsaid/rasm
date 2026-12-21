@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestPathFieldBrowse(t *testing.T) {
+func TestBrowse(t *testing.T) {
 	var changed []string
 	picked := "/tmp/chosen"
 	field := New("Path", "/tmp/start", Opt{
@@ -27,20 +27,21 @@ func TestPathFieldBrowse(t *testing.T) {
 	require.True(t, field.Align)
 	text := rasm.As[*text.Text](field.Child(0))
 	button := rasm.As[*button.Button](field.Child(1))
+
 	require.Equal(t, "text", text.Type())
 	require.Equal(t, "Path", text.Label)
 	require.InDelta(t, 8, text.Weight, 1e-6)
 	require.Equal(t, "button", button.Type())
 	require.Zero(t, button.Weight)
 	require.Equal(t, icons.FileFolder, button.Icon)
-	require.True(t, PathFieldDirectory(field))
-	require.Equal(t, "/tmp/start", PathFieldValue(field))
+	require.True(t, Directory(field))
+	require.Equal(t, "/tmp/start", Value(field))
 
 	root := column.New(column.Opt{}, field)
 	coretest.Bind(root)
 	rasm.Click(button)
 	require.Equal(t, []string{"/tmp/chosen"}, changed)
-	require.Equal(t, "/tmp/chosen", PathFieldValue(field))
+	require.Equal(t, "/tmp/chosen", Value(field))
 
 	// a cancelled host picker changes nothing
 	picked = ""
@@ -56,16 +57,16 @@ func TestPathFieldBrowse(t *testing.T) {
 	require.Equal(t, "/tmp/set", changed[len(changed)-1])
 	SetPathFieldValueSilent(field, "/tmp/silent")
 	require.Equal(t, "/tmp/set", changed[len(changed)-1])
-	require.Equal(t, "/tmp/silent", PathFieldValue(field))
-	require.False(t, PathFieldDirectory(New("", "", Opt{})))
+	require.Equal(t, "/tmp/silent", Value(field))
+	require.False(t, Directory(New("", "", Opt{})))
 
 	// An unbound field has no window factory.
 	plain := New("", "/tmp/keep", Opt{Directory: true})
-	PathFieldBrowse(plain)
-	require.Equal(t, "/tmp/keep", PathFieldValue(plain))
+	Browse(plain)
+	require.Equal(t, "/tmp/keep", Value(plain))
 }
 
-func TestPathFieldValue(t *testing.T) {
+func TestValue(t *testing.T) {
 	for title, directory := range map[string]bool{"Open": false, "Select Folder": true} {
 		t.Run(title, func(t *testing.T) {
 			field := New("Path", "/old", Opt{Directory: directory})
@@ -77,9 +78,9 @@ func TestPathFieldValue(t *testing.T) {
 
 				return nil, rasm.ErrNoHost
 			}
-			PathFieldBrowse(field)
+			Browse(field)
 			require.Equal(t, title, got)
-			require.Equal(t, "/old", PathFieldValue(field))
+			require.Equal(t, "/old", Value(field))
 		})
 	}
 
@@ -87,7 +88,7 @@ func TestPathFieldValue(t *testing.T) {
 		field := New("Path", "/old", Opt{})
 		ctx := rasm.NewContext(column.New(column.Opt{}, field))
 		defer ctx.Free()
-		PathFieldBrowse(field)
-		require.Equal(t, "/old", PathFieldValue(field))
+		Browse(field)
+		require.Equal(t, "/old", Value(field))
 	})
 }

@@ -325,7 +325,7 @@ func (e *eglState) initializeDisplay(d uintptr) error {
 	return nil
 }
 
-// EGL displays are shared by handle; terminate only the last user.
+// shared: only the last backend using an EGL display handle may terminate it.
 var (
 	eglDisplaysMu sync.Mutex
 	eglDisplays   = map[uintptr]int{}

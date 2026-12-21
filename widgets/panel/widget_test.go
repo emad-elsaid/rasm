@@ -40,6 +40,7 @@ func TestPanel_Measure(t *testing.T) {
 	w, h := rasm.Natural(p, testRD)
 	require.Greater(t, w, 0)
 	rasm.Arrange(p, 0, 0, w, h, testRD)
+
 	require.Equal(t, 5, second.Y-first.Y-first.H)
 	require.Equal(t, h, second.Y+second.H+body.Padding)
 	require.True(t, rasm.Is[*Panel](p))
@@ -88,6 +89,7 @@ func TestPanel_Draw(t *testing.T) {
 			x := p.X + h/5 + s.Ctx.IconSize()/2
 			y := int(panelIconY(p))
 			pixel := func(x, y int) uint32 { return r.Pixels()[y*r.Width()+x] }
+
 			require.Equal(t, pixel(x-7, y-1), pixel(x-1, y-1))
 			stroke := false
 
@@ -112,6 +114,7 @@ func TestPanel_Draw(t *testing.T) {
 		ctx.WinW, ctx.WinH = 200, 120
 		root.X, root.Y, root.W, root.H = 0, 0, 200, 120
 		ctx.Layout()
+
 		require.Greater(t, p.H, 0)
 		rasm.DrawTree(root, testRD)
 
@@ -184,6 +187,7 @@ func TestPanel_Drag(t *testing.T) {
 		s.Press(at.X, at.Y, 0)
 		s.Motion(x, y, 0)
 		s.Frame()
+
 		require.False(t, field.Hovered())
 		require.Same(t, &p.Base, s.Ctx.Hover)
 		require.Same(t, &field.Base, s.Ctx.HitAt(x, y+y-at.Y))
@@ -227,6 +231,7 @@ func TestPanel_Drag(t *testing.T) {
 		a.Body.Add(labelNode("content"))
 		inner.Add(a)
 		outer.Add(inner)
+
 		ctx := rasm.NewContext(outer)
 		t.Cleanup(ctx.Free)
 		ctx.WinW, ctx.WinH = 240, 400
@@ -255,6 +260,7 @@ func TestPanel_Drag(t *testing.T) {
 		r.ctx.Motion(r.gripX, y, 0)
 		require.Same(t, &r.b.Base, r.root.Kids[0])
 		r.ctx.Key("", "Escape", 0)
+
 		require.Same(t, &r.a.Base, r.root.Kids[0])
 		require.Zero(t, r.a.DragMode)
 		require.Nil(t, r.ctx.Overlay.Node)
@@ -314,6 +320,7 @@ func TestPanelHeaderH(t *testing.T) {
 		sub.Body.Add(labelNode("sub body"))
 		parent.Body.Add(sub)
 		root.Add(parent)
+
 		ctx := rasm.NewContext(root)
 		t.Cleanup(ctx.Free)
 		ctx.WinW, ctx.WinH = 240, 320
@@ -344,6 +351,7 @@ func TestPanelHeaderH(t *testing.T) {
 	})
 }
 
+// shared: frame setup and drawing assertions use the same renderer in serial tests.
 var testRD = rasm.NewRenderer()
 
 func labelNode(text string) *rasm.Base {
@@ -514,6 +522,7 @@ func TestPanelDragState(t *testing.T) {
 				r.press(t, dragged)
 				to := r.cross(sibling, tc.from)
 				r.ctx.Motion(to.X, to.Y, 0)
+
 				require.True(t, r.ctx.Dragging)
 				require.Equal(t, rasm.CursorMove, r.ctx.Cursor, "the grip keeps its cursor while floating")
 
@@ -683,6 +692,7 @@ func TestPanelDragState(t *testing.T) {
 		ctx.Press(gripX, gripY, 0)
 		ctx.Motion(gripX, inner.Y+inner.H+120, 0)
 		st := panelDragState(a)
+
 		require.NotNil(t, st)
 		require.Greater(t, st.drawn.Y, inner.Y+inner.H, "the float leaves the hidden ancestor")
 		_, drawErr = ctx.Render(img, 240, 400, true)
@@ -705,6 +715,7 @@ func TestPanelDragState(t *testing.T) {
 		top := column.New(column.Opt{}).BaseWidget()
 		cover := frame.New().BaseWidget()
 		rasm.As[*frame.Frame](cover).SetBG([4]float32{0, 0.7, 0, 1})
+
 		a := New("A", Opt{})
 		a.Body.Add(labelNode("A body content"))
 		top.Add(a)
@@ -828,6 +839,7 @@ func TestPanelDragState(t *testing.T) {
 				require.Same(t, &r.b.Base, r.root.Kids[0], "a horizontal parent reorders on X")
 				require.Greater(t, st.drawn.X, r.a.X, "the float overhangs its layout slot on X")
 				const m = 6
+
 				require.Equal(t, rasm.R(st.drawn.X-m, st.drawn.Y-m, r.a.W+2*m, r.a.H+2*m), r.ctx.Overlay.Bounds,
 					"the lift rect covers the horizontal overhang")
 			})
@@ -935,6 +947,7 @@ func TestPanelDragDamage(t *testing.T) {
 			require.NoError(t, drawErr)
 			partial := append([]uint32(nil), img.Pixels()...)
 			_, drawErr = ctx.Render(img, 240, 400, true)
+
 			require.NoError(t, drawErr)
 			require.Equal(t, partial, img.Pixels(), "damage missed pixels: motion %d", i)
 		}
@@ -961,6 +974,7 @@ func TestPanel_Release(t *testing.T) {
 				to := r.cross(sibling, tc.from)
 				r.ctx.Motion(to.X, to.Y, 0)
 				st := panelDragState(dragged)
+
 				require.NotNil(t, st)
 				require.NotEqual(t, dragPoint{dragged.X, dragged.Y}, st.drawn)
 
@@ -970,6 +984,7 @@ func TestPanel_Release(t *testing.T) {
 				require.Equal(t, tc.to, moves[0].To)
 				require.Same(t, &r.b.Base, r.root.Kids[0])
 				require.Same(t, &r.a.Base, r.root.Kids[1])
+
 				require.Zero(t, dragged.DragMode)
 				require.Nil(t, panelDragState(dragged))
 				require.Nil(t, r.ctx.Overlay.Node)
@@ -997,6 +1012,7 @@ func TestPanel_Release(t *testing.T) {
 		}
 		r.press(t, r.a)
 		r.ctx.Release(r.gripX, r.gripAY, 0)
+
 		require.Same(t, &r.a.Base, r.root.Kids[0])
 		require.Zero(t, moves, "a press without motion is not a move")
 		require.Zero(t, r.a.DragMode)
@@ -1025,6 +1041,7 @@ func TestPanel_Cancel(t *testing.T) {
 			r.press(t, r.a)
 			y := r.b.Y + r.b.H/2 + 2
 			r.ctx.Motion(r.gripX, y, 0)
+
 			require.Same(t, &r.b.Base, r.root.Kids[0])
 			require.Equal(t, 1, tc.cancel(r))
 			require.Same(t, &r.a.Base, r.root.Kids[0], "the cancel restores the order")
@@ -1063,6 +1080,7 @@ func TestNew(t *testing.T) {
 	require.False(t, p.Pinned)
 }
 
+// shared: panel gestures reuse the same table of drag scenarios.
 var dragCases = []struct {
 	name, parent string
 	from, to     int

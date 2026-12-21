@@ -170,6 +170,7 @@ func TestContext_FrameNodes(t *testing.T) {
 		ctx.OpenPopup(pop, ctx.Root, nil)
 		require.Equal(t, 1, ctx.PopupCount())
 		ctx.ClosePopups()
+
 		require.Zero(t, ctx.PopupCount())
 		require.Equal(t, 1, child.frees, "a popup's children are freed, not detached")
 	})

@@ -62,6 +62,7 @@ func TestWindow_RunFor(t *testing.T) {
 		_, _, _ = user.NewProc("SendMessageW").Call(w.hwnd, 0xf, 0, 0)
 	})
 	require.ErrorIs(t, w.RunFor(time.Second), failure)
+
 	w.Raster().DetachSink()
 	w.Free()
 	require.False(t, w.IsOpen())
@@ -83,6 +84,7 @@ func TestWindow_Input(t *testing.T) {
 	_, _, _ = send.Call(w.hwnd, 0x2a3, 0, 0)
 	require.Equal(t, 20, ctx.PointerX)
 	_, _, _ = send.Call(w.hwnd, 0x202, 0, pos)
+
 	require.Same(t, &input.Base, ctx.Focus)
 	require.Nil(t, ctx.Grab)
 	_, _, _ = post.Call(w.hwnd, 0x100, 'X', 0x2d0001)
@@ -91,6 +93,7 @@ func TestWindow_Input(t *testing.T) {
 	require.NotNil(t, input.Edit)
 	require.Equal(t, "x", input.Edit.Text)
 	require.Empty(t, ctx.KeyHeld)
+
 	_, _, _ = send.Call(w.hwnd, 0x102, 0xd83d, 1)
 	_, _, _ = send.Call(w.hwnd, 0x102, 0xde80, 1)
 	require.Equal(t, "x🚀", input.Edit.Text)
@@ -169,5 +172,6 @@ func TestWindow_Free(t *testing.T) {
 	require.Greater(t, b.Frames(), before)
 	b.Free()
 	_, found := threads.Load(b.thread.id)
+
 	require.False(t, found)
 }

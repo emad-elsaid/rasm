@@ -124,7 +124,7 @@ func Supported() bool {
 	return true
 }
 
-// Window loops share process-wide quit, keep-alive, stop and wake state.
+// shared: X11 windows coordinate wakeups, shutdown and screen metrics through one host loop.
 var (
 	hostMu        sync.Mutex
 	hostWindows   = map[*Window]struct{}{}

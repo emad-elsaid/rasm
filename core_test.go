@@ -151,6 +151,7 @@ func TestInitBase(t *testing.T) {
 		require.True(t, n.Visible())
 		require.True(t, n.Enabled())
 		require.True(t, n.Visible())
+
 		require.True(t, n.arrange)
 		require.InDelta(t, 1.0, n.Weight, 0)
 		require.Equal(t, CnrAll, n.Corners)
@@ -174,6 +175,7 @@ func TestInitBase(t *testing.T) {
 		w.SetItems([]string{"A", "B"})
 		require.Equal(t, 1.0, w.Value)
 		require.Equal(t, []string{"A", "B"}, w.Items)
+
 		w.SetCurrent(1)
 		require.Equal(t, 1, w.Current)
 		w.SetValueSilent(0)
@@ -346,6 +348,7 @@ func TestBase_AddAt(t *testing.T) {
 	from, to := newTestStack().BaseWidget(), InitBase(stateful)
 	child := newTestStack().BaseWidget()
 	from.Add(child)
+
 	require.True(t, to.Add(child))
 	require.Equal(t, 1, calls)
 	require.Equal(t, to, child.Parent)

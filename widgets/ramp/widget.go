@@ -94,8 +94,8 @@ func rampEval(d *rampData, order []int, t float32) [4]float32 {
 	return out
 }
 
-// RampEvaluate samples the gradient at position t.
-func RampEvaluate(n *Ramp, t float32) [4]float32 {
+// Evaluate samples the gradient at position t.
+func Evaluate(n *Ramp, t float32) [4]float32 {
 	return rampEval(&n.data, rampSorted(&n.data), t)
 }
 
@@ -112,7 +112,7 @@ func rampChanged(n *Ramp) {
 // The change handler may free the ramp, so emit the event last.
 func rampAdd(n *Ramp, pos float32, drag bool) {
 	d := &n.data
-	c := RampEvaluate(n, pos)
+	c := Evaluate(n, pos)
 	d.active = len(d.pos)
 	d.pos = append(d.pos, pos)
 	d.col = append(d.col, c)
@@ -335,13 +335,13 @@ func rampColorSet(n *Ramp, c [4]float32) bool {
 	return true
 }
 
-// RampCount returns the number of color stops.
-func RampCount(n *Ramp) int {
+// Count returns the number of color stops.
+func Count(n *Ramp) int {
 	return n.Count()
 }
 
-// RampGet returns a stop's position and color and reports whether the index is valid.
-func RampGet(n *Ramp, i int) (float32, [4]float32, bool) {
+// Get returns a stop's position and color and reports whether the index is valid.
+func Get(n *Ramp, i int) (float32, [4]float32, bool) {
 	d := &n.data
 	if i < 0 || i >= len(d.pos) {
 		return 0, [4]float32{}, false
@@ -350,8 +350,8 @@ func RampGet(n *Ramp, i int) (float32, [4]float32, bool) {
 	return d.pos[i], d.col[i], true
 }
 
-// RampSet replaces the gradient stops with the supplied positions and colors.
-func RampSet(n *Ramp, pos []float32, rgba [][4]float32, count int) {
+// Set replaces the gradient stops with the supplied positions and colors.
+func Set(n *Ramp, pos []float32, rgba [][4]float32, count int) {
 	d := &n.data
 	count = max(0, min(count, len(pos), len(rgba)))
 	d.pos = make([]float32, count)
@@ -365,53 +365,53 @@ func RampSet(n *Ramp, pos []float32, rgba [][4]float32, count int) {
 	n.Invalidate()
 }
 
-// RampActive returns the active stop index.
-func RampActive(n *Ramp) int {
+// Active returns the active stop index.
+func Active(n *Ramp) int {
 	return n.Active()
 }
 
-// RampSetActiveColor changes the color of the active stop.
-func RampSetActiveColor(n *Ramp, rgba [4]float32) {
+// SetActiveColor changes the color of the active stop.
+func SetActiveColor(n *Ramp, rgba [4]float32) {
 	rampColorSet(n, rgba)
 }
 
-// RampSetActive selects the active stop.
-func RampSetActive(ramp *Ramp, i int) {
+// SetActive selects the active stop.
+func SetActive(ramp *Ramp, i int) {
 	if ramp != nil {
 		ramp.SetActive(i)
 	}
 }
 
-// RampSetActivePos moves the active stop.
-func RampSetActivePos(ramp *Ramp, pos float64) {
+// SetActivePos moves the active stop.
+func SetActivePos(ramp *Ramp, pos float64) {
 	if ramp != nil {
 		ramp.SetActivePos(pos)
 	}
 }
 
-// RampAddStopAt inserts a stop at pos.
-func RampAddStopAt(ramp *Ramp, pos float64) {
+// AddStopAt inserts a stop at pos.
+func AddStopAt(ramp *Ramp, pos float64) {
 	if ramp != nil {
 		ramp.AddStopAt(pos)
 	}
 }
 
-// RampRemoveActive deletes the active stop.
-func RampRemoveActive(ramp *Ramp) {
+// RemoveActive deletes the active stop.
+func RemoveActive(ramp *Ramp) {
 	if ramp != nil {
 		ramp.RemoveActive()
 	}
 }
 
-// RampSetInterpolation selects the interpolation mode.
-func RampSetInterpolation(ramp *Ramp, mode int) {
+// SetInterpolation selects the interpolation mode.
+func SetInterpolation(ramp *Ramp, mode int) {
 	if ramp != nil {
 		ramp.SetInterpolation(mode)
 	}
 }
 
-// RampInterpolation is the band's interpolation mode.
-func RampInterpolation(ramp *Ramp) int {
+// Interpolation is the band's interpolation mode.
+func Interpolation(ramp *Ramp) int {
 	if ramp != nil {
 		return ramp.Interpolation()
 	}

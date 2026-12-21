@@ -25,6 +25,7 @@ func TestScaledHeaderHeight(t *testing.T) {
 	b1.Text = "View"
 	b2 := button.New("", button.Opt{})
 	b2.Text = "Options"
+
 	sp := separator.New(separator.Opt{}).BaseWidget()
 	sp.Weight = 1
 	h.Add(b1)
@@ -45,6 +46,7 @@ func TestScaledHeaderHeight(t *testing.T) {
 	h.Arrange(testRD)
 	ofs := rasm.IRound(8 * testRD.Scale())
 	y := h.Y + (h.H-testRD.Unit())/2
+
 	require.Equal(t, h.X+ofs, b1.X)
 	require.Equal(t, y, b1.Y)
 	require.Equal(t, testRD.Unit(), b1.H)

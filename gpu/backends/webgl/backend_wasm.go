@@ -181,6 +181,7 @@ func Available() bool {
 	return availableResult
 }
 
+// shared: probing each window would allocate extra browser WebGL contexts.
 var (
 	availableOnce   sync.Once
 	availableResult bool

@@ -145,7 +145,7 @@ To customize a built-in widget, write a constructor or compose existing widgets.
 | Type | Contract | Wiring |
 |---|---|---|
 | Widget | `rasm.Widget` and optional behavior interfaces | a package with `New<Name>()` |
-| Host | `rasm.HostWindow` or `rasm.Surface` | `app.AppOpts.NewWindow` or direct construction |
+| Host | `rasm.HostWindow` or `rasm.Surface` | `app.Opts.NewWindow` or direct construction |
 | Renderer/backend | `gpu.Sink` | `raster.AttachSink(backend.Sink())` |
 
 Find widgets under `widgets/*`, hosts under `host/*`, and renderers under
@@ -200,8 +200,8 @@ to implement optional operations.
 
 `rasm.Surface` defines the presentation contract. `rasm.NewHeadlessSurface`
 returns a surface that implements it, as do `*x11.Window`, `*wayland.Window`,
-and `*wasm.Window`. Set `AppOpts.NewWindow` to supply the window factory for the app and its
-child dialogs. Set `AppOpts.A11y` or `Context.A11y` to a `rasm.A11yPublisher`
+and `*wasm.Window`. Set `app.Opts.NewWindow` to supply the window factory for the app and its
+child dialogs. Set `app.Opts.A11y` or `Context.A11y` to a `rasm.A11yPublisher`
 function to receive the tree and focused node ID after each rendered frame.
 
 `app` installs the default hooks unless you configure your own. In a raw

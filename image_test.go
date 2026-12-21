@@ -57,6 +57,7 @@ func TestContext_ImageCache(t *testing.T) {
 		path := writeCachePNG(t, 4, 4)
 		a.SetBudget(0)
 		a.SetNotify(func(any) { require.Equal(t, 1, a.Poll()) }, nil)
+
 		require.Nil(t, b.Get(path, imgFit()))
 		require.Nil(t, a.Get(path, imgFit()))
 		require.Equal(t, 1, b.Stats().Pending)
@@ -163,6 +164,7 @@ func TestContext_SetImageCache(t *testing.T) {
 	require.NotNil(t, c.animFrame(path, nil))
 	rect := R(0, 0, 4, 4)
 	imageNoteWaiter(ctx, path, rect)
+
 	v := &TimedImage{}
 	imageNoteTimed(ctx, v, rect)
 	ctx.SetImageCache(c)
@@ -176,6 +178,7 @@ func TestContext_SetImageCache(t *testing.T) {
 	ctx.FullDirty = false
 	c.source(path).animDue = Now() - time.Second
 	require.False(t, c.Tick())
+
 	v.SetFallbackFS(nil, "other.png")
 	ctx.flushImageDamage()
 	require.Empty(t, ctx.Dirty)
@@ -194,6 +197,7 @@ func TestImageCache_Clear(t *testing.T) {
 	require.Equal(t, 4, info.Width)
 	require.NotNil(t, c.animFrame(path, nil))
 	imageNoteWaiter(ctx, path, R(0, 0, 4, 4))
+
 	require.False(t, ctx.NeedsRender())
 
 	data, err := os.ReadFile(writeCachePNG(t, 9, 5))
@@ -234,6 +238,7 @@ func TestImagePassBegin(t *testing.T) {
 	_, ok := c.Info(path)
 	require.True(t, ok)
 	require.NotNil(t, c.animFrame(path, nil))
+
 	left, right := R(0, 0, 4, 4), R(8, 0, 4, 4)
 	imageNoteWaiter(a, path, left)
 	imageNoteWaiter(a, path, right)
@@ -269,6 +274,7 @@ func TestNodeImageRef(t *testing.T) {
 	r := nodeImageRef(n.BaseWidget())
 	require.Equal(t, imageRefOwned, r.kind)
 	require.Equal(t, uint32(0xFFFF0000), r.owned.Pixels(0)[0])
+
 	key := r.owned.Key
 
 	// same pixels: no new key (immediate-mode setters)
@@ -635,6 +641,7 @@ func TestImageNoteTimed(t *testing.T) {
 		v.Invalidate()
 	}
 	require.Positive(t, imageNextDue(ctx))
+
 	imagePassBegin(ctx, rect)
 	imageNoteTimed(ctx, v, rect)
 	ctx.frameTimer()
@@ -644,6 +651,7 @@ func TestImageNoteTimed(t *testing.T) {
 	require.Zero(t, v.Deadline)
 	require.Zero(t, imageNextDue(ctx))
 	_, drawErr = ctx.Render(gpu.NewRaster(220, 120), 220, 120, true)
+
 	require.NoError(t, drawErr)
 	v.Invalidate()
 	ctx.flushImageDamage()

@@ -23,14 +23,14 @@ func main() {
 	rasm.On(target, rasm.Handlers{
 		Press: func(source rasm.Widget, _ int, button, x, y int) {
 			if button == 2 {
-				menu.MenuShow(
+				menu.Show(
 					app.Ctx,
 					source,
-					[]menu.MenuItem{
+					[]menu.Item{
 						{Text: "Inspect"},
 						{Text: "Duplicate"},
 					},
-					menu.MenuOpts{
+					menu.Opts{
 						Title: "Object",
 						At:    &[2]int{x, y},
 					},
@@ -41,7 +41,7 @@ func main() {
 	app = application.NewAppWith(
 		"Context menu",
 		[2]int{520, 220},
-		application.AppOpts{Padding: new(16)},
+		application.Opts{Padding: new(16)},
 		target,
 	)
 	// #endregion context-menu
@@ -55,14 +55,14 @@ func alternate() {
 	rasm.On(target, rasm.Handlers{
 		Press: func(source rasm.Widget, _ int, button, x, y int) {
 			if button == 2 {
-				menu.MenuShow(
+				menu.Show(
 					app.Ctx,
 					source,
-					[]menu.MenuItem{
+					[]menu.Item{
 						{Text: "Add note"},
 						{Text: "Clear canvas"},
 					},
-					menu.MenuOpts{
+					menu.Opts{
 						Title: "Canvas",
 						At:    &[2]int{x, y},
 						OnPick: func(text string) {
@@ -76,7 +76,7 @@ func alternate() {
 	app = application.NewAppWith(
 		"Canvas context menu",
 		[2]int{520, 220},
-		application.AppOpts{Padding: new(16)},
+		application.Opts{Padding: new(16)},
 		target,
 	)
 	// #endregion context-menu-alternate

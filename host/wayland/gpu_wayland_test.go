@@ -79,6 +79,7 @@ func TestWindow_PresentationSink(t *testing.T) {
 	_, err := ctx.Render(r, s.w, s.h, true)
 	require.NoError(t, err)
 	require.Equal(t, rasm.R(0, 0, s.w, s.h), s.changed)
+
 	bg := target.Pixels()[0]
 	target.Pixels()[0] = ^bg
 
@@ -152,6 +153,7 @@ func TestHostState_DrawFrame(t *testing.T) {
 			require.True(t, win.full && win.renderPending)
 			require.Zero(t, win.Frames())
 			require.Zero(t, src.reads)
+
 			require.False(t, win.GPUZeroCopy())
 			require.Equal(t, mode == "resize", win.GPU())
 			require.Equal(t, mode != "resize", src.closed)

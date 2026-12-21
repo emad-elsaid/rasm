@@ -20,7 +20,7 @@ func main() {
 	})
 	root.SetFill(true)
 	example.Run(app.NewAppWith(
-		"fireball", [2]int{720, 420}, app.AppOpts{
+		"fireball", [2]int{720, 420}, app.Opts{
 			Padding: new(0),
 			Spacing: new(0),
 		}, root,

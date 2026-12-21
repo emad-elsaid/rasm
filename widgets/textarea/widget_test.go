@@ -58,13 +58,13 @@ func TestTextarea_TextValue(t *testing.T) {
 
 	ta := textareaRig(t, 200, 100)
 	ta.SetTextValue("one\ntwo")
-	require.Equal(t, "one\ntwo", TextareaText(ta))
+	require.Equal(t, "one\ntwo", Text(ta))
 	require.Equal(t, "one\ntwo", ta.TextValue())
 
-	TextareaInsert(ta, 3, "!")
+	Insert(ta, 3, "!")
 	require.Equal(t, "one!\ntwo", ta.TextValue())
-	TextareaDelete(ta, 3, 4)
-	require.Equal(t, "one\ntwo", TextareaText(ta))
+	Delete(ta, 3, 4)
+	require.Equal(t, "one\ntwo", Text(ta))
 }
 
 func TestTextarea_SetValueString(t *testing.T) {
@@ -80,7 +80,7 @@ func TestTextarea_SetValueString(t *testing.T) {
 	ctx.InInput++
 	ta.SetValueString("two\nlines")
 	ctx.InInput--
-	require.Equal(t, "two\nlines", TextareaText(ta))
+	require.Equal(t, "two\nlines", Text(ta))
 	require.Equal(t, []string{"two\nlines"}, changes)
 	undo, _ := ctx.UndoDepth()
 	require.Equal(t, 1, undo)
@@ -91,7 +91,7 @@ func TestTextarea_SetValueString(t *testing.T) {
 func TestTextarea_SetGrow(t *testing.T) {
 	ta := textareaRig(t, 100, 100)
 	ta.SetGrow(true)
-	TextareaSetText(ta, strings.Repeat("word ", 30))
+	SetText(ta, strings.Repeat("word ", 30))
 	ctx := ta.Ctx()
 	ctx.Layout()
 
@@ -133,7 +133,7 @@ func TestTextarea_Ime(t *testing.T) {
 		ctx, n, r := imeRig(t, "hello")
 		ctx.FocusNode(n)
 		require.Same(t, &n.Base, ctx.Focus)
-		TextareaSetCaret(n, 5)
+		SetCaret(n, 5)
 
 		require.Equal(t, 1, ctx.ImeEvent(rasm.ImeCompositionStart, nil))
 		require.True(t, ctx.ImeComposing())
@@ -152,7 +152,7 @@ func TestTextarea_Ime(t *testing.T) {
 		require.Equal(t, 1, ctx.ImeEvent(rasm.ImeComposition, &rasm.ImeEvent{
 			Result: "世界", CursorPos: -1, SelStart: -1, SelEnd: -1,
 		}))
-		require.Equal(t, "hello世界", TextareaText(n))
+		require.Equal(t, "hello世界", Text(n))
 
 		require.Equal(t, 1, ctx.ImeEvent(rasm.ImeCompositionEnd, nil))
 		require.False(t, ctx.ImeComposing())
@@ -162,11 +162,11 @@ func TestTextarea_Ime(t *testing.T) {
 	t.Run("ImeTextareaCommitOnEndEdit", func(t *testing.T) {
 		ctx, n, _ := imeRig(t, "hi")
 		ctx.FocusNode(n)
-		TextareaSetCaret(n, 2)
+		SetCaret(n, 2)
 		ctx.ImeEvent(rasm.ImeCompositionStart, nil)
 		ctx.ImeEvent(rasm.ImeComposition, &rasm.ImeEvent{Composite: "あ", CursorPos: 3, SelStart: -1, SelEnd: -1})
 		ctx.FocusNode(nil)
 		require.Nil(t, ctx.Focus)
-		require.Equal(t, "hiあ", TextareaText(n))
+		require.Equal(t, "hiあ", Text(n))
 	})
 }

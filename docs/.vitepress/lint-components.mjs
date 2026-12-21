@@ -10,12 +10,6 @@ const sidebar = config.themeConfig.sidebar
 const missing = new Set(widgets)
 const errors = []
 
-// These parts are demonstrated inside the controls that own them.
-const hosts = {
-  colorpicker: 'swatch', filelist: 'filebrowser', fsmenu: 'filebrowser',
-  popoverpanel: 'popover', screenmodal: 'screen',
-}
-
 function checkExamples(path, pkg) {
   const source = read(path)
   const page = examplesPlugin().transform(source, path) ?? source
@@ -31,7 +25,7 @@ function checkExamples(path, pkg) {
   if (pkg === 'viewport' && /^<ExamplePlayer name="viewport" \/>$/m.test(page)) {
     examples.push(read('../cmd/viewport/main.go'))
   }
-  const usage = new RegExp(`\\b(?:${pkg}|${hosts[pkg] ?? pkg})\\.\\w+\\(`)
+  const usage = new RegExp(`\\b${pkg}\\.\\w+\\(`)
   if (!examples.some(code => usage.test(code))) errors.push(`${path}: add a live example using ${pkg}`)
   if (new Set(examples).size !== examples.length) errors.push(`${path}: duplicate examples`)
 }

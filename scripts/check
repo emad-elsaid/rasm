@@ -14,7 +14,7 @@ quick() {
       /^package / && !header { print FILENAME ": add // SPDX-License-Identifier: GPL-3.0-or-later before package"; bad = 1 }
       /^[[:space:]]*\/\*/ { print FILENAME ":" FNR ": use short // comments"; bad = 1 }
       END { exit bad }'
-  exec scripts/test --headless . "$@" -run '^Test(MatchingSourceFiles|MatchingTestFunctions|FunctionLayout|WidgetStructure)$'
+  exec scripts/test --headless . ./internal/architecture "$@" -run '^Test(MatchingSourceFiles|MatchingTestFunctions|FunctionLayout|Base_BaseWidget)$'
 }
 
 case "$1" in

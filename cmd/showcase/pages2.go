@@ -163,7 +163,7 @@ func (d *demo) listSection() rasm.Widget {
 			d.flash("list selected %d", i)
 		},
 		OnRename: func(i int, name string) {
-			items := listw.ListViewItems(list)
+			items := listw.ViewItems(list)
 			if i >= 0 && i < len(items) {
 				items[i] = name
 				listw.SetListViewItems(list, items)
@@ -175,12 +175,12 @@ func (d *demo) listSection() rasm.Widget {
 		list,
 		fixedRow(
 			buttonw.New("Add", buttonw.Opt{OnClick: func() {
-				items := append(listw.ListViewItems(list), fmt.Sprintf("Item %d", len(listw.ListViewItems(list))+1))
+				items := append(listw.ViewItems(list), fmt.Sprintf("Item %d", len(listw.ViewItems(list))+1))
 				listw.SetListViewItems(list, items)
 				d.flash("list now has %d items", len(items))
 			}}),
 			buttonw.New("Remove", buttonw.Opt{Flat: true, OnClick: func() {
-				items := listw.ListViewItems(list)
+				items := listw.ViewItems(list)
 				if len(items) > 1 {
 					items = items[:len(items)-1]
 					listw.SetListViewItems(list, items)
@@ -194,21 +194,21 @@ func (d *demo) listSection() rasm.Widget {
 }
 
 func (d *demo) treeSection() rasm.Widget {
-	tree := treew.New([]*treew.TreeItem{
-		treew.Item("Scene", treew.TreeItemOpts{Icon: icons.SceneData, Data: "scene"},
-			treew.Item("Cube", treew.TreeItemOpts{Icon: icons.MeshCube}),
-			treew.Item("Camera", treew.TreeItemOpts{Icon: icons.CameraData}),
-			treew.Item("Collection", treew.TreeItemOpts{Icon: icons.OutlinerCollection},
-				treew.Item("Light", treew.TreeItemOpts{Icon: icons.Light}),
+	tree := treew.New([]*treew.Node{
+		treew.Item("Scene", treew.NodeOpts{Icon: icons.SceneData, Data: "scene"},
+			treew.Item("Cube", treew.NodeOpts{Icon: icons.MeshCube}),
+			treew.Item("Camera", treew.NodeOpts{Icon: icons.CameraData}),
+			treew.Item("Collection", treew.NodeOpts{Icon: icons.OutlinerCollection},
+				treew.Item("Light", treew.NodeOpts{Icon: icons.Light}),
 			),
 		),
 	}, treew.Opt{
 		Rows:    6,
 		Columns: []string{"hide", "render"},
-		OnChange: func(it *treew.TreeItem) {
+		OnChange: func(it *treew.Node) {
 			d.flash("tree selected %q", it.Label())
 		},
-		OnToggle: func(it *treew.TreeItem, column string, value bool) {
+		OnToggle: func(it *treew.Node, column string, value bool) {
 			d.flash("tree %q %s=%v", it.Label(), column, value)
 		},
 	})
@@ -584,7 +584,7 @@ func (d *demo) menusPage() rasm.Widget {
 		}})),
 	)
 
-	pieItems := []menu.MenuItem{
+	pieItems := []menu.Item{
 		{Text: "Object", OnClick: func() { d.flash("pie → Object") }},
 		{Text: "Edit", OnClick: func() { d.flash("pie → Edit") }},
 		{Text: "Sculpt", OnClick: func() { d.flash("pie → Sculpt") }},
@@ -594,18 +594,18 @@ func (d *demo) menusPage() rasm.Widget {
 	}
 	pie := section("Pie menu", "A radial menu at a fixed point; click a slice to pick.",
 		fixedRow(buttonw.New("Open pie menu", buttonw.Opt{Icon: icons.EditmodeHlt, OnClick: func() {
-			pie.PieMenuShow(d.app.Ctx, pieItems, "Mode", 700, 400)
+			pie.Show(d.app.Ctx, pieItems, "Mode", 700, 400)
 			d.flash("pie menu opened")
 		}})),
 	)
 
 	codeMenu := section("Menus from code", "MenuShow also works with no owner, at an explicit point.",
 		fixedRow(buttonw.New("Open at 760, 480", buttonw.Opt{OnClick: func() {
-			menu.MenuShow(d.app.Ctx, nil, []menu.MenuItem{
+			menu.Show(d.app.Ctx, nil, []menu.Item{
 				{Text: "Alpha", OnClick: func() { d.flash("code menu → Alpha") }},
 				{Text: "Beta", Checked: new(true), OnClick: func() { d.flash("code menu → Beta") }},
 				{Text: "Disabled", Disabled: true},
-			}, menu.MenuOpts{Title: "From code", At: &[2]int{760, 480}})
+			}, menu.Opts{Title: "From code", At: &[2]int{760, 480}})
 			d.flash("code menu opened")
 		}})),
 	)
@@ -623,7 +623,7 @@ func (d *demo) menusPage() rasm.Widget {
 }
 
 func (d *demo) menuBar() rasm.Widget {
-	fileMenu := menubutton.New("File", []menu.MenuItem{
+	fileMenu := menubutton.New("File", []menu.Item{
 		{
 			Text: "New", Icon: icons.FileNew, Shortcut: "Ctrl N", Description: "New file",
 			OnClick: func() { d.flash("menu → New") },
@@ -636,19 +636,19 @@ func (d *demo) menuBar() rasm.Widget {
 			Text: "Save", Icon: icons.FileTick, Shortcut: "Ctrl S",
 			OnClick: func() { d.flash("menu → Save") },
 		},
-		menu.MenuSeparator(),
-		{Text: "Recent", Sub: []menu.MenuItem{
+		menu.Separator(),
+		{Text: "Recent", Sub: []menu.Item{
 			{Text: "scene.blend", OnClick: func() { d.flash("menu → recent scene.blend") }},
 			{Text: "other.blend", OnClick: func() { d.flash("menu → recent other.blend") }},
 		}},
-		menu.MenuSeparator(),
+		menu.Separator(),
 		{Text: "Quit", Icon: icons.X, OnClick: func() { d.flash("menu → Quit (demo only)") }},
 	}, menubutton.Opt{})
 
-	editMenu := menubutton.New("Edit", []menu.MenuItem{
+	editMenu := menubutton.New("Edit", []menu.Item{
 		{Text: "Undo", Shortcut: "Ctrl Z", OnClick: func() { d.flash("menu → Undo") }},
 		{Text: "Redo", Shortcut: "Ctrl Shift Z", OnClick: func() { d.flash("menu → Redo") }},
-		menu.MenuSeparator(),
+		menu.Separator(),
 		{
 			Text: "Wireframe", Icon: icons.MeshData, Checked: new(true),
 			OnClick: func() { d.flash("menu → Wireframe checked") },
@@ -678,11 +678,11 @@ func (d *demo) contextMenu() rasm.Widget {
 			return
 		}
 		at := &[2]int{ctxBox.X + x, ctxBox.Y + y}
-		menu.MenuShow(d.app.Ctx, ctxBox, []menu.MenuItem{
+		menu.Show(d.app.Ctx, ctxBox, []menu.Item{
 			{Text: "Cut", Shortcut: "Ctrl X", OnClick: func() { d.flash("context → Cut") }},
 			{Text: "Copy", Shortcut: "Ctrl C", OnClick: func() { d.flash("context → Copy") }},
 			{Text: "Paste", Shortcut: "Ctrl V", OnClick: func() { d.flash("context → Paste") }},
-		}, menu.MenuOpts{Title: "Context", At: at})
+		}, menu.Opts{Title: "Context", At: at})
 		d.flash("context menu at %d,%d", at[0], at[1])
 	}})
 	context := section("Context menus", "Right-click in the box; the popup is placed at the pointer.", ctxBox)

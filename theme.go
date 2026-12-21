@@ -22,8 +22,7 @@ type (
 	Theme = theme.Theme
 )
 
-// The active theme, its generation and its mode are read from render and
-// app goroutines alike; every write replaces an immutable snapshot.
+// shared: app and render goroutines read the same active theme and generation.
 var (
 	initialTheme = theme.DarkTheme
 	activeTheme  atomic.Pointer[Theme]
@@ -80,7 +79,7 @@ func ThemeName() string {
 }
 
 // ErrUnknownTheme is returned for a theme name that resolves to nothing.
-var ErrUnknownTheme = errors.New("unknown theme")
+var ErrUnknownTheme = errors.New("unknown theme") // shared: callers can distinguish lookup failures from bad files.
 
 // SetTheme selects a registered theme or preset, leaving the theme unchanged on ErrUnknownTheme.
 func SetTheme(name string) error {
@@ -117,6 +116,7 @@ func themeFromName(name string) int {
 	return -1
 }
 
+// shared: serialize startup theme selection from RASM_THEME across contexts.
 var themeEnvMu sync.Mutex
 
 func themeEnvInit() {
@@ -208,6 +208,7 @@ type runtimeSettings struct {
 // DefaultTextMode aligns glyphs to pixels with grayscale coverage.
 const DefaultTextMode = gpu.TextSnap
 
+// shared: contexts inherit a common snapshot of application style defaults.
 var currentSettings atomic.Pointer[runtimeSettings]
 
 func settingsNow() *runtimeSettings {
@@ -284,7 +285,7 @@ func SetTextShadow(on bool) {
 	})
 }
 
-// Both widget (1) and title (3) shadows use filtering.
+// shared: SetTextShadowStyle sets the default for all text renderers.
 var defaultShadow atomic.Int32
 
 func init() {

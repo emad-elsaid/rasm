@@ -29,6 +29,7 @@ func TestPixelFont_Paragraph(t *testing.T) {
 		_, err = inter.Paragraph("A", int(^uint(0)>>1), 2, 0, 0, 0)
 		require.Error(t, err)
 		_, err = inter.Paragraph("A\nB", 1024, 8192, 0, 0, 0)
+
 		require.Error(t, err)
 	})
 

@@ -154,6 +154,22 @@ func loadGL(proc func(string) uintptr) (*glAPI, error) {
 		purego.RegisterFunc(dst, p)
 	}
 
+	g.bindStateAndShaders(bind)
+	g.bindDrawing(bind)
+
+	if len(missing) > 0 {
+		_ = purego.Dlclose(lib)
+
+		return nil, fmt.Errorf("%w: missing %v", ErrNoGL, missing)
+	}
+
+	g.pixelStorei(glUnpackAlignment, 1)
+	g.pixelStorei(glPackAlignment, 1)
+
+	return g, nil
+}
+
+func (g *glAPI) bindStateAndShaders(bind func(string, any)) {
 	for _, item := range []struct {
 		name string
 		dst  any
@@ -193,7 +209,16 @@ func loadGL(proc func(string) uintptr) (*glAPI, error) {
 		{"glGetUniformLocation", &g.getUniformLocation},
 		{"glUniform1i", &g.uniform1i},
 		{"glUniform2f", &g.uniform2f},
+	} {
+		bind(item.name, item.dst)
+	}
+}
 
+func (g *glAPI) bindDrawing(bind func(string, any)) {
+	for _, item := range []struct {
+		name string
+		dst  any
+	}{
 		{"glGenBuffers", &g.genBuffers},
 		{"glBindBuffer", &g.bindBuffer},
 		{"glBufferData", &g.bufferData},
@@ -221,17 +246,6 @@ func loadGL(proc func(string) uintptr) (*glAPI, error) {
 	} {
 		bind(item.name, item.dst)
 	}
-
-	if len(missing) > 0 {
-		_ = purego.Dlclose(lib)
-
-		return nil, fmt.Errorf("%w: missing %v", ErrNoGL, missing)
-	}
-
-	g.pixelStorei(glUnpackAlignment, 1)
-	g.pixelStorei(glPackAlignment, 1)
-
-	return g, nil
 }
 
 func (g *glAPI) close() {

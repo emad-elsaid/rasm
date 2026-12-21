@@ -38,6 +38,7 @@ type taskList struct {
 	status *label.Label
 }
 
+// shared: task rows and status labels use one palette for completion states.
 var (
 	accent = rasm.Color{0.42, 0.78, 0.62, 1}
 	muted  = rasm.Color{0.58, 0.61, 0.66, 1}
@@ -177,7 +178,7 @@ func buildApp() *app.App {
 
 	padding, spacing := 12, 8
 
-	return app.NewAppWith("Daybook", [2]int{520, 600}, app.AppOpts{
+	return app.NewAppWith("Daybook", [2]int{520, 600}, app.Opts{
 		Padding: &padding,
 		Spacing: &spacing,
 	},

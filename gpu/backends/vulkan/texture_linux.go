@@ -90,19 +90,7 @@ func (b *Backend) makeTexture(w, h int, nearest bool, usage uint32) (t *texture,
 		}
 	}(t)
 
-	img := imageCreateInfo{
-		SType:         stImageCreateInfo,
-		ImageType:     vkImageType2D,
-		Format:        vkFormatRGBA8UNorm,
-		Extent:        extent3D{uint32(w), uint32(h), 1},
-		MipLevels:     1,
-		ArrayLayers:   1,
-		Samples:       vkSampleCount1,
-		Tiling:        vkImageTilingOptimal,
-		Usage:         vkImageUsageSampled | vkImageUsageTransferDst | usage,
-		SharingMode:   vkSharingModeExclusive,
-		InitialLayout: vkImageLayoutUndefined,
-	}
+	img := colorImageInfo(w, h, vkFormatRGBA8UNorm, vkImageUsageSampled|vkImageUsageTransferDst|usage)
 	if res := a.createImage(b.dev, &img, nil, &t.image); res != 0 {
 		return nil, fmt.Errorf("vulkan: texture image: %d", res)
 	}
@@ -121,15 +109,7 @@ func (b *Backend) makeTexture(w, h int, nearest bool, usage uint32) (t *texture,
 		return nil, fmt.Errorf("vulkan: bind texture memory: %d", res)
 	}
 
-	view := imageViewCreateInfo{
-		SType:    stImageViewCreateInfo,
-		Image:    t.image,
-		ViewType: vkImageViewType2D,
-		Format:   vkFormatRGBA8UNorm,
-		SubresourceRange: imageSubresourceRange{
-			AspectMask: vkImageAspectColor, LevelCount: 1, LayerCount: 1,
-		},
-	}
+	view := colorViewInfo(t.image, vkFormatRGBA8UNorm)
 	if res := a.createImageView(b.dev, &view, nil, &t.view); res != 0 {
 		return nil, fmt.Errorf("vulkan: texture view: %d", res)
 	}
@@ -230,7 +210,6 @@ func (b *Backend) markDirtyRect(t *texture, x, y, w, h int, pix []byte, pitch in
 // buffer, transitioning each image to shader-read layout. The buffer is
 // sized before recording: freeing it mid-record would dangle the copies.
 func (b *Backend) recordUploads() {
-	a := b.api
 	all := make([]*texture, 0, len(b.textures)+1)
 	if b.blank != nil {
 		all = append(all, b.blank)
@@ -265,36 +244,40 @@ func (b *Backend) recordUploads() {
 	}
 
 	for _, j := range jobs {
-		t := j.t
-		barrier := b.imageBarrier(t.image, t.layout, vkImageLayoutTransferDst)
-		a.cmdPipelineBarrier(b.cmd, vkPipelineStageAllCommands, vkPipelineStageAllCommands,
-			0, 0, nil, 0, nil, 1, &barrier)
-		r := t.dirtyRect
-		if r[2] <= 0 || r[3] <= 0 {
-			r = [4]int{0, 0, t.w, t.h}
-		}
-		region := bufferImageCopy{
-			SType:            stBufferImageCopy2,
-			BufferOffset:     uint64(j.off),
-			ImageSubresource: imageSubresourceLayers{AspectMask: vkImageAspectColor, LayerCount: 1},
-			ImageOffset:      offset3D{X: int32(r[0]), Y: int32(r[1])},
-			ImageExtent:      extent3D{uint32(r[2]), uint32(r[3]), 1},
-		}
-		copyInfo := copyBufferToImageInfo2{
-			SType:          stCopyBufferToImageInfo2,
-			SrcBuffer:      b.staging,
-			DstImage:       t.image,
-			DstImageLayout: vkImageLayoutTransferDst,
-			RegionCount:    1,
-			PRegions:       &region,
-		}
-		a.cmdCopyBufferToImage2(b.cmd, &copyInfo)
-		barrier = b.imageBarrier(t.image, vkImageLayoutTransferDst, vkImageLayoutShaderReadOnly)
-		a.cmdPipelineBarrier(b.cmd, vkPipelineStageAllCommands, vkPipelineStageAllCommands,
-			0, 0, nil, 0, nil, 1, &barrier)
-		t.layout = vkImageLayoutShaderReadOnly
-		t.dirty = nil
+		b.recordTextureUpload(j.t, j.off)
 	}
+}
+
+func (b *Backend) recordTextureUpload(t *texture, off int) {
+	a := b.api
+	barrier := b.imageBarrier(t.image, t.layout, vkImageLayoutTransferDst)
+	a.cmdPipelineBarrier(b.cmd, vkPipelineStageAllCommands, vkPipelineStageAllCommands,
+		0, 0, nil, 0, nil, 1, &barrier)
+	r := t.dirtyRect
+	if r[2] <= 0 || r[3] <= 0 {
+		r = [4]int{0, 0, t.w, t.h}
+	}
+	region := bufferImageCopy{
+		SType:            stBufferImageCopy2,
+		BufferOffset:     uint64(off),
+		ImageSubresource: imageSubresourceLayers{AspectMask: vkImageAspectColor, LayerCount: 1},
+		ImageOffset:      offset3D{X: int32(r[0]), Y: int32(r[1])},
+		ImageExtent:      extent3D{uint32(r[2]), uint32(r[3]), 1},
+	}
+	copyInfo := copyBufferToImageInfo2{
+		SType:          stCopyBufferToImageInfo2,
+		SrcBuffer:      b.staging,
+		DstImage:       t.image,
+		DstImageLayout: vkImageLayoutTransferDst,
+		RegionCount:    1,
+		PRegions:       &region,
+	}
+	a.cmdCopyBufferToImage2(b.cmd, &copyInfo)
+	barrier = b.imageBarrier(t.image, vkImageLayoutTransferDst, vkImageLayoutShaderReadOnly)
+	a.cmdPipelineBarrier(b.cmd, vkPipelineStageAllCommands, vkPipelineStageAllCommands,
+		0, 0, nil, 0, nil, 1, &barrier)
+	t.layout = vkImageLayoutShaderReadOnly
+	t.dirty = nil
 }
 
 // ensureStaging grows the mapped staging buffer to at least size bytes.

@@ -28,7 +28,7 @@ func main() {
 
 	for i, color := range colors {
 		x := float32(i * 60)
-		palette.AddItem(&canvas.CanvasItem{
+		palette.AddItem(&canvas.Item{
 			ID: i + 1, Type: canvas.ItemRoundrect, Radius: 6,
 			Coords: []float32{x, 4, x + 56, 88}, Fill: color,
 		})

@@ -68,8 +68,8 @@ jobs:
           (cd .base && apidiff -m -w "$RUNNER_TEMP/base.api" "$(go list -m)")
           apidiff -m "$RUNNER_TEMP/base.api" "$(go list -m)" | tee "$RUNNER_TEMP/api.diff"
           sed 's/^/    /' "$RUNNER_TEMP/api.diff" >> "$GITHUB_STEP_SUMMARY"
-      - name: Check new shared state
-        run: RASM_BASE_DIR="$PWD/.base" go test ./internal/architecture -run TestGlobals -count=1
+      - name: Check shared state
+        run: go test ./internal/architecture -run TestGlobals -count=1
       - name: Compare widget layout and paint
         shell: bash
         run: |
@@ -116,6 +116,15 @@ jobs:
           version: v2.16.0
       - name: Lint without animation
         run: golangci-lint run --build-tags=noanim ./...
+      - name: Lint Android host and probe
+        run: |
+          golangci-lint run ./host/android
+          cd experiments/android
+          golangci-lint run --config ../../.golangci.yml ./...
+        env:
+          GOOS: android
+          GOARCH: arm64
+          CGO_ENABLED: "0"
       - name: Lint WebAssembly
         run: |
           golangci-lint run ./...
@@ -152,7 +161,7 @@ jobs:
       - name: wasm build
         run: GOOS=js GOARCH=wasm go build ./...
       - name: WebAssembly widget pixels
-        run: GOOS=js GOARCH=wasm scripts/test --headless -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" -run '^TestWidgetPixels$' .
+        run: GOOS=js GOARCH=wasm scripts/test --headless -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" -run '^TestDrawTree$' .
       - name: Build Android ARM64 pixel tests
         run: GOOS=android GOARCH=arm64 CGO_ENABLED=0 go test -c -o "$RUNNER_TEMP/widget.test" .
       - name: Check both benchmarks for every widget
@@ -178,7 +187,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y jq fonts-noto-cjk fonts-noto-color-emoji \
             libegl1:i386 libegl-mesa0:i386 libgles2:i386 libgl1-mesa-dri:i386
-      - name: Run 32-bit tests without the PR-only base comparison
+      - name: Run 32-bit tests
         run: scripts/test --386
 
   desktop:
@@ -260,7 +269,7 @@ jobs:
           CGO_ENABLED: "0"
       - name: Compare every widget against shared software pixels
         shell: bash
-        run: scripts/test --headless -run '^TestWidgetPixels$' .
+        run: scripts/test --headless -run '^TestDrawTree$' .
         env:
           CGO_ENABLED: "0"
       - name: Widget behavior

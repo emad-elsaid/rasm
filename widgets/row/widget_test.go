@@ -17,6 +17,7 @@ func TestRow_Arrange(t *testing.T) {
 	a.SetWeight(3)
 	b.SetWeight(1)
 	row.Add(a)
+
 	row.Add(b)
 	row.X, row.Y = 0, 0
 	row.W, row.H = 400, 20

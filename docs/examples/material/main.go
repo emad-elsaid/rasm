@@ -17,7 +17,7 @@ import (
 
 func main() {
 	editor := newEditor()
-	app := app.NewAppWith("Material", [2]int{620, 484}, app.AppOpts{Padding: new(0)}, editor)
+	app := app.NewAppWith("Material", [2]int{620, 484}, app.Opts{Padding: new(0)}, editor)
 	app.Ctx.SetTheme("dark")
 	app.Ctx.Theme.NodeBack = [4]uint8{16, 17, 19, 255}
 	app.Ctx.Theme.NodeGrid = [4]uint8{50, 51, 56, 255}
@@ -56,7 +56,7 @@ func rampNode() *graphnode.GraphNode {
 	publish := func([]colorramp.ColorStop) {
 		var colors material.Palette
 		for i := range colors {
-			colors[i] = colorramp.ColorRampEvaluate(ramp, float64(i)/511)
+			colors[i] = colorramp.Evaluate(ramp, float64(i)/511)
 		}
 		color.Set(&colors)
 	}

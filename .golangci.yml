@@ -22,8 +22,7 @@ linters:
   settings:
     depguard:
       rules:
-        production:
-          files: [$all, "!$test"]
+        all:
           deny:
             - pkg: reflect$
               desc: Use a type switch or generic assertion instead.
@@ -33,7 +32,7 @@ linters:
         - pattern: '^reflect\.'
           msg: Use a type switch or generic assertion instead.
     funlen:
-      lines: -1
+      lines: 60
       statements: 40
     gocognit:
       min-complexity: 25
@@ -44,7 +43,6 @@ linters:
     revive:
       rules:
         - name: exported
-          arguments: [disableStutteringCheck]
         - name: package-comments
         - name: early-return
         - name: indent-error-flow
@@ -57,22 +55,15 @@ linters:
         - name: bool-literal-in-expr
         - name: confusing-naming
     wsl_v5:
-      default: none
+      default: all
       branch-max-lines: 1
-      enable:
-        - for
-        - range
-        - return
-        - switch
   exclusions:
     rules:
+      # Test length depends on inline subtests, checked by internal/architecture.
       - path: _test\.go$
-        linters: [forbidigo]
-      # Arabic_teh is the canonical X11 name for U+062A.
-      - path: ^host/x11/keysyms_(data|x11)\.go$
-        source: 'Arabic_teh"'
-        linters:
-          - misspell
+        source: '^func Test\w*\([^)]*\*(\w+\.)?T\)'
+        text: "^Function 'Test[^']*' is too long"
+        linters: [funlen]
       # Native builds omit JS/WASM-only call sites; CI checks that target separately.
       - path: ^host/wasm/
         linters:

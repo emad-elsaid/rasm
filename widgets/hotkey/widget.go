@@ -25,11 +25,12 @@ func New(label, value string, o Opt) *Hotkey {
 	return w
 }
 
-// HotkeyCapturing reports whether the field is listening for a key combination.
-func HotkeyCapturing(n *Hotkey) bool {
+// Capturing reports whether the field is listening for a key combination.
+func Capturing(n *Hotkey) bool {
 	return n != nil && n.capturing
 }
 
+// shared: hotkey fields display the same labels for platform key symbols.
 var keyLabelNames = []struct{ ks, name string }{
 	{"space", "Spacebar"},
 	{"Return", "Return"},

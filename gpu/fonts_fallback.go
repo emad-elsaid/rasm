@@ -28,6 +28,7 @@ type fallbackRange struct {
 	group  int
 }
 
+// shared: all faces classify missing runes by the same Unicode ranges.
 var fallbackRanges = []fallbackRange{
 	{0x1100, 0x11ff, fallbackHangul},
 	{0x3130, 0x318f, fallbackHangul},
@@ -61,8 +62,7 @@ func fallbackGroup(cp int) int {
 	return fallbackAny
 }
 
-// Bold faces, most wanted first (bold text drawn with a real bold face, not
-// a smeared regular one); a group without one falls back to its regular.
+// shared: every script group prefers a real bold face before synthesizing bold.
 var fallbackBoldFiles = [fallbackGroups]string{
 	"", "", "", "", "",
 	"seguisym.ttf|NotoSansSymbols2-Regular.ttf|DejaVuSans-Bold.ttf",
@@ -70,8 +70,7 @@ var fallbackBoldFiles = [fallbackGroups]string{
 	"NotoSans-Bold.ttf|segoeuib.ttf|arialbd.ttf|DejaVuSans-Bold.ttf",
 }
 
-// Most wanted first: the bundled Noto (RASM_FONT_DIR), then Windows, macOS,
-// then Linux.
+// shared: all regular faces try bundled Noto before Windows, macOS and Linux fonts.
 var fallbackRegularFiles = [fallbackGroups]string{
 	// Hangul
 	"NotoSansKR-Regular.otf|malgun.ttf|AppleSDGothicNeo.ttc|NotoSansCJK-Regular.ttc|" +
@@ -113,10 +112,10 @@ func fallbackFilesFor(group, bold int) string {
 	return fallbackRegularFiles[group]
 }
 
-// foundFiles caches resolved paths and records misses as empty strings.
+// shared: contexts reuse font path lookups, including misses stored as empty strings.
 var foundFiles = newTextCache[string, string](1 << 20)
 
-// groupStyles caches OS/2 styles by font path.
+// shared: reading a font's OS/2 style once serves every size of that face.
 var groupStyles = newTextCache[string, int](1 << 20)
 
 // findFontFile returns the first readable path in search order or an empty string.
@@ -156,6 +155,7 @@ func findFontFile(name string) string {
 	return foundFiles.putCurrent(name, path, int64(len(name))+int64(len(path)), generation)
 }
 
+// shared: family aliases resolve to the same ordered file candidates in every context.
 var genericFiles = []struct {
 	names string
 	files [4]string

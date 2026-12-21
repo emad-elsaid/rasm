@@ -37,6 +37,7 @@ func requireInitialImeState(t *testing.T, ctx *rasm.Context, n *text.Text) {
 	require.Equal(t, n.X, st.X)
 	require.Equal(t, n.Y+n.H+1, st.Y)
 	st, changed = ctx.ImeState()
+
 	require.False(t, changed, "nothing changed")
 	require.Equal(t, 0, st.Restart)
 }
@@ -70,6 +71,7 @@ func TestContext_ImeEvent(t *testing.T) {
 		require.True(t, te.Ime.CandValid)
 		require.True(t, te.Ime.CaretValid)
 		st, changed := ctx.ImeState()
+
 		require.True(t, changed)
 		require.Greater(t, st.X, n.X)
 		require.Greater(t, st.CaretX, n.X)
@@ -164,6 +166,7 @@ func TestContext_ImeCommit(t *testing.T) {
 	ctx.ImeEvent(rasm.ImeCompositionStart, nil)
 	ctx.ImeEvent(rasm.ImeComposition, &rasm.ImeEvent{Composite: "あ", CursorPos: 3, SelStart: -1, SelEnd: -1})
 	ctx.FocusNode(nil) // end edit: the composite is inserted
+
 	require.Nil(t, ctx.Focus)
 	require.Nil(t, n.Edit)
 	require.Equal(t, "abcあ", n.Text)

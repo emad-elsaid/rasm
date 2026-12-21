@@ -148,8 +148,6 @@ func fbBuildHeader(f *filemodel.Browser) {
 	f.BHidden.IconOn = icons.HideOff
 }
 
-var fbCategoryTitles = [FBCatNum]string{"Volumes", "System", "Bookmarks", "Recent"}
-
 func fbBuildSide(w *Filebrowser) {
 	f := w.state
 	f.Side = column.New(column.Opt{})
@@ -159,10 +157,10 @@ func fbBuildSide(w *Filebrowser) {
 
 	f.Side.Spacing = int(0.2 * float32(rd.Unit()))
 
-	for c := range FBCatNum {
+	for c, title := range [FBCatNum]string{"Volumes", "System", "Bookmarks", "Recent"} {
 		w.lists[c] = fsmenu.New()
 		w.lists[c].BindPlaces(filemodel.PlacesLink(f, FBCategory(c)))
-		f.Side.Add(panel.New(fbCategoryTitles[c], panel.Opt{}, w.lists[c]))
+		f.Side.Add(panel.New(title, panel.Opt{}, w.lists[c]))
 	}
 }
 
@@ -349,8 +347,6 @@ func (w *Filebrowser) Key(e *rasm.InputEvent) int {
 	return filemodel.Keymap(w.state, e)
 }
 
-var fbDialogTitles = [...]string{"Open", "Save As", "Select Folder"}
-
 // FileDialog requires the factory to return a non-nil window on success.
 func FileDialog(
 	newWindow func(string, *rasm.Context, int, int) (rasm.HostWindow, error),
@@ -369,7 +365,7 @@ func FileDialog(
 	menu.Bind(ctx)
 	t := title
 	if t == "" {
-		t = fbDialogTitles[f.Mode]
+		t = [...]string{"Open", "Save As", "Select Folder"}[f.Mode]
 	}
 	w, h := fb.DialogSize()
 	win, err := newWindow(t, ctx, w, h)

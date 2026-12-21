@@ -64,6 +64,7 @@ func TestNew(t *testing.T) {
 		ctx.Configure(420, 760)
 		raster := gpu.NewRaster(420, 760)
 		_, drawErr := ctx.Render(raster, 420, 760, true)
+
 		require.NoError(t, drawErr)
 
 		for name, n := range map[string]*rasm.Base{
@@ -88,6 +89,7 @@ func TestNew(t *testing.T) {
 		ctx.Press(cp.X+cp.W/2, cp.Y+cp.H/2, 0)
 		ctx.Release(cp.X+cp.W/2, cp.Y+cp.H/2, 0)
 		require.Equal(t, 1, ctx.PopupCount())
+
 		picker := rasm.As[*colorpicker.ColorPicker](ctx.Popup(0))
 		require.NotNil(t, picker)
 		require.NotNil(t, picker.Circle)

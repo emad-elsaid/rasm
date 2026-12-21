@@ -255,7 +255,7 @@ func (ctx *Context) viewsCheck() {
 	}
 }
 
-// viewWatchers tracks subscriptions to view events.
+// shared: views can subscribe before mounting, so only a global zero rules out listeners.
 var viewWatchers int
 
 func (ctx *Context) viewWatchers() bool {

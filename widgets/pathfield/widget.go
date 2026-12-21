@@ -31,13 +31,13 @@ func New(label, value string, o Opt) *PathField {
 	root := &PathField{field: field, directory: o.Directory, onBrowse: o.OnBrowse}
 	o.Align = true
 	rasm.InitStack(root, o.StackOpt, []rasm.Widget{field, button})
-	rasm.On(button, rasm.Handlers{Click: func() { PathFieldBrowse(root) }})
+	rasm.On(button, rasm.Handlers{Click: func() { Browse(root) }})
 
 	return root
 }
 
-// PathFieldValue returns the text in the path field.
-func PathFieldValue(n *PathField) string {
+// Value returns the text in the path field.
+func Value(n *PathField) string {
 	if n != nil && n.field != nil {
 		return n.field.Text
 	}
@@ -59,13 +59,13 @@ func SetPathFieldValueSilent(n *PathField, path string) {
 	}
 }
 
-// PathFieldDirectory reports whether the picker chooses folders.
-func PathFieldDirectory(n *PathField) bool {
+// Directory reports whether the picker chooses folders.
+func Directory(n *PathField) bool {
 	return n != nil && n.directory
 }
 
-// PathFieldBrowse activates the field's folder button.
-func PathFieldBrowse(n *PathField) {
+// Browse activates the field's folder button.
+func Browse(n *PathField) {
 	if n == nil {
 		return
 	}

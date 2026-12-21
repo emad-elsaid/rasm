@@ -46,6 +46,7 @@ type DmabufImage struct {
 	Planes        []DmabufPlane
 }
 
+// shared: device selection and export must agree on the required DMA-BUF extensions.
 var dmabufExtensions = [...]string{
 	"VK_EXT_image_drm_format_modifier", "VK_KHR_external_memory_fd", "VK_EXT_external_memory_dma_buf",
 }
@@ -492,18 +493,7 @@ func (b *Backend) newDmabufImage(w, h int, fourcc uint32, mods []uint64) (t *dma
 		}
 	}()
 
-	list := imageDrmModifierListCreateInfo{
-		SType: stImageDrmModifierListCreateInfo, Count: uint32(len(mods)), Modifiers: &mods[0],
-	}
-	ext := externalMemoryImageCreateInfo{
-		SType: stExternalMemoryImageCreateInfo, PNext: unsafe.Pointer(&list), HandleTypes: vkHandleTypeDmabuf,
-	}
-	ci := dmabufImageInfo(w, h, &ext)
-	if res := a.createImage(b.dev, &ci, nil, &t.image); res != 0 {
-		return t, out, fmt.Errorf("vulkan: dmabuf image: %d", res)
-	}
-
-	if err := b.bindDmabufMemory(t); err != nil {
+	if err := b.allocateDmabufImage(t, mods); err != nil {
 		return t, out, err
 	}
 
@@ -531,10 +521,7 @@ func (b *Backend) newDmabufImage(w, h int, fourcc uint32, mods []uint64) (t *dma
 		}
 		out.Planes = append(out.Planes, DmabufPlane{FD: dup, Offset: uint32(sl.Offset), Stride: uint32(sl.RowPitch)})
 	}
-	view := imageViewCreateInfo{
-		SType: stImageViewCreateInfo, Image: t.image, ViewType: vkImageViewType2D, Format: vkFormatBGRA8UNorm,
-		SubresourceRange: imageSubresourceRange{AspectMask: vkImageAspectColor, LevelCount: 1, LayerCount: 1},
-	}
+	view := colorViewInfo(t.image, vkFormatBGRA8UNorm)
 	if res := a.createImageView(b.dev, &view, nil, &t.view); res != 0 {
 		closePlanes(out.Planes)
 
@@ -551,6 +538,21 @@ func (b *Backend) newDmabufImage(w, h int, fourcc uint32, mods []uint64) (t *dma
 	}
 
 	return t, out, nil
+}
+
+func (b *Backend) allocateDmabufImage(t *dmabufTarget, mods []uint64) error {
+	list := imageDrmModifierListCreateInfo{
+		SType: stImageDrmModifierListCreateInfo, Count: uint32(len(mods)), Modifiers: &mods[0],
+	}
+	ext := externalMemoryImageCreateInfo{
+		SType: stExternalMemoryImageCreateInfo, PNext: unsafe.Pointer(&list), HandleTypes: vkHandleTypeDmabuf,
+	}
+	ci := dmabufImageInfo(t.w, t.h, &ext)
+	if res := b.api.createImage(b.dev, &ci, nil, &t.image); res != 0 {
+		return fmt.Errorf("vulkan: dmabuf image: %d", res)
+	}
+
+	return b.bindDmabufMemory(t)
 }
 
 func (b *Backend) dmabufModifier(image uint64) (uint64, uint32, error) {

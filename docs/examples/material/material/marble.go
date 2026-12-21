@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 )
 
+// shared: marble samples reuse a precomputed noise field across pixels and frames.
 var field = func() [4096]float64 {
 	var values [4096]float64
 	for i := range values {

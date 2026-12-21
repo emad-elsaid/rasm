@@ -21,7 +21,7 @@ func main() {
 	// #region menu-bar
 	file := menubutton.New(
 		"File",
-		[]menu.MenuItem{{Text: "New"}, {Text: "Open"}},
+		[]menu.Item{{Text: "New"}, {Text: "Open"}},
 		menubutton.Opt{},
 	)
 	status := label.New("Ready", label.Opt{})
@@ -37,12 +37,12 @@ func alternate() {
 	// #region menu-bar-alternate
 	file := menubutton.New(
 		"File",
-		[]menu.MenuItem{{Text: "New"}, {Text: "Open"}},
+		[]menu.Item{{Text: "New"}, {Text: "Open"}},
 		menubutton.Opt{},
 	)
 	edit := menubutton.New(
 		"Edit",
-		[]menu.MenuItem{{
+		[]menu.Item{{
 			Text:    "Undo",
 			OnClick: func() { println("Undo selected") },
 		}},

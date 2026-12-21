@@ -28,7 +28,7 @@ func runAndClose(app *app.App) error {
 
 // Show wraps children in a padded app, then runs it.
 func Show(name string, w, h int, children ...rasm.Widget) {
-	Run(app.NewAppWith(name, [2]int{w, h}, app.AppOpts{
+	Run(app.NewAppWith(name, [2]int{w, h}, app.Opts{
 		Padding: new(16),
 		Spacing: new(10),
 	}, children...))

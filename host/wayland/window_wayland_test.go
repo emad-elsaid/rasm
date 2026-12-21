@@ -410,6 +410,7 @@ func TestWindow_Run(t *testing.T) {
 	require.ErrorIs(t, w.Run(), selection.ErrRendererUnsupported)
 	require.Empty(t, reported)
 	require.True(t, w.full && w.renderPending)
+
 	w.gpu = true
 	w.holdUntil = time.Time{}
 	require.NoError(t, h.turn(true))

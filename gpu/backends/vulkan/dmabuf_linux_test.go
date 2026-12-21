@@ -154,6 +154,7 @@ func TestBackend_ReadDmabufImage(t *testing.T) {
 				px, ok := b.sample(12, 10)
 				require.True(t, ok)
 				require.Equal(t, want[10*parityW+12], px)
+
 				img := imgs[i]
 				t.Logf(
 					"image %d modifier %#x planes %d stride %d",

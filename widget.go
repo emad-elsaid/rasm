@@ -31,6 +31,7 @@ const (
 // Widget owns its tree state. Embed Base and use pointer receivers.
 type Widget interface {
 	BaseWidget() *Base
+	embeddedBase() *Base
 }
 
 // WidgetInfoProvider supplies defaults when a widget first enters the tree.

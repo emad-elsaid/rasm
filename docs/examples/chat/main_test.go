@@ -45,6 +45,7 @@ func TestNewChat(t *testing.T) {
 		require.NoError(t, drawErr)
 		require.Equal(t, y+2, cell.Y)
 		before := c.history.ScrollPos()
+
 		require.Positive(t, before)
 		c.app.Ctx.ScrollPx(x, y, 0, -5, 0)
 		_, drawErr = c.app.Render(640, 480, false)
@@ -67,6 +68,7 @@ func TestNewChat(t *testing.T) {
 		require.Positive(t, before)
 		c.app.Ctx.ScrollPx(v.X+10, v.Y+10, 6, 3, 0)
 		_, drawErr = c.app.Render(640, 480, false)
+
 		require.NoError(t, drawErr)
 		require.Equal(t, before-3, v.ScrollPos())
 	})
@@ -85,6 +87,7 @@ func TestNewChat(t *testing.T) {
 		require.NoError(t, drawErr)
 		rows := c.history.Kids
 		heading := rows[len(rows)-1].Kids[0]
+
 		x, y := heading.X+2, heading.Y+heading.H/2
 		c.app.Press(x, y, 0)
 		c.app.Release(x, y, 0)
@@ -94,6 +97,7 @@ func TestNewChat(t *testing.T) {
 		clock.Advance(time.Second)
 		_, drawErr = c.app.Render(640, 480, false)
 		require.NoError(t, drawErr)
+
 		c.app.Key("", "c", 0, rasm.Ctrl)
 		require.Equal(t, "Assistant", clock.Clipboard())
 		c.app.Key("", "Escape", 0, 0)
@@ -116,6 +120,7 @@ func TestNewChat(t *testing.T) {
 		require.Zero(t, c.app.Ctx.PopupCount())
 		c.app.Key("", "Return", 0, rasm.Shift)
 		require.Equal(t, "/table \n", c.prompt.TextValue())
+
 		c.app.Key("", "Return", 0, 0)
 		require.Empty(t, c.prompt.TextValue())
 		require.Len(t, c.blocks, 3)

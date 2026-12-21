@@ -312,7 +312,7 @@ var KeymapTable = []struct {
 	{"Next", 0, fbActPageDown},
 	{"a", 0, fbActSelectAll},
 	{"a", rasm.Alt, fbActDeselectAll},
-}
+} // shared: all file browsers dispatch the same default shortcuts.
 
 // Keymap dispatches a browser shortcut and returns 1 if handled.
 func Keymap(f *Browser, e *rasm.InputEvent) int {

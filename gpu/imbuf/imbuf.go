@@ -108,6 +108,7 @@ type ImBuf struct {
 	Rect         []uint32
 }
 
+// shared: frame keys must never collide across independently decoded images.
 var imbKey atomic.Uint64
 
 // newImBufKeys reserves frames consecutive identities and returns the first,
@@ -489,6 +490,7 @@ func (a *Anim) Free() {
 	}
 }
 
+// shared: callers match decode and frame errors across image formats with errors.Is.
 var (
 	// ErrDecode is a corrupt or unsupported image payload.
 	ErrDecode = errors.New("decode failed")
@@ -514,7 +516,7 @@ const ImBufMaxFileBytes = 256 << 20
 const ImBufMaxProbeBytes = 8 << 20
 
 // ErrFileTooLarge is a file past the loader's byte ceiling.
-var ErrFileTooLarge = errors.New("image file too large")
+var ErrFileTooLarge = errors.New("image file too large") // shared: identifies byte-limit failures across loaders.
 
 // LoadFile reads and decodes an image, rejecting files larger than ImBufMaxFileBytes.
 func LoadFile(path string, maxW, maxH int) (*ImBuf, error) {

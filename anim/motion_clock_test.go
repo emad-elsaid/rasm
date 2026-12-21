@@ -102,6 +102,7 @@ func TestHostClock(t *testing.T) {
 	v := linearVars(time.Second)
 	v.Paused = true
 	m := Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
+
 	require.NotNil(t, m)
 	require.Zero(t, calls, "a host clock means the engine does not read Rasm's")
 
@@ -172,6 +173,7 @@ func TestTick(t *testing.T) {
 		require.InDelta(t, 3, hidden.V[0], 1e-6)
 		hidden.hidden = true
 		Tick(time.Second)
+
 		require.False(t, Active())
 		require.InDelta(t, 10, hidden.V[0], 1e-6)
 	})
@@ -209,6 +211,7 @@ func TestTick(t *testing.T) {
 			Tick(0)
 			Tick(500 * time.Millisecond)
 		})
+
 		require.Positive(t, calls)
 		require.InDelta(t, 5, o.V[0], 1e-6)
 	})

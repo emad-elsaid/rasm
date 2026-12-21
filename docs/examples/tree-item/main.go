@@ -17,15 +17,15 @@ func main() {
 	}
 	// #region tree-item
 	root := tree.Item(
-		"Scene", tree.TreeItemOpts{Icon: icons.SceneData},
-		tree.Item("Cube", tree.TreeItemOpts{
+		"Scene", tree.NodeOpts{Icon: icons.SceneData},
+		tree.Item("Cube", tree.NodeOpts{
 			Icon:    icons.MeshCube,
 			Data:    "cube",
 			Toggles: map[string]bool{"hide": true},
 		}),
 	)
 	tree := tree.New(
-		[]*tree.TreeItem{root},
+		[]*tree.Node{root},
 		tree.Opt{Rows: 4},
 	)
 	// #endregion tree-item
@@ -35,11 +35,11 @@ func main() {
 func alternate() {
 	// #region tree-item-alternate
 	root := tree.Item(
-		"Assets", tree.TreeItemOpts{
+		"Assets", tree.NodeOpts{
 			Icon:     icons.FileFolder,
 			Expanded: new(false),
 		},
-		tree.Item("Texture", tree.TreeItemOpts{
+		tree.Item("Texture", tree.NodeOpts{
 			Icon:    icons.ImageData,
 			Data:    "texture.png",
 			Toggles: map[string]bool{"hide": false},
@@ -47,7 +47,7 @@ func alternate() {
 	)
 	root.SetExpanded(true)
 	tree := tree.New(
-		[]*tree.TreeItem{root},
+		[]*tree.Node{root},
 		tree.Opt{Rows: 5},
 	)
 	// #endregion tree-item-alternate

@@ -102,6 +102,7 @@ func TestBind(t *testing.T) {
 		require.Equal(t, "number", num.Type())
 		require.Equal(t, "Count", num.Label)
 		require.InDelta(t, 5, num.Value, 1e-9)
+
 		require.InDelta(t, 0, num.Vmin, 1e-9)
 		require.InDelta(t, 100, num.Vmax, 1e-9)
 		require.True(t, num.HasMin)
@@ -119,6 +120,7 @@ func TestBind(t *testing.T) {
 		menu.Bind(ctx) // idempotent: no second dispatcher
 		num.SetValue(8)
 		require.Equal(t, 2, numberEvents)
+
 		rasm.Unbind(ctx)
 		num.SetValue(9)
 		require.Equal(t, 2, numberEvents)
@@ -172,6 +174,7 @@ func TestBind(t *testing.T) {
 		changed := -1
 		tabs := tabsw.New([]tabsw.Tab{{Title: "One", Page: pageA}, {Title: "Two", Page: pageB}},
 			tabsw.Opt{Current: 0, OnChange: func(i int) { changed = i }})
+
 		require.Equal(t, "tabs", tabs.Type())
 		require.Equal(t, []string{"One", "Two"}, tabs.Items)
 		require.Len(t, tabs.Kids, 2)
@@ -187,6 +190,7 @@ func TestBind(t *testing.T) {
 		require.Equal(t, 1, changed)
 		require.Equal(t, 1, tabs.Current)
 		require.Equal(t, 1, tabs.Current)
+
 		tabs.SetCurrent(0)
 		require.Equal(t, 0, tabs.Current)
 
@@ -201,6 +205,7 @@ func TestBind(t *testing.T) {
 			require.Equal(t, "panel", p.Type())
 			require.Equal(t, "First", p.Text)
 			body := p.Body
+
 			require.NotNil(t, body)
 			require.Len(t, body.Kids, 1)
 			require.Equal(t, "inside", rasm.As[*label.Label](body.Child(0)).Text)
@@ -225,6 +230,7 @@ func TestBind(t *testing.T) {
 			ctxOrder := coretest.Bind(orderRoot)
 			ctxOrder.Configure(300, 300)
 			gx := p1.X + p1.W - 3
+
 			gy := p1.Y + 5
 			ctxOrder.Press(gx, gy, 0)
 			ctxOrder.Motion(gx, p2.Y+p2.H/2+2, 0)
@@ -251,6 +257,7 @@ func TestBind(t *testing.T) {
 			ctxPin.Configure(240, 300)
 			ctxPin.Press(pinPanel.X+5, pinPanel.Y+5, rasm.Shift)
 			ctxPin.Release(pinPanel.X+5, pinPanel.Y+5, rasm.Shift)
+
 			require.True(t, pinned)
 			require.True(t, pinPanel.Pinned)
 		})
@@ -269,6 +276,7 @@ func TestBind(t *testing.T) {
 			require.Equal(t, "Two", rasm.As[*panel.Panel](sb.Child(1)).Category)
 			require.True(t, rasm.As[*panel.Panel](sb.Child(2)).Pinned)
 			require.Equal(t, 1, sb.Current)
+
 			sb.SetCurrent(0)
 			require.Equal(t, 0, sb.Current)
 			sb.SetCurrent(1) // restore for the tab click below
@@ -308,18 +316,21 @@ func TestBind(t *testing.T) {
 		block := rasm.As[*column.Column](vf.Child(1))
 		require.True(t, block.Align)
 		require.Len(t, block.Kids, 3)
+
 		x := rasm.As[*number.Number](block.Child(0))
 		z := rasm.As[*number.Number](block.Child(2))
 		require.Equal(t, "X", x.Label)
 		require.Equal(t, "Y", rasm.As[*number.Number](block.Child(1)).Label)
 		require.Equal(t, "2", z.Label)
 		require.InDelta(t, 2, x.Weight, 1e-6)
+
 		require.Equal(t, 1, x.Fill)
 		require.Equal(t, "axis", x.Desc)
 		require.Zero(t, x.Enabled())
 		require.Zero(t, x.Visible())
 		require.InDelta(t, 9, x.Defval, 1e-9)
 		require.InDelta(t, 9, z.Defval, 1e-9)
+
 		require.True(t, block.Vector)
 		require.Len(t, vf.Values(), 3)
 		require.InDelta(t, 1, vf.Weight, 1e-6)
@@ -347,6 +358,7 @@ func TestBind(t *testing.T) {
 		ctx.Release(cp.X+cp.W/2, cp.Y+cp.H/2, 0)
 		require.Equal(t, 1, ctx.PopupCount())
 		picker := rasm.As[*colorpicker.ColorPicker](ctx.Popup(0))
+
 		require.NotNil(t, picker)
 		require.NotNil(t, picker.Hex)
 	})
@@ -374,6 +386,7 @@ func TestBind(t *testing.T) {
 			Leave:      func(_ rasm.Widget, mods int) { leaves++ },
 		})
 		ctx.Configure(240, 160)
+
 		x, y := n.X+n.W/2, n.Y+n.H/2
 		ctx.Motion(x, y, 0)
 		ctx.Key("a", "a", 0)
@@ -381,6 +394,7 @@ func TestBind(t *testing.T) {
 		ctx.KeyRelease("a", 0)
 		ctx.Press(x, y, 0)
 		ctx.Release(x, y, 0)
+
 		require.Equal(t, 1, keys)
 		require.Equal(t, 1, wheels)
 		require.Equal(t, 1, releases)

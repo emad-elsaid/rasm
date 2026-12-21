@@ -7,6 +7,7 @@ type themeAlias struct {
 	targets []string
 }
 
+// shared: every preset expands aliases to the same canonical keys.
 var themeAliases = []themeAlias{
 	{name: "background", targets: []string{"region.background"}},
 	{

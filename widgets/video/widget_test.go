@@ -23,6 +23,7 @@ import (
 	"github.com/emad-elsaid/rasm/internal/videoclip"
 )
 
+// shared: frame setup and drawing assertions use the same renderer in serial tests.
 var testRD = rasm.NewRenderer()
 
 // drawRig points the shared test renderer at a fresh raster.
@@ -148,6 +149,7 @@ func TestNew(t *testing.T) {
 		player := widget.Video()
 		require.NoError(t, player.Err())
 		require.Equal(t, Paused, player.State())
+
 		ctx := rasm.NewContext(widget)
 		t.Cleanup(ctx.Free)
 		r := gpu.NewRaster(240, 120)
@@ -234,6 +236,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, "video", n.Type())
 		require.Equal(t, rasm.FitCover, n.ImageFit)
 		require.True(t, n.Loop())
+
 		require.True(t, n.AudioEffects())
 		require.Equal(t, "poster.png", n.Poster())
 		require.Equal(t, "cover", n.Fit())
@@ -248,6 +251,7 @@ func TestNew(t *testing.T) {
 		require.NotEmpty(t, states)
 		require.Equal(t, Error, states[0], "the failed load is reported")
 		require.Zero(t, ended)
+
 		_, _, ok := n.ImageSize()
 		require.False(t, ok, "no frames are decoded")
 

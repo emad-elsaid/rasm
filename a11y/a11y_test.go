@@ -159,6 +159,7 @@ func TestTree(t *testing.T) {
 		require.Equal(t, uint16(rasm.RoleButton), btn.Role)
 		require.Equal(t, "OK", btn.Name)
 		require.Equal(t, int32(0), btn.Parent)
+
 		require.Equal(t, [4]float32{10, 20, 80, 20}, [4]float32{btn.X, btn.Y, btn.W, btn.H})
 		require.NotZero(t, btn.Flags&rasm.A11yFocusable)
 		require.NotZero(t, btn.Flags&rasm.A11yClickable)
@@ -425,6 +426,7 @@ func TestA11yCtxFree(t *testing.T) {
 		}))
 		require.Equal(t, holder, widget.A11yHolder)
 		ctx.Free() // no A11yTree: the holder cleanup must not need it
+
 		require.Nil(t, widget.A11yHolder)
 		require.Nil(t, holder.A11ySub)
 
@@ -527,6 +529,7 @@ func TestPublish(t *testing.T) {
 		require.Same(t, rdA, ctxA.RD, "rendering preserves the context renderer")
 		require.Nil(t, ctxA.RD.R, "the context renderer remains measurement-only")
 		px, ok := ctxB.RD.Sample(0, 0)
+
 		require.True(t, ok)
 		require.Equal(t, rb.Pixels()[0], px)
 	})
@@ -547,6 +550,7 @@ func TestPublish(t *testing.T) {
 		_, drawErr := ctx.Render(r, 80, 40, true)
 		require.NoError(t, drawErr)
 		_, drawErr = ctx.Render(r, 80, 40, true)
+
 		require.NoError(t, drawErr)
 		require.GreaterOrEqual(t, calls, 2)
 		require.Empty(t, ctx.Dirty, "publishing does not damage")

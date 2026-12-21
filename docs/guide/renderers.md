@@ -382,7 +382,7 @@ A successful probe marks the renderer as available.
 On Linux, X11 and Wayland check the display variable and probe the connection.
 The browser host checks for `document`. Cocoa and the headless host always
 report availability.
-`HostName`/`RendererName` therefore report the planned
+`host.Name`/`RendererName` therefore report the planned
 selection before any window exists, and attaching can still walk to the next
 candidate or fall back to software.
 

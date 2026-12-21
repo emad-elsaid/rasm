@@ -69,18 +69,9 @@ func run(timeout time.Duration, dump string) int {
 	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", win.Handle(), w, h, win.Frames())
 	fmt.Printf(
 		"panel1=%d,%d,%d,%d progress=%d,%d,%d,%d button=%d,%d,%d,%d\n",
-		scene.Panel.X,
-		scene.Panel.Y,
-		scene.Panel.W,
-		scene.Panel.H,
-		scene.Progress.X,
-		scene.Progress.Y,
-		scene.Progress.W,
-		scene.Progress.H,
-		scene.Button.X,
-		scene.Button.Y,
-		scene.Button.W,
-		scene.Button.H,
+		scene.Panel.X, scene.Panel.Y, scene.Panel.W, scene.Panel.H,
+		scene.Progress.X, scene.Progress.Y, scene.Progress.W, scene.Progress.H,
+		scene.Button.X, scene.Button.Y, scene.Button.W, scene.Button.H,
 	)
 
 	if err := win.RunFor(timeout); err != nil {

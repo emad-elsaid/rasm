@@ -40,5 +40,6 @@ func TestScreenModal_Destroy(t *testing.T) {
 	require.Equal(t, 180, p.confirmed)
 	w.Destroy()
 	w.Destroy()
+
 	require.Equal(t, 1, p.cleanups)
 }

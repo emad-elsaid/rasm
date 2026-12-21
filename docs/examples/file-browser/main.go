@@ -11,6 +11,7 @@ import (
 
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/filebrowser"
+	"github.com/emad-elsaid/rasm/widgets/fsmenu"
 )
 
 func main() {
@@ -37,8 +38,10 @@ func run() error {
 		Multiple: true,
 		Filters:  []string{"All Files\t*", "Images\t*.png *.jpg"},
 	})
+	volumes := fsmenu.New()
+	volumes.BindPlaces(browser.List().FileLink())
 	// #endregion file-browser
-	example.Show("file-browser", 760, 420, browser)
+	example.Show("file-browser", 760, 460, volumes, browser)
 
 	return nil
 }

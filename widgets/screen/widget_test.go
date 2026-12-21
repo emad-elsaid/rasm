@@ -40,7 +40,7 @@ func TestScreen_Layout(t *testing.T) {
 	ctx := coretest.Bind(s)
 	ctx.Configure(700, 500)
 
-	areas := ScreenAreas(s)
+	areas := Areas(s)
 	ctx.Deliver(s.BaseWidget(), rasm.NewEvent(s.BaseWidget(), rasm.EvArea, nil, 0, AreaNew))
 	require.Len(t, got, 1)
 	require.Same(t, areas[0], got[0].area)

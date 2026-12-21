@@ -22,34 +22,35 @@ func TestKeyLabel(t *testing.T) {
 	require.Equal(t, "Spacebar", keyLabel(&rasm.InputEvent{Keysym: "space"}))
 	require.Equal(t, "Page Up", keyLabel(&rasm.InputEvent{Keysym: "Prior"}))
 	require.Equal(t, "Esc", keyLabel(&rasm.InputEvent{Keysym: "Escape"}))
+
 	require.Equal(t, "F1", keyLabel(&rasm.InputEvent{Keysym: "F1"}))
 	require.True(t, isModifier("Shift_L"))
 	require.True(t, isModifier("Control_R"))
 	require.False(t, isModifier("a"))
 }
 
-func TestHotkeyCapturing(t *testing.T) {
+func TestCapturing(t *testing.T) {
 	ctx, _, hk := fieldtest.Layout(t, New("", "", Opt{}))
 	ctx.Press(hk.X+hk.W/2, hk.Y+hk.H/2, 0)
-	require.True(t, HotkeyCapturing(hk))
+	require.True(t, Capturing(hk))
 	require.Same(t, hk.BaseWidget(), ctx.Focus)
 
 	// a modifier alone stays in capture
 	ctx.Key("", "Shift_L", 0)
-	require.True(t, HotkeyCapturing(hk))
+	require.True(t, Capturing(hk))
 	require.Empty(t, hk.Text)
 
 	// a real key labels the combination and leaves capture
 	ctx.Key("a", "a", rasm.Ctrl)
-	require.False(t, HotkeyCapturing(hk))
+	require.False(t, Capturing(hk))
 	require.Nil(t, ctx.Focus)
 	require.Equal(t, "Ctrl A", hk.Text)
 
 	// Escape leaves without changing the shortcut
 	ctx.Press(hk.X+hk.W/2, hk.Y+hk.H/2, 0)
-	require.True(t, HotkeyCapturing(hk))
+	require.True(t, Capturing(hk))
 	ctx.Key("", "Escape", 0)
-	require.False(t, HotkeyCapturing(hk))
+	require.False(t, Capturing(hk))
 	require.Nil(t, ctx.Focus)
 	require.Equal(t, "Ctrl A", hk.Text)
 }
@@ -58,7 +59,7 @@ func TestHotkey_Activate(t *testing.T) {
 	ctx, _, hk := fieldtest.Layout(t, New("", "", Opt{}))
 	hk.Text = "Ctrl B"
 	require.Equal(t, 1, hk.Key(&rasm.InputEvent{Keysym: "Return"}))
-	require.True(t, HotkeyCapturing(hk))
+	require.True(t, Capturing(hk))
 	require.Same(t, hk.BaseWidget(), ctx.Focus)
 }
 

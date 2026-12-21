@@ -84,6 +84,7 @@ func newTouchRig(t *testing.T, flags int) (*Context, *touchLog) {
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 	log := &touchLog{}
+
 	cls := &touchTestClass{
 		Meta: Metadata{Name: "touchbot-" + t.Name(), Flags: flags},
 		log:  log,

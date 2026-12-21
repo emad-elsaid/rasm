@@ -47,6 +47,7 @@ func TestRenderer_Checker(t *testing.T) {
 			rd.R = gpu.NewRaster(40, 40)
 			rd.R.BeginFrame(40, 40)
 			rd.Checker(1, 1, 38, 38)
+
 			require.NoError(t, rd.R.EndFrame())
 			require.Equal(t, uint32(0xa0a0a0), pixel(rd.R, 1, 1)&0xffffff)
 			require.Equal(t, uint32(0x646464), pixel(rd.R, 1+tc.cell, 1)&0xffffff)

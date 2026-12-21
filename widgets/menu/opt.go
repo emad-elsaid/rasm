@@ -20,8 +20,8 @@ type ChoiceOpts struct {
 	OnChange func(value string)
 }
 
-// MenuOpts configures MenuShow.
-type MenuOpts struct {
+// Opts configures Show.
+type Opts struct {
 	Title  string
 	At     *[2]int           // nil: below the owner
 	OnPick func(text string) // items without OnClick, Ref or Data

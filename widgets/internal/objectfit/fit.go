@@ -7,6 +7,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 )
 
+// shared: parsing and formatting must agree on media fit names.
 var fitNames = map[string]int{
 	"fill":       rasm.FitFill,
 	"contain":    rasm.FitContain,

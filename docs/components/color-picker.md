@@ -22,7 +22,8 @@ A color swatch that opens Blender’s full color picker popup.
 
 ### Basic color picker
 
-Opens the default circular color picker.
+Click the swatch to open the circular picker. The `ColorPickerOpener` callback
+shows how to build a fresh picker from the current color each time.
 
 ::: example color-picker
 :::

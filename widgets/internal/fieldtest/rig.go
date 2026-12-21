@@ -12,7 +12,7 @@ import (
 )
 
 // Renderer is the renderer for the current test frame.
-var Renderer = rasm.NewRenderer()
+var Renderer = rasm.NewRenderer() // shared: field helpers draw into the frame selected by Frame.
 
 // Frame points the shared test renderer at a fresh raster.
 func Frame(w, h int) *gpu.Raster {

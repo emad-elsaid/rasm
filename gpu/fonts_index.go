@@ -18,8 +18,7 @@ import (
 	"golang.org/x/image/font/sfnt"
 )
 
-// testFontDirs replaces the platform list when set, so tests scan a
-// synthetic folder only. Unset in normal use.
+// shared: tests redirect the process font index to synthetic directories.
 var testFontDirs []string
 
 // fontDirs searches RASM_FONT_DIR before platform font directories.
@@ -100,6 +99,7 @@ type fontIndex struct {
 	named []namedFace
 }
 
+// shared: concurrent font lookups wait for one directory scan per index generation.
 var (
 	fontIndexMu   sync.Mutex
 	fontIndexGen  uint

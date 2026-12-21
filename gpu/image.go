@@ -30,7 +30,7 @@ type Pixmap struct {
 	Stream uint64 // 0: a still image
 }
 
-// kYuv holds the BT.601 and BT.709 limited-range coefficients, 16.16.
+// shared: NV12 conversion and drawing use identical 16.16 limited-range coefficients.
 var kYuv = [2][5]int{
 	{76309, 104597, 25675, 53279, 132201}, // BT.601
 	{76309, 117489, 13975, 34925, 138438}, // BT.709

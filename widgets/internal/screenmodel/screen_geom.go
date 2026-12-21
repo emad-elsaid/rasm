@@ -23,6 +23,7 @@ type scrEdge struct {
 	flag   bool
 }
 
+// shared: vertex IDs give edge endpoints a stable order across geometry edits.
 var scrVertNext int
 
 func newScrVert(x, y int) *scrVert {

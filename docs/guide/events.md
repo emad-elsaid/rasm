@@ -22,7 +22,7 @@ You can safely update the tree in a callback.
 
 | Component | Callback |
 |---|---|
-| Button, IconButton, MenuItem | `OnClick` |
+| Button, IconButton, `menu.Item` | `OnClick` |
 | Checkbox, Toggle, Decorator | `OnChange(bool)` |
 | NumberField, NumberSlider, Int | `OnChange(float64)` |
 | TextField, TextArea, SearchField | `OnChange(string)` |
@@ -31,7 +31,7 @@ You can safely update the tree in a callback.
 | Panel | `OnToggle(bool)`, `OnPin(bool)`, `OnMove(from, to int)` |
 | Tabs, SideTabs | `OnChange(int)` |
 | ListView | `OnChange(int)`, `OnRename(int, string)` |
-| TreeView | `OnChange(*TreeItem)`, `OnToggle`, `OnRename` |
+| TreeView | `OnChange(*tree.Node)`, `OnToggle`, `OnRename` |
 | GridView | `OnChange(int)`, `OnActivate(int)` |
 | FileBrowser | `OnChange(dir)`, `OnSubmit(paths)` |
 

@@ -4,15 +4,10 @@
 The `screenmodal.Host` moves the preview in `PointerMove`, confirms it
 in `Press`, and clears it in `Destroy`.
 
-```go
-func startPreview(ctx *rasm.Context, host screenmodal.Host) {
-    ctx.BeginModal(screenmodal.New(host))
-}
-```
-
 ## Live example
 
-Right-click the divider and choose a split or join operation to preview the change.
+Click **Move divider** and move the pointer left or right to preview the pane widths.
+Click to keep the new widths or press **Escape** to restore the previous split.
 
-::: example screen
+::: example screen-modal
 :::

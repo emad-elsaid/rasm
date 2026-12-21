@@ -190,6 +190,7 @@ func TestContext_Forget(t *testing.T) {
 		ctx.Anim = []*Base{a, b, c}
 		ctx.AnimStart = []time.Duration{time.Second, 2 * time.Second, 3 * time.Second}
 		ctx.AnimFrom = []float32{1, 2, 3}
+
 		backing := ctx.Anim[:3:3]
 		ctx.forget(a)
 		require.Equal(t, []*Base{c, b}, ctx.Anim)
@@ -326,6 +327,7 @@ func TestContext_Free(t *testing.T) {
 		player := &TimedImage{}
 		imageNoteTimed(ctx, player, R(0, 0, 4, 4))
 		ctx.Free()
+
 		require.Empty(t, src.waiters)
 		require.NotContains(t, imageCache.timed, player)
 	})

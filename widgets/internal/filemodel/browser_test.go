@@ -101,6 +101,7 @@ func TestCreateFolder(t *testing.T) {
 		_, f := newTestBrowser(t, dir)
 		require.False(t, filemodel.Delete(f, 0)) // ".."
 		i := visIndex(f, "kill.txt")
+
 		require.True(t, i >= 0)
 		require.False(t, filemodel.Delete(f, i)) // arms
 		require.True(t, filemodel.PathExists(filepath.Join(dir, "kill.txt")))
@@ -118,6 +119,7 @@ func TestCreateFolder(t *testing.T) {
 		require.Equal(t, sub+string(os.PathSeparator), f.Dir)
 		require.Len(t, f.Back, 1)
 		filemodel.GoBack(f)
+
 		require.Equal(t, dir+string(os.PathSeparator), f.Dir)
 		require.Len(t, f.Fwd, 1)
 		filemodel.GoForward(f)
@@ -136,6 +138,7 @@ func TestCreateFolder(t *testing.T) {
 		filemodel.ClickSelect(f, 1, 0)
 		filemodel.ClickSelect(f, 2, rasm.Ctrl)
 		filemodel.Submit(f)
+
 		require.Equal(t, filemodel.FBStateChosen, f.State)
 		require.Equal(t, []string{filepath.Join(dir, "a.txt"), filepath.Join(dir, "b.txt")}, f.Result)
 		require.Equal(t, f.Result[0], w.Path())
@@ -222,6 +225,7 @@ func TestKeymap(t *testing.T) {
 		require.False(t, filemodel.Delete(f, i))
 		require.True(t, filemodel.Delete(f, i))
 		require.FileExists(t, target)
+
 		_, err := os.Lstat(filepath.Join(dir, "link"))
 		require.True(t, os.IsNotExist(err))
 	})
@@ -236,6 +240,7 @@ func TestKeymap(t *testing.T) {
 		filemodel.Delete(f, i)
 		require.False(t, filemodel.Delete(f, i))
 		require.DirExists(t, sub)
+
 		requireDeleteError(t, sub, f.Err)
 	})
 }
@@ -248,6 +253,7 @@ func TestRenameTo(t *testing.T) {
 		require.NoError(t, os.WriteFile(b, []byte("B"), 0o644))
 		require.Error(t, filemodel.RenameTo(a, b))
 		got, err := os.ReadFile(b)
+
 		require.NoError(t, err)
 		require.Equal(t, "B", string(got))
 		require.FileExists(t, a)

@@ -158,6 +158,7 @@ func TestWindow_SetVSync(t *testing.T) {
 	require.Nil(t, win.frameCB)
 	require.True(t, win.SetVSync(true))
 	win.RequestFrame(true)
+
 	require.NoError(t, win.RenderNow())
 	require.False(t, win.renderPending)
 	require.NotNil(t, win.frameCB)
@@ -167,6 +168,7 @@ func TestWindow_SetVSync(t *testing.T) {
 	require.True(t, win.holdUntil.IsZero())
 	require.True(t, win.SetVSync(true))
 	require.False(t, win.frameReady())
+
 	waitFrames(t, win, 3)
 }
 

@@ -21,6 +21,7 @@ func TestAnimNodeHas(t *testing.T) {
 		require.Equal(t, anim.UnitNone, unit)
 		require.InDelta(t, 3, val[0], 1e-6)
 		num.SetAnimationValue(anim.PropValue, []float32{7}, anim.UnitNone)
+
 		require.InDelta(t, 7, num.Value, 1e-6)
 		require.True(t, AnimNodeHas(num, anim.PropValue, 1))
 		require.False(t, AnimNodeHas(num, anim.PropX, 1))
@@ -32,12 +33,14 @@ func TestAnimNodeHas(t *testing.T) {
 		require.True(t, AnimNodeHas(n, anim.PropBackgroundColor, 4))
 		require.False(t, AnimNodeHas(n, anim.PropX, 4))
 		c, unit, ok := n.AnimationValue(anim.PropColor)
+
 		require.True(t, ok)
 		require.Equal(t, anim.UnitColor, unit)
 		require.Equal(t, [4]float32{0.1, 0.2, 0.3, 0.4}, c)
 		n.SetAnimationValue(anim.PropBackgroundColor, []float32{0.5, 0.6, 0.7, 0.8}, anim.UnitColor)
 		require.True(t, n.HasBG)
 		bg, unit, ok := n.AnimationValue(anim.PropBackgroundColor)
+
 		require.True(t, ok)
 		require.Equal(t, anim.UnitColor, unit)
 		require.Equal(t, [4]float32{0.5, 0.6, 0.7, 0.8}, bg)
@@ -321,6 +324,7 @@ func TestContext_Animating(t *testing.T) {
 	mv.Ease, _ = anim.ParseEase("linear")
 	anim.Tween(n, []anim.Track{{Prop: anim.PropValue, N: 1, NKeys: 2, Values: []float32{0, 10}}}, &mv).Release()
 	require.True(t, ctx.Animating(), "an active tween keeps the host awake")
+
 	ctx.Playback.Tick(0)
 	ctx.Playback.Tick(time.Second)
 	ctx.Playback.Tick(1010 * time.Millisecond)

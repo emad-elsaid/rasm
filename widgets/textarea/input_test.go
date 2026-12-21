@@ -22,8 +22,9 @@ func imeRig(t *testing.T, text string) (*rasm.Context, *Textarea, *gpu.Raster) {
 	root := column.New(column.Opt{}).BaseWidget()
 	ctx := rasm.NewContext(root)
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
+
 	n := New("", Opt{})
-	TextareaSetText(n, text)
+	SetText(n, text)
 	root.Add(n)
 	ctx.Configure(300, 200)
 	t.Cleanup(n.Free)
@@ -54,6 +55,7 @@ func TestTextarea_Press(t *testing.T) {
 		s.Frame()
 		s.Touch(1, rasm.TouchUp, x+10, y+h/2, 0)
 		s.Frame()
+
 		require.Equal(t, 5, w.caret)
 
 		right := x + s.Ctx.RD.TextWidth("first", false) + 9
@@ -62,6 +64,7 @@ func TestTextarea_Press(t *testing.T) {
 		s.Touch(1, rasm.TouchUp, right+80, y+2*h+9, 0)
 		s.Frame()
 		require.Equal(t, len("first\nsecond"), w.caret)
+
 		s.Touch(1, rasm.TouchDown, 20, y-30, 0)
 		w.Invalidate()
 		s.Frame()
@@ -75,21 +78,21 @@ func TestTextarea_Press(t *testing.T) {
 	ctx := ta.Ctx()
 	require.False(t, ctx.Focus == ta.BaseWidget())
 
-	TextareaSetText(ta, "abc\ndef")
+	SetText(ta, "abc\ndef")
 	// a click on the second line starts editing there
 	lineH := taLineH(ta)
 	ctx.Press(fieldtest.Renderer.Pad(), fieldtest.Renderer.Pad()/2+lineH+lineH/2, 0)
 	require.Same(t, ta.BaseWidget(), ctx.Focus)
-	require.Equal(t, 4, TextareaCaret(ta), "the offset at the start of line 2")
+	require.Equal(t, 4, Caret(ta), "the offset at the start of line 2")
 
 	ctx.Key("X", "X", 0)
-	require.Equal(t, "abc\nXdef", TextareaText(ta))
+	require.Equal(t, "abc\nXdef", Text(ta))
 	ctx.Key("", "Return", 0)
-	require.Equal(t, "abc\nX\ndef", TextareaText(ta), "Return inserts a newline")
+	require.Equal(t, "abc\nX\ndef", Text(ta), "Return inserts a newline")
 	require.Same(t, ta.BaseWidget(), ctx.Focus, "Return keeps the text area focused")
 	ctx.Key("\t", "Tab", 0)
-	require.Equal(t, "abc\nX\n    def", TextareaText(ta), "Tab inserts four spaces")
-	require.Equal(t, "abc\nX\n    def", TextareaText(ta))
+	require.Equal(t, "abc\nX\n    def", Text(ta), "Tab inserts four spaces")
+	require.Equal(t, "abc\nX\n    def", Text(ta))
 }
 
 func TestTextarea_Key(t *testing.T) {
@@ -122,6 +125,7 @@ func TestTextarea_Key(t *testing.T) {
 		s.Key("", "v", rasm.Ctrl)
 		require.Equal(t, want, image)
 		require.True(t, n.HasSelection())
+
 		s.Ctx.SetHost(prev)
 		s.SetClipboard("text")
 		s.Key("", "v", rasm.Ctrl)
@@ -182,36 +186,37 @@ func TestTextarea_Key(t *testing.T) {
 		ta := textareaRig(t, 240, 200)
 		ctx := ta.Ctx()
 		ctx.FocusNode(ta)
-		TextareaSetText(ta, "abcdef\nxy\nabcdef")
-		TextareaSetCaret(ta, 6)
+		SetText(ta, "abcdef\nxy\nabcdef")
+		SetCaret(ta, 6)
 
 		ctx.Key("", "End", 0)
-		require.Equal(t, 6, TextareaCaret(ta))
+		require.Equal(t, 6, Caret(ta))
 		ctx.Key("", "Down", 0)
-		require.Equal(t, 9, TextareaCaret(ta), "a short line clamps to its end")
+		require.Equal(t, 9, Caret(ta), "a short line clamps to its end")
 		ctx.Key("", "Down", 0)
-		require.Equal(t, 16, TextareaCaret(ta), "the remembered column returns")
+		require.Equal(t, 16, Caret(ta), "the remembered column returns")
 		ctx.Key("", "Up", 0)
-		require.Equal(t, 9, TextareaCaret(ta))
+		require.Equal(t, 9, Caret(ta))
 		ctx.Key("", "Up", 0)
-		require.Equal(t, 6, TextareaCaret(ta))
+
+		require.Equal(t, 6, Caret(ta))
 	})
 
 	t.Run("TextareaHomeEndAndPage", func(t *testing.T) {
 		ta := textareaRig(t, 240, 200)
 		ctx := ta.Ctx()
 		ctx.FocusNode(ta)
-		TextareaSetText(ta, "abc\ndefgh\nij")
+		SetText(ta, "abc\ndefgh\nij")
 
-		TextareaSetCaret(ta, 6)
+		SetCaret(ta, 6)
 		ctx.Key("", "Home", 0)
-		require.Equal(t, 4, TextareaCaret(ta))
+		require.Equal(t, 4, Caret(ta))
 		ctx.Key("", "End", 0)
-		require.Equal(t, 9, TextareaCaret(ta))
+		require.Equal(t, 9, Caret(ta))
 		ctx.Key("", "Home", rasm.Ctrl)
-		require.Equal(t, 0, TextareaCaret(ta))
+		require.Equal(t, 0, Caret(ta))
 		ctx.Key("", "End", rasm.Ctrl)
-		require.Equal(t, 12, TextareaCaret(ta))
+		require.Equal(t, 12, Caret(ta))
 	})
 
 	t.Run("TextareaSelectionClipboard", func(t *testing.T) {
@@ -219,10 +224,10 @@ func TestTextarea_Key(t *testing.T) {
 		ctx := ta.Ctx()
 		ctx.FocusNode(ta)
 		ctx.ClipboardSet("")
-		TextareaSetText(ta, "hello world")
+		SetText(ta, "hello world")
 
-		TextareaSetSelection(ta, 0, 5)
-		a, b, ok := TextareaSelection(ta)
+		SetSelection(ta, 0, 5)
+		a, b, ok := Selection(ta)
 		require.True(t, ok)
 		require.Equal(t, 0, a)
 		require.Equal(t, 5, b)
@@ -230,46 +235,47 @@ func TestTextarea_Key(t *testing.T) {
 		ctx.Key("", "c", rasm.Ctrl)
 		require.Equal(t, "hello", ctx.ClipboardGet())
 
-		TextareaSetCaret(ta, 11)
+		SetCaret(ta, 11)
 		ctx.Key("", "v", rasm.Ctrl)
-		require.Equal(t, "hello worldhello", TextareaText(ta))
+		require.Equal(t, "hello worldhello", Text(ta))
 
-		TextareaSetSelection(ta, 0, 5)
+		SetSelection(ta, 0, 5)
 		ctx.Key("", "x", rasm.Ctrl)
-		require.Equal(t, " worldhello", TextareaText(ta))
+		require.Equal(t, " worldhello", Text(ta))
 		require.Equal(t, "hello", ctx.ClipboardGet())
 
-		require.False(t, TextareaDeleteSelection(ta), "the cut cleared the selection")
+		require.False(t, DeleteSelection(ta), "the cut cleared the selection")
 	})
 
 	t.Run("TextareaEmptyPasteClearsSelection", func(t *testing.T) {
 		ta := textareaRig(t, 240, 100)
 		ctx := ta.Ctx()
 		ctx.FocusNode(ta)
-		TextareaSetText(ta, "abc")
+		SetText(ta, "abc")
 		ctx.ClipboardSet("")
-		TextareaSetSelection(ta, 0, 3)
+		SetSelection(ta, 0, 3)
 		require.Equal(t, 1, ctx.Key("", "v", rasm.Ctrl))
-		require.Equal(t, "", TextareaText(ta), "an empty clipboard still deletes the selection")
+		require.Equal(t, "", Text(ta), "an empty clipboard still deletes the selection")
 		u, _ := ctx.UndoDepth()
+
 		require.Equal(t, 1, u, "the paste recorded undo")
 		require.True(t, ctx.UndoOnce())
-		require.Equal(t, "abc", TextareaText(ta))
+		require.Equal(t, "abc", Text(ta))
 	})
 
 	t.Run("TextareaUndoRedo", func(t *testing.T) {
 		ta := textareaRig(t, 240, 100)
 		ctx := ta.Ctx()
 		ctx.FocusNode(ta)
-		TextareaSetText(ta, "abc")
-		TextareaSetCaret(ta, 3)
+		SetText(ta, "abc")
+		SetCaret(ta, 3)
 
 		ctx.Key("d", "d", 0)
-		require.Equal(t, "abcd", TextareaText(ta))
+		require.Equal(t, "abcd", Text(ta))
 		ctx.Key("", "z", rasm.Ctrl)
-		require.Equal(t, "abc", TextareaText(ta))
+		require.Equal(t, "abc", Text(ta))
 		ctx.Key("", "y", rasm.Ctrl)
-		require.Equal(t, "abcd", TextareaText(ta))
+		require.Equal(t, "abcd", Text(ta))
 
 		undo, redo := ctx.UndoDepth()
 		require.Equal(t, 1, undo)

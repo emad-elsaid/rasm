@@ -52,7 +52,7 @@ func New(title string, o Opt) *GraphNode {
 				cb(n, "select", b != 0)
 			case nodegraph.NodeEventValue:
 				i := int(b)
-				cb(n, "value", NodeValue{Index: i, Value: GraphNodeInputValue(n, i)})
+				cb(n, "value", NodeValue{Index: i, Value: InputValue(n, i)})
 			case nodegraph.NodeEventCollapse:
 				cb(n, "collapsed", b != 0)
 			}

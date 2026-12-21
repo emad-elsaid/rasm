@@ -1373,7 +1373,8 @@ func (ctx *Context) SetScrollPhase(phase int) {
 	ctx.ScrollPhase = phase
 }
 
-var timeBase = time.Now() // monotonic origin for double-click timing
+// shared: click timestamps need a common monotonic origin.
+var timeBase = time.Now()
 
 // Now returns monotonic elapsed time with zero reserved for unset timestamps.
 func Now() time.Duration {

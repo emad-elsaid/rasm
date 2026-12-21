@@ -146,6 +146,7 @@ func TestText_Key(t *testing.T) {
 		root := column.New(column.Opt{}).BaseWidget()
 		root.Add(a)
 		root.Add(b)
+
 		ctx := rasm.NewContext(root)
 		ctx.WinW, ctx.WinH = 200, 100
 		root.X, root.Y, root.W, root.H = 0, 0, 200, 100

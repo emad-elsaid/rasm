@@ -203,6 +203,7 @@ func modeOf(suffix string, fallback int) int {
 	return -1
 }
 
+// shared: all easing modes resolve family names through the same vocabulary.
 var easeFamilies = []struct {
 	name string
 	kind uint8
@@ -239,6 +240,7 @@ func familyEase(base string) (Ease, bool) {
 	return Ease{}, false
 }
 
+// shared: named curves have fixed control points independent of the player.
 var wholeBeziers = []struct {
 	name string
 	p    [4]float32

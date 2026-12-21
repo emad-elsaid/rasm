@@ -50,12 +50,12 @@ func (w *Autocomplete) Key(e *rasm.InputEvent) int {
 		}
 	}
 	w.dismiss(ctx)
-	text, caret := w.TextValue(), textarea.TextareaCaret(&w.Textarea)
+	text, caret := w.TextValue(), textarea.Caret(&w.Textarea)
 	handled := w.Textarea.Key(e)
 	if handled == 0 || w.Ctx() != ctx || ctx.Focus != &w.Base {
 		return handled
 	}
-	if text != w.TextValue() || caret != textarea.TextareaCaret(&w.Textarea) {
+	if text != w.TextValue() || caret != textarea.Caret(&w.Textarea) {
 		w.Suggest()
 	}
 
@@ -72,7 +72,7 @@ func (w *Autocomplete) Suggest() {
 	if ctx.ImeComposing() || w.HasSelection() || ctx.PopupCount() != 0 {
 		return
 	}
-	end := textarea.TextareaCaret(&w.Textarea)
+	end := textarea.Caret(&w.Textarea)
 	text := w.TextValue()
 	start := 0
 	if i := strings.LastIndexFunc(text[:end], unicode.IsSpace); i >= 0 {
@@ -97,11 +97,11 @@ func (w *Autocomplete) Suggest() {
 			Text: string(trigger) + name, Enabled: 1, Checked: -1,
 			Fn: func(any) {
 				if w.Ctx() != ctx || !w.Enabled() || w.TextValue() != text ||
-					textarea.TextareaCaret(&w.Textarea) != end {
+					textarea.Caret(&w.Textarea) != end {
 					return
 				}
 				ctx.FocusNode(w)
-				textarea.TextareaSetSelection(&w.Textarea, start, end)
+				textarea.SetSelection(&w.Textarea, start, end)
 				w.Textarea.Key(&rasm.InputEvent{Keysym: "Paste", Text: string(trigger) + name + " "})
 				if w.onPick != nil {
 					w.onPick(trigger, name)

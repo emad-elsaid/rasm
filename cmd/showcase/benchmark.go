@@ -79,10 +79,8 @@ func (d *demo) benchmark(tab int, duration time.Duration) error {
 			return err
 		}
 	}
-	if backend != nil {
-		if err := backend.ReadFrame(pixels); err != nil {
-			return err
-		}
+	if err := readBenchmarkFrame(backend, pixels); err != nil {
+		return err
 	}
 
 	start := time.Now()
@@ -94,10 +92,8 @@ func (d *demo) benchmark(tab int, duration time.Duration) error {
 		}
 		frames++
 	}
-	if backend != nil {
-		if err := backend.ReadFrame(pixels); err != nil {
-			return err
-		}
+	if err := readBenchmarkFrame(backend, pixels); err != nil {
+		return err
 	}
 	elapsed := time.Since(start)
 	fps := float64(frames) / elapsed.Seconds()
@@ -105,4 +101,12 @@ func (d *demo) benchmark(tab int, duration time.Duration) error {
 		d.pages[tab], rendererName(mode), w, h, frames, elapsed.Seconds(), fps, 1000/fps)
 
 	return nil
+}
+
+func readBenchmarkFrame(backend offscreen, pixels []uint32) error {
+	if backend == nil {
+		return nil
+	}
+
+	return backend.ReadFrame(pixels)
 }

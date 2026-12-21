@@ -265,21 +265,7 @@ func (d *demo) clickCounter() rasm.Widget {
 }
 
 func (d *demo) inputsPage() rasm.Widget {
-	booleans := section("Booleans", "Checkbox, Toggle and Decorator share CheckOpts; Toggle can carry an on/off icon.",
-		fixedRow(
-			checkbox.New("Checkbox", true, checkbox.Opt{}),
-			checkbox.New("Off", false, checkbox.Opt{}),
-			checkbox.New("Disabled", true, checkbox.Opt{Disabled: true}),
-		),
-		fixedRow(
-			toggle.New("Toggle", true, toggle.Opt{}),
-			toggle.New("Icon", false, toggle.Opt{Icon: icons.Locked, IconOn: icons.Unlocked}),
-			toggle.New("Flat", true, toggle.Opt{Flat: true}),
-			decorator.New(true, decorator.Opt{}),
-			decorator.New(false, decorator.Opt{}),
-		),
-	)
-
+	booleans := booleanInputs()
 	text := d.textInputs()
 
 	numbers := section("Numbers", "Integer and float fields, scrubbable values, sliders, ranges and suffixes.",
@@ -326,6 +312,23 @@ func (d *demo) inputsPage() rasm.Widget {
 		numbers,
 		vectors,
 		raw,
+	)
+}
+
+func booleanInputs() rasm.Widget {
+	return section("Booleans", "Checkbox, Toggle and Decorator share CheckOpts; Toggle can carry an on/off icon.",
+		fixedRow(
+			checkbox.New("Checkbox", true, checkbox.Opt{}),
+			checkbox.New("Off", false, checkbox.Opt{}),
+			checkbox.New("Disabled", true, checkbox.Opt{Disabled: true}),
+		),
+		fixedRow(
+			toggle.New("Toggle", true, toggle.Opt{}),
+			toggle.New("Icon", false, toggle.Opt{Icon: icons.Locked, IconOn: icons.Unlocked}),
+			toggle.New("Flat", true, toggle.Opt{Flat: true}),
+			decorator.New(true, decorator.Opt{}),
+			decorator.New(false, decorator.Opt{}),
+		),
 	)
 }
 

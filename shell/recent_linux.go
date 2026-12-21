@@ -34,7 +34,7 @@ func recentPath() string {
 	return filepath.Join(dir, "recently-used.xbel")
 }
 
-func addRecent(path string) bool {
+func addRecentFile(path string) bool {
 	name := recentPath()
 	abs, err := filepath.Abs(path)
 	if err != nil || name == "" {

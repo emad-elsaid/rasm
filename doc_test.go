@@ -11,361 +11,22 @@ import (
 	"go/token"
 	"go/types"
 	"io"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
-	"reflect"
-	"strconv"
 	"strings"
 	"testing"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/checkbox"
-	"github.com/emad-elsaid/rasm/widgets/dropdown"
-	"github.com/emad-elsaid/rasm/widgets/frame"
-	"github.com/emad-elsaid/rasm/widgets/hotkey"
-	"github.com/emad-elsaid/rasm/widgets/label"
-	"github.com/emad-elsaid/rasm/widgets/list"
-	"github.com/emad-elsaid/rasm/widgets/meter"
-	"github.com/emad-elsaid/rasm/widgets/panel"
-	"github.com/emad-elsaid/rasm/widgets/textarea"
 	"github.com/stretchr/testify/require"
 )
 
 const module = "github.com/emad-elsaid/rasm"
 
-func TestMatchingSourceFiles(t *testing.T) {
-	walkGoFiles(t, func(path string) {
-		stem, ok := strings.CutSuffix(path, "_test.go")
-		if !ok {
-			return
-		}
-
-		source := strings.TrimSuffix(stem, "_bench") + ".go"
-		info, err := os.Stat(source)
-		if err != nil || !info.Mode().IsRegular() || strings.HasSuffix(source, "_test.go") {
-			t.Errorf("%s: expected matching source file %s", path, source)
-		}
-	})
-}
-
-func TestMatchingTestFunctions(t *testing.T) {
-	files := token.NewFileSet()
-	names := map[string]map[string]bool{}
-	seen := map[string]token.Position{}
-	var tests []*ast.FuncDecl
-
-	walkGoFiles(t, func(path string) {
-		file, err := parser.ParseFile(files, path, nil, parser.SkipObjectResolution)
-		require.NoError(t, err)
-		dir := filepath.Dir(path)
-		testFile := strings.HasSuffix(path, "_test.go")
-		if testFile {
-			checkSubtests(t, files, file)
-		}
-		if names[dir] == nil {
-			names[dir] = map[string]bool{}
-		}
-
-		for _, decl := range file.Decls {
-			fn, ok := decl.(*ast.FuncDecl)
-			if !ok {
-				continue
-			}
-			if !testFile {
-				names[dir][testName(fn)] = true
-			} else if checkTestPlacement(t, path, fn) {
-				tests = append(tests, fn)
-			}
-		}
-	})
-
-	for _, fn := range tests {
-		pos := files.PositionFor(fn.Name.Pos(), false)
-		name := fn.Name.Name
-		key := filepath.Join(filepath.Dir(pos.Filename), name)
-		if prev, ok := seen[key]; ok {
-			t.Errorf("%s: duplicate %s; add a t.Run case to %s", pos, name, prev)
-		}
-		seen[key] = pos
-
-		if pos.Filename == "doc_test.go" && repositoryCheck(name) {
-			continue
-		}
-		if !names[filepath.Dir(pos.Filename)][name] {
-			t.Errorf(
-				"%s: %s must match TestFunction or TestType_Method in this package; use t.Run for cases",
-				pos,
-				name,
-			)
-		}
-	}
-}
-
-func checkSubtests(t *testing.T, files *token.FileSet, file *ast.File) {
-	for _, imp := range file.Imports {
-		if strings.Trim(imp.Path.Value, "\"`") != "testing" {
-			continue
-		}
-		prefix := "testing."
-		if imp.Name != nil {
-			prefix = strings.TrimLeft(imp.Name.Name+".", ".")
-		}
-
-		for _, decl := range file.Decls {
-			checkTestRuns(t, files, decl, "*"+prefix+"T")
-		}
-	}
-}
-
-func testHandles(decl ast.Decl, testType string) map[string]bool {
-	handles := map[string]bool{}
-
-	for node := range ast.Preorder(decl) {
-		field, ok := node.(*ast.Field)
-		if !ok || types.ExprString(field.Type) != testType {
-			continue
-		}
-
-		for _, id := range field.Names {
-			handles[id.Name] = true
-		}
-	}
-
-	return handles
-}
-
-func checkTestRuns(t *testing.T, files *token.FileSet, decl ast.Decl, testType string) {
-	fn, ok := decl.(*ast.FuncDecl)
-	test := ok && isTest(fn)
-	handles := testHandles(decl, testType)
-	inline := map[ast.Expr]bool{}
-	isRun := func(expr ast.Expr) bool {
-		sel, ok := expr.(*ast.SelectorExpr)
-
-		return ok && sel.Sel.Name == "Run" && handles[types.ExprString(sel.X)]
-	}
-
-	for node := range ast.Preorder(decl) {
-		switch n := node.(type) {
-		case *ast.FuncDecl:
-			if !test && testSignature(n.Type, testType) {
-				t.Errorf("%s: %s has a test signature; inline it in its Test function", files.Position(n.Pos()), n.Name)
-			}
-		case *ast.FuncLit:
-			if !inline[n] && testSignature(n.Type, testType) {
-				t.Errorf("%s: put the test body directly in t.Run", files.Position(n.Pos()))
-			}
-		case *ast.CallExpr:
-			if !test || len(n.Args) != 2 || !isRun(n.Fun) {
-				continue
-			}
-			if body, ok := n.Args[1].(*ast.FuncLit); ok {
-				inline[n.Fun], inline[body] = true, true
-			}
-		case *ast.SelectorExpr:
-			if isRun(n) && !inline[n] {
-				t.Errorf(
-					"%s: use t.Run(name, func(t *testing.T) { ... }) inside a Test function",
-					files.Position(n.Pos()),
-				)
-			}
-		}
-	}
-}
-
-func testSignature(fn *ast.FuncType, testType string) bool {
-	return fn.Results == nil && fn.Params.NumFields() == 1 && types.ExprString(fn.Params.List[0].Type) == testType
-}
-
-func repositoryCheck(name string) bool {
-	switch name {
-	case "TestWidgetStructure", "TestWidgetPixels",
-		"TestFunctionLayout", "TestMatchingSourceFiles", "TestMatchingTestFunctions":
-		return true
-	}
-
-	return false
-}
-
-func checkTestPlacement(t *testing.T, path string, fn *ast.FuncDecl) bool {
-	t.Helper()
-	benchFile := strings.HasSuffix(path, "_bench_test.go")
-	if fn.Recv == nil && hasEntryPrefix(fn.Name.Name, "Benchmark") && !benchFile {
-		t.Errorf("%s: %s belongs in a _bench_test.go file", path, fn.Name)
-	}
-	test := isTest(fn)
-	if test && benchFile {
-		t.Errorf("%s: %s belongs in a regular test file", path, fn.Name)
-	}
-
-	return test
-}
-
-func hasEntryPrefix(name, prefix string) bool {
-	suffix, ok := strings.CutPrefix(name, prefix)
-	first, _ := utf8.DecodeRuneInString(suffix)
-
-	return ok && !unicode.IsLower(first)
-}
-
-func isTest(fn *ast.FuncDecl) bool {
-	if fn.Recv != nil || !hasEntryPrefix(fn.Name.Name, "Test") {
-		return false
-	}
-	if fn.Name.Name == "TestMain" && fn.Type.Params.NumFields() == 1 {
-		if ptr, ok := fn.Type.Params.List[0].Type.(*ast.StarExpr); ok {
-			typ := types.ExprString(ptr.X)
-
-			return typ != "M" && !strings.HasSuffix(typ, ".M")
-		}
-	}
-
-	return true
-}
-
-func testName(fn *ast.FuncDecl) string {
-	title := func(name string) string {
-		first, size := utf8.DecodeRuneInString(name)
-
-		return string(unicode.ToUpper(first)) + name[size:]
-	}
-	name := title(fn.Name.Name)
-	if fn.Recv != nil {
-		for node := range ast.Preorder(fn.Recv.List[0].Type) {
-			if id, ok := node.(*ast.Ident); ok {
-				return "Test" + title(id.Name) + "_" + name
-			}
-		}
-	}
-
-	return "Test" + name
-}
-
-func walkGoFiles(t *testing.T, visit func(string)) {
-	t.Helper()
-	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		name := entry.Name()
-		if entry.IsDir() {
-			if path != "." && (strings.HasPrefix(name, ".") || name == "vendor" || name == "testdata") {
-				return fs.SkipDir
-			}
-
-			return nil
-		}
-		if strings.HasSuffix(name, ".go") {
-			visit(path)
-		}
-
-		return nil
-	})
-	require.NoError(t, err)
-}
-
-func TestFunctionLayout(t *testing.T) {
-	walkGoFiles(t, func(path string) {
-		files := token.NewFileSet()
-		file, err := parser.ParseFile(files, path, nil, parser.ParseComments|parser.SkipObjectResolution)
-		require.NoError(t, err)
-		if ast.IsGenerated(file) {
-			return
-		}
-
-		checkDeclarations(t, files, file)
-		checkBlocks(t, files, file, !strings.HasSuffix(path, "_test.go"))
-	})
-}
-
-func checkDeclarations(t *testing.T, files *token.FileSet, file *ast.File) {
-	var lastEnd int
-
-	for _, decl := range file.Decls {
-		fn, ok := decl.(*ast.FuncDecl)
-		if !ok {
-			lastEnd = 0
-			continue
-		}
-
-		start := fn.Pos()
-		if fn.Doc != nil {
-			start = fn.Doc.Pos()
-		}
-		if files.Position(start).Line == lastEnd+1 {
-			t.Errorf("%s: add a blank line before %s", files.Position(start), fn.Name)
-		}
-
-		lastEnd = files.Position(fn.End()).Line
-		if fn.Body != nil && len(fn.Body.List) > 0 && files.Position(fn.Body.Lbrace).Line == lastEnd {
-			t.Errorf("%s: expand the body of %s", files.Position(fn.Pos()), fn.Name)
-		}
-	}
-}
-
-func checkBlocks(t *testing.T, files *token.FileSet, file *ast.File, checkDensity bool) {
-	for node := range ast.Preorder(file) {
-		switch block := node.(type) {
-		case *ast.BlockStmt:
-			checkStatements(t, files, block.List, checkDensity)
-		case *ast.CaseClause:
-			checkStatements(t, files, block.Body, checkDensity)
-		case *ast.CommClause:
-			checkStatements(t, files, block.Body, checkDensity)
-		case *ast.IfStmt:
-			if checkDensity && predicateCount(block.Cond) > 4 {
-				t.Errorf("%s: name related conditions or use a guard clause", files.Position(block.Pos()))
-			}
-		}
-	}
-}
-
-func predicateCount(expr ast.Expr) int {
-	count := 1
-
-	for node := range ast.Preorder(expr) {
-		if op, ok := node.(*ast.BinaryExpr); ok && (op.Op == token.LAND || op.Op == token.LOR) {
-			count++
-		}
-	}
-
-	return count
-}
-
-func checkStatements(t *testing.T, files *token.FileSet, statements []ast.Stmt, checkDensity bool) {
-	var lastEnd, run int
-
-	for _, stmt := range statements {
-		start := files.Position(stmt.Pos())
-		if start.Line == lastEnd {
-			t.Errorf("%s: put each statement on its own line", start)
-		}
-		if start.Line > lastEnd+1 {
-			run = 0
-		}
-		lastEnd = files.Position(stmt.End()).Line
-
-		switch stmt.(type) {
-		case *ast.AssignStmt, *ast.DeclStmt, *ast.IncDecStmt, *ast.ExprStmt:
-			run++
-		default:
-			run = 0
-		}
-		if checkDensity && run == 10 {
-			t.Errorf("%s: separate unrelated statements with a blank line", start)
-		}
-	}
-}
-
-func TestWidgetPixels(t *testing.T) {
+func TestDrawTree(t *testing.T) {
 	golden := map[string]string{
 		"breadcrumb":        "ff6bca257e0f20c8c1f07eb0d0f226d1d98cc9bfdafe269e0c21f887a71637d9",
 		"dial":              "8b950bf447af86fda817651131e2ccf7c51aaba3781516fb42053d17328c8d03",
@@ -482,53 +143,23 @@ func TestWidgetPixels(t *testing.T) {
 	require.Empty(t, golden)
 }
 
-func TestWidgetStructure(t *testing.T) {
-	t.Run("NoNewCustomAdapters", func(t *testing.T) {
-		require.NoDirExists(t, "widgets/custom", "implement each widget directly on rasm.Base")
-		walkGoFiles(t, func(path string) {
-			files := token.NewFileSet()
-			file, err := parser.ParseFile(files, path, nil, parser.SkipObjectResolution)
-			require.NoError(t, err)
-			checkWidgetInterfaces(t, files, file, filepath.ToSlash(path))
-
-			for _, imp := range file.Imports {
-				pkg, err := strconv.Unquote(imp.Path.Value)
-				require.NoError(t, err)
-				require.NotEqual(t, module+"/widgets/custom", pkg, "%s: embed rasm.Base", path)
-			}
-		})
-	})
-
-	t.Run("WidgetMethodBoundaries", func(t *testing.T) {
-		for _, tc := range []struct {
-			widget rasm.Widget
-			absent []string
-		}{
-			{(*label.Label)(nil), []string{"SetRows", "SetValue", "SetIconOn", "SetEmboss", "SetLive"}},
-			{(*button.Button)(nil), []string{"SetRows", "SetTextValue", "SetIconOn", "SetBold", "SetValue"}},
-			{(*checkbox.Checkbox)(nil), []string{"SetIcon", "SetMin", "SetText"}},
-			{(*textarea.Textarea)(nil), []string{"SetMask", "SetPlaceholder", "SetLive", "SetIcon"}},
-			{(*hotkey.Hotkey)(nil), []string{"SetMask", "SetPlaceholder", "SetLive"}},
-			{(*list.List)(nil), []string{"SetPrecision", "SetStep", "SetMin", "SetScrollX"}},
-			{(*dropdown.Dropdown)(nil), []string{"SetInteger", "SetSuffix", "SetMax"}},
-			{(*panel.Panel)(nil), []string{"SetValue", "SetDefault", "SetRows"}},
-			{(*meter.Meter)(nil), []string{"SetPrecision", "SetSuffix", "SetInteger"}},
-			{(*frame.Frame)(nil), []string{"SetSpacing", "SetAlign", "SetIcon"}},
-		} {
-			typ := reflect.TypeOf(tc.widget)
-			t.Run(typ.Elem().Name(), func(t *testing.T) {
-				for _, name := range tc.absent {
-					_, found := typ.MethodByName(name)
-					require.False(t, found, "%v promotes %s", typ, name)
-				}
-			})
-		}
-	})
-
+func TestBase_BaseWidget(t *testing.T) {
 	const root = "widgets"
 	demos, err := filepath.Glob("docs/examples/*/*/widget.go")
 	require.NoError(t, err)
 	load := widgetImporter(t, demos)
+	absent := map[string][]string{
+		"label":    {"SetRows", "SetValue", "SetIconOn", "SetEmboss", "SetLive"},
+		"button":   {"SetRows", "SetTextValue", "SetIconOn", "SetBold", "SetValue"},
+		"checkbox": {"SetIcon", "SetMin", "SetText"},
+		"textarea": {"SetMask", "SetPlaceholder", "SetLive", "SetIcon"},
+		"hotkey":   {"SetMask", "SetPlaceholder", "SetLive"},
+		"list":     {"SetPrecision", "SetStep", "SetMin", "SetScrollX"},
+		"dropdown": {"SetInteger", "SetSuffix", "SetMax"},
+		"panel":    {"SetValue", "SetDefault", "SetRows"},
+		"meter":    {"SetPrecision", "SetSuffix", "SetInteger"},
+		"frame":    {"SetSpacing", "SetAlign", "SetIcon"},
+	}
 	kernel := load(t, ".").Scope()
 	widget := kernel.Lookup("Widget").Type().Underlying().(*types.Interface)
 	checkWidgetTypes(t, kernel, widget, "Base")
@@ -557,7 +188,7 @@ func TestWidgetStructure(t *testing.T) {
 			require.True(
 				t,
 				samples[filepath.Base(dir)],
-				"add %s to widgetSamples for BenchmarkWidget and TestWidgetPixels",
+				"add %s to widgetSamples for BenchmarkWidget and TestDrawTree",
 				dir,
 			)
 		}
@@ -579,71 +210,23 @@ func TestWidgetStructure(t *testing.T) {
 			sig := constructor.Signature()
 			require.Equal(t, 1, sig.Results().Len())
 			ptr, ok := sig.Results().At(0).Type().(*types.Pointer)
+
 			require.True(t, ok, "New must return a concrete pointer")
 			require.True(t, types.Implements(ptr, widget), "%s is not a widget", ptr)
 			typ, ok := ptr.Elem().(*types.Named)
 			require.True(t, ok && typ.Obj().Pkg() == pkg, "return the package's own widget")
 			require.Equal(t, name, strings.ToLower(typ.Obj().Name()))
 			checkWidgetOwnership(t, kernel, ptr)
-			checkWidgetFiles(t, dir, typ.Obj().Name(), scope.Lookup("Opt") != nil)
+
+			for _, method := range absent[name] {
+				obj, _, _ := types.LookupFieldOrMethod(ptr, false, nil, method)
+				require.Nil(t, obj, "%s promotes %s", name, method)
+			}
+			checkWidgetFiles(t, dir, typ, scope.Lookup("Opt") != nil)
 			checkWidgetTypes(t, scope, widget, typ.Obj().Name())
 			checkWidgetParameters(t, scope, sig, widget)
 		})
 	}
-}
-
-func checkWidgetInterfaces(t *testing.T, files *token.FileSet, file *ast.File, path string) {
-	if strings.HasPrefix(path, "gpu/") || strings.HasPrefix(path, "core/") {
-		return
-	}
-
-	for node := range ast.Preorder(file) {
-		iface, ok := node.(*ast.InterfaceType)
-		if !ok {
-			continue
-		}
-
-		for _, field := range iface.Methods.List {
-			if len(field.Names) == 0 {
-				continue
-			}
-			params := field.Type.(*ast.FuncType).Params
-			if field.Names[0].Name == "Draw" && !rendererOnly(params) {
-				t.Errorf(
-					"%s: implement Draw(*rasm.Renderer) on the widget instead of a drawing adapter",
-					files.Position(field.Pos()),
-				)
-			}
-
-			for _, param := range params.List {
-				typ := types.ExprString(param.Type)
-				if strings.HasPrefix(path, "widgets/") && strings.EqualFold(typ, "*"+file.Name.Name) {
-					t.Errorf(
-						"%s: implement %s on %s instead of a delegate",
-						files.Position(field.Pos()),
-						field.Names[0],
-						typ,
-					)
-				}
-			}
-		}
-	}
-}
-
-func rendererOnly(params *ast.FieldList) bool {
-	if params.NumFields() != 1 {
-		return false
-	}
-	ptr, ok := params.List[0].Type.(*ast.StarExpr)
-	if !ok {
-		return false
-	}
-	if sel, ok := ptr.X.(*ast.SelectorExpr); ok {
-		return sel.Sel.Name == "Renderer"
-	}
-	id, ok := ptr.X.(*ast.Ident)
-
-	return ok && id.Name == "Renderer"
 }
 
 func checkWidgetOwnership(t *testing.T, kernel *types.Scope, ptr *types.Pointer) {
@@ -709,11 +292,6 @@ func checkConstructor(t *testing.T, fn *types.Func, widget types.Type) {
 	}
 	require.False(t, strings.HasPrefix(name, "New"), "%s: use options for variants", name)
 
-	switch fn.Pkg().Name() + "." + name {
-	case "screen.AreaScreen", "menu.OpenMenu", "menu.MenuShow", "pie.OpenPie", "pie.PieMenuShow":
-		return // Owner lookup and popup operations.
-	}
-
 	for result := range fn.Signature().Results().Variables() {
 		require.False(t, types.Identical(result.Type(), types.NewPointer(widget)), "%s: use New", name)
 	}
@@ -746,7 +324,8 @@ func checkWidgetParameters(t *testing.T, scope *types.Scope, sig *types.Signatur
 	}
 }
 
-func checkWidgetFiles(t *testing.T, dir, name string, options bool) {
+func checkWidgetFiles(t *testing.T, dir string, typ *types.Named, options bool) {
+	name := typ.Obj().Name()
 	files := token.NewFileSet()
 	read := func(name string) *ast.File {
 		f, err := parser.ParseFile(files, filepath.Join(dir, name), nil, parser.SkipObjectResolution)
@@ -766,6 +345,7 @@ func checkWidgetFiles(t *testing.T, dir, name string, options bool) {
 		fn, ok := decl.(*ast.FuncDecl)
 		if ok && fn.Recv == nil && fn.Name.Name == "New" {
 			checkWidgetTests(t, read("widget_test.go"))
+			checkComponents(t, typ, w)
 
 			return
 		}
@@ -794,4 +374,42 @@ func checkWidgetTests(t *testing.T, file *ast.File) {
 		}
 	}
 	t.Fatal("missing widget tests")
+}
+
+func checkComponents(t *testing.T, typ *types.Named, file *ast.File) {
+	attached := map[string]bool{}
+
+	for node := range ast.Preorder(file) {
+		call, ok := node.(*ast.CallExpr)
+		if !ok || len(call.Args) < 2 {
+			continue
+		}
+		if types.ExprString(call.Fun) == "rasm.InitStack" {
+			attached["StackLayout"] = true
+			continue
+		}
+		if !strings.HasSuffix(types.ExprString(call.Fun), ".InitBase") {
+			continue
+		}
+		owner := types.ExprString(call.Args[0])
+
+		for _, arg := range call.Args[1:] {
+			if name, ok := strings.CutPrefix(types.ExprString(arg), "&"+owner+"."); ok {
+				attached[name] = true
+			}
+		}
+	}
+
+	for field := range typ.Underlying().(*types.Struct).Fields() {
+		if !field.Embedded() {
+			continue
+		}
+		part, ok := field.Type().(*types.Named)
+		if !ok || part.Obj().Pkg() == nil || part.Obj().Pkg().Path() != module {
+			continue
+		}
+		if method, _, _ := types.LookupFieldOrMethod(part, true, part.Obj().Pkg(), "attachTo"); method != nil {
+			require.True(t, attached[field.Name()], "pass &%s to InitBase", field.Name())
+		}
+	}
 }

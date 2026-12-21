@@ -28,6 +28,7 @@ func listRig(t *testing.T, n *Gridview, items []string, w, h int) (*rasm.Context
 	return ctx, n
 }
 
+// shared: frame setup and drawing assertions use the same renderer in serial tests.
 var testRD = rasm.NewRenderer()
 
 func pixel(r *gpu.Raster, x, y int) uint32 {
@@ -63,6 +64,7 @@ func TestGridview_Measure(t *testing.T) {
 	require.Greater(t, r1.Xmin, r0.Xmax-1)
 	require.Equal(t, 40, r0.W())
 	require.Equal(t, 40, r0.H())
+
 	r4 := gridTile(g, 4)
 	require.Equal(t, r0.Xmin, r4.Xmin)
 	require.Equal(t, r0.Ymin+40+rasm.Pad(), r4.Ymin)
@@ -105,6 +107,7 @@ func TestGridview_Wheel(t *testing.T) {
 		require.Equal(t, 1, ctx.Wheel(100, 100, 1, 0))
 		require.Equal(t, 0, g.Scroll)
 		ctx.ScrollPx(100, 100, -1, -5, 0)
+
 		require.Equal(t, 1, g.Scroll)
 		require.Equal(t, 1, ctx.Wheel(100, 100, 1, rasm.Ctrl))
 		require.InDelta(t, 1, g.Value, 0)
@@ -144,6 +147,7 @@ func TestGridview_Draw(t *testing.T) {
 	drawRig(220, 200)
 	g := New(nil, 0, Opt{})
 	g.Items = []string{"one", "two", "three", "four"}
+
 	ctx := rasm.NewContext(g)
 	ctx.WinW, ctx.WinH = 220, 200
 	ctx.Layout()
@@ -157,7 +161,7 @@ func TestGridview_Draw(t *testing.T) {
 	require.NotEqual(t, sel, plain, "unselected tiles keep the preview tint")
 
 	// a preview color replaces the icon rectangle
-	GridviewSetColors(g, [][4]float32{{1, 0, 0, 1}})
+	SetColors(g, [][4]float32{{1, 0, 0, 1}})
 	rasm.DrawTree(g, testRD)
 	preview := pixel(testRD.R, t0.Xmin+t0.W()/2, t0.Ymin+30)
 	require.Equal(t, uint32(0xFF0000), preview)
@@ -192,6 +196,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, []string{"mat", "red"}, gv.Items)
 		require.Equal(t, []*icons.Icon{icons.NodeMaterial, nil}, gv.ItemIcons)
 		tile := gv.Tile
+
 		require.InDelta(t, 3, tile, 1e-6)
 		require.InDelta(t, 4, gv.HeightUnits, 1e-6)
 		require.Equal(t, 1, int(gv.Value))
@@ -223,14 +228,14 @@ func TestGridTileRect(t *testing.T) {
 	require.Equal(t, 1, int(grid.Value))
 }
 
-func TestGridViewItems(t *testing.T) {
+func TestItems(t *testing.T) {
 	root := column.New(column.Opt{})
 	ctx := coretest.Bind(root)
 
 	grid := New([]GridItem{{Label: "x"}}, 0, Opt{})
 	root.Add(grid)
 	SetGridViewItems(grid, []GridItem{{Label: "p"}, {Label: "q"}})
-	got := GridViewItems(grid)
+	got := Items(grid)
 	require.Len(t, got, 2)
 	require.Equal(t, "p", got[0].Label)
 	require.Equal(t, "q", got[1].Label)

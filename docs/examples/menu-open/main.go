@@ -16,10 +16,10 @@ import (
 
 func main() {
 	// #region menu-open
-	items := []menu.MenuItem{
+	items := []menu.Item{
 		{Text: "New", Icon: icons.FileNew, Shortcut: "Ctrl N", OnClick: func() {}},
 		{Text: "Open", Icon: icons.Filebrowser, Shortcut: "Ctrl O", OnClick: func() {}},
-		menu.MenuSeparator(),
+		menu.Separator(),
 		{Text: "Quit", Icon: icons.X, OnClick: func() {}},
 	}
 	file := menubutton.New("File", items, menubutton.Opt{})
@@ -27,11 +27,11 @@ func main() {
 		Right: []rasm.Widget{label.New("ready", label.Opt{})},
 	}, file)
 
-	app := app.NewAppWith("Menu", [2]int{620, 260}, app.AppOpts{
+	app := app.NewAppWith("Menu", [2]int{620, 260}, app.Opts{
 		Padding: new(16),
 		Spacing: new(10),
 	}, bar)
-	menu.MenuShow(app.Ctx, nil, items, menu.MenuOpts{
+	menu.Show(app.Ctx, nil, items, menu.Opts{
 		Title: "File",
 		At:    &[2]int{16, 42},
 	})

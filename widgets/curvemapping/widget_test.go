@@ -130,6 +130,7 @@ func checkCurveChannels(t *testing.T, curve *CurveMapping, peak []CurvePoint) {
 	require.InDelta(t, 10, graph.HeightUnits, 1e-6)
 	require.Equal(t, []string{"C", "R", "G"}, CurveChannels(curve))
 	require.Equal(t, "C", CurveChannel(curve))
+
 	requirePoints(t, peak, CurvePoints(curve))
 
 	for _, ch := range []string{"C", "R", "G"} {

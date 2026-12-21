@@ -15,7 +15,7 @@ import (
 )
 
 func TestDemo_CreativePage(t *testing.T) {
-	d := &demo{app: app.NewAppWith("Creative", [2]int{1180, 840}, app.AppOpts{})}
+	d := &demo{app: app.NewAppWith("Creative", [2]int{1180, 840}, app.Opts{})}
 	t.Cleanup(d.app.Close)
 	d.setupTabs(14)
 	creative := d.tabs.Kids[d.tabs.Current].Widget.(*tabs.Tabs)
@@ -62,6 +62,7 @@ func TestDemo_CreativePage(t *testing.T) {
 	d.app.Ctx.Release(x, y, 0)
 	start, end := find("timeline").Widget.(*timeline.Timeline).View()
 	lo, hi := find("grapheditor").Widget.(*grapheditor.GraphEditor).View()
+
 	require.InDelta(t, 30, start, 1)
 	require.Equal(t, start, lo.Time)
 	require.Equal(t, end, hi.Time)

@@ -55,6 +55,7 @@ func TestSwatch_Measure(t *testing.T) {
 	_, ok = rasm.ParseHex("#ff80", 1)
 	require.False(t, ok)
 	_, ok = rasm.ParseHex("#zzzzzz", 1)
+
 	require.False(t, ok)
 	_, ok = rasm.ParseHex("  #00ff00ff", 1)
 	require.True(t, ok)
@@ -97,6 +98,7 @@ func TestSwatch_Press(t *testing.T) {
 		require.Equal(t, "picker", ctx.Popup(0).Type())
 		require.Same(t, sw.BaseWidget(), ctx.PopupOwner(0))
 		picker := rasm.As[*colorpicker.ColorPicker](ctx.Popup(0))
+
 		require.NotNil(t, picker)
 		require.NotNil(t, picker.Circle)
 	})
@@ -120,6 +122,7 @@ func TestSwatch_Press(t *testing.T) {
 		require.Equal(t, 1, sw.Press(&rasm.InputEvent{}))
 		require.True(t, called)
 		require.Zero(t, ctx.PopupCount())
+
 		var custom *rasm.Base
 		sw.ColorPickerOpener = func(*rasm.Base) *rasm.Base {
 			custom = colorpicker.New(sw).BaseWidget()
@@ -133,6 +136,7 @@ func TestSwatch_Press(t *testing.T) {
 	})
 }
 
+// shared: frame setup and drawing assertions use the same renderer in serial tests.
 var testRD = rasm.NewRenderer()
 
 func pixel(r *gpu.Raster, x, y int) uint32 {

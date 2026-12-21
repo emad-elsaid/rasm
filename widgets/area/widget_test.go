@@ -64,6 +64,7 @@ func TestArea_Editor(t *testing.T) {
 	require.Equal(t, 320, screen.RegionMaxSize(sideContent))
 	require.Equal(t, "n", screen.RegionHotkey(sideContent))
 	require.False(t, screen.RegionHidden(sideContent))
+
 	footer := screen.AreaRegionOf(a, screen.RegionFooter)
 	require.NotNil(t, footer)
 	require.True(t, screen.RegionHidden(footer))

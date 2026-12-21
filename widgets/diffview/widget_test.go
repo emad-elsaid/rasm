@@ -41,6 +41,7 @@ func TestNew(t *testing.T) {
 			require.Len(t, w.rows, 3)
 			require.Equal(t, "+y", w.rows[2].right)
 			w.SetPatch("")
+
 			require.Zero(t, w.HunkCount())
 			require.Empty(t, w.rows)
 			s.Frame()

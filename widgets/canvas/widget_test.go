@@ -13,7 +13,7 @@ import (
 func TestCitemBBoxEx(t *testing.T) {
 	rd := rasm.NewRenderer()
 	var ci cItem
-	citemAssign(&ci, &CanvasItem{
+	citemAssign(&ci, &Item{
 		ID: 1, Type: ItemLine, Coords: []float32{10, 10, 50, 10},
 		Width: 2, Fill: [4]float32{0, 0, 0, 1},
 	})
@@ -28,12 +28,13 @@ func TestCitemBBoxEx(t *testing.T) {
 func TestCItem_ImageBox(t *testing.T) {
 	pm := &gpu.Pixmap{W: 20, H: 10, Format: gpu.PixmapARGB, PX: make([]uint32, 200)}
 	var ci cItem
-	citemAssign(&ci, &CanvasItem{ID: 2, Type: ItemImage, Coords: []float32{100, 100}, Pixmap: pm})
+	citemAssign(&ci, &Item{ID: 2, Type: ItemImage, Coords: []float32{100, 100}, Pixmap: pm})
 	b, ok := ci.imageBox()
 	require.True(t, ok)
 	require.Equal(t, [4]float32{90, 95, 20, 10}, b) // centered on the point
 	ci.it.Anchor = rasm.AnchorN | rasm.AnchorW
 	b, ok = ci.imageBox()
+
 	require.True(t, ok)
 	require.Equal(t, [4]float32{100, 100, 20, 10}, b)
 
@@ -50,7 +51,7 @@ func TestCItem_ImageBox(t *testing.T) {
 
 func TestCitemSame(t *testing.T) {
 	pm := &gpu.Pixmap{W: 4, H: 4, Format: gpu.PixmapARGB, PX: make([]uint32, 16)}
-	it := &CanvasItem{
+	it := &Item{
 		ID: 1, Type: ItemImage, Coords: []float32{0, 0, 8, 8},
 		Pixmap: pm, Fit: 1, Frame: 2, Fade: 0.5,
 	}
@@ -60,13 +61,13 @@ func TestCitemSame(t *testing.T) {
 	require.True(t, citemSame(&ci, it))
 
 	// fit/frame/fade are part of an image's identity
-	for _, mut := range []func(*CanvasItem){
-		func(v *CanvasItem) { v.Fit = 0 },
-		func(v *CanvasItem) { v.Frame = 3 },
-		func(v *CanvasItem) { v.Fade = 1 },
-		func(v *CanvasItem) { v.Coords = []float32{0, 0, 9, 8} },
-		func(v *CanvasItem) { v.Hidden = 1 },
-		func(v *CanvasItem) { v.Pixmap = &gpu.Pixmap{W: 4, H: 4} },
+	for _, mut := range []func(*Item){
+		func(v *Item) { v.Fit = 0 },
+		func(v *Item) { v.Frame = 3 },
+		func(v *Item) { v.Fade = 1 },
+		func(v *Item) { v.Coords = []float32{0, 0, 9, 8} },
+		func(v *Item) { v.Hidden = 1 },
+		func(v *Item) { v.Pixmap = &gpu.Pixmap{W: 4, H: 4} },
 	} {
 		v := *it
 		mut(&v)
@@ -74,7 +75,7 @@ func TestCitemSame(t *testing.T) {
 	}
 
 	// Copied RGBA buffers always redraw.
-	rgba := &CanvasItem{
+	rgba := &Item{
 		ID: 1, Type: ItemImage, Coords: []float32{0, 0, 8, 8},
 		RGBA: make([]byte, 4*4*4), IW: 4, IH: 4,
 	}
@@ -82,7 +83,7 @@ func TestCitemSame(t *testing.T) {
 	require.False(t, citemSame(&ci, rgba))
 
 	// effects and passes move every frame
-	eff := &CanvasItem{ID: 1, Type: ItemEffect, Coords: []float32{0, 0, 8, 8}}
+	eff := &Item{ID: 1, Type: ItemEffect, Coords: []float32{0, 0, 8, 8}}
 	citemAssign(&ci, eff)
 	require.False(t, citemSame(&ci, eff))
 }
@@ -98,12 +99,12 @@ func TestCanvasFind(t *testing.T) {
 		return w
 	}())
 
-	c.SetItem(&CanvasItem{ID: 1, Type: ItemRect, Coords: []float32{0, 0, 10, 10}})
-	c.SetItem(&CanvasItem{ID: 2, Type: ItemOval, Coords: []float32{5, 5, 15, 15}})
+	c.SetItem(&Item{ID: 1, Type: ItemRect, Coords: []float32{0, 0, 10, 10}})
+	c.SetItem(&Item{ID: 2, Type: ItemOval, Coords: []float32{5, 5, 15, 15}})
 	require.Equal(t, 2, c.Count())
 
 	// replace by id, not a third item
-	c.SetItem(&CanvasItem{ID: 1, Type: ItemRect, Coords: []float32{0, 0, 12, 12}})
+	c.SetItem(&Item{ID: 1, Type: ItemRect, Coords: []float32{0, 0, 12, 12}})
 	require.Equal(t, 2, c.Count())
 	d := &c.data
 	require.Equal(t, 0, canvasFind(d, 1))
@@ -118,7 +119,7 @@ func TestCanvasFind(t *testing.T) {
 	require.Equal(t, 1, c.Count())
 	require.Equal(t, -1, canvasFind(d, 2))
 
-	c.PutItem(1, &CanvasItem{ID: 3, Type: ItemRect, Coords: []float32{1, 1, 2, 2}})
+	c.PutItem(1, &Item{ID: 3, Type: ItemRect, Coords: []float32{1, 1, 2, 2}})
 	require.Equal(t, 2, c.Count())
 	c.Truncate(1)
 	require.Equal(t, 1, c.Count())
@@ -133,7 +134,7 @@ func TestCanvas_Hit(t *testing.T) {
 	c.SetEvents(true)
 	c.X, c.Y, c.W, c.H = 0, 0, 100, 100
 	c.SetHitItems(true)
-	c.SetItem(&CanvasItem{
+	c.SetItem(&Item{
 		ID: 1, Type: ItemRect, Coords: []float32{10, 10, 40, 40},
 		Fill: [4]float32{1, 0, 0, 1},
 	})
@@ -141,7 +142,7 @@ func TestCanvas_Hit(t *testing.T) {
 	require.Nil(t, c.Hit(60, 60))
 
 	// Hidden items and items excluded from hit testing let the pointer through.
-	c.SetItem(&CanvasItem{
+	c.SetItem(&Item{
 		ID: 1, Type: ItemRect, Coords: []float32{10, 10, 40, 40},
 		Fill: [4]float32{1, 0, 0, 1}, NoHit: 1,
 	})
@@ -166,12 +167,13 @@ func TestCanvas_Delete(t *testing.T) {
 	rasm.SetScale(1)
 	rasm.MeasureReset()
 	c := New(Opt{})
-	c.SetItem(&CanvasItem{ID: 1, Type: ItemRect, Coords: []float32{0, 0, 10, 10}})
-	c.SetItem(&CanvasItem{ID: 2, Type: ItemRect, Coords: []float32{0, 0, 10, 10}})
+	c.SetItem(&Item{ID: 1, Type: ItemRect, Coords: []float32{0, 0, 10, 10}})
+	c.SetItem(&Item{ID: 2, Type: ItemRect, Coords: []float32{0, 0, 10, 10}})
 	d := &c.data
 	backing := d.items[:2:2]
 	require.NotNil(t, backing[0].coords)
 	c.Delete(-1)
+
 	require.Zero(t, c.Count())
 
 	for _, it := range backing {

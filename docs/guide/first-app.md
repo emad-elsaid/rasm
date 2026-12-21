@@ -153,7 +153,7 @@ func TestAddButton(t *testing.T) {
 	button := button.New("Add", button.Opt{
 		OnClick: func() { added = true },
 	})
-	app := app.NewAppWith("To-do", [2]int{420, 320}, app.AppOpts{}, button)
+	app := app.NewAppWith("To-do", [2]int{420, 320}, app.Opts{}, button)
 	defer app.Close()
 
 	app.RenderRaster(420, 320, true)

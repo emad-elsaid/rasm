@@ -27,7 +27,7 @@ var Cursors = [rasm.CursorProgress + 1]CursorShape{
 	rasm.CursorNotAllowed: {24, "crossed_circle", "not-allowed"},
 	rasm.CursorWait:       {150, "watch", "wait"},
 	rasm.CursorProgress:   {150, "watch", "progress"},
-}
+} // shared: X11, Wayland and CSS names must agree for each cursor ID.
 
 // CursorFor clamps unknown cursors to the default shape.
 func CursorFor(c int) CursorShape {

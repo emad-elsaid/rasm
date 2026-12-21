@@ -9,8 +9,7 @@ import (
 	"fmt"
 )
 
-// Constructor and readback errors. Linux wraps them with loader or driver
-// detail (missing symbol, VkResult, device name).
+// shared: errors.Is identifies Vulkan failures wrapped with loader or driver details.
 var (
 	// ErrUnsupported is returned by the non-Linux stub.
 	ErrUnsupported = errors.New("vulkan: backend requires linux")
@@ -102,11 +101,12 @@ func (i Info) String() string {
 		i.DeviceName, i.VendorID, i.QueueFamily, i.HeadlessSurface, i.Surface, i.Validation)
 }
 
-// ErrDmabufSize reports a frame whose size differs from the selected dmabuf image.
-var ErrDmabufSize = errors.New("vulkan: frame size differs from the dmabuf image")
-
-// ErrDmabufFrame is what ReadFrame returns while a dmabuf image is the target.
-var ErrDmabufFrame = errors.New("vulkan: frame is in a dmabuf image")
-
-// ErrNoDmabuf reports a device or driver without dmabuf export support.
-var ErrNoDmabuf = errors.New("vulkan: dmabuf export unsupported")
+// shared: presenters distinguish DMA-BUF size, readback and export failures with errors.Is.
+var (
+	// ErrDmabufSize reports a frame whose size differs from the selected dmabuf image.
+	ErrDmabufSize = errors.New("vulkan: frame size differs from the dmabuf image")
+	// ErrDmabufFrame is what ReadFrame returns while a dmabuf image is the target.
+	ErrDmabufFrame = errors.New("vulkan: frame is in a dmabuf image")
+	// ErrNoDmabuf reports a device or driver without dmabuf export support.
+	ErrNoDmabuf = errors.New("vulkan: dmabuf export unsupported")
+)

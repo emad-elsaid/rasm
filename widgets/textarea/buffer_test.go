@@ -12,29 +12,29 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestTextareaDeleteSurrounding(t *testing.T) {
+func TestDeleteSurrounding(t *testing.T) {
 	t.Run("ImeTextareaDeleteSurrounding", func(t *testing.T) {
 		ctx, n, _ := imeRig(t, "abcdef")
 		ctx.FocusNode(n)
-		TextareaSetCaret(n, 4)
+		SetCaret(n, 4)
 		require.True(t, ctx.ImeDeleteSurrounding(2, 1))
-		require.Equal(t, "abf", TextareaText(n))
-		require.Equal(t, 2, TextareaCaret(n))
+		require.Equal(t, "abf", Text(n))
+		require.Equal(t, 2, Caret(n))
 	})
 
 	t.Run("ImeTextareaDeleteSurroundingIgnoresSelection", func(t *testing.T) {
 		ctx, n, _ := imeRig(t, "abcdef")
 		ctx.FocusNode(n)
-		TextareaSetCaret(n, 3)
+		SetCaret(n, 3)
 		n.anchor = 1 // selects "bc"
 		require.True(t, ctx.ImeDeleteSurrounding(2, 1))
-		require.Equal(t, "aef", TextareaText(n))
-		require.Equal(t, 1, TextareaCaret(n))
+		require.Equal(t, "aef", Text(n))
+		require.Equal(t, 1, Caret(n))
 		require.Equal(t, -1, n.anchor)
 	})
 }
 
-func TestTextareaSetCaret(t *testing.T) {
+func TestSetCaret(t *testing.T) {
 	ta := textareaRig(t, 200, 100)
 	ctx := ta.Ctx()
 
@@ -43,18 +43,18 @@ func TestTextareaSetCaret(t *testing.T) {
 		fmt.Fprintf(&b, "line %d\n", i)
 	}
 	b.WriteString("last")
-	TextareaSetText(ta, b.String())
+	SetText(ta, b.String())
 	ta.SetRows(4)
 
 	ctx.Layout()
 	vis := visibleLines(ta)
 	require.Less(t, vis, 8)
-	TextareaSetCaret(ta, 0)
-	TextareaSee(ta, 0)
+	SetCaret(ta, 0)
+	See(ta, 0)
 	require.Equal(t, 0, ta.scroll)
 
-	TextareaSetCaret(ta, len(TextareaText(ta)))
-	TextareaSee(ta, TextareaCaret(ta))
+	SetCaret(ta, len(Text(ta)))
+	See(ta, Caret(ta))
 	require.Equal(t, ta.nlines-vis, ta.scroll)
 
 	first, visible, total := ta.View(0)
@@ -68,22 +68,23 @@ func TestTextareaSetCaret(t *testing.T) {
 	require.Equal(t, ta.nlines-vis, ta.scroll)
 }
 
-func TestTextareaSetSpans(t *testing.T) {
+func TestSetSpans(t *testing.T) {
 	fieldtest.Frame(200, 100)
 	ta := textareaRig(t, 200, 100)
-	TextareaSetText(ta, "abc")
-	TextareaSetSpans(ta, []TextSpan{{Start: 1, End: 2}})
-	TextareaInsert(ta, 0, "X")
+	SetText(ta, "abc")
+	SetSpans(ta, []TextSpan{{Start: 1, End: 2}})
+	Insert(ta, 0, "X")
 	sp := ta.spans
 	require.Equal(t, 2, sp[0].Start, "a span follows text inserted before it")
 	require.Equal(t, 3, sp[0].End)
-	TextareaDelete(ta, 0, 1)
+	Delete(ta, 0, 1)
+
 	require.Equal(t, 1, sp[0].Start, "and text deleted before it")
 	require.Equal(t, 2, sp[0].End)
 
 	// a background span paints an opaque block behind the text
-	TextareaSetText(ta, "   ")
-	TextareaSetSpans(ta, []TextSpan{{
+	SetText(ta, "   ")
+	SetSpans(ta, []TextSpan{{
 		Start: 0, End: 3, Bg: [4]float32{1, 0, 0, 1}, HasBg: true,
 	}})
 	ctx := ta.Ctx()
@@ -95,7 +96,7 @@ func TestTextareaSetSpans(t *testing.T) {
 	require.Equal(t, uint32(0xFF0000), fieldtest.Pixel(fieldtest.Renderer.R, sx, sy)&0xFFFFFF)
 }
 
-func TestTextareaCaret(t *testing.T) {
+func TestCaret(t *testing.T) {
 	del := []struct {
 		name        string
 		caret, a, b int
@@ -111,11 +112,11 @@ func TestTextareaCaret(t *testing.T) {
 	for _, c := range del {
 		t.Run("delete "+c.name, func(t *testing.T) {
 			ta := textareaRig(t, 200, 100)
-			TextareaSetText(ta, "abcdef")
-			TextareaSetCaret(ta, c.caret)
-			TextareaDelete(ta, c.a, c.b)
-			require.Equal(t, c.text, TextareaText(ta))
-			require.Equal(t, c.wantCaret, TextareaCaret(ta))
+			SetText(ta, "abcdef")
+			SetCaret(ta, c.caret)
+			Delete(ta, c.a, c.b)
+			require.Equal(t, c.text, Text(ta))
+			require.Equal(t, c.wantCaret, Caret(ta))
 		})
 	}
 
@@ -132,11 +133,11 @@ func TestTextareaCaret(t *testing.T) {
 	for _, c := range ins {
 		t.Run("insert "+c.name, func(t *testing.T) {
 			ta := textareaRig(t, 200, 100)
-			TextareaSetText(ta, "abcdef")
-			TextareaSetCaret(ta, c.caret)
-			TextareaInsert(ta, c.off, "XY")
-			require.Equal(t, c.text, TextareaText(ta))
-			require.Equal(t, c.wantCaret, TextareaCaret(ta))
+			SetText(ta, "abcdef")
+			SetCaret(ta, c.caret)
+			Insert(ta, c.off, "XY")
+			require.Equal(t, c.text, Text(ta))
+			require.Equal(t, c.wantCaret, Caret(ta))
 		})
 	}
 }

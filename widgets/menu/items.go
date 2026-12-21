@@ -7,8 +7,8 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 )
 
-// MenuItem describes a menu entry or a separator when Text is "-".
-type MenuItem struct {
+// Item describes a menu entry or a separator when Text is "-".
+type Item struct {
 	Text        string
 	Icon        *icons.Icon
 	Shortcut    string
@@ -16,14 +16,14 @@ type MenuItem struct {
 	Checked     *bool // nil: no checkbox; false/true: a checkbox
 	Disabled    bool
 	OnClick     func()
-	Sub         []MenuItem
+	Sub         []Item
 	Data        any // PopupPick payload
 	Ref         any // call event payload when OnClick is nil
 }
 
-// MenuSeparator is a separator entry.
-func MenuSeparator() MenuItem {
-	return MenuItem{Text: "-"}
+// Separator is a separator entry.
+func Separator() Item {
+	return Item{Text: "-"}
 }
 
 // rasm.MenuItem has no description slot, so keep it with the row through filtering and submenu copies.
@@ -42,7 +42,7 @@ func ItemPayload(item rasm.MenuItem) (any, string) {
 }
 
 // Spec converts menu entries to a kernel menu specification.
-func Spec(items []MenuItem) []rasm.MenuItem {
+func Spec(items []Item) []rasm.MenuItem {
 	if len(items) == 0 {
 		return nil
 	}
@@ -85,7 +85,7 @@ func Spec(items []MenuItem) []rasm.MenuItem {
 }
 
 // OpenPalette opens a searchable list of leaf commands near the top of the window.
-func OpenPalette(ctx *rasm.Context, items []MenuItem) {
+func OpenPalette(ctx *rasm.Context, items []Item) {
 	if ctx == nil {
 		return
 	}
@@ -99,10 +99,10 @@ func OpenPalette(ctx *rasm.Context, items []MenuItem) {
 	menuStep(m, 1)
 }
 
-// MenuShow opens a popup menu and returns nil without opening one if the context is nil.
-func MenuShow(ctx *rasm.Context, w rasm.Widget, items []MenuItem, o MenuOpts) *Menu {
+// Show opens a popup menu when the context is non-nil.
+func Show(ctx *rasm.Context, w rasm.Widget, items []Item, o Opts) {
 	if ctx == nil {
-		return nil
+		return
 	}
 	spec := menuSpecPick(items, o.OnPick)
 	x, y := rasm.PlaceNone, rasm.PlaceNone
@@ -110,17 +110,17 @@ func MenuShow(ctx *rasm.Context, w rasm.Widget, items []MenuItem, o MenuOpts) *M
 		x, y = o.At[0], o.At[1]
 	}
 
-	return OpenMenu(ctx, w, spec, o.Title, "", x, y)
+	OpenMenu(ctx, w, spec, o.Title, "", x, y)
 }
 
 // menuSpecPick calls onPick with the text only for items without a callback, reference or popup payload.
-func menuSpecPick(items []MenuItem, onPick func(text string)) []rasm.MenuItem {
+func menuSpecPick(items []Item, onPick func(text string)) []rasm.MenuItem {
 	spec := Spec(items)
 	if onPick == nil {
 		return spec
 	}
-	var walk func(us []MenuItem, ks []rasm.MenuItem)
-	walk = func(us []MenuItem, ks []rasm.MenuItem) {
+	var walk func(us []Item, ks []rasm.MenuItem)
+	walk = func(us []Item, ks []rasm.MenuItem) {
 		for i := range us {
 			text := us[i].Text
 			unbound := ks[i].Fn == nil && ks[i].Ref == nil && us[i].Data == nil

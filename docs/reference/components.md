@@ -132,11 +132,11 @@ variable-height history, a prompt, and a [command palette](/guide/menus#command-
 |---|---|---|
 | [Menu Bar](/components/menu-bar) | `menubar.New(options, items...)` | Header menu bar |
 | [Menu Button](/components/menu-button) | `menubutton.New(text, items, options)` | Pulldown menu button |
-| [Menu Show](/components/menu-show) | `menu.MenuShow(ctx, owner, items, options)` | Open a menu from code |
-| [Pie Menu Show](/components/pie-menu-show) | `pie.PieMenuShow(ctx, items, title, x, y)` | Open a pie menu |
+| [Menu Show](/components/menu-show) | `menu.Show(ctx, owner, items, options)` | Open a menu from code |
+| [Pie Menu Show](/components/pie-menu-show) | `pie.Show(ctx, items, title, x, y)` | Open a pie menu |
 | [Popover](/components/popover) | `popover.New(text, options, children...)` | Button with a floating body |
 | [Popover Panel](/components/popover-panel) | `popoverpanel.New(owner, body)` | Temporary popup container |
-| [Menu Separator](/components/menu-separator) | `menu.MenuSeparator()` | Separate groups of actions in a menu |
+| [Menu Separator](/components/menu-separator) | `menu.Separator()` | Separate groups of actions in a menu |
 | [Context Menu](/components/context-menu) | `menu.Bind(ctx)` / `app.NewApp(...)` | Enable context-menu dispatch for a bound context |
 
 ## Screens and areas
@@ -174,8 +174,8 @@ variable-height history, a prompt, and a [command palette](/guide/menus#command-
 
 | API | Purpose |
 |---|---|
-| `nodeeditor.NodeEditorAddNode`, `nodeeditor.NodeEditorRemoveNode`, `nodeeditor.NodeEditorReplace` | Edit the node set |
-| `nodeeditor.SetNodeEditorLinks`, `nodeeditor.NodeEditorNodeLinks` | Edit or read node-editor links |
+| `nodeeditor.AddNode`, `nodeeditor.RemoveNode`, `nodeeditor.Replace` | Edit the node set |
+| `nodeeditor.SetNodeEditorLinks`, `nodeeditor.NodeLinks` | Edit or read node-editor links |
 | `screen.SplitArea`, `screen.JoinArea`, `screen.CloseArea`, `screen.DockArea` | Change the area arrangement |
 | `s.Layout()`, `s.SetLayout(saved)` | Read or restore the screen arrangement |
 | `image.SetSource(path)`, `image.SetHeldFrame(frame)` | Change image state |

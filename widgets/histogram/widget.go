@@ -45,8 +45,8 @@ func (n *Histogram) Destroy() {
 	n.data = histData{}
 }
 
-// HistogramSet replaces the sample bins for the given channel count.
-func HistogramSet(n *Histogram, bins []float32, count, channels int) {
+// Set replaces the sample bins for the given channel count.
+func Set(n *Histogram, bins []float32, count, channels int) {
 	h := &n.data
 	channels = max(1, min(channels, 3))
 	size := max(1, count*channels)
@@ -108,7 +108,7 @@ func (n *Histogram) Draw(rd *rasm.Renderer) {
 	rd.OutlineRect(&n.Base)
 }
 
-// SetHistogramBins replaces the bins through HistogramSet.
+// SetHistogramBins replaces the bins through Set.
 func SetHistogramBins(n *Histogram, bins []float64, channels int) {
 	if n == nil {
 		return
@@ -119,5 +119,5 @@ func SetHistogramBins(n *Histogram, bins []float64, channels int) {
 	for i, b := range bins {
 		f[i] = float32(b)
 	}
-	HistogramSet(n, f, len(f)/channels, channels)
+	Set(n, f, len(f)/channels, channels)
 }

@@ -46,6 +46,7 @@ func TestContext_SetTheme(t *testing.T) {
 	require.True(t, RendererOf(a.Root).TextShadow())
 	require.False(t, RendererOf(b.Root).TextShadow())
 	SetTextShadow(true)
+
 	require.True(t, RendererOf(b.Root).TextShadow())
 	require.NoError(t, SetTheme("light"))
 	require.False(t, TextShadow())
@@ -79,6 +80,7 @@ func TestSetTheme(t *testing.T) {
 		following.LayoutDirty, following.FullDirty = false, false
 		following.adoptTheme()
 		pinned.adoptTheme()
+
 		require.Same(t, ActiveTheme(), following.ThemeSnapshot())
 		require.Equal(t, [4]uint8{4, 5, 6, 255}, following.ThemeSnapshot().Text)
 		require.True(t, following.LayoutDirty)
@@ -116,6 +118,7 @@ func TestSetTheme(t *testing.T) {
 					_ = SetTheme("dark")
 					ThemeCount()
 					ThemeAt(0)
+
 					ThemeNameAt(0)
 					ThemeIgnored()
 					ThemeAdded()
@@ -289,6 +292,7 @@ func TestThemeEnvInit(t *testing.T) {
 	require.NoError(t, SetTheme("dark"))
 	ctx := NewContext(newTestStack())
 	t.Cleanup(ctx.Free)
+
 	require.False(t, ThemeIsLight())
 }
 
@@ -329,6 +333,7 @@ func TestTextMode(t *testing.T) {
 	}
 	lcd := render(original | gpu.TextLCD)
 	gray := render(original)
+
 	require.True(t, slices.ContainsFunc(lcd, colored))
 	require.False(t, slices.ContainsFunc(gray, colored))
 	require.False(t, slices.Equal(gray, render(0)))

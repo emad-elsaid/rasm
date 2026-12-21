@@ -54,6 +54,7 @@ const (
 	fbColNum  = 3
 )
 
+// shared: header clicks and row drawing must agree on column order.
 var fbColumns = [fbColNum]struct {
 	name  string
 	sort  filemodel.FBSort

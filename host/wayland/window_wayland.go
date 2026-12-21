@@ -239,6 +239,7 @@ type hostState struct {
 	openCount int
 }
 
+// shared: Wayland windows dispatch events through one display connection.
 var g hostState
 
 // setErr records the first protocol/transport error.
@@ -936,9 +937,10 @@ func (h *hostState) readLoop(done chan struct{}) {
 	}
 }
 
-// configureTimeout bounds the wait for a role's first configure.
+// shared: both first-configure wait paths use the same test-adjustable deadline.
 var configureTimeout = 5 * time.Second
 
+// shared: errors.Is distinguishes a missed configure deadline from transport failures.
 var errConfigureTimeout = errors.New("timed out waiting for the surface configure")
 
 // dispatchOneBefore is dispatchOne with a deadline; a timeout closes the

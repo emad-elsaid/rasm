@@ -23,7 +23,7 @@ type document struct {
 }
 
 func (d *document) dirty() bool {
-	return textarea.TextareaText(d.input) != d.saved
+	return textarea.Text(d.input) != d.saved
 }
 
 func (e *editor) pick(p *pane, mode filebrowser.FBMode) {
@@ -138,7 +138,7 @@ func (e *editor) write(d *document, path string) {
 
 		return
 	}
-	src := textarea.TextareaText(d.input)
+	src := textarea.Text(d.input)
 	data := src
 	if d.crlf {
 		data = strings.ReplaceAll(strings.ReplaceAll(src, "\r\n", "\n"), "\n", "\r\n")

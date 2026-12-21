@@ -23,6 +23,7 @@ func TestOpen(t *testing.T) {
 		require.Zero(t, v.Time())
 		require.Zero(t, v.Duration())
 		w, h, ok := v.Size()
+
 		require.False(t, ok)
 		require.Zero(t, w)
 		require.Zero(t, h)
@@ -47,6 +48,7 @@ func TestOpen(t *testing.T) {
 		require.NotNil(t, v)
 		require.Equal(t, Loading, v.State())
 		require.NoError(t, v.Err())
+
 		require.Equal(t, 1.0, v.Volume())
 		require.False(t, v.Muted())
 		require.False(t, v.AudioEffects())
@@ -206,6 +208,7 @@ func TestPlayer_Seek(t *testing.T) {
 	v.prepare()
 	due := v.due
 	v.advance(due - time.Millisecond)
+
 	require.Greater(t, v.Time(), 3900*time.Millisecond)
 	v.advance(due + 10*time.Millisecond)
 	require.Zero(t, v.Time())

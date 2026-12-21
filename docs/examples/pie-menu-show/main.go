@@ -22,12 +22,12 @@ func main() {
 	app := app.NewAppWith(
 		"Pie menu",
 		[2]int{520, 320},
-		app.AppOpts{Padding: new(16)},
+		app.Opts{Padding: new(16)},
 		label.New("Radial mode menu", label.Opt{}),
 	)
-	pie.PieMenuShow(
+	pie.Show(
 		app.Ctx,
-		[]menu.MenuItem{
+		[]menu.Item{
 			{Text: "Move"},
 			{Text: "Rotate"},
 			{Text: "Scale"},
@@ -46,12 +46,12 @@ func alternate() {
 	app := app.NewAppWith(
 		"Selection pie",
 		[2]int{520, 320},
-		app.AppOpts{Padding: new(16)},
+		app.Opts{Padding: new(16)},
 		label.New("Choose a selection mode", label.Opt{}),
 	)
-	pie.PieMenuShow(
+	pie.Show(
 		app.Ctx,
-		[]menu.MenuItem{
+		[]menu.Item{
 			{Text: "Select all"},
 			{Text: "Invert"},
 			{Text: "None"},

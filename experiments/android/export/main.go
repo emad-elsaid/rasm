@@ -29,12 +29,14 @@ func main() {
 	}
 
 	var exported, cleared bool
+
 	for i, sym := range syms {
 		if sym.Name != "ANativeActivity_onCreate" || sym.Section != elf.SHN_UNDEF {
 			continue
 		}
 		slot := data[f.Section(".dynsym").Offset+uint64(i+1)*elf.Sym64Size:]
 		slot[4] = elf.ST_INFO(elf.STB_GLOBAL, elf.STT_FUNC)
+
 		for j, section := range f.Sections {
 			if section == text {
 				binary.LittleEndian.PutUint16(slot[6:], uint16(j))

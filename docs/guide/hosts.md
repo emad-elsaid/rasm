@@ -67,7 +67,7 @@ for an unknown name instead of choosing another host. The automatic path checks
 ```go
 import "github.com/emad-elsaid/rasm/host"
 
-host.HostName()         // wayland, x11, cocoa, win32, android, wasm or headless
+host.Name()         // wayland, x11, cocoa, win32, android, wasm or headless
 host.RendererName()     // vulkan, gl, metal, d3d11, webgl or software
 host.RendererCandidates()
 sel, err := host.Selected() // both selections plus the candidate lists
@@ -150,7 +150,7 @@ if err := a.Run(); err != nil {
 
 `shell` provides desktop integration independently of the chosen renderer.
 Call it from the window's UI loop. On macOS, this loop runs on the main thread. Use
-`shell.ShellFeatures()` to discover transports, then check each operation's
+`shell.Features()` to discover transports, then check each operation's
 result: a desktop service may disappear or deny permission.
 
 On Linux, both X11 and Wayland support these features.
@@ -166,7 +166,7 @@ Open the window before registering a tray. For example, with a `rasm.HostWindow`
 named `win` and a platform icon string named `icon`:
 
 ```go
-shell.ShellSetAppID("org.example.Editor")
+shell.SetAppID("org.example.Editor")
 tray, err := shell.NewTray(win, icon, "Editor")
 if err != nil {
     return err
@@ -185,16 +185,16 @@ return nil
 ```
 
 Keep the host alive until `tray.Close()`. Its `After` queue delivers activation
-and menu callbacks. `ShellSetCallbacks` installs a process-wide listener for
+and menu callbacks. `shell.SetCallbacks` installs a process-wide listener for
 `rasm.EvActivate` and `rasm.EvClick`. For each `rasm.MenuItem`, `Ref` follows `Fn`.
 `TraySetIcon` and `TraySetTooltip` update the registered item.
 
-`ShellNotify(title, body, icon)` returns zero on submission failure. A nonzero
+`shell.Notify(title, body, icon)` returns zero on submission failure. A nonzero
 result means a request, not proof of display: macOS asks permission asynchronously
 and uses the bundle icon. `WindowSetProgress(win, shell.ProgressNormal, 0.5)`
 shows 50%. Use `ProgressNone` to clear it. On KDE, `ProgressError` ends the job.
 
-`ShellAddRecent(path)` always remembers nonempty paths in memory and returns
+`shell.AddRecent(path)` always remembers nonempty paths in memory and returns
 one when submitted to the desktop. `ClearRecentFiles` and `SetRecentLimit`
 affect only the in-memory list. Browser and mobile hosts have only this list.
 
@@ -565,7 +565,7 @@ type WindowCallbacks struct {
 
 ### Frame pacing
 
-Windows pace animation frames by default. Use `app.AppOpts{DisableVSync: true}`
+Windows pace animation frames by default. Use `app.Opts{DisableVSync: true}`
 to request unpaced rendering when creating a window. To change it on the UI
 thread after opening the window:
 
@@ -604,7 +604,7 @@ when the selection exceeds the connection's request size.
 Pass a constructor to the app:
 
 ```go
-opts := app.AppOpts{NewWindow: myWindow}
+opts := app.Opts{NewWindow: myWindow}
 ```
 
 A custom window implements `rasm.HostWindow`. The kernel imports nothing

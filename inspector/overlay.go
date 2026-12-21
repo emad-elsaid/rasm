@@ -47,7 +47,7 @@ func (i *Inspector) syncHighlight() {
 	if i.trace.Pick != nil {
 		n = i.ctx.InspectAt(i.ctx.PointerX, i.ctx.PointerY)
 	} else if i.tabs.Current == elementsTab && i.tree.Hovered() {
-		if item := tree.TreeRowAt(i.tree, i.tree.Hot); item != nil {
+		if item := tree.RowAt(i.tree, i.tree.Hot); item != nil {
 			n, _ = item.Data.(*rasm.Base)
 		}
 	}

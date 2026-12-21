@@ -235,8 +235,8 @@ func taOffsetAt(rd *rasm.Renderer, n *Textarea, x, y int) int {
 	return taColAt(rd, t, line, float32(x-n.X-taIns(n, 3)))
 }
 
-// TextareaIndexAt maps window coordinates to a byte offset.
-func TextareaIndexAt(n *Textarea, x, y int) int {
+// IndexAt maps window coordinates to a byte offset.
+func IndexAt(n *Textarea, x, y int) int {
 	return taOffsetAt(rasm.RendererOf(n), n, x, y)
 }
 

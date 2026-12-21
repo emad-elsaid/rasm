@@ -20,7 +20,7 @@ func main() {
 		slider.New("Size", 0.5, slider.Opt{}),
 		label.New("Popover body", label.Opt{}),
 	)
-	app := app.NewAppWith("Popover", [2]int{520, 260}, app.AppOpts{
+	app := app.NewAppWith("Popover", [2]int{520, 260}, app.Opts{
 		Padding: new(16),
 		Spacing: new(10),
 	}, pop)

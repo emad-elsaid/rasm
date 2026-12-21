@@ -30,6 +30,7 @@ func TestRunGet(t *testing.T) {
 	second := runGet(s, "b")
 	require.Same(t, first, runGet(s, "a"))
 	runGet(s, "c")
+
 	require.Same(t, first, runGet(s, "a"))
 	require.NotSame(t, second, runGet(s, "b"))
 	large := mustPrepare(t, "a", 64)

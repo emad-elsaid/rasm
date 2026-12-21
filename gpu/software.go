@@ -61,13 +61,9 @@ func (s *SoftwareBackend) Sink() Sink {
 		TrianglesFunc:   s.drawTriangles,
 		BorrowTriangles: true,
 		LinesFunc:       s.drawLines,
-		PointsFunc: func(co [][2]float32, colors [][4]float32, size float32) {
-			if s.Target == nil || len(colors) < len(co) {
-				return
-			}
-			s.stats.Points += len(co)
-			s.Target.Points(co, colors, size)
-		},
+		PointsFunc:      s.drawPoints,
+		TextFunc:        s.drawText,
+		MeshFunc:        s.drawMesh,
 		FontFunc: func(family string, flags int) {
 			if s.Target != nil {
 				s.Target.SetFont(family, flags)
@@ -82,20 +78,6 @@ func (s *SoftwareBackend) Sink() Sink {
 			if s.Target != nil {
 				s.Target.imageKeep(x, y, w, h, img, src, alpha, flags, s.Target.alpha != 0)
 			}
-		},
-		TextFunc: func(x, y float32, text string, size float32, rgba [4]float32) {
-			s.stats.Texts++
-			if s.Target == nil || s.NoText {
-				return
-			}
-			s.Target.DrawText(x, y, text, size, rgba)
-		},
-		MeshFunc: func(vtx []MeshVertex, idx []uint32, tex int, flags int, ox, oy float32) {
-			if s.Target == nil {
-				return
-			}
-			s.stats.Meshes++
-			s.Target.Mesh32(vtx, idx, tex, flags, nil, ox, oy)
 		},
 		EndFrameFunc: func() error {
 			if s.Target != nil {
@@ -129,6 +111,30 @@ func (s *SoftwareBackend) clearRect(x, y, w, h int, rgba [4]float32) {
 			row[col] = px
 		}
 	}
+}
+
+func (s *SoftwareBackend) drawPoints(co [][2]float32, colors [][4]float32, size float32) {
+	if s.Target == nil || len(colors) < len(co) {
+		return
+	}
+	s.stats.Points += len(co)
+	s.Target.Points(co, colors, size)
+}
+
+func (s *SoftwareBackend) drawText(x, y float32, text string, size float32, rgba [4]float32) {
+	s.stats.Texts++
+	if s.Target == nil || s.NoText {
+		return
+	}
+	s.Target.DrawText(x, y, text, size, rgba)
+}
+
+func (s *SoftwareBackend) drawMesh(vtx []MeshVertex, idx []uint32, tex int, flags int, ox, oy float32) {
+	if s.Target == nil {
+		return
+	}
+	s.stats.Meshes++
+	s.Target.Mesh32(vtx, idx, tex, flags, nil, ox, oy)
 }
 
 func (s *SoftwareBackend) drawLines(co [][2]float32, colors [][4]float32) {

@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// shared: frame setup and drawing assertions use the same renderer in serial tests.
 var testRD = rasm.NewRenderer()
 
 func labelNode(text string) *rasm.Base {
@@ -74,6 +75,7 @@ func TestSidetabs_Wheel(t *testing.T) {
 	require.Zero(t, n.Current)
 	ctrl := &rasm.InputEvent{X: n.X + 2, Y: n.Y + 30, Mods: rasm.Ctrl, Delta: -1}
 	n.Wheel(ctrl)
+
 	require.Equal(t, 1, n.Current)
 
 	tall := overflowSide(2000)
@@ -108,6 +110,7 @@ func TestSidetabs_Press(t *testing.T) {
 	y := sideTabY(n, 3) - shown + sideTabH(n)/2
 	require.NotEqual(t, 3, (y+goal-sideGap(n))/sideTabH(n))
 	s.Click(8, y, 0)
+
 	require.Equal(t, 3, n.Current)
 	require.Equal(t, shown, n.Scroll)
 }

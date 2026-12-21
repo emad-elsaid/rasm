@@ -202,6 +202,7 @@ func TestWriteBookmarks(t *testing.T) {
 		require.Equal(t, "Could not read bookmarks", g.Err)
 		require.Error(t, filemodel.WriteBookmarks(g))
 		got, err := os.ReadFile(path)
+
 		require.NoError(t, err)
 		require.Equal(t, orig, string(got))
 	})

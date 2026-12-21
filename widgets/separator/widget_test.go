@@ -20,6 +20,7 @@ func TestSeparator_SetLine(t *testing.T) {
 	require.Zero(t, pxAt(r, 20, 4))
 	sep.SetLine(true)
 	rasm.DrawTree(sep, rd)
+
 	require.NotZero(t, pxAt(r, 20, 4)) // the faint line
 }
 

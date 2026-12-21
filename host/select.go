@@ -22,8 +22,8 @@ func SetHost(name string) error {
 	return selection.SetHost(n)
 }
 
-// HostName returns the resolved platform host or headless.
-func HostName() string {
+// Name returns the resolved platform host or headless.
+func Name() string {
 	info, err := selection.ResolveHost(hostCandidates())
 	if err != nil {
 		return selection.Headless
@@ -34,7 +34,7 @@ func HostName() string {
 
 // Supported reports whether the selected host can open windows.
 func Supported() bool {
-	return HostName() != selection.Headless
+	return Name() != selection.Headless
 }
 
 // SetRenderer forces a renderer; auto clears the override.
@@ -46,7 +46,7 @@ func SetRenderer(name string) error {
 	if n == selection.Auto {
 		return selection.SetRenderer(name)
 	}
-	host := HostName()
+	host := Name()
 	if _, _, err := selection.PlanRenderers(n, host, platformRenderers(host)); err != nil {
 		return err
 	}
@@ -56,7 +56,7 @@ func SetRenderer(name string) error {
 
 // RendererName is the resolved renderer for the selected host.
 func RendererName() string {
-	host := HostName()
+	host := Name()
 	info, err := selection.ResolveRenderer(host, platformRenderers(host))
 	if err != nil {
 		return selection.Software
@@ -67,7 +67,7 @@ func RendererName() string {
 
 // RendererCandidates lists the renderers with availability for the host.
 func RendererCandidates() []selection.RendererOption {
-	return platformRenderers(HostName())
+	return platformRenderers(Name())
 }
 
 // Selected reports the host and renderer chosen for this process.

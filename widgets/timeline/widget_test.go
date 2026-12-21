@@ -71,6 +71,7 @@ func TestNew(t *testing.T) {
 		w.SetView(0, 2)
 		w.SetEvents([]timeline.Event{{Start: 1.2, Duration: 0.2}, {Start: 0.3, Duration: 0.2}})
 		_, drawErr = ctx.Render(gpu.NewRaster(401, 80), 401, 80, true)
+
 		require.NoError(t, drawErr)
 		ctx.Press(260, 50, 0)
 		ctx.Motion(40, 50, 0)
@@ -124,10 +125,12 @@ func TestNew(t *testing.T) {
 		require.Equal(t, []int{0, 1}, w.Selection())
 		ctx.Press(80, 45, 0)
 		ctx.Motion(100, 95, 0)
+
 		require.Nil(t, saved)
 		ctx.Release(121, 95, 0)
 		require.Equal(t, []timeline.Event{{Start: 20, Duration: 20, Track: 1}, {Start: 50, Track: 1}}, saved)
 	})
+
 	t.Run("trim both ends and reject overlap", func(t *testing.T) {
 		commits := 0
 		w := timeline.New(
@@ -180,6 +183,7 @@ func TestNew(t *testing.T) {
 		width := a.W
 		w.SetView(0.25, 0.75)
 		_, drawErr = ctx.Render(frame, 401, 140, false)
+
 		require.NoError(t, drawErr)
 		require.Equal(t, 2*width, a.W)
 		require.Same(t, &w.Base, rasm.Hit(w, 5, 50))
@@ -217,6 +221,7 @@ func TestNew(t *testing.T) {
 		ctx.Wheel(200, 50, -1, 0)
 		_, drawErr = ctx.Render(frame, 401, 80, true)
 		require.NoError(t, drawErr)
+
 		click(200)
 		require.Equal(t, []int{0, 1, 2}, picks)
 		require.Equal(t, 2, w.Selected())
@@ -235,6 +240,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, []float64{25, 75, 77}, seeks)
 		ctx.Wheel(100, 5, 1, rasm.Ctrl)
 		a, b := w.View()
+
 		require.Equal(t, 5.0, a)
 		require.Equal(t, 85.0, b)
 		ctx.Wheel(100, 5, -1, rasm.Ctrl)
@@ -243,6 +249,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 100.0, b)
 		ctx.Wheel(100, 5, -1, rasm.Shift)
 		a, b = w.View()
+
 		require.Equal(t, 10.0, a)
 		require.Equal(t, 110.0, b)
 		ctx.Scroll(100, 5, -1, 0, 0)
@@ -265,6 +272,7 @@ func TestNew(t *testing.T) {
 		ctx.Press(200, 50, 0)
 		ctx.Release(200, 50, 0)
 		require.Equal(t, 1, clicks)
+
 		w.SetView(1, 2)
 		_, drawErr = ctx.Render(frame, 401, 80, true)
 		require.NoError(t, drawErr)
@@ -274,6 +282,7 @@ func TestNew(t *testing.T) {
 		_, drawErr = ctx.Render(frame, 401, 80, true)
 		require.NoError(t, drawErr)
 		require.True(t, b.Visible())
+
 		w.SetEvents(nil)
 		require.Nil(t, b.Parent)
 	})

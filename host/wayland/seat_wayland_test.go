@@ -32,6 +32,7 @@ func TestPointerProxy_Dispatch(t *testing.T) {
 	p.Dispatch(6, -1, finger)
 	axis(2 * 256)
 	require.Zero(t, v.ScrollPos())
+
 	p.Dispatch(5, -1, nil)
 	s.Frame()
 	require.Equal(t, 6, v.ScrollPos())
@@ -40,6 +41,7 @@ func TestPointerProxy_Dispatch(t *testing.T) {
 	p.Dispatch(5, -1, nil)
 	s.Frame()
 	require.Equal(t, 2, v.ScrollPos())
+
 	axis(10 * 256)
 	p.Dispatch(5, -1, nil)
 	s.Frame()

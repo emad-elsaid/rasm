@@ -27,6 +27,7 @@ func TestSession_Advance(t *testing.T) {
 	host.After(time.Second, func() { calls = append(calls, "second") })
 	cancelled.Stop()
 	s.Advance(2 * time.Second)
+
 	require.Equal(t, []string{"first", "second", "nested"}, calls)
 	s.Advance(time.Second)
 	require.Equal(t, []string{"first", "second", "nested", "last"}, calls)

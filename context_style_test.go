@@ -211,6 +211,7 @@ func TestContext_Render(t *testing.T) {
 		require.True(t, slices.ContainsFunc(r.Pixels(), func(p uint32) bool { return p != 0 }))
 		require.False(t, ctx.NeedsRender())
 		regions, renderErr = ctx.Render(r, 200, 100, false)
+
 		require.NoError(t, renderErr)
 		require.Equal(t, 0, regions)
 	})
@@ -248,6 +249,7 @@ func TestContext_Render(t *testing.T) {
 		before := append([]uint32(nil), r.Pixels()...)
 		rasm.As[*label.Label](root.Child(0)).SetText("changed") // the label property change damages it
 		regions, renderErr := ctx.Render(r, 200, 100, false)
+
 		require.NoError(t, renderErr)
 		require.Equal(t, 1, regions)
 		require.False(t, ctx.NeedsRender())

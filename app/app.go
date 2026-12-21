@@ -16,8 +16,8 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
-// AppOpts configures an app; nil pointers preserve the defaults.
-type AppOpts struct {
+// Opts configures an app; nil pointers preserve the defaults.
+type Opts struct {
 	DisableVSync bool                                                           // request unpaced rendering for new windows where supported
 	Images       *rasm.ImageCache                                               // caller-owned cache shared by this app's windows
 	Theme        *rasm.Theme                                                    // nil follows the active theme
@@ -32,7 +32,7 @@ type AppOpts struct {
 type App struct {
 	Title  string
 	Size   [2]int // logical pixels
-	Opts   AppOpts
+	Opts   Opts
 	Root   *column.Column
 	Ctx    *rasm.Context
 	Window rasm.HostWindow
@@ -44,12 +44,12 @@ type App struct {
 
 // NewApp builds an app with the default size and options.
 func NewApp(title string, children ...rasm.Widget) *App {
-	return NewAppWith(title, [2]int{420, 640}, AppOpts{}, children...)
+	return NewAppWith(title, [2]int{420, 640}, Opts{}, children...)
 }
 
 // NewAppWith builds the root column and its bound context. An empty title stays
 // empty; a zero or negative size side keeps the 420x640 default.
-func NewAppWith(title string, size [2]int, o AppOpts, children ...rasm.Widget) *App {
+func NewAppWith(title string, size [2]int, o Opts, children ...rasm.Widget) *App {
 	if size[0] <= 0 {
 		size[0] = 420
 	}
@@ -235,7 +235,7 @@ func (a *App) Rotate(x, y int, degrees float32, mods int) int {
 }
 
 // ErrAppClosed is returned by Open once the app is closed or has no context.
-var ErrAppClosed = errors.New("app is closed")
+var ErrAppClosed = errors.New("app is closed") // shared: Open callers can match closure across apps.
 
 // Open shows or reuses the app window without running its event loop.
 func (a *App) Open() (rasm.HostWindow, error) {

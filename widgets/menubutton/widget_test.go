@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// shared: frame setup and drawing assertions use the same renderer in serial tests.
 var testRD = rasm.NewRenderer()
 
 func TestMenubutton_Draw(t *testing.T) {
@@ -19,7 +20,7 @@ func TestMenubutton_Draw(t *testing.T) {
 	mb.Text = "File"
 	root.Add(mb)
 	ctx.Layout()
-	src := []menu.MenuItem{{Text: "Open"}, {Text: "Save"}}
+	src := []menu.Item{{Text: "Open"}, {Text: "Save"}}
 	mb.SetMenuItems(src)
 	src[0].Text = "Changed"
 	require.Equal(t, "Open", mb.items[0].Text, "items are copied")
@@ -28,8 +29,8 @@ func TestMenubutton_Draw(t *testing.T) {
 	require.Equal(t, 1, ctx.PopupCount())
 	popup := ctx.Popup(0)
 	require.Same(t, mb.BaseWidget(), ctx.PopupOwner(0))
-	require.Equal(t, 2, menu.MenuRowCount(popup))
-	require.Equal(t, "Open", menu.MenuRowText(popup, 0))
+	require.Equal(t, 2, menu.RowCount(popup))
+	require.Equal(t, "Open", menu.RowText(popup, 0))
 	ctx.ClosePopups() // the draw checks the plain, unopened look
 
 	w, h := rasm.Natural(mb, testRD)
@@ -67,29 +68,31 @@ func TestMenubutton_Key(t *testing.T) {
 	mb.Text = "File"
 	root.Add(mb)
 	ctx.Layout()
-	mb.SetMenuItems([]menu.MenuItem{{Text: "Open"}, {Text: "Quit"}})
+	mb.SetMenuItems([]menu.Item{{Text: "Open"}, {Text: "Quit"}})
+
 	require.Equal(t, 1, mb.Key(&rasm.InputEvent{Keysym: "Return"}))
 	require.Equal(t, 1, ctx.PopupCount())
 	require.Same(t, mb.BaseWidget(), ctx.PopupOwner(0))
-	require.Equal(t, 2, menu.MenuRowCount(ctx.Popup(0)))
+	require.Equal(t, 2, menu.RowCount(ctx.Popup(0)))
 }
 
 func TestMenubutton_SetMenuItems(t *testing.T) {
 	ctx, root := menutest.MenuRig(t)
 	t.Cleanup(ctx.Free)
 	menu.Bind(ctx)
-	button := New("File", []menu.MenuItem{{Text: "New", Description: "Create a file"}}, Opt{})
+	button := New("File", []menu.Item{{Text: "New", Description: "Create a file"}}, Opt{})
 	root.Add(button)
 	ctx.Layout()
 	button.Press(&rasm.InputEvent{})
 	popup := rasm.As[*menu.Menu](ctx.Popup(0))
 	require.NotNil(t, popup)
+
 	var row rasm.A11yNode
 	require.True(t, popup.A11yItem(0, &row))
 	require.Equal(t, "Create a file", row.Description)
 	ctx.ClosePopups()
 
-	items := []menu.MenuItem{{Text: "Open", Shortcut: "Ctrl+O", Description: "Open a file"}}
+	items := []menu.Item{{Text: "Open", Shortcut: "Ctrl+O", Description: "Open a file"}}
 	button.SetMenuItems(items)
 	items[0].Description = "changed"
 	button.Press(&rasm.InputEvent{})

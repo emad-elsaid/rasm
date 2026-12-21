@@ -6,8 +6,7 @@ package gl
 
 import "errors"
 
-// Constructor and readback errors. Linux wraps them with driver detail
-// (EGL error code, missing symbol, framebuffer status).
+// shared: callers match GL failures with errors.Is even when Linux adds driver details.
 var (
 	// ErrUnsupported is returned by the non-Linux stub.
 	ErrUnsupported = errors.New("gl: backend requires linux")

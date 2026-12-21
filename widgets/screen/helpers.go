@@ -23,8 +23,8 @@ const (
 	RegionWindow  = screenmodel.RegionWindow
 )
 
-// ScreenAreas returns the areas in screen order.
-func ScreenAreas(s *Screen) []*area.Area {
+// Areas returns the areas in screen order.
+func Areas(s *Screen) []*area.Area {
 	if s == nil {
 		return nil
 	}
@@ -108,8 +108,7 @@ func ApplyRegion(child rasm.Widget, o RegionOpts) rasm.Widget {
 	return screenmodel.ApplyRegion(child, o)
 }
 
-// AreaScreen is the screen the area is on, or nil.
-func AreaScreen(a *area.Area) *Screen {
+func areaScreen(a *area.Area) *Screen {
 	return rasm.As[*Screen](screenmodel.AreaScreen(screenmodel.AreaOf(a)))
 }
 

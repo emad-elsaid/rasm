@@ -119,6 +119,7 @@ func TestHostState_PointerMotion(t *testing.T) {
 	require.NotNil(t, win.pointerLock)
 	lockID := win.pointerLock.ID()
 	h.dispatchMsg(lockID, 0, -1, nil)
+
 	require.True(t, win.locked)
 
 	h.pointerMotion(wl.PointerMotionEvent{SurfaceX: 1, SurfaceY: 1})
@@ -236,6 +237,7 @@ func TestHostState_AcceptMime(t *testing.T) {
 	h.acceptMime(offer, "text/plain")
 	h.selectOffer(offer)
 	require.Equal(t, "UTF8_STRING", h.offerMime)
+
 	drag := &wl.DataOffer{}
 	drag.SetID(1)
 	h.attachOffer(drag)

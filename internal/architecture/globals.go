@@ -7,7 +7,6 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
-	"path"
 	"strings"
 )
 
@@ -27,7 +26,7 @@ func globals(tree fs.FS) (map[string]bool, error) {
 
 			return nil
 		}
-		if !strings.HasSuffix(file, ".go") || strings.HasSuffix(file, "_test.go") {
+		if !strings.HasSuffix(file, ".go") {
 			return nil
 		}
 		src, err := fs.ReadFile(tree, file)
@@ -38,9 +37,7 @@ func globals(tree fs.FS) (map[string]bool, error) {
 		if err != nil {
 			return err
 		}
-		if !ast.IsGenerated(f) {
-			collectGlobals(names, path.Dir(file), f)
-		}
+		collectGlobals(names, file, f)
 
 		return nil
 	})
@@ -48,7 +45,7 @@ func globals(tree fs.FS) (map[string]bool, error) {
 	return names, err
 }
 
-func collectGlobals(names map[string]bool, dir string, f *ast.File) {
+func collectGlobals(names map[string]bool, file string, f *ast.File) {
 	for _, decl := range f.Decls {
 		group, ok := decl.(*ast.GenDecl)
 		if !ok || group.Tok != token.VAR {
@@ -61,7 +58,7 @@ func collectGlobals(names map[string]bool, dir string, f *ast.File) {
 			_, reason, _ := strings.Cut(group.Doc.Text()+v.Doc.Text()+v.Comment.Text(), "shared:")
 			for _, id := range v.Names {
 				if id.Name != "_" {
-					names[dir+"."+id.Name] = strings.TrimSpace(reason) != ""
+					names[file+":"+id.Name] = strings.TrimSpace(reason) != ""
 				}
 			}
 		}

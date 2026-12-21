@@ -48,6 +48,7 @@ func TestRaster_StreamSphere(t *testing.T) {
 			src.SetClip(9, 7, 143, 150)
 			color := [4]float32{0.75, 0.5, 0.25, 1}
 			src.Sphere(79.5, 81, 73, light, color)
+
 			require.NoError(t, src.EndFrame())
 			require.Less(t, int(ss.Stats().Triangles), side*side/2)
 			require.Zero(t, px(dst, 8, 81))

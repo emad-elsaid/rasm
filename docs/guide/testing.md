@@ -22,7 +22,7 @@ widget. If it needs a gesture to appear, exercise it in the test too.
 
 ## Widget pixels and performance
 
-`go test . -run 'TestWidgetPixels|TestWidgetStructure/BenchmarkCoverage'`
+`go test . -run 'TestDrawTree|TestBase_BaseWidget/BenchmarkCoverage'`
 requires a sample of every public widget in `doc_bench_test.go`. The same
 fixtures drive layout and full-frame paint benchmarks. In `doc_test.go`,
 the tests compare `sha256` hashes of the 256 × 192 software raster.
@@ -98,7 +98,7 @@ It excludes window presentation and pixel readback.
 ## Render a frame
 
 ```go
-app := app.NewAppWith("test", [2]int{320, 200}, app.AppOpts{},
+app := app.NewAppWith("test", [2]int{320, 200}, app.Opts{},
 	label.New("hello", label.Opt{}),
 )
 defer app.Close()
@@ -134,7 +134,7 @@ clicked := false
 button := button.New("Go", button.Opt{
 	OnClick: func() { clicked = true },
 })
-app := app.NewAppWith("test", [2]int{320, 200}, app.AppOpts{}, button)
+app := app.NewAppWith("test", [2]int{320, 200}, app.Opts{}, button)
 defer app.Close()
 
 app.RenderRaster(320, 200, true)
@@ -209,7 +209,7 @@ Default builds omit live tests.
 `--headless` also clears the display variables. The `noanim` build omits
 engine-dependent cases while retaining motion metadata and fallback tests.
 Mixed tests register their subtests using `coretest.Live` or `anim.Available()`.
-Set `RASM_BASE_DIR` to a base checkout to include the global-state comparison.
+`TestGlobals` checks package variables on every run.
 
 ## Linux GPU validation
 

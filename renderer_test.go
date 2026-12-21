@@ -28,6 +28,7 @@ func TestRenderer_BeginFrame(t *testing.T) {
 	rd.ClipPush(5, 5, 10, 10)
 	require.Equal(t, [4]int{5, 5, 15, 15}, rd.Clip)
 	rd.EndFrame()
+
 	require.Nil(t, rd.R)
 	require.Zero(t, len(rd.stack))
 	// measuring still works without a raster
@@ -118,6 +119,7 @@ func TestRenderer_TextWidth(t *testing.T) {
 	require.Equal(t, 1, calls)
 }
 
+// shared: frame setup and drawing assertions use the same renderer in serial tests.
 var testRD = NewRenderer()
 
 // testFrame points the shared test renderer at r and returns it.
@@ -128,8 +130,10 @@ func testFrame(r *gpu.Raster) *Renderer {
 	return testRD
 }
 
+// shared: external tests inspect the internal IME state.
 var ImeCompOf = imeComp
 
+// shared: external tests use the package frame fixture.
 var SharedFrame = testFrame
 
 func SharedRD() *Renderer {

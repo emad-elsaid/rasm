@@ -104,7 +104,7 @@ func newEditor() *editor {
 	e.app = app.NewAppWith(
 		"Text Editor",
 		[2]int{1120, 720},
-		app.AppOpts{Padding: new(0), Spacing: new(0)},
+		app.Opts{Padding: new(0), Spacing: new(0)},
 		e.screen,
 		e.notice,
 	)
@@ -177,13 +177,13 @@ func (e *editor) paneHeader(p *pane) *areaheader.Areaheader {
 			e.warn("Split the editor before joining areas.", false)
 		}
 	}
-	file := menubutton.New("File", []menu.MenuItem{
+	file := menubutton.New("File", []menu.Item{
 		{Text: "New", Icon: icons.FileNew, Shortcut: "Ctrl N", OnClick: func() { e.blank(p) }},
 		{Text: "Open…", Icon: icons.FileFolder, Shortcut: "Ctrl O", OnClick: open},
-		menu.MenuSeparator(),
+		menu.Separator(),
 		{Text: "Save", Icon: icons.FileTick, Shortcut: "Ctrl S", OnClick: save},
 		{Text: "Save As…", Shortcut: "Ctrl Shift S", OnClick: func() { e.pick(p, filebrowser.FBModeSave) }},
-		menu.MenuSeparator(),
+		menu.Separator(),
 		{Text: "Split Side by Side", Icon: icons.SplitVertical, OnClick: vertical},
 		{Text: "Split Top and Bottom", Icon: icons.SplitHorizontal, OnClick: horizontal},
 		{Text: "Join into Neighbor", Icon: icons.AreaJoin, OnClick: join},
@@ -202,7 +202,7 @@ func (e *editor) paneHeader(p *pane) *areaheader.Areaheader {
 }
 
 func (e *editor) showDocuments(p *pane) {
-	var items []menu.MenuItem
+	var items []menu.Item
 
 	for _, d := range e.docs {
 		name := d.path
@@ -212,9 +212,9 @@ func (e *editor) showDocuments(p *pane) {
 		if d.dirty() {
 			name = "* " + name
 		}
-		items = append(items, menu.MenuItem{Text: name, Checked: new(d == p.doc), OnClick: func() { e.show(p, d) }})
+		items = append(items, menu.Item{Text: name, Checked: new(d == p.doc), OnClick: func() { e.show(p, d) }})
 	}
-	menu.MenuShow(e.app.Ctx, p.title, items, menu.MenuOpts{Title: "Open documents"})
+	menu.Show(e.app.Ctx, p.title, items, menu.Opts{Title: "Open documents"})
 }
 
 func (e *editor) blank(p *pane) {
@@ -227,7 +227,7 @@ func (e *editor) add(p *pane, d *document) {
 	d.input = textarea.New(
 		d.saved,
 		textarea.Opt{Fill: true, Events: true, OnChange: func(value string) {
-			d.history.Push(value, textarea.TextareaCaret(d.input))
+			d.history.Push(value, textarea.Caret(d.input))
 			e.notice.SetVisible(false)
 			d.refresh()
 		}},
@@ -252,9 +252,9 @@ func (e *editor) add(p *pane, d *document) {
 
 func (d *document) undo(direction int) {
 	if src, caret, ok := d.history.Undo(direction); ok {
-		textarea.TextareaSetText(d.input, src)
-		textarea.TextareaSetCaret(d.input, caret)
-		textarea.TextareaSee(d.input, caret)
+		textarea.SetText(d.input, src)
+		textarea.SetCaret(d.input, caret)
+		textarea.See(d.input, caret)
 		d.refresh()
 	}
 }
@@ -282,9 +282,9 @@ func (e *editor) show(p *pane, d *document) {
 }
 
 func (d *document) refresh() {
-	src := textarea.TextareaText(d.input)
+	src := textarea.Text(d.input)
 	lang, spans := highlight(filepath.Ext(d.name), src)
-	textarea.TextareaSetSpans(d.input, spans)
+	textarea.SetSpans(d.input, spans)
 	name, state := d.name, lang
 	if utf8.RuneCountInString(name) > 24 {
 		r := []rune(name)

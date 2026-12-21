@@ -19,7 +19,7 @@ type Menubutton struct {
 }
 
 // New is a header pulldown (File, Edit, ...).
-func New(text string, items []menu.MenuItem, opt Opt) *Menubutton {
+func New(text string, items []menu.Item, opt Opt) *Menubutton {
 	button := &Menubutton{}
 	rasm.InitBase(button, &button.Caption, &button.LeadingIcon)
 	opt.Apply(button)
@@ -111,7 +111,7 @@ func (n *Menubutton) Draw(rd *rasm.Renderer) {
 }
 
 // SetMenuItems replaces the owned menu specification with a copy.
-func (w *Menubutton) SetMenuItems(items []menu.MenuItem) {
+func (w *Menubutton) SetMenuItems(items []menu.Item) {
 	rasm.MenuSpecFree(w.items)
 	w.items = menu.Spec(items)
 }

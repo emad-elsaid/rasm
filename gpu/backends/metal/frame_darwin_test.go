@@ -17,6 +17,7 @@ func scene(s gpu.Sink, w, h, tex int) {
 	s.ClearRect(3, 5, 24, 19, [4]float32{1, 0, 0, 1})
 	green := [4]float32{0, 1, 0, 0.5}
 	s.Triangles([][2]float32{{5, 7}, {23, 7}, {5, 21}}, [][4]float32{green, green, green})
+
 	img := &gpu.Pixmap{W: 2, H: 2, Key: 1, PX: []uint32{0xffffffff, 0xff00ff00, 0xffff0000, 0xff000000}}
 	s.Image(30, 4, 16, 16, img, nil, 1, gpu.ImageNearest)
 	s.Mesh([]gpu.MeshVertex{
@@ -60,6 +61,7 @@ func TestBackend_ReadFrame(t *testing.T) {
 		scene(gpu.NewSoftwareBackend(ref).Sink(), w, h, tex)
 		scene(back.Sink(), w, h, tex)
 		got, err := back.ReadFrame()
+
 		require.NoError(t, err)
 		require.Len(t, got, w*h)
 		require.Equal(t, uint32(0xff0000ff), got[0])
@@ -69,7 +71,8 @@ func TestBackend_ReadFrame(t *testing.T) {
 
 		for i, pixel := range ref.Pixels() {
 			x, y := i%w, i/w
-			if y < 26 && x >= 5 && x <= 23 && y >= 7 && y <= 21 && (x != 9 || y != 10) {
+			inside := x >= 5 && x <= 23 && y >= 7 && y <= 21
+			if inside && (x != 9 || y != 10) {
 				continue
 			}
 			if y < 26 && x >= 49 && x < 63 {

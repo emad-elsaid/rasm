@@ -21,7 +21,7 @@ import (
 )
 
 //go:embed *.svg
-var assets embed.FS
+var assets embed.FS // shared: the example bundles its SVGs in one read-only filesystem.
 
 func main() {
 	if example.Alternate() {

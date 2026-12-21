@@ -44,12 +44,6 @@ type program struct {
 	pkg  string
 }
 
-// extraPrograms are commands built beside the examples.
-var extraPrograms = []program{
-	{name: "showcase", pkg: "./cmd/showcase"},
-	{name: "viewport", pkg: "./cmd/viewport"},
-}
-
 // programs lists every wasm build, filtered by only (empty: all). A name that
 // matches neither an example nor an extra program is an error.
 func programs(root, only string) ([]program, error) {
@@ -62,7 +56,10 @@ func programs(root, only string) ([]program, error) {
 	for _, name := range names {
 		out = append(out, program{name: name, pkg: "./docs/examples/" + name})
 	}
-	out = append(out, extraPrograms...)
+	out = append(out,
+		program{name: "showcase", pkg: "./cmd/showcase"},
+		program{name: "viewport", pkg: "./cmd/viewport"},
+	)
 	if only == "" {
 		return out, nil
 	}

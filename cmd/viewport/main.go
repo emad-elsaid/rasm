@@ -71,7 +71,7 @@ func newDemo() (*app.App, *demo) {
 	hint.SetWeight(5)
 	bar := row.New(row.Opt{}, hint, v.play, reset)
 
-	a := app.NewAppWith("Suzanne — 3D viewport", [2]int{800, 600}, app.AppOpts{}, bar, v.view)
+	a := app.NewAppWith("Suzanne — 3D viewport", [2]int{800, 600}, app.Opts{}, bar, v.view)
 	a.Root.SetFill(true)
 	a.Ctx.OnFree(v.view.Destroy)
 

@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// shared: frame setup and drawing assertions use the same renderer in serial tests.
 var testRD = rasm.NewRenderer()
 
 // drawRig points the shared test renderer at a fresh raster.
@@ -41,6 +42,7 @@ func TestProgress_Draw(t *testing.T) {
 	require.InDelta(t, fill[2], float64(px&0xFF)/255, 0.02, "the left half is the bar color")
 	track := rasm.RGBA(testRD.ThemeSnapshot().Progress.Inner)
 	px = pixelAtRow10(r, 90)
+
 	require.InDelta(t, track[2], float64(px&0xFF)/255, 0.02, "the right half is the track")
 }
 

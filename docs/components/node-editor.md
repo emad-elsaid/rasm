@@ -23,7 +23,7 @@ Scroll to zoom.
 Construct with `nodeeditor.New(nodeeditor.Opt{...}, nodes...)`.
 `NodeLink` uses `From`/`To` node pointers and `Out`/`In` socket indexes.
 You can also identify nodes by `FromIndex`/`ToIndex`. Programmatic helpers include
-`nodeeditor.NodeEditorNodeLinks`, `nodeeditor.SetNodeEditorLinks`, `editor.Zoom()`, and `editor.SetZoom(z)`.
+`nodeeditor.NodeLinks`, `nodeeditor.SetNodeEditorLinks`, `editor.Zoom()`, and `editor.SetZoom(z)`.
 
 `Input[T]` and `Output[T]` connect only when their Go types match exactly.
 Built-in floats, signed integers, booleans, and their aliases get socket colors

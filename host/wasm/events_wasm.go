@@ -153,7 +153,7 @@ func (w *Window) onFrame() {
 	w.wakeLoop()
 }
 
-// activeWindow is the canvas that owns keyboard, paste and pointer input.
+// shared: only one canvas can own document-level keyboard, paste and pointer input.
 var activeWindow *Window
 
 func (w *Window) ownsInput() bool {

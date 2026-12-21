@@ -90,8 +90,8 @@ func GridRowCount(n *Gridview) int {
 	return int(n.HeightUnits)
 }
 
-// GridViewItems returns the tiles with their labels, preview icons or colors.
-func GridViewItems(n *Gridview) []GridItem {
+// Items returns the tiles with their labels, preview icons or colors.
+func Items(n *Gridview) []GridItem {
 	if n == nil {
 		return nil
 	}
@@ -133,7 +133,7 @@ func SetGridViewItems(n *Gridview, items []GridItem) {
 	}
 	n.SetItems(labels)
 	n.SetIcons(marks)
-	GridviewSetColors(n, colors)
+	SetColors(n, colors)
 }
 
 // SetTile sets the tile size in renderer units and requests layout.
@@ -196,8 +196,8 @@ func (w *Gridview) Destroy() {
 	w.colors = nil
 }
 
-// GridviewColors returns the tile colors.
-func GridviewColors(n *Gridview) [][4]float32 {
+// Colors returns the tile colors.
+func Colors(n *Gridview) [][4]float32 {
 	if n == nil {
 		return nil
 	}
@@ -207,8 +207,8 @@ func GridviewColors(n *Gridview) [][4]float32 {
 	return out
 }
 
-// GridviewSetColors copies the tile colors and schedules a redraw.
-func GridviewSetColors(n *Gridview, colors [][4]float32) {
+// SetColors copies the tile colors and schedules a redraw.
+func SetColors(n *Gridview, colors [][4]float32) {
 	n.colors = slices.Clone(colors)
 	n.Invalidate()
 }

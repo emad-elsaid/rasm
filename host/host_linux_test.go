@@ -63,14 +63,14 @@ func TestNewWindow(t *testing.T) {
 	}
 }
 
-func TestHostName(t *testing.T) {
+func TestName(t *testing.T) {
 	clearOverrides(t)
 	t.Setenv("RASM_HOST", "")
 	t.Setenv(selection.RendererEnv, "")
 	t.Setenv("WAYLAND_DISPLAY", "")
 	t.Setenv("DISPLAY", "")
-	require.Equal(t, selection.Headless, HostName())
-	require.Equal(t, selection.Headless, HostName())
+	require.Equal(t, selection.Headless, Name())
+	require.Equal(t, selection.Headless, Name())
 
 	sel, err := Selected()
 	require.NoError(t, err)
@@ -83,8 +83,8 @@ func TestSetHost(t *testing.T) {
 	t.Run("SetHostForcesHeadless", func(t *testing.T) {
 		clearOverrides(t)
 		require.NoError(t, SetHost("headless"))
-		require.Equal(t, selection.Headless, HostName())
-		require.Equal(t, selection.Headless, HostName())
+		require.Equal(t, selection.Headless, Name())
+		require.Equal(t, selection.Headless, Name())
 	})
 
 	t.Run("SetHostUnknownFails", func(t *testing.T) {

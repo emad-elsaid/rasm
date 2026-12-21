@@ -62,7 +62,7 @@ func desktopFeatures() int {
 	return ShellFeatureTray | ShellFeatureNotify | ShellFeatureProgress | ShellFeatureRecent
 }
 
-func addRecent(path string) bool {
+func addRecentFile(path string) bool {
 	absolute, err := filepath.Abs(path)
 	if err != nil {
 		return false
@@ -76,7 +76,7 @@ func addRecent(path string) bool {
 	return true
 }
 
-func notify(title, body, icon string) int {
+func notifyDesktop(title, body, icon string) int {
 	if body == "" {
 		body, title = title, ""
 	}

@@ -106,6 +106,7 @@ func TestColumn_Arrange(t *testing.T) {
 		root.SetPadding(4)
 		lbl := label.New("hi", label.Opt{})
 		root.Add(lbl)
+
 		ctx := rasm.NewContext(root)
 		ctx.WinW, ctx.WinH = 200, 100
 		rd.BeginFrame(r, 200, 100)
@@ -202,6 +203,7 @@ func TestNew(t *testing.T) {
 		require.Len(t, col.Kids, 2)
 		require.Same(t, a, col.Child(0))
 		require.Same(t, b, col.Child(1))
+
 		require.Equal(t, "tip", col.Desc)
 		require.InDelta(t, 2, col.Weight, 1e-6)
 		require.Equal(t, 1, col.Fill)

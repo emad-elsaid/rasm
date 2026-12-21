@@ -132,30 +132,30 @@ func (s *scene) addFrame(body *row.Row) {
 func (s *scene) addShapes() {
 	blue := [4]float32{0.28, 0.45, 0.70, 1}
 	text := [4]float32{0.94, 0.94, 0.97, 1}
-	s.canvas.SetItem(&canvasw.CanvasItem{
+	s.canvas.SetItem(&canvasw.Item{
 		ID: 1, Type: canvasw.ItemRoundrect, Coords: []float32{20, 20, 500, 115},
 		Radius: 8, Fill: blue,
 		Outline: [4]float32{1, 1, 1, 0.25}, Width: 1,
 	})
-	s.canvas.SetItem(&canvasw.CanvasItem{
+	s.canvas.SetItem(&canvasw.Item{
 		ID: 2, Type: canvasw.ItemText, Coords: []float32{40, 50},
 		Text: "Canvas display list", Size: 18, Fill: text, Anchor: rasm.AnchorN | rasm.AnchorW,
 	})
-	s.canvas.SetItem(&canvasw.CanvasItem{
+	s.canvas.SetItem(&canvasw.Item{
 		ID: 3, Type: canvasw.ItemOval, Coords: []float32{40, 145, 150, 215},
 		Fill:    [4]float32{0.10, 0.60, 0.40, 1},
 		Outline: [4]float32{0.85, 0.95, 0.90, 1}, Width: 2,
 	})
-	s.canvas.SetItem(&canvasw.CanvasItem{
+	s.canvas.SetItem(&canvasw.Item{
 		ID: 4, Type: canvasw.ItemLine, Coords: []float32{180, 150, 240, 210, 300, 150, 360, 210},
 		Width: 3, Fill: [4]float32{0.90, 0.55, 0.10, 1},
 	})
-	s.canvas.SetItem(&canvasw.CanvasItem{
+	s.canvas.SetItem(&canvasw.Item{
 		ID: 5, Type: canvasw.ItemPolygon, Coords: []float32{400, 145, 480, 145, 440, 215},
 		Fill:    [4]float32{0.85, 0.75, 0.15, 1},
 		Outline: [4]float32{1, 1, 1, 0.5}, Width: 1,
 	})
-	s.canvas.SetItem(&canvasw.CanvasItem{
+	s.canvas.SetItem(&canvasw.Item{
 		ID: 6, Type: canvasw.ItemArc, Coords: []float32{420, 255, 500, 335},
 		Start: 30, Extent: 250, Fill: [4]float32{0.70, 0.35, 0.80, 1},
 		Outline: [4]float32{1, 1, 1, 0.6}, Width: 1,
@@ -176,11 +176,11 @@ func (s *scene) addImage() {
 			rgba[i+3] = 255
 		}
 	}
-	s.canvas.SetItem(&canvasw.CanvasItem{
+	s.canvas.SetItem(&canvasw.Item{
 		ID: 7, Type: canvasw.ItemImage, Coords: []float32{40, 255, 200, 335},
 		RGBA: rgba, IW: iw, IH: ih,
 	})
-	s.canvas.SetItem(&canvasw.CanvasItem{
+	s.canvas.SetItem(&canvasw.Item{
 		ID: 8, Type: canvasw.ItemText, Coords: []float32{220, 285},
 		Text: "image item via gpu.Raster", Size: 14, Fill: text,
 		Anchor: rasm.AnchorN | rasm.AnchorW,

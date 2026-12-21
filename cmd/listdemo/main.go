@@ -102,7 +102,7 @@ func printViews(win rasm.HostWindow, tree *treew.Tree, list *listw.List, grid *g
 		tree.X, tree.Y, tree.W, tree.H, list.X, list.Y, list.W, list.H,
 		grid.X, grid.Y, grid.W, grid.H)
 	fmt.Printf("tree rows=%d hot=%d list rows=%d value=%d hot=%d grid cols=%d value=%d\n",
-		treew.TreeRowCount(tree), tree.Hot, len(list.Items), int(list.Value),
+		treew.RowCount(tree), tree.Hot, len(list.Items), int(list.Value),
 		list.Hot, gridCols(grid), int(grid.Value))
 }
 
@@ -150,19 +150,19 @@ func buildViews() (*rasm.Context, *treew.Tree, *listw.List, *gridview.Gridview) 
 	colors := make([][4]float32, len(grid.Items))
 	colors[0] = [4]float32{0.85, 0.25, 0.20, 1}
 	colors[1] = [4]float32{0.25, 0.65, 0.35, 1}
-	gridview.GridviewSetColors(grid, colors)
+	gridview.SetColors(grid, colors)
 	root.Add(grid)
 
 	return ctx, tree, list, grid
 }
 
 func populateTree(tree *treew.Tree) {
-	scene := treew.Item("Scene", treew.TreeItemOpts{Icon: icons.SceneData})
-	camera := treew.Item("Camera", treew.TreeItemOpts{Icon: icons.CameraData})
-	cube := treew.Item("Cube", treew.TreeItemOpts{Icon: icons.MeshCube})
-	mesh := treew.Item("Mesh", treew.TreeItemOpts{Icon: icons.MeshData})
-	material := treew.Item("Material", treew.TreeItemOpts{Icon: icons.Material})
-	light := treew.Item("Light", treew.TreeItemOpts{Icon: icons.Light})
+	scene := treew.Item("Scene", treew.NodeOpts{Icon: icons.SceneData})
+	camera := treew.Item("Camera", treew.NodeOpts{Icon: icons.CameraData})
+	cube := treew.Item("Cube", treew.NodeOpts{Icon: icons.MeshCube})
+	mesh := treew.Item("Mesh", treew.NodeOpts{Icon: icons.MeshData})
+	material := treew.Item("Material", treew.NodeOpts{Icon: icons.Material})
+	light := treew.Item("Light", treew.NodeOpts{Icon: icons.Light})
 
 	scene.Add(camera)
 	scene.Add(cube)
@@ -177,8 +177,8 @@ func populateTree(tree *treew.Tree) {
 	light.SetValues([]string{"Object"})
 
 	cube.SetToggle(0, true)
-	treew.TreeSetRoots(tree, []*treew.TreeItem{scene})
-	treew.TreeSelect(tree, cube)
+	treew.SetRoots(tree, []*treew.Node{scene})
+	treew.Select(tree, cube)
 	tree.SetHeaders([]string{"Name", "Kind"})
 	tree.SetIcons([]*icons.Icon{icons.HideOff, icons.HideOn})
 }

@@ -47,7 +47,7 @@ type propertyChange struct {
 type elements struct {
 	nodes                                                           []*rasm.Base
 	snapshots                                                       map[*rasm.Base]treeSnapshot
-	items                                                           map[*rasm.Base]*tree.TreeItem
+	items                                                           map[*rasm.Base]*tree.Node
 	tree                                                            *tree.Tree
 	search                                                          *text.Text
 	query                                                           string
@@ -65,7 +65,7 @@ type elements struct {
 }
 
 func (i *Inspector) elementsPage() rasm.Widget {
-	i.tree = tree.New(nil, tree.Opt{Rows: 5, Fill: true, OnChange: func(item *tree.TreeItem) {
+	i.tree = tree.New(nil, tree.Opt{Rows: 5, Fill: true, OnChange: func(item *tree.Node) {
 		if item != nil {
 			n, _ := item.Data.(*rasm.Base)
 			i.selectNode(n)
@@ -379,27 +379,25 @@ func (i *Inspector) syncItem(n *rasm.Base) {
 }
 
 func (i *Inspector) buildTree(roots []*rasm.Base) {
-	old := i.items
-	prev := i.snapshots
-	i.items = make(map[*rasm.Base]*tree.TreeItem, len(i.nodes))
+	old, prev := i.items, i.snapshots
+	i.items = make(map[*rasm.Base]*tree.Node, len(i.nodes))
 	i.snapshots = make(map[*rasm.Base]treeSnapshot, len(i.nodes))
 	clear(i.nodes)
 	i.nodes = i.nodes[:0]
 
 	matches := 0
-	var build func(*rasm.Base) *tree.TreeItem
-	build = func(n *rasm.Base) *tree.TreeItem {
+	var build func(*rasm.Base) *tree.Node
+	build = func(n *rasm.Base) *tree.Node {
 		if n == nil {
 			return nil
 		}
 		i.nodes = append(i.nodes, n)
-		title := caption(n)
 		collapsed := prev[n].collapsed
 		if old[n] != nil && !i.filtered {
 			collapsed = !old[n].Expanded
 		}
 		open := i.query != "" || !collapsed
-		item := tree.Item(title, tree.TreeItemOpts{Expanded: &open, Data: n, Icon: nodeIcon(n)})
+		item := tree.Item(caption(n), tree.NodeOpts{Expanded: &open, Data: n, Icon: nodeIcon(n)})
 
 		i.items[n] = item
 		snapshot := treeSnapshot{
@@ -428,7 +426,7 @@ func (i *Inspector) buildTree(roots []*rasm.Base) {
 		return item
 	}
 
-	var rows []*tree.TreeItem
+	var rows []*tree.Node
 
 	for _, n := range roots {
 		if item := build(n); item != nil {
@@ -452,7 +450,7 @@ func (i *Inspector) reconcileSelection() {
 	if i.items[i.Selected] == nil || i.snapshots[i.Selected].hidden {
 		i.Selected = nil
 	}
-	tree.TreeSelect(i.tree, i.items[i.Selected])
+	tree.Select(i.tree, i.items[i.Selected])
 }
 
 func (i *Inspector) selectNode(n *rasm.Base) {
@@ -469,7 +467,7 @@ func (i *Inspector) selectNode(n *rasm.Base) {
 			a.SetExpanded(true)
 		}
 	}
-	tree.TreeSelect(i.tree, item)
+	tree.Select(i.tree, item)
 	i.tree.ScrollIntoView()
 	i.updateProperties()
 	i.syncHighlight()

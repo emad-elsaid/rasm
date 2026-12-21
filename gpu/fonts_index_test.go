@@ -234,6 +234,7 @@ func TestFontNamed(t *testing.T) {
 		name := strings.Repeat("A", 300)
 		const face = 160
 		const table = face + 12 + 65*16
+
 		data := make([]byte, table+18+2*len(name))
 		copy(data, "ttcf")
 		binary.BigEndian.PutUint32(data[8:], 33)
@@ -242,6 +243,7 @@ func TestFontNamed(t *testing.T) {
 		copy(data[table-16:], "name")
 		binary.BigEndian.PutUint32(data[table-8:], table)
 		binary.BigEndian.PutUint32(data[table-4:], uint32(len(data)-table))
+
 		record := data[table:]
 		binary.BigEndian.PutUint16(record[2:], 1)
 		binary.BigEndian.PutUint16(record[4:], 18)

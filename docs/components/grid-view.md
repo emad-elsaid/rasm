@@ -22,7 +22,7 @@
 
 Construct with `gridview.New(items, value, gridview.Opt{...})`.
 A non-nil color takes precedence over its icon. Helpers include
-`GridViewItems`, `SetGridViewItems`, and `GridTileRect`.
+`gridview.Items`, `SetGridViewItems`, and `GridTileRect`.
 
 ## Examples
 

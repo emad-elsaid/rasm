@@ -97,7 +97,7 @@ func (w *CodeEditor) Fold(first, last int) bool {
 	}
 	w.choices = nil
 	w.Textarea.SetTextValue(s[:w.start] + "…" + s[w.end:])
-	textarea.TextareaSetCaret(&w.Textarea, w.start)
+	textarea.SetCaret(&w.Textarea, w.start)
 	w.style()
 
 	return true
@@ -115,17 +115,17 @@ func (w *CodeEditor) Unfold() {
 
 		return w.end + max(0, i-w.start-len("…"))
 	}
-	a, b, selected := textarea.TextareaSelection(&w.Textarea)
-	caret := restore(textarea.TextareaCaret(&w.Textarea))
+	a, b, selected := textarea.Selection(&w.Textarea)
+	caret := restore(textarea.Caret(&w.Textarea))
 	a, b = restore(a), restore(b)
 	w.SetTextValue(w.source)
 	if selected {
 		if caret == a {
 			a, b = b, a
 		}
-		textarea.TextareaSetSelection(&w.Textarea, a, b)
+		textarea.SetSelection(&w.Textarea, a, b)
 	} else {
-		textarea.TextareaSetCaret(&w.Textarea, caret)
+		textarea.SetCaret(&w.Textarea, caret)
 	}
 }
 
@@ -157,7 +157,7 @@ func (w *CodeEditor) Key(e *rasm.InputEvent) int {
 	}
 	w.Unfold()
 	if rasm.EvCtrl(e) && rasm.KeysymIs(e.Keysym, "space") && w.complete != nil {
-		w.choices = slices.Clone(w.complete(w.TextValue(), textarea.TextareaCaret(&w.Textarea)))
+		w.choices = slices.Clone(w.complete(w.TextValue(), textarea.Caret(&w.Textarea)))
 		w.choice = 0
 		w.Invalidate()
 
@@ -199,11 +199,11 @@ func (w *CodeEditor) replace(s string) {
 	w.source, w.start, w.end = "", 0, 0
 	w.Textarea.SetTextValue(s)
 
-	caret := textarea.TextareaCaret(&w.Textarea)
+	caret := textarea.Caret(&w.Textarea)
 	for caret > 0 && !boundary(s, caret) {
 		caret--
 	}
-	textarea.TextareaSetCaret(&w.Textarea, caret)
+	textarea.SetCaret(&w.Textarea, caret)
 }
 
 func (w *CodeEditor) toggleFold() bool {
@@ -212,7 +212,7 @@ func (w *CodeEditor) toggleFold() bool {
 
 		return true
 	}
-	a, b, selected := textarea.TextareaSelection(&w.Textarea)
+	a, b, selected := textarea.Selection(&w.Textarea)
 	if !selected {
 		return false
 	}
@@ -227,7 +227,7 @@ func (w *CodeEditor) message() string {
 		return w.choices[w.choice]
 	}
 
-	caret := textarea.TextareaCaret(&w.Textarea)
+	caret := textarea.Caret(&w.Textarea)
 	for _, d := range w.diagnostics {
 		if caret >= d.Start && caret < d.End {
 			return d.Message
@@ -264,7 +264,7 @@ func (w *CodeEditor) completionKey(key string) bool {
 func (w *CodeEditor) accept(text string) {
 	if !w.HasSelection() {
 		s := w.TextValue()
-		end := textarea.TextareaCaret(&w.Textarea)
+		end := textarea.Caret(&w.Textarea)
 
 		start := end
 		for start > 0 {
@@ -274,7 +274,7 @@ func (w *CodeEditor) accept(text string) {
 			}
 			start -= size
 		}
-		textarea.TextareaSetSelection(&w.Textarea, start, end)
+		textarea.SetSelection(&w.Textarea, start, end)
 	}
 	w.Textarea.Key(&rasm.InputEvent{Keysym: "Paste", Text: text})
 }

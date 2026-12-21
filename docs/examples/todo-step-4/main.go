@@ -26,7 +26,7 @@ func main() {
 			draft = value
 		},
 	})
-	app := app.NewAppWith("To-do", [2]int{520, 430}, app.AppOpts{},
+	app := app.NewAppWith("To-do", [2]int{520, 430}, app.Opts{},
 		label.New("My tasks", label.Opt{}),
 		row.New(
 			row.Opt{}, entry,

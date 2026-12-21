@@ -27,6 +27,7 @@ func TestFrame_Arrange(t *testing.T) {
 		a.Geom.Column, a.Geom.Row = 63, 63
 		b.Geom.Column, b.Geom.Row = math.MaxInt, 64
 		b.Geom.Sticky = rasm.AnchorW | rasm.AnchorE | rasm.AnchorN | rasm.AnchorS
+
 		f := New(a, b)
 		f.SetGridWeight(1, 64, 0, 5)
 		f.SetGridWeight(1, math.MaxInt, 1, 20)
@@ -36,6 +37,7 @@ func TestFrame_Arrange(t *testing.T) {
 		require.Equal(t, 25, h)
 		f.W, f.H = 100, 60
 		f.Arrange(rd)
+
 		require.Equal(t, rasm.R(15, 10, 85, 50), rasm.R(b.X, b.Y, b.W, b.H))
 
 		a.Geom.Columnspan = math.MaxInt
@@ -74,6 +76,7 @@ func TestFrame_Arrange(t *testing.T) {
 		f.Add(c)
 		f.X, f.Y, f.W, f.H = 0, 0, 200, 100
 		f.Arrange(rd)
+
 		cw, ch := rasm.Natural(c, rd)
 		require.Equal(t, rasm.R(100, 50, cw, ch), rasm.R(c.X, c.Y, c.W, c.H))
 	})
@@ -110,6 +113,7 @@ func TestFrame_SetGridWeight(t *testing.T) {
 	rasm.MeasureReset()
 	f := New()
 	a := geomNode(t, rasm.GeomGrid, -1, 10, 10)
+
 	b := geomNode(t, rasm.GeomGrid, -1, 10, 10)
 	a.Geom.Column = 0
 	b.Geom.Column = 1

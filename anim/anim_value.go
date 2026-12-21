@@ -46,12 +46,14 @@ const (
 	PropFixed // the first interned id
 )
 
+// shared: built-in property IDs index the same names on every target.
 var fixedProps = [...]string{
 	"", "x", "y", "z", "scale", "scaleX", "scaleY", "rotate",
 	"rotateX", "rotateY", "skewX", "skewY", "opacity", "width", "height", "color",
 	"backgroundColor", "value",
 }
 
+// shared: alternate spellings must resolve to the same property IDs.
 var propAliases = []struct {
 	alias string
 	prop  int
@@ -71,6 +73,7 @@ var propAliases = []struct {
 	{"textcolor", PropColor},
 }
 
+// shared: interned custom property IDs must agree across targets.
 var valueState struct {
 	names []string // interned, by id - PropFixed
 	keys  []string // their normalized spellings
@@ -156,7 +159,7 @@ func valueExit() {
 
 // Colors (CSS: hex, rgb(), hsl(), names).
 
-// The CSS named colors, as 0xRRGGBB.
+// shared: CSS color names have fixed 0xRRGGBB values across themes.
 var namedColors = []struct {
 	name string
 	rgb  uint32
@@ -483,6 +486,7 @@ func parseColor(s string) (rgba [4]float32, ok bool) {
 	return rgba, false
 }
 
+// shared: scalar suffixes denote the same units on every target.
 var valueUnits = []struct {
 	suffix string
 	unit   int

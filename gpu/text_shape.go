@@ -57,6 +57,7 @@ type TextGlyph struct {
 
 const defaultRunBudget = 64 << 20
 
+// shared: measurement and drawing reuse shaped runs for the same font slot and text.
 var gRuns = newTextCache[runKey, *TextRun](defaultRunBudget - gSlots.budget)
 
 type runKey struct {

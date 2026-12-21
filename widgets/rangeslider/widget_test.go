@@ -83,6 +83,7 @@ func TestRangeSlider_Drag(t *testing.T) {
 		s.Key("", "space", 0)
 		s.Key("", "Left", 0)
 		lo, hi := w.Values()
+
 		require.Equal(t, .25, lo)
 		require.Equal(t, .75, hi)
 	})

@@ -35,6 +35,7 @@ func TestThemeLoadJSON(t *testing.T) {
 	require.Equal(t, generation, ThemeGen())
 	require.Equal(t, [4]uint8{1, 2, 3, 255}, ThemeAt(count-1).Text)
 	value, ok := ThemeNum("custom.old")
+
 	require.True(t, ok)
 	require.Equal(t, float64(1), value)
 	_, ok = ThemeNum("custom.new")

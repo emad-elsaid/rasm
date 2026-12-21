@@ -47,7 +47,7 @@ See [developer workflows](docs/guide/contributing.md) for fixture replay, inspec
 - Document the current API and behavior only. Update examples in place, without migration guides or obsolete call signatures.
 - Read `ARCHITECTURE.md` for ownership and frame order. Keep it current.
 - `internal/architecture` checks native and wasm imports. Classify new packages there.
-- Prefer instance ownership. Justify new package variables with a short `// shared: reason` comment.
+- Prefer instance ownership. Justify package variables with a short `// shared: reason` comment.
 - Keep UI callbacks on the owning goroutine. Never mutate a tree from a trace hook.
 - Use `coretest` for reproducible gestures. Preserve callback and cleanup order. Read `coretest/AGENTS.md` for interaction work anywhere.
 - After a set of changes, ask a review subagent to check local contracts and challenge the scope: what could be removed or kept local? Fix findings.
@@ -62,8 +62,8 @@ See [developer workflows](docs/guide/contributing.md) for fixture replay, inspec
 
 ## Testing
 
-- Both `name_test.go` and `name_bench_test.go` require a sibling `name.go`. Keep `Benchmark*` functions in the latter and `Test*` functions in the former. Run `go test . -run TestMatchingSourceFiles`.
-- Use one `TestFunction` or `TestType_Method` per package function or method, capitalizing private names. Group scenarios with `t.Run`. Run `go test . -run TestMatchingTestFunctions`.
+- Both `name_test.go` and `name_bench_test.go` require a sibling `name.go`. Keep `Benchmark*` functions in the latter and `Test*` functions in the former. Run `go test ./internal/architecture -run TestMatchingSourceFiles`.
+- Use one `TestFunction` or `TestType_Method` per package function or method, capitalizing private names. Group scenarios with `t.Run`. Run `go test ./internal/architecture -run TestMatchingTestFunctions`.
 - Write subtests inline inside the matching test. Reserve `func(*testing.T)` for tests; keep helpers focused on shared setup, inputs or calculations.
 - Every interaction bug must have a failing regression test reproducing the original gesture before implementing the fix.
 - Headless only: every test renders into a frame buffer; no display.

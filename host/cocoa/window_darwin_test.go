@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// shared: AppKit tests submit work to the process main thread.
 var onMain = make(chan func())
 
 func TestMain(m *testing.M) {
@@ -105,12 +106,14 @@ func TestWindow_RunFor(t *testing.T) {
 		typed = typeX(a) && input.Edit != nil && input.Edit.Text == "x"
 		clipboard = pasteboardRoundTrip()
 		a.Close()
+
 		count := b.Frames()
 		err = b.RenderNow()
 		secondAlive = b.IsOpen() && b.Frames() > count && len(app.windows) == 1
 	})
 	require.NoError(t, err)
 	t.Logf("AppKit backing scale %.1fx", scale)
+
 	require.True(t, independent, "independent windows on one event loop")
 	require.True(t, scaleOK, "backing dimensions")
 	require.True(t, focused, "click focuses and releases text field")
@@ -205,6 +208,7 @@ func TestWindow_Pace(t *testing.T) {
 		elapsed = time.Since(start)
 		idle = w.deadline(time.Time{})
 	})
+
 	require.NoError(t, err)
 	require.Equal(t, 4, frames)
 	require.Equal(t, 1, attempts)
@@ -299,6 +303,7 @@ func TestWindow_Free(t *testing.T) {
 			err = w.RenderNow()
 			w.Pump()
 			w.Free()
+
 			w.Free()
 			ctx.Free()
 			send(class("CATransaction"), "flush")
@@ -433,6 +438,7 @@ func TestNewWindow(t *testing.T) {
 		send(w.view, "mouseMoved:", e)
 		moved = ctx.PointerX == int(12*w.scale) && ctx.PointerY == int(180*w.scale)-1
 		ctx.FocusNode(input)
+
 		send(w.view, "setMarkedText:selectedRange:replacementRange:", str("にほ"), textRange{Location: 2}, textRange{})
 		composed = ctx.ImeComposing() && get[textRange](w.view, "markedRange").Length == 2
 		send(w.view, "insertText:replacementRange:", str("日本"), textRange{})
@@ -446,6 +452,7 @@ func TestNewWindow(t *testing.T) {
 		w.SetCallbacks(rasm.WindowCallbacks{OnClose: func(any, rasm.HostWindow) bool { return false }})
 		send(w.id, "performClose:", 0)
 		vetoed = w.IsOpen()
+
 		w.SetCallbacks(rasm.WindowCallbacks{})
 		send(w.id, "performClose:", 0)
 		closed = !w.IsOpen()
@@ -455,16 +462,23 @@ func TestNewWindow(t *testing.T) {
 	<-done
 	require.NoError(t, err)
 	require.Empty(t, reported)
-	require.True(t, opened, "visible window")
-	require.True(t, presented, "layer image")
-	require.True(t, resized, "resized framebuffer")
-	require.True(t, moved, "native mouse event")
-	require.True(t, composed, "marked text")
-	require.True(t, committed, "committed text")
-	require.True(t, replaced, "IME caret and replacement range")
-	require.True(t, vetoed, "close veto")
-	require.True(t, closed, "native close")
-	require.True(t, restored, "previous host")
-	require.True(t, fired, "timer")
-	require.False(t, canceled, "stopped timer")
+	t.Run("presentation", func(t *testing.T) {
+		require.True(t, opened, "visible window")
+		require.True(t, presented, "layer image")
+		require.True(t, resized, "resized framebuffer")
+
+	})
+	t.Run("input", func(t *testing.T) {
+		require.True(t, moved, "native mouse event")
+		require.True(t, composed, "marked text")
+		require.True(t, committed, "committed text")
+		require.True(t, replaced, "IME caret and replacement range")
+	})
+	t.Run("lifecycle", func(t *testing.T) {
+		require.True(t, vetoed, "close veto")
+		require.True(t, closed, "native close")
+		require.True(t, restored, "previous host")
+		require.True(t, fired, "timer")
+		require.False(t, canceled, "stopped timer")
+	})
 }

@@ -136,8 +136,11 @@ func lightweight(root, dep string) bool {
 	if allows([]string{"github.com/yuin/goldmark", "github.com/yuin/goldmark/"}, dep) {
 		return root == "widgets/markdown"
 	}
-	if root == "app" || root == "docs/examples/hello" {
-		return true
+	if allows([]string{
+		"github.com/godbus/dbus/v5", "github.com/jezek/xgb", "github.com/jezek/xgb/",
+		"github.com/rajveermalviya/go-wayland/wayland/", "github.com/unxed/xkb-go",
+	}, dep) {
+		return root == "app" || root == "docs/examples/hello"
 	}
 	first, _, _ := strings.Cut(dep, "/")
 

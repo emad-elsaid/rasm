@@ -37,6 +37,7 @@ func TestNew(t *testing.T) {
 	t.Run("promoted icon setter has an owner", func(t *testing.T) {
 		require.NotPanics(t, func() { w.SetIcons([]*icons.Icon{icons.Dot}) })
 	})
+
 	click := func(x, y int) {
 		ctx.Press(x, y, 0)
 		ctx.Release(x, y, 0)
@@ -51,6 +52,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, "z", w.Row(0).name)
 		require.Equal(t, 1, w.Selected())
 		require.Equal(t, "z", data[0].name)
+
 		var node rasm.A11yNode
 		require.True(t, w.A11yItem(1, &node))
 		require.EqualValues(t, rasm.RoleRow, node.Role)
@@ -66,6 +68,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, "a", w.Row(0).name)
 		w.SetData(nil)
 		_, drawErr := ctx.Render(dst, 400, 160, false)
+
 		require.NoError(t, drawErr)
 		require.Zero(t, w.Len())
 		w.SetData(data)
@@ -84,6 +87,7 @@ func TestNew(t *testing.T) {
 		require.NoError(t, drawErr)
 		require.Equal(t, rasm.CursorEW, w.CursorAt(260, 12))
 		require.Equal(t, "z", w.Row(0).name)
+
 		click(230, 12)
 		require.Equal(t, "a", w.Row(0).name)
 		ctx.Press(260, 12, 0)

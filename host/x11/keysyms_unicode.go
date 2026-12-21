@@ -7,6 +7,7 @@ package x11
 
 import "github.com/jezek/xgb/xproto"
 
+// shared: legacy X11 keysyms map to fixed Unicode values across displays.
 var keysymUnicode = map[xproto.Keysym]rune{
 	0x20:      0x20,
 	0x21:      0x21,

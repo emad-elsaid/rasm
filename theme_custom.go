@@ -133,6 +133,7 @@ func tkey(name, blender string, kind themeKeyKind, slot int) themeKey {
 	return themeKey{name: name, blender: blender, kind: kind, set: -1, field: slot}
 }
 
+// shared: theme files use one schema mapping keys to style fields.
 var themeKeys = []themeKey{
 	wkey("button.border", "user_interface.wcol_regular.outline", tkColor, setRegular, colOutline),
 	wkey("button.border.selected", "user_interface.wcol_regular.outline_sel", tkColor, setRegular, colOutlineSel),
@@ -858,6 +859,7 @@ func ThemeColor(key string) ([4]float32, bool) {
 	return zero, false
 }
 
+// shared: all theme sections resolve color shorthand to the same slots.
 var shortThemeColorSlots = map[string]int{
 	"region_bg":          thRegionBg,
 	"header_bg":          thHeaderBg,
@@ -885,6 +887,7 @@ var shortThemeColorSlots = map[string]int{
 	"area_header":        thAreaHeader,
 }
 
+// shared: shorthand prefixes identify the same widget sets in every theme.
 var shortThemeSets = map[string]int{
 	"regular":   setRegular,
 	"tool":      setTool,
@@ -982,7 +985,7 @@ func ThemeSetNum(key string, v float64) bool {
 }
 
 // ErrBadTheme is returned for a theme file that cannot be read or parsed.
-var ErrBadTheme = errors.New("bad theme")
+var ErrBadTheme = errors.New("bad theme") // shared: theme loaders report malformed files with one sentinel.
 
 // -- theme files ------------------------------------------------------
 
@@ -1015,7 +1018,7 @@ func (d *themeDef) Name() string {
 	return d.name
 }
 
-// themeMu guards the active definition and appliedText.
+// shared: synchronize changes to the active definition and its text overrides.
 var themeMu sync.Mutex
 
 func activeThemeDef() *themeDef {
@@ -1031,6 +1034,7 @@ func setActiveThemeDef(d *themeDef) {
 	themeMu.Unlock()
 }
 
+// shared: switching the application theme must undo the previous text overrides.
 var (
 	activeDef   *themeDef
 	appliedText struct {

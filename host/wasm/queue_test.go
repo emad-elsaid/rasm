@@ -78,6 +78,7 @@ func TestEventQueue_Post(t *testing.T) {
 		require.Equal(t, 2, ev.x)
 		ev, _ = q.Pop()
 		require.Equal(t, evPress, ev.kind)
+
 		ev, _ = q.Pop()
 		require.Equal(t, 3, ev.x)
 	})

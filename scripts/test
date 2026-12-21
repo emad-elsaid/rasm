@@ -105,7 +105,7 @@ failure_report() {
   report=$(mktemp -d .artifacts/test.XXXXXXXX)
   cp "$log" "$report/events.jsonl"
   echo "Failure log: $report/events.jsonl" >&2
-  jq -r 'select(.Action=="fail" and .Test) | select(.Test | test("^TestWidgetPixels/[a-z0-9]+$")) | .Test | split("/")[1]' "$log" |
+  jq -r 'select(.Action=="fail" and .Test) | select(.Test | test("^TestDrawTree/[a-z0-9]+$")) | .Test | split("/")[1]' "$log" |
     while read -r widget; do
       dir=$report/$widget
       if ! scripts/ui render "$widget" "$dir" "${flags[@]}" >&2; then

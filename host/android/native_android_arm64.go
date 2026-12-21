@@ -64,7 +64,7 @@ var (
 )
 
 // shared: the looper reads these NUL-terminated JNI name/signature pairs before Go starts.
-var methods = [...][2]string{ //nolint:unused // Read by invoke in ARM64 assembly.
+var methods = [...][2]string{
 	{"findViewById\x00", "(I)Landroid/view/View;\x00"},
 	{"getChildAt\x00", "(I)Landroid/view/View;\x00"},
 	{"setFocusableInTouchMode\x00", "(Z)V\x00"},

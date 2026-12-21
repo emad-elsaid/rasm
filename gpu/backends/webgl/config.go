@@ -6,7 +6,7 @@ package webgl
 
 import "errors"
 
-// Constructor errors. The browser build reports its own as well.
+// shared: callers can distinguish missing browser resources from unsupported builds with errors.Is.
 var (
 	// ErrUnsupported is returned by the non-JS build: WebGL needs
 	// GOOS=js GOARCH=wasm.

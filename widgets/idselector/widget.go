@@ -72,14 +72,14 @@ func New(items []string, value string, o Opt) *IDSelector {
 	rasm.On(name, rasm.Handlers{Change: func(rasm.Widget) {
 		idSelectorRenamed(root, name.Text)
 	}})
-	rasm.On(dup, rasm.Handlers{Click: func() { IDSelectorDuplicate(root) }})
-	rasm.On(unlink, rasm.Handlers{Click: func() { IDSelectorUnlink(root) }})
+	rasm.On(dup, rasm.Handlers{Click: func() { Duplicate(root) }})
+	rasm.On(unlink, rasm.Handlers{Click: func() { Unlink(root) }})
 
 	return root
 }
 
-// IDSelectorItems returns the available names.
-func IDSelectorItems(n *IDSelector) []string {
+// Items returns the available names.
+func Items(n *IDSelector) []string {
 	if n == nil || n.browse == nil {
 		return nil
 	}
@@ -92,8 +92,8 @@ func SetIDSelectorItems(n *IDSelector, items []string) {
 	setIDItems(n, append([]string(nil), items...))
 }
 
-// IDSelectorValue returns the text in the name field.
-func IDSelectorValue(n *IDSelector) string {
+// Value returns the text in the name field.
+func Value(n *IDSelector) string {
 	if n == nil || n.name == nil {
 		return ""
 	}
@@ -111,8 +111,8 @@ func SetIDSelectorValueSilent(n *IDSelector, name string) {
 	updateIDSelection(n, name, false)
 }
 
-// IDSelectorFakeUser is the fake-user toggle's state.
-func IDSelectorFakeUser(n *IDSelector) bool {
+// FakeUser is the fake-user toggle's state.
+func FakeUser(n *IDSelector) bool {
 	return n != nil && n.fake != nil && n.fake.Value != 0
 }
 
@@ -123,16 +123,16 @@ func SetIDSelectorFakeUser(n *IDSelector, v bool) {
 	}
 }
 
-// IDSelectorDuplicate adds and selects a name formatted as "base.%03d".
-func IDSelectorDuplicate(n *IDSelector) {
+// Duplicate adds and selects a name formatted as "base.%03d".
+func Duplicate(n *IDSelector) {
 	if n == nil {
 		return
 	}
-	base := IDSelectorValue(n)
+	base := Value(n)
 	if base == "" {
 		base = "Data"
 	}
-	items := IDSelectorItems(n)
+	items := Items(n)
 
 	name := ""
 	for i := 1; ; i++ {
@@ -148,8 +148,8 @@ func IDSelectorDuplicate(n *IDSelector) {
 	}
 }
 
-// IDSelectorUnlink clears the name and calls OnUnlink.
-func IDSelectorUnlink(n *IDSelector) {
+// Unlink clears the name and calls OnUnlink.
+func Unlink(n *IDSelector) {
 	if n == nil {
 		return
 	}
@@ -210,7 +210,7 @@ func updateIDSelection(n *IDSelector, name string, notify bool) {
 
 // idSelectorRenamed renames the selected item in place when the name is unused.
 func idSelectorRenamed(n *IDSelector, name string) {
-	items := IDSelectorItems(n)
+	items := Items(n)
 	old := idBrowseValue(n.browse)
 	oldIndex := slices.Index(items, old)
 	if oldIndex >= 0 && name != "" && slices.Index(items, name) < 0 {

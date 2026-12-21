@@ -35,6 +35,7 @@ func TestNew(t *testing.T) {
 				require.NotEqual(t, 4.0, fields[0].Values[0])
 				before := len(changes)
 				s.Cancel(0)
+
 				require.Equal(t, []float64{4, 8}, fields[0].Values)
 				require.Equal(t, "Mixed", w.rows[1].editor.Label)
 				require.Equal(t, [][2]float64{{4, 8}}, changes[before:])
@@ -48,6 +49,7 @@ func TestNew(t *testing.T) {
 				s.Motion(x-40, y, 0)
 				require.NotEqual(t, committed, fields[0].Values[0])
 				s.Cancel(0)
+
 				require.Equal(t, []float64{committed, committed}, fields[0].Values)
 			case "leave blank":
 				s.Click(x, y, 0)
@@ -81,6 +83,7 @@ func TestPropertyInspector_Refresh(t *testing.T) {
 	require.Equal(t, 9.0, fields[0].Values[0])
 	fields[1].Values = nil
 	w.Refresh()
+
 	require.Equal(t, -1, w.Source(0))
 	require.Equal(t, -1, w.Source(1))
 	require.False(t, w.rows[1].editor.Enabled())
@@ -121,6 +124,7 @@ func TestPropertyInspector_Release(t *testing.T) {
 			require.False(t, b.editor.Enabled())
 			require.False(t, w.Link(1, 0))
 			s.Click(a.editor.X+a.editor.W-2, a.editor.Y+a.editor.H/2, 0)
+
 			require.False(t, fields[0].Mixed())
 			require.Greater(t, fields[0].Values[0], 1.0)
 			require.Equal(t, fields[0].Values, fields[1].Values)
@@ -128,6 +132,7 @@ func TestPropertyInspector_Release(t *testing.T) {
 			s.Click(b.key.X+b.key.W/2, b.key.Y+b.key.H/2, 0)
 			require.True(t, fields[1].Keyed)
 			s.Click(b.name.X+5, y, 0)
+
 			require.Equal(t, -1, w.Source(1))
 			require.True(t, b.editor.Enabled())
 			require.Equal(t, []int{1, 0, 1, 1}, changes)

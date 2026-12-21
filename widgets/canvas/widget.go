@@ -27,8 +27,8 @@ const (
 	ItemShadow
 )
 
-// CanvasItem describes a drawable shape, text run or pixmap in canvas coordinates.
-type CanvasItem struct {
+// Item describes a drawable shape, text run or pixmap in canvas coordinates.
+type Item struct {
 	ID                  int
 	Type                int
 	Coords              []float32
@@ -56,12 +56,12 @@ type CanvasItem struct {
 	EffectTarget        int
 }
 
-func itemIsImage(it *CanvasItem) bool {
+func itemIsImage(it *Item) bool {
 	return it.Type == ItemImage || it.Type == ItemEffect
 }
 
 type cItem struct {
-	it     CanvasItem
+	it     Item
 	coords []float32
 	img    *gpu.Pixmap
 	fx     []float32
@@ -149,7 +149,7 @@ func pixmapFromRGBA(rgba []byte, iw, ih int) *gpu.Pixmap {
 }
 
 // citemAssign copies the item while reusing the coordinate buffer.
-func citemAssign(c *cItem, item *CanvasItem) {
+func citemAssign(c *cItem, item *Item) {
 	c.it = *item
 	c.coords = append(c.coords[:0], item.Coords...)
 	c.it.Coords = c.coords
@@ -247,7 +247,7 @@ func citemBBoxEx(rd *rasm.Renderer, ci *cItem, tight bool) ([4]float32, bool) {
 	return [4]float32{x0 - m, y0 - m, x1 + m, y1 + m}, true
 }
 
-func canvasTextBounds(rd *rasm.Renderer, it *CanvasItem, tight bool) [4]float32 {
+func canvasTextBounds(rd *rasm.Renderer, it *Item, tight bool) [4]float32 {
 	size := canvasTextSize(rd, it)
 	tw := canvasTextWidth(it, size)
 	x, base := textItemOrigin(it, it.Coords, 0, 0, size, tw)
@@ -258,7 +258,7 @@ func canvasTextBounds(rd *rasm.Renderer, it *CanvasItem, tight bool) [4]float32 
 	return [4]float32{x - size - 2, base - size*1.5 - 2, x + tw + size + 2, base + size*0.75 + 2}
 }
 
-func canvasTextSize(rd *rasm.Renderer, it *CanvasItem) float32 {
+func canvasTextSize(rd *rasm.Renderer, it *Item) float32 {
 	if it.Size <= 0 {
 		return rd.FontSize()
 	}
@@ -266,7 +266,7 @@ func canvasTextSize(rd *rasm.Renderer, it *CanvasItem) float32 {
 	return it.Size
 }
 
-func canvasTextWidth(it *CanvasItem, size float32) float32 {
+func canvasTextWidth(it *Item, size float32) float32 {
 	if w, ok := gpu.MeasureText(it.Family, it.TextFlags|int(rasm.TextMode()), size, it.Text); ok {
 		return w
 	}
@@ -328,7 +328,7 @@ func canvasDamage(rd *rasm.Renderer, n *Canvas, ci *cItem) {
 	ctx.DirtyRect(rasm.R(x0, y0, x1-x0, y1-y0))
 }
 
-func canvasStore(rd *rasm.Renderer, n *Canvas, item *CanvasItem, replace bool) {
+func canvasStore(rd *rasm.Renderer, n *Canvas, item *Item, replace bool) {
 	d := &n.data
 	i := -1
 	if replace {
@@ -346,26 +346,26 @@ func canvasStore(rd *rasm.Renderer, n *Canvas, item *CanvasItem, replace bool) {
 }
 
 // SetItem replaces the item with the same ID or adds a new one.
-func (n *Canvas) SetItem(item *CanvasItem) {
+func (n *Canvas) SetItem(item *Item) {
 	if n != nil {
 		canvasStore(rasm.RendererOf(n), n, item, true)
 	}
 }
 
 // AddItem appends an item without checking for duplicate IDs.
-func (n *Canvas) AddItem(item *CanvasItem) {
+func (n *Canvas) AddItem(item *Item) {
 	if n != nil {
 		canvasStore(rasm.RendererOf(n), n, item, false)
 	}
 }
 
 // Borrowed pixmaps compare by pointer identity.
-func citemImageSame(c *cItem, it *CanvasItem) bool {
+func citemImageSame(c *cItem, it *Item) bool {
 	return it.Pixmap != nil && len(it.RGBA) == 0 && c.img == it.Pixmap &&
 		c.it.Fit == it.Fit && c.it.Frame == it.Frame && c.it.Fade == it.Fade
 }
 
-func citemSame(c *cItem, it *CanvasItem) bool {
+func citemSame(c *cItem, it *Item) bool {
 	o := &c.it
 	if o.Type != it.Type || o.ID != it.ID {
 		return false
@@ -400,7 +400,7 @@ func citemSame(c *cItem, it *CanvasItem) bool {
 }
 
 // PutItem replaces the item at index or appends when index equals Count().
-func (n *Canvas) PutItem(index int, item *CanvasItem) {
+func (n *Canvas) PutItem(index int, item *Item) {
 	if n == nil {
 		return
 	}
@@ -510,7 +510,7 @@ func drawPolyline(r *gpu.Raster, pts []float32, npts int, ox, oy float32, c [4]f
 	}
 }
 
-func citemImageAlpha(it *CanvasItem) float32 {
+func citemImageAlpha(it *Item) float32 {
 	return 1 - rasm.ClampF(it.Fade, 0, 1)
 }
 
@@ -576,7 +576,7 @@ func canvasItemDraw(rd *rasm.Renderer, ci *cItem, ox, oy float32) {
 	}
 }
 
-func (it *CanvasItem) canvasColor() [4]float32 {
+func (it *Item) canvasColor() [4]float32 {
 	if it.Fill[3] > 0 {
 		return it.Fill
 	}
@@ -584,7 +584,7 @@ func (it *CanvasItem) canvasColor() [4]float32 {
 	return it.Outline
 }
 
-func canvasRect(rd *rasm.Renderer, it *CanvasItem, ox, oy, lw float32) {
+func canvasRect(rd *rasm.Renderer, it *Item, ox, oy, lw float32) {
 	p := it.Coords
 	if len(p) < 4 {
 		return
@@ -631,7 +631,7 @@ func canvasRect(rd *rasm.Renderer, it *CanvasItem, ox, oy, lw float32) {
 	r.WidgetBase(&wb)
 }
 
-func canvasPolygon(rd *rasm.Renderer, it *CanvasItem, ox, oy, lw float32) {
+func canvasPolygon(rd *rasm.Renderer, it *Item, ox, oy, lw float32) {
 	r := rd.R
 	p := it.Coords
 	np := len(p) / 2
@@ -647,7 +647,7 @@ func canvasPolygon(rd *rasm.Renderer, it *CanvasItem, ox, oy, lw float32) {
 	}
 }
 
-func canvasEllipse(rd *rasm.Renderer, it *CanvasItem, ox, oy, lw float32) {
+func canvasEllipse(rd *rasm.Renderer, it *Item, ox, oy, lw float32) {
 	p := it.Coords
 	if len(p) < 4 {
 		return
@@ -693,7 +693,7 @@ func canvasEllipse(rd *rasm.Renderer, it *CanvasItem, ox, oy, lw float32) {
 	}
 }
 
-func canvasText(rd *rasm.Renderer, it *CanvasItem, ox, oy float32) {
+func canvasText(rd *rasm.Renderer, it *Item, ox, oy float32) {
 	p := it.Coords
 	if it.Text == "" || len(p) < 2 {
 		return
@@ -827,7 +827,7 @@ func (w *Canvas) DrawTree(rd *rasm.Renderer) {
 }
 
 // textItemOrigin computes the text baseline from its anchor.
-func textItemOrigin(it *CanvasItem, p []float32, ox, oy, size, tw float32) (x, y float32) {
+func textItemOrigin(it *Item, p []float32, ox, oy, size, tw float32) (x, y float32) {
 	asc := size * 0.72
 	x = ox + p[0] - float32(geometry.AnchorOffset(it.Anchor, int(tw), rasm.AnchorW, rasm.AnchorE))
 	y = oy + p[1] + asc - float32(geometry.AnchorOffset(it.Anchor, int(asc), rasm.AnchorN, rasm.AnchorS))

@@ -27,6 +27,7 @@ func TestNew(t *testing.T) {
 		require.GreaterOrEqual(t, body.Y, rasm.RendererOf(w).Unit())
 		s.Click(10, body.Y+2, 0)
 		require.False(t, w.IsCollapsed())
+
 		s.Motion(10, 10, 0)
 		s.Key("", "Left", 0)
 		require.True(t, w.IsCollapsed())

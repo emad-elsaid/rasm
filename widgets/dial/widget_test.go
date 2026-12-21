@@ -56,6 +56,7 @@ func TestDial_Drag(t *testing.T) {
 		s.Key("", "Left", 0)
 		require.InDelta(t, .99, w.Value, 1e-10)
 		s.Key("", "BackSpace", 0)
+
 		require.Zero(t, w.Value)
 	})
 }

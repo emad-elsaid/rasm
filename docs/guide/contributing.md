@@ -55,20 +55,21 @@ Check what the linter can't judge:
 
 ## Go readability
 
-- Use type switches or generic assertions. In production, `depguard` and `forbidigo` allow `reflect` only for the typed-nil check in `BaseOf`.
+- Use type switches or generic assertions instead of reflection, including in tests.
 - Document packages and exported APIs with one useful sentence about behavior, units, or edge cases.
 - Put constructors before methods and exported methods before private methods for each type.
 - Prefer guard clauses and explicit returns. Keep functions within 40 statements and cognitive complexity 25.
+- Limit functions to 60 lines. Longer tests must contain inline subtests.
 - Use at most 12 parameters and 6 results. Prefer domain types when they clarify the operation.
 - Separate functions and methods with a blank line before any doc comment.
 - Expand nonempty named function and method bodies. Put each statement on its own line.
 - Separate loops and switches from unrelated work. Keep directly related setup together.
 - Leave a blank line before `return` unless it's the first statement in its block.
 - Separate measurement, placement, and bounds checks with blank lines. Short local names are fine.
-- In non-test Go code, split runs of ten assignments, declarations, increments, or calls into logical groups.
-- Split mixed-purpose functions at phase boundaries. In non-test `if` conditions, use at most four predicates joined by `&&` or `||`. Preserve short-circuit order.
+- Split runs of ten assignments, declarations, increments, or calls into logical groups.
+- Split mixed-purpose functions at phase boundaries. In `if` conditions, use at most four predicates joined by `&&` or `||`. Preserve short-circuit order.
 - Return computed values directly, including multiple results. Keep pointer parameters for inputs or in-place updates.
-- Run `golangci-lint run --fix ./...` for spacing, then `golangci-lint run ./...` and `go test . -run TestFunctionLayout`.
+- Run `golangci-lint run --fix ./...` for spacing, then `golangci-lint run ./...` and `go test ./internal/architecture -run TestFunctionLayout`.
 
 ## Local feedback
 
@@ -86,8 +87,7 @@ scripts/test --json ./coretest -run '^TestRecording_Replay$'
 layout, and widget structure. It also checks that each test file has a matching source file.
 
 `golangci-lint` checks exported documentation. `internal/architecture` checks
-import boundaries and new globals. Set `RASM_BASE_DIR` to a clean base checkout
-for the globals comparison.
+import boundaries and requires a `// shared: reason` comment for each package variable.
 
 `--changed` compares the working tree to `HEAD`, including staged and untracked
 files. It selects Go packages, embedded inputs, and reverse dependencies including
@@ -106,7 +106,7 @@ Check the exit status even without counts. Failed Go test runs retain `events.js
 
 Use a package name from `widgetSamples` in `doc_bench_test.go`. The script loads
 a temporary test through Go's `-overlay` and uses the same 256 × 192 software
-fixtures as `TestWidgetPixels`. For a running app, use `go run ./cmd/showcase`
+fixtures as `TestDrawTree`. For a running app, use `go run ./cmd/showcase`
 and **Ctrl+Shift+I** to [inspect a frame](./architecture.md#inspect-a-frame).
 
 ```bash
@@ -135,7 +135,7 @@ a recording stores only actions. It omits the app and its initial state.
 `diff` requires ImageMagick 7 and reports the changed pixel count.
 It exits with 0 for identical images, 1 for differences, and 2 for an error.
 
-On a failing `TestWidgetPixels/<name>`, `scripts/test` rerenders the fixture in
+On a failing `TestDrawTree/<name>`, `scripts/test` rerenders the fixture in
 the failure directory, forwarding `-tags` and `-race`. Save a known-good render
 with matching flags under `.artifacts/baseline/<name>`
 before editing to also get `expected.png` and `diff.png`. A hash can't recover

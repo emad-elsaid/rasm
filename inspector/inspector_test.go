@@ -52,6 +52,7 @@ func TestAttach(t *testing.T) {
 		_, drawErr := panel.Render(dst, 1040, 720, true)
 		require.NoError(t, drawErr)
 		w := i.weight
+
 		x, y := w.X+w.W-4, w.Y+w.H/2
 		panel.Press(x, y, 0)
 		panel.Release(x, y, 0)
@@ -60,6 +61,7 @@ func TestAttach(t *testing.T) {
 		selectRow(0)
 		require.Same(t, ctx.Root, i.Selected)
 		panel.Key("", "z", rasm.Ctrl)
+
 		require.Equal(t, float32(5), ctx.Root.Weight)
 		require.Equal(t, float32(2), b.Weight)
 		panel.Key("", "y", rasm.Ctrl)
@@ -92,6 +94,7 @@ func TestAttach(t *testing.T) {
 		x, y := first.X+first.W/2, first.Y+first.H/2
 		panel.Press(x, y, 0)
 		panel.Release(x, y, 0)
+
 		require.Same(t, ctx.Root, i.Selected)
 		require.NotContains(t, i.pathText(), " › ")
 		require.True(t, i.padding.FromText("12 px"))
@@ -109,6 +112,7 @@ func TestAttach(t *testing.T) {
 		l := i.events.rows
 		panel.Press(l.X+10, l.RowY(0)+5, 0)
 		panel.Release(l.X+10, l.RowY(1)+5, 0)
+
 		require.Equal(t, 2, i.tabs.Current)
 		require.Contains(t, l.Items[0], "Release")
 		panel.Press(l.X+10, l.RowY(0)+5, 0)
@@ -124,7 +128,7 @@ func TestAttach(t *testing.T) {
 		defer b.SetLabel("Pick")
 		b.SetLabel(strings.Repeat("界", 60) + "suffix")
 		i.filter("suffix")
-		require.Equal(t, 2, tree.TreeRowCount(i.tree))
+		require.Equal(t, 2, tree.RowCount(i.tree))
 		i.selectNode(&b.Base)
 		i.filter("absent")
 		require.Nil(t, i.Selected)
@@ -151,6 +155,7 @@ func TestAttach(t *testing.T) {
 		panel.Motion(x+40, y, 0)
 		panel.Key("", "Escape", 0)
 		panel.Release(x+40, y, 0)
+
 		require.Equal(t, before, b.Weight)
 		require.Empty(t, i.undo)
 		panel.Key("", "y", rasm.Ctrl)
@@ -165,6 +170,7 @@ func TestAttach(t *testing.T) {
 		w := i.weight
 		x, y := w.X+w.W/2, w.Y+w.H/2
 		y2 := i.padding.Y + i.padding.H/2
+
 		weight, pad := ctx.Root.Weight, stackOf(ctx.Root).Padding
 		panel.Press(x, y, 0)
 		panel.Motion(x, y+8, 0)
@@ -174,6 +180,7 @@ func TestAttach(t *testing.T) {
 		panel.Release(x+44, y2, 0)
 		require.NotEqual(t, weight, ctx.Root.Weight)
 		require.NotEqual(t, pad, stackOf(ctx.Root).Padding)
+
 		i.undoEdit()
 		require.Equal(t, weight, ctx.Root.Weight)
 		require.Equal(t, pad, stackOf(ctx.Root).Padding)
@@ -189,6 +196,7 @@ func TestAttach(t *testing.T) {
 		panel.Motion(x-120, y, 0)
 		panel.Release(x-120, y, 0)
 		_, drawErr := panel.Render(dst, 1040, 720, false)
+
 		require.NoError(t, drawErr)
 		require.InDelta(t, start-120, left.W, 1)
 
@@ -212,6 +220,7 @@ func TestAttach(t *testing.T) {
 		ctx.Press(x, y, 0)
 		ctx.Release(x, y, 0)
 		i.Refresh()
+
 		require.Zero(t, clicks)
 		require.Same(t, &b.Base, i.Selected)
 		require.Same(t, &b.Base, tree.SelectedTreeItem(i.tree).Data)
@@ -232,6 +241,7 @@ func TestAttach(t *testing.T) {
 		ctx.Key("", "Escape", 0)
 		ctx.KeyRelease("Escape", 0)
 		require.Zero(t, releases)
+
 		b.SetEvents(false)
 		ctx.Press(x, y, 0)
 		ctx.Release(x, y, 0)
@@ -241,6 +251,7 @@ func TestAttach(t *testing.T) {
 		require.Contains(t, i.events.rows.Items[0], "ClickEvent")
 		_, drawErr := panel.Render(dst, 1040, 720, true)
 		require.NoError(t, drawErr)
+
 		l := i.events.rows
 		panel.Press(l.X+15, l.RowY(0)+5, 0)
 		panel.Release(l.X+15, l.RowY(0)+5, 0)
@@ -261,24 +272,26 @@ func TestAttach(t *testing.T) {
 		i.undoEdit()
 		require.Zero(t, stackOf(ctx.Root).Padding)
 		i.filter("missing")
-		require.Zero(t, tree.TreeRowCount(i.tree))
+		require.Zero(t, tree.RowCount(i.tree))
+
 		root := i.items[ctx.Root]
 		i.Refresh()
 		require.Same(t, root, i.items[ctx.Root])
 		b.Desc = "missing"
 		i.Refresh()
-		require.Equal(t, 2, tree.TreeRowCount(i.tree))
+		require.Equal(t, 2, tree.RowCount(i.tree))
 		b.Desc = ""
 		i.Refresh()
-		require.Zero(t, tree.TreeRowCount(i.tree))
+		require.Zero(t, tree.RowCount(i.tree))
+
 		i.filter("pick")
-		require.Equal(t, 2, tree.TreeRowCount(i.tree))
+		require.Equal(t, 2, tree.RowCount(i.tree))
 		i.filter("")
 		i.expand(false)
 		i.filter("pick")
-		require.Equal(t, 2, tree.TreeRowCount(i.tree))
+		require.Equal(t, 2, tree.RowCount(i.tree))
 		i.filter("")
-		require.Equal(t, 1, tree.TreeRowCount(i.tree))
+		require.Equal(t, 1, tree.RowCount(i.tree))
 	})
 	t.Run("accessibility selection follows identity", func(t *testing.T) {
 		i.tabs.Select(6)
@@ -291,6 +304,7 @@ func TestAttach(t *testing.T) {
 		require.Positive(t, last)
 		panel.Press(a.rows.X+5, a.rows.RowY(last)+5, 0)
 		panel.Release(a.rows.X+5, a.rows.RowY(last)+5, 0)
+
 		id := a.entries[last].ID
 		b.SetEnabled(false)
 		defer b.SetEnabled(true)
@@ -307,6 +321,7 @@ func TestAttach(t *testing.T) {
 	i.selectNode(nil)
 	_, drawErr = ctx.Render(r, 200, 100, true)
 	require.NoError(t, drawErr)
+
 	t.Run("paint flashes clear from idle frames", func(t *testing.T) {
 		original := slices.Clone(r.Pixels())
 		i.damage = true
@@ -317,6 +332,7 @@ func TestAttach(t *testing.T) {
 		i.flashUntil = time.Now().Add(-time.Second)
 		i.Refresh()
 		_, drawErr = ctx.Render(r, 200, 100, false)
+
 		require.NoError(t, drawErr)
 		require.True(t, slices.Equal(original, r.Pixels()))
 		require.True(t, i.flashUntil.IsZero())
@@ -342,6 +358,7 @@ func TestAttach(t *testing.T) {
 		require.NoError(t, drawErr)
 		require.Zero(t, i.Last.Draws)
 		require.Empty(t, i.Last.Regions)
+
 		i.Close()
 		require.Nil(t, ctx.Trace)
 	})

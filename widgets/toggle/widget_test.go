@@ -29,6 +29,7 @@ func TestToggle_Draw(t *testing.T) {
 		s.Advance(80 * time.Millisecond)
 		middle := s.Frame().Pixels()
 		s.Advance(80 * time.Millisecond)
+
 		end := s.Frame().Pixels()
 		require.NotEqual(t, initial, end)
 		if anim.Available() {

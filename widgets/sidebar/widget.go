@@ -56,6 +56,7 @@ type rotEntry struct {
 	ascent int
 }
 
+// shared: sidebars reuse rotated label rasters for matching text and style.
 var (
 	rotCache   = map[rotKey]*rotEntry{}
 	rotCacheMu sync.Mutex

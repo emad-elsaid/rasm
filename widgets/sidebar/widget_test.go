@@ -68,6 +68,7 @@ func TestSidebarTabsW(t *testing.T) {
 	s.Add(panel.New("", panel.Opt{}))
 	s.Add(panel.New("", panel.Opt{}))
 	rasm.As[*panel.Panel](s.Child(1)).Category = ""
+
 	require.Len(t, sidebarCategories(s), 1)
 	require.Zero(t, sidebarTabsW(rasm.RendererOf(s), s))
 	require.False(t, s.TabsVisible())
@@ -138,6 +139,7 @@ func TestSidebar_Wheel(t *testing.T) {
 		}
 	}
 	rects, _ := sidebarTabRects(testRD, s)
+
 	require.Equal(t, 1, s.Press(&rasm.InputEvent{X: rects[1].Xmin + 1, Y: rects[1].Ymin + 1}))
 	require.Equal(t, 1, s.Current)
 	require.Equal(t, []float64{1}, events)
@@ -188,6 +190,7 @@ func TestTextRotated(t *testing.T) {
 	require.LessOrEqual(t, len(rotCache), 64)
 }
 
+// shared: frame setup and drawing assertions use the same renderer in serial tests.
 var testRD = rasm.NewRenderer()
 
 func testFrame(r *gpu.Raster) {

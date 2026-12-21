@@ -38,17 +38,17 @@ func TestNewEditor(t *testing.T) {
 			require.Same(t, first, e.active)
 			require.True(t, screen.CloseArea(second))
 			require.Len(t, e.panes, 1)
-			require.Equal(t, "α", textarea.TextareaText(first.doc.input))
+			require.Equal(t, "α", textarea.Text(first.doc.input))
 
 			e.show(first, d)
 			e.app.Key("!", "exclam", 0, 0)
-			require.Equal(t, "β!", textarea.TextareaText(d.input))
+			require.Equal(t, "β!", textarea.Text(d.input))
 
 			e.app.Key("", "z", 0, rasm.Ctrl)
 			e.app.Key("", "z", 0, rasm.Ctrl)
-			require.Empty(t, textarea.TextareaText(d.input))
+			require.Empty(t, textarea.Text(d.input))
 			e.app.Key("", "z", 0, rasm.Ctrl|rasm.Shift)
-			require.Equal(t, "β", textarea.TextareaText(d.input))
+			require.Equal(t, "β", textarea.Text(d.input))
 		})
 	}
 }
@@ -85,7 +85,7 @@ func TestMain(t *testing.T) {
 	require.NoError(t, drawErr)
 	e.app.Key("", "o", 0, rasm.Ctrl)
 	d := e.active.doc
-	require.Equal(t, "package main\n", textarea.TextareaText(d.input))
+	require.Equal(t, "package main\n", textarea.Text(d.input))
 
 	e.app.Key("x\r\n", "x", 0, 0)
 	require.True(t, d.dirty())

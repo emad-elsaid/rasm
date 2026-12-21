@@ -72,14 +72,14 @@ func addEditors(
 	row := roww.New(roww.Opt{})
 	ramp := rampw.New()
 	ramp.Weight = 2
-	rampw.RampSet(ramp, []float32{0, 0.4, 1}, [][4]float32{
+	rampw.Set(ramp, []float32{0, 0.4, 1}, [][4]float32{
 		{0, 0, 0, 1}, {0.9, 0.35, 0.1, 1}, {1, 1, 1, 1},
 	}, 3)
-	rampw.RampSetInterpolation(ramp, 1) // ease
+	rampw.SetInterpolation(ramp, 1) // ease
 
 	curve := curvew.New()
 	curve.Weight = 2
-	curvew.CurveSet(curve, 0, [][2]float32{{0.02, 0.05}, {0.35, 0.15}, {0.65, 0.85}, {0.98, 0.95}}, 4)
+	curvew.Set(curve, 0, [][2]float32{{0.02, 0.05}, {0.35, 0.15}, {0.65, 0.85}, {0.98, 0.95}}, 4)
 
 	row.Add(ramp)
 	row.Add(curve)
@@ -99,7 +99,7 @@ func addEditors(
 		bins[i*3+1] = gauss(x, 0.50, 0.10)
 		bins[i*3+2] = gauss(x, 0.75, 0.14)
 	}
-	histogram.HistogramSet(hist, bins, nb, 3)
+	histogram.Set(hist, bins, nb, 3)
 	row2.Add(normal)
 	row2.Add(hist)
 	root.Add(row2)
@@ -159,13 +159,7 @@ func checkEditors(
 	demoutil.Check("histogram draws all three channels",
 		demoutil.Ink(r, hist.X, hist.Y, hist.X+hist.W, hist.Y+hist.H, regionBg) > 2000)
 
-	// numeric data round-trips
-	c := rampw.RampEvaluate(ramp, 0.5)
-	demoutil.Check("ramp evaluates between its stops", c[0] > 0.2 && c[0] < 1)
-	demoutil.Check("ramp stop count round-trips", rampw.RampCount(ramp) == 3)
-	demoutil.Check("curve evaluates its S-curve",
-		curvew.CurveEvaluate(curve, 0, 0.5) > 0.4 && curvew.CurveEvaluate(curve, 0, 0.5) < 0.6)
-	demoutil.Check("curve point count round-trips", curvew.CurveCount(curve, 0) == 4)
+	checkEditorValues(ramp, curve)
 
 	if dump != "" {
 		demoutil.DumpPNG(win, dump)
@@ -179,18 +173,27 @@ func checkEditors(
 		rl, rr, ncl, nrl, lum(hp), lum(hbg))
 }
 
+func checkEditorValues(ramp *rampw.Ramp, curve *curvew.Curve) {
+	c := rampw.Evaluate(ramp, 0.5)
+	demoutil.Check("ramp evaluates between its stops", c[0] > 0.2 && c[0] < 1)
+	demoutil.Check("ramp stop count round-trips", rampw.Count(ramp) == 3)
+	demoutil.Check("curve evaluates its S-curve",
+		curvew.Evaluate(curve, 0, 0.5) > 0.4 && curvew.Evaluate(curve, 0, 0.5) < 0.6)
+	demoutil.Check("curve point count round-trips", curvew.Count(curve, 0) == 4)
+}
+
 func exerciseEditors(ramp *rampw.Ramp, curve *curvew.Curve, normal *normalw.Normal, ncy int) {
 	// interaction: add a ramp stop, add a curve point, aim the ball
-	before := rampw.RampCount(ramp)
+	before := rampw.Count(ramp)
 	ramp.Widget.(rasm.Presser).Press(&rasm.InputEvent{X: ramp.X + ramp.W/2, Mods: rasm.Ctrl})
-	demoutil.Check("Ctrl+click adds a ramp stop", rampw.RampCount(ramp) == before+1)
+	demoutil.Check("Ctrl+click adds a ramp stop", rampw.Count(ramp) == before+1)
 	ramp.Widget.(rasm.Releaser).Release(&rasm.InputEvent{})
 
-	beforePts := curvew.CurveCount(curve, 0)
+	beforePts := curvew.Count(curve, 0)
 	curve.Widget.(rasm.Presser).Press(&rasm.InputEvent{
 		X: curve.X + curve.W/2, Y: curve.Y + curve.H/2, Mods: rasm.Ctrl,
 	})
-	demoutil.Check("Ctrl+click adds a curve point", curvew.CurveCount(curve, 0) == beforePts+1)
+	demoutil.Check("Ctrl+click adds a curve point", curvew.Count(curve, 0) == beforePts+1)
 	curve.Widget.(rasm.Releaser).Release(&rasm.InputEvent{})
 
 	normal.Widget.(rasm.Presser).Press(&rasm.InputEvent{X: normal.X + normal.W, Y: ncy})

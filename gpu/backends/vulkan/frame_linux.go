@@ -343,19 +343,7 @@ func (b *Backend) resize(w, h int) error {
 
 	b.destroyTarget()
 	a := b.api
-	img := imageCreateInfo{
-		SType:         stImageCreateInfo,
-		ImageType:     vkImageType2D,
-		Format:        b.targetFmt,
-		Extent:        extent3D{uint32(w), uint32(h), 1},
-		MipLevels:     1,
-		ArrayLayers:   1,
-		Samples:       vkSampleCount1,
-		Tiling:        vkImageTilingOptimal,
-		Usage:         vkImageUsageColorAttachment | vkImageUsageTransferSrc,
-		SharingMode:   vkSharingModeExclusive,
-		InitialLayout: vkImageLayoutUndefined,
-	}
+	img := colorImageInfo(w, h, b.targetFmt, vkImageUsageColorAttachment|vkImageUsageTransferSrc)
 	if res := a.createImage(b.dev, &img, nil, &b.image); res != 0 {
 		return fmt.Errorf("vulkan: target image: %d", res)
 	}
@@ -374,15 +362,7 @@ func (b *Backend) resize(w, h int) error {
 		return fmt.Errorf("vulkan: bind target memory: %d", res)
 	}
 
-	view := imageViewCreateInfo{
-		SType:    stImageViewCreateInfo,
-		Image:    b.image,
-		ViewType: vkImageViewType2D,
-		Format:   b.targetFmt,
-		SubresourceRange: imageSubresourceRange{
-			AspectMask: vkImageAspectColor, LevelCount: 1, LayerCount: 1,
-		},
-	}
+	view := colorViewInfo(b.image, b.targetFmt)
 	if res := a.createImageView(b.dev, &view, nil, &b.imageView); res != 0 {
 		return fmt.Errorf("vulkan: target view: %d", res)
 	}
@@ -406,6 +386,34 @@ func (b *Backend) resize(w, h int) error {
 	b.fw, b.fh = w, h
 
 	return nil
+}
+
+func colorImageInfo(w, h int, format, usage uint32) imageCreateInfo {
+	return imageCreateInfo{
+		SType:         stImageCreateInfo,
+		ImageType:     vkImageType2D,
+		Format:        format,
+		Extent:        extent3D{uint32(w), uint32(h), 1},
+		MipLevels:     1,
+		ArrayLayers:   1,
+		Samples:       vkSampleCount1,
+		Tiling:        vkImageTilingOptimal,
+		Usage:         usage,
+		SharingMode:   vkSharingModeExclusive,
+		InitialLayout: vkImageLayoutUndefined,
+	}
+}
+
+func colorViewInfo(image uint64, format uint32) imageViewCreateInfo {
+	return imageViewCreateInfo{
+		SType:    stImageViewCreateInfo,
+		Image:    image,
+		ViewType: vkImageViewType2D,
+		Format:   format,
+		SubresourceRange: imageSubresourceRange{
+			AspectMask: vkImageAspectColor, LevelCount: 1, LayerCount: 1,
+		},
+	}
 }
 
 // createReadback allocates and maps the host-visible copy destination.

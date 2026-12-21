@@ -224,6 +224,7 @@ func TestScreen_Area(t *testing.T) {
 		r.ctx.Motion(250, winY, 0)
 		r.ctx.Release(250, winY, 0)
 		r.layout()
+
 		require.Equal(t, 250, r.scr.area(0).v1.x)
 		require.Equal(t, 250, r.scr.area(1).v4.x)
 		require.Equal(t, 0, r.scr.op)
@@ -311,6 +312,7 @@ func TestArea_Arrange(t *testing.T) {
 		require.True(t, a.Add(hdr))
 		main := label.New("", label.Opt{}).BaseWidget()
 		require.True(t, a.Add(main))
+
 		rasm.Arrange(a, 10, 20, 300, 200, testRD)
 		require.Equal(t, rasm.NewRect(10, 20, 310, 220), rasm.NodeRect(a))
 		require.Equal(t, rasm.NewRect(10, 20, 310, 46), rasm.NodeRect(hdr))
@@ -332,6 +334,7 @@ func TestArea_Arrange(t *testing.T) {
 		require.True(t, a.Add(ch))
 		require.True(t, RegionSetSize(ch, 5000)) // wider than the area
 		r.layout()
+
 		require.Equal(t, 600, ch.W)           // clamped to fit
 		require.Equal(t, 600, RegionSize(ch)) // the clamped size is stored
 		// the maximum drag size is the area's inner width
@@ -356,6 +359,7 @@ func TestScreen_Layout(t *testing.T) {
 	ctx.Configure(600, 400)
 	ctx.Layout()
 	require.True(t, fresh.SetLayout(layout))
+
 	ctx.Configure(600, 400)
 	ctx.Layout()
 	ctx.Layout()
@@ -397,6 +401,7 @@ func TestArea_ForwardEvent(t *testing.T) {
 		screen.On = func(rasm.Event) { order = append(order, "screen") }
 		area.On = func(rasm.Event) { order = append(order, "area") }
 		ctx.Deliver(area, rasm.AreaEvent{N: area, A: 0, B: AreaWindow})
+
 		require.Equal(t, []string{"screen", "area"}, order)
 	})
 
@@ -408,6 +413,7 @@ func TestArea_ForwardEvent(t *testing.T) {
 		require.NotNil(t, left)
 		ev := r.take()
 		e := findEvent(ev, r.scr, rasm.EvArea)
+
 		require.NotNil(t, e)
 		require.Equal(t, 1.0, e.a) // the new area's child index
 		require.Equal(t, float64(AreaNew), e.b)
@@ -435,6 +441,7 @@ func TestArea_ForwardEvent(t *testing.T) {
 		r.ctx.Release(sb.X-20, 200, 0)
 		ev = r.take()
 		e = findEvent(ev, sb, rasm.EvResize)
+
 		require.NotNil(t, e)
 		require.Equal(t, 300.0, e.a) // the new unscaled width
 		require.Equal(t, 0.0, e.b)   // shown
@@ -454,6 +461,7 @@ func TestScreen_SetTransparent(t *testing.T) {
 	r.layout()
 	require.NotNil(t, findEvent(r.take(), r.scr, rasm.EvConfigure))
 	require.NotNil(t, SplitArea(a, AxisV, 0.4))
+
 	r.layout()
 	require.NotNil(t, findEvent(r.take(), r.scr, rasm.EvConfigure))
 }
@@ -642,6 +650,7 @@ func savedScreenLayout(t *testing.T) string {
 	sb := sidebar.New(sidebar.Opt{}).BaseWidget()
 	require.True(t, r.scr.area(1).Add(sb))
 	r.layout()
+
 	require.True(t, RegionSetSize(sb, 210))
 	require.True(t, RegionSetHidden(hdr, true))
 	r.layout()
@@ -649,6 +658,7 @@ func savedScreenLayout(t *testing.T) string {
 	return r.scr.Layout()
 }
 
+// shared: frame setup and drawing assertions use the same renderer in serial tests.
 var testRD = rasm.NewRenderer()
 
 func testFrame(r *gpu.Raster) {

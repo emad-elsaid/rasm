@@ -88,6 +88,7 @@ func TestWindow_KeysymFor(t *testing.T) {
 		require.Equal(t, xproto.Keysym(0xe1), groups.keysymFor(8, xproto.KeyButMaskMod5))
 		require.Equal(t, xproto.Keysym(0xc1),
 			groups.keysymFor(8, xproto.KeyButMaskShift|xproto.KeyButMaskMod5))
+
 		require.Equal(t, xproto.Keysym('b'), groups.keysymFor(8, group1))
 		require.Equal(t, xproto.Keysym('B'),
 			groups.keysymFor(8, group1|xproto.KeyButMaskShift))
@@ -502,6 +503,7 @@ func TestWindow_SetVSync(t *testing.T) {
 	require.True(t, w.SetVSync(false))
 	require.False(t, w.VSync())
 	require.Zero(t, w.frameDue)
+
 	w.RequestFrame(true)
 	w.renderPending = false
 	w.finishFrame(start, true, true, true)
@@ -511,6 +513,7 @@ func TestWindow_SetVSync(t *testing.T) {
 	require.True(t, w.renderPending)
 	require.True(t, w.SetVSync(true))
 	w.finishFrame(start, true, true, true)
+
 	require.True(t, w.frameDue.After(start))
 }
 

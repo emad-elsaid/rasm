@@ -129,6 +129,7 @@ func TestBase_Add(t *testing.T) {
 		require.Equal(t, "counter", first.Type())
 		require.Nil(t, first.Parent)
 		require.Same(t, first, first.Widget)
+
 		require.Equal(t, float32(1), first.Weight)
 		require.True(t, first.Visible() && first.Enabled())
 		require.Equal(t, 1, first.Press(nil))
@@ -145,6 +146,7 @@ func TestBase_Add(t *testing.T) {
 		require.Equal(t, float32(2), first.Weight)
 		ctx.Configure(200, 100)
 		ctx.Layout()
+
 		require.Equal(t, 1, ctx.Press(first.X+1, first.Y+1, 0))
 		ctx.Release(first.X+1, first.Y+1, 0)
 		require.Equal(t, 2, first.clicks)
@@ -173,6 +175,7 @@ func TestContext_SetHeader(t *testing.T) {
 		ctx.Press(x, y, 0)
 		ctx.SetHeader(old)
 		require.Same(t, &old.Base, ctx.Grab)
+
 		ctx.SetHeader(newCounterButton())
 		_, drawErr = ctx.Render(r, 300, 200, false)
 		require.NoError(t, drawErr)

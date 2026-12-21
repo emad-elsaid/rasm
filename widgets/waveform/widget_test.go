@@ -21,6 +21,7 @@ func TestNew(t *testing.T) {
 		w := waveform.New(samples, waveform.Opt{Color: [4]uint8{255, 255, 255, 255}})
 		clear(samples)
 		rd := rasm.NewRenderer()
+
 		r := gpu.NewRaster(100, 41)
 		rd.BeginFrame(r, 100, 41)
 		rd.ClipReset(100, 41)
@@ -59,6 +60,7 @@ func TestNew(t *testing.T) {
 		ctx.Press(100, 60, 0)
 		require.Len(t, seeks, 1)
 		require.InDelta(t, 0.375, seeks[0], 0.002)
+
 		ctx.Motion(250, 60, 0)
 		ctx.Release(680, 60, 0)
 		require.Equal(t, 1.0, w.Cursor())

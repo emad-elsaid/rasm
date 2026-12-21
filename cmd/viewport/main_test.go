@@ -48,6 +48,7 @@ func TestNewDemo(t *testing.T) {
 			a.Ctx.Motion(490, 330, 0)
 			a.Ctx.Release(490, 330, 0)
 			turned := render(800, 600)
+
 			require.False(t, v.spinning)
 			require.NotEqual(t, first[300*800+400], turned[300*800+400])
 			require.Equal(t, turned, render(800, 600))
@@ -115,6 +116,7 @@ func TestNewDemo(t *testing.T) {
 			draw(48)
 			require.Equal(t, 1, failures)
 			h := view.H
+
 			require.Equal(t, [][2]int{{64, h}, {64, h}, {64, h}, {48, h}}, sizes)
 			view.Destroy()
 			view.Destroy()

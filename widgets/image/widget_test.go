@@ -19,6 +19,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// shared: frame setup and drawing assertions use the same renderer in serial tests.
 var testRD = rasm.NewRenderer()
 
 func TestImage_Measure(t *testing.T) {
@@ -38,6 +39,7 @@ func TestImage_Draw(t *testing.T) {
 	require.NotNil(t, n)
 	n.SetImageSource(path, rasm.FitFill)
 	n.X, n.Y, n.W, n.H = 0, 0, 2, 2
+
 	r := gpu.NewRaster(2, 2)
 	testRD.BeginFrame(r, 2, 2)
 	testRD.ClipReset(2, 2)
@@ -78,6 +80,7 @@ func TestImage_SetHeldFrame(t *testing.T) {
 	require.Equal(t, 2, img.ImageFrame)
 	require.Equal(t, new(1), img.HeldFrame())
 	w, h, ok := img.ImageSize()
+
 	require.True(t, ok)
 	require.Equal(t, 2, w)
 	require.Equal(t, 2, h)
@@ -122,6 +125,7 @@ func TestImage_SetSource(t *testing.T) {
 		ctx := coretest.Bind(root)
 		root.Add(red)
 		root.Add(blue)
+
 		raster := gpu.NewRaster(160, 80)
 		_, drawErr := ctx.Render(raster, 160, 80, true)
 		require.NoError(t, drawErr)

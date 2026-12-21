@@ -110,23 +110,25 @@ func (b *Backend) createRenderPass(final uint32, load bool) (uint64, error) {
 	return pass, nil
 }
 
-// createPipeline builds the vertex-colour pipeline with dynamic viewport and
-// scissor and premultiplied alpha blending.
-func (b *Backend) createPipeline() error {
-	a := b.api
+func vertexInputState() pipelineVertexInputStateCreateInfo {
 	binding := vertexInputBindingDescription{Binding: 0, Stride: frame.VertexBytes, InputRate: 0}
 	attrs := [3]vertexInputAttributeDescription{
 		{Location: 0, Binding: 0, Format: 103, Offset: frame.PosOffset},
 		{Location: 1, Binding: 0, Format: 109, Offset: frame.ColOffset},
 		{Location: 2, Binding: 0, Format: 103, Offset: frame.UVOffset},
 	}
-	vin := pipelineVertexInputStateCreateInfo{
+
+	return pipelineVertexInputStateCreateInfo{
 		SType:                           stPipelineVertexInputState,
 		VertexBindingDescriptionCount:   1,
 		PVertexBindingDescriptions:      &binding,
 		VertexAttributeDescriptionCount: 3,
 		PVertexAttributeDescriptions:    &attrs[0],
 	}
+}
+
+func pipelineState() graphicsPipelineCreateInfo {
+	vin := vertexInputState()
 	ia := pipelineInputAssemblyStateCreateInfo{
 		SType: stPipelineInputAssemblyState, Topology: vkPrimitiveTriangleList,
 	}
@@ -164,6 +166,20 @@ func (b *Backend) createPipeline() error {
 		SType: stPipelineDynamicState, DynamicStateCount: 2, PDynamicStates: &dyn[0],
 	}
 
+	return graphicsPipelineCreateInfo{
+		SType:               stGraphicsPipelineCreateInfo,
+		PVertexInputState:   &vin,
+		PInputAssemblyState: &ia,
+		PViewportState:      &vp,
+		PRasterizationState: &rs,
+		PMultisampleState:   &ms,
+		PColorBlendState:    &cb,
+		PDynamicState:       &ds,
+	}
+}
+
+func (b *Backend) createPipelineLayout() error {
+	a := b.api
 	binding0 := descriptorSetLayoutBinding{
 		Binding: 0, DescriptorType: vkDescriptorTypeCombinedImageSampler,
 		DescriptorCount: 1, StageFlags: vkShaderStageFragment,
@@ -187,6 +203,16 @@ func (b *Backend) createPipeline() error {
 	}
 	b.onClose(func() { a.destroyPipelineLayout(b.dev, b.layout, nil) })
 
+	return nil
+}
+
+func (b *Backend) createPipeline() error {
+	a := b.api
+	gi := pipelineState()
+	if err := b.createPipelineLayout(); err != nil {
+		return err
+	}
+
 	vert, err := b.shaderModule(vertSPV)
 	if err != nil {
 		return err
@@ -202,20 +228,10 @@ func (b *Backend) createPipeline() error {
 		{SType: stPipelineShaderStageCreateInfo, Stage: vkShaderStageVertex, Module: vert, PName: main},
 		{SType: stPipelineShaderStageCreateInfo, Stage: vkShaderStageFragment, Module: frag, PName: main},
 	}
-	gi := graphicsPipelineCreateInfo{
-		SType:               stGraphicsPipelineCreateInfo,
-		StageCount:          2,
-		PStages:             &stages[0],
-		PVertexInputState:   &vin,
-		PInputAssemblyState: &ia,
-		PViewportState:      &vp,
-		PRasterizationState: &rs,
-		PMultisampleState:   &ms,
-		PColorBlendState:    &cb,
-		PDynamicState:       &ds,
-		Layout:              b.layout,
-		RenderPass:          b.renderPass,
-	}
+	gi.StageCount = 2
+	gi.PStages = &stages[0]
+	gi.Layout = b.layout
+	gi.RenderPass = b.renderPass
 	if res := a.createGraphicsPipeline(b.dev, 0, 1, &gi, nil, &b.pipeline); res != 0 {
 		return fmt.Errorf("vulkan: graphics pipeline: %d", res)
 	}

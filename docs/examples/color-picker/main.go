@@ -6,6 +6,7 @@ package main
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
 )
 
@@ -20,8 +21,11 @@ func main() {
 		"Color", rasm.Color3(0.9, 0.3, 0.1),
 		swatch.Opt{},
 	)
+	node.ColorPickerOpener = func(*rasm.Base) *rasm.Base {
+		return colorpicker.New(node).BaseWidget()
+	}
 	// #endregion color-picker
-	example.Show("color-picker", 440, 100, node)
+	example.Show("color-picker", 440, 440, node)
 }
 
 func alternate() {
@@ -31,5 +35,5 @@ func alternate() {
 		swatch.Opt{Picker: "square", NoAlpha: true},
 	)
 	// #endregion color-picker-alternate
-	example.Show("color-picker", 440, 100, node)
+	example.Show("color-picker", 440, 440, node)
 }

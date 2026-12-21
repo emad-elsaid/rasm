@@ -22,7 +22,7 @@ import (
 )
 
 func main() {
-	app := app.NewAppWith("Hello", [2]int{380, 170}, app.AppOpts{
+	app := app.NewAppWith("Hello", [2]int{380, 170}, app.Opts{
 		Padding: new(18),
 		Spacing: new(12),
 	},
@@ -55,7 +55,7 @@ Clicking the button prints `clicked`.
 Use `RenderRaster` to draw a frame without a display:
 
 ```go
-app := app.NewAppWith("Hello", [2]int{420, 320}, app.AppOpts{},
+app := app.NewAppWith("Hello", [2]int{420, 320}, app.Opts{},
 	label.New("Hello, Rasm", label.Opt{}),
 )
 defer app.Close()

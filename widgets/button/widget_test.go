@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// shared: frame setup and drawing assertions use the same renderer in serial tests.
 var testRD = rasm.NewRenderer()
 
 // drawRig points the shared test renderer at a fresh raster.
@@ -58,6 +59,7 @@ func TestButton_SetActiveDefault(t *testing.T) {
 	icon := New("", Opt{Flat: true, Icon: icons.File})
 	require.NotZero(t, rasm.StateOf(icon)&rasm.STNoEmboss)
 	require.NotZero(t, icon.Icon)
+
 	w, h := rasm.Natural(icon, testRD)
 	require.Equal(t, testRD.Unit(), w)
 	require.Equal(t, w, h)

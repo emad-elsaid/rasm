@@ -30,6 +30,7 @@ func TestAreaByEditor(t *testing.T) {
 				s := New(Opt{Axis: AxisV, Factor: c.factor}, first, second)
 				ctx := coretest.Bind(s)
 				viewport := AreaByEditor(s, "Viewport")
+
 				props := AreaByEditor(s, "Properties")
 				require.NotNil(t, viewport)
 				require.NotNil(t, props)
@@ -66,15 +67,16 @@ func TestAreaScreen(t *testing.T) {
 		second := area.New("Properties", areaBody("props"), area.Opt{})
 		s := New(Opt{Axis: AxisV, Factor: 0.6}, first, second)
 		require.Equal(t, "screen", s.Type())
-		require.Len(t, ScreenAreas(s), 2)
-		areas := ScreenAreas(s)
+		require.Len(t, Areas(s), 2)
+		areas := Areas(s)
+
 		require.Equal(t, "Viewport", areas[0].Editor())
 		require.Equal(t, "Properties", areas[1].Editor())
 		require.Same(t, areas[0], AreaByEditor(s, "Viewport"))
 		require.Equal(t, []*area.Area{areas[1]}, AreasByEditor(s, "Properties"))
 		require.Nil(t, AreaByEditor(s, "Missing"))
 		require.True(t, strings.Contains(s.Layout(), "\"areas\""))
-		require.Same(t, s, AreaScreen(areas[0]))
+		require.Same(t, s, areaScreen(areas[0]))
 
 		// headless layout and render
 		root := column.New(column.Opt{}, s)
@@ -83,7 +85,7 @@ func TestAreaScreen(t *testing.T) {
 		_, drawErr := ctx.Render(raster, 900, 600, true)
 		require.NoError(t, drawErr)
 
-		for _, a := range ScreenAreas(s) {
+		for _, a := range Areas(s) {
 			require.NotZero(t, a.W)
 			require.NotZero(t, a.H)
 		}
@@ -93,20 +95,20 @@ func TestAreaScreen(t *testing.T) {
 		// split, join
 		third := SplitArea(areas[1], AxisH, 0.5)
 		require.NotNil(t, third)
-		require.Len(t, ScreenAreas(s), 3)
+		require.Len(t, Areas(s), 3)
 		require.True(t, JoinArea(areas[1], third))
-		require.Len(t, ScreenAreas(s), 2)
+		require.Len(t, Areas(s), 2)
 
 		// dock
-		before := len(ScreenAreas(s))
-		require.True(t, DockArea(ScreenAreas(s)[0], ScreenAreas(s)[1], DockTop, 0.5))
-		require.Equal(t, before, len(ScreenAreas(s)))
+		before := len(Areas(s))
+		require.True(t, DockArea(Areas(s)[0], Areas(s)[1], DockTop, 0.5))
+		require.Equal(t, before, len(Areas(s)))
 
 		// swap and close
-		require.True(t, SwapArea(ScreenAreas(s)[0], ScreenAreas(s)[1]))
-		closed := ScreenAreas(s)[1]
+		require.True(t, SwapArea(Areas(s)[0], Areas(s)[1]))
+		closed := Areas(s)[1]
 		require.True(t, CloseArea(closed))
-		require.Len(t, ScreenAreas(s), 1)
+		require.Len(t, Areas(s), 1)
 
 		require.True(t, s.SetLayout(s.Layout()))
 	})
@@ -121,6 +123,7 @@ func TestAreaScreen(t *testing.T) {
 		_, drawErr := ctx.Render(gpu.NewRaster(800, 400), 800, 400, true)
 		require.NoError(t, drawErr)
 		a, b := AreaByEditor(s, "Viewport"), AreaByEditor(s, "Properties")
+
 		require.NotNil(t, a)
 		require.NotNil(t, b)
 		require.Less(t, a.X, b.X, "AxisV: the first area is on the left")
@@ -134,6 +137,7 @@ func TestAreaScreen(t *testing.T) {
 		_, drawErr = ctx2.Render(gpu.NewRaster(800, 400), 800, 400, true)
 		require.NoError(t, drawErr)
 		a2, b2 := AreaByEditor(s2, "Viewport"), AreaByEditor(s2, "Properties")
+
 		require.NotNil(t, a2)
 		require.NotNil(t, b2)
 		require.Less(t, a2.Y, b2.Y, "AxisH: the first area is on top")
@@ -147,6 +151,7 @@ func TestAreaScreen(t *testing.T) {
 		_, drawErr = ctx3.Render(gpu.NewRaster(800, 400), 800, 400, true)
 		require.NoError(t, drawErr)
 		a3, b3 := AreaByEditor(s3, "Viewport"), AreaByEditor(s3, "Properties")
+
 		require.Less(t, a3.X, b3.X)
 		require.Less(t, a3.W, b3.W, "factor 0.25: the first area is the smaller one")
 	})
@@ -162,6 +167,7 @@ func TestAreaFull(t *testing.T) {
 	FocusArea(a)
 	require.Equal(t, "focus", AreaFull(a))
 	RestoreArea(a)
+
 	require.Equal(t, "", AreaFull(a))
 	a.SetEditor("Properties")
 	require.Equal(t, "Properties", a.Editor())
@@ -169,11 +175,11 @@ func TestAreaFull(t *testing.T) {
 	MaximizeArea(nil)
 	FocusArea(nil)
 	RestoreArea(nil)
-	require.Nil(t, AreaScreen(nil))
+	require.Nil(t, areaScreen(nil))
 	require.Nil(t, AreaRegionOf(nil, RegionHeader))
 }
 
-func TestScreenAreas(t *testing.T) {
+func TestAreas(t *testing.T) {
 	first := area.New("Viewport", areaBody("view"), area.Opt{})
 	second := area.New("Properties", areaBody("props"), area.Opt{})
 	var got *area.Area
@@ -188,9 +194,10 @@ func TestScreenAreas(t *testing.T) {
 	_, drawErr := ctx.Render(gpu.NewRaster(800, 400), 800, 400, true)
 	require.NoError(t, drawErr)
 	a := AreaByEditor(s, "Viewport")
+
 	index := 0
 
-	for i, k := range ScreenAreas(s) {
+	for i, k := range Areas(s) {
 		if k == a {
 			index = i
 		}
@@ -201,13 +208,13 @@ func TestScreenAreas(t *testing.T) {
 
 func TestCreateArea(t *testing.T) {
 	empty := New(Opt{}, nil)
-	require.Len(t, ScreenAreas(empty), 0)
+	require.Len(t, Areas(empty), 0)
 	a := CreateArea(empty, "Outliner", AxisV, 0.5)
 	require.NotNil(t, a)
 	require.Equal(t, "Outliner", a.Editor())
 	b := CreateArea(empty, "Properties", AxisV, 0.5)
 	require.NotNil(t, b)
-	require.Len(t, ScreenAreas(empty), 2)
+	require.Len(t, Areas(empty), 2)
 	require.Equal(t, "Properties", b.Editor())
 }
 

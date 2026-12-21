@@ -13,7 +13,7 @@ import (
 
 func TestTextPage(t *testing.T) {
 	page := textPage()
-	app := app.NewAppWith("Text", [2]int{1180, 760}, app.AppOpts{}, page)
+	app := app.NewAppWith("Text", [2]int{1180, 760}, app.Opts{}, page)
 	defer app.Close()
 	frame := app.RenderRaster(1180, 760, true)
 	var rows int

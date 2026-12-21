@@ -32,6 +32,7 @@ func TestContext_Magnify(t *testing.T) {
 		Meta:   Metadata{Name: "gesture-node", Flags: ClsInteractive},
 		amount: &got,
 	}
+
 	n := InitBase(cls)
 	n.X, n.Y, n.W, n.H = 10, 10, 100, 100
 	root.Add(n)

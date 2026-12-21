@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// shared: frame setup and drawing assertions use the same renderer in serial tests.
 var testRD = rasm.NewRenderer()
 
 func labelNode(text string) *rasm.Base {
@@ -75,6 +76,7 @@ func TestTabs_Arrange(t *testing.T) {
 		s.Ctx.Playback.Tick(400 * time.Millisecond)
 		require.InDelta(t, 1.1, child.Weight, 1e-5)
 		s.Ctx.Playback.Tick(500 * time.Millisecond)
+
 		require.InDelta(t, 1.2, child.Weight, 1e-5)
 	})
 
@@ -85,6 +87,7 @@ func TestTabs_Arrange(t *testing.T) {
 		p1, p2 := labelNode("page one"), labelNode("page two")
 		tabs.Add(p1)
 		tabs.Add(p2)
+
 		tabs.X, tabs.Y, tabs.W, tabs.H = 0, 0, 200, 100
 		tabs.Current = 0
 		rasm.Natural(tabs, testRD)
@@ -127,6 +130,7 @@ func TestTabs_Arrange(t *testing.T) {
 		require.Zero(t, n.ScrollX)
 		n.SelectTab(4)
 		requireTabVisible(t, n, 4)
+
 		require.Greater(t, n.ScrollX, 0)
 		n.SetCurrent(1)
 		n.Arrange(testRD)
@@ -206,6 +210,7 @@ func TestTabH(t *testing.T) {
 	tabs.Items = []string{"One", "Two"}
 	tabs.X, tabs.Y, tabs.W, tabs.H = 10, 10, 200, 100
 	page1, page2 := column.New(column.Opt{}).BaseWidget(), column.New(column.Opt{}).BaseWidget()
+
 	l1, l2 := labelNode("Page1"), labelNode("Page2")
 	page1.Add(l1)
 	page2.Add(l2)
@@ -245,6 +250,7 @@ func TestTabH(t *testing.T) {
 	require.Equal(t, 1, tabs.Current)
 }
 
+// shared: tab scenarios use a fixed sequence of labels to compare overflow.
 var tabLabels = []string{"Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel"}
 
 func overflowTabs(w int) *Tabs {
@@ -286,6 +292,7 @@ func TestTabsTabAt(t *testing.T) {
 	x1, w1 := tabGeom(testRD, n, 1)
 	require.Equal(t, x0-40, x1)
 	require.Equal(t, 1, tabsTabAt(testRD, n, x1+w1/2, n.Y+5))
+
 	n.ScrollX = 100000
 	n.Arrange(testRD)
 	require.Equal(t, total-n.W, n.ScrollX)
@@ -303,6 +310,7 @@ func TestTabs_Wheel(t *testing.T) {
 		require.Less(t, n.ScrollX, up)
 		n.ScrollX = 0
 		n.Wheel(&rasm.InputEvent{Y: in, WheelY: -30})
+
 		require.Equal(t, 30, n.ScrollX)
 		require.Zero(t, n.Wheel(&rasm.InputEvent{Y: n.Y + tabH(n) + 5, Delta: -1}))
 
@@ -357,6 +365,7 @@ func TestTabs_Press(t *testing.T) {
 		s.Advance(60 * time.Millisecond)
 		s.Frame()
 		x, _ = tabGeom(testRD, n, 0)
+
 		require.Greater(t, -x, 0)
 		require.Less(t, -x, goal)
 		s.Click(5, 10, 0)
@@ -366,6 +375,7 @@ func TestTabs_Press(t *testing.T) {
 		s.Advance(60 * time.Millisecond)
 		s.Frame()
 		back, _ := tabGeom(testRD, n, 0)
+
 		require.Greater(t, back, x)
 		n.Wheel(&rasm.InputEvent{Y: 10, WheelY: -9})
 		s.Frame()
@@ -386,6 +396,7 @@ func TestTabs_Press(t *testing.T) {
 	n.Press(&rasm.InputEvent{X: n.X + n.W - cw/2, Y: n.Y + 5})
 	require.Greater(t, n.ScrollX, 0)
 	require.Equal(t, 0, n.Current)
+
 	mid := n.ScrollX
 	require.Equal(t, 1, n.PointerMove(&rasm.InputEvent{X: n.X + cw/2, Y: n.Y + 5}))
 	n.Press(&rasm.InputEvent{X: n.X + cw/2, Y: n.Y + 5})
@@ -418,6 +429,7 @@ func TestTabs_Draw(t *testing.T) {
 		require.NotEqual(t, rest, active)
 		s.Click(tx+5, 10, 0)
 		require.Equal(t, 2, n.Current)
+
 		s.Frame()
 		s.Advance(55 * time.Millisecond)
 		mid := s.Frame()
@@ -465,6 +477,7 @@ func TestTabs_Draw(t *testing.T) {
 		require.NotEqual(t, wideR, r0, "right chevron at the start")
 		n = overflowTabs(150)
 		total := tabsExtent(n)
+
 		lm, rm := draw(150, 40)
 		require.NotEqual(t, wideL, lm)
 		require.NotEqual(t, wideR, rm)

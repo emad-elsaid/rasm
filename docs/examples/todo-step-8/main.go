@@ -96,7 +96,7 @@ func buildApp() *app.App {
 		Rows: 2, OnChange: func(value string) { draftDescription = value },
 	})
 
-	return app.NewAppWith("To-do", [2]int{600, 480}, app.AppOpts{},
+	return app.NewAppWith("To-do", [2]int{600, 480}, app.Opts{},
 		label.New("My tasks", label.Opt{}),
 		row.New(
 			row.Opt{}, titleInput,

@@ -9,6 +9,7 @@ import (
 
 const fireNoiseSize = 256
 
+// shared: all software frames sample the same noise texture.
 var (
 	fireNoiseOnce sync.Once
 	fireNoise     [fireNoiseSize * fireNoiseSize]float32

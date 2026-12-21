@@ -23,7 +23,7 @@ Double-click a row or press `F2` to rename it.
 
 `list.New(items, value, list.Opt{...})` constructs the
 widget. Set `Rows`, `Icons`, or callbacks in its options. Helpers:
-`ListViewItems`, `SetListViewItems`, `ListScroll`, and `ListEditing`.
+`list.ViewItems`, `SetListViewItems`, `list.Scroll`, and `list.Editing`.
 
 ## Examples
 

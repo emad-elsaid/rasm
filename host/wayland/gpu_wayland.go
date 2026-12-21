@@ -20,7 +20,7 @@ import (
 const gpuEnv = selection.RendererEnv
 
 // ErrNoVulkanPresenter means this window cannot use the Vulkan path.
-var ErrNoVulkanPresenter = errors.New("wayland: Vulkan presenter unavailable")
+var ErrNoVulkanPresenter = errors.New("wayland: Vulkan presenter unavailable") // shared: fallback sentinel.
 
 // RendererCandidates lists the Wayland renderers: Vulkan, then software.
 func RendererCandidates() []selection.RendererOption {

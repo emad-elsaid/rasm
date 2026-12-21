@@ -45,6 +45,7 @@ func TestWindow_Transport(t *testing.T) {
 		client.CloseIdleConnections()
 		require.Equal(t, 1, base.closed)
 	})
+
 	send := func() {
 		resp, err := client.Get("https://user:secret@example.org/items?id=private")
 		require.NoError(t, err)
@@ -61,6 +62,7 @@ func TestWindow_Transport(t *testing.T) {
 	record := tools.view.network.records[0]
 	require.Equal(t, "https://example.org/items", record.url)
 	require.Equal(t, 201, record.status)
+
 	t.Run("incoming requests preserve selected record", func(t *testing.T) {
 		tools.view.tabs.Select(7)
 		send()
@@ -71,6 +73,7 @@ func TestWindow_Transport(t *testing.T) {
 		rows := tools.view.network.rows
 		p.Press(rows.X+10, rows.RowY(1)+5, 0)
 		p.Release(rows.X+10, rows.RowY(1)+5, 0)
+
 		require.Equal(t, 1, int(rows.Value))
 		send()
 		child.next()
@@ -79,6 +82,7 @@ func TestWindow_Transport(t *testing.T) {
 		require.Equal(t, 2, chart.Selected())
 		_, drawErr = p.Render(gpu.NewRaster(1040, 720), 1040, 720, true)
 		require.NoError(t, drawErr)
+
 		x, y := chart.X+chart.W-2, chart.Y+chart.H/4
 		p.Press(x, y, 0)
 		p.Release(x, y, 0)
@@ -110,6 +114,7 @@ func TestWindow_Transport(t *testing.T) {
 		btn := tools.view.tabs.Kids[7].Kids[0].Kids[2]
 		p.Press(btn.X+5, btn.Y+5, 0)
 		p.Release(btn.X+5, btn.Y+5, 0)
+
 		require.Empty(t, tools.view.network.records)
 		require.NotContains(t, tools.view.network.info.Text, "Selection:")
 		start, end := tools.view.network.chart.Range()

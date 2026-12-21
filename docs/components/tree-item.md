@@ -1,15 +1,15 @@
 # `tree.Item`
 
 `github.com/emad-elsaid/rasm/widgets/tree` represents each tree row as a
-`TreeItem`. Each row can carry a payload and named toggle state.
+`tree.Node`. Each row can carry a payload and named toggle state.
 
 ## Attributes
 
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `label` | `string` | Text displayed for the row. |
-| `opts` | `tree.TreeItemOpts` | Icon, data, toggles, expansion. |
-| `children` | `...*tree.TreeItem` | Nested rows. |
+| `opts` | `tree.NodeOpts` | Icon, data, toggles, expansion. |
+| `children` | `...*tree.Node` | Nested rows. |
 
 Use `tree.Item(label, opts, children...)`. Nil `Expanded` means
 default open. `Add` appends children and returns its sole child when one

@@ -30,6 +30,7 @@ func listRig(t *testing.T, n *List, items []string, w, h int) (*rasm.Context, *L
 	return ctx, n
 }
 
+// shared: frame setup and drawing assertions use the same renderer in serial tests.
 var testRD = rasm.NewRenderer()
 
 func pixel(r *gpu.Raster, x, y int) uint32 {
@@ -86,6 +87,7 @@ func TestNew(t *testing.T) {
 		require.InDelta(t, 2, l.Value, 0)
 		require.Equal(t, 1, ctx.Key("", "Up", 0))
 		require.InDelta(t, 1, l.Value, 0)
+
 		require.Equal(t, 1, ctx.Key("", "End", 0))
 		require.InDelta(t, 9, l.Value, 0)
 		require.Equal(t, 1, ctx.Key("", "Home", 0))
@@ -107,6 +109,7 @@ func TestNew(t *testing.T) {
 		ctx.ScrollPx(100, 60, -1, -5, 0)
 		require.Equal(t, 1, l.Scroll)
 		l.Scroll = 0
+
 		require.Equal(t, 1, ctx.Wheel(100, 60, 1, rasm.Ctrl))
 		require.InDelta(t, 2, l.Value, 0)
 	})
@@ -152,6 +155,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, float32(list.RowY(1)), row1.Y)
 		require.Equal(t, float32(list.RowY(2)), row2.Y)
 		require.GreaterOrEqual(t, row1.Y, float32(list.Y))
+
 		require.LessOrEqual(t, row2.Y+row2.H, float32(list.Y+list.H))
 		require.Equal(t, float32(list.W-list.BarWidth()), row1.W)
 		require.Equal(t, -1, a11yIndexOfName(nodes, "R0"))
@@ -159,7 +163,7 @@ func TestNew(t *testing.T) {
 	})
 }
 
-func TestListScroll(t *testing.T) {
+func TestScroll(t *testing.T) {
 	t.Run("ListScrollViewFractions", func(t *testing.T) {
 		_, l := listRig(
 			t,
@@ -198,13 +202,14 @@ func TestListScroll(t *testing.T) {
 			OnRename: func(i int, text string) { renamed, name = i, text },
 		})
 		root.Add(lv)
+
 		require.Equal(t, "list", lv.Type())
 		require.Equal(t, []string{"One", "Two"}, lv.Items)
 		require.Equal(t, 3, lv.Rows)
 		require.Equal(t, []*icons.Icon{icons.File, icons.FileFolder}, lv.ItemIcons)
 		require.Equal(t, 1, int(lv.Value))
-		require.Zero(t, ListScroll(lv))
-		require.False(t, ListEditing(lv))
+		require.Zero(t, Scroll(lv))
+		require.False(t, Editing(lv))
 
 		lv.SetValue(0)
 		require.Equal(t, 0, changed)
@@ -258,6 +263,7 @@ func TestModel_Text(t *testing.T) {
 	require.Equal(t, "Alpha", l.Edit.Text)
 	ctx.Key("Renamed", "", 0)
 	ctx.Key("", "Return", 0)
+
 	require.Nil(t, l.Edit)
 	require.Equal(t, "Renamed", l.Items[0])
 	require.Equal(t, []float64{0}, renamed)
@@ -277,6 +283,7 @@ func TestList_SetMark(t *testing.T) {
 	require.True(t, l.Marked(last))
 	require.True(t, l.Marked(1<<20))
 	require.Len(t, l.Marks, 1)
+
 	l.SetMark(2, true)
 	l.SetItems([]string{"one", "two", "three"})
 	l.SetMark(1, true)
@@ -286,11 +293,12 @@ func TestList_SetMark(t *testing.T) {
 	l.SetMark(last, false)
 	require.False(t, l.Marked(last))
 	l.ClearMarks()
+
 	require.False(t, l.Marked(0))
 	require.False(t, l.Marked(1<<20))
 }
 
-func TestListViewItems(t *testing.T) {
+func TestViewItems(t *testing.T) {
 	t.Run("ListViewHeaderClickAndRowIcons", func(t *testing.T) {
 		ctx, l := listRig(t, New(nil, 0, Opt{}), []string{"Alpha", "Beta"}, 220, 140)
 		l.ItemIcons = []*icons.Icon{icons.ObjectData, nil}
@@ -305,6 +313,7 @@ func TestListViewItems(t *testing.T) {
 		xs := rowview.Columns(2, l.X+rowview.Pad(), l.W-2*rowview.Pad()-l.BarWidth())
 		y := l.Y + rowview.Pad() + rasm.Unit()/2
 		ctx.Press(xs[1]+10, y, 0)
+
 		require.Equal(t, []float64{1}, clicks)
 
 		// header row clicks are not row selections
@@ -362,6 +371,7 @@ func TestModel_DrawRow(t *testing.T) {
 		drawRig(240, 140)
 		l := New(nil, 0, Opt{})
 		l.Items = []string{"Alpha", "Beta", "Gamma"}
+
 		ctx := rasm.NewContext(l)
 		ctx.WinW, ctx.WinH = 240, 140
 		ctx.Layout()
@@ -392,6 +402,7 @@ func TestModel_DrawRow(t *testing.T) {
 		drawRig(240, 120)
 		l := New(nil, 0, Opt{})
 		l.Items = []string{"MMMM"}
+
 		ctx := rasm.NewContext(l)
 		ctx.WinW, ctx.WinH = 240, 120
 		ctx.Layout()

@@ -70,6 +70,7 @@ type easeName struct {
 // poolGen indexes the generation in the curve parameters.
 const poolGen = 3
 
+// shared: Ease values carry table indices that must resolve across players.
 var easePool struct {
 	tables []easeTable
 	names  []easeName
@@ -84,8 +85,10 @@ type easeLut struct {
 	y []float32
 }
 
+// shared: identical curves reuse their sampled values across animations.
 var easeLuts []easeLut
 
+// shared: pool resets must invalidate names and lookup tables together.
 var easeMu sync.RWMutex
 
 func easeExit() {
@@ -318,7 +321,7 @@ func slowEase(p [4]float32, t float32) float32 {
 	return r
 }
 
-// motionBackOut uses cubic-bezier(0.33, 1.53, 0.69, 0.99).
+// shared: parsing and evaluation reverse the same back-out curve.
 var motionBackOut = [4]float32{0.33, 1.53, 0.69, 0.99}
 
 func motionBackIn(t float32) float32 {

@@ -364,6 +364,7 @@ func TestSourceFace(t *testing.T) {
 		require.Same(t, run, runGet(run.font, "A"))
 		require.NotEmpty(t, fontPathData(other))
 		require.Empty(t, gParsedFonts.items)
+
 		require.Empty(t, gFaces.items)
 		require.Empty(t, gSlots.items)
 		require.Empty(t, gRuns.items)

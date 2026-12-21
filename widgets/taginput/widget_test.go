@@ -36,6 +36,7 @@ func TestNew(t *testing.T) {
 		s.Frame()
 		require.Equal(t, [][]string{{"go", "ui"}, {"go"}}, changes)
 		changes[1][0] = "modified"
+
 		require.Equal(t, []string{"go"}, w.Tags())
 	})
 
@@ -51,6 +52,7 @@ func TestNew(t *testing.T) {
 		require.GreaterOrEqual(t, next.Y, w.field.Y+w.field.H)
 		s.Click(w.field.X+5, w.field.Y+5, 0)
 		s.Key("Ready", "", 0)
+
 		add := w.field.Parent.Kids[1]
 		s.Click(add.X+5, add.Y+5, 0)
 		s.Frame()

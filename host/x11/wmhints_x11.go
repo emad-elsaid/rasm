@@ -318,7 +318,7 @@ func (w *Window) beginMove(xid xproto.Window) bool {
 	return true
 }
 
-// ensureHostDisplay answers screen queries before any window exists.
+// shared: screen queries before the first window need only one display probe.
 var hostDisplayOnce sync.Once
 
 func ensureHostDisplay() {

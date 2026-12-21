@@ -16,14 +16,14 @@ import (
 
 func main() {
 	// #region tour-data
-	root := tree.Item("Scene", tree.TreeItemOpts{Icon: icons.SceneData},
-		tree.Item("Cube", tree.TreeItemOpts{
+	root := tree.Item("Scene", tree.NodeOpts{Icon: icons.SceneData},
+		tree.Item("Cube", tree.NodeOpts{
 			Icon:    icons.MeshCube,
 			Toggles: map[string]bool{"hide": true},
 		}),
-		tree.Item("Camera", tree.TreeItemOpts{Icon: icons.CameraData}),
+		tree.Item("Camera", tree.NodeOpts{Icon: icons.CameraData}),
 	)
-	tree := tree.New([]*tree.TreeItem{root}, tree.Opt{
+	tree := tree.New([]*tree.Node{root}, tree.Opt{
 		Rows:    5,
 		Columns: []string{"hide", "render"},
 	})

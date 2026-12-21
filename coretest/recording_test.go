@@ -85,6 +85,7 @@ func TestRecording_Replay(t *testing.T) {
 		s.Motion(x, y, 0)
 		s.Click(x, y, 0)
 		require.Same(t, field.BaseWidget(), s.Focus())
+
 		s.SetClipboard("hé")
 		s.Key("", "v", rasm.Ctrl)
 		s.Key("!", "exclam", rasm.Shift)
@@ -94,6 +95,7 @@ func TestRecording_Replay(t *testing.T) {
 		require.NotEqual(t, before, s.Frame().Pixels())
 		s.Resize(240, 90)
 		s.Frame()
+
 		require.Equal(t, before, first.Pixels())
 
 		data, err := json.Marshal(s.Recording())
@@ -131,12 +133,14 @@ func TestRecording_Replay(t *testing.T) {
 		s.CancelTouches()
 		s.Button(30, 30, 2, false, 0)
 		s.Button(30, 30, 2, true, 0)
+
 		s.Wheel(30, 30, -2, rasm.Shift)
 		s.Scroll(30, 30, 1.25, -0.75, 0)
 		s.ScrollPx(30, 30, 2.25, 2.75, 0)
 		s.SetScrollPhase(rasm.ScrollEnd)
 		s.ScrollPx(30, 30, 0, 0, 0)
 		s.Magnify(30, 30, 0.25, rasm.Ctrl)
+
 		s.Rotate(30, 30, -12.5, 0)
 		s.Press(30, 30, 0)
 		s.Cancel(0)

@@ -70,8 +70,8 @@ func (w *List) ClearSelection() {
 	}
 }
 
-// ListViewItems returns the list's row labels.
-func ListViewItems(n *List) []string {
+// ViewItems returns the list's row labels.
+func ViewItems(n *List) []string {
 	if n == nil {
 		return nil
 	}
@@ -86,8 +86,8 @@ func SetListViewItems(n *List, items []string) {
 	}
 }
 
-// ListScroll returns the vertical scroll offset in rows.
-func ListScroll(w *List) int {
+// Scroll returns the vertical scroll offset in rows.
+func Scroll(w *List) int {
 	if w == nil {
 		return 0
 	}
@@ -95,8 +95,8 @@ func ListScroll(w *List) int {
 	return w.Scroll
 }
 
-// ListEditing reports whether a row is being renamed.
-func ListEditing(w *List) bool {
+// Editing reports whether a row is being renamed.
+func Editing(w *List) bool {
 	return w != nil && w.Edit != nil
 }
 

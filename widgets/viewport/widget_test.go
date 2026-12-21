@@ -54,6 +54,7 @@ func TestViewport_Draw(t *testing.T) {
 		v.X, v.Y, v.W, v.H = 4, 4, 8, 8
 		v.Draw(rd)
 		rd.EndFrame()
+
 		require.Equal(t, uint32(0xff0000), r.Pixels()[8*16+8])
 		require.Zero(t, r.Pixels()[8*16+3])
 	})

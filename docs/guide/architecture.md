@@ -48,7 +48,7 @@ that supplied a cache owns `Exit` after its last window closes.
 ```go
 images := rasm.NewImageCache()
 defer images.Exit()
-opts := app.AppOpts{Images: images}
+opts := app.Opts{Images: images}
 window := app.NewAppWith("Editor", [2]int{800, 600}, opts)
 defer window.Close()
 themes := rasm.NewThemeRegistry()
@@ -272,7 +272,8 @@ names a leaf widget type.
 - **Behaviors**: the kernel checks optional interfaces such as `rasm.Measurer`,
   `rasm.Drawer` and `rasm.Presser` at the point of use.
 
-`rasm.Widget` requires `BaseWidget() *rasm.Base`, provided by embedding `rasm.Base`.
+Embed `rasm.Base` to implement `rasm.Widget`. It provides `BaseWidget() *rasm.Base`
+and the internal method that `rasm.BaseOf` uses to handle typed nil pointers.
 The tree holds pointers to that embedded state. Each base stores its owner:
 its `Widget` field points back to the concrete instance for behavior dispatch.
 `WidgetInfo()` supplies optional metadata defaults.
@@ -302,7 +303,7 @@ returns its descriptive metadata name.
 ## Host factory
 
 `host.NewWindow` opens a window using the selected platform host. Apps can
-provide their own constructor through `app.AppOpts.NewWindow`.
+provide their own constructor through `app.Opts.NewWindow`.
 
 The host uses three contracts:
 
@@ -341,7 +342,7 @@ debug variable to print the resolved host and mode. See [Hosts](/guide/hosts).
   real probes. `Selection` holds both `HostInfo` and `RendererInfo`, each with
   the chosen name, request mode, and ordered candidate list.
 
-The `host` bundle exposes the reads as `HostName`, `RendererName`, `RendererCandidates` and `Selected`, and the
+The `host` bundle exposes the reads as `host.Name`, `RendererName`, `RendererCandidates` and `Selected`, and the
 writes as `SetHost` and `SetRenderer`. Platform hosts import `selection` for
 their `RendererCandidates` and plans. The `rasm` package doesn't import `selection`.
 
@@ -388,7 +389,7 @@ to force one renderer. Only `auto` tries multiple [renderers](/guide/renderers):
 3. Define `X` and `New` in `widget.go`. In `New`, call `rasm.InitBase(w, components...)` once and return `*X`.
 4. Put `Opt` in `opt.go` when the widget has options.
 5. Keep `rasm` free of the import.
-6. Add headless tests in `widget_test.go`. Run `go test . -run TestWidgetStructure`.
+6. Add headless tests in `widget_test.go`. Run `go test . -run TestBase_BaseWidget`.
 
 `widgets/badge` is a worked example: it imports `rasm` and
 defines the `badge` widget and its constructor. See

@@ -24,6 +24,7 @@ import (
 // gpuEnv is the renderer switch: RASM_GPU=auto|vulkan|vk|gl|software.
 const gpuEnv = selection.RendererEnv
 
+// shared: callers distinguish X display failures from GPU presenter failures with errors.Is.
 var (
 	// ErrNoXDisplay means libX11 could not be loaded or XOpenDisplay failed.
 	ErrNoXDisplay = errors.New("x11: cannot open the X display for EGL")
@@ -64,8 +65,7 @@ func requestedRenderer() (string, error) {
 	return mode, nil
 }
 
-// xlib is the two Xlib entry points EGL needs: EGL wants a Display*, and
-// xgb talks the protocol without one. Loaded once with purego.
+// shared: EGL windows resolve Xlib's display entry points once because xgb has no Display*.
 var xlib struct {
 	once  sync.Once
 	open  func(uintptr) uintptr

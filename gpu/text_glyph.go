@@ -43,8 +43,7 @@ func PrepareText(family string, flags int, size float32, text string) (run *Text
 	return e, e.advance
 }
 
-// glyphMu serializes glyph loading: x/image's sfnt.Font caches loaded
-// glyphs internally and is not safe for concurrent use.
+// shared: contexts loading glyphs from the same cached font must serialize access.
 var glyphMu sync.Mutex
 
 // metrics sizes the padded mask from actual glyph ink as well as face metrics.
@@ -252,7 +251,7 @@ func smearedCoverage(mask image.Image, x, y, gw, smear int) int {
 	return c
 }
 
-// textGamma lifts glyph coverage to 256*(c/256)^(1/1.43) before compositing.
+// shared: every glyph uses the same precomputed 1/1.43 coverage curve.
 var textGamma = func() [256]byte {
 	var t [256]byte
 	for i := 1; i < 256; i++ {

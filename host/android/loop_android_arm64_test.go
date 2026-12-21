@@ -13,6 +13,25 @@ import (
 )
 
 func TestWindow_RunFor(t *testing.T) {
+	t.Run("native event loop JNI table", func(t *testing.T) {
+		require.Len(t, methods, 24)
+		require.Equal(t, [2]string{"android/widget/EditText\x00", "input_method\x00"}, methods[9])
+		require.Equal(t, [2]string{"clipboard\x00", ""}, methods[19])
+
+		for i, pair := range methods {
+			require.NotEmpty(t, pair[0])
+			if i != 19 {
+				require.NotEmpty(t, pair[1])
+			}
+
+			for _, value := range pair {
+				if value != "" {
+					require.Zero(t, value[len(value)-1], "JNI slot %d needs a NUL terminator", i)
+				}
+			}
+		}
+	})
+
 	var pipe [2]int
 	require.NoError(t, unix.Pipe2(pipe[:], unix.O_NONBLOCK))
 	old := events
@@ -43,6 +62,7 @@ func TestWindow_RunFor(t *testing.T) {
 		const size = 8<<32 | 8
 		w.setExtent(size)
 		w.full = false
+
 		require.NoError(t, signal(events[1], event[:]))
 		require.NoError(t, w.RunFor(5*time.Millisecond))
 		require.Zero(t, ready.Load(), "a dropped frame must not immediately resubmit")

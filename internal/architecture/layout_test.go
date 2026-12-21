@@ -1,0 +1,306 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package architecture
+
+import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"go/types"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestMatchingSourceFiles(t *testing.T) {
+	t.Chdir("../..")
+	walkGoFiles(t, func(path string) {
+		source, ok := matchingSourceFiles(path)
+		if !ok {
+			return
+		}
+
+		info, err := os.Stat(source)
+		if err != nil || !info.Mode().IsRegular() || strings.HasSuffix(source, "_test.go") {
+			t.Errorf("%s: expected matching source file %s", path, source)
+		}
+	})
+}
+
+func TestMatchingTestFunctions(t *testing.T) {
+	files := token.NewFileSet()
+	names := map[string]map[string]bool{}
+	seen := map[string]token.Position{}
+	var tests []*ast.FuncDecl
+
+	t.Chdir("../..")
+	walkGoFiles(t, func(path string) {
+		file, err := parser.ParseFile(files, path, nil, parser.SkipObjectResolution)
+		require.NoError(t, err)
+		dir := filepath.Dir(path)
+		testFile := strings.HasSuffix(path, "_test.go")
+		if testFile {
+			checkSubtests(t, files, file)
+		}
+		if names[dir] == nil {
+			names[dir] = map[string]bool{}
+		}
+
+		for _, decl := range file.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok {
+				continue
+			}
+			if !testFile {
+				names[dir][matchingTestFunctions(fn)] = true
+			} else if checkTestPlacement(t, path, fn) {
+				tests = append(tests, fn)
+			}
+		}
+	})
+
+	for _, fn := range tests {
+		pos := files.PositionFor(fn.Name.Pos(), false)
+		name := fn.Name.Name
+		key := filepath.Join(filepath.Dir(pos.Filename), name)
+		if prev, ok := seen[key]; ok {
+			t.Errorf("%s: duplicate %s; add a t.Run case to %s", pos, name, prev)
+		}
+		seen[key] = pos
+
+		if !names[filepath.Dir(pos.Filename)][name] {
+			t.Errorf(
+				"%s: %s must match TestFunction or TestType_Method in this package; use t.Run for cases",
+				pos,
+				name,
+			)
+		}
+	}
+}
+
+func checkSubtests(t *testing.T, files *token.FileSet, file *ast.File) {
+	for _, imp := range file.Imports {
+		if strings.Trim(imp.Path.Value, "\"`") != "testing" {
+			continue
+		}
+		prefix := "testing."
+		if imp.Name != nil {
+			prefix = strings.TrimLeft(imp.Name.Name+".", ".")
+		}
+
+		for _, decl := range file.Decls {
+			checkTestRuns(t, files, decl, "*"+prefix+"T")
+		}
+	}
+}
+
+func testHandles(decl ast.Decl, testType string) map[string]bool {
+	handles := map[string]bool{}
+
+	for node := range ast.Preorder(decl) {
+		field, ok := node.(*ast.Field)
+		if !ok || types.ExprString(field.Type) != testType {
+			continue
+		}
+
+		for _, id := range field.Names {
+			handles[id.Name] = true
+		}
+	}
+
+	return handles
+}
+
+func checkTestRuns(t *testing.T, files *token.FileSet, decl ast.Decl, testType string) {
+	fn, ok := decl.(*ast.FuncDecl)
+	test := ok && isTest(fn)
+	if ok && !test && testSignature(fn.Type, testType) {
+		t.Errorf("%s: %s has a test signature; inline it in its Test function", files.Position(fn.Pos()), fn.Name)
+	}
+	handles := testHandles(decl, testType)
+	inline := map[ast.Expr]bool{}
+	isRun := func(expr ast.Expr) bool {
+		sel, ok := expr.(*ast.SelectorExpr)
+
+		return ok && sel.Sel.Name == "Run" && handles[types.ExprString(sel.X)]
+	}
+
+	for node := range ast.Preorder(decl) {
+		switch n := node.(type) {
+		case *ast.FuncLit:
+			if !inline[n] && testSignature(n.Type, testType) {
+				t.Errorf("%s: put the test body directly in t.Run", files.Position(n.Pos()))
+			}
+		case *ast.CallExpr:
+			if !test || len(n.Args) != 2 || !isRun(n.Fun) {
+				continue
+			}
+			if body, ok := n.Args[1].(*ast.FuncLit); ok {
+				inline[n.Fun], inline[body] = true, true
+			}
+		case *ast.SelectorExpr:
+			if isRun(n) && !inline[n] {
+				t.Errorf(
+					"%s: use t.Run(name, func(t *testing.T) { ... }) inside a Test function",
+					files.Position(n.Pos()),
+				)
+			}
+		}
+	}
+	if test && len(inline) == 0 {
+		checkTestLength(t, files, fn)
+	}
+}
+
+func checkTestLength(t *testing.T, files *token.FileSet, fn *ast.FuncDecl) {
+	if files.Position(fn.End()).Line-files.Position(fn.Pos()).Line-1 > 60 {
+		t.Errorf("%s: split long tests into inline subtests", files.Position(fn.Pos()))
+	}
+}
+
+func testSignature(fn *ast.FuncType, testType string) bool {
+	return fn.Results == nil && fn.Params.NumFields() == 1 && types.ExprString(fn.Params.List[0].Type) == testType
+}
+
+func checkTestPlacement(t *testing.T, path string, fn *ast.FuncDecl) bool {
+	t.Helper()
+	benchFile := strings.HasSuffix(path, "_bench_test.go")
+	if fn.Recv == nil && hasEntryPrefix(fn.Name.Name, "Benchmark") && !benchFile {
+		t.Errorf("%s: %s belongs in a _bench_test.go file", path, fn.Name)
+	}
+	test := isTest(fn)
+	if test && benchFile {
+		t.Errorf("%s: %s belongs in a regular test file", path, fn.Name)
+	}
+
+	return test
+}
+
+func hasEntryPrefix(name, prefix string) bool {
+	suffix, ok := strings.CutPrefix(name, prefix)
+	first, _ := utf8.DecodeRuneInString(suffix)
+
+	return ok && !unicode.IsLower(first)
+}
+
+func isTest(fn *ast.FuncDecl) bool {
+	if fn.Recv != nil || !hasEntryPrefix(fn.Name.Name, "Test") {
+		return false
+	}
+	if fn.Name.Name == "TestMain" && fn.Type.Params.NumFields() == 1 {
+		if ptr, ok := fn.Type.Params.List[0].Type.(*ast.StarExpr); ok {
+			typ := types.ExprString(ptr.X)
+
+			return typ != "M" && !strings.HasSuffix(typ, ".M")
+		}
+	}
+
+	return true
+}
+
+func walkGoFiles(t *testing.T, visit func(string)) {
+	t.Helper()
+	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		name := entry.Name()
+		if entry.IsDir() {
+			if path != "." && (strings.HasPrefix(name, ".") || name == "vendor" || name == "testdata") {
+				return fs.SkipDir
+			}
+
+			return nil
+		}
+		if strings.HasSuffix(name, ".go") {
+			visit(path)
+		}
+
+		return nil
+	})
+	require.NoError(t, err)
+}
+
+func TestFunctionLayout(t *testing.T) {
+	t.Chdir("../..")
+	t.Run("NoNewCustomAdapters", func(t *testing.T) {
+		require.NoDirExists(t, "widgets/custom", "implement each widget directly on rasm.Base")
+		walkGoFiles(t, func(path string) {
+			files := token.NewFileSet()
+			file, err := parser.ParseFile(files, path, nil, parser.SkipObjectResolution)
+			require.NoError(t, err)
+			checkWidgetInterfaces(t, files, file, filepath.ToSlash(path))
+
+			for _, imp := range file.Imports {
+				pkg, err := strconv.Unquote(imp.Path.Value)
+				require.NoError(t, err)
+				require.NotEqual(t, module+"/widgets/custom", pkg, "%s: embed rasm.Base", path)
+			}
+		})
+	})
+
+	walkGoFiles(t, func(path string) {
+		files := token.NewFileSet()
+		file, err := parser.ParseFile(files, path, nil, parser.ParseComments|parser.SkipObjectResolution)
+		require.NoError(t, err)
+
+		functionLayout(files, file, t.Errorf)
+	})
+}
+
+func checkWidgetInterfaces(t *testing.T, files *token.FileSet, file *ast.File, path string) {
+	for node := range ast.Preorder(file) {
+		iface, ok := node.(*ast.InterfaceType)
+		if !ok {
+			continue
+		}
+
+		for _, field := range iface.Methods.List {
+			if len(field.Names) == 0 {
+				continue
+			}
+			params := field.Type.(*ast.FuncType).Params
+			if field.Names[0].Name == "Draw" && !rendererOnly(params) {
+				t.Errorf(
+					"%s: implement Draw(*rasm.Renderer) on the widget instead of a drawing adapter",
+					files.Position(field.Pos()),
+				)
+			}
+
+			for _, param := range params.List {
+				typ := types.ExprString(param.Type)
+				if strings.HasPrefix(path, "widgets/") && strings.EqualFold(typ, "*"+file.Name.Name) {
+					t.Errorf(
+						"%s: implement %s on %s instead of a delegate",
+						files.Position(field.Pos()),
+						field.Names[0],
+						typ,
+					)
+				}
+			}
+		}
+	}
+}
+
+func rendererOnly(params *ast.FieldList) bool {
+	if params.NumFields() != 1 {
+		return false
+	}
+	ptr, ok := params.List[0].Type.(*ast.StarExpr)
+	if !ok {
+		return false
+	}
+	if sel, ok := ptr.X.(*ast.SelectorExpr); ok {
+		return sel.Sel.Name == "Renderer"
+	}
+	id, ok := ptr.X.(*ast.Ident)
+
+	return ok && id.Name == "Renderer"
+}

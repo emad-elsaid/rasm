@@ -28,7 +28,7 @@ func TestNodeEditor_ViewAll(t *testing.T) {
 		require.LessOrEqual(t, z, 1.0)
 
 		for _, kid := range editor.nodes {
-			x, y, w, h := graphnode.GraphNodeScreenRect(editor, kid)
+			x, y, w, h := graphnode.ScreenRect(editor, kid)
 			require.GreaterOrEqual(t, x, float32(editor.X))
 			require.GreaterOrEqual(t, y, float32(editor.Y))
 			require.LessOrEqual(t, x+w, float32(editor.X+editor.W)+1)
@@ -87,6 +87,7 @@ func TestNodeEditor_Zoom(t *testing.T) {
 	body.Add(field)
 	n.Add(body)
 	nodeLayout(t, ctx, editor, 30, 30, .5)
+
 	_, drawErr := ctx.Render(gpu.NewRaster(700, 500), 700, 500, true)
 	require.NoError(t, drawErr)
 	require.LessOrEqual(t, field.Y+field.H, body.Y+body.H)
@@ -106,6 +107,7 @@ func TestNodeEditor_SetZoom(t *testing.T) {
 			_, drawErr := ctx.Render(r, 700, 500, true)
 			require.NoError(t, drawErr)
 			clickWidget(t, ctx, field)
+
 			require.Same(t, field.BaseWidget(), ctx.Focus)
 			ctx.Key("x", "x", 0)
 			if hide == "zoom" {
@@ -122,6 +124,7 @@ func TestNodeEditor_SetZoom(t *testing.T) {
 			editor.SetZoom(1)
 			_, drawErr = ctx.Render(r, 700, 500, false)
 			require.NoError(t, drawErr)
+
 			clickWidget(t, ctx, field)
 		})
 	}

@@ -3,7 +3,7 @@
 package rasm
 
 import (
-	"reflect"
+	"go/types"
 	"slices"
 	"testing"
 
@@ -11,6 +11,7 @@ import (
 )
 
 // handlerEvents is the event that must reach each Handlers field.
+// shared: dispatch and callback coverage use one event factory per handler field.
 var handlerEvents = map[string]func(n *Base) Event{
 	"Click":      func(n *Base) Event { return ClickEvent{N: n} },
 	"Change":     func(n *Base) Event { return ChangeEvent{N: n} },
@@ -40,21 +41,66 @@ var handlerEvents = map[string]func(n *Base) Event{
 	"KeyRelease": func(n *Base) Event { return KeyReleaseEvent{N: n} },
 }
 
-// recorder is a func of fn's type that counts its calls in *calls.
-func recorder(fn reflect.Type, calls *int) reflect.Value {
-	return reflect.MakeFunc(fn, func([]reflect.Value) []reflect.Value {
-		*calls++
-
-		return nil
-	})
+func handlerRecorders(calls *int) map[string]Handlers {
+	return map[string]Handlers{
+		"Click":      {Click: func() { *calls++ }},
+		"Change":     {Change: func(Widget) { *calls++ }},
+		"ChangeArgs": {ChangeArgs: func(Widget, float64, float64) { *calls++ }},
+		"Toggle":     {Toggle: func(bool) { *calls++ }},
+		"Pin":        {Pin: func(bool) { *calls++ }},
+		"Move":       {Move: func(from, to int) { *calls++ }},
+		"TreeToggle": {TreeToggle: func(Widget, any, int, bool) { *calls++ }},
+		"Rename":     {Rename: func(Widget, int, string) { *calls++ }},
+		"Activate":   {Activate: func(Widget, int) { *calls++ }},
+		"Submit":     {Submit: func(Widget, float64, float64) { *calls++ }},
+		"Browse":     {Browse: func(Widget) { *calls++ }},
+		"View":       {View: func(Widget) { *calls++ }},
+		"Scroll":     {Scroll: func(Widget, int, float64) { *calls++ }},
+		"Configure":  {Configure: func(Widget, int, int) { *calls++ }},
+		"Area":       {Area: func(Widget, int, int) { *calls++ }},
+		"Resize":     {Resize: func(Widget, int, bool) { *calls++ }},
+		"Gesture":    {Gesture: func(Widget, int, float64) { *calls++ }},
+		"Key":        {Key: func(Widget, string, string, int) { *calls++ }},
+		"Wheel":      {Wheel: func(Widget, float64, int) { *calls++ }},
+		"Press":      {Press: func(Widget, int, int, int, int) { *calls++ }},
+		"Release":    {Release: func(Widget, int, int, int, int) { *calls++ }},
+		"Double":     {Double: func(Widget, int, int, int, int) { *calls++ }},
+		"Motion":     {Motion: func(Widget, int, int, int) { *calls++ }},
+		"Enter":      {Enter: func(Widget, int) { *calls++ }},
+		"Leave":      {Leave: func(Widget, int) { *calls++ }},
+		"KeyRelease": {KeyRelease: func(Widget, string, int) { *calls++ }},
+	}
 }
 
-func handlersWith(field string, calls *int) Handlers {
-	var h Handlers
-	f := reflect.ValueOf(&h).Elem().FieldByName(field)
-	f.Set(recorder(f.Type(), calls))
-
-	return h
+func callbackFields(h Handlers) map[string]any {
+	return map[string]any{
+		"Click":      h.Click,
+		"Change":     h.Change,
+		"ChangeArgs": h.ChangeArgs,
+		"Toggle":     h.Toggle,
+		"Pin":        h.Pin,
+		"Move":       h.Move,
+		"TreeToggle": h.TreeToggle,
+		"Rename":     h.Rename,
+		"Activate":   h.Activate,
+		"Submit":     h.Submit,
+		"Browse":     h.Browse,
+		"View":       h.View,
+		"Scroll":     h.Scroll,
+		"Configure":  h.Configure,
+		"Area":       h.Area,
+		"Resize":     h.Resize,
+		"Gesture":    h.Gesture,
+		"Key":        h.Key,
+		"Wheel":      h.Wheel,
+		"Press":      h.Press,
+		"Release":    h.Release,
+		"Double":     h.Double,
+		"Motion":     h.Motion,
+		"Enter":      h.Enter,
+		"Leave":      h.Leave,
+		"KeyRelease": h.KeyRelease,
+	}
 }
 
 func TestReplace(t *testing.T) {
@@ -102,36 +148,37 @@ func TestReplace(t *testing.T) {
 
 func TestOn(t *testing.T) {
 	t.Run("HandlerFields", func(t *testing.T) {
+		pkg := kernelTypes(t)
+		ht := pkg.Scope().Lookup("Handlers").Type().Underlying().(*types.Struct)
+
 		t.Run("HandlersFieldsAreCovered", func(t *testing.T) {
-			ht := reflect.TypeFor[Handlers]()
 			for field := range ht.Fields() {
-				_, ok := handlerEvents[field.Name]
-				require.True(t, ok, "Handlers.%s needs an entry in handlerEvents", field.Name)
+				_, ok := handlerEvents[field.Name()]
+				require.True(t, ok, "Handlers.%s needs an entry in handlerEvents", field.Name())
 			}
-			require.Len(t, handlerEvents, ht.NumField())
+			require.Len(t, handlerEvents, ht.NumFields())
 		})
 
 		t.Run("HandlersEveryFieldIsWired", func(t *testing.T) {
-			ht := reflect.TypeFor[Handlers]()
-			for i := range ht.NumField() {
-				field := ht.Field(i).Name
-				other := ht.Field((i + 1) % ht.NumField()).Name
+			for i := range ht.NumFields() {
+				field := ht.Field(i).Name()
+				other := ht.Field((i + 1) % ht.NumFields()).Name()
 				t.Run(field, func(t *testing.T) {
 					var calls, otherCalls int
 					n := newTestCaption("").BaseWidget()
-					On(n, handlersWith(field, &calls))
-					require.False(t, reflect.ValueOf(Callbacks(n)).FieldByName(field).IsNil(), "On to Callbacks")
+					On(n, handlerRecorders(&calls)[field])
+					require.NotNil(t, callbackFields(Callbacks(n))[field], "On to Callbacks")
 
 					n.On(handlerEvents[field](n))
 					require.Equal(t, 1, calls, "dispatch")
 
-					On(n, handlersWith(other, &otherCalls)) // merge keeps both
-					cb := reflect.ValueOf(Callbacks(n))
-					require.False(t, cb.FieldByName(field).IsNil(), "merge keeps the first")
-					require.False(t, cb.FieldByName(other).IsNil(), "merge adds the second")
+					On(n, handlerRecorders(&otherCalls)[other]) // merge keeps both
+					cb := callbackFields(Callbacks(n))
+					require.NotNil(t, cb[field], "merge keeps the first")
+					require.NotNil(t, cb[other], "merge adds the second")
 
 					var replaced int
-					On(n, handlersWith(field, &replaced)) // same kind replaces
+					On(n, handlerRecorders(&replaced)[field]) // same kind replaces
 					n.On(handlerEvents[field](n))
 					require.Equal(t, 1, calls)
 					require.Equal(t, 1, replaced)

@@ -22,6 +22,7 @@ type eventLog struct {
 	dbl                         int
 }
 
+// shared: synthetic hit targets need distinct names across test fixtures.
 var hotSerial int
 
 type eventClass struct {
@@ -148,6 +149,7 @@ func inputRig(t *testing.T) (*Context, *Base, *hotWidget) {
 	ctx.WinW, ctx.WinH = 300, 200
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 	log := &eventLog{}
+
 	w := newHotChild(log, 10, 10, 50, 30)
 	root.Add(w.Base)
 
@@ -291,6 +293,7 @@ func TestContext_Motion(t *testing.T) {
 		testFrame(r)
 		testRD.ClipReset(300, 200)
 		root := newTestStack().BaseWidget()
+
 		ctx := NewContext(root)
 		ctx.WinW, ctx.WinH = 300, 200
 		root.X, root.Y, root.W, root.H = 0, 0, 300, 200
@@ -483,6 +486,7 @@ func TestContext_Wheel(t *testing.T) {
 		child := InitBase(&wheelTestClass{handle: func(*InputEvent) int { return 0 }})
 		child.Meta = Metadata{Flags: ClsInteractive, Caps: CapPreciseWheel}
 		parent.Add(child)
+
 		ctx := NewContext(parent)
 		t.Cleanup(ctx.Free)
 		ctx.Configure(300, 200)
@@ -491,6 +495,7 @@ func TestContext_Wheel(t *testing.T) {
 		ctx.Scroll(10, 10, 0.5, -0.25, 0)
 		child.Meta.Caps = 0
 		ctx.ScrollPx(10, 10, float32(Unit()), 0, 0)
+
 		require.Len(t, events, 2)
 		require.Equal(t, float32(0.5), events[0].WheelX)
 		require.Equal(t, float32(-0.25), events[0].WheelY)
@@ -547,6 +552,7 @@ func TestContext_Wheel(t *testing.T) {
 		t.Cleanup(ctx.Free)
 		root.W, root.H = 300, 200
 		viewer := newScrollTestWidget()
+
 		n := InitBase(
 			&wheelTestClass{
 				Meta: Metadata{Flags: ClsInteractive, Caps: CapPreciseWheel},
@@ -569,6 +575,7 @@ func TestContext_Wheel(t *testing.T) {
 		}
 		viewer.SetViewEvents(true)
 		f0, l0 := ViewFractions(viewer, 0)
+
 		f1, l1 := ViewFractions(viewer, 1)
 		*viewer.viewSeen = [4]float32{f0, l0, f1, l1}
 
@@ -725,6 +732,7 @@ func TestRawEvent(t *testing.T) {
 			ref, amount = r, a
 		}
 	}
+
 	require.Equal(t, 1, ctx.Rotate(30, 40, 15, Alt))
 	require.Equal(t, "4 2 30 40", ref) // mods Alt=4, kind rotate=2, node-relative pos
 	require.InDelta(t, 15.0, amount, 1e-6)
@@ -741,6 +749,7 @@ func TestContext_HideTooltip(t *testing.T) {
 		r := gpu.NewRaster(400, 300)
 		_, drawErr := ctx.Render(r, 400, 300, true)
 		require.NoError(t, drawErr)
+
 		ctx.Hover = node
 		ctx.TooltipTimeout()
 		_, drawErr = ctx.Render(r, 400, 300, false)
@@ -749,6 +758,7 @@ func TestContext_HideTooltip(t *testing.T) {
 		node.SetVisible(false)
 		_, drawErr = ctx.Render(r, 400, 300, false)
 		require.NoError(t, drawErr)
+
 		full := gpu.NewRaster(400, 300)
 		_, drawErr = ctx.Render(full, 400, 300, true)
 		require.NoError(t, drawErr)
@@ -925,6 +935,7 @@ func TestContext_EndPress(t *testing.T) {
 	pop.X, pop.Y, pop.W, pop.H = 100, 100, 60, 40
 	ctx.Motion(110, 110, 0)
 	ctx.Release(110, 110, 0)
+
 	require.Len(t, pop.releases, 1)
 	require.Equal(t, 1, pop.releases[0].Button)
 }
@@ -1023,6 +1034,7 @@ func TestContext_TouchRaw(t *testing.T) {
 	n.W, n.H = 100, 100
 	require.Equal(t, 1, ctx.Touch(7, TouchDown, 20, 20, time.Second, 0))
 	require.Same(t, &n.Base, ctx.Focus)
+
 	ctx.Touch(7, TouchMove, 24, 20, 1010*time.Millisecond, 0)
 	ctx.Touch(7, TouchUp, 24, 20, 1020*time.Millisecond, 0)
 	require.Equal(t, []int{7, 7, 7}, n.ids)

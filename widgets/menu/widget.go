@@ -664,7 +664,7 @@ func (n *Menu) A11yItem(i int, r *rasm.A11yNode) bool {
 			r.Flags |= rasm.A11yExpanded
 		}
 	}
-	rr := MenuRowRect(n, i)
+	rr := RowRect(n, i)
 	r.X, r.Y, r.W, r.H = float32(rr.Xmin), float32(rr.Ymin), float32(rr.W()), float32(rr.H())
 
 	return true
@@ -692,15 +692,13 @@ func (n *Menu) A11yDo(item, action int) int {
 }
 
 // OpenMenu highlights the current item and places the menu at a supplied nonzero point.
-func OpenMenu(ctx *rasm.Context, owner rasm.Widget, items []rasm.MenuItem, title, current string, atX, atY int) *Menu {
+func OpenMenu(ctx *rasm.Context, owner rasm.Widget, items []rasm.MenuItem, title, current string, atX, atY int) {
 	menu := New(items, Opt{Title: title, Current: current})
 	if atX > rasm.PlaceNone && atY > rasm.PlaceNone && (atX != 0 || atY != 0) {
 		pl := menu.Placement()
 		pl.AtX, pl.AtY = atX, atY
 	}
 	ctx.OpenPopup(menu, owner, nil)
-
-	return menu
 }
 
 type rowProvider interface {
@@ -733,8 +731,8 @@ func (n *Menu) RowText(i int) string {
 	return ""
 }
 
-// MenuRowCount returns the number of visible menu or pie rows.
-func MenuRowCount(w rasm.Widget) int {
+// RowCount returns the number of visible menu or pie rows.
+func RowCount(w rasm.Widget) int {
 	if p := rasm.As[rowProvider](w); p != nil {
 		return p.RowCount()
 	}
@@ -742,8 +740,8 @@ func MenuRowCount(w rasm.Widget) int {
 	return 0
 }
 
-// MenuRowRect returns the screen bounds of a menu or pie item.
-func MenuRowRect(w rasm.Widget, i int) rasm.Rect {
+// RowRect returns the screen bounds of a menu or pie item.
+func RowRect(w rasm.Widget, i int) rasm.Rect {
 	if p := rasm.As[rowProvider](w); p != nil {
 		return p.RowRect(i)
 	}
@@ -751,8 +749,8 @@ func MenuRowRect(w rasm.Widget, i int) rasm.Rect {
 	return rasm.Rect{}
 }
 
-// MenuRowText returns a menu or pie label or an empty string for an invalid index.
-func MenuRowText(w rasm.Widget, i int) string {
+// RowText returns a menu or pie label or an empty string for an invalid index.
+func RowText(w rasm.Widget, i int) string {
 	if p := rasm.As[rowProvider](w); p != nil {
 		return p.RowText(i)
 	}

@@ -29,6 +29,7 @@ const dmabufBuffers = 3
 
 const dmabufNegotiationTimeout = 3 * time.Second
 
+// shared: negotiation and fallback diagnostics identify the same DMA-BUF rejection causes.
 var (
 	errNoCompDmabuf   = errors.New("compositor offers no ARGB8888 dmabuf")
 	errNoVkDmabuf     = errors.New("vulkan exports no ARGB8888 dmabuf")
@@ -39,7 +40,7 @@ var (
 	errProbeFailed    = errors.New("compositor rejected every modifier")
 )
 
-// test hooks: restrict to LINEAR, or fail the probe of a modifier
+// shared: tests force linear modifiers or probe failures across the display's negotiation paths.
 var (
 	dmabufLinearOnly bool
 	dmabufProbeFail  func(mod uint64) bool

@@ -36,6 +36,7 @@ func TestLogView_Append(t *testing.T) {
 		colored := s.Frame().Pixels()
 		w.SetFilter("")
 		require.Equal(t, 3, w.Len())
+
 		w.Clear()
 		w.Append(text)
 		require.NotEqual(t, colored, s.Frame().Pixels())
@@ -57,6 +58,7 @@ func TestLogView_Append(t *testing.T) {
 		require.Equal(t, paused, s.Frame().Pixels())
 		s.Wheel(5, 5, -10, 0)
 		newest := s.Frame().Pixels()
+
 		require.NotEqual(t, paused, newest)
 		w.Append("seven")
 		require.NotEqual(t, newest, s.Frame().Pixels())

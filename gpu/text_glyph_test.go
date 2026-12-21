@@ -81,6 +81,7 @@ func TestRaster_DrawTextRun(t *testing.T) {
 	require.Equal(t, width, grayWidth)
 	require.Empty(t, gray.LCDMask())
 	target := NewRaster(110, 28)
+
 	src := NewRaster(110, 28)
 	src.AttachSink(NewSoftwareBackend(target).Sink())
 	src.SetFont("", FontItalic)

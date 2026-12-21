@@ -226,6 +226,7 @@ type contextUndo struct {
 	UndoLimit   int // Maximum entries retained on the next edit; nonpositive keeps all.
 }
 
+// shared: layout and theme changes must reach every live context.
 var (
 	contextsMu sync.Mutex
 	contexts   []*Context

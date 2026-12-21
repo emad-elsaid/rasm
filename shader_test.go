@@ -33,6 +33,7 @@ func TestRenderer_Shader(t *testing.T) {
 		require.NoError(t, err)
 		rd.ClipPop()
 		px := r.Pixels()
+
 		require.Zero(t, px[6+1])
 		require.Equal(t, uint32(0x80800000), px[6+2])
 		require.Equal(t, uint32(0x80800080), px[12+3])

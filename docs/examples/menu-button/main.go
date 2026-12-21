@@ -19,7 +19,7 @@ func main() {
 	// #region menu-button
 	button := menubutton.New(
 		"Edit",
-		[]menu.MenuItem{
+		[]menu.Item{
 			{
 				Text:     "Undo",
 				Shortcut: "Ctrl Z",
@@ -37,11 +37,11 @@ func alternate() {
 	// #region menu-button-alternate
 	button := menubutton.New(
 		"File",
-		[]menu.MenuItem{
+		[]menu.Item{
 			{Text: "Open", Shortcut: "Ctrl O"},
 			{
 				Text: "Export",
-				Sub: []menu.MenuItem{
+				Sub: []menu.Item{
 					{Text: "PNG"},
 					{Text: "SVG"},
 				},

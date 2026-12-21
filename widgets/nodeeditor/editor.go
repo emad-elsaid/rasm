@@ -1024,7 +1024,7 @@ func (n *NodeEditor) Arrange(rd *rasm.Renderer) {
 	}
 
 	for _, kid := range n.nodes {
-		x, y, w, h := graphnode.GraphNodeScreenRect(n, kid)
+		x, y, w, h := graphnode.ScreenRect(n, kid)
 		if kid.H != rasm.IRound(h) {
 			rasm.Invalidate(n)
 		}

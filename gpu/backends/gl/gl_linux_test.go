@@ -50,6 +50,7 @@ func TestGlAPI_BuildProgram(t *testing.T) {
 		bind("glGetDebugMessageLogKHR", &messages)
 		b.gl.enable(debugOutput)
 		b.gl.enable(debugSynchronous)
+
 		require.Equal(t, uint32(glNoError), b.gl.getError())
 		b.gl.enable(0xFFFFFFFF)
 		require.Equal(t, uint32(0x0500), b.gl.getError(), "expected invalid enum probe")

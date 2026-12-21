@@ -21,6 +21,7 @@ func TestDecodeRaster(t *testing.T) {
 		Config: image.Config{ColorModel: palette, Width: 8, Height: 8},
 	}))
 	ib, err := decodeRaster(data.Bytes(), ImagePlan{IW: 8, IH: 8})
+
 	require.NoError(t, err)
 	require.Equal(t, 8, ib.X)
 	require.Equal(t, 8, ib.Y)

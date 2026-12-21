@@ -22,9 +22,9 @@ import (
 )
 
 // CanvasID is the canvas element the host presents into.
-var CanvasID = "rasm-canvas"
+var CanvasID = "rasm-canvas" // shared: embedders select the default canvas before opening a window.
 
-// injected is globalThis.__rasm_canvas, captured once for this instance.
+// shared: each WASM instance captures the embedder's canvas once for all window opens.
 var (
 	injectedOnce sync.Once
 	injected     js.Value

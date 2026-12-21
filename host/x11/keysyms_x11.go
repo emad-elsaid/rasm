@@ -11,6 +11,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/jezek/xgb/xproto"
+	"github.com/unxed/xkb-go"
 )
 
 type legacyKeysym struct {
@@ -18,53 +19,8 @@ type legacyKeysym struct {
 	r    rune
 }
 
-// legacyKeysyms covers the classic non-Latin keysyms and named media/dead keys.
+// shared: name and rune lookup use the same legacy X11 definitions.
 var legacyKeysyms = map[xproto.Keysym]legacyKeysym{
-	0x05c1:     {"Arabic_hamza", 0x0621},
-	0x05c2:     {"Arabic_maddaonalef", 0x0622},
-	0x05c3:     {"Arabic_hamzaonalef", 0x0623},
-	0x05c4:     {"Arabic_hamzaonwaw", 0x0624},
-	0x05c5:     {"Arabic_hamzaunderalef", 0x0625},
-	0x05c6:     {"Arabic_hamzaonyeh", 0x0626},
-	0x05c7:     {"Arabic_alef", 0x0627},
-	0x05c8:     {"Arabic_beh", 0x0628},
-	0x05c9:     {"Arabic_tehmarbuta", 0x0629},
-	0x05ca:     {"Arabic_teh", 0x062a},
-	0x05cb:     {"Arabic_theh", 0x062b},
-	0x05cc:     {"Arabic_jeem", 0x062c},
-	0x05cd:     {"Arabic_hah", 0x062d},
-	0x05ce:     {"Arabic_khah", 0x062e},
-	0x05cf:     {"Arabic_dal", 0x062f},
-	0x05d0:     {"Arabic_thal", 0x0630},
-	0x05d1:     {"Arabic_ra", 0x0631},
-	0x05d2:     {"Arabic_zain", 0x0632},
-	0x05d3:     {"Arabic_seen", 0x0633},
-	0x05d4:     {"Arabic_sheen", 0x0634},
-	0x05d5:     {"Arabic_sad", 0x0635},
-	0x05d6:     {"Arabic_dad", 0x0636},
-	0x05d7:     {"Arabic_tah", 0x0637},
-	0x05d8:     {"Arabic_zah", 0x0638},
-	0x05d9:     {"Arabic_ain", 0x0639},
-	0x05da:     {"Arabic_ghain", 0x063a},
-	0x05e0:     {"Arabic_tatweel", 0x0640},
-	0x05e1:     {"Arabic_feh", 0x0641},
-	0x05e2:     {"Arabic_qaf", 0x0642},
-	0x05e3:     {"Arabic_kaf", 0x0643},
-	0x05e4:     {"Arabic_lam", 0x0644},
-	0x05e5:     {"Arabic_meem", 0x0645},
-	0x05e6:     {"Arabic_noon", 0x0646},
-	0x05e7:     {"Arabic_ha", 0x0647},
-	0x05e8:     {"Arabic_waw", 0x0648},
-	0x05e9:     {"Arabic_alefmaksura", 0x0649},
-	0x05ea:     {"Arabic_yeh", 0x064a},
-	0x05eb:     {"Arabic_fathatan", 0x064b},
-	0x05ec:     {"Arabic_dammatan", 0x064c},
-	0x05ed:     {"Arabic_kasratan", 0x064d},
-	0x05ee:     {"Arabic_fatha", 0x064e},
-	0x05ef:     {"Arabic_damma", 0x064f},
-	0x05f0:     {"Arabic_kasra", 0x0650},
-	0x05f1:     {"Arabic_shadda", 0x0651},
-	0x05f2:     {"Arabic_sukun", 0x0652},
 	0x06a3:     {"Cyrillic_io", 0x0451},
 	0x06a8:     {"Cyrillic_je", 0x0458},
 	0x06a9:     {"Cyrillic_lje", 0x0459},
@@ -282,6 +238,7 @@ var legacyKeysyms = map[xproto.Keysym]legacyKeysym{
 	0x1008ff7b: {"XF86Send", 0},
 }
 
+// shared: X11 control key names are fixed across keyboard layouts.
 var keysymNames = map[xproto.Keysym]string{
 	0xff08: "BackSpace",
 	0xff09: "Tab",
@@ -364,6 +321,7 @@ var keysymNames = map[xproto.Keysym]string{
 	0xffee: "Hyper_R",
 }
 
+// shared: all keyboards use X11's canonical ASCII punctuation names.
 var asciiKeysymNames = map[xproto.Keysym]string{
 	' ': "space", '!': "exclam", '"': "quotedbl", '#': "numbersign",
 	'$': "dollar", '%': "percent", '&': "ampersand", '\'': "apostrophe",
@@ -389,6 +347,9 @@ func keysymName(ks xproto.Keysym) string {
 	}
 	if name, ok := asciiKeysymNames[ks]; ok {
 		return name
+	}
+	if ks>>8 == 5 { // XKB names match X11 for the Arabic block.
+		return xkb.KeysymGetName(xkb.Keysym(ks))
 	}
 	if name, ok := xKeysymNames[ks]; ok { // XKeysymToString's database
 		return name

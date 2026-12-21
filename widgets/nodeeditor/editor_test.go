@@ -21,7 +21,7 @@ func TestNodeEditor_Press(t *testing.T) {
 		n := nodeAdd(t, editor, "Value", 20, 20, nil)
 		nodeLayout(t, ctx, editor, 12, 16, 1.5)
 		click := func(offset float32) {
-			x, y, _, _ := graphnode.GraphNodeScreenRect(editor, n)
+			x, y, _, _ := graphnode.ScreenRect(editor, n)
 			px, py := int(x+offset*1.5), int(y+15)
 			ctx.Press(px, py, 0)
 			ctx.Release(px, py, 0)
@@ -30,6 +30,7 @@ func TestNodeEditor_Press(t *testing.T) {
 		require.True(t, n.Collapsed)
 		click(24)
 		require.False(t, n.Collapsed)
+
 		click(4)
 		require.False(t, n.Collapsed)
 	})
@@ -45,6 +46,7 @@ func TestNodeEditor_Press(t *testing.T) {
 		ctx.Motion(x+40, y+30, 0)
 		px, py := n.Pos()
 		require.Equal(t, [2]float64{140, 130}, [2]float64{px, py})
+
 		ctx.Cancel(0)
 		px, py = n.Pos()
 		require.Equal(t, [2]float64{100, 100}, [2]float64{px, py})
@@ -65,6 +67,7 @@ func TestNodeEditor_Press(t *testing.T) {
 		require.False(t, n0.IsSelected())
 		require.True(t, n1.IsSelected())
 		require.NotZero(t, rasm.StateOf(n1)&rasm.STSelect)
+
 		require.Zero(t, rasm.StateOf(n0)&rasm.STSelect)
 		require.False(t, n2.IsSelected())
 		require.True(t, n1.Active())
@@ -108,6 +111,7 @@ func TestNodeEditor_Press(t *testing.T) {
 		n.Add(body)
 		nodeLayout(t, ctx, editor, 40, 30, 1)
 		r := gpu.NewRaster(700, 500)
+
 		render := func() {
 			_, err := ctx.Render(r, 700, 500, true)
 			require.NoError(t, err)
@@ -120,6 +124,7 @@ func TestNodeEditor_Press(t *testing.T) {
 		render()
 		require.Equal(t, old.Xmin+70, body.X)
 		require.Equal(t, old.Ymin+30, body.Y)
+
 		editor.SetZoom(1.5)
 		render()
 		require.Greater(t, body.W, old.W())
@@ -139,9 +144,9 @@ func TestEditorLinkGrab(t *testing.T) {
 	nodeAdd(t, editor, "C", 300, 200, []string{"i|In|float"})
 	nodeLayout(t, ctx, editor, 40, 30, 1)
 
-	ax, ay, ok := graphnode.GraphNodeSocketPos(editor, editor.node(0), false, 0)
+	ax, ay, ok := graphnode.SocketPos(editor, editor.node(0), false, 0)
 	require.True(t, ok)
-	bx, by, ok := graphnode.GraphNodeSocketPos(editor, editor.node(1), true, 0)
+	bx, by, ok := graphnode.SocketPos(editor, editor.node(1), true, 0)
 	require.True(t, ok)
 	ctx.Press(int(ax), int(ay), 0)
 	ctx.Motion(int(bx), int(by), 0)
@@ -149,9 +154,9 @@ func TestEditorLinkGrab(t *testing.T) {
 	require.Equal(t, []indexedLink{{0, 0, 1, 0}}, linksGet(editor))
 
 	// dragging off a linked input picks the link up; Escape puts it back.
-	cx, cy, ok := graphnode.GraphNodeSocketPos(editor, editor.node(2), true, 0)
+	cx, cy, ok := graphnode.SocketPos(editor, editor.node(2), true, 0)
 	require.True(t, ok)
-	bx, by, _ = graphnode.GraphNodeSocketPos(editor, editor.node(1), true, 0)
+	bx, by, _ = graphnode.SocketPos(editor, editor.node(1), true, 0)
 	ctx.Press(int(bx), int(by), 0)
 	require.Empty(t, linksGet(editor)) // picked up at once
 	ctx.Motion(int(cx), int(cy), 0)
@@ -195,9 +200,9 @@ func TestCutLinks(t *testing.T) {
 	nodeLayout(t, ctx, editor, 40, 30, 1)
 	linksSet(editor, []indexedLink{{0, 0, 1, 0}})
 
-	x0, y0, ok := graphnode.GraphNodeSocketPos(editor, editor.node(0), false, 0)
+	x0, y0, ok := graphnode.SocketPos(editor, editor.node(0), false, 0)
 	require.True(t, ok)
-	x1, y1, ok := graphnode.GraphNodeSocketPos(editor, editor.node(1), true, 0)
+	x1, y1, ok := graphnode.SocketPos(editor, editor.node(1), true, 0)
 	require.True(t, ok)
 	midX, midY := int((x0+x1)/2), int((y0+y1)/2)
 
@@ -269,7 +274,7 @@ func TestSocketAt(t *testing.T) {
 	require.Equal(t, 0, nodeAt(editor, cx, cy))
 	require.Equal(t, -1, nodeAt(editor, 690, 490))
 
-	nx, ny, ok := graphnode.GraphNodeSocketPos(editor, a, false, 0)
+	nx, ny, ok := graphnode.SocketPos(editor, a, false, 0)
 	require.True(t, ok)
 	ni, input, k, found := socketAt(editor, int(nx), int(ny))
 	require.True(t, found)
@@ -277,7 +282,7 @@ func TestSocketAt(t *testing.T) {
 	require.False(t, input)
 	require.Equal(t, 0, k)
 
-	ix, iy, ok := graphnode.GraphNodeSocketPos(editor, a, true, 0)
+	ix, iy, ok := graphnode.SocketPos(editor, a, true, 0)
 	require.True(t, ok)
 	ni, input, k, found = socketAt(editor, int(ix), int(iy))
 	require.True(t, found)
@@ -313,6 +318,7 @@ func TestNodeEditor_Drag(t *testing.T) {
 		ctx.Press(x, y, 0)
 		ctx.Motion(x+10, y, 0)
 		require.Equal(t, modeValue, editor.data.mode)
+
 		editor.Remove(n)
 		ctx.Motion(x+20, y, 0)
 		ctx.Cancel(0)

@@ -104,6 +104,7 @@ type shaderDriverLinux struct {
 	closed   bool
 }
 
+// shared: an EGL display must stay initialized until its last shader context closes.
 var shaderDisplays = struct {
 	sync.Mutex
 	refs map[uintptr]int

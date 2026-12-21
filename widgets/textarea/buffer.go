@@ -56,8 +56,8 @@ func taDeleteRaw(t *textareaData, a, b int) {
 	}
 }
 
-// TextareaInsert inserts text at a byte offset.
-func TextareaInsert(n *Textarea, off int, text string) {
+// Insert inserts text at a byte offset.
+func Insert(n *Textarea, off int, text string) {
 	rd := rasm.RendererOf(n)
 	t := taSync(rd, n)
 	off = rasm.ClampI(off, 0, t.len)
@@ -71,8 +71,8 @@ func TextareaInsert(n *Textarea, off int, text string) {
 	n.Invalidate()
 }
 
-// TextareaDelete removes the text between two byte offsets.
-func TextareaDelete(n *Textarea, a, b int) {
+// Delete removes the text between two byte offsets.
+func Delete(n *Textarea, a, b int) {
 	rd := rasm.RendererOf(n)
 	t := taSync(rd, n)
 	a = rasm.ClampI(a, 0, t.len)
@@ -87,8 +87,8 @@ func TextareaDelete(n *Textarea, a, b int) {
 	n.Invalidate()
 }
 
-// TextareaDeleteSurrounding deletes up to before and after bytes at rune boundaries, preserving undo and live updates.
-func TextareaDeleteSurrounding(n *Textarea, before, after int) bool {
+// DeleteSurrounding deletes up to before and after bytes at rune boundaries, preserving undo and live updates.
+func DeleteSurrounding(n *Textarea, before, after int) bool {
 	return n.DeleteSurrounding(before, after)
 }
 
@@ -131,21 +131,21 @@ func taRuneWindow(s string, caret, before, after int) (a, b int) {
 	return a, b
 }
 
-// TextareaCaret returns the caret's byte offset.
-func TextareaCaret(n *Textarea) int {
+// Caret returns the caret's byte offset.
+func Caret(n *Textarea) int {
 	return taSync(rasm.RendererOf(n), n).caret
 }
 
-// TextareaSetCaret moves the caret to a byte offset.
-func TextareaSetCaret(n *Textarea, off int) {
+// SetCaret moves the caret to a byte offset.
+func SetCaret(n *Textarea, off int) {
 	t := taSync(rasm.RendererOf(n), n)
 	t.caret = rasm.ClampI(off, 0, t.len)
 	t.anchor = -1
 	n.Invalidate()
 }
 
-// TextareaDeleteSelection removes the selection and reports whether text was deleted.
-func TextareaDeleteSelection(n *Textarea) bool {
+// DeleteSelection removes the selection and reports whether text was deleted.
+func DeleteSelection(n *Textarea) bool {
 	return n.DeleteSelection()
 }
 
@@ -161,8 +161,8 @@ func (w *Textarea) DeleteSelection() bool {
 	return false
 }
 
-// TextareaSelection returns the selected byte range and whether a selection exists.
-func TextareaSelection(n *Textarea) (start, end int, ok bool) {
+// Selection returns the selected byte range and whether a selection exists.
+func Selection(n *Textarea) (start, end int, ok bool) {
 	return n.selection()
 }
 
@@ -186,23 +186,23 @@ func (w *Textarea) selection() (start, end int, ok bool) {
 	return start, end, true
 }
 
-// TextareaSetSelection selects text between two byte offsets.
-func TextareaSetSelection(n *Textarea, a, b int) {
+// SetSelection selects text between two byte offsets.
+func SetSelection(n *Textarea, a, b int) {
 	t := taSync(rasm.RendererOf(n), n)
 	t.anchor = rasm.ClampI(a, 0, t.len)
 	t.caret = rasm.ClampI(b, 0, t.len)
 	n.Invalidate()
 }
 
-// TextareaSetSpans replaces the styling for byte ranges in the text.
-func TextareaSetSpans(n *Textarea, spans []TextSpan) {
+// SetSpans replaces the styling for byte ranges in the text.
+func SetSpans(n *Textarea, spans []TextSpan) {
 	t := taSync(rasm.RendererOf(n), n)
 	t.spans = append([]TextSpan(nil), spans...)
 	n.Invalidate()
 }
 
-// TextareaSee scrolls the given byte offset into view.
-func TextareaSee(n *Textarea, off int) {
+// See scrolls the given byte offset into view.
+func See(n *Textarea, off int) {
 	n.see(off)
 }
 
@@ -218,8 +218,8 @@ func (w *Textarea) see(off int) {
 	w.Invalidate()
 }
 
-// TextareaSetText replaces the entire buffer and clears its styling.
-func TextareaSetText(n *Textarea, s string) bool {
+// SetText replaces the entire buffer and clears its styling.
+func SetText(n *Textarea, s string) bool {
 	n.replaceText(s)
 
 	return true
@@ -238,8 +238,8 @@ func (w *Textarea) replaceText(s string) {
 	w.Invalidate()
 }
 
-// TextareaText returns the current buffer contents.
-func TextareaText(n *Textarea) string {
+// Text returns the current buffer contents.
+func Text(n *Textarea) string {
 	return n.TextValue()
 }
 

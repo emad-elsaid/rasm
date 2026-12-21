@@ -130,6 +130,7 @@ type fling struct {
 	Duration   time.Duration
 }
 
+// shared: every fling samples the same normalized spline.
 var (
 	splinePosition [flingSamples + 1]float32
 	splineOnce     sync.Once

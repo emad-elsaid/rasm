@@ -37,7 +37,7 @@ tree.SetHeaders([]string{"Name", "Kind"})
 ```
 
 Each plugin provides functions or methods for its own properties. For example,
-use `screen.RegionSetSize`, `browser.SetDir`, `ramp.RampSetActive`, or
+use `screen.RegionSetSize`, `browser.SetDir`, `ramp.SetActive`, or
 `meter.SetBounds` to update a widget. Read values with typed getters such as
 `browser.Result()`, `node.Pos()`, and `n.TextValue()`.
 
@@ -142,7 +142,7 @@ the callback. `ctx.TooltipTimeout()` fires a due tooltip immediately in tests.
 Pass your custom host's window factory directly to the app:
 
 ```go
-opts := app.AppOpts{NewWindow: myWindow}
+opts := app.Opts{NewWindow: myWindow}
 ```
 
 `host.Supported()` reports whether a default host is available. `rasm.NewHeadlessSurface`

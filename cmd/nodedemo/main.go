@@ -132,7 +132,7 @@ func main() {
 		log.Print(err)
 	}
 	fmt.Printf("live frames=%d links=%d zoom=%.3f\n",
-		win.Frames(), len(nodeeditor.NodeEditorNodeLinks(editor)), editor.Zoom())
+		win.Frames(), len(nodeeditor.NodeLinks(editor)), editor.Zoom())
 }
 
 func buildGraph(editor *nodeeditor.NodeEditor) (*graphnode.GraphNode, *graphnode.GraphNode, *graphnode.GraphNode) {
@@ -184,11 +184,11 @@ func checkGraph(editor *nodeeditor.NodeEditor) {
 	panx, pany := editor.Pan()
 	demoutil.Check("view is panned and zoomed", rasm.AbsInt(int(zoom*1000)-1160) <= 2 &&
 		rasm.AbsInt(int(panx)-32) <= 1 && rasm.AbsInt(int(pany)-18) <= 1)
-	demoutil.Check("three links are stored", len(nodeeditor.NodeEditorNodeLinks(editor)) == 3)
+	demoutil.Check("three links are stored", len(nodeeditor.NodeLinks(editor)) == 3)
 
 	selected, active := 0, 0
 
-	for _, n := range nodeeditor.NodeEditorNodes(editor) {
+	for _, n := range nodeeditor.Nodes(editor) {
 		if n.IsSelected() {
 			selected++
 		}
@@ -204,12 +204,12 @@ func checkNodes(editor *nodeeditor.NodeEditor, value, math, rgb *graphnode.Graph
 	// every node header carries its class color.
 	headers := true
 
-	for _, n := range nodeeditor.NodeEditorNodes(editor) {
+	for _, n := range nodeeditor.Nodes(editor) {
 		if n == nil {
 			headers = false
 			break
 		}
-		hx, hy, hw, _ := graphnode.GraphNodeScreenRect(editor, n)
+		hx, hy, hw, _ := graphnode.ScreenRect(editor, n)
 		got := demoutil.Px(r, int(hx+hw-10), int(hy+8))
 		if !demoutil.Near(got, colorBytes(n.Color), 3) {
 			headers = false
@@ -218,14 +218,14 @@ func checkNodes(editor *nodeeditor.NodeEditor, value, math, rgb *graphnode.Graph
 	demoutil.Check("node headers use their class colors", headers)
 
 	// Sample the margin beside the Value field.
-	vx, vy, vw, vh := graphnode.GraphNodeScreenRect(editor, value)
+	vx, vy, vw, vh := graphnode.ScreenRect(editor, value)
 	body := demoutil.Px(r, int(vx+6), int(vy+vh-10))
 	demoutil.Check("node body is the node-body color", demoutil.Near(body, theme.NodeBody, 2))
 	fmt.Printf("  body=%06x want=%06x rect=%.0f,%.0f,%.0f,%.0f\n",
 		body, demoutil.ARGB(theme.NodeBody), vx, vy, vw, vh)
 
 	// selected-only node: orange outline.
-	rx, ry, _, rh := graphnode.GraphNodeScreenRect(editor, rgb)
+	rx, ry, _, rh := graphnode.ScreenRect(editor, rgb)
 	orange := edgeHas(r, rx, ry, rh, func(p uint32) bool {
 		rr, gg, bb := int((p>>16)&255), int((p>>8)&255), int(p&255)
 
@@ -234,7 +234,7 @@ func checkNodes(editor *nodeeditor.NodeEditor, value, math, rgb *graphnode.Graph
 	demoutil.Check("selected node has the select outline", orange)
 
 	// active node: the white active outline.
-	mx, my, _, mh := graphnode.GraphNodeScreenRect(editor, math)
+	mx, my, _, mh := graphnode.ScreenRect(editor, math)
 	white := edgeHas(r, mx, my, mh, func(p uint32) bool {
 		rr, gg, bb := int((p>>16)&255), int((p>>8)&255), int(p&255)
 
@@ -244,9 +244,9 @@ func checkNodes(editor *nodeeditor.NodeEditor, value, math, rgb *graphnode.Graph
 }
 
 func checkLink(editor *nodeeditor.NodeEditor, value, math *graphnode.GraphNode, r *gpu.Raster) {
-	lx0, ly0, ok := graphnode.GraphNodeSocketPos(editor, value, false, 0)
+	lx0, ly0, ok := graphnode.SocketPos(editor, value, false, 0)
 	demoutil.Check("value output socket exists", ok)
-	lx1, ly1, ok := graphnode.GraphNodeSocketPos(editor, math, true, 0)
+	lx1, ly1, ok := graphnode.SocketPos(editor, math, true, 0)
 	demoutil.Check("math input socket exists", ok)
 	linkX, linkY := int((lx0+lx1)/2), int((ly0+ly1)/2)
 
@@ -279,7 +279,7 @@ func checkCanvas(editor *nodeeditor.NodeEditor, value *graphnode.GraphNode, r *g
 	}
 	demoutil.Check("editor background and grid draw", bgOK >= 9)
 
-	vx, vy, vw, _ := graphnode.GraphNodeScreenRect(editor, value)
+	vx, vy, vw, _ := graphnode.ScreenRect(editor, value)
 	// the node titles draw ink over their headers.
 	ink := 0
 

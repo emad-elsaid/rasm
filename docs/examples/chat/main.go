@@ -70,7 +70,7 @@ func newChat() *chat {
 		label.New("Enter to send · Shift+Enter for a new line", label.Opt{Muted: true}),
 		c.action,
 	)
-	c.app = app.NewAppWith("Chat", [2]int{780, 680}, app.AppOpts{}, header, c.history, c.prompt, footer)
+	c.app = app.NewAppWith("Chat", [2]int{780, 680}, app.Opts{}, header, c.history, c.prompt, footer)
 
 	c.app.Root.SetEvents(true)
 	rasm.On(c.app.Root, rasm.Handlers{Key: func(_ rasm.Widget, _, key string, mods int) {
@@ -101,7 +101,7 @@ func (c *chat) message(i int) rasm.Widget {
 }
 
 func (c *chat) commands() {
-	menu.OpenPalette(c.app.Ctx, []menu.MenuItem{
+	menu.OpenPalette(c.app.Ctx, []menu.Item{
 		{Text: "Jump to latest", OnClick: c.history.ScrollToEnd},
 		{Text: "Stop response", Disabled: c.cancel == nil, OnClick: c.stop},
 		{Text: "Load 10,000 older messages", OnClick: c.prepend},

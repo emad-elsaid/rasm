@@ -11,7 +11,7 @@ import (
 	"github.com/srwiley/rasterx"
 )
 
-// svgTints maps icon kinds to theme colors.
+// shared: all SVG artwork uses the same palette indexed by icon kind.
 var svgTints = [9][4]float32{
 	{0, 0, 0, 0},
 	{0xcc / 255.0, 0xcc / 255.0, 0xcc / 255.0, 1}, // scene
@@ -56,10 +56,10 @@ type cacheKey struct {
 
 const svgCacheMax = 1024
 
+// shared: windows reuse rasterized icons under one cache limit.
 var (
-	svgCache  = make(map[cacheKey]*gpu.Pixmap)
-	svgCached int
-	svgMu     sync.Mutex
+	svgCache = make(map[cacheKey]*gpu.Pixmap)
+	svgMu    sync.Mutex
 )
 
 func rasterizeSVG(icon *Icon, size int) *image.RGBA {
@@ -169,12 +169,10 @@ func cacheSVG(key cacheKey, p *gpu.Pixmap) *gpu.Pixmap {
 
 		return old
 	}
-	if svgCached >= svgCacheMax*3/4 {
+	if len(svgCache) >= svgCacheMax*3/4 {
 		svgCache = make(map[cacheKey]*gpu.Pixmap)
-		svgCached = 0
 	}
 	svgCache[key] = p
-	svgCached++
 	svgMu.Unlock()
 
 	return p

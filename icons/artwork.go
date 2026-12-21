@@ -8,6 +8,7 @@ import (
 	"image/color"
 )
 
+// shared: widgets reuse immutable icon paths across frames and windows.
 var (
 	None       = &Icon{name: "NONE", kind: 0, width: 200, height: 200, layers: []layer{}}
 	CharNotdef = &Icon{name: "CHAR_NOTDEF", kind: 0, width: 1250, height: 1700, layers: []layer{

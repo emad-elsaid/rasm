@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// shared: frame setup and drawing assertions use the same renderer in serial tests.
 var testRD = rasm.NewRenderer()
 
 // drawRig points the shared test renderer at a fresh raster.
@@ -151,6 +152,7 @@ func TestNumber_Press(t *testing.T) {
 		n.Vmin, n.Vmax = 0, 100
 		n.SetValue(50)
 		x, y := n.X+n.W/2, n.Y+n.H/2
+
 		oy := other.Y + other.H/2
 		var wx, wy int
 		ctx.SetHost(rasm.HostFuncs{WarpFunc: func(x, y int) { wx, wy = x, y }})
@@ -172,6 +174,7 @@ func TestNumber_Press(t *testing.T) {
 		require.Equal(t, edge, n.Value)
 		ctx.Motion(wx-10, wy, 0)
 		require.Less(t, n.Value, edge)
+
 		ctx.Release(wx-10, wy, 0)
 		require.Equal(t, [2]int{x, y}, [2]int{wx, wy})
 		ctx.Motion(x, oy, 0)
@@ -263,6 +266,7 @@ func TestNumber_Drag(t *testing.T) {
 		n.Press(&rasm.InputEvent{Mods: rasm.Alt})
 		n.Drag(&rasm.InputEvent{Mods: rasm.Alt, X: 40, Dx: 40})
 		n.Drag(&rasm.InputEvent{Mods: rasm.Alt, X: 70, Dx: 70})
+
 		require.NotEqual(t, 3.0, n.Value)
 		require.InDelta(t, 7+n.Value-3, peer.Value, 1e-12)
 		n.Cancel()
@@ -310,6 +314,7 @@ func TestNumber_Drag(t *testing.T) {
 		b.Label = "B"
 		root.Add(a)
 		root.Add(b)
+
 		ctx := rasm.NewContext(root)
 		ctx.WinW, ctx.WinH = 200, 200
 		root.X, root.Y, root.W, root.H = 0, 0, 200, 200
@@ -374,6 +379,7 @@ func TestNumber_Cancel(t *testing.T) {
 		ctx.Press(cx, cy, 0)
 		require.Same(t, n.BaseWidget(), ctx.Grab)
 		ctx.Motion(cx+40, cy, 0)
+
 		require.Greater(t, n.Value, 5.0)
 		require.Equal(t, 1, ctx.Key("", "Escape", 0))
 		require.InDelta(t, 5.0, n.Value, 1e-12)
@@ -456,6 +462,7 @@ func TestEvalNumber(t *testing.T) {
 	_, ok = EvalNumber("not a number")
 	require.False(t, ok)
 	_, ok = EvalNumber("1/0")
+
 	require.False(t, ok)
 	_, ok = EvalNumber("sqrt(-1)")
 	require.False(t, ok)

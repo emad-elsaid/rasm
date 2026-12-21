@@ -24,8 +24,8 @@ own callbacks. The editor fits the body to the node width, measures its
 height and hides it when the node collapses. Drag the header to move the node.
 
 Helpers include
-`node.Pos()`, `node.SetPos(x, y)`, `GraphNodeInputs`,
-`GraphNodeOutputs`, `GraphNodeInputValue`,
+`node.Pos()`, `node.SetPos(x, y)`, `graphnode.Inputs`,
+`graphnode.Outputs`, `graphnode.InputValue`,
 `node.SetSelected(on)`, and `node.SetCollapsed(on)`.
 
 ## Passing values through sockets

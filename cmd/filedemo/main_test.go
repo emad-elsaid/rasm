@@ -21,6 +21,7 @@ func TestMakeSample(t *testing.T) {
 		cleanA()
 		require.NoDirExists(t, a)
 		require.DirExists(t, b, "cleanup removes only its own directory")
+
 		cleanB()
 		require.NoDirExists(t, b)
 	})

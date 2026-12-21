@@ -8,4 +8,4 @@ import "embed"
 // Files contains sample.mp4.
 //
 //go:embed sample.mp4
-var Files embed.FS
+var Files embed.FS // shared: demos read the same embedded MP4 without a disk dependency.

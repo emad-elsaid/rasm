@@ -53,6 +53,7 @@ func TestWaveformMonitor_SetImage(t *testing.T) {
 			rasm.Arrange(w, 0, 0, width, height, rd)
 			w.Draw(rd)
 			grid := slices.Clone(r.Pixels())
+
 			frame := image.NewNRGBA(image.Rect(4, 3, 6, 5))
 			frame.SetNRGBA(4, 3, color.NRGBA{255, 0, 0, 255})
 			frame.SetNRGBA(5, 4, color.NRGBA{0, 255, 0, 255})

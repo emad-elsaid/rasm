@@ -135,6 +135,7 @@ type regionRecord struct {
 	side   string
 }
 
+// shared: new areas need distinct IDs before joining a screen.
 var areaNextID uint32
 
 // uiHeaderOffset reserves eight scaled pixels.

@@ -90,7 +90,7 @@ func fileURL(path string) objc.ID {
 	return send(class("NSURL"), "fileURLWithPath:", str(abs))
 }
 
-func addRecent(path string) bool {
+func addRecentFile(path string) bool {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	if desktopFeatures()&ShellFeatureRecent == 0 || !mainThread() {
@@ -108,7 +108,7 @@ func addRecent(path string) bool {
 }
 
 // macOS uses the bundle icon and authorizes delivery asynchronously.
-func notify(title, body, _ string) int {
+func notifyDesktop(title, body, _ string) int {
 	if desktopFeatures()&ShellFeatureNotify == 0 {
 		return 0
 	}

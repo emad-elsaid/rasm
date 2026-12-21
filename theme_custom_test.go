@@ -188,6 +188,7 @@ func TestThemeColor(t *testing.T) {
 		_, ok = ThemeNum("text")
 		require.False(t, ok) // a color, not a number
 		_, ok = ThemeColor("button.roundness")
+
 		require.False(t, ok) // a number, not a color
 	})
 
@@ -223,6 +224,7 @@ func TestThemeColor(t *testing.T) {
 		require.Equal(t, gen+2, ThemeGen())
 		require.Equal(t, "Reload", ThemeName())
 		color, ok := ThemeColor("text")
+
 		require.True(t, ok)
 		require.Equal(t, RGBA([4]uint8{7, 8, 9, 255}), color)
 	})
@@ -289,6 +291,7 @@ func TestThemeNum(t *testing.T) {
 	num, ok = ThemeNum("button.gradient.top")
 	require.True(t, ok)
 	require.Equal(t, 7.0, num)
+
 	num, ok = ThemeNum("button.emboss.enabled")
 	require.True(t, ok)
 	require.Equal(t, 0.0, num)
@@ -309,6 +312,7 @@ func TestThemeNum(t *testing.T) {
 		num, ok := ThemeNum("bubble.radius")
 		require.True(t, ok)
 		require.Equal(t, 14.0, num)
+
 		_, ok = ThemeColor("bubble.radius")
 		require.False(t, ok)
 		_, ok = ThemeNum("muted.foreground")
@@ -336,6 +340,7 @@ func TestThemeSetColor(t *testing.T) {
 	require.Equal(t, [4]float32{1, 0, 0, 1}, c)
 	require.True(t, ThemeSetColor("user_interface.wcol_regular.inner", red))
 	c, _ = ThemeColor("regular.inner")
+
 	require.Equal(t, [4]float32{1, 0, 0, 1}, c)
 	require.False(t, ThemeSetColor("button.border.width", red))
 	require.False(t, ThemeSetColor("button.nonsense", red))
@@ -349,6 +354,7 @@ func TestThemeSetColor(t *testing.T) {
 	require.InDelta(t, 1.0, num, 1e-6)
 	require.True(t, ThemeSetNum("button.roundness", -2))
 	num, _ = ThemeNum("button.roundness")
+
 	require.InDelta(t, 0.0, num, 1e-6)
 
 	require.True(t, ThemeSetNum("button.border.width", 4))
@@ -389,6 +395,7 @@ func TestThemeSetColor(t *testing.T) {
 		require.Equal(t, 0.0, num)
 		require.True(t, ThemeSetNum("menu.shadow.size", 1e300))
 		num, _ = ThemeNum("menu.shadow.size")
+
 		require.Equal(t, 200.0, num)
 		require.False(t, ThemeSetNum("menu.shadow.size", math.Inf(1)))
 		num, _ = ThemeNum("menu.shadow.size")

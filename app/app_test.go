@@ -7,7 +7,6 @@ import (
 	"math"
 	"os"
 	"os/exec"
-	"reflect"
 	"testing"
 	"time"
 
@@ -91,6 +90,7 @@ func TestNewApp(t *testing.T) {
 		_, drawErr := a.Ctx.Render(gpu.NewRaster(20, 20), 20, 20, true)
 		require.NoError(t, drawErr)
 		a.Close()
+
 		require.Equal(t, 1, calls)
 		require.Equal(t, 1, published)
 	})
@@ -128,7 +128,7 @@ func TestNewApp(t *testing.T) {
 		require.Equal(t, [2]int{420, 640}, a.Size)
 		a.Close()
 
-		appWith := app.NewAppWith("Custom", [2]int{320, 240}, app.AppOpts{})
+		appWith := app.NewAppWith("Custom", [2]int{320, 240}, app.Opts{})
 		require.Equal(t, [2]int{320, 240}, appWith.Size)
 		appWith.Close()
 	})
@@ -139,7 +139,7 @@ func TestNewAppWith(t *testing.T) {
 		cache := rasm.NewImageCache()
 		defer cache.Exit()
 		theme := *rasm.ActiveTheme()
-		a := app.NewAppWith("Isolated", [2]int{160, 80}, app.AppOpts{
+		a := app.NewAppWith("Isolated", [2]int{160, 80}, app.Opts{
 			Images: cache, Theme: &theme,
 			NewWindow: func(_ string, c *rasm.Context, _, _ int) (rasm.HostWindow, error) {
 				require.Same(t, cache, c.ImageCache())
@@ -162,7 +162,7 @@ func TestNewAppWith(t *testing.T) {
 		window.Free()
 	})
 	t.Run("AppLifecycleHeadless", func(t *testing.T) {
-		a := app.NewAppWith("Test", [2]int{320, 240}, app.AppOpts{})
+		a := app.NewAppWith("Test", [2]int{320, 240}, app.Opts{})
 		require.NotNil(t, a)
 		require.NotNil(t, a.Ctx)
 		require.NotNil(t, a.Root)
@@ -187,6 +187,7 @@ func TestNewAppWith(t *testing.T) {
 		require.NotNil(t, a.Raster)
 		require.Equal(t, 320, a.Raster.Width())
 		require.Equal(t, 240, a.Raster.Height())
+
 		x, y := btn.X+btn.W/2, btn.Y+btn.H/2
 		a.Press(x, y, 0)
 		a.Release(x, y, 0)
@@ -208,7 +209,7 @@ func TestNewAppWith(t *testing.T) {
 	t.Run("AppOptionsAndHeader", func(t *testing.T) {
 		pad, gap := 7, 3
 		header := roww.New(roww.Opt{}, label.New("header", label.Opt{}))
-		a := app.NewAppWith("", [2]int{0, 0}, app.AppOpts{Padding: &pad, Spacing: &gap, Header: header})
+		a := app.NewAppWith("", [2]int{0, 0}, app.Opts{Padding: &pad, Spacing: &gap, Header: header})
 		require.Empty(t, a.Title)
 		require.Equal(t, [2]int{420, 640}, a.Size)
 		require.Equal(t, 7, a.Root.Padding)
@@ -228,12 +229,13 @@ func TestNewAppWith(t *testing.T) {
 			if !host.Supported() {
 				t.Fatal("no desktop display")
 			}
-			a := app.NewAppWith("Rasm ui full test", [2]int{240, 160}, app.AppOpts{})
+			a := app.NewAppWith("Rasm ui full test", [2]int{240, 160}, app.Opts{})
 			defer a.Close()
 			clicks := 0
 			btn := button.New("Go", button.Opt{OnClick: func() { clicks++ }})
 			a.Add(btn)
 			win, err := a.Open()
+
 			require.NoError(t, err)
 			require.NotNil(t, win)
 			require.True(t, win.IsOpen())
@@ -256,7 +258,7 @@ func TestNewAppWith(t *testing.T) {
 	t.Run("AppWindowFactoriesAreIndependent", func(t *testing.T) {
 		errFirst := errors.New("first host")
 		errSecond := errors.New("second host")
-		first := app.NewAppWith("first", [2]int{100, 200}, app.AppOpts{
+		first := app.NewAppWith("first", [2]int{100, 200}, app.Opts{
 			NewWindow: func(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
 				require.Equal(t, "first", title)
 				require.NotNil(t, ctx)
@@ -266,7 +268,7 @@ func TestNewAppWith(t *testing.T) {
 			},
 		})
 		defer first.Close()
-		second := app.NewAppWith("second", [2]int{300, 400}, app.AppOpts{
+		second := app.NewAppWith("second", [2]int{300, 400}, app.Opts{
 			NewWindow: func(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
 				require.Equal(t, "second", title)
 				require.NotNil(t, ctx)
@@ -284,7 +286,7 @@ func TestNewAppWith(t *testing.T) {
 
 	t.Run("EmptyTitleReachesWindowFactory", func(t *testing.T) {
 		got := "sentinel"
-		a := app.NewAppWith("", [2]int{100, 100}, app.AppOpts{
+		a := app.NewAppWith("", [2]int{100, 100}, app.Opts{
 			NewWindow: func(title string, _ *rasm.Context, _, _ int) (rasm.HostWindow, error) {
 				got = title
 
@@ -299,7 +301,7 @@ func TestNewAppWith(t *testing.T) {
 	t.Run("FileDialogUsesAppWindowFactory", func(t *testing.T) {
 		errHost := errors.New("dialog host")
 		calls := 0
-		a := app.NewAppWith("test", [2]int{100, 100}, app.AppOpts{
+		a := app.NewAppWith("test", [2]int{100, 100}, app.Opts{
 			NewWindow: func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
 				calls++
 
@@ -317,6 +319,7 @@ func TestNewAppWith(t *testing.T) {
 		_, err = a.Open()
 		require.ErrorIs(t, err, rasm.ErrNoHost)
 		_, count, err = filebrowser.FileDialog(a.Ctx.NewWindow, "open", filebrowser.FBModeOpen, "", "", nil, false)
+
 		require.ErrorIs(t, err, rasm.ErrNoHost)
 		require.Equal(t, -1, count)
 	})
@@ -324,7 +327,7 @@ func TestNewAppWith(t *testing.T) {
 	t.Run("AppCustomWindowLifecycle", func(t *testing.T) {
 		window := &testHostWindow{}
 		calls := 0
-		a := app.NewAppWith("test", [2]int{100, 100}, app.AppOpts{
+		a := app.NewAppWith("test", [2]int{100, 100}, app.Opts{
 			NewWindow: func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
 				calls++
 
@@ -336,6 +339,7 @@ func TestNewAppWith(t *testing.T) {
 		require.Same(t, window, opened)
 		require.Equal(t, 1, window.shows)
 		opened, err = a.Open()
+
 		require.NoError(t, err)
 		require.Same(t, window, opened)
 		require.Equal(t, 1, calls)
@@ -346,7 +350,7 @@ func TestNewAppWith(t *testing.T) {
 
 	if coretest.Live {
 		t.Run("AppWindowThroughHostWindow", func(t *testing.T) {
-			a := app.NewAppWith("Host window", [2]int{160, 120}, app.AppOpts{})
+			a := app.NewAppWith("Host window", [2]int{160, 120}, app.Opts{})
 			defer a.Close()
 			require.Nil(t, a.Window, "no window until Open")
 			regions, renderErr := a.Render(160, 120, true)
@@ -370,7 +374,7 @@ func TestNewAppWith(t *testing.T) {
 		a := app.NewAppWith(
 			"Host",
 			[2]int{320, 240},
-			app.AppOpts{A11y: func([]rasm.A11yNode, uint64) {}},
+			app.Opts{A11y: func([]rasm.A11yNode, uint64) {}},
 		)
 		defer a.Close()
 		require.NotNil(t, a.Ctx.A11y)
@@ -396,7 +400,7 @@ func TestNewAppWith(t *testing.T) {
 			"meter":    func() rasm.Widget { return meter.New(0.5, meter.Opt{}) },
 
 			"menubutton": func() rasm.Widget {
-				return menubutton.New("m", []menu.MenuItem{{Text: "x"}}, menubutton.Opt{})
+				return menubutton.New("m", []menu.Item{{Text: "x"}}, menubutton.Opt{})
 			},
 			"menubar": func() rasm.Widget { return menubar.New(menubar.Opt{}) },
 			"list": func() rasm.Widget {
@@ -405,16 +409,16 @@ func TestNewAppWith(t *testing.T) {
 			"tree": func() rasm.Widget {
 				root := tree.Item(
 					"r",
-					tree.TreeItemOpts{Icon: icons.File},
-					tree.Item("c", tree.TreeItemOpts{Icon: icons.File}),
+					tree.NodeOpts{Icon: icons.File},
+					tree.Item("c", tree.NodeOpts{Icon: icons.File}),
 				)
 
-				return tree.New([]*tree.TreeItem{root}, tree.Opt{})
+				return tree.New([]*tree.Node{root}, tree.Opt{})
 			},
 			"menubar2": func() rasm.Widget {
 				return menubar.New(
 					menubar.Opt{},
-					menubutton.New("File", []menu.MenuItem{{Text: "x"}}, menubutton.Opt{}),
+					menubutton.New("File", []menu.Item{{Text: "x"}}, menubutton.Opt{}),
 				)
 			},
 			"filebrowser": func() rasm.Widget { return filebrowser.New("/tmp", filebrowser.Opt{}) },
@@ -440,11 +444,10 @@ func TestNewAppWith(t *testing.T) {
 		}
 		for name, build := range builders {
 			t.Run(name, func(t *testing.T) {
-				app := app.NewAppWith(name, [2]int{480, 320}, app.AppOpts{})
+				app := app.NewAppWith(name, [2]int{480, 320}, app.Opts{})
 				defer app.Close()
 				require.NotPanics(t, func() {
 					w := build()
-					requireComponentOwners(t, w, reflect.ValueOf(w).Elem())
 					require.Same(t, w, app.Add(w))
 					require.Same(t, w, app.Root.Child(0))
 					require.Same(t, app.Root, w.BaseWidget().ParentWidget())
@@ -465,11 +468,13 @@ func TestApp_Press(t *testing.T) {
 		require.Zero(t, a.Motion(1, 1, 0))
 		require.Zero(t, a.ContextMenu(1, 1, 0))
 		require.Zero(t, a.Key("", "a", 0, 0))
+
 		require.Zero(t, a.KeyRelease("a", 0))
 		require.Zero(t, a.Wheel(1, 1, 1, 0))
 		require.Zero(t, a.Magnify(1, 1, 1, 0))
 		require.Zero(t, a.Rotate(1, 1, 1, 0))
 		regions, renderErr := a.Render(10, 10, true)
+
 		require.NoError(t, renderErr)
 		require.Zero(t, regions)
 		require.Nil(t, a.RenderRaster(10, 10, true))
@@ -478,6 +483,7 @@ func TestApp_Press(t *testing.T) {
 		_, err := a.Open()
 		require.ErrorIs(t, err, app.ErrAppClosed)
 		a.Bind("ctrl+s", func() {})
+
 		require.ErrorIs(t, a.RunFor(0), app.ErrAppClosed)
 		require.ErrorIs(t, a.Run(), app.ErrAppClosed)
 		a.Close()
@@ -496,6 +502,7 @@ func TestApp_Press(t *testing.T) {
 			t,
 			a.Key("a", "a", 0, 0)+a.KeyRelease("a", 0)+a.Wheel(0, 0, 1, 0)+a.Magnify(0, 0, 1, 0)+a.Rotate(0, 0, 1, 0),
 		)
+
 		a.Bind("x", func() {})
 		a.Close()
 		_, err := a.Open()
@@ -517,6 +524,7 @@ func checkRasterAndClose(t *testing.T, a *app.App) {
 	require.Nil(t, a.Ctx)
 	require.Nil(t, a.Window)
 	a.Close() // idempotent
+
 	require.Zero(t, a.Press(1, 1, 0))
 	require.Zero(t, a.Release(1, 1, 0))
 	require.Zero(t, a.Motion(1, 1, 0))
@@ -606,7 +614,7 @@ func (w *loopWindow) RunFor(time.Duration) error {
 }
 
 func newFakeApp(w *loopWindow) *app.App {
-	return app.NewAppWith("fake", [2]int{100, 100}, app.AppOpts{
+	return app.NewAppWith("fake", [2]int{100, 100}, app.Opts{
 		NewWindow: func(string, *rasm.Context, int, int) (rasm.HostWindow, error) { return w, nil },
 	})
 }
@@ -614,7 +622,7 @@ func newFakeApp(w *loopWindow) *app.App {
 func TestApp_RunFor(t *testing.T) {
 	t.Run("RunAndRunForSurfaceWindowErrors", func(t *testing.T) {
 		for _, errHost := range []error{rasm.ErrNoHost, errors.New("renderer selection failed")} {
-			a := app.NewAppWith("x", [2]int{100, 100}, app.AppOpts{
+			a := app.NewAppWith("x", [2]int{100, 100}, app.Opts{
 				NewWindow: func(string, *rasm.Context, int, int) (rasm.HostWindow, error) { return nil, errHost },
 			})
 			require.ErrorIs(t, a.Run(), errHost)
@@ -638,6 +646,7 @@ func TestApp_RunFor(t *testing.T) {
 		require.NoError(t, err)
 		require.Same(t, w, again)
 		a.Close()
+
 		require.Equal(t, 1, w.frees)
 	})
 }
@@ -653,6 +662,7 @@ func TestApp_Close(t *testing.T) {
 		win, err := a.Open()
 		require.NoError(t, err)
 		w.onRun = a.Close
+
 		require.NoError(t, win.Run())
 		a.Close()
 		a.Close()
@@ -670,6 +680,7 @@ func TestApp_Close(t *testing.T) {
 	require.Equal(t, 1, w.frees)
 	require.Zero(t, w.quits)
 	require.Nil(t, a.Ctx)
+
 	_, err = a.Open()
 	require.ErrorIs(t, err, app.ErrAppClosed)
 	regions, renderErr := a.Render(10, 10, true)
@@ -707,6 +718,7 @@ func TestApp_Run(t *testing.T) {
 		require.Nil(t, a.Ctx)
 		require.Nil(t, a.Window)
 		a.Close()
+
 		require.Equal(t, 1, w.frees)
 	})
 }
@@ -730,7 +742,7 @@ func TestApp_Open(t *testing.T) {
 
 	t.Run("DisableVSync", func(t *testing.T) {
 		window := &testHostWindow{}
-		a := app.NewAppWith("unpaced", [2]int{100, 100}, app.AppOpts{
+		a := app.NewAppWith("unpaced", [2]int{100, 100}, app.Opts{
 			DisableVSync: true,
 			NewWindow: func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
 				return window, nil
@@ -749,7 +761,7 @@ func TestApp_Open(t *testing.T) {
 	t.Run("OpenReplacesDeadWindow", func(t *testing.T) {
 		first, second := &loopWindow{}, &loopWindow{}
 		windows := []*loopWindow{first, second}
-		a := app.NewAppWith("x", [2]int{100, 100}, app.AppOpts{
+		a := app.NewAppWith("x", [2]int{100, 100}, app.Opts{
 			NewWindow: func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
 				w := windows[0]
 				windows = windows[1:]
@@ -801,21 +813,4 @@ func TestApp_Render(t *testing.T) {
 	a.Wheel(5, 5, 1, 0)
 	a.Magnify(5, 5, 1, 0)
 	a.Rotate(5, 5, 1, 0)
-}
-
-func requireComponentOwners(t *testing.T, w rasm.Widget, value reflect.Value) {
-	t.Helper()
-
-	for field := range value.Type().Fields() {
-		if !field.Anonymous || field.Type.Kind() != reflect.Struct || field.Type == reflect.TypeFor[rasm.Base]() {
-			continue
-		}
-		part := value.FieldByIndex(field.Index)
-		if field.Type.Name() == "component" && field.Type.PkgPath() == reflect.TypeFor[rasm.Base]().PkgPath() {
-			require.Equal(t, reflect.ValueOf(w.BaseWidget()).Pointer(), part.FieldByName("owner").Pointer(),
-				"%T must initialize %s", w, value.Type())
-			continue
-		}
-		requireComponentOwners(t, w, part)
-	}
 }

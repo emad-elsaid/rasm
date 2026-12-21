@@ -20,7 +20,7 @@ func TestCodeEditor_SetValueString(t *testing.T) {
 		_, drawErr := ctx.Render(gpu.NewRaster(240, 100), 240, 100, true)
 		require.NoError(t, drawErr)
 		ctx.Focus = &w.Base
-		textarea.TextareaSetCaret(&w.Textarea, 1)
+		textarea.SetCaret(&w.Textarea, 1)
 		w.SetValueString("é")
 		ctx.Key("x", "x", 0)
 		require.Equal(t, "xé", w.TextValue())
@@ -51,13 +51,14 @@ func TestCodeEditor_Key(t *testing.T) {
 		defer ctx.Free()
 		ctx.FocusNode(w)
 		r := gpu.NewRaster(240, 100)
-		textarea.TextareaSetCaret(&w.Textarea, 4)
+		textarea.SetCaret(&w.Textarea, 4)
 		_, drawErr := ctx.Render(r, 240, 100, true)
 		require.NoError(t, drawErr)
 		before := slices.Clone(r.Pixels())
 		ctx.Key("", "a", rasm.Ctrl)
 		ctx.Key("func", "Paste", 0)
 		_, drawErr = ctx.Render(r, 240, 100, true)
+
 		require.NoError(t, drawErr)
 		require.Equal(t, "func", w.TextValue())
 		require.True(t, slices.Equal(before, r.Pixels()))
@@ -78,13 +79,15 @@ func TestCodeEditor_Key(t *testing.T) {
 	require.NoError(t, drawErr)
 	ctx.Focus = &w.Base
 	w.SetValueString("pr")
-	textarea.TextareaSetCaret(&w.Textarea, 2)
+	textarea.SetCaret(&w.Textarea, 2)
 	require.Len(t, w.Diagnostics(), 1)
+
 	ctx.Key("", "space", rasm.Ctrl)
 	ctx.Key("", "Down", 0)
 	_, drawErr = ctx.Render(r, 300, 120, true)
 	require.NoError(t, drawErr)
 	ctx.Key("", "Return", 0)
+
 	require.Equal(t, "println", w.TextValue())
 	require.Equal(t, []string{"pr", "println"}, changes)
 	require.Empty(t, w.Diagnostics())
@@ -106,7 +109,8 @@ func TestCodeEditor_Fold(t *testing.T) {
 	require.Equal(t, source, w.TextValue())
 	visible := w.Textarea.TextValue()
 	require.Equal(t, "func f() {…\nend", visible)
-	textarea.TextareaSetCaret(&w.Textarea, len(visible))
+
+	textarea.SetCaret(&w.Textarea, len(visible))
 	ctx.Key("!", "exclam", 0)
 	require.Equal(t, source+"!", w.TextValue())
 	ctx.Key("", "a", rasm.Ctrl)

@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// shared: frame setup and drawing assertions use the same renderer in serial tests.
 var testRD = rasm.NewRenderer()
 
 func popoverPad() int {
@@ -78,6 +79,7 @@ func TestPopover_Press(t *testing.T) {
 		_ = root
 		pop := New("", Opt{})
 		pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24
+
 		body := column.New(column.Opt{}).BaseWidget()
 		body.Add(label.New("", label.Opt{}))
 		pop.Add(body)
@@ -95,7 +97,7 @@ func TestPopover_Press(t *testing.T) {
 	})
 }
 
-func TestPopoverBody(t *testing.T) {
+func TestBody(t *testing.T) {
 	t.Run("PopoverBodySurvivesClose", func(t *testing.T) {
 		ctx, root := menutest.PickerRig(t)
 		pop := New("", Opt{})
@@ -106,6 +108,7 @@ func TestPopoverBody(t *testing.T) {
 		pop.Add(body)
 		root.Add(pop)
 		ctx.Layout()
+
 		require.Equal(t, 1, pop.Press(&rasm.InputEvent{Inside: true}))
 		require.Equal(t, 1, ctx.PopupCount())
 
@@ -121,10 +124,11 @@ func TestPopoverBody(t *testing.T) {
 		require.Equal(t, "popover", pop.Type())
 		require.Equal(t, "Open", pop.Text)
 		require.Equal(t, icons.File, pop.Icon)
-		body := PopoverBody(pop)
+		body := Body(pop)
+
 		require.NotNil(t, body)
 		require.Len(t, body.Kids, 1)
 		require.Same(t, label.BaseWidget(), body.Kids[0])
-		require.Nil(t, PopoverBody(nil))
+		require.Nil(t, Body(nil))
 	})
 }

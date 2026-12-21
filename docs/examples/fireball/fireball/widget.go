@@ -22,7 +22,7 @@ import (
 // #region fireball-state
 
 //go:embed fireball.frag
-var fireShader string
+var fireShader string // shared: every fireball compiles the same embedded shader.
 
 // Fireball owns the flame parameters and animation clock.
 type Fireball struct {

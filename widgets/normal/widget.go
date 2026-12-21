@@ -119,8 +119,8 @@ func (n *Normal) store(value [3]float64) {
 	})
 }
 
-// NormalBallValue returns the selected direction as a three-component vector.
-func NormalBallValue(n *Normal) [3]float64 {
+// BallValue returns the selected direction as a three-component vector.
+func BallValue(n *Normal) [3]float64 {
 	if n == nil {
 		return [3]float64{}
 	}
@@ -145,8 +145,8 @@ func SetNormalBallValue(n *Normal, value [3]float64) {
 	}
 }
 
-// NormalBallSize returns the ball size in widget units.
-func NormalBallSize(n *Normal) float64 {
+// BallSize returns the ball size in widget units.
+func BallSize(n *Normal) float64 {
 	if n == nil {
 		return 0
 	}

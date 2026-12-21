@@ -158,6 +158,7 @@ func serveTestSelection(t *testing.T, text string, none bool) (*xgb.Conn, xproto
 	xproto.CreateWindow(conn, 0, xid, screen.Root, 0, 0, 1, 1, 0,
 		xproto.WindowClassInputOutput, 0, 0, nil)
 	clipboard, err := internAtom(conn, "CLIPBOARD")
+
 	require.NoError(t, err)
 	utf8, err := internAtom(conn, "UTF8_STRING")
 	require.NoError(t, err)

@@ -12,7 +12,8 @@ import (
 	"github.com/emad-elsaid/rasm"
 )
 
-var trees sync.Map // *rasm.Context to *a11yCtx, released even without installed hooks
+// shared: accessibility hooks locate each tree by its owning context.
+var trees sync.Map
 
 func peek(ctx *rasm.Context) *a11yCtx {
 	v, _ := trees.Load(ctx)

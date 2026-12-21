@@ -2,18 +2,43 @@
 package rasm
 
 import (
-	"reflect"
+	"go/importer"
+	"go/token"
+	"go/types"
+	"io"
+	"os"
+	"os/exec"
+	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/stretchr/testify/require"
 )
 
+func kernelTypes(t *testing.T) *types.Package {
+	t.Helper()
+	out, err := exec.Command("go", "list", "-export", "-f", "{{.ImportPath}} {{.Export}}", ".").Output()
+	require.NoError(t, err)
+	path, archive, ok := strings.Cut(strings.TrimSpace(string(out)), " ")
+	require.True(t, ok)
+	imp := importer.ForCompiler(token.NewFileSet(), "gc", func(string) (io.ReadCloser, error) {
+		return os.Open(archive)
+	})
+	pkg, err := imp.Import(path)
+	require.NoError(t, err)
+
+	return pkg
+}
+
 func TestCaption_SetText(t *testing.T) {
-	base := reflect.TypeFor[*Base]()
-	for field := range base.Elem().Fields() {
-		require.False(t, field.Type.Kind() == reflect.Interface && field.Type.NumMethod() == 0,
-			"untyped Base field %s", field.Name)
+	pkg := kernelTypes(t)
+	base := pkg.Scope().Lookup("Base").Type()
+	fields := base.Underlying().(*types.Struct)
+
+	for field := range fields.Fields() {
+		if iface, ok := field.Type().Underlying().(*types.Interface); ok {
+			require.NotZero(t, iface.NumMethods(), "untyped Base field %s", field.Name())
+		}
 	}
 
 	for _, name := range []string{
@@ -23,9 +48,12 @@ func TestCaption_SetText(t *testing.T) {
 		"Spacing", "Padding", "Rows", "Columns", "Current", "Items", "Mask", "Factor", "ScrollX",
 		"BG", "Hot", "DragMode", "Edit", "Image", "ImageFit", "ImageFrame",
 	} {
-		_, found := base.Elem().FieldByName(name)
+		obj, _, _ := types.LookupFieldOrMethod(base, false, pkg, name)
+		_, found := obj.(*types.Var)
 		require.False(t, found, "Base field %s", name)
 	}
+
+	methods := types.NewMethodSet(types.NewPointer(base))
 
 	for _, name := range []string{
 		"SetFlag", "SetRef", "SetNoPropagate", "SetCollapsed", "SetInteger", "SetVertical",
@@ -35,8 +63,7 @@ func TestCaption_SetText(t *testing.T) {
 		"SetScrollX", "SetFactor", "SetColor", "ColorValue", "SetCurrent", "SetSpacing", "SetRows",
 		"SetBG", "SetImage", "SetVideo", "ItemText", "ItemIcon",
 	} {
-		_, found := base.MethodByName(name)
-		require.False(t, found, "Base method %s", name)
+		require.Nil(t, methods.Lookup(pkg, name), "Base method %s", name)
 	}
 }
 
@@ -154,6 +181,7 @@ func TestTextInput_TextValue(t *testing.T) {
 	require.Equal(t, "first", w.TextValue())
 	w.SetValueString("second")
 	w.SetValueString("second")
+
 	require.Equal(t, []string{"second"}, changes)
 }
 

@@ -152,7 +152,7 @@ func (n *Curve) Press(e *rasm.InputEvent) int {
 	if near < 0 {
 		fx := rasm.ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
 		fy := rasm.ClampF(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
-		value := CurveEvaluate(n, ch, fx)
+		value := Evaluate(n, ch, fx)
 		_, cy := curveToPx(n, fx, value)
 		onCurve := rasm.FAbs(cy-float32(e.Y)) < 0.5*float32(rasm.RendererOf(n).Unit())
 		if onCurve || rasm.EvCtrl(e) {
@@ -350,13 +350,13 @@ func (n *Curve) RemoveSelected() {
 	removeCurvePoint(n)
 }
 
-// CurveCount returns the number of control points in channel ch.
-func CurveCount(n *Curve, ch int) int {
+// Count returns the number of control points in channel ch.
+func Count(n *Curve, ch int) int {
 	return len(n.data.pts[max(0, min(ch, 3))])
 }
 
-// CurveGet returns a control point and reports whether it exists.
-func CurveGet(n *Curve, ch, i int) ([2]float32, bool) {
+// Get returns a control point and reports whether it exists.
+func Get(n *Curve, ch, i int) ([2]float32, bool) {
 	d := &n.data
 	ch = max(0, min(ch, 3))
 	if i < 0 || i >= len(d.pts[ch]) {
@@ -366,8 +366,8 @@ func CurveGet(n *Curve, ch, i int) ([2]float32, bool) {
 	return d.pts[ch][i], true
 }
 
-// CurveSet replaces the control points in channel ch.
-func CurveSet(n *Curve, ch int, xy [][2]float32, count int) {
+// Set replaces the control points in channel ch.
+func Set(n *Curve, ch int, xy [][2]float32, count int) {
 	d := &n.data
 	ch = max(0, min(ch, 3))
 	count = max(0, min(count, len(xy)))
@@ -379,34 +379,34 @@ func CurveSet(n *Curve, ch int, xy [][2]float32, count int) {
 	n.Invalidate()
 }
 
-// CurveEvaluate samples channel ch at x.
-func CurveEvaluate(n *Curve, ch int, x float32) float32 {
+// Evaluate samples channel ch at x.
+func Evaluate(n *Curve, ch int, x float32) float32 {
 	return newSpline(n.data.pts[max(0, min(ch, 3))]).eval(x)
 }
 
-// CurveSetChannel selects the active channel.
-func CurveSetChannel(curve *Curve, channel int) {
+// SetChannel selects the active channel.
+func SetChannel(curve *Curve, channel int) {
 	if curve != nil {
 		curve.SetChannel(channel)
 	}
 }
 
-// CurveSetChannelCount sets how many channels there are.
-func CurveSetChannelCount(curve *Curve, count int) {
+// SetChannelCount sets how many channels there are.
+func SetChannelCount(curve *Curve, count int) {
 	if curve != nil {
 		curve.SetChannelCount(count)
 	}
 }
 
-// CurveRemoveSelected deletes the selected point.
-func CurveRemoveSelected(curve *Curve) {
+// RemoveSelected deletes the selected point.
+func RemoveSelected(curve *Curve) {
 	if curve != nil {
 		curve.RemoveSelected()
 	}
 }
 
-// CurveChannel is the curve editor's active channel.
-func CurveChannel(curve *Curve) int {
+// Channel is the curve editor's active channel.
+func Channel(curve *Curve) int {
 	if curve != nil {
 		return curve.Channel()
 	}

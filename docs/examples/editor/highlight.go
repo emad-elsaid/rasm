@@ -12,6 +12,7 @@ import (
 const literals = `"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|` + "`[^`]*`" +
 	`|\b(?:0[xX][\da-fA-F_]+|\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?)\b|[\pL_][\pL\pN_]*`
 
+// shared: compile each language's token pattern once for all highlight passes.
 var (
 	code       = regexp.MustCompile(`//[^\n]*|(?s:/\*.*?(?:\*/|$))|` + literals)
 	script     = regexp.MustCompile(`#[^\n]*|(?s:""".*?"""|'''.*?''')|` + literals)
@@ -56,77 +57,17 @@ func highlight(ext, src string) (string, []textarea.TextSpan) {
 		var fg [4]float32
 
 		switch word {
-		case "if",
-			"else",
-			"elif",
-			"for",
-			"in",
-			"range",
-			"return",
-			"break",
-			"continue",
-			"switch",
-			"case",
-			"default",
-			"while",
-			"do",
-			"try",
-			"catch",
-			"except",
-			"finally",
-			"raise",
-			"throw",
-			"defer",
-			"go",
-			"select",
-			"chan",
-			"fallthrough",
-			"yield",
-			"await",
-			"async",
-			"match",
-			"loop",
-			"fi",
-			"then",
-			"done":
+		case "if", "else", "elif", "for", "in", "range",
+			"return", "break", "continue", "switch", "case", "default",
+			"while", "do", "try", "catch", "except", "finally", "raise", "throw",
+			"defer", "go", "select", "chan", "fallthrough",
+			"yield", "await", "async", "match", "loop", "fi", "then", "done":
 			fg = [4]float32{1, .53, .64, 1}
-		case "func",
-			"fn",
-			"function",
-			"def",
-			"class",
-			"type",
-			"struct",
-			"const",
-			"var",
-			"let",
-			"mut",
-			"static",
-			"interface",
-			"enum",
-			"package",
-			"import",
-			"from",
-			"export",
-			"as",
-			"use",
-			"pub",
-			"public",
-			"private",
-			"new",
-			"impl",
-			"trait",
-			"typedef",
-			"void",
-			"map",
-			"string",
-			"int",
-			"float",
-			"float64",
-			"bool",
-			"char",
-			"byte",
-			"error":
+		case "func", "fn", "function", "def", "class", "type", "struct",
+			"const", "var", "let", "mut", "static", "interface", "enum",
+			"package", "import", "from", "export", "as", "use",
+			"pub", "public", "private", "new", "impl", "trait", "typedef",
+			"void", "map", "string", "int", "float", "float64", "bool", "char", "byte", "error":
 			fg = [4]float32{.56, .73, 1, 1}
 		case "true", "false", "nil", "null", "True", "False", "None", "undefined", "self", "this":
 			fg = [4]float32{.8, .64, 1, 1}

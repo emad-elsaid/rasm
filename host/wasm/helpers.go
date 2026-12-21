@@ -41,7 +41,7 @@ func modsFor(shift, ctrl, alt, meta bool) int {
 	return m
 }
 
-// codeKeysyms are the KeyboardEvent.code names X11 would name the same key.
+// shared: all canvases translate KeyboardEvent.code to the same X11 names.
 var codeKeysyms = map[string]string{
 	"Enter":          "Return",
 	"NumpadEnter":    "KP_Enter",
@@ -81,7 +81,7 @@ var codeKeysyms = map[string]string{
 	"NumpadComma":    "KP_Separator",
 }
 
-// asciiKeysyms is X11's name for a printable ASCII character.
+// shared: printable ASCII has fixed X11 names independent of canvas focus.
 var asciiKeysyms = map[rune]string{
 	' ': "space", '!': "exclam", '"': "quotedbl", '#': "numbersign",
 	'$': "dollar", '%': "percent", '&': "ampersand", '\'': "apostrophe",

@@ -40,25 +40,7 @@ func TestRecorder_Sink(t *testing.T) {
 	r.DetachSink()
 
 	ops := rec.Ops()
-
-	kinds := make([]recording.Kind, len(ops))
-	for i, op := range ops {
-		kinds[i] = op.Kind
-	}
-	require.Equal(t, []recording.Kind{
-		recording.Font, // AttachSink forwards the raster's current font
-		recording.BeginFrame,
-		recording.ClearRect,
-		recording.Scissor,
-		recording.Triangles,
-		recording.Lines,
-		recording.Points,
-		recording.Text,
-		recording.Image,
-		recording.Font,
-		recording.Scissor,
-		recording.EndFrame,
-	}, kinds)
+	checkFrameOrder(t, ops)
 
 	require.Equal(t, [2]int{W, H}, [2]int{ops[1].W, ops[1].H})
 	require.Equal(t, [4]int{0, 0, W, H}, ops[2].Rect)
@@ -174,6 +156,29 @@ func TestRecorder_Ops(t *testing.T) {
 		ops[0].MeshVerts[0].U = 99
 		require.Equal(t, float32(0), rec.Ops()[0].MeshVerts[0].U, "Ops is a deep copy")
 	})
+}
+
+func checkFrameOrder(t testing.TB, ops []recording.Op) {
+	t.Helper()
+
+	kinds := make([]recording.Kind, len(ops))
+	for i, op := range ops {
+		kinds[i] = op.Kind
+	}
+	require.Equal(t, []recording.Kind{
+		recording.Font, // AttachSink forwards the raster's current font
+		recording.BeginFrame,
+		recording.ClearRect,
+		recording.Scissor,
+		recording.Triangles,
+		recording.Lines,
+		recording.Points,
+		recording.Text,
+		recording.Image,
+		recording.Font,
+		recording.Scissor,
+		recording.EndFrame,
+	}, kinds)
 }
 
 func checkPrimitives(t *testing.T, ops []recording.Op, col [4]float32) {

@@ -23,22 +23,24 @@ func TestOpenPie(t *testing.T) {
 		{Text: "South", Enabled: 1, Fn: func(any) { picked = append(picked, "South") }},
 		{Text: "North", Enabled: 1, Fn: func(any) { picked = append(picked, "North") }},
 	}
-	pie := OpenPie(ctx, items, "", rasm.PlaceNone, rasm.PlaceNone)
+	OpenPie(ctx, items, "", rasm.PlaceNone, rasm.PlaceNone)
+	pie := rasm.As[*Pie](ctx.Popup(ctx.PopupCount() - 1))
 	pie.Anim = 1 // no animation: the items are on the radius
 	ctx.Layout()
+
 	require.InDelta(t, float32(220), pie.cx, 0.01) // 100 * scale + 6 units
 	require.InDelta(t, float32(150), pie.cy, 0.01)
 
-	rW, rE, rS, rN := menu.MenuRowRect(
+	rW, rE, rS, rN := menu.RowRect(
 		pie,
 		0,
-	), menu.MenuRowRect(
+	), menu.RowRect(
 		pie,
 		1,
-	), menu.MenuRowRect(
+	), menu.RowRect(
 		pie,
 		2,
-	), menu.MenuRowRect(
+	), menu.RowRect(
 		pie,
 		3,
 	)
@@ -50,7 +52,7 @@ func TestOpenPie(t *testing.T) {
 	// moving east selects the East item by direction
 	ctx.Motion(int(pie.cx)+60, int(pie.cy), 0)
 	require.Equal(t, 1, pie.Hot)
-	require.Equal(t, 4, menu.MenuRowCount(pie))
+	require.Equal(t, 4, menu.RowCount(pie))
 
 	ctx.Press(int(pie.cx)+60, int(pie.cy), 0)
 	require.Equal(t, []string{"East"}, picked)
@@ -69,11 +71,12 @@ func TestPie_Key(t *testing.T) {
 			Fn: func(any) {},
 		})
 	}
-	pie := OpenPie(ctx, items, "", rasm.PlaceNone, rasm.PlaceNone)
+	OpenPie(ctx, items, "", rasm.PlaceNone, rasm.PlaceNone)
+	pie := rasm.As[*Pie](ctx.Popup(ctx.PopupCount() - 1))
 	pie.Anim = 1
 	ctx.Layout()
-	require.Equal(t, pieMaxItems, menu.MenuRowCount(pie))
-	require.Equal(t, "More", menu.MenuRowText(pie, pieMaxItems-1))
+	require.Equal(t, pieMaxItems, menu.RowCount(pie))
+	require.Equal(t, "More", menu.RowText(pie, pieMaxItems-1))
 	require.Len(t, pie.items[pieMaxItems-1].Sub, 3)
 
 	// numpad 8 is north: the fourth item (W, E, S, N order)
@@ -81,7 +84,8 @@ func TestPie_Key(t *testing.T) {
 	require.Zero(t, ctx.PopupCount())
 
 	// the first item's accelerator is its first letter
-	pie = OpenPie(ctx, items, "", rasm.PlaceNone, rasm.PlaceNone)
+	OpenPie(ctx, items, "", rasm.PlaceNone, rasm.PlaceNone)
+	pie = rasm.As[*Pie](ctx.Popup(ctx.PopupCount() - 1))
 	pie.Anim = 1
 	ctx.Layout()
 	require.Equal(t, rune('i'), pie.accel[0])
@@ -90,12 +94,14 @@ func TestPie_Key(t *testing.T) {
 
 	// opened with a held key: a quick release turns it into a click pie
 	ctx.KeyHeld = "q"
-	pie = OpenPie(ctx, items, "Title", rasm.PlaceNone, rasm.PlaceNone)
+	OpenPie(ctx, items, "Title", rasm.PlaceNone, rasm.PlaceNone)
+	pie = rasm.As[*Pie](ctx.Popup(ctx.PopupCount() - 1))
 	pie.Anim = 1
 	ctx.Layout()
 	require.False(t, pie.clickStyle)
 	require.Equal(t, "q", pie.key)
 	ctx.KeyRelease("q", 0)
+
 	require.True(t, pie.clickStyle)
 	require.Equal(t, 1, ctx.PopupCount())
 	ctx.ClosePopups()
@@ -110,12 +116,13 @@ func TestPieAccelRange(t *testing.T) {
 	require.Equal(t, len("é"), end)
 }
 
-func TestPieMenuShow(t *testing.T) {
+func TestShow(t *testing.T) {
 	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
 	menu.Bind(ctx)
 	ctx.Configure(320, 240)
-	pie := PieMenuShow(ctx, []menu.MenuItem{{Text: "North"}, {Text: "South"}}, "Mode", 50, 40)
+	Show(ctx, []menu.Item{{Text: "North"}, {Text: "South"}}, "Mode", 50, 40)
+	pie := rasm.As[*Pie](ctx.Popup(ctx.PopupCount() - 1))
 	require.NotNil(t, pie)
 	require.Equal(t, 1, ctx.PopupCount())
 	ctx.ClosePopups()

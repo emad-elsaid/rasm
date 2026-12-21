@@ -5,7 +5,6 @@ package rasm
 import (
 	"cmp"
 	"iter"
-	"reflect" //nolint:depguard // BaseOf typed-nil check.
 	"slices"
 	"sync/atomic"
 	"time"
@@ -273,12 +272,11 @@ func BaseOf(w Widget) *Base {
 	if w == nil {
 		return nil
 	}
-	v := reflect.ValueOf(w)                       //nolint:forbidigo // Guard promoted BaseWidget.
-	if v.Kind() == reflect.Pointer && v.IsNil() { //nolint:forbidigo
-		return nil
-	}
 
-	return w.BaseWidget()
+	// A typed nil panics in the promoted method wrapper before it reaches Base.
+	defer func() { _ = recover() }()
+
+	return w.embeddedBase()
 }
 
 func constructedBase(w Widget) *Base {
@@ -295,7 +293,7 @@ func (n *Base) Type() string {
 	return n.Meta.Name
 }
 
-// Cached natural sizes are valid only when NatGen matches the current epoch.
+// shared: a theme change invalidates cached natural sizes in every tree.
 var gEpoch atomic.Int32
 
 // The first epoch is 1 so a zero NatGen always means stale.
@@ -660,6 +658,10 @@ type Geom struct {
 	Reqw, Reqh                 int
 	HasClip                    bool
 	Clip                       [4]int
+}
+
+func (n *Base) embeddedBase() *Base {
+	return n
 }
 
 func (n *Base) owner() Widget {

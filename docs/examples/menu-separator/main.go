@@ -16,10 +16,10 @@ func main() {
 		return
 	}
 	// #region menu-separator
-	items := []menu.MenuItem{
+	items := []menu.Item{
 		{Text: "New", OnClick: func() { println("New file") }},
 		{Text: "Open", OnClick: func() { println("Open file") }},
-		menu.MenuSeparator(),
+		menu.Separator(),
 		{Text: "Quit", OnClick: func() { println("Quit") }},
 	}
 	button := menubutton.New("File", items, menubutton.Opt{})
@@ -29,10 +29,10 @@ func main() {
 
 func alternate() {
 	// #region menu-separator-alternate
-	items := []menu.MenuItem{
+	items := []menu.Item{
 		{Text: "Cut", Shortcut: "Ctrl X"},
 		{Text: "Copy", Shortcut: "Ctrl C"},
-		menu.MenuSeparator(),
+		menu.Separator(),
 		{Text: "Select all", Shortcut: "Ctrl A"},
 	}
 	button := menubutton.New(

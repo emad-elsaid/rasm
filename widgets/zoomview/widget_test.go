@@ -37,6 +37,7 @@ func TestZoomView_Wheel(t *testing.T) {
 	width := child.W
 	ctx.Wheel(x, y, 1, 0)
 	_, drawErr := ctx.Render(r, 400, 300, false)
+
 	require.NoError(t, drawErr)
 	require.InDelta(t, 1.2, v.Zoom(), 0.001)
 	require.Equal(t, before, v.World(x, y))
@@ -74,6 +75,7 @@ func TestZoomView_Gesture(t *testing.T) {
 			ctx.Touch(2, rasm.TouchMove, 152+tc.spread, 124, 1020*time.Millisecond, 0)
 			ctx.Touch(1, rasm.TouchUp, 112-tc.spread, 124, 1030*time.Millisecond, 0)
 			ctx.Touch(2, rasm.TouchUp, 152+tc.spread, 124, 1040*time.Millisecond, 0)
+
 			_, drawErr := ctx.Render(r, 400, 300, false)
 			require.NoError(t, drawErr)
 			require.InDelta(t, tc.wantZoom, v.Zoom(), 1e-6)
@@ -96,11 +98,13 @@ func TestZoomView_Arrange(t *testing.T) {
 		cache := rasm.NewImageCache()
 		ctx.SetImageCache(cache)
 		r := gpu.NewRaster(400, 300)
+
 		_, drawErr := ctx.Render(r, 400, 300, true)
 		require.NoError(t, drawErr)
 		require.Less(t, cache.Stats().Bytes, int64(9<<20))
 		v.SetView(-1080, -490, 16)
 		_, drawErr = ctx.Render(r, 400, 300, true)
+
 		require.NoError(t, drawErr)
 		require.Equal(t, 2560, scene.W)
 		require.Equal(t, 1280, scene.H)
@@ -127,6 +131,7 @@ func TestZoomView_Arrange(t *testing.T) {
 	_, drawErr := ctx.Render(r, 400, 300, false)
 	require.NoError(t, drawErr)
 	x, y := v.Window(Point{16, 8})
+
 	require.Equal(t, uint32(0xff0000), r.Pixels()[y*400+x-20])
 	require.Equal(t, uint32(0x0000ff), r.Pixels()[y*400+x+20])
 	require.NotEqual(t, uint32(0xff0000), r.Pixels()[y*400+x-65])
@@ -139,6 +144,7 @@ func TestZoomView_Arrange(t *testing.T) {
 	require.NotEqual(t, Point{16, 8}, v.World(x, y))
 	ctx.Cancel(0)
 	_, drawErr = ctx.Render(r, 400, 300, false)
+
 	require.NoError(t, drawErr)
 	require.Equal(t, Point{16, 8}, v.World(x, y))
 	require.Equal(t, uint32(0x0000ff), r.Pixels()[y*400+x+20])
@@ -151,6 +157,7 @@ func TestZoomView_DrawTree(t *testing.T) {
 	v.SetView(-80, -40, 8)
 	_, drawErr := ctx.Render(r, 400, 300, true)
 	require.NoError(t, drawErr)
+
 	rasm.Arrange(v, 30, 20, 200, 120, ctx.RD)
 	clear(r.Pixels())
 	ctx.RD.BeginFrame(r, 400, 300)
@@ -158,12 +165,14 @@ func TestZoomView_DrawTree(t *testing.T) {
 	ctx.RD.EndFrame()
 	rect := v.content()
 	pixel := func(x, y int) uint32 { return r.Pixels()[y*400+x] }
+
 	require.NotZero(t, pixel(rect.Xmin+1, rect.Ymin+1))
 	require.Zero(t, pixel(29, 90))
 	require.Zero(t, pixel(230, 90))
 	require.Zero(t, pixel(120, 19))
 	require.Zero(t, pixel(120, 140))
 	require.Same(t, &v.Base, rasm.Hit(v, rect.Xmin-1, 90))
+
 	require.Same(t, &v.Base, rasm.Hit(v, 120, rect.Ymin-1))
 	require.Same(t, &child.Base, rasm.Hit(v, rect.Xmin, rect.Ymin))
 	require.Nil(t, rasm.Hit(v, 230, 90))
@@ -178,6 +187,7 @@ func TestZoomView_Press(t *testing.T) {
 		x, y := v.Window(Point{40, 50})
 		ctx.Press(5, y, 0)
 		ctx.Motion(x, y, 0)
+
 		ctx.Release(x, y, 0)
 		ctx.Press(x, 5, 0)
 		ctx.Motion(x, y, 0)
@@ -187,6 +197,7 @@ func TestZoomView_Press(t *testing.T) {
 		_, drawErr := ctx.Render(r, 400, 300, false)
 		require.NoError(t, drawErr)
 		require.Zero(t, length)
+
 		ctx.Release(x+5, y-4, rasm.Alt)
 		require.InDelta(t, 50, length, 0.001)
 		ctx.Press(x, y, rasm.Alt)
@@ -201,6 +212,7 @@ func TestZoomView_Press(t *testing.T) {
 		v.SetView(10, 20, 2)
 		ctx.Press(210, 220, rasm.Shift)
 		ctx.Release(30, 40, rasm.Shift)
+
 		ctx.Press(30, 40, rasm.Ctrl)
 		ctx.Motion(210, 40, rasm.Ctrl)
 		ctx.Motion(210, 100, rasm.Ctrl)
@@ -209,6 +221,7 @@ func TestZoomView_Press(t *testing.T) {
 		_, drawErr := ctx.Render(r, 400, 300, false)
 		require.NoError(t, drawErr)
 		ctx.Release(30, 220, rasm.Ctrl)
+
 		require.Len(t, selections, 2)
 		require.True(t, selections[0].Contains(Point{70, 70}))
 		require.False(t, selections[1].Contains(Point{70, 70}))
@@ -218,6 +231,7 @@ func TestZoomView_Press(t *testing.T) {
 		ctx.Press(150, 150, rasm.Shift)
 		ctx.Motion(340, 280, rasm.Shift)
 		ctx.Cancel(0)
+
 		require.Len(t, selections, 2)
 		require.True(t, v.Selection().Contains(Point{20, 70}))
 	})

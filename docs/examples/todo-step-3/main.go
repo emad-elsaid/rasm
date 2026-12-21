@@ -19,7 +19,7 @@ func main() {
 	// #region todo-step-3
 	tasks := column.New(column.Opt{})
 
-	app := app.NewAppWith("To-do", [2]int{420, 220}, app.AppOpts{},
+	app := app.NewAppWith("To-do", [2]int{420, 220}, app.Opts{},
 		label.New("My tasks", label.Opt{}),
 		row.New(
 			row.Opt{},

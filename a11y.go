@@ -163,7 +163,7 @@ type A11yRequest struct {
 // A11yPublisher receives the accessibility tree and focused node ID after rendering.
 type A11yPublisher func(nodes []A11yNode, focus uint64)
 
-// Creation IDs stay stable for the lifetime of each node.
+// shared: nodes need distinct accessibility IDs even before mounting.
 var a11ySeq uint64
 
 // NewA11yID allocates a node creation id for the a11y tree.
@@ -179,6 +179,7 @@ type A11yHooks struct {
 	Publish  func(ctx *Context, title string)
 }
 
+// shared: one accessibility provider handles all node and context lifetimes.
 var a11yHooks atomic.Pointer[A11yHooks]
 
 // SetA11yHooks installs a complete callback set once, before accessibility

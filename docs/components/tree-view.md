@@ -7,12 +7,12 @@ Double-click or press `F2` to rename it. Click or drag in a toggle column.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `roots` | `[]*tree.TreeItem` | Root rows and their descendants. |
+| `roots` | `[]*tree.Node` | Root rows and their descendants. |
 | `Rows` | `int` | Visible rows. Defaults to 8. |
 | `Columns` | `[]string` | Toggle columns: hide, select, render, lock. |
-| `OnChange` | `func(*TreeItem)` | Called after selection changes. |
-| `OnToggle` | `func(*TreeItem, string, bool)` | Toggle callback. |
-| `OnRename` | `func(item *TreeItem, name string)` | Rename callback. |
+| `OnChange` | `func(*tree.Node)` | Called after selection changes. |
+| `OnToggle` | `func(*tree.Node, string, bool)` | Toggle callback. |
+| `OnRename` | `func(item *tree.Node, name string)` | Rename callback. |
 | `Desc` | `string` | Shared option: tooltip. |
 | `Disabled`, `Hidden` | `bool` | Shared options: turn off input or hide the widget. |
 | `Weight`, `Fixed`, `Fill` | `float64`, `bool`, `bool` | Sizing. |
@@ -23,8 +23,8 @@ Double-click or press `F2` to rename it. Click or drag in a toggle column.
 `tree.New(roots, tree.Opt{...})` constructs the widget.
 Unknown names use checkmark/X icons. When a row expands or collapses,
 `OnToggle` receives an empty column name instead of a toggle column name.
-Programmatic helpers include `TreeViewRoots`, `SetTreeViewRoots`, `SelectedTreeItem`,
-`TreeRowAt`, and `SelectTreeItem`.
+Programmatic helpers include `tree.ViewRoots`, `SetTreeViewRoots`, `SelectedTreeItem`,
+`tree.RowAt`, and `SelectTreeItem`.
 
 ## Examples
 

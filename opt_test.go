@@ -100,6 +100,7 @@ func TestOpt_Apply(t *testing.T) {
 		require.Equal(t, rasm.Color{}, rasm.Color(swatch.New("x", rasm.Color{}, swatch.Opt{}).Color))
 		require.Equal(t, 1.0, number.New("x", 2, number.Opt{Integer: true}).Step)
 		require.Equal(t, 0.1, number.New("x", 2, number.Opt{}).Step)
+
 		var got float64
 		n = number.New("n", 5, number.Opt{OnChange: func(v float64) { got = v }})
 		n.Value = 7
@@ -124,6 +125,7 @@ func TestOpt_Apply(t *testing.T) {
 		require.Equal(t, "Hi", n.Text)
 		require.Equal(t, icons.Checkmark, n.Icon)
 		require.Equal(t, rasm.AlignCenter, n.Align)
+
 		require.True(t, n.HasColorText)
 		require.Equal(t, [4]uint8{255, 128, 64, 255}, n.ColorText)
 		require.NotZero(t, n.Bold)
@@ -165,6 +167,7 @@ func TestOpt_Apply(t *testing.T) {
 		require.Equal(t, "Color", sw.Label)
 		require.InDelta(t, 1, sw.Color[0], 1e-6)
 		require.InDelta(t, 0, sw.Color[1], 1e-6)
+
 		require.InDelta(t, 0.5, sw.Color[2], 1e-6)
 		require.InDelta(t, 1, sw.Color[3], 1e-6)
 		require.NotZero(t, sw.Square)
@@ -205,6 +208,7 @@ func TestOpt_Apply(t *testing.T) {
 		require.Len(t, col.Kids, 2)
 		require.Same(t, a, col.Kids[0])
 		require.Equal(t, "tip", col.Desc)
+
 		require.Equal(t, float32(2), col.Weight)
 		require.NotZero(t, col.Fill)
 		require.False(t, col.Enabled())
@@ -242,6 +246,7 @@ func TestOpt_Apply(t *testing.T) {
 		require.True(t, panel.Pinned)
 		require.Equal(t, "Object", panel.Category)
 		body := panel.Body
+
 		require.NotNil(t, body)
 		require.Same(t, child, body.Kids[0])
 
@@ -710,6 +715,7 @@ func TestDispatch(t *testing.T) {
 		ctx.Deliver(n, rasm.ChangeEvent{N: n, A: 0})
 		require.False(t, got)
 		ctx.Deliver(n, rasm.ChangeEvent{N: n, A: 1})
+
 		require.True(t, got)
 	})
 
@@ -794,6 +800,7 @@ func TestUnbind(t *testing.T) {
 		rasm.Unbind(ctx)
 		ctx.Deliver(root, rasm.ClickEvent{N: root})
 		require.Equal(t, 1, calls)
+
 		menu.Bind(ctx)
 		ctx.Deliver(root, rasm.ClickEvent{N: root})
 		require.Equal(t, 2, calls)

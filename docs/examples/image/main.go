@@ -12,7 +12,7 @@ import (
 )
 
 //go:embed sample.png
-var assets embed.FS
+var assets embed.FS // shared: image variants load the same embedded sample.
 
 func main() {
 	if example.Alternate() {

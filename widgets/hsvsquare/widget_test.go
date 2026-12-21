@@ -21,6 +21,7 @@ func TestHSVSquare_Drag(t *testing.T) {
 	a.Drag(&rasm.InputEvent{X: a.X + 1, Y: a.Y + 1})
 	require.InDelta(t, 0, sp.HSV()[1], 0.02)
 	require.InDelta(t, 1, sp.HSV()[2], 0.02)
+
 	a.Drag(&rasm.InputEvent{X: a.X + a.W - 1, Y: a.Y + a.H - 1})
 	require.InDelta(t, 1, sp.HSV()[1], 0.02)
 	require.InDelta(t, 0, sp.HSV()[2], 0.02)
