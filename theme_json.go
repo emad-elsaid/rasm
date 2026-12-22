@@ -69,7 +69,7 @@ func addThemeEntry(d *themeDef, key string, v *orderedjson.Value, ignored *int) 
 	switch v.Kind {
 	case orderedjson.String:
 		c, ok := theme.ParseColor(v.Str)
-		if !ok || (k >= 0 && themeKeys[k].kind != tkColor) {
+		if !ok || (k >= 0 && themeKeyAt(k).kind != tkColor) {
 			*ignored++
 
 			return nil
@@ -78,7 +78,7 @@ func addThemeEntry(d *themeDef, key string, v *orderedjson.Value, ignored *int) 
 		e.isColor = true
 		e.color = c
 	case orderedjson.Number, orderedjson.Bool:
-		if alias != nil || (k >= 0 && themeKeys[k].kind == tkColor) {
+		if alias != nil || (k >= 0 && themeKeyAt(k).kind == tkColor) {
 			*ignored++
 
 			return nil

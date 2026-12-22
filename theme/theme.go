@@ -4,6 +4,8 @@ package theme
 
 import "time"
 
+//go:generate go run ../scripts/presets.go
+
 // Transition eases out unless Smooth requests ease-in-out; nonpositive durations snap.
 type Transition struct {
 	Duration time.Duration

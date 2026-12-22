@@ -9,6 +9,7 @@ import (
 	"go/types"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -31,6 +32,55 @@ func TestMatchingSourceFiles(t *testing.T) {
 		if err != nil || !info.Mode().IsRegular() || strings.HasSuffix(source, "_test.go") {
 			t.Errorf("%s: expected matching source file %s", path, source)
 		}
+	})
+}
+
+func TestMatchingStructFiles(t *testing.T) {
+	t.Chdir("../..")
+
+	targets, err := exec.CommandContext(t.Context(), "go", "tool", "dist", "list").Output()
+	require.NoError(t, err)
+
+	systems := map[string]bool{}
+	arches := map[string]bool{}
+
+	for target := range strings.FieldsSeq(string(targets)) {
+		system, arch, _ := strings.Cut(target, "/")
+
+		systems[system] = true
+		arches[arch] = true
+	}
+
+	files := token.NewFileSet()
+
+	walkGoFiles(t, func(path string) {
+		if strings.HasPrefix(filepath.ToSlash(path), "widgets/") {
+			return
+		}
+
+		file, err := parser.ParseFile(files, path, nil, parser.SkipObjectResolution)
+		require.NoError(t, err)
+
+		stem := matchingStructFiles(path, systems, arches)
+
+		ast.Inspect(file, func(node ast.Node) bool {
+			switch d := node.(type) {
+			case *ast.File, *ast.GenDecl:
+				return true
+			case *ast.TypeSpec:
+				if _, ok := ast.Unparen(d.Type).(*ast.StructType); !ok || d.Assign.IsValid() || !d.Name.IsExported() {
+					return false
+				}
+
+				if !strings.EqualFold(stem, strings.ReplaceAll(d.Name.Name, "_", "")) {
+					pos := files.PositionFor(d.Pos(), false)
+
+					t.Errorf("%s: exported struct %s must match its filename", pos, d.Name)
+				}
+			}
+
+			return false
+		})
 	})
 }
 

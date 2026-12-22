@@ -80,33 +80,7 @@ type looperState struct {
 
 func bootActivity() *Activity
 
-// shared: the looper reads these NUL-terminated JNI name/signature pairs before Go starts.
-var methods = [...][2]string{
-	{"findViewById\x00", "(I)Landroid/view/View;\x00"},
-	{"getChildAt\x00", "(I)Landroid/view/View;\x00"},
-	{"setFocusableInTouchMode\x00", "(Z)V\x00"},
-	{"requestFocus\x00", "()Z\x00"},
-	{"getRootWindowInsets\x00", "()Landroid/view/WindowInsets;\x00"},
-	{"getSystemWindowInsetLeft\x00", "()I\x00"},
-	{"getSystemWindowInsetTop\x00", "()I\x00"},
-	{"getSystemWindowInsetRight\x00", "()I\x00"},
-	{"getSystemWindowInsetBottom\x00", "()I\x00"},
-	{"android/widget/EditText\x00", "input_method\x00"},
-	{"<init>\x00", "(Landroid/content/Context;)V\x00"},
-	{"addView\x00", "(Landroid/view/View;II)V\x00"},
-	{"getSystemService\x00", "(Ljava/lang/String;)Ljava/lang/Object;\x00"},
-	{"showSoftInput\x00", "(Landroid/view/View;I)Z\x00"},
-	{"getText\x00", "()Landroid/text/Editable;\x00"},
-	{"toString\x00", "()Ljava/lang/String;\x00"},
-	{"removeView\x00", "(Landroid/view/View;)V\x00"},
-	{"setAlpha\x00", "(F)V\x00"},
-	{"setInputType\x00", "(I)V\x00"},
-	{"clipboard\x00", ""},
-	{"setText\x00", "(Ljava/lang/CharSequence;)V\x00"},
-	{"getPrimaryClip\x00", "()Landroid/content/ClipData;\x00"},
-	{"getItemAt\x00", "(I)Landroid/content/ClipData$Item;\x00"},
-	{"getText\x00", "()Ljava/lang/CharSequence;\x00"},
-}
+func jniTable() string
 
 // Current returns the activity supplied by the native bootstrap, or nil outside it.
 func Current() *Activity {

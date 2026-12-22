@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	_ "unsafe"
 )
 
 const (
@@ -260,10 +261,12 @@ const (
 	ScrollEnd              // the finger lifted
 )
 
-// shared: click timestamps need a common monotonic origin.
-var timeBase = time.Now()
+// The runtime maintains one monotonic origin across hosts and media (Go issue 67401).
+//
+//go:linkname nanotime runtime.nanotime
+func nanotime() int64
 
-// Now returns monotonic elapsed time with zero reserved for unset timestamps.
+// Now returns a shared monotonic timestamp with an unspecified origin. Zero means unset.
 func Now() time.Duration {
-	return time.Second + time.Since(timeBase)
+	return time.Second + time.Duration(nanotime())
 }

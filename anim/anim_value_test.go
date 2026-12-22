@@ -4,6 +4,8 @@
 package anim
 
 import (
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -32,6 +34,20 @@ func TestProperties_Prop(t *testing.T) {
 	require.Equal(t, interned, other.Prop("brush-radius"))
 	require.Equal(t, "brushRadius", other.PropName(interned))
 	require.Equal(t, "myProp", props.PropName(interned))
+}
+
+func TestNamedRGB(t *testing.T) {
+	for row := range strings.Lines(namedColors) {
+		fields := strings.Fields(row)
+		require.Len(t, fields, 2)
+
+		want, err := strconv.ParseUint(fields[1], 16, 24)
+		require.NoError(t, err)
+
+		got, ok := namedRGB(fields[0])
+		require.True(t, ok, fields[0])
+		require.Equal(t, want, uint64(got), fields[0])
+	}
 }
 
 func TestParseValue(t *testing.T) {

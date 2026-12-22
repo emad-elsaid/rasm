@@ -3,12 +3,9 @@
 // Package videoclip embeds a sample video for playback examples.
 package videoclip
 
-import "embed"
+//go:generate go run ../../scripts/asset.go -- sample.go sample=sample.mp4
 
-//go:embed sample.mp4
-var files embed.FS // shared: demos read the same embedded MP4 without a disk dependency.
-
-// Files returns the read-only file system containing sample.mp4.
-func Files() embed.FS {
-	return files
+// Bytes returns a private copy of the sample MP4.
+func Bytes() []byte {
+	return []byte(sample)
 }

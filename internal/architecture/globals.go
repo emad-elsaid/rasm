@@ -247,6 +247,11 @@ func embedded(doc *ast.CommentGroup) bool {
 }
 
 func allowedGlobal(file string, group *ast.GenDecl, v *ast.ValueSpec, i int) bool {
+	test := strings.HasSuffix(file, "_test.go")
+	if !test && !strings.HasPrefix(file, "cmd/") && !strings.HasPrefix(file, "docs/examples/") {
+		return false
+	}
+
 	if v.Names[i].IsExported() {
 		return false
 	}
@@ -269,14 +274,7 @@ func allowedGlobal(file string, group *ast.GenDecl, v *ast.ValueSpec, i int) boo
 			return strings.HasSuffix(file, "_test.go")
 		}
 
-		switch types.ExprString(init.Type) {
-		case "artwork":
-			return path.Dir(file) == "icons"
-		case "builtinOp":
-			return file == "core/expr.go"
-		case "rasm.Color":
-			return file == "docs/examples/todo/main.go"
-		}
+		return types.ExprString(init.Type) == "rasm.Color" && file == "docs/examples/todo/main.go"
 	case *ast.CallExpr:
 		return !strict && staticInitializer(file, init)
 	}
@@ -296,17 +294,8 @@ func staticInitializer(file string, call *ast.CallExpr) bool {
 
 		return ok && array.Len != nil
 	case *ast.SelectorExpr:
-		switch types.ExprString(fn) {
-		case "regexp.MustCompile":
-			return true
-		case "time.Now":
-			return file == "input.go"
-		}
+		return types.ExprString(fn) == "regexp.MustCompile"
 	case *ast.Ident:
-		if fn.Name == "wrap2" {
-			return file == "core/expr.go"
-		}
-
 		return file == "host/cocoa/window_darwin_test.go" && fn.Name == "make" &&
 			len(call.Args) > 0 && types.ExprString(call.Args[0]) == "chan func()"
 	}

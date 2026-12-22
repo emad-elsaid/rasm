@@ -493,6 +493,11 @@ func TestTextResources_InterFont(t *testing.T) {
 func TestDefaultFont(t *testing.T) {
 	fonts := NewTextResources()
 
+	t.Run("RenderersShareFontStorage", func(t *testing.T) {
+		other := NewTextResources()
+		require.Same(t, &fonts.interFont().src[0], &other.interFont().src[0])
+	})
+
 	t.Run("CallerOwned", func(t *testing.T) {
 		first, err := DefaultFont()
 		require.NoError(t, err)

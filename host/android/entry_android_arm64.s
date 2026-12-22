@@ -3,6 +3,63 @@
 #include "textflag.h"
 #include "go_asm.h"
 
+// JNI names and signatures occupy consecutive 64-byte NUL-padded slots.
+DATA methods<>+0(SB)/64, $"findViewById\x00"
+DATA methods<>+64(SB)/64, $"(I)Landroid/view/View;\x00"
+DATA methods<>+128(SB)/64, $"getChildAt\x00"
+DATA methods<>+192(SB)/64, $"(I)Landroid/view/View;\x00"
+DATA methods<>+256(SB)/64, $"setFocusableInTouchMode\x00"
+DATA methods<>+320(SB)/64, $"(Z)V\x00"
+DATA methods<>+384(SB)/64, $"requestFocus\x00"
+DATA methods<>+448(SB)/64, $"()Z\x00"
+DATA methods<>+512(SB)/64, $"getRootWindowInsets\x00"
+DATA methods<>+576(SB)/64, $"()Landroid/view/WindowInsets;\x00"
+DATA methods<>+640(SB)/64, $"getSystemWindowInsetLeft\x00"
+DATA methods<>+704(SB)/64, $"()I\x00"
+DATA methods<>+768(SB)/64, $"getSystemWindowInsetTop\x00"
+DATA methods<>+832(SB)/64, $"()I\x00"
+DATA methods<>+896(SB)/64, $"getSystemWindowInsetRight\x00"
+DATA methods<>+960(SB)/64, $"()I\x00"
+DATA methods<>+1024(SB)/64, $"getSystemWindowInsetBottom\x00"
+DATA methods<>+1088(SB)/64, $"()I\x00"
+DATA methods<>+1152(SB)/64, $"android/widget/EditText\x00"
+DATA methods<>+1216(SB)/64, $"input_method\x00"
+DATA methods<>+1280(SB)/64, $"<init>\x00"
+DATA methods<>+1344(SB)/64, $"(Landroid/content/Context;)V\x00"
+DATA methods<>+1408(SB)/64, $"addView\x00"
+DATA methods<>+1472(SB)/64, $"(Landroid/view/View;II)V\x00"
+DATA methods<>+1536(SB)/64, $"getSystemService\x00"
+DATA methods<>+1600(SB)/64, $"(Ljava/lang/String;)Ljava/lang/Object;\x00"
+DATA methods<>+1664(SB)/64, $"showSoftInput\x00"
+DATA methods<>+1728(SB)/64, $"(Landroid/view/View;I)Z\x00"
+DATA methods<>+1792(SB)/64, $"getText\x00"
+DATA methods<>+1856(SB)/64, $"()Landroid/text/Editable;\x00"
+DATA methods<>+1920(SB)/64, $"toString\x00"
+DATA methods<>+1984(SB)/64, $"()Ljava/lang/String;\x00"
+DATA methods<>+2048(SB)/64, $"removeView\x00"
+DATA methods<>+2112(SB)/64, $"(Landroid/view/View;)V\x00"
+DATA methods<>+2176(SB)/64, $"setAlpha\x00"
+DATA methods<>+2240(SB)/64, $"(F)V\x00"
+DATA methods<>+2304(SB)/64, $"setInputType\x00"
+DATA methods<>+2368(SB)/64, $"(I)V\x00"
+DATA methods<>+2432(SB)/64, $"clipboard\x00"
+DATA methods<>+2560(SB)/64, $"setText\x00"
+DATA methods<>+2624(SB)/64, $"(Ljava/lang/CharSequence;)V\x00"
+DATA methods<>+2688(SB)/64, $"getPrimaryClip\x00"
+DATA methods<>+2752(SB)/64, $"()Landroid/content/ClipData;\x00"
+DATA methods<>+2816(SB)/64, $"getItemAt\x00"
+DATA methods<>+2880(SB)/64, $"(I)Landroid/content/ClipData$Item;\x00"
+DATA methods<>+2944(SB)/64, $"getText\x00"
+DATA methods<>+3008(SB)/64, $"()Ljava/lang/CharSequence;\x00"
+GLOBL methods<>(SB),RODATA,$3072
+
+TEXT ·jniTable(SB),NOSPLIT|NOFRAME,$0-16
+	MOVD $methods<>(SB), R0
+	MOVD R0, ret_base+0(FP)
+	MOVD $3072, R0
+	MOVD R0, ret_len+8(FP)
+	RET
+
 // The key is initialized once before Go starts; its value lives on the UI thread.
 GLOBL looperKey<>(SB),NOPTR,$4
 
@@ -611,10 +668,9 @@ TEXT invoke<>(SB),NOSPLIT|NOFRAME,$0
 	JNI(31)
 	MOVD R0, R1
 	MOVD 16(RSP), R2
-	MOVD $·methods(SB), R3
-	ADD R2<<5, R3, R3
-	MOVD (R3), R2
-	MOVD 16(R3), R3
+	MOVD $methods<>(SB), R3
+	ADD R2<<7, R3, R2
+	ADD $64, R2, R3
 	JNI(33)
 	CBZ R0, exception
 	MOVD R0, R2
@@ -657,8 +713,7 @@ TEXT clipboard<>(SB),NOSPLIT|NOFRAME,$0
 	JNI(17)
 	JMP finishClip
 clipService:
-	MOVD $·methods+608(SB), R1
-	MOVD (R1), R1
+	MOVD $methods<>+2432(SB), R1
 	JNI(167)
 	CBZ R0, clearClipException
 	MOVD R0, R4
@@ -764,15 +819,13 @@ create:
 	MOVWU 56(RSP), R1
 	ADD $(Activity_looper+looperState_Generation), R25, R2
 	MOVW R1, (R2)
-	MOVD $·methods+288(SB), R1
-	MOVD (R1), R1
+	MOVD $methods<>+1152(SB), R1
 	JNI(6)
 	CBZ R0, failed
 	MOVD R0, R21
 	MOVD R21, R1
-	MOVD $·methods+320(SB), R3
-	MOVD (R3), R2
-	MOVD 16(R3), R3
+	MOVD $methods<>+1280(SB), R2
+	ADD $64, R2, R3
 	JNI(33)
 	CBZ R0, failed
 	MOVD R21, R1
@@ -800,8 +853,7 @@ create:
 	CALL invoke<>(SB)
 	MOVD R22, R1
 	INVOKE(3, 39, 0)
-	MOVD $·methods+304(SB), R1
-	MOVD (R1), R1
+	MOVD $methods<>+1216(SB), R1
 	JNI(167)
 	CBZ R0, failed
 	MOVD R0, R4

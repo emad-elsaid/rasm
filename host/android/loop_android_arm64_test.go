@@ -5,6 +5,7 @@ package android
 import (
 	"encoding/binary"
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,7 +16,21 @@ import (
 
 func TestWindow_RunFor(t *testing.T) {
 	t.Run("native event loop JNI table", func(t *testing.T) {
-		require.Len(t, methods, 24)
+		data := jniTable()
+		require.Len(t, data, 24*128)
+		var methods [24][2]string
+		for i := range methods {
+			for j := range methods[i] {
+				offset := 128*i + 64*j
+				slot := data[offset : offset+64]
+				end := strings.IndexByte(slot, 0)
+				require.GreaterOrEqual(t, end, 0)
+				if end > 0 {
+					methods[i][j] = slot[:end+1]
+				}
+			}
+		}
+
 		require.Equal(t, [2]string{"android/widget/EditText\x00", "input_method\x00"}, methods[9])
 		require.Equal(t, [2]string{"clipboard\x00", ""}, methods[19])
 

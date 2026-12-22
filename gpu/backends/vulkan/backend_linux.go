@@ -1950,14 +1950,14 @@ func (b *Backend) createLCDPipeline(gi *graphicsPipelineCreateInfo) error {
 }
 
 // shaderModule uploads one SPIR-V blob.
-func (b *Backend) shaderModule(code []byte) (uint64, error) {
+func (b *Backend) shaderModule(code string) (uint64, error) {
 	if len(code) == 0 || len(code)%4 != 0 {
 		return 0, fmt.Errorf("vulkan: invalid SPIR-V size: %d", len(code))
 	}
 
 	words := make([]uint32, len(code)/4)
 	for i := range words {
-		words[i] = binary.LittleEndian.Uint32(code[i*4:])
+		words[i] = binary.LittleEndian.Uint32([]byte(code[i*4 : i*4+4]))
 	}
 
 	ci := shaderModuleCreateInfo{

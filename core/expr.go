@@ -62,15 +62,15 @@ func (fe *exprFE) note(result float64, args ...float64) {
 	}
 }
 
-func opNegate(_ *exprFE, arg float64) float64 {
+func opNegate(_ *exprFE, arg, _, _ float64) float64 {
 	return -arg
 }
 
-func opMul(_ *exprFE, a, b float64) float64 {
+func opMul(_ *exprFE, a, b, _ float64) float64 {
 	return a * b
 }
 
-func opDiv(fe *exprFE, a, b float64) float64 {
+func opDiv(fe *exprFE, a, b, _ float64) float64 {
 	if b == 0 && a != 0 {
 		fe.flags |= feDivByZero
 	}
@@ -78,15 +78,15 @@ func opDiv(fe *exprFE, a, b float64) float64 {
 	return a / b
 }
 
-func opAdd(_ *exprFE, a, b float64) float64 {
+func opAdd(_ *exprFE, a, b, _ float64) float64 {
 	return a + b
 }
 
-func opSub(_ *exprFE, a, b float64) float64 {
+func opSub(_ *exprFE, a, b, _ float64) float64 {
 	return a - b
 }
 
-func opPow(fe *exprFE, a, b float64) float64 {
+func opPow(fe *exprFE, a, b, _ float64) float64 {
 	if a == 0 && b < 0 {
 		fe.flags |= feDivByZero
 	}
@@ -94,7 +94,7 @@ func opPow(fe *exprFE, a, b float64) float64 {
 	return math.Pow(a, b)
 }
 
-func opFloorDiv(fe *exprFE, a, b float64) float64 {
+func opFloorDiv(fe *exprFE, a, b, _ float64) float64 {
 	if b == 0 && a != 0 {
 		fe.flags |= feDivByZero
 	}
@@ -102,7 +102,7 @@ func opFloorDiv(fe *exprFE, a, b float64) float64 {
 	return math.Floor(a / b)
 }
 
-func opMod(fe *exprFE, a, b float64) float64 {
+func opMod(fe *exprFE, a, b, _ float64) float64 {
 	if b == 0 {
 		fe.flags |= feDivByZero
 
@@ -112,15 +112,15 @@ func opMod(fe *exprFE, a, b float64) float64 {
 	return math.Mod(a, b)
 }
 
-func opRadians(_ *exprFE, arg float64) float64 {
+func opRadians(_ *exprFE, arg, _, _ float64) float64 {
 	return arg * math.Pi / 180
 }
 
-func opDegrees(_ *exprFE, arg float64) float64 {
+func opDegrees(_ *exprFE, arg, _, _ float64) float64 {
 	return arg * 180 / math.Pi
 }
 
-func opLog(fe *exprFE, a float64) float64 {
+func opLog(fe *exprFE, a, _, _ float64) float64 {
 	if a == 0 {
 		fe.flags |= feDivByZero
 	}
@@ -128,7 +128,7 @@ func opLog(fe *exprFE, a float64) float64 {
 	return math.Log(a)
 }
 
-func opLog2(fe *exprFE, a, b float64) float64 {
+func opLog2(fe *exprFE, a, b, _ float64) float64 {
 	// each step is noted: log(1, 0) is 0 / -inf, a finite zero that
 	// hides the infinity of log(0) otherwise
 	if a == 0 || b == 0 {
@@ -149,7 +149,7 @@ func opLerp(_ *exprFE, a, b, x float64) float64 {
 	return a*(1-x) + b*x
 }
 
-func opClamp(_ *exprFE, arg float64) float64 {
+func opClamp(_ *exprFE, arg, _, _ float64) float64 {
 	return clamp(arg, 0, 1)
 }
 
@@ -173,7 +173,7 @@ func opSmoothstep(fe *exprFE, a, b, x float64) float64 {
 	return t * t * (3 - 2*t)
 }
 
-func opNot(_ *exprFE, a float64) float64 {
+func opNot(_ *exprFE, a, _, _ float64) float64 {
 	return b2f(a == 0)
 }
 
@@ -185,27 +185,27 @@ func b2f(b bool) float64 {
 	return 0
 }
 
-func opEq(_ *exprFE, a, b float64) float64 {
+func opEq(_ *exprFE, a, b, _ float64) float64 {
 	return b2f(a == b)
 }
 
-func opNe(_ *exprFE, a, b float64) float64 {
+func opNe(_ *exprFE, a, b, _ float64) float64 {
 	return b2f(a != b)
 }
 
-func opLt(_ *exprFE, a, b float64) float64 {
+func opLt(_ *exprFE, a, b, _ float64) float64 {
 	return b2f(a < b)
 }
 
-func opLe(_ *exprFE, a, b float64) float64 {
+func opLe(_ *exprFE, a, b, _ float64) float64 {
 	return b2f(a <= b)
 }
 
-func opGt(_ *exprFE, a, b float64) float64 {
+func opGt(_ *exprFE, a, b, _ float64) float64 {
 	return b2f(a > b)
 }
 
-func opGe(_ *exprFE, a, b float64) float64 {
+func opGe(_ *exprFE, a, b, _ float64) float64 {
 	return b2f(a >= b)
 }
 
@@ -221,29 +221,9 @@ func clamp(v, lo, hi float64) float64 {
 	return v
 }
 
-type (
-	unaryOp   func(*exprFE, float64) float64
-	binaryOp  func(*exprFE, float64, float64) float64
-	ternaryOp func(*exprFE, float64, float64, float64) float64
-)
-
-// exprFunc handles all supported argument counts.
-type exprFunc func(*exprFE, ...float64) float64
-
-func wrap1(f unaryOp) exprFunc {
-	return func(fe *exprFE, args ...float64) float64 { return f(fe, args[0]) }
-}
-
-func wrap2(f binaryOp) exprFunc {
-	return func(fe *exprFE, args ...float64) float64 { return f(fe, args[0], args[1]) }
-}
-
-func wrap3(f ternaryOp) exprFunc {
-	return func(fe *exprFE, args ...float64) float64 { return f(fe, args[0], args[1], args[2]) }
-}
+type exprFunc func(*exprFE, float64, float64, float64) float64
 
 type builtinOp struct {
-	name  string
 	arity int
 	fn    exprFunc
 }
@@ -265,73 +245,78 @@ func builtinConstant(name string) (float64, bool) {
 	return 0, false
 }
 
-// shared: compiled expressions reuse built-in functions and their arities.
-var builtinOps = [...]builtinOp{
-	{name: "radians", arity: 1, fn: wrap1(opRadians)},
-	{name: "degrees", arity: 1, fn: wrap1(opDegrees)},
-	{name: "abs", arity: 1, fn: wrap1(func(_ *exprFE, a float64) float64 { return math.Abs(a) })},
-	{name: "fabs", arity: 1, fn: wrap1(func(_ *exprFE, a float64) float64 { return math.Abs(a) })},
-	{name: "floor", arity: 1, fn: wrap1(func(_ *exprFE, a float64) float64 { return math.Floor(a) })},
-	{name: "ceil", arity: 1, fn: wrap1(func(_ *exprFE, a float64) float64 { return math.Ceil(a) })},
-	{name: "trunc", arity: 1, fn: wrap1(func(_ *exprFE, a float64) float64 { return math.Trunc(a) })},
-	{name: "round", arity: 1, fn: wrap1(func(_ *exprFE, a float64) float64 { return math.Round(a) })},
-	{name: "int", arity: 1, fn: wrap1(func(_ *exprFE, a float64) float64 { return math.Trunc(a) })},
-	{name: "sin", arity: 1, fn: wrap1(func(_ *exprFE, a float64) float64 { return math.Sin(a) })},
-	{name: "cos", arity: 1, fn: wrap1(func(_ *exprFE, a float64) float64 { return math.Cos(a) })},
-	{name: "tan", arity: 1, fn: wrap1(func(_ *exprFE, a float64) float64 { return math.Tan(a) })},
-	{name: "asin", arity: 1, fn: wrap1(func(_ *exprFE, a float64) float64 { return math.Asin(a) })},
-	{name: "acos", arity: 1, fn: wrap1(func(_ *exprFE, a float64) float64 { return math.Acos(a) })},
-	{name: "atan", arity: 1, fn: wrap1(func(_ *exprFE, a float64) float64 { return math.Atan(a) })},
-	{name: "atan2", arity: 2, fn: wrap2(func(_ *exprFE, a, b float64) float64 { return math.Atan2(a, b) })},
-	{name: "exp", arity: 1, fn: wrap1(func(_ *exprFE, a float64) float64 { return math.Exp(a) })},
-	{name: "log", arity: 1, fn: wrap1(opLog)},
-	{name: "log", arity: 2, fn: wrap2(opLog2)},
-	{name: "sqrt", arity: 1, fn: wrap1(func(_ *exprFE, a float64) float64 { return math.Sqrt(a) })},
-	{name: "pow", arity: 2, fn: wrap2(opPow)},
-	{name: "fmod", arity: 2, fn: wrap2(func(_ *exprFE, a, b float64) float64 { return math.Mod(a, b) })},
-	{name: "lerp", arity: 3, fn: wrap3(opLerp)},
-	{name: "clamp", arity: 1, fn: wrap1(opClamp)},
-	{name: "clamp", arity: 3, fn: wrap3(opClamp3)},
-	{name: "smoothstep", arity: 3, fn: wrap3(opSmoothstep)},
+func unaryFunction(name string) exprFunc {
+	switch name {
+	case "radians":
+		return opRadians
+	case "degrees":
+		return opDegrees
+	case "abs", "fabs":
+		return func(_ *exprFE, a, _, _ float64) float64 { return math.Abs(a) }
+	case "floor":
+		return func(_ *exprFE, a, _, _ float64) float64 { return math.Floor(a) }
+	case "ceil":
+		return func(_ *exprFE, a, _, _ float64) float64 { return math.Ceil(a) }
+	case "trunc", "int":
+		return func(_ *exprFE, a, _, _ float64) float64 { return math.Trunc(a) }
+	case "round":
+		return func(_ *exprFE, a, _, _ float64) float64 { return math.Round(a) }
+	case "sin":
+		return func(_ *exprFE, a, _, _ float64) float64 { return math.Sin(a) }
+	case "cos":
+		return func(_ *exprFE, a, _, _ float64) float64 { return math.Cos(a) }
+	case "tan":
+		return func(_ *exprFE, a, _, _ float64) float64 { return math.Tan(a) }
+	case "asin":
+		return func(_ *exprFE, a, _, _ float64) float64 { return math.Asin(a) }
+	case "acos":
+		return func(_ *exprFE, a, _, _ float64) float64 { return math.Acos(a) }
+	case "atan":
+		return func(_ *exprFE, a, _, _ float64) float64 { return math.Atan(a) }
+	case "exp":
+		return func(_ *exprFE, a, _, _ float64) float64 { return math.Exp(a) }
+	case "sqrt":
+		return func(_ *exprFE, a, _, _ float64) float64 { return math.Sqrt(a) }
+	}
+
+	return nil
 }
 
-// shared: reuse operator wrappers instead of allocating them for every parse.
-var (
-	negateDef   = builtinOp{arity: 1, fn: wrap1(opNegate)}
-	notDef      = builtinOp{arity: 1, fn: wrap1(opNot)}
-	powDef      = builtinOp{arity: 2, fn: wrap2(opPow)}
-	mulDef      = builtinOp{arity: 2, fn: wrap2(opMul)}
-	divDef      = builtinOp{arity: 2, fn: wrap2(opDiv)}
-	floorDivDef = builtinOp{arity: 2, fn: wrap2(opFloorDiv)}
-	modDef      = builtinOp{arity: 2, fn: wrap2(opMod)}
-	addDef      = builtinOp{arity: 2, fn: wrap2(opAdd)}
-	subDef      = builtinOp{arity: 2, fn: wrap2(opSub)}
-)
+func builtinFunctions(name string) [4]exprFunc {
+	switch name {
+	case "atan2":
+		return [4]exprFunc{2: func(_ *exprFE, a, b, _ float64) float64 { return math.Atan2(a, b) }}
+	case "log":
+		return [4]exprFunc{1: opLog, 2: opLog2}
+	case "pow":
+		return [4]exprFunc{2: opPow}
+	case "fmod":
+		return [4]exprFunc{2: func(_ *exprFE, a, b, _ float64) float64 { return math.Mod(a, b) }}
+	case "lerp":
+		return [4]exprFunc{3: opLerp}
+	case "clamp":
+		return [4]exprFunc{1: opClamp, 3: opClamp3}
+	case "smoothstep":
+		return [4]exprFunc{3: opSmoothstep}
+	}
 
-// shared: comparison chains reuse the same binary predicates.
-var (
-	cmpEqF = wrap2(opEq)
-	cmpNeF = wrap2(opNe)
-	cmpGtF = wrap2(opGt)
-	cmpGeF = wrap2(opGe)
-	cmpLtF = wrap2(opLt)
-	cmpLeF = wrap2(opLe)
-)
+	return [4]exprFunc{1: unaryFunction(name)}
+}
 
 func cmpFunc(token exprToken) exprFunc {
 	switch token {
 	case tokenEQ:
-		return cmpEqF
+		return opEq
 	case tokenNE:
-		return cmpNeF
+		return opNe
 	case '>':
-		return cmpGtF
+		return opGt
 	case tokenGE:
-		return cmpGeF
+		return opGe
 	case '<':
-		return cmpLtF
+		return opLt
 	case tokenLE:
-		return cmpLeF
+		return opLe
 	default:
 		return nil
 	}
@@ -512,7 +497,7 @@ func (op *exprOp) call(fe *exprFE, stack []float64, sp int) int {
 			return -1
 		}
 
-		res := op.fn(fe, stack[sp-1])
+		res := op.fn(fe, stack[sp-1], 0, 0)
 		fe.note(res, stack[sp-1])
 
 		stack[sp-1] = res
@@ -521,7 +506,7 @@ func (op *exprOp) call(fe *exprFE, stack []float64, sp int) int {
 			return -1
 		}
 
-		res := op.fn(fe, stack[sp-2], stack[sp-1])
+		res := op.fn(fe, stack[sp-2], stack[sp-1], 0)
 		fe.note(res, stack[sp-2], stack[sp-1])
 
 		stack[sp-2] = res
@@ -600,7 +585,7 @@ func (op *exprOp) jump(fe *exprFE, stack []float64, sp int) (int, int) {
 
 		// if the comparison fails, return 0 and jump to the end;
 		// otherwise keep b and proceed
-		if op.fn(fe, stack[sp-2], stack[sp-1]) == 0 {
+		if op.fn(fe, stack[sp-2], stack[sp-1], 0) == 0 {
 			stack[sp-2] = 0
 			offset = op.jmpOffset
 		} else {
@@ -742,7 +727,7 @@ func (s *exprParseState) addFunc(f builtinOp) bool {
 	switch f.arity {
 	case 1:
 		if s.constantArgs(1) {
-			result := f.fn(fe, s.ops[prev-1].dval)
+			result := f.fn(fe, s.ops[prev-1].dval, 0, 0)
 			fe.note(result, s.ops[prev-1].dval)
 
 			if fe.test() == 0 {
@@ -755,7 +740,7 @@ func (s *exprParseState) addFunc(f builtinOp) bool {
 		s.addOp(opFunc1, 0).fn = f.fn
 	case 2:
 		if s.constantArgs(2) {
-			result := f.fn(fe, s.ops[prev-2].dval, s.ops[prev-1].dval)
+			result := f.fn(fe, s.ops[prev-2].dval, s.ops[prev-1].dval, 0)
 			fe.note(result, s.ops[prev-2].dval, s.ops[prev-1].dval)
 
 			if fe.test() == 0 {
@@ -969,7 +954,7 @@ func (s *exprParseState) atom() bool {
 			return false
 		}
 
-		return s.addFunc(negateDef)
+		return s.addFunc(builtinOp{1, opNegate})
 	case '(':
 		return s.nextToken() && s.parseExpr() && s.token == ')' && s.nextToken()
 	case tokenNumber:
@@ -999,22 +984,6 @@ func (s *exprParseState) identifier(name string) bool {
 		return s.nextToken()
 	}
 
-	// builtin functions, other arities of the same name follow
-	for i := range builtinOps {
-		if name != builtinOps[i].name {
-			continue
-		}
-
-		args := s.functionArgs()
-		for j := i; j < len(builtinOps); j++ {
-			if builtinOps[j].arity == args && builtinOps[j].name == name {
-				return s.addFunc(builtinOps[j])
-			}
-		}
-
-		return false
-	}
-
 	// min and max take any positive count
 	if name == "min" || name == "max" {
 		count := s.functionArgs()
@@ -1030,6 +999,18 @@ func (s *exprParseState) identifier(name string) bool {
 		s.addOp(code, 1-count).ival = count
 
 		return true
+	}
+
+	functions := builtinFunctions(name)
+	if functions[1] == nil && functions[2] == nil && functions[3] == nil {
+		return false
+	}
+
+	arity := s.functionArgs()
+	for n, fn := range functions {
+		if n == arity && fn != nil {
+			return s.addFunc(builtinOp{arity, fn})
+		}
 	}
 
 	return false
@@ -1056,7 +1037,7 @@ func (s *exprParseState) unary() bool {
 			return false
 		}
 
-		return s.addFunc(powDef)
+		return s.addFunc(builtinOp{2, opPow})
 	}
 
 	return true
@@ -1072,13 +1053,13 @@ func (s *exprParseState) mul() bool {
 
 		switch s.token {
 		case '*':
-			f = mulDef
+			f = builtinOp{2, opMul}
 		case '/':
-			f = divDef
+			f = builtinOp{2, opDiv}
 		case tokenFloorDiv:
-			f = floorDivDef
+			f = builtinOp{2, opFloorDiv}
 		case '%':
-			f = modDef
+			f = builtinOp{2, opMod}
 		default:
 			return true
 		}
@@ -1095,9 +1076,9 @@ func (s *exprParseState) add() bool {
 	}
 
 	for s.token == '+' || s.token == '-' {
-		f := addDef
+		f := builtinOp{2, opAdd}
 		if s.token == '-' {
-			f = subDef
+			f = builtinOp{2, opSub}
 		}
 
 		if !s.nextToken() || !s.mul() || !s.addFunc(f) {
@@ -1169,7 +1150,7 @@ func (s *exprParseState) not() bool {
 			return false
 		}
 
-		return s.addFunc(notDef)
+		return s.addFunc(builtinOp{1, opNot})
 	}
 
 	return s.cmp()

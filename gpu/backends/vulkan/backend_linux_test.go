@@ -965,7 +965,7 @@ func alphaScene(s gpu.Sink) {
 func TestBackend_InitSink(t *testing.T) {
 	for _, shader := range []struct {
 		command  *exec.Cmd
-		embedded []byte
+		embedded string
 	}{
 		{exec.Command("glslc", "--target-env=vulkan1.1", "-O", "-o", "-", "shaders/sink.vert"), vertSPV},
 		{exec.Command("glslc", "--target-env=vulkan1.1", "-O", "-o", "-", "shaders/sink.frag"), fragSPV},
@@ -976,7 +976,7 @@ func TestBackend_InitSink(t *testing.T) {
 
 		out, err := shader.command.Output()
 		require.NoError(t, err, "%s", log.String())
-		require.Equal(t, shaderAssembly(t, shader.embedded), shaderAssembly(t, out), shader.command.String())
+		require.Equal(t, shaderAssembly(t, []byte(shader.embedded)), shaderAssembly(t, out), shader.command.String())
 	}
 }
 

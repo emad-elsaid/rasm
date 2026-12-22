@@ -30,8 +30,6 @@ func main() {
 
 import ("image/color"; "github.com/srwiley/rasterx")
 
-// shared: widgets reuse immutable icon paths across frames and windows.
-var (
 `)
 	tests.WriteString(header + "\nfunc allSVGs() []Icon {\nreturn []Icon{\n")
 
@@ -58,24 +56,20 @@ var (
 
 		name := identifier(src.name)
 		fmt.Fprintf(&tests, "%s(),\n", name)
+		fmt.Fprintf(&artwork, "type art%s struct{}\n\n", name)
+		fmt.Fprintf(&artwork, "func %s() Icon {\nreturn Icon{name:%q,svg:art%s{}}\n}\n\n", name, src.name, name)
+		fmt.Fprintf(&artwork, "func (art%s) kind() int8 {\nreturn %d\n}\n\n", name, src.kind)
 		fmt.Fprintf(
 			&artwork,
-			"art%s = artwork{name:%q,kind:%d,width:%g,height:%g,layers:[]layer{\n",
+			"func (art%s) artwork() artwork {\nreturn artwork{%g,%g,"+
+				"func(d *rasterx.Dasher,m rasterx.Matrix2D){drawLayers(d,m,[]layer{\n",
 			name,
-			src.name,
-			src.kind,
 			box.W,
 			box.H,
 		)
 
 		writeLayers(&artwork, icon, styles)
-		artwork.WriteString("}}\n")
-	}
-
-	artwork.WriteString(")\n")
-
-	for i := range svgIcons {
-		fmt.Fprintf(&artwork, "\nfunc %[1]s() Icon {\nreturn Icon{&art%[1]s}\n}\n", identifier(svgIcons[i].name))
+		artwork.WriteString("})}}\n}\n\n")
 	}
 
 	tests.WriteString("}\n}\n")

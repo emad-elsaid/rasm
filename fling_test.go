@@ -32,6 +32,41 @@ func TestVtVelocity(t *testing.T) {
 	}())
 }
 
+func TestSplinePosition(t *testing.T) {
+	const p1 = 0.5 * flingInflexion
+
+	lo := float32(0)
+
+	for i := range flingSamples {
+		target := float32(i) / flingSamples
+		hi := float32(1)
+
+		var want float32
+
+		for range 32 {
+			x := lo + (hi-lo)/2
+			coef := 3 * x * (1 - x)
+			at := coef*((1-x)*p1+x*flingInflexion) + x*x*x
+
+			if FAbs(at-target) < 1e-5 {
+				want = coef*((1-x)*0.5+x) + x*x*x
+
+				break
+			}
+
+			if at > target {
+				hi = x
+			} else {
+				lo = x
+			}
+		}
+
+		require.InDelta(t, want, splinePosition(i), 1e-6, "sample %d", i)
+	}
+
+	require.InDelta(t, 1, splinePosition(flingSamples), 0)
+}
+
 func TestFlingStart(t *testing.T) {
 	_, ok := flingStart(10, 1)
 	require.False(t, ok, "below the minimum fling velocity")

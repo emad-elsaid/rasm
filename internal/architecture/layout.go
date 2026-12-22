@@ -5,6 +5,7 @@ package architecture
 import (
 	"go/ast"
 	"go/token"
+	"path/filepath"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -14,6 +15,23 @@ func matchingSourceFiles(path string) (string, bool) {
 	stem, ok := strings.CutSuffix(path, "_test.go")
 
 	return strings.TrimSuffix(stem, "_bench") + ".go", ok
+}
+
+func matchingStructFiles(path string, systems, arches map[string]bool) string {
+	if source, ok := matchingSourceFiles(path); ok {
+		path = source
+	}
+
+	parts := strings.Split(strings.TrimSuffix(filepath.Base(path), ".go"), "_")
+	if len(parts) > 1 && arches[parts[len(parts)-1]] {
+		parts = parts[:len(parts)-1]
+	}
+
+	if len(parts) > 1 && systems[parts[len(parts)-1]] {
+		parts = parts[:len(parts)-1]
+	}
+
+	return strings.Join(parts, "")
 }
 
 func matchingTestFunctions(fn *ast.FuncDecl) string {

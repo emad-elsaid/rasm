@@ -1526,8 +1526,8 @@ func (ctx *Context) ThemeColor(key string) ([4]float32, bool) {
 		}
 	}
 
-	if i := findThemeKey(key); i >= 0 && themeKeys[i].kind == tkColor {
-		return RGBA(*themeKeyColor(ctx.ThemeSnapshot(), themeKeys[i])), true
+	if i := findThemeKey(key); i >= 0 && themeKeyAt(i).kind == tkColor {
+		return RGBA(*themeKeyColor(ctx.ThemeSnapshot(), themeKeyAt(i))), true
 	}
 
 	if e := themeCustomFind(ctx.themeText(), key); e != nil && e.isColor {
@@ -1540,7 +1540,7 @@ func (ctx *Context) ThemeColor(key string) ([4]float32, bool) {
 // ThemeNum looks up a numeric setting, including custom keys, in the active theme.
 func (ctx *Context) ThemeNum(key string) (float64, bool) {
 	if i := findThemeKey(key); i >= 0 {
-		return themeKeyGetNum(ctx.ThemeSnapshot(), themeKeys[i])
+		return themeKeyGetNum(ctx.ThemeSnapshot(), themeKeyAt(i))
 	}
 
 	if e := themeCustomFind(ctx.themeText(), key); e != nil && !e.isColor {
@@ -1560,7 +1560,7 @@ func (ctx *Context) ThemeSetColor(key string, c [4]float32) bool {
 	b := [4]uint8{toByte(c[0]), toByte(c[1]), toByte(c[2]), toByte(c[3])}
 
 	t := *ctx.ThemeSnapshot()
-	if !themeKeySetColor(&t, themeKeys[i], b) {
+	if !themeKeySetColor(&t, themeKeyAt(i), b) {
 		return false
 	}
 
@@ -1577,7 +1577,7 @@ func (ctx *Context) ThemeSetNum(key string, v float64) bool {
 	}
 
 	t := *ctx.ThemeSnapshot()
-	if !themeKeySetNum(&t, themeKeys[i], v) {
+	if !themeKeySetNum(&t, themeKeyAt(i), v) {
 		return false
 	}
 

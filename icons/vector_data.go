@@ -2,6 +2,8 @@
 
 package icons
 
+import "github.com/emad-elsaid/rasm/gpu"
+
 const (
 	line = iota
 	triangle
@@ -14,7 +16,7 @@ type op struct {
 	args [6]float32
 }
 
-func historyArrow(redo bool) []op {
+func historyArrow(redo bool) [15]op {
 	x := func(v float64) float32 {
 		if redo {
 			return float32(1 - v)
@@ -40,68 +42,77 @@ func historyArrow(redo bool) []op {
 		{x(.4442), .8031},
 	}
 
-	ops := make([]op, 0, len(points))
+	var ops [15]op
+
 	for i, p := range points[1:] {
 		prev := points[i]
 
-		ops = append(ops, op{line, [6]float32{prev[0], prev[1], p[0], p[1], 1.1}})
+		ops[i] = op{line, [6]float32{prev[0], prev[1], p[0], p[1], 1.1}}
 	}
 
-	return append(ops, op{triangle, [6]float32{x(.12), .3, x(.36), .24, x(.26), .48}})
+	ops[14] = op{triangle, [6]float32{x(.12), .3, x(.36), .24, x(.26), .48}}
+
+	return ops
 }
 
-// shared: these six immutable drawings have no SVG counterpart.
-var (
-	artCollection = artwork{name: "COLLECTION", ops: []op{
-		{frame, [6]float32{0.16, 0.24, 0.68, 0.56, 0.1, 1.0}},
-		{line, [6]float32{0.16, 0.42, 0.84, 0.42, 1.0, 0.0}},
-	}}
-	artMinus = artwork{name: "MINUS", ops: []op{
-		{line, [6]float32{0.18, 0.5, 0.82, 0.5, 1.2, 0.0}},
-	}}
-	artNew = artwork{name: "NEW", ops: []op{
-		{line, [6]float32{0.24, 0.1, 0.6, 0.1, 1.0, 0.0}},
-		{line, [6]float32{0.6, 0.1, 0.78, 0.28, 1.0, 0.0}},
-		{line, [6]float32{0.78, 0.28, 0.78, 0.9, 1.0, 0.0}},
-		{line, [6]float32{0.78, 0.9, 0.24, 0.9, 1.0, 0.0}},
-		{line, [6]float32{0.24, 0.9, 0.24, 0.1, 1.0, 0.0}},
-		{line, [6]float32{0.6, 0.1, 0.6, 0.28, 1.0, 0.0}},
-		{line, [6]float32{0.6, 0.28, 0.78, 0.28, 1.0, 0.0}},
-	}}
-	artRedo   = artwork{name: "REDO", ops: historyArrow(true)}
-	artSearch = artwork{name: "SEARCH", ops: []op{
-		{ring, [6]float32{0.43, 0.43, 0.24, 0.24, 1.0, 0.0}},
-		{line, [6]float32{0.6, 0.6, 0.84, 0.84, 1.5, 0.0}},
-	}}
-	artUndo = artwork{name: "UNDO", ops: historyArrow(false)}
-)
+func drawVector(icon Icon, r *gpu.Raster, x, y, size float32, c [4]float32) {
+	switch icon {
+	case Collection():
+		drawOps([]op{
+			{frame, [6]float32{0.16, 0.24, 0.68, 0.56, 0.1, 1.0}},
+			{line, [6]float32{0.16, 0.42, 0.84, 0.42, 1.0, 0.0}},
+		}, r, x, y, size, c)
+	case Minus():
+		drawOps([]op{
+			{line, [6]float32{0.18, 0.5, 0.82, 0.5, 1.2, 0.0}},
+		}, r, x, y, size, c)
+	case New():
+		drawOps([]op{
+			{line, [6]float32{0.24, 0.1, 0.6, 0.1, 1.0, 0.0}},
+			{line, [6]float32{0.6, 0.1, 0.78, 0.28, 1.0, 0.0}},
+			{line, [6]float32{0.78, 0.28, 0.78, 0.9, 1.0, 0.0}},
+			{line, [6]float32{0.78, 0.9, 0.24, 0.9, 1.0, 0.0}},
+			{line, [6]float32{0.24, 0.9, 0.24, 0.1, 1.0, 0.0}},
+			{line, [6]float32{0.6, 0.1, 0.6, 0.28, 1.0, 0.0}},
+			{line, [6]float32{0.6, 0.28, 0.78, 0.28, 1.0, 0.0}},
+		}, r, x, y, size, c)
+	case Redo(), Undo():
+		ops := historyArrow(icon == Redo())
+		drawOps(ops[:], r, x, y, size, c)
+	case Search():
+		drawOps([]op{
+			{ring, [6]float32{0.43, 0.43, 0.24, 0.24, 1.0, 0.0}},
+			{line, [6]float32{0.6, 0.6, 0.84, 0.84, 1.5, 0.0}},
+		}, r, x, y, size, c)
+	}
+}
 
 // Collection returns the collection vector icon.
 func Collection() Icon {
-	return Icon{&artCollection}
+	return Icon{name: "COLLECTION"}
 }
 
 // Minus returns the minus vector icon.
 func Minus() Icon {
-	return Icon{&artMinus}
+	return Icon{name: "MINUS"}
 }
 
 // New returns the new vector icon.
 func New() Icon {
-	return Icon{&artNew}
+	return Icon{name: "NEW"}
 }
 
 // Redo returns the redo vector icon.
 func Redo() Icon {
-	return Icon{&artRedo}
+	return Icon{name: "REDO"}
 }
 
 // Search returns the search vector icon.
 func Search() Icon {
-	return Icon{&artSearch}
+	return Icon{name: "SEARCH"}
 }
 
 // Undo returns the undo vector icon.
 func Undo() Icon {
-	return Icon{&artUndo}
+	return Icon{name: "UNDO"}
 }

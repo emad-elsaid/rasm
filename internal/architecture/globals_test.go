@@ -100,7 +100,7 @@ var cache = sync.OnceValues(open) // shared: cache
 			},
 		)
 		require.NoError(t, err)
-		require.Equal(t, map[string]bool{"pkg/a.go:a": false, "pkg/a.go:b": false, "pkg/a.go:c": true}, names)
+		require.Equal(t, map[string]bool{"pkg/a.go:a": false, "pkg/a.go:b": false, "pkg/a.go:c": false}, names)
 	})
 	t.Run("lookup data is private and read-only", func(t *testing.T) {
 		names, err := globals(fstest.MapFS{
@@ -145,15 +145,33 @@ func change() *int {
 			require.False(t, allowed, name)
 		}
 	})
-	t.Run("local writes do not affect a shadowed table", func(t *testing.T) {
+	t.Run("local writes do not affect a shadowed command table", func(t *testing.T) {
 		names, err := globals(fstest.MapFS{
-			"pkg/a.go": {Data: []byte(`package pkg
+			"cmd/demo/a.go": {Data: []byte(`package main
 var data = [...]int{1} // shared: fixed
 func f(data []int) { data[0]++ }
 `)},
 		})
 		require.NoError(t, err)
-		require.True(t, names["pkg/a.go:data"])
+		require.True(t, names["cmd/demo/a.go:data"])
+	})
+	t.Run("library declarations need no observed write", func(t *testing.T) {
+		names, err := globals(fstest.MapFS{
+			"pkg/a.go": {Data: []byte(`package pkg
+var data = [...]int{1} // shared: fixed
+//go:embed font
+var font string // shared: font
+var pattern = regexp.MustCompile("x") // shared: parser
+const immutable = "ok"
+var _ Reader = (*File)(nil)
+`)},
+		})
+		require.NoError(t, err)
+		require.Equal(
+			t,
+			map[string]bool{"pkg/a.go:data": false, "pkg/a.go:font": false, "pkg/a.go:pattern": false},
+			names,
+		)
 	})
 	t.Run("repository", func(t *testing.T) {
 		current, err := globals(os.DirFS("../.."))
@@ -161,7 +179,7 @@ func f(data []int) { data[0]++ }
 
 		for name, justified := range current {
 			if !justified {
-				t.Errorf("%s: use instance state; permitted globals require // shared: reason", name)
+				t.Errorf("%s: library variables are forbidden; permitted globals require // shared: reason", name)
 			}
 		}
 	})

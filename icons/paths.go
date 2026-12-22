@@ -16,20 +16,21 @@ import (
 
 // Icon is a comparable handle to shared artwork; the zero value denotes no icon.
 type Icon struct {
-	*artwork
+	name string
+	svg  interface {
+		kind() int8
+		artwork() artwork
+	}
 }
 
 // IsZero reports whether the handle has no artwork.
 func (icon Icon) IsZero() bool {
-	return icon.artwork == nil
+	return icon.name == ""
 }
 
 type artwork struct {
-	name          string
-	kind          int
 	width, height float64
-	layers        []layer
-	ops           []op
+	draw          func(*rasterx.Dasher, rasterx.Matrix2D)
 }
 
 type layer struct {
@@ -49,25 +50,26 @@ type stroke struct {
 
 // Name returns the original Blender name, or an empty string for the zero value.
 func (icon Icon) Name() string {
-	if icon.IsZero() {
-		return ""
-	}
-
 	return icon.name
 }
 
 // IsSVG reports whether the icon has precompiled SVG artwork.
 func (icon Icon) IsSVG() bool {
-	return !icon.IsZero() && icon.width > 0
+	return icon.svg != nil
 }
 
 // Tint returns the theme color for an icon with a preset tint.
 func (icon Icon) Tint() *[4]float32 {
-	if icon.IsZero() || icon.kind <= 0 {
+	if icon.svg == nil {
 		return nil
 	}
 
-	c := svgTints[icon.kind]
+	kind := icon.svg.kind()
+	if kind <= 0 {
+		return nil
+	}
+
+	c := svgTint(kind)
 
 	return &c
 }
@@ -79,15 +81,19 @@ func (icon Icon) SVGBitmapWithBorder(size int, c [4]float32, border uint8) *gpu.
 
 // DrawVector draws primitive artwork in a square at (x, y) and ignores SVGs.
 func (icon Icon) DrawVector(r *gpu.Raster, x, y, size float32, c [4]float32) {
-	if icon.IsZero() {
+	if icon.IsSVG() || icon.IsZero() {
 		return
 	}
 
+	drawVector(icon, r, x, y, size, c)
+}
+
+func drawOps(ops []op, r *gpu.Raster, x, y, size float32, c [4]float32) {
 	lw := max(1, size*0.085)
 	px := func(v float32) float32 { return x + v*size }
 	py := func(v float32) float32 { return y + v*size }
 
-	for _, op := range icon.ops {
+	for _, op := range ops {
 		a := op.args
 		switch op.kind {
 		case line:
@@ -102,10 +108,10 @@ func (icon Icon) DrawVector(r *gpu.Raster, x, y, size float32, c [4]float32) {
 	}
 }
 
-func (icon Icon) draw(d *rasterx.Dasher, target rasterx.Matrix2D) {
+func drawLayers(d *rasterx.Dasher, target rasterx.Matrix2D, layers []layer) {
 	var path rasterx.Path
 
-	for _, l := range icon.layers {
+	for _, l := range layers {
 		path = decodePath(path[:0], []byte(l.data))
 
 		m := target.Mult(l.matrix)

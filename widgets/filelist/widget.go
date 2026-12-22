@@ -79,15 +79,21 @@ const (
 	fbColNum  = 3
 )
 
-// shared: header clicks and row drawing must agree on column order.
-var fbColumns = [fbColNum]struct {
+type fbColumn struct {
 	name  string
 	sort  FBSort
 	align int
-}{
-	{"Name", FBSortAlpha, rasm.AlignLeft},
-	{"Date Modified", FBSortTime, rasm.AlignLeft},
-	{"Size", FBSortSize, rasm.AlignRight},
+}
+
+func columnInfo(c int) fbColumn {
+	switch c {
+	case fbColDate:
+		return fbColumn{"Date Modified", FBSortTime, rasm.AlignLeft}
+	case fbColSize:
+		return fbColumn{"Size", FBSortSize, rasm.AlignRight}
+	}
+
+	return fbColumn{"Name", FBSortAlpha, rasm.AlignLeft}
 }
 
 type fbLayout struct {
@@ -330,7 +336,7 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 	for c := fbColDate; c < fbColNum; c++ {
 		cr := rasm.R(fbColumnX(n, l, c)+l.colPad, t.Ymin, l.colW[c]-2*l.colPad, t.H())
 		if shown[c] {
-			rd.TextInPad(cr, details[c], rd.Theme.FileText, fbColumns[c].align, false, 0)
+			rd.TextInPad(cr, details[c], rd.Theme.FileText, columnInfo(c).align, false, 0)
 		}
 	}
 }
@@ -379,7 +385,7 @@ func fbDrawColumnHeader(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 	dividerPad := 0.2 * float32(l.headerH)
 	for c := range fbColNum {
 		sx := fbColumnX(n, l, c)
-		if f.Sort == fbColumns[c].sort { // the active sort triangle, 't' when inverted
+		if f.Sort == columnInfo(c).sort { // the active sort triangle, 't' when inverted
 			dir := byte('v')
 			if f.Invert {
 				dir = 't'
@@ -390,7 +396,7 @@ func fbDrawColumnHeader(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 		}
 
 		hr := rasm.R(sx+l.colPad, n.Y+l.borderY, l.colW[c]-2*l.colPad, l.headerH-l.borderY)
-		rd.TextInPad(hr, fbColumns[c].name, rd.Theme.FileText, rasm.AlignLeft, false, 0)
+		rd.TextInPad(hr, columnInfo(c).name, rd.Theme.FileText, rasm.AlignLeft, false, 0)
 
 		if c != fbColName {
 			rd.R.Line(float32(sx-1), float32(n.Y)+dividerPad, float32(sx-1),
@@ -466,8 +472,8 @@ func fbPressHeader(n *Filelist, l *fbLayout, e *rasm.InputEvent) int {
 	c := fbColumnAt(n, l, e.X)
 
 	if c >= 0 {
-		f.Invert = f.Sort == fbColumns[c].sort && !f.Invert
-		f.Sort = fbColumns[c].sort
+		f.Invert = f.Sort == columnInfo(c).sort && !f.Invert
+		f.Sort = columnInfo(c).sort
 		f.FilterSort()
 	}
 
@@ -1632,15 +1638,15 @@ func (f *Browser) ReadBookmarks() error {
 	for sc.Scan() {
 		line := sc.Text()
 		switch {
-		case line == fbSections[FBCatBookmarks]:
+		case line == sectionName(FBCatBookmarks):
 			cat = int(FBCatBookmarks)
-		case line == fbSections[FBCatRecent]:
+		case line == sectionName(FBCatRecent):
 			cat = int(FBCatRecent)
 		case strings.HasPrefix(line, "!#!"): // the label of the next path
 			label = line[3:]
 		case cat >= 0 && line != "":
 			if PathIsDir(line) { // paths that are gone are skipped
-				f.PlaceAdd(FBCategory(cat), line, label, fbSectionIcons[cat], false)
+				f.PlaceAdd(FBCategory(cat), line, label, sectionIcon(FBCategory(cat)), false)
 			}
 
 			label = ""
@@ -1674,7 +1680,7 @@ func (f *Browser) WriteBookmarks() error {
 	var b strings.Builder
 
 	for c := FBCatBookmarks; c <= FBCatRecent; c++ {
-		b.WriteString(fbSections[c] + "\n")
+		b.WriteString(sectionName(c) + "\n")
 
 		for _, p := range f.Places[c] {
 			if strings.ContainsAny(p.Path, "\r\n") {
@@ -1730,7 +1736,7 @@ func (f *Browser) AddRecent(dir string) {
 		f.PlaceRemove(FBCatRecent, old)
 	}
 
-	f.fbPlaceInsert(FBCatRecent, 0, dir, "", fbSectionIcons[FBCatRecent])
+	f.fbPlaceInsert(FBCatRecent, 0, dir, "", sectionIcon(FBCatRecent))
 
 	for f.RecentLimit > 0 && len(f.Places[FBCatRecent]) > f.RecentLimit {
 		f.PlaceRemove(FBCatRecent, len(f.Places[FBCatRecent])-1)
@@ -2731,11 +2737,31 @@ func (f *Browser) fbPlaceInsert(cat FBCategory, at int, path, label string, icon
 	f.placesChanged(cat)
 }
 
-// shared: saved and newly added places use the same section labels and icons.
-var (
-	fbSections     = [FBCatNum]string{"", "", "[Bookmarks]", "[Recent]"}
-	fbSectionIcons = [FBCatNum]icons.Icon{{}, {}, icons.Bookmarks(), icons.FileFolder()}
-)
+func sectionName(c FBCategory) string {
+	switch c {
+	case FBCatVolumes, FBCatSystem:
+		return ""
+	case FBCatBookmarks:
+		return "[Bookmarks]"
+	case FBCatRecent:
+		return "[Recent]"
+	}
+
+	return ""
+}
+
+func sectionIcon(c FBCategory) icons.Icon {
+	switch c {
+	case FBCatVolumes, FBCatSystem:
+		return icons.Icon{}
+	case FBCatBookmarks:
+		return icons.Bookmarks()
+	case FBCatRecent:
+		return icons.FileFolder()
+	}
+
+	return icons.Icon{}
+}
 
 // DefaultBookmarksPath uses $RASM_BOOKMARKS or the user's configuration directory.
 func DefaultBookmarksPath() string {
@@ -2747,7 +2773,7 @@ func DefaultBookmarksPath() string {
 }
 
 func (f *Browser) fbBookmarkDir() {
-	f.PlaceAdd(FBCatBookmarks, f.Dir, "", fbSectionIcons[FBCatBookmarks], false)
+	f.PlaceAdd(FBCatBookmarks, f.Dir, "", sectionIcon(FBCatBookmarks), false)
 	f.SaveBookmarks()
 }
 

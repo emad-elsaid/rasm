@@ -3,7 +3,6 @@
 package gpu
 
 import (
-	_ "embed"
 	"fmt"
 	"image"
 	"image/color"
@@ -24,15 +23,11 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-//go:embed assets/inter-variable.ttf
-var interData []byte // shared: immutable font bytes for all faces.
-
-//go:embed assets/Inter-LICENSE.txt
-var interLicense string // shared: license for the bundled font.
+//go:generate go run ../scripts/asset.go -- inter.go interData=assets/inter-variable.ttf interLicense=assets/Inter-LICENSE.txt
 
 // DefaultFont returns a private copy of the embedded variable Inter font.
 func DefaultFont() ([]byte, error) {
-	return slices.Clone(interData), nil
+	return []byte(interData), nil
 }
 
 // Font flags select text styles and language preferences.
@@ -250,7 +245,10 @@ func (tr *TextResources) interFont() *registeredFont {
 		// Keep the license in binaries that bundle the face.
 		runtime.KeepAlive(interLicense)
 
-		tr.inter = newRegistered("", 0, interData)
+		// The bundled font is parsed by sourceFont; both parsers borrow read-only bytes.
+		data := unsafe.Slice(unsafe.StringData(interData), len(interData))
+
+		tr.inter = &registeredFont{src: data}
 	}
 
 	return tr.inter
@@ -999,8 +997,7 @@ func (tr *TextResources) findFontFile(name string) string {
 
 // genericSource resolves generic monospace and serif families by filename.
 func (tr *TextResources) genericSource(name string, style int) *fontSource {
-	for i := range genericFiles {
-		g := genericFiles[i]
+	for _, g := range genericFiles() {
 		if !familyListed(g.names, name) {
 			continue
 		}

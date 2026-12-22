@@ -1661,56 +1661,65 @@ const (
 	sidesLR = (1 << RgnAlignLeft) | (1 << RgnAlignRight)
 )
 
-// shared: all areas resolve region names and IDs through the same definitions.
-var gRegionTypes = [RgnNum]regionTypeDef{
-	RgnHeader: {
-		Name: "header", Alignment: RgnAlignTop, AlignMask: sidesTB, PrefSizeY: HeaderHeight,
-		FixedHeight: true,
-	},
-	RgnToolHeader: {
-		Name: "tool_header", Alignment: RgnAlignTop, AlignMask: sidesTB, PrefSizeY: HeaderHeight,
-		Overlap: true, FixedHeight: true,
-	},
-	RgnFooter: {
-		Name: "footer", Alignment: RgnAlignBottom, AlignMask: sidesTB, PrefSizeY: HeaderHeight,
-		Overlap: true, FixedHeight: true,
-	},
-	// Reserve one preview row plus shelf padding.
-	RgnAssetShelf: {
-		Name: "asset_shelf", Alignment: RgnAlignBottom, AlignMask: sidesTB, PrefSizeY: 120,
-		Overlap: true,
-	},
-	RgnChannels: {Name: "channels", Alignment: RgnAlignLeft, AlignMask: sidesLR, PrefSizeX: 200},
-	RgnNavBar: {
-		Name: "nav_bar", Alignment: RgnAlignLeft, AlignMask: sidesLR,
-		PrefSizeX: uiNavigationRegionWidth,
-	},
-	RgnTools: {
-		Name: "toolbar", Alignment: RgnAlignLeft, AlignMask: sidesLR, PrefSizeX: uiToolbarWidth,
-		Overlap: true, SnapSize: toolsSnapSize,
-	},
-	RgnUI: {
-		Name: "sidebar", Alignment: RgnAlignRight, AlignMask: sidesLR, PrefSizeX: uiSidebarPanelWidth,
-		Overlap: true, CategoryTabs: true, SnapSize: panelSnapSize,
-	},
-	RgnExecute: {
-		Name: "execute", Alignment: RgnAlignBottom, AlignMask: sidesTB, PrefSizeY: HeaderHeight,
-		FixedHeight: true,
-	},
-	RgnHUD: {
-		Name: "hud", Alignment: RgnAlignFloat, AlignMask: 1 << RgnAlignFloat,
-		Overlap: true,
-	},
-	RgnWindow: {Name: "window", Alignment: RgnAlignNone, AlignMask: 1 << RgnAlignNone},
-}
-
 func regionTypeInfo(typ int) regionTypeDef {
-	return gRegionTypes[rasm.ClampI(typ, 0, RgnNum-1)]
+	switch rasm.ClampI(typ, 0, RgnNum-1) {
+	case RgnHeader:
+		return regionTypeDef{
+			Name: "header", Alignment: RgnAlignTop, AlignMask: sidesTB, PrefSizeY: HeaderHeight,
+			FixedHeight: true,
+		}
+	case RgnToolHeader:
+		return regionTypeDef{
+			Name: "tool_header", Alignment: RgnAlignTop, AlignMask: sidesTB, PrefSizeY: HeaderHeight,
+			Overlap: true, FixedHeight: true,
+		}
+	case RgnFooter:
+		return regionTypeDef{
+			Name: "footer", Alignment: RgnAlignBottom, AlignMask: sidesTB, PrefSizeY: HeaderHeight,
+			Overlap: true, FixedHeight: true,
+		}
+	case RgnAssetShelf:
+		return regionTypeDef{
+			Name: "asset_shelf", Alignment: RgnAlignBottom, AlignMask: sidesTB, PrefSizeY: 120,
+			Overlap: true,
+		}
+	case RgnChannels:
+		return regionTypeDef{Name: "channels", Alignment: RgnAlignLeft, AlignMask: sidesLR, PrefSizeX: 200}
+	case RgnNavBar:
+		return regionTypeDef{
+			Name: "nav_bar", Alignment: RgnAlignLeft, AlignMask: sidesLR,
+			PrefSizeX: uiNavigationRegionWidth,
+		}
+	case RgnTools:
+		return regionTypeDef{
+			Name: "toolbar", Alignment: RgnAlignLeft, AlignMask: sidesLR, PrefSizeX: uiToolbarWidth,
+			Overlap: true, SnapSize: toolsSnapSize,
+		}
+	case RgnUI:
+		return regionTypeDef{
+			Name: "sidebar", Alignment: RgnAlignRight, AlignMask: sidesLR, PrefSizeX: uiSidebarPanelWidth,
+			Overlap: true, CategoryTabs: true, SnapSize: panelSnapSize,
+		}
+	case RgnExecute:
+		return regionTypeDef{
+			Name: "execute", Alignment: RgnAlignBottom, AlignMask: sidesTB, PrefSizeY: HeaderHeight,
+			FixedHeight: true,
+		}
+	case RgnHUD:
+		return regionTypeDef{
+			Name: "hud", Alignment: RgnAlignFloat, AlignMask: 1 << RgnAlignFloat,
+			Overlap: true,
+		}
+	case RgnWindow:
+		return regionTypeDef{Name: "window", Alignment: RgnAlignNone, AlignMask: 1 << RgnAlignNone}
+	}
+
+	return regionTypeDef{}
 }
 
 func regionTypeFromName(name string) int {
 	for i := range RgnNum {
-		if gRegionTypes[i].Name == name {
+		if regionTypeInfo(i).Name == name {
 			return i
 		}
 	}

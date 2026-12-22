@@ -123,6 +123,21 @@ func TestEase_Eval(t *testing.T) {
 }
 
 func TestBezier(t *testing.T) {
+	t.Run("built-in samples match the solver", func(t *testing.T) {
+		require.Len(t, builtinSamples, 7*(easeLutN+1)*4)
+
+		for id := uint8(1); id <= 7; id++ {
+			p := builtinControl(id)
+			e := EaseBezier(p[0], p[1], p[2], p[3])
+			require.Equal(t, id, e.builtin)
+
+			for i := 1; i < easeLutN; i++ {
+				x := float32(i) / easeLutN
+				require.InDelta(t, bezier(p, x), e.Eval(x), 1e-6)
+			}
+		}
+	})
+
 	parsed, ok := ParseEase("cubic-bezier(0.25, 0.1, 0.35, 1)")
 	require.True(t, ok)
 

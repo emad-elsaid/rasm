@@ -7,12 +7,11 @@ in this repository, using `AGENTS.md` for project conventions.
 - Organize by ownership. Classify new package dependencies in `internal/architecture`.
 - Build apps with `app` and widgets. Build extensions with `rasm.Base` and capabilities.
 - Review exported changes in the pull request API comparison. Prefer one canonical operation per behavior.
-- Keep new state on its owner. Document any necessary new package variable with `// shared: reason`.
+- Keep state on its owner. Library Go files can't declare named package variables.
 - Keep renderer fixtures, callbacks and runtime constructors out of package variables, including in tests.
-- Keep lookup tables private and read-only. Return values or copies so callers can't edit shared data.
+- Use constants or functions that return values for fixed data.
 - Use a comparable key with a private identity token when objects from different owners must stay distinct.
 - Define error sentinels as typed constants so callers can use `errors.Is` without a writable variable.
-- In `anim` and `widgets`, limit package variables to nonempty lookup tables.
 - Run `go vet ./...`, `golangci-lint run ./...` and the headless tests.
 
 ## Writing documentation
@@ -92,7 +91,8 @@ scripts/test --json ./coretest -run '^TestRecording_Replay$'
 layout, and widget structure. It also checks that each test file has a matching source file.
 
 `golangci-lint` checks exported documentation. `internal/architecture` checks
-import boundaries and requires a `// shared: reason` comment for each package variable.
+import boundaries and rejects named package variables in library code.
+Tests, commands, and examples must explain each allowed package variable with `// shared: reason`.
 
 `--changed` compares the working tree to `HEAD`, including staged and untracked
 files. It selects Go packages, embedded inputs, and reverse dependencies including

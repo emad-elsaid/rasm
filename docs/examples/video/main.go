@@ -24,12 +24,7 @@ func main() {
 	}
 
 	// #region video
-	data, err := videoclip.Files().ReadFile("sample.mp4")
-	if err != nil {
-		panic(err)
-	}
-
-	view := video.New(bytes.NewReader(data), video.Opt{Fill: true, Loop: true})
+	view := video.New(bytes.NewReader(videoclip.Bytes()), video.Opt{Fill: true, Loop: true})
 	// #endregion video
 	example.Show("Video playback", 640, 400, view)
 }

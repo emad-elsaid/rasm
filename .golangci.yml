@@ -110,6 +110,11 @@ linters:
         source: 'os\.MkdirAll\(outDir, 0o755\)|os\.WriteFile\(filepath\.Join\(dir, "wasm_exec\.js"\), b, 0o644\)'
         text: '^G(301|306):'
         linters: [gosec]
+      # User-approved G103 exception: borrow immutable Inter data without a copy per renderer.
+      - path: '^gpu/text\.go$'
+        source: '^\s*data := unsafe\.Slice\(unsafe\.StringData\(interData\), len\(interData\)\)$'
+        text: '^G103:'
+        linters: [gosec]
       # Native ABI pointers and mapped buffers require unsafe operations.
       - path: '^(cmd/viewport/(vulkan_linux|scene_(windows|darwin))|shell/desktop_windows)\.go$'
         source: 'unsafe\.'

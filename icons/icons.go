@@ -10,21 +10,22 @@ import (
 	"github.com/srwiley/rasterx"
 )
 
-// shared: all SVG artwork uses the same palette indexed by icon kind.
-var svgTints = [9][4]float32{
-	{0, 0, 0, 0},
-	{0xcc / 255.0, 0xcc / 255.0, 0xcc / 255.0, 1}, // scene
-	{1, 1, 1, 1}, // collection
-	{0xe1 / 255.0, 0x96 / 255.0, 0x58 / 255.0, 1}, // object
-	{0x00 / 255.0, 0xd4 / 255.0, 0xa3 / 255.0, 1}, // object data
-	{0x74 / 255.0, 0xa2 / 255.0, 0xff / 255.0, 1}, // modifier
-	{0xcc / 255.0, 0x66 / 255.0, 0x70 / 255.0, 1}, // shading
-	{0xcc / 255.0, 0xad / 255.0, 0x63 / 255.0, 1}, // folder
-	{204 / 255.0, 48 / 255.0, 72 / 255.0, 1},      // fund
+func svgTint(kind int8) [4]float32 {
+	return [9][4]float32{
+		{0, 0, 0, 0},
+		{0xcc / 255.0, 0xcc / 255.0, 0xcc / 255.0, 1}, // scene
+		{1, 1, 1, 1}, // collection
+		{0xe1 / 255.0, 0x96 / 255.0, 0x58 / 255.0, 1}, // object
+		{0x00 / 255.0, 0xd4 / 255.0, 0xa3 / 255.0, 1}, // object data
+		{0x74 / 255.0, 0xa2 / 255.0, 0xff / 255.0, 1}, // modifier
+		{0xcc / 255.0, 0x66 / 255.0, 0x70 / 255.0, 1}, // shading
+		{0xcc / 255.0, 0xad / 255.0, 0x63 / 255.0, 1}, // folder
+		{204 / 255.0, 48 / 255.0, 72 / 255.0, 1},      // fund
+	}[kind]
 }
 
 type cacheKey struct {
-	icon  Icon
+	name  string
 	size  int
 	color uint32
 }
@@ -36,7 +37,7 @@ type Cache struct {
 	entries map[cacheKey]*gpu.Pixmap
 }
 
-func rasterizeSVG(icon Icon, size int) *image.RGBA {
+func rasterizeSVG(icon artwork, size int) *image.RGBA {
 	vbW, vbH := float32(icon.width), float32(icon.height)
 	if vbW <= 0 || vbH <= 0 {
 		return nil
@@ -71,7 +72,7 @@ func (cache *Cache) Bitmap(icon Icon, size int, c [4]float32, border uint8) *gpu
 
 	size = max(1, size)
 
-	colored := icon.kind < 0
+	colored := icon.svg.kind() < 0
 
 	var rgb uint32
 
@@ -79,7 +80,7 @@ func (cache *Cache) Bitmap(icon Icon, size int, c [4]float32, border uint8) *gpu
 		rgb = uint32(c[0]*255+0.5)<<16 | uint32(c[1]*255+0.5)<<8 | uint32(c[2]*255+0.5)
 	}
 
-	key := cacheKey{icon, size, rgb | uint32(border)<<24}
+	key := cacheKey{icon.name, size, rgb | uint32(border)<<24}
 
 	if cache != nil {
 		if p := cache.entries[key]; p != nil {
@@ -87,7 +88,7 @@ func (cache *Cache) Bitmap(icon Icon, size int, c [4]float32, border uint8) *gpu
 		}
 	}
 
-	img := rasterizeSVG(icon, size)
+	img := rasterizeSVG(icon.svg.artwork(), size)
 	if img == nil {
 		return nil
 	}

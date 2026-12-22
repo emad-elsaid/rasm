@@ -131,390 +131,183 @@ func tkey(name, blender string, kind themeKeyKind, slot int) themeKey {
 	return themeKey{name: name, blender: blender, kind: kind, set: -1, field: slot}
 }
 
-// shared: theme files use one schema mapping keys to style fields.
-var themeKeys = [...]themeKey{
-	wkey("button.border", "user_interface.wcol_regular.outline", tkColor, setRegular, colOutline),
-	wkey("button.border.selected", "user_interface.wcol_regular.outline_sel", tkColor, setRegular, colOutlineSel),
-	wkey("button.background", "user_interface.wcol_regular.inner", tkColor, setRegular, colInner),
-	wkey("button.background.selected", "user_interface.wcol_regular.inner_sel", tkColor, setRegular, colInnerSel),
-	wkey("button.fill", "user_interface.wcol_regular.item", tkColor, setRegular, colItem),
-	wkey("button.text", "user_interface.wcol_regular.text", tkColor, setRegular, colText),
-	wkey("button.text.selected", "user_interface.wcol_regular.text_sel", tkColor, setRegular, colTextSel),
-	wkey("button.gradient.enabled", "user_interface.wcol_regular.show_shaded", tkFlag, setRegular, wfShaded),
-	wkey("button.gradient.top", "user_interface.wcol_regular.shadetop", tkShort, setRegular, wfShadetop),
-	wkey("button.gradient.bottom", "user_interface.wcol_regular.shadedown", tkShort, setRegular, wfShadedown),
-	wkey("button.roundness", "user_interface.wcol_regular.roundness", tkFloat, setRegular, wfRoundness),
-	wkey("button.border.width", "", tkBorder, setRegular, wfBorder),
-	wkey("button.emboss.enabled", "", tkEmboss, setRegular, wfEmboss),
-	wcorner("button.corners.top_left", setRegular, CnrTL),
-	wcorner("button.corners.top_right", setRegular, CnrTR),
-	wcorner("button.corners.bottom_right", setRegular, CnrBR),
-	wcorner("button.corners.bottom_left", setRegular, CnrBL),
-	wkey("tool_button.border", "user_interface.wcol_tool.outline", tkColor, setTool, colOutline),
-	wkey("tool_button.border.selected", "user_interface.wcol_tool.outline_sel", tkColor, setTool, colOutlineSel),
-	wkey("tool_button.background", "user_interface.wcol_tool.inner", tkColor, setTool, colInner),
-	wkey("tool_button.background.selected", "user_interface.wcol_tool.inner_sel", tkColor, setTool, colInnerSel),
-	wkey("tool_button.fill", "user_interface.wcol_tool.item", tkColor, setTool, colItem),
-	wkey("tool_button.text", "user_interface.wcol_tool.text", tkColor, setTool, colText),
-	wkey("tool_button.text.selected", "user_interface.wcol_tool.text_sel", tkColor, setTool, colTextSel),
-	wkey("tool_button.gradient.enabled", "user_interface.wcol_tool.show_shaded", tkFlag, setTool, wfShaded),
-	wkey("tool_button.gradient.top", "user_interface.wcol_tool.shadetop", tkShort, setTool, wfShadetop),
-	wkey("tool_button.gradient.bottom", "user_interface.wcol_tool.shadedown", tkShort, setTool, wfShadedown),
-	wkey("tool_button.roundness", "user_interface.wcol_tool.roundness", tkFloat, setTool, wfRoundness),
-	wkey("tool_button.border.width", "", tkBorder, setTool, wfBorder),
-	wkey("tool_button.emboss.enabled", "", tkEmboss, setTool, wfEmboss),
-	wcorner("tool_button.corners.top_left", setTool, CnrTL),
-	wcorner("tool_button.corners.top_right", setTool, CnrTR),
-	wcorner("tool_button.corners.bottom_right", setTool, CnrBR),
-	wcorner("tool_button.corners.bottom_left", setTool, CnrBL),
-	wkey("toggle_button.border", "user_interface.wcol_toggle.outline", tkColor, setToggle, colOutline),
-	wkey("toggle_button.border.selected", "user_interface.wcol_toggle.outline_sel", tkColor, setToggle, colOutlineSel),
-	wkey("toggle_button.background", "user_interface.wcol_toggle.inner", tkColor, setToggle, colInner),
-	wkey("toggle_button.background.selected", "user_interface.wcol_toggle.inner_sel", tkColor, setToggle, colInnerSel),
-	wkey("toggle_button.fill", "user_interface.wcol_toggle.item", tkColor, setToggle, colItem),
-	wkey("toggle_button.text", "user_interface.wcol_toggle.text", tkColor, setToggle, colText),
-	wkey("toggle_button.text.selected", "user_interface.wcol_toggle.text_sel", tkColor, setToggle, colTextSel),
-	wkey("toggle_button.gradient.enabled", "user_interface.wcol_toggle.show_shaded", tkFlag, setToggle, wfShaded),
-	wkey("toggle_button.gradient.top", "user_interface.wcol_toggle.shadetop", tkShort, setToggle, wfShadetop),
-	wkey("toggle_button.gradient.bottom", "user_interface.wcol_toggle.shadedown", tkShort, setToggle, wfShadedown),
-	wkey("toggle_button.roundness", "user_interface.wcol_toggle.roundness", tkFloat, setToggle, wfRoundness),
-	wkey("toggle_button.border.width", "", tkBorder, setToggle, wfBorder),
-	wkey("toggle_button.emboss.enabled", "", tkEmboss, setToggle, wfEmboss),
-	wcorner("toggle_button.corners.top_left", setToggle, CnrTL),
-	wcorner("toggle_button.corners.top_right", setToggle, CnrTR),
-	wcorner("toggle_button.corners.bottom_right", setToggle, CnrBR),
-	wcorner("toggle_button.corners.bottom_left", setToggle, CnrBL),
-	wkey("radio_button.border", "user_interface.wcol_radio.outline", tkColor, setRadio, colOutline),
-	wkey("radio_button.border.selected", "user_interface.wcol_radio.outline_sel", tkColor, setRadio, colOutlineSel),
-	wkey("radio_button.background", "user_interface.wcol_radio.inner", tkColor, setRadio, colInner),
-	wkey("radio_button.background.selected", "user_interface.wcol_radio.inner_sel", tkColor, setRadio, colInnerSel),
-	wkey("radio_button.fill", "user_interface.wcol_radio.item", tkColor, setRadio, colItem),
-	wkey("radio_button.text", "user_interface.wcol_radio.text", tkColor, setRadio, colText),
-	wkey("radio_button.text.selected", "user_interface.wcol_radio.text_sel", tkColor, setRadio, colTextSel),
-	wkey("radio_button.gradient.enabled", "user_interface.wcol_radio.show_shaded", tkFlag, setRadio, wfShaded),
-	wkey("radio_button.gradient.top", "user_interface.wcol_radio.shadetop", tkShort, setRadio, wfShadetop),
-	wkey("radio_button.gradient.bottom", "user_interface.wcol_radio.shadedown", tkShort, setRadio, wfShadedown),
-	wkey("radio_button.roundness", "user_interface.wcol_radio.roundness", tkFloat, setRadio, wfRoundness),
-	wkey("radio_button.border.width", "", tkBorder, setRadio, wfBorder),
-	wkey("radio_button.emboss.enabled", "", tkEmboss, setRadio, wfEmboss),
-	wcorner("radio_button.corners.top_left", setRadio, CnrTL),
-	wcorner("radio_button.corners.top_right", setRadio, CnrTR),
-	wcorner("radio_button.corners.bottom_right", setRadio, CnrBR),
-	wcorner("radio_button.corners.bottom_left", setRadio, CnrBL),
-	wkey("checkbox.border", "user_interface.wcol_option.outline", tkColor, setOption, colOutline),
-	wkey("checkbox.border.selected", "user_interface.wcol_option.outline_sel", tkColor, setOption, colOutlineSel),
-	wkey("checkbox.background", "user_interface.wcol_option.inner", tkColor, setOption, colInner),
-	wkey("checkbox.background.selected", "user_interface.wcol_option.inner_sel", tkColor, setOption, colInnerSel),
-	wkey("checkbox.fill", "user_interface.wcol_option.item", tkColor, setOption, colItem),
-	wkey("checkbox.text", "user_interface.wcol_option.text", tkColor, setOption, colText),
-	wkey("checkbox.text.selected", "user_interface.wcol_option.text_sel", tkColor, setOption, colTextSel),
-	wkey("checkbox.gradient.enabled", "user_interface.wcol_option.show_shaded", tkFlag, setOption, wfShaded),
-	wkey("checkbox.gradient.top", "user_interface.wcol_option.shadetop", tkShort, setOption, wfShadetop),
-	wkey("checkbox.gradient.bottom", "user_interface.wcol_option.shadedown", tkShort, setOption, wfShadedown),
-	wkey("checkbox.roundness", "user_interface.wcol_option.roundness", tkFloat, setOption, wfRoundness),
-	wkey("checkbox.border.width", "", tkBorder, setOption, wfBorder),
-	wkey("checkbox.emboss.enabled", "", tkEmboss, setOption, wfEmboss),
-	wcorner("checkbox.corners.top_left", setOption, CnrTL),
-	wcorner("checkbox.corners.top_right", setOption, CnrTR),
-	wcorner("checkbox.corners.bottom_right", setOption, CnrBR),
-	wcorner("checkbox.corners.bottom_left", setOption, CnrBL),
-	wkey("text_field.border", "user_interface.wcol_text.outline", tkColor, setTextfield, colOutline),
-	wkey("text_field.border.selected", "user_interface.wcol_text.outline_sel", tkColor, setTextfield, colOutlineSel),
-	wkey("text_field.background", "user_interface.wcol_text.inner", tkColor, setTextfield, colInner),
-	wkey("text_field.background.selected", "user_interface.wcol_text.inner_sel", tkColor, setTextfield, colInnerSel),
-	wkey("text_field.fill", "user_interface.wcol_text.item", tkColor, setTextfield, colItem),
-	wkey("text_field.text", "user_interface.wcol_text.text", tkColor, setTextfield, colText),
-	wkey("text_field.text.selected", "user_interface.wcol_text.text_sel", tkColor, setTextfield, colTextSel),
-	wkey("text_field.gradient.enabled", "user_interface.wcol_text.show_shaded", tkFlag, setTextfield, wfShaded),
-	wkey("text_field.gradient.top", "user_interface.wcol_text.shadetop", tkShort, setTextfield, wfShadetop),
-	wkey("text_field.gradient.bottom", "user_interface.wcol_text.shadedown", tkShort, setTextfield, wfShadedown),
-	wkey("text_field.roundness", "user_interface.wcol_text.roundness", tkFloat, setTextfield, wfRoundness),
-	wkey("text_field.border.width", "", tkBorder, setTextfield, wfBorder),
-	wkey("text_field.emboss.enabled", "", tkEmboss, setTextfield, wfEmboss),
-	wcorner("text_field.corners.top_left", setTextfield, CnrTL),
-	wcorner("text_field.corners.top_right", setTextfield, CnrTR),
-	wcorner("text_field.corners.bottom_right", setTextfield, CnrBR),
-	wcorner("text_field.corners.bottom_left", setTextfield, CnrBL),
-	wkey("number_field.border", "user_interface.wcol_num.outline", tkColor, setNumber, colOutline),
-	wkey("number_field.border.selected", "user_interface.wcol_num.outline_sel", tkColor, setNumber, colOutlineSel),
-	wkey("number_field.background", "user_interface.wcol_num.inner", tkColor, setNumber, colInner),
-	wkey("number_field.background.selected", "user_interface.wcol_num.inner_sel", tkColor, setNumber, colInnerSel),
-	wkey("number_field.fill", "user_interface.wcol_num.item", tkColor, setNumber, colItem),
-	wkey("number_field.text", "user_interface.wcol_num.text", tkColor, setNumber, colText),
-	wkey("number_field.text.selected", "user_interface.wcol_num.text_sel", tkColor, setNumber, colTextSel),
-	wkey("number_field.gradient.enabled", "user_interface.wcol_num.show_shaded", tkFlag, setNumber, wfShaded),
-	wkey("number_field.gradient.top", "user_interface.wcol_num.shadetop", tkShort, setNumber, wfShadetop),
-	wkey("number_field.gradient.bottom", "user_interface.wcol_num.shadedown", tkShort, setNumber, wfShadedown),
-	wkey("number_field.roundness", "user_interface.wcol_num.roundness", tkFloat, setNumber, wfRoundness),
-	wkey("number_field.border.width", "", tkBorder, setNumber, wfBorder),
-	wkey("number_field.emboss.enabled", "", tkEmboss, setNumber, wfEmboss),
-	wcorner("number_field.corners.top_left", setNumber, CnrTL),
-	wcorner("number_field.corners.top_right", setNumber, CnrTR),
-	wcorner("number_field.corners.bottom_right", setNumber, CnrBR),
-	wcorner("number_field.corners.bottom_left", setNumber, CnrBL),
-	wkey("slider.border", "user_interface.wcol_numslider.outline", tkColor, setNumslider, colOutline),
-	wkey("slider.border.selected", "user_interface.wcol_numslider.outline_sel", tkColor, setNumslider, colOutlineSel),
-	wkey("slider.background", "user_interface.wcol_numslider.inner", tkColor, setNumslider, colInner),
-	wkey("slider.background.selected", "user_interface.wcol_numslider.inner_sel", tkColor, setNumslider, colInnerSel),
-	wkey("slider.fill", "user_interface.wcol_numslider.item", tkColor, setNumslider, colItem),
-	wkey("slider.text", "user_interface.wcol_numslider.text", tkColor, setNumslider, colText),
-	wkey("slider.text.selected", "user_interface.wcol_numslider.text_sel", tkColor, setNumslider, colTextSel),
-	wkey("slider.gradient.enabled", "user_interface.wcol_numslider.show_shaded", tkFlag, setNumslider, wfShaded),
-	wkey("slider.gradient.top", "user_interface.wcol_numslider.shadetop", tkShort, setNumslider, wfShadetop),
-	wkey("slider.gradient.bottom", "user_interface.wcol_numslider.shadedown", tkShort, setNumslider, wfShadedown),
-	wkey("slider.roundness", "user_interface.wcol_numslider.roundness", tkFloat, setNumslider, wfRoundness),
-	wkey("slider.border.width", "", tkBorder, setNumslider, wfBorder),
-	wkey("slider.emboss.enabled", "", tkEmboss, setNumslider, wfEmboss),
-	wcorner("slider.corners.top_left", setNumslider, CnrTL),
-	wcorner("slider.corners.top_right", setNumslider, CnrTR),
-	wcorner("slider.corners.bottom_right", setNumslider, CnrBR),
-	wcorner("slider.corners.bottom_left", setNumslider, CnrBL),
-	wkey("menu.border", "user_interface.wcol_menu.outline", tkColor, setMenu, colOutline),
-	wkey("menu.border.selected", "user_interface.wcol_menu.outline_sel", tkColor, setMenu, colOutlineSel),
-	wkey("menu.background", "user_interface.wcol_menu.inner", tkColor, setMenu, colInner),
-	wkey("menu.background.selected", "user_interface.wcol_menu.inner_sel", tkColor, setMenu, colInnerSel),
-	wkey("menu.fill", "user_interface.wcol_menu.item", tkColor, setMenu, colItem),
-	wkey("menu.text", "user_interface.wcol_menu.text", tkColor, setMenu, colText),
-	wkey("menu.text.selected", "user_interface.wcol_menu.text_sel", tkColor, setMenu, colTextSel),
-	wkey("menu.gradient.enabled", "user_interface.wcol_menu.show_shaded", tkFlag, setMenu, wfShaded),
-	wkey("menu.gradient.top", "user_interface.wcol_menu.shadetop", tkShort, setMenu, wfShadetop),
-	wkey("menu.gradient.bottom", "user_interface.wcol_menu.shadedown", tkShort, setMenu, wfShadedown),
-	wkey("menu.roundness", "user_interface.wcol_menu.roundness", tkFloat, setMenu, wfRoundness),
-	wkey("menu.border.width", "", tkBorder, setMenu, wfBorder),
-	wkey("menu.emboss.enabled", "", tkEmboss, setMenu, wfEmboss),
-	wcorner("menu.corners.top_left", setMenu, CnrTL),
-	wcorner("menu.corners.top_right", setMenu, CnrTR),
-	wcorner("menu.corners.bottom_right", setMenu, CnrBR),
-	wcorner("menu.corners.bottom_left", setMenu, CnrBL),
-	wkey("dropdown.border", "user_interface.wcol_pulldown.outline", tkColor, setPulldown, colOutline),
-	wkey("dropdown.border.selected", "user_interface.wcol_pulldown.outline_sel", tkColor, setPulldown, colOutlineSel),
-	wkey("dropdown.background", "user_interface.wcol_pulldown.inner", tkColor, setPulldown, colInner),
-	wkey("dropdown.background.selected", "user_interface.wcol_pulldown.inner_sel", tkColor, setPulldown, colInnerSel),
-	wkey("dropdown.fill", "user_interface.wcol_pulldown.item", tkColor, setPulldown, colItem),
-	wkey("dropdown.text", "user_interface.wcol_pulldown.text", tkColor, setPulldown, colText),
-	wkey("dropdown.text.selected", "user_interface.wcol_pulldown.text_sel", tkColor, setPulldown, colTextSel),
-	wkey("dropdown.gradient.enabled", "user_interface.wcol_pulldown.show_shaded", tkFlag, setPulldown, wfShaded),
-	wkey("dropdown.gradient.top", "user_interface.wcol_pulldown.shadetop", tkShort, setPulldown, wfShadetop),
-	wkey("dropdown.gradient.bottom", "user_interface.wcol_pulldown.shadedown", tkShort, setPulldown, wfShadedown),
-	wkey("dropdown.roundness", "user_interface.wcol_pulldown.roundness", tkFloat, setPulldown, wfRoundness),
-	wkey("dropdown.border.width", "", tkBorder, setPulldown, wfBorder),
-	wkey("dropdown.emboss.enabled", "", tkEmboss, setPulldown, wfEmboss),
-	wcorner("dropdown.corners.top_left", setPulldown, CnrTL),
-	wcorner("dropdown.corners.top_right", setPulldown, CnrTR),
-	wcorner("dropdown.corners.bottom_right", setPulldown, CnrBR),
-	wcorner("dropdown.corners.bottom_left", setPulldown, CnrBL),
-	wkey("popup.border", "user_interface.wcol_menu_back.outline", tkColor, setMenuBack, colOutline),
-	wkey("popup.border.selected", "user_interface.wcol_menu_back.outline_sel", tkColor, setMenuBack, colOutlineSel),
-	wkey("popup.background", "user_interface.wcol_menu_back.inner", tkColor, setMenuBack, colInner),
-	wkey("popup.background.selected", "user_interface.wcol_menu_back.inner_sel", tkColor, setMenuBack, colInnerSel),
-	wkey("popup.fill", "user_interface.wcol_menu_back.item", tkColor, setMenuBack, colItem),
-	wkey("popup.text", "user_interface.wcol_menu_back.text", tkColor, setMenuBack, colText),
-	wkey("popup.text.selected", "user_interface.wcol_menu_back.text_sel", tkColor, setMenuBack, colTextSel),
-	wkey("popup.gradient.enabled", "user_interface.wcol_menu_back.show_shaded", tkFlag, setMenuBack, wfShaded),
-	wkey("popup.gradient.top", "user_interface.wcol_menu_back.shadetop", tkShort, setMenuBack, wfShadetop),
-	wkey("popup.gradient.bottom", "user_interface.wcol_menu_back.shadedown", tkShort, setMenuBack, wfShadedown),
-	wkey("popup.roundness", "user_interface.wcol_menu_back.roundness", tkFloat, setMenuBack, wfRoundness),
-	wkey("popup.border.width", "", tkBorder, setMenuBack, wfBorder),
-	wkey("popup.emboss.enabled", "", tkEmboss, setMenuBack, wfEmboss),
-	wcorner("popup.corners.top_left", setMenuBack, CnrTL),
-	wcorner("popup.corners.top_right", setMenuBack, CnrTR),
-	wcorner("popup.corners.bottom_right", setMenuBack, CnrBR),
-	wcorner("popup.corners.bottom_left", setMenuBack, CnrBL),
-	wkey("menu_item.border", "user_interface.wcol_menu_item.outline", tkColor, setMenuItem, colOutline),
-	wkey("menu_item.border.selected", "user_interface.wcol_menu_item.outline_sel", tkColor, setMenuItem, colOutlineSel),
-	wkey("menu_item.background", "user_interface.wcol_menu_item.inner", tkColor, setMenuItem, colInner),
-	wkey("menu_item.background.selected", "user_interface.wcol_menu_item.inner_sel", tkColor, setMenuItem, colInnerSel),
-	wkey("menu_item.fill", "user_interface.wcol_menu_item.item", tkColor, setMenuItem, colItem),
-	wkey("menu_item.text", "user_interface.wcol_menu_item.text", tkColor, setMenuItem, colText),
-	wkey("menu_item.text.selected", "user_interface.wcol_menu_item.text_sel", tkColor, setMenuItem, colTextSel),
-	wkey("menu_item.gradient.enabled", "user_interface.wcol_menu_item.show_shaded", tkFlag, setMenuItem, wfShaded),
-	wkey("menu_item.gradient.top", "user_interface.wcol_menu_item.shadetop", tkShort, setMenuItem, wfShadetop),
-	wkey("menu_item.gradient.bottom", "user_interface.wcol_menu_item.shadedown", tkShort, setMenuItem, wfShadedown),
-	wkey("menu_item.roundness", "user_interface.wcol_menu_item.roundness", tkFloat, setMenuItem, wfRoundness),
-	wkey("menu_item.border.width", "", tkBorder, setMenuItem, wfBorder),
-	wkey("menu_item.emboss.enabled", "", tkEmboss, setMenuItem, wfEmboss),
-	wcorner("menu_item.corners.top_left", setMenuItem, CnrTL),
-	wcorner("menu_item.corners.top_right", setMenuItem, CnrTR),
-	wcorner("menu_item.corners.bottom_right", setMenuItem, CnrBR),
-	wcorner("menu_item.corners.bottom_left", setMenuItem, CnrBL),
-	wkey("list_item.border", "user_interface.wcol_list_item.outline", tkColor, setListItem, colOutline),
-	wkey("list_item.border.selected", "user_interface.wcol_list_item.outline_sel", tkColor, setListItem, colOutlineSel),
-	wkey("list_item.background", "user_interface.wcol_list_item.inner", tkColor, setListItem, colInner),
-	wkey("list_item.background.selected", "user_interface.wcol_list_item.inner_sel", tkColor, setListItem, colInnerSel),
-	wkey("list_item.fill", "user_interface.wcol_list_item.item", tkColor, setListItem, colItem),
-	wkey("list_item.text", "user_interface.wcol_list_item.text", tkColor, setListItem, colText),
-	wkey("list_item.text.selected", "user_interface.wcol_list_item.text_sel", tkColor, setListItem, colTextSel),
-	wkey("list_item.gradient.enabled", "user_interface.wcol_list_item.show_shaded", tkFlag, setListItem, wfShaded),
-	wkey("list_item.gradient.top", "user_interface.wcol_list_item.shadetop", tkShort, setListItem, wfShadetop),
-	wkey("list_item.gradient.bottom", "user_interface.wcol_list_item.shadedown", tkShort, setListItem, wfShadedown),
-	wkey("list_item.roundness", "user_interface.wcol_list_item.roundness", tkFloat, setListItem, wfRoundness),
-	wkey("list_item.border.width", "", tkBorder, setListItem, wfBorder),
-	wkey("list_item.emboss.enabled", "", tkEmboss, setListItem, wfEmboss),
-	wcorner("list_item.corners.top_left", setListItem, CnrTL),
-	wcorner("list_item.corners.top_right", setListItem, CnrTR),
-	wcorner("list_item.corners.bottom_right", setListItem, CnrBR),
-	wcorner("list_item.corners.bottom_left", setListItem, CnrBL),
-	wkey("box.border", "user_interface.wcol_box.outline", tkColor, setBox, colOutline),
-	wkey("box.border.selected", "user_interface.wcol_box.outline_sel", tkColor, setBox, colOutlineSel),
-	wkey("box.background", "user_interface.wcol_box.inner", tkColor, setBox, colInner),
-	wkey("box.background.selected", "user_interface.wcol_box.inner_sel", tkColor, setBox, colInnerSel),
-	wkey("box.fill", "user_interface.wcol_box.item", tkColor, setBox, colItem),
-	wkey("box.text", "user_interface.wcol_box.text", tkColor, setBox, colText),
-	wkey("box.text.selected", "user_interface.wcol_box.text_sel", tkColor, setBox, colTextSel),
-	wkey("box.gradient.enabled", "user_interface.wcol_box.show_shaded", tkFlag, setBox, wfShaded),
-	wkey("box.gradient.top", "user_interface.wcol_box.shadetop", tkShort, setBox, wfShadetop),
-	wkey("box.gradient.bottom", "user_interface.wcol_box.shadedown", tkShort, setBox, wfShadedown),
-	wkey("box.roundness", "user_interface.wcol_box.roundness", tkFloat, setBox, wfRoundness),
-	wkey("box.border.width", "", tkBorder, setBox, wfBorder),
-	wkey("box.emboss.enabled", "", tkEmboss, setBox, wfEmboss),
-	wcorner("box.corners.top_left", setBox, CnrTL),
-	wcorner("box.corners.top_right", setBox, CnrTR),
-	wcorner("box.corners.bottom_right", setBox, CnrBR),
-	wcorner("box.corners.bottom_left", setBox, CnrBL),
-	wkey("scrollbar.border", "user_interface.wcol_scroll.outline", tkColor, setScroll, colOutline),
-	wkey("scrollbar.border.selected", "user_interface.wcol_scroll.outline_sel", tkColor, setScroll, colOutlineSel),
-	wkey("scrollbar.background", "user_interface.wcol_scroll.inner", tkColor, setScroll, colInner),
-	wkey("scrollbar.background.selected", "user_interface.wcol_scroll.inner_sel", tkColor, setScroll, colInnerSel),
-	wkey("scrollbar.fill", "user_interface.wcol_scroll.item", tkColor, setScroll, colItem),
-	wkey("scrollbar.text", "user_interface.wcol_scroll.text", tkColor, setScroll, colText),
-	wkey("scrollbar.text.selected", "user_interface.wcol_scroll.text_sel", tkColor, setScroll, colTextSel),
-	wkey("scrollbar.gradient.enabled", "user_interface.wcol_scroll.show_shaded", tkFlag, setScroll, wfShaded),
-	wkey("scrollbar.gradient.top", "user_interface.wcol_scroll.shadetop", tkShort, setScroll, wfShadetop),
-	wkey("scrollbar.gradient.bottom", "user_interface.wcol_scroll.shadedown", tkShort, setScroll, wfShadedown),
-	wkey("scrollbar.roundness", "user_interface.wcol_scroll.roundness", tkFloat, setScroll, wfRoundness),
-	wkey("scrollbar.border.width", "", tkBorder, setScroll, wfBorder),
-	wkey("scrollbar.emboss.enabled", "", tkEmboss, setScroll, wfEmboss),
-	wcorner("scrollbar.corners.top_left", setScroll, CnrTL),
-	wcorner("scrollbar.corners.top_right", setScroll, CnrTR),
-	wcorner("scrollbar.corners.bottom_right", setScroll, CnrBR),
-	wcorner("scrollbar.corners.bottom_left", setScroll, CnrBL),
-	wkey("progress_bar.border", "user_interface.wcol_progress.outline", tkColor, setProgress, colOutline),
-	wkey(
-		"progress_bar.border.selected",
-		"user_interface.wcol_progress.outline_sel",
-		tkColor,
-		setProgress,
-		colOutlineSel,
-	),
-	wkey("progress_bar.background", "user_interface.wcol_progress.inner", tkColor, setProgress, colInner),
-	wkey(
-		"progress_bar.background.selected",
-		"user_interface.wcol_progress.inner_sel",
-		tkColor,
-		setProgress,
-		colInnerSel,
-	),
-	wkey("progress_bar.fill", "user_interface.wcol_progress.item", tkColor, setProgress, colItem),
-	wkey("progress_bar.text", "user_interface.wcol_progress.text", tkColor, setProgress, colText),
-	wkey("progress_bar.text.selected", "user_interface.wcol_progress.text_sel", tkColor, setProgress, colTextSel),
-	wkey("progress_bar.gradient.enabled", "user_interface.wcol_progress.show_shaded", tkFlag, setProgress, wfShaded),
-	wkey("progress_bar.gradient.top", "user_interface.wcol_progress.shadetop", tkShort, setProgress, wfShadetop),
-	wkey("progress_bar.gradient.bottom", "user_interface.wcol_progress.shadedown", tkShort, setProgress, wfShadedown),
-	wkey("progress_bar.roundness", "user_interface.wcol_progress.roundness", tkFloat, setProgress, wfRoundness),
-	wkey("progress_bar.border.width", "", tkBorder, setProgress, wfBorder),
-	wkey("progress_bar.emboss.enabled", "", tkEmboss, setProgress, wfEmboss),
-	wcorner("progress_bar.corners.top_left", setProgress, CnrTL),
-	wcorner("progress_bar.corners.top_right", setProgress, CnrTR),
-	wcorner("progress_bar.corners.bottom_right", setProgress, CnrBR),
-	wcorner("progress_bar.corners.bottom_left", setProgress, CnrBL),
-	wkey("tooltip.border", "user_interface.wcol_tooltip.outline", tkColor, setTooltip, colOutline),
-	wkey("tooltip.border.selected", "user_interface.wcol_tooltip.outline_sel", tkColor, setTooltip, colOutlineSel),
-	wkey("tooltip.background", "user_interface.wcol_tooltip.inner", tkColor, setTooltip, colInner),
-	wkey("tooltip.background.selected", "user_interface.wcol_tooltip.inner_sel", tkColor, setTooltip, colInnerSel),
-	wkey("tooltip.fill", "user_interface.wcol_tooltip.item", tkColor, setTooltip, colItem),
-	wkey("tooltip.text", "user_interface.wcol_tooltip.text", tkColor, setTooltip, colText),
-	wkey("tooltip.text.selected", "user_interface.wcol_tooltip.text_sel", tkColor, setTooltip, colTextSel),
-	wkey("tooltip.gradient.enabled", "user_interface.wcol_tooltip.show_shaded", tkFlag, setTooltip, wfShaded),
-	wkey("tooltip.gradient.top", "user_interface.wcol_tooltip.shadetop", tkShort, setTooltip, wfShadetop),
-	wkey("tooltip.gradient.bottom", "user_interface.wcol_tooltip.shadedown", tkShort, setTooltip, wfShadedown),
-	wkey("tooltip.roundness", "user_interface.wcol_tooltip.roundness", tkFloat, setTooltip, wfRoundness),
-	wkey("tooltip.border.width", "", tkBorder, setTooltip, wfBorder),
-	wkey("tooltip.emboss.enabled", "", tkEmboss, setTooltip, wfEmboss),
-	wcorner("tooltip.corners.top_left", setTooltip, CnrTL),
-	wcorner("tooltip.corners.top_right", setTooltip, CnrTR),
-	wcorner("tooltip.corners.bottom_right", setTooltip, CnrBR),
-	wcorner("tooltip.corners.bottom_left", setTooltip, CnrBL),
-	wkey("tab.border", "user_interface.wcol_tab.outline", tkColor, setTab, colOutline),
-	wkey("tab.border.selected", "user_interface.wcol_tab.outline_sel", tkColor, setTab, colOutlineSel),
-	wkey("tab.background", "user_interface.wcol_tab.inner", tkColor, setTab, colInner),
-	wkey("tab.background.selected", "user_interface.wcol_tab.inner_sel", tkColor, setTab, colInnerSel),
-	wkey("tab.fill", "user_interface.wcol_tab.item", tkColor, setTab, colItem),
-	wkey("tab.text", "user_interface.wcol_tab.text", tkColor, setTab, colText),
-	wkey("tab.text.selected", "user_interface.wcol_tab.text_sel", tkColor, setTab, colTextSel),
-	wkey("tab.gradient.enabled", "user_interface.wcol_tab.show_shaded", tkFlag, setTab, wfShaded),
-	wkey("tab.gradient.top", "user_interface.wcol_tab.shadetop", tkShort, setTab, wfShadetop),
-	wkey("tab.gradient.bottom", "user_interface.wcol_tab.shadedown", tkShort, setTab, wfShadedown),
-	wkey("tab.roundness", "user_interface.wcol_tab.roundness", tkFloat, setTab, wfRoundness),
-	wkey("tab.border.width", "", tkBorder, setTab, wfBorder),
-	wkey("tab.emboss.enabled", "", tkEmboss, setTab, wfEmboss),
-	wcorner("tab.corners.top_left", setTab, CnrTL),
-	wcorner("tab.corners.top_right", setTab, CnrTR),
-	wcorner("tab.corners.bottom_right", setTab, CnrBR),
-	wcorner("tab.corners.bottom_left", setTab, CnrBL),
-	wkey("pie_menu.border", "user_interface.wcol_pie_menu.outline", tkColor, setPieMenu, colOutline),
-	wkey("pie_menu.border.selected", "user_interface.wcol_pie_menu.outline_sel", tkColor, setPieMenu, colOutlineSel),
-	wkey("pie_menu.background", "user_interface.wcol_pie_menu.inner", tkColor, setPieMenu, colInner),
-	wkey("pie_menu.background.selected", "user_interface.wcol_pie_menu.inner_sel", tkColor, setPieMenu, colInnerSel),
-	wkey("pie_menu.fill", "user_interface.wcol_pie_menu.item", tkColor, setPieMenu, colItem),
-	wkey("pie_menu.text", "user_interface.wcol_pie_menu.text", tkColor, setPieMenu, colText),
-	wkey("pie_menu.text.selected", "user_interface.wcol_pie_menu.text_sel", tkColor, setPieMenu, colTextSel),
-	wkey("pie_menu.gradient.enabled", "user_interface.wcol_pie_menu.show_shaded", tkFlag, setPieMenu, wfShaded),
-	wkey("pie_menu.gradient.top", "user_interface.wcol_pie_menu.shadetop", tkShort, setPieMenu, wfShadetop),
-	wkey("pie_menu.gradient.bottom", "user_interface.wcol_pie_menu.shadedown", tkShort, setPieMenu, wfShadedown),
-	wkey("pie_menu.roundness", "user_interface.wcol_pie_menu.roundness", tkFloat, setPieMenu, wfRoundness),
-	wkey("pie_menu.border.width", "", tkBorder, setPieMenu, wfBorder),
-	wkey("pie_menu.emboss.enabled", "", tkEmboss, setPieMenu, wfEmboss),
-	wcorner("pie_menu.corners.top_left", setPieMenu, CnrTL),
-	wcorner("pie_menu.corners.top_right", setPieMenu, CnrTR),
-	wcorner("pie_menu.corners.bottom_right", setPieMenu, CnrBR),
-	wcorner("pie_menu.corners.bottom_left", setPieMenu, CnrBL),
-	wkey("curve.border", "", tkColor, setCurve, colOutline),
-	wkey("curve.border.selected", "", tkColor, setCurve, colOutlineSel),
-	wkey("curve.background", "", tkColor, setCurve, colInner),
-	wkey("curve.background.selected", "", tkColor, setCurve, colInnerSel),
-	wkey("curve.fill", "", tkColor, setCurve, colItem),
-	wkey("curve.text", "", tkColor, setCurve, colText),
-	wkey("curve.text.selected", "", tkColor, setCurve, colTextSel),
-	wkey("curve.gradient.enabled", "", tkFlag, setCurve, wfShaded),
-	wkey("curve.gradient.top", "", tkShort, setCurve, wfShadetop),
-	wkey("curve.gradient.bottom", "", tkShort, setCurve, wfShadedown),
-	wkey("curve.roundness", "", tkFloat, setCurve, wfRoundness),
-	wkey("curve.border.width", "", tkBorder, setCurve, wfBorder),
-	wkey("curve.emboss.enabled", "", tkEmboss, setCurve, wfEmboss),
-	wcorner("curve.corners.top_left", setCurve, CnrTL),
-	wcorner("curve.corners.top_right", setCurve, CnrTR),
-	wcorner("curve.corners.bottom_right", setCurve, CnrBR),
-	wcorner("curve.corners.bottom_left", setCurve, CnrBL),
-	tkey("region.background", "", tkColor, thRegionBg),
-	tkey("header.background", "", tkColor, thHeaderBg),
-	tkey("tab_bar.background", "", tkColor, thTabsBg),
-	tkey("panel.header", "user_interface.panel_header", tkColor, thPanelHeader),
-	tkey("panel.background", "user_interface.panel_back", tkColor, thPanelBack),
-	tkey("panel.sub_background", "user_interface.panel_sub_back", tkColor, thPanelSubBack),
-	tkey("panel.border", "user_interface.panel_outline", tkColor, thPanelOutline),
-	tkey("text", "", tkColor, thText),
-	tkey("text.highlight", "", tkColor, thTextHi),
-	tkey("widget.emboss", "user_interface.widget_emboss", tkColor, thEmboss),
-	tkey("caret", "user_interface.widget_text_cursor", tkColor, thCursor),
-	tkey("selection.background", "", tkColor, thSelection),
-	tkey("menu.shadow.strength", "user_interface.menu_shadow_fac", tkFloat, tnMenuShadowFac),
-	tkey("menu.shadow.size", "user_interface.menu_shadow_width", tkInt, tnMenuShadowWidth),
-	tkey("panel.roundness", "user_interface.panel_roundness", tkFloat, tnPanelRoundness),
-	tkey("file_browser.space.background", "file_browser.space.back", tkColor, thFileBack),
-	tkey("file_browser.space.text", "file_browser.space.text", tkColor, thFileText),
-	tkey("file_browser.space.header", "file_browser.space.header", tkColor, thFileHeader),
-	tkey("file_browser.row_alternate", "file_browser.row_alternate", tkColor, thFileRowAlternate),
-	tkey("node_editor.space.background", "node_editor.space.back", tkColor, thNodeBack),
-	tkey("node_editor.grid", "node_editor.grid", tkColor, thNodeGrid),
-	tkey("node_editor.wire", "node_editor.wire", tkColor, thNodeWire),
-	tkey("node_editor.node.body", "", tkColor, thNodeBody),
-	tkey("node_editor.node_outline", "node_editor.node_outline", tkColor, thNodeOutline),
-	tkey("node_editor.node.selected", "node_editor.node_selected", tkColor, thNodeSelected),
-	tkey("node_editor.node.active", "node_editor.node_active", tkColor, thNodeActive),
-	tkey("area_header.background", "", tkColor, thAreaHeader),
-	tkey("editor.border", "user_interface.editor_border", tkColor, thEditorBorder),
-	tkey("editor.outline", "user_interface.editor_outline", tkColor, thEditorOutline),
-	tkey("editor.outline.active", "user_interface.editor_outline_active", tkColor, thEditorOutlineActive),
+const (
+	widgetFields  = 17
+	widgetKeys    = (setCurve + 1) * widgetFields
+	themeKeyCount = widgetKeys + 30
+)
+
+func themePrefixes(set int) (string, string) {
+	switch set {
+	case setRegular:
+		return "button", "wcol_regular"
+	case setTool:
+		return "tool_button", "wcol_tool"
+	case setToggle:
+		return "toggle_button", "wcol_toggle"
+	case setRadio:
+		return "radio_button", "wcol_radio"
+	case setOption:
+		return "checkbox", "wcol_option"
+	case setTextfield:
+		return "text_field", "wcol_text"
+	case setNumber:
+		return "number_field", "wcol_num"
+	case setNumslider:
+		return "slider", "wcol_numslider"
+	case setMenu:
+		return "menu", "wcol_menu"
+	case setPulldown:
+		return "dropdown", "wcol_pulldown"
+	}
+
+	return menuPrefixes(set)
+}
+
+func menuPrefixes(set int) (string, string) {
+	switch set {
+	case setMenuBack:
+		return "popup", "wcol_menu_back"
+	case setMenuItem:
+		return "menu_item", "wcol_menu_item"
+	case setListItem:
+		return "list_item", "wcol_list_item"
+	case setBox:
+		return "box", "wcol_box"
+	case setScroll:
+		return "scrollbar", "wcol_scroll"
+	case setProgress:
+		return "progress_bar", "wcol_progress"
+	case setTooltip:
+		return "tooltip", "wcol_tooltip"
+	case setTab:
+		return "tab", "wcol_tab"
+	case setPieMenu:
+		return "pie_menu", "wcol_pie_menu"
+	case setCurve:
+		return "curve", ""
+	}
+
+	return "", ""
+}
+
+func widgetKey(set, field int) themeKey {
+	switch field {
+	case 0:
+		return wkey("border", "outline", tkColor, set, colOutline)
+	case 1:
+		return wkey("border.selected", "outline_sel", tkColor, set, colOutlineSel)
+	case 2:
+		return wkey("background", "inner", tkColor, set, colInner)
+	case 3:
+		return wkey("background.selected", "inner_sel", tkColor, set, colInnerSel)
+	case 4:
+		return wkey("fill", "item", tkColor, set, colItem)
+	case 5:
+		return wkey("text", "text", tkColor, set, colText)
+	case 6:
+		return wkey("text.selected", "text_sel", tkColor, set, colTextSel)
+	case 7:
+		return wkey("gradient.enabled", "show_shaded", tkFlag, set, wfShaded)
+	case 8:
+		return wkey("gradient.top", "shadetop", tkShort, set, wfShadetop)
+	case 9:
+		return wkey("gradient.bottom", "shadedown", tkShort, set, wfShadedown)
+	case 10:
+		return wkey("roundness", "roundness", tkFloat, set, wfRoundness)
+	case 11:
+		return wkey("border.width", "", tkBorder, set, wfBorder)
+	case 12:
+		return wkey("emboss.enabled", "", tkEmboss, set, wfEmboss)
+	case 13:
+		return wcorner("corners.top_left", set, CnrTL)
+	case 14:
+		return wcorner("corners.top_right", set, CnrTR)
+	case 15:
+		return wcorner("corners.bottom_right", set, CnrBR)
+	case 16:
+		return wcorner("corners.bottom_left", set, CnrBL)
+	}
+
+	return themeKey{}
+}
+
+func themeKeyAt(i int) themeKey {
+	if i < widgetKeys {
+		return widgetKey(i/widgetFields, i%widgetFields)
+	}
+
+	switch i - widgetKeys {
+	case 0:
+		return tkey("region.background", "", tkColor, thRegionBg)
+	case 1:
+		return tkey("header.background", "", tkColor, thHeaderBg)
+	case 2:
+		return tkey("tab_bar.background", "", tkColor, thTabsBg)
+	case 3:
+		return tkey("panel.header", "user_interface.panel_header", tkColor, thPanelHeader)
+	case 4:
+		return tkey("panel.background", "user_interface.panel_back", tkColor, thPanelBack)
+	case 5:
+		return tkey("panel.sub_background", "user_interface.panel_sub_back", tkColor, thPanelSubBack)
+	case 6:
+		return tkey("panel.border", "user_interface.panel_outline", tkColor, thPanelOutline)
+	case 7:
+		return tkey("text", "", tkColor, thText)
+	case 8:
+		return tkey("text.highlight", "", tkColor, thTextHi)
+	case 9:
+		return tkey("widget.emboss", "user_interface.widget_emboss", tkColor, thEmboss)
+	case 10:
+		return tkey("caret", "user_interface.widget_text_cursor", tkColor, thCursor)
+	case 11:
+		return tkey("selection.background", "", tkColor, thSelection)
+	case 12:
+		return tkey("menu.shadow.strength", "user_interface.menu_shadow_fac", tkFloat, tnMenuShadowFac)
+	case 13:
+		return tkey("menu.shadow.size", "user_interface.menu_shadow_width", tkInt, tnMenuShadowWidth)
+	case 14:
+		return tkey("panel.roundness", "user_interface.panel_roundness", tkFloat, tnPanelRoundness)
+	}
+
+	return editorKey(i - widgetKeys)
+}
+
+func editorKey(i int) themeKey {
+	switch i {
+	case 15:
+		return tkey("file_browser.space.background", "file_browser.space.back", tkColor, thFileBack)
+	case 16:
+		return tkey("file_browser.space.text", "file_browser.space.text", tkColor, thFileText)
+	case 17:
+		return tkey("file_browser.space.header", "file_browser.space.header", tkColor, thFileHeader)
+	case 18:
+		return tkey("file_browser.row_alternate", "file_browser.row_alternate", tkColor, thFileRowAlternate)
+	case 19:
+		return tkey("node_editor.space.background", "node_editor.space.back", tkColor, thNodeBack)
+	case 20:
+		return tkey("node_editor.grid", "node_editor.grid", tkColor, thNodeGrid)
+	case 21:
+		return tkey("node_editor.wire", "node_editor.wire", tkColor, thNodeWire)
+	case 22:
+		return tkey("node_editor.node.body", "", tkColor, thNodeBody)
+	case 23:
+		return tkey("node_editor.node_outline", "node_editor.node_outline", tkColor, thNodeOutline)
+	case 24:
+		return tkey("node_editor.node.selected", "node_editor.node_selected", tkColor, thNodeSelected)
+	case 25:
+		return tkey("node_editor.node.active", "node_editor.node_active", tkColor, thNodeActive)
+	case 26:
+		return tkey("area_header.background", "", tkColor, thAreaHeader)
+	case 27:
+		return tkey("editor.border", "user_interface.editor_border", tkColor, thEditorBorder)
+	case 28:
+		return tkey("editor.outline", "user_interface.editor_outline", tkColor, thEditorOutline)
+	case 29:
+		return tkey("editor.outline.active", "user_interface.editor_outline_active", tkColor, thEditorOutlineActive)
+	}
+
+	return themeKey{}
 }
 
 func findThemeKey(key string) int {
@@ -522,8 +315,28 @@ func findThemeKey(key string) int {
 		return -1
 	}
 
-	for i := range themeKeys {
-		if key == themeKeys[i].name || key == themeKeys[i].blender {
+	path, legacy := strings.CutPrefix(key, "user_interface.")
+	if prefix, field, ok := strings.Cut(path, "."); ok && prefix != "" && field != "" {
+		for set := setRegular; set <= setCurve; set++ {
+			name, blender := themePrefixes(set)
+			if legacy && prefix != blender || !legacy && prefix != name {
+				continue
+			}
+
+			for j := range widgetFields {
+				k := widgetKey(set, j)
+				if legacy && k.blender == field || !legacy && k.name == field {
+					return set*widgetFields + j
+				}
+			}
+
+			break
+		}
+	}
+
+	for i := widgetKeys; i < themeKeyCount; i++ {
+		k := themeKeyAt(i)
+		if key == k.name || key == k.blender {
 			return i
 		}
 	}
@@ -700,11 +513,6 @@ func themeKeySetColor(t *Theme, k themeKey, c [4]uint8) bool {
 	return true
 }
 
-// Widget roundness and menu shadow strength stay in [0, 1].
-func themeKeyIsFraction(k themeKey) bool {
-	return k.name == "menu.shadow.strength" || strings.HasSuffix(k.name, ".roundness")
-}
-
 func themeKeyGetNum(t *Theme, k themeKey) (float64, bool) {
 	if k.set >= 0 {
 		w := themeWCol(t, k.set)
@@ -763,10 +571,7 @@ func themeKeySetNum(t *Theme, k themeKey, v float64) bool {
 
 	switch k.kind {
 	case tkFloat:
-		f := ClampD(v, -1e9, 1e9)
-		if themeKeyIsFraction(k) {
-			f = ClampD(v, 0, 1)
-		}
+		f := ClampD(v, 0, 1)
 
 		if k.field == tnMenuShadowFac {
 			t.MenuShadowFac = float32(f)
@@ -776,11 +581,7 @@ func themeKeySetNum(t *Theme, k themeKey, v float64) bool {
 
 		return true
 	case tkInt:
-		if k.name == "menu.shadow.size" {
-			v = ClampD(v, 0, 200)
-		}
-
-		t.MenuShadowWidth = int(math.Round(ClampD(v, -1e9, 1e9)))
+		t.MenuShadowWidth = int(math.Round(ClampD(v, 0, 200)))
 
 		return true
 	default:
@@ -791,12 +592,7 @@ func themeKeySetNum(t *Theme, k themeKey, v float64) bool {
 func setWColNum(w *WCol, k themeKey, v float64) bool {
 	switch k.kind {
 	case tkFloat:
-		f := ClampD(v, -1e9, 1e9)
-		if themeKeyIsFraction(k) {
-			f = ClampD(v, 0, 1)
-		}
-
-		w.Roundness = float32(f)
+		w.Roundness = float32(ClampD(v, 0, 1))
 
 		return true
 	case tkShort:
@@ -1012,9 +808,9 @@ func (d *themeDef) Name() string {
 func applyThemeEntry(t *Theme, e *themeEntry) {
 	if e.key >= 0 {
 		if e.isColor {
-			themeKeySetColor(t, themeKeys[e.key], e.color)
+			themeKeySetColor(t, themeKeyAt(e.key), e.color)
 		} else {
-			themeKeySetNum(t, themeKeys[e.key], e.num)
+			themeKeySetNum(t, themeKeyAt(e.key), e.num)
 		}
 
 		return
@@ -1026,7 +822,7 @@ func applyThemeEntry(t *Theme, e *themeEntry) {
 
 	for _, target := range e.aliasTargets {
 		if i := findThemeKey(target); i >= 0 {
-			themeKeySetColor(t, themeKeys[i], e.color)
+			themeKeySetColor(t, themeKeyAt(i), e.color)
 		}
 	}
 }
@@ -1038,12 +834,8 @@ func applyThemeValues(t *Theme, d *themeDef) {
 	}
 
 	if d.radius >= 0 {
-		for i := range themeKeys {
-			k := themeKeys[i]
-			if k.kind == tkFloat && strings.Contains(k.name, ".roundness") &&
-				!strings.HasPrefix(k.name, "panel.") {
-				themeKeySetNum(t, k, float64(d.radius))
-			}
+		for set := setRegular; set <= setCurve; set++ {
+			themeWCol(t, set).Roundness = float32(ClampD(float64(d.radius), 0, 1))
 		}
 	}
 

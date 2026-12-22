@@ -5,6 +5,7 @@
 package anim
 
 import (
+	"encoding/binary"
 	"math"
 	"slices"
 )
@@ -48,12 +49,13 @@ const (
 
 // Ease maps progress to an interpolated fraction. Copies retain their curve data.
 type Ease struct {
-	Kind   uint8
-	Mode   uint8
-	P      [4]float32
-	points *[][2]float32
-	inner  *Ease
-	lut    *easeLut
+	Kind    uint8
+	Mode    uint8
+	builtin uint8
+	P       [4]float32
+	points  *[][2]float32
+	inner   *Ease
+	lut     *easeLut
 }
 
 const easeLutN = 256
@@ -336,8 +338,12 @@ func (e *Ease) Eval(t float32) float32 {
 	case EaseKindLinear:
 		return t
 	case EaseKindBezier:
-		if !(t > 0.0 && t < 1.0) { // the ends, and NaN
+		if !(t > 0 && t < 1) {
 			return t
+		}
+
+		if e.builtin != 0 && e.P == builtinControl(e.builtin) {
+			return builtinEval(e.builtin, t)
 		}
 
 		if e.lut != nil && e.lut.p == e.P {
@@ -360,12 +366,7 @@ func (e *Ease) Eval(t float32) float32 {
 	case EaseKindExpoScale:
 		return e.expoScale(t)
 	case EaseKindAnticipate:
-		u := t * 2.0
-		if u < 1.0 {
-			return 0.5 * motionBackIn(u)
-		}
-
-		return 0.5 * (2.0 - float32(math.Pow(2.0, float64(-10.0*(u-1.0)))))
+		return anticipate(t)
 	}
 
 	if t <= 0.0 || t >= 1.0 {
@@ -390,6 +391,15 @@ func (e *Ease) Eval(t float32) float32 {
 	}
 }
 
+func anticipate(t float32) float32 {
+	u := t * 2
+	if u < 1 {
+		return 0.5 * motionBackIn(u)
+	}
+
+	return 0.5 * (2 - float32(math.Pow(2, float64(-10*(u-1)))))
+}
+
 func (e *Ease) expoScale(t float32) float32 {
 	a, b := e.P[0], e.P[1]
 	if !(a > 0.0 && b > 0.0) || float32(math.Abs(float64(b-a))) < 1e-9 {
@@ -411,15 +421,36 @@ func lutEval(y []float32, t float32) float32 {
 	return y[i] + (y[i+1]-y[i])*(f-float32(i))
 }
 
-// shared: built-in curve samples are immutable and independent of playback.
-var builtinCurves = [...]Ease{
-	sampleBezier([4]float32{0.25, 0.1, 0.35, 1}),
-	sampleBezier([4]float32{0.25, 0.1, 0.25, 1}),
-	sampleBezier([4]float32{0.42, 0, 1, 1}),
-	sampleBezier([4]float32{0, 0, 0.58, 1}),
-	sampleBezier([4]float32{0.42, 0, 0.58, 1}),
-	sampleBezier([4]float32{1.0 / 3, 0, 2.0 / 3, 1}),
-	sampleBezier(motionBackOut()),
+func builtinControl(id uint8) [4]float32 {
+	switch id {
+	case 1:
+		return [4]float32{0.25, 0.1, 0.35, 1}
+	case 2:
+		return [4]float32{0.25, 0.1, 0.25, 1}
+	case 3:
+		return [4]float32{0.42, 0, 1, 1}
+	case 4:
+		return [4]float32{0, 0, 0.58, 1}
+	case 5:
+		return [4]float32{0.42, 0, 0.58, 1}
+	case 6:
+		return [4]float32{1.0 / 3, 0, 2.0 / 3, 1}
+	case 7:
+		return motionBackOut()
+	}
+
+	return [4]float32{}
+}
+
+const builtinSamples = motionSamples + easeSamples + inSamples + outSamples + inOutSamples + smoothSamples + backSamples
+
+func builtinEval(id uint8, t float32) float32 {
+	f := t * easeLutN
+	i := (int(id-1)*(easeLutN+1) + int(f)) * 4
+	a := math.Float32frombits(binary.LittleEndian.Uint32([]byte(builtinSamples[i : i+4])))
+	b := math.Float32frombits(binary.LittleEndian.Uint32([]byte(builtinSamples[i+4 : i+8])))
+
+	return a + (b-a)*(f-float32(int(f)))
 }
 
 // EaseBezier builds a CSS cubic Bézier easing curve from two control points.
@@ -430,9 +461,10 @@ func EaseBezier(x1, y1, x2, y2 float32) Ease {
 		clampF(finiteOr32(x2, 0), 0, 1),
 		finiteOr32(y2, 0),
 	}
-	for _, curve := range builtinCurves {
-		if curve.P == p {
-			return curve
+
+	for id := uint8(1); id <= 7; id++ {
+		if builtinControl(id) == p {
+			return Ease{Kind: EaseKindBezier, Mode: EaseAsIs, P: p, builtin: id}
 		}
 	}
 

@@ -10,18 +10,8 @@ import (
 // EventKind is a comparable routing key for built-in and plugin events.
 type EventKind struct {
 	token *byte
+	code  int
 }
-
-// shared: each built-in event has one fixed identity across contexts.
-var builtinKinds = func() [eventKindCount]EventKind {
-	var kinds [eventKindCount]EventKind
-
-	for i := EvChange; i < len(kinds); i++ {
-		kinds[i] = NewEventKind()
-	}
-
-	return kinds
-}()
 
 // BuiltinKind returns the key for an Ev constant or the zero key for an unknown code.
 func BuiltinKind(code int) EventKind {
@@ -29,7 +19,7 @@ func BuiltinKind(code int) EventKind {
 		return EventKind{}
 	}
 
-	return builtinKinds[code]
+	return EventKind{code: code}
 }
 
 // NewEventKind reserves a unique key for a plugin event.

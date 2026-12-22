@@ -29,16 +29,11 @@ func loadAssets() (mediaAssets, error) {
 		files[name] = &fstest.MapFile{Data: b.Bytes()}
 	}
 
-	clip, err := videoclip.Files().ReadFile("sample.mp4")
-	if err != nil {
-		return mediaAssets{}, err
-	}
-
 	return mediaAssets{
 		fs:       files,
 		gradient: "gradient.png",
 		checker:  "checker.png",
 		anim:     "pulse.gif",
-		video:    clip,
+		video:    videoclip.Bytes(),
 	}, nil
 }
