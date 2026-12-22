@@ -116,11 +116,8 @@ jobs:
           version: v2.16.0
       - name: Lint without animation
         run: golangci-lint run --build-tags=noanim ./...
-      - name: Lint Android host and probe
-        run: |
-          golangci-lint run ./host/android
-          cd experiments/android
-          golangci-lint run --config ../../.golangci.yml ./...
+      - name: Lint Android host and demo
+        run: golangci-lint run ./host/android/... ./cmd/androiddemo
         env:
           GOOS: android
           GOARCH: arm64

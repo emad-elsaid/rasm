@@ -22,6 +22,7 @@ func init() {
 
 func main() {
 	activity := android.Current()
+
 	f, err := os.OpenFile(activity.FilesDir()+"/events", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		panic(err)
@@ -68,21 +69,18 @@ func run(activity *android.Activity, log func(string, ...any)) {
 
 	pad, gap := 80, 48
 	application := app.New()
+
 	defer application.Close()
 
 	application.WindowFactory = func(_ string, ctx *rasm.Context, _, _ int) (rasm.HostWindow, error) {
 		return activity.NewWindow(ctx, func(name string) { log("%s", name) })
 	}
+
 	a := application.NewWindowWith(
 		"Rasm",
 		[2]int{},
 		app.Opts{Padding: &pad, Spacing: &gap},
-		title,
-		value,
-		add,
-		reset,
-		level,
-		field,
+		title, value, add, reset, level, field,
 	)
 
 	var logged bool

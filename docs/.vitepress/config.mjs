@@ -232,6 +232,7 @@ export default defineConfig({
             { text: 'Headless Testing', link: '/guide/testing' },
             { text: 'Raw Rasm and gpu', link: '/guide/raw-rasm' },
             { text: 'Hosts', link: '/guide/hosts' },
+            { text: 'Build for Android', link: '/guide/android' },
             { text: 'Renderers', link: '/guide/renderers' },
             { text: 'External renderers', link: '/guide/external-renderers' },
             { text: 'Architecture (Contributors)', link: '/guide/architecture' },

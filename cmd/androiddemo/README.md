@@ -1,8 +1,8 @@
 # Android host demo
 
-This module runs `App.Run()` with a counter, slider and text field in
-Android's built-in `NativeActivity` with `CGO_ENABLED=0`. It uses the local
-checkout through `replace`. The smoke script installs `org.rasm.probe`,
+This demo runs `App.Run()` with a counter, slider and text field in
+Android's built-in `NativeActivity` with `CGO_ENABLED=0`.
+The smoke script installs `org.rasm.probe`,
 taps the button, drags the slider, checks the Android input connection, types
 `rasm go` using ADB, holds the first word, extends the selection with the right
 handle, replaces it, presses Reset, Home and Back, and leaves the APK installed
@@ -17,8 +17,8 @@ directory outside the checkout; it contains the generated debug signing key.
 
 ```sh
 out=$(mktemp -d)
-bash experiments/android/build "$out"
-bash experiments/android/smoke "$out/probe.apk"
+bash cmd/androiddemo/build "$out"
+bash cmd/androiddemo/smoke "$out/probe.apk"
 adb shell am start -n org.rasm.probe/android.app.NativeActivity
 ```
 
@@ -33,8 +33,8 @@ Reuse the output directory to keep the same signing key.
 
 ## How it works
 
-The Go internal linker emits an ARM64 PIE with an assembly entry point. A
-Go tool changes a reserved dynamic symbol to export `ANativeActivity_onCreate`
+The Go internal linker emits an ARM64 PIE with an assembly entry point.
+The [host export tool](../../host/android/export) changes a reserved dynamic symbol to export `ANativeActivity_onCreate`
 and clears `DF_1_PIE`. Android supplies `libc.so` and `libandroid.so` at run
 time. No C compiler, NDK, external linker, `import "C"` or cgo bindings are used.
 

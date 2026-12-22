@@ -28,7 +28,7 @@ import (
 `host` is a build-tagged bundle:
 
 - `host_linux.go` selects Wayland or X11 on Linux.
-- `host_android_arm64.go` selects Android when the [NativeActivity bootstrap](https://github.com/emad-elsaid/rasm/tree/main/experiments/android) initialized the event pipe.
+- `host_android_arm64.go` selects Android when the [NativeActivity bootstrap](https://github.com/emad-elsaid/rasm/tree/main/cmd/androiddemo#how-it-works) initialized the event pipe.
 - `host_darwin.go` selects Cocoa on macOS.
 - `host_windows.go` selects Win32 on Windows.
 - `host_js.go` selects the browser for `GOOS=js GOARCH=wasm`.
@@ -76,6 +76,7 @@ or a goroutine. If opening fails, `Run` returns the error.
 
 The browser creates a separate canvas for each additional window. The
 experimental Android host supports one window per activity.
+See [Build for Android](/guide/android) to package and run your app.
 
 ### Choosing a window factory
 
