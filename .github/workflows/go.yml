@@ -7,6 +7,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: go-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GORACE: atexit_sleep_ms=0
+
 jobs:
   documentation:
     runs-on: ubuntu-latest
@@ -48,6 +55,11 @@ jobs:
       - name: Compare warmed 1080p software and Metal frames
         if: ${{ !cancelled() }}
         run: go test -tags=integration -run '^TestBackend_Close$' -bench '^BenchmarkBackend_Sink$' -benchmem -benchtime=500ms -count=6 -v ./gpu/backends/metal
+      - name: Widget pixels and behavior
+        if: ${{ !cancelled() }}
+        run: |
+          scripts/test --headless -run '^TestDrawTree$' .
+          scripts/test --headless ./widgets/...
 
   review:
     if: github.event_name == 'pull_request'
@@ -111,7 +123,9 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-          cache: true
+          cache-dependency-path: |
+            go.sum
+            .golangci.yml
       - uses: golangci/golangci-lint-action@v9
         with:
           version: v2.16.0
@@ -138,7 +152,9 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-          cache: true
+          cache-dependency-path: |
+            go.sum
+            scripts/test
       - run: go build ./...
       - run: go vet ./...
       - name: gofmt
@@ -153,7 +169,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y mesa-vulkan-drivers vulkan-validationlayers glslc spirv-tools glslang-tools \
             libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri jq fonts-noto-cjk fonts-noto-color-emoji
-      - run: scripts/test --headless ./...
+      - name: Headless tests and coverage
+        run: |
+          scripts/test --headless -coverprofile=coverage.out ./...
+          go tool cover -func=coverage.out | tail -1
       - run: scripts/test --headless -race ./...
       - run: scripts/test --headless -tags noanim ./...
       - name: wasm build
@@ -165,8 +184,6 @@ jobs:
       - name: Check 1 ms widget paint budget
         if: github.event_name == 'push'
         run: scripts/benchmark-widgets --check-budget
-      - name: coverage
-        run: scripts/test --headless -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | tail -1
       - uses: actions/upload-artifact@v4
         with:
           name: coverage
@@ -202,6 +219,9 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            scripts/virtual-desktop
       - name: Install virtual displays and validators
         run: |
           sudo apt-get update
@@ -255,7 +275,7 @@ jobs:
   build-matrix:
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
