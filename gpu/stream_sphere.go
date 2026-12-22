@@ -2,41 +2,6 @@
 
 package gpu
 
-func (r *Raster) streamSphere(cx, cy, radius float32, light [3]float32, rgba [4]float32) {
-	if radius <= 0 || rgba[3] <= 0 {
-		return
-	}
-
-	bounds := *r
-	bounds.resetClip()
-
-	x0, y0, x1, y1, ok := bounds.clipBox(cx-radius, cy-radius, cx+radius, cy+radius)
-	if !ok || x1 <= r.cx0 || y1 <= r.cy0 {
-		return
-	}
-
-	// Skip whole tiles without moving the subdivision grid on partial redraws.
-	x0 += max(0, r.cx0-x0) / sphereSide * sphereSide
-	y0 += max(0, r.cy0-y0) / sphereSide * sphereSide
-
-	lighting := newSphereLighting(light, rgba)
-	b := r.takeBatch()
-
-	var tile sphereTile
-
-	for y := y0; y < min(y1, r.cy1); y += sphereSide {
-		for x := x0; x < min(x1, r.cx1); x += sphereSide {
-			tile.x, tile.y = x, y
-
-			tile.w, tile.h = min(sphereSide, x1-x), min(sphereSide, y1-y)
-			tile.fill(&lighting, cx, cy, radius)
-			tile.emit(&b, 0, 0, sphereSide)
-		}
-	}
-
-	r.emitBatch(&b)
-}
-
 // Each tile shares samples between adjacent cells and subdivision levels.
 const sphereSide = 8
 

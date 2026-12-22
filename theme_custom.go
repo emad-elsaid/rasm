@@ -132,7 +132,7 @@ func tkey(name, blender string, kind themeKeyKind, slot int) themeKey {
 }
 
 // shared: theme files use one schema mapping keys to style fields.
-var themeKeys = []themeKey{
+var themeKeys = [...]themeKey{
 	wkey("button.border", "user_interface.wcol_regular.outline", tkColor, setRegular, colOutline),
 	wkey("button.border.selected", "user_interface.wcol_regular.outline_sel", tkColor, setRegular, colOutlineSel),
 	wkey("button.background", "user_interface.wcol_regular.inner", tkColor, setRegular, colInner),
@@ -835,87 +835,120 @@ func setWColNum(w *WCol, k themeKey, v float64) bool {
 
 // -- reading and setting single keys ----------------------------------
 
-// ThemeColor returns an active theme color as RGBA components in [0, 1].
-func (ctx *Context) ThemeColor(key string) ([4]float32, bool) {
-	var zero [4]float32
-
-	if key == "" {
-		return zero, false
+func shortThemeColorSlot(key string) (int, bool) {
+	switch key {
+	case "region_bg":
+		return thRegionBg, true
+	case "header_bg":
+		return thHeaderBg, true
+	case "tabs_bg":
+		return thTabsBg, true
+	case "panel_header":
+		return thPanelHeader, true
+	case "panel_back":
+		return thPanelBack, true
+	case "panel_sub_back":
+		return thPanelSubBack, true
+	case "panel_outline":
+		return thPanelOutline, true
+	case "text":
+		return thText, true
+	case "text_hi":
+		return thTextHi, true
+	case "emboss":
+		return thEmboss, true
+	case "cursor":
+		return thCursor, true
+	case "selection":
+		return thSelection, true
+	case "area_header":
+		return thAreaHeader, true
 	}
 
-	if slot, ok := shortThemeColorSlots[key]; ok {
-		return RGBA(*themeColorPtr(ctx.ThemeSnapshot(), slot)), true
-	}
-
-	if before, after, ok := strings.Cut(key, "."); ok {
-		if set, ok := shortThemeSets[before]; ok {
-			if field, ok := shortWColColor(after); ok {
-				return RGBA(*wcolColor(themeWCol(ctx.ThemeSnapshot(), set), field)), true
-			}
-		}
-	}
-
-	if i := findThemeKey(key); i >= 0 && themeKeys[i].kind == tkColor {
-		return RGBA(*themeKeyColor(ctx.ThemeSnapshot(), themeKeys[i])), true
-	}
-
-	if e := themeCustomFind(ctx.themeText(), key); e != nil && e.isColor {
-		return RGBA(e.color), true
-	}
-
-	return zero, false
+	return shortEditorColorSlot(key)
 }
 
-// shared: all theme sections resolve color shorthand to the same slots.
-var shortThemeColorSlots = map[string]int{
-	"region_bg":          thRegionBg,
-	"header_bg":          thHeaderBg,
-	"tabs_bg":            thTabsBg,
-	"panel_header":       thPanelHeader,
-	"panel_back":         thPanelBack,
-	"panel_sub_back":     thPanelSubBack,
-	"panel_outline":      thPanelOutline,
-	"text":               thText,
-	"text_hi":            thTextHi,
-	"emboss":             thEmboss,
-	"cursor":             thCursor,
-	"selection":          thSelection,
-	"file_back":          thFileBack,
-	"file_text":          thFileText,
-	"file_header":        thFileHeader,
-	"file_row_alternate": thFileRowAlternate,
-	"node_back":          thNodeBack,
-	"node_grid":          thNodeGrid,
-	"node_wire":          thNodeWire,
-	"node_body":          thNodeBody,
-	"node_outline":       thNodeOutline,
-	"node_selected":      thNodeSelected,
-	"node_active":        thNodeActive,
-	"area_header":        thAreaHeader,
+func shortEditorColorSlot(key string) (int, bool) {
+	switch key {
+	case "file_back":
+		return thFileBack, true
+	case "file_text":
+		return thFileText, true
+	case "file_header":
+		return thFileHeader, true
+	case "file_row_alternate":
+		return thFileRowAlternate, true
+	case "node_back":
+		return thNodeBack, true
+	case "node_grid":
+		return thNodeGrid, true
+	case "node_wire":
+		return thNodeWire, true
+	case "node_body":
+		return thNodeBody, true
+	case "node_outline":
+		return thNodeOutline, true
+	case "node_selected":
+		return thNodeSelected, true
+	case "node_active":
+		return thNodeActive, true
+	}
+
+	return 0, false
 }
 
-// shared: shorthand prefixes identify the same widget sets in every theme.
-var shortThemeSets = map[string]int{
-	"regular":   setRegular,
-	"tool":      setTool,
-	"toggle":    setToggle,
-	"radio":     setRadio,
-	"option":    setOption,
-	"textfield": setTextfield,
-	"num":       setNumber,
-	"numslider": setNumslider,
-	"menu":      setMenu,
-	"pulldown":  setPulldown,
-	"menu_back": setMenuBack,
-	"menu_item": setMenuItem,
-	"list_item": setListItem,
-	"box":       setBox,
-	"scroll":    setScroll,
-	"progress":  setProgress,
-	"tooltip":   setTooltip,
-	"tab":       setTab,
-	"pie_menu":  setPieMenu,
-	"curve":     setCurve,
+func shortThemeSet(key string) (int, bool) {
+	switch key {
+	case "regular":
+		return setRegular, true
+	case "tool":
+		return setTool, true
+	case "toggle":
+		return setToggle, true
+	case "radio":
+		return setRadio, true
+	case "option":
+		return setOption, true
+	case "textfield":
+		return setTextfield, true
+	case "num":
+		return setNumber, true
+	case "numslider":
+		return setNumslider, true
+	}
+
+	return shortContainerSet(key)
+}
+
+func shortContainerSet(key string) (int, bool) {
+	switch key {
+	case "menu":
+		return setMenu, true
+	case "pulldown":
+		return setPulldown, true
+	case "menu_back":
+		return setMenuBack, true
+	case "menu_item":
+		return setMenuItem, true
+	case "list_item":
+		return setListItem, true
+	case "box":
+		return setBox, true
+	case "scroll":
+		return setScroll, true
+	case "progress":
+		return setProgress, true
+	case "tooltip":
+		return setTooltip, true
+	case "tab":
+		return setTab, true
+	case "pie_menu":
+		return setPieMenu, true
+	case "curve":
+		return setCurve, true
+	}
+
+	return 0, false
 }
 
 func shortWColColor(field string) (int, bool) {
@@ -939,64 +972,8 @@ func shortWColColor(field string) (int, bool) {
 	return 0, false
 }
 
-// ThemeNum looks up a numeric setting, including custom keys, in the active theme.
-func (ctx *Context) ThemeNum(key string) (float64, bool) {
-	if i := findThemeKey(key); i >= 0 {
-		return themeKeyGetNum(ctx.ThemeSnapshot(), themeKeys[i])
-	}
-
-	if e := themeCustomFind(ctx.themeText(), key); e != nil && !e.isColor {
-		return e.num, true
-	}
-
-	return 0, false
-}
-
-// ThemeSetColor sets an active theme color and reports whether the key was accepted.
-func (ctx *Context) ThemeSetColor(key string, c [4]float32) bool {
-	i := findThemeKey(key)
-	if i < 0 {
-		return false
-	}
-
-	b := [4]uint8{toByte(c[0]), toByte(c[1]), toByte(c[2]), toByte(c[3])}
-
-	t := *ctx.ThemeSnapshot()
-	if !themeKeySetColor(&t, themeKeys[i], b) {
-		return false
-	}
-
-	ctx.replacePalette(t)
-
-	return true
-}
-
-func (ctx *Context) replacePalette(t Theme) {
-	ctx.style.text = ctx.themeText()
-	ctx.Theme = &t
-	ctx.style.palette = &t
-	ctx.MeasureReset()
-}
-
 func toByte(v float32) uint8 {
 	return uint8(ClampF(v, 0, 1)*255 + 0.5)
-}
-
-// ThemeSetNum sets a numeric theme value and reports whether the key was accepted.
-func (ctx *Context) ThemeSetNum(key string, v float64) bool {
-	i := findThemeKey(key)
-	if i < 0 || math.IsInf(v, 0) || math.IsNaN(v) {
-		return false
-	}
-
-	t := *ctx.ThemeSnapshot()
-	if !themeKeySetNum(&t, themeKeys[i], v) {
-		return false
-	}
-
-	ctx.replacePalette(t)
-
-	return true
 }
 
 // ErrBadTheme is returned for a theme file that cannot be read or parsed.
@@ -1061,7 +1038,8 @@ func applyThemeValues(t *Theme, d *themeDef) {
 	}
 
 	if d.radius >= 0 {
-		for _, k := range themeKeys {
+		for i := range themeKeys {
+			k := themeKeys[i]
 			if k.kind == tkFloat && strings.Contains(k.name, ".roundness") &&
 				!strings.HasPrefix(k.name, "panel.") {
 				themeKeySetNum(t, k, float64(d.radius))

@@ -7,7 +7,6 @@ package gpu
 import (
 	"bytes"
 	"image"
-	"image/color"
 	"math"
 	"strings"
 	"sync"
@@ -79,6 +78,59 @@ func runGet(s *fontSlot, text string) *TextRun {
 	return s.owner.runs.put(key, e, 192+s.backingBytes()+int64(len(text))+32*int64(cap(e.layout)))
 }
 
+// Mask returns a prepared run's coverage mask and layout.
+func (e *TextRun) Mask() (mask []byte, w, h, ox, ascent int, ok bool) {
+	if e == nil || e.mask == nil {
+		return nil, 0, 0, 0, 0, false
+	}
+
+	return e.mask, e.mw, e.mh, e.ox, e.oy, true
+}
+
+// LCDMask returns read-only RGBA coverage for RGB stripes, or nil for grayscale runs.
+func (e *TextRun) LCDMask() []byte {
+	if e == nil {
+		return nil
+	}
+
+	return e.lcd
+}
+
+// Origin returns the mask origin Mask reports as ox, oy.
+func (e *TextRun) Origin() (ox, oy int) {
+	if e == nil {
+		return 0, 0
+	}
+
+	return e.ox, e.oy
+}
+
+// Glyphs returns the run's per-glyph coverage masks for a glyph atlas.
+// Each mask is cropped to the glyph's ink at its actual pen phase, so an
+// atlas can cache and draw glyphs individually. nil means the run has no
+// ink or cannot be split faithfully (underline is a run-level stroke, and
+// overlapping ink composites additively under the run mask but not as
+// source-over quads); the caller then falls back to Mask.
+func (e *TextRun) Glyphs() []TextGlyph {
+	if e == nil || e.font == nil {
+		return nil
+	}
+
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	if e.glyphReady {
+		return e.glyphs
+	}
+
+	e.glyphReady = true
+	if e.mask == nil || e.font.flags&(FontUnderline|FontShadow|int(TextModeMask)) != 0 {
+		return nil
+	}
+
+	return e.rasterizeGlyphs()
+}
+
 func (e *TextRun) fontsResident(tr *TextResources) bool {
 	s := e.font
 	if tr.slots.peekLocked(slotKey{s.family, s.px, s.flags}) != s || !s.fontsResident(tr) {
@@ -100,6 +152,182 @@ func (e *TextRun) fontsResident(tr *TextResources) bool {
 
 func (e *TextRun) charge(bytes int64) {
 	chargeText(e.font.owner.runs, runKey{e.font, e.text}, e, bytes)
+}
+
+// metrics sizes the padded mask from actual glyph ink as well as face metrics.
+func (e *TextRun) metrics(raster *glyphRaster) (pad, above, mw, mh int) {
+	s := e.font
+
+	above = s.ascent
+
+	below := s.height - s.ascent
+
+	for _, g := range e.layout {
+		if segments, err := raster.segments(g); err == nil {
+			bounds := segments.Bounds()
+			if ga := ceil26(-bounds.Min.Y); ga > above {
+				above = ga
+			}
+
+			if gd := ceil26(bounds.Max.Y); gd > below {
+				below = gd
+			}
+		}
+	}
+
+	pad = 2 + s.px/4 // bearings / italic overhang
+	mw = int(e.advance) + pad*2
+	mh = above + below + 1
+
+	return pad, above, mw, mh
+}
+
+// build renders glyphs with per-face synthetic styles before adding the underline.
+func (e *TextRun) build() {
+	if e.advance > textPixelBudget {
+		return
+	}
+
+	e.font.owner.glyphMu.Lock()
+	defer e.font.owner.glyphMu.Unlock()
+
+	s := e.font
+	raster := e.font.owner.takeRaster()
+
+	defer raster.release(&e.font.owner.rasters)
+
+	pad, above, mw, mh := e.metrics(raster)
+	if s.flags&FontShadow != 0 {
+		pad++
+
+		above++
+
+		mw += 2
+		mh += 2
+	}
+
+	if !textAreaFits(mw, mh) {
+		return
+	}
+
+	mode := TextMode(s.flags) & TextModeMask
+	scale := 1
+
+	if mode&TextLCD != 0 {
+		scale = 3
+	}
+
+	dst := image.NewGray(image.Rect(0, 0, mw*scale, mh))
+
+	for _, g := range e.layout {
+		dot := g.dot(pad, above)
+		if mode&TextSnap != 0 {
+			dot.X = fixed.I(dot.X.Round())
+		}
+
+		if !raster.draw(dst, g, dot, mode, scale) {
+			s.notdefBox(dst, dot.X*fixed.Int26_6(scale), dot.Y, g.adv*fixed.Int26_6(scale))
+		}
+	}
+
+	e.finishMask(dst, pad, above, mw, mh, mode)
+}
+
+func (e *TextRun) finishMask(dst *image.Gray, pad, above, mw, mh int, mode TextMode) {
+	s := e.font
+	mask := dst.Pix
+
+	if mode&TextLCD != 0 {
+		mask, e.lcd = lcdCoverage(dst, mode)
+	} else if mode != 0 {
+		for i, v := range mask {
+			mask[i] = correctedCoverage(v, mode)
+		}
+	}
+
+	if s.flags&FontUnderline != 0 {
+		t := max(s.px/14, 1)
+
+		y0 := max(0, above+(s.height-s.ascent)/2)
+		for y := y0; y < y0+t && y < mh; y++ {
+			for x := pad; x < pad+int(e.advance) && x < mw; x++ {
+				mask[y*mw+x] = 255
+				if e.lcd != nil {
+					i := 4 * (y*mw + x)
+
+					e.lcd[i], e.lcd[i+1], e.lcd[i+2], e.lcd[i+3] = 255, 255, 255, 255
+				}
+			}
+		}
+	}
+
+	if s.flags&FontShadow != 0 {
+		blurTextMask(mask, mw)
+
+		e.lcd = nil
+	}
+
+	for _, c := range mask {
+		if c != 0 {
+			e.mask = mask
+			e.mw, e.mh = mw, mh
+			e.ox, e.oy = pad, above
+
+			return
+		}
+	}
+}
+
+func (e *TextRun) rasterizeGlyphs() []TextGlyph {
+	e.font.owner.glyphMu.Lock()
+	defer e.font.owner.glyphMu.Unlock()
+
+	raster := e.font.owner.takeRaster()
+
+	defer raster.release(&e.font.owner.rasters)
+
+	scratch := raster.gray(e.mw, e.mh)
+	pixels := 0
+
+	s := e.font
+	for _, g := range e.layout {
+		clear(scratch.Pix)
+
+		dot := g.dot(e.ox, e.oy)
+		if !raster.draw(scratch, g, dot, 0, 1) {
+			s.notdefBox(scratch, dot.X, dot.Y, g.adv)
+		}
+
+		x0, y0, x1, y1, ok := inkBounds(scratch)
+		if !ok {
+			continue
+		}
+
+		pixels += (x1 - x0) * (y1 - y0)
+		if pixels > textPixelBudget {
+			e.glyphs = nil
+
+			return nil
+		}
+
+		mask := make([]byte, (x1-x0)*(y1-y0))
+		for y := y0; y < y1; y++ {
+			copy(mask[(y-y0)*(x1-x0):], scratch.Pix[y*scratch.Stride+x0:y*scratch.Stride+x1])
+		}
+
+		e.glyphs = append(e.glyphs, TextGlyph{
+			R: g.r, X: x0, Y: y0, W: x1 - x0, H: y1 - y0,
+			Phase: int(g.pen) & 63, Mask: mask,
+		})
+	}
+
+	if glyphsOverlap(e.glyphs) {
+		e.glyphs = nil // additive run coverage, not source-over quads
+	} else {
+		e.charge(int64(pixels) + 72*int64(cap(e.glyphs)))
+	}
+
+	return e.glyphs
 }
 
 // ASCII metrics in font units are shared by all sizes of one parsed face.
@@ -198,44 +426,6 @@ func hasKernTable(data []byte, index int) bool {
 	}
 
 	return false
-}
-
-// faceFor checks the primary face before list fallbacks without run-level script hints.
-func (s *fontSlot) faceFor(r rune) *fontFace {
-	return s.pick(r, nil, false)
-}
-
-// pick prefers emoji for U+FE0F and falls back through the list and system fonts to the primary missing glyph.
-func (s *fontSlot) pick(r rune, rs *runScript, emoji bool) *fontFace {
-	if s.primary == nil {
-		return nil
-	}
-
-	// Control codes keep the primary face's missing glyph.
-	if r <= ' ' || (!emoji && hasGlyph(s.primary, r)) {
-		return s.primary
-	}
-
-	style := s.flags & (FontBold | FontItalic)
-	if emoji {
-		if f := s.owner.groupFind(fallbackEmoji, style, r, s.px, rs); f != nil {
-			return f
-		}
-	}
-
-	for _, f := range s.fallbacks {
-		if hasGlyph(f, r) {
-			return f
-		}
-	}
-
-	if rs != nil {
-		if f := s.owner.systemFallback(r, style, rs, s.px); f != nil {
-			return f
-		}
-	}
-
-	return s.primary
 }
 
 // walkRune maps tabs to spaces and skips variation selectors and zero-width joiners.
@@ -373,55 +563,16 @@ func flt26(v fixed.Int26_6) float32 {
 	return float32(v) / 64
 }
 
-func (s *fontSlot) advanceFor(f *fontFace, r rune) fixed.Int26_6 {
-	if r >= 0 && r < utf8.RuneSelf && f.ascii[r].id != 0 {
-		return f.scaled(f.ascii[r].advance)
-	}
+func (g runGlyph) dot(pad, above int) fixed.Point26_6 {
+	x := int64(pad)*64 + g.pen
 
-	id, _ := f.sfnt.GlyphIndex(nil, r)
-	units := fixed.Int26_6(f.sfnt.UnitsPerEm())
-
-	if a, err := f.sfnt.GlyphAdvance(nil, id, units, font.HintingNone); err == nil {
-		return f.scaled(a)
-	}
-
-	return fixed.I(s.px / 2)
+	return fixed.Point26_6{X: fixed.Int26_6(max(math.MinInt32, min(math.MaxInt32, x))), Y: fixed.I(above)}
 }
 
-// Scale in 64 bits because sfnt multiplies font units by ppem before dividing.
-func (f *fontFace) scaled(v fixed.Int26_6) fixed.Int26_6 {
-	units := int64(f.sfnt.UnitsPerEm())
-	n := int64(v) * int64(f.ppem)
-
-	if n < 0 {
-		n -= units / 2
-	} else {
-		n += units / 2
+func (g runGlyph) hintedFont(mode TextMode) *PixelFont {
+	if mode&TextHint != 0 && g.face.ppem <= 1<<15 {
+		return g.face.hinted(g.r)
 	}
 
-	return fixed.Int26_6(max(math.MinInt32, min(math.MaxInt32, n/units)))
-}
-
-// notdefBox draws the box a degenerate .notdef (no outline at all) shows.
-func (s *fontSlot) notdefBox(dst *image.Gray, x, baseline, adv fixed.Int26_6) {
-	w := adv.Round() - 2
-	h := s.px * 3 / 4
-
-	if w < 2 || h < 2 {
-		return
-	}
-
-	bx := int(x)/64 + 1
-	by := int(baseline)/64 - h
-	rect := image.Rect(bx, by, bx+w, by+h)
-	// a hollow rectangle, 1 px strokes
-	for px := rect.Min.X; px < rect.Max.X; px++ {
-		dst.SetGray(px, rect.Min.Y, color.Gray{255})
-		dst.SetGray(px, rect.Max.Y-1, color.Gray{255})
-	}
-
-	for py := rect.Min.Y; py < rect.Max.Y; py++ {
-		dst.SetGray(rect.Min.X, py, color.Gray{255})
-		dst.SetGray(rect.Max.X-1, py, color.Gray{255})
-	}
+	return nil
 }

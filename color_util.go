@@ -7,8 +7,6 @@ package rasm
 import (
 	"strconv"
 	"strings"
-
-	"github.com/emad-elsaid/rasm/gpu"
 )
 
 // ParseHex parses #rrggbb or #rrggbbaa, using alpha when the input omits it.
@@ -38,15 +36,4 @@ func ParseHex(s string, alpha float32) ([4]float32, bool) {
 	}
 
 	return out, true
-}
-
-// OutlineRect draws the theme's regular outline around the node.
-func (rd *Renderer) OutlineRect(n *Base) {
-	wb := gpu.WidgetBase{
-		Rect:      [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)},
-		Corners:   CnrAll,
-		Outline:   RGBA(rd.Theme.Regular.Outline),
-		Pixelsize: 1,
-	}
-	rd.R.WidgetBase(&wb)
 }

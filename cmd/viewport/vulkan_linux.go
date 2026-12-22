@@ -16,10 +16,10 @@ import (
 )
 
 //go:embed clay.vert.spv
-var vertSPV []byte // shared: immutable SPIR-V for the mesh vertex stage.
+var vertSPV string // shared: immutable SPIR-V for the mesh vertex stage.
 
 //go:embed clay.frag.spv
-var fragSPV []byte // shared: immutable SPIR-V for the clay material.
+var fragSPV string // shared: immutable SPIR-V for the clay material.
 
 const depthFormat = 124 // VK_FORMAT_D16_UNORM
 
@@ -168,14 +168,14 @@ func (s *vkScene) createPass() error {
 	return nil
 }
 
-func (s *vkScene) createShader(code []byte, module *uint64) error {
+func (s *vkScene) createShader(code string, module *uint64) error {
 	if len(code) == 0 || len(code)%4 != 0 {
 		return errors.New("viewport: invalid SPIR-V size")
 	}
 
 	words := make([]uint32, len(code)/4)
-	if _, err := binary.Decode(code, binary.LittleEndian, words); err != nil {
-		return err
+	for i := range words {
+		words[i] = binary.LittleEndian.Uint32([]byte(code[i*4 : i*4+4]))
 	}
 
 	info := shaderModuleCreateInfo{SType: 16, CodeSize: uintptr(len(code)), PCode: &words[0]}
@@ -187,7 +187,7 @@ func (s *vkScene) createPipeline() error {
 	stages := [2]pipelineShaderStageCreateInfo{{Stage: 1}, {Stage: 16}}
 	entry := [...]byte{'m', 'a', 'i', 'n', 0}
 
-	for i, code := range [][]byte{vertSPV, fragSPV} {
+	for i, code := range [...]string{vertSPV, fragSPV} {
 		stages[i].SType = 18
 		stages[i].PName = &entry[0]
 

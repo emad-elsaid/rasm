@@ -280,73 +280,6 @@ func meshFx(v float32) int64 {
 	return int64(floorf(v*256 + 0.5))
 }
 
-// meshTriangle fills one triangle: pixel centers inside (top-left rule),
-// clipped to [cx0, cx1) x [cy0, cy1).
-func (r *Raster) meshTriangle(va, vb, vc *MeshVertex, ox, oy float32,
-	t *Texture, nearest bool, cx0, cy0, cx1, cy1 int, keep bool,
-) {
-	X := [3]int64{meshFx(va.X + ox), meshFx(vb.X + ox), meshFx(vc.X + ox)}
-	Y := [3]int64{meshFx(va.Y + oy), meshFx(vb.Y + oy), meshFx(vc.Y + oy)}
-	v := [3]*MeshVertex{va, vb, vc}
-	area := (X[1]-X[0])*(Y[2]-Y[0]) - (Y[1]-Y[0])*(X[2]-X[0])
-
-	if area == 0 {
-		return
-	}
-
-	if area < 0 { // make it clockwise on screen (positive area, y down)
-		X[1], X[2] = X[2], X[1]
-		Y[1], Y[2] = Y[2], Y[1]
-		v[1], v[2] = v[2], v[1]
-		area = -area
-	}
-
-	x0, x1 := meshBounds(X, cx0, cx1)
-	y0, y1 := meshBounds(Y, cy0, cy1)
-
-	if x0 >= x1 || y0 >= y1 {
-		return
-	}
-
-	A, B, E0, bias := meshEdges(X, Y, x0, y0)
-
-	col := [3][4]float32{colUnpack(v[0].Col), colUnpack(v[1].Col), colUnpack(v[2].Col)}
-
-	flatCol := v[0].Col == v[1].Col && v[1].Col == v[2].Col
-	flatUV := t == nil || (v[0].U == v[1].U && v[1].U == v[2].U &&
-		v[0].V == v[1].V && v[1].V == v[2].V)
-	inv := 1 / float64(area)
-	tflat, flat := meshFlatColor(v[0], t, flatUV, nearest, col[0])
-	flatAll := flatCol && flatUV
-
-	if flatAll && !(flat[3] > 0) {
-		return
-	}
-
-	for py := y0; py < y1; py++ {
-		e0 := E0[0] + B[0]*int64(py-y0)
-		e1 := E0[1] + B[1]*int64(py-y0)
-		e2 := E0[2] + B[2]*int64(py-y0)
-		row := r.row(py)
-
-		for px := x0; px < x1; px, e0, e1, e2 = px+1, e0+A[0], e1+A[1], e2+A[2] {
-			if e0+bias[0] < 0 || e1+bias[1] < 0 || e2+bias[2] < 0 {
-				continue
-			}
-
-			if flatAll {
-				putStraight(keep, &row[px], &flat)
-
-				continue
-			}
-
-			// barycentric weights of vertices 0, 1, 2
-			c := meshColor(v, col, t, tflat, nearest, flatCol, flatUV, e0, e1, inv)
-			putStraight(keep, &row[px], &c)
-		}
-	}
-}
-
 func meshFlatColor(vertex *MeshVertex, t *Texture, flatUV, nearest bool, color [4]float32) ([4]float32, [4]float32) {
 	tflat := [4]float32{1, 1, 1, 1} // the texel when uv is constant
 	if flatUV && t != nil {
@@ -437,33 +370,6 @@ func meshColor(
 	return c
 }
 
-// Mesh draws n/3 triangles: vertex vtx[idx[i]] translated by (ox, oy),
-// colored col * texel(u, v) and blended source-over with straight alpha.
-// Pixels whose centers fall inside a triangle are drawn (top-left rule,
-// 1/256 px vertex precision, like D3D); anti-aliasing comes from the mesh
-// itself. Clip (x0, y0, x1, y1 in vertex space, also translated) narrows
-// the raster's clip to whole pixels like a scissor rectangle.
-func (r *Raster) Mesh(vtx []MeshVertex, idx []uint16, tex *Texture, flags int, clip *[4]float32, ox, oy float32) {
-	if r.sink != nil {
-		r.streamMesh(vtx, idx, tex, flags, clip, ox, oy)
-
-		return
-	}
-
-	meshIndexed(r, vtx, idx, tex, flags, clip, ox, oy)
-}
-
-// Mesh32 is Mesh with uint32 indices.
-func (r *Raster) Mesh32(vtx []MeshVertex, idx []uint32, tex *Texture, flags int, clip *[4]float32, ox, oy float32) {
-	if r.sink != nil {
-		r.streamMesh32(vtx, idx, tex, flags, clip, ox, oy)
-
-		return
-	}
-
-	meshIndexed(r, vtx, idx, tex, flags, clip, ox, oy)
-}
-
 func meshIndexed[I uint16 | uint32](
 	r *Raster,
 	vtx []MeshVertex,
@@ -499,24 +405,6 @@ func meshIndexed[I uint16 | uint32](
 // targets: an index past MaxInt stays out of range of every slice.
 func clampIndex(v uint64) int {
 	return int(min(v, uint64(math.MaxInt)))
-}
-
-func (r *Raster) meshClip(clip *[4]float32, ox, oy float32) (cx0, cy0, cx1, cy1 int) {
-	cx0, cy0, cx1, cy1 = r.cx0, r.cy0, r.cx1, r.cy1
-
-	if clip != nil { // Truncate scissor bounds to whole pixels.
-		fx0 := clampf(clip[0]+ox, -1e6, 1e6)
-		fy0 := clampf(clip[1]+oy, -1e6, 1e6)
-		fx1 := clampf(clip[2]+ox, -1e6, 1e6)
-		fy1 := clampf(clip[3]+oy, -1e6, 1e6)
-
-		cx0 = max(int(fx0), cx0)
-		cy0 = max(int(fy0), cy0)
-		cx1 = min(int(fx1), cx1)
-		cy1 = min(int(fy1), cy1)
-	}
-
-	return cx0, cy0, cx1, cy1
 }
 
 func meshTex(t *Texture) *Texture {

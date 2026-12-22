@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"math"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
+	"unicode/utf16"
 	"unsafe"
 
 	"github.com/emad-elsaid/rasm"
@@ -368,6 +370,355 @@ func (w *Window) SetProgress(state int, value float32) bool {
 	return !w.taskbarReady || w.applyProgress()
 }
 
+// ClipGet reads Unicode text and normalizes Windows line endings.
+func (w *Window) ClipGet() (string, bool) {
+	if !w.active() {
+		return "", false
+	}
+
+	ok, _, _ := w.class.openClipboard.Call(w.hwnd)
+	if ok == 0 {
+		return "", false
+	}
+
+	defer func() { _, _, _ = w.class.closeClipboard.Call() }()
+
+	h, _, _ := w.class.user.NewProc("GetClipboardData").Call(unicodeText)
+	size, _, _ := w.class.kernel.NewProc("GlobalSize").Call(h)
+
+	if size < 2 || size > 64<<20 {
+		return "", false
+	}
+
+	ptr, _, _ := w.class.globalLock.Call(h)
+	if ptr == 0 {
+		return "", false
+	}
+
+	defer func() { _, _, _ = w.class.globalUnlock.Call(h) }()
+
+	buf := make([]uint16, size/2)
+
+	_, _, _ = w.class.copyMemory.Call(uintptr(unsafe.Pointer(&buf[0])), ptr, size&^1)
+
+	return strings.ReplaceAll(windows.UTF16ToString(buf), "\r\n", "\n"), true
+}
+
+// ClipImage reads the registered PNG clipboard format, excluding bitmap-only offers.
+func (w *Window) ClipImage() (rasm.ClipboardImage, bool) {
+	if !w.active() {
+		return rasm.ClipboardImage{}, false
+	}
+
+	name, _ := windows.UTF16PtrFromString("PNG")
+	format, _, _ := w.class.user.NewProc("RegisterClipboardFormatW").Call(uintptr(unsafe.Pointer(name)))
+
+	if format == 0 {
+		return rasm.ClipboardImage{}, false
+	}
+
+	ok, _, _ := w.class.openClipboard.Call(w.hwnd)
+	if ok == 0 {
+		return rasm.ClipboardImage{}, false
+	}
+
+	defer func() { _, _, _ = w.class.closeClipboard.Call() }()
+
+	h, _, _ := w.class.user.NewProc("GetClipboardData").Call(format)
+	size, _, _ := w.class.kernel.NewProc("GlobalSize").Call(h)
+
+	if size == 0 || size > uintptr(w.ClipboardBudget()) {
+		return rasm.ClipboardImage{}, false
+	}
+
+	ptr, _, _ := w.class.globalLock.Call(h)
+	if ptr == 0 {
+		return rasm.ClipboardImage{}, false
+	}
+
+	defer func() { _, _, _ = w.class.globalUnlock.Call(h) }()
+
+	data := make([]byte, size)
+
+	_, _, _ = w.class.copyMemory.Call(uintptr(unsafe.Pointer(&data[0])), ptr, size)
+
+	return rasm.ClipboardImage{MIME: "image/png", Data: data}, true
+}
+
+// ClipSet publishes a NUL-terminated Unicode string to the system clipboard.
+func (w *Window) ClipSet(s string) {
+	if !w.active() {
+		return
+	}
+
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+
+	buf, err := windows.UTF16FromString(strings.ReplaceAll(s, "\n", "\r\n"))
+	if err != nil {
+		return
+	}
+
+	ok, _, _ := w.class.openClipboard.Call(w.hwnd)
+	if ok == 0 {
+		return
+	}
+
+	defer func() { _, _, _ = w.class.closeClipboard.Call() }()
+
+	size := uintptr(len(buf)) * 2
+	h, _, _ := w.class.kernel.NewProc("GlobalAlloc").Call(2, size)
+
+	if h == 0 {
+		return
+	}
+
+	ptr, _, _ := w.class.globalLock.Call(h)
+	if ptr != 0 {
+		_, _, _ = w.class.copyMemory.Call(ptr, uintptr(unsafe.Pointer(&buf[0])), size)
+		_, _, _ = w.class.globalUnlock.Call(h)
+
+		if emptied, _, _ := w.class.user.NewProc("EmptyClipboard").Call(); emptied != 0 {
+			if result, _, _ := w.class.user.NewProc("SetClipboardData").Call(unicodeText, h); result != 0 {
+				return
+			}
+		}
+	}
+
+	_, _, _ = w.class.kernel.NewProc("GlobalFree").Call(h)
+}
+
+// SetCursor selects the system cursor for this client area.
+func (w *Window) SetCursor(cursor int) {
+	if !w.active() {
+		return
+	}
+
+	id := uintptr(32512)
+
+	switch cursor {
+	case rasm.CursorText:
+		id = 32513
+	case rasm.CursorCrosshair:
+		id = 32515
+	case rasm.CursorEW:
+		id = 32644
+	case rasm.CursorNS:
+		id = 32645
+	case rasm.CursorMove:
+		id = 32646
+	case rasm.CursorNotAllowed:
+		id = 32648
+	case rasm.CursorHand:
+		id = 32649
+	}
+
+	w.cursor, _, _ = w.class.loadCursor.Call(0, id)
+	w.applyCursor()
+}
+
+// Warp moves the pointer to client pixel coordinates.
+func (w *Window) Warp(x, y int) {
+	if !w.active() {
+		return
+	}
+
+	if x < math.MinInt32 || x > math.MaxInt32 || y < math.MinInt32 || y > math.MaxInt32 {
+		return
+	}
+
+	p := point{int32(x), int32(y)}
+	ok, _, _ := w.class.user.NewProc("ClientToScreen").Call(w.hwnd, uintptr(unsafe.Pointer(&p)))
+
+	if ok != 0 {
+		_, _, _ = w.class.user.NewProc("SetCursorPos").Call(intArg(p.x), intArg(p.y))
+	}
+}
+
+// CanSchedule reports whether the event loop accepts new timers.
+func (w *Window) CanSchedule() bool {
+	return w.IsOpen()
+}
+
+// After queues a one-shot callback for the UI thread.
+func (w *Window) After(delay time.Duration, fn func()) rasm.Timer {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if !w.IsOpen() || fn == nil {
+		return nil
+	}
+
+	t := &timer{due: time.Now().Add(delay), fn: fn}
+
+	w.timers = append(w.timers, t)
+	w.wake()
+
+	return t
+}
+
+// Request coalesces redraw requests from any goroutine.
+func (w *Window) Request() {
+	if w.IsOpen() && !w.pending.Swap(true) {
+		w.wake()
+	}
+}
+
+// RequestFrame schedules a callback with optional software pacing.
+func (w *Window) RequestFrame(vsync bool) {
+	w.syncFrame.Store(vsync)
+	w.frame.Store(true)
+	w.Request()
+}
+
+// Run dispatches events until close or Quit.
+func (w *Window) Run() error {
+	return w.RunFor(0)
+}
+
+// RunFor dispatches events for at most d, or indefinitely for nonpositive d.
+func (w *Window) RunFor(d time.Duration) error {
+	if !w.thread.current() || w.running || w.freed {
+		return nil
+	}
+
+	w.running = true
+	w.quit.Store(false)
+
+	var failure error
+
+	prev := w.thread.failLoop
+
+	w.thread.failLoop = func(err error) {
+		if failure == nil {
+			failure = err
+
+			w.Quit()
+		}
+	}
+
+	defer func() {
+		w.thread.failLoop = prev
+		w.running = false
+	}()
+
+	var end time.Time
+
+	if d > 0 {
+		end = time.Now().Add(d)
+	}
+
+	for w.IsOpen() && !w.quit.Load() && (end.IsZero() || time.Now().Before(end)) {
+		next := w.process(end)
+		if !w.IsOpen() || w.quit.Load() {
+			break
+		}
+
+		timeout := uintptr(0xffffffff)
+
+		if !next.IsZero() {
+			ms := max(0, time.Until(next).Milliseconds())
+
+			timeout = uintptr(min(ms+1, 0xfffffffe))
+
+			if !time.Now().Before(next) {
+				continue
+			}
+		}
+
+		_, _, _ = w.class.wait.Call(0, 0, timeout, 0x4ff, 4)
+	}
+
+	return failure
+}
+
+// Running reports whether this window is driving the thread's queue.
+func (w *Window) Running() bool {
+	return w.running
+}
+
+// Quit wakes the loop and leaves the window open.
+func (w *Window) Quit() {
+	w.quit.Store(true)
+	w.wake()
+}
+
+// Pump processes ready events without blocking and counts open windows on this thread.
+func (w *Window) Pump() int {
+	if !w.thread.current() || w.freed {
+		return 0
+	}
+
+	if w.running {
+		return len(w.thread.windows)
+	}
+
+	w.process(time.Now())
+
+	return len(w.thread.windows)
+}
+
+// Raster returns the window's drawing target.
+func (w *Window) Raster() *gpu.Raster {
+	return w.raster
+}
+
+// Renderer returns the renderer attached to the window's context.
+func (w *Window) Renderer() *rasm.Renderer {
+	return w.ctx.RD
+}
+
+// RendererName identifies the active presenter, including software fallback.
+func (w *Window) RendererName() string {
+	if w.backend != nil {
+		return selection.D3D11
+	}
+
+	return selection.Software
+}
+
+// Frames counts successful presentations.
+func (w *Window) Frames() int {
+	return w.frames
+}
+
+// SetVSync enables or disables frame pacing and swap-chain synchronization.
+func (w *Window) SetVSync(on bool) bool {
+	w.paced.Store(on)
+	w.wake()
+
+	return true
+}
+
+// VSync reports whether frame pacing is enabled.
+func (w *Window) VSync() bool {
+	return w.paced.Load()
+}
+
+// Present displays the retained GPU frame or copies a software raster via GDI.
+func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) error {
+	if !w.active() || r == nil || w.minimized {
+		return nil
+	}
+
+	if w.backend != nil && r == w.raster {
+		return w.presentGPU()
+	}
+
+	dc, _, _ := w.class.getDC.Call(w.hwnd)
+	if dc == 0 {
+		return errors.New("win32: cannot acquire window device context")
+	}
+
+	defer func() { _, _, _ = w.class.releaseDC.Call(w.hwnd, dc) }()
+
+	return w.blit(dc, r)
+}
+
+// RenderNow redraws the entire client area synchronously.
+func (w *Window) RenderNow() error {
+	return w.render(true)
+}
+
 func (w *Window) applyProgress() bool {
 	flags := [...]uintptr{
 		desktop.None:          0,
@@ -441,6 +792,623 @@ func (w *Window) syncDPI() {
 	}
 
 	w.ctx.SetScale(float32(w.dpi) / 96)
+}
+
+func (w *Window) applyCursor() {
+	if w.cursor == 0 {
+		w.cursor, _, _ = w.class.loadCursor.Call(0, 32512)
+	}
+
+	_, _, _ = w.class.setCursor.Call(w.cursor)
+}
+
+func (w *Window) input(id, wp, lp uintptr) bool {
+	switch id {
+	case 0x233: // WM_DROPFILES
+		w.dropFiles(wp)
+	case 0x100, 0x101, 0x104, 0x105:
+		return w.key(id, wp, lp)
+	case 0x102:
+		w.character(rune(wp&0xffff), lp)
+	case 0x200, 0x201, 0x202, 0x204, 0x205, 0x207, 0x208, 0x20a, 0x20e:
+		w.mouse(id, wp, lp)
+
+	case 0x2a3: // WM_MOUSELEAVE
+		w.tracking = false
+		if !w.captured {
+			w.ctx.Motion(-100000, -100000, w.modifiers())
+		}
+
+	case 0x215: // WM_CAPTURECHANGED
+		if w.captured {
+			w.captured = false
+			w.ctx.Cancel(w.modifiers())
+		}
+	default:
+		return false
+	}
+
+	return true
+}
+
+func (w *Window) dropFiles(handle uintptr) {
+	defer func() { _, _, _ = w.class.shell.NewProc("DragFinish").Call(handle) }()
+
+	var p point
+
+	inside, _, _ := w.class.shell.NewProc("DragQueryPoint").Call(handle, uintptr(unsafe.Pointer(&p)))
+
+	if inside == 0 {
+		return
+	}
+
+	query := w.class.shell.NewProc("DragQueryFileW")
+	count, _, _ := query.Call(handle, 0xffffffff, 0, 0)
+
+	var paths []string
+
+	for i := range count {
+		n, _, _ := query.Call(handle, i, 0, 0)
+		if n == 0 || n > 32767 {
+			continue
+		}
+
+		buf := make([]uint16, n+1)
+		read, _, _ := query.Call(handle, i, uintptr(unsafe.Pointer(&buf[0])), n+1)
+
+		if read == n {
+			paths = append(paths, windows.UTF16ToString(buf))
+		}
+	}
+
+	w.ctx.DropFiles(int(p.x), int(p.y), paths)
+}
+
+func (w *Window) mouse(id, wp, lp uintptr) {
+	p := point{signedWord(lp), signedWord(lp >> 16)}
+	mods := w.modifiers()
+
+	if id == 0x20a || id == 0x20e {
+		_, _, _ = w.class.screenToClient.Call(w.hwnd, uintptr(unsafe.Pointer(&p)))
+
+		delta := float32(signedWord(wp>>16)) / 120
+		dx, dy := float32(0), delta
+
+		if id == 0x20e {
+			dx, dy = delta, 0
+		}
+
+		w.ctx.Scroll(int(p.x), int(p.y), dx, dy, mods)
+
+		return
+	}
+
+	x, y := int(p.x), int(p.y)
+	if id == 0x200 {
+		w.motion(x, y, wp, mods)
+
+		return
+	}
+
+	if id == 0x201 || id == 0x204 || id == 0x207 {
+		_, _, _ = w.class.setCapture.Call(w.hwnd)
+		w.captured = true
+	} else if wp&0x13 == 0 && w.captured {
+		w.captured = false
+		_, _, _ = w.class.releaseCapture.Call()
+	}
+
+	switch id {
+	case 0x201:
+		w.ctx.Press(x, y, mods|rasm.Button1)
+	case 0x202:
+		w.ctx.Release(x, y, mods)
+	case 0x204:
+		w.ctx.ContextMenu(x, y, mods)
+	case 0x205:
+		w.ctx.Button(x, y, 3, true, mods)
+	case 0x207, 0x208:
+		w.ctx.Button(x, y, 2, id == 0x208, mods)
+	}
+}
+
+func (w *Window) motion(x, y int, flags uintptr, mods int) {
+	if !w.tracking {
+		t := mouseTrack{flags: 2, hwnd: w.hwnd}
+
+		t.size = uint32(unsafe.Sizeof(t))
+
+		ok, _, _ := w.class.trackMouse.Call(uintptr(unsafe.Pointer(&t)))
+
+		w.tracking = ok != 0
+	}
+
+	if flags&1 != 0 {
+		mods |= rasm.Button1
+	}
+
+	if flags&2 != 0 {
+		mods |= rasm.Button3
+	}
+
+	if flags&16 != 0 {
+		mods |= rasm.Button2
+	}
+
+	w.ctx.Motion(x, y, mods)
+}
+
+func (w *Window) key(id, vk, lp uintptr) bool {
+	mods := w.modifiers()
+	name := keyName(vk, lp)
+
+	if id == 0x101 || id == 0x105 {
+		scan := lp >> 16 & 0x1ff
+		if typed, ok := w.keys[scan]; ok {
+			name = typed
+
+			delete(w.keys, scan)
+		}
+
+		w.ctx.KeyRelease(name, mods)
+
+		return id == 0x101
+	}
+
+	if id == 0x104 && vk == 0x73 {
+		return false
+	}
+
+	alphanumeric := vk >= '0' && vk <= '9' || vk >= 'A' && vk <= 'Z'
+	keypad := vk >= 0x60 && vk <= 0x6f
+	punctuation := vk >= 0xba && vk <= 0xe2
+
+	if vk == 0x20 || alphanumeric || keypad || punctuation {
+		if mods&(rasm.Ctrl|rasm.Alt) == 0 || w.pressed(0xa5) {
+			return true
+		}
+	}
+
+	if name != "" {
+		delete(w.keys, lp>>16&0x1ff)
+
+		return w.ctx.Key("", name, mods) != 0
+	}
+
+	return false
+}
+
+func (w *Window) character(ch rune, lp uintptr) {
+	if ch >= 0xd800 && ch <= 0xdbff {
+		w.surrogate = ch
+
+		return
+	}
+
+	if w.surrogate != 0 && utf16.IsSurrogate(ch) {
+		ch = utf16.DecodeRune(w.surrogate, ch)
+	}
+
+	w.surrogate = 0
+
+	mods := w.modifiers()
+
+	if w.pressed(0xa5) {
+		mods &^= rasm.Ctrl | rasm.Alt
+	}
+
+	if ch < 32 || ch == 127 || mods&rasm.Ctrl != 0 {
+		return
+	}
+
+	name := strings.ToLower(string(ch))
+	if ch == ' ' {
+		name = "space"
+	}
+
+	w.keys[lp>>16&0x1ff] = name
+	w.ctx.Key(string(ch), name, mods)
+}
+
+func (w *Window) pressed(vk uintptr) bool {
+	state, _, _ := w.class.getKeyState.Call(vk)
+
+	return state&0x8000 != 0
+}
+
+func (w *Window) modifiers() int {
+	var mods int
+
+	if w.pressed(0x10) {
+		mods |= rasm.Shift
+	}
+
+	if w.pressed(0x11) {
+		mods |= rasm.Ctrl
+	}
+
+	if w.pressed(0x12) {
+		mods |= rasm.Alt
+	}
+
+	return mods
+}
+
+func (w *Window) wake() {
+	if w.IsOpen() {
+		_, _, _ = w.class.post.Call(w.hwnd, 0, 0, 0)
+	}
+}
+
+func (w *Window) process(end time.Time) time.Time {
+	var msg message
+
+	for range 128 {
+		ok, _, _ := w.class.peek.Call(uintptr(unsafe.Pointer(&msg)), 0, 0, 0, 1)
+		if ok == 0 {
+			break
+		}
+
+		if msg.id == 0x12 {
+			w.Quit()
+
+			break
+		}
+
+		translated, _, _ := w.class.translate.Call(uintptr(unsafe.Pointer(&msg)))
+
+		_, _, _ = w.class.dispatch.Call(uintptr(unsafe.Pointer(&msg)))
+
+		if translated != 0 && msg.id == 0x100 && w.thread.windows[msg.hwnd] != nil && !w.dispatchCharacters(msg.hwnd) {
+			w.Quit()
+
+			break
+		}
+	}
+
+	for _, win := range w.thread.windows {
+		end = win.tick(end)
+	}
+
+	return end
+}
+
+// TranslateMessage posts WM_CHAR behind any key-up already queued.
+func (w *Window) dispatchCharacters(hwnd uintptr) bool {
+	var ch message
+
+	for {
+		ok, _, _ := w.class.peek.Call(uintptr(unsafe.Pointer(&ch)), hwnd, 0x102, 0x102, 1)
+		if ok == 0 {
+			return true
+		}
+
+		if ch.id == 0x12 {
+			return false
+		}
+
+		_, _, _ = w.class.dispatch.Call(uintptr(unsafe.Pointer(&ch)))
+	}
+}
+
+func (w *Window) tick(end time.Time) time.Time {
+	now := time.Now()
+
+	var due []*timer
+
+	w.mu.Lock()
+
+	keep := w.timers[:0]
+
+	for _, t := range w.timers {
+		if t.stopped.Load() {
+			continue
+		}
+
+		if !t.due.After(now) {
+			due = append(due, t)
+
+			continue
+		}
+
+		keep = append(keep, t)
+		if end.IsZero() || t.due.Before(end) {
+			end = t.due
+		}
+	}
+
+	clear(w.timers[len(keep):])
+
+	w.timers = keep
+	w.mu.Unlock()
+
+	for _, t := range due {
+		if w.IsOpen() && !t.stopped.Swap(true) {
+			t.fn()
+		}
+	}
+
+	if !w.IsOpen() || w.minimized || !w.pending.Load() {
+		return end
+	}
+
+	if w.paced.Load() && w.syncFrame.Load() && now.Before(w.next) {
+		if end.IsZero() || w.next.Before(end) {
+			return w.next
+		}
+
+		return end
+	}
+
+	accelerated := w.backend != nil
+	w.frameResult(accelerated, w.render(w.frames == 0))
+
+	return end
+}
+
+func (w *Window) attach() error {
+	var pin runtime.Pinner
+
+	pin.Pin(w)
+
+	proc := windows.NewCallback(windowProc)
+	ok, _, err := w.class.subclass.Call(w.hwnd, proc, 1, uintptr(unsafe.Pointer(w)))
+
+	if ok == 0 {
+		pin.Unpin()
+
+		return err
+	}
+
+	// The native subclass holds a pointer, not a Go GC root.
+	w.detached = make(chan struct{})
+	go func() {
+		<-w.detached
+		pin.Unpin()
+	}()
+
+	return nil
+}
+
+func (w *Window) message(id, wp, lp uintptr) (uintptr, bool) {
+	if id != 0 && id == w.thread.taskbarCreated {
+		w.taskbarReady = true
+		if w.progressState != 0 {
+			w.applyProgress()
+		}
+
+		return 0, true
+	}
+
+	switch id {
+	case 0x02: // WM_DESTROY
+		w.destroyed()
+
+	case 0x05: // WM_SIZE
+		w.minimized = wp == 1
+		if !w.minimized {
+			w.syncSize()
+
+			_, _, _ = w.class.invalidate.Call(w.hwnd, 0, 0)
+		}
+	case 7, 8:
+		if id == 8 {
+			w.ctx.KeyHeld = ""
+			clear(w.keys)
+
+			w.surrogate = 0
+			w.ctx.Cancel(0)
+		}
+
+		if w.cb.OnFocus != nil {
+			w.cb.OnFocus(w.cb.Data, w, id == 7)
+		}
+
+	case 0x0f: // WM_PAINT
+		accelerated := w.backend != nil
+		w.frameResult(accelerated, w.paint())
+
+	case 0x10: // WM_CLOSE
+		if w.cb.OnClose == nil || w.cb.OnClose(w.cb.Data, w) {
+			w.Close()
+		}
+
+	case 0x20: // WM_SETCURSOR
+		if lp&0xffff != 1 {
+			return 0, false
+		}
+
+		w.applyCursor()
+
+		return 1, true
+	case 0x2e0: // WM_DPICHANGED
+		w.dpiChanged(lp)
+	default:
+		return 0, w.input(id, wp, lp)
+	}
+
+	return 0, true
+}
+
+func (w *Window) dpiChanged(lp uintptr) {
+	var r rect
+
+	_, _, _ = w.class.copyMemory.Call(uintptr(unsafe.Pointer(&r)), lp, unsafe.Sizeof(r))
+
+	w.syncDPI()
+
+	_, _, _ = w.class.setWindowPos.Call(
+		w.hwnd,
+		0,
+		intArg(r.left),
+		intArg(r.top),
+		intArg(r.right-r.left),
+		intArg(r.bottom-r.top),
+		0x14,
+	)
+}
+
+func (w *Window) destroyed() {
+	w.open.Store(false)
+	w.detachGPU()
+	delete(w.thread.windows, w.hwnd)
+
+	if w.ctx.OnHostClosed != nil {
+		w.ctx.OnHostClosed()
+	}
+
+	w.mu.Lock()
+
+	w.timers = nil
+	w.mu.Unlock()
+}
+
+func (w *Window) frameResult(accelerated bool, err error) {
+	if err == nil {
+		return
+	}
+
+	if w.thread.failLoop != nil && (!accelerated || w.backend != nil) {
+		w.thread.failLoop(err)
+
+		return
+	}
+
+	w.ctx.ReportRenderError(err)
+}
+
+func (w *Window) paint() error {
+	var ps paintStruct
+
+	dc, _, _ := w.class.beginPaint.Call(w.hwnd, uintptr(unsafe.Pointer(&ps)))
+
+	defer func() { _, _, _ = w.class.endPaint.Call(w.hwnd, uintptr(unsafe.Pointer(&ps))) }()
+
+	if dc == 0 {
+		return errors.New("win32: cannot begin paint")
+	}
+
+	if w.raster == nil || w.drawing || w.minimized {
+		return nil
+	}
+
+	if w.frames == 0 || w.raster.Width() != w.width || w.raster.Height() != w.height {
+		return w.RenderNow()
+	}
+
+	if w.backend == nil {
+		return w.blit(dc, w.raster)
+	}
+
+	return w.presentGPU()
+}
+
+func (w *Window) presentGPU() error {
+	if err := w.backend.Present(w.paced.Load() && w.syncFrame.Load()); err != nil {
+		w.fallback()
+
+		return err
+	}
+
+	w.frames++
+
+	return nil
+}
+
+func (w *Window) fallback() {
+	w.detachGPU()
+
+	w.ctx.FullDirty = true
+	w.Request()
+}
+
+func (w *Window) detachGPU() {
+	if w.backend == nil {
+		return
+	}
+
+	w.raster.DetachSink()
+	w.backend.Close()
+
+	w.backend = nil
+}
+
+func (w *Window) blit(dc uintptr, r *gpu.Raster) error {
+	pixels := r.Pixels()
+	if len(pixels) == 0 {
+		return nil
+	}
+
+	width, height := r.Width(), r.Height()
+	if width <= 0 || width > math.MaxInt32 || height <= 0 || height > math.MaxInt32 {
+		return errors.New("win32: invalid bitmap dimensions")
+	}
+
+	header := bitmapHeader{size: 40, width: int32(width), height: -int32(height), planes: 1, bits: 32}
+	lines, _, _ := w.class.stretch.Call(
+		dc,
+		0,
+		0,
+		uintptr(w.width),
+		uintptr(w.height),
+		0,
+		0,
+		uintptr(r.Width()),
+		uintptr(r.Height()),
+		uintptr(unsafe.Pointer(&pixels[0])),
+		uintptr(unsafe.Pointer(&header)),
+		0,
+		0xcc0020,
+	)
+
+	if lines&0x80000000 != 0 {
+		return errors.New("win32: cannot copy frame to window")
+	}
+
+	if lines > 0 {
+		w.frames++
+	}
+
+	return nil
+}
+
+func (w *Window) render(full bool) error {
+	if !w.active() || w.drawing {
+		return nil
+	}
+
+	w.drawing = true
+
+	defer func() { w.drawing = false }()
+
+	w.pending.Store(false)
+
+	w.next = time.Now().Add(time.Second / 60)
+	if w.frame.Swap(false) && w.cb.OnFrame != nil {
+		w.cb.OnFrame(w.cb.Data, w)
+	}
+
+	if !w.IsOpen() {
+		return nil
+	}
+
+	full = full || w.raster.Width() != w.width || w.raster.Height() != w.height
+
+	n, err := w.ctx.Render(w.raster, w.width, w.height, full)
+	if err != nil {
+		if w.backend != nil {
+			w.fallback()
+		}
+	} else if n != 0 || full {
+		err = w.Present(nil, w.raster)
+	}
+
+	if w.ctx.Animating() && !w.frame.Load() {
+		w.syncFrame.Store(true)
+		w.Request()
+	}
+
+	return err
 }
 
 type uiThread struct {

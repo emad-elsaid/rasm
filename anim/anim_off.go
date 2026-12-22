@@ -493,6 +493,26 @@ func (*Player) Reset() {}
 // Adopt has no effect without playback.
 func (*Player) Adopt(*Player) {}
 
+// Tween animates properties of a comparable target on this player.
+func (p *Player) Tween(obj Target, tracks []Track, vars *MotionVars) *Motion {
+	return p.startTween(targetOwner(obj), tracks, vars)
+}
+
+// KillTarget stops this player's tracks even after a target moves to another player.
+func (p *Player) KillTarget(obj Target, prop int) {
+	p.stopTracks(targetOwner(obj), prop)
+}
+
+// SetReducedMotion requests reduced motion for this player's targets.
+func (p *Player) SetReducedMotion(on bool) {
+	p.reduced.Store(on)
+}
+
+// ReducedMotion reports whether this player requests reduced motion.
+func (p *Player) ReducedMotion() bool {
+	return p.reduced.Load()
+}
+
 func (p *Player) startTween(_ Target, _ []Track, vars *MotionVars) *Motion {
 	return p.Timeline(vars)
 }

@@ -93,118 +93,6 @@ func Arrange(widget Widget, x, y, w, h int, rd *Renderer) {
 	}
 }
 
-// damageMoved marks old and new bounds and computes how far the subtree draws beyond them.
-func (ctx *Context) damageMoved(n *Base, shown bool, inPopup bool) int {
-	shown = shown && n.Visible()
-	if ctx.Overlay.Node == n && !shown {
-		ctx.dropLift(n)
-	}
-
-	popup := n.Meta.Flags&ClsPopup != 0
-
-	inPopup = inPopup || popup
-
-	now := Rect{}
-
-	if shown {
-		now = NodeRect(n)
-	}
-
-	if now != n.Shown {
-		m := damageMargin(n, inPopup)
-		ctx.damageGrown(n.Shown, m)
-		ctx.damageGrown(now, m)
-
-		n.Shown = now
-	}
-
-	reach := damageMargin(n, popup)
-
-	_, drawsTree := n.Widget.(TreeDrawer)
-	for _, k := range n.Kids {
-		r := ctx.damageMoved(k, shown, inPopup)
-		if shown && k.Visible() && !drawsTree {
-			reach = max(reach, max(max(n.X-(k.X-r), (k.X+k.W+r)-(n.X+n.W)),
-				max(n.Y-(k.Y-r), (k.Y+k.H+r)-(n.Y+n.H))))
-		}
-	}
-
-	n.Reach = reach
-
-	return reach
-}
-
-// Layout updates dirty geometry and tracks damage from moved nodes.
-func (ctx *Context) Layout() {
-	rd := ctx.RD
-	if rd != nil {
-		if frame := rd.currentFrame(); frame != nil {
-			rd = frame
-		}
-
-		rd.Ctx = ctx
-		rd.Theme = ctx.ThemeSnapshot()
-	}
-
-	if !ctx.LayoutDirty {
-		return
-	}
-
-	w, h := ctx.WinW, ctx.WinH
-	track := ctx.viewport.track(ctx, w, h)
-
-	if ctx.Trace != nil {
-		defer ctx.Trace.enter(PhaseLayout)()
-	}
-
-	thumbMoved := ctx.layoutViewport(w, h, rd)
-
-	ctx.LayoutDirty = false
-
-	if thumbMoved {
-		ctx.damageGrown(track, 0)
-		ctx.damageGrown(ctx.viewport.track(ctx, ctx.WinW, ctx.WinH), 0)
-	}
-
-	for _, r := range []*Base{ctx.Root, ctx.Header()} {
-		if r != nil {
-			ctx.damageMoved(r, true, false)
-		}
-	}
-
-	for _, p := range ctx.Popups {
-		ctx.damageMoved(p, true, false)
-	}
-}
-
-func (ctx *Context) layoutViewport(w, h int, rd *Renderer) bool {
-	thumbMoved := ctx.measureViewport(h, rd)
-	if ctx.Trace != nil {
-		defer ctx.Trace.enter(PhaseArrange)()
-	}
-
-	// a measure epoch change arranges everything, rect or no
-	ctx.arrangeAll = ctx.ArrangeEpoch != ctx.measureEpoch
-	ctx.ArrangeEpoch = ctx.measureEpoch
-	ctx.viewport.arrange(ctx.Root, w, h, rd)
-
-	for _, p := range ctx.Popups {
-		PopupPlace(p, w, h)
-	}
-
-	ctx.arrangeAll = false
-
-	return thumbMoved
-}
-
-func (ctx *Context) measureViewport(h int, rd *Renderer) bool {
-	if ctx.Trace != nil {
-		defer ctx.Trace.enter(PhaseMeasure)()
-	}
-
-	return ctx.viewport.measure(ctx.Root, h, rd)
-}
-
 type stackWidget interface {
 	Widget
 	StackState() *StackLayout
@@ -243,46 +131,10 @@ func InitStack[T stackWidget](w T, o StackOpt, children []Widget) T {
 	return w
 }
 
-// Gap returns the gap in pixels, using theme spacing unless overridden.
-func (s *StackLayout) Gap(row bool) int {
-	if s.Align {
-		return 0
-	}
-
-	if s.Spacing >= 0 {
-		return s.Spacing
-	}
-
-	rd := RendererOf(s.owner)
-	if row || s.owner.Has(CapSplit) {
-		return rd.SpaceX()
-	}
-
-	return rd.SpaceY()
-}
-
 // IsHorizontalStack reports whether n lays its children left to right: a
 // row, or a split (which arranges like a row).
 func IsHorizontalStack(widget Widget) bool {
 	n := BaseOf(widget)
 
 	return n != nil && (n.Has(CapRow) || n.Has(CapSplit))
-}
-
-// JoinCorners rounds only the exposed ends of an aligned stack.
-func (s *StackLayout) JoinCorners(i, count, first, last int) int {
-	if !s.Align || count == 1 {
-		return s.owner.Corners
-	}
-
-	c := 0
-	if i == 0 {
-		c |= first
-	}
-
-	if i == count-1 {
-		c |= last
-	}
-
-	return c & s.owner.Corners
 }

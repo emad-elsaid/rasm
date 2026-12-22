@@ -4,16 +4,10 @@ package inspector
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/a11y"
-	"github.com/emad-elsaid/rasm/widgets/checkbox"
-	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/list"
-	"github.com/emad-elsaid/rasm/widgets/row"
-	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 type accessibility struct {
@@ -24,106 +18,6 @@ type accessibility struct {
 	entries         []rasm.A11yNode
 }
 
-func (i *Inspector) accessibilityPage() rasm.Widget {
-	a := &i.accessibility
-
-	a.summary = label.New("", label.Opt{Bold: true})
-	a.detail = label.New("Select a row to inspect its accessible state", label.Opt{})
-	a.rows = list.New(nil, -1, list.Opt{Rows: 5, Fill: true, OnChange: i.describeAccessible})
-	a.rows.NoRename = true
-	a.rows.NoUndo = true
-
-	filter := text.New(
-		"",
-		"",
-		text.Opt{Live: true, Placeholder: "Filter by role or accessible name", OnChange: func(s string) {
-			a.filter = strings.ToLower(s)
-
-			i.updateAccessibility()
-		}},
-	)
-
-	return column.New(column.Opt{Padding: 8, Spacing: new(8)},
-		row.New(
-			row.Opt{},
-			filter,
-			checkbox.New(
-				"Missing names",
-				false,
-				checkbox.Opt{Fixed: true, OnChange: func(on bool) {
-					a.issues = on
-
-					i.updateAccessibility()
-				}},
-			),
-			action("Copy tree", func() { i.copyText(strings.Join(a.rows.Items, "\n")) }),
-		),
-		a.summary, a.rows, a.detail)
-}
-
-func (i *Inspector) updateAccessibility() {
-	a := &i.accessibility
-	nodes, focus := a11y.Tree(i.ctx, "Application")
-	depth := make([]int, len(nodes))
-
-	var (
-		lines    []string
-		selected rasm.A11yID
-	)
-
-	if j := int(a.rows.Value); j >= 0 && j < len(a.entries) {
-		selected = a.entries[j].ID
-	}
-
-	index := -1
-
-	clear(a.entries)
-
-	a.entries = a.entries[:0]
-
-	missing := 0
-
-	for j, n := range nodes {
-		if n.Parent >= 0 && int(n.Parent) < j {
-			depth[j] = depth[n.Parent] + 1
-		}
-
-		desc := role(n.Role) + "    " + n.Name
-		if n.Name == "" && n.Flags&(rasm.A11yFocusable|rasm.A11yClickable|rasm.A11yEditable) != 0 {
-			missing++
-
-			desc += "    ⚠ Missing name"
-		} else if a.issues {
-			continue
-		}
-
-		if a.filter != "" && !strings.Contains(strings.ToLower(desc), a.filter) {
-			continue
-		}
-
-		if n.ID == focus {
-			desc += "    [focused]"
-		}
-
-		if n.Flags&rasm.A11yDisabled != 0 {
-			desc += "    [disabled]"
-		}
-
-		lines = append(lines, strings.Repeat("   ", min(depth[j], 32))+desc)
-
-		if n.ID == selected {
-			index = len(a.entries)
-		}
-
-		n.Widget = nil
-		a.entries = append(a.entries, n)
-	}
-
-	a.updateSummary(len(lines), len(nodes), missing)
-	setSelection(a.rows, lines, index)
-	i.describeAccessible(int(a.rows.Value))
-}
-
 func (a *accessibility) updateSummary(shown, total, missing int) {
 	setLabel(
 		a.summary,
@@ -132,30 +26,6 @@ func (a *accessibility) updateSummary(shown, total, missing int) {
 			shown,
 			total,
 			missing,
-		),
-	)
-}
-
-func (i *Inspector) describeAccessible(index int) {
-	a := &i.accessibility
-	if index < 0 || index >= len(a.entries) {
-		setLabel(a.detail, "Select a row to inspect its accessible state")
-
-		return
-	}
-
-	n := a.entries[index]
-	setLabel(
-		a.detail,
-		fmt.Sprintf(
-			"%s    %.0f × %.0f    Focusable: %t    Editable: %t    Checked: %t    Selected: %t",
-			role(n.Role),
-			n.W,
-			n.H,
-			n.Flags&rasm.A11yFocusable != 0,
-			n.Flags&rasm.A11yEditable != 0,
-			n.Flags&rasm.A11yChecked != 0,
-			n.Flags&rasm.A11ySelected != 0,
 		),
 	)
 }

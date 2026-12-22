@@ -92,55 +92,6 @@ func segCrossY(e, f polyEdge) (float32, bool) {
 	return y1 + t*(y2-y1), true
 }
 
-func (r *Raster) streamPolygon(pts [][2]float32, rgba [4]float32) {
-	if len(pts) < 3 || !(rgba[3] > 0) {
-		return
-	}
-
-	minx, maxx := pts[0][0], pts[0][0]
-
-	miny, maxy := pts[0][1], pts[0][1]
-	for _, p := range pts[1:] {
-		minx, maxx = min(minx, p[0]), max(maxx, p[0])
-		miny, maxy = min(miny, p[1]), max(maxy, p[1])
-	}
-
-	if _, _, _, _, ok := r.clipBox(minx, miny, maxx, maxy); !ok {
-		return
-	}
-
-	b := r.takeBatch()
-
-	evenOddTris(pts, func(a, c, d vec2) { b.tri(a, c, d, rgba, rgba, rgba) })
-	r.emitBatch(&b)
-}
-
-func (r *Raster) streamTriangles(co [][2]float32, col [][4]float32) {
-	if r.sink == nil || r.clipEmpty() {
-		return
-	}
-
-	n := min(len(co), len(col))
-	if n < 3 {
-		return
-	}
-
-	if r.emitClip() {
-		r.sink.Triangles(co[:n], col[:n])
-	}
-}
-
-func (r *Raster) streamPoints(co [][2]float32, col [][4]float32, size float32) {
-	if r.sink == nil || len(co) == 0 || len(col) < len(co) ||
-		r.clipEmpty() {
-		return
-	}
-
-	if r.emitClip() {
-		r.sink.Points(co, col, size)
-	}
-}
-
 func polygonBands(pts []vec2) ([]polyEdge, []float32) {
 	n := len(pts)
 

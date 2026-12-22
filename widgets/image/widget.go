@@ -76,19 +76,17 @@ func (*Image) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "image", A11yRole: rasm.RoleImage}
 }
 
-// shared: parsing and formatting must agree on media fit names.
-var fitNames = map[string]int{
-	"fill":       rasm.FitFill,
-	"contain":    rasm.FitContain,
-	"cover":      rasm.FitCover,
-	"none":       rasm.FitNone,
-	"scale-down": rasm.FitScaleDown,
-}
-
 // ParseFit defaults unknown fit names to contain.
 func ParseFit(name string) int {
-	if fit, ok := fitNames[name]; ok {
-		return fit
+	switch name {
+	case "fill":
+		return rasm.FitFill
+	case "cover":
+		return rasm.FitCover
+	case "none":
+		return rasm.FitNone
+	case "scale-down":
+		return rasm.FitScaleDown
 	}
 
 	return rasm.FitContain
@@ -96,10 +94,15 @@ func ParseFit(name string) int {
 
 // FitName returns the fit name or contain for an unknown mode.
 func FitName(index int) string {
-	for name, fit := range fitNames {
-		if fit == index {
-			return name
-		}
+	switch index {
+	case rasm.FitFill:
+		return "fill"
+	case rasm.FitCover:
+		return "cover"
+	case rasm.FitNone:
+		return "none"
+	case rasm.FitScaleDown:
+		return "scale-down"
 	}
 
 	return "contain"

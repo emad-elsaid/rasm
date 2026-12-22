@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/ebitengine/purego/objc"
 	"github.com/emad-elsaid/rasm"
@@ -45,123 +46,6 @@ type Window struct {
 // NewWindow creates a hidden window with its initial content size in points.
 func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
 	return NewApplication().NewWindow(title, ctx, width, height)
-}
-
-// NewWindow opens a window on this application's loop.
-func (app *Application) NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
-	return app.NewWindowWithRenderer(title, ctx, width, height, "")
-}
-
-// NewWindowWithRenderer selects a renderer for this window instead of the environment default.
-func (app *Application) NewWindowWithRenderer(
-	title string,
-	ctx *rasm.Context,
-	width, height int,
-	name string,
-) (*Window, error) {
-	if ctx == nil {
-		return nil, errors.New("cocoa: missing context")
-	}
-
-	if err := app.start(); err != nil {
-		return nil, err
-	}
-
-	defer app.Close()
-
-	if len(app.windows) == 0 {
-		app = app.activeLoop()
-	}
-
-	renderer, err := selection.ResolveRenderer(name, selection.Cocoa, RendererCandidates())
-	if err != nil {
-		return nil, err
-	}
-
-	w, err := app.openWindow(title, ctx, width, height)
-	if err != nil {
-		return nil, err
-	}
-
-	if renderer.Name == selection.Metal {
-		err = w.attachMetal()
-		if err != nil && renderer.Mode == selection.Metal {
-			w.Free()
-
-			return nil, err
-		}
-
-		ctx.ReportRenderError(err)
-	}
-
-	return w, nil
-}
-
-func (app *Application) activeLoop() *Application {
-	defer pool()()
-
-	windows := send(app.id, "windows")
-	viewType := class(viewClass())
-
-	for i := range get[int](windows, "count") {
-		view := send(send(windows, "objectAtIndex:", i), "contentView")
-		if get[bool](view, "isKindOfClass:", viewType) {
-			if w := windowFor(view); w != nil {
-				return w.app
-			}
-		}
-	}
-
-	return app
-}
-
-func (app *Application) openWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
-	defer pool()()
-
-	frame := rect{W: float64(max(1, width)), H: float64(max(1, height))}
-	id := send(send(class("NSWindow"), "alloc"), "initWithContentRect:styleMask:backing:defer:", frame, 15, 2, false)
-
-	if id == 0 {
-		return nil, errors.New("cocoa: cannot allocate window")
-	}
-
-	send(id, "setReleasedWhenClosed:", false)
-
-	w := &Window{app: app, id: id, ctx: ctx, prev: ctx.Host}
-	if err := w.video.load(); err != nil {
-		send(id, "release")
-
-		return nil, err
-	}
-
-	send(id, "setAcceptsMouseMovedEvents:", true)
-	send(id, "center")
-
-	view := send(send(class(viewClass()), "alloc"), "initWithFrame:", frame)
-	layer := send(class("CALayer"), "layer")
-	send(view, "setLayer:", layer)
-	send(view, "setWantsLayer:", true)
-	send(id, "setContentView:", view)
-	send(id, "setDelegate:", view)
-	send(id, "makeFirstResponder:", view)
-	track(view)
-	send(view, "release")
-
-	w.view, w.layer = view, layer
-
-	block := objc.NewBlock(func(objc.Block) *Window { return w })
-	send(view, "setRasmOwner:", objc.ID(block))
-	block.Release()
-
-	app.windows[view] = w
-	w.open.Store(true)
-	ctx.SetHost(w)
-	w.SetTitle(title)
-	w.syncSize()
-
-	w.raster = gpu.NewRaster(w.width, w.height)
-
-	return w, nil
 }
 
 // Show orders the window front and requests a frame.
@@ -394,6 +278,225 @@ func (w *Window) WMGet(key string) (float64, float64, bool) {
 	return 0, 0, false
 }
 
+// ClipGet reads plain UTF-8 text from the general pasteboard.
+func (w *Window) ClipGet() (string, bool) {
+	defer pool()()
+
+	return readPasteboard(send(class("NSPasteboard"), "generalPasteboard"))
+}
+
+// ClipSet replaces the general pasteboard with plain text.
+func (w *Window) ClipSet(s string) {
+	defer pool()()
+
+	writePasteboard(send(class("NSPasteboard"), "generalPasteboard"), s)
+}
+
+// SetCursor selects the closest standard AppKit cursor.
+func (w *Window) SetCursor(cursor int) {
+	name := "arrowCursor"
+
+	switch cursor {
+	case rasm.CursorEW:
+		name = "resizeLeftRightCursor"
+	case rasm.CursorNS:
+		name = "resizeUpDownCursor"
+	case rasm.CursorText:
+		name = "IBeamCursor"
+	case rasm.CursorHand:
+		name = "pointingHandCursor"
+	case rasm.CursorCrosshair:
+		name = "crosshairCursor"
+	case rasm.CursorMove:
+		name = "openHandCursor"
+	case rasm.CursorNotAllowed:
+		name = "operationNotAllowedCursor"
+	}
+
+	send(send(class("NSCursor"), name), "set")
+}
+
+// Warp leaves the system pointer in place.
+func (w *Window) Warp(int, int) {}
+
+// CanSchedule reports whether the window can run timers.
+func (w *Window) CanSchedule() bool {
+	return w.IsOpen()
+}
+
+// After queues a one-shot callback on the main thread.
+func (w *Window) After(delay time.Duration, fn func()) rasm.Timer {
+	w.mu.Lock()
+
+	if !w.IsOpen() || fn == nil {
+		w.mu.Unlock()
+
+		return nil
+	}
+
+	t := &timer{app: w.app, due: time.Now().Add(delay), fn: fn}
+
+	w.timers = append(w.timers, t)
+	w.mu.Unlock()
+	w.app.wake()
+
+	return t
+}
+
+// Request coalesces redraws, including those from worker goroutines.
+func (w *Window) Request() {
+	if w.IsOpen() && !w.pending.Swap(true) {
+		w.app.wake()
+	}
+}
+
+// SetVSync changes animation pacing and Metal display synchronization on the main thread.
+func (w *Window) SetVSync(on bool) bool {
+	w.unpaced = !on
+	if !on {
+		w.stopDisplayLink()
+		w.app.wake()
+	}
+
+	if w.metalLayer != 0 {
+		send(w.metalLayer, "setDisplaySyncEnabled:", on)
+	}
+
+	return true
+}
+
+// VSync reports whether the window paces animations.
+func (w *Window) VSync() bool {
+	return !w.unpaced
+}
+
+// RequestFrame schedules a frame callback with optional display pacing.
+func (w *Window) RequestFrame(vsync bool) {
+	if !w.IsOpen() {
+		return
+	}
+
+	w.vsync.Store(vsync)
+	w.frame.Store(true)
+	w.pending.Store(true)
+	w.app.wake()
+}
+
+// Run processes application events until this window closes or quits.
+func (w *Window) Run() error {
+	return w.RunFor(0)
+}
+
+// RunFor limits the event loop duration when d is positive.
+func (w *Window) RunFor(d time.Duration) error {
+	if w.running || w.app == nil {
+		return nil
+	}
+
+	w.running = true
+	w.quit.Store(false)
+
+	var failure error
+
+	prev := w.app.failLoop
+
+	w.app.failLoop = func(err error) {
+		if failure == nil {
+			failure = err
+
+			w.Quit()
+		}
+	}
+
+	defer func() {
+		w.app.failLoop = prev
+		w.app.Close()
+
+		w.running = false
+
+		for _, win := range w.app.windows {
+			win.stopDisplayLink()
+		}
+	}()
+
+	var end time.Time
+
+	if d > 0 {
+		end = time.Now().Add(d)
+	}
+
+	for w.IsOpen() && !w.quit.Load() {
+		if d > 0 && !time.Now().Before(end) {
+			break
+		}
+
+		w.processEvents(end)
+	}
+
+	return failure
+}
+
+// Running reports whether the window owns the application loop.
+func (w *Window) Running() bool {
+	return w.running
+}
+
+// Quit unwinds the loop without destroying the window.
+func (w *Window) Quit() {
+	w.quit.Store(true)
+	w.app.wake()
+}
+
+// Pump drains available events and returns the open window count.
+func (w *Window) Pump() int {
+	if w.app == nil || w.app.id == 0 {
+		return 0
+	}
+
+	if !w.running {
+		w.processEvents(time.Now())
+	}
+
+	return len(w.app.windows)
+}
+
+// Present records a Metal submission or displays a software raster through Core Graphics.
+func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) error {
+	if !w.IsOpen() || r == nil || r.Width() == 0 || r.Height() == 0 {
+		return nil
+	}
+
+	defer pool()()
+
+	if w.backend != nil && r == w.raster {
+		if err := w.backend.Err(); err != nil {
+			w.fallback()
+
+			return err
+		}
+
+		if !w.backend.Presented() {
+			w.ctx.FullDirty = true
+			w.Request()
+
+			return nil
+		}
+
+		send(w.metalLayer, "setHidden:", false)
+
+		w.frames++
+
+		return nil
+	}
+
+	return w.presentRaster(r)
+}
+
+// RenderNow repaints the entire window synchronously.
+func (w *Window) RenderNow() error {
+	return w.render(true)
+}
+
 func (w *Window) closed() {
 	if !w.open.Swap(false) {
 		return
@@ -442,4 +545,412 @@ func (w *Window) updateBacking(bounds rect, scale float64) {
 	}
 
 	w.Request()
+}
+
+func (w *Window) pace(start time.Time) {
+	if !w.IsOpen() || !w.pending.Load() || !w.paced() {
+		w.stopDisplayLink()
+
+		return
+	}
+
+	if w.link.id == 0 && w.link.interval == 0 {
+		w.startDisplayLink()
+	}
+
+	if w.link.interval > 0 {
+		w.link.next = start.Add(w.link.interval)
+	}
+}
+
+func (w *Window) startDisplayLink() {
+	screen := send(w.id, "screen")
+	if screen == 0 {
+		screen = send(class("NSScreen"), "mainScreen")
+	}
+
+	number := send(send(screen, "deviceDescription"), "objectForKey:", str("NSScreenNumber"))
+
+	w.link = w.video.startLink(w.app, get[uint32](number, "unsignedIntValue"))
+
+	if w.link.id != 0 {
+		return
+	}
+
+	var hz int
+
+	if get[bool](screen, "respondsToSelector:", objc.RegisterName("maximumFramesPerSecond")) {
+		hz = get[int](screen, "maximumFramesPerSecond")
+	}
+
+	if hz <= 0 {
+		hz = 30
+	}
+
+	w.link.interval = time.Second / time.Duration(hz)
+}
+
+func (w *Window) frameReady(now time.Time) bool {
+	if w.link.id != 0 {
+		return w.link.pulse.Load() || !w.paced()
+	}
+
+	return !now.Before(w.link.next) || !w.paced()
+}
+
+func (w *Window) paced() bool {
+	if w.unpaced {
+		return false
+	}
+
+	if w.frame.Load() {
+		return w.vsync.Load()
+	}
+
+	return w.ctx.Animating()
+}
+
+func (w *Window) stopDisplayLink() {
+	if w.link.id != 0 {
+		w.video.stop(w.link.id)
+		w.video.release(w.link.id)
+	}
+
+	w.link = displayLink{}
+}
+
+func (w *Window) editor() *rasm.TextEdit {
+	if !w.ctx.ImeTextFocus() {
+		return nil
+	}
+
+	if e, ok := w.ctx.Focus.Widget.(interface{ ActiveEdit() *rasm.TextEdit }); ok {
+		return e.ActiveEdit()
+	}
+
+	return nil
+}
+
+func (w *Window) dispatchMouse(e objc.ID, x, y int, flags uint64) {
+	mods := modifiers(flags)
+	ctx := w.ctx
+
+	switch get[int](e, "type") {
+	case 1:
+		w.controlClick = flags&(1<<18) != 0
+		if w.controlClick {
+			ctx.ContextMenu(x, y, mods&^rasm.Ctrl)
+
+			return
+		}
+
+		ctx.Press(x, y, mods|rasm.Button1)
+	case 2:
+		if w.controlClick {
+			w.controlClick = false
+
+			ctx.Button(x, y, 3, true, mods&^rasm.Ctrl)
+
+			return
+		}
+
+		ctx.Release(x, y, mods)
+	case 3:
+		ctx.ContextMenu(x, y, mods)
+	case 4:
+		ctx.Button(x, y, 3, true, mods)
+	case 5:
+		ctx.Motion(x, y, mods)
+	case 7:
+		ctx.Motion(x, y, mods|rasm.Button3)
+	case 6:
+		if w.controlClick {
+			ctx.Motion(x, y, mods&^rasm.Ctrl|rasm.Button3)
+
+			return
+		}
+
+		ctx.Motion(x, y, mods|rasm.Button1)
+	case 9:
+		ctx.Motion(-100000, -100000, mods)
+	case 22:
+		dx, dy := get[float64](e, "scrollingDeltaX"), get[float64](e, "scrollingDeltaY")
+		if get[bool](e, "hasPreciseScrollingDeltas") {
+			dx, dy = dx/40, dy/40
+		}
+
+		ctx.Scroll(x, y, float32(-dx), float32(dy), mods)
+	case 25, 26:
+		ctx.Button(x, y, 2, get[int](e, "type") == 26, mods)
+	case 27:
+		ctx.Motion(x, y, mods|rasm.Button2)
+	}
+}
+
+func (w *Window) processEvents(deadline time.Time) {
+	defer pool()()
+
+	for _, win := range w.app.windows {
+		win.tick(time.Now())
+	}
+
+	send(w.app.id, "updateWindows")
+	send(class("CATransaction"), "flush")
+
+	// Arm before checking work so concurrent requests cannot miss the wait.
+	w.app.waiting.Store(true)
+	defer w.app.waiting.Store(false)
+
+	if !w.IsOpen() || w.quit.Load() {
+		return
+	}
+
+	for _, win := range w.app.windows {
+		deadline = win.deadline(deadline)
+	}
+
+	until := send(class("NSDate"), "distantFuture")
+	if !deadline.IsZero() {
+		until = send(class("NSDate"), "dateWithTimeIntervalSinceNow:", max(0, time.Until(deadline).Seconds()))
+	}
+
+	for range 128 {
+		event := send(w.app.id, "nextEventMatchingMask:untilDate:inMode:dequeue:", ^uint64(0), until, w.app.mode, true)
+		w.app.waiting.Store(false)
+
+		if event == 0 || event == w.app.wakeEvent {
+			break
+		}
+
+		if get[int](event, "type") == 11 && get[uint64](event, "modifierFlags")&(1<<20) != 0 {
+			send(send(send(event, "window"), "firstResponder"), "keyUp:", event)
+		} else {
+			send(w.app.id, "sendEvent:", event)
+		}
+
+		if !w.IsOpen() || w.quit.Load() {
+			break
+		}
+
+		until = 0
+	}
+}
+
+func (w *Window) deadline(end time.Time) time.Time {
+	if w.pending.Load() {
+		now := time.Now()
+		if w.frameReady(now) {
+			return now
+		}
+
+		if next := w.link.next; !next.IsZero() && (end.IsZero() || next.Before(end)) {
+			end = next
+		}
+	}
+
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	for _, t := range w.timers {
+		if t.stopped.Load() {
+			return time.Now()
+		}
+
+		if end.IsZero() || t.due.Before(end) {
+			end = t.due
+		}
+	}
+
+	return end
+}
+
+func (w *Window) ready(now time.Time) []*timer {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	var due []*timer
+
+	keep := w.timers[:0]
+
+	for _, t := range w.timers {
+		if t.stopped.Load() {
+			continue
+		}
+
+		if t.due.After(now) {
+			keep = append(keep, t)
+		} else {
+			due = append(due, t)
+		}
+	}
+
+	clear(w.timers[len(keep):])
+
+	w.timers = keep
+
+	return due
+}
+
+func (w *Window) tick(now time.Time) {
+	for _, t := range w.ready(now) {
+		if w.IsOpen() && !t.stopped.Swap(true) {
+			t.fn()
+		}
+	}
+
+	if !w.IsOpen() || !w.pending.Load() || !w.frameReady(now) {
+		return
+	}
+
+	if w.link.pulse != nil {
+		w.link.pulse.Store(false)
+	}
+
+	accelerated := w.backend != nil
+	if err := w.render(w.frames == 0); err != nil {
+		if w.app.failLoop != nil && (!accelerated || w.backend != nil) {
+			w.app.failLoop(err)
+
+			return
+		}
+
+		w.ctx.ReportRenderError(err)
+	}
+}
+
+func (w *Window) attachMetal() error {
+	defer pool()()
+
+	backend, err := metal.New()
+	if err != nil {
+		return err
+	}
+
+	layer := send(class("CAMetalLayer"), "layer")
+	if layer == 0 {
+		backend.Close()
+
+		return errors.New("cocoa: CAMetalLayer unavailable")
+	}
+
+	w.metalLayer = layer
+	w.backend = backend
+	backend.AttachLayer(layer)
+	w.resizeMetal(get[rect](w.view, "bounds"), w.scale)
+	send(w.layer, "addSublayer:", layer)
+	w.raster.AttachSink(backend.Sink())
+
+	return nil
+}
+
+func (w *Window) resizeMetal(bounds rect, scale float64) {
+	tx := class("CATransaction")
+	send(tx, "begin")
+	send(tx, "setDisableActions:", true)
+	send(w.metalLayer, "setFrame:", bounds)
+	send(w.metalLayer, "setContentsScale:", scale)
+	send(w.metalLayer, "setDrawableSize:", point{float64(w.width), float64(w.height)})
+	send(tx, "commit")
+}
+
+func (w *Window) detachMetal() {
+	if w.backend == nil {
+		return
+	}
+
+	w.raster.DetachSink()
+	send(w.metalLayer, "removeFromSuperlayer")
+
+	w.metalLayer = objc.ID(0)
+	w.backend.Close()
+
+	w.backend = nil
+}
+
+func (w *Window) presentRaster(r *gpu.Raster) error {
+	if w.metalLayer != 0 {
+		send(w.metalLayer, "setHidden:", true)
+	}
+
+	pixels := r.Pixels()
+	data := send(class("NSData"), "dataWithBytes:length:", &pixels[0], len(pixels)*4)
+	g := &w.app.cg
+	provider := g.provider(data)
+
+	defer g.releaseProvider(provider)
+
+	space := g.createRGB()
+
+	defer g.releaseRGB(space)
+
+	const littleEndianSkipFirst = 2<<12 | 6
+
+	img := g.image(r.Width(), r.Height(), 8, 32, r.Width()*4, space, littleEndianSkipFirst, provider, 0, false, 0)
+
+	if img == 0 {
+		return errors.New("cocoa: cannot create frame image")
+	}
+
+	defer g.releaseImage(img)
+
+	transaction := class("CATransaction")
+	send(transaction, "begin")
+	send(transaction, "setDisableActions:", true)
+	send(w.layer, "setContents:", img)
+	send(transaction, "commit")
+
+	w.frames++
+
+	return nil
+}
+
+func (w *Window) fallback() {
+	w.detachMetal()
+
+	w.ctx.FullDirty = true
+	w.Request()
+}
+
+func (w *Window) render(full bool) error {
+	if !w.IsOpen() || w.drawing {
+		return nil
+	}
+
+	w.drawing = true
+
+	start := time.Now()
+
+	defer pool()()
+	defer func() { w.drawing = false }()
+
+	w.pending.Store(false)
+
+	if w.cb.OnFrame != nil && w.frame.Swap(false) {
+		w.cb.OnFrame(w.cb.Data, w)
+	}
+
+	if !w.IsOpen() {
+		return nil
+	}
+
+	if w.raster.Width() != w.width || w.raster.Height() != w.height {
+		full = true
+	}
+
+	n, err := w.ctx.Render(w.raster, w.width, w.height, full)
+	if err != nil {
+		if w.backend != nil {
+			w.fallback()
+		}
+	} else if n != 0 || full {
+		err = w.Present(nil, w.raster)
+	}
+
+	if w.ctx.Animating() || (w.frame.Load() && w.cb.OnFrame != nil) {
+		w.Request()
+	}
+
+	w.pace(start)
+
+	return err
 }

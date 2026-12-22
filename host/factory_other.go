@@ -6,7 +6,8 @@ package host
 
 import "github.com/emad-elsaid/rasm"
 
-// WindowFactory opens related windows with the same host and renderer settings.
-func (o Options) WindowFactory() func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
-	return o.NewWindow
+func windowFactory(o Options) func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
+	return func(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
+		return newWindow(o, title, ctx, w, h)
+	}
 }

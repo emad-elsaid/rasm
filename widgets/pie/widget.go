@@ -14,11 +14,10 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
-// shared: layout and hit testing use W, E, S, N, NW, NE, SW, SE order (degrees, y up).
-var (
-	gPieRdir  = [8]int{6, 2, 4, 0, 7, 1, 5, 3}
-	gPieAngle = [8]float32{90, 45, 0, 315, 270, 225, 180, 135}
-)
+// W, E, S, N, NW, NE, SW, SE in clockwise steps from north.
+func pieDirection(i int) int {
+	return [...]int{6, 2, 4, 0, 7, 1, 5, 3}[i]
+}
 
 const (
 	pieTapTimeout       = 200 * time.Millisecond
@@ -148,13 +147,14 @@ func (*Pie) FullWindow() {}
 
 // pieRdirVec returns the unit vector for a radial direction.
 func pieRdirVec(rdir int) [2]float32 {
-	a := float64(gPieAngle[rdir]) * math.Pi / 180
+	angle := [...]int{90, 45, 0, 315, 270, 225, 180, 135}[rdir]
+	a := float64(angle) * math.Pi / 180
 
 	return [2]float32{float32(math.Cos(a)), float32(math.Sin(a))}
 }
 
-func pieRadius(n *Pie) float32 {
-	return 100 * rasm.RendererOf(n).Scale()
+func pieRadius(rd *rasm.Renderer) float32 {
+	return 100 * rd.Scale()
 }
 
 func pieThreshold(n *Pie) float32 {
@@ -168,18 +168,19 @@ func pieItemRect(rd *rasm.Renderer, n *Pie, i int) rasm.Rect {
 	}
 
 	it := &n.items[i]
-	uu := float32(rasm.RendererOf(n).Unit())
-	w := rd.TextWidth(it.Text, false) + 2*float32(rasm.RendererOf(n).Pad())
+	metrics := rasm.RendererOf(n)
+	uu := float32(metrics.Unit())
+	w := rd.TextWidth(it.Text, false) + 2*float32(metrics.Pad())
 
 	if !it.Icon.IsZero() {
-		w += float32(rasm.RendererOf(n).IconSize()) + 0.3*uu
+		w += float32(metrics.IconSize()) + 0.3*uu
 	}
 
 	w = max(w, 3*uu) + 1.5*uu
 
 	h := 1.5 * uu
 
-	vec := pieRdirVec(gPieRdir[i])
+	vec := pieRdirVec(pieDirection(i))
 	fx := float32(-0.5)
 
 	if vec[0] > 0.01 {
@@ -197,8 +198,9 @@ func pieItemRect(rd *rasm.Renderer, n *Pie, i int) rasm.Rect {
 
 	// the item's center moves out from the pie center by n.anim
 	fac := n.Anim
-	x := n.cx + (vec[0]*pieRadius(n)+(fx+0.5)*w)*fac - 0.5*w
-	yUp := (vec[1]*pieRadius(n)+(fy+0.5)*h)*fac - 0.5*h
+	radius := pieRadius(metrics)
+	x := n.cx + (vec[0]*radius+(fx+0.5)*w)*fac - 0.5*w
+	yUp := (vec[1]*radius+(fy+0.5)*h)*fac - 0.5*h
 
 	return rasm.R(int(x), int(n.cy-yUp-h), int(w), int(h))
 }
@@ -215,7 +217,7 @@ func pieIsectSeg(pd *Pie, i, mask int) bool {
 		eps         = float32(1e-4)
 	)
 
-	rd := gPieRdir[i]
+	rd := pieDirection(i)
 	bd := pieRdirVec(rd)
 	c := bd[0]*pd.dir[0] + bd[1]*pd.dir[1]
 
@@ -272,7 +274,7 @@ func pieDirHot(n *Pie, x, y int) int {
 
 	mask := 0
 	for i := range count {
-		mask |= 1 << uint(gPieRdir[i])
+		mask |= 1 << uint(pieDirection(i))
 	}
 
 	for i := range count {
@@ -285,9 +287,10 @@ func pieDirHot(n *Pie, x, y int) int {
 }
 
 // Arrange clamps the menu center to leave room for radial items.
-func (n *Pie) Arrange(rd *rasm.Renderer) {
-	r := pieRadius(n)
-	uu := float32(rasm.RendererOf(n).Unit())
+func (n *Pie) Arrange(_ *rasm.Renderer) {
+	rd := rasm.RendererOf(n)
+	r := pieRadius(rd)
+	uu := float32(rd.Unit())
 	mx, my := r+6*uu, r+2.5*uu
 	ax := float32(n.W) * 0.5
 
@@ -403,7 +406,7 @@ func (n *Pie) Key(e *rasm.InputEvent) int {
 	if len(e.Text) == 1 && e.Text[0] >= '1' && e.Text[0] <= '9' {
 		rdir := numRdir[e.Text[0]-'0']
 		for i := range n.items {
-			if rdir >= 0 && gPieRdir[i] == rdir {
+			if rdir >= 0 && pieDirection(i) == rdir {
 				piePick(n, i)
 
 				return 1
@@ -530,7 +533,7 @@ func pieDrawCenter(rd *rasm.Renderer, n *Pie, uu float32) {
 	if n.dirValid {
 		mask := 0
 		for i := range n.items {
-			mask |= 1 << uint(gPieRdir[i])
+			mask |= 1 << uint(pieDirection(i))
 		}
 
 		hasAligned := mask&0x55 != 0

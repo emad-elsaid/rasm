@@ -5,9 +5,11 @@
 package x11
 
 import (
+	"cmp"
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"image"
 	"math"
 	"os"
 	"slices"
@@ -25,6 +27,7 @@ import (
 	"github.com/emad-elsaid/rasm/host/selection"
 	"github.com/emad-elsaid/rasm/internal/desktop"
 	"github.com/jezek/xgb"
+	"github.com/jezek/xgb/randr"
 	"github.com/jezek/xgb/xproto"
 )
 
@@ -1047,6 +1050,192 @@ func (w *Window) Touch(id, phase int, x, y float32, timestamp time.Duration, mod
 	return w.ctx.Touch(id, phase, x, y, timestamp, mods)
 }
 
+// ClipImage requests PNG data via the X11 selection, including incremental transfers.
+func (w *Window) ClipImage() (rasm.ClipboardImage, bool) {
+	data, ok := w.readTarget(w.atoms.png)
+	if !ok || len(data) == 0 {
+		return rasm.ClipboardImage{}, false
+	}
+
+	return rasm.ClipboardImage{MIME: "image/png", Data: []byte(data)}, true
+}
+
+// Size is the window size in device pixels.
+func (w *Window) Size() (int, int) {
+	return w.GetSize()
+}
+
+// Resize changes the window size.
+func (w *Window) Resize(width, height int) {
+	w.SetSize(width, height)
+}
+
+// Present presents the window's current damage.
+func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) error {
+	if r != nil && r != w.raster {
+		return nil
+	}
+
+	err := w.presentFrame(false)
+	if err != nil {
+		w.gpuFailed()
+	}
+
+	return err
+}
+
+// After schedules f on the loop; Stop cancels it.
+func (w *Window) After(delay time.Duration, f func()) rasm.Timer {
+	if f == nil {
+		return nil
+	}
+
+	w.mu.Lock()
+
+	key := w.nextHostTimer
+	w.nextHostTimer--
+
+	w.timers[key] = &windowTimer{key: key, due: time.Now().Add(max(0, delay)), fn: f}
+	w.mu.Unlock()
+	w.wakeLoop()
+
+	return timerHandle{w: w, key: key}
+}
+
+// Timer schedules a one-shot event after delay and returns its positive ID.
+func (w *Window) Timer(delay time.Duration) int {
+	w.mu.Lock()
+
+	id := w.nextTimer
+	w.nextTimer++
+
+	w.timers[int64(id)] = &windowTimer{
+		id:   id,
+		due:  time.Now().Add(max(0, delay)),
+		user: true,
+	}
+	w.mu.Unlock()
+	w.wakeLoop()
+
+	return id
+}
+
+// CancelTimer cancels a pending timer by ID and ignores unknown IDs.
+func (w *Window) CancelTimer(id int) {
+	if id <= 0 {
+		return
+	}
+
+	w.mu.Lock()
+	delete(w.timers, int64(id))
+	w.mu.Unlock()
+}
+
+// WM applies window manager requests, using _NET_WM_WINDOW_OPACITY for alpha and a new ARGB window for transparency.
+func (w *Window) WM(key string, a, b float64) {
+	if w == nil {
+		return
+	}
+
+	w.mu.Lock()
+
+	xid := w.xid
+	w.mu.Unlock()
+
+	if xid == 0 {
+		return
+	}
+
+	switch key {
+	case "pos":
+		xproto.ConfigureWindow(w.conn, xid, xproto.ConfigWindowX|xproto.ConfigWindowY,
+			[]uint32{positionWord(int32(a)), positionWord(int32(b))})
+	case "override":
+		frameless := a != 0 // no frame (not override_redirect: that gets no keys)
+
+		w.mu.Lock()
+
+		w.frameless = frameless
+		w.mu.Unlock()
+		w.motifFrame(!frameless)
+	case "move":
+		if !w.beginMove(xid) {
+			return
+		}
+	case "topmost":
+		above := a != 0
+
+		w.mu.Lock()
+
+		w.above = above
+		w.mu.Unlock()
+		w.netWmState(above, "_NET_WM_STATE_ABOVE", "")
+	case "alpha":
+		w.setOpacity(xid, a)
+	case "transparent":
+		if !w.setTransparent(xid, a != 0) {
+			return
+		}
+
+	case "minsize", "maxsize", "resizable":
+		w.setSizeHints(xid, key, a, b)
+	case "lift", "lower":
+		w.stackWindow(xid, key == "lift")
+	case "focus":
+		xproto.SetInputFocus(w.conn, revertToParent, xid, xproto.TimeCurrentTime)
+	case "state":
+		w.setState(xid, a)
+	}
+
+	w.sync()
+}
+
+// WMGet queries position, state, screen size, pointer coordinates or scale.
+func (w *Window) WMGet(key string) (float64, float64, bool) {
+	if w == nil {
+		return displayInfo(key)
+	}
+
+	switch key {
+	case "screen":
+		return float64(w.screen.WidthInPixels), float64(w.screen.HeightInPixels), true
+	case "scale":
+		w.mu.Lock()
+
+		scale := w.scale
+		w.mu.Unlock()
+
+		return float64(scale), float64(scale), true
+	}
+
+	w.mu.Lock()
+
+	xid := w.xid
+	w.mu.Unlock()
+
+	if xid == 0 {
+		return 0, 0, false
+	}
+
+	switch key {
+	case "pointer", "pos":
+		reply, err := xproto.QueryPointer(w.conn, xid).Reply()
+		if err != nil || reply == nil {
+			return 0, 0, false
+		}
+
+		if key == "pointer" {
+			return float64(reply.RootX), float64(reply.RootY), true
+		}
+
+		return float64(reply.RootX - reply.WinX), float64(reply.RootY - reply.WinY), true
+	case "state":
+		return w.windowState(xid), 0, true
+	}
+
+	return 0, 0, false
+}
+
 func (win *Window) start() {
 	win.watchOutputs()
 	win.loadKeymap()
@@ -1814,11 +2003,7 @@ func isLetterKeysym(ks xproto.Keysym) bool {
 		return true
 	}
 
-	if r, ok := keysymUnicode[ks]; ok {
-		return unicode.IsLetter(r)
-	}
-
-	return false
+	return unicode.IsLetter(keysymUnicode(ks))
 }
 
 func (w *Window) handleKey(e xproto.KeyPressEvent, press bool) {
@@ -2020,4 +2205,1079 @@ func (w *Window) focus(active bool) {
 	if cb.OnFocus != nil {
 		cb.OnFocus(cb.Data, w, active)
 	}
+}
+
+func (w *Window) servable() bool {
+	return w.ownsClip && len(w.clipText) <= clipBudget(w.ClipboardBudget())
+}
+
+func (w *Window) readClipboard() (string, bool) {
+	return w.readTarget(w.atoms.utf8)
+}
+
+func (w *Window) readTarget(target xproto.Atom) (string, bool) {
+	w.mu.Lock()
+
+	xid := w.xid
+	w.mu.Unlock()
+
+	if xid == 0 {
+		return "", false
+	}
+
+	reply, err := xproto.GetSelectionOwner(w.conn, w.atoms.clipboard).Reply()
+	if err != nil || reply == nil || reply.Owner == 0 {
+		return "", false
+	}
+
+	if reply.Owner == xid {
+		if target != w.atoms.utf8 {
+			return "", false
+		}
+
+		w.mu.Lock()
+
+		text := w.clipText
+		w.mu.Unlock()
+
+		return text, true
+	}
+
+	// The reader completes the request when SelectionNotify arrives.
+	req, fresh := w.clipRequest(target)
+	if req == nil {
+		return "", false
+	}
+
+	if fresh {
+		// Timed-out transfers must never share a property with a new request.
+		xproto.CreateWindow(w.conn, 0, req.requestor, w.screen.Root, 0, 0, 1, 1, 0,
+			xproto.WindowClassInputOnly, 0, xproto.CwEventMask, []uint32{xproto.EventMaskPropertyChange})
+		defer xproto.DestroyWindow(w.conn, req.requestor)
+
+		xproto.ConvertSelection(w.conn, req.requestor, w.atoms.clipboard, target,
+			w.atoms.rasmSel, xproto.TimeCurrentTime)
+	}
+
+	w.clipAwait(req)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return req.text, req.ok
+}
+
+func (w *Window) clipRequest(target xproto.Atom) (*clipRequest, bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if req := w.clipReq; req != nil {
+		if req.target != target {
+			return nil, false
+		}
+
+		return req, false
+	}
+
+	id, err := xproto.NewWindowId(w.conn)
+	if err != nil {
+		return nil, false
+	}
+
+	w.clipReq = &clipRequest{
+		target:    target,
+		image:     target == w.atoms.png,
+		requestor: id,
+		done:      make(chan struct{}),
+		deadline:  time.Now().Add(w.ClipboardTimeout()),
+		budget:    clipBudget(w.ClipboardBudget()),
+	}
+
+	return w.clipReq, true
+}
+
+// clipAwait waits for the reader's answer; on timeout the request is dropped.
+func (w *Window) clipAwait(req *clipRequest) {
+	timer := time.NewTimer(time.Until(req.deadline))
+	defer timer.Stop()
+
+	select {
+	case <-req.done:
+	case <-timer.C:
+		w.mu.Lock()
+
+		if w.clipReq == req {
+			w.clipReq = nil
+
+			close(req.done)
+		}
+
+		w.mu.Unlock()
+	}
+}
+
+func (w *Window) clipNotify(e *xproto.SelectionNotifyEvent) {
+	if e.Selection != w.atoms.clipboard || (e.Target != w.atoms.utf8 && e.Target != w.atoms.png) {
+		return
+	}
+
+	if e.Property == w.atoms.rasmSel || e.Property == xproto.AtomNone {
+		w.receiveSelection(e.Requestor, e.Property, false)
+	}
+}
+
+func (w *Window) clipProperty(e xproto.PropertyNotifyEvent) {
+	if e.State == xproto.PropertyDelete {
+		w.sendChunk(selectionProperty{e.Window, e.Atom})
+	} else if e.Atom == w.atoms.rasmSel {
+		w.receiveSelection(e.Window, e.Atom, true)
+	}
+}
+
+func (w *Window) receiveSelection(xid xproto.Window, property xproto.Atom, chunk bool) {
+	w.mu.Lock()
+
+	req := w.clipReq
+	if req == nil || xid == 0 || req.requestor != xid || req.incremental != chunk {
+		w.mu.Unlock()
+
+		return
+	}
+
+	remaining := req.budget - len(req.data)
+	w.mu.Unlock()
+
+	var reply *xproto.GetPropertyReply
+
+	if property != xproto.AtomNone {
+		words := uint32(min(max((int64(remaining)-1)/4+1, 1), math.MaxUint32))
+
+		reply, _ = xproto.GetProperty(w.conn, true, xid, property, xproto.AtomAny, 0, words).Reply()
+	}
+
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if w.clipReq != req {
+		return
+	}
+
+	if time.Now().Before(req.deadline) && req.accept(reply, w.atoms.incr) {
+		return
+	}
+
+	w.clipReq = nil
+
+	close(req.done)
+}
+
+func (w *Window) writeClipboard(text string) {
+	w.mu.Lock()
+
+	w.clipText = text
+
+	xid := w.xid
+
+	w.ownsClip = xid != 0
+	w.mu.Unlock()
+
+	if xid != 0 {
+		xproto.SetSelectionOwner(w.conn, xid, w.atoms.clipboard, xproto.TimeCurrentTime)
+	}
+}
+
+func (w *Window) serveSelection(rq *xproto.SelectionRequestEvent) {
+	notify := xproto.SelectionNotifyEvent{
+		Time: rq.Time, Requestor: rq.Requestor, Selection: rq.Selection,
+		Target: rq.Target, Property: rq.Property,
+	}
+	if rq.Property == xproto.AtomNone || rq.Selection != w.atoms.clipboard || !w.sendSelection(rq) {
+		notify.Property = xproto.AtomNone
+	}
+
+	xproto.SendEvent(w.conn, false, rq.Requestor, 0, string(notify.Bytes()))
+}
+
+func (w *Window) sendSelection(rq *xproto.SelectionRequestEvent) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	key := selectionProperty{rq.Requestor, rq.Property}
+	if w.closed || rq.Requestor == w.xid || w.transfers[key] != nil {
+		return false
+	}
+
+	if rq.Target == w.atoms.targets {
+		data := make([]byte, 12)
+		binary.LittleEndian.PutUint32(data[0:], uint32(w.atoms.targets))
+		binary.LittleEndian.PutUint32(data[4:], uint32(w.atoms.utf8))
+		binary.LittleEndian.PutUint32(data[8:], uint32(xproto.AtomString))
+		xproto.ChangeProperty(w.conn, xproto.PropModeReplace, key.window, key.atom,
+			xproto.AtomAtom, 32, 3, data)
+
+		return true
+	}
+
+	if rq.Target != w.atoms.utf8 && rq.Target != xproto.AtomString {
+		return false
+	}
+
+	if !w.servable() || w.requestBytes() < 4 {
+		return false
+	}
+
+	text := w.clipText
+
+	n := len(text)
+	if int64(n) > math.MaxUint32 {
+		return false
+	}
+
+	if n <= w.requestBytes() {
+		xproto.ChangeProperty(w.conn, xproto.PropModeReplace, key.window, key.atom,
+			rq.Target, 8, uint32(n), []byte(text))
+
+		return true
+	}
+
+	if w.transfers == nil {
+		w.transfers = make(map[selectionProperty]*clipTransfer)
+	}
+
+	xproto.ChangeWindowAttributes(w.conn, key.window, xproto.CwEventMask, []uint32{xproto.EventMaskPropertyChange})
+
+	tr := &clipTransfer{target: rq.Target, text: text}
+
+	w.transfers[key] = tr
+	w.armExpiry(key, tr)
+
+	size := binary.LittleEndian.AppendUint32(nil, uint32(n))
+	xproto.ChangeProperty(w.conn, xproto.PropModeReplace, key.window, key.atom, w.atoms.incr, 32, 1, size)
+
+	return true
+}
+
+func (w *Window) sendChunk(key selectionProperty) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	tr := w.transfers[key]
+	if tr == nil {
+		return
+	}
+
+	tr.expiry.Stop()
+
+	n := min(len(tr.text), w.requestBytes())
+	if n < 0 || int64(n) > math.MaxUint32 {
+		w.endTransfer(key)
+
+		return
+	}
+
+	xproto.ChangeProperty(w.conn, xproto.PropModeReplace, key.window, key.atom,
+		tr.target, 8, uint32(n), []byte(tr.text[:n]))
+
+	if n == 0 {
+		w.endTransfer(key)
+
+		return
+	}
+
+	tr.text = tr.text[n:]
+	w.armExpiry(key, tr)
+}
+
+func (w *Window) armExpiry(key selectionProperty, tr *clipTransfer) {
+	var timer *time.Timer
+
+	timer = time.AfterFunc(5*time.Second, func() {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+
+		if w.transfers[key] == tr && tr.expiry == timer {
+			w.endTransfer(key)
+		}
+	})
+	tr.expiry = timer
+}
+
+func (w *Window) endTransfer(key selectionProperty) {
+	delete(w.transfers, key)
+
+	for other := range w.transfers {
+		if other.window == key.window {
+			return
+		}
+	}
+
+	xproto.ChangeWindowAttributes(w.conn, key.window, xproto.CwEventMask, []uint32{0})
+}
+
+func (w *Window) applyCursor(cursor int) {
+	cursor = rasm.ClampI(cursor, 0, rasm.CursorProgress)
+
+	w.mu.Lock()
+
+	xid := w.xid
+	cur := w.cursors[cursor]
+	w.mu.Unlock()
+
+	if xid == 0 {
+		return
+	}
+
+	if cur == 0 {
+		var err error
+
+		cur, err = w.createCursor(cursor)
+		if err != nil {
+			return
+		}
+
+		w.mu.Lock()
+
+		if w.cursors == nil {
+			w.mu.Unlock()
+			xproto.FreeCursor(w.conn, cur)
+
+			return
+		}
+
+		w.cursors[cursor] = cur
+		w.mu.Unlock()
+	}
+
+	xproto.ChangeWindowAttributes(w.conn, xid, xproto.CwCursor, []uint32{uint32(cur)})
+}
+
+func (w *Window) createCursor(shape int) (xproto.Cursor, error) {
+	if shape == rasm.CursorNone {
+		return w.emptyCursor()
+	}
+
+	font, err := w.cursorFontID()
+	if err != nil {
+		return 0, err
+	}
+
+	cid, err := xproto.NewCursorId(w.conn)
+	if err != nil {
+		return 0, err
+	}
+
+	glyph := hostutil.CursorFor(shape).X11Glyph
+	xproto.CreateGlyphCursor(w.conn, cid, font, font, glyph, glyph, 0, 0, 0, 0xffff, 0xffff, 0xffff)
+
+	return cid, nil
+}
+
+func (w *Window) emptyCursor() (xproto.Cursor, error) {
+	w.mu.Lock()
+
+	xid := w.xid
+	w.mu.Unlock()
+
+	if xid == 0 {
+		return 0, errors.New("x11: cursor on a closed window")
+	}
+
+	pix, err := xproto.NewPixmapId(w.conn)
+	if err != nil {
+		return 0, err
+	}
+
+	xproto.CreatePixmap(w.conn, 1, pix, xproto.Drawable(xid), 1, 1)
+
+	pgc, err := xproto.NewGcontextId(w.conn)
+	if err != nil {
+		return 0, err
+	}
+
+	xproto.CreateGC(w.conn, pgc, xproto.Drawable(pix), 0, nil)
+	xproto.PutImage(w.conn, xproto.ImageFormatZPixmap, xproto.Drawable(pix), pgc,
+		1, 1, 0, 0, 0, 1, []byte{0, 0, 0, 0})
+	xproto.FreeGC(w.conn, pgc)
+
+	cid, err := xproto.NewCursorId(w.conn)
+	if err != nil {
+		return 0, err
+	}
+
+	xproto.CreateCursor(w.conn, cid, pix, pix, 0, 0, 0, 0, 0, 0, 0, 0)
+	xproto.FreePixmap(w.conn, pix)
+
+	return cid, nil
+}
+
+func (w *Window) cursorFontID() (xproto.Font, error) {
+	w.mu.Lock()
+
+	if w.cursorFont != 0 {
+		font := w.cursorFont
+		w.mu.Unlock()
+
+		return font, nil
+	}
+
+	w.mu.Unlock()
+
+	fid, err := xproto.NewFontId(w.conn)
+	if err != nil {
+		return 0, err
+	}
+
+	xproto.OpenFont(w.conn, fid, uint16(len("cursor")), "cursor")
+	w.mu.Lock()
+
+	if w.cursors == nil {
+		w.mu.Unlock()
+		xproto.CloseFont(w.conn, fid)
+
+		return 0, errors.New("x11: cursor font on a freed window")
+	}
+
+	w.cursorFont = fid
+	w.mu.Unlock()
+
+	return fid, nil
+}
+
+func (w *Window) warpPointer(x, y int) {
+	w.mu.Lock()
+
+	xid := w.xid
+	w.mu.Unlock()
+
+	if xid == 0 {
+		return
+	}
+
+	if x < math.MinInt16 || x > math.MaxInt16 || y < math.MinInt16 || y > math.MaxInt16 {
+		return
+	}
+
+	xproto.WarpPointer(w.conn, xproto.WindowNone, xid, 0, 0, 0, 0, int16(x), int16(y))
+}
+
+// syncGPU reconciles the requested renderer with the window's state. It
+// must run on the goroutine that renders: the GL context is current on that
+// goroutine's OS thread.
+func (w *Window) syncGPU() error {
+	w.mu.Lock()
+
+	want := w.gpuWanted && !w.closed && w.xid != 0
+	xid := w.xid
+	active := w.glBack != nil || w.vkBack != nil
+	glXid := w.glXid
+	dirty := w.gpuDirty
+
+	w.gpuDirty = false
+	w.mu.Unlock()
+
+	if active && (dirty || !want || glXid != xid) {
+		w.gpuTeardown()
+
+		active = false
+	}
+
+	if !want || active {
+		return nil
+	}
+
+	err := w.gpuSetup()
+	w.mu.Lock()
+
+	attached := w.glBack != nil || w.vkBack != nil
+	if !attached {
+		w.gpuWanted = false // software was selected
+	}
+
+	w.mu.Unlock()
+
+	if err != nil {
+		w.requestFull()
+	}
+
+	return err
+}
+
+// gpuSetup walks the renderer plan and attaches the first one that works.
+// An explicit choice is tried alone; auto walks Vulkan, GL, software.
+func (w *Window) gpuSetup() error {
+	w.mu.Lock()
+
+	if w.glBack != nil || w.vkBack != nil {
+		w.mu.Unlock()
+
+		return nil
+	}
+
+	xid, depth, ww, hh := w.xid, w.depth, w.w, w.h
+	api, forced := w.gpuAPI, w.gpuForced
+	visual := uint32(0)
+
+	if w.screen != nil {
+		visual = uint32(w.screen.RootVisual)
+	}
+
+	r := w.raster
+	w.mu.Unlock()
+
+	if err := validateGPUTarget(xid, r); err != nil {
+		return err
+	}
+
+	plan, explicit, err := rendererPlan(api, forced, int(depth))
+	if err != nil {
+		return err
+	}
+
+	var failures []error
+
+	for _, opt := range plan {
+		if opt.Name == selection.Software {
+			break
+		}
+
+		switch opt.Name {
+		case selection.Vulkan:
+			err = w.setupVulkan(xid, ww, hh, r)
+		case selection.GL:
+			err = w.setupGL(xid, ww, hh, visual, r)
+		default:
+			err = fmt.Errorf("%w: %s", ErrNoGLPresenter, opt.Name)
+		}
+
+		if err == nil {
+			break
+		}
+
+		failures = append(failures, fmt.Errorf("%s: %w", opt.Name, err))
+		if explicit {
+			return failures[0]
+		}
+	}
+
+	if len(failures) > 0 {
+		w.ctx.ReportRenderError(errors.Join(failures...))
+	}
+
+	return nil
+}
+
+// setupGL creates the EGL-on-X11 presenter for the window.
+func (w *Window) setupGL(xid xproto.Window, ww, hh int, visual uint32, r *gpu.Raster) error {
+	dpy, err := openXDisplay()
+	if err != nil {
+		return err
+	}
+
+	rt := w.ctx.GPU()
+	if rt == nil {
+		rt = gpu.NewRuntime() // This presenter owns a private XOpenDisplay connection.
+	}
+
+	back, err := gl.NewWithConfig(gl.Config{
+		Runtime: rt,
+		Display: dpy.handle, Visual: visual, Width: ww, Height: hh,
+	})
+	if err != nil {
+		dpy.close()
+
+		return err
+	}
+
+	if err := back.AttachWindow(dpy.handle, uint32(xid), ww, hh); err != nil {
+		back.Close()
+		dpy.close()
+
+		return err
+	}
+
+	w.mu.Lock()
+
+	w.glBack, w.glDpy, w.glXid = back, dpy, xid
+	if !back.SetVSync(!w.unpaced) {
+		w.unpaced = false
+	}
+
+	w.gpuActive = selection.GL
+	w.mu.Unlock()
+	r.AttachSink(back.Sink())
+	r.Invalidate()
+	debugGPU("GL presenter %s", back.Info())
+
+	return nil
+}
+
+// setupVulkan creates the Vulkan presenter with an Xlib surface on the
+// window's display; Present blits each frame into a swapchain image.
+func (w *Window) setupVulkan(xid xproto.Window, ww, hh int, r *gpu.Raster) error {
+	dpy, err := openXDisplay()
+	if err != nil {
+		return err
+	}
+
+	back, err := vulkan.NewWithConfig(vulkan.Config{
+		Display: dpy.handle, Window: uintptr(uint32(xid)), Width: ww, Height: hh,
+	})
+	if err != nil {
+		dpy.close()
+
+		return err
+	}
+
+	if !back.SurfaceAttached() {
+		back.Close()
+		dpy.close()
+
+		return fmt.Errorf("%w: no Vulkan surface", ErrNoGLPresenter)
+	}
+
+	w.mu.Lock()
+
+	w.vkBack, w.glDpy, w.glXid = back, dpy, xid
+	if !back.SetVSync(!w.unpaced) {
+		w.unpaced = false
+	}
+
+	w.gpuActive = selection.Vulkan
+	w.mu.Unlock()
+	r.AttachSink(back.Sink())
+	r.Invalidate()
+	debugGPU("Vulkan presenter %s", back.Info())
+
+	return nil
+}
+
+// gpuTeardown detaches the sink, destroys the surface/swapchain and closes
+// the display. The software raster takes over on the next frame.
+func (w *Window) gpuTeardown() {
+	w.mu.Lock()
+
+	back, vk, dpy := w.glBack, w.vkBack, w.glDpy
+
+	w.glBack, w.vkBack, w.glDpy, w.glXid = nil, nil, nil, 0
+	w.gpuActive = ""
+	w.mu.Unlock()
+
+	if back == nil && vk == nil && dpy == nil {
+		return
+	}
+
+	if w.raster != nil {
+		w.raster.DetachSink()
+		w.raster.Invalidate()
+	}
+
+	if back != nil {
+		back.Detach()
+		back.Close()
+	}
+
+	if vk != nil {
+		vk.Close()
+	}
+
+	dpy.close()
+}
+
+// gpuFailed schedules a full software redraw after a failed GPU frame.
+func (w *Window) gpuFailed() {
+	w.mu.Lock()
+
+	w.gpuWanted = false
+	w.mu.Unlock()
+	w.gpuTeardown()
+	w.requestFull()
+}
+
+func (w *Window) watchOutputs() {
+	c := w.conn
+	ext, err := xproto.QueryExtension(c, 5, "RANDR").Reply()
+
+	if err != nil || ext == nil || !ext.Present {
+		return
+	}
+
+	// Reply-only queries need the opcode, not randr.Init's global decoder writes.
+	c.ExtLock.Lock()
+
+	c.Extensions["RANDR"] = ext.MajorOpcode
+	c.ExtLock.Unlock()
+
+	v, err := randr.QueryVersion(c, 1, 3).Reply()
+	if err != nil || v == nil {
+		return
+	}
+
+	if v.MajorVersion < 1 || (v.MajorVersion == 1 && v.MinorVersion < 3) {
+		return
+	}
+
+	w.loadOutputs()
+}
+
+func (w *Window) loadOutputs() {
+	w.nextOutputCheck = time.Now().Add(time.Second)
+
+	res, err := randr.GetScreenResourcesCurrent(w.conn, w.screen.Root).Reply()
+
+	if err != nil || res == nil {
+		return
+	}
+
+	periods := make(map[randr.Mode]time.Duration, len(res.Modes))
+	for _, mode := range res.Modes {
+		periods[randr.Mode(mode.Id)] = modePeriod(mode)
+	}
+
+	w.outputs = w.outputs[:0]
+	for _, id := range res.Crtcs {
+		crtc, err := randr.GetCrtcInfo(w.conn, id, res.ConfigTimestamp).Reply()
+		if err != nil || crtc == nil || crtc.Mode == 0 {
+			continue
+		}
+
+		x, y := int(crtc.X), int(crtc.Y)
+		bounds := image.Rect(x, y, x+int(crtc.Width), y+int(crtc.Height))
+
+		w.outputs = append(w.outputs, output{bounds, periods[crtc.Mode]})
+	}
+
+	w.updateRefresh()
+}
+
+func (w *Window) updateRefresh() {
+	var origin image.Point
+
+	if len(w.outputs) > 1 {
+		pos, err := xproto.TranslateCoordinates(w.conn, xproto.Window(w.Handle()), w.screen.Root, 0, 0).Reply()
+		if err != nil || pos == nil {
+			return
+		}
+
+		origin = image.Pt(int(pos.DstX), int(pos.DstY))
+	} else if len(w.outputs) == 1 {
+		origin = w.outputs[0].bounds.Min
+	}
+
+	w.selectOutput(origin)
+}
+
+func (w *Window) selectOutput(origin image.Point) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	window := image.Rect(0, 0, w.w, w.h).Add(origin)
+	old := w.refreshInterval()
+
+	w.refresh = 0
+
+	best := int64(0)
+
+	for _, out := range w.outputs {
+		r := window.Intersect(out.bounds)
+		area := int64(r.Dx()) * int64(r.Dy())
+
+		if area > best {
+			best, w.refresh = area, out.period
+		}
+	}
+
+	if !w.frameDue.IsZero() {
+		w.frameDue = w.frameDue.Add(w.refreshInterval() - old)
+	}
+}
+
+func (w *Window) waitDuration() time.Duration {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if w.xid == 0 {
+		return -1 // Closed windows have no timer deadline.
+	}
+
+	wait := time.Duration(-1)
+	if w.renderPending {
+		wait = 0
+		if !w.frameDue.IsZero() {
+			wait = max(time.Until(w.frameDue), 0)
+		}
+	}
+
+	now := time.Now()
+	for _, t := range w.timers {
+		d := max(t.due.Sub(now), 0)
+		if wait < 0 || d < wait {
+			wait = d
+		}
+	}
+
+	return wait
+}
+
+func (w *Window) runDueTimers() {
+	now := time.Now()
+
+	var due []windowTimer
+
+	w.mu.Lock()
+
+	if w.xid == 0 {
+		w.mu.Unlock()
+
+		return
+	}
+
+	for key, t := range w.timers {
+		if !t.due.After(now) {
+			due = append(due, *t)
+
+			delete(w.timers, key)
+		}
+	}
+
+	cb := w.cb
+	w.mu.Unlock()
+	slices.SortFunc(due, func(a, b windowTimer) int { return cmp.Compare(a.id, b.id) })
+
+	for _, t := range due {
+		if t.user {
+			if cb.OnTimer != nil {
+				cb.OnTimer(cb.Data, w, t.id)
+			}
+		} else if t.fn != nil {
+			t.fn()
+		}
+
+		w.mu.Lock()
+
+		closed := w.xid == 0
+		w.mu.Unlock()
+
+		if closed {
+			return
+		}
+	}
+}
+
+func (w *Window) refreshInterval() time.Duration {
+	if w.refresh > 0 {
+		return w.refresh
+	}
+
+	return time.Second / 60
+}
+
+// wmMessage sends an EWMH client message about the window to the root.
+func (w *Window) wmMessage(typ string, l0, l1, l2, l3, l4 uint32) {
+	atom, err := internAtom(w.conn, typ)
+	if err != nil {
+		return
+	}
+
+	ev := xproto.ClientMessageEvent{
+		Format: 32,
+		Window: w.xid,
+		Type:   atom,
+		Data: xproto.ClientMessageDataUnionData32New(
+			[]uint32{l0, l1, l2, l3, l4},
+		),
+	}
+	xproto.SendEvent(w.conn, false, w.screen.Root,
+		xproto.EventMaskSubstructureRedirect|xproto.EventMaskSubstructureNotify, string(ev.Bytes()))
+}
+
+// netWmState changes up to two _NET_WM_STATE atoms, appending additions directly before mapping.
+func (w *Window) netWmState(add bool, prop1, prop2 string) {
+	attrs, err := xproto.GetWindowAttributes(w.conn, w.xid).Reply()
+	if err == nil && attrs != nil && attrs.MapState == xproto.MapStateUnmapped {
+		if add {
+			w.appendState(prop1, prop2)
+		}
+
+		return
+	}
+
+	mode := uint32(0) // _NET_WM_STATE_REMOVE
+	if add {
+		mode = 1 // _NET_WM_STATE_ADD
+	}
+
+	first, _ := internAtom(w.conn, prop1)
+	second := uint32(0)
+
+	if prop2 != "" {
+		if atom, err := internAtom(w.conn, prop2); err == nil {
+			second = uint32(atom)
+		}
+	}
+
+	w.wmMessage("_NET_WM_STATE", mode, uint32(first), second, 0, 0)
+}
+
+func (w *Window) appendState(prop1, prop2 string) {
+	first, err := internAtom(w.conn, prop1)
+	if err != nil {
+		return
+	}
+
+	atoms := binary.LittleEndian.AppendUint32(nil, uint32(first))
+	count := uint32(1)
+
+	if prop2 != "" {
+		second, err := internAtom(w.conn, prop2)
+		if err != nil {
+			return
+		}
+
+		atoms = binary.LittleEndian.AppendUint32(atoms, uint32(second))
+		count++
+	}
+
+	xproto.ChangeProperty(w.conn, xproto.PropModeAppend, w.xid, w.atoms.netWmState,
+		xproto.AtomAtom, 32, count, atoms)
+}
+
+// motifFrame toggles decorations through _MOTIF_WM_HINTS.
+func (w *Window) motifFrame(show bool) {
+	if w.xid == 0 {
+		return
+	}
+
+	data := motifHintBytes(show)
+	xproto.ChangeProperty(w.conn, xproto.PropModeReplace, w.xid, w.atoms.motifHints,
+		w.atoms.motifHints, 32, 4, data)
+}
+
+func (w *Window) stackWindow(xid xproto.Window, lift bool) {
+	mode := uint32(xproto.StackModeBelow)
+	if lift {
+		mode = xproto.StackModeAbove
+	}
+
+	xproto.ConfigureWindow(w.conn, xid, xproto.ConfigWindowStackMode, []uint32{mode})
+}
+
+func (w *Window) setOpacity(xid xproto.Window, a float64) {
+	if value, ok := opacityValue(a); ok {
+		data := make([]byte, 4)
+		binary.LittleEndian.PutUint32(data, value)
+		xproto.ChangeProperty(w.conn, xproto.PropModeReplace, xid, w.atoms.netWmOpacity,
+			xproto.AtomCardinal, 32, 1, data)
+	} else {
+		xproto.DeleteProperty(w.conn, xid, w.atoms.netWmOpacity)
+	}
+}
+
+func (w *Window) setState(xid xproto.Window, a float64) {
+	switch state := wmState(a); state {
+	case 1: // XIconifyWindow
+		w.wmMessage("WM_CHANGE_STATE", 3, 0, 0, 0, 0) // IconicState
+
+	case 2: // XWithdrawWindow: unmap, then tell the root
+		xproto.UnmapWindow(w.conn, xid)
+
+		ev := xproto.UnmapNotifyEvent{Event: w.screen.Root, Window: xid}
+		xproto.SendEvent(w.conn, false, w.screen.Root,
+			xproto.EventMaskSubstructureRedirect|xproto.EventMaskSubstructureNotify,
+			string(ev.Bytes()))
+	default:
+		xproto.MapWindow(w.conn, xid)
+		w.netWmState(state == 3, "_NET_WM_STATE_MAXIMIZED_HORZ", "_NET_WM_STATE_MAXIMIZED_VERT")
+	}
+}
+
+func (w *Window) setSizeHints(xid xproto.Window, key string, a, b float64) {
+	hints := sizeHints(w.conn, xid)
+	w.mu.Lock()
+
+	curW, curH := w.w, w.h
+	w.mu.Unlock()
+	applySizeHints(key, a, b, w.scale, curW, curH, hints)
+
+	data := make([]byte, 18*4)
+	if _, err := binary.Encode(data, binary.LittleEndian, hints); err != nil {
+		return
+	}
+
+	xproto.ChangeProperty(w.conn, xproto.PropModeReplace, xid, xproto.AtomWmNormalHints,
+		xproto.AtomWmSizeHints, 32, 18, data)
+}
+
+func (w *Window) setTransparent(xid xproto.Window, want bool) bool {
+	if want != (w.depth == 32) {
+		wasViewable := false
+		if attrs, err := xproto.GetWindowAttributes(w.conn, xid).Reply(); err == nil && attrs != nil {
+			wasViewable = attrs.MapState == xproto.MapStateViewable
+		}
+
+		w.destroyXID()
+
+		if !w.createXID(want) {
+			return false // no window: closed
+		}
+
+		if wasViewable {
+			xproto.MapWindow(w.conn, w.xid)
+			w.sync()
+		}
+
+		w.mu.Lock()
+
+		w.full = true
+		w.renderPending = true
+		w.mu.Unlock()
+		w.wakeLoop()
+	}
+
+	return true
+}
+
+func (w *Window) beginMove(xid xproto.Window) bool {
+	reply, err := xproto.QueryPointer(w.conn, xid).Reply()
+	if err != nil || reply == nil {
+		return false
+	}
+
+	xproto.UngrabPointer(w.conn, xproto.TimeCurrentTime) // the manager takes the press's grab
+
+	if w.ctx != nil {
+		rasm.CancelPress(w.ctx, 0) // and its release clicks nothing
+	}
+
+	w.mu.Lock()
+
+	w.moving = true
+	w.mu.Unlock()
+	w.wmMessage("_NET_WM_MOVERESIZE", positionWord(int32(reply.RootX)), positionWord(int32(reply.RootY)),
+		8, 1, 1) // _NET_WM_MOVERESIZE_MOVE, X11 button 1, normal application
+
+	return true
+}
+
+func (w *Window) windowState(xid xproto.Window) float64 {
+	found := 0
+	reply, err := xproto.GetProperty(w.conn, false, xid, w.atoms.netWmState,
+		xproto.AtomAtom, 0, 64).Reply()
+
+	if err == nil && reply != nil && reply.Format == 32 {
+		for i := 0; (i+1)*4 <= len(reply.Value); i++ {
+			atom := xproto.Atom(binary.LittleEndian.Uint32(reply.Value[i*4:]))
+			if atom == w.atoms.stateMaxHorz {
+				found |= 1
+			}
+
+			if atom == w.atoms.stateMaxVert {
+				found |= 2
+			}
+		}
+	}
+
+	if found == 3 {
+		return 3
+	}
+
+	return 0
 }

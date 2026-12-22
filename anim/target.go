@@ -46,28 +46,8 @@ func playbackOwner(obj PlaybackTarget) (*Player, Target) {
 	return obj.AnimationPlayer(), owner
 }
 
-// Tween animates properties of a comparable target on this player.
-func (p *Player) Tween(obj Target, tracks []Track, vars *MotionVars) *Motion {
-	return p.startTween(targetOwner(obj), tracks, vars)
-}
-
-// KillTarget stops this player's tracks even after a target moves to another player.
-func (p *Player) KillTarget(obj Target, prop int) {
-	p.stopTracks(targetOwner(obj), prop)
-}
-
 // TargetLifecycle is optional for targets that own resources outside Go.
 type TargetLifecycle interface {
 	RetainAnimation()
 	ReleaseAnimation()
-}
-
-// SetReducedMotion requests reduced motion for this player's targets.
-func (p *Player) SetReducedMotion(on bool) {
-	p.reduced.Store(on)
-}
-
-// ReducedMotion reports whether this player requests reduced motion.
-func (p *Player) ReducedMotion() bool {
-	return p.reduced.Load()
 }

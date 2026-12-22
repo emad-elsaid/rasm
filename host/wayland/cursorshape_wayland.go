@@ -30,29 +30,42 @@ const (
 	shapeAllScroll  cursorShape = 32
 )
 
-// shared: the cursor-shape protocol assigns fixed IDs across compositors.
-var cursorShapes = map[int]cursorShape{
-	rasm.CursorDefault:    shapeDefault,
-	rasm.CursorEW:         shapeEWResize,
-	rasm.CursorNS:         shapeNSResize,
-	rasm.CursorText:       shapeText,
-	rasm.CursorCrosshair:  shapeCrosshair,
-	rasm.CursorHand:       shapePointer,
-	rasm.CursorMove:       shapeMove,
-	rasm.CursorNESW:       shapeNESWResize,
-	rasm.CursorNWSE:       shapeNWSEResize,
-	rasm.CursorNotAllowed: shapeNotAllowed,
-	rasm.CursorWait:       shapeWait,
-	rasm.CursorProgress:   shapeProgress,
+func lookupCursorShape(c int) (cursorShape, bool) {
+	switch c {
+	case rasm.CursorDefault:
+		return shapeDefault, true
+	case rasm.CursorEW:
+		return shapeEWResize, true
+	case rasm.CursorNS:
+		return shapeNSResize, true
+	case rasm.CursorText:
+		return shapeText, true
+	case rasm.CursorCrosshair:
+		return shapeCrosshair, true
+	case rasm.CursorHand:
+		return shapePointer, true
+	case rasm.CursorMove:
+		return shapeMove, true
+	case rasm.CursorNESW:
+		return shapeNESWResize, true
+	case rasm.CursorNWSE:
+		return shapeNWSEResize, true
+	case rasm.CursorNotAllowed:
+		return shapeNotAllowed, true
+	case rasm.CursorWait:
+		return shapeWait, true
+	case rasm.CursorProgress:
+		return shapeProgress, true
+	}
+
+	return shapeDefault, false
 }
 
 // cursorShapeFor maps a Rasm cursor to the protocol shape.
 func cursorShapeFor(c int) uint32 {
-	if s, ok := cursorShapes[c]; ok {
-		return uint32(s)
-	}
+	shape, _ := lookupCursorShape(c)
 
-	return uint32(shapeDefault)
+	return uint32(shape)
 }
 
 // cursorShapeManager is wp_cursor_shape_manager_v1; it has no events.
@@ -72,29 +85,4 @@ func (d *cursorShapeDevice) Dispatch(uint32, int, []byte) {}
 // SetShape is wp_cursor_shape_device_v1.set_shape.
 func (d *cursorShapeDevice) SetShape(serial uint32, shape uint32) error {
 	return writeIDs(d, 1, serial, shape)
-}
-
-// ensureCursorShape binds a cursor shape device to the pointer.
-func (h *hostState) ensureCursorShape() bool {
-	if h.cursorShapeDev != nil {
-		return true
-	}
-
-	if h.cursorShapeManager == nil || h.pointer == nil || h.display == nil {
-		return false
-	}
-
-	dev := &cursorShapeDevice{}
-	h.display.Context().Register(dev)
-
-	// get_pointer(new_id, pointer)
-	if err := writeIDs(h.cursorShapeManager, 1, dev.ID(), h.pointer.ID()); err != nil {
-		debugLog("cursor shape device: %v", err)
-
-		return false
-	}
-
-	h.cursorShapeDev = dev
-
-	return true
 }

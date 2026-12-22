@@ -16,13 +16,7 @@ import (
 	"github.com/emad-elsaid/rasm/host/x11"
 )
 
-// NewWindow opens a window using the selected platform host.
-func (o Options) NewWindow(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
-	return o.WindowFactory()(title, ctx, w, h)
-}
-
-// WindowFactory gives related windows a common event loop and display lifetime.
-func (o Options) WindowFactory() func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
+func windowFactory(o Options) func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
 	var (
 		wl       wayland.Runtime
 		x        x11.Runtime

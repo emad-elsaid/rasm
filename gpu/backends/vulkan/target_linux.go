@@ -7,7 +7,6 @@ import (
 	"syscall"
 
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
 // Device borrows the presenter's Vulkan instance and logical device.
@@ -112,15 +111,6 @@ func (c *Context) Image() uint64 {
 // ImageView returns the color view for mip zero and layer zero.
 func (c *Context) ImageView() uint64 {
 	return c.surface.tex.view
-}
-
-func (b *Backend) newSurface(w, h int) (frame.Surface, error) {
-	tex, err := b.makeTexture(w, h, false, vkImageUsageColorAttachment)
-	if err != nil {
-		return nil, err
-	}
-
-	return &surface{b, tex}, nil
 }
 
 func (s *surface) Render(t gpu.Target, fn gpu.RenderFunc) error {

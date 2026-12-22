@@ -557,12 +557,41 @@ func Ports(sockets []Socket) []*Port {
 	return ports
 }
 
-// shared: nodes of the same kind use a consistent default color across graphs.
-var nodeClassColors = map[string]string{
-	"input": "#83314a", "output": "#3e232a", "shader": "#2b652b", "texture": "#79461d",
-	"color": "#6e6e23", "vector": "#3c3c83", "converter": "#246283", "geometry": "#1d725e",
-	"attribute": "#1d2546", "group": "#3b5959", "filter": "#412b51", "script": "#203c3c",
-	"matte": "#5a3838", "distort": "#3e5a5b", "layout": "#6c696f", "pattern": "#4f4f4f",
+func nodeClassColor(kind string) string {
+	switch kind {
+	case "input":
+		return "#83314a"
+	case "output":
+		return "#3e232a"
+	case "shader":
+		return "#2b652b"
+	case "texture":
+		return "#79461d"
+	case "color":
+		return "#6e6e23"
+	case "vector":
+		return "#3c3c83"
+	case "converter":
+		return "#246283"
+	case "geometry":
+		return "#1d725e"
+	case "attribute":
+		return "#1d2546"
+	case "group":
+		return "#3b5959"
+	case "filter":
+		return "#412b51"
+	case "script":
+		return "#203c3c"
+	case "matte":
+		return "#5a3838"
+	case "distort":
+		return "#3e5a5b"
+	case "layout":
+		return "#6c696f"
+	}
+
+	return "#4f4f4f"
 }
 
 // NodeValue is a changed socket.
@@ -576,12 +605,7 @@ func graphNodeColor(o Opt) [4]float32 {
 		return [4]float32(*o.Color)
 	}
 
-	hex, ok := nodeClassColors[o.Kind]
-	if !ok {
-		hex = "#4f4f4f"
-	}
-
-	c, ok := rasm.ParseHex(hex, 1)
+	c, ok := rasm.ParseHex(nodeClassColor(o.Kind), 1)
 	if !ok {
 		return [4]float32{0.31, 0.31, 0.31, 1}
 	}

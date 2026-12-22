@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"unicode/utf16"
 
+	"github.com/emad-elsaid/rasm"
 	"golang.org/x/sys/unix"
 )
 
@@ -146,10 +147,16 @@ func (a *Activity) FilesDir() string {
 	return string(a.path[:bytes.IndexByte(a.path[:], 0)])
 }
 
-func (w *Window) notify(fd int32, data []byte) {
-	if err := signal(fd, data); err != nil && w.trace != nil {
-		w.trace("notify: " + err.Error())
+// NewWindow claims the Activity for ctx until Free.
+func (a *Activity) NewWindow(ctx *rasm.Context, trace func(string)) (*Window, error) {
+	if ctx == nil || a == nil || a.events[0] == a.events[1] || !a.claimed.CompareAndSwap(false, true) {
+		return nil, rasm.ErrNoHost
 	}
+
+	w := &Window{Activity: a, ctx: ctx, prev: ctx.Host, trace: trace}
+	ctx.SetHost(w)
+
+	return w, nil
 }
 
 func signal(fd int32, data []byte) error {

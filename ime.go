@@ -72,32 +72,6 @@ func imeCompSet(c *ImeComp, e *ImeEvent) {
 	}
 }
 
-// ImeCaretOffset returns the width in pixels of the composed text before the IME caret.
-func (rd *Renderer) ImeCaretOffset(c *ImeComp, bold bool) float32 {
-	if len(c.Text) == 0 || c.Cursor < 0 {
-		return 0
-	}
-
-	return rd.TextWidth(c.Text[:min(c.Cursor, len(c.Text))], bold)
-}
-
-// ImeDrawUnderline underlines composed text with a thicker line under the clause being converted.
-func (rd *Renderer) ImeDrawUnderline(c *ImeComp, x, bottom, clipW float32, color [4]uint8, bold bool) {
-	if len(c.Text) == 0 {
-		return
-	}
-
-	y := bottom - 6
-	w := min(rd.TextWidth(c.Text, bold), clipW-2)
-	rd.Fill(FloorF(x), y-1, w, 1, color)
-
-	if c.SelStart >= 0 && c.SelEnd > c.SelStart && c.SelEnd <= len(c.Text) {
-		sx := x + rd.TextWidth(c.Text[:c.SelStart], bold)
-		sw := rd.TextWidth(c.Text[c.SelStart:c.SelEnd], bold)
-		rd.Fill(FloorF(sx), y-2, min(sw, clipW-2), 2, color)
-	}
-}
-
 // ImeSetCandidate records the candidate window position in window pixels.
 func ImeSetCandidate(c *ImeComp, x, y int) {
 	c.CandX, c.CandY = x, y
@@ -132,123 +106,6 @@ func imeComp(n *Base) *ImeComp {
 	}
 
 	return nil
-}
-
-// ImeEvent forwards a platform composition event to the focused editor.
-func (ctx *Context) ImeEvent(typ int, e *ImeEvent) int {
-	return ctx.text.compose(ctx, typ, e)
-}
-
-func (t *textInteraction) compose(ctx *Context, typ int, e *ImeEvent) int {
-	f := ctx.Focus
-	c := imeComp(f)
-
-	if c == nil {
-		return 0
-	}
-
-	switch typ {
-	case ImeCompositionStart:
-		c.Composing = true
-		imeCompSet(c, nil)
-
-		// the composition replaces the selection
-		if activeEdit(f) != nil {
-			activeEdit(f).DeleteSelection()
-		} else if c, ok := f.Widget.(SelectionDeleter); ok {
-			c.DeleteSelection()
-		}
-	case ImeComposition:
-		imeCompSet(c, e)
-
-		if e != nil && e.Result != "" {
-			// Use the key path so committed text supports undo and live change notifications.
-			was := c.Composing
-
-			c.Composing = false
-
-			ctx.Key(e.Result, "", 0)
-
-			c.Composing = was
-		}
-	case ImeCompositionEnd:
-		c.Composing = false
-		imeCompSet(c, nil)
-	default:
-		return 0
-	}
-
-	Invalidate(f)
-
-	return 1
-}
-
-// ImeCommit inserts any unfinished composition when editing ends.
-func (ctx *Context) ImeCommit() {
-	ctx.text.commit(ctx)
-}
-
-func (t *textInteraction) commit(ctx *Context) {
-	f := ctx.Focus
-	c := imeComp(f)
-
-	if c == nil || !c.Composing || len(c.Text) == 0 {
-		return
-	}
-
-	text := c.Text
-
-	c.Composing = false
-	imeCompSet(c, nil)
-	ctx.Key(text, "", 0)
-}
-
-// ImeComposing reports whether the focused editor has an active composition.
-func (ctx *Context) ImeComposing() bool {
-	c := imeComp(ctx.Focus)
-
-	return c != nil && c.Composing
-}
-
-// ImeTextFocus is whether the focused node takes IME text.
-func (ctx *Context) ImeTextFocus() bool {
-	return imeComp(ctx.Focus) != nil
-}
-
-// ImeDeleteSurrounding deletes a byte range around the caret without splitting runes.
-func (ctx *Context) ImeDeleteSurrounding(before, after int) bool {
-	return ctx.text.deleteSurrounding(ctx, before, after)
-}
-
-func (t *textInteraction) deleteSurrounding(ctx *Context, before, after int) bool {
-	f := ctx.Focus
-	if imeComp(f) == nil || (before <= 0 && after <= 0) {
-		return false
-	}
-
-	// Widgets handle deletion directly; edit fields use the key path for undo and live changes.
-	if activeEdit(f) == nil {
-		c, ok := f.Widget.(SurroundingDeleter)
-
-		return ok && c.DeleteSurrounding(before, after)
-	}
-
-	te := activeEdit(f)
-	a, b := imeRuneRange(te.Text, te.Caret, before, after)
-	nb := utf8.RuneCountInString(te.Text[a:te.Caret])
-	na := utf8.RuneCountInString(te.Text[te.Caret:b])
-
-	te.Anchor = -1 // surrounding deletion ignores the selection
-
-	for range nb {
-		ctx.Key("", "BackSpace", 0)
-	}
-
-	for range na {
-		ctx.Key("", "Delete", 0)
-	}
-
-	return nb+na > 0
 }
 
 // imeRuneRange clamps a caret's before/after byte window to rune starts.
@@ -301,23 +158,6 @@ func focusedImeState(ctx *Context) imeCtxState {
 	}
 
 	return next
-}
-
-// ImeState returns the platform state and whether it changed since the last call.
-func (ctx *Context) ImeState() (ImeState, bool) {
-	return ctx.text.syncIME(focusedImeState(ctx))
-}
-
-func (t *textInteraction) syncIME(next imeCtxState) (ImeState, bool) {
-	changed := next != t.ime
-	restart := next.node != nil && next.node != t.ime.node
-
-	t.ime = next
-
-	// Restart is a one-shot signal, not part of the cached state.
-	next.state.Restart = Btoi(restart)
-
-	return next.state, changed
 }
 
 // imeCtxState caches the last state reported to the platform.

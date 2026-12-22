@@ -46,31 +46,86 @@ const (
 	PropFixed // the first interned id
 )
 
-// shared: built-in property IDs index the same names on every target.
-var fixedProps = [...]string{
-	"", "x", "y", "z", "scale", "scaleX", "scaleY", "rotate",
-	"rotateX", "rotateY", "skewX", "skewY", "opacity", "width", "height", "color",
-	"backgroundColor", "value",
+func fixedProp(key string) int {
+	switch key {
+	case "x", "translatex":
+		return PropX
+	case "y", "translatey":
+		return PropY
+	case "z", "translatez":
+		return PropZ
+	case "scale":
+		return PropScale
+	case "scalex":
+		return PropScaleX
+	case "scaley":
+		return PropScaleY
+	case "rotate", "rotation", "rotatez", "rotationz":
+		return PropRotate
+	case "rotatex", "rotationx":
+		return PropRotateX
+	case "rotatey", "rotationy":
+		return PropRotateY
+	case "skewx":
+		return PropSkewX
+	case "skewy":
+		return PropSkewY
+	case "opacity", "autoalpha", "alpha":
+		return PropOpacity
+	case "width":
+		return PropWidth
+	case "height":
+		return PropHeight
+	case "color", "textcolor":
+		return PropColor
+	case "backgroundcolor", "bg", "background":
+		return PropBackgroundColor
+	case "value":
+		return PropValue
+	}
+
+	return 0
 }
 
-// shared: alternate spellings must resolve to the same property IDs.
-var propAliases = []struct {
-	alias string
-	prop  int
-}{
-	{"rotation", PropRotate},
-	{"rotationx", PropRotateX},
-	{"rotationy", PropRotateY},
-	{"rotatez", PropRotate},
-	{"rotationz", PropRotate},
-	{"translatex", PropX},
-	{"translatey", PropY},
-	{"translatez", PropZ},
-	{"autoalpha", PropOpacity},
-	{"alpha", PropOpacity},
-	{"bg", PropBackgroundColor},
-	{"background", PropBackgroundColor},
-	{"textcolor", PropColor},
+func fixedPropName(prop int) string {
+	switch prop {
+	case PropX:
+		return "x"
+	case PropY:
+		return "y"
+	case PropZ:
+		return "z"
+	case PropScale:
+		return "scale"
+	case PropScaleX:
+		return "scaleX"
+	case PropScaleY:
+		return "scaleY"
+	case PropRotate:
+		return "rotate"
+	case PropRotateX:
+		return "rotateX"
+	case PropRotateY:
+		return "rotateY"
+	case PropSkewX:
+		return "skewX"
+	case PropSkewY:
+		return "skewY"
+	case PropOpacity:
+		return "opacity"
+	case PropWidth:
+		return "width"
+	case PropHeight:
+		return "height"
+	case PropColor:
+		return "color"
+	case PropBackgroundColor:
+		return "backgroundColor"
+	case PropValue:
+		return "value"
+	}
+
+	return ""
 }
 
 // Properties assigns stable custom IDs to names for a group of animation targets.
@@ -122,16 +177,8 @@ func (p *Properties) Prop(name string) int {
 	}
 
 	key := normalizeProp(name)
-	for i := 1; i < PropFixed; i++ {
-		if key == normalizeProp(fixedProps[i]) {
-			return i
-		}
-	}
-
-	for i := range propAliases {
-		if key == propAliases[i].alias {
-			return propAliases[i].prop
-		}
+	if prop := fixedProp(key); prop != 0 {
+		return prop
 	}
 
 	for i := range p.names {
@@ -149,7 +196,7 @@ func (p *Properties) Prop(name string) int {
 // PropName returns the canonical property name or an empty string for an unknown ID.
 func (p *Properties) PropName(prop int) string {
 	if prop > 0 && prop < PropFixed {
-		return fixedProps[prop]
+		return fixedPropName(prop)
 	}
 
 	i := prop - PropFixed
@@ -163,7 +210,7 @@ func (p *Properties) PropName(prop int) string {
 // Colors (CSS: hex, rgb(), hsl(), names).
 
 // shared: CSS color names have fixed 0xRRGGBB values across themes.
-var namedColors = []struct {
+var namedColors = [...]struct {
 	name string
 	rgb  uint32
 }{
@@ -513,20 +560,29 @@ func parseColor(s string) (rgba [4]float32, ok bool) {
 	return rgba, false
 }
 
-// shared: scalar suffixes denote the same units on every target.
-var valueUnits = []struct {
-	suffix string
-	unit   int
-}{
-	{"px", UnitPx},
-	{"%", UnitPercent},
-	{"rem", UnitRem},
-	{"em", UnitEm},
-	{"vw", UnitVw},
-	{"vh", UnitVh},
-	{"deg", UnitDeg},
-	{"rad", UnitRad},
-	{"turn", UnitTurn},
+func scalarUnit(s string) int {
+	switch {
+	case strings.EqualFold(s, "px"):
+		return UnitPx
+	case strings.EqualFold(s, "%"):
+		return UnitPercent
+	case strings.EqualFold(s, "rem"):
+		return UnitRem
+	case strings.EqualFold(s, "em"):
+		return UnitEm
+	case strings.EqualFold(s, "vw"):
+		return UnitVw
+	case strings.EqualFold(s, "vh"):
+		return UnitVh
+	case strings.EqualFold(s, "deg"):
+		return UnitDeg
+	case strings.EqualFold(s, "rad"):
+		return UnitRad
+	case strings.EqualFold(s, "turn"):
+		return UnitTurn
+	}
+
+	return UnitNone
 }
 
 // ParseValue returns a scalar in value[0] or RGBA for UnitColor, plus the relative sign.
@@ -560,13 +616,7 @@ func ParseValue(text string) (value [4]float32, unit, relative int, ok bool) {
 	}
 
 	rest = strings.TrimLeft(rest, " ")
-	for i := range valueUnits {
-		if strings.EqualFold(rest, valueUnits[i].suffix) {
-			unit = valueUnits[i].unit
-
-			break
-		}
-	}
+	unit = scalarUnit(rest)
 
 	if rest != "" && unit == UnitNone {
 		return value, unit, relative, false // "12abc"

@@ -64,12 +64,12 @@ func TestDemo_BuildPages(t *testing.T) {
 				d.app.RenderRaster(0, 0, true)
 
 				if title == "Creative" && name == "Properties" {
-					d.showcaseClick(root, "Show notification")
+					showcaseClick(d, root, "Show notification")
 				}
 			}
 		}
 
-		d.showcaseTools(title, root, record)
+		showcaseTools(d, title, root, record)
 	}
 
 	for _, file := range files {
@@ -80,16 +80,16 @@ func TestDemo_BuildPages(t *testing.T) {
 	}
 }
 
-func (d *demo) showcaseClick(root *rasm.Base, text string) {
+func showcaseClick(d *demo, root *rasm.Base, text string) {
 	n := rasm.FindWidget(root, func(n *rasm.Base) bool {
 		b, ok := n.Widget.(*button.Button)
 
 		return ok && b.Text == text
 	})
-	d.clickAndRender(n)
+	clickAndRender(d, n)
 }
 
-func (d *demo) clickAndRender(n *rasm.Base) {
+func clickAndRender(d *demo, n *rasm.Base) {
 	if n == nil {
 		return
 	}
@@ -100,7 +100,7 @@ func (d *demo) clickAndRender(n *rasm.Base) {
 	d.app.RenderRaster(0, 0, true)
 }
 
-func (d *demo) showcaseTools(title string, root *rasm.Base, record func(*rasm.Base)) {
+func showcaseTools(d *demo, title string, root *rasm.Base, record func(*rasm.Base)) {
 	ctx := d.app.Ctx
 	defer ctx.ClosePopups()
 	defer ctx.EndModal()
@@ -113,24 +113,24 @@ func (d *demo) showcaseTools(title string, root *rasm.Base, record func(*rasm.Ba
 
 				return ok && w.SquarePicker() == square
 			})
-			d.clickAndRender(n)
+			clickAndRender(d, n)
 
 			if !square && ctx.PopupCount() > 0 {
 				if p, ok := ctx.Popup(0).Widget.(*colorpicker.ColorPicker); ok && p.Dropper != nil {
-					d.clickAndRender(&p.Dropper.Base)
+					clickAndRender(d, &p.Dropper.Base)
 				}
 			}
 
 			ctx.ClosePopups()
 		}
 	case "Menus":
-		d.clickAndRender(rasm.FindWidget(root, func(n *rasm.Base) bool { return n.Type() == "popover" }))
+		clickAndRender(d, rasm.FindWidget(root, func(n *rasm.Base) bool { return n.Type() == "popover" }))
 		ctx.ClosePopups()
-		d.showcaseClick(root, "Open pie menu")
+		showcaseClick(d, root, "Open pie menu")
 		ctx.ClosePopups()
-		d.showcaseClick(root, "Open at 760, 480")
+		showcaseClick(d, root, "Open at 760, 480")
 	case "Screen":
-		d.previewSplit(root)
+		previewSplit(d, root)
 	}
 
 	if ctx.Modal != nil {
@@ -138,7 +138,7 @@ func (d *demo) showcaseTools(title string, root *rasm.Base, record func(*rasm.Ba
 	}
 }
 
-func (d *demo) previewSplit(root *rasm.Base) {
+func previewSplit(d *demo, root *rasm.Base) {
 	n := rasm.FindWidget(root, func(n *rasm.Base) bool { return n.Type() == "screen" })
 
 	view := rasm.As[*screen.Screen](n)

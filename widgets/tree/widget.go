@@ -81,12 +81,9 @@ func New(roots []*Node, o Opt) *Tree {
 
 	marks := make([]icons.Icon, 0, 2*len(o.Columns))
 	for _, c := range o.Columns {
-		pair, ok := treeToggleIcons[c]
-		if !ok {
-			pair = [2]icons.Icon{icons.Checkmark(), icons.X()}
-		}
+		off, on := treeToggleIcons(c)
 
-		marks = append(marks, pair[0], pair[1])
+		marks = append(marks, off, on)
 	}
 
 	if len(marks) > 0 {
@@ -168,12 +165,19 @@ func (t *Node) IsExpanded() bool {
 	return t != nil && t.Expanded
 }
 
-// shared: each toggle column uses the same off/on icon pair across trees.
-var treeToggleIcons = map[string][2]icons.Icon{
-	"hide":   {icons.HideOff(), icons.HideOn()},
-	"select": {icons.RestrictSelectOff(), icons.RestrictSelectOn()},
-	"render": {icons.RestrictRenderOff(), icons.RestrictRenderOn()},
-	"lock":   {icons.Unlocked(), icons.Locked()},
+func treeToggleIcons(column string) (icons.Icon, icons.Icon) {
+	switch column {
+	case "hide":
+		return icons.HideOff(), icons.HideOn()
+	case "select":
+		return icons.RestrictSelectOff(), icons.RestrictSelectOn()
+	case "render":
+		return icons.RestrictRenderOff(), icons.RestrictRenderOn()
+	case "lock":
+		return icons.Unlocked(), icons.Locked()
+	}
+
+	return icons.Checkmark(), icons.X()
 }
 
 // SetTreeViewRoots replaces the root items, skipping nil entries.

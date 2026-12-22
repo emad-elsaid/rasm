@@ -3,6 +3,7 @@
 package rasm
 
 import (
+	"slices"
 	"time"
 
 	"github.com/emad-elsaid/rasm/icons"
@@ -55,11 +56,6 @@ type Metadata struct {
 // Has reports whether any requested capability is set.
 func (m *Metadata) Has(want Capability) bool {
 	return m != nil && m.Caps&want != 0
-}
-
-// Has reports whether the widget has any requested capability; nil nodes have none.
-func (n *Base) Has(want Capability) bool {
-	return n != nil && n.Meta.Has(want)
 }
 
 // Finalizer releases widget resources when the node is freed.
@@ -235,6 +231,21 @@ func (i *IconItems) ItemIconAt(index int) icons.Icon {
 	}
 
 	return i.ItemIcons[index]
+}
+
+// SetIcons copies icons in item order.
+func (v *IconItems) SetIcons(value []icons.Icon) {
+	n := v.owner
+	n.Stale()
+
+	v.ItemIcons = slices.Clone(value)
+
+	if c, ok := n.Widget.(IconObserver); ok {
+		c.IconsChanged()
+	}
+
+	Relayout(n)
+	Invalidate(n)
 }
 
 // ItemIconProvider supplies optional row icons.

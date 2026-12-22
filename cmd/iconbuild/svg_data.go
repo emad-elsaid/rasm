@@ -11,7 +11,7 @@ type svgIcon struct {
 }
 
 // shared: immutable source catalog for the generator
-var svgIcons = []svgIcon{
+var svgIcons = [...]svgIcon{
 	{
 		"NONE",
 		0,

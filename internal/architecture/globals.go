@@ -262,9 +262,11 @@ func allowedGlobal(file string, group *ast.GenDecl, v *ast.ValueSpec, i int) boo
 			return false
 		}
 
-		switch init.Type.(type) {
-		case *ast.ArrayType, *ast.MapType:
-			return true
+		switch typ := init.Type.(type) {
+		case *ast.ArrayType:
+			return typ.Len != nil || strings.HasSuffix(file, "_test.go")
+		case *ast.MapType:
+			return strings.HasSuffix(file, "_test.go")
 		}
 
 		switch types.ExprString(init.Type) {

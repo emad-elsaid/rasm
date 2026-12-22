@@ -248,20 +248,25 @@ type builtinOp struct {
 	fn    exprFunc
 }
 
-// shared: expressions start with the same predefined numeric constants.
-var builtinConsts = []struct {
-	name  string
-	value float64
-}{
-	{"pi", math.Pi},
-	{"e", math.E},
-	{"tau", 2 * math.Pi},
-	{"True", 1},
-	{"False", 0},
+func builtinConstant(name string) (float64, bool) {
+	switch name {
+	case "pi":
+		return math.Pi, true
+	case "e":
+		return math.E, true
+	case "tau":
+		return 2 * math.Pi, true
+	case "True":
+		return 1, true
+	case "False":
+		return 0, true
+	}
+
+	return 0, false
 }
 
 // shared: compiled expressions reuse built-in functions and their arities.
-var builtinOps = []builtinOp{
+var builtinOps = [...]builtinOp{
 	{name: "radians", arity: 1, fn: wrap1(opRadians)},
 	{name: "degrees", arity: 1, fn: wrap1(opDegrees)},
 	{name: "abs", arity: 1, fn: wrap1(func(_ *exprFE, a float64) float64 { return math.Abs(a) })},
@@ -634,16 +639,21 @@ const (
 	tokenCharacters   = "~`!@#$%^&*+-=/\\?:;<>(){}[]|.,\"'"
 )
 
-// shared: the lexer reserves the same words in every expression.
-var exprKeywords = []struct {
-	name  string
-	token exprToken
-}{
-	{"and", tokenAND},
-	{"or", tokenOR},
-	{"not", tokenNOT},
-	{"if", tokenIF},
-	{"else", tokenELSE},
+func identifierToken(name string) exprToken {
+	switch name {
+	case "and":
+		return tokenAND
+	case "or":
+		return tokenOR
+	case "not":
+		return tokenNOT
+	case "if":
+		return tokenIF
+	case "else":
+		return tokenELSE
+	}
+
+	return tokenID
 }
 
 type exprParseState struct {
@@ -908,15 +918,7 @@ func (s *exprParseState) scanIdentifier() bool {
 
 		s.tokenName = name
 
-		for _, kw := range exprKeywords {
-			if name == kw.name {
-				s.token = kw.token
-
-				return true
-			}
-		}
-
-		s.token = tokenID
+		s.token = identifierToken(name)
 
 		return true
 	}
@@ -991,13 +993,10 @@ func (s *exprParseState) identifier(name string) bool {
 		}
 	}
 
-	// builtin constants
-	for i := range builtinConsts {
-		if name == builtinConsts[i].name {
-			s.addOp(opConst, 1).dval = builtinConsts[i].value
+	if value, ok := builtinConstant(name); ok {
+		s.addOp(opConst, 1).dval = value
 
-			return s.nextToken()
-		}
+		return s.nextToken()
 	}
 
 	// builtin functions, other arities of the same name follow

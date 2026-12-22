@@ -818,6 +818,78 @@ func (w *Window) CancelTimer(id int) {
 	}
 }
 
+// Present uploads the full raster to new canvas image data and only damaged rectangles thereafter.
+func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) error {
+	if w.gpuBack != nil {
+		if w.contextLost() {
+			return w.fallbackSoftware(errors.New("webgl: context lost"))
+		}
+
+		return nil
+	}
+
+	if r == nil {
+		r = w.raster
+	}
+
+	if r == nil || w.isClosed() {
+		return nil
+	}
+
+	if !w.g2d.Truthy() {
+		return errors.New("wasm: canvas has no 2d context")
+	}
+
+	rw, rh := r.Width(), r.Height()
+	if rw < 1 || rh < 1 {
+		return nil
+	}
+
+	data, fresh := w.ensureImage(rw, rh)
+	rects := r.Damage()
+
+	if fresh {
+		rects = [][4]int{{0, 0, rw, rh}}
+	}
+
+	if len(rects) == 0 {
+		return nil
+	}
+
+	pix := r.Pixels()
+	alpha := r.Alpha()
+
+	for _, rc := range rects {
+		x0, y0 := max(0, rc[0]), max(0, rc[1])
+		x1, y1 := min(rw, rc[0]+rc[2]), min(rh, rc[1]+rc[3])
+
+		if x1 <= x0 || y1 <= y0 {
+			continue
+		}
+
+		w.upload(data, x0, y0, x1-x0, y1-y0, pix, rw, alpha)
+	}
+
+	return nil
+}
+
+// GPU reports whether a WebGL presenter is attached.
+func (w *Window) GPU() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return w.gpuBack != nil
+}
+
+// RendererName is the attached renderer, or software.
+func (w *Window) RendererName() string {
+	if w.GPU() {
+		return selection.WebGL
+	}
+
+	return selection.Software
+}
+
 func (w *Window) start(width, height int) {
 	w.measure(width, height)
 
@@ -1117,6 +1189,833 @@ func (w *Window) wakeLoop() {
 	case w.wake <- struct{}{}:
 	default:
 	}
+}
+
+// measure re-fits the canvas backing store to its CSS layout times the DPR.
+func (w *Window) measure(width, height int) {
+	if w.isClosed() {
+		return
+	}
+
+	canvas := w.canvas
+	cw, ch := w.layoutSize()
+
+	if cw < 1 || ch < 1 {
+		if width < 1 || height < 1 {
+			return // no layout yet: keep the size it had
+		}
+
+		cw, ch = float64(max(1, width)), float64(max(1, height))
+
+		if !w.injected { // the page owns an injected canvas's CSS size
+			style := canvas.Get("style")
+			style.Set("width", strconv.Itoa(int(cw))+"px")
+			style.Set("height", strconv.Itoa(int(ch))+"px")
+		}
+	}
+
+	scale := dpr()
+	bw := max(1, int(cw*float64(scale)+0.5))
+	bh := max(1, int(ch*float64(scale)+0.5))
+
+	w.mu.Lock()
+
+	changed := bw != w.w || bh != w.h || scale != w.scale
+
+	w.w, w.h = bw, bh
+	w.scale = scale
+
+	if changed {
+		w.renderPending, w.full = true, true
+	}
+
+	w.mu.Unlock()
+
+	if !changed && w.raster != nil {
+		return
+	}
+
+	w.ctx.SetScale(scale)
+	canvas.Set("width", bw)
+	canvas.Set("height", bh)
+	w.dropImage()
+
+	if w.raster != nil {
+		w.scheduleRender()
+	}
+}
+
+// layoutSize is the canvas's laid out CSS size; 0 when it has none.
+func (w *Window) layoutSize() (float64, float64) {
+	rect := w.canvas.Call("getBoundingClientRect")
+
+	return rect.Get("width").Float(), rect.Get("height").Float()
+}
+
+// point is a client event position in canvas device pixels.
+func (w *Window) point(e js.Value) (int, int) {
+	rect := w.canvas.Call("getBoundingClientRect")
+
+	return canvasXY(e.Get("clientX").Float(), e.Get("clientY").Float(),
+		rect.Get("left").Float(), rect.Get("top").Float(),
+		rect.Get("width").Float(), rect.Get("height").Float(),
+		w.canvas.Get("width").Int(), w.canvas.Get("height").Int())
+}
+
+// ensureImage keeps one canvas-sized ImageData; fresh means it was made now.
+func (w *Window) ensureImage(rw, rh int) (js.Value, bool) {
+	if w.imgW == rw && w.imgH == rh && w.img.Truthy() {
+		return w.img.Get("data"), false
+	}
+
+	w.img = w.g2d.Call("createImageData", rw, rh)
+	w.imgW, w.imgH = rw, rh
+
+	return w.img.Get("data"), true
+}
+
+// dropImage forgets the backing ImageData after the canvas lost its pixels.
+func (w *Window) dropImage() {
+	w.img = js.Value{}
+	w.imgW, w.imgH = 0, 0
+}
+
+// upload copies one rect into the ImageData and paints just that rect.
+func (w *Window) upload(data js.Value, x, y, rw, rh int, pix []uint32, stride int, alpha bool) {
+	n := rw * rh * 4
+	if cap(w.scratch) < n {
+		w.scratch = make([]byte, n)
+	}
+
+	buf := w.scratch[:n]
+	rgbaRect(pix, stride, x, y, rw, rh, buf, alpha)
+
+	view := w.scratchJS(n)
+	js.CopyBytesToJS(view, buf)
+
+	rowBytes := rw * 4
+	for row, off := range imageRowOffsets(x, y, rh, w.imgW) {
+		rowView := view.Call("subarray", row*rowBytes, (row+1)*rowBytes)
+		data.Call("set", rowView, off)
+	}
+
+	w.g2d.Call("putImageData", w.img, 0, 0, x, y, rw, rh)
+}
+
+// scratchJS is a Uint8Array view to copy a rect through (ImageData's own
+// array is clamped and syscall/js only copies into plain Uint8Array).
+func (w *Window) scratchJS(n int) js.Value {
+	if w.u8.IsUndefined() || w.u8.Length() < n {
+		w.u8 = js.Global().Get("Uint8Array").New(n)
+	}
+
+	return w.u8.Call("subarray", 0, n)
+}
+
+// applyCursor is the pointer shape, as the CSS cursor.
+func (w *Window) applyCursor(cursor int) {
+	cursor = rasm.ClampI(cursor, 0, rasm.CursorProgress)
+	w.canvas.Get("style").Set("cursor", canvasCursor(cursor))
+}
+
+// setClip caches the text and writes the browser clipboard.
+func (w *Window) setClip(text string) {
+	w.mu.Lock()
+
+	w.clipText, w.clipHave = text, true
+	w.mu.Unlock()
+
+	clip := js.Global().Get("navigator").Get("clipboard")
+	if clip.Truthy() && clip.Get("writeText").Truthy() {
+		p := clip.Call("writeText", text)
+		if p.Truthy() {
+			var settle js.Func
+
+			settle = js.FuncOf(func(_ js.Value, args []js.Value) any {
+				settle.Release()
+
+				if len(args) > 0 && args[0].Type() == js.TypeObject {
+					w.execCopy(text) // a refused write still leaves the text here
+				}
+
+				return nil
+			})
+			p.Call("then", settle, settle)
+		}
+
+		return
+	}
+
+	w.execCopy(text)
+}
+
+// execCopy is the fallback when navigator.clipboard is unavailable.
+func (w *Window) execCopy(text string) {
+	doc := w.doc
+	body := doc.Get("body")
+
+	if !body.Truthy() {
+		return
+	}
+
+	prev := doc.Get("activeElement")
+	ta := doc.Call("createElement", "textarea")
+	ta.Set("value", text)
+
+	style := ta.Get("style")
+	style.Set("position", "fixed")
+	style.Set("left", "-10000px")
+
+	body.Call("appendChild", ta)
+	ta.Call("select")
+	doc.Call("execCommand", "copy")
+	ta.Call("remove")
+
+	if prev.Truthy() && prev.Get("focus").Truthy() {
+		prev.Call("focus") // the copy must not move keyboard focus off the canvas
+	}
+}
+
+// attach installs the listeners and the frame callback.
+func (w *Window) attach() {
+	w.onFrameFn = js.FuncOf(func(js.Value, []js.Value) any {
+		w.onFrame()
+
+		return nil
+	})
+
+	w.bindCanvas()
+	w.listen(w.win, "mousemove", w.onMouseMove)
+	w.listen(w.win, "mouseup", w.onMouseUp)
+	w.listen(w.win, "blur", w.onBlur)
+	w.listen(w.win, "focus", w.onFocus)
+	w.listen(w.win, "resize", w.onResize)
+}
+
+// bindCanvas installs the listeners and resize observer owned by the current canvas.
+func (w *Window) bindCanvas() {
+	w.canvas.Set("__rasmBound", true)
+	w.listen(w.canvas, "mousedown", w.onMouseDown)
+	w.listen(w.canvas, "keydown", w.onKey)
+	w.listen(w.canvas, "keyup", w.onKey)
+	w.listen(w.canvas, "paste", w.onPaste)
+	w.listen(w.canvas, "blur", w.onCanvasBlur)
+	w.listen(w.canvas, "mouseleave", w.onMouseLeave)
+	w.listen(w.canvas, "wheel", w.onWheel, map[string]any{"passive": false})
+
+	w.listen(w.canvas, "contextmenu", w.onContextMenu)
+	w.listen(w.canvas, "touchstart", w.onTouch, map[string]any{"passive": false})
+	w.listen(w.canvas, "touchmove", w.onTouch, map[string]any{"passive": false})
+	w.listen(w.canvas, "touchend", w.onTouch)
+	w.listen(w.canvas, "touchcancel", w.onTouch)
+
+	if w.gpuBack != nil {
+		w.listen(w.canvas, "webglcontextlost", w.onContextLost)
+	}
+
+	w.observeResize()
+}
+
+// unbindCanvas removes what bindCanvas installed, leaving window listeners.
+func (w *Window) unbindCanvas() {
+	w.canvas.Delete("__rasmBound")
+
+	keep := w.listeners[:0]
+	for _, l := range w.listeners {
+		if !l.target.Equal(w.canvas) {
+			keep = append(keep, l)
+
+			continue
+		}
+
+		l.target.Call("removeEventListener", l.name, l.fn)
+		l.fn.Release()
+	}
+
+	w.listeners = keep
+	if w.resizeObs.Truthy() {
+		w.resizeObs.Call("disconnect")
+
+		w.resizeObs = js.Value{}
+	}
+}
+
+// onContextLost leaves the loop to swap in a software canvas; the handler returns first.
+func (w *Window) onContextLost(js.Value, []js.Value) any {
+	w.mu.Lock()
+
+	w.lost = true
+	w.mu.Unlock()
+	w.requestFull()
+
+	return nil
+}
+
+// listen adds one DOM listener and keeps it for detach.
+func (w *Window) listen(target js.Value, name string, handler func(js.Value, []js.Value) any, opts ...any) {
+	fn := js.FuncOf(handler)
+
+	w.listeners = append(w.listeners, listener{target: target, name: name, fn: fn})
+
+	if len(opts) > 0 {
+		target.Call("addEventListener", name, fn, opts[0])
+
+		return
+	}
+
+	target.Call("addEventListener", name, fn)
+}
+
+// detach removes every listener and observer; it is idempotent.
+func (w *Window) detach() {
+	for _, l := range w.listeners {
+		l.target.Call("removeEventListener", l.name, l.fn)
+		l.fn.Release()
+	}
+
+	w.listeners = nil
+	if w.resizeObs.Truthy() {
+		w.resizeObs.Call("disconnect")
+
+		w.resizeObs = js.Value{}
+	}
+}
+
+// observeResize follows the canvas's CSS box when the browser has an observer.
+func (w *Window) observeResize() {
+	ctor := js.Global().Get("ResizeObserver")
+	if !ctor.Truthy() {
+		return
+	}
+
+	fn := js.FuncOf(func(js.Value, []js.Value) any {
+		w.measure(0, 0)
+
+		return nil
+	})
+
+	w.funcs = append(w.funcs, fn)
+	w.resizeObs = ctor.New(fn)
+	w.resizeObs.Call("observe", w.canvas)
+}
+
+// onFrame is the rAF callback: signal the loop, or render when none runs.
+func (w *Window) onFrame() {
+	w.mu.Lock()
+
+	w.frameScheduled = false
+	w.rafID = js.Value{}
+
+	running := w.running
+	closed := w.closed
+
+	w.inFrame = !closed
+
+	w.mu.Unlock()
+
+	if closed {
+		return
+	}
+
+	defer func() {
+		w.mu.Lock()
+
+		w.inFrame = false
+
+		freed := w.freed
+		w.mu.Unlock()
+
+		if freed {
+			w.onFrameFn.Release() // Free ran inside the frame and left this Func to us
+		}
+	}()
+
+	if !running {
+		w.ctx.ReportRenderError(w.tick(true))
+
+		return
+	}
+
+	select {
+	case w.frame <- struct{}{}:
+	default:
+	}
+
+	w.wakeLoop()
+}
+
+func (w *Window) ownsInput() bool {
+	root := w.doc
+	if w.canvas.Truthy() && w.canvas.Get("getRootNode").Type() == js.TypeFunction {
+		root = w.canvas.Call("getRootNode")
+	}
+
+	return root.Truthy() && root.Get("activeElement").Equal(w.canvas)
+}
+
+// releaseInput drops state that belonged to the previous owner.
+func (w *Window) releaseInput() {
+	if w.ctx != nil {
+		w.ctx.KeyHeld = ""
+		w.ctx.CancelTouches()
+	}
+}
+
+func (w *Window) takeInput() {
+	if !w.ownsInput() {
+		w.canvas.Call("focus", map[string]any{"preventScroll": true})
+	}
+}
+
+// postEvent queues one input event in order and makes sure a loop or a
+// frame will drain it; without Run the next rAF tick does.
+func (w *Window) postEvent(ev inputEvent) {
+	w.mu.Lock()
+
+	var posted bool
+
+	w.queue, posted = w.queue.post(w.closed, ev)
+
+	running := w.running
+	w.mu.Unlock()
+
+	if !posted {
+		return
+	}
+
+	if running {
+		w.wakeLoop()
+
+		return
+	}
+
+	w.scheduleRender()
+}
+
+// dispatchEvents drains the queued input in arrival order.
+func (w *Window) dispatchEvents() {
+	for {
+		w.mu.Lock()
+
+		var ev inputEvent
+
+		ok := false
+
+		if w.queue != nil {
+			ev, ok = w.queue.Pop()
+		}
+
+		w.mu.Unlock()
+
+		if !ok {
+			return
+		}
+
+		w.dispatch(ev)
+	}
+}
+
+// dispatch delivers one event to the context.
+func (w *Window) dispatch(ev inputEvent) {
+	if w.ctx == nil || w.isClosed() {
+		return
+	}
+
+	switch ev.kind {
+	case evMotion:
+		w.ctx.Motion(ev.x, ev.y, ev.mods)
+	case evPress:
+		w.ctx.Press(ev.x, ev.y, ev.mods)
+	case evRelease:
+		w.ctx.Release(ev.x, ev.y, ev.mods)
+	case evButton:
+		w.ctx.Button(ev.x, ev.y, ev.button, ev.release, ev.mods)
+	case evContext:
+		w.ctx.ContextMenu(ev.x, ev.y, ev.mods)
+	case evWheel:
+		w.ctx.ScrollPx(ev.x, ev.y, ev.dx, ev.dy, ev.mods)
+	case evKey:
+		w.ctx.Key(ev.text, ev.keysym, ev.mods)
+	case evKeyUp:
+		w.ctx.KeyRelease(ev.keysym, ev.mods)
+	case evTouch:
+		w.ctx.Touch(ev.id, ev.phase, float32(ev.x), float32(ev.y), ev.timestamp, ev.mods)
+	case evLeave:
+		w.ctx.Motion(offscreen, offscreen, 0)
+	case evFocus:
+		w.focus(ev.active)
+	case evCanvasBlur:
+		w.releaseInput()
+	case evPaste:
+		w.mu.Lock()
+
+		w.clipText, w.clipHave = ev.text, true
+		w.mu.Unlock()
+		w.ctx.Key("", "v", rasm.Ctrl)
+	}
+}
+
+// Losing page focus clears held keys.
+func (w *Window) focus(active bool) {
+	if !active {
+		w.releaseInput()
+
+		if n := len(w.ctx.Popups); n > 0 && rasm.IsFullWindowPopup(w.ctx.Popups[n-1]) {
+			w.ctx.ClosePopups()
+		}
+	}
+
+	w.mu.Lock()
+
+	cb := w.cb
+	w.mu.Unlock()
+
+	if cb.OnFocus != nil {
+		cb.OnFocus(cb.Data, w, active)
+	}
+}
+
+// onCanvasBlur gives the keyboard back to the page.
+func (w *Window) onCanvasBlur(js.Value, []js.Value) any {
+	w.setDragging(false)
+	w.postEvent(inputEvent{kind: evCanvasBlur})
+
+	return nil
+}
+
+func (w *Window) dragging() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return w.drag
+}
+
+func (w *Window) setDragging(v bool) {
+	w.mu.Lock()
+
+	w.drag = v
+	w.mu.Unlock()
+}
+
+func (w *Window) inside(x, y int) bool {
+	return x >= 0 && y >= 0 && x < w.canvas.Get("width").Int() && y < w.canvas.Get("height").Int()
+}
+
+func (w *Window) onMouseDown(_ js.Value, args []js.Value) any {
+	if len(args) == 0 || w.isClosed() {
+		return nil
+	}
+
+	e := args[0]
+
+	w.takeInput()
+
+	x, y := w.point(e)
+
+	mods := mouseMods(e)
+	switch e.Get("button").Int() {
+	case 0:
+		e.Call("preventDefault") // no text selection drag
+		w.setDragging(true)
+		w.postEvent(inputEvent{kind: evPress, x: x, y: y, mods: mods | rasm.Button1})
+	case 1:
+		e.Call("preventDefault") // no autoscroll
+		w.setDragging(true)
+		w.postEvent(inputEvent{kind: evButton, x: x, y: y, mods: mods, button: 2})
+	}
+
+	return nil
+}
+
+func (w *Window) onMouseMove(_ js.Value, args []js.Value) any {
+	if len(args) == 0 || w.isClosed() {
+		return nil
+	}
+
+	e := args[0]
+	x, y := w.point(e)
+
+	if !w.dragging() && !w.inside(x, y) {
+		return nil // the pointer is outside this canvas
+	}
+
+	w.postEvent(inputEvent{kind: evMotion, x: x, y: y, mods: mouseMods(e)})
+
+	return nil
+}
+
+func (w *Window) onMouseUp(_ js.Value, args []js.Value) any {
+	if len(args) == 0 || w.isClosed() {
+		return nil
+	}
+
+	e := args[0]
+	x, y := w.point(e)
+
+	if !w.dragging() && (!w.ownsInput() || !w.inside(x, y)) {
+		return nil
+	}
+
+	w.setDragging(false)
+
+	mods := mouseMods(e)
+	switch e.Get("button").Int() {
+	case 0:
+		w.postEvent(inputEvent{kind: evRelease, x: x, y: y, mods: mods &^ rasm.Button1})
+	case 1:
+		w.postEvent(inputEvent{kind: evButton, x: x, y: y, mods: mods, button: 2, release: true})
+	case 2:
+		w.postEvent(inputEvent{kind: evButton, x: x, y: y, mods: mods, button: 3, release: true})
+	}
+
+	return nil
+}
+
+func (w *Window) onMouseLeave(_ js.Value, args []js.Value) any {
+	if len(args) == 0 || w.isClosed() {
+		return nil
+	}
+
+	if args[0].Get("buttons").Int() != 0 {
+		return nil // a drag keeps the pointer
+	}
+
+	w.postEvent(inputEvent{kind: evLeave})
+
+	return nil
+}
+
+// onWheel maps DOM deltas to Rasm pixels, positive right and up.
+func (w *Window) onWheel(_ js.Value, args []js.Value) any {
+	if len(args) == 0 || w.isClosed() {
+		return nil
+	}
+
+	e := args[0]
+
+	w.takeInput()
+	e.Call("preventDefault")
+
+	x, y := w.point(e)
+	page := w.canvas.Get("height").Int()
+	mode := e.Get("deltaMode").Int()
+	dx := wheelDevicePixels(e.Get("deltaX").Float(), mode, page, dpr())
+	dy := wheelDevicePixels(e.Get("deltaY").Float(), mode, page, dpr())
+
+	if dx == 0 && dy == 0 {
+		return nil
+	}
+
+	w.postEvent(inputEvent{kind: evWheel, x: x, y: y, dx: dx, dy: -dy, mods: keyMods(e)})
+
+	return nil
+}
+
+func (w *Window) onContextMenu(_ js.Value, args []js.Value) any {
+	if len(args) == 0 || w.isClosed() {
+		return nil
+	}
+
+	e := args[0]
+
+	w.takeInput()
+	e.Call("preventDefault")
+
+	x, y := w.point(e)
+	w.postEvent(inputEvent{kind: evContext, x: x, y: y, mods: keyMods(e)})
+
+	return nil
+}
+
+func (w *Window) onTouch(_ js.Value, args []js.Value) any {
+	if len(args) == 0 || w.isClosed() {
+		return nil
+	}
+
+	e := args[0]
+	e.Call("preventDefault")
+
+	phase := rasm.TouchMove
+
+	switch e.Get("type").String() {
+	case "touchstart":
+		w.takeInput()
+
+		phase = rasm.TouchDown
+	case "touchend":
+		phase = rasm.TouchUp
+	case "touchcancel":
+		phase = rasm.TouchCancel
+	}
+
+	mods := keyMods(e)
+	ts := time.Duration(e.Get("timeStamp").Float() * float64(time.Millisecond))
+
+	list := e.Get("changedTouches")
+	for i := range list.Length() {
+		t := list.Index(i)
+		x, y := w.point(t)
+		w.postEvent(inputEvent{
+			kind: evTouch, id: t.Get("identifier").Int(), phase: phase,
+			x: x, y: y, timestamp: ts, mods: mods,
+		})
+	}
+
+	return nil
+}
+
+func (w *Window) onKey(_ js.Value, args []js.Value) any {
+	if len(args) == 0 || w.isClosed() {
+		return nil
+	}
+
+	e := args[0]
+	if !w.acceptsKey(e) {
+		return nil // a page control or another canvas owns the keyboard
+	}
+
+	down := e.Get("type").String() == "keydown"
+	key := e.Get("key").String()
+	code := e.Get("code").String()
+	shift := e.Get("shiftKey").Truthy()
+	mods := keyMods(e)
+
+	if down && isPasteChord(key, mods, shift) {
+		return nil // the paste event is the only paste path
+	}
+
+	if down && mods&rasm.Ctrl != 0 {
+		switch key {
+		case "c", "C", "x", "X", "a", "A":
+			e.Call("preventDefault") // the toolkit copies; the page has no selection
+		}
+	}
+
+	ks := keysymName(code, key, shift)
+	if ks == "" {
+		return nil // a dead key or one the toolkit has no name for
+	}
+
+	if down && mods&rasm.Ctrl == 0 && mods&rasm.Alt == 0 {
+		e.Call("preventDefault") // scrolling and page find stay Rasm's
+	}
+
+	if down {
+		w.postEvent(inputEvent{kind: evKey, text: keyText(key, mods), keysym: ks, mods: mods})
+	} else {
+		w.postEvent(inputEvent{kind: evKeyUp, keysym: ks, mods: mods})
+	}
+
+	return nil
+}
+
+func (w *Window) onBlur(_ js.Value, _ []js.Value) any {
+	w.setDragging(false)
+	w.postEvent(inputEvent{kind: evFocus, active: false})
+
+	return nil
+}
+
+func (w *Window) onFocus(_ js.Value, _ []js.Value) any {
+	w.postEvent(inputEvent{kind: evFocus, active: true})
+
+	return nil
+}
+
+func (w *Window) onResize(_ js.Value, _ []js.Value) any {
+	w.measure(0, 0)
+
+	return nil
+}
+
+// onPaste caches the browser's text and lets the toolkit paste it.
+func (w *Window) onPaste(_ js.Value, args []js.Value) any {
+	if len(args) == 0 || w.isClosed() {
+		return nil
+	}
+
+	e := args[0]
+	if !w.acceptsKey(e) {
+		return nil // leave page controls, other targets and inactive canvases alone
+	}
+
+	e.Call("preventDefault")
+
+	text := ""
+	if cd := e.Get("clipboardData"); cd.Truthy() {
+		text = cd.Call("getData", "text/plain").String()
+	}
+
+	if text == "" {
+		return nil
+	}
+
+	w.postEvent(inputEvent{kind: evPaste, text: clipIn(text)})
+
+	return nil
+}
+
+func (w *Window) acceptsKey(e js.Value) bool {
+	return e.Get("target").Equal(w.canvas) && w.ownsInput() && !w.canvas.Get("isContentEditable").Truthy()
+}
+
+// dropGPU releases the WebGL backend and returns the raster to software.
+func (w *Window) dropGPU() {
+	back := w.gpuBack
+	if back == nil {
+		return
+	}
+
+	w.gpuBack = nil
+	if w.raster != nil {
+		w.raster.DetachSink()
+		w.raster.Invalidate()
+	}
+
+	back.Close()
+}
+
+// contextLost reports whether the attached WebGL context was evicted.
+func (w *Window) contextLost() bool {
+	back := w.gpuBack
+	if back == nil {
+		return false
+	}
+
+	lost := back.GL().Call("isContextLost")
+
+	return lost.Type() == js.TypeBoolean && lost.Bool()
+}
+
+// fallbackSoftware swaps a lost WebGL canvas for a fresh 2D one and redraws.
+func (w *Window) fallbackSoftware(cause error) error {
+	if w.isClosed() || w.gpuBack == nil {
+		return cause
+	}
+
+	w.dropGPU()
+
+	old := w.canvas
+	focused := w.ownsInput()
+	canvas, g2d := replaceCanvas(old)
+
+	if !g2d.Truthy() || canvas.Equal(old) {
+		return errors.Join(cause, errors.New("wasm: cannot replace WebGL canvas with a 2d canvas"))
+	}
+
+	w.unbindCanvas()
+
+	w.canvas, w.g2d = canvas, g2d
+	w.dropImage()
+	w.bindCanvas()
+
+	if focused {
+		w.takeInput()
+	}
+
+	w.requestFull()
+
+	return cause
 }
 
 // dpr returns the device pixel ratio clamped to at least one.

@@ -10,6 +10,7 @@ import (
 	"encoding/binary"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -728,4 +729,50 @@ func compareVK(t *testing.T, win *Window, back *vulkan.Backend, what string) {
 		what, fmean, fbad, ww*hh)
 	require.Less(t, fmean, 2.2, "%s: offscreen mean RGB difference", what)
 	require.Less(t, float64(fbad)/float64(ww*hh), 0.08, "%s: offscreen over-tolerance share", what)
+}
+
+func newCursorWindow(t *testing.T) *Window {
+	t.Helper()
+
+	if os.Getenv("DISPLAY") == "" || !Supported() {
+		t.Fatal("no X11 display")
+	}
+
+	win, err := NewWindow("cursor test", rasm.NewContext(column.New(column.Opt{})), 32, 32)
+	require.NoError(t, err)
+
+	return win
+}
+
+func TestWindow_SetCursor(t *testing.T) {
+	t.Run("SetCursorAfterFreeDoesNotPanic", func(t *testing.T) {
+		win := newCursorWindow(t)
+		win.Free()
+		require.NotPanics(t, func() {
+			win.mu.Lock()
+
+			win.xid = 1 // a SetCursor that passed the open check before Free ran
+			win.mu.Unlock()
+			win.applyCursor(rasm.CursorProgress)
+		})
+		require.Empty(t, win.cursors)
+		require.Zero(t, win.cursorFont)
+	})
+
+	t.Run("SetCursorConcurrentWithFree", func(t *testing.T) {
+		win := newCursorWindow(t)
+
+		var wg sync.WaitGroup
+
+		for range 4 {
+			wg.Go(func() {
+				for i := range 50 {
+					win.SetCursor(i % (rasm.CursorProgress + 1))
+				}
+			})
+		}
+
+		win.Free()
+		wg.Wait()
+	})
 }

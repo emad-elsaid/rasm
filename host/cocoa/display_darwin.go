@@ -51,69 +51,6 @@ func (v *coreVideo) close() {
 	*v = coreVideo{}
 }
 
-func (w *Window) pace(start time.Time) {
-	if !w.IsOpen() || !w.pending.Load() || !w.paced() {
-		w.stopDisplayLink()
-
-		return
-	}
-
-	if w.link.id == 0 && w.link.interval == 0 {
-		w.startDisplayLink()
-	}
-
-	if w.link.interval > 0 {
-		w.link.next = start.Add(w.link.interval)
-	}
-}
-
-func (w *Window) startDisplayLink() {
-	screen := send(w.id, "screen")
-	if screen == 0 {
-		screen = send(class("NSScreen"), "mainScreen")
-	}
-
-	number := send(send(screen, "deviceDescription"), "objectForKey:", str("NSScreenNumber"))
-
-	w.link = w.video.startLink(w.app, get[uint32](number, "unsignedIntValue"))
-
-	if w.link.id != 0 {
-		return
-	}
-
-	var hz int
-
-	if get[bool](screen, "respondsToSelector:", objc.RegisterName("maximumFramesPerSecond")) {
-		hz = get[int](screen, "maximumFramesPerSecond")
-	}
-
-	if hz <= 0 {
-		hz = 30
-	}
-
-	w.link.interval = time.Second / time.Duration(hz)
-}
-
-func (w *Window) frameReady(now time.Time) bool {
-	if w.link.id != 0 {
-		return w.link.pulse.Load() || !w.paced()
-	}
-
-	return !now.Before(w.link.next) || !w.paced()
-}
-
-func (w *Window) paced() bool {
-	if w.unpaced {
-		return false
-	}
-
-	if w.frame.Load() {
-		return w.vsync.Load()
-	}
-
-	return w.ctx.Animating()
-}
-
 func (v *coreVideo) startLink(app *Application, screen uint32) displayLink {
 	var id uintptr
 
@@ -139,13 +76,4 @@ func (v *coreVideo) startLink(app *Application, screen uint32) displayLink {
 	}
 
 	return displayLink{id: id, pulse: pulse}
-}
-
-func (w *Window) stopDisplayLink() {
-	if w.link.id != 0 {
-		w.video.stop(w.link.id)
-		w.video.release(w.link.id)
-	}
-
-	w.link = displayLink{}
 }

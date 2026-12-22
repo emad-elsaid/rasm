@@ -23,31 +23,6 @@ var svgTints = [9][4]float32{
 	{204 / 255.0, 48 / 255.0, 72 / 255.0, 1},      // fund
 }
 
-// Name returns the original Blender name, or an empty string for the zero value.
-func (icon Icon) Name() string {
-	if icon.IsZero() {
-		return ""
-	}
-
-	return icon.name
-}
-
-// IsSVG reports whether the icon has precompiled SVG artwork.
-func (icon Icon) IsSVG() bool {
-	return !icon.IsZero() && icon.width > 0
-}
-
-// Tint returns the theme color for an icon with a preset tint.
-func (icon Icon) Tint() *[4]float32 {
-	if icon.IsZero() || icon.kind <= 0 {
-		return nil
-	}
-
-	c := svgTints[icon.kind]
-
-	return &c
-}
-
 type cacheKey struct {
 	icon  Icon
 	size  int
@@ -86,11 +61,6 @@ func rasterizeSVG(icon Icon, size int) *image.RGBA {
 	icon.draw(dasher, target)
 
 	return img
-}
-
-// SVGBitmapWithBorder adds a one-pixel black outline behind tinted artwork.
-func (icon Icon) SVGBitmapWithBorder(size int, c [4]float32, border uint8) *gpu.Pixmap {
-	return (*Cache)(nil).Bitmap(icon, size, c, border)
 }
 
 // Bitmap rasterizes an icon at the requested size, tint and border opacity.

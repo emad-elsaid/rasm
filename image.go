@@ -52,40 +52,6 @@ func NewImageCache(codecs ...imbuf.Decoder) *ImageCache {
 	return &ImageCache{decoders: imbuf.NewDecoders(codecs...)}
 }
 
-// ImageCache returns the context's cache, or a temporary cache for a detached widget.
-func (ctx *Context) ImageCache() *ImageCache {
-	if ctx == nil {
-		return NewImageCache()
-	}
-
-	if ctx.images != nil {
-		return ctx.images
-	}
-
-	if ctx.privateImages == nil {
-		ctx.privateImages = NewImageCache()
-	}
-
-	return ctx.privateImages
-}
-
-// SetImageCache shares a caller-owned NewImageCache result or restores private caching for nil.
-func (ctx *Context) SetImageCache(cache *ImageCache) {
-	if ctx.images == cache || (cache != nil && ctx.privateImages == cache) {
-		return
-	}
-
-	ctx.releaseImages()
-
-	ctx.images = cache
-	ctx.LayoutDirty = true
-	ctx.FullDirty = true
-
-	if ctx.Host != nil {
-		ctx.Request()
-	}
-}
-
 // SetBudget sets the eviction threshold in bytes, treating negative values as zero.
 func (c *ImageCache) SetBudget(bytes int64) {
 	c.mu.Lock()
@@ -404,24 +370,6 @@ func animDelay(delay time.Duration) time.Duration {
 	}
 
 	return delay
-}
-
-func (ctx *Context) releaseImages() {
-	if ctx.privateImages != nil {
-		ctx.privateImages.Exit()
-
-		ctx.privateImages = nil
-
-		return
-	}
-
-	if c := ctx.images; c != nil {
-		c.mu.Lock()
-		c.dropViews(ctx, Rect{}, true)
-		c.mu.Unlock()
-
-		ctx.images = nil
-	}
 }
 
 // TimedImage shares a changing frame and its redraw subscriptions across widgets on one UI goroutine.
@@ -1053,15 +1001,6 @@ func (r *imageRef) drawFrame(
 	return ib, source, true
 }
 
-func (rd *Renderer) imageBounds(box [4]float32) Rect {
-	return Rect{
-		Xmin: max(rd.Clip[0], int(math.Floor(float64(box[0])))),
-		Ymin: max(rd.Clip[1], int(math.Floor(float64(box[1])))),
-		Xmax: min(rd.Clip[2], int(math.Ceil(float64(box[0]+box[2])))),
-		Ymax: min(rd.Clip[3], int(math.Ceil(float64(box[1]+box[3])))),
-	}
-}
-
 // zoomRaster bounds the whole vector raster, including content outside a cover crop.
 func (r *imageRef) zoomRaster(ctx *Context, target imbuf.ImageFit) imbuf.ImageFit {
 	const maxSide = 2048
@@ -1092,66 +1031,6 @@ func (r *imageRef) zoomRaster(ctx *Context, target imbuf.ImageFit) imbuf.ImageFi
 	return whole
 }
 
-func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box [4]float32, alpha float32) {
-	if r == nil || rd.R == nil || box[2] <= 0 || box[3] <= 0 {
-		return
-	}
-
-	target := imbuf.ImageFit{
-		Fit: fit, BoxW: max(1, int(box[2]+0.5)), BoxH: max(1, int(box[3]+0.5)),
-		PosX: 0.5, PosY: 0.5, Frame: max(0, frame),
-	}
-	bounds := rd.imageBounds(box)
-
-	if bounds.W() <= 0 || bounds.H() <= 0 {
-		return
-	}
-
-	request := target
-	if rd.ViewScale > 0 {
-		request = r.zoomRaster(ctx, target)
-	}
-
-	ib, imgSource, cropped := r.drawFrame(ctx, bounds, request, frame == 0)
-	if ib == nil {
-		return
-	}
-
-	w, h := ib.X, ib.Y
-	if cropped {
-		w, h = ib.SrcX, ib.SrcY
-		if w <= 0 || h <= 0 {
-			return
-		}
-	}
-
-	dst, src := imbuf.ImageFitApply(target, w, h)
-	if cropped {
-		src = cropImageSource(src, ib)
-	}
-
-	dst[0] += box[0]
-	dst[1] += box[1]
-
-	if dst[2] <= 0 || dst[3] <= 0 {
-		return
-	}
-
-	imageNoteWaiter(ctx, imgSource, rd.imageBounds(dst))
-
-	fi := 0
-	if ib.Frames > 1 && frame > 0 {
-		fi = min(frame-1, ib.Frames-1)
-	}
-
-	pm := ib.Pixmap(fi)
-	if pm == nil {
-		return
-	}
-
-	rd.R.DrawImage(dst[0], dst[1], dst[2], dst[3], pm, &src, alpha, 0)
-}
-
 func cropImageSource(src [4]float32, ib *imbuf.ImBuf) [4]float32 {
 	kx := ib.Crop[2] / float32(ib.SrcX)
 	ky := ib.Crop[3] / float32(ib.SrcY)
@@ -1163,29 +1042,4 @@ func cropImageSource(src [4]float32, ib *imbuf.ImBuf) [4]float32 {
 	src[3] *= ky
 
 	return src
-}
-
-// nodeImageDraw centers the image at its intrinsic size.
-func (rd *Renderer) nodeImageDraw(n *Base, r Rect, alpha float32) {
-	d := nodeImageData(n)
-	if d == nil {
-		return
-	}
-
-	w, h, ok := d.ImageSize()
-	if !ok {
-		return
-	}
-
-	box := [4]float32{
-		float32(r.Xmin + (r.W()-w)/2), float32(r.Ymin + (r.H()-h)/2),
-		float32(w), float32(h),
-	}
-	ctx := rd.Ctx
-
-	if ctx == nil {
-		ctx = n.Ctx()
-	}
-
-	rd.imageRefDraw(ctx, d.ref, FitFill, d.ImageFrame, box, alpha)
 }

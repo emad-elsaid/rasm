@@ -2,8 +2,6 @@
 
 package icons
 
-import "github.com/emad-elsaid/rasm/gpu"
-
 const (
 	line = iota
 	triangle
@@ -14,31 +12,6 @@ const (
 type op struct {
 	kind uint8
 	args [6]float32
-}
-
-// DrawVector draws primitive artwork in a square at (x, y) and ignores SVGs.
-func (icon Icon) DrawVector(r *gpu.Raster, x, y, size float32, c [4]float32) {
-	if icon.IsZero() {
-		return
-	}
-
-	lw := max(1, size*0.085)
-	px := func(v float32) float32 { return x + v*size }
-	py := func(v float32) float32 { return y + v*size }
-
-	for _, op := range icon.ops {
-		a := op.args
-		switch op.kind {
-		case line:
-			r.Line(px(a[0]), py(a[1]), px(a[2]), py(a[3]), lw*a[4], c)
-		case triangle:
-			r.Polygon([][2]float32{{px(a[0]), py(a[1])}, {px(a[2]), py(a[3])}, {px(a[4]), py(a[5])}}, c)
-		case ring:
-			r.Ellipse(px(a[0]), py(a[1]), a[2]*size, a[3]*size, lw*a[4], c)
-		case frame:
-			r.Widget(px(a[0]), py(a[1]), a[2]*size, a[3]*size, a[4]*size, gpu.CornerAll, nil, nil, &c, lw*a[5], nil)
-		}
-	}
 }
 
 func historyArrow(redo bool) []op {

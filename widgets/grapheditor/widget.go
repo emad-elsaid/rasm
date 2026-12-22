@@ -348,14 +348,6 @@ func snap(x, step float64) float64 {
 	return x
 }
 
-func (p Point) add(q Point) Point {
-	return Point{Time: p.Time + q.Time, Value: p.Value + q.Value}
-}
-
-func (p Point) sub(q Point) Point {
-	return Point{Time: p.Time - q.Time, Value: p.Value - q.Value}
-}
-
 func (w *GraphEditor) grid(rd *rasm.Renderer) {
 	u := rd.Unit()
 	x, y, width, height := w.plot()

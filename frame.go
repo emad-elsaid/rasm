@@ -18,25 +18,6 @@ const (
 	AnchorE = 8
 )
 
-// SetGeometry replaces frame layout settings, preserving any screen region on the child.
-func (n *Base) SetGeometry(g Geom) {
-	g.Rowspan = max(1, g.Rowspan)
-	g.Columnspan = max(1, g.Columnspan)
-
-	if n.Geom != nil {
-		if g.Region == nil {
-			g.Region = n.Geom.Region
-		}
-
-		if *n.Geom == g {
-			return
-		}
-	}
-
-	n.Geom = &g
-	n.Relayout()
-}
-
 // Image fit modes.
 const (
 	FitFill = iota

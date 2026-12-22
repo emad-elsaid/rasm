@@ -19,8 +19,9 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/swatch"
 )
 
-// shared: dropdown indices must match the interpolation mode names.
-var rampInterpolations = []string{"Linear", "Ease", "B-Spline", "Constant"}
+func interpolationNames() [4]string {
+	return [4]string{"Linear", "Ease", "B-Spline", "Constant"}
+}
 
 // ColorStop is one color ramp stop.
 type ColorStop struct {
@@ -54,13 +55,14 @@ func New(stops []ColorStop, o Opt) *ColorRamp {
 	band := ramp.New()
 	setRampStops(band, stops)
 
-	interp := max(0, slices.Index(rampInterpolations, o.Interpolation))
+	names := interpolationNames()
+	interp := max(0, slices.Index(names[:], o.Interpolation))
 
 	posField := number.New("Pos", 0, number.Opt{
 		Min: new(0.0), Max: new(1.0), Step: new(0.01),
 	})
 	swatch := swatch.New("", rasm.Color{0, 0, 0, 1}, swatch.Opt{})
-	interpNode := dropdown.New("", rampInterpolations, rampInterpolations[interp], dropdown.Opt{
+	interpNode := dropdown.New("", names[:], names[interp], dropdown.Opt{
 		Weight: 3,
 	})
 	add := button.New("", button.Opt{
@@ -199,11 +201,12 @@ func Interpolation(n *ColorRamp) string {
 	band := n.band
 	i := ramp.Interpolation(band)
 
-	if i < 0 || i >= len(rampInterpolations) {
+	names := interpolationNames()
+	if i < 0 || i >= len(names) {
 		return ""
 	}
 
-	return rampInterpolations[i]
+	return names[i]
 }
 
 // Evaluate samples the gradient at position t.
@@ -234,7 +237,8 @@ func SetColorRampInterpolation(n *ColorRamp, name string) {
 	}
 
 	band := n.band
-	i := slices.Index(rampInterpolations, name)
+	names := interpolationNames()
+	i := slices.Index(names[:], name)
 
 	if i < 0 {
 		return

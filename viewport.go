@@ -126,3 +126,33 @@ func (v *rootViewport) track(ctx *Context, w, h int) Rect {
 
 	return track
 }
+
+func (v *rootViewport) updateAlpha(ctx *Context, x, y int) bool {
+	w, h := ctx.WinW, ctx.WinH
+	if v.limit(h) == 0 {
+		return false
+	}
+
+	track, _ := v.scrollRects(ctx, w, h)
+	dx := 0
+
+	if x < track.Xmin {
+		dx = track.Xmin - x
+	} else if x > track.Xmax {
+		dx = x - track.Xmax
+	}
+
+	alpha := 1 - ClampF(float32(dx)/(26*ctx.Scale()), 0, 1)
+	if y < v.headerH {
+		alpha = 0
+	}
+
+	a := int(alpha * 255)
+	if a == v.alpha {
+		return false
+	}
+
+	v.alpha = a
+
+	return true
+}

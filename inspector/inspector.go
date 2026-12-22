@@ -5,20 +5,37 @@ package inspector
 
 import (
 	"fmt"
+	"runtime/metrics"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"weak"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/box"
+	"github.com/emad-elsaid/rasm/widgets/breadcrumb"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/logview"
+	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/scroll"
+	"github.com/emad-elsaid/rasm/widgets/table"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
+	"github.com/emad-elsaid/rasm/widgets/text"
+	tl "github.com/emad-elsaid/rasm/widgets/timeline"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
+	"github.com/emad-elsaid/rasm/widgets/tree"
 )
 
 const (
@@ -294,6 +311,1543 @@ func (i *Inspector) event(n *rasm.Base, e rasm.Event) {
 
 	i.events.records = appendBounded(i.events.records, entry, 500)
 	i.events.changed = true
+}
+
+func (i *Inspector) accessibilityPage() rasm.Widget {
+	a := &i.accessibility
+
+	a.summary = label.New("", label.Opt{Bold: true})
+	a.detail = label.New("Select a row to inspect its accessible state", label.Opt{})
+	a.rows = list.New(nil, -1, list.Opt{Rows: 5, Fill: true, OnChange: i.describeAccessible})
+	a.rows.NoRename = true
+	a.rows.NoUndo = true
+
+	filter := text.New(
+		"",
+		"",
+		text.Opt{Live: true, Placeholder: "Filter by role or accessible name", OnChange: func(s string) {
+			a.filter = strings.ToLower(s)
+
+			i.updateAccessibility()
+		}},
+	)
+
+	return column.New(column.Opt{Padding: 8, Spacing: new(8)},
+		row.New(
+			row.Opt{},
+			filter,
+			checkbox.New(
+				"Missing names",
+				false,
+				checkbox.Opt{Fixed: true, OnChange: func(on bool) {
+					a.issues = on
+
+					i.updateAccessibility()
+				}},
+			),
+			action("Copy tree", func() { i.copyText(strings.Join(a.rows.Items, "\n")) }),
+		),
+		a.summary, a.rows, a.detail)
+}
+
+func (i *Inspector) updateAccessibility() {
+	a := &i.accessibility
+	nodes, focus := a11y.Tree(i.ctx, "Application")
+	depth := make([]int, len(nodes))
+
+	var (
+		lines    []string
+		selected rasm.A11yID
+	)
+
+	if j := int(a.rows.Value); j >= 0 && j < len(a.entries) {
+		selected = a.entries[j].ID
+	}
+
+	index := -1
+
+	clear(a.entries)
+
+	a.entries = a.entries[:0]
+
+	missing := 0
+
+	for j, n := range nodes {
+		if n.Parent >= 0 && int(n.Parent) < j {
+			depth[j] = depth[n.Parent] + 1
+		}
+
+		desc := role(n.Role) + "    " + n.Name
+		if n.Name == "" && n.Flags&(rasm.A11yFocusable|rasm.A11yClickable|rasm.A11yEditable) != 0 {
+			missing++
+
+			desc += "    ⚠ Missing name"
+		} else if a.issues {
+			continue
+		}
+
+		if a.filter != "" && !strings.Contains(strings.ToLower(desc), a.filter) {
+			continue
+		}
+
+		if n.ID == focus {
+			desc += "    [focused]"
+		}
+
+		if n.Flags&rasm.A11yDisabled != 0 {
+			desc += "    [disabled]"
+		}
+
+		lines = append(lines, strings.Repeat("   ", min(depth[j], 32))+desc)
+
+		if n.ID == selected {
+			index = len(a.entries)
+		}
+
+		n.Widget = nil
+		a.entries = append(a.entries, n)
+	}
+
+	a.updateSummary(len(lines), len(nodes), missing)
+	setSelection(a.rows, lines, index)
+	i.describeAccessible(int(a.rows.Value))
+}
+
+func (i *Inspector) describeAccessible(index int) {
+	a := &i.accessibility
+	if index < 0 || index >= len(a.entries) {
+		setLabel(a.detail, "Select a row to inspect its accessible state")
+
+		return
+	}
+
+	n := a.entries[index]
+	setLabel(
+		a.detail,
+		fmt.Sprintf(
+			"%s    %.0f × %.0f    Focusable: %t    Editable: %t    Checked: %t    Selected: %t",
+			role(n.Role),
+			n.W,
+			n.H,
+			n.Flags&rasm.A11yFocusable != 0,
+			n.Flags&rasm.A11yEditable != 0,
+			n.Flags&rasm.A11yChecked != 0,
+			n.Flags&rasm.A11ySelected != 0,
+		),
+	)
+}
+
+func (i *Inspector) consolePage() rasm.Widget {
+	i.log = logview.New(logview.Opt{Rows: 5, Fill: true, Limit: 1000})
+	i.prompt = text.New("›", "", text.Opt{Placeholder: "Enter a command and press Return", Live: true, Events: true})
+	rasm.On(i.prompt, rasm.Handlers{Submit: func(rasm.Widget, float64, float64) {
+		if edit := i.prompt.Edit; edit != nil {
+			line := edit.Text
+
+			edit.Text = ""
+
+			i.command(line)
+		}
+	}})
+
+	filter := text.New("", "", text.Opt{Placeholder: "Filter output", Live: true, OnChange: i.log.SetFilter})
+	i.command("help")
+
+	return column.New(column.Opt{Padding: 8, Spacing: new(8)},
+		row.New(row.Opt{}, filter, action("Clear", i.log.Clear), action("Copy", i.copyLog)),
+		i.log, row.New(row.Opt{}, i.prompt, action("Run", func() {
+			i.command(i.prompt.Text)
+			i.prompt.SetTextValue("")
+		}), action("Help", func() { i.command("help") })))
+}
+
+func (i *Inspector) write(s string) {
+	i.log.Append(s)
+}
+
+func (i *Inspector) copyLog() {
+	lines := make([]string, 0, i.log.Len())
+
+	for j := range i.log.Len() {
+		line, _ := i.log.Line(j)
+
+		lines = append(lines, line)
+	}
+
+	i.copyText(strings.Join(lines, "\n"))
+}
+
+func (i *Inspector) command(line string) {
+	line = strings.TrimSpace(line)
+	if line == "" {
+		return
+	}
+
+	i.write("› " + line)
+
+	cmd, arg, _ := strings.Cut(line, " ")
+	switch cmd {
+	case "help":
+		i.write(
+			"inspect  ·  parent  ·  children  ·  find <text>  ·  focus  ·  pick  ·  frame  ·  repaint  ·  undo  ·  clear",
+		)
+	case "clear":
+		i.log.Clear()
+	case "pick":
+		i.pick(true)
+	case "find":
+		i.tabs.Select(elementsTab)
+		i.search.SetTextValue(arg)
+		i.filter(arg)
+	case "frame":
+		i.write(i.status.Text)
+	case "repaint":
+		i.repaint()
+	case "focus":
+		i.write(name(i.ctx.Focus))
+		i.reveal(i.ctx.Focus)
+	case "undo":
+		i.undoEdit()
+	case "inspect", "parent", "children":
+		i.querySelection(cmd)
+	default:
+		i.write("Unknown command: " + cmd + "   ·   Type help to list commands")
+	}
+}
+
+func (i *Inspector) querySelection(cmd string) {
+	n := i.current()
+	if n == nil {
+		i.write("No widget selected")
+
+		return
+	}
+
+	switch cmd {
+	case "parent":
+		i.parentNode()
+		i.write(i.pathText())
+	case "inspect":
+		i.updateProperties()
+		i.write(i.details())
+	case "children":
+		i.write(fmt.Sprintf("%d children", len(n.Kids)))
+
+		for j, k := range n.Kids {
+			i.write(fmt.Sprintf("[%d]  %s", j, caption(k)))
+		}
+	}
+}
+
+func (i *Inspector) elementsPage() rasm.Widget {
+	i.tree = tree.New(nil, tree.Opt{Rows: 5, Fill: true, OnChange: func(item *tree.Node) {
+		if item != nil {
+			n, _ := item.Data.(*rasm.Base)
+			i.selectNode(n)
+		}
+	}})
+	i.tree.NoRename = true
+	i.search = text.New(
+		"",
+		"",
+		text.Opt{Live: true, Placeholder: "Find by type, label or description    Ctrl+F", OnChange: i.filter},
+	)
+	i.count = label.New("", label.Opt{Muted: true, Align: rasm.AlignRight})
+
+	left := column.New(
+		column.Opt{Padding: 6, Spacing: new(7)},
+		row.New(row.Opt{}, label.New("Widget tree", label.Opt{Bold: true, Icon: icons.Outliner()}), i.count),
+		row.New(row.Opt{}, i.search, toolButton(icons.X(), "Clear search", func() {
+			i.search.SetTextValue("")
+			i.filter("")
+		}), toolButton(icons.Add(), "Expand all", func() { i.expand(true) }), toolButton(icons.Remove(), "Collapse all", func() { i.expand(false) })),
+		i.tree,
+	)
+
+	return panes(left, i.properties())
+}
+
+func (i *Inspector) properties() rasm.Widget {
+	i.trail = breadcrumb.New(nil, breadcrumb.Opt{OnNavigate: i.navigate})
+	i.info = label.New("", label.Opt{Bold: true})
+	i.geometry = label.New("", label.Opt{})
+	i.natural = label.New("", label.Opt{})
+	i.state = label.New("", label.Opt{})
+	i.clip = label.New("", label.Opt{})
+	i.value = label.New("", label.Opt{})
+	i.description = label.New("", label.Opt{Muted: true})
+
+	i.enabled = checkbox.New("Enabled", false, checkbox.Opt{OnChange: func(on bool) {
+		if n := i.current(); n != nil {
+			change(i, n, &i.enabled.Base, n.Enabled(), on, n.SetEnabled)
+		}
+	}})
+	i.fill = checkbox.New("Fill height", false, checkbox.Opt{OnChange: func(on bool) {
+		if n := i.current(); n != nil {
+			change(i, n, &i.fill.Base, n.Fill != 0, on, n.SetFill)
+		}
+	}})
+	i.weight = i.field(
+		"Weight",
+		false,
+		func(n *rasm.Base, v float64) { change(i, n, &i.weight.Base, n.Weight, float32(v), n.SetWeight) },
+	)
+	i.height = i.field(
+		"Height (units)",
+		false,
+		func(n *rasm.Base, v float64) { change(i, n, &i.height.Base, n.HeightUnits, float32(v), n.SetHeight) },
+	)
+	i.padding = i.field("Padding (px)", true, func(n *rasm.Base, v float64) {
+		if s := stackOf(n); s != nil {
+			change(i, n, &i.padding.Base, s.Padding, int(v), s.SetPadding)
+		}
+	})
+	i.spacing = i.field("Gap (px)", true, func(n *rasm.Base, v float64) {
+		if s := stackOf(n); s != nil {
+			change(i, n, &i.spacing.Base, s.Spacing, int(v), s.SetSpacing)
+		}
+	})
+
+	for _, s := range []*rasm.Scalar{&i.enabled.Scalar, &i.fill.Scalar, &i.weight.Scalar, &i.height.Scalar, &i.padding.Scalar, &i.spacing.Scalar} {
+		s.NoUndo = true
+	}
+
+	return i.propertyPane()
+}
+
+func (i *Inspector) propertyPane() rasm.Widget {
+	i.empty = column.New(
+		column.Opt{Padding: 8, Spacing: new(10)},
+		label.New("No widget selected", label.Opt{Bold: true}),
+		label.New("Select a tree row or pick a widget in the app.", label.Opt{Muted: true}),
+		button.New(
+			"Pick widget    Ctrl+Shift+C",
+			button.Opt{Icon: icons.Eyedropper(), OnClick: func() { i.pick(true) }},
+		),
+		panel.New("Shortcuts", panel.Opt{},
+			shortcut("Find widgets", "Ctrl+F"), shortcut("Cancel picker", "Esc"),
+			shortcut("Reset panes", "Double-click divider")),
+	)
+	i.stackFields = row.New(row.Opt{}, i.padding, i.spacing)
+	i.undoButton = button.New("Undo edit", button.Opt{Icon: icons.LoopBack(), Fixed: true, OnClick: i.undoEdit})
+	i.detailsPane = column.New(column.Opt{Spacing: new(8)},
+		box.New(box.Opt{Padding: 8, Spacing: new(5)},
+			row.New(row.Opt{}, i.info, toolButton(icons.TriaUp(), "Select parent", i.parentNode),
+				toolButton(icons.Copydown(), "Copy widget path", func() { i.copyText(i.pathText()) }),
+				toolButton(icons.X(), "Deselect", func() { i.selectNode(nil) })),
+			i.trail, i.description),
+		panel.New("Layout", panel.Opt{}, i.geometry, i.natural, i.clip),
+		panel.New("State", panel.Opt{}, i.value, i.state),
+		panel.New("Live properties", panel.Opt{Icon: icons.Preferences()},
+			row.New(row.Opt{}, i.enabled, i.fill), row.New(row.Opt{}, i.weight, i.height), i.stackFields),
+		row.New(row.Opt{}, i.undoButton, action("Copy details", func() { i.copyText(i.details()) })))
+
+	content := column.New(column.Opt{Spacing: new(0)}, i.empty, i.detailsPane)
+
+	return column.New(column.Opt{Padding: 6, Spacing: new(7)},
+		row.New(
+			row.Opt{},
+			label.New("Properties", label.Opt{Bold: true, Icon: icons.Properties()}),
+			button.New(
+				"Inspect focus",
+				button.Opt{Fixed: true, Flat: true, OnClick: func() { i.reveal(i.ctx.Focus) }},
+			),
+		),
+		scroll.New(content, scroll.Opt{Fill: true, Rows: new(5.0)}))
+}
+
+func (i *Inspector) field(title string, integer bool, apply func(*rasm.Base, float64)) *number.Number {
+	var units map[string]float64
+
+	if integer {
+		units = map[string]float64{"px": 1}
+	}
+
+	return number.New(
+		title,
+		0,
+		number.Opt{Integer: integer, Units: units, Min: new(0.0), Max: new(4096.0), OnChange: func(v float64) {
+			if n := i.current(); n != nil {
+				apply(n, v)
+			}
+		}},
+	)
+}
+
+func (i *Inspector) commitEdit() {
+	if len(i.pending.changes) > 0 {
+		i.undo = appendBounded(i.undo, i.pending, 50)
+		i.redo = nil
+	}
+
+	i.pending = propertyEdit{}
+}
+
+func (i *Inspector) undoEdit() {
+	i.replay(false)
+}
+
+func (i *Inspector) replay(redo bool) {
+	i.commitEdit()
+
+	from, to := &i.undo, &i.redo
+	if redo {
+		from, to = to, from
+	}
+
+	for len(*from) > 0 {
+		j := len(*from) - 1
+		edit := (*from)[j]
+
+		*from = slices.Delete(*from, j, j+1)
+
+		if edit.target.Ctx() != i.ctx {
+			continue
+		}
+
+		for _, change := range edit.changes {
+			if redo {
+				change.redo()
+			} else {
+				change.undo()
+			}
+		}
+
+		*to = append(*to, edit)
+
+		i.updateProperties()
+
+		i.dirty = true
+		i.repaint()
+
+		break
+	}
+}
+
+func (i *Inspector) panelKey(_ rasm.Widget, _ string, key string, mods int) {
+	c := i.Panel.Ctx()
+	if rasm.ComboMatches("ctrl+shift+c", mods, key) && c.Focus == nil {
+		c.KeyTaken()
+		i.pick(i.trace.Pick == nil)
+
+		return
+	}
+
+	if c.Focus != nil || i.tabs.Current != elementsTab || c.Grab != nil {
+		return
+	}
+
+	redo := rasm.ComboMatches("ctrl+y", mods, key) || rasm.ComboMatches("ctrl+shift+z", mods, key)
+	if redo || rasm.ComboMatches("ctrl+z", mods, key) {
+		c.KeyTaken()
+		i.replay(redo)
+	}
+}
+
+func (i *Inspector) current() *rasm.Base {
+	if i.Selected != nil && i.Selected.Ctx() == i.ctx {
+		return i.Selected
+	}
+
+	return nil
+}
+
+func (i *Inspector) parentNode() {
+	if n := i.current(); n != nil && n.Parent != nil {
+		i.reveal(n.Parent)
+	}
+}
+
+func (i *Inspector) filter(s string) {
+	i.query = strings.ToLower(strings.TrimSpace(s))
+	i.rebuild = true
+	i.syncTree()
+}
+
+func (i *Inspector) expand(open bool) {
+	for _, item := range i.items {
+		item.SetExpanded(open)
+	}
+
+	i.tree.Invalidate()
+}
+
+func (i *Inspector) syncTree() {
+	roots := make([]*rasm.Base, 2, 2+len(i.ctx.Popups))
+
+	roots[0], roots[1] = i.ctx.Header(), i.ctx.Root
+
+	roots = append(roots, i.ctx.Popups...)
+
+	count := 0
+
+	var scan func(*rasm.Base)
+
+	scan = func(n *rasm.Base) {
+		if n == nil {
+			return
+		}
+
+		if count >= len(i.nodes) || i.nodes[count] != n {
+			i.rebuild = true
+		}
+
+		count++
+
+		if !i.rebuild {
+			i.syncItem(n)
+		}
+
+		for _, child := range n.Kids {
+			scan(child)
+		}
+	}
+	for _, n := range roots {
+		scan(n)
+	}
+
+	if i.items == nil || count != len(i.nodes) || i.rebuild {
+		i.buildTree(roots)
+	}
+}
+
+func (i *Inspector) syncItem(n *rasm.Base) {
+	item := i.items[n]
+	prev := i.snapshots[n]
+	label := nodeLabel(n)
+	filterChanged := i.query != "" && (prev.desc != n.Desc || prev.label != label)
+
+	if item == nil || prev.parent != n.Parent || filterChanged {
+		i.rebuild = true
+
+		return
+	}
+
+	if icon := nodeIcon(n); item.Icon != icon {
+		item.Icon = icon
+
+		i.tree.Invalidate()
+	}
+
+	if prev.label == label && prev.name == name(n) {
+		return
+	}
+
+	prev.label, prev.name = label, name(n)
+	i.snapshots[n] = prev
+
+	if title := caption(n); title != item.Label() {
+		item.SetLabel(title)
+		i.tree.Invalidate()
+
+		i.rebuild = i.query != ""
+	}
+}
+
+func (i *Inspector) buildTree(roots []*rasm.Base) {
+	old, prev := i.items, i.snapshots
+
+	i.items = make(map[*rasm.Base]*tree.Node, len(i.nodes))
+	i.snapshots = make(map[*rasm.Base]treeSnapshot, len(i.nodes))
+	clear(i.nodes)
+
+	i.nodes = i.nodes[:0]
+
+	rows, matches := i.buildTreeRows(roots, old, prev)
+	tree.SetTreeViewRoots(i.tree, rows)
+	setLabel(i.count, fmt.Sprintf("%d of %d widgets", matches, len(i.nodes)))
+	i.reconcileSelection()
+
+	i.rebuild = false
+	i.filtered = i.query != ""
+}
+
+func (i *Inspector) buildTreeRows(
+	roots []*rasm.Base, old map[*rasm.Base]*tree.Node, prev map[*rasm.Base]treeSnapshot,
+) (rows []*tree.Node, matches int) {
+	var build func(*rasm.Base) *tree.Node
+
+	build = func(n *rasm.Base) *tree.Node {
+		if n == nil {
+			return nil
+		}
+
+		i.nodes = append(i.nodes, n)
+
+		collapsed := prev[n].collapsed
+
+		if old[n] != nil && !i.filtered {
+			collapsed = !old[n].Expanded
+		}
+
+		open := i.query != "" || !collapsed
+		item := tree.Item(caption(n), tree.NodeOpts{Expanded: &open, Data: n, Icon: nodeIcon(n)})
+
+		i.items[n] = item
+
+		snapshot := treeSnapshot{
+			parent:    n.Parent,
+			desc:      n.Desc,
+			collapsed: collapsed,
+			label:     nodeLabel(n),
+			name:      name(n),
+		}
+
+		for _, child := range n.Kids {
+			if k := build(child); k != nil {
+				item.Add(k)
+			}
+		}
+
+		if i.query == "" || strings.Contains(strings.ToLower(name(n)+" "+snapshot.label+" "+n.Desc), i.query) {
+			matches++
+		} else if item.ChildCount() == 0 {
+			snapshot.hidden = true
+			i.snapshots[n] = snapshot
+
+			return nil
+		}
+
+		i.snapshots[n] = snapshot
+
+		return item
+	}
+
+	for _, n := range roots {
+		if item := build(n); item != nil {
+			rows = append(rows, item)
+		}
+	}
+
+	return rows, matches
+}
+
+func (i *Inspector) reconcileSelection() {
+	detached := func(e propertyEdit) bool { return i.items[e.target] == nil }
+	if detached(i.pending) {
+		i.pending = propertyEdit{}
+	}
+
+	i.undo = slices.DeleteFunc(i.undo, detached)
+	i.redo = slices.DeleteFunc(i.redo, detached)
+
+	if i.items[i.Selected] == nil || i.snapshots[i.Selected].hidden {
+		i.Selected = nil
+	}
+
+	tree.Select(i.tree, i.items[i.Selected])
+}
+
+func (i *Inspector) selectNode(n *rasm.Base) {
+	if n != nil && n.Ctx() != i.ctx {
+		n = nil
+	}
+
+	if n != nil && i.items[n] == nil {
+		i.syncTree()
+	}
+
+	i.Selected = n
+
+	item := i.items[n]
+
+	if item != nil {
+		for a := item.Parent(); a != nil; a = a.Parent() {
+			a.SetExpanded(true)
+		}
+	}
+
+	tree.Select(i.tree, item)
+	i.tree.ScrollIntoView()
+	i.updateProperties()
+	i.syncHighlight()
+
+	i.dirty = true
+}
+
+func (i *Inspector) reveal(n *rasm.Base) {
+	if n == nil || n.Ctx() != i.ctx {
+		return
+	}
+
+	i.search.SetTextValue("")
+	i.filter("")
+	i.tabs.Select(elementsTab)
+	i.selectNode(n)
+}
+
+func (i *Inspector) selectionText() string {
+	if i.trace.Pick != nil {
+		return "Click in the app to select   ·   Esc cancels"
+	}
+
+	if n := i.current(); n != nil {
+		return fmt.Sprintf("%s    %d × %d", caption(n), n.W, n.H)
+	}
+
+	return "No selection"
+}
+
+func (i *Inspector) updateProperties() {
+	n := i.current()
+	i.empty.SetVisible(n == nil)
+	i.detailsPane.SetVisible(n != nil)
+	i.undoButton.SetEnabled(len(i.undo) > 0 || len(i.pending.changes) > 0)
+	i.description.SetVisible(n != nil && n.Desc != "")
+
+	for _, b := range []*rasm.Base{&i.enabled.Base, &i.fill.Base, &i.weight.Base, &i.height.Base} {
+		b.SetEnabled(n != nil)
+	}
+
+	s := stackOf(n)
+	i.stackFields.SetVisible(s != nil)
+	i.padding.SetEnabled(s != nil)
+	i.spacing.SetEnabled(s != nil)
+
+	if n == nil {
+		i.setPath(nil)
+
+		for _, l := range []*label.Label{i.info, i.geometry, i.natural, i.state, i.value, i.clip, i.description} {
+			setLabel(l, "")
+		}
+
+		setLabel(i.info, "Select a widget to inspect its properties")
+		i.updateFields(&rasm.Base{}, nil)
+
+		return
+	}
+
+	i.setPath(n)
+	setLabel(i.info, fmt.Sprintf("%T", n.Widget))
+	setLabel(i.description, n.Desc)
+	setLabel(i.geometry, fmt.Sprintf("Position    %d, %d px     Size    %d × %d px", n.X, n.Y, n.W, n.H))
+	setLabel(i.natural, fmt.Sprintf("Natural    %d × %d px     Children    %d", n.NatW, n.NatH, len(n.Kids)))
+	setLabel(i.state, i.widgetState(n))
+
+	value := caption(n)
+	if v, ok := n.Widget.(interface{ ScalarValue() float64 }); ok {
+		value = fmt.Sprintf("Value    %g", v.ScalarValue())
+	}
+
+	setLabel(i.value, value)
+
+	if clip, ok := i.clips[n]; ok {
+		setLabel(i.clip, fmt.Sprintf("Draw clip    %v", clip))
+	} else {
+		setLabel(i.clip, "Not drawn in the last frame")
+	}
+
+	i.updateFields(n, s)
+}
+
+func (i *Inspector) widgetState(n *rasm.Base) string {
+	states := []string{"Visible"}
+	if i.visibleBounds(n).IsEmpty() {
+		states[0] = "Hidden or clipped"
+	}
+
+	if !n.Enabled() {
+		states = append(states, "Disabled")
+	}
+
+	if n == i.ctx.Focus {
+		states = append(states, "Focused")
+	}
+
+	if n == i.ctx.Hover {
+		states = append(states, "Hovered")
+	}
+
+	if n == i.ctx.Grab {
+		states = append(states, "Grabbed")
+	}
+
+	return strings.Join(states, "    ·    ")
+}
+
+func (i *Inspector) updateFields(n *rasm.Base, s *rasm.StackLayout) {
+	i.enabled.SetValueSilent(rasm.OnOff(n.Enabled()))
+	i.fill.SetValueSilent(float64(n.Fill))
+	i.weight.SetValueSilent(float64(n.Weight))
+	i.height.SetValueSilent(float64(n.HeightUnits))
+
+	if s == nil {
+		s = &rasm.StackLayout{}
+	}
+
+	i.padding.SetValueSilent(float64(s.Padding))
+	i.spacing.SetValueSilent(float64(s.Spacing))
+}
+
+func (i *Inspector) details() string {
+	return strings.Join(
+		[]string{
+			i.pathText(),
+			i.info.Text,
+			i.description.Text,
+			i.geometry.Text,
+			i.natural.Text,
+			i.state.Text,
+			i.value.Text,
+			i.clip.Text,
+		},
+		"\n",
+	)
+}
+
+func (i *Inspector) pathText() string {
+	return strings.Join(i.path, " › ")
+}
+
+func (i *Inspector) navigate(index int) {
+	n := i.current()
+	for depth := len(i.path) - 1; depth > index && n != nil; depth-- {
+		n = n.Parent
+	}
+
+	i.reveal(n)
+}
+
+func (i *Inspector) setPath(n *rasm.Base) {
+	var parts []string
+
+	for a := range n.Lineage() {
+		part := name(a)
+		if c := a.Ctx(); c != nil && c.PopupIndex(a) >= 0 {
+			parts = append(parts, fmt.Sprintf("Popup[%d] %s", c.PopupIndex(a), part))
+
+			break
+		}
+
+		if a.Parent != nil {
+			part += fmt.Sprintf("[%d]", slices.Index(a.Parent.Kids, a))
+		}
+
+		parts = append(parts, part)
+	}
+
+	slices.Reverse(parts)
+
+	if !slices.Equal(parts, i.path) {
+		i.path = parts
+		i.trail.SetPath(parts)
+	}
+}
+
+func (i *Inspector) copyText(s string) {
+	if c := i.Panel.Ctx(); c != nil {
+		c.Host.ClipSet(s)
+	}
+}
+
+func (i *Inspector) eventsPage() rasm.Widget {
+	e := &i.events
+
+	e.changed = true
+	e.rows = list.New(nil, 0, list.Opt{Rows: 5, Fill: true, Events: true, OnChange: func(index int) {
+		if c := i.Panel.Ctx(); c != nil && c.Grab == nil && index >= 0 && index < len(e.shown) {
+			i.reveal(e.shown[index].node.Value())
+		}
+	}})
+	e.rows.NoUndo = true
+	e.rows.NoRename = true
+	rasm.On(e.rows, rasm.Handlers{Release: func(_ rasm.Widget, _, button, x, y int) {
+		index := e.rows.RowAt(e.rows.Y + y)
+		if button != 1 || !e.rows.Contains(e.rows.X+x, e.rows.Y+y) {
+			return
+		}
+
+		if index >= 0 && index < len(e.shown) && index == int(e.rows.Value) &&
+			index == e.rows.RowAt(e.rows.Ctx().PressY) {
+			i.reveal(e.shown[index].node.Value())
+		}
+	}})
+
+	e.info = label.New("", label.Opt{Muted: true})
+
+	filter := text.New("", "", text.Opt{Placeholder: "Filter events or targets", Live: true, OnChange: func(s string) {
+		e.filter = strings.ToLower(s)
+
+		i.updateEvents()
+	}})
+
+	return column.New(column.Opt{Padding: 8, Spacing: new(8)},
+		row.New(
+			row.Opt{},
+			toggle.New("Pause", false, toggle.Opt{Fixed: true, OnChange: func(on bool) { e.paused = on }}),
+			action("Clear", func() {
+				e.records = nil
+
+				i.updateEvents()
+			}),
+			filter,
+			checkbox.New(
+				"Selection only",
+				false,
+				checkbox.Opt{Fixed: true, OnChange: func(on bool) {
+					e.selectedOnly = on
+
+					i.updateEvents()
+				}},
+			),
+			action("Copy log", func() { i.copyText(strings.Join(e.rows.Items, "\n")) }),
+		),
+		e.info, e.rows)
+}
+
+func (i *Inspector) updateEvents() {
+	e := &i.events
+	if c := e.rows.Ctx(); c != nil && c.Grab == &e.rows.Base {
+		i.dirty = true
+
+		return
+	}
+
+	e.changed = false
+	clear(e.shown)
+
+	e.shown = e.shown[:0]
+
+	var lines []string
+
+	for _, r := range slices.Backward(e.records) {
+		if e.selectedOnly && (i.Selected == nil || r.node.Value() != i.Selected) {
+			continue
+		}
+
+		if e.filter != "" && !strings.Contains(strings.ToLower(r.kind+" "+r.target), e.filter) {
+			continue
+		}
+
+		lines = append(lines, fmt.Sprintf("+%8.3f s       %s      →      %s", r.at.Seconds(), r.kind, r.target))
+		e.shown = append(e.shown, r)
+	}
+
+	setSelection(e.rows, lines, -1)
+	setLabel(
+		e.info,
+		fmt.Sprintf(
+			"%d of %d events    ·    Newest first    ·    Select an event to inspect its target",
+			len(lines),
+			len(e.records),
+		),
+	)
+}
+
+func (i *Inspector) memoryPage() rasm.Widget {
+	m := &i.memory
+
+	m.heap = label.New("", label.Opt{})
+	m.cache = label.New("", label.Opt{})
+	m.decode = label.New("", label.Opt{})
+	m.census = list.New(nil, -1, list.Opt{Rows: 5, Fill: true})
+	m.census.NoRename = true
+
+	return column.New(
+		column.Opt{Padding: 10, Spacing: new(9)},
+		box.New(
+			box.Opt{Padding: 8},
+			label.New("Go process    ·    sampled once per second", label.Opt{Bold: true, Icon: icons.Time()}),
+			m.heap,
+		),
+		box.New(
+			box.Opt{Padding: 8},
+			label.New("Image cache", label.Opt{Bold: true, Icon: icons.ImageData()}),
+			m.cache,
+			m.decode,
+		),
+		row.New(row.Opt{}, label.New("Widget counts by type", label.Opt{Bold: true}),
+			action("Set baseline", func() {
+				m.baseline = i.counts()
+				i.sampleMemory()
+			}),
+			action("Reset", func() {
+				m.baseline = nil
+
+				i.sampleMemory()
+			}),
+			action("Copy counts", func() { i.copyText(strings.Join(m.census.Items, "\n")) })),
+		m.census,
+	)
+}
+
+func (i *Inspector) memoryDue() bool {
+	return i.tabs.Current == memoryTab && time.Now().After(i.next)
+}
+
+func (i *Inspector) updateMemory() {
+	if i.memoryDue() {
+		i.sampleMemory()
+	}
+}
+
+func (i *Inspector) counts() map[string]int {
+	counts := map[string]int{}
+	for _, n := range i.nodes {
+		counts[name(n)]++
+	}
+
+	return counts
+}
+
+func (i *Inspector) sampleMemory() {
+	m := &i.memory
+
+	m.next = time.Now().Add(time.Second)
+
+	s := []metrics.Sample{
+		{Name: "/memory/classes/heap/objects:bytes"},
+		{Name: "/gc/heap/objects:objects"},
+		{Name: "/gc/cycles/total:gc-cycles"},
+		{Name: "/sched/goroutines:goroutines"},
+	}
+	metrics.Read(s)
+
+	const mb = 1024 * 1024
+
+	setLabel(m.heap, fmt.Sprintf("Heap %.2f MiB     %d objects     %d collections     %d goroutines",
+		float64(s[0].Value.Uint64())/mb, s[1].Value.Uint64(), s[2].Value.Uint64(), s[3].Value.Uint64()))
+
+	c := i.ctx.ImageCache().Stats()
+	setLabel(m.cache, fmt.Sprintf("%.2f MiB used     %.2f MiB budget     %d entries     %d pending",
+		float64(c.Bytes)/mb, float64(c.Budget)/mb, c.Entries, c.Pending))
+	setLabel(m.decode, fmt.Sprintf("Decoded %d in %s     Failed %d     Cancelled %d     Evicted %d",
+		c.Decoded, c.DecodeTime.Round(time.Millisecond), c.Failed, c.Cancelled, c.Evicted))
+
+	counts := i.counts()
+	for key := range m.baseline {
+		counts[key] += 0
+	}
+
+	lines := make([]string, 0, len(counts))
+
+	for k, v := range counts {
+		line := fmt.Sprintf("%s      %d", k, v)
+		if m.baseline != nil {
+			line += fmt.Sprintf("      (%+d)", v-m.baseline[k])
+		}
+
+		lines = append(lines, line)
+	}
+
+	slices.Sort(lines)
+	setRows(m.census, lines)
+}
+
+func (i *Inspector) networkPage() rasm.Widget {
+	n := &i.network
+
+	n.changed = true
+	n.inbox = &inbox{pending: make(chan request, 256)}
+	n.info = label.New("", label.Opt{Muted: true})
+	n.detail = label.New("", label.Opt{})
+	n.rows = list.New(nil, -1, list.Opt{Rows: 5, Fill: true, OnChange: i.requestDetail})
+	n.rows.NoRename = true
+	n.rows.NoUndo = true
+	n.chart = tl.New(tl.Opt{
+		Rows:    5,
+		OnRange: n.summary,
+		Format: func(seconds float64) string {
+			return time.Duration(seconds * float64(time.Second)).Round(time.Microsecond).String()
+		},
+		OnSelect: func(index int) {
+			n.rows.SetValue(float64(index))
+			n.rows.ScrollIntoView()
+		},
+	})
+
+	filter := text.New(
+		"",
+		"",
+		text.Opt{Live: true, Placeholder: "Filter URL, method or status", OnChange: func(s string) {
+			n.filter = strings.ToLower(s)
+
+			i.updateNetwork()
+		}},
+	)
+	failures := checkbox.New("Errors only", false, checkbox.Opt{Fixed: true, OnChange: func(on bool) {
+		n.errorsOnly = on
+
+		i.updateNetwork()
+	}})
+	clearLog := action("Clear", func() {
+		for range len(n.inbox.pending) {
+			<-n.inbox.pending
+		}
+
+		n.records = nil
+		n.inbox.dropped.Store(0)
+		i.updateNetwork()
+	})
+
+	return column.New(
+		column.Opt{Padding: 8, Spacing: new(8)},
+		row.New(
+			row.Opt{},
+			filter,
+			failures,
+			clearLog,
+			action("Copy log", func() { i.copyText(strings.Join(n.rows.Items, "\n")) }),
+		),
+		n.info,
+		n.chart,
+		n.rows,
+		n.detail,
+	)
+}
+
+func (i *Inspector) drainRequests() {
+	n := &i.network
+	for range len(n.inbox.pending) {
+		q := <-n.inbox.pending
+		n.sequence++
+
+		q.id = n.sequence
+		n.records = appendBounded(n.records, q, 500)
+		n.changed = true
+
+		if i.tabs.Current == networkTab {
+			i.dirty = true
+		}
+	}
+}
+
+func (i *Inspector) updateNetwork() {
+	n := &i.network
+
+	n.changed = false
+
+	var selected uint64
+
+	if j := int(n.rows.Value); j >= 0 && j < len(n.shown) {
+		selected = n.shown[j].id
+	}
+
+	clear(n.shown)
+
+	n.shown = n.shown[:0]
+
+	var lines []string
+
+	for _, r := range slices.Backward(n.records) {
+		if n.errorsOnly && r.status > 0 && r.status < 400 {
+			continue
+		}
+
+		status := strconv.Itoa(r.status)
+		if r.status == 0 {
+			status = "Failed"
+		}
+
+		line := fmt.Sprintf("%s     %s     %s     %s", status, r.method, r.elapsed.Round(time.Microsecond), r.url)
+		if n.filter != "" && !strings.Contains(strings.ToLower(line), n.filter) {
+			continue
+		}
+
+		n.shown = append(n.shown, r)
+		lines = append(lines, line)
+	}
+
+	index := slices.IndexFunc(n.shown, func(q request) bool { return q.id == selected })
+	setSelection(n.rows, lines, index)
+	n.updateChart()
+	n.summary(n.chart.Range())
+	i.requestDetail(int(n.rows.Value))
+}
+
+func (i *Inspector) requestDetail(index int) {
+	n := &i.network
+	n.chart.Select(index)
+
+	if index < 0 || index >= len(n.shown) {
+		setLabel(n.detail, "Connect a Go HTTP client with client.Transport = tools.Transport(client.Transport)")
+
+		if len(n.records) > 0 {
+			setLabel(n.detail, "Select a request to inspect its details")
+		}
+
+		return
+	}
+
+	r := n.shown[index]
+	size := "unknown length"
+
+	if r.size >= 0 {
+		size = fmt.Sprintf("%d bytes", r.size)
+	}
+
+	setLabel(n.detail, fmt.Sprintf("%s    %s    %s    %s", r.protocol, r.mime, size, r.url))
+}
+
+func (i *Inspector) pick(on bool) {
+	i.trace.Pick = nil
+	if on {
+		i.tabs.Select(elementsTab)
+
+		i.trace.Pick = func(n *rasm.Base) {
+			i.picked = n
+			i.trace.Pick = nil
+			i.dirty = true
+		}
+	}
+
+	i.dirty = true
+	i.syncHighlight()
+}
+
+func (i *Inspector) syncHighlight() {
+	n := i.Selected
+	if i.hideSelection {
+		n = nil
+	}
+
+	if i.trace.Pick != nil {
+		n = i.ctx.InspectAt(i.ctx.PointerX, i.ctx.PointerY)
+	} else if i.tabs.Current == elementsTab && i.tree.Hovered() {
+		if item := tree.RowAt(i.tree, i.tree.Hot); item != nil {
+			n, _ = item.Data.(*rasm.Base)
+		}
+	}
+
+	i.picker.SetValueSilent(rasm.OnOff(i.trace.Pick != nil))
+
+	box := i.visibleBounds(n)
+	if n != i.highlight || box != i.lastBox {
+		i.highlight, i.lastBox = n, box
+		i.repaint()
+	}
+}
+
+func (i *Inspector) repaint() {
+	i.ctx.FullDirty = true
+	i.ctx.Request()
+}
+
+func (i *Inspector) clearFlashes(now time.Time) {
+	if i.flashUntil.IsZero() || now.Before(i.flashUntil) {
+		return
+	}
+
+	i.flashUntil = time.Time{}
+	i.clearing = true
+	i.repaint()
+}
+
+func (i *Inspector) visibleBounds(n *rasm.Base) rasm.Rect {
+	if n == nil || !n.AnimationVisible() || n.Ctx() != i.ctx {
+		return rasm.Rect{}
+	}
+
+	b := rasm.R(0, 0, i.ctx.WinW, i.ctx.WinH)
+	for a := range n.Lineage() {
+		b, _ = b.Isect(rasm.NodeRect(a))
+		if g := a.Geom; g != nil && g.HasClip {
+			c := g.Clip
+
+			b, _ = b.Isect(rasm.R(c[0], c[1], c[2], c[3]))
+		}
+
+		if a == i.ctx.Root {
+			b.Ymin = max(b.Ymin, i.ctx.HeaderHeight())
+		}
+
+		if i.ctx.PopupIndex(a) >= 0 {
+			break
+		}
+	}
+
+	return b
+}
+
+func (i *Inspector) drawOverlay(rd *rasm.Renderer) {
+	if i.outlines {
+		for _, n := range i.nodes {
+			if b := i.visibleBounds(n); !b.IsEmpty() && rd.ClipVisible(b) {
+				frame(rd, b, 1, [4]float32{0.78, 0.48, 1, 0.85})
+			}
+		}
+	}
+
+	if i.damage && !i.clearing && len(i.Last.Regions) > 0 {
+		if i.flashUntil.IsZero() {
+			i.flashUntil = time.Now().Add(250 * time.Millisecond)
+		}
+
+		frame(rd, i.Last.Regions[len(i.Last.Regions)-1], 2, [4]float32{0.1, 1, 0.4, 1})
+	}
+
+	n := i.highlight
+	b := i.visibleBounds(n)
+
+	if b.IsEmpty() {
+		return
+	}
+
+	tint(rd, b, [4]float32{0.15, 0.55, 1, 0.32})
+
+	if s := stackOf(n); s != nil && s.Padding > 0 {
+		content := rasm.R(n.X+s.Padding, n.Y+s.Padding, n.W-2*s.Padding, n.H-2*s.Padding)
+		inside, _ := content.Isect(b)
+
+		if !inside.IsEmpty() {
+			frame(rd, inside, 2, [4]float32{0.42, 1, 0.53, 1})
+		}
+	}
+
+	frame(rd, b, 2, [4]float32{0.18, 0.7, 1, 1})
+	i.drawTag(rd, n, b)
+}
+
+func (i *Inspector) drawTag(rd *rasm.Renderer, n *rasm.Base, b rasm.Rect) {
+	s := fmt.Sprintf("%s   %d × %d", name(n), n.W, n.H)
+	h := rd.Unit() + 6
+	w := int(rd.TextWidth(s, true)) + 20
+	x := max(0, min(b.Xmin, i.ctx.WinW-w))
+	y := b.Ymin - h - 3
+
+	if y < 0 {
+		y = max(0, min(b.Ymax+3, i.ctx.WinH-h))
+	}
+
+	tag := rasm.R(x, y, w, h)
+	tint(rd, tag, [4]float32{0.06, 0.1, 0.16, 0.98})
+	rd.TextIn(tag, s, [4]uint8{228, 243, 255, 255}, rasm.AlignCenter, true)
+}
+
+func (i *Inspector) renderingPage() rasm.Widget {
+	i.paintInfo = label.New("", label.Opt{Bold: true})
+	i.regions = list.New(nil, -1, list.Opt{Rows: 5, Fill: true})
+	i.regions.NoRename = true
+
+	return column.New(
+		column.Opt{Padding: 10, Spacing: new(10)},
+		label.New("Application overlays", label.Opt{Bold: true}),
+		row.New(
+			row.Opt{},
+			checkbox.New(
+				"Highlight selection",
+				true,
+				checkbox.Opt{OnChange: func(on bool) {
+					i.hideSelection = !on
+					i.syncHighlight()
+				}},
+			),
+			checkbox.New(
+				"Widget boundaries",
+				false,
+				checkbox.Opt{OnChange: func(on bool) {
+					i.outlines = on
+					i.repaint()
+				}},
+			),
+			checkbox.New(
+				"Flash paint borders",
+				false,
+				checkbox.Opt{OnChange: func(on bool) {
+					i.damage = on
+					i.flashUntil = time.Time{}
+					i.repaint()
+				}},
+			),
+			action("Repaint window", i.repaint),
+		),
+		label.New(
+			"Blue: selected bounds     Green inset: content inside padding     Purple: widget edges",
+			label.Opt{Muted: true},
+		),
+		i.paintInfo,
+		i.regions,
+	)
+}
+
+func (i *Inspector) updateRendering() {
+	setLabel(i.paintInfo, fmt.Sprintf("Last frame    %d regions    %d pixels    %d layout passes    %d draws",
+		len(i.Last.Regions), i.Last.Pixels, i.Last.Layouts, i.Last.Draws))
+
+	rows := make([]string, 0, len(i.Last.Regions))
+
+	for j, r := range i.Last.Regions {
+		rows = append(
+			rows,
+			fmt.Sprintf(
+				"#%d      x %d    y %d       %d × %d       %d px",
+				j+1,
+				r.Xmin,
+				r.Ymin,
+				r.W(),
+				r.H(),
+				r.W()*r.H(),
+			),
+		)
+	}
+
+	setRows(i.regions, rows)
+}
+
+func (i *Inspector) performancePage() rasm.Widget {
+	p := &i.performance
+
+	p.changed = true
+	p.chart = &timeline{p: p}
+	rasm.InitBase(p.chart)
+
+	p.chart.Meta.Name = "frame timeline"
+	p.chart.Meta.Flags = rasm.ClsInteractive
+	p.chart.Meta.Cursor = rasm.CursorHand
+	p.chart.SetDescription("Click a bar to locate its frame in the table")
+
+	p.summary = label.New("", label.Opt{Bold: true})
+	p.rows = table.New(frameColumns(), nil, table.Opt{Rows: 4, Fill: true, OnChange: func(index int) {
+		p.selected = p.samples[index]
+		p.chart.Invalidate()
+	}})
+	p.rows.SortBy(0, true)
+	p.rows.SetFilter(func(s *frameSample) bool { return s.visible })
+
+	return column.New(
+		column.Opt{Padding: 8, Spacing: new(8)},
+		row.New(row.Opt{},
+			toggle.New("Pause recording", false, toggle.Opt{Fixed: true, OnChange: func(on bool) { p.paused = on }}),
+			action("Clear", func() {
+				p.recording = nil
+
+				i.updatePerformance()
+			}),
+			action("Copy CSV", i.copyFrames), p.summary),
+		p.chart,
+		row.New(row.Opt{Spacing: new(10)},
+			legend("Layout", rasm.Color{0.3, 0.7, 1, 1}), legend("Paint", rasm.Color{0.67, 0.45, 1, 1}),
+			legend("Submit", rasm.Color{1, 0.66, 0.25, 1}), legend("Other", rasm.Color{0.58, 0.65, 0.7, 1}),
+			label.New("60 Hz budget  ·  16.67 ms", label.Opt{Muted: true, Align: rasm.AlignRight})),
+		i.frameFilters(),
+		p.rows,
+	)
+}
+
+func (i *Inspector) frameFilters() rasm.Widget {
+	p := &i.performance
+	metrics := p.rows.Headers[1:]
+
+	p.metric = dropdown.New("Filter", metrics, metrics[0], dropdown.Opt{
+		OnChange: func(string) { i.updatePerformance() },
+	})
+	p.minimum = number.New(
+		"Minimum",
+		0,
+		number.Opt{Min: new(0.0), Precision: new(3), OnChange: func(float64) { i.updatePerformance() }},
+	)
+
+	slow := checkbox.New("Over budget only", false, checkbox.Opt{Fixed: true, OnChange: func(on bool) {
+		p.slowOnly = on
+
+		i.updatePerformance()
+	}})
+
+	return row.New(row.Opt{}, p.metric, p.minimum, slow, action("Reset filters", func() {
+		p.metric.SetValueSilent(0)
+		p.minimum.SetValueSilent(0)
+		slow.SetValueSilent(0)
+
+		p.slowOnly = false
+
+		i.updatePerformance()
+	}))
+}
+
+func (i *Inspector) recordFrame() {
+	i.changed = true
+
+	s := i.Last
+
+	s.Regions = nil
+	i.sequence++
+
+	i.recording = appendBounded(i.recording, &frameSample{Stats: s, id: i.sequence}, 180)
+}
+
+func (i *Inspector) updatePerformance() {
+	p := &i.performance
+
+	p.changed = false
+	clear(p.samples)
+
+	p.samples = append(p.samples[:0], p.recording...)
+	p.chart.Invalidate()
+
+	col := int(p.metric.Value) + 1
+	minimum := p.minimum.Value
+
+	if col <= 4 {
+		minimum *= float64(time.Millisecond)
+	}
+
+	var (
+		total, peak time.Duration
+		slow        int
+	)
+
+	for _, s := range p.samples {
+		total += s.Elapsed
+
+		peak = max(peak, s.Elapsed)
+
+		if s.Elapsed > time.Second/60 {
+			slow++
+		}
+
+		s.visible = (!p.slowOnly || s.Elapsed > time.Second/60) && float64(s.values()[col]) >= minimum
+	}
+
+	p.rows.SetData(p.samples)
+
+	if p.selected != nil {
+		p.rows.Select(slices.Index(p.samples, p.selected))
+
+		if p.rows.Selected() < 0 {
+			p.selected = nil
+		}
+	}
+
+	avg := total / time.Duration(max(1, len(p.samples)))
+	setLabel(p.summary, fmt.Sprintf("%d/%d shown    All frames: avg %s    max %s    %d over budget",
+		p.rows.Len(), len(p.samples), avg.Round(time.Microsecond), peak.Round(time.Microsecond), slow))
+}
+
+func (i *Inspector) copyFrames() {
+	var csv strings.Builder
+
+	csv.WriteString("frame,elapsed_ns,layout_ns,paint_ns,submit_ns,layouts,draws,pixels\n")
+
+	for j := range i.performance.rows.Len() {
+		s := i.performance.rows.Row(j)
+		fmt.Fprintf(
+			&csv,
+			"%d,%d,%d,%d,%d,%d,%d,%d\n",
+			s.id,
+			s.Elapsed,
+			s.Layout,
+			s.Paint,
+			s.Submit,
+			s.Layouts,
+			s.Draws,
+			s.Pixels,
+		)
+	}
+
+	i.copyText(csv.String())
+}
+
+func (view *Inspector) newPanelContext() *rasm.Context {
+	panel := rasm.NewContext(view.Panel)
+	menu.Bind(panel)
+	panel.Bind("ctrl+shift+c", func() { view.pick(view.trace.Pick == nil) })
+	panel.Bind("escape", func() { view.pick(false) })
+	panel.Bind("ctrl+f", func() {
+		view.tabs.Select(elementsTab)
+		view.search.Activate()
+	})
+
+	return panel
 }
 
 func appendBounded[T any](items []T, item T, limit int) []T {

@@ -1037,6 +1037,221 @@ func (r *Raster) Sphere(cx, cy, radius float32, light [3]float32, rgba [4]float3
 	r.drawDisc(disc{cx: cx, cy: cy, radius: radius, light: light, rgba: rgba, sphere: true})
 }
 
+// DrawImage composites a filtered source rectangle in image pixels (nil for all) with alpha, copying aligned 1:1 samples exactly.
+func (r *Raster) DrawImage(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int) {
+	if r.sink != nil {
+		r.streamImage(x, y, w, h, img, src, alpha, flags)
+
+		return
+	}
+
+	r.imageKeep(x, y, w, h, img, src, alpha, flags, r.alpha != 0)
+}
+
+// Mesh draws n/3 triangles: vertex vtx[idx[i]] translated by (ox, oy),
+// colored col * texel(u, v) and blended source-over with straight alpha.
+// Pixels whose centers fall inside a triangle are drawn (top-left rule,
+// 1/256 px vertex precision, like D3D); anti-aliasing comes from the mesh
+// itself. Clip (x0, y0, x1, y1 in vertex space, also translated) narrows
+// the raster's clip to whole pixels like a scissor rectangle.
+func (r *Raster) Mesh(vtx []MeshVertex, idx []uint16, tex *Texture, flags int, clip *[4]float32, ox, oy float32) {
+	if r.sink != nil {
+		r.streamMesh(vtx, idx, tex, flags, clip, ox, oy)
+
+		return
+	}
+
+	meshIndexed(r, vtx, idx, tex, flags, clip, ox, oy)
+}
+
+// Mesh32 is Mesh with uint32 indices.
+func (r *Raster) Mesh32(vtx []MeshVertex, idx []uint32, tex *Texture, flags int, clip *[4]float32, ox, oy float32) {
+	if r.sink != nil {
+		r.streamMesh32(vtx, idx, tex, flags, clip, ox, oy)
+
+		return
+	}
+
+	meshIndexed(r, vtx, idx, tex, flags, clip, ox, oy)
+}
+
+// AttachSink directs drawing to s and releases the previous software frame for a non-nil sink.
+func (r *Raster) AttachSink(s Sink) {
+	if s != nil {
+		r.cpu = nil
+		r.disc = nil
+		r.scaled = nil
+		r.stream = &sinkState{}
+	} else if r.sink != nil {
+		r.stream = nil
+		r.Invalidate()
+	}
+
+	r.sink = s
+	if s != nil {
+		if state, ok := s.(textResourceSink); ok {
+			state.SetTextResources(r.TextResources())
+		}
+
+		if state, ok := s.(alphaSink); ok {
+			state.SetAlpha(r.alpha != 0)
+		}
+
+		s.Font(r.fontFamily, r.textFlags(r.fontFlags))
+	}
+}
+
+// DetachSink stops forwarding drawing commands.
+func (r *Raster) DetachSink() {
+	r.AttachSink(nil)
+}
+
+// SinkAttached reports whether a drawing sink is active.
+func (r *Raster) SinkAttached() bool {
+	return r.sink != nil
+}
+
+// Device returns the attached native device, or nil for software and recording sinks.
+func (r *Raster) Device() Device {
+	if r != nil {
+		if s := sinkFunc(r.sink); s != nil {
+			return s.Device
+		}
+	}
+
+	return nil
+}
+
+// DrawTarget composites the entire target with the current clip and the specified opacity.
+func (r *Raster) DrawTarget(x, y, w, h float32, t Target, alpha float32) error {
+	if r.Device() == nil {
+		return ErrNoDevice
+	}
+
+	if w <= 0 || h <= 0 || !(alpha > 0) {
+		return nil
+	}
+
+	if _, _, _, _, ok := r.clipBox(x, y, x+w, y+h); !ok || !r.emitClip() {
+		return nil
+	}
+
+	s := sinkFunc(r.sink)
+	if s == nil || s.DrawTargetFunc == nil {
+		return ErrNoDevice
+	}
+
+	return s.DrawTargetFunc([4]float32{x, y, w, h}, t, min(alpha, 1))
+}
+
+// TextResources returns the raster's fonts and caches, private by default.
+func (r *Raster) TextResources() *TextResources {
+	if r.text == nil {
+		r.text = NewTextResources()
+	}
+
+	return r.text
+}
+
+// SetTextResources binds fonts to this raster and its sink; nil selects a new private owner.
+func (r *Raster) SetTextResources(text *TextResources) {
+	r.text = text
+	if s, ok := r.sink.(textResourceSink); ok {
+		s.SetTextResources(r.TextResources())
+	}
+}
+
+// SetFont selects the CSS family list and style flags used by DrawText.
+func (r *Raster) SetFont(family string, flags int) {
+	r.fontFamily = family
+	r.fontFlags = flags
+
+	if r.sink != nil {
+		r.sink.Font(family, r.textFlags(flags))
+	}
+}
+
+// DrawText draws a string at baseline position (x, y).
+func (r *Raster) DrawText(x, y float32, text string, size float32, rgba [4]float32) bool {
+	if text == "" {
+		return true
+	}
+
+	if r.sink != nil {
+		r.streamText(x, y, text, size, rgba)
+
+		return true
+	}
+
+	flags := r.textFlags(r.fontFlags)
+
+	fonts := r.TextResources()
+	if fonts.fontGet(r.fontFamily, flags, size) == nil {
+		return false
+	}
+
+	run, _ := fonts.PrepareText(r.fontFamily, flags, size, text)
+	if run != nil {
+		r.DrawTextRun(x, y, run, rgba)
+	}
+
+	return true
+}
+
+// DrawTextRun draws a prepared run at (x, y) using the run's font registry.
+func (r *Raster) DrawTextRun(x, y float32, run *TextRun, rgba [4]float32) {
+	if run == nil || run.font == nil {
+		return
+	}
+
+	f := run.font
+	flags := r.textFlags(f.flags)
+
+	if r.sink != nil {
+		if s, ok := r.sink.(textResourceSink); ok && f.owner != r.text {
+			s.SetTextResources(f.owner)
+			defer s.SetTextResources(r.TextResources())
+		}
+
+		if f.family != r.fontFamily || flags != r.textFlags(r.fontFlags) {
+			r.sink.Font(f.family, flags)
+			defer r.sink.Font(r.fontFamily, r.textFlags(r.fontFlags))
+		}
+
+		r.streamText(x, y, run.text, float32(f.px), rgba)
+
+		return
+	}
+
+	if flags != f.flags {
+		run, _ = f.owner.PrepareText(f.family, flags, float32(f.px), run.text)
+	}
+
+	r.drawTextRunKeep(x, y, run, rgba, r.alpha != 0)
+}
+
+// MeasureText uses the attached backend's metrics when it provides them.
+func (r *Raster) MeasureText(family string, flags int, size float32, text string) (float32, bool) {
+	if measure := r.MeasureTextFunc(); measure != nil {
+		return measure(family, flags, size, text)
+	}
+
+	return r.TextResources().MeasureText(family, flags, size, text)
+}
+
+// MeasureTextFunc returns the backend metric callback, if one is attached.
+func (r *Raster) MeasureTextFunc() func(string, int, float32, string) (float32, bool) {
+	if r == nil || r.sink == nil {
+		return nil
+	}
+
+	if s := sinkFunc(r.sink); s != nil && s.MeasureTextFunc == nil {
+		return nil
+	}
+
+	return r.sink.MeasureText
+}
+
 // clipBox clips an integer bbox [x0,x1) x [y0,y1); ok is false when empty.
 func (r *Raster) clipBox(fx0, fy0, fx1, fy1 float32) (x0, y0, x1, y1 int, ok bool) {
 	if !(fx1 > fx0) || !(fy1 > fy0) {
@@ -1870,6 +2085,1213 @@ func (r *Raster) gradientKeep(x, y, w, h float32, tl, tr, br, bl [4]float32, kee
 			}
 
 			putCov(&row[px], paintFrom(keepAlpha(keep), c), 1, keep)
+		}
+	}
+}
+
+// Cache one filtered rectangle before compositing, only for immutable image frames.
+func (r *Raster) scaledPixels(img *Pixmap, m imageMapping, ga uint32, keep bool) ([]uint32, bool) {
+	width, height := m.x1-m.x0, m.y1-m.y0
+	if img.Key == (PixmapKey{}) || img.Stream != 0 || width > maxScratchBytes/4/height {
+		return nil, false
+	}
+
+	if r.scaled == nil {
+		r.scaled = &scaledImage{}
+	}
+
+	s := r.scaled
+	if s.key == img.Key && s.mapping == m {
+		for y := m.y0; y < m.y1; y++ {
+			row := r.row(y)[m.x0:m.x1]
+			start := (y - m.y0) * width
+
+			for i, c := range s.pixels[start : start+width] {
+				putImagePx(&row[i], c, ga, keep)
+			}
+		}
+
+		return nil, true
+	}
+
+	n := width * height
+	if cap(s.pixels) < n {
+		s.pixels = make([]uint32, n)
+	}
+
+	s.key, s.mapping = img.Key, m
+	s.pixels = s.pixels[:n]
+
+	return s.pixels, false
+}
+
+func (r *Raster) imageKeep(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int, keep bool) {
+	if !pixmapStorageOK(img) || !(alpha > 0) {
+		return
+	}
+
+	x0, y0, x1, y1, ok := r.clipBox(x, y, x+w, y+h)
+	if !ok {
+		return
+	}
+
+	// the source rectangle, inside the image
+	sx, sy := float32(0), float32(0)
+	sw, sh := float32(img.W), float32(img.H)
+
+	if src != nil {
+		sx = clampf(src[0], 0, float32(img.W))
+		sy = clampf(src[1], 0, float32(img.H))
+		sw = clampf(src[2], 0, float32(img.W)-sx)
+		sh = clampf(src[3], 0, float32(img.H)-sy)
+
+		if !(sw > 0) || !(sh > 0) {
+			return
+		}
+	}
+
+	alpha = clampf(alpha, 0, 1)
+
+	ga := uint32(alpha*256 + 0.5)
+	nearest := flags&ImageNearest != 0
+	m := imageMapping{x, y, w, h, sx, sy, sw, sh, x0, y0, x1, y1}
+
+	if img.Format != PixmapARGB {
+		if (img.W|img.H)&1 != 0 {
+			return // NV12 is even-sized
+		}
+
+		r.rasterNV12(img, m, ga, nearest, keep)
+
+		return
+	}
+
+	// 1:1 on whole pixels: a copy with blending
+	if m.aligned() {
+		for py := y0; py < y1; py++ {
+			row := r.row(py)
+
+			off := (py-int(y)+int(sy))*img.W + int(sx) - int(x)
+			for px := x0; px < x1; px++ {
+				putImagePx(&row[px], img.PX[off+px], ga, keep)
+			}
+		}
+
+		return
+	}
+
+	r.scaleARGB(img, m, ga, nearest, keep)
+}
+
+func (r *Raster) scaleARGB(img *Pixmap, m imageMapping, ga uint32, nearest, keep bool) {
+	var pixels []uint32
+
+	if !nearest {
+		var drawn bool
+
+		pixels, drawn = r.scaledPixels(img, m, ga, keep)
+
+		if drawn {
+			return
+		}
+	}
+
+	ix0, iy0, ix1, iy1 := m.texelBounds(img)
+	kx, ky := m.sw/m.w, m.sh/m.h
+
+	for py := m.y0; py < m.y1; py++ {
+		row := r.row(py)
+		// texel space, centers at .5
+		v := m.sy + (float32(py)+0.5-m.y)*ky
+		if !nearest {
+			v -= 0.5
+		}
+
+		ty := int(floorf(v))
+		fy := uint32(0)
+
+		if !nearest {
+			fy = uint32((v - float32(ty)) * 256)
+		}
+
+		ta, tb := clampi(ty, iy0, iy1), clampi(ty+1, iy0, iy1)
+		ra := img.PX[ta*img.W : ta*img.W+img.W]
+		rb := img.PX[tb*img.W : tb*img.W+img.W]
+
+		for px := m.x0; px < m.x1; px++ {
+			u := m.sx + (float32(px)+0.5-m.x)*kx
+			if !nearest {
+				u -= 0.5
+			}
+
+			tx := int(floorf(u))
+
+			var c uint32
+
+			if nearest {
+				c = ra[clampi(tx, ix0, ix1)]
+			} else {
+				fx := uint32((u - float32(tx)) * 256)
+				xa, xb := clampi(tx, ix0, ix1), clampi(tx+1, ix0, ix1)
+
+				c = bilerp(ra[xa], ra[xb], rb[xa], rb[xb], fx, fy)
+				if pixels != nil {
+					pixels[(py-m.y0)*(m.x1-m.x0)+px-m.x0] = c
+				}
+			}
+
+			putImagePx(&row[px], c, ga, keep)
+		}
+	}
+}
+
+// rasterNV12 draws a video frame: 1:1 per-pixel, or scaled with bilinear
+// luma and bilinear chroma at half resolution (texel centers at .5).
+func (r *Raster) rasterNV12(img *Pixmap, m imageMapping, ga uint32, nearest, keep bool) {
+	coefficients := yuvCoefficients(img.Format)
+	k := &coefficients
+
+	iw := img.W
+	uv := iw * img.H
+
+	if m.aligned() {
+		// 1:1: one luma sample and its chroma pair per pixel
+		ox, oy := int(m.sx)-int(m.x), int(m.sy)-int(m.y)
+
+		for py := m.y0; py < m.y1; py++ {
+			row := r.row(py)
+			ty := py + oy
+			yOff := ty * iw
+			uvOff := uv + (ty>>1)*iw
+
+			if ga >= 256 {
+				opaqueNV12(row, img, k, m.x0, m.x1, ox, yOff, uvOff, keep)
+
+				continue
+			}
+
+			for px := m.x0; px < m.x1; px++ {
+				tx := px + ox
+				ci := uvOff + (tx & ^1)
+				putImagePx(&row[px], yuvArgb(k, int(img.NV12[yOff+px+ox]),
+					int(img.NV12[ci]), int(img.NV12[ci+1])), ga, keep)
+			}
+		}
+
+		return
+	}
+
+	r.scaleNV12(img, k, m, ga, nearest, keep)
+}
+
+func (r *Raster) scaleNV12(img *Pixmap, k *[5]int, m imageMapping, ga uint32, nearest, keep bool) {
+	iw := img.W
+	uv := iw * img.H
+	// scaled: texel coordinates in 16.16 fixed point, stepped per pixel
+	ix0, iy0, ix1, iy1 := m.texelBounds(img)
+	kx, ky := m.sw/m.w, m.sh/m.h
+
+	bias := float32(0)
+	if !nearest {
+		bias = 0.5
+	}
+
+	du := int64(kx * 65536)
+	ub := int64(bias * 65536)
+
+	for py := m.y0; py < m.y1; py++ {
+		row := r.row(py)
+		v := m.sy + (float32(py)+0.5-m.y)*ky
+		vy, vc := v-bias, v*0.5-0.5
+		ty, tc := int(floorf(vy)), int(floorf(vc))
+		fy := 0
+
+		if !nearest {
+			fy = int((vy - float32(ty)) * 256)
+		}
+
+		fcy := int((vc - float32(tc)) * 256)
+		ya := img.NV12[clampi(ty, iy0, iy1)*iw : clampi(ty, iy0, iy1)*iw+iw]
+		yb := img.NV12[clampi(ty+1, iy0, iy1)*iw : clampi(ty+1, iy0, iy1)*iw+iw]
+		caRow := clampi(tc, iy0>>1, iy1>>1) * iw
+		cbRow := clampi(tc+1, iy0>>1, iy1>>1) * iw
+		ca := img.NV12[uv+caRow : uv+caRow+iw]
+		cb := img.NV12[uv+cbRow : uv+cbRow+iw]
+
+		u := int64((m.sx + (float32(m.x0)+0.5-m.x)*kx) * 65536)
+		line := nv12Scanline{ya, yb, ca, cb, fy, fcy, ix0, ix1}
+		line.blend(row[m.x0:m.x1], k, u, du, ub, ga, keep)
+	}
+}
+
+// meshTriangle fills one triangle: pixel centers inside (top-left rule),
+// clipped to [cx0, cx1) x [cy0, cy1).
+func (r *Raster) meshTriangle(va, vb, vc *MeshVertex, ox, oy float32,
+	t *Texture, nearest bool, cx0, cy0, cx1, cy1 int, keep bool,
+) {
+	X := [3]int64{meshFx(va.X + ox), meshFx(vb.X + ox), meshFx(vc.X + ox)}
+	Y := [3]int64{meshFx(va.Y + oy), meshFx(vb.Y + oy), meshFx(vc.Y + oy)}
+	v := [3]*MeshVertex{va, vb, vc}
+	area := (X[1]-X[0])*(Y[2]-Y[0]) - (Y[1]-Y[0])*(X[2]-X[0])
+
+	if area == 0 {
+		return
+	}
+
+	if area < 0 { // make it clockwise on screen (positive area, y down)
+		X[1], X[2] = X[2], X[1]
+		Y[1], Y[2] = Y[2], Y[1]
+		v[1], v[2] = v[2], v[1]
+		area = -area
+	}
+
+	x0, x1 := meshBounds(X, cx0, cx1)
+	y0, y1 := meshBounds(Y, cy0, cy1)
+
+	if x0 >= x1 || y0 >= y1 {
+		return
+	}
+
+	A, B, E0, bias := meshEdges(X, Y, x0, y0)
+
+	col := [3][4]float32{colUnpack(v[0].Col), colUnpack(v[1].Col), colUnpack(v[2].Col)}
+
+	flatCol := v[0].Col == v[1].Col && v[1].Col == v[2].Col
+	flatUV := t == nil || (v[0].U == v[1].U && v[1].U == v[2].U &&
+		v[0].V == v[1].V && v[1].V == v[2].V)
+	inv := 1 / float64(area)
+	tflat, flat := meshFlatColor(v[0], t, flatUV, nearest, col[0])
+	flatAll := flatCol && flatUV
+
+	if flatAll && !(flat[3] > 0) {
+		return
+	}
+
+	for py := y0; py < y1; py++ {
+		e0 := E0[0] + B[0]*int64(py-y0)
+		e1 := E0[1] + B[1]*int64(py-y0)
+		e2 := E0[2] + B[2]*int64(py-y0)
+		row := r.row(py)
+
+		for px := x0; px < x1; px, e0, e1, e2 = px+1, e0+A[0], e1+A[1], e2+A[2] {
+			if e0+bias[0] < 0 || e1+bias[1] < 0 || e2+bias[2] < 0 {
+				continue
+			}
+
+			if flatAll {
+				putStraight(keep, &row[px], &flat)
+
+				continue
+			}
+
+			// barycentric weights of vertices 0, 1, 2
+			c := meshColor(v, col, t, tflat, nearest, flatCol, flatUV, e0, e1, inv)
+			putStraight(keep, &row[px], &c)
+		}
+	}
+}
+
+func (r *Raster) meshClip(clip *[4]float32, ox, oy float32) (cx0, cy0, cx1, cy1 int) {
+	cx0, cy0, cx1, cy1 = r.cx0, r.cy0, r.cx1, r.cy1
+
+	if clip != nil { // Truncate scissor bounds to whole pixels.
+		fx0 := clampf(clip[0]+ox, -1e6, 1e6)
+		fy0 := clampf(clip[1]+oy, -1e6, 1e6)
+		fx1 := clampf(clip[2]+ox, -1e6, 1e6)
+		fy1 := clampf(clip[3]+oy, -1e6, 1e6)
+
+		cx0 = max(int(fx0), cx0)
+		cy0 = max(int(fy0), cy0)
+		cx1 = min(int(fx1), cx1)
+		cy1 = min(int(fy1), cy1)
+	}
+
+	return cx0, cy0, cx1, cy1
+}
+
+// clipEmpty reports a clip that cannot draw; the sink has no empty-scissor
+// representation (w/h <= 0 means "no clip"), so emission must skip.
+func (r *Raster) clipEmpty() bool {
+	return r.cx0 >= r.cx1 || r.cy0 >= r.cy1
+}
+
+// endSinkFrame closes the frame the sink saw begun in BeginFrame.
+func (r *Raster) endSinkFrame() error {
+	s := r.stream
+	if s.peak < cap(s.spare.col)/4 {
+		s.spare = streamBatch{}
+	}
+
+	s.peak = 0
+
+	return r.sink.EndFrame()
+}
+
+// emitClip reports whether the same sink remains attached after the scissor callback.
+func (r *Raster) emitClip() bool {
+	if r.sink == nil {
+		return false
+	}
+
+	c := [4]int{r.cx0, r.cy0, r.cx1 - r.cx0, r.cy1 - r.cy0}
+	if c[0] == 0 && c[1] == 0 && c[2] == r.w && c[3] == r.h {
+		c = [4]int{}
+	}
+
+	if r.stream.valid && r.stream.rect == c {
+		return true
+	}
+
+	return r.setSinkScissor(c)
+}
+
+func (r *Raster) setSinkScissor(c [4]int) bool {
+	state := r.stream
+
+	state.rect, state.valid = c, true
+	r.sink.Scissor(c[0], c[1], c[2], c[3])
+
+	return r.stream == state
+}
+
+func (r *Raster) takeBatch() streamBatch {
+	if r.stream == nil {
+		return streamBatch{}
+	}
+
+	b := r.stream.spare
+
+	r.stream.spare = streamBatch{}
+
+	return b
+}
+
+func (r *Raster) emitBatch(b *streamBatch) {
+	if len(b.co) < 3 || r.clipEmpty() || !r.emitClip() {
+		return
+	}
+
+	r.emitRawBatch(b)
+}
+
+func (r *Raster) emitRawBatch(b *streamBatch) {
+	if len(b.co) < 3 || r.sink == nil {
+		return
+	}
+
+	state := r.stream
+	f := sinkFunc(r.sink)
+	borrow := f != nil && f.BorrowTriangles
+
+	r.sink.Triangles(b.co, b.col)
+
+	if borrow && int64(cap(b.co))*8+int64(cap(b.col))*16 <= maxScratchBytes {
+		state.peak = max(state.peak, len(b.col))
+		state.spare = streamBatch{co: b.co[:0], col: b.col[:0]}
+	}
+}
+
+func (r *Raster) streamWidget(x, y, w, h, radius float32, corners int,
+	innerTop, innerBottom, outline *[4]float32, outlineWidth float32, emboss *[4]float32,
+) {
+	if w <= 0 || h <= 0 {
+		return
+	}
+
+	hw, hh := w*0.5, h*0.5
+	rad := clampf(radius, 0, min(hw, hh))
+	ow := float32(0)
+
+	if outline != nil {
+		ow = max(outlineWidth, 0)
+	}
+
+	hasEmboss := emboss != nil && emboss[3] > 0
+	emb := float32(1)
+
+	if hasEmboss {
+		emb = 2
+	}
+
+	if _, _, _, _, ok := r.clipBox(x-1, y-1, x+w+1, y+h+emb); !ok {
+		return
+	}
+
+	top, bot := widgetInnerColors(innerTop, innerBottom)
+	segs := arcSegs(rad)
+	outer := roundedPath(x, y, w, h, rad, corners, segs)
+	center := vec2{x + hw, y + hh}
+
+	if hasEmboss {
+		b := r.takeBatch()
+		b.fringe(outer, y+hh, 1, *emboss)
+		r.emitBatch(&b)
+	}
+
+	if top != nil {
+		r.streamWidgetFill(outer, center, top, bot, y, h)
+	}
+
+	if outline != nil && outline[3] > 0 && ow > 0 {
+		if w-2*ow > 0 && h-2*ow > 0 {
+			inner := roundedPath(x+ow, y+ow, w-2*ow, h-2*ow, rad-ow, corners, segs)
+			b := r.takeBatch()
+			b.ribbon(outer, inner, *outline)
+			r.emitBatch(&b)
+		} else {
+			// The band covers the whole shape.
+			b := r.takeBatch()
+			b.fan(outer, center, *outline, nil)
+			r.emitBatch(&b)
+		}
+	}
+}
+
+func (r *Raster) streamWidgetFill(outer []vec2, center vec2, top, bot *[4]float32, y, h float32) {
+	cols := make([][4]float32, len(outer))
+
+	gradient := bot != nil && *top != *bot
+	for i, p := range outer {
+		if gradient {
+			t := clampf((p[1]-y)/h, 0, 1)
+
+			cols[i] = lerp4(*top, *bot, t)
+		} else {
+			cols[i] = *top
+		}
+	}
+
+	cc := cols[0]
+	if gradient {
+		cc = lerp4(*top, *bot, clampf((center[1]-y)/h, 0, 1))
+	}
+
+	b := r.takeBatch()
+	b.fan(outer, center, cc, cols)
+	r.emitBatch(&b)
+}
+
+func (r *Raster) streamWidgetBase(p *WidgetBase) {
+	x, y, w, h := p.Rect[0], p.Rect[1], p.Rect[2], p.Rect[3]
+	if w <= 0 || h <= 0 {
+		return
+	}
+
+	px1 := p.pixelSize()
+	hw, hh := w*0.5, h*0.5
+	rad := clampf(p.Rad, 0, min(hw, hh))
+	hwi, hhi := hw-px1, hh-px1
+	radi := clampf(p.Radi, 0, max(0, min(hwi, hhi)))
+
+	hasInner := p.Inner1[3] > 0 || p.Inner2[3] > 0 || p.AlphaChecker
+	hasOutline := p.Outline[3] > 0
+	hasEmboss := p.Emboss[3] > 0
+
+	if !hasInner && !hasOutline && !hasEmboss {
+		return
+	}
+
+	if _, _, _, _, ok := r.clipBox(x-1, y-1, x+w+1, y+h+px1+1); !ok {
+		return
+	}
+
+	segs := arcSegs(max(rad, radi))
+	outer := roundedPath(x, y, w, h, rad, p.Corners, segs)
+	inner := roundedPath(x+px1, y+px1, w-2*px1, h-2*px1, radi, p.Corners, segs)
+
+	if hasInner && (w-2*px1 <= 0 || h-2*px1 <= 0) {
+		hasInner = false
+	}
+
+	if hasEmboss {
+		b := r.takeBatch()
+		b.fringe(outer, y+hh, px1, p.Emboss)
+		r.emitBatch(&b)
+	}
+
+	if hasInner {
+		// CPU order: the checker (or plain background), then the inner
+		// color, then the outline ribbon.
+		if p.AlphaChecker {
+			r.streamChecker(p, inner, px1, radi)
+		}
+
+		r.streamBaseFill(p, inner, px1)
+	}
+
+	if hasOutline && px1 > 0 {
+		if w-2*px1 > 0 && h-2*px1 > 0 {
+			b := r.takeBatch()
+			b.ribbon(outer, inner, p.Outline)
+			r.emitBatch(&b)
+		} else {
+			b := r.takeBatch()
+			b.fan(outer, vec2{x + hw, y + hh}, p.Outline, nil)
+			r.emitBatch(&b)
+		}
+	}
+}
+
+func (r *Raster) streamChecker(p *WidgetBase, inner []vec2, px1, radi float32) {
+	x, y, w, h := p.Rect[0], p.Rect[1], p.Rect[2], p.Rect[3]
+	hw, hh := w*0.5, h*0.5
+	hwi, hhi := hw-px1, hh-px1
+	mean := lerp4(colorfield.Checker(false), colorfield.Checker(true), 0.5)
+	base := r.takeBatch()
+	base.fan(inner, vec2{x + hw, y + hh}, mean, nil)
+	r.emitBatch(&base)
+
+	iw, ih := w-2*px1, h-2*px1
+	ix, iy := x+px1, y+px1
+	cx0, cy0, cx1, cy1, ok := r.clipBox(ix, iy, ix+iw, iy+ih)
+
+	if !ok {
+		return
+	}
+
+	x0 := ix + max(0, floorf(float32(cx0)-ix))
+	y0 := iy + max(0, floorf(float32(cy0)-iy))
+	x1, y1 := ix+ceilf(float32(cx1)-ix), iy+ceilf(float32(cy1)-iy)
+	box := roundedBox{x + hw, y + hh, hwi, hhi, radi, p.Corners}
+	cells := r.takeBatch()
+
+	for sy := y0; sy < y1; {
+		row, bottom := checkerSpan(sy, y, y1)
+		for sx := x0; sx < x1; {
+			col, right := checkerSpan(sx, x, x1)
+			cells.checkerCell(box, sx, sy, right, bottom, colorfield.Checker((row+col)&1 != 0))
+
+			sx = right
+		}
+
+		sy = bottom
+	}
+
+	r.emitBatch(&cells)
+}
+
+func (r *Raster) streamBaseFill(p *WidgetBase, inner []vec2, px1 float32) {
+	x, y, w, h := p.Rect[0], p.Rect[1], p.Rect[2], p.Rect[3]
+	cc := p.Inner1
+	ctr := vec2{x + w*0.5, y + h*0.5}
+	cols := make([][4]float32, len(inner))
+
+	if p.Inner1 != p.Inner2 {
+		shade := func(q vec2) [4]float32 {
+			var t float32
+
+			if p.ShadeHorizontal {
+				t = clampf((q[0]-(x+px1))/max(1, w-2*px1), 0, 1)
+			} else {
+				t = clampf((q[1]-(y+px1))/max(1, h-2*px1), 0, 1)
+			}
+
+			return lerp4(p.Inner1, p.Inner2, t)
+		}
+
+		cc = shade(ctr)
+		for i, q := range inner {
+			cols[i] = shade(q)
+		}
+	} else {
+		for i := range cols {
+			cols[i] = p.Inner1
+		}
+	}
+
+	if cc[3] > 0 {
+		b := r.takeBatch()
+		b.fan(inner, ctr, cc, cols)
+		r.emitBatch(&b)
+	}
+}
+
+func (r *Raster) streamGradient(x, y, w, h float32, tl, tr, br, bl [4]float32) {
+	if _, _, _, _, ok := r.clipBox(x, y, x+w, y+h); !ok {
+		return
+	}
+
+	b := r.takeBatch()
+	// Constant opacity makes a one-axis ramp linear even after premultiplication.
+	horizontal := tl == bl && tr == br
+	vertical := tl == tr && bl == br
+	linear := tl[3] == br[3] && (horizontal || vertical)
+
+	if linear && normalizedColor(tl) && normalizedColor(br) {
+		b.tri(vec2{x, y}, vec2{x + w, y}, vec2{x + w, y + h}, tl, tr, br)
+		b.tri(vec2{x, y}, vec2{x + w, y + h}, vec2{x, y + h}, tl, br, bl)
+		r.emitBatch(&b)
+
+		return
+	}
+
+	const grid = 8
+
+	at := func(i, j int) vec2 {
+		return vec2{x + w*float32(i)/grid, y + h*float32(j)/grid}
+	}
+
+	col := func(i, j int) [4]float32 {
+		p := at(i, j)
+
+		return gradColor(x, y, w, h, tl, tr, br, bl, p[0], p[1])
+	}
+	for j := range grid {
+		for i := range grid {
+			p00, p10 := at(i, j), at(i+1, j)
+			p11, p01 := at(i+1, j+1), at(i, j+1)
+			c00, c10, c11, c01 := col(i, j), col(i+1, j), col(i+1, j+1), col(i, j+1)
+			b.tri(p00, p10, p11, c00, c10, c11)
+			b.tri(p00, p11, p01, c00, c11, c01)
+		}
+	}
+
+	r.emitBatch(&b)
+}
+
+func (r *Raster) streamHSVCircle(cx, cy, radius, value float32) {
+	if radius <= 0 {
+		return
+	}
+
+	if _, _, _, _, ok := r.clipBox(cx-radius-1, cy-radius-1, cx+radius+1, cy+radius+1); !ok {
+		return
+	}
+
+	n := circleSegs(radius, radius)
+	at := func(px, py float32) [4]float32 {
+		dx, dy := px-cx, py-cy
+		dist := sqrtf(dx*dx + dy*dy)
+
+		return wheelColor(dx, dy, dist/radius, value)
+	}
+	// Hue stays constant along each radius while saturation varies linearly.
+	const rings = 6
+
+	prev := ellipsePath(cx, cy, 0, 0, n)
+	b := r.takeBatch()
+
+	for k := 1; k <= rings; k++ {
+		f := float32(k) / rings
+
+		path := ellipsePath(cx, cy, radius*f, radius*f, n)
+		for i := range n {
+			j := (i + 1) % n
+			c00, c10 := at(prev[i][0], prev[i][1]), at(prev[j][0], prev[j][1])
+			c11, c01 := at(path[j][0], path[j][1]), at(path[i][0], path[i][1])
+			b.tri(prev[i], prev[j], path[j], c00, c10, c11)
+			b.tri(prev[i], path[j], path[i], c00, c11, c01)
+		}
+
+		prev = path
+	}
+
+	r.emitBatch(&b)
+}
+
+func (r *Raster) streamFillRect(x, y, w, h float32, rgba [4]float32) {
+	if _, _, _, _, ok := r.clipBox(x, y, x+w, y+h); !ok {
+		return
+	}
+
+	if !(rgba[3] > 0) {
+		return
+	}
+
+	b := r.takeBatch()
+	b.quad(vec2{x, y}, vec2{x + w, y}, vec2{x + w, y + h}, vec2{x, y + h}, rgba)
+	r.emitBatch(&b)
+}
+
+func (r *Raster) streamRoundRect(x, y, w, h, radius float32, rgba [4]float32) {
+	if w <= 0 || h <= 0 {
+		return
+	}
+
+	rad := min(radius, min(w, h)*0.5)
+	if rad <= 0.25 {
+		r.streamFillRect(x, y, w, h, rgba)
+
+		return
+	}
+
+	if _, _, _, _, ok := r.clipBox(x, y, x+w, y+h); !ok {
+		return
+	}
+
+	if !(rgba[3] > 0) {
+		return
+	}
+
+	path := roundedPath(x, y, w, h, rad, CornerAll, arcSegs(rad))
+	b := r.takeBatch()
+	b.fan(path, vec2{x + w*0.5, y + h*0.5}, rgba, nil)
+	r.emitBatch(&b)
+}
+
+func (r *Raster) streamCircle(cx, cy, radius, lineWidth float32, rgba [4]float32) {
+	if radius <= 0 {
+		return
+	}
+
+	ext := radius + max(lineWidth, 0) + 1
+	if _, _, _, _, ok := r.clipBox(cx-ext, cy-ext, cx+ext, cy+ext); !ok {
+		return
+	}
+
+	if !(rgba[3] > 0) {
+		return
+	}
+
+	segs := circleSegs(radius, radius)
+	b := r.takeBatch()
+
+	if lineWidth > 0 {
+		half := lineWidth * 0.5
+		ro, ri := radius+half, max(radius-half, 0)
+		no := curveSegs(ro, 2*math.Pi, 6, 16)
+		outer := ellipsePath(cx, cy, ro, ro, no)
+		inner := ellipsePath(cx, cy, ri, ri, no)
+		b.ribbon(outer, inner, rgba)
+	} else {
+		b.fan(ellipsePath(cx, cy, radius, radius, segs), vec2{cx, cy}, rgba, nil)
+	}
+
+	r.emitBatch(&b)
+}
+
+func (r *Raster) streamEllipse(cx, cy, rx, ry, lineWidth float32, rgba [4]float32) {
+	rx, ry = absf(rx), absf(ry)
+	if rx <= 0 || ry <= 0 {
+		return
+	}
+
+	if absf(rx-ry) < 1e-3 {
+		r.streamCircle(cx, cy, rx, lineWidth, rgba)
+
+		return
+	}
+
+	ext := max(lineWidth, 0) + 1
+	if _, _, _, _, ok := r.clipBox(cx-rx-ext, cy-ry-ext, cx+rx+ext, cy+ry+ext); !ok {
+		return
+	}
+
+	if !(rgba[3] > 0) {
+		return
+	}
+
+	b := r.takeBatch()
+
+	if lineWidth > 0 {
+		half := lineWidth * 0.5
+		no := circleSegs(rx, ry)
+		outer, inner := ellipseRing(cx, cy, rx, ry, half, no)
+		b.ribbon(outer, inner, rgba)
+	} else {
+		b.fan(ellipsePath(cx, cy, rx, ry, circleSegs(rx, ry)), vec2{cx, cy}, rgba, nil)
+	}
+
+	r.emitBatch(&b)
+}
+
+// streamLine emits axis-aligned quads, one-pixel diagonal lines or capsule fans for thicker diagonals.
+func (r *Raster) streamLine(x1, y1, x2, y2, width float32, rgba [4]float32) {
+	if width <= 0 {
+		width = 1
+	}
+
+	if y1 == y2 {
+		xa, xb := min(x1, x2), max(x1, x2)
+		r.streamFillRect(xa, y1-(width-1)*0.5, max(xb-xa, 1), width, rgba)
+
+		return
+	}
+
+	if x1 == x2 {
+		ya, yb := min(y1, y2), max(y1, y2)
+		r.streamFillRect(x1-(width-1)*0.5, ya, width, max(yb-ya, 1), rgba)
+
+		return
+	}
+
+	ax, ay, bx, by := x1+0.5, y1+0.5, x2+0.5, y2+0.5
+	hw := width * 0.5
+
+	if _, _, _, _, ok := r.clipBox(
+		min(ax, bx)-hw-1, min(ay, by)-hw-1,
+		max(ax, bx)+hw+1, max(ay, by)+hw+1); !ok {
+		return
+	}
+
+	if !(rgba[3] > 0) {
+		return
+	}
+
+	if width <= 1 {
+		if !r.emitClip() {
+			return
+		}
+
+		r.sink.Lines([][2]float32{{ax, ay}, {bx, by}},
+			[][4]float32{rgba, rgba})
+
+		return
+	}
+
+	segs := curveSegs(hw, 2*math.Pi, 24, 16)
+	nx, ny := lineNormal(ax, ay, bx, by)
+	b := r.takeBatch()
+	b.lineCap(ax, ay, hw, segs, rgba)
+	b.lineCap(bx, by, hw, segs, rgba)
+	b.quad(vec2{ax + nx*hw, ay + ny*hw}, vec2{bx + nx*hw, by + ny*hw},
+		vec2{bx - nx*hw, by - ny*hw}, vec2{ax - nx*hw, ay - ny*hw}, rgba)
+	r.emitBatch(&b)
+}
+
+func (r *Raster) streamImage(x, y, w, h float32, img *Pixmap, src *[4]float32, alpha float32, flags int) {
+	if img == nil || img.W <= 0 || img.H <= 0 || !(alpha > 0) {
+		return
+	}
+
+	if _, _, _, _, ok := r.clipBox(x, y, x+w, y+h); !ok {
+		return
+	}
+
+	if !r.emitClip() {
+		return
+	}
+
+	if f := sinkFunc(r.sink); f == nil || f.ImageFunc != nil {
+		r.sink.Image(x, y, w, h, img, src, alpha, flags)
+
+		return
+	}
+
+	if !pixmapStorageOK(img) {
+		return // the CPU draws nothing from short storage
+	}
+
+	c, ok := fallbackColor(img, src)
+	if !ok {
+		return
+	}
+
+	c[3] = clampf(c[3]*alpha, 0, 1)
+	if c[3] <= 0 {
+		return
+	}
+
+	b := r.takeBatch()
+	b.quad(vec2{x, y}, vec2{x + w, y}, vec2{x + w, y + h}, vec2{x, y + h}, c)
+	r.emitBatch(&b)
+}
+
+func (r *Raster) streamMesh(vtx []MeshVertex, idx []uint16, tex *Texture, flags int, clip *[4]float32, ox, oy float32) {
+	r.streamMeshIdx(vtx, len(idx), func(i int) uint32 { return uint32(idx[i]) }, tex, flags, clip, ox, oy)
+}
+
+func (r *Raster) streamMesh32(
+	vtx []MeshVertex,
+	idx []uint32,
+	tex *Texture,
+	flags int,
+	clip *[4]float32,
+	ox, oy float32,
+) {
+	r.streamMeshIdx(vtx, len(idx), func(i int) uint32 { return idx[i] }, tex, flags, clip, ox, oy)
+}
+
+// streamMeshIdx emits a mesh through the sink: the textured path uses the
+// Mesh extension (texture, UVs, flags), untextured meshes keep the plain
+// triangle list.
+func (r *Raster) streamMeshIdx(vtx []MeshVertex, n int, at func(int) uint32,
+	tex *Texture, flags int, clip *[4]float32, ox, oy float32,
+) {
+	if len(vtx) == 0 || n < 3 || r.sink == nil {
+		return
+	}
+
+	t := meshTex(tex)
+	f := sinkFunc(r.sink)
+	textured := t != nil && (f == nil || f.MeshFunc != nil)
+	cx0, cy0, cx1, cy1 := r.meshClip(clip, ox, oy)
+
+	if cx0 >= cx1 || cy0 >= cy1 {
+		return
+	}
+
+	state := r.stream
+	if clip != nil {
+		if !r.setSinkScissor([4]int{cx0, cy0, cx1 - cx0, cy1 - cy0}) {
+			return
+		}
+	} else if !r.emitClip() {
+		return
+	}
+
+	if textured {
+		ids := meshIndices(uint64(len(vtx)), n, at)
+		if len(ids) >= 3 {
+			r.sink.Mesh(vtx, ids, tex, flags, ox, oy)
+		}
+	} else {
+		b := r.takeBatch()
+
+		for i := 0; i+2 < n; i += 3 {
+			a, c, d := at(i), at(i+1), at(i+2)
+			if uint64(max(a, c, d)) >= uint64(len(vtx)) {
+				continue
+			}
+
+			va, vc, vd := vtx[a], vtx[c], vtx[d]
+			b.tri(vec2{va.X + ox, va.Y + oy}, vec2{vc.X + ox, vc.Y + oy},
+				vec2{vd.X + ox, vd.Y + oy}, colUnpack(va.Col), colUnpack(vc.Col), colUnpack(vd.Col))
+		}
+
+		// raw: the per-mesh box scissor set above must survive emitClip
+		r.emitRawBatch(&b)
+	}
+
+	if clip != nil && r.stream == state {
+		r.stream.valid = false
+		r.emitClip()
+	}
+}
+
+func (r *Raster) streamText(x, y float32, text string, size float32, rgba [4]float32) {
+	if r.sink == nil || !(rgba[3] > 0) || r.clipEmpty() {
+		return
+	}
+
+	if r.emitClip() {
+		r.sink.Text(x, y, text, size, rgba)
+	}
+}
+
+func (r *Raster) streamPolygon(pts [][2]float32, rgba [4]float32) {
+	if len(pts) < 3 || !(rgba[3] > 0) {
+		return
+	}
+
+	minx, maxx := pts[0][0], pts[0][0]
+
+	miny, maxy := pts[0][1], pts[0][1]
+	for _, p := range pts[1:] {
+		minx, maxx = min(minx, p[0]), max(maxx, p[0])
+		miny, maxy = min(miny, p[1]), max(maxy, p[1])
+	}
+
+	if _, _, _, _, ok := r.clipBox(minx, miny, maxx, maxy); !ok {
+		return
+	}
+
+	b := r.takeBatch()
+
+	evenOddTris(pts, func(a, c, d vec2) { b.tri(a, c, d, rgba, rgba, rgba) })
+	r.emitBatch(&b)
+}
+
+func (r *Raster) streamTriangles(co [][2]float32, col [][4]float32) {
+	if r.sink == nil || r.clipEmpty() {
+		return
+	}
+
+	n := min(len(co), len(col))
+	if n < 3 {
+		return
+	}
+
+	if r.emitClip() {
+		r.sink.Triangles(co[:n], col[:n])
+	}
+}
+
+func (r *Raster) streamPoints(co [][2]float32, col [][4]float32, size float32) {
+	if r.sink == nil || len(co) == 0 || len(col) < len(co) ||
+		r.clipEmpty() {
+		return
+	}
+
+	if r.emitClip() {
+		r.sink.Points(co, col, size)
+	}
+}
+
+// streamShadowCells emits one quad per covered pixel to preserve the exact falloff and box mask.
+func (r *Raster) streamShadowCells(bbox [4]float32, rgba [4]float32,
+	alphaAt func(px, py float32) float32,
+) {
+	x0, y0, x1, y1, ok := r.clipBox(bbox[0], bbox[1], bbox[0]+bbox[2], bbox[1]+bbox[3])
+	if !ok {
+		return
+	}
+
+	b := r.takeBatch()
+
+	for py := y0; py < y1; py++ {
+		for px := x0; px < x1; px++ {
+			a := alphaAt(float32(px)+0.5, float32(py)+0.5)
+			if !(a > 0) {
+				continue
+			}
+
+			c := rgba
+
+			c[3] = rgba[3] * a
+
+			if !(c[3] > 0) {
+				continue
+			}
+
+			b.quad(vec2{float32(px), float32(py)}, vec2{float32(px + 1), float32(py)},
+				vec2{float32(px + 1), float32(py + 1)}, vec2{float32(px), float32(py + 1)}, c)
+		}
+	}
+
+	r.emitBatch(&b)
+}
+
+func (r *Raster) streamShadow(x, y, w, h, radius, size, alpha float32) {
+	if size <= 0 || alpha <= 0 {
+		return
+	}
+
+	shape := [4]float32{x, y + size*0.25, w, h}
+	box := [4]float32{x, y, w, h}
+	hw, hh := w*0.5, h*0.5
+	rad := clampf(radius, 0, min(hw, hh))
+	cx, cy := x+hw, y+size*0.25+hh
+	reach := size + 1
+	bbox := [4]float32{x - reach, shape[1] - reach, w + 2*reach, h + 2*reach}
+	r.streamShadowCells(bbox, [4]float32{0, 0, 0, alpha}, func(px, py float32) float32 {
+		mask, ok := sdBoxMask(px, py, box, radius)
+		if !ok {
+			return 0
+		}
+
+		d := sdWidgetBox(px, py, cx, cy, hw, hh, rad, CornerAll)
+		if d >= size {
+			return 0
+		}
+
+		t := 1 - clampf(d/size, 0, 1)
+
+		return t * t * (3 - 2*t) * mask
+	})
+}
+
+func (r *Raster) streamBoxShadow(shape [4]float32, radius, sigma float32, rgba [4]float32,
+	box [4]float32, boxRadius float32,
+) {
+	sigma = max(sigma, 0)
+
+	if shape[2] <= 0 || shape[3] <= 0 || rgba[3] <= 0 {
+		return
+	}
+
+	reach := 3*sigma + 1
+	bbox := [4]float32{
+		shape[0] - reach, shape[1] - reach,
+		shape[2] + 2*reach, shape[3] + 2*reach,
+	}
+	hw, hh := shape[2]*0.5, shape[3]*0.5
+	cx, cy := shape[0]+hw, shape[1]+hh
+	rad := clampf(radius, 0, min(hw, hh))
+
+	r.streamShadowCells(bbox, rgba, func(px, py float32) float32 {
+		mask, ok := sdBoxMask(px, py, box, boxRadius)
+		if !ok {
+			return 0
+		}
+
+		if sigma < 0.25 {
+			return clampf(0.5-sdWidgetBox(px, py, cx, cy, hw, hh, rad, CornerAll), 0, 1) * mask
+		}
+
+		return shadowGauss(px-cx, py-cy, hw, hh, rad, sigma) * mask
+	})
+}
+
+func (r *Raster) streamSphere(cx, cy, radius float32, light [3]float32, rgba [4]float32) {
+	if radius <= 0 || rgba[3] <= 0 {
+		return
+	}
+
+	bounds := *r
+	bounds.resetClip()
+
+	x0, y0, x1, y1, ok := bounds.clipBox(cx-radius, cy-radius, cx+radius, cy+radius)
+	if !ok || x1 <= r.cx0 || y1 <= r.cy0 {
+		return
+	}
+
+	// Skip whole tiles without moving the subdivision grid on partial redraws.
+	x0 += max(0, r.cx0-x0) / sphereSide * sphereSide
+	y0 += max(0, r.cy0-y0) / sphereSide * sphereSide
+
+	lighting := newSphereLighting(light, rgba)
+	b := r.takeBatch()
+
+	var tile sphereTile
+
+	for y := y0; y < min(y1, r.cy1); y += sphereSide {
+		for x := x0; x < min(x1, r.cx1); x += sphereSide {
+			tile.x, tile.y = x, y
+
+			tile.w, tile.h = min(sphereSide, x1-x), min(sphereSide, y1-y)
+			tile.fill(&lighting, cx, cy, radius)
+			tile.emit(&b, 0, 0, sphereSide)
+		}
+	}
+
+	r.emitBatch(&b)
+}
+
+func (r *Raster) textFlags(flags int) int {
+	if r.alpha != 0 {
+		return flags &^ int(TextLCD)
+	}
+
+	return flags
+}
+
+func (r *Raster) drawTextRunKeep(x, y float32, run *TextRun, rgba [4]float32, keep bool) {
+	p := paintFrom(keepAlpha(keep), rgba)
+	if run == nil || run.mask == nil || p.a <= 0 || p.a > 256 {
+		return
+	}
+
+	alpha := uint32(p.a)
+	dx := int(floorf(x+0.5)) - run.ox
+	dy := int(floorf(y+0.5)) - run.oy
+	x0, x1 := clampi(dx, r.cx0, r.cx1), clampi(dx+run.mw, r.cx0, r.cx1)
+
+	y0, y1 := clampi(dy, r.cy0, r.cy1), clampi(dy+run.mh, r.cy0, r.cy1)
+	for py := y0; py < y1; py++ {
+		row := r.row(py)
+
+		midx := (py-dy)*run.mw - dx
+		for px := x0; px < x1; px++ {
+			if run.lcd != nil {
+				i := 4 * (midx + px)
+
+				row[px] = blendLCD(row[px], p.rgb, alpha, run.lcd[i:i+4])
+
+				continue
+			}
+
+			cov := uint32(run.mask[midx+px])
+			if cov == 0 {
+				continue
+			}
+
+			fac := alpha * (cov + (cov >> 7)) >> 8
+			if fac >= 256 {
+				row[px] = p.rgb
+			} else if fac > 0 {
+				row[px] = blend(row[px], p.rgb, fac, keep)
+			}
 		}
 	}
 }

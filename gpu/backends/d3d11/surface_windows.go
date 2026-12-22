@@ -6,7 +6,6 @@ import (
 	"unsafe"
 
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
 // Device borrows the D3D11 device used by the window.
@@ -71,42 +70,6 @@ func (c *Context) RenderTargetView() uintptr {
 // Texture returns the borrowed ID3D11Texture2D pointer.
 func (c *Context) Texture() uintptr {
 	return uintptr(unsafe.Pointer(c.surface.tex))
-}
-
-func (b *Backend) newSurface(w, h int) (frame.Surface, error) {
-	if b.deferred == nil {
-		hr := b.device.call(27, 0, uintptr(unsafe.Pointer(&b.deferred)))
-		if err := check("create deferred context", hr); err != nil {
-			return nil, err
-		}
-	}
-
-	s := &surface{b: b}
-	desc := surfaceDesc(w, h, bgra8)
-
-	desc.bind = 0x20 | 8
-
-	hr := b.device.call(5, uintptr(unsafe.Pointer(&desc)), 0, uintptr(unsafe.Pointer(&s.tex)))
-
-	if err := check("create widget texture", hr); err != nil {
-		return nil, err
-	}
-
-	hr = b.device.call(9, uintptr(unsafe.Pointer(s.tex)), 0, uintptr(unsafe.Pointer(&s.view)))
-	if err := check("create widget color view", hr); err != nil {
-		s.Release()
-
-		return nil, err
-	}
-
-	hr = b.device.call(7, uintptr(unsafe.Pointer(s.tex)), 0, uintptr(unsafe.Pointer(&s.sample)))
-	if err := check("create widget sampling view", hr); err != nil {
-		s.Release()
-
-		return nil, err
-	}
-
-	return s, nil
 }
 
 func (s *surface) Render(t gpu.Target, fn gpu.RenderFunc) (err error) {

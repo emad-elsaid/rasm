@@ -147,59 +147,6 @@ func (ls *layerSurface) destroy() {
 	ls.Context().Unregister(ls)
 }
 
-// layerConfigure acknowledges the size and marks the surface configured.
-func (h *hostState) layerConfigure(ls *layerSurface, serial, width, height uint32) {
-	win := ls.win
-	win.mu.Lock()
-
-	current := win.open && win.layerSurf == ls
-	win.mu.Unlock()
-
-	if !current {
-		return
-	}
-
-	_ = ls.ackConfigure(serial)
-
-	win.configureSize(int32(min(width, math.MaxInt32)), int32(min(height, math.MaxInt32)))
-	win.mu.Lock()
-
-	win.configured = true
-	win.renderPending = true
-	win.mu.Unlock()
-}
-
-func (h *hostState) layerClosed(ls *layerSurface) {
-	win := ls.win
-	win.mu.Lock()
-
-	current := win.open && win.layerSurf == ls
-	win.mu.Unlock()
-
-	if current {
-		h.closeRequested(win)
-	}
-}
-
-// layerPlace applies the surface size, anchors and exclusive zone.
-func (w *Window) layerPlace() {
-	w.mu.Lock()
-
-	ls := w.layerSurf
-	a, lw, lh, exclusive := w.anchor, w.lw, w.lh, w.exclusive
-	w.mu.Unlock()
-
-	if ls == nil {
-		return
-	}
-
-	ww, hh := layerSize(a, lw, lh)
-
-	_ = ls.setSize(ww, hh)
-	_ = ls.setAnchor(uint32(a & 15))
-	_ = ls.setExclusiveZone(coordinate(exclusive))
-}
-
 // layerSize returns zero on each doubly anchored axis so the compositor chooses its size.
 func layerSize(a, lw, lh int) (uint32, uint32) {
 	fillX := a&layerAnchorLeft != 0 && a&layerAnchorRight != 0

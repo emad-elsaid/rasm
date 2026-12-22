@@ -44,6 +44,7 @@ See [developer workflows](docs/guide/contributing.md) for fixture replay, inspec
 ## Architecture
 
 - Before editing Go, follow [Go readability](docs/guide/contributing.md#go-readability), including lint and layout checks.
+- Keep methods in the file that declares their struct. `scripts/test --quick` enforces this with `TestMethodFiles`.
 - Document the current API and behavior only. Update examples in place, without migration guides or obsolete call signatures.
 - Read `ARCHITECTURE.md` for ownership and frame order. Keep it current.
 - `internal/architecture` checks native and wasm imports. Classify new packages there.

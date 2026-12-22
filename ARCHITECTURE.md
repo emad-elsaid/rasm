@@ -11,7 +11,7 @@ The [original port record](docs/history/port.md) is historical; no external chec
 - Style: each context owns its palette, text settings, scale and layout epoch. `ThemeRegistry.Apply` takes a snapshot. Reloading a definition never wakes a window.
 - Extensions: embed `rasm.Base`, bind components with `rasm.InitBase`, and implement the capabilities you need.
 - Identity: custom event kinds, accessibility nodes and pixmap frames use comparable keys. Compare them with `==`. They need no registry or process-wide sequence.
-- Shared data: packages keep lookup tables private and return values or copies. All overlapping EGL clients of a native display must use the same `gpu.Runtime`. Its final lease terminates the display.
+- Shared data: use constants and direct lookups for fixed mappings. Production lookup tables use private fixed arrays, never package-level map or slice literals. Return values or copies. All overlapping EGL clients of a native display must use the same `gpu.Runtime`. Its final lease terminates the display.
 - Native resources: each X11 presenter owns its Xlib display and library reference. Metal and Direct3D backends hold their libraries until teardown. Each Cocoa display link owns its frame callback.
 - Native dispatch: Cocoa views retain window callbacks until close. Win32 subclasses pin each window until native destruction. New owners can join a live loop through native windows. Each Windows tray owns its class and DLL references.
 - Android: the UI thread owns an `android.Activity` across NativeActivity recreation. The bootstrap initializes a pthread key once, passes the bridge to Go on its initial stack and installs it in each NativeActivity instance.

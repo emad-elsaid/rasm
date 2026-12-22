@@ -9,7 +9,6 @@ import (
 
 	"github.com/ebitengine/purego/objc"
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
 // Device borrows the presenter's Metal device.
@@ -69,15 +68,6 @@ func (c *Context) CommandBuffer() objc.ID {
 // Texture returns the borrowed MTLTexture to use as a color attachment.
 func (c *Context) Texture() objc.ID {
 	return c.texture
-}
-
-func (b *Backend) newSurface(w, h int) (frame.Surface, error) {
-	id := b.newTexture(w, h, bgra8)
-	if id == 0 {
-		return nil, errors.New("metal: cannot allocate widget texture")
-	}
-
-	return &surface{b, id}, nil
 }
 
 func (s *surface) Render(t gpu.Target, fn gpu.RenderFunc) error {

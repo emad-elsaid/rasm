@@ -7,11 +7,7 @@
 package x11
 
 import (
-	"cmp"
-	"slices"
 	"time"
-
-	"github.com/emad-elsaid/rasm"
 )
 
 type windowTimer struct {
@@ -22,136 +18,9 @@ type windowTimer struct {
 	fn   func() // host timer callback (Host.After)
 }
 
-// After schedules f on the loop; Stop cancels it.
-func (w *Window) After(delay time.Duration, f func()) rasm.Timer {
-	if f == nil {
-		return nil
-	}
-
-	w.mu.Lock()
-
-	key := w.nextHostTimer
-	w.nextHostTimer--
-
-	w.timers[key] = &windowTimer{key: key, due: time.Now().Add(max(0, delay)), fn: f}
-	w.mu.Unlock()
-	w.wakeLoop()
-
-	return timerHandle{w: w, key: key}
-}
-
 type timerHandle struct {
 	w   *Window
 	key int64
-}
-
-// Timer schedules a one-shot event after delay and returns its positive ID.
-func (w *Window) Timer(delay time.Duration) int {
-	w.mu.Lock()
-
-	id := w.nextTimer
-	w.nextTimer++
-
-	w.timers[int64(id)] = &windowTimer{
-		id:   id,
-		due:  time.Now().Add(max(0, delay)),
-		user: true,
-	}
-	w.mu.Unlock()
-	w.wakeLoop()
-
-	return id
-}
-
-// CancelTimer cancels a pending timer by ID and ignores unknown IDs.
-func (w *Window) CancelTimer(id int) {
-	if id <= 0 {
-		return
-	}
-
-	w.mu.Lock()
-	delete(w.timers, int64(id))
-	w.mu.Unlock()
-}
-
-func (w *Window) waitDuration() time.Duration {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-
-	if w.xid == 0 {
-		return -1 // Closed windows have no timer deadline.
-	}
-
-	wait := time.Duration(-1)
-	if w.renderPending {
-		wait = 0
-		if !w.frameDue.IsZero() {
-			wait = max(time.Until(w.frameDue), 0)
-		}
-	}
-
-	now := time.Now()
-	for _, t := range w.timers {
-		d := max(t.due.Sub(now), 0)
-		if wait < 0 || d < wait {
-			wait = d
-		}
-	}
-
-	return wait
-}
-
-func (w *Window) runDueTimers() {
-	now := time.Now()
-
-	var due []windowTimer
-
-	w.mu.Lock()
-
-	if w.xid == 0 {
-		w.mu.Unlock()
-
-		return
-	}
-
-	for key, t := range w.timers {
-		if !t.due.After(now) {
-			due = append(due, *t)
-
-			delete(w.timers, key)
-		}
-	}
-
-	cb := w.cb
-	w.mu.Unlock()
-	slices.SortFunc(due, func(a, b windowTimer) int { return cmp.Compare(a.id, b.id) })
-
-	for _, t := range due {
-		if t.user {
-			if cb.OnTimer != nil {
-				cb.OnTimer(cb.Data, w, t.id)
-			}
-		} else if t.fn != nil {
-			t.fn()
-		}
-
-		w.mu.Lock()
-
-		closed := w.xid == 0
-		w.mu.Unlock()
-
-		if closed {
-			return
-		}
-	}
-}
-
-func (w *Window) refreshInterval() time.Duration {
-	if w.refresh > 0 {
-		return w.refresh
-	}
-
-	return time.Second / 60
 }
 
 func (h timerHandle) Stop() {

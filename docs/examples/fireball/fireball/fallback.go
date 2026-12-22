@@ -8,54 +8,6 @@ import (
 
 const fireNoiseSize = 256
 
-func (f *Fireball) shade(dst []byte, width, height int) {
-	seconds := f.elapsed.Seconds()
-
-	if width <= 0 || height <= 0 || len(dst) < width*height*4 {
-		return
-	}
-
-	minDim := float64(min(width, height))
-	radius := minDim * 0.22
-	cx, cy := float64(width)*0.5, float64(height)*0.66
-	flowTime := seconds * 0.68
-	fineTime := seconds * 1.35
-
-	for y := range height {
-		py := float64(y) + 0.5
-		if py < cy {
-			py = cy + (py-cy)/f.heightScale
-		}
-
-		for x := range width {
-			px := float64(x) + 0.5
-			dx := (px - cx) / radius
-			dy := (py - cy) / radius
-
-			if math.Abs(dx) > 1.55 || dy < -2.75 || dy > 1.45 {
-				i := (y*width + x) * 4
-
-				dst[i], dst[i+1], dst[i+2], dst[i+3] = 0, 0, 0, 255
-
-				continue
-			}
-
-			red, green, blue := fireColor(px, py, dx, dy, radius, seconds, flowTime, fineTime)
-
-			i := (y*width + x) * 4
-
-			if f.hue != 30 {
-				red, green, blue = shiftFireballColor(red, green, blue, (f.hue-30)/360)
-			}
-
-			dst[i] = byte(clamp255(red * f.brightness))
-			dst[i+1] = byte(clamp255(green * f.brightness))
-			dst[i+2] = byte(clamp255(blue * f.brightness))
-			dst[i+3] = 255
-		}
-	}
-}
-
 func fireColor(px, py, dx, dy, radius, seconds, flowTime, fineTime float64) (float64, float64, float64) {
 	// Warp advected noise into rising, curling sheets of flame.
 	wx := dx + (noiseAt(px*0.022, py*0.018+flowTime)-0.5)*0.78

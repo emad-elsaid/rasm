@@ -10,97 +10,11 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"unicode/utf16"
 
 	"golang.org/x/image/font/sfnt"
 )
-
-// TextFontDir returns the directory at search index i, starting with RASM_FONT_DIR when set.
-func (tr *TextResources) TextFontDir(i int) (dir string, ok bool) {
-	dirs := tr.fontDirs()
-	if i < 0 || i >= len(dirs) {
-		return "", false
-	}
-
-	return dirs[i], true
-}
-
-// FontIndexReady reports whether the installed families are indexed.
-func (tr *TextResources) FontIndexReady() bool {
-	tr.indexMu.Lock()
-	defer tr.indexMu.Unlock()
-
-	return tr.index != nil
-}
-
-// RescanFonts clears cached fonts and resolved faces so the next lookup scans the directories again.
-func (tr *TextResources) RescanFonts() {
-	tr.resetFontIndex()
-	tr.flushFontCaches()
-}
-
-// fontDirs searches RASM_FONT_DIR before platform font directories.
-func (tr *TextResources) fontDirs() []string {
-	if tr.dirs != nil {
-		return tr.dirs
-	}
-
-	var dirs []string
-
-	add := func(dir string) {
-		if dir != "" {
-			dirs = append(dirs, dir)
-		}
-	}
-	add(os.Getenv("RASM_FONT_DIR"))
-
-	switch runtime.GOOS {
-	case "windows":
-		win := os.Getenv("WINDIR")
-		if win == "" {
-			win = "C:/Windows"
-		}
-
-		add(win + "/Fonts")
-
-		if local := os.Getenv("LOCALAPPDATA"); local != "" {
-			add(local + "/Microsoft/Windows/Fonts")
-		}
-	case "darwin", "ios":
-		add("/System/Library/Fonts")
-		add("/System/Library/Fonts/Supplemental")
-		add("/Library/Fonts")
-
-		if home := os.Getenv("HOME"); home != "" {
-			add(home + "/Library/Fonts")
-		}
-	case "android":
-		// the system's Noto set (CJK, Thai, Indic, symbols ...) and a vendor's extra fonts
-		add("/system/fonts")
-		add("/product/fonts")
-	default:
-		for _, dir := range []string{
-			"/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/dejavu",
-			"/usr/share/fonts/TTF", "/usr/share/fonts/truetype/liberation",
-			"/usr/share/fonts/liberation", "/usr/share/fonts/truetype/noto",
-			"/usr/share/fonts/noto", "/usr/share/fonts/google-noto",
-			"/usr/share/fonts/opentype/noto", "/usr/share/fonts/noto-cjk",
-			"/usr/share/fonts/google-noto-cjk", "/usr/share/fonts/truetype",
-			"/usr/local/share/fonts", "/usr/share/fonts",
-		} {
-			add(dir)
-		}
-
-		if home := os.Getenv("HOME"); home != "" {
-			add(home + "/.local/share/fonts")
-			add(home + "/.fonts")
-		}
-	}
-
-	return dirs
-}
 
 // namedFace identifies an installed font face by family name.
 type namedFace struct {
@@ -113,84 +27,6 @@ type namedFace struct {
 type fontIndex struct {
 	paths []string
 	named []namedFace
-}
-
-// warmFontIndex starts a background scan once per index generation.
-func (tr *TextResources) warmFontIndex() {
-	tr.indexMu.Lock()
-
-	if tr.index != nil || tr.indexWait != nil {
-		tr.indexMu.Unlock()
-
-		return
-	}
-
-	wait := make(chan struct{})
-
-	tr.indexWait = wait
-
-	gen := tr.indexGen
-	tr.indexMu.Unlock()
-
-	dirs := tr.fontDirs() // read on this thread: the goroutine owns no globals
-
-	go tr.fontIndexBuildAndPublish(gen, wait, dirs)
-}
-
-// indexReady starts the scan if needed and waits for the index.
-func (tr *TextResources) indexReady() *fontIndex {
-	for {
-		tr.indexMu.Lock()
-
-		if tr.index != nil {
-			idx := tr.index
-			tr.indexMu.Unlock()
-
-			return idx
-		}
-
-		if wait := tr.indexWait; wait != nil {
-			tr.indexMu.Unlock()
-			<-wait
-
-			continue
-		}
-
-		wait := make(chan struct{})
-
-		tr.indexWait = wait
-
-		gen := tr.indexGen
-		tr.indexMu.Unlock()
-		tr.fontIndexBuildAndPublish(gen, wait, tr.fontDirs())
-	}
-}
-
-func (tr *TextResources) fontIndexBuildAndPublish(gen uint, wait chan struct{}, dirs []string) {
-	idx := buildFontIndex(dirs)
-
-	tr.indexMu.Lock()
-
-	if gen == tr.indexGen { // a reset since: don't publish a stale read
-		tr.index = idx
-	}
-
-	if tr.indexWait == wait {
-		tr.indexWait = nil
-	}
-
-	tr.indexMu.Unlock()
-	close(wait)
-}
-
-func (tr *TextResources) resetFontIndex() {
-	tr.indexMu.Lock()
-
-	tr.indexGen++
-
-	tr.index = nil
-	tr.indexWait = nil
-	tr.indexMu.Unlock()
 }
 
 func buildFontIndex(dirs []string) *fontIndex {
@@ -525,40 +361,4 @@ func sameName(a, b string) bool {
 	}
 
 	return true
-}
-
-// fontNamed finds the closest installed style, weighting bold twice as heavily as italic.
-func (tr *TextResources) fontNamed(family string, style int) (path string, index, have int, ok bool) {
-	idx := tr.indexReady()
-	best, bestCost := -1, 99
-
-	for i := range idx.named {
-		e := &idx.named[i]
-		if !sameName(e.family, family) {
-			continue
-		}
-
-		diff := e.style ^ style
-		cost := 0
-
-		if diff&FontBold != 0 {
-			cost += 2
-		}
-
-		if diff&FontItalic != 0 {
-			cost++
-		}
-
-		if cost < bestCost {
-			best, bestCost = i, cost
-		}
-	}
-
-	if best < 0 {
-		return "", 0, 0, false
-	}
-
-	e := &idx.named[best]
-
-	return idx.paths[e.file], e.index, e.style, true
 }

@@ -7,6 +7,7 @@ package metal
 import (
 	"errors"
 	"fmt"
+	"math"
 	"runtime"
 
 	"github.com/ebitengine/purego"
@@ -251,6 +252,23 @@ func (b *Backend) Close() {
 	b.sink = gpu.FuncSink{}
 }
 
+// ReadFrame copies the retained frame as top-down premultiplied ARGB words.
+func (b *Backend) ReadFrame() ([]uint32, error) {
+	if b.err != nil {
+		return nil, b.err
+	}
+
+	if b.device == 0 || b.target == 0 {
+		return nil, errors.New("metal: no offscreen frame")
+	}
+
+	pixels, err := b.readPixels()
+
+	b.err = err
+
+	return pixels, err
+}
+
 func (b *Backend) sample(x, y int) (uint32, bool) {
 	if x < 0 || y < 0 || x >= b.batch.Width() || y >= b.batch.Height() {
 		return 0, false
@@ -346,4 +364,455 @@ func (b *Backend) pipeline(lib objc.ID, kind frame.DrawKind) (objc.ID, error) {
 	}
 
 	return p, nil
+}
+
+func (b *Backend) begin(w, h int) {
+	if b.atlas.Stale(b.batch.TextResources()) {
+		b.atlas.Reset()
+
+		for _, id := range b.pages {
+			send(id, "release")
+		}
+
+		b.pages = nil
+	}
+
+	if w != b.batch.Width() || h != b.batch.Height() {
+		send(b.target, "release")
+
+		b.target = 0
+	}
+
+	b.batch.Begin(w, h)
+}
+
+func (b *Backend) end() error {
+	defer pool()()
+	defer b.targets.End()
+	defer b.releaseTextures()
+
+	b.presented = false
+	if b.err != nil || b.batch.Width() == 0 || b.batch.Height() == 0 {
+		return b.Err()
+	}
+
+	const load, clearTarget = 1, 2
+
+	action := load
+
+	if b.target == 0 {
+		b.target = b.newTexture(b.batch.Width(), b.batch.Height(), bgra8)
+		action = clearTarget
+	}
+
+	if b.target == 0 {
+		b.err = errors.New("metal: no render target")
+
+		return b.Err()
+	}
+
+	pass := send(class("MTLRenderPassDescriptor"), "renderPassDescriptor")
+	color := send(send(pass, "colorAttachments"), "objectAtIndexedSubscript:", 0)
+	send(color, "setTexture:", b.target)
+	send(color, "setClearColor:", clearColor{})
+	send(color, "setLoadAction:", action)
+	send(color, "setStoreAction:", 1)
+
+	cmd := send(b.queue, "commandBuffer")
+	encoder := send(cmd, "renderCommandEncoderWithDescriptor:", pass)
+
+	if encoder == 0 {
+		b.err = errors.New("metal: no render command encoder")
+
+		return b.Err()
+	}
+
+	b.encode(encoder)
+	send(encoder, "endEncoding")
+
+	if b.err != nil {
+		return b.Err()
+	}
+
+	if b.layer != 0 {
+		b.present(cmd)
+
+		if b.err != nil {
+			return b.Err()
+		}
+	}
+
+	b.err = submit(cmd)
+
+	return b.Err()
+}
+
+func (b *Backend) present(cmd objc.ID) {
+	drawable := send(b.layer, "nextDrawable")
+	dst := send(drawable, "texture")
+
+	if dst == 0 || int(send(dst, "width")) != b.batch.Width() || int(send(dst, "height")) != b.batch.Height() {
+		return
+	}
+
+	blit := send(cmd, "blitCommandEncoder")
+	if blit == 0 {
+		b.err = errors.New("metal: no presentation blit encoder")
+
+		return
+	}
+
+	send(blit, "copyFromTexture:toTexture:", b.target, dst)
+	send(blit, "endEncoding")
+	send(cmd, "presentDrawable:", drawable)
+
+	b.presented = true
+}
+
+func (b *Backend) encode(enc objc.ID) {
+	w, h := b.batch.Width(), b.batch.Height()
+	if data := b.batch.Data(); len(data) > 0 {
+		vbo := send(b.device, "newBufferWithBytes:length:options:", &data[0], len(data), 0)
+		if vbo == 0 {
+			b.err = errors.New("metal: vertex buffer allocation failed")
+
+			return
+		}
+
+		defer send(vbo, "release")
+
+		size := [2]float32{float32(w), float32(h)}
+
+		send(enc, "setVertexBuffer:offset:atIndex:", vbo, 0, 0)
+		send(enc, "setVertexBytes:length:atIndex:", &size[0], 8, 1)
+	}
+
+	var (
+		last     frame.DrawKind
+		previous scissor
+		bound    texture
+	)
+
+	for _, d := range b.batch.Draws() {
+		box, ok := clip(d, w, h)
+		if !ok {
+			continue
+		}
+
+		if box != previous {
+			send(enc, "setScissorRect:", box)
+
+			previous = box
+		}
+
+		if last != d.Kind {
+			send(enc, "setRenderPipelineState:", b.pipelines[d.Kind])
+
+			last = d.Kind
+		}
+
+		b.draw(enc, d, &bound)
+	}
+}
+
+func (b *Backend) draw(enc objc.ID, d frame.Draw, bound *texture) {
+	const triangles = 3
+
+	if d.Kind == frame.DrawClear {
+		send(enc, "setFragmentBytes:length:atIndex:", &d.Color[0], 16, 0)
+		send(enc, "drawPrimitives:vertexStart:vertexCount:", triangles, 0, 3)
+
+		return
+	}
+
+	if d.Kind == frame.DrawLCD {
+		send(enc, "setBlendColorRed:green:blue:alpha:", d.Color[0], d.Color[1], d.Color[2], float32(1))
+	}
+
+	t := texture{b.white, b.nearest}
+	if d.Texture <= frame.TargetSlot {
+		t = texture{frame.Sample[*surface](&b.targets, d.Texture).id, b.linear}
+	} else if d.Texture != frame.BlankTexture {
+		t = b.textures[d.Texture]
+	}
+
+	if bound.id != t.id {
+		send(enc, "setFragmentTexture:atIndex:", t.id, 0)
+	}
+
+	if bound.sampler != t.sampler {
+		send(enc, "setFragmentSamplerState:atIndex:", t.sampler, 0)
+	}
+
+	*bound = t
+
+	send(enc, "drawPrimitives:vertexStart:vertexCount:", triangles, d.First, d.Count)
+}
+
+func (b *Backend) readPixels() ([]uint32, error) {
+	defer pool()()
+
+	w, h := b.batch.Width(), b.batch.Height()
+	pitch := (w*4 + 255) &^ 255
+	buf := send(b.device, "newBufferWithLength:options:", pitch*h, 0)
+
+	if buf == 0 {
+		return nil, errors.New("metal: readback allocation failed")
+	}
+
+	defer send(buf, "release")
+
+	cmd := send(b.queue, "commandBuffer")
+	blit := send(cmd, "blitCommandEncoder")
+
+	if blit == 0 {
+		return nil, errors.New("metal: no blit encoder")
+	}
+
+	send(
+		blit,
+		"copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:",
+		b.target,
+		0,
+		0,
+		extent{},
+		extent{w, h, 1},
+		buf,
+		0,
+		pitch,
+		pitch*h,
+	)
+	send(blit, "endEncoding")
+
+	if err := submit(cmd); err != nil {
+		return nil, err
+	}
+
+	return copyPixels(buf, w, h, pitch)
+}
+
+func (b *Backend) newSurface(w, h int) (frame.Surface, error) {
+	id := b.newTexture(w, h, bgra8)
+	if id == 0 {
+		return nil, errors.New("metal: cannot allocate widget texture")
+	}
+
+	return &surface{b, id}, nil
+}
+
+func (b *Backend) newTexture(w, h, format int) objc.ID {
+	if !frame.TextureFits(w, h, b.maxTexDim) {
+		return 0
+	}
+
+	defer pool()()
+
+	d := send(
+		class("MTLTextureDescriptor"),
+		"texture2DDescriptorWithPixelFormat:width:height:mipmapped:",
+		format,
+		w,
+		h,
+		false,
+	)
+	if format == bgra8 {
+		send(d, "setUsage:", 5)
+		send(d, "setStorageMode:", 2)
+	}
+
+	return send(b.device, "newTextureWithDescriptor:", d)
+}
+
+func (b *Backend) upload(w, h int, pixels []byte) objc.ID {
+	if !frame.TextureFits(w, h, b.maxTexDim) || len(pixels) < w*h*4 {
+		return 0
+	}
+
+	id := b.newTexture(w, h, rgba8)
+	if id == 0 {
+		b.err = errors.New("metal: texture allocation failed")
+
+		return 0
+	}
+
+	send(
+		id,
+		"replaceRegion:mipmapLevel:withBytes:bytesPerRow:",
+		region{Width: w, Height: h, Depth: 1},
+		0,
+		&pixels[0],
+		w*4,
+	)
+
+	return id
+}
+
+func (b *Backend) slot(id objc.ID, nearest bool) int {
+	if id == 0 {
+		return frame.BlankTexture
+	}
+
+	sampler := b.linear
+	if nearest {
+		sampler = b.nearest
+	}
+
+	b.textures = append(b.textures, texture{id, sampler})
+
+	return len(b.textures) - 1
+}
+
+func (b *Backend) releaseTextures() {
+	for _, t := range b.textures {
+		send(t.id, "release")
+	}
+
+	b.textures = b.textures[:0]
+	b.pageSlots = b.pageSlots[:0]
+}
+
+func (b *Backend) image(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32, alpha float32, flags int) {
+	if !frame.VisibleImage(img, w, h, alpha) || !frame.TextureFits(img.W, img.H, b.maxTexDim) {
+		return
+	}
+
+	uv, ok := frame.ImageSourceUV(img.W, img.H, src)
+	if !ok {
+		return
+	}
+
+	id := b.imageTexture(img)
+	if id == 0 {
+		return
+	}
+
+	slot := b.slot(id, flags&gpu.ImageNearest != 0)
+	b.batch.TexturedQuad([4]float32{x, y, w, h}, uv, [4]float32{1, 1, 1, alpha}, slot)
+}
+
+func (b *Backend) imageTexture(img *gpu.Pixmap) objc.ID {
+	key := imageKey{img.Key, img.W, img.H, img.Format}
+	if id, found := b.images.Get(key); found {
+		return send(id, "retain")
+	}
+
+	id := b.upload(img.W, img.H, frame.PixmapRGBA(img))
+	if id == 0 || img.Key == (gpu.PixmapKey{}) {
+		return id
+	}
+
+	if old, evicted := b.images.Put(key, send(id, "retain")); evicted {
+		send(old, "release")
+	}
+
+	return id
+}
+
+func (b *Backend) mesh(vertices []gpu.MeshVertex, indices []uint32, id *gpu.Texture, flags int, x, y float32) {
+	if b.err != nil || len(vertices) == 0 || len(indices) < 3 {
+		return
+	}
+
+	slot := frame.BlankTexture
+
+	if id != nil {
+		w, h, data, _, err := frame.MeshTexture(id, b.maxTexDim)
+		if err != nil {
+			b.err = fmt.Errorf("metal: %w", err)
+
+			return
+		}
+
+		slot = b.slot(b.upload(w, h, frame.PremultiplyRGBA(data)), flags&gpu.MeshNearest != 0)
+		if slot < 0 {
+			return
+		}
+	}
+
+	b.batch.Mesh(vertices, indices, slot, x, y)
+}
+
+func (b *Backend) clear(x, y, w, h int, color [4]float32) {
+	if w <= 0 || h <= 0 {
+		return
+	}
+
+	if color[3] != 1 || len(b.atlas.Pages) == 0 {
+		b.batch.Clear(x, y, w, h, color)
+
+		return
+	}
+
+	// A white atlas texel lets opaque backgrounds batch with adjacent glyphs.
+	e, ok := b.atlas.Lookup(frame.GlyphKey{R: -1})
+	if !ok {
+		b.batch.Clear(x, y, w, h, color)
+
+		return
+	}
+
+	slot := b.page(e.Page, b.atlas.Pages[e.Page])
+	uv := b.atlas.UV(e)
+	u, v := (uv[0]+uv[2])/2, (uv[1]+uv[3])/2
+	b.batch.TexturedQuad(
+		[4]float32{float32(x), float32(y), float32(w), float32(h)},
+		[4]float32{u, v, u, v},
+		color,
+		slot,
+	)
+}
+
+func (b *Backend) text(x, y float32, s string, size float32, color [4]float32) {
+	if s == "" || size <= 0 || color[3] <= 0 {
+		return
+	}
+
+	if len(b.atlas.Pages) == 0 {
+		b.atlas.Add(frame.GlyphKey{R: -1}, []byte{255}, 1, 1)
+	}
+
+	if b.atlas.DrawGlyphs(&b.batch, x, y, s, size, color, b.page) {
+		return
+	}
+
+	run, _ := b.batch.TextResources().PrepareText(b.batch.FontFamily(), b.batch.FontFlags(), size, s)
+	_, w, h, ox, oy, ok := run.Mask()
+
+	if !ok || !frame.TextureFits(w, h, b.maxTexDim) {
+		return
+	}
+
+	slot := b.slot(b.upload(w, h, frame.TextRGBA(run)), true)
+	if slot < 0 {
+		return
+	}
+
+	x = float32(math.Floor(float64(x)+0.5)) - float32(ox)
+	y = float32(math.Floor(float64(y)+0.5)) - float32(oy)
+	b.batch.TextQuad([4]float32{x, y, float32(w), float32(h)}, color, slot)
+}
+
+func (b *Backend) page(i int, p *frame.AtlasPage) int {
+	if i == len(b.pages) {
+		id := b.upload(p.W, p.H, p.Pix)
+		if id == 0 {
+			return -1
+		}
+
+		b.pages = append(b.pages, id)
+
+		p.ClearDirty()
+	}
+
+	if x, y, w, h, ok := p.DirtyRect(); ok {
+		box := region{X: x, Y: y, Width: w, Height: h, Depth: 1}
+		send(b.pages[i], "replaceRegion:mipmapLevel:withBytes:bytesPerRow:", box, 0, &p.Pix[(y*p.W+x)*4], p.W*4)
+		p.ClearDirty()
+	}
+
+	if i == len(b.pageSlots) {
+		b.pageSlots = append(b.pageSlots, b.slot(send(b.pages[i], "retain"), true))
+	}
+
+	return b.pageSlots[i]
 }

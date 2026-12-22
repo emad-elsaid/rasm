@@ -10,10 +10,12 @@ package vulkan
 
 import (
 	"fmt"
+	"runtime"
 	"syscall"
 	"unsafe"
 
 	"github.com/ebitengine/purego"
+	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
 // api is the Vulkan function table the presenter calls.
@@ -99,7 +101,7 @@ type api struct {
 	cmdCopyBufferToImage2 func(uint64, *copyBufferToImageInfo2)
 	cmdPipelineBarrier    func(uint64, uint32, uint32, uint32, uint32, unsafe.Pointer,
 		uint32, unsafe.Pointer, uint32, *imageMemoryBarrier)
-	cmdPushConstants func(uint64, uint64, uint32, uint32, uint32, unsafe.Pointer)
+	cmdPushConstants func(uint64, uint64, uint32, uint32, uint32, *[2]float32)
 
 	createFence   func(uint64, *fenceCreateInfo, unsafe.Pointer, *uint64) int32
 	destroyFence  func(uint64, uint64, unsafe.Pointer)
@@ -356,4 +358,38 @@ func (a *api) commandEntries() []deviceEntry {
 		{"vkUpdateDescriptorSets", &a.updateDescSets},
 		{"vkFreeDescriptorSets", &a.freeDescSets},
 	}
+}
+
+func (a *api) createWithExtensions(ci *instanceCreateInfo, inst *uint64, list []string) int32 {
+	raw := extensionPointers(list)
+
+	ci.EnabledExtensionCount, ci.PPEnabledExtensionNames = frame.Uint32(len(raw)), nil
+
+	if len(raw) > 0 {
+		ci.PPEnabledExtensionNames = &raw[0]
+	}
+
+	res := a.createInstance(ci, nil, inst)
+
+	runtime.KeepAlive(raw)
+
+	return res
+}
+
+func (a *api) checkHeadless(inst uint64) bool {
+	if a.createHeadlessSurface == nil {
+		return false
+	}
+
+	hs := headlessSurfaceCreateInfoEXT{SType: stHeadlessSurfaceCreateInfoEXT}
+
+	var surface uint64
+
+	if res := a.createHeadlessSurface(inst, &hs, nil, &surface); res != 0 || surface == 0 {
+		return false
+	}
+
+	a.destroySurface(inst, surface, nil)
+
+	return true
 }

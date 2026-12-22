@@ -35,7 +35,8 @@ var (
 `)
 	tests.WriteString(header + "\nfunc allSVGs() []Icon {\nreturn []Icon{\n")
 
-	for _, src := range svgIcons {
+	for i := range svgIcons {
+		src := svgIcons[i]
 		text := sanitizeSVG(src.svg)
 
 		icon, err := oksvg.ReadIconStream(strings.NewReader(text), oksvg.IgnoreErrorMode)
@@ -73,8 +74,8 @@ var (
 
 	artwork.WriteString(")\n")
 
-	for _, src := range svgIcons {
-		fmt.Fprintf(&artwork, "\nfunc %[1]s() Icon {\nreturn Icon{&art%[1]s}\n}\n", identifier(src.name))
+	for i := range svgIcons {
+		fmt.Fprintf(&artwork, "\nfunc %[1]s() Icon {\nreturn Icon{&art%[1]s}\n}\n", identifier(svgIcons[i].name))
 	}
 
 	tests.WriteString("}\n}\n")

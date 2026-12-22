@@ -5,7 +5,9 @@ package rasm
 import (
 	"cmp"
 	"iter"
+	"math"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/emad-elsaid/rasm/anim"
@@ -115,6 +117,89 @@ func (r Rect) H() int {
 // Inside reports whether the point lies within the rectangle, excluding the maximum edges.
 func (r Rect) Inside(x, y int) bool {
 	return x >= r.Xmin && x < r.Xmax && y >= r.Ymin && y < r.Ymax
+}
+
+// Sanitize swaps reversed endpoints independently on each axis.
+func (r *Rect) Sanitize() {
+	if r.Xmin > r.Xmax {
+		r.Xmin, r.Xmax = r.Xmax, r.Xmin
+	}
+
+	if r.Ymin > r.Ymax {
+		r.Ymin, r.Ymax = r.Ymax, r.Ymin
+	}
+}
+
+// IsValid reports whether both axes are ordered, allowing zero width or height.
+func (r Rect) IsValid() bool {
+	return r.Xmin <= r.Xmax && r.Ymin <= r.Ymax
+}
+
+// IsEmpty reports whether either dimension is zero or negative.
+func (r Rect) IsEmpty() bool {
+	return r.Xmax <= r.Xmin || r.Ymax <= r.Ymin
+}
+
+// Isect returns the intersection, counting a shared edge or corner as a hit.
+func (r Rect) Isect(other Rect) (Rect, bool) {
+	out := Rect{
+		Xmin: max(r.Xmin, other.Xmin), Ymin: max(r.Ymin, other.Ymin),
+		Xmax: min(r.Xmax, other.Xmax), Ymax: min(r.Ymax, other.Ymax),
+	}
+	if out.Xmax < out.Xmin || out.Ymax < out.Ymin {
+		return Rect{}, false
+	}
+
+	return out, true
+}
+
+// IsectPt includes points on all four edges.
+func (r Rect) IsectPt(x, y int) bool {
+	return x >= r.Xmin && x <= r.Xmax && y >= r.Ymin && y <= r.Ymax
+}
+
+// Union grows r to include other.
+func (r *Rect) Union(other Rect) {
+	r.Xmin = min(r.Xmin, other.Xmin)
+	r.Ymin = min(r.Ymin, other.Ymin)
+	r.Xmax = max(r.Xmax, other.Xmax)
+	r.Ymax = max(r.Ymax, other.Ymax)
+}
+
+// SizeX returns the horizontal extent, equivalent to W.
+func (r Rect) SizeX() int {
+	return r.W()
+}
+
+// SizeY returns the vertical extent, equivalent to H.
+func (r Rect) SizeY() int {
+	return r.H()
+}
+
+// Translate shifts both corners by the given offsets.
+func (r *Rect) Translate(x, y int) {
+	r.Xmin += x
+	r.Ymin += y
+	r.Xmax += x
+	r.Ymax += y
+}
+
+// CentX returns the horizontal midpoint truncated toward zero.
+func (r Rect) CentX() int {
+	return (r.Xmin + r.Xmax) / 2
+}
+
+// CentY returns the vertical midpoint truncated toward zero.
+func (r Rect) CentY() int {
+	return (r.Ymin + r.Ymax) / 2
+}
+
+// Resize sets width x and height y around the current integer center.
+func (r *Rect) Resize(x, y int) {
+	r.Xmin = r.CentX() - x/2
+	r.Ymin = r.CentY() - y/2
+	r.Xmax = r.Xmin + x
+	r.Ymax = r.Ymin + y
 }
 
 // Corner flags use screen coordinates, with top at the smaller y value.
@@ -298,14 +383,6 @@ func constructedBase(w Widget) *Base {
 // Type returns the widget type name from its metadata.
 func (n *Base) Type() string {
 	return n.Meta.Name
-}
-
-// MeasureReset invalidates all measurements and requests a full layout and redraw.
-func (ctx *Context) MeasureReset() {
-	ctx.measureEpoch = new(LayoutEpoch)
-	ctx.LayoutDirty = true
-	ctx.FullDirty = true
-	ctx.Request()
 }
 
 // Ctx returns the context containing the widget, or nil if detached.
@@ -562,6 +639,323 @@ func (n *Base) IsWithin(subtree *Base) bool {
 	return false
 }
 
+// A11yID identifies an item by index or the widget itself for -1, even across context moves.
+func (n *Base) A11yID(item int) A11yID {
+	if n.a11yToken == nil {
+		n.a11yToken = new(byte)
+	}
+
+	return A11yID{token: n.a11yToken, item: item}
+}
+
+// ReleaseA11ySubtree unlinks the widgets held by this node.
+func (n *Base) ReleaseA11ySubtree() {
+	if n.A11ySub == nil {
+		return
+	}
+
+	for i := range n.A11ySub.Nodes {
+		if w := n.A11ySub.Nodes[i].Widget; w != nil && w.A11yHolder == n {
+			w.A11yHolder = nil
+		}
+	}
+
+	n.A11ySub = nil
+}
+
+// ReleaseA11y removes both directions of a widget's accessibility links.
+func (n *Base) ReleaseA11y() {
+	n.ReleaseA11ySubtree()
+
+	if holder := n.A11yHolder; holder != nil && holder.A11ySub != nil {
+		nodes := holder.A11ySub.Nodes
+		for i := range nodes {
+			if nodes[i].Widget == n {
+				nodes[i].Widget = nil
+			}
+		}
+	}
+
+	n.A11yHolder = nil
+}
+
+// AnimationVisible excludes hidden widgets and descendants of collapsed containers.
+func (n *Base) AnimationVisible() bool {
+	for p := range n.Lineage() {
+		if !p.Visible() || (p.Meta.Flags&ClsCollapsible != 0 && p != n && collapsed(p)) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// AnimationPlayer returns the owning context's player or a private clock until mounted.
+func (n *Base) AnimationPlayer() *anim.Player {
+	if ctx := n.Ctx(); ctx != nil && ctx.Playback != nil {
+		return ctx.Playback
+	}
+
+	if n.detached == nil {
+		n.detached = anim.NewPlayer()
+	}
+
+	return n.detached
+}
+
+// AnimationTarget returns the shared widget motion target, or nil in noanim builds.
+func (n *Base) AnimationTarget() anim.Target {
+	if !anim.Available() {
+		return nil
+	}
+
+	if owner, ok := n.owner().(anim.Target); ok {
+		return owner
+	}
+
+	return n
+}
+
+// AnimationValue returns RGBA or a scalar in the first component, its unit and read status.
+func (n *Base) AnimationValue(prop int) ([4]float32, int, bool) {
+	return animationValue(n, prop)
+}
+
+// SetAnimationValue treats four components as RGBA and any other nonempty input as a scalar.
+func (n *Base) SetAnimationValue(prop int, value []float32, unit int) {
+	setAnimationValue(n, prop, value, unit)
+}
+
+// UpdateStyle sets a style flag and invalidates drawing or layout on change.
+func (n *Base) UpdateStyle(field *bool, on, layout bool) {
+	n.Stale()
+
+	if *field == on {
+		return
+	}
+
+	*field = on
+
+	if layout {
+		n.Relayout()
+	}
+
+	n.Invalidate()
+}
+
+// Contains reports whether the point lies inside the widget, excluding the right and bottom edges.
+func (n *Base) Contains(x, y int) bool {
+	return x >= n.X && x < n.X+n.W && y >= n.Y && y < n.Y+n.H
+}
+
+// Hovered reports whether the widget is enabled and under the pointer.
+func (n *Base) Hovered() bool {
+	return IsHovered(n.Widget)
+}
+
+// Pressed reports whether the widget is both grabbed and hovered.
+func (n *Base) Pressed() bool {
+	return IsPressed(n.Widget)
+}
+
+// SetGeometry replaces frame layout settings, preserving any screen region on the child.
+func (n *Base) SetGeometry(g Geom) {
+	g.Rowspan = max(1, g.Rowspan)
+	g.Columnspan = max(1, g.Columnspan)
+
+	if n.Geom != nil {
+		if g.Region == nil {
+			g.Region = n.Geom.Region
+		}
+
+		if *n.Geom == g {
+			return
+		}
+	}
+
+	n.Geom = &g
+	n.Relayout()
+}
+
+// RequestFrame schedules a frame after delay, or immediately for nonpositive delays.
+func (n *Base) RequestFrame(delay time.Duration) {
+	c := n.frame
+	if c == nil {
+		return
+	}
+
+	ctx := n.Ctx()
+
+	if delay <= 0 {
+		c.wantFrame = true
+
+		if ctx != nil {
+			ctx.Request()
+		}
+
+		return
+	}
+
+	now := ctx.Now()
+	at := now + min(delay, math.MaxInt64-now)
+
+	if c.wakeAt == 0 || at < c.wakeAt {
+		c.wakeAt = at
+	}
+
+	if ctx != nil {
+		ctx.armTimer()
+	}
+}
+
+// MoveHandlers transfers callbacks and their attached state when a widget takes over a template.
+func (n *Base) MoveHandlers(from Widget) {
+	src := BaseOf(from)
+	if src == nil || n == src {
+		return
+	}
+
+	if MotionOf(n) != nil {
+		anim.KillTarget(n, -1)
+	}
+
+	n.On, src.On = src.On, nil
+	n.handler, src.handler = src.handler, nil
+
+	if m := MotionOf(n); m != nil {
+		anim.KillTarget(src, -1)
+		mountMotion(n, m)
+	}
+}
+
+// SetDescription supplies the text shown in the widget's tooltip.
+func (n *Base) SetDescription(s string) {
+	n.Stale()
+
+	n.Desc = s
+}
+
+// SetWeight sets the relative share of available layout space.
+func (n *Base) SetWeight(w float32) {
+	n.Stale()
+
+	n.Weight = w
+	Relayout(n)
+}
+
+// SetFill controls whether the widget fills its allotted space.
+func (n *Base) SetFill(on bool) {
+	n.Stale()
+
+	n.Fill = Btoi(on)
+	Relayout(n)
+}
+
+// SetHeight sets the requested height in widget units.
+func (n *Base) SetHeight(u float32) {
+	n.Stale()
+
+	n.HeightUnits = u
+	Relayout(n)
+}
+
+// SetFontScale scales text relative to the default font size.
+func (n *Base) SetFontScale(s float32) {
+	n.Stale()
+
+	n.FontScale = s
+	Relayout(n)
+	Invalidate(n)
+}
+
+// SetRadius overrides the corner radius; a negative value restores the default.
+func (n *Base) SetRadius(r float32) {
+	n.Stale()
+
+	n.HasRadius = r >= 0
+	n.Radius = r
+	Invalidate(n)
+}
+
+// SetCursor overrides the hover cursor; a negative value restores the widget default.
+func (n *Base) SetCursor(c int) {
+	n.Stale()
+
+	n.CursorOverride = max(c+1, 0)
+	if ctx := n.Ctx(); ctx != nil && (ctx.Hover == n || ctx.Grab == n) {
+		ctx.UpdateCursor()
+	}
+}
+
+// SetVisible includes or excludes the widget from layout and drawing.
+func (n *Base) SetVisible(on bool) {
+	n.setInteractive(&n.visible, on, true)
+}
+
+// SetEnabled controls whether the widget accepts interaction.
+func (n *Base) SetEnabled(on bool) {
+	n.setInteractive(&n.enabled, on, false)
+}
+
+// SetEvents enables direct input and configuration events on the node.
+func (n *Base) SetEvents(on bool) {
+	n.UpdateStyle(&n.events, on, false)
+}
+
+// SetViewEvents requests notifications when the visible range changes.
+func (n *Base) SetViewEvents(on bool) {
+	n.Stale()
+
+	if on == n.ViewEventsEnabled() {
+		return
+	}
+
+	if on {
+		if ctx := n.Ctx(); ctx != nil {
+			ctx.hasViewListeners = true
+		}
+
+		n.viewSeen = new([4]float32)
+	} else {
+		n.viewSeen = nil
+	}
+
+	n.Invalidate()
+}
+
+// HeightValue returns the requested height in widget units, not the allocated pixel height.
+func (n *Base) HeightValue() float64 {
+	return float64(n.HeightUnits)
+}
+
+// ForgetTween releases a removed part's paint tracks even if the widget is clipped.
+func (n *Base) ForgetTween(key any) {
+	if n.visuals != nil {
+		delete(n.visuals.values, key)
+		delete(n.visuals.styles, key)
+	}
+}
+
+// Has reports whether the widget has any requested capability; nil nodes have none.
+func (n *Base) Has(want Capability) bool {
+	return n != nil && n.Meta.Has(want)
+}
+
+// ShiftTree translates a subtree for painting; undo the shift before returning from DrawTree.
+func (n *Base) ShiftTree(dx, dy int) {
+	n.X += dx
+	n.Y += dy
+
+	if g := n.Geom; g != nil && g.HasClip {
+		g.Clip[0] += dx
+		g.Clip[1] += dy
+	}
+
+	for _, c := range n.Kids {
+		c.ShiftTree(dx, dy)
+	}
+}
+
 func (n *Base) freeTree(ctx *Context, hooks *A11yHooks) {
 	if hooks != nil {
 		hooks.NodeFree(n)
@@ -657,25 +1051,6 @@ func rgbaBytes(c [4]float32) [4]uint8 {
 	return out
 }
 
-func (v *TextInput) followEdit() {
-	editor := nodeEditing(v.owner)
-	if editor == nil {
-		return
-	}
-
-	old := editor.Edit
-	if old == nil || old.Text == v.Text {
-		return
-	}
-
-	fresh := NewTextEdit(v.Text, false)
-
-	fresh.Mask = old.Mask
-	fresh.Caret = min(old.Caret, fresh.Len)
-	fresh.Anchor = -1
-	editor.Edit = fresh
-}
-
 // TextEdit holds text, selection, composition and undo state for an active edit.
 type TextEdit struct {
 	Text   string
@@ -738,4 +1113,185 @@ func (n *Base) owner() Widget {
 	}
 
 	return n.Widget
+}
+
+func (n *Base) detachA11yLinks(root *Base) {
+	if holder := n.A11yHolder; holder != nil && !holder.IsWithin(root) {
+		holder.unlinkCrossingWidgets(root)
+	}
+
+	n.unlinkCrossingWidgets(root)
+
+	for _, child := range n.Kids {
+		child.detachA11yLinks(root)
+	}
+}
+
+func (n *Base) unlinkCrossingWidgets(root *Base) {
+	if n.A11ySub == nil {
+		return
+	}
+
+	holderInside := n.IsWithin(root)
+	for i := range n.A11ySub.Nodes {
+		entry := &n.A11ySub.Nodes[i]
+		if entry.Widget == nil || entry.Widget.IsWithin(root) == holderInside {
+			continue
+		}
+
+		entry.Widget.A11yHolder = nil
+		// Keep parent indices stable without turning the widget into a host action.
+		*entry = A11yNode{ID: entry.ID, Parent: entry.Parent}
+	}
+}
+
+func (n *Base) setInteractive(field *bool, on, layout bool) {
+	n.Stale()
+
+	if *field == on {
+		return
+	}
+
+	*field = on
+
+	if layout {
+		n.Relayout()
+	}
+
+	if !on {
+		if w, ok := n.Widget.(interface{ CancelInteraction() }); ok {
+			w.CancelInteraction()
+		}
+
+		if ctx := n.Ctx(); ctx != nil {
+			ctx.forget(n)
+		}
+	}
+
+	n.Invalidate()
+}
+
+func (n *Base) clipExcludes(x, y int) bool {
+	g := n.Geom
+
+	return g != nil && g.HasClip &&
+		(x < g.Clip[0] || y < g.Clip[1] || x >= g.Clip[0]+g.Clip[2] || y >= g.Clip[1]+g.Clip[3])
+}
+
+// nodeKey uses value shortcuts only when the widget has no key handler.
+func (n *Base) nodeKey(e *InputEvent) bool {
+	return NodeKey(n, e)
+}
+
+// DeleteSelection removes the selected text and reports whether there was a selection.
+func (te *TextEdit) DeleteSelection() bool {
+	a, b, ok := te.selection()
+	if !ok {
+		return false
+	}
+
+	te.deleteRange(a, b)
+
+	return true
+}
+
+// TeCaretVisible reports the blink state, restarting the cycle after movement or a length change.
+func (te *TextEdit) TeCaretVisible() bool {
+	now := Now()
+	if te.blinkT0 <= 0 || te.Caret != te.blinkCaret || te.Len != te.blinkLen {
+		te.blinkT0 = now
+		te.blinkCaret = te.Caret
+		te.blinkLen = te.Len
+	}
+
+	return int((now-te.blinkT0)/caretBlink)&1 == 0
+}
+
+// TeNextToggle returns the deadline of the next caret blink.
+func (te *TextEdit) TeNextToggle() time.Duration {
+	now := Now()
+	base := te.blinkT0 // Zero before the first blink.
+
+	return base + (now - base).Truncate(caretBlink) + caretBlink
+}
+
+func (te *TextEdit) selection() (a, b int, ok bool) {
+	if te.Anchor < 0 || te.Anchor == te.Caret {
+		return 0, 0, false
+	}
+
+	a, b = te.Anchor, te.Caret
+	if a > b {
+		a, b = b, a
+	}
+
+	return a, b, true
+}
+
+func (te *TextEdit) deleteRange(a, b int) {
+	te.Text = te.Text[:a] + te.Text[b:]
+	te.Len = len(te.Text)
+	te.Caret = a
+	te.Anchor = -1
+}
+
+func (te *TextEdit) insert(s string) {
+	te.DeleteSelection()
+
+	// no line breaks in single-line fields
+	s = strings.NewReplacer("\n", " ", "\r", " ").Replace(s)
+	te.Text = te.Text[:te.Caret] + s + te.Text[te.Caret:]
+	te.Len = len(te.Text)
+
+	te.Caret += len(s)
+
+	te.Anchor = -1
+}
+
+func (te *TextEdit) moveTo(to int, extend bool) {
+	if extend {
+		if te.Anchor < 0 {
+			te.Anchor = te.Caret
+		}
+	} else {
+		te.Anchor = -1
+	}
+
+	te.Caret = ClampI(to, 0, te.Len)
+}
+
+func (te *TextEdit) selectionShortcut(ctx *Context, ks string) bool {
+	switch {
+	case KeysymIs(ks, "a"):
+		te.Anchor, te.Caret = 0, te.Len
+	case KeysymIs(ks, "c"), KeysymIs(ks, "x"):
+		a, b, selected := te.selection()
+		if !selected {
+			return true
+		}
+
+		if ctx != nil {
+			ctx.ClipboardSet(te.Text[a:b])
+		}
+
+		if KeysymIs(ks, "x") {
+			te.DeleteSelection()
+		}
+	case KeysymIs(ks, "v"):
+		if ctx != nil {
+			te.insert(ctx.ClipboardGet()) // Even an empty paste replaces the selection.
+		}
+	default:
+		return false
+	}
+
+	return true
+}
+
+func (te *TextEdit) maskString() string {
+	if te.Mask == 0 {
+		return ""
+	}
+
+	return string(te.Mask)
 }

@@ -9,12 +9,9 @@ package vulkan
 import (
 	"fmt"
 	"os"
-	"runtime"
-	"slices"
 	"syscall"
 	"unsafe"
 
-	"github.com/ebitengine/purego"
 	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
@@ -124,37 +121,6 @@ func hasLayer(a *api, name string) bool {
 	}
 
 	return false
-}
-
-// startDebugMessenger hooks validation output to stderr.
-func (b *Backend) startDebugMessenger() error {
-	a := b.api
-	if a.createDebugMessenger == nil {
-		return nil
-	}
-
-	b.debugCb = purego.NewCallback(debugCallback)
-
-	ci := debugUtilsMessengerCreateInfoEXT{
-		SType:           stDebugUtilsMessengerCreateInfoEXT,
-		MessageSeverity: debugSeverityError | debugSeverityWarning,
-		MessageType:     debugTypeGeneral | debugTypeValidation | debugTypePerformance,
-		PfnCallback:     b.debugCb,
-	}
-
-	if res := a.createDebugMessenger(b.inst, &ci, nil, &b.debugMsg); res != 0 {
-		b.debugCb = 0
-
-		return fmt.Errorf("vulkan: debug messenger: %d", res)
-	}
-
-	b.onClose(func() {
-		if a.destroyDebugMessenger != nil {
-			a.destroyDebugMessenger(b.inst, b.debugMsg, nil)
-		}
-	})
-
-	return nil
 }
 
 // debugCallback prints one validation message; the info level stays quiet.
@@ -294,102 +260,6 @@ func queueFamilies(a *api, phys uint64) []queueFamilyProperties {
 	return families[:count]
 }
 
-// createDevice makes the logical device and its graphics queue, plus a
-// separate present queue family when the surface needs one.
-func (b *Backend) createDevice() error {
-	prio := float32(1)
-	families := []uint32{b.qfam}
-
-	if b.pfam != b.qfam {
-		families = append(families, b.pfam)
-	}
-
-	qcis := make([]deviceQueueCreateInfo, len(families))
-	for i, fam := range families {
-		qcis[i] = deviceQueueCreateInfo{
-			SType:            stDeviceQueueCreateInfo,
-			QueueFamilyIndex: fam,
-			QueueCount:       1,
-			PQueuePriorities: &prio,
-		}
-	}
-
-	ci := deviceCreateInfo{
-		SType:                stDeviceCreateInfo,
-		QueueCreateInfoCount: frame.Uint32(len(qcis)),
-		PQueueCreateInfos:    &qcis[0],
-	}
-
-	names := b.deviceExtensions()
-	extNames := extensionPointers(names)
-
-	if len(extNames) > 0 {
-		ci.EnabledExtensionCount = frame.Uint32(len(extNames))
-		ci.PPEnabledExtensionNames = &extNames[0]
-	}
-
-	if res := b.api.createDevice(b.phys, &ci, nil, &b.dev); res != 0 {
-		return fmt.Errorf("vulkan: vkCreateDevice: %d", res)
-	}
-
-	b.onClose(func() { b.api.destroyDevice(b.dev, nil) })
-
-	b.deviceExts = names
-
-	runtime.KeepAlive(extNames)
-
-	if err := b.api.bindDevice(b.dev); err != nil {
-		return err
-	}
-
-	if b.surface != 0 && b.api.createSwapchain == nil {
-		return fmt.Errorf("%w: VK_KHR_swapchain", ErrNoPresent)
-	}
-
-	b.dmabufExts = slices.Contains(names, drmFormatModifier) && b.api.getMemoryFd != nil &&
-		b.api.getImageModifierProps != nil
-	b.fetchQueues()
-	b.api.memoryProperties(b.phys, &b.memProp)
-
-	return nil
-}
-
-// fetchQueues binds the graphics queue and, when the surface needs another
-// family, a present queue from that family. Presentation from a graphics
-// queue of a different family is invalid in Vulkan.
-func (b *Backend) fetchQueues() {
-	b.api.getDeviceQueue(b.dev, b.qfam, 0, &b.queue)
-
-	if b.pfam == b.qfam {
-		b.pqueue = b.queue
-
-		return
-	}
-
-	b.api.getDeviceQueue(b.dev, b.pfam, 0, &b.pqueue)
-}
-
-// presentQueue returns the queue vkQueuePresentKHR must use.
-func (b *Backend) presentQueue() uint64 {
-	if b.pqueue != 0 {
-		return b.pqueue
-	}
-
-	return b.queue
-}
-
-// memoryType picks a memory type with all required property flags.
-func (b *Backend) memoryType(bits, props uint32) (uint32, error) {
-	for i := range b.memProp.MemoryTypeCount {
-		t := b.memProp.MemoryTypes[i]
-		if bits&(1<<uint(i)) != 0 && t.PropertyFlags&props == props {
-			return i, nil
-		}
-	}
-
-	return 0, ErrNoMemory
-}
-
 func instanceExtensions(a *api) (map[string]bool, error) {
 	var count uint32
 
@@ -419,40 +289,6 @@ func extensionPointers(list []string) []*byte {
 	}
 
 	return ptrs
-}
-
-func (a *api) createWithExtensions(ci *instanceCreateInfo, inst *uint64, list []string) int32 {
-	raw := extensionPointers(list)
-
-	ci.EnabledExtensionCount, ci.PPEnabledExtensionNames = frame.Uint32(len(raw)), nil
-
-	if len(raw) > 0 {
-		ci.PPEnabledExtensionNames = &raw[0]
-	}
-
-	res := a.createInstance(ci, nil, inst)
-
-	runtime.KeepAlive(raw)
-
-	return res
-}
-
-func (a *api) checkHeadless(inst uint64) bool {
-	if a.createHeadlessSurface == nil {
-		return false
-	}
-
-	hs := headlessSurfaceCreateInfoEXT{SType: stHeadlessSurfaceCreateInfoEXT}
-
-	var surface uint64
-
-	if res := a.createHeadlessSurface(inst, &hs, nil, &surface); res != 0 || surface == 0 {
-		return false
-	}
-
-	a.destroySurface(inst, surface, nil)
-
-	return true
 }
 
 func enabledExtensions(wantSurface, hasHeadless, useDebug bool) []string {

@@ -4,11 +4,11 @@ package inspector
 
 import (
 	"errors"
+	"net/http"
 	"runtime"
 	"time"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
 // Window manages a reusable inspector for one desktop window on its UI goroutine.
@@ -117,17 +117,20 @@ func (w *Window) Close() {
 	*w = Window{target: w.target, traffic: w.traffic}
 }
 
-func (view *Inspector) newPanelContext() *rasm.Context {
-	panel := rasm.NewContext(view.Panel)
-	menu.Bind(panel)
-	panel.Bind("ctrl+shift+c", func() { view.pick(view.trace.Pick == nil) })
-	panel.Bind("escape", func() { view.pick(false) })
-	panel.Bind("ctrl+f", func() {
-		view.tabs.Select(elementsTab)
-		view.search.Activate()
-	})
+// Log appends an application message to the open console on the UI goroutine.
+func (w *Window) Log(message string) {
+	if w.view != nil {
+		w.view.write(message)
+	}
+}
 
-	return panel
+// Transport wraps a client's transport to record response metadata while open; nil uses http.DefaultTransport.
+func (w *Window) Transport(base http.RoundTripper) http.RoundTripper {
+	if base == nil {
+		base = http.DefaultTransport
+	}
+
+	return &transport{base, w.traffic}
 }
 
 func (w *Window) schedule() bool {

@@ -109,6 +109,8 @@ type labels []string
 // shared: lookup data
 var (
 	Colors = [...]int{1}
+	names = []string{"a"}
+	codes = map[string]int{"a": 1}
 	palette = [...]int{1}
 	index = map[int]int{1: 2}
 	cache = map[int]int{1: 2}
@@ -137,7 +139,7 @@ func change() *int {
 `)},
 		})
 		require.NoError(t, err)
-		require.Len(t, names, 10)
+		require.Len(t, names, 12)
 
 		for name, allowed := range names {
 			require.False(t, allowed, name)

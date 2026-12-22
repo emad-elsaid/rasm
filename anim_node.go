@@ -31,17 +31,7 @@ type animatedFactor interface {
 	SetFactor(float64)
 }
 
-// AnimationTarget gives the concrete widget and its embedded base one motion identity.
-func (n *Base) AnimationTarget() anim.Target {
-	if owner, ok := n.owner().(anim.Target); ok {
-		return owner
-	}
-
-	return n
-}
-
-// AnimationValue returns RGBA or a scalar in the first component, its unit and read status.
-func (n *Base) AnimationValue(prop int) ([4]float32, int, bool) {
+func animationValue(n *Base, prop int) ([4]float32, int, bool) {
 	if n == nil {
 		return [4]float32{}, anim.UnitNone, false
 	}
@@ -89,8 +79,7 @@ func (n *Base) AnimationValue(prop int) ([4]float32, int, bool) {
 	return [4]float32{v}, anim.UnitNone, true
 }
 
-// SetAnimationValue treats four components as RGBA and any other nonempty input as a scalar.
-func (n *Base) SetAnimationValue(prop int, value []float32, _ int) {
+func setAnimationValue(n *Base, prop int, value []float32, _ int) {
 	if n == nil || len(value) == 0 {
 		return
 	}

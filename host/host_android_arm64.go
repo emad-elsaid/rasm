@@ -8,8 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm/host/selection"
 )
 
-// NewWindow binds the active NativeActivity to one widget tree.
-func (o Options) NewWindow(_ string, ctx *rasm.Context, _, _ int) (rasm.HostWindow, error) {
+func newWindow(o Options, _ string, ctx *rasm.Context, _, _ int) (rasm.HostWindow, error) {
 	info, err := o.Selected()
 	if err != nil {
 		return nil, err

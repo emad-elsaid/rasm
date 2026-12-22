@@ -140,15 +140,6 @@ func NewA11yID() A11yID {
 	return A11yID{token: new(byte)}
 }
 
-// A11yID identifies an item by index or the widget itself for -1, even across context moves.
-func (n *Base) A11yID(item int) A11yID {
-	if n.a11yToken == nil {
-		n.a11yToken = new(byte)
-	}
-
-	return A11yID{token: n.a11yToken, item: item}
-}
-
 // A11yNode represents a flat tree entry with parents before children and siblings in reading order.
 type A11yNode struct {
 	ID          A11yID
@@ -188,76 +179,4 @@ type A11yHooks struct {
 	CtxFree  func(ctx *Context)
 	Forget   func(ctx *Context, subtree *Base)
 	Publish  func(ctx *Context, title string)
-}
-
-// SetA11yHooks installs the first complete callback set for this context.
-func (ctx *Context) SetA11yHooks(hooks A11yHooks) bool {
-	if hooks.NodeFree == nil || hooks.CtxFree == nil || hooks.Forget == nil || hooks.Publish == nil {
-		return false
-	}
-
-	installed := hooks
-
-	return ctx.a11yHooks.CompareAndSwap(nil, &installed)
-}
-
-// ReleaseA11ySubtree unlinks the widgets held by this node.
-func (n *Base) ReleaseA11ySubtree() {
-	if n.A11ySub == nil {
-		return
-	}
-
-	for i := range n.A11ySub.Nodes {
-		if w := n.A11ySub.Nodes[i].Widget; w != nil && w.A11yHolder == n {
-			w.A11yHolder = nil
-		}
-	}
-
-	n.A11ySub = nil
-}
-
-// ReleaseA11y removes both directions of a widget's accessibility links.
-func (n *Base) ReleaseA11y() {
-	n.ReleaseA11ySubtree()
-
-	if holder := n.A11yHolder; holder != nil && holder.A11ySub != nil {
-		nodes := holder.A11ySub.Nodes
-		for i := range nodes {
-			if nodes[i].Widget == n {
-				nodes[i].Widget = nil
-			}
-		}
-	}
-
-	n.A11yHolder = nil
-}
-
-func (n *Base) detachA11yLinks(root *Base) {
-	if holder := n.A11yHolder; holder != nil && !holder.IsWithin(root) {
-		holder.unlinkCrossingWidgets(root)
-	}
-
-	n.unlinkCrossingWidgets(root)
-
-	for _, child := range n.Kids {
-		child.detachA11yLinks(root)
-	}
-}
-
-func (n *Base) unlinkCrossingWidgets(root *Base) {
-	if n.A11ySub == nil {
-		return
-	}
-
-	holderInside := n.IsWithin(root)
-	for i := range n.A11ySub.Nodes {
-		entry := &n.A11ySub.Nodes[i]
-		if entry.Widget == nil || entry.Widget.IsWithin(root) == holderInside {
-			continue
-		}
-
-		entry.Widget.A11yHolder = nil
-		// Keep parent indices stable without turning the widget into a host action.
-		*entry = A11yNode{ID: entry.ID, Parent: entry.Parent}
-	}
 }

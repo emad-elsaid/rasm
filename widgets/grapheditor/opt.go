@@ -22,3 +22,11 @@ type Opt struct {
 	// OnChange receives the edited index and key during dragging.
 	OnChange func(int, Keyframe)
 }
+
+func (p Point) add(q Point) Point {
+	return Point{Time: p.Time + q.Time, Value: p.Value + q.Value}
+}
+
+func (p Point) sub(q Point) Point {
+	return Point{Time: p.Time - q.Time, Value: p.Value - q.Value}
+}

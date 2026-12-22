@@ -4,8 +4,6 @@ package rasm
 
 import (
 	"maps"
-
-	"github.com/emad-elsaid/rasm/anim"
 )
 
 type handler struct {
@@ -237,11 +235,6 @@ func handlerOf(n *Base) *handler {
 
 type eventHandlers map[EventKind]func(Event)
 
-// EventsEnabled reports whether the context accepts events.
-func (ctx *Context) EventsEnabled() bool {
-	return ctx.handlers.Load() != nil
-}
-
 // Bind enables delivery and dispatches callables before the context's On callback.
 func Bind(ctx *Context) {
 	BindEvent(ctx, BuiltinKind(EvCall), dispatchContext)
@@ -438,26 +431,6 @@ func (h *handler) dispatchPointer(ev PointerEvent) {
 		if h.Leave != nil {
 			h.Leave(ev.N.owner(), ev.Mods)
 		}
-	}
-}
-
-// MoveHandlers transfers callbacks and their attached state when a widget takes over a template.
-func (n *Base) MoveHandlers(from Widget) {
-	src := BaseOf(from)
-	if src == nil || n == src {
-		return
-	}
-
-	if MotionOf(n) != nil {
-		anim.KillTarget(n, -1)
-	}
-
-	n.On, src.On = src.On, nil
-	n.handler, src.handler = src.handler, nil
-
-	if m := MotionOf(n); m != nil {
-		anim.KillTarget(src, -1)
-		mountMotion(n, m)
 	}
 }
 

@@ -4,6 +4,10 @@
 
 package gpu
 
+import (
+	"fmt"
+)
+
 // Sink receives the toolkit's immediate-mode primitives.
 type Sink interface {
 	BeginFrame(viewportW, viewportH int)
@@ -148,6 +152,44 @@ func (s *FuncSink) Mesh(v []MeshVertex, i []uint32, tex *Texture, flags int, ox,
 func (s *FuncSink) EndFrame() error {
 	if s != nil && s.EndFrameFunc != nil {
 		return s.EndFrameFunc()
+	}
+
+	return nil
+}
+
+// ExecuteCommand replays an operation into a Sink, including frame and state calls.
+func (s *FuncSink) ExecuteCommand(c DrawingCommand) error {
+	if c.Fonts != nil {
+		s.SetTextResources(c.Fonts)
+	}
+
+	switch c.Kind {
+	case CommandBeginFrame:
+		s.BeginFrame(c.Width, c.Height)
+	case CommandScissor:
+		s.Scissor(c.Rect[0], c.Rect[1], c.Rect[2], c.Rect[3])
+	case CommandClearRect:
+		s.ClearRect(c.Rect[0], c.Rect[1], c.Rect[2], c.Rect[3], c.Color)
+	case CommandTriangles:
+		s.Triangles(c.Coords, c.Colors)
+	case CommandLines:
+		s.Lines(c.Coords, c.Colors)
+	case CommandPoints:
+		s.Points(c.Coords, c.Colors, c.Size)
+	case CommandFont:
+		s.Font(c.Family, c.FontFlags)
+	case CommandImage:
+		s.Image(c.X, c.Y, c.W, c.H, c.Pixmap, c.Source, c.Alpha, c.Flags)
+	case CommandText:
+		s.Text(c.X, c.Y, c.Text, c.Size, c.Color)
+	case CommandMesh:
+		s.Mesh(c.Vertices, c.Indices, c.Texture, c.Flags, c.OffsetX, c.OffsetY)
+	case CommandEndFrame:
+		return s.EndFrame()
+	case CommandSetAlpha:
+		s.SetAlpha(c.AlphaOn)
+	default:
+		return fmt.Errorf("gpu: unknown drawing command kind %d", c.Kind)
 	}
 
 	return nil

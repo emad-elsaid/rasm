@@ -85,66 +85,6 @@ func (c *Context) Texture() uint32 {
 	return c.surface.tex
 }
 
-func (b *Backend) releaseWidget(fn func()) {
-	if b.closingWidget {
-		fn()
-	} else if !b.closed && b.bindWidget() == nil {
-		defer func() { _ = b.egl.bindCurrent() }()
-
-		fn()
-	}
-}
-
-func (b *Backend) bindWidget() error {
-	e := b.egl
-	if err := e.bindCurrent(); err != nil {
-		return err
-	}
-
-	if b.widgetContext == 0 {
-		attrs := []int32{eglContextClientVer, 2, eglNone}
-
-		b.widgetContext = e.api.createContext(e.display, e.config, e.context, attrs)
-
-		if b.widgetContext == 0 {
-			return fmt.Errorf("gl: create widget context: %#x", e.api.getError())
-		}
-	}
-
-	b.gl.finish()
-
-	if e.api.makeCurrent(e.display, e.surface, e.surface, b.widgetContext) == 0 {
-		return fmt.Errorf("gl: bind widget context: %#x", e.api.getError())
-	}
-
-	return nil
-}
-
-func (b *Backend) newSurface(w, h int) (frame.Surface, error) {
-	if err := b.bindWidget(); err != nil {
-		return nil, err
-	}
-
-	defer func() { _ = b.egl.bindCurrent() }()
-
-	gl := b.gl
-	s := &surface{b: b, tex: b.newTexture(false)}
-
-	gl.texImage2D(glTexture2D, 0, glRGBA, frame.Int32(w), frame.Int32(h), 0, glRGBA, glUnsignedByte, nil)
-	gl.bindTexture(glTexture2D, 0)
-	gl.genFramebuffers(1, &s.fb)
-	gl.bindFramebuffer(glFramebuffer, s.fb)
-	gl.framebufferTexture2D(glFramebuffer, glColorAttachment0, glTexture2D, s.tex, 0)
-
-	if status := gl.checkFramebufferStatus(glFramebuffer); status != glFramebufferDone || s.fb == 0 {
-		s.destroy()
-
-		return nil, fmt.Errorf("%w: widget framebuffer %#x", ErrNoFramebuffer, status)
-	}
-
-	return s, nil
-}
-
 func (s *surface) Render(t gpu.Target, fn gpu.RenderFunc) error {
 	b := s.b
 	if err := b.bindWidget(); err != nil {

@@ -2,21 +2,6 @@
 
 package rasm
 
-// ShiftTree translates a subtree for painting; undo the shift before returning from DrawTree.
-func (n *Base) ShiftTree(dx, dy int) {
-	n.X += dx
-	n.Y += dy
-
-	if g := n.Geom; g != nil && g.HasClip {
-		g.Clip[0] += dx
-		g.Clip[1] += dy
-	}
-
-	for _, c := range n.Kids {
-		c.ShiftTree(dx, dy)
-	}
-}
-
 // DrawTree draws the widget and its descendants for the current frame.
 func DrawTree(widget Widget, rd *Renderer) {
 	n := BaseOf(widget)
@@ -122,14 +107,4 @@ func drawTreeIn(n *Base, rd *Renderer) {
 	}
 
 	DrawKids(n, rd)
-}
-
-func (rd *Renderer) traceDraw(n *Base) {
-	if rd.Ctx == nil {
-		return
-	}
-
-	if tr := rd.Ctx.Trace; tr != nil && tr.Draw != nil {
-		tr.Draw(n, rd.Clip)
-	}
 }

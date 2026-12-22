@@ -5,92 +5,11 @@
 package main
 
 import (
-	"bytes"
 	"time"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/icons"
-	"github.com/emad-elsaid/rasm/widgets/badge"
-	"github.com/emad-elsaid/rasm/widgets/button"
 	canvasw "github.com/emad-elsaid/rasm/widgets/canvas"
-	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/grid"
-	"github.com/emad-elsaid/rasm/widgets/image"
-	"github.com/emad-elsaid/rasm/widgets/label"
-	videow "github.com/emad-elsaid/rasm/widgets/video"
 )
-
-func (d *demo) mediaPage() rasm.Widget {
-	if !d.assets.ready() {
-		reason := "unknown error"
-		if d.assetErr != nil {
-			reason = d.assetErr.Error()
-		}
-
-		return page("Media assets could not be generated: " + reason)
-	}
-
-	fits := []string{"fill", "contain", "cover", "none", "scale-down"}
-
-	cells := make([]rasm.Widget, 0, len(fits))
-	for _, fit := range fits {
-		img := image.New(d.assets.gradient, image.Opt{FS: d.assets.fs, Fit: fit})
-		img.SetHeight(5)
-
-		cells = append(cells, column.New(column.Opt{Spacing: new(4)},
-			label.New(fit, label.Opt{Fixed: true, Muted: true}),
-			img,
-		))
-	}
-
-	fitPanel := section("Object fit", "One gradient source, five Fit modes: fill, contain, cover, none and scale-down.",
-		grid.New(grid.Opt{Spacing: new(8), Columns: new(2)}, cells...),
-	)
-
-	still := image.New(d.assets.checker, image.Opt{FS: d.assets.fs, Fit: "contain"})
-	still.SetHeight(5)
-
-	anim := image.New(d.assets.anim, image.Opt{FS: d.assets.fs, Fit: "contain"})
-	anim.SetHeight(7)
-
-	images := section("Still and animated", "Rasm decodes at the drawn size and keeps GIF frames moving.",
-		drow(still, anim),
-	)
-
-	videoPanel := d.videoSection()
-
-	return page("Image fitting, animated sources and video playback.", fitPanel, images, videoPanel)
-}
-
-func (d *demo) videoSection() rasm.Widget {
-	video := videow.New(bytes.NewReader(d.assets.video), videow.Opt{
-		Autoplay: new(false),
-		Loop:     true,
-		Muted:    true,
-		Fit:      "cover",
-	})
-	video.SetGeometry(rasm.Geom{Reqh: 7 * rasm.Unit()})
-
-	videoPanel := section("Video", "Use the buttons below the video to play, pause or seek.",
-		video,
-		fixedRow(
-			button.New("Play", button.Opt{Icon: icons.Play(), OnClick: func() {
-				video.Video().Play()
-				d.flash("video state → %d", video.Video().State())
-			}}),
-			button.New("Pause", button.Opt{Icon: icons.Pause(), Flat: true, OnClick: func() {
-				video.Video().Pause()
-				d.flash("video state → %d", video.Video().State())
-			}}),
-			button.New("Seek 2 s", button.Opt{Flat: true, OnClick: func() {
-				video.Video().Seek(2 * time.Second)
-				d.flash("video seek 2 s")
-			}}),
-		),
-	)
-
-	return videoPanel
-}
 
 type ball struct {
 	x, y, vx, vy, r float32
@@ -219,56 +138,6 @@ func (s *bounceState) step(w, h float32) {
 			b.y, b.vy = h-b.r, -b.vy
 		}
 	}
-}
-
-func (d *demo) customPage() rasm.Widget {
-	bounce := newBounceState()
-
-	bounce.demo = d
-	bounce.SetHeight(8)
-
-	custom := section(
-		"Custom node",
-		"A custom widget: Frame asks for the next 16 ms, Draw paints into the raster, Press and Wheel handle input.",
-		bounce,
-	)
-
-	drawPanel := canvasSection()
-
-	marks := []icons.Icon{
-		icons.MeshCube(), icons.CameraData(), icons.Light(), icons.Material(), icons.SceneData(), icons.ImageData(),
-		icons.FileFolder(), icons.Preferences(), icons.Play(), icons.Pause(), icons.Checkmark(), icons.X(),
-	}
-
-	chips := make([]rasm.Widget, 0, len(marks))
-	for _, name := range marks {
-		chips = append(chips, label.New(name.Name(), label.Opt{
-			Fixed: true,
-			Icon:  name,
-			Muted: true,
-		}))
-	}
-
-	iconPanel := section("Icons", "Built-in icons in labels and buttons.",
-		grid.New(grid.Opt{Spacing: new(6), Columns: new(4)}, chips...),
-	)
-
-	green := rasm.Color3(0.18, 0.55, 0.32)
-	amber := rasm.Color3(0.85, 0.55, 0.15)
-	plugin := section("Widget plugin", "widgets/badge is a separate package; Rasm does not import it.",
-		fixedRow(
-			badge.New("ready", badge.Opt{Color: &green}),
-			badge.New("build 42", badge.Opt{Color: &amber}),
-		),
-	)
-
-	return page(
-		"Escape hatches: a widget plugin, a custom node painting its own pixels, the display-list canvas and the icon set.",
-		plugin,
-		custom,
-		drawPanel,
-		iconPanel,
-	)
 }
 
 func canvasSection() rasm.Widget {

@@ -8,7 +8,6 @@
 package wasm
 
 import (
-	"errors"
 	"fmt"
 	"syscall/js"
 
@@ -124,80 +123,4 @@ func replaceCanvas(old js.Value) (js.Value, js.Value) {
 	}
 
 	return canvas, g2d
-}
-
-// dropGPU releases the WebGL backend and returns the raster to software.
-func (w *Window) dropGPU() {
-	back := w.gpuBack
-	if back == nil {
-		return
-	}
-
-	w.gpuBack = nil
-	if w.raster != nil {
-		w.raster.DetachSink()
-		w.raster.Invalidate()
-	}
-
-	back.Close()
-}
-
-// GPU reports whether a WebGL presenter is attached.
-func (w *Window) GPU() bool {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-
-	return w.gpuBack != nil
-}
-
-// RendererName is the attached renderer, or software.
-func (w *Window) RendererName() string {
-	if w.GPU() {
-		return selection.WebGL
-	}
-
-	return selection.Software
-}
-
-// contextLost reports whether the attached WebGL context was evicted.
-func (w *Window) contextLost() bool {
-	back := w.gpuBack
-	if back == nil {
-		return false
-	}
-
-	lost := back.GL().Call("isContextLost")
-
-	return lost.Type() == js.TypeBoolean && lost.Bool()
-}
-
-// fallbackSoftware swaps a lost WebGL canvas for a fresh 2D one and redraws.
-func (w *Window) fallbackSoftware(cause error) error {
-	if w.isClosed() || w.gpuBack == nil {
-		return cause
-	}
-
-	w.dropGPU()
-
-	old := w.canvas
-	focused := w.ownsInput()
-	canvas, g2d := replaceCanvas(old)
-
-	if !g2d.Truthy() || canvas.Equal(old) {
-		return errors.Join(cause, errors.New("wasm: cannot replace WebGL canvas with a 2d canvas"))
-	}
-
-	w.unbindCanvas()
-
-	w.canvas, w.g2d = canvas, g2d
-	w.dropImage()
-	w.bindCanvas()
-
-	if focused {
-		w.takeInput()
-	}
-
-	w.requestFull()
-
-	return cause
 }

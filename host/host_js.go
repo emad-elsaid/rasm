@@ -14,8 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/host/wasm"
 )
 
-// NewWindow opens a browser canvas window.
-func (o Options) NewWindow(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
+func newWindow(o Options, title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
 	info, err := selection.ResolveHost(o.Host, hostCandidates())
 	if err != nil {
 		return nil, fmt.Errorf("rasm: %w", err)

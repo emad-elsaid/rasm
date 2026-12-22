@@ -44,57 +44,158 @@ func modsFor(shift, ctrl, alt, meta bool) int {
 	return m
 }
 
-// shared: all canvases translate KeyboardEvent.code to the same X11 names.
-var codeKeysyms = map[string]string{
-	"Enter":          "Return",
-	"NumpadEnter":    "KP_Enter",
-	"Backspace":      "BackSpace",
-	"Tab":            "Tab",
-	"Escape":         "Escape",
-	"Delete":         "Delete",
-	"Insert":         "Insert",
-	"ArrowLeft":      "Left",
-	"ArrowRight":     "Right",
-	"ArrowUp":        "Up",
-	"ArrowDown":      "Down",
-	"Home":           "Home",
-	"End":            "End",
-	"PageUp":         "Prior",
-	"PageDown":       "Next",
-	"Space":          "space",
-	"CapsLock":       "Caps_Lock",
-	"NumLock":        "Num_Lock",
-	"PrintScreen":    "Print",
-	"ScrollLock":     "Scroll_Lock",
-	"Pause":          "Pause",
-	"ContextMenu":    "Menu",
-	"ShiftLeft":      "Shift_L",
-	"ShiftRight":     "Shift_R",
-	"ControlLeft":    "Control_L",
-	"ControlRight":   "Control_R",
-	"AltLeft":        "Alt_L",
-	"AltRight":       "Alt_R",
-	"MetaLeft":       "Super_L",
-	"MetaRight":      "Super_R",
-	"NumpadAdd":      "KP_Add",
-	"NumpadSubtract": "KP_Subtract",
-	"NumpadMultiply": "KP_Multiply",
-	"NumpadDivide":   "KP_Divide",
-	"NumpadDecimal":  "KP_Decimal",
-	"NumpadComma":    "KP_Separator",
+func codeKeysym(code string) string {
+	switch code {
+	case "Tab", "Escape", "Delete", "Insert", "Home", "End", "Pause":
+		return code
+	case "Enter":
+		return "Return"
+	case "Backspace":
+		return "BackSpace"
+	case "ArrowLeft":
+		return "Left"
+	case "ArrowRight":
+		return "Right"
+	case "ArrowUp":
+		return "Up"
+	case "ArrowDown":
+		return "Down"
+	case "PageUp":
+		return "Prior"
+	case "PageDown":
+		return "Next"
+	case "Space":
+		return "space"
+	case "CapsLock":
+		return "Caps_Lock"
+	case "NumLock":
+		return "Num_Lock"
+	case "PrintScreen":
+		return "Print"
+	case "ScrollLock":
+		return "Scroll_Lock"
+	case "ContextMenu":
+		return "Menu"
+	}
+
+	return modifierOrKeypad(code)
 }
 
-// shared: printable ASCII has fixed X11 names independent of canvas focus.
-var asciiKeysyms = map[rune]string{
-	' ': "space", '!': "exclam", '"': "quotedbl", '#': "numbersign",
-	'$': "dollar", '%': "percent", '&': "ampersand", '\'': "apostrophe",
-	'(': "parenleft", ')': "parenright", '*': "asterisk", '+': "plus",
-	',': "comma", '-': "minus", '.': "period", '/': "slash",
-	':': "colon", ';': "semicolon", '<': "less", '=': "equal",
-	'>': "greater", '?': "question", '@': "at", '[': "bracketleft",
-	'\\': "backslash", ']': "bracketright", '^': "asciicircum",
-	'_': "underscore", '`': "grave", '{': "braceleft", '|': "bar",
-	'}': "braceright", '~': "asciitilde",
+func modifierOrKeypad(code string) string {
+	switch code {
+	case "ShiftLeft":
+		return "Shift_L"
+	case "ShiftRight":
+		return "Shift_R"
+	case "ControlLeft":
+		return "Control_L"
+	case "ControlRight":
+		return "Control_R"
+	case "AltLeft":
+		return "Alt_L"
+	case "AltRight":
+		return "Alt_R"
+	case "MetaLeft":
+		return "Super_L"
+	case "MetaRight":
+		return "Super_R"
+	case "NumpadEnter":
+		return "KP_Enter"
+	case "NumpadAdd":
+		return "KP_Add"
+	case "NumpadSubtract":
+		return "KP_Subtract"
+	case "NumpadMultiply":
+		return "KP_Multiply"
+	case "NumpadDivide":
+		return "KP_Divide"
+	case "NumpadDecimal":
+		return "KP_Decimal"
+	case "NumpadComma":
+		return "KP_Separator"
+	}
+
+	return ""
+}
+
+func asciiKeysym(r rune) string {
+	switch r {
+	case ' ':
+		return "space"
+	case '!':
+		return "exclam"
+	case '"':
+		return "quotedbl"
+	case '#':
+		return "numbersign"
+	case '$':
+		return "dollar"
+	case '%':
+		return "percent"
+	case '&':
+		return "ampersand"
+	case '\'':
+		return "apostrophe"
+	case '(':
+		return "parenleft"
+	case ')':
+		return "parenright"
+	case '*':
+		return "asterisk"
+	case '+':
+		return "plus"
+	case ',':
+		return "comma"
+	case '-':
+		return "minus"
+	case '.':
+		return "period"
+	case '/':
+		return "slash"
+	}
+
+	return symbolKeysym(r)
+}
+
+func symbolKeysym(r rune) string {
+	switch r {
+	case ':':
+		return "colon"
+	case ';':
+		return "semicolon"
+	case '<':
+		return "less"
+	case '=':
+		return "equal"
+	case '>':
+		return "greater"
+	case '?':
+		return "question"
+	case '@':
+		return "at"
+	case '[':
+		return "bracketleft"
+	case '\\':
+		return "backslash"
+	case ']':
+		return "bracketright"
+	case '^':
+		return "asciicircum"
+	case '_':
+		return "underscore"
+	case '`':
+		return "grave"
+	case '{':
+		return "braceleft"
+	case '|':
+		return "bar"
+	case '}':
+		return "braceright"
+	case '~':
+		return "asciitilde"
+	}
+
+	return ""
 }
 
 // keysymName is XKeysymToString for a browser key: the layout's character
@@ -104,7 +205,7 @@ func keysymName(code, key string, shift bool) string {
 		return "ISO_Left_Tab"
 	}
 
-	if name, ok := codeKeysyms[code]; ok {
+	if name := codeKeysym(code); name != "" {
 		return name
 	}
 
@@ -123,7 +224,7 @@ func keysymName(code, key string, shift bool) string {
 		return ""
 	}
 
-	if name, ok := asciiKeysyms[r]; ok {
+	if name := asciiKeysym(r); name != "" {
 		return name
 	}
 

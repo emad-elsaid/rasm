@@ -8,7 +8,6 @@ import (
 	"sync"
 	"unsafe"
 
-	"golang.org/x/image/font"
 	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"
 	"golang.org/x/image/vector"
@@ -22,14 +21,6 @@ type glyphRaster struct {
 	peak         int
 	segmentBytes int64
 	resetBuffer  bool
-}
-
-func (tr *TextResources) takeRaster() *glyphRaster {
-	if z, ok := tr.rasters.Get().(*glyphRaster); ok {
-		return z
-	}
-
-	return new(glyphRaster)
 }
 
 func (z *glyphRaster) release(pool *sync.Pool) {
@@ -62,22 +53,6 @@ func (z *glyphRaster) gray(w, h int) *image.Gray {
 	z.scratch = image.Gray{Pix: pix[:w*h], Stride: w, Rect: image.Rect(0, 0, w, h)}
 
 	return &z.scratch
-}
-
-func (f *fontFace) hinted(r rune) *PixelFont {
-	if !f.hintReady {
-		f.hintReady = true
-		if f.index == 0 && len(f.data) >= 4 && string(f.data[:4]) == "\x00\x01\x00\x00" {
-			f.hinter, _ = NewPixelFont(f.data)
-		}
-	}
-
-	h := f.hinter
-	if h == nil || h.glyph.Load(h.face, f.ppem, h.face.Index(r), font.HintingFull) != nil {
-		return nil
-	}
-
-	return h
 }
 
 func (z *glyphRaster) segments(g runGlyph) (sfnt.Segments, error) {
@@ -116,14 +91,6 @@ func (z *glyphRaster) segments(g runGlyph) (sfnt.Segments, error) {
 	}
 
 	return segments, nil
-}
-
-func (g runGlyph) hintedFont(mode TextMode) *PixelFont {
-	if mode&TextHint != 0 && g.face.ppem <= 1<<15 {
-		return g.face.hinted(g.r)
-	}
-
-	return nil
 }
 
 func (z *glyphRaster) draw(dst *image.Gray, g runGlyph, dot fixed.Point26_6, mode TextMode, scale int) bool {

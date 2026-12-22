@@ -8,13 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm/host/win32"
 )
 
-// NewWindow opens a Win32 window on the calling goroutine until Free.
-func (o Options) NewWindow(title string, ctx *rasm.Context, width, height int) (rasm.HostWindow, error) {
-	return o.WindowFactory()(title, ctx, width, height)
-}
-
-// WindowFactory creates windows sharing one Win32 UI thread.
-func (o Options) WindowFactory() func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
+func windowFactory(o Options) func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
 	rt := win32.NewRuntime()
 
 	return func(title string, ctx *rasm.Context, width, height int) (rasm.HostWindow, error) {

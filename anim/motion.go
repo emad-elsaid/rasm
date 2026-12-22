@@ -208,6 +208,238 @@ func (p *Player) Timeline(vars *MotionVars) *Motion {
 	return m
 }
 
+// Tick advances only this player's motions and reports whether another frame is needed.
+func (p *Player) Tick(now time.Duration) bool {
+	if (p.ticked && now == p.lastNow) || p.inTick {
+		return p.Active() // the same time or a callback of this very tick
+	}
+
+	p.advanceClock(now)
+
+	r := p.root
+	if r == nil {
+		return false // nothing was ever started: nothing to keep
+	}
+
+	r.t = p.rootTime
+	r.itTime = p.rootTime
+
+	p.inTick = true
+	for i := 0; i < len(p.run); {
+		c := p.run[i]
+		if c.suspendHidden(p.rootTime) {
+			i++
+
+			continue
+		}
+
+		c.Retain()
+		renderMotion(c, localAt(c, p.rootTime), false)
+
+		// Release completed motions from the root timeline.
+		if !c.paused && c.parent == r && c.atEnd(localAt(c, p.rootTime)) {
+			detach(c) // the last one takes its place: look at index i again
+		}
+
+		if i < len(p.run) && p.run[i] == c {
+			i++
+		}
+
+		c.Release()
+	}
+
+	p.inTick = false
+	if len(p.run) == 0 && p.root == r { // all done
+		p.root = nil
+
+		r.Release()
+
+		return false
+	}
+
+	return p.Active()
+}
+
+// Active reports whether this player needs another frame.
+func (p *Player) Active() bool {
+	return p.ActiveFor(nil)
+}
+
+// ActiveFor reports whether a visible target matches accept; nil accepts all targets.
+func (p *Player) ActiveFor(accept func(Target) bool) bool {
+	for _, m := range p.run {
+		if !m.visible(nil) {
+			// Layout may hide the last target after Tick, just before the host sleeps.
+			m.suspended = true
+
+			continue
+		}
+
+		if !m.paused && (accept == nil || m.visible(accept)) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// SetClock installs a function that returns the current time.
+func (p *Player) SetClock(now func() time.Duration) {
+	p.clock = now
+}
+
+// SetHostClock selects whether the host drives animation ticks.
+func (p *Player) SetHostClock(on bool) {
+	p.hostClock = on
+}
+
+// HostClock reports whether the host drives animation ticks.
+func (p *Player) HostClock() bool {
+	return p.hostClock
+}
+
+// SetTimeScale sets the player playback multiplier, ignoring nonpositive values.
+func (p *Player) SetTimeScale(scale float64) {
+	if scale > 0.0 {
+		p.timeScale = scale
+	}
+}
+
+// SetLagSmoothing substitutes adjusted for gaps above threshold; nonpositive thresholds disable it.
+func (p *Player) SetLagSmoothing(threshold, adjusted time.Duration) {
+	if threshold > 0 {
+		p.lagThreshold = threshold
+	} else {
+		p.lagThreshold = never
+	}
+
+	p.lagAdjusted = max(0, adjusted)
+}
+
+// SetWake installs the callback that requests a frame when playback starts or resumes.
+func (p *Player) SetWake(wake func()) {
+	p.wake = wake
+}
+
+// Adopt moves a detached player's timelines to this clock, preserving elapsed time.
+func (p *Player) Adopt(src *Player) {
+	if src == nil || p == src {
+		return
+	}
+
+	for _, m := range src.run {
+		m.anchorParent = addTime(p.rootTime, m.anchorParent-src.rootTime)
+		m.lastTick = p.rootTime
+		linkChild(p.animRoot(), m)
+	}
+
+	for m := range src.live {
+		m.player = p
+		m.stamp = 0
+		p.live[m] = struct{}{}
+	}
+
+	for obj, incoming := range src.objs {
+		if existing := p.objs[obj]; existing != nil {
+			tail := incoming.head
+			for tail.onext != nil {
+				tail = tail.onext
+			}
+
+			tail.onext = existing.head
+			existing.head.oprev = tail
+		}
+
+		p.objs[obj] = incoming
+	}
+
+	var interrupted []*Motion
+
+	for key, next := range src.drivers {
+		if old := p.drivers[key]; old != nil {
+			old.m.tracks[old.track].killed = true
+			old.m.Retain()
+
+			interrupted = append(interrupted, old.m)
+		}
+
+		p.drivers[key] = next
+	}
+
+	src.run = nil
+	clear(src.live)
+	clear(src.objs)
+	clear(src.drivers)
+	src.root.Release()
+
+	src.root = nil
+
+	for _, m := range interrupted {
+		if !m.killed {
+			motionEmit(m, EvMotionInterrupt)
+		}
+
+		m.Release()
+	}
+}
+
+// Reset stops playback and invalidates retained handles, including completed timelines.
+func (p *Player) Reset() {
+	if p.root != nil {
+		for len(p.run) > 0 { // every one leaves, killed or not
+			m := p.run[len(p.run)-1]
+			m.Retain()
+			m.Kill()
+
+			if m.parent == p.root {
+				detach(m)
+			}
+
+			m.Release()
+		}
+
+		p.root.Release()
+
+		p.root = nil
+	}
+
+	p.run = nil
+	for m := range p.live {
+		m.killed = true
+		m.oprev, m.onext = nil, nil
+		m.olinked = false
+	}
+
+	clear(p.live)
+	clear(p.drivers)
+	clear(p.objs)
+
+	p.rootTime, p.lastNow = 0, 0
+	p.fraction = 0
+	p.ticked = false
+	p.inTick = false
+}
+
+// Tween animates properties of a comparable target on this player.
+func (p *Player) Tween(obj Target, tracks []Track, vars *MotionVars) *Motion {
+	return p.startTween(targetOwner(obj), tracks, vars)
+}
+
+// KillTarget stops this player's tracks even after a target moves to another player.
+func (p *Player) KillTarget(obj Target, prop int) {
+	p.stopTracks(targetOwner(obj), prop)
+}
+
+// SetReducedMotion requests reduced motion for this player's targets.
+func (p *Player) SetReducedMotion(on bool) {
+	p.reduced.Store(on)
+}
+
+// ReducedMotion reports whether this player requests reduced motion.
+func (p *Player) ReducedMotion() bool {
+	return p.reduced.Load()
+}
+
 func (p *Player) startTween(obj Target, tracks []Track, vars *MotionVars) *Motion {
 	sane := DefaultMotionVars()
 
@@ -877,6 +1109,64 @@ func (p *Player) animRoot() *Motion {
 	return p.root
 }
 
+func (p *Player) stopTracks(obj Target, prop int) {
+	e := p.objs[obj]
+
+	if e == nil {
+		return
+	}
+
+	// Cleanup callbacks may unlink other motions on this target.
+	var pending []*Motion
+
+	for c := e.head; c != nil; c = c.onext {
+		c.Retain()
+
+		pending = append(pending, c)
+	}
+
+	for _, c := range pending {
+		killTween(c, obj, prop)
+		c.Release()
+	}
+}
+
+func (p *Player) advanceClock(now time.Duration) {
+	var dt time.Duration
+
+	if p.ticked {
+		dt = now - p.lastNow
+		if now <= p.lastNow {
+			dt = 0
+		} else if dt < 0 {
+			dt = never
+		}
+	}
+
+	if dt > p.lagThreshold {
+		dt = p.lagAdjusted // Smooth stalls to avoid a jump in playback.
+	}
+
+	p.lastNow = now
+	p.ticked = true
+
+	if dt > 0 && p.timeScale != 1 {
+		ns := float64(dt)*p.timeScale + p.fraction
+		if ns >= float64(never) {
+			p.rootTime = never
+
+			return
+		}
+
+		whole := math.Round(ns)
+
+		p.fraction = ns - whole
+		dt = time.Duration(whole)
+	}
+
+	p.rootTime = addTime(p.rootTime, dt)
+}
+
 func linkChild(tl, c *Motion) {
 	if tl == tl.player.root {
 		c.parent = tl
@@ -1312,6 +1602,270 @@ func (tl *Motion) Call(fn MotionFn, cleanup func(), pos string) time.Duration {
 	return at
 }
 
+// Play starts forward playback from the current position.
+func (m *Motion) Play() {
+	if m == nil || m.killed {
+		return
+	}
+
+	ensurePlaced(m)
+	reanchor(m)
+
+	m.paused = false
+	m.reversed = false
+	wake(m)
+}
+
+// Pause suspends playback at the current position.
+func (m *Motion) Pause() {
+	if m != nil && !m.paused {
+		reanchor(m)
+
+		m.paused = true
+	}
+}
+
+// Resume continues paused playback in its previous direction.
+func (m *Motion) Resume() {
+	if m != nil && m.paused && !m.killed {
+		ensurePlaced(m)
+
+		m.anchorParent = parentTime(m)
+		m.paused = false
+		wake(m)
+	}
+}
+
+// Reverse switches direction and starts playback.
+func (m *Motion) Reverse() {
+	if m == nil || m.killed {
+		return
+	}
+
+	ensurePlaced(m)
+	reanchor(m)
+
+	m.reversed = !m.reversed
+	m.paused = false
+	wake(m)
+}
+
+// Seek renders at the given time, clamped to the motion.
+func (m *Motion) Seek(at time.Duration) bool {
+	if m == nil || m.killed {
+		return true
+	}
+
+	ensurePlaced(m)
+
+	m.anchorParent = parentTime(m)
+	m.anchorLocal = min(max(at, 0), m.TotalDuration())
+	renderMotion(m, m.anchorLocal, true)
+
+	return true
+}
+
+// Restart starts forward playback from time zero.
+func (m *Motion) Restart() {
+	if m == nil || m.killed {
+		return
+	}
+
+	m.started = false
+	m.reversed = false
+	m.paused = false
+	m.Seek(0)
+	wake(m)
+}
+
+// SetProgress seeks within the current iteration using a fraction clamped to [0, 1].
+func (m *Motion) SetProgress(progress float64) bool {
+	if !isFinite64(progress) {
+		return false
+	}
+
+	if m != nil {
+		iter := m.iteration
+		it := scaleTime(m.dur, clampD(progress, 0, 1))
+
+		if m.yoyo && iter&1 != 0 {
+			it = m.dur - it
+		}
+
+		m.Seek(m.iterationPosition(iter, it))
+	}
+
+	return true
+}
+
+// SetTotalProgress seeks across all repeats, or one iteration for endless playback.
+func (m *Motion) SetTotalProgress(progress float64) bool {
+	if !isFinite64(progress) {
+		return false
+	}
+
+	if m != nil {
+		m.Seek(scaleTime(m.playbackSpan(), clampD(progress, 0, 1)))
+	}
+
+	return true
+}
+
+// SetTimeScale applies a positive playback multiplier and rejects nonfinite values.
+func (m *Motion) SetTimeScale(scale float64) bool {
+	if !isFinite64(scale) {
+		return false
+	}
+
+	if m != nil && scale > 0.0 {
+		reanchor(m)
+
+		m.ts = scale
+		if m.parent != nil && m.parent.timeline {
+			timelineMeasure(m.parent)
+		}
+	}
+
+	return true
+}
+
+// Complete pauses at the end, or after one iteration for endless playback.
+func (m *Motion) Complete() {
+	if m != nil && !m.killed {
+		m.Seek(m.playbackSpan())
+
+		m.paused = true
+	}
+}
+
+// Kill stops the motion and its children in place and detaches them from their timelines.
+func (m *Motion) Kill() {
+	if m == nil || m.killed {
+		return
+	}
+
+	m.killed = true
+	objUnlink(m)
+
+	for i := range m.tracks {
+		if !m.tracks[i].killed {
+			driverDrop(m, i)
+
+			m.tracks[i].killed = true
+		}
+	}
+
+	// next first: killing a child detaches it
+	for c := m.first; c != nil; {
+		next := c.next
+		c.Kill()
+
+		c = next
+	}
+
+	if m.timeline {
+		timelineMeasure(m) // once: its children left without measuring
+	}
+
+	detach(m)
+}
+
+// Active reports whether the motion is playing within its scheduled interval.
+func (m *Motion) Active() bool {
+	if m == nil || m.parent == nil || m.paused || m.killed {
+		return false
+	}
+
+	t := localAt(m, parentTime(m))
+
+	return t >= 0 && (m.endless() || t < m.TotalDuration())
+}
+
+// Paused reports whether playback is suspended.
+func (m *Motion) Paused() bool {
+	return m != nil && m.paused
+}
+
+// Reversed reports whether playback runs backward.
+func (m *Motion) Reversed() bool {
+	return m != nil && m.reversed
+}
+
+// TotalTime returns the playhead position including repeats.
+func (m *Motion) TotalTime() time.Duration {
+	if m == nil {
+		return 0
+	}
+
+	return m.t
+}
+
+// Time returns the playhead position within the current iteration.
+func (m *Motion) Time() time.Duration {
+	if m == nil {
+		return 0
+	}
+
+	it, _ := m.iterationTime(m.t)
+
+	return it
+}
+
+// Progress returns the fraction of the current iteration, or one for zero duration.
+func (m *Motion) Progress() float64 {
+	if m != nil && m.dur > 0 {
+		return float64(m.Time()) / float64(m.dur)
+	}
+
+	return 1.0
+}
+
+// TimeScale returns the playback speed multiplier.
+func (m *Motion) TimeScale() float64 {
+	if m == nil {
+		return 1.0
+	}
+
+	return m.ts
+}
+
+// Velocity returns the property's current rate of change in units per second.
+func (m *Motion) Velocity(prop int) float32 {
+	if m == nil || m.timeline {
+		return 0.0
+	}
+
+	for i := range m.tracks {
+		t := &m.tracks[i]
+		if t.prop != prop || t.killed || !m.resolved {
+			continue
+		}
+
+		it, _ := m.iterationTime(m.t)
+		if m.kind != MotionTweenKind && t.n == 1 {
+			_, vel := t.ph.eval(it)
+
+			return vel
+		}
+
+		// a keyframed value: its slope at this time
+		h := time.Second / 240
+		a := max(0, it-h)
+		b := min(m.dur, addTime(it, h))
+
+		if b <= a || m.dur <= 0 {
+			return 0.0
+		}
+
+		va := t.eval(m, a, float64(a)/float64(m.dur))
+		vb := t.eval(m, b, float64(b)/float64(m.dur))
+
+		return float32((float64(vb[0]) - float64(va[0])) / (b - a).Seconds() * m.ts)
+	}
+
+	return 0.0
+}
+
 func (m *Motion) claimTrack(t *track, ti int) float32 {
 	// overwrite: another motion driving this property stops driving it
 	var d *driver
@@ -1617,6 +2171,37 @@ func (m *Motion) initTracks(v *MotionVars, tracks []Track) {
 			t.ph = &physics{}
 		}
 	}
+}
+
+func (m *Motion) visible(accept func(Target) bool) bool {
+	if m.first == nil {
+		if target, ok := m.obj.(interface{ AnimationVisible() bool }); ok && !target.AnimationVisible() {
+			return false
+		}
+
+		return accept == nil || accept(m.obj)
+	}
+
+	for child := m.first; child != nil; child = child.next {
+		if child.visible(accept) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// Shift the anchor through the first tick after waking to exclude time spent asleep.
+func (m *Motion) suspendHidden(now time.Duration) bool {
+	hidden := !m.visible(nil)
+	if hidden || m.suspended {
+		m.anchorParent = addTime(m.anchorParent, now-m.lastTick)
+	}
+
+	m.lastTick = now
+	m.suspended = hidden
+
+	return hidden
 }
 
 // StaggerOffsets returns each target's start delay.

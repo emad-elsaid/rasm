@@ -169,27 +169,6 @@ type textInputDriver struct {
 	lastRect [4]int32
 }
 
-// setupTextInput creates the seat's text input object after both globals
-// are known. A missing manager leaves the host without an IME.
-func (h *hostState) setupTextInput() {
-	if h.textInputManager == nil || h.seat == nil || h.textInput != nil {
-		return
-	}
-
-	ti := &textInputProxy{h: h}
-	h.display.Context().Register(ti)
-
-	// get_text_input(new_id, seat) is opcode 1 (0 is destroy)
-	if err := writeIDs(h.textInputManager, 1, ti.ID(), h.seat.ID()); err != nil {
-		debugLog("text input: %v", err)
-		h.display.Context().Unregister(ti)
-
-		return
-	}
-
-	h.textInput = &textInputDriver{ti: ti}
-}
-
 // textInputProxy is zwp_text_input_v3 dispatched by hand: the generated
 // client type-asserts the enter/leave surface, which panics for a surface
 // already destroyed when a stale focus event arrives.
@@ -422,20 +401,6 @@ func (d *textInputDriver) cursorRect(win *Window, st rasm.ImeState) [4]int32 {
 	h := max(1, int32(math.Round(float64(st.CaretH)/scale)))
 
 	return [4]int32{x, y, w, h}
-}
-
-// imeSync is the host's after-render nudge for the entered surface.
-func (h *hostState) imeSync(win *Window) {
-	if h.textInput != nil {
-		h.textInput.sync(win)
-	}
-}
-
-// imeKeyboardFocus forwards keyboard focus changes.
-func (h *hostState) imeKeyboardFocus(win *Window, active bool) {
-	if h.textInput != nil {
-		h.textInput.keyboardFocus(win, active)
-	}
 }
 
 var _ wl.Dispatcher = (*textInputProxy)(nil)

@@ -209,22 +209,6 @@ func svgExponent(s string, i int) int {
 	return i
 }
 
-// shared: immutable CSS pixel conversions
-var svgUnits = []struct {
-	name string
-	px   float32
-}{
-	{"", 1},
-	{"px", 1},
-	{"pt", 96.0 / 72.0},
-	{"pc", 16},
-	{"in", 96},
-	{"cm", 96.0 / 2.54},
-	{"mm", 96.0 / 25.4},
-	{"em", 16},
-	{"ex", 8},
-}
-
 // svgAttrLength accepts positive absolute lengths in CSS pixels and rejects percentages.
 func svgAttrLength(d []byte, from, to int, name string) (float32, bool) {
 	at, n, ok := svgTagAttr(d, from, to, name)
@@ -237,10 +221,21 @@ func svgAttrLength(d []byte, from, to int, name string) (float32, bool) {
 		unit = unit[1:]
 	}
 
-	for _, u := range svgUnits {
-		if strings.HasPrefix(unit, u.name) && len(unit) == len(u.name) {
-			return v * u.px, v > 0
-		}
+	switch unit {
+	case "", "px":
+		return v, v > 0
+	case "pt":
+		return v * (96.0 / 72.0), v > 0
+	case "pc", "em":
+		return v * 16, v > 0
+	case "in":
+		return v * 96, v > 0
+	case "cm":
+		return v * (96.0 / 2.54), v > 0
+	case "mm":
+		return v * (96.0 / 25.4), v > 0
+	case "ex":
+		return v * 8, v > 0
 	}
 
 	return 0, false // a percentage, or junk

@@ -14,6 +14,9 @@ import (
 
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/host/selection"
 )
 
 type (
@@ -95,6 +98,56 @@ func (app *Application) Close() {
 	app.cg = graphics{}
 }
 
+// NewWindow opens a window on this application's loop.
+func (app *Application) NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
+	return app.NewWindowWithRenderer(title, ctx, width, height, "")
+}
+
+// NewWindowWithRenderer selects a renderer for this window instead of the environment default.
+func (app *Application) NewWindowWithRenderer(
+	title string,
+	ctx *rasm.Context,
+	width, height int,
+	name string,
+) (*Window, error) {
+	if ctx == nil {
+		return nil, errors.New("cocoa: missing context")
+	}
+
+	if err := app.start(); err != nil {
+		return nil, err
+	}
+
+	defer app.Close()
+
+	if len(app.windows) == 0 {
+		app = app.activeLoop()
+	}
+
+	renderer, err := selection.ResolveRenderer(name, selection.Cocoa, RendererCandidates())
+	if err != nil {
+		return nil, err
+	}
+
+	w, err := app.openWindow(title, ctx, width, height)
+	if err != nil {
+		return nil, err
+	}
+
+	if renderer.Name == selection.Metal {
+		err = w.attachMetal()
+		if err != nil && renderer.Mode == selection.Metal {
+			w.Free()
+
+			return nil, err
+		}
+
+		ctx.ReportRenderError(err)
+	}
+
+	return w, nil
+}
+
 func (app *Application) start() error {
 	if class("NSApplication") == 0 {
 		if _, err := purego.Dlopen(
@@ -165,6 +218,73 @@ func (app *Application) wake() {
 	if app.wakeEvent != 0 {
 		send(app.id, "postEvent:atStart:", app.wakeEvent, true)
 	}
+}
+
+func (app *Application) activeLoop() *Application {
+	defer pool()()
+
+	windows := send(app.id, "windows")
+	viewType := class(viewClass())
+
+	for i := range get[int](windows, "count") {
+		view := send(send(windows, "objectAtIndex:", i), "contentView")
+		if get[bool](view, "isKindOfClass:", viewType) {
+			if w := windowFor(view); w != nil {
+				return w.app
+			}
+		}
+	}
+
+	return app
+}
+
+func (app *Application) openWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
+	defer pool()()
+
+	frame := rect{W: float64(max(1, width)), H: float64(max(1, height))}
+	id := send(send(class("NSWindow"), "alloc"), "initWithContentRect:styleMask:backing:defer:", frame, 15, 2, false)
+
+	if id == 0 {
+		return nil, errors.New("cocoa: cannot allocate window")
+	}
+
+	send(id, "setReleasedWhenClosed:", false)
+
+	w := &Window{app: app, id: id, ctx: ctx, prev: ctx.Host}
+	if err := w.video.load(); err != nil {
+		send(id, "release")
+
+		return nil, err
+	}
+
+	send(id, "setAcceptsMouseMovedEvents:", true)
+	send(id, "center")
+
+	view := send(send(class(viewClass()), "alloc"), "initWithFrame:", frame)
+	layer := send(class("CALayer"), "layer")
+	send(view, "setLayer:", layer)
+	send(view, "setWantsLayer:", true)
+	send(id, "setContentView:", view)
+	send(id, "setDelegate:", view)
+	send(id, "makeFirstResponder:", view)
+	track(view)
+	send(view, "release")
+
+	w.view, w.layer = view, layer
+
+	block := objc.NewBlock(func(objc.Block) *Window { return w })
+	send(view, "setRasmOwner:", objc.ID(block))
+	block.Release()
+
+	app.windows[view] = w
+	w.open.Store(true)
+	ctx.SetHost(w)
+	w.SetTitle(title)
+	w.syncSize()
+
+	w.raster = gpu.NewRaster(w.width, w.height)
+
+	return w, nil
 }
 
 func windowFor(view objc.ID) *Window {

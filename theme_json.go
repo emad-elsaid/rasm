@@ -6,8 +6,6 @@ package rasm
 
 import (
 	"fmt"
-	"io"
-	"os"
 	"strings"
 
 	"github.com/emad-elsaid/rasm/internal/orderedjson"
@@ -153,26 +151,6 @@ func themeDefFromJSON(v *orderedjson.Value, index int, ignored *int) (*themeDef,
 	return d, nil
 }
 
-// LoadJSON registers themes in file order, leaving existing definitions intact on error.
-func (r *ThemeRegistry) LoadJSON(data []byte) error {
-	var ignored int
-
-	parsed, err := parseThemes(data, &ignored)
-
-	r.mu.Lock()
-
-	r.ignored = ignored
-	r.added = len(parsed)
-
-	for _, d := range parsed {
-		r.defs.Register(d)
-	}
-
-	r.mu.Unlock()
-
-	return err
-}
-
 func parseThemes(data []byte, ignored *int) ([]*themeDef, error) {
 	if data == nil {
 		return nil, fmt.Errorf("%w: no theme text", ErrBadTheme)
@@ -213,33 +191,4 @@ func parseThemes(data []byte, ignored *int) ([]*themeDef, error) {
 	}
 
 	return parsed, nil
-}
-
-// LoadFile reads a bounded JSON theme file into this registry.
-func (r *ThemeRegistry) LoadFile(path string) error {
-	if path == "" {
-		return fmt.Errorf("theme file %q: %w", path, os.ErrNotExist)
-	}
-
-	f, err := os.Open(path)
-	if err != nil {
-		return fmt.Errorf("theme file %q: %w", path, err)
-	}
-
-	defer func() { _ = f.Close() }()
-
-	if st, err := f.Stat(); err == nil && st.Mode().IsRegular() && st.Size() > maxJSON {
-		return fmt.Errorf("%w: %q is too large", ErrBadTheme, path)
-	}
-
-	data, err := io.ReadAll(io.LimitReader(f, maxJSON+1))
-	if err != nil {
-		return fmt.Errorf("theme file %q: %w", path, err)
-	}
-
-	if len(data) > maxJSON {
-		return fmt.Errorf("%w: %q is too large", ErrBadTheme, path)
-	}
-
-	return r.LoadJSON(data)
 }

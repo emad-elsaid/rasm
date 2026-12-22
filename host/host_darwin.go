@@ -10,13 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/host/selection"
 )
 
-// NewWindow opens a Cocoa window on the main goroutine.
-func (o Options) NewWindow(title string, ctx *rasm.Context, width, height int) (rasm.HostWindow, error) {
-	return o.WindowFactory()(title, ctx, width, height)
-}
-
-// WindowFactory shares an AppKit event loop across related windows.
-func (o Options) WindowFactory() func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
+func windowFactory(o Options) func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
 	app := cocoa.NewApplication()
 
 	return func(title string, ctx *rasm.Context, width, height int) (rasm.HostWindow, error) {

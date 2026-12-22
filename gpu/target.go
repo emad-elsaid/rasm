@@ -41,36 +41,3 @@ type Context interface {
 
 // RenderFunc writes a complete target and returns any native rendering error.
 type RenderFunc func(Context) error
-
-// Device returns the attached native device, or nil for software and recording sinks.
-func (r *Raster) Device() Device {
-	if r != nil {
-		if s := sinkFunc(r.sink); s != nil {
-			return s.Device
-		}
-	}
-
-	return nil
-}
-
-// DrawTarget composites the entire target with the current clip and the specified opacity.
-func (r *Raster) DrawTarget(x, y, w, h float32, t Target, alpha float32) error {
-	if r.Device() == nil {
-		return ErrNoDevice
-	}
-
-	if w <= 0 || h <= 0 || !(alpha > 0) {
-		return nil
-	}
-
-	if _, _, _, _, ok := r.clipBox(x, y, x+w, y+h); !ok || !r.emitClip() {
-		return nil
-	}
-
-	s := sinkFunc(r.sink)
-	if s == nil || s.DrawTargetFunc == nil {
-		return ErrNoDevice
-	}
-
-	return s.DrawTargetFunc([4]float32{x, y, w, h}, t, min(alpha, 1))
-}

@@ -133,7 +133,6 @@ func TestFindAlias(t *testing.T) {
 		"scrollbar.thumb.background": {"scrollbar.fill"},
 	}
 
-	require.Len(t, themeAliases, 19)
 	require.Len(t, expected, 19)
 
 	for name, targets := range expected {

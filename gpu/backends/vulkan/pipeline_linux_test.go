@@ -13,6 +13,15 @@ import (
 )
 
 func TestBackend_ShaderModule(t *testing.T) {
+	t.Run("RejectPartialWordsBeforeDriverCall", func(t *testing.T) {
+		var b Backend
+
+		for _, code := range [][]byte{nil, {1, 2, 3}} {
+			_, err := b.shaderModule(code)
+			require.ErrorContains(t, err, "invalid SPIR-V size")
+		}
+	})
+
 	for stage, code := range map[string][]byte{"vertex": vertSPV, "fragment": fragSPV} {
 		t.Run(stage, func(t *testing.T) {
 			cmd := exec.Command("spirv-val", "--target-env", "vulkan1.1")

@@ -176,3 +176,14 @@ func (v *demo) render(ctx gpu.Context) error {
 
 	return v.scene.draw(ctx, v.camera(ctx.Target().Size()))
 }
+
+func (v *demo) camera(w, h int) camera {
+	size := v.zoom * min(2.8*float32(w), 3.45*float32(h))
+	sy, cy := math.Sincos(float64(v.yaw))
+	sp, cp := math.Sincos(float64(v.pitch))
+
+	return camera{
+		rotation: [4]float32{float32(cy), float32(cp), float32(sy), float32(sp)},
+		scale:    [2]float32{size / float32(w), size / float32(h)},
+	}
+}

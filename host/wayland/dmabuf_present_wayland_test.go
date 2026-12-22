@@ -195,6 +195,53 @@ func (s *zcScene) checkDmabufContent(t *testing.T, alpha bool) {
 	require.Less(t, bad*100, len(got)*3, "presented dmabuf differs from the software raster")
 }
 
+func (s *zcScene) measureFrames(t testing.TB, frames int, partial bool) (wall, cpu, render time.Duration) {
+	t.Helper()
+
+	cpu0, start := cpuTime(), time.Now()
+
+	deadline := start.Add(20 * liveWait)
+
+	for done := 0; done < frames; {
+		if partial {
+			s.btns[0].Text = fmt.Sprintf("frame %d", done)
+			s.btns[0].Invalidate()
+		} else {
+			s.change()
+		}
+
+		before := s.win.Frames()
+		t0 := time.Now()
+
+		var err error
+
+		if partial {
+			_, err = s.win.host.renderWindow(s.win)
+		} else {
+			err = s.win.RenderNow()
+		}
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if s.win.Frames() > before {
+			now := time.Now()
+
+			render += now.Sub(t0)
+
+			deadline = now.Add(20 * liveWait)
+			done++
+		} else if time.Now().After(deadline) {
+			t.Fatalf("frames stalled at %d/%d", done, frames)
+		}
+
+		s.win.Pump()
+	}
+
+	return time.Since(start), cpuTime() - cpu0, render
+}
+
 func checkRotatingFrames(t testing.TB, mode string) {
 	t.Helper()
 

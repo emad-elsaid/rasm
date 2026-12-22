@@ -7,8 +7,7 @@
 package wayland
 
 import (
-	"math"
-	"time"
+	"fmt"
 	"unsafe"
 
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
@@ -53,29 +52,6 @@ func (b *Buf) resetMiss(full bool) {
 	b.missFull = full
 }
 
-func (h *hostState) bufferRelease(win *Window, b *wl.Buffer) {
-	h.post(func() {
-		win.mu.Lock()
-
-		win.holdUntil = time.Time{}
-		win.mu.Unlock()
-
-		if d := win.dma; d != nil {
-			for i := range d.bufs {
-				if d.bufs[i] == b {
-					d.busy[i] = false
-				}
-			}
-		}
-
-		for i := range win.bufs {
-			if win.bufs[i].buffer == b {
-				win.bufs[i].busy = false
-			}
-		}
-	})
-}
-
 func (b *Buf) destroy() {
 	if b.buffer != nil {
 		_ = b.buffer.Destroy()
@@ -88,93 +64,25 @@ func (b *Buf) destroy() {
 	*b = Buf{}
 }
 
-func (h *hostState) bufCreate(win *Window, w, hgt int) (Buf, error) {
-	if w <= 0 || hgt <= 0 || w > math.MaxInt32/4/hgt {
-		return Buf{}, unix.EINVAL
+// readFrame fills the acquired wl_shm mapping while the caller holds renderMu.
+func (b *Buf) readFrame(back gpuFrameSource, rects [][4]int, full bool) error {
+	fw, fh := back.FrameSize()
+	if fw != b.w || fh != b.h {
+		return fmt.Errorf("%w: frame %dx%d, buffer %dx%d", ErrNoVulkanPresenter, fw, fh, b.w, b.h)
 	}
 
-	stride := w * 4
-	size := stride * hgt
-
-	fd, err := unix.MemfdCreate("rasm-shm", unix.MFD_CLOEXEC)
-	if err != nil {
-		return Buf{}, err
+	if fw <= 0 || fh <= 0 || fw > len(b.data)/4/fh {
+		return fmt.Errorf("%w: invalid shared buffer size", ErrNoVulkanPresenter)
 	}
 
-	ok := false
-
-	defer func() {
-		if !ok {
-			_ = unix.Close(fd)
-		}
-	}()
-
-	if err := unix.Ftruncate(fd, int64(size)); err != nil {
-		return Buf{}, err
+	dst := unsafe.Slice((*uint32)(unsafe.Pointer(&b.data[0])), fw*fh)
+	if full {
+		return back.ReadFrame(dst)
 	}
 
-	data, err := unix.Mmap(fd, 0, size, unix.PROT_READ|unix.PROT_WRITE, unix.MAP_SHARED)
-	if err != nil {
-		return Buf{}, err
-	}
+	b.addMiss(rects)
 
-	pool, err := h.shm.CreatePool(fd, coordinate(size))
-	if err != nil {
-		_ = unix.Munmap(data)
-
-		return Buf{}, err
-	}
-
-	// ARGB8888 is premultiplied: the raster's frame when it keeps alpha
-	format := uint32(wl.ShmFormatXrgb8888)
-	if win.raster.Alpha() {
-		format = uint32(wl.ShmFormatArgb8888)
-	}
-
-	// CreateBuffer(offset, width, height, stride, format)
-	buf, err := pool.CreateBuffer(0, coordinate(w), coordinate(hgt), coordinate(stride), format)
-
-	_ = pool.Destroy()
-	_ = unix.Close(fd)
-	ok = true
-
-	if err != nil {
-		_ = unix.Munmap(data)
-
-		return Buf{}, err
-	}
-
-	buf.SetReleaseHandler(func(wl.BufferReleaseEvent) { h.bufferRelease(win, buf) })
-
-	return Buf{buffer: buf, data: data, size: size, w: w, h: hgt}, nil
-}
-
-// bufAcquire obtains a correctly sized buffer not held by the compositor.
-func (h *hostState) bufAcquire(win *Window, w, hgt int) (*Buf, error) {
-	for i := range win.bufs { // a new size drops the old buffers
-		b := &win.bufs[i]
-		if b.buffer != nil && (b.w != w || b.h != hgt) {
-			b.destroy()
-		}
-	}
-
-	for i := range win.bufs {
-		b := &win.bufs[i]
-		if b.buffer == nil {
-			created, err := h.bufCreate(win, w, hgt)
-			if err != nil {
-				return nil, err
-			}
-
-			*b = created
-		}
-
-		if !b.busy {
-			return b, nil
-		}
-	}
-
-	return nil, nil
+	return back.ReadFrameRegions(dst, b.miss)
 }
 
 func memcpyRect(dst []byte, dstW, dstH int, src []uint32, srcW int, r [4]int) {
@@ -242,174 +150,4 @@ func blitDamage(b *Buf, px []uint32, w, hgt int, rects [][4]int, copyAll bool) b
 	}
 
 	return false
-}
-
-// present copies the damaged regions or the full frame into b and commits it.
-func (h *hostState) present(win *Window, b *Buf, all bool) error {
-	win.renderMu.Lock()
-	defer win.renderMu.Unlock()
-
-	w := win.raster.Width()
-	hgt := win.raster.Height()
-
-	var rects [][4]int
-
-	if !all {
-		rects = win.raster.Damage()
-	}
-
-	frameAll := damageIsFull(rects, all, w, hgt)
-	full := needsFullCopy(b, frameAll)
-
-	if back := win.vulkan(); back != nil {
-		if err := b.readFrame(back, rects, full); err != nil {
-			win.detachVulkanLocked()
-			win.gpuFailed(err)
-
-			return err
-		}
-	} else {
-		full = blitDamage(b, win.raster.Pixels(), w, hgt, rects, full)
-	}
-
-	n := len(rects)
-
-	if full {
-		if err := win.surface.DamageBuffer(0, 0, coordinate(w), coordinate(hgt)); err != nil {
-			h.setErr(err)
-
-			return err
-		}
-	}
-
-	for i := 0; !full && i < n; i++ {
-		r := rects[i]
-		if err := win.surface.DamageBuffer(
-			coordinate(r[0]),
-			coordinate(r[1]),
-			coordinate(r[2]),
-			coordinate(r[3]),
-		); err != nil {
-			h.setErr(err)
-
-			return err
-		}
-	}
-
-	if err := h.commit(win, b.buffer); err != nil {
-		h.setErr(err)
-
-		return err
-	}
-
-	win.recordDamage(b, frameAll, rects)
-
-	return nil
-}
-
-func (win *Window) recordDamage(b *Buf, frameAll bool, rects [][4]int) {
-	b.resetMiss(false)
-
-	b.valid = true
-	b.busy = true
-
-	for i := range win.bufs {
-		o := &win.bufs[i]
-		if o == b {
-			continue
-		}
-
-		if frameAll {
-			o.resetMiss(true)
-		} else {
-			o.addMiss(rects)
-		}
-	}
-
-	win.mu.Lock()
-
-	win.lastBuf = 0
-	if &win.bufs[1] == b {
-		win.lastBuf = 1
-	}
-
-	win.mu.Unlock()
-}
-
-func (h *hostState) requestFrameCallback(win *Window) (bool, error) {
-	if !win.VSync() || win.frameCB != nil {
-		return false, nil
-	}
-
-	cb, err := win.surface.Frame()
-	if err != nil {
-		return false, err
-	}
-
-	win.frameCB = cb
-	cb.SetDoneHandler(func(wl.CallbackDoneEvent) {
-		h.post(func() { h.frameDone(win, cb) })
-	})
-
-	return true, nil
-}
-
-// commit requests pacing when enabled, sets the scale and commits the buffer.
-func (h *hostState) commit(win *Window, buffer *wl.Buffer) error {
-	if _, err := h.requestFrameCallback(win); err != nil {
-		return err
-	}
-
-	win.mu.Lock()
-
-	bscale, fracUsed := win.bscale, win.fracUsed
-	win.mu.Unlock()
-
-	if fracUsed {
-		bscale = 1
-	}
-
-	if err := win.surface.SetBufferScale(int32(bscale)); err != nil {
-		return err
-	}
-
-	if err := win.surface.Attach(buffer, 0, 0); err != nil {
-		return err
-	}
-
-	return win.surface.Commit()
-}
-
-// presentRaster presents the window's current raster damage, acquiring a buffer.
-func (h *hostState) presentRaster(win *Window, all bool) error {
-	win.mu.Lock()
-
-	open, configured := win.open, win.configured
-	win.mu.Unlock()
-
-	if !open || !configured {
-		return nil
-	}
-
-	if err := h.err(); err != nil {
-		return err
-	}
-
-	rw, rh := win.raster.Width(), win.raster.Height()
-
-	b, err := h.bufAcquire(win, max(1, rw), max(1, rh))
-	if err != nil {
-		return err
-	}
-
-	if b == nil {
-		win.mu.Lock()
-
-		win.renderPending = true
-		win.mu.Unlock()
-
-		return nil
-	}
-
-	return h.present(win, b, all)
 }

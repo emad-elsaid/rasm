@@ -11,18 +11,6 @@ import (
 	"github.com/emad-elsaid/rasm"
 )
 
-func (w *Window) editor() *rasm.TextEdit {
-	if !w.ctx.ImeTextFocus() {
-		return nil
-	}
-
-	if e, ok := w.ctx.Focus.Widget.(interface{ ActiveEdit() *rasm.TextEdit }); ok {
-		return e.ActiveEdit()
-	}
-
-	return nil
-}
-
 func textMethods() []objc.MethodDef {
 	return []objc.MethodDef{
 		{Cmd: objc.RegisterName("insertText:replacementRange:"), Fn: insertText},

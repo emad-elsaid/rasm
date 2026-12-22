@@ -31,18 +31,6 @@ func Capturing(n *Hotkey) bool {
 	return n != nil && n.capturing
 }
 
-// shared: hotkey fields display the same labels for platform key symbols.
-var keyLabelNames = []struct{ ks, name string }{
-	{"space", "Spacebar"},
-	{"Return", "Return"},
-	{"Escape", "Esc"},
-	{"BackSpace", "Backspace"},
-	{"Delete", "Delete"},
-	{"Tab", "Tab"},
-	{"Prior", "Page Up"},
-	{"Next", "Page Down"},
-}
-
 // keyLabel formats a shortcut such as "Ctrl Shift A".
 func keyLabel(e *rasm.InputEvent) string {
 	var b strings.Builder
@@ -59,10 +47,23 @@ func keyLabel(e *rasm.InputEvent) string {
 		b.WriteString("Shift ")
 	}
 
-	for _, kn := range keyLabelNames {
-		if rasm.KeysymIs(e.Keysym, kn.ks) {
-			return b.String() + kn.name
-		}
+	switch {
+	case rasm.KeysymIs(e.Keysym, "space"):
+		return b.String() + "Spacebar"
+	case rasm.KeysymIs(e.Keysym, "Return"):
+		return b.String() + "Return"
+	case rasm.KeysymIs(e.Keysym, "Escape"):
+		return b.String() + "Esc"
+	case rasm.KeysymIs(e.Keysym, "BackSpace"):
+		return b.String() + "Backspace"
+	case rasm.KeysymIs(e.Keysym, "Delete"):
+		return b.String() + "Delete"
+	case rasm.KeysymIs(e.Keysym, "Tab"):
+		return b.String() + "Tab"
+	case rasm.KeysymIs(e.Keysym, "Prior"):
+		return b.String() + "Page Up"
+	case rasm.KeysymIs(e.Keysym, "Next"):
+		return b.String() + "Page Down"
 	}
 
 	k := e.Keysym

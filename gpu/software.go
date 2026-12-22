@@ -96,6 +96,17 @@ func (s *SoftwareBackend) Sink() Sink {
 	return s.sink
 }
 
+// ExecuteCommand replays one command through the standard CPU raster sink.
+func (s *SoftwareBackend) ExecuteCommand(c DrawingCommand) error {
+	if s == nil {
+		return nil
+	}
+
+	s.Sink()
+
+	return s.sink.ExecuteCommand(c)
+}
+
 func (s *SoftwareBackend) setTextResources(text *TextResources) {
 	if s.Target != nil {
 		s.Target.SetTextResources(text)

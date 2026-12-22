@@ -4,13 +4,6 @@
 
 package rasm
 
-import (
-	"math"
-	"strconv"
-
-	"github.com/emad-elsaid/rasm/core"
-)
-
 // CancelPress prevents a click on release when the host takes over the pointer.
 func CancelPress(ctx *Context, mods int) {
 	if ctx != nil {
@@ -82,16 +75,6 @@ func NodeHasImage(w Widget) bool {
 	return n != nil && nodeImageRef(n) != nil
 }
 
-// DrawNodeImage draws the widget's image in r with the given opacity.
-func (rd *Renderer) DrawNodeImage(n *Base, r Rect, alpha float32) {
-	rd.nodeImageDraw(n, r, alpha)
-}
-
-// DrawNodeImageFit draws a specific image frame with explicit fitting and destination bounds.
-func (rd *Renderer) DrawNodeImageFit(n *Base, fit, frame int, box [4]float32, alpha float32) {
-	rd.imageRefDraw(n.Ctx(), nodeImageRef(n), fit, frame, box, alpha)
-}
-
 // RecordUndo captures the widget state before an edit.
 func RecordUndo(w Widget, kind int) {
 	if n := BaseOf(w); n != nil {
@@ -158,20 +141,6 @@ func StateOf(w Widget) int {
 	}
 
 	return st
-}
-
-// FormatNumber formats a value using the field's integer and precision settings.
-func (r *NumericRange) FormatNumber(v float64) string {
-	if r.Integer {
-		return strconv.Itoa(int(math.Floor(v + 0.5)))
-	}
-
-	prec := r.Precision
-	if prec <= 6 {
-		prec = core.CalcFloatPrecision(prec, v)
-	}
-
-	return strconv.FormatFloat(v, 'f', prec, 64)
 }
 
 // BeginEdit commits any other focused field before starting a new edit.

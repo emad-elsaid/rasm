@@ -1860,65 +1860,6 @@ func (f *Browser) fbSubmitSelection() bool {
 	return true
 }
 
-// shared: all file lists use the same icon precedence for overlapping extensions.
-var gFileTypes = []struct {
-	exts []string
-	icon icons.Icon
-}{
-	{[]string{".py"}, icons.FileScript()},
-	{[]string{
-		".txt", ".glsl", ".osl", ".data", ".pov", ".ini", ".mcr", ".inc", ".fountain", ".toml",
-		".md", ".json", ".c", ".h", ".cc", ".hh", ".cpp", ".rs", ".js", ".ts",
-		".css", ".html", ".xml", ".yaml", ".yml", ".csv", ".log", ".cfg",
-	}, icons.FileText()},
-	{[]string{".ttf", ".pfb", ".otf", ".woff", ".woff2"}, icons.FileFont()},
-	{[]string{".btx"}, icons.FileBlank()},
-	{[]string{".vdb"}, icons.FileVolume()},
-	{[]string{".zip", ".tar", ".gz", ".xz", ".bz2", ".7z", ".zst"}, icons.FileArchive()},
-	{[]string{
-		".abc", ".usd", ".usda", ".usdc", ".usdz", ".obj", ".mtl",
-		".3ds", ".fbx", ".glb", ".gltf", ".svg", ".pdf", ".ply", ".stl",
-	}, icons.File3d()},
-	{[]string{
-		".png", ".tga", ".bmp", ".jpg", ".jpeg", ".sgi", ".rgb", ".rgba", ".tif", ".tiff", ".tx",
-		".jp2", ".j2c", ".hdr", ".dds", ".dpx", ".cin", ".exr", ".psd", ".pdd", ".psb", ".webp",
-		".avif", ".gif",
-	}, icons.FileImage()},
-	{[]string{
-		".avi", ".flc", ".mov", ".movie", ".mp4", ".m4v", ".m2v", ".m2t", ".m2ts", ".mts",
-		".ts", ".mv", ".avs", ".wmv", ".ogv", ".ogg", ".r3d", ".dv", ".mpeg", ".mpg",
-		".mpg2", ".vob", ".mkv", ".flv", ".divx", ".xvid", ".mxf", ".webm",
-	}, icons.FileMovie()},
-	{[]string{
-		".wav", ".mp2", ".mp3", ".ac3", ".aac", ".flac", ".wma",
-		".eac3", ".aif", ".aiff", ".m4a", ".mka", ".opus",
-	}, icons.FileSound()},
-}
-
-func asciiIEq(a, b string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-
-	for i := range len(a) {
-		if fbFold(a[i]) != fbFold(b[i]) {
-			return false
-		}
-	}
-
-	return true
-}
-
-func extIn(dot string, exts []string) bool {
-	for _, ext := range exts {
-		if asciiIEq(dot, ext) {
-			return true
-		}
-	}
-
-	return false
-}
-
 // FileIcon chooses an icon from the filename extension.
 func FileIcon(name string) icons.Icon {
 	dot := strings.LastIndexByte(name, '.')
@@ -1927,18 +1868,50 @@ func FileIcon(name string) icons.Icon {
 	}
 
 	suffix := name[dot:]
-	if asciiIEq(suffix, ".blend") {
-		return icons.FileBlend()
-	}
-
 	if len(suffix) >= 7 && suffix[:6] == ".blend" && suffix[6] >= '0' && suffix[6] <= '9' {
 		return icons.FileBackup() // Numbered backups start with .blend1.
 	}
 
-	for _, t := range gFileTypes {
-		if extIn(suffix, t.exts) {
-			return t.icon
-		}
+	var folded [len(".fountain")]byte
+
+	if len(suffix) > len(folded) {
+		return icons.FileBlank()
+	}
+
+	for i := range len(suffix) {
+		folded[i] = fbFold(suffix[i])
+	}
+
+	switch string(folded[:len(suffix)]) {
+	case ".blend":
+		return icons.FileBlend()
+	case ".py":
+		return icons.FileScript()
+	case ".txt", ".glsl", ".osl", ".data", ".pov", ".ini", ".mcr", ".inc", ".fountain",
+		".toml", ".md", ".json", ".c", ".h", ".cc", ".hh", ".cpp", ".rs",
+		".js", ".ts", ".css", ".html", ".xml", ".yaml", ".yml", ".csv", ".log",
+		".cfg":
+		return icons.FileText()
+	case ".ttf", ".pfb", ".otf", ".woff", ".woff2":
+		return icons.FileFont()
+	case ".vdb":
+		return icons.FileVolume()
+	case ".zip", ".tar", ".gz", ".xz", ".bz2", ".7z", ".zst":
+		return icons.FileArchive()
+	case ".abc", ".usd", ".usda", ".usdc", ".usdz", ".obj", ".mtl", ".3ds", ".fbx",
+		".glb", ".gltf", ".svg", ".pdf", ".ply", ".stl":
+		return icons.File3d()
+	case ".png", ".tga", ".bmp", ".jpg", ".jpeg", ".sgi", ".rgb", ".rgba", ".tif",
+		".tiff", ".tx", ".jp2", ".j2c", ".hdr", ".dds", ".dpx", ".cin", ".exr",
+		".psd", ".pdd", ".psb", ".webp", ".avif", ".gif":
+		return icons.FileImage()
+	case ".avi", ".flc", ".mov", ".movie", ".mp4", ".m4v", ".m2v", ".m2t", ".m2ts",
+		".mts", ".mv", ".avs", ".wmv", ".ogv", ".ogg", ".r3d", ".dv", ".mpeg",
+		".mpg", ".mpg2", ".vob", ".mkv", ".flv", ".divx", ".xvid", ".mxf", ".webm":
+		return icons.FileMovie()
+	case ".wav", ".mp2", ".mp3", ".ac3", ".aac", ".flac", ".wma", ".eac3", ".aif",
+		".aiff", ".m4a", ".mka", ".opus":
+		return icons.FileSound()
 	}
 
 	return icons.FileBlank()
@@ -2005,16 +1978,16 @@ func (f *Browser) fbSortVisible() {
 	})
 }
 
-func fbFold(c byte) int {
+func fbFold(c byte) byte {
 	if c >= 'A' && c <= 'Z' {
-		return int(c) + 32
+		return c + ('a' - 'A')
 	}
 
-	return int(c)
+	return c
 }
 
 // fbSpecialMatch returns twice the class or escape length plus one for a match.
-func fbSpecialMatch(p string, c int) int {
+func fbSpecialMatch(p string, c byte) int {
 	if len(p) == 0 {
 		return 2
 	}
@@ -2064,7 +2037,7 @@ func fbSpecialMatch(p string, c int) int {
 		return (q+1)*2 + rc
 	}
 
-	if c == int('[') {
+	if c == '[' {
 		return 3
 	}
 
@@ -2078,7 +2051,7 @@ func GlobMatch(p, s string) bool {
 
 	pi, si := 0, 0
 	for si < len(s) {
-		cp, cs := 0, fbFold(s[si])
+		cp, cs := byte(0), fbFold(s[si])
 		if pi < len(p) {
 			cp = fbFold(p[pi])
 		}

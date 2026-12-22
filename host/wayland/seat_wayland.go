@@ -29,29 +29,6 @@ type touchProxy struct {
 	h *hostState
 }
 
-// surfaceByID finds the window with the given wl_surface ID.
-func (h *hostState) surfaceByID(id uint32) *wl.Surface {
-	if id == 0 {
-		return nil
-	}
-
-	h.initMu.Lock()
-	defer h.initMu.Unlock()
-
-	for _, w := range h.windows {
-		w.mu.Lock()
-
-		s := w.surface
-		w.mu.Unlock()
-
-		if s != nil && s.ID() == id {
-			return s
-		}
-	}
-
-	return nil
-}
-
 func (p *pointerProxy) Dispatch(opcode uint32, fd int, data []byte) {
 	switch opcode {
 	case 0: // enter(serial, surface, surface_x, surface_y)
@@ -227,29 +204,4 @@ func (t *touchProxy) Dispatch(opcode uint32, fd int, data []byte) {
 // Release is wl_touch.release.
 func (t *touchProxy) Release() error {
 	return writeIDs(t, 1)
-}
-
-// newPointer registers a proxy for the seat's pointer events.
-func (h *hostState) newPointer() *pointerProxy {
-	p := &pointerProxy{h: h}
-	p.SetContext(h.display.Context())
-	h.display.Context().Register(p)
-
-	return p
-}
-
-func (h *hostState) newKeyboard() *keyboardProxy {
-	k := &keyboardProxy{h: h}
-	k.SetContext(h.display.Context())
-	h.display.Context().Register(k)
-
-	return k
-}
-
-func (h *hostState) newTouch() *touchProxy {
-	t := &touchProxy{h: h}
-	t.SetContext(h.display.Context())
-	h.display.Context().Register(t)
-
-	return t
 }

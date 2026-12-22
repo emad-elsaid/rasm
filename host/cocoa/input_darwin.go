@@ -33,62 +33,6 @@ func mouse(view objc.ID, _ objc.SEL, e objc.ID) {
 	w.dispatchMouse(e, x, y, flags)
 }
 
-func (w *Window) dispatchMouse(e objc.ID, x, y int, flags uint64) {
-	mods := modifiers(flags)
-	ctx := w.ctx
-
-	switch get[int](e, "type") {
-	case 1:
-		w.controlClick = flags&(1<<18) != 0
-		if w.controlClick {
-			ctx.ContextMenu(x, y, mods&^rasm.Ctrl)
-
-			return
-		}
-
-		ctx.Press(x, y, mods|rasm.Button1)
-	case 2:
-		if w.controlClick {
-			w.controlClick = false
-
-			ctx.Button(x, y, 3, true, mods&^rasm.Ctrl)
-
-			return
-		}
-
-		ctx.Release(x, y, mods)
-	case 3:
-		ctx.ContextMenu(x, y, mods)
-	case 4:
-		ctx.Button(x, y, 3, true, mods)
-	case 5:
-		ctx.Motion(x, y, mods)
-	case 7:
-		ctx.Motion(x, y, mods|rasm.Button3)
-	case 6:
-		if w.controlClick {
-			ctx.Motion(x, y, mods&^rasm.Ctrl|rasm.Button3)
-
-			return
-		}
-
-		ctx.Motion(x, y, mods|rasm.Button1)
-	case 9:
-		ctx.Motion(-100000, -100000, mods)
-	case 22:
-		dx, dy := get[float64](e, "scrollingDeltaX"), get[float64](e, "scrollingDeltaY")
-		if get[bool](e, "hasPreciseScrollingDeltas") {
-			dx, dy = dx/40, dy/40
-		}
-
-		ctx.Scroll(x, y, float32(-dx), float32(dy), mods)
-	case 25, 26:
-		ctx.Button(x, y, 2, get[int](e, "type") == 26, mods)
-	case 27:
-		ctx.Motion(x, y, mods|rasm.Button2)
-	}
-}
-
 func key(view objc.ID, sel objc.SEL, e objc.ID) {
 	w := windowFor(view)
 	if w == nil {
@@ -135,54 +79,13 @@ func key(view objc.ID, sel objc.SEL, e objc.ID) {
 	w.ctx.Key(s, name, mods)
 }
 
-// ClipGet reads plain UTF-8 text from the general pasteboard.
-func (w *Window) ClipGet() (string, bool) {
-	defer pool()()
-
-	return readPasteboard(send(class("NSPasteboard"), "generalPasteboard"))
-}
-
 func readPasteboard(p objc.ID) (string, bool) {
 	s := send(p, "stringForType:", str("public.utf8-plain-text"))
 
 	return text(s), s != 0
 }
 
-// ClipSet replaces the general pasteboard with plain text.
-func (w *Window) ClipSet(s string) {
-	defer pool()()
-
-	writePasteboard(send(class("NSPasteboard"), "generalPasteboard"), s)
-}
-
 func writePasteboard(p objc.ID, s string) {
 	send(p, "clearContents")
 	send(p, "setString:forType:", str(s), str("public.utf8-plain-text"))
 }
-
-// SetCursor selects the closest standard AppKit cursor.
-func (w *Window) SetCursor(cursor int) {
-	name := "arrowCursor"
-
-	switch cursor {
-	case rasm.CursorEW:
-		name = "resizeLeftRightCursor"
-	case rasm.CursorNS:
-		name = "resizeUpDownCursor"
-	case rasm.CursorText:
-		name = "IBeamCursor"
-	case rasm.CursorHand:
-		name = "pointingHandCursor"
-	case rasm.CursorCrosshair:
-		name = "crosshairCursor"
-	case rasm.CursorMove:
-		name = "openHandCursor"
-	case rasm.CursorNotAllowed:
-		name = "operationNotAllowedCursor"
-	}
-
-	send(send(class("NSCursor"), name), "set")
-}
-
-// Warp leaves the system pointer in place.
-func (w *Window) Warp(int, int) {}

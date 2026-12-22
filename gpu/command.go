@@ -3,7 +3,6 @@
 package gpu
 
 import (
-	"fmt"
 	"slices"
 )
 
@@ -215,55 +214,6 @@ func (b *CommandBuffer) textResources() *TextResources {
 
 func (b *CommandBuffer) record(command DrawingCommand) {
 	b.commands = append(b.commands, command.Clone())
-}
-
-// ExecuteCommand replays an operation into a Sink, including frame and state calls.
-func (s *FuncSink) ExecuteCommand(c DrawingCommand) error {
-	if c.Fonts != nil {
-		s.SetTextResources(c.Fonts)
-	}
-
-	switch c.Kind {
-	case CommandBeginFrame:
-		s.BeginFrame(c.Width, c.Height)
-	case CommandScissor:
-		s.Scissor(c.Rect[0], c.Rect[1], c.Rect[2], c.Rect[3])
-	case CommandClearRect:
-		s.ClearRect(c.Rect[0], c.Rect[1], c.Rect[2], c.Rect[3], c.Color)
-	case CommandTriangles:
-		s.Triangles(c.Coords, c.Colors)
-	case CommandLines:
-		s.Lines(c.Coords, c.Colors)
-	case CommandPoints:
-		s.Points(c.Coords, c.Colors, c.Size)
-	case CommandFont:
-		s.Font(c.Family, c.FontFlags)
-	case CommandImage:
-		s.Image(c.X, c.Y, c.W, c.H, c.Pixmap, c.Source, c.Alpha, c.Flags)
-	case CommandText:
-		s.Text(c.X, c.Y, c.Text, c.Size, c.Color)
-	case CommandMesh:
-		s.Mesh(c.Vertices, c.Indices, c.Texture, c.Flags, c.OffsetX, c.OffsetY)
-	case CommandEndFrame:
-		return s.EndFrame()
-	case CommandSetAlpha:
-		s.SetAlpha(c.AlphaOn)
-	default:
-		return fmt.Errorf("gpu: unknown drawing command kind %d", c.Kind)
-	}
-
-	return nil
-}
-
-// ExecuteCommand replays one command through the standard CPU raster sink.
-func (s *SoftwareBackend) ExecuteCommand(c DrawingCommand) error {
-	if s == nil {
-		return nil
-	}
-
-	s.Sink()
-
-	return s.sink.ExecuteCommand(c)
 }
 
 var (
