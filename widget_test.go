@@ -1,6 +1,7 @@
-// An external package adds a widget with typed constructors alone.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// An external package adds a widget with typed constructors alone.
+
 package rasm_test
 
 import (
@@ -132,7 +133,7 @@ func TestBase_Add(t *testing.T) {
 		require.Nil(t, first.Parent)
 		require.Same(t, first, first.Widget)
 
-		require.Equal(t, float32(1), first.Weight)
+		require.InDelta(t, float32(1), first.Weight, 0)
 		require.True(t, first.Visible() && first.Enabled())
 		require.Equal(t, 1, first.Press(nil))
 		require.Equal(t, 1, first.clicks)
@@ -147,7 +148,7 @@ func TestBase_Add(t *testing.T) {
 		require.True(t, root.Add(second))
 		require.Same(t, &first.Base, root.Kids[0])
 		require.Same(t, first, root.Child(0))
-		require.Equal(t, float32(2), first.Weight)
+		require.InDelta(t, float32(2), first.Weight, 0)
 		ctx.Configure(200, 100)
 		ctx.Layout()
 

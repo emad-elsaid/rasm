@@ -71,7 +71,10 @@ func TestSoftwareBackend_Sink(t *testing.T) {
 
 		ss := NewSoftwareBackend(dst)
 
-		ss.Sink().(*FuncSink).EndFrameFunc = func() error {
+		sink, ok := ss.Sink().(*FuncSink)
+		require.True(t, ok)
+
+		sink.EndFrameFunc = func() error {
 			regions++
 
 			return nil

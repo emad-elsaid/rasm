@@ -22,6 +22,8 @@ type pkg struct {
 }
 
 func moduleImports(t *testing.T, env ...string) map[string][]string {
+	t.Helper()
+
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("go not available")
 	}
@@ -74,22 +76,25 @@ func moduleImports(t *testing.T, env ...string) map[string][]string {
 	return graph
 }
 
-func checkImports(t testing.TB, root string, imports []string) {
-	t.Helper()
+func checkImports(tb testing.TB, root string, imports []string) {
+	tb.Helper()
 
 	allowed := boundaries(root)
-	require.NotNil(t, allowed, "unclassified package: %s", root)
+	require.NotNil(tb, allowed, "unclassified package: %s", root)
 
 	for _, dep := range imports {
-		require.True(t, allows(allowed, dep) && sharedWidget(root, dep), "%s imports %s", root, dep)
+		require.True(tb, allows(allowed, dep) && sharedWidget(root, dep), "%s imports %s", root, dep)
 	}
 }
 
 func TestBoundaries(t *testing.T) {
 	t.Run("unused icon artwork", func(t *testing.T) {
-		out := filepath.Join(t.TempDir(), "hello.wasm")
-		cmd := exec.Command("go", "build", "-ldflags=-s -w", "-o", out, "./docs/examples/hello")
+		out, err := filepath.Abs(filepath.Join(t.TempDir(), "hello.wasm"))
+		require.NoError(t, err)
 
+		cmd := exec.Command("go", "build", "-ldflags=-s -w")
+
+		cmd.Args = append(cmd.Args, "-o", out, "./docs/examples/hello")
 		cmd.Dir = "../.."
 
 		cmd.Env = append(os.Environ(), "GOFLAGS=", "GOOS=js", "GOARCH=wasm")
@@ -97,7 +102,7 @@ func TestBoundaries(t *testing.T) {
 		log, err := cmd.CombinedOutput()
 		require.NoError(t, err, "%s", log)
 
-		data, err := os.ReadFile(out)
+		data, err := os.ReadFile(filepath.Clean(out))
 
 		require.NoError(t, err)
 		require.True(t, bytes.Contains(data, []byte("RIGHTARROW")))

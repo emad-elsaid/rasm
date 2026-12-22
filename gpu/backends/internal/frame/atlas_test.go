@@ -1,5 +1,7 @@
-// Tests for glyph-atlas packing, page rollover and fallback.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Tests for glyph-atlas packing, page rollover and fallback.
+
 package frame
 
 import (

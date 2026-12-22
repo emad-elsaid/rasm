@@ -155,7 +155,7 @@ func TestSocketType(t *testing.T) {
 
 		require.Len(t, NodeLinks(editor), 1)
 		out.Set(0.5)
-		require.Equal(t, gain(0.5), got)
+		require.InDelta(t, 0.5, float64(got), 0)
 	})
 
 	out := Output[[]int]("Samples")

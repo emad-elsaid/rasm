@@ -40,8 +40,8 @@ func TestXYPad_Drag(t *testing.T) {
 		s.Click(20, 218, 0)
 
 		x, y := w.Values()
-		require.Equal(t, .5, x)
-		require.Equal(t, .5, y)
+		require.InDelta(t, .5, x, 0)
+		require.InDelta(t, .5, y, 0)
 	})
 	t.Run("signed axes snap independently and cancel atomically", func(t *testing.T) {
 		var changes [][2]float64
@@ -69,12 +69,12 @@ func TestXYPad_Drag(t *testing.T) {
 		s.Frame()
 		s.Click(1, 195, 0)
 		s.Key("", "Up", 0)
-		require.Equal(t, 2., w.ScalarValue())
+		require.InDelta(t, 2., w.ScalarValue(), 0)
 
 		_, hi, step, _, _ := w.Bounds()
-		require.Equal(t, 10., hi)
-		require.Equal(t, 2., step)
+		require.InDelta(t, 10., hi, 0)
+		require.InDelta(t, 2., step, 0)
 		s.Key("", "Right", 0)
-		require.Equal(t, .01, w.ScalarValue())
+		require.InDelta(t, .01, w.ScalarValue(), 0)
 	})
 }

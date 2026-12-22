@@ -20,7 +20,9 @@ func TestBuildLog(t *testing.T) {
 	s.Frame()
 
 	field := view.Kids[0]
-	logs := view.Child(1).(*logview.LogView)
+	logs, ok := view.Child(1).(*logview.LogView)
+	require.True(t, ok)
+
 	total := logs.Len()
 	require.Greater(t, total, 2)
 

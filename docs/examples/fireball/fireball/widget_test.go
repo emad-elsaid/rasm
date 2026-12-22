@@ -3,6 +3,7 @@
 package fireball
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -19,14 +20,12 @@ func TestFireball_Shade(t *testing.T) {
 
 		changed := false
 
-		for i := 0; i < len(dst); i += 4 {
-			if dst[i] != 0 || dst[i+1] != 0 || dst[i+2] != 0 {
+		for pixel := range slices.Chunk(dst, 4) {
+			if pixel[0] != 0 || pixel[1] != 0 || pixel[2] != 0 {
 				changed = true
 			}
 
-			if dst[i+3] != 255 {
-				t.Fatalf("pixel %d alpha = %d, want 255", i/4, dst[i+3])
-			}
+			require.Equal(t, byte(255), pixel[3])
 		}
 
 		require.True(t, changed, "shading left every pixel black")
@@ -44,18 +43,17 @@ func TestFireball_Shade(t *testing.T) {
 		different := false
 		brightPixels := 0
 
-		for i := 0; i < len(first); i += 4 {
-			if first[i] != second[i] || first[i+1] != second[i+1] || first[i+2] != second[i+2] {
+		for i := range width * height {
+			pixel := first[i*4 : i*4+4]
+			if !slices.Equal(pixel[:3], second[i*4:i*4+3]) {
 				different = true
 			}
 
-			if first[i] > 180 && first[i+1] > 130 {
+			if pixel[0] > 180 && pixel[1] > 130 {
 				brightPixels++
 			}
 
-			if first[i+3] != 255 {
-				t.Fatalf("pixel %d alpha = %d, want 255", i/4, first[i+3])
-			}
+			require.Equal(t, byte(255), pixel[3], "pixel %d", i)
 		}
 
 		require.True(t, different, "fireball did not change between frames")

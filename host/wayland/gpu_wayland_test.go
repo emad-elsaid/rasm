@@ -1,7 +1,9 @@
 //go:build linux && !js
 
-// Vulkan-on-Wayland renderer selection and readback tests.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Vulkan-on-Wayland renderer selection and readback tests.
+
 package wayland
 
 import (

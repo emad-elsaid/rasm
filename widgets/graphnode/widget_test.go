@@ -29,7 +29,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, "Value", a.Label)
 
 		posX, _ := a.Pos()
-		require.Equal(t, -200.0, posX)
+		require.InDelta(t, -200.0, posX, 0)
 		require.Equal(t, []string{"o|Value|float"}, a.Items)
 		require.Equal(t, 1, Outputs(a))
 
@@ -39,7 +39,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t,
 			[]string{"o|Value|float", "i|Value|float|0.500"},
 			b.Items)
-		require.Equal(t, 0.5, InputValue(b, 0))
+		require.InDelta(t, 0.5, InputValue(b, 0), 0)
 		require.False(t, a.IsSelected())
 		a.SetSelected(true)
 		require.True(t, a.IsSelected())

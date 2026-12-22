@@ -1,7 +1,9 @@
 //go:build linux
 
-// Renderer selection and software fallback without a display.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Renderer selection and software fallback without a display.
+
 package x11
 
 import (

@@ -57,6 +57,6 @@ func TestDumpRaster(t *testing.T) {
 	require.NotZero(t, st.Size())
 
 	blocker := filepath.Join(t.TempDir(), "file")
-	require.NoError(t, os.WriteFile(blocker, nil, 0o644))
+	require.NoError(t, os.WriteFile(blocker, nil, 0o600))
 	require.Error(t, DumpRaster(r, filepath.Join(blocker, "out.png")), "a failure is returned, not fatal")
 }

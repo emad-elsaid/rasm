@@ -36,8 +36,8 @@ func TestGridview_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 	g := New(nil, 0, Opt{})
 	require.NotNil(t, g)
-	require.Equal(t, float32(4), g.Tile)
-	require.Equal(t, float32(2), g.HeightUnits)
+	require.InDelta(t, float32(4), g.Tile, 0)
+	require.InDelta(t, float32(2), g.HeightUnits, 0)
 
 	_, h := rasm.Natural(g, rd)
 	require.Equal(t, 2*(tilePx(g)+rasm.Pad())+rasm.Pad(), h)
@@ -170,9 +170,9 @@ func TestGridview_Draw(t *testing.T) {
 
 func TestGridview_SetTile(t *testing.T) {
 	grid := New(nil, 0, Opt{})
-	require.Equal(t, float32(4), grid.Tile)
+	require.InDelta(t, float32(4), grid.Tile, 0)
 	grid.SetTile(2)
-	require.Equal(t, float32(2), grid.Tile)
+	require.InDelta(t, float32(2), grid.Tile, 0)
 }
 
 func TestNew(t *testing.T) {

@@ -50,7 +50,10 @@ func TestPopover_Press(t *testing.T) {
 
 		// the panel's hit test finds the body, else itself
 		rasm.Arrange(pop, 0, 0, pw, rasm.Unit()+2*popoverPad(), rd)
-		require.NotNil(t, pop.Widget.(rasm.HitTester).Hit(2, 2))
+
+		tester, ok := pop.Widget.(rasm.HitTester)
+		require.True(t, ok)
+		require.NotNil(t, tester.Hit(2, 2))
 
 		// a second press closes it and returns the body to its owner
 		require.Equal(t, 1, p.Press(&rasm.InputEvent{}))
@@ -73,7 +76,7 @@ func TestPopover_Press(t *testing.T) {
 			}
 		}
 
-		require.Greater(t, ink, 0)
+		require.Positive(t, ink)
 	})
 
 	t.Run("PopoverPanelDrawsMenuBack", func(t *testing.T) {
@@ -100,7 +103,10 @@ func TestPopover_Press(t *testing.T) {
 		pp := ctx.Popups[0]
 
 		pp.X, pp.Y, pp.W, pp.H = 10, 10, 100, 40
-		pp.Widget.(rasm.Drawer).Draw(rd)
+
+		drawer, ok := pp.Widget.(rasm.Drawer)
+		require.True(t, ok)
+		drawer.Draw(rd)
 
 		bg := rasm.RGBA(rasm.DefaultTheme().MenuBack.Inner)
 		px := menutest.Pixel(r, pp.X+pp.W/2, pp.Y+pp.H/2)

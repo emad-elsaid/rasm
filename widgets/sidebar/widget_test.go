@@ -189,7 +189,7 @@ func TestSidebar_Draw(t *testing.T) {
 		}
 	}
 
-	require.Greater(t, lit, 0)
+	require.Positive(t, lit)
 }
 
 func TestSidebar_TextRotated(t *testing.T) {

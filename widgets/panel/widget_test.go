@@ -5,6 +5,7 @@ package panel
 import (
 	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"fmt"
 	"image/png"
 	"os"
@@ -43,7 +44,7 @@ func TestPanel_Measure(t *testing.T) {
 	body.Add(second)
 
 	w, h := rasm.Natural(p, rd)
-	require.Greater(t, w, 0)
+	require.Positive(t, w)
 	rasm.Arrange(p, 0, 0, w, h, rd)
 
 	require.Equal(t, 5, second.Y-first.Y-first.H)
@@ -133,7 +134,7 @@ func TestPanel_Draw(t *testing.T) {
 
 		ctx.Layout()
 
-		require.Greater(t, p.H, 0)
+		require.Positive(t, p.H)
 		rasm.DrawTree(root, rd)
 
 		// the header is the theme's panel header color
@@ -176,7 +177,7 @@ func TestPanel_Draw(t *testing.T) {
 			h.Write(buf[:])
 		}
 
-		got := fmt.Sprintf("%x", h.Sum(nil))
+		got := hex.EncodeToString(h.Sum(nil))
 		require.Equal(t, "4cf1676cc3f626f3aa99f7c22ef89a3e0d3c497c5939b948ab9e2d314c0114a7", got)
 	})
 }
@@ -455,6 +456,8 @@ type dragRig struct {
 }
 
 func newDragRig(t *testing.T) *dragRig {
+	t.Helper()
+
 	return newDragRigIn(t, "column")
 }
 
@@ -478,8 +481,8 @@ func newDragRigIn(t *testing.T, parent string) *dragRig {
 
 	ctx.WinW, ctx.WinH = 240, 400
 	ctx.Layout()
-	require.Greater(t, a.H, 0)
-	require.Greater(t, b.H, 0)
+	require.Positive(t, a.H)
+	require.Positive(t, b.H)
 
 	return &dragRig{
 		ctx: ctx, root: root, a: a, b: b,
@@ -582,11 +585,10 @@ func TestPanelDragState(t *testing.T) {
 				require.Same(t, &r.a.Base, r.root.Kids[1])
 				require.NotEqual(
 					t,
-					siblingOld,
-					dragPoint{sibling.X, sibling.Y},
+					dragPoint{sibling.X, sibling.Y}, siblingOld,
 					"the sibling shifts into the freed slot",
 				)
-				require.NotEqual(t, origin, dragPoint{dragged.X, dragged.Y}, "the dragged slot moved")
+				require.NotEqual(t, dragPoint{dragged.X, dragged.Y}, origin, "the dragged slot moved")
 				require.NotEqual(
 					t,
 					dragPoint{dragged.X, dragged.Y},
@@ -666,12 +668,15 @@ func TestPanelDragState(t *testing.T) {
 		require.InDelta(t, hc[0], float64((bp>>16)&0xFF)/255, 0.02)
 
 		if dir := os.Getenv("RASM_PANEL_DRAG_PNG"); dir != "" {
-			path := filepath.Join(dir, "panel-drag.png")
-			f, err := os.Create(path)
+			root, err := os.OpenRoot(dir)
+			require.NoError(t, err)
+
+			f, err := root.Create("panel-drag.png")
 			require.NoError(t, err)
 			require.NoError(t, png.Encode(f, img.Image()))
 			require.NoError(t, f.Close())
-			t.Logf("wrote %s", path)
+			require.NoError(t, root.Close())
+			t.Logf("wrote %s", filepath.Join(dir, "panel-drag.png"))
 		}
 	})
 
@@ -704,7 +709,7 @@ func TestPanelDragState(t *testing.T) {
 
 				regions, err := r.ctx.Render(img, 240, 400, false)
 				require.NoError(t, err)
-				require.Greater(t, regions, 0, "the drop damages the float's drawn rect")
+				require.Positive(t, regions, "the drop damages the float's drawn rect")
 
 				partial := append([]uint32(nil), img.Pixels()...)
 
@@ -757,7 +762,7 @@ func TestPanelDragState(t *testing.T) {
 
 		regions, err := ctx.Render(img, 240, 400, false)
 		require.NoError(t, err)
-		require.Greater(t, regions, 0, "hiding the ancestor damages the float")
+		require.Positive(t, regions, "hiding the ancestor damages the float")
 
 		partial := append([]uint32(nil), img.Pixels()...)
 
@@ -788,7 +793,7 @@ func TestPanelDragState(t *testing.T) {
 
 		ctx.WinW, ctx.WinH = 240, 400
 		ctx.Layout()
-		require.Greater(t, a.H, 0)
+		require.Positive(t, a.H)
 
 		gripX := a.X + a.W - panelGripW(a)/2
 		gripY := a.Y + panelHeaderH(a)/2
@@ -1073,7 +1078,7 @@ func TestPanel_Release(t *testing.T) {
 				require.NotEqual(t, dragPoint{dragged.X, dragged.Y}, st.drawn)
 
 				r.ctx.Release(to.X, to.Y, 0)
-				require.Equal(t, 1, len(moves), "exactly one EvMove")
+				require.Len(t, moves, 1, "exactly one EvMove")
 				require.Equal(t, tc.from, moves[0].From)
 				require.Equal(t, tc.to, moves[0].To)
 				require.Same(t, &r.b.Base, r.root.Kids[0])

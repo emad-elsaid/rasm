@@ -3,7 +3,6 @@
 package screen
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -83,7 +82,7 @@ func TestAreaScreen(t *testing.T) {
 		require.Same(t, areas[0], AreaByEditor(s, "Viewport"))
 		require.Equal(t, []*area.Area{areas[1]}, AreasByEditor(s, "Properties"))
 		require.Nil(t, AreaByEditor(s, "Missing"))
-		require.True(t, strings.Contains(s.Layout(), "\"areas\""))
+		require.Contains(t, s.Layout(), "\"areas\"")
 		require.Same(t, s, areaScreen(areas[0]))
 
 		// headless layout and render
@@ -111,7 +110,7 @@ func TestAreaScreen(t *testing.T) {
 		// dock
 		before := len(Areas(s))
 		require.True(t, DockArea(Areas(s)[0], Areas(s)[1], DockTop, 0.5))
-		require.Equal(t, before, len(Areas(s)))
+		require.Len(t, Areas(s), before)
 
 		// swap and close
 		require.True(t, SwapArea(Areas(s)[0], Areas(s)[1]))
@@ -184,7 +183,7 @@ func TestAreaFull(t *testing.T) {
 	require.Equal(t, "focus", AreaFull(a))
 	RestoreArea(a)
 
-	require.Equal(t, "", AreaFull(a))
+	require.Empty(t, AreaFull(a))
 	a.SetEditor("Properties")
 	require.Equal(t, "Properties", a.Editor())
 	(*area.Area)(nil).SetEditor("x")
@@ -229,7 +228,7 @@ func TestAreas(t *testing.T) {
 
 func TestCreateArea(t *testing.T) {
 	empty := New(Opt{}, nil)
-	require.Len(t, Areas(empty), 0)
+	require.Empty(t, Areas(empty))
 
 	a := CreateArea(empty, "Outliner", AxisV, 0.5)
 	require.NotNil(t, a)

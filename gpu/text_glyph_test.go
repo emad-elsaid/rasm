@@ -1,6 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Tests for script fallback: the range table, the group filename lists,
 // the per-glyph face choice and its per-face synthetic style.
-// SPDX-License-Identifier: GPL-3.0-or-later
+
 package gpu
 
 import (
@@ -76,8 +78,8 @@ func TestTextResources_TextVMetrics(t *testing.T) {
 	t.Run("TextVMetrics", func(t *testing.T) {
 		ascent, descent, gap, ok := fonts.TextVMetrics("", 0)
 		require.True(t, ok)
-		require.InDelta(t, float64(ascent), 0.97, 0.3)  // Inter's hhea ascent ~0.97 em
-		require.InDelta(t, float64(descent), 0.26, 0.2) // ~0.26 em
+		require.InDelta(t, 0.97, float64(ascent), 0.3)  // Inter's hhea ascent ~0.97 em
+		require.InDelta(t, 0.26, float64(descent), 0.2) // ~0.26 em
 		require.Less(t, float64(gap), 0.35)
 		require.GreaterOrEqual(t, gap, float32(0))
 		require.Greater(t, ascent+descent, float32(1.0)) // more than an em tall
@@ -94,7 +96,7 @@ func TestRaster_DrawTextRun(t *testing.T) {
 	require.NotEmpty(t, run.LCDMask())
 
 	gray, grayWidth := fonts.PrepareText("", int(TextSnap), 15, "library")
-	require.Equal(t, width, grayWidth)
+	require.InDelta(t, width, grayWidth, 0)
 	require.Empty(t, gray.LCDMask())
 
 	target := NewRaster(110, 28)
@@ -137,7 +139,7 @@ func TestTextResources_MeasureText(t *testing.T) {
 			require.False(t, cached, "measurement must not retain a drawable run")
 
 			_, drawn := fonts.PrepareText("", FontBold, 16, text)
-			require.Equal(t, drawn, width)
+			require.InDelta(t, drawn, width, 0)
 		}
 	})
 
@@ -200,14 +202,14 @@ func TestRaster_MeasureText(t *testing.T) {
 
 		require.Equal(t, "browser-font", family)
 		require.Equal(t, FontBold, flags)
-		require.Equal(t, float32(18), size)
+		require.InDelta(t, float32(18), size, 0)
 
 		return float32(len(text)) * 7, true
 	}})
 
 	width, ok := r.MeasureText("browser-font", FontBold, 18, "long text")
 	require.True(t, ok)
-	require.Equal(t, float32(63), width)
+	require.InDelta(t, float32(63), width, 0)
 	require.Equal(t, 1, calls)
 }
 
@@ -216,8 +218,8 @@ func TestTextResources_PrepareText(t *testing.T) {
 
 	t.Run("RunMaskShape", func(t *testing.T) {
 		run := mustPrepare(t, fonts, "Ag", 16)
-		require.Greater(t, run.mw, 0)
-		require.Greater(t, run.mh, 0)
+		require.Positive(t, run.mw)
+		require.Positive(t, run.mh)
 
 		// the baseline is the ascent row, from the OS/2 Windows metrics
 		s := run.font
@@ -277,7 +279,7 @@ func TestTextResources_PrepareText(t *testing.T) {
 			}
 		}
 
-		require.Greater(t, ink, 0, "the tofu box draws")
+		require.Positive(t, ink, "the tofu box draws")
 	})
 }
 
@@ -387,7 +389,7 @@ func TestTextRun_Glyphs(t *testing.T) {
 							i := (g.Y+y)*w + g.X + x
 							require.GreaterOrEqual(t, i, 0)
 
-							v := min(int(got[i])+int(g.Mask[y*g.W+x]), 255)
+							v := min(uint16(got[i])+uint16(g.Mask[y*g.W+x]), 255)
 
 							got[i] = byte(v)
 						}

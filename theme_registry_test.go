@@ -24,9 +24,9 @@ func TestThemeRegistry_Apply(t *testing.T) {
 	a.SetScale(1)
 
 	require.Equal(t, "Local", RendererOf(a.Root).FontFamily())
-	require.Equal(t, float32(42), RendererOf(a.Root).FontSize())
+	require.InDelta(t, float32(42), RendererOf(a.Root).FontSize(), 0)
 	require.False(t, RendererOf(a.Root).TextShadow())
-	require.Equal(t, "", RendererOf(b.Root).FontFamily())
+	require.Empty(t, RendererOf(b.Root).FontFamily())
 	require.Equal(t, DefaultTheme(), b.ThemeSnapshot())
 	require.True(t, right.Apply(b, "shared"))
 
@@ -46,7 +46,7 @@ func TestThemeRegistry_Apply(t *testing.T) {
 	left.At(0).Text = [4]uint8{}
 
 	require.True(t, left.Apply(a, "shared"))
-	require.Equal(t, "", RendererOf(a.Root).FontFamily())
+	require.Empty(t, RendererOf(a.Root).FontFamily())
 	require.Equal(t, [4]uint8{1, 2, 3, 255}, a.ThemeSnapshot().Text)
 	require.Equal(t, [4]uint8{171, 205, 239, 255}, b.ThemeSnapshot().Text)
 }

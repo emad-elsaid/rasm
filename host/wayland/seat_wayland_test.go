@@ -1,7 +1,9 @@
 //go:build linux && !js
 
-// Wayland input mapping through the protocol handlers.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Wayland input mapping through the protocol handlers.
+
 package wayland
 
 import (

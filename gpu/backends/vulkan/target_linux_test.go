@@ -17,7 +17,9 @@ func TestDevice_NewTarget(t *testing.T) {
 	r := gpu.NewRaster(16, 16)
 	r.AttachSink(b.Sink())
 
-	device := r.Device().(*Device)
+	device, ok := r.Device().(*Device)
+	require.True(t, ok)
+
 	clearTarget := device.ProcAddr("vkCmdClearColorImage")
 	require.NotZero(t, clearTarget)
 
@@ -31,7 +33,9 @@ func TestDevice_NewTarget(t *testing.T) {
 	defer target.Close()
 
 	render := func(c gpu.Context) error {
-		v := c.(*Context)
+		v, ok := c.(*Context)
+		require.True(t, ok)
+
 		color := [4]float32{1, 0, 0, 1}
 		region := imageSubresourceRange{AspectMask: 1, LevelCount: 1, LayerCount: 1}
 		fill(v.CommandBuffer(), v.Image(), vkImageLayoutGeneral, &color, 1, &region)
@@ -73,7 +77,9 @@ func TestDevice_OnClose(t *testing.T) {
 	r := gpu.NewRaster(8, 8)
 	r.AttachSink(b.Sink())
 
-	d := r.Device().(*Device)
+	d, ok := r.Device().(*Device)
+	require.True(t, ok)
+
 	target, err := d.NewTarget(8, 8)
 	require.NoError(t, err)
 

@@ -84,7 +84,7 @@ func TestBind(t *testing.T) {
 		s.Frame()
 		require.Equal(t, 2, s.Ctx.PopupCount())
 
-		m := s.Ctx.Popup(1).Widget.(*menu.Menu)
+		m := rasm.As[*menu.Menu](s.Ctx.Popup(1))
 		r := m.RowRect(4)
 		require.Equal(t, "Copy", m.RowText(4))
 		s.Ctx.ContextMenu(r.Xmin+5, r.Ymin+5, 0)
@@ -200,7 +200,7 @@ func TestBind(t *testing.T) {
 		menu.Bind(ctx)
 		ctx.Deliver(root, rasm.PointerEvent{N: &root.Base, Kind: rasm.EvContextClick})
 		require.Equal(t, 1, ctx.PopupCount())
-		require.Equal(t, "Last", ctx.Popup(0).Widget.(*menu.Menu).RowText(16))
+		require.Equal(t, "Last", rasm.As[*menu.Menu](ctx.Popup(0)).RowText(16))
 	})
 
 	t.Run("StandaloneValueMenu", func(t *testing.T) {
@@ -218,7 +218,7 @@ func TestBind(t *testing.T) {
 		ctx.ContextMenu(10, 15, 0)
 		require.Equal(t, 1, ctx.PopupCount())
 		require.Same(t, value.BaseWidget(), ctx.Popup(0).Parent)
-		require.Equal(t, "Copy Value", ctx.Popup(0).Widget.(*menu.Menu).RowText(0))
+		require.Equal(t, "Copy Value", rasm.As[*menu.Menu](ctx.Popup(0)).RowText(0))
 
 		ctx.ClosePopups()
 		ctx.ContextMenu(10, 15, rasm.FromTouch)
@@ -264,7 +264,7 @@ func clickAction(t *testing.T, s *coretest.Session, action string) {
 	t.Helper()
 	require.Equal(t, 1, s.Ctx.PopupCount())
 
-	m := s.Ctx.Popup(0).Widget.(*menu.Menu)
+	m := rasm.As[*menu.Menu](s.Ctx.Popup(0))
 	for i := range m.RowCount() {
 		if m.RowText(i) == action {
 			r := m.RowRect(i)

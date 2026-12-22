@@ -1,8 +1,9 @@
 //go:build linux && !js
 
-// Surface format selection and present-queue choice, with no live driver.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Surface format selection and present-queue choice, with no live driver.
+
 package vulkan
 
 import (

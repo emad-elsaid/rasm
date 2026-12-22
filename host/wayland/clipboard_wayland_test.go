@@ -1,7 +1,9 @@
 //go:build linux && !js
 
-// Wayland host tests: buffer/damage bookkeeping and live protocol runs.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Wayland host tests: buffer/damage bookkeeping and live protocol runs.
+
 package wayland
 
 import (

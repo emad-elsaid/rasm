@@ -49,8 +49,8 @@ func TestRegionSetHotkey(t *testing.T) {
 	ev := r.take()
 	e := findEvent(ev, hdr, rasm.EvResize)
 	require.NotNil(t, e)
-	require.Equal(t, 26.0, e.a) // a = the region size
-	require.Equal(t, 1.0, e.b)  // b = hidden
+	require.InDelta(t, 26.0, e.a, 0) // a = the region size
+	require.InDelta(t, 1.0, e.b, 0)  // b = hidden
 	require.NotNil(t, findEvent(ev, r.scr, rasm.EvChange))
 
 	require.Equal(t, 1, a.Key(&rasm.InputEvent{Keysym: "n"}))

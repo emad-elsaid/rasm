@@ -1,13 +1,16 @@
 //go:build linux && !js
 
-// linux-dmabuf tests: wire encoding, feedback parsing, and a live udmabuf buffer.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// linux-dmabuf tests: wire encoding, feedback parsing, and a live udmabuf buffer.
+
 package wayland
 
 import (
 	"encoding/binary"
 	"errors"
-	"math/rand"
+	"math"
+	"math/rand/v2"
 	"sync"
 	"testing"
 	"time"
@@ -43,8 +46,13 @@ func TestEncodeDmabufCreateParams(t *testing.T) {
 }
 
 func dmaArr(b []byte) []byte {
+	n := len(b)
+	if n > math.MaxUint16 {
+		panic("oversized Wayland array")
+	}
+
 	out := make([]byte, 4, 4+len(b)+3)
-	binary.LittleEndian.PutUint32(out, uint32(len(b)))
+	binary.LittleEndian.PutUint32(out, uint32(n))
 
 	out = append(out, b...)
 	for len(out)%4 != 0 {
@@ -66,7 +74,15 @@ func dmaTableFD(t *testing.T, entries []dmabufTableEntry, trunc int) (int, uint3
 		binary.NativeEndian.PutUint64(b[i*16+8:], e.Modifier)
 	}
 
-	size := uint32(len(b))
+	n := len(b)
+	if int64(n) > math.MaxUint32 {
+		t.Fatal("oversized DMA table")
+
+		return -1, 0
+	}
+
+	size := uint32(n)
+
 	if trunc >= 0 {
 		b = b[:trunc]
 	}
@@ -176,7 +192,7 @@ func TestHostState_DmabufFormats(t *testing.T) {
 }
 
 func TestDmabufGlobal_Dispatch(t *testing.T) {
-	rng := rand.New(rand.NewSource(1))
+	rng := rand.NewChaCha8([32]byte{1})
 	objs := []wl.Dispatcher{
 		&dmabufGlobal{version: 3},
 		&dmabufGlobal{version: 4},
@@ -185,20 +201,21 @@ func TestDmabufGlobal_Dispatch(t *testing.T) {
 	}
 
 	for range 2000 {
-		data := make([]byte, rng.Intn(40))
-		rng.Read(data)
+		data := make([]byte, rng.Uint64()%40)
+		_, err := rng.Read(data)
+		require.NoError(t, err)
 
-		if len(data) >= 4 && rng.Intn(2) == 0 {
-			binary.LittleEndian.PutUint32(data, uint32(rng.Intn(24)))
+		if len(data) >= 4 && rng.Uint64()%2 == 0 {
+			binary.LittleEndian.PutUint32(data, uint32(rng.Uint64()%24))
 		}
 
 		fd, err := unix.MemfdCreate("fuzz", unix.MFD_CLOEXEC)
 		require.NoError(t, err)
 
-		_, _ = unix.Write(fd, make([]byte, rng.Intn(64)))
+		_, _ = unix.Write(fd, make([]byte, rng.Uint64()%64))
 
-		o := objs[rng.Intn(len(objs))]
-		op := uint32(rng.Intn(9))
+		o := objs[rng.Uint64()%uint64(len(objs))]
+		op := uint32(rng.Uint64() % 9)
 
 		require.NotPanics(t, func() { o.Dispatch(op, fd, data) })
 
@@ -317,6 +334,12 @@ func udmabuf(t *testing.T, size int) int {
 
 	_, err = unix.FcntlInt(uintptr(mfd), unix.F_ADD_SEALS, unix.F_SEAL_SHRINK)
 	require.NoError(t, err)
+
+	if mfd < 0 || mfd > math.MaxInt32 || size <= 0 {
+		t.Fatal("invalid udmabuf parameters")
+
+		return -1
+	}
 
 	c := udmabufCreate{memfd: uint32(mfd), size: uint64(size)}
 	r, _, e := unix.Syscall(unix.SYS_IOCTL, uintptr(dfd), udmabufCreateIoctl, uintptr(unsafe.Pointer(&c)))
@@ -549,7 +572,7 @@ func TestDmabufSet_Acquire(t *testing.T) {
 	win := &Window{dma: s}
 	h := &hostState{syncMode: true}
 
-	var order []int
+	order := make([]int, 0, 3)
 
 	for range 3 {
 		i := s.acquire()
@@ -602,7 +625,7 @@ func TestHostState_DmaEnsure(t *testing.T) {
 		probe := &dmabufSet{w: 8, h: 8, pending: 1, bufs: make([]*wl.Buffer, 1)}
 		win := &Window{host: h, vkBack: src, dma: probe}
 
-		var order []int
+		order := make([]int, 0, 3)
 
 		h.post(func() { order = append(order, 1) })
 		h.post(func() { order = append(order, 2) })

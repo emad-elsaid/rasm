@@ -1,7 +1,9 @@
 //go:build linux && !js
 
-// Wayland host tests: buffer/damage bookkeeping and live protocol runs.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Wayland host tests: buffer/damage bookkeeping and live protocol runs.
+
 package wayland
 
 import (
@@ -351,7 +353,7 @@ func TestWindow_ApplyScale(t *testing.T) {
 		win := &Window{lw: 10, lh: 10, open: true}
 		win.applyScale(2)
 		require.Equal(t, 2, win.bscale)
-		require.Equal(t, float32(1.5), win.uiScale)
+		require.InDelta(t, 1.5, win.uiScale, 0)
 		require.Equal(t, 20, win.w, "lw * bscale, the C's raster size")
 		require.Equal(t, 20, win.h)
 		require.True(t, win.renderPending)
@@ -385,14 +387,14 @@ func TestWindow_ApplyScale(t *testing.T) {
 }
 
 // liveHost requires a working Wayland compositor.
-func liveHost(t testing.TB) {
-	t.Helper()
+func liveHost(tb testing.TB) {
+	tb.Helper()
 
 	if os.Getenv("WAYLAND_DISPLAY") == "" {
-		t.Fatal("no Wayland display")
+		tb.Fatal("no Wayland display")
 	}
 
-	require.True(t, Supported(), "the compositor must accept a toplevel")
+	require.True(tb, Supported(), "the compositor must accept a toplevel")
 }
 
 // liveWait is generous: the compositor can stall while other packages render.

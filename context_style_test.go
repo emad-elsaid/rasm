@@ -26,12 +26,12 @@ func TestContext_Scale(t *testing.T) {
 
 	a.SetScale(2)
 
-	require.Equal(t, float32(2), a.Scale())
-	require.Equal(t, float32(1), b.Scale())
+	require.InDelta(t, float32(2), a.Scale(), 0)
+	require.InDelta(t, float32(1), b.Scale(), 0)
 
 	b.SetScale(0.1)
-	require.Equal(t, float32(0.5), b.Scale())
-	require.Equal(t, float32(2), a.Scale())
+	require.InDelta(t, float32(0.5), b.Scale(), 0)
+	require.InDelta(t, float32(2), a.Scale(), 0)
 }
 
 func TestContext_ThemeSnapshot(t *testing.T) {
@@ -116,7 +116,7 @@ func TestContext_Render(t *testing.T) {
 		require.Equal(t, "plugin-dot", n.Type())
 		require.Same(t, n, n.Widget)
 		require.Nil(t, n.Parent)
-		require.Equal(t, float32(1), n.Weight)
+		require.InDelta(t, float32(1), n.Weight, 0)
 
 		root := column.New(column.Opt{})
 		require.True(t, root.Add(n))
@@ -167,7 +167,7 @@ func TestContext_Render(t *testing.T) {
 		bRaster = gpu.NewRaster(180, 50)
 		_, drawErr = b.Render(bRaster, 180, 50, true)
 		require.NoError(t, drawErr)
-		require.Equal(t, a.Scale(), b.Scale())
+		require.InDelta(t, a.Scale(), b.Scale(), 0)
 		require.NotEqual(
 			t,
 			aRaster.Pixels(),
@@ -187,13 +187,16 @@ func TestContext_Render(t *testing.T) {
 			go func(i int) {
 				defer wg.Done()
 
-				root := concurrentTree("context " + string(rune('A'+i)))
+				root := concurrentTree("context " + "ABCD"[i:i+1])
 				ctx := rasm.NewContext(root)
 
 				r := gpu.NewRaster(320, 200)
 				for frame := range 8 {
 					_, drawErr := ctx.Render(r, 320, 200, frame == 0)
-					require.NoError(t, drawErr)
+					if !assert.NoError(t, drawErr) {
+						return
+					}
+
 					assert.Len(t, r.Pixels(), 320*200)
 				}
 			}(i)
@@ -221,10 +224,15 @@ func TestContext_Render(t *testing.T) {
 					ctx.SetTextShadowStyle(i % 3)
 
 					_, err := ctx.Render(r, 400, 300, false)
-					assert.NoError(t, err)
+					if err != nil {
+						t.Errorf("render settings change %d: %v", j, err)
+
+						return
+					}
+
 					assert.Equal(t, name, ctx.ThemeName())
-					assert.Equal(t, float32(i+1), ctx.Scale())
-					assert.Equal(t, float32(9+j), ctx.FontSizePoints())
+					assert.InDelta(t, float32(i+1), ctx.Scale(), 0)
+					assert.InDelta(t, float32(9+j), ctx.FontSizePoints(), 0)
 				}
 			})
 		}

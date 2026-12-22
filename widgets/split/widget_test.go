@@ -28,9 +28,9 @@ func TestNew(t *testing.T) {
 func TestSplit_SetSplit(t *testing.T) {
 	left, right := label.New("left", label.Opt{}), label.New("right", label.Opt{})
 	w := New(left, right, Opt{Factor: new(0.25)})
-	require.Equal(t, float32(0.25), left.Weight)
-	require.Equal(t, float32(0.75), right.Weight)
+	require.InDelta(t, float32(0.25), left.Weight, 0)
+	require.InDelta(t, float32(0.75), right.Weight, 0)
 	w.SetSplit(0.5)
-	require.Equal(t, left.Weight, right.Weight)
-	require.Equal(t, float32(0.5), w.Split)
+	require.InDelta(t, left.Weight, right.Weight, 0)
+	require.InDelta(t, float32(0.5), w.Split, 0)
 }

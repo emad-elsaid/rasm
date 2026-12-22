@@ -81,7 +81,7 @@ func TestDecoders_ProbeFile(t *testing.T) {
 
 	t.Run("ProbeFile", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "a.png")
-		require.NoError(t, os.WriteFile(path, testPNG(t, 5, 3), 0o644))
+		require.NoError(t, os.WriteFile(path, testPNG(t, 5, 3), 0o600))
 
 		info, ok := set.ProbeFile(path)
 		require.True(t, ok)
@@ -94,12 +94,12 @@ func TestDecoders_ProbeFile(t *testing.T) {
 	})
 
 	t.Run("ProbeFileNeverReadsPastItsCeiling", func(t *testing.T) {
-		path := filepath.Join(t.TempDir(), "big.bin")
-		f, err := os.Create(path)
+		f, err := os.CreateTemp(t.TempDir(), "big-*.bin")
 		require.NoError(t, err)
 		require.NoError(t, f.Truncate(imbuf.ImBufMaxProbeBytes*4)) // a sparse file: no real allocation
 		require.NoError(t, f.Close())
 
+		path := f.Name()
 		_, ok := set.ProbeFile(path)
 		require.False(t, ok)
 

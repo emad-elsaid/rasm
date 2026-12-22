@@ -67,7 +67,9 @@ func TestNewApp(t *testing.T) {
 		a.ContextMenu(value.X+5, value.Y+5, 0)
 		require.Equal(t, 1, a.Ctx.PopupCount())
 		require.Same(t, value.BaseWidget(), a.Ctx.Popup(0).Parent)
-		require.True(t, observed.EventKind() == rasm.BuiltinKind(rasm.EvContextClick))
+
+		contextClick := observed.EventKind() == rasm.BuiltinKind(rasm.EvContextClick)
+		require.True(t, contextClick)
 	})
 
 	t.Run("NewPreservesAccessibilityHooks", func(t *testing.T) {
@@ -414,7 +416,7 @@ func TestNewAppWith(t *testing.T) {
 			require.True(t, host.IsOpen())
 			require.NoError(t, host.RenderNow())
 			require.NotZero(t, host.Frames())
-			require.True(t, host == a.Window, "App.Window is the open window")
+			require.Same(t, host, a.Window, "App.Window is the open window")
 		})
 	}
 

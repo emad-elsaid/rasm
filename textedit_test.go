@@ -1,5 +1,7 @@
-// Tests for the text edit core.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Tests for the text edit core.
+
 package rasm
 
 import (
@@ -18,7 +20,7 @@ func TestTextEdit_Selection(t *testing.T) {
 	// Ctrl+A then typing replaces the selection
 	require.Equal(t, TEChanged, TeKey(te, nil, "", "a", Ctrl))
 	require.True(t, te.DeleteSelection())
-	require.Equal(t, "", te.Text)
+	require.Empty(t, te.Text)
 	te.insert("new")
 	require.Equal(t, "new", te.Text)
 }
@@ -65,7 +67,7 @@ func TestTeKey(t *testing.T) {
 		// cut
 		TeKey(te, ctx, "", "a", Ctrl)
 		TeKey(te, ctx, "", "x", Ctrl)
-		require.Equal(t, "", te.Text)
+		require.Empty(t, te.Text)
 		require.Equal(t, "copy mecopy me", ctx.ClipboardGet())
 
 		// the edit's own undo stack: Ctrl+Z restores the cut text
@@ -83,7 +85,7 @@ func TestTeKey(t *testing.T) {
 		TeKey(te, nil, "", "Home", 0)
 		require.Equal(t, 0, te.Caret)
 		TeKey(te, nil, "", "Right", Ctrl) // next word boundary
-		require.Greater(t, te.Caret, 0)
+		require.Positive(t, te.Caret)
 		require.Less(t, te.Caret, te.Len)
 		TeKey(te, nil, "", "End", 0)
 		require.Equal(t, te.Len, te.Caret)

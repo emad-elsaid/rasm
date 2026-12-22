@@ -1,8 +1,9 @@
 //go:build linux && !js
 
-// The GBM display must be requested for the device that was opened.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// The GBM display must be requested for the device that was opened.
+
 package gl
 
 import (

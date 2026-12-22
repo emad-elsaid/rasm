@@ -41,7 +41,7 @@ func overflowSide(rd *rasm.Renderer, h int) *Sidetabs {
 func TestNew(t *testing.T) {
 	n := New(nil, Opt{})
 	n.SetIcons([]icons.Icon{icons.ObjectData()})
-	require.Equal(t, 1, len(n.ItemIcons))
+	require.Len(t, n.ItemIcons, 1)
 	require.Equal(t, icons.ObjectData(), n.ItemIcon(0))
 }
 
@@ -66,7 +66,7 @@ func TestSidetabs_Wheel(t *testing.T) {
 
 	bar.Delta = -1
 	require.Equal(t, 1, n.Wheel(bar))
-	require.Greater(t, n.Scroll, 0)
+	require.Positive(t, n.Scroll)
 	require.Zero(t, n.Current)
 
 	ctrl := &rasm.InputEvent{X: n.X + 2, Y: n.Y + 30, Mods: rasm.Ctrl, Delta: -1}
@@ -131,7 +131,7 @@ func TestSideBarW(t *testing.T) {
 
 	bw := sideBarW(n)
 	n.Press(&rasm.InputEvent{X: n.X + bw/2, Y: n.Y + n.H - 2})
-	require.Greater(t, n.Scroll, 0)
+	require.Positive(t, n.Scroll)
 	require.Zero(t, n.Current)
 
 	mid := n.Scroll

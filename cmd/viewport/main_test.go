@@ -77,7 +77,7 @@ func TestNewDemo(t *testing.T) {
 			click(2)
 			require.Zero(t, v.yaw)
 			require.Zero(t, v.pitch)
-			require.Equal(t, float32(1), v.zoom)
+			require.InDelta(t, 1, v.zoom, 0)
 		})
 
 		t.Run(driver+"/retained target", func(t *testing.T) {

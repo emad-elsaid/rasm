@@ -1,7 +1,9 @@
 //go:build linux && live
 
-// Cursor cache races with Free.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Cursor cache races with Free.
+
 package x11
 
 import (

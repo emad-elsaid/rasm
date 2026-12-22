@@ -68,7 +68,7 @@ func TestMotion_Seek(t *testing.T) {
 		defer m.Release()
 
 		require.True(t, m.Seek(MaxMotionTime))
-		require.Equal(t, 1.0, m.Progress())
+		require.InDelta(t, 1.0, m.Progress(), 0)
 
 		v.Duration -= time.Nanosecond
 
@@ -192,13 +192,13 @@ func TestMotion_TimeScale(t *testing.T) {
 	v = linearVars(time.Second)
 	m = player.Tween(o, []Track{scalarTrack(PropX, 10)}, &v)
 	require.True(t, m.SetTimeScale(2))
-	require.Equal(t, 2.0, m.TimeScale())
+	require.InDelta(t, 2.0, m.TimeScale(), 0)
 
 	player.Tick(0)
 	player.Tick(250 * time.Millisecond)
 	require.InDelta(t, 5, o.V[0], 1e-6)
 	require.False(t, m.SetTimeScale(math.NaN()))
-	require.Equal(t, 2.0, m.TimeScale())
+	require.InDelta(t, 2.0, m.TimeScale(), 0)
 }
 
 func TestMotion_Velocity(t *testing.T) {

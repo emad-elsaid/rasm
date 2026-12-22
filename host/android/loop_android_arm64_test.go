@@ -4,6 +4,7 @@ package android
 
 import (
 	"encoding/binary"
+	"math"
 	"testing"
 	"time"
 
@@ -33,13 +34,23 @@ func TestWindow_RunFor(t *testing.T) {
 		}
 	})
 
+	descriptor := func(fd int) int32 {
+		if fd < 0 || fd > math.MaxInt32 {
+			t.Fatalf("bad descriptor: %d", fd)
+
+			return -1
+		}
+
+		return int32(fd)
+	}
+
 	var pipe [2]int
 
 	require.NoError(t, unix.Pipe2(pipe[:], unix.O_NONBLOCK))
 
 	old := events
 
-	events = [2]int32{int32(pipe[0]), int32(pipe[1])}
+	events = [2]int32{descriptor(pipe[0]), descriptor(pipe[1])}
 
 	defer func() {
 		events = old
@@ -66,7 +77,7 @@ func TestWindow_RunFor(t *testing.T) {
 
 		oldWake, oldPixels, oldReady := wake, pixels, ready.Swap(0)
 
-		wake, pixels = int32(fd), nil
+		wake, pixels = descriptor(fd), nil
 
 		defer func() {
 			wake, pixels = oldWake, oldPixels

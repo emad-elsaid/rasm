@@ -71,8 +71,8 @@ func TestNew(t *testing.T) {
 
 		ctx.Motion(250, 60, 0)
 		ctx.Release(680, 60, 0)
-		require.Equal(t, 1.0, w.Cursor())
-		require.Equal(t, 1.0, seeks[len(seeks)-1])
+		require.InDelta(t, 1.0, w.Cursor(), 0)
+		require.InDelta(t, 1.0, seeks[len(seeks)-1], 0)
 		w.SetCursor(math.NaN())
 		require.True(t, math.IsNaN(w.Cursor()))
 	})

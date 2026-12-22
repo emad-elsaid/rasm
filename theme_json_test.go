@@ -40,7 +40,7 @@ func TestThemeRegistry_LoadJSON(t *testing.T) {
 	value, ok := ctx.ThemeNum("custom.old")
 
 	require.True(t, ok)
-	require.Equal(t, float64(1), value)
+	require.InDelta(t, float64(1), value, 0)
 
 	_, ok = ctx.ThemeNum("custom.new")
 	require.False(t, ok)

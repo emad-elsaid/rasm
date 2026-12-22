@@ -116,21 +116,21 @@ func TestContext_TextShadow(t *testing.T) {
 	)
 	require.True(t, reg.Apply(ctx, "TextReplacement"))
 	require.Equal(t, "Example", ctx.FontFamily())
-	require.Equal(t, float32(19), ctx.FontSizePoints())
+	require.InDelta(t, float32(19), ctx.FontSizePoints(), 0)
 	require.False(t, ctx.TextShadow())
 	ctx.SetTextShadow(true)
 	require.True(t, ctx.TextShadow())
 
 	require.NoError(t, reg.LoadJSON([]byte(`{"themes":[{"name":"textreplacement","font.size":14}]}`)))
 	require.True(t, reg.Apply(ctx, "TextReplacement"))
-	require.Equal(t, "", ctx.FontFamily())
-	require.Equal(t, float32(14), ctx.FontSizePoints())
+	require.Empty(t, ctx.FontFamily())
+	require.InDelta(t, float32(14), ctx.FontSizePoints(), 0)
 	require.True(t, ctx.TextShadow())
 
 	require.NoError(t, reg.LoadJSON([]byte(`{"themes":[{"name":"TextReplacement"}]}`)))
 	require.True(t, reg.Apply(ctx, "TextReplacement"))
-	require.Equal(t, "", ctx.FontFamily())
-	require.Equal(t, float32(11), ctx.FontSizePoints())
+	require.Empty(t, ctx.FontFamily())
+	require.InDelta(t, float32(11), ctx.FontSizePoints(), 0)
 	require.True(t, ctx.TextShadow())
 }
 
@@ -176,7 +176,7 @@ func TestContext_SetTextShadow(t *testing.T) {
 		}
 	}
 
-	require.Greater(t, darker, 0, "the drop shadow darkens the row under the glyph")
+	require.Positive(t, darker, "the drop shadow darkens the row under the glyph")
 
 	rd.Shadow = 3
 

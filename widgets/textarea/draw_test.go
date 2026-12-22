@@ -70,9 +70,9 @@ func TestTextarea_Draw(t *testing.T) {
 	sel := fieldtest.Pixel(rd.R, sx, sy)
 	want := blendBytes([4]uint8{24, 24, 24}, rd.ThemeSnapshot().Selection)
 
-	require.InDelta(t, int(want[0]), int(byte(sel>>16)), 1)
-	require.InDelta(t, int(want[1]), int(byte(sel>>8)), 1)
-	require.InDelta(t, int(want[2]), int(byte(sel)), 1)
+	require.InDelta(t, int(want[0]), sel>>16&0xff, 1)
+	require.InDelta(t, int(want[1]), sel>>8&0xff, 1)
+	require.InDelta(t, int(want[2]), sel&0xff, 1)
 
 	// text ink is brighter than the field it sits on
 	SetSelection(ta, 0, 0)
@@ -90,5 +90,5 @@ func TestTextarea_Draw(t *testing.T) {
 		}
 	}
 
-	require.Greater(t, bright, 0, "the text draws bright pixels")
+	require.Positive(t, bright, "the text draws bright pixels")
 }

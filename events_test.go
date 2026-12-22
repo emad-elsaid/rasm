@@ -1,7 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Typed event delivery: the node handler, the context handler and the
 // tap see the payload the emitters produce.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
+
 package rasm
 
 import (
@@ -35,8 +36,8 @@ func TestNewEvent(t *testing.T) {
 	}
 	ctx.Deliver(n, NewEvent(n, EvWheel, "5 0 0 10 12", 2, 0.75))
 	require.Equal(t, 5, got.Mods)
-	require.Equal(t, 2.0, got.Delta)
-	require.Equal(t, 0.75, got.Precise)
+	require.InDelta(t, 2.0, got.Delta, 0)
+	require.InDelta(t, 0.75, got.Precise, 0)
 	require.Equal(t, 10, got.Lx)
 	require.Equal(t, 12, got.Ly)
 }
@@ -106,11 +107,11 @@ func rawInputOf(e Event) (*Base, int, any, float64, float64) {
 	case PointerEvent:
 		ref := strconv.Itoa(ev.Mods) + " " + strconv.Itoa(ev.Button)
 
-		return ev.N, int(ev.Kind), ref, float64(ev.X), float64(ev.Y)
+		return ev.N, ev.Kind, ref, float64(ev.X), float64(ev.Y)
 	case CallEvent:
 		return ev.N, EvCall, ev.Fn, 0, 0
 	case RawEvent:
-		return ev.N, int(ev.Kind), ev.Ref, ev.A, ev.B
+		return ev.N, ev.Kind, ev.Ref, ev.A, ev.B
 	}
 
 	return nil, 0, nil, 0, 0
@@ -128,7 +129,9 @@ func TestBuiltinKind(t *testing.T) {
 	for code := EvChange; code < eventKindCount; code++ {
 		kind := BuiltinKind(code)
 		require.False(t, seen[kind], "duplicate kind for code %d", code)
-		require.True(t, kind == BuiltinKind(code))
+
+		sameKind := kind == BuiltinKind(code)
+		require.True(t, sameKind)
 
 		seen[kind] = true
 	}

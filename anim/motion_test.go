@@ -55,7 +55,7 @@ func TestPlayer_Tween(t *testing.T) {
 		defer m.Release()
 
 		m.Complete()
-		require.Equal(t, float32(9), o.V[0])
+		require.InDelta(t, float32(9), o.V[0], 0)
 
 		tr.NKeys, tr.N, tr.From = math.MaxInt/2+1, 2, true
 		require.Nil(t, player.Tween(o, []Track{tr}, nil))
@@ -91,11 +91,11 @@ func TestPlayer_Tween(t *testing.T) {
 		player.Tick(0)
 		player.Tick(500 * time.Millisecond)
 		require.Equal(t, []string{"retain"}, o.events)
-		require.Equal(t, float32(5), o.V[0])
+		require.InDelta(t, float32(5), o.V[0], 0)
 
 		player.Tick(time.Second)
 		player.KillTarget(o, -1)
-		require.Equal(t, float32(10), o.V[0])
+		require.InDelta(t, float32(10), o.V[0], 0)
 		require.Equal(t, []string{"retain", "release", "cleanup"}, o.events)
 	})
 
@@ -315,7 +315,7 @@ func TestMotion_TotalDuration(t *testing.T) {
 		require.Equal(t, time.Duration(math.MaxInt64), m.TotalDuration())
 		m.SetTotalProgress(1)
 		require.Equal(t, m.TotalDuration(), m.TotalTime())
-		require.Equal(t, 1.0, m.Progress())
+		require.InDelta(t, 1.0, m.Progress(), 0)
 	})
 
 	player := testPlayer()

@@ -71,7 +71,7 @@ func TestMain(t *testing.T) {
 	defer e.app.Close()
 
 	path := filepath.Join(t.TempDir(), "hello.go")
-	require.NoError(t, os.WriteFile(path, []byte("package main\r\n"), 0o640))
+	require.NoError(t, os.WriteFile(path, []byte("package main\r\n"), 0o600))
 	t.Setenv("RASM_BOOKMARKS", filepath.Join(t.TempDir(), "bookmarks"))
 
 	e.app.Ctx.NewWindow = func(_ string, ctx *rasm.Context, _, _ int) (rasm.HostWindow, error) {
@@ -100,7 +100,7 @@ func TestMain(t *testing.T) {
 	e.app.Key("", "s", 0, rasm.Ctrl)
 	require.False(t, d.dirty())
 
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(filepath.Clean(path))
 	require.NoError(t, err)
 	require.Equal(t, "x\r\npackage main\r\n", string(data))
 

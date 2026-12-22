@@ -1,6 +1,7 @@
-// The frame renderer: its defaults and its frame boundary.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// The frame renderer: its defaults and its frame boundary.
+
 package rasm
 
 import (
@@ -13,7 +14,7 @@ import (
 
 func TestNewRenderer(t *testing.T) {
 	rd := NewRenderer()
-	require.Equal(t, float32(1), rd.TextScale)
+	require.InDelta(t, float32(1), rd.TextScale, 0)
 	require.Equal(t, 1, rd.Shadow)
 	require.Equal(t, -1, rd.Underline)
 	require.Nil(t, rd.R)
@@ -48,7 +49,7 @@ func TestRenderer_BeginFrame(t *testing.T) {
 	rd.EndFrame()
 
 	require.Nil(t, rd.R)
-	require.Zero(t, len(rd.stack))
+	require.Empty(t, rd.stack)
 	// measuring still works without a raster
 	require.Positive(t, rd.FontSize())
 }
@@ -65,7 +66,7 @@ func TestRendererOf(t *testing.T) {
 	ctx.RD.ClipPop()
 
 	scaled := RendererOf(root)
-	require.Equal(t, float32(2), scaled.ViewScale)
+	require.InDelta(t, float32(2), scaled.ViewScale, 0)
 
 	frame := newRenderFrame(ctx, gpu.NewRaster(32, 24), 32, 24)
 	rd := frame.renderer
@@ -142,7 +143,7 @@ func TestRenderer_TextWidth(t *testing.T) {
 	rd.BeginFrame(r, 1, 1)
 	rd.EndFrame()
 
-	require.Equal(t, float32(321), rd.TextWidth("long text", false))
+	require.InDelta(t, float32(321), rd.TextWidth("long text", false), 0)
 	require.Equal(t, 1, calls)
 }
 
@@ -173,7 +174,7 @@ func TestRenderer_TextIn(t *testing.T) {
 
 		line := strings.Repeat("i", 510) + "éXYZ"
 		got := rd.TextIn(R(0, 0, 8192, 60), line+"\ni", DefaultTheme().Text, AlignLeft, false)
-		require.Equal(t, rd.TextWidth(line, false), got)
+		require.InDelta(t, rd.TextWidth(line, false), got, 0)
 	})
 
 	t.Run("TextInEllipsizes", func(t *testing.T) {

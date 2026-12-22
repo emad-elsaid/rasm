@@ -19,8 +19,12 @@ func TestDemo_CreativePage(t *testing.T) {
 	t.Cleanup(d.app.Close)
 	d.setupTabs(14)
 
-	creative := d.tabs.Kids[d.tabs.Current].Widget.(*tabs.Tabs)
-	find := func(name string) *rasm.Base {
+	creative := rasm.As[*tabs.Tabs](d.tabs.Kids[d.tabs.Current])
+	require.NotNil(t, creative)
+
+	find := func(t *testing.T, name string) *rasm.Base {
+		t.Helper()
+
 		n := rasm.FindWidget(creative, func(n *rasm.Base) bool { return n.Type() == name })
 		require.NotNil(t, n, name)
 		require.Positive(t, n.W, name)
@@ -39,7 +43,7 @@ func TestDemo_CreativePage(t *testing.T) {
 		d.app.RenderRaster(0, 0, true)
 
 		for _, name := range names {
-			find(name)
+			find(t, name)
 		}
 
 		if i == 2 {
@@ -52,22 +56,29 @@ func TestDemo_CreativePage(t *testing.T) {
 			d.app.Ctx.Press(show.X+5, show.Y+5, 0)
 			d.app.Ctx.Release(show.X+5, show.Y+5, 0)
 			d.app.RenderRaster(0, 0, false)
-			require.True(t, find("toast").Visible())
+			require.True(t, find(t, "toast").Visible())
 		}
 	}
 
-	creative.Select(0)
-	d.app.RenderRaster(0, 0, true)
+	t.Run("Range slider synchronizes timeline and graph", func(t *testing.T) {
+		creative.Select(0)
+		d.app.RenderRaster(0, 0, true)
 
-	s := find("rangeslider")
-	x, y := s.X+s.W/4, s.Y+s.H*3/4
-	d.app.Ctx.Press(x, y, 0)
-	d.app.Ctx.Release(x, y, 0)
+		s := find(t, "rangeslider")
+		x, y := s.X+s.W/4, s.Y+s.H*3/4
+		d.app.Ctx.Press(x, y, 0)
+		d.app.Ctx.Release(x, y, 0)
 
-	start, end := find("timeline").Widget.(*timeline.Timeline).View()
-	lo, hi := find("grapheditor").Widget.(*grapheditor.GraphEditor).View()
+		line := rasm.As[*timeline.Timeline](find(t, "timeline"))
+		graph := rasm.As[*grapheditor.GraphEditor](find(t, "grapheditor"))
+		require.NotNil(t, line)
+		require.NotNil(t, graph)
 
-	require.InDelta(t, 30, start, 1)
-	require.Equal(t, start, lo.Time)
-	require.Equal(t, end, hi.Time)
+		start, end := line.View()
+		lo, hi := graph.View()
+
+		require.InDelta(t, 30, start, 1)
+		require.InDelta(t, start, lo.Time, 0)
+		require.InDelta(t, end, hi.Time, 0)
+	})
 }

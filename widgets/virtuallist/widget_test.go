@@ -55,7 +55,7 @@ func TestVirtualList_Arrange(t *testing.T) {
 
 		s.Frame()
 
-		first := v.Child(0).(*disclosure.Disclosure)
+		first := rasm.As[*disclosure.Disclosure](v.Child(0))
 		closed := first.H
 		s.Click(first.X+5, first.Y+5, 0)
 		s.Frame()
@@ -119,7 +119,7 @@ func TestVirtualList_Arrange(t *testing.T) {
 			v.ScrollToItem(900_000)
 			s.Frame()
 			require.Nil(t, second.Parent)
-			require.Equal(t, 900_000, v.Child(0).(*testRow).index)
+			require.Equal(t, 900_000, rasm.As[*testRow](v.Child(0)).index)
 			require.Equal(t, 9, measured)
 			v.ScrollToItem(0)
 			s.Frame()
@@ -147,12 +147,12 @@ func TestVirtualList_Prepend(t *testing.T) {
 	s.Frame()
 	v.Prepend(7)
 	s.Frame()
-	require.Equal(t, 19, v.Child(0).(*testRow).index)
+	require.Equal(t, 19, rasm.As[*testRow](v.Child(0)).index)
 	require.Equal(t, v.Y-13, v.Kids[0].Y)
 
 	s.ScrollPx(v.X+5, v.Y+5, 0, 23, 0)
 	s.Frame()
-	require.Equal(t, 18, v.Child(0).(*testRow).index)
+	require.Equal(t, 18, rasm.As[*testRow](v.Child(0)).index)
 	require.Equal(t, v.Y+10, v.Kids[1].Y)
 }
 
@@ -188,7 +188,7 @@ func TestVirtualList_Refresh(t *testing.T) {
 	defer s.Close()
 
 	s.Frame()
-	require.Equal(t, 16, v.Child(0).(*testRow).index)
+	require.Equal(t, 16, rasm.As[*testRow](v.Child(0)).index)
 
 	last = 150
 
@@ -209,10 +209,10 @@ func TestVirtualList_Refresh(t *testing.T) {
 	v.ScrollToEnd()
 	s.Frame()
 
-	require.Equal(t, 20, v.Child(1).(*testRow).index)
+	require.Equal(t, 20, rasm.As[*testRow](v.Child(1)).index)
 	v.SetCount(22)
 	s.Frame()
-	require.Equal(t, 21, v.Child(2).(*testRow).index)
+	require.Equal(t, 21, rasm.As[*testRow](v.Child(2)).index)
 	v.SetCount(0)
 	s.Frame()
 	require.Empty(t, v.Kids)

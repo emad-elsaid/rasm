@@ -233,11 +233,7 @@ func TestWindow_Pace(t *testing.T) {
 			return
 		}
 
-		create := app.video.create
-
-		defer func() { app.video.create = create }()
-
-		app.video.create = func(uint32, *uintptr) int32 {
+		w.video.create = func(uint32, *uintptr) int32 {
 			attempts++
 
 			return -1

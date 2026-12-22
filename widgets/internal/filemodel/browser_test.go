@@ -3,6 +3,7 @@
 package filemodel_test
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,7 +13,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/filebrowser"
-	"github.com/emad-elsaid/rasm/widgets/filelist"
 	"github.com/emad-elsaid/rasm/widgets/internal/filemodel"
 	"github.com/stretchr/testify/require"
 )
@@ -47,7 +47,7 @@ func requireDeleteError(t *testing.T, dir, message string) {
 func TestCreateFolder(t *testing.T) {
 	t.Run("new folder and rename", func(t *testing.T) {
 		dir := t.TempDir()
-		_, f := newTestBrowser(t, dir)
+		browser, f := newTestBrowser(t, dir)
 		filemodel.CreateFolder(f)
 		require.True(t, filemodel.PathIsDir(filepath.Join(dir, "untitled")))
 
@@ -56,11 +56,11 @@ func TestCreateFolder(t *testing.T) {
 		require.Equal(t, "untitled", e.Name)
 		require.True(t, e.Sel)
 
-		f.List.(*filelist.Filelist).Edit = nil
-		f.List.(*filelist.Filelist).RenameRow = -1
+		browser.List().Edit = nil
+		browser.List().RenameRow = -1
 
 		probe := t.TempDir()
-		require.NoError(t, os.Mkdir(filepath.Join(probe, "a"), 0o755))
+		require.NoError(t, os.Mkdir(filepath.Join(probe, "a"), 0o750))
 
 		err := filemodel.RenameTo(filepath.Join(probe, "a"), filepath.Join(probe, "b"))
 		if err != nil {
@@ -81,8 +81,8 @@ func TestCreateFolder(t *testing.T) {
 
 	t.Run("new folder collision", func(t *testing.T) {
 		dir := t.TempDir()
-		require.NoError(t, os.Mkdir(filepath.Join(dir, "untitled"), 0o755))
-		require.NoError(t, os.Mkdir(filepath.Join(dir, "untitled.001"), 0o755))
+		require.NoError(t, os.Mkdir(filepath.Join(dir, "untitled"), 0o750))
+		require.NoError(t, os.Mkdir(filepath.Join(dir, "untitled.001"), 0o750))
 
 		_, f := newTestBrowser(t, dir)
 		filemodel.CreateFolder(f)
@@ -96,7 +96,7 @@ func TestCreateFolder(t *testing.T) {
 
 		_, f := newTestBrowser(t, dir)
 		ia := visIndex(f, "a")
-		require.True(t, ia >= 0)
+		require.GreaterOrEqual(t, ia, 0)
 
 		require.False(t, filemodel.Rename(f, ia, "b")) // exists
 		require.Contains(t, f.Err, "Could not rename")
@@ -115,7 +115,7 @@ func TestCreateFolder(t *testing.T) {
 
 		i := visIndex(f, "kill.txt")
 
-		require.True(t, i >= 0)
+		require.GreaterOrEqual(t, i, 0)
 		require.False(t, filemodel.Delete(f, i)) // arms
 		require.True(t, filemodel.PathExists(filepath.Join(dir, "kill.txt")))
 		require.True(t, filemodel.Delete(f, i))
@@ -126,7 +126,7 @@ func TestCreateFolder(t *testing.T) {
 	t.Run("navigation and history", func(t *testing.T) {
 		dir := t.TempDir()
 		sub := filepath.Join(dir, "sub")
-		require.NoError(t, os.Mkdir(sub, 0o755))
+		require.NoError(t, os.Mkdir(sub, 0o750))
 
 		_, f := newTestBrowser(t, dir)
 		filemodel.Navigate(f, sub, true)
@@ -253,7 +253,7 @@ func TestKeymap(t *testing.T) {
 	t.Run("non-empty dir refused", func(t *testing.T) {
 		dir := t.TempDir()
 		sub := filepath.Join(dir, "d")
-		require.NoError(t, os.Mkdir(sub, 0o755))
+		require.NoError(t, os.Mkdir(sub, 0o750))
 		writeFile(t, filepath.Join(sub, "f"), 1, time.Now())
 
 		_, f := newTestBrowser(t, dir)
@@ -270,11 +270,11 @@ func TestRenameTo(t *testing.T) {
 	t.Run("FBRenameNoReplace", func(t *testing.T) {
 		dir := t.TempDir()
 		a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
-		require.NoError(t, os.WriteFile(a, []byte("A"), 0o644))
-		require.NoError(t, os.WriteFile(b, []byte("B"), 0o644))
+		require.NoError(t, os.WriteFile(a, []byte("A"), 0o600))
+		require.NoError(t, os.WriteFile(b, []byte("B"), 0o600))
 		require.Error(t, filemodel.RenameTo(a, b))
 
-		got, err := os.ReadFile(b)
+		got, err := fs.ReadFile(os.DirFS(dir), "b")
 
 		require.NoError(t, err)
 		require.Equal(t, "B", string(got))
@@ -283,8 +283,8 @@ func TestRenameTo(t *testing.T) {
 	})
 
 	t.Run("FBRenameTargets", func(t *testing.T) {
-		read := func(p string) string {
-			b, err := os.ReadFile(p)
+		read := func(dir, name string) string {
+			b, err := fs.ReadFile(os.DirFS(dir), name)
 			require.NoError(t, err)
 
 			return string(b)
@@ -293,7 +293,7 @@ func TestRenameTo(t *testing.T) {
 		t.Run("dangling symlink target", func(t *testing.T) {
 			dir := t.TempDir()
 			a, l := filepath.Join(dir, "a"), filepath.Join(dir, "l")
-			require.NoError(t, os.WriteFile(a, []byte("A"), 0o644))
+			require.NoError(t, os.WriteFile(a, []byte("A"), 0o600))
 			require.NoError(t, os.Symlink(filepath.Join(dir, "gone"), l))
 			require.Error(t, filemodel.RenameTo(a, l))
 			require.FileExists(t, a)
@@ -306,7 +306,7 @@ func TestRenameTo(t *testing.T) {
 		t.Run("two symlinks to one target", func(t *testing.T) {
 			dir := t.TempDir()
 			tg := filepath.Join(dir, "t")
-			require.NoError(t, os.WriteFile(tg, []byte("T"), 0o644))
+			require.NoError(t, os.WriteFile(tg, []byte("T"), 0o600))
 
 			l1, l2 := filepath.Join(dir, "l1"), filepath.Join(dir, "l2")
 			require.NoError(t, os.Symlink(tg, l1))
@@ -320,7 +320,7 @@ func TestRenameTo(t *testing.T) {
 		t.Run("hard links", func(t *testing.T) {
 			dir := t.TempDir()
 			a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
-			require.NoError(t, os.WriteFile(a, []byte("A"), 0o644))
+			require.NoError(t, os.WriteFile(a, []byte("A"), 0o600))
 			require.NoError(t, os.Link(a, b))
 			require.Error(t, filemodel.RenameTo(a, b))
 			require.FileExists(t, a)
@@ -330,15 +330,15 @@ func TestRenameTo(t *testing.T) {
 		t.Run("hard links differing in case", func(t *testing.T) {
 			dir := t.TempDir()
 			a, b := filepath.Join(dir, "a"), filepath.Join(dir, "A")
-			require.NoError(t, os.WriteFile(a, []byte("A"), 0o644))
+			require.NoError(t, os.WriteFile(a, []byte("A"), 0o600))
 
 			_, err := os.Lstat(b)
 			if err == nil {
 				other := filepath.Join(dir, "other")
 				require.NoError(t, os.Link(a, other))
 				require.NoError(t, filemodel.RenameTo(a, b))
-				require.Equal(t, "A", read(other))
-				require.Equal(t, "A", read(b))
+				require.Equal(t, "A", read(dir, "other"))
+				require.Equal(t, "A", read(dir, "A"))
 
 				return
 			}
@@ -354,9 +354,9 @@ func TestRenameTo(t *testing.T) {
 		t.Run("case-only", func(t *testing.T) {
 			dir := t.TempDir()
 			a, b := filepath.Join(dir, "a"), filepath.Join(dir, "A")
-			require.NoError(t, os.WriteFile(a, []byte("A"), 0o644))
+			require.NoError(t, os.WriteFile(a, []byte("A"), 0o600))
 			require.NoError(t, filemodel.RenameTo(a, b))
-			require.Equal(t, "A", read(b))
+			require.Equal(t, "A", read(dir, "A"))
 
 			ents, err := os.ReadDir(dir)
 			require.NoError(t, err)
@@ -367,13 +367,13 @@ func TestRenameTo(t *testing.T) {
 		t.Run("fallback never replaces", func(t *testing.T) {
 			dir := t.TempDir()
 			a, b, c := filepath.Join(dir, "a"), filepath.Join(dir, "b"), filepath.Join(dir, "c")
-			require.NoError(t, os.WriteFile(a, []byte("A"), 0o644))
-			require.NoError(t, os.WriteFile(b, []byte("B"), 0o644))
+			require.NoError(t, os.WriteFile(a, []byte("A"), 0o600))
+			require.NoError(t, os.WriteFile(b, []byte("B"), 0o600))
 
 			require.Error(t, filemodel.RenameCheck(a, b))
-			require.Equal(t, "B", read(b))
+			require.Equal(t, "B", read(dir, "b"))
 			require.NoError(t, filemodel.RenameCheck(a, c))
-			require.Equal(t, "A", read(c))
+			require.Equal(t, "A", read(dir, "c"))
 			require.NoFileExists(t, a)
 
 			require.NoError(t, os.Symlink(filepath.Join(dir, "gone"), a))
@@ -429,7 +429,7 @@ func TestRename(t *testing.T) {
 func TestDelete(t *testing.T) {
 	dir := t.TempDir()
 	sub := filepath.Join(dir, "full")
-	require.NoError(t, os.Mkdir(sub, 0o755))
+	require.NoError(t, os.Mkdir(sub, 0o750))
 	writeFile(t, filepath.Join(sub, "f"), 1, time.Now())
 
 	_, f := newTestBrowser(t, dir)

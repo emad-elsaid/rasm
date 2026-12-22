@@ -1,5 +1,7 @@
-// Tests for the undo stack, views and popups.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Tests for the undo stack, views and popups.
+
 package rasm
 
 import (

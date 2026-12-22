@@ -109,7 +109,7 @@ func TestRenderer_Tween(t *testing.T) {
 
 		r := s.Frame()
 
-		require.Equal(t, float32(20), p.shown)
+		require.InDelta(t, float32(20), p.shown, 0)
 		require.False(t, s.Ctx.Animating())
 
 		layouts := p.layouts
@@ -125,23 +125,23 @@ func TestRenderer_Tween(t *testing.T) {
 		require.Positive(t, render())
 
 		if !anim.Available() {
-			require.Equal(t, p.target, p.shown)
+			require.InDelta(t, p.target, p.shown, 0)
 			require.False(t, s.Ctx.Animating())
 			require.Zero(t, render())
 
 			return
 		}
 
-		require.Equal(t, float32(20), p.shown)
+		require.InDelta(t, float32(20), p.shown, 0)
 		s.Advance(50 * time.Millisecond)
 		require.Positive(t, render())
-		require.Equal(t, float32(80), p.shown)
+		require.InDelta(t, float32(80), p.shown, 0)
 		require.NotEqual(t, r.Pixels()[70], r.Pixels()[90])
 
 		p.target = 40
 		p.Invalidate()
 		render()
-		require.Equal(t, float32(80), p.shown)
+		require.InDelta(t, float32(80), p.shown, 0)
 
 		now := time.Hour
 
@@ -150,13 +150,13 @@ func TestRenderer_Tween(t *testing.T) {
 		now += 50 * time.Millisecond
 
 		render()
-		require.Equal(t, float32(50), p.shown)
+		require.InDelta(t, float32(50), p.shown, 0)
 
 		now += 50 * time.Millisecond
 
 		render()
 
-		require.Equal(t, p.target, p.shown)
+		require.InDelta(t, p.target, p.shown, 0)
 		require.Equal(t, layouts, p.layouts)
 		require.False(t, s.Ctx.Animating())
 		require.Zero(t, render())
@@ -184,7 +184,7 @@ func TestRenderer_Tween(t *testing.T) {
 			}
 
 			s.Frame()
-			require.Equal(t, p.target, p.shown)
+			require.InDelta(t, p.target, p.shown, 0)
 			require.False(t, s.Ctx.Animating())
 		})
 	}

@@ -1,8 +1,9 @@
 //go:build linux && !js
 
-// Headless parity against the software raster; skips with the EGL diagnostic.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Headless parity against the software raster; skips with the EGL diagnostic.
+
 package gl
 
 import (
@@ -131,8 +132,8 @@ func TestBackend_Sink(t *testing.T) {
 		back := headlessBackend(t, Config{NoText: true})
 		defer back.Close()
 
-		require.Nil(t, back.Sink().(*gpu.FuncSink).TextFunc, "no text callback when text is off")
-		require.NotNil(t, back.Sink().(*gpu.FuncSink).BeginFrameFunc)
+		require.Nil(t, back.sink.TextFunc, "no text callback when text is off")
+		require.NotNil(t, back.sink.BeginFrameFunc)
 	})
 
 	// TestMeshTextureParity compares the textured mesh sink path with the
@@ -247,7 +248,7 @@ func TestBackend_Sink(t *testing.T) {
 		defer back.Close()
 
 		textAtlasScene(back.Sink())
-		require.Greater(t, back.atlas.Len(), 0, "the atlas path cached glyphs")
+		require.Positive(t, back.atlas.Len(), "the atlas path cached glyphs")
 		require.NotEmpty(t, back.atlasPages)
 
 		got := make([]uint32, parityW*parityH)
@@ -581,10 +582,10 @@ func TestNewWithConfig(t *testing.T) {
 
 			px := make([]uint32, 96*64)
 			require.NoError(t, back.ReadFrame(px))
-			require.Greater(t, countBright(px), 0, "frame %d text", frame)
+			require.Positive(t, countBright(px), "frame %d text", frame)
 		}
 
-		require.Greater(t, back.atlas.Len(), 0)
+		require.Positive(t, back.atlas.Len())
 		require.Greater(t, len(back.atlas.Pages), 1, "small pages roll over")
 		require.LessOrEqual(t, len(back.atlas.Pages), back.atlas.MaxPages)
 	})

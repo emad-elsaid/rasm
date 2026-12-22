@@ -352,7 +352,7 @@ func TestText_Draw(t *testing.T) {
 			}
 		}
 
-		require.Greater(t, ph, 0, "the placeholder draws")
+		require.Positive(t, ph, "the placeholder draws")
 
 		m := New("", "", Opt{})
 
@@ -372,6 +372,6 @@ func TestText_Draw(t *testing.T) {
 			}
 		}
 
-		require.Greater(t, stars, 0, "the mask draws")
+		require.Positive(t, stars, "the mask draws")
 	})
 }

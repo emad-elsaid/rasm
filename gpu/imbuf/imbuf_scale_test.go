@@ -1,5 +1,7 @@
-// Tests for the ImBuf decode, fit, texture and animation paths.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Tests for the ImBuf decode, fit, texture and animation paths.
+
 package imbuf
 
 import (

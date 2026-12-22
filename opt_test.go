@@ -1,7 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Tests for the shared foundation: options, containers, dispatch, motion
 // metadata and node replacement.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
+
 package rasm_test
 
 import (
@@ -92,21 +93,21 @@ func TestOpt_Apply(t *testing.T) {
 
 	t.Run("LeafOptionsValues", func(t *testing.T) {
 		n := number.New("n", 5, number.Opt{Default: new(0.0), Step: new(0.0)})
-		require.Equal(t, 5.0, n.Value)
+		require.InDelta(t, 5.0, n.Value, 0)
 		require.Zero(t, n.Defval)
 		require.Zero(t, n.Step)
 		require.Zero(t, separator.New(separator.Opt{Factor: new(0.0)}).Factor)
 		require.Zero(t, checkbox.New("x", true, checkbox.Opt{Default: new(false)}).Defval)
 		require.Equal(t, rasm.Color{}, rasm.Color(swatch.New("x", rasm.Color{}, swatch.Opt{}).Color))
-		require.Equal(t, 1.0, number.New("x", 2, number.Opt{Integer: true}).Step)
-		require.Equal(t, 0.1, number.New("x", 2, number.Opt{}).Step)
+		require.InDelta(t, 1.0, number.New("x", 2, number.Opt{Integer: true}).Step, 0)
+		require.InDelta(t, 0.1, number.New("x", 2, number.Opt{}).Step, 0)
 
 		var got float64
 
 		n = number.New("n", 5, number.Opt{OnChange: func(v float64) { got = v }})
 		n.Value = 7
 		rasm.Callbacks(n).Change(n.BaseWidget())
-		require.Equal(t, 7.0, got)
+		require.InDelta(t, 7.0, got, 0)
 
 		clicked := false
 		b := button.New("ok", button.Opt{OnClick: func() { clicked = true }})
@@ -215,7 +216,7 @@ func TestOpt_Apply(t *testing.T) {
 		require.Same(t, a, col.Kids[0])
 		require.Equal(t, "tip", col.Desc)
 
-		require.Equal(t, float32(2), col.Weight)
+		require.InDelta(t, float32(2), col.Weight, 0)
 		require.NotZero(t, col.Fill)
 		require.False(t, col.Enabled())
 		require.False(t, col.Visible())
@@ -227,7 +228,7 @@ func TestOpt_Apply(t *testing.T) {
 		require.Zero(t, row.Weight)
 
 		split := split.New(a, b, split.Opt{})
-		require.Equal(t, float32(0.4), a.Weight)
+		require.InDelta(t, float32(0.4), a.Weight, 0)
 		require.InDelta(t, 0.6, b.Weight, 1e-6)
 		require.Equal(t, "split", split.Type())
 
@@ -451,7 +452,7 @@ func TestMotionOf(t *testing.T) {
 
 		m := rasm.MotionOf(n)
 		require.NotNil(t, m)
-		require.Equal(t, 1.0, m.Animate[rasm.PropWeight])
+		require.InDelta(t, 1.0, m.Animate[rasm.PropWeight], 0)
 		require.Nil(t, rasm.MotionOf(label.New("", label.Opt{}).BaseWidget()))
 	})
 
@@ -498,8 +499,8 @@ func TestMotionOf(t *testing.T) {
 		})
 		m := rasm.MotionOf(n)
 		require.NotNil(t, m)
-		require.Equal(t, 0.0, m.Initial[anim.PropValue])
-		require.Equal(t, 0.8, m.Animate[anim.PropValue])
+		require.InDelta(t, 0.0, m.Initial[anim.PropValue], 0)
+		require.InDelta(t, 0.8, m.Animate[anim.PropValue], 0)
 		require.Equal(t, 300*time.Millisecond, m.Transition["duration"])
 
 		// a component with callbacks keeps its motion metadata

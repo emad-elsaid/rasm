@@ -1,6 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Tests for script fallback: the range table, the group filename lists,
 // the per-glyph face choice and its per-face synthetic style.
-// SPDX-License-Identifier: GPL-3.0-or-later
+
 package gpu
 
 import (
@@ -17,7 +19,8 @@ func TestRunGet(t *testing.T) {
 
 	t.Run("UncachedSlot", func(t *testing.T) {
 		slot := *fonts.openSlot("", 0, 16)
-		require.NotSame(t, runGet(&slot, "abc"), runGet(&slot, "abc"))
+		first := runGet(&slot, "abc")
+		require.NotSame(t, first, runGet(&slot, "abc"))
 	})
 
 	tr := NewTextResources()
@@ -38,7 +41,9 @@ func TestRunGet(t *testing.T) {
 	require.NotNil(t, large)
 	require.NotSame(t, large, runGet(s, "a"))
 	tr.SetTextCacheBudgets(-1, 0)
-	require.NotSame(t, runGet(s, "a"), runGet(s, "a"))
+
+	uncached := runGet(s, "a")
+	require.NotSame(t, uncached, runGet(s, "a"))
 	require.Same(t, gen, tr.TextGeneration())
 }
 

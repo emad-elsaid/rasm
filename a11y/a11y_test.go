@@ -1,6 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Tests for the accessibility tree: roles, names, values, states, bounds,
 // item enumeration, action dispatch and host subtrees.
-// SPDX-License-Identifier: GPL-3.0-or-later
+
 package a11y
 
 import (
@@ -82,11 +84,12 @@ func TestWanted(t *testing.T) {
 	require.Equal(t, 1, trees) // the reader attached once
 	require.NotZero(t, nodes[0].ID)
 
-	require.True(t, nodes[0].ID == focus)
+	rootFocused := nodes[0].ID == focus
+	require.True(t, rootFocused)
 	require.Equal(t, uint16(rasm.RoleWindow), nodes[0].Role)
 	require.Equal(t, "Window", nodes[0].Name)
-	require.Equal(t, float32(400), nodes[0].W)
-	require.Equal(t, float32(300), nodes[0].H)
+	require.InDelta(t, float32(400), nodes[0].W, 0)
+	require.InDelta(t, float32(300), nodes[0].H, 0)
 	require.Equal(t, int32(-1), nodes[0].Parent)
 	require.Equal(t, 1, trees) // a second build does not attach again
 
@@ -233,16 +236,16 @@ func TestTree(t *testing.T) {
 		require.NotZero(t, num.Flags&rasm.A11yNumeric)
 		require.Zero(t, num.Flags&rasm.A11yReadonly)
 
-		require.Equal(t, 3.0, num.Num)
-		require.Equal(t, 0.0, num.Min)
-		require.Equal(t, 10.0, num.Max)
-		require.Equal(t, 0.5, num.Step)
+		require.InDelta(t, 3.0, num.Num, 0)
+		require.InDelta(t, 0.0, num.Min, 0)
+		require.InDelta(t, 10.0, num.Max, 0)
+		require.InDelta(t, 0.5, num.Step, 0)
 
 		sl := a11yByID(t, nodes, slider.BaseWidget().A11yID(-1))
 		require.Equal(t, uint16(rasm.RoleSlider), sl.Role)
 		require.Equal(t, slider.Display(), sl.Value)
-		require.Equal(t, 0.0, sl.Min) // sliders are always ranged
-		require.Equal(t, 1.0, sl.Max)
+		require.InDelta(t, 0.0, sl.Min, 0) // sliders are always ranged
+		require.InDelta(t, 1.0, sl.Max, 0)
 
 		mt := a11yByID(t, nodes, mtr.BaseWidget().A11yID(-1))
 		require.Equal(t, uint16(rasm.RoleMeter), mt.Role)
@@ -308,12 +311,15 @@ func TestTree(t *testing.T) {
 		require.True(t, Action(ctx, &rasm.A11yRequest{ID: button.A11yID(-1), Action: rasm.A11yFocus}))
 
 		_, focus := Tree(ctx, "")
-		require.True(t, button.A11yID(-1) == focus)
+		buttonFocused := button.A11yID(-1) == focus
+		require.True(t, buttonFocused)
 
 		root.Remove(button) // the context forgets a leaving subtree
 
 		_, focus = Tree(ctx, "")
-		require.True(t, window == focus)
+
+		windowFocused := window == focus
+		require.True(t, windowFocused)
 	})
 
 	t.Run("A11yTreeDeterministic", func(t *testing.T) {
@@ -326,7 +332,9 @@ func TestTree(t *testing.T) {
 
 		second, focus2 := Tree(ctx, "T")
 		require.Equal(t, a11yNoNaN(first), a11yNoNaN(second))
-		require.True(t, focus1 == focus2)
+
+		sameFocus := focus1 == focus2
+		require.True(t, sameFocus)
 	})
 
 	t.Run("A11yBoundsAndVisibility", func(t *testing.T) {
@@ -343,10 +351,10 @@ func TestTree(t *testing.T) {
 
 		nodes, _ := Tree(ctx, "")
 		o := a11yByID(t, nodes, out.A11yID(-1))
-		require.Equal(t, float32(-20), o.X)
-		require.Equal(t, float32(310), o.Y)
-		require.Equal(t, float32(50), o.W)
-		require.Equal(t, float32(30), o.H)
+		require.InDelta(t, float32(-20), o.X, 0)
+		require.InDelta(t, float32(310), o.Y, 0)
+		require.InDelta(t, float32(50), o.W, 0)
+		require.InDelta(t, float32(30), o.H, 0)
 		require.Equal(t, -1, a11yIndexOfName(nodes, "Hidden"))
 	})
 }
@@ -391,7 +399,9 @@ func TestSetSubtree(t *testing.T) {
 		require.Equal(t, 1, a11yCountID(nodes, first))
 
 		nodes, _ = Tree(ctx, "")
-		require.True(t, first == a11yByName(t, nodes, "First").ID)
+
+		sameFirst := first == a11yByName(t, nodes, "First").ID
+		require.True(t, sameFirst)
 	})
 
 	t.Run("retained siblings separate when their parent is freed", func(t *testing.T) {
@@ -447,7 +457,9 @@ func TestSetSubtree(t *testing.T) {
 		require.Nil(t, widget.A11yHolder)
 
 		nodes, _ = Tree(next, "")
-		require.True(t, id == a11yByName(t, nodes, "Real").ID)
+
+		sameID := id == a11yByName(t, nodes, "Real").ID
+		require.True(t, sameID)
 		require.True(t, Action(next, req))
 		require.Equal(t, 1, clicks)
 	})
@@ -475,7 +487,9 @@ func TestSetSubtree(t *testing.T) {
 
 		nodes, _ := Tree(next, "")
 		require.Equal(t, -1, a11yIndexOfName(nodes, "External"))
-		require.True(t, inside.A11yID(-1) == a11yByName(t, nodes, "Internal").ID)
+
+		sameChild := inside.A11yID(-1) == a11yByName(t, nodes, "Internal").ID
+		require.True(t, sameChild)
 	})
 
 	t.Run("DetachedWidgetFreeClearsHolder", func(t *testing.T) {
@@ -514,11 +528,12 @@ func TestSetSubtree(t *testing.T) {
 
 		press := a11yByName(t, nodes, "Press")
 		require.Equal(t, uint64(8), press.ID.Key)
-		require.Equal(t, int32(a11yIndex(nodes, host.ID)), press.Parent)
+		require.Equal(t, a11yIndex(nodes, host.ID), int(press.Parent))
 		require.Equal(t, "v", press.Value)
 
 		named := a11yByName(t, nodes, "Named")
-		require.True(t, widget.A11yID(-1) == named.ID)
+		sameWidget := widget.A11yID(-1) == named.ID
+		require.True(t, sameWidget)
 		require.Equal(t, uint16(rasm.RoleButton), named.Role)
 		require.Equal(t, "Named", named.Name) // the host's name replaces the widget's
 
@@ -866,13 +881,13 @@ func TestAction(t *testing.T) {
 		id := num.BaseWidget().A11yID(-1)
 		require.NotZero(t, a11yIndex(nodes, id))
 		require.True(t, Action(ctx, &rasm.A11yRequest{ID: id, Action: rasm.A11yIncrement}))
-		require.Equal(t, 2.0, num.Value)
+		require.InDelta(t, 2.0, num.Value, 0)
 		require.True(t, Action(ctx, &rasm.A11yRequest{ID: id, Action: rasm.A11yDecrement}))
-		require.Equal(t, 1.0, num.Value)
+		require.InDelta(t, 1.0, num.Value, 0)
 
 		// Set a numeric value.
 		require.True(t, Action(ctx, &rasm.A11yRequest{ID: id, Action: rasm.A11ySetValue, Num: 7}))
-		require.Equal(t, 7.0, num.Value)
+		require.InDelta(t, 7.0, num.Value, 0)
 		require.False(t, Action(ctx, &rasm.A11yRequest{ID: id, Action: rasm.A11ySetValue, Num: math.NaN()}))
 	})
 
@@ -945,7 +960,10 @@ func checkHostAction(t *testing.T, ctx *rasm.Context, id rasm.A11yID) {
 
 	ctx.Tap = func(e rasm.Event) {
 		if r, ok := e.(rasm.RawEvent); ok && r.Kind == rasm.EvA11yAction {
-			got = r.Ref.(*rasm.A11yRequest)
+			var ok bool
+
+			got, ok = r.Ref.(*rasm.A11yRequest)
+			require.True(t, ok)
 		}
 	}
 	require.True(t, Action(ctx, &rasm.A11yRequest{ID: id, Action: rasm.A11yClick}))

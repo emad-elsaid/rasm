@@ -45,6 +45,37 @@ func TestGlobals(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, map[string]bool{"pkg/a.go:writer": false, "pkg/b.go:cache": false}, names)
 	})
+	t.Run("errors and platform caches", func(t *testing.T) {
+		names, err := globals(fstest.MapFS{
+			"pkg/a.go": {Data: []byte(`package pkg
+var ErrDecode = errors.New("decode") // shared: sentinel
+var errRead = fmt.Errorf("read") // shared: diagnostic
+//go:embed data
+var data []byte // shared: asset
+func change() { data[0]++ }
+//go:embed other
+var other []byte // shared: second asset
+func leak() *[]byte { return &other }
+//go:embed text
+var text string // shared: text
+func pointer() *string { return &text }
+//go:embed bytes
+var bytes []byte // shared: data
+func element() *byte { return &(bytes[0]) }
+var cache = cacheState{entries: 1} // shared: cache
+`)},
+			"host/cache_windows.go": {Data: []byte("package host\nvar windows sync.Map // shared: dispatch")},
+			"host/gpu_x11.go": {
+				Data: []byte("package host\nvar load = sync.OnceValues(open) // shared: library"),
+			},
+		})
+		require.NoError(t, err)
+		require.Len(t, names, 9)
+
+		for name, allowed := range names {
+			require.False(t, allowed, name)
+		}
+	})
 	t.Run("justification", func(t *testing.T) {
 		names, err := globals(
 			fstest.MapFS{

@@ -160,9 +160,9 @@ func TestInitBase(t *testing.T) {
 		require.Equal(t, -1, n.Spacing)
 
 		w := newPropFixture()
-		require.Equal(t, 0.1, w.Step)
+		require.InDelta(t, 0.1, w.Step, 0)
 		require.Zero(t, w.Vmin)
-		require.Equal(t, 1.0, w.Vmax)
+		require.InDelta(t, 1.0, w.Vmax, 0)
 		require.Equal(t, 3, w.Precision)
 		require.Equal(t, -1, w.Hot)
 	})
@@ -172,10 +172,10 @@ func TestInitBase(t *testing.T) {
 		w.SetMin(-2)
 		w.SetMax(4)
 		w.SetValue(8)
-		require.Equal(t, 4.0, w.Value)
-		require.Equal(t, 4.0, w.Vmax)
+		require.InDelta(t, 4.0, w.Value, 0)
+		require.InDelta(t, 4.0, w.Vmax, 0)
 		w.SetItems([]string{"A", "B"})
-		require.Equal(t, 1.0, w.Value)
+		require.InDelta(t, 1.0, w.Value, 0)
 		require.Equal(t, []string{"A", "B"}, w.Items)
 
 		w.SetCurrent(1)
@@ -192,7 +192,7 @@ func TestInitBase(t *testing.T) {
 		w.SetScrollX(12)
 		require.Equal(t, 12, w.ScrollX)
 		w.SetFactor(0.25)
-		require.Equal(t, 0.25, w.Factor)
+		require.InDelta(t, 0.25, w.Factor, 0)
 	})
 
 	t.Run("AcceptHook", func(t *testing.T) {

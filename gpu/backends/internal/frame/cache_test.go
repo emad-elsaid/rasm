@@ -1,5 +1,7 @@
-// Tests for the shared cache and helpers.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Tests for the shared cache and helpers.
+
 package frame
 
 import (
@@ -34,7 +36,7 @@ func TestCache_Put(t *testing.T) {
 		back := c.order[:cap(c.order)]
 		require.Equal(t, "a", back[0])
 		c.Put("c", 3)
-		require.Equal(t, "", back[0], "the evicted key must not stay reachable through the backing array")
+		require.Empty(t, back[0], "the evicted key must not stay reachable through the backing array")
 		require.Equal(t, []string{"b", "c"}, c.order)
 	})
 }

@@ -1,7 +1,9 @@
 //go:build linux && !js
 
-// linux-dmabuf tests: wire encoding, feedback parsing, and a live udmabuf buffer.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// linux-dmabuf tests: wire encoding, feedback parsing, and a live udmabuf buffer.
+
 package wayland
 
 import (

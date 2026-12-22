@@ -1,5 +1,7 @@
-// Tests for the text engine.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Tests for the text engine.
+
 package gpu
 
 import (
@@ -49,7 +51,7 @@ func TestNewTextResources(t *testing.T) {
 
 	measured, ok := second.MeasureText("Inter", 0, 16, "Width")
 	require.True(t, ok)
-	require.Equal(t, advance, measured)
+	require.InDelta(t, advance, measured, 0)
 
 	second.SetTextCacheBudgets(0, 0)
 	second.RescanFonts()

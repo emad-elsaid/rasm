@@ -140,11 +140,13 @@ func (d *demo) showcaseTools(title string, root *rasm.Base, record func(*rasm.Ba
 
 func (d *demo) previewSplit(root *rasm.Base) {
 	n := rasm.FindWidget(root, func(n *rasm.Base) bool { return n.Type() == "screen" })
-	if n == nil {
+
+	view := rasm.As[*screen.Screen](n)
+	if view == nil {
 		return
 	}
 
-	a := screen.AreaByEditor(n.Widget.(*screen.Screen), "3D Viewport")
+	a := screen.AreaByEditor(view, "3D Viewport")
 	if a == nil {
 		return
 	}

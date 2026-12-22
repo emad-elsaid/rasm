@@ -1,10 +1,11 @@
 //go:build linux && !js
 
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Headless parity against the software raster; skips with the loader
 // diagnostic when no Vulkan device is present. The size test pins the
 // struct ABI that the purego calls depend on.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
+
 package vulkan
 
 import (
@@ -37,7 +38,7 @@ func TestBackend_UploadVertices(t *testing.T) {
 		for range 2 {
 			require.NoError(t, b.uploadVertices([]byte{42}))
 			require.Equal(t, original, b.vboPtr)
-			require.Equal(t, byte(42), *(*byte)(b.vboPtr))
+			require.Equal(t, *(*byte)(b.vboPtr), byte(42))
 		}
 
 		require.Equal(t, 1, attempts)

@@ -55,18 +55,18 @@ func BenchmarkTextResources_MeasureText(b *testing.B) {
 			i++
 		}
 
-		b.ReportMetric(float64(liveTextHeap()-start)/(1<<20), "MiB-retained")
+		b.ReportMetric((liveTextHeap()-start)/(1<<20), "MiB-retained")
 	})
 }
 
-func liveTextHeap() int64 {
+func liveTextHeap() float64 {
 	runtime.GC()
 
 	var stats runtime.MemStats
 
 	runtime.ReadMemStats(&stats)
 
-	return int64(stats.HeapAlloc)
+	return float64(stats.HeapAlloc)
 }
 
 func BenchmarkTextResources_PrepareText(b *testing.B) {

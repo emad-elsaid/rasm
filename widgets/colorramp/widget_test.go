@@ -42,7 +42,7 @@ func TestStops(t *testing.T) {
 		require.Equal(t, stops[32].Color, Evaluate(editor, 1))
 		AddStop(editor, 63.0/64)
 		require.Len(t, got, 34)
-		require.Equal(t, float32(63.0/64), Active(editor).Color[0])
+		require.InDelta(t, float32(63.0/64), Active(editor).Color[0], 0)
 	})
 
 	red := rasm.Color{1, 0, 0, 1}

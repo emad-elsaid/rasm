@@ -1,7 +1,9 @@
 //go:build linux && !js && live
 
-// Live DMA-BUF presentation and fallback tests.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Live DMA-BUF presentation and fallback tests.
+
 package wayland
 
 import (

@@ -5,7 +5,9 @@ package icons
 import (
 	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"fmt"
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -51,11 +53,21 @@ func TestIcon_SVGBitmapWithBorder(t *testing.T) {
 			for _, icon := range allSVGs() {
 				p := icon.SVGBitmapWithBorder(tc.size, [4]float32{0.6, 0.371, 0.9, 1}, tc.border)
 				require.NotNil(t, p, icon.Name())
-				require.NoError(t, binary.Write(h, binary.LittleEndian, [2]uint32{uint32(p.W), uint32(p.H)}))
+
+				for _, size := range [...]int{p.W, p.H} {
+					if size <= 0 || size > math.MaxInt32 {
+						t.Errorf("%s: invalid dimensions %dx%d", icon.Name(), p.W, p.H)
+
+						return
+					}
+
+					require.NoError(t, binary.Write(h, binary.LittleEndian, uint32(size)))
+				}
+
 				require.NoError(t, binary.Write(h, binary.LittleEndian, p.PX))
 			}
 
-			require.Equal(t, tc.want, fmt.Sprintf("%x", h.Sum(nil)))
+			require.Equal(t, tc.want, hex.EncodeToString(h.Sum(nil)))
 		})
 	}
 }

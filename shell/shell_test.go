@@ -50,8 +50,8 @@ func TestSession_SetCallbacks(t *testing.T) {
 	require.Same(t, tray, got.tray)
 	require.Equal(t, rasm.EvActivate, got.kind)
 	require.Equal(t, "item", got.ref)
-	require.Equal(t, 3.0, got.a)
-	require.Equal(t, 0.5, got.b)
+	require.InDelta(t, 3.0, got.a, 0)
+	require.InDelta(t, 0.5, got.b, 0)
 	require.Equal(t, "ctx", got.data)
 
 	s.SetCallbacks(nil)

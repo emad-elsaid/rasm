@@ -3,7 +3,6 @@
 package screen
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -58,7 +57,7 @@ func TestScreen_Layout(t *testing.T) {
 
 	ctx.Deliver(s.BaseWidget(), rasm.NewEvent(s.BaseWidget(), rasm.EvChange, nil, 0, 0))
 	require.Equal(t, 1, changes)
-	require.True(t, strings.Contains(layout, "\"areas\""))
+	require.Contains(t, layout, "\"areas\"")
 
 	// a real split emits both EvArea and EvChange through the context
 	got, changes = nil, 0

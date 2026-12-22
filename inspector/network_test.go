@@ -22,7 +22,7 @@ func (r *responseTransport) CloseIdleConnections() {
 	r.closed++
 }
 
-func (responseTransport) RoundTrip(*http.Request) (*http.Response, error) {
+func (*responseTransport) RoundTrip(*http.Request) (*http.Response, error) {
 	return &http.Response{StatusCode: 201, Body: io.NopCloser(strings.NewReader("untouched"))}, nil
 }
 
@@ -136,7 +136,7 @@ func TestWindow_Transport(t *testing.T) {
 		require.NotContains(t, tools.view.network.info.Text, "Selection:")
 
 		start, end := tools.view.network.chart.Range()
-		require.Equal(t, start, end)
+		require.InDelta(t, start, end, 0)
 		child.next()
 		require.Empty(t, tools.view.network.records)
 		send()

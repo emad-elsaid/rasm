@@ -101,7 +101,7 @@ func checkSelectorControls(t *testing.T, sel *IDSelector) {
 
 	empty := New([]string{"Metal", "Glass"}, "", Opt{})
 
-	require.Equal(t, "", Value(empty), "\"\" is upstream's empty selection")
+	require.Empty(t, Value(empty), "\"\" is upstream's empty selection")
 	require.Equal(t, "toggle", fake.Type())
 	require.True(t, fake.Emboss)
 	require.Equal(t, icons.FakeUserOff(), fake.Icon)

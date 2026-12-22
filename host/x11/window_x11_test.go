@@ -1,7 +1,9 @@
 //go:build linux
 
-// X11 host mapping tests; live ones need DISPLAY.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// X11 host mapping tests; live ones need DISPLAY.
+
 package x11
 
 import (
@@ -35,7 +37,7 @@ func TestWindow_InstallHost(t *testing.T) {
 	w := &Window{ctx: ctx}
 	w.installHost()
 	require.Equal(t, "before", w.prevHost.Data(), "Free restores this host")
-	require.Same(t, w, ctx.Host.Data().(*Window))
+	require.Same(t, w, ctx.Host.Data())
 }
 
 func TestModsOf(t *testing.T) {
@@ -194,7 +196,9 @@ func TestWindow_PeekEvent(t *testing.T) {
 	w.events <- xproto.KeyPressEvent{Detail: 39, Time: 100}
 
 	next, _ = w.peekEvent()
-	require.NotEqual(t, release.Detail, next.(xproto.KeyPressEvent).Detail)
+	kp, ok = next.(xproto.KeyPressEvent)
+	require.True(t, ok)
+	require.NotEqual(t, release.Detail, kp.Detail)
 }
 
 func TestXkbDetectableAutoRepeatRequest(t *testing.T) {
@@ -365,11 +369,11 @@ func TestParseXftDPI(t *testing.T) {
 
 func TestDisplayScale(t *testing.T) {
 	t.Setenv("RASM_UI_SCALE", "1.5")
-	require.Equal(t, float32(1.5), displayScale(nil, nil))
+	require.InDelta(t, 1.5, displayScale(nil, nil), 0)
 	t.Setenv("RASM_UI_SCALE", "bad")
-	require.Equal(t, float32(1), displayScale(nil, nil))
+	require.InDelta(t, 1, displayScale(nil, nil), 0)
 	t.Setenv("RASM_UI_SCALE", "")
-	require.Equal(t, float32(1), displayScale(nil, nil))
+	require.InDelta(t, 1, displayScale(nil, nil), 0)
 }
 
 func TestFindARGBVisual(t *testing.T) {

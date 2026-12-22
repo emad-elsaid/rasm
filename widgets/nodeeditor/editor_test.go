@@ -140,7 +140,7 @@ func TestNodeEditor_Press(t *testing.T) {
 		require.Greater(t, body.W, old.W())
 		require.Greater(t, body.H, old.H())
 		clickWidget(t, ctx, check)
-		require.Equal(t, 1.0, check.Value)
+		require.InDelta(t, 1.0, check.Value, 0)
 		n.SetCollapsed(true)
 		render()
 		require.Same(t, &editor.Base, rasm.Hit(editor, check.X+5, check.Y+5))
@@ -254,7 +254,7 @@ func TestZoomAt(t *testing.T) {
 	gy := gyOf(editor, 210)
 	require.InDelta(t, 210, sy(editor, gy), 1e-4)
 	require.InDelta(t, float64(editor.X)+30+100*0.5, float64(sx(editor, 100)), 1e-4)
-	require.Equal(t, float64(0.5), editor.Zoom())
+	require.InDelta(t, float64(0.5), editor.Zoom(), 0)
 
 	// Zoom keeps the graph point under the cursor pinned.
 	beforeX, beforeY := gxOf(editor, 200), gyOf(editor, 150)

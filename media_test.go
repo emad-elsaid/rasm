@@ -28,7 +28,7 @@ func TestNewSound(t *testing.T) {
 		require.NotNil(t, s)
 		require.Equal(t, SoundError, s.State())
 		require.ErrorIs(t, s.Err(), ErrSoundUnsupported)
-		require.Equal(t, 1.0, s.Volume())
+		require.InDelta(t, 1.0, s.Volume(), 0)
 		require.Zero(t, s.Time())
 		require.Zero(t, s.Duration())
 
@@ -37,7 +37,7 @@ func TestNewSound(t *testing.T) {
 		s.Seek(-time.Second)
 		require.Zero(t, s.Time())
 		s.SetVolume(4)
-		require.Equal(t, 1.0, s.Volume())
+		require.InDelta(t, 1.0, s.Volume(), 0)
 		s.SetVolume(-2)
 		require.Zero(t, s.Volume())
 
@@ -45,7 +45,7 @@ func TestNewSound(t *testing.T) {
 		s.SetVolume(math.NaN())
 		require.Zero(t, s.Volume(), "NaN is silence")
 		s.SetVolume(math.Inf(1))
-		require.Equal(t, 1.0, s.Volume())
+		require.InDelta(t, 1.0, s.Volume(), 0)
 		s.SetVolume(math.Inf(-1))
 		require.Zero(t, s.Volume())
 		s.SetVolume(math.Copysign(0, -1))

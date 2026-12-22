@@ -17,7 +17,9 @@ func TestDevice_NewTarget(t *testing.T) {
 	r := gpu.NewRaster(8, 8)
 	r.AttachSink(b.Sink())
 
-	d := r.Device().(*Device)
+	d, ok := r.Device().(*Device)
+	require.True(t, ok)
+
 	target, err := d.NewTarget(8, 8)
 	require.NoError(t, err)
 
@@ -26,7 +28,10 @@ func TestDevice_NewTarget(t *testing.T) {
 	r.BeginFrame(8, 8)
 	r.FillRect(0, 0, 8, 8, [4]float32{0, 0, 1, 1})
 	require.NoError(t, target.Render(func(c gpu.Context) error {
-		require.NotZero(t, c.(*Context).Framebuffer())
+		ctx, ok := c.(*Context)
+		require.True(t, ok)
+		require.NotZero(t, ctx.Framebuffer())
+
 		b.gl.clearColor(1, 0, 0, 1)
 		b.gl.clear(glColorBufferBit)
 		b.gl.enable(glScissorTest)
@@ -68,7 +73,9 @@ func TestDevice_OnClose(t *testing.T) {
 	r := gpu.NewRaster(8, 8)
 	r.AttachSink(b.Sink())
 
-	d := r.Device().(*Device)
+	d, ok := r.Device().(*Device)
+	require.True(t, ok)
+
 	target, err := d.NewTarget(8, 8)
 	require.NoError(t, err)
 
@@ -76,7 +83,10 @@ func TestDevice_OnClose(t *testing.T) {
 
 	r.BeginFrame(8, 8)
 	require.NoError(t, target.Render(func(c gpu.Context) error {
-		fb = c.(*Context).Framebuffer()
+		ctx, ok := c.(*Context)
+		require.True(t, ok)
+
+		fb = ctx.Framebuffer()
 
 		b.gl.clear(glColorBufferBit)
 

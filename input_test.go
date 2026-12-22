@@ -517,9 +517,9 @@ func TestContext_Wheel(t *testing.T) {
 		ctx.ScrollPx(10, 10, float32(Unit()), 0, 0)
 
 		require.Len(t, events, 2)
-		require.Equal(t, float32(0.5), events[0].WheelX)
-		require.Equal(t, float32(-0.25), events[0].WheelY)
-		require.Equal(t, float32(0.5), events[1].WheelX)
+		require.InDelta(t, float32(0.5), events[0].WheelX, 0)
+		require.InDelta(t, float32(-0.25), events[0].WheelY, 0)
+		require.InDelta(t, float32(0.5), events[1].WheelX, 0)
 		require.Zero(t, events[1].WheelY)
 		require.Zero(t, events[1].Mods)
 	})
@@ -609,7 +609,7 @@ func TestContext_Wheel(t *testing.T) {
 		*viewer.viewSeen = [4]float32{f0, l0, f1, l1}
 
 		require.Equal(t, 1, ctx.ScrollPx(n.X+5, n.Y+5, 0, float32(2*Unit()), 0))
-		require.Greater(t, views, 0, "a view change inside the handler reaches the host")
+		require.Positive(t, views, "a view change inside the handler reaches the host")
 	})
 
 	t.Run("WheelFallsBackToDeepestContainer", func(t *testing.T) {
@@ -653,7 +653,10 @@ func TestContext_ContextMenu(t *testing.T) {
 
 		ctx.On = func(e Event) {
 			if e.EventKind() == BuiltinKind(EvContextClick) {
-				click = e.(PointerEvent)
+				var ok bool
+
+				click, ok = e.(PointerEvent)
+				require.True(t, ok)
 			}
 		}
 
@@ -842,8 +845,8 @@ func TestContext_HideTooltip(t *testing.T) {
 	require.NotEmpty(t, ctx.Dirty)
 
 	rr := ctx.tip.rect
-	require.Greater(t, rr.W(), 0)
-	require.Greater(t, rr.H(), 0)
+	require.Positive(t, rr.W())
+	require.Positive(t, rr.H())
 
 	px, py := rr.Xmin+rr.W()/2, rr.Ymin+rr.H()/2
 	before := pixel(r, px, py)
@@ -1056,14 +1059,14 @@ func TestContext_KeyRelease(t *testing.T) {
 
 	wh := n.wheels
 	require.Len(t, wh, 1)
-	require.Equal(t, float32(0.5), wh[0].WheelX)
-	require.Equal(t, float32(-1.5), wh[0].WheelY)
+	require.InDelta(t, float32(0.5), wh[0].WheelX, 0)
+	require.InDelta(t, float32(-1.5), wh[0].WheelY, 0)
 
 	require.Equal(t, 1, ctx.Magnify(x, y, 0.25, 0))
-	require.Equal(t, float32(0.25), n.magnify)
+	require.InDelta(t, float32(0.25), n.magnify, 0)
 
 	require.Equal(t, 1, ctx.Rotate(x, y, 12.5, 0))
-	require.Equal(t, float32(12.5), n.rotate)
+	require.InDelta(t, float32(12.5), n.rotate, 0)
 	ctx.Release(x, y, 0)
 }
 
@@ -1074,7 +1077,7 @@ func TestContext_InWheel(t *testing.T) {
 
 	wh := n.wheels
 	require.Len(t, wh, 1)
-	require.Equal(t, float32(-1), wh[0].WheelY)
+	require.InDelta(t, float32(-1), wh[0].WheelY, 0)
 }
 
 func TestBase_SetCursor(t *testing.T) {

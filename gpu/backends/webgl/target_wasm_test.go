@@ -37,7 +37,10 @@ func TestDevice_NewTarget(t *testing.T) {
 
 			r.BeginFrame(8, 8)
 			require.NoError(t, target.Render(func(c gpu.Context) error {
-				gl := c.(*Context).GL()
+				ctx, ok := c.(*Context)
+				require.True(t, ok)
+
+				gl := ctx.GL()
 				gl.Call("clearColor", 0, 1, 0, 1)
 				gl.Call("clear", glColorBufferBit)
 				gl.Call("disable", glBlend)

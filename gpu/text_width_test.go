@@ -14,13 +14,30 @@ import (
 func TestWidthCache_Measure(t *testing.T) {
 	fonts := NewTextResources()
 
+	t.Run("SharedSuffix", func(t *testing.T) {
+		s := fonts.openSlot("", 0, 14)
+		narrow := runKey{s, "iii total"}
+		wide := runKey{s, "WWW total"}
+		cache := widthCache{budget: 8192}
+
+		for range 3 {
+			require.InDelta(t, measureRun(s, narrow.text), cache.measure(narrow), 0)
+			require.InDelta(t, measureRun(s, wide.text), cache.measure(wide), 0)
+		}
+
+		table := cache.table.Load()
+		require.NotNil(t, table)
+		require.True(t, table.slots[table.primary(narrow)].Load().matches(narrow))
+		require.True(t, table.slots[table.secondary(wide)].Load().matches(wide))
+	})
+
 	t.Run("BudgetPressure", func(t *testing.T) {
 		cache := widthCache{budget: 512}
 
 		for i := range 2000 {
 			s := fonts.openSlot("", i%2, float32(12+i%3))
 			key := runKey{s, strings.Repeat("W", i%32) + strconv.Itoa(i%11)}
-			require.Equal(t, measureRun(s, key.text), cache.measure(key))
+			require.InDelta(t, measureRun(s, key.text), cache.measure(key), 0)
 			require.LessOrEqual(t, cache.table.Load().used, cache.budget)
 		}
 	})

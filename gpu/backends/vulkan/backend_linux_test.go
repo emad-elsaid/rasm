@@ -1,16 +1,17 @@
 //go:build linux && !js
 
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Headless parity against the software raster; skips with the loader
 // diagnostic when no Vulkan device is present. The size test pins the
 // struct ABI that the purego calls depend on.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
+
 package vulkan
 
 import (
+	"bytes"
 	"fmt"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -217,7 +218,7 @@ func TestBackend_Sink(t *testing.T) {
 		back := headlessBackend(t, Config{NoText: true})
 		defer back.Close()
 
-		require.Nil(t, back.Sink().(*gpu.FuncSink).TextFunc, "no text callback when text is off")
+		require.Nil(t, back.sink.TextFunc, "no text callback when text is off")
 
 		s := back.Sink()
 		s.BeginFrame(16, 16)
@@ -340,7 +341,7 @@ func TestBackend_Sink(t *testing.T) {
 		defer back.Close()
 
 		textAtlasScene(back.Sink())
-		require.Greater(t, back.atlas.Len(), 0, "the atlas path cached glyphs")
+		require.Positive(t, back.atlas.Len(), "the atlas path cached glyphs")
 		require.NotEmpty(t, back.atlasPages)
 
 		got := make([]uint32, parityW*parityH)
@@ -612,10 +613,10 @@ func TestNewWithConfig(t *testing.T) {
 
 			px := make([]uint32, 96*64)
 			require.NoError(t, back.ReadFrame(px))
-			require.Greater(t, countBright(px, 96, 0, 0, 96, 64), 0, "frame %d text", frame)
+			require.Positive(t, countBright(px, 96, 0, 0, 96, 64), "frame %d text", frame)
 		}
 
-		require.Greater(t, back.atlas.Len(), 0)
+		require.Positive(t, back.atlas.Len())
 		require.Greater(t, len(back.atlas.Pages), 1, "small pages roll over")
 		require.LessOrEqual(t, len(back.atlas.Pages), back.atlas.MaxPages)
 	})
@@ -962,18 +963,31 @@ func alphaScene(s gpu.Sink) {
 }
 
 func TestBackend_InitSink(t *testing.T) {
-	for _, n := range []string{"vert", "frag"} {
-		out := filepath.Join(t.TempDir(), n+".spv")
-		log, err := exec.Command("glslc", "--target-env=vulkan1.1", "-O", "-o", out, "shaders/sink."+n).CombinedOutput()
-		require.NoError(t, err, "%s", log)
-		require.Equal(t, shaderAssembly(t, "shaders/sink_"+n+".spv"), shaderAssembly(t, out), n)
+	for _, shader := range []struct {
+		command  *exec.Cmd
+		embedded []byte
+	}{
+		{exec.Command("glslc", "--target-env=vulkan1.1", "-O", "-o", "-", "shaders/sink.vert"), vertSPV},
+		{exec.Command("glslc", "--target-env=vulkan1.1", "-O", "-o", "-", "shaders/sink.frag"), fragSPV},
+	} {
+		var log bytes.Buffer
+
+		shader.command.Stderr = &log
+
+		out, err := shader.command.Output()
+		require.NoError(t, err, "%s", log.String())
+		require.Equal(t, shaderAssembly(t, shader.embedded), shaderAssembly(t, out), shader.command.String())
 	}
 }
 
-func shaderAssembly(t *testing.T, path string) []string {
+func shaderAssembly(t *testing.T, code []byte) []string {
 	t.Helper()
 
-	out, err := exec.Command("spirv-dis", "--raw-id", path).Output()
+	cmd := exec.Command("spirv-dis", "--raw-id")
+
+	cmd.Stdin = bytes.NewReader(code)
+
+	out, err := cmd.Output()
 	require.NoError(t, err)
 
 	lines := strings.Split(string(out), "\n")

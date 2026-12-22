@@ -148,7 +148,7 @@ func TestNodeEditor_Node(t *testing.T) {
 		RemoveNode(editor, b)
 		require.Equal(t, []*graphnode.GraphNode{a}, Nodes(editor))
 		RemoveNode(editor, nil)
-		require.Equal(t, 1.0, editor.Zoom())
+		require.InDelta(t, 1.0, editor.Zoom(), 0)
 
 		editor.SetZoom(2)
 		require.InDelta(t, 2, editor.Zoom(), 1e-6)
@@ -188,14 +188,14 @@ func TestNodeEditor_Node(t *testing.T) {
 		_, ok = mid.Socket(true, 2)
 		require.False(t, ok)
 
-		require.Equal(t, float64(140), mid.Width())
+		require.InDelta(t, float64(140), mid.Width(), 0)
 
 		px, py := mid.Pos()
 		require.Equal(t, [2]float64{300, 20}, [2]float64{px, py})
 		require.False(t, mid.IsSelected())
 
 		mid.SetWidth(10)
-		require.Equal(t, float64(40), mid.Width())
+		require.InDelta(t, float64(40), mid.Width(), 0)
 
 		// removing a node takes it out of the editor's children.
 		editor.Remove(a)
@@ -329,7 +329,7 @@ func TestNodeEditor_Gesture(t *testing.T) {
 		require.Less(t, float32(body.Y+body.H), in)
 		clickWidget(t, ctx, button)
 		clickWidget(t, ctx, check)
-		require.Equal(t, 1.0, check.Value)
+		require.InDelta(t, 1.0, check.Value, 0)
 		clickWidget(t, ctx, choice)
 		require.Equal(t, 1, ctx.PopupCount())
 
@@ -337,7 +337,7 @@ func TestNodeEditor_Gesture(t *testing.T) {
 		x, y := (mr.Xmin+mr.Xmax)/2, (mr.Ymin+mr.Ymax)/2
 		ctx.Press(x, y, 0)
 		ctx.Release(x, y, 0)
-		require.Equal(t, 1.0, choice.Value)
+		require.InDelta(t, 1.0, choice.Value, 0)
 	})
 
 	t.Run("NodeEditorMagnifyZooms", func(t *testing.T) {

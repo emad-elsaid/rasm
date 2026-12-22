@@ -166,7 +166,8 @@ func TestBase_BaseWidget(t *testing.T) {
 		"frame":    {"SetSpacing", "SetAlign", "SetIcon"},
 	}
 	kernel := load(t, ".").Scope()
-	widget := kernel.Lookup("Widget").Type().Underlying().(*types.Interface)
+	widget, ok := kernel.Lookup("Widget").Type().Underlying().(*types.Interface)
+	require.True(t, ok)
 	checkWidgetTypes(t, kernel, widget, "Base")
 
 	entries, err := os.ReadDir(root)
@@ -254,6 +255,8 @@ func checkWidgetOwnership(t *testing.T, kernel *types.Scope, ptr *types.Pointer)
 }
 
 func widgetImporter(t *testing.T, demos []string) func(*testing.T, string) *types.Package {
+	t.Helper()
+
 	cmd := exec.Command("go", "list", "-deps", "-export", "-f", "{{.ImportPath}} {{.Export}}",
 		"./widgets/...")
 
@@ -287,6 +290,8 @@ func widgetImporter(t *testing.T, demos []string) func(*testing.T, string) *type
 }
 
 func checkWidgetTypes(t *testing.T, scope *types.Scope, widget *types.Interface, want string) {
+	t.Helper()
+
 	var found []string
 
 	for _, name := range scope.Names() {
@@ -310,6 +315,8 @@ func checkWidgetTypes(t *testing.T, scope *types.Scope, widget *types.Interface,
 }
 
 func checkConstructor(t *testing.T, fn *types.Func, widget types.Type) {
+	t.Helper()
+
 	name := fn.Name()
 	if name == "New" {
 		return
@@ -323,13 +330,18 @@ func checkConstructor(t *testing.T, fn *types.Func, widget types.Type) {
 }
 
 func checkWidgetParameters(t *testing.T, scope *types.Scope, sig *types.Signature, widget *types.Interface) {
+	t.Helper()
+
 	params := sig.Params()
 	end := params.Len()
 
 	if sig.Variadic() {
 		end--
 
-		child := params.At(end).Type().(*types.Slice).Elem()
+		children, ok := params.At(end).Type().(*types.Slice)
+		require.True(t, ok)
+
+		child := children.Elem()
 		require.True(t, types.Implements(child, widget), "expected variadic children, got %s", child)
 	}
 
@@ -355,6 +367,8 @@ func checkWidgetParameters(t *testing.T, scope *types.Scope, sig *types.Signatur
 }
 
 func checkWidgetFiles(t *testing.T, dir string, typ *types.Named, options bool) {
+	t.Helper()
+
 	name := typ.Obj().Name()
 	files := token.NewFileSet()
 	read := func(name string) *ast.File {
@@ -396,6 +410,8 @@ func definesType(file *ast.File, name string) bool {
 }
 
 func checkWidgetTests(t *testing.T, file *ast.File) {
+	t.Helper()
+
 	for _, decl := range file.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
 		if !ok || fn.Recv != nil || !strings.HasPrefix(fn.Name.Name, "Test") {
@@ -411,6 +427,8 @@ func checkWidgetTests(t *testing.T, file *ast.File) {
 }
 
 func checkComponents(t *testing.T, typ *types.Named, file *ast.File) {
+	t.Helper()
+
 	attached := map[string]bool{}
 
 	for node := range ast.Preorder(file) {
@@ -438,7 +456,10 @@ func checkComponents(t *testing.T, typ *types.Named, file *ast.File) {
 		}
 	}
 
-	for field := range typ.Underlying().(*types.Struct).Fields() {
+	fields, ok := typ.Underlying().(*types.Struct)
+	require.True(t, ok)
+
+	for field := range fields.Fields() {
 		if !field.Embedded() {
 			continue
 		}

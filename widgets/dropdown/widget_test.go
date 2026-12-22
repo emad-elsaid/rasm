@@ -57,7 +57,7 @@ func TestDropdown_Draw(t *testing.T) {
 		}
 	}
 
-	require.Greater(t, ink, 0, "the selected text draws")
+	require.Positive(t, ink, "the selected text draws")
 
 	chevron := 0
 
@@ -69,7 +69,7 @@ func TestDropdown_Draw(t *testing.T) {
 		}
 	}
 
-	require.Greater(t, chevron, 0, "menubut draws its chevron")
+	require.Positive(t, chevron, "menubut draws its chevron")
 }
 
 func TestNew(t *testing.T) {

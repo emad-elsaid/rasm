@@ -5,6 +5,7 @@ package imbuf_test
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"image"
 	"image/color"
 	"image/gif"
@@ -172,6 +173,8 @@ func TestDecoders_Decode(t *testing.T) {
 
 		_, err := set.Decode(data, 0, 0)
 		require.ErrorIs(t, err, imbuf.ErrDecodeBudget)
+		require.ErrorIs(t, err, imbuf.ErrDecode)
+		require.Equal(t, imbuf.ErrDecode, errors.Unwrap(imbuf.ErrDecodeBudget))
 	})
 
 	t.Run("GIFPixelBudgetPreflight", func(t *testing.T) {
@@ -292,7 +295,9 @@ func TestImBuf_Pixmap(t *testing.T) {
 				require.Equal(t, ib.Stream, p.Stream)
 				require.NotZero(t, p.Key)
 				require.False(t, seen[p.Key])
-				require.True(t, p.Key == ib.Pixmap(frame).Key)
+
+				sameFrame := p.Key == ib.Pixmap(frame).Key
+				require.True(t, sameFrame)
 
 				seen[p.Key] = true
 			}
@@ -495,17 +500,18 @@ func gifFirstImage(d []byte) int {
 }
 
 func webpTestChunk(id string, payload []byte) []byte {
-	var sz [4]byte
+	n := uint64(len(payload))
+	if n > math.MaxUint32 {
+		return nil
+	}
 
-	binary.LittleEndian.PutUint32(sz[:], uint32(len(payload)))
-
-	out := append([]byte(id), sz[:]...)
+	out := binary.LittleEndian.AppendUint32([]byte(id), uint32(n))
 
 	return append(out, payload...)
 }
 
 func testWebPAnimBytes(canvasW, canvasH, frameW, frameH, frames int) []byte {
-	put24 := func(b []byte, v int) { b[0], b[1], b[2] = byte(v), byte(v>>8), byte(v>>16) }
+	put24 := func(b []byte, v int) { b[0], b[1], b[2] = byte(v&255), byte(v>>8&255), byte(v>>16&255) }
 	vp8x := make([]byte, 10)
 
 	vp8x[0] = 0x02 // animated
@@ -525,17 +531,7 @@ func testWebPAnimBytes(canvasW, canvasH, frameW, frameH, frames int) []byte {
 		body = append(body, webpTestChunk("ANMF", anmf)...)
 	}
 
-	out := make([]byte, 0, 8+len(body))
-
-	out = append(out, "RIFF"...)
-
-	var sz [4]byte
-
-	binary.LittleEndian.PutUint32(sz[:], uint32(len(body)))
-
-	out = append(out, sz[:]...)
-
-	return append(out, body...)
+	return webpTestChunk("RIFF", body)
 }
 
 func FuzzDecode(f *testing.F) {
@@ -557,9 +553,9 @@ func FuzzDecode(f *testing.F) {
 }
 
 func decodeOK(t *testing.T, data []byte) *imbuf.ImBuf {
-	set := imbuf.NewDecoders(all.Decoders()...)
-
 	t.Helper()
+
+	set := imbuf.NewDecoders(all.Decoders()...)
 
 	ib, err := set.Decode(data, 0, 0)
 	require.NoError(t, err)

@@ -1,7 +1,9 @@
 //go:build linux && !android
 
-// The host bundle's automatic choice and its Go overrides.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// The host bundle's automatic choice and its Go overrides.
+
 package host
 
 import (

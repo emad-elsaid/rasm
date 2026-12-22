@@ -1,5 +1,7 @@
-// Tests for the installed-font index and the family lookup.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Tests for the installed-font index and the family lookup.
+
 package gpu
 
 import (
@@ -25,7 +27,7 @@ func writeFont(t *testing.T, dir, name string, data []byte) string {
 	t.Helper()
 
 	path := filepath.Join(dir, name)
-	require.NoError(t, os.WriteFile(path, data, 0o644))
+	require.NoError(t, os.WriteFile(path, data, 0o600))
 
 	return path
 }
@@ -101,7 +103,7 @@ func renamedFont(t *testing.T, to string) []byte {
 
 			cur := make([]byte, 0, len(to))
 			for i := 0; i+1 < len(s); i += 2 {
-				cur = append(cur, byte(be16(s[i:])))
+				cur = append(cur, s[i+1])
 			}
 
 			if string(cur) != from {
@@ -117,7 +119,7 @@ func renamedFont(t *testing.T, to string) []byte {
 		}
 	}
 
-	require.Greater(t, patched, 0, "family %q patched", from)
+	require.Positive(t, patched, "family %q patched", from)
 
 	return data
 }
@@ -236,31 +238,31 @@ func TestTextResources_FontNamed(t *testing.T) {
 	t.Run("DeepCollectionWithLongName", func(t *testing.T) {
 		root := t.TempDir()
 		deep := filepath.Join(root, "one", "two", "three", "four", "five")
-		require.NoError(t, os.MkdirAll(deep, 0o755))
+		require.NoError(t, os.MkdirAll(deep, 0o750))
 
 		tr := fontsIn(root)
 
-		name := strings.Repeat("A", 300)
-
 		const (
-			face  = 160
-			table = face + 12 + 65*16
+			nameLen = 300
+			face    = 160
+			table   = face + 12 + 65*16
 		)
 
-		data := make([]byte, table+18+2*len(name))
+		name := strings.Repeat("A", nameLen)
+		data := make([]byte, table+18+2*nameLen)
 		copy(data, "ttcf")
 		binary.BigEndian.PutUint32(data[8:], 33)
 		binary.BigEndian.PutUint32(data[12+32*4:], face)
 		binary.BigEndian.PutUint16(data[face+4:], 65)
 		copy(data[table-16:], "name")
 		binary.BigEndian.PutUint32(data[table-8:], table)
-		binary.BigEndian.PutUint32(data[table-4:], uint32(len(data)-table))
+		binary.BigEndian.PutUint32(data[table-4:], 18+2*nameLen)
 
 		record := data[table:]
 		binary.BigEndian.PutUint16(record[2:], 1)
 		binary.BigEndian.PutUint16(record[4:], 18)
 		binary.BigEndian.PutUint16(record[12:], 1)
-		binary.BigEndian.PutUint16(record[14:], uint16(len(name)*2))
+		binary.BigEndian.PutUint16(record[14:], 2*nameLen)
 
 		for i := range len(name) {
 			record[19+i*2] = 'A'

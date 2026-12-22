@@ -26,7 +26,7 @@ func TestToggle_Draw(t *testing.T) {
 		require.False(t, s.Ctx.Animating())
 		s.Click(5, 5, 0)
 		require.Equal(t, 1, calls)
-		require.Equal(t, 1.0, sw.Value)
+		require.InDelta(t, 1.0, sw.Value, 0)
 
 		start := s.Frame().Pixels()
 		s.Advance(80 * time.Millisecond)

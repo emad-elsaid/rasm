@@ -1,8 +1,10 @@
 //go:build linux && !js
 
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Vulkan-on-Wayland unit tests: environment selection and the readback path
 // with a stand-in presenter. No driver, no display.
-// SPDX-License-Identifier: GPL-3.0-or-later
+
 package wayland
 
 import (

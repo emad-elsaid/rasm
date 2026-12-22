@@ -1,12 +1,14 @@
 //go:build linux && !js && live
 
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Dmabuf export tests: render into exported images and verify the pixels
 // through mmap (linear) or an independent import into a second Vulkan image.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
+
 package vulkan
 
 import (
+	"encoding/binary"
 	"slices"
 	"syscall"
 	"testing"
@@ -16,22 +18,23 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
 const modLinear = 0
 
-func dmabufBackend(t testing.TB) *Backend {
-	t.Helper()
+func dmabufBackend(tb testing.TB) *Backend {
+	tb.Helper()
 
 	b, err := New()
 	if err != nil {
-		t.Fatalf("no Vulkan device: %v", err)
+		tb.Fatalf("no Vulkan device: %v", err)
 	}
 
-	t.Cleanup(b.Close)
+	tb.Cleanup(b.Close)
 
 	if b.DmabufFormats() == nil {
-		t.Fatal("device lacks dmabuf export")
+		tb.Fatal("device lacks dmabuf export")
 	}
 
 	return b
@@ -71,7 +74,7 @@ func importRead(t *testing.T, b *Backend, img DmabufImage) []uint32 {
 	n := img.Width * img.Height * 4
 	bi := bufferCreateInfo{
 		SType:       stBufferCreateInfo,
-		Size:        uint64(n),
+		Size:        deviceSize(n),
 		Usage:       vkBufferUsageTransferDst,
 		SharingMode: vkSharingModeExclusive,
 	}
@@ -127,7 +130,7 @@ func mmapRead(t *testing.T, img DmabufImage) []uint32 {
 	for y := range img.Height {
 		row := data[int(p.Offset)+y*int(p.Stride):]
 		for x := range img.Width {
-			out[y*img.Width+x] = *(*uint32)(unsafe.Pointer(&row[x*4]))
+			out[y*img.Width+x] = binary.NativeEndian.Uint32(row[x*4:])
 		}
 	}
 
@@ -303,14 +306,14 @@ func importImage(t *testing.T, b *Backend, img DmabufImage) uint64 {
 
 	explicit := imageDrmModifierExplicitCreateInfo{
 		SType: stImageDrmModifierExplicitCreate, Modifier: img.Modifier,
-		PlaneCount: uint32(len(layouts)), PlaneLayout: &layouts[0],
+		PlaneCount: frame.Uint32(len(layouts)), PlaneLayout: &layouts[0],
 	}
 	ext := externalMemoryImageCreateInfo{
 		SType: stExternalMemoryImageCreateInfo, PNext: unsafe.Pointer(&explicit), HandleTypes: vkHandleTypeDmabuf,
 	}
 	ci := imageCreateInfo{
 		SType: stImageCreateInfo, PNext: unsafe.Pointer(&ext), ImageType: vkImageType2D,
-		Format: vkFormatBGRA8UNorm, Extent: extent3D{uint32(img.Width), uint32(img.Height), 1}, MipLevels: 1,
+		Format: vkFormatBGRA8UNorm, Extent: extent3D{frame.Uint32(img.Width), frame.Uint32(img.Height), 1}, MipLevels: 1,
 		ArrayLayers: 1, Samples: vkSampleCount1, Tiling: vkImageTilingDrmModifier,
 		Usage: vkImageUsageTransferSrc, SharingMode: vkSharingModeExclusive,
 	}
@@ -339,7 +342,7 @@ func importMemory(t *testing.T, b *Backend, img DmabufImage, image uint64) uint6
 	fd, err := syscall.Dup(img.Planes[0].FD)
 	require.NoError(t, err)
 
-	imp := importMemoryFdInfoKHR{SType: stImportMemoryFdInfoKHR, HandleType: vkHandleTypeDmabuf, Fd: int32(fd)}
+	imp := importMemoryFdInfoKHR{SType: stImportMemoryFdInfoKHR, HandleType: vkHandleTypeDmabuf, Fd: frame.Int32(fd)}
 	ded := memoryDedicatedAllocateInfo{SType: stMemoryDedicatedAllocateInfo, PNext: unsafe.Pointer(&imp), Image: image}
 	alloc := memoryAllocateInfo{
 		SType:           stMemoryAllocateInfo,
@@ -376,7 +379,7 @@ func copyImportedImage(t *testing.T, b *Backend, img DmabufImage, image, buf uin
 	region := bufferImageCopy{
 		SType:            stBufferImageCopy2,
 		ImageSubresource: imageSubresourceLayers{AspectMask: vkImageAspectColor, LayerCount: 1},
-		ImageExtent:      extent3D{uint32(img.Width), uint32(img.Height), 1},
+		ImageExtent:      extent3D{frame.Uint32(img.Width), frame.Uint32(img.Height), 1},
 	}
 	cp := copyImageToBufferInfo2{
 		SType: stCopyImageToBufferInfo2, SrcImage: image, SrcImageLayout: vkImageLayoutTransferSrc,

@@ -188,13 +188,13 @@ func TestTree_ContextItems(t *testing.T) {
 	openX, openY := tr.X+rowview.Pad()+ind/2, tr.RowY(0)+tr.RowHeight()/2
 	tr.Press(&rasm.InputEvent{X: openX, Y: openY})
 	require.False(t, root.Expanded)
-	require.Equal(t, 1, len(toggles))
+	require.Len(t, toggles, 1)
 	require.InDelta(t, -1, toggles[0].a, 0)
 	require.InDelta(t, 0, toggles[0].b, 0)
 
 	tr.Press(&rasm.InputEvent{X: openX, Y: openY})
 	require.True(t, root.Expanded)
-	require.Equal(t, 2, len(toggles))
+	require.Len(t, toggles, 2)
 	require.InDelta(t, 1, toggles[1].b, 0)
 
 	// the tree's context menu appears only with a selection
@@ -202,7 +202,7 @@ func TestTree_ContextItems(t *testing.T) {
 	Select(tr, root)
 
 	items := tr.ContextItems()
-	require.Equal(t, 4, len(items))
+	require.Len(t, items, 4)
 	require.Equal(t, "Expand All", items[0].Text)
 	require.Equal(t, "Collapse All", items[1].Text)
 	require.Equal(t, "-", items[2].Text)
@@ -308,7 +308,7 @@ func TestNode_Toggle(t *testing.T) {
 		tr.Press(&rasm.InputEvent{X: cx + rasm.Unit()/2, Y: y})
 
 		require.True(t, root.Toggle(0))
-		require.Equal(t, 1, len(toggles))
+		require.Len(t, toggles, 1)
 		require.InDelta(t, 0, toggles[0].a, 0)
 		require.InDelta(t, 1, toggles[0].b, 0)
 
@@ -374,7 +374,7 @@ func TestNode_Toggle(t *testing.T) {
 
 		// expand/collapse (a = -1) is not a toggle column
 		ctx.Deliver(tree, rasm.NewEvent(tree, rasm.EvToggle, row, -1, 1))
-		require.Equal(t, "", col, "expand reports an empty column")
+		require.Empty(t, col, "expand reports an empty column")
 		require.False(t, row.Toggles["lock"], "expand does not flip a toggle column")
 	})
 
@@ -488,7 +488,7 @@ func TestTree_Guides(t *testing.T) {
 			}
 		}
 
-		require.Greater(t, guide, 0, "the guide line draws in the child row")
+		require.Positive(t, guide, "the guide line draws in the child row")
 	})
 
 	t.Run("TreeCollapseHidesGuides", func(t *testing.T) {
@@ -697,7 +697,7 @@ func TestSelectedTreeItem(t *testing.T) {
 }
 
 func TestColName(t *testing.T) {
-	require.Equal(t, "", colName([]string{"hide"}, -1), "expand is not a toggle column")
+	require.Empty(t, colName([]string{"hide"}, -1), "expand is not a toggle column")
 	require.Equal(t, "hide", colName([]string{"hide"}, 0))
 	require.Equal(t, "3", colName([]string{"hide"}, 3))
 }

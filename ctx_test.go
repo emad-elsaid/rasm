@@ -290,8 +290,8 @@ func TestContext_Emit(t *testing.T) {
 		}
 		ctx.Emit(n, EvChange, nil, 3, 0.5)
 		require.Same(t, n, got.N)
-		require.Equal(t, float64(3), got.A)
-		require.Equal(t, 0.5, got.B)
+		require.InDelta(t, float64(3), got.A, 0)
+		require.InDelta(t, 0.5, got.B, 0)
 	})
 
 	t.Run("ToggleCarriesColumnAndItem", func(t *testing.T) {

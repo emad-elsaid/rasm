@@ -55,7 +55,7 @@ func TestOpen(t *testing.T) {
 		require.Equal(t, Loading, v.State())
 		require.NoError(t, v.Err())
 
-		require.Equal(t, 1.0, v.Volume())
+		require.InDelta(t, 1.0, v.Volume(), 0)
 		require.False(t, v.Muted())
 		require.False(t, v.AudioEffects())
 		require.False(t, v.HasAudio())
@@ -169,15 +169,15 @@ func checkErrorControls(t *testing.T, v *Player) {
 	require.Equal(t, Error, v.State())
 
 	v.SetRate(1.0 / 1000.0)
-	require.Equal(t, 1.0/16.0, v.rate)
+	require.InDelta(t, 1.0/16.0, v.rate, 0)
 	v.SetRate(99)
-	require.Equal(t, 16.0, v.rate)
+	require.InDelta(t, 16.0, v.rate, 0)
 	v.SetRate(0)
 	v.SetRate(math.NaN())
-	require.Equal(t, 16.0, v.rate)
+	require.InDelta(t, 16.0, v.rate, 0)
 
 	v.SetVolume(2)
-	require.Equal(t, 1.0, v.Volume())
+	require.InDelta(t, 1.0, v.Volume(), 0)
 	v.SetVolume(-1)
 	require.Zero(t, v.Volume())
 	v.SetVolume(math.Inf(1))

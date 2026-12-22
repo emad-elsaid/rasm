@@ -422,7 +422,7 @@ func TestMenu_Placement(t *testing.T) {
 
 	ctx, root := menutest.MenuRig(t)
 
-	var items []rasm.MenuItem
+	items := make([]rasm.MenuItem, 0, 6)
 
 	for range 6 {
 		items = append(items, rasm.MenuItem{Text: "Item", Enabled: 1})

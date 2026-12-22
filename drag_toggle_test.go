@@ -1,5 +1,7 @@
-// Tests for the input rules.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Tests for the input rules.
+
 package rasm
 
 import (

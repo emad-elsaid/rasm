@@ -48,5 +48,5 @@ func TestContext_ClipboardSet(t *testing.T) {
 
 	te := NewTextEdit("abc", true)
 	TeKey(te, ctx, "", "v", Ctrl)
-	require.Equal(t, "", te.Text)
+	require.Empty(t, te.Text)
 }

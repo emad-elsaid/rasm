@@ -74,9 +74,9 @@ func TestAnimNodeHas(t *testing.T) {
 		n.SetAnimationValue(PropFactor, []float32{0.25}, anim.UnitNone)
 		n.SetAnimationValue(PropWeight, []float32{2}, anim.UnitNone)
 		n.SetAnimationValue(anim.PropHeight, []float32{3}, anim.UnitNone)
-		require.Equal(t, 0.25, n.Factor)
-		require.Equal(t, float32(2), n.Weight)
-		require.Equal(t, float32(3), n.HeightUnits)
+		require.InDelta(t, 0.25, n.Factor, 0)
+		require.InDelta(t, float32(2), n.Weight, 0)
+		require.InDelta(t, float32(3), n.HeightUnits, 0)
 
 		for prop, want := range map[int]float32{PropFactor: 0.25, PropWeight: 2, anim.PropHeight: 3} {
 			require.True(t, AnimNodeHas(n, prop, 1))
@@ -84,7 +84,7 @@ func TestAnimNodeHas(t *testing.T) {
 			value, unit, ok := n.AnimationValue(prop)
 			require.True(t, ok)
 			require.Equal(t, anim.UnitNone, unit)
-			require.Equal(t, want, value[0])
+			require.InDelta(t, want, value[0], 0)
 		}
 	})
 }
@@ -95,11 +95,11 @@ func TestBase_AnimationValue(t *testing.T) {
 	n.Value = 9
 	n.SetAnimationValue(anim.PropValue, []float32{2}, anim.UnitNone)
 	require.Equal(t, 2, n.Current)
-	require.Equal(t, 9.0, n.Value)
+	require.InDelta(t, 9.0, n.Value, 0)
 
 	v, _, ok := n.AnimationValue(anim.PropValue)
 	require.True(t, ok)
-	require.Equal(t, float32(2), v[0])
+	require.InDelta(t, float32(2), v[0], 0)
 }
 
 func TestMountMotion(t *testing.T) {
@@ -116,7 +116,7 @@ func TestMountMotion(t *testing.T) {
 	require.True(t, n.AnimationPlayer().Active())
 	n.AnimationPlayer().Tick(0)
 	n.AnimationPlayer().Tick(350 * time.Millisecond)
-	require.Equal(t, float32(3), n.Weight, "unsupported keyframes must not extend the default duration")
+	require.InDelta(t, float32(3), n.Weight, 0, "unsupported keyframes must not extend the default duration")
 }
 
 func TestBase_AnimationTarget(t *testing.T) {
@@ -204,7 +204,7 @@ func TestBase_AnimationTarget(t *testing.T) {
 		w.Weight = 7
 
 		m.Restart()
-		require.Equal(t, float32(7), w.Weight)
+		require.InDelta(t, float32(7), w.Weight, 0)
 	})
 
 	t.Run("MountCompletedTimeline", func(t *testing.T) {
@@ -266,7 +266,7 @@ func TestBase_MoveHandlers(t *testing.T) {
 		src.Free()
 		dst.AnimationPlayer().Tick(0)
 		dst.AnimationPlayer().Tick(350 * time.Millisecond)
-		require.Equal(t, float32(3), dst.Weight)
+		require.InDelta(t, float32(3), dst.Weight, 0)
 	})
 
 	t.Run("MoveHandlersClearsPreviousMotion", func(t *testing.T) {
@@ -393,7 +393,7 @@ func TestContext_Animating(t *testing.T) {
 	ctx.Playback.Tick(0)
 	ctx.Playback.Tick(time.Second)
 	ctx.Playback.Tick(1010 * time.Millisecond)
-	require.Equal(t, 10.0, n.Value)
+	require.InDelta(t, 10.0, n.Value, 0)
 	require.False(t, ctx.Animating())
 }
 

@@ -96,7 +96,7 @@ func TestCount(t *testing.T) {
 		require.Equal(t, 64, c.Selected())
 		c.Drag(&rasm.InputEvent{X: 100, Y: 50})
 		c.Draw(rd)
-		require.Equal(t, float32(0.75), Evaluate(c, 0, 0.5))
+		require.InDelta(t, float32(0.75), Evaluate(c, 0, 0.5), 0)
 		c.RemoveSelected()
 		require.Equal(t, 64, Count(c, 0))
 		require.Zero(t, c.Drag(&rasm.InputEvent{}))
@@ -150,6 +150,8 @@ func TestCount(t *testing.T) {
 
 	t.Run("CurveAddPointKeepsCurveShape", func(t *testing.T) {
 		addAt := func(t *testing.T, pts [][2]float32, fx float32) (float32, float32) {
+			t.Helper()
+
 			curve := New()
 
 			curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 200

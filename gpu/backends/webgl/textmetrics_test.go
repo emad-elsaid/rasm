@@ -1,5 +1,7 @@
-// Tests for the CSS font string and metric fallbacks.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Tests for the CSS font string and metric fallbacks.
+
 package webgl
 
 import (
@@ -19,10 +21,10 @@ func TestCssFont(t *testing.T) {
 
 func TestFontBox(t *testing.T) {
 	up, down := fontBox(10, 3, 20)
-	require.Equal(t, float32(10), up)
-	require.Equal(t, float32(3), down)
+	require.InDelta(t, 10, up, 0)
+	require.InDelta(t, 3, down, 0)
 
 	up, down = fontBox(0, 0, 20)
-	require.Equal(t, float32(16), up)
-	require.Equal(t, float32(4), down)
+	require.InDelta(t, 16, up, 0)
+	require.InDelta(t, 4, down, 0)
 }

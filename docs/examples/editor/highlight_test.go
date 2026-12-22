@@ -12,7 +12,7 @@ func TestHighlight(t *testing.T) {
 	src := `var π = "hello // 世界" // note`
 	_, spans := highlight(".go", src)
 
-	var tokens []string
+	tokens := make([]string, 0, len(spans))
 
 	for _, s := range spans {
 		tokens = append(tokens, src[s.Start:s.End])

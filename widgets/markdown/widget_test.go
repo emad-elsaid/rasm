@@ -5,6 +5,7 @@ package markdown
 import (
 	"testing"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/codeview"
 	"github.com/emad-elsaid/rasm/widgets/richtext"
@@ -23,7 +24,7 @@ func TestMarkdown_SetSource(t *testing.T) {
 		w.SetSource(source)
 		s.Frame()
 		require.Len(t, w.Kids, 1)
-		require.Equal(t, source, w.Kids[0].Widget.(*richtext.Richtext).DisplayText())
+		require.Equal(t, source, rasm.As[*richtext.Richtext](w.Kids[0]).DisplayText())
 	})
 
 	var target string
@@ -46,10 +47,10 @@ func TestMarkdown_SetSource(t *testing.T) {
 	require.Greater(t, w.Kids[0].H, w.Kids[1].H)
 
 	for i, want := range []string{"Title", "3. one & &amp;", "4. two"} {
-		require.Equal(t, want, w.Kids[i].Widget.(*richtext.Richtext).DisplayText())
+		require.Equal(t, want, rasm.As[*richtext.Richtext](w.Kids[i]).DisplayText())
 	}
 
-	code := w.Kids[3].Widget.(*codeview.Codeview)
+	code := rasm.As[*codeview.Codeview](w.Kids[3])
 	code.Copy()
 	require.Equal(t, "var a = 1\n", s.Clipboard())
 	w.SetSource("")

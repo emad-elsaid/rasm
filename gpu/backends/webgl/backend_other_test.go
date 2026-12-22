@@ -1,8 +1,9 @@
 //go:build !js || !wasm
 
-// The headless capability probe: no browser, no WebGL.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// The headless capability probe: no browser, no WebGL.
+
 package webgl
 
 import (

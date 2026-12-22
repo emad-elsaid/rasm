@@ -48,8 +48,8 @@ func TestEase_Eval(t *testing.T) {
 			t.Run(name, func(t *testing.T) {
 				e, ok := ParseEase(name)
 				require.True(t, ok)
-				require.Equal(t, float32(0), e.Eval(0))
-				require.Equal(t, float32(1), e.Eval(1))
+				require.InDelta(t, float32(0), e.Eval(0), 0)
+				require.InDelta(t, float32(1), e.Eval(1), 0)
 			})
 		}
 	})

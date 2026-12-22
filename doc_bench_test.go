@@ -168,6 +168,8 @@ func exerciseModal(w rasm.Widget) {
 }
 
 func checkModal(t *testing.T, w rasm.Widget, frame *gpu.Raster) {
+	t.Helper()
+
 	ctx := rasm.BaseOf(w).Ctx()
 	switch w.(type) {
 	case *eyedropper.Eyedropper:
@@ -209,12 +211,16 @@ func widgetName(w rasm.Widget) string {
 }
 
 func widgetSamples(tb testing.TB) []rasm.Widget {
+	tb.Helper()
+
 	w := append(sampleInputs(tb), samplePanels()...)
 
 	return append(w, sampleViews()...)
 }
 
 func sampleInputs(tb testing.TB) []rasm.Widget {
+	tb.Helper()
+
 	items := []string{"One", "Two", "Three"}
 	content := func() *label.Label { return label.New("Scene", label.Opt{}) }
 	color := rasm.Color{0.2, 0.5, 0.8, 1}

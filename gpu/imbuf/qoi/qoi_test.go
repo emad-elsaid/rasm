@@ -1,6 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // QOI decode tests: RGB/RGBA chunks, index, diff, luma, run and the end
 // marker.
-// SPDX-License-Identifier: GPL-3.0-or-later
+
 package qoi
 
 import (
@@ -12,16 +14,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func qoiBuild(w, h, channels int, chunks []byte) []byte {
+func qoiBuild(w, h uint32, channels byte, chunks []byte) []byte {
 	d := []byte("qoif")
 
 	var hdr [8]byte
 
-	binary.BigEndian.PutUint32(hdr[0:], uint32(w))
-	binary.BigEndian.PutUint32(hdr[4:], uint32(h))
+	binary.BigEndian.PutUint32(hdr[0:], w)
+	binary.BigEndian.PutUint32(hdr[4:], h)
 
 	d = append(d, hdr[:]...)
-	d = append(d, byte(channels), 0)
+	d = append(d, channels, 0)
 	d = append(d, chunks...)
 
 	return append(d, qoiEnd...)
@@ -60,7 +62,7 @@ func TestDecodeQOI(t *testing.T) {
 			0xFF, 10, 20, 30, 128, // RGBA
 			0x76,       // diff +1, -1, 0
 			0xA2, 0x75, // luma +1, +2, -1
-			0x00 | byte(hash), // index: the previous pixel again
+			hash, // index: the previous pixel again
 		}
 		data := qoiBuild(2, 2, 4, chunks)
 
@@ -84,7 +86,7 @@ func TestDecodeQOI(t *testing.T) {
 
 		px := ib.Pixels(0)
 		require.Equal(t, uint32(0x80050A0F), px[0])
-		require.Equal(t, uint8(px[1]>>24), uint8(128), "the RGB op keeps the previous alpha")
+		require.Equal(t, uint8(128), uint8(px[1]>>24), "the RGB op keeps the previous alpha")
 		require.Equal(t, uint32(0x8014191e), px[1])
 	})
 
@@ -119,7 +121,7 @@ func TestDecodeQOI(t *testing.T) {
 		h := qoiHash([4]byte{0, 0, 0, 255})
 		chunks := []byte{
 			0xC0 | 1, // RUN 1: two opaque-black pixels, not cached
-			byte(h),  // INDEX: slot h is still the zeroed index entry
+			h,        // INDEX: slot h is still the zeroed index entry
 		}
 		data := qoiBuild(3, 1, 4, chunks)
 

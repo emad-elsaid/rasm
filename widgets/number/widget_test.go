@@ -22,9 +22,9 @@ func TestNumber_SetStep(t *testing.T) {
 	w.SetStep(0.25)
 	w.SetPrecision(5)
 
-	require.Equal(t, -4.0, w.Vmin)
-	require.Equal(t, 12.0, w.Vmax)
-	require.Equal(t, 0.25, w.Step)
+	require.InDelta(t, -4.0, w.Vmin, 0)
+	require.InDelta(t, 12.0, w.Vmax, 0)
+	require.InDelta(t, 0.25, w.Step, 0)
 	require.Equal(t, 5, w.Precision)
 	require.True(t, w.HasMin)
 	require.True(t, w.HasMax)
@@ -91,7 +91,7 @@ func TestNumber_FromText(t *testing.T) {
 		require.Equal(t, "2.5 m", w.Display())
 		require.True(t, w.FromText("250 mm"))
 		require.False(t, w.FromText("100 kg"))
-		require.Equal(t, 0.25, w.Value)
+		require.InDelta(t, 0.25, w.Value, 0)
 	})
 
 	n := New("", 0, Opt{})
@@ -105,10 +105,10 @@ func TestNumber_FromText(t *testing.T) {
 
 	before := n.Value
 	require.False(t, n.FromText("1 +"), "a bad expression is no number")
-	require.Equal(t, before, n.Value)
+	require.InDelta(t, before, n.Value, 0)
 
 	require.False(t, n.FromText("1/0"), "a division by zero is no number")
-	require.Equal(t, before, n.Value)
+	require.InDelta(t, before, n.Value, 0)
 
 	i := New("", 0, Opt{})
 
@@ -187,7 +187,7 @@ func TestNumber_Press(t *testing.T) {
 		edge := n.Value
 		require.Less(t, edge-before, 1.0)
 		ctx.Motion(wx, wy, 0)
-		require.Equal(t, edge, n.Value)
+		require.InDelta(t, edge, n.Value, 0)
 		ctx.Motion(wx-10, wy, 0)
 		require.Less(t, n.Value, edge)
 
@@ -292,7 +292,7 @@ func TestNumber_Drag(t *testing.T) {
 		require.NotEqual(t, 3.0, n.Value)
 		require.InDelta(t, 7+n.Value-3, peer.Value, 1e-12)
 		n.Cancel()
-		require.Equal(t, 7.0, peer.Value)
+		require.InDelta(t, 7.0, peer.Value, 0)
 	})
 
 	t.Run("MultiDragStopsWhenCallbackRemovesField", func(t *testing.T) {
@@ -320,7 +320,7 @@ func TestNumber_Drag(t *testing.T) {
 				}
 
 				require.Nil(t, other.Parent)
-				require.Equal(t, 9.0, other.Value)
+				require.InDelta(t, 9.0, other.Value, 0)
 			})
 		}
 	})
@@ -485,13 +485,13 @@ func TestNew(t *testing.T) {
 	t.Run("NumberModes", func(t *testing.T) {
 		integer := New("Count", 4, Opt{Integer: true})
 		require.True(t, integer.Integer)
-		require.Equal(t, 4.0, integer.Value)
-		require.Equal(t, 1.0, integer.Step)
+		require.InDelta(t, 4.0, integer.Value, 0)
+		require.InDelta(t, 1.0, integer.Step, 0)
 
 		decimal := New("Amount", 0.4, Opt{})
 		require.False(t, decimal.Integer)
-		require.Equal(t, 0.4, decimal.Value)
-		require.Equal(t, 0.1, decimal.Step)
+		require.InDelta(t, 0.4, decimal.Value, 0)
+		require.InDelta(t, 0.1, decimal.Step, 0)
 	})
 }
 

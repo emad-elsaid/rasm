@@ -81,7 +81,7 @@ func TestTextarea_Press(t *testing.T) {
 
 	ta := textareaRig(t, 240, 160)
 	ctx := ta.Ctx()
-	require.False(t, ctx.Focus == ta.BaseWidget())
+	require.NotSame(t, ctx.Focus, ta.BaseWidget())
 
 	SetText(ta, "abc\ndef")
 
@@ -280,7 +280,7 @@ func TestTextarea_Key(t *testing.T) {
 		ctx.ClipboardSet("")
 		SetSelection(ta, 0, 3)
 		require.Equal(t, 1, ctx.Key("", "v", rasm.Ctrl))
-		require.Equal(t, "", Text(ta), "an empty clipboard still deletes the selection")
+		require.Empty(t, Text(ta), "an empty clipboard still deletes the selection")
 
 		u, _ := ctx.UndoDepth()
 

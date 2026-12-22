@@ -1,7 +1,9 @@
 //go:build linux && !js
 
-// Layer-shell tests: wire encoding, placement math and a live surface.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Layer-shell tests: wire encoding, placement math and a live surface.
+
 package wayland
 
 import (
@@ -16,18 +18,18 @@ func TestWindow_WMGet(t *testing.T) {
 		has, layer, ok := win.WMGet("layer")
 		require.True(t, ok)
 		require.Zero(t, has)
-		require.Equal(t, float64(-1), layer)
+		require.InDelta(t, -1, layer, 0)
 
 		win = &Window{host: &hostState{layerShell: &layerShell{}}, layer: 2, layerOn: true}
 		has, layer, ok = win.WMGet("layer")
 		require.True(t, ok)
-		require.Equal(t, float64(1), has)
-		require.Equal(t, float64(2), layer)
+		require.InDelta(t, 1, has, 0)
+		require.InDelta(t, 2, layer, 0)
 
 		// a zero-value window is still a toplevel
 		_, layer, ok = (&Window{}).WMGet("layer")
 		require.True(t, ok)
-		require.Equal(t, float64(-1), layer)
+		require.InDelta(t, -1, layer, 0)
 	})
 
 	t.Run("WMGetValues", func(t *testing.T) {
@@ -35,28 +37,28 @@ func TestWindow_WMGet(t *testing.T) {
 		win := &Window{host: host, uiScale: 1.25, maximized: true, open: true}
 		w, h, ok := win.WMGet("screen")
 		require.True(t, ok)
-		require.Equal(t, float64(1920), w)
-		require.Equal(t, float64(1080), h)
+		require.InDelta(t, 1920, w, 0)
+		require.InDelta(t, 1080, h, 0)
 
 		s, _, ok := win.WMGet("scale")
 		require.True(t, ok)
-		require.Equal(t, 1.25, s)
+		require.InDelta(t, 1.25, s, 0)
 
 		state, _, ok := win.WMGet("state")
 		require.True(t, ok)
-		require.Equal(t, float64(3), state)
+		require.InDelta(t, 3, state, 0)
 
 		_, layer, ok := win.WMGet("layer")
 		require.True(t, ok)
-		require.Equal(t, float64(-1), layer)
+		require.InDelta(t, -1, layer, 0)
 
 		host.pointerWin = win
 		host.px, host.py = 12, 34
 
 		px, py, ok := win.WMGet("pointer")
 		require.True(t, ok)
-		require.Equal(t, float64(12), px)
-		require.Equal(t, float64(34), py)
+		require.InDelta(t, 12, px, 0)
+		require.InDelta(t, 34, py, 0)
 
 		host.outputs = nil
 		host.pointerWin = nil

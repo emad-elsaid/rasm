@@ -1,5 +1,7 @@
-// Tests for the tooltip: raw-rect damage, wrap and rect, timer and draw.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Tests for the tooltip: raw-rect damage, wrap and rect, timer and draw.
+
 package rasm
 
 import (
@@ -67,8 +69,8 @@ func TestTooltipRect(t *testing.T) {
 		node.Desc = "Short tip"
 
 		r := TooltipRect(ctx)
-		require.Greater(t, r.W(), 0)
-		require.Greater(t, r.H(), 0)
+		require.Positive(t, r.W())
+		require.Positive(t, r.H())
 
 		mx, my := int(5*ctx.Scale()), int(7*ctx.Scale())
 		require.GreaterOrEqual(t, r.Xmin, mx)

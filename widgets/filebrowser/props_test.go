@@ -13,7 +13,7 @@ import (
 
 func TestFilebrowser_SetMode(t *testing.T) {
 	dir := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0o600))
 
 	n := New("", Opt{})
 	f := n.state
@@ -55,7 +55,7 @@ func TestFilebrowser_SetMode(t *testing.T) {
 		w.SetDir(dir)
 
 		p := filepath.Join(dir, "sub", "name.txt")
-		require.NoError(t, os.Mkdir(filepath.Join(dir, "sub"), 0o755))
+		require.NoError(t, os.Mkdir(filepath.Join(dir, "sub"), 0o750))
 		w.SetFile(p)
 		require.Equal(t, filepath.Join(dir, "sub")+string(os.PathSeparator), f.Dir)
 		require.Equal(t, "name.txt", f.Fname.Text)

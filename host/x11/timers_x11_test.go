@@ -1,7 +1,9 @@
 //go:build linux
 
-// X11 host mapping tests; live ones need DISPLAY.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// X11 host mapping tests; live ones need DISPLAY.
+
 package x11
 
 import (

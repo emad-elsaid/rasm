@@ -38,12 +38,12 @@ func TestRaster_StreamGradient(t *testing.T) {
 			}
 
 			if tc.linear {
-				require.EqualValues(t, 2, ss.Stats().Triangles)
+				require.Equal(t, 2, ss.Stats().Triangles)
 
 				_, _, worst := diffFrames(ref.Pixels(), dst.Pixels())
 				require.LessOrEqual(t, worst, 1)
 			} else {
-				require.Greater(t, int(ss.Stats().Triangles), 2)
+				require.Greater(t, ss.Stats().Triangles, 2)
 			}
 		})
 	}

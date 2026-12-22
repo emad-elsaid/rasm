@@ -41,8 +41,8 @@ func TestNew(t *testing.T) {
 	t.Run("SliderRange", func(t *testing.T) {
 		slider := New("", 0, Opt{})
 		slider.SetRange(2, 8)
-		require.Equal(t, 2.0, slider.Vmin)
-		require.Equal(t, 8.0, slider.Vmax)
+		require.InDelta(t, 2.0, slider.Vmin, 0)
+		require.InDelta(t, 8.0, slider.Vmax, 0)
 	})
 
 	t.Run("SliderText", func(t *testing.T) {
@@ -86,13 +86,13 @@ func TestNew(t *testing.T) {
 		ctx.Motion(x+15, above, 0)
 		ctx.Motion(x+35, above, 0)
 		require.Greater(t, slider.Value, 0.0)
-		require.Equal(t, 45.0, angle.Value)
+		require.InDelta(t, 45.0, angle.Value, 0)
 		require.False(t, angle.Selected)
 
 		ctx.Motion(x-20, above, 0)
 		ctx.Release(x-20, above, 0)
 		require.Less(t, slider.Value, 0.0)
-		require.Equal(t, 45.0, angle.Value)
+		require.InDelta(t, 45.0, angle.Value, 0)
 	})
 
 	t.Run("NumberScrubsAfterVerticalStart", func(t *testing.T) {
@@ -112,7 +112,7 @@ func TestNew(t *testing.T) {
 
 		ctx.Press(x, y, 0)
 		ctx.Motion(x, y+8, 0)
-		require.Equal(t, 45.0, angle.Value)
+		require.InDelta(t, 45.0, angle.Value, 0)
 		ctx.Motion(x+12, y+8, 0)
 		require.Greater(t, angle.Value, 45.0)
 		require.False(t, angle.Selected)

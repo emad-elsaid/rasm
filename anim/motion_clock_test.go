@@ -45,7 +45,7 @@ func TestPlayer_ReducedMotion(t *testing.T) {
 		dst.Adopt(src)
 		dst.Tick(0)
 		dst.Tick(time.Millisecond)
-		require.Equal(t, float32(10), o.V[0])
+		require.InDelta(t, float32(10), o.V[0], 0)
 	})
 
 	player := testPlayer()

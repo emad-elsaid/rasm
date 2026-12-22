@@ -1,10 +1,11 @@
 //go:build linux && !js
 
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Headless parity against the software raster; skips with the loader
 // diagnostic when no Vulkan device is present. The size test pins the
 // struct ABI that the purego calls depend on.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
+
 package vulkan
 
 import (

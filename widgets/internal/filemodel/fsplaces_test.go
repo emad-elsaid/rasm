@@ -3,6 +3,7 @@
 package filemodel_test
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,7 +33,7 @@ func TestXdgUserDirs(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", dir)
 
 	cfg := "# c\nXDG_MUSIC_DIR=\"$HOME/Tunes\"\nXDG_VIDEOS_DIR=\"/abs/v\"\nbad=oops\n"
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "user-dirs.dirs"), []byte(cfg), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "user-dirs.dirs"), []byte(cfg), 0o600))
 
 	got := filemodel.XdgUserDirs("/home/u")
 	require.Equal(t, map[string]string{
@@ -46,8 +47,8 @@ func TestPlaceAdd(t *testing.T) {
 	alpha := filepath.Join(dir, "alpha")
 	beta := filepath.Join(dir, "beta")
 
-	require.NoError(t, os.Mkdir(alpha, 0o755))
-	require.NoError(t, os.Mkdir(beta, 0o755))
+	require.NoError(t, os.Mkdir(alpha, 0o750))
+	require.NoError(t, os.Mkdir(beta, 0o750))
 
 	f := &filemodel.Browser{}
 	filemodel.PlaceAdd(f, filemodel.FBCatBookmarks, beta, "", icons.Bookmarks(), false)
@@ -101,7 +102,7 @@ func TestPlaceAdd(t *testing.T) {
 	t.Run("read skips labels and gone paths", func(t *testing.T) {
 		path := filepath.Join(dir, "bookmarks.txt")
 		content := "[Bookmarks]\n!#!My label\n" + filepath.Join(dir, "gone") + "\n" + alpha + "\n"
-		require.NoError(t, os.WriteFile(path, []byte(content), 0o644))
+		require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
 
 		g := &filemodel.Browser{BookmarksPath: path}
 		require.NoError(t, filemodel.ReadBookmarks(g))
@@ -123,8 +124,8 @@ func TestWriteBookmarks(t *testing.T) {
 		alpha := filepath.Join(dir, "alpha")
 		beta := filepath.Join(dir, "beta")
 
-		require.NoError(t, os.Mkdir(alpha, 0o755))
-		require.NoError(t, os.Mkdir(beta, 0o755))
+		require.NoError(t, os.Mkdir(alpha, 0o750))
+		require.NoError(t, os.Mkdir(beta, 0o750))
 
 		g := &filemodel.Browser{BookmarksPath: filepath.Join(dir, "cfg", "deep", "bookmarks.txt")}
 		filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, alpha, "Mine", icons.Bookmarks(), false)
@@ -158,7 +159,7 @@ func TestWriteBookmarks(t *testing.T) {
 	t.Run("BookmarksWriteErrorIsReported", func(t *testing.T) {
 		dir := t.TempDir()
 		blocker := filepath.Join(dir, "file")
-		require.NoError(t, os.WriteFile(blocker, nil, 0o644))
+		require.NoError(t, os.WriteFile(blocker, nil, 0o600))
 
 		g := &filemodel.Browser{BookmarksPath: filepath.Join(blocker, "sub", "b.txt")}
 		require.Error(t, filemodel.WriteBookmarks(g))
@@ -171,7 +172,7 @@ func TestWriteBookmarks(t *testing.T) {
 	t.Run("BookmarksConcurrentSaves", func(t *testing.T) {
 		dir := t.TempDir()
 		alpha := filepath.Join(dir, "alpha")
-		require.NoError(t, os.Mkdir(alpha, 0o755))
+		require.NoError(t, os.Mkdir(alpha, 0o750))
 
 		path := filepath.Join(dir, "cfg", "bookmarks.txt")
 
@@ -214,14 +215,14 @@ func TestWriteBookmarks(t *testing.T) {
 		dir := t.TempDir()
 		path := filepath.Join(dir, "b.txt")
 		orig := "[Bookmarks]\n" + strings.Repeat("x", 2<<20) + "\n" + dir + "\n"
-		require.NoError(t, os.WriteFile(path, []byte(orig), 0o644))
+		require.NoError(t, os.WriteFile(path, []byte(orig), 0o600))
 
 		g := &filemodel.Browser{BookmarksPath: path}
 		require.Error(t, filemodel.ReadBookmarks(g))
 		require.Equal(t, "Could not read bookmarks", g.Err)
 		require.Error(t, filemodel.WriteBookmarks(g))
 
-		got, err := os.ReadFile(path)
+		got, err := fs.ReadFile(os.DirFS(dir), "b.txt")
 
 		require.NoError(t, err)
 		require.Equal(t, orig, string(got))

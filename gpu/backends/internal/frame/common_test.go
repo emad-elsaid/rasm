@@ -1,10 +1,11 @@
-// Tests for the shared cache and helpers.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Tests for the shared cache and helpers.
+
 package frame
 
 import (
 	"testing"
-	"unsafe"
 
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/stretchr/testify/require"
@@ -12,8 +13,8 @@ import (
 
 func TestCString(t *testing.T) {
 	b := []byte("hi\x00junk")
-	require.Equal(t, "hi", CString(unsafe.Pointer(&b[0])))
-	require.Equal(t, "", CString(nil))
+	require.Equal(t, "hi", CString(&b[0]))
+	require.Empty(t, CString(nil))
 }
 
 func TestMaskRGBA(t *testing.T) {

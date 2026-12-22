@@ -97,6 +97,8 @@ func benchDashboard(b *testing.B) {
 }
 
 func benchFrames(b *testing.B, root rasm.Widget, step func(*rasm.Context, int)) {
+	b.Helper()
+
 	ctx := coretest.Bind(root)
 	defer ctx.Free()
 
@@ -161,6 +163,8 @@ func drawCommands(commands []gpu.DrawingCommand) int {
 
 	for _, cmd := range commands {
 		switch cmd.Kind {
+		case gpu.CommandBeginFrame, gpu.CommandScissor, gpu.CommandFont, gpu.CommandEndFrame, gpu.CommandSetAlpha:
+			continue
 		case gpu.CommandClearRect,
 			gpu.CommandTriangles,
 			gpu.CommandLines,

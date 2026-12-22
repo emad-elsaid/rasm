@@ -184,8 +184,8 @@ func TestNewCommandBuffer(t *testing.T) {
 		executor := commandFunc(func(command DrawingCommand) error {
 			kinds = append(kinds, command.Kind)
 			if command.Kind == CommandTriangles {
-				require.Equal(t, float32(1), command.Coords[0][0])
-				require.Equal(t, float32(1), command.Colors[0][0])
+				require.InDelta(t, float32(1), command.Coords[0][0], 0)
+				require.InDelta(t, float32(1), command.Colors[0][0], 0)
 			}
 
 			if command.Kind == CommandScissor {

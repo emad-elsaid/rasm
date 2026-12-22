@@ -2,6 +2,7 @@
 package gpu
 
 import (
+	"bytes"
 	"math"
 	"testing"
 
@@ -31,10 +32,7 @@ func TestNewTexture(t *testing.T) {
 	})
 
 	t.Run("TextureLifecycle", func(t *testing.T) {
-		white := make([]byte, 4*4*4)
-		for i := 0; i < len(white); i += 4 {
-			white[i], white[i+3] = 255, 255
-		}
+		white := bytes.Repeat([]byte{255, 0, 0, 255}, 4*4)
 
 		id := NewTexture(4, 4, white, 0)
 		require.NotNil(t, id)

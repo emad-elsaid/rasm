@@ -56,7 +56,7 @@ func TestRaster_StreamSphere(t *testing.T) {
 			src.Sphere(79.5, 81, 73, light, color)
 
 			require.NoError(t, src.EndFrame())
-			require.Less(t, int(ss.Stats().Triangles), side*side/2)
+			require.Less(t, ss.Stats().Triangles, side*side/2)
 			require.Zero(t, px(dst, 8, 81))
 			require.Zero(t, px(dst, 152, 81))
 
@@ -77,7 +77,7 @@ func TestRaster_StreamSphere(t *testing.T) {
 
 					got := px(dst, x, y)
 					for shift := 0; shift < 24; shift += 8 {
-						delta := int(byte(want>>shift)) - int(byte(got>>shift))
+						delta := int(want>>shift&255) - int(got>>shift&255)
 
 						worst = max(worst, delta, -delta)
 					}

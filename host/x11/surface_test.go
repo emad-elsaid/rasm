@@ -1,7 +1,9 @@
 //go:build linux && live
 
-// Live X11 window, clipboard and presentation checks.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Live X11 window, clipboard and presentation checks.
+
 package x11
 
 import (

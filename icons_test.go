@@ -72,7 +72,7 @@ func TestRenderer_Icon(t *testing.T) {
 		}
 	}
 
-	require.Greater(t, painted, 0, "the checkmark paints coverage")
+	require.Positive(t, painted, "the checkmark paints coverage")
 
 	ib := IconImage(icons.Checkmark(), 16, [4]float32{1, 1, 1, 1})
 	require.NotNil(t, ib)
@@ -104,7 +104,7 @@ func TestRenderer_Icon(t *testing.T) {
 		}
 	}
 
-	require.Greater(t, painted, 0, "the vector icon path paints")
+	require.Positive(t, painted, "the vector icon path paints")
 }
 
 func TestRenderer_TextIcon(t *testing.T) {

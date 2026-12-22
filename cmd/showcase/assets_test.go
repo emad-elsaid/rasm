@@ -15,7 +15,7 @@ func TestMakeAssets(t *testing.T) {
 	t.Run("MakeAssetsFailureKeepsUnrelatedFiles", func(t *testing.T) {
 		dir := t.TempDir()
 		other := filepath.Join(dir, "unrelated.txt")
-		require.NoError(t, os.WriteFile(other, []byte("mine"), 0o644))
+		require.NoError(t, os.WriteFile(other, []byte("mine"), 0o600))
 
 		a, err := generateAssets(dir, func(string) error { return errors.New("boom") })
 		require.Error(t, err)

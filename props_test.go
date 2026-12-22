@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -25,7 +26,7 @@ func kernelTypes(t *testing.T) *types.Package {
 	require.True(t, ok)
 
 	imp := importer.ForCompiler(token.NewFileSet(), "gc", func(string) (io.ReadCloser, error) {
-		return os.Open(archive)
+		return os.Open(filepath.Clean(archive))
 	})
 	pkg, err := imp.Import(path)
 	require.NoError(t, err)
@@ -36,7 +37,8 @@ func kernelTypes(t *testing.T) *types.Package {
 func TestCaption_SetText(t *testing.T) {
 	pkg := kernelTypes(t)
 	base := pkg.Scope().Lookup("Base").Type()
-	fields := base.Underlying().(*types.Struct)
+	fields, ok := base.Underlying().(*types.Struct)
+	require.True(t, ok)
 
 	for field := range fields.Fields() {
 		if iface, ok := field.Type().Underlying().(*types.Interface); ok {
@@ -141,24 +143,24 @@ func TestScalar_SetValueInitial(t *testing.T) {
 		w.SetValueInitial(0.5)
 		require.True(t, w.defaultSet)
 		w.SetValueInitial(2)
-		require.Equal(t, 2.0, w.Value)
+		require.InDelta(t, 2.0, w.Value, 0)
 
 		w.SetMin(0)
 		w.SetMax(1)
 		w.SetValueInitial(2)
-		require.Equal(t, 1.0, w.Value)
+		require.InDelta(t, 1.0, w.Value, 0)
 		w.SetValueSilent(-1)
 		require.Zero(t, w.Value)
-		require.Equal(t, 0.5, w.Defval)
+		require.InDelta(t, 0.5, w.Defval, 0)
 	})
 
 	t.Run("IntegerValueRounds", func(t *testing.T) {
 		w := newPropFixture()
 		w.SetInteger(true)
 		w.SetValueInitial(1.6)
-		require.Equal(t, 2.0, w.Value)
+		require.InDelta(t, 2.0, w.Value, 0)
 		w.SetValueInitial(1.4)
-		require.Equal(t, 1.0, w.Value)
+		require.InDelta(t, 1.0, w.Value, 0)
 	})
 }
 
@@ -167,7 +169,7 @@ func TestBase_SetFill(t *testing.T) {
 	n.SetWeight(2)
 	n.SetFill(true)
 	n.SetDescription("tooltip")
-	require.Equal(t, float32(2), n.Weight)
+	require.InDelta(t, float32(2), n.Weight, 0)
 	require.Equal(t, 1, n.Fill)
 	require.Equal(t, "tooltip", n.Desc)
 	n.SetFill(false)
@@ -264,10 +266,10 @@ func TestColorField_SetValueColor(t *testing.T) {
 	n.SetValueColor([4]float32{1.5, -1, 0.5, 1})
 	inputEnd(ctx)
 	require.Equal(t, [4]float32{1, 0, 0.5, 1}, n.Color)
-	require.Equal(t, 1, len(ctx.Undo))
+	require.Len(t, ctx.Undo, 1)
 
 	inputBegin(ctx)
 	n.SetValueColor([4]float32{1.5, -1, 0.5, 1}) // the same after clamping
 	inputEnd(ctx)
-	require.Equal(t, 1, len(ctx.Undo))
+	require.Len(t, ctx.Undo, 1)
 }

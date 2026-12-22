@@ -1,8 +1,9 @@
 //go:build linux && !js
 
-// Headless parity against the software raster; skips with the EGL diagnostic.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Headless parity against the software raster; skips with the EGL diagnostic.
+
 package gl
 
 import (

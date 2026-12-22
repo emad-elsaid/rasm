@@ -157,8 +157,8 @@ func TestRecording_Replay(t *testing.T) {
 		s.Frame()
 		require.Equal(t, []int{9, 9, 9}, original.ids)
 		require.Equal(t, []int{rasm.TouchDown, rasm.TouchMove, rasm.TouchCancel}, original.phases)
-		require.Equal(t, float32(-12.5), original.rotate)
-		require.Equal(t, float32(0.25), original.magnify)
+		require.InDelta(t, float32(-12.5), original.rotate, 0)
+		require.InDelta(t, float32(0.25), original.magnify, 0)
 
 		data, err := json.Marshal(s.Recording())
 		require.NoError(t, err)

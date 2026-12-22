@@ -20,7 +20,7 @@ func TestNew(t *testing.T) {
 
 		require.Equal(t, 1, cb.Press(&rasm.InputEvent{}))
 		require.InDelta(t, 1.0, cb.Value, 0)
-		require.True(t, ctx.DtActive != 0)
+		require.NotEqual(t, 0, ctx.DtActive)
 		require.Equal(t, rasm.DragGroupToggle, ctx.DtGroup)
 
 		s, ok := cb.ToText()
@@ -72,6 +72,6 @@ func TestNew(t *testing.T) {
 		cb.Press(&rasm.InputEvent{})
 		require.Zero(t, cb.Value)
 		cb.Release(&rasm.InputEvent{Inside: true})
-		require.Equal(t, 1.0, cb.Value)
+		require.InDelta(t, 1.0, cb.Value, 0)
 	})
 }

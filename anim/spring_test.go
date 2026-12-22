@@ -13,9 +13,9 @@ import (
 
 func TestDefaultSpring(t *testing.T) {
 	s := DefaultSpring()
-	require.Equal(t, float32(100), s.Stiffness)
-	require.Equal(t, float32(10), s.Damping)
-	require.Equal(t, float32(1), s.Mass)
+	require.InDelta(t, float32(100), s.Stiffness, 0)
+	require.InDelta(t, float32(10), s.Damping, 0)
+	require.InDelta(t, float32(1), s.Mass, 0)
 	require.Zero(t, s.Velocity)
 }
 
@@ -35,7 +35,7 @@ func TestSpringDuration(t *testing.T) {
 	s := SpringDuration(time.Second, 0, 0, 1)
 	require.InDelta(t, 85.25593, s.Stiffness, 1e-3)
 	require.InDelta(t, 18.466827, s.Damping, 1e-3)
-	require.Equal(t, float32(1), s.Mass)
+	require.InDelta(t, float32(1), s.Mass, 0)
 	require.LessOrEqual(t, (s.Settle(0, 100) - 892886*time.Microsecond).Abs(), 100*time.Microsecond,
 		"a spring made to settle in a second settles near it")
 }
@@ -44,8 +44,8 @@ func TestSpring_Eval(t *testing.T) {
 	t.Run("SpringEvalEndpoints", func(t *testing.T) {
 		s := Spring{Stiffness: 100, Damping: 10, Mass: 1, Velocity: 7}
 		pos, vel := s.Eval(2, 9, 0)
-		require.Equal(t, float32(2), pos)
-		require.Equal(t, float32(7), vel)
+		require.InDelta(t, float32(2), pos, 0)
+		require.InDelta(t, float32(7), vel, 0)
 
 		pos, vel = s.Eval(2, 9, 20*time.Second)
 		require.InDelta(t, 9, pos, 1e-3)
@@ -108,10 +108,10 @@ func TestSpring_Settle(t *testing.T) {
 
 func TestDefaultInertia(t *testing.T) {
 	in := DefaultInertia(3)
-	require.Equal(t, float32(3), in.Velocity)
-	require.Equal(t, float32(0.8), in.Power)
+	require.InDelta(t, float32(3), in.Velocity, 0)
+	require.InDelta(t, float32(0.8), in.Power, 0)
 	require.Equal(t, 325*time.Millisecond, in.TimeConstant)
 	require.Greater(t, in.Min, in.Max, "default bounds are none")
-	require.Equal(t, float32(500), in.BounceStiffness)
-	require.Equal(t, float32(10), in.BounceDamping)
+	require.InDelta(t, float32(500), in.BounceStiffness, 0)
+	require.InDelta(t, float32(10), in.BounceDamping, 0)
 }

@@ -1,5 +1,7 @@
-// Tests for the search and precision ports.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Tests for the search and precision ports.
+
 package core
 
 import (

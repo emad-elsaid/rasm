@@ -100,18 +100,11 @@ func streamSceneWidgets(r *Raster) {
 }
 
 func streamSceneMeshes(r *Raster) {
-	var (
-		triCo  [][2]float32
-		triCol [][4]float32
-	)
-
 	tl, tr, br, bl := vec2{20, 365}, vec2{100, 365}, vec2{100, 395}, vec2{20, 395}
 	tc := [4]float32{0.2, 0.7, 0.3, 1}
 
-	triCo = append(triCo, tl, tr, br, tl, br, bl)
-	for range 6 {
-		triCol = append(triCol, tc)
-	}
+	triCo := [][2]float32{tl, tr, br, tl, br, bl}
+	triCol := [][4]float32{tc, tc, tc, tc, tc, tc}
 
 	r.Triangles(triCo, triCol)
 
@@ -284,7 +277,7 @@ func TestRaster_AttachSink(t *testing.T) {
 		require.LessOrEqual(t, gross, total/2000)
 		require.Equal(t, 1, ss.Stats().Frames)
 		require.Greater(t, ss.Stats().Triangles, 500)
-		require.Greater(t, ss.Stats().Lines, 0)
+		require.Positive(t, ss.Stats().Lines)
 		require.Greater(t, ss.Stats().Scissors, 2)
 	})
 
@@ -504,7 +497,7 @@ func TestRaster_AttachSink(t *testing.T) {
 		require.Equal(t, "Test, Sans", gotFont)
 		require.Equal(t, FontBold, gotFlags)
 		require.Same(t, pm, gotImage)
-		require.Equal(t, float32(0.75), gotAlpha)
+		require.InDelta(t, float32(0.75), gotAlpha, 0)
 		require.Equal(t, ImageNearest, gotFlagsImg)
 	})
 

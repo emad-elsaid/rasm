@@ -75,7 +75,7 @@ func TestHotkey_Draw(t *testing.T) {
 
 		none := fieldtest.Draw(rd, root)
 
-		require.Greater(t, fieldtest.CountAbove(rd.R, hk.X, hk.Y, hk.X+hk.W, hk.Y+hk.H, 150), 0)
+		require.Positive(t, fieldtest.CountAbove(rd.R, hk.X, hk.Y, hk.X+hk.W, hk.Y+hk.H, 150))
 
 		hk.Text = "Ctrl A"
 

@@ -1,6 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // SVG tests: the CSS size, the vector flag, rasterizing at the fit size,
 // transparency outside the shapes.
-// SPDX-License-Identifier: GPL-3.0-or-later
+
 package svg
 
 import (

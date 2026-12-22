@@ -1,5 +1,7 @@
-// Tests for the layout passes and the first classes.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Tests for the layout passes and the first classes.
+
 package rasm
 
 import (

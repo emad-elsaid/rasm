@@ -17,8 +17,8 @@ func drivers() []string {
 	return []string{"gl", "vulkan"}
 }
 
-func openBackend(t testing.TB, driver string) (gpu.Sink, func(int) ([]uint32, error)) {
-	t.Helper()
+func openBackend(tb testing.TB, driver string) (gpu.Sink, func(int) ([]uint32, error)) {
+	tb.Helper()
 
 	var (
 		b interface {
@@ -35,8 +35,8 @@ func openBackend(t testing.TB, driver string) (gpu.Sink, func(int) ([]uint32, er
 		b, err = vulkan.NewWithConfig(vulkan.Config{Validation: true})
 	}
 
-	require.NoError(t, err)
-	t.Cleanup(b.Close)
+	require.NoError(tb, err)
+	tb.Cleanup(b.Close)
 
 	return b.Sink(), func(n int) ([]uint32, error) {
 		pixels := make([]uint32, n)

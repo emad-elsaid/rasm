@@ -3,6 +3,7 @@
 package menu
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -43,10 +44,13 @@ func TestRecentSearches_Save(t *testing.T) {
 		h.Add("first")
 		h.Add("second")
 
-		path := filepath.Join(t.TempDir(), "recent-searches.txt")
+		const name = "recent-searches.txt"
+
+		dir := t.TempDir()
+		path := filepath.Join(dir, name)
 		require.NoError(t, h.Save(path))
 
-		data, err := os.ReadFile(path)
+		data, err := fs.ReadFile(os.DirFS(dir), name)
 		require.NoError(t, err)
 		require.Equal(t, "first\nsecond\n", string(data)) // oldest first
 
@@ -64,7 +68,7 @@ func TestRecentSearches_Save(t *testing.T) {
 		// save -> load -> save is byte-identical
 		require.NoError(t, h.Save(path))
 
-		data2, err := os.ReadFile(path)
+		data2, err := fs.ReadFile(os.DirFS(dir), name)
 		require.NoError(t, err)
 		require.Equal(t, "first\nsecond\nthird\n", string(data2))
 	})
@@ -73,7 +77,7 @@ func TestRecentSearches_Save(t *testing.T) {
 		var h RecentSearches
 
 		dir := filepath.Join(t.TempDir(), "recent")
-		require.NoError(t, os.Mkdir(dir, 0o755))
+		require.NoError(t, os.Mkdir(dir, 0o750))
 		require.Error(t, h.Load(dir))
 		require.NoError(t, h.Save(dir))
 		require.DirExists(t, dir)
@@ -155,6 +159,8 @@ func TestRecentSearches_Load(t *testing.T) {
 		var h RecentSearches
 
 		load := func(t *testing.T, content string) map[string]int {
+			t.Helper()
+
 			path := filepath.Join(t.TempDir(), "recent")
 			require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
 			require.NoError(t, h.Load(path))

@@ -27,7 +27,7 @@ func TestDial_Drag(t *testing.T) {
 		require.Equal(t, []float64{0, 60, 90}, changes)
 		s.Press(80, 20, 0)
 		s.Release(140, 82, 0)
-		require.Equal(t, 60.0, changes[len(changes)-1])
+		require.InDelta(t, 60.0, changes[len(changes)-1], 0)
 	})
 	t.Run("snap and cancel", func(t *testing.T) {
 		var changes []float64
@@ -44,7 +44,7 @@ func TestDial_Drag(t *testing.T) {
 		before := s.Frame().Pixels()
 		s.Press(80, 20, 0)
 		s.Motion(140, 82, 0)
-		require.Equal(t, 60., w.Value)
+		require.InDelta(t, 60., w.Value, 0)
 		require.NotEqual(t, before, s.Frame().Pixels())
 		s.Cancel(0)
 		require.Equal(t, []float64{0, 60, -30}, changes)
@@ -60,7 +60,7 @@ func TestDial_Drag(t *testing.T) {
 		s.Motion(70, 130, 0)
 		s.Motion(20, 100, 0)
 		s.Release(20, 100, 0)
-		require.Equal(t, 1., w.Value)
+		require.InDelta(t, 1., w.Value, 0)
 		s.Key("", "Left", 0)
 		require.InDelta(t, .99, w.Value, 1e-10)
 		s.Key("", "BackSpace", 0)

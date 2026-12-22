@@ -3,7 +3,7 @@
 package curvemapping
 
 import (
-	"fmt"
+	"strconv"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -98,13 +98,13 @@ func TestCurveChannel(t *testing.T) {
 
 		SetCurvePointsFor(c, "B", points)
 		SetCurveChannel(c, "B")
-		require.Equal(t, 1.0, CurveEvaluate(c, 0))
+		require.InDelta(t, 1.0, CurveEvaluate(c, 0), 0)
 		requirePoints(t, points, CurvePoints(c))
 		requirePoints(t, fallbackCurvePoints(), CurvePointsFor(c, "C"))
 	})
 
 	for _, n := range []int{1, 4, 5, 7} {
-		t.Run(fmt.Sprint(n), func(t *testing.T) {
+		t.Run(strconv.Itoa(n), func(t *testing.T) {
 			names := []string{"A", "B", "C", "D", "E", "F", "G"}[:n]
 			want := names[:min(n, maxChannels)]
 			curve := New(nil, Opt{Channels: names})

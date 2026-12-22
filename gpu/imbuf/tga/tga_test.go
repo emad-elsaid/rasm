@@ -1,5 +1,7 @@
-// TGA decode tests: hand-encoded headers, origins, RLE and colormaps.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// TGA decode tests: hand-encoded headers, origins, RLE and colormaps.
+
 package tga
 
 import (
@@ -12,30 +14,27 @@ import (
 )
 
 // tgaBuild is a minimal TGA: type, depth and descriptor, then the body.
-func tgaBuild(w, h, typ, depth, desc int, cmapLen, cmapBits int, body []byte) []byte {
-	d := make([]byte, 18)
+func tgaBuild(w, h uint16, typ, depth, desc byte, cmapLen uint16, cmapBits byte, body []byte) []byte {
+	d := make([]byte, 18+len(body))
 
-	d[1] = byte(bmap(cmapLen > 0))
-	d[2] = byte(typ)
-	binary.LittleEndian.PutUint16(d[5:7], uint16(cmapLen))
-
-	d[7] = byte(cmapBits)
-
-	binary.LittleEndian.PutUint16(d[12:14], uint16(w))
-	binary.LittleEndian.PutUint16(d[14:16], uint16(h))
-
-	d[16] = byte(depth)
-	d[17] = byte(desc)
-
-	return append(d, body...)
-}
-
-func bmap(b bool) int {
-	if b {
-		return 1
+	if cmapLen > 0 {
+		d[1] = 1
 	}
 
-	return 0
+	d[2] = typ
+	binary.LittleEndian.PutUint16(d[5:7], cmapLen)
+
+	d[7] = cmapBits
+
+	binary.LittleEndian.PutUint16(d[12:14], w)
+	binary.LittleEndian.PutUint16(d[14:16], h)
+
+	d[16] = depth
+	d[17] = desc
+
+	copy(d[18:], body)
+
+	return d
 }
 
 func TestDecodeTGA(t *testing.T) {

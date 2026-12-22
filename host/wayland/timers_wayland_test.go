@@ -1,7 +1,9 @@
 //go:build linux && !js
 
-// Wayland host tests: buffer/damage bookkeeping and live protocol runs.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Wayland host tests: buffer/damage bookkeeping and live protocol runs.
+
 package wayland
 
 import (
@@ -59,13 +61,13 @@ func TestWindow_After(t *testing.T) {
 	win.host.windows = []*Window{win}
 
 	var (
-		ids   []int
+		ids   = make([]int, 0, 128)
 		fired int
 	)
 
 	for range 128 {
 		id := win.Timer(0)
-		require.Greater(t, id, 0)
+		require.Positive(t, id)
 
 		ids = append(ids, id)
 

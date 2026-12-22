@@ -114,13 +114,13 @@ func TestGraphEditor_Drag(t *testing.T) {
 				ctx.Release(tx, ty, 0)
 			}
 			drag(0.6, 0.3)
-			require.Equal(t, tc.sign*0.30000000000000004, w.Keys()[w.Selected()].Time)
+			require.InDelta(t, tc.sign*0.30000000000000004, w.Keys()[w.Selected()].Time, 0)
 			drag(0, 0.3)
 
 			keys := w.Keys()
 
 			require.Less(t, keys[0].Time, keys[1].Time)
-			require.Equal(t, tc.sign*0.2, keys[w.Selected()].Time)
+			require.InDelta(t, tc.sign*0.2, keys[w.Selected()].Time, 0)
 		})
 	}
 
@@ -147,10 +147,10 @@ func TestGraphEditor_Drag(t *testing.T) {
 				return
 			}
 
-			require.Equal(t, 15.0, s[0].Time)
+			require.InDelta(t, 15.0, s[0].Time, 0)
 			require.Less(t, s[0].Time, s[3].Time)
-			require.Equal(t, s[3].Time, s[1].Time)
-			require.Equal(t, s[0].Time, s[2].Time)
+			require.InDelta(t, s[3].Time, s[1].Time, 0)
+			require.InDelta(t, s[0].Time, s[2].Time, 0)
 		})
 	}
 }

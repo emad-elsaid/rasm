@@ -96,7 +96,7 @@ func TestPropertyInspector_Refresh(t *testing.T) {
 
 	w.Refresh()
 	s.Frame()
-	require.Equal(t, 9.0, fields[0].Values[0])
+	require.InDelta(t, 9.0, fields[0].Values[0], 0)
 
 	fields[1].Values = nil
 

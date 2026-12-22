@@ -332,7 +332,7 @@ func TestArea_Arrange(t *testing.T) {
 		// no screen: area-only operations refuse
 		require.Nil(t, SplitArea(a, AxisV, 0.5))
 		require.False(t, AreaClose(a))
-		require.Equal(t, "", AreaFull(a))
+		require.Empty(t, AreaFull(a))
 		require.Nil(t, AreaScreen(a))
 	})
 
@@ -436,8 +436,8 @@ func TestArea_ForwardEvent(t *testing.T) {
 		e := findEvent(ev, r.scr, rasm.EvArea)
 
 		require.NotNil(t, e)
-		require.Equal(t, 1.0, e.a) // the new area's child index
-		require.Equal(t, float64(AreaNew), e.b)
+		require.InDelta(t, 1.0, e.a, 0) // the new area's child index
+		require.InDelta(t, float64(AreaNew), e.b, 0)
 		require.NotNil(t, findEvent(ev, r.scr, rasm.EvChange))
 
 		// The close event carries the area's index.
@@ -447,7 +447,7 @@ func TestArea_ForwardEvent(t *testing.T) {
 		ev = r.take()
 		e = findEvent(ev, left, rasm.EvArea)
 		require.NotNil(t, e)
-		require.Equal(t, float64(AreaClosed), e.b)
+		require.InDelta(t, float64(AreaClosed), e.b, 0)
 
 		// The region resize event carries size in a and hidden state in b.
 		sb := sidebar.New(sidebar.Opt{}).BaseWidget()
@@ -466,8 +466,8 @@ func TestArea_ForwardEvent(t *testing.T) {
 		e = findEvent(ev, sb, rasm.EvResize)
 
 		require.NotNil(t, e)
-		require.Equal(t, 300.0, e.a) // the new unscaled width
-		require.Equal(t, 0.0, e.b)   // shown
+		require.InDelta(t, 300.0, e.a, 0) // the new unscaled width
+		require.InDelta(t, 0.0, e.b, 0)   // shown
 		r.layout()
 		require.Equal(t, 300, sb.W)
 		require.NotNil(t, findEvent(ev, r.scr, rasm.EvChange))
@@ -509,7 +509,7 @@ func TestArea_Screen(t *testing.T) {
 
 	e := findEvent(r.take(), a, rasm.EvArea)
 	require.NotNil(t, e)
-	require.Equal(t, float64(AreaWindow), e.b)
+	require.InDelta(t, float64(AreaWindow), e.b, 0)
 }
 
 func TestScreen_DrawTree(t *testing.T) {
@@ -670,7 +670,7 @@ func checkHeaderProps(t *testing.T, r *screenRig, hdr *rasm.Base) {
 	require.True(t, RegionSetHotkey(hdr, "ctrl+]"))
 	require.Equal(t, "ctrl+]", RegionHotkey(hdr))
 	require.True(t, RegionSetHotkey(hdr, ""))
-	require.Equal(t, "", RegionHotkey(hdr))
+	require.Empty(t, RegionHotkey(hdr))
 }
 
 func savedScreenLayout(t *testing.T) string {
@@ -728,7 +728,7 @@ func rawOf(e rasm.Event) (*rasm.Base, int, any, float64, float64) {
 	case rasm.CallEvent:
 		return ev.N, rasm.EvCall, ev.Fn, 0, 0
 	case rasm.RawEvent:
-		return ev.N, int(ev.Kind), ev.Ref, ev.A, ev.B
+		return ev.N, ev.Kind, ev.Ref, ev.A, ev.B
 	}
 
 	return rawInput(e)
@@ -765,7 +765,7 @@ func rawInput(e rasm.Event) (*rasm.Base, int, any, float64, float64) {
 	case rasm.PointerEvent:
 		ref := strconv.Itoa(ev.Mods) + " " + strconv.Itoa(ev.Button)
 
-		return ev.N, int(ev.Kind), ref, float64(ev.X), float64(ev.Y)
+		return ev.N, ev.Kind, ref, float64(ev.X), float64(ev.Y)
 	}
 
 	return nil, 0, nil, 0, 0

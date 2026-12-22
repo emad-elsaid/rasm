@@ -22,7 +22,7 @@ func TestBackend_Close(t *testing.T) {
 	drain := pool()
 
 	for _, width := range []int{128, 256, 512, 1024} {
-		scene(back.Sink(), width, 128, 0)
+		scene(back.Sink(), width, 128, nil)
 
 		if back.Err() != nil {
 			drain()

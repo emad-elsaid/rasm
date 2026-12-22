@@ -18,7 +18,6 @@ func TestWebpFrames(t *testing.T) {
 	t.Run("WebPAnimFrameCoordinatesAndFlags", func(t *testing.T) {
 		// ANMF: x/y are stored in 2-pixel units; the flags keep the raw bits
 		payload := make([]byte, 16)
-		put24 := func(b []byte, v int) { b[0], b[1], b[2] = byte(v), byte(v>>8), byte(v>>16) }
 		put24(payload[0:3], 3)  // x -> 6
 		put24(payload[3:6], 4)  // y -> 8
 		put24(payload[6:9], 9)  // w - 1 -> 10

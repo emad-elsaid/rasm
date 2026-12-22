@@ -31,9 +31,9 @@ func TestScrollbar_Wheel(t *testing.T) {
 
 	track, thumb, length := sb.rects()
 	require.Equal(t, 198, length) // the track is inset 1 px top and bottom
-	require.Greater(t, track.H(), 0)
-	require.Greater(t, thumb.H(), 0)
-	require.Equal(t, 0.25*200, float64(thumb.Ymin))
+	require.Positive(t, track.H())
+	require.Positive(t, thumb.H())
+	require.InDelta(t, 0.25*200, float64(thumb.Ymin), 0)
 
 	// set/get first/last clamp to 0..1
 	sb.SetFirst(-1)
@@ -54,7 +54,7 @@ func TestScrollbar_Wheel(t *testing.T) {
 
 	sb.Wheel(&rasm.InputEvent{Delta: -3})
 	require.Equal(t, 1, got.Mode)
-	require.Equal(t, 3.0, got.Amount)
+	require.InDelta(t, 3.0, got.Amount, 0)
 }
 
 func TestScrollbar_MoveTo(t *testing.T) {

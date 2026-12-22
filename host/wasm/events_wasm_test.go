@@ -107,6 +107,8 @@ func TestWindow_OnWheel(t *testing.T) {
 }
 
 func inputWindow(t *testing.T, doc js.Value) *Window {
+	t.Helper()
+
 	canvas := js.Global().Get("EventTarget").New()
 	w := &Window{doc: doc, win: doc, canvas: canvas, ctx: rasm.NewContext(nil), frameScheduled: true}
 	focus := js.FuncOf(func(js.Value, []js.Value) any {

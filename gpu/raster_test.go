@@ -204,7 +204,7 @@ func TestRaster_RoundRect(t *testing.T) {
 	require.Equal(t, uint32(0x00FF0000), px(r, 0, 3)) // left edge, straight part
 	require.Equal(t, uint32(0x00FF0000), px(r, 3, 0)) // top edge, straight part
 	require.Equal(t, uint32(0x00FF0000), px(r, 4, 4)) // center
-	require.Greater(t, px(r, 0, 1), uint32(0))        // rim: partial coverage
+	require.Positive(t, px(r, 0, 1))                  // rim: partial coverage
 	require.Less(t, px(r, 0, 1), uint32(0x00FF0000))
 }
 
@@ -262,7 +262,7 @@ func TestRaster_WidgetBase(t *testing.T) {
 		})
 		require.NoError(t, src.EndFrame())
 		require.Equal(t, uint32(160), dst.Pixels()[11*160+3]&255)
-		require.Less(t, int(backend.Stats().Triangles), 1000)
+		require.Less(t, backend.Stats().Triangles, 1000)
 	})
 
 	t.Run("WidgetBaseLayers", func(t *testing.T) {
@@ -576,20 +576,20 @@ func TestRaster_Gradient(t *testing.T) {
 func TestRaster_HSVCircle(t *testing.T) {
 	r := NewRaster(42, 42)
 	r.HSVCircle(21, 21, 20, 1)
-	require.Equal(t, byte(0xFF), byte(px(r, 21, 38)>>16)) // bottom: red lane saturated
-	require.Equal(t, byte(0xFF), byte(px(r, 21, 4)))      // top: blue lane saturated
-	require.Equal(t, uint32(0), px(r, 41, 41))            // outside the wheel
+	require.Equal(t, byte(0xFF), byte(px(r, 21, 38)>>16&255)) // bottom: red lane saturated
+	require.Equal(t, byte(0xFF), byte(px(r, 21, 4)&255))      // top: blue lane saturated
+	require.Equal(t, uint32(0), px(r, 41, 41))                // outside the wheel
 
 	half := NewRaster(42, 42)
 	half.HSVCircle(21, 21, 20, 0.5)
-	require.Equal(t, byte(0x80), byte(px(half, 21, 38)>>16)) // value scales it
+	require.Equal(t, byte(0x80), byte(px(half, 21, 38)>>16&255)) // value scales it
 }
 
 func TestRaster_Sphere(t *testing.T) {
 	r := NewRaster(24, 24)
 	r.Sphere(12, 12, 8, [3]float32{0, 0, 1}, [4]float32{0.2, 0.4, 0.6, 1})
-	require.Equal(t, byte(0xFF), byte(px(r, 12, 12))) // center: blue saturates
-	require.Equal(t, uint32(0), px(r, 22, 22))        // outside
+	require.Equal(t, byte(0xFF), byte(px(r, 12, 12)&255)) // center: blue saturates
+	require.Equal(t, uint32(0), px(r, 22, 22))            // outside
 
 	lum := func(rt *Raster, x, y int) int { // rough luminance
 		v := int(px(rt, x, y))

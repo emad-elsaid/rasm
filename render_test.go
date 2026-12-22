@@ -1,5 +1,7 @@
-// Tests for the frame loop, the region scrollbar and the animations.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Tests for the frame loop, the region scrollbar and the animations.
+
 package rasm
 
 import (
@@ -119,7 +121,7 @@ func TestContext_AnimBegin(t *testing.T) {
 	ctx.AnimBegin(n)
 
 	if !anim.Available() {
-		require.Equal(t, float32(1), n.Anim)
+		require.InDelta(t, float32(1), n.Anim, 0)
 		require.False(t, ctx.Animating())
 
 		return

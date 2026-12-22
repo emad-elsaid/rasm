@@ -36,7 +36,7 @@ func writeCachePNG(t *testing.T, w, h int) string {
 	require.NoError(t, png.Encode(&buf, img))
 
 	path := filepath.Join(t.TempDir(), "cache.png")
-	require.NoError(t, os.WriteFile(path, buf.Bytes(), 0o644))
+	require.NoError(t, os.WriteFile(path, buf.Bytes(), 0o600))
 
 	return path
 }
@@ -256,7 +256,13 @@ func TestImageCache_Clear(t *testing.T) {
 
 	data, err := os.ReadFile(writeCachePNG(t, 9, 5))
 	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(path, data, 0o600))
+
+	root, err := os.OpenRoot(filepath.Dir(path))
+	require.NoError(t, err)
+
+	defer func() { require.NoError(t, root.Close()) }()
+
+	require.NoError(t, root.WriteFile(filepath.Base(path), data, 0o600))
 	c.Clear()
 	require.True(t, ctx.NeedsRender())
 
@@ -327,10 +333,8 @@ func TestNodeImageRef(t *testing.T) {
 	require.Same(t, n.BaseWidget(), n.ImageData.owner)
 
 	rgba := []byte{
-		255, 0, 0, 255,
-		0, 255, 0, 255,
-		0, 0, 255, 255,
-		255, 255, 255, 255,
+		255, 0, 0, 255, 0, 255, 0, 255,
+		0, 0, 255, 255, 255, 255, 255, 255,
 	}
 	n.SetImage(rgba, 2, 2)
 
@@ -345,14 +349,16 @@ func TestNodeImageRef(t *testing.T) {
 
 	key := r.owned.Key
 
-	// same pixels: no new key (immediate-mode setters)
 	n.SetImage(rgba, 2, 2)
-	require.True(t, key == r.owned.Key)
 
-	// changed pixels: rekey in place
+	reused := key == r.owned.Key
+	require.True(t, reused)
+
 	rgba[0] = 0
 	n.SetImage(rgba, 2, 2)
-	require.True(t, key != r.owned.Key)
+
+	rekeyed := key != r.owned.Key
+	require.True(t, rekeyed)
 
 	ib := imbuf.FromARGB([]uint32{0xFF112233}, 1, 1)
 	n.SetImBuf(ib)
@@ -450,7 +456,7 @@ func TestImageCache_Poll(t *testing.T) {
 		st = cache.Stats()
 		require.Equal(t, 0, st.Pending)
 		require.Equal(t, 1, st.Decoded)
-		require.Greater(t, st.Bytes, int64(0))
+		require.Positive(t, st.Bytes)
 
 		ib := cache.Get(path, target)
 		require.NotNil(t, ib)
@@ -735,7 +741,7 @@ func writeGIF(t *testing.T) string {
 		Delay: []int{5, 5},
 	}
 	path := filepath.Join(t.TempDir(), "anim.gif")
-	f, err := os.Create(path)
+	f, err := os.Create(filepath.Clean(path))
 	require.NoError(t, err)
 	require.NoError(t, gif.EncodeAll(f, g))
 	require.NoError(t, f.Close())

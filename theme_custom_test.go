@@ -1,4 +1,5 @@
-// Custom theme tests. SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 package rasm
 
 import (
@@ -280,19 +281,19 @@ func TestContext_ThemeNum(t *testing.T) {
 
 	num, ok := ctx.ThemeNum("button.border.width")
 	require.True(t, ok)
-	require.Equal(t, 3.0, num)
+	require.InDelta(t, 3.0, num, 0)
 
 	num, ok = ctx.ThemeNum("button.corners.top_left")
 	require.True(t, ok)
-	require.Equal(t, 0.0, num)
+	require.InDelta(t, 0.0, num, 0)
 
 	num, ok = ctx.ThemeNum("button.gradient.top")
 	require.True(t, ok)
-	require.Equal(t, 7.0, num)
+	require.InDelta(t, 7.0, num, 0)
 
 	num, ok = ctx.ThemeNum("button.emboss.enabled")
 	require.True(t, ok)
-	require.Equal(t, 0.0, num)
+	require.InDelta(t, 0.0, num, 0)
 
 	num, ok = ctx.ThemeNum("slider.roundness")
 	require.True(t, ok)
@@ -313,7 +314,7 @@ func TestContext_ThemeNum(t *testing.T) {
 
 		num, ok := ctx.ThemeNum("bubble.radius")
 		require.True(t, ok)
-		require.Equal(t, 14.0, num)
+		require.InDelta(t, 14.0, num, 0)
 
 		_, ok = ctx.ThemeColor("bubble.radius")
 		require.False(t, ok)
@@ -374,12 +375,12 @@ func TestContext_ThemeSetColor(t *testing.T) {
 	require.True(t, ctx.ThemeSetNum("button.border.width", 4))
 
 	num, _ = ctx.ThemeNum("button.border.width")
-	require.Equal(t, 4.0, num)
+	require.InDelta(t, 4.0, num, 0)
 	require.InDelta(t, 3.0, ctx.ThemeSnapshot().Regular.BorderExtra, 1e-6)
 	require.True(t, ctx.ThemeSetNum("button.border.width", 0))
 
 	num, _ = ctx.ThemeNum("button.border.width")
-	require.Equal(t, 0.0, num)
+	require.InDelta(t, 0.0, num, 0)
 	require.InDelta(t, -1.0, ctx.ThemeSnapshot().Regular.BorderExtra, 1e-6)
 
 	t.Run("ThemeButtonFlags", func(t *testing.T) {
@@ -387,23 +388,23 @@ func TestContext_ThemeSetColor(t *testing.T) {
 		require.NotZero(t, ctx.ThemeSnapshot().Regular.SquareCorners&CnrTL)
 
 		num, _ := ctx.ThemeNum("button.corners.top_left")
-		require.Equal(t, 0.0, num)
+		require.InDelta(t, 0.0, num, 0)
 		require.True(t, ctx.ThemeSetNum("button.corners.top_left", 1))
 		require.Zero(t, ctx.ThemeSnapshot().Regular.SquareCorners&CnrTL)
 
 		num, _ = ctx.ThemeNum("button.corners.top_left")
-		require.Equal(t, 1.0, num)
+		require.InDelta(t, 1.0, num, 0)
 
 		require.True(t, ctx.ThemeSetNum("button.emboss.enabled", 0))
 		require.NotZero(t, ctx.ThemeSnapshot().Regular.NoEmboss)
 
 		num, _ = ctx.ThemeNum("button.emboss.enabled")
-		require.Equal(t, 0.0, num)
+		require.InDelta(t, 0.0, num, 0)
 		require.True(t, ctx.ThemeSetNum("button.emboss.enabled", 1))
 		require.Zero(t, ctx.ThemeSnapshot().Regular.NoEmboss)
 
 		num, _ = ctx.ThemeNum("button.emboss.enabled")
-		require.Equal(t, 1.0, num)
+		require.InDelta(t, 1.0, num, 0)
 	})
 
 	t.Run("ThemeShadow", func(t *testing.T) {
@@ -414,16 +415,16 @@ func TestContext_ThemeSetColor(t *testing.T) {
 		require.True(t, ctx.ThemeSetNum("menu.shadow.size", -5))
 
 		num, _ = ctx.ThemeNum("menu.shadow.size")
-		require.Equal(t, 0.0, num)
+		require.InDelta(t, 0.0, num, 0)
 		require.True(t, ctx.ThemeSetNum("menu.shadow.size", 1e300))
 
 		num, _ = ctx.ThemeNum("menu.shadow.size")
 
-		require.Equal(t, 200.0, num)
+		require.InDelta(t, 200.0, num, 0)
 		require.False(t, ctx.ThemeSetNum("menu.shadow.size", math.Inf(1)))
 
 		num, _ = ctx.ThemeNum("menu.shadow.size")
-		require.Equal(t, 200.0, num)
+		require.InDelta(t, 200.0, num, 0)
 	})
 
 	require.False(t, ctx.ThemeSetNum("button.background", 1))
@@ -480,7 +481,7 @@ func TestThemeRegistry_Count(t *testing.T) {
 	path := filepath.Join(dir, "theme.json")
 	require.NoError(
 		t,
-		os.WriteFile(path, []byte(`{"themes":[{"name":"FromFile","colors":{"text":"#010203"}}]}`), 0o644),
+		os.WriteFile(path, []byte(`{"themes":[{"name":"FromFile","colors":{"text":"#010203"}}]}`), 0o600),
 	)
 	require.NoError(t, reg.LoadFile(path))
 	require.Equal(t, before+1, reg.Count())
@@ -509,7 +510,7 @@ func TestThemeRegistry_At(t *testing.T) {
 	require.Equal(t, before+2, reg.Count())
 	require.Equal(t, "RegA", reg.NameAt(before))
 	require.Equal(t, "RegB", reg.NameAt(before+1))
-	require.Equal(t, "", reg.NameAt(before+2))
+	require.Empty(t, reg.NameAt(before+2))
 	require.Nil(t, reg.At(-1))
 	require.Nil(t, reg.At(before+2))
 

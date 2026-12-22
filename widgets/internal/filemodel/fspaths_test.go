@@ -47,7 +47,7 @@ func TestPathJoin(t *testing.T) {
 	t.Run("basename", func(t *testing.T) {
 		require.Equal(t, "b", filemodel.PathBasename(nativePath("/a/b/")))
 		require.Equal(t, "a", filemodel.PathBasename(a))
-		require.Equal(t, "", filemodel.PathBasename("/"))
+		require.Empty(t, filemodel.PathBasename("/"))
 	})
 	t.Run("normalize", func(t *testing.T) {
 		require.Equal(t, nativePath("/a/c/d"), filemodel.PathNormalize(nativePath("/a/b/../c/./d//")))

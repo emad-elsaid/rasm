@@ -1,5 +1,7 @@
-// Tests for the touch physics: the velocity tracker and the spline fling.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Tests for the touch physics: the velocity tracker and the spline fling.
+
 package rasm
 
 import (
@@ -45,8 +47,8 @@ func TestFlingStart(t *testing.T) {
 
 	prev := float32(0)
 
-	for _, ms := range []time.Duration{0, 10, 50, 100, 200} {
-		d, done := flingAt(&f, ms*time.Millisecond)
+	for _, ms := range []int{0, 10, 50, 100, 200} {
+		d, done := flingAt(&f, time.Duration(ms)*time.Millisecond)
 		require.GreaterOrEqual(t, d, prev)
 
 		prev = d
@@ -58,5 +60,5 @@ func TestFlingStart(t *testing.T) {
 
 	d, done := flingAt(&f, f.Duration)
 	require.True(t, done)
-	require.Equal(t, f.DistancePx, d)
+	require.InDelta(t, f.DistancePx, d, 0)
 }

@@ -51,7 +51,7 @@ func TestRecorder_Sink(t *testing.T) {
 	checkPrimitives(t, ops, col)
 
 	require.Equal(t, [4]float32{6, 7, 8, 8}, ops[8].Box)
-	require.Equal(t, float32(0.5), ops[8].Alpha)
+	require.InDelta(t, 0.5, ops[8].Alpha, 0)
 	require.Equal(t, gpu.ImageNearest, ops[8].Flags)
 	require.NotNil(t, ops[8].Src)
 	require.Equal(t, src, *ops[8].Src)
@@ -155,26 +155,26 @@ func TestRecorder_Ops(t *testing.T) {
 		require.Same(t, a, ops[0].MeshTexture)
 		require.Equal(t, gpu.MeshNearest, ops[0].Flags)
 		require.Equal(t, [2]float32{2, 3}, ops[0].MeshOffset)
-		require.Equal(t, float32(1), ops[0].MeshVerts[1].U)
+		require.InDelta(t, 1, ops[0].MeshVerts[1].U, 0)
 		require.Equal(t, []uint32{0, 1, 2}, ops[0].MeshIndices)
 
 		require.NotEqual(t, ops[0].MeshVerts[1].U, ops[1].MeshVerts[1].U, "two UV mappings are distinguishable")
 		require.Same(t, b, ops[1].MeshTexture)
 
 		ops[0].MeshVerts[0].U = 99
-		require.Equal(t, float32(0), rec.Ops()[0].MeshVerts[0].U, "Ops is a deep copy")
+		require.InDelta(t, 0, rec.Ops()[0].MeshVerts[0].U, 0, "Ops is a deep copy")
 	})
 }
 
-func checkFrameOrder(t testing.TB, ops []recording.Op) {
-	t.Helper()
+func checkFrameOrder(tb testing.TB, ops []recording.Op) {
+	tb.Helper()
 
 	kinds := make([]recording.Kind, len(ops))
 	for i, op := range ops {
 		kinds[i] = op.Kind
 	}
 
-	require.Equal(t, []recording.Kind{
+	require.Equal(tb, []recording.Kind{
 		recording.Font, // AttachSink forwards the raster's current font
 		recording.BeginFrame,
 		recording.ClearRect,
@@ -201,10 +201,10 @@ func checkPrimitives(t *testing.T, ops []recording.Op, col [4]float32) {
 	require.Equal(t, [][4]float32{col, col}, ops[5].Colors)
 
 	require.Equal(t, [][2]float32{{8, 8}, {10, 10}}, ops[6].Coords)
-	require.Equal(t, float32(3), ops[6].Size)
+	require.InDelta(t, 3, ops[6].Size, 0)
 
 	require.Equal(t, [2]float32{6, 20}, ops[7].Pos)
 	require.Equal(t, "hi", ops[7].Text)
-	require.Equal(t, float32(12), ops[7].Size)
+	require.InDelta(t, 12, ops[7].Size, 0)
 	require.Equal(t, col, ops[7].Color)
 }

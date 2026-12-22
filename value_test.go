@@ -1,5 +1,7 @@
-// Tests for the shared value shortcuts.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Tests for the shared value shortcuts.
+
 package rasm
 
 import (

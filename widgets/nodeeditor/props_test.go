@@ -40,11 +40,11 @@ func TestNodeEditor_ViewAll(t *testing.T) {
 		ctx2, editor2 := nodeRig(t, 400, 300)
 		nodeLayout(t, ctx2, editor2, 0, 0, 1)
 		editor2.ViewAll()
-		require.Equal(t, float64(1), editor2.Zoom())
+		require.InDelta(t, float64(1), editor2.Zoom(), 0)
 
 		x, y := editor2.Pan()
-		require.Equal(t, 200.0, x)
-		require.Equal(t, 150.0, y)
+		require.InDelta(t, 200.0, x, 0)
+		require.InDelta(t, 150.0, y, 0)
 	})
 
 	t.Run("NodeEditorViewAllInvalidates", func(t *testing.T) {
@@ -99,8 +99,8 @@ func TestNodeEditor_Zoom(t *testing.T) {
 	_, drawErr := ctx.Render(gpu.NewRaster(700, 500), 700, 500, true)
 	require.NoError(t, drawErr)
 	require.LessOrEqual(t, field.Y+field.H, body.Y+body.H)
-	require.Equal(t, float32(.5), rasm.RendererOf(field.BaseWidget()).Scale())
-	require.Equal(t, float32(1), rasm.RendererOf(editor).Scale())
+	require.InDelta(t, float32(.5), rasm.RendererOf(field.BaseWidget()).Scale(), 0)
+	require.InDelta(t, float32(1), rasm.RendererOf(editor).Scale(), 0)
 }
 
 func TestNodeEditor_SetZoom(t *testing.T) {

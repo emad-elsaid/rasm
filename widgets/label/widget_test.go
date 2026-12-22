@@ -48,5 +48,5 @@ func TestLabel_Draw(t *testing.T) {
 		}
 	}
 
-	require.Greater(t, ink, 0, "an icon-only label draws the icon")
+	require.Positive(t, ink, "an icon-only label draws the icon")
 }

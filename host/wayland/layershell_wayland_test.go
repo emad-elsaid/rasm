@@ -1,7 +1,9 @@
 //go:build linux && !js
 
-// Layer-shell tests: wire encoding, placement math and a live surface.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Layer-shell tests: wire encoding, placement math and a live surface.
+
 package wayland
 
 import (
@@ -21,16 +23,16 @@ func TestEncodeLayerSurface(t *testing.T) {
 		require.Equal(t, uint32(11), binary.LittleEndian.Uint32(buf[0:]))
 
 		size := binary.LittleEndian.Uint32(buf[4:]) >> 16
-		require.Equal(t, uint32(len(buf)), size, "message size")
+		require.Equal(t, len(buf), int(size), "message size")
 		require.Equal(t, uint32(0), binary.LittleEndian.Uint32(buf[4:])&0xffff, "get_layer_surface opcode")
 
 		require.Equal(t, uint32(33), binary.LittleEndian.Uint32(buf[8:]), "new id")
 		require.Equal(t, uint32(22), binary.LittleEndian.Uint32(buf[12:]), "surface")
 		require.Equal(t, uint32(0), binary.LittleEndian.Uint32(buf[16:]), "NULL output")
 		require.Equal(t, layerTop, binary.LittleEndian.Uint32(buf[20:]))
-		require.Equal(t, uint32(len(ns)+1), binary.LittleEndian.Uint32(buf[24:]))
+		require.Equal(t, len(ns)+1, int(binary.LittleEndian.Uint32(buf[24:])))
 		require.Equal(t, ns, string(buf[28:28+len(ns)]))
-		require.Equal(t, uint32(0), uint32(len(buf))%4, "messages are 32-bit aligned")
+		require.Zero(t, len(buf)%4, "messages are 32-bit aligned")
 	}
 }
 
@@ -110,8 +112,8 @@ func TestLayerShell_GetLayerSurface(t *testing.T) {
 
 		has, layer, ok := win.WMGet("layer")
 		require.True(t, ok)
-		require.Equal(t, float64(1), has)
-		require.Equal(t, float64(-1), layer)
+		require.InDelta(t, 1, has, 0)
+		require.InDelta(t, -1, layer, 0)
 
 		win.WM("anchor", float64(rasm.AnchorN|rasm.AnchorW|rasm.AnchorE), 0)
 		win.WM("layer", float64(layerTop), 0)
@@ -120,7 +122,7 @@ func TestLayerShell_GetLayerSurface(t *testing.T) {
 		require.Equal(t, 1, win.Frames())
 
 		_, layer, _ = win.WMGet("layer")
-		require.Equal(t, float64(2), layer)
+		require.InDelta(t, 2, layer, 0)
 
 		w, _ := win.GetSize()
 		require.Greater(t, w, 120, "a top panel spans the output")

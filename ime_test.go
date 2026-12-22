@@ -109,7 +109,7 @@ func TestContext_ImeEvent(t *testing.T) {
 		n.Edit.Anchor, n.Edit.Caret = 0, 3
 
 		require.Equal(t, 1, ctx.ImeEvent(rasm.ImeCompositionStart, nil))
-		require.Equal(t, "", n.Edit.Text)
+		require.Empty(t, n.Edit.Text)
 	})
 
 	t.Run("ImeRejectsNumberAndMasked", func(t *testing.T) {

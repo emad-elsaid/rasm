@@ -1,5 +1,7 @@
-// Tests for the kernel capabilities and the exported kernel API.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Tests for the kernel capabilities and the exported kernel API.
+
 package rasm
 
 import (

@@ -93,6 +93,8 @@ func TestMatchingTestFunctions(t *testing.T) {
 }
 
 func checkSubtests(t *testing.T, files *token.FileSet, file *ast.File) {
+	t.Helper()
+
 	for _, imp := range file.Imports {
 		if strings.Trim(imp.Path.Value, "\"`") != "testing" {
 			continue
@@ -127,6 +129,8 @@ func testHandles(decl ast.Decl, testType string) map[string]bool {
 }
 
 func checkTestRuns(t *testing.T, files *token.FileSet, decl ast.Decl, testType string) {
+	t.Helper()
+
 	fn, ok := decl.(*ast.FuncDecl)
 	test := ok && isTest(fn)
 
@@ -172,6 +176,8 @@ func checkTestRuns(t *testing.T, files *token.FileSet, decl ast.Decl, testType s
 }
 
 func checkTestLength(t *testing.T, files *token.FileSet, fn *ast.FuncDecl) {
+	t.Helper()
+
 	if files.Position(fn.End()).Line-files.Position(fn.Pos()).Line-1 > 60 {
 		t.Errorf("%s: split long tests into inline subtests", files.Position(fn.Pos()))
 	}
@@ -274,6 +280,8 @@ func TestFunctionLayout(t *testing.T) {
 }
 
 func checkWidgetInterfaces(t *testing.T, files *token.FileSet, file *ast.File, path string) {
+	t.Helper()
+
 	for node := range ast.Preorder(file) {
 		iface, ok := node.(*ast.InterfaceType)
 		if !ok {
@@ -285,7 +293,10 @@ func checkWidgetInterfaces(t *testing.T, files *token.FileSet, file *ast.File, p
 				continue
 			}
 
-			params := field.Type.(*ast.FuncType).Params
+			method, ok := field.Type.(*ast.FuncType)
+			require.True(t, ok)
+
+			params := method.Params
 			if field.Names[0].Name == "Draw" && !rendererOnly(params) {
 				t.Errorf(
 					"%s: implement Draw(*rasm.Renderer) on the widget instead of a drawing adapter",

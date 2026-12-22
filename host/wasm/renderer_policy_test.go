@@ -11,7 +11,7 @@ import (
 func TestAttachOutcome(t *testing.T) {
 	boom := errors.New("boom")
 	fb, fatal := attachOutcome(true, boom)
-	require.Nil(t, fb)
+	require.NoError(t, fb)
 	require.ErrorIs(t, fatal, boom)
 
 	fb, fatal = attachOutcome(false, boom)

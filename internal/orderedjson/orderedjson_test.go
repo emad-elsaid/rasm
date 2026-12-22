@@ -19,8 +19,8 @@ func TestParse(t *testing.T) {
 		require.Len(t, v.Obj, 3)
 
 		require.Equal(t, []string{"x", "y", "x"}, []string{v.Obj[0].Key, v.Obj[1].Key, v.Obj[2].Key})
-		require.Equal(t, 1.0, v.Get("x").Num)
-		require.Equal(t, 2.0, v.Obj[2].Val.Num)
+		require.InDelta(t, 1.0, v.Get("x").Num, 0)
+		require.InDelta(t, 2.0, v.Obj[2].Val.Num, 0)
 		require.Equal(t, []Value{{Kind: Null}, {Kind: Bool, B: true}, {Kind: String, Str: "s"}}, v.Get("y").Arr)
 
 		require.Nil(t, v.Get("missing"))
@@ -73,7 +73,7 @@ func TestParse(t *testing.T) {
 			t.Run(tc.text, func(t *testing.T) {
 				v, err := Parse([]byte(tc.text))
 				require.NoError(t, err)
-				require.Equal(t, tc.want, v.Num)
+				require.InDelta(t, tc.want, v.Num, 0)
 
 				if strings.HasPrefix(tc.text, "-") {
 					require.True(t, math.Signbit(v.Num), "sign of %s", tc.text)
@@ -130,14 +130,14 @@ func TestParse(t *testing.T) {
 		padded := append([]byte("1"), bytes.Repeat([]byte(" "), maxInput-1)...)
 		v, err := Parse(padded)
 		require.NoError(t, err)
-		require.Equal(t, float64(1), v.Num)
+		require.InDelta(t, float64(1), v.Num, 0)
 	})
 
 	t.Run("NumberBoundaryString", func(t *testing.T) {
 		// a boundary value written with more digits is still finite
 		v, err := Parse([]byte("3.4028234663852886e38"))
 		require.NoError(t, err)
-		require.Equal(t, float64(math.MaxFloat32), v.Num)
+		require.InDelta(t, float64(math.MaxFloat32), v.Num, 0)
 	})
 }
 
@@ -171,6 +171,8 @@ func FuzzParse(f *testing.F) {
 			}
 
 			switch v.Kind {
+			case Null, Bool, String:
+				return
 			case Number:
 				require.False(t, math.IsInf(v.Num, 0) || math.IsNaN(v.Num))
 			case Array:

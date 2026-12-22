@@ -76,8 +76,8 @@ func TestArea_Editor(t *testing.T) {
 	ctx.Deliver(sideContent.BaseWidget(), rasm.NewEvent(sideContent.BaseWidget(), rasm.EvResize, nil, 240, 1))
 	require.Equal(t, [2]int{240, 1}, resized)
 
-	require.Equal(t, "", (*area.Area)(nil).Editor())
-	require.Equal(t, "", screen.AreaFull(nil))
+	require.Empty(t, (*area.Area)(nil).Editor())
+	require.Empty(t, screen.AreaFull(nil))
 	require.Empty(t, screen.RegionName(nil))
 	require.Zero(t, screen.RegionSize(nil))
 }

@@ -114,7 +114,7 @@ func TestBase_RequestFrame(t *testing.T) {
 	fire[len(fire)-1]()
 
 	require.True(t, ctx.Animating())
-	require.Greater(t, requested, 0)
+	require.Positive(t, requested)
 
 	_, drawErr = ctx.Render(r, 300, 200, false)
 	require.NoError(t, drawErr)

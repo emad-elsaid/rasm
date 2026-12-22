@@ -29,7 +29,7 @@ func TestMakeSample(t *testing.T) {
 
 	t.Run("MakeSampleNeverTouchesHistoricFixedPath", func(t *testing.T) {
 		fixed := "/tmp/opencode/files-demo"
-		if err := os.MkdirAll(fixed, 0o755); err != nil {
+		if err := os.MkdirAll(fixed, 0o750); err != nil {
 			t.Skipf("cannot create %s: %v", fixed, err)
 		}
 

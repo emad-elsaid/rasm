@@ -46,7 +46,7 @@ func TestNew(t *testing.T) {
 		for name, n := range map[string]rasm.Widget{"id selector": id, "path field": path} {
 			require.NotZero(t, n.BaseWidget().W, name)
 			require.NotZero(t, n.BaseWidget().H, name)
-			require.Greater(t, rectNonZero(raster, n.BaseWidget()), 0, name)
+			require.Positive(t, rectNonZero(raster, n.BaseWidget()), name)
 		}
 	})
 
@@ -77,7 +77,7 @@ func TestNew(t *testing.T) {
 		} {
 			require.NotZero(t, n.W, name)
 			require.NotZero(t, n.H, name)
-			require.Greater(t, rectNonZero(raster, n.BaseWidget()), 0, name)
+			require.Positive(t, rectNonZero(raster, n.BaseWidget()), name)
 		}
 	})
 

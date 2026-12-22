@@ -7,7 +7,6 @@ import (
 	"image/color"
 	"image/png"
 	"os"
-	"path/filepath"
 	"testing"
 	"testing/fstest"
 
@@ -65,13 +64,12 @@ func writeTestPNG(t *testing.T, c color.RGBA) string {
 		}
 	}
 
-	path := filepath.Join(t.TempDir(), "pixel.png")
-	f, err := os.Create(path)
+	f, err := os.CreateTemp(t.TempDir(), "pixel-*.png")
 	require.NoError(t, err)
 	require.NoError(t, png.Encode(f, img))
 	require.NoError(t, f.Close())
 
-	return path
+	return f.Name()
 }
 
 func TestImage_SetHeldFrame(t *testing.T) {

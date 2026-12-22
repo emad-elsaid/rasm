@@ -152,7 +152,8 @@ func TestReplace(t *testing.T) {
 func TestOn(t *testing.T) {
 	t.Run("HandlerFields", func(t *testing.T) {
 		pkg := kernelTypes(t)
-		ht := pkg.Scope().Lookup("Handlers").Type().Underlying().(*types.Struct)
+		ht, ok := pkg.Scope().Lookup("Handlers").Type().Underlying().(*types.Struct)
+		require.True(t, ok)
 
 		t.Run("HandlersFieldsAreCovered", func(t *testing.T) {
 			for field := range ht.Fields() {

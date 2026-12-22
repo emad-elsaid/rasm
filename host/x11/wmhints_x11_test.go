@@ -1,7 +1,9 @@
 //go:build linux
 
-// X11 host mapping tests; live ones need DISPLAY.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// X11 host mapping tests; live ones need DISPLAY.
+
 package x11
 
 import (
@@ -220,7 +222,7 @@ func TestWindow_WMGet(t *testing.T) {
 
 			state, _, ok := win.WMGet("state")
 			require.True(t, ok)
-			require.Equal(t, float64(3), state)
+			require.InDelta(t, 3, state, 0)
 		})
 
 		t.Run("queries", func(t *testing.T) {
@@ -231,7 +233,7 @@ func TestWindow_WMGet(t *testing.T) {
 
 			scale, _, ok := win.WMGet("scale")
 			require.True(t, ok)
-			require.Equal(t, float64(1), scale)
+			require.InDelta(t, 1, scale, 0)
 
 			_, _, ok = win.WMGet("pointer")
 			require.True(t, ok)
@@ -265,20 +267,20 @@ func TestWindow_WMGet(t *testing.T) {
 
 			depth := win.depth
 			win.mu.Unlock()
-			require.Equal(t, 32, depth)
+			require.Equal(t, byte(32), depth)
 			require.True(t, win.Raster().Alpha())
 			// The 32-bit PutImage path presents a mapped ARGB window.
 			win.Show()
 			require.NoError(t, win.RenderNow())
 			require.True(t, win.IsOpen())
-			require.Greater(t, win.Frames(), 0)
+			require.Positive(t, win.Frames())
 
 			win.WM("transparent", 0, 0)
 			win.mu.Lock()
 
 			depth = win.depth
 			win.mu.Unlock()
-			require.Equal(t, 24, depth)
+			require.Equal(t, byte(24), depth)
 			require.False(t, win.Raster().Alpha())
 		})
 	})
@@ -292,7 +294,7 @@ func TestWindow_WMGet(t *testing.T) {
 
 		s, _, ok := (*Window)(nil).WMGet("scale")
 		require.True(t, ok)
-		require.Equal(t, 1.25, s)
+		require.InDelta(t, 1.25, s, 0)
 
 		w, h, ok := (*Window)(nil).WMGet("screen")
 		require.True(t, ok)

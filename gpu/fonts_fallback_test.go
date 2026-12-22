@@ -1,6 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Tests for script fallback: the range table, the group filename lists,
 // the per-glyph face choice and its per-face synthetic style.
-// SPDX-License-Identifier: GPL-3.0-or-later
+
 package gpu
 
 import (
@@ -52,7 +54,7 @@ func TestFallbackGroup(t *testing.T) {
 		{0x1ffff, fallbackAny},
 	} {
 		t.Run(string(tt.cp), func(t *testing.T) {
-			require.Equal(t, tt.group, fallbackGroup(int(tt.cp)), "U+%04X", tt.cp)
+			require.Equal(t, tt.group, fallbackGroup(tt.cp), "U+%04X", tt.cp)
 		})
 	}
 }

@@ -224,7 +224,7 @@ func TestRamp_Press(t *testing.T) {
 
 		pos, _, _ := Get(ramp, 1)
 
-		require.Equal(t, float32(1), pos)
+		require.InDelta(t, float32(1), pos, 0)
 
 		moved, _, _ := Get(ramp, 2)
 		require.InDelta(t, 1-1/float64(ramp.W-1), moved, 1e-6)
@@ -297,7 +297,7 @@ func TestRamp_Draw(t *testing.T) {
 	ramp.Draw(rd)
 
 	bh := bandH(rd)
-	require.Greater(t, bh, 0)
+	require.Positive(t, bh)
 
 	// the band runs black at the left, white at the right
 	left := lum(r, 22, 12+bh/2)

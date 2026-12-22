@@ -27,7 +27,9 @@ func TestDevice_NewTarget(t *testing.T) {
 
 	r.BeginFrame(8, 8)
 	require.NoError(t, target.Render(func(c gpu.Context) error {
-		ctx := c.(*Context)
+		ctx, ok := c.(*Context)
+		require.True(t, ok)
+
 		pass := send(class("MTLRenderPassDescriptor"), "renderPassDescriptor")
 		color := send(send(pass, "colorAttachments"), "objectAtIndexedSubscript:", 0)
 		send(color, "setTexture:", ctx.Texture())

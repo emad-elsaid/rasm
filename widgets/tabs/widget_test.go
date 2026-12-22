@@ -91,7 +91,7 @@ func TestTabs_Arrange(t *testing.T) {
 
 		// the second tab starts after the first's text width + 2 units + 2 px
 		tx, tw := tabGeom(rd, tabs, 1)
-		require.Greater(t, tx, 0)
+		require.Positive(t, tx)
 		tabs.Press(&rasm.InputEvent{X: tx + tw/2, Y: 5})
 		require.Equal(t, 1, tabs.Current)
 		tabs.Arrange(rd)
@@ -129,7 +129,7 @@ func TestTabs_Arrange(t *testing.T) {
 
 		n.SelectTab(4)
 		requireTabVisible(t, rd, n, 4)
-		require.Greater(t, n.ScrollX, 0)
+		require.Positive(t, n.ScrollX)
 
 		n.SetCurrent(1)
 		n.Arrange(rd)
@@ -239,11 +239,11 @@ func TestTabH(t *testing.T) {
 		item := a11yByName(t, nodes, name)
 		require.Equal(t, uint16(rasm.RoleTab), item.Role)
 		require.NotZero(t, item.Flags&rasm.A11ySelectable)
-		require.Equal(t, int32(tli), item.Parent)
-		require.Equal(t, float32(tx), item.X)
-		require.Equal(t, float32(tabs.Y), item.Y)
-		require.Equal(t, float32(tw), item.W)
-		require.Equal(t, float32(tabH(tabs)), item.H)
+		require.Equal(t, tli, int(item.Parent))
+		require.InDelta(t, float32(tx), item.X, 0)
+		require.InDelta(t, float32(tabs.Y), item.Y, 0)
+		require.InDelta(t, float32(tw), item.W, 0)
+		require.InDelta(t, float32(tabH(tabs)), item.H, 0)
 
 		if i == tabs.Current {
 			require.NotZero(t, item.Flags&rasm.A11ySelected)
@@ -327,7 +327,7 @@ func TestTabs_Wheel(t *testing.T) {
 		n := overflowTabs(rd, 150)
 		in := n.Y + 2
 		require.Equal(t, 1, n.Wheel(&rasm.InputEvent{Y: in, Delta: -1}))
-		require.Greater(t, n.ScrollX, 0)
+		require.Positive(t, n.ScrollX)
 
 		up := n.ScrollX
 		require.Equal(t, 1, n.Wheel(&rasm.InputEvent{Y: in, Delta: 1}))
@@ -403,7 +403,7 @@ func TestTabs_Press(t *testing.T) {
 
 		x, _ = tabGeom(rd, n, 0)
 
-		require.Greater(t, -x, 0)
+		require.Positive(t, -x)
 		require.Less(t, -x, goal)
 		s.Click(5, 10, 0)
 		s.Frame()
@@ -436,7 +436,7 @@ func TestTabs_Press(t *testing.T) {
 	n.Press(&rasm.InputEvent{X: n.X + 2, Y: n.Y + 5}) // no left chevron at the start
 	require.Equal(t, 0, n.Current)
 	n.Press(&rasm.InputEvent{X: n.X + n.W - cw/2, Y: n.Y + 5})
-	require.Greater(t, n.ScrollX, 0)
+	require.Positive(t, n.ScrollX)
 	require.Equal(t, 0, n.Current)
 
 	mid := n.ScrollX

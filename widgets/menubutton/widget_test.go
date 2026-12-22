@@ -55,7 +55,7 @@ func TestMenubutton_Draw(t *testing.T) {
 		}
 	}
 
-	require.Greater(t, ink, 0)
+	require.Positive(t, ink)
 
 	plain := menutest.Pixel(r, mb.X+4, mb.Y+mb.H/2)
 	require.Zero(t, plain, "no pulldown backdrop without hover")

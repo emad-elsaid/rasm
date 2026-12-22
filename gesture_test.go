@@ -1,5 +1,7 @@
-// Tests for the magnify/rotate gesture entry points.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Tests for the magnify/rotate gesture entry points.
+
 package rasm
 
 import (

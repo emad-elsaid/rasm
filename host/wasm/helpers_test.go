@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 // The DOM mapping helpers run off the browser too, so they are tested here.
 package wasm
 
@@ -60,16 +61,16 @@ func TestKeyText(t *testing.T) {
 	require.Equal(t, "é", keyText("é", 0))
 	require.Equal(t, " ", keyText(" ", 0))
 	require.Equal(t, "A", keyText("A", rasm.Shift))
-	require.Equal(t, "", keyText("a", rasm.Ctrl))
+	require.Empty(t, keyText("a", rasm.Ctrl))
 	require.Equal(t, "é", keyText("é", rasm.Ctrl|rasm.Alt), "AltGr types")
-	require.Equal(t, "", keyText("Enter", 0))
-	require.Equal(t, "", keyText("Shift", 0))
+	require.Empty(t, keyText("Enter", 0))
+	require.Empty(t, keyText("Shift", 0))
 }
 
 func TestWheelPixels(t *testing.T) {
-	require.Equal(t, float32(120), wheelPixels(120, 0, 600))
-	require.Equal(t, float32(-3*16), wheelPixels(-3, 1, 600))
-	require.Equal(t, float32(2*600), wheelPixels(2, 2, 600))
+	require.InDelta(t, 120, wheelPixels(120, 0, 600), 0)
+	require.InDelta(t, -3*16, wheelPixels(-3, 1, 600), 0)
+	require.InDelta(t, 2*600, wheelPixels(2, 2, 600), 0)
 }
 
 func TestCanvasXY(t *testing.T) {
@@ -164,9 +165,9 @@ func TestCanvasCursor(t *testing.T) {
 }
 
 func TestWheelDevicePixels(t *testing.T) {
-	require.Equal(t, float32(20), wheelDevicePixels(10, 0, 500, 2))
-	require.Equal(t, float32(32), wheelDevicePixels(1, 1, 500, 2))
-	require.Equal(t, float32(500), wheelDevicePixels(1, 2, 500, 2), "page deltas are already device pixels")
+	require.InDelta(t, 20, wheelDevicePixels(10, 0, 500, 2), 0)
+	require.InDelta(t, 32, wheelDevicePixels(1, 1, 500, 2), 0)
+	require.InDelta(t, 500, wheelDevicePixels(1, 2, 500, 2), 0, "page deltas are already device pixels")
 }
 
 func TestIsPasteChord(t *testing.T) {

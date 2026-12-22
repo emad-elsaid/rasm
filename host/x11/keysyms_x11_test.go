@@ -1,7 +1,9 @@
 //go:build linux
 
-// X11 host mapping tests; live ones need DISPLAY.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// X11 host mapping tests; live ones need DISPLAY.
+
 package x11
 
 import (
@@ -74,16 +76,16 @@ func TestKeysymText(t *testing.T) {
 	require.Equal(t, "a", keysymText('a', 0))
 	require.Equal(t, "A", keysymText('A', rasm.Shift))
 	require.Equal(t, "!", keysymText('!', rasm.Shift))
-	require.Equal(t, "", keysymText(0xff0d, 0))      // Return is not text
-	require.Equal(t, "", keysymText('a', rasm.Ctrl)) // Ctrl combinations are not text
-	require.Equal(t, "", keysymText(0xff51, 0))      // arrows are not text
+	require.Empty(t, keysymText(0xff0d, 0))      // Return is not text
+	require.Empty(t, keysymText('a', rasm.Ctrl)) // Ctrl combinations are not text
+	require.Empty(t, keysymText(0xff51, 0))      // arrows are not text
 
 	require.Equal(t, "‽", keysymText(0x0100203d, 0))
 	require.Equal(t, "α", keysymText(0x07e1, 0))
 	require.Equal(t, "а", keysymText(0x06c1, 0))
 	require.Equal(t, "א", keysymText(0x0ce0, 0))
 	require.Equal(t, "ا", keysymText(0x05c7, 0))
-	require.Equal(t, "", keysymText(0xfe51, 0)) // a dead key has no text
+	require.Empty(t, keysymText(0xfe51, 0)) // a dead key has no text
 }
 
 func TestKeysymRune(t *testing.T) {

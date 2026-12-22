@@ -56,7 +56,7 @@ func TestScaledHeaderHeight(t *testing.T) {
 	require.Equal(t, y, b1.Y)
 	require.Equal(t, testRD.Unit(), b1.H)
 	require.Equal(t, b1.X+w1+gap, sp.X)
-	require.Greater(t, sp.W, 0) // the spacer takes the slack
+	require.Positive(t, sp.W) // the spacer takes the slack
 	require.Equal(t, sp.X+sp.W, b2.X)
 	require.Equal(t, testRD.Unit(), sp.H)
 }

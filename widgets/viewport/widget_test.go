@@ -17,7 +17,7 @@ func TestViewport_PointerMove(t *testing.T) {
 
 		v := New(Opt{OnMove: func(e *rasm.InputEvent) int {
 			if e.Mods&rasm.Button1 != 0 {
-				dragX = int(e.Lx)
+				dragX = e.Lx
 			}
 
 			return 1

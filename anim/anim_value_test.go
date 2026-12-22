@@ -19,7 +19,7 @@ func TestProperties_Prop(t *testing.T) {
 	require.Equal(t, PropBackgroundColor, props.Prop("bg"))
 	require.Equal(t, PropOpacity, props.Prop("autoAlpha"))
 	require.Zero(t, props.Prop(""))
-	require.Zero(t, props.PropName(0))
+	require.Empty(t, props.PropName(0))
 
 	interned := props.Prop("myProp")
 	require.GreaterOrEqual(t, interned, PropFixed)

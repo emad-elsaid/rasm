@@ -15,7 +15,7 @@ func TestScalar_SetValue(t *testing.T) {
 		w.SetValueInitial(1)
 		w.SetValue(1)
 		w.SetValueSilent(2)
-		require.Equal(t, 2.0, w.Value)
+		require.InDelta(t, 2.0, w.Value, 0)
 	})
 
 	t.Run("ChangedPayloadCarriesValue", func(t *testing.T) {
@@ -60,14 +60,14 @@ func TestScalar_SetValue(t *testing.T) {
 		inputBegin(ctx)
 		n.SetValue(10.4) // clamps to 10, the current value: no undo, no event
 		inputEnd(ctx)
-		require.Zero(t, len(ctx.Undo))
+		require.Empty(t, ctx.Undo)
 		require.Zero(t, changes)
 		require.InDelta(t, 10.0, n.Value, 0)
 
 		inputBegin(ctx)
 		n.SetValue(7)
 		inputEnd(ctx)
-		require.Equal(t, 1, len(ctx.Undo))
+		require.Len(t, ctx.Undo, 1)
 		require.Equal(t, 1, changes)
 		require.True(t, ctx.UndoOnce())
 

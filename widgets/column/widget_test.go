@@ -181,7 +181,7 @@ func TestColumn_Key(t *testing.T) {
 
 		paste := &rasm.InputEvent{Keysym: "v", Mods: rasm.Ctrl | rasm.Alt}
 		root.Key(paste)
-		require.Zero(t, root.Child(0).(*component).Value)
+		require.Zero(t, rasm.As[*component](root.Child(0)).Value)
 
 		last := newComponent()
 		root.Add(last)

@@ -16,7 +16,7 @@ func TestAvailable(t *testing.T) {
 	e, ok := ParseEase("linear")
 	require.False(t, ok)
 	require.Equal(t, Ease{}, e)
-	require.Equal(t, float32(0.3), e.Eval(0.3))
+	require.InDelta(t, float32(0.3), e.Eval(0.3), 0)
 	require.Equal(t, Ease{}, EaseBezier(0, 0, 1, 1))
 
 	e, ok = EasePoints([][2]float32{{0, 0}, {1, 1}})
@@ -38,7 +38,7 @@ func TestAvailable(t *testing.T) {
 	require.Equal(t, Spring{}, SpringDuration(time.Second, 0, 0, 1))
 
 	pos, vel := s.Eval(1, 9, 500*time.Millisecond)
-	require.Equal(t, float32(9), pos)
+	require.InDelta(t, float32(9), pos, 0)
 	require.Zero(t, vel)
 	require.Zero(t, s.Settle(0, 1))
 	require.Equal(t, Inertia{Velocity: 3}, DefaultInertia(3))
@@ -111,8 +111,8 @@ func TestMotion_Play(t *testing.T) {
 	require.Zero(t, m.TotalTime())
 	require.Zero(t, m.Duration())
 	require.Zero(t, m.TotalDuration())
-	require.Equal(t, 1.0, m.Progress())
-	require.Equal(t, 1.0, m.TimeScale())
+	require.InDelta(t, 1.0, m.Progress(), 0)
+	require.InDelta(t, 1.0, m.TimeScale(), 0)
 	require.Zero(t, m.Velocity(PropX))
 
 	m.Retain()

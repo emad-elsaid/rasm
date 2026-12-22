@@ -14,14 +14,14 @@ func TestEasePath(t *testing.T) {
 	t.Run("LongPath", func(t *testing.T) {
 		e, ok := EasePath("M0,0" + strings.Repeat(" L0,0", 4096) + " L1,1")
 		require.True(t, ok)
-		require.Equal(t, float32(0.5), e.Eval(0.5))
+		require.InDelta(t, float32(0.5), e.Eval(0.5), 0)
 	})
 
 	e, ok := EasePath("M0,0 C0.2,0.8 0.4,1 1,1")
 	require.True(t, ok)
 	require.Equal(t, uint8(EaseKindTable), e.Kind)
-	require.Equal(t, float32(0), e.Eval(0))
-	require.Equal(t, float32(1), e.Eval(1))
+	require.InDelta(t, float32(0), e.Eval(0), 0)
+	require.InDelta(t, float32(1), e.Eval(1), 0)
 
 	mid := e.Eval(0.5)
 	require.Greater(t, mid, float32(0))
@@ -55,7 +55,7 @@ func TestEaseParser_Parse(t *testing.T) {
 
 	independent, ok := other.Parse("linear")
 	require.True(t, ok)
-	require.Equal(t, float32(0.5), independent.Eval(0.5))
+	require.InDelta(t, float32(0.5), independent.Eval(0.5), 0)
 
 	scaled, ok := parser.Parse("expoScale(1, 16, LINEAR)")
 	require.True(t, ok)
@@ -67,13 +67,13 @@ func TestParseEase(t *testing.T) {
 	t.Run("LongLinear", func(t *testing.T) {
 		e, ok := ParseEase("linear(" + strings.Repeat("0,", 128) + "1)")
 		require.True(t, ok)
-		require.Equal(t, float32(0.5), e.Eval(255.0/256))
+		require.InDelta(t, float32(0.5), e.Eval(255.0/256), 0)
 	})
 
 	t.Run("LargeCounts", func(t *testing.T) {
 		e, ok := ParseEase("steps(2000000, start)")
 		require.True(t, ok)
-		require.Equal(t, float32(5e-7), e.Eval(0))
+		require.InDelta(t, float32(5e-7), e.Eval(0), 0)
 
 		a, ok := ParseEase("rough(1, 201)")
 		require.True(t, ok)
@@ -87,9 +87,9 @@ func TestParseEase(t *testing.T) {
 	require.False(t, ok)
 	require.Equal(t, uint8(EaseKindLinear), e.Kind)
 
-	e, ok = ParseEase("")
+	_, ok = ParseEase("")
 	require.False(t, ok)
 
-	e, ok = ParseEase("power2.sideways")
+	_, ok = ParseEase("power2.sideways")
 	require.False(t, ok)
 }

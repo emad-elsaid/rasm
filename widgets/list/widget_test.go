@@ -61,7 +61,7 @@ func TestNew(t *testing.T) {
 			"Alpha", "Beta", "Gamma", "Delta", "Epsilon",
 			"Zeta", "Eta", "Theta", "Iota", "Kappa",
 		}, 200, 140)
-		require.Equal(t, 10, len(l.Items))
+		require.Len(t, l.Items, 10)
 
 		var changes []float64
 
@@ -113,7 +113,7 @@ func TestNew(t *testing.T) {
 		// A list without a row-icon callback keeps its shared item icons.
 		list := New(nil, 0, Opt{})
 		list.SetIcons([]icons.Icon{icons.Add(), icons.Add()})
-		require.Equal(t, 2, len(list.ItemIcons))
+		require.Len(t, list.ItemIcons, 2)
 		require.Equal(t, icons.Add(), list.ItemIcon(0))
 	})
 
@@ -148,12 +148,12 @@ func TestNew(t *testing.T) {
 		nodes, _ := a11y.Tree(ctx, "")
 		row1 := a11yByName(t, nodes, "R1")
 		row2 := a11yByName(t, nodes, "R2")
-		require.Equal(t, float32(list.RowY(1)), row1.Y)
-		require.Equal(t, float32(list.RowY(2)), row2.Y)
+		require.InDelta(t, float32(list.RowY(1)), row1.Y, 0)
+		require.InDelta(t, float32(list.RowY(2)), row2.Y, 0)
 		require.GreaterOrEqual(t, row1.Y, float32(list.Y))
 
 		require.LessOrEqual(t, row2.Y+row2.H, float32(list.Y+list.H))
-		require.Equal(t, float32(list.W-list.BarWidth()), row1.W)
+		require.InDelta(t, float32(list.W-list.BarWidth()), row1.W, 0)
 		require.Equal(t, -1, a11yIndexOfName(nodes, "R0"))
 		require.Equal(t, -1, a11yIndexOfName(nodes, "R3"))
 	})
@@ -357,10 +357,10 @@ func TestViewItems(t *testing.T) {
 		for i, name := range []string{"Alpha", "Beta"} {
 			item := a11yByName(t, nodes, name)
 			require.Equal(t, uint16(rasm.RoleListBoxOption), item.Role)
-			require.Equal(t, float32(list.X), item.X)
-			require.Equal(t, float32(list.RowY(i)), item.Y)
-			require.Equal(t, float32(list.W-list.BarWidth()), item.W)
-			require.Equal(t, float32(list.RowHeight()), item.H)
+			require.InDelta(t, float32(list.X), item.X, 0)
+			require.InDelta(t, float32(list.RowY(i)), item.Y, 0)
+			require.InDelta(t, float32(list.W-list.BarWidth()), item.W, 0)
+			require.InDelta(t, float32(list.RowHeight()), item.H, 0)
 			require.NotZero(t, item.Flags&rasm.A11ySelectable)
 
 			if i == 1 {
@@ -372,7 +372,7 @@ func TestViewItems(t *testing.T) {
 
 		alpha := a11yByName(t, nodes, "Alpha")
 		require.True(t, a11y.Action(ctx, &rasm.A11yRequest{ID: alpha.ID, Action: rasm.A11yClick}))
-		require.Equal(t, 0.0, list.Value)
+		require.InDelta(t, 0.0, list.Value, 0)
 	})
 }
 

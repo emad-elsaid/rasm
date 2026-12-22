@@ -24,7 +24,11 @@ func TestGlAPI_BuildProgram(t *testing.T) {
 		require.NoError(t, os.WriteFile(vert, []byte(frame.VertexShaderES), 0o600))
 		require.NoError(t, os.WriteFile(frag, []byte(frame.FragmentShaderES), 0o600))
 
-		out, err := exec.Command("glslangValidator", "-l", vert, frag).CombinedOutput()
+		cmd := exec.Command("glslangValidator", "-l", "sink.vert", "sink.frag")
+
+		cmd.Dir = dir
+
+		out, err := cmd.CombinedOutput()
 		require.NoError(t, err, "%s", out)
 	})
 
@@ -73,7 +77,7 @@ func TestGlAPI_BuildProgram(t *testing.T) {
 
 		if ok == 0 {
 			t.Error(b.gl.infoLog(func(buf []byte, n *int32) {
-				b.gl.getProgramInfoLog(b.prog, int32(len(buf)), n, buf)
+				b.gl.getProgramInfoLog(b.prog, glShaderInfoLogLimit, n, buf)
 			}))
 		}
 

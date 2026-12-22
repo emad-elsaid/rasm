@@ -62,7 +62,7 @@ func TestNew(t *testing.T) {
 
 			_, drawErr := ctx.Render(dst, 401, 80, false)
 			require.NoError(t, drawErr)
-			require.Equal(t, float64(9*(j+1)), seek)
+			require.InDelta(t, float64(9*(j+1)), seek, 0)
 			require.NotEqual(t, line, row[x])
 			require.Equal(t, row[x-1], row[x+1])
 		}
@@ -80,7 +80,7 @@ func TestNew(t *testing.T) {
 		ctx.Press(40, 50, 0)
 		ctx.Motion(80, 50, 0)
 		ctx.Release(80, 50, 0)
-		require.Equal(t, 0.1, w.Events()[0].Start)
+		require.InDelta(t, 0.1, w.Events()[0].Start, 0)
 		w.SetView(0, 2)
 		w.SetEvents([]timeline.Event{{Start: 1.2, Duration: 0.2}, {Start: 0.3, Duration: 0.2}})
 
@@ -90,7 +90,7 @@ func TestNew(t *testing.T) {
 		ctx.Press(260, 50, 0)
 		ctx.Motion(40, 50, 0)
 		ctx.Release(40, 50, 0)
-		require.Equal(t, 0.1, w.Events()[0].Start)
+		require.InDelta(t, 0.1, w.Events()[0].Start, 0)
 	})
 	t.Run("changing selection discards active preview", func(t *testing.T) {
 		w := timeline.New(timeline.Opt{Editable: true, Step: 1})
@@ -105,10 +105,10 @@ func TestNew(t *testing.T) {
 		require.NoError(t, drawErr)
 		ctx.Press(80, 50, 0)
 		ctx.Motion(100, 50, 0)
-		require.Equal(t, 15.0, w.Events()[0].Start)
+		require.InDelta(t, 15.0, w.Events()[0].Start, 0)
 		w.Select(-1)
 		ctx.Cancel(0)
-		require.Equal(t, 10.0, w.Events()[0].Start)
+		require.InDelta(t, 10.0, w.Events()[0].Start, 0)
 	})
 	t.Run("drag a clipped clip then cancel", func(t *testing.T) {
 		w := timeline.New(timeline.Opt{Editable: true, Step: 1})
@@ -123,9 +123,9 @@ func TestNew(t *testing.T) {
 		require.NoError(t, drawErr)
 		ctx.Press(80, 50, 0)
 		ctx.Motion(100, 50, 0)
-		require.Equal(t, 15.0, w.Events()[0].Start)
+		require.InDelta(t, 15.0, w.Events()[0].Start, 0)
 		ctx.Cancel(0)
-		require.Equal(t, 10.0, w.Events()[0].Start)
+		require.InDelta(t, 10.0, w.Events()[0].Start, 0)
 	})
 	t.Run("move selected events between tracks and snap as a group", func(t *testing.T) {
 		var saved []timeline.Event
@@ -196,8 +196,8 @@ func TestNew(t *testing.T) {
 		ctx.Press(320, 5, rasm.Shift)
 		ctx.Motion(100, 5, rasm.Shift)
 		ctx.Release(79, 5, rasm.Shift)
-		require.Equal(t, 20.0, start)
-		require.Equal(t, 80.0, end)
+		require.InDelta(t, 20.0, start, 0)
+		require.InDelta(t, 80.0, end, 0)
 	})
 	t.Run("fixed headers and full child width under clipping", func(t *testing.T) {
 		a, b := button.New("A", button.Opt{}), button.New("B", button.Opt{})
@@ -296,24 +296,24 @@ func TestNew(t *testing.T) {
 
 		a, b := w.View()
 
-		require.Equal(t, 5.0, a)
-		require.Equal(t, 85.0, b)
+		require.InDelta(t, 5.0, a, 0)
+		require.InDelta(t, 85.0, b, 0)
 		ctx.Wheel(100, 5, -1, rasm.Ctrl)
 
 		a, b = w.View()
-		require.Equal(t, 0.0, a)
-		require.Equal(t, 100.0, b)
+		require.InDelta(t, 0.0, a, 0)
+		require.InDelta(t, 100.0, b, 0)
 		ctx.Wheel(100, 5, -1, rasm.Shift)
 
 		a, b = w.View()
 
-		require.Equal(t, 10.0, a)
-		require.Equal(t, 110.0, b)
+		require.InDelta(t, 10.0, a, 0)
+		require.InDelta(t, 110.0, b, 0)
 		ctx.Scroll(100, 5, -1, 0, 0)
 
 		a, b = w.View()
-		require.Equal(t, 0.0, a)
-		require.Equal(t, 100.0, b)
+		require.InDelta(t, 0.0, a, 0)
+		require.InDelta(t, 100.0, b, 0)
 	})
 	t.Run("child input and replacement", func(t *testing.T) {
 		clicks := 0

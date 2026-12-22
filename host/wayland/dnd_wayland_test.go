@@ -1,7 +1,9 @@
 //go:build linux && !js
 
-// Drag-and-drop tests: synthetic wl_data_device events and payload parsing.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Drag-and-drop tests: synthetic wl_data_device events and payload parsing.
+
 package wayland
 
 import (
@@ -20,7 +22,7 @@ import (
 )
 
 func putFixed(buf []byte, v float32) {
-	wl.PutUint32(buf, uint32(int32(v*256)))
+	wl.PutFixed(buf, float64(v))
 }
 
 func enterBytes(serial, surfaceID uint32, x, y float32, offerID uint32) []byte {
@@ -84,14 +86,14 @@ func TestHostState_DragEnter(t *testing.T) {
 
 		enter := (*events)[0]
 		require.Equal(t, DragEnter, enter.Phase)
-		require.Equal(t, 12.5, enter.X)
-		require.Equal(t, 7.25, enter.Y)
+		require.InDelta(t, 12.5, enter.X, 0)
+		require.InDelta(t, 7.25, enter.Y, 0)
 		require.Equal(t, "text/uri-list", enter.Mime, "URI lists win over text")
 
 		d.Dispatch(3, -1, motionBytes(20, 30))
 		require.Len(t, *events, 2)
 		require.Equal(t, DragMotion, (*events)[1].Phase)
-		require.Equal(t, float64(20), (*events)[1].X)
+		require.InDelta(t, 20, (*events)[1].X, 0)
 
 		d.Dispatch(4, -1, nil)
 		require.Len(t, *events, 3)
@@ -275,21 +277,23 @@ func TestWindow_DragStart(t *testing.T) {
 		}
 
 		if socket := os.Getenv("RASM_SWAY_TEST_SOCKET"); socket != "" {
-			cursor := func(action string) {
-				out, err := exec.Command("swaymsg", "-s", socket, "seat seat0 cursor "+action).CombinedOutput()
+			cursor := func(cmd *exec.Cmd) {
+				cmd.Env = append(os.Environ(), "SWAYSOCK="+socket)
+
+				out, err := cmd.CombinedOutput()
 				require.NoError(t, err, "%s", out)
 			}
 
 			wait("frame", func() bool { return win.frameCB == nil })
-			cursor("set 512 384")
+			cursor(exec.Command("swaymsg", "seat seat0 cursor set 512 384"))
 			wait("pointer focus", func() bool { return h.pointerWin == win })
-			cursor("press button1")
+			cursor(exec.Command("swaymsg", "seat seat0 cursor press button1"))
 
-			defer cursor("release button1")
+			defer cursor(exec.Command("swaymsg", "seat seat0 cursor release button1"))
 
 			wait("press", func() bool { return h.buttons == rasm.Button1 })
 			require.True(t, win.DragStart("hello", []string{"file:///tmp/a"}))
-			cursor("move 1 0")
+			cursor(exec.Command("swaymsg", "seat seat0 cursor move 1 0"))
 			wait("drag entry", func() bool { return h.drag != nil && h.drag.win == win })
 
 			return

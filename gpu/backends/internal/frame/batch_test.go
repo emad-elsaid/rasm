@@ -1,7 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Tests for the browser-free half: geometry expansion, batching, texture
 // coordinates and Capabilities. No GL, no canvas.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
+
 package frame
 
 import (
@@ -46,7 +47,7 @@ func tri() ([][2]float32, [][4]float32) {
 func TestBuilder_Sink(t *testing.T) {
 	t.Run("BuilderSinkOmitsTextureCallbacks", func(t *testing.T) {
 		b := &Builder{}
-		s := b.Sink().(*gpu.FuncSink)
+		s := b.Sink()
 
 		require.NotNil(t, s.BeginFrameFunc)
 		require.NotNil(t, s.ScissorFunc)
@@ -281,8 +282,8 @@ func TestBuilder_Points(t *testing.T) {
 		require.Equal(t, segs*3, draws[0].Count)
 
 		v := decodeVertices(t, b.Data())
-		require.Equal(t, float32(50), v[0].x)
-		require.Equal(t, float32(50), v[0].y)
+		require.InDelta(t, 50, v[0].x, 0)
+		require.InDelta(t, 50, v[0].y, 0)
 
 		for _, p := range v {
 			d := math.Hypot(float64(p.x-50), float64(p.y-50))

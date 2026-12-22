@@ -1,8 +1,10 @@
 //go:build linux && !js
 
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // text-input-v3 mapping: pending events, done ordering, caret rectangle and
 // the enable/disable transitions, with real Rasm fields and a fake protocol.
-// SPDX-License-Identifier: GPL-3.0-or-later
+
 package wayland
 
 import (
@@ -277,25 +279,11 @@ func u32(v uint32) []byte {
 }
 
 func tiPreedit(text string, begin, end int32) []byte {
-	strLen := len(text) + 1
-	pad := (strLen + 3) &^ 3
-	buf := make([]byte, 4+pad+8)
-	wl.PutUint32(buf[0:], uint32(strLen))
-	copy(buf[4:], text)
-	wl.PutUint32(buf[4+pad:], uint32(begin))
-	wl.PutUint32(buf[8+pad:], uint32(end))
-
-	return buf
+	return encode(0, 0, text, begin, end)[8:]
 }
 
 func tiCommit(text string) []byte {
-	strLen := len(text) + 1
-	pad := (strLen + 3) &^ 3
-	buf := make([]byte, 4+pad)
-	wl.PutUint32(buf[0:], uint32(strLen))
-	copy(buf[4:], text)
-
-	return buf
+	return encodeString(0, 0, text)[8:]
 }
 
 func tiDelete(before, after uint32) []byte {

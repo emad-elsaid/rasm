@@ -1,5 +1,7 @@
-// Frames sharing an animated image source from several goroutines.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Frames sharing an animated image source from several goroutines.
+
 package rasm_test
 
 import (
@@ -33,7 +35,7 @@ func writeTestGIF(t *testing.T) string {
 	}
 	g := &gif.GIF{Image: []*image.Paletted{frame(0), frame(1)}, Delay: []int{5, 5}}
 	path := filepath.Join(t.TempDir(), "anim.gif")
-	f, err := os.Create(path)
+	f, err := os.Create(filepath.Clean(path))
 	require.NoError(t, err)
 	require.NoError(t, gif.EncodeAll(f, g))
 	require.NoError(t, f.Close())

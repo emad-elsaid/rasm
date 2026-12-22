@@ -103,7 +103,7 @@ func TestNew(t *testing.T) {
 		events := badge.New("events", badge.Opt{Events: true, ViewEvents: true})
 
 		require.Zero(t, fixed.Weight)
-		require.Equal(t, float32(2), weighted.Weight)
+		require.InDelta(t, float32(2), weighted.Weight, 0)
 		require.Equal(t, 1, filled.Fill)
 		require.False(t, disabled.Enabled())
 		require.False(t, hidden.Visible())

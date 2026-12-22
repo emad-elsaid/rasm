@@ -158,7 +158,7 @@ func TestNodeEditor_ReplaceLinks(t *testing.T) {
 	require.Equal(t, indexedLink{0, 0, 1, 0}, links[0])
 	require.Equal(t, []string{"0 0 1 0"}, editor.Items)
 	require.Equal(t, NodeEventLinks, int(events[len(events)-1].a))
-	require.Equal(t, float64(1), events[len(events)-1].b)
+	require.InDelta(t, float64(1), events[len(events)-1].b, 0)
 
 	l, ok := inputLinked(editor, 1, 0)
 	require.True(t, ok)
@@ -182,14 +182,16 @@ func TestNodeEditor_ReplaceLinks(t *testing.T) {
 	removeInputLink(editor, 1, 0)
 	require.Empty(t, linksGet(editor))
 	require.Equal(t, NodeEventLinks, int(events[len(events)-1].a))
-	require.Equal(t, float64(0), events[len(events)-1].b)
+	require.InDelta(t, float64(0), events[len(events)-1].b, 0)
 }
 
 func TestRemoveNode(t *testing.T) {
 	build := func(t *testing.T) (*NodeEditor, []*graphnode.GraphNode) {
+		t.Helper()
+
 		_, editor := nodeRig(t, 700, 500)
 
-		var nodes []*graphnode.GraphNode
+		nodes := make([]*graphnode.GraphNode, 0, 4)
 
 		for i, l := range []string{"A", "B", "C", "D"} {
 			nodes = append(nodes, nodeAdd(t, editor, l, float32(20+i*10), 20, []string{"o|Out|float", "i|In|float"}))

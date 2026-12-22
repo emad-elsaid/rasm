@@ -21,7 +21,9 @@ func TestDevice_NewTarget(t *testing.T) {
 	r := gpu.NewRaster(8, 8)
 	r.AttachSink(b.Sink())
 
-	d := r.Device().(*Device)
+	d, ok := r.Device().(*Device)
+	require.True(t, ok)
+
 	target, err := d.NewTarget(4, 4)
 	require.NoError(t, err)
 
@@ -29,7 +31,8 @@ func TestDevice_NewTarget(t *testing.T) {
 
 	r.BeginFrame(8, 8)
 	require.NoError(t, target.Render(func(c gpu.Context) error {
-		ctx := c.(*Context)
+		ctx, ok := c.(*Context)
+		require.True(t, ok)
 		require.NotEqual(t, uintptr(unsafe.Pointer(b.context)), ctx.DeviceContext())
 
 		color := [4]float32{0, 1, 0, 1}

@@ -121,7 +121,7 @@ func TestNew(t *testing.T) {
 
 		// the swatch's own press toggles (the owns-popup branch)
 		picker = openPicker(t, ctx, sw)
-		require.Equal(t, 1, len(ctx.Popups))
+		require.Len(t, ctx.Popups, 1)
 		sw.Press(&rasm.InputEvent{})
 		require.Zero(t, ctx.PopupCount())
 
@@ -134,7 +134,7 @@ func TestColorPicker_SetRGB(t *testing.T) {
 	p := colorpicker.New(sw)
 	p.Tabs.Reset()
 	require.Equal(t, "R", p.Sliders[0].Label)
-	require.Equal(t, float64(1), p.Sliders[0].Value)
+	require.InDelta(t, float64(1), p.Sliders[0].Value, 0)
 }
 
 func TestColorPicker_Arrange(t *testing.T) {
@@ -146,7 +146,7 @@ func TestColorPicker_Arrange(t *testing.T) {
 	w, h := rasm.Natural(p, rd)
 	rasm.Arrange(p, 0, 0, w, h, rd)
 	require.True(t, p.AlphaSlider.Visible())
-	require.Greater(t, p.AlphaSlider.W, 0)
+	require.Positive(t, p.AlphaSlider.W)
 
 	alphaH := h
 
@@ -373,8 +373,8 @@ func TestColorPicker_HSV(t *testing.T) {
 
 		// right of the wheel: hue 3/4 (blue-violet)
 		right := pixel(r, int(cx+rad-8), int(cy))
-		require.True(t, right>>16&0xff < right&0xff, "right side is blue, got %08x", right)
-		require.True(t, right>>8&0xff < 80, "right side has little green, got %08x", right)
+		require.Less(t, right>>16&0xff, right&0xff, "right side is blue, got %08x", right)
+		require.Less(t, right>>8&0xff, uint32(80), "right side has little green, got %08x", right)
 
 		// value strip: top at full value, bottom black
 		strip := p.ValueStrip

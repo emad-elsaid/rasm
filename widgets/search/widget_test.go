@@ -39,7 +39,7 @@ func TestNew(t *testing.T) {
 		fieldtest.Draw(rd, root)
 
 		icon := fieldtest.CountAbove(rd.R, s.X, s.Y, s.X+rd.IconSize()+4, s.Y+s.H, 90)
-		require.Greater(t, icon, 0, "the magnifier paints over the field")
+		require.Positive(t, icon, "the magnifier paints over the field")
 
 		_, root2, tf := fieldtest.Layout(t, text.New("", "", text.Opt{}))
 		fieldtest.Draw(rd, root2)

@@ -36,7 +36,7 @@ func newBareBrowser(dir string) *filemodel.Browser {
 
 func writeFile(t *testing.T, path string, size int, mtime time.Time) {
 	t.Helper()
-	require.NoError(t, os.WriteFile(path, make([]byte, size), 0o644))
+	require.NoError(t, os.WriteFile(path, make([]byte, size), 0o600))
 	require.NoError(t, os.Chtimes(path, mtime, mtime))
 }
 
@@ -119,7 +119,7 @@ func TestEntryDetails(t *testing.T) {
 
 func TestReadDir(t *testing.T) {
 	dir := t.TempDir()
-	require.NoError(t, os.Mkdir(filepath.Join(dir, "d"), 0o755))
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "d"), 0o750))
 	require.NoError(t, os.Symlink(filepath.Join(dir, "d"), filepath.Join(dir, "lnk")))
 	require.NoError(t, os.Symlink(filepath.Join(dir, "nope"), filepath.Join(dir, "dead")))
 
@@ -144,11 +144,11 @@ func TestFilterSort(t *testing.T) {
 		writeFile(t, filepath.Join(dir, "a10.txt"), 300, base.Add(-1*time.Hour))
 		writeFile(t, filepath.Join(dir, "a2.txt"), 200, base.Add(-2*time.Hour))
 		writeFile(t, filepath.Join(dir, ".hidden"), 10, base)
-		require.NoError(t, os.Mkdir(filepath.Join(dir, "Zdir"), 0o755))
+		require.NoError(t, os.Mkdir(filepath.Join(dir, "Zdir"), 0o750))
 
 		f := newBareBrowser(dir)
 		require.Empty(t, f.Err)
-		require.Equal(t, 1+4+1, len(f.All)) // "..", Zdir, three files, hidden
+		require.Len(t, f.All, 1+4+1) // "..", Zdir, three files, hidden
 		require.Equal(t, []string{"..", "Zdir", "a2.txt", "a10.txt", "b.txt"}, visibleNames(f))
 
 		t.Run("hidden", func(t *testing.T) {
@@ -223,6 +223,8 @@ func TestFilterSort(t *testing.T) {
 
 	t.Run("FBActiveFollowsEntryAcrossSort", func(t *testing.T) {
 		setup := func(t *testing.T) (string, *filemodel.Browser) {
+			t.Helper()
+
 			dir := t.TempDir()
 			for _, n := range []string{"a", "b", "c"} {
 				writeFile(t, filepath.Join(dir, n), 1, time.Now())

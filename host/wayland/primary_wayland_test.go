@@ -1,7 +1,9 @@
 //go:build linux && !js
 
-// Primary selection state and its separation from the clipboard.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Primary selection state and its separation from the clipboard.
+
 package wayland
 
 import (

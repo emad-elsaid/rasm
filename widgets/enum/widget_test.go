@@ -112,10 +112,10 @@ func TestPickerEnumSegment(t *testing.T) {
 			s := pickerEnumSegment(rd, enum, i)
 			item := menutest.A11yByName(t, nodes, name)
 			require.Equal(t, uint16(rasm.RoleRadio), item.Role)
-			require.Equal(t, float32(s.Xmin), item.X)
-			require.Equal(t, float32(s.Ymin), item.Y)
-			require.Equal(t, float32(s.W()), item.W)
-			require.Equal(t, float32(s.H()), item.H)
+			require.InDelta(t, float32(s.Xmin), item.X, 0)
+			require.InDelta(t, float32(s.Ymin), item.Y, 0)
+			require.InDelta(t, float32(s.W()), item.W, 0)
+			require.InDelta(t, float32(s.H()), item.H, 0)
 			require.NotZero(t, item.Flags&rasm.A11yCheckable)
 
 			if i == int(enum.Value) {
@@ -125,7 +125,7 @@ func TestPickerEnumSegment(t *testing.T) {
 
 		high := menutest.A11yByName(t, nodes, "High")
 		require.True(t, a11y.Action(ctx, &rasm.A11yRequest{ID: high.ID, Action: rasm.A11yClick}))
-		require.Equal(t, 2.0, enum.Value)
+		require.InDelta(t, 2.0, enum.Value, 0)
 	})
 }
 

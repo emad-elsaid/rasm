@@ -74,12 +74,12 @@ func TestAttach(t *testing.T) {
 		require.Same(t, ctx.Root, i.Selected)
 		panel.Key("", "z", rasm.Ctrl)
 
-		require.Equal(t, float32(5), ctx.Root.Weight)
-		require.Equal(t, float32(2), b.Weight)
+		require.InDelta(t, float32(5), ctx.Root.Weight, 0)
+		require.InDelta(t, float32(2), b.Weight, 0)
 		panel.Key("", "y", rasm.Ctrl)
-		require.Equal(t, edited, b.Weight)
+		require.InDelta(t, edited, b.Weight, 0)
 		i.undoEdit()
-		require.Equal(t, float32(2), b.Weight)
+		require.InDelta(t, float32(2), b.Weight, 0)
 		i.selectNode(nil)
 	})
 	t.Run("popup is a visual root", func(t *testing.T) {
@@ -173,14 +173,14 @@ func TestAttach(t *testing.T) {
 		panel.Release(x+64, y, 0)
 		require.NotEqual(t, before, b.Weight)
 		i.undoEdit()
-		require.Equal(t, before, b.Weight)
+		require.InDelta(t, before, b.Weight, 0)
 		i.Refresh()
 		panel.Press(x+10, y, 0)
 		panel.Motion(x+40, y, 0)
 		panel.Key("", "Escape", 0)
 		panel.Release(x+40, y, 0)
 
-		require.Equal(t, before, b.Weight)
+		require.InDelta(t, before, b.Weight, 0)
 		require.Empty(t, i.undo)
 		panel.Key("", "y", rasm.Ctrl)
 		require.NotEqual(t, before, b.Weight)
@@ -209,7 +209,7 @@ func TestAttach(t *testing.T) {
 		require.NotEqual(t, pad, stackOf(ctx.Root).Padding)
 
 		i.undoEdit()
-		require.Equal(t, weight, ctx.Root.Weight)
+		require.InDelta(t, weight, ctx.Root.Weight, 0)
 		require.Equal(t, pad, stackOf(ctx.Root).Padding)
 	})
 
@@ -356,7 +356,9 @@ func TestAttach(t *testing.T) {
 		defer b.SetEnabled(true)
 
 		i.Refresh()
-		require.True(t, id == a.entries[int(a.rows.Value)].ID)
+
+		sameSelection := id == a.entries[int(a.rows.Value)].ID
+		require.True(t, sameSelection)
 	})
 	t.Run("console retains newest thousand lines", func(t *testing.T) {
 		i.command("clear")

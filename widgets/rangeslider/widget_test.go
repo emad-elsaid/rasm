@@ -96,13 +96,13 @@ func TestRangeSlider_Drag(t *testing.T) {
 		s.Press(105, 30, 0)
 		s.Motion(159, 30, 0)
 		s.Release(159, 30, 0)
-		require.Equal(t, .75, w.ScalarValue())
+		require.InDelta(t, .75, w.ScalarValue(), 0)
 		s.Key("", "space", 0)
 		s.Key("", "Left", 0)
 
 		lo, hi := w.Values()
 
-		require.Equal(t, .25, lo)
-		require.Equal(t, .75, hi)
+		require.InDelta(t, .25, lo, 0)
+		require.InDelta(t, .75, hi, 0)
 	})
 }

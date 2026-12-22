@@ -140,7 +140,7 @@ func blendBytes(d, s [4]uint8) [4]uint8 {
 	var o [4]uint8
 
 	for i := range 3 {
-		o[i] = uint8((int(s[i])*f + int(d[i])*nf + 128) >> 8)
+		o[i] = uint8((int(s[i])*f + int(d[i])*nf + 128) >> 8 & 0xff)
 	}
 
 	o[3] = 255

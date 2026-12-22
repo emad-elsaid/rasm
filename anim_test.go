@@ -33,7 +33,7 @@ func TestContext_SetAnimationClock(t *testing.T) {
 		now += time.Second
 
 		ctx.animStep()
-		require.Equal(t, float32(1), last.Anim)
+		require.InDelta(t, float32(1), last.Anim, 0)
 	})
 
 	t.Run("ContextAnimationClocksAreIndependent", func(t *testing.T) {
@@ -54,8 +54,8 @@ func TestContext_SetAnimationClock(t *testing.T) {
 		ctx2.AnimBegin(n2)
 
 		if !anim.Available() {
-			require.Equal(t, float32(1), n1.Anim)
-			require.Equal(t, float32(1), n2.Anim)
+			require.InDelta(t, float32(1), n1.Anim, 0)
+			require.InDelta(t, float32(1), n2.Anim, 0)
 			require.False(t, ctx1.Animating())
 			require.False(t, ctx2.Animating())
 
@@ -88,8 +88,8 @@ func TestContext_SetAnimationClock(t *testing.T) {
 		now1New = 100500 * time.Millisecond
 
 		ctx1.animStep()
-		require.Equal(t, float32(1), n1.Anim)
-		require.Len(t, ctx1.Anim, 0)
+		require.InDelta(t, float32(1), n1.Anim, 0)
+		require.Empty(t, ctx1.Anim)
 		require.Len(t, ctx2.Anim, 1)
 	})
 

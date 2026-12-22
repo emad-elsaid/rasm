@@ -1,6 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Tests for the touch model: tap, double tap, long press, the slop
 // scroll, fling, two-finger pan/magnify/rotate and cancel.
-// SPDX-License-Identifier: GPL-3.0-or-later
+
 package rasm
 
 import (
@@ -133,7 +135,12 @@ func TestContext_Touch(t *testing.T) {
 
 		var click PointerEvent
 
-		BindEvent(ctx, BuiltinKind(EvContextClick), func(e Event) { click = e.(PointerEvent) })
+		BindEvent(ctx, BuiltinKind(EvContextClick), func(e Event) {
+			var ok bool
+
+			click, ok = e.(PointerEvent)
+			require.True(t, ok)
+		})
 
 		ctx.Touch(1, TouchDown, 30, 30, 1000*time.Millisecond, 0)
 
@@ -160,7 +167,7 @@ func TestContext_Touch(t *testing.T) {
 		w := lastWheel(log)
 		require.NotNil(t, w)
 		require.Equal(t, ScrollDrag, w.Phase)
-		require.Equal(t, float32(4), w.WheelY, "scrolled from just past the slop")
+		require.InDelta(t, float32(4), w.WheelY, 0, "scrolled from just past the slop")
 
 		ctx.Touch(1, TouchMove, 100, 136, 1015*time.Millisecond, 0)
 		require.Equal(t, 1, ctx.Touch(1, TouchUp, 100, 160, 1020*time.Millisecond, 0))

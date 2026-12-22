@@ -1,7 +1,9 @@
 //go:build linux && !js
 
-// Wayland input mapping through the protocol handlers.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Wayland input mapping through the protocol handlers.
+
 package wayland
 
 import (
@@ -143,14 +145,14 @@ func TestHostState_PointerMotion(t *testing.T) {
 		win.relativeMotion(50.25, -5)
 	}
 
-	require.Equal(t, 253.0, h.px)
+	require.InDelta(t, 253.0, h.px, 0)
 	require.Zero(t, ctx.OffX)
 	require.Equal(t, 40, ctx.PointerX)
 	h.pointerButton(wl.PointerButtonEvent{Button: evdevBtnLeft})
 	require.Nil(t, display.Context().GetProxy(lockID))
 	require.False(t, win.locked)
-	require.Equal(t, 40.0, h.px)
-	require.Equal(t, 20.0, h.py)
+	require.InDelta(t, 40.0, h.px, 0)
+	require.InDelta(t, 20.0, h.py, 0)
 }
 
 func TestHostState_KeyboardKey(t *testing.T) {
