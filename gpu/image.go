@@ -209,6 +209,48 @@ type imageMapping struct {
 	x0, y0, x1, y1 int
 }
 
+type scaledImage struct {
+	key     PixmapKey
+	mapping imageMapping
+	pixels  []uint32
+}
+
+// Cache one filtered rectangle before compositing, only for immutable image frames.
+func (r *Raster) scaledPixels(img *Pixmap, m imageMapping, ga uint32, keep bool) ([]uint32, bool) {
+	width, height := m.x1-m.x0, m.y1-m.y0
+	if img.Key == (PixmapKey{}) || img.Stream != 0 || width > maxScratchBytes/4/height {
+		return nil, false
+	}
+
+	if r.scaled == nil {
+		r.scaled = &scaledImage{}
+	}
+
+	s := r.scaled
+	if s.key == img.Key && s.mapping == m {
+		for y := m.y0; y < m.y1; y++ {
+			row := r.row(y)[m.x0:m.x1]
+			start := (y - m.y0) * width
+
+			for i, c := range s.pixels[start : start+width] {
+				putImagePx(&row[i], c, ga, keep)
+			}
+		}
+
+		return nil, true
+	}
+
+	n := width * height
+	if cap(s.pixels) < n {
+		s.pixels = make([]uint32, n)
+	}
+
+	s.key, s.mapping = img.Key, m
+	s.pixels = s.pixels[:n]
+
+	return s.pixels, false
+}
+
 func (m imageMapping) aligned() bool {
 	return m.w == m.sw && m.h == m.sh && pixelAligned(m.x, m.y) && pixelAligned(m.sx, m.sy)
 }
@@ -283,6 +325,18 @@ func (m imageMapping) texelBounds(img *Pixmap) (int, int, int, int) {
 }
 
 func (r *Raster) scaleARGB(img *Pixmap, m imageMapping, ga uint32, nearest, keep bool) {
+	var pixels []uint32
+
+	if !nearest {
+		var drawn bool
+
+		pixels, drawn = r.scaledPixels(img, m, ga, keep)
+
+		if drawn {
+			return
+		}
+	}
+
 	ix0, iy0, ix1, iy1 := m.texelBounds(img)
 	kx, ky := m.sw/m.w, m.sh/m.h
 
@@ -322,6 +376,9 @@ func (r *Raster) scaleARGB(img *Pixmap, m imageMapping, ga uint32, nearest, keep
 				xa, xb := clampi(tx, ix0, ix1), clampi(tx+1, ix0, ix1)
 
 				c = bilerp(ra[xa], ra[xb], rb[xa], rb[xb], fx, fy)
+				if pixels != nil {
+					pixels[(py-m.y0)*(m.x1-m.x0)+px-m.x0] = c
+				}
 			}
 
 			putImagePx(&row[px], c, ga, keep)

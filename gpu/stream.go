@@ -23,6 +23,8 @@ func sinkFunc(s Sink) *FuncSink {
 func (r *Raster) AttachSink(s Sink) {
 	if s != nil {
 		r.cpu = nil
+		r.disc = nil
+		r.scaled = nil
 		r.stream = &sinkState{}
 	} else if r.sink != nil {
 		r.stream = nil

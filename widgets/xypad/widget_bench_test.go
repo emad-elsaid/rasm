@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package xypad
+
+import (
+	"testing"
+
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
+)
+
+func BenchmarkWidget(b *testing.B) {
+	coretest.MeasureWidget(b, func() rasm.Widget {
+		return New("Position", 0.4, 0.6, Opt{})
+	})
+}

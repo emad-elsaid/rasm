@@ -20,6 +20,28 @@ func TestPremulOver(t *testing.T) {
 }
 
 func TestRaster_DrawImage(t *testing.T) {
+	t.Run("Scaled frame reuse", func(t *testing.T) {
+		img := &Pixmap{W: 2, H: 1, PX: []uint32{0xffff0000, 0x80008000}, Key: NewPixmapKey()}
+		r := NewRaster(16, 12)
+		r.DrawImage(0, 0, 16, 12, img, nil, 1, 0)
+
+		for _, update := range []bool{false, true} {
+			if update {
+				img.PX[0] = 0xff0000ff
+				img.Key = img.Key.WithFrame(1)
+			}
+
+			fresh := NewRaster(16, 12)
+			for _, target := range []*Raster{r, fresh} {
+				target.SetAlpha(true)
+				target.FillRect(0, 0, 16, 12, [4]float32{0.2, 0.4, 0.8, 1})
+				target.DrawImage(0, 0, 16, 12, img, nil, 0.5, 0)
+			}
+
+			require.Equal(t, fresh.Pixels(), r.Pixels())
+		}
+	})
+
 	t.Run("DrawImage1To1IsCopy", func(t *testing.T) {
 		img := &Pixmap{
 			W: 4, H: 4, Format: PixmapARGB,

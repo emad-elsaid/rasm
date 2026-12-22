@@ -118,5 +118,5 @@ func (t *Trace) raster(tint [3]uint8) *gpu.Pixmap {
 		}
 	}
 
-	return &gpu.Pixmap{W: side, H: side, PX: pixels}
+	return &gpu.Pixmap{W: side, H: side, PX: pixels, Key: gpu.NewPixmapKey()}
 }

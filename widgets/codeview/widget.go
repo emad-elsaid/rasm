@@ -235,6 +235,10 @@ func (w *Codeview) measureLines(rd *rasm.Renderer) {
 }
 
 func highlight(language, text string) (tokens []chroma.Token) {
+	if language == "" {
+		return nil
+	}
+
 	// Some Chroma lexers panic on incomplete input.
 	defer func() {
 		if recover() != nil {

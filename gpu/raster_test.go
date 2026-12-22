@@ -209,6 +209,12 @@ func TestRaster_RoundRect(t *testing.T) {
 }
 
 func TestRaster_Circle(t *testing.T) {
+	t.Run("Distant center", func(t *testing.T) {
+		r := NewRaster(8, 8)
+		r.Circle(1<<26, 4.5, 1<<26, 0, [4]float32{1, 0, 0, 1})
+		require.Equal(t, uint32(0x00800000), px(r, 0, 4))
+	})
+
 	r := NewRaster(12, 12)
 	red := [4]float32{1, 0, 0, 1}
 	r.Circle(5, 5, 3, 0, red)
@@ -563,6 +569,21 @@ func TestRaster_Points(t *testing.T) {
 }
 
 func TestRaster_Gradient(t *testing.T) {
+	t.Run("Translucent strips blend each destination", func(t *testing.T) {
+		r := NewRaster(8, 8)
+		r.SetAlpha(true)
+		r.FillRect(0, 4, 8, 4, [4]float32{0, 0, 1, 1})
+
+		red := [4]float32{1, 0, 0, 0.5}
+		green := [4]float32{0, 1, 0, 0.5}
+		r.Gradient(0, 0, 8, 8, red, green, green, red)
+		require.Equal(t, uint32(0x80780800), px(r, 0, 0))
+		require.Equal(t, uint32(0xff780880), px(r, 0, 4))
+
+		r.Gradient(0, 0, 8, 8, red, red, green, green)
+		require.Equal(t, uint32(0xc0b40c00), px(r, 0, 0))
+	})
+
 	r := NewRaster(10, 10)
 	tl := [4]float32{1, 0, 0, 1}
 	tr := [4]float32{0, 1, 0, 1}
@@ -574,6 +595,32 @@ func TestRaster_Gradient(t *testing.T) {
 }
 
 func TestRaster_HSVCircle(t *testing.T) {
+	t.Run("Repaint over a new background", func(t *testing.T) {
+		r := NewRaster(48, 48)
+		r.HSVCircle(21.5, 21, 20, 1)
+
+		for _, tc := range []struct {
+			x, radius, value float32
+		}{
+			{21.5, 20, 1},
+			{21.5, 20, 0.5},
+			{22, 20, 0.5},
+			{22, 17, 0.5},
+			{22, 17, 0.5},
+		} {
+			fresh := NewRaster(48, 48)
+			for _, target := range []*Raster{r, fresh} {
+				target.SetAlpha(true)
+				target.FillRect(0, 0, 48, 48, [4]float32{0.2, 0.4, 0.8, 1})
+
+				view := target.View(7, 4, 39, 43)
+				view.HSVCircle(tc.x, 21, tc.radius, tc.value)
+			}
+
+			require.Equal(t, fresh.Pixels(), r.Pixels())
+		}
+	})
+
 	r := NewRaster(42, 42)
 	r.HSVCircle(21, 21, 20, 1)
 	require.Equal(t, byte(0xFF), byte(px(r, 21, 38)>>16&255)) // bottom: red lane saturated
@@ -586,6 +633,19 @@ func TestRaster_HSVCircle(t *testing.T) {
 }
 
 func TestRaster_Sphere(t *testing.T) {
+	t.Run("Repaint translucent sphere", func(t *testing.T) {
+		r := NewRaster(32, 32)
+		for _, z := range []float32{1, 1, -1} {
+			fresh := NewRaster(32, 32)
+			for _, target := range []*Raster{r, fresh} {
+				target.Clear(0, 0, 32, 32)
+				target.Sphere(16, 16, 15, [3]float32{0, 0, z}, [4]float32{1, 0.5, 0, 0.4})
+			}
+
+			require.Equal(t, fresh.Pixels(), r.Pixels())
+		}
+	})
+
 	r := NewRaster(24, 24)
 	r.Sphere(12, 12, 8, [3]float32{0, 0, 1}, [4]float32{0.2, 0.4, 0.6, 1})
 	require.Equal(t, byte(0xFF), byte(px(r, 12, 12)&255)) // center: blue saturates

@@ -22,9 +22,8 @@ widget. If it needs a gesture to appear, exercise it in the test too.
 
 ## Widget pixels and performance
 
-`go test . -run 'TestDrawTree|TestBase_BaseWidget/BenchmarkCoverage'`
-requires a sample of every public widget in `doc_bench_test.go`. The same
-fixtures drive layout and full-frame paint benchmarks. In `doc_test.go`,
+`go test . -run 'TestDrawTree|TestBase_BaseWidget/SampleCoverage'`
+requires a sample of every public widget in `doc_test.go`. For each sample,
 the tests compare `sha256` hashes of the 256 × 192 software raster.
 Use deterministic data, including fixed image pixels for media.
 Graph nodes render inside an editor.
@@ -49,8 +48,26 @@ scripts/benchmark-widgets -count=10 -benchtime=100ms > after.txt
 benchstat before.txt after.txt
 ```
 
-The script fails if either benchmark is missing for any widget. For one
-widget, use `go test . -run '^$' -bench '^BenchmarkWidget$/^timeline$' -benchmem`.
+Put `BenchmarkWidget` in `widget_bench_test.go` beside `widget_test.go`.
+Use `coretest.MeasureWidget` to measure the cost of building a fresh tree,
+forcing layout and painting a full 256 × 192 frame after warmup.
+The script checks all three results for each widget. To measure one widget, run:
+
+```bash
+go test ./widgets/timeline -run '^$' -bench '^BenchmarkWidget$' -benchmem
+```
+
+Run `scripts/benchmark-widgets --check-budget` to reproduce the CI check.
+Each push and pull request must keep the median paint time at or below
+1 ms for every built-in widget in `widgets/`. The examples report timings
+without a limit.
+
+The check draws one frame before timing starts. It then measures seven
+50 ms samples, one package at a time with `GOMAXPROCS=1`. Each sample
+reports the average time per full redraw, including frame overhead.
+The limit applies to the median of these averages. Individual frames and
+the first draw can take longer.
+
 Pull requests report time and allocation changes with `benchstat` when the
 base revision includes the suite.
 

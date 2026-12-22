@@ -109,7 +109,7 @@ Check the exit status even without counts. Failed Go test runs retain `events.js
 
 ## Inspect a widget
 
-Use a package name from `widgetSamples` in `doc_bench_test.go`. The script loads
+Use a package name from `widgetSamples` in `doc_test.go`. The script loads
 a temporary test through Go's `-overlay` and uses the same 256 × 192 software
 fixtures as `TestDrawTree`. For a running app, use `go run ./cmd/showcase`
 and **Ctrl+Shift+I** to [inspect a frame](./architecture.md#inspect-a-frame).

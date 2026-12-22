@@ -42,7 +42,7 @@ func TestUIProbe(t *testing.T) {
 
 		return
 	}
-	t.Fatalf("unknown fixture %q; see widgetSamples in doc_bench_test.go", name)
+	t.Fatalf("unknown fixture %q; see widgetSamples in doc_test.go", name)
 }
 
 func saveProbe(t *testing.T, ctx *rasm.Context, steps coretest.Recording) {

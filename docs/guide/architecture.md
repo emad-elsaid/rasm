@@ -394,7 +394,8 @@ to force one renderer. Only `auto` tries multiple [renderers](/guide/renderers):
 3. Define `X` and `New` in `widget.go`. In `New`, call `rasm.InitBase(w, components...)` once and return `*X`.
 4. Put `Opt` in `opt.go` when the widget has options.
 5. Keep `rasm` free of the import.
-6. Add headless tests in `widget_test.go`. Run `go test . -run TestBase_BaseWidget`.
+6. Add headless tests in `widget_test.go` and `BenchmarkWidget` in `widget_bench_test.go`.
+   Run `go test . -run TestBase_BaseWidget`.
 
 `widgets/badge` is a worked example: it imports `rasm` and
 defines the `badge` widget and its constructor. See

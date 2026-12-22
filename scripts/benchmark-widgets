@@ -4,14 +4,39 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 results=$(mktemp)
 trap 'rm -f "$results"' EXIT
-go test . -run '^TestBase_BaseWidget/BenchmarkCoverage$' -bench '^BenchmarkWidget$' -benchmem "$@" | tee "$results"
-for file in widgets/*/widget.go; do
-  name=${file%/*}
-  for phase in layout paint; do
-    bench="BenchmarkWidget/${name##*/}/$phase"
-    grep -Eq "^$bench(-[0-9]+)?[[:space:]]+[1-9][0-9]*[[:space:]]" "$results" || {
-      echo "Missing benchmark result: $bench" >&2
-      exit 1
+files=(./widgets/*/widget.go ./docs/examples/*/*/widget.go)
+packages=("${files[@]%/widget.go}")
+samples=0
+if [[ ${1:-} == --check-budget ]]; then
+  samples=7
+  shift
+  set -- "$@" -cpu=1 -count="$samples" -benchtime=50ms
+fi
+go test -p 1 "${packages[@]}" -run '^$' -bench '^BenchmarkWidget$' -benchmem "$@" | tee "$results"
+awk '
+  /^pkg: / {pkg=$2; sub(/^github.com\/emad-elsaid\/rasm\//, "./", pkg)}
+  /^BenchmarkWidget\// && $2 > 0 && $3 > 0 && $4 == "ns/op" {
+    sub(/-[0-9]+$/, "", $1)
+    print pkg, $1, $3
+  }
+' "$results" | sort -k1,1 -k2,2 -k3,3n | awk -v samples="$samples" -v packages="${packages[*]}" '
+  {count[$1,$2]++}
+  samples && $1 ~ /^\.\/widgets\// && $2 == "BenchmarkWidget/paint" && count[$1,$2] == (samples+1)/2 {
+    if ($3 > 1000000) {
+      printf "%s: median paint %.0f ns/op exceeds 1 ms\n", $1, $3
+      failed=1
     }
-  done
-done
+  }
+  END {
+    split(packages, dirs)
+    split("build layout paint", phases)
+    for (i in dirs) for (j in phases) {
+      n=count[dirs[i],"BenchmarkWidget/" phases[j]]
+      if (!n || (samples && n != samples)) {
+        printf "%s: incomplete %s benchmark (%d samples)\n", dirs[i], phases[j], n
+        failed=1
+      }
+    }
+    exit failed
+  }
+' >&2
