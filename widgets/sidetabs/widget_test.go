@@ -11,26 +11,17 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
-	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/stretchr/testify/require"
 )
-
-func labelNode(text string) *rasm.Base {
-	return label.New(text, label.Opt{}).BaseWidget()
-}
 
 func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
 func overflowSide(rd *rasm.Renderer, h int) *Sidetabs {
-	n := New(nil, Opt{})
-
-	n.Items = make([]string, 12)
-	for range 12 {
-		n.Add(labelNode("page"))
-	}
+	n := New(make([]SideTab, 12), Opt{})
 
 	n.X, n.Y, n.W, n.H = 5, 10, 200, h
 	n.Arrange(rd)
@@ -46,7 +37,11 @@ func TestNew(t *testing.T) {
 }
 
 func sideExtent(n *Sidetabs) int {
-	return sideTabY(n, len(n.Kids)-1) - n.Y + sideTabH(n) + sideGap(n)
+	return sideTabY(n, len(n.Items)-1) - n.Y + sideTabH(n) + sideGap(n)
+}
+
+func sideTabYS(n *Sidetabs, i int) int {
+	return sideTabY(n, i) - sideOff(n)
 }
 
 func requireSideVisible(t *testing.T, n *Sidetabs, i int) {
@@ -55,6 +50,46 @@ func requireSideVisible(t *testing.T, n *Sidetabs, i int) {
 	y := sideTabY(n, i) - n.Scroll
 	require.GreaterOrEqual(t, y, n.Y)
 	require.LessOrEqual(t, y+sideTabH(n), n.Y+n.H)
+}
+
+func TestSidetabs_Hit(t *testing.T) {
+	pages := []SideTab{
+		{Title: "Code review", Icon: icons.Text()},
+		{Title: "Activity", Icon: icons.Console()},
+		{Title: "Viewport", Icon: icons.ShadingRendered(), Group: true},
+	}
+	n := New(pages, Opt{Fill: true})
+	s := coretest.New(n, 640, 480)
+
+	defer s.Close()
+
+	s.Frame()
+
+	for i, page := range pages {
+		t.Run(page.Title, func(t *testing.T) {
+			y := sideTabYS(n, i)
+			s.Motion(n.X+sideBarW(n)/2, y+sideTabH(n)/2, 0)
+			s.Advance(time.Second)
+			s.Frame()
+
+			require.True(t, s.Ctx.TooltipVisible())
+			require.IsType(t, &button.Button{}, s.Ctx.Hover.Widget)
+			require.Equal(t, page.Title, s.Ctx.Hover.Desc)
+
+			tip := rasm.TooltipRect(s.Ctx)
+			require.GreaterOrEqual(t, tip.Ymin, y+sideTabH(n))
+			require.Less(t, tip.Ymin, y+2*sideTabH(n))
+
+			before := n.Current
+			s.Press(n.X+sideBarW(n)/2, y+sideTabH(n)/2, 0)
+			require.Equal(t, before, n.Current)
+			s.Release(n.X+sideBarW(n)/2, y+sideTabH(n)/2, 0)
+			require.Equal(t, i, n.Current)
+		})
+	}
+
+	n.Select(len(pages))
+	require.Equal(t, len(pages)-1, n.Current)
 }
 
 func TestSidetabs_Wheel(t *testing.T) {
@@ -81,6 +116,26 @@ func TestSidetabs_Wheel(t *testing.T) {
 }
 
 func TestSidetabs_Press(t *testing.T) {
+	t.Run("Release over chevron", func(t *testing.T) {
+		n := New(make([]SideTab, 12), Opt{Fill: true})
+		s := coretest.New(n, 200, 140)
+
+		defer s.Close()
+
+		s.Frame()
+		rasm.Arrange(n, 0, 0, 200, 140, s.Ctx.RD)
+		s.Frame()
+		require.True(t, sideOverflow(n))
+
+		y := n.Y + n.H - sideChevronH(n)
+		s.Press(n.X+8, y-1, 0)
+		require.IsType(t, &button.Button{}, s.Ctx.Grab.Widget)
+		s.Motion(n.X+8, y+1, 0)
+		n.Arrange(s.Ctx.RD)
+		s.Release(n.X+8, y+1, 0)
+		require.Zero(t, n.Current)
+	})
+
 	rd := rasm.NewRenderer()
 	n := overflowSide(rd, 140)
 	s := coretest.New(n, 200, 140)
@@ -151,7 +206,7 @@ func fillSentinel(r *gpu.Raster, w, h int) {
 	r.FillRect(0, 0, float32(w), float32(h), [4]float32{1, 0, 1, 1})
 }
 
-func TestSidetabs_Draw(t *testing.T) {
+func TestSidetabs_DrawTree(t *testing.T) {
 	rd := rasm.NewRenderer()
 	r := fieldtest.Frame(rd, 300, 300)
 	fillSentinel(r, 300, 300)
@@ -160,7 +215,7 @@ func TestSidetabs_Draw(t *testing.T) {
 	n := overflowSide(rd, 100)
 
 	n.X, n.Y = 20, 20
-	n.Draw(rd)
+	n.DrawTree(rd)
 
 	for y := n.Y + n.H; y < 300; y++ {
 		for x := n.X; x < n.X+sideBarW(n); x++ {

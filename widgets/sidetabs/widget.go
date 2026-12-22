@@ -6,13 +6,15 @@ package sidetabs
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/internal/tabstrip"
 )
 
 // Sidetabs switches pages from a vertical strip of grouped icons.
 type Sidetabs struct {
-	Groups []string
+	Groups  []string
+	buttons []*button.Button
 	rasm.VerticalScroll
 	tabstrip.Strip
 	rasm.IconItems
@@ -59,6 +61,18 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 		} else {
 			w.Add(column.New(column.Opt{}))
 		}
+	}
+
+	w.SealPages()
+
+	for i, p := range pages {
+		b := button.New("", button.Opt{
+			Icon: p.Icon, Desc: p.Title, Flat: true,
+			OnClick: func() { w.SelectTab(i) },
+		})
+		w.Add(b)
+
+		w.buttons = append(w.buttons, b)
 	}
 
 	w.Configure(o.Current, o.OnChange)
@@ -116,11 +130,11 @@ func sideTabY(n *Sidetabs, i int) int {
 }
 
 func sideTotal(n *Sidetabs) int {
-	if len(n.Kids) == 0 {
+	if len(n.Pages()) == 0 {
 		return 0
 	}
 
-	return sideTabY(n, len(n.Kids)-1) - n.Y + sideTabH(n) + sideGap(n)
+	return sideTabY(n, len(n.Pages())-1) - n.Y + sideTabH(n) + sideGap(n)
 }
 
 func sideOff(n *Sidetabs) int {
@@ -135,12 +149,8 @@ func sideChevronH(n *Sidetabs) int {
 	return sideBarW(n)
 }
 
-func sideTabYS(n *Sidetabs, i int) int {
-	return sideTabY(n, i) - sideOff(n)
-}
-
 func sideReveal(n *Sidetabs, i int) {
-	if n.H <= 0 || i < 0 || i >= len(n.Kids) {
+	if n.H <= 0 || i < 0 || i >= len(n.Pages()) {
 		return
 	}
 
@@ -183,12 +193,7 @@ func (n *Sidetabs) Measure(rd *rasm.Renderer) (int, int) {
 		pw, ph = rasm.Natural(page, rd)
 	}
 
-	rh := ph
-	if len(n.Kids) > 0 {
-		rh = max(ph, sideTabY(n, len(n.Kids)-1)-n.Y+sideTabH(n)+sideGap(n))
-	}
-
-	return sideBarW(n) + pw, rh
+	return sideBarW(n) + pw, max(ph, sideTotal(n))
 }
 
 // Arrange places the current page to the right of the icon strip.
@@ -200,7 +205,7 @@ func (n *Sidetabs) Arrange(rd *rasm.Renderer) {
 
 	n.SyncReveal()
 
-	for i, c := range n.Kids {
+	for i, c := range n.Pages() {
 		if i == n.Current {
 			c.SetLayoutVisible(true)
 			rasm.Arrange(c, n.X+bw, n.Y, n.W-bw, n.H, rd)
@@ -208,26 +213,33 @@ func (n *Sidetabs) Arrange(rd *rasm.Renderer) {
 			c.SetLayoutVisible(false)
 		}
 	}
-}
 
-func sidetabsTabAt(n *Sidetabs, x, y int) int {
-	if x >= n.X+sideBarW(n) || y < n.Y || y >= n.Y+n.H || sideChevron(n, x, y) != 0 {
-		return -1
-	}
-
-	for i := range n.Kids {
-		ty := sideTabYS(n, i)
-		if y >= ty && y < ty+sideTabH(n) {
-			return i
+	y := n.Y + sideGap(n) - sideOff(n)
+	for i, b := range n.buttons {
+		if sideGroupStart(n, i) {
+			y += sideGap(n)
 		}
+
+		b.Icon, b.Desc = n.ItemIcon(i), n.ItemText(i)
+		rasm.Arrange(b, n.X, y, bw, sideTabH(n), rd)
+
+		y += b.H
 	}
 
-	return -1
+	n.clipButtons(sideOff(n), sideTotal(n))
 }
 
 // Hit routes hits to the icon strip or current page.
 func (n *Sidetabs) Hit(x, y int) *rasm.Base {
 	if x < n.X+sideBarW(n) {
+		if sideChevron(n, x, y) == 0 {
+			for _, b := range n.buttons {
+				if hit := rasm.Hit(b, x, y); hit != nil {
+					return hit
+				}
+			}
+		}
+
 		return &n.Base
 	}
 
@@ -238,37 +250,24 @@ func (n *Sidetabs) Hit(x, y int) *rasm.Base {
 	return nil
 }
 
-func sidetabsHot(n *Sidetabs, x, y int) int {
-	if c := sideChevron(n, x, y); c != 0 {
-		return c
-	}
-
-	return sidetabsTabAt(n, x, y)
-}
-
-// Press selects a page or scrolls by a sidebar page.
+// Press scrolls by a sidebar page when a chevron is pressed.
 func (n *Sidetabs) Press(e *rasm.InputEvent) int {
-	switch hot := sidetabsHot(n, e.X, e.Y); hot {
-	case tabstrip.Prev, tabstrip.Next:
+	if hot := sideChevron(n, e.X, e.Y); hot != 0 {
 		n.PageStrip(&n.Scroll, hot, sideTotal(n), n.H, sideChevronH(n))
-	default:
-		n.SelectTab(hot)
 	}
 
 	return 1
 }
 
-// PointerMove updates the hovered icon and its tooltip.
+// PointerMove updates the hovered chevron.
 func (n *Sidetabs) PointerMove(e *rasm.InputEvent) int {
-	hot := sidetabsHot(n, e.X, e.Y)
+	hot := sideChevron(n, e.X, e.Y)
+	if hot == 0 {
+		hot = -1
+	}
+
 	if hot != n.Hot {
 		n.Hot = hot
-		// the tooltip shows the hovered tab's name
-		if hot >= 0 {
-			n.Desc = n.ItemText(hot)
-		} else {
-			n.Desc = ""
-		}
 
 		rasm.Invalidate(n)
 
@@ -300,8 +299,8 @@ func (n *Sidetabs) Wheel(e *rasm.InputEvent) int {
 	return 0
 }
 
-// Draw paints grouped icons and overflow chevrons.
-func (n *Sidetabs) Draw(rd *rasm.Renderer) {
+// DrawTree paints the grouped buttons beneath the chevrons and draws the active page.
+func (n *Sidetabs) DrawTree(rd *rasm.Renderer) {
 	bw, th := sideBarW(n), sideTabH(n)
 	rad := rasm.WidgetRadius(&rd.Theme.Tab)
 	rd.Fill(float32(n.X), float32(n.Y), float32(bw), float32(n.H), rd.Theme.TabsBg)
@@ -318,7 +317,7 @@ func (n *Sidetabs) Draw(rd *rasm.Renderer) {
 	top := n.Y - off
 	drawSideBackgrounds(rd, n, top, tx, tw, th, rad)
 
-	if n.Current >= 0 && n.Current < len(n.Kids) {
+	if n.Current >= 0 && n.Current < len(n.Pages()) {
 		activeY := rd.Tween("active", float32(sideTabY(n, n.Current)-n.Y), rd.Theme.Motion.Selection)
 		rd.RoundBox(
 			float32(tx),
@@ -331,32 +330,51 @@ func (n *Sidetabs) Draw(rd *rasm.Renderer) {
 		)
 	}
 
-	ty := top + sideGap(n)
-	for i := range n.Kids {
-		if sideGroupStart(n, i) {
-			ty += sideGap(n)
-		}
-
-		rd.Icon(n.ItemIcon(i), float32(tx)+float32(tw)*0.5, float32(ty)+float32(th-1)*0.5, nil, 1, 0)
-
-		ty += th
+	for _, b := range n.buttons {
+		rasm.DrawTree(b, rd)
 	}
 
 	if ov {
+		n.clipButtons(off, total)
 		drawSideChevrons(rd, n, bw)
 		rd.ClipPop()
+	}
+
+	if page := n.CurrentPage(); page != nil {
+		rasm.DrawTree(page, rd)
+	}
+}
+
+// Only the exposed part accepts a release or anchors a tooltip.
+func (n *Sidetabs) clipButtons(off, total int) {
+	top, bottom := n.Y, n.Y+n.H
+	if off > 0 {
+		top += sideChevronH(n)
+	}
+
+	if off+n.H < total {
+		bottom -= sideChevronH(n)
+	}
+
+	for _, b := range n.buttons {
+		end := min(b.Y+b.H, bottom)
+
+		b.Y = max(b.Y, top)
+		b.H = max(0, end-b.Y)
 	}
 }
 
 func drawSideBackgrounds(rd *rasm.Renderer, n *Sidetabs, top, tx, tw, th int, rad float32) {
 	ty := top + sideGap(n)
-	for i := range n.Kids {
+	for i, b := range n.buttons {
 		if sideGroupStart(n, i) {
 			ty += sideGap(n)
 		}
 
+		b.Y, b.H = ty, th
+
 		first := i == 0 || sideGroupStart(n, i)
-		last := i == len(n.Kids)-1 || sideGroupStart(n, i+1)
+		last := i == len(n.buttons)-1 || sideGroupStart(n, i+1)
 		corners := 0
 
 		if first {
@@ -374,7 +392,7 @@ func drawSideBackgrounds(rd *rasm.Renderer, n *Sidetabs, top, tx, tw, th int, ra
 			rd.RoundBox(float32(tx), float32(ty+th-1), float32(tw), 1, 0, 0, rasm.RGBA(rd.Theme.Emboss))
 		}
 
-		hover := rd.Tween(i, float32(rasm.Btoi(i == n.Hot && i != n.Current)), rd.Theme.Motion.Hover)
+		hover := rd.Tween(i, float32(rasm.Btoi(b.Hovered() && i != n.Current)), rd.Theme.Motion.Hover)
 		if hover > 0 {
 			for k := range 3 {
 				c[k] = min(1, c[k]+15.0/255)

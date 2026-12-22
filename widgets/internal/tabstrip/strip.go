@@ -15,6 +15,7 @@ type Strip struct {
 	rasm.HoverIndex
 	rasm.ChoiceItems
 
+	pageLimit           int
 	seen                int
 	revealed            bool
 	wheelRem            float32
@@ -33,14 +34,28 @@ func (n *Strip) Leave() int {
 	return 1
 }
 
+// SealPages fixes the page boundary before adding strip controls.
+func (n *Strip) SealPages() {
+	n.pageLimit = len(n.Kids)
+}
+
+// Pages excludes trailing strip controls from selection.
+func (n *Strip) Pages() []*rasm.Base {
+	if n.pageLimit > 0 && n.pageLimit < len(n.Kids) {
+		return n.Kids[:n.pageLimit]
+	}
+
+	return n.Kids
+}
+
 // CurrentPage returns the active page base.
 func (n *Strip) CurrentPage() *rasm.Base {
-	return rasm.BaseOf(n.Child(n.Current))
+	return rasm.BaseOf(n.Page())
 }
 
 // SelectTab selects and reveals a page in response to input.
 func (n *Strip) SelectTab(i int) {
-	if i < 0 || i >= len(n.Kids) {
+	if i < 0 || i >= len(n.Pages()) {
 		return
 	}
 
@@ -207,12 +222,16 @@ func (tabs *Strip) Titles() []string {
 
 // Page returns the active page or nil if there is none.
 func (tabs *Strip) Page() rasm.Widget {
+	if tabs.Current >= len(tabs.Pages()) {
+		return nil
+	}
+
 	return tabs.Child(tabs.Current)
 }
 
 // Select shows a different valid page and notifies its change handler.
 func (tabs *Strip) Select(i int) {
-	if i == tabs.Current || i < 0 || i >= len(tabs.Kids) {
+	if i == tabs.Current || i < 0 || i >= len(tabs.Pages()) {
 		return
 	}
 
