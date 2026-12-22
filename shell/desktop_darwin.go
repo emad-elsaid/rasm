@@ -8,16 +8,14 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"sync"
 	"unicode/utf8"
 
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
 )
 
-// shared: pin one dlopen reference per framework for process-wide Objective-C classes.
-var macFeatures = sync.OnceValue(func() int {
-	if !loadFramework("AppKit") {
+func desktopFeatures() int {
+	if !loadFramework("AppKit", "NSApplication") {
 		return 0
 	}
 
@@ -40,22 +38,30 @@ var macFeatures = sync.OnceValue(func() int {
 	isApp := objc.Send[bool](ext, objc.RegisterName("isEqualToString:"), str("app"))
 
 	if isApp && send(send(bundle, "bundleIdentifier"), "length") != 0 &&
-		loadFramework("UserNotifications") && class("UNUserNotificationCenter") != 0 {
+		loadFramework("UserNotifications", "UNUserNotificationCenter") {
 		features |= ShellFeatureNotify
 	}
 
 	return features
-})
-
-func desktopFeatures() int {
-	return macFeatures()
 }
 
-func loadFramework(name string) bool {
-	path := "/System/Library/Frameworks/" + name + ".framework/" + name
-	_, err := purego.Dlopen(path, purego.RTLD_LAZY|purego.RTLD_GLOBAL)
+func loadFramework(name, symbol string) bool {
+	if class(symbol) != 0 {
+		return true
+	}
 
-	return err == nil
+	const nodelete = 0x80 // Darwin RTLD_NODELETE keeps Objective-C classes mapped.
+
+	path := "/System/Library/Frameworks/" + name + ".framework/" + name
+
+	handle, err := purego.Dlopen(path, purego.RTLD_LAZY|purego.RTLD_GLOBAL|nodelete)
+	if err != nil {
+		return false
+	}
+
+	_ = purego.Dlclose(handle)
+
+	return class(symbol) != 0
 }
 
 func class(name string) objc.ID {

@@ -14,7 +14,8 @@ import (
 
 func main() {
 	// #region todo-step-2
-	app := app.NewAppWith("To-do", [2]int{420, 220}, app.Opts{},
+	a := app.New()
+	window := a.NewWindowWith("To-do", [2]int{420, 220}, app.Opts{},
 		label.New("My tasks", label.Opt{}),
 		row.New(
 			row.Opt{},
@@ -27,5 +28,5 @@ func main() {
 		),
 	)
 	// #endregion todo-step-2
-	example.Run(app)
+	example.Run(window)
 }

@@ -196,7 +196,9 @@ func (ctx *Context) SetA11yHooks(hooks A11yHooks) bool {
 		return false
 	}
 
-	return ctx.a11yHooks.CompareAndSwap(nil, &hooks)
+	installed := hooks
+
+	return ctx.a11yHooks.CompareAndSwap(nil, &installed)
 }
 
 // ReleaseA11ySubtree unlinks the widgets held by this node.

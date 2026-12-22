@@ -4,6 +4,6 @@
 
 package gpu
 
-func openShaderDriver() (shaderDriver, error) {
+func openShaderDriver(*Runtime) (shaderDriver, error) {
 	return nil, ErrShaderUnavailable
 }

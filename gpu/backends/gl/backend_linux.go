@@ -68,8 +68,8 @@ type Backend struct {
 
 // New creates a headless GL backend. The frame size comes from
 // Sink.BeginFrame; Config only presizes the offscreen target.
-func New() (*Backend, error) {
-	return NewWithConfig(Config{})
+func New(rt *gpu.Runtime) (*Backend, error) {
+	return NewWithConfig(Config{Runtime: rt})
 }
 
 // NewWithConfig creates a backend and locks the calling OS thread until
@@ -79,9 +79,13 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 }
 
 func newBackend(cfg Config, debug bool) (*Backend, error) {
+	if cfg.Runtime == nil {
+		return nil, gpu.ErrNoRuntime
+	}
+
 	runtime.LockOSThread()
 
-	egl, err := newEGLState(cfg.Display, cfg.Visual, debug)
+	egl, err := newEGLState(&cfg.Runtime.Displays, cfg.Display, cfg.Visual, debug)
 	if err != nil {
 		runtime.UnlockOSThread()
 

@@ -6,13 +6,16 @@ The [original port record](docs/history/port.md) is historical; no external chec
 
 ## Start here
 
-- Applications: `app` owns the window lifecycle. Compose concrete `widgets/*` values.
-- Linux windows: `host.Options.WindowFactory()` shares a Wayland display or X11 loop among related windows. Each app creates its own factory by default.
+- Applications: create one `app.App` per process. It owns the event loop, window factory and GPU resources. Each `app.Window` owns a context and widget tree. `App.Close` releases windows before the GPU.
+- Linux windows: the application's `host.Options.WindowFactory()` shares a Wayland display or X11 loop across its windows.
 - Style: each context owns its palette, text settings, scale and layout epoch. `ThemeRegistry.Apply` takes a snapshot. Reloading a definition never wakes a window.
 - Extensions: embed `rasm.Base`, bind components with `rasm.InitBase`, and implement the capabilities you need.
 - Identity: custom event kinds, accessibility nodes and pixmap frames use comparable keys. Compare them with `==`. They need no registry or process-wide sequence.
-- Shared data: packages keep lookup tables private and return values or copies. Native callbacks, framework bindings and EGL display lifetimes follow their platform's process boundaries.
+- Shared data: packages keep lookup tables private and return values or copies. All overlapping EGL clients of a native display must use the same `gpu.Runtime`. Its final lease terminates the display.
 - Native resources: each X11 presenter owns its Xlib display and library reference. Metal and Direct3D backends hold their libraries until teardown. Each Cocoa display link owns its frame callback.
+- Native dispatch: Cocoa views retain window callbacks until close. Win32 subclasses pin each window until native destruction. New owners can join a live loop through native windows. Each Windows tray owns its class and DLL references.
+- Android: the UI thread owns an `android.Activity` across NativeActivity recreation. The bootstrap initializes a pthread key once, passes the bridge to Go on its initial stack and installs it in each NativeActivity instance.
+- X11 connections: each window handles unknown extension errors on its own connection so a disconnected monitor completes pending RandR requests without changing XGB's process-wide decoder tables.
 - Ownership: roots and headers must be detached before mounting. Each context drives its own `anim.Player` and wakes only its host. Standalone targets use an explicit player. Callers own custom property IDs through `anim.Properties`. External loop drivers defer `App.Close` until after the loop returns.
 - Interaction motion: `DrawTree` scopes paint tracks to each `Base`. `Context` samples its animation clock once per frame and damages only active widgets. Paint tracks never write model values or invalidate measurement. Layout transitions use `AnimBegin` when size changes.
 - Engine integrations: use `rasm.Context`, `rasm.Host`, `rasm.Renderer` and `gpu.Sink` directly.

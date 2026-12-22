@@ -30,7 +30,7 @@ func openBackend(tb testing.TB, driver string) (gpu.Sink, func(int) ([]uint32, e
 	)
 
 	if driver == "gl" {
-		b, err = gl.New()
+		b, err = gl.New(gpu.NewRuntime())
 	} else {
 		b, err = vulkan.NewWithConfig(vulkan.Config{Validation: true})
 	}

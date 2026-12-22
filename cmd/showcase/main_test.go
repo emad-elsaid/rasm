@@ -28,7 +28,7 @@ func TestDemo_BuildPages(t *testing.T) {
 	assets, err := makeAssets(t.TempDir())
 	require.NoError(t, err)
 
-	d := &demo{app: app.NewAppWith("Coverage", [2]int{1440, 1800}, app.Opts{}), assets: assets}
+	d := &demo{app: app.New().NewWindowWith("Coverage", [2]int{1440, 1800}, app.Opts{}), assets: assets}
 	t.Cleanup(d.app.Close)
 	d.setupTabs(0)
 
@@ -181,7 +181,7 @@ func (d *demo) previewSplit(root *rasm.Base) {
 }
 
 func TestDemo_SetupTabs(t *testing.T) {
-	d := &demo{app: app.NewAppWith("Themes", [2]int{1180, 840}, app.Opts{})}
+	d := &demo{app: app.New().NewWindowWith("Themes", [2]int{1180, 840}, app.Opts{})}
 	t.Cleanup(d.app.Close)
 	d.setupTabs(5)
 	d.app.RenderRaster(0, 0, true)

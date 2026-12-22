@@ -18,9 +18,10 @@ if err != nil {
 }
 defer file.Close()
 view := video.New(file, video.Opt{Loop: true})
-window := app.NewApp("Video", view)
-defer window.Close()
-return window.Run()
+a := app.New()
+a.NewWindow("Video", view)
+defer a.Close()
+return a.Run()
 ```
 
 Loading and playback read synchronously. For a URL, download the clip before

@@ -99,14 +99,16 @@ func TestWindow_RunFor(t *testing.T) {
 
 		var a, b *Window
 
-		a, err = NewWindow("First", first, 280, 120)
+		app := NewApplication()
+
+		a, err = app.NewWindow("First", first, 280, 120)
 		if err != nil {
 			return
 		}
 		defer a.Free()
 		defer pool()()
 
-		b, err = NewWindow("Second", second, 200, 100)
+		b, err = app.NewWindow("Second", second, 200, 100)
 		if err != nil {
 			return
 		}
@@ -136,7 +138,7 @@ func TestWindow_RunFor(t *testing.T) {
 		count := b.Frames()
 
 		err = b.RenderNow()
-		secondAlive = b.IsOpen() && b.Frames() > count && len(app.windows) == 1
+		secondAlive = b.IsOpen() && b.Frames() > count && len(b.app.windows) == 1
 	})
 	require.NoError(t, err)
 	t.Logf("AppKit backing scale %.1fx", scale)
@@ -336,7 +338,10 @@ func TestWindow_Free(t *testing.T) {
 	)
 
 	mainThread(func() {
-		if err = start(); err != nil {
+		app := NewApplication()
+
+		err = app.start()
+		if err != nil {
 			return
 		}
 
@@ -351,7 +356,7 @@ func TestWindow_Free(t *testing.T) {
 
 			var w *Window
 
-			w, err = NewWindow("Lifecycle", ctx, 180, 80)
+			w, err = app.NewWindow("Lifecycle", ctx, 180, 80)
 			if err != nil {
 				ctx.Free()
 				drain()
@@ -380,7 +385,7 @@ func TestWindow_Free(t *testing.T) {
 
 		registered = len(app.windows)
 
-		drainClosedViews(weak)
+		err = drainClosedViews(app, weak)
 
 		retained = retainedViews(t, weak, ids)
 	})
@@ -390,6 +395,8 @@ func TestWindow_Free(t *testing.T) {
 }
 
 func retainedViews(t *testing.T, weak objc.ID, ids map[objc.ID]int) int {
+	t.Helper()
+
 	views := send(weak, "allObjects")
 
 	retained := get[int](views, "count")
@@ -407,7 +414,13 @@ func retainedViews(t *testing.T, weak objc.ID, ids map[objc.ID]int) int {
 	return retained
 }
 
-func drainClosedViews(weak objc.ID) {
+func drainClosedViews(app *Application, weak objc.ID) error {
+	if err := app.start(); err != nil {
+		return err
+	}
+
+	defer app.Close()
+
 	end := time.Now().Add(2 * time.Second)
 
 	for {
@@ -417,7 +430,7 @@ func drainClosedViews(weak objc.ID) {
 		drain()
 
 		if count == 0 || time.Now().After(end) {
-			return
+			return nil
 		}
 
 		drain = pool()

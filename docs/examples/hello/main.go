@@ -14,7 +14,8 @@ import (
 
 func main() {
 	// #region hello
-	app := app.NewAppWith("Hello", [2]int{380, 170}, app.Opts{
+	a := app.New()
+	window := a.NewWindowWith("Hello", [2]int{380, 170}, app.Opts{
 		Padding: new(18),
 		Spacing: new(12),
 	},
@@ -22,5 +23,5 @@ func main() {
 		button.New("Click me", button.Opt{OnClick: func() { fmt.Println("clicked") }}),
 	)
 	// #endregion hello
-	example.Run(app)
+	example.Run(window)
 }

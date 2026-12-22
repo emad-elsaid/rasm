@@ -11,11 +11,13 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm/anim"
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/theme"
 )
 
 // Context binds a widget tree to a host and tracks input and rendering state.
 type Context struct {
+	gpu           *gpu.Runtime
 	Playback      *anim.Player // animation timelines owned by this context
 	images        *ImageCache
 	privateImages *ImageCache
@@ -25,6 +27,7 @@ type Context struct {
 	Root          *Base
 	viewport      rootViewport
 	Host          Host
+	OnHostClosed  func()                                               // tells the application loop to release the closed host after dispatch
 	A11y          A11yPublisher                                        // host accessibility publisher; nil disables it
 	NewWindow     func(string, *Context, int, int) (HostWindow, error) // optional child window factory
 	On            func(Event)                                          // context-level events: menu items, hotkeys
@@ -253,12 +256,18 @@ type contextUndo struct {
 
 // NewContext binds a detached root; an already mounted widget leaves the context empty.
 func NewContext(w Widget) *Context {
+	return NewContextWithGPU(w, nil)
+}
+
+// NewContextWithGPU shares native displays with the runtime's other contexts.
+func NewContextWithGPU(w Widget, rt *gpu.Runtime) *Context {
 	root := constructedBase(w)
 	if root != nil && (root.Parent != nil || root.CtxRoot != nil) {
 		root = nil
 	}
 
 	ctx := &Context{
+		gpu:          rt,
 		Playback:     anim.NewPlayer(),
 		Root:         root,
 		Cursor:       CursorDefault,
@@ -289,6 +298,11 @@ func NewContext(w Widget) *Context {
 	touchInit(&ctx.touch)
 
 	return ctx
+}
+
+// GPU returns the shared display owner, or nil for a context without one.
+func (ctx *Context) GPU() *gpu.Runtime {
+	return ctx.gpu
 }
 
 // SetHost attaches a host or selects headless operation when host is nil.

@@ -4,7 +4,6 @@ package android
 
 import (
 	"time"
-	"unicode/utf16"
 
 	"github.com/emad-elsaid/rasm"
 )
@@ -28,9 +27,10 @@ func (w *Window) syncKeyboard() {
 	w.ime = true
 	w.editor = w.ctx.Focus
 	w.previousText = nil
-	w.generation = (w.generation + 1) & 0xffffff
-	keyboard.Store(w.generation<<8 | 1)
-	notify(wake, []byte{1, 0, 0, 0, 0, 0, 0, 0})
+	w.looper.nextEditor = (w.looper.nextEditor + 1) & 0xffffff
+	w.generation = w.looper.nextEditor
+	w.keyboard.Store(w.generation<<8 | 1)
+	w.notify(w.wake, []byte{1, 0, 0, 0, 0, 0, 0, 0})
 
 	w.imeTimer = w.After(32*time.Millisecond, w.readEditor)
 }
@@ -46,36 +46,38 @@ func (w *Window) stopKeyboard() {
 
 	w.previousText = nil
 
-	keyboard.Store(2)
-	notify(wake, []byte{1, 0, 0, 0, 0, 0, 0, 0})
+	w.keyboard.Store(2)
+	w.notify(w.wake, []byte{1, 0, 0, 0, 0, 0, 0, 0})
 }
 
 func (w *Window) readEditor() {
-	if keyboard.CompareAndSwap(0, 3) {
-		notify(wake, []byte{1, 0, 0, 0, 0, 0, 0, 0})
+	if w.keyboard.CompareAndSwap(0, 3) {
+		w.notify(w.wake, []byte{1, 0, 0, 0, 0, 0, 0, 0})
 	}
 
 	w.imeTimer = w.After(32*time.Millisecond, w.readEditor)
 }
 
 func (w *Window) edit(n int, generation uint32) {
-	if editorBusy.Load() == 0 {
+	if w.editorBusy.Load() == 0 {
 		return
 	}
 
-	defer editorBusy.Store(0)
+	defer w.editorBusy.Store(0)
 
 	if generation != w.generation || w.editor != w.ctx.Focus || !w.ime || !w.ctx.ImeTextFocus() {
 		return
 	}
 
-	if n > len(editorText) {
-		editorText = make([]uint16, max(128, 2*n))
+	if n > len(w.editorText)/2 {
+		if err := resizeBuffer(&w.editorText, max(256, 4*n)); err != nil {
+			w.ctx.ReportRenderError(err)
+		}
 
 		return
 	}
 
-	next := utf16.Decode(editorText[:n])
+	next := decodeText(w.editorText, n)
 
 	i := 0
 	for i < len(next) && i < len(w.previousText) && next[i] == w.previousText[i] {

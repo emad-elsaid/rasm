@@ -26,7 +26,7 @@ type webglProgram struct {
 	err        error
 }
 
-func openShaderDriver() (shaderDriver, error) {
+func openShaderDriver(*Runtime) (shaderDriver, error) {
 	var canvas js.Value
 
 	offscreen := js.Global().Get("OffscreenCanvas")

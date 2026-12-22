@@ -1,4 +1,4 @@
-//go:build !linux || android
+//go:build (!linux || android) && (!darwin || ios) && !windows
 
 // SPDX-License-Identifier: GPL-3.0-or-later
 

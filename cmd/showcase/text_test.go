@@ -13,7 +13,7 @@ import (
 
 func TestTextPage(t *testing.T) {
 	page := textPage()
-	app := app.NewAppWith("Text", [2]int{1180, 760}, app.Opts{}, page)
+	app := app.New().NewWindowWith("Text", [2]int{1180, 760}, app.Opts{}, page)
 
 	defer app.Close()
 

@@ -21,18 +21,6 @@ type mouseTrack struct {
 	hover       uint32
 }
 
-// shared: Win32 input procedures are independent of the window receiving the event.
-var (
-	getKeyState    = user.NewProc("GetKeyState")
-	setCapture     = user.NewProc("SetCapture")
-	releaseCapture = user.NewProc("ReleaseCapture")
-	trackMouse     = user.NewProc("TrackMouseEvent")
-	loadCursor     = user.NewProc("LoadCursorW")
-	setCursor      = user.NewProc("SetCursor")
-	screenToClient = user.NewProc("ScreenToClient")
-	shell          = windows.NewLazySystemDLL("shell32.dll")
-)
-
 // SetCursor selects the system cursor for this client area.
 func (w *Window) SetCursor(cursor int) {
 	if !w.active() {
@@ -58,7 +46,7 @@ func (w *Window) SetCursor(cursor int) {
 		id = 32649
 	}
 
-	w.cursor, _, _ = loadCursor.Call(0, id)
+	w.cursor, _, _ = w.class.loadCursor.Call(0, id)
 	w.applyCursor()
 }
 
@@ -73,19 +61,19 @@ func (w *Window) Warp(x, y int) {
 	}
 
 	p := point{int32(x), int32(y)}
-	ok, _, _ := user.NewProc("ClientToScreen").Call(w.hwnd, uintptr(unsafe.Pointer(&p)))
+	ok, _, _ := w.class.user.NewProc("ClientToScreen").Call(w.hwnd, uintptr(unsafe.Pointer(&p)))
 
 	if ok != 0 {
-		_, _, _ = user.NewProc("SetCursorPos").Call(intArg(p.x), intArg(p.y))
+		_, _, _ = w.class.user.NewProc("SetCursorPos").Call(intArg(p.x), intArg(p.y))
 	}
 }
 
 func (w *Window) applyCursor() {
 	if w.cursor == 0 {
-		w.cursor, _, _ = loadCursor.Call(0, 32512)
+		w.cursor, _, _ = w.class.loadCursor.Call(0, 32512)
 	}
 
-	_, _, _ = setCursor.Call(w.cursor)
+	_, _, _ = w.class.setCursor.Call(w.cursor)
 }
 
 func (w *Window) input(id, wp, lp uintptr) bool {
@@ -102,13 +90,13 @@ func (w *Window) input(id, wp, lp uintptr) bool {
 	case 0x2a3: // WM_MOUSELEAVE
 		w.tracking = false
 		if !w.captured {
-			w.ctx.Motion(-100000, -100000, modifiers())
+			w.ctx.Motion(-100000, -100000, w.modifiers())
 		}
 
 	case 0x215: // WM_CAPTURECHANGED
 		if w.captured {
 			w.captured = false
-			w.ctx.Cancel(modifiers())
+			w.ctx.Cancel(w.modifiers())
 		}
 	default:
 		return false
@@ -118,17 +106,17 @@ func (w *Window) input(id, wp, lp uintptr) bool {
 }
 
 func (w *Window) dropFiles(handle uintptr) {
-	defer func() { _, _, _ = shell.NewProc("DragFinish").Call(handle) }()
+	defer func() { _, _, _ = w.class.shell.NewProc("DragFinish").Call(handle) }()
 
 	var p point
 
-	inside, _, _ := shell.NewProc("DragQueryPoint").Call(handle, uintptr(unsafe.Pointer(&p)))
+	inside, _, _ := w.class.shell.NewProc("DragQueryPoint").Call(handle, uintptr(unsafe.Pointer(&p)))
 
 	if inside == 0 {
 		return
 	}
 
-	query := shell.NewProc("DragQueryFileW")
+	query := w.class.shell.NewProc("DragQueryFileW")
 	count, _, _ := query.Call(handle, 0xffffffff, 0, 0)
 
 	var paths []string
@@ -156,10 +144,10 @@ func signedWord(v uintptr) int32 {
 
 func (w *Window) mouse(id, wp, lp uintptr) {
 	p := point{signedWord(lp), signedWord(lp >> 16)}
-	mods := modifiers()
+	mods := w.modifiers()
 
 	if id == 0x20a || id == 0x20e {
-		_, _, _ = screenToClient.Call(w.hwnd, uintptr(unsafe.Pointer(&p)))
+		_, _, _ = w.class.screenToClient.Call(w.hwnd, uintptr(unsafe.Pointer(&p)))
 
 		delta := float32(signedWord(wp>>16)) / 120
 		dx, dy := float32(0), delta
@@ -181,11 +169,11 @@ func (w *Window) mouse(id, wp, lp uintptr) {
 	}
 
 	if id == 0x201 || id == 0x204 || id == 0x207 {
-		_, _, _ = setCapture.Call(w.hwnd)
+		_, _, _ = w.class.setCapture.Call(w.hwnd)
 		w.captured = true
 	} else if wp&0x13 == 0 && w.captured {
 		w.captured = false
-		_, _, _ = releaseCapture.Call()
+		_, _, _ = w.class.releaseCapture.Call()
 	}
 
 	switch id {
@@ -208,7 +196,7 @@ func (w *Window) motion(x, y int, flags uintptr, mods int) {
 
 		t.size = uint32(unsafe.Sizeof(t))
 
-		ok, _, _ := trackMouse.Call(uintptr(unsafe.Pointer(&t)))
+		ok, _, _ := w.class.trackMouse.Call(uintptr(unsafe.Pointer(&t)))
 
 		w.tracking = ok != 0
 	}
@@ -229,7 +217,7 @@ func (w *Window) motion(x, y int, flags uintptr, mods int) {
 }
 
 func (w *Window) key(id, vk, lp uintptr) bool {
-	mods := modifiers()
+	mods := w.modifiers()
 	name := keyName(vk, lp)
 
 	if id == 0x101 || id == 0x105 {
@@ -254,7 +242,7 @@ func (w *Window) key(id, vk, lp uintptr) bool {
 	punctuation := vk >= 0xba && vk <= 0xe2
 
 	if vk == 0x20 || alphanumeric || keypad || punctuation {
-		if mods&(rasm.Ctrl|rasm.Alt) == 0 || pressed(0xa5) {
+		if mods&(rasm.Ctrl|rasm.Alt) == 0 || w.pressed(0xa5) {
 			return true
 		}
 	}
@@ -281,9 +269,9 @@ func (w *Window) character(ch rune, lp uintptr) {
 
 	w.surrogate = 0
 
-	mods := modifiers()
+	mods := w.modifiers()
 
-	if pressed(0xa5) {
+	if w.pressed(0xa5) {
 		mods &^= rasm.Ctrl | rasm.Alt
 	}
 
@@ -300,24 +288,24 @@ func (w *Window) character(ch rune, lp uintptr) {
 	w.ctx.Key(string(ch), name, mods)
 }
 
-func pressed(vk uintptr) bool {
-	state, _, _ := getKeyState.Call(vk)
+func (w *Window) pressed(vk uintptr) bool {
+	state, _, _ := w.class.getKeyState.Call(vk)
 
 	return state&0x8000 != 0
 }
 
-func modifiers() int {
+func (w *Window) modifiers() int {
 	var mods int
 
-	if pressed(0x10) {
+	if w.pressed(0x10) {
 		mods |= rasm.Shift
 	}
 
-	if pressed(0x11) {
+	if w.pressed(0x11) {
 		mods |= rasm.Ctrl
 	}
 
-	if pressed(0x12) {
+	if w.pressed(0x12) {
 		mods |= rasm.Alt
 	}
 

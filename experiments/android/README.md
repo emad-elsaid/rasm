@@ -41,7 +41,9 @@ time. No C compiler, NDK, external linker, `import "C"` or cgo bindings are used
 Assembly registers callbacks on the Activity thread and starts the Go runtime
 once on a pthread. The initial stack supplies the system page size. Library
 mode runs package initialization, so the demo's Android `init` starts `main`
-in a goroutine. `host/android` claims one window. Its UI loop waits on
+in a goroutine. `android.Current()` returns the main looper's activity.
+The demo passes it to the window factory and logs events through the window's
+trace callback. `Activity.NewWindow` claims one window. Its UI loop waits on
 a pipe for lifecycle events, touch contacts, keyboard events and redraws,
 with a timeout for the next timer. `Context.Touch` handles gestures. The
 host uses the device density and content rectangle for layout and input.

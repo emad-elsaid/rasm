@@ -16,6 +16,7 @@ import (
 )
 
 type graphics struct {
+	lib             uintptr
 	createRGB       func() uintptr
 	releaseRGB      func(uintptr)
 	provider        func(objc.ID) uintptr
@@ -30,6 +31,7 @@ func (g *graphics) load() error {
 		return fmt.Errorf("cocoa: load CoreGraphics: %w", err)
 	}
 
+	g.lib = lib
 	purego.RegisterLibFunc(&g.createRGB, lib, "CGColorSpaceCreateDeviceRGB")
 	purego.RegisterLibFunc(&g.releaseRGB, lib, "CGColorSpaceRelease")
 	purego.RegisterLibFunc(&g.provider, lib, "CGDataProviderCreateWithCFData")
@@ -84,7 +86,7 @@ func (w *Window) presentRaster(r *gpu.Raster) error {
 
 	pixels := r.Pixels()
 	data := send(class("NSData"), "dataWithBytes:length:", &pixels[0], len(pixels)*4)
-	g := &app.cg
+	g := &w.app.cg
 	provider := g.provider(data)
 
 	defer g.releaseProvider(provider)

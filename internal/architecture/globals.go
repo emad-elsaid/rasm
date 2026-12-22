@@ -246,36 +246,6 @@ func embedded(doc *ast.CommentGroup) bool {
 	return false
 }
 
-func processResource(file, name string, doc *ast.CommentGroup, typ ast.Expr) bool {
-	if strings.HasSuffix(file, "_test.go") || typ == nil {
-		return false
-	}
-
-	if embedded(doc) {
-		return true
-	}
-
-	switch file {
-	case "host/win32/window_windows.go":
-		return name == "threads" && types.ExprString(typ) == "sync.Map"
-	case "host/cocoa/app_darwin.go":
-		_, ok := typ.(*ast.StructType)
-
-		return name == "app" && ok
-	case "host/android/native_android_arm64.go", "host/android/clipboard_android_arm64.go":
-		switch types.ExprString(typ) {
-		case "atomic.Uint64", "atomic.Uint32", "atomic.Bool", "int32", "string":
-			return true
-		}
-
-		_, ok := typ.(*ast.ArrayType)
-
-		return ok
-	}
-
-	return false
-}
-
 func allowedGlobal(file string, group *ast.GenDecl, v *ast.ValueSpec, i int) bool {
 	if v.Names[i].IsExported() {
 		return false
@@ -283,7 +253,7 @@ func allowedGlobal(file string, group *ast.GenDecl, v *ast.ValueSpec, i int) boo
 
 	strict := strings.HasPrefix(file, "anim/") || strings.HasPrefix(file, "widgets/")
 	if i >= len(v.Values) {
-		return !strict && processResource(file, v.Names[i].Name, group.Doc, v.Type)
+		return !strict && !strings.HasSuffix(file, "_test.go") && v.Type != nil && embedded(group.Doc)
 	}
 
 	switch init := v.Values[i].(type) {
@@ -292,15 +262,9 @@ func allowedGlobal(file string, group *ast.GenDecl, v *ast.ValueSpec, i int) boo
 			return false
 		}
 
-		switch typ := init.Type.(type) {
+		switch init.Type.(type) {
 		case *ast.ArrayType, *ast.MapType:
 			return true
-		case *ast.StructType:
-			fields := typ.Fields.List
-
-			return file == "gpu/internal/egl/display.go" && v.Names[i].Name == "displays" &&
-				len(fields) == 2 && types.ExprString(fields[0].Type) == "sync.Mutex" &&
-				types.ExprString(fields[1].Type) == "map[uintptr]int"
 		}
 
 		switch types.ExprString(init.Type) {
@@ -335,15 +299,7 @@ func staticInitializer(file string, call *ast.CallExpr) bool {
 			return true
 		case "time.Now":
 			return file == "input.go"
-		case "sync.OnceValue":
-			return file == "shell/desktop_darwin.go"
-		case "sync.OnceValues":
-			return file == "host/win32/window_windows.go" || file == "shell/desktop_windows.go"
 		}
-
-		return (strings.HasPrefix(file, "host/win32/") || file == "shell/desktop_windows.go") &&
-			strings.HasSuffix(file, "_windows.go") &&
-			(fn.Sel.Name == "NewProc" || types.ExprString(fn) == "windows.NewLazySystemDLL")
 	case *ast.Ident:
 		if fn.Name == "wrap2" {
 			return file == "core/expr.go"

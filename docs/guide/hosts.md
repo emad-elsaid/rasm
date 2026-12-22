@@ -43,6 +43,42 @@ On Linux the bundle resolves a host in this order:
 3. **Headless**, when neither connects. `host.NewWindow` returns
    `rasm.ErrNoHost`.
 
+### Opening another window
+
+Create one app per process. Call `Run` once with at least one window.
+In a button callback, call `NewWindow` on the same app:
+
+```go
+a := app.New()
+defer a.Close()
+
+a.NewWindow("Editor",
+    button.New("Open tools", button.Opt{
+        OnClick: func() {
+            a.NewWindow("Tools", label.New("Tools", label.Opt{}))
+        },
+    }),
+    button.New("Quit", button.Opt{OnClick: a.Close}),
+)
+return a.Run()
+```
+
+Each click builds a fresh widget tree on the UI goroutine. The loop opens
+the window after the callback returns. You don't need another `Run` call
+or a goroutine. If opening fails, `Run` returns the error.
+
+- `window.Close()` closes just that window. Closing the editor leaves any
+  tools windows running.
+- Closing the last window returns control to the caller of `Run`.
+- `a.Close()` stops the loop and releases all windows and shared resources.
+  The deferred call also covers errors and is safe after the Quit button.
+- `a.RunFor(d)` returns after a positive timeout and leaves open windows intact.
+
+The browser creates a separate canvas for each additional window. The
+experimental Android host supports one window per activity.
+
+### Choosing a window factory
+
 Use `host.Options` to choose a host and renderer for one app and its child windows.
 On Linux, windows from the same factory share an event loop. Create a separate
 factory for each independent window group. The first successful open selects
@@ -50,9 +86,9 @@ the host for the group.
 
 ```go
 opts := host.Options{Host: "x11", Renderer: "software"}
-a := app.NewAppWith("Demo", [2]int{640, 480}, app.Opts{
-	NewWindow: opts.WindowFactory(),
-})
+a := app.New()
+a.WindowFactory = opts.WindowFactory()
+window := a.NewWindowWith("Demo", [2]int{640, 480}, app.Opts{})
 ```
 
 An empty `Host` uses `RASM_HOST`. An empty `Renderer` uses `RASM_GPU`.
@@ -136,7 +172,7 @@ The concrete X11 and Wayland windows also expose `SetGPU` and `SetRenderer`.
 
 ### Handling frame failures
 
-`ctx.Render` and `app.Render` return `(regions, err)`. A failed submission
+`ctx.Render` and `window.Render` return `(regions, err)`. A failed submission
 returns zero regions and leaves a full redraw pending. `win.RenderNow()` and
 `win.Present()` return errors directly, even when the host queues a software repaint.
 
@@ -145,7 +181,7 @@ to observe fallback on the UI thread. `Run` and `RunFor` return errors that
 stop the loop, including failures to open the window when using `app.App`.
 
 ```go
-a.Ctx.OnRenderError = func(err error) {
+window.Ctx.OnRenderError = func(err error) {
     log.Printf("renderer fallback: %v", err)
 }
 if err := a.Run(); err != nil {
@@ -579,7 +615,7 @@ to request unpaced rendering when creating a window. To change it on the UI
 thread after opening the window:
 
 ```go
-if window, ok := a.Window.(rasm.VSyncWindow); ok {
+if window, ok := window.Host.(rasm.VSyncWindow); ok {
     accepted := window.SetVSync(false)
     fmt.Println("accepted:", accepted, "pacing enabled:", window.VSync())
 }
@@ -616,11 +652,13 @@ window's limits to primary selection and drag-and-drop reads. On Windows,
 Pass a constructor to the app:
 
 ```go
-opts := app.Opts{NewWindow: myWindow}
+a := app.New()
+a.WindowFactory = myWindow
 ```
 
-A custom window implements `rasm.HostWindow`. The kernel imports nothing
-platform-specific.
+A custom window implements `rasm.HostWindow`. All windows from the factory
+must share an event loop. When a native window closes, call `ctx.OnHostClosed`
+on the UI goroutine if the callback isn't nil.
 
 ## Live tests
 

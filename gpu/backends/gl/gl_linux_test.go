@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/ebitengine/purego"
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 	"github.com/stretchr/testify/require"
 )
@@ -33,7 +34,7 @@ func TestGlAPI_BuildProgram(t *testing.T) {
 	})
 
 	t.Run("Driver", func(t *testing.T) {
-		b, err := newBackend(Config{Width: parityW, Height: parityH}, true)
+		b, err := newBackend(Config{Runtime: gpu.NewRuntime(), Width: parityW, Height: parityH}, true)
 		require.NoError(t, err, "OpenGL validation requires EGL and GLES")
 
 		defer b.Close()

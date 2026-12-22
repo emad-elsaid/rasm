@@ -33,7 +33,7 @@ Create `main.go`. The first version is a static window:
 ::: example todo-step-1
 :::
 
-`app.NewAppWith` builds the app and root tree. Here it also sets a compact window
+`app.New()` creates the app. `a.NewWindowWith` builds the window and its root tree. Here it also sets a compact window
 size for the live preview. Import each widget from `github.com/emad-elsaid/rasm/widgets/<name>` as you need it.
 
 ## 2. Arrange the controls
@@ -85,13 +85,14 @@ heading, title input, Add button, and task list are all still there:
 ## 6. Mark tasks complete
 
 Import `checkbox` and `github.com/emad-elsaid/rasm` for the task card.
-From here on, put the snippet at package level and call `buildApp` from `main`:
+From here on, put the snippet at package level and call `buildWindow` from `main`:
 
 ```go
 func main() {
-    app := buildApp()
-    defer app.Close()
-    if err := app.Run(); err != nil {
+    a := app.New()
+    buildWindow(a)
+    defer a.Close()
+    if err := a.Run(); err != nil {
         panic(err)
     }
 }
@@ -153,13 +154,14 @@ func TestAddButton(t *testing.T) {
 	button := button.New("Add", button.Opt{
 		OnClick: func() { added = true },
 	})
-	app := app.NewAppWith("To-do", [2]int{420, 320}, app.Opts{}, button)
-	defer app.Close()
+	a := app.New()
+	window := a.NewWindowWith("To-do", [2]int{420, 320}, app.Opts{}, button)
+	defer a.Close()
 
-	app.RenderRaster(420, 320, true)
+	window.RenderRaster(420, 320, true)
 	x, y := button.X+button.W/2, button.Y+button.H/2
-	app.Ctx.Press(x, y, 0)
-	app.Ctx.Release(x, y, 0)
+	window.Ctx.Press(x, y, 0)
+	window.Ctx.Release(x, y, 0)
 
 	if !added {
 		t.Fatal("button callback did not run")
@@ -173,8 +175,7 @@ Import `testing`, `app` and `widgets/button` in the test file. See
 ## What you built
 
 The widgets form a `rasm.Widget` tree. A `rasm.Context` lays it out, dispatches
-input, and tracks which areas need redrawing. `app.App` connects that context to a
-window and its event loop. The widget API uses the same tree and renderer.
+input, and tracks which areas need redrawing. `app.Window` connects the context to the shared event loop. The widget API uses the same tree and renderer.
 
 Continue with [How the pieces fit](/guide/how-it-fits), then the
 [Visual Tour](/guide/tour) or [Events and State](/guide/events).

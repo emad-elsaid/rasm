@@ -75,7 +75,7 @@ func (w *Window) startDisplayLink() {
 
 	number := send(send(screen, "deviceDescription"), "objectForKey:", str("NSScreenNumber"))
 
-	w.link = w.video.startLink(get[uint32](number, "unsignedIntValue"))
+	w.link = w.video.startLink(w.app, get[uint32](number, "unsignedIntValue"))
 
 	if w.link.id != 0 {
 		return
@@ -114,7 +114,7 @@ func (w *Window) paced() bool {
 	return w.ctx.Animating()
 }
 
-func (v *coreVideo) startLink(screen uint32) displayLink {
+func (v *coreVideo) startLink(app *Application, screen uint32) displayLink {
 	var id uintptr
 
 	if v.create(screen, &id) != 0 {
@@ -124,7 +124,7 @@ func (v *coreVideo) startLink(screen uint32) displayLink {
 	pulse := new(atomic.Bool)
 	handler := objc.NewBlock(func(objc.Block, uintptr, uintptr, uintptr, uint64, uintptr) int32 {
 		if !pulse.Swap(true) {
-			wake()
+			app.wake()
 		}
 
 		return 0

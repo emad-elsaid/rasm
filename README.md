@@ -21,12 +21,13 @@ import (
 )
 
 func main() {
-	app := app.NewApp("Hello",
+	a := app.New()
+	a.NewWindow("Hello",
 		label.New("Hello, Rasm", label.Opt{}),
 		button.New("Click me", button.Opt{OnClick: func() { fmt.Println("clicked") }}),
 	)
-	defer app.Close()
-	if err := app.Run(); err != nil {
+	defer a.Close()
+	if err := a.Run(); err != nil {
 		log.Print(err)
 	}
 }

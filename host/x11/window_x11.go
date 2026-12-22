@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -135,7 +136,8 @@ func Supported() bool {
 // Runtime coordinates X11 windows and loop callbacks. Its zero value is ready to use.
 type Runtime struct {
 	mu        sync.Mutex
-	windows   map[*Window]struct{}
+	windows   []*Window
+	work      chan struct{}
 	keepAlive bool
 	stop      func() bool
 	wakeCB    func()
@@ -288,7 +290,7 @@ func (r *Runtime) NewWindowWithRenderer(
 	width, height int,
 	name string,
 ) (*Window, error) {
-	conn, err := xgb.NewConn()
+	conn, err := connectDisplay()
 	if err != nil {
 		return nil, fmt.Errorf("x11: connect: %w", err)
 	}
@@ -324,7 +326,7 @@ func (r *Runtime) NewWindowWithRenderer(
 	win := initWindow(conn, setup, screen, atoms, ctx, title, width, height)
 
 	win.runtime = r
-
+	win.wake = r.workChan()
 	win.gpuAPI = mode
 	win.gpuDefault = name
 	win.gpuForced = name != ""
@@ -369,7 +371,6 @@ func initWindow(
 		timers:        make(map[int64]*windowTimer),
 		cursors:       make(map[int]xproto.Cursor),
 		events:        make(chan xgb.Event, 256),
-		wake:          make(chan struct{}, 1),
 		readerStop:    make(chan struct{}),
 	}
 }
@@ -561,6 +562,10 @@ func (w *Window) Close() {
 
 	// Closing a window ends its loop unless keep-alive is enabled.
 	w.wakeLoop()
+
+	if w.ctx != nil && w.ctx.OnHostClosed != nil {
+		w.ctx.OnHostClosed()
+	}
 }
 
 // Free closes the window and its X11 connection and restores the previous host.
@@ -576,7 +581,11 @@ func (w *Window) Free() {
 	}
 
 	w.runtime.mu.Lock()
-	delete(w.runtime.windows, w)
+
+	if i := slices.Index(w.runtime.windows, w); i >= 0 {
+		w.runtime.windows = slices.Delete(slices.Clone(w.runtime.windows), i, i+1)
+	}
+
 	w.runtime.mu.Unlock()
 	w.readerStopOnce.Do(func() { close(w.readerStop) })
 
@@ -830,7 +839,7 @@ func (w *Window) RequestFrame(vsync bool) {
 	w.wakeLoop()
 }
 
-// Run processes events for this window until Quit or closure without keep-alive.
+// Run services this runtime's windows until Quit or closure without keep-alive.
 func (w *Window) Run() error {
 	w.mu.Lock()
 
@@ -860,11 +869,12 @@ func (w *Window) Run() error {
 			return nil
 		}
 
-		if err := w.dispatchPending(); err != nil {
+		wait, err := w.dispatchWindows()
+		if err != nil {
 			return err
 		}
 
-		if !w.waitEvent() {
+		if w.isQuitting() || !w.waitEvent(wait) {
 			return nil
 		}
 
@@ -1003,12 +1013,18 @@ func (r *Runtime) snapshot() []*Window {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	windows := make([]*Window, 0, len(r.windows))
-	for win := range r.windows {
-		windows = append(windows, win)
+	return r.windows
+}
+
+func (r *Runtime) workChan() chan struct{} {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if r.work == nil {
+		r.work = make(chan struct{}, 1)
 	}
 
-	return windows
+	return r.work
 }
 
 func (r *Runtime) wakeChan() chan struct{} {
@@ -1046,11 +1062,7 @@ func (win *Window) start() {
 	r := win.runtime
 	r.mu.Lock()
 
-	if r.windows == nil {
-		r.windows = make(map[*Window]struct{})
-	}
-
-	r.windows[win] = struct{}{}
+	r.windows = append(slices.Clip(r.windows), win)
 	r.mu.Unlock()
 
 	go win.readEvents()
@@ -1196,9 +1208,7 @@ func (w *Window) setTitleAt(xid xproto.Window, title string) {
 		xproto.AtomString, 8, uint32(n), []byte(title))
 }
 
-func (w *Window) waitEvent() bool {
-	wait := w.waitDuration()
-
+func (w *Window) waitEvent(wait time.Duration) bool {
 	var (
 		timeout <-chan time.Time
 		timer   *time.Timer
@@ -1239,6 +1249,36 @@ func (w *Window) isRunning() bool {
 	defer w.mu.Unlock()
 
 	return w.running
+}
+
+func (w *Window) dispatchWindows() (time.Duration, error) {
+	if err := w.dispatchPending(); err != nil {
+		return 0, err
+	}
+
+	windows := w.runtime.snapshot()
+	for _, other := range windows {
+		if other == w || other.isRunning() || !other.IsOpen() {
+			continue
+		}
+
+		if err := other.dispatchPending(); err != nil {
+			return 0, err
+		}
+	}
+
+	wait := w.waitDuration()
+	for _, other := range windows {
+		if other == w || other.isRunning() {
+			continue
+		}
+
+		if d := other.waitDuration(); d >= 0 && (wait < 0 || d < wait) {
+			wait = d
+		}
+	}
+
+	return wait, nil
 }
 
 func (w *Window) dispatchPending() error {
@@ -1385,6 +1425,7 @@ func (w *Window) readEvents() {
 
 		select {
 		case w.events <- ev:
+			w.wakeLoop()
 		case <-w.readerStop:
 			return
 		}

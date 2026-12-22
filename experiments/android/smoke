@@ -59,8 +59,8 @@ for ((i=0; i<30; i++)); do
 done
 (( i < 30 )) || { echo 'No Android editor connection' >&2; exit 1; }
 adb shell dumpsys window | grep 'mCurrentFocus=.*org.rasm.probe'
-adb shell input text rasm
-expect 1 'length 6'
+adb shell input text rasm%sgo
+expect 1 'length 7'
 read -r x y < <(events | awk '/^word / {print $2, $3; exit}')
 adb shell input swipe "$x" "$y" "$x" "$y" 800
 read -r x y < <(events | awk '/^handle / {print $2, $3; exit}')
@@ -111,7 +111,7 @@ if [[ ${2:-} == --clipboard ]]; then
     adb shell am force-stop "$pkg"
     sample go
     frame input tap "$paste" "$menu"
-    expect 1 'length 3'
+    expect 1 'length 4'
     adb shell am force-stop "$pkg"
     sample hello
     frame input tap "$cut" "$menu"

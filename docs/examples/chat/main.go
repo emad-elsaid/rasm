@@ -26,7 +26,7 @@ type block struct {
 }
 
 type chat struct {
-	app     *app.App
+	app     *app.Window
 	history *virtuallist.VirtualList
 	recent  menu.RecentSearches
 	prompt  *autocomplete.Autocomplete
@@ -38,10 +38,10 @@ type chat struct {
 
 func main() {
 	c := newChat()
-	defer c.app.Close()
+	defer c.app.App().Close()
 	defer c.stop()
 
-	if err := c.app.Run(); err != nil {
+	if err := c.app.App().Run(); err != nil {
 		log.Print(err)
 	}
 }
@@ -77,7 +77,7 @@ func newChat() *chat {
 		c.action,
 	)
 
-	c.app = app.NewAppWith("Chat", [2]int{780, 680}, app.Opts{}, header, c.history, c.prompt, footer)
+	c.app = app.New().NewWindowWith("Chat", [2]int{780, 680}, app.Opts{}, header, c.history, c.prompt, footer)
 
 	c.app.Root.SetEvents(true)
 	rasm.On(c.app.Root, rasm.Handlers{Key: func(_ rasm.Widget, _, key string, mods int) {

@@ -14,14 +14,14 @@ An app owns its windows. Each `rasm.Context` owns one widget tree, input
 state, animation player, frame callbacks, and damage list. Keep a context,
 its tree, and its raster on one goroutine. `Context.Free` detaches subscriptions
 and runs cleanup hooks.
-`App.Close` also releases the host window.
+`App.Close` releases all windows and their shared GPU resources.
 
 When you hide or turn off a widget through its base setters, its optional
 `CancelInteraction()` runs before the context releases focus and capture.
 Rich text uses this to clear a selection shared by adjacent blocks.
 
 `App.Run` and `App.RunFor` finish deferred cleanup after the loop unwinds.
-When driving `win.Run()` yourself after `app.Open()`, use `defer app.Close()`
+When driving `win.Run()` yourself after `window.Open()`, use `defer window.Close()`
 in the driving function. A close request during dispatch asks the loop to quit.
 The deferred call releases the window and context once dispatch has stopped.
 
@@ -53,8 +53,9 @@ Call `Exit` after the last window closes.
 images := rasm.NewImageCache()
 defer images.Exit()
 opts := app.Opts{Images: images}
-window := app.NewAppWith("Editor", [2]int{800, 600}, opts)
-defer window.Close()
+a := app.New()
+window := a.NewWindowWith("Editor", [2]int{800, 600}, opts)
+defer a.Close()
 themes := rasm.NewThemeRegistry()
 data := []byte(`{"themes":[{"name":"Studio","font.size":15}]}`)
 if err := themes.LoadJSON(data); err != nil {
@@ -75,7 +76,7 @@ Run `go run ./cmd/showcase` on a desktop and press **Ctrl+Shift+I**. Click
 The app displays the highlight and dimensions. The picker consumes the click.
 Press **Escape** to cancel.
 
-To add the same tools to your own `*app.App`, import
+To add the same tools to your own `*app.Window`, import
 `github.com/emad-elsaid/rasm/inspector` and bind a callback before `Run`:
 
 ```go
@@ -306,7 +307,7 @@ returns its descriptive metadata name.
 ## Host factory
 
 `host.NewWindow` opens a window using the selected platform host. Apps can
-provide their own constructor through `app.Opts.NewWindow`.
+provide their own constructor through `App.WindowFactory`.
 
 The host uses three contracts:
 

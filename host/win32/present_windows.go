@@ -12,7 +12,6 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/d3d11"
 	"github.com/emad-elsaid/rasm/host/selection"
-	"golang.org/x/sys/windows"
 )
 
 type bitmapHeader struct {
@@ -29,15 +28,6 @@ type paintStruct struct {
 	restore, incremental int32
 	reserved             [32]byte
 }
-
-// shared: GDI paints top-down BGRX client buffers with these system procedures.
-var (
-	beginPaint = user.NewProc("BeginPaint")
-	endPaint   = user.NewProc("EndPaint")
-	getDC      = user.NewProc("GetDC")
-	releaseDC  = user.NewProc("ReleaseDC")
-	stretch    = windows.NewLazySystemDLL("gdi32.dll").NewProc("StretchDIBits")
-)
 
 // RendererCandidates prefers Direct3D 11 when its system libraries are available.
 func RendererCandidates() []selection.RendererOption {
@@ -94,12 +84,12 @@ func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) error {
 		return w.presentGPU()
 	}
 
-	dc, _, _ := getDC.Call(w.hwnd)
+	dc, _, _ := w.class.getDC.Call(w.hwnd)
 	if dc == 0 {
 		return errors.New("win32: cannot acquire window device context")
 	}
 
-	defer func() { _, _, _ = releaseDC.Call(w.hwnd, dc) }()
+	defer func() { _, _, _ = w.class.releaseDC.Call(w.hwnd, dc) }()
 
 	return w.blit(dc, r)
 }
@@ -126,9 +116,9 @@ func (w *Window) frameResult(accelerated bool, err error) {
 func (w *Window) paint() error {
 	var ps paintStruct
 
-	dc, _, _ := beginPaint.Call(w.hwnd, uintptr(unsafe.Pointer(&ps)))
+	dc, _, _ := w.class.beginPaint.Call(w.hwnd, uintptr(unsafe.Pointer(&ps)))
 
-	defer func() { _, _, _ = endPaint.Call(w.hwnd, uintptr(unsafe.Pointer(&ps))) }()
+	defer func() { _, _, _ = w.class.endPaint.Call(w.hwnd, uintptr(unsafe.Pointer(&ps))) }()
 
 	if dc == 0 {
 		return errors.New("win32: cannot begin paint")
@@ -191,7 +181,7 @@ func (w *Window) blit(dc uintptr, r *gpu.Raster) error {
 	}
 
 	header := bitmapHeader{size: 40, width: int32(width), height: -int32(height), planes: 1, bits: 32}
-	lines, _, _ := stretch.Call(
+	lines, _, _ := w.class.stretch.Call(
 		dc,
 		0,
 		0,

@@ -104,7 +104,7 @@ duration. `Window.RenderNow` renders once without entering the loop.
 For a manually created context, set `ctx.NewWindow = host.NewWindow` so path
 fields can open file dialogs. Set `pathfield.Opt.OnBrowse` to choose a path
 yourself. Call `menu.Bind(ctx)` to open context menus on secondary clicks.
-`app.NewApp` configures the window factory and binds menus by default.
+`(*app.App).NewWindow` configures the window factory and binds menus by default.
 
 ## The host seam
 
@@ -142,7 +142,8 @@ the callback. `ctx.TooltipTimeout()` fires a due tooltip immediately in tests.
 Pass your custom host's window factory directly to the app:
 
 ```go
-opts := app.Opts{NewWindow: myWindow}
+a := app.New()
+a.WindowFactory = myWindow
 ```
 
 `host.Supported()` reports whether a default host is available. `rasm.NewHeadlessSurface`
@@ -242,7 +243,8 @@ src.DetachSink()
 ```
 
 The host plan can select GL or Vulkan for native presentation. Both presenters
-use pure Go and require `linux`:
+use pure Go and require `linux`. For GL, use an app window's context
+or [create a context with a GPU owner](/guide/renderers#h1-headless):
 
 ```go
 import (
@@ -250,7 +252,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/backends/gl"
 )
 
-back, err := gl.New()
+back, err := gl.New(ctx.GPU())
 if err != nil {
     return // no EGL driver or display
 }

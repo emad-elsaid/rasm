@@ -98,12 +98,13 @@ It excludes window presentation and pixel readback.
 ## Render a frame
 
 ```go
-app := app.NewAppWith("test", [2]int{320, 200}, app.Opts{},
+a := app.New()
+window := a.NewWindowWith("test", [2]int{320, 200}, app.Opts{},
 	label.New("hello", label.Opt{}),
 )
-defer app.Close()
+defer a.Close()
 
-raster := app.RenderRaster(320, 200, true)
+raster := window.RenderRaster(320, 200, true)
 if raster == nil {
 	t.Fatal("no raster")
 }
@@ -134,15 +135,16 @@ clicked := false
 button := button.New("Go", button.Opt{
 	OnClick: func() { clicked = true },
 })
-app := app.NewAppWith("test", [2]int{320, 200}, app.Opts{}, button)
-defer app.Close()
+a := app.New()
+window := a.NewWindowWith("test", [2]int{320, 200}, app.Opts{}, button)
+defer a.Close()
 
-app.RenderRaster(320, 200, true)
+window.RenderRaster(320, 200, true)
 
 x := button.X + button.W/2
 y := button.Y + button.H/2
-app.Ctx.Press(x, y, 0)
-app.Ctx.Release(x, y, 0)
+window.Ctx.Press(x, y, 0)
+window.Ctx.Release(x, y, 0)
 
 require.True(t, clicked)
 ```
@@ -361,9 +363,9 @@ tolerance for antialiased edges.
 ## Keep tests deterministic
 
 ```go
-app.Ctx.SetAnimations(false)
-require.True(t, app.Ctx.SetTheme("dark"))
-app.Ctx.SetScale(1)
+window.Ctx.SetAnimations(false)
+require.True(t, window.Ctx.SetTheme("dark"))
+window.Ctx.SetScale(1)
 ```
 
 Give each test a fresh context so changes to the theme, scale, or font

@@ -23,12 +23,13 @@ func main() {
 			button.New("Cancel", button.Opt{OnClick: func() {}}),
 		),
 	)
-	app := app.NewAppWith("Layout", [2]int{480, 250}, app.Opts{
+	a := app.New()
+	window := a.NewWindowWith("Layout", [2]int{480, 250}, app.Opts{
 		Padding: new(16),
 		Spacing: new(10),
 	},
 		panel.New("Settings", panel.Opt{}, form),
 	)
 	// #endregion layout
-	example.Run(app)
+	example.Run(window)
 }

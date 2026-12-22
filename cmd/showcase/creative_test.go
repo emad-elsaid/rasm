@@ -15,7 +15,7 @@ import (
 )
 
 func TestDemo_CreativePage(t *testing.T) {
-	d := &demo{app: app.NewAppWith("Creative", [2]int{1180, 840}, app.Opts{})}
+	d := &demo{app: app.New().NewWindowWith("Creative", [2]int{1180, 840}, app.Opts{})}
 	t.Cleanup(d.app.Close)
 	d.setupTabs(14)
 

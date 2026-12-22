@@ -39,6 +39,35 @@ func TestInjectedCanvas(t *testing.T) {
 }
 
 func TestWindowCanvas(t *testing.T) {
+	t.Run("second window owns a separate canvas", func(t *testing.T) {
+		doc := js.Global().Get("EventTarget").New()
+		first := inputWindow(t, doc)
+		first.canvas.Set("style", map[string]any{})
+
+		create := js.FuncOf(func(js.Value, []js.Value) any {
+			return map[string]any{"style": map[string]any{}}
+		})
+		defer create.Release()
+
+		appendChild := js.FuncOf(func(js.Value, []js.Value) any { return nil })
+		defer appendChild.Release()
+
+		doc.Set("createElement", create)
+		doc.Set("body", map[string]any{"appendChild": appendChild})
+
+		second, created, err := windowCanvas(doc, first.canvas, "", 32, 32)
+		require.NoError(t, err)
+		require.True(t, created)
+		require.False(t, first.canvas.Equal(second))
+
+		first.Close()
+
+		again, created, err := windowCanvas(doc, first.canvas, "", 32, 32)
+		require.NoError(t, err)
+		require.False(t, created)
+		require.True(t, first.canvas.Equal(again))
+	})
+
 	get := js.FuncOf(func(js.Value, []js.Value) any {
 		return map[string]any{"style": map[string]any{}}
 	})
@@ -47,6 +76,29 @@ func TestWindowCanvas(t *testing.T) {
 	doc := js.ValueOf(map[string]any{"getElementById": get})
 	_, _, err := windowCanvas(doc, js.Undefined(), "not-a-canvas", 32, 32)
 	require.ErrorContains(t, err, "not a canvas")
+}
+
+func TestWindow_Timer(t *testing.T) {
+	w := inputWindow(t, js.Global().Get("EventTarget").New())
+
+	w.nextTimer = 1
+
+	fired := make(chan int, 2)
+
+	w.SetCallbacks(rasm.WindowCallbacks{OnTimer: func(_ any, _ rasm.HostWindow, id int) {
+		fired <- id
+	}})
+
+	w.CancelTimer(w.Timer(0))
+
+	want := w.Timer(time.Millisecond)
+
+	select {
+	case id := <-fired:
+		require.Equal(t, want, id)
+	case <-time.After(time.Second):
+		t.Fatal("secondary canvas timer waited for a frame")
+	}
 }
 
 func TestWindow_RenderNow(t *testing.T) {

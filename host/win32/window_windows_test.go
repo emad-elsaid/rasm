@@ -8,8 +8,8 @@ import (
 	"errors"
 	"testing"
 	"time"
-	"unsafe"
 
+	"github.com/ebitengine/purego"
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	field "github.com/emad-elsaid/rasm/widgets/text"
@@ -49,7 +49,7 @@ func TestWindow_RunFor(t *testing.T) {
 		},
 	})
 
-	_, _, _ = user.NewProc("SendMessageW").Call(w.hwnd, 0x10, 0, 0)
+	_, _, _ = w.class.user.NewProc("SendMessageW").Call(w.hwnd, 0x10, 0, 0)
 	require.True(t, w.IsOpen())
 
 	stopped := w.After(0, func() { t.Error("stopped timer fired") })
@@ -69,7 +69,7 @@ func TestWindow_RunFor(t *testing.T) {
 	w.After(0, func() {
 		w.SetSize(370, 180)
 
-		_, _, _ = user.NewProc("SendMessageW").Call(w.hwnd, 0xf, 0, 0)
+		_, _, _ = w.class.user.NewProc("SendMessageW").Call(w.hwnd, 0xf, 0, 0)
 	})
 	require.ErrorIs(t, w.RunFor(time.Second), failure)
 
@@ -85,7 +85,7 @@ func checkInitialFrame(t *testing.T, w *Window, ctx *rasm.Context) {
 	require.NoError(t, w.RunFor(80*time.Millisecond))
 	require.Positive(t, w.Frames())
 	require.Same(t, w, ctx.Host)
-	require.Equal(t, ctx.Scale(), float32(w.dpi)/96)
+	require.InDelta(t, ctx.Scale(), float32(w.dpi)/96, 0)
 
 	w.Resize(340, 160)
 	w.Pump()
@@ -107,7 +107,7 @@ func TestWindow_Input(t *testing.T) {
 	w.Show()
 	w.Pump()
 
-	send := user.NewProc("SendMessageW")
+	send := w.class.user.NewProc("SendMessageW")
 	pos := uintptr(20 | 70<<16)
 
 	_, _, _ = send.Call(w.hwnd, 0x201, 1, pos)
@@ -120,8 +120,8 @@ func TestWindow_Input(t *testing.T) {
 	require.Same(t, &input.Base, ctx.Focus)
 	require.Nil(t, ctx.Grab)
 
-	_, _, _ = post.Call(w.hwnd, 0x100, 'X', 0x2d0001)
-	_, _, _ = post.Call(w.hwnd, 0x101, 'X', 0xc02d0001)
+	_, _, _ = w.class.post.Call(w.hwnd, 0x100, 'X', 0x2d0001)
+	_, _, _ = w.class.post.Call(w.hwnd, 0x101, 'X', 0xc02d0001)
 	w.Pump()
 	require.NotNil(t, input.Edit)
 	require.Equal(t, "x", input.Edit.Text)
@@ -150,21 +150,25 @@ func TestWindow_Key(t *testing.T) {
 	w.Show()
 	w.Pump()
 
-	send := user.NewProc("SendMessageW")
+	send := w.class.user.NewProc("SendMessageW")
 
 	_, _, _ = send.Call(w.hwnd, 0x102, '!', 0x20001)
 
-	var state [256]byte
+	var (
+		state    [256]byte
+		get, set func(*[256]byte) int32
+	)
 
-	_, _, _ = user.NewProc("GetKeyboardState").Call(uintptr(unsafe.Pointer(&state)))
+	purego.RegisterFunc(&get, w.class.user.NewProc("GetKeyboardState").Addr())
+	purego.RegisterFunc(&set, w.class.user.NewProc("SetKeyboardState").Addr())
+	require.NotZero(t, get(&state))
 
 	restore := state
-	set := user.NewProc("SetKeyboardState")
-
-	defer func() { _, _, _ = set.Call(uintptr(unsafe.Pointer(&restore))) }()
+	defer set(&restore)
 
 	state[0x11] = 0x80
-	_, _, _ = set.Call(uintptr(unsafe.Pointer(&state)))
+	require.NotZero(t, set(&state))
+
 	_, _, _ = send.Call(w.hwnd, 0x100, '1', 0x40020001)
 
 	require.Equal(t, "1", ctx.KeyHeld)
@@ -194,9 +198,9 @@ func TestWindow_Present(t *testing.T) {
 	r.Pixels()[10*r.Width()+12] = 0xff123456
 	require.NoError(t, w.Present(nil, r))
 
-	dc, _, _ := getDC.Call(w.hwnd)
+	dc, _, _ := w.class.getDC.Call(w.hwnd)
 
-	defer func() { _, _, _ = releaseDC.Call(w.hwnd, dc) }()
+	defer func() { _, _, _ = w.class.releaseDC.Call(w.hwnd, dc) }()
 
 	color, _, _ := windows.NewLazySystemDLL("gdi32.dll").NewProc("GetPixel").Call(dc, 12, 10)
 	require.Equal(t, uintptr(0x563412), color)
@@ -210,12 +214,13 @@ func TestWindow_Free(t *testing.T) {
 
 	defer second.Free()
 
-	a, err := NewWindow("First", first, 240, 120)
+	rt := NewRuntime()
+	a, err := rt.NewWindow("First", first, 240, 120)
 	require.NoError(t, err)
 
 	defer a.Free()
 
-	b, err := NewWindow("Second", second, 240, 120)
+	b, err := rt.NewWindow("Second", second, 240, 120)
 	require.NoError(t, err)
 
 	defer b.Free()
@@ -243,7 +248,5 @@ func TestWindow_Free(t *testing.T) {
 	require.Greater(t, b.Frames(), before)
 	b.Free()
 
-	_, found := threads.Load(b.thread.id)
-
-	require.False(t, found)
+	require.Nil(t, rt.thread)
 }

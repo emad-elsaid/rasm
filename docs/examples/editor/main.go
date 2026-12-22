@@ -35,7 +35,7 @@ func main() {
 }
 
 func (e *editor) run() error {
-	defer e.app.Close()
+	defer e.app.App().Close()
 
 	for i, path := range os.Args[1:] {
 		if i == 1 && e.active.doc.path != "" {
@@ -63,11 +63,11 @@ func (e *editor) run() error {
 		return true
 	}})
 
-	return win.Run()
+	return e.app.App().Run()
 }
 
 type editor struct {
-	app       *app.App
+	app       *app.Window
 	screen    *areas.Screen
 	notice    *row.Row
 	message   *label.Label
@@ -101,7 +101,7 @@ func newEditor() *editor {
 	})
 	e.notice = row.New(row.Opt{Hidden: true, Padding: 4},
 		e.message, e.discard, tool(icons.X(), "Dismiss", func() { e.notice.SetVisible(false) }))
-	e.app = app.NewAppWith(
+	e.app = app.New().NewWindowWith(
 		"Text Editor",
 		[2]int{1120, 720},
 		app.Opts{Padding: new(0), Spacing: new(0)},

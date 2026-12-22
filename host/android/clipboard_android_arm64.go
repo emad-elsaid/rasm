@@ -3,17 +3,12 @@
 package android
 
 import (
-	"sync/atomic"
+	"encoding/binary"
 	"time"
 	"unicode/utf16"
 )
 
-// shared: only the Activity looper accesses the buffer while clipCommand is nonzero.
-var (
-	clipCommand atomic.Uint32
-	clipLength  int32
-	clipText    [1 << 19]uint16
-)
+const clipLimit = 1 << 19
 
 // ClipGet reads plain text from Android's first clipboard item.
 func (w *Window) ClipGet() (string, bool) {
@@ -21,12 +16,12 @@ func (w *Window) ClipGet() (string, bool) {
 		return "", false
 	}
 
-	return string(utf16.Decode(clipText[:clipLength])), true
+	return string(decodeText(w.clipText, int(w.clipLength))), true
 }
 
 // ClipSet publishes plain text within Android's Binder transaction limit.
 func (w *Window) ClipSet(text string) {
-	if len(text) > 3*len(clipText) {
+	if len(text) > 3*clipLimit {
 		return
 	}
 
@@ -35,19 +30,27 @@ func (w *Window) ClipSet(text string) {
 
 func (w *Window) clip(command uint32, text []uint16) bool {
 	n := len(text)
-	if !w.active || clipCommand.Load() != 0 || n > len(clipText) {
+	if !w.active || w.clipCommand.Load() != 0 || n > clipLimit {
 		return false
 	}
 
-	copy(clipText[:], text)
+	if w.clipText == nil {
+		if err := resizeBuffer(&w.clipText, 2*clipLimit); err != nil {
+			return false
+		}
+	}
 
-	clipLength = int32(n)
+	for i, unit := range text {
+		binary.LittleEndian.PutUint16(w.clipText[2*i:], unit)
+	}
 
-	clipCommand.Store(command)
-	notify(wake, []byte{1, 0, 0, 0, 0, 0, 0, 0})
+	w.clipLength = int32(n)
+
+	w.clipCommand.Store(command)
+	w.notify(w.wake, []byte{1, 0, 0, 0, 0, 0, 0, 0})
 
 	deadline := time.Now().Add(500 * time.Millisecond)
-	for clipCommand.Load() != 0 {
+	for w.clipCommand.Load() != 0 {
 		if time.Now().After(deadline) {
 			return false
 		}
@@ -55,5 +58,5 @@ func (w *Window) clip(command uint32, text []uint16) bool {
 		time.Sleep(time.Millisecond)
 	}
 
-	return clipLength >= 0
+	return w.clipLength >= 0
 }

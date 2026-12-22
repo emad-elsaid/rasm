@@ -36,16 +36,16 @@ func main() {
 
 	w, err := a.Open()
 	if err != nil {
-		a.Close()
+		a.App().Close()
 		log.Fatal(err)
 	}
 
 	v.stop = w.Quit
 	if v.err == nil {
-		err = w.Run()
+		err = a.App().Run()
 	}
 
-	a.Close()
+	a.App().Close()
 
 	if err != nil {
 		log.Fatal(err)
@@ -56,7 +56,7 @@ func main() {
 	}
 }
 
-func newDemo() (*app.App, *demo) {
+func newDemo() (*app.Window, *demo) {
 	v := &demo{zoom: 1, yaw: -0.35, pitch: 0.12, spinning: true}
 
 	v.view = viewport.New(viewport.Opt{
@@ -80,7 +80,7 @@ func newDemo() (*app.App, *demo) {
 
 	bar := row.New(row.Opt{}, hint, v.play, reset)
 
-	a := app.NewAppWith("Suzanne — 3D viewport", [2]int{800, 600}, app.Opts{}, bar, v.view)
+	a := app.New().NewWindowWith("Suzanne — 3D viewport", [2]int{800, 600}, app.Opts{}, bar, v.view)
 	a.Root.SetFill(true)
 	a.Ctx.OnFree(v.view.Destroy)
 

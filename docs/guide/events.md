@@ -153,7 +153,7 @@ before `menu.Bind` to handle that kind yourself. Component callbacks belong
 to their node and work without a binding.
 
 Call `menu.Bind(ctx)` once, after `rasm.NewContext` and before `host.NewWindow`.
-`app.NewApp` binds for you. Call `rasm.Unbind(ctx)` to stop delivery.
+`(*app.App).NewWindow` binds for you. Call `rasm.Unbind(ctx)` to stop delivery.
 `ctx.Deliver` runs registered context handlers before `ctx.On`. Binding and
 unbinding leave the observer in `ctx.On` intact.
 

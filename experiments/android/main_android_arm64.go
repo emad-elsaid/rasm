@@ -21,7 +21,8 @@ func init() {
 }
 
 func main() {
-	f, err := os.OpenFile(android.FilesDir()+"/events", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	activity := android.Current()
+	f, err := os.OpenFile(activity.FilesDir()+"/events", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		panic(err)
 	}
@@ -38,10 +39,10 @@ func main() {
 		}
 	}
 	log("Go started")
-	run(log)
+	run(activity, log)
 }
 
-func run(log func(string, ...any)) {
+func run(activity *android.Activity, log func(string, ...any)) {
 	total := 0
 	title := label.New("Rasm   /   Android", label.Opt{Bold: true, Align: rasm.AlignCenter})
 	value := label.New("Taps: 0", label.Opt{Align: rasm.AlignCenter})
@@ -66,7 +67,13 @@ func run(log func(string, ...any)) {
 	}})
 
 	pad, gap := 80, 48
-	a := app.NewAppWith(
+	application := app.New()
+	defer application.Close()
+
+	application.WindowFactory = func(_ string, ctx *rasm.Context, _, _ int) (rasm.HostWindow, error) {
+		return activity.NewWindow(ctx, func(name string) { log("%s", name) })
+	}
+	a := application.NewWindowWith(
 		"Rasm",
 		[2]int{},
 		app.Opts{Padding: &pad, Spacing: &gap},
@@ -77,8 +84,6 @@ func run(log func(string, ...any)) {
 		level,
 		field,
 	)
-
-	defer a.Close()
 
 	var logged bool
 
@@ -95,13 +100,13 @@ func run(log func(string, ...any)) {
 		logPositions(a, field, controls, log)
 	}}
 
-	if err := a.Run(); err != nil {
+	if err := application.Run(); err != nil {
 		panic(err)
 	}
 }
 
-func logPositions(a *app.App, field *text.Text, controls map[string]*rasm.Base, log func(string, ...any)) {
-	win, ok := a.Window.(*android.Window)
+func logPositions(a *app.Window, field *text.Text, controls map[string]*rasm.Base, log func(string, ...any)) {
+	win, ok := a.Host.(*android.Window)
 	if !ok {
 		return
 	}

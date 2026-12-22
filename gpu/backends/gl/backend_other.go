@@ -21,7 +21,7 @@ func Available() bool {
 }
 
 // New always returns ErrUnsupported outside Linux.
-func New() (*Backend, error) {
+func New(*gpu.Runtime) (*Backend, error) {
 	return nil, ErrUnsupported
 }
 

@@ -19,7 +19,7 @@ func main() {
 		Factor: new(.64),
 	})
 	root.SetFill(true)
-	example.Run(app.NewAppWith(
+	example.Run(app.New().NewWindowWith(
 		"fireball", [2]int{720, 420}, app.Opts{
 			Padding: new(0),
 			Spacing: new(0),

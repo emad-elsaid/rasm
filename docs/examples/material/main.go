@@ -17,13 +17,14 @@ import (
 
 func main() {
 	editor := newEditor()
-	app := app.NewAppWith("Material", [2]int{620, 484}, app.Opts{Padding: new(0)}, editor)
-	app.Ctx.SetTheme("dark")
+	a := app.New()
+	window := a.NewWindowWith("Material", [2]int{620, 484}, app.Opts{Padding: new(0)}, editor)
+	window.Ctx.SetTheme("dark")
 
-	app.Ctx.Theme.NodeBack = [4]uint8{16, 17, 19, 255}
-	app.Ctx.Theme.NodeGrid = [4]uint8{50, 51, 56, 255}
-	app.Ctx.Theme.NodeBody = [4]uint8{48, 49, 54, 255}
-	example.Run(app)
+	window.Ctx.Theme.NodeBack = [4]uint8{16, 17, 19, 255}
+	window.Ctx.Theme.NodeGrid = [4]uint8{50, 51, 56, 255}
+	window.Ctx.Theme.NodeBody = [4]uint8{48, 49, 54, 255}
+	example.Run(window)
 }
 
 func noiseNode() *graphnode.GraphNode {

@@ -12,8 +12,6 @@ import (
 	"sync"
 
 	"github.com/ebitengine/purego"
-
-	"github.com/emad-elsaid/rasm/gpu/internal/egl"
 )
 
 const (
@@ -106,13 +104,17 @@ type shaderDriverLinux struct {
 	closed   bool
 }
 
-func openShaderDriver() (shaderDriver, error) {
+func openShaderDriver(rt *Runtime) (shaderDriver, error) {
+	if rt == nil {
+		return nil, errors.Join(ErrShaderUnavailable, ErrNoRuntime)
+	}
+
 	d := &shaderDriverLinux{
 		requests: make(chan shaderRequest),
 		results:  make(chan error),
 		stopped:  make(chan struct{}),
 	}
-	go d.run()
+	go d.run(rt)
 
 	if err := <-d.results; err != nil {
 		return nil, err
@@ -155,14 +157,14 @@ func (d *shaderDriverLinux) close() {
 	<-d.stopped
 }
 
-func (d *shaderDriverLinux) run() {
+func (d *shaderDriverLinux) run(rt *Runtime) {
 	defer close(d.stopped)
 
 	runtime.LockOSThread()
 
 	defer runtime.UnlockOSThread()
 
-	ctx, err := newShaderGL()
+	ctx, err := newShaderGL(rt)
 	d.results <- err
 
 	if err != nil {
@@ -340,6 +342,7 @@ func shaderProgramLog(gl *shaderGL, program uint32) string {
 }
 
 type shaderContext struct {
+	runtime                           *Runtime
 	e                                 shaderEGL
 	gl                                shaderGL
 	eglLib, glLib                     uintptr
@@ -351,8 +354,8 @@ type shaderContext struct {
 	bottomUp                          []byte
 }
 
-func newShaderGL() (*shaderContext, error) {
-	c := &shaderContext{}
+func newShaderGL(rt *Runtime) (*shaderContext, error) {
+	c := &shaderContext{runtime: rt}
 	if err := c.init(); err != nil {
 		c.cleanup()
 
@@ -419,7 +422,7 @@ func (c *shaderContext) init() error {
 		return fmt.Errorf("%w: initialize surfaceless EGL", ErrShaderUnavailable)
 	}
 
-	if _, _, ok := egl.Acquire(c.display, c.e.initialize); !ok {
+	if _, _, ok := c.runtime.Displays.Acquire(c.display, c.e.initialize); !ok {
 		return fmt.Errorf("%w: eglInitialize failed", ErrShaderUnavailable)
 	}
 
@@ -495,7 +498,7 @@ func (c *shaderContext) cleanup() {
 		}
 
 		if c.acquired {
-			egl.Release(c.display, c.e.terminate)
+			c.runtime.Displays.Release(c.display, c.e.terminate)
 		}
 
 		_ = c.e.release()

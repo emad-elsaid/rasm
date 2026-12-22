@@ -64,13 +64,28 @@ var bytes []byte // shared: data
 func element() *byte { return &(bytes[0]) }
 var cache = cacheState{entries: 1} // shared: cache
 `)},
+			"shell/desktop_windows.go": {
+				Data: []byte("package shell\nvar trayClass = sync.OnceValues(open) // shared: tray"),
+			},
+			"shell/desktop_darwin.go": {
+				Data: []byte("package shell\nvar macFeatures = sync.OnceValue(load) // shared: features"),
+			},
 			"host/cache_windows.go": {Data: []byte("package host\nvar windows sync.Map // shared: dispatch")},
+			"host/win32/window_windows.go": {Data: []byte(`package win32
+var threads sync.Map // shared: dispatch
+var user = windows.NewLazySystemDLL("user32.dll") // shared: DLL
+var cache = sync.OnceValues(open) // shared: cache
+`)},
+			"host/cocoa/app_darwin.go": {Data: []byte("package cocoa\nvar app struct{} // shared: app")},
+			"host/android/native_android_arm64.go": {
+				Data: []byte("package android\nvar ready atomic.Uint64 // shared: frame"),
+			},
 			"host/gpu_x11.go": {
 				Data: []byte("package host\nvar load = sync.OnceValues(open) // shared: library"),
 			},
 		})
 		require.NoError(t, err)
-		require.Len(t, names, 9)
+		require.Len(t, names, 16)
 
 		for name, allowed := range names {
 			require.False(t, allowed, name)

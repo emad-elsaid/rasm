@@ -698,6 +698,10 @@ func (h *hostState) closeWindow(win *Window) {
 	h.openCount--
 	h.initMu.Unlock()
 	h.signal()
+
+	if win.ctx != nil && win.ctx.OnHostClosed != nil {
+		win.ctx.OnHostClosed()
+	}
 }
 
 func (h *hostState) closeWindowDrag(win *Window) {

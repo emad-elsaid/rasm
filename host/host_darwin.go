@@ -12,21 +12,30 @@ import (
 
 // NewWindow opens a Cocoa window on the main goroutine.
 func (o Options) NewWindow(title string, ctx *rasm.Context, width, height int) (rasm.HostWindow, error) {
-	info, err := selection.ResolveHost(o.Host, hostCandidates())
-	if err != nil {
-		return nil, err
-	}
+	return o.WindowFactory()(title, ctx, width, height)
+}
 
-	if info.Name == selection.Headless {
-		return nil, rasm.ErrNoHost
-	}
+// WindowFactory shares an AppKit event loop across related windows.
+func (o Options) WindowFactory() func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
+	app := cocoa.NewApplication()
 
-	w, err := cocoa.NewWindowWithRenderer(title, ctx, width, height, o.Renderer)
-	if err != nil {
-		return nil, err
-	}
+	return func(title string, ctx *rasm.Context, width, height int) (rasm.HostWindow, error) {
+		info, err := selection.ResolveHost(o.Host, hostCandidates())
+		if err != nil {
+			return nil, err
+		}
 
-	return w, nil
+		if info.Name == selection.Headless {
+			return nil, rasm.ErrNoHost
+		}
+
+		w, err := app.NewWindowWithRenderer(title, ctx, width, height, o.Renderer)
+		if err != nil {
+			return nil, err
+		}
+
+		return w, nil
+	}
 }
 
 func hostCandidates() []selection.HostOption {

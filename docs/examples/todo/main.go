@@ -177,7 +177,7 @@ func (list *taskList) addPanel() *panel.Panel {
 	)
 }
 
-func buildApp() *app.App {
+func buildWindow(a *app.App) *app.Window {
 	list := taskList{tasks: column.New(column.Opt{})}
 
 	list.status = label.New("", label.Opt{Color: &accent, Bold: true})
@@ -189,7 +189,7 @@ func buildApp() *app.App {
 
 	padding, spacing := 12, 8
 
-	return app.NewAppWith("Daybook", [2]int{520, 600}, app.Opts{
+	return a.NewWindowWith("Daybook", [2]int{520, 600}, app.Opts{
 		Padding: &padding,
 		Spacing: &spacing,
 	},
@@ -209,5 +209,5 @@ func buildApp() *app.App {
 // #endregion todo
 
 func main() {
-	example.Run(buildApp())
+	example.Run(buildWindow(app.New()))
 }

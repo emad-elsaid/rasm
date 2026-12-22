@@ -66,7 +66,7 @@ func (list *taskList) addTask(title, description string) {
 	list.tasks.Add(item.view)
 }
 
-func buildApp() *app.App {
+func buildWindow(a *app.App) *app.Window {
 	draftTitle, draftDescription := "", ""
 	list := taskList{tasks: column.New(column.Opt{})}
 	titleInput := text.New("Task", "", text.Opt{
@@ -78,7 +78,7 @@ func buildApp() *app.App {
 		OnChange: func(value string) { draftDescription = value },
 	})
 
-	return app.NewAppWith("To-do", [2]int{520, 430}, app.Opts{},
+	return a.NewWindowWith("To-do", [2]int{520, 430}, app.Opts{},
 		label.New("My tasks", label.Opt{}),
 		row.New(
 			row.Opt{}, titleInput,
@@ -109,5 +109,5 @@ func buildApp() *app.App {
 // #endregion todo-step-7
 
 func main() {
-	example.Run(buildApp())
+	example.Run(buildWindow(app.New()))
 }

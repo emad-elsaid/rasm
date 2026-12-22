@@ -20,6 +20,7 @@ import (
 
 // Window owns an NSWindow and its layer-hosting content view on the main thread.
 type Window struct {
+	app                            *Application
 	backend                        *metal.Backend
 	metalLayer                     objc.ID
 	command                        bool
@@ -43,17 +44,33 @@ type Window struct {
 
 // NewWindow creates a hidden window with its initial content size in points.
 func NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
-	return NewWindowWithRenderer(title, ctx, width, height, "")
+	return NewApplication().NewWindow(title, ctx, width, height)
+}
+
+// NewWindow opens a window on this application's loop.
+func (app *Application) NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
+	return app.NewWindowWithRenderer(title, ctx, width, height, "")
 }
 
 // NewWindowWithRenderer selects a renderer for this window instead of the environment default.
-func NewWindowWithRenderer(title string, ctx *rasm.Context, width, height int, name string) (*Window, error) {
+func (app *Application) NewWindowWithRenderer(
+	title string,
+	ctx *rasm.Context,
+	width, height int,
+	name string,
+) (*Window, error) {
 	if ctx == nil {
 		return nil, errors.New("cocoa: missing context")
 	}
 
-	if err := start(); err != nil {
+	if err := app.start(); err != nil {
 		return nil, err
+	}
+
+	defer app.Close()
+
+	if len(app.windows) == 0 {
+		app = app.activeLoop()
 	}
 
 	renderer, err := selection.ResolveRenderer(name, selection.Cocoa, RendererCandidates())
@@ -61,7 +78,7 @@ func NewWindowWithRenderer(title string, ctx *rasm.Context, width, height int, n
 		return nil, err
 	}
 
-	w, err := openWindow(title, ctx, width, height)
+	w, err := app.openWindow(title, ctx, width, height)
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +97,25 @@ func NewWindowWithRenderer(title string, ctx *rasm.Context, width, height int, n
 	return w, nil
 }
 
-func openWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
+func (app *Application) activeLoop() *Application {
+	defer pool()()
+
+	windows := send(app.id, "windows")
+	viewType := class(viewClass())
+
+	for i := range get[int](windows, "count") {
+		view := send(send(windows, "objectAtIndex:", i), "contentView")
+		if get[bool](view, "isKindOfClass:", viewType) {
+			if w := windowFor(view); w != nil {
+				return w.app
+			}
+		}
+	}
+
+	return app
+}
+
+func (app *Application) openWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
 	defer pool()()
 
 	frame := rect{W: float64(max(1, width)), H: float64(max(1, height))}
@@ -92,7 +127,7 @@ func openWindow(title string, ctx *rasm.Context, width, height int) (*Window, er
 
 	send(id, "setReleasedWhenClosed:", false)
 
-	w := &Window{id: id, ctx: ctx, prev: ctx.Host}
+	w := &Window{app: app, id: id, ctx: ctx, prev: ctx.Host}
 	if err := w.video.load(); err != nil {
 		send(id, "release")
 
@@ -102,7 +137,7 @@ func openWindow(title string, ctx *rasm.Context, width, height int) (*Window, er
 	send(id, "setAcceptsMouseMovedEvents:", true)
 	send(id, "center")
 
-	view := send(send(class(viewClass), "alloc"), "initWithFrame:", frame)
+	view := send(send(class(viewClass()), "alloc"), "initWithFrame:", frame)
 	layer := send(class("CALayer"), "layer")
 	send(view, "setLayer:", layer)
 	send(view, "setWantsLayer:", true)
@@ -113,6 +148,10 @@ func openWindow(title string, ctx *rasm.Context, width, height int) (*Window, er
 	send(view, "release")
 
 	w.view, w.layer = view, layer
+
+	block := objc.NewBlock(func(objc.Block) *Window { return w })
+	send(view, "setRasmOwner:", objc.ID(block))
+	block.Release()
 
 	app.windows[view] = w
 	w.open.Store(true)
@@ -133,7 +172,7 @@ func (w *Window) Show() {
 
 	defer pool()()
 
-	send(app.id, "activateIgnoringOtherApps:", true)
+	send(w.app.id, "activateIgnoringOtherApps:", true)
 	send(w.id, "makeKeyAndOrderFront:", 0)
 	w.Request()
 }
@@ -169,6 +208,8 @@ func (w *Window) Free() {
 	if w.ctx.Host == w {
 		w.ctx.SetHost(w.prev)
 	}
+
+	w.app.Close()
 }
 
 // IsOpen reports whether the window can receive events.
@@ -265,7 +306,7 @@ func (w *Window) SetProgress(state int, value float32) bool {
 
 	defer pool()()
 
-	tile := send(app.id, "dockTile")
+	tile := send(w.app.id, "dockTile")
 	if tile == 0 {
 		return false
 	}
@@ -290,9 +331,9 @@ func (w *Window) SetProgress(state int, value float32) bool {
 
 	send(tile, "setBadgeLabel:", badge)
 
-	app.badgeOwner = w
+	w.app.badgeOwner = w
 	if state == desktop.None {
-		app.badgeOwner = nil
+		w.app.badgeOwner = nil
 	}
 
 	return true
@@ -358,12 +399,18 @@ func (w *Window) closed() {
 		return
 	}
 
-	delete(app.windows, w.view)
+	delete(w.app.windows, w.view)
 
-	if app.badgeOwner == w {
-		send(send(app.id, "dockTile"), "setBadgeLabel:", objc.ID(0))
+	if w.ctx.OnHostClosed != nil {
+		w.ctx.OnHostClosed()
+	}
 
-		app.badgeOwner = nil
+	send(w.view, "setRasmOwner:", objc.ID(0))
+
+	if w.app.badgeOwner == w {
+		send(send(w.app.id, "dockTile"), "setBadgeLabel:", objc.ID(0))
+
+		w.app.badgeOwner = nil
 	}
 
 	w.stopDisplayLink()
@@ -371,7 +418,7 @@ func (w *Window) closed() {
 
 	w.timers = nil
 	w.mu.Unlock()
-	wake()
+	w.app.wake()
 }
 
 func (w *Window) syncSize() {

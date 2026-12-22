@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func openDemo(t *testing.T, driver string) (*app.App, *demo, func(int, int) []uint32) {
+func openDemo(t *testing.T, driver string) (*app.Window, *demo, func(int, int) []uint32) {
 	t.Helper()
 
 	a, v := newDemo()

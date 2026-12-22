@@ -45,6 +45,9 @@ func (rd *Renderer) Shader(rect Rect, source string, uniforms gpu.Uniforms, fall
 
 	if owner.shaders == nil {
 		owner.shaders = &shaderState{}
+		if owner.Ctx != nil {
+			owner.shaders.cache = owner.Ctx.GPU().NewShaderCache()
+		}
 	}
 
 	s := owner.shaders

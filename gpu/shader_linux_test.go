@@ -7,6 +7,8 @@ package gpu
 import (
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 const shaderTestHeader = `#version 300 es
@@ -14,10 +16,10 @@ precision highp float;
 out vec4 color;
 `
 
-func newTestShaderDriver(t *testing.T) shaderDriver {
+func newTestShaderDriver(t *testing.T, rt *Runtime) shaderDriver {
 	t.Helper()
 
-	driver, err := openShaderDriver()
+	driver, err := openShaderDriver(rt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,7 +30,7 @@ func newTestShaderDriver(t *testing.T) shaderDriver {
 }
 
 func TestShaderContext_Resize(t *testing.T) {
-	driver := newTestShaderDriver(t)
+	driver := newTestShaderDriver(t, NewRuntime())
 	source := shaderTestHeader + `uniform float uValue;
 void main() { color = vec4(uValue, 0.0, 0.0, 1.0); }
 `
@@ -66,7 +68,7 @@ void main() { color = vec4(uResolution.x / 8.0, uResolution.y / 8.0, 0.0, 1.0); 
 
 func TestShaderDriverLinux_Draw(t *testing.T) {
 	t.Run("ShaderDriverTopDownPixels", func(t *testing.T) {
-		driver := newTestShaderDriver(t)
+		driver := newTestShaderDriver(t, NewRuntime())
 		source := shaderTestHeader + `uniform vec2 uResolution;
 void main() { color = vec4(gl_FragCoord.y / uResolution.y, 0.0, 0.0, 1.0); }
 `
@@ -85,7 +87,7 @@ void main() { color = vec4(gl_FragCoord.y / uResolution.y, 0.0, 0.0, 1.0); }
 	})
 
 	t.Run("ShaderDriverMalformedSource", func(t *testing.T) {
-		driver := newTestShaderDriver(t)
+		driver := newTestShaderDriver(t, NewRuntime())
 		pixels := make([]byte, 4)
 		err := driver.draw(pixels, 1, 1, "#version 300 es\nthis is not GLSL", nil)
 
@@ -100,12 +102,29 @@ void main() { color = vec4(gl_FragCoord.y / uResolution.y, 0.0, 0.0, 1.0); }
 }
 
 func TestOpenShaderDriver(t *testing.T) {
-	first := newTestShaderDriver(t)
+	t.Run("unowned cache cannot disturb a live display", func(t *testing.T) {
+		rt := NewRuntime()
+		defer rt.Close()
 
-	second, err := openShaderDriver()
-	if err != nil {
-		t.Fatal(err)
-	}
+		cache := rt.NewShaderCache()
+		defer cache.Close()
+
+		pixels := make([]byte, 8)
+		source := shaderTestHeader + `void main() { color = vec4(1.0); }`
+		require.NoError(t, cache.Render(pixels, 1, 1, source, nil))
+
+		var unowned ShaderCache
+
+		require.ErrorIs(t, unowned.Render(pixels, 1, 1, source, nil), ErrNoRuntime)
+		unowned.Close()
+		require.NoError(t, cache.Render(pixels, 2, 1, source, nil))
+	})
+
+	rt := NewRuntime()
+	t.Cleanup(rt.Close)
+
+	first := newTestShaderDriver(t, rt)
+	second := newTestShaderDriver(t, rt)
 
 	pixels := make([]byte, 4)
 	source := shaderTestHeader + `void main() { color = vec4(0.0, 1.0, 0.0, 1.0); }
@@ -116,7 +135,6 @@ func TestOpenShaderDriver(t *testing.T) {
 	}
 
 	first.close()
-	t.Cleanup(second.close)
 
 	if err := second.draw(pixels, 1, 1, source, nil); err != nil {
 		t.Fatalf("second live context after first close: %v", err)
@@ -125,4 +143,10 @@ func TestOpenShaderDriver(t *testing.T) {
 	if pixels[1] != 255 {
 		t.Fatalf("second driver pixel = %v", pixels)
 	}
+
+	t.Run("resize after sibling closes", func(t *testing.T) {
+		dst := make([]byte, 8)
+		require.NoError(t, second.draw(dst, 2, 1, source, nil))
+		require.Equal(t, []byte{0, 255, 0, 255, 0, 255, 0, 255}, dst)
+	})
 }

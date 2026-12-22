@@ -5,19 +5,27 @@ package egl
 
 import "sync"
 
-// shared: EGL returns process-wide handles and eglTerminate invalidates every client.
-var displays = struct {
+// Displays tracks native handles shared by one GPU runtime.
+type Displays struct {
 	sync.Mutex
-	refs map[uintptr]int
-}{refs: make(map[uintptr]int)}
+	refs   map[uintptr]int
+	closed bool
+}
 
 // Acquire initializes a display and retains it on success.
-func Acquire(d uintptr, initialize func(uintptr, *int32, *int32) uint32) (major, minor int32, ok bool) {
+func (displays *Displays) Acquire(
+	d uintptr,
+	initialize func(uintptr, *int32, *int32) uint32,
+) (major, minor int32, ok bool) {
 	displays.Lock()
 	defer displays.Unlock()
 
-	if d == 0 || initialize(d, &major, &minor) == 0 {
+	if displays.closed || d == 0 || initialize(d, &major, &minor) == 0 {
 		return 0, 0, false
+	}
+
+	if displays.refs == nil {
+		displays.refs = make(map[uintptr]int)
 	}
 
 	displays.refs[d]++
@@ -26,7 +34,7 @@ func Acquire(d uintptr, initialize func(uintptr, *int32, *int32) uint32) (major,
 }
 
 // Release serializes the final termination with the next initialization.
-func Release(d uintptr, terminate func(uintptr) uint32) {
+func (displays *Displays) Release(d uintptr, terminate func(uintptr) uint32) {
 	displays.Lock()
 	defer displays.Unlock()
 
@@ -42,4 +50,12 @@ func Release(d uintptr, terminate func(uintptr) uint32) {
 	default:
 		displays.refs[d]--
 	}
+}
+
+// Close prevents new leases; existing clients release on their owning threads.
+func (displays *Displays) Close() {
+	displays.Lock()
+
+	displays.closed = true
+	displays.Unlock()
 }

@@ -22,7 +22,8 @@ import (
 )
 
 func main() {
-	app := app.NewAppWith("Hello", [2]int{380, 170}, app.Opts{
+	a := app.New()
+	a.NewWindowWith("Hello", [2]int{380, 170}, app.Opts{
 		Padding: new(18),
 		Spacing: new(12),
 	},
@@ -31,8 +32,8 @@ func main() {
 			OnClick: func() { fmt.Println("clicked") },
 		}),
 	)
-	defer app.Close()
-	if err := app.Run(); err != nil {
+	defer a.Close()
+	if err := a.Run(); err != nil {
 		log.Print(err)
 	}
 }
@@ -41,30 +42,31 @@ func main() {
 You should see a 380x170 window with a bold label and a Blender-style button.
 Clicking the button prints `clicked`.
 
-## What `NewAppWith` did
+## What `NewWindowWith` did
 
-`app.NewAppWith` is a shortcut for the common case:
+`a.NewWindowWith` is a shortcut for the common case:
 
 1. Creates a `column` root with Blender's default padding and spacing.
 2. Creates a `rasm.Context` for that root.
 3. Calls `menu.Bind` to route menu actions and hotkeys to their callbacks.
-4. Returns an `*app.App` that can open a window, run the loop, or render headlessly.
+4. Returns an `*app.Window` that can open a native window or render headlessly.
 
 ## Headless version
 
 Use `RenderRaster` to draw a frame without a display:
 
 ```go
-app := app.NewAppWith("Hello", [2]int{420, 320}, app.Opts{},
+a := app.New()
+window := a.NewWindowWith("Hello", [2]int{420, 320}, app.Opts{},
 	label.New("Hello, Rasm", label.Opt{}),
 )
-defer app.Close()
+defer a.Close()
 
-raster := app.RenderRaster(420, 320, true)
+raster := window.RenderRaster(420, 320, true)
 _ = raster // inspect raster.Pixels() or encode raster.Image()
 ```
 
-`RenderRaster` keeps the frame buffer on the app, so later calls redraw only
+`RenderRaster` keeps the frame buffer on the window, so later calls redraw only
 what changed when `full` is `false`. Pass `true` to force a full redraw. This is the
 basis of [headless testing](/guide/testing).
 

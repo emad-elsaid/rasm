@@ -20,15 +20,16 @@ func main() {
 		slider.New("Size", 0.5, slider.Opt{}),
 		label.New("Popover body", label.Opt{}),
 	)
-	app := app.NewAppWith("Popover", [2]int{520, 260}, app.Opts{
+	a := app.New()
+	window := a.NewWindowWith("Popover", [2]int{520, 260}, app.Opts{
 		Padding: new(16),
 		Spacing: new(10),
 	}, pop)
-	app.RenderRaster(520, 260, true)
+	window.RenderRaster(520, 260, true)
 
 	x, y := pop.X+pop.W/2, pop.Y+pop.H/2
-	app.Ctx.Press(x, y, 0)
-	app.Ctx.Release(x, y, 0)
+	window.Ctx.Press(x, y, 0)
+	window.Ctx.Release(x, y, 0)
 	// #endregion popover-open
-	example.Run(app)
+	example.Run(window)
 }

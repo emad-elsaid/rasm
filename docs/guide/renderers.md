@@ -491,13 +491,28 @@ through `libEGL`. This pure Go backend uses `purego` to load `libEGL`,
 
 ### H1: headless
 
-`gl.New()` or `gl.NewWithConfig(gl.Config{...})` creates a surfaceless
+`gl.New(ctx.GPU())` or `gl.NewWithConfig(gl.Config{Runtime: ctx.GPU()})` creates a surfaceless
 context through `libEGL`. If that fails, the backend tries the Generic Buffer
 Manager and then the default display. Frames render into
 an offscreen RGBA8 framebuffer that `BeginFrame` resizes.
 
+App windows share one `gpu.Runtime`. Use `ctx.GPU().NewShaderCache()` for
+additional caches. For standalone native rendering, create one owner and
+pass it to every context that uses the same display. Separate owners can
+close each other's display.
+
 ```go
-b, err := gl.New()
+rt := gpu.NewRuntime()
+defer rt.Close()
+ctx := rasm.NewContextWithGPU(root, rt)
+defer ctx.Free()
+```
+
+`rasm.NewContext` alone has no display owner. On Linux, a shader without
+an owner uses its software fallback or returns an error matching `gpu.ErrNoRuntime`.
+
+```go
+b, err := gl.New(ctx.GPU())
 if err != nil {
 	return err
 }

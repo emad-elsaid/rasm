@@ -41,7 +41,7 @@ func (w *Window) After(delay time.Duration, fn func()) rasm.Timer {
 // Quit wakes a blocked loop without destroying the Activity.
 func (w *Window) Quit() {
 	if !w.quit.Swap(true) {
-		notify(events[1], make([]byte, 32))
+		w.notify(w.events[1], make([]byte, 32))
 	}
 }
 
@@ -77,7 +77,7 @@ func (w *Window) RunFor(d time.Duration) error {
 			break
 		}
 
-		fd := []unix.PollFd{{Fd: events[0], Events: unix.POLLIN}}
+		fd := []unix.PollFd{{Fd: w.events[0], Events: unix.POLLIN}}
 		if _, err := unix.Poll(fd, w.timeout()); err != nil && err != unix.EINTR {
 			return err
 		}
@@ -119,7 +119,7 @@ func (w *Window) timeout() int {
 func (w *Window) tick() error {
 	var buf [4096]byte
 
-	n, err := unix.Read(int(events[0]), buf[:])
+	n, err := unix.Read(int(w.events[0]), buf[:])
 
 	if err != nil && err != unix.EAGAIN && err != unix.EINTR {
 		return err
@@ -138,14 +138,14 @@ func (w *Window) tick() error {
 		return nil
 	}
 
-	if overflow.Load() && n == len(buf) {
-		if err := signal(events[1], make([]byte, 32)); err != nil {
+	if w.overflow.Load() && n == len(buf) {
+		if err := signal(w.events[1], make([]byte, 32)); err != nil {
 			return err
 		}
-	} else if overflow.Swap(false) {
+	} else if w.overflow.Swap(false) {
 		w.cancelTouches()
-		w.focus(resumed.Load())
-		w.setExtent(extent.Load())
+		w.focus(w.resumed.Load())
+		w.setExtent(w.extent.Load())
 		w.ctx.ReportRenderError(errors.New("android: event pipe overflow"))
 	}
 
@@ -224,7 +224,7 @@ func (w *Window) dispatch(kind, a, b, c uint64) {
 		w.layout()
 	case 14:
 		if a > math.MaxInt32 {
-			editorBusy.Store(0)
+			w.editorBusy.Store(0)
 
 			return
 		}
@@ -232,8 +232,8 @@ func (w *Window) dispatch(kind, a, b, c uint64) {
 		w.edit(int(a), uint32(b&math.MaxUint32))
 	}
 
-	if kind <= 6 {
-		trace([...]string{"", "resume", "pause", "surface", "destroy", "lost", "posted"}[kind])
+	if w.trace != nil && kind <= 6 {
+		w.trace([...]string{"", "resume", "pause", "surface", "destroy", "lost", "posted"}[kind])
 	}
 }
 

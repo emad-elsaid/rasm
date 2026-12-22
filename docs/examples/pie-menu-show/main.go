@@ -20,14 +20,15 @@ func main() {
 	}
 
 	// #region pie-menu-show
-	app := app.NewAppWith(
+	a := app.New()
+	window := a.NewWindowWith(
 		"Pie menu",
 		[2]int{520, 320},
 		app.Opts{Padding: new(16)},
 		label.New("Radial mode menu", label.Opt{}),
 	)
 	pie.Show(
-		app.Ctx,
+		window.Ctx,
 		[]menu.Item{
 			{Text: "Move"},
 			{Text: "Rotate"},
@@ -39,19 +40,20 @@ func main() {
 		160,
 	)
 	// #endregion pie-menu-show
-	example.Run(app)
+	example.Run(window)
 }
 
 func alternate() {
 	// #region pie-menu-show-alternate
-	app := app.NewAppWith(
+	a := app.New()
+	window := a.NewWindowWith(
 		"Selection pie",
 		[2]int{520, 320},
 		app.Opts{Padding: new(16)},
 		label.New("Choose a selection mode", label.Opt{}),
 	)
 	pie.Show(
-		app.Ctx,
+		window.Ctx,
 		[]menu.Item{
 			{Text: "Select all"},
 			{Text: "Invert"},
@@ -63,5 +65,5 @@ func alternate() {
 		rasm.PlaceNone,
 	)
 	// #endregion pie-menu-show-alternate
-	example.Run(app)
+	example.Run(window)
 }

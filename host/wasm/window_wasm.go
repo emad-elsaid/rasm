@@ -10,7 +10,6 @@ package wasm
 import (
 	"errors"
 	"math"
-	"slices"
 	"strconv"
 	"sync"
 	"syscall/js"
@@ -97,7 +96,7 @@ type Window struct {
 	wake  chan struct{}
 	frame chan struct{}
 
-	timers    map[int]*windowTimer
+	timers    map[int]rasm.Timer
 	wtimers   map[*wasmTimer]struct{}
 	nextTimer int
 
@@ -105,11 +104,6 @@ type Window struct {
 	listeners []listener
 	resizeObs js.Value
 	onFrameFn js.Func
-}
-
-type windowTimer struct {
-	id  int
-	due time.Time
 }
 
 type listener struct {
@@ -134,7 +128,6 @@ func NewWindowOnCanvas(title string, ctx *rasm.Context, width, height int, canva
 
 	if canvasID == "" {
 		page = injectedCanvas()
-		canvasID = "rasm-canvas"
 	}
 
 	canvas, created, err := windowCanvas(doc, page, canvasID, width, height)
@@ -175,10 +168,9 @@ func NewWindowOnCanvas(title string, ctx *rasm.Context, width, height int, canva
 		gpuAPI:    mode,
 		title:     title,
 		created:   created,
-		injected:  page.Truthy(),
+		injected:  canvas.Equal(page),
 		wake:      make(chan struct{}, 1),
 		frame:     make(chan struct{}, 1),
-		timers:    make(map[int]*windowTimer),
 		nextTimer: 1,
 	}
 	w.start(width, height)
@@ -207,12 +199,26 @@ func canvasContext(canvas js.Value, created bool) (js.Value, js.Value, error) {
 func windowCanvas(doc, page js.Value, id string, width, height int) (js.Value, bool, error) {
 	canvas := page
 	created := false
+	explicit := id != ""
+
+	if !explicit {
+		id = "rasm-canvas"
+	}
 
 	if !canvas.Truthy() {
 		canvas = doc.Call("getElementById", id)
 		if canvas.Truthy() && canvas.Get("getContext").Type() != js.TypeFunction {
 			return js.Value{}, false, errors.New("wasm: element is not a canvas")
 		}
+	}
+
+	if canvas.Truthy() && canvas.Get("__rasmBound").Truthy() {
+		if explicit {
+			return js.Value{}, false, errors.New("wasm: canvas already in use")
+		}
+
+		canvas = js.Undefined()
+		id = ""
 	}
 
 	if !canvas.Truthy() {
@@ -448,6 +454,7 @@ func (w *Window) Close() {
 	timers := w.wtimers
 
 	w.wtimers = nil
+	w.timers = nil
 
 	id, timer := w.rafID, w.rafTimer
 
@@ -467,6 +474,11 @@ func (w *Window) Close() {
 	}
 
 	w.detach()
+
+	if w.canvas.Truthy() {
+		w.canvas.Delete("__rasmBound")
+	}
+
 	w.setDragging(false)
 	w.releaseInput()
 	w.dropGPU()
@@ -476,6 +488,10 @@ func (w *Window) Close() {
 	}
 
 	w.wakeLoop()
+
+	if w.ctx != nil && w.ctx.OnHostClosed != nil {
+		w.ctx.OnHostClosed()
+	}
 }
 
 // Free closes the window, restores the previous host and releases browser callbacks.
@@ -700,7 +716,12 @@ func (w *Window) Run() error {
 			return nil
 		}
 
-		frame = w.wait()
+		select {
+		case <-w.wake:
+			frame = false
+		case <-w.frame:
+			frame = true
+		}
 	}
 }
 
@@ -753,10 +774,33 @@ func (w *Window) Timer(delay time.Duration) int {
 
 	id := w.nextTimer
 	w.nextTimer++
-
-	w.timers[id] = &windowTimer{id: id, due: time.Now().Add(max(0, delay))}
 	w.mu.Unlock()
-	w.wakeLoop()
+
+	timer := w.After(delay, func() {
+		w.mu.Lock()
+
+		_, pending := w.timers[id]
+		delete(w.timers, id)
+
+		cb := w.cb
+		w.mu.Unlock()
+
+		if pending && cb.OnTimer != nil {
+			cb.OnTimer(cb.Data, w, id)
+		}
+	})
+	if timer == nil {
+		return 0
+	}
+
+	w.mu.Lock()
+
+	if w.timers == nil {
+		w.timers = make(map[int]rasm.Timer)
+	}
+
+	w.timers[id] = timer
+	w.mu.Unlock()
 
 	return id
 }
@@ -764,8 +808,14 @@ func (w *Window) Timer(delay time.Duration) int {
 // CancelTimer cancels a pending timer by ID and ignores unknown IDs.
 func (w *Window) CancelTimer(id int) {
 	w.mu.Lock()
+
+	timer := w.timers[id]
 	delete(w.timers, id)
 	w.mu.Unlock()
+
+	if timer != nil {
+		timer.Stop()
+	}
 }
 
 func (w *Window) start(width, height int) {
@@ -839,7 +889,6 @@ func (w *Window) tick(frame bool) error {
 	w.checkScale()
 	w.runPosts()
 	w.dispatchEvents()
-	w.runTimers()
 	w.mu.Lock()
 
 	lost := w.lost
@@ -867,33 +916,6 @@ func (w *Window) tick(frame bool) error {
 	}
 
 	return err
-}
-
-// wait blocks until a callback, a frame or a timer needs the loop.
-func (w *Window) wait() bool {
-	var (
-		timer   *time.Timer
-		timeout <-chan time.Time
-	)
-
-	if d := w.timerWait(); d >= 0 {
-		timer = time.NewTimer(d)
-		timeout = timer.C
-	}
-
-	frame := false
-	select {
-	case <-w.wake:
-	case <-w.frame:
-		frame = true
-	case <-timeout:
-	}
-
-	if timer != nil {
-		timer.Stop()
-	}
-
-	return frame
 }
 
 // checkScale follows a device pixel ratio change on the next loop step.
@@ -955,52 +977,6 @@ func (w *Window) runPosts() {
 			return
 		}
 	}
-}
-
-func (w *Window) runTimers() {
-	now := time.Now()
-
-	var due []int
-
-	w.mu.Lock()
-
-	for id, t := range w.timers {
-		if !t.due.After(now) {
-			due = append(due, id)
-			delete(w.timers, id)
-		}
-	}
-
-	cb := w.cb
-	w.mu.Unlock()
-	slices.Sort(due)
-
-	for _, id := range due {
-		if cb.OnTimer != nil {
-			cb.OnTimer(cb.Data, w, id)
-		}
-
-		if w.isClosed() {
-			return
-		}
-	}
-}
-
-func (w *Window) timerWait() time.Duration {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-
-	wait := time.Duration(-1)
-
-	now := time.Now()
-	for _, t := range w.timers {
-		d := max(t.due.Sub(now), 0)
-		if wait < 0 || d < wait {
-			wait = d
-		}
-	}
-
-	return wait
 }
 
 func (w *Window) renderFrame() error {

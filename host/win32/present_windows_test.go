@@ -43,7 +43,7 @@ func TestWindow_PresentGPU(t *testing.T) {
 
 			before := w.Frames()
 
-			send := user.NewProc("SendMessageW")
+			send := w.class.user.NewProc("SendMessageW")
 
 			_, _, _ = send.Call(w.hwnd, 0x231, 0, 0)
 			w.SetSize(387, 192)
@@ -57,7 +57,7 @@ func TestWindow_PresentGPU(t *testing.T) {
 			pixels, err := w.backend.ReadFrame()
 
 			require.NoError(t, err)
-			require.Equal(t, 387*192, len(pixels))
+			require.Len(t, pixels, 387*192)
 
 			before = w.Frames()
 

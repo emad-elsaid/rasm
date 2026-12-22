@@ -47,12 +47,13 @@ func main() {
 			{From: math, Out: 0, To: out, In: 0},
 		},
 	}, value, math, out)
-	app := app.NewAppWith("Node editor", [2]int{760, 340}, app.Opts{
+	a := app.New()
+	window := a.NewWindowWith("Node editor", [2]int{760, 340}, app.Opts{
 		Padding: new(12),
 		Spacing: new(8),
 	}, editor)
 	// #endregion node-editor
-	example.Run(app)
+	example.Run(window)
 }
 
 func alternate() {
@@ -75,10 +76,11 @@ func alternate() {
 		Collapsed: true,
 	})
 	editor := nodeeditor.New(nodeeditor.Opt{Height: new(10.0)}, source, result)
-	app := app.NewAppWith(
+	a := app.New()
+	window := a.NewWindowWith(
 		"Compact node editor", [2]int{680, 300},
 		app.Opts{Padding: new(16), Spacing: new(10)}, editor,
 	)
 	// #endregion node-editor-alternate
-	example.Run(app)
+	example.Run(window)
 }

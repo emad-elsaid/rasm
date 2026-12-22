@@ -262,7 +262,13 @@ func (w *Window) setupGL(xid xproto.Window, ww, hh int, visual uint32, r *gpu.Ra
 		return err
 	}
 
+	rt := w.ctx.GPU()
+	if rt == nil {
+		rt = gpu.NewRuntime() // This presenter owns a private XOpenDisplay connection.
+	}
+
 	back, err := gl.NewWithConfig(gl.Config{
+		Runtime: rt,
 		Display: dpy.handle, Visual: visual, Width: ww, Height: hh,
 	})
 	if err != nil {

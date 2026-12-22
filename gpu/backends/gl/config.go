@@ -4,6 +4,8 @@
 
 package gl
 
+import "github.com/emad-elsaid/rasm/gpu"
+
 type sentinel string
 
 func (e sentinel) Error() string {
@@ -44,9 +46,10 @@ const (
 )
 
 // Config selects the offscreen framebuffer and the optional text path.
-// The zero value is valid: NewWithConfig creates the context on first use
-// and Sink.BeginFrame sets the real frame size.
 type Config struct {
+	// Runtime is required and must be shared by clients of the same display.
+	Runtime *gpu.Runtime
+
 	// Width and Height size the offscreen target before the first frame.
 	// BeginFrame resizes it to the stream's viewport, so these only matter
 	// for hosts that want a target before rendering.

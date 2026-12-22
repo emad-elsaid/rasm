@@ -56,7 +56,7 @@ func TestBackend_DrawMesh(t *testing.T) {
 }
 
 func TestBackend_ImageSlot(t *testing.T) {
-	back, err := NewWithConfig(Config{})
+	back, err := New(gpu.NewRuntime())
 	if err != nil {
 		t.Skipf("no native GL context: %v", err)
 	}

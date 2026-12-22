@@ -19,12 +19,12 @@ func (o Options) NewWindow(_ string, ctx *rasm.Context, _, _ int) (rasm.HostWind
 		return nil, rasm.ErrNoHost
 	}
 
-	return android.NewWindow(ctx)
+	return android.Current().NewWindow(ctx, nil)
 }
 
 func hostCandidates() []selection.HostOption {
 	return []selection.HostOption{
-		{Name: selection.Android, Available: android.Supported()},
+		{Name: selection.Android, Available: android.Current() != nil},
 		{Name: selection.Headless, Available: true},
 	}
 }

@@ -1,11 +1,42 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "textflag.h"
+#include "go_asm.h"
+
+// The key is initialized once before Go starts; its value lives on the UI thread.
+GLOBL looperKey<>(SB),NOPTR,$4
 
 TEXT activity(SB),NOSPLIT|NOFRAME,$0
-	MOVD $queue<>(SB), R1
+	STP.W (R25, R30), -32(RSP)
+	MOVD R0, 16(RSP)
+	MOVD $runtime·islibrary(SB), R1
+	MOVBU (R1), R1
+	CBZ R1, create
+	MOVWU looperKey<>(SB), R0
+	CALL android_getspecific(SB)
+	CBZ R0, done
+	MOVD R0, R25
+	JMP bind
+create:
+	MOVD $looperKey<>(SB), R0
+	MOVD ZR, R1
+	CALL android_key_create(SB)
+	CBNZW R0, done
+	MOVD $1, R0
+	MOVD $Activity__size, R1
+	CALL android_calloc(SB)
+	CBZ R0, done
+	MOVD R0, R25
+	MOVD R0, R1
+	MOVWU looperKey<>(SB), R0
+	CALL android_setspecific(SB)
+	CBNZW R0, done
+bind:
+	MOVD 16(RSP), R0
+	MOVD R25, 56(R0)
+	ADD $(Activity_looper+looperState_Queue), R25, R1
 	MOVD ZR, (R1)
-	MOVD $owner<>(SB), R1
+	ADD $(Activity_looper+looperState_Owner), R25, R1
 	MOVD R0, (R1)
 	MOVD (R0), R1
 	MOVD $resume<>(SB), R2
@@ -30,11 +61,11 @@ TEXT activity(SB),NOSPLIT|NOFRAME,$0
 	MOVD $density<>(SB), R2
 	MOVD R2, 112(R1)
 
-	MOVD $started<>(SB), R1
-	MOVWU (R1), R2
+	MOVD $runtime·islibrary(SB), R1
+	MOVBU (R1), R2
 	CBNZ R2, done
 	MOVD 32(R0), R1
-	MOVD $·path(SB), R2
+	ADD $Activity_path, R25, R2
 	MOVD $4095, R4
 copy:
 	MOVBU.P 1(R1), R3
@@ -44,7 +75,7 @@ copy:
 	CBNZ R4, copy
 start:
 	STP.W (R29, R30), -16(RSP)
-	MOVD $·events(SB), R0
+	ADD $Activity_events, R25, R0
 	MOVD $0x80800, R1
 	CALL android_pipe2(SB)
 	CBNZW R0, failed
@@ -52,15 +83,15 @@ start:
 	MOVD $0x80000, R1
 	CALL android_eventfd(SB)
 	TBNZ $31, R0, failed
-	MOVD $·wake(SB), R1
+	ADD $Activity_wake, R25, R1
 	MOVW R0, (R1)
 	CALL android_ALooper_forThread(SB)
-	MOVD $·wake(SB), R1
+	ADD $Activity_wake, R25, R1
 	MOVW (R1), R1
 	MOVD $-1, R2
 	MOVD $1, R3
 	MOVD $present<>(SB), R4
-	MOVD ZR, R5
+	MOVD R25, R5
 	CALL android_ALooper_addFd(SB)
 	TBNZ $31, R0, failed
 	LDP.P 16(RSP), (R29, R30)
@@ -71,44 +102,53 @@ start:
 	ADD $16, RSP, R0 // pthread_create only needs the output slot during the call.
 	MOVD ZR, R1
 	MOVD $boot<>(SB), R2
-	MOVD ZR, R3
+	MOVD R25, R3
 	CALL android_pthread_create(SB)
 	LDP.P 32(RSP), (R29, R30)
-	CBNZW R0, done
-	MOVD $1, R2
-	MOVD $started<>(SB), R1
-	MOVW R2, (R1)
+	CBZW R0, done
+	MOVD $runtime·islibrary(SB), R1
+	MOVB ZR, (R1)
 done:
+	LDP.P 32(RSP), (R25, R30)
 	RET
 failed:
 	LDP.P 16(RSP), (R29, R30)
-	RET
-	// Reserve a hashed dynamic symbol for the ELF export.
+	JMP done
 	CALL probeSlot(SB)
 
-GLOBL started<>(SB),NOPTR,$4
+DATA marker<>(SB)/8, $"android"
+GLOBL marker<>(SB),RODATA,$8
+
+TEXT ·bootActivity(SB),NOSPLIT,$0-8
+	MOVD ZR, R0
+	MOVD runtime·argv(SB), R1
+	CBZ R1, missing
+	MOVD 8(R1), R2
+	MOVD $marker<>(SB), R3
+	CMP R2, R3
+	BNE missing
+	MOVD (R1), R0
+missing:
+	MOVD R0, ret+0(FP)
+	RET
 
 TEXT boot<>(SB),NOSPLIT|NOFRAME,$0
-	SUB $64, RSP
+	SUB $80, RSP
+	MOVD R0, R25
 	MOVD $6, R0
 	CALL android_getauxval(SB)
-	MOVD R0, R2
-	MOVD $1, R0
-	MOVD $·path(SB), R1
-	STP (R0, R1), (RSP)
-	STP (ZR, ZR), 16(RSP)
-	// Only AT_PAGESZ: the translator exposes host CPU flags via /proc.
-	MOVD $6, R0
-	STP (R0, R2), 32(RSP)
-	STP (ZR, ZR), 48(RSP)
+	MOVD $2, R1
+	STP (R1, R25), (RSP)
+	MOVD $marker<>(SB), R1
+	STP (R1, ZR), 16(RSP)
+	MOVD ZR, 32(RSP)
+	MOVD $6, R1
+	STP (R1, R0), 40(RSP)
+	STP (ZR, ZR), 56(RSP)
 	JMP _rt0_arm64_android(SB)
 
-GLOBL owner<>(SB),NOPTR,$8
-GLOBL queue<>(SB),NOPTR,$8
-GLOBL window<>(SB),NOPTR,$8
-
 #define CHECK_OWNER \
-	MOVD $owner<>(SB), R9; \
+	ADD $(Activity_looper+looperState_Owner), R25, R9; \
 	MOVD (R9), R9; \
 	CMP R0, R9; \
 	BEQ 2(PC); \
@@ -119,7 +159,7 @@ TEXT send<>(SB),NOSPLIT|NOFRAME,$0
 	STP.W (R29, R30), -48(RSP)
 	STP (R0, R1), 16(RSP)
 	STP (R2, R3), 32(RSP)
-	MOVD $·events(SB), R1
+	ADD $Activity_events, R25, R1
 	MOVW 4(R1), R0
 	ADD $16, RSP, R1
 	MOVD $32, R2
@@ -129,53 +169,72 @@ TEXT send<>(SB),NOSPLIT|NOFRAME,$0
 	MOVD 16(RSP), R0
 	CMP $14, R0
 	BNE overflow
-	MOVD $·editorBusy(SB), R1
+	ADD $Activity_editorBusy, R25, R1
 	STLRW ZR, (R1)
 overflow:
-	MOVD $·overflow(SB), R1
+	ADD $Activity_overflow, R25, R1
 	MOVD $1, R2
 	STLRW R2, (R1)
 sent:
 	LDP.P 48(RSP), (R29, R30)
 	RET
 
+#define CALLBACK(source, target) \
+	STP.W (R25, R30), -16(RSP); \
+	MOVD source, R25; \
+	CALL target<>(SB); \
+	LDP.P 16(RSP), (R25, R30); \
+	RET
+
 TEXT resume<>(SB),NOSPLIT|NOFRAME,$0
+	CALLBACK(56(R0), resumeImpl)
+
+TEXT resumeImpl<>(SB),NOSPLIT|NOFRAME,$0
 	CHECK_OWNER
 	STP.W (R29, R30), -16(RSP)
 	CALL density<>(SB)
 	LDP.P 16(RSP), (R29, R30)
 	MOVD $1, R0
-	MOVD $·resumed(SB), R1
+	ADD $Activity_resumed, R25, R1
 	STLRW R0, (R1)
 	JMP send<>(SB)
 
 TEXT pause<>(SB),NOSPLIT|NOFRAME,$0
+	CALLBACK(56(R0), pauseImpl)
+
+TEXT pauseImpl<>(SB),NOSPLIT|NOFRAME,$0
 	CHECK_OWNER
-	MOVD $·resumed(SB), R1
+	ADD $Activity_resumed, R25, R1
 	STLRW ZR, (R1)
 	MOVD $2, R0
 	JMP send<>(SB)
 
 TEXT destroy<>(SB),NOSPLIT|NOFRAME,$0
+	CALLBACK(56(R0), destroyImpl)
+
+TEXT destroyImpl<>(SB),NOSPLIT|NOFRAME,$0
 	CHECK_OWNER
 	STP.W (R29, R30), -16(RSP)
 	MOVD $2, R2
 	CALL editor<>(SB)
 	LDP.P 16(RSP), (R29, R30)
-	MOVD $owner<>(SB), R1
+	ADD $(Activity_looper+looperState_Owner), R25, R1
 	MOVD ZR, (R1)
-	MOVD $queue<>(SB), R1
+	ADD $(Activity_looper+looperState_Queue), R25, R1
 	MOVD ZR, (R1)
-	MOVD $window<>(SB), R1
+	ADD $(Activity_looper+looperState_Window), R25, R1
 	MOVD ZR, (R1)
-	MOVD $·extent(SB), R1
+	ADD $Activity_extent, R25, R1
 	STLR ZR, (R1)
-	MOVD $·resumed(SB), R1
+	ADD $Activity_resumed, R25, R1
 	STLRW ZR, (R1)
 	MOVD $4, R0
 	JMP send<>(SB)
 
 TEXT content<>(SB),NOSPLIT|NOFRAME,$0
+	CALLBACK(56(R0), contentImpl)
+
+TEXT contentImpl<>(SB),NOSPLIT|NOFRAME,$0
 	CHECK_OWNER
 	STP.W (R1, R30), -16(RSP)
 	CALL view<>(SB)
@@ -185,6 +244,9 @@ TEXT content<>(SB),NOSPLIT|NOFRAME,$0
 	JMP send<>(SB)
 
 TEXT density<>(SB),NOSPLIT|NOFRAME,$0
+	CALLBACK(56(R0), densityImpl)
+
+TEXT densityImpl<>(SB),NOSPLIT|NOFRAME,$0
 	CHECK_OWNER
 	STP.W (R19, R30), -32(RSP)
 	MOVD 64(R0), R19
@@ -206,11 +268,14 @@ nodensity:
 	RET
 
 TEXT surface<>(SB),NOSPLIT|NOFRAME,$0
+	CALLBACK(56(R0), surfaceImpl)
+
+TEXT surfaceImpl<>(SB),NOSPLIT|NOFRAME,$0
 	CHECK_OWNER
 	STP.W (R1, R30), -16(RSP)
 	CALL view<>(SB)
 	MOVD (RSP), R1
-	MOVD $window<>(SB), R2
+	ADD $(Activity_looper+looperState_Window), R25, R2
 	MOVD R1, (R2)
 	MOVD R1, R0
 	MOVD ZR, R1
@@ -222,6 +287,9 @@ TEXT surface<>(SB),NOSPLIT|NOFRAME,$0
 	JMP dimensions<>(SB)
 
 TEXT resize<>(SB),NOSPLIT|NOFRAME,$0
+	CALLBACK(56(R0), resizeImpl)
+
+TEXT resizeImpl<>(SB),NOSPLIT|NOFRAME,$0
 	CHECK_OWNER
 	MOVD $7, R0
 	JMP dimensions<>(SB)
@@ -240,7 +308,7 @@ TEXT dimensions<>(SB),NOSPLIT|NOFRAME,$0
 	BLE invalid
 	MOVWU 16(RSP), R1
 	ORR R0<<32, R1, R1
-	MOVD $·extent(SB), R2
+	ADD $Activity_extent, R25, R2
 	STLR R1, (R2)
 	MOVD 24(RSP), R0
 	CALL send<>(SB)
@@ -249,16 +317,22 @@ invalid:
 	RET
 
 TEXT lost<>(SB),NOSPLIT|NOFRAME,$0
+	CALLBACK(56(R0), lostImpl)
+
+TEXT lostImpl<>(SB),NOSPLIT|NOFRAME,$0
 	CHECK_OWNER
-	MOVD $window<>(SB), R1
+	ADD $(Activity_looper+looperState_Window), R25, R1
 	MOVD ZR, (R1)
-	MOVD $·extent(SB), R1
+	ADD $Activity_extent, R25, R1
 	STLR ZR, (R1)
 	MOVD $5, R0
 	JMP send<>(SB)
 
 // Only the Activity looper accesses the window, including during teardown.
 TEXT present<>(SB),NOSPLIT|NOFRAME,$0
+	CALLBACK(R2, presentImpl)
+
+TEXT presentImpl<>(SB),NOSPLIT|NOFRAME,$0
 	STP.W (R29, R30), -128(RSP)
 	STP (R19, R20), 16(RSP)
 	STP (R21, R22), 32(RSP)
@@ -266,15 +340,15 @@ TEXT present<>(SB),NOSPLIT|NOFRAME,$0
 	ADD $64, RSP, R1
 	MOVD $8, R2
 	CALL android_read(SB)
-	MOVD $·clipCommand(SB), R1
+	ADD $Activity_clipCommand, R25, R1
 	LDARW (R1), R2
 	CBZ R2, noClip
 	CALL clipboard<>(SB)
 noClip:
-	MOVD $owner<>(SB), R1
+	ADD $(Activity_looper+looperState_Owner), R25, R1
 	MOVD (R1), R0
 	CBZ R0, drop
-	MOVD $·keyboard(SB), R1
+	ADD $Activity_keyboard, R25, R1
 command:
 	LDAXRW (R1), R2
 	CBZ R2, picture
@@ -282,10 +356,10 @@ command:
 	CBNZW R3, command
 	CALL editor<>(SB)
 picture:
-	MOVD $·ready(SB), R1
+	ADD $Activity_ready, R25, R1
 	LDAR (R1), R2
 	CBZ R2, done
-	MOVD $window<>(SB), R1
+	ADD $(Activity_looper+looperState_Window), R25, R1
 	MOVD (R1), R19
 	CBZ R19, drop
 	MOVD R19, R0
@@ -293,7 +367,7 @@ picture:
 	MOVD ZR, R2
 	CALL android_ANativeWindow_lock(SB)
 	CBNZW R0, drop
-	MOVD $·ready(SB), R1
+	ADD $Activity_ready, R25, R1
 	LDAR (R1), R2
 	MOVD 64(RSP), R3
 	CMP R2, R3
@@ -301,7 +375,7 @@ picture:
 	MOVWU 76(RSP), R1
 	CMP $1, R1
 	BNE unlock
-	MOVD $·pixels(SB), R1
+	ADD $Activity_pixels, R25, R1
 	MOVD (R1), R20
 	MOVD 80(RSP), R21
 	MOVWU 64(RSP), R22
@@ -327,7 +401,7 @@ unlock:
 drop:
 	MOVD $11, R0
 finish:
-	MOVD $·ready(SB), R1
+	ADD $Activity_ready, R25, R1
 	STLR ZR, (R1)
 	CALL send<>(SB)
 done:
@@ -339,8 +413,11 @@ done:
 	RET
 
 TEXT attach<>(SB),NOSPLIT|NOFRAME,$0
+	CALLBACK(56(R0), attachImpl)
+
+TEXT attachImpl<>(SB),NOSPLIT|NOFRAME,$0
 	CHECK_OWNER
-	MOVD $queue<>(SB), R2
+	ADD $(Activity_looper+looperState_Queue), R25, R2
 	MOVD R1, (R2)
 	STP.W (R1, R30), -16(RSP)
 	CALL android_ALooper_forThread(SB)
@@ -352,7 +429,10 @@ TEXT attach<>(SB),NOSPLIT|NOFRAME,$0
 	JMP android_AInputQueue_attachLooper(SB)
 
 TEXT detach<>(SB),NOSPLIT|NOFRAME,$0
-	MOVD $queue<>(SB), R2
+	CALLBACK(56(R0), detachImpl)
+
+TEXT detachImpl<>(SB),NOSPLIT|NOFRAME,$0
+	ADD $(Activity_looper+looperState_Queue), R25, R2
 	MOVD (R2), R3
 	CMP R1, R3
 	BNE detach
@@ -362,7 +442,20 @@ detach:
 	JMP android_AInputQueue_detachLooper(SB)
 
 TEXT input<>(SB),NOSPLIT|NOFRAME,$0
-	MOVD $queue<>(SB), R1
+	STP.W (R25, R30), -32(RSP)
+	MOVD R2, 16(RSP)
+	MOVWU looperKey<>(SB), R0
+	CALL android_getspecific(SB)
+	CBZ R0, stale
+	MOVD R0, R25
+	MOVD 16(RSP), R2
+	CALL inputImpl<>(SB)
+stale:
+	LDP.P 32(RSP), (R25, R30)
+	RET
+
+TEXT inputImpl<>(SB),NOSPLIT|NOFRAME,$0
+	ADD $(Activity_looper+looperState_Queue), R25, R1
 	MOVD (R1), R1
 	CMP R1, R2
 	BEQ current
@@ -550,11 +643,11 @@ TEXT clipboard<>(SB),NOSPLIT|NOFRAME,$0
 	STP (R20, R21), 16(RSP)
 	STP (R22, R23), 32(RSP)
 	MOVD R2, R21
-	MOVD $·clipLength(SB), R22
+	ADD $Activity_clipLength, R25, R22
 	MOVW (R22), R23
 	MOVD $-1, R1
 	MOVW R1, (R22)
-	MOVD $owner<>(SB), R1
+	ADD $(Activity_looper+looperState_Owner), R25, R1
 	MOVD (R1), R0
 	CBZ R0, finishClip
 	LDP 16(R0), (R19, R20)
@@ -577,7 +670,8 @@ clipService:
 	MOVD R0, R20
 	CMPW $1, R21
 	BEQ readClip
-	MOVD $·clipText(SB), R1
+	ADD $Activity_clipText, R25, R1
+	MOVD (R1), R1
 	MOVD R23, R2
 	JNI(163)
 	CBZ R0, clearClipException
@@ -605,12 +699,13 @@ readClip:
 	MOVD R20, R1
 	JNI(164)
 	MOVWU R0, R23
-	CMP $524288, R23
+	CMP $const_clipLimit, R23
 	BHI popClip
 	MOVD R20, R1
 	MOVD ZR, R2
 	MOVD R23, R3
-	MOVD $·clipText(SB), R4
+	ADD $Activity_clipText, R25, R4
+	MOVD (R4), R4
 	JNI(220)
 	JNI(228)
 	TBNZ $0, R0, clearClipException
@@ -625,15 +720,13 @@ popClip:
 	MOVD ZR, R1
 	JNI(20)
 finishClip:
-	MOVD $·clipCommand(SB), R1
+	ADD $Activity_clipCommand, R25, R1
 	STLRW ZR, (R1)
 	LDP 32(RSP), (R22, R23)
 	LDP 16(RSP), (R20, R21)
 	LDP.P 48(RSP), (R19, R30)
 	RET
 
-GLOBL field<>(SB),NOPTR,$8
-GLOBL generation<>(SB),NOPTR,$4
 
 // NativeContentView has no InputConnection; a transparent editor serves the IME.
 TEXT editor<>(SB),NOSPLIT|NOFRAME,$0
@@ -644,7 +737,7 @@ TEXT editor<>(SB),NOSPLIT|NOFRAME,$0
 	LSR $8, R2, R1
 	MOVW R1, 56(RSP)
 	AND $255, R2, R21
-	MOVD $field<>(SB), R1
+	ADD $(Activity_looper+looperState_Field), R25, R1
 	MOVD (R1), R22
 	MOVD $24, R1
 	JNI(19)
@@ -663,13 +756,13 @@ TEXT editor<>(SB),NOSPLIT|NOFRAME,$0
 	CALL invoke<>(SB)
 	MOVD R22, R1
 	JNI(22)
-	MOVD $field<>(SB), R1
+	ADD $(Activity_looper+looperState_Field), R25, R1
 	MOVD ZR, (R1)
 create:
 	CMPW $2, R21
 	BEQ dismiss
 	MOVWU 56(RSP), R1
-	MOVD $generation<>(SB), R2
+	ADD $(Activity_looper+looperState_Generation), R25, R2
 	MOVW R1, (R2)
 	MOVD $·methods+288(SB), R1
 	MOVD (R1), R1
@@ -692,7 +785,7 @@ create:
 	JNI(21)
 	CBZ R0, failed
 	MOVD R0, R22
-	MOVD $field<>(SB), R1
+	ADD $(Activity_looper+looperState_Field), R25, R1
 	MOVD R22, (R1)
 	MOVD R22, R1
 	INVOKE(17, 63, 0)
@@ -726,14 +819,14 @@ create:
 	JMP cleanup
 dismiss:
 	CBZ R22, cleanup
-	MOVD $owner<>(SB), R1
+	ADD $(Activity_looper+looperState_Owner), R25, R1
 	MOVD (R1), R0
 	MOVD ZR, R1
 	CALL android_ANativeActivity_hideSoftInput(SB)
 	JMP cleanup
 sample:
 	CBZ R22, cleanup
-	MOVD $·editorBusy(SB), R1
+	ADD $Activity_editorBusy, R25, R1
 	LDARW (R1), R2
 	CBNZW R2, cleanup
 	MOVD R22, R1
@@ -746,8 +839,9 @@ sample:
 	MOVD R21, R1
 	JNI(164)
 	MOVWU R0, R23
-	MOVD $·editorText(SB), R4
+	ADD $Activity_editorText, R25, R4
 	MOVD 8(R4), R1
+	LSR $1, R1
 	CMP R1, R23
 	BHI publish
 	CBZ R23, publish
@@ -757,12 +851,12 @@ sample:
 	MOVD (R4), R4
 	JNI(220)
 publish:
-	MOVD $·editorBusy(SB), R1
+	ADD $Activity_editorBusy, R25, R1
 	MOVD $1, R2
 	STLRW R2, (R1)
 	MOVD $14, R0
 	MOVD R23, R1
-	MOVD $generation<>(SB), R2
+	ADD $(Activity_looper+looperState_Generation), R25, R2
 	MOVWU (R2), R2
 	CALL send<>(SB)
 	JMP cleanup

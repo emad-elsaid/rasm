@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -20,10 +21,13 @@ type (
 	rect  struct{ X, Y, W, H float64 }
 )
 
-const viewClass = "RasmContentView"
+func viewClass() string {
+	return fmt.Sprintf("RasmContentView_%p", methods)
+}
 
-// shared: AppKit routes all view callbacks, dock updates and wakeups through one NSApplication.
-var app struct {
+// Application owns related windows and their main-thread event loop.
+type Application struct {
+	mu         sync.Mutex
 	failLoop   func(error)
 	badgeOwner *Window
 	id, mode   objc.ID
@@ -69,12 +73,36 @@ func pool() func() {
 	}
 }
 
-func start() error {
-	if _, err := purego.Dlopen(
-		"/System/Library/Frameworks/AppKit.framework/AppKit",
-		purego.RTLD_LAZY|purego.RTLD_GLOBAL,
-	); err != nil {
-		return fmt.Errorf("cocoa: load AppKit: %w", err)
+// NewApplication creates a loop owner; the first window initializes AppKit.
+func NewApplication() *Application {
+	return new(Application)
+}
+
+// Close releases idle application resources after the last window and loop exit.
+func (app *Application) Close() {
+	if app.id == 0 || len(app.windows) != 0 || app.failLoop != nil {
+		return
+	}
+
+	app.mu.Lock()
+	defer app.mu.Unlock()
+
+	send(app.wakeEvent, "release")
+	send(app.mode, "release")
+
+	app.id, app.mode, app.wakeEvent = 0, 0, 0
+	_ = purego.Dlclose(app.cg.lib)
+	app.cg = graphics{}
+}
+
+func (app *Application) start() error {
+	if class("NSApplication") == 0 {
+		if _, err := purego.Dlopen(
+			"/System/Library/Frameworks/AppKit.framework/AppKit",
+			purego.RTLD_LAZY|purego.RTLD_GLOBAL,
+		); err != nil {
+			return fmt.Errorf("cocoa: load AppKit: %w", err)
+		}
 	}
 
 	if !get[bool](class("NSThread"), "isMainThread") {
@@ -87,18 +115,26 @@ func start() error {
 
 	defer pool()()
 
+	first := class(viewClass()) == 0
+	if first {
+		protocols := []*objc.Protocol{objc.GetProtocol("NSTextInputClient")}
+
+		if _, err := objc.RegisterClass(viewClass(), objc.GetClass("NSView"), protocols, nil, methods()); err != nil {
+			return fmt.Errorf("cocoa: register view: %w", err)
+		}
+	}
+
 	if err := app.cg.load(); err != nil {
 		return err
 	}
 
-	protocols := []*objc.Protocol{objc.GetProtocol("NSTextInputClient")}
-
-	_, err := objc.RegisterClass(viewClass, objc.GetClass("NSView"), protocols, nil, methods())
-	if err != nil {
-		return fmt.Errorf("cocoa: register view: %w", err)
-	}
-
 	app.windows = make(map[objc.ID]*Window)
+	app.launch(first)
+
+	return nil
+}
+
+func (app *Application) launch(first bool) {
 	app.mode = send(str("kCFRunLoopDefaultMode"), "retain")
 	app.id = send(class("NSApplication"), "sharedApplication")
 
@@ -107,14 +143,14 @@ func start() error {
 		15, point{}, 0, 0.0, 0, 0, int16(0), 0, 0)
 
 	app.wakeEvent = send(event, "retain")
-	send(app.id, "setActivationPolicy:", 0)
-	send(app.id, "finishLaunching")
-
-	return nil
+	if first {
+		send(app.id, "setActivationPolicy:", 0)
+		send(app.id, "finishLaunching")
+	}
 }
 
-func wake() {
-	if !app.waiting.Swap(false) {
+func (app *Application) wake() {
+	if app == nil || !app.waiting.Swap(false) {
 		return
 	}
 
@@ -123,11 +159,40 @@ func wake() {
 	defer runtime.UnlockOSThread()
 	defer pool()()
 
-	send(app.id, "postEvent:atStart:", app.wakeEvent, true)
+	app.mu.Lock()
+	defer app.mu.Unlock()
+
+	if app.wakeEvent != 0 {
+		send(app.id, "postEvent:atStart:", app.wakeEvent, true)
+	}
+}
+
+func windowFor(view objc.ID) *Window {
+	block := objc.Block(send(view, "rasmOwner"))
+	if block == 0 {
+		return nil
+	}
+
+	w, _ := objc.InvokeBlock[*Window](block)
+
+	return w
 }
 
 func methods() []objc.MethodDef {
+	var (
+		owner     func(objc.ID, objc.SEL) objc.ID
+		associate func(objc.ID, objc.SEL, objc.ID, uintptr)
+	)
+
+	purego.RegisterLibFunc(&owner, purego.RTLD_DEFAULT, "objc_getAssociatedObject")
+	purego.RegisterLibFunc(&associate, purego.RTLD_DEFAULT, "objc_setAssociatedObject")
+
+	ownerKey := objc.RegisterName("rasmOwner")
 	defs := []objc.MethodDef{
+		{Cmd: ownerKey, Fn: owner},
+		{Cmd: objc.RegisterName("setRasmOwner:"), Fn: func(view objc.ID, _ objc.SEL, block objc.ID) {
+			associate(view, ownerKey, block, 1) // OBJC_ASSOCIATION_RETAIN_NONATOMIC
+		}},
 		{Cmd: objc.RegisterName("acceptsFirstResponder"), Fn: func(objc.ID, objc.SEL) bool { return true }},
 		{Cmd: objc.RegisterName("windowShouldClose:"), Fn: shouldClose},
 		{Cmd: objc.RegisterName("windowWillClose:"), Fn: willClose},
@@ -152,7 +217,7 @@ func methods() []objc.MethodDef {
 }
 
 func shouldClose(view objc.ID, _ objc.SEL, _ objc.ID) bool {
-	w := app.windows[view]
+	w := windowFor(view)
 	if w == nil || w.cb.OnClose == nil {
 		return true
 	}
@@ -161,13 +226,13 @@ func shouldClose(view objc.ID, _ objc.SEL, _ objc.ID) bool {
 }
 
 func willClose(view objc.ID, _ objc.SEL, _ objc.ID) {
-	if w := app.windows[view]; w != nil {
+	if w := windowFor(view); w != nil {
 		w.closed()
 	}
 }
 
 func focus(view objc.ID, sel objc.SEL, _ objc.ID) {
-	w := app.windows[view]
+	w := windowFor(view)
 	if w == nil {
 		return
 	}
@@ -185,7 +250,7 @@ func focus(view objc.ID, sel objc.SEL, _ objc.ID) {
 }
 
 func resize(view objc.ID, sel objc.SEL, _ objc.ID) {
-	if w := app.windows[view]; w != nil {
+	if w := windowFor(view); w != nil {
 		if sel == objc.RegisterName("windowDidChangeScreen:") {
 			w.stopDisplayLink()
 		}

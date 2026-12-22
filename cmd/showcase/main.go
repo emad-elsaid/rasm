@@ -35,7 +35,7 @@ import (
 )
 
 type demo struct {
-	app        *app.App
+	app        *app.Window
 	tools      *inspector.Window
 	tabs       *tabsw.Tabs
 	status     *label.Label
@@ -60,7 +60,7 @@ func (d *demo) refreshRender() {
 	plan := planRenderer()
 	actual, detail := plan, ""
 
-	if w := d.app.Window; w != nil {
+	if w := d.app.Host; w != nil {
 		d.syncVSync()
 
 		actual = w.RendererName()
@@ -184,7 +184,7 @@ func (d *demo) goTab(i int) {
 }
 
 func (d *demo) syncVSync() {
-	window, ok := d.app.Window.(rasm.VSyncWindow)
+	window, ok := d.app.Host.(rasm.VSyncWindow)
 	d.vsync.SetEnabled(ok)
 
 	if !ok || window.VSync() {
@@ -197,7 +197,7 @@ func (d *demo) syncVSync() {
 }
 
 func (d *demo) setVSync(on bool) {
-	window, ok := d.app.Window.(rasm.VSyncWindow)
+	window, ok := d.app.Host.(rasm.VSyncWindow)
 	if !ok || !window.SetVSync(on) {
 		d.syncVSync()
 		d.flash("The current presenter cannot change VSync")
@@ -323,12 +323,12 @@ func run() error {
 		log.Printf("showcase: media assets unavailable: %v", d.assetErr)
 	}
 
-	d.app = app.NewAppWith("Rasm · Kitchen Sink", [2]int{1180, 840}, app.Opts{
+	d.app = app.New().NewWindowWith("Rasm · Kitchen Sink", [2]int{1180, 840}, app.Opts{
 		Images: rasm.NewImageCache(gif.Decoder()),
 	})
 
 	defer d.app.Opts.Images.Exit()
-	defer d.app.Close()
+	defer d.app.App().Close()
 
 	d.setupTabs(*startTab)
 
@@ -376,7 +376,7 @@ func (d *demo) runWindow(timeout time.Duration) error {
 	d.refreshRender()
 	d.watchRender(w)
 
-	return d.app.RunFor(timeout)
+	return d.app.App().RunFor(timeout)
 }
 
 func (d *demo) setupTabs(startTab int) {

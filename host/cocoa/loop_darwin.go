@@ -12,6 +12,7 @@ import (
 )
 
 type timer struct {
+	app     *Application
 	due     time.Time
 	fn      func()
 	stopped atomic.Bool
@@ -20,7 +21,7 @@ type timer struct {
 // Stop cancels a pending callback.
 func (t *timer) Stop() {
 	if !t.stopped.Swap(true) {
-		wake()
+		t.app.wake()
 	}
 }
 
@@ -39,11 +40,11 @@ func (w *Window) After(delay time.Duration, fn func()) rasm.Timer {
 		return nil
 	}
 
-	t := &timer{due: time.Now().Add(delay), fn: fn}
+	t := &timer{app: w.app, due: time.Now().Add(delay), fn: fn}
 
 	w.timers = append(w.timers, t)
 	w.mu.Unlock()
-	wake()
+	w.app.wake()
 
 	return t
 }
@@ -51,7 +52,7 @@ func (w *Window) After(delay time.Duration, fn func()) rasm.Timer {
 // Request coalesces redraws, including those from worker goroutines.
 func (w *Window) Request() {
 	if w.IsOpen() && !w.pending.Swap(true) {
-		wake()
+		w.app.wake()
 	}
 }
 
@@ -60,7 +61,7 @@ func (w *Window) SetVSync(on bool) bool {
 	w.unpaced = !on
 	if !on {
 		w.stopDisplayLink()
-		wake()
+		w.app.wake()
 	}
 
 	if w.metalLayer != 0 {
@@ -84,7 +85,7 @@ func (w *Window) RequestFrame(vsync bool) {
 	w.vsync.Store(vsync)
 	w.frame.Store(true)
 	w.pending.Store(true)
-	wake()
+	w.app.wake()
 }
 
 // Run processes application events until this window closes or quits.
@@ -94,7 +95,7 @@ func (w *Window) Run() error {
 
 // RunFor limits the event loop duration when d is positive.
 func (w *Window) RunFor(d time.Duration) error {
-	if w.running {
+	if w.running || w.app == nil {
 		return nil
 	}
 
@@ -103,9 +104,9 @@ func (w *Window) RunFor(d time.Duration) error {
 
 	var failure error
 
-	prev := app.failLoop
+	prev := w.app.failLoop
 
-	app.failLoop = func(err error) {
+	w.app.failLoop = func(err error) {
 		if failure == nil {
 			failure = err
 
@@ -114,10 +115,12 @@ func (w *Window) RunFor(d time.Duration) error {
 	}
 
 	defer func() {
-		app.failLoop = prev
+		w.app.failLoop = prev
+		w.app.Close()
+
 		w.running = false
 
-		for _, win := range app.windows {
+		for _, win := range w.app.windows {
 			win.stopDisplayLink()
 		}
 	}()
@@ -147,37 +150,41 @@ func (w *Window) Running() bool {
 // Quit unwinds the loop without destroying the window.
 func (w *Window) Quit() {
 	w.quit.Store(true)
-	wake()
+	w.app.wake()
 }
 
 // Pump drains available events and returns the open window count.
 func (w *Window) Pump() int {
+	if w.app == nil || w.app.id == 0 {
+		return 0
+	}
+
 	if !w.running {
 		w.processEvents(time.Now())
 	}
 
-	return len(app.windows)
+	return len(w.app.windows)
 }
 
 func (w *Window) processEvents(deadline time.Time) {
 	defer pool()()
 
-	for _, win := range app.windows {
+	for _, win := range w.app.windows {
 		win.tick(time.Now())
 	}
 
-	send(app.id, "updateWindows")
+	send(w.app.id, "updateWindows")
 	send(class("CATransaction"), "flush")
 
 	// Arm before checking work so concurrent requests cannot miss the wait.
-	app.waiting.Store(true)
-	defer app.waiting.Store(false)
+	w.app.waiting.Store(true)
+	defer w.app.waiting.Store(false)
 
 	if !w.IsOpen() || w.quit.Load() {
 		return
 	}
 
-	for _, win := range app.windows {
+	for _, win := range w.app.windows {
 		deadline = win.deadline(deadline)
 	}
 
@@ -187,17 +194,17 @@ func (w *Window) processEvents(deadline time.Time) {
 	}
 
 	for range 128 {
-		event := send(app.id, "nextEventMatchingMask:untilDate:inMode:dequeue:", ^uint64(0), until, app.mode, true)
-		app.waiting.Store(false)
+		event := send(w.app.id, "nextEventMatchingMask:untilDate:inMode:dequeue:", ^uint64(0), until, w.app.mode, true)
+		w.app.waiting.Store(false)
 
-		if event == 0 || event == app.wakeEvent {
+		if event == 0 || event == w.app.wakeEvent {
 			break
 		}
 
 		if get[int](event, "type") == 11 && get[uint64](event, "modifierFlags")&(1<<20) != 0 {
 			send(send(send(event, "window"), "firstResponder"), "keyUp:", event)
 		} else {
-			send(app.id, "sendEvent:", event)
+			send(w.app.id, "sendEvent:", event)
 		}
 
 		if !w.IsOpen() || w.quit.Load() {
@@ -280,8 +287,8 @@ func (w *Window) tick(now time.Time) {
 
 	accelerated := w.backend != nil
 	if err := w.render(w.frames == 0); err != nil {
-		if app.failLoop != nil && (!accelerated || w.backend != nil) {
-			app.failLoop(err)
+		if w.app.failLoop != nil && (!accelerated || w.backend != nil) {
+			w.app.failLoop(err)
 
 			return
 		}

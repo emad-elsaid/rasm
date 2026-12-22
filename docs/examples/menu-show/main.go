@@ -18,14 +18,15 @@ func main() {
 	}
 
 	// #region menu-show
-	app := app.NewAppWith(
+	a := app.New()
+	window := a.NewWindowWith(
 		"MenuShow",
 		[2]int{520, 260},
 		app.Opts{Padding: new(16)},
 		label.New("Menu is open", label.Opt{}),
 	)
 	menu.Show(
-		app.Ctx,
+		window.Ctx,
 		nil,
 		[]menu.Item{
 			{Text: "First"},
@@ -41,20 +42,21 @@ func main() {
 		},
 	)
 	// #endregion menu-show
-	example.Run(app)
+	example.Run(window)
 }
 
 func alternate() {
 	// #region menu-show-alternate
 	owner := label.New("Open commands", label.Opt{})
-	app := app.NewAppWith(
+	a := app.New()
+	window := a.NewWindowWith(
 		"Anchored menu",
 		[2]int{520, 260},
 		app.Opts{Padding: new(16)},
 		owner,
 	)
 	menu.Show(
-		app.Ctx,
+		window.Ctx,
 		owner,
 		[]menu.Item{{
 			Text: "Share",
@@ -71,5 +73,5 @@ func alternate() {
 		},
 	)
 	// #endregion menu-show-alternate
-	example.Run(app)
+	example.Run(window)
 }

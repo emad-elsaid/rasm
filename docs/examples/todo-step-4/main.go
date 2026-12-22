@@ -26,7 +26,8 @@ func main() {
 			draft = value
 		},
 	})
-	app := app.NewAppWith("To-do", [2]int{520, 430}, app.Opts{},
+	a := app.New()
+	window := a.NewWindowWith("To-do", [2]int{520, 430}, app.Opts{},
 		label.New("My tasks", label.Opt{}),
 		row.New(
 			row.Opt{}, entry,
@@ -50,5 +51,5 @@ func main() {
 		scroll.New(tasks, scroll.Opt{Height: 200}),
 	)
 	// #endregion todo-step-4
-	example.Run(app)
+	example.Run(window)
 }

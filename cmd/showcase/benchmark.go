@@ -19,7 +19,7 @@ type offscreen interface {
 	Close()
 }
 
-func benchmarkRenderer() (string, offscreen, error) {
+func benchmarkRenderer(rt *gpu.Runtime) (string, offscreen, error) {
 	mode, err := selection.RendererRequest("")
 	if err != nil {
 		return "", nil, err
@@ -33,7 +33,7 @@ func benchmarkRenderer() (string, offscreen, error) {
 	}
 
 	if mode == selection.Auto || mode == selection.GL {
-		b, err := gl.New()
+		b, err := gl.New(rt)
 		if err == nil || mode == selection.GL {
 			return selection.GL, b, err
 		}
@@ -55,7 +55,7 @@ func (d *demo) benchmark(tab int, duration time.Duration) error {
 		duration = 5 * time.Second
 	}
 
-	mode, backend, err := benchmarkRenderer()
+	mode, backend, err := benchmarkRenderer(d.app.Ctx.GPU())
 	if err != nil {
 		return err
 	}

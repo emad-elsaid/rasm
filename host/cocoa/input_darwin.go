@@ -22,7 +22,7 @@ func track(view objc.ID) {
 }
 
 func mouse(view objc.ID, _ objc.SEL, e objc.ID) {
-	w := app.windows[view]
+	w := windowFor(view)
 	if w == nil {
 		return
 	}
@@ -90,7 +90,7 @@ func (w *Window) dispatchMouse(e objc.ID, x, y int, flags uint64) {
 }
 
 func key(view objc.ID, sel objc.SEL, e objc.ID) {
-	w := app.windows[view]
+	w := windowFor(view)
 	if w == nil {
 		return
 	}

@@ -20,7 +20,7 @@ your app
         host window
 ```
 
-The [to-do app](/guide/first-app) uses `app.NewApp`, `row.New`, and constructors
+The [to-do app](/guide/first-app) uses `(*app.App).NewWindow`, `row.New`, and constructors
 from `widgets/button`. Those helpers create nodes and a context for you.
 
 ## Choose a package {#which-package-should-i-use}

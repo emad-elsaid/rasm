@@ -8,7 +8,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAcquire(t *testing.T) {
+func TestDisplays_Acquire(t *testing.T) {
+	var displays Displays
+
 	var closed []uintptr
 
 	open := func(_ uintptr, major, minor *int32) uint32 {
@@ -23,17 +25,21 @@ func TestAcquire(t *testing.T) {
 	}
 
 	for _, d := range []uintptr{1, 2, 1} {
-		major, minor, ok := Acquire(d, open)
+		major, minor, ok := displays.Acquire(d, open)
 		require.True(t, ok)
 		require.Equal(t, int32(1), major)
 		require.Equal(t, int32(5), minor)
 	}
 
-	_, _, ok := Acquire(1, func(uintptr, *int32, *int32) uint32 { return 0 })
+	_, _, ok := displays.Acquire(1, func(uintptr, *int32, *int32) uint32 { return 0 })
 	require.False(t, ok)
-	Release(1, closeDisplay)
+	displays.Close()
+
+	_, _, ok = displays.Acquire(1, open)
+	require.False(t, ok)
+	displays.Release(1, closeDisplay)
 	require.Empty(t, closed)
-	Release(2, closeDisplay)
-	Release(1, closeDisplay)
+	displays.Release(2, closeDisplay)
+	displays.Release(1, closeDisplay)
 	require.Equal(t, []uintptr{2, 1}, closed)
 }

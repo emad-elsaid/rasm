@@ -27,14 +27,15 @@ func main() {
 		Right: []rasm.Widget{label.New("ready", label.Opt{})},
 	}, file)
 
-	app := app.NewAppWith("Menu", [2]int{620, 260}, app.Opts{
+	a := app.New()
+	window := a.NewWindowWith("Menu", [2]int{620, 260}, app.Opts{
 		Padding: new(16),
 		Spacing: new(10),
 	}, bar)
-	menu.Show(app.Ctx, nil, items, menu.Opts{
+	menu.Show(window.Ctx, nil, items, menu.Opts{
 		Title: "File",
 		At:    &[2]int{16, 42},
 	})
 	// #endregion menu-open
-	example.Run(app)
+	example.Run(window)
 }

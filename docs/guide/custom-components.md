@@ -54,7 +54,7 @@ the embedded base to the concrete widget. `WidgetInfo` names it for the UI.
    the preview 64% of the available width and the controls 36%. To change
    that proportion, edit `Factor` and rerun the example.
 3. `root.SetFill(true)` lets the split take the spare height in the app's column.
-4. `app.NewAppWith` takes the title, starting size, options, and child. `new(0)`
+4. `(*app.App).NewWindowWith` takes the title, starting size, options, and child. `new(0)`
    explicitly overrides the default padding and spacing.
 5. `example.Run` opens the app, reports startup errors, and closes it on exit.
 

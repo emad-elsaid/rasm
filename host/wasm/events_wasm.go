@@ -31,6 +31,7 @@ func (w *Window) attach() {
 
 // bindCanvas installs the listeners and resize observer owned by the current canvas.
 func (w *Window) bindCanvas() {
+	w.canvas.Set("__rasmBound", true)
 	w.listen(w.canvas, "mousedown", w.onMouseDown)
 	w.listen(w.canvas, "keydown", w.onKey)
 	w.listen(w.canvas, "keyup", w.onKey)
@@ -54,6 +55,8 @@ func (w *Window) bindCanvas() {
 
 // unbindCanvas removes what bindCanvas installed, leaving window listeners.
 func (w *Window) unbindCanvas() {
+	w.canvas.Delete("__rasmBound")
+
 	keep := w.listeners[:0]
 	for _, l := range w.listeners {
 		if !l.target.Equal(w.canvas) {

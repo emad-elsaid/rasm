@@ -73,8 +73,9 @@ type eglAPI struct {
 // eglState owns one display, config, context and optional surface plus the
 // GBM device used to open a GBM display.
 type eglState struct {
-	api eglAPI
-	lib uintptr
+	displays *egl.Displays
+	api      eglAPI
+	lib      uintptr
 
 	display   uintptr
 	config    uintptr
@@ -102,13 +103,13 @@ type eglState struct {
 
 // newEGLState loads libEGL and creates a current GLES2 context. A non-zero
 // nativeDisplay opens EGL on the X11 platform; zero is headless.
-func newEGLState(nativeDisplay uintptr, visual uint32, debug bool) (*eglState, error) {
+func newEGLState(displays *egl.Displays, nativeDisplay uintptr, visual uint32, debug bool) (*eglState, error) {
 	lib, err := purego.Dlopen("libEGL.so.1", purego.RTLD_NOW)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrNoEGL, err)
 	}
 
-	e := &eglState{lib: lib, nativeDisplay: nativeDisplay, winVisual: visual}
+	e := &eglState{displays: displays, lib: lib, nativeDisplay: nativeDisplay, winVisual: visual}
 	if err := e.bind(); err != nil {
 		_ = purego.Dlclose(lib)
 
@@ -347,7 +348,7 @@ func (e *eglState) openGBM(paths []string) (uintptr, string) {
 }
 
 func (e *eglState) initializeDisplay(d uintptr) error {
-	major, minor, ok := egl.Acquire(d, e.api.initialize)
+	major, minor, ok := e.displays.Acquire(d, e.api.initialize)
 	if !ok {
 		return fmt.Errorf("%w: eglInitialize %s", ErrNoDisplay, eglError(e.api.getError()))
 	}
@@ -607,7 +608,7 @@ func (e *eglState) destroy() {
 	}
 
 	if e.display != 0 {
-		egl.Release(e.display, e.api.terminate)
+		e.displays.Release(e.display, e.api.terminate)
 	}
 
 	if e.api.releaseThread != nil {

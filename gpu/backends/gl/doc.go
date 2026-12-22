@@ -8,7 +8,7 @@
 //
 // # Usage
 //
-//	b, err := gl.New()            // headless EGL context
+//	b, err := gl.New(ctx.GPU())
 //	if err != nil {
 //		log.Fatal(err)
 //	}

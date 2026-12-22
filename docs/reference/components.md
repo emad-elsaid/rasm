@@ -137,7 +137,7 @@ variable-height history, a prompt, and a [command palette](/guide/menus#command-
 | [Popover](/components/popover) | `popover.New(text, options, children...)` | Button with a floating body |
 | [Popover Panel](/components/popover-panel) | `popoverpanel.New(owner, body)` | Temporary popup container |
 | [Menu Separator](/components/menu-separator) | `menu.Separator()` | Separate groups of actions in a menu |
-| [Context Menu](/components/context-menu) | `menu.Bind(ctx)` / `app.NewApp(...)` | Enable context-menu dispatch for a bound context |
+| [Context Menu](/components/context-menu) | `menu.Bind(ctx)` / `a.NewWindow(...)` | Enable context-menu dispatch for a bound context |
 
 ## Screens and areas
 
@@ -161,11 +161,12 @@ variable-height history, a prompt, and a [command palette](/guide/menus#command-
 
 | API | Purpose |
 |---|---|
-| `app.NewApp(title, children...)` | App with the default size and options |
-| `app.NewAppWith(title, size, opts, children...)` | Root column, context, binding, and window runner |
+| `a := app.New()` | App and shared resources |
+| `a.NewWindow(title, children...)` | Window with default settings |
+| `a.NewWindowWith(title, size, opts, children...)` | Root column, context, binding, and window runner |
 | `(*app.App).Run`, `(*app.App).RunFor` | Open and run the window loop |
-| `(*app.App).Open`, `(*app.App).Close` | Window lifecycle |
-| `(*app.App).Render`, `(*app.App).RenderRaster` | Draw with or without a window |
+| `(*app.Window).Open`, `(*app.Window).Close` | Window lifecycle |
+| `(*app.Window).Render`, `(*app.Window).RenderRaster` | Draw with or without a window |
 | `menu.Bind(ctx)`, `rasm.Unbind(ctx)` | Install or remove the context dispatcher |
 | `rasm.On(node, handlers)` | Raw Rasm event handlers |
 | `rasm.Click(node)` | Invoke a node's click callback |

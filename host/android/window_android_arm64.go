@@ -16,6 +16,8 @@ import (
 // Window keeps one context alive across Activity and surface recreation.
 type Window struct {
 	rasm.NoHost
+	*Activity
+	trace                          func(string)
 	ctx                            *rasm.Context
 	prev                           rasm.Host
 	cb                             rasm.WindowCallbacks
@@ -33,12 +35,12 @@ type Window struct {
 }
 
 // NewWindow claims the Activity for ctx until Free.
-func NewWindow(ctx *rasm.Context) (*Window, error) {
-	if ctx == nil || !Supported() || !claimed.CompareAndSwap(false, true) {
+func (a *Activity) NewWindow(ctx *rasm.Context, trace func(string)) (*Window, error) {
+	if ctx == nil || a == nil || a.events[0] == a.events[1] || !a.claimed.CompareAndSwap(false, true) {
 		return nil, rasm.ErrNoHost
 	}
 
-	w := &Window{ctx: ctx, prev: ctx.Host}
+	w := &Window{Activity: a, ctx: ctx, prev: ctx.Host, trace: trace}
 	ctx.SetHost(w)
 
 	return w, nil
@@ -75,7 +77,7 @@ func (w *Window) Free() {
 		w.ctx = nil
 		w.raster = nil
 
-		claimed.Store(false)
+		w.claimed.Store(false)
 	}
 }
 
@@ -159,7 +161,7 @@ func (*Window) SetProgress(int, float32) bool {
 // Request coalesces redraws and wakes the owner even from image workers.
 func (w *Window) Request() {
 	if w.IsOpen() && !w.requested.Swap(true) {
-		notify(events[1], make([]byte, 32))
+		w.notify(w.events[1], make([]byte, 32))
 	}
 }
 
@@ -179,7 +181,7 @@ func (w *Window) RenderNow() error {
 
 // Present publishes a complete RGBA buffer for the Activity looper.
 func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) error {
-	if !w.IsOpen() || r == nil || w.view.Empty() || ready.Load() != 0 {
+	if !w.IsOpen() || r == nil || w.view.Empty() || w.ready.Load() != 0 {
 		return nil
 	}
 
@@ -197,26 +199,28 @@ func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) error {
 	}
 
 	n := width * height * 4
-	if len(pixels) != n {
-		pixels = make([]byte, n)
+	if len(w.pixels) != n {
+		if err := resizeBuffer(&w.pixels, n); err != nil {
+			return err
+		}
 	} else if w.screen != w.view {
-		clear(pixels)
+		clear(w.pixels)
 	}
 
 	src := r.Pixels()
 	for y := range r.Height() {
 		start := ((y+w.view.Min.Y)*width + w.view.Min.X) * 4
 
-		dst := pixels[start : start+r.Width()*4]
+		dst := w.pixels[start : start+r.Width()*4]
 		for x, p := range src[y*r.Width() : (y+1)*r.Width()] {
 			dst[4*x], dst[4*x+1], dst[4*x+2], dst[4*x+3] = byte(p>>16&255), byte(p>>8&255), byte(p&255), 255
 		}
 	}
 
-	ready.Store(uint64(height)<<32 | uint64(width))
+	w.ready.Store(uint64(height)<<32 | uint64(width))
 
-	if err := signal(wake, []byte{1, 0, 0, 0, 0, 0, 0, 0}); err != nil {
-		ready.Store(0)
+	if err := signal(w.wake, []byte{1, 0, 0, 0, 0, 0, 0, 0}); err != nil {
+		w.ready.Store(0)
 
 		return err
 	}
@@ -229,7 +233,7 @@ func (w *Window) draw() error {
 		return nil
 	}
 
-	if w.retrying || ready.Load() != 0 {
+	if w.retrying || w.ready.Load() != 0 {
 		return nil
 	}
 

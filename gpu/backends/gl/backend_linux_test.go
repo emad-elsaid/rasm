@@ -279,11 +279,15 @@ func TestBackend_Sink(t *testing.T) {
 	t.Run("TwoBackendsRebindContext", func(t *testing.T) {
 		const w, h = 8, 8
 
-		a := headlessBackend(t, Config{Width: w, Height: h})
+		rt := gpu.NewRuntime()
+		defer rt.Close()
+
+		cfg := Config{Runtime: rt, Width: w, Height: h}
+		a := headlessBackend(t, cfg)
 
 		defer a.Close()
 
-		b := headlessBackend(t, Config{Width: w, Height: h})
+		b := headlessBackend(t, cfg)
 
 		defer b.Close()
 
@@ -535,6 +539,11 @@ func textAtlasScene(s gpu.Sink) {
 // TestGlyphAtlasParity checks the per-glyph atlas against the software
 
 func TestNewWithConfig(t *testing.T) {
+	t.Run("requires display owner", func(t *testing.T) {
+		_, err := NewWithConfig(Config{})
+		require.ErrorIs(t, err, gpu.ErrNoRuntime)
+	})
+
 	t.Run("TargetBeyondDevice", func(t *testing.T) {
 		back := headlessBackend(t, Config{})
 		defer back.Close()
@@ -659,7 +668,7 @@ func countBright(px []uint32) int {
 }
 
 func TestBackend_ReadFrame(t *testing.T) {
-	b, err := New()
+	b, err := New(gpu.NewRuntime())
 	if err != nil {
 		t.Skipf("no native GL context: %v", err)
 	}
@@ -732,7 +741,7 @@ func TestBackend_ReadFrame(t *testing.T) {
 // backend: nothing attached, readback and present refuse, detach is a no-op
 // and an attach without a window fails.
 func TestBackend_SurfaceAttached(t *testing.T) {
-	back, err := NewWithConfig(Config{Width: 16, Height: 16})
+	back, err := NewWithConfig(Config{Runtime: gpu.NewRuntime(), Width: 16, Height: 16})
 	if err != nil {
 		t.Skipf("no native GL context: %v", err)
 	}
@@ -754,7 +763,7 @@ func TestBackend_SurfaceAttached(t *testing.T) {
 // TestBackend_AttachWindow rejects an attach when the backend was
 // created on a headless EGL display.
 func TestBackend_AttachWindow(t *testing.T) {
-	back, err := NewWithConfig(Config{Width: 16, Height: 16})
+	back, err := NewWithConfig(Config{Runtime: gpu.NewRuntime(), Width: 16, Height: 16})
 	if err != nil {
 		t.Skipf("no native GL context: %v", err)
 	}
@@ -766,6 +775,11 @@ func TestBackend_AttachWindow(t *testing.T) {
 
 func headlessBackend(t *testing.T, cfg Config) *Backend {
 	t.Helper()
+
+	if cfg.Runtime == nil {
+		cfg.Runtime = gpu.NewRuntime()
+		t.Cleanup(cfg.Runtime.Close)
+	}
 
 	b, err := NewWithConfig(cfg)
 	if err != nil {

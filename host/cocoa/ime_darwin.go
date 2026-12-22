@@ -48,7 +48,7 @@ func plainString(s objc.ID) objc.ID {
 }
 
 func insertText(view objc.ID, _ objc.SEL, s objc.ID, replacement textRange) {
-	if w := app.windows[view]; w != nil {
+	if w := windowFor(view); w != nil {
 		if !w.ctx.ImeComposing() || replacement != w.marked {
 			selectReplacement(w.editor(), replacement)
 		}
@@ -61,7 +61,7 @@ func insertText(view objc.ID, _ objc.SEL, s objc.ID, replacement textRange) {
 }
 
 func setMarked(view objc.ID, _ objc.SEL, value objc.ID, sel, replacement textRange) {
-	w := app.windows[view]
+	w := windowFor(view)
 	if w == nil {
 		return
 	}
@@ -97,7 +97,7 @@ func setMarked(view objc.ID, _ objc.SEL, value objc.ID, sel, replacement textRan
 }
 
 func unmark(view objc.ID, _ objc.SEL) {
-	if w := app.windows[view]; w != nil {
+	if w := windowFor(view); w != nil {
 		w.ctx.ImeCommit()
 
 		w.marked, w.selected = textRange{}, textRange{}
@@ -105,14 +105,14 @@ func unmark(view objc.ID, _ objc.SEL) {
 }
 
 func hasMarked(view objc.ID, _ objc.SEL) bool {
-	w := app.windows[view]
+	w := windowFor(view)
 
 	return w != nil && w.ctx.ImeComposing()
 }
 
 func markedRange(view objc.ID, sel objc.SEL) textRange {
 	if hasMarked(view, sel) {
-		return app.windows[view].marked
+		return windowFor(view).marked
 	}
 
 	return textRange{Location: math.MaxInt}
@@ -120,10 +120,10 @@ func markedRange(view objc.ID, sel objc.SEL) textRange {
 
 func selectedRange(view objc.ID, sel objc.SEL) textRange {
 	if hasMarked(view, sel) {
-		return app.windows[view].selected
+		return windowFor(view).selected
 	}
 
-	if w := app.windows[view]; w != nil {
+	if w := windowFor(view); w != nil {
 		return editSelection(w.editor())
 	}
 
@@ -131,7 +131,7 @@ func selectedRange(view objc.ID, sel objc.SEL) textRange {
 }
 
 func caretRect(view objc.ID, _ objc.SEL, requested textRange, actual *textRange) rect {
-	w := app.windows[view]
+	w := windowFor(view)
 	if w == nil {
 		return rect{}
 	}
@@ -150,7 +150,7 @@ func caretRect(view objc.ID, _ objc.SEL, requested textRange, actual *textRange)
 }
 
 func command(view objc.ID, _ objc.SEL, _ objc.SEL) {
-	if w := app.windows[view]; w != nil {
+	if w := windowFor(view); w != nil {
 		w.command = true
 	}
 }

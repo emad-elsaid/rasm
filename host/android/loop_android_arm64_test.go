@@ -48,13 +48,9 @@ func TestWindow_RunFor(t *testing.T) {
 
 	require.NoError(t, unix.Pipe2(pipe[:], unix.O_NONBLOCK))
 
-	old := events
-
-	events = [2]int32{descriptor(pipe[0]), descriptor(pipe[1])}
+	events := [2]int32{descriptor(pipe[0]), descriptor(pipe[1])}
 
 	defer func() {
-		events = old
-
 		require.NoError(t, unix.Close(pipe[0]))
 		require.NoError(t, unix.Close(pipe[1]))
 	}()
@@ -75,18 +71,16 @@ func TestWindow_RunFor(t *testing.T) {
 		fd, err := unix.Eventfd(0, unix.EFD_NONBLOCK)
 		require.NoError(t, err)
 
-		oldWake, oldPixels, oldReady := wake, pixels, ready.Swap(0)
+		defer func() { require.NoError(t, unix.Close(fd)) }()
 
-		wake, pixels = descriptor(fd), nil
-
+		bridge := &Activity{events: events, wake: descriptor(fd)}
 		defer func() {
-			wake, pixels = oldWake, oldPixels
-
-			ready.Store(oldReady)
-			require.NoError(t, unix.Close(fd))
+			if bridge.pixels != nil {
+				require.NoError(t, unix.Munmap(bridge.pixels))
+			}
 		}()
 
-		w := &Window{ctx: ctx, active: true}
+		w := &Window{Activity: bridge, ctx: ctx, active: true}
 
 		const size = 8<<32 | 8
 
@@ -96,19 +90,19 @@ func TestWindow_RunFor(t *testing.T) {
 
 		require.NoError(t, signal(events[1], event[:]))
 		require.NoError(t, w.RunFor(5*time.Millisecond))
-		require.Zero(t, ready.Load(), "a dropped frame must not immediately resubmit")
+		require.Zero(t, w.ready.Load(), "a dropped frame must not immediately resubmit")
 		require.NoError(t, w.RunFor(100*time.Millisecond))
 		require.False(t, w.Running())
 		require.Len(t, reported, 1)
 		require.ErrorContains(t, reported[0], "surface unavailable")
-		require.Equal(t, uint64(size), ready.Load())
+		require.Equal(t, uint64(size), w.ready.Load())
 		require.Zero(t, w.Frames())
 	})
 
 	t.Run("defer until surface returns", func(t *testing.T) {
 		reported = nil
 
-		w := &Window{ctx: ctx, active: true}
+		w := &Window{Activity: &Activity{events: events}, ctx: ctx, active: true}
 
 		require.NoError(t, signal(events[1], event[:]))
 		require.Equal(t, 1, w.Pump())
@@ -119,9 +113,7 @@ func TestWindow_RunFor(t *testing.T) {
 	})
 
 	t.Run("pipe failure", func(t *testing.T) {
-		events[0] = -1
-
-		w := &Window{ctx: ctx}
+		w := &Window{Activity: &Activity{events: [2]int32{-1, -1}}, ctx: ctx}
 		require.ErrorIs(t, w.RunFor(time.Second), unix.EBADF)
 		require.False(t, w.Running())
 	})

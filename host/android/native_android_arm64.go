@@ -5,13 +5,18 @@ package android
 
 import (
 	"bytes"
-	"os"
+	"encoding/binary"
 	"sync/atomic"
+	"unicode/utf16"
 
 	"golang.org/x/sys/unix"
 )
 
 //go:cgo_import_dynamic probeSlot ANativeActivity_onCreate ""
+//go:cgo_import_dynamic android_calloc calloc "libc.so"
+//go:cgo_import_dynamic android_key_create pthread_key_create "libc.so"
+//go:cgo_import_dynamic android_getspecific pthread_getspecific "libc.so"
+//go:cgo_import_dynamic android_setspecific pthread_setspecific "libc.so"
 //go:cgo_import_dynamic android_pthread_create pthread_create "libc.so"
 //go:cgo_import_dynamic android_getauxval getauxval "libc.so"
 //go:cgo_import_dynamic android_ALooper_forThread ALooper_forThread "libandroid.so"
@@ -46,26 +51,33 @@ import (
 //go:cgo_import_dynamic android_AKeyEvent_getMetaState AKeyEvent_getMetaState "libandroid.so"
 //go:cgo_import_dynamic android_ANativeActivity_hideSoftInput ANativeActivity_hideSoftInput "libandroid.so"
 
-// shared: entry_android_arm64.s addresses these symbols directly across Activity recreation.
-var (
-	path       [4096]byte
-	events     [2]int32
-	wake       int32
-	ready      atomic.Uint64
-	keyboard   atomic.Uint32
-	overflow   atomic.Bool
-	resumed    atomic.Bool
-	extent     atomic.Uint64
-	pixels     []byte
-	editorText []uint16
-	editorBusy atomic.Uint32
-)
+// Activity is the main looper's bridge across NativeActivity recreation.
+type Activity struct {
+	path        [4096]byte
+	looper      looperState
+	events      [2]int32
+	wake        int32
+	ready       atomic.Uint64
+	keyboard    atomic.Uint32
+	overflow    atomic.Bool
+	resumed     atomic.Bool
+	extent      atomic.Uint64
+	pixels      []byte
+	editorText  []byte
+	editorBusy  atomic.Uint32
+	claimed     atomic.Bool
+	clipCommand atomic.Uint32
+	clipLength  int32
+	clipText    []byte
+}
 
-// shared: only one Go window can consume the NativeActivity event pipe.
-var claimed atomic.Bool
+type looperState struct {
+	Owner, Queue, Window, Field uintptr
+	Generation                  uint32
+	nextEditor                  uint32
+}
 
-// shared: experiments/android/build sets the process trace filename with -X.
-var traceFile string
+func bootActivity() *Activity
 
 // shared: the looper reads these NUL-terminated JNI name/signature pairs before Go starts.
 var methods = [...][2]string{
@@ -95,38 +107,48 @@ var methods = [...][2]string{
 	{"getText\x00", "()Ljava/lang/CharSequence;\x00"},
 }
 
-// Supported reports whether Android initialized the native event pipe.
-func Supported() bool {
-	return events[0] != events[1]
+// Current returns the activity supplied by the native bootstrap, or nil outside it.
+func Current() *Activity {
+	return bootActivity()
+}
+
+// Native callbacks can outlive a window and the Go heap does not scan the bridge.
+func resizeBuffer(buf *[]byte, n int) error {
+	next, err := unix.Mmap(-1, 0, n, unix.PROT_READ|unix.PROT_WRITE, unix.MAP_ANON|unix.MAP_PRIVATE)
+	if err != nil {
+		return err
+	}
+
+	if len(*buf) != 0 {
+		if err := unix.Munmap(*buf); err != nil {
+			_ = unix.Munmap(next)
+
+			return err
+		}
+	}
+
+	*buf = next
+
+	return nil
+}
+
+func decodeText(buf []byte, n int) []rune {
+	units := make([]uint16, n)
+	for i := range units {
+		units[i] = binary.LittleEndian.Uint16(buf[i*2:])
+	}
+
+	return utf16.Decode(units)
 }
 
 // FilesDir returns the Activity's internal files directory.
-func FilesDir() string {
-	return string(path[:bytes.IndexByte(path[:], 0)])
+func (a *Activity) FilesDir() string {
+	return string(a.path[:bytes.IndexByte(a.path[:], 0)])
 }
 
-func trace(name string) {
-	if traceFile == "" {
-		return
-	}
-
-	root, err := os.OpenRoot(FilesDir())
-	if err != nil {
-		return
-	}
-
-	defer func() { _ = root.Close() }()
-
-	f, err := root.OpenFile(traceFile, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
-	if err == nil {
-		_, _ = f.WriteString(name + "\n")
-		_ = f.Close()
-	}
-}
-
-func notify(fd int32, data []byte) {
-	if err := signal(fd, data); err != nil {
-		trace("notify: " + err.Error())
+func (w *Window) notify(fd int32, data []byte) {
+	if err := signal(fd, data); err != nil && w.trace != nil {
+		w.trace("notify: " + err.Error())
 	}
 }
 

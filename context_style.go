@@ -19,10 +19,18 @@ type contextStyle struct {
 	scale         float32
 }
 
-// InheritResources uses the parent's explicit cache and theme where the child has no override.
+// InheritResources shares the parent's GPU, image cache and theme unless overridden.
 func (ctx *Context) InheritResources(parent *Context) {
 	if parent == nil || parent == ctx {
 		return
+	}
+
+	if ctx.gpu == nil && parent.gpu != nil {
+		if ctx.RD != nil {
+			ctx.RD.closeShaders()
+		}
+
+		ctx.gpu = parent.gpu
 	}
 
 	if ctx.images == nil {

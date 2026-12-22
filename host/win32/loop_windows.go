@@ -3,6 +3,7 @@
 package win32
 
 import (
+	"runtime"
 	"sync/atomic"
 	"time"
 	"unsafe"
@@ -25,17 +26,6 @@ type timer struct {
 	fn      func()
 	stopped atomic.Bool
 }
-
-// shared: each Windows UI thread has a message queue accessed through these procedures.
-var (
-	peek        = user.NewProc("PeekMessageW")
-	translate   = user.NewProc("TranslateMessage")
-	dispatch    = user.NewProc("DispatchMessageW")
-	wait        = user.NewProc("MsgWaitForMultipleObjectsEx")
-	post        = user.NewProc("PostMessageW")
-	defaultProc = user.NewProc("DefWindowProcW")
-	invalidate  = user.NewProc("InvalidateRect")
-)
 
 func (t *timer) Stop() {
 	t.stopped.Store(true)
@@ -132,7 +122,7 @@ func (w *Window) RunFor(d time.Duration) error {
 			}
 		}
 
-		_, _, _ = wait.Call(0, 0, timeout, 0x4ff, 4)
+		_, _, _ = w.class.wait.Call(0, 0, timeout, 0x4ff, 4)
 	}
 
 	return failure
@@ -166,7 +156,7 @@ func (w *Window) Pump() int {
 
 func (w *Window) wake() {
 	if w.IsOpen() {
-		_, _, _ = post.Call(w.hwnd, 0, 0, 0)
+		_, _, _ = w.class.post.Call(w.hwnd, 0, 0, 0)
 	}
 }
 
@@ -174,7 +164,7 @@ func (w *Window) process(end time.Time) time.Time {
 	var msg message
 
 	for range 128 {
-		ok, _, _ := peek.Call(uintptr(unsafe.Pointer(&msg)), 0, 0, 0, 1)
+		ok, _, _ := w.class.peek.Call(uintptr(unsafe.Pointer(&msg)), 0, 0, 0, 1)
 		if ok == 0 {
 			break
 		}
@@ -185,11 +175,11 @@ func (w *Window) process(end time.Time) time.Time {
 			break
 		}
 
-		translated, _, _ := translate.Call(uintptr(unsafe.Pointer(&msg)))
+		translated, _, _ := w.class.translate.Call(uintptr(unsafe.Pointer(&msg)))
 
-		_, _, _ = dispatch.Call(uintptr(unsafe.Pointer(&msg)))
+		_, _, _ = w.class.dispatch.Call(uintptr(unsafe.Pointer(&msg)))
 
-		if translated != 0 && msg.id == 0x100 && w.thread.windows[msg.hwnd] != nil && !dispatchCharacters(msg.hwnd) {
+		if translated != 0 && msg.id == 0x100 && w.thread.windows[msg.hwnd] != nil && !w.dispatchCharacters(msg.hwnd) {
 			w.Quit()
 
 			break
@@ -204,11 +194,11 @@ func (w *Window) process(end time.Time) time.Time {
 }
 
 // TranslateMessage posts WM_CHAR behind any key-up already queued.
-func dispatchCharacters(hwnd uintptr) bool {
+func (w *Window) dispatchCharacters(hwnd uintptr) bool {
 	var ch message
 
 	for {
-		ok, _, _ := peek.Call(uintptr(unsafe.Pointer(&ch)), hwnd, 0x102, 0x102, 1)
+		ok, _, _ := w.class.peek.Call(uintptr(unsafe.Pointer(&ch)), hwnd, 0x102, 0x102, 1)
 		if ok == 0 {
 			return true
 		}
@@ -217,7 +207,7 @@ func dispatchCharacters(hwnd uintptr) bool {
 			return false
 		}
 
-		_, _, _ = dispatch.Call(uintptr(unsafe.Pointer(&ch)))
+		_, _, _ = w.class.dispatch.Call(uintptr(unsafe.Pointer(&ch)))
 	}
 }
 
@@ -276,16 +266,42 @@ func (w *Window) tick(end time.Time) time.Time {
 	return end
 }
 
-func windowProc(hwnd, id, wp, lp uintptr) uintptr {
-	if thread := threadByID(windows.GetCurrentThreadId()); thread != nil {
-		if w := thread.windows[hwnd]; w != nil {
-			if result, handled := w.message(id, wp, lp); handled {
-				return result
-			}
+func (w *Window) attach() error {
+	var pin runtime.Pinner
+
+	pin.Pin(w)
+
+	proc := windows.NewCallback(windowProc)
+	ok, _, err := w.class.subclass.Call(w.hwnd, proc, 1, uintptr(unsafe.Pointer(w)))
+
+	if ok == 0 {
+		pin.Unpin()
+
+		return err
+	}
+
+	// The native subclass holds a pointer, not a Go GC root.
+	w.detached = make(chan struct{})
+	go func() {
+		<-w.detached
+		pin.Unpin()
+	}()
+
+	return nil
+}
+
+func windowProc(hwnd, id, wp, lp, _ uintptr, w *Window) uintptr {
+	if id == 0x82 { // WM_NCDESTROY
+		_, _, _ = w.class.removeSubclass.Call(hwnd, windows.NewCallback(windowProc), 1)
+		defer close(w.detached)
+	} else if w.IsOpen() {
+		if result, handled := w.message(id, wp, lp); handled {
+			return result
 		}
 	}
 
-	result, _, _ := defaultProc.Call(hwnd, id, wp, lp)
+	result, _, _ := w.class.defaultSubclass.Call(hwnd, id, wp, lp)
+	runtime.KeepAlive(w)
 
 	return result
 }
@@ -309,7 +325,7 @@ func (w *Window) message(id, wp, lp uintptr) (uintptr, bool) {
 		if !w.minimized {
 			w.syncSize()
 
-			_, _, _ = invalidate.Call(w.hwnd, 0, 0)
+			_, _, _ = w.class.invalidate.Call(w.hwnd, 0, 0)
 		}
 	case 7, 8:
 		if id == 8 {
@@ -353,11 +369,11 @@ func (w *Window) message(id, wp, lp uintptr) (uintptr, bool) {
 func (w *Window) dpiChanged(lp uintptr) {
 	var r rect
 
-	_, _, _ = copyMemory.Call(uintptr(unsafe.Pointer(&r)), lp, unsafe.Sizeof(r))
+	_, _, _ = w.class.copyMemory.Call(uintptr(unsafe.Pointer(&r)), lp, unsafe.Sizeof(r))
 
 	w.syncDPI()
 
-	_, _, _ = setWindowPos.Call(
+	_, _, _ = w.class.setWindowPos.Call(
 		w.hwnd,
 		0,
 		intArg(r.left),
@@ -372,6 +388,11 @@ func (w *Window) destroyed() {
 	w.open.Store(false)
 	w.detachGPU()
 	delete(w.thread.windows, w.hwnd)
+
+	if w.ctx.OnHostClosed != nil {
+		w.ctx.OnHostClosed()
+	}
+
 	w.mu.Lock()
 
 	w.timers = nil

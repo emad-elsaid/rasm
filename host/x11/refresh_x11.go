@@ -6,35 +6,11 @@ package x11
 
 import (
 	"image"
-	"strconv"
 	"time"
 
-	"github.com/jezek/xgb"
 	"github.com/jezek/xgb/randr"
 	"github.com/jezek/xgb/xproto"
 )
-
-// xgb drops unknown extension errors without completing reply cookies, including hot-unplugged CRTCs.
-func init() {
-	for code := 128; code <= 255; code++ {
-		if xgb.NewErrorFuncs[code] == nil {
-			xgb.NewErrorFuncs[code] = extensionError
-		}
-	}
-}
-
-func extensionError(buf []byte) xgb.Error {
-	raw := xproto.RequestErrorNew(buf)
-
-	e, ok := raw.(xproto.RequestError)
-	if !ok {
-		return raw
-	}
-
-	e.NiceName = "Extension error " + strconv.Itoa(int(buf[1]))
-
-	return e
-}
 
 type output struct {
 	bounds image.Rectangle

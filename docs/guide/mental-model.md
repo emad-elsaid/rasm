@@ -102,7 +102,7 @@ menu.Bind(ctx)
 defer rasm.Unbind(ctx)
 ```
 
-Call it once, after `NewContext` and before `NewWindow`. `app.NewApp` does this
+Call it once, after `NewContext` and before `NewWindow`. `(*app.App).NewWindow` does this
 for you.
 
 ## Threading
