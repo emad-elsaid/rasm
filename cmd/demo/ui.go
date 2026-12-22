@@ -1,16 +1,15 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // UI demo: the toolkit demo scene rebuilt entirely through the declarative
 // ui package, in a live X11 window. Writes the raster and checks theme
 // colours at known nodes.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
+
 package main
 
 import (
 	"errors"
 	"fmt"
-	"image/png"
 	"log"
-	"os"
 	"time"
 
 	"github.com/emad-elsaid/rasm"
@@ -67,14 +66,7 @@ func uiDemo(timeout time.Duration, dump string) error {
 	}
 
 	if dump != "" {
-		f, err := os.Create(dump)
-		if err != nil {
-			return err
-		}
-
-		defer func() { _ = f.Close() }()
-
-		if err := png.Encode(f, win.Raster().Image()); err != nil {
+		if err := demoutil.DumpRaster(win.Raster(), dump); err != nil {
 			return err
 		}
 	}

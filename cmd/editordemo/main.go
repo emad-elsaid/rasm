@@ -1,7 +1,6 @@
-// Editor demo: the color ramp, curve mapping, normal ball,
-// histogram, ID selector and path field rendered headlessly.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Command editordemo renders color editors, an ID selector and a path field headlessly.
 package main
 
 import (

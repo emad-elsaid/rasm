@@ -3,7 +3,6 @@
 package video
 
 import (
-	"errors"
 	"io"
 	"io/fs"
 	"math"
@@ -24,8 +23,14 @@ const (
 	Error
 )
 
+type sentinel string
+
+func (e sentinel) Error() string {
+	return string(e)
+}
+
 // ErrUnsupported indicates a video the decoder cannot handle.
-var ErrUnsupported = errors.New("rasm: unsupported video") // shared: stable errors.Is sentinel
+const ErrUnsupported sentinel = "rasm: unsupported video"
 
 // Player decodes silent H.264 MP4 frames on the owning UI goroutine.
 type Player struct {

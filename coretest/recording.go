@@ -3,6 +3,7 @@
 package coretest
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"time"
@@ -40,7 +41,7 @@ type Step struct {
 // Replay repeats the recording on a fresh tree and returns a session the caller must close.
 func (r Recording) Replay(root rasm.Widget) (*Session, error) {
 	if len(r) == 0 || r[0].Kind != "resize" || !validSize(r[0].Width, r[0].Height) {
-		return nil, fmt.Errorf("coretest: expected a valid initial resize")
+		return nil, errors.New("coretest: expected a valid initial resize")
 	}
 
 	s := New(root, r[0].Width, r[0].Height)
@@ -122,7 +123,7 @@ func (a Step) gesture(s *Session) error {
 	case "rotate":
 		s.Rotate(a.X, a.Y, a.Degrees, a.Mods)
 	default:
-		return fmt.Errorf("unknown action")
+		return errors.New("unknown action")
 	}
 
 	return nil

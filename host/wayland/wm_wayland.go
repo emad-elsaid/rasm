@@ -1,7 +1,8 @@
 //go:build linux && !js
 
-// Window manager requests and queries (WM, WMGet).
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Window manager requests and queries (WM, WMGet).
 
 package wayland
 

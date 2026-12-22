@@ -60,7 +60,12 @@ func InputPort[T any](receive func(T), fallback T) *Port {
 			return
 		}
 
-		receive(*source.value.(*T))
+		value, ok := source.value.(*T)
+		if !ok {
+			panic("nodegraph: incompatible port types")
+		}
+
+		receive(*value)
 	}
 
 	return p

@@ -110,7 +110,7 @@ func (i *Inspector) sampleMemory() {
 		counts[key] += 0
 	}
 
-	var lines []string
+	lines := make([]string, 0, len(counts))
 
 	for k, v := range counts {
 		line := fmt.Sprintf("%s      %d", k, v)

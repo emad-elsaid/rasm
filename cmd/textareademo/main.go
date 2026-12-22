@@ -1,9 +1,6 @@
-// Textarea demo: two multi-line text areas in a live X11 window, one
-// with colored spans and one focused with a selection. Writes the
-// rendered raster to -dump and checks background, text, caret and
-// selection pixels.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Command textareademo checks text, caret and selection pixels in two X11 text areas.
 package main
 
 import (
@@ -23,13 +20,13 @@ import (
 
 // blend is the raster's src-over blend at the source's alpha.
 func blend(d, s [4]uint8) [4]uint8 {
-	f := int(float32(s[3])/255*256 + 0.5)
+	f := uint16(float32(s[3])/255*256 + 0.5)
 	nf := 256 - f
 
 	var o [4]uint8
 
 	for i := range 3 {
-		o[i] = uint8((int(s[i])*f + int(d[i])*nf + 128) >> 8)
+		o[i] = uint8((uint16(s[i])*f + uint16(d[i])*nf + 128) >> 8)
 	}
 
 	o[3] = 255

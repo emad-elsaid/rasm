@@ -1,7 +1,9 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Color editors demo: a ramp, a curve mapping, a normal ball and a
 // histogram in a real X11 window, with numeric pixel checks and a PNG
 // dump.
-// SPDX-License-Identifier: GPL-3.0-or-later
+
 package main
 
 import (
@@ -199,18 +201,18 @@ func checkEditorValues(ramp *rampw.Ramp, curve *curvew.Curve) {
 func exerciseEditors(ramp *rampw.Ramp, curve *curvew.Curve, normal *normalw.Normal, ncy int) {
 	// interaction: add a ramp stop, add a curve point, aim the ball
 	before := rampw.Count(ramp)
-	ramp.Widget.(rasm.Presser).Press(&rasm.InputEvent{X: ramp.X + ramp.W/2, Mods: rasm.Ctrl})
+	ramp.Press(&rasm.InputEvent{X: ramp.X + ramp.W/2, Mods: rasm.Ctrl})
 	demoutil.Check("Ctrl+click adds a ramp stop", rampw.Count(ramp) == before+1)
-	ramp.Widget.(rasm.Releaser).Release(&rasm.InputEvent{})
+	ramp.Release(&rasm.InputEvent{})
 
 	beforePts := curvew.Count(curve, 0)
-	curve.Widget.(rasm.Presser).Press(&rasm.InputEvent{
+	curve.Press(&rasm.InputEvent{
 		X: curve.X + curve.W/2, Y: curve.Y + curve.H/2, Mods: rasm.Ctrl,
 	})
 	demoutil.Check("Ctrl+click adds a curve point", curvew.Count(curve, 0) == beforePts+1)
-	curve.Widget.(rasm.Releaser).Release(&rasm.InputEvent{})
+	curve.Release(&rasm.InputEvent{})
 
-	normal.Widget.(rasm.Presser).Press(&rasm.InputEvent{X: normal.X + normal.W, Y: ncy})
+	normal.Press(&rasm.InputEvent{X: normal.X + normal.W, Y: ncy})
 	demoutil.Check("normal ball maps the rim to +X",
 		math.Abs(float64(normal.Color[0])-1) < 1e-4 &&
 			math.Abs(float64(normal.Color[2])) < 1e-4)

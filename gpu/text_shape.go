@@ -1,5 +1,6 @@
-// Text runs, shaping, layout and advances.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Text runs, shaping, layout and advances.
 
 package gpu
 
@@ -128,7 +129,7 @@ func hasGlyph(f *fontFace, r rune) bool {
 		return false
 	}
 
-	if uint32(r) < utf8.RuneSelf && f.ascii[r].id != 0 {
+	if r >= 0 && r < utf8.RuneSelf && f.ascii[r].id != 0 {
 		return true
 	}
 
@@ -217,7 +218,7 @@ func (s *fontSlot) pick(r rune, rs *runScript, emoji bool) *fontFace {
 
 	style := s.flags & (FontBold | FontItalic)
 	if emoji {
-		if f := s.owner.groupFind(fallbackEmoji, style, int(r), s.px, rs); f != nil {
+		if f := s.owner.groupFind(fallbackEmoji, style, r, s.px, rs); f != nil {
 			return f
 		}
 	}
@@ -229,7 +230,7 @@ func (s *fontSlot) pick(r rune, rs *runScript, emoji bool) *fontFace {
 	}
 
 	if rs != nil {
-		if f := s.owner.systemFallback(int(r), style, rs, s.px); f != nil {
+		if f := s.owner.systemFallback(r, style, rs, s.px); f != nil {
 			return f
 		}
 	}
@@ -373,7 +374,7 @@ func flt26(v fixed.Int26_6) float32 {
 }
 
 func (s *fontSlot) advanceFor(f *fontFace, r rune) fixed.Int26_6 {
-	if uint32(r) < utf8.RuneSelf && f.ascii[r].id != 0 {
+	if r >= 0 && r < utf8.RuneSelf && f.ascii[r].id != 0 {
 		return f.scaled(f.ascii[r].advance)
 	}
 

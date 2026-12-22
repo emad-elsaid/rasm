@@ -1,6 +1,7 @@
-// The showcase pages: one tab per component family, with variants.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// The showcase pages: one tab per component family, with variants.
+
 package main
 
 import (

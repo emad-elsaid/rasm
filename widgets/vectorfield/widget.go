@@ -84,8 +84,12 @@ func (w *VectorField) SetValues(value []float64) {
 
 // SetValuesSilent updates the supplied axes without notifying.
 func (w *VectorField) SetValuesSilent(value []float64) {
-	for i := range min(len(w.fields), len(value)) {
-		w.fields[i].SetValueInitial(value[i])
+	for i, v := range value {
+		if i >= len(w.fields) {
+			break
+		}
+
+		w.fields[i].SetValueInitial(v)
 	}
 }
 

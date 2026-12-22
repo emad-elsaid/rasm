@@ -1,17 +1,17 @@
 //go:build linux && !js
 
-// Headless EGL: surfaceless first, then GBM, then the default display.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Headless EGL: surfaceless first, then GBM, then the default display.
 
 package gl
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
-	"unsafe"
 
 	"github.com/ebitengine/purego"
 
@@ -67,7 +67,7 @@ type eglAPI struct {
 	querySurface          func(uintptr, uintptr, int32, *int32) uint32
 	releaseThread         func() uint32
 	getError              func() int32
-	queryString           func(uintptr, int32) unsafe.Pointer
+	queryString           func(uintptr, int32) *byte
 }
 
 // eglState owns one display, config, context and optional surface plus the
@@ -105,7 +105,7 @@ type eglState struct {
 func newEGLState(nativeDisplay uintptr, visual uint32, debug bool) (*eglState, error) {
 	lib, err := purego.Dlopen("libEGL.so.1", purego.RTLD_NOW)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrNoEGL, err)
+		return nil, fmt.Errorf("%w: %w", ErrNoEGL, err)
 	}
 
 	e := &eglState{lib: lib, nativeDisplay: nativeDisplay, winVisual: visual}
@@ -282,6 +282,10 @@ func (e *eglState) gbmPlatformDisplay() (uintptr, string) {
 		return 0, "no /dev/dri/renderD* node"
 	}
 
+	return e.openGBM(paths)
+}
+
+func (e *eglState) openGBM(paths []string) (uintptr, string) {
 	lib, err := purego.Dlopen("libgbm.so.1", purego.RTLD_NOW)
 	if err != nil {
 		return 0, "cannot load libgbm"
@@ -312,7 +316,14 @@ func (e *eglState) gbmPlatformDisplay() (uintptr, string) {
 			continue
 		}
 
-		dev := create(int32(f.Fd()))
+		fd := f.Fd()
+		if fd > math.MaxInt32 {
+			_ = f.Close()
+
+			continue
+		}
+
+		dev := create(int32(fd))
 		if dev == 0 {
 			_ = f.Close()
 
@@ -451,7 +462,7 @@ func (e *eglState) chooseWindowConfig(visual uint32) uintptr {
 	}
 	tries := [][]int32{base}
 
-	if visual != 0 {
+	if visual != 0 && visual <= math.MaxInt32 {
 		match := append([]int32{eglNativeVisualID, int32(visual)}, base...)
 
 		tries = append([][]int32{match}, base)
@@ -661,7 +672,7 @@ func eglError(code int32) string {
 		return name
 	}
 
-	return fmt.Sprintf("%s (0x%04X)", name, uint32(code))
+	return fmt.Sprintf("%s (0x%04X)", name, code)
 }
 
 func noPlatform(reasons []string) string {

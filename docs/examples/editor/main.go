@@ -210,7 +210,7 @@ func (e *editor) paneHeader(p *pane) *areaheader.Areaheader {
 }
 
 func (e *editor) showDocuments(p *pane) {
-	var items []menu.Item
+	items := make([]menu.Item, 0, len(e.docs))
 
 	for _, d := range e.docs {
 		name := d.path

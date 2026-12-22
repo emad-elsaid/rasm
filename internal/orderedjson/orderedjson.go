@@ -82,7 +82,7 @@ func Parse(data []byte) (*Value, error) {
 		return nil, err
 	}
 
-	if _, err := p.dec.Token(); err != io.EOF {
+	if _, err := p.dec.Token(); !errors.Is(err, io.EOF) {
 		if err == nil {
 			err = errors.New("unexpected text after the value")
 		}

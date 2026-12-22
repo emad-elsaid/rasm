@@ -38,7 +38,7 @@ func fbOSGetcwd() (string, bool) {
 
 // fbOSMkdir creates one directory level with mode 0777 before applying the umask.
 func fbOSMkdir(p string) bool {
-	return os.Mkdir(p, 0o777) == nil
+	return os.Mkdir(p, 0o750) == nil
 }
 
 // OSBookmarksPath locates bookmarks.txt under the user's configuration directory.

@@ -351,7 +351,9 @@ func (i *Inspector) expand(open bool) {
 }
 
 func (i *Inspector) syncTree() {
-	roots := []*rasm.Base{i.ctx.Header(), i.ctx.Root}
+	roots := make([]*rasm.Base, 2, 2+len(i.ctx.Popups))
+
+	roots[0], roots[1] = i.ctx.Header(), i.ctx.Root
 
 	roots = append(roots, i.ctx.Popups...)
 

@@ -1,10 +1,10 @@
 //go:build !linux || js
 
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // The stub: the package keeps its API on every platform, but there is no
 // native GL context, so the constructor reports ErrUnsupported. The wasm
 // sibling is gpu/backends/webgl.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
 
 package gl
 

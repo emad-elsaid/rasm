@@ -4,7 +4,6 @@
 package app
 
 import (
-	"errors"
 	"math"
 	"time"
 
@@ -261,8 +260,14 @@ func (a *App) Rotate(x, y int, degrees float32, mods int) int {
 	return a.Ctx.Rotate(x, y, degrees, mods)
 }
 
+type sentinel string
+
+func (e sentinel) Error() string {
+	return string(e)
+}
+
 // ErrAppClosed is returned by Open once the app is closed or has no context.
-var ErrAppClosed = errors.New("app is closed") // shared: Open callers can match closure across apps.
+const ErrAppClosed sentinel = "app is closed"
 
 // Open shows or reuses the app window without running its event loop.
 func (a *App) Open() (rasm.HostWindow, error) {

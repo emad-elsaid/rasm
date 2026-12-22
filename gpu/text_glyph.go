@@ -1,10 +1,12 @@
-// Glyph masks, coverage, metrics and Raster text drawing.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Glyph masks, coverage, metrics and Raster text drawing.
 
 package gpu
 
 import (
 	"bytes"
+	"encoding/binary"
 	"image"
 	"math"
 
@@ -99,7 +101,7 @@ func (e *TextRun) build() {
 	defer e.font.owner.glyphMu.Unlock()
 
 	s := e.font
-	raster := e.font.owner.rasters.Get().(*glyphRaster)
+	raster := e.font.owner.takeRaster()
 
 	defer raster.release(&e.font.owner.rasters)
 
@@ -193,11 +195,11 @@ func blurTextMask(mask []byte, width int) {
 		for x := y; x < y+width-1; x++ {
 			v := int(mask[x])
 
-			mask[x] = byte((prev + 2*v + int(mask[x+1]) + 2) / 4)
+			mask[x] = clampByte((prev + 2*v + int(mask[x+1]) + 2) / 4)
 			prev = v
 		}
 
-		mask[y+width-1] = byte((prev + 2) / 4)
+		mask[y+width-1] = clampByte((prev + 2) / 4)
 	}
 
 	for x := range width {
@@ -206,11 +208,11 @@ func blurTextMask(mask []byte, width int) {
 		for i := x; i < len(mask)-width; i += width {
 			v := int(mask[i])
 
-			mask[i] = byte((prev + 2*v + int(mask[i+width]) + 2) / 4)
+			mask[i] = clampByte((prev + 2*v + int(mask[i+width]) + 2) / 4)
 			prev = v
 		}
 
-		mask[len(mask)-width+x] = byte((prev + 2) / 4)
+		mask[len(mask)-width+x] = clampByte((prev + 2) / 4)
 	}
 }
 
@@ -329,11 +331,8 @@ func addCoverage(dst *image.Gray, x, y, c int) {
 	}
 
 	i := y*dst.Stride + x
-	if v := int(dst.Pix[i]) + c; v < 255 {
-		dst.Pix[i] = byte(v)
-	} else {
-		dst.Pix[i] = 255
-	}
+
+	dst.Pix[i] = clampByte(int(dst.Pix[i]) + c)
 }
 
 // Mask returns a prepared run's coverage mask and layout.
@@ -393,7 +392,7 @@ func (e *TextRun) rasterizeGlyphs() []TextGlyph {
 	e.font.owner.glyphMu.Lock()
 	defer e.font.owner.glyphMu.Unlock()
 
-	raster := e.font.owner.rasters.Get().(*glyphRaster)
+	raster := e.font.owner.takeRaster()
 
 	defer raster.release(&e.font.owner.rasters)
 
@@ -599,10 +598,11 @@ func (r *Raster) textFlags(flags int) int {
 
 func (r *Raster) drawTextRunKeep(x, y float32, run *TextRun, rgba [4]float32, keep bool) {
 	p := paintFrom(keepAlpha(keep), rgba)
-	if run == nil || run.mask == nil || p.a <= 0 {
+	if run == nil || run.mask == nil || p.a <= 0 || p.a > 256 {
 		return
 	}
 
+	alpha := uint32(p.a)
 	dx := int(floorf(x+0.5)) - run.ox
 	dy := int(floorf(y+0.5)) - run.oy
 	x0, x1 := clampi(dx, r.cx0, r.cx1), clampi(dx+run.mw, r.cx0, r.cx1)
@@ -616,7 +616,7 @@ func (r *Raster) drawTextRunKeep(x, y float32, run *TextRun, rgba [4]float32, ke
 			if run.lcd != nil {
 				i := 4 * (midx + px)
 
-				row[px] = blendLCD(row[px], p, run.lcd[i:i+4])
+				row[px] = blendLCD(row[px], p.rgb, alpha, run.lcd[i:i+4])
 
 				continue
 			}
@@ -626,7 +626,7 @@ func (r *Raster) drawTextRunKeep(x, y float32, run *TextRun, rgba [4]float32, ke
 				continue
 			}
 
-			fac := (uint32(p.a) * (cov + (cov >> 7))) >> 8
+			fac := alpha * (cov + (cov >> 7)) >> 8
 			if fac >= 256 {
 				row[px] = p.rgb
 			} else if fac > 0 {
@@ -775,9 +775,13 @@ func os2Metrics(data []byte, index int) (typoAsc, typoDesc, typoGap, winAsc, win
 			return 0, 0, 0, 0, 0, false
 		}
 
-		ta := int(int16(be16(buf[68:])))
-		td := int(int16(be16(buf[70:])))
-		tg := int(int16(be16(buf[72:])))
+		var typo [3]int16
+
+		if _, err := binary.Decode(buf[68:], binary.BigEndian, &typo); err != nil {
+			return 0, 0, 0, 0, 0, false
+		}
+
+		ta, td, tg := int(typo[0]), int(typo[1]), int(typo[2])
 
 		if n >= 78 {
 			return ta, td, tg, int(be16(buf[74:])), int(be16(buf[76:])), true

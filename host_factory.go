@@ -2,7 +2,11 @@
 
 package rasm
 
-import "errors"
+type sentinel string
+
+func (e sentinel) Error() string {
+	return string(e)
+}
 
 // ErrNoHost is returned when no window host is available.
-var ErrNoHost = errors.New("no window host") // shared: callers match missing hosts across window factories.
+const ErrNoHost sentinel = "no window host"

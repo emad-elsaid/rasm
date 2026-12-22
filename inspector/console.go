@@ -54,7 +54,7 @@ func (i *Inspector) write(s string) {
 }
 
 func (i *Inspector) copyLog() {
-	var lines []string
+	lines := make([]string, 0, i.log.Len())
 
 	for j := range i.log.Len() {
 		line, _ := i.log.Line(j)

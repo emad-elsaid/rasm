@@ -162,9 +162,16 @@ func (ctx *Context) animStep() {
 	}
 
 	ctx.AnimT = now
-	for i := len(ctx.Anim) - 1; i >= 0; i-- {
-		n := ctx.Anim[i]
-		progress := n.Widget.(transitioning).progress()
+	for i, n := range slices.Backward(ctx.Anim) {
+		a, ok := n.Widget.(transitioning)
+
+		if !ok {
+			ctx.removeTransition(i)
+
+			continue
+		}
+
+		progress := a.progress()
 		target := animTarget(n)
 		fac := transitionFraction(ctx.ThemeSnapshot().Motion.Expansion, now-ctx.AnimStart[i])
 
@@ -182,15 +189,7 @@ func (ctx *Context) animStep() {
 		Invalidate(n) // its pixels follow it, even when its rect stays
 
 		if *progress == target {
-			last := len(ctx.Anim) - 1
-
-			ctx.Anim[i] = ctx.Anim[last]
-			ctx.AnimStart[i] = ctx.AnimStart[last]
-			ctx.AnimFrom[i] = ctx.AnimFrom[last]
-			ctx.Anim[last] = nil
-			ctx.Anim = ctx.Anim[:last]
-			ctx.AnimStart = ctx.AnimStart[:last]
-			ctx.AnimFrom = ctx.AnimFrom[:last]
+			ctx.removeTransition(i)
 		}
 	}
 

@@ -149,9 +149,9 @@ func tgaPalette(d []byte, t tgaHeader, p int) []uint32 {
 
 // tga5 expands a five-bit channel to eight bits.
 func tga5(v uint32) uint8 {
-	v &= 31
+	channel := byte(v & 31)
 
-	return uint8(v<<3 | v>>2)
+	return channel<<3 | channel>>2
 }
 
 // tgaPixel treats 15/16-bit colors as opaque and uses byte four as alpha for 32-bit colors regardless of attribute count.

@@ -203,8 +203,8 @@ func gifLoops(g *gif.GIF) int {
 func drawGIFFrame(canvas []uint32, w int, frame *image.Paletted, b image.Rectangle) {
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		for x := b.Min.X; x < b.Max.X; x++ {
-			c := color.NRGBAModel.Convert(frame.At(x, y)).(color.NRGBA)
-			if c.A == 0 {
+			c, ok := color.NRGBAModel.Convert(frame.At(x, y)).(color.NRGBA)
+			if !ok || c.A == 0 {
 				continue
 			}
 

@@ -1,11 +1,13 @@
 //go:build linux && !js
 
-// Pointer cursor from the theme.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Pointer cursor from the theme.
 
 package wayland
 
 import (
+	"math"
 	"os"
 	"strconv"
 
@@ -49,18 +51,24 @@ func (h *hostState) applyCursor(win *Window) {
 	}
 
 	image := cur.Images[0]
+	if image.Width > math.MaxInt32 || image.Height > math.MaxInt32 || image.HotspotX > math.MaxInt32 ||
+		image.HotspotY > math.MaxInt32 {
+		return
+	}
+
+	scale := coordinate(h.cursorScale)
 
 	buf, err := image.GetBuffer()
 	if err != nil {
 		return
 	}
 
-	_ = h.cursorSurface.SetBufferScale(int32(h.cursorScale))
+	_ = h.cursorSurface.SetBufferScale(scale)
 	_ = h.cursorSurface.Attach(buf, 0, 0)
 	_ = h.cursorSurface.DamageBuffer(0, 0, int32(image.Width), int32(image.Height))
 	_ = h.cursorSurface.Commit()
 	_ = h.pointer.SetCursor(h.pointerSerial, h.cursorSurface,
-		int32(image.HotspotX)/int32(h.cursorScale), int32(image.HotspotY)/int32(h.cursorScale))
+		int32(image.HotspotX)/scale, int32(image.HotspotY)/scale)
 }
 
 func (h *hostState) cursorThemeEnsure() bool {

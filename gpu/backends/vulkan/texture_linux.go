@@ -1,8 +1,8 @@
 //go:build linux && !js
 
-// Textures, uploads and the image, mesh, text and glyph caches.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Textures, uploads and the image, mesh, text and glyph caches.
 
 package vulkan
 
@@ -288,10 +288,10 @@ func (b *Backend) recordTextureUpload(t *texture, off int) {
 
 	region := bufferImageCopy{
 		SType:            stBufferImageCopy2,
-		BufferOffset:     uint64(off),
+		BufferOffset:     deviceSize(off),
 		ImageSubresource: imageSubresourceLayers{AspectMask: vkImageAspectColor, LayerCount: 1},
-		ImageOffset:      offset3D{X: int32(r[0]), Y: int32(r[1])},
-		ImageExtent:      extent3D{uint32(r[2]), uint32(r[3]), 1},
+		ImageOffset:      offset3D{X: frame.Int32(r[0]), Y: frame.Int32(r[1])},
+		ImageExtent:      extent3D{frame.Uint32(r[2]), frame.Uint32(r[3]), 1},
 	}
 	copyInfo := copyBufferToImageInfo2{
 		SType:          stCopyBufferToImageInfo2,
@@ -338,7 +338,7 @@ func (b *Backend) ensureStaging(size int) error {
 
 	buf := bufferCreateInfo{
 		SType:       stBufferCreateInfo,
-		Size:        uint64(size),
+		Size:        deviceSize(size),
 		Usage:       vkBufferUsageTransferSrc,
 		SharingMode: vkSharingModeExclusive,
 	}
@@ -369,7 +369,7 @@ func (b *Backend) ensureStaging(size int) error {
 		return fmt.Errorf("vulkan: map staging memory: %d", res)
 	}
 
-	b.stagingCap = int(req.Size)
+	b.stagingCap = size
 
 	return nil
 }

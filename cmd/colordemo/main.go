@@ -1,5 +1,6 @@
-// Color demo: -mode picker (swatch popup) or editors (ramp, curve, normal, histogram).
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Command colordemo shows a swatch popup or the color editors selected by -mode.
 package main
 
 import (

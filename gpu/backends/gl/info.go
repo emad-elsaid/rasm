@@ -1,6 +1,6 @@
-// Context identity, shared by the live backend and the stub.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Context identity, shared by the live backend and the stub.
 
 package gl
 

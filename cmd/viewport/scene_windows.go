@@ -3,7 +3,9 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"math"
 	"syscall"
 	"unsafe"
 
@@ -53,8 +55,18 @@ type scene struct {
 }
 
 func newScene(ctx gpu.Context) (renderer, error) {
-	s := &scene{device: com(ctx.Device().(*d3d11.Device).Handle())}
-	context := com(ctx.(*d3d11.Context).DeviceContext())
+	c, ok := ctx.(*d3d11.Context)
+	if !ok {
+		return nil, errors.New("viewport: expected a D3D11 context")
+	}
+
+	device, ok := c.Device().(*d3d11.Device)
+	if !ok {
+		return nil, errors.New("viewport: expected a D3D11 device")
+	}
+
+	s := &scene{device: com(device.Handle())}
+	context := com(c.DeviceContext())
 	purego.RegisterFunc(&s.clearDepth, context.method(53))
 
 	for _, init := range []func() error{s.shaders, s.buffers} {
@@ -69,8 +81,8 @@ func newScene(ctx gpu.Context) (renderer, error) {
 }
 
 func checkHR(op string, hr uintptr) error {
-	if int32(hr) < 0 {
-		return fmt.Errorf("viewport: %s: HRESULT %#x", op, uint32(hr))
+	if hr&0x80000000 != 0 {
+		return fmt.Errorf("viewport: %s: HRESULT %#x", op, hr&math.MaxUint32)
 	}
 
 	return nil
@@ -138,7 +150,12 @@ func (s *scene) shaders() error {
 }
 
 func (s *scene) buffers() error {
-	desc := [6]uint32{uint32(len(mesh)), 1, 1}
+	size := uint64(len(mesh))
+	if size > math.MaxUint32 {
+		return errors.New("viewport: mesh exceeds the D3D11 buffer size limit")
+	}
+
+	desc := [6]uint32{uint32(size), 1, 1}
 	data := struct {
 		ptr          *byte
 		pitch, slice uint32
@@ -169,6 +186,10 @@ func (s *scene) buffers() error {
 }
 
 func (s *scene) resize(w, h int) error {
+	if w < 1 || h < 1 || int64(w) > math.MaxUint32 || int64(h) > math.MaxUint32 {
+		return errors.New("viewport: invalid depth texture size")
+	}
+
 	desc := [11]uint32{uint32(w), uint32(h), 1, 1, 55, 1, 8: 0x40}
 
 	var texture, depth com
@@ -194,7 +215,11 @@ func (s *scene) resize(w, h int) error {
 }
 
 func (s *scene) draw(ctx gpu.Context, cam camera) error {
-	c := ctx.(*d3d11.Context)
+	c, ok := ctx.(*d3d11.Context)
+	if !ok {
+		return errors.New("viewport: expected a D3D11 context")
+	}
+
 	w, h := ctx.Target().Size()
 
 	if w != s.width || h != s.height {

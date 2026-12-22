@@ -58,10 +58,10 @@ type blendDesc struct {
 
 type bufferDesc struct{ bytes, usage, bind, cpu, misc, stride uint32 }
 
-func compile(entry, profile string) (*object, error) {
+func (b *Backend) compile(entry, profile string) (*object, error) {
 	var code, diagnostics *object
 
-	hr, _, _ := compileShader.Call(uintptr(unsafe.Pointer(unsafe.StringData(shader))), uintptr(len(shader)), 0, 0, 0,
+	hr, _, _ := b.compileShader.Call(uintptr(unsafe.Pointer(unsafe.StringData(shader))), uintptr(len(shader)), 0, 0, 0,
 		uintptr(unsafe.Pointer(unsafe.StringData(entry))), uintptr(unsafe.Pointer(unsafe.StringData(profile))),
 		0, 0, uintptr(unsafe.Pointer(&code)), uintptr(unsafe.Pointer(&diagnostics)))
 
@@ -134,13 +134,13 @@ func (b *Backend) pipeline() error {
 }
 
 func (b *Backend) shaders() error {
-	vs, err := compile("geometry\x00", "vs_4_0\x00")
+	vs, err := b.compile("geometry\x00", "vs_4_0\x00")
 	if err != nil {
 		return err
 	}
 	defer vs.release()
 
-	ps, err := compile("shade\x00", "ps_4_0\x00")
+	ps, err := b.compile("shade\x00", "ps_4_0\x00")
 	if err != nil {
 		return err
 	}

@@ -1,16 +1,16 @@
 //go:build linux && !js
 
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Zero-copy Vulkan presentation: the frame renders into exported dmabuf
 // images that the compositor samples as wl_buffers. Negotiation picks an
 // ARGB8888 modifier both sides support on the Vulkan device; buffers are
 // probed with the non-fatal async create, and any failure demotes the window
 // to the readback path.
-// SPDX-License-Identifier: GPL-3.0-or-later
 
 package wayland
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -29,15 +29,14 @@ const dmabufBuffers = 3
 
 const dmabufNegotiationTimeout = 3 * time.Second
 
-// shared: negotiation and fallback diagnostics identify the same DMA-BUF rejection causes.
-var (
-	errNoCompDmabuf   = errors.New("compositor offers no ARGB8888 dmabuf")
-	errNoVkDmabuf     = errors.New("vulkan exports no ARGB8888 dmabuf")
-	errNoCommonMod    = errors.New("no ARGB8888 modifier shared by compositor and Vulkan")
-	errDeviceMismatch = errors.New("compositor and Vulkan devices differ and no tranche targets Vulkan")
-	errDmabufDisabled = errors.New(dmabufEnv + "=0")
-	errNoDmabufGlobal = errors.New("compositor has no zwp_linux_dmabuf_v1")
-	errProbeFailed    = errors.New("compositor rejected every modifier")
+const (
+	errNoCompDmabuf   sentinel = "compositor offers no ARGB8888 dmabuf"
+	errNoVkDmabuf     sentinel = "vulkan exports no ARGB8888 dmabuf"
+	errNoCommonMod    sentinel = "no ARGB8888 modifier shared by compositor and Vulkan"
+	errDeviceMismatch sentinel = "compositor and Vulkan devices differ and no tranche targets Vulkan"
+	errDmabufDisabled sentinel = dmabufEnv + "=0"
+	errNoDmabufGlobal sentinel = "compositor has no zwp_linux_dmabuf_v1"
+	errProbeFailed    sentinel = "compositor rejected every modifier"
 )
 
 // dmabufSource is a presenter that can render into exported dmabuf images.
@@ -461,10 +460,10 @@ func (h *hostState) presentDmabuf(win *Window, s *dmabufSet, i int) error {
 
 	changed := s.changed
 	if err := surface.DamageBuffer(
-		int32(changed.Xmin),
-		int32(changed.Ymin),
-		int32(changed.W()),
-		int32(changed.H()),
+		coordinate(changed.Xmin),
+		coordinate(changed.Ymin),
+		coordinate(changed.W()),
+		coordinate(changed.H()),
 	); err != nil {
 		h.setErr(err)
 

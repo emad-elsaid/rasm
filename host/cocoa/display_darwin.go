@@ -6,7 +6,6 @@ package cocoa
 
 import (
 	"fmt"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -15,21 +14,19 @@ import (
 )
 
 type coreVideo struct {
-	create   func(uint32, *uintptr) int32
-	output   func(uintptr, uintptr, uintptr) int32
-	start    func(uintptr) int32
-	stop     func(uintptr) int32
-	release  func(uintptr)
-	callback uintptr
-	next     uintptr
-	pulses   sync.Map
+	lib     uintptr
+	create  func(uint32, *uintptr) int32
+	output  func(uintptr, objc.Block) int32
+	start   func(uintptr) int32
+	stop    func(uintptr) int32
+	release func(uintptr)
 }
 
 type displayLink struct {
-	id, token uintptr
-	pulse     *atomic.Bool
-	interval  time.Duration
-	next      time.Time
+	id       uintptr
+	pulse    *atomic.Bool
+	interval time.Duration
+	next     time.Time
 }
 
 func (v *coreVideo) load() error {
@@ -39,27 +36,24 @@ func (v *coreVideo) load() error {
 	}
 
 	purego.RegisterLibFunc(&v.create, lib, "CVDisplayLinkCreateWithCGDisplay")
-	purego.RegisterLibFunc(&v.output, lib, "CVDisplayLinkSetOutputCallback")
+	purego.RegisterLibFunc(&v.output, lib, "CVDisplayLinkSetOutputHandler")
 	purego.RegisterLibFunc(&v.start, lib, "CVDisplayLinkStart")
 	purego.RegisterLibFunc(&v.stop, lib, "CVDisplayLinkStop")
 	purego.RegisterLibFunc(&v.release, lib, "CVDisplayLinkRelease")
 
-	v.callback = purego.NewCallback(displayPulse)
+	v.lib = lib
 
 	return nil
 }
 
-func displayPulse(_, _, _, _, _, token uintptr) int32 {
-	if pulse, ok := app.video.pulses.Load(token); ok && !pulse.(*atomic.Bool).Swap(true) {
-		wake()
-	}
-
-	return 0
+func (v *coreVideo) close() {
+	_ = purego.Dlclose(v.lib)
+	*v = coreVideo{}
 }
 
 func (w *Window) pace(start time.Time) {
 	if !w.IsOpen() || !w.pending.Load() || !w.paced() {
-		w.link.stop()
+		w.stopDisplayLink()
 
 		return
 	}
@@ -80,7 +74,8 @@ func (w *Window) startDisplayLink() {
 	}
 
 	number := send(send(screen, "deviceDescription"), "objectForKey:", str("NSScreenNumber"))
-	w.link.start(get[uint32](number, "unsignedIntValue"))
+
+	w.link = w.video.startLink(get[uint32](number, "unsignedIntValue"))
 
 	if w.link.id != 0 {
 		return
@@ -119,38 +114,38 @@ func (w *Window) paced() bool {
 	return w.ctx.Animating()
 }
 
-func (l *displayLink) start(screen uint32) {
-	v := &app.video
-
+func (v *coreVideo) startLink(screen uint32) displayLink {
 	var id uintptr
 
 	if v.create(screen, &id) != 0 {
-		return
+		return displayLink{}
 	}
-
-	// Native callbacks carry only a unique token, never a Go pointer or a reusable link address.
-	v.next++
 
 	pulse := new(atomic.Bool)
-	v.pulses.Store(v.next, pulse)
+	handler := objc.NewBlock(func(objc.Block, uintptr, uintptr, uintptr, uint64, uintptr) int32 {
+		if !pulse.Swap(true) {
+			wake()
+		}
 
-	if v.output(id, v.callback, v.next) != 0 || v.start(id) != 0 {
-		v.pulses.Delete(v.next)
+		return 0
+	})
+
+	defer handler.Release()
+
+	if v.output(id, handler) != 0 || v.start(id) != 0 {
 		v.release(id)
 
-		return
+		return displayLink{}
 	}
 
-	*l = displayLink{id: id, token: v.next, pulse: pulse}
+	return displayLink{id: id, pulse: pulse}
 }
 
-func (l *displayLink) stop() {
-	if l.id != 0 {
-		v := &app.video
-		v.pulses.Delete(l.token)
-		v.stop(l.id)
-		v.release(l.id)
+func (w *Window) stopDisplayLink() {
+	if w.link.id != 0 {
+		w.video.stop(w.link.id)
+		w.video.release(w.link.id)
 	}
 
-	*l = displayLink{}
+	w.link = displayLink{}
 }

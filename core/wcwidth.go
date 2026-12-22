@@ -1,6 +1,6 @@
-// Column widths use Markus Kuhn's Unicode 5.0 tables with double-width icons and emoji.
-
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Column widths use Markus Kuhn's Unicode 5.0 tables with double-width icons and emoji.
 
 package core
 

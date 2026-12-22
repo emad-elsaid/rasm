@@ -1,22 +1,25 @@
-// Context configuration shared by both builds.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Context configuration shared by both builds.
 
 package webgl
 
-import "errors"
+type sentinel string
 
-// shared: callers can distinguish missing browser resources from unsupported builds with errors.Is.
-var (
+func (e sentinel) Error() string {
+	return string(e)
+}
+
+const (
 	// ErrUnsupported is returned by the non-JS build: WebGL needs
 	// GOOS=js GOARCH=wasm.
-	ErrUnsupported = errors.New("webgl: backend requires GOOS=js GOARCH=wasm")
+	ErrUnsupported sentinel = "webgl: backend requires GOOS=js GOARCH=wasm"
 	// ErrNoCanvas means the canvas id or element is missing.
-	ErrNoCanvas = errors.New("webgl: canvas not found")
+	ErrNoCanvas sentinel = "webgl: canvas not found"
 	// ErrNoDocument means there is no document to look a canvas up in.
-	ErrNoDocument = errors.New("webgl: no document")
+	ErrNoDocument sentinel = "webgl: no document"
 	// ErrNoContext means the canvas refused both WebGL2 and WebGL1.
-	ErrNoContext = errors.New("webgl: no WebGL context")
+	ErrNoContext sentinel = "webgl: no WebGL context"
 )
 
 // Config selects the canvas and the context attributes.

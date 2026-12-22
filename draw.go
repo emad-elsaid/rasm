@@ -52,7 +52,7 @@ func colorBlendV4V4V4(c1, c2 [4]uint8, fac float32) [4]uint8 {
 
 	facm := 255 - faci
 	for k := range 4 {
-		r[k] = uint8((faci*int(c1[k]) + facm*int(c2[k])) / 256)
+		r[k] = colorByte((faci*int(c1[k]) + facm*int(c2[k])) / 256)
 	}
 
 	return r
@@ -124,10 +124,14 @@ func colorMulHSL(ch *[3]uint8, hFactor, sFactor, lFactor float32) {
 	ch[2] = uint8(ClampF(b*255+0.5, 0, 255))
 }
 
+func colorByte(v int) uint8 {
+	return uint8(min(max(v, 0), 255))
+}
+
 func shadeColors4(color [4]uint8, shadetop, shadedown int16) (top, down [4]uint8) {
 	for k := range 3 {
-		top[k] = uint8(ClampI(int(color[k])+int(shadetop), 0, 255))
-		down[k] = uint8(ClampI(int(color[k])+int(shadedown), 0, 255))
+		top[k] = colorByte(int(color[k]) + int(shadetop))
+		down[k] = colorByte(int(color[k]) + int(shadedown))
 	}
 
 	top[3], down[3] = color[3], color[3]

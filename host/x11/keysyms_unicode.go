@@ -1,7 +1,8 @@
 //go:build linux
 
-// Unicode mappings for legacy X11 keysyms.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Unicode mappings for legacy X11 keysyms.
 
 package x11
 

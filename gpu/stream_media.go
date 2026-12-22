@@ -91,7 +91,7 @@ func fallbackColor(img *Pixmap, src *[4]float32) ([4]float32, bool) {
 }
 
 func (r *Raster) streamMesh(vtx []MeshVertex, idx []uint16, tex *Texture, flags int, clip *[4]float32, ox, oy float32) {
-	r.streamMeshIdx(vtx, len(idx), func(i int) int { return int(idx[i]) }, tex, flags, clip, ox, oy)
+	r.streamMeshIdx(vtx, len(idx), func(i int) uint32 { return uint32(idx[i]) }, tex, flags, clip, ox, oy)
 }
 
 func (r *Raster) streamMesh32(
@@ -102,13 +102,13 @@ func (r *Raster) streamMesh32(
 	clip *[4]float32,
 	ox, oy float32,
 ) {
-	r.streamMeshIdx(vtx, len(idx), func(i int) int { return clampIndex(uint64(idx[i])) }, tex, flags, clip, ox, oy)
+	r.streamMeshIdx(vtx, len(idx), func(i int) uint32 { return idx[i] }, tex, flags, clip, ox, oy)
 }
 
 // streamMeshIdx emits a mesh through the sink: the textured path uses the
 // Mesh extension (texture, UVs, flags), untextured meshes keep the plain
 // triangle list.
-func (r *Raster) streamMeshIdx(vtx []MeshVertex, n int, at func(int) int,
+func (r *Raster) streamMeshIdx(vtx []MeshVertex, n int, at func(int) uint32,
 	tex *Texture, flags int, clip *[4]float32, ox, oy float32,
 ) {
 	if len(vtx) == 0 || n < 3 || r.sink == nil {
@@ -134,7 +134,7 @@ func (r *Raster) streamMeshIdx(vtx []MeshVertex, n int, at func(int) int,
 	}
 
 	if textured {
-		ids := meshIndices(len(vtx), n, at)
+		ids := meshIndices(uint64(len(vtx)), n, at)
 		if len(ids) >= 3 {
 			r.sink.Mesh(vtx, ids, tex, flags, ox, oy)
 		}
@@ -143,7 +143,7 @@ func (r *Raster) streamMeshIdx(vtx []MeshVertex, n int, at func(int) int,
 
 		for i := 0; i+2 < n; i += 3 {
 			a, c, d := at(i), at(i+1), at(i+2)
-			if a >= len(vtx) || c >= len(vtx) || d >= len(vtx) {
+			if uint64(max(a, c, d)) >= uint64(len(vtx)) {
 				continue
 			}
 
@@ -172,15 +172,15 @@ func (r *Raster) streamText(x, y float32, text string, size float32, rgba [4]flo
 	}
 }
 
-func meshIndices(count, n int, at func(int) int) []uint32 {
+func meshIndices(count uint64, n int, at func(int) uint32) []uint32 {
 	ids := make([]uint32, 0, n)
 	for i := 0; i+2 < n; i += 3 {
 		a, c, d := at(i), at(i+1), at(i+2)
-		if a >= count || c >= count || d >= count {
+		if uint64(max(a, c, d)) >= count {
 			continue
 		}
 
-		ids = append(ids, uint32(a), uint32(c), uint32(d))
+		ids = append(ids, a, c, d)
 	}
 
 	return ids

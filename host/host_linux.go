@@ -1,8 +1,8 @@
 //go:build !android
 
-// The Linux host bundle: Wayland, then X11/XWayland, then headless.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Linux host bundle: Wayland, then X11/XWayland, then headless.
 
 package host
 

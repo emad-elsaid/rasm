@@ -1,11 +1,13 @@
 //go:build linux && !js
 
-// Clipboard over wl_data_device: reading offers, serving our source.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Clipboard over wl_data_device: reading offers, serving our source.
 
 package wayland
 
 import (
+	"math"
 	"slices"
 	"time"
 
@@ -100,6 +102,10 @@ func (w *Window) readOffer(offer wl.Proxy, opcode uint32, mime string) ([]byte, 
 }
 
 func (w *Window) readOfferPipe(fd int) ([]byte, bool) {
+	if fd < 0 || fd > math.MaxInt32 {
+		return nil, false
+	}
+
 	var out []byte
 
 	buf := make([]byte, 4096)
@@ -154,7 +160,7 @@ func sendAsync(fd int, data string) {
 func writeAll(fd int, data string) {
 	defer func() { _ = unix.Close(fd) }()
 
-	if unix.SetNonblock(fd, true) != nil {
+	if fd < 0 || fd > math.MaxInt32 || unix.SetNonblock(fd, true) != nil {
 		return
 	}
 

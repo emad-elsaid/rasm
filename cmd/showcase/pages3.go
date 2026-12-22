@@ -1,6 +1,7 @@
-// Media and custom-node pages.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Media and custom-node pages.
+
 package main
 
 import (

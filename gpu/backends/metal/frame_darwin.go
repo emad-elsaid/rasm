@@ -193,7 +193,7 @@ func (b *Backend) draw(enc objc.ID, d frame.Draw, bound *texture) {
 
 	t := texture{b.white, b.nearest}
 	if d.Texture <= frame.TargetSlot {
-		t = texture{b.targets.Sample(d.Texture).(*surface).id, b.linear}
+		t = texture{frame.Sample[*surface](&b.targets, d.Texture).id, b.linear}
 	} else if d.Texture != frame.BlankTexture {
 		t = b.textures[d.Texture]
 	}

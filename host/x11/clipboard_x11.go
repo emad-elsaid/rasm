@@ -1,7 +1,8 @@
 //go:build linux
 
-// CLIPBOARD selection: reading from other owners and serving ours.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// CLIPBOARD selection: reading from other owners and serving ours.
 
 package x11
 
@@ -201,7 +202,7 @@ func (w *Window) receiveSelection(xid xproto.Window, property xproto.Atom, chunk
 	var reply *xproto.GetPropertyReply
 
 	if property != xproto.AtomNone {
-		words := max(1, (uint32(remaining)+3)/4)
+		words := uint32(min(max((int64(remaining)-1)/4+1, 1), math.MaxUint32))
 
 		reply, _ = xproto.GetProperty(w.conn, true, xid, property, xproto.AtomAny, 0, words).Reply()
 	}
@@ -235,7 +236,7 @@ func (req *clipRequest) accept(r *xproto.GetPropertyReply, incr xproto.Atom) boo
 
 		// Some owners omit the optional size estimate.
 		req.incremental = len(r.Value) == 0 ||
-			(len(r.Value) == 4 && binary.LittleEndian.Uint32(r.Value) <= uint32(req.budget))
+			(len(r.Value) == 4 && int64(binary.LittleEndian.Uint32(r.Value)) <= int64(req.budget))
 
 		return req.incremental
 	}
@@ -338,9 +339,15 @@ func (w *Window) sendSelection(rq *xproto.SelectionRequestEvent) bool {
 	}
 
 	text := w.clipText
-	if len(text) <= w.requestBytes() {
+
+	n := len(text)
+	if int64(n) > math.MaxUint32 {
+		return false
+	}
+
+	if n <= w.requestBytes() {
 		xproto.ChangeProperty(w.conn, xproto.PropModeReplace, key.window, key.atom,
-			rq.Target, 8, uint32(len(text)), []byte(text))
+			rq.Target, 8, uint32(n), []byte(text))
 
 		return true
 	}
@@ -356,7 +363,7 @@ func (w *Window) sendSelection(rq *xproto.SelectionRequestEvent) bool {
 	w.transfers[key] = tr
 	w.armExpiry(key, tr)
 
-	size := binary.LittleEndian.AppendUint32(nil, uint32(len(text)))
+	size := binary.LittleEndian.AppendUint32(nil, uint32(n))
 	xproto.ChangeProperty(w.conn, xproto.PropModeReplace, key.window, key.atom, w.atoms.incr, 32, 1, size)
 
 	return true
@@ -374,6 +381,12 @@ func (w *Window) sendChunk(key selectionProperty) {
 	tr.expiry.Stop()
 
 	n := min(len(tr.text), w.requestBytes())
+	if n < 0 || int64(n) > math.MaxUint32 {
+		w.endTransfer(key)
+
+		return
+	}
+
 	xproto.ChangeProperty(w.conn, xproto.PropModeReplace, key.window, key.atom,
 		tr.target, 8, uint32(n), []byte(tr.text[:n]))
 

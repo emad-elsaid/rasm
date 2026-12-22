@@ -137,7 +137,7 @@ func scalarTrack(prop int, keys []scalar) (anim.Track, bool) {
 		}
 
 		tr.Values[i] = k.V
-		rel[i] = int8(k.Rel)
+		rel[i] = int8(min(max(k.Rel, -1), 1))
 		relative = relative || k.Rel != 0
 	}
 

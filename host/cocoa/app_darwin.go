@@ -29,7 +29,6 @@ var app struct {
 	id, mode   objc.ID
 	wakeEvent  objc.ID
 	waiting    atomic.Bool
-	video      coreVideo
 	windows    map[objc.ID]*Window
 	cg         graphics
 }
@@ -89,10 +88,6 @@ func start() error {
 	defer pool()()
 
 	if err := app.cg.load(); err != nil {
-		return err
-	}
-
-	if err := app.video.load(); err != nil {
 		return err
 	}
 
@@ -192,7 +187,7 @@ func focus(view objc.ID, sel objc.SEL, _ objc.ID) {
 func resize(view objc.ID, sel objc.SEL, _ objc.ID) {
 	if w := app.windows[view]; w != nil {
 		if sel == objc.RegisterName("windowDidChangeScreen:") {
-			w.link.stop()
+			w.stopDisplayLink()
 		}
 
 		w.syncSize()

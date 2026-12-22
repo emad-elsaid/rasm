@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package webgl renders gpu.Sink primitives in the browser using WebGL.
 //
 // Build it for the browser:
@@ -86,6 +88,4 @@
 // Canvas, GL and WebGL2 are browser-only accessors (js.Value); they do not
 // exist in the non-JS stub. A Backend must come from New, NewWithConfig or
 // NewFromElement; the zero value cannot draw.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
 package webgl

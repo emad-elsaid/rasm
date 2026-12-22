@@ -1,14 +1,11 @@
-// GPU stream demo: a Rasm scene rendered twice, once by the CPU raster and
-// once through the instance-stream seam into SoftwareBackend, compared
-// numerically and shown in an X11 window (or dumped). The scene is the
-// Rasm demo tree, which exercises every primitive the toolkit emits.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Command gpudemo compares CPU raster pixels with software backend stream output.
 package main
 
 import (
 	"flag"
 	"fmt"
-	"image/png"
 	"log"
 	"os"
 	"path/filepath"
@@ -17,6 +14,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/cmd/internal/demoscene"
+	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/software"
 	"github.com/emad-elsaid/rasm/host"
@@ -91,18 +89,7 @@ func diff(a, b []uint32) (bad, gross, maxd int) {
 }
 
 func writePNG(path string, r *gpu.Raster) {
-	f, err := os.Create(path)
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	if err := png.Encode(f, r.Image()); err != nil {
-		_ = f.Close()
-
-		log.Fatal(err)
-	}
-
-	if err := f.Close(); err != nil {
+	if err := demoutil.DumpRaster(r, path); err != nil {
 		log.Fatal(err)
 	}
 }

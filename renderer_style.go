@@ -1,6 +1,6 @@
-// Renderer-local style metrics.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Renderer-local style metrics.
 
 package rasm
 

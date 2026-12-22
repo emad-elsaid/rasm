@@ -197,5 +197,5 @@ func (b *Backend) newTexture(d textureDesc) *object {
 }
 
 func surfaceDesc(w, h int, format uint32) textureDesc {
-	return textureDesc{width: uint32(w), height: uint32(h), mips: 1, layers: 1, format: format, samples: 1}
+	return textureDesc{width: frame.Uint32(w), height: frame.Uint32(h), mips: 1, layers: 1, format: format, samples: 1}
 }

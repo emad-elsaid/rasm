@@ -1,8 +1,8 @@
 //go:build linux && !js
 
-// Instance, physical device and logical device bring-up.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Instance, physical device and logical device bring-up.
 
 package vulkan
 
@@ -45,18 +45,11 @@ func newInstance(a *api, wantSurface, validation bool) (instanceResult, error) {
 
 	extNames := enabledExtensions(wantSurface, hasHeadless, useDebug)
 
-	var (
-		layerPtr   []*byte
-		layerNames []unsafe.Pointer
-	)
-
 	if useValidation {
 		cs, _ := syscall.BytePtrFromString("VK_LAYER_KHRONOS_validation")
 
-		layerPtr = append(layerPtr, cs)
-		layerNames = append(layerNames, unsafe.Pointer(cs))
 		ci.EnabledLayerCount = 1
-		ci.PPEnabledLayerNames = &layerNames[0]
+		ci.PPEnabledLayerNames = &cs
 	}
 
 	res := a.createWithExtensions(&ci, &inst, extNames)
@@ -66,9 +59,6 @@ func newInstance(a *api, wantSurface, validation bool) (instanceResult, error) {
 		res = a.createWithExtensions(&ci, &inst, extNames)
 		hasHeadless = false
 	}
-
-	runtime.KeepAlive(layerPtr)
-	runtime.KeepAlive(layerNames)
 
 	if res != 0 {
 		return instanceResult{}, fmt.Errorf("%w: vkCreateInstance %d", ErrNoInstance, res)
@@ -187,7 +177,7 @@ func debugCallback(severity, types uint32, data, _ unsafe.Pointer) uint32 {
 		kind = "general"
 	}
 
-	fmt.Fprintf(os.Stderr, "vulkan %s %s: %s\n", level, kind, frame.CString(unsafe.Pointer(cd.PMessage)))
+	fmt.Fprintf(os.Stderr, "vulkan %s %s: %s\n", level, kind, frame.CString(cd.PMessage))
 
 	return 0
 }
@@ -326,15 +316,15 @@ func (b *Backend) createDevice() error {
 
 	ci := deviceCreateInfo{
 		SType:                stDeviceCreateInfo,
-		QueueCreateInfoCount: uint32(len(qcis)),
+		QueueCreateInfoCount: frame.Uint32(len(qcis)),
 		PQueueCreateInfos:    &qcis[0],
 	}
 
 	names := b.deviceExtensions()
-	extPtr, extNames := extensionPointers(names)
+	extNames := extensionPointers(names)
 
 	if len(extNames) > 0 {
-		ci.EnabledExtensionCount = uint32(len(extNames))
+		ci.EnabledExtensionCount = frame.Uint32(len(extNames))
 		ci.PPEnabledExtensionNames = &extNames[0]
 	}
 
@@ -346,7 +336,6 @@ func (b *Backend) createDevice() error {
 
 	b.deviceExts = names
 
-	runtime.KeepAlive(extPtr)
 	runtime.KeepAlive(extNames)
 
 	if err := b.api.bindDevice(b.dev); err != nil {
@@ -394,7 +383,7 @@ func (b *Backend) memoryType(bits, props uint32) (uint32, error) {
 	for i := range b.memProp.MemoryTypeCount {
 		t := b.memProp.MemoryTypes[i]
 		if bits&(1<<uint(i)) != 0 && t.PropertyFlags&props == props {
-			return uint32(i), nil
+			return i, nil
 		}
 	}
 
@@ -423,22 +412,19 @@ func instanceExtensions(a *api) (map[string]bool, error) {
 	return has, nil
 }
 
-func extensionPointers(list []string) ([]*byte, []unsafe.Pointer) {
+func extensionPointers(list []string) []*byte {
 	ptrs := make([]*byte, len(list))
-
-	raw := make([]unsafe.Pointer, len(list))
 	for i, n := range list {
 		ptrs[i], _ = syscall.BytePtrFromString(n)
-		raw[i] = unsafe.Pointer(ptrs[i])
 	}
 
-	return ptrs, raw
+	return ptrs
 }
 
 func (a *api) createWithExtensions(ci *instanceCreateInfo, inst *uint64, list []string) int32 {
-	ptrs, raw := extensionPointers(list)
+	raw := extensionPointers(list)
 
-	ci.EnabledExtensionCount, ci.PPEnabledExtensionNames = uint32(len(raw)), nil
+	ci.EnabledExtensionCount, ci.PPEnabledExtensionNames = frame.Uint32(len(raw)), nil
 
 	if len(raw) > 0 {
 		ci.PPEnabledExtensionNames = &raw[0]
@@ -446,7 +432,6 @@ func (a *api) createWithExtensions(ci *instanceCreateInfo, inst *uint64, list []
 
 	res := a.createInstance(ci, nil, inst)
 
-	runtime.KeepAlive(ptrs)
 	runtime.KeepAlive(raw)
 
 	return res

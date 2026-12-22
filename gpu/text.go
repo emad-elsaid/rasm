@@ -4,9 +4,7 @@ package gpu
 
 import (
 	_ "embed"
-	"errors"
 	"fmt"
-	"hash/maphash"
 	"io"
 	"math"
 	"os"
@@ -45,7 +43,7 @@ const (
 )
 
 // ErrBadFont is returned when AddFont cannot parse the bytes.
-var ErrBadFont = errors.New("bad font") // shared: callers can match parse failures across font registrations.
+const ErrBadFont sentinel = "bad font"
 
 // registeredFont is one font added with AddFont (or the default).
 type registeredFont struct {
@@ -100,7 +98,6 @@ func NewTextResources() *TextResources {
 
 	tr.widths.budget = tr.slots.budget
 	tr.runs = newTextCache[runKey, *TextRun](tr, defaultRunBudget-tr.widths.budget)
-	tr.rasters.New = func() any { return new(glyphRaster) }
 
 	return tr
 }
@@ -191,7 +188,7 @@ func (f *fontFace) emboldenStep() fixed.Int26_6 {
 // fontSlot is a (family list, size, style) resolved to a face.
 type fontSlot struct {
 	owner     *TextResources
-	identity  *maphash.Seed
+	identity  *uint64
 	family    string
 	flags     int
 	px        int
@@ -422,11 +419,11 @@ func isFam0Family(name string) bool {
 }
 
 func (tr *TextResources) openSlot(family string, flags int, size float32) *fontSlot {
-	if math.IsNaN(float64(size)) || math.IsInf(float64(size), 0) || size >= 1<<25 {
+	if !(size >= -math.MaxFloat32 && size < 1<<25) {
 		return nil
 	}
 
-	px := int(math.Round(float64(max(size, 1))))
+	px := int(float64(max(size, 1)) + 0.5)
 
 	if family == "TkDefaultFont" {
 		family = ""
@@ -437,10 +434,15 @@ func (tr *TextResources) openSlot(family string, flags int, size float32) *fontS
 		return entry.value
 	}
 
+	return tr.loadSlot(key)
+}
+
+func (tr *TextResources) loadSlot(key slotKey) *fontSlot {
 	if s, ok := tr.slots.lookup(key); ok {
 		return s
 	}
 
+	family, px, flags := key.family, key.px, key.flags
 	generation := tr.generation.Load()
 
 	key.family = strings.Clone(family)
@@ -458,7 +460,8 @@ func (tr *TextResources) openSlot(family string, flags int, size float32) *fontS
 		return nil
 	}
 
-	seed := maphash.MakeSeed()
+	seed := widthHash(uint64(int64(px)&math.MaxUint32)<<32|uint64(int64(flags)&math.MaxUint32), family)
+
 	s := &fontSlot{
 		owner:    tr,
 		identity: &seed,

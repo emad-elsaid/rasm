@@ -1,7 +1,6 @@
-// Menu demo: a menubutton, a programmatically opened menu with a
-// submenu, check boxes and a shortcut, a tooltip shown through the
-// timer path, then a pie menu, on a real X11 window.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Command menudemo exercises nested menus, a timed tooltip and a pie menu in X11.
 package main
 
 import (

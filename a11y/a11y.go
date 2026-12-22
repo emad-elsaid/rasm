@@ -276,7 +276,7 @@ func a11yDescribe(ctx *rasm.Context, n *rasm.Base, r *rasm.A11yNode) {
 	role := n.Meta.A11yRole
 
 	r.ID = n.A11yID(-1)
-	r.Role = uint16(role)
+	r.Role = uint16(min(max(role, 0), math.MaxUint16))
 	r.Min, r.Max = math.NaN(), math.NaN()
 	r.X, r.Y, r.W, r.H = float32(n.X), float32(n.Y), float32(n.W), float32(n.H)
 
@@ -461,7 +461,7 @@ func a11yAddKit(a *a11yCtx, ctx *rasm.Context, n *rasm.Base, parent int, name st
 		r.Name = name
 	}
 
-	r.Parent = int32(parent)
+	r.Parent = parentIndex(parent)
 
 	at := a11yPush(a, &r, a11ySrc{node: n, item: -1})
 
@@ -480,7 +480,7 @@ func a11yAddKit(a *a11yCtx, ctx *rasm.Context, n *rasm.Base, parent int, name st
 		}
 
 		it.ID = n.A11yID(i)
-		it.Parent = int32(at)
+		it.Parent = parentIndex(at)
 
 		if !n.Enabled() {
 			it.Flags |= rasm.A11yDisabled
@@ -533,7 +533,7 @@ func a11yAddSubtree(a *a11yCtx, ctx *rasm.Context, holder *rasm.Base, parent int
 
 			r.ID = holder.A11yID(-1)
 			r.ID.Key = h.ID.Key
-			r.Parent = int32(up)
+			r.Parent = parentIndex(up)
 			at = a11yPush(a, &r, a11ySrc{node: holder, item: -1})
 		}
 
@@ -874,4 +874,12 @@ func Install(ctx *rasm.Context) bool {
 		Forget:   a11yForget,
 		Publish:  Publish,
 	})
+}
+
+func parentIndex(i int) int32 {
+	if i < 0 || i > math.MaxInt32 {
+		return -1
+	}
+
+	return int32(i)
 }

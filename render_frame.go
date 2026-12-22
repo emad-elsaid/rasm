@@ -1,5 +1,6 @@
-// Frame-scoped drawing state.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Frame-scoped drawing state.
 
 package rasm
 

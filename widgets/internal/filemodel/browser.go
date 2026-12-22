@@ -759,7 +759,7 @@ func Submit(f *Browser) {
 	}
 
 	if f.Mode == FBModeOpen && !PathExists(p) {
-		f.Err = fmt.Sprintf("File not found: %s", typed)
+		f.Err = "File not found: " + typed
 		rasm.Invalidate(f.List)
 
 		return

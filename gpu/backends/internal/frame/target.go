@@ -102,8 +102,13 @@ func (s *Targets) OnClose(release func()) func() {
 }
 
 // Sample returns the attachment for a reserved negative draw slot.
-func (s *Targets) Sample(slot int) Surface {
-	return s.sampled[TargetSlot-slot]
+func Sample[T Surface](s *Targets, slot int) T {
+	surface, ok := s.sampled[TargetSlot-slot].(T)
+	if !ok {
+		panic("frame: sampled surface belongs to another backend")
+	}
+
+	return surface
 }
 
 // End drops references held by the submitted draw list.
@@ -129,7 +134,11 @@ func (s *Targets) Close() {
 
 	for s.cleanup.Len() != 0 {
 		e := s.cleanup.Back()
-		release := s.cleanup.Remove(e).(func())
+		release, ok := s.cleanup.Remove(e).(func())
+
+		if !ok {
+			panic("frame: invalid device cleanup")
+		}
 
 		e.Value = nil
 

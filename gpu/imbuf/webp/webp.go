@@ -6,6 +6,7 @@ package webp
 import (
 	"bytes"
 	"encoding/binary"
+	"math"
 	"time"
 
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
@@ -51,9 +52,9 @@ func u24(d []byte) int {
 }
 
 func put24(d []byte, v int) {
-	d[0] = byte(v)
-	d[1] = byte(v >> 8)
-	d[2] = byte(v >> 16)
+	d[0] = byte(v & 255)
+	d[1] = byte(v >> 8 & 255)
+	d[2] = byte(v >> 16 & 255)
 }
 
 // webpInfo parses the RIFF chunks: canvas size, frame count, loop count.
@@ -180,13 +181,13 @@ func webpHasAlphaChunk(d []byte) bool {
 }
 
 func appendWebPChunk(body []byte, id string, payload []byte) []byte {
+	n := uint64(len(payload))
+	if n > math.MaxUint32 {
+		return nil
+	}
+
 	body = append(body, id...)
-
-	var sz [4]byte
-
-	binary.LittleEndian.PutUint32(sz[:], uint32(len(payload)))
-
-	body = append(body, sz[:]...)
+	body = binary.LittleEndian.AppendUint32(body, uint32(n))
 	body = append(body, payload...)
 
 	if len(payload)&1 != 0 {
@@ -211,20 +212,18 @@ func webpFrameStill(fr webpFrame) []byte {
 		body = appendWebPChunk(body, "VP8X", vp8x)
 	}
 
-	body = append(body, fr.data...)
+	n := uint64(len(body)) + uint64(len(fr.data))
+	if n > math.MaxUint32 {
+		return nil
+	}
 
-	out := make([]byte, 0, 8+len(body))
+	out := make([]byte, 0, 8+len(body)+len(fr.data))
 
 	out = append(out, "RIFF"...)
-
-	var sz [4]byte
-
-	binary.LittleEndian.PutUint32(sz[:], uint32(len(body)))
-
-	out = append(out, sz[:]...)
+	out = binary.LittleEndian.AppendUint32(out, uint32(n))
 	out = append(out, body...)
 
-	return out
+	return append(out, fr.data...)
 }
 
 func decodeWebP(data []byte, _ imbuf.ImagePlan) (*imbuf.ImBuf, error) {

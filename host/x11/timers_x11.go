@@ -1,7 +1,8 @@
 //go:build linux
 
-// Host timers, frame timers and the due-timer queue.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Host timers, frame timers and the due-timer queue.
 
 package x11
 

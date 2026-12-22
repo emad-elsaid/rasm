@@ -1,7 +1,8 @@
 //go:build linux && !js
 
-// zwp_linux_dmabuf_feedback_v1: the format table plus tranches, rebuilt on every done.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// zwp_linux_dmabuf_feedback_v1: the format table plus tranches, rebuilt on every done.
 
 package wayland
 

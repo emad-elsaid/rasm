@@ -1,6 +1,6 @@
-// Vertices store pixel x and y (downward), premultiplied RGBA and normalized UV coordinates.
-
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Vertices store pixel x and y (downward), premultiplied RGBA and normalized UV coordinates.
 
 package frame
 
@@ -186,8 +186,8 @@ func (b *Builder) Triangles(co [][2]float32, colors [][4]float32) {
 	b.reserve(n)
 
 	d := b.draw(BlankTexture)
-	for i := range n {
-		b.vertex(co[i][0], co[i][1], 0, 0, colors[i])
+	for i, pos := range co[:n] {
+		b.vertex(pos[0], pos[1], 0, 0, colors[i])
 	}
 
 	d.Count += n
@@ -236,7 +236,7 @@ func (b *Builder) Mesh(vtx []gpu.MeshVertex, idx []uint32, tex int, ox, oy float
 // meshIndex range-checks an unsigned index before narrowing it, so a high
 // bit (0x80000000 and up) can never become a negative int on 32-bit.
 func meshIndex(v uint32, n int) (int, bool) {
-	if uint64(v) >= uint64(n) {
+	if int64(v) >= int64(n) {
 		return 0, false
 	}
 
@@ -291,16 +291,17 @@ func (b *Builder) Points(co [][2]float32, colors [][4]float32, size float32) {
 	segs := pointSegs(rad)
 	d := b.draw(BlankTexture)
 
-	for i := range n {
-		cx, cy := co[i][0], co[i][1]
+	for i, pos := range co[:n] {
+		cx, cy := pos[0], pos[1]
+		color := colors[i]
 
 		for s := range segs {
 			a := 2 * math.Pi * float64(s) / float64(segs)
 			e := 2 * math.Pi * float64(s+1) / float64(segs)
 
-			b.vertex(cx, cy, 0, 0, colors[i])
-			b.vertex(cx+rad*float32(math.Cos(a)), cy+rad*float32(math.Sin(a)), 0, 0, colors[i])
-			b.vertex(cx+rad*float32(math.Cos(e)), cy+rad*float32(math.Sin(e)), 0, 0, colors[i])
+			b.vertex(cx, cy, 0, 0, color)
+			b.vertex(cx+rad*float32(math.Cos(a)), cy+rad*float32(math.Sin(a)), 0, 0, color)
+			b.vertex(cx+rad*float32(math.Cos(e)), cy+rad*float32(math.Sin(e)), 0, 0, color)
 		}
 	}
 
@@ -319,7 +320,7 @@ func (b *Builder) TextQuad(box [4]float32, color [4]float32, tex int) {
 }
 
 // Sink returns the frame callbacks; each presenter supplies its own image and text drawing.
-func (b *Builder) Sink() gpu.Sink {
+func (b *Builder) Sink() *gpu.FuncSink {
 	if b.sink == nil || b.sink.BeginFrameFunc == nil {
 		b.sink = &gpu.FuncSink{
 			BeginFrameFunc:       b.Begin,
@@ -458,15 +459,22 @@ func clamp01(v float32) float32 {
 func PremultiplyRGBA(src []byte) []byte {
 	out := make([]byte, len(src)/4*4)
 	for i := 0; i+3 < len(src); i += 4 {
-		a := uint32(src[i+3])
+		a := src[i+3]
 
-		out[i+0] = byte((uint32(src[i+0])*a + 127) / 255)
-		out[i+1] = byte((uint32(src[i+1])*a + 127) / 255)
-		out[i+2] = byte((uint32(src[i+2])*a + 127) / 255)
-		out[i+3] = src[i+3]
+		out[i+0] = premulChannel(src[i+0], a)
+		out[i+1] = premulChannel(src[i+1], a)
+		out[i+2] = premulChannel(src[i+2], a)
+		out[i+3] = a
 	}
 
 	return out
+}
+
+// premulChannel rounds c*a/255 to the nearest byte.
+func premulChannel(c, a byte) byte {
+	v := uint16(c)*uint16(a) + 128
+
+	return byte((v + v>>8) >> 8)
 }
 
 // intersect returns the overlap of two rects; a zero w/h means no overlap.
@@ -553,9 +561,9 @@ func PixmapRGBA(img *gpu.Pixmap) []byte {
 
 	out := make([]byte, n*4)
 	for i, v := range words[:n] {
-		out[4*i+0] = byte(v >> 16)
-		out[4*i+1] = byte(v >> 8)
-		out[4*i+2] = byte(v)
+		out[4*i+0] = byte(v >> 16 & 0xff)
+		out[4*i+1] = byte(v >> 8 & 0xff)
+		out[4*i+2] = byte(v & 0xff)
 		out[4*i+3] = byte(v >> 24)
 	}
 

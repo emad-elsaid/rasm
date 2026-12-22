@@ -18,16 +18,11 @@ func scaleOf(editor view) float32 {
 	return rasm.RendererOf(editor).Scale() * float32(editor.Zoom())
 }
 
-func sx(editor view, x float32) float32 {
-	pan, _ := editor.Pan()
+func screenPoint(editor view, x, y, scale float32) (float32, float32) {
+	panX, panY := editor.Pan()
+	base := editor.BaseWidget()
 
-	return float32(editor.BaseWidget().X) + float32(pan) + x*scaleOf(editor)
-}
-
-func sy(editor view, y float32) float32 {
-	_, pan := editor.Pan()
-
-	return float32(editor.BaseWidget().Y) + float32(pan) + y*scaleOf(editor)
+	return float32(base.X) + float32(panX) + x*scale, float32(base.Y) + float32(panY) + y*scale
 }
 
 const (
@@ -167,7 +162,9 @@ func SocketPos(editor view, node *GraphNode, input bool, k int) (x, y float32, o
 		return 0, 0, false
 	}
 
-	return sx(editor, node.SocketX(input)), sy(editor, node.SocketY(input, k)), true
+	x, y = screenPoint(editor, node.SocketX(input), node.SocketY(input, k), scaleOf(editor))
+
+	return x, y, true
 }
 
 // ScreenRect is where the editor draws a node's body, in screen pixels.
@@ -179,5 +176,7 @@ func ScreenRect(editor view, node *GraphNode) (x, y, w, h float32) {
 	g := &node.State
 	s := scaleOf(editor)
 
-	return sx(editor, g.X), sy(editor, g.Y), g.Width * s, node.GraphHeight() * s
+	x, y = screenPoint(editor, g.X, g.Y, s)
+
+	return x, y, g.Width * s, node.GraphHeight() * s
 }

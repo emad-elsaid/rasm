@@ -1,6 +1,6 @@
-// Context-local theme and scale settings.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Context-local theme and scale settings.
 
 package rasm
 

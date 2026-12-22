@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -52,7 +53,7 @@ type Window struct {
 	mu         sync.Mutex
 	xid        xproto.Window
 	gc         xproto.Gcontext
-	depth      int
+	depth      byte
 	cmap       xproto.Colormap
 	title      string
 	w, h       int
@@ -71,7 +72,7 @@ type Window struct {
 
 	glBack *gl.Backend
 	vkBack *vulkan.Backend
-	glDpy  uintptr
+	glDpy  *xDisplay
 	glXid  xproto.Window
 
 	frameless bool // "override": kept for a new X window
@@ -212,8 +213,17 @@ func parseXftDPI(rms string) (float64, bool) {
 	return 0, false
 }
 
+func windowDimension(n int) uint16 {
+	return uint16(min(max(n, 1), math.MaxUint16))
+}
+
 func internAtom(conn *xgb.Conn, name string) (xproto.Atom, error) {
-	reply, err := xproto.InternAtom(conn, false, uint16(len(name)), name).Reply()
+	n := len(name)
+	if n > math.MaxUint16 {
+		return 0, errors.New("x11: atom name too long")
+	}
+
+	reply, err := xproto.InternAtom(conn, false, uint16(n), name).Reply()
 	if err != nil {
 		return 0, err
 	}
@@ -343,14 +353,8 @@ func initWindow(
 	scale := displayScale(conn, screen)
 	ctx.SetScale(scale)
 
-	w, h := int(float32(width)*scale), int(float32(height)*scale)
-	if w < 1 {
-		w = 1
-	}
-
-	if h < 1 {
-		h = 1
-	}
+	w := int(windowDimension(int(float32(width) * scale)))
+	h := int(windowDimension(int(float32(height) * scale)))
 
 	return &Window{
 		conn: conn, setup: setup, screen: screen, atoms: atoms,
@@ -631,10 +635,10 @@ func (w *Window) SetSize(width, height int) {
 		return
 	}
 
-	w.w = max(1, int(float32(width)*w.scale))
-	w.h = max(1, int(float32(height)*w.scale))
+	nw := windowDimension(int(float32(width) * w.scale))
+	nh := windowDimension(int(float32(height) * w.scale))
 
-	nw, nh := w.w, w.h
+	w.w, w.h = int(nw), int(nh)
 
 	w.renderPending = true
 	w.mu.Unlock()
@@ -1086,7 +1090,7 @@ func (w *Window) createXID(transparent bool) bool {
 		}
 	}
 
-	xproto.CreateWindow(w.conn, depth, xid, w.screen.Root, 0, 0, uint16(w.w), uint16(w.h), 0,
+	xproto.CreateWindow(w.conn, depth, xid, w.screen.Root, 0, 0, windowDimension(w.w), windowDimension(w.h), 0,
 		xproto.WindowClassInputOutput, visual, mask, values)
 
 	w.xid = xid
@@ -1181,10 +1185,15 @@ func (w *Window) installHost() {
 }
 
 func (w *Window) setTitleAt(xid xproto.Window, title string) {
+	n := len(title)
+	if n > w.requestBytes() || n > math.MaxUint16*4 {
+		return
+	}
+
 	xproto.ChangeProperty(w.conn, xproto.PropModeReplace, xid, w.atoms.netWmName,
-		w.atoms.utf8, 8, uint32(len(title)), []byte(title))
+		w.atoms.utf8, 8, uint32(n), []byte(title))
 	xproto.ChangeProperty(w.conn, xproto.PropModeReplace, xid, xproto.AtomWmName,
-		xproto.AtomString, 8, uint32(len(title)), []byte(title))
+		xproto.AtomString, 8, uint32(n), []byte(title))
 }
 
 func (w *Window) waitEvent() bool {
@@ -1590,7 +1599,7 @@ func (w *Window) requestBytes() int {
 	return (int(w.setup.MaximumRequestLength) - 6) * 4
 }
 
-func (w *Window) putImage(pixels []uint32, rw, rh int, xid xproto.Window, gc xproto.Gcontext, depth int, rc [4]int) {
+func (w *Window) putImage(pixels []uint32, rw, rh int, xid xproto.Window, gc xproto.Gcontext, depth byte, rc [4]int) {
 	rx, ry := max(0, rc[0]), max(0, rc[1])
 	rx1, ry1 := min(rw, rc[0]+rc[2]), min(rh, rc[1]+rc[3])
 
@@ -1609,14 +1618,18 @@ func (w *Window) putImage(pixels []uint32, rw, rh int, xid xproto.Window, gc xpr
 		rows := limit / width
 		for y := ry; y < ry1; y += rows {
 			height := min(rows, ry1-y)
+			if x < 0 || x > math.MaxInt16 || y < 0 || y > math.MaxInt16 {
+				return
+			}
+
 			buf := w.imageBytes(pixels[y*rw+x:], rw, width, height, depth)
 			xproto.PutImage(w.conn, xproto.ImageFormatZPixmap, xproto.Drawable(xid), gc,
-				uint16(width), uint16(height), int16(x), int16(y), 0, byte(depth), buf)
+				windowDimension(width), windowDimension(height), int16(x), int16(y), 0, depth, buf)
 		}
 	}
 }
 
-func (w *Window) imageBytes(pixels []uint32, rw, ww, n, depth int) []byte {
+func (w *Window) imageBytes(pixels []uint32, rw, ww, n int, depth byte) []byte {
 	alpha := depth == 32
 
 	buf := w.presentScratch(n * ww * 4)
@@ -1627,15 +1640,11 @@ func (w *Window) imageBytes(pixels []uint32, rw, ww, n, depth int) []byte {
 		for x := range ww {
 			v := src[x]
 
-			dst[4*x+0] = byte(v)
-			dst[4*x+1] = byte(v >> 8)
-			dst[4*x+2] = byte(v >> 16)
-
-			if alpha {
-				dst[4*x+3] = byte(v >> 24)
-			} else {
-				dst[4*x+3] = 0
+			if !alpha {
+				v &= 0x00ffffff
 			}
+
+			binary.LittleEndian.PutUint32(dst[4*x:], v)
 		}
 	}
 
@@ -1942,7 +1951,7 @@ func (w *Window) handleButtonRelease(e *xproto.ButtonReleaseEvent) {
 		w.mu.Unlock()
 
 		if moving { // released before the manager took the pointer
-			w.wmMessage("_NET_WM_MOVERESIZE", int64(e.RootX), int64(e.RootY),
+			w.wmMessage("_NET_WM_MOVERESIZE", positionWord(int32(e.RootX)), positionWord(int32(e.RootY)),
 				11, 1, 1) // _NET_WM_MOVERESIZE_CANCEL, X11 button 1
 		}
 

@@ -90,7 +90,7 @@ func (s *span) apply(params string) {
 
 			rgb := palette[index]
 
-			s.color = [4]uint8{uint8(rgb >> 16), uint8(rgb >> 8), uint8(rgb), 255}
+			s.color = [4]uint8{uint8(rgb >> 16 & 0xff), uint8(rgb >> 8 & 0xff), uint8(rgb & 0xff), 255}
 		}
 	}
 }

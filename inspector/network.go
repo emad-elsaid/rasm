@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -201,7 +202,7 @@ func (i *Inspector) updateNetwork() {
 			continue
 		}
 
-		status := fmt.Sprint(r.status)
+		status := strconv.Itoa(r.status)
 		if r.status == 0 {
 			status = "Failed"
 		}

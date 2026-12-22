@@ -1,8 +1,8 @@
 //go:build linux && !js
 
-// Shader modules, compiled from shaders/sink.vert and sink.frag with glslc.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Shader modules, compiled from shaders/sink.vert and sink.frag with glslc.
 
 package vulkan
 

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 // What a failed renderer attach means for window creation, DOM-free.
 
 package wasm
 
 import (
-	"fmt"
+	"errors"
 )
 
 // attachOutcome separates recoverable auto fallback from explicit renderer failure.
@@ -27,7 +28,7 @@ func canvasReplaceErr(created bool) error {
 		return nil
 	}
 
-	return fmt.Errorf(
+	return errors.New(
 		"wasm: the page's canvas is locked to WebGL and cannot be replaced; request the software renderer",
 	)
 }

@@ -1,6 +1,7 @@
 //go:build js && wasm
 
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 // DOM listeners to Rasm input, dispatched on the window's loop.
 
 package wasm

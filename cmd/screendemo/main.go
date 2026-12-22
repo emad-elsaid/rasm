@@ -1,9 +1,6 @@
-// Screen demo: a real screen with two areas (a split), headers, a
-// sidebar with category tabs, a hidden footer and a draggable edge, in
-// a live X11 window. Writes the rendered raster to -dump, checks key
-// pixels and reports the area geometry.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Command screendemo checks pixels and reports area geometry for a split X11 screen.
 package main
 
 import (

@@ -50,7 +50,12 @@ func str(text string) objc.ID {
 }
 
 func newScene(ctx gpu.Context) (renderer, error) {
-	s := &scene{device: ctx.Device().(*metal.Device).Handle()}
+	device, ok := ctx.Device().(*metal.Device)
+	if !ok {
+		return nil, errors.New("viewport: expected a Metal device")
+	}
+
+	s := &scene{device: device.Handle()}
 	if err := s.compile(); err != nil {
 		return nil, err
 	}
@@ -146,7 +151,11 @@ func (s *scene) resize(w, h int) error {
 }
 
 func (s *scene) draw(ctx gpu.Context, cam camera) error {
-	c := ctx.(*metal.Context)
+	c, ok := ctx.(*metal.Context)
+	if !ok {
+		return errors.New("viewport: expected a Metal context")
+	}
+
 	w, h := ctx.Target().Size()
 
 	if s.width != w || s.height != h {

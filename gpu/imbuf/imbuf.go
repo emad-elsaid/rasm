@@ -4,7 +4,6 @@ package imbuf
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -515,20 +514,39 @@ func (a *Anim) Free() {
 	}
 }
 
-// shared: callers match decode and frame errors across image formats with errors.Is.
-var (
+type sentinel string
+
+func (e sentinel) Error() string {
+	return string(e)
+}
+
+type decodeBudgetError string
+
+func (e decodeBudgetError) Error() string {
+	return string(e)
+}
+
+func (decodeBudgetError) Is(target error) bool {
+	return target == ErrDecode
+}
+
+func (decodeBudgetError) Unwrap() error {
+	return ErrDecode
+}
+
+const (
 	// ErrDecode is a corrupt or unsupported image payload.
-	ErrDecode = errors.New("decode failed")
+	ErrDecode sentinel = "decode failed"
 	// ErrUnsupportedFormat is data whose format could not be recognized.
-	ErrUnsupportedFormat = errors.New("unsupported image format")
+	ErrUnsupportedFormat sentinel = "unsupported image format"
 	// ErrBadDimensions is an unusable fit/size request.
-	ErrBadDimensions = errors.New("bad image dimensions")
+	ErrBadDimensions sentinel = "bad image dimensions"
 	// ErrNoFrame is a frame index outside an animation.
-	ErrNoFrame = errors.New("frame out of range")
+	ErrNoFrame sentinel = "frame out of range"
 	// ErrNotAnimation is a still image passed to OpenAnim.
-	ErrNotAnimation = errors.New("not an animation")
+	ErrNotAnimation sentinel = "not an animation"
 	// ErrDecodeBudget reports an animation exceeding the cumulative pixel budget.
-	ErrDecodeBudget = fmt.Errorf("%w: image decode budget exceeded", ErrDecode)
+	ErrDecodeBudget decodeBudgetError = decodeBudgetError(ErrDecode) + ": image decode budget exceeded"
 )
 
 // ImBufMaxFileBytes is the default ceiling for LoadFile and ProbeFile
@@ -541,7 +559,7 @@ const ImBufMaxFileBytes = 256 << 20
 const ImBufMaxProbeBytes = 8 << 20
 
 // ErrFileTooLarge is a file past the loader's byte ceiling.
-var ErrFileTooLarge = errors.New("image file too large") // shared: identifies byte-limit failures across loaders.
+const ErrFileTooLarge sentinel = "image file too large"
 
 // LoadFile reads and decodes an image, rejecting files larger than ImBufMaxFileBytes.
 func (set *Decoders) LoadFile(path string, maxW, maxH int) (*ImBuf, error) {

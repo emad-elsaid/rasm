@@ -4,6 +4,7 @@ package video
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"time"
@@ -30,7 +31,7 @@ type movie struct {
 func (m *movie) read() (*govid.Frame, error) {
 	for {
 		packet, err := m.demux.NextPacket()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			return m.codec.Drain(), nil
 		}
 

@@ -87,7 +87,7 @@ func decodePath(path rasterx.Path, data []byte) rasterx.Path {
 		// Move, line, quadratic, cubic and close store alternating x/y deltas.
 		for i := range [...]int{2, 2, 4, 6, 0}[cmd] {
 			delta, n := binary.Varint(data)
-			if n <= 0 {
+			if n <= 0 || delta < math.MinInt32 || delta > math.MaxInt32 {
 				panic("icons: invalid generated path")
 			}
 

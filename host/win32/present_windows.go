@@ -4,6 +4,7 @@ package win32
 
 import (
 	"errors"
+	"math"
 	"time"
 	"unsafe"
 
@@ -184,7 +185,12 @@ func (w *Window) blit(dc uintptr, r *gpu.Raster) error {
 		return nil
 	}
 
-	header := bitmapHeader{size: 40, width: int32(r.Width()), height: -int32(r.Height()), planes: 1, bits: 32}
+	width, height := r.Width(), r.Height()
+	if width <= 0 || width > math.MaxInt32 || height <= 0 || height > math.MaxInt32 {
+		return errors.New("win32: invalid bitmap dimensions")
+	}
+
+	header := bitmapHeader{size: 40, width: int32(width), height: -int32(height), planes: 1, bits: 32}
 	lines, _, _ := stretch.Call(
 		dc,
 		0,
@@ -201,7 +207,7 @@ func (w *Window) blit(dc uintptr, r *gpu.Raster) error {
 		0xcc0020,
 	)
 
-	if int32(lines) < 0 {
+	if lines&0x80000000 != 0 {
 		return errors.New("win32: cannot copy frame to window")
 	}
 

@@ -181,7 +181,7 @@ type softAcc struct {
 	stamp   []uint32
 	cov     []float32
 	col     []float32 // 4 per pixel, area*alpha weighted
-	touched []int32
+	touched []int
 	cur     uint32
 }
 
@@ -216,7 +216,7 @@ func (s *SoftwareBackend) touch(i int) {
 	a.stamp[i] = a.cur
 	a.cov[i] = 0
 	a.col[4*i+0], a.col[4*i+1], a.col[4*i+2], a.col[4*i+3] = 0, 0, 0, 0
-	a.touched = append(a.touched, int32(i))
+	a.touched = append(a.touched, i)
 }
 
 func (s *SoftwareBackend) triangles(co [][2]float32, colors [][4]float32) {
@@ -341,8 +341,7 @@ func (s *SoftwareBackend) composite() {
 	keep := t.alpha != 0
 	pixels := t.Pixels()
 
-	for _, v := range a.touched {
-		i := int(v)
+	for _, i := range a.touched {
 		sumCov := a.cov[i]
 		aw := a.col[4*i+3] // sum of area*alpha
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package vulkan is a Vulkan presenter of the gpu.Sink stream.
 //
 // The loader uses purego and frames render into an offscreen RGBA8
@@ -38,6 +40,4 @@
 //
 // Each mesh draw retains its texture generation through EndFrame.
 // Volatile pixmaps (Key == 0) must stay unchanged until EndFrame.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
 package vulkan

@@ -101,7 +101,12 @@ func run(log func(string, ...any)) {
 }
 
 func logPositions(a *app.App, field *text.Text, controls map[string]*rasm.Base, log func(string, ...any)) {
-	o := a.Window.(*android.Window).ContentRect().Min
+	win, ok := a.Window.(*android.Window)
+	if !ok {
+		return
+	}
+
+	o := win.ContentRect().Min
 	rd := rasm.RendererOf(field)
 	log("word %d %d", o.X+field.X+rd.Pad()+int(rd.TextWidth("b", false)), o.Y+field.Y+field.H/2)
 

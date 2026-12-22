@@ -1,8 +1,9 @@
 //go:build linux && !js
 
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // zwp_text_input_v3 IME: the double-buffered protocol events mapped onto
 // Rasm's ImeEvent composition API.
-// SPDX-License-Identifier: GPL-3.0-or-later
 
 package wayland
 

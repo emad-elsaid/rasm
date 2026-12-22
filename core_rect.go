@@ -1,6 +1,6 @@
-// Rect geometry helpers.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Rect geometry helpers.
 
 package rasm
 

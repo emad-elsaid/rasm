@@ -76,7 +76,7 @@ func (b *Backend) uploadVertices() error {
 		b.vertices = nil
 		b.capacity = max(n, 64<<10)
 
-		d := bufferDesc{bytes: uint32(b.capacity), usage: 2, bind: 1, cpu: 0x10000}
+		d := bufferDesc{bytes: frame.Uint32(b.capacity), usage: 2, bind: 1, cpu: 0x10000}
 		hr := b.device.call(3, uintptr(unsafe.Pointer(&d)), 0, uintptr(unsafe.Pointer(&b.vertices)))
 
 		if err := check("create vertex buffer", hr); err != nil {
@@ -150,7 +150,7 @@ func (b *Backend) draw() {
 
 		t := texture{b.white, b.nearest}
 		if d.Texture <= frame.TargetSlot {
-			t = texture{b.targets.Sample(d.Texture).(*surface).sample, b.linear}
+			t = texture{frame.Sample[*surface](&b.targets, d.Texture).sample, b.linear}
 		} else if d.Texture != frame.BlankTexture {
 			t = b.textures[d.Texture]
 		}
@@ -174,9 +174,11 @@ func (b *Backend) draw() {
 }
 
 func (b *Backend) setBlend(d frame.Draw) {
-	state := b.blend
+	var state *object
 
 	switch d.Kind {
+	case frame.DrawTriangles:
+		state = b.blend
 	case frame.DrawClear:
 		state = nil
 	case frame.DrawLCD:
@@ -189,7 +191,7 @@ func (b *Backend) setBlend(d frame.Draw) {
 func (b *Backend) scissor(r [4]int) ([4]int32, bool) {
 	x, y, w, h := r[0], r[1], r[2], r[3]
 	if w <= 0 || h <= 0 {
-		return [4]int32{0, 0, int32(b.width), int32(b.height)}, true
+		return [4]int32{0, 0, frame.Int32(b.width), frame.Int32(b.height)}, true
 	}
 
 	if x >= b.width || y >= b.height || x <= -w || y <= -h {
@@ -198,5 +200,5 @@ func (b *Backend) scissor(r [4]int) ([4]int32, bool) {
 
 	right, bottom := x+min(w, b.width-x), y+min(h, b.height-y)
 
-	return [4]int32{int32(max(0, x)), int32(max(0, y)), int32(right), int32(bottom)}, true
+	return [4]int32{frame.Int32(max(0, x)), frame.Int32(max(0, y)), frame.Int32(right), frame.Int32(bottom)}, true
 }

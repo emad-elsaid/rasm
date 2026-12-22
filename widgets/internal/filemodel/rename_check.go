@@ -3,6 +3,7 @@
 package filemodel
 
 import (
+	"errors"
 	"os"
 	"syscall"
 )
@@ -32,7 +33,7 @@ func RenameCheck(from, to string) error {
 }
 
 func unwrapErr(err error) error {
-	if le, ok := err.(*os.LinkError); ok {
+	if le, ok := errors.AsType[*os.LinkError](err); ok {
 		return le.Err
 	}
 

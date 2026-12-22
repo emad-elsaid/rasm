@@ -36,6 +36,7 @@ type Window struct {
 	unpaced                        bool
 	pending, quit                  atomic.Bool
 	link                           displayLink
+	video                          coreVideo
 	mu                             sync.Mutex
 	timers                         []*timer
 }
@@ -90,6 +91,14 @@ func openWindow(title string, ctx *rasm.Context, width, height int) (*Window, er
 	}
 
 	send(id, "setReleasedWhenClosed:", false)
+
+	w := &Window{id: id, ctx: ctx, prev: ctx.Host}
+	if err := w.video.load(); err != nil {
+		send(id, "release")
+
+		return nil, err
+	}
+
 	send(id, "setAcceptsMouseMovedEvents:", true)
 	send(id, "center")
 
@@ -103,7 +112,7 @@ func openWindow(title string, ctx *rasm.Context, width, height int) (*Window, er
 	track(view)
 	send(view, "release")
 
-	w := &Window{id: id, view: view, layer: layer, ctx: ctx, prev: ctx.Host}
+	w.view, w.layer = view, layer
 
 	app.windows[view] = w
 	w.open.Store(true)
@@ -148,6 +157,7 @@ func (w *Window) Free() {
 	defer pool()()
 
 	w.Close()
+	w.video.close()
 	w.detachMetal()
 	send(w.id, "setDelegate:", 0)
 	send(w.id, "makeFirstResponder:", 0)
@@ -356,7 +366,7 @@ func (w *Window) closed() {
 		app.badgeOwner = nil
 	}
 
-	w.link.stop()
+	w.stopDisplayLink()
 	w.mu.Lock()
 
 	w.timers = nil

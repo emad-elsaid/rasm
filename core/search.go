@@ -530,6 +530,7 @@ func (s *StringSearch[T]) Add(str string, userData T, weight float32) {
 
 	if len(wordGroupIDs) > 0 {
 		switch s.mainWordsHeuristic {
+		case HeuristicFirstGroup:
 		case HeuristicLastGroup:
 			mainGroupID = wordGroupIDs[len(wordGroupIDs)-1]
 		case HeuristicAll:

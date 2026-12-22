@@ -1,7 +1,8 @@
 //go:build linux && !js
 
-// The Wayland window as a Rasm presentation surface.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Wayland window as a Rasm presentation surface.
 
 package wayland
 

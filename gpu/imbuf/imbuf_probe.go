@@ -1,5 +1,6 @@
-// Image format detection, probing and EXIF/TIFF orientation.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Image format detection, probing and EXIF/TIFF orientation.
 
 package imbuf
 
@@ -222,7 +223,7 @@ func TIFFOrientation(tiff []byte) int {
 	le := tiff[0] == 'I'
 	off := rd32(tiff[4:], le)
 
-	if uint64(off) > uint64(len(tiff)-2) { // compare unsigned: int(off) wraps on 32-bit
+	if uint64(off)+2 > uint64(len(tiff)) { // compare unsigned: int(off) wraps on 32-bit
 		return 1
 	}
 

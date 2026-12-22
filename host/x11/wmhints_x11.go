@@ -1,20 +1,26 @@
 //go:build linux
 
-// Window manager requests: EWMH state, Motif hints, size hints, WM keys.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Window manager requests: EWMH state, Motif hints, size hints, WM keys.
 
 package x11
 
 import (
 	"encoding/binary"
+	"math"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/jezek/xgb"
 	"github.com/jezek/xgb/xproto"
 )
 
+func positionWord(v int32) uint32 {
+	return uint32(int64(v) & math.MaxUint32)
+}
+
 // wmMessage sends an EWMH client message about the window to the root.
-func (w *Window) wmMessage(typ string, l0, l1, l2, l3, l4 int64) {
+func (w *Window) wmMessage(typ string, l0, l1, l2, l3, l4 uint32) {
 	atom, err := internAtom(w.conn, typ)
 	if err != nil {
 		return
@@ -25,7 +31,7 @@ func (w *Window) wmMessage(typ string, l0, l1, l2, l3, l4 int64) {
 		Window: w.xid,
 		Type:   atom,
 		Data: xproto.ClientMessageDataUnionData32New(
-			[]uint32{uint32(l0), uint32(l1), uint32(l2), uint32(l3), uint32(l4)},
+			[]uint32{l0, l1, l2, l3, l4},
 		),
 	}
 	xproto.SendEvent(w.conn, false, w.screen.Root,
@@ -43,32 +49,31 @@ func (w *Window) netWmState(add bool, prop1, prop2 string) {
 		return
 	}
 
-	mode := int64(0) // _NET_WM_STATE_REMOVE
+	mode := uint32(0) // _NET_WM_STATE_REMOVE
 	if add {
 		mode = 1 // _NET_WM_STATE_ADD
 	}
 
 	first, _ := internAtom(w.conn, prop1)
-	second := int64(0)
+	second := uint32(0)
 
 	if prop2 != "" {
 		if atom, err := internAtom(w.conn, prop2); err == nil {
-			second = int64(atom)
+			second = uint32(atom)
 		}
 	}
 
-	w.wmMessage("_NET_WM_STATE", mode, int64(first), second, 0, 0)
+	w.wmMessage("_NET_WM_STATE", mode, uint32(first), second, 0, 0)
 }
 
 func (w *Window) appendState(prop1, prop2 string) {
-	atoms := make([]byte, 4)
-
 	first, err := internAtom(w.conn, prop1)
 	if err != nil {
 		return
 	}
 
-	binary.LittleEndian.PutUint32(atoms[0:], uint32(first))
+	atoms := binary.LittleEndian.AppendUint32(nil, uint32(first))
+	count := uint32(1)
 
 	if prop2 != "" {
 		second, err := internAtom(w.conn, prop2)
@@ -76,12 +81,12 @@ func (w *Window) appendState(prop1, prop2 string) {
 			return
 		}
 
-		atoms = append(atoms, 0, 0, 0, 0)
-		binary.LittleEndian.PutUint32(atoms[4:], uint32(second))
+		atoms = binary.LittleEndian.AppendUint32(atoms, uint32(second))
+		count++
 	}
 
 	xproto.ChangeProperty(w.conn, xproto.PropModeAppend, w.xid, w.atoms.netWmState,
-		xproto.AtomAtom, 32, uint32(len(atoms)/4), atoms)
+		xproto.AtomAtom, 32, count, atoms)
 }
 
 // motifFrame toggles decorations through _MOTIF_WM_HINTS.
@@ -146,8 +151,9 @@ func sizeHints(conn *xgb.Conn, xid xproto.Window) []int32 {
 		return hints
 	}
 
-	for i := 0; i < 18 && (i+1)*4 <= len(reply.Value); i++ {
-		hints[i] = int32(binary.LittleEndian.Uint32(reply.Value[i*4:]))
+	n := min(len(hints), len(reply.Value)/4)
+	if _, err := binary.Decode(reply.Value, binary.LittleEndian, hints[:n]); err != nil {
+		clear(hints)
 	}
 
 	return hints
@@ -159,13 +165,13 @@ func applySizeHints(key string, a, b float64, scale float32, curW, curH int, hin
 	case "minsize":
 		hints[0] |= sizeHintPMinSize
 
-		hints[5] = int32(int(a * float64(scale)))
-		hints[6] = int32(int(b * float64(scale)))
+		hints[5] = int32(min(max(a*float64(scale), math.MinInt32), math.MaxInt32))
+		hints[6] = int32(min(max(b*float64(scale), math.MinInt32), math.MaxInt32))
 	case "maxsize":
 		hints[0] |= sizeHintPMaxSize
 
-		hints[7] = int32(int(a * float64(scale)))
-		hints[8] = int32(int(b * float64(scale)))
+		hints[7] = int32(min(max(a*float64(scale), math.MinInt32), math.MaxInt32))
+		hints[8] = int32(min(max(b*float64(scale), math.MinInt32), math.MaxInt32))
 	case "resizable":
 		if a != 0 && b != 0 {
 			return
@@ -176,11 +182,11 @@ func applySizeHints(key string, a, b float64, scale float32, curW, curH int, hin
 		minW, minH := int32(1), int32(1)
 
 		if a == 0 {
-			minW = int32(curW)
+			minW = int32(min(max(curW, 1), math.MaxInt32))
 		}
 
 		if b == 0 {
-			minH = int32(curH)
+			minH = int32(min(max(curH, 1), math.MaxInt32))
 		}
 
 		hints[5], hints[7] = minW, minW
@@ -214,7 +220,7 @@ func (w *Window) WM(key string, a, b float64) {
 	switch key {
 	case "pos":
 		xproto.ConfigureWindow(w.conn, xid, xproto.ConfigWindowX|xproto.ConfigWindowY,
-			[]uint32{uint32(int32(a)), uint32(int32(b))})
+			[]uint32{positionWord(int32(a)), positionWord(int32(b))})
 	case "override":
 		frameless := a != 0 // no frame (not override_redirect: that gets no keys)
 
@@ -302,8 +308,8 @@ func (w *Window) setSizeHints(xid xproto.Window, key string, a, b float64) {
 	applySizeHints(key, a, b, w.scale, curW, curH, hints)
 
 	data := make([]byte, 18*4)
-	for i, v := range hints {
-		binary.LittleEndian.PutUint32(data[i*4:], uint32(v))
+	if _, err := binary.Encode(data, binary.LittleEndian, hints); err != nil {
+		return
 	}
 
 	xproto.ChangeProperty(w.conn, xproto.PropModeReplace, xid, xproto.AtomWmNormalHints,
@@ -355,7 +361,7 @@ func (w *Window) beginMove(xid xproto.Window) bool {
 
 	w.moving = true
 	w.mu.Unlock()
-	w.wmMessage("_NET_WM_MOVERESIZE", int64(reply.RootX), int64(reply.RootY),
+	w.wmMessage("_NET_WM_MOVERESIZE", positionWord(int32(reply.RootX)), positionWord(int32(reply.RootY)),
 		8, 1, 1) // _NET_WM_MOVERESIZE_MOVE, X11 button 1, normal application
 
 	return true

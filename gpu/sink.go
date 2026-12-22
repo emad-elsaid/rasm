@@ -1,6 +1,6 @@
-// Sink coordinates use model space and colors use straight RGBA components in [0, 1].
-
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Sink coordinates use model space and colors use straight RGBA components in [0, 1].
 
 package gpu
 

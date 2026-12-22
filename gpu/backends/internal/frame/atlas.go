@@ -1,8 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // The glyph atlas packer shared by the native presenters: one RGBA8 page
 // per shelf-packed texture, with each glyph mask uploaded once and drawn as
 // its own quad. Pure Go, so packing and fallback are testable headless.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
 
 package frame
 

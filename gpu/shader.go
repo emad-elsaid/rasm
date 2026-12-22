@@ -8,7 +8,7 @@ import "errors"
 type Uniforms map[string]float64
 
 // ErrShaderUnavailable means the platform cannot run a fragment shader.
-var ErrShaderUnavailable = errors.New("gpu: fragment shaders unavailable") // shared: portable shader fallback signal.
+const ErrShaderUnavailable sentinel = "gpu: fragment shaders unavailable"
 
 type shaderDriver interface {
 	draw(dst []byte, w, h int, source string, uniforms Uniforms) error

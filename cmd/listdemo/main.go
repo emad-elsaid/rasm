@@ -1,9 +1,6 @@
-// List demo: a tree, a list and a grid view in a live X11 window, one
-// row selected, one hovered and a grid tile with a preview color. Writes
-// the rendered raster to -dump and checks selected, hover, triangle, grid
-// and text pixels.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Command listdemo checks hover and selection pixels across tree, list and grid views.
 package main
 
 import (

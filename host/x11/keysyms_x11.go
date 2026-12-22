@@ -1,7 +1,8 @@
 //go:build linux
 
-// Keysym names, legacy keysyms and keysym to text.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Keysym names, legacy keysyms and keysym to text.
 
 package x11
 
@@ -358,11 +359,6 @@ func keysymName(ks xproto.Keysym) string {
 
 	if name, ok := xKeysymNames[ks]; ok { // XKeysymToString's database
 		return name
-	}
-
-	letter := ks >= 'a' && ks <= 'z' || ks >= 'A' && ks <= 'Z'
-	if (ks >= '0' && ks <= '9') || letter {
-		return string(rune(ks))
 	}
 
 	if ks >= 0x20 && ks <= 0x7e {

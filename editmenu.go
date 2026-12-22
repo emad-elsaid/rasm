@@ -33,8 +33,10 @@ func (a editAction) key() string {
 		return "v"
 	case editSelectAll:
 		return "a"
-	default:
+	case editDelete:
 		return "Delete"
+	default:
+		return ""
 	}
 }
 

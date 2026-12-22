@@ -1,5 +1,6 @@
-// Shared widget helpers used by the classes.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Shared widget helpers used by the classes.
 
 package rasm
 

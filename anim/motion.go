@@ -1155,7 +1155,9 @@ func position(tl *Motion, pos string) time.Duration {
 
 	rs, rdur := tl.recentSpan()
 	base := end
-	off := ""
+
+	var off string
+
 	name := ""
 	fresh := false // a label to make at the end
 
@@ -1712,7 +1714,7 @@ func (s *Stagger) distance(i, count int, grid bool, cols, rows int, ox, oy float
 
 	switch s.From {
 	case "random":
-		h := uint32(i)*2654435761 ^ 0x5bd1e995
+		h := indexHash(i) ^ 0x5bd1e995
 
 		h ^= h >> 15
 

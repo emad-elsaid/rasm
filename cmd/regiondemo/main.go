@@ -1,8 +1,6 @@
-// Region demo: a sidebar with category tabs, an area header, a frame
-// with pack-managed radios and a canvas display list, in a live X11
-// window. Writes the rendered raster to -dump and checks key pixels.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Command regiondemo checks sidebar, header and canvas pixels in an X11 window.
 package main
 
 import (
@@ -182,15 +180,16 @@ func (s *scene) addShapes() {
 
 func (s *scene) addImage() {
 	text := [4]float32{0.94, 0.94, 0.97, 1}
-	iw, ih := 32, 24
+
+	const iw, ih = 32, 24
 
 	rgba := make([]byte, iw*ih*4)
 	for y := range ih {
 		for x := range iw {
 			i := (y*iw + x) * 4
 
-			rgba[i] = byte(x * 255 / (iw - 1))
-			rgba[i+1] = byte(y * 255 / (ih - 1))
+			rgba[i] = byte(min(255, x*255/(iw-1)))
+			rgba[i+1] = byte(min(255, y*255/(ih-1)))
 			rgba[i+2] = 96
 			rgba[i+3] = 255
 		}

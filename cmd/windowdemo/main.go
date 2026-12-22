@@ -1,5 +1,6 @@
-// Window demo: the toolkit demo tree in a real X11 window; -timeout 0 waits for close.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Command windowdemo shows the demo tree in X11 until timeout or window close.
 package main
 
 import (

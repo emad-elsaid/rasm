@@ -1,6 +1,6 @@
-// The coretest package: holds helpers shared by the widget tests.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// The coretest package: holds helpers shared by the widget tests.
 
 package coretest
 

@@ -104,7 +104,7 @@ func (m *busMenu) layout(id, depth int32) menuLayout {
 
 		if n.item.Checked >= 0 {
 			props["toggle-type"] = dbus.MakeVariant("checkmark")
-			props["toggle-state"] = dbus.MakeVariant(int32(n.item.Checked))
+			props["toggle-state"] = dbus.MakeVariant(int32(min(n.item.Checked, 1)))
 		}
 	}
 

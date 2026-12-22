@@ -6,6 +6,7 @@ package win32
 import (
 	"errors"
 	"fmt"
+	"math"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -23,6 +24,11 @@ import (
 )
 
 const style = 0xcf0000 // WS_OVERLAPPEDWINDOW
+
+// intArg packs a signed Win32 INT into the low 32 bits of a syscall argument.
+func intArg(v int32) uintptr {
+	return uintptr(int64(v) & math.MaxUint32)
+}
 
 type rect struct{ left, top, right, bottom int32 }
 
@@ -199,7 +205,7 @@ func (w *Window) Handle() uint32 {
 		return 0
 	}
 
-	return uint32(w.hwnd)
+	return uint32(w.hwnd & math.MaxUint32)
 }
 
 // Data exposes this window to the context.
@@ -227,10 +233,10 @@ func (w *Window) SetSize(width, height int) {
 		return
 	}
 
-	r := rect{right: int32(max(width, 1)), bottom: int32(max(height, 1))}
+	r := rect{right: int32(min(max(width, 1), math.MaxInt32)), bottom: int32(min(max(height, 1), math.MaxInt32))}
 
 	_, _, _ = adjustRect.Call(uintptr(unsafe.Pointer(&r)), style, 0, 0, w.dpi)
-	_, _, _ = setWindowPos.Call(w.hwnd, 0, 0, 0, uintptr(r.right-r.left), uintptr(r.bottom-r.top), 0x16)
+	_, _, _ = setWindowPos.Call(w.hwnd, 0, 0, 0, intArg(r.right-r.left), intArg(r.bottom-r.top), 0x16)
 	w.syncSize()
 }
 
@@ -318,10 +324,10 @@ func (w *Window) applyProgress() bool {
 	state := w.progressState
 
 	err := windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED)
-	switch err {
-	case nil, syscall.Errno(1):
+	switch {
+	case err == nil, errors.Is(err, syscall.Errno(1)):
 		defer windows.CoUninitialize()
-	case syscall.Errno(windows.RPC_E_CHANGED_MODE):
+	case errors.Is(err, syscall.Errno(windows.RPC_E_CHANGED_MODE)):
 	default:
 		return false
 	}
@@ -334,7 +340,7 @@ func (w *Window) applyProgress() bool {
 	hr, _, _ := createCOM.Call(uintptr(unsafe.Pointer(&clsid)), 0, 1, uintptr(unsafe.Pointer(&iid)),
 		uintptr(unsafe.Pointer(&taskbar)))
 
-	if int32(hr) < 0 || taskbar == nil {
+	if hr&0x80000000 != 0 || taskbar == nil {
 		return false
 	}
 
@@ -342,13 +348,13 @@ func (w *Window) applyProgress() bool {
 	defer func() { _, _, _ = syscall.SyscallN(taskbar.table[2], this) }()
 
 	hr, _, _ = syscall.SyscallN(taskbar.table[3], this)
-	if int32(hr) < 0 {
+	if hr&0x80000000 != 0 {
 		return false
 	}
 
 	hr, _, _ = syscall.SyscallN(taskbar.table[10], this, w.hwnd, flags[state])
-	if int32(hr) < 0 || flags[state] < 2 {
-		return int32(hr) >= 0
+	if hr&0x80000000 != 0 || flags[state] < 2 {
+		return hr&0x80000000 == 0
 	}
 
 	completed := uintptr(w.progressValue * 10000)
@@ -358,7 +364,7 @@ func (w *Window) applyProgress() bool {
 		hr, _, _ = syscall.SyscallN(taskbar.table[9], this, w.hwnd, completed, 10000)
 	}
 
-	return int32(hr) >= 0
+	return hr&0x80000000 == 0
 }
 
 func (w *Window) active() bool {
@@ -391,12 +397,18 @@ type uiThread struct {
 	windows        map[uintptr]*Window
 }
 
+func threadByID(id uint32) *uiThread {
+	value, _ := threads.Load(id)
+	thread, _ := value.(*uiThread)
+
+	return thread
+}
+
 func lockThread() *uiThread {
 	runtime.LockOSThread()
 
 	id := windows.GetCurrentThreadId()
-	if value, ok := threads.Load(id); ok {
-		thread := value.(*uiThread)
+	if thread := threadByID(id); thread != nil {
 		thread.refs++
 
 		return thread

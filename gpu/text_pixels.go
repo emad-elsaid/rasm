@@ -5,6 +5,7 @@ package gpu
 import (
 	"errors"
 	"image"
+	"math"
 	"strings"
 
 	"github.com/golang/freetype/truetype"
@@ -134,9 +135,8 @@ func (f *PixelFont) trace(line string, px, baseline, scale int, mode TextMode) e
 		}
 
 		if load != ppem {
-			for j, p := range f.glyph.Points {
-				f.glyph.Points[j].X = fixed.Int26_6(rescale(p.X))
-				f.glyph.Points[j].Y = fixed.Int26_6(rescale(p.Y))
+			if err := f.rescalePoints(rescale); err != nil {
+				return err
 			}
 		}
 
@@ -162,6 +162,20 @@ func (f *PixelFont) trace(line string, px, baseline, scale int, mode TextMode) e
 		pen += advance
 
 		prev = index
+	}
+
+	return nil
+}
+
+func (f *PixelFont) rescalePoints(rescale func(fixed.Int26_6) int64) error {
+	for i, p := range f.glyph.Points {
+		x, y := rescale(p.X), rescale(p.Y)
+		if x < math.MinInt32 || x > math.MaxInt32 || y < math.MinInt32 || y > math.MaxInt32 {
+			return errors.New("scaled glyph point out of range")
+		}
+
+		f.glyph.Points[i].X = fixed.Int26_6(x)
+		f.glyph.Points[i].Y = fixed.Int26_6(y)
 	}
 
 	return nil
@@ -232,9 +246,9 @@ func textPalette(fg, bg uint32, mode TextMode) [256]uint32 {
 	var palette [256]uint32
 
 	for i := range palette {
-		a := int(correctedCoverage(byte(i), mode))
+		a := uint32(correctedCoverage(byte(i), mode))
 
-		palette[i] = blend(bg, fg, uint32(a+(a>>7)), false) | 0xff000000
+		palette[i] = blend(bg, fg, a+(a>>7), false) | 0xff000000
 	}
 
 	return palette
@@ -269,7 +283,7 @@ func paintTextRow(dst []uint32, row []byte, palette *[256]uint32, mode TextMode)
 	}
 }
 
-func lcdSample(row []byte, i int) int {
+func lcdSample(row []byte, i int) byte {
 	// Five taps with equal total weight on each RGB phase suppress color fringes.
 	v := 4 * int(row[i])
 	for d := 1; d <= 2; d++ {
@@ -282,5 +296,5 @@ func lcdSample(row []byte, i int) int {
 		}
 	}
 
-	return (v + 6) / 12
+	return clampByte((v + 6) / 12)
 }

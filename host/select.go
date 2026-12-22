@@ -1,6 +1,6 @@
-// The automatic host/renderer API: candidates, overrides and what was chosen.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// The automatic host/renderer API: candidates, overrides and what was chosen.
 
 package host
 

@@ -1,16 +1,17 @@
 //go:build linux && !js
 
-// The native Linux GL presenter: headless EGL, offscreen FBO, readback.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// The native Linux GL presenter: headless EGL, offscreen FBO, readback.
 
 package gl
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
+	"math"
 	"runtime"
-	"unsafe"
 
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
@@ -251,7 +252,7 @@ func (b *Backend) ReadSurfacePixels(dst []uint32) error {
 		return err
 	}
 
-	b.gl.readPixels(0, 0, int32(sw), int32(sh), glRGBA, glUnsignedByte, raw)
+	b.gl.readPixels(0, 0, frame.Int32(sw), frame.Int32(sh), glRGBA, glUnsignedByte, raw)
 
 	if err := b.checkGL("read window pixels"); err != nil {
 		return err
@@ -515,7 +516,7 @@ func (b *Backend) blitSurface() {
 
 	gl := b.gl
 	gl.bindFramebuffer(glFramebuffer, 0)
-	gl.viewport(0, 0, int32(sw), int32(sh))
+	gl.viewport(0, 0, frame.Int32(sw), frame.Int32(sh))
 
 	if b.scissorOn {
 		gl.disable(glScissorTest)
@@ -545,10 +546,15 @@ func (b *Backend) uploadPresentQuad(w, h float32) {
 		w, h, 1, 1, 1, 1, 1, 0,
 		0, h, 1, 1, 1, 1, 0, 0,
 	}
-	raw := unsafe.Slice((*byte)(unsafe.Pointer(&v[0])), len(v)*4)
+
+	var raw [len(v) * 4]byte
+
+	for i, value := range v {
+		binary.NativeEndian.PutUint32(raw[i*4:], math.Float32bits(value))
+	}
 
 	b.gl.bindBuffer(glArrayBuffer, b.vbo)
-	b.gl.bufferData(glArrayBuffer, uintptr(len(raw)), raw, glDynamicDraw)
+	b.gl.bufferData(glArrayBuffer, uintptr(len(raw)), raw[:], glDynamicDraw)
 }
 
 // beginFrame sizes the target, binds it and starts a frame builder.
@@ -576,7 +582,7 @@ func (b *Backend) beginFrame(w, h int) {
 	}
 
 	b.gl.bindFramebuffer(glFramebuffer, b.fb)
-	b.gl.viewport(0, 0, int32(w), int32(h))
+	b.gl.viewport(0, 0, frame.Int32(w), frame.Int32(h))
 	b.gl.uniform2f(b.viewLoc, float32(w), float32(h))
 	b.gl.disable(glScissorTest)
 
@@ -624,13 +630,13 @@ func (b *Backend) endFrame() error {
 
 			tex := b.blank
 			if d.Texture <= frame.TargetSlot {
-				tex = b.targets.Sample(d.Texture).(*surface).tex
+				tex = frame.Sample[*surface](&b.targets, d.Texture).tex
 			} else if d.Texture >= 0 && d.Texture < len(b.textures) {
 				tex = b.textures[d.Texture]
 			}
 
 			b.gl.bindTexture(glTexture2D, tex)
-			b.gl.drawArrays(glTriangles, int32(d.First), int32(d.Count))
+			b.gl.drawArrays(glTriangles, frame.Int32(d.First), frame.Int32(d.Count))
 
 			if d.Kind == frame.DrawLCD {
 				b.gl.blendFunc(glOne, glOneMinusSrcAlpha)
@@ -667,7 +673,7 @@ func (b *Backend) setScissor(s [4]int) {
 	}
 
 	b.curScissor = s
-	b.gl.scissor(int32(s[0]), int32(b.fh-s[1]-s[3]), int32(s[2]), int32(s[3]))
+	b.gl.scissor(frame.Int32(s[0]), frame.Int32(b.fh-s[1]-s[3]), frame.Int32(s[2]), frame.Int32(s[3]))
 }
 
 // resize recreates the RGBA8 offscreen texture and framebuffer.
@@ -702,7 +708,7 @@ func (b *Backend) resize(w, h int) {
 	gl.texParameteri(glTexture2D, glTextureMagFilter, glNearest)
 	gl.texParameteri(glTexture2D, glTextureWrapS, glClampToEdge)
 	gl.texParameteri(glTexture2D, glTextureWrapT, glClampToEdge)
-	gl.texImage2D(glTexture2D, 0, glRGBA, int32(w), int32(h), 0,
+	gl.texImage2D(glTexture2D, 0, glRGBA, frame.Int32(w), frame.Int32(h), 0,
 		glRGBA, glUnsignedByte, nil)
 
 	gl.genFramebuffers(1, &b.fb)
@@ -730,7 +736,7 @@ func (b *Backend) sample(x, y int) (uint32, bool) {
 	var px [4]byte
 
 	b.gl.bindFramebuffer(glFramebuffer, b.fb)
-	b.gl.readPixels(int32(x), int32(b.fh-1-y), 1, 1, glRGBA, glUnsignedByte, px[:])
+	b.gl.readPixels(frame.Int32(x), frame.Int32(b.fh-1-y), 1, 1, glRGBA, glUnsignedByte, px[:])
 
 	return uint32(px[0])<<16 | uint32(px[1])<<8 | uint32(px[2]), b.checkGL("sample pixel") == nil
 }
@@ -753,7 +759,7 @@ func (b *Backend) readRGBA() ([]byte, error) {
 		return nil, err
 	}
 
-	b.gl.readPixels(0, 0, int32(b.fw), int32(b.fh), glRGBA, glUnsignedByte, raw)
+	b.gl.readPixels(0, 0, frame.Int32(b.fw), frame.Int32(b.fh), glRGBA, glUnsignedByte, raw)
 
 	if err := b.checkGL("read pixels"); err != nil {
 		return nil, err

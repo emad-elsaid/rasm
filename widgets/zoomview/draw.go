@@ -80,6 +80,7 @@ func (v *ZoomView) overlay(rd *rasm.Renderer, r rasm.Rect) {
 
 	poly, line := v.selected, v.measurement
 	switch v.mode {
+	case idle, pan:
 	case vertical, horizontal:
 		v.guide(rd, r, v.end, v.mode == vertical)
 	case box:

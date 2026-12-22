@@ -224,7 +224,7 @@ func (b *Backend) updatePages() {
 			continue
 		}
 
-		box := [6]uint32{uint32(x), uint32(y), 0, uint32(x + w), uint32(y + h), 1}
+		box := [6]uint32{frame.Uint32(x), frame.Uint32(y), 0, frame.Uint32(x + w), frame.Uint32(y + h), 1}
 		data := &p.Pix[(y*p.W+x)*4]
 		b.context.call(updateSubresource, uintptr(unsafe.Pointer(entry.resource)), 0, uintptr(unsafe.Pointer(&box)),
 			uintptr(unsafe.Pointer(data)), uintptr(p.W*4), 0)

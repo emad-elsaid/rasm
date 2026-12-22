@@ -43,8 +43,8 @@ func qoiHeaderOf(d []byte) (qoiHeader, bool) {
 	return h, true
 }
 
-func qoiHash(c [4]byte) int {
-	return (int(c[0])*3 + int(c[1])*5 + int(c[2])*7 + int(c[3])*11) % 64
+func qoiHash(c [4]byte) byte {
+	return (c[0]*3 + c[1]*5 + c[2]*7 + c[3]*11) % 64
 }
 
 // decodeQOI decodes to premultiplied 0xAARRGGBB, top-down rows.
@@ -133,9 +133,9 @@ func qoiChunk(d []byte, p int, c [4]byte, index *[64][4]byte) ([4]byte, int, int
 		case 0x00: // index
 			c = index[b1&0x3F]
 		case 0x40: // diff
-			c[0] = byte(int(c[0]) + int((b1>>4)&3) - 2)
-			c[1] = byte(int(c[1]) + int((b1>>2)&3) - 2)
-			c[2] = byte(int(c[2]) + int(b1&3) - 2)
+			c[0] += (b1>>4)&3 - 2
+			c[1] += (b1>>2)&3 - 2
+			c[2] += b1&3 - 2
 		case 0x80: // luma
 			if p >= len(d) {
 				return c, 0, 0, false
@@ -144,11 +144,11 @@ func qoiChunk(d []byte, p int, c [4]byte, index *[64][4]byte) ([4]byte, int, int
 			b2 := d[p]
 			p++
 
-			vg := int(b1&0x3F) - 32
+			vg := b1&0x3F - 32
 
-			c[0] = byte(int(c[0]) + vg - 8 + int(b2>>4))
-			c[1] = byte(int(c[1]) + vg)
-			c[2] = byte(int(c[2]) + vg - 8 + int(b2&0x0F))
+			c[0] += vg - 8 + b2>>4
+			c[1] += vg
+			c[2] += vg - 8 + b2&0x0F
 		default: // run
 			run = int(b1 & 0x3F)
 			cache = false // A run repeats the previous pixel without updating the index.

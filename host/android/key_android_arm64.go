@@ -18,7 +18,7 @@ func (w *Window) key(action, meta uint64) {
 		mods |= rasm.Ctrl
 	}
 
-	code := uint32(action)
+	code := uint32(action & 0xffffffff)
 	key := map[uint32]string{
 		19: "Up", 20: "Down", 21: "Left", 22: "Right", 61: "Tab", 62: "space", 66: "Return",
 		67: "BackSpace", 111: "Escape", 112: "Delete", 122: "Home", 123: "End",

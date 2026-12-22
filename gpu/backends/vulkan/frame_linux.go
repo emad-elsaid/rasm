@@ -1,8 +1,8 @@
 //go:build linux && !js
 
-// Frame recording, the offscreen target, vertex buffer and readback.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Frame recording, the offscreen target, vertex buffer and readback.
 
 package vulkan
 
@@ -121,8 +121,8 @@ func (b *Backend) recordPass(hasVertices bool, draws []frame.Draw) {
 		RenderPass:  pass,
 		Framebuffer: fbuf,
 		RenderArea: rect2D{
-			Offset: offset2D{int32(damage[0]), int32(damage[1])},
-			Extent: extent2D{uint32(damage[2]), uint32(damage[3])},
+			Offset: offset2D{frame.Int32(damage[0]), frame.Int32(damage[1])},
+			Extent: extent2D{frame.Uint32(damage[2]), frame.Uint32(damage[3])},
 		},
 		ClearValueCount: 1,
 		PClearValues:    &initial,
@@ -180,7 +180,7 @@ func drawBounds(draws []frame.Draw, full [4]int) [4]int {
 }
 
 func (b *Backend) recordDraws(draws []frame.Draw) {
-	full := rect2D{Extent: extent2D{uint32(b.fw), uint32(b.fh)}}
+	full := rect2D{Extent: extent2D{frame.Uint32(b.fw), frame.Uint32(b.fh)}}
 	b.api.cmdSetScissor(b.cmd, 0, 1, &full)
 
 	// Draws are grouped by (texture, scissor): a bind or scissor only when
@@ -190,7 +190,7 @@ func (b *Backend) recordDraws(draws []frame.Draw) {
 	runFirst, runCount, runKey := 0, 0, -2
 	flush := func() {
 		if runCount > 0 {
-			b.api.cmdDraw(b.cmd, uint32(runCount), 1, uint32(runFirst), 0)
+			b.api.cmdDraw(b.cmd, frame.Uint32(runCount), 1, frame.Uint32(runFirst), 0)
 
 			runFirst, runCount, runKey = 0, 0, -2
 		}
@@ -246,7 +246,7 @@ func (b *Backend) recordDraws(draws []frame.Draw) {
 
 func (b *Backend) drawTexture(slot int) (*texture, int) {
 	if slot <= frame.TargetSlot {
-		return b.targets.Sample(slot).(*surface).tex, slot
+		return frame.Sample[*surface](&b.targets, slot).tex, slot
 	}
 
 	if slot >= 0 && slot < len(b.textures) && b.textures[slot] != nil {
@@ -259,7 +259,7 @@ func (b *Backend) drawTexture(slot int) (*texture, int) {
 func (b *Backend) drawLCD(d frame.Draw) {
 	b.api.cmdBindPipeline(b.cmd, vkPipelineBindPointGraphics, b.lcdPipeline)
 	b.api.cmdSetBlendConstants(b.cmd, &d.Color)
-	b.api.cmdDraw(b.cmd, uint32(d.Count), 1, uint32(d.First), 0)
+	b.api.cmdDraw(b.cmd, frame.Uint32(d.Count), 1, frame.Uint32(d.First), 0)
 	b.api.cmdBindPipeline(b.cmd, vkPipelineBindPointGraphics, b.pipeline)
 }
 
@@ -337,11 +337,11 @@ func (b *Backend) submitFrame() {
 func (b *Backend) recordReadback(d [4]int) {
 	region := bufferImageCopy{
 		SType:            stBufferImageCopy2,
-		BufferOffset:     uint64(d[1]*b.fw+d[0]) * 4,
-		BufferRowLength:  uint32(b.fw),
-		ImageOffset:      offset3D{X: int32(d[0]), Y: int32(d[1])},
+		BufferOffset:     deviceSize(d[1]*b.fw+d[0]) * 4,
+		BufferRowLength:  frame.Uint32(b.fw),
+		ImageOffset:      offset3D{X: frame.Int32(d[0]), Y: frame.Int32(d[1])},
 		ImageSubresource: imageSubresourceLayers{AspectMask: vkImageAspectColor, LayerCount: 1},
-		ImageExtent:      extent3D{uint32(d[2]), uint32(d[3]), 1},
+		ImageExtent:      extent3D{frame.Uint32(d[2]), frame.Uint32(d[3]), 1},
 	}
 	copyInfo := copyImageToBufferInfo2{
 		SType:          stCopyImageToBufferInfo2,
@@ -356,11 +356,11 @@ func (b *Backend) recordReadback(d [4]int) {
 
 // setScissor applies a draw's clip; w/h <= 0 is the whole target.
 func (b *Backend) setScissor(s [4]int) {
-	r := rect2D{Extent: extent2D{uint32(b.fw), uint32(b.fh)}}
+	r := rect2D{Extent: extent2D{frame.Uint32(b.fw), frame.Uint32(b.fh)}}
 	if s[2] > 0 && s[3] > 0 {
 		r = rect2D{
-			Offset: offset2D{X: int32(s[0]), Y: int32(s[1])},
-			Extent: extent2D{uint32(s[2]), uint32(s[3])},
+			Offset: offset2D{X: frame.Int32(s[0]), Y: frame.Int32(s[1])},
+			Extent: extent2D{frame.Uint32(s[2]), frame.Uint32(s[3])},
 		}
 	}
 
@@ -377,8 +377,8 @@ func (b *Backend) recordClear(d frame.Draw) {
 	}
 	rect := clearRect{
 		Rect: rect2D{
-			Offset: offset2D{X: int32(d.Scissor[0]), Y: int32(d.Scissor[1])},
-			Extent: extent2D{uint32(d.Scissor[2]), uint32(d.Scissor[3])},
+			Offset: offset2D{X: frame.Int32(d.Scissor[0]), Y: frame.Int32(d.Scissor[1])},
+			Extent: extent2D{frame.Uint32(d.Scissor[2]), frame.Uint32(d.Scissor[3])},
 		},
 		LayerCount: 1,
 	}
@@ -432,8 +432,8 @@ func (b *Backend) resize(w, h int) error {
 		RenderPass:      b.renderPass,
 		AttachmentCount: 1,
 		PAttachments:    &b.imageView,
-		Width:           uint32(w),
-		Height:          uint32(h),
+		Width:           frame.Uint32(w),
+		Height:          frame.Uint32(h),
 		Layers:          1,
 	}
 	if res := a.createFramebuffer(b.dev, &fb, nil, &b.fb); res != 0 {
@@ -454,7 +454,7 @@ func colorImageInfo(w, h int, format, usage uint32) imageCreateInfo {
 		SType:         stImageCreateInfo,
 		ImageType:     vkImageType2D,
 		Format:        format,
-		Extent:        extent3D{uint32(w), uint32(h), 1},
+		Extent:        extent3D{frame.Uint32(w), frame.Uint32(h), 1},
 		MipLevels:     1,
 		ArrayLayers:   1,
 		Samples:       vkSampleCount1,
@@ -477,12 +477,20 @@ func colorViewInfo(image uint64, format uint32) imageViewCreateInfo {
 	}
 }
 
+func deviceSize(n int) uint64 {
+	if n < 0 {
+		panic("vulkan: negative buffer size or offset")
+	}
+
+	return uint64(n)
+}
+
 // createReadback allocates and maps the host-visible copy destination.
 func (b *Backend) createReadback(w, h int) error {
 	a := b.api
 	buf := bufferCreateInfo{
 		SType:       stBufferCreateInfo,
-		Size:        uint64(w * h * 4),
+		Size:        deviceSize(w) * deviceSize(h) * 4,
 		Usage:       vkBufferUsageTransferDst,
 		SharingMode: vkSharingModeExclusive,
 	}
@@ -586,7 +594,7 @@ func (b *Backend) createVertexBuffer(size int) error {
 
 	buf := bufferCreateInfo{
 		SType:       stBufferCreateInfo,
-		Size:        uint64(size),
+		Size:        deviceSize(size),
 		Usage:       vkBufferUsageVertex,
 		SharingMode: vkSharingModeExclusive,
 	}

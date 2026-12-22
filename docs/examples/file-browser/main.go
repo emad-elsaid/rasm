@@ -81,7 +81,7 @@ func makeSample() (dir string, cleanup func(), err error) {
 
 func writeSample(dir string) error {
 	projects := filepath.Join(dir, "Projects")
-	if err := os.MkdirAll(projects, 0o755); err != nil {
+	if err := os.MkdirAll(projects, 0o750); err != nil {
 		return err
 	}
 
@@ -97,7 +97,7 @@ func writeSample(dir string) error {
 		{"render.png", 480_000},
 	} {
 		p := filepath.Join(dir, f.name)
-		if err := os.WriteFile(p, make([]byte, f.size), 0o644); err != nil {
+		if err := os.WriteFile(p, make([]byte, f.size), 0o600); err != nil {
 			return err
 		}
 

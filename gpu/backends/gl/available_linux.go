@@ -1,8 +1,8 @@
 //go:build linux && !js
 
-// A cheap availability probe: the EGL and GLES2 libraries load.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// A cheap availability probe: the EGL and GLES2 libraries load.
 
 package gl
 

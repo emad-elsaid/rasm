@@ -1,11 +1,13 @@
 //go:build linux && !js
 
-// Shared-memory buffers, damage blits and presenting.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Shared-memory buffers, damage blits and presenting.
 
 package wayland
 
 import (
+	"math"
 	"time"
 	"unsafe"
 
@@ -87,6 +89,10 @@ func (b *Buf) destroy() {
 }
 
 func (h *hostState) bufCreate(win *Window, w, hgt int) (Buf, error) {
+	if w <= 0 || hgt <= 0 || w > math.MaxInt32/4/hgt {
+		return Buf{}, unix.EINVAL
+	}
+
 	stride := w * 4
 	size := stride * hgt
 
@@ -112,7 +118,7 @@ func (h *hostState) bufCreate(win *Window, w, hgt int) (Buf, error) {
 		return Buf{}, err
 	}
 
-	pool, err := h.shm.CreatePool(fd, int32(size))
+	pool, err := h.shm.CreatePool(fd, coordinate(size))
 	if err != nil {
 		_ = unix.Munmap(data)
 
@@ -126,7 +132,7 @@ func (h *hostState) bufCreate(win *Window, w, hgt int) (Buf, error) {
 	}
 
 	// CreateBuffer(offset, width, height, stride, format)
-	buf, err := pool.CreateBuffer(0, int32(w), int32(hgt), int32(stride), format)
+	buf, err := pool.CreateBuffer(0, coordinate(w), coordinate(hgt), coordinate(stride), format)
 
 	_ = pool.Destroy()
 	_ = unix.Close(fd)
@@ -269,7 +275,7 @@ func (h *hostState) present(win *Window, b *Buf, all bool) error {
 	n := len(rects)
 
 	if full {
-		if err := win.surface.DamageBuffer(0, 0, int32(w), int32(hgt)); err != nil {
+		if err := win.surface.DamageBuffer(0, 0, coordinate(w), coordinate(hgt)); err != nil {
 			h.setErr(err)
 
 			return err
@@ -278,7 +284,12 @@ func (h *hostState) present(win *Window, b *Buf, all bool) error {
 
 	for i := 0; !full && i < n; i++ {
 		r := rects[i]
-		if err := win.surface.DamageBuffer(int32(r[0]), int32(r[1]), int32(r[2]), int32(r[3])); err != nil {
+		if err := win.surface.DamageBuffer(
+			coordinate(r[0]),
+			coordinate(r[1]),
+			coordinate(r[2]),
+			coordinate(r[3]),
+		); err != nil {
 			h.setErr(err)
 
 			return err

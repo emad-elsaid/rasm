@@ -44,7 +44,7 @@ func pnmNumber(d []byte, p *int) (uint32, bool) {
 }
 
 // pnmHeader locates the samples after the image kind, dimensions and maximum value.
-func pnmHeader(d []byte) (kind, w, h, maxval, data int, ok bool) {
+func pnmHeader(d []byte) (kind, w, h int, maxval uint32, data int, ok bool) {
 	p := 2
 
 	if !isPNM(d) {
@@ -63,7 +63,7 @@ func pnmHeader(d []byte) (kind, w, h, maxval, data int, ok bool) {
 		return 0, 0, 0, 0, 0, false
 	}
 
-	return int(d[1]), int(wv), int(hv), int(mv), p + 1, true
+	return int(d[1]), int(wv), int(hv), mv, p + 1, true
 }
 
 func decodePNM(d []byte) *imbuf.ImBuf {
@@ -103,8 +103,8 @@ func decodePNM(d []byte) *imbuf.ImBuf {
 
 	for i := range w * h {
 		for c := range channels {
-			s[c] = min(pnmSample(d, &p, ascii, bytes), uint32(maxval))
-			s[c] = (s[c]*255 + uint32(maxval)/2) / uint32(maxval)
+			s[c] = min(pnmSample(d, &p, ascii, bytes), maxval)
+			s[c] = (s[c]*255 + maxval/2) / maxval
 		}
 
 		if !color {

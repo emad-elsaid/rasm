@@ -277,8 +277,8 @@ func (w *Window) tick(end time.Time) time.Time {
 }
 
 func windowProc(hwnd, id, wp, lp uintptr) uintptr {
-	if value, ok := threads.Load(windows.GetCurrentThreadId()); ok {
-		if w := value.(*uiThread).windows[hwnd]; w != nil {
+	if thread := threadByID(windows.GetCurrentThreadId()); thread != nil {
+		if w := thread.windows[hwnd]; w != nil {
 			if result, handled := w.message(id, wp, lp); handled {
 				return result
 			}
@@ -334,7 +334,7 @@ func (w *Window) message(id, wp, lp uintptr) (uintptr, bool) {
 		}
 
 	case 0x20: // WM_SETCURSOR
-		if uint16(lp) != 1 {
+		if lp&0xffff != 1 {
 			return 0, false
 		}
 
@@ -360,10 +360,10 @@ func (w *Window) dpiChanged(lp uintptr) {
 	_, _, _ = setWindowPos.Call(
 		w.hwnd,
 		0,
-		uintptr(r.left),
-		uintptr(r.top),
-		uintptr(r.right-r.left),
-		uintptr(r.bottom-r.top),
+		intArg(r.left),
+		intArg(r.top),
+		intArg(r.right-r.left),
+		intArg(r.bottom-r.top),
 		0x14,
 	)
 }

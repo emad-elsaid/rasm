@@ -120,16 +120,25 @@ func undoApply(ctx *Context, u *undoEntry, slot int) {
 
 	switch u.kind {
 	case UndoNumber:
-		n.Widget.(scalarValue).SetValue(u.v[slot])
+		if v, ok := n.Widget.(scalarValue); ok {
+			v.SetValue(u.v[slot])
+		}
 	case UndoText:
+		field, ok := n.Widget.(undoTextField)
+		if !ok {
+			break
+		}
+
 		if n.Has(CapMultilineInput) {
-			n.Widget.(undoTextField).SetTextValue(u.t[slot])
+			field.SetTextValue(u.t[slot])
 			Emit(n, EvChange, nil, 0, 0)
 		} else {
-			n.Widget.(undoTextField).SetValueString(u.t[slot])
+			field.SetValueString(u.t[slot])
 		}
 	default:
-		n.Widget.(colorValue).SetValueColor(u.c[slot])
+		if v, ok := n.Widget.(colorValue); ok {
+			v.SetValueColor(u.c[slot])
+		}
 	}
 
 	ctx.InUndo = false

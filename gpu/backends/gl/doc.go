@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package gl renders gpu.Sink primitives with OpenGL ES 2.0 on Linux for offscreen readback or X11 presentation.
 //
 // There is no cgo: libEGL, libGBM and libGLESv2 are loaded at run time with
@@ -104,6 +106,4 @@
 //     the software raster.
 //
 // A Backend must come from New or NewWithConfig; the zero value cannot draw.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
 package gl

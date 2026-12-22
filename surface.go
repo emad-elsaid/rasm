@@ -1,6 +1,6 @@
-// The presentation surface: what a window or headless frame buffer exposes.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// The presentation surface: what a window or headless frame buffer exposes.
 
 package rasm
 

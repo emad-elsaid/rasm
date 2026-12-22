@@ -59,7 +59,7 @@ func (w *Window) Request() {
 func (w *Window) SetVSync(on bool) bool {
 	w.unpaced = !on
 	if !on {
-		w.link.stop()
+		w.stopDisplayLink()
 		wake()
 	}
 
@@ -118,7 +118,7 @@ func (w *Window) RunFor(d time.Duration) error {
 		w.running = false
 
 		for _, win := range app.windows {
-			win.link.stop()
+			win.stopDisplayLink()
 		}
 	}()
 

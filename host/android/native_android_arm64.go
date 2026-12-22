@@ -110,7 +110,14 @@ func trace(name string) {
 		return
 	}
 
-	f, err := os.OpenFile(FilesDir()+"/"+traceFile, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
+	root, err := os.OpenRoot(FilesDir())
+	if err != nil {
+		return
+	}
+
+	defer func() { _ = root.Close() }()
+
+	f, err := root.OpenFile(traceFile, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
 	if err == nil {
 		_, _ = f.WriteString(name + "\n")
 		_ = f.Close()

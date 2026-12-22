@@ -148,7 +148,12 @@ func (ctx *Context) touchRaw(c *touchContact, phase, mods int) int {
 
 		e := ctx.makeEvent(n, IRound(c.x), IRound(c.y), mods|FromTouch)
 
-		return n.Widget.(TouchHandler).Touch(&e, c.id, phase)
+		handler, ok := n.Widget.(TouchHandler)
+		if !ok {
+			return 0
+		}
+
+		return handler.Touch(&e, c.id, phase)
 	})
 }
 
@@ -357,6 +362,8 @@ func (ctx *Context) touchLeadMove(c *touchContact, at time.Duration, mods int) i
 	m := mods | FromTouch
 
 	switch t.State {
+	case TouchIdle, TouchPinch, TouchSpent:
+		return 0
 	case TouchSelection:
 		return ctx.text.move(ctx, c)
 	case TouchPress:
@@ -421,6 +428,7 @@ func (ctx *Context) touchLeadEnd(c *touchContact, phase int, at time.Duration, m
 	r := 0
 
 	switch t.State {
+	case TouchIdle, TouchPinch, TouchSpent:
 	case TouchSelection:
 		ctx.text.end(ctx, c, up)
 
@@ -453,8 +461,6 @@ func (ctx *Context) touchLeadEnd(c *touchContact, phase int, at time.Duration, m
 			vtAdd(&t.VT, at, c.x, c.y)
 			ctx.touchFlingStart(at)
 		}
-
-	default: // TouchSpent: a long press opened its menu
 	}
 
 	t.Lead = -1
@@ -531,6 +537,8 @@ func (ctx *Context) touchContactDown(id int, x, y float32, at time.Duration, mod
 	}
 
 	switch t.State {
+	case TouchPinch, TouchSpent, TouchSelection:
+		return 0
 	case TouchIdle:
 		return ctx.touchBeginLead(i, at, mods)
 	case TouchTap, TouchPress, TouchScroll:
@@ -545,6 +553,8 @@ func (ctx *Context) touchContactUpdate(i, phase int, at time.Duration, mods int)
 
 	c := &t.C[i]
 	switch c.role {
+	case contactFree, contactIdle:
+		return 0
 	case contactRaw:
 		return ctx.touchRaw(c, phase, mods)
 	case contactLead:

@@ -1,14 +1,15 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Command docsexamples builds the assets behind the "::: example" blocks.
 //
 // It compiles docs/examples/<name> to
 // docs/public/examples/<name>.wasm with GOOS=js GOARCH=wasm and copies the
 // toolchain's wasm_exec.js beside it. The cmd/showcase tour is built the
 // same way as showcase.wasm, so the guide can embed the full widget tour.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -119,7 +120,7 @@ func buildWasm(root string, progs []program, full bool) error {
 	}
 
 	cache := filepath.Join(root, "docs", ".vitepress", "cache")
-	if err := os.MkdirAll(cache, 0o755); err != nil {
+	if err := os.MkdirAll(cache, 0o750); err != nil {
 		return err
 	}
 
@@ -130,14 +131,17 @@ func buildWasm(root string, progs []program, full bool) error {
 
 	defer func() { _ = os.RemoveAll(stage) }()
 
-	args := []string{"build", "-ldflags=-s -w", "-o", stage}
+	cmd := exec.Command("go", "build", "-ldflags=-s -w", "-o", ".", "--")
+
+	cmd.Dir = stage
+
 	for _, p := range progs {
-		args = append(args, p.pkg)
+		if !filepath.IsLocal(p.pkg) {
+			return fmt.Errorf("invalid package %q", p.pkg)
+		}
+
+		cmd.Args = append(cmd.Args, filepath.Join(root, p.pkg))
 	}
-
-	cmd := exec.Command("go", args...)
-
-	cmd.Dir = root
 
 	cmd.Env = append(os.Environ(), "GOOS=js", "GOARCH=wasm")
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
@@ -151,7 +155,7 @@ func buildWasm(root string, progs []program, full bool) error {
 		return err
 	}
 
-	if err := copyFile(runtime, filepath.Join(outDir, "wasm_exec.js")); err != nil {
+	if err := copyRuntime(runtime, outDir); err != nil {
 		return fmt.Errorf("copy wasm_exec.js: %w", err)
 	}
 
@@ -216,13 +220,13 @@ func wasmExec() (string, error) {
 	return "", fmt.Errorf("wasm_exec.js not found in %s", goroot)
 }
 
-func copyFile(src, dst string) error {
+func copyRuntime(src, dir string) error {
 	b, err := os.ReadFile(src)
 	if err != nil {
 		return err
 	}
 
-	return os.WriteFile(dst, b, 0o644)
+	return os.WriteFile(filepath.Join(dir, "wasm_exec.js"), b, 0o644)
 }
 
 func moduleRoot() (string, error) {
@@ -238,7 +242,7 @@ func moduleRoot() (string, error) {
 
 		parent := filepath.Dir(dir)
 		if parent == dir || strings.HasSuffix(dir, string(filepath.Separator)) {
-			return "", fmt.Errorf("docsexamples: cannot find go.mod")
+			return "", errors.New("docsexamples: cannot find go.mod")
 		}
 
 		dir = parent

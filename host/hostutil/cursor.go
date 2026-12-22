@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 // Cursor shapes shared by the hosts, one row per rasm.Cursor* constant.
 
 package hostutil

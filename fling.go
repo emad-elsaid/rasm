@@ -1,6 +1,6 @@
-// Touch scrolling uses a least-squares fit over 100 ms followed by a spline fling.
-
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Touch scrolling uses a least-squares fit over 100 ms followed by a spline fling.
 
 package rasm
 

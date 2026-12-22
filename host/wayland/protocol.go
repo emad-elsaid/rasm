@@ -1,14 +1,21 @@
 //go:build linux && !js
 
-// Request writer: one encoder for uint32 and string arguments.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Request writer: one encoder for uint32 and string arguments.
 
 package wayland
 
 import (
+	"math"
+
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 	"golang.org/x/sys/unix"
 )
+
+func coordinate(n int) int32 {
+	return int32(min(max(n, math.MinInt32), math.MaxInt32))
+}
 
 // encode is the wire form of a request; args are uint32, int32 or string.
 func encode(id, opcode uint32, args ...any) []byte {
@@ -26,6 +33,10 @@ func encode(id, opcode uint32, args ...any) []byte {
 			u32(uint32(v))
 		case string:
 			strLen := len(v) + 1
+			if strLen <= 0 || strLen > math.MaxUint16 {
+				return nil
+			}
+
 			u32(uint32(strLen))
 
 			buf = append(buf, v...)
@@ -33,8 +44,13 @@ func encode(id, opcode uint32, args ...any) []byte {
 		}
 	}
 
+	size := len(buf)
+	if size > math.MaxUint16 {
+		return nil
+	}
+
 	wl.PutUint32(buf[0:], id)
-	wl.PutUint32(buf[4:], uint32(len(buf)<<16)|(opcode&0xffff))
+	wl.PutUint32(buf[4:], uint32(size)<<16|(opcode&0xffff))
 
 	return buf
 }
@@ -52,12 +68,22 @@ func writeString(obj wl.Proxy, opcode uint32, s string, fd int) error {
 		oob = unix.UnixRights(fd)
 	}
 
-	return obj.Context().WriteMsg(encodeString(obj.ID(), opcode, s), oob)
+	buf := encodeString(obj.ID(), opcode, s)
+	if buf == nil {
+		return unix.EMSGSIZE
+	}
+
+	return obj.Context().WriteMsg(buf, oob)
 }
 
 // writeArgs sends opcode zero with unpadded string lengths as required by Wayland.
 func writeArgs(obj wl.Proxy, args ...any) error {
-	return obj.Context().WriteMsg(encode(obj.ID(), 0, args...), nil)
+	buf := encode(obj.ID(), 0, args...)
+	if buf == nil {
+		return unix.EMSGSIZE
+	}
+
+	return obj.Context().WriteMsg(buf, nil)
 }
 
 // writeIDs sends a request whose arguments are object ids or numbers.

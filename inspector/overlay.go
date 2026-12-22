@@ -218,7 +218,7 @@ func (i *Inspector) updateRendering() {
 	setLabel(i.paintInfo, fmt.Sprintf("Last frame    %d regions    %d pixels    %d layout passes    %d draws",
 		len(i.Last.Regions), i.Last.Pixels, i.Last.Layouts, i.Last.Draws))
 
-	var rows []string
+	rows := make([]string, 0, len(i.Last.Regions))
 
 	for j, r := range i.Last.Regions {
 		rows = append(

@@ -1,6 +1,6 @@
-// Ordered theme JSON parsing and loading.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Ordered theme JSON parsing and loading.
 
 package rasm
 
@@ -33,7 +33,7 @@ func addThemeCustom(d *themeDef, key string, v *orderedjson.Value) error {
 		e.num = v.Num
 	case orderedjson.Bool:
 		e.num = themeBoolNum(v.B)
-	default:
+	case orderedjson.Null, orderedjson.Array, orderedjson.Object:
 		return nil
 	}
 
@@ -91,7 +91,7 @@ func addThemeEntry(d *themeDef, key string, v *orderedjson.Value, ignored *int) 
 		} else {
 			e.num = themeBoolNum(v.B)
 		}
-	default:
+	case orderedjson.Null, orderedjson.Array, orderedjson.Object:
 		*ignored++
 
 		return nil
@@ -217,6 +217,10 @@ func parseThemes(data []byte, ignored *int) ([]*themeDef, error) {
 
 // LoadFile reads a bounded JSON theme file into this registry.
 func (r *ThemeRegistry) LoadFile(path string) error {
+	if path == "" {
+		return fmt.Errorf("theme file %q: %w", path, os.ErrNotExist)
+	}
+
 	f, err := os.Open(path)
 	if err != nil {
 		return fmt.Errorf("theme file %q: %w", path, err)

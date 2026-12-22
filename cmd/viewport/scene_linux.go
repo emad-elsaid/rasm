@@ -5,6 +5,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"math"
 
 	"github.com/ebitengine/purego"
 	"github.com/emad-elsaid/rasm/gpu"
@@ -44,9 +45,13 @@ type scene struct {
 func newScene(ctx gpu.Context) (renderer, error) {
 	switch c := ctx.(type) {
 	case *gl.Context:
-		return newGL(c.Device().(*gl.Device))
+		if device, ok := c.Device().(*gl.Device); ok {
+			return newGL(device)
+		}
 	case *vulkan.Context:
-		return newVulkan(c.Device().(*vulkan.Device))
+		if device, ok := c.Device().(*vulkan.Device); ok {
+			return newVulkan(device)
+		}
 	}
 
 	return nil, gpu.ErrNoDevice
@@ -141,6 +146,15 @@ func (s *scene) close() {
 
 func (s *scene) draw(ctx gpu.Context, cam camera) error {
 	w, h := ctx.Target().Size()
+	if w <= 0 || w > math.MaxInt32 || h <= 0 || h > math.MaxInt32 {
+		return errors.New("viewport: invalid GL target size")
+	}
+
+	count := len(mesh) / stride
+	if count > math.MaxInt32 {
+		return errors.New("viewport: too many GL vertices")
+	}
+
 	if s.width != w || s.height != h {
 		s.bindRenderbuffer(renderbuffer, s.depth)
 		s.renderbufferStorage(renderbuffer, 0x81a5, int32(w), int32(h))
@@ -169,7 +183,7 @@ func (s *scene) draw(ctx gpu.Context, cam camera) error {
 		s.vertexAttribPointer(i, 3, 0x1402, 1, stride, uintptr(i)*6)
 	}
 
-	s.drawArrays(4, 0, int32(len(mesh)/stride))
+	s.drawArrays(4, 0, int32(count))
 
 	return nil
 }

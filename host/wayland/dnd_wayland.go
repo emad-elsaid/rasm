@@ -1,9 +1,10 @@
 //go:build linux && !js
 
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Drag and drop over wl_data_device, separate from the clipboard: a drag
 // source (text and/or text/uri-list) via start_drag, and a destination
 // driven by enter/motion/leave/drop.
-// SPDX-License-Identifier: GPL-3.0-or-later
 
 package wayland
 

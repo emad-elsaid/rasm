@@ -276,7 +276,7 @@ func (te *TextEdit) TeNextToggle() time.Duration {
 	now := Now()
 	base := te.blinkT0 // Zero before the first blink.
 
-	return base + ((now-base)/caretBlink+1)*caretBlink
+	return base + (now - base).Truncate(caretBlink) + caretBlink
 }
 
 func (te *TextEdit) maskString() string {

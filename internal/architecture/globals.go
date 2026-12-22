@@ -15,6 +15,7 @@ import (
 type lookupTable struct {
 	name      string
 	reference bool
+	embedded  bool
 }
 
 func globals(tree fs.FS) (map[string]bool, error) {
@@ -59,7 +60,8 @@ func globals(tree fs.FS) (map[string]bool, error) {
 	})
 
 	for key, table := range tables {
-		if writes[key] || table.reference && aliases[key] {
+		escaped := table.reference && aliases[key] || table.embedded && aliases["&"+key]
+		if writes[key] || escaped {
 			names[table.name] = false
 		}
 	}
@@ -115,6 +117,19 @@ func mutatedArgument(call *ast.CallExpr) ast.Expr {
 	return nil
 }
 
+func recordAddress(writes, aliases map[string]bool, prefix string, f *ast.File, x ast.Expr) {
+	name := globalRoot(f, x)
+	if name == "" {
+		return
+	}
+
+	if _, ok := ast.Unparen(x).(*ast.Ident); ok {
+		aliases["&"+prefix+name] = true
+	} else {
+		writes[prefix+name] = true
+	}
+}
+
 func collectWrites(writes, aliases map[string]bool, file string, f *ast.File) {
 	prefix := path.Dir(file) + ":" + f.Name.Name + ":"
 	write := func(x ast.Expr) {
@@ -149,8 +164,8 @@ func collectWrites(writes, aliases map[string]bool, file string, f *ast.File) {
 		case *ast.SliceExpr:
 			write(n.X)
 		case *ast.UnaryExpr:
-			if index, ok := n.X.(*ast.IndexExpr); ok && n.Op == token.AND {
-				write(index.X)
+			if n.Op == token.AND {
+				recordAddress(writes, aliases, prefix, f, n.X)
 			}
 		case *ast.CallExpr:
 			write(mutatedArgument(n))
@@ -166,7 +181,10 @@ func collectGlobals(names map[string]bool, tables map[string]lookupTable, file s
 		}
 
 		for _, spec := range group.Specs {
-			v := spec.(*ast.ValueSpec)
+			v, ok := spec.(*ast.ValueSpec)
+			if !ok {
+				continue
+			}
 
 			_, reason, _ := strings.Cut(group.Doc.Text()+v.Doc.Text()+v.Comment.Text(), "shared:")
 			for i, id := range v.Names {
@@ -178,97 +196,94 @@ func collectGlobals(names map[string]bool, tables map[string]lookupTable, file s
 
 				names[name] = strings.TrimSpace(reason) != "" && allowedGlobal(file, group, v, i)
 
-				if i < len(v.Values) {
-					if table, ok := lookupData(name, v.Values[i]); ok {
-						tables[path.Dir(file)+":"+f.Name.Name+":"+id.Name] = table
-					}
+				if table, ok := lookupData(name, group.Doc, v, i); ok {
+					tables[path.Dir(file)+":"+f.Name.Name+":"+id.Name] = table
 				}
 			}
 		}
 	}
 }
 
-func lookupData(name string, expr ast.Expr) (lookupTable, bool) {
+func lookupData(name string, doc *ast.CommentGroup, v *ast.ValueSpec, i int) (lookupTable, bool) {
 	table := lookupTable{name: name}
+	if i >= len(v.Values) {
+		table.reference = v.Type != nil && types.ExprString(v.Type) == "[]byte"
+		table.embedded = embedded(doc)
 
-	switch init := expr.(type) {
+		return table, table.embedded
+	}
+
+	switch init := v.Values[i].(type) {
 	case *ast.CompositeLit:
 		switch typ := init.Type.(type) {
 		case *ast.StructType:
 			return table, false
 		case *ast.ArrayType:
 			table.reference = typ.Len == nil
-		case *ast.Ident:
-			table.reference = true
-
-			if typ.Obj != nil {
-				if spec, ok := typ.Obj.Decl.(*ast.TypeSpec); ok {
-					_, value := spec.Type.(*ast.StructType)
-
-					table.reference = !value
-				}
-			}
-		default:
+		case *ast.MapType:
 			table.reference = true
 		}
 
 		return table, true
 	case *ast.CallExpr:
-		_, computed := init.Fun.(*ast.FuncLit)
-
-		return table, computed
+		return table, true
 	}
 
 	return table, false
 }
 
-func processResource(file string, doc *ast.CommentGroup, typ ast.Expr) bool {
+func embedded(doc *ast.CommentGroup) bool {
+	if doc == nil {
+		return false
+	}
+
+	for _, comment := range doc.List {
+		if strings.HasPrefix(comment.Text, "//go:embed ") {
+			return true
+		}
+	}
+
+	return false
+}
+
+func processResource(file, name string, doc *ast.CommentGroup, typ ast.Expr) bool {
 	if strings.HasSuffix(file, "_test.go") || typ == nil {
 		return false
 	}
 
-	if doc != nil {
-		for _, comment := range doc.List {
-			if strings.HasPrefix(comment.Text, "//go:embed ") {
-				return true
-			}
+	if embedded(doc) {
+		return true
+	}
+
+	switch file {
+	case "host/win32/window_windows.go":
+		return name == "threads" && types.ExprString(typ) == "sync.Map"
+	case "host/cocoa/app_darwin.go":
+		_, ok := typ.(*ast.StructType)
+
+		return name == "app" && ok
+	case "host/android/native_android_arm64.go", "host/android/clipboard_android_arm64.go":
+		switch types.ExprString(typ) {
+		case "atomic.Uint64", "atomic.Uint32", "atomic.Bool", "int32", "string":
+			return true
 		}
-	}
 
-	switch types.ExprString(typ) {
-	case "sync.Map":
-		return strings.HasSuffix(file, "_windows.go")
-	case "atomic.Uint64", "atomic.Uint32", "atomic.Bool", "int32", "string":
-		return strings.HasSuffix(file, "_android_arm64.go")
-	}
+		_, ok := typ.(*ast.ArrayType)
 
-	switch typ.(type) {
-	case *ast.StructType:
-		return strings.HasSuffix(file, "_darwin.go")
-	case *ast.ArrayType:
-		return strings.HasSuffix(file, "_android_arm64.go")
+		return ok
 	}
 
 	return false
 }
 
 func allowedGlobal(file string, group *ast.GenDecl, v *ast.ValueSpec, i int) bool {
-	strict := strings.HasPrefix(file, "anim/") || strings.HasPrefix(file, "widgets/")
-	exported := v.Names[i].IsExported()
-
-	if i >= len(v.Values) {
-		return !strict && !exported && processResource(file, group.Doc, v.Type)
+	if v.Names[i].IsExported() {
+		return false
 	}
 
-	if exported {
-		call, ok := v.Values[i].(*ast.CallExpr)
-		if !ok || !strings.HasPrefix(v.Names[i].Name, "Err") {
-			return false
-		}
-
-		fn := types.ExprString(call.Fun)
-
-		return fn == "errors.New" || !strict && fn == "fmt.Errorf"
+	strict := strings.HasPrefix(file, "anim/") || strings.HasPrefix(file, "widgets/")
+	if i >= len(v.Values) {
+		return !strict && processResource(file, v.Names[i].Name, group.Doc, v.Type)
 	}
 
 	switch init := v.Values[i].(type) {
@@ -283,11 +298,19 @@ func allowedGlobal(file string, group *ast.GenDecl, v *ast.ValueSpec, i int) boo
 		case *ast.StructType:
 			fields := typ.Fields.List
 
-			return !strict && len(fields) == 2 && types.ExprString(fields[0].Type) == "sync.Mutex" &&
+			return file == "gpu/internal/egl/display.go" && v.Names[i].Name == "displays" &&
+				len(fields) == 2 && types.ExprString(fields[0].Type) == "sync.Mutex" &&
 				types.ExprString(fields[1].Type) == "map[uintptr]int"
 		}
 
-		return !strict
+		switch types.ExprString(init.Type) {
+		case "artwork":
+			return path.Dir(file) == "icons"
+		case "builtinOp":
+			return file == "core/expr.go"
+		case "rasm.Color":
+			return file == "docs/examples/todo/main.go"
+		}
 	case *ast.CallExpr:
 		return !strict && staticInitializer(file, init)
 	}
@@ -308,21 +331,25 @@ func staticInitializer(file string, call *ast.CallExpr) bool {
 		return ok && array.Len != nil
 	case *ast.SelectorExpr:
 		switch types.ExprString(fn) {
-		case "errors.New", "fmt.Errorf", "regexp.MustCompile", "time.Now":
+		case "regexp.MustCompile":
 			return true
-		case "sync.OnceValue", "sync.OnceValues":
-			return strings.HasSuffix(file, "_darwin.go") || strings.HasSuffix(file, "_windows.go") ||
-				strings.HasSuffix(file, "_x11.go")
+		case "time.Now":
+			return file == "input.go"
+		case "sync.OnceValue":
+			return file == "shell/desktop_darwin.go"
+		case "sync.OnceValues":
+			return file == "host/win32/window_windows.go" || file == "shell/desktop_windows.go"
 		}
 
-		return strings.HasSuffix(file, "_windows.go") &&
+		return (strings.HasPrefix(file, "host/win32/") || file == "shell/desktop_windows.go") &&
+			strings.HasSuffix(file, "_windows.go") &&
 			(fn.Sel.Name == "NewProc" || types.ExprString(fn) == "windows.NewLazySystemDLL")
 	case *ast.Ident:
 		if fn.Name == "wrap2" {
-			return true
+			return file == "core/expr.go"
 		}
 
-		return strings.HasSuffix(file, "_darwin_test.go") && fn.Name == "make" &&
+		return file == "host/cocoa/window_darwin_test.go" && fn.Name == "make" &&
 			len(call.Args) > 0 && types.ExprString(call.Args[0]) == "chan func()"
 	}
 

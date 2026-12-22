@@ -109,7 +109,7 @@ func (h *RecentSearches) Save(path string) error {
 		b.WriteByte('\n')
 	}
 
-	if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
 		return err
 	}
 

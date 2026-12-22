@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 // DOM events as Rasm input and frame pixels as canvas RGBA, kept testable.
 
 package wasm
@@ -229,9 +230,9 @@ func rgbaRect(pix []uint32, stride, x, y, w, h int, dst []byte, alpha bool) {
 		for i := range w {
 			v := src[i]
 			if !alpha {
-				d[4*i+0] = byte(v >> 16)
-				d[4*i+1] = byte(v >> 8)
-				d[4*i+2] = byte(v)
+				d[4*i+0] = byte(v >> 16 & 0xff)
+				d[4*i+1] = byte(v >> 8 & 0xff)
+				d[4*i+2] = byte(v & 0xff)
 				d[4*i+3] = 0xff
 
 				continue

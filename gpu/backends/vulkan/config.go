@@ -1,49 +1,51 @@
-// Config and errors shared by every build; Linux code is tagged.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Config and errors shared by every build; Linux code is tagged.
 
 package vulkan
 
-import (
-	"errors"
-	"fmt"
-)
+import "fmt"
 
-// shared: errors.Is identifies Vulkan failures wrapped with loader or driver details.
-var (
+type sentinel string
+
+func (e sentinel) Error() string {
+	return string(e)
+}
+
+const (
 	// ErrUnsupported is returned by the non-Linux stub.
-	ErrUnsupported = errors.New("vulkan: backend requires linux")
+	ErrUnsupported sentinel = "vulkan: backend requires linux"
 	// ErrNoVulkan means libvulkan.so.1 could not be loaded or bound.
-	ErrNoVulkan = errors.New("vulkan: cannot load libvulkan")
+	ErrNoVulkan sentinel = "vulkan: cannot load libvulkan"
 	// ErrNoInstance means vkCreateInstance refused the requested version or
 	// extensions, typically because no ICD is installed.
-	ErrNoInstance = errors.New("vulkan: cannot create instance")
+	ErrNoInstance sentinel = "vulkan: cannot create instance"
 	// ErrNoDevice means the instance exposed no usable graphics device.
-	ErrNoDevice = errors.New("vulkan: no headless device")
+	ErrNoDevice sentinel = "vulkan: no headless device"
 	// ErrNoQueue means no queue family supports graphics.
-	ErrNoQueue = errors.New("vulkan: no graphics queue family")
+	ErrNoQueue sentinel = "vulkan: no graphics queue family"
 	// ErrNoMemory means no device memory type matched the requested flags.
-	ErrNoMemory = errors.New("vulkan: no matching memory type")
+	ErrNoMemory sentinel = "vulkan: no matching memory type"
 	// ErrNoFrame means there is no frame to read back.
-	ErrNoFrame = errors.New("vulkan: no frame rendered")
+	ErrNoFrame sentinel = "vulkan: no frame rendered"
 	// ErrNoVersion means the device lacks the Vulkan 1.3 copy commands the
 	// presenter records (the 1.0 entry points are broken on some drivers).
-	ErrNoVersion = errors.New("vulkan: device needs Vulkan 1.3")
+	ErrNoVersion sentinel = "vulkan: device needs Vulkan 1.3"
 	// ErrShortBuffer means the readback destination is too small.
-	ErrShortBuffer = errors.New("vulkan: readback buffer too small")
+	ErrShortBuffer sentinel = "vulkan: readback buffer too small"
 	// ErrNoSurface means the instance lacks VK_KHR_surface or the platform
 	// surface extension, so no window can be presented.
-	ErrNoSurface = errors.New("vulkan: no window surface support")
+	ErrNoSurface sentinel = "vulkan: no window surface support"
 	// ErrNoWindowSurface means no window surface is attached.
-	ErrNoWindowSurface = errors.New("vulkan: no window surface")
+	ErrNoWindowSurface sentinel = "vulkan: no window surface"
 	// ErrNoPresent means VK_KHR_swapchain is unavailable or no queue
 	// family can present to the surface.
-	ErrNoPresent = errors.New("vulkan: no present support")
+	ErrNoPresent sentinel = "vulkan: no present support"
 	// ErrPresent means vkQueuePresentKHR failed.
-	ErrPresent = errors.New("vulkan: cannot present")
+	ErrPresent sentinel = "vulkan: cannot present"
 	// ErrNoFormat means the swapchain offered no 8-bit UNORM surface format
 	// the readback path can unpack.
-	ErrNoFormat = errors.New("vulkan: no supported surface format")
+	ErrNoFormat sentinel = "vulkan: no supported surface format"
 )
 
 // Config presizes the offscreen target and bounds the texture caches.
@@ -101,12 +103,11 @@ func (i Info) String() string {
 		i.DeviceName, i.VendorID, i.QueueFamily, i.HeadlessSurface, i.Surface, i.Validation)
 }
 
-// shared: presenters distinguish DMA-BUF size, readback and export failures with errors.Is.
-var (
+const (
 	// ErrDmabufSize reports a frame whose size differs from the selected dmabuf image.
-	ErrDmabufSize = errors.New("vulkan: frame size differs from the dmabuf image")
+	ErrDmabufSize sentinel = "vulkan: frame size differs from the dmabuf image"
 	// ErrDmabufFrame is what ReadFrame returns while a dmabuf image is the target.
-	ErrDmabufFrame = errors.New("vulkan: frame is in a dmabuf image")
+	ErrDmabufFrame sentinel = "vulkan: frame is in a dmabuf image"
 	// ErrNoDmabuf reports a device or driver without dmabuf export support.
-	ErrNoDmabuf = errors.New("vulkan: dmabuf export unsupported")
+	ErrNoDmabuf sentinel = "vulkan: dmabuf export unsupported"
 )

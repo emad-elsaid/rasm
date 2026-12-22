@@ -308,7 +308,7 @@ func (d *windowsTray) pump() {
 
 	for {
 		status, _, _ := get.Call(uintptr(unsafe.Pointer(&msg)), 0, 0, 0)
-		if int32(status) <= 0 {
+		if status == 0 || status&0x80000000 != 0 {
 			return
 		}
 
@@ -376,7 +376,9 @@ func (d *windowsTray) popup(items []rasm.MenuItem, x, y int32) {
 
 	_, _, _ = user32.NewProc("SetForegroundWindow").Call(d.hwnd)
 
-	id, _, _ := user32.NewProc("TrackPopupMenu").Call(menu, 0x182, uintptr(x), uintptr(y), 0, d.hwnd, 0)
+	// Win32 reads signed 32-bit screen coordinates from the low word of each argument.
+	coord := func(v int32) uintptr { return uintptr(int64(v) & 0xffffffff) }
+	id, _, _ := user32.NewProc("TrackPopupMenu").Call(menu, 0x182, coord(x), coord(y), 0, d.hwnd, 0)
 
 	_, _, _ = postMessage.Call(d.hwnd, 0, 0, 0)
 

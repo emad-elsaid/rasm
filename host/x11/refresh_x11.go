@@ -24,7 +24,12 @@ func init() {
 }
 
 func extensionError(buf []byte) xgb.Error {
-	e := xproto.RequestErrorNew(buf).(xproto.RequestError)
+	raw := xproto.RequestErrorNew(buf)
+
+	e, ok := raw.(xproto.RequestError)
+	if !ok {
+		return raw
+	}
 
 	e.NiceName = "Extension error " + strconv.Itoa(int(buf[1]))
 

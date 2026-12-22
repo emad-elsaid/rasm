@@ -1,10 +1,10 @@
 //go:build linux && !js
 
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // The Vulkan presenter: instance, device, offscreen target and readback,
 // plus an optional X11 surface/swapchain (Config.Display) that Present
 // copies each finished frame into. Without a display it is headless.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
 
 package vulkan
 

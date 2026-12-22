@@ -1,8 +1,8 @@
 //go:build js && wasm
 
-// The browser host bundle: the canvas host with WebGL, then software.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// The browser host bundle: the canvas host with WebGL, then software.
 
 package host
 

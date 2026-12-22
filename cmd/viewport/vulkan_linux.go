@@ -4,8 +4,10 @@ package main
 
 import (
 	_ "embed"
+	"encoding/binary"
 	"errors"
 	"fmt"
+	"math"
 	"unsafe"
 
 	"github.com/ebitengine/purego"
@@ -166,20 +168,30 @@ func (s *vkScene) createPass() error {
 	return nil
 }
 
+func (s *vkScene) createShader(code []byte, module *uint64) error {
+	if len(code) == 0 || len(code)%4 != 0 {
+		return errors.New("viewport: invalid SPIR-V size")
+	}
+
+	words := make([]uint32, len(code)/4)
+	if _, err := binary.Decode(code, binary.LittleEndian, words); err != nil {
+		return err
+	}
+
+	info := shaderModuleCreateInfo{SType: 16, CodeSize: uintptr(len(code)), PCode: &words[0]}
+
+	return vkCheck("shader", s.createShaderModule(s.dev, &info, nil, module))
+}
+
 func (s *vkScene) createPipeline() error {
 	stages := [2]pipelineShaderStageCreateInfo{{Stage: 1}, {Stage: 16}}
+	entry := [...]byte{'m', 'a', 'i', 'n', 0}
 
 	for i, code := range [][]byte{vertSPV, fragSPV} {
-		info := shaderModuleCreateInfo{
-			SType:    16,
-			CodeSize: uintptr(len(code)),
-			PCode:    (*uint32)(unsafe.Pointer(&code[0])),
-		}
-
 		stages[i].SType = 18
-		stages[i].PName = unsafe.StringData("main\x00")
+		stages[i].PName = &entry[0]
 
-		if err := vkCheck("shader", s.createShaderModule(s.dev, &info, nil, &stages[i].Module)); err != nil {
+		if err := s.createShader(code, &stages[i].Module); err != nil {
 			return err
 		}
 
@@ -317,8 +329,20 @@ func (s *vkScene) createDepth(w, h uint32) error {
 }
 
 func (s *vkScene) draw(ctx gpu.Context, cam camera) error {
-	c := ctx.(*vulkan.Context)
+	c, ok := ctx.(*vulkan.Context)
+	if !ok {
+		return gpu.ErrNoDevice
+	}
+
 	w, h := ctx.Target().Size()
+	if w <= 0 || w > math.MaxInt32 || h <= 0 || h > math.MaxInt32 {
+		return errors.New("viewport: invalid Vulkan target size")
+	}
+
+	count := len(mesh) / stride
+	if count < 1 || count > math.MaxInt32 {
+		return errors.New("viewport: invalid Vulkan vertex count")
+	}
 
 	if s.view != c.ImageView() {
 		if err := s.resize(c.ImageView(), uint32(w), uint32(h)); err != nil {
@@ -349,8 +373,8 @@ func (s *vkScene) draw(ctx gpu.Context, cam camera) error {
 	s.cmdSetScissor(cmd, 0, 1, &area)
 
 	s.cmdBindVertexBuffers(cmd, 0, 1, &s.buffer, new(uint64))
-	s.cmdPushConstants(cmd, s.layout, 1, 0, 32, unsafe.Pointer(&cam))
-	s.cmdDraw(cmd, uint32(len(mesh)/stride), 1, 0, 0)
+	s.cmdPushConstants(cmd, s.layout, 1, 0, 32, &cam)
+	s.cmdDraw(cmd, uint32(count), 1, 0, 0)
 	s.cmdEndRenderPass(cmd)
 
 	return nil

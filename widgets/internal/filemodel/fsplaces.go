@@ -28,7 +28,7 @@ func fbOSReadDir(f *Browser) bool {
 	defer func() { _ = d.Close() }()
 
 	names, err := d.Readdirnames(-1)
-	if err != nil && err != io.EOF {
+	if err != nil && !errors.Is(err, io.EOF) {
 		f.Err = "Error reading directory" // the listing keeps what was read
 	}
 
@@ -100,12 +100,12 @@ func fbUserDirsForOS() []fbUserDir {
 
 // XdgUserDirs reads user-dirs.dirs and expands $HOME/ in directory values.
 func XdgUserDirs(home string) map[string]string {
-	cfg := home + "/.config/user-dirs.dirs"
-	if xch := os.Getenv("XDG_CONFIG_HOME"); xch != "" {
-		cfg = PathJoin(xch, "user-dirs.dirs")
+	dir := os.Getenv("XDG_CONFIG_HOME")
+	if dir == "" {
+		dir = home + "/.config"
 	}
 
-	fp, err := os.Open(cfg)
+	fp, err := os.DirFS(dir).Open("user-dirs.dirs")
 	if err != nil {
 		return nil
 	}
@@ -358,7 +358,7 @@ func WriteBookmarks(f *Browser) error {
 		return errors.New("bookmarks file was not fully read")
 	}
 
-	if err := os.MkdirAll(filepath.Dir(f.BookmarksPath), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(f.BookmarksPath), 0o750); err != nil {
 		return err
 	}
 

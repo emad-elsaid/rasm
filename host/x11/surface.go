@@ -1,8 +1,8 @@
 //go:build linux
 
-// The X11 window as a Rasm presentation surface.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// The X11 window as a Rasm presentation surface.
 
 package x11
 

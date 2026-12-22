@@ -14,11 +14,21 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// shared: Windows resolves the system Direct3D runtime and shader compiler once.
-var (
-	createDevice  = windows.NewLazySystemDLL("d3d11.dll").NewProc("D3D11CreateDeviceAndSwapChain")
-	compileShader = windows.NewLazySystemDLL("d3dcompiler_47.dll").NewProc("D3DCompile")
-)
+func systemProc(dll, name string) (*windows.Proc, error) {
+	handle, err := windows.LoadLibraryEx(dll, 0, windows.LOAD_LIBRARY_SEARCH_SYSTEM32)
+	if err != nil {
+		return nil, err
+	}
+
+	lib := &windows.DLL{Name: dll, Handle: handle}
+
+	proc, err := lib.FindProc(name)
+	if err != nil {
+		_ = lib.Release()
+	}
+
+	return proc, err
+}
 
 type object struct{ vtable *[115]uintptr }
 
@@ -61,8 +71,8 @@ func (o *object) release() {
 }
 
 func check(op string, result uintptr) error {
-	if int32(result) < 0 {
-		return fmt.Errorf("d3d11: %s failed (HRESULT %#08x)", op, uint32(result))
+	if result&0x80000000 != 0 {
+		return fmt.Errorf("d3d11: %s failed (HRESULT %#08x)", op, result&0xffffffff)
 	}
 
 	return nil
@@ -77,6 +87,7 @@ type swapChainDesc struct {
 
 // Backend owns a device, its immediate context and a retained BGRA frame.
 type Backend struct {
+	createDevice, compileShader           *windows.Proc
 	targets                               frame.Targets
 	deferred                              *object
 	device, context, swap                 *object
@@ -98,16 +109,22 @@ type Backend struct {
 
 // Available reports whether the system provides the required DLL entry points.
 func Available() bool {
-	return createDevice.Find() == nil && compileShader.Find() == nil
+	var b Backend
+
+	defer b.unload()
+
+	return b.load() == nil
 }
 
 // New creates a hardware renderer for hwnd, or an offscreen renderer for zero.
 func New(hwnd uintptr) (*Backend, error) {
-	if !Available() {
-		return nil, errors.New("d3d11: runtime or shader compiler unavailable")
+	b := &Backend{atlas: frame.NewGlyphAtlas(0), images: frame.NewCache[imageKey, *object](0)}
+	if err := b.load(); err != nil {
+		b.unload()
+
+		return nil, fmt.Errorf("d3d11: runtime or shader compiler unavailable: %w", err)
 	}
 
-	b := &Backend{atlas: frame.NewGlyphAtlas(0), images: frame.NewCache[imageKey, *object](0)}
 	if err := b.open(hwnd); err != nil {
 		b.Close()
 
@@ -169,7 +186,30 @@ func (b *Backend) Close() {
 		o.release()
 	}
 
+	b.unload()
+
 	*b = Backend{err: errors.New("d3d11: backend closed")}
+}
+
+func (b *Backend) load() error {
+	var err error
+
+	b.createDevice, err = systemProc("d3d11.dll", "D3D11CreateDeviceAndSwapChain")
+	if err != nil {
+		return err
+	}
+
+	b.compileShader, err = systemProc("d3dcompiler_47.dll", "D3DCompile")
+
+	return err
+}
+
+func (b *Backend) unload() {
+	for _, proc := range []*windows.Proc{b.compileShader, b.createDevice} {
+		if proc != nil {
+			_ = proc.Dll.Release()
+		}
+	}
 }
 
 func (b *Backend) open(hwnd uintptr) error {
@@ -189,7 +229,7 @@ func (b *Backend) open(hwnd uintptr) error {
 	var level uint32
 
 	levels := [...]uint32{0xb000, 0xa100, 0xa000}
-	hr, _, _ := createDevice.Call(
+	hr, _, _ := b.createDevice.Call(
 		0,
 		hardware,
 		0,

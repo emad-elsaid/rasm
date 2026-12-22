@@ -3,7 +3,9 @@
 package android
 
 import (
+	"errors"
 	"image"
+	"math"
 	"sync/atomic"
 
 	"github.com/emad-elsaid/rasm"
@@ -186,6 +188,14 @@ func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) error {
 		return nil
 	}
 
+	if width <= 0 || height <= 0 || width > math.MaxInt32 || height > math.MaxInt32 {
+		return errors.New("android: invalid surface dimensions")
+	}
+
+	if width > math.MaxInt/4/height {
+		return errors.New("android: surface too large")
+	}
+
 	n := width * height * 4
 	if len(pixels) != n {
 		pixels = make([]byte, n)
@@ -199,7 +209,7 @@ func (w *Window) Present(_ []rasm.Rect, r *gpu.Raster) error {
 
 		dst := pixels[start : start+r.Width()*4]
 		for x, p := range src[y*r.Width() : (y+1)*r.Width()] {
-			dst[4*x], dst[4*x+1], dst[4*x+2], dst[4*x+3] = byte(p>>16), byte(p>>8), byte(p), 255
+			dst[4*x], dst[4*x+1], dst[4*x+2], dst[4*x+3] = byte(p>>16&255), byte(p>>8&255), byte(p&255), 255
 		}
 	}
 

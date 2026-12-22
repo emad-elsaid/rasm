@@ -24,6 +24,14 @@ type glyphRaster struct {
 	resetBuffer  bool
 }
 
+func (tr *TextResources) takeRaster() *glyphRaster {
+	if z, ok := tr.rasters.Get().(*glyphRaster); ok {
+		return z
+	}
+
+	return new(glyphRaster)
+}
+
 func (z *glyphRaster) release(pool *sync.Pool) {
 	// Count the alpha mask and both possible vector coverage buffers.
 	if int64(cap(z.scratch.Pix))+9*int64(cap(z.mask.Pix))+z.segmentBytes > maxScratchBytes {
@@ -221,11 +229,11 @@ func lcdCoverage(dst *image.Gray, mode TextMode) ([]byte, []byte) {
 		for x := range w {
 			i := y*w + x
 			j := 3 * x
-			a := byte((int(row[j]) + int(row[j+1]) + int(row[j+2]) + 1) / 3)
+			a := clampByte((int(row[j]) + int(row[j+1]) + int(row[j+2]) + 1) / 3)
 
 			mask[i] = correctedCoverage(a, mode)
 			for k := range 3 {
-				lcd[4*i+k] = correctedCoverage(byte(lcdSample(row, j+k)), mode)
+				lcd[4*i+k] = correctedCoverage(lcdSample(row, j+k), mode)
 			}
 
 			lcd[4*i+3] = mask[i]
@@ -235,7 +243,7 @@ func lcdCoverage(dst *image.Gray, mode TextMode) ([]byte, []byte) {
 	return mask, lcd
 }
 
-func blendLCD(dst uint32, p paint, mask []byte) uint32 {
+func blendLCD(dst, rgb, alpha uint32, mask []byte) uint32 {
 	if mask[0]|mask[1]|mask[2] == 0 {
 		return dst
 	}
@@ -244,9 +252,9 @@ func blendLCD(dst uint32, p paint, mask []byte) uint32 {
 
 	for i := range 3 {
 		a := uint32(mask[i])
-		f := uint32(p.a) * (a + (a >> 7)) >> 8
+		f := alpha * (a + (a >> 7)) >> 8
 
-		out |= blend(dst, p.rgb, f, false) & (0xff0000 >> (8 * i))
+		out |= blend(dst, rgb, f, false) & (0xff0000 >> (8 * i))
 	}
 
 	return out

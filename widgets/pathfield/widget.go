@@ -71,7 +71,8 @@ func Browse(n *PathField) {
 		return
 	}
 
-	path := ""
+	var path string
+
 	if n.onBrowse != nil {
 		path = n.onBrowse()
 	} else {

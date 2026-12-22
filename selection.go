@@ -213,7 +213,11 @@ func (t *textInteraction) move(ctx *Context, c *touchContact) int {
 
 	return ctx.inputEntry(func() int {
 		n := s.owner
-		editor := n.Widget.(SelectionEditor)
+		editor, ok := n.Widget.(SelectionEditor)
+
+		if !ok {
+			return 0
+		}
 
 		if s.reverse {
 			editor.ReverseSelection()

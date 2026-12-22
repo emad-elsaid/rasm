@@ -85,12 +85,12 @@ func (*NodeEditor) WidgetInfo() rasm.Metadata {
 }
 
 func (e *NodeEditor) node(i int) *graphnode.GraphNode {
-	return e.Kids[i].Widget.(*graphnode.GraphNode)
+	return rasm.As[*graphnode.GraphNode](e.Kids[i])
 }
 
 func (e *NodeEditor) nodes(yield func(int, *graphnode.GraphNode) bool) {
-	for i, child := range e.Kids {
-		if !yield(i, child.Widget.(*graphnode.GraphNode)) {
+	for i := range e.Kids {
+		if !yield(i, e.node(i)) {
 			return
 		}
 	}

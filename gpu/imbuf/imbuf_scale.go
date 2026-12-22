@@ -1,5 +1,6 @@
-// Box scaling, fit planning, crop and orient.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Box scaling, fit planning, crop and orient.
 
 package imbuf
 

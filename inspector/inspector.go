@@ -215,6 +215,7 @@ func (i *Inspector) phase(p rasm.Phase, begin bool) {
 	i.dirty = true
 
 	switch p {
+	case rasm.PhaseInput, rasm.PhaseMeasure, rasm.PhaseArrange:
 	case rasm.PhaseFrame:
 		i.Last.Elapsed = elapsed
 		if last == 0 && !i.paused && !i.clearing && len(i.Last.Regions) > 0 {

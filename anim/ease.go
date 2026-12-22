@@ -106,7 +106,7 @@ func fastExp2(x float32) float32 {
 	fi := float32(int(x+126.0) - 126)
 	f := x - fi
 	p := 1.0 + f*(0.6931472+f*(0.2402265+f*(0.0555041+f*(0.0096181+f*0.0013334))))
-	bits := uint32(int(fi)+127) << 23
+	bits := uint32(fi+127) << 23
 
 	return math.Float32frombits(bits) * p
 }
@@ -486,7 +486,11 @@ func sampled(fn func(p []float32, t float32) float32, p []float32, n int) (ease 
 	return EasePoints(xy)
 }
 
-// hash01 is a deterministic random (rough, wiggle "random"): the same curve every run.
+func indexHash(i int) uint32 {
+	return uint32(int64(i)&math.MaxUint32) * 2654435761
+}
+
+// hash01 keeps random rough and wiggle curves deterministic.
 func hash01(i uint32) float32 {
 	i ^= i >> 16
 
@@ -592,7 +596,7 @@ func roughEase(p [4]float32, t float32) float32 {
 			taper *= 1.0 - x
 		}
 
-		y := x + (hash01(uint32(i)*2654435761)-0.5)*p[0]*0.4*taper
+		y := x + (hash01(indexHash(i))-0.5)*p[0]*0.4*taper
 		if p[3] != 0.0 {
 			return clampF(y, 0.0, 1.0)
 		}

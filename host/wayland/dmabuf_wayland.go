@@ -1,16 +1,18 @@
 //go:build linux && !js
 
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Hand-written zwp_linux_dmabuf_v1 / zwp_linux_buffer_params_v1 bindings:
 // the pinned client ships no linux-dmabuf protocol. Wire format follows
 // linux-dmabuf-v1 (version 4). Create goes through create_immed, so a bad
 // buffer comes back as a display error (setErr), never as a hang.
-// SPDX-License-Identifier: GPL-3.0-or-later
 
 package wayland
 
 import (
 	"errors"
 	"fmt"
+	"math"
 	"sync"
 
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
@@ -230,15 +232,15 @@ func encodeDmabufCreateParams(dmabufID, paramsID uint32) []byte {
 }
 
 func encodeDmabufAdd(paramsID, plane uint32, p dmabufPlane, modifier uint64) []byte {
-	return encode(paramsID, 1, plane, p.Offset, p.Stride, uint32(modifier>>32), uint32(modifier))
+	return encode(paramsID, 1, plane, p.Offset, p.Stride, uint32(modifier>>32), uint32(modifier&math.MaxUint32))
 }
 
 func encodeDmabufCreate(paramsID uint32, w, h int, fourcc, flags uint32) []byte {
-	return encode(paramsID, 2, uint32(w), uint32(h), fourcc, flags)
+	return encode(paramsID, 2, coordinate(w), coordinate(h), fourcc, flags)
 }
 
 func encodeDmabufCreateImmed(paramsID, bufferID uint32, w, h int, fourcc, flags uint32) []byte {
-	return encode(paramsID, 3, bufferID, uint32(w), uint32(h), fourcc, flags)
+	return encode(paramsID, 3, bufferID, coordinate(w), coordinate(h), fourcc, flags)
 }
 
 // dmabufCreate wraps dmabuf planes into a wl_buffer; the fds stay the caller's and the caller sets the release handler.
@@ -247,7 +249,7 @@ func (h *hostState) dmabufCreate(w, hgt int, fourcc uint32, modifier uint64, pla
 	switch {
 	case d == nil:
 		return nil, errors.New("wayland: no linux-dmabuf")
-	case w <= 0 || hgt <= 0:
+	case w <= 0 || hgt <= 0 || w > math.MaxInt32 || hgt > math.MaxInt32:
 		return nil, fmt.Errorf("wayland: bad dmabuf size %dx%d", w, hgt)
 	case len(planes) == 0 || len(planes) > dmabufMaxPlanes:
 		return nil, fmt.Errorf("wayland: bad dmabuf plane count %d", len(planes))
@@ -296,7 +298,7 @@ func (h *hostState) dmabufCreateAsync(
 	switch {
 	case d == nil:
 		return errors.New("wayland: no linux-dmabuf")
-	case w <= 0 || hgt <= 0:
+	case w <= 0 || hgt <= 0 || w > math.MaxInt32 || hgt > math.MaxInt32:
 		return fmt.Errorf("wayland: bad dmabuf size %dx%d", w, hgt)
 	case len(planes) == 0 || len(planes) > dmabufMaxPlanes:
 		return fmt.Errorf("wayland: bad dmabuf plane count %d", len(planes))

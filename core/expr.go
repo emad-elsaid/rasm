@@ -358,8 +358,14 @@ type exprOp struct {
 	fn        exprFunc
 }
 
+type sentinel string
+
+func (e sentinel) Error() string {
+	return string(e)
+}
+
 // ErrInvalidExpression is returned by ParseExpr for text it cannot parse.
-var ErrInvalidExpression = errors.New("invalid expression") // shared: sentinel for all parse failures.
+const ErrInvalidExpression sentinel = "invalid expression"
 
 // ParseError is a parse failure with the byte offset where it stopped.
 type ParseError struct {
@@ -433,30 +439,20 @@ func (e *Expr) evalStack(paramValues, stack []float64) (float64, EvalStatus) {
 	for pc >= 0 && pc < len(e.ops) {
 		op := &e.ops[pc]
 		switch op.opcode {
-		case opConst:
-			if sp >= e.maxStack {
-				return 0, EvalFatalError
-			}
-
-			stack[sp] = op.dval
-			sp++
-		case opParameter:
-			if sp >= e.maxStack || op.ival >= len(paramValues) {
-				return 0, EvalFatalError
-			}
-
-			stack[sp] = paramValues[op.ival]
-			sp++
+		case opConst, opParameter:
+			sp = op.push(paramValues, stack, sp)
 		case opFunc1, opFunc2, opFunc3:
 			sp = op.call(fe, stack, sp)
 		case opMin, opMax:
 			sp = op.reduce(stack, sp)
-		default:
+		case opJmp, opJmpElse, opJmpOr, opJmpAnd, opCmpChain:
 			var offset int
 
 			sp, offset = op.jump(fe, stack, sp)
 
 			pc += offset
+		default:
+			return 0, EvalFatalError
 		}
 
 		if sp < 0 {
@@ -483,6 +479,25 @@ func (fe *exprFE) status() EvalStatus {
 	}
 
 	return EvalSuccess
+}
+
+func (op *exprOp) push(params, stack []float64, sp int) int {
+	if sp < 0 || sp >= len(stack) {
+		return -1
+	}
+
+	value := op.dval
+	if op.opcode == opParameter {
+		if op.ival < 0 || op.ival >= len(params) {
+			return -1
+		}
+
+		value = params[op.ival]
+	}
+
+	stack[sp] = value
+
+	return sp + 1
 }
 
 func (op *exprOp) call(fe *exprFE, stack []float64, sp int) int {
@@ -517,6 +532,8 @@ func (op *exprOp) call(fe *exprFE, stack []float64, sp int) int {
 		stack[sp-3] = res
 
 		sp -= 2
+	default:
+		return -1
 	}
 
 	return sp
@@ -804,7 +821,7 @@ func (s *exprParseState) scanNumber() bool {
 	val, err := strconv.ParseFloat(s.expr[start:s.cur], 64)
 	if err != nil {
 		// Accept overflow as infinity despite ErrRange.
-		if ne, ok := err.(*strconv.NumError); !ok || ne.Err != strconv.ErrRange {
+		if !errors.Is(err, strconv.ErrRange) {
 			return false
 		}
 	}
@@ -922,19 +939,13 @@ func (s *exprParseState) functionArgs() int {
 
 		argCount++
 
-		switch s.token {
-		case ',':
-			if !s.nextToken() {
-				return -1
-			}
-		case ')':
-			if !s.nextToken() {
-				return -1
-			}
-
-			return argCount
-		default:
+		separator := s.token
+		if separator != ',' && separator != ')' || !s.nextToken() {
 			return -1
+		}
+
+		if separator == ')' {
+			return argCount
 		}
 	}
 }
@@ -1084,28 +1095,18 @@ func (s *exprParseState) add() bool {
 		return false
 	}
 
-	for {
-		switch s.token {
-		case '+':
-			if !s.nextToken() || !s.mul() {
-				return false
-			}
+	for s.token == '+' || s.token == '-' {
+		f := addDef
+		if s.token == '-' {
+			f = subDef
+		}
 
-			if !s.addFunc(addDef) {
-				return false
-			}
-		case '-':
-			if !s.nextToken() || !s.mul() {
-				return false
-			}
-
-			if !s.addFunc(subDef) {
-				return false
-			}
-		default:
-			return true
+		if !s.nextToken() || !s.mul() || !s.addFunc(f) {
+			return false
 		}
 	}
+
+	return true
 }
 
 func (s *exprParseState) cmpChain(curFunc exprFunc) bool {

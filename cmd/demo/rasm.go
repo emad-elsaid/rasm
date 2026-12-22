@@ -1,13 +1,13 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Rasm demo: a real node tree rendered through Context.Render, for
 // visual verification of the panel/tabs/scroll classes.
-// SPDX-License-Identifier: GPL-3.0-or-later
+
 package main
 
 import (
 	"fmt"
-	"image/png"
 	"log"
-	"os"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/cmd/internal/demoscene"
@@ -56,18 +56,5 @@ func rasmDemo() {
 		scene.Swatch.X, scene.Swatch.Y, scene.Swatch.W, scene.Swatch.H,
 	)
 
-	img := r.Image()
-
-	f, err := os.Create("/tmp/opencode/rasm-demo.png")
-	if err != nil {
-		panic(err)
-	}
-
-	defer func() { _ = f.Close() }()
-
-	if err := png.Encode(f, img); err != nil {
-		panic(err)
-	}
-
-	fmt.Println("wrote /tmp/opencode/rasm-demo.png")
+	dumpDemo(r)
 }

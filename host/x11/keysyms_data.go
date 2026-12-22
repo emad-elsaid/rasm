@@ -1,7 +1,8 @@
 //go:build linux
 
-// Generated X11 keysym names use the first name listed for each value.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Generated X11 keysym names use the first name listed for each value.
 
 package x11
 

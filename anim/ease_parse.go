@@ -135,7 +135,7 @@ func pathCoordinates(s string, cmd byte, cx, cy float32) ([6]float32, string, bo
 
 	rel := cmd >= 'a' && cmd <= 'z'
 	if rel {
-		for i := 0; i < need; i += 2 {
+		for i := 0; i+1 < need; i += 2 {
 			v[i] += cx
 			v[i+1] += cy
 		}
@@ -218,21 +218,17 @@ func readArgs(s string) (v [8]float32, n int, word string) {
 }
 
 // modeOf parses direction suffixes such as .in, .out, .inout and .easein.
-func modeOf(suffix string, fallback int) int {
-	if suffix == "" {
-		return fallback
-	}
-
+func modeOf(suffix string) (uint8, bool) {
 	switch suffix {
 	case "in", "easein":
-		return EaseIn
-	case "out", "easeout":
-		return EaseOut
+		return EaseIn, true
+	case "", "out", "easeout":
+		return EaseOut, true
 	case "inout", "easeinout":
-		return EaseInOut
+		return EaseInOut, true
 	}
 
-	return -1
+	return 0, false
 }
 
 // familyEase looks up a Penner curve family by name.
@@ -606,16 +602,16 @@ func parseFamily(low string, v []float32) (Ease, bool) {
 	}
 
 	ease, ok := familyEase(base)
-	mode := modeOf(tail, EaseOut)
+	mode, valid := modeOf(tail)
 
-	if !ok || mode < 0 {
+	if !ok || !valid {
 		return Ease{Kind: EaseKindLinear, Mode: EaseAsIs}, false
 	}
 
 	if ease.Kind == EaseKindLinear {
 		ease.Mode = EaseAsIs
 	} else {
-		ease.Mode = uint8(mode)
+		ease.Mode = mode
 	}
 
 	if ease.Kind == EaseKindBack && len(v) > 0 {

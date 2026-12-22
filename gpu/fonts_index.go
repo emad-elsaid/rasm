@@ -1,6 +1,6 @@
-// Font discovery reads family and style tables without loading outlines.
-
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Font discovery reads family and style tables without loading outlines.
 
 package gpu
 

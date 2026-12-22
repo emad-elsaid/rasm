@@ -1,7 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Color is one RGBA color in 0..1, as the theme and the widgets use it.
 // It implements color.Color, so stdlib colors convert both ways.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
 
 package rasm
 

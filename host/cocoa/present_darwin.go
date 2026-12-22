@@ -5,6 +5,7 @@
 package cocoa
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -97,7 +98,7 @@ func (w *Window) presentRaster(r *gpu.Raster) error {
 	img := g.image(r.Width(), r.Height(), 8, 32, r.Width()*4, space, littleEndianSkipFirst, provider, 0, false, 0)
 
 	if img == 0 {
-		return fmt.Errorf("cocoa: cannot create frame image")
+		return errors.New("cocoa: cannot create frame image")
 	}
 
 	defer g.releaseImage(img)

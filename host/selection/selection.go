@@ -1,11 +1,10 @@
-// Host and renderer selection: priority, overrides and availability plans.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Host and renderer selection: priority, overrides and availability plans.
 
 package selection
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -39,18 +38,23 @@ const (
 	RendererEnv = "RASM_GPU"
 )
 
-// shared: errors.Is distinguishes invalid overrides from unavailable hosts and renderers.
-var (
+type sentinel string
+
+func (e sentinel) Error() string {
+	return string(e)
+}
+
+const (
 	// ErrUnknownHost means a host name is not one this package knows.
-	ErrUnknownHost = errors.New("selection: unknown host")
+	ErrUnknownHost sentinel = "selection: unknown host"
 	// ErrUnknownRenderer means a renderer name is not one this package knows.
-	ErrUnknownRenderer = errors.New("selection: unknown renderer")
+	ErrUnknownRenderer sentinel = "selection: unknown renderer"
 	// ErrHostUnavailable means a forced host is not present.
-	ErrHostUnavailable = errors.New("selection: host unavailable")
+	ErrHostUnavailable sentinel = "selection: host unavailable"
 	// ErrRendererUnavailable means a forced renderer is not available.
-	ErrRendererUnavailable = errors.New("selection: renderer unavailable")
+	ErrRendererUnavailable sentinel = "selection: renderer unavailable"
 	// ErrRendererUnsupported means a renderer cannot serve the selected host.
-	ErrRendererUnsupported = errors.New("selection: renderer unsupported on host")
+	ErrRendererUnsupported sentinel = "selection: renderer unsupported on host"
 )
 
 // HostOption is one host candidate and its availability.

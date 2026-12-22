@@ -158,7 +158,7 @@ func ColorOver(c, back [4]uint8) (out [4]uint8) {
 // ColorShade adds shade to each RGB channel with clamping and preserves alpha.
 func ColorShade(c [4]uint8, shade int) (out [4]uint8) {
 	for k := range 3 {
-		out[k] = uint8(ClampI(int(c[k])+shade, 0, 255))
+		out[k] = colorByte(int(c[k]) + shade)
 	}
 
 	out[3] = c[3]

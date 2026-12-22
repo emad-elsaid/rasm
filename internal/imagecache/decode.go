@@ -19,6 +19,10 @@ func ReadFile(fsys fs.FS, path string) ([]byte, error) {
 	)
 
 	if fsys == nil {
+		if path == "" {
+			return nil, &os.PathError{Op: "open", Path: path, Err: fs.ErrNotExist}
+		}
+
 		f, err = os.Open(path)
 	} else {
 		f, err = fsys.Open(path)

@@ -1,8 +1,9 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Showcase: a kitchen-sink tour of the widget packages in a live X11 window.
 // Every tab groups one family of components, with variants and working
 // callbacks. -dump-tabs renders every page headlessly to PNG.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
+
 package main
 
 import (
@@ -403,7 +404,7 @@ func (d *demo) setupTabs(startTab int) {
 }
 
 func dumpAll(d *demo, dir string) error {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return err
 	}
 
@@ -425,7 +426,7 @@ func dumpAll(d *demo, dir string) error {
 }
 
 func writePNG(path string, img image.Image) error {
-	f, err := os.Create(path)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err
 	}

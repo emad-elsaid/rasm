@@ -20,7 +20,12 @@ type scene struct {
 }
 
 func newScene(ctx gpu.Context) (renderer, error) {
-	gl := ctx.(*webgl.Context).GL()
+	c, ok := ctx.(*webgl.Context)
+	if !ok {
+		return nil, errors.New("viewport: expected a WebGL context")
+	}
+
+	gl := c.GL()
 	s := &scene{gl: gl, program: gl.Call("createProgram")}
 
 	if err := s.link(); err != nil {

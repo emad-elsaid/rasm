@@ -1,6 +1,7 @@
 //go:build js && wasm
 
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 // The browser host: a canvas, DOM events, requestAnimationFrame and Rasm
 // HostWindow contract. Pure syscall/js, no WASI and no cgo.
 

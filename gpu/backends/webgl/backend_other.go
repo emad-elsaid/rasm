@@ -1,9 +1,9 @@
 //go:build !js || !wasm
 
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // The non-JS stub: the package keeps its API and builds everywhere, but
 // there is no GL, so constructors report ErrUnsupported.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
 
 package webgl
 

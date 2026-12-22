@@ -1,6 +1,6 @@
-// Raw gesture bindings receive input before the view under the pointer.
-
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Raw gesture bindings receive input before the view under the pointer.
 
 package rasm
 

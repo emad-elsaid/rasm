@@ -817,14 +817,14 @@ func (h *hostState) roleCreate(win *Window) {
 	win.mu.Unlock()
 
 	if layerOn && layer >= 0 && h.layerShell != nil {
-		ls, err := h.layerShell.getLayerSurface(win, surface, uint32(layer), appID)
+		ls, err := h.layerShell.getLayerSurface(win, surface, uint32(min(layer, 3)), appID)
 		if err == nil {
 			win.mu.Lock()
 
 			win.layerSurf = ls
 			win.mu.Unlock()
 
-			_ = ls.setKeyboardInteractivity(uint32(keyboard))
+			_ = ls.setKeyboardInteractivity(uint32(min(max(keyboard, 0), 2)))
 
 			win.layerPlace()
 
@@ -1153,8 +1153,7 @@ func (h *hostState) disconnect() {
 
 const configureTimeout = 5 * time.Second
 
-// shared: errors.Is distinguishes a missed configure deadline from transport failures.
-var errConfigureTimeout = errors.New("timed out waiting for the surface configure")
+const errConfigureTimeout sentinel = "timed out waiting for the surface configure"
 
 // dispatchOneBefore is dispatchOne with a deadline; a timeout closes the
 // connection so the pending read returns instead of leaking.
@@ -1886,7 +1885,7 @@ func (w *Window) applyViewport() {
 	w.mu.Unlock()
 
 	if xs != nil {
-		_ = xs.SetWindowGeometry(0, 0, int32(lw), int32(lh))
+		_ = xs.SetWindowGeometry(0, 0, coordinate(lw), coordinate(lh))
 	}
 
 	if w.viewport == nil || w.surface == nil {
@@ -1895,7 +1894,7 @@ func (w *Window) applyViewport() {
 
 	if fracUsed {
 		_ = w.surface.SetBufferScale(1)
-		_ = w.viewport.SetDestination(int32(lw), int32(lh))
+		_ = w.viewport.SetDestination(coordinate(lw), coordinate(lh))
 	} else {
 		_ = w.viewport.SetDestination(-1, -1) // unset: the buffer's own size
 	}
@@ -2266,21 +2265,7 @@ func (h *hostState) roundtrip() error {
 
 // bindGlobal encodes wl_registry.bind with the interface length excluding padding.
 func (h *hostState) bindGlobal(name uint32, iface string, version uint32, obj wl.Proxy) error {
-	strLen := len(iface) + 1
-	pad := (strLen + 3) &^ 3
-	total := 8 + 4 + 4 + pad + 4 + 4
-	buf := make([]byte, total)
-
-	wl.PutUint32(buf[0:], h.registry.ID())
-	wl.PutUint32(buf[4:], uint32(total<<16))
-	wl.PutUint32(buf[8:], name)
-	wl.PutUint32(buf[12:], uint32(strLen))
-
-	copy(buf[16:], iface)
-	wl.PutUint32(buf[16+pad:], version)
-	wl.PutUint32(buf[20+pad:], obj.ID())
-
-	return h.registry.Context().WriteMsg(buf, nil)
+	return writeArgs(h.registry, name, iface, version, obj.ID())
 }
 
 func (h *hostState) registryGlobal(name uint32, iface string, version uint32) {

@@ -1,5 +1,6 @@
-// Kernel operations shared by widget packages.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Kernel operations shared by widget packages.
 
 package rasm
 

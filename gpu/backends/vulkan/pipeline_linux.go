@@ -1,8 +1,8 @@
 //go:build linux && !js
 
-// Render pass, graphics pipeline, descriptor pool and samplers.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Render pass, graphics pipeline, descriptor pool and samplers.
 
 package vulkan
 

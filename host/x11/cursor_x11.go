@@ -1,12 +1,14 @@
 //go:build linux
 
-// Pointer shapes and warping.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Pointer shapes and warping.
 
 package x11
 
 import (
 	"errors"
+	"math"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/host/hostutil"
@@ -149,6 +151,10 @@ func (w *Window) warpPointer(x, y int) {
 	w.mu.Unlock()
 
 	if xid == 0 {
+		return
+	}
+
+	if x < math.MinInt16 || x > math.MaxInt16 || y < math.MinInt16 || y > math.MaxInt16 {
 		return
 	}
 

@@ -3,7 +3,6 @@
 package rasm
 
 import (
-	"errors"
 	"math"
 	"strings"
 
@@ -726,9 +725,9 @@ func themeKeyGetNum(t *Theme, k themeKey) (float64, bool) {
 			return themeBoolNum(w.NoEmboss == 0), true
 		case tkCorner:
 			return themeBoolNum(w.SquareCorners&k.bit == 0), true
+		default:
+			return 0, false
 		}
-
-		return 0, false
 	}
 
 	switch k.kind {
@@ -740,9 +739,9 @@ func themeKeyGetNum(t *Theme, k themeKey) (float64, bool) {
 		return float64(t.PanelRoundness), true
 	case tkInt:
 		return float64(t.MenuShadowWidth), true
+	default:
+		return 0, false
 	}
-
-	return 0, false
 }
 
 func themeBoolNum(b bool) float64 {
@@ -784,9 +783,9 @@ func themeKeySetNum(t *Theme, k themeKey, v float64) bool {
 		t.MenuShadowWidth = int(math.Round(ClampD(v, -1e9, 1e9)))
 
 		return true
+	default:
+		return false
 	}
-
-	return false
 }
 
 func setWColNum(w *WCol, k themeKey, v float64) bool {
@@ -829,9 +828,9 @@ func setWColNum(w *WCol, k themeKey, v float64) bool {
 		}
 
 		return true
+	default:
+		return false
 	}
-
-	return false
 }
 
 // -- reading and setting single keys ----------------------------------
@@ -1001,7 +1000,7 @@ func (ctx *Context) ThemeSetNum(key string, v float64) bool {
 }
 
 // ErrBadTheme is returned for a theme file that cannot be read or parsed.
-var ErrBadTheme = errors.New("bad theme") // shared: theme loaders report malformed files with one sentinel.
+const ErrBadTheme sentinel = "bad theme"
 
 // -- theme files ------------------------------------------------------
 

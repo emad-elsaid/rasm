@@ -165,9 +165,9 @@ type instanceCreateInfo struct {
 	Flags                   uint32
 	PApplicationInfo        *applicationInfo
 	EnabledLayerCount       uint32
-	PPEnabledLayerNames     *unsafe.Pointer
+	PPEnabledLayerNames     **byte
 	EnabledExtensionCount   uint32
-	PPEnabledExtensionNames *unsafe.Pointer
+	PPEnabledExtensionNames **byte
 }
 
 type extensionProperties struct {
@@ -251,9 +251,9 @@ type deviceCreateInfo struct {
 	QueueCreateInfoCount    uint32
 	PQueueCreateInfos       *deviceQueueCreateInfo
 	EnabledLayerCount       uint32
-	PPEnabledLayerNames     *unsafe.Pointer
+	PPEnabledLayerNames     **byte
 	EnabledExtensionCount   uint32
-	PPEnabledExtensionNames *unsafe.Pointer
+	PPEnabledExtensionNames **byte
 	PEnabledFeatures        *physicalDeviceFeatures
 }
 

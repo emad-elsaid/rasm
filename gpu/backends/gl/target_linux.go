@@ -130,7 +130,7 @@ func (b *Backend) newSurface(w, h int) (frame.Surface, error) {
 	gl := b.gl
 	s := &surface{b: b, tex: b.newTexture(false)}
 
-	gl.texImage2D(glTexture2D, 0, glRGBA, int32(w), int32(h), 0, glRGBA, glUnsignedByte, nil)
+	gl.texImage2D(glTexture2D, 0, glRGBA, frame.Int32(w), frame.Int32(h), 0, glRGBA, glUnsignedByte, nil)
 	gl.bindTexture(glTexture2D, 0)
 	gl.genFramebuffers(1, &s.fb)
 	gl.bindFramebuffer(glFramebuffer, s.fb)
@@ -162,7 +162,7 @@ func (s *surface) Render(t gpu.Target, fn gpu.RenderFunc) error {
 	w, h := t.Size()
 
 	b.gl.bindFramebuffer(glFramebuffer, s.fb)
-	b.gl.viewport(0, 0, int32(w), int32(h))
+	b.gl.viewport(0, 0, frame.Int32(w), frame.Int32(h))
 	b.gl.disable(glScissorTest)
 
 	err := fn(&Context{t, s})

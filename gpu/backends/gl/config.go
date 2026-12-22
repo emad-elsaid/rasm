@@ -1,43 +1,46 @@
-// Config and errors shared by every build; Linux code is tagged.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Config and errors shared by every build; Linux code is tagged.
 
 package gl
 
-import "errors"
+type sentinel string
 
-// shared: callers match GL failures with errors.Is even when Linux adds driver details.
-var (
+func (e sentinel) Error() string {
+	return string(e)
+}
+
+const (
 	// ErrUnsupported is returned by the non-Linux stub.
-	ErrUnsupported = errors.New("gl: backend requires linux")
+	ErrUnsupported sentinel = "gl: backend requires linux"
 	// ErrNoEGL means libEGL could not be loaded or bound.
-	ErrNoEGL = errors.New("gl: cannot load libEGL")
+	ErrNoEGL sentinel = "gl: cannot load libEGL"
 	// ErrNoDisplay means no EGL display could be initialized.
-	ErrNoDisplay = errors.New("gl: no EGL display")
+	ErrNoDisplay sentinel = "gl: no EGL display"
 	// ErrNoConfig means eglChooseConfig found no usable framebuffer config.
-	ErrNoConfig = errors.New("gl: no EGL config")
+	ErrNoConfig sentinel = "gl: no EGL config"
 	// ErrNoContext means eglCreateContext failed.
-	ErrNoContext = errors.New("gl: no EGL context")
+	ErrNoContext sentinel = "gl: no EGL context"
 	// ErrNoSurface means surfaceless current and the pbuffer fallback both
 	// failed.
-	ErrNoSurface = errors.New("gl: cannot make the context current")
+	ErrNoSurface sentinel = "gl: cannot make the context current"
 	// ErrNoGL means libGLESv2 could not be loaded or a required entry point
 	// is missing.
-	ErrNoGL = errors.New("gl: cannot load GLES2")
+	ErrNoGL sentinel = "gl: cannot load GLES2"
 	// ErrNoFramebuffer means the offscreen framebuffer is incomplete.
-	ErrNoFramebuffer = errors.New("gl: incomplete framebuffer")
+	ErrNoFramebuffer sentinel = "gl: incomplete framebuffer"
 	// ErrNoFrame means there is no frame to read back.
-	ErrNoFrame = errors.New("gl: no frame rendered")
+	ErrNoFrame sentinel = "gl: no frame rendered"
 	// ErrShortBuffer means the readback destination is too small.
-	ErrShortBuffer = errors.New("gl: readback buffer too small")
+	ErrShortBuffer sentinel = "gl: readback buffer too small"
 	// ErrNoWindowSurface means the native window surface is absent or the
 	// backend's EGL display is not the window's X11 display.
-	ErrNoWindowSurface = errors.New("gl: no window surface")
+	ErrNoWindowSurface sentinel = "gl: no window surface"
 	// ErrPresent means eglSwapBuffers failed.
-	ErrPresent = errors.New("gl: cannot present")
+	ErrPresent sentinel = "gl: cannot present"
 	// ErrContextLost means the EGL context was lost; the backend must be
 	// recreated or the host must fall back to software.
-	ErrContextLost = errors.New("gl: context lost")
+	ErrContextLost sentinel = "gl: context lost"
 )
 
 // Config selects the offscreen framebuffer and the optional text path.

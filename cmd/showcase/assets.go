@@ -1,6 +1,7 @@
-// Demo media generated at startup so the image page always has content.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Demo media generated at startup so the image page always has content.
+
 package main
 
 import (
@@ -35,7 +36,7 @@ func makeAssets(dir string) (mediaAssets, error) {
 }
 
 func generateAssets(dir string, gifWriter func(string) error) (mediaAssets, error) {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return mediaAssets{}, err
 	}
 
@@ -113,7 +114,7 @@ func checkerImage(w, h int) *image.RGBA {
 }
 
 func writeGIF(path string) error {
-	f, err := os.Create(path)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o600)
 	if err != nil {
 		return err
 	}
@@ -146,12 +147,12 @@ func encodeGIF(wr io.Writer) error {
 			for x := range w {
 				dx, dy := float64(x)-cx, float64(y)-cy
 				if dx*dx+dy*dy < 28*28 {
-					frame.SetColorIndex(x, y, uint8(pal.Index(color.RGBA{255, 190, 80, 255})))
+					frame.Set(x, y, color.RGBA{255, 190, 80, 255})
 
 					continue
 				}
 
-				frame.SetColorIndex(x, y, uint8(pal.Index(color.RGBA{18, 22, 34, 255})))
+				frame.Set(x, y, color.RGBA{18, 22, 34, 255})
 			}
 		}
 

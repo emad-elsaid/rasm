@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package recording is a second gpu renderer backend: it consumes the
 // gpu.Sink primitive stream into an in-memory command trace instead of
 // rasterizing pixels or talking to a GPU.
@@ -15,6 +17,4 @@
 // Attach with r.AttachSink(New().Sink()) and read the stream with Ops.
 // Like gpu.Raster, a Recorder is single-threaded: the toolkit serializes
 // drawing, so the trace needs no lock.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
 package recording

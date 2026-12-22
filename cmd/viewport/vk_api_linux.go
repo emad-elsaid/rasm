@@ -44,7 +44,7 @@ type vkAPI struct {
 	cmdDraw              func(uint64, uint32, uint32, uint32, uint32)
 	cmdSetViewport       func(uint64, uint32, uint32, *vkViewport)
 	cmdSetScissor        func(uint64, uint32, uint32, *rect2D)
-	cmdPushConstants     func(uint64, uint64, uint32, uint32, uint32, unsafe.Pointer)
+	cmdPushConstants     func(uint64, uint64, uint32, uint32, uint32, *camera)
 }
 
 func (a *vkAPI) load(d *vulkan.Device) error {

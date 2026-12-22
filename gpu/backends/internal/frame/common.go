@@ -1,11 +1,12 @@
-// Helpers and shader sources shared by every presenter.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Helpers and shader sources shared by every presenter.
 
 package frame
 
 import (
 	"fmt"
+	"math"
 	"unsafe"
 
 	"github.com/emad-elsaid/rasm/gpu"
@@ -54,6 +55,24 @@ func MeshTexture(id *gpu.Texture, limit int) (int, int, []byte, uint32, error) {
 	return w, h, data, gen, nil
 }
 
+// Int32 checks a signed native coordinate or count before submission.
+func Int32(n int) int32 {
+	if n < math.MinInt32 || n > math.MaxInt32 {
+		panic("frame: signed native value out of range")
+	}
+
+	return int32(n)
+}
+
+// Uint32 checks a native extent or count before submission.
+func Uint32(n int) uint32 {
+	if n < 0 || int64(n) > math.MaxUint32 {
+		panic("frame: unsigned native value out of range")
+	}
+
+	return uint32(n)
+}
+
 // PixmapPtr is the pixel slice identity for an uncached pixmap.
 func PixmapPtr(img *gpu.Pixmap) uintptr {
 	if len(img.PX) > 0 {
@@ -89,15 +108,15 @@ func TextRGBA(run *gpu.TextRun) []byte {
 }
 
 // CString reads up to 4096 bytes of a NUL-terminated string.
-func CString(p unsafe.Pointer) string {
+func CString(p *byte) string {
 	if p == nil {
 		return ""
 	}
 
 	n := 0
-	for n < 4096 && *(*byte)(unsafe.Add(p, n)) != 0 {
+	for n < 4096 && *(*byte)(unsafe.Add(unsafe.Pointer(p), n)) != 0 {
 		n++
 	}
 
-	return string(unsafe.Slice((*byte)(p), n))
+	return string(unsafe.Slice(p, n))
 }

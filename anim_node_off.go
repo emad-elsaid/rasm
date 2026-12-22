@@ -1,8 +1,8 @@
 //go:build noanim
 
-// Rasm-node animation class without the engine (noanim): inert.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Rasm-node animation class without the engine (noanim): inert.
 
 package rasm
 

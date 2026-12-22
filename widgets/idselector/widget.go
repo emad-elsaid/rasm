@@ -138,7 +138,8 @@ func Duplicate(n *IDSelector) {
 
 	items := Items(n)
 
-	name := ""
+	var name string
+
 	for i := 1; ; i++ {
 		name = fmt.Sprintf("%s.%03d", base, i)
 		if !slices.Contains(items, name) {

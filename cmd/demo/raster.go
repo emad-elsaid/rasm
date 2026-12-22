@@ -1,13 +1,15 @@
-// Demo: renders Blender-style widgets headless and writes a PNG.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Demo: renders Blender-style widgets headless and writes a PNG.
+
 package main
 
 import (
 	"fmt"
-	"image/png"
 	"math"
 	"os"
 
+	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
 	"github.com/emad-elsaid/rasm/gpu"
 )
 
@@ -47,10 +49,10 @@ func rasterDemo() {
 
 	for y := range 24 {
 		for x := range 24 {
-			rr := int(float32(x) / 23 * 255)
-			bb := int(float32(y) / 23 * 255)
+			rr := uint32(float32(x) / 23 * 255)
+			bb := uint32(float32(y) / 23 * 255)
 
-			pm.PX[y*24+x] = 0xFF000000 | uint32(rr)<<16 | 0x3000 | uint32(bb)
+			pm.PX[y*24+x] = 0xFF000000 | rr<<16 | 0x3000 | bb
 		}
 	}
 
@@ -67,22 +69,13 @@ func rasterDemo() {
 
 	whiteTex.Free()
 
-	out := "/tmp/opencode/rasm-demo.png"
+	dumpDemo(r)
+}
 
-	f, err := os.Create(out)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
+func dumpDemo(r *gpu.Raster) {
+	const out = "/tmp/opencode/rasm-demo.png"
 
-	if err := png.Encode(f, r.Image()); err != nil {
-		_ = f.Close()
-
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
-
-	if err := f.Close(); err != nil {
+	if err := demoutil.DumpRaster(r, out); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

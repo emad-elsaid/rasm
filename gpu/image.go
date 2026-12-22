@@ -65,9 +65,9 @@ func yuvArgb(k *[5]int, y, u, v int) uint32 {
 	u -= 128
 	v -= 128
 
-	r := clampi((c+k[1]*v)>>16, 0, 255)
-	g := clampi((c-k[2]*u-k[3]*v)>>16, 0, 255)
-	b := clampi((c+k[4]*u)>>16, 0, 255)
+	r := clampByte((c + k[1]*v) >> 16)
+	g := clampByte((c - k[2]*u - k[3]*v) >> 16)
+	b := clampByte((c + k[4]*u) >> 16)
 
 	return 0xFF000000 | uint32(r)<<16 | uint32(g)<<8 | uint32(b)
 }
@@ -388,9 +388,9 @@ func opaqueNV12(row []uint32, img *Pixmap, k *[5]int, x0, x1, ox, yOff, uvOff in
 		for ; n > 0; n-- {
 			l := (int(img.NV12[yOff+px+ox]) - 16) * k[0]
 
-			row[px] = uint32(clampi((l+rv)>>16, 0, 255))<<16 |
-				uint32(clampi((l+gu)>>16, 0, 255))<<8 |
-				uint32(clampi((l+bu)>>16, 0, 255)) | keepAlpha(keep)
+			row[px] = uint32(clampByte((l+rv)>>16))<<16 |
+				uint32(clampByte((l+gu)>>16))<<8 |
+				uint32(clampByte((l+bu)>>16)) | keepAlpha(keep)
 			px++
 		}
 	}

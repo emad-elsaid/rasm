@@ -2,10 +2,7 @@
 
 package rasm
 
-import (
-	"errors"
-	"time"
-)
+import "time"
 
 // Sound playback states.
 const (
@@ -18,7 +15,7 @@ const (
 )
 
 // ErrSoundUnsupported indicates that this build lacks audio output.
-var ErrSoundUnsupported = errors.New("rasm: no audio output in this build") // shared: audio capability sentinel.
+const ErrSoundUnsupported sentinel = "rasm: no audio output in this build"
 
 // Sound represents one audio track on the default output.
 type Sound struct {

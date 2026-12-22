@@ -1,8 +1,8 @@
 //go:build linux
 
-// The automatic GPU path: Vulkan, then GL, then software.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// The automatic GPU path: Vulkan, then GL, then software.
 
 package x11
 
@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"sync"
 
 	"github.com/ebitengine/purego"
 	"github.com/jezek/xgb/xproto"
@@ -72,60 +71,45 @@ func requestedRenderer(name string) (string, error) {
 	return mode, nil
 }
 
-type xlib struct {
-	open  func(uintptr) uintptr
-	close func(uintptr) int32
+type xDisplay struct {
+	lib, handle, closeDisplay uintptr
 }
 
-// shared: libX11 must stay loaded while any GL or Vulkan presenter owns a Display.
-var loadXlib = sync.OnceValues(func() (xlib, error) {
-	lib, err := purego.Dlopen("libX11.so.6", purego.RTLD_NOW)
+func openXDisplay() (*xDisplay, error) {
+	const rtldNodelete = 0x1000 // Keep Xlib mapped between presenter lifetimes.
+
+	lib, err := purego.Dlopen("libX11.so.6", purego.RTLD_NOW|rtldNodelete)
 	if err != nil {
-		return xlib{}, fmt.Errorf("%w: %v", ErrNoXDisplay, err)
+		return nil, fmt.Errorf("%w: %w", ErrNoXDisplay, err)
 	}
 
-	p, err := purego.Dlsym(lib, "XOpenDisplay")
-	if err != nil || p == 0 {
+	open, openErr := purego.Dlsym(lib, "XOpenDisplay")
+	release, closeErr := purego.Dlsym(lib, "XCloseDisplay")
+
+	if openErr != nil || closeErr != nil || open == 0 || release == 0 {
 		_ = purego.Dlclose(lib)
 
-		return xlib{}, fmt.Errorf("%w: missing XOpenDisplay", ErrNoXDisplay)
+		return nil, fmt.Errorf("%w: missing XOpenDisplay or XCloseDisplay", ErrNoXDisplay)
 	}
 
-	var x xlib
+	handle, _, _ := purego.SyscallN(open, 0)
+	if handle == 0 {
+		_ = purego.Dlclose(lib)
 
-	purego.RegisterFunc(&x.open, p)
-
-	if q, err := purego.Dlsym(lib, "XCloseDisplay"); err == nil && q != 0 {
-		purego.RegisterFunc(&x.close, q)
+		return nil, ErrNoXDisplay
 	}
 
-	return x, nil
-})
-
-// openXDisplay opens the process's X display (nil: $DISPLAY).
-func openXDisplay() (uintptr, error) {
-	x, err := loadXlib()
-	if err != nil {
-		return 0, err
-	}
-
-	dpy := x.open(0)
-	if dpy == 0 {
-		return 0, ErrNoXDisplay
-	}
-
-	return dpy, nil
+	return &xDisplay{lib: lib, handle: handle, closeDisplay: release}, nil
 }
 
-// closeXDisplay closes a display opened by openXDisplay.
-func closeXDisplay(dpy uintptr) {
-	if dpy == 0 {
+func (d *xDisplay) close() {
+	if d == nil {
 		return
 	}
 
-	if x, err := loadXlib(); err == nil && x.close != nil {
-		x.close(dpy)
-	}
+	_, _, _ = purego.SyscallN(d.closeDisplay, d.handle)
+
+	_ = purego.Dlclose(d.lib)
 }
 
 // syncGPU reconciles the requested renderer with the window's state. It
@@ -196,7 +180,7 @@ func (w *Window) gpuSetup() error {
 		return err
 	}
 
-	plan, explicit, err := rendererPlan(api, forced, depth)
+	plan, explicit, err := rendererPlan(api, forced, int(depth))
 	if err != nil {
 		return err
 	}
@@ -279,17 +263,17 @@ func (w *Window) setupGL(xid xproto.Window, ww, hh int, visual uint32, r *gpu.Ra
 	}
 
 	back, err := gl.NewWithConfig(gl.Config{
-		Display: dpy, Visual: visual, Width: ww, Height: hh,
+		Display: dpy.handle, Visual: visual, Width: ww, Height: hh,
 	})
 	if err != nil {
-		closeXDisplay(dpy)
+		dpy.close()
 
 		return err
 	}
 
-	if err := back.AttachWindow(dpy, uint32(xid), ww, hh); err != nil {
+	if err := back.AttachWindow(dpy.handle, uint32(xid), ww, hh); err != nil {
 		back.Close()
-		closeXDisplay(dpy)
+		dpy.close()
 
 		return err
 	}
@@ -319,17 +303,17 @@ func (w *Window) setupVulkan(xid xproto.Window, ww, hh int, r *gpu.Raster) error
 	}
 
 	back, err := vulkan.NewWithConfig(vulkan.Config{
-		Display: dpy, Window: uintptr(uint32(xid)), Width: ww, Height: hh,
+		Display: dpy.handle, Window: uintptr(uint32(xid)), Width: ww, Height: hh,
 	})
 	if err != nil {
-		closeXDisplay(dpy)
+		dpy.close()
 
 		return err
 	}
 
 	if !back.SurfaceAttached() {
 		back.Close()
-		closeXDisplay(dpy)
+		dpy.close()
 
 		return fmt.Errorf("%w: no Vulkan surface", ErrNoGLPresenter)
 	}
@@ -357,11 +341,11 @@ func (w *Window) gpuTeardown() {
 
 	back, vk, dpy := w.glBack, w.vkBack, w.glDpy
 
-	w.glBack, w.vkBack, w.glDpy, w.glXid = nil, nil, 0, 0
+	w.glBack, w.vkBack, w.glDpy, w.glXid = nil, nil, nil, 0
 	w.gpuActive = ""
 	w.mu.Unlock()
 
-	if back == nil && vk == nil && dpy == 0 {
+	if back == nil && vk == nil && dpy == nil {
 		return
 	}
 
@@ -379,7 +363,7 @@ func (w *Window) gpuTeardown() {
 		vk.Close()
 	}
 
-	closeXDisplay(dpy)
+	dpy.close()
 }
 
 // gpuFailed schedules a full software redraw after a failed GPU frame.

@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
-	"sync"
 
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
@@ -21,19 +20,22 @@ const (
 	bgra8 = 80
 )
 
-// shared: Metal's device factory is a process-wide framework symbol.
-var factory = sync.OnceValues(func() (func() objc.ID, error) {
+func loadMetal() (uintptr, error) {
 	lib, err := purego.Dlopen("/System/Library/Frameworks/Metal.framework/Metal", purego.RTLD_LAZY|purego.RTLD_GLOBAL)
 	if err != nil {
-		return nil, fmt.Errorf("metal: load framework: %w", err)
+		return 0, fmt.Errorf("metal: load framework: %w", err)
 	}
 
+	return lib, nil
+}
+
+func defaultDevice(lib uintptr) objc.ID {
 	var create func() objc.ID
 
 	purego.RegisterLibFunc(&create, lib, "MTLCreateSystemDefaultDevice")
 
-	return create, nil
-})
+	return create()
+}
 
 func send(id objc.ID, name string, args ...any) objc.ID {
 	return id.Send(objc.RegisterName(name), args...)
@@ -70,14 +72,15 @@ func pool() func() {
 
 // Available reports whether the system exposes a default Metal device.
 func Available() bool {
-	create, err := factory()
+	lib, err := loadMetal()
 	if err != nil {
 		return false
 	}
 
+	defer func() { _ = purego.Dlclose(lib) }()
 	defer pool()()
 
-	device := create()
+	device := defaultDevice(lib)
 	send(device, "release")
 
 	return device != 0
@@ -85,6 +88,7 @@ func Available() bool {
 
 // Backend owns a Metal command queue, pipelines and textures on the rendering thread.
 type Backend struct {
+	framework                    uintptr
 	targets                      frame.Targets
 	presented                    bool
 	maxTexDim                    int
@@ -115,14 +119,27 @@ func New() (*Backend, error) {
 
 // NewWithConfig creates a Metal backend with the requested cache budgets.
 func NewWithConfig(cfg Config) (*Backend, error) {
-	create, err := factory()
+	lib, err := loadMetal()
 	if err != nil {
 		return nil, err
 	}
 
+	b, err := newBackend(lib, cfg)
+	if err != nil {
+		_ = purego.Dlclose(lib)
+
+		return nil, err
+	}
+
+	b.framework = lib
+
+	return b, nil
+}
+
+func newBackend(lib uintptr, cfg Config) (*Backend, error) {
 	defer pool()()
 
-	b := &Backend{device: create(), images: frame.NewCache[imageKey, objc.ID](cfg.MaxTextures)}
+	b := &Backend{device: defaultDevice(lib), images: frame.NewCache[imageKey, objc.ID](cfg.MaxTextures)}
 	if b.device == 0 {
 		return nil, errors.New("metal: no default device")
 	}
@@ -155,12 +172,20 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 	}
 
 	b.sink = gpu.FuncSink{
-		SampleFunc:     b.sample,
-		BeginFrameFunc: b.begin, ScissorFunc: b.batch.Scissor, ClearRectFunc: b.clear,
-		BorrowTriangles: true,
-		TrianglesFunc:   b.batch.Triangles, LinesFunc: b.batch.Lines, PointsFunc: b.batch.Points,
+		SampleFunc:           b.sample,
+		BeginFrameFunc:       b.begin,
+		ScissorFunc:          b.batch.Scissor,
+		ClearRectFunc:        b.clear,
+		BorrowTriangles:      true,
+		TrianglesFunc:        b.batch.Triangles,
+		LinesFunc:            b.batch.Lines,
+		PointsFunc:           b.batch.Points,
 		SetTextResourcesFunc: b.batch.SetTextResources,
-		FontFunc:             b.batch.SetFont, TextFunc: b.text, ImageFunc: b.image, MeshFunc: b.mesh, EndFrameFunc: b.end,
+		FontFunc:             b.batch.SetFont,
+		TextFunc:             b.text,
+		ImageFunc:            b.image,
+		MeshFunc:             b.mesh,
+		EndFrameFunc:         b.end,
 	}
 	b.targets.Bind(&b.sink, &b.batch, &Device{b}, b.maxTexDim, false, b.newSurface)
 
@@ -200,6 +225,10 @@ func (b *Backend) Close() {
 		return
 	}
 
+	if lib := b.framework; lib != 0 {
+		defer func() { _ = purego.Dlclose(lib) }()
+	}
+
 	defer pool()()
 
 	b.targets.Close()
@@ -218,7 +247,7 @@ func (b *Backend) Close() {
 		send(id, "release")
 	}
 
-	b.device = 0
+	b.device, b.framework = 0, 0
 	b.sink = gpu.FuncSink{}
 }
 

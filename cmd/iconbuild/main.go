@@ -122,7 +122,7 @@ func write(path string, source []byte) {
 		log.Fatal(err)
 	}
 
-	if err := os.WriteFile(path, code, 0o644); err != nil {
+	if err := os.WriteFile(path, code, 0o600); err != nil {
 		log.Fatal(err)
 	}
 }
@@ -132,6 +132,9 @@ func appendPath(dst []byte, path rasterx.Path) []byte {
 
 	for len(path) > 0 {
 		cmd := path[0]
+		if cmd < 0 || cmd > 4 {
+			panic("iconbuild: invalid path command")
+		}
 
 		dst = append(dst, byte(cmd))
 		path = path[1:]

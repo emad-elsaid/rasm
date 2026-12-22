@@ -209,7 +209,11 @@ func (m model) Mark(row int, on bool) {
 
 	switch {
 	case row < len(w.Marks):
-		w.Marks[row] = byte(rasm.Btoi(on))
+		if on {
+			w.Marks[row] = 1
+		} else {
+			w.Marks[row] = 0
+		}
 	case on:
 		if w.sparseMarks == nil {
 			w.sparseMarks = make(map[int]bool)

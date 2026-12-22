@@ -90,7 +90,8 @@ func Columns(n, x0, w int) [17]int {
 		return xs
 	}
 
-	first := 0
+	var first int
+
 	if n == 2 {
 		first = w / 2
 	} else {

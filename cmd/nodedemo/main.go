@@ -1,6 +1,6 @@
-// Node editor demo: four nodes with sockets, controls and links, one
-// selected and one active, panned and zoomed, on a real X11 window.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Command nodedemo shows a panned and zoomed graph of four linked nodes in X11.
 package main
 
 import (

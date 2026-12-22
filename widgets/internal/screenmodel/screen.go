@@ -232,7 +232,7 @@ func (screen *Screen) Arrange(rd *rasm.Renderer) {
 				}
 
 				for _, v := range [4]int{c.X, c.Y, c.W, c.H} {
-					sig = (sig ^ uint64(uint32(v))) * 1099511628211
+					sig = (sig ^ uint64(int64(v)&0xffffffff)) * 1099511628211
 				}
 			}
 		}

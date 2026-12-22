@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 // Drag and drop destination events a window host can deliver.
 
 package rasm

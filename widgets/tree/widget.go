@@ -791,29 +791,6 @@ func treeBranchKey(n *Tree, it *Node, e *rasm.InputEvent) {
 	}
 }
 
-func treeExpandAll(data any) {
-	n := data.(*Tree)
-	if t := &n.data; t.selected != nil {
-		treeOpen(n, t.selected, true, true)
-		n.Invalidate()
-	}
-}
-
-func treeCollapseAll(data any) {
-	n := data.(*Tree)
-	if t := &n.data; t.selected != nil {
-		treeOpen(n, t.selected, false, true)
-		n.Invalidate()
-	}
-}
-
-func treeRenameSelected(data any) {
-	n := data.(*Tree)
-	if row := (model{n}).Selected(); row >= 0 {
-		n.BeginRename(row)
-	}
-}
-
 // ContextItems offers subtree expansion, collapse and rename only for a selection.
 func (w *Tree) ContextItems() []rasm.MenuItem {
 	if w.data.selected == nil {
@@ -821,19 +798,20 @@ func (w *Tree) ContextItems() []rasm.MenuItem {
 	}
 
 	items := []rasm.MenuItem{
-		{Text: "Expand All", Checked: -1, Enabled: 1, Data: w, Fn: treeExpandAll},
-		{Text: "Collapse All", Checked: -1, Enabled: 1, Data: w, Fn: treeCollapseAll},
+		{Text: "Expand All", Checked: -1, Enabled: 1, Data: w, Fn: func(any) { w.openSelected(true) }},
+		{Text: "Collapse All", Checked: -1, Enabled: 1, Data: w, Fn: func(any) { w.openSelected(false) }},
+		{Text: "-", Checked: -1, Enabled: 1, Data: w},
+		{Text: "Rename", Shortcut: "F2", Checked: -1, Enabled: 1, Data: w, Fn: w.renameSelected},
 	}
 	if w.NoRename {
 		if len(w.data.selected.kids) == 0 {
 			return nil
 		}
 
-		return items
+		return items[:2:2]
 	}
 
-	return append(items, rasm.MenuItem{Text: "-", Checked: -1, Enabled: 1, Data: w},
-		rasm.MenuItem{Text: "Rename", Shortcut: "F2", Checked: -1, Enabled: 1, Data: w, Fn: treeRenameSelected})
+	return items
 }
 
 // A 16-bit limit keeps row arithmetic within an int.
@@ -1186,12 +1164,27 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r rasm.Rect, color [4]uint8) 
 		rd.TextIcon(lr, it.Label(), it.Icon, color, rasm.AlignLeft, w.Enabled())
 	}
 
-	for k := 1; k < ncols && k-1 < len(it.Values); k++ {
-		cr := rasm.R(xs[k], r.Ymin, xs[k+1]-xs[k], r.H())
-		rd.TextIn(cr, it.Values[k-1], color, rasm.AlignLeft, false)
+	left := xs[1]
+	for i, end := range xs[2 : 2+min(ncols-1, len(it.Values))] {
+		rd.TextIn(rasm.R(left, r.Ymin, end-left, r.H()), it.Values[i], color, rasm.AlignLeft, false)
+
+		left = end
 	}
 
 	w.drawRowToggles(rd, it, r)
+}
+
+func (w *Tree) openSelected(open bool) {
+	if selected := w.data.selected; selected != nil {
+		treeOpen(w, selected, open, true)
+		w.Invalidate()
+	}
+}
+
+func (w *Tree) renameSelected(any) {
+	if row := (model{w}).Selected(); row >= 0 {
+		w.BeginRename(row)
+	}
 }
 
 func (w *Tree) drawRowToggles(rd *rasm.Renderer, it *Node, r rasm.Rect) {

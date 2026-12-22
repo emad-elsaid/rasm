@@ -1,7 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // More showcase pages: feedback, data views, editors, motion, layout,
 // menus and screens.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
+
 package main
 
 import (
@@ -738,7 +739,7 @@ func (d *demo) screenPage() rasm.Widget {
 				}
 			}}),
 			label.New(
-				fmt.Sprintf("layout: %s", screenView.Layout()),
+				"layout: "+screenView.Layout(),
 				label.Opt{Muted: true},
 			),
 		),

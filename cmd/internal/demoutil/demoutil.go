@@ -1,6 +1,6 @@
-// The demoutil package: holds the helpers the demo commands share.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// The demoutil package: holds the helpers the demo commands share.
 
 package demoutil
 
@@ -60,7 +60,7 @@ func ARGB(c [4]uint8) uint32 {
 
 // CloseRGB compares two pixels within a per-channel tolerance, ignoring alpha.
 func CloseRGB(a, b uint32, d int) bool {
-	return Near(a, [4]uint8{uint8(b >> 16), uint8(b >> 8), uint8(b), 255}, d)
+	return Near(a, [4]uint8{uint8(b >> 16 & 255), uint8(b >> 8 & 255), uint8(b & 255), 255}, d)
 }
 
 // Check prints a successful check or exits on failure.
@@ -83,16 +83,17 @@ func DumpPNG(win rasm.HostWindow, path string) {
 
 // DumpRaster writes r as a PNG, creating the parent directory.
 func DumpRaster(r *gpu.Raster, path string) error {
-	if dir := filepath.Dir(path); dir != "" && dir != "." {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return err
-		}
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return err
 	}
 
-	f, err := os.Create(path)
+	f, err := os.CreateTemp(dir, ".rasm-*.png")
 	if err != nil {
 		return err
 	}
+
+	defer func() { _ = os.Remove(f.Name()) }()
 
 	if err := png.Encode(f, r.Image()); err != nil {
 		_ = f.Close()
@@ -100,7 +101,11 @@ func DumpRaster(r *gpu.Raster, path string) error {
 		return err
 	}
 
-	return f.Close()
+	if err := f.Close(); err != nil {
+		return err
+	}
+
+	return os.Rename(f.Name(), path)
 }
 
 // CheckTimeout rejects a negative run time; zero means "until closed".

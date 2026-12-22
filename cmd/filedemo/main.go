@@ -1,11 +1,10 @@
-// File browser demo: a live X11 browser on a sample folder, two files
-// selected, with numeric pixel checks for the toolbar, side region,
-// selected row and the date / size columns. Writes the raster to -dump.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Command filedemo checks file browser pixels in a sample or user-selected directory.
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -64,7 +63,7 @@ func makeSample() (dir string, cleanup func(), err error) {
 
 // writeSample fills root with the sample files the row checks expect.
 func writeSample(root string) error {
-	if err := os.MkdirAll(filepath.Join(root, "Projects"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "Projects"), 0o750); err != nil {
 		return err
 	}
 
@@ -87,7 +86,7 @@ func writeSample(root string) error {
 	}
 	for _, f := range files {
 		p := filepath.Join(root, f.name)
-		if err := os.WriteFile(p, make([]byte, f.size), 0o644); err != nil {
+		if err := os.WriteFile(p, make([]byte, f.size), 0o600); err != nil {
 			return err
 		}
 
@@ -343,7 +342,7 @@ func checkInk(
 	}
 
 	if pathNode == nil {
-		return false, fmt.Errorf("filedemo: path field not found")
+		return false, errors.New("filedemo: path field not found")
 	}
 
 	th := list.Ctx().ThemeSnapshot()

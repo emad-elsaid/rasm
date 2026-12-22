@@ -34,11 +34,14 @@ func (w *Window) ClipSet(text string) {
 }
 
 func (w *Window) clip(command uint32, text []uint16) bool {
-	if !w.active || clipCommand.Load() != 0 || len(text) > len(clipText) {
+	n := len(text)
+	if !w.active || clipCommand.Load() != 0 || n > len(clipText) {
 		return false
 	}
 
-	clipLength = int32(copy(clipText[:], text))
+	copy(clipText[:], text)
+
+	clipLength = int32(n)
 
 	clipCommand.Store(command)
 	notify(wake, []byte{1, 0, 0, 0, 0, 0, 0, 0})

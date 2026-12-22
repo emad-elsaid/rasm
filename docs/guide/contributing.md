@@ -11,7 +11,8 @@ in this repository, using `AGENTS.md` for project conventions.
 - Keep renderer fixtures, callbacks and runtime constructors out of package variables, including in tests.
 - Keep lookup tables private and read-only. Return values or copies so callers can't edit shared data.
 - Use a comparable key with a private identity token when objects from different owners must stay distinct.
-- In `anim` and `widgets`, limit package variables to nonempty lookup tables and exported error sentinels.
+- Define error sentinels as typed constants so callers can use `errors.Is` without a writable variable.
+- In `anim` and `widgets`, limit package variables to nonempty lookup tables.
 - Run `go vet ./...`, `golangci-lint run ./...` and the headless tests.
 
 ## Writing documentation

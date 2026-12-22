@@ -1,16 +1,17 @@
 //go:build linux && !js
 
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Linux dmabuf export: render targets whose memory is exported as dmabuf
 // file descriptors, so a Wayland host can hand a finished frame to the
 // compositor without a CPU readback.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
 
 package vulkan
 
 import (
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"syscall"
 	"unsafe"
@@ -381,7 +382,11 @@ func (b *Backend) DrmDevices() (primary, render uint64, ok bool) {
 }
 
 func mkdev(major, minor int64) uint64 {
-	return uint64(unix.Mkdev(uint32(major), uint32(minor)))
+	if major < 0 || major > math.MaxUint32 || minor < 0 || minor > math.MaxUint32 {
+		return 0
+	}
+
+	return unix.Mkdev(uint32(major), uint32(minor))
 }
 
 func (b *Backend) hasDeviceExt(name string) bool {
@@ -510,7 +515,7 @@ func closePlanes(p []DmabufPlane) {
 func dmabufImageInfo(w, h int, ext *externalMemoryImageCreateInfo) imageCreateInfo {
 	return imageCreateInfo{
 		SType: stImageCreateInfo, PNext: unsafe.Pointer(ext), ImageType: vkImageType2D,
-		Format: vkFormatBGRA8UNorm, Extent: extent3D{uint32(w), uint32(h), 1}, MipLevels: 1,
+		Format: vkFormatBGRA8UNorm, Extent: extent3D{frame.Uint32(w), frame.Uint32(h), 1}, MipLevels: 1,
 		ArrayLayers: 1, Samples: vkSampleCount1, Tiling: vkImageTilingDrmModifier,
 		Usage: dmabufImageUsage, SharingMode: vkSharingModeExclusive,
 	}
@@ -553,6 +558,12 @@ func (b *Backend) newDmabufImage(w, h int, fourcc uint32, mods []uint64) (t *dma
 
 		a.getImageSubresourceLayout(b.dev, t.image, &imageSubresource{AspectMask: vkMemoryPlane0Aspect << i}, &sl)
 
+		if sl.Offset > math.MaxUint32 || sl.RowPitch > math.MaxUint32 {
+			closePlanes(out.Planes)
+
+			return t, DmabufImage{}, errors.New("vulkan: dmabuf plane layout exceeds 32 bits")
+		}
+
 		dup, derr := syscall.Dup(int(fd))
 		if derr != nil {
 			closePlanes(out.Planes)
@@ -580,7 +591,7 @@ func (b *Backend) createDmabufFramebuffer(t *dmabufTarget) error {
 
 	fb := framebufferCreateInfo{
 		SType: stFramebufferCreateInfo, RenderPass: b.dma.pass, AttachmentCount: 1, PAttachments: &t.view,
-		Width: uint32(t.w), Height: uint32(t.h), Layers: 1,
+		Width: frame.Uint32(t.w), Height: frame.Uint32(t.h), Layers: 1,
 	}
 	if res := b.api.createFramebuffer(b.dev, &fb, nil, &t.fb); res != 0 {
 		return fmt.Errorf("vulkan: dmabuf framebuffer: %d", res)
@@ -591,7 +602,7 @@ func (b *Backend) createDmabufFramebuffer(t *dmabufTarget) error {
 
 func (b *Backend) allocateDmabufImage(t *dmabufTarget, mods []uint64) error {
 	list := imageDrmModifierListCreateInfo{
-		SType: stImageDrmModifierListCreateInfo, Count: uint32(len(mods)), Modifiers: &mods[0],
+		SType: stImageDrmModifierListCreateInfo, Count: frame.Uint32(len(mods)), Modifiers: &mods[0],
 	}
 	ext := externalMemoryImageCreateInfo{
 		SType: stExternalMemoryImageCreateInfo, PNext: unsafe.Pointer(&list), HandleTypes: vkHandleTypeDmabuf,
@@ -715,7 +726,7 @@ func (b *Backend) ReadDmabufImage(i int, dst []uint32) error {
 	a := b.api
 	bi := bufferCreateInfo{
 		SType:       stBufferCreateInfo,
-		Size:        uint64(n * 4),
+		Size:        deviceSize(n) * 4,
 		Usage:       vkBufferUsageTransferDst,
 		SharingMode: vkSharingModeExclusive,
 	}
@@ -813,7 +824,7 @@ func (b *Backend) copyDmabuf(t *dmabufTarget, buf uint64) error {
 	region := bufferImageCopy{
 		SType:            stBufferImageCopy2,
 		ImageSubresource: imageSubresourceLayers{AspectMask: vkImageAspectColor, LayerCount: 1},
-		ImageExtent:      extent3D{uint32(t.w), uint32(t.h), 1},
+		ImageExtent:      extent3D{frame.Uint32(t.w), frame.Uint32(t.h), 1},
 	}
 	cp := copyImageToBufferInfo2{
 		SType: stCopyImageToBufferInfo2, SrcImage: t.image, SrcImageLayout: vkImageLayoutTransferSrc,

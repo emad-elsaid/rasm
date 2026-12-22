@@ -12,6 +12,7 @@ The [original port record](docs/history/port.md) is historical; no external chec
 - Extensions: embed `rasm.Base`, bind components with `rasm.InitBase`, and implement the capabilities you need.
 - Identity: custom event kinds, accessibility nodes and pixmap frames use comparable keys. Compare them with `==`. They need no registry or process-wide sequence.
 - Shared data: packages keep lookup tables private and return values or copies. Native callbacks, framework bindings and EGL display lifetimes follow their platform's process boundaries.
+- Native resources: each X11 presenter owns its Xlib display and library reference. Metal and Direct3D backends hold their libraries until teardown. Each Cocoa display link owns its frame callback.
 - Ownership: roots and headers must be detached before mounting. Each context drives its own `anim.Player` and wakes only its host. Standalone targets use an explicit player. Callers own custom property IDs through `anim.Properties`. External loop drivers defer `App.Close` until after the loop returns.
 - Interaction motion: `DrawTree` scopes paint tracks to each `Base`. `Context` samples its animation clock once per frame and damages only active widgets. Paint tracks never write model values or invalidate measurement. Layout transitions use `AnimBegin` when size changes.
 - Engine integrations: use `rasm.Context`, `rasm.Host`, `rasm.Renderer` and `gpu.Sink` directly.

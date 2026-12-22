@@ -1,7 +1,8 @@
 //go:build linux && !js
 
-// wp_cursor_shape_manager_v1: the compositor draws the pointer.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// wp_cursor_shape_manager_v1: the compositor draws the pointer.
 
 package wayland
 

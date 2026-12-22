@@ -1,9 +1,9 @@
 //go:build js && wasm
 
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // WebGL presentation for the browser host: attach the backend to the canvas,
 // fall back to the ImageData path on any attach or context failure.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
 
 package wasm
 

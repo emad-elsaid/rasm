@@ -1,13 +1,12 @@
 //go:build linux && !js
 
-// Wayland presents Vulkan frames via DMA-BUF or direct readback into wl_shm.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Wayland presents Vulkan frames via DMA-BUF or direct readback into wl_shm.
 
 package wayland
 
 import (
-	"errors"
 	"fmt"
 	"unsafe"
 
@@ -19,8 +18,14 @@ import (
 // gpuEnv is the renderer switch: RASM_GPU=auto|vulkan|vk|software.
 const gpuEnv = selection.RendererEnv
 
+type sentinel string
+
+func (e sentinel) Error() string {
+	return string(e)
+}
+
 // ErrNoVulkanPresenter means this window cannot use the Vulkan path.
-var ErrNoVulkanPresenter = errors.New("wayland: Vulkan presenter unavailable") // shared: fallback sentinel.
+const ErrNoVulkanPresenter sentinel = "wayland: Vulkan presenter unavailable"
 
 // RendererCandidates lists the Wayland renderers: Vulkan, then software.
 func RendererCandidates() []selection.RendererOption {

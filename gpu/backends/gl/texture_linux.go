@@ -1,8 +1,8 @@
 //go:build linux && !js
 
-// Texture slots, uploads and the image, mesh and text caches.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Texture slots, uploads and the image, mesh and text caches.
 
 package gl
 
@@ -101,7 +101,7 @@ func (b *Backend) uploadRGBA(tex uint32, data []byte, w, h int) error {
 
 	return b.uploadError("texImage2D", func() {
 		b.gl.bindTexture(glTexture2D, tex)
-		b.gl.texImage2D(glTexture2D, 0, glRGBA, int32(w), int32(h), 0,
+		b.gl.texImage2D(glTexture2D, 0, glRGBA, frame.Int32(w), frame.Int32(h), 0,
 			glRGBA, glUnsignedByte, data)
 	})
 }
@@ -374,7 +374,7 @@ func (b *Backend) uploadSubRGBA(tex uint32, x, y, w, h int, pix []byte, pitch in
 
 	return b.uploadError("texSubImage2D", func() {
 		b.gl.bindTexture(glTexture2D, tex)
-		b.gl.texSubImage2D(glTexture2D, 0, int32(x), int32(y), int32(w), int32(h),
+		b.gl.texSubImage2D(glTexture2D, 0, frame.Int32(x), frame.Int32(y), frame.Int32(w), frame.Int32(h),
 			glRGBA, glUnsignedByte, rect)
 	})
 }

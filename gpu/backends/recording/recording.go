@@ -1,6 +1,6 @@
-// The Sink callbacks and explicit operation records behind the trace.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Sink callbacks and explicit operation records behind the trace.
 
 package recording
 

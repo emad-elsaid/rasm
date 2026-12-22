@@ -172,7 +172,7 @@ func taNavigate(rd *rasm.Renderer, n *Textarea, e *rasm.InputEvent) (handled, ke
 
 		taMove(t, end, shift)
 	default:
-		delta := 0
+		var delta int
 
 		switch {
 		case rasm.KeysymIs(ks, "Up"):

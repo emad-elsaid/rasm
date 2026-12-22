@@ -1,14 +1,16 @@
 //go:build linux && !js
 
-// The optional X11 surface: swapchain, acquire, copy and present.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// The optional X11 surface: swapchain, acquire, copy and present.
 
 package vulkan
 
 import (
 	"fmt"
 	"slices"
+
+	"github.com/emad-elsaid/rasm/gpu/backends/internal/frame"
 )
 
 // SurfaceAttached reports whether a window surface was created by the
@@ -136,7 +138,7 @@ func (b *Backend) createSwapchain(w, h int) error {
 
 	f := surfaceFormat{Format: b.targetFmt, ColorSpace: b.swapColor}
 
-	extent := extent2D{uint32(max(w, 1)), uint32(max(h, 1))}
+	extent := extent2D{frame.Uint32(max(w, 1)), frame.Uint32(max(h, 1))}
 	if caps.CurrentExtent.Width != vkQueueFamilyIgnore {
 		extent = caps.CurrentExtent
 	} else {
@@ -395,7 +397,7 @@ func (b *Backend) recordSwapTransfer(img uint64) {
 	if srcW == dstW && srcH == dstH {
 		region := imageCopy2{
 			SType: stImageCopy2, SrcSubresource: sub, DstSubresource: sub,
-			Extent: extent3D{uint32(srcW), uint32(srcH), 1},
+			Extent: extent3D{frame.Uint32(srcW), frame.Uint32(srcH), 1},
 		}
 		ci := copyImageInfo2{
 			SType:          stCopyImageInfo2,
@@ -410,9 +412,9 @@ func (b *Backend) recordSwapTransfer(img uint64) {
 	} else {
 		blit := imageBlit2{
 			SType: stImageBlit2, SrcSubresource: sub,
-			SrcOffsets:     [2]offset3D{{}, {X: int32(srcW), Y: int32(srcH), Z: 1}},
+			SrcOffsets:     [2]offset3D{{}, {X: frame.Int32(srcW), Y: frame.Int32(srcH), Z: 1}},
 			DstSubresource: sub,
-			DstOffsets:     [2]offset3D{{}, {X: int32(dstW), Y: int32(dstH), Z: 1}},
+			DstOffsets:     [2]offset3D{{}, {X: frame.Int32(dstW), Y: frame.Int32(dstH), Z: 1}},
 		}
 		ci := blitImageInfo2{
 			SType:          stBlitImageInfo2,
@@ -463,7 +465,7 @@ func (b *Backend) submitPresent(idx int) error {
 func (b *Backend) presentImage(idx int) int32 {
 	swap := b.swap
 	sem := b.renderSems[idx]
-	index := uint32(idx)
+	index := frame.Uint32(idx)
 	pi := presentInfo{
 		SType:              stPresentInfoKHR,
 		WaitSemaphoreCount: 1,

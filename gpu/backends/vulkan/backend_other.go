@@ -1,8 +1,8 @@
 //go:build !linux || js
 
-// The non-Linux stub: the Vulkan loader lives on the desktop only.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// The non-Linux stub: the Vulkan loader lives on the desktop only.
 
 package vulkan
 

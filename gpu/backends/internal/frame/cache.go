@@ -1,6 +1,6 @@
-// A bounded FIFO cache shared by the presenters' image, mesh and text maps.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// A bounded FIFO cache shared by the presenters' image, mesh and text maps.
 
 package frame
 

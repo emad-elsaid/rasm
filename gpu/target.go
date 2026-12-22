@@ -2,14 +2,17 @@
 
 package gpu
 
-import "errors"
+type sentinel string
 
-// shared: callers distinguish unavailable devices from invalid targets across backends.
-var (
+func (e sentinel) Error() string {
+	return string(e)
+}
+
+const (
 	// ErrNoDevice means the current renderer cannot composite native GPU targets.
-	ErrNoDevice = errors.New("gpu: no native device")
+	ErrNoDevice sentinel = "gpu: no native device"
 	// ErrTarget means a target is closed, unrendered, in use or owned by a different device.
-	ErrTarget = errors.New("gpu: invalid render target")
+	ErrTarget sentinel = "gpu: invalid render target"
 )
 
 // Device is borrowed from a presenter and used only on its owning goroutine.

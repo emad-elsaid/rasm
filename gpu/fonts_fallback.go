@@ -52,9 +52,9 @@ var fallbackRanges = []fallbackRange{
 	{0x1f000, 0x1faff, fallbackSymbols},
 }
 
-func fallbackGroup(cp int) int {
+func fallbackGroup(cp rune) int {
 	for i := range fallbackRanges {
-		if rune(cp) >= fallbackRanges[i].lo && rune(cp) <= fallbackRanges[i].hi {
+		if cp >= fallbackRanges[i].lo && cp <= fallbackRanges[i].hi {
 			return fallbackRanges[i].group
 		}
 	}
@@ -268,7 +268,7 @@ func (tr *TextResources) groupFace(g, bold, style, k, px int) *fontFace {
 }
 
 // groupFind selects the first face covering cp, trying bold before regular for bold text.
-func (tr *TextResources) groupFind(g, style, cp, px int, rs *runScript) *fontFace {
+func (tr *TextResources) groupFind(g, style int, cp rune, px int, rs *runScript) *fontFace {
 	bold := 0
 	if style&FontBold != 0 {
 		bold = 1
@@ -310,7 +310,7 @@ func newRunScript(text []rune, flags int) *runScript {
 }
 
 // Reuse a fallback within one layout even when its file exceeds the cache budget.
-func (rs *runScript) coveringFace(tr *TextResources, path string, style, cp, px int) *fontFace {
+func (rs *runScript) coveringFace(tr *TextResources, path string, style int, cp rune, px int) *fontFace {
 	var f *fontFace
 
 	if rs != nil {
@@ -321,7 +321,7 @@ func (rs *runScript) coveringFace(tr *TextResources, path string, style, cp, px 
 		f = tr.sourceFace(tr.groupSource(path), px, style)
 	}
 
-	if !hasGlyph(f, rune(cp)) {
+	if !hasGlyph(f, cp) {
 		return nil
 	}
 
@@ -338,7 +338,7 @@ func (rs *runScript) coveringFace(tr *TextResources, path string, style, cp, px 
 
 func runHanGroup(rs *runScript) int {
 	for i := 0; rs.han < 0 && i < len(rs.text); i++ {
-		g := fallbackGroup(int(rs.text[i]))
+		g := fallbackGroup(rs.text[i])
 		if g == fallbackKana || g == fallbackHangul {
 			rs.han = g
 		} else {
@@ -354,7 +354,7 @@ func runHanGroup(rs *runScript) int {
 }
 
 // systemFallback searches the character's script before trying all scripts, preferring real bold when requested.
-func (tr *TextResources) systemFallback(cp, style int, rs *runScript, px int) *fontFace {
+func (tr *TextResources) systemFallback(cp rune, style int, rs *runScript, px int) *fontFace {
 	group := fallbackGroup(cp)
 	if group == fallbackHan && rs != nil {
 		han := runHanGroup(rs)

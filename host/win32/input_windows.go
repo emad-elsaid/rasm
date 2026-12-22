@@ -3,6 +3,7 @@
 package win32
 
 import (
+	"math"
 	"strconv"
 	"strings"
 	"unicode/utf16"
@@ -67,11 +68,15 @@ func (w *Window) Warp(x, y int) {
 		return
 	}
 
+	if x < math.MinInt32 || x > math.MaxInt32 || y < math.MinInt32 || y > math.MaxInt32 {
+		return
+	}
+
 	p := point{int32(x), int32(y)}
 	ok, _, _ := user.NewProc("ClientToScreen").Call(w.hwnd, uintptr(unsafe.Pointer(&p)))
 
 	if ok != 0 {
-		_, _, _ = user.NewProc("SetCursorPos").Call(uintptr(p.x), uintptr(p.y))
+		_, _, _ = user.NewProc("SetCursorPos").Call(intArg(p.x), intArg(p.y))
 	}
 }
 
@@ -90,7 +95,7 @@ func (w *Window) input(id, wp, lp uintptr) bool {
 	case 0x100, 0x101, 0x104, 0x105:
 		return w.key(id, wp, lp)
 	case 0x102:
-		w.character(rune(wp), lp)
+		w.character(rune(wp&0xffff), lp)
 	case 0x200, 0x201, 0x202, 0x204, 0x205, 0x207, 0x208, 0x20a, 0x20e:
 		w.mouse(id, wp, lp)
 
@@ -145,16 +150,18 @@ func (w *Window) dropFiles(handle uintptr) {
 	w.ctx.DropFiles(int(p.x), int(p.y), paths)
 }
 
+func signedWord(v uintptr) int32 {
+	return int32(v&0x7fff) - int32(v&0x8000)
+}
+
 func (w *Window) mouse(id, wp, lp uintptr) {
-	x, y := int(int16(lp)), int(int16(lp>>16))
+	p := point{signedWord(lp), signedWord(lp >> 16)}
 	mods := modifiers()
 
 	if id == 0x20a || id == 0x20e {
-		p := point{int32(x), int32(y)}
-
 		_, _, _ = screenToClient.Call(w.hwnd, uintptr(unsafe.Pointer(&p)))
 
-		delta := float32(int16(wp>>16)) / 120
+		delta := float32(signedWord(wp>>16)) / 120
 		dx, dy := float32(0), delta
 
 		if id == 0x20e {
@@ -166,6 +173,7 @@ func (w *Window) mouse(id, wp, lp uintptr) {
 		return
 	}
 
+	x, y := int(p.x), int(p.y)
 	if id == 0x200 {
 		w.motion(x, y, wp, mods)
 
@@ -295,7 +303,7 @@ func (w *Window) character(ch rune, lp uintptr) {
 func pressed(vk uintptr) bool {
 	state, _, _ := getKeyState.Call(vk)
 
-	return int16(state) < 0
+	return state&0x8000 != 0
 }
 
 func modifiers() int {

@@ -1,14 +1,18 @@
 //go:build linux && !js
 
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Hand-written zwlr_layer_shell_v1 / zwlr_layer_surface_v1 bindings: the
 // pinned client ships no wlr-layer-shell protocol. Wire format follows
 // wlr-layer-shell-unstable-v1 (version 4).
-// SPDX-License-Identifier: GPL-3.0-or-later
 
 package wayland
 
 import (
+	"math"
+
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
+	"golang.org/x/sys/unix"
 )
 
 // zwlr_layer_shell_v1.layer
@@ -59,6 +63,12 @@ func (s *layerShell) getLayerSurface(
 	s.Context().Register(ls)
 
 	buf := encodeLayerSurface(s.ID(), surface.ID(), ls.ID(), layer, namespace)
+	if buf == nil {
+		s.Context().Unregister(ls)
+
+		return nil, unix.EMSGSIZE
+	}
+
 	if err := s.Context().WriteMsg(buf, nil); err != nil {
 		s.Context().Unregister(ls)
 
@@ -151,7 +161,7 @@ func (h *hostState) layerConfigure(ls *layerSurface, serial, width, height uint3
 
 	_ = ls.ackConfigure(serial)
 
-	win.configureSize(int32(width), int32(height))
+	win.configureSize(int32(min(width, math.MaxInt32)), int32(min(height, math.MaxInt32)))
 	win.mu.Lock()
 
 	win.configured = true
@@ -186,15 +196,15 @@ func (w *Window) layerPlace() {
 	ww, hh := layerSize(a, lw, lh)
 
 	_ = ls.setSize(ww, hh)
-	_ = ls.setAnchor(uint32(a) & 15)
-	_ = ls.setExclusiveZone(int32(exclusive))
+	_ = ls.setAnchor(uint32(a & 15))
+	_ = ls.setExclusiveZone(coordinate(exclusive))
 }
 
 // layerSize returns zero on each doubly anchored axis so the compositor chooses its size.
 func layerSize(a, lw, lh int) (uint32, uint32) {
 	fillX := a&layerAnchorLeft != 0 && a&layerAnchorRight != 0
 	fillY := a&layerAnchorTop != 0 && a&layerAnchorBottom != 0
-	ww, hh := uint32(lw), uint32(lh)
+	ww, hh := uint32(min(max(lw, 0), math.MaxInt32)), uint32(min(max(lh, 0), math.MaxInt32))
 
 	if fillX {
 		ww = 0

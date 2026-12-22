@@ -1,8 +1,8 @@
 //go:build (!linux || (android && !arm64)) && !windows && (!darwin || ios) && !(js && wasm)
 
-// Platforms without a window host use headless software.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Platforms without a window host use headless software.
 
 package host
 

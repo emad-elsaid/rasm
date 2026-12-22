@@ -386,7 +386,9 @@ func distribute(sizes []int, weights []float32, extra int) {
 		return
 	}
 
-	given, last := 0, -1
+	var last *int
+
+	given := 0
 
 	for k := range sizes {
 		if weights[k] > 0 {
@@ -395,12 +397,12 @@ func distribute(sizes []int, weights []float32, extra int) {
 			sizes[k] += add
 			given += add
 
-			last = k
+			last = &sizes[k]
 		}
 	}
 
-	if last >= 0 {
-		sizes[last] += extra - given // rounding remainder
+	if last != nil {
+		*last += extra - given // rounding remainder
 	}
 }
 

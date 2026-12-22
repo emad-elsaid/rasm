@@ -1,15 +1,14 @@
 //go:build linux && !js
 
-// GLES2 entry points, loaded with purego from libGLESv2 or eglGetProcAddress.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// GLES2 entry points, loaded with purego from libGLESv2 or eglGetProcAddress.
 
 package gl
 
 import (
 	"fmt"
 	"runtime"
-	"unsafe"
 
 	"github.com/ebitengine/purego"
 
@@ -63,7 +62,7 @@ const (
 type glAPI struct {
 	lib uintptr
 
-	getString         func(uint32) unsafe.Pointer
+	getString         func(uint32) *byte
 	getError          func() uint32
 	getIntegerv       func(uint32, *int32)
 	viewport          func(int32, int32, int32, int32)
@@ -79,7 +78,7 @@ type glAPI struct {
 	pixelStorei       func(uint32, int32)
 
 	createShader       func(uint32) uint32
-	shaderSource       func(uint32, int32, []uintptr, uintptr)
+	shaderSource       func(uint32, int32, []*byte, uintptr)
 	compileShader      func(uint32)
 	getShaderiv        func(uint32, uint32, *int32)
 	getShaderInfoLog   func(uint32, int32, *int32, []byte)
@@ -126,7 +125,7 @@ type glAPI struct {
 func loadGL(proc func(string) uintptr) (*glAPI, error) {
 	lib, err := purego.Dlopen("libGLESv2.so.2", purego.RTLD_NOW)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrNoGL, err)
+		return nil, fmt.Errorf("%w: %w", ErrNoGL, err)
 	}
 
 	sym := func(name string) uintptr {
@@ -264,8 +263,7 @@ func (g *glAPI) compileStage(kind uint32, src string) (uint32, error) {
 	sh := g.createShader(kind)
 
 	csrc := append([]byte(src), 0)
-	ptrs := []uintptr{uintptr(unsafe.Pointer(&csrc[0]))}
-	g.shaderSource(sh, 1, ptrs, 0)
+	g.shaderSource(sh, 1, []*byte{&csrc[0]}, 0)
 	runtime.KeepAlive(csrc)
 	g.compileShader(sh)
 
@@ -275,7 +273,7 @@ func (g *glAPI) compileStage(kind uint32, src string) (uint32, error) {
 
 	if ok == 0 {
 		log := g.infoLog(func(buf []byte, n *int32) {
-			g.getShaderInfoLog(sh, int32(len(buf)), n, buf)
+			g.getShaderInfoLog(sh, glShaderInfoLogLimit, n, buf)
 		})
 		g.deleteShader(sh)
 
@@ -312,7 +310,7 @@ func (g *glAPI) buildProgram() (uint32, error) {
 
 	if ok == 0 {
 		log := g.infoLog(func(buf []byte, n *int32) {
-			g.getProgramInfoLog(prog, int32(len(buf)), n, buf)
+			g.getProgramInfoLog(prog, glShaderInfoLogLimit, n, buf)
 		})
 		g.deleteProgram(prog)
 
@@ -335,7 +333,7 @@ func (g *glAPI) infoLog(read func(buf []byte, n *int32)) string {
 	}
 
 	if int(n) > len(buf) {
-		n = int32(len(buf))
+		n = glShaderInfoLogLimit
 	}
 
 	return string(buf[:n])

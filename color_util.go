@@ -1,6 +1,6 @@
-// Shared colour helpers the kernel and the colour features use.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Shared colour helpers the kernel and the colour features use.
 
 package rasm
 
@@ -20,7 +20,7 @@ func ParseHex(s string, alpha float32) ([4]float32, bool) {
 
 	var v [4]uint32
 
-	v[3] = uint32(IRound(alpha * 255))
+	v[3] = uint32(ClampF(alpha, 0, 1)*255 + 0.5)
 
 	for i := range len(s) / 2 {
 		u, err := strconv.ParseUint(s[2*i:2*i+2], 16, 8)

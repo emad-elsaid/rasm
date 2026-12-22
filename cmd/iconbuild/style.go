@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -27,7 +28,7 @@ func pathStyles(text string) []style {
 
 	for {
 		t, err := d.Token()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			return paths
 		}
 
@@ -106,7 +107,7 @@ func transform(m rasterx.Matrix2D, value string) rasterx.Matrix2D {
 	}
 }
 
-func (s style) strokeCode(p oksvg.SvgPath) string {
+func (s *style) strokeCode(p oksvg.SvgPath) string {
 	if s.stroke == "none" {
 		return "nil"
 	}
@@ -120,7 +121,7 @@ func (s style) strokeCode(p oksvg.SvgPath) string {
 	return fmt.Sprintf("&stroke{%#v,%d,%d,%d}", ink, int32(p.LineWidth*64), int32(p.MiterLimit*64), p.LineJoin)
 }
 
-func (s style) gradientCode(icon *oksvg.SvgIcon, p oksvg.SvgPath) string {
+func (s *style) gradientCode(icon *oksvg.SvgIcon, p oksvg.SvgPath) string {
 	if !strings.HasPrefix(s.fill, "url(") {
 		return "nil"
 	}

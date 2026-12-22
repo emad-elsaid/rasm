@@ -1,8 +1,8 @@
 //go:build linux && !js
 
-// Library probes shared by the native backends.
-//
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Library probes shared by the native backends.
 
 package dl
 

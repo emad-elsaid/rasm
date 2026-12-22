@@ -1,7 +1,8 @@
 //go:build linux && !js
 
-// Seat, input, cursor and clipboard half of the Wayland host.
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Seat, input, cursor and clipboard half of the Wayland host.
 
 package wayland
 
@@ -452,7 +453,7 @@ func (h *hostState) keyboardKey(e wl.KeyboardKeyEvent) {
 }
 
 func (h *hostState) keyboardModifiers(e wl.KeyboardModifiersEvent) {
-	if h.xkbState != nil {
+	if h.xkbState != nil && e.Group <= 255 {
 		h.xkbState.UpdateMask(xkb.ModMask(e.ModsDepressed), xkb.ModMask(e.ModsLatched),
 			xkb.ModMask(e.ModsLocked), 0, 0, xkb.Group(e.Group))
 	}

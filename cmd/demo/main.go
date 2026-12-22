@@ -1,5 +1,6 @@
-// Demo: -mode raster (gpu widgets), rasm (node tree) or ui (configured widgets).
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+// Command demo renders raster primitives, a widget tree or a live UI selected by -mode.
 package main
 
 import (

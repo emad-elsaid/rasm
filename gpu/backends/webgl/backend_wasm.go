@@ -1,9 +1,9 @@
 //go:build js && wasm
 
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // The WebGL2/WebGL1 presenter: context setup, the Sink wiring, texture
 // caches and the per-frame flush.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
 
 package webgl
 
@@ -460,7 +460,7 @@ func (b *Backend) initText() {
 // initSink wires the Sink callbacks. Image and Text are the presenter's
 // own; the builder owns the rest, including Font.
 func (b *Backend) initSink() {
-	s := b.batch.Sink().(*gpu.FuncSink)
+	s := b.batch.Sink()
 
 	s.BeginFrameFunc = b.beginFrame
 	s.EndFrameFunc = b.endFrame
@@ -552,7 +552,7 @@ func (b *Backend) endFrame() error {
 
 			tex := b.blank
 			if d.Texture <= frame.TargetSlot {
-				tex = b.targets.Sample(d.Texture).(*surface).tex
+				tex = frame.Sample[*surface](&b.targets, d.Texture).tex
 			} else if d.Texture >= 0 && d.Texture < len(b.textures) {
 				tex = b.textures[d.Texture]
 			}

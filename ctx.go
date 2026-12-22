@@ -158,21 +158,23 @@ func (s *contextAnimation) forget(subtree *Base) {
 		}
 	}
 
-	for i := len(s.Anim) - 1; i >= 0; i-- {
-		if !s.Anim[i].IsWithin(subtree) {
-			continue
+	for i, v := range slices.Backward(s.Anim) {
+		if v.IsWithin(subtree) {
+			s.removeTransition(i)
 		}
-
-		last := len(s.Anim) - 1
-
-		s.Anim[i] = s.Anim[last]
-		s.AnimStart[i] = s.AnimStart[last]
-		s.AnimFrom[i] = s.AnimFrom[last]
-		s.Anim[last] = nil
-		s.Anim = s.Anim[:last]
-		s.AnimStart = s.AnimStart[:last]
-		s.AnimFrom = s.AnimFrom[:last]
 	}
+}
+
+func (s *contextAnimation) removeTransition(i int) {
+	last := len(s.Anim) - 1
+
+	s.Anim[i] = s.Anim[last]
+	s.AnimStart[i] = s.AnimStart[last]
+	s.AnimFrom[i] = s.AnimFrom[last]
+	s.Anim[last] = nil
+	s.Anim = s.Anim[:last]
+	s.AnimStart = s.AnimStart[:last]
+	s.AnimFrom = s.AnimFrom[:last]
 }
 
 func (s *contextAnimation) clear() {

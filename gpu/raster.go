@@ -54,6 +54,18 @@ type paint struct {
 	a   int    // 0..256
 }
 
+func clampByte(v int) byte {
+	if v < 0 {
+		return 0
+	}
+
+	if v > 255 {
+		return 255
+	}
+
+	return byte(v)
+}
+
 func clampi(v, lo, hi int) int {
 	return min(max(v, lo), hi)
 }
@@ -92,12 +104,12 @@ func expf(a float32) float32 {
 
 // paintFrom packs a float color for alpha mode: 0xFF000000 when kept.
 func paintFrom(alpha uint32, c [4]float32) paint {
-	r := int(clampf(c[0], 0, 1)*255 + 0.5)
-	g := int(clampf(c[1], 0, 1)*255 + 0.5)
-	b := int(clampf(c[2], 0, 1)*255 + 0.5)
+	r := uint32(clampf(c[0], 0, 1)*255 + 0.5)
+	g := uint32(clampf(c[1], 0, 1)*255 + 0.5)
+	b := uint32(clampf(c[2], 0, 1)*255 + 0.5)
 
 	return paint{
-		rgb: uint32(r)<<16 | uint32(g)<<8 | uint32(b) | alpha,
+		rgb: r<<16 | g<<8 | b | alpha,
 		a:   int(clampf(c[3], 0, 1)*256 + 0.5),
 	}
 }
@@ -209,9 +221,9 @@ func (r *Raster) Image() *image.NRGBA {
 
 		if r.alpha == 0 {
 			for x, v := range row {
-				dst[4*x+0] = byte(v >> 16)
-				dst[4*x+1] = byte(v >> 8)
-				dst[4*x+2] = byte(v)
+				dst[4*x+0] = byte(v >> 16 & 255)
+				dst[4*x+1] = byte(v >> 8 & 255)
+				dst[4*x+2] = byte(v & 255)
 				dst[4*x+3] = 255
 			}
 
@@ -375,14 +387,21 @@ func (r *Raster) FillRect(x, y, w, h float32, rgba [4]float32) {
 }
 
 func (p paint) span(row []uint32, a, b, factor int, keep bool) {
+	if a >= b || factor <= 0 {
+		return
+	}
+
+	row = row[a:b]
 	if factor >= 256 {
-		for i := a; i < b; i++ {
+		for i := range row {
 			row[i] = p.rgb
 		}
-	} else if factor > 0 {
-		for i := a; i < b; i++ {
-			row[i] = blend(row[i], p.rgb, uint32(factor), keep)
-		}
+
+		return
+	}
+
+	for i, dst := range row {
+		row[i] = blend(dst, p.rgb, uint32(factor), keep)
 	}
 }
 
@@ -432,7 +451,7 @@ func roundEdges(row []uint32, x0, x1, sa, sb int, cx, bx, qy, rad float32, p pai
 		if qx <= 0 && qy <= 0 {
 			d = max(qx, qy) - rad
 			if d <= -0.5 {
-				row[px] = p.over(row[px], int(p.a), keep)
+				row[px] = p.over(row[px], p.a, keep)
 
 				continue
 			}
@@ -529,7 +548,7 @@ func widgetSpan(row []uint32, sy, x, y, w, h, safe float32, x0, x1 int, pInner p
 		if sb <= sa {
 			sa, sb = x1, x1
 		} else {
-			pInner.span(row, sa, sb, int(pInner.a), keep)
+			pInner.span(row, sa, sb, pInner.a, keep)
 		}
 	}
 
@@ -926,13 +945,14 @@ func (r *Raster) Points(co [][2]float32, col [][4]float32, size float32) {
 		return
 	}
 
-	if len(col) < len(co) {
-		co = co[:len(col)]
-	}
-
 	rad := max(0.5, size*0.5)
-	for i := range co {
-		r.Circle(co[i][0], co[i][1], rad, 0, col[i])
+
+	for i, point := range co {
+		if i >= len(col) {
+			break
+		}
+
+		r.Circle(point[0], point[1], rad, 0, col[i])
 	}
 }
 
@@ -1037,6 +1057,9 @@ func (r *Raster) fillRectKeep(x, y, w, h float32, rgba [4]float32, keep bool) {
 	}
 
 	fx0, fx1, fy0, fy1 := x, x+w, y, y+h
+	ix0 := clampi(int(ceilf(fx0)), x0, x1)
+	ix1 := clampi(int(floorf(fx1)), ix0, x1)
+
 	for py := y0; py < y1; py++ {
 		cy := min(fy1, float32(py)+1) - max(fy0, float32(py))
 		if cy <= 0 {
@@ -1044,11 +1067,8 @@ func (r *Raster) fillRectKeep(x, y, w, h float32, rgba [4]float32, keep bool) {
 		}
 
 		row := r.row(py)
-		// fully covered interior span
-		ix0 := clampi(int(ceilf(fx0)), x0, x1)
 
-		ix1 := clampi(int(floorf(fx1)), x0, x1)
-		for px := x0; px < ix0 && px < x1; px++ {
+		for px := x0; px < ix0; px++ {
 			cx := min(fx1, float32(px)+1) - max(fx0, float32(px))
 			putCov(&row[px], p, cx*cy, keep)
 		}
@@ -1060,10 +1080,7 @@ func (r *Raster) fillRectKeep(x, y, w, h float32, rgba [4]float32, keep bool) {
 
 		p.span(row, ix0, ix1, factor, keep)
 
-		// trailing partial column(s); when the rect sits inside one pixel
-		// the leading loop already covered it (ix1 < ix0)
-		from := max(ix1, ix0)
-		for px := from; px < x1; px++ {
+		for px := ix1; px < x1; px++ {
 			cx := min(fx1, float32(px)+1) - max(fx0, float32(px))
 			putCov(&row[px], p, cx*cy, keep)
 		}
@@ -1119,7 +1136,7 @@ func (r *Raster) roundRectKeep(x, y, w, h, radius float32, rgba [4]float32, keep
 			sb = clampi(int(floorf(cx+ih-0.5))+1, x0, x1)
 
 			if sb > sa {
-				p.span(row, sa, sb, int(p.a), keep)
+				p.span(row, sa, sb, p.a, keep)
 			} else {
 				sa, sb = x1, x0
 			}

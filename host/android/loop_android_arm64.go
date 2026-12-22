@@ -177,6 +177,10 @@ func (w *Window) tick() error {
 	return w.draw()
 }
 
+func signedCoord(v uint64) int {
+	return int(v&0x7fffffff) - int(v&0x80000000)
+}
+
 func (w *Window) dispatch(kind, a, b, c uint64) {
 	switch kind {
 	case 0:
@@ -198,7 +202,7 @@ func (w *Window) dispatch(kind, a, b, c uint64) {
 	case 6:
 		w.frames++
 	case 8:
-		w.content = image.Rect(int(int32(b)), int(int32(b>>32)), int(int32(c)), int(int32(c>>32)))
+		w.content = image.Rect(signedCoord(b), signedCoord(b>>32), signedCoord(c), signedCoord(c>>32))
 		w.layout()
 	case 9:
 		w.touch(a, b, c)
@@ -213,10 +217,19 @@ func (w *Window) dispatch(kind, a, b, c uint64) {
 			w.full = true
 		}
 	case 13:
-		w.insets = image.Rectangle{Min: image.Pt(int(uint32(b)), int(b>>32)), Max: image.Pt(int(uint32(c)), int(c>>32))}
+		w.insets = image.Rectangle{
+			Min: image.Pt(int(b&math.MaxUint32), int(b>>32)),
+			Max: image.Pt(int(c&math.MaxUint32), int(c>>32)),
+		}
 		w.layout()
 	case 14:
-		w.edit(int(a), uint32(b))
+		if a > math.MaxInt32 {
+			editorBusy.Store(0)
+
+			return
+		}
+
+		w.edit(int(a), uint32(b&math.MaxUint32))
 	}
 
 	if kind <= 6 {
@@ -236,7 +249,7 @@ func (w *Window) retrySurface() {
 }
 
 func (w *Window) setExtent(a uint64) {
-	w.screen = image.Rect(0, 0, int(uint32(a)), int(a>>32))
+	w.screen = image.Rect(0, 0, int(a&math.MaxUint32), int(a>>32))
 	w.layout()
 }
 
@@ -277,7 +290,11 @@ func (w *Window) touch(a, b, c uint64) {
 
 	var phase int
 
-	id := uint32(a)
+	if c > math.MaxInt64 {
+		return
+	}
+
+	id := uint32(a & math.MaxUint32)
 
 	switch a >> 32 {
 	case 0, 5:
@@ -298,7 +315,7 @@ func (w *Window) touch(a, b, c uint64) {
 		return
 	}
 
-	x := math.Float32frombits(uint32(b)) - float32(w.view.Min.X)
+	x := math.Float32frombits(uint32(b&math.MaxUint32)) - float32(w.view.Min.X)
 	y := math.Float32frombits(uint32(b>>32)) - float32(w.view.Min.Y)
 	w.ctx.Touch(int(id), phase, x, y, time.Duration(c), 0)
 	w.Request()

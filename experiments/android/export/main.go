@@ -67,5 +67,5 @@ func main() {
 		panic("unexpected Go linker output")
 	}
 
-	check(os.WriteFile(os.Args[2], data, 0o644))
+	check(os.WriteFile(os.Args[2], data, 0o600))
 }

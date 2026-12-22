@@ -1,10 +1,10 @@
 //go:build linux && !js
 
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Voluntary loader: libvulkan.so.1 through purego, no cgo. Instance and
 // device entry points are resolved with vkGetInstanceProcAddr, as the
 // loader contract requires.
-//
-// SPDX-License-Identifier: GPL-3.0-or-later
 
 package vulkan
 
@@ -137,7 +137,7 @@ type api struct {
 func loadVulkan() (*api, uintptr, error) {
 	lib, err := purego.Dlopen("libvulkan.so.1", purego.RTLD_NOW)
 	if err != nil {
-		return nil, 0, fmt.Errorf("%w: %v", ErrNoVulkan, err)
+		return nil, 0, fmt.Errorf("%w: %w", ErrNoVulkan, err)
 	}
 
 	a := &api{}

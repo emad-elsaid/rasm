@@ -1,7 +1,9 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Color demo: a swatch opens the color picker popup in a real X11
 // window, with the alpha slider, hex field and dropper, then numeric
 // pixel checks and a PNG dump.
-// SPDX-License-Identifier: GPL-3.0-or-later
+
 package main
 
 import (

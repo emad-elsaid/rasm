@@ -142,7 +142,10 @@ func (ctx *Context) updateFrames() {
 
 		c.wantFrame = false
 		c.lastW, c.lastH = n.W, n.H
-		n.Widget.(Framer).Frame()
+
+		if f, ok := n.Widget.(Framer); ok {
+			f.Frame()
+		}
 	}
 }
 

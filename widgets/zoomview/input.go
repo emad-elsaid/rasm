@@ -114,6 +114,7 @@ func (v *ZoomView) Drag(e *rasm.InputEvent) int {
 	v.end = v.World(rasm.ClampI(e.X, r.Xmin, r.Xmax-1), rasm.ClampI(e.Y, r.Ymin, r.Ymax-1))
 
 	switch v.mode {
+	case idle, pan, vertical, horizontal:
 	case measure, box:
 		v.end = v.snap(v.end)
 	case lasso:
@@ -140,6 +141,7 @@ func (v *ZoomView) Release(e *rasm.InputEvent) int {
 	a, b := v.start, v.end
 
 	switch mode {
+	case idle, pan:
 	case measure:
 		v.measurement = Selection{a, b}
 		if f := v.opt.OnMeasure; f != nil {

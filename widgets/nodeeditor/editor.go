@@ -829,6 +829,7 @@ func (editor *NodeEditor) Drag(e *rasm.InputEvent) int {
 
 	d.curX, d.curY = e.X, e.Y
 	switch d.mode {
+	case modeNone, modeBox, modeLink:
 	case modePan:
 		rasm.Relayout(editor)
 
@@ -898,6 +899,7 @@ func (editor *NodeEditor) Release(e *rasm.InputEvent) int {
 
 	d.mode = modeNone
 	switch mode {
+	case modeNone, modePan, modeZoom, modeValue:
 	case modeLink:
 		ni, input, k, ok := socketAt(editor, e.X, e.Y)
 		if ok && input == d.linkFromOutput {
@@ -934,6 +936,7 @@ func (editor *NodeEditor) Release(e *rasm.InputEvent) int {
 func (editor *NodeEditor) Cancel() {
 	d := &editor.data
 	switch d.mode {
+	case modeNone, modeBox, modeCut:
 	case modeMove:
 		for _, kid := range editor.nodes {
 			kid.State.X = kid.State.DragX0

@@ -3,8 +3,7 @@
 package gpu
 
 import (
-	"hash/maphash"
-	"math/rand/v2"
+	"encoding/binary"
 	"strings"
 	"sync/atomic"
 	"unsafe"
@@ -16,47 +15,47 @@ type widthCache struct {
 }
 
 type widthTable struct {
-	hot   atomic.Uint32
 	slots []atomic.Pointer[measuredWidth]
 	used  int64
 	next  int
 }
 
 type measuredWidth struct {
-	identity *maphash.Seed
+	identity *uint64
 	text     string
 	width    float32
 }
+
+const widthMix = 0x9e3779b97f4a7c15
 
 // Keep only the slot identity so cached widths cannot pin an evicted font.
 func (w *measuredWidth) matches(key runKey) bool {
 	return w != nil && w.identity == key.slot.identity && w.text == key.text
 }
 
+func widthHash(h uint64, text string) uint64 {
+	for i := range len(text) {
+		h = (h ^ uint64(text[i])) * 1099511628211
+	}
+
+	return (h ^ h>>32) * widthMix
+}
+
 func (c *widthCache) measure(key runKey) float32 {
-	t := c.table.Load()
-	if t != nil {
-		if hit := t.slots[t.hot.Load()].Load(); hit.matches(key) {
+	if t := c.table.Load(); t != nil {
+		if hit := t.slots[t.primary(key)].Load(); hit.matches(key) {
+			return hit.width
+		}
+
+		if hit := t.slots[t.secondary(key)].Load(); hit.matches(key) {
 			return hit.width
 		}
 	}
 
-	hash := maphash.String(*key.slot.identity, key.text)
-	if t != nil {
-		a, b := t.indices(hash)
-		if hit := t.slots[a].Load(); hit.matches(key) {
-			t.promote(a)
+	return c.miss(key)
+}
 
-			return hit.width
-		}
-
-		if hit := t.slots[b].Load(); hit.matches(key) {
-			t.promote(b)
-
-			return hit.width
-		}
-	}
-
+func (c *widthCache) miss(key runKey) float32 {
 	var width float32
 
 	if run, found := key.slot.owner.runs.get(key); found {
@@ -65,26 +64,32 @@ func (c *widthCache) measure(key runKey) float32 {
 		width = measureRun(key.slot, key.text)
 	}
 
-	c.store(key, hash, width)
+	c.store(key, width)
 
 	return width
 }
 
-// Sample promotions to avoid a shared write on every rotating label.
-func (t *widthTable) promote(i int) {
-	if byte(rand.Uint64()) == 0 {
-		t.hot.Store(uint32(i))
+// Probe by length and suffix first; only collisions need a full text hash.
+func (t *widthTable) primary(key runKey) int {
+	text := key.text
+	h := *key.slot.identity + uint64(len(text))
+
+	if len(text) >= 4 {
+		h ^= uint64(binary.LittleEndian.Uint32([]byte(text[len(text)-4:])))
+	} else {
+		h = widthHash(h, text)
 	}
+
+	return int((h * widthMix >> 32) * uint64(len(t.slots)) >> 32)
 }
 
-// Two independent positions keep colliding labels from continually displacing each other.
-func (t *widthTable) indices(hash uint64) (int, int) {
-	n := uint64(len(t.slots))
+func (t *widthTable) secondary(key runKey) int {
+	h := widthHash(*key.slot.identity, key.text)
 
-	return int(uint64(uint32(hash)) * n >> 32), int((hash >> 32) * n >> 32)
+	return int((h >> 32) * uint64(len(t.slots)) >> 32)
 }
 
-func (c *widthCache) store(key runKey, hash uint64, width float32) {
+func (c *widthCache) store(key runKey, width float32) {
 	s := key.slot
 	s.owner.mu.Lock()
 	defer s.owner.mu.Unlock()
@@ -107,7 +112,7 @@ func (c *widthCache) store(key runKey, hash uint64, width float32) {
 		c.table.Store(t)
 	}
 
-	a, b := t.indices(hash)
+	a, b := t.primary(key), t.secondary(key)
 	first, second := t.slots[a].Load(), t.slots[b].Load()
 
 	if first.matches(key) || second.matches(key) {
@@ -128,7 +133,6 @@ func (c *widthCache) store(key runKey, hash uint64, width float32) {
 
 	entry := &measuredWidth{s.identity, strings.Clone(key.text), width}
 	t.slots[a].Store(entry)
-	t.hot.Store(uint32(a))
 
 	t.used += cost
 }
