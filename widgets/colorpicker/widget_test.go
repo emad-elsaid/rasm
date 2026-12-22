@@ -74,7 +74,7 @@ func TestNew(t *testing.T) {
 		require.Equal(t, "picker", p.Type())
 		require.Len(t, p.Kids, 9)
 
-		require.Same(t, sw, p.TestSource())
+		require.Equal(t, "#3366CC", p.Hex.Text)
 		require.NotNil(t, p.Circle)
 		require.NotNil(t, p.ValueStrip)
 		require.Nil(t, p.Square)
@@ -194,19 +194,24 @@ func TestColorPicker_SetHSV(t *testing.T) {
 
 		// a gray keeps the hue
 		p.SetHSV(0.42, 0.8, 1)
-		p.TestSetRGB([3]float32{0.5, 0.5, 0.5})
+
+		p.Hex.Text = "#808080"
+		p.Hex.OnChange()
 		require.InDelta(t, 0.42, p.HSV()[0], 1e-5)
 		require.InDelta(t, 0, p.HSV()[1], 1e-5)
 
 		// black keeps the saturation
 		p.SetHSV(0.42, 0.7, 1)
-		p.TestSetRGB([3]float32{0, 0, 0})
+
+		p.Hex.Text = "#000000"
+		p.Hex.OnChange()
 		require.InDelta(t, 0.42, p.HSV()[0], 1e-5)
 		require.InDelta(t, 0.7, p.HSV()[1], 1e-5)
 		require.InDelta(t, 0, p.HSV()[2], 1e-5)
 
 		// alpha follows the alpha slider
-		p.TestSetRGB([3]float32{0.2, 0.4, 0.8})
+		p.Hex.Text = "#3366CC"
+		p.Hex.OnChange()
 
 		rgb := swatchRGB(sw)
 

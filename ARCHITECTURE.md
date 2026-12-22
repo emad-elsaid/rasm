@@ -59,6 +59,8 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `icons` | Independently linkable artwork rasterized at the requested size and tint. `go generate ./icons` rebuilds SVG definitions and a test-only list. | gpu only |
 | `shell` | [Desktop integration](docs/guide/hosts.md#desktop-shell): each `Session` owns application identity, tray callbacks and in-memory history. Hosts schedule tray events and windows handle progress. | rasm and internal/desktop |
 | `internal/desktop` | Shared progress states, Linux session bus calls and per-window KDE job views. | no module package |
+| `internal/rename` | Platform-specific file moves that refuse to overwrite an existing path. | no module package |
+| `widgets/filelist` | Directory listing, selection and file operations. | widget dependencies and internal/rename |
 | `a11y` | Accessibility tree, reader state and lifecycle hooks owned by each context. | rasm only |
 | `host` | Window host selection: picks the Win32, X11, Wayland, Cocoa, Android or wasm host for the platform. | rasm and the host sub-packages; never app |
 | `host/android` | One ARM64 NativeActivity, ordered input, soft keyboard and software presentation. Android's looper owns native views and buffers; the Go UI loop owns the context. | rasm, gpu and host/selection |
@@ -71,9 +73,9 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `host/wayland` | Pure-Go native Wayland window host. | gpu, gpu/backends, rasm, internal/desktop and host helpers; never app |
 | `host/internal/livelock` | Serializes live-window tests across test binaries. | no module package |
 | `widgets/*` | Concrete widgets, constructors, options and behavior. | rasm, internal/colorfield and other widget packages; no app or host |
-| `widgets/table` | Typed columns, sorting, filtering and resizing over shared row layout and scrolling. | rasm and widgets/internal/rowview |
+| `widgets/table` | Typed columns, sorting, filtering and resizing over shared row layout and scrolling. | rasm and widgets/list |
 | `widgets/timeline` | Track layout, child clipping, time navigation and transactional event edits. Applications own clip sources and playback. | rasm |
-| `widgets/video` | Player, MP4 demuxing, H.264 decoding and playback timing. | rasm, gpu, gpu/imbuf, internal/imagecache and widgets/internal/objectfit |
+| `widgets/video` | Player, MP4 demuxing, H.264 decoding and playback timing. | rasm, gpu, gpu/imbuf, internal/imagecache and widgets/image |
 | `widgets/zoomview` | Camera, guides, selection and measurement around an ordinary child. | rasm |
 | `app` | Application lifecycle, window and service wiring. | rasm, gpu, host, accessibility and widgets |
 | `coretest` | Virtual-time interaction recording and replay. | rasm, gpu |
@@ -85,4 +87,4 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 
 **Boundary enforcement.** `internal/architecture` checks direct imports and the transitive production dependencies of the kernel, widgets, app and Hello on native, Android, WASM, macOS and Windows. Keep optional capabilities in their owning packages. Adding an external dependency to a widget requires an explicit scope in `lightweight`; importing it through a helper still counts. Applications select [image decoders](docs/guide/media.md) themselves.
 
-**Plugin contract.** Each `widgets/<name>` package defines one widget and its `New` constructor in `widget.go`. Pass required inputs, then a single `Opt` value from `opt.go` if configurable, then any variadic children. The result is a concrete pointer. `TestBase_BaseWidget` checks this contract and requires `widget_test.go`. Shared implementations live under `widgets/internal`. Constructors bind embedded components explicitly, e.g. `rasm.InitBase(w, &w.Caption, &w.LeadingIcon)`. Widgets without components call `rasm.InitBase(w)`. A plugin imports the kernel and the lower-level widget packages it composes. Apps import the feature packages they use. Widget names are metadata, never used for lookup.
+**Plugin contract.** Each `widgets/<name>` package defines one widget and its `New` constructor in `widget.go`. Pass required inputs, then a single `Opt` value from `opt.go` if configurable, then any variadic children. The result is a concrete pointer. `TestBase_BaseWidget` checks this contract and requires `widget_test.go`. Concrete widgets own shared behavior. Screen owns the tile graph; Area manages its regions. Filelist owns directory state and operations; Filebrowser composes the controls and places menus. Constructors bind embedded components explicitly, e.g. `rasm.InitBase(w, &w.Caption, &w.LeadingIcon)`. Widgets without components call `rasm.InitBase(w)`. A plugin imports the kernel and the lower-level widget packages it composes. Apps import the feature packages they use. Widget names are metadata, never used for lookup.

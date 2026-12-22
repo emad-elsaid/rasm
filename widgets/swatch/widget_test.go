@@ -6,10 +6,10 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/stretchr/testify/require"
 )
 
@@ -69,7 +69,7 @@ func TestSwatch_Measure(t *testing.T) {
 func TestSwatch_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 	sw := New("", rasm.Color{1, 1, 1, 1}, Opt{})
-	r := fieldtest.Frame(rd, 96, 20)
+	r := coretest.Frame(rd, 96, 20)
 
 	sw.Color = [4]float32{1, 0, 0, 1}
 	sw.Label = ""
@@ -81,7 +81,7 @@ func TestSwatch_Draw(t *testing.T) {
 	require.Less(t, (px>>8)&0xFF, uint32(20), "green channel")
 
 	// half alpha: the right half shows the checker through the color
-	r = fieldtest.Frame(rd, 96, 20)
+	r = coretest.Frame(rd, 96, 20)
 	sw.Color = [4]float32{1, 0, 0, 0.5}
 	sw.Draw(rd)
 

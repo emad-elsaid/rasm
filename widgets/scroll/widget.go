@@ -5,6 +5,7 @@ package scroll
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/scrollbar"
 )
 
 // Scroll provides a vertical viewport for a single child.
@@ -158,17 +159,11 @@ func (n *Scroll) Hit(x, y int) *rasm.Base {
 	return nil
 }
 
-func scrollThumb(rd *rasm.Renderer, n *Scroll) (ty, th float32) {
+func scrollThumb(rd *rasm.Renderer, n *Scroll) (float32, float32) {
 	ch := max(1, scrollContentH(rd, n))
-	ms := scrollMax(rd, n)
-
-	th = max(float32(rd.Unit()), float32(n.H)*min(1, float32(n.H)/float32(ch)))
-
-	frac := float32(0)
-
-	if ms != 0 {
-		frac = float32(n.Scroll) / float32(ms)
-	}
+	ms := max(0, ch-n.H)
+	th := max(float32(rd.Unit()), float32(n.H)*min(1, float32(n.H)/float32(ch)))
+	frac := float32(n.Scroll) / float32(max(1, ms))
 
 	return float32(n.Y) + (float32(n.H)-th)*frac, th
 }
@@ -183,10 +178,10 @@ func scrollSet(rd *rasm.Renderer, n *Scroll, v int) {
 // Press jumps to a track click and records the starting offset for dragging.
 func (n *Scroll) Press(e *rasm.InputEvent) int {
 	rd := rasm.RendererOf(n)
-	ty, th := scrollThumb(rd, n)
+	top, size := scrollThumb(rd, n)
 
-	if !(float32(e.Y) >= ty && float32(e.Y) < ty+th) { // click the track: jump
-		frac := (float32(e.Y) - float32(n.Y) - th*0.5) / max(1, float32(n.H)-th)
+	if float32(e.Y) < top || float32(e.Y) >= top+size {
+		frac := (float32(e.Y-n.Y) - size/2) / max(1, float32(n.H)-size)
 		scrollSet(rd, n, int(rasm.ClampF(frac, 0, 1)*float32(scrollMax(rd, n))))
 	}
 
@@ -198,9 +193,9 @@ func (n *Scroll) Press(e *rasm.InputEvent) int {
 // Drag translates vertical thumb movement into a content offset.
 func (n *Scroll) Drag(e *rasm.InputEvent) int {
 	rd := rasm.RendererOf(n)
-	_, th := scrollThumb(rd, n)
-	span := max(1, float32(n.H)-th)
-	scrollSet(rd, n, int(float64(float32(n.DragStart))+float64(e.Dy)*float64(scrollMax(rd, n))/float64(span)))
+	_, size := scrollThumb(rd, n)
+	delta := float64(e.Dy) * float64(scrollMax(rd, n)) / float64(max(1, float32(n.H)-size))
+	scrollSet(rd, n, int(float64(float32(n.DragStart))+delta))
 
 	return 1
 }
@@ -248,9 +243,8 @@ func (n *Scroll) DrawTree(rd *rasm.Renderer) {
 	if scrollLaneW(rd, n) > 0 {
 		ty, th := scrollThumb(rd, n)
 		bw := BarWidth(rd)
-		w := rd.WidgetState(&rd.Theme.Scroll, rasm.StateOf(n))
 		track := rasm.R(n.X+n.W-bw*3/4, n.Y, bw/2, n.H)
 		slider := rasm.R(track.Xmin, int(ty)+1, bw/2, int(th)-2)
-		rd.WidgetScroll(&w, track, slider, n.Pressed())
+		scrollbar.DrawTrack(rd, &n.Base, track, slider)
 	}
 }

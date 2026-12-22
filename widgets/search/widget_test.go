@@ -6,7 +6,8 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
+	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
@@ -21,7 +22,7 @@ func TestNew(t *testing.T) {
 		require.True(t, s.Live)
 		require.Equal(t, "SEARCH", s.Icon.Name())
 
-		ctx, _, s := fieldtest.Layout(t, New("", Opt{}))
+		ctx, _, s := coretest.LayoutField(t, column.New(column.Opt{}), New("", Opt{}))
 		// Pressing the magnifier still starts editing.
 		require.Equal(t, 1, ctx.Press(s.X+2, s.Y+s.H/2, 0))
 		require.Same(t, s.BaseWidget(), ctx.Focus)
@@ -31,20 +32,20 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("SearchDrawsMagnifier", func(t *testing.T) {
-		ctx, root, s := fieldtest.Layout(t, New("", Opt{}))
+		ctx, root, s := coretest.LayoutField(t, column.New(column.Opt{}), New("", Opt{}))
 
 		ctx.LayoutDirty = true
 		ctx.Layout()
 
-		fieldtest.Draw(rd, root)
+		coretest.Draw(rd, root)
 
-		icon := fieldtest.CountAbove(rd.R, s.X, s.Y, s.X+rd.IconSize()+4, s.Y+s.H, 90)
+		icon := coretest.CountAbove(rd.R, s.X, s.Y, s.X+rd.IconSize()+4, s.Y+s.H, 90)
 		require.Positive(t, icon, "the magnifier paints over the field")
 
-		_, root2, tf := fieldtest.Layout(t, text.New("", "", text.Opt{}))
-		fieldtest.Draw(rd, root2)
+		_, root2, tf := coretest.LayoutField(t, column.New(column.Opt{}), text.New("", "", text.Opt{}))
+		coretest.Draw(rd, root2)
 
-		plain := fieldtest.CountAbove(
+		plain := coretest.CountAbove(
 			rd.R,
 			tf.X,
 			tf.Y,

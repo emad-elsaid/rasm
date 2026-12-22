@@ -6,9 +6,10 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/internal/menutest"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
@@ -23,7 +24,7 @@ func (*popupFixture) WidgetInfo() rasm.Metadata {
 
 func TestNew(t *testing.T) {
 	t.Run("MenubuttonHoverSwitchesOpenMenu", func(t *testing.T) {
-		ctx, root := menutest.PickerRig(t)
+		ctx, root := coretest.PickerRig(t, column.New(column.Opt{}))
 		bar := New(Opt{})
 		root.Add(bar)
 
@@ -109,7 +110,7 @@ func TestNew(t *testing.T) {
 
 func TestMenubar_Arrange(t *testing.T) {
 	rd := rasm.NewRenderer()
-	ctx, root := menutest.PickerRig(t)
+	ctx, root := coretest.PickerRig(t, column.New(column.Opt{}))
 	bar := New(Opt{})
 	root.Add(bar)
 
@@ -140,10 +141,10 @@ func TestMenubar_Arrange(t *testing.T) {
 	require.Equal(t, 300-p-rw, right.X)
 	require.Equal(t, p, file.Y)
 
-	r := menutest.DrawRig(rd, 300, 30)
+	r := coretest.Frame(rd, 300, 30)
 	bar.Draw(rd)
 
-	px := menutest.Pixel(r, bar.W/2, bar.H/2)
+	px := coretest.Pixel(r, bar.W/2, bar.H/2)
 	require.Equal(
 		t,
 		rasm.RGBA(rasm.DefaultTheme().HeaderBg),

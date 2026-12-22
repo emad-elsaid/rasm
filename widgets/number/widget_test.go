@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/stretchr/testify/require"
 )
 
@@ -451,7 +451,7 @@ func TestNumber_MultiDrag(t *testing.T) {
 
 func TestNumber_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
-	r := fieldtest.Frame(rd, 140, 40)
+	r := coretest.Frame(rd, 140, 40)
 
 	num := New("", 0, Opt{})
 

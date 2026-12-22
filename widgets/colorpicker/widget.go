@@ -12,7 +12,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/hsvcircle"
 	"github.com/emad-elsaid/rasm/widgets/hsvsquare"
 	"github.com/emad-elsaid/rasm/widgets/huestrip"
-	"github.com/emad-elsaid/rasm/widgets/internal/pickerpart"
 	"github.com/emad-elsaid/rasm/widgets/slider"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/valuestrip"
@@ -48,7 +47,7 @@ func New(swatch Source) *ColorPicker {
 	rasm.InitBase(p)
 	p.place.Reset()
 
-	p.hsv[0], p.hsv[1], p.hsv[2] = pickerpart.RGBToHSV(color[0], color[1], color[2])
+	p.hsv[0], p.hsv[1], p.hsv[2] = huestrip.RGBToHSV(color[0], color[1], color[2])
 	if swatch.SquarePicker() {
 		p.Square = hsvsquare.New(p)
 		p.HueStrip = huestrip.New(p)
@@ -185,7 +184,7 @@ func (p *ColorPicker) SetHSV(h, s, v float32) {
 }
 
 func (p *ColorPicker) rgba() [4]float32 {
-	r, g, b := pickerpart.HSVToRGB(p.hsv[0], p.hsv[1], p.hsv[2])
+	r, g, b := huestrip.HSVToRGB(p.hsv[0], p.hsv[1], p.hsv[2])
 
 	return [4]float32{r, g, b, p.alpha}
 }
@@ -237,7 +236,7 @@ func (p *ColorPicker) apply() {
 }
 
 func (p *ColorPicker) setRGB(rgb [3]float32) {
-	h, s, v := pickerpart.RGBToHSV(rgb[0], rgb[1], rgb[2])
+	h, s, v := huestrip.RGBToHSV(rgb[0], rgb[1], rgb[2])
 	if s == 0 {
 		h = p.hsv[0] // Preserve hue through shades of gray.
 	}
@@ -313,4 +312,13 @@ func (p *ColorPicker) addFields() {
 	p.Add(p.Dropper)
 
 	p.Dropper.OnClick = p.sample
+}
+
+// Source supplies the color and display settings edited by a picker.
+type Source interface {
+	rasm.Widget
+	ColorValue() rasm.Color
+	SetValueColor(rasm.Color)
+	AlphaEnabled() bool
+	SquarePicker() bool
 }

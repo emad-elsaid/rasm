@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package filemodel
+// Package rename moves files without replacing existing destinations.
+package rename
 
 import (
 	"errors"
@@ -8,8 +9,8 @@ import (
 	"syscall"
 )
 
-// RenameCheck is the fallback without renameat2: link is atomic and never replaces, directories are refused.
-func RenameCheck(from, to string) error {
+// Link is the fallback without renameat2: link is atomic and never replaces, directories are refused.
+func Link(from, to string) error {
 	st, err := os.Lstat(from)
 	if err != nil {
 		return &os.LinkError{Op: "rename", Old: from, New: to, Err: err}

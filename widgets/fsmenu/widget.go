@@ -5,34 +5,23 @@ package fsmenu
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/internal/filemodel"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/filelist"
 )
-
-type binding = filemodel.Link
 
 // Fsmenu displays one category of file browser places.
 type Fsmenu struct {
 	rasm.Base
-	rasm.HoverIndex
-
-	binding
+	filelist.PlaceMenu
 }
 
 // New creates an independent bookmarks menu.
 func New() *Fsmenu {
-	w := &Fsmenu{binding: filemodel.BookmarksLink()}
-	rasm.InitBase(w, &w.HoverIndex)
+	w := &Fsmenu{}
+	rasm.InitBase(w)
+	w.InitBookmarks(&w.Base)
 
 	return w
-}
-
-const fbPlacesPad = 0.2
-
-// BindPlaces sets the browser category displayed by the menu.
-func (w *Fsmenu) BindPlaces(link filemodel.Link) {
-	if filemodel.Of(link) != nil {
-		w.binding = link
-	}
 }
 
 // WidgetInfo registers the places menu as an interactive widget.
@@ -40,130 +29,100 @@ func (w *Fsmenu) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "fsmenu", Flags: rasm.ClsInteractive}
 }
 
-func fbPlacesPadPx(rd *rasm.Renderer) int {
-	return int(fbPlacesPad * float32(rd.Unit()))
+func fbPlacesPadPx(unit int) int {
+	return int(0.2 * float32(unit))
 }
 
 // Measure reserves six UI units of width and at least one padded row.
 func (w *Fsmenu) Measure(rd *rasm.Renderer) (int, int) {
-	f, cat := filemodel.Places(w.binding)
+	f, cat := w.Places()
 	rows := max(1, len(f.Places[cat]))
+	u := rd.Unit()
 
-	return 6 * rd.Unit(), rows*rd.Unit() + 2*fbPlacesPadPx(rd)
+	return 6 * u, rows*u + 2*fbPlacesPadPx(u)
 }
 
-func fbPlacesRowAt(n *Fsmenu, y int) int {
-	f, cat := filemodel.Places(n.binding)
-	rd := rasm.RendererOf(n)
-	pad := fbPlacesPadPx(rd)
-	i := (y - n.Y - pad) / rd.Unit()
+// Arrange replaces changed rows so a pending click cannot navigate to a different path.
+func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
+	f, cat := w.Places()
+	places := f.Places[cat]
 
-	if y >= n.Y+pad && i < len(f.Places[cat]) {
-		return i
+	for len(w.Kids) > len(places) {
+		w.Kids[len(w.Kids)-1].Free()
+	}
+
+	if len(places) == 0 {
+		return
+	}
+
+	u := rd.Unit()
+	pad := fbPlacesPadPx(u)
+
+	for i, pl := range places {
+		b := rasm.As[*button.Button](w.Child(i))
+		if b == nil || b.Desc != pl.Path || b.Text != pl.Label || b.Icon != pl.Icon {
+			if b != nil {
+				b.Free()
+			}
+
+			b = button.New(pl.Label, button.Opt{
+				Icon: pl.Icon, Desc: pl.Path, PassEnter: true,
+				OnClick: func() { w.navigate(i, pl.Path) },
+			})
+
+			w.AddAt(b, i)
+		}
+
+		rasm.Arrange(b, w.X+pad, w.Y+pad+i*u, w.W-2*pad, u, rd)
+	}
+}
+
+// DrawTree uses the browser's list colors and left alignment for place buttons.
+func (w *Fsmenu) DrawTree(rd *rasm.Renderer) {
+	f, _ := w.Places()
+	box := rd.Theme.Box
+	rd.WidgetBox(&box, rasm.NodeRect(w), rasm.CnrAll, nil)
+
+	for i, kid := range w.Kids {
+		b := rasm.As[*button.Button](kid)
+		row := rasm.NodeRect(b)
+		state := rasm.Btoi(b.Desc == f.Dir)*rasm.STSelect | rasm.Btoi(b.Hovered())*rasm.STHover
+		col := rd.ListItem(i, row, state)
+		rd.TextIcon(row, b.Text, b.Icon, col, rasm.AlignLeft, true)
+	}
+}
+
+func fbPlacesHot(n *Fsmenu) int {
+	f, cat := n.Places()
+	for i, b := range n.Kids {
+		if b.Hovered() && i < len(f.Places[cat]) && f.Places[cat][i].Path == b.Desc {
+			return i
+		}
 	}
 
 	return -1
 }
 
-// fbPlacesHot is the hovered row, -1 once the list changed under it.
-func fbPlacesHot(n *Fsmenu) int {
-	f, cat := filemodel.Places(n.binding)
-	places := f.Places[cat]
-
-	if n.Hot < 0 || n.Hot >= len(places) || places[n.Hot].Path != n.Desc {
-		return -1
-	}
-
-	return n.Hot
-}
-
-// Draw paints the places in panel order with their icons and labels.
-func (w *Fsmenu) Draw(rd *rasm.Renderer) {
-	f, cat := filemodel.Places(w.binding)
-	places := f.Places[cat]
-	u := rd.Unit()
-	pad := fbPlacesPadPx(rd)
-	r := rasm.NodeRect(w)
-	box := rd.Theme.Box
-	rd.WidgetBox(&box, r, rasm.CnrAll, nil)
-
-	for i, pl := range places {
-		row := rasm.R(w.X+pad, w.Y+pad+i*u, w.W-2*pad, u)
-		active := pl.Path == f.Dir // the current folder
-		st := 0
-
-		if active {
-			st |= rasm.STSelect
-		}
-
-		if i == fbPlacesHot(w) && w.Hovered() {
-			st |= rasm.STHover
-		}
-
-		col := rd.ListItem(i, row, st)
-		rd.TextIcon(row, pl.Label, pl.Icon, col, rasm.AlignLeft, true)
-	}
-}
-
-// PointerMove updates the hovered row and its path tooltip.
-func (w *Fsmenu) PointerMove(e *rasm.InputEvent) int {
-	i := fbPlacesRowAt(w, e.Y)
-	if i != w.Hot || fbPlacesHot(w) != i {
-		w.Hot = i
-		if i >= 0 {
-			f, cat := filemodel.Places(w.binding)
-
-			w.Desc = f.Places[cat][i].Path
-		} else {
-			w.Desc = ""
-		}
-
-		rasm.Invalidate(w)
-	}
-
-	return 0
-}
-
-// Leave clears the row highlight.
-func (w *Fsmenu) Leave() int {
-	w.Hot = -1
-	rasm.Invalidate(w)
-
-	return 0
-}
-
-// Press navigates to the place under the pointer.
-func (w *Fsmenu) Press(e *rasm.InputEvent) int {
-	f, cat := filemodel.Places(w.binding)
-	i := fbPlacesRowAt(w, e.Y)
-
-	if i < 0 {
-		return 0
-	}
-
-	filemodel.Navigate(f, f.Places[cat][i].Path, true)
-
-	return 1
-}
-
 // Key handles Delete or X over bookmarks and recent directories.
 func (w *Fsmenu) Key(e *rasm.InputEvent) int {
-	f, cat := filemodel.Places(w.binding)
-	removable := cat == filemodel.FBCatBookmarks || cat == filemodel.FBCatRecent
+	f, cat := w.Places()
+	removable := cat == filelist.FBCatBookmarks || cat == filelist.FBCatRecent
 	hot := fbPlacesHot(w)
 
 	if !removable || hot < 0 ||
 		!rasm.KeysymIs(e.Keysym, "Delete") && !rasm.KeysymIs(e.Keysym, "x") {
-		return 0 // bubbles up to the browser's keymap
+		return 0
 	}
 
-	filemodel.PlaceRemove(f, cat, hot)
-
-	w.Hot = -1
-
-	filemodel.SaveBookmarks(f)
-	rasm.Relayout(w)
-	rasm.Invalidate(w)
+	f.PlaceRemove(cat, hot)
+	f.SaveBookmarks()
 
 	return 1
+}
+
+func (w *Fsmenu) navigate(i int, path string) {
+	f, cat := w.Places()
+	if i < len(f.Places[cat]) && f.Places[cat][i].Path == path {
+		f.Navigate(path, true)
+	}
 }

@@ -6,7 +6,6 @@ package search
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
-	"github.com/emad-elsaid/rasm/widgets/internal/textfield"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
@@ -20,7 +19,7 @@ func New(value string, o Opt) *Search {
 
 	w.Icon = icons.Search()
 	w.Live = true
-	textfield.Configure(&w.Field, "", value, textfield.Options(o))
+	w.Configure("", value, text.Opt(o))
 	w.SetPlaceholder(o.Placeholder)
 
 	if !o.Icon.IsZero() {

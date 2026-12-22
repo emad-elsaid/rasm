@@ -4,18 +4,101 @@ package filebrowser
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"testing"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/internal/filemodel"
-
-	"github.com/emad-elsaid/rasm"
 	"github.com/stretchr/testify/require"
 )
 
 func TestNew(t *testing.T) {
+	t.Run("Submission refreshes recent places", func(t *testing.T) {
+		dir := t.TempDir()
+		fb := New(dir, Opt{Mode: FBModeDirectory})
+		fb.SetBookmarksFile(filepath.Join(dir, "bookmarks"))
+
+		s := coretest.New(fb, 1000, 720)
+
+		defer s.Close()
+
+		s.Frame()
+		fb.Execute()
+		s.Frame()
+
+		recent := fb.state.PlaceMenus[FBCatRecent].Menu
+		require.Len(t, recent.Kids, 1)
+
+		other := t.TempDir()
+		fb.SetDir(other)
+		fb.Execute()
+		s.Frame()
+		require.Len(t, recent.Kids, 2)
+		require.Equal(t, other, filepath.Clean(recent.Kids[0].Desc))
+
+		fb.SetDir(dir)
+		fb.Execute()
+		s.Frame()
+		require.Len(t, recent.Kids, 2)
+		require.Equal(t, dir, filepath.Clean(recent.Kids[0].Desc))
+	})
+
+	t.Run("Bookmark navigation and deletion", func(t *testing.T) {
+		dir, target := t.TempDir(), t.TempDir()
+		path := filepath.Join(dir, "bookmarks")
+		require.NoError(t, os.WriteFile(path, []byte("[Bookmarks]\n"+target+"\n"), 0o600))
+
+		fb := New(dir, Opt{})
+		s := coretest.New(fb, 1000, 720)
+
+		defer s.Close()
+
+		s.Frame()
+		fb.SetBookmarksFile(path)
+		s.Frame()
+
+		list := fb.state.PlaceMenus[FBCatBookmarks].Menu
+		require.Len(t, list.Kids, 1)
+
+		b := list.Kids[0]
+		x, y := b.X+b.W/2, b.Y+b.H/2
+		s.Motion(x, y, 0)
+		require.Same(t, b, s.Ctx.Hover)
+
+		s.Key("", "Return", rasm.Ctrl)
+		require.Equal(t, dir, filepath.Clean(fb.Dir()))
+		s.KeyRelease("Return", rasm.Ctrl)
+
+		s.Key("", "KP_Enter", 0)
+		s.KeyRelease("KP_Enter", 0)
+		s.Frame()
+
+		s.Press(x, y, 0)
+		s.Release(x+list.W, y, 0)
+		require.Equal(t, dir, filepath.Clean(fb.Dir()))
+
+		s.Press(x, y, 0)
+		fb.SetBookmarksFile(filepath.Join(dir, "empty"))
+		s.Frame()
+		require.Empty(t, list.Kids)
+
+		s.Release(x, y, 0)
+		require.Equal(t, dir, filepath.Clean(fb.Dir()))
+
+		fb.SetBookmarksFile(path)
+		s.Frame()
+		s.Click(x, y, 0)
+		require.Equal(t, target, filepath.Clean(fb.Dir()))
+
+		s.Frame()
+		s.Motion(x, y, 0)
+		s.Key("", "Delete", 0)
+		s.Frame()
+		require.Empty(t, list.Kids)
+	})
+
 	t.Run("LightInlineRename", func(t *testing.T) {
 		dir := t.TempDir()
 		require.NoError(t, os.WriteFile(filepath.Join(dir, "example.txt"), nil, 0o600))
@@ -98,10 +181,10 @@ func TestNew(t *testing.T) {
 		f := w.state
 		require.NotNil(t, f)
 		require.Same(t, w, f.Self)
-		require.Same(t, f, filemodel.Of(w.List().FileLink()))
+		require.Same(t, f, w.List().Browser())
 
-		for i, n := range w.lists {
-			model, category := filemodel.Places(n.FileLink())
+		for i, menu := range f.PlaceMenus {
+			model, category := menu.Places()
 			require.Same(t, f, model)
 			require.Equal(t, FBCategory(i), category)
 		}
@@ -167,4 +250,102 @@ func (w *dialogWindow) Close() {
 
 func (w *dialogWindow) Free() {
 	w.freed++
+}
+
+func TestExpandUser(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	require.Equal(t, filepath.Join(home, "renders"), expandUser("~/renders"))
+	require.Equal(t, "~unknown:invalid/renders", expandUser("~unknown:invalid/renders"))
+
+	want := "~root/renders"
+	data, err := os.ReadFile("/etc/passwd")
+
+	if !os.IsNotExist(err) {
+		require.NoError(t, err)
+
+		if match := regexp.MustCompile(`(?m)^root:(?:[^:\n]*:){4}([^:\n]*)`).FindSubmatch(data); match != nil {
+			want = filepath.Join(string(match[1]), "renders")
+		}
+	}
+
+	require.Equal(t, want, expandUser("~root/renders"))
+}
+
+func TestFilebrowser_SetMode(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0o600))
+
+	n := New("", Opt{})
+	f := n.state
+
+	f.BookmarksPath = filepath.Join(t.TempDir(), "bookmarks.txt")
+	f.Navigate(dir, false)
+
+	w := n
+	require.Equal(t, FBModeOpen, w.Mode())
+	w.SetMode(FBModeSave)
+	require.Equal(t, FBModeSave, f.Mode)
+	require.Equal(t, "Save", f.BExec.Text)
+
+	w.SetMultiple(true)
+	require.True(t, w.Multiple())
+	w.SetShowHidden(true)
+	require.True(t, f.ShowHidden())
+	require.True(t, w.ShowHidden())
+	w.SetSort(FBSortTime)
+	require.Equal(t, FBSortTime, f.Sort)
+	w.SetInvert(true)
+	require.True(t, f.Invert)
+
+	require.Equal(t, f.VisibleCount(), w.Count())
+
+	width, height := w.DialogSize()
+	require.Equal(t, fbDialogW*rasm.RendererOf(n).Unit(), width)
+	require.Equal(t, fbDialogH*rasm.RendererOf(n).Unit(), height)
+
+	t.Run("filters", func(t *testing.T) {
+		w.SetFilters([]string{"Text\t.txt", "All\t*"})
+		require.Len(t, f.Filters, 2)
+		require.Equal(t, []string{"Text", "All"}, f.FilterDD.Items)
+		w.SetFilter(0)
+		require.Zero(t, w.Filter())
+	})
+
+	t.Run("file path property", func(t *testing.T) {
+		w.SetDir(dir)
+
+		p := filepath.Join(dir, "sub", "name.txt")
+		require.NoError(t, os.Mkdir(filepath.Join(dir, "sub"), 0o750))
+		w.SetFile(p)
+		require.Equal(t, filepath.Join(dir, "sub")+string(os.PathSeparator), f.Dir)
+		require.Equal(t, "name.txt", f.Fname.Text)
+		require.Equal(t, "name.txt", w.File())
+	})
+
+	t.Run("overwrite label", func(t *testing.T) {
+		w.SetDir(dir)
+		w.SetFile(filepath.Join(dir, "a.txt"))
+		w.SetMode(FBModeSave)
+		require.Equal(t, "Overwrite", f.BExec.Text) // saving over a file wins
+		w.SetFile(filepath.Join(dir, "new.txt"))
+		w.SetButton("Pick")
+		require.Equal(t, "Pick", f.BExec.Text) // the custom label otherwise
+	})
+
+	t.Run("getters", func(t *testing.T) {
+		require.Equal(t, f.Dir, w.Dir())
+		require.Equal(t, FBSortTime, w.Sort())
+		require.True(t, w.Invert())
+	})
+
+	t.Run("state", func(t *testing.T) {
+		w.SetState(FBStateChosen)
+		require.Equal(t, FBStateChosen, f.State)
+		w.SetState(FBStateCancelled)
+		require.Equal(t, FBStateCancelled, f.State)
+		w.SetState(FBStateBrowsing)
+		require.Equal(t, FBStateBrowsing, f.State)
+	})
 }

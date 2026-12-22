@@ -12,12 +12,13 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
-	"github.com/emad-elsaid/rasm/widgets/internal/rowview"
+	"github.com/emad-elsaid/rasm/widgets/list"
 )
 
 // Tree presents expandable items as a flattened sequence of visible rows.
 type Tree struct {
-	rowview.State
+	rasm.Base
+	list.State
 	toggling *Node
 	data     treeData
 }
@@ -66,7 +67,7 @@ type treeData struct {
 func New(roots []*Node, o Opt) *Tree {
 	widget := &Tree{data: treeData{guides: true}}
 
-	widget.State = rowview.New(model{widget})
+	widget.Init(model{widget})
 	rasm.InitBase(widget, &widget.HoverIndex, &widget.RowCount, &widget.VerticalScroll, &widget.IconItems)
 
 	o.Apply(widget)
@@ -633,7 +634,7 @@ func treeIndent(n *Tree) int {
 
 func treeColX(n *Tree, k int) int {
 	t := &n.data
-	right := n.X + n.W - rowview.Pad(n) - n.BarWidth()
+	right := n.X + n.W - list.Pad(n) - n.BarWidth()
 
 	return right - (t.ncolumns-k)*rasm.RendererOf(n).Unit()
 }
@@ -937,7 +938,7 @@ func RowRect(n *Tree, row int) rasm.Rect {
 		return rasm.Rect{}
 	}
 
-	return rasm.R(n.X+rowview.Pad(n), n.RowY(row), n.W-2*rowview.Pad(n)-n.BarWidth(), n.RowHeight())
+	return rasm.R(n.X+list.Pad(n), n.RowY(row), n.W-2*list.Pad(n)-n.BarWidth(), n.RowHeight())
 }
 
 // SetRowIcon installs a custom row mark drawing callback.
@@ -1084,7 +1085,7 @@ func (m model) PressRow(row int, e *rasm.InputEvent) bool {
 	t := &w.data
 	it := t.rows[row]
 	ind := treeIndent(w)
-	ax := w.X + rowview.Pad(w) + t.depth[row]*ind
+	ax := w.X + list.Pad(w) + t.depth[row]*ind
 
 	if len(it.kids) != 0 && e.X >= ax && e.X < ax+ind {
 		treeOpen(w, it, !it.Expanded, rasm.EvShift(e)) // Shift: recursively
@@ -1141,7 +1142,7 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r rasm.Rect, color [4]uint8) 
 	}
 
 	ncols := min(16, max(len(w.Headers), len(it.Values)+1))
-	xs := rowview.Columns(ncols, r.Xmin, right-r.Xmin)
+	xs := list.Columns(ncols, r.Xmin, right-r.Xmin)
 	lrX := ax + ind - rasm.RendererOf(w).Pad()/2
 
 	if t.flat {

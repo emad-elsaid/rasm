@@ -12,7 +12,8 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	tabsw "github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/stretchr/testify/require"
 )
 
@@ -30,6 +31,33 @@ func overflowSide(rd *rasm.Renderer, h int) *Sidetabs {
 }
 
 func TestNew(t *testing.T) {
+	t.Run("TabPageIdentity", func(t *testing.T) {
+		var missing *label.Label
+
+		for _, side := range []bool{false, true} {
+			page := label.New("second", label.Opt{})
+
+			var tabs interface {
+				rasm.Widget
+				Select(int)
+				Page() rasm.Widget
+			}
+
+			if side {
+				tabs = New([]SideTab{{Page: missing}, {Page: page}}, Opt{})
+			} else {
+				tabs = tabsw.New([]tabsw.Tab{{Page: missing}, {Page: page}}, tabsw.Opt{})
+			}
+
+			var source rasm.Widget
+
+			rasm.On(tabs, rasm.Handlers{Change: func(w rasm.Widget) { source = w }})
+			tabs.Select(1)
+			require.Same(t, tabs, source)
+			require.Same(t, page, tabs.Page())
+		}
+	})
+
 	n := New(nil, Opt{})
 	n.SetIcons([]icons.Icon{icons.ObjectData()})
 	require.Len(t, n.ItemIcons, 1)
@@ -208,7 +236,7 @@ func fillSentinel(r *gpu.Raster, w, h int) {
 
 func TestSidetabs_DrawTree(t *testing.T) {
 	rd := rasm.NewRenderer()
-	r := fieldtest.Frame(rd, 300, 300)
+	r := coretest.Frame(rd, 300, 300)
 	fillSentinel(r, 300, 300)
 
 	sentinel := pixel(r, 0, 0)

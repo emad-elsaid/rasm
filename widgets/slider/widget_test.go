@@ -9,7 +9,6 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/stretchr/testify/require"
 )
@@ -125,7 +124,7 @@ func TestNew(t *testing.T) {
 
 	t.Run("SliderDraw", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		r := fieldtest.Frame(rd, 140, 40)
+		r := coretest.Frame(rd, 140, 40)
 
 		sl := New("", 0, Opt{})
 

@@ -6,10 +6,12 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/internal/menutest"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -18,9 +20,46 @@ func popoverPad() int {
 }
 
 func TestPopover_Press(t *testing.T) {
+	t.Run("editing in a popover keeps the panel open", func(t *testing.T) {
+		field := text.New("", "draft", text.Opt{})
+		panel := New("Edit", Opt{}, field)
+		s := coretest.New(column.New(column.Opt{}, panel), 480, 360)
+
+		defer s.Close()
+
+		menu.Bind(s.Ctx)
+		s.Frame()
+		s.Click(10, 10, 0)
+		s.Frame()
+		require.Equal(t, 1, s.Ctx.PopupCount())
+
+		x, y := field.X+5, field.Y+field.H/2
+		s.Click(x, y, 0)
+		s.Key("", "a", rasm.Ctrl)
+
+		edit := field.Edit
+
+		require.NotNil(t, edit)
+		s.Ctx.ContextMenu(x, y, 0)
+		s.Frame()
+		require.Equal(t, 2, s.Ctx.PopupCount())
+
+		m := rasm.As[*menu.Menu](s.Ctx.Popup(1))
+		r := m.RowRect(4)
+		require.Equal(t, "Copy", m.RowText(4))
+		s.Ctx.ContextMenu(r.Xmin+5, r.Ymin+5, 0)
+		require.Same(t, edit, field.Edit)
+
+		s.Click(r.Xmin+5, r.Ymin+5, 0)
+		s.Frame()
+		require.Equal(t, "draft", s.Clipboard())
+		require.Equal(t, 1, s.Ctx.PopupCount())
+		require.Same(t, edit, field.Edit)
+	})
+
 	t.Run("PopoverPressOpensAndClosesPanel", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		ctx, root := menutest.PickerRig(t)
+		ctx, root := coretest.PickerRig(t, column.New(column.Opt{}))
 		p := New("", Opt{})
 
 		p.Text = "Options"
@@ -61,7 +100,7 @@ func TestPopover_Press(t *testing.T) {
 		require.Same(t, p.BaseWidget(), body.Parent)
 
 		// the popover draws its text over a menubut backdrop
-		r := menutest.DrawRig(rd, 160, 40)
+		r := coretest.Frame(rd, 160, 40)
 
 		p.X, p.Y, p.W, p.H = 10, 5, 90, rasm.Unit()
 		p.DrawTree(rd)
@@ -70,7 +109,7 @@ func TestPopover_Press(t *testing.T) {
 
 		for y := p.Y; y < p.Y+p.H; y++ {
 			for x := p.X; x < p.X+p.W/2; x++ {
-				if menutest.Pixel(r, x, y) != 0 {
+				if coretest.Pixel(r, x, y) != 0 {
 					ink++
 				}
 			}
@@ -81,8 +120,8 @@ func TestPopover_Press(t *testing.T) {
 
 	t.Run("PopoverPanelDrawsMenuBack", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		r := menutest.DrawRig(rd, 200, 120)
-		ctx, root := menutest.PickerRig(t)
+		r := coretest.Frame(rd, 200, 120)
+		ctx, root := coretest.PickerRig(t, column.New(column.Opt{}))
 
 		ctx.WinW, ctx.WinH = 200, 120
 		_ = root
@@ -109,14 +148,14 @@ func TestPopover_Press(t *testing.T) {
 		drawer.Draw(rd)
 
 		bg := rasm.RGBA(rasm.DefaultTheme().MenuBack.Inner)
-		px := menutest.Pixel(r, pp.X+pp.W/2, pp.Y+pp.H/2)
+		px := coretest.Pixel(r, pp.X+pp.W/2, pp.Y+pp.H/2)
 		require.InDelta(t, bg[2], float64(px&0xFF)/255, 0.03)
 	})
 }
 
 func TestBody(t *testing.T) {
 	t.Run("PopoverBodySurvivesClose", func(t *testing.T) {
-		ctx, root := menutest.PickerRig(t)
+		ctx, root := coretest.PickerRig(t, column.New(column.Opt{}))
 		pop := New("", Opt{})
 
 		pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24

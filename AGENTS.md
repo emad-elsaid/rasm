@@ -74,6 +74,7 @@ See [developer workflows](docs/guide/contributing.md) for fixture replay, inspec
 
 ## Widget packages
 
+- Prefer existing widgets for parts with their own interaction, hover, focus or tooltip. Draw decoration directly. For specialized gestures or virtualized content, reuse shared behavior when child widgets would add complexity.
 - Use one widget model everywhere, including demos and app code: embed `rasm.Base` directly or through a shared implementation, call `rasm.InitBase` and implement behavior on the widget itself.
 - Never add a parallel content interface, event protocol or widget adapter. Use ordinary widget capabilities for application code too.
 - `rasm.Context` runs a widget tree without knowing which concrete widgets exist. Keep widget-specific state, construction and callbacks in widget packages; expose only generic kernel capabilities.

@@ -6,17 +6,20 @@ package decorator
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
-	"github.com/emad-elsaid/rasm/widgets/internal/control"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
 )
 
-// Decorator uses a keyframe icon as a boolean control.
-type Decorator struct{ control.Boolean }
+// Decorator uses a keyframe icon as a boolean checkbox.
+type Decorator struct {
+	rasm.Base
+	checkbox.Boolean
+}
 
 // New creates a keyframe dot.
 func New(value bool, o Opt) *Decorator {
 	n := &Decorator{}
 	rasm.InitBase(n, &n.Scalar)
-	control.Configure(&n.Boolean, value, control.CheckOpts(o))
+	n.Configure(value, checkbox.Opt(o))
 
 	return n
 }

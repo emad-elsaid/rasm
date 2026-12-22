@@ -11,7 +11,6 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/stretchr/testify/require"
 )
 
@@ -140,7 +139,7 @@ func TestGridview_Wheel(t *testing.T) {
 
 func TestGridview_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
-	r := fieldtest.Frame(rd, 220, 200)
+	r := coretest.Frame(rd, 220, 200)
 
 	g := New(nil, 0, Opt{})
 

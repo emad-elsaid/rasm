@@ -9,7 +9,6 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/stretchr/testify/require"
 )
 
@@ -41,7 +40,7 @@ func TestSet(t *testing.T) {
 func TestHistogram_Draw(t *testing.T) {
 	t.Run("HistogramDraw", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		r := fieldtest.Frame(rd, 240, 140)
+		r := coretest.Frame(rd, 240, 140)
 		h := New(nil, Opt{})
 
 		h.X, h.Y, h.W, h.H = 10, 10, 200, 100
@@ -57,7 +56,7 @@ func TestHistogram_Draw(t *testing.T) {
 		require.Greater(t, peak, backTop+50)
 
 		// three channels tint the left/middle/right peaks
-		r3 := fieldtest.Frame(rd, 240, 140)
+		r3 := coretest.Frame(rd, 240, 140)
 		h3 := New(nil, Opt{})
 
 		h3.X, h3.Y, h3.W, h3.H = 10, 10, 200, 100

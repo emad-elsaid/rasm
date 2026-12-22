@@ -58,30 +58,18 @@ func (n *Scrollbar) Measure(rd *rasm.Renderer) (int, int) {
 
 // Press starts a drag and centers the thumb on track clicks.
 func (n *Scrollbar) Press(e *rasm.InputEvent) int {
-	track, thumb, ln := n.rects()
-	v := n.Vertical
-	pos := e.X
+	track, thumb, length := n.rects()
+	pos, base, lo, hi := e.X, track.Xmin, thumb.Xmin, thumb.Xmax
 
-	if v {
-		pos = e.Y
-	}
-
-	t0, t1 := thumb.Xmin, thumb.Xmax
-	if v {
-		t0, t1 = thumb.Ymin, thumb.Ymax
+	if n.Vertical {
+		pos, base, lo, hi = e.Y, track.Ymin, thumb.Ymin, thumb.Ymax
 	}
 
 	n.DragStart = n.Value
-
-	if pos < t0 || pos >= t1 {
-		base := track.Xmin
-		if v {
-			base = track.Ymin
-		}
-
+	if pos < lo || pos >= hi {
 		span := n.Factor - n.Value
 
-		n.DragStart = rasm.ClampD(float64(pos-base)/float64(ln)-span*0.5, 0, 1-span)
+		n.DragStart = rasm.ClampD(float64(pos-base)/float64(length)-span/2, 0, 1-span)
 		n.moveTo(n.DragStart)
 	}
 
@@ -112,15 +100,11 @@ func (n *Scrollbar) Wheel(e *rasm.InputEvent) int {
 // Draw paints the track and hides the thumb when the full range is visible.
 func (n *Scrollbar) Draw(rd *rasm.Renderer) {
 	track, thumb, _ := n.rects()
-	color := rd.WidgetState(&rd.Theme.Scroll, rasm.StateOf(n))
-	full := n.Value <= 0 && n.Factor >= 1
-	none := rasm.Rect{}
-
-	if full {
-		rd.WidgetScroll(&color, track, none, n.Pressed())
-	} else {
-		rd.WidgetScroll(&color, track, thumb, n.Pressed())
+	if n.Value <= 0 && n.Factor >= 1 {
+		thumb = rasm.Rect{}
 	}
+
+	DrawTrack(rd, &n.Base, track, thumb)
 }
 
 // SetFirst sets the first visible fraction, clamped to [0, 1].
@@ -194,4 +178,10 @@ func (n *Scrollbar) rects() (track, thumb rasm.Rect, length int) {
 func (n *Scrollbar) moveTo(first float64) {
 	span := n.Factor - n.Value
 	rasm.Emit(n, rasm.EvScroll, nil, 0, rasm.ClampD(first, 0, 1-span))
+}
+
+// DrawTrack paints a track and thumb with the owner's interaction state.
+func DrawTrack(rd *rasm.Renderer, n *rasm.Base, track, thumb rasm.Rect) {
+	color := rd.WidgetState(&rd.Theme.Scroll, rasm.StateOf(n))
+	rd.WidgetScroll(&color, track, thumb, n.Pressed())
 }

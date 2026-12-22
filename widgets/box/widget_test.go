@@ -71,3 +71,7 @@ func TestBox_Draw(t *testing.T) {
 func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
+
+func TestNew(t *testing.T) {
+	require.Equal(t, "box", New(Opt{}).Type())
+}

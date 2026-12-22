@@ -3,6 +3,10 @@
 package menu
 
 import (
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -10,10 +14,16 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/anim"
+	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
-	"github.com/emad-elsaid/rasm/widgets/internal/menutest"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/search"
+	"github.com/emad-elsaid/rasm/widgets/slider"
+	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textarea"
 	"github.com/stretchr/testify/require"
 )
 
@@ -47,7 +57,7 @@ func TestMenu_Measure(t *testing.T) {
 
 func TestOpenMenu(t *testing.T) {
 	t.Run("surface settles without moving the hit area", func(t *testing.T) {
-		ctx, root := menutest.MenuRig(t)
+		ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
 		defer ctx.Free()
 
 		var now time.Duration
@@ -63,7 +73,7 @@ func TestOpenMenu(t *testing.T) {
 		row := m.RowRect(0)
 		x, y := m.X+m.W/2, m.Y+1
 
-		start := menutest.Pixel(r, x, y)
+		start := coretest.Pixel(r, x, y)
 
 		now += time.Second
 
@@ -72,14 +82,14 @@ func TestOpenMenu(t *testing.T) {
 		require.Equal(t, row, m.RowRect(0))
 
 		if anim.Available() {
-			require.NotEqual(t, start, menutest.Pixel(r, x, y))
+			require.NotEqual(t, start, coretest.Pixel(r, x, y))
 		}
 
 		require.False(t, ctx.Animating())
 	})
 
 	t.Run("MenuNavigationAndReturn", func(t *testing.T) {
-		ctx, root := menutest.MenuRig(t)
+		ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
 
 		var picked []string
 
@@ -124,7 +134,7 @@ func TestOpenMenu(t *testing.T) {
 	})
 
 	t.Run("MenuClickSelects", func(t *testing.T) {
-		ctx, root := menutest.MenuRig(t)
+		ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
 
 		var picked []string
 
@@ -148,7 +158,7 @@ func TestOpenMenu(t *testing.T) {
 	})
 
 	t.Run("MenuRefEmitsCall", func(t *testing.T) {
-		ctx, root := menutest.MenuRig(t)
+		ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
 		ref := struct{ name string }{"target"}
 
 		var (
@@ -174,7 +184,7 @@ func TestOpenMenu(t *testing.T) {
 	})
 
 	t.Run("MenuHoverChangesPixels", func(t *testing.T) {
-		ctx, root := menutest.MenuRig(t)
+		ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
 
 		var now time.Duration
 
@@ -198,7 +208,7 @@ func TestOpenMenu(t *testing.T) {
 
 		row := RowRect(menu, 1)
 		x, y := row.Xmin+4, row.Ymin+row.H()/2
-		before := menutest.Pixel(r, x, y)
+		before := coretest.Pixel(r, x, y)
 
 		menu.Hot = 1
 		rasm.Invalidate(menu)
@@ -211,11 +221,11 @@ func TestOpenMenu(t *testing.T) {
 
 		_, drawErr = ctx.Render(r, 400, 300, false)
 		require.NoError(t, drawErr)
-		require.NotEqual(t, before, menutest.Pixel(r, x, y), "the hovered row is filled")
+		require.NotEqual(t, before, coretest.Pixel(r, x, y), "the hovered row is filled")
 	})
 
 	t.Run("MenuSearchLeafUnderDisabledSubmenuNotPickable", func(t *testing.T) {
-		ctx, root := menutest.MenuRig(t)
+		ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
 
 		var picked []string
 
@@ -262,7 +272,7 @@ func TestOpenMenu(t *testing.T) {
 }
 
 func TestMenuChildRow(t *testing.T) {
-	ctx, root := menutest.MenuRig(t)
+	ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
 
 	var picked string
 
@@ -296,7 +306,7 @@ func TestMenuChildRow(t *testing.T) {
 }
 
 func TestRowCount(t *testing.T) {
-	ctx, root := menutest.MenuRig(t)
+	ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
 
 	var picked string
 
@@ -354,7 +364,7 @@ func TestRowCount(t *testing.T) {
 }
 
 func TestMenu_Wheel(t *testing.T) {
-	ctx, root := menutest.MenuRig(t)
+	ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
 	defer ctx.Free()
 
 	items := make([]rasm.MenuItem, 40)
@@ -397,7 +407,7 @@ func TestMenu_Wheel(t *testing.T) {
 
 func TestMenu_Placement(t *testing.T) {
 	t.Run("WideFilteredPath", func(t *testing.T) {
-		ctx, root := menutest.MenuRig(t)
+		ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
 		defer ctx.Free()
 
 		parent := strings.Repeat("é", 300)
@@ -420,7 +430,7 @@ func TestMenu_Placement(t *testing.T) {
 		require.LessOrEqual(t, m.X+m.W, ctx.WinW)
 	})
 
-	ctx, root := menutest.MenuRig(t)
+	ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
 
 	items := make([]rasm.MenuItem, 0, 6)
 
@@ -492,7 +502,7 @@ func TestMenuFilterWalk(t *testing.T) {
 }
 
 func TestMenuSearchKey(t *testing.T) {
-	ctx, root := menutest.MenuRig(t)
+	ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
 	label := strings.Repeat("a", 126) + "é"
 	OpenMenu(ctx, root, []rasm.MenuItem{{Text: label, Enabled: 1}}, Opt{}, 20, 20)
 
@@ -505,7 +515,7 @@ func TestMenuSearchKey(t *testing.T) {
 
 func TestMenuItems(t *testing.T) {
 	rd := rasm.NewRenderer()
-	ctx, root := menutest.MenuRig(t)
+	ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
 	a11y.Install(ctx)
 
 	picked := 0
@@ -524,7 +534,7 @@ func TestMenuItems(t *testing.T) {
 	nodes, _ := a11y.Tree(ctx, "")
 	require.GreaterOrEqual(t, a11yRoleCount(nodes, uint16(rasm.RoleMenu)), 1)
 
-	alpha := menutest.A11yByName(t, nodes, "Alpha")
+	alpha := coretest.A11yByName(t, nodes, "Alpha")
 	require.Equal(t, uint16(rasm.RoleMenuItem), alpha.Role)
 	require.Equal(t, "Ctrl+A", alpha.Description)
 	require.NotZero(t, alpha.Flags&rasm.A11yClickable)
@@ -534,12 +544,12 @@ func TestMenuItems(t *testing.T) {
 	require.Equal(t, [4]float32{float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H())},
 		[4]float32{alpha.X, alpha.Y, alpha.W, alpha.H})
 
-	beta := menutest.A11yByName(t, nodes, "Beta")
+	beta := coretest.A11yByName(t, nodes, "Beta")
 	require.Equal(t, uint16(rasm.RoleMenuItemCheckbox), beta.Role)
 	require.NotZero(t, beta.Flags&rasm.A11yCheckable)
 	require.NotZero(t, beta.Flags&rasm.A11yChecked)
 
-	gamma := menutest.A11yByName(t, nodes, "Gamma")
+	gamma := coretest.A11yByName(t, nodes, "Gamma")
 	require.NotZero(t, gamma.Flags&rasm.A11yDisabled)
 	require.Equal(t, -1, a11yIndexOfName(nodes, "-")) // separators are looked through
 
@@ -582,4 +592,527 @@ func TestRowText(t *testing.T) {
 	items[0].Text = "changed"
 
 	require.Equal(t, "A", RowText(menu, 0))
+}
+
+type contextProvider struct{ rasm.Base }
+
+func (*contextProvider) ContextItems() []rasm.MenuItem {
+	items := make([]rasm.MenuItem, 17)
+	for i := range items {
+		items[i] = rasm.MenuItem{Text: "Action", Enabled: 1}
+	}
+
+	items[16].Text = "Last"
+
+	return items
+}
+
+func TestBind(t *testing.T) {
+	t.Run("paste takes one clipboard snapshot including leading line breaks", func(t *testing.T) {
+		area := textarea.New("replace", textarea.Opt{Rows: 3})
+		s := coretest.New(column.New(column.Opt{}, area), 480, 360)
+
+		defer s.Close()
+
+		Bind(s.Ctx)
+
+		reads := 0
+
+		s.Ctx.SetHost(rasm.HostFuncs{ClipGetFunc: func() (string, bool) {
+			reads++
+			if reads == 1 {
+				return "\nαβ", true
+			}
+
+			return "", true
+		}})
+		s.Frame()
+		s.Ctx.FocusNode(area)
+		s.Key("", "a", rasm.Ctrl)
+		s.Ctx.ContextMenu(10, 10, 0)
+		s.Frame()
+		clickAction(t, s, "Paste")
+
+		require.Equal(t, 1, reads)
+		require.Equal(t, "\nαβ", area.TextValue())
+	})
+
+	t.Run("shortcuts and menu navigation share the search edit", func(t *testing.T) {
+		field := search.New("café", search.Opt{})
+		s := coretest.New(column.New(column.Opt{}, field), 480, 360)
+
+		defer s.Close()
+
+		Bind(s.Ctx)
+		s.Frame()
+		s.Ctx.ContextMenu(80, 10, 0)
+		s.Frame()
+		s.Key("", "End", 0)
+		s.Key("", "Return", 0)
+		require.Zero(t, s.Ctx.PopupCount())
+		s.Key("", "x", rasm.Ctrl)
+
+		require.Equal(t, "café", s.Clipboard())
+		require.Empty(t, field.Edit.Text)
+		s.Key("", "v", rasm.Ctrl)
+		s.Key("", "a", rasm.Ctrl)
+		s.Ctx.ContextMenu(80, 10, 0)
+		s.SetClipboard("other")
+		s.Key("", "c", rasm.Ctrl)
+		require.Zero(t, s.Ctx.PopupCount())
+		require.Equal(t, "café", s.Clipboard())
+
+		s.Frame()
+	})
+
+	t.Run("right click preserves the selection and edit history", func(t *testing.T) {
+		field := text.New("", "one two", text.Opt{Live: true})
+		s := coretest.New(column.New(column.Opt{}, field), 480, 360)
+
+		defer s.Close()
+
+		Bind(s.Ctx)
+		s.Frame()
+
+		x, y := field.X+s.Ctx.RD.Pad(), field.Y+field.H/2
+		s.Press(x, y, 0)
+		s.Motion(x+rasm.IRound(s.Ctx.RD.TextWidth("one", false)), y, rasm.Button1)
+		s.Release(x+rasm.IRound(s.Ctx.RD.TextWidth("one", false)), y, 0)
+		require.NotNil(t, field.Edit)
+
+		edit := field.Edit
+		require.Equal(t, 3, edit.Caret)
+
+		for _, step := range []struct{ action, want string }{
+			{"Copy", "one two"},
+			{"Cut", " two"},
+			{"Paste", "one two"},
+			{"Undo", " two"},
+			{"Redo", "one two"},
+			{"Select All", "one two"},
+			{"Delete", ""},
+		} {
+			s.Ctx.ContextMenu(x+3, y, 0)
+			s.Frame()
+			require.Same(t, edit, field.Edit)
+			clickAction(t, s, step.action)
+			require.Same(t, edit, field.Edit)
+			require.Equal(t, step.want, field.Text, step.action)
+			require.Equal(t, "one", s.Clipboard())
+		}
+	})
+
+	t.Run("multiline menu dismisses without clearing focus", func(t *testing.T) {
+		area := textarea.New("one\ntwo", textarea.Opt{Rows: 4})
+		s := coretest.New(column.New(column.Opt{}, area), 480, 360)
+
+		defer s.Close()
+
+		Bind(s.Ctx)
+		s.Frame()
+		s.Ctx.ContextMenu(10, 10, 0)
+		s.Frame()
+		clickAction(t, s, "Select All")
+		s.Ctx.ContextMenu(10, 10, 0)
+		s.Key("", "Escape", 0)
+		require.Zero(t, s.Ctx.PopupCount())
+		require.Same(t, &area.Base, s.Ctx.Focus)
+
+		s.Key("", "c", rasm.Ctrl)
+		require.Equal(t, "one\ntwo", s.Clipboard())
+		s.Ctx.ContextMenu(10, 10, 0)
+		s.Frame()
+		clickAction(t, s, "Cut")
+		require.Empty(t, area.TextValue())
+		s.Key("", "z", rasm.Ctrl)
+		require.Equal(t, "one\ntwo", area.TextValue())
+	})
+
+	t.Run("AllProviderActions", func(t *testing.T) {
+		root := &contextProvider{}
+		rasm.InitBase(root)
+
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		ctx.WinW, ctx.WinH = 400, 600
+		Bind(ctx)
+		ctx.Deliver(root, rasm.PointerEvent{N: &root.Base, Kind: rasm.EvContextClick})
+		require.Equal(t, 1, ctx.PopupCount())
+		require.Equal(t, "Last", rasm.As[*Menu](ctx.Popup(0)).RowText(16))
+	})
+
+	t.Run("StandaloneValueMenu", func(t *testing.T) {
+		value := slider.New("Value", 0.5, slider.Opt{})
+		ctx := rasm.NewContext(column.New(column.Opt{}, value))
+
+		defer ctx.Free()
+
+		ctx.WinW, ctx.WinH = 400, 300
+		ctx.Root.W, ctx.Root.H = ctx.WinW, ctx.WinH
+		value.W, value.H = 120, 30
+
+		rasm.Bind(ctx)
+		Bind(ctx)
+		ctx.ContextMenu(10, 15, 0)
+		require.Equal(t, 1, ctx.PopupCount())
+		require.Same(t, value.BaseWidget(), ctx.Popup(0).Parent)
+		require.Equal(t, "Copy Value", rasm.As[*Menu](ctx.Popup(0)).RowText(0))
+
+		ctx.ClosePopups()
+		ctx.ContextMenu(10, 15, rasm.FromTouch)
+		require.Equal(t, 1, ctx.PopupCount())
+		require.Same(t, value.BaseWidget(), ctx.Popup(0).Parent)
+	})
+
+	t.Run("BindPreservesCustomContextClick", func(t *testing.T) {
+		ctx := rasm.NewContext(column.New(column.Opt{}))
+		defer ctx.Free()
+
+		calls := 0
+
+		rasm.BindEvent(ctx, rasm.BuiltinKind(rasm.EvContextClick), func(rasm.Event) { calls++ })
+		Bind(ctx)
+		Bind(ctx)
+		ctx.Deliver(ctx.Root, rasm.PointerEvent{N: ctx.Root, Kind: rasm.EvContextClick})
+		require.Equal(t, 1, calls)
+	})
+	t.Run("BindOnUnbind", func(t *testing.T) {
+		root := column.New(column.Opt{})
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		calls := 0
+
+		rasm.On(root, rasm.Handlers{Click: func() { calls++ }})
+		Bind(ctx)
+		ctx.Deliver(root, rasm.ClickEvent{N: root.BaseWidget()})
+		require.Equal(t, 1, calls)
+		rasm.Unbind(ctx)
+		ctx.Deliver(root, rasm.ClickEvent{N: root.BaseWidget()})
+		require.Equal(t, 1, calls)
+
+		Bind(ctx)
+		ctx.Deliver(root, rasm.ClickEvent{N: root.BaseWidget()})
+		require.Equal(t, 2, calls)
+	})
+}
+
+func clickAction(t *testing.T, s *coretest.Session, action string) {
+	t.Helper()
+	require.Equal(t, 1, s.Ctx.PopupCount())
+
+	m := rasm.As[*Menu](s.Ctx.Popup(0))
+	for i := range m.RowCount() {
+		if m.RowText(i) == action {
+			r := m.RowRect(i)
+			s.Click(r.Xmin+r.W()/2, r.Ymin+r.H()/2, 0)
+			s.Frame()
+			require.Zero(t, s.Ctx.PopupCount(), action)
+
+			return
+		}
+	}
+
+	t.Fatalf("missing action %q", action)
+}
+
+func TestMenuSpecPick(t *testing.T) {
+	root := column.New(column.Opt{})
+	ctx := rasm.NewContext(root)
+	Bind(ctx)
+	ctx.Configure(200, 200)
+
+	// menuSpecPick assigns Fn only to plain items without their own callback
+	spec := menuSpecPick([]Item{
+		{Text: "Pick me"},
+		{Text: "Quit", OnClick: func() {}},
+		Separator(),
+	}, func(text string) { require.Equal(t, "Pick me", text) })
+	require.NotNil(t, spec[0].Fn)
+	require.NotNil(t, spec[1].Fn)
+	require.Nil(t, spec[2].Fn)
+}
+
+func TestOpenPalette(t *testing.T) {
+	field := textarea.New("draft", textarea.Opt{})
+	ctx := rasm.NewContext(column.New(column.Opt{}, field))
+
+	defer ctx.Free()
+
+	Bind(ctx)
+	ctx.Configure(640, 480)
+	ctx.FocusNode(field)
+
+	picked := false
+
+	var history RecentSearches
+
+	OpenPalette(ctx, []Item{
+		{Text: "Disabled", Disabled: true},
+		Separator(),
+		{Text: "File", Sub: []Item{
+			{Text: "Save"},
+			{Text: "Open", OnClick: func() { picked = true }},
+		}},
+	}, &history)
+
+	m := rasm.As[*Menu](ctx.Popup(0))
+	require.NotNil(t, m)
+
+	_, drawErr := ctx.Render(gpu.NewRaster(640, 480), 640, 480, true)
+
+	require.NoError(t, drawErr)
+	require.Equal(t, 3, m.RowCount())
+	require.Equal(t, 1, m.Hot)
+	ctx.Key("open", "", 0)
+	require.Equal(t, 1, m.RowCount())
+	require.Contains(t, m.RowText(0), "Open")
+	ctx.Key("", "Return", 0)
+
+	require.True(t, picked)
+	require.Zero(t, ctx.PopupCount())
+	require.Same(t, &field.Base, ctx.Focus)
+	require.Equal(t, "draft", field.TextValue())
+
+	choices := []Item{{Text: "cube a"}, {Text: "cube b"}}
+	OpenPalette(ctx, choices, &history)
+	ctx.Key("cube b", "", 0)
+	ctx.Key("", "Return", 0)
+	require.Zero(t, ctx.PopupCount())
+
+	for _, tc := range []struct {
+		history *RecentSearches
+		first   string
+	}{{&history, "cube b"}, {nil, "cube a"}, {&RecentSearches{}, "cube a"}} {
+		OpenPalette(ctx, choices, tc.history)
+		ctx.Key("c", "", 0)
+		require.Equal(t, tc.first, RowText(ctx.Popup(0), 0))
+		ctx.ClosePopups()
+	}
+}
+
+func TestShow(t *testing.T) {
+	root := column.New(column.Opt{})
+	ctx := rasm.NewContext(root)
+	Bind(ctx)
+	ctx.Configure(320, 240)
+
+	var picked string
+
+	Show(ctx, root, []Item{
+		{Text: "New"},
+		Separator(),
+		{Text: "Quit", OnClick: func() { picked = "quit" }},
+	}, Opts{At: &[2]int{10, 10}, OnPick: func(text string) { picked = text }})
+
+	menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
+
+	require.NotNil(t, menu)
+	require.Equal(t, 1, ctx.PopupCount())
+	require.Equal(t, "menu", menu.Type())
+	require.Equal(t, "New", RowText(menu, 0))
+	require.Equal(t, "-", RowText(menu, 1))
+
+	// lay the popup out before clicking its first row
+	_, err := ctx.Render(gpu.NewRaster(320, 240), 320, 240, true)
+	require.NoError(t, err)
+
+	row := RowRect(menu, 0)
+	ctx.Press(row.Xmin+4, row.Ymin+row.H()/2, 0)
+	ctx.Release(row.Xmin+4, row.Ymin+row.H()/2, 0)
+	require.Equal(t, "New", picked)
+	require.Equal(t, 0, ctx.PopupCount())
+}
+
+func TestRecentSearches_Add(t *testing.T) {
+	var h RecentSearches
+
+	h.Add("Add Cube")
+
+	s := core.NewStringSearch[int](h.Cache(), core.HeuristicFirstGroup)
+	s.Add("Add Cube", 0, 0)
+	s.Add("Add Cylinder", 1, 0)
+	// a short query prefers recently used items
+	require.Equal(t, 0, s.Query("a")[0])
+
+	// Build the search after recording choices so results include their timestamps.
+	h.Add("Add Cylinder")
+
+	s = core.NewStringSearch[int](h.Cache(), core.HeuristicFirstGroup)
+	s.Add("Add Cube", 0, 0)
+	s.Add("Add Cylinder", 1, 0)
+
+	results := s.Query("")
+	require.Equal(t, 1, results[0])
+	require.Equal(t, 0, results[1])
+}
+
+func TestRecentSearches_Save(t *testing.T) {
+	t.Run("RecentSearchesSaveLoad", func(t *testing.T) {
+		var h RecentSearches
+
+		h.Add("first")
+		h.Add("second")
+
+		const name = "recent-searches.txt"
+
+		dir := t.TempDir()
+		path := filepath.Join(dir, name)
+		require.NoError(t, h.Save(path))
+
+		data, err := fs.ReadFile(os.DirFS(dir), name)
+		require.NoError(t, err)
+		require.Equal(t, "first\nsecond\n", string(data)) // oldest first
+
+		h.Clear()
+		require.NoError(t, h.Load(path))
+		require.Equal(t, 0, h.Cache().LogicalTimeByStr["first"])
+		require.Equal(t, 1, h.Cache().LogicalTimeByStr["second"])
+
+		// The trailing newline adds no entry, so the next add gets time 2.
+		_, ok := h.Cache().LogicalTimeByStr[""]
+		require.False(t, ok)
+		h.Add("third")
+		require.Equal(t, 2, h.Cache().LogicalTimeByStr["third"])
+
+		// save -> load -> save is byte-identical
+		require.NoError(t, h.Save(path))
+
+		data2, err := fs.ReadFile(os.DirFS(dir), name)
+		require.NoError(t, err)
+		require.Equal(t, "first\nsecond\nthird\n", string(data2))
+	})
+
+	t.Run("RecentSearchesSaveAfterFailedLoadKeepsFile", func(t *testing.T) {
+		var h RecentSearches
+
+		dir := filepath.Join(t.TempDir(), "recent")
+		require.NoError(t, os.Mkdir(dir, 0o750))
+		require.Error(t, h.Load(dir))
+		require.NoError(t, h.Save(dir))
+		require.DirExists(t, dir)
+	})
+
+	t.Run("RecentSearchesSaveWithoutClearKeepsFile", func(t *testing.T) {
+		var h RecentSearches
+
+		path := filepath.Join(t.TempDir(), "recent")
+		require.NoError(t, os.WriteFile(path, []byte("keep\n"), 0o600))
+		require.NoError(t, h.Load(filepath.Join(t.TempDir(), "missing")))
+		require.NoError(t, h.Save(path))
+		require.FileExists(t, path)
+	})
+}
+
+func TestRecentSearches_Clear(t *testing.T) {
+	t.Run("RecentSearchesClearInPlace", func(t *testing.T) {
+		var h RecentSearches
+
+		c := h.Cache()
+
+		h.Add("x")
+		require.Contains(t, c.LogicalTimeByStr, "x")
+		h.Clear()
+		require.Empty(t, c.LogicalTimeByStr, "a held pointer sees the clear")
+		require.Same(t, c, h.Cache())
+	})
+
+	t.Run("QueryRecentOrdering", func(t *testing.T) {
+		var h RecentSearches
+
+		h.Add("cube c")
+		h.Add("cube b")
+
+		s := core.NewStringSearch[int](h.Cache(), core.HeuristicFirstGroup)
+		for i, str := range []string{"cube a", "cube b", "cube c", "cube d"} {
+			s.Add(str, i, 0)
+		}
+
+		require.Equal(t, []int{1, 2, 0, 3}, s.Query("c"))
+	})
+
+	t.Run("RecentSearchesClearPersists", func(t *testing.T) {
+		var h RecentSearches
+
+		path := filepath.Join(t.TempDir(), "recent")
+
+		h.Add("a")
+		require.NoError(t, h.Save(path))
+		require.FileExists(t, path)
+
+		h.Clear()
+		require.NoError(t, h.Save(path))
+		require.NoFileExists(t, path)
+		require.NoError(t, h.Save(path)) // already gone
+		require.NoError(t, h.Load(path))
+		require.Empty(t, h.Cache().LogicalTimeByStr)
+	})
+}
+
+func TestRecentSearches_Load(t *testing.T) {
+	t.Run("RecentSearchesLoadLimits", func(t *testing.T) {
+		var h RecentSearches
+
+		require.NoError(t, h.Load(t.TempDir()+"/missing"))
+
+		path := filepath.Join(t.TempDir(), "recent")
+		require.NoError(t, os.WriteFile(path, []byte(numberedLines(10050)), 0o600))
+		require.NoError(t, h.Load(path))
+		require.Len(t, h.Cache().LogicalTimeByStr, 10050)
+		require.NoError(t, os.WriteFile(path, []byte("first\nlast\n"), 0o600))
+		require.NoError(t, h.LoadLimit(path, 5))
+		require.Len(t, h.Cache().LogicalTimeByStr, 1)
+		require.Contains(t, h.Cache().LogicalTimeByStr, "last")
+	})
+
+	t.Run("RecentSearchesLoadOversized", func(t *testing.T) {
+		var h RecentSearches
+
+		load := func(t *testing.T, content string) map[string]int {
+			t.Helper()
+
+			path := filepath.Join(t.TempDir(), "recent")
+			require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+			require.NoError(t, h.Load(path))
+
+			return h.Cache().LogicalTimeByStr
+		}
+		t.Run("partial first line is dropped", func(t *testing.T) {
+			got := load(t, strings.Repeat("x", maxRecentBytes)+"\nkeep1\nkeep2\n")
+			require.Equal(t, map[string]int{"keep1": 0, "keep2": 1}, got)
+		})
+		t.Run("multibyte cut", func(t *testing.T) {
+			got := load(t, strings.Repeat("é", maxRecentBytes/2)+"é\nkeep\n")
+			require.Equal(t, map[string]int{"keep": 0}, got)
+		})
+		t.Run("boundary on a line start", func(t *testing.T) {
+			tail := "keep\n"
+
+			got := load(t, "gone\n"+strings.Repeat("y", maxRecentBytes-len(tail)-1)+"\n"+tail)
+			for k := range got {
+				require.NotContains(t, k, "gone")
+			}
+
+			require.Contains(t, got, "keep")
+		})
+		t.Run("single oversized line", func(t *testing.T) {
+			require.Empty(t, load(t, strings.Repeat("z", 2*maxRecentBytes)))
+		})
+		t.Run("single oversized line then newline", func(t *testing.T) {
+			require.Empty(t, load(t, strings.Repeat("z", 2*maxRecentBytes)+"\n"))
+		})
+	})
+}
+
+func numberedLines(n int) string {
+	var b strings.Builder
+
+	for i := range n {
+		b.WriteString(strconv.Itoa(i) + "\n")
+	}
+
+	return b.String()
 }

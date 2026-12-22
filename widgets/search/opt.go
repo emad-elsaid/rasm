@@ -2,7 +2,7 @@
 
 package search
 
-import "github.com/emad-elsaid/rasm/widgets/internal/textfield"
+import "github.com/emad-elsaid/rasm/widgets/text"
 
 // Opt configures a live search field.
-type Opt textfield.Options
+type Opt text.Opt

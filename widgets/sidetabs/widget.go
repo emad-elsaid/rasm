@@ -8,7 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/internal/tabstrip"
+	"github.com/emad-elsaid/rasm/widgets/tabs"
 )
 
 // Sidetabs switches pages from a vertical strip of grouped icons.
@@ -16,7 +16,8 @@ type Sidetabs struct {
 	Groups  []string
 	buttons []*button.Button
 	rasm.VerticalScroll
-	tabstrip.Strip
+	rasm.Base
+	tabs.Strip
 	rasm.IconItems
 }
 
@@ -32,7 +33,7 @@ type SideTab struct {
 func New(pages []SideTab, o Opt) *Sidetabs {
 	w := &Sidetabs{}
 
-	w.Strip = tabstrip.New(func(i int) { sideReveal(w, i) })
+	w.Init(func(i int) { sideReveal(w, i) })
 	rasm.InitBase(w, &w.Selection, &w.HoverIndex, &w.ChoiceItems, &w.VerticalScroll, &w.IconItems)
 	o.Apply(w)
 
@@ -138,7 +139,7 @@ func sideTotal(n *Sidetabs) int {
 }
 
 func sideOff(n *Sidetabs) int {
-	return tabstrip.Offset(n.DisplayOffset(n.Scroll), sideTotal(n), n.H)
+	return tabs.Offset(n.DisplayOffset(n.Scroll), sideTotal(n), n.H)
 }
 
 func sideOverflow(n *Sidetabs) bool {
@@ -162,28 +163,18 @@ func sideReveal(n *Sidetabs, i int) {
 }
 
 func sideScrollBy(n *Sidetabs, d int) {
-	n.SetStrip(&n.Scroll, tabstrip.Offset(sideOff(n)+d, sideTotal(n), n.H))
+	n.SetStrip(&n.Scroll, tabs.Offset(sideOff(n)+d, sideTotal(n), n.H))
 }
 
 func sideChevron(n *Sidetabs, x, y int) int {
-	if x < n.X || x >= n.X+sideBarW(n) || y < n.Y || y >= n.Y+n.H {
+	if x < n.X || x >= n.X+sideBarW(n) {
 		return 0
 	}
 
-	if !sideOverflow(n) {
-		return 0
-	}
+	total := sideTotal(n)
+	off := tabs.Offset(n.DisplayOffset(n.Scroll), total, n.H)
 
-	off, mx, ch := sideOff(n), max(0, sideTotal(n)-n.H), sideChevronH(n)
-	if off > 0 && y < n.Y+ch {
-		return tabstrip.Prev
-	}
-
-	if off < mx && y >= n.Y+n.H-ch {
-		return tabstrip.Next
-	}
-
-	return 0
+	return tabs.Chevron(y-n.Y, off, total, n.H, sideChevronH(n))
 }
 
 // Measure combines the sidebar width with the current page size.
@@ -199,7 +190,7 @@ func (n *Sidetabs) Measure(rd *rasm.Renderer) (int, int) {
 // Arrange places the current page to the right of the icon strip.
 func (n *Sidetabs) Arrange(rd *rasm.Renderer) {
 	bw := sideBarW(n)
-	if off := tabstrip.Offset(n.Scroll, sideTotal(n), n.H); off != n.Scroll {
+	if off := tabs.Offset(n.Scroll, sideTotal(n), n.H); off != n.Scroll {
 		n.SetStrip(&n.Scroll, off)
 	}
 
@@ -266,15 +257,7 @@ func (n *Sidetabs) PointerMove(e *rasm.InputEvent) int {
 		hot = -1
 	}
 
-	if hot != n.Hot {
-		n.Hot = hot
-
-		rasm.Invalidate(n)
-
-		return 1
-	}
-
-	return 0
+	return n.Hover(hot)
 }
 
 // Wheel scrolls overflowing icons or switches pages with Ctrl.
@@ -286,14 +269,7 @@ func (n *Sidetabs) Wheel(e *rasm.InputEvent) int {
 	}
 
 	if e.Mods&rasm.Ctrl != 0 || e.X < n.X+sideBarW(n) {
-		d := -1
-		if e.Delta > 0 {
-			d = 1
-		}
-
-		n.SelectTab(n.Current - d)
-
-		return 1
+		return n.Cycle(e.Delta)
 	}
 
 	return 0
@@ -307,7 +283,7 @@ func (n *Sidetabs) DrawTree(rd *rasm.Renderer) {
 
 	tx, tw := n.X+1, bw-1
 	total := sideTotal(n)
-	off := n.PaintOffset(rd, tabstrip.Offset(n.Scroll, total, n.H))
+	off := n.PaintOffset(rd, tabs.Offset(n.Scroll, total, n.H))
 	ov := total > n.H
 
 	if ov {
@@ -409,10 +385,10 @@ func drawSideBackgrounds(rd *rasm.Renderer, n *Sidetabs, top, tx, tw, th int, ra
 func drawSideChevrons(rd *rasm.Renderer, n *Sidetabs, bw int) {
 	off, mx, ch := sideOff(n), max(0, sideTotal(n)-n.H), sideChevronH(n)
 	if off > 0 {
-		tabstrip.DrawChevron(rd, n.X+1, n.Y, bw-1, ch, 't', n.Hot == tabstrip.Prev)
+		tabs.DrawChevron(rd, n.X+1, n.Y, bw-1, ch, 't', n.Hot == tabs.Prev)
 	}
 
 	if off < mx {
-		tabstrip.DrawChevron(rd, n.X+1, n.Y+n.H-ch, bw-1, ch, 'v', n.Hot == tabstrip.Next)
+		tabs.DrawChevron(rd, n.X+1, n.Y+n.H-ch, bw-1, ch, 'v', n.Hot == tabs.Next)
 	}
 }

@@ -4,16 +4,20 @@ package fsmenu
 
 import (
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
-	"github.com/emad-elsaid/rasm/widgets/internal/filemodel"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/filelist"
 	"github.com/stretchr/testify/require"
 )
 
 func TestFsmenu_Key(t *testing.T) {
 	w := New()
-	require.NotNil(t, filemodel.Of(w.binding))
+	f, _ := w.Places()
+	require.NotNil(t, f)
 
 	for _, k := range []string{"Delete", "x", "Up"} {
 		require.NotPanics(t, func() {
@@ -22,16 +26,52 @@ func TestFsmenu_Key(t *testing.T) {
 	}
 }
 
+func TestFsmenu_Arrange(t *testing.T) {
+	g := &filelist.Browser{}
+	g.PlaceAdd(filelist.FBCatBookmarks, "/a", "", icons.Bookmarks(), false)
+
+	menu := New()
+	menu.BindPlaces(g, filelist.FBCatBookmarks)
+
+	s := coretest.New(menu, 320, 300)
+	defer s.Close()
+
+	s.Frame()
+	require.Len(t, menu.Kids, 1)
+
+	other := New()
+	other.BindPlaces(menu.Places())
+	other.Free()
+
+	g.PlaceRemove(filelist.FBCatBookmarks, 0)
+	s.Frame()
+	require.Empty(t, menu.Kids)
+}
+
 func TestFbPlacesHot(t *testing.T) {
-	g := &filemodel.Browser{}
-	filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, "/a", "", icons.Bookmarks(), false)
-	filemodel.PlaceAdd(g, filemodel.FBCatBookmarks, "/b", "", icons.Bookmarks(), false)
+	g := &filelist.Browser{}
+	g.PlaceAdd(filelist.FBCatBookmarks, "/a", "", icons.Bookmarks(), false)
+	g.PlaceAdd(filelist.FBCatBookmarks, "/b", "", icons.Bookmarks(), false)
 
 	n := New()
-	n.BindPlaces(filemodel.PlacesLink(g, filemodel.FBCatBookmarks))
+	n.BindPlaces(g, filelist.FBCatBookmarks)
 
-	n.Hot, n.Desc = 1, g.Places[filemodel.FBCatBookmarks][1].Path
+	s := coretest.New(n, 320, 300)
+	defer s.Close()
+
+	s.Frame()
+
+	u := s.Ctx.RD.Unit()
+	pad := fbPlacesPadPx(u)
+	s.Motion(n.X+u, n.Y+pad+u/2, 0)
+	s.Advance(time.Second)
+	s.Frame()
+	require.True(t, s.Ctx.TooltipVisible())
+	require.Less(t, rasm.TooltipRect(s.Ctx).Ymin, n.Y+pad+2*u)
+	require.IsType(t, &button.Button{}, s.Ctx.Hover.Widget)
+
+	s.Motion(n.X+u, n.Y+pad+u+u/2, 0)
 	require.Equal(t, 1, fbPlacesHot(n))
-	filemodel.PlaceRemove(g, filemodel.FBCatBookmarks, 0)
+	g.PlaceRemove(filelist.FBCatBookmarks, 0)
 	require.Equal(t, -1, fbPlacesHot(n))
 }

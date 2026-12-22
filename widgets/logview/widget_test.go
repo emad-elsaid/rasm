@@ -99,10 +99,10 @@ func TestLogView_Wheel(t *testing.T) {
 			w.Append("one", "two", "three", "four", "five")
 			s.Frame()
 			s.Wheel(5, 5, 1, 0)
-			require.Equal(t, 2, w.first)
+			require.Equal(t, 2, w.view.First)
 			s.Resize(200, tc.rows*u)
 			s.Frame()
-			require.Equal(t, 5-tc.rows, w.first)
+			require.Equal(t, 5-tc.rows, w.view.First)
 
 			if tc.wheel {
 				s.Wheel(5, 5, -1, 0)
@@ -110,7 +110,7 @@ func TestLogView_Wheel(t *testing.T) {
 
 			w.Append("six")
 			s.Frame()
-			require.Equal(t, 6-tc.rows, w.first)
+			require.Equal(t, 6-tc.rows, w.view.First)
 		})
 	}
 }

@@ -6,12 +6,14 @@ package toggle
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
-	"github.com/emad-elsaid/rasm/widgets/internal/control"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
 )
 
 // Toggle displays a boolean value as a button with optional paired icons.
 type Toggle struct {
-	control.Boolean
+	rasm.Base
+	checkbox.Boolean
 	rasm.LabelText
 	rasm.LeadingIcon
 	rasm.Relief
@@ -23,7 +25,7 @@ type Toggle struct {
 func New(label string, value bool, o Opt) *Toggle {
 	n := &Toggle{Switch: o.Switch}
 	rasm.InitBase(n, &n.Scalar, &n.LabelText, &n.LeadingIcon, &n.Relief)
-	control.Configure(&n.Boolean, value, control.CheckOpts(o))
+	n.Configure(value, checkbox.Opt(o))
 
 	if label != "" {
 		n.SetLabel(label)
@@ -89,7 +91,7 @@ func (b *Toggle) Measure(rd *rasm.Renderer) (int, int) {
 		return 2*rd.Unit() + int(rd.TextWidth(b.Label, false)), rd.Unit()
 	}
 
-	return control.MeasureButton(rd, b.Label, b.Icon)
+	return button.Measure(rd, b.Label, b.Icon)
 }
 
 // SetIconOn selects the active icon, or the zero value to reuse the normal icon.

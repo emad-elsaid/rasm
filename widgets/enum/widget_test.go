@@ -7,15 +7,15 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/internal/menutest"
 	"github.com/stretchr/testify/require"
 )
 
 func TestPickerEnumSegment(t *testing.T) {
 	t.Run("EnumSegmentsSelectAndHover", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		ctx, root := menutest.PickerRig(t)
+		ctx, root := coretest.PickerRig(t, column.New(column.Opt{}))
 		e := New("", nil, "", Opt{})
 
 		e.Items = []string{"Low", "Mid", "High"}
@@ -110,7 +110,7 @@ func TestPickerEnumSegment(t *testing.T) {
 
 		for i, name := range enum.Items {
 			s := pickerEnumSegment(rd, enum, i)
-			item := menutest.A11yByName(t, nodes, name)
+			item := coretest.A11yByName(t, nodes, name)
 			require.Equal(t, uint16(rasm.RoleRadio), item.Role)
 			require.InDelta(t, float32(s.Xmin), item.X, 0)
 			require.InDelta(t, float32(s.Ymin), item.Y, 0)
@@ -123,7 +123,7 @@ func TestPickerEnumSegment(t *testing.T) {
 			}
 		}
 
-		high := menutest.A11yByName(t, nodes, "High")
+		high := coretest.A11yByName(t, nodes, "High")
 		require.True(t, a11y.Action(ctx, &rasm.A11yRequest{ID: high.ID, Action: rasm.A11yClick}))
 		require.InDelta(t, 2.0, enum.Value, 0)
 	})

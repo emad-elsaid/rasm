@@ -5,7 +5,7 @@ package box
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/internal/vertical"
+	"github.com/emad-elsaid/rasm/widgets/column"
 )
 
 // Box groups a column of children on a themed background.
@@ -30,12 +30,12 @@ func (*Box) WidgetInfo() rasm.Metadata {
 
 // Measure computes the natural size of the enclosed column.
 func (w *Box) Measure(rd *rasm.Renderer) (int, int) {
-	return vertical.Measure(rd, &w.Base, &w.StackLayout)
+	return column.Measure(rd, &w.Base, &w.StackLayout)
 }
 
 // Arrange stacks children within the box padding.
 func (w *Box) Arrange(rd *rasm.Renderer) {
-	vertical.Arrange(rd, &w.Base, &w.StackLayout)
+	column.Arrange(rd, &w.Base, &w.StackLayout)
 }
 
 // Draw paints the themed background with the configured corners.

@@ -7,12 +7,13 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/internal/textfield"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Hotkey captures a key combination as a display label.
 type Hotkey struct {
-	textfield.Field
+	rasm.Base
+	text.Field
 	capturing bool
 }
 
@@ -20,7 +21,7 @@ type Hotkey struct {
 func New(label, value string, o Opt) *Hotkey {
 	w := &Hotkey{}
 	rasm.InitBase(w, &w.LabelText, &w.TextInput)
-	textfield.Configure(&w.Field, label, value, textfield.Options(o))
+	w.Configure(label, value, text.Opt(o))
 
 	return w
 }

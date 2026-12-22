@@ -5,13 +5,13 @@ package dropdown
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/internal/picker"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
 // Dropdown shows the current choice and opens a menu of alternatives.
 type Dropdown struct {
-	picker.Choice
+	rasm.Base
+	menu.Choice
 	HTML    bool
 	history menu.RecentSearches
 }
@@ -20,7 +20,7 @@ type Dropdown struct {
 func New(label string, items []string, value string, opt Opt) *Dropdown {
 	n := &Dropdown{}
 	rasm.InitBase(n, &n.LabelText, &n.ChoiceItems, &n.ItemIndex, &n.IconItems)
-	picker.Configure(&n.Choice, label, items, value, opt.ChoiceOpts)
+	n.Configure(label, items, value, opt.ChoiceOpts)
 
 	if opt.IconOnly {
 		n.SetIconOnly(true)
@@ -70,7 +70,7 @@ func (n *Dropdown) Activate() {
 // Press toggles the choice menu.
 func (n *Dropdown) Press(e *rasm.InputEvent) int {
 	ctx := n.Ctx()
-	if picker.OwnsPopup(&n.Base) {
+	if menu.OwnsPopup(&n.Base) {
 		ctx.ClosePopups()
 	} else {
 		n.Activate()
@@ -103,7 +103,7 @@ func (n *Dropdown) Draw(rd *rasm.Renderer) {
 	r := rasm.R(n.X, n.Y, n.W, n.H)
 	st := rasm.StateOf(n)
 
-	if picker.OwnsPopup(&n.Base) {
+	if menu.OwnsPopup(&n.Base) {
 		st |= rasm.STSelect
 	}
 

@@ -1,18 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package area_test
+package area
 
 import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
-	"github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/areaheader"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/panel"
-	"github.com/emad-elsaid/rasm/widgets/screen"
 	"github.com/emad-elsaid/rasm/widgets/sidebar"
 	"github.com/stretchr/testify/require"
 )
@@ -26,14 +24,14 @@ func TestArea_Editor(t *testing.T) {
 	body := areaBody("body")
 	sideContent := sidebar.New(sidebar.Opt{}, panel.New("Tools", panel.Opt{}))
 	resized := [2]int{}
-	a := area.New("3D Viewport", body, area.Opt{
+	a := New("3D Viewport", body, Opt{
 		Fill:   true,
 		Header: []rasm.Widget{header},
-	}, screen.ApplyRegion(label.New("footer", label.Opt{}), screen.RegionOpts{
-		Region: screen.RegionFooter,
+	}, ApplyRegion(label.New("footer", label.Opt{}), RegionOpts{
+		Region: RegionFooter,
 		Hidden: true,
-	}), screen.ApplyRegion(sideContent, screen.RegionOpts{
-		Region:    screen.RegionSidebar,
+	}), ApplyRegion(sideContent, RegionOpts{
+		Region:    RegionSidebar,
 		Side:      "right",
 		Size:      new(220),
 		Overlap:   new(false),
@@ -47,37 +45,60 @@ func TestArea_Editor(t *testing.T) {
 	require.Equal(t, 1, a.Fill)
 	require.Len(t, a.Kids, 4)
 
-	hdr := rasm.As[*areaheader.Areaheader](screen.AreaRegionOf(a, screen.RegionHeader))
+	hdr := rasm.As[*areaheader.Areaheader](a.RegionByName(RegionHeader))
 	require.NotNil(t, hdr)
 	require.Equal(t, "areaheader", hdr.Type())
 	require.Same(t, header.BaseWidget(), hdr.Kids[0])
 	require.Zero(t, header.Weight, "header children keep their natural width")
-	require.Same(t, body.Widget, screen.AreaRegionOf(a, screen.RegionWindow))
-	require.Same(t, sideContent, screen.AreaRegionOf(a, screen.RegionSidebar))
+	require.Same(t, body.Widget, a.RegionByName(RegionWindow))
+	require.Same(t, sideContent, a.RegionByName(RegionSidebar))
 
-	require.Equal(t, screen.RegionSidebar, screen.RegionName(sideContent))
-	require.Equal(t, "top", screen.RegionSide(hdr), "the header's default side")
-	require.Equal(t, "right", screen.RegionSide(sideContent))
-	require.Equal(t, 220, screen.RegionSize(sideContent))
-	require.False(t, screen.RegionOverlap(sideContent))
-	require.False(t, screen.RegionResizable(sideContent))
-	require.Equal(t, 320, screen.RegionMaxSize(sideContent))
-	require.Equal(t, "n", screen.RegionHotkey(sideContent))
-	require.False(t, screen.RegionHidden(sideContent))
+	require.Equal(t, RegionSidebar, RegionName(sideContent))
+	require.Equal(t, "top", RegionSide(hdr), "the header's default side")
+	require.Equal(t, "right", RegionSide(sideContent))
+	require.Equal(t, 220, RegionSize(sideContent))
+	require.False(t, RegionOverlap(sideContent))
+	require.False(t, RegionResizable(sideContent))
+	require.Equal(t, 320, RegionMaxSize(sideContent))
+	require.Equal(t, "n", RegionHotkey(sideContent))
+	require.False(t, RegionHidden(sideContent))
 
-	footer := screen.AreaRegionOf(a, screen.RegionFooter)
+	footer := a.RegionByName(RegionFooter)
 	require.NotNil(t, footer)
-	require.True(t, screen.RegionHidden(footer))
-	require.Equal(t, "bottom", screen.RegionSide(footer))
-	require.Empty(t, screen.RegionName(screen.AreaRegionOf(a, screen.RegionWindow)))
+	require.True(t, RegionHidden(footer))
+	require.Equal(t, "bottom", RegionSide(footer))
+	require.Empty(t, RegionName(a.RegionByName(RegionWindow)))
 
 	ctx := coretest.Bind(column.New(column.Opt{}, a))
 	ctx.Configure(800, 500)
 	ctx.Deliver(sideContent.BaseWidget(), rasm.NewEvent(sideContent.BaseWidget(), rasm.EvResize, nil, 240, 1))
 	require.Equal(t, [2]int{240, 1}, resized)
 
-	require.Empty(t, (*area.Area)(nil).Editor())
-	require.Empty(t, screen.AreaFull(nil))
-	require.Empty(t, screen.RegionName(nil))
-	require.Zero(t, screen.RegionSize(nil))
+	require.Empty(t, (*Area)(nil).Editor())
+
+	require.Empty(t, RegionName(nil))
+	require.Zero(t, RegionSize(nil))
+}
+
+func TestArea_MaxRegionSize(t *testing.T) {
+	a := New("editor", nil, Opt{})
+	ch := label.New("", label.Opt{}).BaseWidget()
+	require.True(t, RegionSetName(ch, "channels"))
+	require.True(t, a.Add(ch))
+	rasm.Arrange(a, 0, 0, 600, 400, rasm.NewRenderer())
+	require.Equal(t, 599, a.maxRegionSize(ch, aeRightToTopLeft))
+}
+
+func TestArea_ActionZoneAt(t *testing.T) {
+	t.Run("BeyondTwenty", func(t *testing.T) {
+		a := &Area{}
+		for i := range 25 {
+			az := a.azoneAdd(azoneRegion)
+			require.NotNil(t, az)
+
+			az.Rect = rasm.NewRct(i, i, 0, 1)
+		}
+
+		require.NotNil(t, a.ActionZoneAt(24, 0))
+	})
 }

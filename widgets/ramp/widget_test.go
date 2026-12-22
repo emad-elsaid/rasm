@@ -10,7 +10,6 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/stretchr/testify/require"
 )
 
@@ -290,7 +289,7 @@ func TestRamp_Press(t *testing.T) {
 
 func TestRamp_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
-	r := fieldtest.Frame(rd, 260, 120)
+	r := coretest.Frame(rd, 260, 120)
 	ramp := New()
 
 	ramp.X, ramp.Y, ramp.W, ramp.H = 20, 10, 200, 60

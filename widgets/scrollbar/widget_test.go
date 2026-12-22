@@ -22,6 +22,37 @@ func TestScrollbar_SetVertical(t *testing.T) {
 	require.Equal(t, width, h)
 }
 
+func TestScrollbar_Drag(t *testing.T) {
+	for _, horizontal := range []bool{false, true} {
+		sb := New(Opt{Horizontal: horizontal, Last: 0.01})
+		ctx := rasm.NewContext(sb)
+		t.Cleanup(ctx.Free)
+
+		var amounts []float64
+
+		ctx.Tap = func(e rasm.Event) {
+			if event, ok := e.(rasm.ScrollEvent); ok {
+				amounts = append(amounts, event.Amount)
+			}
+		}
+
+		sb.W, sb.H = 12, 102
+
+		press := rasm.InputEvent{X: 6, Y: 51}
+		drag := rasm.InputEvent{Dy: 10}
+
+		if horizontal {
+			sb.W, sb.H = sb.H, sb.W
+			press.X, press.Y = press.Y, press.X
+			drag.Dx, drag.Dy = drag.Dy, drag.Dx
+		}
+
+		sb.Press(&press)
+		sb.Drag(&drag)
+		require.InDeltaSlice(t, []float64{0.495, 0.595}, amounts, 1e-9)
+	}
+}
+
 func TestScrollbar_Wheel(t *testing.T) {
 	sb := New(Opt{})
 	require.NotNil(t, sb)

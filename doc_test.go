@@ -274,7 +274,7 @@ func TestBase_BaseWidget(t *testing.T) {
 	var dirs []string
 
 	for _, entry := range entries {
-		if entry.IsDir() && entry.Name() != "internal" {
+		if entry.IsDir() {
 			dirs = append(dirs, filepath.Join(root, entry.Name()))
 		}
 	}
@@ -311,6 +311,10 @@ func TestBase_BaseWidget(t *testing.T) {
 	for _, dir := range dirs {
 		name := filepath.Base(dir)
 		t.Run(name, func(t *testing.T) {
+			if filepath.Dir(dir) == root {
+				checkWidgetDirectory(t, dir)
+			}
+
 			pkg := load(t, dir)
 			require.Equal(t, name, pkg.Name())
 
@@ -461,6 +465,22 @@ func checkWidgetParameters(t *testing.T, scope *types.Scope, sig *types.Signatur
 		}
 
 		require.False(t, types.Identical(param, opt.Type()), "duplicate Opt")
+	}
+}
+
+func checkWidgetDirectory(t *testing.T, dir string) {
+	t.Helper()
+
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+
+	for _, entry := range entries {
+		switch entry.Name() {
+		case "widget.go", "widget_test.go", "widget_bench_test.go", "opt.go":
+			require.True(t, entry.Type().IsRegular(), "expected regular file: %s", entry.Name())
+		default:
+			t.Errorf("unexpected widget file: %s", filepath.Join(dir, entry.Name()))
+		}
 	}
 }
 

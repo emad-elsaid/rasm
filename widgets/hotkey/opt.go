@@ -2,7 +2,7 @@
 
 package hotkey
 
-import "github.com/emad-elsaid/rasm/widgets/internal/textfield"
+import "github.com/emad-elsaid/rasm/widgets/text"
 
 // Opt configures a shortcut capture field.
-type Opt textfield.Options
+type Opt text.Opt

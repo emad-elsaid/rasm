@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/stretchr/testify/require"
 )
@@ -177,7 +177,7 @@ func TestSidebar_Draw(t *testing.T) {
 	regionSetup()
 
 	rd := rasm.NewRenderer()
-	r := fieldtest.Frame(rd, 120, 200)
+	r := coretest.Frame(rd, 120, 200)
 	// a bare draw of the rotated text helper: some white ink lands
 	New(Opt{}).textRotated(rd, 20, 10, "Item", [4]uint8{255, 255, 255, 255})
 

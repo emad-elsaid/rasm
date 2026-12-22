@@ -7,7 +7,8 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
+	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
 
@@ -30,7 +31,7 @@ func TestKeyLabel(t *testing.T) {
 }
 
 func TestCapturing(t *testing.T) {
-	ctx, _, hk := fieldtest.Layout(t, New("", "", Opt{}))
+	ctx, _, hk := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
 	ctx.Press(hk.X+hk.W/2, hk.Y+hk.H/2, 0)
 	require.True(t, Capturing(hk))
 	require.Same(t, hk.BaseWidget(), ctx.Focus)
@@ -56,7 +57,7 @@ func TestCapturing(t *testing.T) {
 }
 
 func TestHotkey_Activate(t *testing.T) {
-	ctx, _, hk := fieldtest.Layout(t, New("", "", Opt{}))
+	ctx, _, hk := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
 
 	hk.Text = "Ctrl B"
 	require.Equal(t, 1, hk.Key(&rasm.InputEvent{Keysym: "Return"}))
@@ -68,34 +69,34 @@ func TestHotkey_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	t.Run("HotkeyDrawStates", func(t *testing.T) {
-		ctx, root, hk := fieldtest.Layout(t, New("", "", Opt{}))
+		ctx, root, hk := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
 
 		ctx.LayoutDirty = true
 		ctx.Layout()
 
-		none := fieldtest.Draw(rd, root)
+		none := coretest.Draw(rd, root)
 
-		require.Positive(t, fieldtest.CountAbove(rd.R, hk.X, hk.Y, hk.X+hk.W, hk.Y+hk.H, 150))
+		require.Positive(t, coretest.CountAbove(rd.R, hk.X, hk.Y, hk.X+hk.W, hk.Y+hk.H, 150))
 
 		hk.Text = "Ctrl A"
 
-		ctrl := fieldtest.Draw(rd, root)
+		ctrl := coretest.Draw(rd, root)
 		require.NotEqual(t, none.Pixels(), ctrl.Pixels())
 
 		hk.capturing = true
 
-		capture := fieldtest.Draw(rd, root)
+		capture := coretest.Draw(rd, root)
 		require.NotEqual(t, ctrl.Pixels(), capture.Pixels())
 	})
 
 	t.Run("HotkeyDrawStatesDiffer", func(t *testing.T) {
-		r := fieldtest.Frame(rd, 120, 40)
+		r := coretest.Frame(rd, 120, 40)
 		h := New("", "", Opt{})
 
 		h.X, h.Y, h.W, h.H = 0, 0, 100, 20
 		h.Draw(rd)
 
-		r2 := fieldtest.Frame(rd, 120, 40)
+		r2 := coretest.Frame(rd, 120, 40)
 
 		h.Text = "Ctrl S"
 		h.Draw(rd)

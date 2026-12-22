@@ -6,14 +6,15 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/internal/menutest"
+	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/stretchr/testify/require"
 )
 
 func TestMenubutton_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
-	ctx, root := menutest.PickerRig(t)
+	ctx, root := coretest.PickerRig(t, column.New(column.Opt{}))
 	mb := New("", nil, Opt{})
 
 	mb.Text = "File"
@@ -40,7 +41,7 @@ func TestMenubutton_Draw(t *testing.T) {
 	require.Greater(t, w, 2*rasm.Pad())
 
 	// the plain draw shows the centered label
-	r := menutest.DrawRig(rd, 120, 40)
+	r := coretest.Frame(rd, 120, 40)
 
 	mb.X, mb.Y, mb.W, mb.H = 10, 5, 80, rasm.Unit()
 	mb.Draw(rd)
@@ -49,7 +50,7 @@ func TestMenubutton_Draw(t *testing.T) {
 
 	for y := mb.Y; y < mb.Y+mb.H; y++ {
 		for x := mb.X; x < mb.X+mb.W; x++ {
-			if menutest.Pixel(r, x, y) != 0 {
+			if coretest.Pixel(r, x, y) != 0 {
 				ink++
 			}
 		}
@@ -57,20 +58,20 @@ func TestMenubutton_Draw(t *testing.T) {
 
 	require.Positive(t, ink)
 
-	plain := menutest.Pixel(r, mb.X+4, mb.Y+mb.H/2)
+	plain := coretest.Pixel(r, mb.X+4, mb.Y+mb.H/2)
 	require.Zero(t, plain, "no pulldown backdrop without hover")
 
 	// hover paints the pulldown's selected inner color
 	ctx.Hover = &mb.Base
-	r = menutest.DrawRig(rd, 120, 40)
+	r = coretest.Frame(rd, 120, 40)
 	mb.Draw(rd)
 
-	hover := menutest.Pixel(r, mb.X+4, mb.Y+mb.H/2)
+	hover := coretest.Pixel(r, mb.X+4, mb.Y+mb.H/2)
 	require.NotZero(t, hover, "hover draws the pulldown backdrop")
 }
 
 func TestMenubutton_Key(t *testing.T) {
-	ctx, root := menutest.PickerRig(t)
+	ctx, root := coretest.PickerRig(t, column.New(column.Opt{}))
 	mb := New("", nil, Opt{})
 
 	mb.Text = "File"
@@ -85,7 +86,7 @@ func TestMenubutton_Key(t *testing.T) {
 }
 
 func TestMenubutton_SetMenuItems(t *testing.T) {
-	ctx, root := menutest.MenuRig(t)
+	ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
 	t.Cleanup(ctx.Free)
 	menu.Bind(ctx)
 

@@ -4,31 +4,31 @@
 package logview
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/list"
 )
 
 // LogView follows new matches until the user scrolls away from the bottom.
 type LogView struct {
 	rasm.Base
-	lines         []line
-	matches       []int
-	filter        string
-	height, first int
-	follow        bool
-	limit         int
+	lines   []line
+	matches []int
+	filter  string
+	view    list.Viewport
+	follow  bool
+	limit   int
 }
 
 // New creates an empty log following its last visible line.
 func New(o Opt) *LogView {
-	w := &LogView{height: o.Rows, filter: strings.ToLower(o.Filter), follow: true, limit: o.Limit}
+	w := &LogView{filter: strings.ToLower(o.Filter), follow: true, limit: o.Limit}
+
+	w.view.Init(o.Rows)
 	rasm.InitBase(w)
 	o.Apply(w)
-
-	if w.height <= 0 {
-		w.height = 10
-	}
 
 	return w
 }
@@ -55,7 +55,7 @@ func (w *LogView) Append(records ...string) {
 		w.lines = w.lines[drop:]
 		for len(w.matches) > 0 && w.matches[0] < drop {
 			w.matches = w.matches[1:]
-			w.first = max(0, w.first-1)
+			w.view.First = max(0, w.view.First-1)
 		}
 
 		for j := range w.matches {
@@ -72,7 +72,7 @@ func (w *LogView) Clear() {
 
 	w.lines = nil
 	w.matches = nil
-	w.first = 0
+	w.view.First = 0
 	w.follow = true
 	rasm.Invalidate(w)
 }
@@ -108,7 +108,7 @@ func (w *LogView) Line(i int) (string, bool) {
 
 // Measure requests the configured row count.
 func (w *LogView) Measure(rd *rasm.Renderer) (int, int) {
-	return 20 * rd.Unit(), w.height * rd.Unit()
+	return 20 * rd.Unit(), w.view.Rows * rd.Unit()
 }
 
 // Wheel scrolls by matching records and resumes following at the end.
@@ -118,37 +118,19 @@ func (w *LogView) Wheel(e *rasm.InputEvent) int {
 	}
 
 	end := w.position(rasm.RendererOf(w))
-	next := rasm.ClampI(w.first-e.Delta, 0, end)
+	moved := w.view.ScrollRows(&w.Base, end, e.Delta)
 
-	if next == w.first {
-		return 0
-	}
+	w.follow = w.view.First == end
 
-	w.first = next
-	w.follow = next == end
-	rasm.Invalidate(w)
-
-	return 1
+	return moved
 }
 
 // Draw paints only records intersecting the viewport.
 func (w *LogView) Draw(rd *rasm.Renderer) {
 	w.position(rd)
-	rd.ClipPush(w.X, w.Y, w.W, w.H)
-
-	defer rd.ClipPop()
-
-	y := w.Y
-
-	for _, i := range w.matches[w.first:] {
-		if y >= w.Y+w.H {
-			break
-		}
-
-		w.lines[i].draw(rd, rasm.R(w.X+rd.Pad(), y, w.W-rd.Pad(), rd.Unit()))
-
-		y += rd.Unit()
-	}
+	w.view.DrawRows(&w.Base, rd, w.Len(), func(i, y int) {
+		w.lines[w.matches[i]].draw(rd, rasm.R(w.X+rd.Pad(), y, w.W-rd.Pad(), rd.Unit()))
+	})
 }
 
 func (w *LogView) index(i int) {
@@ -158,11 +140,122 @@ func (w *LogView) index(i int) {
 }
 
 func (w *LogView) position(rd *rasm.Renderer) int {
-	end := max(0, w.Len()-max(1, w.H/rd.Unit()))
-	if w.follow || w.first >= end {
-		w.first = end
+	end := w.view.LastStart(&w.Base, rd, w.Len())
+	if w.follow || w.view.First >= end {
+		w.view.First = end
 		w.follow = true
 	}
 
 	return end
+}
+
+type line struct {
+	text  string
+	spans []span
+}
+
+type span struct {
+	start int
+	color [4]uint8
+	bold  bool
+}
+
+func parseLine(s string) line {
+	if !strings.Contains(s, "\x1b[") {
+		return line{text: s}
+	}
+
+	var (
+		plain strings.Builder
+		spans []span
+	)
+
+	style := span{}
+
+	for {
+		before, rest, found := strings.Cut(s, "\x1b[")
+		plain.WriteString(before)
+
+		if !found {
+			break
+		}
+
+		end := strings.IndexFunc(rest, func(r rune) bool { return r >= 0x40 && r <= 0x7e })
+		if end < 0 {
+			plain.WriteString(rest)
+
+			break
+		}
+
+		if rest[end] == 'm' {
+			style.apply(rest[:end])
+
+			style.start = plain.Len()
+			spans = append(spans, style)
+		}
+
+		s = rest[end+1:]
+	}
+
+	return line{text: plain.String(), spans: spans}
+}
+
+func (s *span) apply(params string) {
+	palette := [16]uint32{
+		0x000000, 0xcc3333, 0x33aa55, 0xccaa33, 0x3366cc, 0xaa44aa, 0x33aaaa, 0xcccccc,
+		0x777777, 0xff6666, 0x66ff88, 0xffff66, 0x6699ff, 0xff77ff, 0x66ffff, 0xffffff,
+	}
+
+	fields := strings.Split(params, ";")
+	for i := range fields {
+		code, err := strconv.Atoi(fields[i])
+		if err != nil && fields[i] != "" {
+			continue
+		}
+
+		switch {
+		case code == 0:
+			*s = span{}
+		case code == 1 || code == 22:
+			s.bold = code == 1
+		case code == 39:
+			s.color = [4]uint8{}
+		case code == 38 || code == 48:
+			return
+		case code >= 30 && code <= 37, code >= 90 && code <= 97:
+			index := code - 30
+			if code >= 90 {
+				index = code - 90 + 8
+			}
+
+			rgb := palette[index]
+
+			s.color = [4]uint8{uint8(rgb >> 16 & 0xff), uint8(rgb >> 8 & 0xff), uint8(rgb & 0xff), 255}
+		}
+	}
+}
+
+func (l line) draw(rd *rasm.Renderer, r rasm.Rect) {
+	style := span{}
+
+	for i := 0; i <= len(l.spans) && r.W() > 0; i++ {
+		end := len(l.text)
+		if i < len(l.spans) {
+			end = l.spans[i].start
+		}
+
+		color := style.color
+		if color[3] == 0 {
+			color = rd.Theme.Text
+		}
+
+		text := l.text[style.start:end]
+		rd.TextInPad(r, text, color, rasm.AlignLeft, style.bold, 0)
+
+		if i < len(l.spans) {
+			r.Xmin += rasm.IRound(rd.TextWidth(text, style.bold))
+
+			style = l.spans[i]
+		}
+	}
 }

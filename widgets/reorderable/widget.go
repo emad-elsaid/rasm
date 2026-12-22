@@ -9,7 +9,6 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/internal/vertical"
 )
 
 // Reorderable preserves child identity and commits a move only on drop.
@@ -46,7 +45,7 @@ func (w *Reorderable) Measure(rd *rasm.Renderer) (int, int) {
 func (w *Reorderable) Arrange(rd *rasm.Renderer) {
 	gutter := min(rd.Unit(), max(0, w.W-2*w.Padding))
 	content := rasm.Base{Kids: w.Kids, X: w.X + gutter, Y: w.Y, W: w.W - gutter, H: w.H}
-	vertical.Arrange(rd, &content, &w.StackLayout)
+	column.Arrange(rd, &content, &w.StackLayout)
 }
 
 // DrawTree tracks the dragged child directly and slides its neighbors into place.

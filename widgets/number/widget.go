@@ -4,6 +4,7 @@
 package number
 
 import (
+	"maps"
 	"math"
 	"strconv"
 	"strings"
@@ -546,7 +547,7 @@ func (w *Number) Snap(v float64, mods int) float64 {
 	}
 
 	if w.isSlider() {
-		return snapFloat(v, rng, false)
+		return SnapFloat(v, rng, false)
 	}
 
 	// too coarse for unbounded floats, but allowed for degrees
@@ -554,7 +555,7 @@ func (w *Number) Snap(v float64, mods int) float64 {
 		rng = 20.0
 	}
 
-	return snapFloat(v, rng, small)
+	return SnapFloat(v, rng, small)
 }
 
 func (w *Number) isSlider() bool {
@@ -577,50 +578,17 @@ func (w *Number) drawSlider(rd *rasm.Renderer) {
 	w.drawTexts(rd, r, colors.Text)
 }
 
-func integerDragScale(span float64) float64 {
-	if span > 256 {
-		return 1
-	}
-
-	if span > 32 {
-		return 0.5
-	}
-
-	return 1.0 / 16.0
-}
-
 // Move the drag origin at a limit so reversing the drag responds immediately.
 func (w *Number) dragValue(mx float64, mods int) float64 {
 	vmin, vmax := w.Vmin, w.Vmax
+	fac := ScrubStep(w.Integer, vmax-vmin, w.Step, mods)
+	t := w.DragStart + (mx-w.DragX0)*fac
+
 	if w.Integer {
-		fac := integerDragScale(vmax - vmin)
-		t := float64(int64(w.DragStart + (mx-w.DragX0)*fac))
-
-		t = w.Snap(t, mods)
-
-		if t < vmin {
-			w.DragX0 -= (vmin - t) / fac
-
-			t = vmin
-		} else if t > vmax {
-			w.DragX0 += (t - vmax) / fac
-
-			t = vmax
-		}
-
-		return t
+		t = float64(int64(t))
 	}
 
-	fac := 0.01
-	if w.Step > 0 {
-		fac = w.Step
-	}
-
-	if mods&rasm.Shift != 0 {
-		fac *= 0.1
-	}
-
-	t := w.Snap(w.DragStart+(mx-w.DragX0)*fac, mods)
+	t = w.Snap(t, mods)
 	if t < vmin {
 		w.DragX0 -= (vmin - t) / fac
 
@@ -792,23 +760,6 @@ func (w *Number) endMulti(restore bool) {
 	w.multi = nil
 }
 
-func snapFloat(v, rng float64, small bool) float64 {
-	f := 1.0
-	if small {
-		f = 0.1
-	}
-
-	if rng < 2.10 {
-		return math.Round(v*10.0/f) * 0.1 * f
-	}
-
-	if rng < 21.0 {
-		return math.Round(v/f) * f
-	}
-
-	return math.Round(v*0.1/f) * 10.0 * f
-}
-
 func (w *Number) adjustLinked(delta float64) {
 	for _, peer := range w.linked {
 		peer.node.scrub(peer.start + delta)
@@ -835,4 +786,106 @@ func (w *Number) restoreScrub(value float64) {
 	}
 
 	w.SetValue(value)
+}
+
+// ScrubStep returns the value change per pixel for a numeric drag.
+func ScrubStep(integer bool, span, step float64, mods int) float64 {
+	if integer {
+		switch {
+		case span > 256:
+			return 1
+		case span > 32:
+			return 0.5
+		default:
+			return 1.0 / 16
+		}
+	}
+
+	if step <= 0 {
+		step = 0.01
+	}
+
+	if mods&rasm.Shift != 0 {
+		step *= 0.1
+	}
+
+	return step
+}
+
+// SnapFloat rounds a value to the grid for its range.
+func SnapFloat(v, span float64, fine bool) float64 {
+	f := 1.0
+	if fine {
+		f = 0.1
+	}
+
+	if span < 2.10 {
+		return math.Round(v*10/f) * 0.1 * f
+	}
+
+	if span < 21 {
+		return math.Round(v/f) * f
+	}
+
+	return math.Round(v*0.1/f) * 10 * f
+}
+
+// Configure applies the initial value and options to an initialized field or slider.
+func (o Opt) Configure(n *Number, label string, value float64) {
+	o.Apply(n.Widget)
+
+	n.units = maps.Clone(o.Units)
+	n.onScrubStart = o.OnScrubStart
+
+	if o.Integer {
+		n.SetInteger(true)
+	}
+
+	if o.Min != nil {
+		n.SetMin(*o.Min)
+	}
+
+	if o.Max != nil {
+		n.SetMax(*o.Max)
+	}
+
+	step, precision := 0.1, 3
+	if o.Integer {
+		step, precision = 1, 0
+	}
+
+	if o.Step != nil {
+		step = *o.Step
+	}
+
+	n.SetStep(step)
+
+	if o.Precision != nil {
+		precision = *o.Precision
+	}
+
+	n.SetPrecision(precision)
+
+	if o.Suffix != "" {
+		n.SetSuffix(o.Suffix)
+	}
+
+	if label != "" {
+		n.SetLabel(label)
+	}
+
+	n.SetValueInitial(value)
+
+	def := value
+	if o.Default != nil {
+		def = *o.Default
+	}
+
+	n.SetDefault(def)
+
+	if o.OnChange != nil {
+		cb := o.OnChange
+
+		rasm.On(n.Widget, rasm.Handlers{Change: func(rasm.Widget) { cb(n.Value) }})
+	}
 }

@@ -6,6 +6,8 @@ package diffview
 import (
 	"strings"
 
+	"github.com/emad-elsaid/rasm/widgets/list"
+
 	"github.com/emad-elsaid/rasm"
 )
 
@@ -24,22 +26,20 @@ type row struct {
 // DiffView displays one patch with a shared vertical scroll position.
 type DiffView struct {
 	rasm.Base
-	mode          Mode
-	height, first int
-	lines         []string
-	hunks         []Hunk
-	rows          []row
+	mode  Mode
+	view  list.Viewport
+	lines []string
+	hunks []Hunk
+	rows  []row
 }
 
 // New reads a unified patch and opens all its hunks.
 func New(patch string, o Opt) *DiffView {
-	w := &DiffView{mode: o.Mode, height: o.Rows}
+	w := &DiffView{mode: o.Mode}
+
+	w.view.Init(o.Rows)
 	rasm.InitBase(w)
 	o.Apply(w)
-
-	if w.height <= 0 {
-		w.height = 10
-	}
 
 	w.SetPatch(patch)
 
@@ -57,7 +57,7 @@ func (w *DiffView) SetPatch(patch string) {
 
 	w.lines = nil
 	w.hunks = nil
-	w.first = 0
+	w.view.First = 0
 
 	for line := range strings.SplitAfterSeq(patch, "\n") {
 		if line == "" {
@@ -111,7 +111,7 @@ func (w *DiffView) SetMode(mode Mode) {
 
 // Measure requests the preferred row count and room for two columns.
 func (w *DiffView) Measure(rd *rasm.Renderer) (int, int) {
-	return 24 * rd.Unit(), w.height * rd.Unit()
+	return 24 * rd.Unit(), w.view.Rows * rd.Unit()
 }
 
 // Wheel scrolls the patch by display rows.
@@ -120,20 +120,14 @@ func (w *DiffView) Wheel(e *rasm.InputEvent) int {
 		return 0
 	}
 
-	next := rasm.ClampI(w.first-e.Delta, 0, w.limit(rasm.RendererOf(w)))
-	if next == w.first {
-		return 0
-	}
+	end := w.view.LastStart(&w.Base, rasm.RendererOf(w), len(w.rows))
 
-	w.first = next
-	rasm.Invalidate(w)
-
-	return 1
+	return w.view.ScrollRows(&w.Base, end, e.Delta)
 }
 
 // Press toggles the hunk under a header click.
 func (w *DiffView) Press(e *rasm.InputEvent) int {
-	i := w.first + (e.Y-w.Y)/rasm.RendererOf(w).Unit()
+	i := w.view.First + (e.Y-w.Y)/rasm.RendererOf(w).Unit()
 	if i < 0 || i >= len(w.rows) || w.rows[i].header == 0 {
 		return 0
 	}
@@ -146,31 +140,16 @@ func (w *DiffView) Press(e *rasm.InputEvent) int {
 
 // Draw clips each side independently and paints only visible rows.
 func (w *DiffView) Draw(rd *rasm.Renderer) {
-	w.first = min(w.first, w.limit(rd))
-	rd.ClipPush(w.X, w.Y, w.W, w.H)
-
-	defer rd.ClipPop()
-
-	y := w.Y
-
-	for _, r := range w.rows[w.first:] {
-		if y >= w.Y+w.H {
-			break
-		}
-
+	w.view.First = min(w.view.First, w.view.LastStart(&w.Base, rd, len(w.rows)))
+	w.view.DrawRows(&w.Base, rd, len(w.rows), func(i, y int) {
+		r := w.rows[i]
 		if r.split {
 			drawCell(rd, rasm.R(w.X, y, w.W/2, rd.Unit()), r.left, false)
 			drawCell(rd, rasm.R(w.X+w.W/2, y, w.W-w.W/2, rd.Unit()), r.right, false)
 		} else {
 			drawCell(rd, rasm.R(w.X, y, w.W, rd.Unit()), r.left, r.header != 0)
 		}
-
-		y += rd.Unit()
-	}
-}
-
-func (w *DiffView) limit(rd *rasm.Renderer) int {
-	return max(0, len(w.rows)-max(1, w.H/rd.Unit()))
+	})
 }
 
 func (w *DiffView) rebuild() {
@@ -209,7 +188,7 @@ func (w *DiffView) rebuild() {
 		}
 	}
 
-	w.first = min(w.first, w.limit(rasm.RendererOf(w)))
+	w.view.First = min(w.view.First, w.view.LastStart(&w.Base, rasm.RendererOf(w), len(w.rows)))
 	rasm.Invalidate(w)
 }
 

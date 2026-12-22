@@ -10,7 +10,8 @@ import (
 // Opt configures Button.
 type Opt struct {
 	rasm.Opt
-	Icon    icons.Icon
-	Flat    bool // no emboss
-	OnClick func()
+	Icon      icons.Icon
+	Flat      bool // no emboss
+	PassEnter bool // leave Return and keypad Enter to the parent
+	OnClick   func()
 }

@@ -262,3 +262,32 @@ func (w *XYPad) plot(rd *rasm.Renderer) rasm.Rect {
 
 	return r
 }
+
+func (a Axis) normalized() Axis {
+	if span := a.Max - a.Min; !(span > 0 && span <= math.MaxFloat64) {
+		a.Min, a.Max = 0, 1
+	}
+
+	if !(a.Step > 0 && a.Step <= a.Max-a.Min) {
+		a.Step = 0
+	}
+
+	return a
+}
+
+func (a Axis) at(t float64) float64 {
+	if t <= 0 {
+		return a.Min
+	}
+
+	if t >= 1 {
+		return a.Max
+	}
+
+	v := t * (a.Max - a.Min)
+	if a.Step > 0 {
+		v = math.Round(v/a.Step) * a.Step
+	}
+
+	return a.Min + v
+}

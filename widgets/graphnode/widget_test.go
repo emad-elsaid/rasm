@@ -3,11 +3,11 @@
 package graphnode
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
-	"github.com/emad-elsaid/rasm/widgets/internal/nodegraph"
 	"github.com/stretchr/testify/require"
 )
 
@@ -62,8 +62,17 @@ func TestNew(t *testing.T) {
 			},
 		})
 		ctx := coretest.Bind(b)
-		ctx.Deliver(b.BaseWidget(), rasm.NewEvent(b.BaseWidget(), rasm.EvChange, nil, nodegraph.NodeEventValue, 0))
+		ctx.Deliver(b.BaseWidget(), rasm.NewEvent(b.BaseWidget(), rasm.EvChange, nil, NodeEventValue, 0))
 		require.Equal(t, "value", what)
 		require.Equal(t, NodeValue{Index: 0, Value: v}, value)
 	})
+}
+
+func TestSockParse(t *testing.T) {
+	name := strings.Repeat("n", 62) + "é"
+	kind := strings.Repeat("t", 22) + "é"
+	value := strings.Repeat("v", 30) + "é"
+	got, ok := sockParse("i|" + name + "|" + kind + "|" + value + "|ignored")
+	require.True(t, ok)
+	require.Equal(t, Sock{Input: true, Name: name, Type: kind, Value: value}, got)
 }

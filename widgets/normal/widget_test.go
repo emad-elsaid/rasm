@@ -10,7 +10,6 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/stretchr/testify/require"
 )
 
@@ -74,7 +73,7 @@ func TestNormalGeom(t *testing.T) {
 
 func TestNormal_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
-	r := fieldtest.Frame(rd, 160, 160)
+	r := coretest.Frame(rd, 160, 160)
 	n := New("", [3]float64{0, 0, 1}, Opt{})
 
 	n.X, n.Y, n.W, n.H = 20, 20, 100, 100

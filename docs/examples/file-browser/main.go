@@ -40,7 +40,7 @@ func run() error {
 		Filters:  []string{"All Files\t*", "Images\t*.png *.jpg"},
 	})
 	volumes := fsmenu.New()
-	volumes.BindPlaces(browser.List().FileLink())
+	volumes.BindPlaces(browser.List().Browser(), filebrowser.FBCatVolumes)
 	// #endregion file-browser
 	example.Show("file-browser", 760, 460, volumes, browser)
 

@@ -6,10 +6,10 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/canvas"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/scrollbar"
@@ -23,7 +23,7 @@ func pixelAtRow10(r *gpu.Raster, x int) uint32 {
 
 func TestProgress_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
-	r := fieldtest.Frame(rd, 120, 20)
+	r := coretest.Frame(rd, 120, 20)
 	p := New(0.5, Opt{})
 
 	p.X, p.Y, p.W, p.H = 0, 0, 100, 20

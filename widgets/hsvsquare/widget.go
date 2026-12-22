@@ -5,14 +5,14 @@ package hsvsquare
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/internal/pickerpart"
+	"github.com/emad-elsaid/rasm/widgets/huestrip"
 )
 
 // HSVSquare maps horizontal position to saturation and height to value.
-type HSVSquare struct{ pickerpart.Part }
+type HSVSquare struct{ huestrip.HueStrip }
 
 // New connects the square to a picker.
-func New(picker pickerpart.Picker) *HSVSquare {
+func New(picker huestrip.Picker) *HSVSquare {
 	w := &HSVSquare{}
 
 	w.Picker = picker
@@ -23,7 +23,7 @@ func New(picker pickerpart.Picker) *HSVSquare {
 
 // WidgetInfo requests a crosshair for saturation and value selection.
 func (*HSVSquare) WidgetInfo() rasm.Metadata {
-	return pickerpart.Info("hsv_square")
+	return huestrip.Info("hsv_square")
 }
 
 // Press sets saturation and value from the pointer within the square.
@@ -53,7 +53,7 @@ func (n *HSVSquare) Draw(rd *rasm.Renderer) {
 	}
 
 	hsv := p.HSV()
-	hue := pickerpart.HSVRGBA(hsv[0], 1)
+	hue := huestrip.HSVRGBA(hsv[0], 1)
 	white := [4]float32{1, 1, 1, 1}
 	black := [4]float32{0, 0, 0, 1}
 	rd.R.Gradient(float32(n.X), float32(n.Y), float32(n.W), float32(n.H),

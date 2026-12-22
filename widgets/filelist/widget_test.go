@@ -1,32 +1,1190 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package filelist
+package filelist_test
 
 import (
+	"io/fs"
 	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/internal/filemodel"
+	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/internal/rename"
+	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/dropdown"
+	"github.com/emad-elsaid/rasm/widgets/filebrowser"
+	"github.com/emad-elsaid/rasm/widgets/filelist"
+	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/toggle"
 	"github.com/stretchr/testify/require"
 )
 
 func TestFilelist_Key(t *testing.T) {
 	t.Chdir(t.TempDir())
 
-	w := New()
-	require.NotNil(t, filemodel.Of(w.binding))
-	require.Same(t, w, filemodel.Of(w.binding).List)
+	w := filelist.New()
+	require.NotNil(t, w.Browser())
+	require.Same(t, w, w.Browser().List)
 	require.Equal(t, -1, w.RenameRow)
 
 	w.RenameRow = 3
 	require.Equal(t, 3, w.RenameRow)
 
-	for _, k := range filemodel.KeymapTable() {
+	for _, k := range filelist.KeymapTable() {
 		require.Zero(t, w.Key(&rasm.InputEvent{Keysym: k.Keysym, Mods: k.Mods}), k.Keysym)
 	}
 
 	entries, err := os.ReadDir(".")
 	require.NoError(t, err)
 	require.Empty(t, entries, "an unbound listing must not modify the working directory")
+}
+
+func TestBrowser_EntryDetails(t *testing.T) {
+	dir := t.TempDir()
+	old := time.Date(2020, 1, 2, 3, 4, 0, 0, time.Local)
+	writeFile(t, filepath.Join(dir, "a.txt"), 1536, old)
+	writeFile(t, filepath.Join(dir, "b.bin"), 0, old)
+	writeFile(t, filepath.Join(dir, "c.bin"), 0, old)
+
+	now := time.Now()
+	f := newBareBrowser(dir)
+
+	if now.Day() != time.Now().Day() {
+		now = time.Now()
+		f = newBareBrowser(dir)
+	}
+
+	e := f.VisEntry(visIndex(f, "a.txt"))
+	y := f.VisEntry(visIndex(f, "b.bin"))
+
+	e.Mtime = now
+	y.Mtime = now.Add(-24 * time.Hour)
+
+	require.False(t, e.HasDetails)
+
+	s := coretest.New(f.List, 640, 320)
+	defer s.Close()
+
+	s.Frame()
+	require.True(t, e.HasDetails)
+	require.Equal(t, "Today "+e.Mtime.Local().Format("15:04"), e.Date)
+	require.Equal(t, "2 KB", e.SizeStr)
+	require.NotZero(t, e.Icon)
+
+	require.Equal(t, "Yesterday "+y.Mtime.Local().Format("15:04"), y.Date)
+	require.Equal(t, "02 Jan 2020 03:04", f.VisEntry(visIndex(f, "c.bin")).Date)
+
+	p := f.VisEntry(0)
+	require.Empty(t, p.Date)
+	require.Empty(t, p.SizeStr)
+	require.NotZero(t, p.Icon)
+}
+
+func newTestBrowser(t *testing.T, dir string) (*filebrowser.Filebrowser, *filelist.Browser) {
+	t.Helper()
+
+	n := filebrowser.New("", filebrowser.Opt{})
+	require.NotNil(t, n)
+
+	f := n.List().Browser()
+
+	f.BookmarksPath = filepath.Join(t.TempDir(), "bookmarks.txt")
+	f.Navigate(dir, false)
+
+	return n, f
+}
+
+func press(f *filelist.Browser, key string) {
+	f.Keymap(&rasm.InputEvent{Keysym: key})
+}
+
+func requireDeleteError(t *testing.T, dir, message string) {
+	t.Helper()
+
+	var err *os.PathError
+
+	require.ErrorAs(t, os.Remove(dir), &err)
+	require.Equal(t, `Could not delete "`+filepath.Base(dir)+`": `+err.Err.Error(), message)
+}
+
+func TestBrowser_CreateFolder(t *testing.T) {
+	t.Run("new folder and rename", func(t *testing.T) {
+		dir := t.TempDir()
+		browser, f := newTestBrowser(t, dir)
+		f.CreateFolder()
+		require.True(t, filelist.PathIsDir(filepath.Join(dir, "untitled")))
+
+		e := f.VisEntry(f.Active)
+		require.NotNil(t, e)
+		require.Equal(t, "untitled", e.Name)
+		require.True(t, e.Sel)
+
+		browser.List().Edit = nil
+		browser.List().RenameRow = -1
+
+		probe := t.TempDir()
+		require.NoError(t, os.Mkdir(filepath.Join(probe, "a"), 0o750))
+
+		err := filelist.RenameTo(filepath.Join(probe, "a"), filepath.Join(probe, "b"))
+		if err != nil {
+			require.ErrorIs(t, err, syscall.ENOTSUP)
+			require.False(t, f.Rename(f.Active, "renamed"))
+			require.Contains(t, f.Err, "Could not rename")
+			require.DirExists(t, filepath.Join(dir, "untitled"))
+			require.NoDirExists(t, filepath.Join(dir, "renamed"))
+
+			return
+		}
+
+		require.True(t, f.Rename(f.Active, "renamed"))
+		require.False(t, filelist.PathExists(filepath.Join(dir, "untitled")))
+		require.True(t, filelist.PathIsDir(filepath.Join(dir, "renamed")))
+		require.Equal(t, "renamed", f.VisEntry(f.Active).Name)
+	})
+
+	t.Run("new folder collision", func(t *testing.T) {
+		dir := t.TempDir()
+		require.NoError(t, os.Mkdir(filepath.Join(dir, "untitled"), 0o750))
+		require.NoError(t, os.Mkdir(filepath.Join(dir, "untitled.001"), 0o750))
+
+		_, f := newTestBrowser(t, dir)
+		f.CreateFolder()
+		require.True(t, filelist.PathIsDir(filepath.Join(dir, "untitled.002")))
+	})
+
+	t.Run("rename refusals", func(t *testing.T) {
+		dir := t.TempDir()
+		writeFile(t, filepath.Join(dir, "a"), 1, time.Now())
+		writeFile(t, filepath.Join(dir, "b"), 1, time.Now())
+
+		_, f := newTestBrowser(t, dir)
+		ia := visIndex(f, "a")
+		require.GreaterOrEqual(t, ia, 0)
+
+		require.False(t, f.Rename(ia, "b")) // exists
+		require.Contains(t, f.Err, "Could not rename")
+		require.False(t, f.Rename(ia, "x/y")) // separator
+		require.False(t, f.Rename(ia, "a"))   // unchanged
+		require.True(t, f.Rename(ia, "c"))
+		require.True(t, filelist.PathExists(filepath.Join(dir, "c")))
+	})
+
+	t.Run("delete", func(t *testing.T) {
+		dir := t.TempDir()
+		writeFile(t, filepath.Join(dir, "kill.txt"), 1, time.Now())
+
+		_, f := newTestBrowser(t, dir)
+		require.False(t, f.Delete(0)) // ".."
+
+		i := visIndex(f, "kill.txt")
+
+		require.GreaterOrEqual(t, i, 0)
+		require.False(t, f.Delete(i)) // arms
+		require.True(t, filelist.PathExists(filepath.Join(dir, "kill.txt")))
+		require.True(t, f.Delete(i))
+		require.False(t, filelist.PathExists(filepath.Join(dir, "kill.txt")))
+		require.Equal(t, -1, visIndex(f, "kill.txt"))
+	})
+
+	t.Run("navigation and history", func(t *testing.T) {
+		dir := t.TempDir()
+		sub := filepath.Join(dir, "sub")
+		require.NoError(t, os.Mkdir(sub, 0o750))
+
+		_, f := newTestBrowser(t, dir)
+		f.Navigate(sub, true)
+		require.Equal(t, sub+string(os.PathSeparator), f.Dir)
+		require.Len(t, f.Back, 1)
+		f.GoBack()
+
+		require.Equal(t, dir+string(os.PathSeparator), f.Dir)
+		require.Len(t, f.Fwd, 1)
+		f.GoForward()
+		require.Equal(t, sub+string(os.PathSeparator), f.Dir)
+		f.GoParent()
+		require.Equal(t, dir+string(os.PathSeparator), f.Dir)
+	})
+
+	t.Run("execute", func(t *testing.T) {
+		dir := t.TempDir()
+		writeFile(t, filepath.Join(dir, "a.txt"), 1, time.Now())
+		writeFile(t, filepath.Join(dir, "b.txt"), 1, time.Now())
+
+		n, f := newTestBrowser(t, dir)
+		w := n
+		w.SetMultiple(true)
+		f.ClickSelect(1, 0)
+		f.ClickSelect(2, rasm.Ctrl)
+		f.Submit()
+
+		require.Equal(t, filelist.FBStateChosen, f.State)
+		require.Equal(t, []string{filepath.Join(dir, "a.txt"), filepath.Join(dir, "b.txt")}, f.Result)
+		require.Equal(t, f.Result[0], w.Path())
+	})
+
+	t.Run("execute missing file", func(t *testing.T) {
+		dir := t.TempDir()
+		_, f := newTestBrowser(t, dir)
+
+		f.Fname.Text = "nope.txt"
+		f.Submit()
+		require.Equal(t, filelist.FBStateBrowsing, f.State)
+		require.Contains(t, f.Err, "File not found")
+	})
+}
+
+func TestBrowser_Keymap(t *testing.T) {
+	tests := []struct {
+		name   string
+		cancel func(f *filelist.Browser)
+	}{
+		{"other key", func(f *filelist.Browser) { press(f, "Down") }},
+		{"escape", func(f *filelist.Browser) { press(f, "Escape") }},
+		{"selection change", func(f *filelist.Browser) { f.ClickSelect(visIndex(f, "b"), 0) }},
+		{"directory change", func(f *filelist.Browser) { f.Navigate(f.Dir, false) }},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			a := filepath.Join(dir, "a")
+			writeFile(t, a, 1, time.Now())
+			writeFile(t, filepath.Join(dir, "b"), 1, time.Now())
+
+			_, f := newTestBrowser(t, dir)
+
+			f.ClickSelect(visIndex(f, "a"), 0)
+			press(f, "Delete")
+			require.FileExists(t, a)
+			require.Contains(t, f.ConfirmText(), `delete "a"`)
+
+			tc.cancel(f)
+			require.Empty(t, f.ConfirmText())
+
+			f.ClickSelect(visIndex(f, "a"), 0)
+			press(f, "Delete")
+			require.FileExists(t, a)
+			press(f, "Delete")
+			require.NoFileExists(t, a)
+		})
+	}
+
+	t.Run("typing in filename cancels", func(t *testing.T) {
+		dir := t.TempDir()
+		a := filepath.Join(dir, "a")
+		writeFile(t, a, 1, time.Now())
+
+		_, f := newTestBrowser(t, dir)
+		f.ClickSelect(visIndex(f, "a"), 0)
+		press(f, "Delete")
+
+		f.Fname.Text += "x"
+		press(f, "Delete")
+		require.FileExists(t, a)
+		press(f, "Delete")
+		require.NoFileExists(t, a)
+	})
+
+	t.Run("second press deletes", func(t *testing.T) {
+		dir := t.TempDir()
+		a := filepath.Join(dir, "a")
+		writeFile(t, a, 1, time.Now())
+
+		_, f := newTestBrowser(t, dir)
+		f.ClickSelect(visIndex(f, "a"), 0)
+		press(f, "Delete")
+		press(f, "Delete")
+		require.NoFileExists(t, a)
+		require.Empty(t, f.ConfirmText())
+	})
+
+	t.Run("symlink removes only the link", func(t *testing.T) {
+		dir := t.TempDir()
+		target := filepath.Join(dir, "target")
+		writeFile(t, target, 1, time.Now())
+		require.NoError(t, os.Symlink(target, filepath.Join(dir, "link")))
+
+		_, f := newTestBrowser(t, dir)
+		i := visIndex(f, "link")
+		require.False(t, f.Delete(i))
+		require.True(t, f.Delete(i))
+		require.FileExists(t, target)
+
+		_, err := os.Lstat(filepath.Join(dir, "link"))
+		require.True(t, os.IsNotExist(err))
+	})
+
+	t.Run("non-empty dir refused", func(t *testing.T) {
+		dir := t.TempDir()
+		sub := filepath.Join(dir, "d")
+		require.NoError(t, os.Mkdir(sub, 0o750))
+		writeFile(t, filepath.Join(sub, "f"), 1, time.Now())
+
+		_, f := newTestBrowser(t, dir)
+		i := visIndex(f, "d")
+		f.Delete(i)
+		require.False(t, f.Delete(i))
+		require.DirExists(t, sub)
+
+		requireDeleteError(t, sub, f.Err)
+	})
+}
+
+func TestRenameTo(t *testing.T) {
+	t.Run("FBRenameNoReplace", func(t *testing.T) {
+		dir := t.TempDir()
+		a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
+		require.NoError(t, os.WriteFile(a, []byte("A"), 0o600))
+		require.NoError(t, os.WriteFile(b, []byte("B"), 0o600))
+		require.Error(t, filelist.RenameTo(a, b))
+
+		got, err := fs.ReadFile(os.DirFS(dir), "b")
+
+		require.NoError(t, err)
+		require.Equal(t, "B", string(got))
+		require.FileExists(t, a)
+		require.NoError(t, filelist.RenameTo(a, filepath.Join(dir, "c")))
+	})
+
+	t.Run("FBRenameTargets", func(t *testing.T) {
+		read := func(dir, name string) string {
+			b, err := fs.ReadFile(os.DirFS(dir), name)
+			require.NoError(t, err)
+
+			return string(b)
+		}
+
+		t.Run("dangling symlink target", func(t *testing.T) {
+			dir := t.TempDir()
+			a, l := filepath.Join(dir, "a"), filepath.Join(dir, "l")
+			require.NoError(t, os.WriteFile(a, []byte("A"), 0o600))
+			require.NoError(t, os.Symlink(filepath.Join(dir, "gone"), l))
+			require.Error(t, filelist.RenameTo(a, l))
+			require.FileExists(t, a)
+
+			_, err := os.Readlink(l)
+			require.NoError(t, err)
+			require.NoFileExists(t, filepath.Join(dir, "gone"))
+		})
+
+		t.Run("two symlinks to one target", func(t *testing.T) {
+			dir := t.TempDir()
+			tg := filepath.Join(dir, "t")
+			require.NoError(t, os.WriteFile(tg, []byte("T"), 0o600))
+
+			l1, l2 := filepath.Join(dir, "l1"), filepath.Join(dir, "l2")
+			require.NoError(t, os.Symlink(tg, l1))
+			require.NoError(t, os.Symlink(tg, l2))
+			require.Error(t, filelist.RenameTo(l1, l2))
+
+			_, err := os.Lstat(l1)
+			require.NoError(t, err)
+		})
+
+		t.Run("hard links", func(t *testing.T) {
+			dir := t.TempDir()
+			a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
+			require.NoError(t, os.WriteFile(a, []byte("A"), 0o600))
+			require.NoError(t, os.Link(a, b))
+			require.Error(t, filelist.RenameTo(a, b))
+			require.FileExists(t, a)
+			require.FileExists(t, b)
+		})
+
+		t.Run("hard links differing in case", func(t *testing.T) {
+			dir := t.TempDir()
+			a, b := filepath.Join(dir, "a"), filepath.Join(dir, "A")
+			require.NoError(t, os.WriteFile(a, []byte("A"), 0o600))
+
+			_, err := os.Lstat(b)
+			if err == nil {
+				other := filepath.Join(dir, "other")
+				require.NoError(t, os.Link(a, other))
+				require.NoError(t, filelist.RenameTo(a, b))
+				require.Equal(t, "A", read(dir, "other"))
+				require.Equal(t, "A", read(dir, "A"))
+
+				return
+			}
+
+			require.ErrorIs(t, err, os.ErrNotExist)
+			require.NoError(t, os.Link(a, b))
+			require.FileExists(t, b)
+			require.Error(t, filelist.RenameTo(a, b))
+			require.FileExists(t, a)
+			require.FileExists(t, b)
+		})
+
+		t.Run("case-only", func(t *testing.T) {
+			dir := t.TempDir()
+			a, b := filepath.Join(dir, "a"), filepath.Join(dir, "A")
+			require.NoError(t, os.WriteFile(a, []byte("A"), 0o600))
+			require.NoError(t, filelist.RenameTo(a, b))
+			require.Equal(t, "A", read(dir, "A"))
+
+			ents, err := os.ReadDir(dir)
+			require.NoError(t, err)
+			require.Len(t, ents, 1)
+			require.Equal(t, "A", ents[0].Name())
+		})
+
+		t.Run("fallback never replaces", func(t *testing.T) {
+			dir := t.TempDir()
+			a, b, c := filepath.Join(dir, "a"), filepath.Join(dir, "b"), filepath.Join(dir, "c")
+			require.NoError(t, os.WriteFile(a, []byte("A"), 0o600))
+			require.NoError(t, os.WriteFile(b, []byte("B"), 0o600))
+
+			require.Error(t, rename.Link(a, b))
+			require.Equal(t, "B", read(dir, "b"))
+			require.NoError(t, rename.Link(a, c))
+			require.Equal(t, "A", read(dir, "c"))
+			require.NoFileExists(t, a)
+
+			require.NoError(t, os.Symlink(filepath.Join(dir, "gone"), a))
+			require.Error(t, rename.Link(c, a))
+			require.FileExists(t, c)
+			require.Error(t, rename.Link(dir, filepath.Join(t.TempDir(), "x")))
+		})
+	})
+}
+
+func TestBrowser_UpdateExec(t *testing.T) {
+	dir := t.TempDir()
+	other := t.TempDir()
+	existing := filepath.Join(other, "x.txt")
+	writeFile(t, existing, 1, time.Now())
+
+	n, f := newTestBrowser(t, dir)
+	n.SetMode(filebrowser.FBModeSave)
+
+	f.Fname.Text = existing
+	f.UpdateExec()
+	require.Equal(t, "Overwrite", f.BExec.Text)
+}
+
+func TestBrowser_Rename(t *testing.T) {
+	t.Run("FBRenameRefusesBadNames", func(t *testing.T) {
+		dir := t.TempDir()
+		writeFile(t, filepath.Join(dir, "a"), 1, time.Now())
+
+		_, f := newTestBrowser(t, dir)
+		ia := visIndex(f, "a")
+		require.GreaterOrEqual(t, ia, 0)
+
+		for _, name := range []string{".", "..", "sub/../b", "../" + filepath.Base(dir) + "/b", strings.Repeat("x", 1022) + "é"} {
+			require.False(t, f.Rename(ia, name), name)
+		}
+
+		require.True(t, filelist.PathExists(filepath.Join(dir, "a")))
+	})
+
+	t.Run("FBRenameCaseOnly", func(t *testing.T) {
+		dir := t.TempDir()
+		writeFile(t, filepath.Join(dir, "a"), 1, time.Now())
+
+		_, f := newTestBrowser(t, dir)
+		require.True(t, f.Rename(visIndex(f, "a"), "A"))
+
+		_, err := os.Stat(filepath.Join(dir, "A"))
+		require.NoError(t, err)
+	})
+}
+
+func TestBrowser_Delete(t *testing.T) {
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "full")
+	require.NoError(t, os.Mkdir(sub, 0o750))
+	writeFile(t, filepath.Join(sub, "f"), 1, time.Now())
+
+	_, f := newTestBrowser(t, dir)
+	i := visIndex(f, "full")
+	require.False(t, f.Delete(i))
+	require.False(t, f.Delete(i))
+	requireDeleteError(t, sub, f.Err)
+}
+
+func newBareBrowser(dir string) *filelist.Browser {
+	list := filelist.New()
+	f := list.Browser()
+
+	f.Dir = dir
+	f.Fname = text.New("", "", text.Opt{})
+	f.BExec = button.New("", button.Opt{})
+	f.BExec.Text = "Open"
+
+	f.ReadDir()
+	f.FilterSort()
+
+	return f
+}
+
+func writeFile(t *testing.T, path string, size int, mtime time.Time) {
+	t.Helper()
+	require.NoError(t, os.WriteFile(path, make([]byte, size), 0o600))
+	require.NoError(t, os.Chtimes(path, mtime, mtime))
+}
+
+func visIndex(f *filelist.Browser, name string) int {
+	for i := range f.VisibleCount() {
+		if f.VisEntry(i).Name == name {
+			return i
+		}
+	}
+
+	return -1
+}
+
+func visibleNames(f *filelist.Browser) []string {
+	names := make([]string, f.VisibleCount())
+	for i := range f.VisibleCount() {
+		names[i] = f.VisEntry(i).Name
+	}
+
+	return names
+}
+
+func requireSelection(t *testing.T, f *filelist.Browser, count, last int) {
+	t.Helper()
+
+	gotCount, gotLast := f.CountSelected(false)
+	require.Equal(t, count, gotCount)
+	require.Equal(t, last, gotLast)
+}
+
+func TestFileIcon(t *testing.T) {
+	cases := []struct{ name, want string }{
+		{"README", "FILE_BLANK"},
+		{"script.py", "FILE_SCRIPT"},
+		{"notes.txt", "FILE_TEXT"},
+		{"font.TTF", "FILE_FONT"},
+		{"archive.zip", "FILE_ARCHIVE"},
+		{"model.obj", "FILE_3D"},
+		{"photo.PNG", "FILE_IMAGE"},
+		{"clip.mp4", "FILE_MOVIE"},
+		{"sound.mp3", "FILE_SOUND"},
+		{"scene.blend", "FILE_BLEND"},
+		{"scene.BLEND", "FILE_BLEND"},
+		{"scene.blend1", "FILE_BACKUP"},
+		{"scene.BLEND1", "FILE_BLANK"},
+	}
+	for _, c := range cases {
+		require.Equal(t, c.want, filelist.FileIcon(c.name).Name(), c.name)
+	}
+}
+
+func TestBrowser_ReadDir(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "d"), 0o750))
+	require.NoError(t, os.Symlink(filepath.Join(dir, "d"), filepath.Join(dir, "lnk")))
+	require.NoError(t, os.Symlink(filepath.Join(dir, "nope"), filepath.Join(dir, "dead")))
+
+	f := newBareBrowser(dir)
+
+	byName := map[string]filelist.FBEntry{}
+
+	for i := range f.VisibleCount() {
+		e := f.VisEntry(i)
+
+		byName[e.Name] = *e
+	}
+
+	require.Equal(t, filelist.FBKindDir, byName["lnk"].Kind)
+	require.True(t, byName["lnk"].Link)
+	require.Equal(t, filelist.FBKindFile, byName["dead"].Kind)
+	require.True(t, byName["dead"].Link)
+}
+
+func TestBrowser_FilterSort(t *testing.T) {
+	t.Run("FBListingSort", func(t *testing.T) {
+		dir := t.TempDir()
+		base := time.Date(2026, 12, 7, 12, 0, 0, 0, time.Local)
+		writeFile(t, filepath.Join(dir, "b.txt"), 100, base.Add(-3*time.Hour))
+		writeFile(t, filepath.Join(dir, "a10.txt"), 300, base.Add(-1*time.Hour))
+		writeFile(t, filepath.Join(dir, "a2.txt"), 200, base.Add(-2*time.Hour))
+		writeFile(t, filepath.Join(dir, ".hidden"), 10, base)
+		require.NoError(t, os.Mkdir(filepath.Join(dir, "Zdir"), 0o750))
+
+		f := newBareBrowser(dir)
+		require.Empty(t, f.Err)
+
+		require.Equal(t, []string{"..", "Zdir", "a2.txt", "a10.txt", "b.txt"}, visibleNames(f))
+
+		t.Run("hidden", func(t *testing.T) {
+			f.BHidden = toggle.New("", false, toggle.Opt{})
+			f.BHidden.Value = 1
+			f.FilterSort()
+			require.Equal(t, 6, f.VisibleCount())
+			require.Equal(t, []string{"..", "Zdir", ".hidden", "a2.txt", "a10.txt", "b.txt"},
+				visibleNames(f))
+
+			f.BHidden = nil
+			f.FilterSort()
+		})
+
+		t.Run("time", func(t *testing.T) {
+			f.Sort = filelist.FBSortTime
+			f.FilterSort()
+			require.Equal(t, []string{"..", "Zdir", "a10.txt", "a2.txt", "b.txt"}, visibleNames(f))
+
+			f.Sort = filelist.FBSortAlpha
+		})
+
+		t.Run("size", func(t *testing.T) {
+			f.Sort = filelist.FBSortSize
+			f.FilterSort()
+			require.Equal(t, []string{"..", "Zdir", "a10.txt", "a2.txt", "b.txt"}, visibleNames(f))
+
+			f.Sort = filelist.FBSortAlpha
+		})
+
+		t.Run("invert", func(t *testing.T) {
+			f.Invert = true
+			f.FilterSort()
+			require.Equal(t, []string{"..", "Zdir", "b.txt", "a10.txt", "a2.txt"}, visibleNames(f))
+
+			f.Invert = false
+			f.FilterSort()
+		})
+
+		t.Run("search", func(t *testing.T) {
+			f.Search = "a"
+			f.FilterSort()
+			require.Equal(t, []string{"..", "a2.txt", "a10.txt"}, visibleNames(f))
+
+			f.Search = ""
+			f.FilterSort()
+		})
+
+		t.Run("directory mode", func(t *testing.T) {
+			f.Mode = filelist.FBModeDirectory
+			f.FilterSort()
+			require.Equal(t, []string{"..", "Zdir"}, visibleNames(f))
+
+			f.Mode = filelist.FBModeOpen
+			f.FilterSort()
+		})
+
+		t.Run("same second mtime tie", func(t *testing.T) {
+			d := t.TempDir()
+			sec := time.Unix(1765000000, 0)
+			writeFile(t, filepath.Join(d, "alpha"), 1, sec.Add(300*time.Millisecond))
+			writeFile(t, filepath.Join(d, "beta"), 1, sec.Add(100*time.Millisecond))
+			writeFile(t, filepath.Join(d, "gamma"), 1, sec.Add(200*time.Millisecond))
+
+			g := newBareBrowser(d)
+
+			g.Sort = filelist.FBSortTime
+			g.FilterSort()
+			// Modification times have whole-second precision; names break ties.
+			require.Equal(t, []string{"..", "alpha", "beta", "gamma"}, visibleNames(g))
+		})
+	})
+
+	t.Run("FBActiveFollowsEntryAcrossSort", func(t *testing.T) {
+		setup := func(t *testing.T) (string, *filelist.Browser) {
+			t.Helper()
+
+			dir := t.TempDir()
+			for _, n := range []string{"a", "b", "c"} {
+				writeFile(t, filepath.Join(dir, n), 1, time.Now())
+			}
+
+			_, f := newTestBrowser(t, dir)
+			f.ClickSelect(visIndex(f, "a"), 0)
+
+			f.Invert = true
+			f.FilterSort()
+			require.Equal(t, "a", f.VisEntry(f.Active).Name)
+
+			return dir, f
+		}
+		t.Run("delete", func(t *testing.T) {
+			dir, f := setup(t)
+			filelist.ActDelete(f, 0)
+			filelist.ActDelete(f, 0)
+			require.NoFileExists(t, filepath.Join(dir, "a"))
+			require.FileExists(t, filepath.Join(dir, "b"))
+			require.FileExists(t, filepath.Join(dir, "c"))
+		})
+		t.Run("rename", func(t *testing.T) {
+			dir, f := setup(t)
+			require.True(t, f.Rename(f.Active, "z"))
+			require.FileExists(t, filepath.Join(dir, "z"))
+			require.NoFileExists(t, filepath.Join(dir, "a"))
+		})
+		t.Run("filtered out clears", func(t *testing.T) {
+			_, f := setup(t)
+			f.SearchSet("b")
+			require.Equal(t, -1, f.Active)
+		})
+	})
+}
+
+func TestGlobMatch(t *testing.T) {
+	t.Run("glob", func(t *testing.T) {
+		cases := []struct {
+			pat, s string
+			want   bool
+		}{
+			{"*.txt", "a.txt", true},
+			{"*.TXT", "a.txt", true},
+			{"a?c", "abc", true},
+			{"a?c", "ac", false},
+			{"[a-c].txt", "b.txt", true},
+			{"[a-c].txt", "d.txt", false},
+			{"[!a-c].txt", "d.txt", true},
+			{"[!a-c].txt", "a.txt", false},
+			{"[^a-c].txt", "a.txt", false},
+			{`\*.txt`, "*.txt", true},
+			{"[abc", "[abc", true},
+			{`\`, `\`, false},
+			{"*", "", true},
+			{"*x", "abcx", true},
+			{"*x", "abc", false},
+		}
+		for _, c := range cases {
+			require.Equal(t, c.want, filelist.GlobMatch(c.pat, c.s), c.pat+" vs "+c.s)
+		}
+	})
+
+	t.Run("parse", func(t *testing.T) {
+		flt := filelist.ParseFilter("Label\t.py *.txt")
+		require.Equal(t, "Label", flt.Label)
+		require.Equal(t, []string{"*.py", "*.txt"}, flt.Pats)
+
+		flt = filelist.ParseFilter(".py")
+		require.Equal(t, ".py", flt.Label)
+		require.Equal(t, []string{"*.py"}, flt.Pats)
+
+		flt = filelist.ParseFilter("a b,c;d")
+		require.Equal(t, "a b,c;d", flt.Label)
+		require.Equal(t, []string{"a", "b", "c", "d"}, flt.Pats)
+
+		flt = filelist.ParseFilter("")
+		require.Empty(t, flt.Label)
+		require.Empty(t, flt.Pats)
+
+		flt = filelist.ParseFilter("  ;,a")
+		require.Equal(t, []string{"a"}, flt.Pats)
+	})
+
+	t.Run("full search pattern", func(t *testing.T) {
+		f := &filelist.Browser{}
+		query := strings.Repeat("x", 254) + "é" + strings.Repeat("y", 41) + "é"
+		f.SearchSet(query)
+		require.Equal(t, query, f.Search)
+		require.Equal(t, "*"+query+"*", filelist.SearchPattern(f.Search))
+	})
+
+	t.Run("filter selection", func(t *testing.T) {
+		dir := t.TempDir()
+		writeFile(t, filepath.Join(dir, "a.txt"), 1, time.Now())
+		writeFile(t, filepath.Join(dir, "b.py"), 1, time.Now())
+		writeFile(t, filepath.Join(dir, "c.bin"), 1, time.Now())
+
+		f := newBareBrowser(dir)
+
+		f.FilterDD = dropdown.New("", nil, "", dropdown.Opt{})
+		f.FiltersSet([]string{"Scripts\t.py", "Text\t.txt .md"})
+		require.Equal(t, []string{"Scripts", "Text"}, f.FilterDD.Items)
+
+		f.FilterDD.Value = 1
+		f.FilterSort()
+		require.Equal(t, []string{"..", "a.txt"}, visibleNames(f))
+
+		f.FilterDD.Value = 0
+		f.FilterSort()
+		require.Equal(t, []string{"..", "b.py"}, visibleNames(f))
+	})
+}
+
+func TestBrowser_ClickSelect(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"a", "b", "c", "d"} {
+		writeFile(t, filepath.Join(dir, name), 1, time.Now())
+	}
+
+	f := newBareBrowser(dir)
+
+	f.Multiple = true
+	// index 0 is "..", then a, b, c, d
+	require.Equal(t, []string{"..", "a", "b", "c", "d"}, visibleNames(f))
+
+	f.ClickSelect(1, 0)
+	require.True(t, f.VisEntry(1).Sel)
+	require.False(t, f.VisEntry(2).Sel)
+	require.Equal(t, 1, f.Active)
+	require.Equal(t, 1, f.Anchor)
+	require.Equal(t, "a", f.Fname.Text)
+
+	f.ClickSelect(2, rasm.Ctrl)
+	require.True(t, f.VisEntry(1).Sel)
+	require.True(t, f.VisEntry(2).Sel)
+	require.Equal(t, 2, f.Active)
+
+	f.ClickSelect(3, rasm.Shift)
+	requireSelection(t, f, 2, 3) // Shift without Ctrl clears, then 2..3
+	require.False(t, f.VisEntry(1).Sel)
+
+	// a plain click clears the multi selection
+	f.ClickSelect(3, 0)
+	requireSelection(t, f, 1, 3)
+	require.True(t, f.VisEntry(3).Sel)
+
+	// Shift from the anchor fills a range and the parent never selects
+	f.Anchor = 1
+	f.SelectNone()
+	f.ClickSelect(3, rasm.Shift)
+	requireSelection(t, f, 3, 3) // 1..3
+	require.False(t, f.VisEntry(0).Sel)
+
+	// select all / none only touches files
+	f.SelectAll(true)
+	requireSelection(t, f, 4, 4)
+	require.False(t, f.VisEntry(0).Sel)
+	f.SelectAll(false)
+	requireSelection(t, f, 0, -1)
+
+	// a non-multiple click never toggles
+	f.Multiple = false
+	f.ClickSelect(1, rasm.Ctrl)
+	require.True(t, f.VisEntry(1).Sel)
+	requireSelection(t, f, 1, 1)
+
+	t.Run("walk", func(t *testing.T) {
+		f.Multiple = true
+		f.Active, f.Anchor = -1, -1
+		f.SelectNone()
+		f.Walk(2, rasm.Shift)
+		require.Equal(t, 2, f.Active)
+		requireSelection(t, f, 2, 2) // 1..2
+		f.Walk(2, 0)
+		requireSelection(t, f, 1, f.Active)
+	})
+
+	t.Run("stale anchor after filtering", func(t *testing.T) {
+		f.Multiple = true
+		f.Anchor = 99
+		f.FilterSort()
+		require.LessOrEqual(t, f.Anchor, f.VisibleCount()-1)
+		f.ClickSelect(1, rasm.Shift) // must not index past the list
+		require.Equal(t, 1, f.Active)
+	})
+
+	t.Run("search shrinks under the anchor, then shift-extend", func(t *testing.T) {
+		sdir := t.TempDir()
+		for _, name := range []string{"b1", "b2", "b3", "c"} {
+			writeFile(t, filepath.Join(sdir, name), 1, time.Now())
+		}
+
+		g := newBareBrowser(sdir)
+
+		g.Multiple = true
+
+		last := visIndex(g, "c")
+		g.ClickSelect(last, 0) // the anchor points at the last entry
+		require.Equal(t, last, g.Anchor)
+
+		g.SearchSet("b") // ".." and the three b files remain
+		require.Equal(t, []string{"..", "b1", "b2", "b3"}, visibleNames(g))
+		require.Equal(t, -1, g.Anchor) // its entry is gone; a clamped row would be another entry
+
+		g.ClickSelect(1, rasm.Shift) // no Anchor: a plain select
+		require.Equal(t, 1, g.Active)
+		requireSelection(t, g, 1, 1)
+	})
+}
+
+func nativePath(path string) string {
+	return filepath.VolumeName(os.TempDir()) + filepath.FromSlash(path)
+}
+
+func TestPathJoin(t *testing.T) {
+	root, a, ab := nativePath("/"), nativePath("/a"), nativePath("/a/b")
+	aDir := nativePath("/a/")
+
+	t.Run("join", func(t *testing.T) {
+		require.Equal(t, ab, filelist.PathJoin(a, "b"))
+		require.Equal(t, ab, filelist.PathJoin(aDir, "b"))
+		require.Equal(t, "b", filelist.PathJoin("", "b"))
+	})
+	t.Run("slash ensure and strip", func(t *testing.T) {
+		require.Equal(t, aDir, filelist.PathSlashEnsure(a))
+		require.Equal(t, aDir, filelist.PathSlashEnsure(aDir))
+		require.Equal(t, root, filelist.PathSlashEnsure(root))
+		require.Equal(t, ab, filelist.PathStripSlash(nativePath("/a/b/")))
+		require.Equal(t, root, filelist.PathStripSlash(root))
+	})
+	t.Run("parent", func(t *testing.T) {
+		cases := [][2]string{
+			{ab, aDir}, {nativePath("/a/b/"), aDir}, {a, root}, {aDir, root},
+		}
+		for _, c := range cases {
+			got, ok := filelist.PathParent(c[0])
+			require.True(t, ok, c[0])
+			require.Equal(t, c[1], got, c[0])
+		}
+
+		_, ok := filelist.PathParent(root)
+		require.False(t, ok)
+	})
+	t.Run("basename", func(t *testing.T) {
+		require.Equal(t, "b", filelist.PathBasename(nativePath("/a/b/")))
+		require.Equal(t, "a", filelist.PathBasename(a))
+		require.Empty(t, filelist.PathBasename("/"))
+	})
+	t.Run("normalize", func(t *testing.T) {
+		require.Equal(t, nativePath("/a/c/d"), filelist.PathNormalize(nativePath("/a/b/../c/./d//")))
+		require.Equal(t, root, filelist.PathNormalize(nativePath("/a/../..")))
+		require.Equal(t, nativePath("/x"), filelist.PathNormalize(nativePath("/x/.")))
+	})
+	t.Run("home", func(t *testing.T) {
+		t.Setenv("HOME", nativePath("/home/tester"))
+		require.Equal(t, nativePath("/home/tester/docs"), filelist.PathNormalize("~/docs"))
+		require.Equal(t, nativePath("/home/tester"), filelist.PathNormalize("~"))
+	})
+	t.Run("resolve", func(t *testing.T) {
+		require.Equal(t, nativePath("/a/b/d"), filelist.PathResolve(ab, "c/../d"))
+		require.Equal(t, nativePath("/y"), filelist.PathResolve(ab, nativePath("/x/../y")))
+		require.Equal(t, ab, filelist.PathResolve(ab, ""))
+	})
+}
+
+func TestPathCollapse(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{"/a/b/../..", "/"},
+		{"/a//b/./c", "/a/b/c"},
+		{"//", "/"},
+		{"/..", "/"},
+		{"/a/b/../c/", "/a/c"},
+		{"/", "/"},
+	} {
+		t.Run(c.in, func(t *testing.T) {
+			require.Equal(t, nativePath(c.want), filelist.PathCollapse(nativePath(c.in)))
+		})
+	}
+}
+
+func TestPathResolve(t *testing.T) {
+	require.Equal(t, nativePath("/tmp/x"), filelist.PathResolve(nativePath("/d/"), nativePath("/tmp/x")))
+	require.Equal(t, nativePath("/d/sub/f"), filelist.PathResolve(nativePath("/d/"), "sub/f"))
+	require.Equal(t, nativePath("/d/f"), filelist.PathResolve(nativePath("/d/e/"), "../f"))
+}
+
+func TestMountUnescape(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{`/mnt/a\040b`, "/mnt/a b"},
+		{`/mnt/plain`, "/mnt/plain"},
+		{`/mnt/t\011ab`, "/mnt/t\tab"},
+		{`/mnt/bad\0x`, `/mnt/bad\0x`},
+		{`/mnt/end\04`, `/mnt/end\04`},
+	} {
+		require.Equal(t, c.want, filelist.MountUnescape(c.in), c.in)
+	}
+}
+
+func TestXdgUserDirs(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+
+	cfg := "# c\nXDG_MUSIC_DIR=\"$HOME/Tunes\"\nXDG_VIDEOS_DIR=\"/abs/v\"\nbad=oops\n"
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "user-dirs.dirs"), []byte(cfg), 0o600))
+
+	got := filelist.XdgUserDirs("/home/u")
+	require.Equal(t, map[string]string{
+		"XDG_MUSIC_DIR":  "/home/u/Tunes",
+		"XDG_VIDEOS_DIR": "/abs/v",
+	}, got)
+}
+
+func TestBrowser_PlaceAdd(t *testing.T) {
+	dir := t.TempDir()
+	alpha := filepath.Join(dir, "alpha")
+	beta := filepath.Join(dir, "beta")
+
+	require.NoError(t, os.Mkdir(alpha, 0o750))
+	require.NoError(t, os.Mkdir(beta, 0o750))
+
+	f := &filelist.Browser{}
+	f.PlaceAdd(filelist.FBCatBookmarks, beta, "", icons.Bookmarks(), false)
+	f.PlaceAdd(filelist.FBCatBookmarks, alpha, "", icons.Bookmarks(), false)
+	f.PlaceAdd(filelist.FBCatBookmarks, beta, "", icons.Bookmarks(), false) // no duplicate
+	require.Len(t, f.Places[filelist.FBCatBookmarks], 2)
+	require.Equal(t, "beta", f.Places[filelist.FBCatBookmarks][0].Label)
+
+	t.Run("sorted", func(t *testing.T) {
+		g := &filelist.Browser{}
+		g.PlaceAdd(filelist.FBCatVolumes, nativePath("/z"), "", icons.DiskDrive(), true)
+		g.PlaceAdd(filelist.FBCatVolumes, nativePath("/a"), "", icons.DiskDrive(), true)
+		g.PlaceAdd(filelist.FBCatVolumes, nativePath("/m"), "", icons.DiskDrive(), true)
+		require.Equal(t, []string{nativePath("/a/"), nativePath("/m/"), nativePath("/z/")}, []string{
+			g.Places[filelist.FBCatVolumes][0].Path, g.Places[filelist.FBCatVolumes][1].Path,
+			g.Places[filelist.FBCatVolumes][2].Path,
+		})
+	})
+
+	t.Run("recent", func(t *testing.T) {
+		g := &filelist.Browser{}
+		g.AddRecent(alpha)
+		g.AddRecent(beta)
+		require.Equal(t, []string{beta, alpha}, []string{
+			g.Places[filelist.FBCatRecent][0].Path, g.Places[filelist.FBCatRecent][1].Path,
+		})
+		g.AddRecent(alpha) // moves to the front
+		require.Equal(t, alpha, g.Places[filelist.FBCatRecent][0].Path)
+	})
+
+	t.Run("write and read", func(t *testing.T) {
+		g := &filelist.Browser{BookmarksPath: filepath.Join(dir, "cfg", "bookmarks.txt")}
+		g.PlaceAdd(filelist.FBCatBookmarks, alpha, "", icons.Bookmarks(), false)
+		g.AddRecent(beta)
+		require.NoError(t, g.WriteBookmarks())
+
+		data, err := os.ReadFile(g.BookmarksPath)
+		require.NoError(t, err)
+
+		text := string(data)
+		require.True(t, strings.HasPrefix(text, "[Bookmarks]\n"))
+		require.Contains(t, text, alpha)
+		require.Contains(t, text, beta)
+
+		h := &filelist.Browser{BookmarksPath: g.BookmarksPath}
+		require.NoError(t, h.ReadBookmarks())
+		require.Equal(t, alpha+string(os.PathSeparator), h.Places[filelist.FBCatBookmarks][0].Path)
+		require.Equal(t, beta+string(os.PathSeparator), h.Places[filelist.FBCatRecent][0].Path)
+	})
+
+	t.Run("read skips labels and gone paths", func(t *testing.T) {
+		path := filepath.Join(dir, "bookmarks.txt")
+		content := "[Bookmarks]\n!#!My label\n" + filepath.Join(dir, "gone") + "\n" + alpha + "\n"
+		require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+
+		g := &filelist.Browser{BookmarksPath: path}
+		require.NoError(t, g.ReadBookmarks())
+		require.Len(t, g.Places[filelist.FBCatBookmarks], 1)
+		require.Equal(t, alpha+string(os.PathSeparator), g.Places[filelist.FBCatBookmarks][0].Path)
+	})
+
+	t.Run("default paths", func(t *testing.T) {
+		t.Setenv("RASM_BOOKMARKS", "/tmp/custom.txt")
+		require.Equal(t, "/tmp/custom.txt", filelist.DefaultBookmarksPath())
+		t.Setenv("XDG_CONFIG_HOME", dir)
+		require.Equal(t, filepath.Join(dir, "rasm", "bookmarks.txt"), filelist.OSBookmarksPath())
+	})
+}
+
+func TestBrowser_WriteBookmarks(t *testing.T) {
+	t.Run("BookmarksRoundTripKeepsLabels", func(t *testing.T) {
+		dir := t.TempDir()
+		alpha := filepath.Join(dir, "alpha")
+		beta := filepath.Join(dir, "beta")
+
+		require.NoError(t, os.Mkdir(alpha, 0o750))
+		require.NoError(t, os.Mkdir(beta, 0o750))
+
+		g := &filelist.Browser{BookmarksPath: filepath.Join(dir, "cfg", "deep", "bookmarks.txt")}
+		g.PlaceAdd(filelist.FBCatBookmarks, alpha, "Mine", icons.Bookmarks(), false)
+		g.PlaceAdd(filelist.FBCatBookmarks, beta, "", icons.Bookmarks(), false)
+		g.AddRecent(beta)
+		require.NoError(t, g.WriteBookmarks())
+
+		_, err := os.Stat(g.BookmarksPath + ".tmp")
+		require.True(t, os.IsNotExist(err))
+
+		h := &filelist.Browser{BookmarksPath: g.BookmarksPath}
+		require.NoError(t, h.ReadBookmarks())
+		require.Equal(t, g.Places[filelist.FBCatBookmarks], h.Places[filelist.FBCatBookmarks])
+		require.Equal(t, "Mine", h.Places[filelist.FBCatBookmarks][0].Label)
+		require.Equal(t, "beta", h.Places[filelist.FBCatBookmarks][1].Label)
+		require.Equal(t, beta+string(os.PathSeparator), h.Places[filelist.FBCatRecent][0].Path)
+	})
+
+	t.Run("BookmarksWriteSkipsNewlinePaths", func(t *testing.T) {
+		dir := t.TempDir()
+		g := &filelist.Browser{BookmarksPath: filepath.Join(dir, "b.txt")}
+
+		g.Places[filelist.FBCatBookmarks] = []filelist.FBPlace{{Path: "/a\n/b", Label: "x"}}
+		require.NoError(t, g.WriteBookmarks())
+
+		data, err := os.ReadFile(g.BookmarksPath)
+		require.NoError(t, err)
+		require.Equal(t, "[Bookmarks]\n[Recent]\n", string(data))
+	})
+
+	t.Run("BookmarksWriteErrorIsReported", func(t *testing.T) {
+		dir := t.TempDir()
+		blocker := filepath.Join(dir, "file")
+		require.NoError(t, os.WriteFile(blocker, nil, 0o600))
+
+		g := &filelist.Browser{BookmarksPath: filepath.Join(blocker, "sub", "b.txt")}
+		require.Error(t, g.WriteBookmarks())
+
+		g.List = filelist.New()
+		g.SaveBookmarks()
+		require.Equal(t, "Could not save bookmarks", g.Err)
+	})
+
+	t.Run("BookmarksConcurrentSaves", func(t *testing.T) {
+		dir := t.TempDir()
+		alpha := filepath.Join(dir, "alpha")
+		require.NoError(t, os.Mkdir(alpha, 0o750))
+
+		path := filepath.Join(dir, "cfg", "bookmarks.txt")
+
+		var wg sync.WaitGroup
+
+		const writers, saves = 16, 20
+
+		errs := make(chan error, writers*saves)
+
+		for range writers {
+			wg.Go(func() {
+				g := &filelist.Browser{BookmarksPath: path}
+				g.PlaceAdd(filelist.FBCatBookmarks, alpha, "Mine", icons.Bookmarks(), false)
+
+				for range saves {
+					if err := g.WriteBookmarks(); err != nil {
+						errs <- err
+					}
+				}
+			})
+		}
+
+		wg.Wait()
+		close(errs)
+
+		for err := range errs {
+			require.NoError(t, err)
+		}
+
+		ents, err := os.ReadDir(filepath.Dir(path))
+		require.NoError(t, err)
+		require.Len(t, ents, 1)
+
+		h := &filelist.Browser{BookmarksPath: path}
+		require.NoError(t, h.ReadBookmarks())
+		require.Len(t, h.Places[filelist.FBCatBookmarks], 1)
+	})
+
+	t.Run("BookmarksOversizedLine", func(t *testing.T) {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "b.txt")
+		orig := "[Bookmarks]\n" + strings.Repeat("x", 2<<20) + "\n" + dir + "\n"
+		require.NoError(t, os.WriteFile(path, []byte(orig), 0o600))
+
+		g := &filelist.Browser{BookmarksPath: path}
+		require.Error(t, g.ReadBookmarks())
+		require.Equal(t, "Could not read bookmarks", g.Err)
+		require.Error(t, g.WriteBookmarks())
+
+		got, err := fs.ReadFile(os.DirFS(dir), "b.txt")
+
+		require.NoError(t, err)
+		require.Equal(t, orig, string(got))
+	})
 }

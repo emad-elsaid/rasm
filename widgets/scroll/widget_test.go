@@ -172,6 +172,16 @@ func TestScrollLaneW(t *testing.T) {
 	})
 }
 
+func TestScroll_Press(t *testing.T) {
+	rd := rasm.NewRenderer()
+	sc, _ := newWrapProbe(t, 100, 200, 300, 300)
+	settleScroll(rd, sc, 200, 100)
+	sc.Press(&rasm.InputEvent{Y: 40})
+	require.Equal(t, 70, sc.Scroll)
+	sc.Drag(&rasm.InputEvent{Dy: 67})
+	require.Equal(t, 200, sc.Scroll)
+}
+
 func TestScrollMax(t *testing.T) {
 	// The scroll range must include the extra height caused by wrapping beside the scrollbar.
 	t.Run("ScrollViewSqueezedBottomReachable", func(t *testing.T) {

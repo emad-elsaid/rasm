@@ -4,11 +4,7 @@ package graphnode
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/internal/nodegraph"
 )
-
-// Socket describes a visual input or output on a graph node.
-type Socket = nodegraph.Socket
 
 // Opt configures the sockets, appearance and body of a graph node.
 type Opt struct {

@@ -9,7 +9,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/widgets/internal/geometry"
+	"github.com/emad-elsaid/rasm/widgets/frame"
 )
 
 // Canvas item types.
@@ -203,8 +203,8 @@ func (ci *cItem) imageBox() (b [4]float32, ok bool) {
 
 	w, h := ci.img.W, ci.img.H
 
-	b[0] = p[0] - float32(geometry.AnchorOffset(it.Anchor, w, rasm.AnchorW, rasm.AnchorE))
-	b[1] = p[1] - float32(geometry.AnchorOffset(it.Anchor, h, rasm.AnchorN, rasm.AnchorS))
+	b[0] = p[0] - float32(frame.AnchorOffset(it.Anchor, w, rasm.AnchorW, rasm.AnchorE))
+	b[1] = p[1] - float32(frame.AnchorOffset(it.Anchor, h, rasm.AnchorN, rasm.AnchorS))
 	b[2] = float32(w)
 	b[3] = float32(h)
 
@@ -839,8 +839,8 @@ func (n *Canvas) Draw(rd *rasm.Renderer) {
 // Arrange places managed children at scrolled canvas coordinates.
 func (n *Canvas) Arrange(rd *rasm.Renderer) {
 	for _, c := range n.Kids {
-		if geometry.Managed(c, rasm.GeomPlace) {
-			geometry.Place(rd, c, n.X-n.ScrollX, n.Y-n.Scroll, n.W, n.H)
+		if frame.Managed(c, rasm.GeomPlace) {
+			frame.Place(rd, c, n.X-n.ScrollX, n.Y-n.Scroll, n.W, n.H)
 		} else {
 			c.X, c.Y, c.W, c.H = 0, 0, 0, 0
 		}
@@ -849,7 +849,7 @@ func (n *Canvas) Arrange(rd *rasm.Renderer) {
 
 // Hit checks managed children first and optionally restricts picking to items.
 func (n *Canvas) Hit(x, y int) *rasm.Base {
-	f := geometry.Hit(&n.Base, x, y)
+	f := frame.Hit(&n.Base, x, y)
 	if f != nil || !n.EventsEnabled() {
 		return f
 	}
@@ -905,15 +905,15 @@ func (w *Canvas) SetHitItems(on bool) {
 
 // DrawTree paints the canvas and clips managed children to its bounds.
 func (w *Canvas) DrawTree(rd *rasm.Renderer) {
-	geometry.DrawTree(rd, &w.Base)
+	frame.DrawTree(rd, &w.Base)
 }
 
 // textItemOrigin computes the text baseline from its anchor.
 func textItemOrigin(it *Item, p []float32, ox, oy, size, tw float32) (x, y float32) {
 	asc := size * 0.72
 
-	x = ox + p[0] - float32(geometry.AnchorOffset(it.Anchor, int(tw), rasm.AnchorW, rasm.AnchorE))
-	y = oy + p[1] + asc - float32(geometry.AnchorOffset(it.Anchor, int(asc), rasm.AnchorN, rasm.AnchorS))
+	x = ox + p[0] - float32(frame.AnchorOffset(it.Anchor, int(tw), rasm.AnchorW, rasm.AnchorE))
+	y = oy + p[1] + asc - float32(frame.AnchorOffset(it.Anchor, int(asc), rasm.AnchorN, rasm.AnchorS))
 
 	return x, y
 }

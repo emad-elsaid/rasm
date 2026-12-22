@@ -2,7 +2,16 @@
 
 package text
 
-import "github.com/emad-elsaid/rasm/widgets/internal/textfield"
+import (
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
+)
 
-// Opt configures a single-line field.
-type Opt textfield.Options
+// Opt holds single-line input settings.
+type Opt struct {
+	rasm.Opt
+	Placeholder string
+	Icon        icons.Icon
+	Live        bool
+	OnChange    func(value string)
+}

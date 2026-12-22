@@ -5,14 +5,14 @@ package text
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/internal/textfield"
 )
 
 // Text edits a single line with optional masking and live updates.
 type Text struct {
 	rasm.LeadingIcon
 	rasm.FieldStyle
-	textfield.Field
+	rasm.Base
+	Field
 	rasm.Editing
 }
 
@@ -20,7 +20,7 @@ type Text struct {
 func New(label, value string, o Opt) *Text {
 	w := &Text{}
 	rasm.InitBase(w, &w.LabelText, &w.LeadingIcon, &w.TextInput, &w.FieldStyle)
-	textfield.Configure(&w.Field, label, value, textfield.Options(o))
+	w.Configure(label, value, o)
 
 	if o.Placeholder != "" {
 		w.SetPlaceholder(o.Placeholder)
@@ -241,4 +241,52 @@ func (w *Text) inset(rd *rasm.Renderer) int {
 
 func (w *Text) textX(rd *rasm.Renderer, e *rasm.InputEvent) float32 {
 	return float32(e.Lx - rd.Pad() - w.inset(rd))
+}
+
+// Field stores the label and editable value of a single-line field.
+type Field struct {
+	rasm.LabelText
+	rasm.TextInput
+}
+
+// ToText returns the stored value without masking.
+func (w *Field) ToText() (string, bool) {
+	return w.Text, true
+}
+
+// FromText records undo and notifies listeners when the value changes.
+func (w *Field) FromText(s string) bool {
+	owner := w.TextInput.OwnerBase()
+	if w.Text != s {
+		rasm.RecordUndo(owner, rasm.UndoText)
+
+		w.Text = s
+
+		rasm.Changed(owner)
+	}
+
+	return true
+}
+
+// Reset clears the stored value through the normal edit path.
+func (w *Field) Reset() {
+	w.FromText("")
+}
+
+// Configure applies common options after the outer widget has been initialized.
+func (n *Field) Configure(label, value string, o Opt) {
+	owner := n.TextInput.OwnerBase()
+	o.Apply(owner.Widget)
+
+	if label != "" {
+		n.SetLabel(label)
+	}
+
+	n.SetTextValue(value)
+
+	if o.OnChange != nil {
+		cb := o.OnChange
+
+		rasm.On(owner.Widget, rasm.Handlers{Change: func(rasm.Widget) { cb(n.Text) }})
+	}
 }

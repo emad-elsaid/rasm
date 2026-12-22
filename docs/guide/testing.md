@@ -422,7 +422,7 @@ Run each target in its owning package:
 
 ```bash
 go test ./core -run '^$' -fuzz '^FuzzParseExpr$' -fuzztime 10s
-go test ./widgets/internal/screenmodel -run '^$' \
+go test ./widgets/screen -run '^$' \
   -fuzz '^FuzzParseThemeJSON$' -fuzztime 10s
 go test ./gpu/imbuf -run '^$' -fuzz '^FuzzDecode$' -fuzztime 10s
 ```

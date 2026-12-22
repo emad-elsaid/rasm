@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	boxw "github.com/emad-elsaid/rasm/widgets/box"
 	gridw "github.com/emad-elsaid/rasm/widgets/grid"
 	roww "github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
@@ -243,9 +242,6 @@ func TestNew(t *testing.T) {
 
 		row := roww.New(roww.Opt{}, a)
 		require.Equal(t, "row", row.Type())
-
-		box := boxw.New(boxw.Opt{})
-		require.Equal(t, "box", box.Type())
 
 		grid := gridw.New(gridw.Opt{Columns: new(3)})
 		require.Equal(t, "grid", grid.Type())

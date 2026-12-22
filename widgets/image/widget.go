@@ -5,7 +5,6 @@ package image
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/internal/objectfit"
 )
 
 // Image displays the image attached to its node.
@@ -19,7 +18,7 @@ func New(src string, o Opt) *Image {
 	widget := &Image{}
 	rasm.InitBase(widget, &widget.ImageData)
 	o.Apply(widget)
-	widget.SetImageSourceFS(o.FS, src, objectfit.Index(o.Fit))
+	widget.SetImageSourceFS(o.FS, src, ParseFit(o.Fit))
 	widget.SetHeldFrame(o.Frame)
 
 	return widget
@@ -75,4 +74,33 @@ func (w *Image) Draw(rd *rasm.Renderer) {
 // WidgetInfo exposes the image as noninteractive content.
 func (*Image) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "image", A11yRole: rasm.RoleImage}
+}
+
+// shared: parsing and formatting must agree on media fit names.
+var fitNames = map[string]int{
+	"fill":       rasm.FitFill,
+	"contain":    rasm.FitContain,
+	"cover":      rasm.FitCover,
+	"none":       rasm.FitNone,
+	"scale-down": rasm.FitScaleDown,
+}
+
+// ParseFit defaults unknown fit names to contain.
+func ParseFit(name string) int {
+	if fit, ok := fitNames[name]; ok {
+		return fit
+	}
+
+	return rasm.FitContain
+}
+
+// FitName returns the fit name or contain for an unknown mode.
+func FitName(index int) string {
+	for name, fit := range fitNames {
+		if fit == index {
+			return name
+		}
+	}
+
+	return "contain"
 }

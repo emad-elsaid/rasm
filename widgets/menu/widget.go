@@ -4,6 +4,13 @@
 package menu
 
 import (
+	"bytes"
+	"cmp"
+	"errors"
+	"io"
+	"os"
+	"slices"
+	"sort"
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
@@ -869,4 +876,662 @@ func RowText(w rasm.Widget, i int) string {
 	}
 
 	return ""
+}
+
+// Bind enables context events and opens menus for context clicks.
+func Bind(ctx *rasm.Context) {
+	var history RecentSearches
+
+	rasm.BindEvent(ctx, rasm.BuiltinKind(rasm.EvContextClick), func(event rasm.Event) {
+		openContextMenu(event, &history)
+	})
+}
+
+// Request carries explicit menu items for a widget-initiated context click.
+type Request struct {
+	rasm.PointerEvent
+	Title string
+	Items []rasm.MenuItem
+}
+
+func openContextMenu(event rasm.Event, history *RecentSearches) {
+	if r, ok := event.(Request); ok {
+		if ctx := r.N.Ctx(); ctx != nil {
+			OpenMenu(ctx, r.N, r.Items, Opt{Title: r.Title, History: history}, r.X, r.Y)
+		}
+
+		return
+	}
+
+	e, ok := event.(rasm.PointerEvent)
+	if !ok || e.N == nil {
+		return
+	}
+
+	ctx := e.N.Ctx()
+	if ctx == nil {
+		return
+	}
+
+	inPopup := ctx.PopupCount() != 0
+
+	for n := range e.N.Lineage() {
+		if !n.Enabled() || ctx.PopupIndex(n) >= 0 {
+			continue
+		}
+
+		items := contextItems(n, e.X, e.Y)
+		if len(items) == 0 {
+			continue
+		}
+
+		if inPopup && ctx.Focus != n {
+			ctx.ClosePopups()
+		}
+
+		var title string
+
+		if c, ok := n.Widget.(interface{ LabelValue() string }); ok {
+			title = c.LabelValue()
+		}
+
+		OpenMenu(ctx, n, items, Opt{Title: title, History: history}, e.X, e.Y)
+
+		return
+	}
+}
+
+func contextItems(n *rasm.Base, x, y int) []rasm.MenuItem {
+	if provider, ok := n.Widget.(rasm.ContextMenuProvider); ok {
+		return provider.ContextItems()
+	}
+
+	if items := n.Ctx().TextContextItems(n, x, y); len(items) > 0 {
+		return items
+	}
+
+	if n.Meta.Flags&rasm.ClsValue != 0 {
+		return rasm.ValueContextItems(n)
+	}
+
+	return nil
+}
+
+// Choice holds the shared selection state of dropdowns and segmented selectors.
+type Choice struct {
+	rasm.LabelText
+	IconOnly bool
+	rasm.ChoiceItems
+	rasm.ItemIndex
+	rasm.IconItems
+}
+
+// ToText returns the current item label.
+func (n *Choice) ToText() (string, bool) {
+	return n.ItemText(int(n.Value)), true
+}
+
+// FromText selects the first exact label match.
+func (n *Choice) FromText(s string) bool {
+	for i, label := range n.Items {
+		if label == s {
+			n.SetValue(float64(i))
+
+			return true
+		}
+	}
+
+	return false
+}
+
+// StepBy moves toward earlier choices for positive steps and clamps at either end.
+func (n *Choice) StepBy(dir int) {
+	labels := n.Items
+	if len(labels) > 0 {
+		n.SetValue(float64(rasm.ClampI(int(n.Value)-dir, 0, len(labels)-1)))
+	}
+}
+
+// Reset restores the default choice index.
+func (n *Choice) Reset() {
+	n.SetValue(n.Defval)
+}
+
+// PopupPick accepts an integer item index from the menu.
+func (n *Choice) PopupPick(data any) {
+	if idx, ok := data.(int); ok {
+		n.SetValue(float64(idx)) // enum menu: the item index
+	}
+}
+
+// SetIconOnly hides choice labels when enabled.
+func (n *Choice) SetIconOnly(on bool) {
+	owner := n.ChoiceItems.OwnerBase()
+	owner.Stale()
+
+	if n.IconOnly == on {
+		return
+	}
+
+	n.IconOnly = on
+
+	owner.Relayout()
+	owner.Invalidate()
+}
+
+// OwnsPopup reports whether the node is the parent of an open popup.
+func OwnsPopup(n *rasm.Base) bool {
+	ctx := n.Ctx()
+	if ctx == nil {
+		return false
+	}
+
+	for _, p := range ctx.Popups {
+		if p.Parent == n {
+			return true
+		}
+	}
+
+	return false
+}
+
+// Configure initializes the labels, selection and change callback.
+func (n *Choice) Configure(label string, items []string, value string, o ChoiceOpts) {
+	owner := n.ChoiceItems.OwnerBase()
+	o.Apply(owner.Widget)
+
+	if label != "" {
+		n.SetLabel(label)
+	}
+
+	n.SetItems(items)
+
+	if len(o.Icons) > 0 {
+		n.SetIcons(o.Icons)
+	}
+
+	if value == "" {
+		n.SetValueInitial(-1)
+	} else {
+		for i, it := range items {
+			if it == value {
+				n.SetValueInitial(float64(i))
+
+				break
+			}
+		}
+	}
+
+	n.SetDefault(n.Value)
+
+	if o.OnChange != nil {
+		cb := o.OnChange
+
+		rasm.On(owner.Widget, rasm.Handlers{Change: func(rasm.Widget) { cb(n.ItemText(int(n.Value))) }})
+	}
+}
+
+// Item describes a menu entry or a separator when Text is "-".
+type Item struct {
+	Text        string
+	Icon        icons.Icon
+	Shortcut    string
+	Description string
+	Checked     *bool // nil: no checkbox; false/true: a checkbox
+	Disabled    bool
+	OnClick     func()
+	Sub         []Item
+	Data        any // PopupPick payload
+	Ref         any // call event payload when OnClick is nil
+}
+
+// Separator is a separator entry.
+func Separator() Item {
+	return Item{Text: "-"}
+}
+
+// rasm.MenuItem has no description slot, so keep it with the row through filtering and submenu copies.
+type describedItem struct {
+	description string
+	data        any
+}
+
+// ItemPayload returns the original pick data and accessible description.
+func ItemPayload(item rasm.MenuItem) (any, string) {
+	if d, ok := item.Data.(describedItem); ok {
+		return d.data, d.description
+	}
+
+	return item.Data, item.Shortcut
+}
+
+// Spec converts menu entries to a kernel menu specification.
+func Spec(items []Item) []rasm.MenuItem {
+	if len(items) == 0 {
+		return nil
+	}
+
+	out := make([]rasm.MenuItem, len(items))
+	for i, it := range items {
+		out[i] = rasm.MenuItem{
+			Text:     it.Text,
+			Icon:     it.Icon,
+			Shortcut: it.Shortcut,
+			Checked:  -1,
+			Enabled:  1,
+			Sub:      Spec(it.Sub),
+			Data:     it.Data,
+			Ref:      it.Ref,
+		}
+		if it.Text == "" {
+			out[i].Text = "-"
+		}
+
+		if it.Description != "" {
+			out[i].Data = describedItem{it.Description, it.Data}
+		}
+
+		if it.Checked != nil {
+			if *it.Checked {
+				out[i].Checked = 1
+			} else {
+				out[i].Checked = 0
+			}
+		}
+
+		if it.Disabled {
+			out[i].Enabled = 0
+		}
+
+		if it.OnClick != nil {
+			cb := it.OnClick
+
+			out[i].Fn = func(any) { cb() }
+		}
+	}
+
+	return out
+}
+
+// OpenPalette opens a searchable list of leaf commands near the top of the window.
+func OpenPalette(ctx *rasm.Context, items []Item, history *RecentSearches) {
+	if ctx == nil {
+		return
+	}
+
+	commands := menuFilterWalk(nil, Spec(items), "", true)
+	m := New(commands, Opt{Title: "Type a command…", History: history})
+
+	m.palette = true
+	m.place.CaptureKeys = true
+	m.place.AtX = max(0, (ctx.WinW-24*rasm.CtxRenderer(ctx).Unit())/2)
+	m.place.AtY = ctx.WinH / 8
+	ctx.OpenPopup(m, nil, nil)
+	menuStep(m, 1)
+}
+
+// Show opens a popup menu when the context is non-nil.
+func Show(ctx *rasm.Context, w rasm.Widget, items []Item, o Opts) {
+	if ctx == nil {
+		return
+	}
+
+	spec := menuSpecPick(items, o.OnPick)
+	x, y := rasm.PlaceNone, rasm.PlaceNone
+
+	if o.At != nil {
+		x, y = o.At[0], o.At[1]
+	}
+
+	OpenMenu(ctx, w, spec, Opt{Title: o.Title, History: o.History}, x, y)
+}
+
+// menuSpecPick calls onPick with the text only for items without a callback, reference or popup payload.
+func menuSpecPick(items []Item, onPick func(text string)) []rasm.MenuItem {
+	spec := Spec(items)
+	if onPick == nil {
+		return spec
+	}
+
+	var walk func(us []Item, ks []rasm.MenuItem)
+
+	walk = func(us []Item, ks []rasm.MenuItem) {
+		for i := range us {
+			text := us[i].Text
+			unbound := ks[i].Fn == nil && ks[i].Ref == nil && us[i].Data == nil
+
+			if unbound && text != "-" && text != "" {
+				ks[i].Fn = func(any) { onPick(text) }
+			}
+
+			if len(us[i].Sub) > 0 && i < len(ks) {
+				walk(us[i].Sub, ks[i].Sub)
+			}
+		}
+	}
+	walk(items, spec)
+
+	return spec
+}
+
+// RecentSearches ranks choices across menus that share it. Its zero value is ready to use.
+type RecentSearches struct {
+	cache            core.RecentCache
+	clock            int
+	disabled         bool
+	clearedSinceLoad bool
+}
+
+// Enable turns recent search tracking on or off.
+func (h *RecentSearches) Enable(enabled bool) {
+	h.cache.Mu.Lock()
+	defer h.cache.Mu.Unlock()
+
+	h.disabled = !enabled
+}
+
+// Clear clears the shared cache in place.
+func (h *RecentSearches) Clear() {
+	h.cache.Mu.Lock()
+	defer h.cache.Mu.Unlock()
+
+	clear(h.cache.LogicalTimeByStr)
+
+	h.clock = 0
+	h.clearedSinceLoad = true
+}
+
+// Add ranks the chosen item first for subsequent short queries.
+func (h *RecentSearches) Add(chosen string) {
+	h.cache.Mu.Lock()
+	defer h.cache.Mu.Unlock()
+
+	if h.disabled {
+		return
+	}
+
+	h.record(chosen)
+}
+
+// Cache returns the shared cache or nil when tracking is disabled.
+func (h *RecentSearches) Cache() *core.RecentCache {
+	h.cache.Mu.Lock()
+	defer h.cache.Mu.Unlock()
+
+	if h.disabled {
+		return nil
+	}
+
+	return &h.cache
+}
+
+// Save writes oldest first and removes the file only after an explicit clear.
+func (h *RecentSearches) Save(path string) error {
+	h.cache.Mu.Lock()
+	defer h.cache.Mu.Unlock()
+
+	if h.disabled || path == "" {
+		return nil
+	}
+
+	if len(h.cache.LogicalTimeByStr) == 0 {
+		if !h.clearedSinceLoad {
+			return nil
+		}
+
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+
+		h.clearedSinceLoad = false
+
+		return nil
+	}
+
+	type entry struct {
+		time int
+		str  string
+	}
+
+	values := make([]entry, 0, len(h.cache.LogicalTimeByStr))
+	for str, t := range h.cache.LogicalTimeByStr {
+		values = append(values, entry{t, str})
+	}
+
+	slices.SortFunc(values, func(a, b entry) int {
+		return cmp.Or(cmp.Compare(a.time, b.time), strings.Compare(a.str, b.str))
+	})
+
+	var b strings.Builder
+
+	for _, e := range values {
+		b.WriteString(e.str)
+		b.WriteByte('\n')
+	}
+
+	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
+		return err
+	}
+
+	h.clearedSinceLoad = false
+
+	return nil
+}
+
+// Load reads complete choices from the last MiB of the history file.
+func (h *RecentSearches) Load(path string) error {
+	return h.LoadLimit(path, maxRecentBytes)
+}
+
+// LoadLimit reads the newest complete lines within a byte budget; nonpositive uses 1 MiB.
+func (h *RecentSearches) LoadLimit(path string, budget int) error {
+	if budget <= 0 {
+		budget = maxRecentBytes
+	}
+
+	h.cache.Mu.Lock()
+	defer h.cache.Mu.Unlock()
+
+	if h.disabled || path == "" {
+		return nil
+	}
+
+	clear(h.cache.LogicalTimeByStr)
+
+	h.clock = 0
+	h.clearedSinceLoad = false
+
+	data, err := readRecentTail(path, budget)
+
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+
+	if err != nil {
+		return err
+	}
+
+	for raw := range strings.Lines(string(data)) {
+		h.record(strings.TrimSuffix(raw, "\n"))
+	}
+
+	return nil
+}
+
+func (h *RecentSearches) record(chosen string) {
+	if h.cache.LogicalTimeByStr == nil {
+		h.cache.LogicalTimeByStr = make(map[string]int)
+	}
+
+	h.cache.LogicalTimeByStr[chosen] = h.clock
+	h.clock++
+}
+
+func readRecentTail(path string, budget int) ([]byte, error) {
+	fp, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+
+	defer func() { _ = fp.Close() }()
+
+	st, err := fp.Stat()
+	if err != nil {
+		return nil, err
+	}
+
+	cut := st.Size() > int64(budget)
+	if cut { // one extra byte tells whether the tail starts on a line boundary
+		if _, err := fp.Seek(st.Size()-int64(budget)-1, io.SeekStart); err != nil {
+			return nil, err
+		}
+	}
+
+	size := int64(budget)
+	if cut {
+		size++
+	}
+
+	data, err := io.ReadAll(io.LimitReader(fp, size))
+	if err != nil {
+		return nil, err
+	}
+
+	if !cut {
+		return data, nil
+	}
+
+	if len(data) > budget {
+		if data[0] == '\n' {
+			return data[1:], nil
+		}
+
+		data = data[1:]
+	}
+
+	if i := bytes.IndexByte(data, '\n'); i >= 0 {
+		return data[i+1:], nil
+	}
+
+	return nil, nil
+}
+
+const maxRecentBytes = 1 << 20
+
+// Arrange keeps the highlighted row in view when the window or menu changes size.
+func (n *Menu) Arrange(_ *rasm.Renderer) {
+	n.offsets = n.offsets[:0]
+	n.scroll = min(n.scroll, n.scrollLimit())
+	n.reveal(n.Hot)
+}
+
+// Wheel scrolls the rows beneath a fixed header and closes displaced submenus.
+func (n *Menu) Wheel(e *rasm.InputEvent) int {
+	limit := n.scrollLimit()
+	step := e.Delta * menuRowH(n) * 2
+
+	if e.WheelY != 0 {
+		step = rasm.ScrollTake(&n.wheelRem, e.WheelY)
+	}
+
+	next := rasm.ClampI(n.scroll-step, 0, limit)
+	if rasm.ScrollAtEnd(next, limit, e.WheelY) {
+		n.wheelRem = 0
+	}
+
+	if next != n.scroll {
+		n.scroll = next
+		n.Hot = menuRowAt(n, e.Y)
+
+		if menuChildRow(n) >= 0 {
+			n.Ctx().ClosePopupsAfter(n)
+		}
+
+		rasm.Invalidate(n)
+	}
+
+	return 1
+}
+
+func (n *Menu) rowOffsets() []int {
+	if len(n.offsets) == 0 {
+		row, sep := menuRowH(n), menuSepH(n)
+		items := menuItems(n)
+
+		if cap(n.offsets) < len(items)+1 || len(items)+1 < cap(n.offsets)/4 {
+			n.offsets = make([]int, len(items)+1)
+		} else {
+			n.offsets = n.offsets[:len(items)+1]
+		}
+
+		for i := range items {
+			h := row
+			if menuSpecIsSep(&items[i]) {
+				h = sep
+			}
+
+			n.offsets[i+1] = n.offsets[i] + h
+		}
+	}
+
+	return n.offsets
+}
+
+func (n *Menu) viewport() rasm.Rect {
+	p := min(menuPad(n), n.H/4, n.W/4)
+	title := menuTitleH(n)
+
+	if n.H-2*p < title+menuRowH(n) {
+		title = 0
+	}
+
+	return rasm.R(n.X+p, n.Y+p+title, n.W-2*p, n.H-2*p-title)
+}
+
+func (n *Menu) scrollLimit() int {
+	offsets := n.rowOffsets()
+
+	return max(0, offsets[len(offsets)-1]-n.viewport().H())
+}
+
+func (n *Menu) reveal(row int) {
+	if row < 0 || row >= n.RowCount() {
+		return
+	}
+
+	offsets := n.rowOffsets()
+
+	n.scroll = min(offsets[row], max(n.scroll, offsets[row+1]-n.viewport().H()))
+}
+
+func (n *Menu) rowIndex(y int) int {
+	offsets := n.rowOffsets()
+	pos := y - n.viewport().Ymin + n.scroll
+
+	return sort.Search(len(offsets)-1, func(i int) bool { return offsets[i+1] > pos })
+}
+
+func menuRowGeom(n *Menu, row int) (y, h int) {
+	offsets := n.rowOffsets()
+	if row < 0 || row >= len(offsets)-1 {
+		return n.viewport().Ymin + offsets[len(offsets)-1] - n.scroll, 0
+	}
+
+	return n.viewport().Ymin + offsets[row] - n.scroll, offsets[row+1] - offsets[row]
+}
+
+func menuRowAt(n *Menu, y int) int {
+	v := n.viewport()
+	if y < v.Ymin || y >= v.Ymax {
+		return -1
+	}
+
+	items := menuItems(n)
+	i := n.rowIndex(y)
+
+	if i >= len(items) || menuSpecIsSep(&items[i]) || items[i].Enabled == 0 {
+		return -1
+	}
+
+	return i
 }

@@ -9,7 +9,7 @@ import (
 	"sort"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/internal/colorplot"
+	"github.com/emad-elsaid/rasm/widgets/curve"
 )
 
 // Ramp edits an interpolated gradient with draggable color stops.
@@ -250,7 +250,7 @@ func (n *Ramp) Draw(rd *rasm.Renderer) {
 			float32(bh), c0, c1, c1, c0)
 	}
 
-	colorplot.Outline(rd, rasm.R(n.X, n.Y, n.W, bh), rd.Theme.Regular.Outline)
+	curve.Outline(rd, rasm.R(n.X, n.Y, n.W, bh), rd.Theme.Regular.Outline)
 
 	ts := handleRadius * float32(rd.Unit())
 	rd.ClipPush(n.X, n.Y, n.W, n.H)

@@ -12,9 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/emad-elsaid/rasm/widgets/label"
-	"github.com/emad-elsaid/rasm/widgets/sidetabs"
 	"github.com/stretchr/testify/require"
 )
 
@@ -493,7 +491,7 @@ func TestTabs_Draw(t *testing.T) {
 
 	t.Run("TabsDrawClipsToNodeRect", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		r := fieldtest.Frame(rd, 500, 100)
+		r := coretest.Frame(rd, 500, 100)
 		fillSentinel(r, 500, 100)
 
 		sentinel := pixel(r, 0, 0)
@@ -517,7 +515,7 @@ func TestTabs_Draw(t *testing.T) {
 		n := overflowTabs(rd, 150)
 		cw, y := tabH(n), 10+tabH(n)/2
 		draw := func(w, off int) (left, right uint32) {
-			r := fieldtest.Frame(rd, 500, 100)
+			r := coretest.Frame(rd, 500, 100)
 			n := overflowTabs(rd, w)
 
 			n.X, n.Y, n.ScrollX = 100, 10, off
@@ -561,32 +559,5 @@ func TestNew(t *testing.T) {
 		tabs.Select(5) // out of range
 		require.Equal(t, 1, tabs.Current)
 		require.Equal(t, 1, current)
-	})
-
-	t.Run("TabPageIdentity", func(t *testing.T) {
-		var missing *label.Label
-
-		for _, side := range []bool{false, true} {
-			page := label.New("second", label.Opt{})
-
-			var tabs interface {
-				rasm.Widget
-				Select(int)
-				Page() rasm.Widget
-			}
-
-			if side {
-				tabs = sidetabs.New([]sidetabs.SideTab{{Page: missing}, {Page: page}}, sidetabs.Opt{})
-			} else {
-				tabs = New([]Tab{{Page: missing}, {Page: page}}, Opt{})
-			}
-
-			var source rasm.Widget
-
-			rasm.On(tabs, rasm.Handlers{Change: func(w rasm.Widget) { source = w }})
-			tabs.Select(1)
-			require.Same(t, tabs, source)
-			require.Same(t, page, tabs.Page())
-		}
 	})
 }

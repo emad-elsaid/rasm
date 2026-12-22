@@ -5,14 +5,14 @@ package valuestrip
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/internal/pickerpart"
+	"github.com/emad-elsaid/rasm/widgets/huestrip"
 )
 
 // ValueStrip adjusts brightness vertically beside the color wheel.
-type ValueStrip struct{ pickerpart.Part }
+type ValueStrip struct{ huestrip.HueStrip }
 
 // New connects the value strip to a picker.
-func New(picker pickerpart.Picker) *ValueStrip {
+func New(picker huestrip.Picker) *ValueStrip {
 	w := &ValueStrip{}
 
 	w.Picker = picker
@@ -23,7 +23,7 @@ func New(picker pickerpart.Picker) *ValueStrip {
 
 // WidgetInfo requests a crosshair over the brightness gradient.
 func (*ValueStrip) WidgetInfo() rasm.Metadata {
-	return pickerpart.Info("value_strip")
+	return huestrip.Info("value_strip")
 }
 
 // Press selects full brightness at the top and black at the bottom.
@@ -53,7 +53,7 @@ func (n *ValueStrip) Draw(rd *rasm.Renderer) {
 	}
 
 	hsv := p.HSV()
-	top := pickerpart.HSVRGBA(hsv[0], hsv[1])
+	top := huestrip.HSVRGBA(hsv[0], hsv[1])
 	black := [4]float32{0, 0, 0, 1}
 	rd.R.Gradient(float32(n.X), float32(n.Y), float32(n.W), float32(n.H),
 		top, top, black, black)

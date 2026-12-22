@@ -258,6 +258,11 @@ type Component interface{ attachTo(*Base) }
 
 type component struct{ owner *Base }
 
+// OwnerBase returns the widget base bound by InitBase.
+func (c *component) OwnerBase() *Base {
+	return c.owner
+}
+
 func (c *component) attachTo(n *Base) {
 	c.owner = n
 }

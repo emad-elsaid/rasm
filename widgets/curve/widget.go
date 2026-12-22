@@ -10,7 +10,8 @@ import (
 	"sort"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/internal/colorplot"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/widgets/histogram"
 )
 
 // Curve edits control points in up to four normalized channels.
@@ -302,7 +303,7 @@ func (n *Curve) Draw(rd *rasm.Renderer) {
 	}
 
 	rd.ClipPop()
-	colorplot.Outline(rd, rasm.NodeRect(n), wc.Outline)
+	Outline(rd, rasm.NodeRect(n), wc.Outline)
 }
 
 func drawCurveGrid(rd *rasm.Renderer, n *Curve) {
@@ -338,7 +339,7 @@ func drawCurveChannels(rd *rasm.Renderer, n *Curve, active spline) {
 				idx = ch
 			}
 
-			col := colorplot.Channel(idx)
+			col := histogram.Channel(idx)
 			line := active
 
 			if !current {
@@ -464,4 +465,15 @@ func Channel(curve *Curve) int {
 	}
 
 	return 0
+}
+
+// Outline draws a rectangle border in the supplied color.
+func Outline(rd *rasm.Renderer, r rasm.Rect, c [4]uint8) {
+	wb := gpu.WidgetBase{
+		Rect:      [4]float32{float32(r.Xmin), float32(r.Ymin), float32(r.W()), float32(r.H())},
+		Corners:   rasm.CnrAll,
+		Outline:   rasm.RGBA(c),
+		Pixelsize: 1,
+	}
+	rd.R.WidgetBase(&wb)
 }

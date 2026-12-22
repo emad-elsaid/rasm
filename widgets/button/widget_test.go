@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
-	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/stretchr/testify/require"
 )
 
@@ -82,7 +82,7 @@ func TestButton_Draw(t *testing.T) {
 		n.X, n.Y, n.W, n.H = 0, 0, 80, 24
 		n.SetImageSource("/nonexistent/button.png", rasm.FitContain)
 
-		r := fieldtest.Frame(rd, 80, 24)
+		r := coretest.Frame(rd, 80, 24)
 
 		n.Draw(rd)
 

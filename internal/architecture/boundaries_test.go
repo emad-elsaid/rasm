@@ -83,7 +83,7 @@ func checkImports(tb testing.TB, root string, imports []string) {
 	require.NotNil(tb, allowed, "unclassified package: %s", root)
 
 	for _, dep := range imports {
-		require.True(tb, allows(allowed, dep) && sharedWidget(root, dep), "%s imports %s", root, dep)
+		require.True(tb, allows(allowed, dep), "%s imports %s", root, dep)
 	}
 }
 

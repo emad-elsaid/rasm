@@ -19,7 +19,6 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/frame"
-	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/row"
@@ -120,7 +119,7 @@ func TestPanel_Draw(t *testing.T) {
 
 	t.Run("PanelDrawsBackdrop", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		r := fieldtest.Frame(rd, 200, 120)
+		r := coretest.Frame(rd, 200, 120)
 		p := New("Panel", Opt{})
 		p.Body.Add(labelNode("body content"))
 

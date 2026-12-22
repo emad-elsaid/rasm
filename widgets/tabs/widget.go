@@ -6,12 +6,12 @@ package tabs
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/internal/tabstrip"
 )
 
 // Tabs switches pages from a scrollable horizontal strip.
 type Tabs struct {
-	tabstrip.Strip
+	rasm.Base
+	Strip
 	rasm.HorizontalScroll
 }
 
@@ -25,7 +25,7 @@ type Tab struct {
 func New(pages []Tab, o Opt) *Tabs {
 	w := &Tabs{}
 
-	w.Strip = tabstrip.New(func(i int) { tabsReveal(rasm.RendererOf(w), w, i) })
+	w.Init(func(i int) { tabsReveal(rasm.RendererOf(w), w, i) })
 	rasm.InitBase(w, &w.Selection, &w.HoverIndex, &w.ChoiceItems, &w.HorizontalScroll)
 	o.Apply(w)
 
@@ -62,6 +62,10 @@ func tabChevronW(n *Tabs) int {
 	return tabH(n)
 }
 
+func tabWidth(rd *rasm.Renderer, label string) int {
+	return int(rd.TextWidth(label, false)) + 2*rd.Unit()
+}
+
 func tabsTotal(rd *rasm.Renderer, n *Tabs) int {
 	total := 0
 
@@ -70,14 +74,14 @@ func tabsTotal(rd *rasm.Renderer, n *Tabs) int {
 			total += 2
 		}
 
-		total += int(rd.TextWidth(s, false)) + 2*rasm.RendererOf(n).Unit()
+		total += tabWidth(rd, s)
 	}
 
 	return total
 }
 
 func tabsOff(rd *rasm.Renderer, n *Tabs) int {
-	return tabstrip.Offset(n.DisplayOffset(n.ScrollX), tabsTotal(rd, n), n.W)
+	return Offset(n.DisplayOffset(n.ScrollX), tabsTotal(rd, n), n.W)
 }
 
 func tabsOverflow(rd *rasm.Renderer, n *Tabs) bool {
@@ -96,25 +100,19 @@ func tabsReveal(rd *rasm.Renderer, n *Tabs, i int) {
 }
 
 func tabsScrollBy(rd *rasm.Renderer, n *Tabs, d int) {
-	n.SetStrip(&n.ScrollX, tabstrip.Offset(tabsOff(rd, n)+d, tabsTotal(rd, n), n.W))
+	n.SetStrip(&n.ScrollX, Offset(tabsOff(rd, n)+d, tabsTotal(rd, n), n.W))
 }
 
-// tabsChevron is tabstrip.Prev/Next when (x, y) is on a visible chevron, else 0.
+// tabsChevron is Prev/Next when (x, y) is on a visible chevron, else 0.
 func tabsChevron(rd *rasm.Renderer, n *Tabs, x, y int) int {
-	if y < n.Y || y >= n.Y+tabH(n) || !tabsOverflow(rd, n) {
+	if y < n.Y || y >= n.Y+tabH(n) {
 		return 0
 	}
 
-	off, mx, cw := tabsOff(rd, n), max(0, tabsTotal(rd, n)-n.W), tabChevronW(n)
-	if off > 0 && x >= n.X && x < n.X+cw {
-		return tabstrip.Prev
-	}
+	total := tabsTotal(rd, n)
+	off := Offset(n.DisplayOffset(n.ScrollX), total, n.W)
 
-	if off < mx && x >= n.X+n.W-cw && x < n.X+n.W {
-		return tabstrip.Next
-	}
-
-	return 0
+	return Chevron(x-n.X, off, total, n.W, tabChevronW(n))
 }
 
 func tabGeom(rd *rasm.Renderer, n *Tabs, i int) (x, w int) {
@@ -122,7 +120,7 @@ func tabGeom(rd *rasm.Renderer, n *Tabs, i int) (x, w int) {
 	xx := n.X - tabsOff(rd, n)
 
 	for k, label := range labels {
-		tw := int(rd.TextWidth(label, false)) + 2*rasm.RendererOf(n).Unit()
+		tw := tabWidth(rd, label)
 		if k == i {
 			return xx, tw
 		}
@@ -145,7 +143,7 @@ func (n *Tabs) Measure(rd *rasm.Renderer) (int, int) {
 	}
 
 	for _, s := range n.Items {
-		tabsW += int(rd.TextWidth(s, false)) + 2*rasm.RendererOf(n).Unit() + 2
+		tabsW += tabWidth(rd, s) + 2
 	}
 
 	return max(
@@ -159,7 +157,7 @@ func (n *Tabs) Measure(rd *rasm.Renderer) (int, int) {
 // Arrange shows only the current page below the strip.
 func (n *Tabs) Arrange(rd *rasm.Renderer) {
 	th := tabH(n)
-	if off := tabstrip.Offset(n.ScrollX, tabsTotal(rd, n), n.W); off != n.ScrollX {
+	if off := Offset(n.ScrollX, tabsTotal(rd, n), n.W); off != n.ScrollX {
 		n.SetStrip(&n.ScrollX, off)
 	}
 
@@ -176,15 +174,22 @@ func (n *Tabs) Arrange(rd *rasm.Renderer) {
 }
 
 func tabsTabAt(rd *rasm.Renderer, n *Tabs, x, y int) int {
-	if y >= n.Y+tabH(n) || x < n.X || x >= n.X+n.W || tabsChevron(rd, n, x, y) != 0 {
+	if y < n.Y || y >= n.Y+tabH(n) || x < n.X || x >= n.X+n.W {
 		return -1
 	}
 
-	for i := range len(n.Items) {
-		tx, tw := tabGeom(rd, n, i)
+	if arrow := tabsChevron(rd, n, x, y); arrow != 0 {
+		return arrow
+	}
+
+	tx := n.X - tabsOff(rd, n)
+	for i, label := range n.Items {
+		tw := tabWidth(rd, label)
 		if x >= tx && x < tx+tw {
 			return i
 		}
+
+		tx += tw + 2
 	}
 
 	return -1
@@ -203,19 +208,11 @@ func (n *Tabs) Hit(x, y int) *rasm.Base {
 	return nil
 }
 
-func tabsHot(rd *rasm.Renderer, n *Tabs, x, y int) int {
-	if c := tabsChevron(rd, n, x, y); c != 0 {
-		return c
-	}
-
-	return tabsTabAt(rd, n, x, y)
-}
-
 // Press selects a tab or pages the strip with a chevron.
 func (n *Tabs) Press(e *rasm.InputEvent) int {
 	rd := rasm.RendererOf(n)
-	switch hot := tabsHot(rd, n, e.X, e.Y); hot {
-	case tabstrip.Prev, tabstrip.Next:
+	switch hot := tabsTabAt(rd, n, e.X, e.Y); hot {
+	case Prev, Next:
 		n.PageStrip(&n.ScrollX, hot, tabsTotal(rd, n), n.W, tabChevronW(n))
 	default:
 		n.SelectTab(hot)
@@ -226,28 +223,13 @@ func (n *Tabs) Press(e *rasm.InputEvent) int {
 
 // PointerMove tracks the hovered tab or scroll chevron.
 func (n *Tabs) PointerMove(e *rasm.InputEvent) int {
-	hot := tabsHot(rasm.RendererOf(n), n, e.X, e.Y)
-	if hot != n.Hot {
-		n.Hot = hot
-		rasm.Invalidate(n)
-
-		return 1
-	}
-
-	return 0
+	return n.Hover(tabsTabAt(rasm.RendererOf(n), n, e.X, e.Y))
 }
 
 // Wheel scrolls an overflowing strip or changes the selected page.
 func (n *Tabs) Wheel(e *rasm.InputEvent) int {
 	if e.Mods&rasm.Ctrl != 0 {
-		d := -1
-		if e.Delta > 0 {
-			d = 1
-		}
-
-		n.SelectTab(n.Current - d)
-
-		return 1
+		return n.Cycle(e.Delta)
 	}
 
 	rd := rasm.RendererOf(n)
@@ -265,7 +247,7 @@ func (n *Tabs) Draw(rd *rasm.Renderer) {
 	th := tabH(n)
 	rad := rasm.WidgetRadius(&rd.Theme.Tab)
 	total := tabsTotal(rd, n)
-	off := n.PaintOffset(rd, tabstrip.Offset(n.ScrollX, total, n.W))
+	off := n.PaintOffset(rd, Offset(n.ScrollX, total, n.W))
 	ov := total > n.W
 
 	if ov {
@@ -277,11 +259,11 @@ func (n *Tabs) Draw(rd *rasm.Renderer) {
 	if ov {
 		mx, cw := total-n.W, tabChevronW(n)
 		if off > 0 {
-			tabstrip.DrawChevron(rd, n.X, n.Y+2, cw, th-2, 'l', n.Hot == tabstrip.Prev)
+			DrawChevron(rd, n.X, n.Y+2, cw, th-2, 'l', n.Hot == Prev)
 		}
 
 		if off < mx {
-			tabstrip.DrawChevron(rd, n.X+n.W-cw, n.Y+2, cw, th-2, 'h', n.Hot == tabstrip.Next)
+			DrawChevron(rd, n.X+n.W-cw, n.Y+2, cw, th-2, 'h', n.Hot == Next)
 		}
 
 		rd.ClipPop()
@@ -299,11 +281,10 @@ func drawTabs(rd *rasm.Renderer, n *Tabs, off, th int, rad float32) {
 	x := rd.Tween("active", float32(tx-left), rd.Theme.Motion.Selection)
 	width := rd.Tween("width", float32(tw), rd.Theme.Motion.Selection)
 	y := float32(n.Y + 2)
-	pad := 2 * rd.Unit()
 	pos := left
 
 	for i, s := range n.Items {
-		w := int(rd.TextWidth(s, false)) + pad
+		w := tabWidth(rd, s)
 		if i != n.Current || float32(pos-left) != x || float32(w) != width {
 			style := rd.Theme.Tab
 			hot := i == n.Hot && i != n.Current
@@ -326,7 +307,7 @@ func drawTabs(rd *rasm.Renderer, n *Tabs, off, th int, rad float32) {
 	pos = left
 
 	for i, s := range n.Items {
-		w := int(rd.TextWidth(s, false)) + pad
+		w := tabWidth(rd, s)
 		style := rd.Theme.Tab
 
 		if i == n.Current {
@@ -393,4 +374,292 @@ func (n *Tabs) A11yDo(item, action int) int {
 	n.SelectTab(item)
 
 	return 1
+}
+
+// Strip tracks selection and scrolling across pages.
+type Strip struct {
+	reveal func(int)
+
+	rasm.Selection
+	rasm.HoverIndex
+	rasm.ChoiceItems
+
+	pageLimit           int
+	seen                int
+	revealed            bool
+	wheelRem            float32
+	shown, goal, paging int
+}
+
+// Init binds the axis-specific page reveal operation.
+func (n *Strip) Init(reveal func(int)) {
+	n.reveal = reveal
+}
+
+// Leave clears the hovered tab or chevron.
+func (n *Strip) Leave() int {
+	n.Hot = -1
+
+	return 1
+}
+
+// SealPages fixes the page boundary before adding strip controls.
+func (n *Strip) SealPages() {
+	n.pageLimit = len(n.Selection.OwnerBase().Kids)
+}
+
+// Pages excludes trailing strip controls from selection.
+func (n *Strip) Pages() []*rasm.Base {
+	owner := n.Selection.OwnerBase()
+	if n.pageLimit > 0 && n.pageLimit < len(owner.Kids) {
+		return owner.Kids[:n.pageLimit]
+	}
+
+	return owner.Kids
+}
+
+// CurrentPage returns the active page base.
+func (n *Strip) CurrentPage() *rasm.Base {
+	return rasm.BaseOf(n.Page())
+}
+
+// SelectTab selects and reveals a page in response to input.
+func (n *Strip) SelectTab(i int) {
+	owner := n.Selection.OwnerBase()
+	if i < 0 || i >= len(n.Pages()) {
+		return
+	}
+
+	changed := i != n.Current
+	if changed {
+		n.Current = i
+
+		rasm.Relayout(owner)
+	}
+
+	n.revealTab(i)
+
+	if changed {
+		rasm.Emit(owner, rasm.EvChange, nil, float64(i), 0)
+	}
+}
+
+// Chevron hit targets use negative indices distinct from empty space.
+const (
+	Prev = -2
+	Next = -3
+)
+
+// Chevron returns the visible scroll arrow at a strip-relative coordinate, or zero.
+func Chevron(pos, offset, total, view, size int) int {
+	if pos < 0 || pos >= view || total <= view {
+		return 0
+	}
+
+	if offset > 0 && pos < size {
+		return Prev
+	}
+
+	if offset < total-view && pos >= view-size {
+		return Next
+	}
+
+	return 0
+}
+
+// Hover updates the highlighted tab or arrow.
+func (n *Strip) Hover(hot int) int {
+	if n.Hot == hot {
+		return 0
+	}
+
+	n.Hot = hot
+	n.Selection.OwnerBase().Invalidate()
+
+	return 1
+}
+
+// Cycle selects the adjacent page in the wheel direction.
+func (n *Strip) Cycle(delta int) int {
+	if delta > 0 {
+		n.SelectTab(n.Current - 1)
+	} else {
+		n.SelectTab(n.Current + 1)
+	}
+
+	return 1
+}
+
+// Offset clamps a scroll position to the strip extent.
+func Offset(off, total, view int) int {
+	return min(max(off, 0), max(0, total-view))
+}
+
+// PageStrip accumulates repeated clicks and reverses from the last painted position.
+func (n *Strip) PageStrip(field *int, arrow, total, view, cw int) {
+	step := max(cw, view-2*cw-2*n.stripPeek())
+	if arrow == Prev {
+		step = -step
+	}
+
+	start := n.DisplayOffset(*field)
+	if n.paging == arrow {
+		start = *field
+	}
+
+	next := Offset(start+step, total, view)
+	if next == *field {
+		return
+	}
+
+	n.shown = n.DisplayOffset(*field)
+	n.goal, *field = next, next
+	n.paging = arrow
+	n.Selection.OwnerBase().Invalidate()
+}
+
+// DisplayOffset returns the last painted position while a chevron scroll is running.
+func (n *Strip) DisplayOffset(off int) int {
+	if n.paging != 0 && n.goal == off && n.Selection.OwnerBase().Ctx() != nil {
+		return n.shown
+	}
+
+	return off
+}
+
+// PaintOffset samples chevron motion, snapping wheel, layout and direct changes.
+func (n *Strip) PaintOffset(rd *rasm.Renderer, off int) int {
+	var timing rasm.Transition
+
+	if n.paging != 0 && n.goal == off {
+		timing = rd.Theme.Motion.Selection
+	}
+
+	visual := rd.Tween("scroll", float32(off), timing)
+
+	n.shown = rasm.IRound(visual)
+
+	if visual == float32(off) {
+		n.paging = 0
+	}
+
+	return n.shown
+}
+
+// StripReveal scrolls minimally so [p, p+w) is fully visible between the chevrons.
+func (n *Strip) StripReveal(off, total, view, p, w, cw int) int {
+	mx := max(0, total-view)
+	l, r := 0, 0
+
+	if off > 0 {
+		l = cw
+	}
+
+	if off < mx {
+		r = cw
+	}
+
+	if p-off < l {
+		off = p - cw - n.stripPeek()
+	} else if p+w-off > view-r {
+		off = p + w - view + cw + n.stripPeek()
+	}
+
+	return min(max(off, 0), mx)
+}
+
+// StripWheelStep converts wheel input to a pixel distance.
+func (n *Strip) StripWheelStep(e *rasm.InputEvent) int {
+	if e.WheelY != 0 {
+		return rasm.ScrollTake(&n.wheelRem, e.WheelY)
+	}
+
+	return e.Delta * 2 * rasm.RendererOf(n.Selection.OwnerBase()).Unit()
+}
+
+// SyncReveal reveals a newly selected page during layout.
+func (n *Strip) SyncReveal() {
+	if !n.revealed || n.seen != n.Current {
+		n.revealTab(n.Current)
+	}
+}
+
+// SetStrip invalidates the strip when its offset changes.
+func (n *Strip) SetStrip(field *int, v int) {
+	if *field == v && n.paging == 0 {
+		return
+	}
+
+	n.paging = 0
+	*field = v
+
+	rasm.Invalidate(n.Selection.OwnerBase())
+}
+
+// DrawChevron paints a scroll button.
+func DrawChevron(rd *rasm.Renderer, x, y, w, h int, dir byte, hot bool) {
+	wc := rd.Theme.Tab
+	if hot {
+		rasm.WidgetActiveColor(&wc)
+	}
+
+	wc = rd.ItemState(dir, wc, rasm.Btoi(hot)*rasm.STHover)
+	rd.RoundBox(float32(x), float32(y), float32(w), float32(h), 0, 0, rasm.RGBA(wc.Inner))
+
+	size := rd.Tween(dir, float32(rasm.Btoi(hot)), rd.Theme.Motion.Hover)
+	rd.Tria(
+		float32(x)+float32(w)*0.5,
+		float32(y)+float32(h)*0.5,
+		dir,
+		rasm.RGBA(wc.Text),
+		(.18+.03*size)*float32(rd.Unit()),
+	)
+}
+
+// Configure sets the initial page and change handler.
+func (n *Strip) Configure(current int, change func(int)) {
+	if current != 0 {
+		n.SetCurrent(current)
+	}
+
+	if cb := change; cb != nil {
+		rasm.On(n.Selection.OwnerBase().Widget, rasm.Handlers{Change: func(rasm.Widget) { cb(n.Current) }})
+	}
+}
+
+// Titles returns a copy of the page titles.
+func (tabs *Strip) Titles() []string {
+	return append([]string(nil), tabs.Items...)
+}
+
+// Page returns the active page or nil if there is none.
+func (tabs *Strip) Page() rasm.Widget {
+	if tabs.Current >= len(tabs.Pages()) {
+		return nil
+	}
+
+	return tabs.Selection.OwnerBase().Child(tabs.Current)
+}
+
+// Select shows a different valid page and notifies its change handler.
+func (tabs *Strip) Select(i int) {
+	owner := tabs.Selection.OwnerBase()
+	if i == tabs.Current || i < 0 || i >= len(tabs.Pages()) {
+		return
+	}
+
+	tabs.SetCurrent(i)
+
+	if h := rasm.Callbacks(owner.Widget); h.Change != nil {
+		h.Change(owner.Widget)
+	}
+}
+
+func (n *Strip) stripPeek() int {
+	return rasm.RendererOf(n.Selection.OwnerBase()).Unit() / 2
+}
+
+func (n *Strip) revealTab(i int) {
+	n.seen, n.revealed = i, true
+	n.reveal(i)
 }

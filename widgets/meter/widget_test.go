@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/stretchr/testify/require"
 )
 
@@ -86,7 +86,7 @@ func TestMeterRegion(t *testing.T) {
 
 func TestMeter_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
-	r := fieldtest.Frame(rd, 120, 20)
+	r := coretest.Frame(rd, 120, 20)
 	m := New(0, Opt{})
 
 	m.X, m.Y, m.W, m.H = 0, 0, 100, 20

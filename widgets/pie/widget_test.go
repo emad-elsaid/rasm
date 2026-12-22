@@ -7,14 +7,14 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/internal/menutest"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/stretchr/testify/require"
 )
 
 func TestOpenPie(t *testing.T) {
-	ctx, _ := menutest.MenuRig(t)
+	ctx, _ := coretest.MenuRig(t, column.New(column.Opt{}))
 
 	ctx.PointerX, ctx.PointerY = 200, 150
 
@@ -66,7 +66,7 @@ func TestOpenPie(t *testing.T) {
 }
 
 func TestPie_Key(t *testing.T) {
-	ctx, _ := menutest.MenuRig(t)
+	ctx, _ := coretest.MenuRig(t, column.New(column.Opt{}))
 
 	ctx.PointerX, ctx.PointerY = 200, 150
 

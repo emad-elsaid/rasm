@@ -3,8 +3,8 @@
 package toggle
 
 import (
-	"github.com/emad-elsaid/rasm/widgets/internal/control"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
 )
 
 // Opt configures a toggle.
-type Opt control.CheckOpts
+type Opt checkbox.Opt

@@ -6,7 +6,7 @@ package popover
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/internal/picker"
+	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 )
 
@@ -75,7 +75,7 @@ func (n *Popover) Press(e *rasm.InputEvent) int {
 		return 0
 	}
 
-	if picker.OwnsPopup(&n.Base) {
+	if menu.OwnsPopup(&n.Base) {
 		ctx.ClosePopups()
 	} else if len(n.Kids) > 0 {
 		ctx.OpenPopup(popoverpanel.New(&n.Base, n.Kids[0]), n, nil)
@@ -97,7 +97,7 @@ func (n *Popover) DrawTree(rd *rasm.Renderer) {
 	}
 
 	st := rasm.StateOf(n)
-	if picker.OwnsPopup(&n.Base) {
+	if menu.OwnsPopup(&n.Base) {
 		st |= rasm.STSelect
 	}
 

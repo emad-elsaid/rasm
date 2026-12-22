@@ -5,7 +5,6 @@ package histogram
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/internal/colorplot"
 )
 
 // Histogram displays one to three channels of sampled bins.
@@ -93,9 +92,9 @@ func (n *Histogram) Draw(rd *rasm.Renderer) {
 			var col [4]float32
 
 			if h.channels == 3 {
-				col = colorplot.Channel(ch + 1)
+				col = Channel(ch + 1)
 			} else {
-				col = colorplot.Channel(0)
+				col = Channel(0)
 			}
 
 			pts[0] = [2]float32{float32(n.X), float32(n.Y + n.H)}
@@ -137,4 +136,11 @@ func SetHistogramBins(n *Histogram, bins []float64, channels int) {
 	}
 
 	Set(n, f, len(f)/channels, channels)
+}
+
+// Channel returns the plot color for luma, red, green or blue.
+func Channel(index int) [4]float32 {
+	return [...][4]float32{
+		{0.9, 0.9, 0.9, 1}, {0.95, 0.35, 0.35, 1}, {0.4, 0.85, 0.4, 1}, {0.45, 0.55, 1, 1},
+	}[index]
 }

@@ -12,8 +12,6 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/enum"
-	"github.com/emad-elsaid/rasm/widgets/internal/menutest"
-	"github.com/emad-elsaid/rasm/widgets/internal/picker"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/stretchr/testify/require"
 )
@@ -41,7 +39,7 @@ func TestDropdown_Draw(t *testing.T) {
 	require.Equal(t, int(1.6*float32(rasm.Unit())), w)
 	require.Equal(t, rasm.Unit(), h)
 
-	r := menutest.DrawRig(rd, 160, 40)
+	r := coretest.Frame(rd, 160, 40)
 
 	dd.X, dd.Y, dd.W, dd.H = 10, 5, 120, rasm.Unit()
 	dd.Value = 1
@@ -51,7 +49,7 @@ func TestDropdown_Draw(t *testing.T) {
 
 	for y := dd.Y; y < dd.Y+dd.H; y++ {
 		for x := dd.X; x < dd.X+dd.W/2; x++ {
-			if menutest.Pixel(r, x, y) != 0 {
+			if coretest.Pixel(r, x, y) != 0 {
 				ink++
 			}
 		}
@@ -63,7 +61,7 @@ func TestDropdown_Draw(t *testing.T) {
 
 	for y := dd.Y; y < dd.Y+dd.H; y++ {
 		for x := dd.X + dd.W - 6*dd.H/10; x < dd.X+dd.W; x++ {
-			if menutest.Pixel(r, x, y) != 0 {
+			if coretest.Pixel(r, x, y) != 0 {
 				chevron++
 			}
 		}
@@ -74,7 +72,7 @@ func TestDropdown_Draw(t *testing.T) {
 
 func TestNew(t *testing.T) {
 	t.Run("ChoiceWidgetsOwnDynamicIconItems", func(t *testing.T) {
-		for _, choice := range []*picker.Choice{&New("", nil, "", Opt{}).Choice, &enum.New("", nil, "", enum.Opt{}).Choice} {
+		for _, choice := range []*menu.Choice{&New("", nil, "", Opt{}).Choice, &enum.New("", nil, "", enum.Opt{}).Choice} {
 			choice.SetIcons([]icons.Icon{icons.Checkmark()})
 			require.Len(t, choice.ItemIcons, 1)
 			require.Equal(t, icons.Checkmark(), choice.ItemIcon(0))
@@ -124,18 +122,18 @@ func TestDropdown_Press(t *testing.T) {
 		x, y := last.Xmin+last.W()/2, last.Ymin+last.H()/2
 
 		if anim.Available() {
-			require.Equal(t, menutest.Pixel(before, x, y), menutest.Pixel(start, x, y))
+			require.Equal(t, coretest.Pixel(before, x, y), coretest.Pixel(start, x, y))
 			s.Advance(80 * time.Millisecond)
 
 			mid := s.Frame()
 			row := m.RowRect(2)
 			require.NotEqual(
 				t,
-				menutest.Pixel(start, x, row.Ymin+row.H()/2),
-				menutest.Pixel(mid, x, row.Ymin+row.H()/2),
+				coretest.Pixel(start, x, row.Ymin+row.H()/2),
+				coretest.Pixel(mid, x, row.Ymin+row.H()/2),
 			)
 		} else {
-			require.NotEqual(t, menutest.Pixel(before, x, y), menutest.Pixel(start, x, y))
+			require.NotEqual(t, coretest.Pixel(before, x, y), coretest.Pixel(start, x, y))
 		}
 
 		require.Equal(t, last, m.RowRect(4))
@@ -145,7 +143,7 @@ func TestDropdown_Press(t *testing.T) {
 	})
 
 	t.Run("DropdownPressOpensMenu", func(t *testing.T) {
-		ctx, root := menutest.PickerRig(t)
+		ctx, root := coretest.PickerRig(t, column.New(column.Opt{}))
 		dd := New("", nil, "", Opt{})
 
 		dd.Items = []string{"One", "Two"}
@@ -183,7 +181,7 @@ func TestDropdown_Press(t *testing.T) {
 	})
 
 	t.Run("DropdownOpensRealMenu", func(t *testing.T) {
-		ctx, root := menutest.MenuRig(t)
+		ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
 		dd := New("", nil, "", Opt{})
 
 		dd.Items = []string{"One", "Two"}
@@ -202,7 +200,7 @@ func TestDropdown_Press(t *testing.T) {
 }
 
 func TestDropdown_Key(t *testing.T) {
-	ctx, root := menutest.MenuRig(t)
+	ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
 	t.Cleanup(ctx.Free)
 
 	owner := New("", []string{"One", "Two"}, "One", Opt{})

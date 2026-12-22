@@ -5,7 +5,7 @@ package button
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/internal/control"
+	"github.com/emad-elsaid/rasm/icons"
 )
 
 // Button fires a click on release inside its bounds or on Enter.
@@ -18,11 +18,12 @@ type Button struct {
 	rasm.Relief
 	OnClick       func()
 	activeDefault bool
+	passEnter     bool
 }
 
 // New runs OnClick when released over the button.
 func New(text string, o Opt) *Button {
-	n := &Button{}
+	n := &Button{passEnter: o.PassEnter}
 	rasm.InitBase(n, &n.ImageData, &n.LabelText, &n.Caption, &n.LeadingIcon, &n.Relief)
 	o.Apply(n)
 
@@ -78,6 +79,10 @@ func (b *Button) Release(e *rasm.InputEvent) int {
 
 // Key fires a click on Return or keypad Enter.
 func (b *Button) Key(e *rasm.InputEvent) int {
+	if b.passEnter {
+		return 0
+	}
+
 	if rasm.KeysymIs(e.Keysym, "Return") || rasm.KeysymIs(e.Keysym, "KP_Enter") {
 		b.click()
 
@@ -121,7 +126,7 @@ func (b *Button) Measure(rd *rasm.Renderer) (int, int) {
 		return iw + rd.Pad(), max(rd.Unit(), ih+rd.Pad()/2)
 	}
 
-	return control.MeasureButton(rd, b.Text, b.Icon)
+	return Measure(rd, b.Text, b.Icon)
 }
 
 func (b *Button) click() {
@@ -132,4 +137,14 @@ func (b *Button) click() {
 
 		rasm.Emit(&b.Base, rasm.EvClick, nil, 0, 0)
 	}
+}
+
+// Measure sizes a button or toggle to its label and icon.
+func Measure(rd *rasm.Renderer, s string, icon icons.Icon) (int, int) {
+	w := rd.Unit()
+	if s != "" {
+		w = max(int(rd.ContentWidth(s, icon, false))+2*rd.Unit(), 3*rd.Unit())
+	}
+
+	return w, rd.Unit()
 }

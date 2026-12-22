@@ -5,12 +5,13 @@ package enum
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/internal/picker"
+	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
 // Enum lays out mutually exclusive choices as adjoining segments.
 type Enum struct {
-	picker.Choice
+	rasm.Base
+	menu.Choice
 	rasm.HoverIndex
 	Vertical bool
 }
@@ -19,7 +20,7 @@ type Enum struct {
 func New(label string, items []string, value string, opt Opt) *Enum {
 	n := &Enum{}
 	rasm.InitBase(n, &n.LabelText, &n.ChoiceItems, &n.ItemIndex, &n.IconItems, &n.HoverIndex)
-	picker.Configure(&n.Choice, label, items, value, opt.ChoiceOpts)
+	n.Configure(label, items, value, opt.ChoiceOpts)
 
 	if opt.Vertical {
 		n.SetVertical(true)

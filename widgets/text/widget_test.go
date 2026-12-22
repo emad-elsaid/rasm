@@ -10,7 +10,6 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/stretchr/testify/require"
 )
 
@@ -55,7 +54,7 @@ func TestNew(t *testing.T) {
 
 func TestText_Key(t *testing.T) {
 	t.Run("TextClickFocusTypeConfirm", func(t *testing.T) {
-		ctx, _, n := fieldtest.Layout(t, New("", "", Opt{}))
+		ctx, _, n := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
 
 		n.Text = "abc"
 		ctx.LayoutDirty = true
@@ -94,7 +93,7 @@ func TestText_Key(t *testing.T) {
 	})
 
 	t.Run("TextEscapeCancels", func(t *testing.T) {
-		ctx, _, n := fieldtest.Layout(t, New("", "", Opt{}))
+		ctx, _, n := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
 
 		n.Text = "keep"
 		ctx.LayoutDirty = true
@@ -110,7 +109,7 @@ func TestText_Key(t *testing.T) {
 	})
 
 	t.Run("TextCtrlACV", func(t *testing.T) {
-		ctx, _, n := fieldtest.Layout(t, New("", "", Opt{}))
+		ctx, _, n := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
 
 		n.Text = "abc"
 		ctx.LayoutDirty = true
@@ -131,7 +130,7 @@ func TestText_Key(t *testing.T) {
 	})
 
 	t.Run("TextTabWalksFields", func(t *testing.T) {
-		ctx, root, a := fieldtest.Layout(t, New("", "", Opt{}))
+		ctx, root, a := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
 
 		a.Text = "one"
 
@@ -261,7 +260,7 @@ func TestText_Drag(t *testing.T) {
 		require.Equal(t, 6, field.Edit.Caret)
 	})
 
-	_, _, n := fieldtest.Layout(t, New("", "", Opt{}))
+	_, _, n := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
 
 	n.Edit = rasm.NewTextEdit("one two", false)
 
@@ -280,53 +279,53 @@ func TestText_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	t.Run("TextFieldDrawsInnerAndCaret", func(t *testing.T) {
-		ctx, root, n := fieldtest.Layout(t, New("", "", Opt{}))
+		ctx, root, n := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
 
 		n.Text = "Hi"
 		ctx.LayoutDirty = true
 		ctx.Layout()
-		fieldtest.Draw(rd, root)
-		require.Equal(t, uint32(0x001D1D1D), fieldtest.Pixel(rd.R, n.X+n.W-5, n.Y+n.H/2))
+		coretest.Draw(rd, root)
+		require.Equal(t, uint32(0x001D1D1D), coretest.Pixel(rd.R, n.X+n.W-5, n.Y+n.H/2))
 
 		// an empty focused field puts the solid caret at the left text edge
 		n.Text = ""
 		ctx.LayoutDirty = true
 		ctx.Layout()
 		ctx.Press(n.X+n.W/2, n.Y+n.H/2, 0)
-		fieldtest.Draw(rd, root)
+		coretest.Draw(rd, root)
 		require.Equal(
 			t,
 			uint32(0x0071A8FF),
-			fieldtest.Pixel(rd.R, n.X+rd.Pad(), n.Y+n.H/2),
+			coretest.Pixel(rd.R, n.X+rd.Pad(), n.Y+n.H/2),
 		)
 	})
 
 	t.Run("TeDrawSelectionAndMask", func(t *testing.T) {
 		color := [4]uint8{230, 230, 230, 255}
 		rect := rasm.R(10, 10, 100, 20)
-		r := fieldtest.Frame(rd, 120, 40)
+		r := coretest.Frame(rd, 120, 40)
 		te := rasm.NewTextEdit("abc", false)
 		rasm.TeKey(te, nil, "", "a", rasm.Ctrl)
 		rd.TeDraw(te, &rect, color)
 
-		p := fieldtest.Pixel(r, 20, 14)
+		p := coretest.Pixel(r, 20, 14)
 		require.Greater(t, int(p&0xFF), int((p>>16)&0xFF)+20, "the selection is blue")
 
-		r = fieldtest.Frame(rd, 120, 40)
+		r = coretest.Frame(rd, 120, 40)
 		te = rasm.NewTextEdit("abc", false)
 		te.Mask = '*'
 		rd.TeDraw(te, &rect, color)
 
 		masked := append([]uint32(nil), r.Pixels()...)
 
-		r = fieldtest.Frame(rd, 120, 40)
+		r = coretest.Frame(rd, 120, 40)
 		te = rasm.NewTextEdit("abc", false)
 		rd.TeDraw(te, &rect, color)
 		require.NotEqual(t, masked, r.Pixels(), "masked glyphs differ from plain text")
 	})
 
 	t.Run("TeDrawScrollsLongText", func(t *testing.T) {
-		fieldtest.Frame(rd, 120, 40)
+		coretest.Frame(rd, 120, 40)
 
 		rect := rasm.R(10, 10, 60, 20)
 		te := rasm.NewTextEdit(strings.Repeat("x", 100), false)
@@ -335,7 +334,7 @@ func TestText_Draw(t *testing.T) {
 	})
 
 	t.Run("TextFieldPlaceholderAndMaskDraw", func(t *testing.T) {
-		r := fieldtest.Frame(rd, 120, 24)
+		r := coretest.Frame(rd, 120, 24)
 		n := New("", "", Opt{})
 
 		n.Placeholder = "Search"
@@ -346,7 +345,7 @@ func TestText_Draw(t *testing.T) {
 
 		for y := range 20 {
 			for x := range 100 {
-				if fieldtest.Pixel(r, x, y)&0xFF > 40 {
+				if coretest.Pixel(r, x, y)&0xFF > 40 {
 					ph++
 				}
 			}
@@ -360,14 +359,14 @@ func TestText_Draw(t *testing.T) {
 		m.Mask = '*'
 		m.X, m.Y, m.W, m.H = 0, 0, 100, 20
 
-		rm := fieldtest.Frame(rd, 120, 24)
+		rm := coretest.Frame(rd, 120, 24)
 
 		m.Draw(rd)
 
 		stars := 0
 
 		for x := range 100 {
-			if fieldtest.Pixel(rm, x, 10)&0xFF > 40 {
+			if coretest.Pixel(rm, x, 10)&0xFF > 40 {
 				stars++
 			}
 		}

@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/widgets/internal/fieldtest"
 	"github.com/stretchr/testify/require"
 )
 
@@ -80,7 +80,7 @@ func checkCurveChannels(t *testing.T, curve *Curve) {
 func TestCount(t *testing.T) {
 	t.Run("insert past 64 points", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		fieldtest.Frame(rd, 200, 200)
+		coretest.Frame(rd, 200, 200)
 
 		c := New()
 
@@ -181,7 +181,7 @@ func TestCount(t *testing.T) {
 
 func TestCurve_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
-	r := fieldtest.Frame(rd, 260, 220)
+	r := coretest.Frame(rd, 260, 220)
 	curve := New()
 
 	curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 160

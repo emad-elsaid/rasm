@@ -5,7 +5,6 @@ package menubutton
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/internal/picker"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
@@ -48,7 +47,7 @@ func (*Menubutton) WidgetInfo() rasm.Metadata {
 // Press toggles the pulldown menu.
 func (n *Menubutton) Press(e *rasm.InputEvent) int {
 	ctx := n.Ctx()
-	if picker.OwnsPopup(&n.Base) {
+	if menu.OwnsPopup(&n.Base) {
 		ctx.ClosePopups()
 	} else {
 		n.open()
@@ -60,7 +59,7 @@ func (n *Menubutton) Press(e *rasm.InputEvent) int {
 // PointerMove switches from an open sibling menu on hover.
 func (n *Menubutton) PointerMove(e *rasm.InputEvent) int {
 	ctx := n.Ctx()
-	if ctx == nil || len(ctx.Popups) == 0 || picker.OwnsPopup(&n.Base) {
+	if ctx == nil || len(ctx.Popups) == 0 || menu.OwnsPopup(&n.Base) {
 		return 0
 	}
 
@@ -96,7 +95,7 @@ func (n *Menubutton) Measure(rd *rasm.Renderer) (int, int) {
 // Draw highlights the label while hovered or open.
 func (n *Menubutton) Draw(rd *rasm.Renderer) {
 	r := rasm.R(n.X, n.Y, n.W, n.H)
-	open := picker.OwnsPopup(&n.Base)
+	open := menu.OwnsPopup(&n.Base)
 	st := 0
 
 	if open || n.Hovered() {

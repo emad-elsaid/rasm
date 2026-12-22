@@ -26,6 +26,7 @@ func boundaries(p string) []string {
 		"internal/architecture",
 		"internal/colorfield",
 		"internal/orderedjson",
+		"internal/rename",
 		"internal/videoclip",
 		"internal/desktop",
 		"internal/themeregistry":
@@ -67,8 +68,10 @@ func boundaries(p string) []string {
 		return []string{"", "core", "gpu", "gpu/backends/", "host/", "internal/desktop"}
 	case "a11y":
 		return []string{""}
+	case "widgets/filelist":
+		return append(prefixBoundaries(p), "internal/rename")
 	case "widgets/video":
-		return []string{"", "gpu", "gpu/imbuf", "internal/imagecache", "widgets/internal/objectfit"}
+		return []string{"", "gpu", "gpu/imbuf", "internal/imagecache", "widgets/image"}
 	}
 
 	return prefixBoundaries(p)
@@ -166,30 +169,4 @@ func lightweight(root, dep string) bool {
 
 func componentDependency(p string) bool {
 	return !allows([]string{"app", "app/", "host", "host/", "gpu/backends", "gpu/backends/"}, p)
-}
-
-func sharedWidget(p, imp string) bool {
-	const prefix = "widgets/"
-
-	name, shared := strings.CutPrefix(p, prefix+"internal/")
-
-	if !shared || !strings.HasPrefix(imp, prefix) || strings.HasPrefix(imp, prefix+"internal/") {
-		return true
-	}
-
-	switch name {
-	case "fieldtest", "menutest":
-		return imp == prefix+"column"
-	case "picker":
-		return imp == prefix+"menu"
-	case "filemodel":
-		return allows(
-			[]string{"button", "column", "dropdown", "search", "text", "toggle"},
-			strings.TrimPrefix(imp, prefix),
-		)
-	case "screenmodel":
-		return allows([]string{"areaheader", "menu", "screenmodal", "sidebar"}, strings.TrimPrefix(imp, prefix))
-	}
-
-	return false
 }
