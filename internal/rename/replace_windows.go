@@ -41,9 +41,10 @@ func Replace(from, to string) error {
 
 	defer runtime.UnlockOSThread()
 
-	deadline := time.Now().Add(64 * time.Millisecond)
+	// Waiting behind other writers must not consume this writer's retry budget.
+	const wait = 2 * time.Second
 
-	status, err := windows.WaitForSingleObject(mutex, 64)
+	status, err := windows.WaitForSingleObject(mutex, uint32(wait/time.Millisecond))
 	if err != nil {
 		return err
 	}
@@ -56,7 +57,7 @@ func Replace(from, to string) error {
 
 	// Readers outside the mutex may still hold the destination open.
 	err = os.Rename(from, to)
-	for delay := time.Millisecond; time.Now().Add(delay).Before(deadline); delay *= 2 {
+	for delay := time.Millisecond; delay <= 32*time.Millisecond; delay *= 2 {
 		if !errors.Is(err, windows.ERROR_ACCESS_DENIED) && !errors.Is(err, windows.ERROR_SHARING_VIOLATION) {
 			break
 		}
