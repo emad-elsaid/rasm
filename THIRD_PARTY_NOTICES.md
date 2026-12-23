@@ -1,0 +1,85 @@
+# Third-party notices
+
+## BUI and Blender
+
+Rasm contributors translated and modified portions of the UI, event handling,
+theme, rendering and windowing code from [BUI](https://github.com/ppmpreetham/BUI)
+and [Blender](https://www.blender.org/) in December 2026. Copyright in the
+original work remains with the BUI contributors and Blender Authors.
+See the [port record](docs/history/port.md) and the Git history for changes.
+
+[BUI's notices](https://github.com/ppmpreetham/BUI/blob/c15ad907d19fa1cc3140d5420b1b9a32417b4f68/THIRD_PARTY_NOTICES.md)
+specify GPL-3.0-or-later for BUI and GPL-2.0-or-later for the Blender portions.
+Rasm distributes the combined work under [GPL-3.0-or-later](LICENSE).
+
+- **Icons:** The Blender Authors' [SVG artwork](https://github.com/blender/blender/tree/main/release/datafiles/icons_svg)
+  and BUI's icon tables are GPL-2.0-or-later. Rasm stores the SVG catalog in
+  `cmd/iconbuild/svg_data.go` and the compiled and vector artwork in `icons/`.
+- **Suzanne:** Copyright 2023 Blender Authors, GPL-2.0-or-later.
+  `cmd/viewport/suzanne.bin` contains a mirrored, triangulated version of the
+  `monkeyv` and `monkeyf` data from [Blender 4.3](https://github.com/blender/blender/blob/v4.3.0/source/blender/bmesh/operators/bmo_primitive.cc).
+  See the [viewport example](cmd/viewport/README.md).
+
+The [Blender name and logo](https://www.blender.org/about/logo/) belong to
+the Blender Foundation and fall outside the GPL. Rasm excludes the Blender
+logo from its icon catalog. Rasm is independent of Blender and BUI.
+
+## Inter
+
+Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter).
+The [font](gpu/assets/inter-variable.ttf) and its embedded copy in `gpu/inter.go`
+use the [SIL Open Font License 1.1](gpu/assets/Inter-LICENSE.txt).
+Include that copyright notice and license when redistributing the font.
+
+## X11 key symbols
+
+Rasm generated the names and values in `host/x11/keysyms_data.go` from
+`keysymdef.h` and `XF86keysym.h` in [X.Org xorgproto](https://gitlab.freedesktop.org/xorg/proto/xorgproto/-/tree/master/include/X11).
+The following notices accompany `keysymdef.h`:
+
+```text
+Copyright 1987, 1994, 1998  The Open Group
+
+Permission to use, copy, modify, distribute, and sell this software and its
+documentation for any purpose is hereby granted without fee, provided that
+the above copyright notice appear in all copies and that both that
+copyright notice and this permission notice appear in supporting
+documentation.
+
+The above copyright notice and this permission notice shall be included
+in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE OPEN GROUP BE LIABLE FOR ANY CLAIM, DAMAGES OR
+OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+
+Except as contained in this notice, the name of The Open Group shall
+not be used in advertising or otherwise to promote the sale, use or
+other dealings in this Software without prior written authorization
+from The Open Group.
+
+
+Copyright 1987 by Digital Equipment Corporation, Maynard, Massachusetts
+
+                        All Rights Reserved
+
+Permission to use, copy, modify, and distribute this software and its
+documentation for any purpose and without fee is hereby granted,
+provided that the above copyright notice appear in all copies and that
+both that copyright notice and this permission notice appear in
+supporting documentation, and that the name of Digital not be
+used in advertising or publicity pertaining to distribution of the
+software without specific, written prior permission.
+
+DIGITAL DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE, INCLUDING
+ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS, IN NO EVENT SHALL
+DIGITAL BE LIABLE FOR ANY SPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR
+ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
+SOFTWARE.
+```

@@ -43,16 +43,16 @@ func TestCache_Bitmap(t *testing.T) {
 }
 
 func TestIcon_SVGBitmapWithBorder(t *testing.T) {
-	require.Len(t, allSVGs(), 781)
+	require.Len(t, allSVGs(), 779)
 
-	// Catalog dimensions and ARGB pixels from the original SVG renderer.
+	// Catalog dimensions and ARGB pixels in icon order.
 	for _, tc := range []struct {
 		size   int
 		border uint8
 		want   string
 	}{
-		{16, 0, "9309ddfaecf804eeed3659394a154c76124c25ca1a4f8410ab2909a19835adb4"},
-		{37, 168, "20b52e92551e0a26fbd85567aeda64de6be7ceb602c436b2e3fea2304ab412d7"},
+		{16, 0, "c5a1d510745bcf689f07bfd590fdd8cb05aa865c6bf1ce5eeb682707dcad9260"},
+		{37, 168, "0aca6f58092d87e947cc1f596db04a875c61b167f5e86067193592c160852110"},
 	} {
 		t.Run(fmt.Sprintf("%dpx", tc.size), func(t *testing.T) {
 			h := sha256.New()
