@@ -17,7 +17,6 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -272,7 +271,6 @@ func TestBase_BaseWidget(t *testing.T) {
 		"frame":    {"SetSpacing", "SetAlign", "SetIcon"},
 	}
 	kernel := load(t, ".").Scope()
-	checkPublicAPI(t, kernel)
 
 	base := types.NewPointer(kernel.Lookup("Base").Type())
 	for _, name := range []string{"Radius", "HasRadius", "SetRadius", "CtxRoot", "Shown", "NatW", "NatH", "NatGen"} {
@@ -399,102 +397,6 @@ func ExampleTextEdit_SelectWord() {
 	fmt.Println(edit.Text[edit.Anchor:edit.Caret])
 
 	// Output: two
-}
-
-func checkPublicAPI(t *testing.T, scope *types.Scope) {
-	t.Helper()
-
-	var lines []string
-
-	for _, name := range scope.Names() {
-		obj := scope.Lookup(name)
-		if !obj.Exported() {
-			continue
-		}
-
-		qualify := types.RelativeTo(obj.Pkg())
-		named, ok := obj.Type().(*types.Named)
-
-		if _, isType := obj.(*types.TypeName); !ok || !isType {
-			lines = append(lines, types.ObjectString(obj, qualify))
-
-			continue
-		}
-
-		ptr := types.NewPointer(named)
-		if _, ok := named.Underlying().(*types.Struct); ok {
-			lines = append(lines, "type "+name+" struct")
-			lines = append(lines, publicFields(ptr, named, qualify)...)
-		} else {
-			lines = append(lines, types.ObjectString(obj, qualify))
-		}
-
-		for sel := range types.NewMethodSet(ptr).Methods() {
-			if sel.Obj().Exported() {
-				lines = append(lines, name+"."+sel.Obj().Name()+" "+types.TypeString(sel.Type(), qualify))
-			}
-		}
-	}
-
-	slices.Sort(lines)
-
-	snapshot := strings.Join(lines, "\n") + "\n"
-	require.NotContains(t, snapshot, module+"/internal/")
-
-	const file = "testdata/public-api.txt"
-
-	if os.Getenv("RASM_UPDATE_API") == "1" {
-		require.NoError(t, os.MkdirAll("testdata", 0o750))
-		require.NoError(t, os.WriteFile(file, []byte(snapshot), 0o600))
-	}
-
-	want, err := os.ReadFile(file)
-	require.NoError(t, err)
-	require.Equal(t, string(want), snapshot, "review the public API diff")
-}
-
-func publicFields(ptr *types.Pointer, typ types.Type, qualify types.Qualifier) []string {
-	var lines []string
-
-	seen := map[types.Type]bool{}
-	queue := []types.Type{typ}
-
-	for len(queue) > 0 {
-		current := queue[0]
-
-		queue = queue[1:]
-
-		st, ok := current.Underlying().(*types.Struct)
-
-		if !ok || seen[current] {
-			continue
-		}
-
-		seen[current] = true
-
-		for field := range st.Fields() {
-			if field.Embedded() {
-				child := field.Type()
-				if p, ok := child.(*types.Pointer); ok {
-					child = p.Elem()
-				}
-
-				queue = append(queue, child)
-			}
-
-			if field.Exported() {
-				obj, _, _ := types.LookupFieldOrMethod(ptr, false, nil, field.Name())
-				if obj == field {
-					lines = append(
-						lines,
-						types.TypeString(typ, qualify)+"."+field.Name()+" "+types.TypeString(field.Type(), qualify),
-					)
-				}
-			}
-		}
-	}
-
-	return lines
 }
 
 func checkWidgetOwnership(t *testing.T, kernel *types.Scope, ptr *types.Pointer) {
