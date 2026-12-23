@@ -1,6 +1,6 @@
-// Page-wide example runtime: one wasm_exec.js, one compiled module per
-// example, one Go instance per canvas. Startup is serialized because the host
-// reads the canvas from globalThis.__rasm_canvas.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { ref } from 'vue'
 
 const modules = new Map()
 let runtime = null
@@ -34,15 +34,34 @@ export function loadRuntime(base) {
   return runtime
 }
 
-// loadModule fetches and compiles one example, cached by URL.
-export function loadModule(base, name) {
+async function download(res, progress) {
+  const total = Number(res.headers.get('Content-Length'))
+  // Fetch decodes HTTP compression, so its chunks may not match the wire size.
+  if (!res.body || !(total > 0) || res.headers.has('Content-Encoding') || typeof TransformStream !== 'function') {
+    return res.arrayBuffer()
+  }
+  let received = 0
+  const stream = res.body.pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      received += chunk.byteLength
+      progress.value = Math.min(99, Math.floor(100 * received / total))
+      controller.enqueue(chunk)
+    },
+  }))
+  return new Response(stream).arrayBuffer()
+}
+
+// Canvases using the same URL share the download, its progress and the compiled module.
+function loadModule(base, name) {
   const url = `${base}examples/${name}.wasm${import.meta.env.PROD ? '.gz' : ''}`
   const hit = modules.get(url)
   if (hit) return hit
-  const mod = fetch(url).then((res) => {
+  const progress = ref(null)
+  const compiled = fetch(url).then((res) => {
     if (!res.ok) throw new Error(`cannot load ${name}.wasm: HTTP ${res.status}`)
-    return res.arrayBuffer()
+    return download(res, progress)
   }).then(async (bytes) => {
+    progress.value = 100
     const data = new Uint8Array(bytes)
     if (import.meta.env.PROD && data[0] === 0x1f && data[1] === 0x8b) {
       if (typeof DecompressionStream !== 'function') {
@@ -57,39 +76,49 @@ export function loadModule(base, name) {
     }
     return bytes
   }).then((bytes) => WebAssembly.compile(bytes))
+  const mod = { compiled, progress }
   modules.set(url, mod)
-  mod.catch(() => modules.delete(url))
+  compiled.catch(() => modules.delete(url))
   return mod
 }
 
-// mountExample starts one Go instance drawing into canvas. onError receives
-// startup and runtime failures.
+// Startup is serialized because the host reads globalThis.__rasm_canvas.
 export function mountExample(canvas, name, base, onError) {
-  return Promise.all([loadRuntime(base), loadModule(base, name)]).then(([Go, module]) => {
+  const { compiled, progress } = loadModule(base, name)
+  const ready = Promise.all([loadRuntime(base), compiled]).then(([Go, module]) => {
+    if (!canvas.isConnected) return
     const go = new Go()
+    let failed = false
+    function fail(error) {
+      if (failed) return
+      failed = true
+      onError(error)
+    }
     go.exit = code => {
-      if (code !== 0) onError(new Error(`${name} exited with code ${code}`))
+      if (code !== 0) fail(new Error(`${name} exited with code ${code}`))
     }
     return WebAssembly.instantiate(module, go.importObject).then((instance) => {
       return serialize(async () => {
+        if (!canvas.isConnected) return
         globalThis.__rasm_canvas = canvas
         try {
-          const { width, height } = canvas
-          if (name === 'file-browser') await runFileBrowser(go, instance, onError)
-          else go.run(instance).catch(onError)
-          await claimed(canvas, width, height)
+          if (name === 'file-browser') await runFileBrowser(go, instance, fail)
+          else go.run(instance).catch(fail)
+          await claimed(canvas, () => failed)
         } finally {
           if (globalThis.__rasm_canvas === canvas) delete globalThis.__rasm_canvas
         }
       })
     })
   })
+  return { progress, ready }
 }
 
 // Go captures globalThis.fs during startup; give each browser its own sample files.
 async function runFileBrowser(go, instance, onError) {
   globalThis.Buffer ??= (await import('buffer/')).Buffer
   const { Volume, createFsFromVolume } = await import('memfs-browser')
+  if (!globalThis.__rasm_canvas?.isConnected) return
   const fs = createFsFromVolume(new Volume())
   fs.mkdirSync('/tmp')
   const host = globalThis.fs
@@ -105,17 +134,17 @@ async function runFileBrowser(go, instance, onError) {
   }
 }
 
-// claimed waits for the host to resize the canvas: startup read the global.
-function claimed(canvas, w, h) {
-  return new Promise((resolve) => {
+// The host marks the canvas bound even when its dimensions already match.
+function claimed(canvas, failed) {
+  return new Promise((resolve, reject) => {
     let frames = 0
     const tick = () => {
-      if (canvas.width !== w || canvas.height !== h) {
+      if (canvas.__rasmBound || !canvas.isConnected || failed()) {
         resolve()
         return
       }
       if (++frames > 120) {
-        resolve() // about two seconds: never wedge the queue
+        reject(new Error('Timed out waiting for the example to claim its canvas'))
         return
       }
       requestAnimationFrame(tick)
