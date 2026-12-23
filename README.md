@@ -6,7 +6,7 @@ The same widget tree can run in a desktop window, in a browser or in a headless 
 
 **Alpha:** The public API will change, including breaking changes. Pin a commit if you need a reproducible build.
 
-**[Interactive documentation](https://www.emadelsaid.com/rasm/)** · [First app](docs/guide/first-app.md) · [Visual tour](docs/guide/tour.md) · [Contributing](CONTRIBUTING.md)
+**[Interactive documentation](https://rasm.emadelsaid.com/)** · [First app](docs/guide/first-app.md) · [Visual tour](docs/guide/tour.md) · [Contributing](CONTRIBUTING.md)
 
 ![Rasm showcase with connected nodes, a color ramp, a curve editor, a normal ball and a histogram](docs/public/showcase.png)
 

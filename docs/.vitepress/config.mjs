@@ -170,8 +170,8 @@ export default defineConfig({
   title: 'Rasm',
   appearance: 'dark',
   description: 'A cross-platform Go UI framework with built-in tools for creative applications.',
-  base: '/rasm/',
-  head: [['link', { rel: 'icon', href: '/rasm/rasm.svg' }]],
+  base: '/',
+  head: [['link', { rel: 'icon', href: '/rasm.svg' }]],
   ignoreDeadLinks: false,
 
   vite: {

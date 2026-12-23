@@ -97,8 +97,8 @@ npm run build
 ```
 
 - Dead links fail the build. Add the page or fix the path.
-- The VitePress `base` is `/rasm/`. Change it in
-  `docs/.vitepress/config.mjs` if you deploy elsewhere.
+- The VitePress `base` is `/`. If you deploy under a subdirectory,
+  set `base` in `docs/.vitepress/config.mjs` to match that path.
 - Node and npm are only needed for the docs.
 
 ## Still stuck
