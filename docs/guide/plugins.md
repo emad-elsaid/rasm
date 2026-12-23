@@ -176,9 +176,9 @@ interaction colors. Use `Tween` for geometry that follows the model:
 
 ```go
 state := rasm.StateOf(w)
-colors := rd.WidgetState(&rd.Theme.Regular, state)
+palette := rd.WidgetState(&rd.Theme.Regular, state)
 x := rd.Tween("thumb", targetX, rd.Theme.Motion.Switch)
-rd.R.Circle(x, centerY, radius, 0, rasm.RGBA(colors.Text))
+rd.R.Circle(x, centerY, radius, 0, colors.RGBA(palette.Text))
 ```
 
 `WidgetState` owns one palette per widget. For repeated parts, call

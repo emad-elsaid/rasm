@@ -11,8 +11,10 @@ import (
 	"strconv"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/list"
 )
@@ -340,7 +342,7 @@ func treeItemUnlink(it *Node) {
 		treeItemDetach(it)
 
 		if owner != nil {
-			rasm.Invalidate(owner)
+			owner.Invalidate()
 		}
 
 		return
@@ -357,7 +359,7 @@ func treeItemUnlink(it *Node) {
 
 		treeFlatten(tree)
 		treeClearItems(it, tree)
-		rasm.Invalidate(tree)
+		tree.Invalidate()
 	}
 }
 
@@ -746,7 +748,7 @@ func treeUnmark(it *Node) {
 }
 
 // Drag applies the pressed toggle value to rows crossed in the same column.
-func (w *Tree) Drag(e *rasm.InputEvent) int {
+func (w *Tree) Drag(e *input.Event) int {
 	t := &w.data
 	if t.toggleCol != 0 { // drag down a toggle column (outliner)
 		row := w.RowAt(e.Y)
@@ -761,17 +763,17 @@ func (w *Tree) Drag(e *rasm.InputEvent) int {
 }
 
 // Release ends the current toggle-column drag.
-func (w *Tree) Release(e *rasm.InputEvent) int {
+func (w *Tree) Release(e *input.Event) int {
 	w.data.toggleCol = 0
 
 	return 1
 }
 
 // Key handles branch expansion and parent navigation before row shortcuts.
-func (w *Tree) Key(e *rasm.InputEvent) int {
+func (w *Tree) Key(e *input.Event) int {
 	t := &w.data
 	if w.Edit == nil && t.selected != nil &&
-		(rasm.KeysymIs(e.Keysym, "Left") || rasm.KeysymIs(e.Keysym, "Right")) {
+		(input.KeysymIs(e.Keysym, "Left") || input.KeysymIs(e.Keysym, "Right")) {
 		treeBranchKey(w, t.selected, e)
 		w.Invalidate()
 
@@ -781,12 +783,12 @@ func (w *Tree) Key(e *rasm.InputEvent) int {
 	return w.State.Key(e)
 }
 
-func treeBranchKey(n *Tree, it *Node, e *rasm.InputEvent) {
-	if rasm.KeysymIs(e.Keysym, "Right") && len(it.kids) != 0 {
-		treeOpen(n, it, true, rasm.EvShift(e))
-	} else if rasm.KeysymIs(e.Keysym, "Left") {
+func treeBranchKey(n *Tree, it *Node, e *input.Event) {
+	if input.KeysymIs(e.Keysym, "Right") && len(it.kids) != 0 {
+		treeOpen(n, it, true, e.Shift())
+	} else if input.KeysymIs(e.Keysym, "Left") {
 		if it.Expanded && len(it.kids) != 0 {
-			treeOpen(n, it, false, rasm.EvShift(e))
+			treeOpen(n, it, false, e.Shift())
 		} else if it.parent != nil {
 			parent := it.parent
 
@@ -1085,7 +1087,7 @@ func (m model) RowH() int {
 	return w.data.rowH
 }
 
-func (m model) PressRow(row int, e *rasm.InputEvent) bool {
+func (m model) PressRow(row int, e *input.Event) bool {
 	w := m.Tree
 	t := &w.data
 	it := t.rows[row]
@@ -1093,7 +1095,7 @@ func (m model) PressRow(row int, e *rasm.InputEvent) bool {
 	ax := w.X + list.Pad(w) + t.depth[row]*ind
 
 	if len(it.kids) != 0 && e.X >= ax && e.X < ax+ind {
-		treeOpen(w, it, !it.Expanded, rasm.EvShift(e)) // Shift: recursively
+		treeOpen(w, it, !it.Expanded, e.Shift()) // Shift: recursively
 		w.Invalidate()
 
 		return true
@@ -1122,7 +1124,7 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]u
 	depth, ind := t.depth[row], treeIndent(w)
 
 	if t.guides {
-		line := rasm.RGBAAlpha(rd.Theme.Text, 0.2) // Use the text color at 20 percent opacity.
+		line := colors.RGBAAlpha(rd.Theme.Text, 0.2) // Use the text color at 20 percent opacity.
 		for d := range depth {
 			rd.FillF(float32(r.Min.X+d*ind)+float32(ind)*0.5, float32(r.Min.Y), 1, float32(r.Dy()), line)
 		}

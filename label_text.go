@@ -14,8 +14,8 @@ func (v *LabelText) SetLabel(s string) {
 
 	v.Label = s
 
-	Relayout(n)
-	Invalidate(n)
+	n.Relayout()
+	n.Invalidate()
 }
 
 // LabelText supplies a label beside a control's value.

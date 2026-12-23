@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
 
@@ -38,8 +39,8 @@ func TestScrollbar_Drag(t *testing.T) {
 
 		sb.W, sb.H = 12, 102
 
-		press := rasm.InputEvent{X: 6, Y: 51}
-		drag := rasm.InputEvent{Dy: 10}
+		press := input.Event{X: 6, Y: 51}
+		drag := input.Event{Dy: 10}
 
 		if horizontal {
 			sb.W, sb.H = sb.H, sb.W
@@ -83,7 +84,7 @@ func TestScrollbar_Wheel(t *testing.T) {
 		}
 	}
 
-	sb.Wheel(&rasm.InputEvent{Delta: -3})
+	sb.Wheel(&input.Event{Delta: -3})
 	require.Equal(t, 1, got.Mode)
 	require.InDelta(t, 3.0, got.Amount, 0)
 }

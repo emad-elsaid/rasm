@@ -11,6 +11,8 @@ import (
 	"strconv"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
@@ -141,8 +143,8 @@ func (v *ZoomView) SetView(dx, dy, zoom float64) {
 }
 
 // Wheel pans with touch movement and zooms around the pointer for wheel notches.
-func (v *ZoomView) Wheel(e *rasm.InputEvent) int {
-	if e.Mods&rasm.FromTouch != 0 {
+func (v *ZoomView) Wheel(e *input.Event) int {
+	if e.Mods&input.FromTouch != 0 {
 		if v.mode == idle {
 			notch := float32(2 * v.Ctx().Unit())
 			v.SetView(v.offset.X-float64(e.WheelX*notch), v.offset.Y+float64(e.WheelY*notch), v.zoom)
@@ -164,8 +166,8 @@ func (v *ZoomView) Wheel(e *rasm.InputEvent) int {
 }
 
 // Gesture handles trackpad magnification about its focal point.
-func (v *ZoomView) Gesture(e *rasm.InputEvent, kind int, amount float32) int {
-	if kind != rasm.GestureMagnify {
+func (v *ZoomView) Gesture(e *input.Event, kind int, amount float32) int {
+	if kind != input.GestureMagnify {
 		return 0
 	}
 
@@ -221,14 +223,14 @@ func (v *ZoomView) Clear() {
 }
 
 // Press starts a pan, modified selection, measurement or ruler guide.
-func (v *ZoomView) Press(e *rasm.InputEvent) int {
+func (v *ZoomView) Press(e *input.Event) int {
 	v.before = v.offset
 	v.start = v.World(e.X, e.Y)
 
 	r := v.content()
 
 	switch {
-	case e.Button == 2 && e.Mods&(rasm.Shift|rasm.Ctrl|rasm.Alt) == 0:
+	case e.Button == 2 && e.Mods&(input.Shift|input.Ctrl|input.Alt) == 0:
 		v.mode = pan
 	case e.X < r.Min.X && e.Y < r.Min.Y:
 		v.Clear()
@@ -238,11 +240,11 @@ func (v *ZoomView) Press(e *rasm.InputEvent) int {
 		v.mode = vertical
 	case e.Y < r.Min.Y:
 		v.mode = horizontal
-	case rasm.EvAlt(e):
+	case e.Alt():
 		v.mode = measure
-	case rasm.EvCtrl(e):
+	case e.Ctrl():
 		v.mode = lasso
-	case rasm.EvShift(e):
+	case e.Shift():
 		v.mode = box
 	default:
 		v.mode = pan
@@ -258,7 +260,7 @@ func (v *ZoomView) Press(e *rasm.InputEvent) int {
 }
 
 // Drag previews the active tool, keeping captured annotations inside the viewport.
-func (v *ZoomView) Drag(e *rasm.InputEvent) int {
+func (v *ZoomView) Drag(e *input.Event) int {
 	if v.mode == idle {
 		return 0
 	}
@@ -289,7 +291,7 @@ func (v *ZoomView) Drag(e *rasm.InputEvent) int {
 }
 
 // Release commits one gesture before notifying the application.
-func (v *ZoomView) Release(e *rasm.InputEvent) int {
+func (v *ZoomView) Release(e *input.Event) int {
 	if v.Drag(e) == 0 {
 		return 0
 	}
@@ -344,7 +346,7 @@ func (v *ZoomView) Cancel() {
 	v.Invalidate()
 }
 
-func (v *ZoomView) zoomAt(e *rasm.InputEvent, factor float64) int {
+func (v *ZoomView) zoomAt(e *input.Event, factor float64) int {
 	if v.mode != idle {
 		return 1
 	}
@@ -426,7 +428,7 @@ func (v *ZoomView) overlay(rd *rasm.Renderer, r image.Rectangle) {
 
 func (v *ZoomView) guide(rd *rasm.Renderer, r image.Rectangle, p Point, verticalLine bool) {
 	x, y := v.Window(p)
-	color := rasm.RGBAAlpha(rd.Theme.NodeActive, 0.8)
+	color := colors.RGBAAlpha(rd.Theme.NodeActive, 0.8)
 
 	if verticalLine {
 		rd.FillF(float32(x), float32(r.Min.Y), 1, float32(r.Dy()), color)
@@ -440,7 +442,7 @@ func (v *ZoomView) guide(rd *rasm.Renderer, r image.Rectangle, p Point, vertical
 func (v *ZoomView) segment(rd *rasm.Renderer, a, b Point) {
 	x, y := v.Window(a)
 	u, w := v.Window(b)
-	rd.R.Line(float32(x), float32(y), float32(u), float32(w), 2, rasm.RGBA(rd.Theme.NodeSelected))
+	rd.R.Line(float32(x), float32(y), float32(u), float32(w), 2, colors.RGBA(rd.Theme.NodeSelected))
 }
 
 func (v *ZoomView) distance(rd *rasm.Renderer, r image.Rectangle, a, b Point) {

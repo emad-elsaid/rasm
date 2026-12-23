@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	tabsw "github.com/emad-elsaid/rasm/widgets/tabs"
@@ -123,14 +124,14 @@ func TestSidetabs_Wheel(t *testing.T) {
 	n := overflowSide(rd, 100)
 	require.Greater(t, sideExtent(n), n.H)
 
-	bar := &rasm.InputEvent{X: n.X + 2, Y: n.Y + 30}
+	bar := &input.Event{X: n.X + 2, Y: n.Y + 30}
 
 	bar.Delta = -1
 	require.Equal(t, 1, n.Wheel(bar))
 	require.Positive(t, n.Scroll)
 	require.Zero(t, n.Current)
 
-	ctrl := &rasm.InputEvent{X: n.X + 2, Y: n.Y + 30, Mods: rasm.Ctrl, Delta: -1}
+	ctrl := &input.Event{X: n.X + 2, Y: n.Y + 30, Mods: input.Ctrl, Delta: -1}
 	n.Wheel(ctrl)
 
 	require.Equal(t, 1, n.Current)
@@ -205,12 +206,12 @@ func TestSideBarW(t *testing.T) {
 	require.Zero(t, n.Scroll)
 
 	bw := sideBarW(n)
-	n.Press(&rasm.InputEvent{X: n.X + bw/2, Y: n.Y + n.H - 2})
+	n.Press(&input.Event{X: n.X + bw/2, Y: n.Y + n.H - 2})
 	require.Positive(t, n.Scroll)
 	require.Zero(t, n.Current)
 
 	mid := n.Scroll
-	n.Press(&rasm.InputEvent{X: n.X + bw/2, Y: n.Y + 2})
+	n.Press(&input.Event{X: n.X + bw/2, Y: n.Y + 2})
 	require.Less(t, n.Scroll, mid)
 
 	n.Scroll = 100000

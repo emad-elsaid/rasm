@@ -5,6 +5,7 @@ package hsvcontrol
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
 )
 
@@ -20,7 +21,7 @@ type Picker interface {
 }
 
 // Wheel adjusts HSV value by 0.05 per notch.
-func (part *Control) Wheel(e *rasm.InputEvent) int {
+func (part *Control) Wheel(e *input.Event) int {
 	p := part.Picker
 	if p == nil {
 		return 0
@@ -55,5 +56,5 @@ func (part *Control) DrawCursor(rd *rasm.Renderer, pressed bool, x, y float32) {
 
 // Info requests the crosshair used by interactive picker controls.
 func Info(name string) rasm.Metadata {
-	return rasm.Metadata{Name: name, Flags: rasm.ClsInteractive, Cursor: rasm.CursorCrosshair}
+	return rasm.Metadata{Name: name, Flags: rasm.ClsInteractive, Cursor: input.CursorCrosshair}
 }

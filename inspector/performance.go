@@ -10,6 +10,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
@@ -97,7 +98,7 @@ func (t *timeline) Measure(rd *rasm.Renderer) (float32, float32) {
 	return 20 * rd.LayoutUnit(), 6 * rd.LayoutUnit()
 }
 
-func (t *timeline) Press(e *rasm.InputEvent) int {
+func (t *timeline) Press(e *input.Event) int {
 	p := t.p
 	j := e.Lx * max(40, len(p.samples)) / max(1, t.W)
 

@@ -71,9 +71,11 @@ func TestTraySetIcon(t *testing.T) {
 	require.False(t, TraySetTooltip(nil, "tooltip"))
 	require.False(t, TraySetMenu(nil, []rasm.MenuItem{{Text: "Open"}}))
 
-	tray := &Tray{}
+	tray := &Tray{icon: "old.png", tooltip: "old"}
 	require.False(t, TraySetIcon(tray, "icon.png"))
 	require.False(t, TraySetTooltip(tray, "tooltip"))
+	require.Equal(t, "old.png", tray.icon)
+	require.Equal(t, "old", tray.tooltip)
 	require.False(t, TraySetMenu(tray, []rasm.MenuItem{{Text: "Open"}, {Text: "-"}}))
 
 	require.Zero(t, s.Notify("", "", ""))

@@ -4,14 +4,12 @@
 
 package rasm
 
-import "image"
+import (
+	"image"
 
-// CancelPress prevents a click on release when the host takes over the pointer.
-func CancelPress(ctx *Context, mods int) {
-	if ctx != nil {
-		ctx.cancelPress(mods)
-	}
-}
+	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/textedit"
+)
 
 // Is reports whether the widget at n implements T.
 func Is[T Widget](w Widget) bool {
@@ -55,7 +53,7 @@ func Changed(w Widget) {
 		return
 	}
 
-	Invalidate(n)
+	n.Invalidate()
 
 	if hook, ok := n.Widget.(interface{ beforeChange() }); ok {
 		hook.beforeChange()
@@ -165,33 +163,33 @@ func BeginEdit(w Widget, text string, selectAll bool) {
 		ctx.Cursor = -1 // re-evaluate (text cursor)
 	}
 
-	Invalidate(n)
+	n.Invalidate()
 }
 
 // EditKey handles a key in the active edit and returns zero if no edit is active.
-func EditKey(w Widget, e *InputEvent) int {
+func EditKey(w Widget, e *input.Event) int {
 	n := BaseOf(w)
 	if activeEdit(n) == nil {
 		return 0
 	}
 
 	ctx := n.Ctx()
-	res := TeKey(activeEdit(n), ctx, e.Text, e.Keysym, e.Mods)
+	res := activeEdit(n).Key(ctx, e.Text, e.Keysym, e.Mods)
 
-	if (res == TEConfirm || res == TECancel) && ctx != nil {
-		ctx.EndEdit(res == TEConfirm)
-	} else if (res == TENext || res == TEPrev) && ctx != nil {
+	if (res == textedit.Confirm || res == textedit.Cancel) && ctx != nil {
+		ctx.EndEdit(res == textedit.Confirm)
+	} else if (res == textedit.Next || res == textedit.Prev) && ctx != nil {
 		ctx.EndEdit(true)
 
 		dir := 1
-		if res == TEPrev {
+		if res == textedit.Prev {
 			dir = -1
 		}
 
 		EditNext(n, dir)
 	}
 
-	Invalidate(n)
+	n.Invalidate()
 
 	return 1
 }

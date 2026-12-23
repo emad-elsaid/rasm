@@ -51,7 +51,7 @@ view = viewport.New(viewport.Opt{
         view.Redraw()
         view.RequestFrame(time.Second / 60)
     },
-    OnWheel: func(e *rasm.InputEvent) int {
+    OnWheel: func(e *input.Event) int {
         scene.Zoom(e.WheelY)
         view.Redraw()
         return 1

@@ -20,8 +20,7 @@ import (
 
 // api is the Vulkan function table the presenter calls.
 type api struct {
-	instanceReady bool
-	deviceReady   bool
+	deviceReady bool
 
 	// loader and instance
 	createInstance func(*instanceCreateInfo, unsafe.Pointer, *uint64) int32
@@ -225,8 +224,6 @@ func (a *api) bindInstance(inst uint64) error {
 
 		purego.RegisterFunc(f.dst, p)
 	}
-
-	a.instanceReady = true
 
 	return nil
 }

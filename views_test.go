@@ -117,30 +117,30 @@ func TestViewFractions(t *testing.T) {
 	})
 }
 
-func TestContext_Popup(t *testing.T) {
+func TestPopupStack_At(t *testing.T) {
 	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	owner := newTestStack().BaseWidget()
 	root.Add(owner)
 
 	menu1, menu2, menu3 := newTestStack().BaseWidget(), newTestStack().BaseWidget(), newTestStack().BaseWidget()
-	ctx.OpenPopup(menu1, owner, nil)
-	ctx.OpenPopup(menu2, owner, menu1) // nested under the first
-	require.Equal(t, 2, ctx.PopupCount())
-	require.Equal(t, menu1, ctx.Popup(0))
-	require.Equal(t, owner, ctx.PopupOwner(0))
+	ctx.Popups.Open(menu1, owner, nil)
+	ctx.Popups.Open(menu2, owner, menu1) // nested under the first
+	require.Equal(t, 2, ctx.Popups.Len())
+	require.Equal(t, menu1, ctx.Popups.At(0))
+	require.Equal(t, owner, ctx.Popups.Owner(0))
 
 	// a sibling closes the nested stack after its parent
-	ctx.OpenPopup(menu3, owner, menu1)
-	require.Equal(t, 2, ctx.PopupCount()) // menu2 closed, menu3 took it
-	require.Equal(t, menu3, ctx.Popup(1))
+	ctx.Popups.Open(menu3, owner, menu1)
+	require.Equal(t, 2, ctx.Popups.Len()) // menu2 closed, menu3 took it
+	require.Equal(t, menu3, ctx.Popups.At(1))
 
 	// close everything
-	ctx.ClosePopups()
-	require.Zero(t, ctx.PopupCount())
+	ctx.Popups.CloseAll()
+	require.Zero(t, ctx.Popups.Len())
 }
 
-func TestContext_OpenPopup(t *testing.T) {
+func TestPopupStack_Open(t *testing.T) {
 	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	owner := newTestStack().BaseWidget()
@@ -151,15 +151,15 @@ func TestContext_OpenPopup(t *testing.T) {
 
 	for range 32 {
 		p := newTestStack().BaseWidget()
-		ctx.OpenPopup(p, owner, prev)
+		ctx.Popups.Open(p, owner, prev)
 
 		prev = p
 	}
 
-	require.Equal(t, 32, ctx.PopupCount())
-	require.Same(t, prev, ctx.Popup(31))
-	ctx.ClosePopups()
-	require.Zero(t, ctx.PopupCount())
+	require.Equal(t, 32, ctx.Popups.Len())
+	require.Same(t, prev, ctx.Popups.At(31))
+	ctx.Popups.CloseAll()
+	require.Zero(t, ctx.Popups.Len())
 }
 
 func TestAppendNotifications(t *testing.T) {

@@ -6,8 +6,10 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -32,20 +34,20 @@ func TestPopover_Press(t *testing.T) {
 		s.Frame()
 		s.Click(10, 10, 0)
 		s.Frame()
-		require.Equal(t, 1, s.Ctx.PopupCount())
+		require.Equal(t, 1, s.Ctx.Popups.Len())
 
 		x, y := field.X+5, field.Y+field.H/2
 		s.Click(x, y, 0)
-		s.Key("", "a", rasm.Ctrl)
+		s.Key("", "a", input.Ctrl)
 
 		edit := field.Edit
 
 		require.NotNil(t, edit)
 		s.Ctx.ContextMenu(x, y, 0)
 		s.Frame()
-		require.Equal(t, 2, s.Ctx.PopupCount())
+		require.Equal(t, 2, s.Ctx.Popups.Len())
 
-		m := rasm.As[*menu.Menu](s.Ctx.Popup(1))
+		m := rasm.As[*menu.Menu](s.Ctx.Popups.At(1))
 		r := m.RowRect(4)
 		require.Equal(t, "Copy", m.RowText(4))
 		s.Ctx.ContextMenu(r.Min.X+5, r.Min.Y+5, 0)
@@ -54,7 +56,7 @@ func TestPopover_Press(t *testing.T) {
 		s.Click(r.Min.X+5, r.Min.Y+5, 0)
 		s.Frame()
 		require.Equal(t, "draft", s.Clipboard())
-		require.Equal(t, 1, s.Ctx.PopupCount())
+		require.Equal(t, 1, s.Ctx.Popups.Len())
 		require.Same(t, edit, field.Edit)
 	})
 
@@ -74,13 +76,13 @@ func TestPopover_Press(t *testing.T) {
 		require.InDelta(t, rasm.Unit(), h, 0)
 		require.GreaterOrEqual(t, w, float32(2*rasm.Unit()))
 
-		require.Equal(t, 1, p.Press(&rasm.InputEvent{}))
-		require.Equal(t, 1, ctx.PopupCount())
+		require.Equal(t, 1, p.Press(&input.Event{}))
+		require.Equal(t, 1, ctx.Popups.Len())
 
-		pop := ctx.Popup(0)
+		pop := ctx.Popups.At(0)
 		require.Equal(t, "popover_panel", pop.Meta.Name)
 		require.True(t, pop.Meta.Has(rasm.CapBorrowedBody))
-		require.Same(t, p.BaseWidget(), ctx.PopupOwner(0))
+		require.Same(t, p.BaseWidget(), ctx.Popups.Owner(0))
 		require.Same(t, pop, body.Parent, "the body moves into the panel")
 		require.Zero(t, pop.Meta.Flags&rasm.ClsPopup^rasm.ClsPopup)
 
@@ -96,8 +98,8 @@ func TestPopover_Press(t *testing.T) {
 		require.NotNil(t, tester.Hit(2, 2))
 
 		// a second press closes it and returns the body to its owner
-		require.Equal(t, 1, p.Press(&rasm.InputEvent{}))
-		require.Zero(t, ctx.PopupCount())
+		require.Equal(t, 1, p.Press(&input.Event{}))
+		require.Zero(t, ctx.Popups.Len())
 		require.Same(t, p.BaseWidget(), body.Parent)
 
 		// the popover draws its text over a menubut backdrop
@@ -136,11 +138,11 @@ func TestPopover_Press(t *testing.T) {
 		pop.Add(body)
 		root.Add(pop)
 		ctx.Layout()
-		require.Equal(t, 1, pop.Press(&rasm.InputEvent{Inside: true}))
-		require.Equal(t, 1, ctx.PopupCount())
+		require.Equal(t, 1, pop.Press(&input.Event{Inside: true}))
+		require.Equal(t, 1, ctx.Popups.Len())
 
 		// The panel paints the popup background.
-		pp := ctx.Popups[0]
+		pp := ctx.Popups.At(0)
 
 		pp.X, pp.Y, pp.W, pp.H = 10, 10, 100, 40
 
@@ -148,7 +150,7 @@ func TestPopover_Press(t *testing.T) {
 		require.True(t, ok)
 		drawer.Draw(rd)
 
-		bg := rasm.RGBA(rasm.DefaultTheme().MenuBack.Inner)
+		bg := colors.RGBA(rasm.DefaultTheme().MenuBack.Inner)
 		px := coretest.Pixel(r, pp.X+pp.W/2, pp.Y+pp.H/2)
 		require.InDelta(t, bg[2], float64(px&0xFF)/255, 0.03)
 	})
@@ -168,11 +170,11 @@ func TestBody(t *testing.T) {
 		root.Add(pop)
 		ctx.Layout()
 
-		require.Equal(t, 1, pop.Press(&rasm.InputEvent{Inside: true}))
-		require.Equal(t, 1, ctx.PopupCount())
+		require.Equal(t, 1, pop.Press(&input.Event{Inside: true}))
+		require.Equal(t, 1, ctx.Popups.Len())
 
-		ctx.ClosePopups()
-		require.Zero(t, ctx.PopupCount())
+		ctx.Popups.CloseAll()
+		require.Zero(t, ctx.Popups.Len())
 		require.Same(t, pop.BaseWidget(), body.Parent)
 		require.Contains(t, body.Kids, keep)
 	})

@@ -8,7 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm/host/selection"
 )
 
-func newWindow(o Options, _ string, ctx *rasm.Context, _, _ int) (rasm.HostWindow, error) {
+func platformWindow(o Options, _ string, ctx *rasm.Context, _, _ int) (rasm.HostWindow, error) {
 	info, err := o.Selected()
 	if err != nil {
 		return nil, err

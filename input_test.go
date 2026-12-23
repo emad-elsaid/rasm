@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm/anim"
-
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
 
@@ -27,19 +27,19 @@ type eventClass struct {
 	log *eventLog
 }
 
-func (c *eventClass) Press(*InputEvent) int {
+func (c *eventClass) Press(*input.Event) int {
 	c.log.press++
 
 	return 1
 }
 
-func (c *eventClass) Dbl(*InputEvent) int {
+func (c *eventClass) Dbl(*input.Event) int {
 	c.log.dbl++
 
 	return 1
 }
 
-func (c *eventClass) Release(e *InputEvent) int {
+func (c *eventClass) Release(e *input.Event) int {
 	c.log.release++
 	if e.Inside {
 		c.log.clicks++
@@ -48,13 +48,13 @@ func (c *eventClass) Release(e *InputEvent) int {
 	return 1
 }
 
-func (c *eventClass) Drag(*InputEvent) int {
+func (c *eventClass) Drag(*input.Event) int {
 	c.log.motion++
 
 	return 1
 }
 
-func (c *eventClass) Key(*InputEvent) int {
+func (c *eventClass) Key(*input.Event) int {
 	c.log.key++
 
 	return 1
@@ -72,20 +72,20 @@ func (c *eventClass) Leave() int {
 
 type cursorTestClass struct{ Base }
 
-func (*cursorTestClass) Press(*InputEvent) int {
+func (*cursorTestClass) Press(*input.Event) int {
 	return 1
 }
 
-func (*cursorTestClass) Drag(*InputEvent) int {
+func (*cursorTestClass) Drag(*input.Event) int {
 	return 1
 }
 
 type wheelTestClass struct {
 	Base
-	handle func(*InputEvent) int
+	handle func(*input.Event) int
 }
 
-func (c *wheelTestClass) Wheel(e *InputEvent) int {
+func (c *wheelTestClass) Wheel(e *input.Event) int {
 	return c.handle(e)
 }
 
@@ -106,7 +106,7 @@ type pressCountTestClass struct {
 	count *int
 }
 
-func (c *pressCountTestClass) Press(*InputEvent) int {
+func (c *pressCountTestClass) Press(*input.Event) int {
 	*c.count++
 
 	return 1
@@ -120,7 +120,7 @@ type hotWidget struct {
 func newHotChild(name string, x, y, w, h int) *hotWidget {
 	log := &eventLog{}
 	n := InitBase(&eventClass{
-		Meta: Metadata{Name: name, Flags: ClsInteractive, Cursor: CursorDefault},
+		Meta: Metadata{Name: name, Flags: ClsInteractive, Cursor: input.CursorDefault},
 		log:  log,
 	})
 
@@ -147,6 +147,7 @@ func inputRig(t *testing.T) (*Context, *Base, *hotWidget) {
 }
 
 func TestContext_Press(t *testing.T) {
+	require.Equal(t, -1, timerFrame)
 	t.Run("PressReleaseClicks", func(t *testing.T) {
 		ctx, _, w := inputRig(t)
 		require.Equal(t, 1, ctx.Press(20, 20, 0))
@@ -203,11 +204,11 @@ func TestContext_Press(t *testing.T) {
 		pop := newTestStack().BaseWidget()
 
 		pop.X, pop.Y, pop.W, pop.H = 100, 100, 60, 40
-		ctx.OpenPopup(pop, w.Base, nil)
-		require.Equal(t, 1, ctx.PopupCount())
+		ctx.Popups.Open(pop, w.Base, nil)
+		require.Equal(t, 1, ctx.Popups.Len())
 
 		ctx.Press(20, 20, 0) // outside the popup
-		require.Zero(t, ctx.PopupCount())
+		require.Zero(t, ctx.Popups.Len())
 	})
 
 	t.Run("ButtonsNodeTakesRightPress", func(t *testing.T) {
@@ -226,7 +227,7 @@ func TestContext_Press(t *testing.T) {
 		require.Equal(t, editor, ctx.Grab)
 		require.Equal(t, 1, presses)
 		require.Zero(t, ctx.NextButton)
-		require.Equal(t, 3, ctx.PressButton)
+		require.Equal(t, 3, ctx.pressButton)
 	})
 }
 
@@ -269,7 +270,12 @@ func TestContext_Motion(t *testing.T) {
 
 		log := &eventLog{}
 		cls := &cursorTestClass{
-			Meta: Metadata{Name: "cursor-test", Flags: ClsInteractive, Cursor: CursorText, DragCursor: CursorEW},
+			Meta: Metadata{
+				Name:       "cursor-test",
+				Flags:      ClsInteractive,
+				Cursor:     input.CursorText,
+				DragCursor: input.CursorEW,
+			},
 		}
 		w := InitBase(cls)
 
@@ -279,10 +285,10 @@ func TestContext_Motion(t *testing.T) {
 		_ = log
 
 		ctx.Motion(20, 20, 0)
-		require.Equal(t, CursorText, set)
+		require.Equal(t, input.CursorText, set)
 		ctx.Press(20, 20, 0)
 		ctx.Motion(60, 20, 0) // drag: the drag cursor
-		require.Equal(t, CursorEW, set)
+		require.Equal(t, input.CursorEW, set)
 	})
 
 	t.Run("TooltipTimer", func(t *testing.T) {
@@ -422,7 +428,7 @@ func TestContext_Key(t *testing.T) {
 		}
 
 		ctx.Bind("ctrl+s", "bound")
-		require.Equal(t, 1, ctx.Key("", "s", Ctrl))
+		require.Equal(t, 1, ctx.Key("", "s", input.Ctrl))
 		require.Equal(t, 1, calls)
 		// wrong modifiers: not the binding
 		ctx.Key("", "s", 0)
@@ -439,12 +445,12 @@ func TestContext_Key(t *testing.T) {
 		inputEnd(ctx)
 
 		// Ctrl+Z through the key path
-		require.Equal(t, 1, ctx.Key("", "z", Ctrl))
+		require.Equal(t, 1, ctx.Key("", "z", input.Ctrl))
 		require.InDelta(t, 0.0, n.Value, 0)
-		require.Equal(t, 1, ctx.Key("", "z", Ctrl|Shift))
+		require.Equal(t, 1, ctx.Key("", "z", input.Ctrl|input.Shift))
 		require.InDelta(t, 5.0, n.Value, 0)
-		require.Equal(t, 1, ctx.Key("", "z", Ctrl))
-		require.Equal(t, 1, ctx.Key("", "y", Ctrl))
+		require.Equal(t, 1, ctx.Key("", "z", input.Ctrl))
+		require.Equal(t, 1, ctx.Key("", "y", input.Ctrl))
 		require.InDelta(t, 5.0, n.Value, 0)
 	})
 
@@ -484,9 +490,9 @@ func TestContext_CancelPress(t *testing.T) {
 
 func TestContext_Wheel(t *testing.T) {
 	t.Run("PreciseWheelBubblesInNotches", func(t *testing.T) {
-		var events []InputEvent
+		var events []input.Event
 
-		parent := InitBase(&wheelTestClass{handle: func(e *InputEvent) int {
+		parent := InitBase(&wheelTestClass{handle: func(e *input.Event) int {
 			events = append(events, *e)
 
 			return 1
@@ -494,7 +500,7 @@ func TestContext_Wheel(t *testing.T) {
 
 		parent.Meta.Caps = CapPreciseWheel
 
-		child := InitBase(&wheelTestClass{handle: func(*InputEvent) int { return 0 }})
+		child := InitBase(&wheelTestClass{handle: func(*input.Event) int { return 0 }})
 
 		child.Meta = Metadata{Flags: ClsInteractive, Caps: CapPreciseWheel}
 		parent.Add(child)
@@ -522,7 +528,7 @@ func TestContext_Wheel(t *testing.T) {
 
 	t.Run("WheelReachesWidgetThenAncestors", func(t *testing.T) {
 		parentWheel := 0
-		root := InitBase(&wheelTestClass{Meta: Metadata{Name: "wheel-parent"}, handle: func(*InputEvent) int {
+		root := InitBase(&wheelTestClass{Meta: Metadata{Name: "wheel-parent"}, handle: func(*input.Event) int {
 			parentWheel++
 
 			return 0
@@ -536,7 +542,7 @@ func TestContext_Wheel(t *testing.T) {
 		childHandled := false
 		cls := &wheelTestClass{
 			Meta: Metadata{Name: "wheel-child", Flags: ClsInteractive},
-			handle: func(*InputEvent) int {
+			handle: func(*input.Event) int {
 				childWheel++
 
 				if childHandled {
@@ -575,7 +581,7 @@ func TestContext_Wheel(t *testing.T) {
 		n := InitBase(
 			&wheelTestClass{
 				Meta: Metadata{Flags: ClsInteractive, Caps: CapPreciseWheel},
-				handle: func(*InputEvent) int {
+				handle: func(*input.Event) int {
 					viewer.Scroll += 5
 
 					return 1
@@ -612,7 +618,7 @@ func TestContext_Wheel(t *testing.T) {
 		ctx, root, _ := inputRig(t)
 		// the widget is interactive; a sibling area is a plain container
 		scrolled := 0
-		view := InitBase(&wheelTestClass{Meta: Metadata{Name: "view-scroller"}, handle: func(*InputEvent) int {
+		view := InitBase(&wheelTestClass{Meta: Metadata{Name: "view-scroller"}, handle: func(*input.Event) int {
 			scrolled++
 
 			return 1
@@ -631,7 +637,7 @@ func TestContext_Wheel(t *testing.T) {
 		ctx.ScrollPx(150, 100, 0, -3, 0)
 		require.Equal(t, 2, scrolled)
 		require.Equal(t, 1, raw)
-		ctx.SetScrollPhase(ScrollEnd)
+		ctx.SetScrollPhase(input.ScrollEnd)
 		ctx.ScrollPx(150, 100, 0, 0, 0)
 		require.Equal(t, 2, raw)
 	})
@@ -662,8 +668,8 @@ func TestContext_ContextMenu(t *testing.T) {
 		w.X, w.Y, w.W, w.H = 10, 10, 50, 30
 		root.Add(w)
 
-		ctx.ContextMenu(20, 21, Shift)
-		require.Equal(t, PointerEvent{N: w, Kind: EvContextClick, Mods: Shift, Button: 3, X: 20, Y: 21}, click)
+		ctx.ContextMenu(20, 21, input.Shift)
+		require.Equal(t, PointerEvent{N: w, Kind: EvContextClick, Mods: input.Shift, Button: 3, X: 20, Y: 21}, click)
 	})
 
 	t.Run("ContextClicksAreIndependent", func(t *testing.T) {
@@ -693,13 +699,6 @@ func TestContext_ContextMenu(t *testing.T) {
 	})
 }
 
-func TestComboMatches(t *testing.T) {
-	require.True(t, ComboMatches("ctrl+shift+x", Ctrl|Shift, "X"))
-	require.False(t, ComboMatches("ctrl+shift+x", Ctrl, "x"))
-	require.True(t, ComboMatches("ctrl++", Ctrl, "+"))
-	require.False(t, ComboMatches("", 0, ""))
-}
-
 func TestContext_Scroll(t *testing.T) {
 	ctx, root, _ := inputRig(t)
 
@@ -707,7 +706,7 @@ func TestContext_Scroll(t *testing.T) {
 
 	cls := &wheelTestClass{
 		Meta: Metadata{Name: "scroll-owner", Flags: ClsInteractive},
-		handle: func(e *InputEvent) int {
+		handle: func(e *input.Event) int {
 			gotMods, gotDelta = e.Mods, e.Delta
 
 			return 1
@@ -720,7 +719,7 @@ func TestContext_Scroll(t *testing.T) {
 
 	// dx > 0 is right: the wheel step is left (-1), with Shift
 	ctx.Scroll(20, 20, 1, 0, 0)
-	require.Equal(t, Shift, gotMods&(Shift|Ctrl|Alt))
+	require.Equal(t, input.Shift, gotMods&(input.Shift|input.Ctrl|input.Alt))
 	require.Equal(t, -1, gotDelta)
 }
 
@@ -743,18 +742,9 @@ func TestContext_ScrollPx(t *testing.T) {
 			ref = r
 		}
 	}
-	ctx.SetScrollPhase(ScrollEnd)
+	ctx.SetScrollPhase(input.ScrollEnd)
 	require.Equal(t, 1, ctx.ScrollPx(200, 150, 0, 0, 0))
 	require.NotNil(t, ref)
-}
-
-func TestKeysymIs(t *testing.T) {
-	require.True(t, KeysymIs("", ""))
-	require.True(t, KeysymIs("Escape", "escape"))
-	require.False(t, KeysymIs("Escape", "esc"))
-	require.False(t, KeysymIs("", "a"))
-	require.False(t, KeysymIs("é", "É")) // ASCII-only folding
-	require.Equal(t, -1, timerFrame)
 }
 
 func TestRawEvent(t *testing.T) {
@@ -784,7 +774,7 @@ func TestRawEvent(t *testing.T) {
 		}
 	}
 
-	require.Equal(t, 1, ctx.Rotate(30, 40, 15, Alt))
+	require.Equal(t, 1, ctx.Rotate(30, 40, 15, input.Alt))
 	require.Equal(t, "4 2 30 40", ref) // mods Alt=4, kind rotate=2, node-relative pos
 	require.InDelta(t, 15.0, amount, 1e-6)
 }
@@ -862,19 +852,19 @@ func TestContext_HideTooltip(t *testing.T) {
 
 type pointerProbe struct {
 	Base
-	presses, releases, moves, keys, ups, wheels []InputEvent
+	presses, releases, moves, keys, ups, wheels []input.Event
 	double, blurred                             bool
 	magnify, rotate                             float32
 }
 
-func (n *pointerProbe) Press(e *InputEvent) int {
+func (n *pointerProbe) Press(e *input.Event) int {
 	n.Ctx().Focus = &n.Base
 	n.presses = append(n.presses, *e)
 
 	return 1
 }
 
-func (n *pointerProbe) Dbl(e *InputEvent) int {
+func (n *pointerProbe) Dbl(e *input.Event) int {
 	n.double = true
 
 	return n.Press(e)
@@ -884,38 +874,38 @@ func (n *pointerProbe) FinishEdit(bool) {
 	n.blurred = true
 }
 
-func (n *pointerProbe) Release(e *InputEvent) int {
+func (n *pointerProbe) Release(e *input.Event) int {
 	n.releases = append(n.releases, *e)
 
 	return 1
 }
 
-func (n *pointerProbe) PointerMove(e *InputEvent) int {
+func (n *pointerProbe) PointerMove(e *input.Event) int {
 	n.moves = append(n.moves, *e)
 
 	return 1
 }
 
-func (n *pointerProbe) Key(e *InputEvent) int {
+func (n *pointerProbe) Key(e *input.Event) int {
 	n.keys = append(n.keys, *e)
 
 	return 1
 }
 
-func (n *pointerProbe) KeyUp(e *InputEvent) int {
+func (n *pointerProbe) KeyUp(e *input.Event) int {
 	n.ups = append(n.ups, *e)
 
 	return 1
 }
 
-func (n *pointerProbe) Wheel(e *InputEvent) int {
+func (n *pointerProbe) Wheel(e *input.Event) int {
 	n.wheels = append(n.wheels, *e)
 
 	return 1
 }
 
-func (n *pointerProbe) Gesture(_ *InputEvent, kind int, amount float32) int {
-	if kind == GestureMagnify {
+func (n *pointerProbe) Gesture(_ *input.Event, kind int, amount float32) int {
+	if kind == input.GestureMagnify {
 		n.magnify = amount
 	} else {
 		n.rotate = amount
@@ -975,7 +965,7 @@ func TestContext_ExtraButton(t *testing.T) {
 	press = n.presses
 	require.Len(t, press, 2)
 	require.Equal(t, 2, press[1].Button)
-	require.NotZero(t, press[1].Mods&Button2)
+	require.NotZero(t, press[1].Mods&input.Button2)
 
 	rel := n.releases
 	require.Len(t, rel, 1)
@@ -1004,7 +994,7 @@ func TestContext_EndPress(t *testing.T) {
 
 	pop := &pointerProbe{}
 	InitBase(pop)
-	ctx.OpenPopup(pop, owner.Base, nil)
+	ctx.Popups.Open(pop, owner.Base, nil)
 
 	pop.X, pop.Y, pop.W, pop.H = 100, 100, 60, 40
 
@@ -1025,7 +1015,7 @@ func TestContext_DispatchPress(t *testing.T) {
 	press := n.presses
 	require.Len(t, press, 2)
 	require.True(t, n.double, "the second press is a double click")
-	require.Nil(t, ctx.LastClickNode)
+	require.Nil(t, ctx.lastClickNode)
 
 	ctx.EndEdit(true)
 	require.True(t, n.blurred)
@@ -1037,15 +1027,15 @@ func TestContext_KeyRelease(t *testing.T) {
 	x, y := n.X+5, n.Y+5
 	ctx.Press(x, y, 0)
 
-	require.Equal(t, 1, ctx.Key("a", "a", Shift))
+	require.Equal(t, 1, ctx.Key("a", "a", input.Shift))
 
 	keys := n.keys
 	require.Len(t, keys, 1)
 	require.Equal(t, "a", keys[0].Text)
 	require.Equal(t, "a", keys[0].Keysym)
-	require.Equal(t, Shift, keys[0].Mods)
+	require.Equal(t, input.Shift, keys[0].Mods)
 
-	require.Equal(t, 1, ctx.KeyRelease("a", Shift))
+	require.Equal(t, 1, ctx.KeyRelease("a", input.Shift))
 
 	ups := n.ups
 	require.Len(t, ups, 1)
@@ -1080,10 +1070,10 @@ func TestBase_SetCursor(t *testing.T) {
 	ctx, n := pointerRig(t)
 	ctx.Motion(n.X+5, n.Y+5, 0)
 	require.Same(t, &n.Base, ctx.Hover)
-	n.SetCursor(CursorHand)
-	require.Equal(t, CursorHand, ctx.Cursor)
-	n.SetCursor(CursorDefault)
-	require.Equal(t, CursorDefault, ctx.Cursor)
+	n.SetCursor(input.CursorHand)
+	require.Equal(t, input.CursorHand, ctx.Cursor)
+	n.SetCursor(input.CursorDefault)
+	require.Equal(t, input.CursorDefault, ctx.Cursor)
 }
 
 type contactProbe struct {
@@ -1092,11 +1082,11 @@ type contactProbe struct {
 	onCancel    func()
 }
 
-func (n *contactProbe) Touch(_ *InputEvent, id, phase int) int {
+func (n *contactProbe) Touch(_ *input.Event, id, phase int) int {
 	n.ids = append(n.ids, id)
 	n.phases = append(n.phases, phase)
 
-	if phase == TouchCancel && n.onCancel != nil {
+	if phase == input.TouchCancel && n.onCancel != nil {
 		f := n.onCancel
 
 		n.onCancel = nil
@@ -1119,24 +1109,24 @@ func TestContext_TouchRaw(t *testing.T) {
 
 	n.W, n.H = 100, 100
 
-	require.Equal(t, 1, ctx.Touch(7, TouchDown, 20, 20, time.Second, 0))
+	require.Equal(t, 1, ctx.Touch(7, input.TouchDown, 20, 20, time.Second, 0))
 	require.Same(t, &n.Base, ctx.Focus)
 
-	ctx.Touch(7, TouchMove, 24, 20, 1010*time.Millisecond, 0)
-	ctx.Touch(7, TouchUp, 24, 20, 1020*time.Millisecond, 0)
+	ctx.Touch(7, input.TouchMove, 24, 20, 1010*time.Millisecond, 0)
+	ctx.Touch(7, input.TouchUp, 24, 20, 1020*time.Millisecond, 0)
 	require.Equal(t, []int{7, 7, 7}, n.ids)
-	require.Equal(t, []int{TouchDown, TouchMove, TouchUp}, n.phases)
+	require.Equal(t, []int{input.TouchDown, input.TouchMove, input.TouchUp}, n.phases)
 
 	n.onCancel = func() {
-		ctx.Touch(2, TouchDown, 20, 20, 2*time.Second, 0)
+		ctx.Touch(2, input.TouchDown, 20, 20, 2*time.Second, 0)
 	}
 
-	ctx.Touch(1, TouchDown, 10, 10, 2*time.Second, 0)
+	ctx.Touch(1, input.TouchDown, 10, 10, 2*time.Second, 0)
 	ctx.CancelTouches()
 
 	before := len(n.phases)
 
-	ctx.Touch(2, TouchMove, 21, 20, 3*time.Second, 0)
+	ctx.Touch(2, input.TouchMove, 21, 20, 3*time.Second, 0)
 	require.Len(t, n.phases, before)
 }
 
@@ -1145,10 +1135,10 @@ func TestContext_TouchPresses(t *testing.T) {
 
 	n.Meta.Flags |= ClsDrags
 
-	require.Equal(t, 1, ctx.Touch(1, TouchDown, 25, 25, time.Second, 0))
+	require.Equal(t, 1, ctx.Touch(1, input.TouchDown, 25, 25, time.Second, 0))
 	require.Len(t, n.presses, 1)
-	ctx.Touch(1, TouchMove, 35, 25, 1010*time.Millisecond, 0)
+	ctx.Touch(1, input.TouchMove, 35, 25, 1010*time.Millisecond, 0)
 	require.NotEmpty(t, n.moves)
-	ctx.Touch(1, TouchUp, 35, 25, 1020*time.Millisecond, 0)
+	ctx.Touch(1, input.TouchUp, 35, 25, 1020*time.Millisecond, 0)
 	require.NotEmpty(t, n.releases)
 }

@@ -16,5 +16,5 @@ func (v *TextTint) SetTextColorF(c Color) {
 	v.ColorText = rgbaBytes(c)
 	v.HasColorText = true
 
-	Invalidate(n)
+	n.Invalidate()
 }

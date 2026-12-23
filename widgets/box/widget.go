@@ -43,5 +43,5 @@ func (w *Box) Arrange(rd *rasm.Renderer) {
 func (w *Box) Draw(rd *rasm.Renderer) {
 	n := w.BaseWidget()
 	box := rd.ThemeSnapshot().Box
-	rd.WidgetBox(&box, rasm.NodeRect(n), n.Corners, nil)
+	rd.Control(&box).Box(rasm.NodeRect(n), n.Corners, nil)
 }

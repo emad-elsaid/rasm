@@ -51,12 +51,12 @@ func TestAutocomplete_Key(t *testing.T) {
 			s.Frame()
 
 			if tc.key != "" {
-				require.Equal(t, 1, s.Ctx.PopupCount())
+				require.Equal(t, 1, s.Ctx.Popups.Len())
 			}
 
 			switch tc.key {
 			case "click":
-				p := s.Ctx.Popup(0)
+				p := s.Ctx.Popups.At(0)
 				s.Click(p.X+p.W/2, p.Y+p.H/2, 0)
 			case "":
 			default:
@@ -70,7 +70,7 @@ func TestAutocomplete_Key(t *testing.T) {
 			require.Equal(t, tc.want, w.TextValue())
 			require.Equal(t, tc.want, changed)
 			require.Empty(t, submitted)
-			require.Zero(t, s.Ctx.PopupCount())
+			require.Zero(t, s.Ctx.Popups.Len())
 			require.Same(t, w.BaseWidget(), s.Ctx.Focus)
 			s.Key("", "Return", 0)
 			require.Equal(t, tc.want, submitted)

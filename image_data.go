@@ -47,10 +47,10 @@ func (n *ImageData) SetImage(rgba []byte, w, h int) {
 	}
 
 	if resized {
-		Relayout(n.owner)
+		n.owner.Relayout()
 	}
 
-	Invalidate(n.owner)
+	n.owner.Invalidate()
 }
 
 // SetImBuf borrows the image buffer without copying it.
@@ -65,8 +65,8 @@ func (n *ImageData) SetImBuf(ib *imbuf.ImBuf) {
 		n.ref = &imageRef{kind: imageRefBorrowed, borrowed: ib}
 	}
 
-	Relayout(n.owner)
-	Invalidate(n.owner)
+	n.owner.Relayout()
+	n.owner.Invalidate()
 }
 
 // SetImageSource selects a file and fit mode, clearing the image if src is empty.
@@ -87,8 +87,8 @@ func (n *ImageData) SetImageSourceFS(fsys fs.FS, src string, fit int) {
 	}
 
 	n.ImageFit = fit
-	Relayout(n.owner)
-	Invalidate(n.owner)
+	n.owner.Relayout()
+	n.owner.Invalidate()
 }
 
 // ImageFS returns the filesystem used by the node's image source.
@@ -112,7 +112,7 @@ func (n *ImageData) SetImageFrame(frame int) {
 
 	if n.ImageFrame != frame {
 		n.ImageFrame = frame
-		Invalidate(n.owner)
+		n.owner.Invalidate()
 	}
 }
 
@@ -129,8 +129,8 @@ func (n *ImageData) SetTimedImage(src *TimedImage, fit int) {
 	}
 
 	n.ImageFit = fit
-	Relayout(n.owner)
-	Invalidate(n.owner)
+	n.owner.Relayout()
+	n.owner.Invalidate()
 }
 
 // TimedImage returns the current timed source, or nil for other image types.

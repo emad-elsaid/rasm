@@ -9,6 +9,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/row"
@@ -131,7 +132,8 @@ func (w *TagInput) Arrange(rd *rasm.Renderer) {
 
 // Frame remeasures the parent when a width change alters the line count.
 func (w *TagInput) Frame() {
-	if scalar.FAbs(w.field.LayoutRect.Ymax-w.LayoutRect.Ymin-w.NatH) > 0.5 {
+	_, measured := w.CachedSize()
+	if scalar.FAbs(w.field.LayoutRect.Ymax-w.LayoutRect.Ymin-measured) > 0.5 {
 		w.Relayout()
 	}
 }
@@ -172,10 +174,10 @@ func (w *TagInput) key(_ rasm.Widget, _, key string, mods int) {
 	}
 
 	switch {
-	case rasm.KeysymIs(key, "Return"), rasm.KeysymIs(key, "KP_Enter"):
+	case input.KeysymIs(key, "Return"), input.KeysymIs(key, "KP_Enter"):
 		ctx.KeyTaken()
 		w.submit()
-	case rasm.KeysymIs(key, "BackSpace") && len(w.tags) > 0 && w.field.Edit.Text == "":
+	case input.KeysymIs(key, "BackSpace") && len(w.tags) > 0 && w.field.Edit.Text == "":
 		ctx.KeyTaken()
 		w.RemoveTag(w.tags[len(w.tags)-1])
 	}

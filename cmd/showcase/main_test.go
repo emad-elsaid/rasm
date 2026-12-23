@@ -103,7 +103,7 @@ func clickAndRender(d *demo, n *rasm.Base) {
 
 func showcaseTools(d *demo, title string, root *rasm.Base, record func(*rasm.Base)) {
 	ctx := d.app.Ctx
-	defer ctx.ClosePopups()
+	defer ctx.Popups.CloseAll()
 	defer ctx.EndModal()
 
 	switch title {
@@ -116,19 +116,19 @@ func showcaseTools(d *demo, title string, root *rasm.Base, record func(*rasm.Bas
 			})
 			clickAndRender(d, n)
 
-			if !square && ctx.PopupCount() > 0 {
-				if p, ok := ctx.Popup(0).Widget.(*colorpicker.ColorPicker); ok && p.Dropper != nil {
+			if !square && ctx.Popups.Len() > 0 {
+				if p, ok := ctx.Popups.At(0).Widget.(*colorpicker.ColorPicker); ok && p.Dropper != nil {
 					clickAndRender(d, &p.Dropper.Base)
 				}
 			}
 
-			ctx.ClosePopups()
+			ctx.Popups.CloseAll()
 		}
 	case "Menus":
 		clickAndRender(d, rasm.FindWidget(root, func(n *rasm.Base) bool { return n.Type() == "popover" }))
-		ctx.ClosePopups()
+		ctx.Popups.CloseAll()
 		showcaseClick(d, root, "Open pie menu")
-		ctx.ClosePopups()
+		ctx.Popups.CloseAll()
 		showcaseClick(d, root, "Open at 760, 480")
 	case "Screen":
 		previewSplit(d, root)
@@ -158,11 +158,11 @@ func previewSplit(d *demo, root *rasm.Base) {
 	ctx.ContextMenu(x, y, 0)
 	d.app.RenderRaster(0, 0, true)
 
-	if ctx.PopupCount() == 0 {
+	if ctx.Popups.Len() == 0 {
 		return
 	}
 
-	p := ctx.Popup(0)
+	p := ctx.Popups.At(0)
 	for j := range menu.RowCount(p) {
 		if menu.RowText(p, j) != "Vertical Split" {
 			continue

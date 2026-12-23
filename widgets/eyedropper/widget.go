@@ -5,6 +5,7 @@ package eyedropper
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 )
 
 // Eyedropper captures the next window press to sample a color.
@@ -23,11 +24,11 @@ func New(pick func([3]float32)) *Eyedropper {
 
 // WidgetInfo requests a crosshair while sampling.
 func (*Eyedropper) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "eyedropper", Cursor: rasm.CursorCrosshair}
+	return rasm.Metadata{Name: "eyedropper", Cursor: input.CursorCrosshair}
 }
 
 // Press ends modal sampling and reports RGB only for an in-bounds raster pixel.
-func (w *Eyedropper) Press(e *rasm.InputEvent) int {
+func (w *Eyedropper) Press(e *input.Event) int {
 	ctx := w.Ctx()
 	if ctx == nil {
 		return 1

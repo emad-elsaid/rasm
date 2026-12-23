@@ -129,6 +129,8 @@ func TestBuiltinKind(t *testing.T) {
 
 	for code := EvChange; code < eventKindCount; code++ {
 		kind := BuiltinKind(code)
+		require.Equal(t, code, kind.code)
+		require.Nil(t, kind.token)
 		require.False(t, seen[kind], "duplicate kind for code %d", code)
 
 		sameKind := kind == BuiltinKind(code)
@@ -146,6 +148,7 @@ func TestNewEventKind(t *testing.T) {
 	defer ctx.Free()
 
 	a, b := NewEventKind(), NewEventKind()
+	require.NotSame(t, a.token, b.token)
 
 	var calls []string
 

@@ -23,6 +23,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
 	"github.com/emad-elsaid/rasm/host/internal/hostutil"
 	"github.com/emad-elsaid/rasm/host/selection"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/desktop"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
@@ -86,10 +87,8 @@ type Window struct {
 	full           bool
 	renderPending  bool
 	wantFrame      bool
-	frameVsync     bool
 	unpaced        bool
 	holdUntil      time.Time
-	frameStart     time.Time
 	frames         int
 	cursor         int
 	gpu            bool
@@ -499,7 +498,6 @@ func (h *hostState) renderWindow(win *Window) (bool, error) {
 
 	if wantFrame {
 		win.wantFrame = false
-		win.frameStart = time.Now()
 	}
 
 	win.renderPending = false
@@ -1515,12 +1513,11 @@ func (w *Window) VSync() bool {
 	return !w.unpaced
 }
 
-// RequestFrame schedules a frame and records the requested sync preference.
-func (w *Window) RequestFrame(vsync bool) {
+// RequestFrame schedules a frame paced by the compositor.
+func (w *Window) RequestFrame(bool) {
 	w.mu.Lock()
 
 	w.wantFrame = true
-	w.frameVsync = vsync
 	w.renderPending = true
 	w.mu.Unlock()
 	w.host.signal()
@@ -2034,9 +2031,9 @@ func (w *Window) WM(key string, a, b float64) {
 		buttons := w.host.buttons
 		if tl != nil && w.host.seat != nil {
 			_ = tl.Move(w.host.seat, w.host.lastSerial())
-			if buttons&rasm.Button1 != 0 { // the compositor has the pointer
-				w.host.buttons &^= rasm.Button1
-				rasm.CancelPress(w.ctx, 0)
+			if buttons&input.Button1 != 0 { // the compositor has the pointer
+				w.host.buttons &^= input.Button1
+				w.ctx.CancelPress(0)
 			}
 		}
 	case "transparent":
@@ -3184,7 +3181,7 @@ func (h *hostState) bufCreate(win *Window, w, hgt int) (Buf, error) {
 
 	buf.SetReleaseHandler(func(wl.BufferReleaseEvent) { h.bufferRelease(win, buf) })
 
-	return Buf{buffer: buf, data: data, size: size, w: w, h: hgt}, nil
+	return Buf{buffer: buf, data: data, w: w, h: hgt}, nil
 }
 
 // bufAcquire obtains a correctly sized buffer not held by the compositor.
@@ -3391,7 +3388,7 @@ func (h *hostState) applyCursor(win *Window) {
 	c := scalar.ClampI(win.cursor, 0, 12)
 	win.mu.Unlock()
 
-	if c == rasm.CursorNone {
+	if c == input.CursorNone {
 		_ = h.pointer.SetCursor(h.pointerSerial, nil, 0, 0)
 
 		return
@@ -3832,7 +3829,7 @@ func (h *hostState) setupDmabuf(bind func(wl.Proxy, string, uint32), version uin
 		return
 	}
 
-	d := &dmabufGlobal{h: h, version: min(version, 4)}
+	d := &dmabufGlobal{version: min(version, 4)}
 	h.display.Context().Register(d)
 	bind(d, "zwp_linux_dmabuf_v1", d.version)
 
@@ -4252,7 +4249,7 @@ func (h *hostState) pointerButton(e wl.PointerButtonEvent) {
 	switch e.Button {
 	case evdevBtnLeft:
 		if down {
-			h.buttons = rasm.Button1
+			h.buttons = input.Button1
 			win.ctx.Press(x, y, h.modsNow())
 		} else {
 			h.buttons = 0
@@ -4262,10 +4259,10 @@ func (h *hostState) pointerButton(e wl.PointerButtonEvent) {
 		if down {
 			win.ctx.ContextMenu(x, y, h.modsNow())
 		} else { // as the X11 host
-			win.ctx.Button(x, y, 3, true, h.modsNow()&^rasm.Button1)
+			win.ctx.Button(x, y, 3, true, h.modsNow()&^input.Button1)
 		}
 	case evdevBtnMiddle:
-		win.ctx.Button(x, y, 2, !down, h.modsNow()&^rasm.Button1)
+		win.ctx.Button(x, y, 2, !down, h.modsNow()&^input.Button1)
 
 		if down {
 			h.primaryPaste(win, x, y)
@@ -4279,7 +4276,7 @@ func (h *hostState) pointerAxis(dx, dy float64, source wl.PointerAxisSource) {
 		return
 	}
 
-	x, y, mods := int(h.px), int(h.py), h.modsNow()&^rasm.Button1
+	x, y, mods := int(h.px), int(h.py), h.modsNow()&^input.Button1
 	// The compositor applies natural scrolling; Rasm uses positive Y for scrolling up.
 	if source == wl.PointerAxisSourceFinger || source == wl.PointerAxisSourceContinuous {
 		scale := win.surfacePx(1)
@@ -4322,7 +4319,7 @@ func (h *hostState) pinchUpdate(e gestures.PointerGesturePinchUpdateEvent) {
 	}
 
 	x, y := int(h.px), int(h.py)
-	mods := h.modsNow() &^ rasm.Button1
+	mods := h.modsNow() &^ input.Button1
 
 	if e.Scale > 0.0 && e.Scale != h.pinchScale {
 		win.ctx.Magnify(x, y, float32(e.Scale/h.pinchScale-1.0), mods)
@@ -4356,7 +4353,7 @@ func (h *hostState) contactEnd(c *Contact, phase int, t time.Duration) {
 func (h *hostState) contactsCancel(only *Window) {
 	for i := range h.contacts {
 		if h.contacts[i].win != nil && (only == nil || h.contacts[i].win == only) {
-			h.contactEnd(&h.contacts[i], rasm.TouchCancel, 0)
+			h.contactEnd(&h.contacts[i], input.TouchCancel, 0)
 		}
 	}
 }
@@ -4393,7 +4390,7 @@ func (h *hostState) touchDown(e wl.TouchDownEvent) {
 	*c = Contact{win: win, id: e.Id, x: win.surfacePx(e.X), y: win.surfacePx(e.Y)}
 	win.ctx.Touch(
 		int(e.Id),
-		rasm.TouchDown,
+		input.TouchDown,
 		float32(c.x),
 		float32(c.y),
 		time.Duration(e.Time)*time.Millisecond,
@@ -4405,7 +4402,7 @@ func (h *hostState) touchUp(e wl.TouchUpEvent) {
 	h.setSerial(e.Serial)
 
 	if c := h.contactFind(e.Id); c != nil {
-		h.contactEnd(c, rasm.TouchUp, time.Duration(e.Time)*time.Millisecond)
+		h.contactEnd(c, input.TouchUp, time.Duration(e.Time)*time.Millisecond)
 	}
 }
 
@@ -4415,7 +4412,7 @@ func (h *hostState) touchMotion(e wl.TouchMotionEvent) {
 		c.y = c.win.surfacePx(e.Y)
 		c.win.ctx.Touch(
 			int(e.Id),
-			rasm.TouchMove,
+			input.TouchMove,
 			float32(c.x),
 			float32(c.y),
 			time.Duration(e.Time)*time.Millisecond,
@@ -4537,15 +4534,15 @@ func (h *hostState) modsNow() int {
 	if h.xkbState != nil {
 		eff := uint32(h.xkbState.SerializeMods(xkb.StateModEffective))
 		if eff&xkbModShift != 0 {
-			m |= rasm.Shift
+			m |= input.Shift
 		}
 
 		if eff&xkbModCtrl != 0 {
-			m |= rasm.Ctrl
+			m |= input.Ctrl
 		}
 
 		if eff&xkbModAlt != 0 {
-			m |= rasm.Alt
+			m |= input.Alt
 		}
 	}
 
@@ -4570,7 +4567,7 @@ func (h *hostState) sendKey(win *Window, evdev uint32, press bool) {
 
 	// control characters are not text
 	text := ""
-	if r := h.xkbState.KeyGetUTF32(code); r >= 0x20 && r != 0x7f && mods&rasm.Ctrl == 0 {
+	if r := h.xkbState.KeyGetUTF32(code); r >= 0x20 && r != 0x7f && mods&input.Ctrl == 0 {
 		text = string(r)
 	}
 
@@ -4582,8 +4579,8 @@ func (h *hostState) focus(win *Window, active bool) {
 		win.ctx.KeyHeld = ""
 		win.ctx.CancelTouches()
 
-		if len(win.ctx.Popups) > 0 && rasm.IsFullWindowPopup(win.ctx.Popups[len(win.ctx.Popups)-1]) {
-			win.ctx.ClosePopups()
+		if win.ctx.Popups.Len() > 0 && rasm.IsFullWindowPopup(win.ctx.Popups.At(win.ctx.Popups.Len()-1)) {
+			win.ctx.Popups.CloseAll()
 		}
 	}
 
@@ -4852,7 +4849,7 @@ func (h *hostState) primaryPaste(win *Window, x, y int) {
 	}
 
 	if text, ok := h.primaryGet(win); ok && text != "" {
-		ctx.Key(text, "", h.modsNow()&^rasm.Button1)
+		ctx.Key(text, "", h.modsNow()&^input.Button1)
 	}
 }
 

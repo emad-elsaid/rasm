@@ -121,6 +121,11 @@ func (b *Builder) FontFlags() int {
 	return b.flags
 }
 
+// TextKey captures the current font settings for a cached run.
+func (b *Builder) TextKey(text string, size float32) TextKey {
+	return TextKey{b.TextResources().TextGeneration(), b.family, b.flags, size, text}
+}
+
 // FontFlagMask is every semantic font flag gpu defines. The builder keeps
 // all of them: a presenter that cannot draw one (WebGL has no underline
 // glyphs) must document the gap, not lose it in shared state.

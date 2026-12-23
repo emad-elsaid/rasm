@@ -435,6 +435,7 @@ func TestBuilder_Mesh(t *testing.T) {
 		require.InDelta(t, 4, verts[0].x, 1e-6)
 		require.InDelta(t, 6, verts[0].y, 1e-6)
 		require.InDelta(t, 0, verts[0].u, 1e-6)
+		require.InDelta(t, 0, verts[0].v, 1e-6)
 		require.InDelta(t, 1, verts[0].r, 1e-6)
 		require.InDelta(t, 1, verts[0].a, 1e-6)
 

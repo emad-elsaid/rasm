@@ -7,6 +7,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/stretchr/testify/require"
@@ -27,14 +28,14 @@ func TestMenubutton_Draw(t *testing.T) {
 	src[0].Text = "Changed"
 	require.Equal(t, "Open", mb.items[0].Text, "items are copied")
 
-	require.Equal(t, 1, mb.Press(&rasm.InputEvent{}))
-	require.Equal(t, 1, ctx.PopupCount())
+	require.Equal(t, 1, mb.Press(&input.Event{}))
+	require.Equal(t, 1, ctx.Popups.Len())
 
-	popup := ctx.Popup(0)
-	require.Same(t, mb.BaseWidget(), ctx.PopupOwner(0))
+	popup := ctx.Popups.At(0)
+	require.Same(t, mb.BaseWidget(), ctx.Popups.Owner(0))
 	require.Equal(t, 2, menu.RowCount(popup))
 	require.Equal(t, "Open", menu.RowText(popup, 0))
-	ctx.ClosePopups() // the draw checks the plain, unopened look
+	ctx.Popups.CloseAll() // the draw checks the plain, unopened look
 
 	w, h := rasm.Natural(mb, rd)
 	require.InDelta(t, rasm.Unit(), h, 0)
@@ -79,10 +80,10 @@ func TestMenubutton_Key(t *testing.T) {
 	ctx.Layout()
 	mb.SetMenuItems([]menu.Item{{Text: "Open"}, {Text: "Quit"}})
 
-	require.Equal(t, 1, mb.Key(&rasm.InputEvent{Keysym: "Return"}))
-	require.Equal(t, 1, ctx.PopupCount())
-	require.Same(t, mb.BaseWidget(), ctx.PopupOwner(0))
-	require.Equal(t, 2, menu.RowCount(ctx.Popup(0)))
+	require.Equal(t, 1, mb.Key(&input.Event{Keysym: "Return"}))
+	require.Equal(t, 1, ctx.Popups.Len())
+	require.Same(t, mb.BaseWidget(), ctx.Popups.Owner(0))
+	require.Equal(t, 2, menu.RowCount(ctx.Popups.At(0)))
 }
 
 func TestMenubutton_SetMenuItems(t *testing.T) {
@@ -93,25 +94,25 @@ func TestMenubutton_SetMenuItems(t *testing.T) {
 	button := New("File", []menu.Item{{Text: "New", Description: "Create a file"}}, Opt{})
 	root.Add(button)
 	ctx.Layout()
-	button.Press(&rasm.InputEvent{})
+	button.Press(&input.Event{})
 
-	popup := rasm.As[*menu.Menu](ctx.Popup(0))
+	popup := rasm.As[*menu.Menu](ctx.Popups.At(0))
 	require.NotNil(t, popup)
 
 	var row rasm.A11yNode
 
 	require.True(t, popup.A11yItem(0, &row))
 	require.Equal(t, "Create a file", row.Description)
-	ctx.ClosePopups()
+	ctx.Popups.CloseAll()
 
 	items := []menu.Item{{Text: "Open", Shortcut: "Ctrl+O", Description: "Open a file"}}
 	button.SetMenuItems(items)
 
 	items[0].Description = "changed"
 
-	button.Press(&rasm.InputEvent{})
+	button.Press(&input.Event{})
 
-	popup = rasm.As[*menu.Menu](ctx.Popup(0))
+	popup = rasm.As[*menu.Menu](ctx.Popups.At(0))
 	require.NotNil(t, popup)
 	require.True(t, popup.A11yItem(0, &row))
 	require.Equal(t, "Open a file", row.Description)

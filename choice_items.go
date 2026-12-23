@@ -22,8 +22,8 @@ func (v *ChoiceItems) SetItems(value []string) {
 		s.clampItems(len(value))
 	}
 
-	Relayout(n)
-	Invalidate(n)
+	n.Relayout()
+	n.Invalidate()
 }
 
 // ItemText returns the item at index i or an empty string outside the list.

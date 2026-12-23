@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 )
@@ -40,13 +41,13 @@ func (w *Autocomplete) WidgetInfo() rasm.Metadata {
 }
 
 // Key accepts a highlighted suggestion with Tab or Return before handling submission.
-func (w *Autocomplete) Key(e *rasm.InputEvent) int {
+func (w *Autocomplete) Key(e *input.Event) int {
 	ctx := w.Ctx()
 	if ctx == nil || ctx.Focus != &w.Base || !w.Enabled() {
 		return 0
 	}
 
-	if w.popup != nil && ctx.PopupIndex(w.popup) >= 0 && !ctx.ImeComposing() {
+	if w.popup != nil && ctx.Popups.Index(w.popup) >= 0 && !ctx.ImeComposing() {
 		if e.Mods == 0 && w.popupKey(e) {
 			return 1
 		}
@@ -77,7 +78,7 @@ func (w *Autocomplete) Suggest() {
 
 	w.dismiss(ctx)
 
-	if ctx.ImeComposing() || w.HasSelection() || ctx.PopupCount() != 0 {
+	if ctx.ImeComposing() || w.HasSelection() || ctx.Popups.Len() != 0 {
 		return
 	}
 
@@ -98,7 +99,7 @@ func (w *Autocomplete) Suggest() {
 	trigger := rune(text[start])
 	names := w.suggest(trigger, text[start+1:end])
 
-	if w.Ctx() != ctx || ctx.Focus != &w.Base || ctx.PopupCount() != 0 {
+	if w.Ctx() != ctx || ctx.Focus != &w.Base || ctx.Popups.Len() != 0 {
 		return
 	}
 
@@ -119,7 +120,7 @@ func (w *Autocomplete) Suggest() {
 
 				ctx.FocusNode(w)
 				textarea.SetSelection(&w.Textarea, start, end)
-				w.Textarea.Key(&rasm.InputEvent{Keysym: "Paste", Text: string(trigger) + name + " "})
+				w.Textarea.Key(&input.Event{Keysym: "Paste", Text: string(trigger) + name + " "})
 
 				if w.onPick != nil {
 					w.onPick(trigger, name)
@@ -144,7 +145,7 @@ func (w *Autocomplete) openSuggestions(ctx *rasm.Context, items []rasm.MenuItem)
 
 	p.AtX, p.AtY = r.Min.X, r.Max.Y
 
-	ctx.OpenPopup(w.popup, w, nil)
+	ctx.Popups.Open(w.popup, w, nil)
 }
 
 func (w *Autocomplete) dismiss(ctx *rasm.Context) {
@@ -152,21 +153,21 @@ func (w *Autocomplete) dismiss(ctx *rasm.Context) {
 		return
 	}
 
-	if i := ctx.PopupIndex(w.popup); i >= 0 {
-		ctx.ClosePopupsAfter(ctx.Popup(i - 1))
+	if i := ctx.Popups.Index(w.popup); i >= 0 {
+		ctx.Popups.CloseAfter(ctx.Popups.At(i - 1))
 	}
 
 	w.popup = nil
 }
 
-func (w *Autocomplete) popupKey(e *rasm.InputEvent) bool {
+func (w *Autocomplete) popupKey(e *input.Event) bool {
 	switch {
-	case rasm.KeysymIs(e.Keysym, "Escape"):
+	case input.KeysymIs(e.Keysym, "Escape"):
 		w.dismiss(w.Ctx())
-	case rasm.KeysymIs(e.Keysym, "Up"), rasm.KeysymIs(e.Keysym, "Down"):
+	case input.KeysymIs(e.Keysym, "Up"), input.KeysymIs(e.Keysym, "Down"):
 		w.popup.Key(e)
-	case rasm.KeysymIs(e.Keysym, "Tab"), rasm.KeysymIs(e.Keysym, "Return"), rasm.KeysymIs(e.Keysym, "KP_Enter"):
-		w.popup.Key(&rasm.InputEvent{Keysym: "Return"})
+	case input.KeysymIs(e.Keysym, "Tab"), input.KeysymIs(e.Keysym, "Return"), input.KeysymIs(e.Keysym, "KP_Enter"):
+		w.popup.Key(&input.Event{Keysym: "Return"})
 	default:
 		return false
 	}

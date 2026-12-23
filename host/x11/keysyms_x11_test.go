@@ -9,7 +9,7 @@ package x11
 import (
 	"testing"
 
-	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/jezek/xgb/xproto"
 	"github.com/stretchr/testify/require"
 )
@@ -74,11 +74,11 @@ func TestKeysymName(t *testing.T) {
 
 func TestKeysymText(t *testing.T) {
 	require.Equal(t, "a", keysymText('a', 0))
-	require.Equal(t, "A", keysymText('A', rasm.Shift))
-	require.Equal(t, "!", keysymText('!', rasm.Shift))
-	require.Empty(t, keysymText(0xff0d, 0))      // Return is not text
-	require.Empty(t, keysymText('a', rasm.Ctrl)) // Ctrl combinations are not text
-	require.Empty(t, keysymText(0xff51, 0))      // arrows are not text
+	require.Equal(t, "A", keysymText('A', input.Shift))
+	require.Equal(t, "!", keysymText('!', input.Shift))
+	require.Empty(t, keysymText(0xff0d, 0))       // Return is not text
+	require.Empty(t, keysymText('a', input.Ctrl)) // Ctrl combinations are not text
+	require.Empty(t, keysymText(0xff51, 0))       // arrows are not text
 
 	require.Equal(t, "‽", keysymText(0x0100203d, 0))
 	require.Equal(t, "α", keysymText(0x07e1, 0))

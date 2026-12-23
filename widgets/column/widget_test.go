@@ -102,7 +102,6 @@ func TestColumn_Arrange(t *testing.T) {
 		w, h := rasm.Natural(root, rd)
 		rasm.Arrange(root, 0, 0, w, h, rd)
 
-		root.Shown = root.LayoutRect.Snap()
 		rasm.DrawTree(root, rd)
 
 		lit := 0

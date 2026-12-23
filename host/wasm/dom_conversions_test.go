@@ -6,16 +6,16 @@ package wasm
 import (
 	"testing"
 
-	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
 
 func TestModsFor(t *testing.T) {
 	require.Equal(t, 0, modsFor(false, false, false, false))
-	require.Equal(t, rasm.Shift, modsFor(true, false, false, false))
-	require.Equal(t, rasm.Ctrl, modsFor(false, true, false, false))
-	require.Equal(t, rasm.Ctrl, modsFor(false, false, false, true))
-	require.Equal(t, rasm.Shift|rasm.Ctrl|rasm.Alt, modsFor(true, true, true, false))
+	require.Equal(t, input.Shift, modsFor(true, false, false, false))
+	require.Equal(t, input.Ctrl, modsFor(false, true, false, false))
+	require.Equal(t, input.Ctrl, modsFor(false, false, false, true))
+	require.Equal(t, input.Shift|input.Ctrl|input.Alt, modsFor(true, true, true, false))
 }
 
 func TestKeysymName(t *testing.T) {
@@ -60,9 +60,9 @@ func TestKeyText(t *testing.T) {
 	require.Equal(t, "a", keyText("a", 0))
 	require.Equal(t, "é", keyText("é", 0))
 	require.Equal(t, " ", keyText(" ", 0))
-	require.Equal(t, "A", keyText("A", rasm.Shift))
-	require.Empty(t, keyText("a", rasm.Ctrl))
-	require.Equal(t, "é", keyText("é", rasm.Ctrl|rasm.Alt), "AltGr types")
+	require.Equal(t, "A", keyText("A", input.Shift))
+	require.Empty(t, keyText("a", input.Ctrl))
+	require.Equal(t, "é", keyText("é", input.Ctrl|input.Alt), "AltGr types")
 	require.Empty(t, keyText("Enter", 0))
 	require.Empty(t, keyText("Shift", 0))
 }
@@ -152,7 +152,7 @@ func TestImageRowOffsets(t *testing.T) {
 func TestCanvasCursor(t *testing.T) {
 	seen := map[string]bool{}
 
-	for k := rasm.CursorDefault; k <= rasm.CursorProgress; k++ {
+	for k := input.CursorDefault; k <= input.CursorProgress; k++ {
 		name := canvasCursor(k)
 		require.NotEmpty(t, name)
 		require.False(t, seen[name], "cursor %d repeats %q", k, name)
@@ -161,7 +161,7 @@ func TestCanvasCursor(t *testing.T) {
 	}
 
 	require.Equal(t, "default", canvasCursor(-1))
-	require.Equal(t, "default", canvasCursor(rasm.CursorProgress+1))
+	require.Equal(t, "default", canvasCursor(input.CursorProgress+1))
 }
 
 func TestWheelDevicePixels(t *testing.T) {
@@ -171,9 +171,9 @@ func TestWheelDevicePixels(t *testing.T) {
 }
 
 func TestIsPasteChord(t *testing.T) {
-	require.True(t, isPasteChord("v", rasm.Ctrl, false))
+	require.True(t, isPasteChord("v", input.Ctrl, false))
 	require.True(t, isPasteChord("V", modsFor(false, false, false, true), false), "Command-V")
 	require.False(t, isPasteChord("v", 0, false))
-	require.False(t, isPasteChord("v", rasm.Ctrl, true))
-	require.False(t, isPasteChord("c", rasm.Ctrl, false))
+	require.False(t, isPasteChord("v", input.Ctrl, true))
+	require.False(t, isPasteChord("c", input.Ctrl, false))
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/grapheditor"
 	"github.com/stretchr/testify/require"
 )
@@ -87,9 +88,9 @@ func TestGraphEditor_Drag(t *testing.T) {
 		x, y := pixels(w, point(4, -2))
 		tx, ty := pixels(w, point(7, 1))
 
-		ctx.Press(x, y, rasm.Ctrl)
-		ctx.Motion((x+tx)/2, (y+ty)/2, rasm.Ctrl)
-		ctx.Release(tx, ty, rasm.Ctrl)
+		ctx.Press(x, y, input.Ctrl)
+		ctx.Motion((x+tx)/2, (y+ty)/2, input.Ctrl)
+		ctx.Release(tx, ty, input.Ctrl)
 		require.Equal(t, point(7, 1), w.Segment(0)[1])
 	})
 

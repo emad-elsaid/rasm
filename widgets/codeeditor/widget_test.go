@@ -8,6 +8,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 	"github.com/stretchr/testify/require"
 )
@@ -70,7 +71,7 @@ func TestCodeEditor_Key(t *testing.T) {
 
 		before := slices.Clone(r.Pixels())
 
-		ctx.Key("", "a", rasm.Ctrl)
+		ctx.Key("", "a", input.Ctrl)
 		ctx.Key("func", "Paste", 0)
 
 		_, drawErr = ctx.Render(r, 240, 100, true)
@@ -102,7 +103,7 @@ func TestCodeEditor_Key(t *testing.T) {
 	textarea.SetCaret(&w.Textarea, 2)
 	require.Len(t, w.Diagnostics(), 1)
 
-	ctx.Key("", "space", rasm.Ctrl)
+	ctx.Key("", "space", input.Ctrl)
 	ctx.Key("", "Down", 0)
 
 	_, drawErr = ctx.Render(r, 300, 120, true)
@@ -112,7 +113,7 @@ func TestCodeEditor_Key(t *testing.T) {
 	require.Equal(t, "println", w.TextValue())
 	require.Equal(t, []string{"pr", "println"}, changes)
 	require.Empty(t, w.Diagnostics())
-	require.True(t, ctx.UndoOnce())
+	require.True(t, ctx.History.Undo())
 	require.Equal(t, "pr", w.TextValue())
 	require.Len(t, w.Diagnostics(), 1)
 }
@@ -131,7 +132,7 @@ func TestCodeEditor_Fold(t *testing.T) {
 		textarea.SetCaret(&w.Textarea, len(w.Textarea.TextValue()))
 		require.True(t, w.DeleteSurrounding(1, 0))
 		require.Equal(t, source[:len(source)-1], w.TextValue())
-		require.True(t, ctx.UndoOnce())
+		require.True(t, ctx.History.Undo())
 		require.Equal(t, source, w.TextValue())
 
 		require.True(t, w.Fold(0, 2))
@@ -166,10 +167,10 @@ func TestCodeEditor_Fold(t *testing.T) {
 	textarea.SetCaret(&w.Textarea, len(visible))
 	ctx.Key("!", "exclam", 0)
 	require.Equal(t, source+"!", w.TextValue())
-	ctx.Key("", "a", rasm.Ctrl)
-	ctx.Key("", "f", rasm.Ctrl|rasm.Shift)
+	ctx.Key("", "a", input.Ctrl)
+	ctx.Key("", "f", input.Ctrl|input.Shift)
 	require.Equal(t, "func f() {…", w.Textarea.TextValue())
-	ctx.Key("", "f", rasm.Ctrl|rasm.Shift)
+	ctx.Key("", "f", input.Ctrl|input.Shift)
 	require.Equal(t, source+"!", w.Textarea.TextValue())
 }
 

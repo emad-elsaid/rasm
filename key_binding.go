@@ -2,8 +2,8 @@
 
 package rasm
 
-// KeyBinding associates a key and its modifiers with a callback reference.
-type KeyBinding struct {
+// keyBinding associates a key and its modifiers with a callback reference.
+type keyBinding struct {
 	Mods   int
 	Keysym string
 	Ref    any

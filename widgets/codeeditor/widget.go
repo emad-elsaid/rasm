@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 )
@@ -164,18 +165,18 @@ func (w *CodeEditor) DeleteSurrounding(before, after int) bool {
 }
 
 // Key opens completion with Ctrl+Space and expands folded text before editing.
-func (w *CodeEditor) Key(e *rasm.InputEvent) int {
+func (w *CodeEditor) Key(e *input.Event) int {
 	if w.Ctx() == nil || w.Ctx().Focus != &w.Base || !w.Enabled() {
 		return 0
 	}
 
-	if rasm.EvCtrl(e) && rasm.EvShift(e) && rasm.KeysymIs(e.Keysym, "f") {
+	if e.Ctrl() && e.Shift() && input.KeysymIs(e.Keysym, "f") {
 		return scalar.Btoi(w.toggleFold())
 	}
 
 	w.Unfold()
 
-	if rasm.EvCtrl(e) && rasm.KeysymIs(e.Keysym, "space") && w.complete != nil {
+	if e.Ctrl() && input.KeysymIs(e.Keysym, "space") && w.complete != nil {
 		w.choices = slices.Clone(w.complete(w.TextValue(), textarea.Caret(&w.Textarea)))
 		w.choice = 0
 		w.Invalidate()
@@ -191,7 +192,7 @@ func (w *CodeEditor) Key(e *rasm.InputEvent) int {
 }
 
 // Press dismisses any completion before placing the caret.
-func (w *CodeEditor) Press(e *rasm.InputEvent) int {
+func (w *CodeEditor) Press(e *input.Event) int {
 	w.choices = nil
 
 	return w.Textarea.Press(e)
@@ -307,7 +308,7 @@ func (w *CodeEditor) accept(text string) {
 		textarea.SetSelection(&w.Textarea, start, end)
 	}
 
-	w.Textarea.Key(&rasm.InputEvent{Keysym: "Paste", Text: text})
+	w.Textarea.Key(&input.Event{Keysym: "Paste", Text: text})
 }
 
 func (w *CodeEditor) refresh() {

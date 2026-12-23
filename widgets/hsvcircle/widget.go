@@ -7,6 +7,8 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
 	"github.com/emad-elsaid/rasm/internal/hsvcontrol"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -37,12 +39,12 @@ func (*HSVCircle) WidgetInfo() rasm.Metadata {
 }
 
 // Press sets hue from angle and saturation from distance to the center.
-func (w *HSVCircle) Press(e *rasm.InputEvent) int {
+func (w *HSVCircle) Press(e *input.Event) int {
 	return w.Drag(e)
 }
 
 // Drag tracks the pointer around the wheel with red at the bottom.
-func (n *HSVCircle) Drag(e *rasm.InputEvent) int {
+func (n *HSVCircle) Drag(e *input.Event) int {
 	p := n.Picker
 	if p == nil {
 		return 0
@@ -70,7 +72,7 @@ func (n *HSVCircle) Draw(rd *rasm.Renderer) {
 	hsv := p.HSV()
 	cx, cy, r := circleGeom(n)
 	rd.R.HSVCircle(cx, cy, r, hsv[2])
-	rd.R.Ellipse(cx, cy, r, r, 1, rasm.RGBA(rd.Theme.Regular.Outline))
+	rd.R.Ellipse(cx, cy, r, r, 1, colors.RGBA(rd.Theme.Regular.Outline))
 
 	dx, dy := colorfield.Offset(hsv[0], scalar.ClampF(hsv[1], 0, 1)*r)
 	n.DrawCursor(rd, n.Pressed(), cx+dx, cy+dy)

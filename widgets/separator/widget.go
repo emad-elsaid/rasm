@@ -5,6 +5,7 @@ package separator
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 )
 
 // Separator reserves space with an optional dividing line.
@@ -57,7 +58,7 @@ func (w *Separator) Draw(rd *rasm.Renderer) {
 	}
 
 	rect := rasm.NodeRect(n)
-	color := rasm.RGBAAlpha(rd.ThemeSnapshot().Text, 0.15)
+	color := colors.RGBAAlpha(rd.ThemeSnapshot().Text, 0.15)
 
 	if w.Vertical {
 		rd.FillF(float32(rect.Min.X)+float32(rect.Dx()/2), float32(rect.Min.Y), 1, float32(rect.Dy()), color)

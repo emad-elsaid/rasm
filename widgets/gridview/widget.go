@@ -9,6 +9,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
@@ -231,7 +232,7 @@ func (w *Gridview) Measure(rd *rasm.Renderer) (float32, float32) {
 }
 
 // PointerMove invalidates the grid when the hovered tile changes.
-func (w *Gridview) PointerMove(e *rasm.InputEvent) int {
+func (w *Gridview) PointerMove(e *input.Event) int {
 	hot := gridIndexAt(w, e.X, e.Y)
 	if hot != w.Hot {
 		w.Hot = hot
@@ -244,7 +245,7 @@ func (w *Gridview) PointerMove(e *rasm.InputEvent) int {
 }
 
 // Press selects the tile under the pointer.
-func (w *Gridview) Press(e *rasm.InputEvent) int {
+func (w *Gridview) Press(e *input.Event) int {
 	if i := gridIndexAt(w, e.X, e.Y); i >= 0 {
 		w.SetValue(float64(i))
 	}
@@ -253,7 +254,7 @@ func (w *Gridview) Press(e *rasm.InputEvent) int {
 }
 
 // Dbl selects and activates the double-clicked tile.
-func (w *Gridview) Dbl(e *rasm.InputEvent) int {
+func (w *Gridview) Dbl(e *input.Event) int {
 	if i := gridIndexAt(w, e.X, e.Y); i >= 0 {
 		w.SetValue(float64(i))
 		w.Activate()
@@ -263,12 +264,12 @@ func (w *Gridview) Dbl(e *rasm.InputEvent) int {
 }
 
 // Wheel scrolls by rows or steps the selection with Ctrl.
-func (w *Gridview) Wheel(e *rasm.InputEvent) int {
-	if rasm.EvShift(e) {
+func (w *Gridview) Wheel(e *input.Event) int {
+	if e.Shift() {
 		return 0
 	}
 
-	if rasm.EvCtrl(e) {
+	if e.Ctrl() {
 		dir := -1
 		if e.Delta > 0 {
 			dir = 1
@@ -291,17 +292,17 @@ func (w *Gridview) Wheel(e *rasm.InputEvent) int {
 }
 
 // Key moves by tile or row with arrow keys and reveals the selection.
-func (w *Gridview) Key(e *rasm.InputEvent) int {
+func (w *Gridview) Key(e *input.Event) int {
 	move := 0
 
 	switch {
-	case rasm.KeysymIs(e.Keysym, "Left"):
+	case input.KeysymIs(e.Keysym, "Left"):
 		move = -1
-	case rasm.KeysymIs(e.Keysym, "Right"):
+	case input.KeysymIs(e.Keysym, "Right"):
 		move = 1
-	case rasm.KeysymIs(e.Keysym, "Up"):
+	case input.KeysymIs(e.Keysym, "Up"):
 		move = -gridCols(w)
-	case rasm.KeysymIs(e.Keysym, "Down"):
+	case input.KeysymIs(e.Keysym, "Down"):
 		move = gridCols(w)
 	}
 
@@ -327,7 +328,7 @@ func (w *Gridview) Key(e *rasm.InputEvent) int {
 func (grid *Gridview) Draw(rd *rasm.Renderer) {
 	r := rasm.NodeRect(grid)
 	box := rd.Theme.Box
-	rd.WidgetBox(&box, r, grid.Corners, nil)
+	rd.Control(&box).Box(r, grid.Corners, nil)
 	rd.ClipPush(grid.X+1, grid.Y+1, grid.W-2, grid.H-2)
 
 	uu := float32(rd.Unit())
@@ -360,7 +361,7 @@ func (grid *Gridview) Draw(rd *rasm.Renderer) {
 		}
 
 		w = rd.ItemState(i, w, st)
-		rd.WidgetListItemBut(&w, t, 0)
+		rd.Control(&w).ListItem(t, 0)
 
 		pad := 0.35 * uu
 		pw, ph := float32(t.Dx())-2*pad, float32(t.Dy())-2*pad-uu

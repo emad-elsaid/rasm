@@ -8,6 +8,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
 
@@ -82,17 +83,17 @@ func TestVectorField_Key(t *testing.T) {
 
 		s.Frame()
 		s.Motion(90, 10, 0)
-		s.Key("", "c", rasm.Ctrl|rasm.Alt)
-		s.Key("", "v", rasm.Ctrl|rasm.Alt)
+		s.Key("", "c", input.Ctrl|input.Alt)
+		s.Key("", "v", input.Ctrl|input.Alt)
 		require.Equal(t, values, w.Values())
 
 		for _, clip := range []string{"[NaN,3]", "[Inf,3]", "[4,-Inf]"} {
 			s.SetClipboard(clip)
-			s.Key("", "v", rasm.Ctrl|rasm.Alt)
+			s.Key("", "v", input.Ctrl|input.Alt)
 			require.Equal(t, values, w.Values())
 		}
 
-		require.False(t, s.Ctx.UndoOnce())
+		require.False(t, s.Ctx.History.Undo())
 	})
 
 	t.Run("Disabled", func(t *testing.T) {
@@ -104,7 +105,7 @@ func TestVectorField_Key(t *testing.T) {
 		s.Frame()
 		s.Motion(80, 30, 0)
 		s.SetClipboard("[4, 5]")
-		s.Key("", "v", rasm.Ctrl|rasm.Alt)
+		s.Key("", "v", input.Ctrl|input.Alt)
 		require.Equal(t, []float64{1, 2}, root.Values())
 	})
 
@@ -117,10 +118,10 @@ func TestVectorField_Key(t *testing.T) {
 		s.Frame()
 		s.Motion(80, 10, 0)
 		s.SetClipboard("[" + strings.Repeat("1,", 16) + "42]")
-		s.Key("", "v", rasm.Ctrl|rasm.Alt)
+		s.Key("", "v", input.Ctrl|input.Alt)
 		require.Zero(t, root.fields[0].Value)
 		s.SetClipboard("[" + strings.Repeat("1,", 15) + "42]")
-		s.Key("", "v", rasm.Ctrl|rasm.Alt)
+		s.Key("", "v", input.Ctrl|input.Alt)
 		require.InDelta(t, 42, root.fields[15].Value, 0)
 	})
 
@@ -138,27 +139,27 @@ func TestVectorField_Key(t *testing.T) {
 	y := root.fields[1]
 	s.Motion(y.X+y.W/2, y.Y+y.H/2, 0)
 	require.Same(t, &y.Base, s.Ctx.Hover)
-	require.Equal(t, 1, s.Key("", "c", rasm.Ctrl|rasm.Alt))
+	require.Equal(t, 1, s.Key("", "c", input.Ctrl|input.Alt))
 	require.Equal(t, "[1, 2]", s.Clipboard())
-	s.Key("", "v", rasm.Ctrl|rasm.Alt)
+	s.Key("", "v", input.Ctrl|input.Alt)
 	require.Empty(t, changes)
 
 	s.SetClipboard("[-nan, 5]")
-	s.Key("", "v", rasm.Ctrl|rasm.Alt)
+	s.Key("", "v", input.Ctrl|input.Alt)
 	require.Equal(t, []float64{1, 2}, root.Values())
 	require.Empty(t, changes)
 
-	s.Ctx.UndoLimit = 1
+	s.Ctx.History.Limit = 1
 	s.SetClipboard("[4, 5]")
-	require.Equal(t, 1, s.Key("", "v", rasm.Ctrl|rasm.Alt))
+	require.Equal(t, 1, s.Key("", "v", input.Ctrl|input.Alt))
 	require.Equal(t, []float64{4, 5}, root.Values())
 	require.Equal(t, [][]float64{{4, 5}}, changes)
 
-	require.Equal(t, 1, s.Key("", "c", rasm.Ctrl))
+	require.Equal(t, 1, s.Key("", "c", input.Ctrl))
 	require.Equal(t, "5.000", s.Clipboard())
-	s.Key("", "z", rasm.Ctrl)
+	s.Key("", "z", input.Ctrl)
 	require.Equal(t, []float64{1, 2}, root.Values())
 	require.Equal(t, [][]float64{{4, 5}, {1, 2}}, changes)
-	require.True(t, s.Ctx.RedoOnce())
+	require.True(t, s.Ctx.History.Redo())
 	require.Equal(t, []float64{4, 5}, root.Values())
 }

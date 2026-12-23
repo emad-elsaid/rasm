@@ -54,7 +54,7 @@ func viewSetFirst(n *Base, axis, first int) {
 
 	if c, ok := n.Widget.(ViewSetter); ok && first != cur {
 		c.SetView(axis, first)
-		Invalidate(n)
+		n.Invalidate()
 	}
 }
 

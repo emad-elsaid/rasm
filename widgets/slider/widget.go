@@ -7,6 +7,7 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/number"
 )
@@ -40,20 +41,20 @@ func (*Slider) WidgetInfo() rasm.Metadata {
 		A11yRole:   rasm.RoleSlider,
 		Flags:      rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags,
 		Caps:       rasm.CapTabStop | rasm.CapNoIme,
-		Cursor:     rasm.CursorEW,
-		DragCursor: rasm.CursorNone,
+		Cursor:     input.CursorEW,
+		DragCursor: input.CursorNone,
 	}
 }
 
 // Snap uses the full slider range for Ctrl snapping.
 func (w *Slider) Snap(v float64, mods int) float64 {
 	span := w.Vmax - w.Vmin
-	if w.Integer || mods&rasm.Shift == 0 {
+	if w.Integer || mods&input.Shift == 0 {
 		return w.SnapRange(v, mods, span)
 	}
 
 	switch {
-	case mods&rasm.Ctrl == 0 || v == w.Vmin || v == w.Vmax:
+	case mods&input.Ctrl == 0 || v == w.Vmin || v == w.Vmax:
 		return v
 	case span < 2.10:
 		return math.Round(v*100) * 0.01
@@ -65,7 +66,7 @@ func (w *Slider) Snap(v float64, mods int) float64 {
 }
 
 // Release opens the editor on a click.
-func (w *Slider) Release(e *rasm.InputEvent) int {
+func (w *Slider) Release(e *input.Event) int {
 	if w.EndDrag(e) {
 		w.Activate()
 	}
@@ -74,7 +75,7 @@ func (w *Slider) Release(e *rasm.InputEvent) int {
 }
 
 // Drag maps movement across the track to a change in value.
-func (w *Slider) Drag(e *rasm.InputEvent) int {
+func (w *Slider) Drag(e *input.Event) int {
 	if !w.BeginDrag(e) {
 		return 1
 	}
@@ -102,7 +103,7 @@ func (w *Slider) Draw(rd *rasm.Renderer) {
 	}
 
 	factor := rd.Tween("fill", w.fraction(w.Value), timing)
-	rd.WidgetNumslider(&colors, &r, st, w.Corners, factor)
+	rd.Control(&colors).Slider(&r, st, w.Corners, factor)
 	rd.TextPair(r, w.Label, w.Display(), colors.Text)
 }
 
@@ -111,7 +112,7 @@ func (w *Slider) dragValue(mx float64, mods int) float64 {
 	width := float64(max(1, w.W))
 	fac := 1.0
 
-	if mods&rasm.Shift != 0 {
+	if mods&input.Shift != 0 {
 		fac = 0.05
 	}
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-package rasm
+
+package textedit
 
 import (
 	"testing"
@@ -7,9 +8,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestTextUndo_Undo(t *testing.T) {
-	t.Run("TextUndoStack", func(t *testing.T) {
-		u := NewTextUndo()
+func TestHistory_Undo(t *testing.T) {
+	t.Run("HistoryStack", func(t *testing.T) {
+		u := NewHistory()
 		_, _, ok := u.Undo(-1)
 		require.False(t, ok) // nothing pushed yet
 
@@ -41,8 +42,8 @@ func TestTextUndo_Undo(t *testing.T) {
 		require.Equal(t, "hello", text)
 	})
 
-	t.Run("TextUndoZeroValue", func(t *testing.T) {
-		var u TextUndo
+	t.Run("HistoryZeroValue", func(t *testing.T) {
+		var u History
 
 		_, _, ok := u.Undo(-1)
 		require.False(t, ok)
@@ -55,8 +56,8 @@ func TestTextUndo_Undo(t *testing.T) {
 	})
 }
 
-func TestTextUndo_Push(t *testing.T) {
-	u := NewTextUndo()
+func TestHistory_Push(t *testing.T) {
+	u := NewHistory()
 	u.Push("a", 0)
 	u.Push("ab", 0)
 	u.Push("abc", 0)

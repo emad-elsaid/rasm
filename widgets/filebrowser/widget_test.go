@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/filelist"
 	"github.com/emad-elsaid/rasm/widgets/fsmenu"
@@ -186,9 +187,9 @@ func TestNew(t *testing.T) {
 		s.Motion(x, y, 0)
 		require.Same(t, b, s.Ctx.Hover)
 
-		s.Key("", "Return", rasm.Ctrl)
+		s.Key("", "Return", input.Ctrl)
 		require.Equal(t, dir, filepath.Clean(fb.Dir()))
-		s.KeyRelease("Return", rasm.Ctrl)
+		s.KeyRelease("Return", input.Ctrl)
 
 		s.Key("", "KP_Enter", 0)
 		s.KeyRelease("KP_Enter", 0)

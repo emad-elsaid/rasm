@@ -14,7 +14,7 @@ func (v *Background) SetBG(c [4]float32) {
 	v.BG = c
 	v.HasBG = c[3] > 0
 
-	Invalidate(n)
+	n.Invalidate()
 }
 
 // Background supplies an optional fill behind a widget's content.

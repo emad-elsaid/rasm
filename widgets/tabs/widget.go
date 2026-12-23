@@ -5,6 +5,8 @@ package tabs
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
 )
@@ -207,7 +209,7 @@ func (n *Tabs) Hit(x, y int) *rasm.Base {
 }
 
 // Press selects a tab or pages the strip with a chevron.
-func (n *Tabs) Press(e *rasm.InputEvent) int {
+func (n *Tabs) Press(e *input.Event) int {
 	rd := rasm.RendererOf(n)
 	switch hot := tabsTabAt(rd, n, e.X, e.Y); hot {
 	case Prev, Next:
@@ -220,13 +222,13 @@ func (n *Tabs) Press(e *rasm.InputEvent) int {
 }
 
 // PointerMove tracks the hovered tab or scroll chevron.
-func (n *Tabs) PointerMove(e *rasm.InputEvent) int {
+func (n *Tabs) PointerMove(e *input.Event) int {
 	return n.Hover(tabsTabAt(rasm.RendererOf(n), n, e.X, e.Y))
 }
 
 // Wheel scrolls an overflowing strip or changes the selected page.
-func (n *Tabs) Wheel(e *rasm.InputEvent) int {
-	if e.Mods&rasm.Ctrl != 0 {
+func (n *Tabs) Wheel(e *input.Event) int {
+	if e.Mods&input.Ctrl != 0 {
 		return n.Cycle(e.Delta)
 	}
 
@@ -267,7 +269,7 @@ func (n *Tabs) Draw(rd *rasm.Renderer) {
 		rd.ClipPop()
 	}
 
-	c := rasm.RGBA(rd.Theme.PanelBack)
+	c := colors.RGBA(rd.Theme.PanelBack)
 	rd.RoundBox(float32(n.X), float32(n.Y+th), float32(n.W), float32(n.H-th), rad, rasm.CnrAll&^rasm.CnrTL, c)
 }
 
@@ -292,14 +294,14 @@ func drawTabs(rd *rasm.Renderer, n *Tabs, off, th int, rad float32) {
 			}
 
 			style = rd.ItemState(i, style, scalar.Btoi(hot)*rasm.STHover)
-			rd.RoundBox(float32(pos), y, float32(w), float32(th-2), rad, corners, rasm.RGBA(style.Inner))
+			rd.RoundBox(float32(pos), y, float32(w), float32(th-2), rad, corners, colors.RGBA(style.Inner))
 		}
 
 		pos += w + 2
 	}
 
 	if width > 0 {
-		rd.RoundBox(float32(left)+x, y, width, float32(th), rad, corners, rasm.RGBA(rd.Theme.PanelBack))
+		rd.RoundBox(float32(left)+x, y, width, float32(th), rad, corners, colors.RGBA(rd.Theme.PanelBack))
 	}
 
 	pos = left
@@ -432,7 +434,7 @@ func (n *Strip) SelectTab(i int) {
 	if changed {
 		n.Current = i
 
-		rasm.Relayout(owner)
+		owner.Relayout()
 	}
 
 	n.revealTab(i)
@@ -567,7 +569,7 @@ func (n *Strip) StripReveal(off, total, view, p, w, cw int) int {
 }
 
 // StripWheelStep converts wheel input to a pixel distance.
-func (n *Strip) StripWheelStep(e *rasm.InputEvent) int {
+func (n *Strip) StripWheelStep(e *input.Event) int {
 	if e.WheelY != 0 {
 		return rasm.ScrollTake(&n.wheelRem, e.WheelY)
 	}
@@ -591,7 +593,7 @@ func (n *Strip) SetStrip(field *int, v int) {
 	n.paging = 0
 	*field = v
 
-	rasm.Invalidate(n.Selection.OwnerBase())
+	n.Selection.OwnerBase().Invalidate()
 }
 
 // DrawChevron paints a scroll button.
@@ -602,14 +604,14 @@ func DrawChevron(rd *rasm.Renderer, x, y, w, h int, dir byte, hot bool) {
 	}
 
 	wc = rd.ItemState(dir, wc, scalar.Btoi(hot)*rasm.STHover)
-	rd.RoundBox(float32(x), float32(y), float32(w), float32(h), 0, 0, rasm.RGBA(wc.Inner))
+	rd.RoundBox(float32(x), float32(y), float32(w), float32(h), 0, 0, colors.RGBA(wc.Inner))
 
 	size := rd.Tween(dir, float32(scalar.Btoi(hot)), rd.Theme.Motion.Hover)
 	rd.Tria(
 		float32(x)+float32(w)*0.5,
 		float32(y)+float32(h)*0.5,
 		dir,
-		rasm.RGBA(wc.Text),
+		colors.RGBA(wc.Text),
 		(.18+.03*size)*float32(rd.Unit()),
 	)
 }

@@ -6,8 +6,10 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -40,23 +42,21 @@ func TestNew(t *testing.T) {
 
 		// an open popup owned by the first button
 		pop := rasm.InitBase(&popupFixture{})
-		ctx.OpenPopup(pop, a.BaseWidget(), nil)
-		require.Equal(t, 1, ctx.PopupCount())
+		ctx.Popups.Open(pop, a.BaseWidget(), nil)
+		require.Equal(t, 1, ctx.Popups.Len())
 
-		require.Equal(t, 1, b.PointerMove(&rasm.InputEvent{}), "hovering switches the popup")
-		require.Equal(t, 1, ctx.PopupCount())
-		require.Same(t, b.BaseWidget(), ctx.PopupOwner(0))
-		require.Equal(t, "B", menu.RowText(ctx.Popup(0), 0))
+		require.Equal(t, 1, b.PointerMove(&input.Event{}), "hovering switches the popup")
+		require.Equal(t, 1, ctx.Popups.Len())
+		require.Same(t, b.BaseWidget(), ctx.Popups.Owner(0))
+		require.Equal(t, "B", menu.RowText(ctx.Popups.At(0), 0))
 
 		// with no popup open it does nothing
-		ctx.ClosePopups()
-		require.Zero(t, b.PointerMove(&rasm.InputEvent{}))
+		ctx.Popups.CloseAll()
+		require.Zero(t, b.PointerMove(&input.Event{}))
 	})
 
 	t.Run("MenuItemsAndBar", func(t *testing.T) {
-		type token struct{ name string }
-
-		ref1, ref2 := &token{"one"}, &token{"two"}
+		ref1, ref2 := new("one"), new("two")
 		data1 := map[string]int{"id": 1}
 		subClicks, topClicks := 0, 0
 		items := []menu.Item{
@@ -147,7 +147,7 @@ func TestMenubar_Arrange(t *testing.T) {
 	px := coretest.Pixel(r, bar.W/2, bar.H/2)
 	require.Equal(
 		t,
-		rasm.RGBA(rasm.DefaultTheme().HeaderBg),
-		rasm.RGBA([4]uint8{uint8(px >> 16 & 0xff), uint8(px >> 8 & 0xff), uint8(px & 0xff), 255}),
+		colors.RGBA(rasm.DefaultTheme().HeaderBg),
+		colors.RGBA([4]uint8{uint8(px >> 16 & 0xff), uint8(px >> 8 & 0xff), uint8(px & 0xff), 255}),
 	)
 }

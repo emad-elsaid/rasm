@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
@@ -55,16 +56,16 @@ func TestPickerEnumSegment(t *testing.T) {
 		require.Equal(t, 100, s2.Max.X)
 
 		// press the third segment
-		require.Equal(t, 1, e.Press(&rasm.InputEvent{X: s2.Min.X + 2, Y: 12}))
+		require.Equal(t, 1, e.Press(&input.Event{X: s2.Min.X + 2, Y: 12}))
 		require.InDelta(t, 2, e.Value, 0)
 		// press outside: no change
-		e.Press(&rasm.InputEvent{X: 5, Y: 12})
+		e.Press(&input.Event{X: 5, Y: 12})
 		require.InDelta(t, 2, e.Value, 0)
 
 		// hover marks the segment hot and redraws
-		require.Equal(t, 1, e.PointerMove(&rasm.InputEvent{X: s1.Min.X + 2, Y: 12}))
+		require.Equal(t, 1, e.PointerMove(&input.Event{X: s1.Min.X + 2, Y: 12}))
 		require.Equal(t, 1, e.Hot)
-		require.Zero(t, e.PointerMove(&rasm.InputEvent{X: s1.Min.X + 2, Y: 12}))
+		require.Zero(t, e.PointerMove(&input.Event{X: s1.Min.X + 2, Y: 12}))
 		require.Equal(t, 1, e.Leave())
 		require.Equal(t, -1, e.Hot)
 
@@ -144,7 +145,7 @@ func TestEnum_Press(t *testing.T) {
 
 	// a vertical press picks by y
 	rasm.Arrange(en, 0, 0, w, h, rd)
-	require.Equal(t, 1, en.Press(&rasm.InputEvent{Y: rasm.Unit() + 2}))
+	require.Equal(t, 1, en.Press(&input.Event{Y: rasm.Unit() + 2}))
 	require.InDelta(t, 1.0, en.Value, 0)
 }
 

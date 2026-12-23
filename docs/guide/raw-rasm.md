@@ -189,7 +189,7 @@ run once per damaged region, so it should paint without advancing the animation.
 Implement `Frame()` for updates after layout. It runs on first display, on
 resize and when a request is due. Call `w.Invalidate()` after a visible change
 and `w.RequestFrame(16*time.Millisecond)` to schedule the next update.
-For input, implement methods such as `Press(e *rasm.InputEvent) int` and use
+For input, implement methods such as `Press(e *input.Event) int` and use
 `e.Lx` and `e.Ly` for widget-local coordinates.
 
 ## Direct raster
@@ -306,7 +306,7 @@ th := rd.ThemeSnapshot()
 w := rasm.WidgetState(&th.Regular, 0)
 
 rect := rasm.Pixels(20, 20, 120, 28)
-rd.WidgetBut(&w, rect, 0, rasm.CnrAll)
+rd.Control(&w).Button(rect, 0, rasm.CnrAll)
 rd.TextIn(rect, "Button", th.Text, rasm.AlignCenter, false)
 ```
 

@@ -7,12 +7,13 @@ import (
 	"image"
 	"slices"
 
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/panelbody"
-
-	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/gpu"
 )
 
 // dragPoint records the grip, initial panel position or current drag position.
@@ -21,7 +22,6 @@ type dragPoint struct{ X, Y int }
 // dragState is a panel's floating drag.
 type dragState struct {
 	active bool
-	grab   dragPoint // the pointer's offset inside the panel
 	origin dragPoint // the panel's place at press
 	drawn  dragPoint // where the panel draws while dragged
 }
@@ -99,7 +99,7 @@ func (p *Panel) SetPinned(on bool) {
 
 	p.Pinned = on
 	p.Relayout()
-	rasm.Invalidate(p)
+	p.Invalidate()
 }
 
 // WidgetInfo identifies a panel with interactive header controls.
@@ -109,7 +109,7 @@ func (*Panel) WidgetInfo() rasm.Metadata {
 		A11yRole:   rasm.RoleGroup,
 		Flags:      rasm.ClsInteractive | rasm.ClsDrags | rasm.ClsCollapsible,
 		DragGroup:  rasm.DragGroupPanel,
-		DragCursor: rasm.CursorMove,
+		DragCursor: input.CursorMove,
 	}
 }
 
@@ -371,10 +371,10 @@ func panelIconY(n *Panel) float32 {
 // CursorAt requests the move cursor only over the drag grip.
 func (n *Panel) CursorAt(x, y int) int {
 	if panelOnGrip(n, x, y) {
-		return rasm.CursorMove
+		return input.CursorMove
 	}
 
-	return rasm.CursorDefault
+	return input.CursorDefault
 }
 
 func panelSetOpen(n *Panel, open bool) {
@@ -403,7 +403,7 @@ func (n *Panel) ApplyDragToggle(open bool) bool {
 		ctx.AnimBegin(n)
 	}
 
-	rasm.Relayout(n)
+	n.Relayout()
 
 	return true
 }
@@ -437,15 +437,15 @@ func panelOnPin(n *Panel, x, y int) bool {
 
 func panelTogglePin(n *Panel) {
 	n.Pinned = !n.Pinned
-	rasm.Relayout(n.Parent)
-	rasm.Invalidate(n.Parent)
+	n.Parent.Relayout()
+	n.Parent.Invalidate()
 	rasm.Emit(n, rasm.EvToggle, nil, -1, scalar.Btof(n.Pinned))
 }
 
 // Press handles header actions and starts grip dragging.
-func (n *Panel) Press(e *rasm.InputEvent) int {
+func (n *Panel) Press(e *input.Event) int {
 	ctx := n.Ctx()
-	if panelUsePin(n) && panelYInHeader(n, e.Y) && (e.Mods&rasm.Shift != 0 || panelOnPin(n, e.X, e.Y)) {
+	if panelUsePin(n) && panelYInHeader(n, e.Y) && (e.Mods&input.Shift != 0 || panelOnPin(n, e.X, e.Y)) {
 		n.DragMode = 0 // first: the toggle's handler may free the panel
 		panelTogglePin(n)
 
@@ -462,7 +462,7 @@ func (n *Panel) Press(e *rasm.InputEvent) int {
 
 		at := dragPoint{n.X, n.Y}
 
-		n.drag = dragState{active: true, grab: dragPoint{e.X - at.X, e.Y - at.Y}, origin: at, drawn: at}
+		n.drag = dragState{active: true, origin: at, drawn: at}
 
 		if ctx != nil {
 			ctx.Overlay.Node = &n.Base
@@ -472,7 +472,7 @@ func (n *Panel) Press(e *rasm.InputEvent) int {
 		return 1
 	}
 
-	if e.Mods&rasm.Ctrl != 0 && n.Parent != nil { // Ctrl+click: collapse all others
+	if e.Mods&input.Ctrl != 0 && n.Parent != nil { // Ctrl+click: collapse all others
 		for _, s := range n.Parent.Kids {
 			if sibling := rasm.As[*Panel](s); sibling != nil {
 				panelSetOpen(sibling, sibling == n)
@@ -492,7 +492,7 @@ func (n *Panel) Press(e *rasm.InputEvent) int {
 }
 
 // Drag updates the panel position during reordering.
-func (n *Panel) Drag(e *rasm.InputEvent) int {
+func (n *Panel) Drag(e *input.Event) int {
 	p := n.Parent
 	if n.DragMode != 1 || p == nil {
 		return 0
@@ -546,12 +546,12 @@ func (n *Panel) Drag(e *rasm.InputEvent) int {
 	}
 
 	panelReorder(p, self, target)
-	rasm.Relayout(n)
+	n.Relayout()
 
 	return 1
 }
 
-func panelMoveDrag(n *Panel, e *rasm.InputEvent, horizontal bool) {
+func panelMoveDrag(n *Panel, e *input.Event, horizontal bool) {
 	st := panelDragState(n)
 	if st == nil {
 		return
@@ -569,7 +569,7 @@ func panelMoveDrag(n *Panel, e *rasm.InputEvent, horizontal bool) {
 }
 
 // Release drops the panel before reporting its new index.
-func (n *Panel) Release(e *rasm.InputEvent) int {
+func (n *Panel) Release(e *input.Event) int {
 	moved := n.DragMode == 1
 	to := panelIndex(n)
 	panelEndDrag(n) // first: the move's handler may free the panel
@@ -596,7 +596,7 @@ func (n *Panel) Cancel() {
 	if p != nil && from >= 0 {
 		if self := panelIndex(n); self != from {
 			panelReorder(p, self, from)
-			rasm.Relayout(n)
+			n.Relayout()
 		}
 	}
 
@@ -604,11 +604,11 @@ func (n *Panel) Cancel() {
 }
 
 // Key toggles expansion with Enter, Space or A without Ctrl.
-func (n *Panel) Key(e *rasm.InputEvent) int {
-	enter := rasm.KeysymIs(e.Keysym, "Return") || rasm.KeysymIs(e.Keysym, "KP_Enter")
-	toggle := rasm.KeysymIs(e.Keysym, "a") && e.Mods&rasm.Ctrl == 0
+func (n *Panel) Key(e *input.Event) int {
+	enter := input.KeysymIs(e.Keysym, "Return") || input.KeysymIs(e.Keysym, "KP_Enter")
+	toggle := input.KeysymIs(e.Keysym, "a") && e.Mods&input.Ctrl == 0
 
-	if enter || rasm.KeysymIs(e.Keysym, "space") || toggle {
+	if enter || input.KeysymIs(e.Keysym, "space") || toggle {
 		panelSetOpen(n, n.Collapsed) // A over a header toggles the panel.
 
 		return 1
@@ -638,7 +638,7 @@ func (n *Panel) Draw(rd *rasm.Renderer) {
 		}
 
 		rd.RoundBox(float32(n.X)+pad, float32(n.Y+hh), float32(n.W)-2*pad, float32(n.H-hh)-pad, rad,
-			rasm.CnrBL|rasm.CnrBR, rasm.RGBA(col))
+			rasm.CnrBL|rasm.CnrBR, colors.RGBA(col))
 	}
 
 	if !sub {
@@ -648,7 +648,7 @@ func (n *Panel) Draw(rd *rasm.Renderer) {
 		}
 
 		rd.RoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(hh), rad, corners,
-			rasm.RGBA(rd.Theme.PanelHeader))
+			colors.RGBA(rd.Theme.PanelHeader))
 	}
 
 	panelDrawHeader(rd, n, hh, uu, sub, open)
@@ -724,7 +724,7 @@ func panelDrawGripAndBorder(rd *rasm.Renderer, n *Panel, hh int, uu, rad float32
 	rd.Icon(icons.Grip(), float32(n.X+n.W)-1.15*uu+isz*0.5,
 		panelIconY(n), &rd.Theme.Text, ga, 0)
 
-	c := rasm.RGBA(rd.Theme.PanelOutline)
+	c := colors.RGBA(rd.Theme.PanelOutline)
 	if c[3] > 0 {
 		bh := float32(n.H)
 		if !open {
@@ -782,7 +782,7 @@ func (n *Panel) A11yDo(item, action int) int {
 // SetCategory moves the panel to the named sidebar tab.
 func (p *Panel) SetCategory(name string) {
 	p.Category = name
-	rasm.Relayout(p)
+	p.Relayout()
 }
 
 // SidebarCategory identifies the sidebar tab containing this panel.

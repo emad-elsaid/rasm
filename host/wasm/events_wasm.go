@@ -7,7 +7,7 @@ package wasm
 import (
 	"syscall/js"
 
-	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 )
 
 func keyMods(e js.Value) int {
@@ -18,7 +18,7 @@ func keyMods(e js.Value) int {
 func mouseMods(e js.Value) int {
 	mods := keyMods(e)
 	if e.Get("buttons").Int()&1 != 0 {
-		mods |= rasm.Button1
+		mods |= input.Button1
 	}
 
 	return mods

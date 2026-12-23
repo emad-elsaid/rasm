@@ -8,6 +8,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/decorator"
@@ -110,7 +111,7 @@ func New(fields []Field, o Opt) *PropertyInspector {
 func (*PropertyInspector) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name: "propertyinspector", A11yRole: rasm.RoleGroup,
-		Flags: rasm.ClsInteractive | rasm.ClsDrags, DragCursor: rasm.CursorMove,
+		Flags: rasm.ClsInteractive | rasm.ClsDrags, DragCursor: input.CursorMove,
 	}
 }
 
@@ -210,7 +211,7 @@ func (w *PropertyInspector) Refresh() {
 }
 
 // Press starts linking from a populated property label.
-func (w *PropertyInspector) Press(e *rasm.InputEvent) int {
+func (w *PropertyInspector) Press(e *input.Event) int {
 	for i, r := range w.rows {
 		if len(r.field.Values) > 0 && r.name.Contains(e.X, e.Y) {
 			w.drag = i
@@ -225,7 +226,7 @@ func (w *PropertyInspector) Press(e *rasm.InputEvent) int {
 }
 
 // Drag highlights the property under the pointer.
-func (w *PropertyInspector) Drag(e *rasm.InputEvent) int {
+func (w *PropertyInspector) Drag(e *input.Event) int {
 	if w.drag < 0 {
 		return 0
 	}
@@ -243,7 +244,7 @@ func (w *PropertyInspector) Drag(e *rasm.InputEvent) int {
 }
 
 // Release links to another row or detaches a linked field on a label click.
-func (w *PropertyInspector) Release(e *rasm.InputEvent) int {
+func (w *PropertyInspector) Release(e *input.Event) int {
 	if w.drag < 0 {
 		return 0
 	}
@@ -273,7 +274,7 @@ func (w *PropertyInspector) Cancel() {
 	w.drag, w.target = -1, -1
 }
 
-func (w *PropertyInspector) rowAt(e *rasm.InputEvent) int {
+func (w *PropertyInspector) rowAt(e *input.Event) int {
 	for i, r := range w.rows {
 		if r.name.Parent.Contains(e.X, e.Y) {
 			return i

@@ -5,6 +5,7 @@ package checkbox
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
@@ -49,7 +50,7 @@ func (b *Checkbox) Draw(rd *rasm.Renderer) {
 
 	w := rd.WidgetState(&rd.Theme.Option, st)
 	check := rd.Tween("check", float32(scalar.Btof(b.Value != 0)), rd.Theme.Motion.Selection)
-	rd.WidgetCheck(&w, &r, st, check)
+	rd.Control(&w).Check(&r, st, check)
 	// The checkbox already reserved space for the label.
 	rd.TextInPad(r, b.Label, w.Text, rasm.AlignLeft, false, 0)
 }
@@ -98,13 +99,13 @@ func (b *Boolean) ToText() (string, bool) {
 
 // FromText recognizes 1/0, true/false, yes/no and on/off.
 func (b *Boolean) FromText(s string) bool {
-	if rasm.KeysymIs(s, "1") || rasm.KeysymIs(s, "true") || rasm.KeysymIs(s, "yes") || rasm.KeysymIs(s, "on") {
+	if input.KeysymIs(s, "1") || input.KeysymIs(s, "true") || input.KeysymIs(s, "yes") || input.KeysymIs(s, "on") {
 		b.SetValue(1)
 
 		return true
 	}
 
-	if rasm.KeysymIs(s, "0") || rasm.KeysymIs(s, "false") || rasm.KeysymIs(s, "no") || rasm.KeysymIs(s, "off") {
+	if input.KeysymIs(s, "0") || input.KeysymIs(s, "false") || input.KeysymIs(s, "no") || input.KeysymIs(s, "off") {
 		b.SetValue(0)
 
 		return true
@@ -143,7 +144,7 @@ func (b *Boolean) SetHTML(on bool) {
 }
 
 // Press starts drag toggling unless HTML mode defers the change to release.
-func (b *Boolean) Press(e *rasm.InputEvent) int {
+func (b *Boolean) Press(e *input.Event) int {
 	owner := b.OwnerBase()
 	if b.HTML {
 		owner.Invalidate()
@@ -161,7 +162,7 @@ func (b *Boolean) Press(e *rasm.InputEvent) int {
 }
 
 // Release toggles an enabled HTML control when released inside.
-func (b *Boolean) Release(e *rasm.InputEvent) int {
+func (b *Boolean) Release(e *input.Event) int {
 	owner := b.OwnerBase()
 	if b.HTML && e.Inside && owner.Enabled() {
 		b.Activate()

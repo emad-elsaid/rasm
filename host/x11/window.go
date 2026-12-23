@@ -25,6 +25,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
 	"github.com/emad-elsaid/rasm/host/internal/hostutil"
 	"github.com/emad-elsaid/rasm/host/selection"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/desktop"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/jezek/xgb"
@@ -70,7 +71,6 @@ type Window struct {
 	gpuAPI     string
 	gpuDefault string
 	gpuForced  bool
-	gpuActive  string
 	gpuDirty   bool
 	frames     int
 	closed     bool
@@ -117,8 +117,6 @@ type Window struct {
 	quitting         bool
 	detectableRepeat bool
 	queued           xgb.Event
-	lastPressTime    time.Duration
-	lastPressKey     xproto.Keycode
 }
 
 // Supported reports whether an X11 display can be opened.
@@ -937,7 +935,7 @@ func (w *Window) After(delay time.Duration, f func()) rasm.Timer {
 	key := w.nextHostTimer
 	w.nextHostTimer--
 
-	w.timers[key] = &windowTimer{key: key, due: time.Now().Add(max(0, delay)), fn: f}
+	w.timers[key] = &windowTimer{due: time.Now().Add(max(0, delay)), fn: f}
 	w.mu.Unlock()
 	w.wakeLoop()
 
@@ -1718,19 +1716,19 @@ func (w *Window) presentScratch(n int) []byte {
 func modsOf(state uint16) int {
 	m := 0
 	if state&xproto.KeyButMaskShift != 0 {
-		m |= rasm.Shift
+		m |= input.Shift
 	}
 
 	if state&xproto.KeyButMaskControl != 0 {
-		m |= rasm.Ctrl
+		m |= input.Ctrl
 	}
 
 	if state&xproto.KeyButMaskMod1 != 0 {
-		m |= rasm.Alt
+		m |= input.Alt
 	}
 
 	if state&xproto.KeyButMaskButton1 != 0 {
-		m |= rasm.Button1
+		m |= input.Button1
 	}
 
 	return m
@@ -1909,7 +1907,6 @@ func (w *Window) dispatchInput(ev xgb.Event) {
 	case xproto.ButtonReleaseEvent:
 		w.handleButtonRelease(&e)
 	case xproto.KeyPressEvent:
-		w.lastPressTime, w.lastPressKey = time.Duration(e.Time)*time.Millisecond, e.Detail
 		w.handleKey(e, true)
 	case xproto.KeyReleaseEvent:
 		if !w.detectableRepeat {
@@ -1966,7 +1963,7 @@ func (w *Window) handleButtonPress(e *xproto.ButtonPressEvent) {
 			xproto.SetInputFocus(w.conn, revertToParent, xid, xproto.TimeCurrentTime)
 		}
 
-		w.ctx.Press(int(e.EventX), int(e.EventY), mods|rasm.Button1)
+		w.ctx.Press(int(e.EventX), int(e.EventY), mods|input.Button1)
 	case 2:
 		w.ctx.Button(int(e.EventX), int(e.EventY), 2, false, mods)
 	case 3:
@@ -1977,19 +1974,19 @@ func (w *Window) handleButtonPress(e *xproto.ButtonPressEvent) {
 			dy = -1
 		}
 
-		w.ctx.Scroll(int(e.EventX), int(e.EventY), 0, dy, mods&^rasm.Button1)
+		w.ctx.Scroll(int(e.EventX), int(e.EventY), 0, dy, mods&^input.Button1)
 	case 6, 7:
 		dx := float32(-1)
 		if e.Detail == 7 {
 			dx = 1
 		}
 
-		w.ctx.Scroll(int(e.EventX), int(e.EventY), dx, 0, mods&^rasm.Button1)
+		w.ctx.Scroll(int(e.EventX), int(e.EventY), dx, 0, mods&^input.Button1)
 	}
 }
 
 func (w *Window) handleButtonRelease(e *xproto.ButtonReleaseEvent) {
-	mods := modsOf(e.State) &^ rasm.Button1
+	mods := modsOf(e.State) &^ input.Button1
 	switch e.Detail {
 	case 1:
 		w.mu.Lock()
@@ -2015,8 +2012,8 @@ func (w *Window) focus(active bool) {
 		w.ctx.KeyHeld = ""
 		w.ctx.CancelTouches() // the fingers' lifts may go to another window now
 
-		if len(w.ctx.Popups) > 0 && rasm.IsFullWindowPopup(w.ctx.Popups[len(w.ctx.Popups)-1]) {
-			w.ctx.ClosePopups() // Close pie menus on focus loss.
+		if w.ctx.Popups.Len() > 0 && rasm.IsFullWindowPopup(w.ctx.Popups.At(w.ctx.Popups.Len()-1)) {
+			w.ctx.Popups.CloseAll() // Close pie menus on focus loss.
 		}
 	}
 
@@ -2337,7 +2334,7 @@ func (w *Window) endTransfer(key selectionProperty) {
 }
 
 func (w *Window) applyCursor(cursor int) {
-	cursor = scalar.ClampI(cursor, 0, rasm.CursorProgress)
+	cursor = scalar.ClampI(cursor, 0, input.CursorProgress)
 
 	w.mu.Lock()
 
@@ -2374,7 +2371,7 @@ func (w *Window) applyCursor(cursor int) {
 }
 
 func (w *Window) createCursor(shape int) (xproto.Cursor, error) {
-	if shape == rasm.CursorNone {
+	if shape == input.CursorNone {
 		return w.emptyCursor()
 	}
 
@@ -2624,7 +2621,6 @@ func (w *Window) setupGL(xid xproto.Window, ww, hh int, visual uint32, r *gpu.Ra
 		w.unpaced = false
 	}
 
-	w.gpuActive = selection.GL
 	w.mu.Unlock()
 	r.AttachSink(back.Sink())
 	r.Invalidate()
@@ -2664,7 +2660,6 @@ func (w *Window) setupVulkan(xid xproto.Window, ww, hh int, r *gpu.Raster) error
 		w.unpaced = false
 	}
 
-	w.gpuActive = selection.Vulkan
 	w.mu.Unlock()
 	r.AttachSink(back.Sink())
 	r.Invalidate()
@@ -2681,7 +2676,6 @@ func (w *Window) gpuTeardown() {
 	back, vk, dpy := w.glBack, w.vkBack, w.glDpy
 
 	w.glBack, w.vkBack, w.glDpy, w.glXid = nil, nil, nil, 0
-	w.gpuActive = ""
 	w.mu.Unlock()
 
 	if back == nil && vk == nil && dpy == nil {
@@ -3067,7 +3061,7 @@ func (w *Window) beginMove(xid xproto.Window) bool {
 	xproto.UngrabPointer(w.conn, xproto.TimeCurrentTime) // the manager takes the press's grab
 
 	if w.ctx != nil {
-		rasm.CancelPress(w.ctx, 0) // and its release clicks nothing
+		w.ctx.CancelPress(0) // and its release clicks nothing
 	}
 
 	w.mu.Lock()

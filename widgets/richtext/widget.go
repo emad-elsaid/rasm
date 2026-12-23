@@ -9,7 +9,9 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/internal/textnav"
 )
@@ -48,7 +50,7 @@ func New(runs []Run, o Opt) *Richtext {
 func (*Richtext) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name: "richtext", A11yRole: rasm.RoleLabel,
-		Flags: rasm.ClsInteractive | rasm.ClsDrags, Cursor: rasm.CursorText,
+		Flags: rasm.ClsInteractive | rasm.ClsDrags, Cursor: input.CursorText,
 	}
 }
 
@@ -159,14 +161,14 @@ func (w *Richtext) Draw(rd *rasm.Renderer) {
 				y,
 				p.size*.4,
 				row.height,
-				rasm.RGBA(rd.Theme.Selection),
+				colors.RGBA(rd.Theme.Selection),
 			)
 		}
 	}
 }
 
 // Press starts a selection or extends it from the anchor with Shift.
-func (w *Richtext) Press(e *rasm.InputEvent) int {
+func (w *Richtext) Press(e *input.Event) int {
 	blocks, i := w.blocks()
 	for _, b := range blocks {
 		b.discardBlurred()
@@ -180,7 +182,7 @@ func (w *Richtext) Press(e *rasm.InputEvent) int {
 
 	w.pressed = run
 
-	if rasm.EvShift(e) {
+	if e.Shift() {
 		w.pressed = -1
 	} else {
 		setAnchor(blocks, i, pos)
@@ -192,7 +194,7 @@ func (w *Richtext) Press(e *rasm.InputEvent) int {
 }
 
 // Drag extends the selection and cancels link activation.
-func (w *Richtext) Drag(e *rasm.InputEvent) int {
+func (w *Richtext) Drag(e *input.Event) int {
 	if ctx := w.Ctx(); ctx != nil && ctx.Focus != &w.Base {
 		return 0
 	}
@@ -212,7 +214,7 @@ func (w *Richtext) Drag(e *rasm.InputEvent) int {
 }
 
 // Release finishes the drag or activates the same link run that was pressed.
-func (w *Richtext) Release(e *rasm.InputEvent) int {
+func (w *Richtext) Release(e *input.Event) int {
 	if e.Dragged {
 		return w.Drag(e)
 	}
@@ -248,22 +250,22 @@ func (w *Richtext) FinishEdit(bool) {
 }
 
 // Key handles select-all, copy and Escape without enabling text editing.
-func (w *Richtext) Key(e *rasm.InputEvent) int {
+func (w *Richtext) Key(e *input.Event) int {
 	if ctx := w.Ctx(); ctx == nil || ctx.Focus != &w.Base || !w.Enabled() {
 		return 0
 	}
 
 	switch {
-	case rasm.EvCtrl(e) && rasm.KeysymIs(e.Keysym, "a"):
+	case e.Ctrl() && input.KeysymIs(e.Keysym, "a"):
 		blocks, _ := w.blocks()
 		last := len(blocks) - 1
 		setAnchor(blocks, 0, 0)
 		selectRange(blocks, 0, 0, last, len(blocks[last].text))
-	case rasm.EvCtrl(e) && rasm.KeysymIs(e.Keysym, "c"):
+	case e.Ctrl() && input.KeysymIs(e.Keysym, "c"):
 		if s := w.SelectedText(); s != "" {
-			w.Ctx().ClipboardSet(s)
+			w.Ctx().Clipboard.Set(s)
 		}
-	case rasm.KeysymIs(e.Keysym, "Escape"):
+	case input.KeysymIs(e.Keysym, "Escape"):
 		w.Ctx().EndEdit(true)
 	default:
 		return 0
@@ -277,7 +279,7 @@ func (w *Richtext) drawPart(rd *rasm.Renderer, row line, f fragment, start, end 
 	x, y := float32(w.X)+f.x, w.LayoutRect.Ymin+row.top
 	h := row.height
 	base := y + h*.5 + row.size*.36
-	color := rasm.RGBA(rd.Theme.Text)
+	color := colors.RGBA(rd.Theme.Text)
 
 	if !w.Enabled() {
 		color[3] *= .5
@@ -293,7 +295,7 @@ func (w *Richtext) drawPart(rd *rasm.Renderer, row line, f fragment, start, end 
 	if start < end && start < f.end && end > f.start {
 		a := f.measure(rd, w.text, max(start, f.start))
 		b := f.measure(rd, w.text, min(end, f.end))
-		rd.R.FillRect(x+a, y, b-a, h, rasm.RGBA(rd.Theme.Selection))
+		rd.R.FillRect(x+a, y, b-a, h, colors.RGBA(rd.Theme.Selection))
 	}
 
 	if run.Link != "" {
@@ -304,7 +306,7 @@ func (w *Richtext) drawPart(rd *rasm.Renderer, row line, f fragment, start, end 
 	rd.R.DrawText(x, base, f.display(w.text, f.end), f.size, color)
 }
 
-func (w *Richtext) hit(e *rasm.InputEvent) (int, int) {
+func (w *Richtext) hit(e *input.Event) (int, int) {
 	rd := rasm.RendererOf(w)
 	p := &w.page
 

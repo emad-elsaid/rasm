@@ -302,7 +302,7 @@ func canvasAllDamaged(n *Canvas) bool {
 
 func canvasDamageAll(n *Canvas) {
 	n.data.allDamaged = true
-	rasm.Invalidate(n)
+	n.Invalidate()
 }
 
 func canvasDamage(rd *rasm.Renderer, n *Canvas, ci *cItem) {
@@ -484,7 +484,7 @@ func (n *Canvas) Delete(id int) {
 		d.items = d.items[:0]
 		d.idxValid = false
 
-		rasm.Invalidate(n)
+		n.Invalidate()
 
 		return
 	}

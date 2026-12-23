@@ -133,18 +133,6 @@ func TestRenderer_TextIcon(t *testing.T) {
 	require.Positive(t, label)
 }
 
-func TestColorOver(t *testing.T) {
-	over := ColorOver([4]uint8{255, 0, 0, 128}, [4]uint8{0, 0, 255, 255})
-	// Round each channel after interpolating in floating point.
-	require.Equal(t, uint8(128), over[0])
-	require.Equal(t, uint8(0), over[1])
-	require.Equal(t, uint8(127), over[2])
-	require.Equal(t, uint8(255), over[3])
-
-	sh := ColorShade([4]uint8{250, 10, 128, 200}, 20)
-	require.Equal(t, [4]uint8{255, 30, 148, 200}, sh)
-}
-
 func painted(r *gpu.Raster) int {
 	n := 0
 

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
@@ -111,7 +111,7 @@ func TestNewChat(t *testing.T) {
 		x, y := heading.X+2, heading.Y+heading.H/2
 		c.app.Press(x, y, 0)
 		c.app.Release(x, y, 0)
-		c.app.Key("", "a", 0, rasm.Ctrl)
+		c.app.Key("", "a", 0, input.Ctrl)
 		require.Same(t, heading, c.app.Ctx.Focus)
 		time.Sleep(40 * time.Millisecond)
 		clock.Advance(time.Second)
@@ -119,7 +119,7 @@ func TestNewChat(t *testing.T) {
 		_, drawErr = c.app.Render(640, 480, false)
 		require.NoError(t, drawErr)
 
-		c.app.Key("", "c", 0, rasm.Ctrl)
+		c.app.Key("", "c", 0, input.Ctrl)
 		require.Equal(t, "Assistant", clock.Clipboard())
 		c.app.Key("", "Escape", 0, 0)
 		clock.Advance(time.Second)
@@ -140,10 +140,10 @@ func TestNewChat(t *testing.T) {
 		_, drawErr := c.app.Render(640, 480, true)
 		require.NoError(t, drawErr)
 		c.app.Key("/ta", "", 0, 0)
-		require.Equal(t, 1, c.app.Ctx.PopupCount())
+		require.Equal(t, 1, c.app.Ctx.Popups.Len())
 		c.app.Key("", "Tab", 0, 0)
-		require.Zero(t, c.app.Ctx.PopupCount())
-		c.app.Key("", "Return", 0, rasm.Shift)
+		require.Zero(t, c.app.Ctx.Popups.Len())
+		c.app.Key("", "Return", 0, input.Shift)
 		require.Equal(t, "/table \n", c.prompt.TextValue())
 
 		c.app.Key("", "Return", 0, 0)
@@ -151,8 +151,8 @@ func TestNewChat(t *testing.T) {
 		require.Len(t, c.blocks, 3)
 		require.NotNil(t, c.cancel)
 
-		c.app.Key("", "p", 0, rasm.Ctrl|rasm.Shift)
-		require.Equal(t, 1, c.app.Ctx.PopupCount())
+		c.app.Key("", "p", 0, input.Ctrl|input.Shift)
+		require.Equal(t, 1, c.app.Ctx.Popups.Len())
 		c.app.Key("older", "", 0, 0)
 		c.app.Key("", "Return", 0, 0)
 		require.Len(t, c.blocks, 10003)

@@ -7,94 +7,92 @@ package rasm
 import (
 	"testing"
 
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/textedit"
 	"github.com/stretchr/testify/require"
 )
 
 func TestTextEdit_Selection(t *testing.T) {
 	te := NewTextEdit("hello", false)
 	require.Equal(t, 5, te.Caret)
-	require.Equal(t, TEChanged, TeKey(te, nil, "!", "exclam", 0))
+	require.Equal(t, textedit.Changed, te.Key(nil, "!", "exclam", 0))
 	require.Equal(t, "hello!", te.Text)
 
 	// Ctrl+A then typing replaces the selection
-	require.Equal(t, TEChanged, TeKey(te, nil, "", "a", Ctrl))
+	require.Equal(t, textedit.Changed, te.Key(nil, "", "a", input.Ctrl))
 	require.True(t, te.DeleteSelection())
 	require.Empty(t, te.Text)
 	te.insert("new")
 	require.Equal(t, "new", te.Text)
 }
 
-func TestTeKey(t *testing.T) {
+func TestTextEdit_Key(t *testing.T) {
 	t.Run("TextEditKeys", func(t *testing.T) {
 		te := NewTextEdit("abc", false)
 		// Left moves, Shift+Left extends
-		TeKey(te, nil, "", "Left", 0)
+		te.Key(nil, "", "Left", 0)
 		require.Equal(t, 2, te.Caret)
-		TeKey(te, nil, "", "Left", Shift)
+		te.Key(nil, "", "Left", input.Shift)
 		require.Equal(t, 1, te.Caret)
 		require.Equal(t, 2, te.Anchor)
 		// a selection + Left collapses to its start
-		TeKey(te, nil, "", "Left", 0)
+		te.Key(nil, "", "Left", 0)
 		require.Equal(t, 1, te.Caret)
 		require.Equal(t, -1, te.Anchor)
 
 		// BackSpace deletes before the caret
-		TeKey(te, nil, "", "BackSpace", 0)
+		te.Key(nil, "", "BackSpace", 0)
 		require.Equal(t, "bc", te.Text)
 		// Delete deletes at it
-		TeKey(te, nil, "", "Delete", 0)
+		te.Key(nil, "", "Delete", 0)
 		require.Equal(t, "c", te.Text)
 
-		require.Equal(t, TEConfirm, TeKey(te, nil, "", "Return", 0))
-		require.Equal(t, TECancel, TeKey(te, nil, "", "Escape", 0))
-		require.Equal(t, TEPrev, TeKey(te, nil, "", "Tab", Shift))
-		require.Equal(t, TENext, TeKey(te, nil, "", "Tab", 0))
+		require.Equal(t, textedit.Confirm, te.Key(nil, "", "Return", 0))
+		require.Equal(t, textedit.Cancel, te.Key(nil, "", "Escape", 0))
+		require.Equal(t, textedit.Prev, te.Key(nil, "", "Tab", input.Shift))
+		require.Equal(t, textedit.Next, te.Key(nil, "", "Tab", 0))
 	})
 
 	t.Run("TextEditClipboardAndUndo", func(t *testing.T) {
 		ctx := NewContext(nil)
 		te := NewTextEdit("copy me", false)
-		TeKey(te, ctx, "", "a", Ctrl)
-		TeKey(te, ctx, "", "c", Ctrl)
-		require.Equal(t, "copy me", ctx.ClipboardGet())
+		te.Key(ctx, "", "a", input.Ctrl)
+		te.Key(ctx, "", "c", input.Ctrl)
+		require.Equal(t, "copy me", ctx.Clipboard.Get())
 
 		// paste at the end
 		te.moveTo(te.Len, false)
-		TeKey(te, ctx, "", "v", Ctrl)
+		te.Key(ctx, "", "v", input.Ctrl)
 		require.Equal(t, "copy mecopy me", te.Text)
 
 		// cut
-		TeKey(te, ctx, "", "a", Ctrl)
-		TeKey(te, ctx, "", "x", Ctrl)
+		te.Key(ctx, "", "a", input.Ctrl)
+		te.Key(ctx, "", "x", input.Ctrl)
 		require.Empty(t, te.Text)
-		require.Equal(t, "copy mecopy me", ctx.ClipboardGet())
+		require.Equal(t, "copy mecopy me", ctx.Clipboard.Get())
 
 		// the edit's own undo stack: Ctrl+Z restores the cut text
 		te2 := NewTextEdit("abc", false)
-		TeKey(te2, ctx, "d", "d", 0)
+		te2.Key(ctx, "d", "d", 0)
 		require.Equal(t, "abcd", te2.Text)
-		TeKey(te2, ctx, "", "z", Ctrl)
+		te2.Key(ctx, "", "z", input.Ctrl)
 		require.Equal(t, "abc", te2.Text)
-		TeKey(te2, ctx, "", "y", Ctrl)
+		te2.Key(ctx, "", "y", input.Ctrl)
 		require.Equal(t, "abcd", te2.Text)
 	})
 
 	t.Run("TextEditWordStepAndHomeEnd", func(t *testing.T) {
 		te := NewTextEdit("one two three", false)
-		TeKey(te, nil, "", "Home", 0)
+		te.Key(nil, "", "Home", 0)
 		require.Equal(t, 0, te.Caret)
-		TeKey(te, nil, "", "Right", Ctrl) // next word boundary
+		te.Key(nil, "", "Right", input.Ctrl) // next word boundary
 		require.Positive(t, te.Caret)
 		require.Less(t, te.Caret, te.Len)
-		TeKey(te, nil, "", "End", 0)
+		te.Key(nil, "", "End", 0)
 		require.Equal(t, te.Len, te.Caret)
 	})
-}
-
-func TestMaskText(t *testing.T) {
-	require.Equal(t, "•••", MaskText("abc", 3, "•"))
-	require.Equal(t, "••", MaskText("aé", 3, "•")) // one mask per rune, not byte
 }
 
 func TestRenderer_TeDraw(t *testing.T) {
@@ -103,7 +101,7 @@ func TestRenderer_TeDraw(t *testing.T) {
 	rect := Pixels(0, 0, 80, 24)
 	testFrame(r).TeDraw(te, &rect, DefaultTheme().Text)
 
-	cur := RGBA(DefaultTheme().Cursor)
+	cur := colors.RGBA(DefaultTheme().Cursor)
 	x := rect.Min.X + Pad()
 	px := pixel(r, x, rect.Min.Y+rect.Dy()/2)
 	require.InDelta(t, cur[2], float64(px&0xFF)/255, 0.02, "the caret paints the cursor color")

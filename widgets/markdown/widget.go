@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/widgets/codeview"
 	"github.com/emad-elsaid/rasm/widgets/richtext"
 	"github.com/emad-elsaid/rasm/widgets/separator"
@@ -96,10 +97,10 @@ func (w *Markdown) Draw(rd *rasm.Renderer) {
 		width, height := w.LayoutRect.Xmax-x, first.H()+2*rd.LayoutPad()
 
 		if r.header {
-			rd.FillF(x, y, width, height, rasm.RGBAAlpha(rd.Theme.Text, 0.08))
+			rd.FillF(x, y, width, height, colors.RGBAAlpha(rd.Theme.Text, 0.08))
 		}
 
-		rd.FillF(x, y+height-1, width, 1, rasm.RGBAAlpha(rd.Theme.Text, 0.2))
+		rd.FillF(x, y+height-1, width, 1, colors.RGBAAlpha(rd.Theme.Text, 0.2))
 	}
 }
 

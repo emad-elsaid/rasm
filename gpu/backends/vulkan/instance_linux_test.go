@@ -21,27 +21,25 @@ func TestBackend_PresentQueue(t *testing.T) {
 }
 
 func TestBackend_FetchQueues(t *testing.T) {
-	type call struct{ fam uint32 }
-
-	var calls []call
+	var calls []uint32
 
 	handles := map[uint32]uint64{2: 21, 5: 55}
 	a := &api{getDeviceQueue: func(_ uint64, fam, idx uint32, out *uint64) {
 		require.Zero(t, idx)
 
-		calls = append(calls, call{fam})
+		calls = append(calls, fam)
 		*out = handles[fam]
 	}}
 
 	b := &Backend{api: a, qfam: 2, pfam: 5}
 	b.fetchQueues()
-	require.Equal(t, []call{{2}, {5}}, calls)
+	require.Equal(t, []uint32{2, 5}, calls)
 	require.Equal(t, uint64(21), b.queue)
 	require.Equal(t, uint64(55), b.pqueue)
 
 	calls = nil
 	b = &Backend{api: a, qfam: 2, pfam: 2}
 	b.fetchQueues()
-	require.Equal(t, []call{{2}}, calls)
+	require.Equal(t, []uint32{2}, calls)
 	require.Equal(t, b.queue, b.pqueue)
 }

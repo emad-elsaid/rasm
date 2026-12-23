@@ -48,6 +48,7 @@ type windowsTray struct {
 	user32, shell32        *windows.LazyDLL
 	postMessage, shellIcon *windows.LazyProc
 	tray                   *Tray
+	menu                   []rasm.MenuItem
 	hwnd                   uintptr
 	done                   chan struct{}
 }
@@ -179,8 +180,10 @@ func (d *windowsTray) updateTooltip(tooltip string) bool {
 	return copyWide(data.tip[:], tooltip) && d.send(&data, nimModify)
 }
 
-func (d *windowsTray) updateMenu([]rasm.MenuItem) bool {
-	return true // The popup is built from the latest snapshot on right-click.
+func (d *windowsTray) updateMenu(items []rasm.MenuItem) bool {
+	d.menu = items
+
+	return true
 }
 
 func (d *windowsTray) close() {
@@ -425,7 +428,7 @@ func (d *windowsTray) activate(event uintptr) {
 	case 0x205, 0x7b:
 		t.mu.Lock()
 
-		items := rasm.MenuSpecCopy(t.menu)
+		items := rasm.MenuSpecCopy(d.menu)
 		t.mu.Unlock()
 
 		if len(items) != 0 {

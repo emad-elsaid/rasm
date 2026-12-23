@@ -6,8 +6,10 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
@@ -43,21 +45,21 @@ func TestSwatch_Measure(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, "#ffffffff", s)
 
-	c, ok := rasm.ParseHex("#ff8000", 0.5)
+	c, ok := colors.ParseHex("#ff8000", 0.5)
 	require.True(t, ok)
 	require.InDelta(t, 1, c[0], 1e-6)
 	require.InDelta(t, 128.0/255, c[1], 1e-6)
 	require.InDelta(t, 0, c[2], 1e-6)
 	require.InDelta(t, 128.0/255, c[3], 1e-6)
 
-	_, ok = rasm.ParseHex("#ff80", 1)
+	_, ok = colors.ParseHex("#ff80", 1)
 	require.False(t, ok)
 
-	_, ok = rasm.ParseHex("#zzzzzz", 1)
+	_, ok = colors.ParseHex("#zzzzzz", 1)
 
 	require.False(t, ok)
 
-	_, ok = rasm.ParseHex("  #00ff00ff", 1)
+	_, ok = colors.ParseHex("  #00ff00ff", 1)
 	require.True(t, ok)
 
 	require.True(t, sw.FromText("#ff8000"))
@@ -97,12 +99,12 @@ func TestSwatch_Press(t *testing.T) {
 		sw := New("", rasm.Color{1, 1, 1, 1}, Opt{})
 		root.Add(sw)
 		ctx.Layout()
-		require.Equal(t, 1, sw.Press(&rasm.InputEvent{}))
-		require.Equal(t, 1, ctx.PopupCount())
-		require.Equal(t, "colorpicker", ctx.Popup(0).Type())
-		require.Same(t, sw.BaseWidget(), ctx.PopupOwner(0))
+		require.Equal(t, 1, sw.Press(&input.Event{}))
+		require.Equal(t, 1, ctx.Popups.Len())
+		require.Equal(t, "colorpicker", ctx.Popups.At(0).Type())
+		require.Same(t, sw.BaseWidget(), ctx.Popups.Owner(0))
 
-		picker := rasm.As[*colorpicker.ColorPicker](ctx.Popup(0))
+		picker := rasm.As[*colorpicker.ColorPicker](ctx.Popups.At(0))
 
 		require.NotNil(t, picker)
 		require.NotNil(t, picker.Circle)
@@ -110,7 +112,7 @@ func TestSwatch_Press(t *testing.T) {
 
 	t.Run("SwatchPressWithoutContext", func(t *testing.T) {
 		sw := New("", rasm.Color{1, 1, 1, 1}, Opt{})
-		require.Equal(t, 1, sw.Press(&rasm.InputEvent{}))
+		require.Equal(t, 1, sw.Press(&input.Event{}))
 	})
 
 	t.Run("SwatchUsesOwnPickerOpener", func(t *testing.T) {
@@ -127,9 +129,9 @@ func TestSwatch_Press(t *testing.T) {
 
 			return nil
 		}
-		require.Equal(t, 1, sw.Press(&rasm.InputEvent{}))
+		require.Equal(t, 1, sw.Press(&input.Event{}))
 		require.True(t, called)
-		require.Zero(t, ctx.PopupCount())
+		require.Zero(t, ctx.Popups.Len())
 
 		var custom *rasm.Base
 
@@ -138,10 +140,10 @@ func TestSwatch_Press(t *testing.T) {
 
 			return custom
 		}
-		require.Equal(t, 1, sw.Press(&rasm.InputEvent{}))
-		require.Equal(t, 1, ctx.PopupCount())
-		require.Same(t, custom, ctx.Popup(0))
-		require.Same(t, sw.BaseWidget(), ctx.PopupOwner(0))
+		require.Equal(t, 1, sw.Press(&input.Event{}))
+		require.Equal(t, 1, ctx.Popups.Len())
+		require.Same(t, custom, ctx.Popups.At(0))
+		require.Same(t, sw.BaseWidget(), ctx.Popups.Owner(0))
 	})
 }
 

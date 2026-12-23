@@ -11,6 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/panel"
@@ -162,16 +163,16 @@ func TestSidebar_Wheel(t *testing.T) {
 
 	rects, _ := sidebarTabRects(ctx.RD, s)
 
-	require.Equal(t, 1, s.Press(&rasm.InputEvent{X: rects[1].Min.X + 1, Y: rects[1].Min.Y + 1}))
+	require.Equal(t, 1, s.Press(&input.Event{X: rects[1].Min.X + 1, Y: rects[1].Min.Y + 1}))
 	require.Equal(t, 1, s.Current)
 	require.Equal(t, []float64{1}, events)
 
 	// Ctrl+wheel cycles, plain wheel does not
-	require.Zero(t, s.Wheel(&rasm.InputEvent{Delta: 1}))
-	require.Equal(t, 1, s.Wheel(&rasm.InputEvent{Delta: 1, Mods: rasm.Ctrl}))
+	require.Zero(t, s.Wheel(&input.Event{Delta: 1}))
+	require.Equal(t, 1, s.Wheel(&input.Event{Delta: 1, Mods: input.Ctrl}))
 	require.Equal(t, 0, s.Current) // up = previous, wrapping back
 	require.Equal(t, []float64{1, 0}, events)
-	require.Equal(t, 1, s.Wheel(&rasm.InputEvent{Delta: -1, Mods: rasm.Ctrl}))
+	require.Equal(t, 1, s.Wheel(&input.Event{Delta: -1, Mods: input.Ctrl}))
 	require.Equal(t, 1, s.Current)
 }
 

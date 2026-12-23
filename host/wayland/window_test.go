@@ -188,8 +188,8 @@ func TestNewWindow(t *testing.T) {
 		require.NoError(t, win.SetGPU(true))
 		require.False(t, win.GPU())
 
-		ctx.ClipboardSet("wayland host text")
-		require.Equal(t, "wayland host text", ctx.ClipboardGet())
+		ctx.Clipboard.Set("wayland host text")
+		require.Equal(t, "wayland host text", ctx.Clipboard.Get())
 
 		win.SetTitle("Rasm wayland renamed")
 		win.WM("minsize", 40, 30)

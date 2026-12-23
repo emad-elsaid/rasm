@@ -34,6 +34,6 @@ func (v *IconItems) SetIcons(value []icons.Icon) {
 		c.IconsChanged()
 	}
 
-	Relayout(n)
-	Invalidate(n)
+	n.Relayout()
+	n.Invalidate()
 }

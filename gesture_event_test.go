@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Tests for the magnify/rotate gesture entry points.
-
 package rasm
 
 import (
 	"testing"
 
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
 
@@ -15,8 +14,8 @@ type gestureTestClass struct {
 	amount *float32
 }
 
-func (c *gestureTestClass) Gesture(_ *InputEvent, kind int, amount float32) int {
-	if kind == GestureMagnify {
+func (c *gestureTestClass) Gesture(_ *input.Event, kind int, amount float32) int {
+	if kind == input.GestureMagnify {
 		*c.amount = amount
 	}
 
@@ -41,7 +40,7 @@ func TestContext_Magnify(t *testing.T) {
 	n.X, n.Y, n.W, n.H = 10, 10, 100, 100
 	root.Add(n)
 
-	require.Equal(t, 1, ctx.Magnify(20, 20, 0.25, Shift|Ctrl))
+	require.Equal(t, 1, ctx.Magnify(20, 20, 0.25, input.Shift|input.Ctrl))
 	require.InDelta(t, 0.25, got, 1e-6)
 
 	// a zero amount does nothing

@@ -102,7 +102,7 @@ type Backend struct {
 	pages                        []objc.ID
 	pageSlots                    []int
 	textures                     []texture
-	images                       *frame.Cache[imageKey, objc.ID]
+	images                       *frame.Cache[frame.ImageKey, objc.ID]
 	err                          error
 }
 
@@ -133,7 +133,7 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 func newBackend(lib uintptr, cfg Config) (*Backend, error) {
 	defer pool()()
 
-	b := &Backend{device: defaultDevice(lib), images: frame.NewCache[imageKey, objc.ID](cfg.MaxTextures)}
+	b := &Backend{device: defaultDevice(lib), images: frame.NewCache[frame.ImageKey, objc.ID](cfg.MaxTextures)}
 	if b.device == 0 {
 		return nil, errors.New("metal: no default device")
 	}
@@ -227,7 +227,7 @@ func (b *Backend) Close() {
 
 	b.targets.Close()
 	b.releaseTextures()
-	b.images.Each(func(_ imageKey, id objc.ID) { send(id, "release") })
+	b.images.Each(func(_ frame.ImageKey, id objc.ID) { send(id, "release") })
 
 	for _, id := range b.pages {
 		send(id, "release")
@@ -684,7 +684,7 @@ func (b *Backend) image(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32, al
 }
 
 func (b *Backend) imageTexture(img *gpu.Pixmap) objc.ID {
-	key := imageKey{img.Key, img.W, img.H, img.Format}
+	key := frame.ImageKeyOf(img, false)
 	if id, found := b.images.Get(key); found {
 		return send(id, "retain")
 	}

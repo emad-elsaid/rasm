@@ -9,37 +9,37 @@ package wayland
 import (
 	"testing"
 
-	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
 
 func TestCursorShapeFor(t *testing.T) {
 	t.Run("CursorShapeFor", func(t *testing.T) {
 		cases := map[int]cursorShape{
-			rasm.CursorDefault:    shapeDefault,
-			rasm.CursorEW:         shapeEWResize,
-			rasm.CursorNS:         shapeNSResize,
-			rasm.CursorText:       shapeText,
-			rasm.CursorCrosshair:  shapeCrosshair,
-			rasm.CursorHand:       shapePointer,
-			rasm.CursorMove:       shapeMove,
-			rasm.CursorNESW:       shapeNESWResize,
-			rasm.CursorNWSE:       shapeNWSEResize,
-			rasm.CursorNotAllowed: shapeNotAllowed,
-			rasm.CursorWait:       shapeWait,
-			rasm.CursorProgress:   shapeProgress,
+			input.CursorDefault:    shapeDefault,
+			input.CursorEW:         shapeEWResize,
+			input.CursorNS:         shapeNSResize,
+			input.CursorText:       shapeText,
+			input.CursorCrosshair:  shapeCrosshair,
+			input.CursorHand:       shapePointer,
+			input.CursorMove:       shapeMove,
+			input.CursorNESW:       shapeNESWResize,
+			input.CursorNWSE:       shapeNWSEResize,
+			input.CursorNotAllowed: shapeNotAllowed,
+			input.CursorWait:       shapeWait,
+			input.CursorProgress:   shapeProgress,
 		}
 		for c, want := range cases {
 			require.Equal(t, uint32(want), cursorShapeFor(c), "cursor %d", c)
 		}
 
-		_, ok := lookupCursorShape(rasm.CursorNone)
+		_, ok := lookupCursorShape(input.CursorNone)
 		require.False(t, ok, "CursorNone must use wl_pointer.set_cursor(nil)")
 	})
 
 	t.Run("CursorShapesCoverKit", func(t *testing.T) {
-		for i := rasm.CursorDefault; i <= rasm.CursorProgress; i++ {
-			if i == rasm.CursorNone {
+		for i := input.CursorDefault; i <= input.CursorProgress; i++ {
+			if i == input.CursorNone {
 				continue
 			}
 

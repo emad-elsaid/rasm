@@ -16,6 +16,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -70,7 +71,7 @@ func TestOpenMenu(t *testing.T) {
 		ctx.SetAnimationClock(func() time.Duration { return now })
 		OpenMenu(ctx, root, []rasm.MenuItem{{Text: "One", Enabled: 1}}, Opt{}, 40, 40)
 
-		m := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
+		m := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 		r := gpu.NewRaster(400, 300)
 		_, err := ctx.Render(r, 400, 300, true)
 		require.NoError(t, err)
@@ -105,9 +106,9 @@ func TestOpenMenu(t *testing.T) {
 		}
 		OpenMenu(ctx, root, items, Opt{}, 20, 20)
 
-		menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
+		menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 		ctx.Layout()
-		require.Equal(t, 1, ctx.PopupCount())
+		require.Equal(t, 1, ctx.Popups.Len())
 
 		ctx.Key("", "Down", 0)
 		require.Equal(t, 1, menu.Hot) // skipped the separator
@@ -123,15 +124,15 @@ func TestOpenMenu(t *testing.T) {
 		ctx.Key("", "Home", 0)
 		ctx.Key("", "Return", 0)
 		require.Equal(t, []string{"Alpha"}, picked)
-		require.Zero(t, ctx.PopupCount())
+		require.Zero(t, ctx.Popups.Len())
 
 		// Escape closes the menu (the input handler's popup walk).
 		OpenMenu(ctx, root, items, Opt{}, 20, 20)
 
-		menu = rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
+		menu = rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 		ctx.Layout()
 		ctx.Key("", "Escape", 0)
-		require.Zero(t, ctx.PopupCount())
+		require.Zero(t, ctx.Popups.Len())
 
 		_ = menu
 	})
@@ -148,7 +149,7 @@ func TestOpenMenu(t *testing.T) {
 		}
 		OpenMenu(ctx, root, items, Opt{}, 30, 30)
 
-		menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
+		menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 		ctx.Layout()
 
 		row := RowRect(menu, 2)
@@ -157,7 +158,7 @@ func TestOpenMenu(t *testing.T) {
 		ctx.Press(x, y, 0)
 		ctx.Release(x, y, 0)
 		require.Equal(t, []string{"Beta"}, picked)
-		require.Zero(t, ctx.PopupCount())
+		require.Zero(t, ctx.Popups.Len())
 	})
 
 	t.Run("MenuRefEmitsCall", func(t *testing.T) {
@@ -176,7 +177,7 @@ func TestOpenMenu(t *testing.T) {
 		}
 		OpenMenu(ctx, root, []rasm.MenuItem{{Text: "Call", Enabled: 1, Ref: ref}}, Opt{}, 20, 20)
 
-		menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
+		menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 		ctx.Layout()
 		ctx.Key("", "Down", 0)
 		ctx.Key("", "Return", 0)
@@ -197,7 +198,7 @@ func TestOpenMenu(t *testing.T) {
 			{Text: "Two", Enabled: 1},
 		}, Opt{}, 40, 40)
 
-		menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
+		menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 		ctx.Layout()
 
 		r := gpu.NewRaster(400, 300)
@@ -214,7 +215,7 @@ func TestOpenMenu(t *testing.T) {
 		before := coretest.Pixel(r, x, y)
 
 		menu.Hot = 1
-		rasm.Invalidate(menu)
+		menu.Invalidate()
 
 		ctx.FullDirty = true
 		_, drawErr = ctx.Render(r, 400, 300, true)
@@ -244,7 +245,7 @@ func TestOpenMenu(t *testing.T) {
 		for _, q := range []string{"gear", "gadget"} {
 			OpenMenu(ctx, root, items, Opt{}, 20, 20)
 
-			menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
+			menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 			ctx.Layout()
 
 			for _, c := range q {
@@ -254,13 +255,13 @@ func TestOpenMenu(t *testing.T) {
 			require.Equal(t, 1, RowCount(menu), q)
 			ctx.Key("", "Return", 0)
 			require.Empty(t, picked, q)
-			require.Equal(t, 1, ctx.PopupCount(), q)
-			ctx.ClosePopups()
+			require.Equal(t, 1, ctx.Popups.Len(), q)
+			ctx.Popups.CloseAll()
 		}
 
 		OpenMenu(ctx, root, items, Opt{}, 20, 20)
 
-		menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
+		menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 		ctx.Layout()
 
 		for _, c := range "gizmo" {
@@ -285,27 +286,27 @@ func TestMenuChildRow(t *testing.T) {
 	}}
 	OpenMenu(ctx, root, items, Opt{}, 20, 20)
 
-	menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
+	menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 	ctx.Layout()
 	ctx.Key("", "Down", 0)
 	ctx.Key("", "Right", 0)
-	require.Equal(t, 2, ctx.PopupCount())
+	require.Equal(t, 2, ctx.Popups.Len())
 
-	sub := ctx.Popup(1)
+	sub := ctx.Popups.At(1)
 	require.Same(t, &menu.Base, sub.Parent)
 	require.Equal(t, menu.X+menu.W, sub.X) // beside the row
 	require.Equal(t, 0, rasm.As[*Menu](sub).fromRow)
 	require.Equal(t, 0, menuChildRow(menu))
 
 	ctx.Key("", "Left", 0) // back to the parent menu
-	require.Equal(t, 1, ctx.PopupCount())
-	require.Same(t, &menu.Base, ctx.Popup(0))
+	require.Equal(t, 1, ctx.Popups.Len())
+	require.Same(t, &menu.Base, ctx.Popups.At(0))
 
 	ctx.Key("", "Right", 0)
 	ctx.Key("", "Down", 0)
 	ctx.Key("", "Return", 0)
 	require.Equal(t, "child", picked)
-	require.Zero(t, ctx.PopupCount())
+	require.Zero(t, ctx.Popups.Len())
 }
 
 func TestRowCount(t *testing.T) {
@@ -322,7 +323,7 @@ func TestRowCount(t *testing.T) {
 	}
 	OpenMenu(ctx, root, items, Opt{}, 20, 20)
 
-	menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
+	menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 	ctx.Layout()
 	require.Equal(t, 3, RowCount(menu))
 
@@ -336,7 +337,7 @@ func TestRowCount(t *testing.T) {
 	// submenu leaves are searchable by their full path
 	OpenMenu(ctx, root, items, Opt{}, 20, 20)
 
-	menu = rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
+	menu = rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 	ctx.Layout()
 	ctx.Key("l", "l", 0)
 	ctx.Key("i", "i", 0)
@@ -351,7 +352,7 @@ func TestRowCount(t *testing.T) {
 	// Escape clears the query before closing
 	OpenMenu(ctx, root, items, Opt{}, 20, 20)
 
-	menu = rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
+	menu = rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 	ctx.Layout()
 	ctx.Key("l", "l", 0)
 	ctx.Key("i", "i", 0)
@@ -360,10 +361,10 @@ func TestRowCount(t *testing.T) {
 	require.Equal(t, 1, RowCount(menu))
 	ctx.Key("", "Escape", 0)
 
-	require.Equal(t, 1, ctx.PopupCount())
+	require.Equal(t, 1, ctx.Popups.Len())
 	require.Equal(t, 3, RowCount(menu))
 	ctx.Key("", "Escape", 0)
-	require.Zero(t, ctx.PopupCount())
+	require.Zero(t, ctx.Popups.Len())
 }
 
 func TestMenu_Wheel(t *testing.T) {
@@ -382,7 +383,7 @@ func TestMenu_Wheel(t *testing.T) {
 	items[39] = rasm.MenuItem{Text: "Last", Enabled: 1, Fn: func(any) { picked = true }}
 	OpenMenu(ctx, root, items, Opt{Title: "Title"}, 395, 295)
 
-	m := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
+	m := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 	ctx.Layout()
 	require.LessOrEqual(t, m.Y+m.H, ctx.WinH)
 	ctx.Key("", "End", 0)
@@ -424,7 +425,7 @@ func TestMenu_Placement(t *testing.T) {
 			10,
 		)
 
-		m := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
+		m := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 		ctx.Key("target", "t", 0)
 
 		_, drawErr := ctx.Render(gpu.NewRaster(400, 300), 400, 300, true)
@@ -443,7 +444,7 @@ func TestMenu_Placement(t *testing.T) {
 
 	OpenMenu(ctx, root, items, Opt{}, 395, 295)
 
-	menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
+	menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 	ctx.Layout()
 
 	w, h := rasm.Natural(menu, ctx.RD)
@@ -463,7 +464,7 @@ func TestMenu_Placement(t *testing.T) {
 	ctx.Layout()
 	OpenMenu(ctx, owner, items, Opt{}, 0, 0)
 
-	menu2 := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
+	menu2 := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 	ctx.Layout()
 	require.Equal(t, owner.Y+owner.H, menu2.Y)
 	require.Equal(t, owner.X, menu2.X)
@@ -474,7 +475,7 @@ func TestMenu_Placement(t *testing.T) {
 
 	pl.SideX, pl.SideY, pl.SideXL = 380, 100, 300
 
-	ctx.OpenPopup(sub, root, nil)
+	ctx.Popups.Open(sub, root, nil)
 
 	sw, _ := rasm.Natural(sub, ctx.RD)
 	require.Equal(t, scalar.IRound(max(0, 300-sw)), sub.X)
@@ -509,7 +510,7 @@ func TestMenuSearchKey(t *testing.T) {
 	label := strings.Repeat("a", 126) + "é"
 	OpenMenu(ctx, root, []rasm.MenuItem{{Text: label, Enabled: 1}}, Opt{}, 20, 20)
 
-	m := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
+	m := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 	ctx.Layout()
 	ctx.Key(label, "", 0)
 	require.Equal(t, label, m.query)
@@ -530,7 +531,7 @@ func TestMenuItems(t *testing.T) {
 	}
 	OpenMenu(ctx, root, items, Opt{}, 20, 20)
 
-	menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
+	menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 	w, h := rasm.Natural(menu, rd)
 	rasm.Arrange(menu, menu.LayoutRect.Xmin, menu.LayoutRect.Ymin, w, h, rd)
 
@@ -561,7 +562,7 @@ func TestMenuItems(t *testing.T) {
 	require.Equal(t, 0, menu.Hot)
 	require.True(t, a11y.Action(ctx, &rasm.A11yRequest{ID: alpha.ID, Action: rasm.A11yClick}))
 	require.Equal(t, 1, picked)
-	require.Zero(t, ctx.PopupCount())
+	require.Zero(t, ctx.Popups.Len())
 }
 
 func a11yRoleCount(nodes []rasm.A11yNode, role uint16) int {
@@ -631,7 +632,7 @@ func TestBind(t *testing.T) {
 		}})
 		s.Frame()
 		s.Ctx.FocusNode(area)
-		s.Key("", "a", rasm.Ctrl)
+		s.Key("", "a", input.Ctrl)
 		s.Ctx.ContextMenu(10, 10, 0)
 		s.Frame()
 		clickAction(t, s, "Paste")
@@ -652,17 +653,17 @@ func TestBind(t *testing.T) {
 		s.Frame()
 		s.Key("", "End", 0)
 		s.Key("", "Return", 0)
-		require.Zero(t, s.Ctx.PopupCount())
-		s.Key("", "x", rasm.Ctrl)
+		require.Zero(t, s.Ctx.Popups.Len())
+		s.Key("", "x", input.Ctrl)
 
 		require.Equal(t, "café", s.Clipboard())
 		require.Empty(t, field.Edit.Text)
-		s.Key("", "v", rasm.Ctrl)
-		s.Key("", "a", rasm.Ctrl)
+		s.Key("", "v", input.Ctrl)
+		s.Key("", "a", input.Ctrl)
 		s.Ctx.ContextMenu(80, 10, 0)
 		s.SetClipboard("other")
-		s.Key("", "c", rasm.Ctrl)
-		require.Zero(t, s.Ctx.PopupCount())
+		s.Key("", "c", input.Ctrl)
+		require.Zero(t, s.Ctx.Popups.Len())
 		require.Equal(t, "café", s.Clipboard())
 
 		s.Frame()
@@ -679,7 +680,7 @@ func TestBind(t *testing.T) {
 
 		x, y := field.X+s.Ctx.RD.Pad(), field.Y+field.H/2
 		s.Press(x, y, 0)
-		s.Motion(x+scalar.IRound(s.Ctx.RD.TextWidth("one", false)), y, rasm.Button1)
+		s.Motion(x+scalar.IRound(s.Ctx.RD.TextWidth("one", false)), y, input.Button1)
 		s.Release(x+scalar.IRound(s.Ctx.RD.TextWidth("one", false)), y, 0)
 		require.NotNil(t, field.Edit)
 
@@ -718,16 +719,16 @@ func TestBind(t *testing.T) {
 		clickAction(t, s, "Select All")
 		s.Ctx.ContextMenu(10, 10, 0)
 		s.Key("", "Escape", 0)
-		require.Zero(t, s.Ctx.PopupCount())
+		require.Zero(t, s.Ctx.Popups.Len())
 		require.Same(t, &area.Base, s.Ctx.Focus)
 
-		s.Key("", "c", rasm.Ctrl)
+		s.Key("", "c", input.Ctrl)
 		require.Equal(t, "one\ntwo", s.Clipboard())
 		s.Ctx.ContextMenu(10, 10, 0)
 		s.Frame()
 		clickAction(t, s, "Cut")
 		require.Empty(t, area.TextValue())
-		s.Key("", "z", rasm.Ctrl)
+		s.Key("", "z", input.Ctrl)
 		require.Equal(t, "one\ntwo", area.TextValue())
 	})
 
@@ -742,8 +743,8 @@ func TestBind(t *testing.T) {
 		ctx.WinW, ctx.WinH = 400, 600
 		Bind(ctx)
 		ctx.Deliver(root, rasm.PointerEvent{N: &root.Base, Kind: rasm.EvContextClick})
-		require.Equal(t, 1, ctx.PopupCount())
-		require.Equal(t, "Last", rasm.As[*Menu](ctx.Popup(0)).RowText(16))
+		require.Equal(t, 1, ctx.Popups.Len())
+		require.Equal(t, "Last", rasm.As[*Menu](ctx.Popups.At(0)).RowText(16))
 	})
 
 	t.Run("StandaloneValueMenu", func(t *testing.T) {
@@ -759,14 +760,14 @@ func TestBind(t *testing.T) {
 		rasm.Bind(ctx)
 		Bind(ctx)
 		ctx.ContextMenu(10, 15, 0)
-		require.Equal(t, 1, ctx.PopupCount())
-		require.Same(t, value.BaseWidget(), ctx.Popup(0).Parent)
-		require.Equal(t, "Copy Value", rasm.As[*Menu](ctx.Popup(0)).RowText(0))
+		require.Equal(t, 1, ctx.Popups.Len())
+		require.Same(t, value.BaseWidget(), ctx.Popups.At(0).Parent)
+		require.Equal(t, "Copy Value", rasm.As[*Menu](ctx.Popups.At(0)).RowText(0))
 
-		ctx.ClosePopups()
-		ctx.ContextMenu(10, 15, rasm.FromTouch)
-		require.Equal(t, 1, ctx.PopupCount())
-		require.Same(t, value.BaseWidget(), ctx.Popup(0).Parent)
+		ctx.Popups.CloseAll()
+		ctx.ContextMenu(10, 15, input.FromTouch)
+		require.Equal(t, 1, ctx.Popups.Len())
+		require.Same(t, value.BaseWidget(), ctx.Popups.At(0).Parent)
 	})
 
 	t.Run("BindPreservesCustomContextClick", func(t *testing.T) {
@@ -805,15 +806,15 @@ func TestBind(t *testing.T) {
 
 func clickAction(t *testing.T, s *coretest.Session, action string) {
 	t.Helper()
-	require.Equal(t, 1, s.Ctx.PopupCount())
+	require.Equal(t, 1, s.Ctx.Popups.Len())
 
-	m := rasm.As[*Menu](s.Ctx.Popup(0))
+	m := rasm.As[*Menu](s.Ctx.Popups.At(0))
 	for i := range m.RowCount() {
 		if m.RowText(i) == action {
 			r := m.RowRect(i)
 			s.Click(r.Min.X+r.Dx()/2, r.Min.Y+r.Dy()/2, 0)
 			s.Frame()
-			require.Zero(t, s.Ctx.PopupCount(), action)
+			require.Zero(t, s.Ctx.Popups.Len(), action)
 
 			return
 		}
@@ -862,7 +863,7 @@ func TestOpenPalette(t *testing.T) {
 		}},
 	}, &history)
 
-	m := rasm.As[*Menu](ctx.Popup(0))
+	m := rasm.As[*Menu](ctx.Popups.At(0))
 	require.NotNil(t, m)
 
 	_, drawErr := ctx.Render(gpu.NewRaster(640, 480), 640, 480, true)
@@ -876,7 +877,7 @@ func TestOpenPalette(t *testing.T) {
 	ctx.Key("", "Return", 0)
 
 	require.True(t, picked)
-	require.Zero(t, ctx.PopupCount())
+	require.Zero(t, ctx.Popups.Len())
 	require.Same(t, &field.Base, ctx.Focus)
 	require.Equal(t, "draft", field.TextValue())
 
@@ -884,7 +885,7 @@ func TestOpenPalette(t *testing.T) {
 	OpenPalette(ctx, choices, &history)
 	ctx.Key("cube b", "", 0)
 	ctx.Key("", "Return", 0)
-	require.Zero(t, ctx.PopupCount())
+	require.Zero(t, ctx.Popups.Len())
 
 	for _, tc := range []struct {
 		history *RecentSearches
@@ -892,8 +893,8 @@ func TestOpenPalette(t *testing.T) {
 	}{{&history, "cube b"}, {nil, "cube a"}, {&RecentSearches{}, "cube a"}} {
 		OpenPalette(ctx, choices, tc.history)
 		ctx.Key("c", "", 0)
-		require.Equal(t, tc.first, RowText(ctx.Popup(0), 0))
-		ctx.ClosePopups()
+		require.Equal(t, tc.first, RowText(ctx.Popups.At(0), 0))
+		ctx.Popups.CloseAll()
 	}
 }
 
@@ -911,10 +912,10 @@ func TestShow(t *testing.T) {
 		{Text: "Quit", OnClick: func() { picked = "quit" }},
 	}, Opts{At: &[2]int{10, 10}, OnPick: func(text string) { picked = text }})
 
-	menu := rasm.As[*Menu](ctx.Popup(ctx.PopupCount() - 1))
+	menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 
 	require.NotNil(t, menu)
-	require.Equal(t, 1, ctx.PopupCount())
+	require.Equal(t, 1, ctx.Popups.Len())
 	require.Equal(t, "menu", menu.Type())
 	require.Equal(t, "New", RowText(menu, 0))
 	require.Equal(t, "-", RowText(menu, 1))
@@ -927,7 +928,7 @@ func TestShow(t *testing.T) {
 	ctx.Press(row.Min.X+4, row.Min.Y+row.Dy()/2, 0)
 	ctx.Release(row.Min.X+4, row.Min.Y+row.Dy()/2, 0)
 	require.Equal(t, "New", picked)
-	require.Equal(t, 0, ctx.PopupCount())
+	require.Equal(t, 0, ctx.Popups.Len())
 }
 
 func TestRecentSearches_Add(t *testing.T) {

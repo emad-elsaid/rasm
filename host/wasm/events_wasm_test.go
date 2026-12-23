@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/webgl"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
 
@@ -73,7 +74,7 @@ func TestWindow_OnWheel(t *testing.T) {
 	first.canvas.Call("dispatchEvent", key)
 	require.NotNil(t, first.queue)
 
-	first.postEvent(inputEvent{kind: evTouch, id: 1, phase: rasm.TouchDown})
+	first.postEvent(inputEvent{kind: evTouch, id: 1, phase: input.TouchDown})
 
 	wheel := js.Global().Get("Event").New("wheel", map[string]any{"cancelable": true})
 	wheel.Set("deltaMode", 0)
@@ -88,7 +89,7 @@ func TestWindow_OnWheel(t *testing.T) {
 	require.True(t, second.ownsInput())
 	first.dispatchEvents()
 	require.Empty(t, first.ctx.KeyHeld)
-	require.Zero(t, first.ctx.Touch(1, rasm.TouchUp, 0, 0, time.Second, 0))
+	require.Zero(t, first.ctx.Touch(1, input.TouchUp, 0, 0, time.Second, 0))
 
 	paste := js.Global().Get("Event").New("paste", map[string]any{"cancelable": true})
 	first.canvas.Call("dispatchEvent", paste)

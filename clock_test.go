@@ -68,7 +68,7 @@ func TestContext_SetAnimationClock(t *testing.T) {
 		ctx1.SetAnimationClock(func() time.Duration { return now1New })
 		ctx1.animStep()
 		require.InDelta(t, 0.5, float64(n1.Anim), 0.02)
-		require.Len(t, ctx2.Anim, 1)
+		require.Len(t, ctx2.transitions, 1)
 
 		now1New = 100250 * time.Millisecond
 
@@ -79,8 +79,8 @@ func TestContext_SetAnimationClock(t *testing.T) {
 
 		ctx1.animStep()
 		require.InDelta(t, float32(1), n1.Anim, 0)
-		require.Empty(t, ctx1.Anim)
-		require.Len(t, ctx2.Anim, 1)
+		require.Empty(t, ctx1.transitions)
+		require.Len(t, ctx2.transitions, 1)
 	})
 
 	t.Run("ContextAnimationClockCanReset", func(t *testing.T) {

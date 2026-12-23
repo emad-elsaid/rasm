@@ -95,13 +95,13 @@ func TestChoiceItems_SetItems(t *testing.T) {
 		n := newPropFixture()
 		root := newTestStack(n)
 
-		n.NatGen, root.NatGen = new(LayoutEpoch), new(LayoutEpoch)
+		n.natGen, root.natGen = new(LayoutEpoch), new(LayoutEpoch)
 		n.arrange = false
 		root.arrange = false
 
 		n.SetItems([]string{"x"})
-		require.Zero(t, n.NatGen)
-		require.Zero(t, root.NatGen)
+		require.Zero(t, n.natGen)
+		require.Zero(t, root.natGen)
 		require.NotZero(t, n.arrange)
 		require.NotZero(t, root.arrange)
 	})
@@ -266,10 +266,10 @@ func TestColorField_SetValueColor(t *testing.T) {
 	n.SetValueColor([4]float32{1.5, -1, 0.5, 1})
 	inputEnd(ctx)
 	require.Equal(t, [4]float32{1, 0, 0.5, 1}, n.Color)
-	require.Len(t, ctx.Undo, 1)
+	require.Len(t, ctx.History.entries, 1)
 
 	inputBegin(ctx)
 	n.SetValueColor([4]float32{1.5, -1, 0.5, 1}) // the same after clamping
 	inputEnd(ctx)
-	require.Len(t, ctx.Undo, 1)
+	require.Len(t, ctx.History.entries, 1)
 }

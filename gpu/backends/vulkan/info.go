@@ -21,7 +21,17 @@ type Info struct {
 
 // String renders the device line used by demos and test logs.
 func (i Info) String() string {
-	return fmt.Sprintf("Vulkan %d.%d.%d %s vendor 0x%04X queue %d headless-surface %v surface %v validation %v",
-		i.APIVersion>>22, i.APIVersion>>12&0x3FF, i.APIVersion&0xFFF,
-		i.DeviceName, i.VendorID, i.QueueFamily, i.HeadlessSurface, i.Surface, i.Validation)
+	return fmt.Sprintf(
+		"Vulkan %d.%d.%d %s driver 0x%X vendor 0x%04X queue %d headless-surface %v surface %v validation %v",
+		i.APIVersion>>22,
+		i.APIVersion>>12&0x3FF,
+		i.APIVersion&0xFFF,
+		i.DeviceName,
+		i.DriverVersion,
+		i.VendorID,
+		i.QueueFamily,
+		i.HeadlessSurface,
+		i.Surface,
+		i.Validation,
+	)
 }

@@ -8,6 +8,8 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
@@ -59,7 +61,7 @@ func (*RangeSlider) WidgetInfo() rasm.Metadata {
 		A11yRole: rasm.RoleSlider,
 		Flags:    rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags,
 		Caps:     rasm.CapTabStop | rasm.CapNoIme,
-		Cursor:   rasm.CursorEW,
+		Cursor:   input.CursorEW,
 	}
 }
 
@@ -159,18 +161,18 @@ func (w *RangeSlider) StepBy(dir int) {
 }
 
 // Key switches handles with Space and moves them with arrows, Home and End.
-func (w *RangeSlider) Key(e *rasm.InputEvent) int {
+func (w *RangeSlider) Key(e *input.Event) int {
 	switch {
-	case rasm.KeysymIs(e.Keysym, "space"):
+	case input.KeysymIs(e.Keysym, "space"):
 		w.upper = !w.upper
 		w.Invalidate()
-	case rasm.KeysymIs(e.Keysym, "Left"), rasm.KeysymIs(e.Keysym, "Down"):
+	case input.KeysymIs(e.Keysym, "Left"), input.KeysymIs(e.Keysym, "Down"):
 		w.StepBy(-1)
-	case rasm.KeysymIs(e.Keysym, "Right"), rasm.KeysymIs(e.Keysym, "Up"):
+	case input.KeysymIs(e.Keysym, "Right"), input.KeysymIs(e.Keysym, "Up"):
 		w.StepBy(1)
-	case rasm.KeysymIs(e.Keysym, "Home"):
+	case input.KeysymIs(e.Keysym, "Home"):
 		w.SetValue(w.min)
-	case rasm.KeysymIs(e.Keysym, "End"):
+	case input.KeysymIs(e.Keysym, "End"):
 		w.SetValue(w.max)
 	default:
 		return scalar.Btoi(rasm.ValueKey(w, e))
@@ -180,12 +182,12 @@ func (w *RangeSlider) Key(e *rasm.InputEvent) int {
 }
 
 // Wheel steps the active handle on Ctrl-scroll.
-func (w *RangeSlider) Wheel(e *rasm.InputEvent) int {
+func (w *RangeSlider) Wheel(e *input.Event) int {
 	return rasm.ValueWheel(w, e)
 }
 
 // Press selects the closest handle and preserves the grab offset on its thumb.
-func (w *RangeSlider) Press(e *rasm.InputEvent) int {
+func (w *RangeSlider) Press(e *input.Event) int {
 	v := w.at(e.Lx)
 
 	w.upper = v > w.low+(w.high-w.low)/2
@@ -209,7 +211,7 @@ func (w *RangeSlider) Press(e *rasm.InputEvent) int {
 }
 
 // Drag resolves coincident handles by direction and snaps relative to Min.
-func (w *RangeSlider) Drag(e *rasm.InputEvent) int {
+func (w *RangeSlider) Drag(e *input.Event) int {
 	if !w.dragging {
 		return 0
 	}
@@ -220,7 +222,7 @@ func (w *RangeSlider) Drag(e *rasm.InputEvent) int {
 }
 
 // Release applies the final drag position before ending the grab.
-func (w *RangeSlider) Release(e *rasm.InputEvent) int {
+func (w *RangeSlider) Release(e *input.Event) int {
 	if e.Dragged || e.Dx != 0 {
 		w.Drag(e)
 	}
@@ -284,19 +286,19 @@ func (w *RangeSlider) Draw(rd *rasm.Renderer) {
 	a := x + width*rd.Tween("low", float32((w.low-w.min)/(w.max-w.min)), timing)
 	b := x + width*rd.Tween("high", float32((w.high-w.min)/(w.max-w.min)), timing)
 	rad := float32(pad) * .8
-	rd.R.Line(x, y, x+width, y, rad, rasm.RGBA(c.Inner))
-	rd.R.Line(a, y, b, y, rad, rasm.RGBA(c.Item))
+	rd.R.Line(x, y, x+width, y, rad, colors.RGBA(c.Inner))
+	rd.R.Line(a, y, b, y, rad, colors.RGBA(c.Item))
 
 	if !w.upper {
 		a, b = b, a
 	}
 
-	rd.R.Circle(a, y, rad, 0, rasm.RGBA(c.Text))
-	rd.R.Circle(b, y, rad+rd.Px(), 0, rasm.RGBA(c.Item))
-	rd.R.Circle(b, y, rad*.65, 0, rasm.RGBA(c.Text))
+	rd.R.Circle(a, y, rad, 0, colors.RGBA(c.Text))
+	rd.R.Circle(b, y, rad+rd.Px(), 0, colors.RGBA(c.Item))
+	rd.R.Circle(b, y, rad*.65, 0, colors.RGBA(c.Text))
 }
 
-func (w *RangeSlider) move(e *rasm.InputEvent) int {
+func (w *RangeSlider) move(e *input.Event) int {
 	v := w.at(e.Lx) - w.offset
 	if w.joined && v != w.startLow {
 		w.upper = v > w.startLow

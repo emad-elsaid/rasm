@@ -8,6 +8,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
@@ -82,8 +83,8 @@ func TestRichtext_Drag(t *testing.T) {
 		ctx.Press(c.X+60, c.Y+3, 0)
 		ctx.Motion(a.X, a.Y+3, 0)
 		ctx.Release(a.X, a.Y+3, 0)
-		ctx.Key("", "c", rasm.Ctrl)
-		require.Equal(t, "Title\nBody\nEnd", ctx.ClipboardGet())
+		ctx.Key("", "c", input.Ctrl)
+		require.Equal(t, "Title\nBody\nEnd", ctx.Clipboard.Get())
 		ctx.Press(b.X, b.Y+2, 0)
 		ctx.Release(b.X, b.Y+2, 0)
 		require.Empty(t, c.SelectedText())
@@ -117,8 +118,8 @@ func TestRichtext_Drag(t *testing.T) {
 			ctx.Press(0, a, 0)
 			ctx.Motion(0, b, 0)
 			ctx.Release(0, b, 0)
-			ctx.Key("", "c", rasm.Ctrl)
-			require.Equal(t, "Title\n\none two three café", ctx.ClipboardGet())
+			ctx.Key("", "c", input.Ctrl)
+			require.Equal(t, "Title\n\none two three café", ctx.Clipboard.Get())
 
 			_, drawErr := ctx.Render(r, 48, 160, false)
 			require.NoError(t, drawErr)
@@ -139,11 +140,11 @@ func TestRichtext_Press(t *testing.T) {
 
 	ctx.Press(b.X, b.Y+3, 0)
 	ctx.Release(b.X, b.Y+3, 0)
-	ctx.Press(c.X+60, c.Y+3, rasm.Shift)
-	ctx.Release(c.X+60, c.Y+3, rasm.Shift)
+	ctx.Press(c.X+60, c.Y+3, input.Shift)
+	ctx.Release(c.X+60, c.Y+3, input.Shift)
 	require.Equal(t, "second\nthird", c.SelectedText())
-	ctx.Press(a.X, a.Y+3, rasm.Shift)
-	ctx.Release(a.X, a.Y+3, rasm.Shift)
+	ctx.Press(a.X, a.Y+3, input.Shift)
+	ctx.Release(a.X, a.Y+3, input.Shift)
 	require.Equal(t, "first\n", a.SelectedText())
 }
 
@@ -188,8 +189,8 @@ func TestRichtext_SelectedText(t *testing.T) {
 			require.Empty(t, c.SelectedText())
 			require.True(t, slices.Equal(before, r.Pixels()))
 
-			ctx.Press(c.X+60, c.Y+3, rasm.Shift)
-			ctx.Release(c.X+60, c.Y+3, rasm.Shift)
+			ctx.Press(c.X+60, c.Y+3, input.Shift)
+			ctx.Release(c.X+60, c.Y+3, input.Shift)
 			require.Equal(t, "third", c.SelectedText())
 		})
 	}
@@ -207,7 +208,7 @@ func TestRichtext_SelectedText(t *testing.T) {
 
 	ctx.Press(a.X, a.Y+3, 0)
 	ctx.Release(a.X, a.Y+3, 0)
-	ctx.Key("", "a", rasm.Ctrl)
+	ctx.Key("", "a", input.Ctrl)
 
 	_, drawErr = ctx.Render(r, 100, 120, false)
 	require.NoError(t, drawErr)
@@ -287,7 +288,7 @@ func TestRichtext_SetRuns(t *testing.T) {
 	ctx, r := render(t, w, 40)
 	ctx.Press(2, 5, 0)
 	ctx.Release(2, 5, 0)
-	ctx.Key("", "a", rasm.Ctrl)
+	ctx.Key("", "a", input.Ctrl)
 	require.Equal(t, "one two three four", w.SelectedText())
 
 	runs := []Run{{Text: "New", Scale: 2, Bold: true}}

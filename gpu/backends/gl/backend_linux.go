@@ -47,9 +47,9 @@ type Backend struct {
 	freeNext  []int
 	pending   []uint32
 
-	images    *frame.Cache[imageKey, *imageEntry]
-	meshes    *frame.Cache[meshKey, *meshEntry]
-	texts     *frame.Cache[textKey, *textEntry]
+	images    *frame.Cache[frame.ImageKey, *imageEntry]
+	meshes    *frame.Cache[frame.MeshKey, *meshEntry]
+	texts     *frame.Cache[frame.TextKey, *textEntry]
 	textAvail bool
 
 	atlas                 *frame.GlyphAtlas
@@ -104,9 +104,9 @@ func newBackend(cfg Config, debug bool) (*Backend, error) {
 	b := &Backend{
 		egl:       egl,
 		gl:        gl,
-		images:    frame.NewCache[imageKey, *imageEntry](cfg.MaxTextures),
-		meshes:    frame.NewCache[meshKey, *meshEntry](cfg.MaxTextures),
-		texts:     frame.NewCache[textKey, *textEntry](cfg.MaxTextures),
+		images:    frame.NewCache[frame.ImageKey, *imageEntry](cfg.MaxTextures),
+		meshes:    frame.NewCache[frame.MeshKey, *meshEntry](cfg.MaxTextures),
+		texts:     frame.NewCache[frame.TextKey, *textEntry](cfg.MaxTextures),
 		textAvail: !cfg.NoText,
 		atlasSize: cfg.AtlasSize, atlasBytes: cfg.AtlasBytes,
 	}
@@ -1023,13 +1023,7 @@ func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
 
 	volatile := img.Key == (gpu.PixmapKey{})
 	nearest := flags&gpu.ImageNearest != 0
-	k := imageKey{w: img.W, h: img.H, format: img.Format, nearest: nearest}
-
-	if volatile {
-		k.ptr = frame.PixmapPtr(img)
-	} else {
-		k.key = img.Key
-	}
+	k := frame.ImageKeyOf(img, nearest)
 
 	if e, ok := b.images.Get(k); ok {
 		return b.cachedImage(e, img, volatile)
@@ -1045,7 +1039,7 @@ func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
 		return -1
 	}
 
-	e := &imageEntry{tex: tex, slot: b.addTexture(tex), volatile: volatile}
+	e := &imageEntry{tex: tex, slot: b.addTexture(tex)}
 	if old, ok := b.images.Put(k, e); ok {
 		b.release(old.tex, old.slot)
 	}
@@ -1095,7 +1089,7 @@ func (b *Backend) meshSlot(id *gpu.Texture, flags int) int {
 	}
 
 	nearest := flags&gpu.MeshNearest != 0
-	k := meshKey{id: weak.Make(id), nearest: nearest}
+	k := frame.MeshKey{ID: weak.Make(id), Nearest: nearest}
 
 	if e, ok := b.meshes.Get(k); ok && e.gen == gen {
 		return e.slot
@@ -1132,13 +1126,7 @@ func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]floa
 		return
 	}
 
-	k := textKey{
-		gen:    b.batch.TextResources().TextGeneration(),
-		family: b.batch.FontFamily(),
-		flags:  b.batch.FontFlags(),
-		size:   size,
-		text:   text,
-	}
+	k := b.batch.TextKey(text, size)
 	e, _ := b.texts.Get(k)
 
 	if e == nil {
@@ -1228,8 +1216,8 @@ func (b *Backend) resetAtlas() {
 }
 
 // makeText rasterizes one string with gpu.TextResources.PrepareText and uploads its mask.
-func (b *Backend) makeText(k textKey) *textEntry {
-	run, _ := b.batch.TextResources().PrepareText(k.family, k.flags, k.size, k.text)
+func (b *Backend) makeText(k frame.TextKey) *textEntry {
+	run, _ := b.batch.TextResources().PrepareText(k.Family, k.Flags, k.Size, k.Text)
 	_, w, h, ox, oy, ok := run.Mask()
 
 	if !ok || !frame.TextureFits(w, h, b.maxTexDim) {

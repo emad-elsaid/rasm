@@ -9,6 +9,7 @@ import (
 	"math/cmplx"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 )
 
 // View locates the viewer in radians, from +Z toward +X and upward toward +Y.
@@ -56,7 +57,7 @@ func (*OrientationCube) WidgetInfo() rasm.Metadata {
 		Name:     "orientationcube",
 		A11yRole: rasm.RoleGroup,
 		Flags:    rasm.ClsInteractive | rasm.ClsDrags | rasm.ClsUnclamped,
-		Cursor:   rasm.CursorHand,
+		Cursor:   input.CursorHand,
 	}
 }
 
@@ -90,7 +91,7 @@ func (w *OrientationCube) Hit(x, y int) *rasm.Base {
 }
 
 // PointerMove lights the face beneath the pointer.
-func (w *OrientationCube) PointerMove(e *rasm.InputEvent) int {
+func (w *OrientationCube) PointerMove(e *input.Event) int {
 	w.hot = w.faceAt(e.X, e.Y)
 	w.Invalidate()
 
@@ -106,7 +107,7 @@ func (w *OrientationCube) Leave() int {
 }
 
 // Press records a candidate face until the pointer starts orbiting.
-func (w *OrientationCube) Press(e *rasm.InputEvent) int {
+func (w *OrientationCube) Press(e *input.Event) int {
 	w.pressed = w.faceAt(e.X, e.Y)
 	if w.pressed == 0 {
 		return 0
@@ -121,7 +122,7 @@ func (w *OrientationCube) Press(e *rasm.InputEvent) int {
 }
 
 // Drag orbits through half a turn per cube diameter; Shift bypasses snapping.
-func (w *OrientationCube) Drag(e *rasm.InputEvent) int {
+func (w *OrientationCube) Drag(e *input.Event) int {
 	if w.pressed == 0 {
 		return 0
 	}
@@ -136,7 +137,7 @@ func (w *OrientationCube) Drag(e *rasm.InputEvent) int {
 	step := math.Pi / float64(max(1, min(w.W, w.H)))
 	yaw, pitch := -real(d)*step, imag(d)*step
 
-	if w.snap > 0 && !rasm.EvShift(e) {
+	if w.snap > 0 && !e.Shift() {
 		yaw = math.Round(yaw/w.snap) * w.snap
 		pitch = math.Round(pitch/w.snap) * w.snap
 	}
@@ -147,7 +148,7 @@ func (w *OrientationCube) Drag(e *rasm.InputEvent) int {
 }
 
 // Release completes the orbit or aligns a clicked face.
-func (w *OrientationCube) Release(e *rasm.InputEvent) int {
+func (w *OrientationCube) Release(e *input.Event) int {
 	w.Drag(e)
 
 	f := w.pressed

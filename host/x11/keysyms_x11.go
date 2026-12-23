@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/jezek/xgb/xproto"
 	"github.com/unxed/xkb-go"
 )
@@ -92,7 +92,7 @@ func keysymRune(ks xproto.Keysym) rune {
 
 // keysymText is XLookupString's text: printable characters only, no Ctrl.
 func keysymText(ks xproto.Keysym, mods int) string {
-	if mods&rasm.Ctrl != 0 {
+	if mods&input.Ctrl != 0 {
 		return ""
 	}
 

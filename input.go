@@ -5,8 +5,9 @@ package rasm
 import (
 	"slices"
 	"strconv"
-	"strings"
 	"time"
+
+	"github.com/emad-elsaid/rasm/input"
 )
 
 const (
@@ -16,82 +17,8 @@ const (
 	timerFrame          = -1 // widget frames
 )
 
-// Modifier / button state bits for input calls.
-const (
-	Shift     = 1
-	Ctrl      = 2
-	Alt       = 4
-	Button1   = 8
-	Button2   = 16
-	Button3   = 32
-	FromTouch = 64
-)
-
-// EvShift reports whether Shift was held during the event.
-func EvShift(e *InputEvent) bool {
-	return e.Mods&Shift != 0
-}
-
-// EvCtrl reports whether Ctrl was held during the event.
-func EvCtrl(e *InputEvent) bool {
-	return e.Mods&Ctrl != 0
-}
-
-// EvAlt reports whether Alt was held during the event.
-func EvAlt(e *InputEvent) bool {
-	return e.Mods&Alt != 0
-}
-
-// KeysymIs compares key names ignoring ASCII case and treats two empty names as equal.
-func KeysymIs(keysym, name string) bool {
-	if len(keysym) != len(name) {
-		return false
-	}
-
-	for i := range len(keysym) {
-		a, b := keysym[i], name[i]
-		if a >= 'A' && a <= 'Z' {
-			a += 'a' - 'A'
-		}
-
-		if b >= 'A' && b <= 'Z' {
-			b += 'a' - 'A'
-		}
-
-		if a != b {
-			return false
-		}
-	}
-
-	return true
-}
-
-// ComboParse splits a shortcut into modifiers and a key name; "ctrl++" binds the plus key.
-func ComboParse(combo string) (mods int, keysym string) {
-	s := combo
-	for {
-		plus := strings.IndexByte(s, '+')
-		if plus < 0 || plus+1 >= len(s) { // "ctrl++": the key is '+'
-			break
-		}
-
-		switch s[:plus] {
-		case "ctrl":
-			mods |= Ctrl
-		case "shift":
-			mods |= Shift
-		case "alt":
-			mods |= Alt
-		}
-
-		s = s[plus+1:]
-	}
-
-	return mods, s
-}
-
-func keyModsMatch(mods int, k *KeyBinding) bool {
-	return mods&(Shift|Ctrl|Alt) == k.Mods
+func keyModsMatch(mods int, k *keyBinding) bool {
+	return mods&(input.Shift|input.Ctrl|input.Alt) == k.Mods
 }
 
 // deepest finds the deepest visible node, including noninteractive nodes.
@@ -114,7 +41,7 @@ type pointerLocker interface {
 }
 
 // rawEvent forwards formatted event details to a node with raw events enabled.
-func rawEvent(n *Base, kind, mods int, e *InputEvent, button int) {
+func rawEvent(n *Base, kind, mods int, e *input.Event, button int) {
 	if !n.EventsEnabled() {
 		return
 	}
@@ -156,7 +83,7 @@ func rawEvent(n *Base, kind, mods int, e *InputEvent, button int) {
 	Emit(n, kind, strconv.Itoa(mods)+" "+strconv.Itoa(button), float64(a), float64(b))
 }
 
-func nodeEvent(n *Base, kind, mods int, e *InputEvent) {
+func nodeEvent(n *Base, kind, mods int, e *input.Event) {
 	rawEvent(n, kind, mods, e, 1)
 }
 
@@ -170,13 +97,6 @@ func signf(v float32) int {
 	}
 
 	return 0
-}
-
-// ComboMatches reports whether the key name and Shift, Ctrl and Alt states match combo.
-func ComboMatches(combo string, mods int, keysym string) bool {
-	want, key := ComboParse(combo)
-
-	return key != "" && mods&(Shift|Ctrl|Alt) == want && KeysymIs(keysym, key)
 }
 
 func wheelStart(target *Base, x, y int) *Base {
@@ -196,7 +116,7 @@ func wheelStart(target *Base, x, y int) *Base {
 	return target
 }
 
-func offerPrecise(n, target *Base, e InputEvent, dx, dy float32, pixels bool) bool {
+func offerPrecise(n, target *Base, e input.Event, dx, dy float32, pixels bool) bool {
 	e.WheelX, e.WheelY = dx, dy
 
 	if pixels {
@@ -208,7 +128,7 @@ func offerPrecise(n, target *Base, e InputEvent, dx, dy float32, pixels bool) bo
 	return offerWheel(n, target, e)
 }
 
-func offerStep(n, target *Base, e InputEvent, distance float32, pixels bool) bool {
+func offerStep(n, target *Base, e input.Event, distance float32, pixels bool) bool {
 	if pixels {
 		e.WheelY = distance
 	}
@@ -216,7 +136,7 @@ func offerStep(n, target *Base, e InputEvent, distance float32, pixels bool) boo
 	return offerWheel(n, target, e)
 }
 
-func offerWheel(n, target *Base, e InputEvent) bool {
+func offerWheel(n, target *Base, e input.Event) bool {
 	if target != nil {
 		raw := e
 
@@ -230,11 +150,3 @@ func offerWheel(n, target *Base, e InputEvent) bool {
 
 	return n.Meta.Flags&ClsValue != 0 && ValueWheel(n, &e) != 0
 }
-
-// Scroll phases distinguish wheel input, direct manipulation, coasting and release.
-const (
-	ScrollWheel = 1 + iota // a wheel notch or a touchpad
-	ScrollDrag             // a finger moves the content
-	ScrollFling            // the content coasts on
-	ScrollEnd              // the finger lifted
-)

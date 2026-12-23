@@ -11,6 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/tree"
@@ -72,11 +73,11 @@ func TestAttach(t *testing.T) {
 		require.Greater(t, edited, float32(2))
 		selectRow(0)
 		require.Same(t, ctx.Root, i.Selected)
-		panel.Key("", "z", rasm.Ctrl)
+		panel.Key("", "z", input.Ctrl)
 
 		require.InDelta(t, float32(5), ctx.Root.Weight, 0)
 		require.InDelta(t, float32(2), b.Weight, 0)
-		panel.Key("", "y", rasm.Ctrl)
+		panel.Key("", "y", input.Ctrl)
 		require.InDelta(t, edited, b.Weight, 0)
 		i.undoEdit()
 		require.InDelta(t, float32(2), b.Weight, 0)
@@ -84,9 +85,9 @@ func TestAttach(t *testing.T) {
 	})
 	t.Run("popup is a visual root", func(t *testing.T) {
 		pop := button.New("Menu", button.Opt{})
-		ctx.OpenPopup(pop, b, nil)
+		ctx.Popups.Open(pop, b, nil)
 
-		defer ctx.ClosePopups()
+		defer ctx.Popups.CloseAll()
 
 		pop.X, pop.Y, pop.W, pop.H = 10, 60, 100, 25
 
@@ -182,7 +183,7 @@ func TestAttach(t *testing.T) {
 
 		require.InDelta(t, before, b.Weight, 0)
 		require.Empty(t, i.undo)
-		panel.Key("", "y", rasm.Ctrl)
+		panel.Key("", "y", input.Ctrl)
 		require.NotEqual(t, before, b.Weight)
 		i.undoEdit()
 	})

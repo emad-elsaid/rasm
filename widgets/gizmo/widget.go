@@ -8,6 +8,7 @@ import (
 	"math/cmplx"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 )
 
 // Gizmo edits a transform relative to the center of its allocated rectangle.
@@ -57,7 +58,7 @@ func (*Gizmo) WidgetInfo() rasm.Metadata {
 		Name:     "gizmo",
 		A11yRole: rasm.RoleGroup,
 		Flags:    rasm.ClsInteractive | rasm.ClsDrags | rasm.ClsUnclamped,
-		Cursor:   rasm.CursorCrosshair,
+		Cursor:   input.CursorCrosshair,
 	}
 }
 
@@ -113,7 +114,7 @@ func (g *Gizmo) Hit(x, y int) *rasm.Base {
 }
 
 // PointerMove highlights the nearest handle.
-func (g *Gizmo) PointerMove(e *rasm.InputEvent) int {
+func (g *Gizmo) PointerMove(e *input.Event) int {
 	g.hot = g.pick(point(e.X, e.Y))
 	g.Invalidate()
 
@@ -129,7 +130,7 @@ func (g *Gizmo) Leave() int {
 }
 
 // Press freezes the starting model and rotation reference.
-func (g *Gizmo) Press(e *rasm.InputEvent) int {
+func (g *Gizmo) Press(e *input.Event) int {
 	g.start = point(e.X, e.Y)
 	g.active = g.pick(g.start)
 
@@ -148,7 +149,7 @@ func (g *Gizmo) Press(e *rasm.InputEvent) int {
 }
 
 // Drag applies model-space deltas, bypassing snapping while Shift is held.
-func (g *Gizmo) Drag(e *rasm.InputEvent) int {
+func (g *Gizmo) Drag(e *input.Event) int {
 	if g.active.axis == 0 {
 		return 0
 	}
@@ -158,7 +159,7 @@ func (g *Gizmo) Drag(e *rasm.InputEvent) int {
 	v := g.initial
 	step := g.snap
 
-	if rasm.EvShift(e) {
+	if e.Shift() {
 		step = 0
 	}
 
@@ -197,7 +198,7 @@ func (g *Gizmo) Drag(e *rasm.InputEvent) int {
 }
 
 // Release applies the final drag position before updating hover.
-func (g *Gizmo) Release(e *rasm.InputEvent) int {
+func (g *Gizmo) Release(e *input.Event) int {
 	if e.Dragged || e.Dx != 0 || e.Dy != 0 {
 		g.Drag(e)
 	}

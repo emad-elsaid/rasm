@@ -8,6 +8,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/stretchr/testify/require"
@@ -53,8 +54,8 @@ func TestGizmo_Drag(t *testing.T) {
 		s.Click(20, 20, 0)
 		s.Press(102, 100, 0)
 		s.Motion(125, 84, 0)
-		s.Motion(125, 84, rasm.Shift)
-		s.Release(125, 84, rasm.Shift)
+		s.Motion(125, 84, input.Shift)
+		s.Release(125, 84, input.Shift)
 		require.Equal(t, [][3]float64{{20, 20}, {23, 16}}, changes)
 		require.Equal(t, 1, clicks)
 	})

@@ -33,6 +33,13 @@ func TestCache_Bitmap(t *testing.T) {
 	require.NotNil(t, p)
 	require.Same(t, p, a.Bitmap(Checkmark(), 16, white, 0))
 	require.NotSame(t, p, b.Bitmap(Checkmark(), 16, white, 0))
+	require.Len(t, a.entries, 1)
+
+	for key := range a.entries {
+		require.Equal(t, Checkmark().Name(), key.name)
+		require.Equal(t, 16, key.size)
+		require.Equal(t, uint32(0xffffff), key.color)
+	}
 }
 
 func TestIcon_SVGBitmapWithBorder(t *testing.T) {

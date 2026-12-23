@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
@@ -108,15 +109,15 @@ func TestWindow_Transport(t *testing.T) {
 		}
 
 		tools.view.updateNetwork()
-		p.Press(chart.X+chart.W-1, chart.Y+5, rasm.Shift)
-		p.Motion(chart.X+chart.W*3/4, chart.Y+5, rasm.Shift)
+		p.Press(chart.X+chart.W-1, chart.Y+5, input.Shift)
+		p.Motion(chart.X+chart.W*3/4, chart.Y+5, input.Shift)
 
 		tools.view.network.records = append(tools.view.network.records, request{
 			id: 100, started: time.Unix(0, 0), elapsed: time.Second,
 		})
 		tools.view.updateNetwork()
-		p.Motion(chart.X+chart.W/2, chart.Y+5, rasm.Shift)
-		p.Release(chart.X+chart.W/2, chart.Y+5, rasm.Shift)
+		p.Motion(chart.X+chart.W/2, chart.Y+5, input.Shift)
+		p.Release(chart.X+chart.W/2, chart.Y+5, input.Shift)
 		require.Contains(t, tools.view.network.info.Text, "Overlapping requests: 2")
 		require.Equal(t, 1, chart.Selected())
 	})

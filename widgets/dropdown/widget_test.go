@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/enum"
 	"github.com/emad-elsaid/rasm/widgets/menu"
@@ -114,9 +115,9 @@ func TestDropdown_Press(t *testing.T) {
 		s.Click(dd.X+dd.W/2, dd.Y+dd.H/2, 0)
 
 		start := s.Frame()
-		require.Equal(t, 1, s.Ctx.PopupCount())
+		require.Equal(t, 1, s.Ctx.Popups.Len())
 
-		m := rasm.As[*menu.Menu](s.Ctx.Popup(0))
+		m := rasm.As[*menu.Menu](s.Ctx.Popups.At(0))
 		last := m.RowRect(4)
 		x, y := last.Min.X+last.Dx()/2, last.Min.Y+last.Dy()/2
 
@@ -134,7 +135,7 @@ func TestDropdown_Press(t *testing.T) {
 		require.Equal(t, last, m.RowRect(4))
 		s.Click(x, y, 0)
 		require.Equal(t, 4, int(dd.Value))
-		require.Zero(t, s.Ctx.PopupCount())
+		require.Zero(t, s.Ctx.Popups.Len())
 	})
 
 	t.Run("DropdownPressOpensMenu", func(t *testing.T) {
@@ -147,11 +148,11 @@ func TestDropdown_Press(t *testing.T) {
 		root.Add(dd)
 		ctx.Layout()
 
-		require.Equal(t, 1, dd.Press(&rasm.InputEvent{}))
-		require.Equal(t, 1, ctx.PopupCount())
+		require.Equal(t, 1, dd.Press(&input.Event{}))
+		require.Equal(t, 1, ctx.Popups.Len())
 
-		popup := ctx.Popup(0)
-		require.Same(t, dd.BaseWidget(), ctx.PopupOwner(0))
+		popup := ctx.Popups.At(0)
+		require.Same(t, dd.BaseWidget(), ctx.Popups.Owner(0))
 		require.Equal(t, 2, menu.RowCount(popup))
 		require.Equal(t, "One", menu.RowText(popup, 0))
 		require.Equal(t, "Two", menu.RowText(popup, 1))
@@ -184,13 +185,13 @@ func TestDropdown_Press(t *testing.T) {
 		root.Add(dd)
 		ctx.Layout()
 
-		require.Equal(t, 1, dd.Press(&rasm.InputEvent{}))
-		require.Equal(t, 1, ctx.PopupCount())
+		require.Equal(t, 1, dd.Press(&input.Event{}))
+		require.Equal(t, 1, ctx.Popups.Len())
 
-		popup := rasm.As[*menu.Menu](ctx.Popup(0))
+		popup := rasm.As[*menu.Menu](ctx.Popups.At(0))
 		require.NotNil(t, popup)
 		require.Equal(t, 1, popup.Hot) // the current item
-		require.Same(t, dd.BaseWidget(), ctx.PopupOwner(0))
+		require.Same(t, dd.BaseWidget(), ctx.Popups.Owner(0))
 	})
 }
 
@@ -204,7 +205,7 @@ func TestDropdown_Key(t *testing.T) {
 		{Text: "Numbers", Sub: []menu.Item{{Text: "Two", Data: 1, Description: "Second number"}}},
 	}, menu.Opts{})
 
-	popup := rasm.As[*menu.Menu](ctx.Popup(ctx.PopupCount() - 1))
+	popup := rasm.As[*menu.Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 	ctx.Layout()
 	ctx.Key("t", "t", 0)
 

@@ -12,6 +12,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/host"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -158,7 +159,7 @@ func checkSelection(win rasm.HostWindow, ta2 *textarea.Textarea) bool {
 
 		shade := int(w.Shadetop) + int(w.Shadedown-w.Shadetop)*(y-ta2.Y)/ta2.H
 
-		return rasm.ColorShade(w.InnerSel, shade)
+		return colors.Shade(w.InnerSel, shade)
 	}
 	selWant := blend(background(selY), theme.Selection)
 

@@ -6,19 +6,20 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
 
-func TestContext_ClipboardGet(t *testing.T) {
+func TestClipboard_Get(t *testing.T) {
 	a, b := NewContext(nil), NewContext(nil)
 	defer a.Free()
 	defer b.Free()
 
-	a.ClipboardSet("private")
-	require.Empty(t, b.ClipboardGet())
-	b.ClipboardSet("other")
-	require.Equal(t, "private", a.ClipboardGet())
-	require.Empty(t, (*Context)(nil).ClipboardGet())
+	a.Clipboard.Set("private")
+	require.Empty(t, b.Clipboard.Get())
+	b.Clipboard.Set("other")
+	require.Equal(t, "private", a.Clipboard.Get())
+	require.Empty(t, (*Clipboard)(nil).Get())
 
 	var wg sync.WaitGroup
 
@@ -28,9 +29,9 @@ func TestContext_ClipboardGet(t *testing.T) {
 			defer ctx.Free()
 
 			for range 100 {
-				ctx.ClipboardSet("shared")
+				ctx.Clipboard.Set("shared")
 
-				if ctx.ClipboardGet() != "shared" {
+				if ctx.Clipboard.Get() != "shared" {
 					t.Error("lost local copy")
 				}
 			}
@@ -40,13 +41,13 @@ func TestContext_ClipboardGet(t *testing.T) {
 	wg.Wait()
 }
 
-func TestContext_ClipboardSet(t *testing.T) {
+func TestClipboard_Set(t *testing.T) {
 	ctx := NewContext(nil)
 	defer ctx.Free()
 
-	ctx.ClipboardSet("")
+	ctx.Clipboard.Set("")
 
 	te := NewTextEdit("abc", true)
-	TeKey(te, ctx, "", "v", Ctrl)
+	te.Key(ctx, "", "v", input.Ctrl)
 	require.Empty(t, te.Text)
 }

@@ -13,7 +13,9 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/orderedjson"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	pane "github.com/emad-elsaid/rasm/widgets/area"
@@ -88,7 +90,6 @@ type screenMoveData struct {
 	snapType                 int
 	canExtend, extending     bool
 	x, y                     int
-	area1, area2             *pane.Area
 }
 
 type screenJoinData struct {
@@ -101,7 +102,6 @@ type screenJoinData struct {
 	currentX, currentY int
 	startX, startY     int
 	outside            bool
-	modal              bool
 }
 
 func borderPadding(rd *rasm.Renderer) float32 {
@@ -338,14 +338,14 @@ func (screen *Screen) Hit(x, y int) *rasm.Base {
 }
 
 // PointerMove updates the highlighted area under the pointer.
-func (screen *Screen) PointerMove(e *rasm.InputEvent) int {
+func (screen *Screen) PointerMove(e *input.Event) int {
 	// the area under the pointer gets the brighter outline
 	x, y := pane.FromWindow(rasm.NodeRect(screen), e.X, e.Y)
 	area := screen.areaAt(x, y)
 
 	if area != screen.active {
 		screen.active = area
-		rasm.Invalidate(screen)
+		screen.Invalidate()
 
 		return 1
 	}
@@ -419,10 +419,10 @@ func (screen *Screen) Detached(child *rasm.Base) {
 
 // SetTransparent lets the host draw the screen contents.
 func (screen *Screen) SetTransparent(on bool) {
-	rasm.Stale(screen)
+	screen.Stale()
 
 	screen.hostContent = on
-	rasm.Invalidate(screen)
+	screen.Invalidate()
 }
 
 // Transparent reports whether the host draws the screen contents.
@@ -432,7 +432,7 @@ func (screen *Screen) Transparent() bool {
 
 // SetResizeOnly restricts screen editing to dragging edges.
 func (screen *Screen) SetResizeOnly(on bool) {
-	rasm.Stale(screen)
+	screen.Stale()
 
 	screen.resizeOnly = on
 	screen.changed()
@@ -449,7 +449,7 @@ func (screen *Screen) SetLayout(layout string) bool {
 		return false
 	}
 
-	rasm.Stale(screen)
+	screen.Stale()
 
 	return screen.restoreLayout(layout)
 }
@@ -482,7 +482,7 @@ func (screen *Screen) ToggleArea(index, state int) {
 }
 
 // Press starts a corner gesture or edge drag at the pointer.
-func (screen *Screen) Press(e *rasm.InputEvent) int {
+func (screen *Screen) Press(e *input.Event) int {
 	x, y := eventSpace(rasm.NodeRect(screen), e)
 
 	screen.op = opNone
@@ -514,7 +514,7 @@ func (screen *Screen) Press(e *rasm.InputEvent) int {
 		}
 	}
 
-	if screen.areaMoveInit(x, y, rasm.EvShift(e), rasm.EvCtrl(e)) {
+	if screen.areaMoveInit(x, y, e.Shift(), e.Ctrl()) {
 		return 1
 	}
 
@@ -522,7 +522,7 @@ func (screen *Screen) Press(e *rasm.InputEvent) int {
 }
 
 // Drag updates the active screen gesture and its preview.
-func (screen *Screen) Drag(e *rasm.InputEvent) int {
+func (screen *Screen) Drag(e *input.Event) int {
 	x, y := eventSpace(rasm.NodeRect(screen), e)
 
 	switch screen.op {
@@ -547,7 +547,7 @@ func (screen *Screen) Drag(e *rasm.InputEvent) int {
 }
 
 // Release completes the active screen gesture.
-func (screen *Screen) Release(e *rasm.InputEvent) int {
+func (screen *Screen) Release(e *input.Event) int {
 	x, y := eventSpace(rasm.NodeRect(screen), e)
 	op := screen.op
 
@@ -602,38 +602,38 @@ func (screen *Screen) CursorAt(wxp, wyp int) int {
 	switch screen.op {
 	case opMove:
 		if screen.md.dirAxis == AxisV {
-			return rasm.CursorEW
+			return input.CursorEW
 		}
 
-		return rasm.CursorNS
+		return input.CursorNS
 	case opJoin:
 		return screen.areaJoinCursor()
 	case opSwap:
 		if screen.jd.sa2 != nil {
-			return rasm.CursorMove
+			return input.CursorMove
 		}
 
-		return rasm.CursorNotAllowed
+		return input.CursorNotAllowed
 	case opWindow:
-		return rasm.CursorCrosshair
+		return input.CursorCrosshair
 	}
 
 	x, y := pane.FromWindow(rasm.NodeRect(screen), wxp, wyp)
 	for _, area := range screen.areas {
 		if az := area.ActionZoneAt(x, y); az != nil && az.Type == pane.ZoneCorner {
-			return rasm.CursorCrosshair
+			return input.CursorCrosshair
 		}
 	}
 
 	if actedge := screen.edgeAt(x, y); actedge != nil {
 		if screenGeomEdgeIsHorizontal(actedge) {
-			return rasm.CursorNS
+			return input.CursorNS
 		}
 
-		return rasm.CursorEW
+		return input.CursorEW
 	}
 
-	return rasm.CursorDefault
+	return input.CursorDefault
 }
 
 // ContextItems returns the menu for the edge under the pointer.
@@ -1162,7 +1162,7 @@ func roundedCorners(rd *rasm.Renderer, space image.Rectangle, rect *rasm.Rect, c
 }
 
 func themeColor(c [4]uint8, alphaFac float32) [4]float32 {
-	out := rasm.RGBA(c)
+	out := colors.RGBA(c)
 
 	out[3] *= alphaFac
 
@@ -1175,9 +1175,9 @@ func (screen *Screen) drawEdges(rd *rasm.Renderer) {
 		return // no edges on a screen with only one editor
 	}
 
-	border := rasm.RGBA(rd.Theme.EditorBorder)
-	outline1 := rasm.RGBA(rd.Theme.EditorOutline)
-	outline2 := rasm.RGBA(rd.Theme.EditorOutlineActive)
+	border := colors.RGBA(rd.Theme.EditorBorder)
+	outline1 := colors.RGBA(rd.Theme.EditorOutline)
+	outline2 := colors.RGBA(rd.Theme.EditorOutlineActive)
 	edgeThickness := float32(pane.BorderWidth) * rd.Scale()
 
 	// Fill the border between the area and its bounds expanded by the edge thickness.
@@ -1410,7 +1410,7 @@ func (screen *Screen) drawSplitPreview(rd *rasm.Renderer, area *pane.Area, dirAx
 	space := rasm.NodeRect(screen)
 	outline := [4]float32{1, 1, 1, 0.4}
 	inner := [4]float32{1, 1, 1, 0.10}
-	border := rasm.RGBA(rd.Theme.EditorBorder)
+	border := colors.RGBA(rd.Theme.EditorBorder)
 	rect := pane.FloatRect(&area.Bounds)
 
 	if factor < 0.0001 || factor > 0.9999 {
@@ -1507,8 +1507,8 @@ func (screen *Screen) windowRect() image.Rectangle {
 
 // changed lays out the screen, notifies the host of new areas and then sends the change event.
 func (screen *Screen) changed() {
-	rasm.Relayout(screen)
-	rasm.Invalidate(screen)
+	screen.Relayout()
+	screen.Invalidate()
 
 	// Consume each notice before dispatch and rescan afterward because handlers can edit the screen.
 	for i := 0; i < len(screen.Kids); i++ {
@@ -2076,7 +2076,7 @@ func (screen *Screen) swapAreas(a, b *pane.Area) {
 	first.areaGeometry, second.areaGeometry = second.areaGeometry, first.areaGeometry
 	a.Bounds, b.Bounds = b.Bounds, a.Bounds
 
-	rasm.Relayout(screen)
+	screen.Relayout()
 }
 
 func (screen *Screen) areaDockingApply(sa1, sa2 *pane.Area, dockTarget int, factor float32) bool {
@@ -2839,7 +2839,7 @@ const (
 	ScreenFull      = pane.ScreenFull
 )
 
-func eventSpace(space image.Rectangle, e *rasm.InputEvent) (x, y int) {
+func eventSpace(space image.Rectangle, e *input.Event) (x, y int) {
 	return pane.FromWindow(space, e.X, e.Y)
 }
 
@@ -2880,8 +2880,8 @@ func (screen *Screen) areasAtEdge(x, y int) (actedge *scrEdge, sa1, sa2 *pane.Ar
 }
 
 func (screen *Screen) redraw() {
-	rasm.Relayout(screen)
-	rasm.Invalidate(screen)
+	screen.Relayout()
+	screen.Invalidate()
 }
 
 func (screen *Screen) areaMoveLimits(dirAxis int) (bigger, smaller int) {
@@ -2944,7 +2944,6 @@ func (screen *Screen) areaMoveInit(x, y int, extend, snap bool) bool {
 		return false
 	}
 
-	_, screen.md.area1, screen.md.area2 = screen.areasAtEdge(x, y)
 	if screenGeomEdgeIsHorizontal(actedge) {
 		screen.md.dirAxis = AxisH
 	} else {
@@ -3084,14 +3083,14 @@ func (screen *Screen) areaMoveApply(delta int) {
 	}
 }
 
-func (screen *Screen) areaMoveDrag(e *rasm.InputEvent, x, y int) {
+func (screen *Screen) areaMoveDrag(e *input.Event, x, y int) {
 	// Shift toggles extending to every aligned edge, Ctrl snapping.
-	if rasm.EvShift(e) != screen.md.extending && screen.md.canExtend {
-		screen.areaMoveReinit(rasm.EvShift(e), screen.md.x, screen.md.y)
+	if e.Shift() != screen.md.extending && screen.md.canExtend {
+		screen.areaMoveReinit(e.Shift(), screen.md.x, screen.md.y)
 	}
 
 	if screen.md.snapType != snapBiggerSmallerOnly {
-		if rasm.EvCtrl(e) {
+		if e.Ctrl() {
 			screen.md.snapType = snapFractionAndAdjacent
 		} else {
 			screen.md.snapType = snapAreaGrid
@@ -3123,8 +3122,8 @@ func (screen *Screen) areaMoveExit(changed bool) {
 
 // -- corner gestures: split, join, dock, swap, new window --------------
 
-func areaDockingSnap(pos float32, e *rasm.InputEvent) float32 {
-	alt, ctrl := rasm.EvAlt(e), rasm.EvCtrl(e)
+func areaDockingSnap(pos float32, e *input.Event) float32 {
+	alt, ctrl := e.Alt(), e.Ctrl()
 	accel := float32(2.0)
 
 	if alt || ctrl {
@@ -3196,7 +3195,7 @@ func areaCanJoinAt(jd *screenJoinData, ex, ey, minX, minY int) bool {
 	return false
 }
 
-func (screen *Screen) areaDockingTarget(e *rasm.InputEvent, ex, ey int) int {
+func (screen *Screen) areaDockingTarget(e *input.Event, ex, ey int) int {
 	if screen.jd.sa2 == nil || screen.jd.sa1 == screen.jd.sa2 {
 		return dockNone
 	}
@@ -3287,7 +3286,7 @@ func (screen *Screen) areaSplitSnap(vertical bool, pos, origin, span int, fac fl
 	return fracFac
 }
 
-func (screen *Screen) areaSplitFactor(e *rasm.InputEvent, ex, ey int) float32 {
+func (screen *Screen) areaSplitFactor(e *input.Event, ex, ey int) float32 {
 	sa1 := screen.jd.sa1
 	vertical := screen.jd.splitDir == AxisV
 	pos, origin, span := ey, sa1.Bounds.Min.Y, (sa1.Bounds.Dy()+1)+1
@@ -3298,7 +3297,7 @@ func (screen *Screen) areaSplitFactor(e *rasm.InputEvent, ex, ey int) float32 {
 
 	fac := float32(pos-origin) / float32(span)
 	switch {
-	case rasm.EvCtrl(e):
+	case e.Ctrl():
 		fac = screen.areaSplitSnap(vertical, pos, origin, span, fac)
 	case fac >= 0.48 && fac < 0.5:
 		fac = 0.499999
@@ -3317,7 +3316,7 @@ func (screen *Screen) areaSplitFactor(e *rasm.InputEvent, ex, ey int) float32 {
 	return 0.5
 }
 
-func (screen *Screen) areaJoinUpdateData(e *rasm.InputEvent) {
+func (screen *Screen) areaJoinUpdateData(e *input.Event) {
 	x, y := eventSpace(rasm.NodeRect(screen), e)
 
 	screen.jd.currentX = e.X
@@ -3367,37 +3366,37 @@ func (screen *Screen) areaJoinUpdateData(e *rasm.InputEvent) {
 func (screen *Screen) areaJoinCursor() int {
 	if screen.jd.sa2 == nil && screen.jd.dockTarget == dockNone {
 		if screen.jd.outside {
-			return rasm.CursorCrosshair
+			return input.CursorCrosshair
 		}
 
-		return rasm.CursorNotAllowed
+		return input.CursorNotAllowed
 	}
 
 	if screen.jd.sa1 != nil && screen.jd.sa1 == screen.jd.sa2 {
 		if screen.jd.splitFac >= 0.0001 {
 			if screen.jd.splitDir == AxisV {
-				return rasm.CursorEW
+				return input.CursorEW
 			}
 
-			return rasm.CursorNS
+			return input.CursorNS
 		}
 
-		return rasm.CursorCrosshair
+		return input.CursorCrosshair
 	}
 
 	if screen.jd.dir != dirNone {
 		if dirIsVertical(screen.jd.dir) {
-			return rasm.CursorNS
+			return input.CursorNS
 		}
 
-		return rasm.CursorEW
+		return input.CursorEW
 	}
 
 	if screen.jd.dockTarget != dockNone {
-		return rasm.CursorMove
+		return input.CursorMove
 	}
 
-	return rasm.CursorCrosshair
+	return input.CursorCrosshair
 }
 
 func (screen *Screen) areaWindowRequest(area *pane.Area) {
@@ -3457,13 +3456,13 @@ func (screen *Screen) areaJoinApply(x, y int) {
 
 // -- the screen's pointer handling -------------------------------------
 
-func cornerModifier(e *rasm.InputEvent) int {
+func cornerModifier(e *input.Event) int {
 	// Shift-drag duplicates the area in a new window; Ctrl-drag swaps areas.
-	if rasm.EvShift(e) {
+	if e.Shift() {
 		return 1
 	}
 
-	if rasm.EvCtrl(e) {
+	if e.Ctrl() {
 		return 2
 	}
 
@@ -3473,7 +3472,7 @@ func cornerModifier(e *rasm.InputEvent) int {
 type modalHost struct{ *Screen }
 
 // PointerMove updates the split or join preview under the pointer.
-func (screen modalHost) PointerMove(e *rasm.InputEvent) int {
+func (screen modalHost) PointerMove(e *input.Event) int {
 	x, y := eventSpace(rasm.NodeRect(screen), e)
 
 	switch screen.op {
@@ -3497,7 +3496,7 @@ func (screen modalHost) PointerMove(e *rasm.InputEvent) int {
 }
 
 // Press applies the pending operation and ends modal input.
-func (screen modalHost) Press(e *rasm.InputEvent) int {
+func (screen modalHost) Press(e *input.Event) int {
 	x, y := eventSpace(rasm.NodeRect(screen), e)
 	op := screen.op
 
@@ -3523,7 +3522,6 @@ func (screen modalHost) Press(e *rasm.InputEvent) int {
 func (screen modalHost) Destroy() {
 	if screen.Screen != nil {
 		screen.op = opNone
-		screen.jd.modal = false
 		screen.redraw()
 	}
 }
@@ -3537,7 +3535,6 @@ func (screen *Screen) modalBegin(op int) {
 	tool := screenmodal.New(modalHost{screen})
 
 	screen.op = op
-	screen.jd.modal = true
 
 	ctx.BeginModal(tool)
 }
@@ -3597,7 +3594,7 @@ func (screen *Screen) areaTouchMenu(area *pane.Area, wx, wy int) {
 	}
 
 	request := menu.Request{
-		N: &area.Base, Kind: rasm.EvContextClick, Mods: rasm.FromTouch, X: wx, Y: wy,
+		N: &area.Base, Kind: rasm.EvContextClick, Mods: input.FromTouch, X: wx, Y: wy,
 		Title: "Area Options", Items: items,
 	}
 	if !ctx.Deliver(area, request) {
@@ -3696,7 +3693,7 @@ func (screen *Screen) snapAdjacent(axis, mCursor, mMin, mSpan, mCursorFinal, sna
 	return mCursorFinal
 }
 
-func (screen *Screen) dockAlongAxis(e *rasm.InputEvent, pos, size int, fac, minimum float32, near, far int) int {
+func (screen *Screen) dockAlongAxis(e *input.Event, pos, size int, fac, minimum float32, near, far int) int {
 	if fac > 0.4 && fac < 0.6 {
 		return DockCenter
 	}

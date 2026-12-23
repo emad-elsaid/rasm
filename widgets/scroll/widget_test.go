@@ -7,6 +7,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
 
@@ -191,9 +192,9 @@ func TestViewport_Press(t *testing.T) {
 	rd := rasm.NewRenderer()
 	sc, _ := newWrapProbe(t, 100, 200, 300, 300)
 	settleScroll(rd, sc, 200, 100)
-	sc.Press(&rasm.InputEvent{Y: 40})
+	sc.Press(&input.Event{Y: 40})
 	require.Equal(t, 70, sc.Scroll)
-	sc.Drag(&rasm.InputEvent{Dy: 67})
+	sc.Drag(&input.Event{Dy: 67})
 	require.Equal(t, 200, sc.Scroll)
 }
 
@@ -298,12 +299,12 @@ func TestViewport_MaxScroll(t *testing.T) {
 		require.Equal(t, 300, content.H) // at least the content, not the view
 
 		// wheel scrolls down by 2 units per notch; clamps at the end
-		sc.Wheel(&rasm.InputEvent{Delta: -1})
+		sc.Wheel(&input.Event{Delta: -1})
 		require.Equal(t, 50+2*rasm.Unit(), sc.Scroll)
 
 		sc.Scroll = sc.maxScroll(rd)
 		sc.wheelRem = -5 // a carried sub-pixel remainder is dropped at the end
-		sc.Wheel(&rasm.InputEvent{Delta: -1, WheelY: -1})
+		sc.Wheel(&input.Event{Delta: -1, WheelY: -1})
 		require.Equal(t, sc.maxScroll(rd), sc.Scroll)
 		require.Zero(t, sc.wheelRem)
 	})

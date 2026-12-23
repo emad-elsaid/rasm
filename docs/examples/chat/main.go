@@ -10,6 +10,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/autocomplete"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -81,7 +82,7 @@ func newChat() *chat {
 
 	c.app.Root.SetEvents(true)
 	rasm.On(c.app.Root, rasm.Handlers{Key: func(_ rasm.Widget, _, key string, mods int) {
-		if rasm.ComboMatches("ctrl+shift+p", mods, key) {
+		if input.Matches("ctrl+shift+p", mods, key) {
 			c.app.Ctx.KeyTaken()
 			c.commands()
 		}

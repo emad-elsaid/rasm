@@ -15,6 +15,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
@@ -291,7 +292,7 @@ func TestWindow_DragStart(t *testing.T) {
 
 			defer cursor(exec.Command("swaymsg", "seat seat0 cursor release button1"))
 
-			wait("press", func() bool { return h.buttons == rasm.Button1 })
+			wait("press", func() bool { return h.buttons == input.Button1 })
 			require.True(t, win.DragStart("hello", []string{"file:///tmp/a"}))
 			cursor(exec.Command("swaymsg", "seat seat0 cursor move 1 0"))
 			wait("drag entry", func() bool { return h.drag != nil && h.drag.win == win })

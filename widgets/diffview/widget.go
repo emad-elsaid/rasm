@@ -7,9 +7,9 @@ import (
 	"image"
 	"strings"
 
-	"github.com/emad-elsaid/rasm/widgets/list"
-
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/list"
 )
 
 // Hunk identifies a foldable section by its original @@ heading.
@@ -116,8 +116,8 @@ func (w *DiffView) Measure(rd *rasm.Renderer) (float32, float32) {
 }
 
 // Wheel scrolls the patch by display rows.
-func (w *DiffView) Wheel(e *rasm.InputEvent) int {
-	if rasm.EvShift(e) {
+func (w *DiffView) Wheel(e *input.Event) int {
+	if e.Shift() {
 		return 0
 	}
 
@@ -127,7 +127,7 @@ func (w *DiffView) Wheel(e *rasm.InputEvent) int {
 }
 
 // Press toggles the hunk under a header click.
-func (w *DiffView) Press(e *rasm.InputEvent) int {
+func (w *DiffView) Press(e *input.Event) int {
 	i := w.view.First + (e.Y-w.Y)/rasm.RendererOf(w).Unit()
 	if i < 0 || i >= len(w.rows) || w.rows[i].header == 0 {
 		return 0
@@ -190,7 +190,7 @@ func (w *DiffView) rebuild() {
 	}
 
 	w.view.First = min(w.view.First, w.view.LastStart(&w.Base, rasm.RendererOf(w), len(w.rows)))
-	rasm.Invalidate(w)
+	w.Invalidate()
 }
 
 func (w *DiffView) addSplit(i, pair int) int {

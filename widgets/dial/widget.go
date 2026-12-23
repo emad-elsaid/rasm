@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
@@ -66,7 +68,7 @@ func (*Dial) WidgetInfo() rasm.Metadata {
 		A11yRole: rasm.RoleSlider,
 		Flags:    rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags,
 		Caps:     rasm.CapTabStop | rasm.CapNoIme,
-		Cursor:   rasm.CursorCrosshair,
+		Cursor:   input.CursorCrosshair,
 	}
 }
 
@@ -108,15 +110,15 @@ func (w *Dial) StepBy(dir int) {
 }
 
 // Key nudges on arrows and jumps to limits on Home and End.
-func (w *Dial) Key(e *rasm.InputEvent) int {
+func (w *Dial) Key(e *input.Event) int {
 	switch {
-	case rasm.KeysymIs(e.Keysym, "Left"), rasm.KeysymIs(e.Keysym, "Down"):
+	case input.KeysymIs(e.Keysym, "Left"), input.KeysymIs(e.Keysym, "Down"):
 		w.StepBy(-1)
-	case rasm.KeysymIs(e.Keysym, "Right"), rasm.KeysymIs(e.Keysym, "Up"):
+	case input.KeysymIs(e.Keysym, "Right"), input.KeysymIs(e.Keysym, "Up"):
 		w.StepBy(1)
-	case rasm.KeysymIs(e.Keysym, "Home"):
+	case input.KeysymIs(e.Keysym, "Home"):
 		w.SetValue(w.Vmin)
-	case rasm.KeysymIs(e.Keysym, "End"):
+	case input.KeysymIs(e.Keysym, "End"):
 		w.SetValue(w.Vmax)
 	default:
 		return scalar.Btoi(rasm.ValueKey(w, e))
@@ -126,12 +128,12 @@ func (w *Dial) Key(e *rasm.InputEvent) int {
 }
 
 // Wheel adjusts the value on Ctrl-scroll.
-func (w *Dial) Wheel(e *rasm.InputEvent) int {
+func (w *Dial) Wheel(e *input.Event) int {
 	return rasm.ValueWheel(w, e)
 }
 
 // Press picks an absolute angle on the dial, ignoring its center and caption.
-func (w *Dial) Press(e *rasm.InputEvent) int {
+func (w *Dial) Press(e *input.Event) int {
 	x, y, r := w.geometry(rasm.RendererOf(w))
 	if math.Hypot(float64(e.X)-x, float64(e.Y)-y) > r {
 		return 0
@@ -145,7 +147,7 @@ func (w *Dial) Press(e *rasm.InputEvent) int {
 }
 
 // Drag follows the angle without wrapping across the gap between stops.
-func (w *Dial) Drag(e *rasm.InputEvent) int {
+func (w *Dial) Drag(e *input.Event) int {
 	if !w.dragging {
 		return 0
 	}
@@ -174,7 +176,7 @@ func (w *Dial) Drag(e *rasm.InputEvent) int {
 }
 
 // Release applies the final drag angle before ending angular tracking.
-func (w *Dial) Release(e *rasm.InputEvent) int {
+func (w *Dial) Release(e *input.Event) int {
 	if e.Dragged || e.Dx != 0 || e.Dy != 0 {
 		w.Drag(e)
 	}
@@ -202,7 +204,7 @@ func (w *Dial) Draw(rd *rasm.Renderer) {
 	c := rd.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
 	x, y, r := w.geometry(rd)
 	cx, cy, rad := float32(x), float32(y), float32(r)
-	rd.R.Circle(cx, cy, rad*.78, 0, rasm.RGBA(c.Inner))
+	rd.R.Circle(cx, cy, rad*.78, 0, colors.RGBA(c.Inner))
 
 	fraction := (w.Value - w.Vmin) / (w.Vmax - w.Vmin)
 
@@ -221,12 +223,12 @@ func (w *Dial) Draw(rd *rasm.Renderer) {
 			length = .83
 		}
 
-		rd.R.Line(cx+length*dx, cy+length*dy, cx+dx, cy+dy, 2*rd.Scale(), rasm.RGBA(col))
+		rd.R.Line(cx+length*dx, cy+length*dy, cx+dx, cy+dy, 2*rd.Scale(), colors.RGBA(col))
 	}
 
 	sin, cos := math.Sincos((2*fraction - 1) * halfSweep)
 	dx, dy := rad*float32(sin), -rad*float32(cos)
-	rd.R.Line(cx+.49*dx, cy+.49*dy, cx+.74*dx, cy+.74*dy, 3*rd.Scale(), rasm.RGBA(c.Text))
+	rd.R.Line(cx+.49*dx, cy+.49*dy, cx+.74*dx, cy+.74*dy, 3*rd.Scale(), colors.RGBA(c.Text))
 
 	box := rasm.NodeRect(w)
 

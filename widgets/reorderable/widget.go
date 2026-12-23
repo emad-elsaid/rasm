@@ -8,6 +8,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
 )
@@ -31,7 +32,7 @@ func New(o Opt, children ...rasm.Widget) *Reorderable {
 func (*Reorderable) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
 		Name: "reorderable", A11yRole: rasm.RoleGroup,
-		Flags: rasm.ClsInteractive | rasm.ClsDrags, DragCursor: rasm.CursorMove,
+		Flags: rasm.ClsInteractive | rasm.ClsDrags, DragCursor: input.CursorMove,
 	}
 }
 
@@ -93,7 +94,7 @@ func (w *Reorderable) Move(from, to int) {
 
 	w.Kids[to] = c
 	w.Relayout()
-	rasm.Invalidate(w)
+	w.Invalidate()
 
 	if w.onMove != nil {
 		w.onMove(from, to)
@@ -101,7 +102,7 @@ func (w *Reorderable) Move(from, to int) {
 }
 
 // Press starts a drag only inside a grip.
-func (w *Reorderable) Press(e *rasm.InputEvent) int {
+func (w *Reorderable) Press(e *input.Event) int {
 	c := w.childAt(e)
 	left := scalar.IRound(w.LayoutRect.Xmin + w.Inset(rasm.RendererOf(w)))
 
@@ -111,26 +112,26 @@ func (w *Reorderable) Press(e *rasm.InputEvent) int {
 
 	w.source, w.target = c, c
 	w.grabY, w.dragY = e.Y-c.Y, c.Y
-	rasm.Invalidate(w)
+	w.Invalidate()
 
 	return 1
 }
 
 // Drag previews the final position without mutating child order.
-func (w *Reorderable) Drag(e *rasm.InputEvent) int {
+func (w *Reorderable) Drag(e *input.Event) int {
 	if w.source == nil {
 		return 0
 	}
 
 	w.target = w.childAt(e)
 	w.dragY = e.Y - w.grabY
-	rasm.Invalidate(w)
+	w.Invalidate()
 
 	return 1
 }
 
 // Release commits a drop over a visible child or its grip.
-func (w *Reorderable) Release(e *rasm.InputEvent) int {
+func (w *Reorderable) Release(e *input.Event) int {
 	if w.source == nil {
 		return 0
 	}
@@ -145,7 +146,7 @@ func (w *Reorderable) Release(e *rasm.InputEvent) int {
 // Cancel discards the preview.
 func (w *Reorderable) Cancel() {
 	w.source, w.target = nil, nil
-	rasm.Invalidate(w)
+	w.Invalidate()
 }
 
 // Detach releases the row's paint tracks and cancels a preview that depends on it.
@@ -184,7 +185,7 @@ func (w *Reorderable) drawChild(rd *rasm.Renderer, c *rasm.Base) {
 	rasm.DrawTree(c, rd)
 }
 
-func (w *Reorderable) childAt(e *rasm.InputEvent) *rasm.Base {
+func (w *Reorderable) childAt(e *input.Event) *rasm.Base {
 	if !w.Contains(e.X, e.Y) {
 		return nil
 	}

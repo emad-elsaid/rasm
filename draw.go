@@ -5,6 +5,7 @@ package rasm
 import (
 	"image"
 
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
@@ -58,62 +59,14 @@ func srgbToGrayscaleByte(c [3]uint8) int {
 	return (54*int(c[0]) + 182*int(c[1]) + 19*int(c[2])) / 255
 }
 
-// RGBToHSL converts normalized RGB to HSL with hue measured in turns.
-func RGBToHSL(r, g, b float32) (h, s, l float32) {
-	cmax := max(r, g, b)
-	cmin := min(r, g, b)
-
-	l = min(1, (cmax+cmin)/2)
-
-	if cmax == cmin {
-		return 0, 0, l
-	}
-
-	d := cmax - cmin
-	if l > 0.5 {
-		s = d / (2 - cmax - cmin)
-	} else {
-		s = d / (cmax + cmin)
-	}
-
-	switch cmax {
-	case r:
-		h = (g - b) / d
-		if g < b {
-			h += 6
-		}
-	case g:
-		h = (b-r)/d + 2
-	default:
-		h = (r-g)/d + 4
-	}
-
-	return h / 6, s, l
-}
-
-// HSLToRGB converts HSL with hue in turns to normalized RGB.
-func HSLToRGB(h, s, l float32) (r, g, b float32) {
-	nr := scalar.FAbs(h*6-3) - 1
-	ng := 2 - scalar.FAbs(h*6-2)
-	nb := 2 - scalar.FAbs(h*6-4)
-
-	nr = scalar.ClampF(nr, 0, 1)
-	nb = scalar.ClampF(nb, 0, 1)
-	ng = scalar.ClampF(ng, 0, 1)
-
-	chroma := (1 - scalar.FAbs(2*l-1)) * s
-
-	return (nr-0.5)*chroma + l, (ng-0.5)*chroma + l, (nb-0.5)*chroma + l
-}
-
 func colorMulHSL(ch *[3]uint8, hFactor, sFactor, lFactor float32) {
-	h, s, l := RGBToHSL(float32(ch[0])/255, float32(ch[1])/255, float32(ch[2])/255)
+	h, s, l := colors.RGBToHSL(float32(ch[0])/255, float32(ch[1])/255, float32(ch[2])/255)
 
 	h *= hFactor
 	s *= sFactor
 	l *= lFactor
 
-	r, g, b := HSLToRGB(h, s, l)
+	r, g, b := colors.HSLToRGB(h, s, l)
 
 	ch[0] = uint8(scalar.ClampF(r*255+0.5, 0, 255))
 	ch[1] = uint8(scalar.ClampF(g*255+0.5, 0, 255))
@@ -406,15 +359,5 @@ func listHover(w *WCol, state int) {
 		} else {
 			w.Inner[3] = 20
 		}
-	}
-}
-
-// ARGB converts a packed 0xAARRGGBB color to normalized RGBA components.
-func ARGB(c uint32) [4]float32 {
-	return [4]float32{
-		float32((c>>16)&0xff) / 255,
-		float32((c>>8)&0xff) / 255,
-		float32(c&0xff) / 255,
-		float32(c>>24) / 255,
 	}
 }

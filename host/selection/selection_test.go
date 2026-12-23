@@ -242,6 +242,7 @@ func TestResolveHost(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, Software, ri.Name)
 		require.Equal(t, Software, ri.Mode)
+		require.Equal(t, []string{Software}, namesR(ri.Candidates))
 		require.Equal(t, X11, ri.Host)
 	})
 

@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/host"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
@@ -65,8 +66,8 @@ func TestApp_NewWindow(t *testing.T) {
 
 		a.Ctx.On = func(e rasm.Event) { observed = e }
 		a.ContextMenu(value.X+5, value.Y+5, 0)
-		require.Equal(t, 1, a.Ctx.PopupCount())
-		require.Same(t, value.BaseWidget(), a.Ctx.Popup(0).Parent)
+		require.Equal(t, 1, a.Ctx.Popups.Len())
+		require.Same(t, value.BaseWidget(), a.Ctx.Popups.At(0).Parent)
 
 		contextClick := observed.EventKind() == rasm.BuiltinKind(rasm.EvContextClick)
 		require.True(t, contextClick)
@@ -228,11 +229,11 @@ func TestApp_NewWindowWith(t *testing.T) {
 		hot := 0
 
 		a.Bind("ctrl+s", func() { hot++ })
-		require.Equal(t, 1, a.Key("", "s", 0, rasm.Ctrl))
+		require.Equal(t, 1, a.Key("", "s", 0, input.Ctrl))
 		require.Equal(t, 1, hot)
 		require.Zero(t, a.Key("", "s", 0, 0)) // no binding: the key goes nowhere
 		require.Equal(t, 1, hot)
-		a.KeyRelease("s", rasm.Ctrl)
+		a.KeyRelease("s", input.Ctrl)
 		a.Magnify(x, y, 1.1, 0)
 		a.Rotate(x, y, 10, 0)
 
@@ -548,7 +549,7 @@ func TestWindow_Press(t *testing.T) {
 		require.NoError(t, renderErr)
 		require.Zero(t, regions)
 		require.Nil(t, a.RenderRaster(10, 10, true))
-		require.Equal(t, rasm.CursorDefault, a.Cursor())
+		require.Equal(t, input.CursorDefault, a.Cursor())
 		require.Nil(t, a.Add(label.New("x", label.Opt{})))
 
 		_, err := a.Open()
@@ -564,7 +565,7 @@ func TestWindow_Press(t *testing.T) {
 		var a *app.Window
 
 		require.Nil(t, a.Add(column.New(column.Opt{}).BaseWidget()))
-		require.Equal(t, rasm.CursorDefault, a.Cursor())
+		require.Equal(t, input.CursorDefault, a.Cursor())
 
 		regions, renderErr := a.Render(1, 1, true)
 		require.NoError(t, renderErr)
@@ -595,7 +596,7 @@ func checkRasterAndClose(t *testing.T, a *app.Window) {
 	require.NotSame(t, r, small)
 	require.Equal(t, 100, small.Width())
 
-	require.Equal(t, rasm.CursorDefault, a.Cursor())
+	require.Equal(t, input.CursorDefault, a.Cursor())
 	a.Close()
 	require.Nil(t, a.Ctx)
 	require.Nil(t, a.Host)
@@ -1099,7 +1100,7 @@ func TestWindow_Render(t *testing.T) {
 
 	a.Bind("ctrl+s", func() { pressed++ })
 	a.Bind("ctrl+s", nil)
-	require.Equal(t, rasm.CursorDefault, a.Cursor())
+	require.Equal(t, input.CursorDefault, a.Cursor())
 
 	regions, renderErr := a.Render(0, 0, true)
 	require.NoError(t, renderErr)

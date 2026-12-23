@@ -7,7 +7,9 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -41,12 +43,12 @@ func colorRig(t *testing.T) (*rasm.Context, *swatch.Swatch) {
 
 func openPicker(t *testing.T, ctx *rasm.Context, sw *swatch.Swatch) *colorpicker.ColorPicker {
 	t.Helper()
-	sw.Press(&rasm.InputEvent{})
-	require.Equal(t, 1, ctx.PopupCount())
+	sw.Press(&input.Event{})
+	require.Equal(t, 1, ctx.Popups.Len())
 
-	picker := rasm.As[*colorpicker.ColorPicker](ctx.Popup(0))
+	picker := rasm.As[*colorpicker.ColorPicker](ctx.Popups.At(0))
 	require.NotNil(t, picker)
-	require.Equal(t, sw.BaseWidget(), ctx.PopupOwner(0))
+	require.Equal(t, sw.BaseWidget(), ctx.Popups.Owner(0))
 
 	return picker
 }
@@ -112,20 +114,20 @@ func TestNew(t *testing.T) {
 		// an outside click closes it
 		ctx.Press(2, 2, 0)
 		ctx.Release(2, 2, 0)
-		require.Zero(t, ctx.PopupCount())
+		require.Zero(t, ctx.Popups.Len())
 
 		// Escape closes it too
 		picker = openPicker(t, ctx, sw)
 		ctx.Key("", "Escape", 0)
-		require.Zero(t, ctx.PopupCount())
+		require.Zero(t, ctx.Popups.Len())
 
 		_ = picker
 
 		// the swatch's own press toggles (the owns-popup branch)
 		picker = openPicker(t, ctx, sw)
-		require.Len(t, ctx.Popups, 1)
-		sw.Press(&rasm.InputEvent{})
-		require.Zero(t, ctx.PopupCount())
+		require.Equal(t, 1, ctx.Popups.Len())
+		sw.Press(&input.Event{})
+		require.Zero(t, ctx.Popups.Len())
 
 		_ = picker
 	})
@@ -285,14 +287,14 @@ func TestColorPicker_HexChanged(t *testing.T) {
 		require.Equal(t, [3]float32{0, 1, 0}, swatchRGB(sw))
 
 		// ParseHex takes "#rrggbbaa" over its alpha argument
-		c, ok := rasm.ParseHex("#11223344", 0.5)
+		c, ok := colors.ParseHex("#11223344", 0.5)
 		require.True(t, ok)
 		require.InDelta(t, 0x11/255.0, c[0], 1e-6)
 		require.InDelta(t, 0x22/255.0, c[1], 1e-6)
 		require.InDelta(t, 0x33/255.0, c[2], 1e-6)
 		require.InDelta(t, 0x44/255.0, c[3], 1e-6)
 
-		_, ok = rasm.ParseHex("#12345", 0)
+		_, ok = colors.ParseHex("#12345", 0)
 		require.False(t, ok)
 	})
 

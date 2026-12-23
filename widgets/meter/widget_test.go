@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/stretchr/testify/require"
@@ -93,9 +94,9 @@ func TestMeter_Draw(t *testing.T) {
 	m.Value = 0.5
 	m.Draw(rd)
 
-	fill := rasm.RGBA(rd.ThemeSnapshot().Progress.Item)
+	fill := colors.RGBA(rd.ThemeSnapshot().Progress.Item)
 	require.InDelta(t, fill[2], float64(pixelAtRow10(r, 10)&0xFF)/255, 0.02)
 
-	track := rasm.RGBA(rd.ThemeSnapshot().Progress.Inner)
+	track := colors.RGBA(rd.ThemeSnapshot().Progress.Inner)
 	require.InDelta(t, track[2], float64(pixelAtRow10(r, 90)&0xFF)/255, 0.02)
 }

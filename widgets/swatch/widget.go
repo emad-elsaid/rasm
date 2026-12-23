@@ -7,6 +7,8 @@ import (
 	"fmt"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 )
@@ -86,7 +88,7 @@ func (w *Swatch) ToText() (string, bool) {
 
 // FromText accepts hex colors and uses the current alpha when omitted.
 func (w *Swatch) FromText(s string) bool {
-	c, ok := rasm.ParseHex(s, w.Color[3])
+	c, ok := colors.ParseHex(s, w.Color[3])
 	if !ok {
 		return false
 	}
@@ -119,14 +121,14 @@ func (w *Swatch) Activate() {
 	}
 
 	if picker != nil {
-		ctx.OpenPopup(picker, owner, nil)
+		ctx.Popups.Open(picker, owner, nil)
 	}
 }
 
 // Press toggles the popup owned by this swatch.
-func (w *Swatch) Press(e *rasm.InputEvent) int {
+func (w *Swatch) Press(e *input.Event) int {
 	if w.ownsPopup() {
-		w.Ctx().ClosePopups()
+		w.Ctx().Popups.CloseAll()
 	} else {
 		w.Activate()
 	}
@@ -158,11 +160,11 @@ func (w *Swatch) Draw(rd *rasm.Renderer) {
 	col := rd.WidgetState(&rd.Theme.Regular, st)
 	// Show opaque color on the left and apply alpha on the right.
 	opaque := [4]float32{w.Color[0], w.Color[1], w.Color[2], 1}
-	rd.WidgetSwatch(&col, r, st, w.Corners, opaque)
+	rd.Control(&col).Swatch(r, st, w.Corners, opaque)
 
 	if w.Color[3] < 1 {
 		rd.ClipPush(r.Min.X+r.Dx()/2, r.Min.Y-2, r.Dx(), r.Dy()+4)
-		rd.WidgetSwatch(&col, r, st, w.Corners, w.Color)
+		rd.Control(&col).Swatch(r, st, w.Corners, w.Color)
 		rd.ClipPop()
 	}
 }
@@ -193,7 +195,8 @@ func (w *Swatch) ownsPopup() bool {
 		return false
 	}
 
-	for _, p := range ctx.Popups {
+	for index := range ctx.Popups.Len() {
+		p := ctx.Popups.At(index)
 		if p.Parent == &w.Base {
 			return true
 		}

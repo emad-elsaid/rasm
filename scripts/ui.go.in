@@ -73,7 +73,7 @@ func probeNode(ctx *rasm.Context, n *rasm.Base) map[string]any {
 	}
 
 	return map[string]any{
-		"type": n.Type(), "bounds": n.Shown, "focused": n == ctx.Focus,
+		"type": n.Type(), "bounds": rasm.NodeRect(n), "focused": n == ctx.Focus,
 		"hovered": n == ctx.Hover, "grabbed": n == ctx.Grab, "children": children,
 	}
 }

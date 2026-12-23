@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/stretchr/testify/require"
@@ -86,14 +87,14 @@ func TestTabs_Arrange(t *testing.T) {
 		// the second tab starts after the first's text width + 2 units + 2 px
 		tx, tw := tabGeom(rd, tabs, 1)
 		require.Positive(t, tx)
-		tabs.Press(&rasm.InputEvent{X: tx + tw/2, Y: 5})
+		tabs.Press(&input.Event{X: tx + tw/2, Y: 5})
 		require.Equal(t, 1, tabs.Current)
 		tabs.Arrange(rd)
 		require.NotZero(t, p2.Visible())
 		require.Zero(t, p1.Visible())
 
 		// Ctrl+wheel cycles (delta > 0 goes back)
-		tabs.Wheel(&rasm.InputEvent{Mods: rasm.Ctrl, Delta: 1})
+		tabs.Wheel(&input.Event{Mods: input.Ctrl, Delta: 1})
 		require.Equal(t, 0, tabs.Current)
 	})
 
@@ -107,7 +108,7 @@ func TestTabs_Arrange(t *testing.T) {
 
 		x, _ := tabGeom(rd, n, 0)
 		require.Equal(t, n.X, x)
-		require.Zero(t, n.Wheel(&rasm.InputEvent{Y: n.Y + 2, Delta: -1}))
+		require.Zero(t, n.Wheel(&input.Event{Y: n.Y + 2, Delta: -1}))
 		require.Zero(t, n.ScrollX)
 	})
 
@@ -320,29 +321,29 @@ func TestTabs_Wheel(t *testing.T) {
 		rd := rasm.NewRenderer()
 		n := overflowTabs(rd, 150)
 		in := n.Y + 2
-		require.Equal(t, 1, n.Wheel(&rasm.InputEvent{Y: in, Delta: -1}))
+		require.Equal(t, 1, n.Wheel(&input.Event{Y: in, Delta: -1}))
 		require.Positive(t, n.ScrollX)
 
 		up := n.ScrollX
-		require.Equal(t, 1, n.Wheel(&rasm.InputEvent{Y: in, Delta: 1}))
+		require.Equal(t, 1, n.Wheel(&input.Event{Y: in, Delta: 1}))
 		require.Less(t, n.ScrollX, up)
 
 		n.ScrollX = 0
-		n.Wheel(&rasm.InputEvent{Y: in, WheelY: -30})
+		n.Wheel(&input.Event{Y: in, WheelY: -30})
 
 		require.Equal(t, 30, n.ScrollX)
-		require.Zero(t, n.Wheel(&rasm.InputEvent{Y: n.Y + tabH(n) + 5, Delta: -1}))
+		require.Zero(t, n.Wheel(&input.Event{Y: n.Y + tabH(n) + 5, Delta: -1}))
 
 		wide := overflowTabs(rd, 3000)
-		require.Zero(t, wide.Wheel(&rasm.InputEvent{Y: in, Delta: -1}))
+		require.Zero(t, wide.Wheel(&input.Event{Y: in, Delta: -1}))
 	})
 
 	t.Run("TabsCtrlWheelStillCycles", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		n := overflowTabs(rd, 150)
-		require.Equal(t, 1, n.Wheel(&rasm.InputEvent{Y: n.Y + 2, Mods: rasm.Ctrl, Delta: -1}))
+		require.Equal(t, 1, n.Wheel(&input.Event{Y: n.Y + 2, Mods: input.Ctrl, Delta: -1}))
 		require.Equal(t, 1, n.Current)
-		require.Equal(t, 1, n.Wheel(&rasm.InputEvent{Y: n.Y + 2, Mods: rasm.Ctrl, Delta: 1}))
+		require.Equal(t, 1, n.Wheel(&input.Event{Y: n.Y + 2, Mods: input.Ctrl, Delta: 1}))
 		require.Equal(t, 0, n.Current)
 	})
 }
@@ -354,7 +355,7 @@ func TestTabGeom(t *testing.T) {
 
 	n.ScrollX = tx - n.X - tw/2 // half off the left edge
 	tx, tw = tabGeom(rd, n, 3)
-	n.Press(&rasm.InputEvent{X: tx + tw - 3, Y: n.Y + 5})
+	n.Press(&input.Event{X: tx + tw - 3, Y: n.Y + 5})
 	require.Equal(t, 3, n.Current)
 
 	x, _ := tabGeom(rd, n, 3)
@@ -405,7 +406,7 @@ func TestTabs_Press(t *testing.T) {
 		back, _ := tabGeom(rd, n, 0)
 
 		require.Greater(t, back, x)
-		n.Wheel(&rasm.InputEvent{Y: 10, WheelY: -9})
+		n.Wheel(&input.Event{Y: 10, WheelY: -9})
 		s.Frame()
 		require.Equal(t, 9-back, n.ScrollX)
 
@@ -422,24 +423,24 @@ func TestTabs_Press(t *testing.T) {
 	cw := tabH(n)
 
 	n.Current = 2
-	n.Press(&rasm.InputEvent{X: n.X + 2, Y: n.Y + 5}) // no left chevron at the start
+	n.Press(&input.Event{X: n.X + 2, Y: n.Y + 5}) // no left chevron at the start
 	require.Equal(t, 0, n.Current)
-	n.Press(&rasm.InputEvent{X: n.X + n.W - cw/2, Y: n.Y + 5})
+	n.Press(&input.Event{X: n.X + n.W - cw/2, Y: n.Y + 5})
 	require.Positive(t, n.ScrollX)
 	require.Equal(t, 0, n.Current)
 
 	mid := n.ScrollX
-	require.Equal(t, 1, n.PointerMove(&rasm.InputEvent{X: n.X + cw/2, Y: n.Y + 5}))
-	n.Press(&rasm.InputEvent{X: n.X + cw/2, Y: n.Y + 5})
+	require.Equal(t, 1, n.PointerMove(&input.Event{X: n.X + cw/2, Y: n.Y + 5}))
+	n.Press(&input.Event{X: n.X + cw/2, Y: n.Y + 5})
 	require.Less(t, n.ScrollX, mid)
 	require.Equal(t, 0, n.Current)
 
 	for range 20 {
-		n.Press(&rasm.InputEvent{X: n.X + n.W - cw/2, Y: n.Y + 5})
+		n.Press(&input.Event{X: n.X + n.W - cw/2, Y: n.Y + 5})
 	}
 
 	require.Equal(t, total-n.W, n.ScrollX)
-	n.Press(&rasm.InputEvent{X: n.X + n.W - 2, Y: n.Y + 5}) // no right chevron at the end
+	n.Press(&input.Event{X: n.X + n.W - 2, Y: n.Y + 5}) // no right chevron at the end
 	require.Equal(t, len(tabLabels)-1, n.Current)
 }
 

@@ -5,6 +5,7 @@ package colorpicker
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -206,7 +207,7 @@ func (p *ColorPicker) sync() {
 	case 1:
 		vals = p.hsv
 	default:
-		h, s, l := rasm.RGBToHSL(rgba[0], rgba[1], rgba[2])
+		h, s, l := colors.RGBToHSL(rgba[0], rgba[1], rgba[2])
 		if s == 0 {
 			h = p.hsv[0]
 		}
@@ -262,13 +263,13 @@ func (p *ColorPicker) sliderChanged() {
 	case 1:
 		p.SetHSV(a, b, c)
 	default:
-		r, g, bl := rasm.HSLToRGB(a, b, c)
+		r, g, bl := colors.HSLToRGB(a, b, c)
 		p.setRGB([3]float32{r, g, bl})
 	}
 }
 
 func (p *ColorPicker) hexChanged() {
-	c, ok := rasm.ParseHex(p.Hex.Text, p.alpha)
+	c, ok := colors.ParseHex(p.Hex.Text, p.alpha)
 	if ok {
 		p.setRGB([3]float32{c[0], c[1], c[2]})
 	} else {

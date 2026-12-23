@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
 
@@ -67,34 +68,34 @@ func TestValueKey(t *testing.T) {
 	root.Add(n)
 	n.SetValue(5)
 
-	require.True(t, NodeKey(n, &InputEvent{Keysym: "c", Mods: Ctrl}))
-	require.Equal(t, "v=5", ctx.ClipboardGet())
+	require.True(t, NodeKey(n, &input.Event{Keysym: "c", Mods: input.Ctrl}))
+	require.Equal(t, "v=5", ctx.Clipboard.Get())
 
-	ctx.ClipboardSet("  pasted  ")
-	require.True(t, NodeKey(n, &InputEvent{Keysym: "v", Mods: Ctrl}))
+	ctx.Clipboard.Set("  pasted  ")
+	require.True(t, NodeKey(n, &input.Event{Keysym: "v", Mods: input.Ctrl}))
 	require.InDelta(t, 42.0, n.Value, 0)
 
-	require.True(t, NodeKey(n, &InputEvent{Keysym: "BackSpace"}))
+	require.True(t, NodeKey(n, &input.Event{Keysym: "BackSpace"}))
 	require.InDelta(t, 7.0, n.Value, 0)
 
-	require.True(t, NodeKey(n, &InputEvent{Keysym: "minus"}))
+	require.True(t, NodeKey(n, &input.Event{Keysym: "minus"}))
 	require.InDelta(t, -7.0, n.Value, 0)
 
-	require.True(t, NodeKey(n, &InputEvent{Keysym: "Return"}))
+	require.True(t, NodeKey(n, &input.Event{Keysym: "Return"}))
 	require.InDelta(t, 93.0, n.Value, 0)
 
 	// Ctrl+Alt is the vector's, not the value's
-	require.False(t, ValueKey(n, &InputEvent{Keysym: "c", Mods: Ctrl | Alt}))
+	require.False(t, ValueKey(n, &input.Event{Keysym: "c", Mods: input.Ctrl | input.Alt}))
 }
 
 func TestValueWheel(t *testing.T) {
 	n := valueNode()
 	n.SetValue(10)
-	require.Equal(t, 1, ValueWheel(n, &InputEvent{Mods: Ctrl, Delta: 1}))
+	require.Equal(t, 1, ValueWheel(n, &input.Event{Mods: input.Ctrl, Delta: 1}))
 	require.InDelta(t, 11.0, n.Value, 0)
-	require.Equal(t, 1, ValueWheel(n, &InputEvent{Mods: Ctrl, Delta: -1}))
+	require.Equal(t, 1, ValueWheel(n, &input.Event{Mods: input.Ctrl, Delta: -1}))
 	require.InDelta(t, 10.0, n.Value, 0)
-	require.Zero(t, ValueWheel(n, &InputEvent{Delta: 1})) // no Ctrl: the wheel scrolls
+	require.Zero(t, ValueWheel(n, &input.Event{Delta: 1})) // no Ctrl: the wheel scrolls
 }
 
 func TestValueContextItems(t *testing.T) {
@@ -113,13 +114,13 @@ func pasteInto(n *Base) string {
 	var got string
 
 	ctx := n.Ctx()
-	clipboard := ctx.ClipboardGet()
+	clipboard := ctx.Clipboard.Get()
 	pasteNode := InitBase(&pasteTestClass{Meta: Metadata{Name: "paste-test"}, got: &got})
 	pasteCtx := NewContext(pasteNode)
 
 	defer pasteCtx.Free()
 
-	pasteCtx.ClipboardSet(clipboard)
+	pasteCtx.Clipboard.Set(clipboard)
 	valuePaste(pasteNode)
 
 	return got
@@ -128,9 +129,9 @@ func pasteInto(n *Base) string {
 func TestValuePaste(t *testing.T) {
 	n := newTestStack().BaseWidget()
 	ctx := NewContext(n)
-	ctx.ClipboardSet(" \t42 \t")
+	ctx.Clipboard.Set(" \t42 \t")
 	require.Equal(t, "42", pasteInto(n), "ASCII whitespace trims")
 
-	ctx.ClipboardSet("\u00a042\u00a0")
+	ctx.Clipboard.Set("\u00a042\u00a0")
 	require.NotEqual(t, "42", pasteInto(n), "C isspace leaves NBSP")
 }

@@ -1,0 +1,1372 @@
+A11yHooks.CtxFree func(ctx *Context)
+A11yHooks.Forget func(ctx *Context, subtree *Base)
+A11yHooks.NodeFree func(n *Base)
+A11yHooks.Publish func(ctx *Context, title string)
+A11yID.Key uint64
+A11yNode.Description string
+A11yNode.Flags uint32
+A11yNode.H float32
+A11yNode.ID A11yID
+A11yNode.Level uint16
+A11yNode.Max float64
+A11yNode.Min float64
+A11yNode.Name string
+A11yNode.Num float64
+A11yNode.Parent int32
+A11yNode.Role uint16
+A11yNode.Step float64
+A11yNode.Value string
+A11yNode.W float32
+A11yNode.Widget *Base
+A11yNode.X float32
+A11yNode.Y float32
+A11yRequest.Action int
+A11yRequest.ID A11yID
+A11yRequest.Num float64
+A11yRequest.Text *string
+A11ySub.Nodes []A11yNode
+ActivateEvent.EventKind func() EventKind
+ActivateEvent.Index int
+ActivateEvent.N *Base
+AnimationProgress.Anim float32
+AreaEvent.A int
+AreaEvent.B int
+AreaEvent.EventKind func() EventKind
+AreaEvent.N *Base
+Background.BG [4]float32
+Background.BackgroundColor func() [4]float32
+Background.HasBG bool
+Background.OwnerBase func() *Base
+Background.SetBG func(c [4]float32)
+Base.A11yHolder *Base
+Base.A11yID func(item int) A11yID
+Base.A11ySub *A11ySub
+Base.Add func(child Widget) bool
+Base.AddAt func(w Widget, index int) bool
+Base.AnimationPlayer func() *github.com/emad-elsaid/rasm/anim.Player
+Base.AnimationTarget func() github.com/emad-elsaid/rasm/anim.Target
+Base.AnimationValue func(prop int) ([4]float32, int, bool)
+Base.AnimationVisible func() (#rv1 bool)
+Base.BaseWidget func() *Base
+Base.CachedSize func() (float32, float32)
+Base.Child func(i int) Widget
+Base.ChildCount func() int
+Base.Children func() iter.Seq[Widget]
+Base.Contains func(x int, y int) bool
+Base.Corners int
+Base.Ctx func() *Context
+Base.CursorOverride int
+Base.Desc string
+Base.Enabled func() bool
+Base.EventsEnabled func() bool
+Base.Fill int
+Base.FontScale float32
+Base.ForgetTween func(key any)
+Base.Free func()
+Base.Geom *Geom
+Base.H int
+Base.Has func(want Capability) bool
+Base.HeightUnits float32
+Base.HeightValue func() float64
+Base.Hovered func() bool
+Base.Invalidate func()
+Base.IsWithin func(subtree *Base) bool
+Base.Kids []*Base
+Base.LayoutRect Rect
+Base.Lineage func() iter.Seq[*Base]
+Base.Meta Metadata
+Base.Move func(w Widget, index int) bool
+Base.MoveHandlers func(from Widget)
+Base.On func(Event)
+Base.Parent *Base
+Base.ParentWidget func() Widget
+Base.Pressed func() bool
+Base.Reach int
+Base.Reflow func()
+Base.Relayout func()
+Base.ReleaseA11y func()
+Base.ReleaseA11ySubtree func()
+Base.Remove func(w Widget)
+Base.RequestFrame func(delay time.Duration)
+Base.ResetMeasurement func()
+Base.Retained bool
+Base.SetAnimationValue func(prop int, value []float32, unit int)
+Base.SetCursor func(c int)
+Base.SetDescription func(s string)
+Base.SetEnabled func(on bool)
+Base.SetEvents func(on bool)
+Base.SetFill func(on bool)
+Base.SetFontScale func(s float32)
+Base.SetGeometry func(g Geom)
+Base.SetHeight func(u float32)
+Base.SetLayoutHidden func(hidden bool)
+Base.SetLayoutVisible func(on bool)
+Base.SetViewEvents func(on bool)
+Base.SetVisible func(on bool)
+Base.SetWeight func(w float32)
+Base.ShiftTree func(dx int, dy int)
+Base.Stale func()
+Base.Type func() string
+Base.UpdateStyle func(field *bool, on bool, layout bool)
+Base.ViewEventsEnabled func() bool
+Base.Visible func() bool
+Base.W int
+Base.Weight float32
+Base.Widget Widget
+Base.X int
+Base.Y int
+BrowseEvent.EventKind func() EventKind
+BrowseEvent.N *Base
+CallEvent.EventKind func() EventKind
+CallEvent.Fn any
+CallEvent.N *Base
+Caption.DisplayText func() string
+Caption.OwnerBase func() *Base
+Caption.SetText func(s string)
+Caption.Text string
+ChangeEvent.A float64
+ChangeEvent.B float64
+ChangeEvent.EventKind func() EventKind
+ChangeEvent.Item any
+ChangeEvent.N *Base
+ChangeHook.OnChange func()
+ChoiceItems.ItemIcon func(i int) github.com/emad-elsaid/rasm/icons.Icon
+ChoiceItems.ItemText func(i int) string
+ChoiceItems.Items []string
+ChoiceItems.OwnerBase func() *Base
+ChoiceItems.SetItems func(value []string)
+ClickEvent.EventKind func() EventKind
+ClickEvent.Index float64
+ClickEvent.N *Base
+Clipboard.Get func() string
+Clipboard.HasImageReader func() bool
+Clipboard.Image func() (ClipboardImage, bool)
+Clipboard.Set func(s string)
+ClipboardImage.Data []byte
+ClipboardImage.MIME string
+Color.NRGBA func() image/color.NRGBA
+Color.RGBA func() (r uint32, g uint32, b uint32, a uint32)
+Color.WithAlpha func(a float32) Color
+ColorField.ChangeHook ChangeHook
+ColorField.Color [4]float32
+ColorField.ColorValue func() Color
+ColorField.OnChange func()
+ColorField.OwnerBase func() *Base
+ColorField.SetColor func(c [4]float32)
+ColorField.SetValueColor func(c Color)
+ConfigureEvent.EventKind func() EventKind
+ConfigureEvent.H int
+ConfigureEvent.N *Base
+ConfigureEvent.W int
+Context.A11y A11yPublisher
+Context.A11yState any
+Context.AnimBegin func(widget Widget)
+Context.AnimRunning func(widget Widget) bool
+Context.Animating func() bool
+Context.AnimationsEnabled func() bool
+Context.ApplyTheme func(registry *github.com/emad-elsaid/rasm/theme.Registry, name string) bool
+Context.BeginModal func(w Widget)
+Context.Bind func(combo string, ref any)
+Context.Button func(x int, y int, button int, release bool, mods int) int
+Context.Cancel func(mods int) int
+Context.CancelPress func(mods int)
+Context.CancelTouches func()
+Context.Clipboard Clipboard
+Context.Configure func(w int, h int) bool
+Context.ContextMenu func(x int, y int, mods int) int
+Context.Cursor int
+Context.Deliver func(widget Widget, e Event) bool
+Context.Dirty []image.Rectangle
+Context.DirtyRect func(r image.Rectangle)
+Context.Dragging bool
+Context.DropFiles func(x int, y int, paths []string) (#rv1 bool)
+Context.DtActive int
+Context.DtGroup int
+Context.Emit func(widget Widget, kind int, ref any, a float64, b float64)
+Context.EndEdit func(confirm bool)
+Context.EndModal func()
+Context.EventsEnabled func() bool
+Context.Focus *Base
+Context.FocusNode func(w Widget)
+Context.FontFamily func() string
+Context.FontSizePoints func() float32
+Context.Free func()
+Context.FullDirty bool
+Context.GPU func() *github.com/emad-elsaid/rasm/gpu.Runtime
+Context.Grab *Base
+Context.Header func() *Base
+Context.HeaderHeight func() int
+Context.HideTooltip func() int
+Context.History History
+Context.HitAt func(x int, y int) *Base
+Context.Host Host
+Context.HostData func() any
+Context.Hover *Base
+Context.IconSize func() int
+Context.ImageCache func() *ImageCache
+Context.ImeCommit func()
+Context.ImeComposing func() bool
+Context.ImeDeleteSurrounding func(before int, after int) bool
+Context.ImeEvent func(typ int, e *ImeEvent) int
+Context.ImeState func() (ImeState, bool)
+Context.ImeTextFocus func() bool
+Context.InheritResources func(parent *Context)
+Context.InspectAt func(x int, y int) (#rv1 *Base)
+Context.Key func(text string, keysym string, mods int) int
+Context.KeyHeld string
+Context.KeyRelease func(keysym string, mods int) int
+Context.KeyTaken func()
+Context.Layout func()
+Context.LayoutDirty bool
+Context.Magnify func(x int, y int, delta float32, mods int) int
+Context.MeasureReset func()
+Context.Modal *Base
+Context.ModalActive func() bool
+Context.Motion func(x int, y int, mods int) int
+Context.NeedsRender func() bool
+Context.NewWindow func(string, *Context, int, int) (HostWindow, error)
+Context.NextButton int
+Context.Now func() time.Duration
+Context.OffX int
+Context.OffY int
+Context.On func(Event)
+Context.OnFree func(cleanup func())
+Context.OnHostClosed func()
+Context.OnRenderError func(error)
+Context.Opaque bool
+Context.Overlay DragOverlay
+Context.Pad func() int
+Context.Playback *github.com/emad-elsaid/rasm/anim.Player
+Context.PointerX int
+Context.PointerY int
+Context.Popups PopupStack
+Context.Press func(x int, y int, mods int) int
+Context.PressInteraction uint
+Context.PressX int
+Context.PressY int
+Context.Px func() float32
+Context.RD *Renderer
+Context.RegionScrollUpdateAlpha func(x int, y int) int
+Context.Release func(x int, y int, mods int) int
+Context.Render func(r *github.com/emad-elsaid/rasm/gpu.Raster, w int, h int, full bool) (int, error)
+Context.ReportRenderError func(err error)
+Context.Request func()
+Context.Root *Base
+Context.Rotate func(x int, y int, degrees float32, mods int) int
+Context.Scale func() float32
+Context.Scroll func(x int, y int, dx float32, dy float32, mods int) int
+Context.ScrollPhase int
+Context.ScrollPx func(x int, y int, dx float32, dy float32, mods int) int
+Context.ScrollerRects func(area image.Rectangle, scroll int, contentH int, alpha int) (track image.Rectangle, thumb image.Rectangle)
+Context.SetA11yHooks func(hooks A11yHooks) bool
+Context.SetAnimationClock func(now func() time.Duration)
+Context.SetAnimations func(on bool)
+Context.SetFont func(family string)
+Context.SetFontSize func(points float32)
+Context.SetHeader func(w Widget)
+Context.SetHost func(host Host)
+Context.SetImageCache func(cache *ImageCache)
+Context.SetPointer func(x int, y int)
+Context.SetScale func(scale float32)
+Context.SetScrollPhase func(phase int)
+Context.SetTextMode func(mode github.com/emad-elsaid/rasm/gpu.TextMode)
+Context.SetTextShadow func(on bool)
+Context.SetTextShadowStyle func(style int)
+Context.SetTheme func(name string) bool
+Context.StartDragToggle func(group int, value int)
+Context.Tap func(Event)
+Context.TextContextItems func(w Widget, x int, y int) []MenuItem
+Context.TextMode func() github.com/emad-elsaid/rasm/gpu.TextMode
+Context.TextShadow func() bool
+Context.Theme *Theme
+Context.ThemeColor func(key string) ([4]float32, bool)
+Context.ThemeIsLight func() bool
+Context.ThemeMode func() string
+Context.ThemeName func() string
+Context.ThemeNum func(key string) (float64, bool)
+Context.ThemeSetColor func(key string, c [4]float32) bool
+Context.ThemeSetNum func(key string, v float64) bool
+Context.ThemeSnapshot func() *Theme
+Context.TooltipTimeout func()
+Context.TooltipVisible func() bool
+Context.Touch func(id int, phase int, x float32, y float32, at time.Duration, mods int) int
+Context.Trace *Trace
+Context.Unit func() int
+Context.UpdateCursor func()
+Context.Wheel func(x int, y int, delta int, mods int) int
+Context.WinH int
+Context.WinW int
+ControlPaint.Box func(rect image.Rectangle, corners int, color *[4]uint8)
+ControlPaint.Button func(rect image.Rectangle, state int, corners int)
+ControlPaint.Check func(rect *image.Rectangle, state int, check float32)
+ControlPaint.ListItem func(rect image.Rectangle, state int)
+ControlPaint.MenuButton func(rect *image.Rectangle, state int, corners int)
+ControlPaint.MenuItem func(rect *image.Rectangle)
+ControlPaint.Number func(rect *image.Rectangle, state int, corners int)
+ControlPaint.Option func(rect *image.Rectangle, state int)
+ControlPaint.Progress func(rect image.Rectangle, corners int, factor float32)
+ControlPaint.Scrollbar func(rect image.Rectangle, slider image.Rectangle, pressed bool)
+ControlPaint.Slider func(rect *image.Rectangle, state int, corners int, factor float32)
+ControlPaint.Swatch func(rect image.Rectangle, state int, corners int, colIn [4]float32)
+ControlPaint.Text func(rect image.Rectangle, state int, corners int)
+Disclosure.Collapsed bool
+Disclosure.IsCollapsed func() bool
+Disclosure.OwnerBase func() *Base
+Disclosure.SetCollapsed func(on bool)
+DragEvent.Mime string
+DragEvent.Phase DragPhase
+DragEvent.Text string
+DragEvent.URIs []string
+DragEvent.X float64
+DragEvent.Y float64
+DragOverlay.Bounds image.Rectangle
+DragOverlay.Node *Base
+DragOverlay.X int
+DragOverlay.Y int
+Editing.ActiveEdit func() *TextEdit
+Editing.CollapseSelection func()
+Editing.Edit *TextEdit
+Editing.ReverseSelection func()
+Editing.SelectingText func() bool
+FactorValue.Factor float64
+FactorValue.FactorAmount func() float64
+FactorValue.OwnerBase func() *Base
+FactorValue.SetFactor func(f float64)
+FieldStyle.InputStyle func() (placeholder string, mask rune)
+FieldStyle.Live bool
+FieldStyle.Mask rune
+FieldStyle.OwnerBase func() *Base
+FieldStyle.Placeholder string
+FieldStyle.SetLive func(on bool)
+FieldStyle.SetMask func(s string)
+FieldStyle.SetPlaceholder func(s string)
+Geom.Anchor int
+Geom.Clip image.Rectangle
+Geom.Column int
+Geom.Columnspan int
+Geom.Expand int
+Geom.Fill int
+Geom.HasClip bool
+Geom.HasHeight bool
+Geom.HasWidth bool
+Geom.Height float32
+Geom.Ipadx int
+Geom.Ipady int
+Geom.Manager int
+Geom.Padx [2]int
+Geom.Pady [2]int
+Geom.Region *Region
+Geom.Relheight float32
+Geom.Relwidth float32
+Geom.Relx float32
+Geom.Rely float32
+Geom.Reqh float32
+Geom.Reqw float32
+Geom.Row int
+Geom.Rowspan int
+Geom.Side int
+Geom.Sticky int
+Geom.Width float32
+Geom.X float32
+Geom.Y float32
+GestureEvent.Amount float32
+GestureEvent.EventKind func() EventKind
+GestureEvent.Kind int
+GestureEvent.Mods int
+GestureEvent.N *Base
+GestureEvent.X int
+GestureEvent.Y int
+Handlers.Activate func(Widget, int)
+Handlers.Area func(Widget, int, int)
+Handlers.Browse func(Widget)
+Handlers.Change func(Widget)
+Handlers.ChangeArgs func(Widget, float64, float64)
+Handlers.Click func()
+Handlers.Configure func(Widget, int, int)
+Handlers.Double func(Widget, int, int, int, int)
+Handlers.Enter func(Widget, int)
+Handlers.Gesture func(Widget, int, float64)
+Handlers.Key func(Widget, string, string, int)
+Handlers.KeyRelease func(Widget, string, int)
+Handlers.Leave func(Widget, int)
+Handlers.Motion func(Widget, int, int, int)
+Handlers.Move func(from int, to int)
+Handlers.Pin func(bool)
+Handlers.Press func(Widget, int, int, int, int)
+Handlers.Release func(Widget, int, int, int, int)
+Handlers.Rename func(Widget, int, string)
+Handlers.Resize func(Widget, int, bool)
+Handlers.Scroll func(Widget, int, float64)
+Handlers.Submit func(Widget, float64, float64)
+Handlers.Toggle func(bool)
+Handlers.TreeToggle func(Widget, any, int, bool)
+Handlers.View func(Widget)
+Handlers.Wheel func(Widget, float64, int)
+HeadlessSurface.Close func()
+HeadlessSurface.Frames func() int
+HeadlessSurface.Present func(_ []image.Rectangle, r *github.com/emad-elsaid/rasm/gpu.Raster) error
+HeadlessSurface.Raster func() *github.com/emad-elsaid/rasm/gpu.Raster
+HeadlessSurface.Resize func(w int, h int)
+HeadlessSurface.Size func() (int, int)
+History.Depth func() (undo int, redo int)
+History.Limit int
+History.Redo func() bool
+History.Undo func() bool
+HorizontalScroll.OwnerBase func() *Base
+HorizontalScroll.ScrollX int
+HorizontalScroll.SetScrollX func(px int)
+HostFuncs.After func(delay time.Duration, f func()) Timer
+HostFuncs.AfterFunc func(delay time.Duration, f func()) Timer
+HostFuncs.CanSchedule func() bool
+HostFuncs.CanSchedule_ bool
+HostFuncs.ClipGet func() (string, bool)
+HostFuncs.ClipGetFunc func() (string, bool)
+HostFuncs.ClipImage func() (ClipboardImage, bool)
+HostFuncs.ClipImageFunc func() (ClipboardImage, bool)
+HostFuncs.ClipSet func(text string)
+HostFuncs.ClipSetFunc func(text string)
+HostFuncs.CursorFunc func(cursor int)
+HostFuncs.Data func() any
+HostFuncs.DataFunc func() any
+HostFuncs.Request func()
+HostFuncs.RequestFunc func()
+HostFuncs.SetCursor func(cursor int)
+HostFuncs.Warp func(x int, y int)
+HostFuncs.WarpFunc func(x int, y int)
+HoverIndex.Hot int
+HoverIndex.HoveredIndex func() int
+IconItems.ItemIconAt func(index int) github.com/emad-elsaid/rasm/icons.Icon
+IconItems.ItemIcons []github.com/emad-elsaid/rasm/icons.Icon
+IconItems.OwnerBase func() *Base
+IconItems.SetIcons func(value []github.com/emad-elsaid/rasm/icons.Icon)
+ImageCache.Clear func()
+ImageCache.Exit func()
+ImageCache.FrameBegin func()
+ImageCache.Get func(src string, target github.com/emad-elsaid/rasm/gpu/imbuf.ImageFit) *github.com/emad-elsaid/rasm/gpu/imbuf.ImBuf
+ImageCache.Info func(src string) (github.com/emad-elsaid/rasm/gpu/imbuf.ImageInfo, bool)
+ImageCache.Poll func() int
+ImageCache.Prefetch func(src string, target github.com/emad-elsaid/rasm/gpu/imbuf.ImageFit)
+ImageCache.Scaled func(src string, want github.com/emad-elsaid/rasm/gpu/imbuf.ImageFit) (*github.com/emad-elsaid/rasm/gpu/imbuf.ImBuf, bool)
+ImageCache.SetBudget func(bytes int64)
+ImageCache.SetNotify func(fn func(any), data any)
+ImageCache.Stats func() ImageCacheStats
+ImageCache.Tick func() bool
+ImageCache.Whole func(src string, want github.com/emad-elsaid/rasm/gpu/imbuf.ImageFit) (github.com/emad-elsaid/rasm/gpu/imbuf.ImageFit, bool)
+ImageCacheStats.Budget int64
+ImageCacheStats.Bytes int64
+ImageCacheStats.Cancelled int
+ImageCacheStats.DecodeTime time.Duration
+ImageCacheStats.Decoded int
+ImageCacheStats.Entries int
+ImageCacheStats.Evicted int
+ImageCacheStats.Failed int
+ImageCacheStats.Pending int
+ImageData.ImageFS func() io/fs.FS
+ImageData.ImageFit int
+ImageData.ImageFrame int
+ImageData.ImageSize func() (w int, h int, ok bool)
+ImageData.OwnerBase func() *Base
+ImageData.SetImBuf func(ib *github.com/emad-elsaid/rasm/gpu/imbuf.ImBuf)
+ImageData.SetImage func(rgba []byte, w int, h int)
+ImageData.SetImageFrame func(frame int)
+ImageData.SetImageSource func(src string, fit int)
+ImageData.SetImageSourceFS func(fsys io/fs.FS, src string, fit int)
+ImageData.SetTimedImage func(src *TimedImage, fit int)
+ImageData.TimedImage func() *TimedImage
+ImeComp.CandValid bool
+ImeComp.CandX int
+ImeComp.CandY int
+ImeComp.CaretH int
+ImeComp.CaretValid bool
+ImeComp.CaretW int
+ImeComp.CaretX int
+ImeComp.CaretY int
+ImeComp.Composing bool
+ImeComp.Cursor int
+ImeComp.SelEnd int
+ImeComp.SelStart int
+ImeComp.SetAnchor func(r image.Rectangle)
+ImeComp.SetCandidate func(x int, y int)
+ImeComp.SetCaret func(x int, y int, w int, h int)
+ImeComp.Text string
+ImeEvent.Composite string
+ImeEvent.CursorPos int
+ImeEvent.Result string
+ImeEvent.SelEnd int
+ImeEvent.SelStart int
+ImeState.CaretH int
+ImeState.CaretW int
+ImeState.CaretX int
+ImeState.CaretY int
+ImeState.Enabled int
+ImeState.Restart int
+ImeState.X int
+ImeState.Y int
+ItemIndex.Bounds func() (float64, float64, float64, bool, bool)
+ItemIndex.ChangeHook ChangeHook
+ItemIndex.ClampValue func(v float64) float64
+ItemIndex.Defval float64
+ItemIndex.NoUndo bool
+ItemIndex.OnChange func()
+ItemIndex.OwnerBase func() *Base
+ItemIndex.Scalar Scalar
+ItemIndex.ScalarValue func() float64
+ItemIndex.SetDefault func(value float64)
+ItemIndex.SetValue func(v float64)
+ItemIndex.SetValueInitial func(value float64)
+ItemIndex.SetValueSilent func(v float64)
+ItemIndex.Value float64
+KeyEvent.Down bool
+KeyEvent.EventKind func() EventKind
+KeyEvent.Keysym string
+KeyEvent.Mods int
+KeyEvent.N *Base
+KeyEvent.Text string
+KeyReleaseEvent.EventKind func() EventKind
+KeyReleaseEvent.Keysym string
+KeyReleaseEvent.Mods int
+KeyReleaseEvent.N *Base
+LabelText.Label string
+LabelText.LabelValue func() string
+LabelText.OwnerBase func() *Base
+LabelText.SetLabel func(s string)
+LeadingIcon.Icon github.com/emad-elsaid/rasm/icons.Icon
+LeadingIcon.OwnerBase func() *Base
+LeadingIcon.SetIcon func(id github.com/emad-elsaid/rasm/icons.Icon)
+MenuItem.Checked int
+MenuItem.Data any
+MenuItem.Enabled int
+MenuItem.Fn func(data any)
+MenuItem.Icon github.com/emad-elsaid/rasm/icons.Icon
+MenuItem.Ref any
+MenuItem.Shortcut string
+MenuItem.Sub []MenuItem
+MenuItem.Text string
+Metadata.A11yRole int
+Metadata.AnimTime time.Duration
+Metadata.Caps Capability
+Metadata.Cursor int
+Metadata.DragCursor int
+Metadata.DragGroup int
+Metadata.Flags int
+Metadata.Has func(want Capability) bool
+Metadata.Name string
+Metadata.Overhang float32
+Motion.Animate map[int]any
+Motion.Initial map[int]any
+Motion.Transition map[string]any
+MoveEvent.EventKind func() EventKind
+MoveEvent.From int
+MoveEvent.N *Base
+MoveEvent.To int
+NoHost.After func(time.Duration, func()) Timer
+NoHost.CanSchedule func() bool
+NoHost.ClipGet func() (string, bool)
+NoHost.ClipSet func(string)
+NoHost.Data func() any
+NoHost.Request func()
+NoHost.SetCursor func(int)
+NoHost.Warp func(int, int)
+NumericRange.Bounds func() (lo float64, hi float64, step float64, hasMin bool, hasMax bool)
+NumericRange.ChangeHook ChangeHook
+NumericRange.ClampValue func(v float64) float64
+NumericRange.Defval float64
+NumericRange.FormatNumber func(v float64) string
+NumericRange.HasMax bool
+NumericRange.HasMin bool
+NumericRange.Integer bool
+NumericRange.NoUndo bool
+NumericRange.OnChange func()
+NumericRange.OwnerBase func() *Base
+NumericRange.Precision int
+NumericRange.Scalar Scalar
+NumericRange.ScalarValue func() float64
+NumericRange.SetDefault func(value float64)
+NumericRange.SetInteger func(on bool)
+NumericRange.SetMax func(value float64)
+NumericRange.SetMin func(value float64)
+NumericRange.SetPrecision func(p int)
+NumericRange.SetStep func(value float64)
+NumericRange.SetSuffix func(s string)
+NumericRange.SetValue func(v float64)
+NumericRange.SetValueInitial func(value float64)
+NumericRange.SetValueSilent func(v float64)
+NumericRange.Step float64
+NumericRange.Suffix string
+NumericRange.Value float64
+NumericRange.ValueRange ValueRange
+NumericRange.Vmax float64
+NumericRange.Vmin float64
+Opt.Animate map[int]any
+Opt.Apply func(w Widget)
+Opt.Desc string
+Opt.Disabled bool
+Opt.Events bool
+Opt.Fill bool
+Opt.Fixed bool
+Opt.Hidden bool
+Opt.Initial map[int]any
+Opt.Transition map[string]any
+Opt.ViewEvents bool
+Opt.Weight float64
+PointerEvent.Button int
+PointerEvent.EventKind func() EventKind
+PointerEvent.Kind int
+PointerEvent.Mods int
+PointerEvent.N *Base
+PointerEvent.X int
+PointerEvent.Y int
+PopupPlacement.AtX int
+PopupPlacement.AtY int
+PopupPlacement.CaptureKeys bool
+PopupPlacement.FitWindow bool
+PopupPlacement.Reset func()
+PopupPlacement.SideX int
+PopupPlacement.SideXL int
+PopupPlacement.SideY int
+PopupStack.At func(i int) *Base
+PopupStack.CloseAfter func(widget Widget)
+PopupStack.CloseAll func()
+PopupStack.Index func(widget Widget) int
+PopupStack.Len func() int
+PopupStack.Open func(w Widget, anchor Widget, parent Widget)
+PopupStack.Owner func(i int) *Base
+RawEvent.A float64
+RawEvent.B float64
+RawEvent.EventKind func() EventKind
+RawEvent.Kind int
+RawEvent.N *Base
+RawEvent.Ref any
+Rect.CentX func() float32
+Rect.CentY func() float32
+Rect.H func() float32
+Rect.Inside func(x float32, y float32) bool
+Rect.IsEmpty func() bool
+Rect.IsValid func() bool
+Rect.Isect func(other Rect) (Rect, bool)
+Rect.IsectPt func(x float32, y float32) bool
+Rect.Resize func(x float32, y float32)
+Rect.Sanitize func()
+Rect.SizeX func() float32
+Rect.SizeY func() float32
+Rect.Snap func() image.Rectangle
+Rect.Translate func(x float32, y float32)
+Rect.Union func(other Rect)
+Rect.W func() float32
+Rect.Xmax float32
+Rect.Xmin float32
+Rect.Ymax float32
+Rect.Ymin float32
+Region.Alignment int
+Region.Flag int
+Region.FlagFullscreen int
+Region.Key string
+Region.MaxSize int
+Region.OffsetX int
+Region.OffsetY int
+Region.Overlap bool
+Region.OverlapOff bool
+Region.SizeX int
+Region.SizeY int
+Region.Type int
+Region.Visible bool
+Region.WinRct image.Rectangle
+Region.WinX int
+Region.WinY int
+Relief.Emboss bool
+Relief.Embossed func() bool
+Relief.OwnerBase func() *Base
+Relief.SetEmboss func(on bool)
+RenameEvent.EventKind func() EventKind
+RenameEvent.N *Base
+RenameEvent.Row int
+RenameEvent.Text string
+Renderer.BeginFrame func(r *github.com/emad-elsaid/rasm/gpu.Raster, w int, h int)
+Renderer.Checker func(x float32, y float32, w float32, h float32)
+Renderer.ChevronDown func(cx float32, cy float32, col [4]uint8)
+Renderer.ChoiceTextIcon func(r image.Rectangle, s string, icon github.com/emad-elsaid/rasm/icons.Icon, color [4]uint8, align int, state int)
+Renderer.Clip image.Rectangle
+Renderer.ClipPop func()
+Renderer.ClipPush func(x int, y int, w int, h int)
+Renderer.ClipReset func(w int, h int)
+Renderer.ClipVisible func(r image.Rectangle) bool
+Renderer.ContentWidth func(s string, icon github.com/emad-elsaid/rasm/icons.Icon, bold bool) float32
+Renderer.Control func(w *WCol) ControlPaint
+Renderer.Ctx *Context
+Renderer.Device func() github.com/emad-elsaid/rasm/gpu.Device
+Renderer.DisclosureArrow func(key any, open bool, cx float32, cy float32, color [4]uint8, alpha float32, size float32)
+Renderer.DrawNodeImage func(n *Base, r image.Rectangle, alpha float32)
+Renderer.DrawNodeImageFit func(n *Base, fit int, frame int, box [4]float32, alpha float32)
+Renderer.DrawTarget func(rect image.Rectangle, target github.com/emad-elsaid/rasm/gpu.Target) error
+Renderer.DrawTargetAlpha func(rect image.Rectangle, target github.com/emad-elsaid/rasm/gpu.Target, alpha float32) error
+Renderer.EndFrame func()
+Renderer.Fill func(x float32, y float32, w float32, h float32, c [4]uint8)
+Renderer.FillF func(x float32, y float32, w float32, h float32, c [4]float32)
+Renderer.FontFamily func() string
+Renderer.FontSize func() float32
+Renderer.HTMLBox func(x float32, y float32, w float32, h float32, rad float32, fill [4]float32, border [4]float32, bw float32)
+Renderer.HTMLPolyline func(pts [][2]float32, c [4]float32, width float32)
+Renderer.Icon func(icon github.com/emad-elsaid/rasm/icons.Icon, cx float32, cy float32, color *[4]uint8, alpha float32, size float32)
+Renderer.IconSize func() int
+Renderer.ImeCaretOffset func(c *ImeComp, bold bool) float32
+Renderer.ImeDrawUnderline func(c *ImeComp, x float32, bottom float32, clipW float32, color [4]uint8, bold bool)
+Renderer.ItemState func(key any, target WCol, state int) WCol
+Renderer.LayoutEpoch func() *LayoutEpoch
+Renderer.LayoutPad func() float32
+Renderer.LayoutUnit func() float32
+Renderer.LineHeight func() float32
+Renderer.ListItem func(key any, rect image.Rectangle, state int) [4]uint8
+Renderer.MeasureText func(family string, flags int, size float32, s string) (float32, bool)
+Renderer.OutlineRect func(n *Base)
+Renderer.Pad func() int
+Renderer.Px func() float32
+Renderer.R *github.com/emad-elsaid/rasm/gpu.Raster
+Renderer.RevealMenu func(rect image.Rectangle, pl *PopupPlacement) image.Rectangle
+Renderer.RoundBox func(x float32, y float32, w float32, h float32, rad float32, corners int, c [4]float32)
+Renderer.Sample func(x int, y int) (uint32, bool)
+Renderer.Scale func() float32
+Renderer.ScrollerDraw func(track image.Rectangle, thumb image.Rectangle, alpha int, pressed bool)
+Renderer.SetTextResources func(text *github.com/emad-elsaid/rasm/gpu.TextResources)
+Renderer.Shader func(rect image.Rectangle, source string, uniforms github.com/emad-elsaid/rasm/gpu.Uniforms, fallback ...func([]byte, int, int)) error
+Renderer.Shadow int
+Renderer.ShadowRect func(rect image.Rectangle, rad float32)
+Renderer.SpaceX func() float32
+Renderer.SpaceY func() float32
+Renderer.TeClick func(te *TextEdit, px float32, extend bool)
+Renderer.TeDrag func(te *TextEdit, px float32)
+Renderer.TeDraw func(te *TextEdit, rect *image.Rectangle, color [4]uint8)
+Renderer.TeIndexAt func(te *TextEdit, px float32) int
+Renderer.TextBaseline func(r image.Rectangle) float32
+Renderer.TextIcon func(r image.Rectangle, s string, icon github.com/emad-elsaid/rasm/icons.Icon, color [4]uint8, align int, enabled bool)
+Renderer.TextIn func(r image.Rectangle, s string, color [4]uint8, align int, bold bool) float32
+Renderer.TextInPad func(r image.Rectangle, s string, color [4]uint8, align int, bold bool, pad int) float32
+Renderer.TextMode func() github.com/emad-elsaid/rasm/gpu.TextMode
+Renderer.TextOut func(x float32, baseline float32, s string, color [4]uint8, bold bool)
+Renderer.TextPair func(r image.Rectangle, label string, val string, color [4]uint8)
+Renderer.TextResources func() *github.com/emad-elsaid/rasm/gpu.TextResources
+Renderer.TextScale float32
+Renderer.TextShadow func() bool
+Renderer.TextUnderline func(index int)
+Renderer.TextUnderlineRange func(start int, end int)
+Renderer.TextWidth func(s string, bold bool) float32
+Renderer.TextWidthN func(s string, n int) float32
+Renderer.Theme *Theme
+Renderer.ThemeSnapshot func() *Theme
+Renderer.Tria func(cx float32, cy float32, dir byte, c [4]float32, size float32)
+Renderer.TurningTriangle func(f float32, cx float32, cy float32, color [4]float32, size float32)
+Renderer.Tween func(key any, target float32, timing Transition) float32
+Renderer.Underline int
+Renderer.UnderlineEnd int
+Renderer.Unit func() int
+Renderer.ViewScale float32
+Renderer.WidgetMenuBack func(rect image.Rectangle, corners int)
+Renderer.WidgetRadius func(w *WCol) float32
+Renderer.WidgetState func(palette *WCol, state int) WCol
+Renderer.WidgetTooltipBack func(rect image.Rectangle)
+ResizeEvent.Active bool
+ResizeEvent.EventKind func() EventKind
+ResizeEvent.N *Base
+ResizeEvent.Side int
+RowCount.OwnerBase func() *Base
+RowCount.Rows int
+RowCount.SetRows func(r int)
+Scalar.ChangeHook ChangeHook
+Scalar.ClampValue func(v float64) float64
+Scalar.Defval float64
+Scalar.NoUndo bool
+Scalar.OnChange func()
+Scalar.OwnerBase func() *Base
+Scalar.ScalarValue func() float64
+Scalar.SetDefault func(value float64)
+Scalar.SetValue func(v float64)
+Scalar.SetValueInitial func(value float64)
+Scalar.SetValueSilent func(v float64)
+Scalar.Value float64
+ScrollEvent.Amount float64
+ScrollEvent.EventKind func() EventKind
+ScrollEvent.Mode int
+ScrollEvent.N *Base
+Selection.Current int
+Selection.OwnerBase func() *Base
+Selection.SelectedIndex func() int
+Selection.SetCurrent func(i int)
+StackLayout.Align bool
+StackLayout.Gap func(rd *Renderer, fallback float32) float32
+StackLayout.Inset func(rd *Renderer) float32
+StackLayout.JoinCorners func(i int, count int, first int, last int) int
+StackLayout.OwnerBase func() *Base
+StackLayout.Padding int
+StackLayout.SetAlign func(on bool)
+StackLayout.SetPadding func(px int)
+StackLayout.SetPaddingUnits func(units float32)
+StackLayout.SetSpacing func(px int)
+StackLayout.SetSpacingUnits func(units float32)
+StackLayout.Spacing int
+StackLayout.StackState func() *StackLayout
+StackOpt.Align bool
+StackOpt.Animate map[int]any
+StackOpt.Apply func(w Widget)
+StackOpt.Desc string
+StackOpt.Disabled bool
+StackOpt.Events bool
+StackOpt.Fill bool
+StackOpt.Fixed bool
+StackOpt.Hidden bool
+StackOpt.Initial map[int]any
+StackOpt.Opt Opt
+StackOpt.Padding int
+StackOpt.Spacing *int
+StackOpt.Transition map[string]any
+StackOpt.ViewEvents bool
+StackOpt.Weight float64
+SubmitEvent.A float64
+SubmitEvent.B float64
+SubmitEvent.EventKind func() EventKind
+SubmitEvent.N *Base
+TextEdit.Anchor int
+TextEdit.Caret int
+TextEdit.CaretVisible func() bool
+TextEdit.DeleteSelection func() bool
+TextEdit.Ime ImeComp
+TextEdit.Key func(ctx *Context, text string, ks string, mods int) int
+TextEdit.Len int
+TextEdit.Mask rune
+TextEdit.NextToggle func() time.Duration
+TextEdit.Scroll float32
+TextEdit.SelectWord func(index int)
+TextEdit.Text string
+TextEdit.Undo *github.com/emad-elsaid/rasm/textedit.History
+TextInput.ChangeHook ChangeHook
+TextInput.DisplayText func() string
+TextInput.OnChange func()
+TextInput.OwnerBase func() *Base
+TextInput.SetTextValue func(s string)
+TextInput.SetValueString func(s string)
+TextInput.Text string
+TextInput.TextValue func() string
+TextTint.ColorText [4]uint8
+TextTint.HasColorText bool
+TextTint.OwnerBase func() *Base
+TextTint.SetTextColorF func(c Color)
+TimedImage.Advance func(time.Duration)
+TimedImage.Deadline time.Duration
+TimedImage.Frame *github.com/emad-elsaid/rasm/gpu/imbuf.ImBuf
+TimedImage.Invalidate func()
+TimedImage.Prepare func()
+TimedImage.SetFallbackFS func(fsys io/fs.FS, path string)
+TimedImage.Size func() (int, int, bool)
+ToggleEvent.Column int
+ToggleEvent.EventKind func() EventKind
+ToggleEvent.Item any
+ToggleEvent.N *Base
+ToggleEvent.On bool
+Trace.Draw func(*Base, image.Rectangle)
+Trace.Event func(*Base, Event)
+Trace.Overlay func(*Renderer)
+Trace.Phase func(Phase, bool)
+Trace.Pick func(*Base)
+Trace.Region func(image.Rectangle)
+ValueRange.ChangeHook ChangeHook
+ValueRange.ClampValue func(v float64) float64
+ValueRange.Defval float64
+ValueRange.HasMax bool
+ValueRange.HasMin bool
+ValueRange.NoUndo bool
+ValueRange.OnChange func()
+ValueRange.OwnerBase func() *Base
+ValueRange.Scalar Scalar
+ValueRange.ScalarValue func() float64
+ValueRange.SetDefault func(value float64)
+ValueRange.SetMax func(value float64)
+ValueRange.SetMin func(value float64)
+ValueRange.SetValue func(v float64)
+ValueRange.SetValueInitial func(value float64)
+ValueRange.SetValueSilent func(v float64)
+ValueRange.Value float64
+ValueRange.Vmax float64
+ValueRange.Vmin float64
+VerticalScroll.OwnerBase func() *Base
+VerticalScroll.Scroll int
+VerticalScroll.ScrollPos func() int
+VerticalScroll.SetScroll func(px int)
+ViewEvent.EventKind func() EventKind
+ViewEvent.N *Base
+WheelEvent.Button int
+WheelEvent.Delta float64
+WheelEvent.EventKind func() EventKind
+WheelEvent.Lx int
+WheelEvent.Ly int
+WheelEvent.Mods int
+WheelEvent.N *Base
+WheelEvent.Phase int
+WheelEvent.Precise float64
+WindowCallbacks.Data any
+WindowCallbacks.HitTest func(data any, win HostWindow, x int, y int)
+WindowCallbacks.OnClose func(data any, win HostWindow) bool
+WindowCallbacks.OnFocus func(data any, win HostWindow, active bool)
+WindowCallbacks.OnFrame func(data any, win HostWindow)
+WindowCallbacks.OnTimer func(data any, win HostWindow, id int)
+const A11yActionCount untyped int
+const A11yCheckable untyped int
+const A11yChecked untyped int
+const A11yClick untyped int
+const A11yClickable untyped int
+const A11yClips untyped int
+const A11yCollapse untyped int
+const A11yContextMenu untyped int
+const A11yContextMenuShow untyped int
+const A11yDecrement untyped int
+const A11yDefault untyped int
+const A11yDisabled untyped int
+const A11yEditable untyped int
+const A11yExpand untyped int
+const A11yExpandable untyped int
+const A11yExpanded untyped int
+const A11yFlagsAll untyped int
+const A11yFocus untyped int
+const A11yFocusable untyped int
+const A11yFocused untyped int
+const A11yIncrement untyped int
+const A11yInvalid untyped int
+const A11yLiveAssertive untyped int
+const A11yLivePolite untyped int
+const A11yMixed untyped int
+const A11yModal untyped int
+const A11yMultiselectable untyped int
+const A11yNumeric untyped int
+const A11yPopup untyped int
+const A11yReadonly untyped int
+const A11yRequired untyped int
+const A11yScrollIntoView untyped int
+const A11ySelectable untyped int
+const A11ySelected untyped int
+const A11ySetValue untyped int
+const A11yVisited untyped int
+const AlignCenter untyped int
+const AlignLeft untyped int
+const AlignRight untyped int
+const AnchorE untyped int
+const AnchorN untyped int
+const AnchorS untyped int
+const AnchorW untyped int
+const CapBorrowedBody Capability
+const CapCanvas Capability
+const CapColumn Capability
+const CapCurrent Capability
+const CapMultilineInput Capability
+const CapNoIme Capability
+const CapPointerGrab Capability
+const CapPopupOwner Capability
+const CapPreciseWheel Capability
+const CapRow Capability
+const CapTabStop Capability
+const CapTextInput Capability
+const ClsButtons untyped int
+const ClsCollapsible untyped int
+const ClsDrags untyped int
+const ClsInteractive untyped int
+const ClsPopup untyped int
+const ClsUnclamped untyped int
+const ClsValue untyped int
+const CnrAll untyped int
+const CnrBL untyped int
+const CnrBR untyped int
+const CnrTL untyped int
+const CnrTR untyped int
+const DefaultTextMode github.com/emad-elsaid/rasm/gpu.TextMode
+const DragDrop DragPhase
+const DragEnter DragPhase
+const DragGroupPanel untyped int
+const DragGroupToggle untyped int
+const DragLeave DragPhase
+const DragMotion DragPhase
+const ErrNoHost sentinel
+const EvA11yAction untyped int
+const EvA11yTree untyped int
+const EvActivate untyped int
+const EvArea untyped int
+const EvBrowse untyped int
+const EvCall untyped int
+const EvChange untyped int
+const EvClick untyped int
+const EvConfigure untyped int
+const EvContextClick untyped int
+const EvDouble untyped int
+const EvEnter untyped int
+const EvGesture untyped int
+const EvKey untyped int
+const EvKeyRelease untyped int
+const EvLeave untyped int
+const EvMotion untyped int
+const EvMove untyped int
+const EvPress untyped int
+const EvRelease untyped int
+const EvRename untyped int
+const EvResize untyped int
+const EvScroll untyped int
+const EvSubmit untyped int
+const EvToggle untyped int
+const EvView untyped int
+const EvWheel untyped int
+const FitContain untyped int
+const FitCover untyped int
+const FitFill untyped int
+const FitNone untyped int
+const FitScaleDown untyped int
+const GeomGrid untyped int
+const GeomNone untyped int
+const GeomPack untyped int
+const GeomPlace untyped int
+const ImeComposition untyped int
+const ImeCompositionEnd untyped int
+const ImeCompositionStart untyped int
+const PhaseArrange Phase
+const PhaseFrame Phase
+const PhaseInput Phase
+const PhaseLayout Phase
+const PhaseMeasure Phase
+const PhasePaint Phase
+const PhaseSubmit Phase
+const PlaceNone untyped int
+const PropFactor untyped int
+const PropWeight untyped int
+const RoleAlert untyped int
+const RoleAlertDialog untyped int
+const RoleArticle untyped int
+const RoleBanner untyped int
+const RoleBlockquote untyped int
+const RoleButton untyped int
+const RoleCanvas untyped int
+const RoleCaption untyped int
+const RoleCell untyped int
+const RoleCheckbox untyped int
+const RoleCode untyped int
+const RoleColorWell untyped int
+const RoleColumnHeader untyped int
+const RoleComboBox untyped int
+const RoleComplementary untyped int
+const RoleContentInfo untyped int
+const RoleCount untyped int
+const RoleDefinition untyped int
+const RoleDescriptionList untyped int
+const RoleDetails untyped int
+const RoleDialog untyped int
+const RoleDocument untyped int
+const RoleFigure untyped int
+const RoleForm untyped int
+const RoleGeneric untyped int
+const RoleGroup untyped int
+const RoleHeading untyped int
+const RoleImage untyped int
+const RoleLabel untyped int
+const RoleLegend untyped int
+const RoleLink untyped int
+const RoleList untyped int
+const RoleListBox untyped int
+const RoleListBoxOption untyped int
+const RoleListItem untyped int
+const RoleLog untyped int
+const RoleMain untyped int
+const RoleMenu untyped int
+const RoleMenuBar untyped int
+const RoleMenuItem untyped int
+const RoleMenuItemCheckbox untyped int
+const RoleMenuItemRadio untyped int
+const RoleMeter untyped int
+const RoleMultilineTextInput untyped int
+const RoleNavigation untyped int
+const RolePane untyped int
+const RoleParagraph untyped int
+const RolePasswordInput untyped int
+const RoleProgress untyped int
+const RoleRadio untyped int
+const RoleRadioGroup untyped int
+const RoleRegion untyped int
+const RoleRow untyped int
+const RoleRowHeader untyped int
+const RoleScrollBar untyped int
+const RoleScrollView untyped int
+const RoleSearch untyped int
+const RoleSearchInput untyped int
+const RoleSlider untyped int
+const RoleSpinButton untyped int
+const RoleStatus untyped int
+const RoleSummary untyped int
+const RoleSwitch untyped int
+const RoleTab untyped int
+const RoleTabList untyped int
+const RoleTabPanel untyped int
+const RoleTable untyped int
+const RoleTerm untyped int
+const RoleTextInput untyped int
+const RoleTime untyped int
+const RoleToolbar untyped int
+const RoleTooltip untyped int
+const RoleTree untyped int
+const RoleTreeItem untyped int
+const RoleVideo untyped int
+const RoleWindow untyped int
+const STActiveDefault untyped int
+const STAlignDown untyped int
+const STDisabled untyped int
+const STHover untyped int
+const STHoverLeft untyped int
+const STHoverRight untyped int
+const STIndeterminate untyped int
+const STNoEmboss untyped int
+const STSelect untyped int
+const STTextInput untyped int
+const TouchIdle TouchState
+const TouchPinch TouchState
+const TouchPress TouchState
+const TouchScroll TouchState
+const TouchSelection TouchState
+const TouchSpent TouchState
+const TouchTap TouchState
+const UndoColor untyped int
+const UndoNumber untyped int
+const UndoNumbers untyped int
+const UndoText untyped int
+const Version untyped string
+const WindowAreaClient untyped int
+const WindowAreaClose untyped int
+const WindowAreaDrag untyped int
+const WindowAreaMax untyped int
+const WindowAreaMin untyped int
+func AlphaOr(w Widget, on float32, off float32) float32
+func AnimNodeHas(widget Widget, prop int, n int) bool
+func Arrange(widget Widget, x float32, y float32, w float32, h float32, rd *Renderer)
+func As[T Widget](w Widget) T
+func BaseOf(w Widget) *Base
+func BeginEdit(w Widget, text string, selectAll bool)
+func Bind(ctx *Context)
+func BindEvent(ctx *Context, kind EventKind, handle func(Event))
+func BuiltinKind(code int) EventKind
+func Callbacks(w Widget) Handlers
+func Changed(w Widget)
+func Click(w Widget)
+func Color3(r float32, g float32, b float32) Color
+func ColorOf(c image/color.Color) Color
+func CtxRenderer(ctx *Context) *Renderer
+func DefaultTheme() *Theme
+func DrawFilteredKids(n *Base, rd *Renderer, shown func(*Base) bool)
+func DrawKids(widget Widget, rd *Renderer)
+func DrawTree(widget Widget, rd *Renderer)
+func EditKey(w Widget, e *github.com/emad-elsaid/rasm/input.Event) int
+func EditNext(widget Widget, dir int)
+func Emit(w Widget, kind int, ref any, a float64, b float64)
+func FindWidget(w Widget, match func(*Base) bool) *Base
+func Hit(widget Widget, x int, y int) (#rv1 *Base)
+func IconImage(icon github.com/emad-elsaid/rasm/icons.Icon, size int, color [4]float32) *github.com/emad-elsaid/rasm/gpu.Pixmap
+func IconSize() int
+func InitBase(w Widget, parts ...Component) *Base
+func InitStack[T stackWidget](w T, o StackOpt, children []Widget) T
+func IsFullWindowPopup(widget Widget) bool
+func IsHorizontalStack(widget Widget) bool
+func Is[T Widget](w Widget) bool
+func MenuSpecCopy(items []MenuItem) []MenuItem
+func MotionOf(w Widget) *Motion
+func Natural(widget Widget, rd *Renderer) (w float32, h float32)
+func NaturalW(widget Widget, rd *Renderer) float32
+func NewA11yID() A11yID
+func NewContext(w Widget) *Context
+func NewContextWithGPU(w Widget, rt *github.com/emad-elsaid/rasm/gpu.Runtime) *Context
+func NewEvent(widget Widget, kind int, ref any, a float64, b float64) Event
+func NewEventKind() EventKind
+func NewHeadlessSurface(w int, h int) *HeadlessSurface
+func NewImageCache(codecs ...github.com/emad-elsaid/rasm/gpu/imbuf.Decoder) *ImageCache
+func NewRect(xmin float32, ymin float32, xmax float32, ymax float32) Rect
+func NewRenderer() *Renderer
+func NewTextEdit(text string, selectAll bool) *TextEdit
+func NodeHasImage(w Widget) bool
+func NodeKey(widget Widget, e *github.com/emad-elsaid/rasm/input.Event) bool
+func NodeRect(w Widget) image.Rectangle
+func Now() time.Duration
+func On(w Widget, h Handlers)
+func Pad() int
+func Pixels(x int, y int, w int, h int) image.Rectangle
+func PopupPlace(widget Widget, width int, height int)
+func PopupPlaceOf(widget Widget) *PopupPlacement
+func Px() float32
+func R(x float32, y float32, w float32, h float32) Rect
+func RecordUndo(w Widget, kind int)
+func RecordUndoPair(w Widget, a float64, b float64)
+func RendererOf(widget Widget) *Renderer
+func Replace(p Widget, previous Widget, next Widget) Widget
+func ResetValue(w Widget)
+func ScrollAtEnd(pos int, limit int, px float32) bool
+func ScrollTake(rem *float32, px float32) int
+func StateOf(w Widget) int
+func TextIconCX(r image.Rectangle, label string) float32
+func TextLabelX(r image.Rectangle) int
+func TooltipRect(ctx *Context) image.Rectangle
+func Unbind(ctx *Context)
+func Unit() int
+func ValueContextItems(widget Widget) []MenuItem
+func ValueKey(widget Widget, e *github.com/emad-elsaid/rasm/input.Event) bool
+func ValueWheel(widget Widget, e *github.com/emad-elsaid/rasm/input.Event) int
+func VersionAtLeast(major int, minor int, patch int) bool
+func VersionInt() int
+func VersionParts() (major int, minor int, patch int)
+func ViewFractions(w Widget, axis int) (first float32, last float32)
+func ViewMoveTo(w Widget, axis int, fraction float64)
+func ViewScroll(w Widget, axis int, units int)
+func ViewUnits(w Widget, axis int) (first int, visible int, total int)
+func WidgetActiveColor(w *WCol)
+func WidgetRadius(w *WCol) float32
+func WidgetState(theme *WCol, state int) WCol
+func WidgetStateMenuItem(theme *WCol, state int) WCol
+type A11yHooks struct
+type A11yID struct
+type A11yNode struct
+type A11yPublisher func(nodes []A11yNode, focus A11yID)
+type A11yRequest struct
+type A11ySub struct
+type AccessibleActions interface{A11yDo(item int, action int) int}
+type AccessibleItems interface{A11yItem(i int, r *A11yNode) bool}
+type ActivateEvent struct
+type Activator interface{Activate()}
+type AnimationProgress struct
+type Animator interface{AnimTarget() float32}
+type AreaEvent struct
+type Arranger interface{Arrange(rd *Renderer)}
+type Background struct
+type Base struct
+type BrowseEvent struct
+type CallEvent struct
+type Canceler interface{Cancel()}
+type Capability uint32
+type Caption struct
+type ChangeEvent struct
+type ChangeHook struct
+type ChildAcceptor interface{Accept(child *Base) bool}
+type ChildDetacher interface{Detach(child *Base)}
+type ChoiceItems struct
+type ClickEvent struct
+type Clipboard struct
+type ClipboardImage struct
+type Color [4]float32
+type ColorField struct
+type Component interface{attachTo(*Base)}
+type ConfigureEvent struct
+type Context struct
+type ContextMenuProvider interface{ContextItems() []MenuItem}
+type ControlPaint struct
+type CursorProvider interface{CursorAt(x int, y int) int}
+type DetachObserver interface{Detached(child *Base)}
+type Disclosure struct
+type DoublePresser interface{Dbl(e *github.com/emad-elsaid/rasm/input.Event) int}
+type DragEvent struct
+type DragForgetter interface{ForgetDrag(subtree *Base)}
+type DragOverlay struct
+type DragPhase int
+type Dragger interface{Drag(e *github.com/emad-elsaid/rasm/input.Event) int}
+type Drawer interface{Draw(rd *Renderer)}
+type Editing struct
+type Editor interface{FinishEdit(confirm bool)}
+type Event interface{EventKind() EventKind}
+type EventForwarder interface{ForwardEvent() *Base}
+type EventKind struct
+type FactorValue struct
+type FieldStyle struct
+type FileDropHandler interface{DropFiles(paths []string) bool}
+type Finalizer interface{Destroy()}
+type Framer interface{Frame()}
+type FullWindowPopup interface{FullWindow()}
+type Geom struct
+type GestureEvent struct
+type GestureHandler interface{Gesture(e *github.com/emad-elsaid/rasm/input.Event, kind int, amount float32) int}
+type Handlers struct
+type HeadlessSurface struct
+type History struct
+type HitTester interface{Hit(x int, y int) *Base}
+type HorizontalScroll struct
+type Host interface{After(delay time.Duration, f func()) Timer; CanSchedule() bool; ClipGet() (string, bool); ClipSet(text string); Data() any; Request(); SetCursor(cursor int); Warp(x int, y int)}
+type HostFuncs struct
+type HostWindow interface{Close(); Frames() int; Free(); GetSize() (w int, h int); Handle() uint32; IsOpen() bool; Pump() int; Quit(); Raster() *github.com/emad-elsaid/rasm/gpu.Raster; RenderNow() error; Renderer() *Renderer; RendererName() string; RequestFrame(vsync bool); Run() error; RunFor(d time.Duration) error; Running() bool; SetCallbacks(cb WindowCallbacks); SetProgress(state int, value float32) bool; SetSize(width int, height int); SetTitle(title string); Show(); WM(key string, a float64, b float64); WMGet(key string) (a float64, b float64, ok bool); Host; Surface}
+type HoverIndex struct
+type IMEProvider interface{Ime() *ImeComp}
+type IconItems struct
+type IconObserver interface{IconsChanged()}
+type ImageCache struct
+type ImageCacheStats struct
+type ImageClipboard interface{ClipImage() (ClipboardImage, bool)}
+type ImageData struct
+type ImeComp struct
+type ImeEvent struct
+type ImeState struct
+type ItemIconProvider interface{ItemIconAt(index int) github.com/emad-elsaid/rasm/icons.Icon}
+type ItemIndex struct
+type KeyEvent struct
+type KeyHandler interface{Key(e *github.com/emad-elsaid/rasm/input.Event) int}
+type KeyReleaseEvent struct
+type KeyUpHandler interface{KeyUp(e *github.com/emad-elsaid/rasm/input.Event) int}
+type LabelText struct
+type LayoutEpoch byte
+type LeadingIcon struct
+type Leaver interface{Leave() int}
+type Measurer interface{Measure(rd *Renderer) (float32, float32)}
+type MenuItem struct
+type Metadata struct
+type Motion struct
+type MoveEvent struct
+type Mover interface{PointerMove(e *github.com/emad-elsaid/rasm/input.Event) int}
+type Negater interface{Negate()}
+type NoHost struct
+type NumericRange struct
+type Opt struct
+type Phase string
+type Placed interface{Placement() *PopupPlacement}
+type PointerEvent struct
+type PopupPicker interface{PopupPick(data any)}
+type PopupPlacement struct
+type PopupStack struct
+type Presser interface{Press(e *github.com/emad-elsaid/rasm/input.Event) int}
+type RawEvent struct
+type Rect struct
+type Region struct
+type Releaser interface{Release(e *github.com/emad-elsaid/rasm/input.Event) int}
+type Relief struct
+type RenameEvent struct
+type Renderer struct
+type Resetter interface{Reset()}
+type ResizeEvent struct
+type RowCount struct
+type RowTextProvider interface{RowText(row int) string}
+type Scalar struct
+type ScrollEvent struct
+type Selection struct
+type SelectionDeleter interface{DeleteSelection() bool}
+type SelectionEditor interface{CollapseSelection(); ReverseSelection(); SelectingText() bool; Dragger}
+type StackLayout struct
+type StackOpt struct
+type Stepper interface{StepBy(dir int)}
+type SubmitEvent struct
+type Surface interface{Close(); Present(regions []image.Rectangle, r *github.com/emad-elsaid/rasm/gpu.Raster) error; Resize(w int, h int); Size() (w int, h int)}
+type SurroundingDeleter interface{DeleteSurrounding(before int, after int) bool}
+type TextEdit struct
+type TextInput struct
+type TextParser interface{FromText(s string) bool}
+type TextProvider interface{ToText() (string, bool)}
+type TextTint struct
+type Theme = github.com/emad-elsaid/rasm/theme.Theme
+type TimedImage struct
+type Timer interface{Stop()}
+type ToggleEvent struct
+type TouchHandler interface{Touch(e *github.com/emad-elsaid/rasm/input.Event, id int, phase int) int}
+type TouchState int
+type Trace struct
+type Transition = github.com/emad-elsaid/rasm/theme.Transition
+type TreeDrawer interface{DrawTree(rd *Renderer)}
+type VSyncWindow interface{SetVSync(on bool) bool; VSync() bool}
+type ValueRange struct
+type VerticalScroll struct
+type ViewEvent struct
+type ViewProvider interface{View(axis int) (first int, visible int, total int)}
+type ViewSetter interface{SetView(axis int, first int)}
+type WCol = github.com/emad-elsaid/rasm/theme.WCol
+type WheelEvent struct
+type WheelHandler interface{Wheel(e *github.com/emad-elsaid/rasm/input.Event) int}
+type Widget interface{BaseWidget() *Base; embeddedBase() *Base}
+type WidgetInfoProvider interface{WidgetInfo() Metadata}
+type WindowCallbacks struct

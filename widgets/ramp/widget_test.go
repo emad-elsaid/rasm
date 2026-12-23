@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
@@ -143,8 +144,8 @@ func TestCount(t *testing.T) {
 
 	ramp.X, ramp.Y, ramp.W, ramp.H = 10, 20, 201, 60
 
-	// rasm.Ctrl+click adds a stop at the pointer and starts dragging it
-	require.Equal(t, 1, ramp.Press(&rasm.InputEvent{X: 110, Mods: rasm.Ctrl}))
+	// input.Ctrl+click adds a stop at the pointer and starts dragging it
+	require.Equal(t, 1, ramp.Press(&input.Event{X: 110, Mods: input.Ctrl}))
 	require.Equal(t, 3, Count(ramp))
 	require.Equal(t, 2, Active(ramp))
 
@@ -152,24 +153,24 @@ func TestCount(t *testing.T) {
 	require.InDelta(t, 0.5, p, 1e-6)
 	require.InDelta(t, 0.5, c[0], 1e-6)
 
-	// the pointer drags it; rasm.Ctrl snaps to tenths
-	require.Equal(t, 1, ramp.Drag(&rasm.InputEvent{X: 160, Mods: rasm.Ctrl}))
+	// the pointer drags it; input.Ctrl snaps to tenths
+	require.Equal(t, 1, ramp.Drag(&input.Event{X: 160, Mods: input.Ctrl}))
 
 	p, _, _ = Get(ramp, 2)
 	require.InDelta(t, 0.8, p, 1e-6)
-	require.Equal(t, 1, ramp.Release(&rasm.InputEvent{}))
+	require.Equal(t, 1, ramp.Release(&input.Event{}))
 	require.Equal(t, -1, ramp.data.drag)
 
 	// plain press selects the nearest stop and starts a drag
-	require.Equal(t, 1, ramp.Press(&rasm.InputEvent{X: 12}))
+	require.Equal(t, 1, ramp.Press(&input.Event{X: 12}))
 	require.Equal(t, 0, Active(ramp))
 	require.Equal(t, 0, ramp.data.drag)
 
 	// Delete removes the active stop
-	require.Equal(t, 1, ramp.Key(&rasm.InputEvent{Keysym: "Delete"}))
+	require.Equal(t, 1, ramp.Key(&input.Event{Keysym: "Delete"}))
 	require.Equal(t, 2, Count(ramp))
-	// rasm.Ctrl+Delete is not a removal
-	require.Zero(t, ramp.Key(&rasm.InputEvent{Keysym: "Delete", Mods: rasm.Ctrl}))
+	// input.Ctrl+Delete is not a removal
+	require.Zero(t, ramp.Key(&input.Event{Keysym: "Delete", Mods: input.Ctrl}))
 	require.Equal(t, 2, Count(ramp))
 }
 
@@ -191,7 +192,7 @@ func TestRamp_Press(t *testing.T) {
 		defer s.Close()
 
 		s.Frame()
-		s.Click(r.X+r.W/2, r.Y+5, rasm.Ctrl)
+		s.Click(r.X+r.W/2, r.Y+5, input.Ctrl)
 		s.Frame()
 		require.Equal(t, 32, r.Active())
 
@@ -213,7 +214,7 @@ func TestRamp_Press(t *testing.T) {
 		s.Frame()
 
 		x, y := ramp.X+ramp.W-1, ramp.Y+5
-		s.Click(x, y, rasm.Ctrl)
+		s.Click(x, y, input.Ctrl)
 		s.Press(x, y, 0)
 		s.Motion(x-10, y, 0)
 		s.Motion(x-1, y, 0)
@@ -243,7 +244,7 @@ func TestRamp_Press(t *testing.T) {
 			}
 
 			y := ramp.Y + 5
-			s.Click(x+step, y, rasm.Ctrl)
+			s.Click(x+step, y, input.Ctrl)
 
 			pos, _, _ := Get(ramp, 2)
 			require.InDelta(t, float64(x+step-ramp.X)/float64(ramp.W-1), pos, 1e-6)

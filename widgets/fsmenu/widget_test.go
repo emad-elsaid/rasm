@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/filelist"
 	"github.com/stretchr/testify/require"
@@ -21,7 +22,7 @@ func TestFsmenu_Key(t *testing.T) {
 
 	for _, k := range []string{"Delete", "x", "Up"} {
 		require.NotPanics(t, func() {
-			w.Key(&rasm.InputEvent{Keysym: k})
+			w.Key(&input.Event{Keysym: k})
 		}, k)
 	}
 }

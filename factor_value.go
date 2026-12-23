@@ -14,8 +14,8 @@ func (v *FactorValue) SetFactor(f float64) {
 
 	v.Factor = f
 
-	Relayout(n)
-	Invalidate(n)
+	n.Relayout()
+	n.Invalidate()
 }
 
 // FactorValue supplies the factor property for separators, scrollbars and progress bars.

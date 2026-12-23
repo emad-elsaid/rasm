@@ -6,6 +6,7 @@ package search
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
@@ -39,6 +40,6 @@ func (*Search) WidgetInfo() rasm.Metadata {
 		A11yRole: rasm.RoleSearchInput,
 		Flags:    rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags,
 		Caps:     rasm.CapTextInput,
-		Cursor:   rasm.CursorText,
+		Cursor:   input.CursorText,
 	}
 }

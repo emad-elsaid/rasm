@@ -7,7 +7,7 @@
 package wayland
 
 import (
-	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 )
 
@@ -32,29 +32,29 @@ const (
 
 func lookupCursorShape(c int) (cursorShape, bool) {
 	switch c {
-	case rasm.CursorDefault:
+	case input.CursorDefault:
 		return shapeDefault, true
-	case rasm.CursorEW:
+	case input.CursorEW:
 		return shapeEWResize, true
-	case rasm.CursorNS:
+	case input.CursorNS:
 		return shapeNSResize, true
-	case rasm.CursorText:
+	case input.CursorText:
 		return shapeText, true
-	case rasm.CursorCrosshair:
+	case input.CursorCrosshair:
 		return shapeCrosshair, true
-	case rasm.CursorHand:
+	case input.CursorHand:
 		return shapePointer, true
-	case rasm.CursorMove:
+	case input.CursorMove:
 		return shapeMove, true
-	case rasm.CursorNESW:
+	case input.CursorNESW:
 		return shapeNESWResize, true
-	case rasm.CursorNWSE:
+	case input.CursorNWSE:
 		return shapeNWSEResize, true
-	case rasm.CursorNotAllowed:
+	case input.CursorNotAllowed:
 		return shapeNotAllowed, true
-	case rasm.CursorWait:
+	case input.CursorWait:
 		return shapeWait, true
-	case rasm.CursorProgress:
+	case input.CursorProgress:
 		return shapeProgress, true
 	}
 

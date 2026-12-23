@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/stretchr/testify/require"
@@ -40,9 +41,9 @@ func TestNew(t *testing.T) {
 		s.Frame()
 
 		x, y := a.X+a.W/2, a.Y+a.H/2
-		s.Press(x, y, rasm.Alt)
-		s.Motion(x+40, y, rasm.Alt)
-		s.Motion(x+60, y, rasm.Alt|rasm.Shift)
+		s.Press(x, y, input.Alt)
+		s.Motion(x+40, y, input.Alt)
+		s.Motion(x+60, y, input.Alt|input.Shift)
 		require.Greater(t, b.Value, 4.0)
 		s.Cancel(0)
 		require.Equal(t, 2, rollbacks)
@@ -62,9 +63,9 @@ func TestNew(t *testing.T) {
 		x, y := b.X+24, b.Y+b.H/2
 		before := pixel(r, x, y)
 
-		s.Press(a.X+5, a.Y+a.H/2, rasm.Alt)
-		s.Motion(a.X+50, a.Y+a.H/2, rasm.Alt)
-		s.Motion(a.X+190, a.Y+a.H/2, rasm.Alt)
+		s.Press(a.X+5, a.Y+a.H/2, input.Alt)
+		s.Motion(a.X+50, a.Y+a.H/2, input.Alt)
+		s.Motion(a.X+190, a.Y+a.H/2, input.Alt)
 		require.Greater(t, b.Value, 0.2)
 		require.NotEqual(t, before, pixel(s.Frame(), x, y))
 	})
@@ -89,15 +90,15 @@ func TestNew(t *testing.T) {
 		slider := New("", 0, Opt{})
 
 		slider.Meta.A11yRole = rasm.RoleGeneric
-		require.InDelta(t, 0.4, slider.Snap(0.374, rasm.Ctrl), 1e-12)
-		require.InDelta(t, 0.37, slider.Snap(0.374, rasm.Ctrl|rasm.Shift), 0)
+		require.InDelta(t, 0.4, slider.Snap(0.374, input.Ctrl), 1e-12)
+		require.InDelta(t, 0.37, slider.Snap(0.374, input.Ctrl|input.Shift), 0)
 
 		slider.Vmax = 10
-		require.InDelta(t, 0.2, slider.Snap(0.15, rasm.Ctrl|rasm.Shift), 0)
+		require.InDelta(t, 0.2, slider.Snap(0.15, input.Ctrl|input.Shift), 0)
 
 		slider.Vmin, slider.Vmax = 0, 100
-		require.InDelta(t, 40.0, slider.Snap(37.44, rasm.Ctrl), 1e-12)
-		require.InDelta(t, 37.0, slider.Snap(37.44, rasm.Ctrl|rasm.Shift), 0)
+		require.InDelta(t, 40.0, slider.Snap(37.44, input.Ctrl), 1e-12)
+		require.InDelta(t, 37.0, slider.Snap(37.44, input.Ctrl|input.Shift), 0)
 	})
 
 	t.Run("SliderVerticalStartOnlyEditsSlider", func(t *testing.T) {

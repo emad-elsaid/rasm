@@ -22,7 +22,7 @@ func (v *ColorField) SetColor(c [4]float32) {
 
 	v.Color = c
 
-	Invalidate(n)
+	n.Invalidate()
 }
 
 // SetValueColor clamps RGBA and notifies listeners on change.

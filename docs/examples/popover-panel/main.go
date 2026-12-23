@@ -18,7 +18,7 @@ func main() {
 	shortcut := button.New("Grid settings", button.Opt{OnClick: func() {
 		body := popover.Body(owner)
 		panel := popoverpanel.New(&owner.Base, &body.Base)
-		owner.Ctx().OpenPopup(panel, owner, nil)
+		owner.Ctx().Popups.Open(panel, owner, nil)
 	}})
 	// #endregion popover-panel
 	example.Show("Popover panel", 440, 180, shortcut, owner)

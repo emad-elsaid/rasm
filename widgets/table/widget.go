@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/list"
 )
@@ -158,7 +160,7 @@ func (w *Table[T]) Select(index int) {
 }
 
 // Press sorts a header, starts a divider drag or selects a body row.
-func (w *Table[T]) Press(e *rasm.InputEvent) int {
+func (w *Table[T]) Press(e *input.Event) int {
 	w.divider = 0
 	if w.HeaderHeight() == 0 || e.Y >= w.Y+w.Top() {
 		return w.State.Press(e)
@@ -181,12 +183,12 @@ func (w *Table[T]) Press(e *rasm.InputEvent) int {
 }
 
 // Dbl treats rapid header clicks as separate sorts and keeps cells read-only.
-func (w *Table[T]) Dbl(e *rasm.InputEvent) int {
+func (w *Table[T]) Dbl(e *input.Event) int {
 	return w.Press(e)
 }
 
 // Drag redistributes the adjacent columns' width without moving other dividers.
-func (w *Table[T]) Drag(e *rasm.InputEvent) int {
+func (w *Table[T]) Drag(e *input.Event) int {
 	d := w.divider
 	if d == 0 {
 		return 0
@@ -204,7 +206,7 @@ func (w *Table[T]) Drag(e *rasm.InputEvent) int {
 }
 
 // Release finishes a column resize.
-func (w *Table[T]) Release(*rasm.InputEvent) int {
+func (w *Table[T]) Release(*input.Event) int {
 	w.divider = 0
 
 	return 1
@@ -222,21 +224,21 @@ func (w *Table[T]) Cancel() {
 // CursorAt distinguishes sortable headings from draggable column boundaries.
 func (w *Table[T]) CursorAt(x, y int) int {
 	if w.divider > 0 {
-		return rasm.CursorEW
+		return input.CursorEW
 	}
 
 	if w.HeaderHeight() != 0 && y < w.Y+w.Top() {
 		col, d := w.headerAt(x)
 		if d > 0 {
-			return rasm.CursorEW
+			return input.CursorEW
 		}
 
 		if col >= 0 {
-			return rasm.CursorHand
+			return input.CursorHand
 		}
 	}
 
-	return rasm.CursorDefault
+	return input.CursorDefault
 }
 
 func (w *Table[T]) refresh() {
@@ -346,7 +348,7 @@ func (m model[T]) Text(row int) string {
 
 func (m model[T]) DrawHeader(rd *rasm.Renderer, r image.Rectangle) {
 	w := m.table
-	line := rasm.RGBAAlpha(rd.Theme.Text, 0.18)
+	line := colors.RGBAAlpha(rd.Theme.Text, 0.18)
 	rd.FillF(float32(r.Min.X), float32(r.Max.Y-1), float32(r.Dx()), 1, line)
 
 	for j, c := range w.columns {
@@ -383,6 +385,6 @@ func (model[T]) RowH() int {
 	return 0
 }
 
-func (model[T]) PressRow(int, *rasm.InputEvent) bool {
+func (model[T]) PressRow(int, *input.Event) bool {
 	return false
 }

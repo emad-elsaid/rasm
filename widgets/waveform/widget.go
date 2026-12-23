@@ -8,6 +8,8 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
@@ -74,12 +76,12 @@ func (w *Waveform) Cursor() float64 {
 }
 
 // Press seeks immediately to the pointer.
-func (w *Waveform) Press(e *rasm.InputEvent) int {
+func (w *Waveform) Press(e *input.Event) int {
 	return w.Drag(e)
 }
 
 // Drag clamps seeks outside the clip to its endpoints.
-func (w *Waveform) Drag(e *rasm.InputEvent) int {
+func (w *Waveform) Drag(e *input.Event) int {
 	w.lastX = e.X
 	w.SetCursor(float64(e.X-w.X) / float64(max(1, w.W-1)))
 
@@ -91,7 +93,7 @@ func (w *Waveform) Drag(e *rasm.InputEvent) int {
 }
 
 // Release includes any final pointer displacement in the seek.
-func (w *Waveform) Release(e *rasm.InputEvent) int {
+func (w *Waveform) Release(e *input.Event) int {
 	if e.X != w.lastX {
 		return w.Drag(e)
 	}
@@ -152,7 +154,7 @@ func (w *Waveform) trace(rd *rasm.Renderer) {
 		rd.Fill(x, top, 1, bottom-top+1, w.color)
 
 		if i > 0 && len(w.samples) <= w.W && prev != top {
-			rd.R.Line(x-0.5, prev+0.5, x+0.5, top+0.5, 1, rasm.RGBA(w.color))
+			rd.R.Line(x-0.5, prev+0.5, x+0.5, top+0.5, 1, colors.RGBA(w.color))
 		}
 
 		prev = bottom

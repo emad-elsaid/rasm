@@ -5,6 +5,7 @@ package popover
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
@@ -69,16 +70,16 @@ func (n *Popover) Measure(rd *rasm.Renderer) (float32, float32) {
 }
 
 // Press toggles the popup containing the first child.
-func (n *Popover) Press(e *rasm.InputEvent) int {
+func (n *Popover) Press(e *input.Event) int {
 	ctx := n.Ctx()
 	if ctx == nil {
 		return 0
 	}
 
 	if menu.OwnsPopup(&n.Base) {
-		ctx.ClosePopups()
+		ctx.Popups.CloseAll()
 	} else if len(n.Kids) > 0 {
-		ctx.OpenPopup(popoverpanel.New(&n.Base, n.Kids[0]), n, nil)
+		ctx.Popups.Open(popoverpanel.New(&n.Base, n.Kids[0]), n, nil)
 	}
 
 	return 1
@@ -102,6 +103,6 @@ func (n *Popover) DrawTree(rd *rasm.Renderer) {
 	}
 
 	w := rd.WidgetState(&rd.Theme.Menu, st)
-	rd.WidgetMenubut(&w, &r, st, n.Corners)
+	rd.Control(&w).MenuButton(&r, st, n.Corners)
 	rd.TextIcon(r, n.Text, n.Icon, w.Text, rasm.AlignLeft, n.Enabled())
 }

@@ -88,7 +88,7 @@ func (v *StackLayout) SetSpacing(px int) {
 
 	v.Spacing = px
 
-	Relayout(n)
+	n.Relayout()
 }
 
 // SetPadding sets the inset around children in pixels.
@@ -98,7 +98,7 @@ func (v *StackLayout) SetPadding(px int) {
 
 	v.Padding = px
 
-	Relayout(n)
+	n.Relayout()
 }
 
 // SetAlign joins adjacent controls into an aligned group.

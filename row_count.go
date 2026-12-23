@@ -19,7 +19,7 @@ func (v *RowCount) SetRows(r int) {
 
 	v.Rows = r
 
-	Relayout(n)
+	n.Relayout()
 }
 
 func (v *RowCount) attachTo(n *Base) {

@@ -9,11 +9,13 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/textedit"
 )
 
 // Renderer holds one context's raster, clip stack and text settings for a frame.
@@ -165,7 +167,7 @@ func (rd *Renderer) ClipVisible(r image.Rectangle) bool {
 
 // Fill paints a rectangle with an RGBA byte color.
 func (rd *Renderer) Fill(x, y, w, h float32, c [4]uint8) {
-	rd.R.FillRect(x, y, w, h, RGBA(c))
+	rd.R.FillRect(x, y, w, h, colors.RGBA(c))
 }
 
 // FillF paints a rectangle with a floating-point RGBA color.
@@ -344,7 +346,7 @@ func (rd *Renderer) TextOut(x, baseline float32, s string, color [4]uint8, bold 
 	family, flags := rd.FontFamily(), rd.textFlags(bold)
 	px := scalar.FloorF(x + 0.5)
 	py := scalar.FloorF(baseline + 0.5)
-	c := RGBA(color)
+	c := colors.RGBA(color)
 	// Both shadow styles use filtering.
 	if rd.TextShadow() && (rd.Shadow == 1 || rd.Shadow == 3) {
 		rd.R.SetFont(family, flags|gpu.FontShadow)
@@ -379,194 +381,10 @@ func (rd *Renderer) OutlineRect(n *Base) {
 	wb := gpu.WidgetBase{
 		Rect:      [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)},
 		Corners:   CnrAll,
-		Outline:   RGBA(rd.Theme.Regular.Outline),
+		Outline:   colors.RGBA(rd.Theme.Regular.Outline),
 		Pixelsize: 1,
 	}
 	rd.R.WidgetBase(&wb)
-}
-
-// WidgetBut draws a button background, omitting idle flat buttons.
-func (rd *Renderer) WidgetBut(w *WCol, rect image.Rectangle, state, corners int) {
-	wtb := rd.newWidgetBase()
-	roundBoxEdges(rd, &wtb, corners, rect, rd.WidgetRadius(w))
-
-	wtb.drawEmboss = state&STAlignDown == 0
-	if state&STNoEmboss != 0 {
-		wtb.drawOutline, wtb.drawEmboss = false, false
-		if state&(STHover|STSelect) == 0 {
-			wtb.drawInner = false
-		}
-	}
-
-	rd.widgetbaseDraw(&wtb, w)
-}
-
-// WidgetNumbut draws a number field and trims rect for its text.
-func (rd *Renderer) WidgetNumbut(w *WCol, rect *image.Rectangle, state, corners int) {
-	rad := rd.WidgetRadius(w)
-	if state&STSelect != 0 {
-		swapShade(w)
-	}
-
-	wtb := rd.newWidgetBase()
-	roundBoxEdges(rd, &wtb, corners, *rect, rad)
-
-	if state&STHover != 0 && state&STTextInput == 0 {
-		rd.numberZones(*w, *rect, state, corners, rad)
-
-		wtb.drawInner = false
-	}
-
-	wtb.drawEmboss = state&STAlignDown == 0
-	rd.widgetbaseDraw(&wtb, w)
-
-	if state&STTextInput == 0 {
-		textPadding := int(numButPaddingFactor * float32(rect.Dy()))
-
-		rect.Min.X += textPadding
-
-		rect.Max.X -= textPadding
-	}
-}
-
-// WidgetNumslider draws a slider filled to factor and trims rect for its text.
-func (rd *Renderer) WidgetNumslider(w *WCol, rect *image.Rectangle, state, corners int, factor float32) {
-	wtb := rd.newWidgetBase()
-	rad := rd.WidgetRadius(w)
-	roundBoxEdges(rd, &wtb, corners, *rect, rad)
-
-	wtb.drawOutline = false
-	wtb.drawEmboss = state&STAlignDown == 0
-	rd.widgetbaseDraw(&wtb, w)
-
-	if state&STTextInput == 0 {
-		copy(w.Inner[:3], w.Item[:3])
-
-		fill := *w
-		copy(fill.Outline[:3], w.Item[:3])
-
-		if state&STSelect == 0 {
-			swapShade(&fill)
-		}
-
-		rd.sliderFill(&fill, *rect, corners, factor, rad)
-	}
-
-	// outline
-	wtb.drawOutline = true
-	wtb.drawInner = false
-	wtb.drawEmboss = false
-	rd.widgetbaseDraw(&wtb, w)
-
-	if state&STTextInput == 0 {
-		textPadding := int(numButPaddingFactor * float32(rect.Dy()))
-
-		rect.Max.X -= textPadding
-
-		rect.Min.X += textPadding
-	}
-}
-
-// WidgetTextbut draws a text field background with selection shading.
-func (rd *Renderer) WidgetTextbut(w *WCol, rect image.Rectangle, state, corners int) {
-	if state&STSelect != 0 {
-		swapShade(w)
-	}
-
-	wtb := rd.newWidgetBase()
-	roundBoxEdges(rd, &wtb, corners, rect, rd.WidgetRadius(w))
-
-	wtb.drawEmboss = state&STAlignDown == 0
-	rd.widgetbaseDraw(&wtb, w)
-}
-
-// WidgetMenubut draws a menu button and trims rect to leave room for the arrows.
-func (rd *Renderer) WidgetMenubut(w *WCol, rect *image.Rectangle, state, corners int) {
-	wtb := rd.newWidgetBase()
-	roundBoxEdges(rd, &wtb, corners, *rect, rd.WidgetRadius(w))
-
-	wtb.tria1 = menuChevron(*rect)
-	if state&STNoEmboss != 0 {
-		wtb.drawInner, wtb.drawOutline, wtb.drawEmboss = false, false, false
-	}
-
-	wtb.drawEmboss = wtb.drawEmboss && state&STAlignDown == 0
-	rd.widgetbaseDraw(&wtb, w)
-
-	// text space, arrows are about 0.6 height of button
-	rect.Max.X -= (6 * rect.Dy()) / 10
-}
-
-// WidgetOptionbut draws a checkbox and moves the left edge of rect past it.
-func (rd *Renderer) WidgetOptionbut(w *WCol, rect *image.Rectangle, state int) {
-	rd.WidgetCheck(w, rect, state, float32(scalar.Btoi(state&STSelect != 0)))
-}
-
-// WidgetCheck draws an option box with a checkmark scaled from zero to one.
-func (rd *Renderer) WidgetCheck(w *WCol, rect *image.Rectangle, state int, check float32) {
-	rt, textX := rd.optionRect(*rect)
-	wtb := rd.newWidgetBase()
-
-	if state&STIndeterminate != 0 {
-		w.Inner = colorBlendV4V4V4(w.Inner, w.InnerSel, 0.75)
-	}
-
-	rad := w.Roundness * float32(rt.Dy())
-	roundBoxEdges(rd, &wtb, CnrAll, rt, rad)
-
-	if state&STIndeterminate != 0 {
-		wtb.tria1 = dashTrias(rt)
-	} else if check > 0 {
-		wtb.tria1 = checkmarkTrias(rt)
-		if check < 1 {
-			mark := &wtb.tria1
-			cx, cy := float32(rt.Min.X+rt.Max.X)/2, float32(rt.Min.Y+rt.Max.Y)/2
-
-			for i := range mark.npoly {
-				for j := range mark.nv[i] {
-					p := &mark.v[i][j]
-
-					p[0], p[1] = lerpPaint(cx, p[0], check), lerpPaint(cy, p[1], check)
-				}
-			}
-		}
-	}
-
-	rd.widgetbaseDraw(&wtb, w)
-
-	rect.Min.X = textX
-}
-
-// WidgetPulldownbut draws the hover highlight for a pulldown button.
-func (rd *Renderer) WidgetPulldownbut(w *WCol, rect image.Rectangle, state, corners int) {
-	if state&STHover != 0 {
-		w.Inner = w.InnerSel
-		copy(w.Text[:3], w.TextSel[:3])
-
-		wtb := rd.newWidgetBase()
-		roundBoxEdges(rd, &wtb, corners, rect, rd.WidgetRadius(w))
-		rd.widgetbaseDraw(&wtb, w)
-	}
-}
-
-// WidgetMenuItemBut draws a menu row and insets rect for its contents.
-func (rd *Renderer) WidgetMenuItemBut(w *WCol, rect *image.Rectangle) {
-	wtb := rd.newWidgetBase()
-	padding := int(0.125 * float32(rd.Unit()))
-
-	rect.Min.X += padding
-
-	rect.Max.X -= padding
-	roundBoxEdges(rd, &wtb, CnrAll, *rect, rd.WidgetRadius(w))
-	rd.widgetbaseDraw(&wtb, w)
-}
-
-// WidgetListItemBut draws a list row with hover and selection shading.
-func (rd *Renderer) WidgetListItemBut(w *WCol, rect image.Rectangle, state int) {
-	wtb := rd.newWidgetBase()
-	roundBoxEdges(rd, &wtb, CnrAll, rect, rd.WidgetRadius(w))
-	listHover(w, state)
-	rd.widgetbaseDraw(&wtb, w)
 }
 
 // ListItem paints a transitioning row and returns its current text color.
@@ -583,112 +401,9 @@ func (rd *Renderer) ListItem(key any, rect image.Rectangle, state int) [4]uint8 
 	}
 
 	w = rd.ItemState(key, w, state)
-	rd.WidgetListItemBut(&w, rect, 0)
+	rd.Control(&w).ListItem(rect, 0)
 
 	return w.Text
-}
-
-// WidgetBox draws a box using the theme fill unless color supplies a nontransparent override.
-func (rd *Renderer) WidgetBox(w *WCol, rect image.Rectangle, corners int, color *[4]uint8) {
-	wtb := rd.newWidgetBase()
-	wc := *w
-
-	if color != nil && color[3] != 0 {
-		wc.Inner = *color
-	}
-
-	roundBoxEdges(rd, &wtb, corners, rect, rd.WidgetRadius(&wc))
-	rd.widgetbaseDraw(&wtb, &wc)
-}
-
-// WidgetProgress draws a progress bar with factor clamped to [0, 1].
-func (rd *Renderer) WidgetProgress(w *WCol, rect image.Rectangle, corners int, factor float32) {
-	rad := rd.WidgetRadius(w)
-	width := scalar.ClampF(factor, 0, 1) * float32(rect.Dx())
-
-	barRect := rect
-
-	barRect.Max.X = rect.Min.X + int(max(width, rad))
-
-	track := rd.newWidgetBase()
-	roundBoxEdges(rd, &track, corners, rect, rad)
-	rd.widgetbaseDraw(&track, w)
-
-	bar := rd.newWidgetBase()
-	roundBoxEdges(rd, &bar, corners, barRect, rad)
-
-	color := *w
-	copy(color.Inner[:3], color.Item[:3])
-	rd.widgetbaseDraw(&bar, &color)
-}
-
-// WidgetSwatch draws a color over a checkerboard when the color is translucent.
-func (rd *Renderer) WidgetSwatch(w *WCol, rect image.Rectangle, state, corners int, colIn [4]float32) {
-	wtb := rd.newWidgetBase()
-	roundBoxEdges(rd, &wtb, corners, rect, rd.WidgetRadius(w))
-
-	col := colIn
-	showAlphaCheckers := col[3] < 1
-
-	if state&STDisabled != 0 {
-		col[3] *= 0.5
-	}
-
-	wtb.drawEmboss = state&STAlignDown == 0
-	rd.widgetbaseDrawEx(&wtb, w, &col, showAlphaCheckers)
-}
-
-// WidgetScroll draws a scrollbar track and thumb, inferring orientation from rect.
-func (rd *Renderer) WidgetScroll(w *WCol, rect, slider image.Rectangle, pressed bool) {
-	wtb := rd.newWidgetBase()
-	horizontal := rect.Dx() > rect.Dy()
-	rad := w.Roundness * float32(rect.Dy())
-
-	if !horizontal {
-		rad = w.Roundness * float32(rect.Dx())
-	}
-
-	wtb.p.ShadeHorizontal = !horizontal
-	if horizontal {
-		swapShade(w)
-	}
-
-	roundBoxEdges(rd, &wtb, CnrAll, rect, rad)
-	rd.widgetbaseDraw(&wtb, w)
-
-	if slider.Dx() < 2 || slider.Dy() < 2 {
-		return
-	}
-
-	swapShade(w)
-
-	w.Inner = w.Item
-	if w.Shadetop > w.Shadedown {
-		w.Shadetop += 20
-	} else {
-		w.Shadedown += 20
-	}
-
-	if pressed {
-		for k := range 3 {
-			if w.Inner[k] >= 250 {
-				w.Inner[k] = 255
-			} else {
-				w.Inner[k] += 5
-			}
-		}
-	}
-
-	wtb.drawEmboss = false
-	roundBoxEdges(rd, &wtb, CnrAll, slider, rad)
-	rd.widgetbaseDraw(&wtb, w)
-}
-
-// WidgetTab draws a tab background with the specified rounded corners.
-func (rd *Renderer) WidgetTab(w *WCol, rect image.Rectangle, state, corners int) {
-	wtb := rd.newWidgetBase()
-	roundBoxEdges(rd, &wtb, corners, rect, rd.WidgetRadius(w))
-	rd.widgetbaseDraw(&wtb, w)
 }
 
 // WidgetMenuBack draws the themed menu background and shadow.
@@ -820,12 +535,12 @@ func (rd *Renderer) Icon(icon icons.Icon, cx, cy float32, color *[4]uint8, alpha
 
 	switch tint := icon.Tint(); {
 	case color != nil:
-		c = RGBA(*color)
+		c = colors.RGBA(*color)
 	case tint != nil:
 		c = *tint
 		border = rd.Theme.IconBorder
 	default:
-		c = RGBA(rd.Theme.Text)
+		c = colors.RGBA(rd.Theme.Text)
 		if !svg {
 			c[3] *= 0.9
 		}
@@ -864,7 +579,7 @@ func (rd *Renderer) DisclosureArrow(key any, open bool, cx, cy float32, color [4
 	s, c := math.Sincos(float64(f) * math.Pi / 2)
 	x, y := float32(c)*size/8, float32(s)*size/8
 
-	ink := RGBAAlpha(color, alpha)
+	ink := colors.RGBAAlpha(color, alpha)
 	for _, side := range [...]float32{-2, 2} {
 		rd.R.Line(cx-x-side*y, cy-y+side*x, cx+x, cy+y, size/16, ink)
 	}
@@ -919,7 +634,7 @@ func (rd *Renderer) Tria(cx, cy float32, dir byte, c [4]float32, size float32) {
 
 // ChevronDown draws a downward chevron scaled to the UI unit.
 func (rd *Renderer) ChevronDown(cx, cy float32, col [4]uint8) {
-	c := RGBA(col)
+	c := colors.RGBA(col)
 	s := 0.16 * float32(rd.Unit())
 	lw := max(1.2, 0.08*float32(rd.Unit()))
 	rd.R.Line(cx-s, cy-s*0.45, cx, cy+s*0.55, lw, c)
@@ -1023,7 +738,7 @@ func (rd *Renderer) ScrollerDraw(track, thumb image.Rectangle, alpha int, presse
 
 	wc.Item[3] = uint8(float32(wc.Item[3]) * alphaFac)
 	wc.Outline[3] = 0 // also disables the emboss
-	rd.WidgetScroll(&wc, track, thumb, pressed)
+	rd.Control(&wc).Scrollbar(track, thumb, pressed)
 }
 
 // Scale returns the local view scale, falling back to the context scale or one.
@@ -1260,7 +975,7 @@ func (rd *Renderer) TeDraw(te *TextEdit, rect *image.Rectangle, color [4]uint8) 
 		rd.TextOut(cx+compW, rd.TextBaseline(*rect), te.Text[caret:], color, false)
 		rd.ImeDrawUnderline(ime, cx, float32(rect.Max.Y), float32(rect.Dx()), color, false)
 	case mask != "":
-		rd.TextOut(tx, rd.TextBaseline(*rect), MaskText(te.Text, te.Len, mask), color, false)
+		rd.TextOut(tx, rd.TextBaseline(*rect), textedit.Mask(te.Text, te.Len, mask), color, false)
 	default:
 		rd.TextOut(tx, rd.TextBaseline(*rect), te.Text[:scalar.ClampI(te.Len, 0, len(te.Text))], color, false)
 	}
@@ -1269,8 +984,8 @@ func (rd *Renderer) TeDraw(te *TextEdit, rect *image.Rectangle, color [4]uint8) 
 	rd.Fill(scalar.FloorF(tx+caretPx), float32(rect.Min.Y)+m, max(1, scalar.FloorF(0.1*float32(rd.Unit())+0.5)),
 		h-2*m, rd.Theme.Cursor)
 	rd.ClipPop()
-	ImeSetCandidate(ime, int(scalar.FloorF(tx+caretPx))+5, rect.Max.Y+1)
-	ImeSetCaret(ime, int(scalar.FloorF(tx+caretPx)), rect.Min.Y,
+	ime.SetCandidate(int(scalar.FloorF(tx+caretPx))+5, rect.Max.Y+1)
+	ime.SetCaret(int(scalar.FloorF(tx+caretPx)), rect.Min.Y,
 		int(scalar.FloorF(0.1*float32(rd.Unit())+0.5)), rect.Dy())
 }
 
@@ -1341,6 +1056,24 @@ func (rd *Renderer) ItemState(key any, target WCol, state int) WCol {
 	}
 
 	return t.sample(rd, target, timing, lerpPalette)
+}
+
+// LayoutEpoch identifies the current measurement pass for width-dependent caches.
+func (rd *Renderer) LayoutEpoch() *LayoutEpoch {
+	if rd.Ctx != nil {
+		return rd.Ctx.measureEpoch
+	}
+
+	if rd.epoch == nil {
+		rd.epoch = new(LayoutEpoch)
+	}
+
+	return rd.epoch
+}
+
+// Control binds a working palette that painting may adjust for subsequent text.
+func (rd *Renderer) Control(w *WCol) ControlPaint {
+	return ControlPaint{rd, w}
 }
 
 func (rd *Renderer) pushFrame(frame *Renderer) {
@@ -1477,23 +1210,23 @@ func (rd *Renderer) widgetbaseDrawEx(wtb *widgetBase, w *WCol, colorOverride *[4
 		p.Inner2 = *colorOverride
 	} else if wtb.drawInner {
 		if w.Shaded == 0 {
-			p.Inner1 = RGBA(w.Inner)
-			p.Inner2 = RGBA(w.Inner)
+			p.Inner1 = colors.RGBA(w.Inner)
+			p.Inner2 = colors.RGBA(w.Inner)
 		} else {
 			top, down := shadeColors4(w.Inner, w.Shadetop, w.Shadedown)
 
-			p.Inner1 = RGBA(top)
-			p.Inner2 = RGBA(down)
+			p.Inner1 = colors.RGBA(top)
+			p.Inner2 = colors.RGBA(down)
 		}
 	}
 
 	if wtb.drawOutline && w.BorderExtra > -1 {
-		p.Outline = RGBA(w.Outline)
+		p.Outline = colors.RGBA(w.Outline)
 	}
 
 	// Emboss only if the outline is not fully transparent (it looks like a gap).
 	if wtb.drawEmboss && w.Outline[3] != 0 && w.NoEmboss == 0 {
-		p.Emboss = RGBA(rd.Theme.Emboss)
+		p.Emboss = colors.RGBA(rd.Theme.Emboss)
 	}
 
 	// The theme's own options: a wider outline, corners kept square.
@@ -1513,7 +1246,7 @@ func (rd *Renderer) widgetbaseDrawEx(wtb *widgetBase, w *WCol, colorOverride *[4
 	rd.R.WidgetBase(p)
 
 	if wtb.tria1.typ != triaNone || wtb.tria2.npoly != 0 {
-		tc := RGBA(w.Item)
+		tc := colors.RGBA(w.Item)
 		rd.drawTrias(&wtb.tria1, tc)
 		rd.drawTrias(&wtb.tria2, tc)
 	}
@@ -1622,7 +1355,7 @@ func (rd *Renderer) drawMenuBackground(w *WCol, rect image.Rectangle, corners in
 }
 
 func (rd *Renderer) popupProgress(timing Transition) float32 {
-	if rd.painting == nil || rd.Ctx == nil || rd.Ctx.PopupIndex(rd.painting) < 0 {
+	if rd.painting == nil || rd.Ctx == nil || rd.Ctx.Popups.Index(rd.painting) < 0 {
 		return 1
 	}
 
@@ -1797,7 +1530,7 @@ func (rd *Renderer) maskedWidth(s string, n int, mask string) float32 {
 		return rd.TextWidth(s[:n], false)
 	}
 
-	return rd.TextWidth(MaskText(s, n, mask), false)
+	return rd.TextWidth(textedit.Mask(s, n, mask), false)
 }
 
 func (rd *Renderer) textFlags(bold bool) int {

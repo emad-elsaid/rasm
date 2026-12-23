@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
@@ -196,24 +197,24 @@ func (w *Field) FinishEdit(confirm bool) {
 // CursorAt returns the text cursor during editing and the horizontal drag cursor otherwise.
 func (w *Field) CursorAt(x, y int) int {
 	if w.Edit != nil {
-		return rasm.CursorText
+		return input.CursorText
 	}
 
-	return rasm.CursorEW
+	return input.CursorEW
 }
 
 // Press positions the caret, starts Ctrl-click editing or prepares a drag.
-func (w *Field) Press(e *rasm.InputEvent) int {
+func (w *Field) Press(e *input.Event) int {
 	if w.Edit != nil {
 		owner := w.NumericRange.OwnerBase()
 		rd := rasm.RendererOf(owner)
-		rd.TeClick(w.Edit, float32(e.Lx-rd.Pad()), rasm.EvShift(e))
+		rd.TeClick(w.Edit, float32(e.Lx-rd.Pad()), e.Shift())
 		owner.Invalidate()
 
 		return 1
 	}
 
-	if rasm.EvCtrl(e) {
+	if e.Ctrl() {
 		w.Activate()
 
 		w.dragMode = -1
@@ -311,11 +312,11 @@ func (w *Number) ForgetDrag(subtree *rasm.Base) {
 }
 
 // Dbl selects a word during text editing or handles a normal press otherwise.
-func (w *Field) Dbl(e *rasm.InputEvent) int {
+func (w *Field) Dbl(e *input.Event) int {
 	if w.Edit != nil {
 		owner := w.NumericRange.OwnerBase()
 		rd := rasm.RendererOf(owner)
-		rasm.TeSelectWord(w.Edit, rd.TeIndexAt(w.Edit, float32(e.Lx-rd.Pad())))
+		w.Edit.SelectWord(rd.TeIndexAt(w.Edit, float32(e.Lx-rd.Pad())))
 		owner.Invalidate()
 
 		return 1
@@ -325,7 +326,7 @@ func (w *Field) Dbl(e *rasm.InputEvent) int {
 }
 
 // BeginDrag handles text selection and establishes the scrubbing origin after the threshold.
-func (w *Field) BeginDrag(e *rasm.InputEvent) bool {
+func (w *Field) BeginDrag(e *input.Event) bool {
 	owner := w.NumericRange.OwnerBase()
 	if w.Edit != nil {
 		rd := rasm.RendererOf(owner)
@@ -358,7 +359,7 @@ func (w *Field) BeginDrag(e *rasm.InputEvent) bool {
 }
 
 // Drag scrubs the value or adjusts a group of fields.
-func (w *Number) Drag(e *rasm.InputEvent) int {
+func (w *Number) Drag(e *input.Event) int {
 	starting := w.dragMode == 0
 	if !w.BeginDrag(e) {
 		return 1
@@ -392,16 +393,16 @@ func (w *Field) DragOrigin() (float64, float64) {
 }
 
 // ApplyDrag updates a scrubbed value and any linked fields.
-func (w *Field) ApplyDrag(e *rasm.InputEvent, value float64) {
+func (w *Field) ApplyDrag(e *input.Event, value float64) {
 	w.scrub(value)
 
-	if rasm.EvAlt(e) {
+	if e.Alt() {
 		w.adjustLinked(w.Value - w.dragOrig)
 	}
 }
 
 // EndDrag reports whether the release should be handled as a click.
-func (w *Field) EndDrag(e *rasm.InputEvent) bool {
+func (w *Field) EndDrag(e *input.Event) bool {
 	w.rollback = nil
 
 	w.linked = nil
@@ -426,7 +427,7 @@ func (w *Field) EndDrag(e *rasm.InputEvent) bool {
 }
 
 // Release steps at either arrow or opens the editor.
-func (w *Number) Release(e *rasm.InputEvent) int {
+func (w *Number) Release(e *input.Event) int {
 	if w.dragMode >= 2 {
 		w.endMulti(false)
 	}
@@ -449,7 +450,7 @@ func (w *Number) Release(e *rasm.InputEvent) int {
 }
 
 // Key handles numeric shortcuts and inline text editing.
-func (w *Field) Key(e *rasm.InputEvent) int {
+func (w *Field) Key(e *input.Event) int {
 	owner := w.NumericRange.OwnerBase()
 	if w.Edit != nil {
 		return rasm.EditKey(owner, e)
@@ -463,12 +464,12 @@ func (w *Field) Key(e *rasm.InputEvent) int {
 }
 
 // Wheel steps the value in the scroll direction.
-func (w *Field) Wheel(e *rasm.InputEvent) int {
+func (w *Field) Wheel(e *input.Event) int {
 	return rasm.ValueWheel(w.NumericRange.OwnerBase(), e)
 }
 
 // PointerMove updates the hovered arrow zone on a number field.
-func (w *Number) PointerMove(e *rasm.InputEvent) int {
+func (w *Number) PointerMove(e *input.Event) int {
 	aw := w.arrowWidth()
 	zone := 0
 
@@ -526,7 +527,7 @@ func (w *Number) Draw(rd *rasm.Renderer) {
 	}
 
 	colors := rd.WidgetState(&rd.Theme.Num, st)
-	rd.WidgetNumbut(&colors, &r, st, w.Corners)
+	rd.Control(&colors).Number(&r, st, w.Corners)
 	rd.TextPair(r, w.Label, w.Display(), colors.Text)
 }
 
@@ -588,8 +589,8 @@ func (*Number) WidgetInfo() rasm.Metadata {
 		A11yRole:   rasm.RoleSpinButton,
 		Flags:      rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags,
 		Caps:       rasm.CapTextInput | rasm.CapNoIme,
-		Cursor:     rasm.CursorEW,
-		DragCursor: rasm.CursorNone,
+		Cursor:     input.CursorEW,
+		DragCursor: input.CursorNone,
 	}
 }
 
@@ -605,11 +606,11 @@ func (w *Number) Snap(v float64, mods int) float64 {
 
 // SnapRange preserves endpoints and snaps integer or decimal values within the given span.
 func (w *Field) SnapRange(v float64, mods int, rng float64) float64 {
-	if mods&rasm.Ctrl == 0 || v == w.Vmin || v == w.Vmax {
+	if mods&input.Ctrl == 0 || v == w.Vmin || v == w.Vmax {
 		return v
 	}
 
-	small := mods&rasm.Shift != 0
+	small := mods&input.Shift != 0
 
 	if w.Integer {
 		t := int64(v)
@@ -659,7 +660,7 @@ func (w *Field) TakeScrub() bool {
 }
 
 // multiDrag reports whether the gesture consumed this motion.
-func (w *Number) multiDrag(e *rasm.InputEvent) bool {
+func (w *Number) multiDrag(e *input.Event) bool {
 	ctx := w.Ctx()
 	if ctx == nil {
 		return true
@@ -720,7 +721,7 @@ func (w *Field) DrawEditing(rd *rasm.Renderer) {
 	owner := w.NumericRange.OwnerBase()
 	r := rasm.NodeRect(owner)
 	colors := rd.WidgetState(&rd.Theme.Textfield, rasm.STSelect|rasm.STTextInput)
-	rd.WidgetTextbut(&colors, r, rasm.STSelect, owner.Corners)
+	rd.Control(&colors).Text(r, rasm.STSelect, owner.Corners)
 	rd.TeDraw(w.Edit, &r, colors.Text)
 }
 
@@ -745,8 +746,8 @@ func (w *Number) endMulti(restore bool) {
 }
 
 // updateOrigin restarts the drag when precision changes.
-func (w *Field) updateOrigin(e *rasm.InputEvent) {
-	if e.Mods&rasm.Shift != w.dragMods&rasm.Shift {
+func (w *Field) updateOrigin(e *input.Event) {
+	if e.Mods&input.Shift != w.dragMods&input.Shift {
 		w.dragMods = e.Mods
 		w.dragStart = w.Value
 		w.dragX0 = float64(e.X)
@@ -754,7 +755,7 @@ func (w *Field) updateOrigin(e *rasm.InputEvent) {
 }
 
 // startDrag excludes motion inside the drag threshold.
-func (w *Field) startDrag(e *rasm.InputEvent) {
+func (w *Field) startDrag(e *input.Event) {
 	th := max(3, int(0.15*float32(rasm.RendererOf(w.NumericRange.OwnerBase()).Unit())))
 
 	w.dragX0 = float64((e.X - e.Dx) + scalar.ClampI(e.Dx, -th, th))
@@ -867,7 +868,7 @@ func ScrubStep(integer bool, span, step float64, mods int) float64 {
 		step = 0.01
 	}
 
-	if mods&rasm.Shift != 0 {
+	if mods&input.Shift != 0 {
 		step *= 0.1
 	}
 

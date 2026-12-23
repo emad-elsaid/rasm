@@ -4,8 +4,8 @@
 package main
 
 import (
-	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/screenmodal"
@@ -18,14 +18,14 @@ type preview struct {
 	saved float32
 }
 
-func (p *preview) PointerMove(e *rasm.InputEvent) int {
+func (p *preview) PointerMove(e *input.Event) int {
 	fraction := float32(e.X-p.panes.X) / float32(p.panes.W)
 	p.panes.SetSplit(min(max(fraction, 0.15), 0.85))
 
 	return 1
 }
 
-func (p *preview) Press(e *rasm.InputEvent) int {
+func (p *preview) Press(e *input.Event) int {
 	p.PointerMove(e)
 
 	p.saved = p.panes.Factor()

@@ -17,7 +17,6 @@ const qoiEnd = "\x00\x00\x00\x00\x00\x00\x00\x01"
 type qoiHeader struct {
 	w, h     int
 	channels int
-	space    int // 0 for sRGB, 1 for linear; not validated.
 }
 
 // isQOI checks for a complete header starting with qoif.
@@ -34,7 +33,6 @@ func qoiHeaderOf(d []byte) (qoiHeader, bool) {
 		w:        int(binary.BigEndian.Uint32(d[4:8])),
 		h:        int(binary.BigEndian.Uint32(d[8:12])),
 		channels: int(d[12]),
-		space:    int(d[13]),
 	}
 	if h.w <= 0 || h.h <= 0 || (h.channels != 3 && h.channels != 4) {
 		return qoiHeader{}, false

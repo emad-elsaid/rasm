@@ -18,7 +18,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
@@ -164,9 +166,9 @@ func menuChildRow(n *Menu) int {
 		return -1
 	}
 
-	k := ctx.PopupIndex(n)
-	if k >= 0 && k+1 < len(ctx.Popups) && ctx.Popups[k+1].Parent == &n.Base {
-		if m := rasm.As[*Menu](ctx.Popups[k+1]); m != nil {
+	k := ctx.Popups.Index(n)
+	if k >= 0 && k+1 < ctx.Popups.Len() && ctx.Popups.At(k+1).Parent == &n.Base {
+		if m := rasm.As[*Menu](ctx.Popups.At(k + 1)); m != nil {
 			return m.fromRow
 		}
 	}
@@ -195,7 +197,7 @@ func menuOpenSub(n *Menu, row int) {
 	sub.place.SideY = ry - menuPad(n)
 	sub.place.SideXL = n.X
 	sub.fromRow = row
-	ctx.OpenPopup(sub, n, n)
+	ctx.Popups.Open(sub, n, n)
 }
 
 func menuRoot(n *Menu) *Menu {
@@ -237,10 +239,10 @@ func menuPick(n *Menu, row int) {
 		root.history.Add(items[row].Text)
 	}
 
-	if i := ctx.PopupIndex(root); i > 0 && owner == ctx.Focus {
-		ctx.ClosePopupsAfter(ctx.Popup(i - 1))
+	if i := ctx.Popups.Index(root); i > 0 && owner == ctx.Focus {
+		ctx.Popups.CloseAfter(ctx.Popups.At(i - 1))
 	} else {
-		ctx.ClosePopups()
+		ctx.Popups.CloseAll()
 	}
 
 	switch {
@@ -314,44 +316,44 @@ func menuFilter(n *Menu) {
 		n.Hot = 0
 	}
 
-	rasm.Relayout(n)
+	n.Relayout()
 
 	if ctx := n.Ctx(); ctx != nil {
-		ctx.ClosePopupsAfter(n)
-		rasm.Invalidate(n) // old size
+		ctx.Popups.CloseAfter(n)
+		n.Invalidate() // old size
 		rasm.PopupPlace(n, ctx.WinW, ctx.WinH)
 	}
 
-	rasm.Invalidate(n)
+	n.Invalidate()
 }
 
 // PointerMove tracks the hovered row and updates submenus.
-func (n *Menu) PointerMove(e *rasm.InputEvent) int {
+func (n *Menu) PointerMove(e *input.Event) int {
 	hot := menuRowAt(n, e.Y)
 	if hot == n.Hot {
 		return 0
 	}
 
 	n.Hot = hot
-	rasm.Invalidate(n)
+	n.Invalidate()
 
 	items := menuItems(n)
 	if hot >= 0 && len(items[hot].Sub) > 0 {
 		menuOpenSub(n, hot)
 	} else if hot >= 0 && menuChildRow(n) >= 0 {
-		n.Ctx().ClosePopupsAfter(n)
+		n.Ctx().Popups.CloseAfter(n)
 	}
 
 	return 1
 }
 
 // Press consumes the press so selection can wait for release.
-func (n *Menu) Press(e *rasm.InputEvent) int {
+func (n *Menu) Press(e *input.Event) int {
 	return 1
 }
 
 // Release picks the row under the pointer inside the menu.
-func (n *Menu) Release(e *rasm.InputEvent) int {
+func (n *Menu) Release(e *input.Event) int {
 	row := menuRowAt(n, e.Y)
 	if n.Contains(e.X, e.Y) && row >= 0 {
 		menuPick(n, row)
@@ -379,22 +381,22 @@ func menuStep(n *Menu, d int) {
 		if !menuSpecIsSep(&items[i]) && items[i].Enabled != 0 {
 			n.Hot = i
 			n.reveal(i)
-			rasm.Invalidate(n)
+			n.Invalidate()
 
 			return
 		}
 	}
 }
 
-func menuSearchKey(n *Menu, e *rasm.InputEvent) int {
-	if rasm.KeysymIs(e.Keysym, "Escape") && n.query != "" {
+func menuSearchKey(n *Menu, e *input.Event) int {
+	if input.KeysymIs(e.Keysym, "Escape") && n.query != "" {
 		n.query = ""
 		menuFilter(n)
 
 		return 1
 	}
 
-	if rasm.KeysymIs(e.Keysym, "BackSpace") && n.query != "" {
+	if input.KeysymIs(e.Keysym, "BackSpace") && n.query != "" {
 		l := len(n.query)
 		for {
 			l--
@@ -409,7 +411,7 @@ func menuSearchKey(n *Menu, e *rasm.InputEvent) int {
 		return 1
 	}
 
-	if e.Text != "" && e.Text[0] >= 0x20 && !rasm.EvCtrl(e) {
+	if e.Text != "" && e.Text[0] >= 0x20 && !e.Ctrl() {
 		n.query += e.Text
 		menuFilter(n)
 
@@ -420,11 +422,11 @@ func menuSearchKey(n *Menu, e *rasm.InputEvent) int {
 }
 
 // Key handles row navigation, selection and search.
-func (n *Menu) Key(e *rasm.InputEvent) int {
+func (n *Menu) Key(e *input.Event) int {
 	items := menuItems(n)
 
-	if rasm.KeysymIs(e.Keysym, "Down") || rasm.KeysymIs(e.Keysym, "Up") {
-		if rasm.KeysymIs(e.Keysym, "Down") {
+	if input.KeysymIs(e.Keysym, "Down") || input.KeysymIs(e.Keysym, "Up") {
+		if input.KeysymIs(e.Keysym, "Down") {
 			menuStep(n, 1)
 		} else {
 			menuStep(n, -1)
@@ -433,29 +435,29 @@ func (n *Menu) Key(e *rasm.InputEvent) int {
 		return 1
 	}
 
-	if rasm.KeysymIs(e.Keysym, "Return") || rasm.KeysymIs(e.Keysym, "KP_Enter") {
+	if input.KeysymIs(e.Keysym, "Return") || input.KeysymIs(e.Keysym, "KP_Enter") {
 		menuPick(n, n.Hot)
 
 		return 1
 	}
 
-	if rasm.KeysymIs(e.Keysym, "Right") && n.Hot >= 0 && n.Hot < len(items) &&
+	if input.KeysymIs(e.Keysym, "Right") && n.Hot >= 0 && n.Hot < len(items) &&
 		len(items[n.Hot].Sub) > 0 {
 		menuOpenSub(n, n.Hot)
 
 		return 1
 	}
 
-	if rasm.KeysymIs(e.Keysym, "Left") && n.Parent != nil && rasm.Is[*Menu](n.Parent) {
-		n.Ctx().ClosePopupsAfter(n.Parent)
+	if input.KeysymIs(e.Keysym, "Left") && n.Parent != nil && rasm.Is[*Menu](n.Parent) {
+		n.Ctx().Popups.CloseAfter(n.Parent)
 
 		return 1
 	}
 
 	// Home and End also navigate the menu.
-	if rasm.KeysymIs(e.Keysym, "Home") || rasm.KeysymIs(e.Keysym, "End") {
+	if input.KeysymIs(e.Keysym, "Home") || input.KeysymIs(e.Keysym, "End") {
 		n.Hot = -1
-		if rasm.KeysymIs(e.Keysym, "Home") {
+		if input.KeysymIs(e.Keysym, "Home") {
 			menuStep(n, 1)
 		} else {
 			menuStep(n, -1)
@@ -478,7 +480,7 @@ func menuCheckIcon(rd *rasm.Renderer, cx, cy float32, on bool) {
 	}
 
 	w := rasm.WidgetState(&rd.Theme.Option, state)
-	rd.WidgetOptionbut(&w, &r, state)
+	rd.Control(&w).Option(&r, state)
 }
 
 const pathSeparator = " ▸ "
@@ -528,7 +530,7 @@ func menuTextPath(rd *rasm.Renderer, r image.Rectangle, s string, c [4]uint8) {
 		gap := rd.TextWidth(" ", false)
 		tri := 0.3 * rd.FontSize()
 		x := float32(r.Min.X) + w
-		rd.Tria(x+gap+tri*0.4, float32(r.Min.Y)+float32(r.Dy())*0.5, 'h', rasm.RGBA(c), tri*0.5)
+		rd.Tria(x+gap+tri*0.4, float32(r.Min.Y)+float32(r.Dy())*0.5, 'h', colors.RGBA(c), tri*0.5)
 
 		r.Min.X += scalar.IRound(w + 2*gap + tri)
 
@@ -603,7 +605,7 @@ func menuDrawRows(rd *rasm.Renderer, n *Menu, items []rasm.MenuItem, current str
 				float32(row.Min.Y+row.Dy()/2),
 				float32(row.Dx()-2*rasm.RendererOf(n).Pad()),
 				1,
-				rasm.RGBAAlpha(mi.Text, 0.15),
+				colors.RGBAAlpha(mi.Text, 0.15),
 			)
 
 			continue
@@ -632,7 +634,7 @@ func menuDrawRows(rd *rasm.Renderer, n *Menu, items []rasm.MenuItem, current str
 		wr := row
 
 		if w.Inner[3] != 0 || w.Outline[3] != 0 {
-			rd.WidgetMenuItemBut(&w, &wr)
+			rd.Control(&w).MenuItem(&wr)
 		}
 
 		menuDrawContent(rd, n, row, it, w.Text, icons)
@@ -641,7 +643,7 @@ func menuDrawRows(rd *rasm.Renderer, n *Menu, items []rasm.MenuItem, current str
 	if limit := n.scrollLimit(); limit > 0 {
 		h := max(2, int(float64(v.Dy())*float64(v.Dy())/float64(limit+v.Dy())))
 		y := v.Min.Y + int(float64(n.scroll)*float64(v.Dy()-h)/float64(limit))
-		rd.FillF(float32(v.Max.X-2), float32(y), 2, float32(h), rasm.RGBAAlpha(mi.Text, 0.45))
+		rd.FillF(float32(v.Max.X-2), float32(y), 2, float32(h), colors.RGBAAlpha(mi.Text, 0.45))
 	}
 }
 
@@ -777,7 +779,7 @@ func (n *Menu) A11yDo(item, action int) int {
 	if action == rasm.A11yFocus {
 		n.Hot = item
 		n.reveal(item)
-		rasm.Invalidate(n)
+		n.Invalidate()
 
 		return 1
 	}
@@ -794,7 +796,7 @@ func OpenMenu(ctx *rasm.Context, owner rasm.Widget, items []rasm.MenuItem, opt O
 		pl.AtX, pl.AtY = atX, atY
 	}
 
-	ctx.OpenPopup(menu, owner, nil)
+	ctx.Popups.Open(menu, owner, nil)
 }
 
 type rowProvider interface {
@@ -889,10 +891,10 @@ func openContextMenu(event rasm.Event, history *RecentSearches) {
 		return
 	}
 
-	inPopup := ctx.PopupCount() != 0
+	inPopup := ctx.Popups.Len() != 0
 
 	for n := range e.N.Lineage() {
-		if !n.Enabled() || ctx.PopupIndex(n) >= 0 {
+		if !n.Enabled() || ctx.Popups.Index(n) >= 0 {
 			continue
 		}
 
@@ -902,7 +904,7 @@ func openContextMenu(event rasm.Event, history *RecentSearches) {
 		}
 
 		if inPopup && ctx.Focus != n {
-			ctx.ClosePopups()
+			ctx.Popups.CloseAll()
 		}
 
 		var title string
@@ -1002,7 +1004,8 @@ func OwnsPopup(n *rasm.Base) bool {
 		return false
 	}
 
-	for _, p := range ctx.Popups {
+	for index := range ctx.Popups.Len() {
+		p := ctx.Popups.At(index)
 		if p.Parent == n {
 			return true
 		}
@@ -1142,7 +1145,7 @@ func OpenPalette(ctx *rasm.Context, items []Item, history *RecentSearches) {
 	m.place.CaptureKeys = true
 	m.place.AtX = max(0, scalar.IRound(float32(ctx.WinW)/2-12*rasm.CtxRenderer(ctx).LayoutUnit()))
 	m.place.AtY = ctx.WinH / 8
-	ctx.OpenPopup(m, nil, nil)
+	ctx.Popups.Open(m, nil, nil)
 	menuStep(m, 1)
 }
 
@@ -1403,7 +1406,7 @@ func (n *Menu) Arrange(rd *rasm.Renderer) {
 }
 
 // Wheel scrolls the rows beneath a fixed header and closes displaced submenus.
-func (n *Menu) Wheel(e *rasm.InputEvent) int {
+func (n *Menu) Wheel(e *input.Event) int {
 	limit := n.scrollLimit()
 	step := scalar.IRound(float32(e.Delta) * n.unit * 2)
 
@@ -1421,10 +1424,10 @@ func (n *Menu) Wheel(e *rasm.InputEvent) int {
 		n.Hot = menuRowAt(n, e.Y)
 
 		if menuChildRow(n) >= 0 {
-			n.Ctx().ClosePopupsAfter(n)
+			n.Ctx().Popups.CloseAfter(n)
 		}
 
-		rasm.Invalidate(n)
+		n.Invalidate()
 	}
 
 	return 1

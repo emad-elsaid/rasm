@@ -59,6 +59,12 @@ Check what the linter can't judge:
 
 ## Go readability
 
+Run `golangci-lint run ./...` to check for write-only private fields.
+The `unused` linter treats exported fields as public API. Run
+`scripts/test --quick` to check the root API inventory. For an
+intentional API change, run `RASM_UPDATE_API=1 go test . -run '^TestBase_BaseWidget$'`
+and review `git diff -- testdata/public-api.txt`.
+
 - Use type switches or generic assertions instead of reflection, including in tests.
 - Document packages and exported APIs with one useful sentence about behavior, units, or edge cases.
 - Put constructors before methods and exported methods before private methods for each type.

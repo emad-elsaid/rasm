@@ -17,14 +17,13 @@ type key struct {
 }
 
 type entry struct {
-	source string
-	target imbuf.ImageFit
-	ib     *imbuf.ImBuf
-	used   uint64
-	bytes  int64
-	prev   *entry
-	next   *entry
-	req    *Request
+	key
+	ib    *imbuf.ImBuf
+	used  uint64
+	bytes int64
+	prev  *entry
+	next  *entry
+	req   *Request
 }
 
 // Store keeps recently used images for at least two frames.
@@ -73,7 +72,7 @@ func (c *Store) Lookup(src string, target imbuf.ImageFit) (*imbuf.ImBuf, *Reques
 		return e.ib, nil
 	}
 
-	e := &entry{source: src, target: target, used: c.gen}
+	e := &entry{key: key, used: c.gen}
 
 	c.entries[key] = e
 	c.front(e)
@@ -89,7 +88,7 @@ func (c *Store) Lookup(src string, target imbuf.ImageFit) (*imbuf.ImBuf, *Reques
 // Complete queues the result unless Reset discarded the request during decoding.
 func (c *Store) Complete(req *Request) bool {
 	e := req.entry
-	if c.entries[keyOf(e.source, e.target)] != e || e.req != req {
+	if c.entries[e.key] != e || e.req != req {
 		return false
 	}
 
@@ -227,7 +226,7 @@ func (c *Store) touch(e *entry) {
 }
 
 func (c *Store) free(e *entry) {
-	delete(c.entries, keyOf(e.source, e.target))
+	delete(c.entries, e.key)
 	c.unlink(e)
 
 	c.stats.Bytes -= e.bytes
@@ -238,8 +237,8 @@ func (c *Store) rekey(e *entry, target imbuf.ImageFit) {
 		return
 	}
 
-	delete(c.entries, keyOf(e.source, e.target))
+	delete(c.entries, e.key)
 
 	e.target = target
-	c.entries[keyOf(e.source, e.target)] = e
+	c.entries[e.key] = e
 }

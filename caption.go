@@ -14,8 +14,8 @@ func (v *Caption) SetText(s string) {
 
 	v.Text = s
 
-	Relayout(n)
-	Invalidate(n)
+	n.Relayout()
+	n.Invalidate()
 }
 
 // Caption stores displayed text on non-editable widgets.

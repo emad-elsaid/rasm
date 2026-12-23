@@ -26,3 +26,15 @@ type ImeComp struct {
 func (c *ImeComp) SetAnchor(r image.Rectangle) {
 	c.anchor = r
 }
+
+// SetCaret records the caret rect for text-input-v3's cursor rectangle.
+func (c *ImeComp) SetCaret(x, y, w, h int) {
+	c.CaretX, c.CaretY, c.CaretW, c.CaretH = x, y, max(1, w), max(1, h)
+	c.CaretValid = true
+}
+
+// SetCandidate records the candidate window position in window pixels.
+func (c *ImeComp) SetCandidate(x, y int) {
+	c.CandX, c.CandY = x, y
+	c.CandValid = true
+}

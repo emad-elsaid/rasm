@@ -15,8 +15,10 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -145,12 +147,12 @@ func TestPanel_Draw(t *testing.T) {
 
 		// the header is the theme's panel header color
 		hp := pixel(r, p.X+p.W-20, p.Y+4)
-		hc := rasm.RGBA(rd.ThemeSnapshot().PanelHeader)
+		hc := colors.RGBA(rd.ThemeSnapshot().PanelHeader)
 		require.InDelta(t, hc[0], float64((hp>>16)&0xFF)/255, 0.02, "header red")
 
 		// the open body is the panel back color
 		bp := pixel(r, p.X+10, p.Y+panelHeaderH(p)+10)
-		bc := rasm.RGBA(rd.ThemeSnapshot().PanelBack)
+		bc := colors.RGBA(rd.ThemeSnapshot().PanelBack)
 		require.InDelta(t, bc[0], float64((bp>>16)&0xFF)/255, 0.02, "body red")
 	})
 
@@ -244,7 +246,7 @@ func TestPanel_Drag(t *testing.T) {
 		a.DragMode = 1
 		a.dragOrig = 0
 		// drag A below B's middle
-		a.Drag(&rasm.InputEvent{X: 10, Y: b.Y + b.H - 1})
+		a.Drag(&input.Event{X: 10, Y: b.Y + b.H - 1})
 		require.Same(t, &b.Base, root.Kids[0])
 		require.Same(t, &a.Base, root.Kids[1])
 
@@ -321,12 +323,12 @@ func TestPanel_Drag(t *testing.T) {
 				moves++
 			}
 		}
-		r.ctx.Touch(1, rasm.TouchDown, float32(r.gripX), float32(r.gripAY), 1000*time.Millisecond, 0)
+		r.ctx.Touch(1, input.TouchDown, float32(r.gripX), float32(r.gripAY), 1000*time.Millisecond, 0)
 		require.Same(t, &r.a.Base, r.ctx.Grab)
-		r.ctx.Touch(1, rasm.TouchMove, float32(r.gripX), float32(r.b.Y+r.b.H/2+2), 1010*time.Millisecond, 0)
+		r.ctx.Touch(1, input.TouchMove, float32(r.gripX), float32(r.b.Y+r.b.H/2+2), 1010*time.Millisecond, 0)
 		require.Same(t, &r.b.Base, r.root.Kids[0])
 
-		r.ctx.Touch(2, rasm.TouchDown, float32(r.gripX), float32(r.gripAY+40), 1020*time.Millisecond, 0)
+		r.ctx.Touch(2, input.TouchDown, float32(r.gripX), float32(r.gripAY+40), 1020*time.Millisecond, 0)
 		require.Same(t, &r.a.Base, r.root.Kids[0], "the second finger cancels the drag")
 		require.Zero(t, r.a.DragMode)
 		require.Nil(t, r.ctx.Overlay.Node)
@@ -336,12 +338,12 @@ func TestPanel_Drag(t *testing.T) {
 	t.Run("PanelDragCursorReverts", func(t *testing.T) {
 		r := newDragRig(t)
 		r.ctx.Motion(r.gripX, r.gripAY, 0)
-		require.Equal(t, rasm.CursorMove, r.ctx.Cursor)
+		require.Equal(t, input.CursorMove, r.ctx.Cursor)
 		r.ctx.Press(r.gripX, r.gripAY, 0)
 		r.ctx.Motion(r.gripX, r.gripAY+60, 0)
-		require.Equal(t, rasm.CursorMove, r.ctx.Cursor)
+		require.Equal(t, input.CursorMove, r.ctx.Cursor)
 		r.ctx.Release(r.a.X+10, r.a.Y+panelHeaderH(r.a)+10, 0)
-		require.Equal(t, rasm.CursorDefault, r.ctx.Cursor)
+		require.Equal(t, input.CursorDefault, r.ctx.Cursor)
 	})
 }
 
@@ -458,7 +460,6 @@ type dragRig struct {
 	horizontal bool
 	gripX      int
 	gripAY     int
-	gripBY     int
 }
 
 func newDragRig(t *testing.T) *dragRig {
@@ -495,7 +496,6 @@ func newDragRigIn(t *testing.T, parent string) *dragRig {
 		horizontal: rasm.IsHorizontalStack(root),
 		gripX:      grip(a).X,
 		gripAY:     grip(a).Y,
-		gripBY:     grip(b).Y,
 	}
 }
 
@@ -565,12 +565,11 @@ func TestPanelDragState(t *testing.T) {
 				r.ctx.Motion(to.X, to.Y, 0)
 
 				require.True(t, r.ctx.Dragging)
-				require.Equal(t, rasm.CursorMove, r.ctx.Cursor, "the grip keeps its cursor while floating")
+				require.Equal(t, input.CursorMove, r.ctx.Cursor, "the grip keeps its cursor while floating")
 
 				st := panelDragState(dragged)
 				require.NotNil(t, st)
 				require.Equal(t, origin, st.origin)
-				require.Equal(t, dragPoint{press.X - origin.X, press.Y - origin.Y}, st.grab)
 
 				drawn := dragPoint{origin.X + to.X - press.X, origin.Y + to.Y - press.Y}
 				require.Equal(t, drawn, st.drawn, "the panel follows the pointer")
@@ -608,7 +607,7 @@ func TestPanelDragState(t *testing.T) {
 				_, drawErr := r.ctx.Render(img, 240, 400, true)
 				require.NoError(t, drawErr)
 
-				hc := rasm.RGBA(r.ctx.ThemeSnapshot().PanelHeader)
+				hc := colors.RGBA(r.ctx.ThemeSnapshot().PanelHeader)
 				p := pixel(img, st.drawn.X+20, st.drawn.Y+4)
 				require.InDelta(t, hc[0], float64((p>>16)&0xFF)/255, 0.02, "header at the drawn origin")
 			})
@@ -670,7 +669,7 @@ func TestPanelDragState(t *testing.T) {
 		require.Greater(t, st.drawn.Y+panelHeaderH(r.a), r.b.Y)
 
 		bp := pixel(img, r.a.X+20, st.drawn.Y+4)
-		hc := rasm.RGBA(r.ctx.ThemeSnapshot().PanelHeader)
+		hc := colors.RGBA(r.ctx.ThemeSnapshot().PanelHeader)
 		require.InDelta(t, hc[0], float64((bp>>16)&0xFF)/255, 0.02)
 
 		if dir := os.Getenv("RASM_PANEL_DRAG_PNG"); dir != "" {
@@ -814,7 +813,7 @@ func TestPanelDragState(t *testing.T) {
 		_, drawErr := ctx.Render(img, 240, 400, true)
 		require.NoError(t, drawErr)
 
-		hc := rasm.RGBA(ctx.ThemeSnapshot().PanelHeader)
+		hc := colors.RGBA(ctx.ThemeSnapshot().PanelHeader)
 		p := pixel(img, a.X+20, st.drawn.Y+4)
 		require.InDelta(t, hc[0], float64((p>>16)&0xFF)/255, 0.02, "the float draws above the later frame child")
 	})
@@ -1051,7 +1050,7 @@ func TestPanelDragDamage(t *testing.T) {
 			require.Equal(t, partial, img.Pixels(), "damage missed pixels: motion %d", i)
 		}
 
-		hc := rasm.RGBA(ctx.ThemeSnapshot().PanelHeader)
+		hc := colors.RGBA(ctx.ThemeSnapshot().PanelHeader)
 		p := pixel(img, a.X+20, st.drawn.Y+4)
 		require.InDelta(t, hc[0], float64((p>>16)&0xFF)/255, 0.02, "the float draws outside the parent")
 	})

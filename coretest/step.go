@@ -8,7 +8,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 )
 
 // Step holds one action's inputs, with durations in nanoseconds and positions in pixels.
@@ -77,7 +77,7 @@ func (a Step) play(s *Session) error {
 func (a Step) gesture(s *Session) error {
 	switch a.Kind {
 	case "touch":
-		if a.Phase < rasm.TouchDown || a.Phase > rasm.TouchCancel {
+		if a.Phase < input.TouchDown || a.Phase > input.TouchCancel {
 			return fmt.Errorf("invalid touch phase %d", a.Phase)
 		}
 

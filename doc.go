@@ -1,4 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package rasm lays out, draws and dispatches input to a tree of widgets through a Context.
+// Package rasm lays out and draws a widget tree and dispatches input through a [Context].
 package rasm

@@ -12,47 +12,43 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestIsPressed(t *testing.T) {
+func TestBase_Pressed(t *testing.T) {
 	ctx := &Context{}
 	node := InitBase(&Base{})
 	node.SetEnabled(true)
 
-	node.CtxRoot = ctx
+	node.ctxRoot = ctx
 
 	ctx.Hover = node
 	ctx.Grab = node
 
-	if !IsHovered(node.Widget) {
+	if !node.Hovered() {
 		t.Fatal("widget should report hovered")
 	}
 
-	if !IsPressed(node.Widget) {
+	if !node.Pressed() {
 		t.Fatal("widget should report pressed")
-	}
-
-	if !node.Hovered() || !node.Pressed() {
-		t.Fatal("node methods should preserve their widget behavior")
 	}
 
 	ctx.Grab = nil
 
-	if IsPressed(node.Widget) {
+	if node.Pressed() {
 		t.Fatal("widget without grab should not report pressed")
 	}
 }
 
-func TestRelayout(t *testing.T) {
+func TestBase_Stale(t *testing.T) {
 	node := InitBase(&Base{})
 
-	node.NatGen = new(LayoutEpoch)
+	node.natGen = new(LayoutEpoch)
 
-	Relayout(node.Widget)
+	node.Relayout()
 
-	if node.NatGen != nil || !node.arrange {
+	if node.natGen != nil || !node.arrange {
 		t.Fatal("relayout should stale and arrange the widget")
 	}
 
-	Invalidate(node.Widget)
+	node.Invalidate()
 	invalidateReach(node.Widget)
 }
 
@@ -60,16 +56,16 @@ func TestNewContext(t *testing.T) {
 	var ctx Context
 
 	ctx.PointerX, ctx.PointerY = 12, 34
-	ctx.Popups = append(ctx.Popups, &Base{})
-	ctx.Anim = append(ctx.Anim, &Base{})
+	ctx.Popups.items = append(ctx.Popups.items, &Base{})
+	ctx.transitions = append(ctx.transitions, &Base{})
 	ctx.Dirty = append(ctx.Dirty, image.Rect(1, 2, 3, 4))
-	ctx.InUndo = true
+	ctx.History.applying = true
 
 	if ctx.PointerX != 12 || ctx.PointerY != 34 {
 		t.Fatal("zero-value context should expose promoted input state")
 	}
 
-	if len(ctx.Popups) != 1 || len(ctx.Anim) != 1 || len(ctx.Dirty) != 1 || !ctx.InUndo {
+	if len(ctx.Popups.items) != 1 || len(ctx.transitions) != 1 || len(ctx.Dirty) != 1 || !ctx.History.applying {
 		t.Fatal("zero-value context should support its lifecycle state")
 	}
 }
@@ -83,7 +79,7 @@ func TestContextInput_Forget(t *testing.T) {
 	node.Parent = parent
 	field.Edit = &TextEdit{}
 	ctx.Hover, ctx.Grab, ctx.Focus, ctx.Modal = node, node, node, node
-	ctx.LastClickNode = node
+	ctx.lastClickNode = node
 
 	ctx.contextInput.forget(parent)
 
@@ -91,7 +87,7 @@ func TestContextInput_Forget(t *testing.T) {
 		t.Fatal("interaction targets in a forgotten subtree should be cleared")
 	}
 
-	if field.Edit != nil || ctx.LastClickNode != nil {
+	if field.Edit != nil || ctx.lastClickNode != nil {
 		t.Fatal("edit and click state should be cleared")
 	}
 }
@@ -103,23 +99,23 @@ func TestContextAnimation_Forget(t *testing.T) {
 	removed := &Base{Parent: parent}
 	kept := &Base{}
 
-	ctx.Anim = []*Base{removed, kept}
-	ctx.AnimStart = []time.Duration{time.Second, 2 * time.Second}
-	ctx.AnimFrom = []float32{3, 4}
+	ctx.transitions = []*Base{removed, kept}
+	ctx.animStart = []time.Duration{time.Second, 2 * time.Second}
+	ctx.animFrom = []float32{3, 4}
 
 	ctx.contextAnimation.forget(parent)
 
-	if len(ctx.Anim) != 1 || ctx.Anim[0] != kept {
+	if len(ctx.transitions) != 1 || ctx.transitions[0] != kept {
 		t.Fatal("animation for the forgotten subtree should be removed")
 	}
 
-	if len(ctx.AnimStart) != 1 || ctx.AnimStart[0] != 2*time.Second || len(ctx.AnimFrom) != 1 || ctx.AnimFrom[0] != 4 {
+	if len(ctx.animStart) != 1 || ctx.animStart[0] != 2*time.Second || len(ctx.animFrom) != 1 || ctx.animFrom[0] != 4 {
 		t.Fatal("parallel animation state should remain aligned")
 	}
 
 	ctx.clear()
 
-	if ctx.Anim != nil || ctx.AnimStart != nil || ctx.AnimFrom != nil || ctx.AnimT != 0 {
+	if ctx.transitions != nil || ctx.animStart != nil || ctx.animFrom != nil || ctx.animT != 0 {
 		t.Fatal("clearing animation state should release its entries")
 	}
 }
@@ -142,7 +138,7 @@ func TestContextDamage_Add(t *testing.T) {
 	}
 }
 
-func TestContextPopup_Forget(t *testing.T) {
+func TestPopupStack_Forget(t *testing.T) {
 	var ctx Context
 
 	parent := &Base{}
@@ -150,7 +146,7 @@ func TestContextPopup_Forget(t *testing.T) {
 	ctx.tip.node = &Base{Parent: parent}
 	ctx.tip.shown = true
 
-	ctx.contextPopup.forget(&ctx, parent)
+	ctx.Popups.forget(&ctx, parent)
 
 	if ctx.tip.node != nil || ctx.TooltipVisible() {
 		t.Fatal("tooltip state should clear when its subtree leaves")
@@ -214,22 +210,22 @@ func TestContext_Forget(t *testing.T) {
 		root.Add(b)
 		root.Add(c)
 
-		ctx.Anim = []*Base{a, b, c}
-		ctx.AnimStart = []time.Duration{time.Second, 2 * time.Second, 3 * time.Second}
-		ctx.AnimFrom = []float32{1, 2, 3}
+		ctx.transitions = []*Base{a, b, c}
+		ctx.animStart = []time.Duration{time.Second, 2 * time.Second, 3 * time.Second}
+		ctx.animFrom = []float32{1, 2, 3}
 
-		backing := ctx.Anim[:3:3]
+		backing := ctx.transitions[:3:3]
 		ctx.forget(a)
-		require.Equal(t, []*Base{c, b}, ctx.Anim)
+		require.Equal(t, []*Base{c, b}, ctx.transitions)
 		require.Nil(t, backing[2], "vacated Anim slot must be cleared")
 
-		ctx.Anim = []*Base{b, c}
-		ctx.AnimStart = []time.Duration{time.Second, 2 * time.Second}
-		ctx.AnimFrom = []float32{1, 2}
+		ctx.transitions = []*Base{b, c}
+		ctx.animStart = []time.Duration{time.Second, 2 * time.Second}
+		ctx.animFrom = []float32{1, 2}
 		ctx.Free()
-		require.Nil(t, ctx.Anim)
-		require.Nil(t, ctx.AnimStart)
-		require.Nil(t, ctx.AnimFrom)
+		require.Nil(t, ctx.transitions)
+		require.Nil(t, ctx.animStart)
+		require.Nil(t, ctx.animFrom)
 	})
 
 	t.Run("ForgetClosesOwnedPopupsAndTooltip", func(t *testing.T) {
@@ -239,18 +235,18 @@ func TestContext_Forget(t *testing.T) {
 		root.Add(owner)
 
 		pop := newTestStack().BaseWidget()
-		ctx.OpenPopup(pop, owner, nil)
-		require.Equal(t, 1, ctx.PopupCount())
+		ctx.Popups.Open(pop, owner, nil)
+		require.Equal(t, 1, ctx.Popups.Len())
 
 		ctx.tip.node = owner
 		ctx.tip.shown = true
-		ctx.LastClickNode = owner
+		ctx.lastClickNode = owner
 		ctx.forget(owner)
 
-		require.Zero(t, ctx.PopupCount())
+		require.Zero(t, ctx.Popups.Len())
 		require.Nil(t, ctx.tip.node)
 		require.False(t, ctx.TooltipVisible())
-		require.Nil(t, ctx.LastClickNode)
+		require.Nil(t, ctx.lastClickNode)
 	})
 }
 
@@ -384,13 +380,13 @@ func TestContext_Free(t *testing.T) {
 		ctx.Bind("ctrl+k", ref)
 
 		pop := newTestStack().BaseWidget()
-		ctx.OpenPopup(pop, root, nil)
-		require.Equal(t, 1, ctx.PopupCount())
+		ctx.Popups.Open(pop, root, nil)
+		require.Equal(t, 1, ctx.Popups.Len())
 
 		ctx.Free()
-		require.Empty(t, ctx.Keys)
-		require.Zero(t, ctx.PopupCount())
-		require.Nil(t, root.CtxRoot)
+		require.Empty(t, ctx.keys)
+		require.Zero(t, ctx.Popups.Len())
+		require.Nil(t, root.ctxRoot)
 		require.Nil(t, ctx.Root)
 	})
 }
@@ -587,7 +583,7 @@ func TestContext_AnimBegin(t *testing.T) {
 
 	require.True(t, ctx.Animating())
 
-	ctx.AnimStart[0] = Now() - time.Second // the ease is done
+	ctx.animStart[0] = Now() - time.Second // the ease is done
 	ctx.animStep()
 	require.InDelta(t, 1.0, float64(n.Anim), 0)
 	require.False(t, ctx.Animating())
@@ -596,8 +592,8 @@ func TestContext_AnimBegin(t *testing.T) {
 	n.Anim = 0.4
 	n.Collapsed = true // target 0
 	ctx.AnimBegin(n)
-	require.Len(t, ctx.Anim, 1)
-	require.InDelta(t, 0.4, float64(ctx.AnimFrom[0]), 1e-6)
+	require.Len(t, ctx.transitions, 1)
+	require.InDelta(t, 0.4, float64(ctx.animFrom[0]), 1e-6)
 
 	// a class time runs linearly: half the time is half the distance
 	n.Anim = 0
@@ -611,7 +607,7 @@ func TestContext_AnimBegin(t *testing.T) {
 
 	ctx.AnimBegin(n)
 
-	ctx.AnimStart[0] = Now() - 500*time.Millisecond
+	ctx.animStart[0] = Now() - 500*time.Millisecond
 	ctx.animStep()
 	require.InDelta(t, 0.5, float64(n.Anim), 0.02)
 }

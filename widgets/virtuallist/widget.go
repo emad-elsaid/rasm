@@ -150,8 +150,8 @@ func (v *VirtualList) Arrange(rd *rasm.Renderer) {
 	r := v.LayoutRect
 	width := max(1, r.W()-scroll.BarWidth(rd))
 
-	if width != v.width || v.scale != rd.ViewScale || v.epoch != v.NatGen {
-		v.width, v.scale, v.epoch = width, rd.ViewScale, v.NatGen
+	if width != v.width || v.scale != rd.ViewScale || v.epoch != rd.LayoutEpoch() {
+		v.width, v.scale, v.epoch = width, rd.ViewScale, rd.LayoutEpoch()
 
 		estimate := float32(v.estimate)
 
@@ -284,7 +284,7 @@ func (v *VirtualList) rowHeight(rd *rasm.Renderer, index int) float32 {
 	if h := v.heights.rows[index]; h == 0 {
 		rasm.Arrange(row, v.LayoutRect.Xmin, v.LayoutRect.Ymin, v.width, v.heights.estimate, rd)
 
-		row.NatGen = nil
+		row.ResetMeasurement()
 	} else if row.Parent == nil {
 		return h
 	}

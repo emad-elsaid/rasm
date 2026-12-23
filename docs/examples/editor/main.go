@@ -15,6 +15,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/icons"
+	uiinput "github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/areaheader"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -249,7 +250,7 @@ func (e *editor) add(p *pane, d *document) {
 		Press: func(rasm.Widget, int, int, int, int) { e.active = d.pane },
 		Key: func(_ rasm.Widget, _, key string, mods int) {
 			for combo, fn := range e.shortcuts {
-				if rasm.ComboMatches(combo, mods, key) {
+				if uiinput.Matches(combo, mods, key) {
 					e.app.Ctx.KeyTaken()
 					fn()
 

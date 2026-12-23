@@ -219,6 +219,7 @@ func TestBackend_NewDmabufImages(t *testing.T) {
 	f := b.DmabufFormats()[0]
 	imgs, err := b.NewDmabufImages(parityW, parityH, 1, DRMFormatXRGB8888, f.Modifiers)
 	require.NoError(t, err)
+	require.Equal(t, uint32(DRMFormatXRGB8888), imgs[0].Fourcc)
 
 	want := readbackScene(t, b, parityScene)
 
@@ -312,10 +313,17 @@ func importImage(t *testing.T, b *Backend, img DmabufImage) uint64 {
 		SType: stExternalMemoryImageCreateInfo, PNext: unsafe.Pointer(&explicit), HandleTypes: vkHandleTypeDmabuf,
 	}
 	ci := imageCreateInfo{
-		SType: stImageCreateInfo, PNext: unsafe.Pointer(&ext), ImageType: vkImageType2D,
-		Format: vkFormatBGRA8UNorm, Extent: extent3D{frame.Uint32(img.Width), frame.Uint32(img.Height), 1}, MipLevels: 1,
-		ArrayLayers: 1, Samples: vkSampleCount1, Tiling: vkImageTilingDrmModifier,
-		Usage: vkImageUsageTransferSrc, SharingMode: vkSharingModeExclusive,
+		SType:       stImageCreateInfo,
+		PNext:       unsafe.Pointer(&ext),
+		ImageType:   vkImageType2D,
+		Format:      vkFormatBGRA8UNorm,
+		Extent:      extent3D{frame.Uint32(img.Width), frame.Uint32(img.Height), 1},
+		MipLevels:   1,
+		ArrayLayers: 1,
+		Samples:     vkSampleCount1,
+		Tiling:      vkImageTilingDrmModifier,
+		Usage:       vkImageUsageTransferSrc,
+		SharingMode: vkSharingModeExclusive,
 	}
 
 	var image uint64

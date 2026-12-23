@@ -31,7 +31,7 @@ func (c *HSVColor) SetHSV(h, s, v float32) {
 	c.hsv = [3]float32{h, min(max(s, 0), 1), min(max(v, 0), 1)}
 	if c.text != nil {
 		c.text.SetText(c.description())
-		rasm.Invalidate(c.control)
+		c.control.BaseWidget().Invalidate()
 	}
 }
 

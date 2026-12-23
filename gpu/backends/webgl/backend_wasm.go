@@ -74,12 +74,12 @@ type Backend struct {
 	freeNext  []int
 	pending   []js.Value // textures to delete after the frame
 
-	images *frame.Cache[imageKey, *imageEntry]
-	meshes *frame.Cache[meshKey, *meshEntry]
+	images *frame.Cache[frame.ImageKey, *imageEntry]
+	meshes *frame.Cache[frame.MeshKey, *meshEntry]
 
 	textCanvas js.Value
 	textCtx    js.Value
-	texts      *frame.Cache[textKey, *textEntry]
+	texts      *frame.Cache[frame.TextKey, *textEntry]
 
 	batch frame.Builder
 
@@ -94,31 +94,9 @@ type Backend struct {
 	closed      bool
 }
 
-type imageKey struct {
-	key     gpu.PixmapKey
-	ptr     uintptr
-	w, h    int
-	format  int
-	nearest bool
-}
-
 type imageEntry struct {
-	tex      js.Value
-	slot     int
-	volatile bool
-}
-
-type textKey struct {
-	gen    *gpu.TextGeneration
-	family string
-	flags  int
-	size   float32
-	text   string
-}
-
-type meshKey struct {
-	id      weak.Pointer[gpu.Texture]
-	nearest bool
+	tex  js.Value
+	slot int
 }
 
 type meshEntry struct {
@@ -233,8 +211,8 @@ func newBackend(el js.Value, cfg Config) (*Backend, error) {
 		canvas:      el,
 		gl:          gl,
 		webgl2:      webgl2,
-		images:      frame.NewCache[imageKey, *imageEntry](cfg.MaxTextures),
-		meshes:      frame.NewCache[meshKey, *meshEntry](cfg.MaxTextures),
+		images:      frame.NewCache[frame.ImageKey, *imageEntry](cfg.MaxTextures),
+		meshes:      frame.NewCache[frame.MeshKey, *meshEntry](cfg.MaxTextures),
 		maxTextures: cfg.MaxTextures,
 	}
 	if err := b.initProgram(); err != nil {
@@ -454,7 +432,7 @@ func (b *Backend) initText() {
 	}
 
 	b.textCanvas, b.textCtx = canvas, ctx
-	b.texts = frame.NewCache[textKey, *textEntry](b.maxTextures)
+	b.texts = frame.NewCache[frame.TextKey, *textEntry](b.maxTextures)
 }
 
 // initSink wires the Sink callbacks. Image and Text are the presenter's
@@ -705,13 +683,7 @@ func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
 
 	volatile := img.Key == (gpu.PixmapKey{})
 	nearest := flags&gpu.ImageNearest != 0
-	k := imageKey{w: img.W, h: img.H, format: int(img.Format), nearest: nearest}
-
-	if volatile {
-		k.ptr = frame.PixmapPtr(img)
-	} else {
-		k.key = img.Key
-	}
+	k := frame.ImageKeyOf(img, nearest)
 
 	if e, _ := b.images.Get(k); e != nil {
 		if volatile {
@@ -731,7 +703,7 @@ func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
 	tex := b.newTexture(nearest)
 	b.uploadBytes(tex, data, img.W, img.H)
 
-	e := &imageEntry{tex: tex, slot: b.addTexture(tex), volatile: volatile}
+	e := &imageEntry{tex: tex, slot: b.addTexture(tex)}
 	if old, ok := b.images.Put(k, e); ok {
 		b.release(old.tex, old.slot)
 	}
@@ -766,7 +738,7 @@ func (b *Backend) meshSlot(id *gpu.Texture, flags int) int {
 	}
 
 	nearest := flags&gpu.MeshNearest != 0
-	k := meshKey{id: weak.Make(id), nearest: nearest}
+	k := frame.MeshKey{ID: weak.Make(id), Nearest: nearest}
 
 	if e, ok := b.meshes.Get(k); ok && e.gen == gen {
 		return e.slot
@@ -801,13 +773,7 @@ func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]floa
 		return
 	}
 
-	k := textKey{
-		gen:    b.batch.TextResources().TextGeneration(),
-		family: b.batch.FontFamily(),
-		flags:  b.batch.FontFlags(),
-		size:   size,
-		text:   text,
-	}
+	k := b.batch.TextKey(text, size)
 	e, _ := b.texts.Get(k)
 
 	if e == nil {
@@ -817,7 +783,7 @@ func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]floa
 		}
 	}
 
-	if k.flags&int(gpu.TextModeMask) != 0 {
+	if k.Flags&int(gpu.TextModeMask) != 0 {
 		x = float32(math.Floor(float64(x) + 0.5))
 		y = float32(math.Floor(float64(y) + 0.5))
 	}
@@ -847,9 +813,9 @@ func (b *Backend) measureText(family string, flags int, size float32, text strin
 // makeText rasterizes one string into a texture. measureText needs a font
 // set on the canvas, and setting width/height resets the 2D state, so the
 // font is set again after the resize.
-func (b *Backend) makeText(k textKey) *textEntry {
-	if k.flags&int(gpu.TextModeMask) != 0 {
-		run, _ := b.batch.TextResources().PrepareText(k.family, k.flags, k.size, k.text)
+func (b *Backend) makeText(k frame.TextKey) *textEntry {
+	if k.Flags&int(gpu.TextModeMask) != 0 {
+		run, _ := b.batch.TextResources().PrepareText(k.Family, k.Flags, k.Size, k.Text)
 		_, w, h, ox, oy, ok := run.Mask()
 
 		if !ok || !frame.TextureFits(w, h, b.maxTexDim) {
@@ -863,16 +829,16 @@ func (b *Backend) makeText(k textKey) *textEntry {
 	}
 
 	c, ctx := b.textCanvas, b.textCtx
-	font := cssFont(k.family, k.flags, k.size)
+	font := cssFont(k.Family, k.Flags, k.Size)
 
 	c.Set("width", 1)
 	c.Set("height", 1)
 	ctx.Set("font", font)
 
-	m := ctx.Call("measureText", k.text)
+	m := ctx.Call("measureText", k.Text)
 	width := float32(m.Get("width").Float())
 	up, down := fontBox(metric(m, "fontBoundingBoxAscent"),
-		metric(m, "fontBoundingBoxDescent"), k.size)
+		metric(m, "fontBoundingBoxDescent"), k.Size)
 	cw := int(math.Ceil(float64(width))) + 2*textPad
 	ch := int(math.Ceil(float64(up+down))) + 2*textPad
 
@@ -887,13 +853,13 @@ func (b *Backend) makeText(k textKey) *textEntry {
 	ctx.Set("textAlign", "left")
 	ctx.Set("fillStyle", "#ffffff")
 
-	if k.flags&gpu.FontShadow != 0 {
+	if k.Flags&gpu.FontShadow != 0 {
 		// Match the 1:2:1 kernel's variance using the browser font.
 		ctx.Set("filter", "blur(0.707px)")
 	}
 
 	ctx.Call("clearRect", 0, 0, cw, ch)
-	ctx.Call("fillText", k.text, textPad, float64(textPad)+float64(up))
+	ctx.Call("fillText", k.Text, textPad, float64(textPad)+float64(up))
 
 	tex := b.newTexture(false)
 	b.gl.Call("pixelStorei", glUnpackFlipY, false)
@@ -904,7 +870,7 @@ func (b *Backend) makeText(k textKey) *textEntry {
 	return b.cacheText(k, tex, cw, ch, textPad, float32(textPad)+up)
 }
 
-func (b *Backend) cacheText(k textKey, tex js.Value, cw, ch int, left, baseline float32) *textEntry {
+func (b *Backend) cacheText(k frame.TextKey, tex js.Value, cw, ch int, left, baseline float32) *textEntry {
 	e := &textEntry{
 		tex: tex, slot: b.addTexture(tex),
 		w: float32(cw), h: float32(ch),

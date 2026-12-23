@@ -69,7 +69,7 @@ func BenchmarkFrame(b *testing.B) {
 	b.Run("Menu", func(b *testing.B) {
 		w := dropdown.New("Pick", []string{"one", "two", "three"}, "one", dropdown.Opt{})
 		benchFrames(b, w, func(ctx *rasm.Context, _ int) {
-			ctx.ClosePopups()
+			ctx.Popups.CloseAll()
 			w.Activate()
 		})
 	})

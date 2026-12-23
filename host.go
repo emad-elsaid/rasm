@@ -4,23 +4,6 @@ package rasm
 
 import "time"
 
-// Mouse cursors requested through Host.SetCursor.
-const (
-	CursorDefault = iota
-	CursorEW
-	CursorNS
-	CursorText
-	CursorCrosshair
-	CursorHand
-	CursorMove
-	CursorNone
-	CursorNESW
-	CursorNWSE
-	CursorNotAllowed
-	CursorWait
-	CursorProgress
-)
-
 // ErrNoHost is returned when no window host is available.
 const ErrNoHost sentinel = "no window host"
 

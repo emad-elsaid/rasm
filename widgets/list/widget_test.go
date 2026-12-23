@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
@@ -93,7 +94,7 @@ func TestNew(t *testing.T) {
 		ctx.Release(row.Min.X+30, row.Min.Y+row.Dy()/2, 0)
 		require.InDelta(t, 3, l.Value, 0)
 
-		// wheel scrolls without moving the selection; rasm.Ctrl+wheel steps it
+		// wheel scrolls without moving the selection; input.Ctrl+wheel steps it
 		require.Equal(t, 1, ctx.Wheel(100, 60, -1, 0))
 		require.Equal(t, 1, l.Scroll)
 		require.InDelta(t, 3, l.Value, 0)
@@ -104,7 +105,7 @@ func TestNew(t *testing.T) {
 
 		l.Scroll = 0
 
-		require.Equal(t, 1, ctx.Wheel(100, 60, 1, rasm.Ctrl))
+		require.Equal(t, 1, ctx.Wheel(100, 60, 1, input.Ctrl))
 		require.InDelta(t, 2, l.Value, 0)
 	})
 
@@ -228,7 +229,7 @@ func TestList_ClearMarks(t *testing.T) {
 	row1 := rasm.Pixels(l.X+Pad(), l.RowY(1), l.W-2*Pad(), l.RowHeight())
 	row3 := rasm.Pixels(l.X+Pad(), l.RowY(3), l.W-2*Pad(), l.RowHeight())
 	click := func(r image.Rectangle) {
-		l.Press(&rasm.InputEvent{X: r.Min.X + 30, Y: r.Min.Y + r.Dy()/2})
+		l.Press(&input.Event{X: r.Min.X + 30, Y: r.Min.Y + r.Dy()/2})
 	}
 	click(row1)
 	require.True(t, l.Marked(1))

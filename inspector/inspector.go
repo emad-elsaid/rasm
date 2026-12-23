@@ -16,6 +16,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/box"
@@ -721,7 +722,7 @@ func (i *Inspector) replay(redo bool) {
 
 func (i *Inspector) panelKey(_ rasm.Widget, _ string, key string, mods int) {
 	c := i.Panel.Ctx()
-	if rasm.ComboMatches("ctrl+shift+c", mods, key) && c.Focus == nil {
+	if input.Matches("ctrl+shift+c", mods, key) && c.Focus == nil {
 		c.KeyTaken()
 		i.pick(i.trace.Pick == nil)
 
@@ -732,8 +733,8 @@ func (i *Inspector) panelKey(_ rasm.Widget, _ string, key string, mods int) {
 		return
 	}
 
-	redo := rasm.ComboMatches("ctrl+y", mods, key) || rasm.ComboMatches("ctrl+shift+z", mods, key)
-	if redo || rasm.ComboMatches("ctrl+z", mods, key) {
+	redo := input.Matches("ctrl+y", mods, key) || input.Matches("ctrl+shift+z", mods, key)
+	if redo || input.Matches("ctrl+z", mods, key) {
 		c.KeyTaken()
 		i.replay(redo)
 	}
@@ -768,11 +769,13 @@ func (i *Inspector) expand(open bool) {
 }
 
 func (i *Inspector) syncTree() {
-	roots := make([]*rasm.Base, 2, 2+len(i.ctx.Popups))
+	roots := make([]*rasm.Base, 2, 2+i.ctx.Popups.Len())
 
 	roots[0], roots[1] = i.ctx.Header(), i.ctx.Root
 
-	roots = append(roots, i.ctx.Popups...)
+	for j := range i.ctx.Popups.Len() {
+		roots = append(roots, i.ctx.Popups.At(j))
+	}
 
 	count := 0
 
@@ -1016,7 +1019,9 @@ func (i *Inspector) updateProperties() {
 	setLabel(i.info, fmt.Sprintf("%T", n.Widget))
 	setLabel(i.description, n.Desc)
 	setLabel(i.geometry, fmt.Sprintf("Position    %d, %d px     Size    %d × %d px", n.X, n.Y, n.W, n.H))
-	setLabel(i.natural, fmt.Sprintf("Natural    %g × %g px     Children    %d", n.NatW, n.NatH, len(n.Kids)))
+
+	nw, nh := n.CachedSize()
+	setLabel(i.natural, fmt.Sprintf("Natural    %g × %g px     Children    %d", nw, nh, len(n.Kids)))
 	setLabel(i.state, i.widgetState(n))
 
 	value := caption(n)
@@ -1108,8 +1113,8 @@ func (i *Inspector) setPath(n *rasm.Base) {
 
 	for a := range n.Lineage() {
 		part := name(a)
-		if c := a.Ctx(); c != nil && c.PopupIndex(a) >= 0 {
-			parts = append(parts, fmt.Sprintf("Popup[%d] %s", c.PopupIndex(a), part))
+		if c := a.Ctx(); c != nil && c.Popups.Index(a) >= 0 {
+			parts = append(parts, fmt.Sprintf("Popup[%d] %s", c.Popups.Index(a), part))
 
 			break
 		}
@@ -1544,7 +1549,7 @@ func (i *Inspector) visibleBounds(n *rasm.Base) image.Rectangle {
 			b.Min.Y = max(b.Min.Y, i.ctx.HeaderHeight())
 		}
 
-		if i.ctx.PopupIndex(a) >= 0 {
+		if i.ctx.Popups.Index(a) >= 0 {
 			break
 		}
 	}
@@ -1686,7 +1691,7 @@ func (i *Inspector) performancePage() rasm.Widget {
 
 	p.chart.Meta.Name = "frame timeline"
 	p.chart.Meta.Flags = rasm.ClsInteractive
-	p.chart.Meta.Cursor = rasm.CursorHand
+	p.chart.Meta.Cursor = input.CursorHand
 	p.chart.SetDescription("Click a bar to locate its frame in the table")
 
 	p.summary = label.New("", label.Opt{Bold: true})

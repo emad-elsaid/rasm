@@ -22,6 +22,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/backends/d3d11"
 	"github.com/emad-elsaid/rasm/host/internal/hostutil"
 	"github.com/emad-elsaid/rasm/host/selection"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/desktop"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"golang.org/x/sys/windows"
@@ -393,19 +394,19 @@ func (w *Window) SetCursor(cursor int) {
 	id := uintptr(32512)
 
 	switch cursor {
-	case rasm.CursorText:
+	case input.CursorText:
 		id = 32513
-	case rasm.CursorCrosshair:
+	case input.CursorCrosshair:
 		id = 32515
-	case rasm.CursorEW:
+	case input.CursorEW:
 		id = 32644
-	case rasm.CursorNS:
+	case input.CursorNS:
 		id = 32645
-	case rasm.CursorMove:
+	case input.CursorMove:
 		id = 32646
-	case rasm.CursorNotAllowed:
+	case input.CursorNotAllowed:
 		id = 32648
-	case rasm.CursorHand:
+	case input.CursorHand:
 		id = 32649
 	}
 
@@ -797,7 +798,7 @@ func (w *Window) mouse(id, wp, lp uintptr) {
 
 	switch id {
 	case 0x201:
-		w.ctx.Press(x, y, mods|rasm.Button1)
+		w.ctx.Press(x, y, mods|input.Button1)
 	case 0x202:
 		w.ctx.Release(x, y, mods)
 	case 0x204:
@@ -821,15 +822,15 @@ func (w *Window) motion(x, y int, flags uintptr, mods int) {
 	}
 
 	if flags&1 != 0 {
-		mods |= rasm.Button1
+		mods |= input.Button1
 	}
 
 	if flags&2 != 0 {
-		mods |= rasm.Button3
+		mods |= input.Button3
 	}
 
 	if flags&16 != 0 {
-		mods |= rasm.Button2
+		mods |= input.Button2
 	}
 
 	w.ctx.Motion(x, y, mods)
@@ -861,7 +862,7 @@ func (w *Window) key(id, vk, lp uintptr) bool {
 	punctuation := vk >= 0xba && vk <= 0xe2
 
 	if vk == 0x20 || alphanumeric || keypad || punctuation {
-		if mods&(rasm.Ctrl|rasm.Alt) == 0 || w.pressed(0xa5) {
+		if mods&(input.Ctrl|input.Alt) == 0 || w.pressed(0xa5) {
 			return true
 		}
 	}
@@ -891,10 +892,10 @@ func (w *Window) character(ch rune, lp uintptr) {
 	mods := w.modifiers()
 
 	if w.pressed(0xa5) {
-		mods &^= rasm.Ctrl | rasm.Alt
+		mods &^= input.Ctrl | input.Alt
 	}
 
-	if ch < 32 || ch == 127 || mods&rasm.Ctrl != 0 {
+	if ch < 32 || ch == 127 || mods&input.Ctrl != 0 {
 		return
 	}
 
@@ -917,15 +918,15 @@ func (w *Window) modifiers() int {
 	var mods int
 
 	if w.pressed(0x10) {
-		mods |= rasm.Shift
+		mods |= input.Shift
 	}
 
 	if w.pressed(0x11) {
-		mods |= rasm.Ctrl
+		mods |= input.Ctrl
 	}
 
 	if w.pressed(0x12) {
-		mods |= rasm.Alt
+		mods |= input.Alt
 	}
 
 	return mods

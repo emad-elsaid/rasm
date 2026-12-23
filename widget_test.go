@@ -8,7 +8,9 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/canvas"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
@@ -37,7 +39,7 @@ func (*dot) Measure(*rasm.Renderer) (float32, float32) {
 }
 
 func (d *dot) Draw(rd *rasm.Renderer) {
-	rd.FillF(float32(d.X), float32(d.Y), float32(d.W), float32(d.H), rasm.RGBA([4]uint8{255, 0, 0, 255}))
+	rd.FillF(float32(d.X), float32(d.Y), float32(d.W), float32(d.H), colors.RGBA([4]uint8{255, 0, 0, 255}))
 }
 
 func newDot() *dot {
@@ -53,7 +55,7 @@ type counterButton struct {
 	releases int
 }
 
-func (b *counterButton) Release(*rasm.InputEvent) int {
+func (b *counterButton) Release(*input.Event) int {
 	b.releases++
 
 	return 1
@@ -74,7 +76,7 @@ func newCounterButton() *counterButton {
 	return b
 }
 
-func (b *counterButton) Press(*rasm.InputEvent) int {
+func (b *counterButton) Press(*input.Event) int {
 	b.clicks++
 	b.Invalidate()
 
@@ -235,10 +237,10 @@ func TestContext_SetHeader(t *testing.T) {
 
 		require.False(t, b.Root.Add(root))
 		require.False(t, b.Root.Add(header))
-		b.OpenPopup(header, b.Root, nil)
-		b.OpenPopup(newDot(), header, nil)
+		b.Popups.Open(header, b.Root, nil)
+		b.Popups.Open(newDot(), header, nil)
 		b.BeginModal(root)
-		require.Empty(t, b.Popups)
+		require.Zero(t, b.Popups.Len())
 		require.Nil(t, b.Modal)
 		require.True(t, b.Root.Add(child))
 		require.Same(t, b, child.Ctx())
@@ -249,13 +251,13 @@ func TestContext_SetHeader(t *testing.T) {
 		ctx := rasm.NewContext(root)
 		header := column.New(column.Opt{}).BaseWidget()
 		ctx.SetHeader(header)
-		require.Equal(t, ctx, header.CtxRoot)
+		require.Equal(t, ctx, header.Ctx())
 		require.True(t, ctx.LayoutDirty)
 
 		other := column.New(column.Opt{}).BaseWidget()
 		ctx.SetHeader(other)
-		require.Nil(t, header.CtxRoot)
-		require.Equal(t, ctx, other.CtxRoot)
+		require.Nil(t, header.Ctx())
+		require.Equal(t, ctx, other.Ctx())
 		require.Equal(t, other, ctx.Header())
 	})
 
@@ -267,8 +269,8 @@ func TestContext_SetHeader(t *testing.T) {
 		defer ctx.Free()
 
 		ctx.SetHeader(header)
-		require.Same(t, ctx, root.CtxRoot)
-		require.Same(t, ctx, header.BaseWidget().CtxRoot)
+		require.Same(t, ctx, root.Ctx())
+		require.Same(t, ctx, header.BaseWidget().Ctx())
 		require.Same(t, root.BaseWidget(), ctx.Root)
 		require.Same(t, header.BaseWidget(), ctx.Header())
 	})
@@ -287,11 +289,11 @@ func TestBase_Invalidate(t *testing.T) {
 		ctx.Configure(200, 100)
 		ctx.Layout()
 
-		rasm.Invalidate(button)
+		button.Invalidate()
 
 		ctx.LayoutDirty = false
 
-		rasm.Relayout(button)
+		button.Relayout()
 		require.True(t, ctx.LayoutDirty)
 
 		textarea := textarea.New("", textarea.Opt{})
@@ -302,11 +304,11 @@ func TestBase_Invalidate(t *testing.T) {
 
 	t.Run("InvalidateNilWidgetIsSafe", func(t *testing.T) {
 		require.NotPanics(t, func() {
-			rasm.Invalidate(nil)
+			(*rasm.Base)(nil).Invalidate()
 
 			var button *counterButton
 
-			rasm.Invalidate(button)
+			rasm.BaseOf(button).Invalidate()
 		})
 	})
 }
@@ -431,7 +433,7 @@ func TestBeginEdit(t *testing.T) {
 	require.Same(t, b, ctx.Focus.Widget)
 	require.NotNil(t, b.Edit)
 
-	require.Equal(t, 1, rasm.EditKey(b, &rasm.InputEvent{Keysym: "Return"}))
+	require.Equal(t, 1, rasm.EditKey(b, &input.Event{Keysym: "Return"}))
 	require.Nil(t, ctx.Focus)
 	require.Nil(t, b.Edit)
 }

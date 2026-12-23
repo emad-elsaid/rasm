@@ -7,6 +7,7 @@ import (
 	"image"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
@@ -60,7 +61,7 @@ func (n *Scrollbar) Measure(rd *rasm.Renderer) (float32, float32) {
 }
 
 // Press starts a drag and centers the thumb on track clicks.
-func (n *Scrollbar) Press(e *rasm.InputEvent) int {
+func (n *Scrollbar) Press(e *input.Event) int {
 	track, thumb, length := n.rects()
 	pos, base, lo, hi := e.X, track.Min.X, thumb.Min.X, thumb.Max.X
 
@@ -80,7 +81,7 @@ func (n *Scrollbar) Press(e *rasm.InputEvent) int {
 }
 
 // Drag converts pointer travel to a fraction of the track length.
-func (n *Scrollbar) Drag(e *rasm.InputEvent) int {
+func (n *Scrollbar) Drag(e *input.Event) int {
 	_, _, length := n.rects()
 	d := e.Dx
 
@@ -94,7 +95,7 @@ func (n *Scrollbar) Drag(e *rasm.InputEvent) int {
 }
 
 // Wheel emits a scroll event with the requested step count.
-func (n *Scrollbar) Wheel(e *rasm.InputEvent) int {
+func (n *Scrollbar) Wheel(e *input.Event) int {
 	rasm.Emit(n, rasm.EvScroll, nil, 1, float64(-e.Delta))
 
 	return 1
@@ -117,7 +118,7 @@ func (w *Scrollbar) SetFirst(first float64) {
 	first = scalar.ClampD(first, 0, 1)
 	if w.Value != first {
 		w.Value = first
-		rasm.Invalidate(w)
+		w.Invalidate()
 	}
 }
 
@@ -128,7 +129,7 @@ func (w *Scrollbar) SetLast(last float64) {
 	last = scalar.ClampD(last, 0, 1)
 	if w.Factor != last {
 		w.Factor = last
-		rasm.Invalidate(w)
+		w.Invalidate()
 	}
 }
 
@@ -186,5 +187,5 @@ func (n *Scrollbar) moveTo(first float64) {
 // DrawTrack paints a track and thumb with the owner's interaction state.
 func DrawTrack(rd *rasm.Renderer, n *rasm.Base, track, thumb image.Rectangle) {
 	color := rd.WidgetState(&rd.Theme.Scroll, rasm.StateOf(n))
-	rd.WidgetScroll(&color, track, thumb, n.Pressed())
+	rd.Control(&color).Scrollbar(track, thumb, n.Pressed())
 }

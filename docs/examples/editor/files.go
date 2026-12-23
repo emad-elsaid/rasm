@@ -10,7 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/textedit"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 )
 
@@ -19,7 +19,7 @@ type document struct {
 	crlf              bool
 	input             *textarea.Textarea
 	pane              *pane
-	history           rasm.TextUndo
+	history           textedit.History
 }
 
 func (d *document) dirty() bool {

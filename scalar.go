@@ -49,8 +49,8 @@ func (s *Scalar) SetValueSilent(v float64) {
 
 	s.Value = v
 
-	Relayout(n)
-	Invalidate(n)
+	n.Relayout()
+	n.Invalidate()
 }
 
 // SetValue clamps the value and requests layout and notification only on change.
@@ -69,7 +69,7 @@ func (s *Scalar) SetValue(v float64) {
 
 	s.Value = v
 
-	Relayout(n)
+	n.Relayout()
 	Changed(n)
 }
 

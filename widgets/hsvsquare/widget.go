@@ -5,6 +5,7 @@ package hsvsquare
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
 	"github.com/emad-elsaid/rasm/internal/hsvcontrol"
 )
@@ -34,12 +35,12 @@ func (*HSVSquare) WidgetInfo() rasm.Metadata {
 }
 
 // Press sets saturation and value from the pointer within the square.
-func (w *HSVSquare) Press(e *rasm.InputEvent) int {
+func (w *HSVSquare) Press(e *input.Event) int {
 	return w.Drag(e)
 }
 
 // Drag updates saturation to the right and value upward.
-func (n *HSVSquare) Drag(e *rasm.InputEvent) int {
+func (n *HSVSquare) Drag(e *input.Event) int {
 	p := n.Picker
 	if p == nil {
 		return 0

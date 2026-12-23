@@ -4,12 +4,22 @@ package rasm
 import (
 	"testing"
 
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
 
 type acceptFixture struct {
 	Base
 	accept func(*Base) bool
+}
+
+func TestBase_A11yID(t *testing.T) {
+	a, b := new(Base), new(Base)
+	first, next := a.A11yID(0), a.A11yID(1)
+	require.Same(t, first.token, next.token)
+	require.NotEqual(t, first.item, next.item)
+	require.Equal(t, first, a.A11yID(0))
+	require.NotSame(t, first.token, b.A11yID(0).token)
 }
 
 func (c *acceptFixture) Accept(child *Base) bool {
@@ -87,7 +97,7 @@ func (c *freeFixture) Destroy() {
 
 type pressFixture struct{ Base }
 
-func (*pressFixture) Press(*InputEvent) int {
+func (*pressFixture) Press(*input.Event) int {
 	return 1
 }
 
@@ -249,7 +259,7 @@ func TestContext_MeasureReset(t *testing.T) {
 	a.Layout()
 	b.Layout()
 
-	first, second := a.Root.NatGen, b.Root.NatGen
+	first, second := a.Root.natGen, b.Root.natGen
 
 	a.MeasureReset()
 	require.True(t, a.LayoutDirty)
@@ -257,8 +267,8 @@ func TestContext_MeasureReset(t *testing.T) {
 	a.Layout()
 	Natural(b.Root, b.RD)
 
-	require.NotSame(t, first, a.Root.NatGen)
-	require.Same(t, second, b.Root.NatGen)
+	require.NotSame(t, first, a.Root.natGen)
+	require.Same(t, second, b.Root.natGen)
 }
 
 func TestBase_Relayout(t *testing.T) {

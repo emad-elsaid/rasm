@@ -9,6 +9,7 @@ import (
 	"sort"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/curve"
 )
@@ -162,11 +163,11 @@ func rampPosAt(n *Ramp, x int) float32 {
 }
 
 // Press selects the nearest stop or inserts one on Ctrl-click.
-func (n *Ramp) Press(e *rasm.InputEvent) int {
+func (n *Ramp) Press(e *input.Event) int {
 	d := &n.data
 	pos := rampPosAt(n, e.X)
 
-	if rasm.EvCtrl(e) || len(d.pos) == 0 {
+	if e.Ctrl() || len(d.pos) == 0 {
 		rampAdd(n, pos, true)
 
 		return 1
@@ -188,14 +189,14 @@ func (n *Ramp) Press(e *rasm.InputEvent) int {
 }
 
 // Drag moves the active stop, snapping to tenths with Ctrl.
-func (n *Ramp) Drag(e *rasm.InputEvent) int {
+func (n *Ramp) Drag(e *input.Event) int {
 	d := &n.data
 	if d.drag < 0 || d.drag >= len(d.pos) {
 		return 0
 	}
 
 	pos := rampPosAt(n, e.X)
-	if rasm.EvCtrl(e) {
+	if e.Ctrl() {
 		pos = scalar.FloorF(pos*10+0.5) / 10
 	}
 
@@ -207,15 +208,15 @@ func (n *Ramp) Drag(e *rasm.InputEvent) int {
 }
 
 // Release ends stop dragging without changing the selection.
-func (n *Ramp) Release(e *rasm.InputEvent) int {
+func (n *Ramp) Release(e *input.Event) int {
 	n.data.drag = -1
 
 	return 1
 }
 
 // Key removes the active stop on Delete or X unless Ctrl is held.
-func (n *Ramp) Key(e *rasm.InputEvent) int {
-	if (rasm.KeysymIs(e.Keysym, "Delete") || rasm.KeysymIs(e.Keysym, "x")) && !rasm.EvCtrl(e) {
+func (n *Ramp) Key(e *input.Event) int {
+	if (input.KeysymIs(e.Keysym, "Delete") || input.KeysymIs(e.Keysym, "x")) && !e.Ctrl() {
 		rampRemove(n)
 
 		return 1

@@ -54,7 +54,7 @@ func (w *Progress) Draw(rd *rasm.Renderer) {
 	}
 
 	col := rd.WidgetState(&rd.Theme.Progress, st)
-	rd.WidgetProgress(&col, r, w.Corners, float32(w.Factor))
+	rd.Control(&col).Progress(r, w.Corners, float32(w.Factor))
 
 	if w.Text != "" {
 		rd.TextIn(r, w.Text, col.Text, rasm.AlignCenter, false)

@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	uiinput "github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -19,12 +20,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
-
-type nodeEmit struct {
-	node *rasm.Base
-	kind int
-	a, b float64
-}
 
 func nodeRig(t *testing.T, w, h int) (*rasm.Context, *NodeEditor) {
 	t.Helper()
@@ -236,7 +231,7 @@ func TestNodeEditor_DrawTree(t *testing.T) {
 		ctx.ContextMenu(check.X+5, check.Y+5, 0)
 
 		require.Nil(t, ctx.Grab)
-		ctx.ContextMenu(check.X+5, check.Y+5, rasm.Ctrl)
+		ctx.ContextMenu(check.X+5, check.Y+5, uiinput.Ctrl)
 		require.Same(t, &editor.Base, ctx.Grab)
 	})
 
@@ -348,9 +343,9 @@ func TestNodeEditor_Gesture(t *testing.T) {
 		clickWidget(t, ctx, check)
 		require.InDelta(t, 1.0, check.Value, 0)
 		clickWidget(t, ctx, choice)
-		require.Equal(t, 1, ctx.PopupCount())
+		require.Equal(t, 1, ctx.Popups.Len())
 
-		mr := menu.RowRect(ctx.Popup(0), 1)
+		mr := menu.RowRect(ctx.Popups.At(0), 1)
 		x, y := (mr.Min.X+mr.Max.X)/2, (mr.Min.Y+mr.Max.Y)/2
 		ctx.Press(x, y, 0)
 		ctx.Release(x, y, 0)
@@ -410,10 +405,10 @@ func checkValueDrags(t *testing.T, ctx *rasm.Context, editor *NodeEditor, n *gra
 	so, _ := n.Socket(true, 0)
 	require.Equal(t, "0.600", so.Value)
 
-	// rasm.Ctrl quantizes the float to 0.1.
+	// uiinput.Ctrl quantizes the float to 0.1.
 	ctx.Press(ax, ay, 0)
-	ctx.Motion(ax+17, ay, rasm.Ctrl)
-	ctx.Release(ax+17, ay, rasm.Ctrl)
+	ctx.Motion(ax+17, ay, uiinput.Ctrl)
+	ctx.Release(ax+17, ay, uiinput.Ctrl)
 
 	so, _ = n.Socket(true, 0)
 	require.Equal(t, "0.800", so.Value) // .6 + .17 = .77, rounded to .8
@@ -528,23 +523,23 @@ func TestNodeEditor_Press(t *testing.T) {
 		require.Same(t, n2, editor.node(1))
 		require.Equal(t, []indexedLink{{0, 0, 1, 0}}, linksGet(editor)) // remapped
 
-		// rasm.Shift adds to the selection; the new node becomes active.
+		// uiinput.Shift adds to the selection; the new node becomes active.
 		c2x, c2y := nodeCenter(editor, n2)
-		ctx.Press(c2x, c2y, rasm.Shift)
-		ctx.Release(c2x, c2y, rasm.Shift)
+		ctx.Press(c2x, c2y, uiinput.Shift)
+		ctx.Release(c2x, c2y, uiinput.Shift)
 		require.True(t, n1.IsSelected())
 		require.True(t, n2.IsSelected())
 		require.True(t, n2.Active())
 		require.False(t, n1.Active())
 
-		// A selects all, rasm.Alt+A deselects all.
+		// A selects all, uiinput.Alt+A deselects all.
 		ctx.Key("", "a", 0)
 
 		for _, kid := range editor.nodes {
 			require.True(t, kid.IsSelected())
 		}
 
-		ctx.Key("", "a", rasm.Alt)
+		ctx.Key("", "a", uiinput.Alt)
 
 		for _, kid := range editor.nodes {
 			require.False(t, kid.IsSelected())
@@ -667,23 +662,23 @@ func TestCutLinks(t *testing.T) {
 	midX, midY := int((x0+x1)/2), int((y0+y1)/2)
 
 	// Ctrl+right drag cuts through the link.
-	ctx.ContextMenu(midX, midY-30, rasm.Ctrl)
+	ctx.ContextMenu(midX, midY-30, uiinput.Ctrl)
 
 	for i := range 260 {
-		ctx.Motion(midX+i%2, midY-25, rasm.Ctrl)
+		ctx.Motion(midX+i%2, midY-25, uiinput.Ctrl)
 	}
 
-	ctx.Motion(midX, midY-10, rasm.Ctrl)
-	ctx.Motion(midX, midY+20, rasm.Ctrl)
-	ctx.Button(midX, midY+20, 3, true, rasm.Ctrl)
+	ctx.Motion(midX, midY-10, uiinput.Ctrl)
+	ctx.Motion(midX, midY+20, uiinput.Ctrl)
+	ctx.Button(midX, midY+20, 3, true, uiinput.Ctrl)
 	require.Empty(t, linksGet(editor))
 
 	// a stroke that misses leaves the link.
 	linksSet(editor, []indexedLink{{0, 0, 1, 0}})
-	ctx.ContextMenu(midX, midY-70, rasm.Ctrl)
-	ctx.Motion(midX, midY-60, rasm.Ctrl)
-	ctx.Motion(midX, midY-50, rasm.Ctrl)
-	ctx.Button(midX, midY-50, 3, true, rasm.Ctrl)
+	ctx.ContextMenu(midX, midY-70, uiinput.Ctrl)
+	ctx.Motion(midX, midY-60, uiinput.Ctrl)
+	ctx.Motion(midX, midY-50, uiinput.Ctrl)
+	ctx.Button(midX, midY-50, 3, true, uiinput.Ctrl)
 	require.Len(t, linksGet(editor), 1)
 }
 
@@ -723,9 +718,9 @@ func TestZoomAt(t *testing.T) {
 
 	// a pinch magnifies, a rotate is ignored.
 	editor.SetZoom(1)
-	require.Equal(t, 1, editorGesture(editor, &rasm.InputEvent{X: 200, Y: 150}, gestureMagnify, 0.25))
+	require.Equal(t, 1, editorGesture(editor, &uiinput.Event{X: 200, Y: 150}, gestureMagnify, 0.25))
 	require.InDelta(t, 1.25, editor.Zoom(), 1e-4)
-	require.Equal(t, 0, editorGesture(editor, &rasm.InputEvent{X: 200, Y: 150}, 2, -15))
+	require.Equal(t, 0, editorGesture(editor, &uiinput.Event{X: 200, Y: 150}, 2, -15))
 }
 
 func TestSocketAt(t *testing.T) {
@@ -956,11 +951,11 @@ func TestNodeEditor_ReplaceLinks(t *testing.T) {
 
 	_ = c
 
-	var events []nodeEmit
+	var events []rasm.ChangeEvent
 
 	ctx.Tap = func(e rasm.Event) {
 		if c, ok := e.(rasm.ChangeEvent); ok {
-			events = append(events, nodeEmit{c.N, int(c.A), c.A, c.B})
+			events = append(events, c)
 		}
 	}
 
@@ -970,8 +965,8 @@ func TestNodeEditor_ReplaceLinks(t *testing.T) {
 	require.Len(t, links, 1)
 	require.Equal(t, indexedLink{0, 0, 1, 0}, links[0])
 	require.Equal(t, []string{"0 0 1 0"}, editor.Items)
-	require.Equal(t, NodeEventLinks, int(events[len(events)-1].a))
-	require.InDelta(t, float64(1), events[len(events)-1].b, 0)
+	require.Equal(t, NodeEventLinks, int(events[len(events)-1].A))
+	require.InDelta(t, float64(1), events[len(events)-1].B, 0)
 
 	l, ok := inputLinked(editor, 1, 0)
 	require.True(t, ok)
@@ -994,8 +989,8 @@ func TestNodeEditor_ReplaceLinks(t *testing.T) {
 
 	removeInputLink(editor, 1, 0)
 	require.Empty(t, linksGet(editor))
-	require.Equal(t, NodeEventLinks, int(events[len(events)-1].a))
-	require.InDelta(t, float64(0), events[len(events)-1].b, 0)
+	require.Equal(t, NodeEventLinks, int(events[len(events)-1].A))
+	require.InDelta(t, float64(0), events[len(events)-1].B, 0)
 }
 
 func TestRemoveNode(t *testing.T) {
@@ -1108,7 +1103,7 @@ func TestNodeEditor_Pan(t *testing.T) {
 
 	x, y := check.X+10, check.Y+10
 	require.Equal(t, 1, ctx.Button(x, y, 2, false, 0))
-	ctx.Motion(x+40, y+25, rasm.Button2)
+	ctx.Motion(x+40, y+25, uiinput.Button2)
 	ctx.Button(x+40, y+25, 2, true, 0)
 
 	_, drawErr = ctx.Render(r, 700, 500, false)

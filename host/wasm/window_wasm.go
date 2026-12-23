@@ -20,6 +20,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/webgl"
 	"github.com/emad-elsaid/rasm/host/selection"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
@@ -904,7 +905,7 @@ func (w *Window) start(width, height int) {
 	w.attach()
 
 	w.SetTitle(w.title)
-	w.SetCursor(rasm.CursorDefault)
+	w.SetCursor(input.CursorDefault)
 	w.scheduleRender()
 }
 
@@ -1316,7 +1317,7 @@ func (w *Window) scratchJS(n int) js.Value {
 
 // applyCursor is the pointer shape, as the CSS cursor.
 func (w *Window) applyCursor(cursor int) {
-	cursor = scalar.ClampI(cursor, 0, rasm.CursorProgress)
+	cursor = scalar.ClampI(cursor, 0, input.CursorProgress)
 	w.canvas.Get("style").Set("cursor", canvasCursor(cursor))
 }
 
@@ -1653,7 +1654,7 @@ func (w *Window) dispatch(ev inputEvent) {
 
 		w.clipText, w.clipHave = ev.text, true
 		w.mu.Unlock()
-		w.ctx.Key("", "v", rasm.Ctrl)
+		w.ctx.Key("", "v", input.Ctrl)
 	}
 }
 
@@ -1662,8 +1663,8 @@ func (w *Window) focus(active bool) {
 	if !active {
 		w.releaseInput()
 
-		if n := len(w.ctx.Popups); n > 0 && rasm.IsFullWindowPopup(w.ctx.Popups[n-1]) {
-			w.ctx.ClosePopups()
+		if n := w.ctx.Popups.Len(); n > 0 && rasm.IsFullWindowPopup(w.ctx.Popups.At(n-1)) {
+			w.ctx.Popups.CloseAll()
 		}
 	}
 
@@ -1719,7 +1720,7 @@ func (w *Window) onMouseDown(_ js.Value, args []js.Value) any {
 	case 0:
 		e.Call("preventDefault") // no text selection drag
 		w.setDragging(true)
-		w.postEvent(inputEvent{kind: evPress, x: x, y: y, mods: mods | rasm.Button1})
+		w.postEvent(inputEvent{kind: evPress, x: x, y: y, mods: mods | input.Button1})
 	case 1:
 		e.Call("preventDefault") // no autoscroll
 		w.setDragging(true)
@@ -1763,7 +1764,7 @@ func (w *Window) onMouseUp(_ js.Value, args []js.Value) any {
 	mods := mouseMods(e)
 	switch e.Get("button").Int() {
 	case 0:
-		w.postEvent(inputEvent{kind: evRelease, x: x, y: y, mods: mods &^ rasm.Button1})
+		w.postEvent(inputEvent{kind: evRelease, x: x, y: y, mods: mods &^ input.Button1})
 	case 1:
 		w.postEvent(inputEvent{kind: evButton, x: x, y: y, mods: mods, button: 2, release: true})
 	case 2:
@@ -1837,17 +1838,17 @@ func (w *Window) onTouch(_ js.Value, args []js.Value) any {
 	e := args[0]
 	e.Call("preventDefault")
 
-	phase := rasm.TouchMove
+	phase := input.TouchMove
 
 	switch e.Get("type").String() {
 	case "touchstart":
 		w.takeInput()
 
-		phase = rasm.TouchDown
+		phase = input.TouchDown
 	case "touchend":
-		phase = rasm.TouchUp
+		phase = input.TouchUp
 	case "touchcancel":
-		phase = rasm.TouchCancel
+		phase = input.TouchCancel
 	}
 
 	mods := keyMods(e)
@@ -1886,7 +1887,7 @@ func (w *Window) onKey(_ js.Value, args []js.Value) any {
 		return nil // the paste event is the only paste path
 	}
 
-	if down && mods&rasm.Ctrl != 0 {
+	if down && mods&input.Ctrl != 0 {
 		switch key {
 		case "c", "C", "x", "X", "a", "A":
 			e.Call("preventDefault") // the toolkit copies; the page has no selection
@@ -1898,7 +1899,7 @@ func (w *Window) onKey(_ js.Value, args []js.Value) any {
 		return nil // a dead key or one the toolkit has no name for
 	}
 
-	if down && mods&rasm.Ctrl == 0 && mods&rasm.Alt == 0 {
+	if down && mods&input.Ctrl == 0 && mods&input.Alt == 0 {
 		e.Call("preventDefault") // scrolling and page find stay Rasm's
 	}
 

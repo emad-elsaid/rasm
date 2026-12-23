@@ -29,7 +29,7 @@ func (v *TextInput) SetTextValue(s string) {
 
 	v.Text = s
 	v.followEdit()
-	Invalidate(n)
+	n.Invalidate()
 }
 
 // TextValue returns the string value or an empty string if unavailable.

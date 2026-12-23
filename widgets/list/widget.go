@@ -8,6 +8,8 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
@@ -242,7 +244,7 @@ func (model) RowH() int {
 	return 0
 }
 
-func (model) PressRow(int, *rasm.InputEvent) bool {
+func (model) PressRow(int, *input.Event) bool {
 	return false
 }
 
@@ -274,7 +276,7 @@ type Model interface {
 	Text(row int) string
 	Selected() int
 	SelectRow(row int)
-	PressRow(row int, e *rasm.InputEvent) bool
+	PressRow(row int, e *input.Event) bool
 	RowH() int
 	DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]uint8)
 }
@@ -367,7 +369,7 @@ func Columns(n, x0, w int) [17]int {
 }
 
 // PointerMove updates the hovered row and redraws on change.
-func (w *State) PointerMove(e *rasm.InputEvent) int {
+func (w *State) PointerMove(e *input.Event) int {
 	hot := w.RowAt(e.Y)
 	if hot != w.Hot {
 		w.Hot = hot
@@ -387,7 +389,7 @@ func (w *State) Leave() int {
 }
 
 // Press dispatches heading clicks and row selection unless a rename is active.
-func (w *State) Press(e *rasm.InputEvent) int {
+func (w *State) Press(e *input.Event) int {
 	owner := w.RowCount.OwnerBase()
 	if w.Edit != nil {
 		return 1
@@ -419,7 +421,7 @@ func (w *State) Press(e *rasm.InputEvent) int {
 }
 
 // Dbl begins renaming unless a row control handles the double-click.
-func (w *State) Dbl(e *rasm.InputEvent) int {
+func (w *State) Dbl(e *input.Event) int {
 	ops := w.model
 	i := w.RowAt(e.Y)
 
@@ -455,12 +457,12 @@ func (w *State) StepBy(dir int) {
 }
 
 // Wheel scrolls by rows or moves the selection with Ctrl.
-func (w *State) Wheel(e *rasm.InputEvent) int {
-	if rasm.EvShift(e) {
+func (w *State) Wheel(e *input.Event) int {
+	if e.Shift() {
 		return 0
 	}
 
-	if rasm.EvCtrl(e) {
+	if e.Ctrl() {
 		dir := -1
 		if e.Delta > 0 {
 			dir = 1
@@ -483,7 +485,7 @@ func (w *State) Wheel(e *rasm.InputEvent) int {
 }
 
 // Key handles row navigation and inline editing shortcuts.
-func (w *State) Key(e *rasm.InputEvent) int {
+func (w *State) Key(e *input.Event) int {
 	owner := w.RowCount.OwnerBase()
 	if w.Edit != nil {
 		return rasm.EditKey(owner, e)
@@ -491,9 +493,9 @@ func (w *State) Key(e *rasm.InputEvent) int {
 
 	ops := w.model
 
-	if rasm.KeysymIs(e.Keysym, "Up") || rasm.KeysymIs(e.Keysym, "Down") {
+	if input.KeysymIs(e.Keysym, "Up") || input.KeysymIs(e.Keysym, "Down") {
 		dir := -1
-		if rasm.KeysymIs(e.Keysym, "Up") {
+		if input.KeysymIs(e.Keysym, "Up") {
 			dir = 1
 		}
 
@@ -502,9 +504,9 @@ func (w *State) Key(e *rasm.InputEvent) int {
 		return 1
 	}
 
-	if (rasm.KeysymIs(e.Keysym, "Home") || rasm.KeysymIs(e.Keysym, "End")) && ops.Count() != 0 {
+	if (input.KeysymIs(e.Keysym, "Home") || input.KeysymIs(e.Keysym, "End")) && ops.Count() != 0 {
 		row := ops.Count() - 1
-		if rasm.KeysymIs(e.Keysym, "Home") {
+		if input.KeysymIs(e.Keysym, "Home") {
 			row = 0
 		}
 
@@ -514,7 +516,7 @@ func (w *State) Key(e *rasm.InputEvent) int {
 		return 1
 	}
 
-	if rasm.KeysymIs(e.Keysym, "F2") && ops.Selected() >= 0 {
+	if input.KeysymIs(e.Keysym, "F2") && ops.Selected() >= 0 {
 		w.BeginRename(ops.Selected())
 
 		return 1
@@ -560,7 +562,7 @@ func (w *State) Draw(rd *rasm.Renderer) {
 		box.Inner[3] /= 2
 	}
 
-	rd.WidgetBox(&box, rasm.NodeRect(owner), owner.Corners, nil)
+	rd.Control(&box).Box(rasm.NodeRect(owner), owner.Corners, nil)
 
 	p, rh, sb, count := Pad(owner), w.RowHeight(), w.BarWidth(), w.model.Count()
 
@@ -599,7 +601,7 @@ func (w *State) Draw(rd *rasm.Renderer) {
 		vis := w.VisibleRows()
 		th := max(float32(rd.Unit())*0.6, float32(trackH)*float32(vis)/float32(count))
 		ty := float32(owner.Y+top) + (float32(trackH)-th)*float32(w.Scroll)/float32(max(1, count-vis))
-		c := rasm.RGBA(rd.Theme.Scroll.Item)
+		c := colors.RGBA(rd.Theme.Scroll.Item)
 		rd.RoundBox(
 			float32(owner.X+owner.W-sb)-float32(p)*0.5,
 			ty,
@@ -615,10 +617,10 @@ func (w *State) Draw(rd *rasm.Renderer) {
 // CursorAt requests a text cursor during inline renaming.
 func (w *State) CursorAt(x, y int) int {
 	if w.Edit != nil {
-		return rasm.CursorText
+		return input.CursorText
 	}
 
-	return rasm.CursorDefault
+	return input.CursorDefault
 }
 
 // SetNoScrollbar hides the scrollbar and reclaims its layout space.
@@ -711,7 +713,7 @@ func (w *State) A11yDo(item, action int) int {
 		return 0
 	}
 
-	w.clickSelect(row, &rasm.InputEvent{})
+	w.clickSelect(row, &input.Event{})
 
 	return 1
 }
@@ -830,7 +832,7 @@ func (w *State) drawHeaders(rd *rasm.Renderer, x0, width int) {
 
 	ncols := min(16, len(w.Headers))
 	xs := Columns(ncols, x0, width)
-	line := rasm.RGBAAlpha(rd.Theme.Text, 0.12)
+	line := colors.RGBAAlpha(rd.Theme.Text, 0.12)
 	y := owner.Y + Pad(owner)
 	rd.FillF(float32(x0), float32(y+hh-1), float32(width), 1, line)
 
@@ -876,7 +878,7 @@ func (w *State) selectedRow(row, sel int) bool {
 }
 
 // clickSelect applies browse, multiple or extended selection rules.
-func (w *State) clickSelect(row int, e *rasm.InputEvent) {
+func (w *State) clickSelect(row int, e *input.Event) {
 	owner := w.RowCount.OwnerBase()
 	ops := w.model
 	selMode := w.SelectionMode()
@@ -892,9 +894,9 @@ func (w *State) clickSelect(row int, e *rasm.InputEvent) {
 	case selMode == 3: // single, shown with marks (can be cleared)
 		w.marks.ResetMarks()
 		w.marks.Mark(row, true)
-	case selMode == 1 || rasm.EvCtrl(e):
+	case selMode == 1 || e.Ctrl():
 		w.marks.Mark(row, !w.marks.RowMarked(row))
-	case rasm.EvShift(e) && active >= 0:
+	case e.Shift() && active >= 0:
 		w.marks.ResetMarks()
 
 		for r := min(active, row); r <= max(active, row); r++ {
@@ -905,7 +907,7 @@ func (w *State) clickSelect(row int, e *rasm.InputEvent) {
 		w.marks.Mark(row, true)
 	}
 
-	if !rasm.EvShift(e) {
+	if !e.Shift() {
 		ops.SelectRow(row) // the active row (Shift keeps the anchor)
 	}
 
@@ -916,7 +918,7 @@ func (w *State) clickSelect(row int, e *rasm.InputEvent) {
 // Alternating row colors continue below the last item.
 func (w *State) drawTreeStripes(rd *rasm.Renderer, rh int) {
 	owner := w.RowCount.OwnerBase()
-	color := rasm.RGBA(rd.Theme.FileRowAlternate)
+	color := colors.RGBA(rd.Theme.FileRowAlternate)
 
 	start := w.RowY(w.Scroll | 1)
 	for y := start; y < owner.Y+owner.H; y += 2 * rh {

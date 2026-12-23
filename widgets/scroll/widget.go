@@ -5,6 +5,7 @@ package scroll
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/scrollbar"
 )
@@ -102,7 +103,7 @@ func (n *Scroll) Arrange(rd *rasm.Renderer) {
 		// Measure at full width so wrapping in the scrollbar lane cannot change whether the lane appears.
 		rasm.Arrange(kid, r.Xmin, r.Ymin-float32(n.Scroll), r.W(), max(r.H(), n.contentHeight(rd)), rd)
 
-		kid.NatGen = nil
+		kid.ResetMeasurement()
 	}
 
 	ch := n.contentHeight(rd)
@@ -117,7 +118,8 @@ func (n *Scroll) Arrange(rd *rasm.Renderer) {
 		// Measure again at the narrower width so the scroll range includes wrapped lines.
 		rasm.Arrange(kid, r.Xmin, r.Ymin-float32(n.Scroll), r.W()-lane, max(r.H(), ch), rd)
 
-		kid.NatGen = nil
+		kid.ResetMeasurement()
+
 		ch = n.contentHeight(rd)
 	}
 
@@ -144,7 +146,7 @@ func (n *Viewport) Hit(x, y int) *rasm.Base {
 }
 
 // Press jumps to a track click and records the starting offset for dragging.
-func (n *Viewport) Press(e *rasm.InputEvent) int {
+func (n *Viewport) Press(e *input.Event) int {
 	owner := n.OwnerBase()
 	rd := rasm.RendererOf(owner)
 	top, size := n.thumb(rd)
@@ -160,7 +162,7 @@ func (n *Viewport) Press(e *rasm.InputEvent) int {
 }
 
 // Drag translates vertical thumb movement into a content offset.
-func (n *Viewport) Drag(e *rasm.InputEvent) int {
+func (n *Viewport) Drag(e *input.Event) int {
 	owner := n.OwnerBase()
 	rd := rasm.RendererOf(owner)
 	_, size := n.thumb(rd)
@@ -171,10 +173,10 @@ func (n *Viewport) Drag(e *rasm.InputEvent) int {
 }
 
 // Wheel scrolls by pixel distance or discrete wheel steps.
-func (n *Viewport) Wheel(e *rasm.InputEvent) int {
+func (n *Viewport) Wheel(e *input.Event) int {
 	owner := n.OwnerBase()
 
-	if e.Mods&(rasm.Ctrl|rasm.Shift) != 0 {
+	if e.Mods&(input.Ctrl|input.Shift) != 0 {
 		return 0
 	}
 

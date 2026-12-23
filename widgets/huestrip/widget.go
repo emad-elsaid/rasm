@@ -5,6 +5,7 @@ package huestrip
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
 	"github.com/emad-elsaid/rasm/internal/hsvcontrol"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -35,12 +36,12 @@ func (*HueStrip) WidgetInfo() rasm.Metadata {
 }
 
 // Press selects a hue from left to right.
-func (w *HueStrip) Press(e *rasm.InputEvent) int {
+func (w *HueStrip) Press(e *input.Event) int {
 	return w.Drag(e)
 }
 
 // Drag limits the hue to 0.9999 at the right edge.
-func (n *HueStrip) Drag(e *rasm.InputEvent) int {
+func (n *HueStrip) Drag(e *input.Event) int {
 	p := n.Picker
 	if p == nil {
 		return 0

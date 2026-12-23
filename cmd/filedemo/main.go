@@ -16,8 +16,10 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/host"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/filebrowser"
 	"github.com/emad-elsaid/rasm/widgets/filelist"
 	"github.com/emad-elsaid/rasm/widgets/menu"
@@ -222,7 +224,7 @@ func selectSample(ctx *rasm.Context, list *filelist.Filelist) {
 		mods := 0
 
 		if row == 4 {
-			mods = rasm.Ctrl
+			mods = input.Ctrl
 		}
 
 		x, y := list.X+100, r.Min.Y+r.Dy()/2
@@ -286,8 +288,8 @@ func checkColors(r *gpu.Raster, list *filelist.Filelist, sample bool) bool {
 	sel := list.RowRect(2)
 	plain := list.RowRect(3)
 	selX, bgY := sel.Max.X-20, sel.Min.Y+3
-	headerWant := rasm.ColorOver(theme.FileHeader, theme.FileBack)
-	altWant := rasm.ColorOver(theme.FileRowAlternate, theme.FileBack)
+	headerWant := colors.Over(theme.FileHeader, theme.FileBack)
+	altWant := colors.Over(theme.FileRowAlternate, theme.FileBack)
 
 	type check struct {
 		name string

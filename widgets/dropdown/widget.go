@@ -5,6 +5,7 @@ package dropdown
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
@@ -68,10 +69,10 @@ func (n *Dropdown) Activate() {
 }
 
 // Press toggles the choice menu.
-func (n *Dropdown) Press(e *rasm.InputEvent) int {
+func (n *Dropdown) Press(e *input.Event) int {
 	ctx := n.Ctx()
 	if menu.OwnsPopup(&n.Base) {
-		ctx.ClosePopups()
+		ctx.Popups.CloseAll()
 	} else {
 		n.Activate()
 	}
@@ -108,7 +109,7 @@ func (n *Dropdown) Draw(rd *rasm.Renderer) {
 	}
 
 	w := rd.WidgetState(&rd.Theme.Menu, st)
-	rd.WidgetMenubut(&w, &r, st, n.Corners)
+	rd.Control(&w).MenuButton(&r, st, n.Corners)
 
 	i := int(n.Value)
 	if n.IconOnly {
@@ -133,7 +134,7 @@ func (n *Dropdown) Draw(rd *rasm.Renderer) {
 }
 
 // Key handles the shared value shortcuts.
-func (n *Dropdown) Key(e *rasm.InputEvent) int {
+func (n *Dropdown) Key(e *input.Event) int {
 	if rasm.ValueKey(n, e) {
 		return 1
 	}

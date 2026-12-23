@@ -5,7 +5,7 @@ package screenmodal
 import (
 	"testing"
 
-	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
 
@@ -14,13 +14,13 @@ type placement struct {
 	cleanups           int
 }
 
-func (p *placement) PointerMove(e *rasm.InputEvent) int {
+func (p *placement) PointerMove(e *input.Event) int {
 	p.preview = e.X
 
 	return 1
 }
 
-func (p *placement) Press(*rasm.InputEvent) int {
+func (p *placement) Press(*input.Event) int {
 	p.confirmed = p.preview
 
 	return 1
@@ -33,10 +33,10 @@ func (p *placement) Destroy() {
 func TestScreenModal_Destroy(t *testing.T) {
 	p := &placement{}
 	w := New(p)
-	require.Equal(t, rasm.CursorCrosshair, w.Meta.Cursor)
-	require.Equal(t, 1, w.PointerMove(&rasm.InputEvent{X: 180}))
+	require.Equal(t, input.CursorCrosshair, w.Meta.Cursor)
+	require.Equal(t, 1, w.PointerMove(&input.Event{X: 180}))
 	require.Zero(t, p.confirmed)
-	require.Equal(t, 1, w.Press(&rasm.InputEvent{}))
+	require.Equal(t, 1, w.Press(&input.Event{}))
 	require.Equal(t, 180, p.confirmed)
 	w.Destroy()
 	w.Destroy()

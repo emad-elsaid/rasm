@@ -279,9 +279,9 @@ func TestNew(t *testing.T) {
 		ctx.Configure(300, 200)
 		ctx.Press(cp.X+cp.W/2, cp.Y+cp.H/2, 0)
 		ctx.Release(cp.X+cp.W/2, cp.Y+cp.H/2, 0)
-		require.Equal(t, 1, ctx.PopupCount())
+		require.Equal(t, 1, ctx.Popups.Len())
 
-		picker := rasm.As[*colorpicker.ColorPicker](ctx.Popup(0))
+		picker := rasm.As[*colorpicker.ColorPicker](ctx.Popups.At(0))
 		require.NotNil(t, picker)
 		require.NotNil(t, picker.Circle)
 		require.NotNil(t, picker.ValueStrip)

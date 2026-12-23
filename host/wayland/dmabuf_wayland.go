@@ -40,7 +40,6 @@ type dmabufPlane struct {
 // dmabufGlobal is zwp_linux_dmabuf_v1; v3 modifier events arrive here.
 type dmabufGlobal struct {
 	wl.BaseProxy
-	h        *hostState
 	version  uint32
 	mu       sync.Mutex
 	formats  []dmabufFormat

@@ -8,6 +8,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
 
@@ -75,7 +76,7 @@ func TestCodeview_Wheel(t *testing.T) {
 	require.Equal(t, 1, s.Wheel(x, y, -1, 0))
 	require.Positive(t, w.Scroll)
 	require.Zero(t, w.ScrollX)
-	require.Equal(t, 1, s.Wheel(x, y, -1, rasm.Shift))
+	require.Equal(t, 1, s.Wheel(x, y, -1, input.Shift))
 	require.Positive(t, w.ScrollX)
 
 	s.Frame()

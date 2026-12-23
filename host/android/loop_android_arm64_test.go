@@ -18,13 +18,16 @@ func TestWindow_RunFor(t *testing.T) {
 	t.Run("native event loop JNI table", func(t *testing.T) {
 		data := jniTable()
 		require.Len(t, data, 24*128)
+
 		var methods [24][2]string
+
 		for i := range methods {
 			for j := range methods[i] {
 				offset := 128*i + 64*j
 				slot := data[offset : offset+64]
 				end := strings.IndexByte(slot, 0)
 				require.GreaterOrEqual(t, end, 0)
+
 				if end > 0 {
 					methods[i][j] = slot[:end+1]
 				}
@@ -35,16 +38,10 @@ func TestWindow_RunFor(t *testing.T) {
 		require.Equal(t, [2]string{"clipboard\x00", ""}, methods[19])
 
 		for i, pair := range methods {
-			require.NotEmpty(t, pair[0])
+			require.True(t, strings.HasSuffix(pair[0], "\x00"), "JNI slot %d needs a name", i)
 
 			if i != 19 {
-				require.NotEmpty(t, pair[1])
-			}
-
-			for _, value := range pair {
-				if value != "" {
-					require.Zero(t, value[len(value)-1], "JNI slot %d needs a NUL terminator", i)
-				}
+				require.True(t, strings.HasSuffix(pair[1], "\x00"), "JNI slot %d needs a signature", i)
 			}
 		}
 	})

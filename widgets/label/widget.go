@@ -134,7 +134,7 @@ func (v *Label) SetTextAlign(a int) {
 
 	v.Align = a
 
-	rasm.Invalidate(n)
+	n.Invalidate()
 }
 
 // SetBold toggles bold text and requests layout.

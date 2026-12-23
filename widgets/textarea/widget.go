@@ -9,6 +9,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/internal/textnav"
 )
@@ -122,7 +123,7 @@ func (w *Textarea) TextValue() string {
 
 // SetTextValue replaces the buffer without notifying listeners.
 func (w *Textarea) SetTextValue(s string) {
-	rasm.Stale(w)
+	w.Stale()
 	w.replaceText(s)
 }
 
@@ -149,7 +150,7 @@ func (*Textarea) WidgetInfo() rasm.Metadata {
 		A11yRole: rasm.RoleMultilineTextInput,
 		Flags:    rasm.ClsInteractive | rasm.ClsDrags,
 		Caps:     rasm.CapMultilineInput,
-		Cursor:   rasm.CursorText,
+		Cursor:   input.CursorText,
 	}
 }
 
@@ -175,13 +176,17 @@ func (w *Textarea) SetMaxHeight(px float32) {
 
 // SetMeasureWidth sets the measurement width in pixels; zero uses the widget width.
 func (w *Textarea) SetMeasureWidth(px int) {
+	if w.measureW == px {
+		return
+	}
+
 	w.measureW = px
-	rasm.Stale(w)
+	w.Relayout()
 }
 
 // SetWrap controls soft wrapping in browser mode.
 func (w *Textarea) SetWrap(wrap bool) {
-	rasm.Stale(w)
+	w.Stale()
 
 	if w.nowrap == !wrap {
 		return
@@ -194,7 +199,7 @@ func (w *Textarea) SetWrap(wrap bool) {
 
 // SetGrow enables content sizing and wrapping at the widget width.
 func (w *Textarea) SetGrow(grow bool) {
-	rasm.Stale(w)
+	w.Stale()
 
 	if w.grow == grow {
 		return
@@ -223,9 +228,18 @@ func (w *Textarea) HTMLMode() bool {
 	return w.HTML
 }
 
-func taChanged(rd *rasm.Renderer, n *Textarea) {
+func taRefresh(rd *rasm.Renderer, n *Textarea) {
 	taReindex(rd, n)
+
+	if n.grow {
+		n.Relayout()
+	}
+
 	n.Invalidate()
+}
+
+func taChanged(rd *rasm.Renderer, n *Textarea) {
+	taRefresh(rd, n)
 
 	if n.OnChange != nil {
 		n.OnChange()
@@ -290,8 +304,7 @@ func Insert(n *Textarea, off int, text string) {
 
 	t.anchor = -1
 
-	taReindex(rd, n)
-	n.Invalidate()
+	taRefresh(rd, n)
 }
 
 // Delete removes the text between two byte offsets.
@@ -309,8 +322,7 @@ func Delete(n *Textarea, a, b int) {
 
 	t.anchor = -1
 
-	taReindex(rd, n)
-	n.Invalidate()
+	taRefresh(rd, n)
 }
 
 // DeleteSurrounding deletes up to before and after bytes at rune boundaries, preserving undo and live updates.
@@ -384,7 +396,7 @@ func DeleteSelection(n *Textarea) bool {
 func (w *Textarea) DeleteSelection() bool {
 	rd := rasm.RendererOf(w)
 	if taDeleteSelection(rd, w) {
-		taReindex(rd, w)
+		taRefresh(rd, w)
 
 		return true
 	}
@@ -424,7 +436,7 @@ func (w *Textarea) Draw(rd *rasm.Renderer) {
 	r := rasm.NodeRect(w)
 	st := taDrawState(w, focused)
 	colors := rd.WidgetState(&rd.Theme.Textfield, st)
-	rd.WidgetTextbut(&colors, r, st, w.Corners)
+	rd.Control(&colors).Text(r, st, w.Corners)
 
 	top := w.Y + taIns(w, 0)
 	lh := taLineH(w)
@@ -470,8 +482,8 @@ func (w *Textarea) Draw(rd *rasm.Renderer) {
 			c := w.CaretRect()
 			rd.Fill(float32(c.Min.X), float32(y)+1, float32(c.Dx()),
 				float32(lh)-2, rd.Theme.Cursor)
-			rasm.ImeSetCandidate(&t.ime, w.X, y+lh+1) // the caret line's lower edge
-			rasm.ImeSetCaret(&t.ime, c.Min.X, c.Min.Y, c.Dx(), c.Dy())
+			t.ime.SetCandidate(w.X, y+lh+1) // the caret line's lower edge
+			t.ime.SetCaret(c.Min.X, c.Min.Y, c.Dx(), c.Dy())
 		}
 	}
 
@@ -479,7 +491,7 @@ func (w *Textarea) Draw(rd *rasm.Renderer) {
 }
 
 // Press focuses the field and positions the caret or starts scrolling.
-func (w *Textarea) Press(e *rasm.InputEvent) int {
+func (w *Textarea) Press(e *input.Event) int {
 	rd := rasm.RendererOf(w)
 	ctx := w.Ctx()
 
@@ -510,7 +522,7 @@ func (w *Textarea) Press(e *rasm.InputEvent) int {
 		}
 	}
 
-	taMove(t, taOffsetAt(rd, w, e.X, e.Y), rasm.EvShift(e))
+	taMove(t, taOffsetAt(rd, w, e.X, e.Y), e.Shift())
 
 	t.wantX = taCaretX(rd, t, t.caret)
 
@@ -520,7 +532,7 @@ func (w *Textarea) Press(e *rasm.InputEvent) int {
 }
 
 // Dbl selects the word at the pointer.
-func (w *Textarea) Dbl(e *rasm.InputEvent) int {
+func (w *Textarea) Dbl(e *input.Event) int {
 	rd := rasm.RendererOf(w)
 	t := taSync(rd, w)
 	a, b := textnav.StrCursorStepBoundsUTF8(t.text, taOffsetAt(rd, w, e.X, e.Y))
@@ -551,7 +563,7 @@ func (w *Textarea) CollapseSelection() {
 }
 
 // Drag moves the scrollbar or extends the selection to the pointer.
-func (w *Textarea) Drag(e *rasm.InputEvent) int {
+func (w *Textarea) Drag(e *input.Event) int {
 	rd := rasm.RendererOf(w)
 	t := taSync(rd, w)
 
@@ -572,8 +584,8 @@ func (w *Textarea) Drag(e *rasm.InputEvent) int {
 }
 
 // Wheel scrolls three lines per step and returns zero if the view stays put.
-func (w *Textarea) Wheel(e *rasm.InputEvent) int {
-	if rasm.EvShift(e) {
+func (w *Textarea) Wheel(e *input.Event) int {
+	if e.Shift() {
 		return 0
 	}
 
@@ -592,7 +604,7 @@ func (w *Textarea) Wheel(e *rasm.InputEvent) int {
 }
 
 // Key handles navigation, clipboard commands and edits while focused.
-func (w *Textarea) Key(e *rasm.InputEvent) int {
+func (w *Textarea) Key(e *input.Event) int {
 	ctx := w.Ctx()
 	if ctx == nil || ctx.Focus != &w.Base || !w.Enabled() {
 		return 0
@@ -604,33 +616,33 @@ func (w *Textarea) Key(e *rasm.InputEvent) int {
 
 	rd := rasm.RendererOf(w)
 	t := taSync(rd, w)
-	ks, ctrl := e.Keysym, rasm.EvCtrl(e)
+	ks, ctrl := e.Keysym, e.Ctrl()
 	edited, keepX := false, false
 
 	switch {
-	case rasm.KeysymIs(ks, "Escape"):
+	case input.KeysymIs(ks, "Escape"):
 		ctx.Focus = nil
 		t.anchor = -1
 
 		w.Invalidate()
 
 		return 1
-	case ctrl && rasm.KeysymIs(ks, "a"):
+	case ctrl && input.KeysymIs(ks, "a"):
 		t.anchor = 0
 		t.caret = t.len
-	case ctrl && (rasm.KeysymIs(ks, "c") || rasm.KeysymIs(ks, "x")):
+	case ctrl && (input.KeysymIs(ks, "c") || input.KeysymIs(ks, "x")):
 		if a, b, sel := w.selection(); sel {
-			ctx.ClipboardSet(t.text[a:b])
+			ctx.Clipboard.Set(t.text[a:b])
 
-			if rasm.KeysymIs(ks, "x") {
+			if input.KeysymIs(ks, "x") {
 				edited = taDeleteSelection(rd, w)
 			}
 		}
-	case ctrl && rasm.KeysymIs(ks, "v"):
+	case ctrl && input.KeysymIs(ks, "v"):
 		w.paste(ctx)
 
 		return 1
-	case rasm.KeysymIs(ks, "BackSpace"), rasm.KeysymIs(ks, "Delete"):
+	case input.KeysymIs(ks, "BackSpace"), input.KeysymIs(ks, "Delete"):
 		edited = taDeleteKey(rd, w, e)
 	default:
 		if moved, vertical := taNavigate(rd, w, e); moved {
@@ -657,7 +669,7 @@ func (w *Textarea) Key(e *rasm.InputEvent) int {
 
 // CursorAt requests the text cursor throughout the field.
 func (w *Textarea) CursorAt(x, y int) int {
-	return rasm.CursorText
+	return input.CursorText
 }
 
 // FinishEdit clears the selection without reverting edits.
@@ -684,8 +696,32 @@ func (w *Textarea) SetView(axis, first int) {
 	}
 }
 
-// Measure returns a width of twelve UI units and the padded row height in pixels.
+// Arrange invalidates content height when wrapping follows the allocated width.
+func (w *Textarea) Arrange(rd *rasm.Renderer) {
+	if w.grow && w.measureW <= 0 && taWrapPx(w, w.W) != w.wrappedPx {
+		taReindex(rd, w)
+		w.Reflow()
+	}
+}
+
+// Measure sizes growing fields to wrapped content and fixed fields to their row count.
 func (w *Textarea) Measure(rd *rasm.Renderer) (float32, float32) {
+	if w.grow {
+		width := w.measureW
+		if width <= 0 {
+			width = w.W
+		}
+
+		rows := taSplit(rd, &w.textareaData, taWrapPx(w, width), false)
+		height := float32(rows*taLineH(w) + taIns(w, 0) + taIns(w, 2))
+
+		if w.maxH > 0 {
+			height = min(height, hpx(rd, w.maxH))
+		}
+
+		return 12 * rd.LayoutUnit(), height
+	}
+
 	pitch := max(1, 1.2*rd.FontSize())
 
 	return 12 * rd.LayoutUnit(), float32(w.Rows)*pitch + max(0, rd.LayoutUnit()-pitch)
@@ -761,8 +797,7 @@ func (w *Textarea) replaceText(s string) {
 	t.caret = min(t.caret, t.len)
 	t.anchor = -1
 
-	taReindex(rd, w)
-	w.Invalidate()
+	taRefresh(rd, w)
 }
 
 // Text returns the current buffer contents.
@@ -939,14 +974,14 @@ func taStep(t *textareaData, pos int, next, word bool) int {
 	return textnav.StrCursorStepUTF8(t.text, pos, dir, jump, true)
 }
 
-func taNavigate(rd *rasm.Renderer, n *Textarea, e *rasm.InputEvent) (handled, keepX bool) {
+func taNavigate(rd *rasm.Renderer, n *Textarea, e *input.Event) (handled, keepX bool) {
 	t := &n.textareaData
 	ks := e.Keysym
-	ctrl, shift := rasm.EvCtrl(e), rasm.EvShift(e)
+	ctrl, shift := e.Ctrl(), e.Shift()
 
 	switch {
-	case rasm.KeysymIs(ks, "Left"), rasm.KeysymIs(ks, "Right"):
-		right := rasm.KeysymIs(ks, "Right")
+	case input.KeysymIs(ks, "Left"), input.KeysymIs(ks, "Right"):
+		right := input.KeysymIs(ks, "Right")
 		if a, b, sel := n.selection(); sel && !shift {
 			if right {
 				a = b
@@ -956,14 +991,14 @@ func taNavigate(rd *rasm.Renderer, n *Textarea, e *rasm.InputEvent) (handled, ke
 		} else {
 			taMove(t, taStep(t, t.caret, right, ctrl), shift)
 		}
-	case rasm.KeysymIs(ks, "Home"):
+	case input.KeysymIs(ks, "Home"):
 		start := 0
 		if !ctrl {
 			start = t.lines[taLineOf(t, t.caret)]
 		}
 
 		taMove(t, start, shift)
-	case rasm.KeysymIs(ks, "End"):
+	case input.KeysymIs(ks, "End"):
 		end := t.len
 		if !ctrl {
 			line := taLineOf(t, t.caret)
@@ -980,13 +1015,13 @@ func taNavigate(rd *rasm.Renderer, n *Textarea, e *rasm.InputEvent) (handled, ke
 		var delta int
 
 		switch {
-		case rasm.KeysymIs(ks, "Up"):
+		case input.KeysymIs(ks, "Up"):
 			delta = -1
-		case rasm.KeysymIs(ks, "Down"):
+		case input.KeysymIs(ks, "Down"):
 			delta = 1
-		case rasm.KeysymIs(ks, "Prior"):
+		case input.KeysymIs(ks, "Prior"):
 			delta = -visibleLines(n)
-		case rasm.KeysymIs(ks, "Next"):
+		case input.KeysymIs(ks, "Next"):
 			delta = visibleLines(n)
 		default:
 			return false, false
@@ -1001,20 +1036,20 @@ func taNavigate(rd *rasm.Renderer, n *Textarea, e *rasm.InputEvent) (handled, ke
 	return true, false
 }
 
-func taDeleteKey(rd *rasm.Renderer, n *Textarea, e *rasm.InputEvent) bool {
+func taDeleteKey(rd *rasm.Renderer, n *Textarea, e *input.Event) bool {
 	t := &n.textareaData
 	if taDeleteSelection(rd, n) {
 		return true
 	}
 
-	forward := rasm.KeysymIs(e.Keysym, "Delete")
+	forward := input.KeysymIs(e.Keysym, "Delete")
 	if (forward && t.caret >= t.len) || (!forward && t.caret <= 0) {
 		return false
 	}
 
 	rasm.RecordUndo(n, rasm.UndoText)
 
-	next := taStep(t, t.caret, forward, rasm.EvCtrl(e))
+	next := taStep(t, t.caret, forward, e.Ctrl())
 	start, end := min(t.caret, next), max(t.caret, next)
 	taDeleteRaw(t, start, end)
 
@@ -1023,15 +1058,15 @@ func taDeleteKey(rd *rasm.Renderer, n *Textarea, e *rasm.InputEvent) bool {
 	return true
 }
 
-func taKeyText(e *rasm.InputEvent) string {
+func taKeyText(e *input.Event) string {
 	switch {
-	case rasm.KeysymIs(e.Keysym, "Paste"):
+	case input.KeysymIs(e.Keysym, "Paste"):
 		return e.Text
-	case rasm.KeysymIs(e.Keysym, "Tab"):
+	case input.KeysymIs(e.Keysym, "Tab"):
 		return "    "
-	case rasm.KeysymIs(e.Keysym, "Return"), rasm.KeysymIs(e.Keysym, "KP_Enter"):
+	case input.KeysymIs(e.Keysym, "Return"), input.KeysymIs(e.Keysym, "KP_Enter"):
 		return "\n"
-	case e.Text != "" && e.Text[0] >= 0x20 && !rasm.EvCtrl(e):
+	case e.Text != "" && e.Text[0] >= 0x20 && !e.Ctrl():
 		return e.Text
 	}
 
@@ -1062,10 +1097,10 @@ func taAfterKey(rd *rasm.Renderer, n *Textarea, keepX, edited bool) {
 	n.see(t.caret)
 }
 
-func (w *Textarea) actionKey(ctx *rasm.Context, e *rasm.InputEvent) bool {
-	mods := e.Mods & (rasm.Shift | rasm.Ctrl | rasm.Alt)
+func (w *Textarea) actionKey(ctx *rasm.Context, e *input.Event) bool {
+	mods := e.Mods & (input.Shift | input.Ctrl | input.Alt)
 	if w.onSubmit != nil && mods == w.submitMods &&
-		(rasm.KeysymIs(e.Keysym, "Return") || rasm.KeysymIs(e.Keysym, "KP_Enter")) {
+		(input.KeysymIs(e.Keysym, "Return") || input.KeysymIs(e.Keysym, "KP_Enter")) {
 		if !ctx.ImeComposing() {
 			w.onSubmit(w.TextValue())
 		}
@@ -1079,8 +1114,8 @@ func (w *Textarea) actionKey(ctx *rasm.Context, e *rasm.InputEvent) bool {
 func (w *Textarea) paste(ctx *rasm.Context) {
 	var text string
 
-	if w.onPasteImage != nil && ctx.HasImageClipboard() {
-		if img, ok := ctx.ClipboardImage(); ok {
+	if w.onPasteImage != nil && ctx.Clipboard.HasImageReader() {
+		if img, ok := ctx.Clipboard.Image(); ok {
 			w.onPasteImage(img)
 
 			return
@@ -1094,7 +1129,7 @@ func (w *Textarea) paste(ctx *rasm.Context) {
 			return
 		}
 	} else {
-		text = ctx.ClipboardGet()
+		text = ctx.Clipboard.Get()
 	}
 
 	rd := rasm.RendererOf(w)

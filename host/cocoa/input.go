@@ -9,6 +9,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 )
 
 type textRange struct{ Location, Length int }
@@ -76,15 +77,15 @@ func modifiers(flags uint64) int {
 	var mods int
 
 	if flags&(1<<17) != 0 {
-		mods |= rasm.Shift
+		mods |= input.Shift
 	}
 
 	if flags&(1<<18|1<<20) != 0 {
-		mods |= rasm.Ctrl
+		mods |= input.Ctrl
 	}
 
 	if flags&(1<<19) != 0 {
-		mods |= rasm.Alt
+		mods |= input.Alt
 	}
 
 	return mods

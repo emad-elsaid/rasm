@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
@@ -158,13 +159,13 @@ func TestBind(t *testing.T) {
 		rasm.Click(btn)
 		require.Equal(t, 1, clicks)
 
-		rasm.NodeKey(btn, &rasm.InputEvent{Keysym: "Return"})
+		rasm.NodeKey(btn, &input.Event{Keysym: "Return"})
 		require.Equal(t, 2, clicks)
 
 		off := button.New("Off", button.Opt{Disabled: true, OnClick: func() { clicks++ }})
 		root.Add(off)
 		rasm.Click(off)
-		rasm.NodeKey(off, &rasm.InputEvent{Keysym: "Return"})
+		rasm.NodeKey(off, &input.Event{Keysym: "Return"})
 		require.Equal(t, 2, clicks)
 
 		ib := button.New("", button.Opt{Icon: icons.Add(), Flat: true, OnClick: func() { clicks++ }})
@@ -271,8 +272,8 @@ func TestBind(t *testing.T) {
 			ctxPin := coretest.Bind(pinSide)
 			ctxPin.SetAnimations(false)
 			ctxPin.Configure(240, 300)
-			ctxPin.Press(pinPanel.X+5, pinPanel.Y+5, rasm.Shift)
-			ctxPin.Release(pinPanel.X+5, pinPanel.Y+5, rasm.Shift)
+			ctxPin.Press(pinPanel.X+5, pinPanel.Y+5, input.Shift)
+			ctxPin.Release(pinPanel.X+5, pinPanel.Y+5, input.Shift)
 
 			require.True(t, pinned)
 			require.True(t, pinPanel.Pinned)
@@ -378,9 +379,9 @@ func TestBind(t *testing.T) {
 		ctx.Configure(300, 200)
 		ctx.Press(cp.X+cp.W/2, cp.Y+cp.H/2, 0)
 		ctx.Release(cp.X+cp.W/2, cp.Y+cp.H/2, 0)
-		require.Equal(t, 1, ctx.PopupCount())
+		require.Equal(t, 1, ctx.Popups.Len())
 
-		picker := rasm.As[*colorpicker.ColorPicker](ctx.Popup(0))
+		picker := rasm.As[*colorpicker.ColorPicker](ctx.Popups.At(0))
 
 		require.NotNil(t, picker)
 		require.NotNil(t, picker.Hex)

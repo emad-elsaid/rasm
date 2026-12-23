@@ -11,6 +11,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
@@ -19,7 +20,7 @@ import (
 type eventLog struct {
 	clicks, phases, ids []int
 	rotate, magnify     float32
-	wheels              []rasm.InputEvent
+	wheels              []input.Event
 }
 
 type recorder struct {
@@ -31,27 +32,27 @@ func (*recorder) Measure(*rasm.Renderer) (float32, float32) {
 	return 100, 80
 }
 
-func (n *recorder) Press(*rasm.InputEvent) int {
+func (n *recorder) Press(*input.Event) int {
 	n.log.clicks = append(n.log.clicks, 1)
 
 	return 1
 }
 
-func (n *recorder) Dbl(*rasm.InputEvent) int {
+func (n *recorder) Dbl(*input.Event) int {
 	n.log.clicks = append(n.log.clicks, 2)
 
 	return 1
 }
 
-func (n *recorder) Touch(_ *rasm.InputEvent, id, phase int) int {
+func (n *recorder) Touch(_ *input.Event, id, phase int) int {
 	n.log.ids = append(n.log.ids, id)
 	n.log.phases = append(n.log.phases, phase)
 
 	return 1
 }
 
-func (n *recorder) Gesture(_ *rasm.InputEvent, kind int, amount float32) int {
-	if kind == rasm.GestureMagnify {
+func (n *recorder) Gesture(_ *input.Event, kind int, amount float32) int {
+	if kind == input.GestureMagnify {
 		n.log.magnify = amount
 	} else {
 		n.log.rotate = amount
@@ -60,7 +61,7 @@ func (n *recorder) Gesture(_ *rasm.InputEvent, kind int, amount float32) int {
 	return 1
 }
 
-func (n *recorder) Wheel(e *rasm.InputEvent) int {
+func (n *recorder) Wheel(e *input.Event) int {
 	n.log.wheels = append(n.log.wheels, *e)
 
 	return 1
@@ -90,8 +91,8 @@ func TestRecording_Replay(t *testing.T) {
 		require.Same(t, field.BaseWidget(), s.Focus())
 
 		s.SetClipboard("hé")
-		s.Key("", "v", rasm.Ctrl)
-		s.Key("!", "exclam", rasm.Shift)
+		s.Key("", "v", input.Ctrl)
+		s.Key("!", "exclam", input.Shift)
 		s.KeyRelease("exclam", 0)
 		require.Equal(t, "hé!", field.Edit.Text)
 		s.Advance(50 * time.Millisecond)
@@ -137,26 +138,26 @@ func TestRecording_Replay(t *testing.T) {
 
 		defer s.Close()
 
-		s.Touch(9, rasm.TouchDown, 30.25, 31.5, rasm.Alt)
+		s.Touch(9, input.TouchDown, 30.25, 31.5, input.Alt)
 		s.Advance(15 * time.Millisecond)
-		s.Touch(9, rasm.TouchMove, 37, 36, 0)
+		s.Touch(9, input.TouchMove, 37, 36, 0)
 		s.CancelTouches()
 		s.Button(30, 30, 2, false, 0)
 		s.Button(30, 30, 2, true, 0)
 
-		s.Wheel(30, 30, -2, rasm.Shift)
+		s.Wheel(30, 30, -2, input.Shift)
 		s.Scroll(30, 30, 1.25, -0.75, 0)
 		s.ScrollPx(30, 30, 2.25, 2.75, 0)
-		s.SetScrollPhase(rasm.ScrollEnd)
+		s.SetScrollPhase(input.ScrollEnd)
 		s.ScrollPx(30, 30, 0, 0, 0)
-		s.Magnify(30, 30, 0.25, rasm.Ctrl)
+		s.Magnify(30, 30, 0.25, input.Ctrl)
 
 		s.Rotate(30, 30, -12.5, 0)
 		s.Press(30, 30, 0)
 		s.Cancel(0)
 		s.Frame()
 		require.Equal(t, []int{9, 9, 9}, original.ids)
-		require.Equal(t, []int{rasm.TouchDown, rasm.TouchMove, rasm.TouchCancel}, original.phases)
+		require.Equal(t, []int{input.TouchDown, input.TouchMove, input.TouchCancel}, original.phases)
 		require.InDelta(t, float32(-12.5), original.rotate, 0)
 		require.InDelta(t, float32(0.25), original.magnify, 0)
 

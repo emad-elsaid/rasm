@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/number"
@@ -104,8 +105,8 @@ func (w *VectorField) SetValuesSilent(value []float64) {
 }
 
 // Key handles copy and paste for linked vector components.
-func (w *VectorField) Key(e *rasm.InputEvent) int {
-	const mods = rasm.Ctrl | rasm.Alt
+func (w *VectorField) Key(e *input.Event) int {
+	const mods = input.Ctrl | input.Alt
 
 	if e.Mods&mods != mods || len(w.fields) == 0 {
 		return 0
@@ -123,15 +124,15 @@ func (w *VectorField) Key(e *rasm.InputEvent) int {
 	}
 
 	switch {
-	case rasm.KeysymIs(e.Keysym, "c"):
+	case input.KeysymIs(e.Keysym, "c"):
 		parts := make([]string, len(w.fields))
 		for i, field := range w.fields {
 			parts[i] = strconv.FormatFloat(field.Value, 'g', -1, 64)
 		}
 
-		ctx.ClipboardSet("[" + strings.Join(parts, ", ") + "]")
-	case rasm.KeysymIs(e.Keysym, "v"):
-		vals := parseVector(ctx.ClipboardGet(), len(w.fields))
+		ctx.Clipboard.Set("[" + strings.Join(parts, ", ") + "]")
+	case input.KeysymIs(e.Keysym, "v"):
+		vals := parseVector(ctx.Clipboard.Get(), len(w.fields))
 		if len(vals) != len(w.fields) {
 			return 1
 		}

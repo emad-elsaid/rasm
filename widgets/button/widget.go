@@ -6,6 +6,7 @@ package button
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 )
 
 // Button fires a click on release inside its bounds or on Enter.
@@ -62,14 +63,14 @@ func (b *Button) IsActiveDefault() bool {
 }
 
 // Press requests a redraw to show the pressed state.
-func (b *Button) Press(e *rasm.InputEvent) int {
+func (b *Button) Press(e *input.Event) int {
 	b.Invalidate()
 
 	return 1
 }
 
 // Release fires a click only if the pointer is still inside.
-func (b *Button) Release(e *rasm.InputEvent) int {
+func (b *Button) Release(e *input.Event) int {
 	if e.Inside {
 		b.click()
 	}
@@ -78,12 +79,12 @@ func (b *Button) Release(e *rasm.InputEvent) int {
 }
 
 // Key fires a click on Return or keypad Enter.
-func (b *Button) Key(e *rasm.InputEvent) int {
+func (b *Button) Key(e *input.Event) int {
 	if b.passEnter {
 		return 0
 	}
 
-	if rasm.KeysymIs(e.Keysym, "Return") || rasm.KeysymIs(e.Keysym, "KP_Enter") {
+	if input.KeysymIs(e.Keysym, "Return") || input.KeysymIs(e.Keysym, "KP_Enter") {
 		b.click()
 
 		return 1
@@ -103,7 +104,7 @@ func (b *Button) Draw(rd *rasm.Renderer) {
 
 	w := rd.WidgetState(&rd.Theme.Regular, st)
 	if b.Emboss {
-		rd.WidgetBut(&w, r, st, b.Corners)
+		rd.Control(&w).Button(r, st, b.Corners)
 	}
 
 	if rasm.NodeHasImage(b) { // Use the image even before its size is known.

@@ -10,7 +10,9 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -361,7 +363,7 @@ func (w *Filebrowser) Arrange(rd *rasm.Renderer) {
 // Draw paints the region backgrounds outside the file list.
 func (w *Filebrowser) Draw(rd *rasm.Renderer) {
 	f := w.state
-	header := rasm.ColorOver(rd.Theme.FileHeader, rd.Theme.FileBack)
+	header := colors.Over(rd.Theme.FileHeader, rd.Theme.FileBack)
 	rd.Fill(f.RSide.Xmin, f.RSide.Ymin, f.RSide.W(), f.RSide.H(), rd.Theme.RegionBg)
 	rd.Fill(f.RHeader.Xmin, f.RHeader.Ymin, f.RHeader.W(), f.RHeader.H(), header)
 	rd.Fill(f.RExec.Xmin, f.RExec.Ymin, f.RExec.W(), f.RExec.H(), header)
@@ -377,7 +379,7 @@ func (w *Filebrowser) Measure(rd *rasm.Renderer) (float32, float32) {
 // -- the node ----------------------------------------------------------
 
 // Key dispatches browser navigation and selection shortcuts.
-func (w *Filebrowser) Key(e *rasm.InputEvent) int {
+func (w *Filebrowser) Key(e *input.Event) int {
 	return w.state.Keymap(e)
 }
 
@@ -501,7 +503,7 @@ func (w *Filebrowser) SetDir(path string) {
 		return
 	}
 
-	rasm.Stale(w)
+	w.Stale()
 	w.state.Navigate(path, false)
 	w.Relayout()
 	w.Invalidate()
@@ -514,7 +516,7 @@ func (w *Filebrowser) Dir() string {
 
 // SetFile accepts a filename or a path whose parent becomes the current directory.
 func (w *Filebrowser) SetFile(name string) {
-	rasm.Stale(w)
+	w.Stale()
 
 	dir, file := filepath.Split(name)
 	if dir != "" {
@@ -533,7 +535,7 @@ func (w *Filebrowser) File() string {
 
 // SetButton changes the execute button label.
 func (w *Filebrowser) SetButton(text string) {
-	rasm.Stale(w)
+	w.Stale()
 
 	w.state.ExecLabel = text
 	w.state.UpdateExec()
@@ -543,12 +545,12 @@ func (w *Filebrowser) SetButton(text string) {
 
 // SetSearch updates the search field and filters the listing.
 func (w *Filebrowser) SetSearch(query string) {
-	rasm.Stale(w)
+	w.Stale()
 
 	if field := w.state.SearchF; field != nil {
 		field.SetTextValue(query)
 		w.state.SearchSet(query)
-		rasm.Invalidate(field)
+		field.Invalidate()
 	}
 
 	w.Relayout()
@@ -562,7 +564,7 @@ func (w *Filebrowser) Search() string {
 
 // SetBookmarksFile reads bookmarks from path.
 func (w *Filebrowser) SetBookmarksFile(path string) {
-	rasm.Stale(w)
+	w.Stale()
 
 	w.state.BookmarksPath = path
 	_ = w.state.ReadBookmarks()
@@ -577,7 +579,7 @@ func (w *Filebrowser) BookmarksFile() string {
 
 // SetFilters replaces the extension filters and reapplies them to the listing.
 func (w *Filebrowser) SetFilters(filters []string) {
-	rasm.Stale(w)
+	w.Stale()
 	w.state.FiltersSet(filters)
 
 	labels := make([]string, len(filters))
@@ -595,13 +597,13 @@ func (w *Filebrowser) SetFilters(filters []string) {
 
 // SetFilter selects the nearest available filter index.
 func (w *Filebrowser) SetFilter(index int) {
-	rasm.Stale(w)
+	w.Stale()
 
 	f := w.state
 	if f.FilterDD != nil {
 		f.FilterDD.Value = float64(scalar.ClampI(index, 0, max(0, len(f.Filters)-1)))
 		f.Filter = int(f.FilterDD.Value)
-		rasm.Invalidate(f.FilterDD)
+		f.FilterDD.Invalidate()
 	}
 
 	f.FilterSort()
@@ -614,12 +616,12 @@ func (w *Filebrowser) Filter() int {
 
 // SetShowHidden controls whether hidden entries appear in the listing.
 func (w *Filebrowser) SetShowHidden(show bool) {
-	rasm.Stale(w)
+	w.Stale()
 
 	w.state.Hidden = show
 	if button := w.state.BHidden; button != nil {
 		button.Value = scalar.Btof(show)
-		rasm.Invalidate(button)
+		button.Invalidate()
 	}
 
 	w.state.FilterSort()
@@ -632,7 +634,7 @@ func (w *Filebrowser) ShowHidden() bool {
 
 // SetSort orders entries by name, modification time or size.
 func (w *Filebrowser) SetSort(order filelist.FBSort) {
-	rasm.Stale(w)
+	w.Stale()
 
 	w.state.Sort = min(max(order, filelist.FBSortAlpha), filelist.FBSortSize)
 	w.state.FilterSort()
@@ -645,7 +647,7 @@ func (w *Filebrowser) Sort() filelist.FBSort {
 
 // SetInvert switches between normal and reversed sorting.
 func (w *Filebrowser) SetInvert(on bool) {
-	rasm.Stale(w)
+	w.Stale()
 
 	w.state.Invert = on
 	w.state.FilterSort()
@@ -658,7 +660,7 @@ func (w *Filebrowser) Invert() bool {
 
 // SetMode updates the listing and action button for the requested dialog mode.
 func (w *Filebrowser) SetMode(mode FBMode) {
-	rasm.Stale(w)
+	w.Stale()
 
 	f := w.state
 
@@ -676,7 +678,7 @@ func (w *Filebrowser) Mode() FBMode {
 
 // SetMultiple controls whether multiple files can be selected.
 func (w *Filebrowser) SetMultiple(on bool) {
-	rasm.Stale(w)
+	w.Stale()
 
 	w.state.Multiple = on
 }
@@ -688,7 +690,7 @@ func (w *Filebrowser) Multiple() bool {
 
 // SetState updates the dialog state without submitting or cancelling it.
 func (w *Filebrowser) SetState(state FBState) {
-	rasm.Stale(w)
+	w.Stale()
 
 	w.state.State = min(max(state, FBStateCancelled), FBStateChosen)
 }
@@ -700,19 +702,19 @@ func (w *Filebrowser) State() FBState {
 
 // Refresh rescans the current directory.
 func (w *Filebrowser) Refresh() {
-	rasm.Stale(w)
+	w.Stale()
 	w.state.Reload()
 }
 
 // Execute submits the current selection.
 func (w *Filebrowser) Execute() {
-	rasm.Stale(w)
+	w.Stale()
 	w.state.Submit()
 }
 
 // CancelDialog closes the dialog without accepting paths.
 func (w *Filebrowser) CancelDialog() {
-	rasm.Stale(w)
+	w.Stale()
 	w.state.Finish(FBStateCancelled)
 }
 
@@ -823,10 +825,10 @@ func (f *dialog) UpdateExec() {
 
 	if f.BExec.Text != label {
 		f.BExec.Text = label
-		rasm.Relayout(f.BExec)
+		f.BExec.Relayout()
 	}
 
-	rasm.Invalidate(f.BExec)
+	f.BExec.Invalidate()
 }
 
 // Finish records the dialog state, saves successful choices in recent places and emits a submit event.
@@ -874,7 +876,7 @@ func (f *dialog) Submit() {
 
 	if f.Mode == FBModeOpen && !filelist.PathExists(p) {
 		f.Err = "File not found: " + typed
-		rasm.Invalidate(f.List)
+		f.List.Invalidate()
 
 		return
 	}
@@ -924,7 +926,7 @@ func (f *dialog) bind() {
 	f.OnCancel = func() { f.Finish(FBStateCancelled) }
 	f.OnHidden = func(hidden bool) {
 		f.BHidden.Value = scalar.Btof(hidden)
-		rasm.Invalidate(f.BHidden)
+		f.BHidden.Invalidate()
 	}
 	f.FieldText = func() string { return f.Fname.Text }
 	f.OnSelect = f.setFilename
@@ -932,7 +934,7 @@ func (f *dialog) bind() {
 
 func (f *dialog) navigated(valid bool) {
 	f.Path.Text = f.Dir
-	rasm.Invalidate(f.Path)
+	f.Path.Invalidate()
 
 	if !valid {
 		return
@@ -950,6 +952,6 @@ func (f *dialog) navigated(valid bool) {
 
 func (f *dialog) setFilename(name string) {
 	f.Fname.Text = name
-	rasm.Invalidate(f.Fname)
+	f.Fname.Invalidate()
 	f.UpdateExec()
 }

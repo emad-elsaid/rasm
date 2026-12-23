@@ -37,7 +37,7 @@ Call `prompt.Suggest()` to refresh after a programmatic edit.
 
 `CaretRect()` returns window pixels before clipping. It accounts for wrapping,
 scrolling, and text composition. With `OnSubmit` set, plain Return submits and
-Shift+Return inserts a newline. Set `SubmitMods: rasm.Ctrl` to submit with
+Shift+Return inserts a newline. Set `SubmitMods: input.Ctrl` to submit with
 Ctrl+Return instead. Submission leaves clearing the field to the callback.
 
 ## Optional attachments

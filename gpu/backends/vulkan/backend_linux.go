@@ -47,7 +47,6 @@ type Backend struct {
 	frameOpen                bool
 	targets                  frame.Targets
 	api                      *api
-	lib                      uintptr
 	info                     Info
 	instanceExts, deviceExts []string
 
@@ -68,7 +67,6 @@ type Backend struct {
 	swap      uint64
 	immediate bool
 
-	swapFmt    uint32
 	swapColor  uint32
 	targetFmt  uint32
 	swapW      int
@@ -108,11 +106,11 @@ type Backend struct {
 	textures   []*texture
 	pending    []retired
 	slotsDirty bool
-	images     *frame.Cache[imageKey, *entry]
-	meshes     *frame.Cache[meshKey, *entry]
+	images     *frame.Cache[frame.ImageKey, *entry]
+	meshes     *frame.Cache[frame.MeshKey, *entry]
 	blank      *texture
 
-	texts     *frame.Cache[textKey, *textEntry]
+	texts     *frame.Cache[frame.TextKey, *textEntry]
 	textAvail bool
 
 	atlas                 *frame.GlyphAtlas
@@ -149,10 +147,10 @@ func NewWithConfig(cfg Config) (*Backend, error) {
 	}
 
 	b := &Backend{
-		api: a, lib: lib,
-		images:    frame.NewCache[imageKey, *entry](cfg.MaxTextures),
-		meshes:    frame.NewCache[meshKey, *entry](cfg.MaxTextures),
-		texts:     frame.NewCache[textKey, *textEntry](cfg.MaxTextures),
+		api:       a,
+		images:    frame.NewCache[frame.ImageKey, *entry](cfg.MaxTextures),
+		meshes:    frame.NewCache[frame.MeshKey, *entry](cfg.MaxTextures),
+		texts:     frame.NewCache[frame.TextKey, *textEntry](cfg.MaxTextures),
 		textAvail: !cfg.NoText, atlasSize: cfg.AtlasSize, atlasBytes: cfg.AtlasBytes,
 		targetFmt: vkFormatBGRA8UNorm, vboMin: cfg.VertexBytes,
 	}
@@ -653,7 +651,7 @@ func (b *Backend) dispose() {
 	}
 
 	b.cleanup = nil
-	b.dev, b.inst, b.surface, b.lib = 0, 0, 0, 0
+	b.dev, b.inst, b.surface = 0, 0, 0
 	b.textures = nil
 	b.images = nil
 	b.meshes = nil
@@ -2178,7 +2176,6 @@ func (b *Backend) createSwapchain(w, h int) error {
 
 	b.swapImages = imgs[:n]
 	b.swapLayout = make([]uint32, n)
-	b.swapFmt = f.Format
 	b.swapW, b.swapH = int(extent.Width), int(extent.Height)
 	b.swapReqW, b.swapReqH = w, h
 
@@ -2802,7 +2799,7 @@ func (b *Backend) meshSlot(id *gpu.Texture, flags int) int {
 	}
 
 	nearest := flags&gpu.MeshNearest != 0
-	k := meshKey{id: weak.Make(id), nearest: nearest}
+	k := frame.MeshKey{ID: weak.Make(id), Nearest: nearest}
 
 	if e, ok := b.meshes.Get(k); ok && e.gen == gen {
 		return e.slot
@@ -2841,13 +2838,7 @@ func (b *Backend) drawText(x, y float32, text string, size float32, rgba [4]floa
 		return
 	}
 
-	k := textKey{
-		gen:    b.batch.TextResources().TextGeneration(),
-		family: b.batch.FontFamily(),
-		flags:  b.batch.FontFlags(),
-		size:   size,
-		text:   text,
-	}
+	k := b.batch.TextKey(text, size)
 	e, _ := b.texts.Get(k)
 
 	if e == nil {
@@ -2916,8 +2907,8 @@ func (b *Backend) resetAtlas() {
 }
 
 // makeText rasterizes one string with gpu.TextResources.PrepareText and uploads its mask.
-func (b *Backend) makeText(k textKey) *textEntry {
-	run, _ := b.batch.TextResources().PrepareText(k.family, k.flags, k.size, k.text)
+func (b *Backend) makeText(k frame.TextKey) *textEntry {
+	run, _ := b.batch.TextResources().PrepareText(k.Family, k.Flags, k.Size, k.Text)
 	_, w, h, ox, oy, ok := run.Mask()
 
 	if !ok || !frame.TextureFits(w, h, b.maxTexDim) {
@@ -2971,7 +2962,7 @@ func (b *Backend) compactTextures() {
 		next = append(next, t)
 	}
 
-	b.images.Each(func(k imageKey, e *entry) {
+	b.images.Each(func(k frame.ImageKey, e *entry) {
 		if remap[e.slot] < 0 {
 			b.images.Delete(k)
 
@@ -2980,12 +2971,12 @@ func (b *Backend) compactTextures() {
 
 		e.slot = remap[e.slot]
 	})
-	b.texts.Each(func(_ textKey, e *textEntry) {
+	b.texts.Each(func(_ frame.TextKey, e *textEntry) {
 		if remap[e.slot] >= 0 {
 			e.slot = remap[e.slot]
 		}
 	})
-	b.meshes.Each(func(_ meshKey, e *entry) {
+	b.meshes.Each(func(_ frame.MeshKey, e *entry) {
 		if remap[e.slot] >= 0 {
 			e.slot = remap[e.slot]
 		}
@@ -3009,13 +3000,7 @@ func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {
 
 	volatile := img.Key == (gpu.PixmapKey{})
 	nearest := flags&gpu.ImageNearest != 0
-	k := imageKey{w: img.W, h: img.H, format: img.Format, nearest: nearest}
-
-	if volatile {
-		k.ptr = frame.PixmapPtr(img)
-	} else {
-		k.key = img.Key
-	}
+	k := frame.ImageKeyOf(img, nearest)
 
 	if e, ok := b.images.Get(k); ok {
 		t := b.textures[e.slot]

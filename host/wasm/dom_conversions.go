@@ -8,8 +8,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/host/internal/hostutil"
+	"github.com/emad-elsaid/rasm/input"
 )
 
 // offscreen is the pointer-left position (the x11 host's leave motion).
@@ -30,15 +30,15 @@ func imageRowOffsets(x, y, h, stride int) []int {
 func modsFor(shift, ctrl, alt, meta bool) int {
 	m := 0
 	if shift {
-		m |= rasm.Shift
+		m |= input.Shift
 	}
 
 	if ctrl || meta {
-		m |= rasm.Ctrl
+		m |= input.Ctrl
 	}
 
 	if alt {
-		m |= rasm.Alt
+		m |= input.Alt
 	}
 
 	return m
@@ -256,7 +256,7 @@ func isFunctionKey(code string) bool {
 
 // keyText is XLookupString's text: the typed character, none under Ctrl.
 func keyText(key string, mods int) string {
-	if mods&rasm.Ctrl != 0 && mods&rasm.Alt == 0 {
+	if mods&input.Ctrl != 0 && mods&input.Alt == 0 {
 		return "" // AltGr arrives as Ctrl+Alt: it types
 	}
 
@@ -301,7 +301,7 @@ func wheelDevicePixels(delta float64, deltaMode, page int, scale float32) float3
 
 // isPasteChord is Ctrl/Command-V, which the DOM paste event serves.
 func isPasteChord(key string, mods int, shift bool) bool {
-	return mods&rasm.Ctrl != 0 && !shift && (key == "v" || key == "V")
+	return mods&input.Ctrl != 0 && !shift && (key == "v" || key == "V")
 }
 
 // canvasXY is a client coordinate in canvas device pixels.

@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
@@ -119,12 +120,12 @@ func TestWindow_Show(t *testing.T) {
 
 		tree := tools.view.tree
 		p.Motion(tree.X+50, tree.RowY(0)+5, 0)
-		p.Key("", "c", rasm.Ctrl|rasm.Shift)
+		p.Key("", "c", input.Ctrl|input.Shift)
 		require.NotNil(t, ctx.Trace.Pick)
 		p.Key("", "Escape", 0)
 		require.Nil(t, ctx.Trace.Pick)
 
-		p.Key("", "f", rasm.Ctrl)
+		p.Key("", "f", input.Ctrl)
 		require.Same(t, &tools.view.search.Base, p.Focus)
 	})
 	t.Run("failed timer releases trace", func(t *testing.T) {

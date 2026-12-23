@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
 	"github.com/stretchr/testify/require"
@@ -20,8 +21,8 @@ func TestValueStrip_Drag(t *testing.T) {
 
 	// the value strip: top is v=1, bottom v=0
 	strip := p.ValueStrip
-	strip.Drag(&rasm.InputEvent{X: strip.X + strip.W/2, Y: strip.Y + 1})
+	strip.Drag(&input.Event{X: strip.X + strip.W/2, Y: strip.Y + 1})
 	require.InDelta(t, 1, p.HSV()[2], 0.02)
-	strip.Drag(&rasm.InputEvent{X: strip.X + strip.W/2, Y: strip.Y + strip.H - 1})
+	strip.Drag(&input.Event{X: strip.X + strip.W/2, Y: strip.Y + strip.H - 1})
 	require.InDelta(t, 0, p.HSV()[2], 0.02)
 }

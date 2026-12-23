@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/list"
 )
@@ -65,7 +66,7 @@ func (w *LogView) Append(records ...string) {
 		}
 	}
 
-	rasm.Invalidate(w)
+	w.Invalidate()
 }
 
 // Clear releases every record and resumes following with the same filter.
@@ -76,7 +77,7 @@ func (w *LogView) Clear() {
 	w.matches = nil
 	w.view.First = 0
 	w.follow = true
-	rasm.Invalidate(w)
+	w.Invalidate()
 }
 
 // SetFilter matches plain text case-insensitively and follows the newest match.
@@ -91,7 +92,7 @@ func (w *LogView) SetFilter(text string) {
 	}
 
 	w.follow = true
-	rasm.Invalidate(w)
+	w.Invalidate()
 }
 
 // Len returns the number of matching records.
@@ -114,8 +115,8 @@ func (w *LogView) Measure(rd *rasm.Renderer) (float32, float32) {
 }
 
 // Wheel scrolls by matching records and resumes following at the end.
-func (w *LogView) Wheel(e *rasm.InputEvent) int {
-	if rasm.EvShift(e) {
+func (w *LogView) Wheel(e *input.Event) int {
+	if e.Shift() {
 		return 0
 	}
 

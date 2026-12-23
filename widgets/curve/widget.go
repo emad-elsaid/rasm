@@ -11,7 +11,9 @@ import (
 	"sort"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/histogram"
 )
@@ -148,7 +150,7 @@ func curveChanged(n *Curve) {
 }
 
 // Press selects a nearby point or adds one on the curve or with Ctrl.
-func (n *Curve) Press(e *rasm.InputEvent) int {
+func (n *Curve) Press(e *input.Event) int {
 	d := &n.data
 	ch := d.channel
 	near := -1
@@ -171,7 +173,7 @@ func (n *Curve) Press(e *rasm.InputEvent) int {
 		_, cy := curveToPx(n, fx, value)
 		onCurve := scalar.FAbs(cy-float32(e.Y)) < 0.5*float32(rasm.RendererOf(n).Unit())
 
-		if onCurve || rasm.EvCtrl(e) {
+		if onCurve || e.Ctrl() {
 			if onCurve {
 				fy = value
 			}
@@ -196,7 +198,7 @@ func (n *Curve) Press(e *rasm.InputEvent) int {
 }
 
 // Drag moves a point within the unit square, snapping to eighths with Ctrl.
-func (n *Curve) Drag(e *rasm.InputEvent) int {
+func (n *Curve) Drag(e *input.Event) int {
 	d := &n.data
 	if d.drag < 0 || d.drag >= len(d.pts[d.channel]) {
 		return 0
@@ -205,7 +207,7 @@ func (n *Curve) Drag(e *rasm.InputEvent) int {
 	fx := scalar.ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
 	fy := scalar.ClampF(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
 
-	if rasm.EvCtrl(e) { // snap to the grid
+	if e.Ctrl() { // snap to the grid
 		fx = scalar.FloorF(fx*8+0.5) / 8
 		fy = scalar.FloorF(fy*8+0.5) / 8
 	}
@@ -219,7 +221,7 @@ func (n *Curve) Drag(e *rasm.InputEvent) int {
 }
 
 // Release ends point dragging without clearing the selection.
-func (n *Curve) Release(e *rasm.InputEvent) int {
+func (n *Curve) Release(e *input.Event) int {
 	n.data.drag = -1
 
 	return 1
@@ -239,8 +241,8 @@ func removeCurvePoint(n *Curve) {
 }
 
 // Key removes the selected point on Delete or X while retaining at least two points.
-func (n *Curve) Key(e *rasm.InputEvent) int {
-	if (rasm.KeysymIs(e.Keysym, "Delete") || rasm.KeysymIs(e.Keysym, "x")) && !rasm.EvCtrl(e) {
+func (n *Curve) Key(e *input.Event) int {
+	if (input.KeysymIs(e.Keysym, "Delete") || input.KeysymIs(e.Keysym, "x")) && !e.Ctrl() {
 		removeCurvePoint(n)
 
 		return 1
@@ -258,7 +260,7 @@ func (n *Curve) Measure(rd *rasm.Renderer) (float32, float32) {
 func (n *Curve) Draw(rd *rasm.Renderer) {
 	d := &n.data
 	wc := &rd.Theme.Curve
-	back := rasm.RGBA(wc.Inner)
+	back := colors.RGBA(wc.Inner)
 	rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), back)
 	rd.ClipPush(n.X, n.Y, n.W, n.H)
 
@@ -278,14 +280,14 @@ func (n *Curve) Draw(rd *rasm.Renderer) {
 
 	poly[steps+1] = [2]float32{float32(n.X + n.W), float32(n.Y + n.H)}
 	poly[steps+2] = [2]float32{float32(n.X), float32(n.Y + n.H)}
-	rd.R.Polygon(poly[:], rasm.RGBA(wc.Item))
+	rd.R.Polygon(poly[:], colors.RGBA(wc.Item))
 
 	drawCurveChannels(rd, n, active)
 
 	ch := d.channel
 	pointSize := max(2*rd.Px(), min(6*rd.Scale(), 20))
-	pt := rasm.RGBA(wc.Text)
-	ptSel := rasm.RGBA(wc.TextSel)
+	pt := colors.RGBA(wc.Text)
+	ptSel := colors.RGBA(wc.TextSel)
 
 	pt[3] = 1
 	ptSel[3] = 1
@@ -310,7 +312,7 @@ func (n *Curve) Draw(rd *rasm.Renderer) {
 
 func drawCurveGrid(rd *rasm.Renderer, n *Curve) {
 	for k := range 5 {
-		g := rasm.RGBA(rd.Theme.Curve.OutlineSel)
+		g := colors.RGBA(rd.Theme.Curve.OutlineSel)
 		if k%4 == 0 {
 			g[3] = 92.0 / 255
 		} else {
@@ -348,7 +350,7 @@ func drawCurveChannels(rd *rasm.Renderer, n *Curve, active spline) {
 				col[3] = 0.25
 				line = newSpline(d.pts[ch])
 			} else {
-				col = rasm.RGBA(wc.InnerSel)
+				col = colors.RGBA(wc.InnerSel)
 			}
 
 			px, py := curveToPx(n, 0, line.eval(0))
@@ -474,7 +476,7 @@ func Outline(rd *rasm.Renderer, r image.Rectangle, c [4]uint8) {
 	wb := gpu.WidgetBase{
 		Rect:      [4]float32{float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy())},
 		Corners:   rasm.CnrAll,
-		Outline:   rasm.RGBA(c),
+		Outline:   colors.RGBA(c),
 		Pixelsize: 1,
 	}
 	rd.R.WidgetBase(&wb)

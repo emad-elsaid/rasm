@@ -37,7 +37,7 @@ Use a root key handler when the shortcut should also work during text entry:
 a.Root.SetEvents(true)
 var recent menu.RecentSearches
 openPalette := func(_ rasm.Widget, _, key string, mods int) {
-    if rasm.ComboMatches("ctrl+shift+p", mods, key) {
+    if input.Matches("ctrl+shift+p", mods, key) {
         a.Ctx.KeyTaken()
         menu.OpenPalette(a.Ctx, []menu.Item{
             {Text: "New document", OnClick: newDocument},

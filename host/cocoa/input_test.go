@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
 
@@ -28,8 +29,8 @@ func TestPointer(t *testing.T) {
 }
 
 func TestModifiers(t *testing.T) {
-	require.Equal(t, rasm.Ctrl|rasm.Shift, modifiers(1<<20|1<<17))
-	require.Equal(t, rasm.Ctrl|rasm.Alt, modifiers(1<<18|1<<19))
+	require.Equal(t, input.Ctrl|input.Shift, modifiers(1<<20|1<<17))
+	require.Equal(t, input.Ctrl|input.Alt, modifiers(1<<18|1<<19))
 	require.Zero(t, modifiers(1<<16))
 }
 

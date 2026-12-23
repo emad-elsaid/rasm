@@ -10,6 +10,8 @@ import (
 	"strconv"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
@@ -192,7 +194,7 @@ func (w *Timeline) DrawTree(rd *rasm.Renderer) {
 		x := w.x(max(w.start, a))
 
 		if width := w.x(min(w.end, b)) - x; width > 0 {
-			rd.FillF(float32(x), float32(w.Y), float32(width), float32(w.H), rasm.RGBAAlpha(rd.Theme.Text, 0.16))
+			rd.FillF(float32(x), float32(w.Y), float32(width), float32(w.H), colors.RGBAAlpha(rd.Theme.Text, 0.16))
 		}
 	}
 
@@ -251,7 +253,7 @@ func (w *Timeline) Hit(x, y int) *rasm.Base {
 }
 
 // Press selects events, starts a Shift range or scrubs empty space.
-func (w *Timeline) Press(e *rasm.InputEvent) int {
+func (w *Timeline) Press(e *input.Event) int {
 	w.lastX, w.lastY = e.X, e.Y
 	w.scrubbing = false
 	w.ranging = false
@@ -261,7 +263,7 @@ func (w *Timeline) Press(e *rasm.InputEvent) int {
 		return 0
 	}
 
-	if rasm.EvShift(e) {
+	if e.Shift() {
 		w.ranging = true
 		w.rangeAnchor = w.snap(w.timeAt(e.X))
 
@@ -283,7 +285,7 @@ func (w *Timeline) Press(e *rasm.InputEvent) int {
 }
 
 // Drag previews an edit, extends a range or moves the playhead.
-func (w *Timeline) Drag(e *rasm.InputEvent) int {
+func (w *Timeline) Drag(e *input.Event) int {
 	w.lastX, w.lastY = e.X, e.Y
 	if w.edit != nil {
 		w.preview(e)
@@ -316,7 +318,7 @@ func (w *Timeline) Drag(e *rasm.InputEvent) int {
 }
 
 // Release commits a changed edit once.
-func (w *Timeline) Release(e *rasm.InputEvent) int {
+func (w *Timeline) Release(e *input.Event) int {
 	if e.X != w.lastX || e.Y != w.lastY {
 		w.Drag(e)
 	}
@@ -334,17 +336,17 @@ func (w *Timeline) Release(e *rasm.InputEvent) int {
 }
 
 // Wheel scrolls tracks, Shift pans time and Ctrl zooms around the pointer.
-func (w *Timeline) Wheel(e *rasm.InputEvent) int {
+func (w *Timeline) Wheel(e *input.Event) int {
 	if e.Delta == 0 {
 		return 0
 	}
 
 	switch {
-	case rasm.EvCtrl(e):
+	case e.Ctrl():
 		at := w.timeAt(e.X)
 		scale := math.Pow(0.8, float64(e.Delta))
 		w.SetView(at+(w.start-at)*scale, at+(w.end-at)*scale)
-	case rasm.EvShift(e):
+	case e.Shift():
 		d := (w.end - w.start) * float64(e.Delta) / 10
 		w.SetView(w.start-d, w.end-d)
 	default:
@@ -490,7 +492,7 @@ func (w *Timeline) ruler(rd *rasm.Renderer) {
 			s = w.opt.Format(at)
 		}
 
-		rd.FillF(float32(x), float32(w.Y), 1, float32(w.H), rasm.RGBAAlpha(rd.Theme.Text, 0.16))
+		rd.FillF(float32(x), float32(w.Y), 1, float32(w.H), colors.RGBAAlpha(rd.Theme.Text, 0.16))
 		rd.TextIn(rasm.Pixels(x, w.Y, width/count, u), s, rd.Theme.Text, rasm.AlignLeft, false)
 	}
 }
@@ -515,10 +517,10 @@ func (w *Timeline) round(at float64) float64 {
 	return at
 }
 
-func (w *Timeline) pick(i int, r image.Rectangle, e *rasm.InputEvent) {
+func (w *Timeline) pick(i int, r image.Rectangle, e *input.Event) {
 	pos := slices.Index(w.selection, i)
 
-	toggle := w.opt.Editable && rasm.EvCtrl(e)
+	toggle := w.opt.Editable && e.Ctrl()
 	switch {
 	case toggle && pos >= 0:
 		w.selection = slices.Delete(w.selection, pos, pos+1)
@@ -568,7 +570,7 @@ func (w *Timeline) beginEdit(i int, r image.Rectangle, x int) {
 	w.edit = d
 }
 
-func (w *Timeline) preview(e *rasm.InputEvent) {
+func (w *Timeline) preview(e *input.Event) {
 	d := w.edit
 	base := d.before[w.selected]
 	at := base.Start

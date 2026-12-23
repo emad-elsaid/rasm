@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/rename"
 	"github.com/emad-elsaid/rasm/widgets/filebrowser"
 	"github.com/emad-elsaid/rasm/widgets/filelist"
@@ -35,7 +35,7 @@ func TestFilelist_Key(t *testing.T) {
 	w.Browser().OnNavigate = func(bool) { t.Fatal("standalone list navigated") }
 
 	for _, k := range filelist.KeymapTable() {
-		require.Zero(t, w.Key(&rasm.InputEvent{Keysym: k.Keysym, Mods: k.Mods}), k.Keysym)
+		require.Zero(t, w.Key(&input.Event{Keysym: k.Keysym, Mods: k.Mods}), k.Keysym)
 	}
 
 	entries, err := os.ReadDir(".")
@@ -99,7 +99,7 @@ func newTestBrowser(t *testing.T, dir string) (*filebrowser.Filebrowser, *fileli
 }
 
 func press(f *filelist.Browser, key string) {
-	f.Keymap(&rasm.InputEvent{Keysym: key})
+	f.Keymap(&input.Event{Keysym: key})
 }
 
 func requireDeleteError(t *testing.T, dir, message string) {
@@ -218,7 +218,7 @@ func TestBrowser_CreateFolder(t *testing.T) {
 		w := n
 		w.SetMultiple(true)
 		f.ClickSelect(1, 0)
-		f.ClickSelect(2, rasm.Ctrl)
+		f.ClickSelect(2, input.Ctrl)
 		w.Execute()
 
 		require.Equal(t, filebrowser.FBStateChosen, w.State())
@@ -801,12 +801,12 @@ func TestBrowser_ClickSelect(t *testing.T) {
 	require.Equal(t, 1, f.Active)
 	require.Equal(t, 1, f.Anchor)
 
-	f.ClickSelect(2, rasm.Ctrl)
+	f.ClickSelect(2, input.Ctrl)
 	require.True(t, f.VisEntry(1).Sel)
 	require.True(t, f.VisEntry(2).Sel)
 	require.Equal(t, 2, f.Active)
 
-	f.ClickSelect(3, rasm.Shift)
+	f.ClickSelect(3, input.Shift)
 	requireSelection(t, f, 2, 3) // Shift without Ctrl clears, then 2..3
 	require.False(t, f.VisEntry(1).Sel)
 
@@ -818,7 +818,7 @@ func TestBrowser_ClickSelect(t *testing.T) {
 	// Shift from the anchor fills a range and the parent never selects
 	f.Anchor = 1
 	f.SelectNone()
-	f.ClickSelect(3, rasm.Shift)
+	f.ClickSelect(3, input.Shift)
 	requireSelection(t, f, 3, 3) // 1..3
 	require.False(t, f.VisEntry(0).Sel)
 
@@ -831,7 +831,7 @@ func TestBrowser_ClickSelect(t *testing.T) {
 
 	// a non-multiple click never toggles
 	f.Multiple = false
-	f.ClickSelect(1, rasm.Ctrl)
+	f.ClickSelect(1, input.Ctrl)
 	require.True(t, f.VisEntry(1).Sel)
 	requireSelection(t, f, 1, 1)
 
@@ -839,7 +839,7 @@ func TestBrowser_ClickSelect(t *testing.T) {
 		f.Multiple = true
 		f.Active, f.Anchor = -1, -1
 		f.SelectNone()
-		f.Walk(2, rasm.Shift)
+		f.Walk(2, input.Shift)
 		require.Equal(t, 2, f.Active)
 		requireSelection(t, f, 2, 2) // 1..2
 		f.Walk(2, 0)
@@ -851,7 +851,7 @@ func TestBrowser_ClickSelect(t *testing.T) {
 		f.Anchor = 99
 		f.FilterSort()
 		require.LessOrEqual(t, f.Anchor, f.VisibleCount()-1)
-		f.ClickSelect(1, rasm.Shift) // must not index past the list
+		f.ClickSelect(1, input.Shift) // must not index past the list
 		require.Equal(t, 1, f.Active)
 	})
 
@@ -873,7 +873,7 @@ func TestBrowser_ClickSelect(t *testing.T) {
 		require.Equal(t, []string{"..", "b1", "b2", "b3"}, visibleNames(g))
 		require.Equal(t, -1, g.Anchor) // its entry is gone; a clamped row would be another entry
 
-		g.ClickSelect(1, rasm.Shift) // no Anchor: a plain select
+		g.ClickSelect(1, input.Shift) // no Anchor: a plain select
 		require.Equal(t, 1, g.Active)
 		requireSelection(t, g, 1, 1)
 	})

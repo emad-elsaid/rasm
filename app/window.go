@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
@@ -124,10 +125,10 @@ func (a *Window) Bind(combo string, fn func()) {
 	a.Ctx.Bind(combo, fn)
 }
 
-// Cursor is the pointer shape the toolkit asks for (a rasm.Cursor* id).
+// Cursor is the pointer shape the toolkit asks for (an input.Cursor* id).
 func (a *Window) Cursor() int {
 	if a == nil || a.Ctx == nil {
-		return rasm.CursorDefault
+		return input.CursorDefault
 	}
 
 	return a.Ctx.Cursor

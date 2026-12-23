@@ -17,7 +17,6 @@ func TestLabel_Measure(t *testing.T) {
 	w1, _ := rasm.Natural(n, rd)
 	// Use the setter to invalidate the field.
 	n.SetText("a much longer label text here")
-	require.Zero(t, n.NatGen)
 
 	w2, _ := rasm.Natural(n, rd)
 	require.Greater(t, w2, w1)

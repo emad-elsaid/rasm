@@ -6,37 +6,9 @@
 
 package gl
 
-import (
-	"weak"
-
-	"github.com/emad-elsaid/rasm/gpu"
-)
-
-type imageKey struct {
-	key     gpu.PixmapKey
-	ptr     uintptr
-	w, h    int
-	format  gpu.PixmapFormat
-	nearest bool
-}
-
 type imageEntry struct {
-	tex      uint32
-	slot     int
-	volatile bool
-}
-
-type textKey struct {
-	gen    *gpu.TextGeneration
-	family string
-	flags  int
-	size   float32
-	text   string
-}
-
-type meshKey struct {
-	id      weak.Pointer[gpu.Texture]
-	nearest bool
+	tex  uint32
+	slot int
 }
 
 type meshEntry struct {

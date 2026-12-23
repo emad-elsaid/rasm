@@ -31,18 +31,6 @@ func imeCompSet(c *ImeComp, e *ImeEvent) {
 	}
 }
 
-// ImeSetCandidate records the candidate window position in window pixels.
-func ImeSetCandidate(c *ImeComp, x, y int) {
-	c.CandX, c.CandY = x, y
-	c.CandValid = true
-}
-
-// ImeSetCaret records the caret rect for text-input-v3's cursor rectangle.
-func ImeSetCaret(c *ImeComp, x, y, w, h int) {
-	c.CaretX, c.CaretY, c.CaretW, c.CaretH = x, y, max(1, w), max(1, h)
-	c.CaretValid = true
-}
-
 // imeComp returns the active composition state or nil for nodes that reject IME input.
 func imeComp(n *Base) *ImeComp {
 	if n == nil || !n.Enabled() {

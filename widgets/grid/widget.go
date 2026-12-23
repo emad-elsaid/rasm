@@ -34,7 +34,7 @@ func (v *Grid) SetColumns(c int) {
 
 	v.Columns = c
 
-	rasm.Relayout(n)
+	n.Relayout()
 }
 
 func gridGaps(rd *rasm.Renderer, s *Grid) (float32, float32) {

@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
@@ -122,30 +123,30 @@ func TestNumber_Snap(t *testing.T) {
 
 	integer.Integer = true
 	integer.Vmin, integer.Vmax = -100, 100
-	require.InDelta(t, 20.0, integer.Snap(27, rasm.Ctrl), 1e-12)
-	require.InDelta(t, 0.0, integer.Snap(27, rasm.Ctrl|rasm.Shift), 1e-12)
+	require.InDelta(t, 20.0, integer.Snap(27, input.Ctrl), 1e-12)
+	require.InDelta(t, 0.0, integer.Snap(27, input.Ctrl|input.Shift), 1e-12)
 
 	float := New("", 0, Opt{})
 
 	float.Vmin, float.Vmax = 0, 1
-	require.InDelta(t, 0.4, float.Snap(0.37, rasm.Ctrl), 1e-12)
-	require.InDelta(t, 0.37, float.Snap(0.37, rasm.Ctrl|rasm.Shift), 1e-12)
+	require.InDelta(t, 0.4, float.Snap(0.37, input.Ctrl), 1e-12)
+	require.InDelta(t, 0.37, float.Snap(0.37, input.Ctrl|input.Shift), 1e-12)
 
 	float.Vmax = 1.04 // off the 0.1 snap grid, so the limit guard is visible
-	require.InDelta(t, 1.04, float.Snap(1.04, rasm.Ctrl), 1e-12, "a limit never snaps")
+	require.InDelta(t, 1.04, float.Snap(1.04, input.Ctrl), 1e-12, "a limit never snaps")
 
 	wide := New("", 0, Opt{})
 
 	wide.Vmin, wide.Vmax = 0, 100
-	require.InDelta(t, 37.0, wide.Snap(37.4, rasm.Ctrl), 1e-12, "unbounded floats snap as 20 wide")
+	require.InDelta(t, 37.0, wide.Snap(37.4, input.Ctrl), 1e-12, "unbounded floats snap as 20 wide")
 
 	deg := New("", 0, Opt{})
 
 	deg.Vmin, deg.Vmax = 0, 360
 	deg.Suffix = "°"
-	require.InDelta(t, 40.0, deg.Snap(37.4, rasm.Ctrl), 1e-12, "degrees keep their range")
+	require.InDelta(t, 40.0, deg.Snap(37.4, input.Ctrl), 1e-12, "degrees keep their range")
 
-	require.InDelta(t, 0.374, float.Snap(0.374, 0), 1e-12, "no rasm.Ctrl, no snap")
+	require.InDelta(t, 0.374, float.Snap(0.374, 0), 1e-12, "no input.Ctrl, no snap")
 }
 
 func TestField_Press(t *testing.T) {
@@ -200,7 +201,7 @@ func TestField_Press(t *testing.T) {
 	t.Run("NumberCtrlClickBeginsEdit", func(t *testing.T) {
 		ctx, n := numberRig(t)
 		n.SetValue(3.5)
-		require.Equal(t, 1, n.Press(&rasm.InputEvent{Mods: rasm.Ctrl}))
+		require.Equal(t, 1, n.Press(&input.Event{Mods: input.Ctrl}))
 		require.NotNil(t, n.Edit)
 		require.Equal(t, -1, n.dragMode)
 		require.Same(t, n.BaseWidget(), ctx.Focus)
@@ -233,14 +234,14 @@ func TestNumber_DragValue(t *testing.T) {
 func TestField_Key(t *testing.T) {
 	_, n := numberRig(t)
 	n.SetValue(3.5)
-	n.Press(&rasm.InputEvent{Mods: rasm.Ctrl})
+	n.Press(&input.Event{Mods: input.Ctrl})
 	require.NotNil(t, n.Edit)
 
-	n.Key(&rasm.InputEvent{Text: "2.5", Keysym: "2"})
+	n.Key(&input.Event{Text: "2.5", Keysym: "2"})
 	require.Equal(t, "2.5", n.Edit.Text)
 	require.InDelta(t, 3.5, n.Value, 1e-12, "typing does not touch the value yet")
 
-	require.Equal(t, 1, n.Key(&rasm.InputEvent{Keysym: "Return"}))
+	require.Equal(t, 1, n.Key(&input.Event{Keysym: "Return"}))
 	require.Nil(t, n.Edit)
 	require.InDelta(t, 2.5, n.Value, 1e-12)
 }
@@ -259,9 +260,9 @@ func TestLinkFields(t *testing.T) {
 
 		b.OnChange = func() { LinkFields(fields) }
 
-		s.Press(150, 10, rasm.Alt)
-		s.Motion(190, 10, rasm.Alt)
-		s.Release(190, 10, rasm.Alt)
+		s.Press(150, 10, input.Alt)
+		s.Motion(190, 10, input.Alt)
+		s.Release(190, 10, input.Alt)
 		require.InDelta(t, 30, c.Value, 0)
 	})
 
@@ -284,8 +285,8 @@ func TestLinkFields(t *testing.T) {
 			return nil
 		}
 
-		s.Press(150, 10, rasm.Alt)
-		s.Motion(190, 10, rasm.Alt)
+		s.Press(150, 10, input.Alt)
+		s.Motion(190, 10, input.Alt)
 		s.Cancel(0)
 		require.InDelta(t, 20, b.Value, 0)
 		require.Nil(t, b.rollback)
@@ -303,9 +304,9 @@ func TestLinkFields(t *testing.T) {
 
 			s.Frame()
 
-			s.Ctx.UndoLimit = 1
+			s.Ctx.History.Limit = 1
 
-			mods := rasm.Alt
+			mods := input.Alt
 
 			switch mode {
 			case "disabled":
@@ -367,17 +368,18 @@ func TestLinkFields(t *testing.T) {
 
 			end := []float64{a.Value, b.Value}
 
-			require.Len(t, s.Ctx.Undo, 2)
+			depth, _ := s.Ctx.History.Depth()
+			require.Equal(t, 2, depth)
 			require.Greater(t, b.Value, 20.0)
-			require.True(t, s.Ctx.UndoOnce())
+			require.True(t, s.Ctx.History.Undo())
 			require.Equal(t, []float64{10, 20}, []float64{a.Value, b.Value})
-			require.True(t, s.Ctx.RedoOnce())
+			require.True(t, s.Ctx.History.Redo())
 
 			redone := []float64{a.Value, b.Value}
 			require.Equal(t, end, redone)
 
 			root.Remove(b)
-			require.True(t, s.Ctx.UndoOnce())
+			require.True(t, s.Ctx.History.Undo())
 			require.InDelta(t, 10, a.Value, 0)
 			require.InDelta(t, end[1], b.Value, 0)
 		})
@@ -404,17 +406,17 @@ func TestNumber_Drag(t *testing.T) {
 		ctx.Layout()
 
 		first, last := fields[0], fields[32]
-		first.Press(&rasm.InputEvent{X: 100, Y: first.Y + 5})
-		first.Drag(&rasm.InputEvent{X: 100, Y: fields[1].Y + 5, Dy: 20})
+		first.Press(&input.Event{X: 100, Y: first.Y + 5})
+		first.Drag(&input.Event{X: 100, Y: fields[1].Y + 5, Dy: 20})
 
 		for _, field := range fields[1:] {
-			first.Drag(&rasm.InputEvent{X: 100, Y: field.Y + 5, Dy: 20})
+			first.Drag(&input.Event{X: 100, Y: field.Y + 5, Dy: 20})
 		}
 
-		first.Drag(&rasm.InputEvent{X: 110, Y: last.Y + 5, Dx: 10})
-		first.Drag(&rasm.InputEvent{X: 120, Y: last.Y + 5, Dx: 10})
+		first.Drag(&input.Event{X: 110, Y: last.Y + 5, Dx: 10})
+		first.Drag(&input.Event{X: 120, Y: last.Y + 5, Dx: 10})
 		require.Greater(t, last.Value, 10.0)
-		first.Release(&rasm.InputEvent{Dragged: true})
+		first.Release(&input.Event{Dragged: true})
 		require.False(t, last.Selected)
 	})
 
@@ -425,9 +427,9 @@ func TestNumber_Drag(t *testing.T) {
 		LinkFields([]*Field{&n.Field, &peer.Field})
 		n.SetValue(3)
 		peer.SetValue(7)
-		n.Press(&rasm.InputEvent{Mods: rasm.Alt})
-		n.Drag(&rasm.InputEvent{Mods: rasm.Alt, X: 40, Dx: 40})
-		n.Drag(&rasm.InputEvent{Mods: rasm.Alt, X: 70, Dx: 70})
+		n.Press(&input.Event{Mods: input.Alt})
+		n.Drag(&input.Event{Mods: input.Alt, X: 40, Dx: 40})
+		n.Drag(&input.Event{Mods: input.Alt, X: 70, Dx: 70})
 
 		require.NotEqual(t, 3.0, n.Value)
 		require.InDelta(t, 7+n.Value-3, peer.Value, 1e-12)
@@ -456,7 +458,7 @@ func TestNumber_Drag(t *testing.T) {
 				if action == "cancel" {
 					owner.Cancel()
 				} else {
-					owner.Drag(&rasm.InputEvent{X: 10})
+					owner.Drag(&input.Event{X: 10})
 				}
 
 				require.Nil(t, other.Parent)
@@ -491,11 +493,11 @@ func TestNumber_Drag(t *testing.T) {
 
 		ctx.Layout()
 
-		require.Equal(t, 1, a.Press(&rasm.InputEvent{X: a.X + 10, Y: a.Y + 5}))
+		require.Equal(t, 1, a.Press(&input.Event{X: a.X + 10, Y: a.Y + 5}))
 		require.Zero(t, a.dragMode)
 
 		// a mostly vertical drag starts the gesture, collects B under the pointer
-		ev := &rasm.InputEvent{X: a.X + 11, Y: b.Y + 5, Dx: 1, Dy: b.Y - a.Y}
+		ev := &input.Event{X: a.X + 11, Y: b.Y + 5, Dx: 1, Dy: b.Y - a.Y}
 		a.Drag(ev) // the gesture decides: collects the start field
 		a.Drag(ev) // and the field under the pointer
 		require.Equal(t, 2, a.dragMode)
@@ -503,7 +505,7 @@ func TestNumber_Drag(t *testing.T) {
 		require.NotZero(t, rasm.StateOf(b)&rasm.STSelect)
 
 		// moving past the x threshold edits them all by the same motion
-		ev2 := &rasm.InputEvent{X: ev.X + 10, Y: b.Y + 5, Dx: 10, Dy: b.Y - a.Y}
+		ev2 := &input.Event{X: ev.X + 10, Y: b.Y + 5, Dx: 10, Dy: b.Y - a.Y}
 		a.Drag(ev2) // crosses the threshold: switch to editing
 		require.Equal(t, 3, a.dragMode)
 
@@ -513,7 +515,7 @@ func TestNumber_Drag(t *testing.T) {
 		require.InDelta(t, 21.0, b.Value, 1e-9)
 
 		// release clears the collection and the selection flags
-		require.Equal(t, 1, a.Release(&rasm.InputEvent{Dragged: true}))
+		require.Equal(t, 1, a.Release(&input.Event{Dragged: true}))
 		require.Empty(t, a.multi)
 		require.Zero(t, rasm.StateOf(b)&rasm.STSelect)
 	})
@@ -527,8 +529,8 @@ func TestNumber_Cancel(t *testing.T) {
 	LinkFields([]*Field{&n.Field, &linked.Field})
 	n.SetValue(3)
 	linked.SetValue(2)
-	n.Press(&rasm.InputEvent{})
-	n.ApplyDrag(&rasm.InputEvent{Mods: rasm.Alt}, 7)
+	n.Press(&input.Event{})
+	n.ApplyDrag(&input.Event{Mods: input.Alt}, 7)
 
 	n.Cancel()
 	require.InDelta(t, 3.0, n.Value, 1e-12)

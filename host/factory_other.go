@@ -8,6 +8,6 @@ import "github.com/emad-elsaid/rasm"
 
 func windowFactory(o Options) func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
 	return func(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
-		return newWindow(o, title, ctx, w, h)
+		return platformWindow(o, title, ctx, w, h)
 	}
 }

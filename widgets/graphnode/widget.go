@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 )
 
 // GraphNode holds sockets, a widget body and geometry in graph coordinates.
@@ -437,11 +438,11 @@ func Disconnect(in *Port) {
 
 // SetItems replaces the encoded sockets in display order.
 func (n *GraphNode) SetItems(items []string) {
-	rasm.Stale(n)
+	n.Stale()
 
 	n.Items = append([]string(nil), items...)
-	rasm.Relayout(n)
-	rasm.Invalidate(n)
+	n.Relayout()
+	n.Invalidate()
 }
 
 // Pos returns the node's graph coordinates.
@@ -496,10 +497,10 @@ func (n *GraphNode) SetSelected(on bool) {
 		return
 	}
 
-	rasm.Stale(n)
+	n.Stale()
 
 	n.State.Selected = on
-	rasm.Invalidate(n.Parent)
+	n.Parent.Invalidate()
 }
 
 // Active reports whether the node is active.
@@ -513,18 +514,18 @@ func (n *GraphNode) SetActive(on bool) {
 		return
 	}
 
-	rasm.Stale(n)
+	n.Stale()
 
 	n.State.Active = on
-	rasm.Invalidate(n.Parent)
+	n.Parent.Invalidate()
 }
 
 func (n *GraphNode) geometryChanged() {
-	rasm.Stale(n)
+	n.Stale()
 
 	if n.Parent != nil {
-		rasm.Invalidate(n.Parent)
-		rasm.Relayout(n.Parent)
+		n.Parent.Invalidate()
+		n.Parent.Relayout()
 	}
 }
 
@@ -606,7 +607,7 @@ func graphNodeColor(o Opt) [4]float32 {
 		return [4]float32(*o.Color)
 	}
 
-	c, ok := rasm.ParseHex(nodeClassColor(o.Kind), 1)
+	c, ok := colors.ParseHex(nodeClassColor(o.Kind), 1)
 	if !ok {
 		return [4]float32{0.31, 0.31, 0.31, 1}
 	}

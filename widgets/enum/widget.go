@@ -7,6 +7,7 @@ import (
 	"image"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
@@ -46,7 +47,7 @@ func (w *Enum) SetVertical(on bool) {
 
 	w.Vertical = on
 	w.Relayout()
-	rasm.Invalidate(w)
+	w.Invalidate()
 }
 
 // WidgetInfo exposes the choices as a radio group.
@@ -85,11 +86,11 @@ func (n *Enum) Measure(rd *rasm.Renderer) (float32, float32) {
 }
 
 // PointerMove updates the hovered segment and invalidates on change.
-func (n *Enum) PointerMove(e *rasm.InputEvent) int {
+func (n *Enum) PointerMove(e *input.Event) int {
 	hot := pickerEnumSegAt(rasm.RendererOf(n), n, e.X, e.Y)
 	if hot != n.Hot {
 		n.Hot = hot
-		rasm.Invalidate(n)
+		n.Invalidate()
 
 		return 1
 	}
@@ -98,7 +99,7 @@ func (n *Enum) PointerMove(e *rasm.InputEvent) int {
 }
 
 // Press selects the segment under the pointer.
-func (n *Enum) Press(e *rasm.InputEvent) int {
+func (n *Enum) Press(e *input.Event) int {
 	if i := pickerEnumSegAt(rasm.RendererOf(n), n, e.X, e.Y); i >= 0 {
 		n.SetValue(float64(i))
 	}
@@ -163,7 +164,7 @@ func (n *Enum) Draw(rd *rasm.Renderer) {
 		}
 
 		w := rd.ItemState(i, rasm.WidgetState(&rd.Theme.Radio, st), st)
-		rd.WidgetBut(&w, s, st, corners)
+		rd.Control(&w).Button(s, st, corners)
 
 		label := labels[i]
 		if n.IconOnly {

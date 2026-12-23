@@ -47,6 +47,8 @@ linters:
     - whitespace
     - wsl_v5
   settings:
+    unused:
+      field-writes-are-uses: false
     depguard:
       rules:
         all:

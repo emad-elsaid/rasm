@@ -13,6 +13,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/host"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -85,15 +86,15 @@ func picker(timeout time.Duration, dump string) {
 		log.Print(err)
 	}
 
-	fmt.Printf("live frames=%d popups=%d\n", win.Frames(), ctx.PopupCount())
+	fmt.Printf("live frames=%d popups=%d\n", win.Frames(), ctx.Popups.Len())
 }
 
 func openPicker(ctx *rasm.Context, sw *swatch.Swatch) *colorpicker.ColorPicker {
 	ctx.Press(sw.X+sw.W/2, sw.Y+sw.H/2, 0)
 	ctx.Release(sw.X+sw.W/2, sw.Y+sw.H/2, 0)
-	demoutil.Check("swatch click opens one popup", ctx.PopupCount() == 1)
+	demoutil.Check("swatch click opens one popup", ctx.Popups.Len() == 1)
 
-	picker := rasm.As[*colorpicker.ColorPicker](ctx.Popup(0))
+	picker := rasm.As[*colorpicker.ColorPicker](ctx.Popups.At(0))
 	demoutil.Check("popup is the color picker", picker != nil)
 
 	return picker
@@ -176,7 +177,7 @@ func checkSliders(r *gpu.Raster, sl0, sl1, alpha *slider.Slider) (uint32, uint32
 
 func checkHex(hex *text.Text, sw *swatch.Swatch) {
 	hexText := hex.Text
-	hc, ok := rasm.ParseHex(hexText, 1)
+	hc, ok := colors.ParseHex(hexText, 1)
 	swc := sw.ColorValue()
 	demoutil.Check("hex field is '#RRGGBB' of the swatch",
 		ok && len(hexText) == 7 && hexText[0] == '#' &&

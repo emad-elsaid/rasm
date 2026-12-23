@@ -59,10 +59,10 @@ func (w *Meter) SetBounds(low, high, optimum float64) {
 
 // SetLow sets the boundary of the low region.
 func (w *Meter) SetLow(v float64) {
-	rasm.Stale(w)
+	w.Stale()
 
 	w.low, w.hasLow = v, true
-	rasm.Invalidate(w)
+	w.Invalidate()
 }
 
 // Low returns the clamped low mark, defaulting to the minimum.
@@ -76,10 +76,10 @@ func (w *Meter) Low() float64 {
 
 // SetHigh sets the boundary of the high region.
 func (w *Meter) SetHigh(v float64) {
-	rasm.Stale(w)
+	w.Stale()
 
 	w.high, w.hasHigh = v, true
-	rasm.Invalidate(w)
+	w.Invalidate()
 }
 
 // High returns the high mark clamped between Low and the effective maximum.
@@ -94,10 +94,10 @@ func (w *Meter) High() float64 {
 
 // SetOptimum sets the preferred value used to rank regions.
 func (w *Meter) SetOptimum(v float64) {
-	rasm.Stale(w)
+	w.Stale()
 
 	w.optimum, w.hasOptimum = v, true
-	rasm.Invalidate(w)
+	w.Invalidate()
 }
 
 // Optimum returns the clamped preferred value, defaulting to the range midpoint.
@@ -163,7 +163,7 @@ func (w *Meter) Draw(rd *rasm.Renderer) {
 		f = float32(scalar.ClampD((w.Value-w.Vmin)/span, 0, 1))
 	}
 
-	rd.WidgetProgress(&col, r, w.Corners, f)
+	rd.Control(&col).Progress(r, w.Corners, f)
 }
 
 func fmaxFloat(a, b float64) float64 {

@@ -9,6 +9,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/textedit"
 )
 
 func peek(ctx *rasm.Context) *a11yCtx {
@@ -38,7 +40,6 @@ type a11yCtx struct {
 	focusID rasm.A11yID // the tree's focus
 	read    bool        // a reader asked: hosts keep their subtrees
 	off     bool        // the host turned the reader off
-	dirty   bool        // changed since the tree last went out
 }
 
 // Supported always reports tree support, regardless of the host's accessibility bridge.
@@ -83,10 +84,8 @@ func SetTitle(ctx *rasm.Context, title string) {
 	}
 
 	a := a11yState(ctx)
-	if a.title != title {
-		a.title = title
-		a.dirty = true
-	}
+
+	a.title = title
 }
 
 // Publish builds the tree and sends it to the context's bridge, if any.
@@ -158,8 +157,6 @@ func SetSubtree(widget rasm.Widget, nodes []rasm.A11yNode) bool {
 
 	ctx := node.Ctx()
 	if a := peek(ctx); a != nil {
-		a.dirty = true
-
 		ctx.Request()
 	}
 
@@ -204,8 +201,6 @@ func Action(ctx *rasm.Context, req *rasm.A11yRequest) bool {
 	}
 
 	if done {
-		a.dirty = true
-
 		ctx.Request()
 	}
 
@@ -262,7 +257,8 @@ func a11yOwnsPopup(ctx *rasm.Context, n *rasm.Base) bool {
 		return false
 	}
 
-	for _, p := range ctx.Popups {
+	for index := range ctx.Popups.Len() {
+		p := ctx.Popups.At(index)
 		if p.Parent == n {
 			return true
 		}
@@ -322,7 +318,7 @@ func setTextState(r *rasm.A11yNode, n *rasm.Base, label, text string) {
 		r.Name = cmp.Or(label, placeholder)
 
 		if mask != 0 {
-			r.Value = rasm.MaskText(r.Value, len(r.Value), string(mask))
+			r.Value = textedit.Mask(r.Value, len(r.Value), string(mask))
 		}
 	}
 }
@@ -577,8 +573,8 @@ func a11yFind(a *a11yCtx, id rasm.A11yID) int {
 
 // Focus priority: menu row, active edit, host focus, reader focus, then window.
 func a11yFocusOf(a *a11yCtx, ctx *rasm.Context) rasm.A11yID {
-	if len(ctx.Popups) > 0 {
-		top := ctx.Popups[len(ctx.Popups)-1]
+	if ctx.Popups.Len() > 0 {
+		top := ctx.Popups.At(ctx.Popups.Len() - 1)
 		h, ok := top.Widget.(interface{ HoveredIndex() int })
 
 		if !ok {
@@ -640,7 +636,8 @@ func a11yBuild(a *a11yCtx, ctx *rasm.Context, title string) {
 		a11yWalk(a, ctx, ctx.Root, 0)
 	}
 
-	for _, p := range ctx.Popups {
+	for index := range ctx.Popups.Len() {
+		p := ctx.Popups.At(index)
 		a11yWalk(a, ctx, p, 0)
 	}
 
@@ -677,7 +674,7 @@ func a11yNodeDo(a *a11yCtx, ctx *rasm.Context, n *rasm.Base, item int, q *rasm.A
 		return a11yActivate(ctx, n, cx, cy)
 	case rasm.A11yCollapse:
 		if a11yOwnsPopup(ctx, n) {
-			ctx.ClosePopups()
+			ctx.Popups.CloseAll()
 
 			return true
 		}
@@ -714,7 +711,7 @@ func a11yNodeDo(a *a11yCtx, ctx *rasm.Context, n *rasm.Base, item int, q *rasm.A
 
 func a11yActivate(ctx *rasm.Context, n *rasm.Base, cx, cy int) bool {
 	// what Return does to it, as for a keyboard user; else a click on its middle
-	e := rasm.InputEvent{X: cx, Y: cy, Lx: cx - n.X, Ly: cy - n.Y, Text: "", Keysym: "Return", Inside: true}
+	e := input.Event{X: cx, Y: cy, Lx: cx - n.X, Ly: cy - n.Y, Text: "", Keysym: "Return", Inside: true}
 	if rasm.NodeKey(n, &e) {
 		return true
 	}

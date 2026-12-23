@@ -17,6 +17,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/metal"
 	"github.com/emad-elsaid/rasm/host/selection"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/desktop"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
@@ -299,19 +300,19 @@ func (w *Window) SetCursor(cursor int) {
 	name := "arrowCursor"
 
 	switch cursor {
-	case rasm.CursorEW:
+	case input.CursorEW:
 		name = "resizeLeftRightCursor"
-	case rasm.CursorNS:
+	case input.CursorNS:
 		name = "resizeUpDownCursor"
-	case rasm.CursorText:
+	case input.CursorText:
 		name = "IBeamCursor"
-	case rasm.CursorHand:
+	case input.CursorHand:
 		name = "pointingHandCursor"
-	case rasm.CursorCrosshair:
+	case input.CursorCrosshair:
 		name = "crosshairCursor"
-	case rasm.CursorMove:
+	case input.CursorMove:
 		name = "openHandCursor"
-	case rasm.CursorNotAllowed:
+	case input.CursorNotAllowed:
 		name = "operationNotAllowedCursor"
 	}
 
@@ -641,17 +642,17 @@ func (w *Window) dispatchMouse(e objc.ID, x, y int, flags uint64) {
 	case 1:
 		w.controlClick = flags&(1<<18) != 0
 		if w.controlClick {
-			ctx.ContextMenu(x, y, mods&^rasm.Ctrl)
+			ctx.ContextMenu(x, y, mods&^input.Ctrl)
 
 			return
 		}
 
-		ctx.Press(x, y, mods|rasm.Button1)
+		ctx.Press(x, y, mods|input.Button1)
 	case 2:
 		if w.controlClick {
 			w.controlClick = false
 
-			ctx.Button(x, y, 3, true, mods&^rasm.Ctrl)
+			ctx.Button(x, y, 3, true, mods&^input.Ctrl)
 
 			return
 		}
@@ -664,15 +665,15 @@ func (w *Window) dispatchMouse(e objc.ID, x, y int, flags uint64) {
 	case 5:
 		ctx.Motion(x, y, mods)
 	case 7:
-		ctx.Motion(x, y, mods|rasm.Button3)
+		ctx.Motion(x, y, mods|input.Button3)
 	case 6:
 		if w.controlClick {
-			ctx.Motion(x, y, mods&^rasm.Ctrl|rasm.Button3)
+			ctx.Motion(x, y, mods&^input.Ctrl|input.Button3)
 
 			return
 		}
 
-		ctx.Motion(x, y, mods|rasm.Button1)
+		ctx.Motion(x, y, mods|input.Button1)
 	case 9:
 		ctx.Motion(-100000, -100000, mods)
 	case 22:
@@ -685,7 +686,7 @@ func (w *Window) dispatchMouse(e objc.ID, x, y int, flags uint64) {
 	case 25, 26:
 		ctx.Button(x, y, 2, get[int](e, "type") == 26, mods)
 	case 27:
-		ctx.Motion(x, y, mods|rasm.Button2)
+		ctx.Motion(x, y, mods|input.Button2)
 	}
 }
 

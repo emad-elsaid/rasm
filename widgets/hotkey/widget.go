@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
@@ -33,37 +34,37 @@ func Capturing(n *Hotkey) bool {
 }
 
 // keyLabel formats a shortcut such as "Ctrl Shift A".
-func keyLabel(e *rasm.InputEvent) string {
+func keyLabel(e *input.Event) string {
 	var b strings.Builder
 
-	if rasm.EvCtrl(e) {
+	if e.Ctrl() {
 		b.WriteString("Ctrl ")
 	}
 
-	if rasm.EvAlt(e) {
+	if e.Alt() {
 		b.WriteString("Alt ")
 	}
 
-	if rasm.EvShift(e) {
+	if e.Shift() {
 		b.WriteString("Shift ")
 	}
 
 	switch {
-	case rasm.KeysymIs(e.Keysym, "space"):
+	case input.KeysymIs(e.Keysym, "space"):
 		return b.String() + "Spacebar"
-	case rasm.KeysymIs(e.Keysym, "Return"):
+	case input.KeysymIs(e.Keysym, "Return"):
 		return b.String() + "Return"
-	case rasm.KeysymIs(e.Keysym, "Escape"):
+	case input.KeysymIs(e.Keysym, "Escape"):
 		return b.String() + "Esc"
-	case rasm.KeysymIs(e.Keysym, "BackSpace"):
+	case input.KeysymIs(e.Keysym, "BackSpace"):
 		return b.String() + "Backspace"
-	case rasm.KeysymIs(e.Keysym, "Delete"):
+	case input.KeysymIs(e.Keysym, "Delete"):
 		return b.String() + "Delete"
-	case rasm.KeysymIs(e.Keysym, "Tab"):
+	case input.KeysymIs(e.Keysym, "Tab"):
 		return b.String() + "Tab"
-	case rasm.KeysymIs(e.Keysym, "Prior"):
+	case input.KeysymIs(e.Keysym, "Prior"):
 		return b.String() + "Page Up"
-	case rasm.KeysymIs(e.Keysym, "Next"):
+	case input.KeysymIs(e.Keysym, "Next"):
 		return b.String() + "Page Down"
 	}
 
@@ -83,7 +84,7 @@ func isModifier(ks string) bool {
 		"Meta_L", "Meta_R", "Super_L", "Super_R", "Caps_Lock", "Win_L", "Win_R",
 	}
 	for _, m := range mods {
-		if rasm.KeysymIs(ks, m) {
+		if input.KeysymIs(ks, m) {
 			return true
 		}
 	}
@@ -111,7 +112,7 @@ func (w *Hotkey) Activate() {
 }
 
 // Press starts shortcut capture if it is not already active.
-func (w *Hotkey) Press(e *rasm.InputEvent) int {
+func (w *Hotkey) Press(e *input.Event) int {
 	if !w.capturing {
 		w.Activate()
 	}
@@ -126,7 +127,7 @@ func (w *Hotkey) FinishEdit(bool) {
 }
 
 // Key records a shortcut or cancels capture on Escape.
-func (w *Hotkey) Key(e *rasm.InputEvent) int {
+func (w *Hotkey) Key(e *input.Event) int {
 	if !w.capturing {
 		if rasm.ValueKey(w, e) {
 			return 1
@@ -136,7 +137,7 @@ func (w *Hotkey) Key(e *rasm.InputEvent) int {
 	}
 
 	ctx := w.Ctx()
-	if rasm.KeysymIs(e.Keysym, "Escape") {
+	if input.KeysymIs(e.Keysym, "Escape") {
 		if ctx != nil {
 			ctx.Focus = nil
 		}
@@ -172,7 +173,7 @@ func (w *Hotkey) Draw(rd *rasm.Renderer) {
 	}
 
 	colors := rd.WidgetState(&rd.Theme.Regular, st)
-	rd.WidgetBut(&colors, r, st, w.Corners)
+	rd.Control(&colors).Button(r, st, w.Corners)
 
 	v := "None"
 

@@ -5,6 +5,8 @@ package radio
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
@@ -48,13 +50,13 @@ func (b *Radio) Draw(rd *rasm.Renderer) {
 	w.Roundness = 0.5 // round option box
 
 	box := r
-	rd.WidgetOptionbut(&w, &box, st&^rasm.STSelect) // no checkmark: a dot instead
+	rd.Control(&w).Option(&box, st&^rasm.STSelect) // no checkmark: a dot instead
 
 	if dotSize := rd.Tween("dot", float32(scalar.Btof(b.Value != 0)), rd.Theme.Motion.Selection); dotSize > 0 {
 		s := float32(r.Dy())
 		cx := float32(r.Min.X) + s*0.5 - (s-2*rd.Px())/6
 		cy := float32(r.Min.Y) + s*0.5
-		dot := rasm.RGBA(w.Item)
+		dot := colors.RGBA(w.Item)
 		rd.R.Circle(cx, cy, s*0.14*dotSize, 0, dot)
 	}
 
@@ -73,7 +75,7 @@ func (*Radio) WidgetInfo() rasm.Metadata {
 }
 
 // Press sets an unselected option to one and leaves a selected one alone.
-func (b *Radio) Press(e *rasm.InputEvent) int {
+func (b *Radio) Press(e *input.Event) int {
 	if b.Value == 0 {
 		b.SetValue(1) // a radio only ever turns itself on
 	}

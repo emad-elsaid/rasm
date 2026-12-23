@@ -60,23 +60,23 @@ func TestScalar_SetValue(t *testing.T) {
 		inputBegin(ctx)
 		n.SetValue(10.4) // clamps to 10, the current value: no undo, no event
 		inputEnd(ctx)
-		require.Empty(t, ctx.Undo)
+		require.Empty(t, ctx.History.entries)
 		require.Zero(t, changes)
 		require.InDelta(t, 10.0, n.Value, 0)
 
 		inputBegin(ctx)
 		n.SetValue(7)
 		inputEnd(ctx)
-		require.Len(t, ctx.Undo, 1)
+		require.Len(t, ctx.History.entries, 1)
 		require.Equal(t, 1, changes)
-		require.True(t, ctx.UndoOnce())
+		require.True(t, ctx.History.Undo())
 
 		// a clamped no-op does not prune the redo tail either
 		inputBegin(ctx)
 		n.SetValue(10.4)
 		inputEnd(ctx)
 
-		_, redo := ctx.UndoDepth()
+		_, redo := ctx.History.Depth()
 		require.Equal(t, 1, redo)
 
 		// the integer round-down is compared after

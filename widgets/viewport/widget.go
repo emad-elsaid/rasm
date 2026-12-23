@@ -8,6 +8,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 )
 
 // Viewport composites a retained color target in ordinary widget draw order.
@@ -61,7 +62,7 @@ func (v *Viewport) Frame() {
 }
 
 // Press focuses the viewport before dispatching a pointer press.
-func (v *Viewport) Press(e *rasm.InputEvent) int {
+func (v *Viewport) Press(e *input.Event) int {
 	if ctx := v.Ctx(); ctx != nil && v.opt.OnKey != nil {
 		ctx.Focus = &v.Base
 	}
@@ -70,22 +71,22 @@ func (v *Viewport) Press(e *rasm.InputEvent) int {
 }
 
 // PointerMove forwards local motion including captured drags outside the viewport.
-func (v *Viewport) PointerMove(e *rasm.InputEvent) int {
+func (v *Viewport) PointerMove(e *input.Event) int {
 	return dispatch(v.opt.OnMove, e)
 }
 
 // Release forwards the end of a pointer grab.
-func (v *Viewport) Release(e *rasm.InputEvent) int {
+func (v *Viewport) Release(e *input.Event) int {
 	return dispatch(v.opt.OnRelease, e)
 }
 
 // Wheel lets unhandled scroll events propagate to the parent.
-func (v *Viewport) Wheel(e *rasm.InputEvent) int {
+func (v *Viewport) Wheel(e *input.Event) int {
 	return dispatch(v.opt.OnWheel, e)
 }
 
 // Key forwards key presses while the viewport has focus.
-func (v *Viewport) Key(e *rasm.InputEvent) int {
+func (v *Viewport) Key(e *input.Event) int {
 	return dispatch(v.opt.OnKey, e)
 }
 
@@ -159,7 +160,7 @@ func (v *Viewport) composite(rd *rasm.Renderer, rect image.Rectangle) error {
 	return rd.DrawTarget(rect, v.target)
 }
 
-func dispatch(fn func(*rasm.InputEvent) int, e *rasm.InputEvent) int {
+func dispatch(fn func(*input.Event) int, e *input.Event) int {
 	if fn == nil {
 		return 0
 	}

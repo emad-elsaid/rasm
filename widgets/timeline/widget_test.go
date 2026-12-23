@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
 	"github.com/stretchr/testify/require"
@@ -152,8 +153,8 @@ func TestNew(t *testing.T) {
 		require.NoError(t, drawErr)
 		ctx.Press(80, 45, 0)
 		ctx.Release(80, 45, 0)
-		ctx.Press(160, 45, rasm.Ctrl)
-		ctx.Release(160, 45, rasm.Ctrl)
+		ctx.Press(160, 45, input.Ctrl)
+		ctx.Release(160, 45, input.Ctrl)
 		require.Equal(t, []int{0, 1}, w.Selection())
 		ctx.Press(80, 45, 0)
 		ctx.Motion(100, 95, 0)
@@ -201,9 +202,9 @@ func TestNew(t *testing.T) {
 
 		_, drawErr := ctx.Render(gpu.NewRaster(401, 80), 401, 80, true)
 		require.NoError(t, drawErr)
-		ctx.Press(320, 5, rasm.Shift)
-		ctx.Motion(100, 5, rasm.Shift)
-		ctx.Release(79, 5, rasm.Shift)
+		ctx.Press(320, 5, input.Shift)
+		ctx.Motion(100, 5, input.Shift)
+		ctx.Release(79, 5, input.Shift)
 		require.InDelta(t, 20.0, start, 0)
 		require.InDelta(t, 80.0, end, 0)
 	})
@@ -300,18 +301,18 @@ func TestNew(t *testing.T) {
 		ctx.Motion(300, 5, 0)
 		ctx.Release(307, 5, 0)
 		require.Equal(t, []float64{25, 75, 77}, seeks)
-		ctx.Wheel(100, 5, 1, rasm.Ctrl)
+		ctx.Wheel(100, 5, 1, input.Ctrl)
 
 		a, b := w.View()
 
 		require.InDelta(t, 5.0, a, 0)
 		require.InDelta(t, 85.0, b, 0)
-		ctx.Wheel(100, 5, -1, rasm.Ctrl)
+		ctx.Wheel(100, 5, -1, input.Ctrl)
 
 		a, b = w.View()
 		require.InDelta(t, 0.0, a, 0)
 		require.InDelta(t, 100.0, b, 0)
-		ctx.Wheel(100, 5, -1, rasm.Shift)
+		ctx.Wheel(100, 5, -1, input.Shift)
 
 		a, b = w.View()
 

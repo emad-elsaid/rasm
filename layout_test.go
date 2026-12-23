@@ -19,13 +19,13 @@ func TestContext_DamageMoved(t *testing.T) {
 
 	reach := ctx.damageMoved(&root.Base, true, false)
 	require.GreaterOrEqual(t, reach, 0)
-	require.Equal(t, Pixels(0, 0, 400, 300), root.Shown)
+	require.Equal(t, Pixels(0, 0, 400, 300), root.shown)
 
 	// a move damages old and new; a fresh context is full-dirty, so the
 	// frame loop clears that flag first (as drawing does)
 	ctx.FullDirty = false
 	ctx.Dirty = nil
-	ctx.damageGrown(root.Shown, 3)
+	ctx.damageGrown(root.shown, 3)
 	require.Len(t, ctx.Dirty, 1)
 }
 

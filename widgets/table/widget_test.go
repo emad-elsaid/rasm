@@ -11,6 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
 
@@ -97,14 +98,14 @@ func TestNew(t *testing.T) {
 	})
 	t.Run("dragged boundaries also move the header hit target", func(t *testing.T) {
 		w.SortBy(-1, false)
-		require.Equal(t, rasm.CursorEW, w.CursorAt(200, 12))
+		require.Equal(t, input.CursorEW, w.CursorAt(200, 12))
 		ctx.Press(200, 12, 0)
 		ctx.Motion(260, 12, 0)
 		ctx.Release(260, 12, 0)
 
 		_, drawErr := ctx.Render(dst, 400, 160, false)
 		require.NoError(t, drawErr)
-		require.Equal(t, rasm.CursorEW, w.CursorAt(260, 12))
+		require.Equal(t, input.CursorEW, w.CursorAt(260, 12))
 		require.Equal(t, "z", w.Row(0).name)
 
 		click(230, 12)
@@ -113,12 +114,12 @@ func TestNew(t *testing.T) {
 		ctx.Motion(120, 12, 0)
 		ctx.Key("", "Escape", 0)
 		ctx.Release(120, 12, 0)
-		require.Equal(t, rasm.CursorEW, w.CursorAt(260, 12))
+		require.Equal(t, input.CursorEW, w.CursorAt(260, 12))
 	})
 	t.Run("first keyboard selection uses the first displayed row", func(t *testing.T) {
 		w.SortBy(0, false)
 		w.Select(-1)
-		w.Key(&rasm.InputEvent{Keysym: "Down"})
+		w.Key(&input.Event{Keysym: "Down"})
 		require.Equal(t, 2, w.Selected())
 	})
 	t.Run("single selection only reports source indices", func(t *testing.T) {

@@ -17,7 +17,6 @@ type Tray struct {
 	closed  bool
 	icon    string
 	tooltip string
-	menu    []rasm.MenuItem
 }
 
 // Close unregisters the tray and discards pending callbacks before its host closes.
@@ -30,7 +29,7 @@ func (t *Tray) Close() {
 
 	driver := t.driver
 
-	t.driver, t.menu, t.closed = nil, nil, true
+	t.driver, t.closed = nil, true
 	t.mu.Unlock()
 
 	if driver != nil {

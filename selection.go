@@ -54,8 +54,8 @@ func (v *Selection) SetCurrent(i int) {
 
 	v.Current = i
 
-	Relayout(n)
-	Invalidate(n)
+	n.Relayout()
+	n.Invalidate()
 }
 
 // Selection tracks the active page of a tab or sidebar.

@@ -19,6 +19,6 @@ func (v *LeadingIcon) SetIcon(id icons.Icon) {
 
 	v.Icon = id
 
-	Relayout(n)
-	Invalidate(n)
+	n.Relayout()
+	n.Invalidate()
 }

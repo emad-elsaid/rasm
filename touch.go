@@ -6,6 +6,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scrollphysics"
 )
 
@@ -15,14 +16,6 @@ const (
 	touchOff        = -100000
 	touchMinMagnify = 1e-4 // smaller spread changes are no pinch (a pan's rounding)
 	touchMinDegrees = 0.01
-)
-
-// Touch phases.
-const (
-	TouchDown = iota
-	TouchMove
-	TouchUp
-	TouchCancel
 )
 
 // Contact roles.
@@ -114,7 +107,7 @@ func (t *touch) find(id int) int {
 
 // TouchHandler receives individual contacts instead of synthesized pointer gestures.
 type TouchHandler interface {
-	Touch(e *InputEvent, id, phase int) int
+	Touch(e *input.Event, id, phase int) int
 }
 
 func touchPairMetrics(t *touch) (cx, cy, dist, angle float32) {

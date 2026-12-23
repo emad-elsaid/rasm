@@ -81,7 +81,7 @@ func recordEdit(u undoEntry) {
 	n, kind := u.node, u.kind
 	ctx := n.Ctx()
 
-	if ctx == nil || ctx.InInput == 0 || ctx.InUndo {
+	if ctx == nil || ctx.History.inInput == 0 || ctx.History.applying {
 		return
 	}
 
@@ -95,41 +95,41 @@ func recordEdit(u undoEntry) {
 		return
 	}
 
-	u.interaction = ctx.Interaction
+	u.interaction = ctx.History.interaction
 	if u.numbers == nil && !undoCapture(&u, 0) {
 		return
 	}
 
 	// drop the redo tail
-	clear(ctx.Undo[ctx.UndoPos:])
+	clear(ctx.History.entries[ctx.History.pos:])
 
-	ctx.Undo = ctx.Undo[:ctx.UndoPos]
-	ctx.Undo = append(ctx.Undo, u)
+	ctx.History.entries = ctx.History.entries[:ctx.History.pos]
+	ctx.History.entries = append(ctx.History.entries, u)
 
-	if limit := ctx.UndoLimit; limit > 0 && len(ctx.Undo) > limit {
-		drop := len(ctx.Undo) - limit
-		for drop > 0 && ctx.Undo[drop-1].interaction == u.interaction {
+	if limit := ctx.History.Limit; limit > 0 && len(ctx.History.entries) > limit {
+		drop := len(ctx.History.entries) - limit
+		for drop > 0 && ctx.History.entries[drop-1].interaction == u.interaction {
 			drop--
 		}
 
-		for drop > 0 && ctx.Undo[drop].interaction == ctx.Undo[drop-1].interaction {
+		for drop > 0 && ctx.History.entries[drop].interaction == ctx.History.entries[drop-1].interaction {
 			drop++
 		}
 
-		clear(ctx.Undo[:drop])
+		clear(ctx.History.entries[:drop])
 
-		ctx.Undo = ctx.Undo[drop:]
+		ctx.History.entries = ctx.History.entries[drop:]
 	}
 
-	ctx.UndoPos = len(ctx.Undo)
+	ctx.History.pos = len(ctx.History.entries)
 }
 
 func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
-	for i := ctx.UndoPos - 1; i >= 0; i-- {
-		entry := &ctx.Undo[i]
-		if entry.interaction != ctx.Interaction {
+	for i := ctx.History.pos - 1; i >= 0; i-- {
+		entry := &ctx.History.entries[i]
+		if entry.interaction != ctx.History.interaction {
 			return kind == UndoText && entry.kind == kind && entry.node == n &&
-				i == ctx.UndoPos-1 && ctx.UndoPos == len(ctx.Undo) && ctx.Interaction-entry.interaction <= 24
+				i == ctx.History.pos-1 && ctx.History.pos == len(ctx.History.entries) && ctx.History.interaction-entry.interaction <= 24
 		}
 
 		if entry.node == n && entry.kind == kind {
@@ -185,10 +185,10 @@ func undoCapture(u *undoEntry, slot int) bool {
 	return true
 }
 
-func undoApply(ctx *Context, u *undoEntry, slot int) {
+func undoApply(h *History, u *undoEntry, slot int) {
 	n := u.node
 
-	ctx.InUndo = true
+	h.applying = true
 
 	switch u.kind {
 	case UndoNumber:
@@ -222,5 +222,5 @@ func undoApply(ctx *Context, u *undoEntry, slot int) {
 		}
 	}
 
-	ctx.InUndo = false
+	h.applying = false
 }

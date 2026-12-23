@@ -43,7 +43,7 @@ func (v *NumericRange) SetSuffix(s string) {
 
 	v.Suffix = s
 
-	Invalidate(n)
+	n.Invalidate()
 }
 
 // SetStep sets the increment used for numeric adjustments.
@@ -61,7 +61,7 @@ func (v *NumericRange) SetPrecision(p int) {
 
 	v.Precision = p
 
-	Invalidate(n)
+	n.Invalidate()
 }
 
 // SetInteger switches numeric input to whole values.

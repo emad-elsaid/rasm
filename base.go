@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm/anim"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
@@ -21,7 +22,7 @@ type Base struct {
 	Parent *Base
 	Kids   []*Base
 
-	CtxRoot  *Context // set on a context's root
+	ctxRoot  *Context // set on a context's root
 	handler  *handler
 	frame    *frameState
 	detached *anim.Player
@@ -29,18 +30,16 @@ type Base struct {
 
 	LayoutRect                  Rect            // exact bounds for child placement
 	X, Y, W, H                  int             // snapped edges for painting and input
-	Shown                       image.Rectangle // where the last layout put it (empty: not shown)
+	shown                       image.Rectangle // where the last layout put it (empty: not shown)
 	Reach                       int             // how far past its rect it and its kids draw
-	NatW, NatH                  float32
-	NatGen                      *LayoutEpoch
+	natW, natH                  float32
+	natGen                      *LayoutEpoch
 	natScale                    float32
 	layoutScale                 float32
 	layoutHidden                bool
 	Weight                      float32
 	Fill                        int
 	Corners                     int
-	Radius                      float32 // HTML look, CSS px; used when HasRadius
-	HasRadius                   bool
 	Retained                    bool // the host owns the widget after its parent is freed
 	visible, enabled            bool
 	events, arrange, configured bool
@@ -95,7 +94,7 @@ func (n *Base) SetLayoutHidden(hidden bool) {
 		}
 
 		ctx.contextInput.forget(n)
-		ctx.contextPopup.forget(ctx, n)
+		ctx.Popups.forget(ctx, n)
 	}
 }
 
@@ -192,8 +191,8 @@ func (n *Base) Type() string {
 // Ctx returns the context containing the widget, or nil if detached.
 func (n *Base) Ctx() *Context {
 	for ; n != nil; n = n.Parent {
-		if n.CtxRoot != nil {
-			return n.CtxRoot
+		if n.ctxRoot != nil {
+			return n.ctxRoot
 		}
 	}
 
@@ -212,7 +211,7 @@ func (parent *Base) AddAt(w Widget, index int) bool {
 	}
 
 	child := constructedBase(w)
-	if child == nil || child == parent || child.CtxRoot != nil {
+	if child == nil || child == parent || child.ctxRoot != nil {
 		return false
 	}
 
@@ -235,7 +234,7 @@ func (parent *Base) AddAt(w Widget, index int) bool {
 		// keep alive across the move
 		nodeDetach(child, parent.Ctx())
 
-		if child.Parent != nil || child.CtxRoot != nil || parent.IsWithin(child) {
+		if child.Parent != nil || child.ctxRoot != nil || parent.IsWithin(child) {
 			return false
 		}
 	}
@@ -254,7 +253,7 @@ func (parent *Base) AddAt(w Widget, index int) bool {
 		ctx.mountTree(child)
 	}
 
-	Relayout(parent)
+	parent.Relayout()
 
 	return true
 }
@@ -312,7 +311,7 @@ func (parent *Base) Move(w Widget, index int) bool {
 	parent.Kids[index] = child
 	// the order is the stacking: overlap pixels change without a rect move
 	invalidateReach(child)
-	Relayout(parent)
+	parent.Relayout()
 
 	return true
 }
@@ -371,7 +370,7 @@ func nodeDetach(child *Base, next *Context) {
 		ctx.dropLift(child) // the dragging panel itself left
 		ctx.forget(child)
 		ctx.damageForget(child, nodeInPopup(p)) // what it showed goes
-		Relayout(p)
+		p.Relayout()
 	}
 
 	if child.Parent != p {
@@ -400,18 +399,36 @@ func nodeDetach(child *Base, next *Context) {
 
 // Invalidate requests a redraw of the widget's bounds and overhang.
 func (n *Base) Invalidate() {
-	Invalidate(n)
+	if n == nil {
+		return
+	}
+
+	if ctx := n.Ctx(); ctx != nil {
+		if ctx.Dragging && ctx.Grab != nil && n.IsWithin(ctx.Grab) {
+			n = ctx.Grab
+			if ctx.Overlay.Node == n {
+				ctx.DirtyRect(ctx.Overlay.Bounds)
+			}
+		}
+
+		ctx.damageGrown(NodeRect(n), damageMargin(n, nodeInPopup(n)))
+	}
 }
 
 // Relayout invalidates measurements and requests a layout pass.
 func (n *Base) Relayout() {
-	Relayout(n)
+	n.Stale()
+
+	if ctx := n.Ctx(); ctx != nil {
+		ctx.LayoutDirty = true
+		ctx.Request()
+	}
 }
 
 // Stale invalidates cached measurements for the widget and its ancestors.
 func (n *Base) Stale() {
 	for ; n != nil; n = n.Parent {
-		n.NatGen = nil
+		n.natGen = nil
 		n.arrange = true
 	}
 }
@@ -550,12 +567,16 @@ func (n *Base) Contains(x, y int) bool {
 
 // Hovered reports whether the widget is enabled and under the pointer.
 func (n *Base) Hovered() bool {
-	return IsHovered(n.Widget)
+	ctx := n.Ctx()
+
+	return ctx != nil && ctx.Hover == n && n.Enabled()
 }
 
 // Pressed reports whether the widget is both grabbed and hovered.
 func (n *Base) Pressed() bool {
-	return IsPressed(n.Widget)
+	ctx := n.Ctx()
+
+	return ctx != nil && ctx.Grab == n && ctx.Hover == n
 }
 
 // SetGeometry replaces frame layout settings, preserving any screen region on the child.
@@ -640,7 +661,7 @@ func (n *Base) SetWeight(w float32) {
 	n.Stale()
 
 	n.Weight = w
-	Relayout(n)
+	n.Relayout()
 }
 
 // SetFill controls whether the widget fills its allotted space.
@@ -648,7 +669,7 @@ func (n *Base) SetFill(on bool) {
 	n.Stale()
 
 	n.Fill = scalar.Btoi(on)
-	Relayout(n)
+	n.Relayout()
 }
 
 // SetHeight sets the requested height in widget units.
@@ -656,7 +677,7 @@ func (n *Base) SetHeight(u float32) {
 	n.Stale()
 
 	n.HeightUnits = u
-	Relayout(n)
+	n.Relayout()
 }
 
 // SetFontScale scales text relative to the default font size.
@@ -664,17 +685,8 @@ func (n *Base) SetFontScale(s float32) {
 	n.Stale()
 
 	n.FontScale = s
-	Relayout(n)
-	Invalidate(n)
-}
-
-// SetRadius overrides the corner radius; a negative value restores the default.
-func (n *Base) SetRadius(r float32) {
-	n.Stale()
-
-	n.HasRadius = r >= 0
-	n.Radius = r
-	Invalidate(n)
+	n.Relayout()
+	n.Invalidate()
 }
 
 // SetCursor overrides the hover cursor; a negative value restores the widget default.
@@ -757,6 +769,25 @@ func (n *Base) ShiftTree(dx, dy int) {
 	}
 }
 
+// CachedSize reports the last measured size without triggering layout.
+func (n *Base) CachedSize() (float32, float32) {
+	return n.natW, n.natH
+}
+
+// ResetMeasurement forces the next Natural call to measure this node at its new width.
+func (n *Base) ResetMeasurement() {
+	n.natGen = nil
+}
+
+// Reflow requests one more measurement during layout when placement changes the natural size.
+func (n *Base) Reflow() {
+	n.Stale()
+
+	if ctx := n.Ctx(); ctx != nil {
+		ctx.reflow = true
+	}
+}
+
 func (n *Base) freeTree(ctx *Context, hooks *A11yHooks) {
 	if hooks != nil {
 		hooks.NodeFree(n)
@@ -790,7 +821,7 @@ func (n *Base) freeTree(ctx *Context, hooks *A11yHooks) {
 			ctx.Request()
 		}
 
-		n.CtxRoot = nil
+		n.ctxRoot = nil
 		ctx.stopTreeMotions(n)
 	}
 
@@ -896,6 +927,6 @@ func (n *Base) clipExcludes(x, y int) bool {
 }
 
 // nodeKey uses value shortcuts only when the widget has no key handler.
-func (n *Base) nodeKey(e *InputEvent) bool {
+func (n *Base) nodeKey(e *input.Event) bool {
 	return NodeKey(n, e)
 }

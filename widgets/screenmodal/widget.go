@@ -5,12 +5,13 @@ package screenmodal
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 )
 
 // Host handles an interactive split or join preview.
 type Host interface {
-	PointerMove(*rasm.InputEvent) int
-	Press(*rasm.InputEvent) int
+	PointerMove(*input.Event) int
+	Press(*input.Event) int
 	Destroy()
 }
 
@@ -30,16 +31,16 @@ func New(host Host) *ScreenModal {
 
 // WidgetInfo requests a crosshair for interactive placement.
 func (*ScreenModal) WidgetInfo() rasm.Metadata {
-	return rasm.Metadata{Name: "screen_modal", Cursor: rasm.CursorCrosshair}
+	return rasm.Metadata{Name: "screen_modal", Cursor: input.CursorCrosshair}
 }
 
 // PointerMove updates the preview under the pointer.
-func (w *ScreenModal) PointerMove(e *rasm.InputEvent) int {
+func (w *ScreenModal) PointerMove(e *input.Event) int {
 	return w.host.PointerMove(e)
 }
 
 // Press confirms the pending operation.
-func (w *ScreenModal) Press(e *rasm.InputEvent) int {
+func (w *ScreenModal) Press(e *input.Event) int {
 	return w.host.Press(e)
 }
 

@@ -453,10 +453,10 @@ func TestTextResources_SourceFace(t *testing.T) {
 		require.NotNil(t, plain)
 		require.NotNil(t, bold)
 
-		s := &fontSlot{px: 16, primary: plain, face: plain.face, ppem: plain.ppem}
+		s := &fontSlot{px: 16, primary: plain}
 		plainWidth := measureRun(s, "Hi")
 
-		s.primary, s.face, s.ppem = bold, bold.face, bold.ppem
+		s.primary = bold
 
 		boldWidth := measureRun(s, "Hi")
 		require.Greater(t, boldWidth, plainWidth, "the glyph's own face adds the embolden")

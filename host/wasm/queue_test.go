@@ -5,7 +5,7 @@ package wasm
 import (
 	"testing"
 
-	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
 
@@ -46,8 +46,8 @@ func TestEventQueue_Post(t *testing.T) {
 			for _, ev := range []inputEvent{
 				{kind: evKey, text: "é"},
 				{kind: evKeyUp, keysym: "é"},
-				{kind: evTouch, id: i, phase: rasm.TouchDown},
-				{kind: evTouch, id: i, phase: rasm.TouchUp},
+				{kind: evTouch, id: i, phase: input.TouchDown},
+				{kind: evTouch, id: i, phase: input.TouchUp},
 				{kind: evPress},
 				{kind: evWheel, dy: 1},
 				{kind: evRelease},

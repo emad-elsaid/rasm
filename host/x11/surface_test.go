@@ -14,7 +14,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/backends/gl"
+	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/panel"
@@ -23,10 +27,6 @@ import (
 	"github.com/jezek/xgb"
 	"github.com/jezek/xgb/randr"
 	"github.com/jezek/xgb/xproto"
-
-	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/gpu/backends/gl"
-	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
 	"github.com/stretchr/testify/require"
 )
 
@@ -250,7 +250,7 @@ func TestWindow_ClipGet(t *testing.T) {
 		t.Setenv("RASM_UI_SCALE", "1")
 
 		ctx := rasm.NewContext(column.New(column.Opt{}))
-		ctx.ClipboardSet("") // another test's fallback must not satisfy the read
+		ctx.Clipboard.Set("") // another test's fallback must not satisfy the read
 
 		win, err := NewWindow("clip test", ctx, 64, 64)
 		require.NoError(t, err)
@@ -270,7 +270,7 @@ func TestWindow_ClipGet(t *testing.T) {
 				hconn.Sync()
 			}
 
-			if got = ctx.ClipboardGet(); got == "from outside" {
+			if got = ctx.Clipboard.Get(); got == "from outside" {
 				break
 			}
 
@@ -289,8 +289,8 @@ func TestWindow_ClipGet(t *testing.T) {
 		require.False(t, ok)
 		require.Empty(t, text)
 		win.SetClipboardBudget(0)
-		ctx.ClipboardSet("owned text")
-		require.Equal(t, "owned text", ctx.ClipboardGet())
+		ctx.Clipboard.Set("owned text")
+		require.Equal(t, "owned text", ctx.Clipboard.Get())
 	})
 
 	t.Run("X11ClipboardNoneLive", func(t *testing.T) {
@@ -753,7 +753,7 @@ func TestWindow_SetCursor(t *testing.T) {
 
 			win.xid = 1 // a SetCursor that passed the open check before Free ran
 			win.mu.Unlock()
-			win.applyCursor(rasm.CursorProgress)
+			win.applyCursor(input.CursorProgress)
 		})
 		require.Empty(t, win.cursors)
 		require.Zero(t, win.cursorFont)
@@ -767,7 +767,7 @@ func TestWindow_SetCursor(t *testing.T) {
 		for range 4 {
 			wg.Go(func() {
 				for i := range 50 {
-					win.SetCursor(i % (rasm.CursorProgress + 1))
+					win.SetCursor(i % (input.CursorProgress + 1))
 				}
 			})
 		}

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
 	"github.com/stretchr/testify/require"
@@ -19,11 +20,11 @@ func TestHSVSquare_Drag(t *testing.T) {
 	rasm.Arrange(sp, 0, 0, w, h, testRD)
 
 	a := sp.Square
-	a.Drag(&rasm.InputEvent{X: a.X + 1, Y: a.Y + 1})
+	a.Drag(&input.Event{X: a.X + 1, Y: a.Y + 1})
 	require.InDelta(t, 0, sp.HSV()[1], 0.02)
 	require.InDelta(t, 1, sp.HSV()[2], 0.02)
 
-	a.Drag(&rasm.InputEvent{X: a.X + a.W - 1, Y: a.Y + a.H - 1})
+	a.Drag(&input.Event{X: a.X + a.W - 1, Y: a.Y + a.H - 1})
 	require.InDelta(t, 1, sp.HSV()[1], 0.02)
 	require.InDelta(t, 0, sp.HSV()[2], 0.02)
 }

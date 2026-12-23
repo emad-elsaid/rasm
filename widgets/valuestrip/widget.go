@@ -5,6 +5,7 @@ package valuestrip
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
 	"github.com/emad-elsaid/rasm/internal/hsvcontrol"
 )
@@ -34,12 +35,12 @@ func (*ValueStrip) WidgetInfo() rasm.Metadata {
 }
 
 // Press selects full brightness at the top and black at the bottom.
-func (w *ValueStrip) Press(e *rasm.InputEvent) int {
+func (w *ValueStrip) Press(e *input.Event) int {
 	return w.Drag(e)
 }
 
 // Drag changes brightness without changing hue or saturation.
-func (n *ValueStrip) Drag(e *rasm.InputEvent) int {
+func (n *ValueStrip) Drag(e *input.Event) int {
 	p := n.Picker
 	if p == nil {
 		return 0

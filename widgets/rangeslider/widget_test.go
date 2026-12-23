@@ -19,12 +19,12 @@ func TestRangeSlider_Drag(t *testing.T) {
 
 		s.Frame()
 
-		s.Ctx.UndoLimit = 1
+		s.Ctx.History.Limit = 1
 		s.Click(135, 10, 0)
 		s.Press(170, 10, 0)
 		s.Motion(200, 10, 0)
 		s.Cancel(0)
-		require.True(t, s.Ctx.UndoOnce())
+		require.True(t, s.Ctx.History.Undo())
 
 		x, y := w.Values()
 		require.Equal(t, []float64{.2, .7}, []float64{x, y})
@@ -44,11 +44,11 @@ func TestRangeSlider_Drag(t *testing.T) {
 		x, y := w.Values()
 
 		s.Key("", "space", 0)
-		require.True(t, s.Ctx.UndoOnce())
+		require.True(t, s.Ctx.History.Undo())
 
 		a, b := w.Values()
 		require.Equal(t, []float64{.2, .7}, []float64{a, b})
-		require.True(t, s.Ctx.RedoOnce())
+		require.True(t, s.Ctx.History.Redo())
 
 		a, b = w.Values()
 		require.Equal(t, []float64{x, y}, []float64{a, b})

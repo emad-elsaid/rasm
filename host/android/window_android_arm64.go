@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/host/selection"
+	"github.com/emad-elsaid/rasm/input"
 	"golang.org/x/sys/unix"
 )
 
@@ -483,15 +484,15 @@ func (w *Window) edit(n int, generation uint32) {
 func (w *Window) key(action, meta uint64) {
 	mods := 0
 	if meta&1 != 0 {
-		mods |= rasm.Shift
+		mods |= input.Shift
 	}
 
 	if meta&2 != 0 {
-		mods |= rasm.Alt
+		mods |= input.Alt
 	}
 
 	if meta&4096 != 0 {
-		mods |= rasm.Ctrl
+		mods |= input.Ctrl
 	}
 
 	code := uint32(action & 0xffffffff)
@@ -504,7 +505,7 @@ func (w *Window) key(action, meta uint64) {
 	switch {
 	case code >= 29 && code <= 54:
 		ch := 'a' + rune(code-29)
-		if (mods&rasm.Shift != 0) != (meta&0x100000 != 0) {
+		if (mods&input.Shift != 0) != (meta&0x100000 != 0) {
 			ch -= 'a' - 'A'
 		}
 
@@ -723,15 +724,15 @@ func (w *Window) touch(a, b, c uint64) {
 
 	switch a >> 32 {
 	case 0, 5:
-		phase = rasm.TouchDown
+		phase = input.TouchDown
 
 		w.contacts |= 1 << id
 	case 1, 6:
-		phase = rasm.TouchUp
+		phase = input.TouchUp
 
 		w.contacts &^= 1 << id
 	case 2:
-		phase = rasm.TouchMove
+		phase = input.TouchMove
 	case 3:
 		w.cancelTouches()
 
@@ -751,7 +752,7 @@ func (w *Window) cancelTouches() {
 
 	for id := range 32 {
 		if w.contacts&(1<<id) != 0 {
-			w.ctx.Touch(id, rasm.TouchCancel, 0, 0, 0, 0)
+			w.ctx.Touch(id, input.TouchCancel, 0, 0, 0, 0)
 		}
 	}
 

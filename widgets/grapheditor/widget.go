@@ -10,6 +10,8 @@ import (
 	"strconv"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/input"
 )
 
 type part int
@@ -125,7 +127,7 @@ func (w *GraphEditor) At(px, py int) Point {
 }
 
 // Press grabs a key or handle, or starts a background pan.
-func (w *GraphEditor) Press(e *rasm.InputEvent) int {
+func (w *GraphEditor) Press(e *input.Event) int {
 	w.pressX, w.pressY = e.X, e.Y
 	w.lastX, w.lastY = e.X, e.Y
 	w.dragging = true
@@ -133,9 +135,9 @@ func (w *GraphEditor) Press(e *rasm.InputEvent) int {
 
 	if w.selected >= 0 && w.target == anchor {
 		switch {
-		case rasm.EvShift(e) && w.selected > 0:
+		case e.Shift() && w.selected > 0:
 			w.target = incoming
-		case rasm.EvCtrl(e) && w.selected+1 < len(w.keys):
+		case e.Ctrl() && w.selected+1 < len(w.keys):
 			w.target = outgoing
 		}
 	}
@@ -146,7 +148,7 @@ func (w *GraphEditor) Press(e *rasm.InputEvent) int {
 }
 
 // Drag translates the view or edits the grabbed point without changing its grab offset.
-func (w *GraphEditor) Drag(e *rasm.InputEvent) int {
+func (w *GraphEditor) Drag(e *input.Event) int {
 	if !w.dragging {
 		return 0
 	}
@@ -196,7 +198,7 @@ func (w *GraphEditor) Drag(e *rasm.InputEvent) int {
 }
 
 // Release ends the gesture and keeps the edited key selected.
-func (w *GraphEditor) Release(e *rasm.InputEvent) int {
+func (w *GraphEditor) Release(e *input.Event) int {
 	if e.X != w.lastX || e.Y != w.lastY {
 		w.Drag(e)
 	}
@@ -207,7 +209,7 @@ func (w *GraphEditor) Release(e *rasm.InputEvent) int {
 }
 
 // Wheel scales both axes around the pointer.
-func (w *GraphEditor) Wheel(e *rasm.InputEvent) int {
+func (w *GraphEditor) Wheel(e *input.Event) int {
 	if e.Delta == 0 || w.dragging {
 		return 0
 	}
@@ -232,8 +234,8 @@ func (w *GraphEditor) Draw(rd *rasm.Renderer) {
 	rd.Fill(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), rd.Theme.Curve.Inner)
 	w.grid(rd)
 
-	ink := rasm.RGBA(rd.Theme.Text)
-	accent := rasm.RGBA(rd.Theme.Selection)
+	ink := colors.RGBA(rd.Theme.Text)
+	accent := colors.RGBA(rd.Theme.Selection)
 
 	accent[3] = 1
 
@@ -351,7 +353,7 @@ func snap(x, step float64) float64 {
 func (w *GraphEditor) grid(rd *rasm.Renderer) {
 	u := rd.Unit()
 	x, y, width, height := w.plot()
-	line := rasm.RGBAAlpha(rd.Theme.Text, 0.15)
+	line := colors.RGBAAlpha(rd.Theme.Text, 0.15)
 
 	ticks(w.lo.Time, w.hi.Time, int(width)/(4*u), func(t float64, label string) {
 		px, _ := w.Position(Point{Time: t})
@@ -376,9 +378,9 @@ func (w *GraphEditor) handle(rd *rasm.Renderer, p, q Point, r float32) {
 
 	x, y := w.Position(p)
 	tx, ty := w.Position(q)
-	rd.R.Line(x, y, tx, ty, rd.Px(), rasm.RGBAAlpha(rd.Theme.Text, 0.6))
-	rd.R.Circle(tx, ty, r, 0, rasm.RGBA(rd.Theme.Text))
-	rd.R.Circle(tx, ty, r*0.6, 0, rasm.RGBA(rd.Theme.Curve.Inner))
+	rd.R.Line(x, y, tx, ty, rd.Px(), colors.RGBAAlpha(rd.Theme.Text, 0.6))
+	rd.R.Circle(tx, ty, r, 0, colors.RGBA(rd.Theme.Text))
+	rd.R.Circle(tx, ty, r*0.6, 0, colors.RGBA(rd.Theme.Curve.Inner))
 }
 
 func (w *GraphEditor) stroke(rd *rasm.Renderer, s [4]Point, color [4]float32) {

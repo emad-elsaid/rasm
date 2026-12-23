@@ -11,6 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	svgcodec "github.com/emad-elsaid/rasm/gpu/imbuf/svg"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/stretchr/testify/require"
@@ -50,7 +51,7 @@ func TestZoomView_Wheel(t *testing.T) {
 	require.Zero(t, ctx.RD.ViewScale)
 
 	ctx.Button(x, y, 2, false, 0)
-	ctx.Motion(x+65, y+27, rasm.Button2)
+	ctx.Motion(x+65, y+27, input.Button2)
 	ctx.Button(x+65, y+27, 2, true, 0)
 
 	_, drawErr = ctx.Render(r, 400, 300, false)
@@ -75,12 +76,12 @@ func TestZoomView_Gesture(t *testing.T) {
 			ctx, r := mount(t, v)
 			anchor := v.World(120, 100)
 
-			ctx.Touch(1, rasm.TouchDown, 100, 100, time.Second, 0)
-			ctx.Touch(2, rasm.TouchDown, 140, 100, time.Second, 0)
-			ctx.Touch(1, rasm.TouchMove, 112-tc.spread, 124, 1010*time.Millisecond, 0)
-			ctx.Touch(2, rasm.TouchMove, 152+tc.spread, 124, 1020*time.Millisecond, 0)
-			ctx.Touch(1, rasm.TouchUp, 112-tc.spread, 124, 1030*time.Millisecond, 0)
-			ctx.Touch(2, rasm.TouchUp, 152+tc.spread, 124, 1040*time.Millisecond, 0)
+			ctx.Touch(1, input.TouchDown, 100, 100, time.Second, 0)
+			ctx.Touch(2, input.TouchDown, 140, 100, time.Second, 0)
+			ctx.Touch(1, input.TouchMove, 112-tc.spread, 124, 1010*time.Millisecond, 0)
+			ctx.Touch(2, input.TouchMove, 152+tc.spread, 124, 1020*time.Millisecond, 0)
+			ctx.Touch(1, input.TouchUp, 112-tc.spread, 124, 1030*time.Millisecond, 0)
+			ctx.Touch(2, input.TouchUp, 152+tc.spread, 124, 1040*time.Millisecond, 0)
 
 			_, drawErr := ctx.Render(r, 400, 300, false)
 			require.NoError(t, drawErr)
@@ -223,17 +224,17 @@ func TestZoomView_Press(t *testing.T) {
 		ctx.Press(x, 5, 0)
 		ctx.Motion(x, y, 0)
 		ctx.Release(x, y, 0)
-		ctx.Press(x-60, y-80, rasm.Alt)
-		ctx.Motion(x+5, y-4, rasm.Alt)
+		ctx.Press(x-60, y-80, input.Alt)
+		ctx.Motion(x+5, y-4, input.Alt)
 
 		_, drawErr := ctx.Render(r, 400, 300, false)
 		require.NoError(t, drawErr)
 		require.Zero(t, length)
 
-		ctx.Release(x+5, y-4, rasm.Alt)
+		ctx.Release(x+5, y-4, input.Alt)
 		require.InDelta(t, 50, length, 0.001)
-		ctx.Press(x, y, rasm.Alt)
-		ctx.Release(x+8, y, rasm.Alt)
+		ctx.Press(x, y, input.Alt)
+		ctx.Release(x+8, y, input.Alt)
 		require.InDelta(t, 4, length, 0.001)
 	})
 
@@ -243,18 +244,18 @@ func TestZoomView_Press(t *testing.T) {
 		v := New(nil, Opt{OnSelect: func(s Selection) { selections = append(selections, s) }})
 		ctx, r := mount(t, v)
 		v.SetView(10, 20, 2)
-		ctx.Press(210, 220, rasm.Shift)
-		ctx.Release(30, 40, rasm.Shift)
+		ctx.Press(210, 220, input.Shift)
+		ctx.Release(30, 40, input.Shift)
 
-		ctx.Press(30, 40, rasm.Ctrl)
-		ctx.Motion(210, 40, rasm.Ctrl)
-		ctx.Motion(210, 100, rasm.Ctrl)
-		ctx.Motion(90, 100, rasm.Ctrl)
-		ctx.Motion(90, 220, rasm.Ctrl)
+		ctx.Press(30, 40, input.Ctrl)
+		ctx.Motion(210, 40, input.Ctrl)
+		ctx.Motion(210, 100, input.Ctrl)
+		ctx.Motion(90, 100, input.Ctrl)
+		ctx.Motion(90, 220, input.Ctrl)
 
 		_, drawErr := ctx.Render(r, 400, 300, false)
 		require.NoError(t, drawErr)
-		ctx.Release(30, 220, rasm.Ctrl)
+		ctx.Release(30, 220, input.Ctrl)
 
 		require.Len(t, selections, 2)
 		require.True(t, selections[0].Contains(Point{70, 70}))
@@ -262,8 +263,8 @@ func TestZoomView_Press(t *testing.T) {
 		require.True(t, selections[1].Contains(Point{20, 70}))
 		clear(selections[1])
 		require.True(t, v.Selection().Contains(Point{20, 70}))
-		ctx.Press(150, 150, rasm.Shift)
-		ctx.Motion(340, 280, rasm.Shift)
+		ctx.Press(150, 150, input.Shift)
+		ctx.Motion(340, 280, input.Shift)
 		ctx.Cancel(0)
 
 		require.Len(t, selections, 2)

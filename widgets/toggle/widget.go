@@ -7,6 +7,7 @@ import (
 	"image"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -67,7 +68,7 @@ func (b *Toggle) Draw(rd *rasm.Renderer) {
 	}
 
 	if b.Emboss {
-		rd.WidgetBut(&w, r, st, b.Corners)
+		rd.Control(&w).Button(r, st, b.Corners)
 	}
 
 	icon := b.Icon
@@ -108,8 +109,8 @@ func (b *Toggle) drawSwitch(rd *rasm.Renderer, r image.Rectangle, w rasm.WCol, o
 	rad := u * .36
 	x, y := float32(r.Min.X), float32(r.Min.Y+r.Max.Y)/2
 	f := rd.Tween("thumb", float32(scalar.Btoi(on)), rd.Theme.Motion.Switch)
-	rd.RoundBox(x, y-rad, 1.6*u, 2*rad, rad, rasm.CnrAll, rasm.RGBA(w.Inner))
-	rd.R.Circle(x+rad+f*(1.6*u-2*rad), y, rad*.75, 0, rasm.RGBA(w.Text))
+	rd.RoundBox(x, y-rad, 1.6*u, 2*rad, rad, rasm.CnrAll, colors.RGBA(w.Inner))
+	rd.R.Circle(x+rad+f*(1.6*u-2*rad), y, rad*.75, 0, colors.RGBA(w.Text))
 
 	r.Min.X += scalar.IRound(1.6 * u)
 	rd.TextIn(r, b.Label, w.Text, rasm.AlignLeft, false)

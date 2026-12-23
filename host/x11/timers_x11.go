@@ -12,7 +12,6 @@ import (
 
 type windowTimer struct {
 	id   int
-	key  int64
 	due  time.Time
 	user bool
 	fn   func() // host timer callback (Host.After)

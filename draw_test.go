@@ -125,33 +125,25 @@ func TestShadeColors4(t *testing.T) {
 	require.Equal(t, [4]uint8{230, 0, 108, 200}, down)
 }
 
-func TestRenderer_WidgetBut(t *testing.T) {
+func TestControlPaint_Button(t *testing.T) {
 	r := gpu.NewRaster(60, 40)
 	w := WCol{Inner: [4]uint8{10, 20, 30, 255}, Outline: [4]uint8{50, 60, 70, 255}}
-	testFrame(r).WidgetBut(&w, image.Rect(10, 10, 50, 30), 0, CnrAll)
+	testFrame(r).Control(&w).Button(image.Rect(10, 10, 50, 30), 0, CnrAll)
 	// the inner shape fills the middle
 	require.Equal(t, uint32(0x000A141E), pixel(r, 30, 20))
 	// and nothing paints outside the rect
 	require.Zero(t, pixel(r, 5, 5))
 }
 
-func TestRenderer_WidgetProgress(t *testing.T) {
+func TestControlPaint_Progress(t *testing.T) {
 	r := gpu.NewRaster(60, 20)
 	w := WCol{
 		Inner: [4]uint8{10, 20, 30, 255}, Item: [4]uint8{200, 100, 50, 255},
 		Outline: [4]uint8{1, 2, 3, 255},
 	}
-	testFrame(r).WidgetProgress(&w, image.Rect(0, 0, 60, 20), CnrAll, 0.5)
+	testFrame(r).Control(&w).Progress(image.Rect(0, 0, 60, 20), CnrAll, 0.5)
 	// the bar covers the left half in the item color
 	require.Equal(t, uint32(0x00C86432), pixel(r, 10, 10))
 	// the rest stays the inner color
 	require.Equal(t, uint32(0x000A141E), pixel(r, 50, 10))
-}
-
-func TestARGB(t *testing.T) {
-	o := ARGB(0x80FF8000)
-	require.InDelta(t, 1.0, float64(o[0]), 1e-6)
-	require.InDelta(t, 128.0/255.0, float64(o[1]), 1e-6)
-	require.InDelta(t, 0.0, float64(o[2]), 1e-6)
-	require.InDelta(t, 128.0/255.0, float64(o[3]), 1e-6)
 }

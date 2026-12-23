@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/ebitengine/purego/objc"
-	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 )
 
 func track(view objc.ID) {
@@ -55,7 +55,7 @@ func key(view objc.ID, sel objc.SEL, e objc.ID) {
 		return
 	}
 
-	if mods&rasm.Ctrl == 0 && w.ctx.ImeTextFocus() {
+	if mods&input.Ctrl == 0 && w.ctx.ImeTextFocus() {
 		w.command = false
 
 		send(view, "interpretKeyEvents:", send(class("NSArray"), "arrayWithObject:", e))
@@ -72,7 +72,7 @@ func key(view objc.ID, sel objc.SEL, e objc.ID) {
 	s := text(send(e, "characters"))
 	r, _ := utf8.DecodeRuneInString(s)
 
-	if mods&rasm.Ctrl != 0 || unicode.IsControl(r) || (r >= 0xf700 && r <= 0xf8ff) {
+	if mods&input.Ctrl != 0 || unicode.IsControl(r) || (r >= 0xf700 && r <= 0xf8ff) {
 		s = ""
 	}
 

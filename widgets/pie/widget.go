@@ -11,7 +11,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
@@ -96,7 +98,7 @@ func OpenPie(ctx *rasm.Context, items []rasm.MenuItem, title string, atX, atY in
 	}
 
 	w := New(ctx, items, opt)
-	ctx.OpenPopup(w, ctx.Root, nil)
+	ctx.Popups.Open(w, ctx.Root, nil)
 	ctx.AnimBegin(w)
 }
 
@@ -320,7 +322,7 @@ func piePick(n *Pie, i int) {
 	}
 
 	if i < 0 || i >= len(n.items) || n.items[i].Enabled == 0 {
-		ctx.ClosePopups()
+		ctx.Popups.CloseAll()
 
 		return
 	}
@@ -330,7 +332,7 @@ func piePick(n *Pie, i int) {
 		sub := rasm.MenuSpecCopy(n.items[i].Sub)
 		title := n.items[i].Text
 
-		ctx.ClosePopups()
+		ctx.Popups.CloseAll()
 		OpenPie(ctx, sub, title, rasm.PlaceNone, rasm.PlaceNone)
 
 		return
@@ -340,7 +342,7 @@ func piePick(n *Pie, i int) {
 	data, _ := menu.ItemPayload(n.items[i])
 	ref := n.items[i].Ref
 
-	ctx.ClosePopups()
+	ctx.Popups.CloseAll()
 
 	switch {
 	case fn != nil:
@@ -351,7 +353,7 @@ func piePick(n *Pie, i int) {
 }
 
 // PointerMove tracks the pointer direction and highlights its sector.
-func (n *Pie) PointerMove(e *rasm.InputEvent) int {
+func (n *Pie) PointerMove(e *input.Event) int {
 	ix := float32(e.X - n.initX)
 	iy := float32(e.Y - n.initY)
 
@@ -364,7 +366,7 @@ func (n *Pie) PointerMove(e *rasm.InputEvent) int {
 	// the center sector tracks the pointer direction
 	if hot != n.Hot || n.dirValid || wasValid {
 		n.Hot = hot
-		rasm.Invalidate(n)
+		n.Invalidate()
 
 		return 1
 	}
@@ -389,15 +391,15 @@ func pieDrawDisk(rd *rasm.Renderer, cx, cy, start, angle, rIn, rOut float32, c [
 }
 
 // Press picks the sector in the pointer direction.
-func (n *Pie) Press(e *rasm.InputEvent) int {
+func (n *Pie) Press(e *input.Event) int {
 	piePick(n, pieDirHot(n, e.X, e.Y))
 
 	return 1
 }
 
 // Key handles directional number keys and letter accelerators.
-func (n *Pie) Key(e *rasm.InputEvent) int {
-	if !n.clickStyle && rasm.KeysymIs(e.Keysym, n.key) {
+func (n *Pie) Key(e *input.Event) int {
+	if !n.clickStyle && input.KeysymIs(e.Keysym, n.key) {
 		return 1 // auto-repeat of the held pie key
 	}
 
@@ -417,7 +419,7 @@ func (n *Pie) Key(e *rasm.InputEvent) int {
 	}
 
 	// Letters activate matching items with no modifier other than optional Alt.
-	if e.Mods&(rasm.Shift|rasm.Ctrl) == 0 {
+	if e.Mods&(input.Shift|input.Ctrl) == 0 {
 		ch, size := utf8.DecodeRuneInString(e.Text)
 		if size > 0 && size == len(e.Text) && unicode.IsLetter(ch) {
 			ch = unicode.ToLower(ch)
@@ -433,7 +435,7 @@ func (n *Pie) Key(e *rasm.InputEvent) int {
 		}
 	}
 
-	if rasm.KeysymIs(e.Keysym, "Return") || rasm.KeysymIs(e.Keysym, "KP_Enter") {
+	if input.KeysymIs(e.Keysym, "Return") || input.KeysymIs(e.Keysym, "KP_Enter") {
 		piePick(n, n.Hot)
 
 		return 1
@@ -443,8 +445,8 @@ func (n *Pie) Key(e *rasm.InputEvent) int {
 }
 
 // KeyUp switches a quick tap without dragging to click mode or confirms the held selection.
-func (n *Pie) KeyUp(e *rasm.InputEvent) int {
-	if n.clickStyle || !rasm.KeysymIs(e.Keysym, n.key) {
+func (n *Pie) KeyUp(e *input.Event) int {
+	if n.clickStyle || !input.KeysymIs(e.Keysym, n.key) {
 		return 0
 	}
 
@@ -527,7 +529,7 @@ func pieDrawCenter(rd *rasm.Renderer, n *Pie, uu float32) {
 	// Highlight the pointer's sector inside the ring.
 	rIn, rOut := pieThreshold(n), (12+7)*rasm.RendererOf(n).Scale()
 
-	c = rasm.RGBA(rd.Theme.PieMenu.Inner)
+	c = colors.RGBA(rd.Theme.PieMenu.Inner)
 	pieDrawDisk(rd, n.cx, n.cy, 0, 2*float32(math.Pi), rIn, rOut, c)
 
 	if n.dirValid {
@@ -546,11 +548,11 @@ func pieDrawCenter(rd *rasm.Renderer, n *Pie, uu float32) {
 
 		angle := float32(math.Atan2(float64(n.dir[1]), float64(n.dir[0])))
 
-		c = rasm.RGBA(rd.Theme.PieMenu.InnerSel)
+		c = colors.RGBA(rd.Theme.PieMenu.InnerSel)
 		pieDrawDisk(rd, n.cx, n.cy, angle-rng/2, rng, rIn, rOut, c)
 	}
 
-	c = rasm.RGBA(rd.Theme.PieMenu.Outline)
+	c = colors.RGBA(rd.Theme.PieMenu.Outline)
 	rd.R.Ellipse(n.cx, n.cy, rIn, rIn, 1, c)
 	rd.R.Ellipse(n.cx, n.cy, rOut, rOut, 1, c)
 
@@ -585,7 +587,7 @@ func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 			rd.ShadowRect(r, rasm.WidgetRadius(&w))
 		}
 
-		rd.WidgetBut(&w, r, 0, rasm.CnrAll)
+		rd.Control(&w).Button(r, 0, rasm.CnrAll)
 
 		start, end := pieAccelRange(it.Text, n.accel[i])
 		rd.TextUnderlineRange(start, end)

@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/row"
@@ -103,7 +104,7 @@ func (v *demo) frame() {
 	v.view.RequestFrame(time.Second / 60)
 }
 
-func (v *demo) press(e *rasm.InputEvent) int {
+func (v *demo) press(e *input.Event) int {
 	v.spin(false)
 
 	v.x, v.y = float32(e.Lx), float32(e.Ly)
@@ -111,7 +112,7 @@ func (v *demo) press(e *rasm.InputEvent) int {
 	return 1
 }
 
-func (v *demo) move(e *rasm.InputEvent) int {
+func (v *demo) move(e *input.Event) int {
 	if v.view.Ctx().Grab != &v.view.Base {
 		return 0
 	}
@@ -127,7 +128,7 @@ func (v *demo) move(e *rasm.InputEvent) int {
 	return 1
 }
 
-func (v *demo) wheel(e *rasm.InputEvent) int {
+func (v *demo) wheel(e *input.Event) int {
 	v.zoom = min(3, max(0.35, v.zoom*float32(math.Exp(float64(e.WheelY)*0.1))))
 	v.view.Redraw()
 

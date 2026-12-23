@@ -8,7 +8,9 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 )
@@ -49,9 +51,10 @@ func (*Sidebar) WidgetInfo() rasm.Metadata {
 }
 
 type rotKey struct {
-	text string
-	size float32
-	rgb  uint32
+	text, family string
+	flags        int
+	size         float32
+	rgb          uint32
 }
 
 type rotEntry struct {
@@ -59,27 +62,6 @@ type rotEntry struct {
 	img    *gpu.Pixmap
 	ox     int
 	ascent int
-}
-
-// rotHash combines the text, size and color into a cache key.
-func rotHash(rd *rasm.Renderer, s, family string, size float32, c [4]uint8) rotKey {
-	h := uint64(1469598103934665603)
-	for i := range len(s) {
-		h = (h ^ uint64(s[i])) * 1099511628211
-	}
-
-	for i := range len(family) {
-		h = (h ^ uint64(family[i])) * 1099511628211
-	}
-
-	h = (h ^ uint64(size*64)) * 1099511628211
-	h = (h ^ uint64(rd.TextMode())) * 1099511628211
-
-	rgb := uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
-
-	h = (h ^ uint64(rgb)) * 1099511628211
-
-	return rotKey{s, size, uint32(h&0xffffffff) ^ uint32(h>>32)}
 }
 
 // -- sidebar region ---------------------------------------------------
@@ -232,12 +214,12 @@ func (n *Sidebar) Hit(x, y int) *rasm.Base {
 }
 
 // Press switches to the clicked category tab.
-func (n *Sidebar) Press(e *rasm.InputEvent) int {
+func (n *Sidebar) Press(e *input.Event) int {
 	i := sidebarTabAt(rasm.RendererOf(n), n, e.X, e.Y)
 	if i >= 0 && i != n.Current {
 		n.Current = i
-		rasm.Relayout(n)
-		rasm.Invalidate(n)
+		n.Relayout()
+		n.Invalidate()
 		rasm.Emit(n, rasm.EvChange, nil, float64(i), 0)
 	}
 
@@ -249,11 +231,11 @@ func (n *Sidebar) Press(e *rasm.InputEvent) int {
 }
 
 // Wheel cycles categories with Ctrl held when at least two are available.
-func (n *Sidebar) Wheel(e *rasm.InputEvent) int {
+func (n *Sidebar) Wheel(e *input.Event) int {
 	cats := sidebarCategories(n)
 	count := len(cats)
 
-	if e.Mods&rasm.Ctrl == 0 || count < 2 {
+	if e.Mods&input.Ctrl == 0 || count < 2 {
 		return 0
 	}
 
@@ -263,8 +245,8 @@ func (n *Sidebar) Wheel(e *rasm.InputEvent) int {
 	}
 
 	n.Current = (n.Current + d) % count
-	rasm.Relayout(n)
-	rasm.Invalidate(n)
+	n.Relayout()
+	n.Invalidate()
 	rasm.Emit(n, rasm.EvChange, nil, float64(n.Current), 0)
 
 	return 1
@@ -297,7 +279,7 @@ func (n *Sidebar) Draw(rd *rasm.Renderer) {
 
 		style = rd.ItemState(i, style, scalar.Btoi(active)*rasm.STSelect)
 
-		fill, line := rasm.RGBA(style.Inner), rasm.RGBA(style.Outline)
+		fill, line := colors.RGBA(style.Inner), colors.RGBA(style.Outline)
 		x, y, w, h := r.Min.X, r.Min.Y, r.Dx(), r.Dy()
 		rd.R.WidgetBase(&gpu.WidgetBase{
 			Rect: [4]float32{float32(x), float32(y), float32(w), float32(h)},
@@ -343,13 +325,18 @@ func regionOverlaps(n *rasm.Base) bool {
 
 // textRotated draws text a quarter turn clockwise.
 func (n *Sidebar) textRotated(rd *rasm.Renderer, bx, by float32, s string, color [4]uint8) {
-	size := rd.FontSize()
-	key := rotHash(rd, s, rd.FontFamily(), size, color)
+	key := rotKey{
+		text:   s,
+		family: rd.FontFamily(),
+		size:   rd.FontSize(),
+		flags:  int(rd.TextMode() &^ gpu.TextLCD),
+		rgb:    uint32(color[0])<<16 | uint32(color[1])<<8 | uint32(color[2]),
+	}
 	gen := rd.TextResources().TextGeneration()
 
 	e := n.rotCache[key]
 	if e == nil || e.gen != gen {
-		run, _ := rd.TextResources().PrepareText(rd.FontFamily(), int(rd.TextMode()&^gpu.TextLCD), size, s)
+		run, _ := rd.TextResources().PrepareText(key.family, key.flags, key.size, key.text)
 		mask, mw, mh, ox, ascent, ok := run.Mask()
 
 		if !ok {
@@ -360,7 +347,7 @@ func (n *Sidebar) textRotated(rd *rasm.Renderer, bx, by float32, s string, color
 			W: mh, H: mw, Format: gpu.PixmapARGB,
 			PX: make([]uint32, mh*mw),
 		}
-		rgb := uint32(color[0])<<16 | uint32(color[1])<<8 | uint32(color[2])
+		rgb := key.rgb
 
 		for my := range mh {
 			for mx := range mw {

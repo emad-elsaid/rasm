@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/canvas"
@@ -29,11 +30,11 @@ func TestProgress_Draw(t *testing.T) {
 	p.X, p.Y, p.W, p.H = 0, 0, 100, 20
 	p.Draw(rd)
 
-	fill := rasm.RGBA(rd.ThemeSnapshot().Progress.Item)
+	fill := colors.RGBA(rd.ThemeSnapshot().Progress.Item)
 	px := pixelAtRow10(r, 10)
 	require.InDelta(t, fill[2], float64(px&0xFF)/255, 0.02, "the left half is the bar color")
 
-	track := rasm.RGBA(rd.ThemeSnapshot().Progress.Inner)
+	track := colors.RGBA(rd.ThemeSnapshot().Progress.Inner)
 
 	px = pixelAtRow10(r, 90)
 

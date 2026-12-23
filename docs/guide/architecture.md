@@ -161,7 +161,7 @@ empty if the widget is already mounted. `SetHeader` ignores mounted widgets
 and clears capture, focus and popups from the previous header when replacing
 it. `Add` and `AddAt` return false for live roots and headers. Ordinary
 children can move between containers. Use these operations rather than writing
-`Parent`, `Kids` or `CtxRoot` directly.
+`Parent` or `Kids` directly.
 
 `rasm.Base` manages tree membership, geometry, layout invalidation, input routing,
 and lifecycle. A setting belongs on `Base` only if it makes sense for every

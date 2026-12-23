@@ -6,8 +6,10 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
 
@@ -92,14 +94,14 @@ func TestCount(t *testing.T) {
 		}
 
 		Set(c, 0, pts, len(pts))
-		c.Press(&rasm.InputEvent{X: 100, Y: 100, Mods: rasm.Ctrl})
+		c.Press(&input.Event{X: 100, Y: 100, Mods: input.Ctrl})
 		require.Equal(t, 64, c.Selected())
-		c.Drag(&rasm.InputEvent{X: 100, Y: 50})
+		c.Drag(&input.Event{X: 100, Y: 50})
 		c.Draw(rd)
 		require.InDelta(t, float32(0.75), Evaluate(c, 0, 0.5), 0)
 		c.RemoveSelected()
 		require.Equal(t, 64, Count(c, 0))
-		require.Zero(t, c.Drag(&rasm.InputEvent{}))
+		require.Zero(t, c.Drag(&input.Event{}))
 	})
 
 	t.Run("CurveInteractionAndHitTests", func(t *testing.T) {
@@ -108,36 +110,36 @@ func TestCount(t *testing.T) {
 		curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 200
 
 		// a click on the identity curve adds a point there
-		require.Equal(t, 1, curve.Press(&rasm.InputEvent{X: 120, Y: 120}))
+		require.Equal(t, 1, curve.Press(&input.Event{X: 120, Y: 120}))
 		require.Equal(t, 3, Count(curve, 0))
 		require.Equal(t, 2, curve.Selected())
 		require.Equal(t, 2, curve.data.drag)
 
-		// dragging moves it; rasm.Ctrl snaps to the 1/8 grid
-		require.Equal(t, 1, curve.Drag(&rasm.InputEvent{X: 70, Y: 170, Mods: rasm.Ctrl}))
+		// dragging moves it; input.Ctrl snaps to the 1/8 grid
+		require.Equal(t, 1, curve.Drag(&input.Event{X: 70, Y: 170, Mods: input.Ctrl}))
 
 		xy, _ := Get(curve, 0, 2)
 		require.InDelta(t, 0.25, xy[0], 1e-6)
 		require.InDelta(t, 0.25, xy[1], 1e-6)
-		require.Equal(t, 1, curve.Release(&rasm.InputEvent{}))
+		require.Equal(t, 1, curve.Release(&input.Event{}))
 		require.Equal(t, 2, curve.Selected()) // selection survives the release
 		require.Equal(t, -1, curve.data.drag)
 
 		// pressing an existing point selects it (hit test), Delete removes it
-		require.Equal(t, 1, curve.Press(&rasm.InputEvent{X: 70, Y: 170}))
+		require.Equal(t, 1, curve.Press(&input.Event{X: 70, Y: 170}))
 		require.Equal(t, 2, curve.Selected())
-		require.Equal(t, 1, curve.Key(&rasm.InputEvent{Keysym: "Delete"}))
+		require.Equal(t, 1, curve.Key(&input.Event{Keysym: "Delete"}))
 		require.Equal(t, 2, Count(curve, 0))
 		require.Equal(t, -1, curve.Selected())
 
 		// the two ends cannot be removed
-		require.Equal(t, 1, curve.Press(&rasm.InputEvent{X: 20, Y: 220}))
+		require.Equal(t, 1, curve.Press(&input.Event{X: 20, Y: 220}))
 		require.Equal(t, 0, curve.Selected())
 		curve.RemoveSelected()
 		require.Equal(t, 2, Count(curve, 0))
 
-		// rasm.Ctrl+click off the curve adds at the pointer
-		require.Equal(t, 1, curve.Press(&rasm.InputEvent{X: 170, Y: 40, Mods: rasm.Ctrl}))
+		// input.Ctrl+click off the curve adds at the pointer
+		require.Equal(t, 1, curve.Press(&input.Event{X: 170, Y: 40, Mods: input.Ctrl}))
 		require.Equal(t, 3, Count(curve, 0))
 
 		xy, _ = Get(curve, 0, 2)
@@ -159,7 +161,7 @@ func TestCount(t *testing.T) {
 
 			want := Evaluate(curve, 0, fx)
 			y := 20 + int((1-want)*200+0.5)
-			require.Equal(t, 1, curve.Press(&rasm.InputEvent{X: 20 + int(fx*200), Y: y}))
+			require.Equal(t, 1, curve.Press(&input.Event{X: 20 + int(fx*200), Y: y}))
 			require.Equal(t, len(pts)+1, Count(curve, 0))
 
 			xy, _ := Get(curve, 0, len(pts))
@@ -187,7 +189,7 @@ func TestCurve_Draw(t *testing.T) {
 	curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 160
 	curve.Draw(rd)
 
-	back := rasm.RGBA(rd.ThemeSnapshot().Curve.Inner)
+	back := colors.RGBA(rd.ThemeSnapshot().Curve.Inner)
 	// above the identity curve is the backdrop, below it the fill
 	above := pixel(r, 40, 40)
 	below := pixel(r, 190, 150)

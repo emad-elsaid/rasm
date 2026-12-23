@@ -186,11 +186,11 @@ func TestContext_FrameNodes(t *testing.T) {
 		pop := column.New(column.Opt{})
 		child := newFrameProbe()
 		pop.Add(child)
-		ctx.OpenPopup(pop, ctx.Root, nil)
-		require.Equal(t, 1, ctx.PopupCount())
-		ctx.ClosePopups()
+		ctx.Popups.Open(pop, ctx.Root, nil)
+		require.Equal(t, 1, ctx.Popups.Len())
+		ctx.Popups.CloseAll()
 
-		require.Zero(t, ctx.PopupCount())
+		require.Zero(t, ctx.Popups.Len())
 		require.Equal(t, 1, child.frees, "a popup's children are freed, not detached")
 	})
 }

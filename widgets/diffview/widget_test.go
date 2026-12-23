@@ -27,6 +27,10 @@ func TestNew(t *testing.T) {
 			before := s.Frame().Pixels()
 
 			require.Equal(t, 2, w.HunkCount())
+
+			first, ok := w.Hunk(0)
+			require.True(t, ok)
+			require.Equal(t, "@@ -1,3 +1,2 @@", first.Header)
 			require.Len(t, w.rows, tc.count)
 
 			if tc.mode == SideBySide {

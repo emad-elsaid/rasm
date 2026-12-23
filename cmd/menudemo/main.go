@@ -84,7 +84,7 @@ func main() {
 		log.Print(err)
 	}
 
-	fmt.Printf("live frames=%d popups=%d\n", win.Frames(), ctx.PopupCount())
+	fmt.Printf("live frames=%d popups=%d\n", win.Frames(), ctx.Popups.Len())
 }
 
 func buildMenuBar(root *column.Column) *menubutton.Menubutton {
@@ -143,7 +143,7 @@ func showMenu(ctx *rasm.Context, file *rasm.Base, win rasm.HostWindow) (*menuw.M
 	}, menuw.Opt{Title: "File", Current: "Auto Save"})
 
 	menu.Placement().AtX, menu.Placement().AtY = 300, 90
-	ctx.OpenPopup(menu, file, nil)
+	ctx.Popups.Open(menu, file, nil)
 
 	menu.Hot = 1 // Open... hovered; Auto Save stays the current item
 
@@ -204,7 +204,7 @@ func checkPie(win rasm.HostWindow, ctx *rasm.Context) {
 	W, H := win.GetSize()
 	theme := win.Renderer().ThemeSnapshot()
 
-	ctx.ClosePopups()
+	ctx.Popups.CloseAll()
 	ctx.HideTooltip()
 
 	ctx.Hover = nil
@@ -220,7 +220,7 @@ func checkPie(win rasm.HostWindow, ctx *rasm.Context) {
 		{Text: "Snap", Checked: -1, Enabled: 1},
 		{Text: "Select", Checked: -1, Enabled: 1},
 	}, piew.Opt{Title: "Mesh"})
-	ctx.OpenPopup(pie, ctx.Root, nil)
+	ctx.Popups.Open(pie, ctx.Root, nil)
 	ctx.AnimBegin(pie)
 	ctx.Motion(W/2+60, H/2, 0) // the East sector and item
 

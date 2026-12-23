@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	pane "github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/areaheader"
@@ -103,7 +104,6 @@ func testScreen() *Screen {
 type screenEvent struct {
 	node *rasm.Base
 	kind int
-	ref  any
 	a, b float64
 }
 
@@ -127,9 +127,9 @@ func newScreenRig(t *testing.T, w int) *screenRig {
 
 	rig.ctx = rasm.NewContext(scr)
 	rig.ctx.Tap = func(e rasm.Event) {
-		n, kind, ref, a, b := rawOf(e)
+		n, kind, _, a, b := rawOf(e)
 
-		rig.events = append(rig.events, screenEvent{n, kind, ref, a, b})
+		rig.events = append(rig.events, screenEvent{n, kind, a, b})
 	}
 	rig.ctx.Configure(w, h)
 	rig.layout()
@@ -274,7 +274,7 @@ func TestScreen_Area(t *testing.T) {
 
 		// the divider is the vertical edge at screen x = 300
 		winY := 400 - 1 - 100
-		require.Equal(t, rasm.CursorEW, r.scr.CursorAt(300, winY))
+		require.Equal(t, input.CursorEW, r.scr.CursorAt(300, winY))
 		r.ctx.Press(300, winY, 0)
 		require.Equal(t, opMove, r.scr.op)
 		r.ctx.Motion(250, winY, 0)
@@ -430,7 +430,7 @@ func TestScreen_Changed(t *testing.T) {
 		// the sidebar's left edge is its action zone
 		r.take()
 		r.ctx.Press(sb.X, 200, 0)
-		require.Equal(t, rasm.CursorEW, a.CursorAt(0, 0))
+		require.Equal(t, input.CursorEW, a.CursorAt(0, 0))
 		r.ctx.Motion(sb.X-20, 200, 0)
 		r.ctx.Release(sb.X-20, 200, 0)
 
@@ -452,7 +452,7 @@ func TestScreen_SetTransparent(t *testing.T) {
 	screen := r.scr
 	screen.SetTransparent(true)
 	require.True(t, screen.Transparent())
-	rasm.Relayout(r.scr)
+	r.scr.Relayout()
 	r.layout()
 	require.NotNil(t, findEvent(r.take(), r.scr, rasm.EvConfigure))
 	require.NotNil(t, SplitArea(a, AxisV, 0.4))
@@ -471,10 +471,10 @@ func TestScreen_Press(t *testing.T) {
 	corner := pane.ToWindow(rasm.NodeRect(r.scr), &image.Rectangle{Min: tot.Min, Max: tot.Min})
 	r.take()
 	// Shift-drag on a corner duplicates the area into a new window
-	r.ctx.Press(corner.Min.X, corner.Min.Y, rasm.Shift)
+	r.ctx.Press(corner.Min.X, corner.Min.Y, input.Shift)
 	require.Equal(t, opWindow, r.scr.op)
-	r.ctx.Motion(corner.Min.X+40, corner.Min.Y+5, rasm.Shift)
-	r.ctx.Release(corner.Min.X+40, corner.Min.Y+5, rasm.Shift)
+	r.ctx.Motion(corner.Min.X+40, corner.Min.Y+5, input.Shift)
+	r.ctx.Release(corner.Min.X+40, corner.Min.Y+5, input.Shift)
 
 	e := findEvent(r.take(), a, rasm.EvArea)
 	require.NotNil(t, e)
@@ -562,7 +562,7 @@ func TestScreen_ResizeOnly(t *testing.T) {
 	require.True(t, screen.ResizeOnly())
 	r.layout()
 	// Resize-only mode drops action zones when the area moves or becomes stale and lays out again.
-	rasm.Relayout(r.scr.area(0))
+	r.scr.area(0).Relayout()
 	r.layout()
 	require.Nil(t, a.ActionZoneAt(a.Bounds.Max.X, a.Bounds.Max.Y))
 
@@ -572,7 +572,7 @@ func TestScreen_ResizeOnly(t *testing.T) {
 	require.Equal(t, opNone, r.scr.op)
 	r.ctx.Release(corner.Min.X, corner.Min.Y, 0)
 	// the edge still moves
-	require.Equal(t, rasm.CursorEW, r.scr.CursorAt(300, 200))
+	require.Equal(t, input.CursorEW, r.scr.CursorAt(300, 200))
 	screen.SetResizeOnly(false)
 	require.False(t, screen.ResizeOnly())
 }
@@ -586,7 +586,7 @@ func TestEdgeAlignTolerance(t *testing.T) {
 	require.InDelta(t, pane.HeaderHeight*1.25, areaJointolenceY(rd), 1e-6)
 }
 
-type areaShape struct{ x1, y1, x3, y3 int }
+type areaShape [4]int
 
 func screenShapes(r *screenRig) ([]areaShape, int, int) {
 	var out []areaShape
@@ -756,7 +756,7 @@ func TestScreen_Hit(t *testing.T) {
 	// the window point of that corner hits the screen (favoring action zones)
 	corner := pane.ToWindow(rasm.NodeRect(r.scr), &image.Rectangle{Min: tot.Min, Max: tot.Min})
 	require.Same(t, &r.scr.Base, r.ctx.HitAt(corner.Min.X, corner.Min.Y))
-	require.Equal(t, rasm.CursorCrosshair, r.scr.CursorAt(corner.Min.X, corner.Min.Y))
+	require.Equal(t, input.CursorCrosshair, r.scr.CursorAt(corner.Min.X, corner.Min.Y))
 }
 
 func TestAreaByEditor(t *testing.T) {
@@ -942,7 +942,7 @@ func TestAreaFull(t *testing.T) {
 		r.layout()
 
 		// Ctrl+Space maximizes the area, hiding the other
-		require.Equal(t, 1, r.scr.area(0).Key(&rasm.InputEvent{Keysym: "space", Mods: rasm.Ctrl}))
+		require.Equal(t, 1, r.scr.area(0).Key(&input.Event{Keysym: "space", Mods: input.Ctrl}))
 		r.layout()
 		require.Equal(t, ScreenMaximized, r.scr.state)
 		require.Equal(t, ScreenMaximized, r.scr.area(0).FullMode())
@@ -952,13 +952,13 @@ func TestAreaFull(t *testing.T) {
 		require.Equal(t, "maximized", AreaFull(r.scr.area(0)))
 
 		// again restores
-		require.Equal(t, 1, r.scr.area(0).Key(&rasm.InputEvent{Keysym: "space", Mods: rasm.Ctrl}))
+		require.Equal(t, 1, r.scr.area(0).Key(&input.Event{Keysym: "space", Mods: input.Ctrl}))
 		r.layout()
 		require.Equal(t, ScreenNormal, r.scr.state)
 		require.True(t, r.scr.area(1).Visible())
 
 		// Ctrl+Alt+Space: focus mode hides the header
-		require.Equal(t, 1, r.scr.area(0).Key(&rasm.InputEvent{Keysym: "space", Mods: rasm.Ctrl | rasm.Alt}))
+		require.Equal(t, 1, r.scr.area(0).Key(&input.Event{Keysym: "space", Mods: input.Ctrl | input.Alt}))
 		r.layout()
 		require.Equal(t, ScreenFull, r.scr.state)
 
@@ -967,7 +967,7 @@ func TestAreaFull(t *testing.T) {
 		require.Equal(t, 0, region.FlagFullscreen&pane.RgnFlagHidden) // the state to come back to
 		require.False(t, r.scr.area(1).Visible())
 
-		require.Equal(t, 1, r.scr.area(0).Key(&rasm.InputEvent{Keysym: "space", Mods: rasm.Ctrl}))
+		require.Equal(t, 1, r.scr.area(0).Key(&input.Event{Keysym: "space", Mods: input.Ctrl}))
 		r.layout()
 		require.Equal(t, ScreenNormal, r.scr.state)
 		require.Equal(t, 0, region.Flag&pane.RgnFlagHidden)
@@ -1167,19 +1167,19 @@ func TestScreen_Release(t *testing.T) {
 				menu.Bind(r.ctx)
 			}
 
-			e := &rasm.InputEvent{X: 2, Y: 2, Mods: rasm.FromTouch}
+			e := &input.Event{X: 2, Y: 2, Mods: input.FromTouch}
 			r.scr.Press(e)
 			require.Equal(t, opJoin, r.scr.op)
 			r.scr.Release(e)
 
 			if mode == "custom" {
 				require.Equal(t, 1, calls)
-				require.Zero(t, r.ctx.PopupCount())
+				require.Zero(t, r.ctx.Popups.Len())
 
 				return
 			}
 
-			require.Equal(t, 1, r.ctx.PopupCount())
+			require.Equal(t, 1, r.ctx.Popups.Len())
 		})
 	}
 }
@@ -1451,7 +1451,7 @@ func TestScreen_Arrange(t *testing.T) {
 		require.True(t, pane.RegionSetHotkey(hdr, "n"))
 		r.take()
 
-		require.Equal(t, 1, a.Key(&rasm.InputEvent{Keysym: "n"}))
+		require.Equal(t, 1, a.Key(&input.Event{Keysym: "n"}))
 		r.layout()
 		require.Equal(t, 0, hdr.H)
 
@@ -1462,7 +1462,7 @@ func TestScreen_Arrange(t *testing.T) {
 		require.InDelta(t, 1.0, e.b, 0)  // b = hidden
 		require.NotNil(t, findEvent(ev, r.scr, rasm.EvChange))
 
-		require.Equal(t, 1, a.Key(&rasm.InputEvent{Keysym: "n"}))
+		require.Equal(t, 1, a.Key(&input.Event{Keysym: "n"}))
 		r.layout()
 		require.Equal(t, 26, hdr.H)
 	})

@@ -15,6 +15,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
 	"github.com/emad-elsaid/rasm/host"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	curvew "github.com/emad-elsaid/rasm/widgets/curve"
 	"github.com/emad-elsaid/rasm/widgets/histogram"
@@ -201,18 +202,18 @@ func checkEditorValues(ramp *rampw.Ramp, curve *curvew.Curve) {
 func exerciseEditors(ramp *rampw.Ramp, curve *curvew.Curve, normal *normalw.Normal, ncy int) {
 	// interaction: add a ramp stop, add a curve point, aim the ball
 	before := rampw.Count(ramp)
-	ramp.Press(&rasm.InputEvent{X: ramp.X + ramp.W/2, Mods: rasm.Ctrl})
+	ramp.Press(&input.Event{X: ramp.X + ramp.W/2, Mods: input.Ctrl})
 	demoutil.Check("Ctrl+click adds a ramp stop", rampw.Count(ramp) == before+1)
-	ramp.Release(&rasm.InputEvent{})
+	ramp.Release(&input.Event{})
 
 	beforePts := curvew.Count(curve, 0)
-	curve.Press(&rasm.InputEvent{
-		X: curve.X + curve.W/2, Y: curve.Y + curve.H/2, Mods: rasm.Ctrl,
+	curve.Press(&input.Event{
+		X: curve.X + curve.W/2, Y: curve.Y + curve.H/2, Mods: input.Ctrl,
 	})
 	demoutil.Check("Ctrl+click adds a curve point", curvew.Count(curve, 0) == beforePts+1)
-	curve.Release(&rasm.InputEvent{})
+	curve.Release(&input.Event{})
 
-	normal.Press(&rasm.InputEvent{X: normal.X + normal.W, Y: ncy})
+	normal.Press(&input.Event{X: normal.X + normal.W, Y: ncy})
 	demoutil.Check("normal ball maps the rim to +X",
 		math.Abs(float64(normal.Color[0])-1) < 1e-4 &&
 			math.Abs(float64(normal.Color[2])) < 1e-4)

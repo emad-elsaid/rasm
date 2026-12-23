@@ -5,8 +5,8 @@ package main
 import (
 	"testing"
 
-	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/logview"
 	"github.com/stretchr/testify/require"
 )
@@ -37,7 +37,7 @@ func TestBuildLog(t *testing.T) {
 	s.Frame()
 	require.Equal(t, 2, logs.Len())
 
-	s.Key("", "a", rasm.Ctrl)
+	s.Key("", "a", input.Ctrl)
 	s.Key("", "BackSpace", 0)
 	s.Frame()
 	require.Equal(t, total, logs.Len())

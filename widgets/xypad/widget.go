@@ -9,6 +9,8 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
@@ -49,7 +51,7 @@ func (*XYPad) WidgetInfo() rasm.Metadata {
 		A11yRole: rasm.RoleSlider,
 		Flags:    rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags,
 		Caps:     rasm.CapTabStop | rasm.CapNoIme,
-		Cursor:   rasm.CursorCrosshair,
+		Cursor:   input.CursorCrosshair,
 	}
 }
 
@@ -149,15 +151,15 @@ func (w *XYPad) StepBy(dir int) {
 }
 
 // Key nudges along arrow directions and switches the accessible axis on Space.
-func (w *XYPad) Key(e *rasm.InputEvent) int {
+func (w *XYPad) Key(e *input.Event) int {
 	switch {
-	case rasm.KeysymIs(e.Keysym, "space"):
+	case input.KeysymIs(e.Keysym, "space"):
 		w.yActive = !w.yActive
-	case rasm.KeysymIs(e.Keysym, "Up"), rasm.KeysymIs(e.Keysym, "Right"):
-		w.yActive = rasm.KeysymIs(e.Keysym, "Up")
+	case input.KeysymIs(e.Keysym, "Up"), input.KeysymIs(e.Keysym, "Right"):
+		w.yActive = input.KeysymIs(e.Keysym, "Up")
 		w.StepBy(1)
-	case rasm.KeysymIs(e.Keysym, "Left"), rasm.KeysymIs(e.Keysym, "Down"):
-		w.yActive = rasm.KeysymIs(e.Keysym, "Down")
+	case input.KeysymIs(e.Keysym, "Left"), input.KeysymIs(e.Keysym, "Down"):
+		w.yActive = input.KeysymIs(e.Keysym, "Down")
 		w.StepBy(-1)
 	default:
 		return scalar.Btoi(rasm.ValueKey(w, e))
@@ -169,7 +171,7 @@ func (w *XYPad) Key(e *rasm.InputEvent) int {
 }
 
 // Press captures the old point and positions the crosshair.
-func (w *XYPad) Press(e *rasm.InputEvent) int {
+func (w *XYPad) Press(e *input.Event) int {
 	if e.Ly >= w.H-min(w.H/3, rasm.RendererOf(w).Unit()) {
 		return 0
 	}
@@ -181,7 +183,7 @@ func (w *XYPad) Press(e *rasm.InputEvent) int {
 }
 
 // Drag tracks both axes even beyond the pad edges.
-func (w *XYPad) Drag(e *rasm.InputEvent) int {
+func (w *XYPad) Drag(e *input.Event) int {
 	if !w.dragging {
 		return 0
 	}
@@ -195,7 +197,7 @@ func (w *XYPad) Drag(e *rasm.InputEvent) int {
 }
 
 // Release applies the final drag position before ending pointer tracking.
-func (w *XYPad) Release(e *rasm.InputEvent) int {
+func (w *XYPad) Release(e *input.Event) int {
 	if e.Dragged || e.Dx != 0 || e.Dy != 0 {
 		w.Drag(e)
 	}
@@ -237,20 +239,20 @@ func (w *XYPad) Draw(rd *rasm.Renderer) {
 	x0, y0 := float32(r.Min.X), float32(r.Min.Y)
 	x1, y1 := float32(r.Max.X), float32(r.Max.Y)
 	width, height := x1-x0, y1-y0
-	rd.RoundBox(x0, y0, width, height, rd.Px()*3, rasm.CnrAll, rasm.RGBA(c.Inner))
+	rd.RoundBox(x0, y0, width, height, rd.Px()*3, rasm.CnrAll, colors.RGBA(c.Inner))
 
 	for i := 1; i < 4; i++ {
 		x, y := x0+width*float32(i)/4, y0+height*float32(i)/4
-		rd.R.Line(x, y0, x, y1, rd.Px(), rasm.RGBA(c.Outline))
-		rd.R.Line(x0, y, x1, y, rd.Px(), rasm.RGBA(c.Outline))
+		rd.R.Line(x, y0, x, y1, rd.Px(), colors.RGBA(c.Outline))
+		rd.R.Line(x0, y, x1, y, rd.Px(), colors.RGBA(c.Outline))
 	}
 
 	x := x0 + width*float32((w.x-w.horizontal.Min)/(w.horizontal.Max-w.horizontal.Min))
 	y := y1 - height*float32((w.y-w.vertical.Min)/(w.vertical.Max-w.vertical.Min))
-	rd.R.Line(x, y0, x, y1, rd.Px(), rasm.RGBA(c.Item))
-	rd.R.Line(x0, y, x1, y, rd.Px(), rasm.RGBA(c.Item))
-	rd.R.Circle(x, y, 5*rd.Scale(), 0, rasm.RGBA(c.Item))
-	rd.R.Circle(x, y, 3*rd.Scale(), 0, rasm.RGBA(c.Text))
+	rd.R.Line(x, y0, x, y1, rd.Px(), colors.RGBA(c.Item))
+	rd.R.Line(x0, y, x1, y, rd.Px(), colors.RGBA(c.Item))
+	rd.R.Circle(x, y, 5*rd.Scale(), 0, colors.RGBA(c.Item))
+	rd.R.Circle(x, y, 3*rd.Scale(), 0, colors.RGBA(c.Text))
 
 	caption := rasm.NodeRect(w)
 

@@ -12,41 +12,41 @@ import (
 	"time"
 	"weak"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/anim"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/box"
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/canvas"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/decorator"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/enum"
+	"github.com/emad-elsaid/rasm/widgets/grid"
 	"github.com/emad-elsaid/rasm/widgets/hotkey"
+	"github.com/emad-elsaid/rasm/widgets/label"
+	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/meter"
 	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/progress"
+	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/scrollbar"
 	"github.com/emad-elsaid/rasm/widgets/search"
 	"github.com/emad-elsaid/rasm/widgets/separator"
+	"github.com/emad-elsaid/rasm/widgets/sidebar"
+	"github.com/emad-elsaid/rasm/widgets/sidetabs"
 	"github.com/emad-elsaid/rasm/widgets/slider"
+	"github.com/emad-elsaid/rasm/widgets/split"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
+	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
-
-	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/coretest"
-	"github.com/emad-elsaid/rasm/widgets/box"
-	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/grid"
-	"github.com/emad-elsaid/rasm/widgets/label"
-	"github.com/emad-elsaid/rasm/widgets/menu"
-	"github.com/emad-elsaid/rasm/widgets/panel"
-	"github.com/emad-elsaid/rasm/widgets/row"
-	"github.com/emad-elsaid/rasm/widgets/scroll"
-	"github.com/emad-elsaid/rasm/widgets/sidebar"
-	"github.com/emad-elsaid/rasm/widgets/sidetabs"
-	"github.com/emad-elsaid/rasm/widgets/split"
-	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/stretchr/testify/require"
 )
 
@@ -390,8 +390,8 @@ func TestBind(t *testing.T) {
 		node.X, node.Y, node.W, node.H = 0, 0, 100, 100
 		ctx.Root.Add(node)
 		ctx.ContextMenu(10, 10, 0)
-		require.Equal(t, 1, ctx.PopupCount())
-		require.Same(t, node, ctx.Popup(0).Parent)
+		require.Equal(t, 1, ctx.Popups.Len())
+		require.Same(t, node, ctx.Popups.At(0).Parent)
 	})
 
 	t.Run("BindComposesWithExistingContextHandler", func(t *testing.T) {
@@ -678,27 +678,27 @@ func TestDispatch(t *testing.T) {
 				},
 			})
 
-			send(rasm.GestureEvent{N: n, Kind: rasm.GestureRotate, Amount: 1.5})
+			send(rasm.GestureEvent{N: n, Kind: input.GestureRotate, Amount: 1.5})
 			send(rasm.WheelEvent{N: n, Delta: 2, Mods: 5})
-			require.Equal(t, rasm.GestureRotate, g.gestureKind)
+			require.Equal(t, input.GestureRotate, g.gestureKind)
 			require.InDelta(t, 1.5, g.gestureAmount, 1e-9)
 			require.InDelta(t, 2, g.wheelDelta, 1e-9)
 			require.Equal(t, 5, g.wheelMods)
 
-			send(rasm.KeyEvent{N: n, Text: "x", Keysym: "x", Mods: rasm.Ctrl, Down: true})
+			send(rasm.KeyEvent{N: n, Text: "x", Keysym: "x", Mods: input.Ctrl, Down: true})
 			require.Equal(t, "x", g.keyText)
 			require.Equal(t, "x", g.keySym)
-			require.Equal(t, rasm.Ctrl, g.keyMods)
+			require.Equal(t, input.Ctrl, g.keyMods)
 			require.Empty(t, g.keyReleaseSym)
 
-			send(rasm.KeyEvent{N: n, Keysym: "x", Mods: rasm.Shift, Down: false})
+			send(rasm.KeyEvent{N: n, Keysym: "x", Mods: input.Shift, Down: false})
 			require.Equal(t, "x", g.keyReleaseSym)
-			require.Equal(t, rasm.Shift, g.keyReleaseMods)
-			require.Equal(t, rasm.Ctrl, g.keyMods)
+			require.Equal(t, input.Shift, g.keyReleaseMods)
+			require.Equal(t, input.Ctrl, g.keyMods)
 
-			send(rasm.KeyReleaseEvent{N: n, Keysym: "z", Mods: rasm.Ctrl})
+			send(rasm.KeyReleaseEvent{N: n, Keysym: "z", Mods: input.Ctrl})
 			require.Equal(t, "z", g.keyReleaseSym)
-			require.Equal(t, rasm.Ctrl, g.keyReleaseMods)
+			require.Equal(t, input.Ctrl, g.keyReleaseMods)
 		})
 
 		t.Run("pointer", func(t *testing.T) {
@@ -779,7 +779,7 @@ func TestDispatch(t *testing.T) {
 		// callables stay context-level even when emitted with a node
 		ctx.Deliver(n, rasm.CallEvent{N: n, Fn: func() { calls++ }})
 		require.Equal(t, 2, calls)
-		ctx.Key("", "s", rasm.Ctrl)
+		ctx.Key("", "s", input.Ctrl)
 		require.Equal(t, 3, calls)
 	})
 }

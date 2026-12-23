@@ -5,11 +5,6 @@ package rasm
 // LayoutEpoch identifies a measurement pass by pointer identity across independent contexts.
 type LayoutEpoch byte
 
-// Stale invalidates cached measurements up the parent chain.
-func Stale(w Widget) {
-	BaseOf(w).Stale()
-}
-
 // NaturalW is the width of Natural.
 func NaturalW(widget Widget, rd *Renderer) float32 {
 	n := BaseOf(widget)
@@ -22,17 +17,10 @@ func NaturalW(widget Widget, rd *Renderer) float32 {
 func Natural(widget Widget, rd *Renderer) (w, h float32) {
 	n := BaseOf(widget)
 	scale := rd.ViewScale
-	epoch := rd.epoch
+	epoch := rd.LayoutEpoch()
 
-	if rd.Ctx != nil {
-		epoch = rd.Ctx.measureEpoch
-	} else if epoch == nil {
-		epoch = new(LayoutEpoch)
-		rd.epoch = epoch
-	}
-
-	if epoch != nil && n.NatGen == epoch && n.natScale == scale {
-		return n.NatW, n.NatH
+	if n.natGen == epoch && n.natScale == scale {
+		return n.natW, n.natH
 	}
 
 	w, h = 4*rd.LayoutUnit(), rd.LayoutUnit()
@@ -63,11 +51,11 @@ func Natural(widget Widget, rd *Renderer) (w, h float32) {
 		}
 	}
 
-	n.NatW, n.NatH = w, h
+	n.natW, n.natH = w, h
 	n.natScale = scale
-	n.NatGen = epoch
+	n.natGen = epoch
 
-	return n.NatW, n.NatH
+	return n.natW, n.natH
 }
 
 // Arrange places the widget and delegates child placement to its layout.

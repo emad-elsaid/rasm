@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
 	"github.com/emad-elsaid/rasm/host"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/areaheader"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -287,7 +288,7 @@ func (s *scene) checkMaximize(win rasm.HostWindow, ctx *rasm.Context, divider in
 	left0 := rectOf(s.left)
 	winY := H / 2
 	ctx.Motion(divider+40, winY, 0)
-	ctx.Key("", "space", rasm.Ctrl)
+	ctx.Key("", "space", input.Ctrl)
 
 	if err := win.RenderNow(); err != nil {
 		log.Print(err)
@@ -297,7 +298,7 @@ func (s *scene) checkMaximize(win rasm.HostWindow, ctx *rasm.Context, divider in
 	fmt.Printf("maximize: right=%v leftvisible=%v pass=%v\n", rectOf(s.right),
 		s.left.Visible(), maximized)
 
-	ctx.Key("", "space", rasm.Ctrl)
+	ctx.Key("", "space", input.Ctrl)
 
 	if err := win.RenderNow(); err != nil {
 		log.Print(err)

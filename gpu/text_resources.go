@@ -295,8 +295,6 @@ type fontSlot struct {
 	family    string
 	flags     int
 	px        int
-	face      font.Face
-	ppem      fixed.Int26_6
 	primary   *fontFace
 	fallbacks []*fontFace // the rest of the CSS list, in order
 	ascent    int
@@ -571,8 +569,6 @@ func (tr *TextResources) loadSlot(key slotKey) *fontSlot {
 		family:   key.family,
 		flags:    flags,
 		px:       px,
-		face:     primary.face,
-		ppem:     fixed.I(px),
 		primary:  primary,
 		synth:    primary.synth,
 		embolden: primary.embolden,
@@ -606,19 +602,19 @@ func (tr *TextResources) slotCount() int {
 
 // sourceFace caches faces by file, face index, style and pixel size.
 func (tr *TextResources) sourceFace(src *fontSource, px, style int) *fontFace {
-	key := faceKey{reg: src.reg, path: src.path, index: src.index, px: px, style: style, have: src.flags}
+	key := faceKey{fontKey: fontKey{src.reg, src.path, src.index}, px: px, style: style, have: src.flags}
 	if have, ok := tr.faces.get(key); ok {
 		return have
 	}
 
 	generation := tr.generation.Load()
-	parsed := tr.sourceFont(src)
+	parsed := tr.parseFont(key.fontKey)
 
 	if parsed == nil {
 		return nil
 	}
 
-	face, err := opentype.NewFace(parsed.font, &opentype.FaceOptions{Size: float64(px), DPI: 72})
+	face, err := opentype.NewFace(parsed.font, &opentype.FaceOptions{Size: float64(key.px), DPI: 72})
 	if err != nil {
 		return nil
 	}
@@ -627,13 +623,13 @@ func (tr *TextResources) sourceFace(src *fontSource, px, style int) *fontFace {
 		ascii: &parsed.ascii,
 		face:  face,
 		sfnt:  parsed.font,
-		ppem:  fixed.I(px),
+		ppem:  fixed.I(key.px),
 		data:  parsed.data,
 		kern:  parsed.kern,
-		path:  src.path,
-		index: src.index,
-		have:  src.flags,
-		synth: style &^ src.flags,
+		path:  key.path,
+		index: key.index,
+		have:  key.have,
+		synth: key.style &^ key.have,
 	}
 
 	if f.synth&FontBold != 0 {
@@ -648,9 +644,7 @@ func (tr *TextResources) sourceFace(src *fontSource, px, style int) *fontFace {
 }
 
 type faceKey struct {
-	reg   *registeredFont
-	path  string
-	index int
+	fontKey
 	px    int
 	style int
 	have  int
@@ -673,17 +667,20 @@ type parsedFont struct {
 // sourceFont parses the font file or registered bytes once (face index in
 // a collection).
 func (tr *TextResources) sourceFont(src *fontSource) *parsedFont {
-	key := fontKey{reg: src.reg, path: src.path, index: src.index}
+	return tr.parseFont(fontKey{src.reg, src.path, src.index})
+}
+
+func (tr *TextResources) parseFont(key fontKey) *parsedFont {
 	if have, ok := tr.parsedFonts.get(key); ok {
 		return have
 	}
 
 	var data []byte
 
-	if src.reg != nil {
-		data = src.reg.src
+	if key.reg != nil {
+		data = key.reg.src
 	} else {
-		data = tr.fontPathData(src.path)
+		data = tr.fontPathData(key.path)
 	}
 
 	if data == nil {
@@ -695,12 +692,12 @@ func (tr *TextResources) sourceFont(src *fontSource) *parsedFont {
 		return nil
 	}
 
-	f, err := col.Font(src.index)
+	f, err := col.Font(key.index)
 	if err != nil {
 		return nil
 	}
 
-	parsed := &parsedFont{font: f, data: data, kern: hasKernTable(data, src.index), path: src.path}
+	parsed := &parsedFont{font: f, data: data, kern: hasKernTable(data, key.index), path: key.path}
 	parsed.ascii.load(f)
 
 	return tr.parsedFonts.put(key, parsed, int64(len(data))+int64(unsafe.Sizeof(parsed.ascii)))

@@ -4,6 +4,8 @@ package inspector
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/row"
 )
 
@@ -21,8 +23,8 @@ func panes(left, right rasm.Widget) *row.Row {
 
 	d.Meta.Name = "Pane divider"
 	d.Meta.Flags = rasm.ClsInteractive
-	d.Meta.Cursor = rasm.CursorEW
-	d.Meta.DragCursor = rasm.CursorEW
+	d.Meta.Cursor = input.CursorEW
+	d.Meta.DragCursor = input.CursorEW
 	d.SetDescription("Drag to resize · Double-click to reset")
 	d.SetWeight(0)
 	d.resize(defaultShare)
@@ -36,24 +38,24 @@ func (d *divider) Measure(rd *rasm.Renderer) (float32, float32) {
 
 func (d *divider) Draw(rd *rasm.Renderer) {
 	x, y := d.X+d.W/2, d.Y+d.H/2
-	color := rasm.RGBAAlpha(rd.Theme.Text, 0.22)
+	color := colors.RGBAAlpha(rd.Theme.Text, 0.22)
 
 	if d.Hovered() || d.Pressed() {
-		color = rasm.RGBA(rd.Theme.Progress.Item)
-		tint(rd, rasm.NodeRect(d), rasm.RGBAAlpha(rd.Theme.Progress.Item, 0.18))
+		color = colors.RGBA(rd.Theme.Progress.Item)
+		tint(rd, rasm.NodeRect(d), colors.RGBAAlpha(rd.Theme.Progress.Item, 0.18))
 	}
 
 	tint(rd, rasm.Pixels(x, d.Y, 1, d.H), color)
 	tint(rd, rasm.Pixels(x-1, y-rd.Unit(), 3, rd.Unit()*2), color)
 }
 
-func (d *divider) Press(*rasm.InputEvent) int {
+func (d *divider) Press(*input.Event) int {
 	d.start = d.left.Weight
 
 	return 1
 }
 
-func (d *divider) Drag(e *rasm.InputEvent) int {
+func (d *divider) Drag(e *input.Event) int {
 	width := max(1, d.left.W+d.right.W)
 	minimum := min(0.45, float32(14*rasm.RendererOf(d).Unit())/float32(width))
 	share := d.start + float32(e.Dx)/float32(width)
@@ -62,7 +64,7 @@ func (d *divider) Drag(e *rasm.InputEvent) int {
 	return 1
 }
 
-func (d *divider) Dbl(*rasm.InputEvent) int {
+func (d *divider) Dbl(*input.Event) int {
 	d.start = defaultShare
 	d.resize(defaultShare)
 

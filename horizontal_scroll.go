@@ -15,6 +15,6 @@ func (v *HorizontalScroll) SetScrollX(px int) {
 
 	v.ScrollX = px
 
-	Relayout(n)
-	Invalidate(n)
+	n.Relayout()
+	n.Invalidate()
 }

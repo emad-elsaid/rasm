@@ -7,6 +7,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
 
@@ -18,7 +19,7 @@ func TestNew(t *testing.T) {
 
 		defer ctx.Free()
 
-		require.Equal(t, 1, cb.Press(&rasm.InputEvent{}))
+		require.Equal(t, 1, cb.Press(&input.Event{}))
 		require.InDelta(t, 1.0, cb.Value, 0)
 		require.NotEqual(t, 0, ctx.DtActive)
 		require.Equal(t, rasm.DragGroupToggle, ctx.DtGroup)
@@ -65,13 +66,13 @@ func TestNew(t *testing.T) {
 
 		defer ctx.Free()
 
-		cb.Press(&rasm.InputEvent{})
+		cb.Press(&input.Event{})
 		require.Zero(t, ctx.DtActive)
-		cb.Release(&rasm.InputEvent{})
+		cb.Release(&input.Event{})
 		require.Zero(t, cb.Value)
-		cb.Press(&rasm.InputEvent{})
+		cb.Press(&input.Event{})
 		require.Zero(t, cb.Value)
-		cb.Release(&rasm.InputEvent{Inside: true})
+		cb.Release(&input.Event{Inside: true})
 		require.InDelta(t, 1.0, cb.Value, 0)
 	})
 }

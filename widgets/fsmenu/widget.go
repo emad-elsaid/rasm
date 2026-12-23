@@ -5,6 +5,7 @@ package fsmenu
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/filelist"
@@ -119,7 +120,7 @@ func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
 func (w *Fsmenu) DrawTree(rd *rasm.Renderer) {
 	f, _ := w.Places()
 	box := rd.Theme.Box
-	rd.WidgetBox(&box, rasm.NodeRect(w), rasm.CnrAll, nil)
+	rd.Control(&box).Box(rasm.NodeRect(w), rasm.CnrAll, nil)
 
 	for i, kid := range w.Kids {
 		b := rasm.As[*button.Button](kid)
@@ -142,13 +143,13 @@ func fbPlacesHot(n *Fsmenu) int {
 }
 
 // Key handles Delete or X over bookmarks and recent directories.
-func (w *Fsmenu) Key(e *rasm.InputEvent) int {
+func (w *Fsmenu) Key(e *input.Event) int {
 	f, cat := w.Places()
 	removable := cat == filelist.FBCatBookmarks || cat == filelist.FBCatRecent
 	hot := fbPlacesHot(w)
 
 	if !removable || hot < 0 ||
-		!rasm.KeysymIs(e.Keysym, "Delete") && !rasm.KeysymIs(e.Keysym, "x") {
+		!input.KeysymIs(e.Keysym, "Delete") && !input.KeysymIs(e.Keysym, "x") {
 		return 0
 	}
 

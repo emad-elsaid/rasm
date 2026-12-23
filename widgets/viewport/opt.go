@@ -7,6 +7,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 )
 
 // Opt configures scene rendering, device cleanup and optional interaction callbacks.
@@ -17,9 +18,9 @@ type Opt struct {
 	Fallback func(*rasm.Renderer, image.Rectangle, error)
 
 	OnFrame   func()
-	OnPress   func(*rasm.InputEvent) int
-	OnMove    func(*rasm.InputEvent) int
-	OnRelease func(*rasm.InputEvent) int
-	OnWheel   func(*rasm.InputEvent) int
-	OnKey     func(*rasm.InputEvent) int
+	OnPress   func(*input.Event) int
+	OnMove    func(*input.Event) int
+	OnRelease func(*input.Event) int
+	OnWheel   func(*input.Event) int
+	OnKey     func(*input.Event) int
 }

@@ -7,6 +7,8 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
@@ -50,17 +52,17 @@ func (*Normal) WidgetInfo() rasm.Metadata {
 		Name:     "normal",
 		A11yRole: rasm.RoleGroup,
 		Flags:    rasm.ClsInteractive | rasm.ClsDrags | rasm.ClsUnclamped,
-		Cursor:   rasm.CursorCrosshair,
+		Cursor:   input.CursorCrosshair,
 	}
 }
 
 // Press sets the vector from the pointer, clamping to the rim.
-func (w *Normal) Press(e *rasm.InputEvent) int {
+func (w *Normal) Press(e *input.Event) int {
 	return normalAim(w, e)
 }
 
 // Drag updates the vector and emits a change at each position.
-func (w *Normal) Drag(e *rasm.InputEvent) int {
+func (w *Normal) Drag(e *input.Event) int {
 	return normalAim(w, e)
 }
 
@@ -79,7 +81,7 @@ func normalGeom(n *Normal) (cx, cy, r float32) {
 	return cx, cy, r
 }
 
-func normalAim(n *Normal, e *rasm.InputEvent) int {
+func normalAim(n *Normal, e *input.Event) int {
 	cx, cy, r := normalGeom(n)
 	nx := (float32(e.X) - cx) / r
 	ny := -(float32(e.Y) - cy) / r
@@ -116,7 +118,7 @@ func (n *Normal) Draw(rd *rasm.Renderer) {
 
 	hover := rd.Tween("rim", float32(scalar.Btoi(n.Hovered())), rd.Theme.Motion.Hover)
 	if hover > 0 {
-		c := rasm.RGBAAlpha(rd.Theme.Text, 0.4*hover)
+		c := colors.RGBAAlpha(rd.Theme.Text, 0.4*hover)
 		rd.R.Ellipse(cx, cy, r+1.5, r+1.5, 1, c)
 	}
 }

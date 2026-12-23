@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/list"
@@ -108,7 +109,7 @@ func TestTreeFlatten(t *testing.T) {
 	ind := treeIndent(tr)
 	y := tr.RowY(2) + tr.RowHeight()/2
 	x := tr.X + list.Pad() + ind + ind/2 // the mesh row sits at depth 1
-	tr.Press(&rasm.InputEvent{X: x, Y: y})
+	tr.Press(&input.Event{X: x, Y: y})
 	require.False(t, mesh.Expanded)
 	require.Equal(t, 3, RowCount(tr))
 	require.Equal(t, mesh, Row(tr, 2))
@@ -117,7 +118,7 @@ func TestTreeFlatten(t *testing.T) {
 	require.Equal(t, -1, model{tr}.Selected())
 
 	lx := tr.X + list.Pad() + 2*ind
-	tr.Press(&rasm.InputEvent{X: lx, Y: y})
+	tr.Press(&input.Event{X: lx, Y: y})
 	require.Equal(t, 2, model{tr}.Selected())
 	require.Equal(t, 1, ctx.Key("", "Right", 0))
 	require.True(t, mesh.Expanded)
@@ -223,13 +224,13 @@ func TestTree_ContextItems(t *testing.T) {
 
 	ind := treeIndent(tr)
 	openX, openY := tr.X+list.Pad()+ind/2, tr.RowY(0)+tr.RowHeight()/2
-	tr.Press(&rasm.InputEvent{X: openX, Y: openY})
+	tr.Press(&input.Event{X: openX, Y: openY})
 	require.False(t, root.Expanded)
 	require.Len(t, toggles, 1)
 	require.InDelta(t, -1, toggles[0].a, 0)
 	require.InDelta(t, 0, toggles[0].b, 0)
 
-	tr.Press(&rasm.InputEvent{X: openX, Y: openY})
+	tr.Press(&input.Event{X: openX, Y: openY})
 	require.True(t, root.Expanded)
 	require.Len(t, toggles, 2)
 	require.InDelta(t, 1, toggles[1].b, 0)
@@ -317,7 +318,7 @@ func TestNode_Toggle(t *testing.T) {
 			Columns: []string{"hide", "select", "render", "lock", "custom"},
 		}), 260, 200)
 		ctx.Layout()
-		tr.Press(&rasm.InputEvent{X: treeColX(tr, 4) + rasm.Unit()/2, Y: tr.RowY(0) + tr.RowHeight()/2})
+		tr.Press(&input.Event{X: treeColX(tr, 4) + rasm.Unit()/2, Y: tr.RowY(0) + tr.RowHeight()/2})
 		require.True(t, row.Toggles["custom"])
 		require.False(t, row.Toggle(0))
 	})
@@ -357,7 +358,7 @@ func TestNode_Toggle(t *testing.T) {
 
 		cx := treeColX(tr, 0)
 		y := tr.RowY(0) + tr.RowHeight()/2
-		tr.Press(&rasm.InputEvent{X: cx + rasm.Unit()/2, Y: y})
+		tr.Press(&input.Event{X: cx + rasm.Unit()/2, Y: y})
 
 		require.True(t, root.Toggle(0))
 		require.Len(t, toggles, 1)
@@ -368,9 +369,9 @@ func TestNode_Toggle(t *testing.T) {
 		require.Equal(t, 1, tr.data.toggleCol)
 
 		lower := tr.RowY(1) + tr.RowHeight()/2
-		tr.Drag(&rasm.InputEvent{X: cx + rasm.Unit()/2, Y: lower})
+		tr.Drag(&input.Event{X: cx + rasm.Unit()/2, Y: lower})
 		require.True(t, kid.Toggle(0))
-		tr.Release(&rasm.InputEvent{})
+		tr.Release(&input.Event{})
 		require.Equal(t, 0, tr.data.toggleCol)
 	})
 

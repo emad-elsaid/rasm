@@ -9,6 +9,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
@@ -16,7 +17,7 @@ import (
 func TestText_WidgetInfo(t *testing.T) {
 	text := New("", "", Opt{})
 	require.Equal(t, rasm.ClsInteractive|rasm.ClsValue|rasm.ClsDrags, text.Meta.Flags)
-	require.Equal(t, rasm.CursorText, text.Meta.Cursor)
+	require.Equal(t, input.CursorText, text.Meta.Cursor)
 	require.True(t, func() bool {
 		_, ok := text.Widget.(rasm.Editor)
 
@@ -116,14 +117,14 @@ func TestLine_Key(t *testing.T) {
 		ctx.Layout()
 
 		ctx.Press(n.X+n.W/2, n.Y+n.H/2, 0)
-		ctx.Key("", "a", rasm.Ctrl)
+		ctx.Key("", "a", input.Ctrl)
 		require.Equal(t, 0, n.Edit.Anchor)
 		require.Equal(t, 3, n.Edit.Caret)
-		ctx.Key("", "c", rasm.Ctrl)
-		require.Equal(t, "abc", ctx.ClipboardGet())
+		ctx.Key("", "c", input.Ctrl)
+		require.Equal(t, "abc", ctx.Clipboard.Get())
 
 		ctx.Key("", "End", 0)
-		ctx.Key("", "v", rasm.Ctrl)
+		ctx.Key("", "v", input.Ctrl)
 		require.Equal(t, "abcabc", n.Edit.Text)
 		ctx.Key("", "Return", 0)
 		require.Equal(t, "abcabc", n.Text)
@@ -192,18 +193,18 @@ func TestLine_Drag(t *testing.T) {
 			return float32(field.X+s.Ctx.RD.Pad()) + s.Ctx.RD.TextWidth(prefix, false)
 		}
 		y := float32(field.Y + field.H/2)
-		s.Touch(1, rasm.TouchDown, x("one t"), y, 0)
+		s.Touch(1, input.TouchDown, x("one t"), y, 0)
 		s.Advance(600 * time.Millisecond)
-		s.Touch(1, rasm.TouchUp, x("one t"), y, 0)
+		s.Touch(1, input.TouchUp, x("one t"), y, 0)
 		s.Frame()
 		require.Equal(t, 4, field.Edit.Anchor)
 		require.Equal(t, 7, field.Edit.Caret)
 
 		y = float32(field.Y + field.H + 10)
 		for _, drag := range [][2]string{{"one ", "o"}, {"one two", "one two th"}} {
-			s.Touch(1, rasm.TouchDown, x(drag[0]), y, 0)
-			s.Touch(1, rasm.TouchMove, x(drag[1]), y, 0)
-			s.Touch(1, rasm.TouchUp, x(drag[1]), y, 0)
+			s.Touch(1, input.TouchDown, x(drag[0]), y, 0)
+			s.Touch(1, input.TouchMove, x(drag[1]), y, 0)
+			s.Touch(1, input.TouchUp, x(drag[1]), y, 0)
 			s.Frame()
 			require.Same(t, &field.Base, s.Ctx.Focus)
 		}
@@ -224,10 +225,10 @@ func TestLine_Drag(t *testing.T) {
 		x := float32(field.X+s.Ctx.RD.Pad()) + s.Ctx.RD.TextWidth("o", false)
 		y := float32(field.Y + field.H/2)
 
-		s.Touch(1, rasm.TouchDown, x, y, 0)
-		s.Touch(1, rasm.TouchMove, x+4, y, 0)
+		s.Touch(1, input.TouchDown, x, y, 0)
+		s.Touch(1, input.TouchMove, x+4, y, 0)
 		s.Advance(600 * time.Millisecond)
-		s.Touch(1, rasm.TouchUp, x, y, 0)
+		s.Touch(1, input.TouchUp, x, y, 0)
 		s.Frame()
 		require.NotNil(t, field.Edit)
 		require.Equal(t, 0, field.Edit.Anchor)
@@ -250,10 +251,10 @@ func TestLine_Drag(t *testing.T) {
 		y := float32(field.Y + field.H/2)
 		end := x + s.Ctx.RD.TextWidth("one tw", false)
 
-		s.Touch(1, rasm.TouchDown, x, y, 0)
-		s.Touch(1, rasm.TouchMove, end, y, 0)
+		s.Touch(1, input.TouchDown, x, y, 0)
+		s.Touch(1, input.TouchMove, end, y, 0)
 		s.Advance(600 * time.Millisecond)
-		s.Touch(1, rasm.TouchUp, end, y, 0)
+		s.Touch(1, input.TouchUp, end, y, 0)
 		s.Frame()
 		require.NotNil(t, field.Edit)
 		require.Equal(t, 0, field.Edit.Anchor)
@@ -265,13 +266,13 @@ func TestLine_Drag(t *testing.T) {
 	n.Edit = rasm.NewTextEdit("one two", false)
 
 	// a double-click selects the word under the pointer
-	require.Equal(t, 1, n.Dbl(&rasm.InputEvent{Lx: rd.Pad() + 2}))
+	require.Equal(t, 1, n.Dbl(&input.Event{Lx: rd.Pad() + 2}))
 	require.Equal(t, 0, n.Edit.Anchor)
 	require.Equal(t, 3, n.Edit.Caret)
 
 	// the drag extends the selection
 	px := int(rd.TextWidth("one t", false))
-	require.Equal(t, 1, n.Drag(&rasm.InputEvent{Lx: rd.Pad() + px}))
+	require.Equal(t, 1, n.Drag(&input.Event{Lx: rd.Pad() + px}))
 	require.Greater(t, n.Edit.Caret, 3)
 }
 
@@ -305,7 +306,7 @@ func TestLine_Draw(t *testing.T) {
 		rect := rasm.Pixels(10, 10, 100, 20)
 		r := coretest.Frame(rd, 120, 40)
 		te := rasm.NewTextEdit("abc", false)
-		rasm.TeKey(te, nil, "", "a", rasm.Ctrl)
+		te.Key(nil, "", "a", input.Ctrl)
 		rd.TeDraw(te, &rect, color)
 
 		p := coretest.Pixel(r, 20, 14)

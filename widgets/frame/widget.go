@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
@@ -72,7 +73,7 @@ func (n *Frame) SetGridWeight(columnAxis, index int, weight float64, minsize int
 
 	(*tracks)[uint(index)] = track{float32(weight), minsize}
 
-	rasm.Relayout(n)
+	n.Relayout()
 }
 
 func frameHeaderH(rd *rasm.Renderer, n *Frame) float32 {
@@ -490,9 +491,9 @@ func (n *Frame) Draw(rd *rasm.Renderer) {
 	if hh != 0 {
 		rad := rd.ThemeSnapshot().PanelRoundness * 0.5 * float32(rd.Unit())
 		rd.RoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rad, rasm.CnrAll,
-			rasm.RGBA(rd.Theme.PanelBack))
+			colors.RGBA(rd.Theme.PanelBack))
 		rd.RoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(hh), rad, rasm.CnrTL|rasm.CnrTR,
-			rasm.RGBA(rd.Theme.PanelHeader))
+			colors.RGBA(rd.Theme.PanelHeader))
 
 		tr := rasm.Pixels(n.X+int(0.4*float32(rd.Unit())), n.Y, n.W, hh)
 		rd.TextIn(tr, n.Text, rd.Theme.Text, rasm.AlignLeft, false)

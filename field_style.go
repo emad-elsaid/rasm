@@ -18,7 +18,7 @@ func (v *FieldStyle) SetPlaceholder(s string) {
 
 	v.Placeholder = s
 
-	Invalidate(n)
+	n.Invalidate()
 }
 
 // SetMask displays the first rune of s in place of each character; an empty string restores plain text.
@@ -35,7 +35,7 @@ func (v *FieldStyle) SetMask(s string) {
 		edit.Mask = v.Mask
 	}
 
-	Invalidate(n)
+	n.Invalidate()
 }
 
 // SetLive controls whether text edits emit changes before confirmation.

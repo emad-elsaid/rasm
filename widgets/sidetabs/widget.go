@@ -5,7 +5,9 @@ package sidetabs
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -255,7 +257,7 @@ func (n *Sidetabs) Hit(x, y int) *rasm.Base {
 }
 
 // Press scrolls by a sidebar page when a chevron is pressed.
-func (n *Sidetabs) Press(e *rasm.InputEvent) int {
+func (n *Sidetabs) Press(e *input.Event) int {
 	if hot := sideChevron(n, e.X, e.Y); hot != 0 {
 		n.PageStrip(&n.Scroll, hot, sideTotal(n), n.H, sideChevronH(n))
 	}
@@ -264,7 +266,7 @@ func (n *Sidetabs) Press(e *rasm.InputEvent) int {
 }
 
 // PointerMove updates the hovered chevron.
-func (n *Sidetabs) PointerMove(e *rasm.InputEvent) int {
+func (n *Sidetabs) PointerMove(e *input.Event) int {
 	hot := sideChevron(n, e.X, e.Y)
 	if hot == 0 {
 		hot = -1
@@ -274,14 +276,14 @@ func (n *Sidetabs) PointerMove(e *rasm.InputEvent) int {
 }
 
 // Wheel scrolls overflowing icons or switches pages with Ctrl.
-func (n *Sidetabs) Wheel(e *rasm.InputEvent) int {
-	if e.Mods&rasm.Ctrl == 0 && e.X < n.X+sideBarW(n) && sideOverflow(n) {
+func (n *Sidetabs) Wheel(e *input.Event) int {
+	if e.Mods&input.Ctrl == 0 && e.X < n.X+sideBarW(n) && sideOverflow(n) {
 		sideScrollBy(n, -n.StripWheelStep(e))
 
 		return 1
 	}
 
-	if e.Mods&rasm.Ctrl != 0 || e.X < n.X+sideBarW(n) {
+	if e.Mods&input.Ctrl != 0 || e.X < n.X+sideBarW(n) {
 		return n.Cycle(e.Delta)
 	}
 
@@ -315,7 +317,7 @@ func (n *Sidetabs) DrawTree(rd *rasm.Renderer) {
 			float32(th-1),
 			rad,
 			rasm.CnrAll,
-			rasm.RGBA(rd.Theme.Tab.InnerSel),
+			colors.RGBA(rd.Theme.Tab.InnerSel),
 		)
 	}
 
@@ -382,11 +384,11 @@ func drawSideBackgrounds(rd *rasm.Renderer, n *Sidetabs, top, tx, tw int, rad fl
 			corners |= rasm.CnrBL | rasm.CnrBR
 		}
 
-		c := rasm.RGBA(rd.Theme.Tab.Inner)
+		c := colors.RGBA(rd.Theme.Tab.Inner)
 		rd.RoundBox(float32(tx), float32(ty), float32(tw), float32(th-1), rad, corners, c)
 
 		if last { // the widget emboss under the group
-			rd.RoundBox(float32(tx), float32(ty+th-1), float32(tw), 1, 0, 0, rasm.RGBA(rd.Theme.Emboss))
+			rd.RoundBox(float32(tx), float32(ty+th-1), float32(tw), 1, 0, 0, colors.RGBA(rd.Theme.Emboss))
 		}
 
 		hover := rd.Tween(i, float32(scalar.Btoi(b.Hovered() && i != n.Current)), rd.Theme.Motion.Hover)

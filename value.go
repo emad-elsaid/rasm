@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 )
 
 func valueCopy(n *Base) {
@@ -16,7 +17,7 @@ func valueCopy(n *Base) {
 		}
 
 		if ctx := n.Ctx(); ctx != nil {
-			ctx.ClipboardSet(s)
+			ctx.Clipboard.Set(s)
 		}
 	}
 }
@@ -29,7 +30,7 @@ func valuePaste(n *Base) {
 		return
 	}
 
-	s := strings.Trim(ctx.ClipboardGet(), " \t\n\v\f\r") // Trim ASCII whitespace only.
+	s := strings.Trim(ctx.Clipboard.Get(), " \t\n\v\f\r") // Trim ASCII whitespace only.
 	parser.FromText(s)
 }
 
@@ -61,27 +62,27 @@ func ValueContextItems(widget Widget) []MenuItem {
 }
 
 // ValueKey handles shared value shortcuts and reports whether it consumed the key.
-func ValueKey(widget Widget, e *InputEvent) bool {
+func ValueKey(widget Widget, e *input.Event) bool {
 	n := BaseOf(widget)
 	c := n.Widget
 
-	if e.Mods&Ctrl != 0 && e.Mods&Alt != 0 {
+	if e.Mods&input.Ctrl != 0 && e.Mods&input.Alt != 0 {
 		return false // Ctrl+Alt+C/V: the whole vector, handled by the parent
 	}
 
-	if e.Mods&Ctrl != 0 && KeysymIs(e.Keysym, "c") {
+	if e.Mods&input.Ctrl != 0 && input.KeysymIs(e.Keysym, "c") {
 		valueCopy(n)
 
 		return true
 	}
 
-	if e.Mods&Ctrl != 0 && KeysymIs(e.Keysym, "v") {
+	if e.Mods&input.Ctrl != 0 && input.KeysymIs(e.Keysym, "v") {
 		valuePaste(n)
 
 		return true
 	}
 
-	if KeysymIs(e.Keysym, "BackSpace") {
+	if input.KeysymIs(e.Keysym, "BackSpace") {
 		if resetter, ok := c.(Resetter); ok {
 			resetter.Reset()
 		}
@@ -89,7 +90,7 @@ func ValueKey(widget Widget, e *InputEvent) bool {
 		return true
 	}
 
-	if KeysymIs(e.Keysym, "minus") || KeysymIs(e.Keysym, "KP_Subtract") {
+	if input.KeysymIs(e.Keysym, "minus") || input.KeysymIs(e.Keysym, "KP_Subtract") {
 		if negater, ok := c.(Negater); ok {
 			negater.Negate()
 
@@ -99,7 +100,7 @@ func ValueKey(widget Widget, e *InputEvent) bool {
 		return false
 	}
 
-	if KeysymIs(e.Keysym, "Return") || KeysymIs(e.Keysym, "KP_Enter") {
+	if input.KeysymIs(e.Keysym, "Return") || input.KeysymIs(e.Keysym, "KP_Enter") {
 		if activator, ok := c.(Activator); ok {
 			activator.Activate()
 		}
@@ -111,7 +112,7 @@ func ValueKey(widget Widget, e *InputEvent) bool {
 }
 
 // NodeKey dispatches to the widget's key handler or uses shared value shortcuts if absent.
-func NodeKey(widget Widget, e *InputEvent) bool {
+func NodeKey(widget Widget, e *input.Event) bool {
 	n := BaseOf(widget)
 	if handler, ok := n.Widget.(KeyHandler); ok {
 		return handler.Key(e) != 0
@@ -121,9 +122,9 @@ func NodeKey(widget Widget, e *InputEvent) bool {
 }
 
 // ValueWheel steps the value on Ctrl+wheel and returns one if handled.
-func ValueWheel(widget Widget, e *InputEvent) int {
+func ValueWheel(widget Widget, e *input.Event) int {
 	n := BaseOf(widget)
-	if stepper, ok := n.Widget.(Stepper); e.Mods&Ctrl != 0 && ok {
+	if stepper, ok := n.Widget.(Stepper); e.Mods&input.Ctrl != 0 && ok {
 		dir := -1
 		if e.Delta > 0 {
 			dir = 1

@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/areaheader"
 	"github.com/emad-elsaid/rasm/widgets/sidebar"
@@ -278,7 +279,7 @@ func (area *Area) SetEditor(editor string) {
 		return
 	}
 
-	rasm.Stale(area)
+	area.Stale()
 
 	area.editor = editor
 }
@@ -299,7 +300,7 @@ func (area *Area) DisplayText() string {
 
 // SetFullMode switches an attached area to ScreenNormal, ScreenMaximized or ScreenFull.
 func (area *Area) SetFullMode(state int) bool {
-	rasm.Stale(area)
+	area.Stale()
 
 	screen := area.screen()
 	if screen == nil || state < ScreenNormal || state > ScreenFull {
@@ -381,8 +382,8 @@ func regionProps(n *rasm.Base) *Region {
 
 func regionPropsChanged(n *rasm.Base) {
 	if n.Parent != nil && rasm.As[*Area](n.Parent) != nil {
-		rasm.Relayout(n.Parent)
-		rasm.Invalidate(n.Parent)
+		n.Parent.Relayout()
+		n.Parent.Invalidate()
 	}
 }
 
@@ -432,7 +433,7 @@ func (*Area) RegionOverlaps(n *rasm.Base) bool {
 // RegionSetName assigns a region type unless the area already has one of that type.
 func RegionSetName(w rasm.Widget, v string) bool {
 	n := rasm.BaseOf(w)
-	rasm.Stale(n)
+	n.Stale()
 
 	typ := regionTypeFromName(v)
 	if n == nil || typ < 0 {
@@ -588,7 +589,7 @@ func (area *Area) ContextItems() []rasm.MenuItem {
 }
 
 // Press handles area action zones and starts region resizing.
-func (area *Area) Press(e *rasm.InputEvent) int {
+func (area *Area) Press(e *input.Event) int {
 	space := area.space()
 	x, y := eventSpace(space, e)
 	az := area.ActionZoneAt(x, y)
@@ -635,13 +636,13 @@ func (area *Area) Press(e *rasm.InputEvent) int {
 
 	area.rmd.maxSize = scalar.ClampI(area.rmd.maxSize, 0, 1000)
 	area.rmd.active = true
-	rasm.Invalidate(area)
+	area.Invalidate()
 
 	return 1
 }
 
 // Drag adjusts the active region's size.
-func (area *Area) Drag(e *rasm.InputEvent) int {
+func (area *Area) Drag(e *input.Event) int {
 	if !area.rmd.active {
 		return 0
 	}
@@ -697,14 +698,14 @@ func (area *Area) Drag(e *rasm.InputEvent) int {
 		*size = area.rmd.origval
 	}
 
-	rasm.Relayout(area)
-	rasm.Invalidate(area)
+	area.Relayout()
+	area.Invalidate()
 
 	return 1
 }
 
 // Release ends the region resize gesture.
-func (area *Area) Release(e *rasm.InputEvent) int {
+func (area *Area) Release(e *input.Event) int {
 	if !area.rmd.active {
 		return 0
 	}
@@ -731,7 +732,7 @@ func (area *Area) Cancel() {
 	if area.rmd.active {
 		// Escape keeps the current region size.
 		area.rmd.active = false
-		rasm.Invalidate(area)
+		area.Invalidate()
 	}
 }
 
@@ -739,10 +740,10 @@ func (area *Area) Cancel() {
 func (area *Area) CursorAt(wxp, wyp int) int {
 	if area.rmd.active {
 		if edgeIsX(area.rmd.edge) {
-			return rasm.CursorEW
+			return input.CursorEW
 		}
 
-		return rasm.CursorNS
+		return input.CursorNS
 	}
 
 	x, y := FromWindow(area.space(), wxp, wyp)
@@ -750,28 +751,28 @@ func (area *Area) CursorAt(wxp, wyp int) int {
 
 	if az != nil && az.Type == azoneRegion {
 		if rgnOf(az.Region).Flag&(RgnFlagHidden|RgnFlagTooSmall) != 0 {
-			return rasm.CursorDefault // a tab: click to show
+			return input.CursorDefault // a tab: click to show
 		}
 
 		if edgeIsX(az.Edge) {
-			return rasm.CursorEW
+			return input.CursorEW
 		}
 
-		return rasm.CursorNS
+		return input.CursorNS
 	}
 
-	return rasm.CursorDefault
+	return input.CursorDefault
 }
 
 // Key dispatches area and region shortcuts.
-func (area *Area) Key(e *rasm.InputEvent) int {
+func (area *Area) Key(e *input.Event) int {
 	screen := area.screen()
-	maximize := rasm.KeysymIs(e.Keysym, "space") && rasm.EvCtrl(e) && !rasm.EvShift(e)
+	maximize := input.KeysymIs(e.Keysym, "space") && e.Ctrl() && !e.Shift()
 
 	if screen != nil && !screen.ResizeOnly() && maximize {
 		// Ctrl+Space maximizes; Ctrl+Alt+Space focuses.
 		state := ScreenMaximized
-		if rasm.EvAlt(e) {
+		if e.Alt() {
 			state = ScreenFull
 		}
 
@@ -786,7 +787,7 @@ func (area *Area) Key(e *rasm.InputEvent) int {
 
 	for _, c := range area.Kids {
 		r := RegionOf(c)
-		if r != nil && r.Key != "" && rasm.ComboMatches(r.Key, e.Mods, e.Keysym) {
+		if r != nil && r.Key != "" && input.Matches(r.Key, e.Mods, e.Keysym) {
 			area.regionToggleHidden(c)
 
 			return 1
@@ -1219,7 +1220,7 @@ func (area *Area) drawRegionBackgrounds(rd *rasm.Renderer) {
 	}
 }
 
-func eventSpace(space image.Rectangle, e *rasm.InputEvent) (x, y int) {
+func eventSpace(space image.Rectangle, e *input.Event) (x, y int) {
 	return FromWindow(space, e.X, e.Y)
 }
 
@@ -1283,7 +1284,7 @@ func (area *Area) resetHiddenRegion(region *Region, size *int, xAxis bool) {
 	area.rmd.origval = 0
 }
 
-func (area *Area) regionDragDelta(e *rasm.InputEvent) (int, bool) {
+func (area *Area) regionDragDelta(e *input.Event) (int, bool) {
 	x, y := eventSpace(area.space(), e)
 
 	xAxis := edgeIsX(area.rmd.edge)
@@ -1357,7 +1358,7 @@ func (area *Area) restoreRegions() {
 
 func regionForUpdate(w rasm.Widget) (*rasm.Base, *Region) {
 	n := rasm.BaseOf(w)
-	rasm.Stale(n)
+	n.Stale()
 
 	return n, regionProps(n)
 }
@@ -1408,7 +1409,7 @@ func RegionSetHotkey(w rasm.Widget, hotkey string) bool {
 		return false
 	}
 
-	if _, keysym := rasm.ComboParse(hotkey); hotkey != "" && keysym == "" {
+	if _, keysym := input.ParseCombo(hotkey); hotkey != "" && keysym == "" {
 		return false
 	}
 
@@ -2538,8 +2539,8 @@ func (area *Area) maxRegionSize(scaleNode *rasm.Base, edge int) int {
 func (area *Area) regionChanged(regionNode *rasm.Base) {
 	region := rgnOf(regionNode)
 
-	rasm.Relayout(area)
-	rasm.Invalidate(area)
+	area.Relayout()
+	area.Invalidate()
 
 	size := region.SizeY
 	if region.Alignment == RgnAlignLeft || region.Alignment == RgnAlignRight {

@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
@@ -25,37 +26,37 @@ func TestNormalGeom(t *testing.T) {
 		cx, cy, r := normalGeom(n)
 
 		// center points at the viewer
-		require.Equal(t, 1, n.Press(&rasm.InputEvent{X: int(cx), Y: int(cy)}))
+		require.Equal(t, 1, n.Press(&input.Event{X: int(cx), Y: int(cy)}))
 		require.InDelta(t, 0, n.Color[0], 1e-6)
 		require.InDelta(t, 0, n.Color[1], 1e-6)
 		require.InDelta(t, 1, n.Color[2], 1e-6)
 		require.InDelta(t, 1, n.Color[3], 1e-6)
 
 		// right edge: +X, z = 0; top edge: +Y
-		require.Equal(t, 1, n.Drag(&rasm.InputEvent{X: int(cx + r), Y: int(cy)}))
+		require.Equal(t, 1, n.Drag(&input.Event{X: int(cx + r), Y: int(cy)}))
 		require.InDelta(t, 1, n.Color[0], 1e-6)
 		require.InDelta(t, 0, n.Color[1], 1e-6)
 		require.InDelta(t, 0, n.Color[2], 1e-6)
-		require.Equal(t, 1, n.Drag(&rasm.InputEvent{X: int(cx), Y: int(cy - r)}))
+		require.Equal(t, 1, n.Drag(&input.Event{X: int(cx), Y: int(cy - r)}))
 		require.InDelta(t, 0, n.Color[0], 1e-6)
 		require.InDelta(t, 1, n.Color[1], 1e-6)
 		require.InDelta(t, 0, n.Color[2], 1e-6)
 
 		// outside the ball clamps to the rim
-		n.Press(&rasm.InputEvent{X: int(cx + 2*r), Y: int(cy)})
+		n.Press(&input.Event{X: int(cx + 2*r), Y: int(cy)})
 		require.InDelta(t, 1, n.Color[0], 1e-6)
 		require.InDelta(t, 0, n.Color[2], 1e-6)
 
 		// a direction round-trips through the draw-space mapping
 		const nx, ny = 0.25, 0.5
 
-		n.Press(&rasm.InputEvent{X: int(cx + nx*r), Y: int(cy - ny*r)})
+		n.Press(&input.Event{X: int(cx + nx*r), Y: int(cy - ny*r)})
 
 		first := n.Color
 		require.InDelta(t, nx, first[0], 1e-6)
 		require.InDelta(t, ny, first[1], 1e-6)
 		require.InDelta(t, math.Sqrt(1-nx*nx-ny*ny), first[2], 1e-6)
-		n.Press(&rasm.InputEvent{X: int(cx + first[0]*r), Y: int(cy - first[1]*r)})
+		n.Press(&input.Event{X: int(cx + first[0]*r), Y: int(cy - first[1]*r)})
 
 		require.InDelta(t, first[0], n.Color[0], 1e-6)
 		require.InDelta(t, first[1], n.Color[1], 1e-6)

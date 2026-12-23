@@ -14,7 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/host/wasm"
 )
 
-func newWindow(o Options, title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
+func platformWindow(o Options, title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
 	info, err := selection.ResolveHost(o.Host, hostCandidates())
 	if err != nil {
 		return nil, fmt.Errorf("rasm: %w", err)

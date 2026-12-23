@@ -9,17 +9,17 @@ import (
 )
 
 func inputBegin(ctx *Context) {
-	ctx.InInput++
+	ctx.History.inInput++
 
-	ctx.Interaction++
+	ctx.History.interaction++
 }
 
 func inputEnd(ctx *Context) {
-	ctx.InInput--
+	ctx.History.inInput--
 	ctx.viewsCheck()
 }
 
-func TestContext_UndoOnce(t *testing.T) {
+func TestHistory_Undo(t *testing.T) {
 	t.Run("Removal during redo", func(t *testing.T) {
 		root := newTestStack().BaseWidget()
 		ctx := NewContext(root)
@@ -34,13 +34,13 @@ func TestContext_UndoOnce(t *testing.T) {
 		b.SetValue(2)
 		inputEnd(ctx)
 
-		require.True(t, ctx.UndoOnce())
+		require.True(t, ctx.History.Undo())
 
 		a.OnChange = func() { root.Remove(a) }
 
-		require.True(t, ctx.RedoOnce())
+		require.True(t, ctx.History.Redo())
 		require.InDelta(t, 2, b.Value, 0)
-		require.True(t, ctx.UndoOnce())
+		require.True(t, ctx.History.Undo())
 		require.InDelta(t, 0, b.Value, 0)
 	})
 
@@ -54,7 +54,7 @@ func TestContext_UndoOnce(t *testing.T) {
 		root.Add(a)
 		root.Add(b)
 
-		ctx.UndoLimit = 2
+		ctx.History.Limit = 2
 
 		inputBegin(ctx)
 		a.SetValue(1)
@@ -65,8 +65,8 @@ func TestContext_UndoOnce(t *testing.T) {
 		a.SetValue(3)
 		inputEnd(ctx)
 
-		require.True(t, ctx.UndoOnce())
-		require.False(t, ctx.UndoOnce())
+		require.True(t, ctx.History.Undo())
+		require.False(t, ctx.History.Undo())
 		require.InDelta(t, 1, a.Value, 0)
 		require.InDelta(t, 2, b.Value, 0)
 	})
@@ -80,7 +80,7 @@ func TestContext_UndoOnce(t *testing.T) {
 		// outside an input, nothing records
 		n.SetValueSilent(1)
 
-		_, redo := ctx.UndoDepth()
+		_, redo := ctx.History.Depth()
 		require.Zero(t, redo)
 
 		// inside one
@@ -88,16 +88,16 @@ func TestContext_UndoOnce(t *testing.T) {
 		n.SetValue(5)
 		inputEnd(ctx)
 
-		undo, _ := ctx.UndoDepth()
+		undo, _ := ctx.History.Depth()
 		require.Equal(t, 1, undo)
-		require.True(t, ctx.UndoOnce())
+		require.True(t, ctx.History.Undo())
 		require.InDelta(t, 1.0, n.Value, 0)
-		require.True(t, ctx.RedoOnce())
+		require.True(t, ctx.History.Redo())
 		require.InDelta(t, 5.0, n.Value, 0)
 		// redo exhausted; the step is undoable again
-		require.False(t, ctx.RedoOnce())
+		require.False(t, ctx.History.Redo())
 
-		undo, _ = ctx.UndoDepth()
+		undo, _ = ctx.History.Depth()
 		require.Equal(t, 1, undo)
 	})
 
@@ -114,10 +114,10 @@ func TestContext_UndoOnce(t *testing.T) {
 		b.SetValue(2)
 		inputEnd(ctx)
 
-		require.True(t, ctx.UndoOnce())
+		require.True(t, ctx.History.Undo())
 		require.InDelta(t, 0.0, a.Value, 0)
 		require.InDelta(t, 0.0, b.Value, 0)
-		require.True(t, ctx.RedoOnce())
+		require.True(t, ctx.History.Redo())
 		require.InDelta(t, 1.0, a.Value, 0)
 		require.InDelta(t, 2.0, b.Value, 0)
 
@@ -129,9 +129,9 @@ func TestContext_UndoOnce(t *testing.T) {
 		b.SetValue(20)
 		inputEnd(ctx)
 
-		require.True(t, ctx.UndoOnce())
+		require.True(t, ctx.History.Undo())
 		require.InDelta(t, 2.0, b.Value, 0)
-		require.True(t, ctx.UndoOnce())
+		require.True(t, ctx.History.Undo())
 		require.InDelta(t, 1.0, a.Value, 0)
 	})
 
@@ -147,7 +147,7 @@ func TestContext_UndoOnce(t *testing.T) {
 			inputEnd(ctx)
 		}
 
-		undo, _ := ctx.UndoDepth()
+		undo, _ := ctx.History.Depth()
 		// entries land at interactions 1 and 26: within 24 of the last
 		// record's interaction, edits collapse into its step
 		require.Equal(t, 2, undo)
@@ -165,15 +165,15 @@ func TestContext_UndoOnce(t *testing.T) {
 		inputBegin(ctx)
 		n.SetValue(2)
 		inputEnd(ctx)
-		require.True(t, ctx.UndoOnce())
+		require.True(t, ctx.History.Undo())
 
 		inputBegin(ctx)
 		n.SetValue(3) // a new edit drops the redo
 		inputEnd(ctx)
 
-		_, redo := ctx.UndoDepth()
+		_, redo := ctx.History.Depth()
 		require.Zero(t, redo)
-		require.True(t, ctx.UndoOnce())
+		require.True(t, ctx.History.Undo())
 		require.InDelta(t, 1.0, n.Value, 0)
 	})
 
@@ -185,21 +185,21 @@ func TestContext_UndoOnce(t *testing.T) {
 
 		const maxUndo = 160
 
-		ctx.UndoLimit = maxUndo
+		ctx.History.Limit = maxUndo
 		for i := 1; i <= maxUndo+3; i++ {
 			inputBegin(ctx)
 			n.SetValue(float64(i))
 			inputEnd(ctx)
 		}
 
-		require.Len(t, ctx.Undo, maxUndo)
+		require.Len(t, ctx.History.entries, maxUndo)
 
-		for i := range ctx.Undo {
-			require.NotNil(t, ctx.Undo[i].node, "entry %d", i)
+		for i := range ctx.History.entries {
+			require.NotNil(t, ctx.History.entries[i].node, "entry %d", i)
 		}
 
 		// the newest steps stay: undo restores the value before the last one
-		require.True(t, ctx.UndoOnce())
+		require.True(t, ctx.History.Undo())
 		require.InDelta(t, float64(maxUndo+2), n.Value, 0)
 	})
 
@@ -216,11 +216,11 @@ func TestContext_UndoOnce(t *testing.T) {
 		}
 
 		inputEnd(ctx)
-		require.False(t, ctx.UndoOnce())
+		require.False(t, ctx.History.Undo())
 	})
 }
 
-func TestContext_UndoForget(t *testing.T) {
+func TestHistory_Forget(t *testing.T) {
 	root := newTestStack().BaseWidget()
 	ctx := NewContext(root)
 	child := newPropFixture()
@@ -230,7 +230,7 @@ func TestContext_UndoForget(t *testing.T) {
 	inputEnd(ctx)
 	root.Remove(child)
 
-	undo, _ := ctx.UndoDepth()
+	undo, _ := ctx.History.Depth()
 
 	require.Zero(t, undo)
 }

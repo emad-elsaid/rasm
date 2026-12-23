@@ -6,10 +6,16 @@ The [original port record](docs/history/port.md) is historical; no external chec
 
 ## Start here
 
+- Input handlers receive `*input.Event`. The `input` package owns key names, shortcuts, modifiers, cursor shapes and gesture phases.
+- Text fields use `TextEdit` for live edits and `textedit` for local history, masking and key results. `Context.History` groups committed edits across widgets.
+- `Context.Clipboard` reads from the current host and keeps a local text fallback. `Context.Popups` owns the popup stack, including teardown.
+- `colors` converts and blends colors. `Renderer.Control` binds a working palette to draw a themed control on the current frame.
+
 - Applications: create one `app.App` per process. It owns the event loop, window factory and GPU resources. Each `app.Window` owns a context and widget tree. `App.Close` releases windows before the GPU.
 - Linux windows: the application's `host.Options.WindowFactory()` shares a Wayland display or X11 loop across its windows.
 - Style: each context owns its palette, text settings, scale and layout epoch. `Context.ApplyTheme` takes a snapshot. Reloading a definition never wakes a window.
 - Geometry: `Measure` and `Natural` return `float32` sizes. `Arrange` stores exact `Rect` bounds in `Base.LayoutRect` for child placement. It snaps both edges to derive `X`, `Y`, `W` and `H` for drawing and hit testing. `image.Rectangle` describes those discrete bounds, clipping and damage.
+- Width-dependent layout: when a widget calls `Base.Reflow` during placement, `Context.Layout` measures and places the tree once more. Mounting children during layout does not request this extra pass.
 - Extensions: embed `rasm.Base`, bind components with `rasm.InitBase`, and implement the capabilities you need.
 - Identity: custom event kinds, accessibility nodes and pixmap frames use comparable keys. Compare them with `==`. They need no registry or process-wide sequence.
 - Shared data: `internal/architecture` rejects named package variables in library Go files, including generated and platform-specific files. Use constants or functions that return values. `Now` reads the runtime monotonic clock so hosts and media share a timeline.

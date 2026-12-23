@@ -12,7 +12,9 @@ import (
 	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/alecthomas/chroma/v2/styles"
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
 )
@@ -57,7 +59,7 @@ func (*Codeview) WidgetInfo() rasm.Metadata {
 // Copy writes the original source, including tabs and line endings, to the attached clipboard.
 func (w *Codeview) Copy() {
 	if ctx := w.Ctx(); ctx != nil {
-		ctx.ClipboardSet(w.source)
+		ctx.Clipboard.Set(w.source)
 	}
 }
 
@@ -109,7 +111,7 @@ func (w *Codeview) Arrange(rd *rasm.Renderer) {
 }
 
 // Wheel scrolls vertically, or horizontally with Shift, passing edge events to the parent.
-func (w *Codeview) Wheel(e *rasm.InputEvent) int {
+func (w *Codeview) Wheel(e *input.Event) int {
 	rd := rasm.RendererOf(w)
 	delta := 3 * e.Delta * int(rd.LineHeight())
 
@@ -118,7 +120,7 @@ func (w *Codeview) Wheel(e *rasm.InputEvent) int {
 	}
 
 	x, y := w.ScrollX, w.Scroll
-	if rasm.EvShift(e) {
+	if e.Shift() {
 		w.ScrollX -= delta
 	} else {
 		w.Scroll -= delta
@@ -157,7 +159,7 @@ func (w *Codeview) Draw(rd *rasm.Renderer) {
 	rd.R.SetFont("monospace", int(rd.TextMode()))
 
 	if w.numbers {
-		color := rasm.RGBA(rgb(style.Get(chroma.Comment).Colour))
+		color := colors.RGBA(rgb(style.Get(chroma.Comment).Colour))
 
 		for i := first; i < end; i++ {
 			base := rd.TextBaseline(rasm.Pixels(w.X, y+i*lh-w.Scroll, w.W, lh))
@@ -191,7 +193,7 @@ func (w *Codeview) drawLine(rd *rasm.Renderer, style *chroma.Style, i int, base 
 		next := x + w.widths[i][j]
 		if next > float32(rd.Clip.Min.X) {
 			color := rgb(style.Get(tok.Type).Colour)
-			rd.R.DrawText(x, base, tok.Value, rd.FontSize(), rasm.RGBA(color))
+			rd.R.DrawText(x, base, tok.Value, rd.FontSize(), colors.RGBA(color))
 		}
 
 		x = next

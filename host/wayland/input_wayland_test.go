@@ -12,14 +12,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emad-elsaid/rasm/coretest"
-
-	"github.com/unxed/xkb-go"
-
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
+	"github.com/unxed/xkb-go"
 )
 
 type inputRecorder struct {
@@ -37,31 +36,31 @@ func (*inputRecorderWidget) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "wl-input-recorder", Flags: rasm.ClsInteractive}
 }
 
-func (c *inputRecorderWidget) Press(*rasm.InputEvent) int {
+func (c *inputRecorderWidget) Press(*input.Event) int {
 	c.rec.press++
 
 	return 1
 }
 
-func (c *inputRecorderWidget) Release(*rasm.InputEvent) int {
+func (c *inputRecorderWidget) Release(*input.Event) int {
 	c.rec.release++
 
 	return 1
 }
 
-func (c *inputRecorderWidget) PointerMove(*rasm.InputEvent) int {
+func (c *inputRecorderWidget) PointerMove(*input.Event) int {
 	c.rec.move++
 
 	return 1
 }
 
-func (c *inputRecorderWidget) Wheel(*rasm.InputEvent) int {
+func (c *inputRecorderWidget) Wheel(*input.Event) int {
 	c.rec.wheel++
 
 	return 1
 }
 
-func (c *inputRecorderWidget) Key(e *rasm.InputEvent) int {
+func (c *inputRecorderWidget) Key(e *input.Event) int {
 	c.rec.key++
 
 	c.rec.text, c.rec.keysym = e.Text, e.Keysym
@@ -97,18 +96,25 @@ func newInputWindow(t *testing.T) (*Window, *inputRecorder) {
 	return win, rec
 }
 
-func TestHostState_PointerMotion(t *testing.T) {
+func testDisplay(t *testing.T) *wl.Display {
+	t.Helper()
+
 	path := filepath.Join(t.TempDir(), "wl")
 	listener, err := net.Listen("unix", path)
 	require.NoError(t, err)
 
-	defer func() { _ = listener.Close() }()
+	t.Cleanup(func() { _ = listener.Close() })
 
 	display, err := wl.Connect(path)
 	require.NoError(t, err)
 
-	defer func() { _ = display.Context().Close() }()
+	t.Cleanup(func() { _ = display.Context().Close() })
 
+	return display
+}
+
+func TestHostState_PointerMotion(t *testing.T) {
+	display := testDisplay(t)
 	h := &hostState{display: display, syncMode: true, px: 40, py: 20}
 
 	h.pointer = h.newPointer()
@@ -116,9 +122,10 @@ func TestHostState_PointerMotion(t *testing.T) {
 		h.bindInputGlobal(0, name, 1, func(wl.Proxy, string, uint32) {})
 	}
 
-	n := rasm.InitBase(&inputRecorderWidget{rec: &inputRecorder{}})
+	widget := &inputRecorderWidget{rec: &inputRecorder{}}
+	n := rasm.InitBase(widget)
 
-	n.Meta.DragCursor = rasm.CursorNone
+	n.Meta.DragCursor = input.CursorNone
 
 	ctx := rasm.NewContext(n)
 
@@ -130,7 +137,17 @@ func TestHostState_PointerMotion(t *testing.T) {
 
 	h.pointerWin = win
 	ctx.SetHost(win)
+
+	t.Run("Hover and wheel before capture", func(t *testing.T) {
+		h.pointerMotion(wl.PointerMotionEvent{SurfaceX: 20, SurfaceY: 10})
+		require.Positive(t, widget.rec.move)
+		h.pointerAxis(0, -10, wl.PointerAxisSourceWheel)
+		require.Positive(t, widget.rec.wheel)
+	})
+
 	h.pointerButton(wl.PointerButtonEvent{Button: evdevBtnLeft, State: uint32(wl.PointerButtonStatePressed)})
+	require.Positive(t, widget.rec.press)
+
 	h.pointerMotion(wl.PointerMotionEvent{SurfaceX: 26, SurfaceY: 10})
 	require.NotNil(t, win.pointerLock)
 
@@ -149,6 +166,7 @@ func TestHostState_PointerMotion(t *testing.T) {
 	require.Zero(t, ctx.OffX)
 	require.Equal(t, 40, ctx.PointerX)
 	h.pointerButton(wl.PointerButtonEvent{Button: evdevBtnLeft})
+	require.Positive(t, widget.rec.release)
 	require.Nil(t, display.Context().GetProxy(lockID))
 	require.False(t, win.locked)
 	require.InDelta(t, 40.0, h.px, 0)
@@ -191,7 +209,7 @@ func TestHostState_KeyboardKey(t *testing.T) {
 			require.Zero(t, h.repeatKey, "the release stops repeat")
 
 			h.keyboardModifiers(wl.KeyboardModifiersEvent{Serial: 4, ModsDepressed: 1}) // Shift
-			require.NotZero(t, h.modsNow()&rasm.Shift)
+			require.NotZero(t, h.modsNow()&input.Shift)
 			h.keyboardKey(wl.KeyboardKeyEvent{Serial: 5, Key: 30, State: uint32(wl.KeyboardKeyStatePressed)})
 			require.Equal(t, "A", rec.text)
 			h.keyboardKey(wl.KeyboardKeyEvent{Serial: 6, Key: 30, State: uint32(wl.KeyboardKeyStateReleased)})

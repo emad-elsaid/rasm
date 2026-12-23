@@ -28,7 +28,7 @@ func TestOpenPie(t *testing.T) {
 	}
 	OpenPie(ctx, items, "", rasm.PlaceNone, rasm.PlaceNone)
 
-	pie := rasm.As[*Pie](ctx.Popup(ctx.PopupCount() - 1))
+	pie := rasm.As[*Pie](ctx.Popups.At(ctx.Popups.Len() - 1))
 
 	pie.Anim = 1 // no animation: the items are on the radius
 
@@ -62,7 +62,7 @@ func TestOpenPie(t *testing.T) {
 
 	ctx.Press(int(pie.cx)+60, int(pie.cy), 0)
 	require.Equal(t, []string{"East"}, picked)
-	require.Zero(t, ctx.PopupCount())
+	require.Zero(t, ctx.Popups.Len())
 }
 
 func TestPie_Key(t *testing.T) {
@@ -83,7 +83,7 @@ func TestPie_Key(t *testing.T) {
 
 	OpenPie(ctx, items, "", rasm.PlaceNone, rasm.PlaceNone)
 
-	pie := rasm.As[*Pie](ctx.Popup(ctx.PopupCount() - 1))
+	pie := rasm.As[*Pie](ctx.Popups.At(ctx.Popups.Len() - 1))
 
 	pie.Anim = 1
 
@@ -94,24 +94,24 @@ func TestPie_Key(t *testing.T) {
 
 	// numpad 8 is north: the fourth item (W, E, S, N order)
 	ctx.Key("8", "8", 0)
-	require.Zero(t, ctx.PopupCount())
+	require.Zero(t, ctx.Popups.Len())
 
 	// the first item's accelerator is its first letter
 	OpenPie(ctx, items, "", rasm.PlaceNone, rasm.PlaceNone)
 
-	pie = rasm.As[*Pie](ctx.Popup(ctx.PopupCount() - 1))
+	pie = rasm.As[*Pie](ctx.Popups.At(ctx.Popups.Len() - 1))
 	pie.Anim = 1
 
 	ctx.Layout()
 	require.Equal(t, rune('i'), pie.accel[0])
 	ctx.Key("i", "i", 0)
-	require.Zero(t, ctx.PopupCount())
+	require.Zero(t, ctx.Popups.Len())
 
 	// opened with a held key: a quick release turns it into a click pie
 	ctx.KeyHeld = "q"
 	OpenPie(ctx, items, "Title", rasm.PlaceNone, rasm.PlaceNone)
 
-	pie = rasm.As[*Pie](ctx.Popup(ctx.PopupCount() - 1))
+	pie = rasm.As[*Pie](ctx.Popups.At(ctx.Popups.Len() - 1))
 	pie.Anim = 1
 
 	ctx.Layout()
@@ -120,8 +120,8 @@ func TestPie_Key(t *testing.T) {
 	ctx.KeyRelease("q", 0)
 
 	require.True(t, pie.clickStyle)
-	require.Equal(t, 1, ctx.PopupCount())
-	ctx.ClosePopups()
+	require.Equal(t, 1, ctx.Popups.Len())
+	ctx.Popups.CloseAll()
 }
 
 func TestPieAccelRange(t *testing.T) {
@@ -141,8 +141,8 @@ func TestShow(t *testing.T) {
 	ctx.Configure(320, 240)
 	Show(ctx, []menu.Item{{Text: "North"}, {Text: "South"}}, "Mode", 50, 40)
 
-	pie := rasm.As[*Pie](ctx.Popup(ctx.PopupCount() - 1))
+	pie := rasm.As[*Pie](ctx.Popups.At(ctx.Popups.Len() - 1))
 	require.NotNil(t, pie)
-	require.Equal(t, 1, ctx.PopupCount())
-	ctx.ClosePopups()
+	require.Equal(t, 1, ctx.Popups.Len())
+	ctx.Popups.CloseAll()
 }

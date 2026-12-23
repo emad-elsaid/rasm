@@ -8,23 +8,24 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
 
 func TestKeyLabel(t *testing.T) {
 	key := strings.Repeat("x", 30) + "é" + strings.Repeat("z", 70)
-	require.Equal(t, "Ctrl "+key, keyLabel(&rasm.InputEvent{Keysym: key, Mods: rasm.Ctrl}))
+	require.Equal(t, "Ctrl "+key, keyLabel(&input.Event{Keysym: key, Mods: input.Ctrl}))
 	require.Equal(
 		t,
 		"Ctrl Alt Shift A",
-		keyLabel(&rasm.InputEvent{Keysym: "a", Mods: rasm.Ctrl | rasm.Alt | rasm.Shift}),
+		keyLabel(&input.Event{Keysym: "a", Mods: input.Ctrl | input.Alt | input.Shift}),
 	)
-	require.Equal(t, "Spacebar", keyLabel(&rasm.InputEvent{Keysym: "space"}))
-	require.Equal(t, "Page Up", keyLabel(&rasm.InputEvent{Keysym: "Prior"}))
-	require.Equal(t, "Esc", keyLabel(&rasm.InputEvent{Keysym: "Escape"}))
+	require.Equal(t, "Spacebar", keyLabel(&input.Event{Keysym: "space"}))
+	require.Equal(t, "Page Up", keyLabel(&input.Event{Keysym: "Prior"}))
+	require.Equal(t, "Esc", keyLabel(&input.Event{Keysym: "Escape"}))
 
-	require.Equal(t, "F1", keyLabel(&rasm.InputEvent{Keysym: "F1"}))
+	require.Equal(t, "F1", keyLabel(&input.Event{Keysym: "F1"}))
 	require.True(t, isModifier("Shift_L"))
 	require.True(t, isModifier("Control_R"))
 	require.False(t, isModifier("a"))
@@ -42,7 +43,7 @@ func TestCapturing(t *testing.T) {
 	require.Empty(t, hk.Text)
 
 	// a real key labels the combination and leaves capture
-	ctx.Key("a", "a", rasm.Ctrl)
+	ctx.Key("a", "a", input.Ctrl)
 	require.False(t, Capturing(hk))
 	require.Nil(t, ctx.Focus)
 	require.Equal(t, "Ctrl A", hk.Text)
@@ -60,7 +61,7 @@ func TestHotkey_Activate(t *testing.T) {
 	ctx, _, hk := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
 
 	hk.Text = "Ctrl B"
-	require.Equal(t, 1, hk.Key(&rasm.InputEvent{Keysym: "Return"}))
+	require.Equal(t, 1, hk.Key(&input.Event{Keysym: "Return"}))
 	require.True(t, Capturing(hk))
 	require.Same(t, hk.BaseWidget(), ctx.Focus)
 }

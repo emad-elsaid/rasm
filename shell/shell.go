@@ -85,14 +85,7 @@ func TraySetMenu(t *Tray, items []rasm.MenuItem) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	menu := rasm.MenuSpecCopy(items)
-	if t.driver == nil || !t.driver.updateMenu(menu) {
-		return false
-	}
-
-	t.menu = menu
-
-	return true
+	return t.driver != nil && t.driver.updateMenu(rasm.MenuSpecCopy(items))
 }
 
 // WindowSetProgress clamps progress to [0, 1] and reports whether the host accepted it.

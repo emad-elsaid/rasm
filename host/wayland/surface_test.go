@@ -12,6 +12,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	wl "github.com/rajveermalviya/go-wayland/wayland/client"
@@ -96,7 +97,7 @@ func TestHostState_PointerButton(t *testing.T) {
 	require.Equal(t, 22, int(h.py))
 
 	h.pointerButton(wl.PointerButtonEvent{Serial: 8, Button: evdevBtnLeft, State: uint32(wl.PointerButtonStatePressed)})
-	require.Equal(t, rasm.Button1, h.buttons)
+	require.Equal(t, input.Button1, h.buttons)
 	require.Greater(t, rec.press, 0)
 	h.pointerButton(
 		wl.PointerButtonEvent{Serial: 9, Button: evdevBtnLeft, State: uint32(wl.PointerButtonStateReleased)},

@@ -15,8 +15,8 @@ func (v *VerticalScroll) SetScroll(px int) {
 
 	v.Scroll = px
 
-	Relayout(n)
-	Invalidate(n)
+	n.Relayout()
+	n.Invalidate()
 }
 
 // ScrollPos returns the vertical scroll offset in pixels.

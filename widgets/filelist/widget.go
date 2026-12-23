@@ -21,7 +21,9 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/rename"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
@@ -246,7 +248,7 @@ func fbDrawTileBackground(rd *rasm.Renderer, r image.Rectangle, i int, selected,
 
 	w = rd.ItemState(i, w, state)
 
-	bgF, outlineF := rasm.RGBA(w.Inner), rasm.RGBA(w.Outline)
+	bgF, outlineF := colors.RGBA(w.Inner), colors.RGBA(w.Outline)
 	rad := w.Roundness * float32(rd.Unit())
 
 	if outlineF[3] > 0 {
@@ -268,7 +270,7 @@ func fbDrawTileBackground(rd *rasm.Renderer, r image.Rectangle, i int, selected,
 
 // fbDrawBackground shades alternating rows.
 func fbDrawBackground(rd *rasm.Renderer, n *Filelist, l *fbLayout, first, rows int) {
-	alt := rasm.ColorOver(rd.Theme.FileRowAlternate, rd.Theme.FileBack)
+	alt := colors.Over(rd.Theme.FileRowAlternate, rd.Theme.FileBack)
 	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Theme.FileBack)
 
 	for i := first | 1; i < first+rows; i += 2 {
@@ -311,7 +313,7 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 		const state = rasm.STSelect | rasm.STTextInput
 
 		field := rasm.WidgetState(&rd.Theme.Textfield, state)
-		rd.WidgetTextbut(&field, tr, state, rasm.CnrAll)
+		rd.Control(&field).Text(tr, state, rasm.CnrAll)
 		rd.TeDraw(n.Edit, &tr, field.Text)
 	} else {
 		fbDrawName(rd, tr, e.Name, col)
@@ -343,7 +345,7 @@ func fbDrawHint(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 	f := n.browser
 	if msg := f.ConfirmText(); msg != "" {
 		h := l.tileH
-		rd.Fill(float32(n.X), float32(n.Y+n.H-h), float32(n.W), float32(h), rasm.ColorShade(rd.Theme.FileBack, 11))
+		rd.Fill(float32(n.X), float32(n.Y+n.H-h), float32(n.W), float32(h), colors.Shade(rd.Theme.FileBack, 11))
 		rd.TextOut(float32(n.X+rd.Unit()), float32(n.Y+n.H-h)+0.7*float32(rd.Unit()), msg, rd.Theme.FileText, false)
 
 		return
@@ -374,9 +376,9 @@ func fbDrawHint(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 // fbDrawColumnHeader draws the fixed header last.
 func fbDrawColumnHeader(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 	f := n.browser
-	back := rasm.ColorShade(rd.Theme.FileBack, 11)
-	div := rasm.ColorShade(rd.Theme.FileBack, -10)
-	divc, tc := rasm.RGBA(div), rasm.RGBA(rd.Theme.FileText)
+	back := colors.Shade(rd.Theme.FileBack, 11)
+	div := colors.Shade(rd.Theme.FileBack, -10)
+	divc, tc := colors.RGBA(div), colors.RGBA(rd.Theme.FileText)
 	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(l.headerH), back)
 
 	dividerPad := 0.2 * float32(l.headerH)
@@ -452,7 +454,7 @@ func (n *Filelist) Reveal(i int) {
 	}
 
 	n.Scroll = scalar.ClampI(n.Scroll, 0, fbMaxScroll(n, &l))
-	rasm.Invalidate(n)
+	n.Invalidate()
 }
 
 // -- list input --------------------------------------------------------
@@ -464,7 +466,7 @@ func fbEndRename(n *Filelist) {
 	}
 }
 
-func fbPressHeader(n *Filelist, l *fbLayout, e *rasm.InputEvent) int {
+func fbPressHeader(n *Filelist, l *fbLayout, e *input.Event) int {
 	f := n.browser
 	c := fbColumnAt(n, l, e.X)
 
@@ -478,7 +480,7 @@ func fbPressHeader(n *Filelist, l *fbLayout, e *rasm.InputEvent) int {
 }
 
 // Press ends renaming and handles selection, sorting or scrollbar input.
-func (w *Filelist) Press(e *rasm.InputEvent) int {
+func (w *Filelist) Press(e *input.Event) int {
 	f := w.browser
 	l := fbListLayout(rasm.RendererOf(w), w)
 	fbEndRename(w)
@@ -503,13 +505,13 @@ func (w *Filelist) Press(e *rasm.InputEvent) int {
 
 	f.Active = -1
 
-	rasm.Invalidate(w)
+	w.Invalidate()
 
 	return 1
 }
 
 // Dbl opens an entry or repeats a header press.
-func (w *Filelist) Dbl(e *rasm.InputEvent) int {
+func (w *Filelist) Dbl(e *input.Event) int {
 	f := w.browser
 	l := fbListLayout(rasm.RendererOf(w), w)
 	i := fbRowAt(w, &l, e.Y)
@@ -532,7 +534,7 @@ func (w *Filelist) Dbl(e *rasm.InputEvent) int {
 }
 
 // Drag updates the scroll offset during a scrollbar drag.
-func (w *Filelist) Drag(e *rasm.InputEvent) int {
+func (w *Filelist) Drag(e *input.Event) int {
 	l := fbListLayout(rasm.RendererOf(w), w)
 	vh := max(1, fbViewH(w, &l))
 
@@ -542,15 +544,15 @@ func (w *Filelist) Drag(e *rasm.InputEvent) int {
 
 	w.Scroll = scalar.ClampI(int(float64(w.dragOrig)+float64(e.Dy)*float64(fbContentH(w, &l))/float64(vh)), 0,
 		fbMaxScroll(w, &l))
-	rasm.Invalidate(w)
+	w.Invalidate()
 
 	return 1
 }
 
 // Release ends scrollbar dragging and requests a redraw.
-func (w *Filelist) Release(e *rasm.InputEvent) int {
+func (w *Filelist) Release(e *input.Event) int {
 	w.DragMode = 0
-	rasm.Invalidate(w)
+	w.Invalidate()
 
 	return 1
 }
@@ -600,7 +602,7 @@ func fbSetHover(n *Filelist, l *fbLayout, hot int, onScroller bool) {
 	}
 }
 
-func fbListMove(n *Filelist, e *rasm.InputEvent) int {
+func fbListMove(n *Filelist, e *input.Event) int {
 	l := fbListLayout(rasm.RendererOf(n), n)
 	onScroller := fbHasScroller(n, &l) && e.Y >= n.Y+l.headerH && e.X >= fbScrollerEdge(n)
 	hot := -1
@@ -623,8 +625,8 @@ func (w *Filelist) Leave() int {
 }
 
 // Wheel scrolls two rows per step and returns zero at a blocked edge.
-func (w *Filelist) Wheel(e *rasm.InputEvent) int {
-	if rasm.EvShift(e) {
+func (w *Filelist) Wheel(e *input.Event) int {
+	if e.Shift() {
 		return 0
 	}
 
@@ -636,14 +638,14 @@ func (w *Filelist) Wheel(e *rasm.InputEvent) int {
 	}
 
 	w.Scroll = ns
-	rasm.Invalidate(w) // first, so the hover rows below merge into it
+	w.Invalidate() // first, so the hover rows below merge into it
 	fbListMove(w, e)
 
 	return 1
 }
 
 // Key routes keystrokes to the rename field while editing.
-func (w *Filelist) Key(e *rasm.InputEvent) int {
+func (w *Filelist) Key(e *input.Event) int {
 	if w.Edit != nil {
 		return rasm.EditKey(w, e)
 	}
@@ -662,16 +664,16 @@ func (w *Filelist) FinishEdit(confirm bool) {
 		f.Rename(i, w.Edit.Text)
 	}
 
-	rasm.Invalidate(w)
+	w.Invalidate()
 }
 
 // CursorAt requests a text cursor only during renaming.
 func (w *Filelist) CursorAt(x, y int) int {
 	if w.Edit != nil {
-		return rasm.CursorText
+		return input.CursorText
 	}
 
-	return rasm.CursorDefault
+	return input.CursorDefault
 }
 
 // Measure returns the pixel size of a 16 by 8 UI unit listing.
@@ -695,12 +697,12 @@ func (w *Filelist) SetView(axis, first int) {
 	l := fbListLayout(rasm.RendererOf(w), w)
 	if axis == 0 {
 		w.Scroll = scalar.ClampI(first*l.itemH, 0, fbMaxScroll(w, &l))
-		rasm.Invalidate(w)
+		w.Invalidate()
 	}
 }
 
 // PointerMove tracks row and scrollbar hover.
-func (w *Filelist) PointerMove(e *rasm.InputEvent) int {
+func (w *Filelist) PointerMove(e *input.Event) int {
 	return fbListMove(w, e)
 }
 
@@ -709,7 +711,7 @@ func (w *Filelist) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "filelist", Flags: rasm.ClsInteractive}
 }
 
-func (w *Filelist) pressScroller(l *fbLayout, e *rasm.InputEvent) int {
+func (w *Filelist) pressScroller(l *fbLayout, e *input.Event) int {
 	f := w.browser
 
 	f.scrollerHot = true
@@ -725,7 +727,7 @@ func (w *Filelist) pressScroller(l *fbLayout, e *rasm.InputEvent) int {
 
 	w.DragMode = 1
 	w.dragOrig = w.Scroll
-	rasm.Invalidate(w)
+	w.Invalidate()
 
 	return 1
 }
@@ -948,7 +950,7 @@ func (f *Browser) SelectAll(on bool) {
 			(f.DirectoriesOnly || v.Kind == FBKindFile)
 	}
 
-	rasm.Invalidate(f.List)
+	f.invalidateList()
 }
 
 func fbActSelectAll(f *Browser, mods int) {
@@ -970,16 +972,16 @@ func KeymapTable() []shortcut {
 	return []shortcut{
 		{"Escape", 0, fbActCancel},
 		{"BackSpace", 0, fbActParent},
-		{"Up", rasm.Alt, fbActParent},
-		{"Left", rasm.Alt, fbActBack},
-		{"Right", rasm.Alt, fbActForward},
-		{"h", rasm.Ctrl, fbActHidden},
-		{"b", rasm.Ctrl, fbActBookmark},
+		{"Up", input.Alt, fbActParent},
+		{"Left", input.Alt, fbActBack},
+		{"Right", input.Alt, fbActForward},
+		{"h", input.Ctrl, fbActHidden},
+		{"b", input.Ctrl, fbActBookmark},
 		{"r", 0, fbActRefresh},
 		{"i", 0, fbActNewFolder},
 		{"Delete", 0, ActDelete},
 		{"F2", 0, fbActRename},
-		{"Return", rasm.Ctrl, fbActRename},
+		{"Return", input.Ctrl, fbActRename},
 		{"Return", 0, fbActActivate},
 		{"KP_Enter", 0, fbActActivate},
 		{"Up", 0, fbActUp},
@@ -989,23 +991,23 @@ func KeymapTable() []shortcut {
 		{"Prior", 0, fbActPageUp},
 		{"Next", 0, fbActPageDown},
 		{"a", 0, fbActSelectAll},
-		{"a", rasm.Alt, fbActDeselectAll},
+		{"a", input.Alt, fbActDeselectAll},
 	}
 }
 
 // Keymap dispatches a browser shortcut and returns 1 if handled.
-func (f *Browser) Keymap(e *rasm.InputEvent) int {
-	mods := e.Mods & (rasm.Ctrl | rasm.Alt)
-	if f.Confirm != "" && (!rasm.KeysymIs(e.Keysym, "Delete") || f.fbFieldText() != f.armedName) {
+func (f *Browser) Keymap(e *input.Event) int {
+	mods := e.Mods & (input.Ctrl | input.Alt)
+	if f.Confirm != "" && (!input.KeysymIs(e.Keysym, "Delete") || f.fbFieldText() != f.armedName) {
 		f.fbConfirmCancel()
 
-		if rasm.KeysymIs(e.Keysym, "Escape") {
+		if input.KeysymIs(e.Keysym, "Escape") {
 			return 1
 		}
 	}
 
 	for _, k := range KeymapTable() {
-		if mods == k.Mods && rasm.KeysymIs(e.Keysym, k.Keysym) {
+		if mods == k.Mods && input.KeysymIs(e.Keysym, k.Keysym) {
 			k.fn(f, e.Mods)
 
 			return 1
@@ -1118,7 +1120,7 @@ func (f *Browser) CreateFolder() {
 
 	if !fbOSMkdir(p) {
 		f.Err = "Could not create new folder"
-		rasm.Invalidate(f.List)
+		f.invalidateList()
 
 		return
 	}
@@ -1141,7 +1143,7 @@ func (f *Browser) Rename(i int, name string) bool {
 
 	if invalid || RenameTo(from, to) != nil {
 		f.Err = fmt.Sprintf("Could not rename \"%s\"", e.Name)
-		rasm.Invalidate(f.List)
+		f.invalidateList()
 
 		return false
 	}
@@ -1212,7 +1214,7 @@ func (f *Browser) Delete(i int) bool {
 		f.Confirm = p
 		f.armedName = f.fbFieldText()
 		f.Err = ""
-		rasm.Invalidate(f.List)
+		f.invalidateList()
 
 		return false
 	}
@@ -1220,7 +1222,7 @@ func (f *Browser) Delete(i int) bool {
 	f.Confirm = ""
 	if err := os.Remove(p); err != nil {
 		f.Err = fmt.Sprintf("Could not delete \"%s\": %s", e.Name, fbErrReason(err))
-		rasm.Invalidate(f.List)
+		f.invalidateList()
 
 		return false
 	}
@@ -1392,13 +1394,13 @@ func (f *Browser) ClickSelect(i, mods int) {
 	multi := f.Multiple && e.Kind != FBKindParent
 
 	switch {
-	case multi && mods&rasm.Shift != 0 && f.Anchor >= 0:
-		if mods&rasm.Ctrl == 0 {
+	case multi && mods&input.Shift != 0 && f.Anchor >= 0:
+		if mods&input.Ctrl == 0 {
 			f.SelectNone()
 		}
 
 		f.fbSelectRange(i)
-	case multi && mods&rasm.Ctrl != 0:
+	case multi && mods&input.Ctrl != 0:
 		e.Sel = !e.Sel
 		f.Anchor = i
 	default:
@@ -1409,7 +1411,7 @@ func (f *Browser) ClickSelect(i, mods int) {
 	}
 
 	f.Active = i
-	rasm.Invalidate(f.List)
+	f.invalidateList()
 
 	if e.Sel && e.Kind == FBKindFile && !f.DirectoriesOnly && f.OnSelect != nil {
 		f.OnSelect(e.Name)
@@ -1424,7 +1426,7 @@ func (f *Browser) Walk(to, mods int) {
 
 	to = scalar.ClampI(to, 0, len(f.vis)-1)
 
-	extend := f.Multiple && mods&rasm.Shift != 0
+	extend := f.Multiple && mods&input.Shift != 0
 
 	if extend && f.Anchor < 0 {
 		f.Anchor = max(f.Active, 0)
@@ -1432,7 +1434,7 @@ func (f *Browser) Walk(to, mods int) {
 
 	m := 0
 	if extend {
-		m = rasm.Shift
+		m = input.Shift
 	}
 
 	f.ClickSelect(to, m) // Shift keeps the anchor
@@ -1579,7 +1581,7 @@ func (f *Browser) WriteBookmarks() error {
 func (f *Browser) SaveBookmarks() {
 	if f.WriteBookmarks() != nil {
 		f.Err = "Could not save bookmarks"
-		rasm.Invalidate(f.List)
+		f.invalidateList()
 	}
 }
 
@@ -1624,6 +1626,12 @@ func (f *Browser) WatchPlaces(cat FBCategory, view *rasm.Base) func() {
 	f.placeViews[cat][view] = struct{}{}
 
 	return func() { delete(f.placeViews[cat], view) }
+}
+
+func (f *Browser) invalidateList() {
+	if f.List != nil {
+		f.List.Invalidate()
+	}
 }
 
 func (f *Browser) fbPageRows() int {
@@ -1675,7 +1683,7 @@ func (f *Browser) fbFieldText() string {
 func (f *Browser) fbConfirmCancel() {
 	if f.Confirm != "" {
 		f.Confirm = ""
-		rasm.Invalidate(f.List)
+		f.invalidateList()
 	}
 }
 
@@ -1997,7 +2005,7 @@ func (f *Browser) fbFilterSortKeep(active, anchor string) {
 		}
 	}
 
-	rasm.Invalidate(f.List)
+	f.invalidateList()
 }
 
 func (w *Filelist) cancelRename() {

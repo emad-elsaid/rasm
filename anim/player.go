@@ -208,7 +208,7 @@ func (p *Player) Adopt(src *Player) {
 	var interrupted []*Motion
 
 	for key, next := range src.drivers {
-		if old := p.drivers[key]; old != nil {
+		if old := p.driverFind(key.obj, key.prop); old != nil {
 			old.m.tracks[old.track].killed = true
 			old.m.Retain()
 

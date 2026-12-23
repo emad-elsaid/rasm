@@ -82,15 +82,12 @@ type eglState struct {
 	context   uintptr
 	surface   uintptr
 	platform  string
-	major     int32
-	minor     int32
 	vendor    string
 	version   string
 	clientAPI string
 
 	nativeDisplay uintptr
 	winVisual     uint32
-	winConfig     uintptr
 	winSurface    uintptr
 	winW          int
 	winH          int
@@ -348,12 +345,11 @@ func (e *eglState) openGBM(paths []string) (uintptr, string) {
 }
 
 func (e *eglState) initializeDisplay(d uintptr) error {
-	major, minor, ok := e.displays.Acquire(d, e.api.initialize)
+	_, _, ok := e.displays.Acquire(d, e.api.initialize)
 	if !ok {
 		return fmt.Errorf("%w: eglInitialize %s", ErrNoDisplay, eglError(e.api.getError()))
 	}
 
-	e.major, e.minor = major, minor
 	e.vendor = e.queryString(d, eglVendor)
 	e.version = e.queryString(d, eglVersion)
 	e.clientAPI = e.queryString(d, eglClientAPIs)
@@ -520,7 +516,7 @@ func (e *eglState) attachWindow(display uintptr, window uint32, w, h int) error 
 		e.api.swapInterval(e.display, 0) // the host paces frames itself
 	}
 
-	e.winConfig, e.winSurface, e.winW, e.winH = cfg, surf, w, h
+	e.winSurface, e.winW, e.winH = surf, w, h
 
 	return nil
 }
@@ -540,7 +536,7 @@ func (e *eglState) detachWindow() {
 		e.api.destroySurface(e.display, e.winSurface)
 	}
 
-	e.winConfig, e.winSurface, e.winW, e.winH = 0, 0, 0, 0
+	e.winSurface, e.winW, e.winH = 0, 0, 0
 }
 
 // swapPresents flushes the window surface to the screen.

@@ -5,6 +5,8 @@ package text
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/textedit"
 )
 
 // Text edits a single line with optional masking and live updates.
@@ -56,35 +58,35 @@ func (w *Line) FinishEdit(confirm bool) {
 }
 
 // Press starts editing if needed and places or extends the selection.
-func (w *Line) Press(e *rasm.InputEvent) int {
+func (w *Line) Press(e *input.Event) int {
 	owner := w.TextInput.OwnerBase()
 	if w.Edit == nil {
 		rasm.BeginEdit(owner, w.Text, false)
 	}
 
 	rd := rasm.RendererOf(owner)
-	rd.TeClick(w.Edit, w.textX(rd, e), rasm.EvShift(e))
+	rd.TeClick(w.Edit, w.textX(rd, e), e.Shift())
 	owner.Invalidate()
 
 	return 1
 }
 
 // Dbl selects a word while editing or starts an edit otherwise.
-func (w *Line) Dbl(e *rasm.InputEvent) int {
+func (w *Line) Dbl(e *input.Event) int {
 	owner := w.TextInput.OwnerBase()
 	if w.Edit == nil {
 		return w.Press(e)
 	}
 
 	rd := rasm.RendererOf(owner)
-	rasm.TeSelectWord(w.Edit, rd.TeIndexAt(w.Edit, w.textX(rd, e)))
+	w.Edit.SelectWord(rd.TeIndexAt(w.Edit, w.textX(rd, e)))
 	owner.Invalidate()
 
 	return 1
 }
 
 // Drag extends the selection during an active edit.
-func (w *Line) Drag(e *rasm.InputEvent) int {
+func (w *Line) Drag(e *input.Event) int {
 	owner := w.TextInput.OwnerBase()
 	if w.Edit != nil {
 		rd := rasm.RendererOf(owner)
@@ -96,7 +98,7 @@ func (w *Line) Drag(e *rasm.InputEvent) int {
 }
 
 // Key handles editing shortcuts and text input.
-func (w *Line) Key(e *rasm.InputEvent) int {
+func (w *Line) Key(e *input.Event) int {
 	owner := w.TextInput.OwnerBase()
 	if w.Edit == nil {
 		if rasm.ValueKey(owner, e) {
@@ -109,13 +111,13 @@ func (w *Line) Key(e *rasm.InputEvent) int {
 	te := w.Edit
 	before := te.Text
 	ctx := owner.Ctx()
-	res := rasm.TeKey(te, ctx, e.Text, e.Keysym, e.Mods)
+	res := te.Key(ctx, e.Text, e.Keysym, e.Mods)
 
-	if w.Live && res == rasm.TEChanged && before != te.Text {
+	if w.Live && res == textedit.Changed && before != te.Text {
 		w.FromText(te.Text)
 	}
 
-	if res == rasm.TENext || res == rasm.TEPrev {
+	if res == textedit.Next || res == textedit.Prev {
 		if ctx != nil {
 			ctx.Focus = nil
 
@@ -125,7 +127,7 @@ func (w *Line) Key(e *rasm.InputEvent) int {
 
 			dir := -1
 
-			if res == rasm.TENext {
+			if res == textedit.Next {
 				dir = 1
 			}
 
@@ -137,16 +139,16 @@ func (w *Line) Key(e *rasm.InputEvent) int {
 		return 1
 	}
 
-	if res == rasm.TEConfirm && owner.EventsEnabled() {
+	if res == textedit.Confirm && owner.EventsEnabled() {
 		rasm.Emit(owner, rasm.EvSubmit, nil, 0, 0)
 	}
 
-	if res == rasm.TEConfirm || res == rasm.TECancel {
+	if res == textedit.Confirm || res == textedit.Cancel {
 		// end the edit and release focus
 		if ctx != nil {
 			ctx.Focus = nil
 
-			if res == rasm.TEConfirm {
+			if res == textedit.Confirm {
 				w.FinishEdit(true)
 			}
 
@@ -162,7 +164,7 @@ func (w *Line) Key(e *rasm.InputEvent) int {
 
 // CursorAt returns the text insertion cursor.
 func (w *Line) CursorAt(x, y int) int {
-	return rasm.CursorText
+	return input.CursorText
 }
 
 // Measure reserves seven widget units by one.
@@ -192,7 +194,7 @@ func (w *Line) Draw(rd *rasm.Renderer) {
 	}
 
 	colors := rd.WidgetState(&rd.Theme.Textfield, st)
-	rd.WidgetTextbut(&colors, r, st, owner.Corners)
+	rd.Control(&colors).Text(r, st, owner.Corners)
 
 	if !w.Icon.IsZero() {
 		ic := colors.Text
@@ -221,7 +223,7 @@ func (w *Line) Draw(rd *rasm.Renderer) {
 	}
 
 	if w.Mask != 0 && w.Text != "" {
-		shown = rasm.MaskText(w.Text, len(w.Text), nodeMaskString(w.Mask))
+		shown = textedit.Mask(w.Text, len(w.Text), nodeMaskString(w.Mask))
 	}
 
 	if w.Label != "" {
@@ -238,7 +240,7 @@ func (*Text) WidgetInfo() rasm.Metadata {
 		A11yRole: rasm.RoleTextInput,
 		Flags:    rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags,
 		Caps:     rasm.CapTextInput,
-		Cursor:   rasm.CursorText,
+		Cursor:   input.CursorText,
 	}
 }
 
@@ -250,7 +252,7 @@ func (w *Line) inset(rd *rasm.Renderer) int {
 	return rd.IconSize() + int(0.3*float32(rd.Unit()))
 }
 
-func (w *Line) textX(rd *rasm.Renderer, e *rasm.InputEvent) float32 {
+func (w *Line) textX(rd *rasm.Renderer, e *input.Event) float32 {
 	return float32(e.Lx - rd.Pad() - w.inset(rd))
 }
 

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	canvasw "github.com/emad-elsaid/rasm/widgets/canvas"
 )
 
@@ -77,7 +78,7 @@ func (state *bounceState) Draw(rd *rasm.Renderer) {
 	}
 }
 
-func (state *bounceState) Press(e *rasm.InputEvent) int {
+func (state *bounceState) Press(e *input.Event) int {
 	x, y := float32(e.Lx), float32(e.Ly)
 
 	state.balls = append(state.balls, ball{
@@ -96,7 +97,7 @@ func (state *bounceState) Press(e *rasm.InputEvent) int {
 	return 1
 }
 
-func (state *bounceState) Wheel(e *rasm.InputEvent) int {
+func (state *bounceState) Wheel(e *input.Event) int {
 	state.demo.flash("custom wheel %.1f", e.WheelY)
 
 	return 1

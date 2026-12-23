@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
 
@@ -29,16 +30,16 @@ func TestButton_Click(t *testing.T) {
 		}
 	}
 
-	require.Equal(t, 1, b.Press(&rasm.InputEvent{}))
+	require.Equal(t, 1, b.Press(&input.Event{}))
 	// the release only clicks inside
-	b.Release(&rasm.InputEvent{Inside: false})
+	b.Release(&input.Event{Inside: false})
 	require.Zero(t, clicks)
-	b.Release(&rasm.InputEvent{Inside: true})
+	b.Release(&input.Event{Inside: true})
 	require.Equal(t, 1, clicks)
 	require.Equal(t, 1, events)
 
 	// Return clicks too
-	b.Key(&rasm.InputEvent{Keysym: "Return"})
+	b.Key(&input.Event{Keysym: "Return"})
 	require.Equal(t, 2, clicks)
 }
 

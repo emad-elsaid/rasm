@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 )
 
 func BenchmarkWidget(b *testing.B) {
@@ -26,7 +27,7 @@ func BenchmarkWidget(b *testing.B) {
 			b.Fatal(err)
 		}
 
-		e := &rasm.InputEvent{X: 10, Y: 10}
+		e := &input.Event{X: 10, Y: 10}
 		for b.Loop() {
 			w.Press(e)
 		}

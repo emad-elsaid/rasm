@@ -5,6 +5,7 @@ package badge
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 )
 
 // Badge displays a short status label.
@@ -58,7 +59,7 @@ func (n *Badge) Draw(rd *rasm.Renderer) {
 		return
 	}
 
-	bg := rasm.RGBA(rd.Theme.Progress.Item)
+	bg := colors.RGBA(rd.Theme.Progress.Item)
 	if n.HasBG {
 		bg = n.BG
 	}

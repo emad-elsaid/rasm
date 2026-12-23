@@ -11,6 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
@@ -51,7 +52,7 @@ func TestTextarea_TextValue(t *testing.T) {
 
 		defer ctx.Free()
 
-		ctx.UndoLimit = 64
+		ctx.History.Limit = 64
 
 		ctx.Focus = &ta.Base
 		for range 5000 {
@@ -62,11 +63,11 @@ func TestTextarea_TextValue(t *testing.T) {
 		ctx.Key("x", "x", 0)
 		require.Equal(t, "x", ta.TextValue())
 
-		undo, redo := ctx.UndoDepth()
-		require.Equal(t, ctx.UndoLimit, undo)
+		undo, redo := ctx.History.Depth()
+		require.Equal(t, ctx.History.Limit, undo)
 		require.Zero(t, redo)
-		require.True(t, ctx.UndoOnce())
-		require.True(t, ctx.RedoOnce())
+		require.True(t, ctx.History.Undo())
+		require.True(t, ctx.History.Redo())
 		require.Equal(t, "x", ta.TextValue())
 	})
 
@@ -92,22 +93,60 @@ func TestTextarea_SetValueString(t *testing.T) {
 	ta.SetValueString("first")
 	require.Empty(t, changes)
 
-	ctx.InInput++
+	ctx.Bind("ctrl+k", "replace")
 
-	ta.SetValueString("two\nlines")
-
-	ctx.InInput--
+	ctx.On = func(e rasm.Event) {
+		if _, ok := e.(rasm.CallEvent); ok {
+			ta.SetValueString("two\nlines")
+		}
+	}
+	ctx.Key("", "k", input.Ctrl)
 
 	require.Equal(t, "two\nlines", Text(ta))
 	require.Equal(t, []string{"two\nlines"}, changes)
 
-	undo, _ := ctx.UndoDepth()
+	undo, _ := ctx.History.Depth()
 	require.Equal(t, 1, undo)
-	require.True(t, ctx.UndoOnce())
+	require.True(t, ctx.History.Undo())
 	require.Equal(t, "first", ta.TextValue())
 }
 
 func TestTextarea_SetGrow(t *testing.T) {
+	t.Run("Column resize", func(t *testing.T) {
+		ta := New(strings.Repeat("word ", 30), Opt{})
+		ta.SetGrow(true)
+
+		ctx := rasm.NewContext(column.New(column.Opt{}, ta))
+		defer ctx.Free()
+
+		ctx.Configure(240, 600)
+
+		wide := ta.H
+
+		ctx.Configure(100, 600)
+		require.Greater(t, ta.H, wide)
+		ctx.Configure(240, 600)
+		require.Equal(t, wide, ta.H)
+	})
+
+	t.Run("EditAfterLayout", func(t *testing.T) {
+		ta := textareaRig(t, 200, 100)
+		ta.SetGrow(true)
+		ta.Ctx().Layout()
+
+		rd := rasm.RendererOf(ta)
+		_, initial := rasm.Natural(ta, rd)
+		Insert(ta, 0, "one\ntwo")
+
+		_, taller := rasm.Natural(ta, rd)
+		require.Greater(t, taller, initial)
+		require.True(t, ta.Ctx().LayoutDirty)
+		SetText(ta, "one")
+
+		_, restored := rasm.Natural(ta, rd)
+		require.InDelta(t, initial, restored, 0.001)
+	})
+
 	ta := textareaRig(t, 100, 100)
 	ta.SetGrow(true)
 	SetText(ta, strings.Repeat("word ", 30))
@@ -135,6 +174,35 @@ func TestTextarea_SetGrow(t *testing.T) {
 
 	_, _, unwrapped := ta.View(0)
 	require.Equal(t, 1, unwrapped)
+}
+
+func TestTextarea_SetMaxHeight(t *testing.T) {
+	ta := textareaRig(t, 200, 100)
+	ta.SetGrow(true)
+	SetText(ta, strings.Repeat("word ", 30))
+
+	rd := rasm.RendererOf(ta)
+	_, wide := rasm.Natural(ta, rd)
+
+	rasm.Arrange(ta, 0, 0, 70, 100, rd)
+
+	_, resized := rasm.Natural(ta, rd)
+	require.Greater(t, resized, wide)
+	rasm.Arrange(ta, 0, 0, 200, 100, rd)
+	ta.SetMeasureWidth(70)
+
+	_, narrow := rasm.Natural(ta, rd)
+	require.Greater(t, narrow, wide)
+
+	ta.SetMaxHeight(48.5)
+
+	_, limited := rasm.Natural(ta, rd)
+	require.InDelta(t, 48.5*rd.Scale(), limited, 0.001)
+
+	ta.SetMaxHeight(0)
+
+	_, restored := rasm.Natural(ta, rd)
+	require.InDelta(t, narrow, restored, 0.001)
 }
 
 // blendBytes is the raster's blend(s, d, 256 * alpha).
@@ -348,7 +416,7 @@ func TestTextarea_CaretRect(t *testing.T) {
 
 	first := w.CaretRect()
 
-	s.Key("", "End", rasm.Ctrl)
+	s.Key("", "End", input.Ctrl)
 
 	last := w.CaretRect()
 	require.Positive(t, w.scroll)
@@ -461,28 +529,28 @@ func TestTextarea_Press(t *testing.T) {
 		x := float32(w.X + taIns(w, 3))
 		y := float32(w.Y + taIns(w, 0))
 		h := float32(taLineH(w))
-		s.Touch(1, rasm.TouchDown, x+10, y+h/2, 0)
+		s.Touch(1, input.TouchDown, x+10, y+h/2, 0)
 		s.Advance(600 * time.Millisecond)
 		s.Frame()
-		s.Touch(1, rasm.TouchUp, x+10, y+h/2, 0)
+		s.Touch(1, input.TouchUp, x+10, y+h/2, 0)
 		s.Frame()
 
 		require.Equal(t, 5, w.caret)
 
 		right := x + s.Ctx.RD.TextWidth("first", false) + 9
-		s.Touch(1, rasm.TouchDown, right, y+h+9, 0)
-		s.Touch(1, rasm.TouchMove, right+80, y+2*h+9, 0)
-		s.Touch(1, rasm.TouchUp, right+80, y+2*h+9, 0)
+		s.Touch(1, input.TouchDown, right, y+h+9, 0)
+		s.Touch(1, input.TouchMove, right+80, y+2*h+9, 0)
+		s.Touch(1, input.TouchUp, right+80, y+2*h+9, 0)
 		s.Frame()
 		require.Equal(t, len("first\nsecond"), w.caret)
 
-		s.Touch(1, rasm.TouchDown, 20, y-30, 0)
+		s.Touch(1, input.TouchDown, 20, y-30, 0)
 		w.Invalidate()
 		s.Frame()
-		s.Touch(1, rasm.TouchUp, 20, y-30, 0)
+		s.Touch(1, input.TouchUp, 20, y-30, 0)
 		s.Frame()
 		require.Empty(t, w.TextValue())
-		require.Equal(t, "first\nsecond", s.Ctx.ClipboardGet())
+		require.Equal(t, "first\nsecond", s.Ctx.Clipboard.Get())
 	})
 
 	ta := textareaRig(t, 240, 160)
@@ -511,7 +579,7 @@ func TestTextarea_Key(t *testing.T) {
 	t.Run("submit modifiers", func(t *testing.T) {
 		var submitted []string
 
-		n := New("", Opt{SubmitMods: rasm.Ctrl, OnSubmit: func(s string) { submitted = append(submitted, s) }})
+		n := New("", Opt{SubmitMods: input.Ctrl, OnSubmit: func(s string) { submitted = append(submitted, s) }})
 		s := coretest.New(n, 320, 180)
 
 		defer s.Close()
@@ -520,8 +588,8 @@ func TestTextarea_Key(t *testing.T) {
 		s.Ctx.FocusNode(n)
 		s.Key("hello", "", 0)
 		s.Key("", "Return", 0)
-		s.Key("", "Return", rasm.Shift)
-		s.Key("", "KP_Enter", rasm.Ctrl)
+		s.Key("", "Return", input.Shift)
+		s.Key("", "KP_Enter", input.Ctrl)
 		require.Equal(t, []string{"hello\n\n"}, submitted)
 		require.Equal(t, submitted[0], n.TextValue())
 		require.Same(t, n.BaseWidget(), s.Ctx.Focus)
@@ -536,18 +604,18 @@ func TestTextarea_Key(t *testing.T) {
 
 		s.Frame()
 		s.Ctx.FocusNode(n)
-		s.Key("", "a", rasm.Ctrl)
+		s.Key("", "a", input.Ctrl)
 
 		want := rasm.ClipboardImage{MIME: "image/png", Data: []byte{0, 255}}
 		prev := s.Ctx.Host
 		s.Ctx.SetHost(rasm.HostFuncs{ClipImageFunc: func() (rasm.ClipboardImage, bool) { return want, true }})
-		s.Key("", "v", rasm.Ctrl)
+		s.Key("", "v", input.Ctrl)
 		require.Equal(t, want, image)
 		require.True(t, n.HasSelection())
 
 		s.Ctx.SetHost(prev)
 		s.SetClipboard("text")
-		s.Key("", "v", rasm.Ctrl)
+		s.Key("", "v", input.Ctrl)
 		require.Equal(t, "text", n.TextValue())
 	})
 	t.Run("image paste uses only current native data", func(t *testing.T) {
@@ -563,29 +631,29 @@ func TestTextarea_Key(t *testing.T) {
 
 		s.Frame()
 		s.Ctx.FocusNode(n)
-		s.Key("", "a", rasm.Ctrl)
+		s.Key("", "a", input.Ctrl)
 
 		host := rasm.HostFuncs{ClipImageFunc: func() (rasm.ClipboardImage, bool) {
 			return rasm.ClipboardImage{}, false
 		}}
 		s.Ctx.SetHost(host)
 
-		defer s.Ctx.ClipboardSet(s.Ctx.ClipboardGet())
+		defer s.Ctx.Clipboard.Set(s.Ctx.Clipboard.Get())
 
 		for _, cached := range []string{"stale", ""} {
-			s.Ctx.ClipboardSet(cached)
-			require.Equal(t, 1, s.Key("", "v", rasm.Ctrl))
+			s.Ctx.Clipboard.Set(cached)
+			require.Equal(t, 1, s.Key("", "v", input.Ctrl))
 			require.Equal(t, "keep", n.TextValue())
 			require.True(t, n.HasSelection())
 			require.Zero(t, changes)
 
-			undo, _ := s.Ctx.UndoDepth()
+			undo, _ := s.Ctx.History.Depth()
 			require.Zero(t, undo)
 		}
 
 		host.ClipGetFunc = func() (string, bool) { return "current", true }
 		s.Ctx.SetHost(host)
-		s.Key("", "v", rasm.Ctrl)
+		s.Key("", "v", input.Ctrl)
 		require.Equal(t, "current", n.TextValue())
 		require.Equal(t, 1, changes)
 	})
@@ -599,15 +667,15 @@ func TestTextarea_Key(t *testing.T) {
 		s.Ctx.FocusNode(n)
 		s.Ctx.SetHost(rasm.NoHost{})
 
-		defer s.Ctx.ClipboardSet(s.Ctx.ClipboardGet())
+		defer s.Ctx.Clipboard.Set(s.Ctx.Clipboard.Get())
 
-		s.Ctx.ClipboardSet("local")
+		s.Ctx.Clipboard.Set("local")
 
 		for _, host := range []rasm.Host{rasm.NoHost{}, rasm.HostFuncs{}, &rasm.HostFuncs{}} {
 			s.Ctx.SetHost(host)
 			n.SetTextValue("replace")
-			s.Key("", "a", rasm.Ctrl)
-			s.Key("", "v", rasm.Ctrl)
+			s.Key("", "a", input.Ctrl)
+			s.Key("", "v", input.Ctrl)
 			require.Equal(t, "local", n.TextValue())
 			require.False(t, n.HasSelection())
 		}
@@ -643,9 +711,9 @@ func TestTextarea_Key(t *testing.T) {
 		require.Equal(t, 4, Caret(ta))
 		ctx.Key("", "End", 0)
 		require.Equal(t, 9, Caret(ta))
-		ctx.Key("", "Home", rasm.Ctrl)
+		ctx.Key("", "Home", input.Ctrl)
 		require.Equal(t, 0, Caret(ta))
-		ctx.Key("", "End", rasm.Ctrl)
+		ctx.Key("", "End", input.Ctrl)
 		require.Equal(t, 12, Caret(ta))
 	})
 
@@ -653,7 +721,7 @@ func TestTextarea_Key(t *testing.T) {
 		ta := textareaRig(t, 240, 100)
 		ctx := ta.Ctx()
 		ctx.FocusNode(ta)
-		ctx.ClipboardSet("")
+		ctx.Clipboard.Set("")
 		SetText(ta, "hello world")
 
 		SetSelection(ta, 0, 5)
@@ -663,17 +731,17 @@ func TestTextarea_Key(t *testing.T) {
 		require.Equal(t, 0, a)
 		require.Equal(t, 5, b)
 
-		ctx.Key("", "c", rasm.Ctrl)
-		require.Equal(t, "hello", ctx.ClipboardGet())
+		ctx.Key("", "c", input.Ctrl)
+		require.Equal(t, "hello", ctx.Clipboard.Get())
 
 		SetCaret(ta, 11)
-		ctx.Key("", "v", rasm.Ctrl)
+		ctx.Key("", "v", input.Ctrl)
 		require.Equal(t, "hello worldhello", Text(ta))
 
 		SetSelection(ta, 0, 5)
-		ctx.Key("", "x", rasm.Ctrl)
+		ctx.Key("", "x", input.Ctrl)
 		require.Equal(t, " worldhello", Text(ta))
-		require.Equal(t, "hello", ctx.ClipboardGet())
+		require.Equal(t, "hello", ctx.Clipboard.Get())
 
 		require.False(t, DeleteSelection(ta), "the cut cleared the selection")
 	})
@@ -683,15 +751,15 @@ func TestTextarea_Key(t *testing.T) {
 		ctx := ta.Ctx()
 		ctx.FocusNode(ta)
 		SetText(ta, "abc")
-		ctx.ClipboardSet("")
+		ctx.Clipboard.Set("")
 		SetSelection(ta, 0, 3)
-		require.Equal(t, 1, ctx.Key("", "v", rasm.Ctrl))
+		require.Equal(t, 1, ctx.Key("", "v", input.Ctrl))
 		require.Empty(t, Text(ta), "an empty clipboard still deletes the selection")
 
-		u, _ := ctx.UndoDepth()
+		u, _ := ctx.History.Depth()
 
 		require.Equal(t, 1, u, "the paste recorded undo")
-		require.True(t, ctx.UndoOnce())
+		require.True(t, ctx.History.Undo())
 		require.Equal(t, "abc", Text(ta))
 	})
 
@@ -704,12 +772,12 @@ func TestTextarea_Key(t *testing.T) {
 
 		ctx.Key("d", "d", 0)
 		require.Equal(t, "abcd", Text(ta))
-		ctx.Key("", "z", rasm.Ctrl)
+		ctx.Key("", "z", input.Ctrl)
 		require.Equal(t, "abc", Text(ta))
-		ctx.Key("", "y", rasm.Ctrl)
+		ctx.Key("", "y", input.Ctrl)
 		require.Equal(t, "abcd", Text(ta))
 
-		undo, redo := ctx.UndoDepth()
+		undo, redo := ctx.History.Depth()
 		require.Equal(t, 1, undo)
 		require.Equal(t, 0, redo)
 	})

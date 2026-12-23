@@ -9,6 +9,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
 
@@ -16,8 +17,8 @@ func TestViewport_PointerMove(t *testing.T) {
 	t.Run("touch drag reaches renderer", func(t *testing.T) {
 		var dragX int
 
-		v := New(Opt{OnMove: func(e *rasm.InputEvent) int {
-			if e.Mods&rasm.Button1 != 0 {
+		v := New(Opt{OnMove: func(e *input.Event) int {
+			if e.Mods&input.Button1 != 0 {
 				dragX = e.Lx
 			}
 
@@ -29,9 +30,9 @@ func TestViewport_PointerMove(t *testing.T) {
 
 		_, drawErr := ctx.Render(gpu.NewRaster(240, 160), 240, 160, true)
 		require.NoError(t, drawErr)
-		ctx.Touch(1, rasm.TouchDown, 40, 40, time.Millisecond, 0)
-		ctx.Touch(1, rasm.TouchMove, 110, 40, 20*time.Millisecond, 0)
-		ctx.Touch(1, rasm.TouchUp, 110, 40, 40*time.Millisecond, 0)
+		ctx.Touch(1, input.TouchDown, 40, 40, time.Millisecond, 0)
+		ctx.Touch(1, input.TouchMove, 110, 40, 20*time.Millisecond, 0)
+		ctx.Touch(1, input.TouchUp, 110, 40, 40*time.Millisecond, 0)
 		require.Equal(t, 110, dragX)
 		require.Nil(t, ctx.Grab)
 	})

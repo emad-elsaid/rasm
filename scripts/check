@@ -31,10 +31,10 @@ quick() {
   local tests packages
   tests=$(printf '%s\n' "${checks[@]}" | cut -d/ -f2 | sort -u | paste -sd'|')
   mapfile -t packages < <(printf './widgets/%s\n' "${checks[@]%%/*}" | sort -u)
-  local required=("${checks[@]/#//widgets/}" /rasm/TestContext_UndoOnce/{Removal_during_redo,Evict_complete_interactions})
+  local required=("${checks[@]/#//widgets/}" /rasm/TestHistory_Undo/{Removal_during_redo,Evict_complete_interactions})
   export RASM_REQUIRED_TESTS="${required[*]}"
   exec scripts/test --headless . ./internal/architecture "${packages[@]}" "$@" \
-    -run "^(Test(MatchingSourceFiles|MatchingStructFiles|MatchingTestFunctions|FunctionLayout|MethodFiles|Base_BaseWidget|Context_UndoOnce)|$tests)$"
+    -run "^(Test(MatchingSourceFiles|MatchingStructFiles|MatchingTestFunctions|FunctionLayout|MethodFiles|Base_BaseWidget|History_Undo)|$tests)$"
 }
 
 case "$1" in

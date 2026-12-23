@@ -5,6 +5,7 @@ package menubutton
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
@@ -45,10 +46,10 @@ func (*Menubutton) WidgetInfo() rasm.Metadata {
 }
 
 // Press toggles the pulldown menu.
-func (n *Menubutton) Press(e *rasm.InputEvent) int {
+func (n *Menubutton) Press(e *input.Event) int {
 	ctx := n.Ctx()
 	if menu.OwnsPopup(&n.Base) {
-		ctx.ClosePopups()
+		ctx.Popups.CloseAll()
 	} else {
 		n.open()
 	}
@@ -57,13 +58,13 @@ func (n *Menubutton) Press(e *rasm.InputEvent) int {
 }
 
 // PointerMove switches from an open sibling menu on hover.
-func (n *Menubutton) PointerMove(e *rasm.InputEvent) int {
+func (n *Menubutton) PointerMove(e *input.Event) int {
 	ctx := n.Ctx()
-	if ctx == nil || len(ctx.Popups) == 0 || menu.OwnsPopup(&n.Base) {
+	if ctx == nil || ctx.Popups.Len() == 0 || menu.OwnsPopup(&n.Base) {
 		return 0
 	}
 
-	owner := ctx.Popups[0].Parent
+	owner := ctx.Popups.At(0).Parent
 	if owner != nil && rasm.Is[*Menubutton](owner) && owner.Parent == n.Parent {
 		n.open()
 
@@ -74,8 +75,8 @@ func (n *Menubutton) PointerMove(e *rasm.InputEvent) int {
 }
 
 // Key opens the menu on Return or Space.
-func (n *Menubutton) Key(e *rasm.InputEvent) int {
-	if rasm.KeysymIs(e.Keysym, "Return") || rasm.KeysymIs(e.Keysym, "space") {
+func (n *Menubutton) Key(e *input.Event) int {
+	if input.KeysymIs(e.Keysym, "Return") || input.KeysymIs(e.Keysym, "space") {
 		n.open()
 
 		return 1
@@ -110,7 +111,7 @@ func (n *Menubutton) Draw(rd *rasm.Renderer) {
 
 	w = rd.ItemState(nil, w, st)
 	if w.Inner[3] != 0 || w.Outline[3] != 0 {
-		rd.WidgetBut(&w, r, st, rasm.CnrAll)
+		rd.Control(&w).Button(r, st, rasm.CnrAll)
 	}
 
 	rd.TextIcon(r, n.Text, n.Icon, w.Text, rasm.AlignCenter, n.Enabled())

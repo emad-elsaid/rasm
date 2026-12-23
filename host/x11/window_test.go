@@ -14,13 +14,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
-	"github.com/emad-elsaid/rasm/host/selection"
-
-	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/host/internal/livelock"
+	"github.com/emad-elsaid/rasm/host/selection"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/shell"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -46,14 +46,14 @@ func TestModsOf(t *testing.T) {
 		want  int
 	}{
 		{0, 0},
-		{xproto.KeyButMaskShift, rasm.Shift},
-		{xproto.KeyButMaskControl, rasm.Ctrl},
-		{xproto.KeyButMaskMod1, rasm.Alt},
-		{xproto.KeyButMaskButton1, rasm.Button1},
+		{xproto.KeyButMaskShift, input.Shift},
+		{xproto.KeyButMaskControl, input.Ctrl},
+		{xproto.KeyButMaskMod1, input.Alt},
+		{xproto.KeyButMaskButton1, input.Button1},
 		{
 			xproto.KeyButMaskShift | xproto.KeyButMaskControl |
 				xproto.KeyButMaskMod1 | xproto.KeyButMaskButton1,
-			rasm.Shift | rasm.Ctrl | rasm.Alt | rasm.Button1,
+			input.Shift | input.Ctrl | input.Alt | input.Button1,
 		},
 		{xproto.KeyButMaskButton2 | xproto.KeyButMaskButton3, 0},
 	}
@@ -114,7 +114,7 @@ func TestWindow_KeysymFor(t *testing.T) {
 			0xff53, 0, // keycode 9: Right, no shifted level
 		}}
 		require.Equal(t, xproto.Keysym(0xff53), w.keysymFor(9, xproto.KeyButMaskShift),
-			"a one-level key ignores rasm.Shift")
+			"a one-level key ignores input.Shift")
 		require.Equal(t, xproto.Keysym(0xff53), w.keysymFor(9, 0))
 
 		w = &Window{keysymsPer: 2, minKeycode: 8, keymap: []xproto.Keysym{
@@ -125,7 +125,7 @@ func TestWindow_KeysymFor(t *testing.T) {
 			"NumLock selects the keypad level")
 		require.Equal(t, xproto.Keysym(0xff9d), w.keysymFor(9, 0))
 		require.Equal(t, xproto.Keysym(0xff9d), w.keysymFor(9, xproto.KeyButMaskShift),
-			"rasm.Shift is ignored on the keypad")
+			"input.Shift is ignored on the keypad")
 
 		// NumLock must not shift an ordinary letter/digit key
 		w = &Window{keysymsPer: 2, minKeycode: 8, keymap: []xproto.Keysym{
@@ -603,7 +603,7 @@ func (*touchbot) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "touchbot", Flags: rasm.ClsInteractive}
 }
 
-func (c *touchbot) Press(*rasm.InputEvent) int {
+func (c *touchbot) Press(*input.Event) int {
 	*c.pressed++
 
 	return 1
@@ -623,10 +623,10 @@ func TestWindow_Touch(t *testing.T) {
 	n.X, n.Y, n.W, n.H = 0, 0, 300, 200
 
 	w := &Window{ctx: ctx}
-	require.Equal(t, 0, w.Touch(1, rasm.TouchDown, 20, 20, time.Second, 0))
-	require.Equal(t, 1, w.Touch(1, rasm.TouchUp, 20, 20, 1010*time.Millisecond, 0))
+	require.Equal(t, 0, w.Touch(1, input.TouchDown, 20, 20, time.Second, 0))
+	require.Equal(t, 1, w.Touch(1, input.TouchUp, 20, 20, 1010*time.Millisecond, 0))
 	require.Equal(t, 1, pressed)
-	require.Equal(t, 0, (&Window{}).Touch(1, rasm.TouchDown, 0, 0, 0, 0))
+	require.Equal(t, 0, (&Window{}).Touch(1, input.TouchDown, 0, 0, 0, 0))
 }
 
 func TestWindow_IsOpen(t *testing.T) {

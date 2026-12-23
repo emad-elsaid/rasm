@@ -6,12 +6,13 @@ import (
 	"image"
 	"unicode/utf8"
 
+	uicolor "github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // textInteraction coordinates the focused editor, its overlays and platform services.
 type textInteraction struct {
-	clipboard string
 	selection selectionOverlay
 	menu      *Base
 	ime       imeCtxState
@@ -45,19 +46,19 @@ func (t *textInteraction) finish(ctx *Context, confirm bool) {
 	}
 
 	clearEdit(f)
-	Invalidate(f)
+	f.Invalidate()
 }
 
 func (t *textInteraction) key(ctx *Context, text, key string, mods int) (int, bool) {
 	if t.menu != nil {
-		if mods&Ctrl == 0 && !KeysymIs(key, "Delete") {
-			return ctx.popupKey(&InputEvent{Text: text, Keysym: key, Mods: mods}), true
+		if mods&input.Ctrl == 0 && !input.KeysymIs(key, "Delete") {
+			return ctx.popupKey(&input.Event{Text: text, Keysym: key, Mods: mods}), true
 		}
 
-		ctx.ClosePopupsAfter(ctx.Popup(ctx.PopupIndex(t.menu) - 1))
+		ctx.Popups.CloseAfter(ctx.Popups.At(ctx.Popups.Index(t.menu) - 1))
 	}
 
-	if ctx.ImeComposing() && (text != "" || KeysymIs(key, "Escape")) {
+	if ctx.ImeComposing() && (text != "" || input.KeysymIs(key, "Escape")) {
 		return 1, true
 	}
 
@@ -70,14 +71,14 @@ func (t *textInteraction) run(ctx *Context, n *Base, a editAction) {
 	}
 
 	if a == editPaste {
-		if text := ctx.ClipboardGet(); text != "" && n == ctx.Focus {
+		if text := ctx.Clipboard.Get(); text != "" && n == ctx.Focus {
 			ctx.Key(text, "Paste", 0)
 		}
 
 		return
 	}
 
-	mods := Ctrl
+	mods := input.Ctrl
 	if a == editDelete {
 		mods = 0
 	}
@@ -94,7 +95,7 @@ func (t *textInteraction) trackMenu(ctx *Context, target *Base) {
 		return
 	}
 
-	if top := ctx.Popup(ctx.PopupCount() - 1); top != nil && top.Parent == target {
+	if top := ctx.Popups.At(ctx.Popups.Len() - 1); top != nil && top.Parent == target {
 		t.menu = top
 	}
 }
@@ -106,7 +107,7 @@ func (t *textInteraction) items(ctx *Context, n *Base, x, y int) []MenuItem {
 
 	if ctx.Focus != n {
 		if p, ok := n.Widget.(Presser); ok {
-			e := ctx.makeEvent(n, x, y, Button3)
+			e := ctx.makeEvent(n, x, y, input.Button3)
 
 			e.Button = 3
 			p.Press(&e)
@@ -119,12 +120,12 @@ func (t *textInteraction) items(ctx *Context, n *Base, x, y int) []MenuItem {
 
 	t.commit(ctx)
 
-	undo, redo := ctx.UndoDepth()
+	undo, redo := ctx.History.Depth()
 	selected := false
 
 	if te := activeEdit(n); te != nil {
 		_, _, selected = te.selection()
-		undo, redo = te.Undo.pos-1, len(te.Undo.states)-te.Undo.pos
+		undo, redo = te.Undo.Depth()
 	} else if editor, ok := n.Widget.(interface{ HasSelection() bool }); ok {
 		selected = editor.HasSelection()
 	}
@@ -184,7 +185,7 @@ func (t *textInteraction) compose(ctx *Context, typ int, e *ImeEvent) int {
 		return 0
 	}
 
-	Invalidate(f)
+	f.Invalidate()
 
 	return 1
 }
@@ -253,7 +254,7 @@ func (t *textInteraction) show(ctx *Context) {
 	}
 
 	t.selection = selectionOverlay{owner: ctx.Focus}
-	Invalidate(ctx.Focus)
+	ctx.Focus.Invalidate()
 }
 
 func (t *textInteraction) visible() bool {
@@ -270,7 +271,7 @@ func (t *textInteraction) hide(ctx *Context) {
 
 func (t *textInteraction) active(ctx *Context) bool {
 	n := t.selection.owner
-	if n == nil || n != ctx.Focus || ctx.Modal != nil || len(ctx.Popups) != 0 {
+	if n == nil || n != ctx.Focus || ctx.Modal != nil || len(ctx.Popups.items) != 0 {
 		return false
 	}
 
@@ -322,7 +323,7 @@ func (t *textInteraction) draw(ctx *Context, rd *Renderer) {
 
 		color := rd.Theme.Cursor
 		rd.Fill(float32(p.Min.X), float32(p.Min.Y), float32(max(1, r/5)), float32(p.Dy()), color)
-		rd.RoundBox(float32(x-r), float32(y), float32(2*r), float32(2*r), float32(r), CnrAll, RGBA(color))
+		rd.RoundBox(float32(x-r), float32(y), float32(2*r), float32(2*r), float32(r), CnrAll, uicolor.RGBA(color))
 	}
 
 	menu := ctx.touch.State == TouchIdle || s.action != 0
@@ -363,7 +364,7 @@ func (t *textInteraction) drawMenu(ctx *Context, rd *Renderer, caret, anchor ima
 	}
 
 	colors := rd.Theme.MenuBack
-	rd.RoundBox(float32(x), float32(y), float32(width), float32(h), float32(h)/5, CnrAll, RGBA(colors.Inner))
+	rd.RoundBox(float32(x), float32(y), float32(width), float32(h), float32(h)/5, CnrAll, uicolor.RGBA(colors.Inner))
 
 	for i, label := range labels[first:] {
 		r := Pixels(x, y, scalar.IRound(rd.TextWidth(string(label), false))+h/2, h)
@@ -451,14 +452,14 @@ func (t *textInteraction) move(ctx *Context, c *touchContact) int {
 			s.reverse = false
 		}
 
-		e := ctx.makeEvent(n, scalar.IRound(c.x)+s.dx, scalar.IRound(c.y)+s.dy, FromTouch|Button1)
+		e := ctx.makeEvent(n, scalar.IRound(c.x)+s.dx, scalar.IRound(c.y)+s.dy, input.FromTouch|input.Button1)
 		editor.Drag(&e)
 
 		if s.collapsed {
 			editor.CollapseSelection()
 		}
 
-		Invalidate(n)
+		n.Invalidate()
 
 		return 1
 	})
@@ -470,7 +471,7 @@ func (t *textInteraction) end(ctx *Context, c *touchContact, up bool) {
 		return
 	}
 
-	Invalidate(s.owner)
+	s.owner.Invalidate()
 
 	if !up || s.action == 0 || !image.Pt(scalar.IRound(c.x), scalar.IRound(c.y)).In(s.pressed) {
 		return
@@ -497,7 +498,7 @@ func (t *textInteraction) press(ctx *Context) bool {
 
 func (t *textInteraction) release() {
 	if n := t.selection.owner; n != nil {
-		Invalidate(n)
+		n.Invalidate()
 	}
 }
 
@@ -521,7 +522,7 @@ func (t *textInteraction) hold(ctx *Context, x, y int) {
 	t.selection.held = true
 
 	ctx.inputEntry(func() int {
-		e := ctx.makeEvent(ctx.Grab, x, y, FromTouch|Button1)
+		e := ctx.makeEvent(ctx.Grab, x, y, input.FromTouch|input.Button1)
 
 		e.Button = 1
 

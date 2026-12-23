@@ -7,7 +7,9 @@ import (
 	"image"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
 )
@@ -82,12 +84,12 @@ func (w *Disclosure) Hit(x, y int) *rasm.Base {
 }
 
 // Press toggles the heading.
-func (w *Disclosure) Press(*rasm.InputEvent) int {
+func (w *Disclosure) Press(*input.Event) int {
 	return w.A11yDo(0, rasm.A11yClick)
 }
 
 // Key toggles with Enter or Space and closes or opens with the horizontal arrows.
-func (w *Disclosure) Key(e *rasm.InputEvent) int {
+func (w *Disclosure) Key(e *input.Event) int {
 	if e.Ly >= rasm.RendererOf(w).Unit() {
 		return 0
 	}
@@ -140,7 +142,7 @@ func (w *Disclosure) Draw(rd *rasm.Renderer) {
 	arrow := x + u/2
 
 	if f > 0 && f < 1 {
-		rd.TurningTriangle(f, arrow, y+u/2, rasm.RGBAAlpha(col, .8), 0)
+		rd.TurningTriangle(f, arrow, y+u/2, colors.RGBAAlpha(col, .8), 0)
 	} else if arrow > 0 {
 		icon := icons.DisclosureTriRight()
 		if f == 1 {

@@ -18,7 +18,6 @@ import (
 type Buf struct {
 	buffer *wl.Buffer
 	data   []byte
-	size   int
 	w, h   int
 	busy   bool
 	valid  bool

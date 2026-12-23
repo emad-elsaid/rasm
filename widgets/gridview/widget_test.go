@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
@@ -90,11 +91,11 @@ func TestGridview_Wheel(t *testing.T) {
 		require.InDelta(t, 1+gridCols(g), g.Value, 0)
 		require.Equal(t, 1, ctx.Key("", "Up", 0))
 		require.InDelta(t, 1, g.Value, 0)
-		g.Dbl(&rasm.InputEvent{X: t2.Min.X + 5, Y: t2.Min.Y + 5})
+		g.Dbl(&input.Event{X: t2.Min.X + 5, Y: t2.Min.Y + 5})
 		require.InDelta(t, 2, g.Value, 0)
 		require.Equal(t, []float64{2}, activates)
 
-		// wheel scrolls rows (6 items, 2 columns, 3 rows), rasm.Ctrl+wheel steps
+		// wheel scrolls rows (6 items, 2 columns, 3 rows), input.Ctrl+wheel steps
 		require.Equal(t, 3, gridContentRows(g))
 		require.Equal(t, 2, gridVisibleRows(g))
 		require.Equal(t, 1, ctx.Wheel(100, 100, -1, 0))
@@ -104,7 +105,7 @@ func TestGridview_Wheel(t *testing.T) {
 		ctx.ScrollPx(100, 100, -1, -5, 0)
 
 		require.Equal(t, 1, g.Scroll)
-		require.Equal(t, 1, ctx.Wheel(100, 100, 1, rasm.Ctrl))
+		require.Equal(t, 1, ctx.Wheel(100, 100, 1, input.Ctrl))
 		require.InDelta(t, 1, g.Value, 0)
 	})
 
@@ -226,7 +227,7 @@ func TestGridTileRect(t *testing.T) {
 
 	r := GridTileRect(grid, 1)
 	require.Equal(t, 2*ctx.RD.Unit(), r.Dx())
-	grid.Press(&rasm.InputEvent{X: r.Max.X - 1, Y: r.Max.Y - 1})
+	grid.Press(&input.Event{X: r.Max.X - 1, Y: r.Max.Y - 1})
 	require.Equal(t, 1, int(grid.Value))
 }
 

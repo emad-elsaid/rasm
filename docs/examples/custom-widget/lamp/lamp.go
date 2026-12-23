@@ -7,6 +7,7 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/input"
 )
 
 // #region lamp-state
@@ -54,7 +55,7 @@ func (*Lamp) Measure(rd *rasm.Renderer) (float32, float32) {
 // #region lamp-press
 
 // Press toggles the bulb and requests a redraw.
-func (l *Lamp) Press(*rasm.InputEvent) int {
+func (l *Lamp) Press(*input.Event) int {
 	l.On = !l.On
 	l.Invalidate()
 

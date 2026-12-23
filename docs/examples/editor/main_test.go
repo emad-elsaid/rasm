@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	uiinput "github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/filebrowser"
 	"github.com/emad-elsaid/rasm/widgets/screen"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
@@ -47,10 +48,10 @@ func TestNewEditor(t *testing.T) {
 			e.app.Key("!", "exclam", 0, 0)
 			require.Equal(t, "β!", textarea.Text(d.input))
 
-			e.app.Key("", "z", 0, rasm.Ctrl)
-			e.app.Key("", "z", 0, rasm.Ctrl)
+			e.app.Key("", "z", 0, uiinput.Ctrl)
+			e.app.Key("", "z", 0, uiinput.Ctrl)
 			require.Empty(t, textarea.Text(d.input))
-			e.app.Key("", "z", 0, rasm.Ctrl|rasm.Shift)
+			e.app.Key("", "z", 0, uiinput.Ctrl|uiinput.Shift)
 			require.Equal(t, "β", textarea.Text(d.input))
 		})
 	}
@@ -90,21 +91,21 @@ func TestMain(t *testing.T) {
 
 	_, drawErr := e.app.Render(0, 0, true)
 	require.NoError(t, drawErr)
-	e.app.Key("", "o", 0, rasm.Ctrl)
+	e.app.Key("", "o", 0, uiinput.Ctrl)
 
 	d := e.active.doc
 	require.Equal(t, "package main\n", textarea.Text(d.input))
 
 	e.app.Key("x\r\n", "x", 0, 0)
 	require.True(t, d.dirty())
-	e.app.Key("", "s", 0, rasm.Ctrl)
+	e.app.Key("", "s", 0, uiinput.Ctrl)
 	require.False(t, d.dirty())
 
 	data, err := os.ReadFile(filepath.Clean(path))
 	require.NoError(t, err)
 	require.Equal(t, "x\r\npackage main\r\n", string(data))
 
-	e.app.Key("", "s", 0, rasm.Ctrl|rasm.Shift)
+	e.app.Key("", "s", 0, uiinput.Ctrl|uiinput.Shift)
 	require.FileExists(t, path+".txt")
 	e.app.Key("y", "y", 0, 0)
 	e.write(d, filepath.Dir(path))

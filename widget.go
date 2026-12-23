@@ -4,6 +4,7 @@ package rasm
 
 import (
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/input"
 )
 
 // Capability assigns a kernel role without naming a concrete widget.
@@ -68,22 +69,22 @@ type HitTester interface {
 
 // Presser handles a pointer button going down.
 type Presser interface {
-	Press(e *InputEvent) int
+	Press(e *input.Event) int
 }
 
 // DoublePresser handles a second press within the double-click interval.
 type DoublePresser interface {
-	Dbl(e *InputEvent) int
+	Dbl(e *input.Event) int
 }
 
 // Dragger handles pointer motion during a grab.
 type Dragger interface {
-	Drag(e *InputEvent) int
+	Drag(e *input.Event) int
 }
 
 // Releaser handles the end of a pointer press.
 type Releaser interface {
-	Release(e *InputEvent) int
+	Release(e *input.Event) int
 }
 
 // Canceler abandons an interaction without a normal release.
@@ -98,7 +99,7 @@ type DragForgetter interface {
 
 // Mover tracks pointer motion over a widget.
 type Mover interface {
-	PointerMove(e *InputEvent) int
+	PointerMove(e *input.Event) int
 }
 
 // Leaver clears hover state when the pointer exits.
@@ -108,17 +109,17 @@ type Leaver interface {
 
 // KeyHandler handles key presses routed to the widget.
 type KeyHandler interface {
-	Key(e *InputEvent) int
+	Key(e *input.Event) int
 }
 
 // KeyUpHandler handles key releases separately from presses.
 type KeyUpHandler interface {
-	KeyUp(e *InputEvent) int
+	KeyUp(e *input.Event) int
 }
 
 // WheelHandler consumes wheel input before it reaches a scrolling ancestor.
 type WheelHandler interface {
-	Wheel(e *InputEvent) int
+	Wheel(e *input.Event) int
 }
 
 // PopupPicker receives the data attached to a chosen popup item.
@@ -133,7 +134,7 @@ type ContextMenuProvider interface {
 
 // GestureHandler receives a gesture kind and its movement amount.
 type GestureHandler interface {
-	Gesture(e *InputEvent, kind int, amount float32) int
+	Gesture(e *input.Event, kind int, amount float32) int
 }
 
 // CursorProvider chooses a pointer shape at a particular position.
