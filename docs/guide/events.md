@@ -27,7 +27,7 @@ You can safely update the tree in a callback.
 | NumberField, NumberSlider, Int | `OnChange(float64)` |
 | TextField, TextArea, SearchField | `OnChange(string)` |
 | Dropdown, EnumRow | `OnChange(string)` |
-| ColorSwatch, ColorPicker | `OnChange(Color)` |
+| Color picker | `OnChange(rasm.Color)` on the swatch |
 | Panel | `OnToggle(bool)`, `OnPin(bool)`, `OnMove(from, to int)` |
 | Tabs, SideTabs | `OnChange(int)` |
 | ListView | `OnChange(int)`, `OnRename(int, string)` |
@@ -72,20 +72,30 @@ whole handler.
 
 ## Silent and notifying setters
 
-Not every property update fires a callback:
+Use a silent setter when you want to update a control without calling `OnChange`.
+Attach the controls to a window before changing their values so the context can dispatch events.
+This example prints `12` and `Draft` without opening the window:
 
 ```go
-field.SetValueInitial(10)  // float64: sets initial value and default
-field.SetValue(10)         // float64: notifying, fires OnChange on change
-field.SetValueSilent(10)   // float64: redraws without notification
-field.SetValueString(s)    // notifying string setter
-label.SetText("new")       // display update, no callback
+amount := number.New("Amount", 10, number.Opt{
+	OnChange: func(value float64) { fmt.Println(value) },
+})
+title := text.New("Title", "", text.Opt{
+	OnChange: func(value string) { fmt.Println(value) },
+})
+a := app.New()
+defer a.Close()
+a.NewWindow("Edit", amount, title)
+
+amount.SetValue(12)
+amount.SetValueSilent(10)
+title.SetValueString("Draft")
+title.SetTextValue("")
 ```
 
-Numeric node values use `float64`, including fields configured for integer
-input. `SetValueInitial` also sets the default value. Use `SetValue` for a
-clamped, notifying change, or `SetValueSilent` to update without notifying.
-Use `SetText` when syncing a label from your own model.
+Numeric fields use `float64` even for integer input. `number.New` uses the
+starting value as the reset default unless you specify `number.Opt.Default`.
+Call `SetDefault` to change the reset value without changing the displayed value.
 
 ## Panels and tabs
 

@@ -19,22 +19,24 @@ go mod init example.com/todo
 go get github.com/emad-elsaid/rasm
 ```
 
-The first five snippets are the body of `main`. Start with these imports:
+Save this complete program as `main.go`:
 
-```go
-import (
-	"github.com/emad-elsaid/rasm/app"
-	"github.com/emad-elsaid/rasm/widgets/label"
-)
+<<< @/examples/todo-step-1/main.go
+
+<ExamplePlayer name="todo-step-1" />
+
+Run these commands after saving each step:
+
+```bash
+go mod tidy
+go run .
 ```
 
-Create `main.go`. The first version is a static window:
+`app.New()` creates the app. `a.NewWindowWith` builds a window with a single heading.
+The `example.Run(window)` helper runs the app and closes it when the event loop ends.
 
-::: example todo-step-1
-:::
-
-`app.New()` creates the app. `a.NewWindowWith` builds the window and its root tree. Here it also sets a compact window
-size for the live preview. Import each widget from `github.com/emad-elsaid/rasm/widgets/<name>` as you need it.
+For steps 2 through 5, replace the code inside `main` before `example.Run(window)`.
+Keep that final call. Add each new widget import using `github.com/emad-elsaid/rasm/widgets/<name>`.
 
 ## 2. Arrange the controls
 
@@ -43,8 +45,8 @@ Import `text`, `button`, and `row`. Add a text field and a button in a row under
 ::: example todo-step-2
 :::
 
-`row.New` and `column.New` create containers. Like buttons and labels, each
-container forms a node in the tree. It arranges its own children.
+`row.New` places the field and button side by side. The button keeps its natural width,
+and the field fills the rest of the row. The next step connects the button to the list.
 
 ## 3. Add a task on click
 
@@ -84,8 +86,8 @@ heading, title input, Add button, and task list are all still there:
 
 ## 6. Mark tasks complete
 
-Import `checkbox` and `github.com/emad-elsaid/rasm` for the task card.
-From here on, put the snippet at package level and call `buildWindow` from `main`:
+Add the `checkbox` widget import and remove the `docs/examples/example` import.
+Replace the entire `main` function with this one:
 
 ```go
 func main() {
@@ -98,16 +100,16 @@ func main() {
 }
 ```
 
-Keep the same card and add a checkbox beside it. The checkbox callback stores
-completion as ordinary Go state:
+Paste the following types and functions below `main`. The checkbox stores its state in `todoTask.done`.
+In steps 7 through 9, replace everything below `main` with the new snippet.
 
 ::: example todo-step-6
 :::
 
 ## 7. Delete a task
 
-Add a Delete button to each card. A `rasm.Widget` reference lets the callback
-remove that exact card from its parent list:
+Each task stores its card in `view` as a `*box.Box`. The Delete button removes
+that card from the column and the task from the Go slice:
 
 ::: example todo-step-7
 :::
@@ -122,17 +124,24 @@ while the existing checkbox and Delete button keep working:
 
 ## 9. Polish the task manager
 
-Now add a completion summary, sample tasks, scrollable cards, and the Daybook
-styling. All controls and fields from the previous step remain:
+Add these imports to the existing import block:
+
+```go
+"fmt"
+
+"github.com/emad-elsaid/rasm"
+"github.com/emad-elsaid/rasm/icons"
+"github.com/emad-elsaid/rasm/widgets/panel"
+```
+
+The final version adds a completion count, sample tasks, and a collapsible input panel.
+It replaces the Up, Down, and Delete labels with icons:
 
 ::: example todo
 :::
 
-The summary uses `fmt` to format its count. The final app also imports `rasm` to
-keep each task's node alongside its data.
-
-Try adding a task, marking it complete, deleting it, and moving it up or down.
-The final app also uses a scrollable task list and themed cards.
+Add a task and mark it complete. The summary should change from **1 complete · 4 tasks**
+to **2 complete · 4 tasks**. Move the task up, then delete it.
 
 `SetText` updates the completion summary without triggering an input callback.
 The finished source is
@@ -145,10 +154,19 @@ so reload the page to release memory used by the examples.
 
 ## 10. Test without opening a window
 
-The same tree can render headlessly. A test can create the app, render once to
-lay out its nodes, drive input through its context, and assert on Go state:
+Create `main_test.go` next to `main.go`. This standalone test renders a single button,
+clicks its center, and checks that the callback ran:
 
 ```go
+package main
+
+import (
+	"testing"
+
+	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/widgets/button"
+)
+
 func TestAddButton(t *testing.T) {
 	added := false
 	button := button.New("Add", button.Opt{
@@ -169,7 +187,7 @@ func TestAddButton(t *testing.T) {
 }
 ```
 
-Import `testing`, `app` and `widgets/button` in the test file. See
+Run `go test .` from your module directory. See
 [Headless Testing](/guide/testing) for pixel checks and more input methods.
 
 ## What you built

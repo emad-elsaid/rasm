@@ -37,7 +37,7 @@ Pass `nil` to use the default or `new(0.0)` to set an explicit zero.
 
 Nodes store numeric values as `float64`. `SetValue` clamps the value, updates
 the layout, and sends a notification on change. `SetValueSilent` updates the
-value without a notification. `SetValueInitial` sets both the value and its default.
+value without a notification. Use `SetDefault` to change the value that a reset restores.
 
 ## Text input
 

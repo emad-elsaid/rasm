@@ -5,7 +5,10 @@ Run these commands from the repository root. Windowed demos use the
 
 | Demo | Shows | Display |
 |---|---|---|
-| `go run ./cmd/showcase` | Kitchen sink: 13 tabs, variants, motion, editors, media, custom nodes | window |
+| `go run ./cmd/showcase` | [Widget showcase](/guide/showcase) with editors, animation, media, and custom widgets | window |
+| `go run ./docs/examples/todo` | [To-do app](/guide/first-app) with task cards, reordering, and a completion count | window |
+| `go run ./docs/examples/chat` | [Streaming chat](/guide/chat) with a local response generator | window |
+| `go run ./docs/examples/editor README.md go.mod` | Text editor with two files open side by side | window |
 | `go run ./cmd/demo -mode ui` | Configured widgets: panels, tabs, scroll, inputs, numbers, colors | window |
 | `go run ./cmd/demo -mode rasm` | A raw node tree through `Context.Render` | headless |
 | `go run ./cmd/demo -mode raster` | Pure `gpu` drawing: shapes, text, images, meshes | headless |
@@ -118,5 +121,5 @@ Git ignores these files.
 
 Each `npm run build` includes the [Showcase](/guide/showcase) from `cmd/showcase`
 alongside the other examples. To build it separately, run
-`go run ./cmd/docsexamples -only showcase`. To add another command to the same
-page, list it in `extraPrograms` in `cmd/docsexamples/main.go`.
+`go run ./cmd/docsexamples -only showcase`. To include another command,
+add it to the `programs` function in `cmd/docsexamples/main.go`.
