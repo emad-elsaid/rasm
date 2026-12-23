@@ -3,16 +3,18 @@
 package rasm
 
 import (
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/theme"
 )
 
 // Corner flags use screen coordinates, with top at the smaller y value.
 const (
-	CnrTL  = 1
-	CnrTR  = 2
-	CnrBR  = 4
-	CnrBL  = 8
-	CnrAll = 15
+	CnrTL  = theme.CornerTopLeft
+	CnrTR  = theme.CornerTopRight
+	CnrBR  = theme.CornerBottomRight
+	CnrBL  = theme.CornerBottomLeft
+	CnrAll = CnrTL | CnrTR | CnrBR | CnrBL
 )
 
 // Widget state flags.
@@ -40,7 +42,7 @@ func colorBlendV3V3(cp, cpstate *[3]uint8, fac float32) {
 func colorBlendV4V4V4(c1, c2 [4]uint8, fac float32) [4]uint8 {
 	var r [4]uint8
 
-	faci := int(ClampF(fac*255+0.5, 0, 255))
+	faci := int(core.ClampF(fac*255+0.5, 0, 255))
 
 	facm := 255 - faci
 	for k := range 4 {
@@ -89,15 +91,15 @@ func RGBToHSL(r, g, b float32) (h, s, l float32) {
 
 // HSLToRGB converts HSL with hue in turns to normalized RGB.
 func HSLToRGB(h, s, l float32) (r, g, b float32) {
-	nr := FAbs(h*6-3) - 1
-	ng := 2 - FAbs(h*6-2)
-	nb := 2 - FAbs(h*6-4)
+	nr := core.FAbs(h*6-3) - 1
+	ng := 2 - core.FAbs(h*6-2)
+	nb := 2 - core.FAbs(h*6-4)
 
-	nr = ClampF(nr, 0, 1)
-	nb = ClampF(nb, 0, 1)
-	ng = ClampF(ng, 0, 1)
+	nr = core.ClampF(nr, 0, 1)
+	nb = core.ClampF(nb, 0, 1)
+	ng = core.ClampF(ng, 0, 1)
 
-	chroma := (1 - FAbs(2*l-1)) * s
+	chroma := (1 - core.FAbs(2*l-1)) * s
 
 	return (nr-0.5)*chroma + l, (ng-0.5)*chroma + l, (nb-0.5)*chroma + l
 }
@@ -111,9 +113,9 @@ func colorMulHSL(ch *[3]uint8, hFactor, sFactor, lFactor float32) {
 
 	r, g, b := HSLToRGB(h, s, l)
 
-	ch[0] = uint8(ClampF(r*255+0.5, 0, 255))
-	ch[1] = uint8(ClampF(g*255+0.5, 0, 255))
-	ch[2] = uint8(ClampF(b*255+0.5, 0, 255))
+	ch[0] = uint8(core.ClampF(r*255+0.5, 0, 255))
+	ch[1] = uint8(core.ClampF(g*255+0.5, 0, 255))
+	ch[2] = uint8(core.ClampF(b*255+0.5, 0, 255))
 }
 
 func colorByte(v int) uint8 {

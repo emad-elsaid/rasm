@@ -12,6 +12,7 @@ import (
 	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/alecthomas/chroma/v2/styles"
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/button"
 )
@@ -112,7 +113,7 @@ func (w *Codeview) Wheel(e *rasm.InputEvent) int {
 	delta := 3 * e.Delta * int(rd.LineHeight())
 
 	if e.WheelY != 0 {
-		delta = rasm.IRound(e.WheelY)
+		delta = core.IRound(e.WheelY)
 	}
 
 	x, y := w.ScrollX, w.Scroll
@@ -198,8 +199,8 @@ func (w *Codeview) drawLine(rd *rasm.Renderer, style *chroma.Style, i int, base 
 func (w *Codeview) clamp(rd *rasm.Renderer) {
 	height := len(w.lines)*int(rd.LineHeight()) + rd.Unit()
 
-	w.Scroll = rasm.ClampI(w.Scroll, 0, max(0, height-w.H))
-	w.ScrollX = rasm.ClampI(w.ScrollX, 0, max(0, w.width+w.gutter+rd.Pad()-w.W))
+	w.Scroll = core.ClampI(w.Scroll, 0, max(0, height-w.H))
+	w.ScrollX = core.ClampI(w.ScrollX, 0, max(0, w.width+w.gutter+rd.Pad()-w.W))
 }
 
 func (w *Codeview) measureLines(rd *rasm.Renderer) {
@@ -214,7 +215,7 @@ func (w *Codeview) measureLines(rd *rasm.Renderer) {
 	w.gutter = rd.Pad()
 
 	if w.numbers {
-		w.gutter += rd.Pad() + rasm.IRound(monoWidth(rd, strconv.Itoa(len(w.lines))))
+		w.gutter += rd.Pad() + core.IRound(monoWidth(rd, strconv.Itoa(len(w.lines))))
 	}
 
 	w.widths = make([][]float32, len(w.lines))
@@ -230,7 +231,7 @@ func (w *Codeview) measureLines(rd *rasm.Renderer) {
 			width += advance
 		}
 
-		w.width = max(w.width, rasm.IRound(width))
+		w.width = max(w.width, core.IRound(width))
 	}
 }
 

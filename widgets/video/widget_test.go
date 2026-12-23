@@ -18,6 +18,7 @@ import (
 	"weak"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
@@ -60,8 +61,8 @@ func TestVideo_Measure(t *testing.T) {
 	require.Equal(t, rasm.FitContain, widget.ImageFit)
 
 	width, height := widget.Measure(rd)
-	require.Equal(t, rasm.IRound(300*rd.Px()), width)
-	require.Equal(t, rasm.IRound(150*rd.Px()), height)
+	require.Equal(t, core.IRound(300*rd.Px()), width)
+	require.Equal(t, core.IRound(150*rd.Px()), height)
 
 	widget.SetVideo(nil, 0)
 	require.Nil(t, widget.Video())

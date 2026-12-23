@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/icons"
 )
 
@@ -162,7 +163,7 @@ func tilePx(n *Gridview) int {
 		tile = v
 	}
 
-	return rasm.IRound(float32(tile * float64(rasm.RendererOf(n).Unit())))
+	return core.IRound(float32(tile * float64(rasm.RendererOf(n).Unit())))
 }
 
 func gridCols(n *Gridview) int {
@@ -177,7 +178,7 @@ func gridTile(n *Gridview, i int) rasm.Rect {
 	r, c := i/cols, i%cols
 
 	return rasm.R(
-		rasm.IRound(float32(n.X)+gap+float32(c)*(float32(t)+gap)),
+		core.IRound(float32(n.X)+gap+float32(c)*(float32(t)+gap)),
 		n.Y+p+(r-n.Scroll)*(t+p),
 		t,
 		t,
@@ -279,12 +280,12 @@ func (w *Gridview) Wheel(e *rasm.InputEvent) int {
 			dir = 1
 		}
 
-		w.SetValue(float64(rasm.ClampI(int(w.Value)-dir, 0, len(w.Items)-1)))
+		w.SetValue(float64(core.ClampI(int(w.Value)-dir, 0, len(w.Items)-1)))
 
 		return 1
 	}
 
-	ns := rasm.ClampI(w.Scroll-e.Delta, 0, max(0, gridContentRows(w)-gridVisibleRows(w)))
+	ns := core.ClampI(w.Scroll-e.Delta, 0, max(0, gridContentRows(w)-gridVisibleRows(w)))
 	if ns != w.Scroll {
 		w.Scroll = ns
 		w.Invalidate()
@@ -311,7 +312,7 @@ func (w *Gridview) Key(e *rasm.InputEvent) int {
 	}
 
 	if move != 0 && len(w.Items) != 0 {
-		w.SetValue(float64(rasm.ClampI(int(w.Value)+move, 0, len(w.Items)-1)))
+		w.SetValue(float64(core.ClampI(int(w.Value)+move, 0, len(w.Items)-1)))
 
 		r := int(w.Value) / gridCols(w)
 		vis := gridVisibleRows(w)
@@ -405,7 +406,7 @@ func (w *Gridview) Leave() int {
 
 // StepBy moves toward earlier items for positive steps and clamps at the ends.
 func (w *Gridview) StepBy(dir int) {
-	w.SetValue(float64(rasm.ClampI(int(w.Value)-dir, 0, max(0, len(w.Items)-1))))
+	w.SetValue(float64(core.ClampI(int(w.Value)-dir, 0, max(0, len(w.Items)-1))))
 }
 
 // Activate emits an activation event with the current tile index.

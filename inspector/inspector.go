@@ -14,6 +14,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/box"
@@ -1059,7 +1060,7 @@ func (i *Inspector) widgetState(n *rasm.Base) string {
 }
 
 func (i *Inspector) updateFields(n *rasm.Base, s *rasm.StackLayout) {
-	i.enabled.SetValueSilent(rasm.OnOff(n.Enabled()))
+	i.enabled.SetValueSilent(core.OnOff(n.Enabled()))
 	i.fill.SetValueSilent(float64(n.Fill))
 	i.weight.SetValueSilent(float64(n.Weight))
 	i.height.SetValueSilent(float64(n.HeightUnits))
@@ -1502,7 +1503,7 @@ func (i *Inspector) syncHighlight() {
 		}
 	}
 
-	i.picker.SetValueSilent(rasm.OnOff(i.trace.Pick != nil))
+	i.picker.SetValueSilent(core.OnOff(i.trace.Pick != nil))
 
 	box := i.visibleBounds(n)
 	if n != i.highlight || box != i.lastBox {

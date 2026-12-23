@@ -7,6 +7,7 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
 	"github.com/emad-elsaid/rasm/widgets/huestrip"
 )
@@ -65,7 +66,7 @@ func (n *HSVCircle) Draw(rd *rasm.Renderer) {
 	rd.R.HSVCircle(cx, cy, r, hsv[2])
 	rd.R.Ellipse(cx, cy, r, r, 1, rasm.RGBA(rd.Theme.Regular.Outline))
 
-	dx, dy := colorfield.Offset(hsv[0], rasm.ClampF(hsv[1], 0, 1)*r)
+	dx, dy := colorfield.Offset(hsv[0], core.ClampF(hsv[1], 0, 1)*r)
 	n.DrawCursor(rd, cx+dx, cy+dy)
 }
 

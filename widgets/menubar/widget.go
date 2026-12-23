@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
 )
 
@@ -43,7 +44,7 @@ func (*Menubar) WidgetInfo() rasm.Metadata {
 
 // Measure sums natural child widths and adds edge padding.
 func (n *Menubar) Measure(rd *rasm.Renderer) (int, int) {
-	p := rasm.IRound(0.2 * float32(rasm.RendererOf(n).Unit()))
+	p := core.IRound(0.2 * float32(rasm.RendererOf(n).Unit()))
 	w := 0
 
 	for _, c := range n.Kids {
@@ -58,7 +59,7 @@ func (n *Menubar) Measure(rd *rasm.Renderer) (int, int) {
 // Arrange places menu buttons at the left and other children at the right.
 func (n *Menubar) Arrange(rd *rasm.Renderer) {
 	// menu buttons on the left, other components (weight 0) on the right
-	p := rasm.IRound(0.2 * float32(rasm.RendererOf(n).Unit()))
+	p := core.IRound(0.2 * float32(rasm.RendererOf(n).Unit()))
 
 	xl, xr := n.X+p, n.X+n.W-p
 	for _, c := range n.Kids {
@@ -82,7 +83,7 @@ func (n *Menubar) Arrange(rd *rasm.Renderer) {
 		xr -= cw
 		rasm.Arrange(c, xr, n.Y+p, cw, rasm.RendererOf(n).Unit(), rd)
 
-		xr -= rasm.IRound(0.2 * float32(rasm.RendererOf(n).Unit()))
+		xr -= core.IRound(0.2 * float32(rasm.RendererOf(n).Unit()))
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/frame"
 )
@@ -163,7 +164,7 @@ func citemAssign(c *cItem, item *Item) {
 
 	nf := 0
 	if item.Type == ItemEffect || item.Type == ItemPass {
-		nf = rasm.ClampI(item.NEffectFloats, 0, len(item.EffectFloats))
+		nf = core.ClampI(item.NEffectFloats, 0, len(item.EffectFloats))
 	}
 
 	c.fx = append(c.fx[:0], item.EffectFloats[:nf]...)
@@ -191,8 +192,8 @@ func (ci *cItem) imageBox() (b [4]float32, ok bool) {
 	if len(p) >= 4 {
 		b[0] = min(p[0], p[2])
 		b[1] = min(p[1], p[3])
-		b[2] = rasm.FAbs(p[2] - p[0])
-		b[3] = rasm.FAbs(p[3] - p[1])
+		b[2] = core.FAbs(p[2] - p[0])
+		b[3] = core.FAbs(p[3] - p[1])
 
 		return b, b[2] > 0 && b[3] > 0
 	}
@@ -324,8 +325,8 @@ func canvasDamage(rd *rasm.Renderer, n *Canvas, ci *cItem) {
 
 	ox := float32(n.X - n.ScrollX)
 	oy := float32(n.Y - n.Scroll)
-	x0 := max(n.X, int(rasm.FloorF(ox+b[0])))
-	y0 := max(n.Y, int(rasm.FloorF(oy+b[1])))
+	x0 := max(n.X, int(core.FloorF(ox+b[0])))
+	y0 := max(n.Y, int(core.FloorF(oy+b[1])))
 	x1 := min(n.X+n.W, int(math.Ceil(float64(ox+b[2]))))
 	y1 := min(n.Y+n.H, int(math.Ceil(float64(oy+b[3]))))
 
@@ -433,7 +434,7 @@ func (n *Canvas) PutItem(index int, item *Item) {
 	d := &n.data
 	rd := rasm.RendererOf(n)
 
-	index = rasm.ClampI(index, 0, len(d.items))
+	index = core.ClampI(index, 0, len(d.items))
 
 	if index == len(d.items) {
 		d.items = append(d.items, cItem{})
@@ -460,7 +461,7 @@ func (n *Canvas) Truncate(count int) {
 	d := &n.data
 	rd := rasm.RendererOf(n)
 
-	count = rasm.ClampI(count, 0, len(d.items))
+	count = core.ClampI(count, 0, len(d.items))
 	for i := count; i < len(d.items); i++ {
 		canvasDamage(rd, n, &d.items[i])
 	}
@@ -558,7 +559,7 @@ func drawPolyline(r *gpu.Raster, pts []float32, npts int, ox, oy float32, c [4]f
 }
 
 func citemImageAlpha(it *Item) float32 {
-	return 1 - rasm.ClampF(it.Fade, 0, 1)
+	return 1 - core.ClampF(it.Fade, 0, 1)
 }
 
 func citemImageResolve(rd *rasm.Renderer, ci *cItem, ox, oy float32) ([4]float32, bool) {
@@ -607,11 +608,11 @@ func canvasItemDraw(rd *rasm.Renderer, ci *cItem, ox, oy float32) {
 
 		shape := [4]float32{
 			ox + min(p[0], p[2]), oy + min(p[1], p[3]),
-			rasm.FAbs(p[2] - p[0]), rasm.FAbs(p[3] - p[1]),
+			core.FAbs(p[2] - p[0]), core.FAbs(p[3] - p[1]),
 		}
 		box := [4]float32{
 			ox + min(p[4], p[6]), oy + min(p[5], p[7]),
-			rasm.FAbs(p[6] - p[4]), rasm.FAbs(p[7] - p[5]),
+			core.FAbs(p[6] - p[4]), core.FAbs(p[7] - p[5]),
 		}
 		r.BoxShadow(shape, it.Radius, it.Width, it.Fill, box, it.Size)
 	case ItemOval, ItemArc:
@@ -645,8 +646,8 @@ func canvasRect(rd *rasm.Renderer, it *Item, ox, oy, lw float32) {
 
 	x := ox + min(p[0], p[2])
 	y := oy + min(p[1], p[3])
-	w := rasm.FAbs(p[2] - p[0])
-	h := rasm.FAbs(p[3] - p[1])
+	w := core.FAbs(p[2] - p[0])
+	h := core.FAbs(p[3] - p[1])
 
 	r := rd.R
 	fill := it.Fill[3] > 0
@@ -719,8 +720,8 @@ func canvasEllipse(rd *rasm.Renderer, it *Item, ox, oy, lw float32) {
 	outline := it.Outline[3] > 0
 	cx := ox + (p[0]+p[2])*0.5
 	cy := oy + (p[1]+p[3])*0.5
-	rx := rasm.FAbs(p[2]-p[0]) * 0.5
-	ry := rasm.FAbs(p[3]-p[1]) * 0.5
+	rx := core.FAbs(p[2]-p[0]) * 0.5
+	ry := core.FAbs(p[3]-p[1]) * 0.5
 
 	if it.Type == ItemOval {
 		if fill {
@@ -776,7 +777,7 @@ func canvasText(rd *rasm.Renderer, it *Item, ox, oy float32) {
 	x, y := textItemOrigin(it, p, ox, oy, size, tw)
 
 	rd.R.SetFont(it.Family, it.TextFlags|int(rd.TextMode()))
-	rd.R.DrawText(rasm.FloorF(x+0.5), rasm.FloorF(y+0.5), it.Text, size, it.canvasColor())
+	rd.R.DrawText(core.FloorF(x+0.5), core.FloorF(y+0.5), it.Text, size, it.canvasColor())
 }
 
 func outsideCanvasClip(rd *rasm.Renderer, ci *cItem, ox, oy float32, clip [4]int) bool {
@@ -824,7 +825,7 @@ func (n *Canvas) Draw(rd *rasm.Renderer) {
 		}
 
 		if it.ClipOn != 0 { // overflow: hidden / scroll containers
-			rd.ClipPush(int(rasm.FloorF(ox+it.Clip[0])), int(rasm.FloorF(oy+it.Clip[1])),
+			rd.ClipPush(int(core.FloorF(ox+it.Clip[0])), int(core.FloorF(oy+it.Clip[1])),
 				int(math.Ceil(float64(it.Clip[2]))), int(math.Ceil(float64(it.Clip[3]))))
 			canvasItemDraw(rd, ci, ox, oy)
 			rd.ClipPop()

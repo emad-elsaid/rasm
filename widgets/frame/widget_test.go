@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/stretchr/testify/require"
 )
@@ -107,7 +108,7 @@ func TestFrameHeaderH(t *testing.T) {
 	require.Equal(t, 5, r)
 	require.Equal(t, 5, b)
 	require.Equal(t, 10+top+b, h)
-	require.Equal(t, rasm.IRound(1.25*float32(rasm.Unit())), frameHeaderH(f))
+	require.Equal(t, core.IRound(1.25*float32(rasm.Unit())), frameHeaderH(f))
 
 	f.X, f.Y, f.W, f.H = 0, 0, 120, h
 	f.Arrange(rd)

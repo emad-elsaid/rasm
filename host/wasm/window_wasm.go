@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/webgl"
 	"github.com/emad-elsaid/rasm/host/selection"
@@ -1314,7 +1315,7 @@ func (w *Window) scratchJS(n int) js.Value {
 
 // applyCursor is the pointer shape, as the CSS cursor.
 func (w *Window) applyCursor(cursor int) {
-	cursor = rasm.ClampI(cursor, 0, rasm.CursorProgress)
+	cursor = core.ClampI(cursor, 0, rasm.CursorProgress)
 	w.canvas.Get("style").Set("cursor", canvasCursor(cursor))
 }
 

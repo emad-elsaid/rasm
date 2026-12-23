@@ -276,12 +276,6 @@ func TestBase_MoveHandlers(t *testing.T) {
 	})
 }
 
-func TestMotionColor(t *testing.T) {
-	color, ok := motionColor(Color3(1, 0, 0))
-	require.True(t, ok)
-	require.Equal(t, [4]float32{1, 0, 0, 1}, color)
-}
-
 func TestContext_Animating(t *testing.T) {
 	t.Run("OtherFrameCannotDriveCallbacks", func(t *testing.T) {
 		a := NewContext(newTestScalar())
@@ -404,24 +398,4 @@ func TestContext_SetAnimations(t *testing.T) {
 	require.True(t, a.Playback.ReducedMotion())
 	require.False(t, a.AnimationsEnabled())
 	require.True(t, b.AnimationsEnabled())
-}
-
-func TestMotionEase(t *testing.T) {
-	e, ok := motionEase([]float64{0.25, 0.1, 0.35, 1})
-	require.True(t, ok)
-	require.Equal(t, anim.EaseBezier(0.25, 0.1, 0.35, 1), e)
-
-	_, ok = motionEase("power1.out")
-	require.True(t, ok)
-}
-
-func TestScalarTrack(t *testing.T) {
-	tr, ok := motionTrack(anim.PropX, 1, "3%")
-	require.True(t, ok)
-	require.Equal(t, anim.PropX, tr.Prop)
-	require.Equal(t, 1, tr.N)
-	require.Equal(t, 2, tr.NKeys)
-	require.Equal(t, anim.UnitPercent, tr.Unit)
-	require.Equal(t, []float32{1, 3}, tr.Values)
-	require.Nil(t, tr.Rel)
 }

@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
 )
@@ -167,7 +168,7 @@ func (w *Reorderable) drawChild(rd *rasm.Renderer, c *rasm.Base) {
 		}
 	}
 
-	dy := w.Y + rasm.IRound(rd.Tween(c, float32(y-w.Y), timing)) - c.Y
+	dy := w.Y + core.IRound(rd.Tween(c, float32(y-w.Y), timing)) - c.Y
 	if dy != 0 {
 		c.ShiftTree(0, dy)
 		defer c.ShiftTree(0, -dy)

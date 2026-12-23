@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 )
 
 type track struct {
@@ -76,7 +77,7 @@ func (n *Frame) SetGridWeight(columnAxis, index int, weight float64, minsize int
 
 func frameHeaderH(n *Frame) int {
 	if n.Text != "" {
-		return rasm.IRound(1.25 * float32(rasm.RendererOf(n).Unit()))
+		return core.IRound(1.25 * float32(rasm.RendererOf(n).Unit()))
 	}
 
 	return 0
@@ -181,7 +182,7 @@ func yExpansion(rd *rasm.Renderer, n *Frame, from, cavityH int) int {
 }
 
 func packAxis(origin, available, size int, leading bool) (int, int, int) {
-	size = rasm.ClampI(size, 0, available)
+	size = core.ClampI(size, 0, available)
 	if leading {
 		return origin, size, origin + size
 	}

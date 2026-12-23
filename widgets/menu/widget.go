@@ -87,7 +87,7 @@ func menuItems(n *Menu) []rasm.MenuItem {
 }
 
 func menuPad(n *Menu) int {
-	return rasm.IRound(0.2 * float32(rasm.RendererOf(n).Unit()))
+	return core.IRound(0.2 * float32(rasm.RendererOf(n).Unit()))
 }
 
 func menuRowH(n *Menu) int {
@@ -95,7 +95,7 @@ func menuRowH(n *Menu) int {
 }
 
 func menuSepH(n *Menu) int {
-	return rasm.IRound(0.5 * float32(rasm.RendererOf(n).Unit()))
+	return core.IRound(0.5 * float32(rasm.RendererOf(n).Unit()))
 }
 
 func menuTitleH(n *Menu) int {
@@ -494,7 +494,7 @@ func (n *Menu) Key(e *rasm.InputEvent) int {
 }
 
 func menuCheckIcon(rd *rasm.Renderer, cx, cy float32, on bool) {
-	s := rasm.IRound(0.6 * float32(rd.Unit()))
+	s := core.IRound(0.6 * float32(rd.Unit()))
 	r := rasm.R(int(cx-float32(s)*0.5), int(cy-float32(s)*0.5), s, s)
 	state := 0
 
@@ -519,7 +519,7 @@ func menuPathWidth(rd *rasm.Renderer, s string) float32 {
 			return width + w
 		}
 
-		width += float32(rasm.IRound(w + 2*rd.TextWidth(" ", false) + 0.3*rd.FontSize()))
+		width += float32(core.IRound(w + 2*rd.TextWidth(" ", false) + 0.3*rd.FontSize()))
 
 		s = rest
 	}
@@ -555,7 +555,7 @@ func menuTextPath(rd *rasm.Renderer, r rasm.Rect, s string, c [4]uint8) {
 		x := float32(r.Xmin) + w
 		rd.Tria(x+gap+tri*0.4, float32(r.Ymin)+float32(r.H())*0.5, 'h', rasm.RGBA(c), tri*0.5)
 
-		r.Xmin += rasm.IRound(w + 2*gap + tri)
+		r.Xmin += core.IRound(w + 2*gap + tri)
 
 		s = rest
 	}
@@ -686,7 +686,7 @@ func menuDrawContent(rd *rasm.Renderer, n *Menu, row rasm.Rect, it *rasm.MenuIte
 
 	lr := row
 
-	lr.Xmin = rasm.IRound(tx)
+	lr.Xmin = core.IRound(tx)
 
 	lr.Xmax -= rd.Pad()
 
@@ -699,7 +699,7 @@ func menuDrawContent(rd *rasm.Renderer, n *Menu, row rasm.Rect, it *rasm.MenuIte
 
 		sc[3] = uint8(float32(sc[3]) * 0.75)
 
-		sw := min(rasm.IRound(rd.TextWidth(it.Shortcut, false)), lr.W()/2)
+		sw := min(core.IRound(rd.TextWidth(it.Shortcut, false)), lr.W()/2)
 
 		if sw > 0 {
 			sr := rasm.R(lr.Xmax-sw, ry, sw, rh)
@@ -988,7 +988,7 @@ func (n *Choice) FromText(s string) bool {
 func (n *Choice) StepBy(dir int) {
 	labels := n.Items
 	if len(labels) > 0 {
-		n.SetValue(float64(rasm.ClampI(int(n.Value)-dir, 0, len(labels)-1)))
+		n.SetValue(float64(core.ClampI(int(n.Value)-dir, 0, len(labels)-1)))
 	}
 }
 
@@ -1434,7 +1434,7 @@ func (n *Menu) Wheel(e *rasm.InputEvent) int {
 		step = rasm.ScrollTake(&n.wheelRem, e.WheelY)
 	}
 
-	next := rasm.ClampI(n.scroll-step, 0, limit)
+	next := core.ClampI(n.scroll-step, 0, limit)
 	if rasm.ScrollAtEnd(next, limit, e.WheelY) {
 		n.wheelRem = 0
 	}

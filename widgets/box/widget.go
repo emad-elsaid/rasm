@@ -5,6 +5,7 @@ package box
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/widgets/column"
 )
 
@@ -18,7 +19,7 @@ type Box struct {
 func New(o Opt, children ...rasm.Widget) *Box {
 	box := &Box{}
 
-	box.Padding = rasm.IRound(0.3 * float32(rasm.Unit()))
+	box.Padding = core.IRound(0.3 * float32(rasm.Unit()))
 
 	return rasm.InitStack(box, o, children)
 }

@@ -2,6 +2,8 @@
 
 package rasm
 
+import "github.com/emad-elsaid/rasm/core"
+
 // ColorField owns a selectable color or vector.
 type ColorField struct {
 	ChangeHook
@@ -14,7 +16,7 @@ func (v *ColorField) SetColor(c [4]float32) {
 	n := v.owner
 	if n.Meta.Flags&ClsUnclamped == 0 {
 		for i := range c {
-			c[i] = ClampF(c[i], 0, 1)
+			c[i] = core.ClampF(c[i], 0, 1)
 		}
 	}
 
@@ -28,7 +30,7 @@ func (v *ColorField) SetValueColor(c Color) {
 	n := v.owner
 
 	for i := range c {
-		c[i] = ClampF(c[i], 0, 1)
+		c[i] = core.ClampF(c[i], 0, 1)
 	}
 
 	if v.Color == c {

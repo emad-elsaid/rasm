@@ -3,7 +3,10 @@
 // Package popoverpanel hosts a borrowed popover body.
 package popoverpanel
 
-import "github.com/emad-elsaid/rasm"
+import (
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
+)
 
 // PopoverPanel draws a popup around content borrowed from its owner.
 type PopoverPanel struct {
@@ -41,7 +44,7 @@ func (n *PopoverPanel) Placement() *rasm.PopupPlacement {
 }
 
 func padding(n *PopoverPanel) int {
-	return 2 * rasm.IRound(0.2*float32(rasm.RendererOf(n).Unit()))
+	return 2 * core.IRound(0.2*float32(rasm.RendererOf(n).Unit()))
 }
 
 // Measure reserves at least ten units of inner width for the borrowed body.

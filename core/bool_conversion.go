@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package rasm
+package core
 
 // Btoi is b ? 1 : 0.
 func Btoi(b bool) int {

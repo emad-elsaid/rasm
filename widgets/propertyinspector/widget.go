@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/decorator"
@@ -184,7 +185,7 @@ func (w *PropertyInspector) Refresh() {
 		hasValues := len(r.field.Values) > 0
 		r.editor.SetEnabled(hasValues && r.source < 0)
 		r.key.SetEnabled(hasValues)
-		r.key.SetValueSilent(rasm.OnOff(r.field.Keyed))
+		r.key.SetValueSilent(core.OnOff(r.field.Keyed))
 
 		var value float64
 

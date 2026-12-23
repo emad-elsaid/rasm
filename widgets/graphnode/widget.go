@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 )
 
 // GraphNode holds sockets, a widget body and geometry in graph coordinates.
@@ -105,18 +106,18 @@ func (n *GraphNode) Arrange(rd *rasm.Renderer) {
 	}
 
 	s := scaleOf(editor)
-	margin := rasm.IRound(nodeDYS * s)
+	margin := core.IRound(nodeDYS * s)
 	top := nodeDY + .75*nodeDYS + float32(n.SocketCount(false))*(nodeDY+nodeItemSpacingY)
 
 	if inlineOutput(n) {
 		top = nodeDY + nodeDYS/2
 	}
 
-	h := rasm.IRound(n.State.BodyHeight * s)
+	h := core.IRound(n.State.BodyHeight * s)
 	prev := rd.ViewScale
 
 	rd.ViewScale = s
-	rasm.Arrange(body, n.X+margin, n.Y+rasm.IRound(top*s), max(0, n.W-2*margin), h, rd)
+	rasm.Arrange(body, n.X+margin, n.Y+core.IRound(top*s), max(0, n.W-2*margin), h, rd)
 
 	rd.ViewScale = prev
 }

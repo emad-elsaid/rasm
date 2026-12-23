@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -128,7 +129,7 @@ func TestMenubar_Arrange(t *testing.T) {
 	ctx.Layout()
 
 	w, h := rasm.Natural(bar, rd)
-	p := rasm.IRound(0.2 * float32(rasm.Unit()))
+	p := core.IRound(0.2 * float32(rasm.Unit()))
 	fw, _ := rasm.Natural(file, rd)
 	ew, _ := rasm.Natural(edit, rd)
 	rw, _ := rasm.Natural(right, rd)

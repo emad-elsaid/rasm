@@ -20,6 +20,7 @@ import (
 	"unicode"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/gl"
 	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
@@ -2336,7 +2337,7 @@ func (w *Window) endTransfer(key selectionProperty) {
 }
 
 func (w *Window) applyCursor(cursor int) {
-	cursor = rasm.ClampI(cursor, 0, rasm.CursorProgress)
+	cursor = core.ClampI(cursor, 0, rasm.CursorProgress)
 
 	w.mu.Lock()
 

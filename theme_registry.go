@@ -11,10 +11,13 @@ import (
 	"github.com/emad-elsaid/rasm/internal/themeregistry"
 )
 
+// ErrBadTheme is returned for a theme file that cannot be read or parsed.
+const ErrBadTheme sentinel = "bad theme"
+
 // ThemeRegistry holds an independent set of named themes; the zero value is empty.
 type ThemeRegistry struct {
 	mu             sync.Mutex
-	defs           themeregistry.Registry[*themeDef]
+	defs           themeregistry.Registry
 	added, ignored int
 }
 
@@ -50,7 +53,7 @@ func (r *ThemeRegistry) Ignored() int {
 // NameAt returns the registered name at i or an empty string outside the registry.
 func (r *ThemeRegistry) NameAt(i int) string {
 	if d := r.definitionAt(i); d != nil {
-		return d.name
+		return d.Name
 	}
 
 	return ""
@@ -63,7 +66,7 @@ func (r *ThemeRegistry) At(i int) *Theme {
 		return nil
 	}
 
-	t := d.theme
+	t := d.Palette
 
 	return &t
 }
@@ -75,7 +78,7 @@ func (r *ThemeRegistry) Apply(ctx *Context, name string) bool {
 	}
 
 	if d := r.lookup(name); d != nil {
-		ctx.applyTheme(d.theme, d, d.light)
+		ctx.applyTheme(d.Palette, d, d.Light)
 
 		return true
 	}
@@ -87,7 +90,7 @@ func (r *ThemeRegistry) Apply(ctx *Context, name string) bool {
 func (r *ThemeRegistry) LoadJSON(data []byte) error {
 	var ignored int
 
-	parsed, err := parseThemes(data, &ignored)
+	parsed, err := themeregistry.Parse(data, &ignored, ErrBadTheme)
 
 	r.mu.Lock()
 
@@ -116,30 +119,30 @@ func (r *ThemeRegistry) LoadFile(path string) error {
 
 	defer func() { _ = f.Close() }()
 
-	if st, err := f.Stat(); err == nil && st.Mode().IsRegular() && st.Size() > maxJSON {
+	if st, err := f.Stat(); err == nil && st.Mode().IsRegular() && st.Size() > themeregistry.MaxJSON {
 		return fmt.Errorf("%w: %q is too large", ErrBadTheme, path)
 	}
 
-	data, err := io.ReadAll(io.LimitReader(f, maxJSON+1))
+	data, err := io.ReadAll(io.LimitReader(f, themeregistry.MaxJSON+1))
 	if err != nil {
 		return fmt.Errorf("theme file %q: %w", path, err)
 	}
 
-	if len(data) > maxJSON {
+	if len(data) > themeregistry.MaxJSON {
 		return fmt.Errorf("%w: %q is too large", ErrBadTheme, path)
 	}
 
 	return r.LoadJSON(data)
 }
 
-func (r *ThemeRegistry) definitionAt(i int) *themeDef {
+func (r *ThemeRegistry) definitionAt(i int) *themeregistry.Definition {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	return r.defs.At(i)
 }
 
-func (r *ThemeRegistry) lookup(name string) *themeDef {
+func (r *ThemeRegistry) lookup(name string) *themeregistry.Definition {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 )
 
 const halfSweep = 3 * math.Pi / 4
@@ -87,7 +88,7 @@ func (w *Dial) ToText() (string, bool) {
 
 // FromText accepts a numeric expression with an optional unit.
 func (w *Dial) FromText(s string) bool {
-	v, ok := rasm.EvalNumber(strings.TrimSuffix(s, w.Suffix))
+	v, ok := core.EvalNumber(strings.TrimSuffix(s, w.Suffix))
 	if ok {
 		w.SetValue(v)
 	}
@@ -117,7 +118,7 @@ func (w *Dial) Key(e *rasm.InputEvent) int {
 	case rasm.KeysymIs(e.Keysym, "End"):
 		w.SetValue(w.Vmax)
 	default:
-		return rasm.Btoi(rasm.ValueKey(w, e))
+		return core.Btoi(rasm.ValueKey(w, e))
 	}
 
 	return 1

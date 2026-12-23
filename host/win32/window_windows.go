@@ -17,6 +17,7 @@ import (
 	"unsafe"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/d3d11"
 	"github.com/emad-elsaid/rasm/host/hostutil"
@@ -260,7 +261,7 @@ func (w *Window) SetProgress(state int, value float32) bool {
 		return false
 	}
 
-	w.progressState, w.progressValue = state, rasm.ClampF(value, 0, 1)
+	w.progressState, w.progressValue = state, core.ClampF(value, 0, 1)
 
 	return !w.taskbarReady || w.applyProgress()
 }

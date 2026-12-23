@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/widgets/list"
 )
 
@@ -264,7 +265,7 @@ func (w *Table[T]) refresh() {
 
 	w.Select(selected)
 
-	w.Scroll = rasm.ClampI(w.Scroll, 0, max(0, w.Len()-w.VisibleRows()))
+	w.Scroll = core.ClampI(w.Scroll, 0, max(0, w.Len()-w.VisibleRows()))
 	w.Invalidate()
 }
 
@@ -273,7 +274,7 @@ func (w *Table[T]) headerAt(x int) (int, int) {
 	w.layout()
 
 	for j := 1; j < len(w.columns); j++ {
-		if rasm.AbsInt(x-w.edges[j]) <= max(3, pad) {
+		if core.AbsInt(x-w.edges[j]) <= max(3, pad) {
 			return -1, j
 		}
 	}

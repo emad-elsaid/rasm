@@ -13,7 +13,7 @@ const maxPow = 10000000.0 // One guard digit beyond the display precision.
 
 // CalcFloatPrecision returns the decimal places to display, increasing precision for small values.
 func CalcFloatPrecision(prec int, value float64) int {
-	prec = clampi(prec, 0, uiPrecisionFloatMax)
+	prec = ClampI(prec, 0, uiPrecisionFloatMax)
 
 	// the number of decimal places needed to display the number, only
 	// for small values: 10.0001 does not get the same treatment
@@ -45,9 +45,5 @@ func CalcFloatPrecision(prec int, value float64) int {
 		}
 	}
 
-	return clampi(prec, 0, uiPrecisionFloatMax)
-}
-
-func clampi(v, lo, hi int) int {
-	return min(max(v, lo), hi)
+	return ClampI(prec, 0, uiPrecisionFloatMax)
 }

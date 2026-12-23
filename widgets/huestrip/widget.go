@@ -5,6 +5,7 @@ package huestrip
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
 )
 
@@ -42,7 +43,7 @@ func (n *HueStrip) Drag(e *rasm.InputEvent) int {
 	}
 
 	hsv := p.HSV()
-	h := rasm.ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 0.9999)
+	h := core.ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 0.9999)
 	p.SetHSV(h, hsv[1], hsv[2])
 
 	return 1
@@ -61,8 +62,8 @@ func (n *HueStrip) Draw(rd *rasm.Renderer) {
 	for i := range 6 {
 		a := HSVRGBA(float32(i)/6, 1)
 		b := HSVRGBA(float32(i+1)/6, 1)
-		x0 := rasm.IRound(float32(n.X) + float32(i)*seg)
-		x1 := rasm.IRound(float32(n.X) + float32(i+1)*seg)
+		x0 := core.IRound(float32(n.X) + float32(i)*seg)
+		x1 := core.IRound(float32(n.X) + float32(i+1)*seg)
 		rd.R.Gradient(float32(x0), float32(n.Y), float32(x1-x0), float32(n.H), a, b, b, a)
 	}
 
@@ -140,7 +141,7 @@ func RGBToHSV(r, g, b float32) (h, s, v float32) {
 
 	chroma := r - minGB
 
-	h = rasm.FAbs(k + (g-b)/(6*chroma+1e-20))
+	h = core.FAbs(k + (g-b)/(6*chroma+1e-20))
 	s = chroma / (r + 1e-20)
 	v = r
 
@@ -149,7 +150,7 @@ func RGBToHSV(r, g, b float32) (h, s, v float32) {
 
 // HSVRGBA wraps the hue and returns an opaque color at full brightness.
 func HSVRGBA(h, s float32) [4]float32 {
-	r, g, b := HSVToRGB(h-rasm.FloorF(h), s, 1)
+	r, g, b := HSVToRGB(h-core.FloorF(h), s, 1)
 
 	return [4]float32{r, g, b, 1}
 }

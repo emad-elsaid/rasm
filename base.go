@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm/anim"
+	"github.com/emad-elsaid/rasm/core"
 )
 
 // Base holds shared widget state. Do not copy it after initialization.
@@ -644,7 +645,7 @@ func (n *Base) SetWeight(w float32) {
 func (n *Base) SetFill(on bool) {
 	n.Stale()
 
-	n.Fill = Btoi(on)
+	n.Fill = core.Btoi(on)
 	Relayout(n)
 }
 

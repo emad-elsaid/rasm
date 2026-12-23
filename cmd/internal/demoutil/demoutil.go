@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 )
 
@@ -34,8 +35,8 @@ func RGB(px uint32) (int, int, int) {
 func Near(px uint32, want [4]uint8, tol int) bool {
 	r, g, b := RGB(px)
 
-	return rasm.AbsInt(r-int(want[0])) <= tol && rasm.AbsInt(g-int(want[1])) <= tol &&
-		rasm.AbsInt(b-int(want[2])) <= tol
+	return core.AbsInt(r-int(want[0])) <= tol && core.AbsInt(g-int(want[1])) <= tol &&
+		core.AbsInt(b-int(want[2])) <= tol
 }
 
 // Ink counts non-background pixels in the clipped rectangle.

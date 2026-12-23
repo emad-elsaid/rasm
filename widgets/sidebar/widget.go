@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 )
@@ -104,7 +105,7 @@ func sidebarActive(n *Sidebar, cats []string) string {
 		return ""
 	}
 
-	return cats[rasm.ClampI(n.Current, 0, len(cats)-1)]
+	return cats[core.ClampI(n.Current, 0, len(cats)-1)]
 }
 
 // sidebarTabsW reserves one unit when there is more than one category.
@@ -132,7 +133,7 @@ func (n *Sidebar) TabsVisible() bool {
 func (n *Sidebar) Measure(rd *rasm.Renderer) (int, int) {
 	cats := sidebarCategories(n)
 	active := sidebarActive(n, cats)
-	mx, my := rasm.IRound(0.4*float32(rd.Unit())), rasm.IRound(0.1*float32(rd.Unit()))
+	mx, my := core.IRound(0.4*float32(rd.Unit())), core.IRound(0.1*float32(rd.Unit()))
 	w, h := 0, my
 
 	for _, c := range n.Kids {
@@ -152,7 +153,7 @@ func (n *Sidebar) Measure(rd *rasm.Renderer) (int, int) {
 func (n *Sidebar) Arrange(rd *rasm.Renderer) {
 	cats := sidebarCategories(n)
 	active := sidebarActive(n, cats)
-	mx, my := rasm.IRound(0.4*float32(rd.Unit())), rasm.IRound(0.1*float32(rd.Unit()))
+	mx, my := core.IRound(0.4*float32(rd.Unit())), core.IRound(0.1*float32(rd.Unit()))
 	x0 := n.X + mx
 	w := n.W - 2*mx - sidebarTabsW(rd, n)
 
@@ -181,14 +182,14 @@ func sidebarTabRects(rd *rasm.Renderer, n *Sidebar) ([]rasm.Rect, []string) {
 
 	s := rd.Scale()
 	px := max(1, int(s+0.5))
-	padText := int(rasm.FloorF(6*s+0.5)) + 2*px
-	pad := int(rasm.FloorF(4*s + 0.5))
+	padText := int(core.FloorF(6*s+0.5)) + 2*px
+	pad := int(core.FloorF(4*s + 0.5))
 	xmax := n.X + n.W
 	y := n.Y + pad
 
 	rects := make([]rasm.Rect, len(cats))
 	for i, cat := range cats {
-		tw := int(rasm.FloorF(rd.TextWidth(cat, false) + 0.5))
+		tw := int(core.FloorF(rd.TextWidth(cat, false) + 0.5))
 
 		rects[i] = rasm.Rect{
 			Xmin: xmax - sidebarTabsW(rd, n),
@@ -286,14 +287,14 @@ func (n *Sidebar) Draw(rd *rasm.Renderer) {
 	px := max(1, int(rd.Scale()+0.5))
 
 	for i, r := range rects {
-		active := i == rasm.ClampI(n.Current, 0, len(rects)-1)
+		active := i == core.ClampI(n.Current, 0, len(rects)-1)
 		style := rd.Theme.Tab
 
 		if active {
 			style.Inner, style.Outline, style.Text = style.InnerSel, style.OutlineSel, style.TextSel
 		}
 
-		style = rd.ItemState(i, style, rasm.Btoi(active)*rasm.STSelect)
+		style = rd.ItemState(i, style, core.Btoi(active)*rasm.STSelect)
 
 		fill, line := rasm.RGBA(style.Inner), rasm.RGBA(style.Outline)
 		x, y, w, h := r.Xmin, r.Ymin, r.W(), r.H()
@@ -310,9 +311,9 @@ func (n *Sidebar) Draw(rd *rasm.Renderer) {
 		// disguise the outline on the panel side to join the tab to the panel
 		rd.FillF(float32(x), float32(y+px), float32(px), float32(h-2*px), fill)
 
-		vOfs := int(rasm.FloorF(float32(r.Xmax-r.Xmin)*0.5 + 0.5))
-		sizeOfs := int(rasm.FloorF(rd.FontSize()*0.35 + 0.5))
-		padText := int(rasm.FloorF(6*rd.Scale()+0.5)) + 2*px
+		vOfs := int(core.FloorF(float32(r.Xmax-r.Xmin)*0.5 + 0.5))
+		sizeOfs := int(core.FloorF(rd.FontSize()*0.35 + 0.5))
+		padText := int(core.FloorF(6*rd.Scale()+0.5)) + 2*px
 		black := [4]uint8{0, 0, 0, 128}
 		bx := float32(x + vOfs - sizeOfs)
 		by := float32(y + padText)
@@ -379,7 +380,7 @@ func (n *Sidebar) textRotated(rd *rasm.Renderer, bx, by float32, s string, color
 	}
 
 	w, h := float32(e.img.W), float32(e.img.H)
-	x0 := rasm.FloorF(bx+0.5) + float32(e.ascent) - w
-	y0 := rasm.FloorF(by+0.5) - float32(e.ox)
+	x0 := core.FloorF(bx+0.5) + float32(e.ascent) - w
+	y0 := core.FloorF(by+0.5) - float32(e.ox)
 	rd.R.DrawImage(x0, y0, w, h, e.img, nil, float32(color[3])/255, 0)
 }

@@ -9,6 +9,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/host/android"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -113,14 +114,14 @@ func logPositions(a *app.Window, field *text.Text, controls map[string]*rasm.Bas
 	rd := rasm.RendererOf(field)
 	log("word %d %d", o.X+field.X+rd.Pad()+int(rd.TextWidth("b", false)), o.Y+field.Y+field.H/2)
 
-	radius := rasm.IRound(9 * a.Ctx.Scale())
-	right := field.X + rd.Pad() + rasm.IRound(rd.TextWidth("rasm", false))
+	radius := core.IRound(9 * a.Ctx.Scale())
+	right := field.X + rd.Pad() + core.IRound(rd.TextWidth("rasm", false))
 	log("handle %d %d", o.X+right+radius, o.Y+field.Y+field.H+radius)
 
-	h := rasm.IRound(40 * a.Ctx.Scale())
-	cut := rasm.IRound(rd.TextWidth("Cut", false)) + h/2
-	copyWidth := rasm.IRound(rd.TextWidth("Copy", false)) + h/2
-	paste := rasm.IRound(rd.TextWidth("Paste", false)) + h/2
+	h := core.IRound(40 * a.Ctx.Scale())
+	cut := core.IRound(rd.TextWidth("Cut", false)) + h/2
+	copyWidth := core.IRound(rd.TextWidth("Copy", false)) + h/2
+	paste := core.IRound(rd.TextWidth("Paste", false)) + h/2
 	log(
 		"menu %d %d %d %d %d",
 		o.Y+field.Y-h*3/4,

@@ -15,6 +15,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -34,7 +35,7 @@ func TestPanel_Measure(t *testing.T) {
 	body := p.Body
 	require.NotNil(t, body)
 	require.Same(t, &p.Base, body.Parent)
-	require.Equal(t, rasm.IRound(0.4*float32(rd.Unit())), body.Padding)
+	require.Equal(t, core.IRound(0.4*float32(rd.Unit())), body.Padding)
 
 	p.Text = "Header"
 

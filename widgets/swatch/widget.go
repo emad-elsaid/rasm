@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 )
 
@@ -76,10 +77,10 @@ func (*Swatch) WidgetInfo() rasm.Metadata {
 func (w *Swatch) ToText() (string, bool) {
 	return fmt.Sprintf(
 		"#%02x%02x%02x%02x",
-		rasm.IRound(w.Color[0]*255),
-		rasm.IRound(w.Color[1]*255),
-		rasm.IRound(w.Color[2]*255),
-		rasm.IRound(w.Color[3]*255),
+		core.IRound(w.Color[0]*255),
+		core.IRound(w.Color[1]*255),
+		core.IRound(w.Color[2]*255),
+		core.IRound(w.Color[3]*255),
 	), true
 }
 

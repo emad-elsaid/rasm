@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 )
 
 // Waveform displays one audio channel with an optional playhead.
@@ -54,7 +55,7 @@ func (w *Waveform) SetSamples(samples []float32) {
 			v = 0
 		}
 
-		w.samples[i] = rasm.ClampF(v, -1, 1)
+		w.samples[i] = core.ClampF(v, -1, 1)
 	}
 
 	w.width = 0

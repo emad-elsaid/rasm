@@ -5,6 +5,7 @@ package colorpicker
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/enum"
@@ -81,13 +82,13 @@ func (p *ColorPicker) Placement() *rasm.PopupPlacement {
 }
 
 func pickerAreaH(rd *rasm.Renderer) int {
-	return rasm.IRound(7.5 * float32(rd.Unit()))
+	return core.IRound(7.5 * float32(rd.Unit()))
 }
 
 // Measure includes extra height for the optional alpha row and horizontal hue strip.
 func (p *ColorPicker) Measure(rd *rasm.Renderer) (int, int) {
 	uu := rd.Unit()
-	pad := 2 * rasm.IRound(0.2*float32(uu))
+	pad := 2 * core.IRound(0.2*float32(uu))
 	rows := 5
 
 	if p.swatch.AlphaEnabled() {
@@ -105,7 +106,7 @@ func (p *ColorPicker) Measure(rd *rasm.Renderer) (int, int) {
 // Arrange places the color area and strip above the numeric and hex controls.
 func (p *ColorPicker) Arrange(rd *rasm.Renderer) {
 	uu := rd.Unit()
-	pad := 2 * rasm.IRound(0.2*float32(uu))
+	pad := 2 * core.IRound(0.2*float32(uu))
 	iw := p.W - 2*pad
 	y := p.Y + pad
 	ah := pickerAreaH(rd)
@@ -118,8 +119,8 @@ func (p *ColorPicker) Arrange(rd *rasm.Renderer) {
 
 		y += int(0.8 * float32(uu))
 	} else {
-		sw := rasm.IRound(0.9 * float32(uu))
-		gap := rasm.IRound(0.5 * float32(uu))
+		sw := core.IRound(0.9 * float32(uu))
+		gap := core.IRound(0.5 * float32(uu))
 		rasm.Arrange(p.Circle, p.X+pad+(iw-sw-gap-ah)/2, y, ah, ah, rd)
 		rasm.Arrange(p.ValueStrip, p.X+pad+iw-sw, y, sw, ah, rd)
 
@@ -178,8 +179,8 @@ func (p *ColorPicker) HSV() [3]float32 {
 // SetHSV updates the swatch and clamps saturation and value to the unit interval.
 func (p *ColorPicker) SetHSV(h, s, v float32) {
 	p.hsv[0] = h
-	p.hsv[1] = rasm.ClampF(s, 0, 1)
-	p.hsv[2] = rasm.ClampF(v, 0, 1)
+	p.hsv[1] = core.ClampF(s, 0, 1)
+	p.hsv[2] = core.ClampF(v, 0, 1)
 	p.apply()
 }
 
@@ -191,7 +192,7 @@ func (p *ColorPicker) rgba() [4]float32 {
 
 func (p *ColorPicker) sync() {
 	rgba := p.rgba()
-	mode := rasm.ClampI(int(p.Tabs.Value), 0, 2) // 0 RGB, 1 HSV, 2 HSL
+	mode := core.ClampI(int(p.Tabs.Value), 0, 2) // 0 RGB, 1 HSV, 2 HSL
 
 	var vals [3]float32
 
@@ -225,7 +226,7 @@ func (p *ColorPicker) sync() {
 func hexByte(v float32) string {
 	const digits = "0123456789ABCDEF"
 
-	n := rasm.IRound(v * 255)
+	n := core.IRound(v * 255)
 
 	return string([]byte{digits[(n>>4)&0xf], digits[n&0xf]})
 }

@@ -1,28 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Ordered theme JSON parsing and loading.
-
-package rasm
+package themeregistry
 
 import (
 	"fmt"
 	"strings"
 
 	"github.com/emad-elsaid/rasm/internal/orderedjson"
-	"github.com/emad-elsaid/rasm/internal/themeregistry"
 	"github.com/emad-elsaid/rasm/theme"
 )
 
-// -- theme definitions from JSON --------------------------------------
+// MaxJSON bounds the bytes accepted by both file and memory loaders.
+const MaxJSON = 16 * 1024 * 1024
 
-func addThemeCustom(d *themeDef, key string, v *orderedjson.Value) error {
+func addThemeCustom(d *Definition, key string, v *orderedjson.Value) {
 	var e themeEntry
 
 	switch v.Kind {
 	case orderedjson.String:
 		c, ok := theme.ParseColor(v.Str)
 		if !ok {
-			return nil
+			return
 		}
 
 		e.isColor = true
@@ -32,22 +30,19 @@ func addThemeCustom(d *themeDef, key string, v *orderedjson.Value) error {
 	case orderedjson.Bool:
 		e.num = themeBoolNum(v.B)
 	case orderedjson.Null, orderedjson.Array, orderedjson.Object:
-		return nil
+		return
 	}
 
 	if d.custom == nil {
 		d.custom = make(map[string]*themeEntry)
 	}
 
-	e.name = key
-	d.custom[themeregistry.Fold(key)] = &e
-
-	return nil
+	d.custom[fold(key)] = &e
 }
 
-func addThemeEntry(d *themeDef, key string, v *orderedjson.Value, ignored *int) error {
+func addThemeEntry(d *Definition, key string, v *orderedjson.Value, ignored *int) {
 	if v.Kind == orderedjson.Null {
-		return nil
+		return
 	}
 
 	k := findThemeKey(key)
@@ -61,10 +56,12 @@ func addThemeEntry(d *themeDef, key string, v *orderedjson.Value, ignored *int) 
 	if k < 0 && alias == nil {
 		*ignored++
 
-		return addThemeCustom(d, key, v)
+		addThemeCustom(d, key, v)
+
+		return
 	}
 
-	e := themeEntry{key: k, aliasTargets: alias, name: key}
+	e := themeEntry{key: k, aliasTargets: alias}
 
 	switch v.Kind {
 	case orderedjson.String:
@@ -72,7 +69,7 @@ func addThemeEntry(d *themeDef, key string, v *orderedjson.Value, ignored *int) 
 		if !ok || (k >= 0 && themeKeyAt(k).kind != tkColor) {
 			*ignored++
 
-			return nil
+			return
 		}
 
 		e.isColor = true
@@ -81,7 +78,7 @@ func addThemeEntry(d *themeDef, key string, v *orderedjson.Value, ignored *int) 
 		if alias != nil || (k >= 0 && themeKeyAt(k).kind == tkColor) {
 			*ignored++
 
-			return nil
+			return
 		}
 
 		if v.Kind == orderedjson.Number {
@@ -92,15 +89,13 @@ func addThemeEntry(d *themeDef, key string, v *orderedjson.Value, ignored *int) 
 	case orderedjson.Null, orderedjson.Array, orderedjson.Object:
 		*ignored++
 
-		return nil
+		return
 	}
 
 	d.entries = append(d.entries, e)
-
-	return nil
 }
 
-func themeDefFromJSON(v *orderedjson.Value, index int, ignored *int) (*themeDef, error) {
+func definitionFromJSON(v *orderedjson.Value, index int, ignored *int) (*Definition, error) {
 	var name string
 
 	if v.Kind == orderedjson.Object {
@@ -113,22 +108,22 @@ func themeDefFromJSON(v *orderedjson.Value, index int, ignored *int) (*themeDef,
 		return nil, fmt.Errorf("themes[%d]: a theme needs a \"name\"", index)
 	}
 
-	d := &themeDef{name: name, shadow: -1, radius: -1}
+	d := &Definition{Name: name, shadow: -1, radius: -1}
 
 	if mode := v.Get("mode"); mode != nil && mode.Kind == orderedjson.String {
 		if strings.EqualFold(mode.Str, "light") {
-			d.light = true
+			d.Light = true
 		} else if !strings.EqualFold(mode.Str, "dark") {
 			return nil, fmt.Errorf("theme \"%s\": mode must be \"light\" or \"dark\"", name)
 		}
 	}
 
 	if fam := v.Get("font.family"); fam != nil && fam.Kind == orderedjson.String {
-		d.fontFamily = fam.Str
+		d.FontFamily = fam.Str
 	}
 
 	if size := v.Get("font.size"); size != nil && size.Kind == orderedjson.Number && size.Num > 0 {
-		d.fontSize = ClampF(float32(size.Num), 6, 48)
+		d.FontSize = clamp(float32(size.Num), 6, 48)
 	}
 
 	if shadow := v.Get("shadow"); shadow != nil && shadow.Kind == orderedjson.Bool {
@@ -136,28 +131,27 @@ func themeDefFromJSON(v *orderedjson.Value, index int, ignored *int) (*themeDef,
 	}
 
 	if radius := v.Get("radius"); radius != nil && radius.Kind == orderedjson.Number {
-		d.radius = float32(ClampD(radius.Num, 0, 1))
+		d.radius = float32(clamp(radius.Num, 0, 1))
 	}
 
 	if colors := v.Get("colors"); colors != nil && colors.Kind == orderedjson.Object {
 		for i := range colors.Obj {
 			m := &colors.Obj[i]
-			if err := addThemeEntry(d, m.Key, &m.Val, ignored); err != nil {
-				return nil, err
-			}
+			addThemeEntry(d, m.Key, &m.Val, ignored)
 		}
 	}
 
 	return d, nil
 }
 
-func parseThemes(data []byte, ignored *int) ([]*themeDef, error) {
+// Parse decodes all definitions in order or returns none if any definition fails.
+func Parse(data []byte, ignored *int, badTheme error) ([]*Definition, error) {
 	if data == nil {
-		return nil, fmt.Errorf("%w: no theme text", ErrBadTheme)
+		return nil, fmt.Errorf("%w: no theme text", badTheme)
 	}
 
-	if len(data) > maxJSON {
-		return nil, fmt.Errorf("%w: input larger than %d bytes", ErrBadTheme, maxJSON)
+	if len(data) > MaxJSON {
+		return nil, fmt.Errorf("%w: input larger than %d bytes", badTheme, MaxJSON)
 	}
 
 	text := data
@@ -171,22 +165,22 @@ func parseThemes(data []byte, ignored *int) ([]*themeDef, error) {
 	}
 
 	if root.Kind != orderedjson.Object {
-		return nil, fmt.Errorf("%w: expected an object with a \"themes\" array", ErrBadTheme)
+		return nil, fmt.Errorf("%w: expected an object with a \"themes\" array", badTheme)
 	}
 
 	themes := root.Get("themes")
 	if themes == nil || themes.Kind != orderedjson.Array {
-		return nil, fmt.Errorf("%w: expected an object with a \"themes\" array", ErrBadTheme)
+		return nil, fmt.Errorf("%w: expected an object with a \"themes\" array", badTheme)
 	}
 
-	parsed := make([]*themeDef, 0, len(themes.Arr))
+	parsed := make([]*Definition, 0, len(themes.Arr))
 	for i := range themes.Arr {
-		d, err := themeDefFromJSON(&themes.Arr[i], i, ignored)
+		d, err := definitionFromJSON(&themes.Arr[i], i, ignored)
 		if err != nil {
 			return nil, fmt.Errorf("theme file: %w", err)
 		}
 
-		d.theme = materializeTheme(d)
+		d.Palette = materializeTheme(d)
 		parsed = append(parsed, d)
 	}
 

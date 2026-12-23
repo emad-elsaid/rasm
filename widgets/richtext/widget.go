@@ -468,7 +468,7 @@ func (p *layout) style(r Run) fragment {
 
 func (p *layout) finish(row *line, next int) {
 	row.top = p.height
-	row.height = max(1, rasm.IRound(row.size*1.45))
+	row.height = max(1, core.IRound(row.size*1.45))
 
 	p.height += row.height
 
@@ -606,8 +606,8 @@ func nearest(blocks []*Richtext, x, y int) int {
 	best, distance := 0, 0
 
 	for i, b := range blocks {
-		dx := x - rasm.ClampI(x, b.X, b.X+b.W)
-		dy := y - rasm.ClampI(y, b.Y, b.Y+b.H)
+		dx := x - core.ClampI(x, b.X, b.X+b.W)
+		dy := y - core.ClampI(y, b.Y, b.Y+b.H)
 		d := dx*dx + dy*dy
 
 		if i == 0 || d < distance {

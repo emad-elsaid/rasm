@@ -40,7 +40,8 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | Package | Domain | Imports allowed |
 | --- | --- | --- |
 | `internal/orderedjson` | Ordered JSON parser shared by themes and screen layouts; first-match duplicate lookup. | no module package |
-| `core` | Blender's blenlib subset: rects, string search and cursor stepping, wcwidth, expression evaluator. | no module package |
+| `core` | Numeric helpers, boolean conversions, rects, string search, cursor stepping, wcwidth and expression evaluation. | no module package |
+| `internal/scrollphysics` | Touch velocity estimation and single-axis spline flings. | no module package |
 | `internal/colorfield` | Transparency palette, HSV conversion and wheel coordinates shared by rasterizers and controls. | no module package |
 | `gpu` | Raster drawing, text engine and the Sink primitive stream. Attaching a sink releases the CPU frame. | gpu/internal/software, gpu/internal/egl, internal/colorfield |
 | `gpu/internal/egl` | EGL can return the same process-wide display handle to shaders and GL backends. Only its last user may terminate it. | none |
@@ -54,11 +55,11 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `gpu/backends/webgl` | Browser WebGL rendering and canvas presentation. | gpu and gpu/backends/internal/frame |
 | `gpu/backends/metal` | macOS Metal renderer with retained BGRA target, drawable presentation and offscreen readback. | gpu and gpu/backends/internal/frame |
 | `gpu/backends/d3d11` | Windows Direct3D 11 renderer with retained BGRA target, DXGI presentation and offscreen readback. | gpu and gpu/backends/internal/frame |
-| `rasm` | The UI kernel: Context, node tree, layout primitives, input, render and host seams. | core, gpu, gpu/imbuf, anim, theme, icons, internal/colorfield, internal/orderedjson and its internal cache/registry packages; never widgets, hosts or app |
-| `anim` | Easing, springs and motion clocks driving animated values. | core only |
+| `rasm` | The UI kernel: Context, node tree, layout primitives, input, render and host seams. | core, gpu, gpu/imbuf, anim, theme, icons, internal/colorfield, internal/scrollphysics and its internal cache/registry packages; never widgets, hosts or app |
+| `anim` | Track parsing, transition settings, easing, springs and motion clocks driving animated values. | core only |
 | `theme` | Theme data, presets, color parsing and key aliases. | no module package |
 | `icons` | Independently linkable artwork rasterized at the requested size and tint. `go generate ./icons` rebuilds SVG definitions and a test-only list. | gpu only |
-| `shell` | [Desktop integration](docs/guide/hosts.md#desktop-shell): each `Session` owns application identity, tray callbacks and in-memory history. Hosts schedule tray events and windows handle progress. | rasm and internal/desktop |
+| `shell` | [Desktop integration](docs/guide/hosts.md#desktop-shell): each `Session` owns application identity, tray callbacks and in-memory history. Hosts schedule tray events and windows handle progress. | rasm, core and internal/desktop |
 | `internal/desktop` | Shared progress states, Linux session bus calls and per-window KDE job views. | no module package |
 | `internal/rename` | Platform-specific file moves that refuse to overwrite an existing path. | no module package |
 | `widgets/filelist` | Directory listing, selection and file operations. | widget dependencies and internal/rename |
@@ -73,18 +74,18 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `host/x11` | Pure-Go X11 window host over xgb. | gpu, gpu/backends, rasm, internal/desktop and host helpers; never app |
 | `host/wayland` | Pure-Go native Wayland window host. | gpu, gpu/backends, rasm, internal/desktop and host helpers; never app |
 | `host/internal/livelock` | Serializes live-window tests across test binaries. | no module package |
-| `widgets/*` | Concrete widgets, constructors, options and behavior. | rasm, internal/colorfield and other widget packages; no app or host |
-| `widgets/table` | Typed columns, sorting, filtering and resizing over shared row layout and scrolling. | rasm and widgets/list |
+| `widgets/*` | Concrete widgets, constructors, options and behavior. | rasm, core, internal/colorfield and other widget packages; no app or host |
+| `widgets/table` | Typed columns, sorting, filtering and resizing over shared row layout and scrolling. | rasm, core and widgets/list |
 | `widgets/timeline` | Track layout, child clipping, time navigation and transactional event edits. Applications own clip sources and playback. | rasm |
-| `widgets/video` | Player, MP4 demuxing, H.264 decoding and playback timing. | rasm, gpu, gpu/imbuf, internal/imagecache and widgets/image |
-| `widgets/zoomview` | Camera, guides, selection and measurement around an ordinary child. | rasm |
+| `widgets/video` | Player, MP4 demuxing, H.264 decoding and playback timing. | rasm, core, gpu, gpu/imbuf, internal/imagecache and widgets/image |
+| `widgets/zoomview` | Camera, guides, selection and measurement around an ordinary child. | rasm and core |
 | `app` | Application lifecycle, window and service wiring. | rasm, gpu, host, accessibility and widgets |
 | `coretest` | Virtual-time interaction recording and replay. | rasm, gpu |
-| `inspector` | Window-scoped developer tools, target overlays, UI diagnostics and opt-in HTTP tracing. | rasm, a11y and widgets |
+| `inspector` | Window-scoped developer tools, target overlays, UI diagnostics and opt-in HTTP tracing. | rasm, core, a11y, icons and widgets |
 | `internal/imagecache` | Image processing helpers. | gpu/imbuf |
-| `internal/themeregistry` | Ordered named definitions. | no module package |
-| `cmd/internal/demoutil` | Helpers shared by the demo commands. | gpu and rasm |
-| `docs/examples/example` | Harness that runs and renders the documentation examples. | rasm, widgets/*, host and app |
+| `internal/themeregistry` | Parses ordered theme definitions, resolves keys and aliases, and builds palettes. | theme and internal/orderedjson |
+| `cmd/internal/demoutil` | Helpers shared by the demo commands. | core, gpu and rasm |
+| `docs/examples/example` | Harness that runs and renders the documentation examples. | rasm, core, widgets/*, host and app |
 
 **Boundary enforcement.** `internal/architecture` checks direct imports and the transitive production dependencies of the kernel, widgets, app and Hello on native, Android, WASM, macOS and Windows. Keep optional capabilities in their owning packages. Adding an external dependency to a widget requires an explicit scope in `lightweight`; importing it through a helper still counts. Applications select [image decoders](docs/guide/media.md) themselves.
 

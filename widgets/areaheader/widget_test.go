@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/emad-elsaid/rasm/widgets/separator"
@@ -39,17 +40,17 @@ func TestScaledHeaderHeight(t *testing.T) {
 	require.False(t, isHeaderSpacer(&b1.Base))
 
 	w, hh := rasm.Natural(h, testRD)
-	gap := rasm.IRound(0.2 * float32(testRD.Unit()))
+	gap := core.IRound(0.2 * float32(testRD.Unit()))
 	w1, _ := rasm.Natural(b1, testRD)
 	w2, _ := rasm.Natural(b2, testRD)
-	require.Equal(t, rasm.IRound(8*testRD.Scale())*2+w1+w2+2*gap, w)
+	require.Equal(t, core.IRound(8*testRD.Scale())*2+w1+w2+2*gap, w)
 	require.Equal(t, scaledHeaderHeight(testRD), hh)
-	require.Equal(t, rasm.IRound(26*testRD.Scale()), scaledHeaderHeight(testRD))
+	require.Equal(t, core.IRound(26*testRD.Scale()), scaledHeaderHeight(testRD))
 
 	h.X, h.Y, h.W, h.H = 10, 5, 400, hh
 	h.Arrange(testRD)
 
-	ofs := rasm.IRound(8 * testRD.Scale())
+	ofs := core.IRound(8 * testRD.Scale())
 	y := h.Y + (h.H-testRD.Unit())/2
 
 	require.Equal(t, h.X+ofs, b1.X)

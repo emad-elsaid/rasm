@@ -325,7 +325,7 @@ func TestContext_Motion(t *testing.T) {
 			Initial: map[int]any{anim.PropColor: "#000000"},
 			Animate: map[int]any{anim.PropColor: "#ffffff"},
 		}
-		tr, ok := motionTrack(anim.PropColor, m.Initial[anim.PropColor], m.Animate[anim.PropColor])
+		tr, _, ok := motionTrack(anim.PropColor, m.Initial[anim.PropColor], m.Animate[anim.PropColor])
 		require.True(t, ok)
 		require.Equal(t, 4, tr.N)
 		require.Equal(t, anim.UnitColor, tr.Unit)
@@ -334,9 +334,9 @@ func TestContext_Motion(t *testing.T) {
 
 	t.Run("MotionKeyframeDefaults", func(t *testing.T) {
 		vars := anim.DefaultMotionVars()
-		applyTransition(&vars, nil, 3)
+		anim.ApplyTransition(&vars, nil, nil, 3)
 		require.Equal(t, 800*time.Millisecond, vars.Duration, "Motion's keyframe duration")
-		applyTransition(&vars, map[string]any{"duration": 200 * time.Millisecond}, 3)
+		anim.ApplyTransition(&vars, nil, map[string]any{"duration": 200 * time.Millisecond}, 3)
 		require.Equal(t, 200*time.Millisecond, vars.Duration)
 	})
 

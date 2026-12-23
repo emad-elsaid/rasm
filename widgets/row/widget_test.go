@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/widgets/label"
 	"github.com/stretchr/testify/require"
 )
@@ -45,6 +46,6 @@ func TestNew(t *testing.T) {
 	require.Equal(t, 2, a.X)
 	require.Equal(t, a.X+a.W+5, b.X)
 	require.Equal(t, b.X+b.W+5, c.X)
-	require.LessOrEqual(t, rasm.AbsInt(b.W-2*c.W), 1)
+	require.LessOrEqual(t, core.AbsInt(b.W-2*c.W), 1)
 	require.InDelta(t, 400-2*2-a.W-2*5, b.W+c.W, 1)
 }

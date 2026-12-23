@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -274,7 +275,7 @@ func fbArrangeHeader(rd *rasm.Renderer, f *filelist.Browser, x, y, w int) {
 	u := float32(rd.Unit())
 	sp := int(fbSpace * u)
 	margin := int(fbMargin * u)
-	bh := rasm.IRound(fbBarScale * u)
+	bh := core.IRound(fbBarScale * u)
 
 	by := y + margin
 	searchW := min(int(fbSearchMaxW*u), max(int(fbSearchMinW*u), w/5))
@@ -298,7 +299,7 @@ func fbArrangeExec(rd *rasm.Renderer, f *filelist.Browser, x, y, w int) {
 	u := float32(rd.Unit())
 	sp := int(fbSpace * u)
 	margin := int(fbMargin * u)
-	bh := rasm.IRound(fbBarScale * u)
+	bh := core.IRound(fbBarScale * u)
 
 	by := y + margin
 	execW := fbNaturalAtLeast(rd, f.BExec, int(fbButtonMinW*u))
@@ -584,7 +585,7 @@ func (w *Filebrowser) SetFilter(index int) {
 
 	f := w.state
 	if f.FilterDD != nil {
-		f.FilterDD.Value = float64(rasm.ClampI(index, 0, max(0, len(f.Filters)-1)))
+		f.FilterDD.Value = float64(core.ClampI(index, 0, max(0, len(f.Filters)-1)))
 		rasm.Invalidate(f.FilterDD)
 	}
 
@@ -601,7 +602,7 @@ func (w *Filebrowser) SetShowHidden(show bool) {
 	rasm.Stale(w)
 
 	if button := w.state.BHidden; button != nil {
-		button.Value = rasm.Btof(show)
+		button.Value = core.Btof(show)
 		rasm.Invalidate(button)
 	}
 

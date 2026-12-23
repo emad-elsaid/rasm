@@ -7,6 +7,7 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 )
 
 // List presents scrollable rows with optional selection marks.
@@ -289,10 +290,10 @@ func (w *State) Init(m Model) {
 // Pad returns the inset in pixels for the given renderer scale.
 func Pad(nodes ...rasm.Widget) int {
 	if len(nodes) == 0 {
-		return rasm.IRound(0.15 * float32(rasm.NewRenderer().Unit()))
+		return core.IRound(0.15 * float32(rasm.NewRenderer().Unit()))
 	}
 
-	return rasm.IRound(0.15 * float32(rasm.RendererOf(nodes[0]).Unit()))
+	return core.IRound(0.15 * float32(rasm.RendererOf(nodes[0]).Unit()))
 }
 
 // View reports the first row, visible count and total on axis zero.
@@ -427,7 +428,7 @@ func (w *State) StepBy(dir int) {
 	}
 
 	i := ops.Selected()
-	ops.SelectRow(rasm.ClampI(i-dir, 0, count-1))
+	ops.SelectRow(core.ClampI(i-dir, 0, count-1))
 
 	if w.SelectionMode() >= 2 { // extended / single: the keyboard moves the selection
 		ops.ResetMarks()
@@ -455,7 +456,7 @@ func (w *State) Wheel(e *rasm.InputEvent) int {
 		return 1
 	}
 
-	ns := rasm.ClampI(w.Scroll-e.Delta, 0, w.maxScroll())
+	ns := core.ClampI(w.Scroll-e.Delta, 0, w.maxScroll())
 	if ns != w.Scroll {
 		w.Scroll = ns
 		w.RowCount.OwnerBase().Invalidate()
@@ -544,7 +545,7 @@ func (w *State) Draw(rd *rasm.Renderer) {
 
 	p, rh, sb, count := Pad(owner), w.RowHeight(), w.BarWidth(), w.model.Count()
 
-	w.Scroll = rasm.ClampI(w.Scroll, 0, w.maxScroll())
+	w.Scroll = core.ClampI(w.Scroll, 0, w.maxScroll())
 
 	sel := w.model.Selected()
 
@@ -754,7 +755,7 @@ func (w *State) BarWidth() int {
 	}
 
 	if w.model.Count() > w.VisibleRows() {
-		return rasm.IRound(0.3 * float32(rasm.RendererOf(w.RowCount.OwnerBase()).Unit()))
+		return core.IRound(0.3 * float32(rasm.RendererOf(w.RowCount.OwnerBase()).Unit()))
 	}
 
 	return 0
@@ -927,7 +928,7 @@ func (v *Viewport) LastStart(n *rasm.Base, rd *rasm.Renderer, count int) int {
 
 // ScrollRows moves by whole rows and lets the parent scroll at either end.
 func (v *Viewport) ScrollRows(n *rasm.Base, end, delta int) int {
-	next := rasm.ClampI(v.First-delta, 0, end)
+	next := core.ClampI(v.First-delta, 0, end)
 	if next == v.First {
 		return 0
 	}

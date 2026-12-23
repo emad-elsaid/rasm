@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 )
 
 // XYPad maps increasing X rightward and increasing Y upward.
@@ -122,8 +123,8 @@ func (w *XYPad) ToText() (string, bool) {
 // FromText accepts an X,Y pair of numeric expressions.
 func (w *XYPad) FromText(s string) bool {
 	a, b, ok := strings.Cut(s, ",")
-	x, xok := rasm.EvalNumber(a)
-	y, yok := rasm.EvalNumber(b)
+	x, xok := core.EvalNumber(a)
+	y, yok := core.EvalNumber(b)
 
 	if !ok || !xok || !yok {
 		return false
@@ -157,7 +158,7 @@ func (w *XYPad) Key(e *rasm.InputEvent) int {
 		w.yActive = rasm.KeysymIs(e.Keysym, "Down")
 		w.StepBy(-1)
 	default:
-		return rasm.Btoi(rasm.ValueKey(w, e))
+		return core.Btoi(rasm.ValueKey(w, e))
 	}
 
 	w.Invalidate()

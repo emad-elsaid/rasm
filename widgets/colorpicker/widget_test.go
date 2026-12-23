@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -471,7 +472,7 @@ func pixNear(p uint32, c [4]uint8, d int) bool {
 	g := int(p >> 8 & 0xff)
 	b := int(p & 0xff)
 
-	return rasm.AbsInt(r-int(c[0])) <= d && rasm.AbsInt(g-int(c[1])) <= d && rasm.AbsInt(b-int(c[2])) <= d
+	return core.AbsInt(r-int(c[0])) <= d && core.AbsInt(g-int(c[1])) <= d && core.AbsInt(b-int(c[2])) <= d
 }
 
 func pixel(r *gpu.Raster, x, y int) uint32 {

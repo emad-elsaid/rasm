@@ -7,6 +7,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
@@ -38,7 +39,7 @@ func TestTreeIndent(t *testing.T) {
 	require.Equal(t, 8, tr.Rows)
 	require.True(t, tr.data.guides)
 	require.Equal(t, rasm.Unit(), tr.RowHeight())
-	require.Equal(t, rasm.IRound(0.7*float32(rasm.Unit())), treeIndent(tr))
+	require.Equal(t, core.IRound(0.7*float32(rasm.Unit())), treeIndent(tr))
 
 	_, h := rasm.Natural(tr, rd)
 	require.Equal(t, 8*tr.RowHeight()+2*list.Pad(), h)
@@ -61,7 +62,7 @@ func TestTreeIndent(t *testing.T) {
 	tr.SetRowHeight(0)
 	require.Equal(t, rasm.Unit(), tr.RowHeight())
 	tr.SetIndent(mathNaN())
-	require.Equal(t, rasm.IRound(0.7*float32(rasm.Unit())), treeIndent(tr))
+	require.Equal(t, core.IRound(0.7*float32(rasm.Unit())), treeIndent(tr))
 }
 
 func mathNaN() float64 {

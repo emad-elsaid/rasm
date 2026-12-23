@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm/internal/scrollphysics"
 	"github.com/stretchr/testify/require"
 )
 
@@ -174,8 +175,8 @@ func TestContext_Touch(t *testing.T) {
 		require.True(t, ctx.touchAnimating(), "the lift flings on")
 
 		// a deterministic fling step into the next wheel
-		ctx.touch.FlingX = fling{Duration: time.Millisecond}
-		ctx.touch.FlingY = fling{DistancePx: -120, Duration: 200 * time.Millisecond}
+		ctx.touch.FlingX = scrollphysics.Fling{Duration: time.Millisecond}
+		ctx.touch.FlingY = scrollphysics.Fling{DistancePx: -120, Duration: 200 * time.Millisecond}
 		ctx.touch.FlingDoneX, ctx.touch.FlingDoneY = 0, 0
 		ctx.touch.FlingT0 = Now() - 100*time.Millisecond
 		ctx.touchFrame()

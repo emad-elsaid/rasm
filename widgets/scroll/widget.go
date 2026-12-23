@@ -5,6 +5,7 @@ package scroll
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/widgets/scrollbar"
 )
 
@@ -50,7 +51,7 @@ func (*Scroll) WidgetInfo() rasm.Metadata {
 
 // BarWidth returns the width in pixels to reserve for a vertical scrollbar.
 func BarWidth(rd *rasm.Renderer) int {
-	return rasm.IRound(0.45*float32(rd.Unit()) + 2*rd.Px())
+	return core.IRound(0.45*float32(rd.Unit()) + 2*rd.Px())
 }
 
 func scrollContentH(rd *rasm.Renderer, n *Scroll) int {
@@ -139,7 +140,7 @@ func (n *Scroll) Arrange(rd *rasm.Renderer) {
 		ch = scrollContentH(rd, n)
 	}
 
-	n.Scroll = rasm.ClampI(n.Scroll, 0, max(0, ch-n.H))
+	n.Scroll = core.ClampI(n.Scroll, 0, max(0, ch-n.H))
 	rasm.Arrange(kid, n.X, n.Y-n.Scroll, n.W-lane, max(n.H, ch), rd)
 }
 
@@ -169,7 +170,7 @@ func scrollThumb(rd *rasm.Renderer, n *Scroll) (float32, float32) {
 }
 
 func scrollSet(rd *rasm.Renderer, n *Scroll, v int) {
-	v = rasm.ClampI(v, 0, scrollMax(rd, n))
+	v = core.ClampI(v, 0, scrollMax(rd, n))
 	if v != n.Scroll {
 		n.SetScroll(v)
 	}
@@ -182,7 +183,7 @@ func (n *Scroll) Press(e *rasm.InputEvent) int {
 
 	if float32(e.Y) < top || float32(e.Y) >= top+size {
 		frac := (float32(e.Y-n.Y) - size/2) / max(1, float32(n.H)-size)
-		scrollSet(rd, n, int(rasm.ClampF(frac, 0, 1)*float32(scrollMax(rd, n))))
+		scrollSet(rd, n, int(core.ClampF(frac, 0, 1)*float32(scrollMax(rd, n))))
 	}
 
 	n.DragStart = float64(n.Scroll)
@@ -222,7 +223,7 @@ func (n *Scroll) Wheel(e *rasm.InputEvent) int {
 		n.WheelRem = 0 // at the end it scrolls toward: the leftover is not carried
 	}
 
-	return rasm.Btoi(n.Scroll != old || (px != 0 && !atEnd))
+	return core.Btoi(n.Scroll != old || (px != 0 && !atEnd))
 }
 
 // DrawTree clips the child to the viewport and paints the scrollbar.

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/widgets/column"
 )
 
@@ -55,7 +56,7 @@ func New(label string, value float64, o Opt) *Number {
 
 // EvalNumber evaluates a numeric expression and rejects nonfinite results.
 func EvalNumber(text string) (float64, bool) {
-	return rasm.EvalNumber(text)
+	return core.EvalNumber(text)
 }
 
 // LinkFields links Alt-drag peers and enables vector shortcuts on their parent column.
@@ -127,7 +128,7 @@ func (w *Number) FromText(s string) bool {
 		}
 	}
 
-	v, ok := rasm.EvalNumber(strings.TrimSpace(strings.TrimSuffix(s, suffix)))
+	v, ok := core.EvalNumber(strings.TrimSpace(strings.TrimSuffix(s, suffix)))
 
 	v *= scale
 
@@ -611,7 +612,7 @@ func (w *Number) sliderDragValue(mx float64, mods int) float64 {
 	}
 
 	mxFl := w.DragX0*(1.0-fac) + mx*fac
-	f := rasm.ClampD((mxFl-w.DragX0)/width+float64(w.DragF0), 0, 1)
+	f := core.ClampD((mxFl-w.DragX0)/width+float64(w.DragF0), 0, 1)
 	// Restore the press point without correcting for continuous mouse motion.
 	t := w.Vmin + f*(w.Vmax-w.Vmin)
 	if w.Integer {
@@ -654,7 +655,7 @@ func (w *Number) scrubValue(e *rasm.InputEvent) float64 {
 func (w *Number) dragOrigin(e *rasm.InputEvent) {
 	th := max(3, int(0.15*float32(rasm.RendererOf(w).Unit()))) // the core's drag threshold
 
-	w.DragX0 = float64((e.X - e.Dx) + rasm.ClampI(e.Dx, -th, th))
+	w.DragX0 = float64((e.X - e.Dx) + core.ClampI(e.Dx, -th, th))
 	w.DragF0 = w.sliderFraction()
 	w.DragStart = w.Value
 	w.DragMods = e.Mods
@@ -676,7 +677,7 @@ func (w *Number) multiDrag(e *rasm.InputEvent) bool {
 			under.Invalidate()
 		}
 
-		if rasm.AbsInt(e.X-w.multiX0) <= threshold {
+		if core.AbsInt(e.X-w.multiX0) <= threshold {
 			return true
 		}
 

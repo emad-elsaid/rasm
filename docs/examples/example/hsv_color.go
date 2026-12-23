@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/widgets/label"
 )
 
@@ -28,7 +29,7 @@ func (c *HSVColor) HSV() [3]float32 {
 
 // SetHSV clamps drags outside the control and updates the displayed values.
 func (c *HSVColor) SetHSV(h, s, v float32) {
-	c.hsv = [3]float32{h, rasm.ClampF(s, 0, 1), rasm.ClampF(v, 0, 1)}
+	c.hsv = [3]float32{h, core.ClampF(s, 0, 1), core.ClampF(v, 0, 1)}
 	if c.text != nil {
 		c.text.SetText(c.description())
 		rasm.Invalidate(c.control)

@@ -9,6 +9,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/internal/orderedjson"
@@ -769,7 +770,7 @@ func rawOf(e rasm.Event) (*rasm.Base, int, any, float64, float64) {
 	case rasm.ChangeEvent:
 		return ev.N, rasm.EvChange, ev.Item, ev.A, ev.B
 	case rasm.ToggleEvent:
-		return ev.N, rasm.EvToggle, ev.Item, float64(ev.Column), rasm.Btof(ev.On)
+		return ev.N, rasm.EvToggle, ev.Item, float64(ev.Column), core.Btof(ev.On)
 	case rasm.MoveEvent:
 		return ev.N, rasm.EvMove, nil, float64(ev.From), float64(ev.To)
 	case rasm.RenameEvent:
@@ -791,7 +792,7 @@ func rawOf(e rasm.Event) (*rasm.Base, int, any, float64, float64) {
 	case rasm.AreaEvent:
 		return ev.N, rasm.EvArea, nil, float64(ev.A), float64(ev.B)
 	case rasm.ResizeEvent:
-		return ev.N, rasm.EvResize, nil, float64(ev.Side), rasm.Btof(ev.Active)
+		return ev.N, rasm.EvResize, nil, float64(ev.Side), core.Btof(ev.Active)
 	case rasm.CallEvent:
 		return ev.N, rasm.EvCall, ev.Fn, 0, 0
 	case rasm.RawEvent:

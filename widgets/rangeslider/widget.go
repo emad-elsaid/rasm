@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 )
 
 // RangeSlider exposes the selected endpoint as its accessible numeric value.
@@ -133,8 +134,8 @@ func (w *RangeSlider) ToText() (string, bool) {
 // FromText accepts two comma-separated numeric expressions.
 func (w *RangeSlider) FromText(s string) bool {
 	a, b, ok := strings.Cut(s, ",")
-	lo, lok := rasm.EvalNumber(a)
-	hi, hok := rasm.EvalNumber(b)
+	lo, lok := core.EvalNumber(a)
+	hi, hok := core.EvalNumber(b)
 
 	if !ok || !lok || !hok {
 		return false
@@ -171,7 +172,7 @@ func (w *RangeSlider) Key(e *rasm.InputEvent) int {
 	case rasm.KeysymIs(e.Keysym, "End"):
 		w.SetValue(w.max)
 	default:
-		return rasm.Btoi(rasm.ValueKey(w, e))
+		return core.Btoi(rasm.ValueKey(w, e))
 	}
 
 	return 1

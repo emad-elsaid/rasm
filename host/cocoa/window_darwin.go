@@ -13,6 +13,7 @@ import (
 
 	"github.com/ebitengine/purego/objc"
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/metal"
 	"github.com/emad-elsaid/rasm/host/selection"
@@ -195,7 +196,7 @@ func (w *Window) SetProgress(state int, value float32) bool {
 		return false
 	}
 
-	percent := strconv.Itoa(int(rasm.ClampF(value, 0, 1)*100+0.5)) + "%"
+	percent := strconv.Itoa(int(core.ClampF(value, 0, 1)*100+0.5)) + "%"
 
 	var badge objc.ID
 

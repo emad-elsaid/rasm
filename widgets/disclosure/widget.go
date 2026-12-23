@@ -5,6 +5,7 @@ package disclosure
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/widgets/column"
 )
 
@@ -50,7 +51,7 @@ func (w *Disclosure) SetCollapsed(on bool) {
 
 // Measure reserves one heading row plus the visible body.
 func (w *Disclosure) Measure(rd *rasm.Renderer) (int, int) {
-	width := rd.Unit() + 2*rd.Pad() + rasm.IRound(rd.TextWidth(w.Text, false))
+	width := rd.Unit() + 2*rd.Pad() + core.IRound(rd.TextWidth(w.Text, false))
 	if w.IsCollapsed() {
 		return width, rd.Unit()
 	}
@@ -114,7 +115,7 @@ func (w *Disclosure) A11yDo(_, action int) int {
 
 	if closed != w.IsCollapsed() {
 		w.SetCollapsed(closed)
-		rasm.Emit(w, rasm.EvChange, nil, rasm.Btof(!closed), 0)
+		rasm.Emit(w, rasm.EvChange, nil, core.Btof(!closed), 0)
 	}
 
 	return 1
@@ -134,7 +135,7 @@ func (w *Disclosure) Draw(rd *rasm.Renderer) {
 	x, y, u := float32(w.X), float32(w.Y), float32(rd.Unit())
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
 
-	f := rd.Tween("heading", float32(rasm.Btoi(!w.IsCollapsed())), rd.Theme.Motion.Expansion)
+	f := rd.Tween("heading", float32(core.Btoi(!w.IsCollapsed())), rd.Theme.Motion.Expansion)
 	arrow := x + u/2
 
 	if f == 1 {

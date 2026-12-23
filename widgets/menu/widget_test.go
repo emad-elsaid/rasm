@@ -36,7 +36,7 @@ func TestMenu_Measure(t *testing.T) {
 	}, Opt{Title: "Title", Current: "Beta"})
 	w, h := rasm.Natural(menu, rd)
 	u, pad := rasm.Unit(), menuPad(menu)
-	require.Equal(t, u+3*u+rasm.IRound(0.5*float32(u))+2*pad, h)
+	require.Equal(t, u+3*u+core.IRound(0.5*float32(u))+2*pad, h)
 	require.GreaterOrEqual(t, w, 9*u+2*pad)
 	require.Equal(t, 2, menu.Hot) // the current item
 
@@ -46,7 +46,7 @@ func TestMenu_Measure(t *testing.T) {
 	require.Equal(t, rasm.R(10+pad, 20+pad+u, w-2*pad, u), r0)
 
 	r1 := RowRect(menu, 1)
-	require.Equal(t, rasm.IRound(0.5*float32(u)), r1.H())
+	require.Equal(t, core.IRound(0.5*float32(u)), r1.H())
 	require.Equal(t, r0.Ymin+u, r1.Ymin)
 
 	// icons widen the rows' text start; the check row still measures to the title.
@@ -673,8 +673,8 @@ func TestBind(t *testing.T) {
 
 		x, y := field.X+s.Ctx.RD.Pad(), field.Y+field.H/2
 		s.Press(x, y, 0)
-		s.Motion(x+rasm.IRound(s.Ctx.RD.TextWidth("one", false)), y, rasm.Button1)
-		s.Release(x+rasm.IRound(s.Ctx.RD.TextWidth("one", false)), y, 0)
+		s.Motion(x+core.IRound(s.Ctx.RD.TextWidth("one", false)), y, rasm.Button1)
+		s.Release(x+core.IRound(s.Ctx.RD.TextWidth("one", false)), y, 0)
 		require.NotNil(t, field.Edit)
 
 		edit := field.Edit

@@ -5,6 +5,7 @@ package grid
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 )
 
 // Grid lays out children in equal-width columns.
@@ -95,8 +96,8 @@ func (n *Grid) Arrange(rd *rasm.Renderer) {
 
 		_, h := rasm.Natural(c, rd)
 		col := k % cols
-		x0 := rasm.IRound(float32(n.X) + float32(col)*(cw+float32(gap)))
-		x1 := rasm.IRound(float32(n.X) + float32(col)*(cw+float32(gap)) + cw)
+		x0 := core.IRound(float32(n.X) + float32(col)*(cw+float32(gap)))
+		x1 := core.IRound(float32(n.X) + float32(col)*(cw+float32(gap)) + cw)
 		rasm.Arrange(c, x0, y, x1-x0, h, rd)
 
 		rowh = max(rowh, h)

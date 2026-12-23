@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/widgets/list"
 )
 
@@ -253,7 +254,7 @@ func (l line) draw(rd *rasm.Renderer, r rasm.Rect) {
 		rd.TextInPad(r, text, color, rasm.AlignLeft, style.bold, 0)
 
 		if i < len(l.spans) {
-			r.Xmin += rasm.IRound(rd.TextWidth(text, style.bold))
+			r.Xmin += core.IRound(rd.TextWidth(text, style.bold))
 
 			style = l.spans[i]
 		}

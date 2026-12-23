@@ -9,13 +9,15 @@ import (
 	"os"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/emad-elsaid/rasm/anim"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/internal/scrollphysics"
+	"github.com/emad-elsaid/rasm/internal/themeregistry"
 	"github.com/emad-elsaid/rasm/theme"
 )
 
@@ -717,12 +719,12 @@ func (ctx *Context) Px() float32 {
 
 // Pad returns 40% of a widget unit rounded to whole pixels.
 func (ctx *Context) Pad() int {
-	return int(FloorF(0.4*float32(ctx.Unit()) + 0.5))
+	return int(core.FloorF(0.4*float32(ctx.Unit()) + 0.5))
 }
 
 // IconSize returns the standard icon side length in pixels.
 func (ctx *Context) IconSize() int {
-	return IRound(16 * ctx.Scale())
+	return core.IRound(16 * ctx.Scale())
 }
 
 // ThemeSnapshot returns the frame palette or the context's selected theme.
@@ -1312,15 +1314,15 @@ func (ctx *Context) ScrollerRects(area Rect, scroll, contentH, alpha int) (track
 		return track, Rect{}
 	}
 
-	scroll = ClampI(scroll, 0, contentH)
+	scroll = core.ClampI(scroll, 0, contentH)
 
 	thumbMin := 30 * ctx.Scale()
 	t0 := float32(top) + float32(viewH)*float32(scroll)/float32(contentH)
 	t1 := float32(top) + float32(viewH)*float32(scroll+viewH)/float32(contentH)
 
 	if t1-t0 < thumbMin {
-		t1 = ClampF(t0+thumbMin, float32(top)+thumbMin, float32(top+viewH))
-		t0 = ClampF(t0, float32(top), float32(top+viewH)-thumbMin)
+		t1 = core.ClampF(t0+thumbMin, float32(top)+thumbMin, float32(top+viewH))
+		t0 = core.ClampF(t0, float32(top), float32(top+viewH)-thumbMin)
 	}
 
 	return track, R(track.Xmin, int(t0), sw, int(t1-t0))
@@ -1383,7 +1385,7 @@ func (ctx *Context) SetTheme(name string) bool {
 // ThemeName returns the selected registry name or preset.
 func (ctx *Context) ThemeName() string {
 	if d := ctx.themeText(); d != nil {
-		return d.name
+		return d.Name
 	}
 
 	return ctx.ThemeMode()
@@ -1417,7 +1419,7 @@ func (ctx *Context) SetScale(scale float32) {
 		return
 	}
 
-	ctx.style.scale = ClampF(scale, 0.5, 4)
+	ctx.style.scale = core.ClampF(scale, 0.5, 4)
 	ctx.MeasureReset()
 }
 
@@ -1466,7 +1468,7 @@ func (ctx *Context) FontFamily() string {
 	}
 
 	if d := ctx.themeText(); d != nil {
-		return d.fontFamily
+		return d.FontFamily
 	}
 
 	return ""
@@ -1489,7 +1491,7 @@ func (ctx *Context) TextMode() gpu.TextMode {
 
 // SetFontSize overrides the theme's font size, clamped to [6, 48] points.
 func (ctx *Context) SetFontSize(points float32) {
-	ctx.style.fontPoints = ClampF(points, 6, 48)
+	ctx.style.fontPoints = core.ClampF(points, 6, 48)
 	ctx.MeasureReset()
 }
 
@@ -1499,8 +1501,8 @@ func (ctx *Context) FontSizePoints() float32 {
 		return ctx.style.fontPoints
 	}
 
-	if d := ctx.themeText(); d != nil && d.fontSize > 0 {
-		return d.fontSize
+	if d := ctx.themeText(); d != nil && d.FontSize > 0 {
+		return d.FontSize
 	}
 
 	return 11
@@ -1508,59 +1510,20 @@ func (ctx *Context) FontSizePoints() float32 {
 
 // ThemeColor returns an active theme color as RGBA components in [0, 1].
 func (ctx *Context) ThemeColor(key string) ([4]float32, bool) {
-	var zero [4]float32
+	c, ok := themeregistry.Color(ctx.ThemeSnapshot(), ctx.themeText(), key)
 
-	if key == "" {
-		return zero, false
-	}
-
-	if slot, ok := shortThemeColorSlot(key); ok {
-		return RGBA(*themeColorPtr(ctx.ThemeSnapshot(), slot)), true
-	}
-
-	if before, after, ok := strings.Cut(key, "."); ok {
-		if set, ok := shortThemeSet(before); ok {
-			if field, ok := shortWColColor(after); ok {
-				return RGBA(*wcolColor(themeWCol(ctx.ThemeSnapshot(), set), field)), true
-			}
-		}
-	}
-
-	if i := findThemeKey(key); i >= 0 && themeKeyAt(i).kind == tkColor {
-		return RGBA(*themeKeyColor(ctx.ThemeSnapshot(), themeKeyAt(i))), true
-	}
-
-	if e := themeCustomFind(ctx.themeText(), key); e != nil && e.isColor {
-		return RGBA(e.color), true
-	}
-
-	return zero, false
+	return RGBA(c), ok
 }
 
 // ThemeNum looks up a numeric setting, including custom keys, in the active theme.
 func (ctx *Context) ThemeNum(key string) (float64, bool) {
-	if i := findThemeKey(key); i >= 0 {
-		return themeKeyGetNum(ctx.ThemeSnapshot(), themeKeyAt(i))
-	}
-
-	if e := themeCustomFind(ctx.themeText(), key); e != nil && !e.isColor {
-		return e.num, true
-	}
-
-	return 0, false
+	return themeregistry.Num(ctx.ThemeSnapshot(), ctx.themeText(), key)
 }
 
 // ThemeSetColor sets an active theme color and reports whether the key was accepted.
 func (ctx *Context) ThemeSetColor(key string, c [4]float32) bool {
-	i := findThemeKey(key)
-	if i < 0 {
-		return false
-	}
-
-	b := [4]uint8{toByte(c[0]), toByte(c[1]), toByte(c[2]), toByte(c[3])}
-
 	t := *ctx.ThemeSnapshot()
-	if !themeKeySetColor(&t, themeKeyAt(i), b) {
+	if !themeregistry.SetColor(&t, key, rgbaBytes(c)) {
 		return false
 	}
 
@@ -1571,13 +1534,8 @@ func (ctx *Context) ThemeSetColor(key string, c [4]float32) bool {
 
 // ThemeSetNum sets a numeric theme value and reports whether the key was accepted.
 func (ctx *Context) ThemeSetNum(key string, v float64) bool {
-	i := findThemeKey(key)
-	if i < 0 || math.IsInf(v, 0) || math.IsNaN(v) {
-		return false
-	}
-
 	t := *ctx.ThemeSnapshot()
-	if !themeKeySetNum(&t, themeKeyAt(i), v) {
+	if !themeregistry.SetNum(&t, key, v) {
 		return false
 	}
 
@@ -1934,7 +1892,7 @@ func (ctx *Context) animStep() {
 		fac := transitionFraction(ctx.ThemeSnapshot().Motion.Expansion, now-ctx.AnimStart[i])
 
 		if duration := n.Meta.AnimTime; duration > 0 {
-			fac = ClampF(float32(now-ctx.AnimStart[i])/float32(duration), 0, 1)
+			fac = core.ClampF(float32(now-ctx.AnimStart[i])/float32(duration), 0, 1)
 		}
 
 		if fac >= 1 || !ctx.AnimationsEnabled() {
@@ -1966,7 +1924,7 @@ func (ctx *Context) stopTreeMotions(n *Base) {
 	}
 }
 
-func (ctx *Context) themeText() *themeDef {
+func (ctx *Context) themeText() *themeregistry.Definition {
 	if ctx == nil || ctx.Theme != ctx.style.palette {
 		return nil
 	}
@@ -1984,11 +1942,11 @@ func (ctx *Context) dragToggleApply(under *Base) int {
 	}
 
 	if toggle, ok := under.Widget.(interface{ ApplyDragToggle(bool) bool }); ok {
-		return Btoi(toggle.ApplyDragToggle(ctx.DtValue != 0))
+		return core.Btoi(toggle.ApplyDragToggle(ctx.DtValue != 0))
 	}
 
 	value, ok := under.Widget.(scalarValue)
-	if !ok || Btoi(value.ScalarValue() != 0) == ctx.DtValue {
+	if !ok || core.Btoi(value.ScalarValue() != 0) == ctx.DtValue {
 		return 0
 	}
 
@@ -2567,7 +2525,7 @@ func (ctx *Context) trackPointer(x, y, mods int) {
 
 	if !ctx.Dragging {
 		threshold := max(3, int(0.15*float32(ctx.Unit())))
-		if AbsInt(x-ctx.PressX) <= threshold && AbsInt(y-ctx.PressY) <= threshold {
+		if core.AbsInt(x-ctx.PressX) <= threshold && core.AbsInt(y-ctx.PressY) <= threshold {
 			return
 		}
 
@@ -2745,7 +2703,7 @@ func (ctx *Context) dispatchPress(target *Base, x, y, mods int) {
 	}
 
 	if ctx.LastClickNode == target && now-ctx.LastClickT < doubleClickInterval &&
-		AbsInt(x-ctx.LastClickX) <= dblPx && AbsInt(y-ctx.LastClickY) <= dblPx {
+		core.AbsInt(x-ctx.LastClickX) <= dblPx && core.AbsInt(y-ctx.LastClickY) <= dblPx {
 		ctx.LastClickNode = nil
 
 		nodeEvent(target, EvDouble, mods, &e)
@@ -3002,11 +2960,11 @@ func (ctx *Context) undoKey(keysym string, mods int) int {
 
 	z := KeysymIs(keysym, "z")
 	if z && mods&Shift == 0 {
-		return Btoi(ctx.UndoOnce())
+		return core.Btoi(ctx.UndoOnce())
 	}
 
 	if z || KeysymIs(keysym, "y") {
-		return Btoi(ctx.RedoOnce())
+		return core.Btoi(ctx.RedoOnce())
 	}
 
 	return 0
@@ -3229,7 +3187,7 @@ func (ctx *Context) scrollViewport(delta int, dy float32, pixels bool) int {
 		ctx.Request()
 	}
 
-	return Btoi(consumed)
+	return core.Btoi(consumed)
 }
 
 // damageMoved marks old and new bounds and computes how far the subtree draws beyond them.
@@ -3501,7 +3459,7 @@ func (ctx *Context) checkDamage(frame *renderFrame) {
 	}
 }
 
-func (ctx *Context) applyTheme(t Theme, d *themeDef, light bool) {
+func (ctx *Context) applyTheme(t Theme, d *themeregistry.Definition, light bool) {
 	ctx.Theme = &t
 	ctx.style.palette = &t
 	ctx.style.text = d
@@ -3563,7 +3521,7 @@ func (ctx *Context) touchRaw(c *touchContact, phase, mods int) int {
 			ctx.Focus = n
 		}
 
-		e := ctx.makeEvent(n, IRound(c.x), IRound(c.y), mods|FromTouch)
+		e := ctx.makeEvent(n, core.IRound(c.x), core.IRound(c.y), mods|FromTouch)
 
 		handler, ok := n.Widget.(TouchHandler)
 		if !ok {
@@ -3596,7 +3554,7 @@ func (ctx *Context) touchPresses(n *Base, x int) bool {
 func (ctx *Context) touchBeginLead(i int, at time.Duration, mods int) int {
 	t := &ctx.touch
 	c := &t.C[i]
-	x, y := IRound(c.x), IRound(c.y)
+	x, y := core.IRound(c.x), core.IRound(c.y)
 
 	c.role = contactLead
 	t.Lead = i
@@ -3604,8 +3562,8 @@ func (ctx *Context) touchBeginLead(i int, at time.Duration, mods int) int {
 	t.DownY, t.LastY = c.y, c.y
 	t.AnchorX, t.AnchorY = x, y
 
-	vtClear(&t.VT)
-	vtAdd(&t.VT, at, c.x, c.y)
+	t.VT.Clear()
+	t.VT.Add(at, c.x, c.y)
 
 	if t.FlingT0 > 0 { // caught: the finger holds the content, it clicks nothing
 		t.FlingT0 = 0
@@ -3665,10 +3623,10 @@ func (ctx *Context) touchBeginPinch(i, mods int) int {
 	// where the centre is
 	t.LastX, t.LastY = cx, cy
 	if was != TouchScroll {
-		t.AnchorX, t.AnchorY = IRound(cx), IRound(cy)
+		t.AnchorX, t.AnchorY = core.IRound(cx), core.IRound(cy)
 	}
 
-	t.PinchTarget = ctx.gestureTarget(IRound(cx), IRound(cy))
+	t.PinchTarget = ctx.gestureTarget(core.IRound(cx), core.IRound(cy))
 
 	return r | 1
 }
@@ -3706,20 +3664,20 @@ func (ctx *Context) touchPinchUpdate(mods int) int {
 		r |= ctx.touchScroll(fx, fy, ScrollDrag, mods)
 	}
 
-	x, y := IRound(cx), IRound(cy)
+	x, y := core.IRound(cx), core.IRound(cy)
 	target := t.PinchTarget
 
 	if target == nil {
 		target = ctx.gestureTarget(x, y)
 	}
 
-	if FAbs(magnify) > touchMinMagnify {
+	if core.FAbs(magnify) > touchMinMagnify {
 		r |= ctx.inputEntry(func() int {
 			return ctx.inGesture(target, x, y, GestureMagnify, magnify, mods|FromTouch)
 		})
 	}
 
-	if FAbs(degrees) > touchMinDegrees {
+	if core.FAbs(degrees) > touchMinDegrees {
 		r |= ctx.inputEntry(func() int {
 			return ctx.inGesture(target, x, y, GestureRotate, degrees, mods|FromTouch)
 		})
@@ -3731,26 +3689,26 @@ func (ctx *Context) touchPinchUpdate(mods int) int {
 // touchFlingStart continues scrolling at the velocity measured on release.
 func (ctx *Context) touchFlingStart(at time.Duration) {
 	t := &ctx.touch
-	vx, vy, ok := vtVelocity(&t.VT, at)
+	vx, vy, ok := t.VT.Velocity(at)
 
 	if !ok {
 		return // it rested before lifting
 	}
 
 	scale := ctx.Scale()
-	fx, activeX := flingStart(vx, scale)
-	fy, activeY := flingStart(vy, scale)
+	fx, activeX := scrollphysics.Start(vx, scale)
+	fy, activeY := scrollphysics.Start(vy, scale)
 
 	if !activeX && !activeY {
 		return
 	}
 
 	if !activeX {
-		fx = fling{Duration: time.Millisecond}
+		fx = scrollphysics.Fling{Duration: time.Millisecond}
 	}
 
 	if !activeY {
-		fy = fling{Duration: time.Millisecond}
+		fy = scrollphysics.Fling{Duration: time.Millisecond}
 	}
 
 	t.FlingX, t.FlingY = fx, fy
@@ -3775,13 +3733,13 @@ func (ctx *Context) touchLeadMove(c *touchContact, at time.Duration, mods int) i
 
 		t.LongPressAt = 0
 
-		return ctx.Motion(IRound(c.x), IRound(c.y), m|Button1)
+		return ctx.Motion(core.IRound(c.x), core.IRound(c.y), m|Button1)
 	case TouchTap:
 		dx := c.x - t.DownX
 		dy := c.y - t.DownY
 		slop := float32(touchSlopDP) * ctx.Scale()
 
-		vtAdd(&t.VT, at, c.x, c.y)
+		t.VT.Add(at, c.x, c.y)
 
 		if dx*dx+dy*dy <= slop*slop {
 			return 0
@@ -3792,16 +3750,16 @@ func (ctx *Context) touchLeadMove(c *touchContact, at time.Duration, mods int) i
 		t.LongPressAt = 0
 		t.LastX = t.DownX
 
-		if FAbs(dx) > slop {
+		if core.FAbs(dx) > slop {
 			t.LastX += copysignf(slop, dx)
 		}
 
 		t.LastY = t.DownY
-		if FAbs(dy) > slop {
+		if core.FAbs(dy) > slop {
 			t.LastY += copysignf(slop, dy)
 		}
 	case TouchScroll:
-		vtAdd(&t.VT, at, c.x, c.y)
+		t.VT.Add(at, c.x, c.y)
 	default:
 		return 0
 	}
@@ -3821,7 +3779,7 @@ func (ctx *Context) touchLeadMove(c *touchContact, at time.Duration, mods int) i
 func (ctx *Context) touchLeadEnd(c *touchContact, phase int, at time.Duration, mods int) int {
 	t := &ctx.touch
 	m := mods | FromTouch
-	x, y := IRound(c.x), IRound(c.y)
+	x, y := core.IRound(c.x), core.IRound(c.y)
 	up := phase == TouchUp
 	r := 0
 
@@ -3856,7 +3814,7 @@ func (ctx *Context) touchLeadEnd(c *touchContact, phase int, at time.Duration, m
 		r = ctx.touchScroll(0, 0, ScrollEnd, mods) // a list lets go of a stretch
 
 		if up {
-			vtAdd(&t.VT, at, c.x, c.y)
+			t.VT.Add(at, c.x, c.y)
 			ctx.touchFlingStart(at)
 		}
 	}
@@ -3923,7 +3881,7 @@ func (ctx *Context) touchContactDown(id int, x, y float32, at time.Duration, mod
 	}
 
 	if ctx.Modal == nil && len(ctx.Popups) == 0 { // menus and tools take every finger as the pointer's
-		hit := ctx.hitAll(IRound(x), IRound(y))
+		hit := ctx.hitAll(core.IRound(x), core.IRound(y))
 		if hit != nil && hit.Enabled() {
 			if _, ok := hit.Widget.(TouchHandler); ok {
 				c.role = contactRaw
@@ -4046,7 +4004,7 @@ func (ctx *Context) touchTick() {
 
 	t.LongPressAt = 0
 
-	x, y := IRound(t.DownX), IRound(t.DownY)
+	x, y := core.IRound(t.DownX), core.IRound(t.DownY)
 
 	if t.State == TouchPress {
 		ctx.text.hold(ctx, x, y)
@@ -4071,8 +4029,8 @@ func (ctx *Context) touchFrame() {
 	}
 
 	elapsed := ctx.Now() - t.FlingT0
-	x, doneX := flingAt(&t.FlingX, elapsed)
-	y, doneY := flingAt(&t.FlingY, elapsed)
+	x, doneX := t.FlingX.At(elapsed)
+	y, doneY := t.FlingY.At(elapsed)
 	ctx.touchScroll(x-t.FlingDoneX, y-t.FlingDoneY, ScrollFling, 0)
 
 	t.FlingDoneX = x
@@ -4142,7 +4100,7 @@ func (ctx *Context) viewsCheck() {
 
 // classMargin allows for drawing beyond a widget's bounds.
 func classMargin(n *Base) int {
-	return max(3, int(Ceil(n.Meta.Overhang*float32(n.Ctx().Unit())))+1)
+	return max(3, int(core.Ceil(n.Meta.Overhang*float32(n.Ctx().Unit())))+1)
 }
 
 // damageMargin includes the scaled shadow and six extra pixels for popups.

@@ -3,7 +3,10 @@
 // Package lamp draws a switchable light bulb.
 package lamp
 
-import "github.com/emad-elsaid/rasm"
+import (
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
+)
 
 // #region lamp-state
 
@@ -117,13 +120,13 @@ func (l *Lamp) Draw(rd *rasm.Renderer) {
 func lampColor(degrees, low, high float32) [4]float32 {
 	h := degrees / 60
 	channel := func(v float32) float32 {
-		return low + (high-low)*rasm.ClampF(v, 0, 1)
+		return low + (high-low)*core.ClampF(v, 0, 1)
 	}
 
 	return [4]float32{
-		channel(rasm.FAbs(h-3) - 1),
-		channel(2 - rasm.FAbs(h-2)),
-		channel(2 - rasm.FAbs(h-4)),
+		channel(core.FAbs(h-3) - 1),
+		channel(2 - core.FAbs(h-2)),
+		channel(2 - core.FAbs(h-4)),
 		1,
 	}
 }

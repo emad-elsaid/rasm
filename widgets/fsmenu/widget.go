@@ -5,6 +5,7 @@ package fsmenu
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/filelist"
 )
@@ -86,7 +87,7 @@ func (w *Fsmenu) DrawTree(rd *rasm.Renderer) {
 	for i, kid := range w.Kids {
 		b := rasm.As[*button.Button](kid)
 		row := rasm.NodeRect(b)
-		state := rasm.Btoi(b.Desc == f.Dir)*rasm.STSelect | rasm.Btoi(b.Hovered())*rasm.STHover
+		state := core.Btoi(b.Desc == f.Dir)*rasm.STSelect | core.Btoi(b.Hovered())*rasm.STHover
 		col := rd.ListItem(i, row, state)
 		rd.TextIcon(row, b.Text, b.Icon, col, rasm.AlignLeft, true)
 	}

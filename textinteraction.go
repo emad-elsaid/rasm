@@ -4,6 +4,8 @@ package rasm
 
 import (
 	"unicode/utf8"
+
+	"github.com/emad-elsaid/rasm/core"
 )
 
 // textInteraction coordinates the focused editor, its overlays and platform services.
@@ -128,7 +130,7 @@ func (t *textInteraction) items(ctx *Context, n *Base, x, y int) []MenuItem {
 
 	item := func(a editAction, enabled bool) MenuItem {
 		return MenuItem{
-			Text: string(a), Shortcut: a.shortcut(), Checked: -1, Enabled: Btoi(enabled),
+			Text: string(a), Shortcut: a.shortcut(), Checked: -1, Enabled: core.Btoi(enabled),
 			Fn: func(any) { t.run(ctx, n, a) },
 		}
 	}
@@ -239,7 +241,7 @@ func (t *textInteraction) syncIME(next imeCtxState) (ImeState, bool) {
 	t.ime = next
 
 	// Restart is a one-shot signal, not part of the cached state.
-	next.state.Restart = Btoi(restart)
+	next.state.Restart = core.Btoi(restart)
 
 	return next.state, changed
 }
@@ -297,7 +299,7 @@ func (t *textInteraction) draw(ctx *Context, rd *Renderer) {
 	selected := c.anchor.H() > 0
 	caretFirst := caret.Ymin < c.anchor.Ymin || caret.Ymin == c.anchor.Ymin && caret.Xmin < c.anchor.Xmin
 
-	r := max(4, IRound(9*ctx.Scale()))
+	r := max(4, core.IRound(9*ctx.Scale()))
 	for i, p := range [2]Rect{caret, c.anchor} {
 		if p.H() == 0 || ctx.hitAll(p.Xmin, p.Ymin+p.H()/2) != s.owner {
 			continue
@@ -313,7 +315,7 @@ func (t *textInteraction) draw(ctx *Context, rd *Renderer) {
 			}
 		}
 
-		x = ClampI(x, r, ctx.WinW-r)
+		x = core.ClampI(x, r, ctx.WinW-r)
 		y = min(y, ctx.WinH-2*r)
 		s.handles[i] = R(x-r, y, 2*r, 2*r)
 
@@ -337,18 +339,18 @@ func (t *textInteraction) drawMenu(ctx *Context, rd *Renderer, caret, anchor Rec
 		anchor = caret
 	}
 
-	h := IRound(40 * ctx.Scale())
+	h := core.IRound(40 * ctx.Scale())
 
 	width := 0
 	for _, label := range labels[first:] {
-		width += IRound(rd.TextWidth(string(label), false)) + h/2
+		width += core.IRound(rd.TextWidth(string(label), false)) + h/2
 	}
 
 	if width > ctx.WinW {
 		return
 	}
 
-	x := ClampI((caret.Xmin+anchor.Xmin-width)/2, 0, ctx.WinW-width)
+	x := core.ClampI((caret.Xmin+anchor.Xmin-width)/2, 0, ctx.WinW-width)
 	y := min(caret.Ymin, anchor.Ymin) - h - h/4
 
 	if y < 0 {
@@ -363,7 +365,7 @@ func (t *textInteraction) drawMenu(ctx *Context, rd *Renderer, caret, anchor Rec
 	rd.RoundBox(float32(x), float32(y), float32(width), float32(h), float32(h)/5, CnrAll, RGBA(colors.Inner))
 
 	for i, label := range labels[first:] {
-		r := R(x, y, IRound(rd.TextWidth(string(label), false))+h/2, h)
+		r := R(x, y, core.IRound(rd.TextWidth(string(label), false))+h/2, h)
 
 		t.selection.menu[first+i] = r
 		rd.TextInPad(r, string(label), colors.Text, AlignCenter, false, 0)
@@ -380,7 +382,7 @@ func (t *textInteraction) begin(ctx *Context, c *touchContact) bool {
 	}
 
 	s := &t.selection
-	x, y := IRound(c.x), IRound(c.y)
+	x, y := core.IRound(c.x), core.IRound(c.y)
 
 	s.action = 0
 	for j, r := range s.menu {
@@ -402,7 +404,7 @@ func (t *textInteraction) begin(ctx *Context, c *touchContact) bool {
 func (t *textInteraction) hitHandle(ctx *Context, x, y int) bool {
 	s := &t.selection
 	c := imeComp(s.owner)
-	best := IRound(22 * ctx.Scale())
+	best := core.IRound(22 * ctx.Scale())
 
 	best *= best
 
@@ -448,7 +450,7 @@ func (t *textInteraction) move(ctx *Context, c *touchContact) int {
 			s.reverse = false
 		}
 
-		e := ctx.makeEvent(n, IRound(c.x)+s.dx, IRound(c.y)+s.dy, FromTouch|Button1)
+		e := ctx.makeEvent(n, core.IRound(c.x)+s.dx, core.IRound(c.y)+s.dy, FromTouch|Button1)
 		editor.Drag(&e)
 
 		if s.collapsed {
@@ -469,7 +471,7 @@ func (t *textInteraction) end(ctx *Context, c *touchContact, up bool) {
 
 	Invalidate(s.owner)
 
-	if !up || s.action == 0 || !s.pressed.Inside(IRound(c.x), IRound(c.y)) {
+	if !up || s.action == 0 || !s.pressed.Inside(core.IRound(c.x), core.IRound(c.y)) {
 		return
 	}
 

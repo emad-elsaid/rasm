@@ -5,6 +5,7 @@ package progress
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 )
 
 // Progress shows fractional completion with an optional caption.
@@ -30,7 +31,7 @@ func New(value float64, o Opt) *Progress {
 
 // ScalarValue exposes the displayed fraction to accessibility clients.
 func (w *Progress) ScalarValue() float64 {
-	return rasm.ClampD(w.Factor, 0, 1)
+	return core.ClampD(w.Factor, 0, 1)
 }
 
 // Bounds reports the continuous unit interval used by the progress bar.

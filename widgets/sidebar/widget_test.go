@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -107,15 +108,15 @@ func TestSidebarTabRects(t *testing.T) {
 	require.Equal(t, []string{"Item", "Tool", "View"}, cats)
 	require.Len(t, rects, 3)
 
-	pad := int(rasm.FloorF(4*rd.Scale() + 0.5))
-	padText := int(rasm.FloorF(6*rd.Scale()+0.5)) + 2*max(1, int(rd.Scale()+0.5))
+	pad := int(core.FloorF(4*rd.Scale() + 0.5))
+	padText := int(core.FloorF(6*rd.Scale()+0.5)) + 2*max(1, int(rd.Scale()+0.5))
 
 	xmax := s.X + s.W
 	for i, r := range rects {
 		require.Equal(t, xmax-sidebarTabsW(rasm.RendererOf(s), s), r.Xmin)
 		require.Equal(t, xmax-3, r.Xmax)
 
-		tw := int(rasm.FloorF(rd.TextWidth(cats[i], false) + 0.5))
+		tw := int(core.FloorF(rd.TextWidth(cats[i], false) + 0.5))
 		require.Equal(t, tw+2*padText, r.H())
 
 		if i == 0 {

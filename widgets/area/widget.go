@@ -632,7 +632,7 @@ func (area *Area) Press(e *rasm.InputEvent) int {
 		area.rmd.origval = region.SizeY
 	}
 
-	area.rmd.maxSize = rasm.ClampI(area.rmd.maxSize, 0, 1000)
+	area.rmd.maxSize = core.ClampI(area.rmd.maxSize, 0, 1000)
 	area.rmd.active = true
 	rasm.Invalidate(area)
 
@@ -660,7 +660,7 @@ func (area *Area) Drag(e *rasm.InputEvent) int {
 
 	sizeNoSnap := area.rmd.origval + delta
 	// Clamp before snapping, so the snapping doesn't use an invalid size.
-	*size = rasm.ClampI(sizeNoSnap, 0, area.rmd.maxSize)
+	*size = core.ClampI(sizeNoSnap, 0, area.rmd.maxSize)
 
 	snapSizeThreshold := rasm.RendererOf(area).Unit() * 2
 
@@ -671,7 +671,7 @@ func (area *Area) Drag(e *rasm.InputEvent) int {
 		}
 
 		test := info.SnapSize(region, *size, axis)
-		if rasm.AbsInt(*size-test) < snapSizeThreshold && test <= area.rmd.maxSize {
+		if core.AbsInt(*size-test) < snapSizeThreshold && test <= area.rmd.maxSize {
 			*size = test
 		}
 	}
@@ -1635,7 +1635,7 @@ func toolsSnapSize(region *Region, size, axis int) int {
 	if float32(size) <= snapUnits[2] {
 		for i := range 3 {
 			testSize := int(snapUnits[i])
-			testDiff := rasm.AbsInt(testSize - size)
+			testDiff := core.AbsInt(testSize - size)
 
 			if testDiff < bestDiff {
 				bestSize = testSize
@@ -1662,7 +1662,7 @@ const (
 )
 
 func regionTypeInfo(typ int) regionTypeDef {
-	switch rasm.ClampI(typ, 0, RgnNum-1) {
+	switch core.ClampI(typ, 0, RgnNum-1) {
 	case RgnHeader:
 		return regionTypeDef{
 			Name: "header", Alignment: RgnAlignTop, AlignMask: sidesTB, PrefSizeY: HeaderHeight,

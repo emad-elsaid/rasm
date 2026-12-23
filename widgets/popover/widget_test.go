@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -16,7 +17,7 @@ import (
 )
 
 func popoverPad() int {
-	return 2 * rasm.IRound(0.2*float32(rasm.Unit()))
+	return 2 * core.IRound(0.2*float32(rasm.Unit()))
 }
 
 func TestPopover_Press(t *testing.T) {

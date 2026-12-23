@@ -6,6 +6,7 @@ package panel
 import (
 	"slices"
 
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/panelbody"
 
@@ -217,7 +218,7 @@ func panelIsSub(n *Panel) bool {
 }
 
 func panelHeaderH(n *Panel) int {
-	return rasm.IRound(1.25 * float32(rasm.RendererOf(n).Unit()))
+	return core.IRound(1.25 * float32(rasm.RendererOf(n).Unit()))
 }
 
 func panelGripW(n *Panel) int {
@@ -225,7 +226,7 @@ func panelGripW(n *Panel) int {
 		return 0
 	}
 
-	return rasm.IRound(1.15 * float32(rasm.RendererOf(n).Unit())) // from xmax - 1.15 units
+	return core.IRound(1.15 * float32(rasm.RendererOf(n).Unit())) // from xmax - 1.15 units
 }
 
 // Measure combines the header with the visible body height.
@@ -380,7 +381,7 @@ func (n *Panel) CursorAt(x, y int) int {
 
 func panelSetOpen(n *Panel, open bool) {
 	if n.ApplyDragToggle(open) {
-		rasm.Emit(n, rasm.EvChange, nil, rasm.Btof(open), 0)
+		rasm.Emit(n, rasm.EvChange, nil, core.Btof(open), 0)
 	}
 }
 
@@ -440,7 +441,7 @@ func panelTogglePin(n *Panel) {
 	n.Pinned = !n.Pinned
 	rasm.Relayout(n.Parent)
 	rasm.Invalidate(n.Parent)
-	rasm.Emit(n, rasm.EvToggle, nil, -1, rasm.Btof(n.Pinned))
+	rasm.Emit(n, rasm.EvToggle, nil, -1, core.Btof(n.Pinned))
 }
 
 // Press handles header actions and starts grip dragging.
@@ -486,7 +487,7 @@ func (n *Panel) Press(e *rasm.InputEvent) int {
 	panelSetOpen(n, n.Collapsed)
 
 	if ctx != nil {
-		ctx.StartDragToggle(rasm.DragGroupPanel, rasm.Btoi(!n.Collapsed))
+		ctx.StartDragToggle(rasm.DragGroupPanel, core.Btoi(!n.Collapsed))
 	}
 
 	return 1

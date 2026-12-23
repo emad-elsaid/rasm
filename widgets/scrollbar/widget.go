@@ -5,6 +5,7 @@ package scrollbar
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 )
 
 // Scrollbar controls a fractional range along a horizontal or vertical track.
@@ -48,7 +49,7 @@ func (*Scrollbar) WidgetInfo() rasm.Metadata {
 
 // Measure requests a two-unit track along the scrolling axis.
 func (n *Scrollbar) Measure(rd *rasm.Renderer) (int, int) {
-	thick := max(8, rasm.IRound(0.5*float32(rd.Unit())))
+	thick := max(8, core.IRound(0.5*float32(rd.Unit())))
 	if n.Vertical {
 		return thick, 2 * rd.Unit()
 	}
@@ -69,7 +70,7 @@ func (n *Scrollbar) Press(e *rasm.InputEvent) int {
 	if pos < lo || pos >= hi {
 		span := n.Factor - n.Value
 
-		n.DragStart = rasm.ClampD(float64(pos-base)/float64(length)-span/2, 0, 1-span)
+		n.DragStart = core.ClampD(float64(pos-base)/float64(length)-span/2, 0, 1-span)
 		n.moveTo(n.DragStart)
 	}
 
@@ -111,7 +112,7 @@ func (n *Scrollbar) Draw(rd *rasm.Renderer) {
 func (w *Scrollbar) SetFirst(first float64) {
 	w.Stale()
 
-	first = rasm.ClampD(first, 0, 1)
+	first = core.ClampD(first, 0, 1)
 	if w.Value != first {
 		w.Value = first
 		rasm.Invalidate(w)
@@ -122,7 +123,7 @@ func (w *Scrollbar) SetFirst(first float64) {
 func (w *Scrollbar) SetLast(last float64) {
 	w.Stale()
 
-	last = rasm.ClampD(last, 0, 1)
+	last = core.ClampD(last, 0, 1)
 	if w.Factor != last {
 		w.Factor = last
 		rasm.Invalidate(w)
@@ -155,14 +156,14 @@ func (n *Scrollbar) rects() (track, thumb rasm.Rect, length int) {
 		length = track.H()
 	}
 
-	minThumb := min(length, rasm.IRound(0.6*float32(rasm.RendererOf(n).Unit())))
+	minThumb := min(length, core.IRound(0.6*float32(rasm.RendererOf(n).Unit())))
 	a := int(n.Value * float64(length))
 	b := int(n.Factor * float64(length))
 
 	if b-a < minThumb { // keep a grabbable thumb, centered on the view
 		mid := (a + b) / 2
 
-		a = rasm.ClampI(mid-minThumb/2, 0, length-minThumb)
+		a = core.ClampI(mid-minThumb/2, 0, length-minThumb)
 		b = a + minThumb
 	}
 
@@ -177,7 +178,7 @@ func (n *Scrollbar) rects() (track, thumb rasm.Rect, length int) {
 
 func (n *Scrollbar) moveTo(first float64) {
 	span := n.Factor - n.Value
-	rasm.Emit(n, rasm.EvScroll, nil, 0, rasm.ClampD(first, 0, 1-span))
+	rasm.Emit(n, rasm.EvScroll, nil, 0, core.ClampD(first, 0, 1-span))
 }
 
 // DrawTrack paints a track and thumb with the owner's interaction state.

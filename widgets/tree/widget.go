@@ -10,6 +10,7 @@ import (
 	"strconv"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/list"
@@ -633,7 +634,7 @@ func treeIndent(n *Tree) int {
 		return ind
 	}
 
-	return rasm.IRound(0.7 * float32(rasm.RendererOf(n).Unit()))
+	return core.IRound(0.7 * float32(rasm.RendererOf(n).Unit()))
 }
 
 func treeColX(n *Tree, k int) int {
@@ -1102,10 +1103,10 @@ func (m model) PressRow(row int, e *rasm.InputEvent) bool {
 		cx := treeColX(w, k)
 		if e.X >= cx && e.X < cx+rasm.RendererOf(w).Unit() {
 			value := !it.Toggle(k)
-			treeSetToggle(w, it, k, rasm.Btoi(value))
+			treeSetToggle(w, it, k, core.Btoi(value))
 
 			t.toggleCol = k + 1
-			t.toggleValue = rasm.Btoi(value)
+			t.toggleValue = core.Btoi(value)
 
 			return true
 		}
@@ -1194,7 +1195,7 @@ func (w *Tree) renameSelected(any) {
 
 func (w *Tree) drawRowToggles(rd *rasm.Renderer, it *Node, r rasm.Rect) {
 	for k := range w.data.ncolumns {
-		on := rasm.Btoi(it.Toggle(k))
+		on := core.Btoi(it.Toggle(k))
 		icon := w.ItemIconAt(k*2 + on)
 		ic := rd.Theme.Text
 

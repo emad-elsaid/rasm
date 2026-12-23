@@ -4,7 +4,11 @@
 
 package rasm
 
-import "github.com/emad-elsaid/rasm/gpu"
+import (
+	"github.com/emad-elsaid/rasm/core"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/internal/themeregistry"
+)
 
 type contextStyle struct {
 	fallback      *Theme
@@ -14,7 +18,7 @@ type contextStyle struct {
 	fontFamily    *string
 	fontPoints    float32
 	textMode      *gpu.TextMode
-	text          *themeDef
+	text          *themeregistry.Definition
 	palette       *Theme
 	scale         float32
 }
@@ -23,7 +27,7 @@ func unitForScale(scale float32) int {
 	dpi := int(72*scale + 1e-4)
 	px := max(1, dpi/64)
 
-	return IRound(18*(float32(dpi)/72)) + 2*px
+	return core.IRound(18*(float32(dpi)/72)) + 2*px
 }
 
 func pxForScale(scale float32) float32 {

@@ -2,6 +2,8 @@
 
 package rasm
 
+import "github.com/emad-elsaid/rasm/core"
+
 // rootViewport keeps a fixed header above vertically scrolling content.
 type rootViewport struct {
 	header   *Base
@@ -31,7 +33,7 @@ func (v *rootViewport) measure(root *Base, h int, rd *Renderer) bool {
 	}
 
 	v.contentH = ch
-	v.scrollY = ClampI(v.scrollY, 0, v.limit(h))
+	v.scrollY = core.ClampI(v.scrollY, 0, v.limit(h))
 
 	return oldContent != ch || oldScroll != v.scrollY || oldHeader != hh
 }
@@ -79,7 +81,7 @@ func (v *rootViewport) wheel(h, delta, unit int, px float32) (moved, consumed bo
 
 	old := v.scrollY
 
-	v.scrollY = ClampI(old-step, 0, limit)
+	v.scrollY = core.ClampI(old-step, 0, limit)
 
 	atEnd := ScrollAtEnd(v.scrollY, limit, px)
 
@@ -142,7 +144,7 @@ func (v *rootViewport) updateAlpha(ctx *Context, x, y int) bool {
 		dx = x - track.Xmax
 	}
 
-	alpha := 1 - ClampF(float32(dx)/(26*ctx.Scale()), 0, 1)
+	alpha := 1 - core.ClampF(float32(dx)/(26*ctx.Scale()), 0, 1)
 	if y < v.headerH {
 		alpha = 0
 	}

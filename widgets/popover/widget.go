@@ -5,6 +5,7 @@ package popover
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
@@ -24,7 +25,7 @@ func New(text string, opt Opt, children ...rasm.Widget) *Popover {
 
 	body := column.New(column.Opt{})
 
-	body.Spacing = rasm.IRound(0.2 * float32(rasm.RendererOf(n).Unit()))
+	body.Spacing = core.IRound(0.2 * float32(rasm.RendererOf(n).Unit()))
 	n.Add(body)
 	opt.Apply(n)
 	n.SetText(text)

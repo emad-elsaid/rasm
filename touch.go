@@ -5,6 +5,8 @@ package rasm
 import (
 	"math"
 	"time"
+
+	"github.com/emad-elsaid/rasm/internal/scrollphysics"
 )
 
 const (
@@ -70,10 +72,10 @@ type touch struct {
 	Moved        uint          // TouchPinch: bit 0 / 1, that finger moved since the last update
 	PinchTarget  *Base         // TouchPinch: magnify / rotate go to it
 	LongPressAt  time.Duration // Deadline for a context menu or word selection.
-	VT           velocityTracker
+	VT           scrollphysics.Tracker
 
 	// the fling after a one-finger scroll, per axis
-	FlingX, FlingY         fling
+	FlingX, FlingY         scrollphysics.Fling
 	FlingDoneX, FlingDoneY float32
 	FlingT0                time.Duration // when it began, 0: no fling
 }

@@ -27,10 +27,12 @@ func boundaries(p string) []string {
 		"internal/colorfield",
 		"internal/orderedjson",
 		"internal/rename",
+		"internal/scrollphysics",
 		"internal/videoclip",
-		"internal/desktop",
-		"internal/themeregistry":
+		"internal/desktop":
 		return []string{}
+	case "internal/themeregistry":
+		return []string{"theme", "internal/orderedjson"}
 	case "gpu":
 		return []string{"gpu/internal/software", "gpu/internal/egl", "internal/colorfield"}
 	case "gpu/backends/gl":
@@ -54,16 +56,16 @@ func boundaries(p string) []string {
 			"theme",
 			"icons",
 			"internal/colorfield",
-			"internal/orderedjson",
 			"internal/imagecache",
+			"internal/scrollphysics",
 			"internal/themeregistry",
 		}
 	case "app":
 		return []string{"", "gpu", "host", "a11y", "widgets/"}
 	case "inspector":
-		return []string{"", "a11y", "icons", "widgets/"}
+		return []string{"", "core", "a11y", "icons", "widgets/"}
 	case "shell":
-		return []string{"", "internal/desktop"}
+		return []string{"", "core", "internal/desktop"}
 	case "host/x11", "host/wayland", "host/win32", "host/cocoa":
 		return []string{"", "core", "gpu", "gpu/backends/", "host/", "internal/desktop"}
 	case "a11y":
@@ -71,7 +73,7 @@ func boundaries(p string) []string {
 	case "widgets/filelist":
 		return append(prefixBoundaries(p), "internal/rename")
 	case "widgets/video":
-		return []string{"", "gpu", "gpu/imbuf", "internal/imagecache", "widgets/image"}
+		return []string{"", "core", "gpu", "gpu/imbuf", "internal/imagecache", "widgets/image"}
 	}
 
 	return prefixBoundaries(p)

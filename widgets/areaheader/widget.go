@@ -5,6 +5,7 @@ package areaheader
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/widgets/separator"
 )
 
@@ -42,7 +43,7 @@ func HeaderH() int {
 }
 
 func scaledHeaderHeight(rd *rasm.Renderer) int {
-	return rasm.IRound(26 * rd.Scale())
+	return core.IRound(26 * rd.Scale())
 }
 
 func isHeaderSpacer(c *rasm.Base) bool {
@@ -51,8 +52,8 @@ func isHeaderSpacer(c *rasm.Base) bool {
 
 // Measure counts visible controls and gaps at the scaled header height.
 func (n *Areaheader) Measure(rd *rasm.Renderer) (int, int) {
-	gap := rasm.IRound(0.2 * float32(rd.Unit()))
-	w := rasm.IRound(8*rd.Scale()) * 2
+	gap := core.IRound(0.2 * float32(rd.Unit()))
+	w := core.IRound(8*rd.Scale()) * 2
 
 	for _, c := range n.Kids {
 		if c.Visible() && !isHeaderSpacer(c) {
@@ -67,7 +68,7 @@ func (n *Areaheader) Measure(rd *rasm.Renderer) (int, int) {
 
 // Arrange shares spare width equally among visible spacers.
 func (n *Areaheader) Arrange(rd *rasm.Renderer) {
-	gap, ofs := rasm.IRound(0.2*float32(rd.Unit())), rasm.IRound(8*rd.Scale())
+	gap, ofs := core.IRound(0.2*float32(rd.Unit())), core.IRound(8*rd.Scale())
 	used, spacers := 0, 0
 
 	for _, c := range n.Kids {

@@ -10,6 +10,7 @@ import (
 	"sort"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/histogram"
 )
@@ -163,11 +164,11 @@ func (n *Curve) Press(e *rasm.InputEvent) int {
 	}
 
 	if near < 0 {
-		fx := rasm.ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
-		fy := rasm.ClampF(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
+		fx := core.ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
+		fy := core.ClampF(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
 		value := Evaluate(n, ch, fx)
 		_, cy := curveToPx(n, fx, value)
-		onCurve := rasm.FAbs(cy-float32(e.Y)) < 0.5*float32(rasm.RendererOf(n).Unit())
+		onCurve := core.FAbs(cy-float32(e.Y)) < 0.5*float32(rasm.RendererOf(n).Unit())
 
 		if onCurve || rasm.EvCtrl(e) {
 			if onCurve {
@@ -200,12 +201,12 @@ func (n *Curve) Drag(e *rasm.InputEvent) int {
 		return 0
 	}
 
-	fx := rasm.ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
-	fy := rasm.ClampF(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
+	fx := core.ClampF(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
+	fy := core.ClampF(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
 
 	if rasm.EvCtrl(e) { // snap to the grid
-		fx = rasm.FloorF(fx*8+0.5) / 8
-		fy = rasm.FloorF(fy*8+0.5) / 8
+		fx = core.FloorF(fx*8+0.5) / 8
+		fy = core.FloorF(fy*8+0.5) / 8
 	}
 
 	d.pts[d.channel][d.drag][0] = fx
@@ -315,10 +316,10 @@ func drawCurveGrid(rd *rasm.Renderer, n *Curve) {
 			g[3] = 64.0 / 255
 		}
 
-		rd.FillF(rasm.FloorF(float32(n.X)+float32(n.W-1)*float32(k)/4+0.5),
+		rd.FillF(core.FloorF(float32(n.X)+float32(n.W-1)*float32(k)/4+0.5),
 			float32(n.Y), 1, float32(n.H), g)
 		rd.FillF(float32(n.X),
-			rasm.FloorF(float32(n.Y)+float32(n.H-1)*float32(k)/4+0.5),
+			core.FloorF(float32(n.Y)+float32(n.H-1)*float32(k)/4+0.5),
 			float32(n.W), 1, g)
 	}
 }

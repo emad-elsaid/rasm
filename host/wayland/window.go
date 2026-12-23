@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/backends/vulkan"
 	"github.com/emad-elsaid/rasm/host/hostutil"
@@ -3386,7 +3387,7 @@ func (h *hostState) applyCursor(win *Window) {
 
 	win.mu.Lock()
 
-	c := rasm.ClampI(win.cursor, 0, 12)
+	c := core.ClampI(win.cursor, 0, 12)
 	win.mu.Unlock()
 
 	if c == rasm.CursorNone {

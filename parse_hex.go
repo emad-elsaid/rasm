@@ -5,6 +5,8 @@ package rasm
 import (
 	"strconv"
 	"strings"
+
+	"github.com/emad-elsaid/rasm/core"
 )
 
 // ParseHex parses #rrggbb or #rrggbbaa, using alpha when the input omits it.
@@ -16,7 +18,7 @@ func ParseHex(s string, alpha float32) ([4]float32, bool) {
 
 	var v [4]uint32
 
-	v[3] = uint32(ClampF(alpha, 0, 1)*255 + 0.5)
+	v[3] = uint32(core.ClampF(alpha, 0, 1)*255 + 0.5)
 
 	for i := range len(s) / 2 {
 		u, err := strconv.ParseUint(s[2*i:2*i+2], 16, 8)

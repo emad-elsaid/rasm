@@ -5,6 +5,7 @@ package toggle
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
@@ -104,10 +105,10 @@ func (b *Toggle) drawSwitch(rd *rasm.Renderer, r rasm.Rect, w rasm.WCol, on bool
 	u := min(float32(rd.Unit()), float32(r.H()), float32(r.W())/1.6)
 	rad := u * .36
 	x, y := float32(r.Xmin), float32(r.Ymin+r.Ymax)/2
-	f := rd.Tween("thumb", float32(rasm.Btoi(on)), rd.Theme.Motion.Switch)
+	f := rd.Tween("thumb", float32(core.Btoi(on)), rd.Theme.Motion.Switch)
 	rd.RoundBox(x, y-rad, 1.6*u, 2*rad, rad, rasm.CnrAll, rasm.RGBA(w.Inner))
 	rd.R.Circle(x+rad+f*(1.6*u-2*rad), y, rad*.75, 0, rasm.RGBA(w.Text))
 
-	r.Xmin += rasm.IRound(1.6 * u)
+	r.Xmin += core.IRound(1.6 * u)
 	rd.TextIn(r, b.Label, w.Text, rasm.AlignLeft, false)
 }

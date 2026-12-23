@@ -5,6 +5,7 @@ package sidetabs
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -101,15 +102,15 @@ func (*Sidetabs) WidgetInfo() rasm.Metadata {
 }
 
 func sideBarW(n *Sidetabs) int {
-	return rasm.IRound(1.4 * float32(rasm.RendererOf(n).Unit()))
+	return core.IRound(1.4 * float32(rasm.RendererOf(n).Unit()))
 }
 
 func sideTabH(n *Sidetabs) int {
-	return rasm.IRound(1.4 * float32(rasm.RendererOf(n).Unit()))
+	return core.IRound(1.4 * float32(rasm.RendererOf(n).Unit()))
 }
 
 func sideGap(n *Sidetabs) int {
-	return rasm.IRound(0.5 * float32(rasm.RendererOf(n).Unit()))
+	return core.IRound(0.5 * float32(rasm.RendererOf(n).Unit()))
 }
 
 func sideGroupStart(n *Sidetabs, i int) bool {
@@ -368,7 +369,7 @@ func drawSideBackgrounds(rd *rasm.Renderer, n *Sidetabs, top, tx, tw, th int, ra
 			rd.RoundBox(float32(tx), float32(ty+th-1), float32(tw), 1, 0, 0, rasm.RGBA(rd.Theme.Emboss))
 		}
 
-		hover := rd.Tween(i, float32(rasm.Btoi(b.Hovered() && i != n.Current)), rd.Theme.Motion.Hover)
+		hover := rd.Tween(i, float32(core.Btoi(b.Hovered() && i != n.Current)), rd.Theme.Motion.Hover)
 		if hover > 0 {
 			for k := range 3 {
 				c[k] = min(1, c[k]+15.0/255)

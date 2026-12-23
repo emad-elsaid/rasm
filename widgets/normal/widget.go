@@ -7,6 +7,7 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 )
 
 // Normal maps a point on a disk to a unit vector with nonnegative Z.
@@ -113,7 +114,7 @@ func (n *Normal) Draw(rd *rasm.Renderer) {
 
 	rd.R.Sphere(cx, cy, r, light, shade)
 
-	hover := rd.Tween("rim", float32(rasm.Btoi(n.Hovered())), rd.Theme.Motion.Hover)
+	hover := rd.Tween("rim", float32(core.Btoi(n.Hovered())), rd.Theme.Motion.Hover)
 	if hover > 0 {
 		c := rasm.RGBAAlpha(rd.Theme.Text, 0.4*hover)
 		rd.R.Ellipse(cx, cy, r+1.5, r+1.5, 1, c)

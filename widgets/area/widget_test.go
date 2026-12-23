@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/areaheader"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -38,7 +39,7 @@ func TestArea_Editor(t *testing.T) {
 		Hotkey:    "n",
 		Resizable: new(false),
 		MaxSize:   new(320),
-		OnResize:  func(size int, hidden bool) { resized = [2]int{size, rasm.Btoi(hidden)} },
+		OnResize:  func(size int, hidden bool) { resized = [2]int{size, core.Btoi(hidden)} },
 	}))
 	require.Equal(t, "area", a.Type())
 	require.Equal(t, "3D Viewport", a.Editor())

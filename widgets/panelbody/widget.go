@@ -3,7 +3,10 @@
 // Package panelbody lays out the contents of a collapsible panel.
 package panelbody
 
-import "github.com/emad-elsaid/rasm"
+import (
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
+)
 
 // PanelBody stacks rows and full-width subpanels.
 type PanelBody struct {
@@ -16,7 +19,7 @@ func New(children ...rasm.Widget) *PanelBody {
 	body := &PanelBody{}
 	rasm.InitBase(body, &body.StackLayout)
 
-	body.Padding = rasm.IRound(0.4 * float32(rasm.Unit()))
+	body.Padding = core.IRound(0.4 * float32(rasm.Unit()))
 
 	for _, child := range children {
 		body.Add(child)
@@ -38,7 +41,7 @@ func (b *PanelBody) Arrange(rd *rasm.Renderer) {
 func (n *PanelBody) layout(rd *rasm.Renderer, place bool) (int, int) {
 	p, gap := n.Padding, n.Gap(false)
 	if n.Spacing < 0 && !n.Align {
-		gap = rasm.IRound(5 * rd.Scale())
+		gap = core.IRound(5 * rd.Scale())
 	}
 
 	y, w := 0, 0

@@ -5,6 +5,7 @@ package radio
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 )
 
 // Radio selects an option without toggling it off on a second press.
@@ -49,7 +50,7 @@ func (b *Radio) Draw(rd *rasm.Renderer) {
 	box := r
 	rd.WidgetOptionbut(&w, &box, st&^rasm.STSelect) // no checkmark: a dot instead
 
-	if dotSize := rd.Tween("dot", float32(rasm.OnOff(b.Value != 0)), rd.Theme.Motion.Selection); dotSize > 0 {
+	if dotSize := rd.Tween("dot", float32(core.OnOff(b.Value != 0)), rd.Theme.Motion.Selection); dotSize > 0 {
 		s := float32(r.H())
 		cx := float32(r.Xmin) + s*0.5 - (s-2*rd.Px())/6
 		cy := float32(r.Ymin) + s*0.5

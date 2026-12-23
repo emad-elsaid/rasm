@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/stretchr/testify/require"
 )
 
@@ -48,7 +49,7 @@ func rawOf(e Event) (*Base, int, any, float64, float64) {
 	case ChangeEvent:
 		return ev.N, EvChange, ev.Item, ev.A, ev.B
 	case ToggleEvent:
-		return ev.N, EvToggle, ev.Item, float64(ev.Column), Btof(ev.On)
+		return ev.N, EvToggle, ev.Item, float64(ev.Column), core.Btof(ev.On)
 	case MoveEvent:
 		return ev.N, EvMove, nil, float64(ev.From), float64(ev.To)
 	case RenameEvent:
@@ -70,7 +71,7 @@ func rawOf(e Event) (*Base, int, any, float64, float64) {
 	case AreaEvent:
 		return ev.N, EvArea, nil, float64(ev.A), float64(ev.B)
 	case ResizeEvent:
-		return ev.N, EvResize, nil, float64(ev.Side), Btof(ev.Active)
+		return ev.N, EvResize, nil, float64(ev.Side), core.Btof(ev.Active)
 	}
 
 	return rawInputOf(e)

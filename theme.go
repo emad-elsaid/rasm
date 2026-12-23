@@ -5,6 +5,7 @@ package rasm
 import (
 	"strings"
 
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/theme"
 )
@@ -55,7 +56,7 @@ func Unit() int {
 
 // Pad returns the horizontal text margin in pixels.
 func Pad() int {
-	return int(FloorF(0.4*float32(Unit()) + 0.5))
+	return int(core.FloorF(0.4*float32(Unit()) + 0.5))
 }
 
 // IconSize scales the 16-pixel icon slot independently of widget borders.

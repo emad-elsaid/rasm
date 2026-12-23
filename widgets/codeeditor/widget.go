@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 )
 
@@ -169,7 +170,7 @@ func (w *CodeEditor) Key(e *rasm.InputEvent) int {
 	}
 
 	if rasm.EvCtrl(e) && rasm.EvShift(e) && rasm.KeysymIs(e.Keysym, "f") {
-		return rasm.Btoi(w.toggleFold())
+		return core.Btoi(w.toggleFold())
 	}
 
 	w.Unfold()

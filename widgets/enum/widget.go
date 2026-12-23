@@ -5,6 +5,7 @@ package enum
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 )
 
@@ -256,8 +257,8 @@ func pickerEnumSegment(rd *rasm.Renderer, n *Enum, i int) rasm.Rect {
 
 	x0 := n.X + pickerEnumLabelW(rd, n)
 	sw := float32(n.X+n.W-x0) / float32(max(1, len(n.Items)))
-	a := rasm.IRound(float32(x0) + float32(i)*sw)
-	b := rasm.IRound(float32(x0) + float32(i+1)*sw)
+	a := core.IRound(float32(x0) + float32(i)*sw)
+	b := core.IRound(float32(x0) + float32(i+1)*sw)
 
 	return rasm.R(a, n.Y, b-a, n.H)
 }

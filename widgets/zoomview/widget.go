@@ -10,6 +10,7 @@ import (
 	"strconv"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 )
 
 // Point is a position in unzoomed content pixels.
@@ -263,7 +264,7 @@ func (v *ZoomView) Drag(e *rasm.InputEvent) int {
 
 	r := v.content()
 
-	v.end = v.World(rasm.ClampI(e.X, r.Xmin, r.Xmax-1), rasm.ClampI(e.Y, r.Ymin, r.Ymax-1))
+	v.end = v.World(core.ClampI(e.X, r.Xmin, r.Xmax-1), core.ClampI(e.Y, r.Ymin, r.Ymax-1))
 
 	switch v.mode {
 	case idle, pan, vertical, horizontal:

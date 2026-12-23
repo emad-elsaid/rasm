@@ -46,7 +46,7 @@ func TeKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 		if s, pos, ok := te.Undo.Undo(dir); ok {
 			te.Text = s
 			te.Len = len(s)
-			te.Caret = ClampI(pos, 0, te.Len)
+			te.Caret = core.ClampI(pos, 0, te.Len)
 			te.Anchor = -1
 		}
 
@@ -128,7 +128,7 @@ func applyTextKey(te *TextEdit, ctx *Context, text, ks string, mods int) int {
 
 // TeSelectWord selects the word at the given byte index.
 func TeSelectWord(te *TextEdit, index int) {
-	a, b := core.StrCursorStepBoundsUTF8(te.Text, ClampI(index, 0, te.Len))
+	a, b := core.StrCursorStepBoundsUTF8(te.Text, core.ClampI(index, 0, te.Len))
 	if a == b {
 		te.Anchor, te.Caret = 0, te.Len
 	} else {

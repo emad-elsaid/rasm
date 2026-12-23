@@ -13,6 +13,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/host"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -143,7 +144,7 @@ func checkWheel(
 	v := int(0.9*255 + 0.5)
 	cr, cg, cb := demoutil.RGB(center)
 	demoutil.Check("wheel center is gray at the swatch value",
-		rasm.AbsInt(cr-cg) <= 3 && rasm.AbsInt(cg-cb) <= 3 && rasm.AbsInt(cr-v) <= 5)
+		core.AbsInt(cr-cg) <= 3 && core.AbsInt(cg-cb) <= 3 && core.AbsInt(cr-v) <= 5)
 
 	rightPx := demoutil.Px(r, cx+rad-8, cy)
 	demoutil.Check("wheel right side is the blue-violet hue",
@@ -179,9 +180,9 @@ func checkHex(hex *text.Text, sw *swatch.Swatch) {
 	swc := sw.ColorValue()
 	demoutil.Check("hex field is '#RRGGBB' of the swatch",
 		ok && len(hexText) == 7 && hexText[0] == '#' &&
-			rasm.AbsInt(int(hc[0]*255+0.5)-int(swc[0]*255+0.5)) <= 1 &&
-			rasm.AbsInt(int(hc[1]*255+0.5)-int(swc[1]*255+0.5)) <= 1 &&
-			rasm.AbsInt(int(hc[2]*255+0.5)-int(swc[2]*255+0.5)) <= 1)
+			core.AbsInt(int(hc[0]*255+0.5)-int(swc[0]*255+0.5)) <= 1 &&
+			core.AbsInt(int(hc[1]*255+0.5)-int(swc[1]*255+0.5)) <= 1 &&
+			core.AbsInt(int(hc[2]*255+0.5)-int(swc[2]*255+0.5)) <= 1)
 }
 
 func checkDropper(win rasm.HostWindow, ctx *rasm.Context, sw *swatch.Swatch, dropper *button.Button) {

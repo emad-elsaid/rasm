@@ -237,7 +237,7 @@ func taChanged(rd *rasm.Renderer, n *Textarea) {
 func taInsertRaw(t *textareaData, off int, s string) {
 	n := len(s)
 
-	off = rasm.ClampI(off, 0, t.len)
+	off = core.ClampI(off, 0, t.len)
 	t.text = t.text[:off] + s + t.text[off:]
 
 	t.len += n
@@ -253,8 +253,8 @@ func taInsertRaw(t *textareaData, off int, s string) {
 }
 
 func taDeleteRaw(t *textareaData, a, b int) {
-	a = rasm.ClampI(a, 0, t.len)
-	b = rasm.ClampI(b, a, t.len)
+	a = core.ClampI(a, 0, t.len)
+	b = core.ClampI(b, a, t.len)
 	t.text = t.text[:a] + t.text[b:]
 
 	t.len -= b - a
@@ -279,7 +279,7 @@ func Insert(n *Textarea, off int, text string) {
 	rd := rasm.RendererOf(n)
 	t := taSync(rd, n)
 
-	off = rasm.ClampI(off, 0, t.len)
+	off = core.ClampI(off, 0, t.len)
 	taInsertRaw(t, off, text)
 
 	if t.caret >= off {
@@ -297,8 +297,8 @@ func Delete(n *Textarea, a, b int) {
 	rd := rasm.RendererOf(n)
 	t := taSync(rd, n)
 
-	a = rasm.ClampI(a, 0, t.len)
-	b = rasm.ClampI(b, a, t.len) // a reversed range deletes nothing
+	a = core.ClampI(a, 0, t.len)
+	b = core.ClampI(b, a, t.len) // a reversed range deletes nothing
 	taDeleteRaw(t, a, b)
 
 	if t.caret > a {
@@ -344,7 +344,7 @@ func (w *Textarea) DeleteSurrounding(before, after int) bool {
 
 // taRuneWindow clamps a caret's before/after byte window to rune starts.
 func taRuneWindow(s string, caret, before, after int) (a, b int) {
-	caret = rasm.ClampI(caret, 0, len(s))
+	caret = core.ClampI(caret, 0, len(s))
 
 	a, b = max(0, caret-before), min(len(s), caret+after)
 	for a < caret && a > 0 && !utf8.RuneStart(s[a]) {
@@ -367,7 +367,7 @@ func Caret(n *Textarea) int {
 func SetCaret(n *Textarea, off int) {
 	t := taSync(rasm.RendererOf(n), n)
 
-	t.caret = rasm.ClampI(off, 0, t.len)
+	t.caret = core.ClampI(off, 0, t.len)
 	t.anchor = -1
 
 	n.Invalidate()
@@ -409,9 +409,9 @@ func (w *Textarea) CaretRect() rasm.Rect {
 	lh := taLineH(w)
 	y := w.Y + taIns(w, 0) + (taLineOf(t, t.caret)-t.scroll)*lh
 	x := float32(w.X+taIns(w, 3)) + taCaretX(rd, t, t.caret) + rd.ImeCaretOffset(&t.ime, false)
-	width := max(1, rasm.IRound(0.1*float32(rd.Unit())))
+	width := max(1, core.IRound(0.1*float32(rd.Unit())))
 
-	return rasm.R(int(rasm.FloorF(x)), y, width, lh)
+	return rasm.R(int(core.FloorF(x)), y, width, lh)
 }
 
 // Draw paints visible lines, selection, caret and IME composition.
@@ -428,7 +428,7 @@ func (w *Textarea) Draw(rd *rasm.Renderer) {
 	lh := taLineH(w)
 	rd.ClipPush(w.X+2, w.Y+2, w.W-4, w.H-4)
 
-	t.scroll = rasm.ClampI(t.scroll, 0, max(0, t.nlines-1))
+	t.scroll = core.ClampI(t.scroll, 0, max(0, t.nlines-1))
 
 	a, b, sel := w.selection()
 
@@ -576,7 +576,7 @@ func (w *Textarea) Wheel(e *rasm.InputEvent) int {
 	}
 
 	t := taSync(rasm.RendererOf(w), w)
-	ns := rasm.ClampI(t.scroll-3*e.Delta, 0, max(0, t.nlines-visibleLines(w)))
+	ns := core.ClampI(t.scroll-3*e.Delta, 0, max(0, t.nlines-visibleLines(w)))
 
 	if ns != t.scroll {
 		t.scroll = ns
@@ -705,8 +705,8 @@ func (w *Textarea) selection() (start, end int, ok bool) {
 func SetSelection(n *Textarea, a, b int) {
 	t := taSync(rasm.RendererOf(n), n)
 
-	t.anchor = rasm.ClampI(a, 0, t.len)
-	t.caret = rasm.ClampI(b, 0, t.len)
+	t.anchor = core.ClampI(a, 0, t.len)
+	t.caret = core.ClampI(b, 0, t.len)
 
 	n.Invalidate()
 }
@@ -727,7 +727,7 @@ func See(n *Textarea, off int) {
 
 func (w *Textarea) see(off int) {
 	t := taSync(rasm.RendererOf(w), w)
-	line := taLineOf(t, rasm.ClampI(off, 0, t.len))
+	line := taLineOf(t, core.ClampI(off, 0, t.len))
 	vis := visibleLines(w)
 
 	if line < t.scroll {
@@ -775,7 +775,7 @@ func taMove(t *textareaData, to int, extend bool) {
 		t.anchor = -1
 	}
 
-	t.caret = rasm.ClampI(to, 0, t.len)
+	t.caret = core.ClampI(to, 0, t.len)
 }
 
 func taDeleteSelection(rd *rasm.Renderer, n *Textarea) bool {
@@ -802,8 +802,8 @@ func taTextF(rd *rasm.Renderer, x, baseline float32, s string, c [4]float32) {
 
 	rd.R.SetFont(rd.FontFamily(), int(rd.TextMode()))
 
-	px := rasm.FloorF(x + 0.5)
-	py := rasm.FloorF(baseline + 0.5)
+	px := core.FloorF(x + 0.5)
+	py := core.FloorF(baseline + 0.5)
 	shadow := 0
 
 	if rd.TextShadow() {
@@ -830,13 +830,13 @@ func taTextF(rd *rasm.Renderer, x, baseline float32, s string, c [4]float32) {
 
 // Draw backgrounds before text, splitting at span boundaries so later spans win.
 func taDrawLineSpans(rd *rasm.Renderer, t *textareaData, a, b int, x float32, line *rasm.Rect, def [4]uint8) {
-	a = rasm.ClampI(a, 0, t.len)
+	a = core.ClampI(a, 0, t.len)
 
-	b = rasm.ClampI(b, 0, t.len)
+	b = core.ClampI(b, 0, t.len)
 	for i := range t.spans { // backgrounds first
 		s := &t.spans[i]
-		s0 := rasm.ClampI(max(s.Start, a), 0, t.len)
-		s1 := rasm.ClampI(min(s.End, b), 0, t.len)
+		s0 := core.ClampI(max(s.Start, a), 0, t.len)
+		s1 := core.ClampI(min(s.End, b), 0, t.len)
 
 		if s.HasBg && s1 > s0 {
 			sx := x + rd.TextWidth(t.text[a:s0], false)
@@ -884,7 +884,7 @@ func taDrawLineSpans(rd *rasm.Renderer, t *textareaData, a, b int, x float32, li
 func taDrawCaretLine(rd *rasm.Renderer, n *Textarea, a, b int, x float32, line *rasm.Rect, def [4]uint8) {
 	t := &n.textareaData
 	c := &t.ime
-	caret := rasm.ClampI(t.caret, a, t.len)
+	caret := core.ClampI(t.caret, a, t.len)
 	cx := x + rd.TextWidth(t.text[a:caret], false)
 	taDrawLineSpans(rd, t, a, caret, x, line, def)
 	rd.TextOut(cx, rd.TextBaseline(*line), c.Text, def, false)
@@ -917,7 +917,7 @@ func (w *Textarea) selectionGeometry(rd *rasm.Renderer, selected bool) {
 		lh := taLineH(w)
 		y := w.Y + taIns(w, 0) + (taLineOf(t, t.anchor)-t.scroll)*lh
 		x := float32(w.X+taIns(w, 3)) + taCaretX(rd, t, t.anchor)
-		t.ime.SetAnchor(rasm.R(rasm.IRound(x), y, 1, lh))
+		t.ime.SetAnchor(rasm.R(core.IRound(x), y, 1, lh))
 	}
 }
 
@@ -988,7 +988,7 @@ func taNavigate(rd *rasm.Renderer, n *Textarea, e *rasm.InputEvent) (handled, ke
 			return false, false
 		}
 
-		target := rasm.ClampI(taLineOf(t, t.caret)+delta, 0, t.nlines-1)
+		target := core.ClampI(taLineOf(t, t.caret)+delta, 0, t.nlines-1)
 		taMove(t, taColAt(rd, t, target, t.wantX), shift)
 
 		return true, true
@@ -1100,7 +1100,7 @@ func (w *Textarea) paste(ctx *rasm.Context) {
 
 // Use a line pitch of 1.2 em for Inter.
 func taLineH(n *Textarea) int {
-	return max(1, rasm.IRound(1.2*rasm.RendererOf(n).FontSize()))
+	return max(1, core.IRound(1.2*rasm.RendererOf(n).FontSize()))
 }
 
 func taPadX(n *Textarea) int {
@@ -1128,7 +1128,7 @@ func taIns(n *Textarea, side int) int {
 	}
 
 	if t.grow {
-		base += rasm.IRound(hpx(rasm.RendererOf(n), t.pad[side]))
+		base += core.IRound(hpx(rasm.RendererOf(n), t.pad[side]))
 	}
 
 	return base
@@ -1230,11 +1230,11 @@ func taWrapPx(n *Textarea, w int) int {
 }
 
 func taBarW(n *Textarea) int {
-	return max(2, rasm.IRound(hpx(rasm.RendererOf(n), 5)))
+	return max(2, core.IRound(hpx(rasm.RendererOf(n), 5)))
 }
 
 func taBarPad(n *Textarea) int {
-	return max(1, rasm.IRound(hpx(rasm.RendererOf(n), 2)))
+	return max(1, core.IRound(hpx(rasm.RendererOf(n), 2)))
 }
 
 func taReindex(rd *rasm.Renderer, n *Textarea) {
@@ -1323,7 +1323,7 @@ func taColAt(rd *rasm.Renderer, t *textareaData, line int, px float32) int {
 
 func taOffsetAt(rd *rasm.Renderer, n *Textarea, x, y int) int {
 	t := taSync(rd, n)
-	line := rasm.ClampI((y-n.Y-taIns(n, 0))/taLineH(n)+t.scroll, 0, t.nlines-1)
+	line := core.ClampI((y-n.Y-taIns(n, 0))/taLineH(n)+t.scroll, 0, t.nlines-1)
 
 	return taColAt(rd, t, line, float32(x-n.X-taIns(n, 3)))
 }
@@ -1336,7 +1336,7 @@ func IndexAt(n *Textarea, x, y int) int {
 func taCaretX(rd *rasm.Renderer, t *textareaData, off int) float32 {
 	line := taLineOf(t, off)
 
-	return rd.TextWidth(t.text[t.lines[line]:rasm.ClampI(off, t.lines[line], t.len)], false)
+	return rd.TextWidth(t.text[t.lines[line]:core.ClampI(off, t.lines[line], t.len)], false)
 }
 
 func taBarShown(n *Textarea) bool {
@@ -1352,8 +1352,8 @@ func taBarRects(n *Textarea) (track, thumb rasm.Rect) {
 	track = rasm.R(n.X+n.W-pad-bw, top, bw, h)
 
 	f := float32(h) / float32(max(1, n.nlines))
-	th := rasm.ClampI(int(rasm.Ceil(f*float32(vis))), min(h, rasm.IRound(hpx(rasm.RendererOf(n), 10))), h)
-	ty := rasm.ClampI(top+int(rasm.Ceil(f*float32(n.scroll))), top, top+h-th)
+	th := core.ClampI(int(core.Ceil(f*float32(vis))), min(h, core.IRound(hpx(rasm.RendererOf(n), 10))), h)
+	ty := core.ClampI(top+int(core.Ceil(f*float32(n.scroll))), top, top+h-th)
 
 	thumb = rasm.R(track.Xmin, ty, bw, th)
 
@@ -1365,8 +1365,8 @@ func taBarTo(n *Textarea, y int) {
 	pad := taBarPad(n)
 	h := max(1, n.H-2*pad)
 	rng := max(0, n.nlines-visibleLines(n))
-	k := rasm.ClampF(float32(y-n.Y-pad)/float32(h), 0, 1)
+	k := core.ClampF(float32(y-n.Y-pad)/float32(h), 0, 1)
 
-	n.scroll = rasm.ClampI(int(k*float32(rng)+0.5), 0, rng)
+	n.scroll = core.ClampI(int(k*float32(rng)+0.5), 0, rng)
 	n.Invalidate()
 }

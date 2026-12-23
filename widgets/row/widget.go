@@ -5,6 +5,7 @@ package row
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 )
 
 // Row arranges visible children horizontally by width and weight.
@@ -100,7 +101,7 @@ func (n *Row) Arrange(rd *rasm.Renderer) {
 			cw = avail * c.Weight / total
 		}
 
-		x0, x1 := rasm.IRound(x), rasm.IRound(x+cw)
+		x0, x1 := core.IRound(x), core.IRound(x+cw)
 		rasm.Arrange(c, x0, n.Y+p, x1-x0, n.H-2*p, rd)
 
 		x += cw + float32(gap)

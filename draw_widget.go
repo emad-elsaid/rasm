@@ -2,6 +2,8 @@
 
 package rasm
 
+import "github.com/emad-elsaid/rasm/core"
+
 // WidgetKind selects the standalone widget drawing routine.
 type WidgetKind int
 
@@ -82,10 +84,10 @@ func wsState(ws int) int {
 
 // wdRect rounds both endpoints of a floating-point rectangle.
 func wdRect(f [4]float32) Rect {
-	x0 := IRound(f[0])
-	y0 := IRound(f[1])
+	x0 := core.IRound(f[0])
+	y0 := core.IRound(f[1])
 
-	return Rect{x0, y0, IRound(f[0] + f[2]), IRound(f[1] + f[3])}
+	return Rect{x0, y0, core.IRound(f[0] + f[2]), core.IRound(f[1] + f[3])}
 }
 
 // wdOwnTextRect returns the bounds used by wdTextAt.

@@ -110,7 +110,7 @@ func fbListLayout(rd *rasm.Renderer, n *Filelist) fbLayout {
 	l.borderY = int(0.05 * float32(u))
 	l.padTop = 2 * l.borderY
 
-	l.tileH = rasm.IRound(rasm.Ceil(rd.FontSize()*1.25) * 1.4) // 1.4 times the font height
+	l.tileH = core.IRound(core.Ceil(rd.FontSize()*1.25) * 1.4) // 1.4 times the font height
 	l.tileW = n.W - 2*l.borderX
 	l.headerH = int(float32(l.tileH)*1.2) + 2*l.borderY
 	l.itemH = l.tileH + 2*l.borderY
@@ -413,7 +413,7 @@ func fbDrawColumnHeader(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 func (w *Filelist) Draw(rd *rasm.Renderer) {
 	l := fbListLayout(rd, w)
 
-	w.Scroll = rasm.ClampI(w.Scroll, 0, fbMaxScroll(w, &l))
+	w.Scroll = core.ClampI(w.Scroll, 0, fbMaxScroll(w, &l))
 
 	first := max(0, (w.Scroll-l.padTop)/l.itemH)
 	rows := fbViewH(w, &l)/l.itemH + 2
@@ -437,7 +437,7 @@ func (w *Filelist) Draw(rd *rasm.Renderer) {
 			alpha = 255
 		}
 
-		alpha = rasm.IRound(rd.Tween("scroll", float32(alpha), rd.Theme.Motion.Hover))
+		alpha = core.IRound(rd.Tween("scroll", float32(alpha), rd.Theme.Motion.Hover))
 		rd.ScrollerDraw(track, thumb, alpha, w.DragMode == 1)
 	}
 }
@@ -454,7 +454,7 @@ func (n *Filelist) Reveal(i int) {
 		n.Scroll = y + l.itemH - vh
 	}
 
-	n.Scroll = rasm.ClampI(n.Scroll, 0, fbMaxScroll(n, &l))
+	n.Scroll = core.ClampI(n.Scroll, 0, fbMaxScroll(n, &l))
 	rasm.Invalidate(n)
 }
 
@@ -543,7 +543,7 @@ func (w *Filelist) Drag(e *rasm.InputEvent) int {
 		return 0
 	}
 
-	w.Scroll = rasm.ClampI(int(float64(w.dragOrig)+float64(e.Dy)*float64(fbContentH(w, &l))/float64(vh)), 0,
+	w.Scroll = core.ClampI(int(float64(w.dragOrig)+float64(e.Dy)*float64(fbContentH(w, &l))/float64(vh)), 0,
 		fbMaxScroll(w, &l))
 	rasm.Invalidate(w)
 
@@ -630,7 +630,7 @@ func (w *Filelist) Wheel(e *rasm.InputEvent) int {
 	}
 
 	l := fbListLayout(rasm.RendererOf(w), w)
-	ns := rasm.ClampI(w.Scroll-e.Delta*l.itemH*fbWheelRows, 0, fbMaxScroll(w, &l))
+	ns := core.ClampI(w.Scroll-e.Delta*l.itemH*fbWheelRows, 0, fbMaxScroll(w, &l))
 
 	if ns == w.Scroll {
 		return 0
@@ -700,7 +700,7 @@ func (w *Filelist) View(axis int) (first, visible, total int) {
 func (w *Filelist) SetView(axis, first int) {
 	l := fbListLayout(rasm.RendererOf(w), w)
 	if axis == 0 {
-		w.Scroll = rasm.ClampI(first*l.itemH, 0, fbMaxScroll(w, &l))
+		w.Scroll = core.ClampI(first*l.itemH, 0, fbMaxScroll(w, &l))
 		rasm.Invalidate(w)
 	}
 }
@@ -726,7 +726,7 @@ func (w *Filelist) pressScroller(l *fbLayout, e *rasm.InputEvent) int {
 	if e.Y < thumb.Ymin || e.Y >= thumb.Ymax {
 		t := float32(e.Y-track.Ymin) / float32(vh) * float32(fbContentH(w, l))
 
-		w.Scroll = rasm.ClampI(int(t-float32(vh)*0.5), 0, fbMaxScroll(w, l))
+		w.Scroll = core.ClampI(int(t-float32(vh)*0.5), 0, fbMaxScroll(w, l))
 	}
 
 	w.DragMode = 1
@@ -931,7 +931,7 @@ func fbActBookmark(f *Browser, mods int) {
 
 func fbActHidden(f *Browser, mods int) {
 	if f.BHidden != nil {
-		f.BHidden.Value = rasm.Btof(!f.ShowHidden())
+		f.BHidden.Value = core.Btof(!f.ShowHidden())
 		rasm.Invalidate(f.BHidden)
 	}
 
@@ -1566,7 +1566,7 @@ func (f *Browser) Walk(to, mods int) {
 		return
 	}
 
-	to = rasm.ClampI(to, 0, len(f.vis)-1)
+	to = core.ClampI(to, 0, len(f.vis)-1)
 
 	extend := f.Multiple && mods&rasm.Shift != 0
 

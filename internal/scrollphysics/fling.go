@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Touch scrolling uses a least-squares fit over 100 ms followed by a spline fling.
-
-package rasm
+// Package scrollphysics estimates touch velocity and models inertial scrolling.
+package scrollphysics
 
 import (
 	"encoding/binary"
@@ -11,127 +10,15 @@ import (
 )
 
 const (
-	vtHorizon                   = 100 * time.Millisecond
-	vtAssumePointerStop         = 40 * time.Millisecond
-	minimumFlingDP      float32 = 50.0
-	maximumFlingDP      float32 = 8000.0
-	scrollFriction      float32 = 0.015
-	flingInflexion      float32 = 0.35
-	flingSamples                = 100
+	minimumFlingDP float32 = 50.0
+	maximumFlingDP float32 = 8000.0
+	scrollFriction float32 = 0.015
+	flingInflexion float32 = 0.35
+	flingSamples           = 100
 )
 
-// velocityTracker retains recent touch samples for velocity estimation.
-type velocityTracker struct {
-	T    []time.Duration
-	X, Y []float32
-}
-
-func vtClear(vt *velocityTracker) {
-	vt.T = vt.T[:0]
-	vt.X = vt.X[:0]
-	vt.Y = vt.Y[:0]
-}
-
-// vtAdd keeps distinct sample times within the velocity estimation horizon.
-func vtAdd(vt *velocityTracker, at time.Duration, x, y float32) {
-	if last := len(vt.T) - 1; last >= 0 {
-		if at == vt.T[last] {
-			vt.X[last], vt.Y[last] = x, y
-
-			return
-		}
-
-		if at < vt.T[last] {
-			vtClear(vt)
-		}
-	}
-
-	first := 0
-	for first < len(vt.T) && at-vt.T[first] > vtHorizon {
-		first++
-	}
-
-	if first > 0 {
-		vt.T = vt.T[:copy(vt.T, vt.T[first:])]
-		vt.X = vt.X[:copy(vt.X, vt.X[first:])]
-		vt.Y = vt.Y[:copy(vt.Y, vt.Y[first:])]
-	}
-
-	vt.T = append(vt.T, at)
-	vt.X = append(vt.X, x)
-	vt.Y = append(vt.Y, y)
-}
-
-// Estimate the newest slope by fitting a quadratic to recent samples or a line to two samples.
-func vtSlope(vt *velocityTracker, pos []float32) (float32, bool) {
-	n := len(vt.T)
-	if n < 2 {
-		return 0, false
-	}
-
-	newest := vt.T[n-1]
-
-	var sxi, sxi2, sxiyi, syi, sxi3, sxi2yi, sxi4 float32
-
-	for i := range vt.T {
-		xi := float32((vt.T[i] - newest).Seconds()) // <= 0
-		yi := pos[i]
-		xi2 := xi * xi
-
-		sxi += xi
-		sxi2 += xi2
-		sxiyi += xi * yi
-		syi += yi
-		sxi3 += xi2 * xi
-		sxi2yi += xi2 * yi
-		sxi4 += xi2 * xi2
-	}
-
-	count := float32(n)
-	sxx := sxi2 - sxi*sxi/count
-	sxy := sxiyi - sxi*syi/count
-
-	if n == 2 { // degree = size - 1
-		if sxx == 0 {
-			return 0, false
-		}
-
-		return sxy / sxx, true
-	}
-
-	sxx2 := sxi3 - sxi*sxi2/count
-	sx2y := sxi2yi - sxi2*syi/count
-	sx2x2 := sxi4 - sxi2*sxi2/count
-	denominator := sxx*sx2x2 - sxx2*sxx2
-
-	if denominator == 0 {
-		return 0, false
-	}
-
-	return (sxy*sx2x2 - sx2y*sxx2) / denominator, true
-}
-
-// vtVelocity returns the velocity at now in pixels per second.
-func vtVelocity(vt *velocityTracker, now time.Duration) (vx, vy float32, ok bool) {
-	if len(vt.T) < 2 || now-vt.T[len(vt.T)-1] > vtAssumePointerStop {
-		return 0, 0, false
-	}
-
-	var okX bool
-
-	vx, okX = vtSlope(vt, vt.X)
-
-	if !okX {
-		return 0, 0, false
-	}
-
-	vy, okY := vtSlope(vt, vt.Y)
-
-	return vx, vy, okY
-}
-
-// fling tracks one axis of a spline scroll.
-type fling struct {
+// Fling tracks one axis of a spline scroll.
+type Fling struct {
 	DistancePx float32 // signed: the whole distance, reached at Duration
 	Duration   time.Duration
 }
@@ -159,13 +46,13 @@ func splinePosition(i int) float32 {
 	return math.Float32frombits(binary.LittleEndian.Uint32([]byte(flingSpline[i*4 : i*4+4])))
 }
 
-// flingStart reports whether the initial velocity is sufficient for a fling.
-func flingStart(velocity, density float32) (fling, bool) {
+// Start reports whether the initial velocity is sufficient for a fling.
+func Start(velocity, density float32) (Fling, bool) {
 	minv, maxv := minimumFlingDP*density, maximumFlingDP*density
-	v := FAbs(velocity)
+	v := float32(math.Abs(float64(velocity)))
 
 	if v < minv {
-		return fling{}, false
+		return Fling{}, false
 	}
 
 	v = min(v, maxv)
@@ -177,7 +64,7 @@ func flingStart(velocity, density float32) (fling, bool) {
 	l := math.Log(float64(flingInflexion) * float64(v) / (float64(scrollFriction) * coeff))
 	decelMinusOne := decelerationRate - 1.0
 
-	var f fling
+	var f Fling
 
 	f.DistancePx = float32(float64(scrollFriction) * coeff * math.Exp(decelerationRate/decelMinusOne*l))
 	f.Duration = time.Duration(float64(time.Second) * math.Exp(l/decelMinusOne))
@@ -189,8 +76,8 @@ func flingStart(velocity, density float32) (fling, bool) {
 	return f, f.Duration > 0
 }
 
-// flingAt returns the distance traveled since the start.
-func flingAt(f *fling, elapsed time.Duration) (float32, bool) {
+// At returns the distance traveled since the start.
+func (f Fling) At(elapsed time.Duration) (float32, bool) {
 	t := float32(float64(elapsed) / float64(f.Duration))
 	done := t >= 1
 

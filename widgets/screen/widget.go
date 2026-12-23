@@ -1413,8 +1413,8 @@ func (screen *Screen) drawSplitPreview(rd *rasm.Renderer, area *pane.Area, dirAx
 	x := (1-factor)*rect.Xmin + factor*rect.Xmax
 	y := (1-factor)*rect.Ymin + factor*rect.Ymax
 
-	x = rasm.ClampF(x, rect.Xmin, rect.Xmax)
-	y = rasm.ClampF(y, rect.Ymin, rect.Ymax)
+	x = core.ClampF(x, rect.Xmin, rect.Xmax)
+	y = core.ClampF(y, rect.Ymin, rect.Ymax)
 
 	halfLineWidth := float32(pane.BorderWidth) * rd.Scale()
 
@@ -1755,7 +1755,7 @@ func (screen *Screen) areasCanAlignGeom(sa1, sa2 *areaGeometry, skip1, skip2 *pa
 		tolerance = int(areaJointolenceY(rasm.RendererOf(screen)))
 	}
 
-	if rasm.AbsInt(offset1) >= tolerance || rasm.AbsInt(offset2) >= tolerance {
+	if core.AbsInt(offset1) >= tolerance || core.AbsInt(offset2) >= tolerance {
 		return false // misalignment is too great
 	}
 
@@ -1864,7 +1864,7 @@ func (screen *Screen) trimArea(area **pane.Area, size int, dir int, reverse bool
 		tolerance = areaJointolenceY(rasm.RendererOf(screen))
 	}
 
-	if float32(rasm.AbsInt(size)) < tolerance {
+	if float32(core.AbsInt(size)) < tolerance {
 		return nil
 	}
 
@@ -1875,7 +1875,7 @@ func (screen *Screen) trimArea(area **pane.Area, size int, dir int, reverse bool
 		span = screen.tiles[a].v3.x - screen.tiles[a].v1.x
 	}
 
-	fac := float32(rasm.AbsInt(size)) / float32(span)
+	fac := float32(core.AbsInt(size)) / float32(span)
 	if reverse == vertical {
 		fac = 1 - fac
 	}
@@ -1909,7 +1909,7 @@ func (screen *Screen) trimmedCopy(a *areaGeometry, size, dir int, reverse bool) 
 		tolerance = areaJointolenceY(rasm.RendererOf(screen))
 	}
 
-	if float32(rasm.AbsInt(size)) < tolerance {
+	if float32(core.AbsInt(size)) < tolerance {
 		return &c
 	}
 
@@ -1918,7 +1918,7 @@ func (screen *Screen) trimmedCopy(a *areaGeometry, size, dir int, reverse bool) 
 		span = a.v3.x - a.v1.x
 	}
 
-	fac := float32(rasm.AbsInt(size)) / float32(span)
+	fac := float32(core.AbsInt(size)) / float32(span)
 	if reverse == vertical {
 		fac = 1 - fac
 	}
@@ -2294,10 +2294,10 @@ func (screen *Screen) verticesScalePass(screenRect *rasm.Rect) bool {
 	facy := float32(screenSizeY-1) / float32(screenSizeYPrev-1)
 
 	for _, sv := range screen.verts {
-		sv.x = screenRect.Xmin + rasm.IRound((float32(sv.x)-lo[0])*facx)
-		sv.x = rasm.ClampI(sv.x, screenRect.Xmin, screenRect.Xmax-1)
-		sv.y = screenRect.Ymin + rasm.IRound((float32(sv.y)-lo[1])*facy)
-		sv.y = rasm.ClampI(sv.y, screenRect.Ymin, screenRect.Ymax-1)
+		sv.x = screenRect.Xmin + core.IRound((float32(sv.x)-lo[0])*facx)
+		sv.x = core.ClampI(sv.x, screenRect.Xmin, screenRect.Xmax-1)
+		sv.y = screenRect.Ymin + core.IRound((float32(sv.y)-lo[1])*facy)
+		sv.y = core.ClampI(sv.y, screenRect.Ymin, screenRect.Ymax-1)
 	}
 
 	return screen.enforceAreaHeights(screenRect)
@@ -2372,10 +2372,10 @@ func (screen *Screen) splitPoint(area *areaGeometry, windowRect *rasm.Rect, dirA
 		return 0
 	}
 
-	fac = rasm.ClampF(fac, 0, 1)
+	fac = core.ClampF(fac, 0, 1)
 
 	if dirAxis == AxisH {
-		y := area.v1.y + rasm.IRound(fac*float32(curAreaHeight))
+		y := area.v1.y + core.IRound(fac*float32(curAreaHeight))
 		areaMin := areaMinYs
 
 		if area.v1.y > windowRect.Ymin {
@@ -2389,7 +2389,7 @@ func (screen *Screen) splitPoint(area *areaGeometry, windowRect *rasm.Rect, dirA
 		return clampSplitPoint(y, area.v1.y, area.v2.y, areaMin)
 	}
 
-	x := area.v1.x + rasm.IRound(fac*float32(curAreaWidth))
+	x := area.v1.x + core.IRound(fac*float32(curAreaWidth))
 	areaMin := minWidth
 
 	if area.v1.x > windowRect.Xmin {
@@ -2487,10 +2487,10 @@ func (screen *Screen) edgeCanExtend(rd *rasm.Renderer, edge *scrEdge) bool {
 
 			if dirAxis == AxisH {
 				aligned = v.x == se.v1.x &&
-					(float32(rasm.AbsInt(v.y-se.v1.y)) < edgeAlignTolerance(rd) || float32(rasm.AbsInt(v.y-se.v2.y)) < edgeAlignTolerance(rd))
+					(float32(core.AbsInt(v.y-se.v1.y)) < edgeAlignTolerance(rd) || float32(core.AbsInt(v.y-se.v2.y)) < edgeAlignTolerance(rd))
 			} else {
 				aligned = v.y == se.v1.y &&
-					(float32(rasm.AbsInt(v.x-se.v1.x)) < edgeAlignTolerance(rd) || float32(rasm.AbsInt(v.x-se.v2.x)) < edgeAlignTolerance(rd))
+					(float32(core.AbsInt(v.x-se.v1.x)) < edgeAlignTolerance(rd) || float32(core.AbsInt(v.x-se.v2.x)) < edgeAlignTolerance(rd))
 			}
 
 			if v.flag && aligned {
@@ -2517,8 +2517,8 @@ func (screen *Screen) selectExtendedEdge(rd *rasm.Renderer, edge *scrEdge) {
 	screen.vertsFlagClear()
 
 	for _, v := range screen.verts {
-		if (dirAxis == AxisH && float32(rasm.AbsInt(v.y-edge.v1.y)) < edgeAlignTolerance(rd)) ||
-			(dirAxis == AxisV && float32(rasm.AbsInt(v.x-edge.v1.x)) < edgeAlignTolerance(rd)) {
+		if (dirAxis == AxisH && float32(core.AbsInt(v.y-edge.v1.y)) < edgeAlignTolerance(rd)) ||
+			(dirAxis == AxisV && float32(core.AbsInt(v.x-edge.v1.x)) < edgeAlignTolerance(rd)) {
 			v.flag = true
 		}
 	}
@@ -2574,9 +2574,9 @@ func (screen *Screen) mergeAlignedEdge(edge *scrEdge) {
 	}
 
 	for _, v := range screen.verts {
-		if dirAxis == AxisV && float32(rasm.AbsInt(v.x-edge.v2.x)) < edgeAlignTolerance(rd) {
+		if dirAxis == AxisV && float32(core.AbsInt(v.x-edge.v2.x)) < edgeAlignTolerance(rd) {
 			v.x = edge.v2.x
-		} else if dirAxis == AxisH && float32(rasm.AbsInt(v.y-edge.v2.y)) < edgeAlignTolerance(rd) {
+		} else if dirAxis == AxisH && float32(core.AbsInt(v.y-edge.v2.y)) < edgeAlignTolerance(rd) {
 			v.y = edge.v2.y
 		}
 	}
@@ -2588,8 +2588,8 @@ func (screen *Screen) mergeAlignedEdge(edge *scrEdge) {
 					continue
 				}
 
-				if v1.newv == nil && float32(rasm.AbsInt(v1.x-v.x)) < edgeAlignTolerance(rd) &&
-					float32(rasm.AbsInt(v1.y-v.y)) < edgeAlignTolerance(rd) {
+				if v1.newv == nil && float32(core.AbsInt(v1.x-v.x)) < edgeAlignTolerance(rd) &&
+					float32(core.AbsInt(v1.y-v.y)) < edgeAlignTolerance(rd) {
 					v1.newv = v
 				}
 			}
@@ -2694,7 +2694,7 @@ func edgeHit(pos, low, high, a, b, across, along, safety int) bool {
 		return false
 	}
 
-	return rasm.AbsInt(across-pos) <= safety && along >= min(a, b) && along <= max(a, b)
+	return core.AbsInt(across-pos) <= safety && along >= min(a, b) && along <= max(a, b)
 }
 
 func (screen *Screen) setAreaRect(area *pane.Area, windowRect *rasm.Rect) {
@@ -3166,7 +3166,7 @@ func (screen *Screen) areaSnapCalcLocation(delta int) int {
 		if delta != bigger && delta != -smaller {
 			mCursorFinal -= mCursor % pane.GridSize
 
-			mCursorFinal = rasm.ClampI(mCursorFinal, origval-smaller, origval+bigger)
+			mCursorFinal = core.ClampI(mCursorFinal, origval-smaller, origval+bigger)
 		}
 
 		// Slight snap to vertical minimum and maximum.
@@ -3174,7 +3174,7 @@ func (screen *Screen) areaSnapCalcLocation(delta int) int {
 
 		snaps := [2]int{mMin, origval + bigger}
 		for i := range 2 {
-			if rasm.AbsInt(mCursorFinal-snaps[i]) < snapThreshold {
+			if core.AbsInt(mCursorFinal-snaps[i]) < snapThreshold {
 				mCursorFinal = snaps[i]
 
 				break
@@ -3203,7 +3203,7 @@ func (screen *Screen) areaSnapCalcLocation(delta int) int {
 // areaMoveApply moves the selected screen edge.
 func (screen *Screen) areaMoveApply(delta int) {
 	if screen.md.snapType != snapBiggerSmallerOnly {
-		delta = rasm.ClampI(delta, -screen.md.smaller, screen.md.bigger)
+		delta = core.ClampI(delta, -screen.md.smaller, screen.md.bigger)
 	}
 
 	finalLoc := screen.md.origval + delta
@@ -3425,7 +3425,7 @@ func (screen *Screen) areaSplitSnap(vertical bool, pos, origin, span int, fac fl
 			coord = vertex.x
 		}
 
-		if d := rasm.AbsInt(coord - pos); d < dist {
+		if d := core.AbsInt(coord - pos); d < dist {
 			loc, dist = coord, d
 		}
 	}
@@ -3433,7 +3433,7 @@ func (screen *Screen) areaSplitSnap(vertical bool, pos, origin, span int, fac fl
 	nearFac := float32(loc-origin) / float32(span)
 	fracFac := float32(math.Round(float64(fac)*12)) / 12
 
-	if rasm.FAbs(nearFac-fac) < rasm.FAbs(fracFac-fac) {
+	if core.FAbs(nearFac-fac) < core.FAbs(fracFac-fac) {
 		return nearFac
 	}
 
@@ -3464,7 +3464,7 @@ func (screen *Screen) areaSplitFactor(e *rasm.InputEvent, ex, ey int) float32 {
 	minFac := minSize / float32(span)
 
 	if minFac < 0.5 {
-		return rasm.ClampF(fac, minFac, 1-minFac)
+		return core.ClampF(fac, minFac, 1-minFac)
 	}
 
 	return 0.5
@@ -3494,14 +3494,14 @@ func (screen *Screen) areaJoinUpdateData(e *rasm.InputEvent) {
 
 		screen.jd.sa2 = area
 
-		if rasm.AbsInt(screen.jd.startX-x) <= dragThreshold && rasm.AbsInt(screen.jd.startY-y) <= dragThreshold {
+		if core.AbsInt(screen.jd.startX-x) <= dragThreshold && core.AbsInt(screen.jd.startY-y) <= dragThreshold {
 			// We haven't moved enough to start a split.
 			screen.jd.splitFac = 0
 
 			return
 		}
 
-		if rasm.AbsInt(x-screen.jd.startX) > rasm.AbsInt(y-screen.jd.startY) {
+		if core.AbsInt(x-screen.jd.startX) > core.AbsInt(y-screen.jd.startY) {
 			screen.jd.splitDir = AxisV
 		} else {
 			screen.jd.splitDir = AxisH
@@ -3797,7 +3797,7 @@ func (screen *Screen) snapFractions(axis, mCursor, mMin, mSpan int) (int, int) {
 			continue
 		}
 
-		snapDistTest := rasm.AbsInt(mCursor - mCursorTest)
+		snapDistTest := core.AbsInt(mCursor - mCursorTest)
 		if snapDistBest >= snapDistTest {
 			snapDistBest = snapDistTest
 			mCursorFinal = mCursorTest
@@ -3838,7 +3838,7 @@ func (screen *Screen) snapAdjacent(axis, mCursor, mMin, mSpan, mCursorFinal, sna
 				continue
 			}
 
-			snapDistTest := rasm.AbsInt(mCursor - loc2)
+			snapDistTest := core.AbsInt(mCursor - loc2)
 			if snapDistBest >= snapDistTest {
 				snapDistBest = snapDistTest
 				mCursorFinal = loc2

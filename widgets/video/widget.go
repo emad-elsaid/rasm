@@ -14,6 +14,7 @@ import (
 	"weak"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
 	"github.com/emad-elsaid/rasm/internal/imagecache"
@@ -175,7 +176,7 @@ func (w *Video) Measure(rd *rasm.Renderer) (int, int) {
 		return w, h
 	}
 
-	return rasm.IRound(300 * rd.Px()), rasm.IRound(150 * rd.Px())
+	return core.IRound(300 * rd.Px()), core.IRound(150 * rd.Px())
 }
 
 // Draw paints only the current frame or poster inside the widget bounds.
@@ -295,7 +296,7 @@ func (v *Player) SetRate(rate float64) {
 		return
 	}
 
-	v.rate = rasm.ClampD(rate, 1.0/16.0, 16.0)
+	v.rate = core.ClampD(rate, 1.0/16.0, 16.0)
 }
 
 // SetLoop controls whether playback repeats at the end.
@@ -394,7 +395,7 @@ func (v *Player) SetVolume(volume float64) {
 		return
 	}
 
-	v.volume = float64(rasm.ClampF(float32(volume), 0, 1))
+	v.volume = float64(core.ClampF(float32(volume), 0, 1))
 }
 
 // Volume returns the gain from 0 to 1 before muting.

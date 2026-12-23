@@ -5,6 +5,7 @@ package tabs
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/widgets/column"
 )
 
@@ -55,7 +56,7 @@ func (*Tabs) WidgetInfo() rasm.Metadata {
 }
 
 func tabH(n *Tabs) int {
-	return rasm.IRound(1.25 * float32(rasm.RendererOf(n).Unit()))
+	return core.IRound(1.25 * float32(rasm.RendererOf(n).Unit()))
 }
 
 func tabChevronW(n *Tabs) int {
@@ -293,7 +294,7 @@ func drawTabs(rd *rasm.Renderer, n *Tabs, off, th int, rad float32) {
 				rasm.WidgetActiveColor(&style)
 			}
 
-			style = rd.ItemState(i, style, rasm.Btoi(hot)*rasm.STHover)
+			style = rd.ItemState(i, style, core.Btoi(hot)*rasm.STHover)
 			rd.RoundBox(float32(pos), y, float32(w), float32(th-2), rad, corners, rasm.RGBA(style.Inner))
 		}
 
@@ -314,7 +315,7 @@ func drawTabs(rd *rasm.Renderer, n *Tabs, off, th int, rad float32) {
 			style.Text = style.TextSel
 		}
 
-		style = rd.ItemState(-1-i, style, rasm.Btoi(i == n.Current)*rasm.STSelect)
+		style = rd.ItemState(-1-i, style, core.Btoi(i == n.Current)*rasm.STSelect)
 		rd.TextIn(rasm.R(pos, n.Y+2, w, th-2), s, style.Text, rasm.AlignCenter, false)
 
 		pos += w + 2
@@ -537,7 +538,7 @@ func (n *Strip) PaintOffset(rd *rasm.Renderer, off int) int {
 
 	visual := rd.Tween("scroll", float32(off), timing)
 
-	n.shown = rasm.IRound(visual)
+	n.shown = core.IRound(visual)
 
 	if visual == float32(off) {
 		n.paging = 0
@@ -603,10 +604,10 @@ func DrawChevron(rd *rasm.Renderer, x, y, w, h int, dir byte, hot bool) {
 		rasm.WidgetActiveColor(&wc)
 	}
 
-	wc = rd.ItemState(dir, wc, rasm.Btoi(hot)*rasm.STHover)
+	wc = rd.ItemState(dir, wc, core.Btoi(hot)*rasm.STHover)
 	rd.RoundBox(float32(x), float32(y), float32(w), float32(h), 0, 0, rasm.RGBA(wc.Inner))
 
-	size := rd.Tween(dir, float32(rasm.Btoi(hot)), rd.Theme.Motion.Hover)
+	size := rd.Tween(dir, float32(core.Btoi(hot)), rd.Theme.Motion.Hover)
 	rd.Tria(
 		float32(x)+float32(w)*0.5,
 		float32(y)+float32(h)*0.5,

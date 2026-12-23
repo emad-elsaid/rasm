@@ -9,6 +9,7 @@ import (
 	"sort"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/widgets/curve"
 )
 
@@ -153,11 +154,11 @@ func rampRemove(n *Ramp) {
 }
 
 func bandH(rd *rasm.Renderer) int {
-	return rasm.IRound(1.1 * float32(rd.Unit()))
+	return core.IRound(1.1 * float32(rd.Unit()))
 }
 
 func rampPosAt(n *Ramp, x int) float32 {
-	return rasm.ClampF(float32(x-n.X)/float32(max(1, n.W-1)), 0, 1)
+	return core.ClampF(float32(x-n.X)/float32(max(1, n.W-1)), 0, 1)
 }
 
 // Press selects the nearest stop or inserts one on Ctrl-click.
@@ -173,7 +174,7 @@ func (n *Ramp) Press(e *rasm.InputEvent) int {
 
 	best := d.active
 	for i := range d.pos {
-		if rasm.FAbs(d.pos[i]-pos) < rasm.FAbs(d.pos[best]-pos) {
+		if core.FAbs(d.pos[i]-pos) < core.FAbs(d.pos[best]-pos) {
 			best = i
 		}
 	}
@@ -195,7 +196,7 @@ func (n *Ramp) Drag(e *rasm.InputEvent) int {
 
 	pos := rampPosAt(n, e.X)
 	if rasm.EvCtrl(e) {
-		pos = rasm.FloorF(pos*10+0.5) / 10
+		pos = core.FloorF(pos*10+0.5) / 10
 	}
 
 	d.pos[d.drag] = pos
@@ -225,7 +226,7 @@ func (n *Ramp) Key(e *rasm.InputEvent) int {
 
 // Measure returns a six-unit width and rounded 1.6-unit height.
 func (n *Ramp) Measure(rd *rasm.Renderer) (int, int) {
-	return 6 * rd.Unit(), rasm.IRound(1.6 * float32(rd.Unit()))
+	return 6 * rd.Unit(), core.IRound(1.6 * float32(rd.Unit()))
 }
 
 // Draw paints the interpolated color band and stop handles.
@@ -270,7 +271,7 @@ func (n *Ramp) Draw(rd *rasm.Renderer) {
 
 func drawStop(n *Ramp, rd *rasm.Renderer, i, bh int, ts float32) {
 	d := &n.data
-	sx := float32(n.X + rasm.IRound(d.pos[i]*float32(n.W-1)))
+	sx := float32(n.X + core.IRound(d.pos[i]*float32(n.W-1)))
 	active := i == d.active
 	dark := [4]float32{0, 0, 0, 0.6}
 	white := [4]float32{1, 1, 1, 1}
@@ -344,7 +345,7 @@ func (n *Ramp) SetActivePos(pos float64) {
 		return
 	}
 
-	d.pos[d.active] = rasm.ClampF(float32(pos), 0, 1)
+	d.pos[d.active] = core.ClampF(float32(pos), 0, 1)
 
 	n.Invalidate()
 }
@@ -398,7 +399,7 @@ func Set(n *Ramp, pos []float32, rgba [][4]float32, count int) {
 	d.col = slices.Clone(rgba[:count])
 
 	for i := range d.pos {
-		d.pos[i] = rasm.ClampF(pos[i], 0, 1)
+		d.pos[i] = core.ClampF(pos[i], 0, 1)
 	}
 
 	d.active = 0
