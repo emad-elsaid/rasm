@@ -15,6 +15,50 @@ import (
 )
 
 func TestNew(t *testing.T) {
+	t.Run("drag to the right edge reaches the clip end", func(t *testing.T) {
+		w := waveform.New(nil, waveform.Opt{})
+
+		s := coretest.New(w, 100, 40)
+		defer s.Close()
+
+		s.Frame()
+		s.Press(99, 20, 0)
+		require.InDelta(t, 0.99, w.Cursor(), 1e-12)
+		s.Release(100, 20, 0)
+		require.InDelta(t, 1, w.Cursor(), 0)
+		require.Equal(t, uint32(0xffc863), s.Frame().Pixels()[99])
+	})
+	t.Run("timeline and waveform playheads share a pixel while scrubbing", func(t *testing.T) {
+		var line *timeline.Timeline
+
+		w := waveform.New(nil, waveform.Opt{OnSeek: func(f float64) {
+			line.SetCursor(8 + 100*f)
+		}})
+
+		line = timeline.New(timeline.Opt{OnSeek: func(at float64) {
+			w.SetCursor((at - 8) / 100)
+		}})
+		line.SetView(0, 120)
+		line.SetEvents([]timeline.Event{{Start: 8, Duration: 100, Child: w}})
+
+		s := coretest.New(line, 401, 100)
+		defer s.Close()
+
+		s.Frame()
+
+		for _, y := range []int{5, w.Y + 1} {
+			s.Press(40, y, 0)
+
+			white := s.Frame().Pixels()[40]
+
+			s.Motion(330, y, 0)
+			s.Release(330, y, 0)
+
+			pixels := s.Frame().Pixels()
+			require.Equal(t, white, pixels[330])
+			require.Equal(t, uint32(0xffc863), pixels[(w.Y+1)*401+330])
+		}
+	})
 	t.Run("asymmetric peaks survive downsampling and source reuse", func(t *testing.T) {
 		samples := make([]float32, 1000)
 

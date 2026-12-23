@@ -80,10 +80,10 @@ func (w *Waveform) Press(e *input.Event) int {
 	return w.Drag(e)
 }
 
-// Drag clamps seeks outside the clip to its endpoints.
+// Drag maps the full clip width to [0,1], reaching 1 at or beyond the right edge.
 func (w *Waveform) Drag(e *input.Event) int {
 	w.lastX = e.X
-	w.SetCursor(float64(e.X-w.X) / float64(max(1, w.W-1)))
+	w.SetCursor(float64(float32(e.X)-w.LayoutRect.Xmin) / float64(max(1, w.LayoutRect.W())))
 
 	if w.onSeek != nil {
 		w.onSeek(w.cursor)
@@ -126,7 +126,8 @@ func (w *Waveform) Draw(rd *rasm.Renderer) {
 	}
 
 	if !math.IsNaN(w.cursor) {
-		at := x + float32(math.Round(w.cursor*float64(w.W-1)))
+		pos := w.LayoutRect.Xmin + float32(w.cursor*float64(w.LayoutRect.W()))
+		at := float32(min(w.X+w.W-1, scalar.IRound(pos)))
 		rd.Fill(x, y, at-x, height, [4]uint8{104, 195, 250, 25})
 		rd.Fill(at, y, 1, height, [4]uint8{255, 200, 99, 255})
 	}
