@@ -21,6 +21,7 @@ linters:
     - funcorder
     - funlen
     - gocheckcompilerdirectives
+    - gochecknoinits
     - gocognit
     - gocritic
     - goheader
@@ -105,6 +106,14 @@ linters:
       branch-max-lines: 1
   exclusions:
     rules:
+      # Android's shared library starts the demo during initialization.
+      - path: '^cmd/androiddemo/main_android_arm64\.go$'
+        source: '^func init\(\) \{$'
+        linters: [gochecknoinits]
+      # Cocoa must lock the startup goroutine to the main thread.
+      - path: '^host/cocoa/application_darwin\.go$'
+        source: '^func init\(\) \{$'
+        linters: [gochecknoinits]
       - path: '^rect\.go$'
         source: '^type Rect struct'
         linters: [recvcheck]
