@@ -19,7 +19,8 @@ import (
 func kernelTypes(t *testing.T) *types.Package {
 	t.Helper()
 
-	out, err := exec.Command("go", "list", "-export", "-f", "{{.ImportPath}} {{.Export}}", ".").Output()
+	cmd := exec.CommandContext(t.Context(), "go", "list", "-export", "-f", "{{.ImportPath}} {{.Export}}", ".")
+	out, err := cmd.Output()
 	require.NoError(t, err)
 
 	path, archive, ok := strings.Cut(strings.TrimSpace(string(out)), " ")

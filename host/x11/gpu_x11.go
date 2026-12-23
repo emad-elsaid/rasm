@@ -148,8 +148,8 @@ func rendererPlan(api string, forced bool, depth int) ([]selection.RendererOptio
 	return selection.PlanRenderers(api, selection.X11, RendererCandidates())
 }
 
-// debugGPU reports renderer setup under the host's debug switches.
-func debugGPU(format string, args ...any) {
+// debugGPUf reports renderer setup under the host's debug switches.
+func debugGPUf(format string, args ...any) {
 	if os.Getenv("RASM_X11_DEBUG") == "" && os.Getenv("RASM_HOST_DEBUG") == "" {
 		return
 	}

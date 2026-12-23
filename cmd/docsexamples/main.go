@@ -9,11 +9,13 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -131,7 +133,10 @@ func buildWasm(root string, progs []program, full bool) error {
 
 	defer func() { _ = os.RemoveAll(stage) }()
 
-	cmd := exec.Command("go", "build", "-ldflags=-s -w", "-o", ".", "--")
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+
+	cmd := exec.CommandContext(ctx, "go", "build", "-ldflags=-s -w", "-o", ".", "--")
 
 	cmd.Dir = stage
 
@@ -150,11 +155,19 @@ func buildWasm(root string, progs []program, full bool) error {
 		return fmt.Errorf("wasm build failed: %w", err)
 	}
 
-	runtime, err := wasmExec()
+	runtime, err := wasmExec(ctx)
 	if err != nil {
 		return err
 	}
 
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	return publishWasm(runtime, stage, outDir, progs, full)
+}
+
+func publishWasm(runtime, stage, outDir string, progs []program, full bool) error {
 	if err := copyRuntime(runtime, outDir); err != nil {
 		return fmt.Errorf("copy wasm_exec.js: %w", err)
 	}
@@ -200,8 +213,8 @@ func pruneWasm(dir string, progs []program) error {
 }
 
 // wasmExec finds wasm_exec.js in the active Go toolchain.
-func wasmExec() (string, error) {
-	out, err := exec.Command("go", "env", "GOROOT").Output()
+func wasmExec(ctx context.Context) (string, error) {
+	out, err := exec.CommandContext(ctx, "go", "env", "GOROOT").Output()
 	if err != nil {
 		return "", fmt.Errorf("go env GOROOT: %w", err)
 	}

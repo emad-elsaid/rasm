@@ -25,7 +25,7 @@ func TestGlAPI_BuildProgram(t *testing.T) {
 		require.NoError(t, os.WriteFile(vert, []byte(frame.VertexShaderES), 0o600))
 		require.NoError(t, os.WriteFile(frag, []byte(frame.FragmentShaderES), 0o600))
 
-		cmd := exec.Command("glslangValidator", "-l", "sink.vert", "sink.frag")
+		cmd := exec.CommandContext(t.Context(), "glslangValidator", "-l", "sink.vert", "sink.frag")
 
 		cmd.Dir = dir
 

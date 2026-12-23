@@ -252,8 +252,8 @@ func (h *hostState) err() error {
 	return h.openErr
 }
 
-// debugLog reports protocol setup when RASM_WAYLAND_DEBUG is set.
-func debugLog(format string, args ...any) {
+// debugLogf reports protocol setup when RASM_WAYLAND_DEBUG is set.
+func debugLogf(format string, args ...any) {
 	if os.Getenv("RASM_WAYLAND_DEBUG") != "" {
 		fmt.Fprintf(os.Stderr, "rasm wayland: "+format+"\n", args...)
 	}
@@ -769,7 +769,7 @@ func (h *hostState) roleCreate(win *Window) {
 			return
 		}
 
-		debugLog("layer surface: %v", err)
+		debugLogf("layer surface: %v", err)
 	}
 
 	xs, err := h.wmBase.GetXdgSurface(surface)
@@ -1183,7 +1183,7 @@ func (h *hostState) dispatchMsg(sender, opcode uint32, fd int, data []byte) {
 		return
 	}
 
-	debugLog("event %d for unknown object %d", opcode, sender)
+	debugLogf("event %d for unknown object %d", opcode, sender)
 
 	if fd >= 0 {
 		_ = unix.Close(fd)
@@ -1213,7 +1213,7 @@ func (h *hostState) setPendingFD(fd int) {
 func safeDispatch(d wl.Dispatcher, opcode uint32, fd int, data []byte) {
 	defer func() {
 		if r := recover(); r != nil {
-			debugLog("dropped malformed message %d: %v", opcode, r)
+			debugLogf("dropped malformed message %d: %v", opcode, r)
 
 			if fd >= 0 {
 				_ = unix.Close(fd)
@@ -2601,7 +2601,7 @@ func (w *Window) setupVulkanWith(ww, hh int, makePresenter func(int, int) (gpuFr
 
 		w.vkInfo = b.Info().String()
 		w.mu.Unlock()
-		debugLog("Vulkan presenter: %s", b.Info())
+		debugLogf("Vulkan presenter: %s", b.Info())
 	}
 
 	return nil
@@ -2673,7 +2673,7 @@ func (w *Window) gpuFailed(err error) {
 	w.full = true
 	w.renderPending = true
 	w.mu.Unlock()
-	debugLog("Vulkan present failed: %v", err)
+	debugLogf("Vulkan present failed: %v", err)
 }
 
 // surfacePx converts a surface-local coordinate to raster pixels.
@@ -2859,7 +2859,7 @@ func (h *hostState) openDisplay() bool {
 	h.queue = make(chan queuedEvent, 256)
 
 	display.SetErrorHandler(func(e wl.DisplayErrorEvent) {
-		debugLog("display error on object %d: %s", e.ObjectId, e.Message)
+		debugLogf("display error on object %d: %s", e.ObjectId, e.Message)
 		h.setErr(fmt.Errorf("wayland: protocol error on object %d: %s", e.ObjectId, e.Message))
 	})
 
@@ -2872,7 +2872,7 @@ func (h *hostState) openDisplay() bool {
 
 	h.registry = registry
 	registry.SetGlobalHandler(func(e wl.RegistryGlobalEvent) {
-		debugLog("global %s v%d", e.Interface, e.Version)
+		debugLogf("global %s v%d", e.Interface, e.Version)
 		h.registryGlobal(e.Name, e.Interface, e.Version)
 	})
 	registry.SetGlobalRemoveHandler(func(e wl.RegistryGlobalRemoveEvent) {
@@ -2944,7 +2944,7 @@ func (h *hostState) roundtrip() error {
 
 	for !done {
 		if err := h.dispatchOne(); err != nil {
-			debugLog("roundtrip dispatch: %v (openErr %v)", err, h.err())
+			debugLogf("roundtrip dispatch: %v (openErr %v)", err, h.err())
 
 			return err
 		}
@@ -2961,7 +2961,7 @@ func (h *hostState) bindGlobal(name uint32, iface string, version uint32, obj wl
 func (h *hostState) registryGlobal(name uint32, iface string, version uint32) {
 	bind := func(obj wl.Proxy, iface string, v uint32) {
 		if err := h.bindGlobal(name, iface, v, obj); err != nil {
-			debugLog("bind %s v%d: %v", iface, v, err)
+			debugLogf("bind %s v%d: %v", iface, v, err)
 		}
 	}
 	switch iface {
@@ -3396,7 +3396,7 @@ func (h *hostState) applyCursor(win *Window) {
 
 	if h.ensureCursorShape() {
 		if err := h.cursorShapeDev.SetShape(h.pointerSerial, cursorShapeFor(c)); err != nil {
-			debugLog("cursor shape: %v", err)
+			debugLogf("cursor shape: %v", err)
 		}
 
 		return
@@ -3447,7 +3447,7 @@ func (h *hostState) cursorThemeEnsure() bool {
 
 	theme, err := cursor.LoadTheme(os.Getenv("XCURSOR_THEME"), size*h.cursorScale, h.shm)
 	if err != nil {
-		debugLog("cursor theme: %v", err)
+		debugLogf("cursor theme: %v", err)
 
 		return false
 	}
@@ -3477,7 +3477,7 @@ func (h *hostState) ensureCursorShape() bool {
 
 	// get_pointer(new_id, pointer)
 	if err := writeIDs(h.cursorShapeManager, 1, dev.ID(), h.pointer.ID()); err != nil {
-		debugLog("cursor shape device: %v", err)
+		debugLogf("cursor shape device: %v", err)
 
 		return false
 	}
@@ -3564,7 +3564,7 @@ func (h *hostState) waitFirstDmabuf(win *Window, s *dmabufSet) {
 
 			h.deferred = append(h.deferred, event)
 		case <-timer.C:
-			debugLog("first dmabuf pending; using readback until the compositor replies")
+			debugLogf("first dmabuf pending; using readback until the compositor replies")
 
 			return
 		case <-h.readerDone:
@@ -3611,7 +3611,7 @@ func (h *hostState) dmaTry(win *Window, src dmabufSource, s *dmabufSet) {
 func (h *hostState) dmaCreate(win *Window, src dmabufSource, s *dmabufSet, mod uint64) bool {
 	imgs, err := src.NewDmabufImages(s.w, s.h, dmabufBuffers, drmFormatARGB8888, []uint64{mod})
 	if err != nil {
-		debugLog("dmabuf images for modifier %#x: %v", mod, err)
+		debugLogf("dmabuf images for modifier %#x: %v", mod, err)
 
 		return false
 	}
@@ -3649,7 +3649,7 @@ func (h *hostState) dmaCreate(win *Window, src dmabufSource, s *dmabufSet, mod u
 		}
 
 		if err := h.dmabufCreateAsync(s, drmFormatARGB8888, mod, planes, done); err != nil {
-			debugLog("dmabuf create: %v", err)
+			debugLogf("dmabuf create: %v", err)
 			done(nil, false)
 		}
 	}
@@ -3684,7 +3684,7 @@ func (h *hostState) dmaCreated(win *Window, src dmabufSource, s *dmabufSet, i in
 
 func (h *hostState) dmaFinish(win *Window, src dmabufSource, s *dmabufSet) {
 	if s.failed {
-		debugLog("compositor rejected dmabuf modifier %#x", s.mod)
+		debugLogf("compositor rejected dmabuf modifier %#x", s.mod)
 
 		for _, b := range s.bufs {
 			h.dmabufBufDestroy(b)
@@ -3717,7 +3717,7 @@ func (h *hostState) dmaFinish(win *Window, src dmabufSource, s *dmabufSet) {
 	}
 
 	win.mu.Unlock()
-	debugLog("%s", info)
+	debugLogf("%s", info)
 	h.signal()
 }
 
@@ -3755,7 +3755,7 @@ func (h *hostState) dmaOffFor(win *Window, src dmabufSource, reason error) {
 
 	win.dmaOff, win.dmaInfo = true, info
 	win.mu.Unlock()
-	debugLog("%s", info)
+	debugLogf("%s", info)
 }
 
 // dmaDemote schedules a full readback frame after a zero-copy failure.
@@ -3767,7 +3767,7 @@ func (h *hostState) dmaDemote(win *Window, err error) {
 	win.dmaInfo = "readback (zero-copy failed: " + err.Error() + ")"
 	win.full, win.renderPending = true, true
 	win.mu.Unlock()
-	debugLog("%s", win.dmaInfo)
+	debugLogf("%s", win.dmaInfo)
 }
 
 // presentDmabuf attaches the image just rendered into buffer i.
@@ -3839,7 +3839,7 @@ func (h *hostState) setupDmabuf(bind func(wl.Proxy, string, uint32), version uin
 		h.display.Context().Register(fb)
 
 		if err := writeIDs(d, 2, fb.ID()); err != nil { // get_default_feedback
-			debugLog("dmabuf feedback: %v", err)
+			debugLogf("dmabuf feedback: %v", err)
 			h.display.Context().Unregister(fb)
 
 			return
@@ -4423,7 +4423,7 @@ func (h *hostState) touchMotion(e wl.TouchMotionEvent) {
 
 func (h *hostState) installKeymap(fd, size int, format uint32) {
 	if fd < 0 {
-		debugLog("keymap without fd")
+		debugLogf("keymap without fd")
 
 		return
 	}
@@ -4431,14 +4431,14 @@ func (h *hostState) installKeymap(fd, size int, format uint32) {
 	defer func() { _ = unix.Close(fd) }()
 
 	if format != uint32(wl.KeyboardKeymapFormatXkbV1) || size <= 0 {
-		debugLog("keymap format %d size %d", format, size)
+		debugLogf("keymap format %d size %d", format, size)
 
 		return
 	}
 
 	data, err := unix.Mmap(fd, 0, size, unix.PROT_READ, unix.MAP_PRIVATE)
 	if err != nil {
-		debugLog("keymap mmap fd %d size %d: %v", fd, size, err)
+		debugLogf("keymap mmap fd %d size %d: %v", fd, size, err)
 
 		return
 	}
@@ -4456,7 +4456,7 @@ func (h *hostState) installKeymap(fd, size int, format uint32) {
 
 	keymap, err := h.xkbContext.NewKeymapFromString(data[:n], xkb.KeymapFormatTextV1)
 	if err != nil {
-		debugLog("keymap parse (%d bytes): %v", n, err)
+		debugLogf("keymap parse (%d bytes): %v", n, err)
 
 		return
 	}
@@ -4719,7 +4719,7 @@ func (h *hostState) setupPrimary() {
 	h.display.Context().Register(d)
 
 	if err := writeIDs(h.primaryManager, 1, d.ID(), h.seat.ID()); err != nil { // get_device
-		debugLog("primary selection: %v", err)
+		debugLogf("primary selection: %v", err)
 
 		return
 	}
@@ -4913,7 +4913,7 @@ func (h *hostState) setupTextInput() {
 
 	// get_text_input(new_id, seat) is opcode 1 (0 is destroy)
 	if err := writeIDs(h.textInputManager, 1, ti.ID(), h.seat.ID()); err != nil {
-		debugLog("text input: %v", err)
+		debugLogf("text input: %v", err)
 		h.display.Context().Unregister(ti)
 
 		return

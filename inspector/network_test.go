@@ -24,7 +24,7 @@ func (r *responseTransport) CloseIdleConnections() {
 }
 
 func (*responseTransport) RoundTrip(*http.Request) (*http.Response, error) {
-	return &http.Response{StatusCode: 201, Body: io.NopCloser(strings.NewReader("untouched"))}, nil
+	return &http.Response{StatusCode: http.StatusCreated, Body: io.NopCloser(strings.NewReader("untouched"))}, nil
 }
 
 func TestWindow_Transport(t *testing.T) {
@@ -53,7 +53,12 @@ func TestWindow_Transport(t *testing.T) {
 	})
 
 	send := func() {
-		resp, err := client.Get("https://user:secret@example.org/items?id=private")
+		req, err := http.NewRequestWithContext(
+			t.Context(), http.MethodGet, "https://user:secret@example.org/items?id=private", nil,
+		)
+		require.NoError(t, err)
+
+		resp, err := client.Do(req)
 		require.NoError(t, err)
 
 		defer func() { require.NoError(t, resp.Body.Close()) }()
@@ -70,7 +75,7 @@ func TestWindow_Transport(t *testing.T) {
 
 	record := tools.view.network.records[0]
 	require.Equal(t, "https://example.org/items", record.url)
-	require.Equal(t, 201, record.status)
+	require.Equal(t, http.StatusCreated, record.status)
 
 	t.Run("incoming requests preserve selected record", func(t *testing.T) {
 		tools.view.tabs.Select(7)

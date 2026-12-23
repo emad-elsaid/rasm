@@ -967,8 +967,8 @@ func TestBackend_InitSink(t *testing.T) {
 		command  *exec.Cmd
 		embedded string
 	}{
-		{exec.Command("glslc", "--target-env=vulkan1.1", "-O", "-o", "-", "shaders/sink.vert"), vertSPV},
-		{exec.Command("glslc", "--target-env=vulkan1.1", "-O", "-o", "-", "shaders/sink.frag"), fragSPV},
+		{exec.CommandContext(t.Context(), "glslc", "--target-env=vulkan1.1", "-O", "-o", "-", "shaders/sink.vert"), vertSPV},
+		{exec.CommandContext(t.Context(), "glslc", "--target-env=vulkan1.1", "-O", "-o", "-", "shaders/sink.frag"), fragSPV},
 	} {
 		var log bytes.Buffer
 
@@ -983,7 +983,7 @@ func TestBackend_InitSink(t *testing.T) {
 func shaderAssembly(t *testing.T, code []byte) []string {
 	t.Helper()
 
-	cmd := exec.Command("spirv-dis", "--raw-id")
+	cmd := exec.CommandContext(t.Context(), "spirv-dis", "--raw-id")
 
 	cmd.Stdin = bytes.NewReader(code)
 

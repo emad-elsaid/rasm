@@ -286,15 +286,15 @@ func TestWindow_DragStart(t *testing.T) {
 			}
 
 			wait("frame", func() bool { return win.frameCB == nil })
-			cursor(exec.Command("swaymsg", "seat seat0 cursor set 512 384"))
+			cursor(exec.CommandContext(t.Context(), "swaymsg", "seat seat0 cursor set 512 384"))
 			wait("pointer focus", func() bool { return h.pointerWin == win })
-			cursor(exec.Command("swaymsg", "seat seat0 cursor press button1"))
+			cursor(exec.CommandContext(t.Context(), "swaymsg", "seat seat0 cursor press button1"))
 
-			defer cursor(exec.Command("swaymsg", "seat seat0 cursor release button1"))
+			defer cursor(exec.CommandContext(t.Context(), "swaymsg", "seat seat0 cursor release button1"))
 
 			wait("press", func() bool { return h.buttons == input.Button1 })
 			require.True(t, win.DragStart("hello", []string{"file:///tmp/a"}))
-			cursor(exec.Command("swaymsg", "seat seat0 cursor move 1 0"))
+			cursor(exec.CommandContext(t.Context(), "swaymsg", "seat seat0 cursor move 1 0"))
 			wait("drag entry", func() bool { return h.drag != nil && h.drag.win == win })
 
 			return

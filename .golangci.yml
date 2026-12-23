@@ -3,8 +3,11 @@ version: "2"
 linters:
   enable:
     - asasalint
+    - asciicheck
     - bidichk
     - bodyclose
+    - containedctx
+    - contextcheck
     - depguard
     - dupl
     - dupword
@@ -12,6 +15,7 @@ linters:
     - errchkjson
     - errorlint
     - exhaustive
+    - fatcontext
     - forbidigo
     - forcetypeassert
     - funcorder
@@ -20,6 +24,8 @@ linters:
     - gocognit
     - gocritic
     - goheader
+    - gomoddirectives
+    - goprintffuncname
     - gosec
     - iface
     - intrange
@@ -28,20 +34,25 @@ linters:
     - mirror
     - misspell
     - modernize
+    - musttag
     - nakedret
     - nestif
     - nilerr
     - nilnesserr
+    - noctx
     - nolintlint
     - perfsprint
     - prealloc
     - predeclared
+    - reassign
     - recvcheck
     - revive
+    - testableexamples
     - testifylint
     - thelper
     - unconvert
     - unparam
+    - usestdlibvars
     - usetesting
     - wastedassign
     - whitespace

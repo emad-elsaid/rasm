@@ -16,9 +16,9 @@ import (
 )
 
 type pkg struct {
-	ImportPath string
-	Imports    []string
-	Deps       []string
+	ImportPath string   `json:"ImportPath"`
+	Imports    []string `json:"Imports"`
+	Deps       []string `json:"Deps"`
 }
 
 func moduleImports(t *testing.T, env ...string) map[string][]string {
@@ -28,7 +28,7 @@ func moduleImports(t *testing.T, env ...string) map[string][]string {
 		t.Skip("go not available")
 	}
 
-	cmd := exec.Command("go", "list", "-json=ImportPath,Imports,Deps", "./...")
+	cmd := exec.CommandContext(t.Context(), "go", "list", "-json=ImportPath,Imports,Deps", "./...")
 
 	cmd.Dir = "../.."
 
@@ -92,7 +92,7 @@ func TestBoundaries(t *testing.T) {
 		out, err := filepath.Abs(filepath.Join(t.TempDir(), "hello.wasm"))
 		require.NoError(t, err)
 
-		cmd := exec.Command("go", "build", "-ldflags=-s -w")
+		cmd := exec.CommandContext(t.Context(), "go", "build", "-ldflags=-s -w")
 
 		cmd.Args = append(cmd.Args, "-o", out, "./docs/examples/hello")
 		cmd.Dir = "../.."

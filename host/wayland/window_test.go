@@ -469,7 +469,7 @@ func TestHostState_ProcessQueue(t *testing.T) {
 
 func TestHostState_Disconnect(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "wl")
-	listener, err := net.Listen("unix", path)
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", path)
 	require.NoError(t, err)
 
 	defer func() { _ = listener.Close() }()
@@ -514,7 +514,7 @@ func TestHostState_Disconnect(t *testing.T) {
 
 func TestHostState_BindOutput(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "wl-outputs")
-	listener, err := net.Listen("unix", path)
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", path)
 	require.NoError(t, err)
 
 	defer func() { _ = listener.Close() }()
@@ -549,7 +549,7 @@ func TestHostState_WaitConfigure(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("XDG_RUNTIME_DIR", dir)
 
-	ln, err := net.Listen("unix", filepath.Join(dir, "wl-silent"))
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", filepath.Join(dir, "wl-silent"))
 	require.NoError(t, err)
 
 	defer func() { _ = ln.Close() }()

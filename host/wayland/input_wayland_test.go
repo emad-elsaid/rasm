@@ -100,7 +100,7 @@ func testDisplay(t *testing.T) *wl.Display {
 	t.Helper()
 
 	path := filepath.Join(t.TempDir(), "wl")
-	listener, err := net.Listen("unix", path)
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", path)
 	require.NoError(t, err)
 
 	t.Cleanup(func() { _ = listener.Close() })

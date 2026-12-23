@@ -92,13 +92,13 @@ func (state *bounceState) Press(e *input.Event) int {
 	}
 
 	state.Invalidate()
-	state.demo.flash("custom ball spawned at %.0f,%.0f", x, y)
+	state.demo.flashf("custom ball spawned at %.0f,%.0f", x, y)
 
 	return 1
 }
 
 func (state *bounceState) Wheel(e *input.Event) int {
-	state.demo.flash("custom wheel %.1f", e.WheelY)
+	state.demo.flashf("custom wheel %.1f", e.WheelY)
 
 	return 1
 }

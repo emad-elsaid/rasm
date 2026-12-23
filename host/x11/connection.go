@@ -6,6 +6,7 @@ package x11
 
 import (
 	"bufio"
+	"context"
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
@@ -160,7 +161,7 @@ func connectDisplay() (*xgb.Conn, error) {
 		return nil, err
 	}
 
-	socket, err := net.Dial(d.network, d.address)
+	socket, err := (&net.Dialer{}).DialContext(context.Background(), d.network, d.address)
 	if err != nil {
 		return nil, err
 	}

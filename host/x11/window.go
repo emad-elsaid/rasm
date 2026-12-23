@@ -2624,7 +2624,7 @@ func (w *Window) setupGL(xid xproto.Window, ww, hh int, visual uint32, r *gpu.Ra
 	w.mu.Unlock()
 	r.AttachSink(back.Sink())
 	r.Invalidate()
-	debugGPU("GL presenter %s", back.Info())
+	debugGPUf("GL presenter %s", back.Info())
 
 	return nil
 }
@@ -2663,7 +2663,7 @@ func (w *Window) setupVulkan(xid xproto.Window, ww, hh int, r *gpu.Raster) error
 	w.mu.Unlock()
 	r.AttachSink(back.Sink())
 	r.Invalidate()
-	debugGPU("Vulkan presenter %s", back.Info())
+	debugGPUf("Vulkan presenter %s", back.Info())
 
 	return nil
 }

@@ -411,7 +411,7 @@ func checkWidgetOwnership(t *testing.T, kernel *types.Scope, ptr *types.Pointer)
 func widgetImporter(t *testing.T, demos []string) func(*testing.T, string) *types.Package {
 	t.Helper()
 
-	cmd := exec.Command("go", "list", "-deps", "-export", "-f", "{{.ImportPath}} {{.Export}}",
+	cmd := exec.CommandContext(t.Context(), "go", "list", "-deps", "-export", "-f", "{{.ImportPath}} {{.Export}}",
 		"./widgets/...")
 
 	for _, demo := range demos {
