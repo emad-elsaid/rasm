@@ -230,6 +230,7 @@ export default defineConfig({
           items: [
             { text: 'Theming', link: '/guide/theming' },
             { text: 'Headless Testing', link: '/guide/testing' },
+            { text: 'Performance', link: '/guide/performance' },
             { text: 'Raw Rasm and gpu', link: '/guide/raw-rasm' },
             { text: 'Hosts', link: '/guide/hosts' },
             { text: 'Build for Android', link: '/guide/android' },

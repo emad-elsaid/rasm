@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 results=$(mktemp)
 trap 'rm -f "$results"' EXIT
-files=(./widgets/*/widget.go ./docs/examples/*/*/widget.go)
+files=(./widgets/*/widget.go)
 packages=("${files[@]%/widget.go}")
 samples=0
 if [[ ${1:-} == --check-budget ]]; then
@@ -21,7 +21,7 @@ awk '
   }
 ' "$results" | sort -k1,1 -k2,2 -k3,3n | awk -v samples="$samples" -v packages="${packages[*]}" '
   {count[$1,$2]++}
-  samples && $1 ~ /^\.\/widgets\// && $2 == "BenchmarkWidget/paint" && count[$1,$2] == (samples+1)/2 {
+  samples && $2 == "BenchmarkWidget/paint" && count[$1,$2] == (samples+1)/2 {
     if ($3 > 1000000) {
       printf "%s: median paint %.0f ns/op exceeds 1 ms\n", $1, $3
       failed=1

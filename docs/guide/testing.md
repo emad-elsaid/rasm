@@ -39,6 +39,9 @@ doesn't verify Android output. Separate tests check GPU presentation.
 Windows file browser tests require permission to create symbolic links.
 Use Developer Mode or an elevated shell.
 
+## Widget benchmarks
+
+See [Performance](./performance) for build, layout, and paint times by widget.
 For reproducible comparisons, run these commands from the repository root,
 on the same idle machine and Go version, before and after the change:
 
@@ -59,8 +62,7 @@ go test ./widgets/timeline -run '^$' -bench '^BenchmarkWidget$' -benchmem
 
 Run `scripts/benchmark-widgets --check-budget` to reproduce the CI check.
 Each push and pull request must keep the median paint time at or below
-1 ms for every built-in widget in `widgets/`. The examples report timings
-without a limit.
+1 ms for every built-in widget in `widgets/`.
 
 The check draws one frame before timing starts. It then measures seven
 50 ms samples, one package at a time with `GOMAXPROCS=1`. Each sample

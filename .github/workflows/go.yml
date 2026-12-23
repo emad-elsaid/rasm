@@ -87,7 +87,8 @@ jobs:
         run: |
           scripts/benchmark-widgets --check-budget > "$RUNNER_TEMP/widgets.txt"
           if [[ -f .base/scripts/benchmark-widgets ]]; then
-            (cd .base && scripts/benchmark-widgets -cpu=1 -count=7 -benchtime=50ms) > "$RUNNER_TEMP/widgets-base.txt"
+            cp scripts/benchmark-widgets .base/scripts/benchmark-widgets
+            .base/scripts/benchmark-widgets -cpu=1 -count=7 -benchtime=50ms > "$RUNNER_TEMP/widgets-base.txt"
             go run golang.org/x/perf/cmd/benchstat@v0.0.0-20261209194708-331cfee220ce \
               "$RUNNER_TEMP/widgets-base.txt" "$RUNNER_TEMP/widgets.txt" > "$RUNNER_TEMP/widgets.diff"
             echo '### Widget benchmarks' >> "$GITHUB_STEP_SUMMARY"
