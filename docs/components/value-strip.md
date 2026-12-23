@@ -11,5 +11,5 @@ Drag up toward bright orange or down toward black. The **V** reading shows brigh
 :::
 
 ::: details Store and display hue, saturation, and value
-<<< @/examples/example/hsv.go
+<<< @/examples/example/hsv_color.go
 :::

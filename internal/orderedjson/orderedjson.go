@@ -26,42 +26,11 @@ const (
 	Object
 )
 
-// Member pairs an object key with its value in source order.
-type Member struct {
-	Key string
-	Val Value
-}
-
-// Value holds a JSON scalar, array or ordered object.
-type Value struct {
-	Kind Kind
-	Str  string
-	Num  float64
-	B    bool
-	Arr  []Value
-	Obj  []Member
-}
-
 const (
 	maxInput  = 16 << 20
 	maxValues = 200000
 	maxDepth  = 32
 )
-
-// Get returns the first member matching key, or nil if absent.
-func (v *Value) Get(key string) *Value {
-	if v == nil || v.Kind != Object {
-		return nil
-	}
-
-	for i := range v.Obj {
-		if v.Obj[i].Key == key {
-			return &v.Obj[i].Val
-		}
-	}
-
-	return nil
-}
 
 type parser struct {
 	dec   *json.Decoder

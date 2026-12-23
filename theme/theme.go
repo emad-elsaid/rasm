@@ -6,17 +6,6 @@ import "time"
 
 //go:generate go run ../scripts/presets.go
 
-// Transition eases out unless Smooth requests ease-in-out; nonpositive durations snap.
-type Transition struct {
-	Duration time.Duration
-	Smooth   bool
-}
-
-// Motion groups the interaction timings of a theme.
-type Motion struct {
-	Press, Hover, Color, Switch, Selection, Expansion, Reorder Transition
-}
-
 // DefaultMotion returns the shared control timings for both presets.
 func DefaultMotion() Motion {
 	return Motion{
@@ -28,19 +17,6 @@ func DefaultMotion() Motion {
 		Expansion: Transition{Duration: 200 * time.Millisecond},
 		Reorder:   Transition{Duration: 220 * time.Millisecond},
 	}
-}
-
-// WCol defines widget colors, shading and border styles.
-type WCol struct {
-	Outline, OutlineSel, Inner, InnerSel, Item, Text, TextSel [4]uint8
-	Shaded                                                    uint8
-	Shadetop                                                  int16
-	Shadedown                                                 int16
-	Roundness                                                 float32
-
-	BorderExtra   float32 // the outline is 1 + this wide; <= -1: no outline
-	SquareCorners uint8   // Corners that remain square regardless of layout.
-	NoEmboss      uint8   // nonzero: no emboss line under the widget
 }
 
 // Theme defines widget styles and interface colors.

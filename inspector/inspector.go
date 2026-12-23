@@ -49,13 +49,6 @@ const (
 	networkTab
 )
 
-// Stats describes one render pass; elapsed time ends at raster submission.
-type Stats struct {
-	Elapsed, Layout, Paint, Submit time.Duration
-	Layouts, Draws, Pixels         int
-	Regions                        []rasm.Rect
-}
-
 type span struct {
 	phase rasm.Phase
 	start time.Time

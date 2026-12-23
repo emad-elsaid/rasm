@@ -4,26 +4,12 @@
 package imagecache
 
 import (
-	"time"
 	"unsafe"
 
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
 )
 
 const defaultBudget = 256 << 20
-
-// Stats summarizes memory use, pending requests and decode activity.
-type Stats struct {
-	Bytes      int64
-	Budget     int64
-	Entries    int
-	Pending    int
-	Decoded    int
-	Failed     int
-	Cancelled  int
-	Evicted    int
-	DecodeTime time.Duration
-}
 
 type key struct {
 	source string
@@ -39,14 +25,6 @@ type entry struct {
 	prev   *entry
 	next   *entry
 	req    *Request
-}
-
-// Request reserves a single decode until Poll publishes its result.
-type Request struct {
-	entry    *entry
-	target   imbuf.ImageFit
-	ib       *imbuf.ImBuf
-	duration time.Duration
 }
 
 // Store keeps recently used images for at least two frames.
@@ -264,24 +242,4 @@ func (c *Store) rekey(e *entry, target imbuf.ImageFit) {
 
 	e.target = target
 	c.entries[keyOf(e.source, e.target)] = e
-}
-
-// Decode reads the source outside the lock and prepares the result for Complete.
-func (req *Request) Decode(
-	set *imbuf.Decoders, data []byte, decode func(string, imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit),
-) {
-	start := time.Now()
-
-	switch {
-	case data != nil:
-		req.ib, req.target = decodeBytes(set, data, req.target)
-	case decode != nil:
-		req.ib, req.target = decode(req.entry.source, req.target)
-	default:
-		if encoded, err := ReadFile(nil, req.entry.source); err == nil {
-			req.ib, req.target = decodeBytes(set, encoded, req.target)
-		}
-	}
-
-	req.duration = time.Since(start).Truncate(time.Microsecond)
 }

@@ -11,5 +11,5 @@ Drag around the wheel to change hue. Move toward the center to lower saturation.
 :::
 
 ::: details Track and display hue, saturation, and value
-<<< @/examples/example/hsv.go
+<<< @/examples/example/hsv_color.go
 :::

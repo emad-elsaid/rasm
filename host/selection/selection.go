@@ -57,35 +57,6 @@ const (
 	ErrRendererUnsupported sentinel = "selection: renderer unsupported on host"
 )
 
-// HostOption is one host candidate and its availability.
-type HostOption struct {
-	Name      string
-	Available bool
-	Detail    string
-}
-
-// RendererOption is one renderer candidate and its availability.
-type RendererOption struct {
-	Name      string
-	Available bool
-	Detail    string
-}
-
-// HostInfo is the resolved host plus the ordered candidates.
-type HostInfo struct {
-	Mode       string
-	Name       string
-	Candidates []HostOption
-}
-
-// RendererInfo is the resolved renderer plus the ordered candidates.
-type RendererInfo struct {
-	Mode       string
-	Host       string
-	Name       string
-	Candidates []RendererOption
-}
-
 // Selection is the resolved host and renderer for one window.
 type Selection struct {
 	Host     HostInfo

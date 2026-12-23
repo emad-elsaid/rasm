@@ -17,22 +17,6 @@ const (
 	timerFrame          = -1 // widget frames
 )
 
-// InputEvent describes input at a node in window and node-relative coordinates.
-type InputEvent struct {
-	X, Y           int // window
-	Lx, Ly         int // relative to the node
-	Dx, Dy         int // since press
-	Mods           int
-	Button         int // pressed or released button; zero for other events
-	Delta          int
-	Inside         bool
-	Dragged        bool
-	Text           string
-	Keysym         string
-	WheelX, WheelY float32 // precise scroll deltas
-	Phase          int     // how a scroll came
-}
-
 // EvShift reports whether Shift was held during the event.
 func EvShift(e *InputEvent) bool {
 	return e.Mods&Shift != 0
@@ -70,13 +54,6 @@ func KeysymIs(keysym, name string) bool {
 	}
 
 	return true
-}
-
-// KeyBinding associates a key and its modifiers with a callback reference.
-type KeyBinding struct {
-	Mods   int
-	Keysym string
-	Ref    any
 }
 
 // ComboParse splits a shortcut into modifiers and a key name; "ctrl++" binds the plus key.

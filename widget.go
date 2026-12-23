@@ -3,9 +3,6 @@
 package rasm
 
 import (
-	"slices"
-	"time"
-
 	"github.com/emad-elsaid/rasm/icons"
 )
 
@@ -38,24 +35,6 @@ type Widget interface {
 // WidgetInfoProvider supplies defaults when a widget first enters the tree.
 type WidgetInfoProvider interface {
 	WidgetInfo() Metadata
-}
-
-// Metadata describes one widget's appearance and interaction policy.
-type Metadata struct {
-	Name       string
-	Overhang   float32 // widget units drawn outside the rect
-	Flags      int     // Cls*
-	Caps       Capability
-	A11yRole   int // Role*
-	Cursor     int // hover cursor
-	DragCursor int // while dragged (CursorNone = continuous grab)
-	AnimTime   time.Duration
-	DragGroup  int // drag-toggle group (0 = none)
-}
-
-// Has reports whether any requested capability is set.
-func (m *Metadata) Has(want Capability) bool {
-	return m != nil && m.Caps&want != 0
 }
 
 // Finalizer releases widget resources when the node is freed.
@@ -216,36 +195,6 @@ type Activator interface {
 // IconObserver refreshes widget state after an icon list changes.
 type IconObserver interface {
 	IconsChanged()
-}
-
-// IconItems stores per-item icons for widgets that present icon-bearing items.
-type IconItems struct {
-	component
-	ItemIcons []icons.Icon
-}
-
-// ItemIconAt returns the zero icon for an invalid index.
-func (i *IconItems) ItemIconAt(index int) icons.Icon {
-	if index < 0 || index >= len(i.ItemIcons) {
-		return icons.Icon{}
-	}
-
-	return i.ItemIcons[index]
-}
-
-// SetIcons copies icons in item order.
-func (v *IconItems) SetIcons(value []icons.Icon) {
-	n := v.owner
-	n.Stale()
-
-	v.ItemIcons = slices.Clone(value)
-
-	if c, ok := n.Widget.(IconObserver); ok {
-		c.IconsChanged()
-	}
-
-	Relayout(n)
-	Invalidate(n)
 }
 
 // ItemIconProvider supplies optional row icons.

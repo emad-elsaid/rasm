@@ -98,14 +98,6 @@ type stackWidget interface {
 	StackState() *StackLayout
 }
 
-// StackOpt configures the spacing, padding and alignment of a stack.
-type StackOpt struct {
-	Opt
-	Align   bool // join the children into one block
-	Spacing *int // gap in px; nil keeps the theme gap
-	Padding int  // inside padding in px
-}
-
 // InitStack initializes a stack, applies shared options and attaches its children in order.
 func InitStack[T stackWidget](w T, o StackOpt, children []Widget) T {
 	n := InitBase(w, w.StackState())

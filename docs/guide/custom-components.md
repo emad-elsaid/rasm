@@ -26,7 +26,7 @@ paints circles, rectangles, and lines. Neither widget manages a graphics context
 
 ### 1. Define the widget and its defaults
 
-<<< @/examples/fireball/fireball/widget.go#fireball-state
+<<< @/examples/fireball/fireball/fireball.go#fireball-state
 
 `//go:embed` reads `fireball.frag` into a string at build time. Import
 `_ "embed"` to enable the directive. Every instance shares this source,
@@ -60,7 +60,7 @@ the embedded base to the concrete widget. `WidgetInfo` names it for the UI.
 
 ### 3. Connect the controls to the same instance
 
-<<< @/examples/fireball/fireball/widget.go#fireball-controls
+<<< @/examples/fireball/fireball/fireball.go#fireball-controls
 
 The `slider` helper takes a pointer to a field, for example `&f.heightScale`.
 `*value` supplies the starting number. `Min` and `Max` limit the drag range,
@@ -75,7 +75,7 @@ groups in the right pane.
 
 ### 4. Draw the shader or its software fallback
 
-<<< @/examples/fireball/fireball/widget.go#fireball-draw
+<<< @/examples/fireball/fireball/fireball.go#fireball-draw
 
 Skip empty bounds. `rasm.NodeRect(f)` supplies the widget's actual position
 and size. `rd.Shader` respects the renderer's clip, so the effect stays
@@ -111,7 +111,7 @@ The last part of `Draw` stops scheduling when speed is zero. Resetting
 multiple redraws from starting multiple timers. `After(16*time.Millisecond, f.tick)` asks
 the event loop to call `tick` once after about 16 milliseconds.
 
-<<< @/examples/fireball/fireball/widget.go#fireball-frame
+<<< @/examples/fireball/fireball/fireball.go#fireball-frame
 
 `tick` ignores canceled timers and clears the completed timer. If the
 animation is running, it multiplies the elapsed interval by the current
@@ -120,7 +120,7 @@ widget for repaint. The next `Draw` schedules the next tick.
 
 ### 6. Stop the timer when you remove the widget {#_6-stop-the-timer-when-the-widget-is-removed}
 
-<<< @/examples/fireball/fireball/widget.go#fireball-free
+<<< @/examples/fireball/fireball/fireball.go#fireball-free
 
 `Destroy` stops the outstanding callback and clears the handle. The UI
 context owns the shader cache and releases it on `Context.Free()`.
@@ -137,7 +137,7 @@ inspired the rising, distorted layers of heat.
 
 <<< @/examples/fireball/main.go
 
-<<< @/examples/fireball/fireball/widget.go
+<<< @/examples/fireball/fireball/fireball.go
 
 </details>
 
@@ -166,7 +166,7 @@ to tint the glass and halo, then drag **Glow** to adjust the halo's strength.
 
 ### 1. Define the widget
 
-<<< @/examples/custom-widget/lamp/widget.go#lamp-state
+<<< @/examples/custom-widget/lamp/lamp.go#lamp-state
 
 `rasm.Base` provides the node, its bounds, and tree operations. Each lamp
 keeps its own settings:
@@ -186,7 +186,7 @@ width and seven of height, using `rd.Unit()` to follow the UI scale.
 
 ### 2. Handle a press
 
-<<< @/examples/custom-widget/lamp/widget.go#lamp-press
+<<< @/examples/custom-widget/lamp/lamp.go#lamp-press
 
 Rasm delivers a press to the widget under the pointer. The Lamp doesn't
 need the pointer coordinates, so it leaves the event unnamed. `!l.On`
@@ -195,7 +195,7 @@ to mark the press as handled.
 
 ### 3. Draw with the built-in raster
 
-<<< @/examples/custom-widget/lamp/widget.go#lamp-draw
+<<< @/examples/custom-widget/lamp/lamp.go#lamp-draw
 
 1. `min(l.W, l.H)` fits a square inside the assigned bounds. Return early
    if there is no space. `rd.R` is the raster for this draw.
@@ -239,9 +239,9 @@ RASM_EXAMPLE_VARIANT=alternate go run ./docs/examples/custom-widget
 ```
 
 <details>
-<summary>lamp/widget.go: reusable widget, including the package and import</summary>
+<summary>lamp/lamp.go: reusable widget, including the package and import</summary>
 
-<<< @/examples/custom-widget/lamp/widget.go
+<<< @/examples/custom-widget/lamp/lamp.go
 
 </details>
 
@@ -253,4 +253,4 @@ RASM_EXAMPLE_VARIANT=alternate go run ./docs/examples/custom-widget
 </details>
 
 The [Widget Plugins guide](/guide/plugins#a-custom-widget-lamp) shows
-how to use `lamp/widget.go` in your own app without the documentation helper.
+how to use `lamp/lamp.go` in your own app without the documentation helper.

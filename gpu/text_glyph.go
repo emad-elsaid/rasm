@@ -329,3 +329,15 @@ func os2Metrics(data []byte, index int) (typoAsc, typoDesc, typoGap, winAsc, win
 
 	return 0, 0, 0, 0, 0, false
 }
+
+// TextGlyph is one glyph of a prepared run, for per-glyph atlases. Mask is
+// W*H bytes of 8-bit coverage at the glyph's actual pen phase; X, Y are the
+// crop's top-left relative to the run mask origin (Mask's ox, oy). Phase is
+// the pen's 1/64 px fraction, part of the glyph's rasterization identity.
+type TextGlyph struct {
+	R     rune
+	X, Y  int
+	W, H  int
+	Phase int
+	Mask  []byte
+}

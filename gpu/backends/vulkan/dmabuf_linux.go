@@ -24,26 +24,6 @@ const (
 	DRMFormatXRGB8888 = 0x34325258
 )
 
-// DmabufFormat is a DRM fourcc and the modifiers the device can render into AND export.
-type DmabufFormat struct {
-	Fourcc    uint32
-	Modifiers []uint64
-}
-
-// DmabufPlane describes one plane; the caller must close its duplicate FD.
-type DmabufPlane struct {
-	FD             int
-	Offset, Stride uint32
-}
-
-// DmabufImage describes one exported render target.
-type DmabufImage struct {
-	Width, Height int
-	Fourcc        uint32
-	Modifier      uint64
-	Planes        []DmabufPlane
-}
-
 const drmFormatModifier = "VK_EXT_image_drm_format_modifier"
 
 const (

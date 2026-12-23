@@ -4,7 +4,6 @@ package core
 
 import (
 	"errors"
-	"fmt"
 	"math"
 	"slices"
 	"strconv"
@@ -356,20 +355,6 @@ func (e sentinel) Error() string {
 
 // ErrInvalidExpression is returned by ParseExpr for text it cannot parse.
 const ErrInvalidExpression sentinel = "invalid expression"
-
-// ParseError is a parse failure with the byte offset where it stopped.
-type ParseError struct {
-	Input  string
-	Offset int
-}
-
-func (e *ParseError) Error() string {
-	return fmt.Sprintf("%s at offset %d: %q", ErrInvalidExpression, e.Offset, e.Input)
-}
-
-func (e *ParseError) Unwrap() error {
-	return ErrInvalidExpression
-}
 
 // Expr is a compiled expression whose nil value evaluates to EvalInvalid.
 type Expr struct {

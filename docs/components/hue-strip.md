@@ -11,5 +11,5 @@ Drag across the rainbow to see the selected hue in degrees.
 :::
 
 ::: details Track and display hue, saturation, and value
-<<< @/examples/example/hsv.go
+<<< @/examples/example/hsv_color.go
 :::

@@ -6,13 +6,6 @@ package hostutil
 
 import "github.com/emad-elsaid/rasm"
 
-// CursorShape is one Rasm cursor in each host's vocabulary.
-type CursorShape struct {
-	X11Glyph uint16
-	Wayland  string
-	CSS      string
-}
-
 // CursorFor clamps unknown cursors to the default shape.
 func CursorFor(c int) CursorShape {
 	if c < 0 || c > rasm.CursorProgress {

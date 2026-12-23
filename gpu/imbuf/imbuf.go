@@ -59,33 +59,6 @@ const (
 // FitWhole marks cache keys whose dimensions come from decoding the whole image.
 const FitWhole = 0x100
 
-// ImageInfo describes an image header without storing decoded pixels.
-type ImageInfo struct {
-	Format int
-	Width  int
-	Height int
-	Frames int
-	Flags  int
-}
-
-// ImageFit specifies how to scale and position an image inside a box.
-type ImageFit struct {
-	Fit   int
-	BoxW  int
-	BoxH  int
-	PosX  float32
-	PosY  float32
-	Frame int
-}
-
-// ImagePlan describes the decode and transformations needed to satisfy an ImageFit.
-type ImagePlan struct {
-	IW, IH int
-	Orient int
-	FW, FH int
-	Src    [4]float32
-}
-
 // ImBuf stores frames consecutively as top-down rows of premultiplied 0xAARRGGBB pixels.
 type ImBuf struct {
 	X, Y   int
@@ -373,53 +346,6 @@ func (ib *ImBuf) frameSlice(frame int) []uint32 {
 	n := ib.X * ib.Y
 
 	return ib.Rect[frame*n : (frame+1)*n]
-}
-
-// Anim steps through the cached frames of a GIF or animated WebP decoded once in memory.
-type Anim struct {
-	ib     *ImBuf
-	index  int
-	iw, ih int // intrinsic (header) size, before the fit
-	frames int
-}
-
-// Next returns a caller-owned frame and its delay, wrapping after the last frame.
-func (a *Anim) Next() (*ImBuf, time.Duration) {
-	if a == nil || a.ib == nil || a.ib.Frames == 0 {
-		return nil, 0
-	}
-
-	if a.index >= a.ib.Frames {
-		a.index = 0
-	}
-
-	frame := extractFrame(a.ib, a.index)
-	delay := a.ib.Delay(a.index)
-	a.index++
-
-	return frame, delay
-}
-
-// Info returns the animation dimensions in pixels, loop count and frame count.
-func (a *Anim) Info() (w, h, loops, frames int) {
-	if a == nil || a.ib == nil {
-		return 0, 0, 0, 0
-	}
-
-	frames = a.frames
-	if frames < 1 {
-		frames = a.ib.Frames
-	}
-
-	return a.iw, a.ih, a.ib.Loops, frames
-}
-
-// Free releases the player's reference to the decoded frames.
-func (a *Anim) Free() {
-	if a != nil {
-		a.ib = nil
-		a.index = 0
-	}
 }
 
 type sentinel string

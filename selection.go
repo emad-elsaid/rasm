@@ -39,3 +39,25 @@ func touchEditor(ctx *Context) DoublePresser {
 
 	return editor
 }
+
+// SelectedIndex returns the active page index.
+func (v *Selection) SelectedIndex() int {
+	return v.Current
+}
+
+// SetCurrent selects the active item by index.
+func (v *Selection) SetCurrent(i int) {
+	n := v.owner
+	n.Stale()
+
+	v.Current = i
+
+	Relayout(n)
+	Invalidate(n)
+}
+
+// Selection tracks the active page of a tab or sidebar.
+type Selection struct {
+	component
+	Current int
+}

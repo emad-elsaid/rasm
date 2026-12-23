@@ -20,17 +20,6 @@ type Spring struct {
 	RestSpeed float32
 }
 
-// Inertia configures velocity decay and optional spring bounds.
-type Inertia struct {
-	Velocity        float32       // units per second
-	Power           float32       // 0.8
-	TimeConstant    time.Duration // defaults to 325 ms
-	Min, Max        float32       // bounds (min > max: none)
-	BounceStiffness float32       // the spring at a bound: 500
-	BounceDamping   float32       // 10
-	RestDelta       float32       // 0.5
-}
-
 // DefaultSpring returns a unit-mass spring with stiffness 100 and damping 10.
 func DefaultSpring() Spring {
 	return Spring{Stiffness: 100.0, Damping: 10.0, Mass: 1.0}

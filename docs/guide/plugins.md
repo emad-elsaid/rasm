@@ -9,7 +9,7 @@ Each bulb owns its `On` state. Click it to switch between lit and unlit.
 To build one, embed `rasm.Base`, initialize it in the constructor, and
 implement the methods that handle layout, drawing, and input.
 
-<<< @/examples/custom-widget/lamp/widget.go
+<<< @/examples/custom-widget/lamp/lamp.go
 
 | Lamp behavior | Effect |
 |---|---|
@@ -21,7 +21,7 @@ implement the methods that handle layout, drawing, and input.
 
 ### Use the Lamp in your app
 
-Save the widget definition in `lamp/widget.go` in your module. Import that package from `main.go` using your module path:
+Save the widget definition in `lamp/lamp.go` in your module. Import that package from `main.go` using your module path:
 
 ```go
 package main

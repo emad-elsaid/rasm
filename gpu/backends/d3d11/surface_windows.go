@@ -8,68 +8,9 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 )
 
-// Device borrows the D3D11 device used by the window.
-type Device struct{ b *Backend }
-
-// Context records widget commands on an isolated deferred context.
-type Context struct {
-	target  gpu.Target
-	surface *surface
-}
-
 type surface struct {
 	b                 *Backend
 	tex, view, sample *object
-}
-
-// Backend identifies the native command API.
-func (d *Device) Backend() string {
-	return "d3d11"
-}
-
-// Handle returns the borrowed ID3D11Device pointer.
-func (d *Device) Handle() uintptr {
-	return uintptr(unsafe.Pointer(d.b.device))
-}
-
-// NewTarget creates a BGRA8 UNORM color attachment in physical pixels.
-func (d *Device) NewTarget(w, h int) (gpu.Target, error) {
-	return d.b.targets.NewTarget(w, h)
-}
-
-// Retire drops application references after submission; Direct3D retains in-flight resources.
-func (d *Device) Retire(fn func()) {
-	d.b.targets.Retire(fn)
-}
-
-// OnClose registers cleanup before the native device is released.
-func (d *Device) OnClose(fn func()) func() {
-	return d.b.targets.OnClose(fn)
-}
-
-// Device returns the owner of the deferred context.
-func (c *Context) Device() gpu.Device {
-	return c.target.Device()
-}
-
-// Target returns the attachment being rendered.
-func (c *Context) Target() gpu.Target {
-	return c.target
-}
-
-// DeviceContext returns a borrowed ID3D11DeviceContext with the color view and viewport set.
-func (c *Context) DeviceContext() uintptr {
-	return uintptr(unsafe.Pointer(c.surface.b.deferred))
-}
-
-// RenderTargetView returns the borrowed ID3D11RenderTargetView pointer.
-func (c *Context) RenderTargetView() uintptr {
-	return uintptr(unsafe.Pointer(c.surface.view))
-}
-
-// Texture returns the borrowed ID3D11Texture2D pointer.
-func (c *Context) Texture() uintptr {
-	return uintptr(unsafe.Pointer(c.surface.tex))
 }
 
 func (s *surface) Render(t gpu.Target, fn gpu.RenderFunc) (err error) {

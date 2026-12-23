@@ -92,7 +92,7 @@ linters:
       branch-max-lines: 1
   exclusions:
     rules:
-      - path: '^core\.go$'
+      - path: '^rect\.go$'
         source: '^type Rect struct'
         linters: [recvcheck]
       - path: '^color_value\.go$'
@@ -111,7 +111,7 @@ linters:
         text: '^G(301|306):'
         linters: [gosec]
       # User-approved G103 exception: borrow immutable Inter data without a copy per renderer.
-      - path: '^gpu/text\.go$'
+      - path: '^gpu/text_resources\.go$'
         source: '^\s*data := unsafe\.Slice\(unsafe\.StringData\(interData\), len\(interData\)\)$'
         text: '^G103:'
         linters: [gosec]
@@ -128,7 +128,15 @@ linters:
         source: 'unsafe\.'
         text: '^G103:'
         linters: [gosec]
-      - path: '^host/(wayland/(buffers_wayland|dmabuf_wayland_test|gpu_wayland)|win32/(clipboard|input|loop|present|window)_windows)\.go$'
+      - path: '^gpu/backends/d3d11/(context|device)_windows\.go$'
+        source: 'return uintptr\(unsafe\.Pointer\((d\.b\.device|c\.surface\.(b\.deferred|view|tex))\)\)'
+        text: '^G103:'
+        linters: [gosec]
+      - path: '^host/win32/runtime_windows\.go$'
+        source: '(createWindow|NewProc\("RegisterWindowMessageW"\))\.Call\(.*unsafe\.Pointer\(name\)'
+        text: '^G103:'
+        linters: [gosec]
+      - path: '^host/(wayland/(buf|dmabuf_wayland_test|gpu_wayland)|win32/(clipboard|input|loop|present|window)_windows)\.go$'
         source: 'unsafe\.'
         text: '^G103:'
         linters: [gosec]

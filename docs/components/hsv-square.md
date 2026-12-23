@@ -11,5 +11,5 @@ Drag right to increase saturation or up to increase brightness. The hue stays bl
 :::
 
 ::: details Track and display hue, saturation, and value
-<<< @/examples/example/hsv.go
+<<< @/examples/example/hsv_color.go
 :::
