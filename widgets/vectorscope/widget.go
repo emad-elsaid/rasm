@@ -88,7 +88,7 @@ func (*Vectorscope) targets(rd *rasm.Renderer, x, y, r float32) {
 		a, b, c := rgb[0], rgb[1], rgb[2]
 		col := [4]uint8{85 + 170*a, 85 + 170*b, 85 + 170*c, 255}
 		cx, cy := chroma(float64(a), float64(b), float64(c))
-		dx, dy := float32(2*cx-1)*r, float32(2*cy-1)*r
+		dx, dy := float32(float32(2*cx-1)*r), float32(float32(2*cy-1)*r)
 		rd.R.Circle(x+0.75*dx, y+0.75*dy, max(2, r*0.035), 1, colors.RGBA(col))
 
 		if r >= float32(4*u) {

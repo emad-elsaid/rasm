@@ -345,7 +345,7 @@ func (w *Timeline) Wheel(e *input.Event) int {
 	case e.Ctrl():
 		at := w.timeAt(e.X)
 		scale := math.Pow(0.8, float64(e.Delta))
-		w.SetView(at+(w.start-at)*scale, at+(w.end-at)*scale)
+		w.SetView(at+float64((w.start-at)*scale), at+float64((w.end-at)*scale))
 	case e.Shift():
 		d := (w.end - w.start) * float64(e.Delta) / 10
 		w.SetView(w.start-d, w.end-d)

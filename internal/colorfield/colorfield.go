@@ -20,7 +20,8 @@ func Checker(light bool) [4]float32 {
 
 // Hue maps a rightward and upward displacement to turns, with red at the bottom.
 func Hue(right, up float32) float32 {
-	h := float32(math.Atan2(float64(right), float64(up)))*(1/(2*math.Pi)) + 0.5
+	angle := float32(math.Atan2(float64(right), float64(up)))
+	h := float32(angle*(1/(2*math.Pi))) + 0.5
 
 	return h - float32(math.Floor(float64(h)))
 }
@@ -34,7 +35,7 @@ func Offset(hue, radius float32) (float32, float32) {
 
 // RGB converts HSV to RGB without wrapping the hue.
 func RGB(h, s, v float32) (float32, float32, float32) {
-	h *= 6
+	h = float32(h * 6)
 
 	r := float32(math.Abs(float64(h-3))) - 1
 	g := 2 - float32(math.Abs(float64(h-2)))

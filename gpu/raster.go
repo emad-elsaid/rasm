@@ -815,7 +815,7 @@ func polygonRow(pts [][2]float32, xs, cov []float32, y, x0, x1 int) bool {
 			if (ay <= sy && by > sy) || (by <= sy && ay > sy) {
 				t := (sy - ay) / (by - ay)
 
-				xs[s*n+counts[s]] = pts[j][0] + t*(pts[i][0]-pts[j][0])
+				xs[s*n+counts[s]] = pts[j][0] + float32(t*(pts[i][0]-pts[j][0]))
 				counts[s]++
 			}
 		}

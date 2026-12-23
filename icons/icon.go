@@ -119,7 +119,7 @@ func drawLayers(d *rasterx.Dasher, target rasterx.Matrix2D, layers []layer) {
 		if l.fill.A != 0 || l.gradient != nil {
 			d.Clear()
 			d.SetWinding(l.winding)
-			path.AddTo(&rasterx.MatrixAdder{M: m, Adder: &d.Filler})
+			path.AddTo(&iconFill{Filler: &d.Filler, matrix: m})
 
 			if l.gradient != nil {
 				d.SetColor(l.gradient())
@@ -166,7 +166,7 @@ func decodePath(path rasterx.Path, data []byte) rasterx.Path {
 
 func (s *stroke) draw(d *rasterx.Dasher, path rasterx.Path, m rasterx.Matrix2D) {
 	d.Clear()
-	d.SetStroke(s.width, s.limit, rasterx.RoundCap, rasterx.RoundCap, nil, s.join, nil, 0)
+	d.SetStroke(s.width, s.limit, roundCap, roundCap, nil, s.join, nil, 0)
 
 	x, y := m.A*m.A+m.B*m.B, m.C*m.C+m.D*m.D
 	eps := 1e-9 * max(x, y)
@@ -185,6 +185,120 @@ func (s *stroke) draw(d *rasterx.Dasher, path rasterx.Path, m rasterx.Matrix2D) 
 
 	d.SetColor(s.ink)
 	d.Draw()
+}
+
+// Round each angular step before adding it to the start angle.
+func roundCap(p rasterx.Adder, center, normal fixed.Point26_6) {
+	p.Start(center.Add(normal))
+
+	start := math.Atan2(float64(normal.Y), float64(normal.X))
+	end := math.Atan2(float64(-normal.Y), float64(-normal.X))
+
+	if end < start {
+		end += 2 * math.Pi
+	}
+
+	steps := int((end-start)/(math.Pi/8)) + 1
+	step := (end - start) / float64(steps)
+	r := float64(rasterx.Length(normal))
+	t := math.Tan(step / 2)
+	scale := fixed.Int26_6(math.Sin(step) * (math.Sqrt(4+3*t*t) - 1) * (64.0 / 3))
+
+	var last, tangent fixed.Point26_6
+
+	for i := 0; i <= steps; i++ {
+		angle := start + float64(step*float64(i))
+		s, c := math.Sincos(angle)
+		v := fixed.Point26_6{X: fixed.Int26_6(r * c), Y: fixed.Int26_6(r * s)}
+		next := center.Add(v)
+		d := fixed.Point26_6{X: -v.Y, Y: v.X}.Mul(scale)
+
+		if i == 0 {
+			p.Line(next)
+		} else {
+			p.CubeBezier(last.Add(tangent), next.Sub(d), next)
+		}
+
+		last, tangent = next, d
+	}
+
+	p.Line(center.Sub(normal))
+}
+
+type iconFill struct {
+	*rasterx.Filler
+	matrix       rasterx.Matrix2D
+	start, point fixed.Point26_6
+}
+
+func (f *iconFill) Start(p fixed.Point26_6) {
+	f.start = f.transform(p)
+	f.point = f.start
+	f.Filler.Start(f.start)
+}
+
+func (f *iconFill) Stop(closed bool) {
+	f.point = f.start
+	f.Filler.Stop(closed)
+}
+
+func (f *iconFill) Line(p fixed.Point26_6) {
+	f.point = f.transform(p)
+	f.Filler.Line(f.point)
+}
+
+func (f *iconFill) QuadBezier(b, c fixed.Point26_6) {
+	f.point = f.transform(c)
+	f.Filler.QuadBezier(f.transform(b), f.point)
+}
+
+// Match rasterx's cubic sampling, rounding each product before summing on FMA CPUs.
+func (f *iconFill) CubeBezier(b, c, d fixed.Point26_6) {
+	a := f.point
+
+	b, c, d = f.transform(b), f.transform(c), f.transform(d)
+	f.point = d
+
+	repeated := b == c && (a == b || c == d)
+	if repeated || (a == b && c == d) {
+		f.Filler.Line(d)
+
+		return
+	}
+
+	deviation := func(p fixed.Point26_6) float32 {
+		x := float32(a.X) - 2*float32(p.X) + float32(d.X)
+		y := float32(a.Y) - 2*float32(p.Y) + float32(d.Y)
+
+		return float32(x*x) + float32(y*y)
+	}
+	steps := 1 + int(math.Sqrt(math.Sqrt(3*float64(max(deviation(b), deviation(c))))))
+	t, step := float32(0), 1/float32(steps)
+
+	for i := 1; i < steps; i++ {
+		t += step
+
+		u := 1 - t
+		wa, wb, wc, wd := u*u*u, u*u*t*3, u*(t*t)*3, t*t*t
+		coord := func(a, b, c, d fixed.Int26_6) fixed.Int26_6 {
+			return fixed.Int26_6(float32(float32(a)*wa) + float32(float32(b)*wb) +
+				float32(float32(c)*wc) + float32(float32(d)*wd))
+		}
+
+		f.Filler.Line(fixed.Point26_6{X: coord(a.X, b.X, c.X, d.X), Y: coord(a.Y, b.Y, c.Y, d.Y)})
+	}
+
+	f.Filler.Line(d)
+}
+
+func (f *iconFill) transform(p fixed.Point26_6) fixed.Point26_6 {
+	m := f.matrix
+	x, y := float64(p.X), float64(p.Y)
+
+	return fixed.Point26_6{
+		X: fixed.Int26_6(float64(x*m.A) + float64(y*m.C) + m.E*64),
+		Y: fixed.Int26_6(float64(x*m.B) + float64(y*m.D) + m.F*64),
+	}
 }
 
 type outlineScanner struct {

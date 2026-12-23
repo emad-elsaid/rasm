@@ -95,7 +95,7 @@ func rampEval(d *rampData, order []int, t float32) [4]float32 {
 	var out [4]float32
 
 	for k := range 4 {
-		out[k] = d.col[a][k] + (d.col[b][k]-d.col[a][k])*f
+		out[k] = d.col[a][k] + float32((d.col[b][k]-d.col[a][k])*f)
 	}
 
 	return out
