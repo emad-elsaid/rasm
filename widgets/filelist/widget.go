@@ -18,7 +18,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/emad-elsaid/rasm"
@@ -1568,29 +1567,11 @@ func (f *Browser) WriteBookmarks() error {
 	}
 
 	if err == nil {
-		err = replaceBookmarks(tmp, f.BookmarksPath)
+		err = rename.Replace(tmp, f.BookmarksPath)
 	}
 
 	if err != nil {
 		_ = os.Remove(tmp)
-	}
-
-	return err
-}
-
-// Windows can briefly deny replacement while another save finishes its rename.
-func replaceBookmarks(tmp, path string) error {
-	const sharingViolation = syscall.Errno(32)
-
-	err := os.Rename(tmp, path)
-	for delay := time.Millisecond; runtime.GOOS == "windows" && delay <= 32*time.Millisecond; delay *= 2 {
-		if !errors.Is(err, fs.ErrPermission) && !errors.Is(err, sharingViolation) {
-			break
-		}
-
-		time.Sleep(delay)
-
-		err = os.Rename(tmp, path)
 	}
 
 	return err

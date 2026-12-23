@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package rename moves files without replacing existing destinations.
+// Package rename moves files with platform-specific replacement policies.
 package rename
 
 import (
