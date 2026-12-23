@@ -2,7 +2,13 @@
 
 package hotkey
 
-import "github.com/emad-elsaid/rasm/widgets/text"
+import (
+	"github.com/emad-elsaid/rasm"
+)
 
 // Opt configures a shortcut capture field.
-type Opt text.Opt
+type Opt struct {
+	rasm.Opt
+	Placeholder string
+	OnChange    func(string)
+}

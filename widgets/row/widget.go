@@ -23,7 +23,7 @@ func (*Row) WidgetInfo() rasm.Metadata {
 
 // Measure computes the natural size of the horizontal stack.
 func (n *Row) Measure(rd *rasm.Renderer) (float32, float32) {
-	gap, p := n.Gap(rd, true), float32(n.Padding)
+	gap, p := n.Gap(rd, rd.SpaceX()), n.Inset(rd)
 
 	var w, h float32
 
@@ -51,7 +51,7 @@ func (n *Row) Measure(rd *rasm.Renderer) (float32, float32) {
 
 // Arrange shares space by weight after reserving fixed widths.
 func (n *Row) Arrange(rd *rasm.Renderer) {
-	gap, p := n.Gap(rd, true), float32(n.Padding)
+	gap, p := n.Gap(rd, rd.SpaceX()), n.Inset(rd)
 	count := 0
 
 	var fixed, total float32

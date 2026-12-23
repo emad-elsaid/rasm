@@ -15,11 +15,12 @@ func (v *StackLayout) StackState() *StackLayout {
 type StackLayout struct {
 	Align bool
 	component
-	Spacing, Padding int
+	Spacing, Padding           int
+	spacingUnits, paddingUnits float32
 }
 
-// Gap returns the gap in pixels, using theme spacing unless overridden.
-func (s *StackLayout) Gap(rd *Renderer, row bool) float32 {
+// Gap resolves the spacing override or uses the container's default gap.
+func (s *StackLayout) Gap(rd *Renderer, fallback float32) float32 {
 	if s.Align {
 		return 0
 	}
@@ -28,11 +29,38 @@ func (s *StackLayout) Gap(rd *Renderer, row bool) float32 {
 		return float32(s.Spacing)
 	}
 
-	if row || s.owner.Has(CapSplit) {
-		return rd.SpaceX()
+	if s.spacingUnits > 0 {
+		return s.spacingUnits * rd.LayoutUnit()
 	}
 
-	return rd.SpaceY()
+	return fallback
+}
+
+// Inset resolves the stack padding at the current layout scale.
+func (s *StackLayout) Inset(rd *Renderer) float32 {
+	if s.Padding < 0 {
+		return s.paddingUnits * rd.LayoutUnit()
+	}
+
+	return float32(s.Padding)
+}
+
+// SetPaddingUnits sizes the inset in layout units until SetPadding overrides it.
+func (s *StackLayout) SetPaddingUnits(units float32) {
+	s.paddingUnits = units
+	s.SetPadding(-1)
+}
+
+// SetSpacingUnits sizes the gap in layout units until SetSpacing overrides it.
+func (s *StackLayout) SetSpacingUnits(units float32) {
+	if units == 0 {
+		s.SetSpacing(0)
+
+		return
+	}
+
+	s.spacingUnits = units
+	s.SetSpacing(-1)
 }
 
 // JoinCorners rounds only the exposed ends of an aligned stack.

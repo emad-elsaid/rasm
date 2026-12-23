@@ -37,6 +37,11 @@ func New(label, value string, o Opt) *PathField {
 	return root
 }
 
+// WidgetInfo identifies the pathfield composite.
+func (*PathField) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{Name: "pathfield", Caps: rasm.CapRow}
+}
+
 // Value returns the text in the path field.
 func Value(n *PathField) string {
 	if n != nil && n.field != nil {

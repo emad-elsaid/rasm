@@ -358,7 +358,7 @@ func TestBase_Has(t *testing.T) {
 		},
 		{"popover", func() *rasm.Base { return popover.New("", popover.Opt{}).BaseWidget() }, rasm.CapPopupOwner},
 		{"canvas", func() *rasm.Base { return canvas.New(canvas.Opt{}).BaseWidget() }, rasm.CapCanvas},
-		{"split", func() *rasm.Base { return split.New(nil, nil, split.Opt{}).BaseWidget() }, rasm.CapSplit},
+		{"split", func() *rasm.Base { return split.New(nil, nil, split.Opt{}).BaseWidget() }, rasm.CapRow},
 		{"column", func() *rasm.Base { return column.New(column.Opt{}).BaseWidget() }, rasm.CapColumn},
 	}
 	for _, c := range cases {

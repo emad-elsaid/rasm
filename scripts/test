@@ -136,7 +136,7 @@ jq -sr --arg mode "$mode" '
     "/vulkan/TestBackend_ReadDmabufImage", "/vulkan/TestBackend_DrmDevices",
     "/wayland/TestWindow_GPUZeroCopy/WaylandZeroCopyLive",
     "/wayland/TestHostState_DmabufCreate/WaylandDmabufBufferLive"
-  ] else [] end)) as $required |
+  ] else [] end) + ((env.RASM_REQUIRED_TESTS // "") | split(" "))) as $required |
   . as $events |
   [$required[] as $name | select($events | passed($name) | not) | $name] as $missing |
   ([.[] | select(.Test and .Action == "pass")] | length) as $passed |
@@ -159,7 +159,7 @@ jq -sr --arg mode "$mode" '
   elif $passed == 0 then error("no tests passed")
   elif $mode != "headless" and ($empty|length) > 0 then error("no matching tests in \($empty|join(", "))")
   elif ($errors|length) > 0 then error("GPU validation failed")
-  elif ($missing|length) > 0 then error("required GPU checks did not pass: \($missing|join(", "))")
+  elif ($missing|length) > 0 then error("required checks did not pass: \($missing|join(", "))")
   elif gpu and (any(.Test == "TestNewWithConfig/ValidationOptIn" and
     ((.Output // "") | test("  - Synchronization|Current Enables: .*VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION"))) | not)
     then error("Khronos synchronization validation not confirmed; check vulkan-validation-layers")

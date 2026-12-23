@@ -581,7 +581,7 @@ const (
 
 // nodeEdit stores the editor's view and drag state.
 type nodeEdit struct {
-	inputs           []*Port
+	inputs           []*graphnode.Port
 	dropped          bool
 	pendingLinks     []indexedLink
 	zoom, panx, pany float32 // screen coordinate = origin + pan + graph coordinate × scale × zoom
@@ -1486,7 +1486,7 @@ func drawNodeSockets(
 	}
 }
 
-func drawSocketLabel(rd *rasm.Renderer, input, field bool, so Sock, row image.Rectangle) {
+func drawSocketLabel(rd *rasm.Renderer, input, field bool, so graphnode.Sock, row image.Rectangle) {
 	if field {
 		drawInputField(rd, row, so.Name, so.Value)
 	} else {
@@ -1785,20 +1785,7 @@ func Selected(n *NodeEditor) []*graphnode.GraphNode {
 	return out
 }
 
-// Port is a typed data endpoint for a visual socket.
-type Port = graphnode.Port
-
-// OutputPort stores the latest value and returns its synchronous publisher.
-func OutputPort[T any]() (*Port, func(T)) {
-	return graphnode.OutputPort[T]()
-}
-
-// InputPort receives the linked output's value, or fallback on disconnection.
-func InputPort[T any](receive func(T), fallback T) *Port {
-	return graphnode.InputPort(receive, fallback)
-}
-
-func portAt(ports []*Port, i int) *Port {
+func portAt(ports []*graphnode.Port, i int) *graphnode.Port {
 	if i < 0 || i >= len(ports) {
 		return nil
 	}
@@ -1806,15 +1793,18 @@ func portAt(ports []*Port, i int) *Port {
 	return ports[i]
 }
 
-func linkPorts(editor *NodeEditor, l indexedLink) (out, in *Port) {
+func linkPorts(editor *NodeEditor, l indexedLink) (out, in *graphnode.Port) {
 	return portAt(editor.node(l.From).State.Outputs, l.Out), portAt(editor.node(l.To).State.Inputs, l.In)
 }
 
-func validLinks(editor *NodeEditor, links []indexedLink) ([]indexedLink, map[*Port]*Port, []*Port) {
+func validLinks(
+	editor *NodeEditor,
+	links []indexedLink,
+) ([]indexedLink, map[*graphnode.Port]*graphnode.Port, []*graphnode.Port) {
 	valid := make([]indexedLink, 0, len(links))
-	sources := make(map[*Port]*Port)
+	sources := make(map[*graphnode.Port]*graphnode.Port)
 
-	var inputs []*Port
+	var inputs []*graphnode.Port
 
 	for _, l := range links {
 		if min(l.From, l.To) < 0 || max(l.From, l.To) >= len(editor.Kids) {
@@ -1838,43 +1828,34 @@ func validLinks(editor *NodeEditor, links []indexedLink) ([]indexedLink, map[*Po
 }
 
 // BindPorts associates the node's visual sockets with optional data endpoints in socket order.
-func BindPorts(n *graphnode.GraphNode, inputs, outputs []*Port) {
+func BindPorts(n *graphnode.GraphNode, inputs, outputs []*graphnode.Port) {
 	if n != nil {
 		n.State.Inputs, n.State.Outputs = inputs, outputs
 	}
 }
 
-func syncPorts(editor *NodeEditor, next map[*Port]*Port, inputs []*Port) {
+func syncPorts(editor *NodeEditor, next map[*graphnode.Port]*graphnode.Port, inputs []*graphnode.Port) {
 	prev := editor.data.inputs
 
 	editor.data.inputs = inputs
 	graphnode.SyncPorts(prev, next, inputs)
 }
 
-// Socket describes one visual input or output on a graph node.
-type Socket = graphnode.Socket
-
-// NodeValue identifies a changed input and its value.
-type NodeValue = graphnode.NodeValue
-
-// Sock holds the parsed fields of an encoded socket.
-type Sock = graphnode.Sock
-
 // Outlet publishes values of T to every connected input on the UI thread.
 type Outlet[T any] struct {
-	Socket
+	graphnode.Socket
 	Set func(T)
 }
 
 // Output creates a socket whose initial value is the zero value of T.
 func Output[T any](name string) *Outlet[T] {
-	port, set := OutputPort[T]()
+	port, set := graphnode.OutputPort[T]()
 
 	return &Outlet[T]{Socket: graphnode.BindSocket(name, socketType[T](), port), Set: set}
 }
 
 // Input receives the current value on connection and the optional default on disconnection.
-func Input[T any](name string, receive func(T), fallback ...T) Socket {
+func Input[T any](name string, receive func(T), fallback ...T) graphnode.Socket {
 	var v T
 
 	if len(fallback) > 1 {
@@ -1885,7 +1866,7 @@ func Input[T any](name string, receive func(T), fallback ...T) Socket {
 		v = fallback[0]
 	}
 
-	return graphnode.BindSocket(name, socketType[T](), InputPort(receive, v))
+	return graphnode.BindSocket(name, socketType[T](), graphnode.InputPort(receive, v))
 }
 
 func socketType[T any]() string {

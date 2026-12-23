@@ -17,7 +17,6 @@ import (
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/label"
@@ -35,7 +34,6 @@ func TestPanel_Measure(t *testing.T) {
 	body := p.Body
 	require.NotNil(t, body)
 	require.Same(t, &p.Base, body.Parent)
-	require.Equal(t, scalar.IRound(0.4*float32(rd.Unit())), body.Padding)
 
 	p.Text = "Header"
 
@@ -48,12 +46,13 @@ func TestPanel_Measure(t *testing.T) {
 	rasm.Arrange(p, 0, 0, w, h, rd)
 
 	require.Equal(t, 5, second.Y-first.Y-first.H)
-	require.InDelta(t, h, second.LayoutRect.Ymax+float32(body.Padding), 0.0001)
+	require.InDelta(t, h, second.LayoutRect.Ymax+rd.LayoutPad(), 0.0001)
 	require.True(t, rasm.Is[*Panel](p))
 
 	rd.ViewScale = 1.25
 	w, h = rasm.Natural(p, rd)
 	rasm.Arrange(p, 0.25, 0.75, w, h, rd)
+	require.InDelta(t, rd.LayoutPad(), first.LayoutRect.Xmin-body.LayoutRect.Xmin, 0.0001)
 	require.InDelta(t, 31.375, body.LayoutRect.Ymin, 0.0001)
 	require.InDelta(t, p.LayoutRect.Ymax, body.LayoutRect.Ymax, 0.0001)
 	require.Equal(t, body.Y, p.Y+panelHeaderH(p))

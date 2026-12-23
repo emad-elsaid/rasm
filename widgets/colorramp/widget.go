@@ -103,6 +103,11 @@ func New(stops []ColorStop, o Opt) *ColorRamp {
 	return root
 }
 
+// WidgetInfo identifies the colorramp composite.
+func (*ColorRamp) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{Name: "colorramp", Caps: rasm.CapColumn}
+}
+
 // setRampStops writes stops through Rasm's ramp API.
 func setRampStops(band *ramp.Ramp, stops []ColorStop) {
 	if band == nil {

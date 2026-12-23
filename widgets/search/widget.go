@@ -10,7 +10,10 @@ import (
 )
 
 // Search is a single-line field with the search input accessibility role.
-type Search struct{ text.Text }
+type Search struct {
+	rasm.Base
+	text.Line
+}
 
 // New creates a live search field with an optional placeholder.
 func New(value string, o Opt) *Search {
@@ -19,15 +22,11 @@ func New(value string, o Opt) *Search {
 
 	w.Icon = icons.Search()
 	w.Live = true
-	w.Configure("", value, text.Opt(o))
+	w.Configure("", value, o.Opt, o.OnChange)
 	w.SetPlaceholder(o.Placeholder)
 
 	if !o.Icon.IsZero() {
 		w.SetIcon(o.Icon)
-	}
-
-	if o.Live {
-		w.SetLive(true)
 	}
 
 	return w

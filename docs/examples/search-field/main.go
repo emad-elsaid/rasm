@@ -49,7 +49,6 @@ func alternate() {
 
 	field := search.New("c", search.Opt{
 		Placeholder: "Filter objects…",
-		Live:        true,
 		OnChange:    filter,
 	})
 	node := column.New(column.Opt{}, field, results)

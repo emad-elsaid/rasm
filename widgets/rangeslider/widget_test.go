@@ -11,6 +11,49 @@ import (
 )
 
 func TestRangeSlider_Drag(t *testing.T) {
+	t.Run("Cancel preserves undo", func(t *testing.T) {
+		w := New("", .2, .7, Opt{})
+		s := coretest.New(w, 300, 160)
+
+		defer s.Close()
+
+		s.Frame()
+
+		s.Ctx.UndoLimit = 1
+		s.Click(135, 10, 0)
+		s.Press(170, 10, 0)
+		s.Motion(200, 10, 0)
+		s.Cancel(0)
+		require.True(t, s.Ctx.UndoOnce())
+
+		x, y := w.Values()
+		require.Equal(t, []float64{.2, .7}, []float64{x, y})
+	})
+
+	t.Run("Undo after switching handles", func(t *testing.T) {
+		w := New("", .2, .7, Opt{})
+		s := coretest.New(w, 300, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Press(135, 10, 0)
+		s.Motion(160, 10, 0)
+		s.Release(160, 10, 0)
+
+		x, y := w.Values()
+
+		s.Key("", "space", 0)
+		require.True(t, s.Ctx.UndoOnce())
+
+		a, b := w.Values()
+		require.Equal(t, []float64{.2, .7}, []float64{a, b})
+		require.True(t, s.Ctx.RedoOnce())
+
+		a, b = w.Values()
+		require.Equal(t, []float64{x, y}, []float64{a, b})
+	})
+
 	t.Run("track click eases but a drag takes over immediately", func(t *testing.T) {
 		w := New("", .1, .9, Opt{})
 		s := coretest.New(w, 210, 40)

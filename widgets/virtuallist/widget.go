@@ -14,7 +14,9 @@ import (
 
 // VirtualList owns its mounted widgets and caches measured heights by model index.
 type VirtualList struct {
-	scroll.Scroll
+	rasm.Base
+	rasm.RowCount
+	scroll.Viewport
 	build                   func(int) rasm.Widget
 	count, height, estimate int
 	width                   float32
@@ -24,7 +26,8 @@ type VirtualList struct {
 	mounted                 map[int]*rasm.Base
 	pending                 map[int]bool
 	start                   int
-	first, position         int
+	first                   int
+	appliedScroll           int // Last input consumed by the row anchor.
 	inset                   float32
 	follow, pinned          bool
 }
@@ -117,14 +120,14 @@ func (v *VirtualList) ScrollToItem(index int) {
 	}
 
 	v.first, v.inset = index, 0
-	v.position = v.ScrollPos()
+	v.appliedScroll = v.ScrollPos()
 	v.pinned = false
 	v.Relayout()
 }
 
 // ScrollToEnd shows the last row's bottom and resumes FollowEnd when enabled.
 func (v *VirtualList) ScrollToEnd() {
-	v.position = v.ScrollPos()
+	v.appliedScroll = v.ScrollPos()
 	v.pinned = true
 	v.Relayout()
 }
@@ -189,13 +192,13 @@ func (v *VirtualList) Arrange(rd *rasm.Renderer) {
 	total := v.heights.top(v.count)
 	v.SetExtent(float32(total))
 
-	v.position = int(math.Round(v.heights.top(v.first) + float64(v.inset)))
-	if v.ScrollPos() != v.position {
+	v.appliedScroll = int(math.Round(v.heights.top(v.first) + float64(v.inset)))
+	if v.ScrollPos() != v.appliedScroll {
 		v.Invalidate()
 	}
 
-	v.VerticalScroll.Scroll = v.position
-	v.pinned = v.follow && v.position >= int(math.Round(total-float64(r.H())))
+	v.Scroll = v.appliedScroll
+	v.pinned = v.follow && v.appliedScroll >= int(math.Round(total-float64(r.H())))
 }
 
 func (v *VirtualList) anchor() {
@@ -212,13 +215,13 @@ func (v *VirtualList) anchor() {
 
 func (v *VirtualList) applyScroll() {
 	pos := v.ScrollPos()
-	if pos == v.position {
+	if pos == v.appliedScroll {
 		return
 	}
 
-	delta := pos - v.position
+	delta := pos - v.appliedScroll
 
-	v.position = pos
+	v.appliedScroll = pos
 	v.pinned = pos > 0 && pos >= int(math.Round(v.heights.top(v.count)-float64(v.LayoutRect.H())))
 
 	if pos > 0 && delta < 0 && delta >= -v.H {

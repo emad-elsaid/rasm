@@ -157,7 +157,7 @@ func checkRampControls(t *testing.T, editor *ColorRamp, red, black, white rasm.C
 	*ramp.Ramp, *number.Number, *swatch.Swatch,
 ) {
 	t.Helper()
-	require.Equal(t, "column", editor.Type())
+	require.Equal(t, "colorramp", editor.Type())
 	require.Len(t, editor.Kids, 3)
 
 	band := editor.band

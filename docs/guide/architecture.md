@@ -269,7 +269,9 @@ names a leaf widget type.
 - **Node and frame helpers**: `CancelPress`, `Is`, `Emit`, `Changed`,
   `Invalidate`, `NodeHasImage`, `NodeRect`, `AlphaOr`, `StateOf`,
   `FormatNumber`, `Snap`.
-- **Editing**: `BeginEdit`, `EditKey`, `EditNext`, `RecordUndo`.
+- **Editing**: `BeginEdit`, `EditKey`, `EditNext`, `RecordUndo`, `RecordUndoPair`.
+  `Context.UndoLimit` counts entries. Undo keeps the newest gesture intact
+  even when it exceeds the limit and removes older gestures as a whole.
 - **Drawing**: `Renderer.DrawNodeImage`, `Renderer.DrawNodeImageFit`.
   `ctx.RD.Sample(x, y)` reads a packed pixel from the last rendered buffer.
   The channel order is alpha, red, green, and blue.
@@ -287,7 +289,7 @@ its `Widget` field points back to the concrete instance for behavior dispatch.
 `Metadata.Caps` is a `rasm.Capability` bit set that identifies a widget's role
 without naming its type. Bits name kernel mechanisms only: `CapTextInput`, `CapTabStop`,
 `CapMultilineInput`, `CapNoIme`, `CapPopupOwner`, `CapBorrowedBody`,
-`CapCanvas`, `CapSplit`, `CapColumn`, `CapRow` and `CapCurrent`. Other behavior
+`CapCanvas`, `CapColumn`, `CapRow` and `CapCurrent`. Other behavior
 uses optional methods such as `PopupPick`, `RowText`, and `ForwardEvent`
 or widget flags such as `ClsCollapsible` and `ClsUnclamped`.
 

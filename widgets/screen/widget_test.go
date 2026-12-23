@@ -6,13 +6,13 @@ import (
 	"image"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/internal/orderedjson"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	pane "github.com/emad-elsaid/rasm/widgets/area"
 	"github.com/emad-elsaid/rasm/widgets/areaheader"
@@ -1185,6 +1185,43 @@ func TestScreen_Release(t *testing.T) {
 }
 
 func TestScreen_RestoreLayout(t *testing.T) {
+	t.Run("Reject invalid topology before live edits", func(t *testing.T) {
+		r := newScreenRig(t, 600)
+		defer r.ctx.Free()
+
+		before := r.scr.Layout()
+		original := r.scr.area(0)
+
+		r.ctx.Focus = original.BaseWidget()
+
+		calls := 0
+
+		rasm.On(r.scr, rasm.Handlers{
+			Area:   func(rasm.Widget, int, int) { calls++ },
+			Change: func(rasm.Widget) { calls++ },
+		})
+
+		const prefix = `{"rasm_screen":1,"verts":[[0,0],[0,100],[200,100],[200,0],[100,0],[100,100],[300,100],[300,0],[100,50],[300,50]],"areas":[`
+
+		const valid = prefix + `{"v":[0,1,5,4]},{"v":[4,8,9,7]},{"v":[8,5,6,9]}]}`
+
+		require.False(t, r.scr.SetLayout(strings.Replace(valid, `"rasm_screen":1`, `"rasm_screen":1.5`, 1)))
+
+		for _, areas := range []string{
+			`{"v":[0.9,1,2,3]}`,
+			`{"v":[0,1,2,3]},{"v":[0,1,2,3]}`,
+			`{"v":[0,1,2,3]},{"v":[4,5,6,7]}`,
+		} {
+			require.False(t, r.scr.SetLayout(prefix+areas+`]}`))
+			require.Same(t, original, r.scr.area(0))
+			require.Same(t, original.BaseWidget(), r.ctx.Focus)
+			require.Zero(t, calls)
+			require.Equal(t, before, r.scr.Layout())
+		}
+
+		require.True(t, r.scr.SetLayout(valid))
+	})
+
 	r := newScreenRig(t, 600)
 	defer r.ctx.Free()
 
@@ -1202,7 +1239,7 @@ func TestScreen_RestoreLayout(t *testing.T) {
 	require.Len(t, s.Kids, 1)
 }
 
-func FuzzParseThemeJSON(f *testing.F) {
+func FuzzParseLayout(f *testing.F) {
 	for _, s := range []string{
 		`{}`, `[]`, `null`, `{"a":1}`, `{"verts":[0,0,1,0,0,1,1,1],"areas":[0,1,2],"rasm_screen":1}`,
 		`{"verts":[]}`, `{"verts":"x"}`, `{"areas":[[]]}`, `{"rasm_screen":1,"areas":[0,0,0,0,0]}`,
@@ -1212,15 +1249,7 @@ func FuzzParseThemeJSON(f *testing.F) {
 	}
 
 	f.Fuzz(func(t *testing.T, s string) {
-		root, err := orderedjson.Parse([]byte(s))
-		if err != nil {
-			return
-		}
-
-		// a parsed value must be walkable without panicking
-		_ = layoutValid(root.Get("verts"), root.Get("areas"))
-		_ = root.Get("rasm_screen")
-		_ = jsonLen(root)
+		_, _ = parseLayout(s)
 	})
 }
 

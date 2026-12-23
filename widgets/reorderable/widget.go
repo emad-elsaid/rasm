@@ -46,7 +46,7 @@ func (w *Reorderable) Measure(rd *rasm.Renderer) (float32, float32) {
 func (w *Reorderable) Arrange(rd *rasm.Renderer) {
 	r := w.LayoutRect
 
-	r.Xmin += min(rd.LayoutUnit(), max(0, r.W()-2*float32(w.Padding)))
+	r.Xmin += min(rd.LayoutUnit(), max(0, r.W()-2*w.Inset(rd)))
 
 	content := rasm.Base{Kids: w.Kids, LayoutRect: r}
 	column.Arrange(rd, &content, &w.StackLayout)
@@ -103,7 +103,9 @@ func (w *Reorderable) Move(from, to int) {
 // Press starts a drag only inside a grip.
 func (w *Reorderable) Press(e *rasm.InputEvent) int {
 	c := w.childAt(e)
-	if c == nil || e.X >= c.X || e.X < w.X+w.Padding {
+	left := scalar.IRound(w.LayoutRect.Xmin + w.Inset(rasm.RendererOf(w)))
+
+	if c == nil || e.X >= c.X || e.X < left {
 		return 0
 	}
 
@@ -162,7 +164,7 @@ func (w *Reorderable) drawChild(rd *rasm.Renderer, c *rasm.Base) {
 		y = max(w.Y, min(w.dragY, w.Y+w.H-c.H))
 		alpha, timing = 1, rasm.Transition{}
 	} else if w.source != nil && w.target != nil {
-		step := w.source.LayoutRect.H() + w.Gap(rd, false)
+		step := w.source.LayoutRect.H() + w.Gap(rd, rd.SpaceY())
 		switch {
 		case c.Y > w.source.Y && c.Y <= w.target.Y:
 			y = scalar.IRound(c.LayoutRect.Ymin - step)

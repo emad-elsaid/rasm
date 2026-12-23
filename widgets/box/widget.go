@@ -5,7 +5,6 @@ package box
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
 )
 
@@ -17,11 +16,12 @@ type Box struct {
 
 // New creates a box with options.
 func New(o Opt, children ...rasm.Widget) *Box {
-	box := &Box{}
+	box := rasm.InitStack(&Box{}, o, children)
+	if o.Padding == 0 {
+		box.SetPaddingUnits(0.3)
+	}
 
-	box.Padding = scalar.IRound(0.3 * float32(rasm.Unit()))
-
-	return rasm.InitStack(box, o, children)
+	return box
 }
 
 // WidgetInfo returns the box widget's class metadata.

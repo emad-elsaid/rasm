@@ -67,3 +67,8 @@ func FloorF(v float32) float32 {
 func Ceil(v float32) float32 {
 	return float32(math.Ceil(float64(v)))
 }
+
+// SnapStep rounds to the nearest positive step relative to the lower bound.
+func SnapStep(value, lo, step float64) float64 {
+	return lo + math.Round((value-lo)/step)*step
+}

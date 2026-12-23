@@ -99,7 +99,7 @@ func TestSwatch_Press(t *testing.T) {
 		ctx.Layout()
 		require.Equal(t, 1, sw.Press(&rasm.InputEvent{}))
 		require.Equal(t, 1, ctx.PopupCount())
-		require.Equal(t, "picker", ctx.Popup(0).Type())
+		require.Equal(t, "colorpicker", ctx.Popup(0).Type())
 		require.Same(t, sw.BaseWidget(), ctx.PopupOwner(0))
 
 		picker := rasm.As[*colorpicker.ColorPicker](ctx.Popup(0))

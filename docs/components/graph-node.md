@@ -8,8 +8,8 @@ optional change callbacks.
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `title` | `string` | Node header text. |
-| `Inputs` | `[]nodeeditor.Socket` | Name, type, optional input value. |
-| `Outputs` | `[]nodeeditor.Socket` | Name and type. |
+| `Inputs` | `[]graphnode.Socket` | Name, type, optional input value. |
+| `Outputs` | `[]graphnode.Socket` | Name and type. |
 | `Location` | `[2]float64` | Canvas position. |
 | `Width` | `float64` | Node width. The default is 140. |
 | `Kind` | `string` | Header color key. Unknown keys use the fallback color. |
@@ -37,7 +37,7 @@ The receiving node only needs an input callback.
 factor := nodeeditor.Output[float64]("Factor")
 factor.Set(5)
 source := graphnode.New("Scale", graphnode.Opt{
-    Outputs: []nodeeditor.Socket{factor.Socket},
+    Outputs: []graphnode.Socket{factor.Socket},
     Body: slider.New("Scale", 5, slider.Opt{
         OnChange: factor.Set,
     }),
@@ -45,7 +45,7 @@ source := graphnode.New("Scale", graphnode.Opt{
 label := label.New("Disconnected", label.Opt{})
 display := graphnode.New("Result", graphnode.Opt{
     Location: [2]float64{220, 0},
-    Inputs: []nodeeditor.Socket{
+    Inputs: []graphnode.Socket{
         nodeeditor.Input("Factor", func(v float64) {
             label.SetText(fmt.Sprintf("%.2f", v))
         }, 1.0),

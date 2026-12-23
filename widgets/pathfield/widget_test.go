@@ -23,7 +23,7 @@ func TestBrowse(t *testing.T) {
 		OnBrowse:  func() string { return picked },
 		OnChange:  func(path string) { changed = append(changed, path) },
 	})
-	require.Equal(t, "row", field.Type())
+	require.Equal(t, "pathfield", field.Type())
 	require.Len(t, field.Kids, 2)
 	require.True(t, field.Align)
 

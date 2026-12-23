@@ -6,17 +6,20 @@ package valuestrip
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
-	"github.com/emad-elsaid/rasm/widgets/huestrip"
+	"github.com/emad-elsaid/rasm/internal/hsvcontrol"
 )
 
 // ValueStrip adjusts brightness vertically beside the color wheel.
 type ValueStrip struct {
 	rasm.Base
-	huestrip.Control
+	hsvcontrol.Control
 }
 
+// Picker reads and updates the shared hue, saturation and value.
+type Picker = hsvcontrol.Picker
+
 // New connects the value strip to a picker.
-func New(picker huestrip.Picker) *ValueStrip {
+func New(picker Picker) *ValueStrip {
 	w := &ValueStrip{}
 
 	w.Picker = picker
@@ -27,7 +30,7 @@ func New(picker huestrip.Picker) *ValueStrip {
 
 // WidgetInfo requests a crosshair over the brightness gradient.
 func (*ValueStrip) WidgetInfo() rasm.Metadata {
-	return huestrip.Info("value_strip")
+	return hsvcontrol.Info("value_strip")
 }
 
 // Press selects full brightness at the top and black at the bottom.

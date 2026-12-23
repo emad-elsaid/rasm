@@ -73,7 +73,7 @@ func TestNew(t *testing.T) {
 		sw.Color = [4]float32{0.2, 0.4, 0.8, 0.5}
 
 		p := colorpicker.New(sw)
-		require.Equal(t, "picker", p.Type())
+		require.Equal(t, "colorpicker", p.Type())
 		require.Len(t, p.Kids, 9)
 
 		require.Equal(t, "#3366CC", p.Hex.Text)
@@ -105,7 +105,7 @@ func TestNew(t *testing.T) {
 	t.Run("PickerPopupOpenClose", func(t *testing.T) {
 		ctx, sw := colorRig(t)
 		picker := openPicker(t, ctx, sw)
-		require.Equal(t, "picker", picker.Type())
+		require.Equal(t, "colorpicker", picker.Type())
 		require.NotNil(t, picker.Circle)
 		require.NotNil(t, picker.AlphaSlider)
 

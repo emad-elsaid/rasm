@@ -47,7 +47,10 @@ func New(message string, o Opt) *Toast {
 
 	content := row.New(row.Opt{}, w.message, w.closeButton)
 
-	return rasm.InitStack(w, rasm.StackOpt{Opt: o.Opt, Padding: rasm.Unit() / 4}, []rasm.Widget{content})
+	rasm.InitStack(w, rasm.StackOpt{Opt: o.Opt}, []rasm.Widget{content})
+	w.SetPaddingUnits(0.25)
+
+	return w
 }
 
 // SetEnabled toggles the close button without pausing expiration.

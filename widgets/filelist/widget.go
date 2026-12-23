@@ -842,7 +842,7 @@ type Browser struct {
 
 	// fsmenu
 	Places        [FBCatNum][]FBPlace
-	PlaceMenus    [FBCatNum]*PlaceMenu
+	placeViews    [FBCatNum]map[*rasm.Base]struct{}
 	BookmarksPath string
 	bookmarksBad  bool
 }
@@ -1079,9 +1079,9 @@ func (f *Browser) Navigate(dirIn string, history bool) {
 		f.List.ResetView()
 	}
 
-	for _, head := range f.PlaceMenus {
-		for menu := head; menu != nil; menu = menu.next {
-			menu.Menu.Invalidate()
+	for _, views := range f.placeViews {
+		for view := range views {
+			view.Invalidate()
 		}
 	}
 
@@ -1468,10 +1468,7 @@ func (f *Browser) PlaceAdd(cat FBCategory, path, label string, icon icons.Icon, 
 func (f *Browser) ReadBookmarks() error {
 	f.bookmarksBad = false
 	for _, cat := range [...]FBCategory{FBCatBookmarks, FBCatRecent} {
-		if len(f.Places[cat]) > 0 {
-			f.Places[cat] = nil
-			f.placesChanged(cat)
-		}
+		f.clearPlaces(cat)
 	}
 
 	if f.BookmarksPath == "" {
@@ -1602,7 +1599,7 @@ func (f *Browser) AddRecent(dir string) {
 // PlacesFree clears the browser's places.
 func (f *Browser) PlacesFree() {
 	for c := range f.Places {
-		f.Places[c] = nil
+		f.clearPlaces(FBCategory(c))
 	}
 }
 
@@ -1612,6 +1609,21 @@ func (f *Browser) PlacesRead() {
 
 	f.BookmarksPath = DefaultBookmarksPath()
 	_ = f.ReadBookmarks()
+}
+
+// WatchPlaces refreshes a view on navigation or category changes until it unsubscribes.
+func (f *Browser) WatchPlaces(cat FBCategory, view *rasm.Base) func() {
+	if cat < 0 || cat >= FBCatNum || view == nil {
+		return func() {}
+	}
+
+	if f.placeViews[cat] == nil {
+		f.placeViews[cat] = make(map[*rasm.Base]struct{})
+	}
+
+	f.placeViews[cat][view] = struct{}{}
+
+	return func() { delete(f.placeViews[cat], view) }
 }
 
 func (f *Browser) fbPageRows() int {
@@ -2532,9 +2544,17 @@ func fbPlaceDefaultLabel(path string) string {
 	return PathBasename(path)
 }
 
+func (f *Browser) clearPlaces(cat FBCategory) {
+	if len(f.Places[cat]) != 0 {
+		f.Places[cat] = nil
+		f.placesChanged(cat)
+	}
+}
+
 func (f *Browser) placesChanged(cat FBCategory) {
-	for menu := f.PlaceMenus[cat]; menu != nil; menu = menu.next {
-		menu.refresh()
+	for view := range f.placeViews[cat] {
+		view.Relayout()
+		view.Invalidate()
 	}
 }
 
@@ -2588,82 +2608,10 @@ func (f *Browser) fbBookmarkDir() {
 	f.SaveBookmarks()
 }
 
-// PlaceMenu links a places view to the other views of its category.
-type PlaceMenu struct {
-	Menu     *rasm.Base
-	browser  *Browser
-	category FBCategory
-	next     *PlaceMenu
-}
-
-// BindPlaces sets the browser category displayed by the menu.
-func (m *PlaceMenu) BindPlaces(f *Browser, category FBCategory) {
-	if f == nil || category < 0 || category >= FBCatNum {
-		return
-	}
-
-	if f == m.browser && category == m.category {
-		return
-	}
-
-	m.Destroy()
-
-	head := &f.PlaceMenus[category]
-
-	m.browser, m.category, m.next = f, category, *head
-	*head = m
-	m.refresh()
-}
-
-// Destroy stops updates from the bound places category.
-func (m *PlaceMenu) Destroy() {
-	if m.browser == nil {
-		return
-	}
-
-	for p := &m.browser.PlaceMenus[m.category]; *p != nil; p = &(*p).next {
-		if *p == m {
-			*p = m.next
-			m.next = nil
-			m.browser = nil
-
-			return
-		}
-	}
-}
-
-// InitBookmarks initializes an independent bookmarks menu.
-func (m *PlaceMenu) InitBookmarks(menu *rasm.Base) {
-	m.Destroy()
-
-	m.Menu = menu
-
-	f := &Browser{Active: -1, Anchor: -1}
-
-	f.PlaceMenus[FBCatBookmarks] = m
-	m.browser, m.category = f, FBCatBookmarks
-}
-
-// Places returns the directory state and category displayed by this menu.
-func (m *PlaceMenu) Places() (*Browser, FBCategory) {
-	return m.browser, m.category
-}
-
 func (f *Browser) reveal(i int) {
 	if f.List != nil {
 		f.List.Reveal(i)
 	}
-}
-
-func (m *PlaceMenu) refresh() {
-	if m.Menu.Ctx() == nil {
-		m.Menu.Stale()
-
-		return
-	}
-
-	m.Menu.Relayout()
-	m.Menu.Invalidate()
 }
 
 func isASCIIDigit(c byte) bool {

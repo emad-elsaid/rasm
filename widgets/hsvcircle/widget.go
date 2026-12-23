@@ -8,18 +8,21 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
+	"github.com/emad-elsaid/rasm/internal/hsvcontrol"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/huestrip"
 )
 
 // HSVCircle maps angle to hue and radius to saturation.
 type HSVCircle struct {
 	rasm.Base
-	huestrip.Control
+	hsvcontrol.Control
 }
 
+// Picker reads and updates the shared hue, saturation and value.
+type Picker = hsvcontrol.Picker
+
 // New connects the wheel to a picker.
-func New(picker huestrip.Picker) *HSVCircle {
+func New(picker Picker) *HSVCircle {
 	w := &HSVCircle{}
 
 	w.Picker = picker
@@ -30,7 +33,7 @@ func New(picker huestrip.Picker) *HSVCircle {
 
 // WidgetInfo requests a crosshair for interactive wheel selection.
 func (*HSVCircle) WidgetInfo() rasm.Metadata {
-	return huestrip.Info("hsv_circle")
+	return hsvcontrol.Info("hsv_circle")
 }
 
 // Press sets hue from angle and saturation from distance to the center.

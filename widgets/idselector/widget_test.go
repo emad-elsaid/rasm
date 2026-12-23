@@ -80,7 +80,7 @@ func TestValue(t *testing.T) {
 
 func checkSelectorControls(t *testing.T, sel *IDSelector) {
 	t.Helper()
-	require.Equal(t, "row", sel.Type())
+	require.Equal(t, "idselector", sel.Type())
 	require.Len(t, sel.Kids, 5)
 	require.Equal(t, 2, sel.Padding)
 	require.True(t, sel.Align)

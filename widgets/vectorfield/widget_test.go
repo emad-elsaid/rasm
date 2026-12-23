@@ -3,11 +3,33 @@
 package vectorfield
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/stretchr/testify/require"
 )
+
+func TestNew(t *testing.T) {
+	w := New("Axes", []float64{1, 2}, Opt{})
+	s := coretest.New(w, 240, 100)
+
+	defer s.Close()
+
+	s.Frame()
+
+	title := w.Kids[0]
+	x, y := w.fields[0], w.fields[1]
+	require.Equal(t, 2, x.Y-title.Y-title.H)
+	require.Equal(t, x.Y+x.H, y.Y)
+
+	s.Ctx.SetScale(2)
+	s.Resize(480, 200)
+	s.Frame()
+	require.Equal(t, 4, x.Y-title.Y-title.H)
+	require.Equal(t, x.Y+x.H, y.Y)
+}
 
 func TestVectorField_Values(t *testing.T) {
 	var changes [][]float64
@@ -28,4 +50,115 @@ func TestVectorField_Values(t *testing.T) {
 	w.SetValues([]float64{4, 5})
 	w.fields[1].SetValue(6)
 	require.Equal(t, [][]float64{{4, 5}, {4, 6}}, changes)
+}
+
+func TestParseVector(t *testing.T) {
+	for _, tc := range []struct {
+		name, in string
+		want     []float64
+	}{
+		{"negative hex", "[-0x10, 0x2]", []float64{-16, 2}},
+		{"plus hex", "(+0x10)", []float64{16}},
+		{"negative hex exponent", "[-0x1p3]", []float64{-8}},
+		{"fractional hex no exponent", "[0x1.8, 0x.8]", []float64{1.5, 0.5}},
+		{"negative fractional hex", "[-0x1.8]", []float64{-1.5}},
+		{"negative decimal", "[-1.5, 2e1]", []float64{-1.5, 20}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.want, parseVector(tc.in, len(tc.want)))
+		})
+	}
+
+	require.Nil(t, parseVector("[-inf]", 1))
+}
+
+func TestVectorField_Key(t *testing.T) {
+	t.Run("Round trip finite values only", func(t *testing.T) {
+		values := []float64{0.123456789, 2}
+		w := New("", values, Opt{})
+		s := coretest.New(w, 300, 100)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Motion(90, 10, 0)
+		s.Key("", "c", rasm.Ctrl|rasm.Alt)
+		s.Key("", "v", rasm.Ctrl|rasm.Alt)
+		require.Equal(t, values, w.Values())
+
+		for _, clip := range []string{"[NaN,3]", "[Inf,3]", "[4,-Inf]"} {
+			s.SetClipboard(clip)
+			s.Key("", "v", rasm.Ctrl|rasm.Alt)
+			require.Equal(t, values, w.Values())
+		}
+
+		require.False(t, s.Ctx.UndoOnce())
+	})
+
+	t.Run("Disabled", func(t *testing.T) {
+		root := New("Axes", []float64{1, 2}, Opt{Disabled: true})
+		s := coretest.New(root, 240, 100)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Motion(80, 30, 0)
+		s.SetClipboard("[4, 5]")
+		s.Key("", "v", rasm.Ctrl|rasm.Alt)
+		require.Equal(t, []float64{1, 2}, root.Values())
+	})
+
+	t.Run("PasteFullVectorOnly", func(t *testing.T) {
+		root := New("", make([]float64, 16), Opt{})
+		s := coretest.New(root, 240, 340)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Motion(80, 10, 0)
+		s.SetClipboard("[" + strings.Repeat("1,", 16) + "42]")
+		s.Key("", "v", rasm.Ctrl|rasm.Alt)
+		require.Zero(t, root.fields[0].Value)
+		s.SetClipboard("[" + strings.Repeat("1,", 15) + "42]")
+		s.Key("", "v", rasm.Ctrl|rasm.Alt)
+		require.InDelta(t, 42, root.fields[15].Value, 0)
+	})
+
+	var changes [][]float64
+
+	root := New("Axes", []float64{1, 2}, Opt{
+		OnChange: func(v []float64) { changes = append(changes, v) },
+	})
+	s := coretest.New(root, 240, 100)
+
+	defer s.Close()
+
+	s.Frame()
+
+	y := root.fields[1]
+	s.Motion(y.X+y.W/2, y.Y+y.H/2, 0)
+	require.Same(t, &y.Base, s.Ctx.Hover)
+	require.Equal(t, 1, s.Key("", "c", rasm.Ctrl|rasm.Alt))
+	require.Equal(t, "[1, 2]", s.Clipboard())
+	s.Key("", "v", rasm.Ctrl|rasm.Alt)
+	require.Empty(t, changes)
+
+	s.SetClipboard("[-nan, 5]")
+	s.Key("", "v", rasm.Ctrl|rasm.Alt)
+	require.Equal(t, []float64{1, 2}, root.Values())
+	require.Empty(t, changes)
+
+	s.Ctx.UndoLimit = 1
+	s.SetClipboard("[4, 5]")
+	require.Equal(t, 1, s.Key("", "v", rasm.Ctrl|rasm.Alt))
+	require.Equal(t, []float64{4, 5}, root.Values())
+	require.Equal(t, [][]float64{{4, 5}}, changes)
+
+	require.Equal(t, 1, s.Key("", "c", rasm.Ctrl))
+	require.Equal(t, "5.000", s.Clipboard())
+	s.Key("", "z", rasm.Ctrl)
+	require.Equal(t, []float64{1, 2}, root.Values())
+	require.Equal(t, [][]float64{{4, 5}, {1, 2}}, changes)
+	require.True(t, s.Ctx.RedoOnce())
+	require.Equal(t, []float64{4, 5}, root.Values())
 }

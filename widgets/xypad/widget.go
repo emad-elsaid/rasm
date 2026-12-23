@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"image"
 	"math"
-	"strings"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/internal/expr"
@@ -72,6 +71,10 @@ func (w *XYPad) SetValues(x, y float64) {
 		return
 	}
 
+	if !w.dragging {
+		rasm.RecordUndo(w, rasm.UndoNumbers)
+	}
+
 	w.x, w.y = x, y
 	rasm.Changed(w)
 }
@@ -124,11 +127,8 @@ func (w *XYPad) ToText() (string, bool) {
 
 // FromText accepts an X,Y pair of numeric expressions.
 func (w *XYPad) FromText(s string) bool {
-	a, b, ok := strings.Cut(s, ",")
-	x, xok := expr.EvalNumber(a)
-	y, yok := expr.EvalNumber(b)
-
-	if !ok || !xok || !yok {
+	x, y, ok := expr.EvalPair(s)
+	if !ok {
 		return false
 	}
 
@@ -200,7 +200,11 @@ func (w *XYPad) Release(e *rasm.InputEvent) int {
 		w.Drag(e)
 	}
 
-	w.dragging = false
+	if w.dragging {
+		rasm.RecordUndoPair(w, w.startX, w.startY)
+
+		w.dragging = false
+	}
 
 	return 1
 }
@@ -208,8 +212,16 @@ func (w *XYPad) Release(e *rasm.InputEvent) int {
 // Cancel restores both coordinates from before the press.
 func (w *XYPad) Cancel() {
 	if w.dragging {
-		w.dragging = false
 		w.SetValues(w.startX, w.startY)
+
+		w.dragging = false
+	}
+}
+
+// ForgetDrag ends tracking when the pad loses its grab on detach.
+func (w *XYPad) ForgetDrag(subtree *rasm.Base) {
+	if w.IsWithin(subtree) {
+		w.dragging = false
 	}
 }
 

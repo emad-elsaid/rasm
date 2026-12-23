@@ -139,5 +139,5 @@ func InitStack[T stackWidget](w T, o StackOpt, children []Widget) T {
 func IsHorizontalStack(widget Widget) bool {
 	n := BaseOf(widget)
 
-	return n != nil && (n.Has(CapRow) || n.Has(CapSplit))
+	return n != nil && n.Has(CapRow)
 }

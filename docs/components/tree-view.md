@@ -23,8 +23,11 @@ Double-click or press `F2` to rename it. Click or drag in a toggle column.
 `tree.New(roots, tree.Opt{...})` constructs the widget.
 Unknown names use checkmark/X icons. When a row expands or collapses,
 `OnToggle` receives an empty column name instead of a toggle column name.
-Programmatic helpers include `tree.ViewRoots`, `SetTreeViewRoots`, `SelectedTreeItem`,
-`tree.RowAt`, and `SelectTreeItem`.
+
+Use `tree.Roots` and `tree.SetRoots` to read or replace the roots.
+Each row belongs to one tree. Adding a row to another tree moves it there.
+`tree.Row` returns a visible item by index. `tree.Selected` returns the current
+selection, and `tree.SelectTreeItem` selects an item and returns its row index.
 
 ## Examples
 

@@ -167,6 +167,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y mesa-vulkan-drivers vulkan-validationlayers glslc spirv-tools glslang-tools \
             libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri jq fonts-noto-cjk fonts-noto-color-emoji
+      - name: Require architecture and widget regression checks
+        run: scripts/test --quick
       - name: Headless tests and coverage
         run: |
           scripts/test --headless -coverprofile=coverage.out ./...

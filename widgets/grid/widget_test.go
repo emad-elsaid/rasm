@@ -11,6 +11,29 @@ import (
 )
 
 func TestGrid_Arrange(t *testing.T) {
+	t.Run("Scaled defaults and pixel overrides", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		g := New(Opt{}, label.New("a", label.Opt{}), label.New("b", label.Opt{}))
+		g.SetPaddingUnits(0.25)
+		g.SetSpacingUnits(0.125)
+
+		rd.ViewScale = 1.25
+
+		w, h := rasm.Natural(g, rd)
+		rasm.Arrange(g, 0, 0, w, h, rd)
+
+		a, b := g.Kids[0], g.Kids[1]
+		require.InDelta(t, rd.LayoutUnit()/4, w-b.LayoutRect.Xmax, 0.0001)
+		require.InDelta(t, rd.LayoutUnit()/4, h-a.LayoutRect.Ymax, 0.0001)
+		require.InDelta(t, rd.LayoutUnit()/8, b.LayoutRect.Xmin-a.LayoutRect.Xmax, 0.0001)
+
+		g.SetPadding(2)
+		g.SetSpacingUnits(0)
+		rasm.Arrange(g, 0, 0, w, h, rd)
+		require.Equal(t, 2, a.X)
+		require.Equal(t, a.X+a.W, b.X)
+	})
+
 	t.Run("Adjacent columns share half-pixel boundaries", func(t *testing.T) {
 		g := New(Opt{Columns: new(12)})
 		g.SetSpacing(0)

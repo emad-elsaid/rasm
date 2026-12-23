@@ -28,7 +28,6 @@ func buildLog() *column.Column {
 
 	filter := search.New("", search.Opt{
 		Placeholder: "Filter build log…",
-		Live:        true,
 		OnChange:    logs.SetFilter,
 	})
 	view := column.New(column.Opt{}, filter, logs)

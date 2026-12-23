@@ -4,40 +4,54 @@
 package number
 
 import (
-	"image"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/column"
 )
 
 // Number supports text entry, stepping and horizontal scrubbing.
 type Number struct {
-	Slider bool
 	rasm.Base
+	Field
+	rasm.HoverIndex
+	Selected bool
+	multi    []dragField
+	multiX0  int
+}
+
+// Field holds numeric text editing, range and linked drag state.
+type Field struct {
 	rasm.Editing
 	rasm.LabelText
-	rasm.HoverIndex
 	rasm.NumericRange
-	linked       []dragField
+	group        *fieldGroup
+	linked       []linkedField
 	units        map[string]float64
 	Mixed        bool // Open a blank editor and notify on explicit entry of the displayed value.
 	onScrubStart func() func()
 	rollback     func()
 
-	DragMode            int
-	sliderMoved         bool
-	Selected            bool
-	multi               []dragField
-	multiX0             int
-	DragX0              float64
-	DragF0              float32
-	DragStart, DragOrig float64
-	DragMods            int
+	dragMode            int
+	scrubbed            bool
+	dragX0              float64
+	dragStart, dragOrig float64
+	dragMods            int
+}
+
+type fieldGroup struct {
+	members []*Field
+}
+
+type linkedField struct {
+	node     *Field
+	start    float64
+	edited   bool
+	rollback func()
 }
 
 type dragField struct {
@@ -52,7 +66,7 @@ func New(label string, value float64, o Opt) *Number {
 
 	w.Vmin = -1e30
 	w.Vmax = 1e30
-	o.Configure(w, label, value)
+	o.Configure(&w.Field, label, value)
 
 	return w
 }
@@ -62,25 +76,24 @@ func EvalNumber(text string) (float64, bool) {
 	return expr.EvalNumber(text)
 }
 
-// LinkFields links Alt-drag peers and enables vector shortcuts on their parent column.
-func LinkFields(fields []*Number) {
+// LinkFields moves fields into one Alt-drag group. A singleton unlinks a field.
+func LinkFields(fields []*Field) {
+	group := &fieldGroup{}
 	for _, field := range fields {
-		if field == nil {
+		if field == nil || field.group == group {
 			continue
 		}
 
-		field.linked = make([]dragField, 0, len(fields)-1)
+		field.unlink()
 
-		for _, peer := range fields {
-			if peer != nil && peer != field {
-				field.linked = append(field.linked, dragField{node: peer})
-			}
-		}
-
-		if col := rasm.As[*column.Column](field.Parent); col != nil {
-			col.Vector = true
-		}
+		field.group = group
+		group.members = append(group.members, field)
 	}
+}
+
+// Destroy removes a freed numeric control from its drag group.
+func (w *Field) Destroy() {
+	w.unlink()
 }
 
 // IsSelected reports whether the field participates in a multi-field drag.
@@ -89,7 +102,7 @@ func (w *Number) IsSelected() bool {
 }
 
 // Display returns the formatted value including its unit suffix.
-func (w *Number) Display() string {
+func (w *Field) Display() string {
 	buf := w.FormatNumber(w.Value)
 	if w.Suffix != "" && !w.Integer {
 		// Keep up to five decimals and strip trailing zeros.
@@ -111,12 +124,12 @@ func (w *Number) Display() string {
 }
 
 // ToText formats the value without its suffix.
-func (w *Number) ToText() (string, bool) {
+func (w *Field) ToText() (string, bool) {
 	return w.FormatNumber(w.Value), true
 }
 
 // FromText evaluates an expression in the longest matching trailing unit.
-func (w *Number) FromText(s string) bool {
+func (w *Field) FromText(s string) bool {
 	s = strings.TrimSpace(s)
 
 	suffix, scale := "", 1.0
@@ -140,7 +153,7 @@ func (w *Number) FromText(s string) bool {
 	}
 
 	if w.Mixed && w.ClampValue(v) == w.Value {
-		rasm.Changed(w)
+		rasm.Changed(w.NumericRange.OwnerBase())
 	} else {
 		w.SetValue(v)
 	}
@@ -148,50 +161,40 @@ func (w *Number) FromText(s string) bool {
 	return true
 }
 
-// StepBy steps the value in the given direction, using 0.01 or 1 for sliders.
-func (w *Number) StepBy(dir int) {
-	step := w.Step
-	if w.Slider {
-		if w.Integer {
-			step = 1
-		} else {
-			step = 0.01
-		}
-	}
-
-	w.SetValue(w.Value + float64(dir)*step)
+// StepBy advances by the field's configured step.
+func (w *Field) StepBy(dir int) {
+	w.SetValue(w.Value + float64(dir)*w.Step)
 }
 
 // Reset restores the default value.
-func (w *Number) Reset() {
+func (w *Field) Reset() {
 	w.SetValue(w.Defval)
 }
 
 // Negate reverses the sign within the field bounds.
-func (w *Number) Negate() {
+func (w *Field) Negate() {
 	w.SetValue(-w.Value)
 }
 
 // Activate opens the inline numeric editor.
-func (w *Number) Activate() {
-	if w.Mixed {
-		rasm.BeginEdit(w, "", true)
-
-		return
+func (w *Field) Activate() {
+	text := ""
+	if !w.Mixed {
+		text = w.FormatNumber(w.Value)
 	}
 
-	rasm.BeginEdit(w, w.FormatNumber(w.Value), true)
+	rasm.BeginEdit(w.NumericRange.OwnerBase(), text, true)
 }
 
 // FinishEdit applies the active text only when confirmed.
-func (w *Number) FinishEdit(confirm bool) {
+func (w *Field) FinishEdit(confirm bool) {
 	if confirm && w.Edit != nil {
 		w.FromText(w.Edit.Text)
 	}
 }
 
 // CursorAt returns the text cursor during editing and the horizontal drag cursor otherwise.
-func (w *Number) CursorAt(x, y int) int {
+func (w *Field) CursorAt(x, y int) int {
 	if w.Edit != nil {
 		return rasm.CursorText
 	}
@@ -200,11 +203,12 @@ func (w *Number) CursorAt(x, y int) int {
 }
 
 // Press positions the caret, starts Ctrl-click editing or prepares a drag.
-func (w *Number) Press(e *rasm.InputEvent) int {
+func (w *Field) Press(e *rasm.InputEvent) int {
 	if w.Edit != nil {
-		rd := rasm.RendererOf(w)
+		owner := w.NumericRange.OwnerBase()
+		rd := rasm.RendererOf(owner)
 		rd.TeClick(w.Edit, float32(e.Lx-rd.Pad()), rasm.EvShift(e))
-		w.Invalidate()
+		owner.Invalidate()
 
 		return 1
 	}
@@ -212,18 +216,23 @@ func (w *Number) Press(e *rasm.InputEvent) int {
 	if rasm.EvCtrl(e) {
 		w.Activate()
 
-		w.DragMode = -1
+		w.dragMode = -1
 
 		return 1
 	}
 
-	w.DragStart = w.Value
-	w.DragOrig = w.Value
-	w.DragMode = 0
-	w.sliderMoved = false
+	w.dragStart = w.Value
+	w.dragOrig = w.Value
+	w.dragMode = 0
+	w.scrubbed = false
 
-	for i, peer := range w.linked {
-		w.linked[i].start = peer.node.Value
+	w.linked = nil
+	if w.group != nil {
+		for _, peer := range w.group.members {
+			if peer != w && w.canEdit(peer) {
+				w.linked = append(w.linked, linkedField{node: peer, start: peer.Value})
+			}
+		}
 	}
 
 	return 1
@@ -231,26 +240,70 @@ func (w *Number) Press(e *rasm.InputEvent) int {
 
 // Cancel restores the values captured at the start of the drag.
 func (w *Number) Cancel() {
-	if w.DragMode >= 2 {
+	if w.dragMode >= 2 {
 		w.endMulti(true)
-	} else if w.DragMode >= 0 {
-		w.restoreScrub(w.DragOrig)
 
-		for _, peer := range w.linked {
-			peer.node.restoreScrub(peer.start)
+		w.dragMode = -1
+
+		return
+	}
+
+	w.Field.Cancel()
+}
+
+// Cancel rolls back a linked drag.
+func (w *Field) Cancel() {
+	if w.dragMode < 0 {
+		return
+	}
+
+	w.dragMode = -1
+	w.restoreScrub(w.dragOrig)
+
+	group := w.group
+	for _, peer := range w.linked {
+		if !peer.edited || group != w.group || !w.canEdit(peer.node) {
+			continue
+		}
+
+		if peer.rollback != nil {
+			peer.rollback()
+		}
+
+		if group == w.group && w.canEdit(peer.node) {
+			peer.node.SetValue(peer.start)
 		}
 	}
 
-	w.DragMode = -1 // ignore the rest of this drag
+	w.linked = nil
+}
+
+// ForgetDrag excludes departing peers for the rest of this gesture.
+func (w *Field) ForgetDrag(subtree *rasm.Base) {
+	if w.NumericRange.OwnerBase().IsWithin(subtree) {
+		w.linked = nil
+		w.rollback = nil
+		w.dragMode = -1
+
+		return
+	}
+
+	for i, peer := range w.linked {
+		if peer.node != nil && peer.node.NumericRange.OwnerBase().IsWithin(subtree) {
+			w.linked[i] = linkedField{}
+		}
+	}
 }
 
 // ForgetDrag ends a multi-field drag if any field belongs to the removed subtree.
 func (w *Number) ForgetDrag(subtree *rasm.Base) {
+	w.Field.ForgetDrag(subtree)
+
 	for _, field := range w.multi {
 		if field.node.IsWithin(subtree) {
 			w.endMulti(false)
 
-			w.DragMode = -1
+			w.dragMode = -1
 
 			return
 		}
@@ -258,11 +311,12 @@ func (w *Number) ForgetDrag(subtree *rasm.Base) {
 }
 
 // Dbl selects a word during text editing or handles a normal press otherwise.
-func (w *Number) Dbl(e *rasm.InputEvent) int {
+func (w *Field) Dbl(e *rasm.InputEvent) int {
 	if w.Edit != nil {
-		rd := rasm.RendererOf(w)
+		owner := w.NumericRange.OwnerBase()
+		rd := rasm.RendererOf(owner)
 		rasm.TeSelectWord(w.Edit, rd.TeIndexAt(w.Edit, float32(e.Lx-rd.Pad())))
-		w.Invalidate()
+		owner.Invalidate()
 
 		return 1
 	}
@@ -270,112 +324,138 @@ func (w *Number) Dbl(e *rasm.InputEvent) int {
 	return w.Press(e)
 }
 
+// BeginDrag handles text selection and establishes the scrubbing origin after the threshold.
+func (w *Field) BeginDrag(e *rasm.InputEvent) bool {
+	owner := w.NumericRange.OwnerBase()
+	if w.Edit != nil {
+		rd := rasm.RendererOf(owner)
+		rd.TeDrag(w.Edit, float32(e.Lx-rd.Pad()))
+		owner.Invalidate()
+
+		return false
+	}
+
+	if w.dragMode < 0 {
+		return false // cancelled
+	}
+
+	switch w.dragMode {
+	case 0:
+		len2 := float32(e.Dx)*float32(e.Dx) + float32(e.Dy)*float32(e.Dy)
+		margin := 0.25 * float32(rasm.RendererOf(owner).Unit())
+
+		if len2 <= margin*margin {
+			return false
+		}
+
+		w.dragMode = 1
+		w.startDrag(e)
+	case 1:
+		w.updateOrigin(e)
+	}
+
+	return true
+}
+
 // Drag scrubs the value or adjusts a group of fields.
 func (w *Number) Drag(e *rasm.InputEvent) int {
-	if w.Edit != nil {
-		rd := rasm.RendererOf(w)
-		rd.TeDrag(w.Edit, float32(e.Lx-rd.Pad()))
-		w.Invalidate()
-
+	starting := w.dragMode == 0
+	if !w.BeginDrag(e) {
 		return 1
 	}
 
-	if w.DragMode < 0 {
-		return 1 // cancelled
-	}
-
-	if w.DragMode == 0 { // the gesture decides: vertical = multi-drag
+	if starting {
 		len2 := float32(e.Dx)*float32(e.Dx) + float32(e.Dy)*float32(e.Dy)
-		margin := 0.25 * float32(rasm.RendererOf(w).Unit())
-
-		if len2 <= margin*margin {
-			return 1
-		}
-
-		w.dragOrigin(e)
-
-		// Only plain number fields participate.
-		if rasm.Is[*Number](w) && w.Ctx() != nil && float32(e.Dy)*float32(e.Dy) > 0.75*0.75*len2 {
-			w.DragMode = 2
+		if w.Ctx() != nil && float32(e.Dy)*float32(e.Dy) > 0.75*0.75*len2 {
+			w.dragMode = 2
 			w.Selected = true
-			w.multi = []dragField{{w, w.DragStart}}
+			w.multi = []dragField{{w, w.dragStart}}
 			w.multiX0 = e.X
 			w.Invalidate()
 
 			return 1
 		}
-
-		w.DragMode = 1
 	}
 
-	if w.DragMode >= 2 && w.multiDrag(e) {
+	if w.dragMode >= 2 && w.multiDrag(e) {
 		return 1
 	}
 
-	w.scrub(w.scrubValue(e))
-
-	if rasm.EvAlt(e) { // Alt edits all linked fields by the same amount.
-		w.adjustLinked(w.Value - w.DragOrig)
-	}
+	w.ApplyDrag(e, w.dragValue(float64(e.X), e.Mods))
 
 	return 1
 }
 
-// Release ends scrubbing and handles clicks that did not change the value.
-func (w *Number) Release(e *rasm.InputEvent) int {
+// DragOrigin returns the horizontal anchor and value for the current precision.
+func (w *Field) DragOrigin() (float64, float64) {
+	return w.dragX0, w.dragStart
+}
+
+// ApplyDrag updates a scrubbed value and any linked fields.
+func (w *Field) ApplyDrag(e *rasm.InputEvent, value float64) {
+	w.scrub(value)
+
+	if rasm.EvAlt(e) {
+		w.adjustLinked(w.Value - w.dragOrig)
+	}
+}
+
+// EndDrag reports whether the release should be handled as a click.
+func (w *Field) EndDrag(e *rasm.InputEvent) bool {
 	w.rollback = nil
 
-	for _, peer := range w.linked {
-		peer.node.rollback = nil
-	}
+	w.linked = nil
 
-	if w.DragMode >= 2 {
-		w.endMulti(false)
-	}
+	mode := w.dragMode
 
-	mode := w.DragMode
-
-	w.DragMode = 0
+	w.dragMode = 0
 
 	if mode < 0 || w.Edit != nil {
-		return 1
+		return false
 	}
 
-	if e.Dragged && (mode >= 2 || w.Value != w.DragOrig) {
-		return 1
+	if e.Dragged && (mode >= 2 || w.Value != w.dragOrig) {
+		return false
 	}
 
 	if !e.Dragged && !e.Inside {
+		return false
+	}
+
+	return true
+}
+
+// Release steps at either arrow or opens the editor.
+func (w *Number) Release(e *rasm.InputEvent) int {
+	if w.dragMode >= 2 {
+		w.endMulti(false)
+	}
+
+	if !w.EndDrag(e) {
 		return 1
 	}
 
-	if rasm.Is[*Number](w) {
-		aw := w.arrowWidth()
-		if e.Lx < aw {
-			w.StepBy(-1)
-
-			return 1
-		}
-
-		if e.Lx >= w.W-aw {
-			w.StepBy(1)
-
-			return 1
-		}
+	aw := w.arrowWidth()
+	switch {
+	case e.Lx < aw:
+		w.StepBy(-1)
+	case e.Lx >= w.W-aw:
+		w.StepBy(1)
+	default:
+		w.Activate()
 	}
-
-	w.Activate()
 
 	return 1
 }
 
 // Key handles numeric shortcuts and inline text editing.
-func (w *Number) Key(e *rasm.InputEvent) int {
+func (w *Field) Key(e *rasm.InputEvent) int {
+	owner := w.NumericRange.OwnerBase()
 	if w.Edit != nil {
-		return rasm.EditKey(w, e)
+		return rasm.EditKey(owner, e)
 	}
 
-	if rasm.ValueKey(w, e) {
+	if rasm.ValueKey(owner, e) {
 		return 1
 	}
 
@@ -383,16 +463,12 @@ func (w *Number) Key(e *rasm.InputEvent) int {
 }
 
 // Wheel steps the value in the scroll direction.
-func (w *Number) Wheel(e *rasm.InputEvent) int {
-	return rasm.ValueWheel(w, e)
+func (w *Field) Wheel(e *rasm.InputEvent) int {
+	return rasm.ValueWheel(w.NumericRange.OwnerBase(), e)
 }
 
 // PointerMove updates the hovered arrow zone on a number field.
 func (w *Number) PointerMove(e *rasm.InputEvent) int {
-	if !rasm.Is[*Number](w) {
-		return 0
-	}
-
 	aw := w.arrowWidth()
 	zone := 0
 
@@ -420,7 +496,7 @@ func (w *Number) Leave() int {
 }
 
 // Measure includes the label and formatted value in the preferred width.
-func (w *Number) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *Field) Measure(rd *rasm.Renderer) (float32, float32) {
 	tw := rd.TextWidth(w.Display(), false)
 	if w.Label != "" {
 		tw += rd.TextWidth(w.Label, false) + rd.TextWidth(": ", false)
@@ -432,13 +508,7 @@ func (w *Number) Measure(rd *rasm.Renderer) (float32, float32) {
 // Draw paints the numeric field and its editing or display text.
 func (w *Number) Draw(rd *rasm.Renderer) {
 	if w.Edit != nil {
-		w.drawEditing(rd)
-
-		return
-	}
-
-	if w.Slider {
-		w.drawSlider(rd)
+		w.DrawEditing(rd)
 
 		return
 	}
@@ -457,7 +527,7 @@ func (w *Number) Draw(rd *rasm.Renderer) {
 
 	colors := rd.WidgetState(&rd.Theme.Num, st)
 	rd.WidgetNumbut(&colors, &r, st, w.Corners)
-	w.drawTexts(rd, r, colors.Text)
+	rd.TextPair(r, w.Label, w.Display(), colors.Text)
 }
 
 // SetMin sets the lower bound when the field exists.
@@ -486,6 +556,12 @@ func (w *Number) SetPrecision(p int) {
 	if w != nil {
 		w.NumericRange.SetPrecision(p)
 	}
+}
+
+// SetRange sets both inclusive bounds.
+func (w *Field) SetRange(lo, hi float64) {
+	w.SetMin(lo)
+	w.SetMax(hi)
 }
 
 // SetRange sets both inclusive bounds.
@@ -519,6 +595,16 @@ func (*Number) WidgetInfo() rasm.Metadata {
 
 // Snap applies Ctrl snapping with a Shift modifier and leaves range endpoints unchanged.
 func (w *Number) Snap(v float64, mods int) float64 {
+	rng := w.Vmax - w.Vmin
+	if rng >= 21 && !strings.Contains(w.Suffix, "°") {
+		rng = 20
+	}
+
+	return w.SnapRange(v, mods, rng)
+}
+
+// SnapRange preserves endpoints and snaps integer or decimal values within the given span.
+func (w *Field) SnapRange(v float64, mods int, rng float64) float64 {
 	if mods&rasm.Ctrl == 0 || v == w.Vmin || v == w.Vmax {
 		return v
 	}
@@ -536,52 +622,14 @@ func (w *Number) Snap(v float64, mods int) float64 {
 		return float64(m * (t / m))
 	}
 
-	rng := w.Vmax - w.Vmin
-	if w.Slider && small {
-		if rng < 2.10 {
-			return math.Round(v*100.0) * 0.01
-		}
-
-		if rng < 21.0 {
-			return math.Round(v*10.0) * 0.1
-		}
-
-		return math.Round(v)
-	}
-
-	if w.Slider {
-		return SnapFloat(v, rng, false)
-	}
-
-	// too coarse for unbounded floats, but allowed for degrees
-	if rng >= 21.0 && !strings.Contains(w.Suffix, "°") {
-		rng = 20.0
-	}
-
 	return SnapFloat(v, rng, small)
-}
-
-func (w *Number) drawSlider(rd *rasm.Renderer) {
-	r := rasm.NodeRect(w)
-	st := rasm.StateOf(w)
-	colors := rd.WidgetState(&rd.Theme.Numslider, st)
-	timing := rd.Theme.Motion.Color
-
-	if w.sliderMoved {
-		timing = rasm.Transition{}
-		w.sliderMoved = false
-	}
-
-	factor := rd.Tween("fill", w.sliderFraction(), timing)
-	rd.WidgetNumslider(&colors, &r, st, w.Corners, factor)
-	w.drawTexts(rd, r, colors.Text)
 }
 
 // Move the drag origin at a limit so reversing the drag responds immediately.
 func (w *Number) dragValue(mx float64, mods int) float64 {
 	vmin, vmax := w.Vmin, w.Vmax
 	fac := ScrubStep(w.Integer, vmax-vmin, w.Step, mods)
-	t := w.DragStart + (mx-w.DragX0)*fac
+	t := w.dragStart + (mx-w.dragX0)*fac
 
 	if w.Integer {
 		t = float64(int64(t))
@@ -589,11 +637,11 @@ func (w *Number) dragValue(mx float64, mods int) float64 {
 
 	t = w.Snap(t, mods)
 	if t < vmin {
-		w.DragX0 -= (vmin - t) / fac
+		w.dragX0 -= (vmin - t) / fac
 
 		t = vmin
 	} else if t > vmax {
-		w.DragX0 -= (vmax - t) / fac
+		w.dragX0 -= (vmax - t) / fac
 
 		t = vmax
 	}
@@ -601,63 +649,13 @@ func (w *Number) dragValue(mx float64, mods int) float64 {
 	return t
 }
 
-// The slider tracks pointer motion across its width at 1/20 speed with Shift.
-func (w *Number) sliderDragValue(mx float64, mods int) float64 {
-	width := float64(max(1, w.W))
-	fac := 1.0
+// TakeScrub reports and consumes a direct manipulation since the previous draw.
+func (w *Field) TakeScrub() bool {
+	moved := w.scrubbed
 
-	if mods&rasm.Shift != 0 {
-		fac = 0.05
-	}
+	w.scrubbed = false
 
-	mxFl := w.DragX0*(1.0-fac) + mx*fac
-	f := scalar.ClampD((mxFl-w.DragX0)/width+float64(w.DragF0), 0, 1)
-	// Restore the press point without correcting for continuous mouse motion.
-	t := w.Vmin + f*(w.Vmax-w.Vmin)
-	if w.Integer {
-		t = math.Round(t)
-	}
-
-	return w.Snap(t, mods)
-}
-
-func (w *Number) sliderFraction() float32 {
-	span := w.Vmax - w.Vmin
-	if span == 0 {
-		return 0
-	}
-
-	return float32((w.Value - w.Vmin) / span)
-}
-
-// Pressing or releasing Shift restarts scrubbing from here.
-func (w *Number) scrubValue(e *rasm.InputEvent) float64 {
-	if e.Mods&rasm.Shift != w.DragMods&rasm.Shift {
-		w.DragMods = e.Mods
-		if w.Slider {
-			w.DragF0 = w.sliderFraction()
-		} else {
-			w.DragStart = w.Value
-		}
-
-		w.DragX0 = float64(e.X)
-	}
-
-	if w.Slider {
-		return w.sliderDragValue(float64(e.X), e.Mods)
-	}
-
-	return w.dragValue(float64(e.X), e.Mods)
-}
-
-// dragOrigin excludes motion inside the drag threshold.
-func (w *Number) dragOrigin(e *rasm.InputEvent) {
-	th := max(3, int(0.15*float32(rasm.RendererOf(w).Unit()))) // the core's drag threshold
-
-	w.DragX0 = float64((e.X - e.Dx) + scalar.ClampI(e.Dx, -th, th))
-	w.DragF0 = w.sliderFraction()
-	w.DragStart = w.Value
-	w.DragMods = e.Mods
+	return moved
 }
 
 // multiDrag reports whether the gesture consumed this motion.
@@ -668,7 +666,7 @@ func (w *Number) multiDrag(e *rasm.InputEvent) bool {
 	}
 
 	threshold := max(3, int(0.25*float32(rasm.RendererOf(w).Unit())))
-	if w.DragMode == 2 { // collecting
+	if w.dragMode == 2 { // collecting
 		under := rasm.As[*Number](ctx.HitAt(w.X+w.W/2, e.Y))
 		if under != nil && under.Enabled() && !under.Selected {
 			under.Selected = true
@@ -684,12 +682,13 @@ func (w *Number) multiDrag(e *rasm.InputEvent) bool {
 		if len(w.multi) == 1 {
 			w.endMulti(false)
 
-			w.DragMode = 1
+			w.dragMode = 1
+			w.updateOrigin(e)
 
 			return false
 		}
 
-		w.DragMode = 3
+		w.dragMode = 3
 		w.multiX0 = e.X
 
 		return true
@@ -699,9 +698,9 @@ func (w *Number) multiDrag(e *rasm.InputEvent) bool {
 	for _, field := range w.multi {
 		m := field.node
 
-		m.DragStart = field.start
-		m.DragX0 = float64(w.multiX0)
-		m.DragMods = e.Mods
+		m.dragStart = field.start
+		m.dragX0 = float64(w.multiX0)
+		m.dragMods = e.Mods
 		m.scrub(m.dragValue(float64(e.X), e.Mods))
 
 		if w.multi == nil {
@@ -716,26 +715,12 @@ func (w *Number) arrowWidth() int {
 	return min(w.W/3, int(float32(w.H)*0.7))
 }
 
-func (w *Number) drawTexts(rd *rasm.Renderer, r image.Rectangle, color [4]uint8) {
-	val := w.Display()
-	tr := r // narrowed by the widget (arrow zones), plus the text margin
-
-	if w.Label != "" {
-		vw := rd.TextWidth(val, false)
-		lr := tr
-
-		lr.Max.X = int(float64(tr.Max.X) - float64(vw) - float64(rd.Pad()))
-		rd.TextIn(lr, w.Label, color, rasm.AlignLeft, false)
-		rd.TextIn(tr, val, color, rasm.AlignRight, false)
-	} else {
-		rd.TextIn(tr, val, color, rasm.AlignCenter, false)
-	}
-}
-
-func (w *Number) drawEditing(rd *rasm.Renderer) {
-	r := rasm.NodeRect(w)
+// DrawEditing draws the active numeric editor.
+func (w *Field) DrawEditing(rd *rasm.Renderer) {
+	owner := w.NumericRange.OwnerBase()
+	r := rasm.NodeRect(owner)
 	colors := rd.WidgetState(&rd.Theme.Textfield, rasm.STSelect|rasm.STTextInput)
-	rd.WidgetTextbut(&colors, r, rasm.STSelect, w.Corners)
+	rd.WidgetTextbut(&colors, r, rasm.STSelect, owner.Corners)
 	rd.TeDraw(w.Edit, &r, colors.Text)
 }
 
@@ -759,14 +744,92 @@ func (w *Number) endMulti(restore bool) {
 	w.multi = nil
 }
 
-func (w *Number) adjustLinked(delta float64) {
-	for _, peer := range w.linked {
-		peer.node.scrub(peer.start + delta)
+// updateOrigin restarts the drag when precision changes.
+func (w *Field) updateOrigin(e *rasm.InputEvent) {
+	if e.Mods&rasm.Shift != w.dragMods&rasm.Shift {
+		w.dragMods = e.Mods
+		w.dragStart = w.Value
+		w.dragX0 = float64(e.X)
 	}
 }
 
-func (w *Number) scrub(value float64) {
-	w.sliderMoved = w.Slider
+// startDrag excludes motion inside the drag threshold.
+func (w *Field) startDrag(e *rasm.InputEvent) {
+	th := max(3, int(0.15*float32(rasm.RendererOf(w.NumericRange.OwnerBase()).Unit())))
+
+	w.dragX0 = float64((e.X - e.Dx) + scalar.ClampI(e.Dx, -th, th))
+	w.dragStart = w.Value
+	w.dragMods = e.Mods
+}
+
+func (w *Field) unlink() {
+	if w.group == nil {
+		return
+	}
+
+	members := w.group.members
+	i := slices.Index(members, w)
+
+	w.group.members = slices.Delete(members, i, i+1)
+	w.group = nil
+	w.linked = nil
+}
+
+func (w *Field) canEdit(peer *Field) bool {
+	if peer == nil || w.group == nil || peer.group != w.group {
+		return false
+	}
+
+	base := peer.NumericRange.OwnerBase()
+	ctx := w.NumericRange.OwnerBase().Ctx()
+
+	if ctx == nil || base.Ctx() != ctx || !base.AnimationVisible() {
+		return false
+	}
+
+	for p := range base.Lineage() {
+		if !p.Enabled() {
+			return false
+		}
+	}
+
+	return true
+}
+
+func (w *Field) adjustLinked(delta float64) {
+	group := w.group
+	for i := range w.linked {
+		if w.group != group || w.dragMode < 0 || i >= len(w.linked) {
+			return
+		}
+
+		peer := &w.linked[i]
+		node := peer.node
+
+		if !w.canEdit(node) {
+			continue
+		}
+
+		value := peer.start + delta
+		if node.ClampValue(value) == node.Value {
+			continue
+		}
+
+		if !peer.edited && node.onScrubStart != nil {
+			peer.rollback = node.onScrubStart()
+			if w.group != group || w.dragMode < 0 || !w.canEdit(peer.node) {
+				continue
+			}
+		}
+
+		peer.edited = true
+		node.scrubbed = true
+		node.SetValue(value)
+	}
+}
+
+func (w *Field) scrub(value float64) {
+	w.scrubbed = true
 	if w.onScrubStart != nil && w.rollback == nil && w.ClampValue(value) != w.Value {
 		w.rollback = w.onScrubStart()
 		if w.rollback == nil {
@@ -777,7 +840,7 @@ func (w *Number) scrub(value float64) {
 	w.SetValue(value)
 }
 
-func (w *Number) restoreScrub(value float64) {
+func (w *Field) restoreScrub(value float64) {
 	if undo := w.rollback; undo != nil {
 		w.rollback = nil
 

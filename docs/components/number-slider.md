@@ -10,7 +10,7 @@ The default range runs from 0 to 1.
 | `label` | `string` | Field label. |
 | `value` | `float64` | Initial value. |
 | `Min`, `Max` | `*float64` | Optional range bounds. Defaults are 0 and 1. |
-| `Step` | `*float64` | Drag and keyboard increment. |
+| `Step` | `*float64` | Keyboard increment. Defaults to 0.01 for decimals and 1 for integers. |
 | `Precision` | `*int` | Decimal places displayed. |
 | `Integer` | `bool` | Use integer formatting and behavior. |
 | `Default` | `*float64` | Value restored by reset. |

@@ -21,22 +21,22 @@ func main() {
 	// #region node-editor
 	in := 0.5
 	value := graphnode.New("Value", graphnode.Opt{
-		Outputs:  []nodeeditor.Socket{{Name: "Value", Type: "float"}},
+		Outputs:  []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{-220, 40},
 		Kind:     "input",
 	})
 	math := graphnode.New("Math", graphnode.Opt{
-		Inputs: []nodeeditor.Socket{
+		Inputs: []graphnode.Socket{
 			{Name: "A", Type: "float", Value: &in},
 			{Name: "B", Type: "float", Value: &in},
 		},
-		Outputs:  []nodeeditor.Socket{{Name: "Value", Type: "float"}},
+		Outputs:  []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{0, 0},
 		Kind:     "converter",
 		Body:     dropdown.New("Mode", []string{"Add", "Multiply"}, "Add", dropdown.Opt{}),
 	})
 	out := graphnode.New("Output", graphnode.Opt{
-		Inputs:   []nodeeditor.Socket{{Name: "Value", Type: "float"}},
+		Inputs:   []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{220, 40},
 		Kind:     "output",
 	})
@@ -60,7 +60,7 @@ func alternate() {
 	// #region node-editor-alternate
 	value := 1.0
 	source := graphnode.New("Constant", graphnode.Opt{
-		Outputs: []nodeeditor.Socket{
+		Outputs: []graphnode.Socket{
 			{Name: "Value", Type: "float"},
 		},
 		Location: [2]float64{-180, 20},
@@ -68,7 +68,7 @@ func alternate() {
 		Width:    160,
 	})
 	result := graphnode.New("Result", graphnode.Opt{
-		Inputs: []nodeeditor.Socket{
+		Inputs: []graphnode.Socket{
 			{Name: "Input", Type: "float", Value: &value},
 		},
 		Location:  [2]float64{80, 20},

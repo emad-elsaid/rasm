@@ -27,6 +27,23 @@ func TestFsmenu_Key(t *testing.T) {
 }
 
 func TestFsmenu_Arrange(t *testing.T) {
+	t.Run("Bulk clear removes mounted places", func(t *testing.T) {
+		menu := New()
+		f, cat := menu.Places()
+		f.PlaceAdd(cat, "/tmp", "test", icons.Bookmarks(), false)
+
+		s := coretest.New(menu, 300, 100)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Frame()
+		require.Len(t, menu.Kids, 1)
+		f.PlacesFree()
+		s.Frame()
+		require.Empty(t, menu.Kids)
+	})
+
 	g := &filelist.Browser{}
 	g.PlaceAdd(filelist.FBCatBookmarks, "/a", "", icons.Bookmarks(), false)
 

@@ -38,11 +38,7 @@ func (v *Grid) SetColumns(c int) {
 }
 
 func gridGaps(rd *rasm.Renderer, s *Grid) (float32, float32) {
-	if s.Spacing >= 0 {
-		return float32(s.Spacing), float32(s.Spacing)
-	}
-
-	return rd.SpaceX(), rd.SpaceY()
+	return s.Gap(rd, rd.SpaceX()), s.Gap(rd, rd.SpaceY())
 }
 
 // Measure uses the widest child for each column and the tallest in each row.
@@ -78,7 +74,9 @@ func (n *Grid) Measure(rd *rasm.Renderer) (float32, float32) {
 		rows++
 	}
 
-	return cw*float32(cols) + gap*float32(cols-1), h + rowGap*float32(max(0, rows-1))
+	padding := 2 * n.Inset(rd)
+
+	return cw*float32(cols) + gap*float32(cols-1) + padding, h + rowGap*float32(max(0, rows-1)) + padding
 }
 
 // Arrange fills equal-width columns in row-major order.
@@ -86,8 +84,14 @@ func (n *Grid) Arrange(rd *rasm.Renderer) {
 	cols := max(1, n.Columns)
 	gap, rowGap := gridGaps(rd, n)
 	r := n.LayoutRect
+	p := n.Inset(rd)
+
+	r.Xmin += p
+
+	r.Xmax -= p
+
 	step := (r.W() + gap) / float32(cols)
-	y := r.Ymin
+	y := r.Ymin + p
 	k := 0
 
 	var rowh float32

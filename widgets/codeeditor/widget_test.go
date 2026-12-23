@@ -120,6 +120,33 @@ func TestCodeEditor_Key(t *testing.T) {
 func TestCodeEditor_Fold(t *testing.T) {
 	const source = "func f() {\n  work()\n}\nend"
 
+	t.Run("Mutate full source", func(t *testing.T) {
+		w := New(source, Opt{})
+		ctx := rasm.NewContext(w)
+
+		defer ctx.Free()
+
+		ctx.Focus = &w.Base
+		require.True(t, w.Fold(0, 2))
+		textarea.SetCaret(&w.Textarea, len(w.Textarea.TextValue()))
+		require.True(t, w.DeleteSurrounding(1, 0))
+		require.Equal(t, source[:len(source)-1], w.TextValue())
+		require.True(t, ctx.UndoOnce())
+		require.Equal(t, source, w.TextValue())
+
+		require.True(t, w.Fold(0, 2))
+		textarea.SetSelection(&w.Textarea, len("func f() {"), len("func f() {…"))
+		require.True(t, w.DeleteSelection())
+		require.Equal(t, "func f() {\nend", w.TextValue())
+
+		require.True(t, w.Fold(0, 1))
+		w.SetTextValue(source)
+		require.True(t, w.Fold(0, 2))
+		w.SetValueString("replacement")
+		w.Unfold()
+		require.Equal(t, "replacement", w.TextValue())
+	})
+
 	w := New(source, Opt{})
 	ctx := rasm.NewContext(w)
 

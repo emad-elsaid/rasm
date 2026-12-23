@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/filelist"
+	"github.com/emad-elsaid/rasm/widgets/fsmenu"
 	"github.com/stretchr/testify/require"
 )
 
@@ -84,17 +85,20 @@ func TestNew(t *testing.T) {
 	t.Run("Free detaches the dialog from retained directory state", func(t *testing.T) {
 		fb := New(t.TempDir(), Opt{})
 		state := fb.List().Browser()
+		menus := dialogMenus(fb)
 		fb.Free()
+
+		for _, m := range menus {
+			model, _ := m.Places()
+			require.Nil(t, model)
+		}
+
 		require.Nil(t, state.OnNavigate)
 		require.Nil(t, state.OnSelect)
 		require.Nil(t, state.OnCancel)
 		require.Nil(t, state.OnSubmit)
 		require.Nil(t, state.OnHidden)
 		require.Nil(t, state.FieldText)
-
-		for _, menu := range state.PlaceMenus {
-			require.Nil(t, menu)
-		}
 	})
 
 	t.Run("Only navigation replaces the path and only file selection replaces the name", func(t *testing.T) {
@@ -143,7 +147,7 @@ func TestNew(t *testing.T) {
 		fb.Execute()
 		s.Frame()
 
-		recent := fb.state.PlaceMenus[filelist.FBCatRecent].Menu
+		recent := dialogMenus(fb)[filelist.FBCatRecent]
 		require.Len(t, recent.Kids, 1)
 
 		other := t.TempDir()
@@ -174,7 +178,7 @@ func TestNew(t *testing.T) {
 		fb.SetBookmarksFile(path)
 		s.Frame()
 
-		list := fb.state.PlaceMenus[filelist.FBCatBookmarks].Menu
+		list := dialogMenus(fb)[filelist.FBCatBookmarks]
 		require.Len(t, list.Kids, 1)
 
 		b := list.Kids[0]
@@ -298,7 +302,7 @@ func TestNew(t *testing.T) {
 		require.Same(t, w, f.Self)
 		require.Same(t, f.Browser, w.List().Browser())
 
-		for i, menu := range f.PlaceMenus {
+		for i, menu := range dialogMenus(w) {
 			model, category := menu.Places()
 			require.Same(t, f.Browser, model)
 			require.Equal(t, filelist.FBCategory(i), category)
@@ -463,4 +467,15 @@ func TestFilebrowser_SetMode(t *testing.T) {
 		w.SetState(FBStateBrowsing)
 		require.Equal(t, FBStateBrowsing, f.State)
 	})
+}
+
+func dialogMenus(w *Filebrowser) []*fsmenu.Fsmenu {
+	menus := make([]*fsmenu.Fsmenu, len(w.state.Side.Kids))
+	for i, panel := range w.state.Side.Kids {
+		menu := rasm.FindWidget(panel, func(n *rasm.Base) bool { return rasm.Is[*fsmenu.Fsmenu](n) })
+
+		menus[i] = rasm.As[*fsmenu.Fsmenu](menu)
+	}
+
+	return menus
 }

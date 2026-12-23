@@ -6,6 +6,7 @@ import (
 	"math"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // Axis defines one coordinate range and an optional pointer snap interval.
@@ -43,7 +44,7 @@ func (a Axis) at(t float64) float64 {
 
 	v := t * (a.Max - a.Min)
 	if a.Step > 0 {
-		v = math.Round(v/a.Step) * a.Step
+		v = scalar.SnapStep(v, 0, a.Step)
 	}
 
 	return a.Min + v

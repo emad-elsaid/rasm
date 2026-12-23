@@ -6,17 +6,20 @@ package hsvsquare
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
-	"github.com/emad-elsaid/rasm/widgets/huestrip"
+	"github.com/emad-elsaid/rasm/internal/hsvcontrol"
 )
 
 // HSVSquare maps horizontal position to saturation and height to value.
 type HSVSquare struct {
 	rasm.Base
-	huestrip.Control
+	hsvcontrol.Control
 }
 
+// Picker reads and updates the shared hue, saturation and value.
+type Picker = hsvcontrol.Picker
+
 // New connects the square to a picker.
-func New(picker huestrip.Picker) *HSVSquare {
+func New(picker Picker) *HSVSquare {
 	w := &HSVSquare{}
 
 	w.Picker = picker
@@ -27,7 +30,7 @@ func New(picker huestrip.Picker) *HSVSquare {
 
 // WidgetInfo requests a crosshair for saturation and value selection.
 func (*HSVSquare) WidgetInfo() rasm.Metadata {
-	return huestrip.Info("hsv_square")
+	return hsvcontrol.Info("hsv_square")
 }
 
 // Press sets saturation and value from the pointer within the square.

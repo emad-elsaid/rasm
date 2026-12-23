@@ -28,7 +28,7 @@ func (p *preview) PointerMove(e *rasm.InputEvent) int {
 func (p *preview) Press(e *rasm.InputEvent) int {
 	p.PointerMove(e)
 
-	p.saved = p.panes.Split
+	p.saved = p.panes.Factor()
 	p.panes.Ctx().EndModal()
 
 	return 1
@@ -43,7 +43,7 @@ func main() {
 	right := label.New("Right pane", label.Opt{})
 	panes := split.New(left, right, split.Opt{})
 	start := button.New("Move divider", button.Opt{OnClick: func() {
-		host := &preview{panes: panes, saved: panes.Split}
+		host := &preview{panes: panes, saved: panes.Factor()}
 		panes.Ctx().BeginModal(screenmodal.New(host))
 	}})
 	example.Show("Screen modal", 520, 140, start, panes)

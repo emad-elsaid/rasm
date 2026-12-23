@@ -128,7 +128,6 @@ type Screen struct {
 	hostContent bool
 	geomSig     uint64
 	active      *pane.Area
-	layout      string
 	fadeAxis    int
 
 	op int
@@ -3744,8 +3743,6 @@ func (screen *Screen) serializeLayout() string {
 		screen.W, screen.H)
 
 	for i, v := range screen.verts {
-		v.newv = nil
-
 		if i != 0 {
 			b.WriteString(", ")
 		}
@@ -3788,20 +3785,21 @@ func (screen *Screen) serializeLayout() string {
 
 	b.WriteString("]}")
 
-	screen.layout = b.String()
-
-	return screen.layout
+	return b.String()
 }
 
 // -- reading -----------------------------------------------------------
 
 func jsonInt(v *orderedjson.Value, fallback int) int {
-	// Use the fallback for values outside the int range.
-	if v != nil && v.Kind == orderedjson.Number && v.Num >= math.MinInt32 && v.Num <= math.MaxInt32 {
-		return int(v.Num)
+	if v == nil || v.Kind != orderedjson.Number {
+		return fallback
 	}
 
-	return fallback
+	if v.Num < math.MinInt32 || v.Num > math.MaxInt32 || math.Trunc(v.Num) != v.Num {
+		return fallback
+	}
+
+	return int(v.Num)
 }
 
 // jsonFlag accepts numeric flags and JSON booleans.
@@ -3823,88 +3821,141 @@ func jsonCoordOK(v *orderedjson.Value) bool {
 		v.Num == math.Floor(v.Num)
 }
 
-func jsonAt(arr *orderedjson.Value, i int) *orderedjson.Value {
-	if arr == nil || arr.Kind != orderedjson.Array {
+type savedLayout struct {
+	vertices []image.Point
+	areas    []savedArea
+}
+
+type savedArea struct {
+	vertices [4]int
+	editor   *string
+	full     int
+	regions  []savedRegion
+}
+
+type savedRegion struct {
+	name, side   string
+	size, hidden int
+}
+
+func jsonArray(v *orderedjson.Value) []orderedjson.Value {
+	if v == nil || v.Kind != orderedjson.Array {
 		return nil
 	}
 
-	if i < 0 || i >= len(arr.Arr) {
-		return nil
-	}
-
-	return &arr.Arr[i]
+	return v.Arr
 }
 
-func jsonLen(arr *orderedjson.Value) int {
-	if arr == nil || arr.Kind != orderedjson.Array {
-		return 0
+func parseLayout(text string) (*savedLayout, bool) {
+	root, err := orderedjson.Parse([]byte(text))
+	if err != nil || jsonInt(root.Get("rasm_screen"), 0) != 1 {
+		return nil, false
 	}
 
-	return len(arr.Arr)
+	verts, areas := jsonArray(root.Get("verts")), jsonArray(root.Get("areas"))
+	if len(verts) < 4 || len(areas) == 0 {
+		return nil, false
+	}
+
+	layout := &savedLayout{vertices: make([]image.Point, len(verts)), areas: make([]savedArea, len(areas))}
+	for i := range verts {
+		v := jsonArray(&verts[i])
+		if len(v) != 2 || !jsonCoordOK(&v[0]) || !jsonCoordOK(&v[1]) {
+			return nil, false
+		}
+
+		layout.vertices[i] = image.Pt(int(v[0].Num), int(v[1].Num))
+	}
+
+	for i := range areas {
+		if !layout.areas[i].decode(&areas[i], layout.vertices) {
+			return nil, false
+		}
+	}
+
+	if layout.overlaps() {
+		return nil, false
+	}
+
+	return layout, true
 }
 
-// layoutValid checks that each area's saved vertices form a rectangle before modifying the screen.
-func layoutValid(verts, areas *orderedjson.Value) bool {
-	nverts, nareas := jsonLen(verts), jsonLen(areas)
-	if nverts < 4 || nareas < 1 {
+func (layout *savedLayout) overlaps() bool {
+	rects := make([]image.Rectangle, len(layout.areas))
+	for i, a := range layout.areas {
+		rects[i] = image.Rectangle{Min: layout.vertices[a.vertices[0]], Max: layout.vertices[a.vertices[2]]}
+	}
+
+	slices.SortFunc(rects, func(a, b image.Rectangle) int { return a.Min.X - b.Min.X })
+
+	for i, r := range rects {
+		for _, other := range rects[i+1:] {
+			if other.Min.X >= r.Max.X {
+				break
+			}
+
+			if r.Overlaps(other) {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+func (a *savedArea) decode(value *orderedjson.Value, vertices []image.Point) bool {
+	indices := jsonArray(value.Get("v"))
+	if len(indices) != 4 {
 		return false
 	}
 
-	for i := range nverts {
-		v := jsonAt(verts, i)
-		if jsonLen(v) != 2 || !jsonCoordOK(jsonAt(v, 0)) || !jsonCoordOK(jsonAt(v, 1)) {
+	var corners [4]image.Point
+
+	for k := range indices {
+		index := jsonInt(&indices[k], -1)
+		if index < 0 || index >= len(vertices) {
 			return false
 		}
+
+		a.vertices[k] = index
+		corners[k] = vertices[index]
 	}
 
-	for i := range nareas {
-		a := jsonAt(areas, i)
-		vs := a.Get("v")
+	lo, hi := corners[0], corners[2]
+	if lo.X >= hi.X || lo.Y >= hi.Y || corners[1] != image.Pt(lo.X, hi.Y) || corners[3] != image.Pt(hi.X, lo.Y) {
+		return false
+	}
 
-		if jsonLen(vs) != 4 {
-			return false
+	if editor := value.Get("editor"); editor != nil && editor.Kind == orderedjson.String {
+		a.editor = &editor.Str
+	}
+
+	a.full = jsonInt(value.Get("full"), 0)
+	for _, r := range jsonArray(value.Get("regions")) {
+		typ := r.Get("region")
+		if typ == nil || typ.Kind != orderedjson.String {
+			continue
 		}
 
-		var x, y [4]int
-
-		for k := range 4 {
-			idx := jsonInt(jsonAt(vs, k), -1)
-			if idx < 0 || idx >= nverts {
-				return false
-			}
-
-			x[k] = jsonInt(jsonAt(jsonAt(verts, idx), 0), 0)
-			y[k] = jsonInt(jsonAt(jsonAt(verts, idx), 1), 0)
+		rec := savedRegion{name: typ.Str, size: jsonInt(r.Get("size"), 0), hidden: jsonFlag(r.Get("hidden"), 0)}
+		if side := r.Get("side"); side != nil && side.Kind == orderedjson.String {
+			rec.side = side.Str
 		}
 
-		// v1 bottom-left, v2 top-left, v3 top-right, v4 bottom-right
-		vertical := x[0] == x[1] && x[2] == x[3]
-		horizontal := y[0] == y[3] && y[1] == y[2]
-
-		if !vertical || !horizontal || x[0] >= x[3] || y[0] >= y[1] {
-			return false
-		}
+		a.regions = append(a.regions, rec)
 	}
 
 	return true
 }
 
-// restoreLayout restores areas in child order, creating missing areas and closing extras.
+// restoreLayout validates the entire saved geometry before changing live children.
 func (screen *Screen) restoreLayout(text string) bool {
-	root, err := orderedjson.Parse([]byte(text))
-	if err != nil {
+	layout, ok := parseLayout(text)
+	if !ok {
 		return false
 	}
 
-	verts := root.Get("verts")
-	areas := root.Get("areas")
-
-	if jsonInt(root.Get("rasm_screen"), 0) != 1 || !layoutValid(verts, areas) {
-		return false
-	}
-
-	nareas := jsonLen(areas)
-	nverts := jsonLen(verts)
+	nareas := len(layout.areas)
 
 	screen.restoreAreas()
 
@@ -3920,15 +3971,13 @@ func (screen *Screen) restoreLayout(text string) bool {
 
 	screen.freeGeometry()
 
-	vs := make([]*scrVert, nverts)
-	for i := range nverts {
-		v := jsonAt(verts, i)
-
-		vs[i] = screen.addVertex(jsonInt(jsonAt(v, 0), 0), jsonInt(jsonAt(v, 1), 0))
+	vs := make([]*scrVert, len(layout.vertices))
+	for i, v := range layout.vertices {
+		vs[i] = screen.addVertex(v.X, v.Y)
 	}
 
-	for i := range nareas {
-		screen.restoreLayoutArea(jsonAt(areas, i), vs, i)
+	for i := range layout.areas {
+		screen.restoreLayoutArea(&layout.areas[i], vs, i)
 	}
 
 	screen.removeDuplicateEdges()
@@ -3936,7 +3985,7 @@ func (screen *Screen) restoreLayout(text string) bool {
 	screen.state = ScreenNormal
 
 	for i := 0; i < nareas && i < len(screen.Kids); i++ {
-		full := jsonInt(jsonAt(areas, i).Get("full"), 0)
+		full := layout.areas[i].full
 		if full == ScreenMaximized || full == ScreenFull {
 			screen.stateApply(screen.area(i), full)
 
@@ -3950,9 +3999,7 @@ func (screen *Screen) restoreLayout(text string) bool {
 	return true
 }
 
-func (screen *Screen) restoreLayoutArea(a *orderedjson.Value, vs []*scrVert, i int) {
-	av := a.Get("v")
-
+func (screen *Screen) restoreLayoutArea(a *savedArea, vs []*scrVert, i int) {
 	var area *pane.Area
 
 	made := false
@@ -3964,14 +4011,14 @@ func (screen *Screen) restoreLayoutArea(a *orderedjson.Value, vs []*scrVert, i i
 		made = true
 	}
 
-	if editor := a.Get("editor"); editor != nil && editor.Kind == orderedjson.String {
-		area.SetEditor(editor.Str)
+	if a.editor != nil {
+		area.SetEditor(*a.editor)
 	}
 
 	var c [4]*scrVert
 
 	for k := range 4 {
-		c[k] = vs[jsonInt(jsonAt(av, k), 0)]
+		c[k] = vs[a.vertices[k]]
 	}
 
 	area.ApplyMode(0)
@@ -3987,21 +4034,8 @@ func (screen *Screen) restoreLayoutArea(a *orderedjson.Value, vs []*scrVert, i i
 		screen.tiles[area].newPending = true // the host fills it, told once the layout is done
 	}
 
-	regions := a.Get("regions")
-	for k := range jsonLen(regions) {
-		r := jsonAt(regions, k)
-		typ := r.Get("region")
-
-		if typ == nil || typ.Kind != orderedjson.String {
-			continue
-		}
-
-		side := ""
-		if v := r.Get("side"); v != nil && v.Kind == orderedjson.String {
-			side = v.Str
-		}
-
-		area.RestoreRegion(typ.Str, side, jsonInt(r.Get("size"), 0), jsonFlag(r.Get("hidden"), 0))
+	for _, r := range a.regions {
+		area.RestoreRegion(r.name, r.side, r.size, r.hidden)
 	}
 }
 

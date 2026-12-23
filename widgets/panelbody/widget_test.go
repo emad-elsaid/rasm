@@ -15,6 +15,6 @@ func TestPanelBody_Arrange(t *testing.T) {
 	body := New(row)
 	rd := rasm.NewRenderer()
 	rasm.Arrange(body, 0, 0, 200, 100, rd)
-	require.Equal(t, body.Padding, row.X)
-	require.Equal(t, 200-2*body.Padding, row.W)
+	require.Equal(t, rd.Pad(), row.X)
+	require.Equal(t, 200-2*rd.Pad(), row.W)
 }

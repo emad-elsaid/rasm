@@ -20,13 +20,13 @@ func main() {
 	// #region graph-node
 	value := 0.5
 	node := graphnode.New("Value", graphnode.Opt{
-		Outputs:  []nodeeditor.Socket{{Name: "Value", Type: "float"}},
+		Outputs:  []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{0, 0},
 		Kind:     "input",
 	})
 	math := graphnode.New("Math", graphnode.Opt{
-		Inputs:   []nodeeditor.Socket{{Name: "A", Type: "float", Value: &value}},
-		Outputs:  []nodeeditor.Socket{{Name: "Value", Type: "float"}},
+		Inputs:   []graphnode.Socket{{Name: "A", Type: "float", Value: &value}},
+		Outputs:  []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{180, 0},
 		Kind:     "converter",
 		Body:     dropdown.New("Mode", []string{"Add", "Multiply"}, "Add", dropdown.Opt{}),
@@ -40,10 +40,10 @@ func alternate() {
 	// #region graph-node-alternate
 	amount := 0.25
 	node := graphnode.New("Tint", graphnode.Opt{
-		Inputs: []nodeeditor.Socket{
+		Inputs: []graphnode.Socket{
 			{Name: "Amount", Type: "float", Value: &amount},
 		},
-		Outputs: []nodeeditor.Socket{
+		Outputs: []graphnode.Socket{
 			{Name: "Color", Type: "color"},
 		},
 		Location:  [2]float64{0, 0},

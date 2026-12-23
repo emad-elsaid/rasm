@@ -9,9 +9,14 @@ import (
 
 // Text edits a single line with optional masking and live updates.
 type Text struct {
+	rasm.Base
+	Line
+}
+
+// Line implements single-line editing and painting for text and search fields.
+type Line struct {
 	rasm.LeadingIcon
 	rasm.FieldStyle
-	rasm.Base
 	Field
 	rasm.Editing
 }
@@ -20,7 +25,7 @@ type Text struct {
 func New(label, value string, o Opt) *Text {
 	w := &Text{}
 	rasm.InitBase(w, &w.LabelText, &w.LeadingIcon, &w.TextInput, &w.FieldStyle)
-	w.Configure(label, value, o)
+	w.Configure(label, value, o.Opt, o.OnChange)
 
 	if o.Placeholder != "" {
 		w.SetPlaceholder(o.Placeholder)
@@ -38,58 +43,63 @@ func New(label, value string, o Opt) *Text {
 }
 
 // Activate opens the editor with the whole value selected.
-func (w *Text) Activate() {
-	rasm.BeginEdit(w, w.Text, true)
+func (w *Line) Activate() {
+	owner := w.TextInput.OwnerBase()
+	rasm.BeginEdit(owner, w.Text, true)
 }
 
 // FinishEdit applies the edit buffer only on confirmation.
-func (w *Text) FinishEdit(confirm bool) {
+func (w *Line) FinishEdit(confirm bool) {
 	if confirm && w.Edit != nil {
 		w.FromText(w.Edit.Text)
 	}
 }
 
 // Press starts editing if needed and places or extends the selection.
-func (w *Text) Press(e *rasm.InputEvent) int {
+func (w *Line) Press(e *rasm.InputEvent) int {
+	owner := w.TextInput.OwnerBase()
 	if w.Edit == nil {
-		rasm.BeginEdit(w, w.Text, false)
+		rasm.BeginEdit(owner, w.Text, false)
 	}
 
-	rd := rasm.RendererOf(w)
+	rd := rasm.RendererOf(owner)
 	rd.TeClick(w.Edit, w.textX(rd, e), rasm.EvShift(e))
-	w.Invalidate()
+	owner.Invalidate()
 
 	return 1
 }
 
 // Dbl selects a word while editing or starts an edit otherwise.
-func (w *Text) Dbl(e *rasm.InputEvent) int {
+func (w *Line) Dbl(e *rasm.InputEvent) int {
+	owner := w.TextInput.OwnerBase()
 	if w.Edit == nil {
 		return w.Press(e)
 	}
 
-	rd := rasm.RendererOf(w)
+	rd := rasm.RendererOf(owner)
 	rasm.TeSelectWord(w.Edit, rd.TeIndexAt(w.Edit, w.textX(rd, e)))
-	w.Invalidate()
+	owner.Invalidate()
 
 	return 1
 }
 
 // Drag extends the selection during an active edit.
-func (w *Text) Drag(e *rasm.InputEvent) int {
+func (w *Line) Drag(e *rasm.InputEvent) int {
+	owner := w.TextInput.OwnerBase()
 	if w.Edit != nil {
-		rd := rasm.RendererOf(w)
+		rd := rasm.RendererOf(owner)
 		rd.TeDrag(w.Edit, w.textX(rd, e))
-		w.Invalidate()
+		owner.Invalidate()
 	}
 
 	return 1
 }
 
 // Key handles editing shortcuts and text input.
-func (w *Text) Key(e *rasm.InputEvent) int {
+func (w *Line) Key(e *rasm.InputEvent) int {
+	owner := w.TextInput.OwnerBase()
 	if w.Edit == nil {
-		if rasm.ValueKey(w, e) {
+		if rasm.ValueKey(owner, e) {
 			return 1
 		}
 
@@ -98,7 +108,7 @@ func (w *Text) Key(e *rasm.InputEvent) int {
 
 	te := w.Edit
 	before := te.Text
-	ctx := w.Ctx()
+	ctx := owner.Ctx()
 	res := rasm.TeKey(te, ctx, e.Text, e.Keysym, e.Mods)
 
 	if w.Live && res == rasm.TEChanged && before != te.Text {
@@ -119,16 +129,16 @@ func (w *Text) Key(e *rasm.InputEvent) int {
 				dir = 1
 			}
 
-			rasm.EditNext(w, dir)
+			rasm.EditNext(owner, dir)
 		}
 
-		w.Invalidate()
+		owner.Invalidate()
 
 		return 1
 	}
 
-	if res == rasm.TEConfirm && w.EventsEnabled() {
-		rasm.Emit(w, rasm.EvSubmit, nil, 0, 0)
+	if res == rasm.TEConfirm && owner.EventsEnabled() {
+		rasm.Emit(owner, rasm.EvSubmit, nil, 0, 0)
 	}
 
 	if res == rasm.TEConfirm || res == rasm.TECancel {
@@ -145,18 +155,18 @@ func (w *Text) Key(e *rasm.InputEvent) int {
 		}
 	}
 
-	w.Invalidate()
+	owner.Invalidate()
 
 	return 1
 }
 
 // CursorAt returns the text insertion cursor.
-func (w *Text) CursorAt(x, y int) int {
+func (w *Line) CursorAt(x, y int) int {
 	return rasm.CursorText
 }
 
 // Measure reserves seven widget units by one.
-func (w *Text) Measure(rd *rasm.Renderer) (float32, float32) {
+func (w *Line) Measure(rd *rasm.Renderer) (float32, float32) {
 	return 7 * rd.LayoutUnit(), rd.LayoutUnit()
 }
 
@@ -170,18 +180,19 @@ func nodeMaskString(m rune) string {
 }
 
 // Draw paints the field and its optionally masked text.
-func (w *Text) Draw(rd *rasm.Renderer) {
-	r := rasm.NodeRect(w)
+func (w *Line) Draw(rd *rasm.Renderer) {
+	owner := w.TextInput.OwnerBase()
+	r := rasm.NodeRect(owner)
 	inset := w.inset(rd)
 	editing := w.Edit != nil
-	st := rasm.StateOf(w)
+	st := rasm.StateOf(owner)
 
 	if editing {
 		st = rasm.STSelect | rasm.STTextInput
 	}
 
 	colors := rd.WidgetState(&rd.Theme.Textfield, st)
-	rd.WidgetTextbut(&colors, r, st, w.Corners)
+	rd.WidgetTextbut(&colors, r, st, owner.Corners)
 
 	if !w.Icon.IsZero() {
 		ic := colors.Text
@@ -231,7 +242,7 @@ func (*Text) WidgetInfo() rasm.Metadata {
 	}
 }
 
-func (w *Text) inset(rd *rasm.Renderer) int {
+func (w *Line) inset(rd *rasm.Renderer) int {
 	if w.Icon.IsZero() {
 		return 0
 	}
@@ -239,7 +250,7 @@ func (w *Text) inset(rd *rasm.Renderer) int {
 	return rd.IconSize() + int(0.3*float32(rd.Unit()))
 }
 
-func (w *Text) textX(rd *rasm.Renderer, e *rasm.InputEvent) float32 {
+func (w *Line) textX(rd *rasm.Renderer, e *rasm.InputEvent) float32 {
 	return float32(e.Lx - rd.Pad() - w.inset(rd))
 }
 
@@ -274,7 +285,7 @@ func (w *Field) Reset() {
 }
 
 // Configure applies common options after the outer widget has been initialized.
-func (n *Field) Configure(label, value string, o Opt) {
+func (n *Field) Configure(label, value string, o rasm.Opt, onChange func(string)) {
 	owner := n.TextInput.OwnerBase()
 	o.Apply(owner.Widget)
 
@@ -284,9 +295,7 @@ func (n *Field) Configure(label, value string, o Opt) {
 
 	n.SetTextValue(value)
 
-	if o.OnChange != nil {
-		cb := o.OnChange
-
-		rasm.On(owner.Widget, rasm.Handlers{Change: func(rasm.Widget) { cb(n.Text) }})
+	if onChange != nil {
+		rasm.On(owner.Widget, rasm.Handlers{Change: func(rasm.Widget) { onChange(n.Text) }})
 	}
 }

@@ -2,6 +2,7 @@
 
 Places two children side by side. `Factor` sets the left child's share of
 the available width. The gap between the children is spacing, not a drag handle.
+At `0` the right pane takes the full width. At `1` the left pane does.
 
 ## Attributes
 

@@ -2,11 +2,12 @@
 
 package rasm
 
-// Undo kinds: 0 number, 1 text, 2 color.
+// Undo kinds select the value captured for one edit.
 const (
-	UndoNumber = 0
-	UndoText   = 1
-	UndoColor  = 2
+	UndoNumber  = 0
+	UndoText    = 1
+	UndoColor   = 2
+	UndoNumbers = 3
 )
 
 // undoEntry stores one widget's state before and after an edit.
@@ -16,12 +17,23 @@ type undoEntry struct {
 	v           [2]float64
 	t           [2]string
 	c           [2][4]float32
+	numbers     *[2][]float64
 	interaction uint
 }
 
 type scalarValue interface {
 	ScalarValue() float64
 	SetValue(float64)
+}
+
+type numericValues interface {
+	Values() []float64
+	SetValues([]float64)
+}
+
+type numericPair interface {
+	Values() (float64, float64)
+	SetValues(float64, float64)
 }
 
 type colorValue interface {
@@ -44,7 +56,31 @@ func RecordUndo(w Widget, kind int) {
 
 // recordUndoImpl captures the pre-edit state, grouping typing within 24 interactions.
 func recordUndoImpl(n *Base, kind int) {
+	recordEdit(undoEntry{node: n, kind: kind})
+}
+
+// RecordUndoPair commits a completed two-value gesture with its original values.
+func RecordUndoPair(w Widget, a, b float64) {
+	n := BaseOf(w)
+	if n == nil {
+		return
+	}
+
+	pair, ok := n.Widget.(numericPair)
+	if !ok {
+		return
+	}
+
+	x, y := pair.Values()
+	if x != a || y != b {
+		recordEdit(undoEntry{node: n, kind: UndoNumbers, numbers: &[2][]float64{{a, b}, nil}})
+	}
+}
+
+func recordEdit(u undoEntry) {
+	n, kind := u.node, u.kind
 	ctx := n.Ctx()
+
 	if ctx == nil || ctx.InInput == 0 || ctx.InUndo {
 		return
 	}
@@ -55,21 +91,12 @@ func recordUndoImpl(n *Base, kind int) {
 		}
 	}
 
-	if ctx.UndoPos > 0 {
-		top := &ctx.Undo[ctx.UndoPos-1]
-		span := 0
-
-		if kind == UndoText {
-			span = 24 // a typing burst is one step
-		}
-
-		if top.node == n && ctx.Interaction-top.interaction <= uint(span) {
-			return // same interaction: keep the first "before"
-		}
+	if alreadyRecorded(ctx, n, kind) {
+		return
 	}
 
-	u := undoEntry{node: n, kind: kind, interaction: ctx.Interaction}
-	if !undoCapture(&u, 0) {
+	u.interaction = ctx.Interaction
+	if u.numbers == nil && !undoCapture(&u, 0) {
 		return
 	}
 
@@ -77,15 +104,40 @@ func recordUndoImpl(n *Base, kind int) {
 	clear(ctx.Undo[ctx.UndoPos:])
 
 	ctx.Undo = ctx.Undo[:ctx.UndoPos]
-	if limit := ctx.UndoLimit; limit > 0 && len(ctx.Undo) >= limit {
-		drop := len(ctx.Undo) - limit + 1
+	ctx.Undo = append(ctx.Undo, u)
+
+	if limit := ctx.UndoLimit; limit > 0 && len(ctx.Undo) > limit {
+		drop := len(ctx.Undo) - limit
+		for drop > 0 && ctx.Undo[drop-1].interaction == u.interaction {
+			drop--
+		}
+
+		for drop > 0 && ctx.Undo[drop].interaction == ctx.Undo[drop-1].interaction {
+			drop++
+		}
+
 		clear(ctx.Undo[:drop])
 
 		ctx.Undo = ctx.Undo[drop:]
 	}
 
-	ctx.Undo = append(ctx.Undo, u)
 	ctx.UndoPos = len(ctx.Undo)
+}
+
+func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
+	for i := ctx.UndoPos - 1; i >= 0; i-- {
+		entry := &ctx.Undo[i]
+		if entry.interaction != ctx.Interaction {
+			return kind == UndoText && entry.kind == kind && entry.node == n &&
+				i == ctx.UndoPos-1 && ctx.UndoPos == len(ctx.Undo) && ctx.Interaction-entry.interaction <= 24
+		}
+
+		if entry.node == n && entry.kind == kind {
+			return true
+		}
+	}
+
+	return false
 }
 
 func undoCapture(u *undoEntry, slot int) bool {
@@ -97,6 +149,21 @@ func undoCapture(u *undoEntry, slot int) bool {
 		}
 
 		u.v[slot] = value.ScalarValue()
+	case UndoNumbers:
+		if u.numbers == nil {
+			u.numbers = new([2][]float64)
+		}
+
+		switch field := u.node.Widget.(type) {
+		case numericValues:
+			u.numbers[slot] = field.Values()
+		case numericPair:
+			a, b := field.Values()
+
+			u.numbers[slot] = []float64{a, b}
+		default:
+			return false
+		}
 	case UndoText:
 		field, ok := u.node.Widget.(undoTextField)
 		if !ok {
@@ -127,6 +194,15 @@ func undoApply(ctx *Context, u *undoEntry, slot int) {
 	case UndoNumber:
 		if v, ok := n.Widget.(scalarValue); ok {
 			v.SetValue(u.v[slot])
+		}
+	case UndoNumbers:
+		values := u.numbers[slot]
+
+		switch v := n.Widget.(type) {
+		case numericValues:
+			v.SetValues(values)
+		case numericPair:
+			v.SetValues(values[0], values[1])
 		}
 	case UndoText:
 		field, ok := n.Widget.(undoTextField)

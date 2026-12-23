@@ -112,14 +112,14 @@ func TestNodeEditor_Node(t *testing.T) {
 		root := column.New(column.Opt{})
 		ctx := coretest.Bind(root)
 		a := graphnode.New("Value", graphnode.Opt{
-			Outputs:  []Socket{{Name: "Value", Type: "float"}},
+			Outputs:  []graphnode.Socket{{Name: "Value", Type: "float"}},
 			Location: [2]float64{-200, 0},
 			Kind:     "input",
 		})
 		v := 0.5
 		b := graphnode.New("Math", graphnode.Opt{
-			Inputs:  []Socket{{Name: "Value", Type: "float", Value: &v}},
-			Outputs: []Socket{{Name: "Value", Type: "float"}},
+			Inputs:  []graphnode.Socket{{Name: "Value", Type: "float", Value: &v}},
+			Outputs: []graphnode.Socket{{Name: "Value", Type: "float"}},
 			Kind:    "converter",
 			Body:    column.New(column.Opt{}),
 		})
@@ -916,13 +916,13 @@ func TestClear(t *testing.T) {
 	out := Output[int]("N")
 	out.Set(1)
 
-	src := graphnode.New("Source", graphnode.Opt{Outputs: []Socket{out.Socket}})
+	src := graphnode.New("Source", graphnode.Opt{Outputs: []graphnode.Socket{out.Socket}})
 
 	var editor *NodeEditor
 
 	dest := graphnode.New(
 		"Sink",
-		graphnode.Opt{Location: [2]float64{250, 0}, Inputs: []Socket{Input("N", func(v int) {
+		graphnode.Opt{Location: [2]float64{250, 0}, Inputs: []graphnode.Socket{Input("N", func(v int) {
 			if v == 0 {
 				Clear(editor)
 			}
@@ -1185,8 +1185,8 @@ func TestOutput(t *testing.T) {
 		var values []int
 
 		input := Input("N", func(v int) { values = append(values, v) }, -1)
-		source := graphnode.New("Source", graphnode.Opt{Outputs: []Socket{a.Socket, b.Socket}})
-		dest := graphnode.New("Destination", graphnode.Opt{Inputs: []Socket{input}})
+		source := graphnode.New("Source", graphnode.Opt{Outputs: []graphnode.Socket{a.Socket, b.Socket}})
+		dest := graphnode.New("Destination", graphnode.Opt{Inputs: []graphnode.Socket{input}})
 		link := NodeLink{From: source, To: dest}
 		editor := New(Opt{Links: []NodeLink{link}}, source, dest)
 
@@ -1211,9 +1211,9 @@ func TestOutput(t *testing.T) {
 
 		var values []float64
 
-		source := graphnode.New("Noise", graphnode.Opt{Outputs: []Socket{out.Socket}})
+		source := graphnode.New("Noise", graphnode.Opt{Outputs: []graphnode.Socket{out.Socket}})
 		dest := graphnode.New("Preview", graphnode.Opt{
-			Inputs:   []Socket{Input("Factor", func(v float64) { values = append(values, v) })},
+			Inputs:   []graphnode.Socket{Input("Factor", func(v float64) { values = append(values, v) })},
 			Location: [2]float64{250, 0},
 		})
 		editor := New(Opt{}, source, dest)
@@ -1244,9 +1244,9 @@ func TestOutput(t *testing.T) {
 		a.Set(1)
 		b.Set(2)
 
-		src := graphnode.New("Source", graphnode.Opt{Outputs: []Socket{a.Socket}})
+		src := graphnode.New("Source", graphnode.Opt{Outputs: []graphnode.Socket{a.Socket}})
 
-		other := graphnode.New("Other", graphnode.Opt{Outputs: []Socket{b.Socket}})
+		other := graphnode.New("Other", graphnode.Opt{Outputs: []graphnode.Socket{b.Socket}})
 
 		var (
 			editor *NodeEditor
@@ -1254,7 +1254,7 @@ func TestOutput(t *testing.T) {
 			values []int
 		)
 
-		dest = graphnode.New("Sink", graphnode.Opt{Inputs: []Socket{Input("N", func(v int) {
+		dest = graphnode.New("Sink", graphnode.Opt{Inputs: []graphnode.Socket{Input("N", func(v int) {
 			values = append(values, v)
 			if v == 0 {
 				SetNodeEditorLinks(editor, []NodeLink{{From: other, To: dest}})
@@ -1307,8 +1307,8 @@ func TestSocketType(t *testing.T) {
 
 		var got gain
 
-		src := graphnode.New("Source", graphnode.Opt{Outputs: []Socket{out.Socket}})
-		dst := graphnode.New("Sink", graphnode.Opt{Inputs: []Socket{
+		src := graphnode.New("Source", graphnode.Opt{Outputs: []graphnode.Socket{out.Socket}})
+		dst := graphnode.New("Sink", graphnode.Opt{Inputs: []graphnode.Socket{
 			Input("Gain", func(v gain) { got = v }),
 			Input("Float", func(float64) { t.Fatal("different Go types must not link") }),
 		}})
@@ -1331,8 +1331,8 @@ func TestSocketType(t *testing.T) {
 			got = append(got, v...)
 		}
 	}
-	source := graphnode.New("Source", graphnode.Opt{Outputs: []Socket{out.Socket}})
-	dest := graphnode.New("Sink", graphnode.Opt{Inputs: []Socket{
+	source := graphnode.New("Source", graphnode.Opt{Outputs: []graphnode.Socket{out.Socket}})
+	dest := graphnode.New("Sink", graphnode.Opt{Inputs: []graphnode.Socket{
 		Input("A", collect), Input("B", collect), Input("Wrong", func(string) { t.Fatal("unexpected input") }),
 	}})
 	editor := New(Opt{
@@ -1349,14 +1349,14 @@ func TestSocketType(t *testing.T) {
 func TestInput(t *testing.T) {
 	t.Run("SocketRewireInCallback", func(t *testing.T) {
 		out := Output[int]("N")
-		src := graphnode.New("Source", graphnode.Opt{Outputs: []Socket{out.Socket}})
+		src := graphnode.New("Source", graphnode.Opt{Outputs: []graphnode.Socket{out.Socket}})
 
 		var (
 			received []int
 			editor   *NodeEditor
 		)
 
-		dest := graphnode.New("Sink", graphnode.Opt{Inputs: []Socket{
+		dest := graphnode.New("Sink", graphnode.Opt{Inputs: []graphnode.Socket{
 			Input("A", func(v int) {
 				if v == 1 {
 					SetNodeEditorLinks(editor, nil)
@@ -1379,7 +1379,7 @@ func TestInput(t *testing.T) {
 		out := Output[int]("N")
 		out.Set(1)
 
-		src := graphnode.New("Source", graphnode.Opt{Outputs: []Socket{out.Socket}})
+		src := graphnode.New("Source", graphnode.Opt{Outputs: []graphnode.Socket{out.Socket}})
 
 		var received []int
 
@@ -1389,7 +1389,10 @@ func TestInput(t *testing.T) {
 				out.Set(2)
 			}
 		}
-		dest := graphnode.New("Sink", graphnode.Opt{Inputs: []Socket{Input("A", receive), Input("B", receive)}})
+		dest := graphnode.New(
+			"Sink",
+			graphnode.Opt{Inputs: []graphnode.Socket{Input("A", receive), Input("B", receive)}},
+		)
 		editor := New(Opt{Links: []NodeLink{{To: dest}, {To: dest, In: 1}}}, src, dest)
 		SetNodeEditorLinks(editor, nil)
 		require.Equal(t, []int{1, 1, 0, 0}, received)

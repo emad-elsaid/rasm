@@ -10,6 +10,22 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestScroll_Measure(t *testing.T) {
+	rd := rasm.NewRenderer()
+	pixels := New(nil, Opt{Height: 100})
+	rows := New(nil, Opt{Rows: new(2.5)})
+
+	for _, scale := range []float32{1, 1.25, 1.75} {
+		rd.ViewScale = scale
+
+		_, h := rasm.Natural(pixels, rd)
+		require.InDelta(t, 100, h, 0.001)
+
+		_, h = rasm.Natural(rows, rd)
+		require.InDelta(t, 2.5*rd.LayoutUnit(), h, 0.001)
+	}
+}
+
 type wrapProbe struct {
 	rasm.Base
 	fullW, fitH, wrapH int
@@ -63,7 +79,7 @@ func drawnPixels(r *gpu.Raster) int {
 	return n
 }
 
-func TestScrollLaneW(t *testing.T) {
+func TestViewport_LaneWidth(t *testing.T) {
 	t.Run("ScrollViewLane", func(t *testing.T) {
 		const w, h = 300, 200
 
@@ -85,9 +101,9 @@ func TestScrollLaneW(t *testing.T) {
 				sc, kid := newWrapProbe(t, h, w, tt.fitH, tt.wrapH)
 				settleScroll(rd, sc, w, h)
 				require.Equal(t, tt.wantW, kid.W, "the child gets the lane-free width when no bar is due")
-				require.Equal(t, tt.wantLane, scrollLaneW(rd, sc))
+				require.Equal(t, tt.wantLane, sc.laneWidth(rd))
 				require.Equal(t, tt.wantH, kid.H, "the child height is the post-squeeze measurement")
-				require.Equal(t, tt.wantMax, scrollMax(rd, sc))
+				require.Equal(t, tt.wantMax, sc.maxScroll(rd))
 
 				// the right edge belongs to the bar only in scrolling mode
 				if tt.wantLane == 0 {
@@ -112,7 +128,7 @@ func TestScrollLaneW(t *testing.T) {
 				// a second pass keeps the same mode and geometry
 				settleScroll(rd, sc, w, h)
 				require.Equal(t, tt.wantW, kid.W)
-				require.Equal(t, tt.wantLane, scrollLaneW(rd, sc))
+				require.Equal(t, tt.wantLane, sc.laneWidth(rd))
 			})
 		}
 	})
@@ -133,14 +149,14 @@ func TestScrollLaneW(t *testing.T) {
 		// widening measures at the full width first, so the lane is dropped
 		settleScroll(rd, sc, w, h)
 		require.Equal(t, w, kid.W)
-		require.Zero(t, scrollLaneW(rd, sc))
-		require.Zero(t, scrollMax(rd, sc))
+		require.Zero(t, sc.laneWidth(rd))
+		require.Zero(t, sc.maxScroll(rd))
 
 		// and the decision is a fixed point
 		settleScroll(rd, sc, w, h)
 		require.Equal(t, w, kid.W)
-		require.Zero(t, scrollLaneW(rd, sc))
-		require.Zero(t, scrollMax(rd, sc))
+		require.Zero(t, sc.laneWidth(rd))
+		require.Zero(t, sc.maxScroll(rd))
 	})
 
 	t.Run("ScrollViewLaneShrinksIntoScroll", func(t *testing.T) {
@@ -152,26 +168,26 @@ func TestScrollLaneW(t *testing.T) {
 
 		settleScroll(rd, sc, w, h)
 		require.Equal(t, w, kid.W)
-		require.Zero(t, scrollLaneW(rd, sc))
+		require.Zero(t, sc.laneWidth(rd))
 
 		// narrowing past the comfortable width wraps the text and takes the lane
 		const narrow = 280
 
 		settleScroll(rd, sc, narrow, h)
 		require.Equal(t, narrow-bar, kid.W)
-		require.Equal(t, bar, scrollLaneW(rd, sc))
+		require.Equal(t, bar, sc.laneWidth(rd))
 		require.Equal(t, h+80, kid.H, "the squeezed child wraps to its taller height")
-		require.Equal(t, h+80-h, scrollMax(rd, sc))
+		require.Equal(t, h+80-h, sc.maxScroll(rd))
 
 		settleScroll(rd, sc, narrow, h)
 		require.Equal(t, narrow-bar, kid.W)
-		require.Equal(t, bar, scrollLaneW(rd, sc))
+		require.Equal(t, bar, sc.laneWidth(rd))
 		require.Equal(t, h+80, kid.H)
-		require.Equal(t, h+80-h, scrollMax(rd, sc))
+		require.Equal(t, h+80-h, sc.maxScroll(rd))
 	})
 }
 
-func TestScroll_Press(t *testing.T) {
+func TestViewport_Press(t *testing.T) {
 	rd := rasm.NewRenderer()
 	sc, _ := newWrapProbe(t, 100, 200, 300, 300)
 	settleScroll(rd, sc, 200, 100)
@@ -181,7 +197,7 @@ func TestScroll_Press(t *testing.T) {
 	require.Equal(t, 200, sc.Scroll)
 }
 
-func TestScroll_SetExtent(t *testing.T) {
+func TestViewport_SetExtent(t *testing.T) {
 	rd := rasm.NewRenderer()
 	sc, kid := newWrapProbe(t, 100, 100, 80, 80)
 	sc.SetExtent(125)
@@ -199,22 +215,22 @@ func TestScroll_SetExtent(t *testing.T) {
 	require.Equal(t, sc.W, kid.W)
 }
 
-func TestScrollMax(t *testing.T) {
+func TestViewport_MaxScroll(t *testing.T) {
 	t.Run("Fractional origin changes the last visible pixel", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		sc, kid := newWrapProbe(t, 100, 100, 100, 100)
 		sc.SetExtent(100.2)
 		rasm.Arrange(sc, 0, 0.4, 200, 100, rd)
-		require.Equal(t, 1, scrollMax(rd, sc))
-		require.Positive(t, scrollLaneW(rd, sc))
+		require.Equal(t, 1, sc.maxScroll(rd))
+		require.Positive(t, sc.laneWidth(rd))
 
 		sc.Scroll = 1
 		sc.Arrange(rd)
 		require.Equal(t, sc.Y+sc.H, kid.Y+kid.H)
 
 		rasm.Arrange(sc, 0, 0, 200, 100, rd)
-		require.Zero(t, scrollMax(rd, sc))
-		require.Zero(t, scrollLaneW(rd, sc))
+		require.Zero(t, sc.maxScroll(rd))
+		require.Zero(t, sc.laneWidth(rd))
 	})
 
 	// The scroll range must include the extra height caused by wrapping beside the scrollbar.
@@ -237,7 +253,7 @@ func TestScrollMax(t *testing.T) {
 			t.Run(tt.name, func(t *testing.T) {
 				sc, kid := newWrapProbe(t, tt.h, tt.fullW, tt.fitH, tt.wrapH)
 				settleScroll(rd, sc, tt.w, tt.h)
-				require.Equal(t, bar, scrollLaneW(rd, sc))
+				require.Equal(t, bar, sc.laneWidth(rd))
 
 				squeezedH := tt.fitH
 				if tt.w-bar < tt.fullW {
@@ -245,9 +261,9 @@ func TestScrollMax(t *testing.T) {
 				}
 
 				require.Equal(t, squeezedH, kid.H, "the child height follows the squeezed measurement")
-				require.Equal(t, squeezedH-tt.h, scrollMax(rd, sc))
+				require.Equal(t, squeezedH-tt.h, sc.maxScroll(rd))
 
-				sc.Scroll = scrollMax(rd, sc)
+				sc.Scroll = sc.maxScroll(rd)
 				sc.Arrange(rd)
 				require.Equal(t, sc.Y+sc.H, kid.Y+kid.H)
 
@@ -265,10 +281,10 @@ func TestScrollMax(t *testing.T) {
 
 		content := New(nil, Opt{}) // a tall page: a nested scroll measures 15 units
 
-		content.Rows = 15
+		content.SetHeight(15)
 		sc.Add(content)
 
-		sc.Rows = 5
+		sc.SetHeight(5)
 
 		_, h := rasm.Natural(sc, rd)
 		require.InDelta(t, 5*rd.LayoutUnit(), h, 0)
@@ -285,10 +301,10 @@ func TestScrollMax(t *testing.T) {
 		sc.Wheel(&rasm.InputEvent{Delta: -1})
 		require.Equal(t, 50+2*rasm.Unit(), sc.Scroll)
 
-		sc.Scroll = scrollMax(rd, sc)
-		sc.WheelRem = -5 // a carried sub-pixel remainder is dropped at the end
+		sc.Scroll = sc.maxScroll(rd)
+		sc.wheelRem = -5 // a carried sub-pixel remainder is dropped at the end
 		sc.Wheel(&rasm.InputEvent{Delta: -1, WheelY: -1})
-		require.Equal(t, scrollMax(rd, sc), sc.Scroll)
-		require.Zero(t, sc.WheelRem)
+		require.Equal(t, sc.maxScroll(rd), sc.Scroll)
+		require.Zero(t, sc.wheelRem)
 	})
 }

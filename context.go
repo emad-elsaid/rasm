@@ -267,7 +267,7 @@ type contextUndo struct {
 	Interaction uint
 	Undo        []undoEntry
 	UndoPos     int
-	UndoLimit   int // Maximum entries retained on the next edit; nonpositive keeps all.
+	UndoLimit   int // Entry budget; always keep the newest interaction whole. Nonpositive keeps all.
 }
 
 // NewContext binds a detached root; an already mounted widget leaves the context empty.
@@ -1634,9 +1634,9 @@ func (ctx *Context) RedoOnce() bool {
 
 	group := ctx.Undo[ctx.UndoPos].interaction
 	for ctx.UndoPos < len(ctx.Undo) && ctx.Undo[ctx.UndoPos].interaction == group {
-		undoApply(ctx, &ctx.Undo[ctx.UndoPos], 1)
-
+		u := &ctx.Undo[ctx.UndoPos]
 		ctx.UndoPos++
+		undoApply(ctx, u, 1)
 	}
 
 	return true

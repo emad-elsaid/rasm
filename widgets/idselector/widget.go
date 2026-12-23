@@ -81,6 +81,11 @@ func New(items []string, value string, o Opt) *IDSelector {
 	return root
 }
 
+// WidgetInfo identifies the idselector composite.
+func (*IDSelector) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{Name: "idselector", Caps: rasm.CapRow}
+}
+
 // Items returns the available names.
 func Items(n *IDSelector) []string {
 	if n == nil || n.browse == nil {

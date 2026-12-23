@@ -4,21 +4,31 @@
 package slider
 
 import (
+	"math"
+
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/number"
 )
 
 // Slider maps horizontal dragging to a fraction of the value range.
-type Slider struct{ number.Number }
+type Slider struct {
+	rasm.Base
+	number.Field
+}
 
 // New creates a slider with a fill proportional to its value.
 func New(label string, value float64, o Opt) *Slider {
 	w := &Slider{}
 
-	w.Slider = true
-	rasm.InitBase(w, &w.LabelText, &w.HoverIndex, &w.NumericRange)
+	rasm.InitBase(w, &w.LabelText, &w.NumericRange)
 	w.SetRange(0, 1)
-	number.Opt(o).Configure(&w.Number, label, value)
+
+	if o.Step == nil && !o.Integer {
+		o.Step = new(0.01)
+	}
+
+	number.Opt(o).Configure(&w.Field, label, value)
 
 	return w
 }
@@ -33,4 +43,94 @@ func (*Slider) WidgetInfo() rasm.Metadata {
 		Cursor:     rasm.CursorEW,
 		DragCursor: rasm.CursorNone,
 	}
+}
+
+// Snap uses the full slider range for Ctrl snapping.
+func (w *Slider) Snap(v float64, mods int) float64 {
+	span := w.Vmax - w.Vmin
+	if w.Integer || mods&rasm.Shift == 0 {
+		return w.SnapRange(v, mods, span)
+	}
+
+	switch {
+	case mods&rasm.Ctrl == 0 || v == w.Vmin || v == w.Vmax:
+		return v
+	case span < 2.10:
+		return math.Round(v*100) * 0.01
+	case span < 21:
+		return math.Round(v*10) * 0.1
+	default:
+		return math.Round(v)
+	}
+}
+
+// Release opens the editor on a click.
+func (w *Slider) Release(e *rasm.InputEvent) int {
+	if w.EndDrag(e) {
+		w.Activate()
+	}
+
+	return 1
+}
+
+// Drag maps movement across the track to a change in value.
+func (w *Slider) Drag(e *rasm.InputEvent) int {
+	if !w.BeginDrag(e) {
+		return 1
+	}
+
+	w.ApplyDrag(e, w.dragValue(float64(e.X), e.Mods))
+
+	return 1
+}
+
+// Draw paints the current value as a filled track or an inline editor.
+func (w *Slider) Draw(rd *rasm.Renderer) {
+	if w.Edit != nil {
+		w.DrawEditing(rd)
+
+		return
+	}
+
+	r := rasm.NodeRect(w)
+	st := rasm.StateOf(w)
+	colors := rd.WidgetState(&rd.Theme.Numslider, st)
+	timing := rd.Theme.Motion.Color
+
+	if w.TakeScrub() {
+		timing = rasm.Transition{}
+	}
+
+	factor := rd.Tween("fill", w.fraction(w.Value), timing)
+	rd.WidgetNumslider(&colors, &r, st, w.Corners, factor)
+	rd.TextPair(r, w.Label, w.Display(), colors.Text)
+}
+
+// The slider tracks pointer motion across its width at 1/20 speed with Shift.
+func (w *Slider) dragValue(mx float64, mods int) float64 {
+	width := float64(max(1, w.W))
+	fac := 1.0
+
+	if mods&rasm.Shift != 0 {
+		fac = 0.05
+	}
+
+	x, start := w.DragOrigin()
+	f := scalar.ClampD((mx-x)*fac/width+float64(w.fraction(start)), 0, 1)
+	t := w.Vmin + f*(w.Vmax-w.Vmin)
+
+	if w.Integer {
+		t = math.Round(t)
+	}
+
+	return w.Snap(t, mods)
+}
+
+func (w *Slider) fraction(value float64) float32 {
+	span := w.Vmax - w.Vmin
+	if span == 0 {
+		return 0
+	}
+
+	return float32((value - w.Vmin) / span)
 }

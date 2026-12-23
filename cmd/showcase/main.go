@@ -1324,17 +1324,17 @@ func (d *demo) nodeGraph() rasm.Widget {
 	})
 	in := 0.5
 	value := graphnode.New("Value", graphnode.Opt{
-		Outputs:  []nodeeditor.Socket{{Type: "float"}},
+		Outputs:  []graphnode.Socket{{Type: "float"}},
 		Body:     number.New("", 0, number.Opt{Precision: new(3)}),
 		Location: [2]float64{-260, 20},
 		Kind:     "input",
 	})
 	mathNode := graphnode.New("Math", graphnode.Opt{
-		Inputs: []nodeeditor.Socket{
+		Inputs: []graphnode.Socket{
 			{Name: "A", Type: "float", Value: &in},
 			{Name: "B", Type: "float", Value: &in},
 		},
-		Outputs:  []nodeeditor.Socket{{Name: "Value", Type: "float"}},
+		Outputs:  []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{-20, 10},
 		Kind:     "converter",
 		Body: columnw.New(
@@ -1346,7 +1346,7 @@ func (d *demo) nodeGraph() rasm.Widget {
 		},
 	})
 	out := graphnode.New("Output", graphnode.Opt{
-		Inputs:   []nodeeditor.Socket{{Name: "Value", Type: "float"}},
+		Inputs:   []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{240, 20},
 		Kind:     "output",
 	})

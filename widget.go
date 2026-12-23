@@ -18,7 +18,6 @@ const (
 	CapPopupOwner                            // opens a popup on click
 	CapBorrowedBody                          // closing its popup returns the body
 	CapCanvas                                // custom-drawn content
-	CapSplit                                 // split layout participant
 	CapColumn                                // aligned column container
 	CapRow                                   // horizontal stack container
 	CapCurrent                               // "value" is the active index (Current)

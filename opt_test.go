@@ -318,7 +318,7 @@ func TestOpt_Apply(t *testing.T) {
 		child := column.New(column.Opt{}).BaseWidget()
 		view := scroll.New(child, scroll.Opt{Rows: new(3.0)})
 		require.Equal(t, "scroll", view.Type())
-		require.Equal(t, 3, view.Rows)
+		require.InDelta(t, 3, view.HeightUnits, 0)
 		require.Same(t, child, view.Kids[0])
 
 		view.SetScroll(4)

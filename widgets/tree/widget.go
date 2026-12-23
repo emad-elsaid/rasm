@@ -95,7 +95,7 @@ func New(roots []*Node, o Opt) *Tree {
 	}
 
 	widget.data.names = append([]string{}, o.Columns...)
-	SetTreeViewRoots(widget, roots)
+	SetRoots(widget, roots)
 	bindTree(widget, o)
 
 	return widget
@@ -159,8 +159,9 @@ func (t *Node) Add(children ...*Node) *Node {
 
 // SetExpanded folds or opens the row.
 func (t *Node) SetExpanded(v bool) {
-	if t != nil {
+	if t != nil && t.Expanded != v {
 		t.Expanded = v
+		t.invalidate()
 	}
 }
 
@@ -182,33 +183,6 @@ func treeToggleIcons(column string) (icons.Icon, icons.Icon) {
 	}
 
 	return icons.Checkmark(), icons.X()
-}
-
-// SetTreeViewRoots replaces the root items, skipping nil entries.
-func SetTreeViewRoots(n *Tree, roots []*Node) {
-	if n == nil {
-		return
-	}
-
-	if n.data.names == nil {
-		n.data.names = []string{}
-	}
-
-	items := make([]*Node, 0, len(roots))
-	for _, r := range roots {
-		if r == nil {
-			continue
-		}
-
-		items = append(items, r)
-	}
-
-	SetRoots(n, items)
-}
-
-// ViewRoots returns the tree's top-level items.
-func ViewRoots(w *Tree) []*Node {
-	return Roots(w)
 }
 
 func bindTree(widget *Tree, o Opt) {
@@ -264,11 +238,6 @@ func colName(columns []string, i int) string {
 	return strconv.Itoa(i)
 }
 
-// SelectedTreeItem is the selected row, or nil.
-func SelectedTreeItem(w *Tree) *Node {
-	return Selected(w)
-}
-
 // SelectTreeItem selects an item and returns the row index, or -1.
 func SelectTreeItem(n *Tree, item *Node) int {
 	if n == nil {
@@ -278,11 +247,6 @@ func SelectTreeItem(n *Tree, item *Node) int {
 	Select(n, item)
 
 	return model{n}.Selected()
-}
-
-// RowAt is the visible row's item, or nil.
-func RowAt(w *Tree, row int) *Node {
-	return Row(w, row)
 }
 
 // Roots is the tree's root items.
@@ -305,6 +269,10 @@ func treeOwner(it *Node) *Tree {
 // treeClearItems drops cached tree references throughout a subtree.
 func treeClearItems(it *Node, tree *Tree) {
 	tree.ForgetTween(it)
+
+	if tree.data.selected == it {
+		tree.data.selected = nil
+	}
 
 	if it.tree == tree {
 		it.tree = nil
@@ -340,7 +308,10 @@ func DestroyNode(it *Node) {
 
 // SetValues replaces the item's column values.
 func (it *Node) SetValues(values []string) {
-	it.Values = append([]string(nil), values...)
+	if !slices.Equal(it.Values, values) {
+		it.Values = slices.Clone(values)
+		it.invalidate()
+	}
 }
 
 // SetRef associates application data with the item.
@@ -421,7 +392,8 @@ func (it *Node) Clear() {
 		treeItemDetach(kid)
 	}
 
-	it.kids = it.kids[:0]
+	it.kids = nil
+	it.invalidate()
 }
 
 // SetToggle changes a column without emitting an event, even before the item has a tree.
@@ -444,7 +416,11 @@ func (it *Node) SetToggle(column int, on bool) {
 		it.Toggles = make(map[string]bool)
 	}
 
-	it.Toggles[it.toggleNames[column]] = on
+	name := it.toggleNames[column]
+	if previous, ok := it.Toggles[name]; !ok || previous != on {
+		it.Toggles[name] = on
+		it.invalidate()
+	}
 }
 
 // Toggle reports the live state of a zero-based toggle column.
@@ -458,7 +434,10 @@ func (it *Node) Toggle(column int) bool {
 
 // SetLabel replaces the row's display text.
 func (it *Node) SetLabel(label string) {
-	it.label = label
+	if it.label != label {
+		it.label = label
+		it.invalidate()
+	}
 }
 
 // Label returns the row's display text.
@@ -478,6 +457,12 @@ func (it *Node) Child(i int) *Node {
 	}
 
 	return nil
+}
+
+func (it *Node) invalidate() {
+	if owner := treeOwner(it); owner != nil {
+		owner.Invalidate()
+	}
 }
 
 // addChild moves a child here unless it would create a cycle.
@@ -504,6 +489,8 @@ func (it *Node) addChild(child *Node) {
 	if it.toggleNames != nil {
 		child.bindColumns(it.toggleNames)
 	}
+
+	it.invalidate()
 }
 
 func (it *Node) bindColumns(names []string) {
@@ -531,7 +518,6 @@ func (it *Node) bindColumns(names []string) {
 func treeAddRows(tree *Tree, it *Node, depth int) {
 	t := &tree.data
 
-	it.tree = tree
 	t.rows = append(t.rows, it)
 	t.depth = append(t.depth, depth)
 
@@ -577,25 +563,37 @@ func (w *Tree) Destroy() {
 	t.depth = nil
 }
 
-// SetRoots replaces the tree's top-level items.
+// SetRoots moves each distinct non-nil root into this tree, preserving order.
 func SetRoots(n *Tree, roots []*Node) {
+	if n == nil {
+		return
+	}
+
 	t := &n.data
+	items := make([]*Node, 0, len(roots))
 
 	for _, root := range roots {
-		if root.parent != nil {
-			if source := treeOwner(root); source != nil && source != n {
-				rasm.Invalidate(source) // the source tree lost rows
-			}
+		if root == nil || root.promoting {
+			continue
+		}
+
+		if root.tree != nil && root.tree != n {
+			treeItemUnlink(root)
 		}
 
 		root.promoting = true
+		items = append(items, root)
 	}
+
+	roots = items
 
 	var parents []*Node
 
 	for _, root := range roots {
 		p := root.parent
 		if p != nil && !p.compacted {
+			p.invalidate()
+
 			p.compacted = true
 			parents = append(parents, p)
 		}
@@ -615,8 +613,7 @@ func SetRoots(n *Tree, roots []*Node) {
 	}
 
 	n.data.selected = nil
-	t.roots = make([]*Node, len(roots))
-	copy(t.roots, roots)
+	t.roots = roots
 
 	for _, root := range roots {
 		root.tree = n
@@ -1063,11 +1060,11 @@ func (m model) Rename(row int, text string) bool {
 		}
 	}
 
-	if it == nil {
+	if it == nil || treeOwner(it) != w {
 		return false
 	}
 
-	it.label = text
+	it.SetLabel(text)
 
 	treeFlatten(w)
 

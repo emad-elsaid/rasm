@@ -14,7 +14,27 @@ quick() {
       /^package / && !header { print FILENAME ": add // SPDX-License-Identifier: GPL-3.0-or-later before package"; bad = 1 }
       /^[[:space:]]*\/\*/ { print FILENAME ":" FNR ": use short // comments"; bad = 1 }
       END { exit bad }'
-  exec scripts/test --headless . ./internal/architecture "$@" -run '^Test(MatchingSourceFiles|MatchingStructFiles|MatchingTestFunctions|FunctionLayout|MethodFiles|Base_BaseWidget)$'
+  local checks=(
+    number/TestLinkFields/{disabled,hidden,removed,freed,relinked,foreign,callback,cancel,during,history}
+    number/TestLinkFields/{Relink_on_change,Detach_on_scrub_start}
+    tree/TestSetRoots/{Reading_a_row_cannot_change_who_owns_it,Mounted_edits_request_paint}
+    tree/TestTree_Key/Transfer_during_rename
+    screen/TestScreen_RestoreLayout/Reject_invalid_topology_before_live_edits
+    fsmenu/TestFsmenu_Arrange/Bulk_clear_removes_mounted_places
+    scroll/TestScroll_Measure
+    split/TestSplit_SetSplit/Endpoints_collapse_the_opposite_pane
+    vectorfield/TestVectorField_Key/Round_trip_finite_values_only
+    xypad/TestXYPad_Drag/{Undo_both_axes_after_switching,Cancel_preserves_redo}
+    rangeslider/TestRangeSlider_Drag/{Undo_after_switching_handles,Cancel_preserves_undo}
+    codeeditor/TestCodeEditor_Fold/Mutate_full_source
+  )
+  local tests packages
+  tests=$(printf '%s\n' "${checks[@]}" | cut -d/ -f2 | sort -u | paste -sd'|')
+  mapfile -t packages < <(printf './widgets/%s\n' "${checks[@]%%/*}" | sort -u)
+  local required=("${checks[@]/#//widgets/}" /rasm/TestContext_UndoOnce/{Removal_during_redo,Evict_complete_interactions})
+  export RASM_REQUIRED_TESTS="${required[*]}"
+  exec scripts/test --headless . ./internal/architecture "${packages[@]}" "$@" \
+    -run "^(Test(MatchingSourceFiles|MatchingStructFiles|MatchingTestFunctions|FunctionLayout|MethodFiles|Base_BaseWidget|Context_UndoOnce)|$tests)$"
 }
 
 case "$1" in

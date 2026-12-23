@@ -3,8 +3,6 @@
 package column
 
 import (
-	"math"
-	"strings"
 	"testing"
 
 	gridw "github.com/emad-elsaid/rasm/widgets/grid"
@@ -142,86 +140,6 @@ func TestColumn_Arrange(t *testing.T) {
 	})
 }
 
-func TestParseVector(t *testing.T) {
-	for _, tc := range []struct {
-		name, in string
-		want     []float64
-	}{
-		{"negative hex", "[-0x10, 0x2]", []float64{-16, 2}},
-		{"plus hex", "(+0x10)", []float64{16}},
-		{"negative hex exponent", "[-0x1p3]", []float64{-8}},
-		{"fractional hex no exponent", "[0x1.8, 0x.8]", []float64{1.5, 0.5}},
-		{"negative fractional hex", "[-0x1.8]", []float64{-1.5}},
-		{"negative decimal", "[-1.5, 2e1]", []float64{-1.5, 20}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			require.Equal(t, tc.want, parseVector(tc.in, len(tc.want)))
-		})
-	}
-
-	require.True(t, math.IsInf(parseVector("[-inf]", 1)[0], -1))
-}
-
-type component struct {
-	rasm.Base
-	rasm.NumericRange
-}
-
-func newComponent() *component {
-	c := &component{}
-	rasm.InitBase(c, &c.NumericRange)
-
-	return c
-}
-
-func TestColumn_Key(t *testing.T) {
-	t.Run("PasteFullVectorOnly", func(t *testing.T) {
-		root := New(Opt{})
-
-		root.Vector = true
-		for range 16 {
-			root.Add(newComponent())
-		}
-
-		ctx := rasm.NewContext(root)
-
-		defer ctx.Free()
-
-		ctx.ClipboardSet("[" + strings.Repeat("1,", 16) + "42]")
-
-		paste := &rasm.InputEvent{Keysym: "v", Mods: rasm.Ctrl | rasm.Alt}
-		root.Key(paste)
-		require.Zero(t, rasm.As[*component](root.Child(0)).Value)
-
-		last := newComponent()
-		root.Add(last)
-		root.Key(paste)
-		require.InDelta(t, 42, last.Value, 0)
-	})
-
-	root := New(Opt{})
-
-	root.Vector = true
-
-	ctx := rasm.NewContext(root)
-	a, b := newComponent(), newComponent()
-
-	a.Value, b.Value = 1, 2
-	root.Add(a)
-	root.Add(b)
-
-	require.Equal(t, 1, root.Key(&rasm.InputEvent{Keysym: "c", Mods: rasm.Ctrl | rasm.Alt}))
-	require.Equal(t, "[1.000, 2.000]", ctx.ClipboardGet())
-
-	ctx.ClipboardSet("[4, 5]")
-	require.Equal(t, 1, root.Key(&rasm.InputEvent{Keysym: "v", Mods: rasm.Ctrl | rasm.Alt}))
-	require.InDelta(t, 4.0, a.Value, 0)
-	require.InDelta(t, 5.0, b.Value, 0)
-
-	// without both modifiers it is not the vector's key
-	require.Zero(t, root.Key(&rasm.InputEvent{Keysym: "c", Mods: rasm.Ctrl}))
-}
-
 func TestNew(t *testing.T) {
 	t.Run("StackMapping", func(t *testing.T) {
 		a, b := label.New("a", label.Opt{}), label.New("b", label.Opt{})
@@ -274,7 +192,7 @@ func TestNew(t *testing.T) {
 		require.InDelta(t, 0.5, separator.New(separator.Opt{}).Factor, 1e-9)
 
 		sc := scroll.New(nil, scroll.Opt{Rows: new(0.0)})
-		require.Equal(t, 0, sc.Rows)
-		require.Equal(t, 8, scroll.New(nil, scroll.Opt{}).Rows)
+		require.Zero(t, sc.HeightUnits)
+		require.InDelta(t, 8, scroll.New(nil, scroll.Opt{}).HeightUnits, 0)
 	})
 }

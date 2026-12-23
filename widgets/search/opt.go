@@ -2,7 +2,15 @@
 
 package search
 
-import "github.com/emad-elsaid/rasm/widgets/text"
+import (
+	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/icons"
+)
 
 // Opt configures a live search field.
-type Opt text.Opt
+type Opt struct {
+	rasm.Opt
+	Placeholder string
+	Icon        icons.Icon
+	OnChange    func(string)
+}

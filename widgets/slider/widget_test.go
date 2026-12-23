@@ -18,9 +18,41 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 }
 
 func TestNew(t *testing.T) {
+	t.Run("ConfiguredStep", func(t *testing.T) {
+		w := New("", 0.25, Opt{Step: new(0.125)})
+		w.StepBy(1)
+		require.InDelta(t, 0.375, w.Value, 1e-12)
+	})
+
+	t.Run("CancelLinkedScrub", func(t *testing.T) {
+		rollbacks := 0
+		start := func() func() {
+			return func() { rollbacks++ }
+		}
+		a := New("", 0.25, Opt{OnScrubStart: start})
+		b := number.New("", 4, number.Opt{OnScrubStart: start})
+		number.LinkFields([]*number.Field{&a.Field, &b.Field})
+
+		s := coretest.New(column.New(column.Opt{}, a, b), 240, 96)
+
+		defer s.Close()
+
+		s.Frame()
+
+		x, y := a.X+a.W/2, a.Y+a.H/2
+		s.Press(x, y, rasm.Alt)
+		s.Motion(x+40, y, rasm.Alt)
+		s.Motion(x+60, y, rasm.Alt|rasm.Shift)
+		require.Greater(t, b.Value, 4.0)
+		s.Cancel(0)
+		require.Equal(t, 2, rollbacks)
+		require.InDelta(t, 0.25, a.Value, 0)
+		require.InDelta(t, 4.0, b.Value, 0)
+	})
+
 	t.Run("AltDragUpdatesBothFills", func(t *testing.T) {
 		a, b := New("", 0, Opt{}), New("", 0, Opt{})
-		number.LinkFields([]*number.Number{&a.Number, &b.Number})
+		number.LinkFields([]*number.Field{&a.Field, &b.Field})
 
 		s := coretest.New(column.New(column.Opt{}, a, b), 240, 96)
 
@@ -58,11 +90,14 @@ func TestNew(t *testing.T) {
 
 		slider.Meta.A11yRole = rasm.RoleGeneric
 		require.InDelta(t, 0.4, slider.Snap(0.374, rasm.Ctrl), 1e-12)
-		require.InDelta(t, 0.37, slider.Snap(0.374, rasm.Ctrl|rasm.Shift), 1e-12)
+		require.InDelta(t, 0.37, slider.Snap(0.374, rasm.Ctrl|rasm.Shift), 0)
+
+		slider.Vmax = 10
+		require.InDelta(t, 0.2, slider.Snap(0.15, rasm.Ctrl|rasm.Shift), 0)
 
 		slider.Vmin, slider.Vmax = 0, 100
 		require.InDelta(t, 40.0, slider.Snap(37.44, rasm.Ctrl), 1e-12)
-		require.InDelta(t, 37.0, slider.Snap(37.44, rasm.Ctrl|rasm.Shift), 1e-12)
+		require.InDelta(t, 37.0, slider.Snap(37.44, rasm.Ctrl|rasm.Shift), 0)
 	})
 
 	t.Run("SliderVerticalStartOnlyEditsSlider", func(t *testing.T) {

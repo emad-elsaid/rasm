@@ -5,7 +5,6 @@ package panelbody
 
 import (
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // PanelBody stacks rows and full-width subpanels.
@@ -19,13 +18,18 @@ func New(children ...rasm.Widget) *PanelBody {
 	body := &PanelBody{}
 	rasm.InitBase(body, &body.StackLayout)
 
-	body.Padding = scalar.IRound(0.4 * float32(rasm.Unit()))
+	body.SetPaddingUnits(0.4)
 
 	for _, child := range children {
 		body.Add(child)
 	}
 
 	return body
+}
+
+// WidgetInfo identifies the panel content layout.
+func (*PanelBody) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{Name: "panelbody"}
 }
 
 // Measure includes margins around content blocks but not adjoining subpanels.
@@ -40,11 +44,7 @@ func (b *PanelBody) Arrange(rd *rasm.Renderer) {
 
 func (n *PanelBody) layout(rd *rasm.Renderer, place bool) (float32, float32) {
 	r := n.LayoutRect
-	p, gap := float32(n.Padding), n.Gap(rd, false)
-
-	if n.Spacing < 0 && !n.Align {
-		gap = 5 * rd.Scale()
-	}
+	p, gap := n.Inset(rd), n.Gap(rd, 5*rd.Scale())
 
 	var y, w float32
 

@@ -94,6 +94,11 @@ func New(points []CurvePoint, o Opt) *CurveMapping {
 	return root
 }
 
+// WidgetInfo identifies the curvemapping composite.
+func (*CurveMapping) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{Name: "curvemapping", Caps: rasm.CapColumn}
+}
+
 // CurveChannels returns the channel names in tab order.
 func CurveChannels(n *CurveMapping) []string {
 	if n != nil && len(n.channels) > 0 {

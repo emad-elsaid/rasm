@@ -6,7 +6,6 @@ package rangeslider
 import (
 	"fmt"
 	"math"
-	"strings"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/internal/expr"
@@ -82,6 +81,10 @@ func (w *RangeSlider) SetValues(low, high float64) {
 		return
 	}
 
+	if !w.dragging {
+		rasm.RecordUndo(w, rasm.UndoNumbers)
+	}
+
 	w.low, w.high = low, high
 	rasm.Changed(w)
 }
@@ -134,11 +137,8 @@ func (w *RangeSlider) ToText() (string, bool) {
 
 // FromText accepts two comma-separated numeric expressions.
 func (w *RangeSlider) FromText(s string) bool {
-	a, b, ok := strings.Cut(s, ",")
-	lo, lok := expr.EvalNumber(a)
-	hi, hok := expr.EvalNumber(b)
-
-	if !ok || !lok || !hok {
+	lo, hi, ok := expr.EvalPair(s)
+	if !ok {
 		return false
 	}
 
@@ -225,7 +225,11 @@ func (w *RangeSlider) Release(e *rasm.InputEvent) int {
 		w.Drag(e)
 	}
 
-	w.dragging = false
+	if w.dragging {
+		rasm.RecordUndoPair(w, w.startLow, w.startHigh)
+
+		w.dragging = false
+	}
 
 	return 1
 }
@@ -233,8 +237,17 @@ func (w *RangeSlider) Release(e *rasm.InputEvent) int {
 // Cancel restores the endpoint captured at press time.
 func (w *RangeSlider) Cancel() {
 	if w.dragging {
-		w.dragging = false
 		w.SetValues(w.startLow, w.startHigh)
+
+		w.dragging = false
+	}
+}
+
+// ForgetDrag ends tracking when the slider loses its grab on detach.
+func (w *RangeSlider) ForgetDrag(subtree *rasm.Base) {
+	if w.IsWithin(subtree) {
+		w.dragging = false
+		w.tracking = false
 	}
 }
 
@@ -291,7 +304,7 @@ func (w *RangeSlider) move(e *rasm.InputEvent) int {
 	}
 
 	if w.step > 0 && v > w.min && v < w.max {
-		v = w.min + math.Round((v-w.min)/w.step)*w.step
+		v = scalar.SnapStep(v, w.min, w.step)
 	}
 
 	w.SetValue(v)

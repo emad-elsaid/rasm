@@ -6,6 +6,7 @@ package vectorfield
 import (
 	"math"
 	"strconv"
+	"strings"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -29,7 +30,6 @@ func New(title string, value []float64, o Opt) *VectorField {
 
 	w := &VectorField{fields: make([]*number.Number, len(value)), onChange: o.OnChange}
 	rasm.InitBase(w, &w.StackLayout)
-	w.SetSpacing(max(int(math.RoundToEven(float64(rasm.Unit())*0.1)), 1))
 
 	if title != "" {
 		w.Add(label.New(title, label.Opt{}))
@@ -53,7 +53,12 @@ func New(title string, value []float64, o Opt) *VectorField {
 		block.Add(field)
 	}
 
-	number.LinkFields(w.fields)
+	linked := make([]*number.Field, len(w.fields))
+	for i, field := range w.fields {
+		linked[i] = &field.Field
+	}
+
+	number.LinkFields(linked)
 
 	for _, field := range w.fields {
 		if w.onChange != nil {
@@ -64,6 +69,11 @@ func New(title string, value []float64, o Opt) *VectorField {
 	w.Add(block)
 
 	return w
+}
+
+// WidgetInfo identifies the vectorfield composite.
+func (*VectorField) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{Name: "vectorfield", Caps: rasm.CapColumn}
 }
 
 // Values returns a snapshot in axis order.
@@ -93,8 +103,89 @@ func (w *VectorField) SetValuesSilent(value []float64) {
 	}
 }
 
+// Key handles copy and paste for linked vector components.
+func (w *VectorField) Key(e *rasm.InputEvent) int {
+	const mods = rasm.Ctrl | rasm.Alt
+
+	if e.Mods&mods != mods || len(w.fields) == 0 {
+		return 0
+	}
+
+	ctx := w.Ctx()
+	if ctx == nil {
+		return 0
+	}
+
+	for _, field := range w.fields {
+		if !field.Enabled() || !field.Visible() {
+			return 0
+		}
+	}
+
+	switch {
+	case rasm.KeysymIs(e.Keysym, "c"):
+		parts := make([]string, len(w.fields))
+		for i, field := range w.fields {
+			parts[i] = strconv.FormatFloat(field.Value, 'g', -1, 64)
+		}
+
+		ctx.ClipboardSet("[" + strings.Join(parts, ", ") + "]")
+	case rasm.KeysymIs(e.Keysym, "v"):
+		vals := parseVector(ctx.ClipboardGet(), len(w.fields))
+		if len(vals) != len(w.fields) {
+			return 1
+		}
+
+		for i, field := range w.fields {
+			if field.ClampValue(vals[i]) != field.Value {
+				rasm.RecordUndo(w, rasm.UndoNumbers)
+				w.SetValues(vals)
+
+				break
+			}
+		}
+	default:
+		return 0
+	}
+
+	return 1
+}
+
 func (w *VectorField) notify() {
 	if w.onChange != nil {
 		w.onChange(w.Values())
 	}
+}
+
+// parseVector rejects extra components rather than pasting a partial vector.
+func parseVector(s string, count int) []float64 {
+	s = strings.TrimSpace(s)
+	if strings.HasPrefix(s, "[") && strings.HasSuffix(s, "]") ||
+		strings.HasPrefix(s, "(") && strings.HasSuffix(s, ")") {
+		s = s[1 : len(s)-1]
+	}
+
+	out := make([]float64, 0, count)
+
+	for part := range strings.FieldsFuncSeq(s, func(r rune) bool { return r == ',' || r == ' ' }) {
+		if len(out) == count {
+			return nil
+		}
+
+		unsigned := strings.TrimLeft(part, "+-")
+		hex := strings.HasPrefix(unsigned, "0x") || strings.HasPrefix(unsigned, "0X")
+
+		if hex && !strings.ContainsAny(part, "pP") {
+			part += "p0"
+		}
+
+		v, err := strconv.ParseFloat(part, 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+			return nil
+		}
+
+		out = append(out, v)
+	}
+
+	return out
 }

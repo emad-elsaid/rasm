@@ -30,6 +30,10 @@ func boundaries(p string) []string {
 		"internal/videoclip",
 		"internal/desktop":
 		return []string{}
+	case "internal/scope":
+		return []string{"", "gpu"}
+	case "internal/hsvcontrol":
+		return []string{"", "internal/colorfield"}
 	case "theme":
 		return []string{"internal/colorfield", "internal/orderedjson", "internal/scalar"}
 	case "gpu":
@@ -75,7 +79,14 @@ func boundaries(p string) []string {
 }
 
 func widgetBoundaries(p string) []string {
-	if p == "widgets/video" {
+	switch p {
+	case "widgets/column":
+		return []string{""}
+	case "widgets/number":
+		return []string{"", "internal/scalar", "internal/expr"}
+	case "widgets/filelist":
+		return []string{"", "icons", "internal/scalar", "internal/rename"}
+	case "widgets/video":
 		return []string{"", "internal/scalar", "gpu", "gpu/imbuf", "widgets/image"}
 	}
 
@@ -84,14 +95,16 @@ func widgetBoundaries(p string) []string {
 	}
 
 	switch p {
-	case "widgets/dial", "widgets/number", "widgets/rangeslider", "widgets/xypad":
+	case "widgets/dial", "widgets/rangeslider", "widgets/xypad":
 		return append(allowed, "internal/expr")
 	case "widgets/richtext", "widgets/textarea":
 		return append(allowed, "internal/textnav")
+	case "widgets/waveformmonitor", "widgets/vectorscope":
+		return append(allowed, "internal/scope")
+	case "widgets/hsvsquare", "widgets/hsvcircle", "widgets/huestrip", "widgets/valuestrip":
+		return append(allowed, "internal/hsvcontrol")
 	case "widgets/screen":
 		return append(allowed, "internal/orderedjson")
-	case "widgets/filelist":
-		return append(allowed, "internal/rename")
 	}
 
 	return allowed

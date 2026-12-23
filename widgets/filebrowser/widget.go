@@ -172,11 +172,8 @@ func fbBuildSide(f *dialog) {
 	f.Side = column.New(column.Opt{})
 	f.Self.BaseWidget().Add(f.Side)
 
-	rd := rasm.RendererOf(f.Side)
-
-	f.Side.Padding = int(fbMargin * float32(rd.Unit()))
-
-	f.Side.Spacing = int(0.2 * float32(rd.Unit()))
+	f.Side.SetPaddingUnits(fbMargin)
+	f.Side.SetSpacingUnits(0.2)
 
 	for c, title := range [filelist.FBCatNum]string{"Volumes", "System", "Bookmarks", "Recent"} {
 		menu := fsmenu.New()

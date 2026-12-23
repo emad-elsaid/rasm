@@ -47,7 +47,7 @@ func noiseNode() *graphnode.GraphNode {
 
 	return graphnode.New("Noise Texture", graphnode.Opt{
 		Width: 204, Color: &rasm.Color{.4, .32, .55, 1},
-		Outputs: []nodeeditor.Socket{factor.Socket},
+		Outputs: []graphnode.Socket{factor.Socket},
 		Body: column.New(column.Opt{}, control("Scale", &t.Scale, 12, 2),
 			control("Detail", &t.Detail, 8, 0),
 			control("Roughness", &t.Roughness, 1, 2)),
@@ -82,7 +82,7 @@ func rampNode() *graphnode.GraphNode {
 
 	return graphnode.New("Color Ramp", graphnode.Opt{
 		Width: 224, Location: [2]float64{14, 200}, Color: &rasm.Color{.65, .33, .17, 1},
-		Outputs: []nodeeditor.Socket{color.Socket}, Body: ramp,
+		Outputs: []graphnode.Socket{color.Socket}, Body: ramp,
 	})
 }
 
@@ -98,7 +98,7 @@ func previewNode() *graphnode.GraphNode {
 
 	return graphnode.New("Material Preview", graphnode.Opt{
 		Width: 218, Location: [2]float64{306, 42}, Color: &rasm.Color{.21, .42, .36, 1},
-		Inputs: []nodeeditor.Socket{factor, color},
+		Inputs: []graphnode.Socket{factor, color},
 		Body:   m,
 	})
 }

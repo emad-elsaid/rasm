@@ -329,7 +329,7 @@ func TestBind(t *testing.T) {
 			Default:  new(9.0),
 			OnChange: func(v []float64) { gotVec = v },
 		})
-		require.Equal(t, "column", vf.Type())
+		require.Equal(t, "vectorfield", vf.Type())
 		require.Len(t, vf.Kids, 2)
 		require.Equal(t, "Location", rasm.As[*label.Label](vf.Child(0)).Text)
 
@@ -352,7 +352,6 @@ func TestBind(t *testing.T) {
 		require.InDelta(t, 9, x.Defval, 1e-9)
 		require.InDelta(t, 9, z.Defval, 1e-9)
 
-		require.True(t, block.Vector)
 		require.Len(t, vf.Values(), 3)
 		require.InDelta(t, 1, vf.Weight, 1e-6)
 		require.Empty(t, vf.Desc)

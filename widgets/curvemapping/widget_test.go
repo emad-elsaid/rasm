@@ -133,7 +133,7 @@ func TestCurveChannel(t *testing.T) {
 
 func checkCurveChannels(t *testing.T, curve *CurveMapping, peak []CurvePoint) {
 	t.Helper()
-	require.Equal(t, "column", curve.Type())
+	require.Equal(t, "curvemapping", curve.Type())
 	require.Len(t, curve.Kids, 2)
 
 	graph := curve.graph

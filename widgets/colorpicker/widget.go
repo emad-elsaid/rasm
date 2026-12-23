@@ -71,7 +71,7 @@ func New(swatch Source) *ColorPicker {
 // WidgetInfo marks the picker as an interactive popup dialog.
 func (*ColorPicker) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{
-		Name:     "picker",
+		Name:     "colorpicker",
 		A11yRole: rasm.RoleDialog,
 		Flags:    rasm.ClsInteractive | rasm.ClsPopup | rasm.ClsDrags,
 	}

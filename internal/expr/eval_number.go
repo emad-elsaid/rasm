@@ -2,7 +2,10 @@
 
 package expr
 
-import "math"
+import (
+	"math"
+	"strings"
+)
 
 // EvalNumber evaluates an expression and reports success only for a finite result.
 func EvalNumber(expr string) (float64, bool) {
@@ -17,4 +20,17 @@ func EvalNumber(expr string) (float64, bool) {
 	}
 
 	return v, true
+}
+
+// EvalPair evaluates two comma-separated numeric expressions.
+func EvalPair(s string) (float64, float64, bool) {
+	a, b, ok := strings.Cut(s, ",")
+	if !ok {
+		return 0, 0, false
+	}
+
+	x, xok := EvalNumber(a)
+	y, yok := EvalNumber(b)
+
+	return x, y, xok && yok
 }

@@ -89,6 +89,8 @@ scripts/test --json ./coretest -run '^TestRecording_Replay$'
 `--doctor` checks Linux tools and displays their paths and display variables.
 `--quick` checks Go license headers, line-leading block comments, test names,
 layout, and widget structure. It also checks that each test file has a matching source file.
+The widget regression cases listed in `scripts/check` must run and pass.
+CI fails if a required case is missing or skipped.
 
 `golangci-lint` checks exported documentation. `internal/architecture` checks
 import boundaries and rejects named package variables in library code.

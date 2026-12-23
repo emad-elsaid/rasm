@@ -7,13 +7,13 @@ import (
 	"image"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/widgets/waveformmonitor"
+	"github.com/emad-elsaid/rasm/internal/scope"
 )
 
 // Vectorscope plots Cb to the right and Cr upward about a neutral center.
 type Vectorscope struct {
 	rasm.Base
-	trace waveformmonitor.Trace
+	trace scope.Trace
 	skin  bool
 }
 
@@ -35,7 +35,7 @@ func (*Vectorscope) WidgetInfo() rasm.Metadata {
 // SetImage computes the density immediately without retaining the frame.
 func (w *Vectorscope) SetImage(frame image.Image) {
 	w.trace.Reset()
-	waveformmonitor.Scan(frame, func(_, r, g, b float64) {
+	scope.Scan(frame, func(_, r, g, b float64) {
 		w.trace.Add(chroma(r, g, b))
 	})
 	w.Invalidate()
@@ -98,7 +98,7 @@ func (*Vectorscope) targets(rd *rasm.Renderer, x, y, r float32) {
 }
 
 func chroma(r, g, b float64) (float64, float64) {
-	y := waveformmonitor.Luma(r, g, b)
+	y := scope.Luma(r, g, b)
 
 	return 0.5 + 0.8*(b-y)/1.8556, 0.5 - 0.8*(r-y)/1.5748
 }

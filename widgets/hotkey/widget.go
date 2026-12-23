@@ -14,14 +14,15 @@ import (
 type Hotkey struct {
 	rasm.Base
 	text.Field
-	capturing bool
+	capturing   bool
+	placeholder string
 }
 
 // New creates a shortcut field that begins capture on click.
 func New(label, value string, o Opt) *Hotkey {
-	w := &Hotkey{}
+	w := &Hotkey{placeholder: o.Placeholder}
 	rasm.InitBase(w, &w.LabelText, &w.TextInput)
-	w.Configure(label, value, text.Opt(o))
+	w.Configure(label, value, o.Opt, o.OnChange)
 
 	return w
 }
@@ -174,10 +175,14 @@ func (w *Hotkey) Draw(rd *rasm.Renderer) {
 	rd.WidgetBut(&colors, r, st, w.Corners)
 
 	v := "None"
-	if capturing {
+
+	switch {
+	case capturing:
 		v = "Press a key"
-	} else if w.Text != "" {
+	case w.Text != "":
 		v = w.Text
+	case w.placeholder != "":
+		v = w.placeholder
 	}
 
 	if w.Label != "" {

@@ -253,6 +253,11 @@ func TestBase_BaseWidget(t *testing.T) {
 
 	load := widgetImporter(t, demos)
 	absent := map[string][]string{
+		"number":   {"Slider", "DragMode", "DragOrig", "DragMods", "DragStart", "DragX0"},
+		"slider":   {"Slider", "Number", "HoverIndex", "DragMode", "DragOrig", "DragMods", "DragStart", "DragX0"},
+		"scroll":   {"Rows", "SetRows"},
+		"column":   {"Vector", "Key"},
+		"split":    {"Split"},
 		"label":    {"SetRows", "SetValue", "SetIconOn", "SetEmboss", "SetLive"},
 		"button":   {"SetRows", "SetTextValue", "SetIconOn", "SetBold", "SetValue"},
 		"checkbox": {"SetIcon", "SetMin", "SetText"},
@@ -265,6 +270,19 @@ func TestBase_BaseWidget(t *testing.T) {
 		"frame":    {"SetSpacing", "SetAlign", "SetIcon"},
 	}
 	kernel := load(t, ".").Scope()
+
+	for _, name := range []string{"WidgetSpec", "WidgetKind", "CapSplit"} {
+		require.Nil(t, kernel.Lookup(name), "unexpected kernel API %s", name)
+	}
+
+	draw, _, _ := types.LookupFieldOrMethod(
+		types.NewPointer(kernel.Lookup("Renderer").Type()),
+		false,
+		nil,
+		"DrawWidget",
+	)
+	require.Nil(t, draw, "paint with renderer primitives")
+
 	widget, ok := kernel.Lookup("Widget").Type().Underlying().(*types.Interface)
 	require.True(t, ok)
 	checkWidgetTypes(t, kernel, widget, "Base")
@@ -287,6 +305,7 @@ func TestBase_BaseWidget(t *testing.T) {
 		for _, w := range widgetSamples(t) {
 			name := widgetName(w)
 			require.False(t, samples[name], "duplicate sample for %s", name)
+			require.Equal(t, name, strings.ReplaceAll(rasm.BaseOf(w).Type(), "_", ""), "widget identity: %T", w)
 
 			samples[name] = true
 
@@ -320,6 +339,13 @@ func TestBase_BaseWidget(t *testing.T) {
 			require.Equal(t, name, pkg.Name())
 
 			scope := pkg.Scope()
+
+			if name == "nodeeditor" {
+				for _, api := range []string{"Port", "Socket", "Sock", "NodeValue", "InputPort", "OutputPort"} {
+					require.Nil(t, scope.Lookup(api), "graphnode owns %s", api)
+				}
+			}
+
 			constructor, ok := scope.Lookup("New").(*types.Func)
 			require.True(t, ok, "missing constructor New")
 
@@ -436,6 +462,17 @@ func checkWidgetParameters(t *testing.T, scope *types.Scope, sig *types.Signatur
 	t.Helper()
 
 	params := sig.Params()
+	for v := range params.Variables() {
+		if named, ok := v.Type().(*types.Named); ok && named.Obj().Pkg() != nil {
+			require.NotContains(
+				t,
+				named.Obj().Pkg().Path(),
+				"/internal/",
+				"constructor parameters must be publicly nameable",
+			)
+		}
+	}
+
 	end := params.Len()
 
 	if sig.Variadic() {

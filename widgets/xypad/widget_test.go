@@ -10,6 +10,56 @@ import (
 )
 
 func TestXYPad_Drag(t *testing.T) {
+	t.Run("Detach ends drag", func(t *testing.T) {
+		w := New("", .2, .7, Opt{})
+		s := coretest.New(w, 300, 160)
+		s.Frame()
+		s.Press(135, 10, 0)
+		s.Close()
+		require.False(t, w.dragging)
+	})
+
+	t.Run("Cancel preserves redo", func(t *testing.T) {
+		w := New("", .2, .7, Opt{})
+		s := coretest.New(w, 300, 160)
+
+		defer s.Close()
+
+		s.Frame()
+
+		s.Ctx.UndoLimit = 1
+		s.Click(135, 10, 0)
+		require.True(t, s.Ctx.UndoOnce())
+		s.Press(170, 10, 0)
+		s.Motion(200, 10, 0)
+		s.Cancel(0)
+		require.True(t, s.Ctx.RedoOnce())
+	})
+
+	t.Run("Undo both axes after switching", func(t *testing.T) {
+		w := New("", .2, .7, Opt{})
+		s := coretest.New(w, 300, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Press(135, 10, 0)
+		s.Motion(160, 10, 0)
+		s.Release(160, 10, 0)
+
+		x, y := w.Values()
+
+		s.Key("", "space", 0)
+		require.True(t, s.Ctx.UndoOnce())
+
+		a, b := w.Values()
+		require.Equal(t, []float64{.2, .7}, []float64{a, b})
+		require.True(t, s.Ctx.RedoOnce())
+
+		a, b = w.Values()
+		require.Equal(t, []float64{x, y}, []float64{a, b})
+	})
+
 	t.Run("release completes the drag", func(t *testing.T) {
 		var changes [][2]float64
 

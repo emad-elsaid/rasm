@@ -165,7 +165,7 @@ func (w *Dial) Drag(e *rasm.InputEvent) int {
 	v := w.Vmin + (bounded+halfSweep)/(2*halfSweep)*(w.Vmax-w.Vmin)
 
 	if w.snap && bounded < halfSweep {
-		v = w.Vmin + math.Round((v-w.Vmin)/w.Step)*w.Step
+		v = scalar.SnapStep(v, w.Vmin, w.Step)
 	}
 
 	w.SetValue(v)

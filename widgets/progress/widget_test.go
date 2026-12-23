@@ -58,11 +58,12 @@ func TestNew(t *testing.T) {
 	tall := column.New(column.Opt{}, label.New("row", label.Opt{}))
 	sc := scroll.New(tall, scroll.Opt{Rows: new(4.0)})
 	require.Equal(t, "scroll", sc.Type())
-	require.Equal(t, 4, sc.Rows)
+	require.InDelta(t, 4, sc.HeightUnits, 0)
 	require.Same(t, tall, sc.Child(0))
 
 	sc2 := scroll.New(nil, scroll.Opt{Height: 90})
-	require.InDelta(t, 90.0/float64(rasm.Unit()), sc2.HeightUnits, 1e-6)
+	_, height := rasm.Natural(sc2, rasm.NewRenderer())
+	require.InDelta(t, 90, height, 0)
 
 	sbar := scrollbar.New(scrollbar.Opt{Fixed: true, First: 0.25, Last: 0.5})
 	require.Equal(t, "scrollbar", sbar.Type())

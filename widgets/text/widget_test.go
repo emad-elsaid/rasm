@@ -29,7 +29,7 @@ func TestText_WidgetInfo(t *testing.T) {
 	}())
 }
 
-func TestText_Measure(t *testing.T) {
+func TestLine_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	n := New("", "", Opt{})
@@ -52,7 +52,7 @@ func TestNew(t *testing.T) {
 	require.Empty(t, n.Text)
 }
 
-func TestText_Key(t *testing.T) {
+func TestLine_Key(t *testing.T) {
 	t.Run("TextClickFocusTypeConfirm", func(t *testing.T) {
 		ctx, _, n := coretest.LayoutField(t, column.New(column.Opt{}), New("", "", Opt{}))
 
@@ -177,7 +177,7 @@ func TestText_Key(t *testing.T) {
 	})
 }
 
-func TestText_Drag(t *testing.T) {
+func TestLine_Drag(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	t.Run("drag both handles below the field", func(t *testing.T) {
@@ -275,7 +275,7 @@ func TestText_Drag(t *testing.T) {
 	require.Greater(t, n.Edit.Caret, 3)
 }
 
-func TestText_Draw(t *testing.T) {
+func TestLine_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	t.Run("TextFieldDrawsInnerAndCaret", func(t *testing.T) {

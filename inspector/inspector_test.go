@@ -254,7 +254,7 @@ func TestAttach(t *testing.T) {
 
 		require.Zero(t, clicks)
 		require.Same(t, &b.Base, i.Selected)
-		require.Same(t, &b.Base, tree.SelectedTreeItem(i.tree).Data)
+		require.Same(t, &b.Base, tree.Selected(i.tree).Data)
 		require.Contains(t, i.clip.Text, "Draw clip")
 		i.selectNode(nil)
 		ctx.Motion(-1, -1, 0)

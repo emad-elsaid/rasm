@@ -71,7 +71,7 @@ func Build(root *column.Column) Scene {
 
 	sc := scroll.New(nil, scroll.Opt{})
 
-	sc.Rows = 3
+	sc.SetHeight(3)
 
 	tall := column.New(column.Opt{})
 	for i := range 6 {

@@ -20,6 +20,57 @@ func inputEnd(ctx *Context) {
 }
 
 func TestContext_UndoOnce(t *testing.T) {
+	t.Run("Removal during redo", func(t *testing.T) {
+		root := newTestStack().BaseWidget()
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		a, b := newPropFixture(), newPropFixture()
+		root.Add(a)
+		root.Add(b)
+		inputBegin(ctx)
+		a.SetValue(1)
+		b.SetValue(2)
+		inputEnd(ctx)
+
+		require.True(t, ctx.UndoOnce())
+
+		a.OnChange = func() { root.Remove(a) }
+
+		require.True(t, ctx.RedoOnce())
+		require.InDelta(t, 2, b.Value, 0)
+		require.True(t, ctx.UndoOnce())
+		require.InDelta(t, 0, b.Value, 0)
+	})
+
+	t.Run("Evict complete interactions", func(t *testing.T) {
+		root := newTestStack().BaseWidget()
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		a, b := newPropFixture(), newPropFixture()
+		root.Add(a)
+		root.Add(b)
+
+		ctx.UndoLimit = 2
+
+		inputBegin(ctx)
+		a.SetValue(1)
+		b.SetValue(2)
+		inputEnd(ctx)
+
+		inputBegin(ctx)
+		a.SetValue(3)
+		inputEnd(ctx)
+
+		require.True(t, ctx.UndoOnce())
+		require.False(t, ctx.UndoOnce())
+		require.InDelta(t, 1, a.Value, 0)
+		require.InDelta(t, 2, b.Value, 0)
+	})
+
 	t.Run("UndoRecordAndStep", func(t *testing.T) {
 		root := newTestStack().BaseWidget()
 		ctx := NewContext(root)
