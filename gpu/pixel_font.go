@@ -22,6 +22,16 @@ type PixelFont struct {
 	mask  image.Alpha
 }
 
+// NewPixelFont parses a TrueType font and retains its backing bytes.
+func NewPixelFont(data []byte) (*PixelFont, error) {
+	f, err := truetype.Parse(data)
+	if err != nil {
+		return nil, err
+	}
+
+	return &PixelFont{face: f}, nil
+}
+
 // Paragraph rasterizes newline-separated text at 1:1 into an opaque pixmap using 0xRRGGBB colors.
 func (f *PixelFont) Paragraph(text string, px, width int, fg, bg uint32, mode TextMode) (*Pixmap, error) {
 	if !textAreaFits(width, px) {

@@ -2,10 +2,6 @@
 
 package gpu
 
-import (
-	"github.com/golang/freetype/truetype"
-)
-
 // TextMode selects paragraph rendering or can be ORed into font flags as an int.
 type TextMode uint
 
@@ -25,16 +21,6 @@ const (
 	TextLCD                                        // Filter horizontal RGB stripes; display at 1:1 on an RGB panel.
 	TextModeMask       = TextMonochrome | TextWholeAdvances | TextLinearCoverage | TextSnap | TextHint | TextLCD
 )
-
-// NewPixelFont parses a TrueType font and retains its backing bytes.
-func NewPixelFont(data []byte) (*PixelFont, error) {
-	f, err := truetype.Parse(data)
-	if err != nil {
-		return nil, err
-	}
-
-	return &PixelFont{face: f}, nil
-}
 
 func textPalette(fg, bg uint32, mode TextMode) [256]uint32 {
 	var palette [256]uint32

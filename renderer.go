@@ -41,6 +41,15 @@ type Renderer struct {
 	shaders    *shaderState
 }
 
+// CtxRenderer returns the frame renderer or a fresh renderer for measurement before the first frame.
+func CtxRenderer(ctx *Context) *Renderer {
+	if ctx != nil && ctx.RD != nil {
+		return ctx.RD
+	}
+
+	return NewRenderer()
+}
+
 // NewRenderer is a renderer with no raster: measuring needs the text
 // state but no pixels.
 func NewRenderer() *Renderer {

@@ -15,6 +15,15 @@ import (
 	"github.com/emad-elsaid/rasm/internal/imagecache"
 )
 
+// Image fit modes.
+const (
+	FitFill = iota
+	FitContain
+	FitCover
+	FitNone
+	FitScaleDown
+)
+
 // ImageCacheStats summarizes memory use, pending requests and decode activity.
 type ImageCacheStats imagecache.Stats
 
@@ -31,11 +40,6 @@ type imageSource struct {
 	animStep    bool          // a tick is decoding its next frame
 
 	waiters []imageDamage
-}
-
-// NewImageCache selects specialized codecs for an isolated cache with a 256 MiB budget.
-func NewImageCache(codecs ...imbuf.Decoder) *ImageCache {
-	return &ImageCache{decoders: imbuf.NewDecoders(codecs...)}
 }
 
 func animDelay(delay time.Duration) time.Duration {
@@ -365,4 +369,11 @@ func cropImageSource(src [4]float32, ib *imbuf.ImBuf) [4]float32 {
 	src[3] *= ky
 
 	return src
+}
+
+// NodeHasImage reports whether the node has an image source.
+func NodeHasImage(w Widget) bool {
+	n := BaseOf(w)
+
+	return n != nil && nodeImageRef(n) != nil
 }

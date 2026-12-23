@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	_ "unsafe"
 )
 
 const (
@@ -15,6 +14,17 @@ const (
 	doubleClickPx       = 4
 	tooltipDelay        = 500 * time.Millisecond
 	timerFrame          = -1 // widget frames
+)
+
+// Modifier / button state bits for input calls.
+const (
+	Shift     = 1
+	Ctrl      = 2
+	Alt       = 4
+	Button1   = 8
+	Button2   = 16
+	Button3   = 32
+	FromTouch = 64
 )
 
 // EvShift reports whether Shift was held during the event.
@@ -169,15 +179,6 @@ func ComboMatches(combo string, mods int, keysym string) bool {
 	return key != "" && mods&(Shift|Ctrl|Alt) == want && KeysymIs(keysym, key)
 }
 
-// AbsInt returns the absolute value of v.
-func AbsInt(v int) int {
-	if v < 0 {
-		return -v
-	}
-
-	return v
-}
-
 func wheelStart(target *Base, x, y int) *Base {
 	// An ancestor listening for raw events can mask padding inside a scrollable child.
 	if target != nil && target.EventsEnabled() && target.Meta.Flags&ClsInteractive == 0 {
@@ -237,13 +238,3 @@ const (
 	ScrollFling            // the content coasts on
 	ScrollEnd              // the finger lifted
 )
-
-// The runtime maintains one monotonic origin across hosts and media (Go issue 67401).
-//
-//go:linkname nanotime runtime.nanotime
-func nanotime() int64
-
-// Now returns a shared monotonic timestamp with an unspecified origin. Zero means unset.
-func Now() time.Duration {
-	return time.Second + time.Duration(nanotime())
-}

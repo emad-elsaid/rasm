@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package rasm
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func inputBegin(ctx *Context) {
+	ctx.InInput++
+
+	ctx.Interaction++
+}
+
+func inputEnd(ctx *Context) {
+	ctx.InInput--
+	ctx.viewsCheck()
+}
+
+func TestContext_UndoOnce(t *testing.T) {
+	t.Run("UndoRecordAndStep", func(t *testing.T) {
+		root := newTestStack().BaseWidget()
+		ctx := NewContext(root)
+		n := newPropFixture()
+		root.Add(n)
+
+		// outside an input, nothing records
+		n.SetValueSilent(1)
+
+		_, redo := ctx.UndoDepth()
+		require.Zero(t, redo)
+
+		// inside one
+		inputBegin(ctx)
+		n.SetValue(5)
+		inputEnd(ctx)
+
+		undo, _ := ctx.UndoDepth()
+		require.Equal(t, 1, undo)
+		require.True(t, ctx.UndoOnce())
+		require.InDelta(t, 1.0, n.Value, 0)
+		require.True(t, ctx.RedoOnce())
+		require.InDelta(t, 5.0, n.Value, 0)
+		// redo exhausted; the step is undoable again
+		require.False(t, ctx.RedoOnce())
+
+		undo, _ = ctx.UndoDepth()
+		require.Equal(t, 1, undo)
+	})
+
+	t.Run("UndoGroupsOneInteraction", func(t *testing.T) {
+		root := newTestStack().BaseWidget()
+		ctx := NewContext(root)
+		a, b := newPropFixture(), newPropFixture()
+		root.Add(a)
+		root.Add(b)
+
+		// one interaction: two nodes' edits undo together
+		inputBegin(ctx)
+		a.SetValue(1)
+		b.SetValue(2)
+		inputEnd(ctx)
+
+		require.True(t, ctx.UndoOnce())
+		require.InDelta(t, 0.0, a.Value, 0)
+		require.InDelta(t, 0.0, b.Value, 0)
+		require.True(t, ctx.RedoOnce())
+		require.InDelta(t, 1.0, a.Value, 0)
+		require.InDelta(t, 2.0, b.Value, 0)
+
+		// two interactions undo separately
+		inputBegin(ctx)
+		a.SetValue(10)
+		inputEnd(ctx)
+		inputBegin(ctx)
+		b.SetValue(20)
+		inputEnd(ctx)
+
+		require.True(t, ctx.UndoOnce())
+		require.InDelta(t, 2.0, b.Value, 0)
+		require.True(t, ctx.UndoOnce())
+		require.InDelta(t, 1.0, a.Value, 0)
+	})
+
+	t.Run("UndoTypingBurstIsOneStep", func(t *testing.T) {
+		root := newTestStack().BaseWidget()
+		ctx := NewContext(root)
+		n := newPropFixture()
+		root.Add(n)
+
+		for i := range 30 {
+			inputBegin(ctx)
+			n.SetValueString(string(rune('a'+i%26)) + "x")
+			inputEnd(ctx)
+		}
+
+		undo, _ := ctx.UndoDepth()
+		// entries land at interactions 1 and 26: within 24 of the last
+		// record's interaction, edits collapse into its step
+		require.Equal(t, 2, undo)
+	})
+
+	t.Run("UndoDropsRedoTail", func(t *testing.T) {
+		root := newTestStack().BaseWidget()
+		ctx := NewContext(root)
+		n := newPropFixture()
+		root.Add(n)
+
+		inputBegin(ctx)
+		n.SetValue(1)
+		inputEnd(ctx)
+		inputBegin(ctx)
+		n.SetValue(2)
+		inputEnd(ctx)
+		require.True(t, ctx.UndoOnce())
+
+		inputBegin(ctx)
+		n.SetValue(3) // a new edit drops the redo
+		inputEnd(ctx)
+
+		_, redo := ctx.UndoDepth()
+		require.Zero(t, redo)
+		require.True(t, ctx.UndoOnce())
+		require.InDelta(t, 1.0, n.Value, 0)
+	})
+
+	t.Run("UndoCapDropsTheOldest", func(t *testing.T) {
+		root := newTestStack().BaseWidget()
+		ctx := NewContext(root)
+		n := newPropFixture()
+		root.Add(n)
+
+		const maxUndo = 160
+
+		ctx.UndoLimit = maxUndo
+		for i := 1; i <= maxUndo+3; i++ {
+			inputBegin(ctx)
+			n.SetValue(float64(i))
+			inputEnd(ctx)
+		}
+
+		require.Len(t, ctx.Undo, maxUndo)
+
+		for i := range ctx.Undo {
+			require.NotNil(t, ctx.Undo[i].node, "entry %d", i)
+		}
+
+		// the newest steps stay: undo restores the value before the last one
+		require.True(t, ctx.UndoOnce())
+		require.InDelta(t, float64(maxUndo+2), n.Value, 0)
+	})
+
+	t.Run("UndoIgnoresUnsupportedValues", func(t *testing.T) {
+		root := newTestStack()
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		inputBegin(ctx)
+
+		for _, kind := range []int{UndoText, UndoNumber, UndoColor} {
+			RecordUndo(root, kind)
+		}
+
+		inputEnd(ctx)
+		require.False(t, ctx.UndoOnce())
+	})
+}
+
+func TestContext_UndoForget(t *testing.T) {
+	root := newTestStack().BaseWidget()
+	ctx := NewContext(root)
+	child := newPropFixture()
+	root.Add(child)
+	inputBegin(ctx)
+	child.SetValue(7)
+	inputEnd(ctx)
+	root.Remove(child)
+
+	undo, _ := ctx.UndoDepth()
+
+	require.Zero(t, undo)
+}

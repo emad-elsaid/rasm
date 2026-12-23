@@ -10,25 +10,6 @@ import (
 	"os"
 )
 
-// NewDecoders copies the selected codecs, panicking on invalid or duplicate formats.
-func NewDecoders(codecs ...Decoder) Decoders {
-	var set Decoders
-
-	for _, d := range codecs {
-		if d.Format <= ImageNone || d.Format >= ImageRaster || set.byFormat[d.Format].Detect != nil {
-			panic("imbuf: invalid or duplicate decoder")
-		}
-
-		if d.Detect == nil || d.Probe == nil || d.Decode == nil {
-			panic("imbuf: incomplete decoder")
-		}
-
-		set.byFormat[d.Format] = d
-	}
-
-	return set
-}
-
 func orientation(format int, data []byte) int {
 	switch format {
 	case ImageJPEG:

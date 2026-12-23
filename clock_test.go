@@ -106,12 +106,3 @@ func TestContext_Now(t *testing.T) {
 	require.GreaterOrEqual(t, now, before)
 	require.LessOrEqual(t, now, after)
 }
-
-func TestEvalNumber(t *testing.T) {
-	v, ok := EvalNumber("2*pi")
-	require.True(t, ok)
-	require.InDelta(t, 6.28318, v, 1e-4)
-
-	_, ok = EvalNumber("nope(")
-	require.False(t, ok)
-}

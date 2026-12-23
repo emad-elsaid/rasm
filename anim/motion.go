@@ -106,18 +106,6 @@ type objEntry struct {
 	head *Motion
 }
 
-// NewPlayer creates an independent animation clock with default lag smoothing.
-func NewPlayer() *Player {
-	return &Player{
-		timeScale:    1,
-		lagThreshold: 500 * time.Millisecond,
-		lagAdjusted:  33 * time.Millisecond,
-		drivers:      make(map[driverKey]*driver),
-		objs:         make(map[Target]*objEntry),
-		live:         make(map[*Motion]struct{}),
-	}
-}
-
 func driverSet(obj Target, prop int, m *Motion, track int) {
 	m.player.drivers[driverKey{obj: obj, prop: prop}] = &driver{m: m, track: track}
 }

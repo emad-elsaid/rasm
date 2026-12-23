@@ -7,6 +7,24 @@ type Rect struct {
 	Xmin, Ymin, Xmax, Ymax int
 }
 
+// R returns the rectangle from (x, y) up to but excluding (x+w, y+h).
+func R(x, y, w, h int) Rect {
+	return Rect{x, y, x + w, y + h}
+}
+
+// NewRect orders the endpoints independently on each axis.
+func NewRect(xmin, ymin, xmax, ymax int) Rect {
+	r := Rect{Xmin: xmin, Ymin: ymin, Xmax: xmax, Ymax: ymax}
+	r.Sanitize()
+
+	return r
+}
+
+// NewRct constructs a rectangle from the x range followed by the y range.
+func NewRct(xmin, xmax, ymin, ymax int) Rect {
+	return NewRect(xmin, ymin, xmax, ymax)
+}
+
 // W returns the width in pixels.
 func (r Rect) W() int {
 	return r.Xmax - r.Xmin
@@ -103,4 +121,29 @@ func (r *Rect) Resize(x, y int) {
 	r.Ymin = r.CentY() - y/2
 	r.Xmax = r.Xmin + x
 	r.Ymax = r.Ymin + y
+}
+
+// rectOverlap excludes rectangles that only touch at their edges.
+func rectOverlap(a, b Rect) bool {
+	return a.Xmin < b.Xmax && b.Xmin < a.Xmax && a.Ymin < b.Ymax && b.Ymin < a.Ymax
+}
+
+func rectUnion(a, b Rect) Rect {
+	if b.Xmin < a.Xmin {
+		a.Xmin = b.Xmin
+	}
+
+	if b.Ymin < a.Ymin {
+		a.Ymin = b.Ymin
+	}
+
+	if b.Xmax > a.Xmax {
+		a.Xmax = b.Xmax
+	}
+
+	if b.Ymax > a.Ymax {
+		a.Ymax = b.Ymax
+	}
+
+	return a
 }

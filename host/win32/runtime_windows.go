@@ -20,6 +20,11 @@ type Runtime struct {
 	thread *uiThread
 }
 
+// NewRuntime creates a Win32 owner for related windows on one goroutine.
+func NewRuntime() *Runtime {
+	return new(Runtime)
+}
+
 // NewWindow creates a window sharing the runtime's event loop.
 func (rt *Runtime) NewWindow(title string, ctx *rasm.Context, width, height int) (*Window, error) {
 	return rt.NewWindowWithRenderer(title, ctx, width, height, "")

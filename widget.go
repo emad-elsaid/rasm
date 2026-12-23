@@ -251,3 +251,8 @@ type EventForwarder interface {
 type RowTextProvider interface {
 	RowText(row int) string
 }
+
+// FileDropHandler accepts local paths from a native drop, returning true to stop propagation.
+type FileDropHandler interface {
+	DropFiles(paths []string) bool
+}

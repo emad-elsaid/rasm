@@ -4,26 +4,9 @@ package rasm
 
 import (
 	"math"
-	"time"
 
 	"github.com/emad-elsaid/rasm/core"
 )
-
-type virtualHost interface{ UIClock() time.Duration }
-
-type transitioning interface{ progress() *float32 }
-
-func animTarget(n *Base) float32 {
-	if c, ok := n.Widget.(Animator); ok {
-		return c.AnimTarget()
-	}
-
-	if collapsed(n) {
-		return 0
-	}
-
-	return 1
-}
 
 // EvalNumber evaluates an expression and reports success only for a finite result.
 func EvalNumber(expr string) (float64, bool) {

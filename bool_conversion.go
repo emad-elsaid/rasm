@@ -16,7 +16,7 @@ func Btof(b bool) float64 {
 	return float64(Btoi(b))
 }
 
-// Stale invalidates cached measurements up the parent chain.
-func Stale(w Widget) {
-	BaseOf(w).Stale()
+// OnOff converts a boolean property to Rasm's 0/1 float value.
+func OnOff(v bool) float64 {
+	return Btof(v)
 }

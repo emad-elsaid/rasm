@@ -4,6 +4,19 @@ package rasm
 
 import "time"
 
+// Sound playback states.
+const (
+	SoundLoading = iota
+	SoundPlaying
+	SoundPaused
+	SoundEnded
+	SoundError
+	SoundNoOutput
+)
+
+// ErrSoundUnsupported indicates that this build lacks audio output.
+const ErrSoundUnsupported sentinel = "rasm: no audio output in this build"
+
 // Sound represents one audio track on the default output.
 type Sound struct {
 	source   string
@@ -13,6 +26,20 @@ type Sound struct {
 	ended    bool
 	failed   bool
 	duration time.Duration
+}
+
+// NewSound returns nil for an empty source and a player in SoundError otherwise.
+func NewSound(src string) *Sound {
+	if src == "" {
+		return nil
+	}
+
+	return &Sound{source: src, volume: 1, playing: true, failed: true}
+}
+
+// SoundSupported reports whether an audio output backend exists.
+func SoundSupported() bool {
+	return false
 }
 
 // Err is the unsupported error for a sound in SoundError, else nil.

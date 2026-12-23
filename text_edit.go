@@ -23,6 +23,22 @@ type TextEdit struct {
 	blinkCaret, blinkLen int
 }
 
+// NewTextEdit seeds undo history with text and optionally selects it all.
+func NewTextEdit(text string, selectAll bool) *TextEdit {
+	te := &TextEdit{Text: text, Len: len(text), Anchor: -1}
+	if selectAll {
+		te.Caret = len(text)
+		te.Anchor = 0
+	} else {
+		te.Caret = len(text)
+	}
+
+	te.Undo = NewTextUndo()
+	te.Undo.Push(te.Text, te.Caret)
+
+	return te
+}
+
 // DeleteSelection removes the selected text and reports whether there was a selection.
 func (te *TextEdit) DeleteSelection() bool {
 	a, b, ok := te.selection()

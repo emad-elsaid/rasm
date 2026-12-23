@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Shared colour helpers the kernel and the colour features use.
-
 package rasm
 
 import (

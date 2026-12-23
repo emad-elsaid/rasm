@@ -56,11 +56,6 @@ type windowClass struct {
 	getClientRect, setWindowPos, adjustRect, getDPI, threadDPI          *windows.LazyProc
 }
 
-// NewRuntime creates a Win32 owner for related windows on one goroutine.
-func NewRuntime() *Runtime {
-	return new(Runtime)
-}
-
 // Window owns one HWND, its presentation resources and its pending callbacks.
 type Window struct {
 	class    *windowClass

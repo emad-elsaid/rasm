@@ -2,11 +2,6 @@
 
 package rasm
 
-// OnOff converts a boolean property to Rasm's 0/1 float value.
-func OnOff(v bool) float64 {
-	return Btof(v)
-}
-
 // FindWidget searches descendants depth-first, excluding n itself.
 func FindWidget(w Widget, match func(*Base) bool) *Base {
 	n := BaseOf(w)

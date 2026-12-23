@@ -13,6 +13,25 @@ type Decoders struct {
 	byFormat [ImageRaster + 1]Decoder
 }
 
+// NewDecoders copies the selected codecs, panicking on invalid or duplicate formats.
+func NewDecoders(codecs ...Decoder) Decoders {
+	var set Decoders
+
+	for _, d := range codecs {
+		if d.Format <= ImageNone || d.Format >= ImageRaster || set.byFormat[d.Format].Detect != nil {
+			panic("imbuf: invalid or duplicate decoder")
+		}
+
+		if d.Detect == nil || d.Probe == nil || d.Decode == nil {
+			panic("imbuf: incomplete decoder")
+		}
+
+		set.byFormat[d.Format] = d
+	}
+
+	return set
+}
+
 // DetectFormat checks enabled signatures before the less specific TGA header.
 func (set *Decoders) DetectFormat(data []byte) int {
 	format, _ := set.detect(data)

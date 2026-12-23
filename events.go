@@ -7,20 +7,6 @@ import (
 	"strings"
 )
 
-// BuiltinKind returns the key for an Ev constant or the zero key for an unknown code.
-func BuiltinKind(code int) EventKind {
-	if uint(code) >= eventKindCount {
-		return EventKind{}
-	}
-
-	return EventKind{code: code}
-}
-
-// NewEventKind reserves a unique key for a plugin event.
-func NewEventKind() EventKind {
-	return EventKind{token: new(byte)}
-}
-
 // Event is what Base.On and Context.On receive.
 type Event interface {
 	EventKind() EventKind

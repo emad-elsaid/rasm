@@ -68,20 +68,6 @@ func Changed(w Widget) {
 	Emit(n, EvChange, nil, value, 0)
 }
 
-// NodeHasImage reports whether the node has an image source.
-func NodeHasImage(w Widget) bool {
-	n := BaseOf(w)
-
-	return n != nil && nodeImageRef(n) != nil
-}
-
-// RecordUndo captures the widget state before an edit.
-func RecordUndo(w Widget, kind int) {
-	if n := BaseOf(w); n != nil {
-		recordUndoImpl(n, kind)
-	}
-}
-
 // NodeRect returns the widget bounds or an empty rectangle for nil.
 func NodeRect(w Widget) Rect {
 	n := BaseOf(w)

@@ -24,6 +24,11 @@ type ImageCache struct {
 	notifyArg any
 }
 
+// NewImageCache selects specialized codecs for an isolated cache with a 256 MiB budget.
+func NewImageCache(codecs ...imbuf.Decoder) *ImageCache {
+	return &ImageCache{decoders: imbuf.NewDecoders(codecs...)}
+}
+
 // SetBudget sets the eviction threshold in bytes, treating negative values as zero.
 func (c *ImageCache) SetBudget(bytes int64) {
 	c.mu.Lock()

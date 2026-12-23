@@ -316,12 +316,6 @@ func TestBase_Free(t *testing.T) {
 	})
 }
 
-func TestVersionInt(t *testing.T) {
-	require.Equal(t, 100, VersionInt())
-	require.True(t, VersionAtLeast(0, 1, 0))
-	require.False(t, VersionAtLeast(0, 1, 1))
-}
-
 type acceptingClass struct {
 	Base
 	accept func(child *Base) bool

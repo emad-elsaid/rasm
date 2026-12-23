@@ -6,6 +6,15 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 )
 
+// Corner flags use screen coordinates, with top at the smaller y value.
+const (
+	CnrTL  = 1
+	CnrTR  = 2
+	CnrBR  = 4
+	CnrBL  = 8
+	CnrAll = 15
+)
+
 // Widget state flags.
 const (
 	STSelect        = 1 << 0
@@ -19,20 +28,6 @@ const (
 	STIndeterminate = 1 << 8
 	STActiveDefault = 1 << 9
 )
-
-// FAbs returns the absolute value of a.
-func FAbs(a float32) float32 {
-	if a < 0 {
-		return -a
-	}
-
-	return a
-}
-
-// ClampI limits v to the inclusive range [lo, hi].
-func ClampI(v, lo, hi int) int {
-	return min(max(v, lo), hi)
-}
 
 func colorBlendV3V3(cp, cpstate *[3]uint8, fac float32) {
 	if fac != 0 {

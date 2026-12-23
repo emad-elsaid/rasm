@@ -12,8 +12,3 @@ type ClipboardImage struct {
 type ImageClipboard interface {
 	ClipImage() (ClipboardImage, bool)
 }
-
-// FileDropHandler accepts local paths from a native drop, returning true to stop propagation.
-type FileDropHandler interface {
-	DropFiles(paths []string) bool
-}

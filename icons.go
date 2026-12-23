@@ -12,28 +12,6 @@ func IconImage(icon icons.Icon, size int, color [4]float32) *gpu.Pixmap {
 	return icon.SVGBitmapWithBorder(size, color, 0)
 }
 
-// ColorOver blends c over an opaque background and returns an opaque color.
-func ColorOver(c, back [4]uint8) (out [4]uint8) {
-	for k := range 3 {
-		out[k] = uint8(float32(back[k]) + float32(int(c[k])-int(back[k]))*float32(c[3])/255 + 0.5)
-	}
-
-	out[3] = 255
-
-	return out
-}
-
-// ColorShade adds shade to each RGB channel with clamping and preserves alpha.
-func ColorShade(c [4]uint8, shade int) (out [4]uint8) {
-	for k := range 3 {
-		out[k] = colorByte(int(c[k]) + shade)
-	}
-
-	out[3] = c[3]
-
-	return out
-}
-
 func textIconLeftCX(rd *Renderer, r Rect) float32 {
 	return float32(r.Xmin) + 0.2*float32(rd.Unit()) + float32(rd.IconSize())*0.5
 }

@@ -51,3 +51,57 @@ func (c Color) WithAlpha(a float32) Color {
 
 	return c
 }
+
+func rgbaBytes(c [4]float32) [4]uint8 {
+	var out [4]uint8
+
+	for i, f := range c {
+		if f < 0 {
+			f = 0
+		}
+
+		if f > 1 {
+			f = 1
+		}
+
+		out[i] = uint8(f*255 + 0.5)
+	}
+
+	return out
+}
+
+// RGBA converts byte color components to floats in [0, 1].
+func RGBA(c [4]uint8) [4]float32 {
+	return [4]float32{float32(c[0]) / 255, float32(c[1]) / 255, float32(c[2]) / 255, float32(c[3]) / 255}
+}
+
+// RGBAAlpha converts a byte color to floats and multiplies its opacity by alpha.
+func RGBAAlpha(c [4]uint8, alpha float32) [4]float32 {
+	out := RGBA(c)
+
+	out[3] *= alpha
+
+	return out
+}
+
+// ColorOver blends c over an opaque background and returns an opaque color.
+func ColorOver(c, back [4]uint8) (out [4]uint8) {
+	for k := range 3 {
+		out[k] = uint8(float32(back[k]) + float32(int(c[k])-int(back[k]))*float32(c[3])/255 + 0.5)
+	}
+
+	out[3] = 255
+
+	return out
+}
+
+// ColorShade adds shade to each RGB channel with clamping and preserves alpha.
+func ColorShade(c [4]uint8, shade int) (out [4]uint8) {
+	for k := range 3 {
+		out[k] = colorByte(int(c[k]) + shade)
+	}
+
+	out[3] = c[3]
+
+	return out
+}

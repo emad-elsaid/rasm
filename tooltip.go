@@ -56,16 +56,6 @@ const (
 	tipMaxWidth = 600
 )
 
-// CtxRenderer is a context's frame renderer; a fresh one measures before
-// the first frame has begun.
-func CtxRenderer(ctx *Context) *Renderer {
-	if ctx != nil && ctx.RD != nil {
-		return ctx.RD
-	}
-
-	return NewRenderer()
-}
-
 // TooltipRect positions the tooltip below the widget, avoiding the pointer near the bottom.
 func TooltipRect(ctx *Context) Rect {
 	if ctx.tip.node == nil {

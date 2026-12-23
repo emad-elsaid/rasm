@@ -5,6 +5,11 @@ package rasm
 // LayoutEpoch identifies a measurement pass by pointer identity across independent contexts.
 type LayoutEpoch byte
 
+// Stale invalidates cached measurements up the parent chain.
+func Stale(w Widget) {
+	BaseOf(w).Stale()
+}
+
 // NaturalW is the width of Natural.
 func NaturalW(widget Widget, rd *Renderer) int {
 	n := BaseOf(widget)

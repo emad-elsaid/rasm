@@ -8,6 +8,11 @@ type PixmapKey struct {
 	frame  int
 }
 
+// NewPixmapKey returns a unique key for a new or updated pixel buffer.
+func NewPixmapKey() PixmapKey {
+	return PixmapKey{buffer: new(byte)}
+}
+
 // WithFrame selects a frame in the same buffer, preserving the zero key for volatile pixels.
 func (k PixmapKey) WithFrame(frame int) PixmapKey {
 	if k.buffer != nil {

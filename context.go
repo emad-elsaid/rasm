@@ -4260,13 +4260,3 @@ func ScrollTake(rem *float32, px float32) int {
 func ScrollAtEnd(pos, limit int, px float32) bool {
 	return (px > 0 && pos <= 0) || (px < 0 && pos >= limit)
 }
-
-// Ceil rounds a float up.
-func Ceil(v float32) float32 {
-	i := int(v)
-	if v > float32(i) {
-		return float32(i + 1)
-	}
-
-	return float32(i)
-}

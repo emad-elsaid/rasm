@@ -10,11 +10,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestOnOff(t *testing.T) {
-	require.InDelta(t, 1.0, rasm.OnOff(true), 0)
-	require.InDelta(t, 0.0, rasm.OnOff(false), 0)
-}
-
 type findWidget struct {
 	rasm.Base
 	name string

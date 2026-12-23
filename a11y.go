@@ -128,10 +128,5 @@ const (
 	A11yActionCount
 )
 
-// NewA11yID returns a distinct identity for an accessibility tree root.
-func NewA11yID() A11yID {
-	return A11yID{token: new(byte)}
-}
-
 // A11yPublisher receives the accessibility tree and focused node ID after rendering.
 type A11yPublisher func(nodes []A11yNode, focus A11yID)

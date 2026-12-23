@@ -17,11 +17,6 @@ const (
 	ImageNearest = 1 << 0 // nearest texel (CSS image-rendering: pixelated); else bilinear
 )
 
-// NewPixmapKey returns a unique key for a new or updated pixel buffer.
-func NewPixmapKey() PixmapKey {
-	return PixmapKey{buffer: new(byte)}
-}
-
 // Pixmap is an image to draw: premultiplied ARGB words, or a video frame
 // in NV12 (W*H luma then W*H/2 interleaved chroma, limited range,
 // opaque). Key names the pixels for the GPU atlas: nonzero and unique

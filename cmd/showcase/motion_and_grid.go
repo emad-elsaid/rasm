@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// More showcase pages: feedback, data views, editors, motion, layout,
-// menus and screens.
-
 package main
 
 import (

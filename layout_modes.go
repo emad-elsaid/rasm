@@ -17,12 +17,3 @@ const (
 	AnchorW = 4
 	AnchorE = 8
 )
-
-// Image fit modes.
-const (
-	FitFill = iota
-	FitContain
-	FitCover
-	FitNone
-	FitScaleDown
-)
