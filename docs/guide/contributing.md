@@ -157,9 +157,7 @@ the old pixels. Other tests retain the event log. Reproduce gestures with
 - Interaction tests: synthetic input on a context.
 - Table-driven subtests with `testify/require`.
 - Rendered artifacts need numeric pixel checks and a vision review.
-
-For changes to animation, test both `go test ./...` and `go test -tags noanim ./...`.
-The `noanim` build exposes the same API, including cleanup callbacks.
+- For animation changes, test both `ctx.SetAnimations(false)` and `ctx.SetAnimations(true)`.
 
 For live benchmarks run `go test -tags=live -run '^$' -bench . -benchmem . ./gpu/backends/vulkan ./host/wayland`.
 

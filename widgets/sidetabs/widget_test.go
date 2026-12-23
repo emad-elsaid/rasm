@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
@@ -179,12 +178,6 @@ func TestSidetabs_Press(t *testing.T) {
 	goal := n.Scroll
 	require.Positive(t, goal)
 	s.Frame()
-
-	if !anim.Available() {
-		require.Equal(t, sideTabY(n, 0)-goal, sideTabYS(n, 0))
-
-		return
-	}
 
 	require.Equal(t, sideTabY(n, 0), sideTabYS(n, 0))
 	s.Advance(45 * time.Millisecond)

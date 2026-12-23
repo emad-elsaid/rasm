@@ -34,7 +34,7 @@ See [developer workflows](docs/guide/contributing.md) for fixture replay, inspec
 
 ## Verification policy
 
-- From the root: `scripts/test --doctor` checks tools, `--changed` selects affected packages, `--headless ./...` covers all, `--all` runs seven Linux suites. Prefix a mode with `--json` for structured results.
+- From the root: `scripts/test --doctor` checks tools, `--changed` selects affected packages, `--headless ./...` covers all, `--all` runs six Linux suites. Prefix a mode with `--json` for structured results.
 - Use `scripts/test ./package -run TestName` for strict checks. Skips, zero passing tests and GPU validation errors fail verification. Packages without tests are not skipped tests.
 - Run `scripts/test --gpu` for rendering changes and `scripts/test --live` for native presentation. Missing validators are failures; see `docs/guide/testing.md` for packages.
 - Headless runs exclude live tests and fail on skips. Inspect every skip reason and report blocked coverage promptly with the exact prerequisite.

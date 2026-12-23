@@ -806,10 +806,6 @@ func (d *demo) overviewHeader() rasm.Widget {
 			roww.Opt{Spacing: new(8), Align: true},
 			label.New("rasm "+rasm.Version, label.Opt{Fixed: true, Bold: true}),
 			d.themeName,
-			label.New(
-				fmt.Sprintf("animations %v", anim.Available()),
-				label.Opt{Fixed: true, Muted: true},
-			),
 		),
 	)
 }

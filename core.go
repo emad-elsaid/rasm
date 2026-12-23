@@ -703,12 +703,8 @@ func (n *Base) AnimationPlayer() *anim.Player {
 	return n.detached
 }
 
-// AnimationTarget returns the shared widget motion target, or nil in noanim builds.
+// AnimationTarget returns the shared widget motion target.
 func (n *Base) AnimationTarget() anim.Target {
-	if !anim.Available() {
-		return nil
-	}
-
 	if owner, ok := n.owner().(anim.Target); ok {
 		return owner
 	}

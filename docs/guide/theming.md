@@ -133,8 +133,7 @@ a 160 ms ease-in-out transition. Set a duration to zero to snap that role.
 `theme.DefaultMotion()` returns a fresh set of these defaults.
 
 Paint transitions start on the first draw after a change and request frames
-only while visible and in progress. `ctx.Playback.SetReducedMotion(true)` and the
-`noanim` build tag snap built-in transitions to their targets.
+only while visible and in progress. `ctx.Playback.SetReducedMotion(true)` snaps built-in transitions to their targets.
 See [plugin paint helpers](plugins.md#shared-options-and-motion).
 
 ```go
@@ -204,12 +203,6 @@ position and velocity at the given elapsed time.
 first. `anim.UnitColor` means `value` contains all four color components,
 including alpha. Otherwise, the scalar is `value[0]`. The relative sign is `1` for `+=`,
 `-1` for `-=`, and `0` for an absolute value.
-
-The `noanim` build tag removes the animation engine at compile time:
-
-```bash
-go test -tags noanim ./...
-```
 
 ## Text effects
 

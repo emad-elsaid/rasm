@@ -7,7 +7,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
-	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -110,10 +109,6 @@ func TestNew(t *testing.T) {
 		require.NotZero(t, events.EventsEnabled())
 		require.NotZero(t, events.ViewEventsEnabled())
 	})
-
-	if !anim.Available() {
-		return
-	}
 
 	t.Run("BadgeWeightAnimation", func(t *testing.T) {
 		animated := badge.New("animated", badge.Opt{

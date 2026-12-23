@@ -9,7 +9,6 @@ import (
 	"weak"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -67,14 +66,12 @@ func TestReorderable_Move(t *testing.T) {
 		to := a.Y
 		require.Greater(t, to, from)
 
-		if anim.Available() {
-			require.Equal(t, from, painted)
-			s.Advance(100 * time.Millisecond)
-			s.Frame()
-			require.Greater(t, painted, from)
-			require.Less(t, painted, to)
-			require.Equal(t, to, a.Y)
-		}
+		require.Equal(t, from, painted)
+		s.Advance(100 * time.Millisecond)
+		s.Frame()
+		require.Greater(t, painted, from)
+		require.Less(t, painted, to)
+		require.Equal(t, to, a.Y)
 
 		s.Advance(time.Second)
 		s.Frame()

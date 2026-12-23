@@ -23,7 +23,7 @@ type Motion struct {
 
 // mountMotion starts the node's Initial/Animate tween on the toolkit clock.
 func mountMotion(n *Base, m *Motion) {
-	if n == nil || m == nil || !anim.Available() {
+	if n == nil || m == nil {
 		return
 	}
 

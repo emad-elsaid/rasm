@@ -129,8 +129,6 @@ jobs:
       - uses: golangci/golangci-lint-action@v9
         with:
           version: v2.16.0
-      - name: Lint without animation
-        run: golangci-lint run --build-tags=noanim ./...
       - name: Lint Android host and demo
         run: golangci-lint run ./host/android/... ./cmd/androiddemo
         env:
@@ -174,7 +172,6 @@ jobs:
           scripts/test --headless -coverprofile=coverage.out ./...
           go tool cover -func=coverage.out | tail -1
       - run: scripts/test --headless -race ./...
-      - run: scripts/test --headless -tags noanim ./...
       - name: wasm build
         run: GOOS=js GOARCH=wasm go build ./...
       - name: WebAssembly widget pixels

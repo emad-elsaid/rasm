@@ -2367,7 +2367,7 @@ func (rd *Renderer) tracks() *paintTracks {
 		return nil
 	}
 
-	if !rd.Ctx.motionEnabled() {
+	if !rd.Ctx.AnimationsEnabled() {
 		n.visuals = nil
 
 		return nil

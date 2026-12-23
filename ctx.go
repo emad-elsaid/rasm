@@ -597,7 +597,7 @@ func (ctx *Context) AnimBegin(widget Widget) {
 	}
 
 	progress := a.progress()
-	if ctx == nil || !ctx.motionEnabled() {
+	if ctx == nil || !ctx.AnimationsEnabled() {
 		*progress = animTarget(n)
 
 		return
@@ -1944,7 +1944,7 @@ func (ctx *Context) animStep() {
 			fac = ClampF(float32(now-ctx.AnimStart[i])/float32(duration), 0, 1)
 		}
 
-		if fac >= 1 || !ctx.motionEnabled() {
+		if fac >= 1 || !ctx.AnimationsEnabled() {
 			*progress = target
 		} else {
 			*progress = ctx.AnimFrom[i] + (target-ctx.AnimFrom[i])*fac
@@ -4092,10 +4092,6 @@ func (ctx *Context) touchFrame() {
 
 func (ctx *Context) touchAnimating() bool {
 	return ctx.touch.FlingT0 > 0
-}
-
-func (ctx *Context) motionEnabled() bool {
-	return anim.Available() && ctx.AnimationsEnabled()
 }
 
 // undoForget drops the history of a departing subtree.

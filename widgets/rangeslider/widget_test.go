@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/stretchr/testify/require"
 )
@@ -31,12 +30,8 @@ func TestRangeSlider_Drag(t *testing.T) {
 
 		const sample = 30*210 + 45
 
-		if anim.Available() {
-			require.Equal(t, start.Pixels()[sample], first.Pixels()[sample])
-			require.NotEqual(t, first.Pixels()[sample], middle.Pixels()[sample])
-		} else {
-			require.NotEqual(t, start.Pixels()[sample], first.Pixels()[sample])
-		}
+		require.Equal(t, start.Pixels()[sample], first.Pixels()[sample])
+		require.NotEqual(t, first.Pixels()[sample], middle.Pixels()[sample])
 
 		s.Motion(20, 30, 0)
 		s.Release(20, 30, 0)

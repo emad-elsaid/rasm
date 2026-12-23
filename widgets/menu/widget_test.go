@@ -13,7 +13,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
-	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/core"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
@@ -81,9 +80,7 @@ func TestOpenMenu(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, row, m.RowRect(0))
 
-		if anim.Available() {
-			require.NotEqual(t, start, coretest.Pixel(r, x, y))
-		}
+		require.NotEqual(t, start, coretest.Pixel(r, x, y))
 
 		require.False(t, ctx.Animating())
 	})

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
@@ -37,13 +36,9 @@ func TestToggle_Draw(t *testing.T) {
 		end := s.Frame().Pixels()
 		require.NotEqual(t, initial, end)
 
-		if anim.Available() {
-			require.Equal(t, initial, start)
-			require.NotEqual(t, start, middle)
-			require.NotEqual(t, middle, end)
-		} else {
-			require.Equal(t, end, start)
-		}
+		require.Equal(t, initial, start)
+		require.NotEqual(t, start, middle)
+		require.NotEqual(t, middle, end)
 
 		require.False(t, s.Ctx.Animating())
 		require.Equal(t, 1, calls)

@@ -320,10 +320,6 @@ func TestContext_Motion(t *testing.T) {
 		require.True(t, ctx.TooltipVisible())
 	})
 
-	if !anim.Available() {
-		return
-	}
-
 	t.Run("MotionColorTrack", func(t *testing.T) {
 		m := &Motion{
 			Initial: map[int]any{anim.PropColor: "#000000"},

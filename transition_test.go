@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/stretchr/testify/require"
 )
@@ -60,10 +59,8 @@ func TestRenderer_Tween(t *testing.T) {
 		s.Advance(50 * time.Millisecond)
 		s.Frame()
 
-		if anim.Available() {
-			require.Greater(t, p.shown, float32(10))
-			require.Less(t, p.shown, p.target)
-		}
+		require.Greater(t, p.shown, float32(10))
+		require.Less(t, p.shown, p.target)
 	})
 
 	t.Run("hover timing independent of color", func(t *testing.T) {
@@ -93,10 +90,8 @@ func TestRenderer_Tween(t *testing.T) {
 		s.Advance(50 * time.Millisecond)
 		s.Frame()
 
-		if anim.Available() {
-			require.NotEqual(t, start, middle)
-			require.NotEqual(t, p.color, middle)
-		}
+		require.NotEqual(t, start, middle)
+		require.NotEqual(t, p.color, middle)
 	})
 
 	t.Run("retarget without layout or idle repaint", func(t *testing.T) {
@@ -123,14 +118,6 @@ func TestRenderer_Tween(t *testing.T) {
 		p.target = 100
 		p.Invalidate()
 		require.Positive(t, render())
-
-		if !anim.Available() {
-			require.InDelta(t, p.target, p.shown, 0)
-			require.False(t, s.Ctx.Animating())
-			require.Zero(t, render())
-
-			return
-		}
 
 		require.InDelta(t, float32(20), p.shown, 0)
 		s.Advance(50 * time.Millisecond)

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -121,20 +120,16 @@ func TestDropdown_Press(t *testing.T) {
 		last := m.RowRect(4)
 		x, y := last.Xmin+last.W()/2, last.Ymin+last.H()/2
 
-		if anim.Available() {
-			require.Equal(t, coretest.Pixel(before, x, y), coretest.Pixel(start, x, y))
-			s.Advance(80 * time.Millisecond)
+		require.Equal(t, coretest.Pixel(before, x, y), coretest.Pixel(start, x, y))
+		s.Advance(80 * time.Millisecond)
 
-			mid := s.Frame()
-			row := m.RowRect(2)
-			require.NotEqual(
-				t,
-				coretest.Pixel(start, x, row.Ymin+row.H()/2),
-				coretest.Pixel(mid, x, row.Ymin+row.H()/2),
-			)
-		} else {
-			require.NotEqual(t, coretest.Pixel(before, x, y), coretest.Pixel(start, x, y))
-		}
+		mid := s.Frame()
+		row := m.RowRect(2)
+		require.NotEqual(
+			t,
+			coretest.Pixel(start, x, row.Ymin+row.H()/2),
+			coretest.Pixel(mid, x, row.Ymin+row.H()/2),
+		)
 
 		require.Equal(t, last, m.RowRect(4))
 		s.Click(x, y, 0)

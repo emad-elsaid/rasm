@@ -8,7 +8,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
-	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -43,10 +42,6 @@ func TestTabs_Arrange(t *testing.T) {
 		}.Apply(child)
 		s.Frame()
 		require.False(t, s.Ctx.Animating())
-
-		if !anim.Available() {
-			return
-		}
 
 		_, width := tabGeom(rd, tabs, 0)
 		s.Click(width+10, 5, 0)
@@ -383,11 +378,6 @@ func TestTabs_Press(t *testing.T) {
 		s.Frame()
 
 		x, _ := tabGeom(rd, n, 0)
-		if !anim.Available() {
-			require.Equal(t, -goal, x)
-
-			return
-		}
 
 		require.Zero(t, x)
 
@@ -478,9 +468,7 @@ func TestTabs_Draw(t *testing.T) {
 		s.Advance(55 * time.Millisecond)
 
 		mid := s.Frame()
-		if anim.Available() {
-			require.Equal(t, active, pixel(mid, x+w/2, y))
-		}
+		require.Equal(t, active, pixel(mid, x+w/2, y))
 
 		s.Advance(125 * time.Millisecond)
 

@@ -456,39 +456,37 @@ func TestMotionOf(t *testing.T) {
 		require.Nil(t, rasm.MotionOf(label.New("", label.Opt{}).BaseWidget()))
 	})
 
-	if anim.Available() {
-		t.Run("MotionPropsMount", func(t *testing.T) {
-			n := slider.New("V", 0.8, slider.Opt{
-				Initial:    map[int]any{anim.PropValue: 0.0},
-				Animate:    map[int]any{anim.PropValue: 1.0},
-				Transition: map[string]any{"duration": time.Second},
-			})
-			require.NotNil(t, rasm.MotionOf(n), "the metadata is kept")
-			n.AnimationPlayer().Tick(0)
-			n.AnimationPlayer().Tick(250 * time.Millisecond)
-
-			mid := n.Value
-			require.Greater(t, mid, 0.1)
-			require.Less(t, mid, 0.9)
-
-			for tick := 300 * time.Millisecond; tick <= 3*time.Second; tick += 100 * time.Millisecond { // lag smoothing clamps a big jump
-				n.AnimationPlayer().Tick(tick)
-			}
-
-			require.InDelta(t, 1.0, n.Value, 1e-3)
+	t.Run("MotionPropsMount", func(t *testing.T) {
+		n := slider.New("V", 0.8, slider.Opt{
+			Initial:    map[int]any{anim.PropValue: 0.0},
+			Animate:    map[int]any{anim.PropValue: 1.0},
+			Transition: map[string]any{"duration": time.Second},
 		})
+		require.NotNil(t, rasm.MotionOf(n), "the metadata is kept")
+		n.AnimationPlayer().Tick(0)
+		n.AnimationPlayer().Tick(250 * time.Millisecond)
 
-		t.Run("MotionHeldInitial", func(t *testing.T) {
-			n := slider.New("V", 0.8, slider.Opt{
-				Initial: map[int]any{anim.PropValue: 0.0},
-				Animate: map[int]any{rasm.PropWeight: 0.0},
-			})
-			require.InDelta(t, 0.8, n.Value, 1e-6, "the constructor wins until the first tick")
-			n.AnimationPlayer().Tick(0)
-			n.AnimationPlayer().Tick(10 * time.Millisecond)
-			require.InDelta(t, 0.0, n.Value, 1e-6, "an initial-only value holds from the first tick")
+		mid := n.Value
+		require.Greater(t, mid, 0.1)
+		require.Less(t, mid, 0.9)
+
+		for tick := 300 * time.Millisecond; tick <= 3*time.Second; tick += 100 * time.Millisecond { // lag smoothing clamps a big jump
+			n.AnimationPlayer().Tick(tick)
+		}
+
+		require.InDelta(t, 1.0, n.Value, 1e-3)
+	})
+
+	t.Run("MotionHeldInitial", func(t *testing.T) {
+		n := slider.New("V", 0.8, slider.Opt{
+			Initial: map[int]any{anim.PropValue: 0.0},
+			Animate: map[int]any{rasm.PropWeight: 0.0},
 		})
-	}
+		require.InDelta(t, 0.8, n.Value, 1e-6, "the constructor wins until the first tick")
+		n.AnimationPlayer().Tick(0)
+		n.AnimationPlayer().Tick(10 * time.Millisecond)
+		require.InDelta(t, 0.0, n.Value, 1e-6, "an initial-only value holds from the first tick")
+	})
 
 	t.Run("MotionMetadata", func(t *testing.T) {
 		initial := map[int]any{anim.PropValue: 0.0}

@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/stretchr/testify/require"
 )
@@ -119,13 +118,6 @@ func TestContext_AnimBegin(t *testing.T) {
 	n.Collapsed = false
 	n.Anim = 0
 	ctx.AnimBegin(n)
-
-	if !anim.Available() {
-		require.InDelta(t, float32(1), n.Anim, 0)
-		require.False(t, ctx.Animating())
-
-		return
-	}
 
 	require.True(t, ctx.Animating())
 

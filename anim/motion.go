@@ -1,5 +1,3 @@
-//go:build !noanim
-
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 package anim
@@ -558,13 +556,6 @@ func objUnlink(m *Motion) {
 
 	m.oprev, m.onext = nil, nil
 	m.olinked = false
-}
-
-// Lifetime.
-
-// Available reports whether the animation engine is enabled in this build.
-func Available() bool {
-	return true
 }
 
 func scaleTime(d time.Duration, scale float64) time.Duration {

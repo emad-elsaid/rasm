@@ -178,7 +178,7 @@ From the repository root on Linux x86-64, run:
 scripts/test --all
 ```
 
-This runs headless, headless with the race detector, `noanim`, 32-bit bounds
+This runs headless, headless with the race detector, 32-bit bounds
 and GLES3, offscreen GPU with the race detector, virtual desktop with the race
 detector, and native presentation. It continues after suite failures, prints
 each suite's counts and exits nonzero if any suite fails. Counts overlap.
@@ -211,7 +211,6 @@ GPU validation errors, no passing tests, or unexpected skips.
 ```bash
 scripts/test --headless ./...   # strict checks without a display
 scripts/test --headless -race ./...
-scripts/test --headless -tags noanim ./...
 scripts/test --386              # 32-bit bounds and GLES3 checks
 scripts/test --gpu              # strict offscreen Vulkan and OpenGL validation
 scripts/test --live             # strict desktop, app, host and GPU checks
@@ -225,9 +224,8 @@ The `live` build tag includes desktop tests and tests for the Linux
 display and excludes hardware-only cases.
 
 Default builds omit live tests.
-`--headless` also clears the display variables. The `noanim` build omits
-engine-dependent cases while retaining motion metadata and fallback tests.
-Mixed tests register their subtests using `coretest.Live` or `anim.Available()`.
+`--headless` also clears the display variables.
+Mixed tests register their subtests using `coretest.Live`.
 `TestGlobals` checks package variables on every run.
 
 ## Linux GPU validation

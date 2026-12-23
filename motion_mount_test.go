@@ -10,37 +10,35 @@ import (
 )
 
 func TestApplyTransition(t *testing.T) {
-	if anim.Available() {
-		t.Run("MotionSpringForms", func(t *testing.T) {
-			vars := anim.DefaultMotionVars()
-			applyTransition(
-				&vars,
-				map[string]any{"type": "spring", "bounce": 0.5, "visual_duration": 600 * time.Millisecond},
-				1,
-			)
-			require.Equal(t, anim.MotionSpringKind, vars.Kind)
-			require.Equal(t, anim.SpringBounce(0.5, 600*time.Millisecond), vars.Spring, "bounce + visual_duration")
+	t.Run("MotionSpringForms", func(t *testing.T) {
+		vars := anim.DefaultMotionVars()
+		applyTransition(
+			&vars,
+			map[string]any{"type": "spring", "bounce": 0.5, "visual_duration": 600 * time.Millisecond},
+			1,
+		)
+		require.Equal(t, anim.MotionSpringKind, vars.Kind)
+		require.Equal(t, anim.SpringBounce(0.5, 600*time.Millisecond), vars.Spring, "bounce + visual_duration")
 
-			vars = anim.DefaultMotionVars()
-			applyTransition(
-				&vars,
-				map[string]any{
-					"type":     "spring",
-					"duration": 400 * time.Millisecond,
-					"bounce":   0.5,
-					"velocity": 1.0,
-					"mass":     2.0,
-				},
-				1,
-			)
-			require.Equal(t, anim.SpringDuration(400*time.Millisecond, 0.5, 1.0, 2.0), vars.Spring, "duration + bounce")
+		vars = anim.DefaultMotionVars()
+		applyTransition(
+			&vars,
+			map[string]any{
+				"type":     "spring",
+				"duration": 400 * time.Millisecond,
+				"bounce":   0.5,
+				"velocity": 1.0,
+				"mass":     2.0,
+			},
+			1,
+		)
+		require.Equal(t, anim.SpringDuration(400*time.Millisecond, 0.5, 1.0, 2.0), vars.Spring, "duration + bounce")
 
-			vars = anim.DefaultMotionVars()
-			applyTransition(&vars, map[string]any{"type": "spring", "stiffness": 300, "damping": 20, "bounce": 0.9}, 1)
-			require.InDelta(t, 300, vars.Spring.Stiffness, 1e-6, "explicit stiffness wins")
-			require.InDelta(t, 20, vars.Spring.Damping, 1e-6)
-		})
-	}
+		vars = anim.DefaultMotionVars()
+		applyTransition(&vars, map[string]any{"type": "spring", "stiffness": 300, "damping": 20, "bounce": 0.9}, 1)
+		require.InDelta(t, 300, vars.Spring.Stiffness, 1e-6, "explicit stiffness wins")
+		require.InDelta(t, 20, vars.Spring.Damping, 1e-6)
+	})
 
 	t.Run("MotionBounceWithoutSpringTypeIsTween", func(t *testing.T) {
 		vars := anim.DefaultMotionVars()
@@ -64,10 +62,6 @@ func TestMotionTrack(t *testing.T) {
 		require.Equal(t, 3, tr.NKeys)
 		require.Equal(t, 1, tr.N)
 	})
-
-	if !anim.Available() {
-		return
-	}
 
 	t.Run("MotionTrackKeepsUnitAndRel", func(t *testing.T) {
 		tr, ok := motionTrack(anim.PropValue, nil, "+=2em")

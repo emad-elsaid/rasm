@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emad-elsaid/rasm/anim"
 	"github.com/stretchr/testify/require"
 )
 
@@ -52,15 +51,6 @@ func TestContext_SetAnimationClock(t *testing.T) {
 
 		ctx1.AnimBegin(n1)
 		ctx2.AnimBegin(n2)
-
-		if !anim.Available() {
-			require.InDelta(t, float32(1), n1.Anim, 0)
-			require.InDelta(t, float32(1), n2.Anim, 0)
-			require.False(t, ctx1.Animating())
-			require.False(t, ctx2.Animating())
-
-			return
-		}
 
 		now1 = 10500 * time.Millisecond
 		now2 = 20250 * time.Millisecond
