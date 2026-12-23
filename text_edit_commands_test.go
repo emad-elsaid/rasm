@@ -95,11 +95,11 @@ func TestTextEdit_Key(t *testing.T) {
 	})
 }
 
-func TestRenderer_TeDraw(t *testing.T) {
+func TestTextEdit_Draw(t *testing.T) {
 	r := gpu.NewRaster(80, 24)
 	te := NewTextEdit("", false)
 	rect := Pixels(0, 0, 80, 24)
-	testFrame(r).TeDraw(te, &rect, DefaultTheme().Text)
+	te.Draw(testFrame(r), &rect, DefaultTheme().Text)
 
 	cur := colors.RGBA(DefaultTheme().Cursor)
 	x := rect.Min.X + Pad()

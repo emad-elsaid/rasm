@@ -241,13 +241,13 @@ func TestTextInputDriver_KeyboardFocus(t *testing.T) {
 
 	d.proto.composing = true
 
-	win.ctx.ImeEvent(rasm.ImeCompositionStart, nil)
-	win.ctx.ImeEvent(rasm.ImeComposition, &rasm.ImeEvent{Composite: "あ", CursorPos: 3, SelStart: -1, SelEnd: -1})
+	win.ctx.IME.Event(rasm.ImeCompositionStart, nil)
+	win.ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "あ", CursorPos: 3, SelStart: -1, SelEnd: -1})
 
 	d.keyboardFocus(win, false)
 	require.False(t, d.enabled)
 	require.False(t, d.proto.composing)
-	require.False(t, win.ctx.ImeComposing())
+	require.False(t, win.ctx.IME.Composing())
 }
 
 // TestHostState_SetupTextInput binds the seat's text input on the running
@@ -266,7 +266,7 @@ func TestContextImeApplier_Update(t *testing.T) {
 	require.Equal(t, "か", n.Edit.Ime.Text)
 
 	a.End()
-	require.False(t, win.ctx.ImeComposing())
+	require.False(t, win.ctx.IME.Composing())
 	a.Update(rasm.ImeEvent{Result: "日本", CursorPos: -1, SelStart: -1, SelEnd: -1})
 	require.Equal(t, "ab日本", n.Edit.Text)
 }

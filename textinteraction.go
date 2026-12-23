@@ -4,7 +4,6 @@ package rasm
 
 import (
 	"image"
-	"unicode/utf8"
 
 	uicolor "github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
@@ -15,7 +14,6 @@ import (
 type textInteraction struct {
 	selection selectionOverlay
 	menu      *Base
-	ime       imeCtxState
 }
 
 func (t *textInteraction) forget(subtree *Base) {
@@ -30,7 +28,7 @@ func (t *textInteraction) forget(subtree *Base) {
 
 func (t *textInteraction) finish(ctx *Context, confirm bool) {
 	if confirm {
-		t.commit(ctx)
+		ctx.IME.Commit()
 	}
 
 	f := ctx.Focus
@@ -58,7 +56,7 @@ func (t *textInteraction) key(ctx *Context, text, key string, mods int) (int, bo
 		ctx.Popups.CloseAfter(ctx.Popups.At(ctx.Popups.Index(t.menu) - 1))
 	}
 
-	if ctx.ImeComposing() && (text != "" || input.KeysymIs(key, "Escape")) {
+	if ctx.IME.Composing() && (text != "" || input.KeysymIs(key, "Escape")) {
 		return 1, true
 	}
 
@@ -118,7 +116,7 @@ func (t *textInteraction) items(ctx *Context, n *Base, x, y int) []MenuItem {
 		return nil
 	}
 
-	t.commit(ctx)
+	ctx.IME.Commit()
 
 	undo, redo := ctx.History.Depth()
 	selected := false
@@ -144,108 +142,6 @@ func (t *textInteraction) items(ctx *Context, n *Base, x, y int) []MenuItem {
 		{Text: "-"},
 		item(editSelectAll, true),
 	}
-}
-
-func (t *textInteraction) compose(ctx *Context, typ int, e *ImeEvent) int {
-	f := ctx.Focus
-	c := imeComp(f)
-
-	if c == nil {
-		return 0
-	}
-
-	switch typ {
-	case ImeCompositionStart:
-		c.Composing = true
-		imeCompSet(c, nil)
-
-		// the composition replaces the selection
-		if activeEdit(f) != nil {
-			activeEdit(f).DeleteSelection()
-		} else if c, ok := f.Widget.(SelectionDeleter); ok {
-			c.DeleteSelection()
-		}
-	case ImeComposition:
-		imeCompSet(c, e)
-
-		if e != nil && e.Result != "" {
-			// Use the key path so committed text supports undo and live change notifications.
-			was := c.Composing
-
-			c.Composing = false
-
-			ctx.Key(e.Result, "", 0)
-
-			c.Composing = was
-		}
-	case ImeCompositionEnd:
-		c.Composing = false
-		imeCompSet(c, nil)
-	default:
-		return 0
-	}
-
-	f.Invalidate()
-
-	return 1
-}
-
-func (t *textInteraction) commit(ctx *Context) {
-	f := ctx.Focus
-	c := imeComp(f)
-
-	if c == nil || !c.Composing || len(c.Text) == 0 {
-		return
-	}
-
-	text := c.Text
-
-	c.Composing = false
-	imeCompSet(c, nil)
-	ctx.Key(text, "", 0)
-}
-
-func (t *textInteraction) deleteSurrounding(ctx *Context, before, after int) bool {
-	f := ctx.Focus
-	if imeComp(f) == nil || (before <= 0 && after <= 0) {
-		return false
-	}
-
-	// Widgets handle deletion directly; edit fields use the key path for undo and live changes.
-	if activeEdit(f) == nil {
-		c, ok := f.Widget.(SurroundingDeleter)
-
-		return ok && c.DeleteSurrounding(before, after)
-	}
-
-	te := activeEdit(f)
-	a, b := imeRuneRange(te.Text, te.Caret, before, after)
-	nb := utf8.RuneCountInString(te.Text[a:te.Caret])
-	na := utf8.RuneCountInString(te.Text[te.Caret:b])
-
-	te.Anchor = -1 // surrounding deletion ignores the selection
-
-	for range nb {
-		ctx.Key("", "BackSpace", 0)
-	}
-
-	for range na {
-		ctx.Key("", "Delete", 0)
-	}
-
-	return nb+na > 0
-}
-
-func (t *textInteraction) syncIME(next imeCtxState) (ImeState, bool) {
-	changed := next != t.ime
-	restart := next.node != nil && next.node != t.ime.node
-
-	t.ime = next
-
-	// Restart is a one-shot signal, not part of the cached state.
-	next.state.Restart = scalar.Btoi(restart)
-
-	return next.state, changed
 }
 
 func (t *textInteraction) show(ctx *Context) {

@@ -359,8 +359,8 @@ It uses pure Go and needs no cgo or X server.
   falls back to integer buffer scaling.
 - **W3**: input method editor support via `zwp_text_input_v3` and primary
   selection via `zwp_primary_selection_v1`. The host delivers preedit, commit,
-  and delete-surrounding events in protocol order through `Context.ImeEvent`
-  and `Context.ImeDeleteSurrounding`. The focused widget reports its caret rectangle.
+  and delete-surrounding events in protocol order through `ctx.IME.Event`
+  and `ctx.IME.DeleteSurrounding`. The focused widget reports its caret rectangle.
   Copying sets the primary selection. A middle click pastes it.
   The host registers its own text-input proxy and routes events by surface ID.
   It ignores stale focus entry events for destroyed surfaces so the reader doesn't panic.

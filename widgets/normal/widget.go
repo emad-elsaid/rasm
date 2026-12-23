@@ -170,5 +170,5 @@ func BallSize(n *Normal) float64 {
 		return 0
 	}
 
-	return n.HeightValue()
+	return float64(n.HeightUnits)
 }

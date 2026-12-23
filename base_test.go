@@ -13,13 +13,13 @@ type acceptFixture struct {
 	accept func(*Base) bool
 }
 
-func TestBase_A11yID(t *testing.T) {
+func TestAccessibility_ID(t *testing.T) {
 	a, b := new(Base), new(Base)
-	first, next := a.A11yID(0), a.A11yID(1)
+	first, next := a.Accessibility.ID(0), a.Accessibility.ID(1)
 	require.Same(t, first.token, next.token)
 	require.NotEqual(t, first.item, next.item)
-	require.Equal(t, first, a.A11yID(0))
-	require.NotSame(t, first.token, b.A11yID(0).token)
+	require.Equal(t, first, a.Accessibility.ID(0))
+	require.NotSame(t, first.token, b.Accessibility.ID(0).token)
 }
 
 func (c *acceptFixture) Accept(child *Base) bool {

@@ -24,7 +24,11 @@ A11yRequest.Action int
 A11yRequest.ID A11yID
 A11yRequest.Num float64
 A11yRequest.Text *string
-A11ySub.Nodes []A11yNode
+Accessibility.Clear func()
+Accessibility.Holder *Base
+Accessibility.ID func(item int) A11yID
+Accessibility.Nodes []A11yNode
+Accessibility.Release func()
 ActivateEvent.EventKind func() EventKind
 ActivateEvent.Index int
 ActivateEvent.N *Base
@@ -38,9 +42,7 @@ Background.BackgroundColor func() [4]float32
 Background.HasBG bool
 Background.OwnerBase func() *Base
 Background.SetBG func(c [4]float32)
-Base.A11yHolder *Base
-Base.A11yID func(item int) A11yID
-Base.A11ySub *A11ySub
+Base.Accessibility Accessibility
 Base.Add func(child Widget) bool
 Base.AddAt func(w Widget, index int) bool
 Base.AnimationPlayer func() *github.com/emad-elsaid/rasm/anim.Player
@@ -67,7 +69,6 @@ Base.Geom *Geom
 Base.H int
 Base.Has func(want Capability) bool
 Base.HeightUnits float32
-Base.HeightValue func() float64
 Base.Hovered func() bool
 Base.Invalidate func()
 Base.IsWithin func(subtree *Base) bool
@@ -84,8 +85,6 @@ Base.Pressed func() bool
 Base.Reach int
 Base.Reflow func()
 Base.Relayout func()
-Base.ReleaseA11y func()
-Base.ReleaseA11ySubtree func()
 Base.Remove func(w Widget)
 Base.RequestFrame func(delay time.Duration)
 Base.ResetMeasurement func()
@@ -200,16 +199,10 @@ Context.HideTooltip func() int
 Context.History History
 Context.HitAt func(x int, y int) *Base
 Context.Host Host
-Context.HostData func() any
 Context.Hover *Base
+Context.IME IME
 Context.IconSize func() int
 Context.ImageCache func() *ImageCache
-Context.ImeCommit func()
-Context.ImeComposing func() bool
-Context.ImeDeleteSurrounding func(before int, after int) bool
-Context.ImeEvent func(typ int, e *ImeEvent) int
-Context.ImeState func() (ImeState, bool)
-Context.ImeTextFocus func() bool
 Context.InheritResources func(parent *Context)
 Context.InspectAt func(x int, y int) (#rv1 *Base)
 Context.Key func(text string, keysym string, mods int) int
@@ -221,7 +214,6 @@ Context.LayoutDirty bool
 Context.Magnify func(x int, y int, delta float32, mods int) int
 Context.MeasureReset func()
 Context.Modal *Base
-Context.ModalActive func() bool
 Context.Motion func(x int, y int, mods int) int
 Context.NeedsRender func() bool
 Context.NewWindow func(string, *Context, int, int) (HostWindow, error)
@@ -246,7 +238,6 @@ Context.PressX int
 Context.PressY int
 Context.Px func() float32
 Context.RD *Renderer
-Context.RegionScrollUpdateAlpha func(x int, y int) int
 Context.Release func(x int, y int, mods int) int
 Context.Render func(r *github.com/emad-elsaid/rasm/gpu.Raster, w int, h int, full bool) (int, error)
 Context.ReportRenderError func(err error)
@@ -266,7 +257,6 @@ Context.SetFontSize func(points float32)
 Context.SetHeader func(w Widget)
 Context.SetHost func(host Host)
 Context.SetImageCache func(cache *ImageCache)
-Context.SetPointer func(x int, y int)
 Context.SetScale func(scale float32)
 Context.SetScrollPhase func(phase int)
 Context.SetTextMode func(mode github.com/emad-elsaid/rasm/gpu.TextMode)
@@ -292,7 +282,6 @@ Context.TooltipVisible func() bool
 Context.Touch func(id int, phase int, x float32, y float32, at time.Duration, mods int) int
 Context.Trace *Trace
 Context.Unit func() int
-Context.UpdateCursor func()
 Context.Wheel func(x int, y int, delta int, mods int) int
 Context.WinH int
 Context.WinW int
@@ -435,6 +424,12 @@ HostFuncs.Warp func(x int, y int)
 HostFuncs.WarpFunc func(x int, y int)
 HoverIndex.Hot int
 HoverIndex.HoveredIndex func() int
+IME.Commit func()
+IME.Composing func() bool
+IME.DeleteSurrounding func(before int, after int) bool
+IME.Event func(typ int, e *ImeEvent) int
+IME.State func() (ImeState, bool)
+IME.TextFocus func() bool
 IconItems.ItemIconAt func(index int) github.com/emad-elsaid/rasm/icons.Icon
 IconItems.ItemIcons []github.com/emad-elsaid/rasm/icons.Icon
 IconItems.OwnerBase func() *Base
@@ -477,12 +472,14 @@ ImeComp.CandValid bool
 ImeComp.CandX int
 ImeComp.CandY int
 ImeComp.CaretH int
+ImeComp.CaretOffset func(rd *Renderer, bold bool) float32
 ImeComp.CaretValid bool
 ImeComp.CaretW int
 ImeComp.CaretX int
 ImeComp.CaretY int
 ImeComp.Composing bool
 ImeComp.Cursor int
+ImeComp.DrawUnderline func(rd *Renderer, x float32, bottom float32, clipW float32, color [4]uint8, bold bool)
 ImeComp.SelEnd int
 ImeComp.SelStart int
 ImeComp.SetAnchor func(r image.Rectangle)
@@ -683,7 +680,6 @@ RenameEvent.Row int
 RenameEvent.Text string
 Renderer.BeginFrame func(r *github.com/emad-elsaid/rasm/gpu.Raster, w int, h int)
 Renderer.Checker func(x float32, y float32, w float32, h float32)
-Renderer.ChevronDown func(cx float32, cy float32, col [4]uint8)
 Renderer.ChoiceTextIcon func(r image.Rectangle, s string, icon github.com/emad-elsaid/rasm/icons.Icon, color [4]uint8, align int, state int)
 Renderer.Clip image.Rectangle
 Renderer.ClipPop func()
@@ -704,12 +700,8 @@ Renderer.Fill func(x float32, y float32, w float32, h float32, c [4]uint8)
 Renderer.FillF func(x float32, y float32, w float32, h float32, c [4]float32)
 Renderer.FontFamily func() string
 Renderer.FontSize func() float32
-Renderer.HTMLBox func(x float32, y float32, w float32, h float32, rad float32, fill [4]float32, border [4]float32, bw float32)
-Renderer.HTMLPolyline func(pts [][2]float32, c [4]float32, width float32)
 Renderer.Icon func(icon github.com/emad-elsaid/rasm/icons.Icon, cx float32, cy float32, color *[4]uint8, alpha float32, size float32)
 Renderer.IconSize func() int
-Renderer.ImeCaretOffset func(c *ImeComp, bold bool) float32
-Renderer.ImeDrawUnderline func(c *ImeComp, x float32, bottom float32, clipW float32, color [4]uint8, bold bool)
 Renderer.ItemState func(key any, target WCol, state int) WCol
 Renderer.LayoutEpoch func() *LayoutEpoch
 Renderer.LayoutPad func() float32
@@ -732,10 +724,6 @@ Renderer.Shadow int
 Renderer.ShadowRect func(rect image.Rectangle, rad float32)
 Renderer.SpaceX func() float32
 Renderer.SpaceY func() float32
-Renderer.TeClick func(te *TextEdit, px float32, extend bool)
-Renderer.TeDrag func(te *TextEdit, px float32)
-Renderer.TeDraw func(te *TextEdit, rect *image.Rectangle, color [4]uint8)
-Renderer.TeIndexAt func(te *TextEdit, px float32) int
 Renderer.TextBaseline func(r image.Rectangle) float32
 Renderer.TextIcon func(r image.Rectangle, s string, icon github.com/emad-elsaid/rasm/icons.Icon, color [4]uint8, align int, enabled bool)
 Renderer.TextIn func(r image.Rectangle, s string, color [4]uint8, align int, bold bool) float32
@@ -749,7 +737,6 @@ Renderer.TextShadow func() bool
 Renderer.TextUnderline func(index int)
 Renderer.TextUnderlineRange func(start int, end int)
 Renderer.TextWidth func(s string, bold bool) float32
-Renderer.TextWidthN func(s string, n int) float32
 Renderer.Theme *Theme
 Renderer.ThemeSnapshot func() *Theme
 Renderer.Tria func(cx float32, cy float32, dir byte, c [4]float32, size float32)
@@ -827,11 +814,14 @@ TextEdit.Anchor int
 TextEdit.Caret int
 TextEdit.CaretVisible func() bool
 TextEdit.DeleteSelection func() bool
+TextEdit.Draw func(rd *Renderer, rect *image.Rectangle, color [4]uint8)
 TextEdit.Ime ImeComp
+TextEdit.IndexAt func(rd *Renderer, px float32) int
 TextEdit.Key func(ctx *Context, text string, ks string, mods int) int
 TextEdit.Len int
 TextEdit.Mask rune
 TextEdit.NextToggle func() time.Duration
+TextEdit.PlaceCaret func(rd *Renderer, px float32, extend bool)
 TextEdit.Scroll float32
 TextEdit.SelectWord func(index int)
 TextEdit.Text string
@@ -1221,7 +1211,7 @@ type A11yID struct
 type A11yNode struct
 type A11yPublisher func(nodes []A11yNode, focus A11yID)
 type A11yRequest struct
-type A11ySub struct
+type Accessibility struct
 type AccessibleActions interface{A11yDo(item int, action int) int}
 type AccessibleItems interface{A11yItem(i int, r *A11yNode) bool}
 type ActivateEvent struct
@@ -1285,6 +1275,7 @@ type Host interface{After(delay time.Duration, f func()) Timer; CanSchedule() bo
 type HostFuncs struct
 type HostWindow interface{Close(); Frames() int; Free(); GetSize() (w int, h int); Handle() uint32; IsOpen() bool; Pump() int; Quit(); Raster() *github.com/emad-elsaid/rasm/gpu.Raster; RenderNow() error; Renderer() *Renderer; RendererName() string; RequestFrame(vsync bool); Run() error; RunFor(d time.Duration) error; Running() bool; SetCallbacks(cb WindowCallbacks); SetProgress(state int, value float32) bool; SetSize(width int, height int); SetTitle(title string); Show(); WM(key string, a float64, b float64); WMGet(key string) (a float64, b float64, ok bool); Host; Surface}
 type HoverIndex struct
+type IME struct
 type IMEProvider interface{Ime() *ImeComp}
 type IconItems struct
 type IconObserver interface{IconsChanged()}

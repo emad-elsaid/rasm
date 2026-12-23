@@ -12,3 +12,11 @@
 - [x] Reproduce stale textarea height after edits and column resizing. Limit the second layout pass to explicit reflow requests: repeating every layout request raised virtual-list row measurements from 9 to 13.
 - [x] Review the diff and inventory: 154 types, 83 functions and 438 methods (Context 97, Renderer 73, Base 55).
 - [x] Verify Linux, WebAssembly and Android lint, vet, Windows and Darwin cross-builds, writing checks and docs build. Quick 160, headless 4,251, GPU 162 and live 946 passed with no failures, skips or validation errors.
+
+## Follow-up: autocomplete
+
+- [x] Group widget identity and subtree links under `Base.Accessibility`. Drop the extra subtree wrapper and read `HeightUnits` directly.
+- [x] Move platform composition and change tracking to `Context.IME`. Hide cursor and scrollbar bookkeeping and remove redundant accessors.
+- [x] Move caret placement and drawing to `TextEdit` and composition marks to `ImeComp`. Remove four unused renderer helpers.
+- [x] Review the inventory: 155 types, 83 functions, 427 methods. Base 55 → 51, Context 97 → 86, Renderer 73 → 63.
+- [x] Verify quick 160, headless 4,251, GPU 162 and live 946 with zero failures, skips or validation errors. Linux, WebAssembly and Android lint, vet, Darwin build, writing checks and docs build passed.

@@ -134,7 +134,7 @@ func SetSubtree(widget rasm.Widget, nodes []rasm.A11yNode) bool {
 			continue
 		}
 
-		heldElsewhere := w.A11yHolder != nil && w.A11yHolder != node
+		heldElsewhere := w.Accessibility.Holder != nil && w.Accessibility.Holder != node
 		if seen[w] || heldElsewhere || a11yAround(w, node) || a11yTop(w) != a11yTop(node) {
 			return false
 		}
@@ -142,17 +142,17 @@ func SetSubtree(widget rasm.Widget, nodes []rasm.A11yNode) bool {
 		seen[w] = true
 	}
 
-	node.ReleaseA11ySubtree()
+	node.Accessibility.Clear()
 
 	if len(nodes) > 0 {
-		sub := &rasm.A11ySub{Nodes: slices.Clone(nodes)}
-		for i := range sub.Nodes {
-			if w := sub.Nodes[i].Widget; w != nil {
-				w.A11yHolder = node
+		sub := slices.Clone(nodes)
+		for i := range sub {
+			if w := sub[i].Widget; w != nil {
+				w.Accessibility.Holder = node
 			}
 		}
 
-		node.A11ySub = sub
+		node.Accessibility.Nodes = sub
 	}
 
 	ctx := node.Ctx()
@@ -271,7 +271,7 @@ func a11yOwnsPopup(ctx *rasm.Context, n *rasm.Base) bool {
 func a11yDescribe(ctx *rasm.Context, n *rasm.Base, r *rasm.A11yNode) {
 	role := n.Meta.A11yRole
 
-	r.ID = n.A11yID(-1)
+	r.ID = n.Accessibility.ID(-1)
 	r.Role = uint16(min(max(role, 0), math.MaxUint16))
 	r.Min, r.Max = math.NaN(), math.NaN()
 	r.X, r.Y, r.W, r.H = float32(n.X), float32(n.Y), float32(n.W), float32(n.H)
@@ -475,7 +475,7 @@ func a11yAddKit(a *a11yCtx, ctx *rasm.Context, n *rasm.Base, parent int, name st
 			continue
 		}
 
-		it.ID = n.A11yID(i)
+		it.ID = n.Accessibility.ID(i)
 		it.Parent = parentIndex(at)
 
 		if !n.Enabled() {
@@ -494,7 +494,7 @@ func a11yAddKit(a *a11yCtx, ctx *rasm.Context, n *rasm.Base, parent int, name st
 
 // a11yAddSubtree appends the holder's visible subtree under parent.
 func a11yAddSubtree(a *a11yCtx, ctx *rasm.Context, holder *rasm.Base, parent int) {
-	sub := holder.A11ySub.Nodes
+	sub := holder.Accessibility.Nodes
 	// a widget in it may hold a subtree too: each takes its own part of map
 	base := len(a.mapn)
 	need := base + len(sub)
@@ -527,7 +527,7 @@ func a11yAddSubtree(a *a11yCtx, ctx *rasm.Context, holder *rasm.Base, parent int
 		default:
 			r := *h // its strings copied: the host may replace the subtree
 
-			r.ID = holder.A11yID(-1)
+			r.ID = holder.Accessibility.ID(-1)
 			r.ID.Key = h.ID.Key
 			r.Parent = parentIndex(up)
 			at = a11yPush(a, &r, a11ySrc{node: holder, item: -1})
@@ -540,11 +540,11 @@ func a11yAddSubtree(a *a11yCtx, ctx *rasm.Context, holder *rasm.Base, parent int
 }
 
 func a11yWalk(a *a11yCtx, ctx *rasm.Context, n *rasm.Base, parent int) {
-	if !n.Visible() || n.A11yHolder != nil {
+	if !n.Visible() || n.Accessibility.Holder != nil {
 		return // hidden, or shown in its holder's subtree
 	}
 
-	if n.A11ySub != nil {
+	if n.Accessibility.Nodes != nil {
 		a11yAddSubtree(a, ctx, n, parent)
 
 		return
@@ -578,7 +578,7 @@ func a11yFocusOf(a *a11yCtx, ctx *rasm.Context) rasm.A11yID {
 		h, ok := top.Widget.(interface{ HoveredIndex() int })
 
 		if !ok {
-			return top.A11yID(-1)
+			return top.Accessibility.ID(-1)
 		}
 
 		hot := h.HoveredIndex()
@@ -588,11 +588,11 @@ func a11yFocusOf(a *a11yCtx, ctx *rasm.Context) rasm.A11yID {
 			}
 		}
 
-		return top.A11yID(-1)
+		return top.Accessibility.ID(-1)
 	}
 
 	if ctx.Focus != nil {
-		return ctx.Focus.A11yID(-1)
+		return ctx.Focus.Accessibility.ID(-1)
 	}
 
 	for i := range a.nodes {
@@ -601,8 +601,8 @@ func a11yFocusOf(a *a11yCtx, ctx *rasm.Context) rasm.A11yID {
 		}
 	}
 
-	if a.focus != nil && a11yFind(a, a.focus.A11yID(-1)) >= 0 {
-		return a.focus.A11yID(-1)
+	if a.focus != nil && a11yFind(a, a.focus.Accessibility.ID(-1)) >= 0 {
+		return a.focus.Accessibility.ID(-1)
 	}
 
 	return a.rootID
@@ -842,7 +842,7 @@ func a11yCtxFree(ctx *rasm.Context) {
 			return
 		}
 
-		n.ReleaseA11y()
+		n.Accessibility.Release()
 
 		for _, k := range n.Kids {
 			walk(k)
@@ -866,7 +866,7 @@ func a11yForget(ctx *rasm.Context, subtree *rasm.Base) {
 // Install reports whether it installed the standard hooks on ctx.
 func Install(ctx *rasm.Context) bool {
 	return ctx.SetA11yHooks(rasm.A11yHooks{
-		NodeFree: (*rasm.Base).ReleaseA11y,
+		NodeFree: func(n *rasm.Base) { n.Accessibility.Release() },
 		CtxFree:  a11yCtxFree,
 		Forget:   a11yForget,
 		Publish:  Publish,

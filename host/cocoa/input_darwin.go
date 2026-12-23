@@ -55,7 +55,7 @@ func key(view objc.ID, sel objc.SEL, e objc.ID) {
 		return
 	}
 
-	if mods&input.Ctrl == 0 && w.ctx.ImeTextFocus() {
+	if mods&input.Ctrl == 0 && w.ctx.IME.TextFocus() {
 		w.command = false
 
 		send(view, "interpretKeyEvents:", send(class("NSArray"), "arrayWithObject:", e))

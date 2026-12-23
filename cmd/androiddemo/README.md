@@ -50,10 +50,10 @@ host uses the device density and content rectangle for layout and input.
 An eventfd wakes the Activity looper to copy the RGBA frame to the current
 surface. Only that looper accesses Android views and native buffers.
 
-The host uses `Context.ImeState` to attach a transparent Android `EditText`
+The host uses `ctx.IME.State` to attach a transparent Android `EditText`
 while a text field is active. The system keyboard gets an input connection
 from that view. During editing the host samples its UTF-16 text every 32 ms
-and forwards changes through `Context.ImeEvent` and Backspace. This is basic
+and forwards changes through `ctx.IME.Event` and Backspace. This is basic
 text entry: native selection, preedit spans and surrounding-text corrections
 are not synchronized. Rasm draws the touch handles and edit menu. The Android
 host transfers plain text through Android's `ClipboardManager` on the Activity

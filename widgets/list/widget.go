@@ -587,7 +587,7 @@ func (w *State) Draw(rd *rasm.Renderer) {
 
 		tc := rd.ListItem(i, row, w.rowState(i, sel))
 		if w.Edit != nil && i == w.RenameRow {
-			rd.TeDraw(w.Edit, &row, rd.Theme.ListItem.Text)
+			w.Edit.Draw(rd, &row, rd.Theme.ListItem.Text)
 		} else {
 			w.model.DrawRow(rd, i, row, tc)
 		}

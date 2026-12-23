@@ -52,10 +52,7 @@ type Base struct {
 
 	Geom *Geom // geometry manager info
 
-	// accessibility (a11y)
-	a11yToken  *byte
-	A11ySub    *A11ySub
-	A11yHolder *Base
+	Accessibility Accessibility
 
 	// handler receives this node's events (typed). Nil: nobody.
 	On func(Event)
@@ -460,46 +457,6 @@ func (n *Base) IsWithin(subtree *Base) bool {
 	return false
 }
 
-// A11yID identifies an item by index or the widget itself for -1, even across context moves.
-func (n *Base) A11yID(item int) A11yID {
-	if n.a11yToken == nil {
-		n.a11yToken = new(byte)
-	}
-
-	return A11yID{token: n.a11yToken, item: item}
-}
-
-// ReleaseA11ySubtree unlinks the widgets held by this node.
-func (n *Base) ReleaseA11ySubtree() {
-	if n.A11ySub == nil {
-		return
-	}
-
-	for i := range n.A11ySub.Nodes {
-		if w := n.A11ySub.Nodes[i].Widget; w != nil && w.A11yHolder == n {
-			w.A11yHolder = nil
-		}
-	}
-
-	n.A11ySub = nil
-}
-
-// ReleaseA11y removes both directions of a widget's accessibility links.
-func (n *Base) ReleaseA11y() {
-	n.ReleaseA11ySubtree()
-
-	if holder := n.A11yHolder; holder != nil && holder.A11ySub != nil {
-		nodes := holder.A11ySub.Nodes
-		for i := range nodes {
-			if nodes[i].Widget == n {
-				nodes[i].Widget = nil
-			}
-		}
-	}
-
-	n.A11yHolder = nil
-}
-
 // AnimationVisible excludes hidden widgets and descendants of collapsed containers.
 func (n *Base) AnimationVisible() bool {
 	for p := range n.Lineage() {
@@ -695,7 +652,7 @@ func (n *Base) SetCursor(c int) {
 
 	n.CursorOverride = max(c+1, 0)
 	if ctx := n.Ctx(); ctx != nil && (ctx.Hover == n || ctx.Grab == n) {
-		ctx.UpdateCursor()
+		ctx.updateCursor()
 	}
 }
 
@@ -733,11 +690,6 @@ func (n *Base) SetViewEvents(on bool) {
 	}
 
 	n.Invalidate()
-}
-
-// HeightValue returns the requested height in widget units, not the allocated pixel height.
-func (n *Base) HeightValue() float64 {
-	return float64(n.HeightUnits)
 }
 
 // ForgetTween releases a removed part's paint tracks even if the widget is clipped.
@@ -792,7 +744,7 @@ func (n *Base) freeTree(ctx *Context, hooks *A11yHooks) {
 	if hooks != nil {
 		hooks.NodeFree(n)
 	} else {
-		n.ReleaseA11y()
+		n.Accessibility.Release()
 	}
 
 	if n.Parent != nil {
@@ -865,7 +817,7 @@ func (n *Base) owner() Widget {
 }
 
 func (n *Base) detachA11yLinks(root *Base) {
-	if holder := n.A11yHolder; holder != nil && !holder.IsWithin(root) {
+	if holder := n.Accessibility.Holder; holder != nil && !holder.IsWithin(root) {
 		holder.unlinkCrossingWidgets(root)
 	}
 
@@ -877,18 +829,18 @@ func (n *Base) detachA11yLinks(root *Base) {
 }
 
 func (n *Base) unlinkCrossingWidgets(root *Base) {
-	if n.A11ySub == nil {
+	if n.Accessibility.Nodes == nil {
 		return
 	}
 
 	holderInside := n.IsWithin(root)
-	for i := range n.A11ySub.Nodes {
-		entry := &n.A11ySub.Nodes[i]
+	for i := range n.Accessibility.Nodes {
+		entry := &n.Accessibility.Nodes[i]
 		if entry.Widget == nil || entry.Widget.IsWithin(root) == holderInside {
 			continue
 		}
 
-		entry.Widget.A11yHolder = nil
+		entry.Widget.Accessibility.Holder = nil
 		// Keep parent indices stable without turning the widget into a host action.
 		*entry = A11yNode{ID: entry.ID, Parent: entry.Parent}
 	}

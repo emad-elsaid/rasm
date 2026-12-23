@@ -191,7 +191,7 @@ func TestTree(t *testing.T) {
 		nodes, _ := Tree(ctx, "")
 		require.NotEmpty(t, nodes)
 
-		btn := a11yByID(t, nodes, button.BaseWidget().A11yID(-1))
+		btn := a11yByID(t, nodes, button.BaseWidget().Accessibility.ID(-1))
 		require.Equal(t, uint16(rasm.RoleButton), btn.Role)
 		require.Equal(t, "OK", btn.Name)
 		require.Equal(t, int32(0), btn.Parent)
@@ -201,7 +201,7 @@ func TestTree(t *testing.T) {
 		require.NotZero(t, btn.Flags&rasm.A11yClickable)
 		require.NotZero(t, btn.Flags&rasm.A11yDefault)
 
-		cb := a11yByID(t, nodes, checkbox.BaseWidget().A11yID(-1))
+		cb := a11yByID(t, nodes, checkbox.BaseWidget().Accessibility.ID(-1))
 		require.Equal(t, uint16(rasm.RoleCheckbox), cb.Role)
 		require.Equal(t, "Toggle", cb.Name)
 		require.NotZero(t, cb.Flags&rasm.A11yCheckable)
@@ -228,7 +228,7 @@ func TestTree(t *testing.T) {
 		nodes, _ := Tree(ctx, "")
 		require.NotEmpty(t, nodes)
 
-		num := a11yByID(t, nodes, numw.BaseWidget().A11yID(-1))
+		num := a11yByID(t, nodes, numw.BaseWidget().Accessibility.ID(-1))
 		require.Equal(t, uint16(rasm.RoleSpinButton), num.Role)
 		require.Equal(t, "Count", num.Name)
 
@@ -241,13 +241,13 @@ func TestTree(t *testing.T) {
 		require.InDelta(t, 10.0, num.Max, 0)
 		require.InDelta(t, 0.5, num.Step, 0)
 
-		sl := a11yByID(t, nodes, slider.BaseWidget().A11yID(-1))
+		sl := a11yByID(t, nodes, slider.BaseWidget().Accessibility.ID(-1))
 		require.Equal(t, uint16(rasm.RoleSlider), sl.Role)
 		require.Equal(t, slider.Display(), sl.Value)
 		require.InDelta(t, 0.0, sl.Min, 0) // sliders are always ranged
 		require.InDelta(t, 1.0, sl.Max, 0)
 
-		mt := a11yByID(t, nodes, mtr.BaseWidget().A11yID(-1))
+		mt := a11yByID(t, nodes, mtr.BaseWidget().Accessibility.ID(-1))
 		require.Equal(t, uint16(rasm.RoleMeter), mt.Role)
 		require.NotZero(t, mt.Flags&rasm.A11yNumeric)
 		require.NotZero(t, mt.Flags&rasm.A11yReadonly)
@@ -278,21 +278,21 @@ func TestTree(t *testing.T) {
 		nodes, _ := Tree(ctx, "")
 		require.NotEmpty(t, nodes)
 
-		tx := a11yByID(t, nodes, txt.BaseWidget().A11yID(-1))
+		tx := a11yByID(t, nodes, txt.BaseWidget().Accessibility.ID(-1))
 		require.Equal(t, uint16(rasm.RoleTextInput), tx.Role)
 		require.Equal(t, "Type here", tx.Name) // a text field is named by its placeholder
 		require.Equal(t, "hello", tx.Value)
 		require.NotZero(t, tx.Flags&rasm.A11yEditable)
 
-		pw := a11yByID(t, nodes, pass.BaseWidget().A11yID(-1))
+		pw := a11yByID(t, nodes, pass.BaseWidget().Accessibility.ID(-1))
 		require.Equal(t, "Password", pw.Name)
 		require.Equal(t, "******", pw.Value)
 
-		lb := a11yByID(t, nodes, label.A11yID(-1))
+		lb := a11yByID(t, nodes, label.Accessibility.ID(-1))
 		require.Equal(t, uint16(rasm.RoleLabel), lb.Role)
 		require.Equal(t, "Static", lb.Name)
 
-		off := a11yByID(t, nodes, disabled.A11yID(-1))
+		off := a11yByID(t, nodes, disabled.Accessibility.ID(-1))
 		require.NotZero(t, off.Flags&rasm.A11yDisabled)
 		require.Equal(t, "Off", off.Name)
 
@@ -307,11 +307,11 @@ func TestTree(t *testing.T) {
 		root.Add(button)
 
 		nodes, window := Tree(ctx, "")
-		require.NotZero(t, a11yIndex(nodes, button.A11yID(-1)))
-		require.True(t, Action(ctx, &rasm.A11yRequest{ID: button.A11yID(-1), Action: rasm.A11yFocus}))
+		require.NotZero(t, a11yIndex(nodes, button.Accessibility.ID(-1)))
+		require.True(t, Action(ctx, &rasm.A11yRequest{ID: button.Accessibility.ID(-1), Action: rasm.A11yFocus}))
 
 		_, focus := Tree(ctx, "")
-		buttonFocused := button.A11yID(-1) == focus
+		buttonFocused := button.Accessibility.ID(-1) == focus
 		require.True(t, buttonFocused)
 
 		root.Remove(button) // the context forgets a leaving subtree
@@ -350,7 +350,7 @@ func TestTree(t *testing.T) {
 		root.Add(hidden)
 
 		nodes, _ := Tree(ctx, "")
-		o := a11yByID(t, nodes, out.A11yID(-1))
+		o := a11yByID(t, nodes, out.Accessibility.ID(-1))
 		require.InDelta(t, float32(-20), o.X, 0)
 		require.InDelta(t, float32(310), o.Y, 0)
 		require.InDelta(t, float32(50), o.W, 0)
@@ -378,8 +378,8 @@ func TestSetSubtree(t *testing.T) {
 		require.False(t, SetSubtree(holder, nodes))
 
 		tree, _ := Tree(ctx, "")
-		require.Equal(t, 1, a11yCountID(tree, widget.A11yID(-1)))
-		require.Same(t, holder, widget.A11yHolder)
+		require.Equal(t, 1, a11yCountID(tree, widget.Accessibility.ID(-1)))
+		require.Same(t, holder, widget.Accessibility.Holder)
 	})
 
 	t.Run("SameKeyDifferentHolders", func(t *testing.T) {
@@ -422,8 +422,8 @@ func TestSetSubtree(t *testing.T) {
 		}))
 
 		root.Free()
-		require.Nil(t, widget.A11yHolder)
-		require.Nil(t, holder.A11ySub.Nodes[0].Widget)
+		require.Nil(t, widget.Accessibility.Holder)
+		require.Nil(t, holder.Accessibility.Nodes[0].Widget)
 	})
 
 	t.Run("MoveAcrossContexts", func(t *testing.T) {
@@ -453,8 +453,8 @@ func TestSetSubtree(t *testing.T) {
 
 		nodes, _ = Tree(old, "")
 		require.Equal(t, -1, a11yIndexOfName(nodes, "Linked"))
-		require.Nil(t, holder.A11ySub.Nodes[0].Widget)
-		require.Nil(t, widget.A11yHolder)
+		require.Nil(t, holder.Accessibility.Nodes[0].Widget)
+		require.Nil(t, widget.Accessibility.Holder)
 
 		nodes, _ = Tree(next, "")
 
@@ -482,13 +482,13 @@ func TestSetSubtree(t *testing.T) {
 		}))
 
 		require.True(t, dst.Add(holder))
-		require.Nil(t, outside.A11yHolder)
-		require.Same(t, holder, inside.A11yHolder)
+		require.Nil(t, outside.Accessibility.Holder)
+		require.Same(t, holder, inside.Accessibility.Holder)
 
 		nodes, _ := Tree(next, "")
 		require.Equal(t, -1, a11yIndexOfName(nodes, "External"))
 
-		sameChild := inside.A11yID(-1) == a11yByName(t, nodes, "Internal").ID
+		sameChild := inside.Accessibility.ID(-1) == a11yByName(t, nodes, "Internal").ID
 		require.True(t, sameChild)
 	})
 
@@ -500,8 +500,8 @@ func TestSetSubtree(t *testing.T) {
 		}))
 
 		widget.Free()
-		require.Nil(t, widget.A11yHolder)
-		require.Nil(t, holder.A11ySub.Nodes[0].Widget)
+		require.Nil(t, widget.Accessibility.Holder)
+		require.Nil(t, holder.Accessibility.Nodes[0].Widget)
 	})
 
 	t.Run("A11ySubtreeAttachActAndDetach", func(t *testing.T) {
@@ -519,7 +519,7 @@ func TestSetSubtree(t *testing.T) {
 			{ID: rasm.A11yID{Key: 9}, Parent: 0, Role: rasm.RoleButton, Name: "Named", Widget: widget},
 		}
 		require.True(t, SetSubtree(holder, sub))
-		require.Equal(t, holder, widget.A11yHolder)
+		require.Equal(t, holder, widget.Accessibility.Holder)
 
 		nodes, _ := Tree(ctx, "")
 		host := a11yByName(t, nodes, "Host")
@@ -532,28 +532,28 @@ func TestSetSubtree(t *testing.T) {
 		require.Equal(t, "v", press.Value)
 
 		named := a11yByName(t, nodes, "Named")
-		sameWidget := widget.A11yID(-1) == named.ID
+		sameWidget := widget.Accessibility.ID(-1) == named.ID
 		require.True(t, sameWidget)
 		require.Equal(t, uint16(rasm.RoleButton), named.Role)
 		require.Equal(t, "Named", named.Name) // the host's name replaces the widget's
 
 		require.Equal(t, -1, a11yIndexOfName(nodes, "Own")) // the subtree replaces the holder's children
-		require.Equal(t, 1, a11yCountID(nodes, widget.A11yID(-1)))
+		require.Equal(t, 1, a11yCountID(nodes, widget.Accessibility.ID(-1)))
 
 		checkHostAction(t, ctx, press.ID)
 
 		// a bad subtree is refused, the previous one stays
-		before := holder.A11ySub
+		before := &holder.Accessibility.Nodes[0]
 		require.False(t, SetSubtree(holder, []rasm.A11yNode{
 			{ID: rasm.A11yID{Key: 1}, Parent: -1, Role: rasm.RoleButton},
 			{ID: rasm.A11yID{Key: 1}, Parent: 0, Role: rasm.RoleButton},
 		}))
-		require.Same(t, before, holder.A11ySub)
+		require.Same(t, before, &holder.Accessibility.Nodes[0])
 
 		// detaching shows the holder's own content again
 		require.True(t, SetSubtree(holder, nil))
-		require.Nil(t, widget.A11yHolder)
-		require.Nil(t, holder.A11ySub)
+		require.Nil(t, widget.Accessibility.Holder)
+		require.Nil(t, holder.Accessibility.Nodes)
 
 		nodes, _ = Tree(ctx, "")
 		require.NotZero(t, a11yIndexOfName(nodes, "Own"))
@@ -632,11 +632,11 @@ func TestA11yCtxFree(t *testing.T) {
 		require.True(t, SetSubtree(holder, []rasm.A11yNode{
 			{ID: rasm.A11yID{Key: 1}, Parent: -1, Role: rasm.RoleButton, Widget: widget},
 		}))
-		require.Equal(t, holder, widget.A11yHolder)
+		require.Equal(t, holder, widget.Accessibility.Holder)
 		ctx.Free() // no A11yTree: the holder cleanup must not need it
 
-		require.Nil(t, widget.A11yHolder)
-		require.Nil(t, holder.A11ySub)
+		require.Nil(t, widget.Accessibility.Holder)
+		require.Nil(t, holder.Accessibility.Nodes)
 
 		root2 := column.New(column.Opt{}).BaseWidget()
 		ctx2 := rasm.NewContext(root2)
@@ -878,7 +878,7 @@ func TestAction(t *testing.T) {
 		root.Add(num)
 
 		nodes, _ := Tree(ctx, "")
-		id := num.BaseWidget().A11yID(-1)
+		id := num.BaseWidget().Accessibility.ID(-1)
 		require.NotZero(t, a11yIndex(nodes, id))
 		require.True(t, Action(ctx, &rasm.A11yRequest{ID: id, Action: rasm.A11yIncrement}))
 		require.InDelta(t, 2.0, num.Value, 0)
@@ -898,7 +898,7 @@ func TestAction(t *testing.T) {
 		root.Add(ta)
 
 		nodes, _ := Tree(ctx, "")
-		id := ta.BaseWidget().A11yID(-1)
+		id := ta.BaseWidget().Accessibility.ID(-1)
 		require.NotZero(t, a11yIndex(nodes, id))
 		require.True(t, Action(ctx, &rasm.A11yRequest{ID: id, Action: rasm.A11yFocus}))
 		require.Equal(t, ta.BaseWidget(), ctx.Focus)
@@ -911,7 +911,7 @@ func TestAction(t *testing.T) {
 		root.Add(txt)
 		Tree(ctx, "")
 
-		id = txt.BaseWidget().A11yID(-1)
+		id = txt.BaseWidget().Accessibility.ID(-1)
 		require.True(t, Action(ctx, &rasm.A11yRequest{ID: id, Action: rasm.A11ySetValue, Text: new("after")}))
 		require.Equal(t, "after", txt.Text)
 		require.False(t, Action(ctx, &rasm.A11yRequest{ID: id, Action: rasm.A11ySetValue, Num: 7}))

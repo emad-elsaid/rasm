@@ -65,7 +65,7 @@ func (w *Line) Press(e *input.Event) int {
 	}
 
 	rd := rasm.RendererOf(owner)
-	rd.TeClick(w.Edit, w.textX(rd, e), e.Shift())
+	w.Edit.PlaceCaret(rd, w.textX(rd, e), e.Shift())
 	owner.Invalidate()
 
 	return 1
@@ -79,7 +79,7 @@ func (w *Line) Dbl(e *input.Event) int {
 	}
 
 	rd := rasm.RendererOf(owner)
-	w.Edit.SelectWord(rd.TeIndexAt(w.Edit, w.textX(rd, e)))
+	w.Edit.SelectWord(w.Edit.IndexAt(rd, w.textX(rd, e)))
 	owner.Invalidate()
 
 	return 1
@@ -90,7 +90,7 @@ func (w *Line) Drag(e *input.Event) int {
 	owner := w.TextInput.OwnerBase()
 	if w.Edit != nil {
 		rd := rasm.RendererOf(owner)
-		rd.TeDrag(w.Edit, w.textX(rd, e))
+		w.Edit.PlaceCaret(rd, w.textX(rd, e), true)
 		owner.Invalidate()
 	}
 
@@ -209,7 +209,7 @@ func (w *Line) Draw(rd *rasm.Renderer) {
 	tr.Min.X += inset
 
 	if editing {
-		rd.TeDraw(w.Edit, &tr, colors.Text)
+		w.Edit.Draw(rd, &tr, colors.Text)
 
 		return
 	}

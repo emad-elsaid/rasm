@@ -4840,7 +4840,7 @@ func (h *hostState) primaryPaste(win *Window, x, y int) {
 	ctx := win.ctx
 	f := ctx.Focus
 
-	if f == nil || !ctx.ImeTextFocus() {
+	if f == nil || !ctx.IME.TextFocus() {
 		return
 	}
 

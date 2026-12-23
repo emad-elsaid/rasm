@@ -51,7 +51,7 @@ The pinned client needs three workarounds:
 
 Text focus enables `zwp_text_input_v3`. A keyboard or text input leave event
 disables it. On `done`, the host applies preedit, commit, and surrounding text
-deletion in protocol order through `Context.ImeEvent` and `ImeDeleteSurrounding`.
+deletion in protocol order through `ctx.IME.Event` and `ctx.IME.DeleteSurrounding`.
 It divides the caret rectangle from the focused widget's draw by the buffer scale.
 
 `wl_data_device` handles the clipboard. `zwp_primary_selection_v1` tracks

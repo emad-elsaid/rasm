@@ -28,23 +28,23 @@ type imeApplier interface {
 type contextImeApplier struct{ ctx *rasm.Context }
 
 func (k contextImeApplier) Start() {
-	k.ctx.ImeEvent(rasm.ImeCompositionStart, nil)
+	k.ctx.IME.Event(rasm.ImeCompositionStart, nil)
 }
 
 func (k contextImeApplier) Update(e rasm.ImeEvent) {
-	k.ctx.ImeEvent(rasm.ImeComposition, &e)
+	k.ctx.IME.Event(rasm.ImeComposition, &e)
 }
 
 func (k contextImeApplier) End() {
-	k.ctx.ImeEvent(rasm.ImeCompositionEnd, nil)
+	k.ctx.IME.Event(rasm.ImeCompositionEnd, nil)
 }
 
 func (k contextImeApplier) DeleteBefore(n int) {
-	k.ctx.ImeDeleteSurrounding(n, 0)
+	k.ctx.IME.DeleteSurrounding(n, 0)
 }
 
 func (k contextImeApplier) DeleteAfter(n int) {
-	k.ctx.ImeDeleteSurrounding(0, n)
+	k.ctx.IME.DeleteSurrounding(0, n)
 }
 
 // imeProtocol is the pending half of text-input-v3: events change a pending
@@ -333,7 +333,7 @@ func (d *textInputDriver) sync(win *Window) {
 		return
 	}
 
-	st, _ := win.ctx.ImeState()
+	st, _ := win.ctx.IME.State()
 	if st.Enabled == 0 {
 		if d.enabled {
 			_ = d.ti.Disable()

@@ -140,7 +140,7 @@ func BeginEdit(w Widget, text string, selectAll bool) {
 
 	ctx := n.Ctx()
 	if ctx != nil && ctx.Focus != nil && ctx.Focus != n {
-		ctx.ImeCommit() // another field takes over: the composition stays in this one
+		ctx.IME.Commit() // another field takes over: the composition stays in this one
 
 		f := ctx.Focus
 

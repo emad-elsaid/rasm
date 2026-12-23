@@ -363,7 +363,7 @@ func TestWindow_Data(t *testing.T) {
 
 	defer win.Free()
 
-	require.Same(t, win, ctx.HostData().(*Window), "BK_window_new installs the window as host data")
+	require.Same(t, win, ctx.Host.Data().(*Window), "BK_window_new installs the window as host data")
 }
 
 func TestWindow_Pump(t *testing.T) {

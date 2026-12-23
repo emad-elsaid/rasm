@@ -37,12 +37,12 @@ func plainString(s objc.ID) objc.ID {
 
 func insertText(view objc.ID, _ objc.SEL, s objc.ID, replacement textRange) {
 	if w := windowFor(view); w != nil {
-		if !w.ctx.ImeComposing() || replacement != w.marked {
+		if !w.ctx.IME.Composing() || replacement != w.marked {
 			selectReplacement(w.editor(), replacement)
 		}
 
-		w.ctx.ImeEvent(rasm.ImeComposition, &rasm.ImeEvent{Result: text(plainString(s))})
-		w.ctx.ImeEvent(rasm.ImeCompositionEnd, nil)
+		w.ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Result: text(plainString(s))})
+		w.ctx.IME.Event(rasm.ImeCompositionEnd, nil)
 
 		w.marked, w.selected = textRange{}, textRange{}
 	}
@@ -58,19 +58,19 @@ func setMarked(view objc.ID, _ objc.SEL, value objc.ID, sel, replacement textRan
 	composite := text(s)
 
 	if composite == "" {
-		w.ctx.ImeEvent(rasm.ImeCompositionEnd, nil)
+		w.ctx.IME.Event(rasm.ImeCompositionEnd, nil)
 
 		w.marked, w.selected = textRange{}, textRange{}
 
 		return
 	}
 
-	if !w.ctx.ImeComposing() {
+	if !w.ctx.IME.Composing() {
 		edit := w.editor()
 		selectReplacement(edit, replacement)
 
 		w.marked.Location = editSelection(edit).Location
-		w.ctx.ImeEvent(rasm.ImeCompositionStart, nil)
+		w.ctx.IME.Event(rasm.ImeCompositionStart, nil)
 	}
 
 	w.marked.Length = get[int](s, "length")
@@ -78,7 +78,7 @@ func setMarked(view objc.ID, _ objc.SEL, value objc.ID, sel, replacement textRan
 
 	start := byteOffset(composite, sel.Location)
 	end := byteOffset(composite, sel.Location+sel.Length)
-	w.ctx.ImeEvent(
+	w.ctx.IME.Event(
 		rasm.ImeComposition,
 		&rasm.ImeEvent{Composite: composite, CursorPos: start, SelStart: start, SelEnd: end},
 	)
@@ -86,7 +86,7 @@ func setMarked(view objc.ID, _ objc.SEL, value objc.ID, sel, replacement textRan
 
 func unmark(view objc.ID, _ objc.SEL) {
 	if w := windowFor(view); w != nil {
-		w.ctx.ImeCommit()
+		w.ctx.IME.Commit()
 
 		w.marked, w.selected = textRange{}, textRange{}
 	}
@@ -95,7 +95,7 @@ func unmark(view objc.ID, _ objc.SEL) {
 func hasMarked(view objc.ID, _ objc.SEL) bool {
 	w := windowFor(view)
 
-	return w != nil && w.ctx.ImeComposing()
+	return w != nil && w.ctx.IME.Composing()
 }
 
 func markedRange(view objc.ID, sel objc.SEL) textRange {
@@ -128,7 +128,7 @@ func caretRect(view objc.ID, _ objc.SEL, requested textRange, actual *textRange)
 		*actual = requested
 	}
 
-	s, _ := w.ctx.ImeState()
+	s, _ := w.ctx.IME.State()
 	r := rect{
 		X: float64(s.CaretX) / w.scale, Y: float64(w.height-s.CaretY-s.CaretH) / w.scale,
 		W: float64(s.CaretW) / w.scale, H: float64(s.CaretH) / w.scale,

@@ -198,7 +198,7 @@ automatically. Standalone contexts use `menu.Bind(ctx)`. The same editing
 operations are available with Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, Ctrl+X, Ctrl+C,
 Ctrl+V, Delete, and Ctrl+A. On macOS use Command in place of Ctrl.
 
-Single-line fields use `rasm.Editing` and `Renderer.TeDraw`. Custom layouts
+Single-line fields use `rasm.Editing` and `TextEdit.Draw`. Custom layouts
 implement `rasm.SelectionEditor` and `rasm.DoublePresser`, and record both
 endpoints with `rasm.ImeSetCaret` and `ImeComp.SetAnchor` in window pixels.
 An empty anchor rectangle indicates a collapsed selection. The editor owns

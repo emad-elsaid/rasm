@@ -623,7 +623,7 @@ func (w *Window) stopDisplayLink() {
 }
 
 func (w *Window) editor() *rasm.TextEdit {
-	if !w.ctx.ImeTextFocus() {
+	if !w.ctx.IME.TextFocus() {
 		return nil
 	}
 

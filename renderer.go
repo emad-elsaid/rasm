@@ -15,7 +15,6 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/textedit"
 )
 
 // Renderer holds one context's raster, clip stack and text settings for a frame.
@@ -457,23 +456,6 @@ func (rd *Renderer) WidgetTooltipBack(rect image.Rectangle) {
 	rd.drawMenuBackground(&rd.Theme.Tooltip, rect, CnrAll)
 }
 
-// HTMLBox draws a bordered box with a radius capped at half its shorter side.
-func (rd *Renderer) HTMLBox(x, y, w, h, rad float32, fill, border [4]float32, bw float32) {
-	rad = min(rad, 0.5*min(w, h))
-	rd.R.Widget(x, y, w, h, rad, CnrAll, &fill, &fill, &border, bw, nil)
-}
-
-// HTMLPolyline connects consecutive points with straight segments and round joins.
-func (rd *Renderer) HTMLPolyline(pts [][2]float32, c [4]float32, width float32) {
-	for i := 0; i+1 < len(pts); i++ {
-		rd.R.Line(pts[i][0], pts[i][1], pts[i+1][0], pts[i+1][1], width, c)
-	}
-
-	for i := 1; i+1 < len(pts); i++ { // round joins
-		rd.R.Circle(pts[i][0], pts[i][1], width*0.5, 0, c)
-	}
-}
-
 // ShadowRect draws a soft shadow using the theme's menu shadow settings.
 func (rd *Renderer) ShadowRect(rect image.Rectangle, rad float32) {
 	px := rd.Px()
@@ -632,15 +614,6 @@ func (rd *Renderer) Tria(cx, cy float32, dir byte, c [4]float32, size float32) {
 	rd.R.Polygon(p[:], c)
 }
 
-// ChevronDown draws a downward chevron scaled to the UI unit.
-func (rd *Renderer) ChevronDown(cx, cy float32, col [4]uint8) {
-	c := colors.RGBA(col)
-	s := 0.16 * float32(rd.Unit())
-	lw := max(1.2, 0.08*float32(rd.Unit()))
-	rd.R.Line(cx-s, cy-s*0.45, cx, cy+s*0.55, lw, c)
-	rd.R.Line(cx, cy+s*0.55, cx+s, cy-s*0.45, lw, c)
-}
-
 // TextIcon draws a label with an optional icon, dimming the icon when disabled.
 func (rd *Renderer) TextIcon(r image.Rectangle, s string, icon icons.Icon, color [4]uint8, align int, enabled bool) {
 	alpha := float32(1)
@@ -668,15 +641,6 @@ func (rd *Renderer) ChoiceTextIcon(r image.Rectangle, s string, icon icons.Icon,
 	rd.textIconAlpha(r, s, icon, color, align, alpha)
 }
 
-// TextWidthN measures the first n bytes of s, using all of s if n is out of range.
-func (rd *Renderer) TextWidthN(s string, n int) float32 {
-	if n < 0 || n > len(s) {
-		n = len(s)
-	}
-
-	return rd.TextWidth(s[:n], false)
-}
-
 // TextUnderline selects the menu shortcut byte to underline.
 func (rd *Renderer) TextUnderline(index int) {
 	rd.Underline = index
@@ -687,32 +651,6 @@ func (rd *Renderer) TextUnderline(index int) {
 func (rd *Renderer) TextUnderlineRange(start, end int) {
 	rd.Underline = start
 	rd.UnderlineEnd = end
-}
-
-// ImeCaretOffset returns the width in pixels of the composed text before the IME caret.
-func (rd *Renderer) ImeCaretOffset(c *ImeComp, bold bool) float32 {
-	if len(c.Text) == 0 || c.Cursor < 0 {
-		return 0
-	}
-
-	return rd.TextWidth(c.Text[:min(c.Cursor, len(c.Text))], bold)
-}
-
-// ImeDrawUnderline underlines composed text with a thicker line under the clause being converted.
-func (rd *Renderer) ImeDrawUnderline(c *ImeComp, x, bottom, clipW float32, color [4]uint8, bold bool) {
-	if len(c.Text) == 0 {
-		return
-	}
-
-	y := bottom - 6
-	w := min(rd.TextWidth(c.Text, bold), clipW-2)
-	rd.Fill(scalar.FloorF(x), y-1, w, 1, color)
-
-	if c.SelStart >= 0 && c.SelEnd > c.SelStart && c.SelEnd <= len(c.Text) {
-		sx := x + rd.TextWidth(c.Text[:c.SelStart], bold)
-		sw := rd.TextWidth(c.Text[c.SelStart:c.SelEnd], bold)
-		rd.Fill(scalar.FloorF(sx), y-2, min(sw, clipW-2), 2, color)
-	}
 }
 
 // DrawNodeImage draws the widget's image in r with the given opacity.
@@ -893,100 +831,6 @@ func (rd *Renderer) DrawTargetAlpha(rect image.Rectangle, target gpu.Target, alp
 		target,
 		alpha,
 	)
-}
-
-// TeIndexAt returns the byte index nearest the given pixel position.
-func (rd *Renderer) TeIndexAt(te *TextEdit, px float32) int {
-	px += te.Scroll
-
-	prev := float32(0)
-
-	i := 0
-	for i < te.Len {
-		nx := teStep(te, i, true, false)
-		w := rd.maskedWidth(te.Text, nx, te.maskString())
-
-		if px < (prev+w)*0.5 {
-			return i
-		}
-
-		prev = w
-		i = nx
-	}
-
-	return te.Len
-}
-
-// TeClick positions the caret at px, optionally extending the selection.
-func (rd *Renderer) TeClick(te *TextEdit, px float32, extend bool) {
-	te.moveTo(rd.TeIndexAt(te, px), extend)
-}
-
-// TeDrag extends the selection to the given pixel position.
-func (rd *Renderer) TeDrag(te *TextEdit, px float32) {
-	if te.Anchor < 0 {
-		te.Anchor = te.Caret
-	}
-
-	te.Caret = rd.TeIndexAt(te, px)
-}
-
-// TeDraw draws the field's visible text, selection, IME composition and caret.
-func (rd *Renderer) TeDraw(te *TextEdit, rect *image.Rectangle, color [4]uint8) {
-	p := rd.Pad()
-	inner := max(1, float32(rect.Dx()-2*p))
-	mask := te.maskString()
-	ime := &te.Ime
-	// an IME composition sits at the caret and the caret moves into it
-	compW := float32(0)
-	if len(ime.Text) > 0 {
-		compW = rd.TextWidth(ime.Text, false)
-	}
-
-	textPx := rd.maskedWidth(te.Text, te.Caret, mask)
-	caretPx := textPx + rd.ImeCaretOffset(ime, false)
-
-	if caretPx-te.Scroll > inner {
-		te.Scroll = caretPx - inner
-	} else if caretPx-te.Scroll < 0 {
-		te.Scroll = caretPx
-	}
-
-	tx := float32(rect.Min.X+p) - te.Scroll
-	h := float32(rect.Dy())
-	rd.ClipPush(rect.Min.X+1, rect.Min.Y, rect.Dx()-2, rect.Dy())
-	ime.SetAnchor(image.Rectangle{})
-
-	if _, _, ok := te.selection(); ok {
-		ax := rd.maskedWidth(te.Text, te.Anchor, mask)
-		ime.SetAnchor(Pixels(scalar.IRound(tx+ax), rect.Min.Y, 1, rect.Dy()))
-
-		m := 0.15 * h
-		rd.Fill(tx+min(ax, textPx), float32(rect.Min.Y)+m, max(ax, textPx)-min(ax, textPx), h-2*m, rd.Theme.Selection)
-	}
-
-	caret := scalar.ClampI(te.Caret, 0, len(te.Text))
-
-	switch {
-	case len(ime.Text) > 0: // text before the caret, the composite, the text after it
-		cx := tx + textPx
-		rd.TextOut(tx, rd.TextBaseline(*rect), te.Text[:caret], color, false)
-		rd.TextOut(cx, rd.TextBaseline(*rect), ime.Text, color, false)
-		rd.TextOut(cx+compW, rd.TextBaseline(*rect), te.Text[caret:], color, false)
-		rd.ImeDrawUnderline(ime, cx, float32(rect.Max.Y), float32(rect.Dx()), color, false)
-	case mask != "":
-		rd.TextOut(tx, rd.TextBaseline(*rect), textedit.Mask(te.Text, te.Len, mask), color, false)
-	default:
-		rd.TextOut(tx, rd.TextBaseline(*rect), te.Text[:scalar.ClampI(te.Len, 0, len(te.Text))], color, false)
-	}
-
-	m := 0.2 * h
-	rd.Fill(scalar.FloorF(tx+caretPx), float32(rect.Min.Y)+m, max(1, scalar.FloorF(0.1*float32(rd.Unit())+0.5)),
-		h-2*m, rd.Theme.Cursor)
-	rd.ClipPop()
-	ime.SetCandidate(int(scalar.FloorF(tx+caretPx))+5, rect.Max.Y+1)
-	ime.SetCaret(int(scalar.FloorF(tx+caretPx)), rect.Min.Y,
-		int(scalar.FloorF(0.1*float32(rd.Unit())+0.5)), rect.Dy())
 }
 
 // Tween samples a visual at draw time, using a stable comparable key local to this widget.
@@ -1523,14 +1367,6 @@ func (rd *Renderer) closeShaders() {
 
 		rd.shaders = nil
 	}
-}
-
-func (rd *Renderer) maskedWidth(s string, n int, mask string) float32 {
-	if mask == "" {
-		return rd.TextWidth(s[:n], false)
-	}
-
-	return rd.TextWidth(textedit.Mask(s, n, mask), false)
 }
 
 func (rd *Renderer) textFlags(bold bool) int {

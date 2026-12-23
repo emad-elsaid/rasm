@@ -32,20 +32,20 @@ func imeRig[T rasm.Widget](t *testing.T, n T) (*rasm.Context, T, *gpu.Raster) {
 func requireInitialImeState(t *testing.T, ctx *rasm.Context, n *text.Text) {
 	t.Helper()
 
-	st, changed := ctx.ImeState()
+	st, changed := ctx.IME.State()
 	require.True(t, changed)
 	require.Equal(t, 1, st.Enabled)
 	require.Equal(t, 1, st.Restart)
 	require.Equal(t, n.X, st.X)
 	require.Equal(t, n.Y+n.H+1, st.Y)
 
-	st, changed = ctx.ImeState()
+	st, changed = ctx.IME.State()
 
 	require.False(t, changed, "nothing changed")
 	require.Equal(t, 0, st.Restart)
 }
 
-func TestContext_ImeEvent(t *testing.T) {
+func TestIME_Event(t *testing.T) {
 	t.Run("ImeTextFieldComposition", func(t *testing.T) {
 		ctx, n, r := imeRig(t, text.New("", "abc", text.Opt{}))
 		ctx.FocusNode(n)
@@ -59,12 +59,12 @@ func TestContext_ImeEvent(t *testing.T) {
 
 		requireInitialImeState(t, ctx, n)
 
-		require.Equal(t, 1, ctx.ImeEvent(rasm.ImeCompositionStart, nil))
-		require.True(t, ctx.ImeComposing())
+		require.Equal(t, 1, ctx.IME.Event(rasm.ImeCompositionStart, nil))
+		require.True(t, ctx.IME.Composing())
 		require.Empty(t, te.Ime.Text)
 
 		comp := &rasm.ImeEvent{Composite: "にほ", CursorPos: 6, SelStart: 0, SelEnd: 6}
-		require.Equal(t, 1, ctx.ImeEvent(rasm.ImeComposition, comp))
+		require.Equal(t, 1, ctx.IME.Event(rasm.ImeComposition, comp))
 		require.Equal(t, "にほ", te.Ime.Text)
 		require.Equal(t, 6, te.Ime.Cursor)
 		require.Equal(t, 0, te.Ime.SelStart)
@@ -76,7 +76,7 @@ func TestContext_ImeEvent(t *testing.T) {
 		require.True(t, te.Ime.CandValid)
 		require.True(t, te.Ime.CaretValid)
 
-		st, changed := ctx.ImeState()
+		st, changed := ctx.IME.State()
 
 		require.True(t, changed)
 		require.Greater(t, st.X, n.X)
@@ -91,14 +91,14 @@ func TestContext_ImeEvent(t *testing.T) {
 		require.NotNil(t, ctx.Focus)
 
 		// a committed result goes in through the node's key path
-		require.Equal(t, 1, ctx.ImeEvent(rasm.ImeComposition, &rasm.ImeEvent{
+		require.Equal(t, 1, ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{
 			Result: "日本", CursorPos: -1, SelStart: -1, SelEnd: -1,
 		}))
 		require.Equal(t, "abc日本", te.Text)
-		require.True(t, ctx.ImeComposing(), "the composition resumes for the rest")
+		require.True(t, ctx.IME.Composing(), "the composition resumes for the rest")
 
-		require.Equal(t, 1, ctx.ImeEvent(rasm.ImeCompositionEnd, nil))
-		require.False(t, ctx.ImeComposing())
+		require.Equal(t, 1, ctx.IME.Event(rasm.ImeCompositionEnd, nil))
+		require.False(t, ctx.IME.Composing())
 		require.Empty(t, te.Ime.Text)
 	})
 
@@ -108,16 +108,16 @@ func TestContext_ImeEvent(t *testing.T) {
 
 		n.Edit.Anchor, n.Edit.Caret = 0, 3
 
-		require.Equal(t, 1, ctx.ImeEvent(rasm.ImeCompositionStart, nil))
+		require.Equal(t, 1, ctx.IME.Event(rasm.ImeCompositionStart, nil))
 		require.Empty(t, n.Edit.Text)
 	})
 
 	t.Run("ImeRejectsNumberAndMasked", func(t *testing.T) {
 		ctx, num, _ := imeRig(t, number.New("", 1, number.Opt{}))
 		rasm.BeginEdit(num, "1", true)
-		require.Equal(t, 0, ctx.ImeEvent(rasm.ImeCompositionStart, nil))
+		require.Equal(t, 0, ctx.IME.Event(rasm.ImeCompositionStart, nil))
 
-		st, changed := ctx.ImeState()
+		st, changed := ctx.IME.State()
 		require.False(t, changed)
 		require.Equal(t, 0, st.Enabled)
 
@@ -125,18 +125,18 @@ func TestContext_ImeEvent(t *testing.T) {
 		n.SetMask("*")
 		ctx.FocusNode(n)
 		require.NotNil(t, n.Edit)
-		require.Equal(t, 0, ctx.ImeEvent(rasm.ImeCompositionStart, nil))
-		require.False(t, ctx.ImeComposing())
+		require.Equal(t, 0, ctx.IME.Event(rasm.ImeCompositionStart, nil))
+		require.False(t, ctx.IME.Composing())
 	})
 }
 
-func TestContext_ImeState(t *testing.T) {
+func TestIME_State(t *testing.T) {
 	t.Run("ImeStateReportsCaretRectChanges", func(t *testing.T) {
 		ctx, n, _ := imeRig(t, text.New("", "abc", text.Opt{}))
 		ctx.FocusNode(n)
 
 		te := n.Edit
-		st, changed := ctx.ImeState()
+		st, changed := ctx.IME.State()
 		require.True(t, changed)
 
 		te.Ime.CaretValid = true
@@ -144,10 +144,10 @@ func TestContext_ImeState(t *testing.T) {
 		te.Ime.CaretY = st.CaretY
 		te.Ime.CaretW = st.CaretW
 		te.Ime.CaretH = st.CaretH
-		_, changed = ctx.ImeState()
+		_, changed = ctx.IME.State()
 		require.True(t, changed, "a caret rectangle move is a change")
 
-		_, changed = ctx.ImeState()
+		_, changed = ctx.IME.State()
 		require.False(t, changed, "the new rectangle is now current")
 	})
 
@@ -161,26 +161,26 @@ func TestContext_ImeState(t *testing.T) {
 
 		ctx.FocusNode(a)
 
-		st, changed := ctx.ImeState()
+		st, changed := ctx.IME.State()
 		require.True(t, changed)
 		require.Equal(t, 1, st.Restart)
 		ctx.FocusNode(b)
 
-		st, changed = ctx.ImeState()
+		st, changed = ctx.IME.State()
 		require.True(t, changed)
 		require.Equal(t, 1, st.Restart)
 	})
 }
 
-func TestContext_ImeCommit(t *testing.T) {
+func TestIME_Commit(t *testing.T) {
 	ctx, n, _ := imeRig(t, text.New("", "abc", text.Opt{}))
 	ctx.FocusNode(n)
 
 	n.Edit.Anchor = -1
 	n.Edit.Caret = 3
 
-	ctx.ImeEvent(rasm.ImeCompositionStart, nil)
-	ctx.ImeEvent(rasm.ImeComposition, &rasm.ImeEvent{Composite: "あ", CursorPos: 3, SelStart: -1, SelEnd: -1})
+	ctx.IME.Event(rasm.ImeCompositionStart, nil)
+	ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "あ", CursorPos: 3, SelStart: -1, SelEnd: -1})
 	ctx.FocusNode(nil) // end edit: the composite is inserted
 
 	require.Nil(t, ctx.Focus)
@@ -188,7 +188,7 @@ func TestContext_ImeCommit(t *testing.T) {
 	require.Equal(t, "abcあ", n.Text)
 }
 
-func TestContext_ImeDeleteSurrounding(t *testing.T) {
+func TestIME_DeleteSurrounding(t *testing.T) {
 	t.Run("ImeDeleteSurroundingTextField", func(t *testing.T) {
 		ctx, n, _ := imeRig(t, text.New("", "abcdef", text.Opt{}))
 		ctx.FocusNode(n)
@@ -196,8 +196,8 @@ func TestContext_ImeDeleteSurrounding(t *testing.T) {
 		n.Edit.Anchor = -1
 		n.Edit.Caret = 4
 
-		require.True(t, ctx.ImeTextFocus())
-		require.True(t, ctx.ImeDeleteSurrounding(2, 1))
+		require.True(t, ctx.IME.TextFocus())
+		require.True(t, ctx.IME.DeleteSurrounding(2, 1))
 		require.Equal(t, "abf", n.Edit.Text, "two bytes before, one after")
 		require.Equal(t, 2, n.Edit.Caret)
 
@@ -208,10 +208,10 @@ func TestContext_ImeDeleteSurrounding(t *testing.T) {
 		n.Edit.Anchor = -1
 		n.Edit.Caret = len(n.Edit.Text)
 
-		require.True(t, ctx.ImeDeleteSurrounding(4, 0))
+		require.True(t, ctx.IME.DeleteSurrounding(4, 0))
 		require.Equal(t, "aあ", n.Edit.Text, "4 bytes cut one rune, not one and a half")
 
-		require.False(t, ctx.ImeDeleteSurrounding(0, 0))
+		require.False(t, ctx.IME.DeleteSurrounding(0, 0))
 	})
 
 	t.Run("ImeDeleteSurroundingIgnoresSelection", func(t *testing.T) {
@@ -221,15 +221,15 @@ func TestContext_ImeDeleteSurrounding(t *testing.T) {
 		n.Edit.Caret = 3
 		n.Edit.Anchor = 1 // selects "bc"; the range must still be the two before/one after
 
-		require.True(t, ctx.ImeDeleteSurrounding(2, 1))
+		require.True(t, ctx.IME.DeleteSurrounding(2, 1))
 		require.Equal(t, "aef", n.Edit.Text)
 		require.Equal(t, 1, n.Edit.Caret)
 		require.Equal(t, -1, n.Edit.Anchor)
 	})
 }
 
-func TestContext_ImeTextFocus(t *testing.T) {
+func TestIME_TextFocus(t *testing.T) {
 	ctx, num, _ := imeRig(t, number.New("", 1, number.Opt{}))
 	rasm.BeginEdit(num, "1", true)
-	require.False(t, ctx.ImeTextFocus())
+	require.False(t, ctx.IME.TextFocus())
 }

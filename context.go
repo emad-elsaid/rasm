@@ -52,6 +52,7 @@ type Context struct {
 	contextFrame
 	History   History
 	Clipboard Clipboard
+	IME       IME
 
 	RD           *Renderer // frame state for this context
 	Theme        *Theme    // nil uses the startup preset
@@ -269,6 +270,7 @@ func NewContextWithGPU(w Widget, rt *gpu.Runtime) *Context {
 
 	ctx.Popups.ctx = ctx
 	ctx.Clipboard.ctx = ctx
+	ctx.IME.ctx = ctx
 	ctx.RD.Ctx = ctx
 	ctx.style.fallback = ctx.RD.Theme
 	ctx.handlers.Store(new(eventHandlers))
@@ -306,11 +308,6 @@ func (ctx *Context) SetHost(host Host) {
 
 	ctx.Host = host
 	ctx.imageMu.Unlock()
-}
-
-// HostData returns the data supplied by the current host.
-func (ctx *Context) HostData() any {
-	return ctx.Host.Data()
 }
 
 // OnFree registers a cleanup to run once when the context releases its tree.
@@ -371,6 +368,7 @@ func (ctx *Context) Free() {
 
 	ctx.Root = nil
 	ctx.text = textInteraction{}
+	ctx.IME.last = imeCtxState{}
 	ctx.Clipboard.text = ""
 	ctx.viewport.header = nil
 	ctx.Popups.items = nil
@@ -753,11 +751,6 @@ func (ctx *Context) TooltipVisible() bool {
 	return ctx.tip.shown
 }
 
-// ModalActive reports whether a modal widget is active.
-func (ctx *Context) ModalActive() bool {
-	return ctx.Modal != nil
-}
-
 // EventsEnabled reports whether the context accepts events.
 func (ctx *Context) EventsEnabled() bool {
 	return ctx.handlers.Load() != nil
@@ -797,48 +790,11 @@ func (ctx *Context) SetImageCache(cache *ImageCache) {
 	}
 }
 
-// ImeEvent forwards a platform composition event to the focused editor.
-func (ctx *Context) ImeEvent(typ int, e *ImeEvent) int {
-	return ctx.text.compose(ctx, typ, e)
-}
-
-// ImeCommit inserts any unfinished composition when editing ends.
-func (ctx *Context) ImeCommit() {
-	ctx.text.commit(ctx)
-}
-
-// ImeComposing reports whether the focused editor has an active composition.
-func (ctx *Context) ImeComposing() bool {
-	c := imeComp(ctx.Focus)
-
-	return c != nil && c.Composing
-}
-
-// ImeTextFocus is whether the focused node takes IME text.
-func (ctx *Context) ImeTextFocus() bool {
-	return imeComp(ctx.Focus) != nil
-}
-
-// ImeDeleteSurrounding deletes a byte range around the caret without splitting runes.
-func (ctx *Context) ImeDeleteSurrounding(before, after int) bool {
-	return ctx.text.deleteSurrounding(ctx, before, after)
-}
-
-// ImeState returns the platform state and whether it changed since the last call.
-func (ctx *Context) ImeState() (ImeState, bool) {
-	return ctx.text.syncIME(focusedImeState(ctx))
-}
-
 // Bind registers a shortcut such as "ctrl+s" to dispatch a call event to ref.
 func (ctx *Context) Bind(combo string, ref any) {
 	mods, keysym := input.ParseCombo(combo)
 
 	ctx.keys = append(ctx.keys, keyBinding{Mods: mods, Keysym: keysym, Ref: ref})
-}
-
-// SetPointer records the pointer position in window coordinates without dispatching motion.
-func (ctx *Context) SetPointer(x, y int) {
-	ctx.PointerX, ctx.PointerY = x, y
 }
 
 // InspectAt picks the deepest visible node, including noninteractive labels and containers.
@@ -854,14 +810,6 @@ func (ctx *Context) InspectAt(x, y int) *Base {
 	}
 
 	return ctx.viewport.deepest(ctx.Root, x, y)
-}
-
-// UpdateCursor refreshes the host cursor after input or a rebuild.
-func (ctx *Context) UpdateCursor() {
-	if name := ctx.pointerCursor(); name != ctx.Cursor {
-		ctx.Cursor = name
-		ctx.Host.SetCursor(name)
-	}
 }
 
 // HideTooltip cancels a pending tooltip and returns one if a visible tooltip was hidden.
@@ -898,7 +846,7 @@ func (ctx *Context) BeginModal(w Widget) {
 	ctx.mountTree(tool)
 
 	ctx.Modal = tool
-	ctx.UpdateCursor()
+	ctx.updateCursor()
 	ctx.Request()
 }
 
@@ -914,7 +862,7 @@ func (ctx *Context) EndModal() {
 		m.Free()
 	}
 
-	ctx.UpdateCursor()
+	ctx.updateCursor()
 	ctx.Request()
 }
 
@@ -1285,19 +1233,6 @@ func (ctx *Context) ScrollerRects(area image.Rectangle, scroll, contentH, alpha 
 	return track, Pixels(track.Min.X, int(t0), sw, int(t1-t0))
 }
 
-// RegionScrollUpdateAlpha fades the scrollbar as the pointer moves away.
-func (ctx *Context) RegionScrollUpdateAlpha(x, y int) int {
-	if !ctx.viewport.updateAlpha(ctx, x, y) {
-		return 0
-	}
-
-	full := int(0.45*float32(ctx.Unit())+2*ctx.Px()) + ctx.Unit()
-	top := ctx.HeaderHeight()
-	ctx.DirtyRect(Pixels(ctx.WinW-full, top, full, ctx.WinH-top))
-
-	return 1
-}
-
 // SetTheme selects a built-in preset, leaving the context unchanged for unknown names.
 func (ctx *Context) SetTheme(name string) bool {
 	if ctx == nil {
@@ -1561,6 +1496,27 @@ func (ctx *Context) CancelPress(mods int) {
 
 		ctx.endPress(ctx.PointerX, ctx.PointerY, mods, true)
 	}
+}
+
+// updateCursor refreshes the host cursor after input or a rebuild.
+func (ctx *Context) updateCursor() {
+	if name := ctx.pointerCursor(); name != ctx.Cursor {
+		ctx.Cursor = name
+		ctx.Host.SetCursor(name)
+	}
+}
+
+// regionScrollUpdateAlpha fades the scrollbar as the pointer moves away.
+func (ctx *Context) regionScrollUpdateAlpha(x, y int) int {
+	if !ctx.viewport.updateAlpha(ctx, x, y) {
+		return 0
+	}
+
+	full := int(0.45*float32(ctx.Unit())+2*ctx.Px()) + ctx.Unit()
+	top := ctx.HeaderHeight()
+	ctx.DirtyRect(Pixels(ctx.WinW-full, top, full, ctx.WinH-top))
+
+	return 1
 }
 
 func (ctx *Context) mountTree(n *Base) {
@@ -2184,7 +2140,7 @@ func (ctx *Context) pickMotion(x, y, mods int) {
 	ctx.trackPointer(x, y, mods)
 	ctx.HideTooltip()
 	ctx.setHover(ctx.hitAll(x, y))
-	ctx.UpdateCursor()
+	ctx.updateCursor()
 }
 
 // cancelPointer ends the press without applying it.
@@ -2259,7 +2215,7 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 	ctx.trackPointer(x, y, mods)
 
 	changed := ctx.HideTooltip()
-	if ctx.RegionScrollUpdateAlpha(ctx.PointerX, ctx.PointerY) != 0 {
+	if ctx.regionScrollUpdateAlpha(ctx.PointerX, ctx.PointerY) != 0 {
 		changed = 1
 	}
 
@@ -2269,7 +2225,7 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 			changed = 1
 		}
 
-		ctx.UpdateCursor()
+		ctx.updateCursor()
 
 		return changed
 	}
@@ -2299,7 +2255,7 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 	}
 
 	ctx.tip.arm(ctx, under, x, y)
-	ctx.UpdateCursor()
+	ctx.updateCursor()
 
 	return changed
 }
@@ -2320,7 +2276,7 @@ func (ctx *Context) pointerMotion(x, y, mods int) int {
 		ctx.setHover(under)
 	}
 
-	ctx.UpdateCursor()
+	ctx.updateCursor()
 
 	return 1
 }
@@ -2338,7 +2294,7 @@ func (ctx *Context) trackPointer(x, y, mods int) {
 		}
 
 		ctx.Dragging = true
-		ctx.UpdateCursor()
+		ctx.updateCursor()
 
 		if host, ok := ctx.Host.(pointerLocker); ok && ctx.continuous(mods) {
 			ctx.unlockPointer = host.LockPointer(ctx.PressX, ctx.PressY)
@@ -2436,7 +2392,7 @@ func (ctx *Context) inPress(x, y, mods int) int {
 			presser.Press(&e)
 		}
 
-		ctx.UpdateCursor()
+		ctx.updateCursor()
 
 		return 1
 	}
@@ -2445,7 +2401,7 @@ func (ctx *Context) inPress(x, y, mods int) int {
 		ctx.Popups.CloseAll() // an outside click only closes menus
 
 		ctx.Hover = nil
-		ctx.UpdateCursor()
+		ctx.updateCursor()
 
 		return 1
 	}
@@ -2468,7 +2424,7 @@ func (ctx *Context) inPress(x, y, mods int) int {
 
 	target.Invalidate()
 	ctx.dispatchPress(target, x, y, mods)
-	ctx.UpdateCursor()
+	ctx.updateCursor()
 
 	return 1
 }
@@ -2589,7 +2545,7 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 	ctx.OffX, ctx.OffY = 0, 0
 	ctx.PointerX, ctx.PointerY = x, y
 	ctx.setHover(ctx.hitAll(x, y))
-	ctx.UpdateCursor()
+	ctx.updateCursor()
 
 	return 1
 }

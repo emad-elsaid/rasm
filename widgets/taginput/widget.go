@@ -169,7 +169,7 @@ func (w *TagInput) layout(rd *rasm.Renderer, width float32, place bool) (float32
 
 func (w *TagInput) key(_ rasm.Widget, _, key string, mods int) {
 	ctx := w.Ctx()
-	if mods != 0 || w.field.Edit == nil || ctx.ImeComposing() || !w.Enabled() {
+	if mods != 0 || w.field.Edit == nil || ctx.IME.Composing() || !w.Enabled() {
 		return
 	}
 

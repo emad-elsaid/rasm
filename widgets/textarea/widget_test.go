@@ -228,9 +228,9 @@ func TestTextarea_Ime(t *testing.T) {
 		require.Same(t, &n.Base, ctx.Focus)
 		SetCaret(n, 5)
 
-		require.Equal(t, 1, ctx.ImeEvent(rasm.ImeCompositionStart, nil))
-		require.True(t, ctx.ImeComposing())
-		require.Equal(t, 1, ctx.ImeEvent(rasm.ImeComposition, &rasm.ImeEvent{
+		require.Equal(t, 1, ctx.IME.Event(rasm.ImeCompositionStart, nil))
+		require.True(t, ctx.IME.Composing())
+		require.Equal(t, 1, ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{
 			Composite: "かな", CursorPos: 6, SelStart: 0, SelEnd: 6,
 		}))
 		require.Equal(t, "かな", n.ime.Text)
@@ -242,13 +242,13 @@ func TestTextarea_Ime(t *testing.T) {
 		require.GreaterOrEqual(t, n.ime.CaretX, n.X)
 		require.Equal(t, taLineH(n), n.ime.CaretH)
 
-		require.Equal(t, 1, ctx.ImeEvent(rasm.ImeComposition, &rasm.ImeEvent{
+		require.Equal(t, 1, ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{
 			Result: "世界", CursorPos: -1, SelStart: -1, SelEnd: -1,
 		}))
 		require.Equal(t, "hello世界", Text(n))
 
-		require.Equal(t, 1, ctx.ImeEvent(rasm.ImeCompositionEnd, nil))
-		require.False(t, ctx.ImeComposing())
+		require.Equal(t, 1, ctx.IME.Event(rasm.ImeCompositionEnd, nil))
+		require.False(t, ctx.IME.Composing())
 		require.Empty(t, n.ime.Text)
 	})
 
@@ -256,8 +256,8 @@ func TestTextarea_Ime(t *testing.T) {
 		ctx, n, _ := imeRig(t, "hi")
 		ctx.FocusNode(n)
 		SetCaret(n, 2)
-		ctx.ImeEvent(rasm.ImeCompositionStart, nil)
-		ctx.ImeEvent(rasm.ImeComposition, &rasm.ImeEvent{Composite: "あ", CursorPos: 3, SelStart: -1, SelEnd: -1})
+		ctx.IME.Event(rasm.ImeCompositionStart, nil)
+		ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "あ", CursorPos: 3, SelStart: -1, SelEnd: -1})
 		ctx.FocusNode(nil)
 		require.Nil(t, ctx.Focus)
 		require.Equal(t, "hiあ", Text(n))
@@ -269,7 +269,7 @@ func TestDeleteSurrounding(t *testing.T) {
 		ctx, n, _ := imeRig(t, "abcdef")
 		ctx.FocusNode(n)
 		SetCaret(n, 4)
-		require.True(t, ctx.ImeDeleteSurrounding(2, 1))
+		require.True(t, ctx.IME.DeleteSurrounding(2, 1))
 		require.Equal(t, "abf", Text(n))
 		require.Equal(t, 2, Caret(n))
 	})
@@ -281,7 +281,7 @@ func TestDeleteSurrounding(t *testing.T) {
 
 		n.anchor = 1 // selects "bc"
 
-		require.True(t, ctx.ImeDeleteSurrounding(2, 1))
+		require.True(t, ctx.IME.DeleteSurrounding(2, 1))
 		require.Equal(t, "aef", Text(n))
 		require.Equal(t, 1, Caret(n))
 		require.Equal(t, -1, n.anchor)

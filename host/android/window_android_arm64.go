@@ -395,7 +395,7 @@ func (w *Window) clip(command uint32, text []uint16) bool {
 }
 
 func (w *Window) syncKeyboard() {
-	state, _ := w.ctx.ImeState()
+	state, _ := w.ctx.IME.State()
 	if state.Enabled == 0 {
 		w.stopKeyboard()
 
@@ -451,7 +451,7 @@ func (w *Window) edit(n int, generation uint32) {
 
 	defer w.editorBusy.Store(0)
 
-	if generation != w.generation || w.editor != w.ctx.Focus || !w.ime || !w.ctx.ImeTextFocus() {
+	if generation != w.generation || w.editor != w.ctx.Focus || !w.ime || !w.ctx.IME.TextFocus() {
 		return
 	}
 
@@ -475,7 +475,7 @@ func (w *Window) edit(n int, generation uint32) {
 	}
 
 	if i < len(next) {
-		w.ctx.ImeEvent(rasm.ImeComposition, &rasm.ImeEvent{Result: string(next[i:])})
+		w.ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Result: string(next[i:])})
 	}
 
 	w.previousText = next

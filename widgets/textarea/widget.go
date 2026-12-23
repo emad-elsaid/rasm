@@ -422,7 +422,7 @@ func (w *Textarea) CaretRect() image.Rectangle {
 	t := taSync(rd, w)
 	lh := taLineH(w)
 	y := w.Y + taIns(w, 0) + (taLineOf(t, t.caret)-t.scroll)*lh
-	x := float32(w.X+taIns(w, 3)) + taCaretX(rd, t, t.caret) + rd.ImeCaretOffset(&t.ime, false)
+	x := float32(w.X+taIns(w, 3)) + taCaretX(rd, t, t.caret) + t.ime.CaretOffset(rd, false)
 	width := max(1, scalar.IRound(0.1*float32(rd.Unit())))
 
 	return rasm.Pixels(int(scalar.FloorF(x)), y, width, lh)
@@ -496,7 +496,7 @@ func (w *Textarea) Press(e *input.Event) int {
 	ctx := w.Ctx()
 
 	if ctx != nil && ctx.Focus != &w.Base {
-		ctx.ImeCommit() // the composition stays in the field being left
+		ctx.IME.Commit() // the composition stays in the field being left
 
 		if ctx.Focus != nil {
 			if editor, ok := ctx.Focus.Widget.(rasm.Editor); ok {
@@ -928,7 +928,7 @@ func taDrawCaretLine(rd *rasm.Renderer, n *Textarea, a, b int, x float32, line *
 	taDrawLineSpans(rd, t, a, caret, x, line, def)
 	rd.TextOut(cx, rd.TextBaseline(*line), c.Text, def, false)
 	taDrawLineSpans(rd, t, caret, b, cx+rd.TextWidth(c.Text, false), line, def)
-	rd.ImeDrawUnderline(c, cx, float32(line.Max.Y), float32(line.Dx()), def, false)
+	c.DrawUnderline(rd, cx, float32(line.Max.Y), float32(line.Dx()), def, false)
 }
 
 func taDrawState(n *Textarea, focused bool) int {
@@ -1101,7 +1101,7 @@ func (w *Textarea) actionKey(ctx *rasm.Context, e *input.Event) bool {
 	mods := e.Mods & (input.Shift | input.Ctrl | input.Alt)
 	if w.onSubmit != nil && mods == w.submitMods &&
 		(input.KeysymIs(e.Keysym, "Return") || input.KeysymIs(e.Keysym, "KP_Enter")) {
-		if !ctx.ImeComposing() {
+		if !ctx.IME.Composing() {
 			w.onSubmit(w.TextValue())
 		}
 

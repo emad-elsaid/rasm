@@ -563,10 +563,10 @@ func TestNewWindow(t *testing.T) {
 
 		send(w.view, "setMarkedText:selectedRange:replacementRange:", str("にほ"), textRange{Location: 2}, textRange{})
 
-		composed = ctx.ImeComposing() && get[textRange](w.view, "markedRange").Length == 2
+		composed = ctx.IME.Composing() && get[textRange](w.view, "markedRange").Length == 2
 		send(w.view, "insertText:replacementRange:", str("日本"), textRange{})
 
-		committed = !ctx.ImeComposing() && input.Edit != nil && input.Edit.Text == "日本"
+		committed = !ctx.IME.Composing() && input.Edit != nil && input.Edit.Text == "日本"
 		if _, err = ctx.Render(w.raster, w.width, w.height, true); err != nil {
 			return
 		}

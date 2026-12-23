@@ -2,7 +2,11 @@
 
 package rasm
 
-import "unicode/utf8"
+import (
+	"unicode/utf8"
+
+	"github.com/emad-elsaid/rasm/internal/scalar"
+)
 
 // IME events mark the start, update and end of a composition.
 const (
@@ -10,6 +14,135 @@ const (
 	ImeComposition
 	ImeCompositionEnd
 )
+
+// IME coordinates platform input with the focused editor.
+type IME struct {
+	ctx  *Context
+	last imeCtxState
+}
+
+// Event forwards a platform composition event to the focused editor.
+func (m *IME) Event(typ int, e *ImeEvent) int {
+	ctx := m.ctx
+	f := ctx.Focus
+	c := imeComp(f)
+
+	if c == nil {
+		return 0
+	}
+
+	switch typ {
+	case ImeCompositionStart:
+		c.Composing = true
+		imeCompSet(c, nil)
+
+		// the composition replaces the selection
+		if activeEdit(f) != nil {
+			activeEdit(f).DeleteSelection()
+		} else if c, ok := f.Widget.(SelectionDeleter); ok {
+			c.DeleteSelection()
+		}
+	case ImeComposition:
+		imeCompSet(c, e)
+
+		if e != nil && e.Result != "" {
+			// Use the key path so committed text supports undo and live change notifications.
+			was := c.Composing
+
+			c.Composing = false
+
+			ctx.Key(e.Result, "", 0)
+
+			c.Composing = was
+		}
+	case ImeCompositionEnd:
+		c.Composing = false
+		imeCompSet(c, nil)
+	default:
+		return 0
+	}
+
+	f.Invalidate()
+
+	return 1
+}
+
+// Commit inserts any unfinished composition when editing ends.
+func (m *IME) Commit() {
+	ctx := m.ctx
+	f := ctx.Focus
+	c := imeComp(f)
+
+	if c == nil || !c.Composing || len(c.Text) == 0 {
+		return
+	}
+
+	text := c.Text
+
+	c.Composing = false
+	imeCompSet(c, nil)
+	ctx.Key(text, "", 0)
+}
+
+// Composing reports whether the focused editor has an active composition.
+func (m *IME) Composing() bool {
+	c := imeComp(m.ctx.Focus)
+
+	return c != nil && c.Composing
+}
+
+// TextFocus is whether the focused node takes IME text.
+func (m *IME) TextFocus() bool {
+	return imeComp(m.ctx.Focus) != nil
+}
+
+// DeleteSurrounding deletes a byte range around the caret without splitting runes.
+func (m *IME) DeleteSurrounding(before, after int) bool {
+	ctx := m.ctx
+	f := ctx.Focus
+
+	if imeComp(f) == nil || (before <= 0 && after <= 0) {
+		return false
+	}
+
+	// Widgets handle deletion directly; edit fields use the key path for undo and live changes.
+	te := activeEdit(f)
+	if te == nil {
+		c, ok := f.Widget.(SurroundingDeleter)
+
+		return ok && c.DeleteSurrounding(before, after)
+	}
+
+	a, b := imeRuneRange(te.Text, te.Caret, before, after)
+	nb := utf8.RuneCountInString(te.Text[a:te.Caret])
+	na := utf8.RuneCountInString(te.Text[te.Caret:b])
+
+	te.Anchor = -1 // surrounding deletion ignores the selection
+
+	for range nb {
+		ctx.Key("", "BackSpace", 0)
+	}
+
+	for range na {
+		ctx.Key("", "Delete", 0)
+	}
+
+	return nb+na > 0
+}
+
+// State returns the platform state and whether it changed since the last call.
+func (m *IME) State() (ImeState, bool) {
+	next := focusedImeState(m.ctx)
+	changed := next != m.last
+	restart := next.node != nil && next.node != m.last.node
+
+	m.last = next
+
+	// Restart is a one-shot signal, not part of the cached state.
+	next.state.Restart = scalar.Btoi(restart)
+
+	return next.state, changed
+}
 
 // imeCompSet stores the composition text, cursor and target clause.
 func imeCompSet(c *ImeComp, e *ImeEvent) {

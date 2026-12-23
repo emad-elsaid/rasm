@@ -549,14 +549,14 @@ func TestContext_RegionScrollUpdateAlpha(t *testing.T) {
 	ctx.viewport.contentH = 400
 	ctx.viewport.alpha = 255
 	// far left: transparent
-	require.Equal(t, 1, ctx.RegionScrollUpdateAlpha(10, 50))
+	require.Equal(t, 1, ctx.regionScrollUpdateAlpha(10, 50))
 	require.Equal(t, 0, ctx.viewport.alpha)
 	// the bar narrowed while faded ([191,198)); a point inside the full
 	// track but outside the faded one is partially transparent
-	require.Equal(t, 1, ctx.RegionScrollUpdateAlpha(189, 50))
+	require.Equal(t, 1, ctx.regionScrollUpdateAlpha(189, 50))
 	require.Equal(t, 235, ctx.viewport.alpha)
 	// over the narrow track: fully visible
-	require.Equal(t, 1, ctx.RegionScrollUpdateAlpha(194, 50))
+	require.Equal(t, 1, ctx.regionScrollUpdateAlpha(194, 50))
 	require.Equal(t, 255, ctx.viewport.alpha)
 }
 

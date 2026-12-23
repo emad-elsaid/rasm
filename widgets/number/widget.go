@@ -208,7 +208,7 @@ func (w *Field) Press(e *input.Event) int {
 	if w.Edit != nil {
 		owner := w.NumericRange.OwnerBase()
 		rd := rasm.RendererOf(owner)
-		rd.TeClick(w.Edit, float32(e.Lx-rd.Pad()), e.Shift())
+		w.Edit.PlaceCaret(rd, float32(e.Lx-rd.Pad()), e.Shift())
 		owner.Invalidate()
 
 		return 1
@@ -316,7 +316,7 @@ func (w *Field) Dbl(e *input.Event) int {
 	if w.Edit != nil {
 		owner := w.NumericRange.OwnerBase()
 		rd := rasm.RendererOf(owner)
-		w.Edit.SelectWord(rd.TeIndexAt(w.Edit, float32(e.Lx-rd.Pad())))
+		w.Edit.SelectWord(w.Edit.IndexAt(rd, float32(e.Lx-rd.Pad())))
 		owner.Invalidate()
 
 		return 1
@@ -330,7 +330,7 @@ func (w *Field) BeginDrag(e *input.Event) bool {
 	owner := w.NumericRange.OwnerBase()
 	if w.Edit != nil {
 		rd := rasm.RendererOf(owner)
-		rd.TeDrag(w.Edit, float32(e.Lx-rd.Pad()))
+		w.Edit.PlaceCaret(rd, float32(e.Lx-rd.Pad()), true)
 		owner.Invalidate()
 
 		return false
@@ -722,7 +722,7 @@ func (w *Field) DrawEditing(rd *rasm.Renderer) {
 	r := rasm.NodeRect(owner)
 	colors := rd.WidgetState(&rd.Theme.Textfield, rasm.STSelect|rasm.STTextInput)
 	rd.Control(&colors).Text(r, rasm.STSelect, owner.Corners)
-	rd.TeDraw(w.Edit, &r, colors.Text)
+	w.Edit.Draw(rd, &r, colors.Text)
 }
 
 func (w *Number) endMulti(restore bool) {

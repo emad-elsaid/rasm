@@ -209,7 +209,7 @@ func TestLine_Drag(t *testing.T) {
 			require.Same(t, &field.Base, s.Ctx.Focus)
 		}
 
-		s.Ctx.ImeEvent(rasm.ImeComposition, &rasm.ImeEvent{Result: "X"})
+		s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Result: "X"})
 		s.Frame()
 		require.Equal(t, "oXree", field.Text)
 	})
@@ -234,7 +234,7 @@ func TestLine_Drag(t *testing.T) {
 		require.Equal(t, 0, field.Edit.Anchor)
 		require.Equal(t, 3, field.Edit.Caret)
 
-		s.Ctx.ImeEvent(rasm.ImeComposition, &rasm.ImeEvent{Result: "new"})
+		s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Result: "new"})
 		s.Frame()
 		require.Equal(t, "new two", field.Text)
 	})
@@ -307,7 +307,7 @@ func TestLine_Draw(t *testing.T) {
 		r := coretest.Frame(rd, 120, 40)
 		te := rasm.NewTextEdit("abc", false)
 		te.Key(nil, "", "a", input.Ctrl)
-		rd.TeDraw(te, &rect, color)
+		te.Draw(rd, &rect, color)
 
 		p := coretest.Pixel(r, 20, 14)
 		require.Greater(t, int(p&0xFF), int((p>>16)&0xFF)+20, "the selection is blue")
@@ -315,13 +315,13 @@ func TestLine_Draw(t *testing.T) {
 		r = coretest.Frame(rd, 120, 40)
 		te = rasm.NewTextEdit("abc", false)
 		te.Mask = '*'
-		rd.TeDraw(te, &rect, color)
+		te.Draw(rd, &rect, color)
 
 		masked := append([]uint32(nil), r.Pixels()...)
 
 		r = coretest.Frame(rd, 120, 40)
 		te = rasm.NewTextEdit("abc", false)
-		rd.TeDraw(te, &rect, color)
+		te.Draw(rd, &rect, color)
 		require.NotEqual(t, masked, r.Pixels(), "masked glyphs differ from plain text")
 	})
 
@@ -330,7 +330,7 @@ func TestLine_Draw(t *testing.T) {
 
 		rect := rasm.Pixels(10, 10, 60, 20)
 		te := rasm.NewTextEdit(strings.Repeat("x", 100), false)
-		rd.TeDraw(te, &rect, [4]uint8{230, 230, 230, 255})
+		te.Draw(rd, &rect, [4]uint8{230, 230, 230, 255})
 		require.Greater(t, te.Scroll, float32(0))
 	})
 

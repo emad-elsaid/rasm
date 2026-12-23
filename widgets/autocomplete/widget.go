@@ -47,7 +47,7 @@ func (w *Autocomplete) Key(e *input.Event) int {
 		return 0
 	}
 
-	if w.popup != nil && ctx.Popups.Index(w.popup) >= 0 && !ctx.ImeComposing() {
+	if w.popup != nil && ctx.Popups.Index(w.popup) >= 0 && !ctx.IME.Composing() {
 		if e.Mods == 0 && w.popupKey(e) {
 			return 1
 		}
@@ -78,7 +78,7 @@ func (w *Autocomplete) Suggest() {
 
 	w.dismiss(ctx)
 
-	if ctx.ImeComposing() || w.HasSelection() || ctx.Popups.Len() != 0 {
+	if ctx.IME.Composing() || w.HasSelection() || ctx.Popups.Len() != 0 {
 		return
 	}
 

@@ -314,7 +314,7 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 
 		field := rasm.WidgetState(&rd.Theme.Textfield, state)
 		rd.Control(&field).Text(tr, state, rasm.CnrAll)
-		rd.TeDraw(n.Edit, &tr, field.Text)
+		n.Edit.Draw(rd, &tr, field.Text)
 	} else {
 		fbDrawName(rd, tr, e.Name, col)
 	}
