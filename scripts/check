@@ -46,7 +46,7 @@ case "$1" in
     go version || status=1
     command -v magick || echo "Optional: install ImageMagick 7 for scripts/ui diff."
     echo "Live: DISPLAY=${DISPLAY:-unset} WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-unset}"
-    echo "See README.md → Test dependencies. Run --gpu and --live to verify drivers."
+    echo "See docs/guide/contributing.md → Test dependencies. Run --gpu and --live to verify drivers."
     exit "$status" ;;
   --quick) quick ;;
   --changed) ;;

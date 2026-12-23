@@ -14,6 +14,61 @@ in this repository, using `AGENTS.md` for project conventions.
 - Define error sentinels as typed constants so callers can use `errors.Is` without a writable variable.
 - Run `go vet ./...`, `golangci-lint run ./...` and the headless tests.
 
+## Test dependencies
+
+Use Go 1.27.5 or later and Bash. Run `scripts/test --quick` from the repository root for a fast check.
+To run all six local suites on Linux x86-64, install the packages below and run `scripts/test --all`.
+Go's race detector needs `CGO_ENABLED=1` and a C compiler. Building a Rasm app doesn't require these test dependencies.
+
+On Arch Linux, enable `multilib` for the 32-bit tests:
+
+```bash
+sudo pacman -S --needed gcc jq dbus noto-fonts-cjk noto-fonts-emoji \
+  mesa vulkan-icd-loader vulkan-swrast vulkan-validation-layers \
+  shaderc spirv-tools glslang \
+  lib32-mesa lib32-libglvnd xorg-server-xvfb xorg-xauth sway wayland-utils
+```
+
+On Ubuntu, enable `i386` for the 32-bit tests:
+
+```bash
+sudo dpkg --add-architecture i386
+sudo apt update
+sudo apt install build-essential jq dbus-daemon \
+  fonts-noto-cjk fonts-noto-color-emoji \
+  libvulkan1 mesa-vulkan-drivers vulkan-validationlayers \
+  glslc spirv-tools glslang-tools \
+  libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri \
+  libegl1:i386 libegl-mesa0:i386 libgles2:i386 libgl1-mesa-dri:i386 \
+  xvfb xauth sway wayland-utils
+```
+
+`scripts/virtual-desktop -race` starts and stops its own Xvfb and Sway instances.
+The native suite needs an active Wayland desktop with X11 or XWayland.
+Use a Vulkan 1.3 driver that supports [buffer sharing](./hosts#vulkan-zero-copy-and-readback) and check access to `/dev/dri` and `/dev/udmabuf`.
+See the [testing guide](./testing#run-all-local-suites) for individual commands and skip reporting.
+
+If you installed Xvfb and Sway only for testing, remove them with `sudo pacman -R xorg-server-xvfb sway` on Arch or `sudo apt remove xvfb sway` on Ubuntu.
+Keep Sway if it runs your desktop.
+
+## Preview the documentation
+
+From the repository root, start the VitePress site:
+
+```bash
+cd docs
+npm ci
+npm run examples
+npm run dev
+```
+
+To build one development example, run `npm run examples -- -only hello` from `docs/`.
+Each `::: example` block loads `public/examples/<name>.wasm` as its canvas approaches the viewport.
+Each running example keeps its own Go runtime and heap for the life of the page.
+
+Run `npm run build` to build the site in `.vitepress/dist`.
+The build reuses unchanged modules from `.vitepress/cache/wasm` and compresses the output for deployment.
+
 ## Writing documentation
 
 Start with the reader's task. Tell readers what they can do and what they

@@ -29,7 +29,7 @@ run_suite() {
   summary+=("$result  $name  ${counts:-no test results}")
 }
 
-setup='See README.md → Test dependencies (Arch Linux and Ubuntu).'
+setup='See docs/guide/contributing.md → Test dependencies (Arch Linux and Ubuntu).'
 for tool in go jq; do
   command -v "$tool" >/dev/null || { echo "Required tool missing: $tool. $setup" >&2; exit 1; }
 done

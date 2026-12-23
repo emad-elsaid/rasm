@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 
-setup='See README.md → Test dependencies (Arch Linux and Ubuntu).'
+setup='See docs/guide/contributing.md → Test dependencies (Arch Linux and Ubuntu).'
 if [[ ${1:-} != --inside-xvfb ]]; then
   for tool in xvfb-run Xvfb xauth sway swaymsg wayland-info; do
     command -v "$tool" >/dev/null || { echo "Missing $tool. $setup" >&2; exit 1; }
