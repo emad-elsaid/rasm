@@ -106,6 +106,7 @@ failure_report() {
   echo "Failure log: $report/events.jsonl" >&2
   jq -r 'select(.Action=="fail" and .Test) | select(.Test | test("^TestDrawTree/[a-z0-9]+$")) | .Test | split("/")[1]' "$log" |
     while read -r widget; do
+      widget=${widget%$'\r'}
       dir=$report/$widget
       if ! scripts/ui render "$widget" "$dir" "${flags[@]}" >&2; then
         echo "Could not reproduce $widget" >&2

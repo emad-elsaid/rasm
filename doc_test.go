@@ -120,6 +120,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/xypad"
 	"github.com/emad-elsaid/rasm/widgets/zoomview"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/image/font/gofont/gomono"
 )
 
 const module = "github.com/emad-elsaid/rasm"
@@ -152,7 +153,7 @@ func TestDrawTree(t *testing.T) {
 		"canvas":            "65a7f7584d963e8e37feed14e5b0a4827efd18dd64e77e75bd698552171ce99c",
 		"checkbox":          "54ecabca8278152bee4ab19c53d198c0f1da6c36a9697d0f6e3d4a144213135a",
 		"codeeditor":        "9aa9b7e545288f0e5ff5c33cb52068303c5004218f72a62dd5f068e860bb7c74",
-		"codeview":          "394132fe6305338dc9fc8b6100f5523bac04c23b495edafa78c006f8f4f2dcc4",
+		"codeview":          "13c6b5aef0b48ffaf755c420e32cf8d679d6c4c2ebae66539abc3f2844a66163",
 		"colorpicker":       "8d304eae791fc866b105a6fcf67b5ba7e4c6892c58dd9ca3ea02f206cd674783",
 		"colorramp":         "ff164b552dcc0ba3e84fbcdc19d823c494e38bc10522e6ab1ea6825d4e644efe",
 		"column":            "cbc369c02dca254649404c0d9aedb9b2319c1b3af8da77a52a4d8a2769242ffd",
@@ -181,7 +182,7 @@ func TestDrawTree(t *testing.T) {
 		"label":             "76dd380250d90956801df639ca28992ee0f43440a80111f611422f5384e6f131",
 		"list":              "1ff73555cb675e66502a9b337d6fb29ff7d366ca3bcec1390294c3cb5defcc99",
 		"logview":           "4b6a87dc57e44f70aeab5c2cba80e2a5e22551a135390a80d3c365342b6c5421",
-		"markdown":          "900dd64ed957b0260349b2d437abac906f29b84d0dec271a9f86586afd689096",
+		"markdown":          "59ed60d311b6c6bc37ee164cbeb6d4f84cb69291ab7bb019babf7b674f8d1c82",
 		"menu":              "8f32ade9e8fbc860c4a9f4f16b4e1bcee59d7a212d9a51f94087e67ca950bab0",
 		"menubar":           "b00da1105643a8f86159f34ea6218cc242712a53d1fb4326add1e8d5dad85d69",
 		"menubutton":        "19a91936eab4f3db69e839b28e814d68e2a9edca2507fc7e8551d8f9e2b9c0e9",
@@ -232,9 +233,7 @@ func TestDrawTree(t *testing.T) {
 			defer ctx.Free()
 			defer ctx.Root.Free()
 
-			frame := gpu.NewRaster(widgetWidth, widgetHeight)
-			_, drawErr := ctx.Render(frame, widgetWidth, widgetHeight, true)
-			require.NoError(t, drawErr)
+			frame := renderSample(t, ctx, widgetWidth, widgetHeight)
 			checkModal(t, w, frame)
 
 			got := fmt.Sprintf("%x", sha256.Sum256(frame.Image().Pix))
@@ -659,6 +658,19 @@ func checkComponents(t *testing.T, typ *types.Named, file *ast.File) {
 			require.True(t, attached[field.Name()], "pass &%s to InitBase", field.Name())
 		}
 	}
+}
+
+func renderSample(t *testing.T, ctx *rasm.Context, width, height int) *gpu.Raster {
+	t.Helper()
+	require.NoError(t, ctx.RD.TextResources().AddFont("monospace", 0, gomono.TTF))
+
+	ctx.LayoutDirty = true
+
+	frame := gpu.NewRaster(width, height)
+	_, err := ctx.Render(frame, width, height, true)
+	require.NoError(t, err)
+
+	return frame
 }
 
 func sampleRoot(w rasm.Widget) rasm.Widget {

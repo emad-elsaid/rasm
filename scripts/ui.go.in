@@ -11,7 +11,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
-	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/stretchr/testify/require"
 )
 
@@ -50,9 +49,7 @@ func saveProbe(t *testing.T, ctx *rasm.Context, steps coretest.Recording) {
 	if os.Getenv("RASM_RECORDING") != "" {
 		width, height = ctx.WinW, ctx.WinH
 	}
-	frame := gpu.NewRaster(width, height)
-	_, err := ctx.Render(frame, width, height, true)
-	require.NoError(t, err)
+	frame := renderSample(t, ctx, width, height)
 	dir := os.Getenv("RASM_OUTPUT")
 	for name, value := range map[string]any{"tree": probeNode(ctx, ctx.Root), "recording": steps} {
 		data, err := json.MarshalIndent(value, "", "  ")
